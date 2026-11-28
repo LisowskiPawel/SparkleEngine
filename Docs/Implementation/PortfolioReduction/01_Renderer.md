@@ -2,7 +2,7 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Remaining: the Stage 0 real-time baseline and **four delivery stages (1-4)**. The [shared stage protocol](README.md#stage-protocol) applies: remove each verified stage in its delivery change; partial stages list only unmet work.
+Remaining: partial Stage 0 qualification and **four delivery stages (1-4)**. The [shared stage protocol](README.md#stage-protocol) applies. Remove each verified stage in its delivery change and list only unmet work in partial stages.
 
 **Execution order: 01 of 21 (first focused visit).** Start: Stages 0-1 in Wave 1. Resume / dependency: Stages 2-4 in Wave 7, after runtime/content contracts are narrowed. Follow the [stage queue](README.md#suggested-execution-order); do not finish this whole file before a listed prerequisite. Dominant owners may change this module earlier as part of a complete system.
 
@@ -60,61 +60,36 @@ Recover the real-time Sponza image using one fixed camera and identified source,
 
 ## Stage 0: freeze the remaining real-time baseline
 
-Use the [source/design checkpoint](../../../build/validation/portfolio-reduction/renderer-stage-0/REPORT.md), [closure manifest](../../../build/validation/portfolio-reduction/renderer-stage-0/closure.csv), [frozen inputs](../../../build/validation/portfolio-reduction/renderer-stage-0/frozen-inputs.json) and [comparison/failure checks](../../../build/validation/portfolio-reduction/renderer-stage-0/CHECKS.md). Refresh identities and revisit affected audit findings only when their source contract changed.
-
-Before touching mode selection, capture the representative real-time raw signals with the identified cameras/settings on D3D12 and Vulkan. Resolve the raw Radiance export/reader-lifetime question through its actual graph/readback owners. Keep missing observations and existing rendering failures unqualified; planned checks and frozen input text are not rendered baselines.
+Continue from the [recorded baseline](../../../build/validation/portfolio-reduction/renderer-stage-0/BASELINE.md), [source/design checkpoint](../../../build/validation/portfolio-reduction/renderer-stage-0/REPORT.md) and [frozen checks](../../../build/validation/portfolio-reduction/renderer-stage-0/CHECKS.md).
 
 **Implementation prompt:**
 
 ```text
-Finish the remaining Stage 0 baseline in Docs/Implementation/PortfolioReduction/01_Renderer.md.
-Read the linked source/design checkpoint, closure manifest, frozen inputs and CHECKS.md, this plan's retained contracts, the shared stage protocol and current five guides. Refresh HEAD/working-tree and relevant source/content/SDK/cooked identities; preserve concurrent work and do not compete with another build. Revisit the design/ownership/budget only where changed inputs invalidate it. Do not implement the Reference retirement in this stage.
+Finish the partial Stage 0 baseline for 01_Renderer.md. Read the linked evidence, retained contracts, shared stage protocol and five guides. Refresh source, content and binary identities where they changed and preserve concurrent work.
 
-Acceptance criteria:
-- Acquire identified real-time raw/output observations through existing readback/native capture owners for the frozen Empty/CornellBox, Sponza, Knight/Cesium, Bistro and subsurface cases, on both APIs and both GBuffer routes. Record failed or unavailable cases explicitly; never substitute a different scene or an encoded screenshot for the required raw signal.
-- Bind camera, resolved settings, frame/history/random inputs, source/content/shader/native identities and each observation to the existing numeric checks before a Stage 1 candidate. Keep known image/material/Vulkan defects and any unrun cost/failure checks open.
-- Establish the allocation and queue/fence lifetime of real-time Radiance through transient aliasing, graph replacement and delayed readback. Record the resulting ownership conclusion and any necessary bounded repair in the existing design/budget; do not add another accumulator, copied state store or synchronous replacement.
+- Capture ModernSponzaKnight on both APIs and both GBuffer routes. Match the prescribed Knight and CesiumMan animation sample times and record the resolved controls for all comparison frames.
+- Exercise graph replacement during a pending Radiance capture through the retained renderer. Use the delayed native copy observations already recorded for the allocation and fence checks.
+- Record the remaining baseline input, image and cost observations required by CHECKS.md. Keep corrupt output, failed cases and unmatched comparison frames explicitly unqualified. Report the actual camera, frame and history identities with raw signals.
 
-Failure modes to reject:
-- Source/input hashes, a build, process launch or capture request are reported as an observed raw-image baseline.
-- A corrupt or mismatched baseline is labelled correct, missing coverage is silently waived, or image/cost bounds change after candidate results.
-- Raw product metadata is treated as ownership, useful parallel work is serialized, or ordinary capture/TinyEXR/retained lighting loses its consumer or lifetime guarantee.
-
-Record commands, observations and remaining limits in ignored stage evidence linked above. Follow CodeStyle's function/namespace/layout rules for any necessary baseline repair; permanent test-only additions are not authorized. Remove this Stage 0 section only when its remaining exits pass. Do not close Stage 1 or change a recorded decision.
+Record results and limits in ignored stage evidence. Apply CodeStyle to any necessary baseline repair and remove temporary probes at handoff. Remove Stage 0 when its remaining exits pass. Keep the recorded decisions and Stage 1 qualification separate.
 ```
 
 ## Stage 1: Delete the independent Reference renderer as one system
 
 Decisions: RE-04, AP-03.
 
+Continue from the [isolated candidate and checks](../../../build/validation/portfolio-reduction/renderer-stage-1/REPORT.md) and the [frozen qualification bounds](../../../build/validation/portfolio-reduction/renderer-stage-0/CHECKS.md).
+
 **Implementation prompt:**
 
 ```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Delete the independent Reference renderer as one system.
-Read that plan, its Stage 0 evidence/dependencies, Docs/Implementation/PortfolioReduction/README.md, and Docs/CodeStyle.md, Docs/Engineering.md, Docs/Goals.md, Docs/References.md and Docs/Roadmap.md. Refresh actual source/callers and preserve unrelated/concurrent changes. Scope stays within the recorded decisions. Exhaust this stage's named retirement closure/participation: follow both outgoing dependencies and incoming users through code/data/build/runtime/docs, repeating until no newly orphaned owned node remains. Keep one owner per system.
+Finish Stage 1 of 01_Renderer.md from the isolated retirement candidate. Read the linked receipts, retained contracts, shared stage protocol and five guides. Refresh current callers, content, SDKs and working-tree identity before adapting the candidate. Preserve concurrent work.
 
-Required delivery:
-Own cross-module deletion of sessions, scheduling/accumulation/convergence/checkpoint/resume/artifact state, dedicated render mode and UI, shaders/resources, registrations, export encoders and expected cook/package/validation outputs. Update callers and sole remaining real-time composition directly; no disabled enum or validation-only copy. Delete dedicated Reference code through Application/Editor/ShaderCompiler/build owners in the same complete removal chain.
+- Complete Stage 0 and match the candidate to the repaired baseline. Resolve remaining image differences and unpaired final frames. Run the unobserved history invalidation, provider, capture failure, shutdown and cost checks in CHECKS.md through the actual retained owners.
+- Bring the verified candidate into the current tree as one change. Reconcile the CornellBox description against the current catalogue. Preserve direct real-time composition, native capture, TinyEXR input, explicit thread ownership and parallel recording. Keep one path with no compatibility readers, aliases or retired registrations.
+- Recook active outputs and confirm the final source, registrations, package expectations and actual clients against the closure manifest. Recheck affected builds, shaders, shared consumers and CodeStyle on the final changes. Record final net savings with every replacement and all unresolved observations.
 
-Implementation rules:
-- Apply this plan's Adapt the surviving design contract to surviving APIs, data, states, orchestration and callers. Use its bounded reference lessons; remove assumptions made obsolete by this stage.
-- Enforce every CodeStyle.md rule. Each changed function has one cohesive responsibility/invariant and an intent-based name. Orchestration states domain steps with explicit inputs/results; implementation operations own substantial I/O, decoding, math, validation, native or UI details. Do not create forwarding-only/numbered helpers or context/service bags to imitate separation.
-- Complete the cross-module producer/consumer change, registrations, settings/CLI/UI, schemas, build/dependency/package membership and docs. No legacy or backward-compatibility support for replaced owned contracts: no aliases, migrations, version gates, disabled stubs, old readers or dual implementations. Regenerate disposable output. Preserve required selected external SDK/ABI contracts.
-- Preserve parallel work, data-oriented layout, separate game/render ownership, immutable publication, worker settlement and GPU queue/fence lifetime. Simplify mechanisms, never concurrency or a retained feature.
-
-Acceptance criteria:
-- Prove the applicable survivor-design checks through real retained callers; show the before/after contracts and net result. Justify unchanged boundaries by retained invariants; no unused general protocol or replacement framework.
-- Search/type/build/cook inventories show no executable Reference route, dedicated files or output promises. Retained real-time lighting and ordinary screenshots/debug symbols still work on both APIs. Correctness controls use bounded analytic/external comparisons, not another Sparkle renderer. Clean stale cooked/package outputs so old shaders cannot mask incomplete deletion.
-- Review each changed function and neighboring callers for responsibility, abstraction level, naming and actual data/lifetime ownership; remove duplicated policy/state and now-unused files/APIs. Run CMake/CodeStyle.ps1 -Mode Check -Path "<repo-relative-file>" for each changed owned C++/header/shader with clang-format 22.1.3, plus git diff --check. Use documentation/language checks for other files; formatting alone cannot pass the responsibility review.
-- Run the stage's positive and failure/lifetime checks on identified inputs and the affected real targets/APIs. An absent observation remains open. Provide a closure manifest classifying every discovered node as retired, retained with a named live consumer, or unresolved (stage stays open). No obsolete caller, registration, output expectation or compatibility route remains; include replacement/addition/moved code in the net footprint result.
-
-Failure modes to reject:
-- Old general machinery survives with fewer users, callers still carry retired policy, or code moves without exploiting the reduced scope.
-- A Reference mode/session/export/shader registration survives through a hidden or validation-only route.
-- Deleting shared capture/EXR/readback/lighting support breaks ordinary captures, environments or real-time rendering.
-- Renaming/moving code without simplification, mixed-responsibility functions, a surviving old/new path, serial replacement or premature CPU/GPU destruction fails delivery. Orphan helpers, target edges, feature flags, generated products or docs left behind after the visible feature disappears also fail delivery.
-
-Deliver the complete change and identity-bound commands/results, manual responsibility review, net code/state/API/dependency delta and remaining limits in ignored stage evidence. Remove temporary probes; do not add permanent test-only infrastructure. For a failed conditional cut, remove the failed candidate, keep one authorized working path and leave the cut open; do not ship a compatibility fallback. Prune only the stage whose acceptance actually passed and repair links.
+Keep the stage open for missing or failing evidence. Remove the stage and its closure row when the final change passes. Keep later decisions and conditional cuts independent. Remove temporary probes at handoff.
 ```
 
 ## Stage 2: Remove advanced HDR display and lens effects
