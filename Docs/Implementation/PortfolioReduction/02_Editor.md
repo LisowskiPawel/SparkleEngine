@@ -43,7 +43,7 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
-| ED-24; stage 3 | Reviewer-bundle scene writes and package authoring path. Close Save action/capability/writability derivation, path resolution and writer dispatch in shipped hosts so runtime edits cannot mutate supplied files. Delete any package-only persistence path after maintainer saves use one projection. | ED-22/23 explicit writable-source saves, live edits/undo, per-user settings and reload/reset; do not delete the shared level writer. |
+| ED-24; stage 3 | Reviewer-bundle scene writes. Qualify the final relocated reviewer archive against the source-only save gate and inspect the final paired writer for any package authoring route. | ED-22/23 explicit writable-source saves, live edits/undo, per-user settings and reload/reset; do not delete the shared level writer. |
 | ED-23; stage 3 | Do not grow a second save/session/persistence framework while adding the approved overrides: consolidate source-qualified identity, projection and writer callers; remove obsolete save-field mirrors. | This is accepted new implementation work, not a deletion credit. Preserve correct identity, undo, explicit maintainer saves and reviewer in-session edits. |
 
 ## Stage 1: Delete mesh, texture and shader inspection subsystems
@@ -66,7 +66,7 @@ Decisions: ED-19, ED-20. The [Stage 2 receipt](../../../build/validation/portfol
 
 Decisions: ED-22, ED-23, ED-24.
 
-Refresh the prepared source/reimport identity and run the [frozen transform, visibility and material-variant example](../../../build/validation/portfolio-editor-stage0-20261128/example.json) through the real importer, cook, Editor edit and reload flow. Capture the current baseline before changing the save path. The source audit records that Save All currently projects lighting, sky and the active camera description.
+The [Stage 3 evidence](../../../build/validation/portfolio-editor-stage3-20261128/REPORT.md) records the current save baseline, recook identity checks, and source-only save admission. Resume durable overrides with [SceneCooker Stage 2](14_SceneCooker.md#stage-2-deliver-one-prepared-knight-scene-and-remove-runtime-multi-asset-composition) and [GameFramework Stage 3](05_GameFramework.md#stage-3-simplify-level-description-and-immutable-view-publication). Re-run the [transform, visibility and material-variant example](../../../build/validation/portfolio-editor-stage0-20261128/example.json) with the prepared identity through the real importer, cook, Editor edit and reload flow.
 
 **Implementation prompt:**
 
@@ -75,7 +75,7 @@ Implement Stage 3 of Docs/Implementation/PortfolioReduction/02_Editor.md: Bound 
 Read that plan, its Stage 0 evidence/dependencies, Docs/Implementation/PortfolioReduction/README.md, and Docs/CodeStyle.md, Docs/Engineering.md, Docs/Goals.md, Docs/References.md and Docs/Roadmap.md. Refresh actual source/callers and preserve unrelated/concurrent changes. Scope stays within the recorded decisions. Exhaust this stage's named retirement closure/participation: follow both outgoing dependencies and incoming users through code/data/build/runtime/docs, repeating until no newly orphaned owned node remains. Keep one owner per system.
 
 Required delivery:
-With GameFramework stage 3, retain one explicit save projection and small writer for camera/light/sky plus approved per-object transform/visibility/material overrides. Reuse source-qualified cooked node/object identity; runtime EntityId or pointer values are not persistent keys. Reject/reset overrides when source identity no longer matches. Keep supplied reviewer data read-only through product capability/writability; reviewer edits stay in-session. No sidecar authoring database, compatibility migration or new user-role framework.
+With GameFramework stage 3, retain one explicit save projection and small writer for camera/light/sky plus approved per-object transform/visibility/material overrides. Reuse source-qualified cooked node/object identity; runtime EntityId or pointer values are not persistent keys. Reject/reset overrides when source identity no longer matches. Preserve the existing source-only save gate in the paired writer and validate the relocated reviewer archive. Keep reviewer edits in-session and use one level document and writer.
 
 Implementation rules:
 - Apply this plan's Adapt the surviving design contract to surviving APIs, data, states, orchestration and callers. Use its bounded reference lessons; remove assumptions made obsolete by this stage.
