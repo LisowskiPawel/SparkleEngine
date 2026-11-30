@@ -49,7 +49,7 @@ Decisions: PR-01, PR-02, PR-03, PR-04, PR-05, PR-11, PR-12, PR-15, PR-16.
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/04_Showcase.md: Close selected-scene walkthrough and acquisition boundaries.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Remove unused script/catalog helpers exposed by the smaller set; retain the existing CornellBox/LPSHead reproducibility routes and source-authored camera/light/tangent semantics. Set intentional defaults and explain each selected scene purpose, controls and limits without adding new demos or features.
@@ -79,13 +79,13 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/04_Showcase.md. Review Projects/Showcase across the whole owner and its real callers. Ship ready deletions in the current session.
 
+Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Start with the scene catalog, selected scene descriptions and preparation/conversion scripts. Cut repetitive scene text, unused hidden metadata, success banners and exception wrappers that only repeat a tool failure. Keep the scene identity, download or preparation action the user needs, deterministic output, required attribution and release eligibility.
 
 Run an affected preparation path or catalog consumer with existing inputs. Confirm that selection and acquisition still work and that a missing constituent is reported once.
-
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study RTXPT scene runner in Docs/References.md#pipeline-automation and RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. Keep catalog labels and reacquisition actions with selected content. Scripts name the intended conversion and call the existing format owners. Remove report-only plumbing and keep required notices and useful failure context.

@@ -47,7 +47,7 @@ Decisions: MC-01.
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/15_MeshCooker.md: Reconcile retained mesh contract with vertical removals.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Participate in GameFramework morph and SceneCooker single-product/animation stages: remove only exclusive morph/duplicate record fields and adapters when those owners migrate all readers. Keep direct checked writing, required skin/previous-frame inputs and resource sharing. Collapse forwarding copies only where it removes an actual representation; do not merge the selected library for cosmetic file savings.
@@ -77,13 +77,13 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/15_MeshCooker.md. Review Tools/Cooking/MeshCooker across the whole owner and its real callers. Ship ready deletions in the current session.
 
+Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Start with mesh conversion, checked layout and the writer. Remove operation chatter, repeated validation of already admitted geometry and log/exception translation used only for presentation. Keep index, range and layout checks at their owner, tangent and skinning invariants, and one result when generation or writing fails.
 
-Cook an affected mesh through the caller and exercise a malformed or unrepresentable input. Check that the retained mesh can still be decoded.
-
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
+Cook an affected mesh through the caller and use a local mesh fixture to check rejection of malformed data or data outside the cooked format limits. Check that the retained mesh can still be decoded.
 
 Acceptance criteria
 - Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and NVIDIA engineering standards in Docs/References.md#code-style. Remove redundant geometry logs and rechecks after admission. The writer owns representation bounds and failure, while input conversion and skin/tangent semantics retain their own cohesive operations.

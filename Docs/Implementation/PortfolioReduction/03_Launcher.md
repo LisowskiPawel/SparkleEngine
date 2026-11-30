@@ -66,16 +66,16 @@ Decisions: LA-15, AP-07. [Stage 2 qualification status](../../../build/validatio
 
 BuildPackaging Stage 1 is open. Resume when the selected Clang/Ninja DLL build publishes a diagnostic executable with its native DLL/PDB receipt and a matching shader export and library. Record the source, SDK, driver and artifact identities for each API.
 
-- Use a dedicated, opt-in GPU page-fault dispatch after ordinary marked frames in separate D3D12 and Vulkan runs. Open each dump and shader sidecar in Nsight Graphics. Confirm attributable scopes and matching shader/debug/symbol data, plus DRED or supported Vulkan checkpoints.
+- In a dedicated opt-in local SparkleEngine test build, render ordinary marked frames and run the GPU page-fault case from the linked qualification record to check device-loss reporting. Run D3D12 and Vulkan separately. Open each local GPU crash dump and shader sidecar in Nsight Graphics. Confirm attributable scopes and matching shader/debug/symbol data, plus DRED or supported Vulkan checkpoints.
 - Exercise marker reuse across command lists and frames in flight. Record the result and completion bound for callbacks and file writing during loss and shutdown, including incomplete collection and write failure controls. Keep the Application/RHI runtime signoff in the same revision-bound receipt.
 - The Application sink's `Drain` combines payload draining and terminal publication. Use the native controls above when checking any split. Keep Launcher admission and debugger launch, Application publication and RHI callback lifetime with their current owners.
 
 **Implementation prompt:**
 
 ```text
-Continue Launcher Stage 2 in Docs/Implementation/PortfolioReduction/03_Launcher.md. Run the remaining native qualification above using the existing diagnostic paths. Record results against the selected build and shader identity. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Continue Launcher Stage 2 in Docs/Implementation/PortfolioReduction/03_Launcher.md. Verify local SparkleEngine GPU device-loss reporting with the existing graphics diagnostic paths and the checks above. Record results against the selected build and shader identity. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
-If policy denies an action, skip it without retrying or bypassing the denial. Keep only the dependent check open and continue the next independent stage item.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Acceptance criteria
 - Reference shape. Study the Nsight Aftermath sample trackers in Docs/References.md#tools-and-apis. Trace explicit launch, native collection and the dump and shader sidecar through their existing owners to Nsight Graphics.
@@ -94,7 +94,7 @@ Decisions: LA-03, LA-09, LA-10, LA-19, LA-20, LA-21, LA-23, LA-24.
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/03_Launcher.md: Replace build/status bookkeeping with a small execution flow.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Remove duplicate build freshness signatures and file-list scans. Bind selected-toolchain configure, cache recovery and readiness qualification to BuildPackaging Stage 1. Deliver independent Clean and dependency-sync simplifications while the selected build is unavailable. Use one request → configure/build → settlement → observation flow. Let CMake/Ninja own graph invalidation and use the selected compiler, generator, profile and SDK identity to reject incompatible caches. Point recovery at explicit Native compilation artifacts Clean. Retire per-dependency sync selection and sync the enabled pinned set as one request with parallel independent work. Replace the remaining Clean scope mappings with exactly the four approved scopes in order. Keep the existing shared confirmation and execution plan when changing scope targets. Preserve contained generated outputs and source/download data. Use actual native, cooked, shader and dependency contracts for readiness.
@@ -127,7 +127,7 @@ Decisions: LA-25, LA-22, LA-26, LA-27.
 Implement Stage 4 of Docs/Implementation/PortfolioReduction/03_Launcher.md: Use Qt ownership directly and close visual/workflow parity.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Replace unnecessary wrapper widgets/manual layout/model duplication with standard Qt controls, layouts and existing model/delegate facilities. Retain one compact theme, existing previews and visual hierarchy. Avoid a replacement generic widget/service framework. Keep concurrent operations, scene-ready child handshake and path override contracts; native crash readiness validation remains distinct from post-crash monitoring.
@@ -157,13 +157,13 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/03_Launcher.md. Review Tools/Launcher/SparkleLauncher across the whole owner and its real callers. Ship ready deletions in the current session.
 
+Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Start with Quick Start, scene cards, workspace setup, Clean, activity and operation results. Cut repeated help and hover copy, hidden labels with no functional consumer, duplicate status and log mirrors, and hover-only state used solely by removed text. Keep keyboard/focus behavior, accessible names, readiness, machine-readable progress, the scope and consequence of destructive operations, and a single actionable failure.
 
 Exercise the changed GUI and CLI entry points. Check readiness or operation completion and a failure. For Clean copy, check that the user can still tell what will be removed before running it.
-
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study Qt 6.11 item views in Docs/References.md#integration-precedents and NVIDIA engineering standards in Docs/References.md#code-style. Keep actionable copy with the widget or its delegate and progress/failure with the operation result. Delete duplicate tooltip/hidden copy state while the view preserves focus, accessibility and existing visual hierarchy.

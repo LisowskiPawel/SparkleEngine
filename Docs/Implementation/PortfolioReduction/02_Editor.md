@@ -52,7 +52,7 @@ Decisions: ED-12, ED-13, ED-14. The [retirement receipt](../../../build/validati
 
 1. Inspect a staged reviewer package for required runtime binaries and the absence of retired inspection files and sidecars. Finish selected-stack qualification with BuildPackaging when that identity is available.
 2. Exercise the remaining view and lifetime cases on D3D12 and Vulkan. Check D3D12 GBuffer Diffuse, atlas growth and stale handles, and resize, minimize, map change and close during delayed viewport readback or texture upload. Show independent worker overlap with the frozen settings. Observe native replay and any required provider cells. Keep the final external consumer of the exported memory snapshot unresolved until its owner supplies evidence.
-3. Reject malformed reflection through the real shader reload owner and confirm that the accepted generation remains usable.
+3. Load a local test fixture with invalid shader reflection data through the Editor shader reload path. Confirm that reload rejects the candidate and the accepted shader generation remains usable.
 4. Rebuild the frozen pre-cut source for the original visual reference and collect matched candidate images, load/frame percentiles and allocation observations on the frozen map matrix. Apply the [recorded sampling rules and bounds](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#inputs-and-numeric-bounds-fixed-before-a-candidate). Record unsupported cells explicitly and retain their gates. Once the outstanding cells pass, remove this stage and repair the queue links.
 
 **Implementation prompt:**
@@ -60,7 +60,7 @@ Decisions: ED-12, ED-13, ED-14. The [retirement receipt](../../../build/validati
 ```text
 Continue Editor Stage 1 qualification in Docs/Implementation/PortfolioReduction/02_Editor.md. Use the linked receipts and run the remaining relevant checks above on matching current inputs. Reuse the existing build, renderer and shader owners. Record the observed checks.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
@@ -83,7 +83,7 @@ Decisions: ED-19, ED-20. The [Stage 2 receipt](../../../build/validation/portfol
 ```text
 Continue Editor Stage 2 qualification in Docs/Implementation/PortfolioReduction/02_Editor.md. Run the remaining interactive checks above through the actual Editor and shader owners, using the linked controls. Record the observed checks.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
@@ -106,7 +106,7 @@ The writable-source save gate and prepared-scene identity are in use. Finish the
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/02_Editor.md: Bound maintainer persistence and forbid package authoring.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 With GameFramework stage 3, retain one explicit save projection and small writer for camera/light/sky plus approved per-object transform/visibility/material overrides. Reuse source-qualified cooked node/object identity; runtime EntityId or pointer values are not persistent keys. Reject/reset overrides when source identity no longer matches. Preserve the existing source-only save gate in the paired writer and validate the relocated reviewer archive. Keep reviewer edits in-session and use one level document and writer.
@@ -139,7 +139,7 @@ Decisions: ED-01, ED-08, ED-10, ED-17, ED-18.
 Implement Stage 4 of Docs/Implementation/PortfolioReduction/02_Editor.md: Consolidate retained frontend ownership.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Collapse forwarding-only controllers and duplicate derived view state exposed by the cuts, using existing Editor composition owners. Keep custom title/hit testing, icon catalog/lifetime and the working console, preferences and undo command set. Coordinate GF-09 loading/empty failure UI without adding a second world-lifecycle owner.
@@ -169,13 +169,13 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/02_Editor.md. Review Engine/Editor across the whole owner and its real callers. Ship ready deletions in the current session.
 
+Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Start with Outliner, Details, console, shader results, preferences and level status. Delete redundant tooltip or hover text, hidden explanatory or debug copy, repeated status and panel-side exception relogging. Remove fields and formatting used only to present deleted copy. Keep discoverable controls, accessible names, actionable failures, save and undo/redo behavior, and meaningful capture controls.
 
 Exercise affected actions from the Editor with keyboard as well as pointer where relevant. Check an actionable failure and that save, undo and tool state still behave as required.
-
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study Epic module organization and NVIDIA engineering standards in Docs/References.md#code-style. Trace each removed hover/status field through its panel and action. The existing command/result owner supplies needed feedback and the panel owns concise presentation, with no hidden copy model or giant UI handler.

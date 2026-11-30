@@ -102,9 +102,11 @@ Each queued stage has one delivery owner. SceneCooker Stage 2 owns the remaining
 
 ## Stage protocol
 
+These stages cover maintenance of the local SparkleEngine checkout and verification with its builds, prepared content, graphics tools and reviewer package fixtures.
+
 ### Continue through blockers
 
-- If policy or automatic approval denies an action, treat that action as unavailable for the session. Skip retries, alternate commands and workarounds for the denial. Optional local cleanup has no acceptance exit unless it is a deliverable. If tooling, inputs or an environment are unavailable, make a focused recovery attempt when authorized and useful. Move on if it remains unavailable.
+- Respect the current permissions and leave any denied action unavailable for the session. If a tool, input or environment is missing, make a focused recovery attempt when authorized and useful. Defer it if the prerequisite is still unavailable. Optional local cleanup has an acceptance requirement only when it is a deliverable.
 - Defer only the dependent change or check. Continue independent implementation and checks in the current stage, then move to the next ready queue item within the session's authorized scope. Use the actual dependency, such as a shared schema or required producer, to decide what can proceed. Keep working while a shared build tree is busy, using checks or edits that do not require it.
 - A missing qualification observation leaves that claim open. Deliver safe source changes that do not require the missing evidence for adoption. Where evidence is a condition for replacing a working path, keep that path active until the condition passes. A failed check that exposes a regression holds the affected change while independent work continues.
 - In the existing stage, record one short entry with the denied action or missing input, the affected exit, and what would let it resume. Keep the details in existing local evidence if needed. Revisit when the prerequisite changes. End with open work only when the remaining authorized items all depend on unavailable conditions.

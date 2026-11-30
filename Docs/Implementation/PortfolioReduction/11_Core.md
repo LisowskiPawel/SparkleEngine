@@ -51,7 +51,7 @@ Decisions: CO-06.
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/11_Core.md: Replace product-root discovery with one bounded authority.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 With ToolSupport/host composition, pass the minimum explicit engine/Showcase/cooked roots to actual consumers or retain a smaller existing root owner. Remove duplicate discovery/project scans and forwarding state. Keep one layout contract for source and extracted products, no universal path service or per-module mirrored roots. Do not delete Core primitives merely because policy moves.
@@ -84,7 +84,7 @@ Decisions: CO-01, CO-02, CO-03, CO-04.
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/11_Core.md: Close neutral contract and DLL caller checks.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Apply Editor console-completion and Launcher history/incident removals only through their owning stages. Remove genuinely unconsumed helpers and keep readable neutral contracts; preserve process cancellation/settlement, file publication guards and category logger behavior across DLL boundaries.
@@ -114,13 +114,13 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/11_Core.md. Review Engine/Core across the whole owner and its real callers. Ship ready deletions in the current session.
 
+Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Start with logger bootstrap and sinks, process/output ownership, paths, files and public error helpers. Remove dead log categories and formatters, duplicate path/input checks and catch-and-rethrow wrappers. Keep the shared sink and result mechanisms needed by retained consumers, real native failure context, containment, cancellation and atomic publication.
 
 Run the affected Core owner through an actual consumer. Confirm the changed failure and lifetime or publication behavior, including a DLL consumer when the changed interface requires one.
-
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study NVIDIA engineering standards and Epic module organization in Docs/References.md#code-style. Route errors through the process/file/path owner and retain sink ownership. Cut dead categories or redundant wrappers while keeping synchronization, lifetime and error ownership clear from narrow signatures.

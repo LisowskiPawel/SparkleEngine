@@ -70,7 +70,7 @@ Decisions: GF-02.
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/05_GameFramework.md: Remove morph targets throughout the pipeline.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Own the complete morph removal through SourceImporters, cooked scene/mesh contracts, world weight storage, Renderer payloads/shaders, animation weight channels, UI and build lists. Regenerate disposable cooked/shader output in place. Keep skeleton joints/weights, pose evaluation, GPU skinning, previous-frame deformation and RT acceleration updates. Do not remove a shared deformation file wholesale when skeletal consumers remain.
@@ -105,7 +105,7 @@ The bounded read/decode path is in use. Reuse the [prepared-scene evidence](../.
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/05_GameFramework.md: Replace loading/staging/resource orchestration as one lifecycle.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Retire whole-world rollback staging and the shared cross-scene store abstraction. Keep the existing bounded parallel asset/chunk jobs and use level-owned deduplicated mesh/material/texture arrays. Keep the accepted-data boundary and explicit empty/loading failure state; whole previous-world rollback is not retained. Quiesce only readers of retiring generations; keep UI/loading-frame and independent workers running. Simplify world-system scheduling around data-oriented ranges without reducing parallel transforms/animation/extraction.
@@ -138,7 +138,7 @@ Decisions: GF-12, GF-16, GF-10, GF-11.
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/05_GameFramework.md: Simplify level description and immutable view publication.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Consume the already-delivered one-scene runtime contract from SceneCooker stage 2; do not repeat its composition deletion. Narrow the remaining level parser/writer to one scene reference plus kept camera/light/sky and Editor-approved override fields. Maintain one grammar, owned representations and useful errors; no old/new schema versions. Reduce unnecessary whole-storage view clones with small immutable views/stable references or a proven smaller existing storage path. Keep one publication authority and safe borrowed lifetimes, not shared mutable view state.
@@ -171,7 +171,7 @@ Decisions: GF-01, GF-03, GF-04, GF-05, GF-07, RV-02, RV-03.
 Implement Stage 4 of Docs/Implementation/PortfolioReduction/05_GameFramework.md: Close reduced runtime path and explain ownership.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Consume SceneCooker-prepared Ozz runtime data and single prepared Knight scene; remove runtime offline-builder/old multi-asset adapters only in the stages owned by SceneCooker. Consolidate remaining neutral data contracts and component/resource iteration with current typed ECS. Keep intentionally retained material-variant/authored-instance capabilities even where current inputs do not exercise them.
@@ -201,13 +201,13 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/05_GameFramework.md. Review Engine/GameFramework across the whole owner and its real callers. Ship ready deletions in the current session.
 
+Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Start with level parsing, scene admission, asynchronous load settlement and world publication. Delete duplicate validation of immutable data, unused failure events, repeated logging and exception translation with no recovery. Keep external data admission, generation and reader-lifetime checks, cancellation/settlement and the accepted-world failure policy.
 
 Exercise an actual level change, a bad input and the affected cancellation or publication path. Confirm that a rejected or superseded load cannot publish.
-
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study enkiTS C task scheduler API in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. Read cancellation, settlement and publication separately. Remove repeated admission checks and relogging while keeping a single owner for mutable state and lifetime, with no general failure/event forwarding layer.

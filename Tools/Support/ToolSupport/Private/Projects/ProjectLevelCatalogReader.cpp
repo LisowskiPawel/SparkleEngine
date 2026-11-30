@@ -9,25 +9,26 @@
 #include <format>
 #include <fstream>
 #include <istream>
+#include <span>
 #include <sstream>
 #include <system_error>
 #include <utility>
 
 namespace ProjectLevelCatalogParsing
 {
-	template <typename TRecord> struct TextField final
+	struct TextField final
 	{
 		std::string_view Key;
-		std::string TRecord::* Member;
+		std::string& Value;
 	};
 
-	template <typename TRecord, std::size_t N> bool AssignTextField(TRecord& record, std::string_view key, std::string_view value, const TextField<TRecord> (&fields)[N])
+	static bool AssignTextField(std::span<const TextField> fields, std::string_view key, std::string_view value)
 	{
-		for (const TextField<TRecord>& field : fields)
+		for (const TextField& field : fields)
 		{
 			if (key == field.Key)
 			{
-				record.*field.Member = Strings::UnquoteCopy(value);
+				field.Value = Strings::UnquoteCopy(value);
 				return true;
 			}
 		}
@@ -170,22 +171,23 @@ void ProjectLevelCatalogReader::BeginAssetPack()
 
 void ProjectLevelCatalogReader::ParseLevelField(std::string_view key, std::string_view value)
 {
-	static constexpr ProjectLevelCatalogParsing::TextField<ProjectLevelCatalogEntry> textFields[] = {
-	    {"Id", &ProjectLevelCatalogEntry::id},
-	    {"DisplayName", &ProjectLevelCatalogEntry::displayName},
-	    {"Description", &ProjectLevelCatalogEntry::description},
-	    {"SourcePage", &ProjectLevelCatalogEntry::sourcePageUrl},
-	    {"AssetPack", &ProjectLevelCatalogEntry::assetPackId},
+	auto& level = *m_currentLevel;
+	const ProjectLevelCatalogParsing::TextField textFields[] = {
+	    {"Id", level.id},
+	    {"DisplayName", level.displayName},
+	    {"Description", level.description},
+	    {"SourcePage", level.sourcePageUrl},
+	    {"AssetPack", level.assetPackId},
 	};
 
-	if (ProjectLevelCatalogParsing::AssignTextField(*m_currentLevel, key, value, textFields))
+	if (ProjectLevelCatalogParsing::AssignTextField(textFields, key, value))
 	{
 		return;
 	}
 
 	if (key == "Source")
 	{
-		m_currentLevel->sourcePath = ResolveProjectPath(value);
+		level.sourcePath = ResolveProjectPath(value);
 	}
 	else if (key == "SceneSource")
 	{
@@ -194,19 +196,19 @@ void ProjectLevelCatalogReader::ParseLevelField(std::string_view key, std::strin
 		{
 			throw Diagnostics::Error("SceneSource requires a project-relative file path with an extension.");
 		}
-		m_currentLevel->sceneSourcePaths.push_back((m_projectRoot / path).lexically_normal());
+		level.sceneSourcePaths.push_back((m_projectRoot / path).lexically_normal());
 	}
 	else if (key == "Thumbnail")
 	{
-		m_currentLevel->thumbnailPath = ResolveProjectPath(value);
+		level.thumbnailPath = ResolveProjectPath(value);
 	}
 	else if (key == "ReleaseSupported")
 	{
-		m_currentLevel->bReleaseSupported = ParseBool(value);
+		level.bReleaseSupported = ParseBool(value);
 	}
 	else if (key == "Selected")
 	{
-		m_currentLevel->bSelected = ParseBool(value);
+		level.bSelected = ParseBool(value);
 	}
 	else
 	{
@@ -236,55 +238,56 @@ void ProjectLevelCatalogReader::ParseAssetPackField(std::string_view key, std::s
 		throw Diagnostics::Error("Asset pack field appears before its identity.");
 	}
 
-	static constexpr ProjectLevelCatalogParsing::TextField<ProjectAssetPack> textFields[] = {
-	    {"DisplayName", &ProjectAssetPack::displayName},
-	    {"Parent", &ProjectAssetPack::parentPackId},
-	    {"SourceUrl", &ProjectAssetPack::sourceUrl},
-	    {"SourcePage", &ProjectAssetPack::sourcePageUrl},
-	    {"Archive", &ProjectAssetPack::archiveName},
-	    {"ArchiveSha256", &ProjectAssetPack::archiveSha256},
-	    {"Version", &ProjectAssetPack::version},
-	    {"License", &ProjectAssetPack::license},
-	    {"GameBlocker", &ProjectAssetPack::gameBlocker},
+	auto& pack = *m_currentPack;
+	const ProjectLevelCatalogParsing::TextField textFields[] = {
+	    {"DisplayName", pack.displayName},
+	    {"Parent", pack.parentPackId},
+	    {"SourceUrl", pack.sourceUrl},
+	    {"SourcePage", pack.sourcePageUrl},
+	    {"Archive", pack.archiveName},
+	    {"ArchiveSha256", pack.archiveSha256},
+	    {"Version", pack.version},
+	    {"License", pack.license},
+	    {"GameBlocker", pack.gameBlocker},
 	};
 
-	if (ProjectLevelCatalogParsing::AssignTextField(*m_currentPack, key, value, textFields))
+	if (ProjectLevelCatalogParsing::AssignTextField(textFields, key, value))
 	{
 		return;
 	}
 
 	if (key == "Root")
 	{
-		m_currentPack->rootPath = ResolveProjectPath(value);
+		pack.rootPath = ResolveProjectPath(value);
 	}
 	else if (key == "ExtractRoot")
 	{
-		m_currentPack->extractionPath = ResolveProjectPath(value);
+		pack.extractionPath = ResolveProjectPath(value);
 	}
 	else if (key == "Required")
 	{
 		const std::filesystem::path requiredPath(Strings::UnquoteCopy(value));
-		m_currentPack->requiredRelativePath = requiredPath.lexically_normal();
+		pack.requiredRelativePath = requiredPath.lexically_normal();
 	}
 	else if (key == "SourceFiles")
 	{
-		m_currentPack->sourceFilesManifestPath = ResolveProjectPath(value);
+		pack.sourceFilesManifestPath = ResolveProjectPath(value);
 	}
 	else if (key == "ArchiveBytes")
 	{
-		m_currentPack->archiveBytes = ParseByteCount(value);
+		pack.archiveBytes = ParseByteCount(value);
 	}
 	else if (key == "External")
 	{
-		m_currentPack->bExternal = ParseBool(value);
+		pack.bExternal = ParseBool(value);
 	}
 	else if (key == "DownloadSupported")
 	{
-		m_currentPack->bDownloadSupported = ParseBool(value);
+		pack.bDownloadSupported = ParseBool(value);
 	}
 	else if (key == "GameSupported")
 	{
-		m_currentPack->bGameSupported = ParseBool(value);
+		pack.bGameSupported = ParseBool(value);
 	}
 	else
 	{

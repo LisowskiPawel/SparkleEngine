@@ -60,7 +60,7 @@ Decisions: AC-03, AC-04, AC-05.
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/12_AssetCooker.md: Remove project/category/argument generality and duplicate shader sequencing.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Fix the sole product to Showcase and use a small explicit CLI. Retire ALL/discovery, permissive positional permutations and unused fine-grained subsets; retain/update the active cook-assets/cook-textures callers together. Remove AssetCooker-owned shader stage and narrow cook-project/cook-shaders promises; Launcher already sequences ShaderCompiler. Keep one working Cook All and noninteractive Editor/Launcher integration.
@@ -93,7 +93,7 @@ Decisions: AC-01, AC-02, AC-06.
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/12_AssetCooker.md: Consolidate parallel preparation/publication.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
 
 Required delivery:
 Remove redundant orchestration/state surfaced by stages 1/2. Retain parallel independent preparation, one supervised TextureCooker request-file stage, bounded cancellation/settlement and complete publication. One operation/process never implies one worker or global serial cooking.
@@ -123,13 +123,13 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/12_AssetCooker.md. Review Tools/Cooking/AssetCooker across the whole owner and its real callers. Ship ready deletions in the current session.
 
+Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Start with planning, dispatch, child tools and parallel scene preparation. Remove aggregate counters or banners used only for display, redundant preflight checks and catch/log/rethrow chains. Keep one failure at the admission, worker or publication owner, machine-readable progress with a real consumer, and safe accepted-output handling.
 
 Run the affected cook command and a rejected input. Confirm that critical errors propagate once and that progress and accepted output still work.
-
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study ShaderMake frontend in Docs/References.md#integration-precedents and NVIDIA engineering standards in Docs/References.md#code-style. Keep a concise CLI and a named cook result. Worker and publication owners supply one actionable failure. Delete reporting, repeated preflight and exception wrappers with their exclusive fields and callers.
