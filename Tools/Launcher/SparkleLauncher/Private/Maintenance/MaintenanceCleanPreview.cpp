@@ -1,8 +1,6 @@
-#include "Maintenance/MaintenanceCleanPreview.h"
-#include "Maintenance/MaintenanceCleanSteps.h"
+#include "SparkleLauncher/MaintenanceOperations.h"
 
 #include <system_error>
-#include <utility>
 
 namespace SparkleLauncher
 {
@@ -57,48 +55,4 @@ namespace SparkleLauncher
 			errorCode.clear();
 		}
 	}
-
-	static void AddCleanTarget(MaintenanceOperationPlan& plan, std::string displayName, std::filesystem::path path, std::string detail)
-	{
-		MaintenanceCleanTarget target;
-		target.DisplayName = std::move(displayName);
-		target.Path = std::move(path);
-		target.Detail = std::move(detail);
-		InspectMaintenanceCleanTarget(target);
-		plan.CleanTargets.push_back(std::move(target));
-	}
-
-	static std::string CleanTargetDisplayName(std::string_view displayName)
-	{
-		static constexpr std::string_view cleanPrefix = "Clean ";
-		return std::string(displayName.starts_with(cleanPrefix) ? displayName.substr(cleanPrefix.size()) : displayName);
-	}
-
-	static std::string CleanTargetDetail(const MaintenanceCleanStep& step)
-	{
-		if (!step.PreviewDetail.empty())
-		{
-			return step.PreviewDetail;
-		}
-
-		switch (step.CleanBehavior)
-		{
-			case MaintenanceCleanBehavior::RemoveDirectoryContentsPreservingPath:
-				return "Directory contents are removed except the preserved path: " + step.PreservedPath.string();
-			case MaintenanceCleanBehavior::RemoveRootGeneratedFiles:
-				return "Only recognized root CMake and IDE generated files are removed.";
-			case MaintenanceCleanBehavior::RemovePath:
-				return "The exact generated or user-local path selected by this clean scope is removed.";
-		}
-		return "Generated output selected by this clean scope.";
-	}
-
-	void InspectMaintenanceCleanTargets(MaintenanceOperationPlan& plan)
-	{
-		for (const MaintenanceCleanStep& step : BuildMaintenanceCleanSteps(plan))
-		{
-			AddCleanTarget(plan, CleanTargetDisplayName(step.DisplayName), step.DestructivePath, CleanTargetDetail(step));
-		}
-	}
-
 }

@@ -28,5 +28,5 @@ private:
 	static bool PathExists(const std::filesystem::path& path);
 	static bool CategoryNeedsScenes(AssetCookerCategory category) noexcept;
 	static void AddPlanSteps(AssetCookerCategory category, std::vector<AssetCookerPlanStep>& outSteps);
-	static bool CollectSceneEntries(const std::filesystem::path& projectRoot, std::vector<AssetCookerSceneEntry>& outEntries, AssetCookerDiagnostics& diagnostics);
+	static bool CollectSceneProducts(AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics);
 };

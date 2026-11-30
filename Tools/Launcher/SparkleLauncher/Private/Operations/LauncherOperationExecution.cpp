@@ -1,6 +1,5 @@
 #include "Operations/LauncherOperationExecution.h"
 
-#include <type_traits>
 #include <utility>
 
 namespace SparkleLauncher
@@ -27,18 +26,7 @@ namespace SparkleLauncher
 	OperationRecord RunLauncherOperationPlan(LauncherOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation)
 	{
 		return std::visit(
-		    [&outputCallback, cancellation](auto&& typedPlan) -> OperationRecord
-		    {
-			    using Plan = std::remove_cvref_t<decltype(typedPlan)>;
-			    if constexpr (std::is_same_v<Plan, MaintenanceOperationPlan>)
-			    {
-				    return RunLauncherOperationPlan(std::move(typedPlan), outputCallback);
-			    }
-			    else
-			    {
-				    return RunLauncherOperationPlan(std::move(typedPlan), outputCallback, cancellation);
-			    }
-		    },
+		    [&outputCallback, cancellation](auto&& typedPlan) -> OperationRecord { return RunLauncherOperationPlan(std::move(typedPlan), outputCallback, cancellation); },
 		    std::move(plan));
 	}
 

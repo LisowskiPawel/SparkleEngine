@@ -8,15 +8,6 @@
 
 namespace SparkleLauncher
 {
-	static Process::ChildProcessRequest MakeConfigureRequest(const BuildWorkspaceOperationPlan& plan)
-	{
-		if (!plan.Request.SourceDependencyId.empty())
-		{
-			return MakeCMakeDependencySyncRequest(plan.Request.WorkspaceRoot, plan.Toolchain, plan.Operation.Id, plan.Request.SourceDependencyId, "SyncSourceDependency.txt");
-		}
-		return MakeCMakeConfigureRequest(plan.Request.WorkspaceRoot, plan.Toolchain, plan.Operation.Id, "Configure.txt");
-	}
-
 	static std::vector<std::string> RequireBuildTargets(const BuildWorkspaceOperationPlan& plan, BuildWorkspaceScope scope)
 	{
 		std::vector<std::string> targets = ResolveWorkspaceBuildTargets(plan, scope);
@@ -43,7 +34,7 @@ namespace SparkleLauncher
 		BuildWorkspaceOperationStep step;
 		step.Id = "configure";
 		step.DisplayName = "Generate build files";
-		step.Request = MakeConfigureRequest(plan);
+		step.Request = MakeCMakeConfigureRequest(plan.Request.WorkspaceRoot, plan.Toolchain, plan.Operation.Id, plan.Request.SourceDependencyId);
 		step.bUpdatesBuildFilesFreshness = plan.Request.SourceDependencyId.empty();
 		steps.push_back(std::move(step));
 	}

@@ -153,7 +153,5 @@ int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 	}
 
 	progress.Report("Cooked textures published", totalWork, totalWork);
-
-	ToolConsole::Message(std::cout, ToolConsoleSeverity::Info, "Cooked texture generation", {ToolConsole::Field("textures", std::to_string(requests.size()))});
 	return TextureCookerConstants::ExitSuccess;
 }

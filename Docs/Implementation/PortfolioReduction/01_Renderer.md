@@ -4,7 +4,7 @@
 
 Remaining: partial Stage 0 qualification and **four delivery stages (1-4)**. The [shared stage protocol](README.md#stage-protocol) applies. Remove each verified stage in its delivery change and list only unmet work in partial stages.
 
-**Execution order: 01 of 21 (first focused visit).** Start: Stages 0-1 in Wave 1. Resume / dependency: Stages 2-4 in Wave 7, after runtime/content contracts are narrowed. Follow the [stage queue](README.md#suggested-execution-order); do not finish this whole file before a listed prerequisite. Dominant owners may change this module earlier as part of a complete system.
+**Execution order: 01 of 21 (first focused visit).** Start: Stages 0-1 in Wave 1. Resume / dependency: Stages 2-4 in Wave 7, after runtime/content contracts are narrowed. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 ## Outcome and ownership
 
@@ -23,7 +23,7 @@ Dominant execution owner for: AP-03, RE-01, RE-02, RE-03, RE-04, RE-05, RE-06, R
 
 **Structural acceptance:** map the complete retained frame on both APIs, exercise both GBuffer routes and animated geometry, and compare resources/state/branches plus the required image/cost bounds. Reject a one-option lighting selector, combined mega-pass file or blanket deletion of temporal/capture resources still used by the frame.
 
-**Reference application:** [P2 and P5](README.md#reference-choices-and-limits) guide pass dependencies and justified invalidation; [SDK integration precedents](../../References.md#integration-precedents) inform application-owned resources. No new graph-caching or SDK-integration project is added.
+**References used in the stages.** [Integration precedents](../../References.md#integration-precedents), [Code organization examples](../../References.md#code-style), [Color and presentation references](../../References.md#decals-grading-and-hdr), [glTF and material references](../../References.md#path-transport-and-materials), [Native tools and APIs](../../References.md#tools-and-apis). Each prompt identifies the counterpart and the local source shape to accept.
 
 Apply the [shared before/after design gate](README.md#reshape-the-surviving-design) within the existing owning stages; these requirements do not authorize additional feature cuts.
 
@@ -67,11 +67,18 @@ Continue from the [recorded baseline](../../../build/validation/portfolio-reduct
 ```text
 Finish the partial Stage 0 baseline for 01_Renderer.md. Read the linked evidence, retained contracts, shared stage protocol and five guides. Refresh source, content and binary identities where they changed and preserve concurrent work.
 
-- Capture ModernSponzaKnight on both APIs and both GBuffer routes. Match the prescribed Knight and CesiumMan animation sample times and record the resolved controls for all comparison frames.
-- Exercise graph replacement during a pending Radiance capture through the retained renderer. Use the delayed native copy observations already recorded for the allocation and fence checks.
+If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+
+Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+
+- Finish publishing the pinned ModernSponzaKnight texture cook, then capture both APIs and both GBuffer routes at 0, 0.5 and 1 s. Record resolved controls and clip/history identity for Knight and the captured CesiumMan frames.
 - Record the remaining baseline input, image and cost observations required by CHECKS.md. Keep corrupt output, failed cases and unmatched comparison frames explicitly unqualified. Report the actual camera, frame and history identities with raw signals.
 
 Record results and limits in ignored stage evidence. Apply CodeStyle to any necessary baseline repair and remove temporary probes at handoff. Remove Stage 0 when its remaining exits pass. Keep the recorded decisions and Stage 1 qualification separate.
+
+Acceptance criteria
+- Reference shape. Study Falcor graph compilation in Docs/References.md#integration-precedents and Epic Render Dependency Graph in Docs/References.md#code-style. Trace frame inputs, declared pass resources, execution and outputs through separate owners. Put baseline commands around the existing frame path and record where topology actually invalidates.
+- Low-complexity acceptance. Trace the delivered call path through its real consumer. Confirm intent-named orchestration, one responsibility per function and cohesive capability or lifetime files. Flag mixed-level functions or god files in the owning stage and keep independent qualification moving. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
 ```
 
 ## Stage 1: Delete the independent Reference renderer as one system
@@ -85,11 +92,20 @@ Continue from the [isolated candidate and checks](../../../build/validation/port
 ```text
 Finish Stage 1 of 01_Renderer.md from the isolated retirement candidate. Read the linked receipts, retained contracts, shared stage protocol and five guides. Refresh current callers, content, SDKs and working-tree identity before adapting the candidate. Preserve concurrent work.
 
-- Complete Stage 0 and match the candidate to the repaired baseline. Resolve remaining image differences and unpaired final frames. Run the unobserved history invalidation, provider, capture failure, shutdown and cost checks in CHECKS.md through the actual retained owners.
+If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+
+Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+
+- Finish the baseline observations required to match and adopt the candidate. Compare resident textures, history and the first differing lighting resource for D3D12 ray-traced Bistro and CesiumMan's unstable first pose. Vulkan Sponza lighting differs between Reference-enabled runs, so match initial state and history before assessing the candidate. Match the unpaired final frames. Complete live scene-edit invalidation and the remaining provider, capture failure and shutdown checks in CHECKS.md through the actual retained owners.
+- Repeat the cost checks under matched workloads. The graph-replacement runs completed on both APIs, but peak process commit exceeded the paired memory allowance in both preflights.
 - Bring the verified candidate into the current tree as one change. Reconcile the CornellBox description against the current catalogue. Preserve direct real-time composition, native capture, TinyEXR input, explicit thread ownership and parallel recording. Keep one path with no compatibility readers, aliases or retired registrations.
 - Recook active outputs and confirm the final source, registrations, package expectations and actual clients against the closure manifest. Recheck affected builds, shaders, shared consumers and CodeStyle on the final changes. Record final net savings with every replacement and all unresolved observations.
 
 Keep the stage open for missing or failing evidence. Remove the stage and its closure row when the final change passes. Keep later decisions and conditional cuts independent. Remove temporary probes at handoff.
+
+Acceptance criteria
+- Reference shape. Study Falcor graph compilation in Docs/References.md#integration-precedents and Epic Render Dependency Graph in Docs/References.md#code-style. The live host enters the real-time graph directly. Graph edits own dependency and output removal, surviving passes own execution, and capture consumers own readback. Verify the candidate leaves no alternate workflow or wrapper.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 ```
 
 ## Stage 2: Remove advanced HDR display and lens effects
@@ -100,30 +116,27 @@ Decisions: RE-13, RE-14.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Remove advanced HDR display and lens effects.
-Read that plan, its Stage 0 evidence/dependencies, Docs/Implementation/PortfolioReduction/README.md, and Docs/CodeStyle.md, Docs/Engineering.md, Docs/Goals.md, Docs/References.md and Docs/Roadmap.md. Refresh actual source/callers and preserve unrelated/concurrent changes. Scope stays within the recorded decisions. Exhaust this stage's named retirement closure/participation: follow both outgoing dependencies and incoming users through code/data/build/runtime/docs, repeating until no newly orphaned owned node remains. Keep one owner per system.
+Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+
+If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
 
 Required delivery:
 Keep one explicit SDR presentation/output-color policy. Remove HDR display selection/metadata/branches and vignette/chromatic-aberration parameters, shader stages/settings/UI/defaults. Preserve EXR/HDR lighting inputs, internal linear/HDR math, sky environments and ordinary screenshot output. Keep resource transitions and CPU/shader ABI in sync.
 
-Implementation rules:
-- Apply this plan's Adapt the surviving design contract to surviving APIs, data, states, orchestration and callers. Use its bounded reference lessons; remove assumptions made obsolete by this stage.
-- Enforce every CodeStyle.md rule. Each changed function has one cohesive responsibility/invariant and an intent-based name. Orchestration states domain steps with explicit inputs/results; implementation operations own substantial I/O, decoding, math, validation, native or UI details. Do not create forwarding-only/numbered helpers or context/service bags to imitate separation.
-- Complete the cross-module producer/consumer change, registrations, settings/CLI/UI, schemas, build/dependency/package membership and docs. No legacy or backward-compatibility support for replaced owned contracts: no aliases, migrations, version gates, disabled stubs, old readers or dual implementations. Regenerate disposable output. Preserve required selected external SDK/ABI contracts.
-- Preserve parallel work, data-oriented layout, separate game/render ownership, immutable publication, worker settlement and GPU queue/fence lifetime. Simplify mechanisms, never concurrency or a retained feature.
+Implementation rules
+- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
+- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
-Acceptance criteria:
-- Prove the applicable survivor-design checks through real retained callers; show the before/after contracts and net result. Justify unchanged boundaries by retained invariants; no unused general protocol or replacement framework.
+Acceptance criteria
+- Reference shape. Study ITU HDR, Windows Advanced Color and Vulkan HDR metadata in Docs/References.md#decals-grading-and-hdr. Keep linear lighting, output transform and swap-chain presentation as distinct responsibilities. The present path has one SDR contract and no lens/HDR-display routing or duplicate CPU/shader parameters.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - No removed display/lens setting survives a profile or persisted option. SDR output, exposure/reconstruction and raw signal checks match defined tolerances on both backends. Runtime image parity is checked after regenerated shaders, not inferred from a host build.
-- Review each changed function and neighboring callers for responsibility, abstraction level, naming and actual data/lifetime ownership; remove duplicated policy/state and now-unused files/APIs. Run CMake/CodeStyle.ps1 -Mode Check -Path "<repo-relative-file>" for each changed owned C++/header/shader with clang-format 22.1.3, plus git diff --check. Use documentation/language checks for other files; formatting alone cannot pass the responsibility review.
-- Run the stage's positive and failure/lifetime checks on identified inputs and the affected real targets/APIs. An absent observation remains open. Provide a closure manifest classifying every discovered node as retired, retained with a named live consumer, or unresolved (stage stays open). No obsolete caller, registration, output expectation or compatibility route remains; include replacement/addition/moved code in the net footprint result.
 
-Failure modes to reject:
-- Old general machinery survives with fewer users, callers still carry retired policy, or code moves without exploiting the reduced scope.
+Failure modes to reject
 - HDR display retirement deletes linear/HDR lighting inputs or a stale settings/shader field keeps a removed effect alive.
 - Regenerated CPU/shader layouts disagree or SDR/exposure/reconstruction output regresses.
-- Renaming/moving code without simplification, mixed-responsibility functions, a surviving old/new path, serial replacement or premature CPU/GPU destruction fails delivery. Orphan helpers, target edges, feature flags, generated products or docs left behind after the visible feature disappears also fail delivery.
 
-Deliver the complete change and identity-bound commands/results, manual responsibility review, net code/state/API/dependency delta and remaining limits in ignored stage evidence. Remove temporary probes; do not add permanent test-only infrastructure. For a failed conditional cut, remove the failed candidate, keep one authorized working path and leave the cut open; do not ship a compatibility fallback. Prune only the stage whose acceptance actually passed and repair links.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
 ```
 
 ## Stage 3: Remove automatic mesh batching only through its cost gate
@@ -134,30 +147,27 @@ Decisions: RE-07.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Remove automatic mesh batching only through its cost gate.
-Read that plan, its Stage 0 evidence/dependencies, Docs/Implementation/PortfolioReduction/README.md, and Docs/CodeStyle.md, Docs/Engineering.md, Docs/Goals.md, Docs/References.md and Docs/Roadmap.md. Refresh actual source/callers and preserve unrelated/concurrent changes. Scope stays within the recorded decisions. Exhaust this stage's named retirement closure/participation: follow both outgoing dependencies and incoming users through code/data/build/runtime/docs, repeating until no newly orphaned owned node remains. Keep one owner per system.
+Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+
+If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
 
 Required delivery:
 Keep explicit authored instance groups and shared geometry/material resources; remove only automatic grouping/cache/planner policy if the chosen direct path stays within fixed retained-scene CPU/GPU/memory budgets. Preserve data-oriented instance packets, parallel extraction/recording and stable object identity. If a smaller parallel equivalent cannot meet the gate, retain the necessary optimized mechanism and leave this stage open.
 
-Implementation rules:
-- Apply this plan's Adapt the surviving design contract to surviving APIs, data, states, orchestration and callers. Use its bounded reference lessons; remove assumptions made obsolete by this stage.
-- Enforce every CodeStyle.md rule. Each changed function has one cohesive responsibility/invariant and an intent-based name. Orchestration states domain steps with explicit inputs/results; implementation operations own substantial I/O, decoding, math, validation, native or UI details. Do not create forwarding-only/numbered helpers or context/service bags to imitate separation.
-- Complete the cross-module producer/consumer change, registrations, settings/CLI/UI, schemas, build/dependency/package membership and docs. No legacy or backward-compatibility support for replaced owned contracts: no aliases, migrations, version gates, disabled stubs, old readers or dual implementations. Regenerate disposable output. Preserve required selected external SDK/ABI contracts.
-- Preserve parallel work, data-oriented layout, separate game/render ownership, immutable publication, worker settlement and GPU queue/fence lifetime. Simplify mechanisms, never concurrency or a retained feature.
+Implementation rules
+- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
+- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
-Acceptance criteria:
-- Prove the applicable survivor-design checks through real retained callers; show the before/after contracts and net result. Justify unchanged boundaries by retained invariants; no unused general protocol or replacement framework.
+Acceptance criteria
+- Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and NVRHI Programming Guide in Docs/References.md#tools-and-apis. Trace authored instances to shared mesh/material handles and direct parallel recording. Keep identity and range preparation out of submission. Accept the smaller path only within the existing cost bounds.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Compare Knight and Bistro geometry counts, draw/dispatch/build costs, CPU/GPU frame distributions and peak memory with equivalent images. Removing automatic batching cannot imply per-instance geometry duplication, serial loops or deleting explicit group support.
-- Review each changed function and neighboring callers for responsibility, abstraction level, naming and actual data/lifetime ownership; remove duplicated policy/state and now-unused files/APIs. Run CMake/CodeStyle.ps1 -Mode Check -Path "<repo-relative-file>" for each changed owned C++/header/shader with clang-format 22.1.3, plus git diff --check. Use documentation/language checks for other files; formatting alone cannot pass the responsibility review.
-- Run the stage's positive and failure/lifetime checks on identified inputs and the affected real targets/APIs. An absent observation remains open. Provide a closure manifest classifying every discovered node as retired, retained with a named live consumer, or unresolved (stage stays open). No obsolete caller, registration, output expectation or compatibility route remains; include replacement/addition/moved code in the net footprint result.
 
-Failure modes to reject:
-- Old general machinery survives with fewer users, callers still carry retired policy, or code moves without exploiting the reduced scope.
+Failure modes to reject
 - Automatic batching removal also deletes explicit instances, duplicates geometry or serializes extraction/recording.
 - The direct path violates frozen frame/memory/image bounds; the cut is declared passed despite an inconclusive comparison.
-- Renaming/moving code without simplification, mixed-responsibility functions, a surviving old/new path, serial replacement or premature CPU/GPU destruction fails delivery. Orphan helpers, target edges, feature flags, generated products or docs left behind after the visible feature disappears also fail delivery.
 
-Deliver the complete change and identity-bound commands/results, manual responsibility review, net code/state/API/dependency delta and remaining limits in ignored stage evidence. Remove temporary probes; do not add permanent test-only infrastructure. For a failed conditional cut, remove the failed candidate, keep one authorized working path and leave the cut open; do not ship a compatibility fallback. Prune only the stage whose acceptance actually passed and repair links.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
 ```
 
 ## Stage 4: Simplify the surviving real-time frame path
@@ -168,34 +178,51 @@ Decisions: RE-01, RE-02, RE-03, RE-05, RE-06, RE-08, RE-09, RE-10, RE-11, RE-12,
 
 ```text
 Implement Stage 4 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Simplify the surviving real-time frame path.
-Read that plan, its Stage 0 evidence/dependencies, Docs/Implementation/PortfolioReduction/README.md, and Docs/CodeStyle.md, Docs/Engineering.md, Docs/Goals.md, Docs/References.md and Docs/Roadmap.md. Refresh actual source/callers and preserve unrelated/concurrent changes. Scope stays within the recorded decisions. Exhaust this stage's named retirement closure/participation: follow both outgoing dependencies and incoming users through code/data/build/runtime/docs, repeating until no newly orphaned owned node remains. Keep one owner per system.
+Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+
+If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
 
 Required delivery:
 Collapse mode-routing/state wrappers and repeated representations made obsolete by stages 1/2. Keep frame-graph ownership, resource/queue lifetime and the selected algorithms. Repair surviving producer/consumer boundaries through RHI and ShaderAssets without a renderer rewrite or new rendering SDK feature campaign.
 
-Implementation rules:
-- Apply this plan's Adapt the surviving design contract to surviving APIs, data, states, orchestration and callers. Use its bounded reference lessons; remove assumptions made obsolete by this stage.
-- Enforce every CodeStyle.md rule. Each changed function has one cohesive responsibility/invariant and an intent-based name. Orchestration states domain steps with explicit inputs/results; implementation operations own substantial I/O, decoding, math, validation, native or UI details. Do not create forwarding-only/numbered helpers or context/service bags to imitate separation.
-- Complete the cross-module producer/consumer change, registrations, settings/CLI/UI, schemas, build/dependency/package membership and docs. No legacy or backward-compatibility support for replaced owned contracts: no aliases, migrations, version gates, disabled stubs, old readers or dual implementations. Regenerate disposable output. Preserve required selected external SDK/ABI contracts.
-- Preserve parallel work, data-oriented layout, separate game/render ownership, immutable publication, worker settlement and GPU queue/fence lifetime. Simplify mechanisms, never concurrency or a retained feature.
+Implementation rules
+- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
+- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
-Acceptance criteria:
-- Prove the applicable survivor-design checks through real retained callers; show the before/after contracts and net result. Justify unchanged boundaries by retained invariants; no unused general protocol or replacement framework.
+Acceptance criteria
+- Reference shape. Study Epic Render Dependency Graph in Docs/References.md#code-style and Falcor graph compilation in Docs/References.md#integration-precedents. Read graph construction, compile/invalidation and recording as distinct steps. Typed pass parameters expose dependencies and each pass owns its shader/resource mechanics instead of expanding a frame-wide coordinator.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - A specialist can trace GBuffer -> transport/reuse -> reconstruction -> exposure -> SDR and identify every resource/history reset/queue edge. Preserve failed and inconclusive comparisons. Current real-time image/Vulkan startup/material-parity issues remain open until actually observed fixed; removal builds do not close them.
-- Review each changed function and neighboring callers for responsibility, abstraction level, naming and actual data/lifetime ownership; remove duplicated policy/state and now-unused files/APIs. Run CMake/CodeStyle.ps1 -Mode Check -Path "<repo-relative-file>" for each changed owned C++/header/shader with clang-format 22.1.3, plus git diff --check. Use documentation/language checks for other files; formatting alone cannot pass the responsibility review.
-- Run the stage's positive and failure/lifetime checks on identified inputs and the affected real targets/APIs. An absent observation remains open. Provide a closure manifest classifying every discovered node as retired, retained with a named live consumer, or unresolved (stage stays open). No obsolete caller, registration, output expectation or compatibility route remains; include replacement/addition/moved code in the net footprint result.
 
-Failure modes to reject:
-- Old general machinery survives with fewer users, callers still carry retired policy, or code moves without exploiting the reduced scope.
+Failure modes to reject
 - Mode consolidation hides a rendering/queue dependency defect or deletes a retained GBuffer/lighting/debug route.
 - Old and new state/parameter representations remain, or new global locks/drains remove frame parallelism.
-- Renaming/moving code without simplification, mixed-responsibility functions, a surviving old/new path, serial replacement or premature CPU/GPU destruction fails delivery. Orphan helpers, target edges, feature flags, generated products or docs left behind after the visible feature disappears also fail delivery.
 
-Deliver the complete change and identity-bound commands/results, manual responsibility review, net code/state/API/dependency delta and remaining limits in ignored stage evidence. Remove temporary probes; do not add permanent test-only infrastructure. For a failed conditional cut, remove the failed candidate, keep one authorized working path and leave the cut open; do not ship a compatibility fallback. Prune only the stage whose acceptance actually passed and repair links.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+```
+
+## Cleanup stage
+
+**Implementation prompt:**
+
+```text
+Implement the cleanup stage in Docs/Implementation/PortfolioReduction/01_Renderer.md. Review Engine/Renderer across the whole owner and its real callers. Ship ready deletions in the current session.
+
+Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+
+Start with frame graph preparation and recording, pass diagnostics, resource binding and provider startup. Delete redundant host log output, caller-side checks of established invariants and debug data formatting with no consumer. Preserve the graph failure cause, named pass scopes, useful timing and memory evidence, captures and selected signal views. Treat diagnostics visible to a graphics reviewer as valuable only when they have a live Sparkle consumer and a comparable NVIDIA precedent.
+
+Exercise affected graph creation and real-time execution on each affected backend. Use the existing capture or signal view to check the retained pass identity and diagnostic output.
+
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+
+Acceptance criteria
+- Reference shape. Study Falcor pass profiling in Docs/References.md#tools-and-apis and NVIDIA engineering standards in Docs/References.md#code-style. Keep pass scope and graph failure evidence with their existing owners. Delete only proven nonessential formatting and duplicate checks so a pass reads as record work, with RHI submission and diagnostic mechanics outside it.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers. Review FrameGraph and RenderCoordinator templates for concrete entry points where all callers follow the same path. Preserve typed pass dependencies and parallel recording.
 ```
 
 ## Ownership handover
 
 Before closing the last stage, read the surviving implementation with its callers and explain its data flow, invariants, threading, failures and destruction in plain source-oriented terms. Remove newly unused state/types/files/build membership, temporary validation code and duplicated comments/docs. Keep evidence outside active plans and current architecture guidance with its proper owner. The shared completion gate applies even to an all-retained module; do not invent deletions to satisfy a line quota.
 
-Use the implementation prompt attached to the next unmet stage; complete that stage's acceptance and failure checks before pruning it.
+Take the next ready implementation prompt. Prune verified actions and continue independent work while any checks stay open.

@@ -1,5 +1,6 @@
 [Level]
 Name = Sponza
+SceneAsset = Sponza/Publisher/glTF/Sponza
 
 [Camera]
 Position = 5.39070892, 6.53460836, 0.260092318
@@ -26,6 +27,3 @@ DirectionalLight1IlluminanceLux = 3.29999995
 DirectionalLight1Direction = -0.022054093, -0.862778544, -0.505100787
 DirectionalLight1AngularSizeRadians = 0.145438284
 DirectionalLight1CastShadow = true
-
-[SceneAssets]
-Asset = Sponza/Publisher/glTF/Sponza

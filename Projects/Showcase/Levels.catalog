@@ -8,8 +8,8 @@ Selected = true
 
 [Level]
 Id = ModernSponzaKnight
-DisplayName = Modern Sponza: Animated Knight
-Description = Add an animated knight character to the Modern Sponza environment.
+DisplayName = Modern Sponza: Knight
+Description = Explore the Modern Sponza environment with Curtains and the Knight character.
 Source = Levels/ModernSponzaKnight.level
 SceneSource = Assets/Meshes/ModernSponza/Base/main_sponza/NewSponza_Main_glTF_003.gltf
 SceneSource = Assets/Meshes/ModernSponza/AddOns/Curtains/pkg_a_curtains/NewSponza_Curtains_glTF.gltf

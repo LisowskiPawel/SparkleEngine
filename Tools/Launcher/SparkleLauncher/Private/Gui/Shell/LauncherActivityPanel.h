@@ -10,6 +10,7 @@
 #include <functional>
 
 class QLabel;
+class QHBoxLayout;
 class QListWidget;
 class QListWidgetItem;
 class QProgressBar;
@@ -29,7 +30,7 @@ namespace SparkleLauncher
 
 		void ShowMessage(const QString& message);
 		void RegisterRun(const QString& runId, const QString& title);
-		void DisplayOperationStarted(const QString& runId, const QString& title);
+		void DisplayOperationStarted(const QString& runId);
 		void AppendOperationOutput(const QString& runId, const QString& outputText);
 		void UpdateOperationProgress(const QString& runId, const QString& phase, quint64 completed, quint64 total);
 		void DisplayOperationFinished(const QString& runId, const OperationRecord& result);
@@ -51,12 +52,14 @@ namespace SparkleLauncher
 		};
 
 		QIcon IconForState(OperationStatus state) const;
+		QFrame* CreateActivityHeader(const std::function<void(QWidget*)>& registerFocusable);
+		QFrame* CreateRunListPane(const std::function<void(QWidget*)>& registerFocusable);
+		QFrame* CreateOutputPane(const LauncherIconLibrary& icons, const std::function<void(QWidget*)>& registerFocusable, std::function<void(const QString&)> cancelRun);
+		QHBoxLayout* CreateOutputControls(QFrame& pane, const LauncherIconLibrary& icons, const std::function<void(QWidget*)>& registerFocusable, std::function<void(const QString&)> cancelRun);
 		void DisplaySelectedRunOutput(QListWidgetItem* currentItem);
-		void CopySelectedRunOutput();
-		void ToggleExpanded();
-		void SetRunState(const QString& runId, OperationStatus state, const QString& title);
-		void AppendRunOutput(const QString& runId, const QString& text);
+		static void AppendRunOutput(RunRecord& run, const QString& text);
 		void UpdateRunItem(const RunRecord& run);
+		void ShowRunProgress(const RunRecord& run);
 		void SetExpanded(bool bExpanded);
 
 		QFrame* m_detailsPanel = nullptr;
@@ -69,6 +72,7 @@ namespace SparkleLauncher
 		QPushButton* m_copyOutputButton = nullptr;
 		QPushButton* m_cancelRunButton = nullptr;
 		QHash<QString, RunRecord> m_runs;
+		QString m_latestResultId;
 		QIcon m_queuedIcon;
 		QIcon m_runningIcon;
 		QIcon m_doneIcon;

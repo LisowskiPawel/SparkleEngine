@@ -3,30 +3,51 @@
 #include <QtCore/QStringList>
 #include <QtWidgets/QMessageBox>
 
+#include <utility>
+#include <vector>
+
 namespace SparkleLauncher
 {
+	static QString DescribeCleanTargets(const std::vector<MaintenanceCleanStep>& steps)
+	{
+		QStringList targets;
+		for (const auto& step : steps)
+		{
+			QString target = QString::fromStdString(step.DisplayName) + "\n" + QString::fromStdWString(step.DestructivePath.wstring());
+			if (!step.PreviewDetail.empty())
+			{
+				target += "\n" + QString::fromStdString(step.PreviewDetail);
+			}
+			if (!step.PreservedPath.empty())
+			{
+				target += "\nPreserved: " + QString::fromStdWString(step.PreservedPath.wstring());
+			}
+			if (step.CleanBehavior == MaintenanceCleanBehavior::RemoveRootGeneratedFiles)
+			{
+				target += "\nOnly recognized root CMake and IDE generated files.";
+			}
+			targets.push_back(std::move(target));
+		}
+		return "Targets to clean:\n\n" + targets.join("\n\n");
+	}
+
 	bool ConfirmLauncherRunRequest(QWidget& parent, LauncherOperationRequest& request)
 	{
-		auto* clean = std::get_if<MaintenanceOperationRequest>(&request.Inputs);
-		if (clean == nullptr || clean->bDestructiveActionConfirmed)
+		const auto* clean = std::get_if<MaintenanceOperationRequest>(&request.Inputs);
+		if (!clean || clean->bDestructiveActionConfirmed || request.ConfirmedClean)
 		{
 			return true;
 		}
 
-		const bool bCustomCleanRequested = clean->bCleanLevelContent || !clean->RequestedCleanTargets.empty();
-		const auto plan = PlanLauncherOperation("workspace.clean", *clean);
+		auto plan = PlanLauncherOperation("workspace.clean", *clean);
 		if (plan.Operation.Failure)
 		{
 			QMessageBox::warning(&parent, "Clean targets could not be resolved", QString::fromStdString(plan.Operation.Failure->Summary));
 			return false;
 		}
-		QStringList targets;
-		for (const auto& target : plan.CleanTargets)
-		{
-			targets.push_back(QString::fromStdString(target.DisplayName) + "\n" + QString::fromStdWString(target.Path.wstring()) + "\n" + QString::fromStdString(target.Detail));
-		}
-		QString message = "Targets to clean:\n\n" + targets.join("\n\n");
 
+		const bool bCustomCleanRequested = clean->bCleanLevelContent || !clean->RequestedCleanTargets.empty();
+		QString message = DescribeCleanTargets(plan.Steps);
 		message += bCustomCleanRequested ? "\n\nThis removes only the generated outputs mapped to the selected action. Continue?"
 		                                 : "\n\nThis removes generated files for the selected scope. Continue?";
 
@@ -47,7 +68,8 @@ namespace SparkleLauncher
 			return false;
 		}
 
-		clean->bDestructiveActionConfirmed = true;
+		plan.bCanRun = true;
+		request.ConfirmedClean.emplace(std::move(plan));
 		return true;
 	}
 }

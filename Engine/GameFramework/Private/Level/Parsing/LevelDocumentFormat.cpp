@@ -7,6 +7,7 @@
 #include "Level/Parsing/LightingSectionParser.h"
 #include "Level/Parsing/SkySectionParser.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Paths/CookedAssetPaths.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <format>
@@ -26,37 +27,17 @@ static void ParseLevelSectionField(const LevelParsing::ParsedLevelLine& parsedLi
 		return;
 	}
 
+	if (parsedLine.key == "SceneAsset")
+	{
+		std::filesystem::path sceneAsset(Strings::UnquoteCopy(parsedLine.value));
+		if (!levelDesc.sceneAsset.empty() || !Paths::IsSceneAssetName(sceneAsset))
+		{
+			throw Diagnostics::Error("SceneAsset must be a single relative asset name without a file extension.");
+		}
+		levelDesc.sceneAsset = std::move(sceneAsset);
+		return;
+	}
 	throw Diagnostics::Error("Unsupported level field: " + parsedLine.key);
-}
-
-static void ParseSceneAssetsSectionField(const LevelParsing::ParsedLevelLine& parsedLine, LevelDesc& levelDesc)
-{
-	if (parsedLine.key != "Asset")
-	{
-		throw Diagnostics::Error("Unsupported scene-assets field: " + parsedLine.key);
-	}
-
-	const std::string value = Strings::UnquoteCopy(parsedLine.value);
-	const std::size_t separator = value.find('|');
-	if (separator != std::string::npos && value.find('|', separator + 1u) != std::string::npos)
-	{
-		throw Diagnostics::Error("Scene asset reference contains multiple catalog separators.");
-	}
-
-	SceneAssetId assetId;
-	const std::string_view reference(value);
-	const std::string_view instanceId = reference.substr(0, separator);
-	assetId.value = Strings::TrimCopy(instanceId);
-	if (separator != std::string::npos)
-	{
-		const std::string_view catalogId = reference.substr(separator + 1u);
-		assetId.catalogValue = Strings::TrimCopy(catalogId);
-	}
-	if (assetId.value.empty() || (separator != std::string::npos && assetId.catalogValue.empty()))
-	{
-		throw Diagnostics::Error("Scene asset reference is empty.");
-	}
-	levelDesc.sceneAssetIds.push_back(std::move(assetId));
 }
 
 static void ParseField(LevelParsing::LevelFileSection currentSection, const LevelParsing::ParsedLevelLine& parsedLine, LevelDesc& levelDesc)
@@ -79,10 +60,6 @@ static void ParseField(LevelParsing::LevelFileSection currentSection, const Leve
 			LevelParsing::ParseLightingSectionField(parsedLine, levelDesc);
 			return;
 
-		case LevelParsing::LevelFileSection::SceneAssets:
-			ParseSceneAssetsSectionField(parsedLine, levelDesc);
-			return;
-
 		case LevelParsing::LevelFileSection::None:
 		default:
 			throw Diagnostics::Error("Level field appears outside a supported section.");
@@ -92,21 +69,12 @@ static void ParseField(LevelParsing::LevelFileSection currentSection, const Leve
 static void WriteLevelSection(std::ostream& output, const LevelDesc& levelDesc)
 {
 	output << "[Level]\n";
-	output << "Name = " << levelDesc.name << "\n\n";
-}
-
-static void WriteSceneAssetsSection(std::ostream& output, const LevelDesc& levelDesc)
-{
-	output << "[SceneAssets]\n";
-	for (const SceneAssetId& sceneAssetId : levelDesc.sceneAssetIds)
+	output << "Name = " << levelDesc.name << '\n';
+	if (!levelDesc.sceneAsset.empty())
 	{
-		output << "Asset = " << sceneAssetId.value;
-		if (!sceneAssetId.catalogValue.empty() && sceneAssetId.catalogValue != sceneAssetId.value)
-		{
-			output << '|' << sceneAssetId.catalogValue;
-		}
-		output << "\n";
+		output << "SceneAsset = " << levelDesc.sceneAsset.generic_string() << '\n';
 	}
+	output << '\n';
 }
 
 static void ParseDescriptionLine(std::string line, LevelParsing::LevelFileSection& section, LevelDesc& description)
@@ -166,5 +134,4 @@ void LevelParsing::WriteLevelDescription(std::ostream& output, const LevelDesc& 
 	WriteCameraSection(output, description);
 	WriteSkySection(output, description);
 	WriteLightingSection(output, description);
-	WriteSceneAssetsSection(output, description);
 }

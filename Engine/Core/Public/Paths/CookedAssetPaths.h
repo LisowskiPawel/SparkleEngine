@@ -17,12 +17,10 @@ namespace Filesystem
 	SPARKLE_CORE_API const std::filesystem::path& GetGlobalShaderMapPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedShaderLibraryPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedTextureRootPath();
-	SPARKLE_CORE_API const std::filesystem::path& GetCookedSceneManifestRootPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedMeshRootPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedMaterialRootPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedSkeletonRootPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedAnimationRootPath();
-	SPARKLE_CORE_API const std::filesystem::path& GetSceneAssetRegistryPath();
 	SPARKLE_CORE_API std::filesystem::path BuildGlobalShaderMapPath(const std::filesystem::path& cookedShaderRootPath);
 	SPARKLE_CORE_API std::filesystem::path BuildCookedShaderLibraryPath(const std::filesystem::path& cookedShaderRootPath);
 
@@ -33,8 +31,8 @@ namespace Filesystem
 
 namespace Paths
 {
-	SPARKLE_CORE_API std::filesystem::path CookedSceneManifest(std::string_view sceneAssetId);
-	SPARKLE_CORE_API std::filesystem::path CookedSceneManifestRelative(const std::filesystem::path& relativeManifestPath);
+	SPARKLE_CORE_API bool IsSceneAssetName(const std::filesystem::path& path);
+	SPARKLE_CORE_API std::filesystem::path CookedSceneAsset(const std::filesystem::path& sceneAsset);
 	SPARKLE_CORE_API std::filesystem::path CookedMeshAsset(std::uint64_t meshAssetId);
 	SPARKLE_CORE_API std::filesystem::path CookedMaterialAsset(std::uint64_t materialAssetId);
 	SPARKLE_CORE_API std::filesystem::path CookedSkeletonAsset(std::uint64_t skeletonAssetId);

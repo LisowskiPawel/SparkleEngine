@@ -4,6 +4,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
+#include "Core/Public/Paths/PathUtils.h"
 #include "Environment/EnvironmentVariables.h"
 #include "Level/LevelAsset.h"
 #include "Level/LevelRegistry.h"
@@ -14,6 +15,7 @@
 #include <utility>
 #include <format>
 #include <exception>
+#include <system_error>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_levelSessionLogger, "GameFramework.LevelSession");
 
@@ -66,8 +68,6 @@ void LevelSession::RequestLevelChange(std::string_view requestedLevelName) noexc
 	if (!requestedLevel)
 	{
 		m_lastLoadDiagnostic = std::format("Requested level '{}' has no valid level document. The active level is unchanged.", requestedLevelName);
-		m_levelChangeEvents.OnLevelLoadFailed.Broadcast(requestedLevelName);
-		SPDLOG_LOGGER_WARN(g_levelSessionLogger, "Requested level '{}' is not registered.", std::string(requestedLevelName));
 		return;
 	}
 	if (!m_bLevelChangeInProgress && m_activeLevel == requestedLevel)
@@ -137,7 +137,6 @@ void LevelSession::StartLevelChange(LevelAsset& requestedLevel) noexcept
 		m_loadingLevel = nullptr;
 		m_bLevelChangeInProgress = false;
 		SPDLOG_LOGGER_ERROR(g_levelSessionLogger, "Failed to start loading level '{}': {}", requestedLevelName, m_lastLoadDiagnostic);
-		m_levelChangeEvents.OnLevelLoadFailed.Broadcast(requestedLevelName);
 	}
 }
 
@@ -161,7 +160,6 @@ void LevelSession::RejectLevelLoad(LevelAsset& level, std::string diagnostic) no
 	m_lastLoadDiagnostic = std::move(diagnostic);
 	m_bLevelChangeInProgress = false;
 	SPDLOG_LOGGER_ERROR(g_levelSessionLogger, "Failed to load level '{}': {}", std::string(level.GetName()), m_lastLoadDiagnostic);
-	m_levelChangeEvents.OnLevelLoadFailed.Broadcast(level.GetName());
 }
 
 void LevelSession::ActivateLoadedLevel(LevelAsset& level, Assets::SceneLoadPackage package) noexcept
@@ -201,7 +199,7 @@ void LevelSession::CompleteLevelChange() noexcept
 	}
 	const Assets::SceneLoadPackage& package = *completion->Package;
 	const bool bStaleOwners = package.WorldGeneration != m_gameWorld.GetGeneration() || package.DocumentGeneration != m_documentGeneration;
-	if (bStaleOwners || package.CatalogGeneration != m_loadExecutor->GetCatalogGeneration())
+	if (bStaleOwners)
 	{
 		RejectLevelLoad(level, "Scene load package was rejected because an owner generation changed.");
 		return;
@@ -217,21 +215,36 @@ void LevelSession::CompleteLevelChange() noexcept
 	ActivateLoadedLevel(level, std::move(*completion->Package));
 }
 
-bool LevelSession::SaveActiveLevel() noexcept
+bool LevelSession::CanSaveActiveLevel() const
 {
-	if (!m_activeLevel || m_bLevelChangeInProgress)
+	constexpr bool bAuthoringProfile = SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING;
+	const bool bHasSourceDocument = m_activeLevel && m_activeLevel->HasSourceDocument();
+	const bool bLevelChangeRequested = m_pendingLevelChange || m_bLevelChangeInProgress;
+	if (!bAuthoringProfile || !bHasSourceDocument || bLevelChangeRequested)
 	{
 		return false;
 	}
 
+	const auto& workspace = Filesystem::GetWorkspaceRootPath();
+	std::error_code error;
+	return std::filesystem::is_regular_file(workspace / "CMakeLists.txt", error) && Paths::IsUnderRoot(Filesystem::GetProjectPath(), workspace / "Projects");
+}
+
+bool LevelSession::SaveActiveLevel() noexcept
+{
 	try
 	{
+		if (!CanSaveActiveLevel())
+		{
+			return false;
+		}
+
 		LevelDesc description = CaptureLevelWorldState(m_activeLevel->GetDescription(), m_gameWorld.AcquireReadView());
 		m_activeLevel->Save(std::move(description));
 		m_lastLoadDiagnostic.clear();
 		return true;
 	}
-	catch (const Diagnostics::Error& error)
+	catch (const std::exception& error)
 	{
 		m_lastLoadDiagnostic = error.what();
 		return false;

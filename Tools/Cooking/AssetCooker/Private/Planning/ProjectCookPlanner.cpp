@@ -14,6 +14,7 @@
 #include <map>
 #include <optional>
 #include <system_error>
+#include <unordered_set>
 #include <utility>
 
 bool ProjectCookPlanner::TryFindWorkspaceRoot(const std::filesystem::path& startPath, std::filesystem::path& outWorkspaceRoot)
@@ -121,7 +122,7 @@ bool ProjectCookPlanner::BuildProjectCookPlan(
 		return true;
 	}
 
-	return CollectSceneEntries(outPlan.projectRoot, outPlan.sceneEntries, diagnostics);
+	return CollectSceneProducts(outPlan, diagnostics);
 }
 
 bool ProjectCookPlanner::PathExists(const std::filesystem::path& path)
@@ -135,7 +136,11 @@ bool ProjectCookPlanner::CategoryNeedsScenes(AssetCookerCategory category) noexc
 	return category == AssetCookerCategory::All || category == AssetCookerCategory::Textures || category == AssetCookerCategory::SceneAssets;
 }
 
-static std::string AdmitSceneSource(const std::filesystem::path& meshRoot, const std::filesystem::path& sourcePath, std::map<std::string, AssetCookerSceneEntry>& entries)
+static std::size_t AdmitSceneSource(
+    const std::filesystem::path& meshRoot,
+    const std::filesystem::path& sourcePath,
+    std::map<std::string, std::size_t>& sourceIndices,
+    std::vector<AssetCookerSceneEntry>& entries)
 {
 	const auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, meshRoot);
 	if (!relativePath)
@@ -153,53 +158,61 @@ static std::string AdmitSceneSource(const std::filesystem::path& meshRoot, const
 	}
 	std::filesystem::path sceneIdPath = *relativePath;
 	const std::string sceneId = sceneIdPath.replace_extension().generic_string();
-	const auto [entry, bInserted] = entries.try_emplace(sceneId, AssetCookerSceneEntry{relativePath->generic_string(), sourcePath});
-	if (!bInserted && entry->second.sourcePath != sourcePath)
+	const auto [entry, bInserted] = sourceIndices.try_emplace(sceneId, entries.size());
+	if (bInserted)
 	{
-		throw Diagnostics::Error(std::format("Scene sources share cooked identity '{}': '{}' and '{}'.", sceneId, entry->second.sourcePath.string(), sourcePath.string()));
+		entries.push_back({sceneId, sourcePath});
 	}
-	return sceneId;
+	else if (entries[entry->second].sourcePath != sourcePath)
+	{
+		throw Diagnostics::Error(std::format("Scene sources share cooked identity '{}'.", sceneId));
+	}
+	return entry->second;
 }
 
-static void ValidateSceneBindings(const ProjectLevelCatalogEntry& level, const std::vector<std::string>& expectedIds)
+static std::filesystem::path ReadLevelSceneAsset(const ProjectLevelCatalogEntry& level)
 {
 	std::ifstream input(level.sourcePath);
 	if (!input.is_open())
 	{
 		throw Diagnostics::Error(std::format("Failed to open level file '{}'.", level.sourcePath.string()));
 	}
-	const LevelDesc description = LevelParsing::ReadLevelDescription(input, level.sourcePath);
-	if (!std::ranges::is_permutation(description.sceneAssetIds, expectedIds, std::ranges::equal_to{}, &SceneAssetId::value))
+	LevelDesc description = LevelParsing::ReadLevelDescription(input, level.sourcePath);
+	if (description.sceneAsset.empty() != level.sceneSourcePaths.empty())
 	{
-		throw Diagnostics::Error(std::format("Level '{}' scene bindings do not match the declared scene sources.", level.id));
+		throw Diagnostics::Error(std::format("Level '{}' must declare both a scene asset and scene inputs, or omit both.", level.id));
 	}
+	return std::move(description.sceneAsset);
 }
 
-static void CollectLevelSceneEntries(const ProjectLevelCatalogEntry& level, const std::filesystem::path& meshRoot, std::map<std::string, AssetCookerSceneEntry>& entries)
+bool ProjectCookPlanner::CollectSceneProducts(AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics)
 {
-	std::vector<std::string> expectedIds;
-	expectedIds.reserve(level.sceneSourcePaths.size());
-	for (const std::filesystem::path& sourcePath : level.sceneSourcePaths)
-	{
-		expectedIds.push_back(AdmitSceneSource(meshRoot, sourcePath, entries));
-	}
-	ValidateSceneBindings(level, expectedIds);
-}
-
-bool ProjectCookPlanner::CollectSceneEntries(const std::filesystem::path& projectRoot, std::vector<AssetCookerSceneEntry>& outEntries, AssetCookerDiagnostics& diagnostics)
-{
-	const std::filesystem::path meshRoot = Paths::Normalize(projectRoot / "Assets" / "Meshes");
-	std::map<std::string, AssetCookerSceneEntry> entries;
+	const auto meshRoot = Paths::Normalize(plan.projectRoot / "Assets" / "Meshes");
+	std::map<std::string, std::size_t> sourceIndices;
+	std::unordered_set<std::wstring> sceneAssets;
 	try
 	{
-		const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(projectRoot);
+		const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(plan.projectRoot);
 		for (const ProjectLevelCatalogEntry& level : catalog.levels)
 		{
 			if (!level.bSelected)
 			{
 				continue;
 			}
-			CollectLevelSceneEntries(level, meshRoot, entries);
+			auto sceneAsset = ReadLevelSceneAsset(level);
+			if (!sceneAsset.empty())
+			{
+				if (!sceneAssets.insert(Paths::MakePathKey(sceneAsset)).second)
+				{
+					throw Diagnostics::Error(std::format("Level '{}' repeats a selected scene asset.", level.id));
+				}
+				auto& product = plan.sceneProducts.emplace_back();
+				product.sceneAsset = std::move(sceneAsset);
+				for (const auto& source : level.sceneSourcePaths)
+				{
+					product.sourceIndices.push_back(AdmitSceneSource(meshRoot, source, sourceIndices, plan.sceneEntries));
+				}
+			}
 			if (!catalog.HasLevelSourceInputs(level))
 			{
 				throw Diagnostics::Error(std::format("Catalog level '{}' is unavailable: '{}'.", level.id, level.sourcePath.string()));
@@ -210,12 +223,6 @@ bool ProjectCookPlanner::CollectSceneEntries(const std::filesystem::path& projec
 	{
 		diagnostics.AddError(error.what());
 		return false;
-	}
-
-	outEntries.reserve(entries.size());
-	for (auto& [sceneId, entry] : entries)
-	{
-		outEntries.push_back(std::move(entry));
 	}
 	return true;
 }

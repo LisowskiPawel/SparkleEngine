@@ -80,10 +80,6 @@ namespace LevelParsing
 		{
 			return LevelFileSection::Lighting;
 		}
-		if (sectionName == "SceneAssets")
-		{
-			return LevelFileSection::SceneAssets;
-		}
 		throw Diagnostics::Error(std::format("Unsupported level section '{}'.", sectionName));
 	}
 

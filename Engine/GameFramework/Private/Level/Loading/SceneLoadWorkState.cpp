@@ -1,67 +1,72 @@
 #include "PCH.h"
 #include "Level/Loading/SceneLoadWorkState.h"
-#include "Level/Loading/SceneLoadPackageBuilder.h"
-#include "Assets/SceneAssetCatalog.h"
+
 #include "Assets/Loading/SceneAssetFileReader.h"
 #include "Assets/Loading/SceneAssetPayloadDecoder.h"
+#include "Assets/Loading/SceneMeshDecoder.h"
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <string>
-#include <optional>
-#include <format>
-#include <unordered_set>
+#include <span>
 #include <utility>
 
 namespace Assets
 {
-	void SceneLoadWorkState::PreparePackage(std::uint64_t requestId, std::uint64_t worldGeneration, std::uint64_t documentGeneration, LevelDesc level, const SceneAssetCatalog& catalog)
+	SceneLoadWorkState::SceneLoadWorkState(const std::filesystem::path& root) :
+	    Publication(root),
+	    m_files{CookedAssetFileSet(Publication, AllocationBudget), CookedAssetFileSet(Publication, AllocationBudget)}
 	{
-		constexpr std::size_t MaximumAssetsPerRequest = 256;
-		if (level.sceneAssetIds.size() > MaximumAssetsPerRequest)
-		{
-			throw Diagnostics::Error("Level exceeds the bounded scene-asset request capacity.");
-		}
+	}
+
+	void SceneLoadWorkState::PreparePackage(std::uint64_t requestId, std::uint64_t worldGeneration, std::uint64_t documentGeneration, LevelDesc level)
+	{
 		Package = std::make_unique<SceneLoadPackage>();
 		Package->RequestId = requestId;
 		Package->WorldGeneration = worldGeneration;
 		Package->DocumentGeneration = documentGeneration;
-		Package->CatalogGeneration = catalog.GetGeneration();
 		Package->Level = std::move(level);
-		Assets.reserve(Package->Level.sceneAssetIds.size());
-		ResolveAssets(catalog);
 	}
 
-	void SceneLoadWorkState::ResolveAssets(const SceneAssetCatalog& catalog)
+	void SceneLoadWorkState::ReadManifest()
 	{
-		std::unordered_set<std::string> identities;
-		for (const SceneAssetId& id : Package->Level.sceneAssetIds)
+		m_manifest = SceneAssetFileReader::ReadManifest(Package->Level.sceneAsset, m_files[0]);
+		AllocationBudget.ReserveArray<std::shared_ptr<const Mesh>>(m_manifest.meshAssetReferences.size());
+		m_meshes.resize(m_manifest.meshAssetReferences.size());
+	}
+
+	template <typename T> static std::span<T> ResourceBatch(std::span<T> entries, std::size_t batch)
+	{
+		const auto split = entries.size() / SceneLoadWorkState::ResourceBatchCount;
+		return batch == 0 ? entries.first(split) : entries.subspan(split);
+	}
+
+	void SceneLoadWorkState::ReadResources(std::size_t batch)
+	{
+		CookedAssetFileSet& files = m_files[batch];
+		SceneAssetFileReader::ReadMeshes(ResourceBatch(std::span<const CookedSceneMeshAssetRef>(m_manifest.meshAssetReferences), batch), files);
+		if (batch == 0)
 		{
-			const bool bEmptyIdentity = id.IsEmpty();
-			const bool bUniqueIdentity = !bEmptyIdentity && identities.insert(id.value).second;
-			if (!bUniqueIdentity)
-			{
-				const std::string errorMessage = bEmptyIdentity ? "Level contains an empty scene asset identity." : std::format("Level contains duplicate scene asset identity '{}'.", id.value);
-				throw Diagnostics::Error(errorMessage);
-			}
-			const std::optional<std::filesystem::path> manifest = catalog.Resolve(id.GetCatalogValue());
-			if (!manifest)
-			{
-				throw Diagnostics::Error(std::format("Scene asset catalog ID '{}' for instance '{}' is absent from catalog generation {}.", id.GetCatalogValue(), id.value, catalog.GetGeneration()));
-			}
-			Assets.emplace_back(Publication, AllocationBudget, id, *manifest);
+			SceneAssetFileReader::ReadMetadata(m_manifest, files);
 		}
 	}
 
-	void SceneLoadWorkState::ReadAsset(std::size_t index)
+	void SceneLoadWorkState::DecodeResources(std::size_t batch)
 	{
-		SceneAssetLoadWork& work = Assets[index];
-		SceneAssetFileReader::Read(work.Id, work.ManifestPath, work.Manifest, work.Files);
+		CookedAssetFileSet& files = m_files[batch];
+		const auto references = ResourceBatch(std::span<const CookedSceneMeshAssetRef>(m_manifest.meshAssetReferences), batch);
+		DecodeMeshResources(references, files, ResourceBatch(std::span(m_meshes), batch));
+		if (batch == 0)
+		{
+			SceneAssetPayloadDecoder::DecodeMetadata(m_manifest, files, Package->Payload);
+		}
 	}
 
-	void SceneLoadWorkState::DecodeAsset(std::size_t index)
+	void SceneLoadWorkState::ReleaseResources(std::size_t batch) noexcept
 	{
-		SceneAssetLoadWork& work = Assets[index];
-		work.Payload = SceneAssetPayloadDecoder::Decode(work.Manifest, work.Files);
-		PrepareSceneAssetForCommit(work);
+		m_files[batch].Reset();
+	}
+
+	void SceneLoadWorkState::AssemblePayload()
+	{
+		AssembleSceneMeshes(m_manifest, m_meshes, Package->Payload, AllocationBudget);
 	}
 }

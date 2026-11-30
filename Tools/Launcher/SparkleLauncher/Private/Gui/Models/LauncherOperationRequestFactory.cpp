@@ -40,11 +40,6 @@ namespace SparkleLauncher
 		return ide;
 	}
 
-	QString ResolveSelectedWorkspaceIdeName(const LauncherSettings& settings)
-	{
-		return QString::fromStdString(DisplayName(ResolveSelectedWorkspaceIde(settings)));
-	}
-
 	WorkspaceCompiler ResolveSelectedWorkspaceCompiler(const LauncherSettings& settings)
 	{
 		WorkspaceCompiler compiler = WorkspaceCompiler::Msvc;

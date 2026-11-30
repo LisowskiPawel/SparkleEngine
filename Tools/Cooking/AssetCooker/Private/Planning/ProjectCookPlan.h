@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -14,8 +15,14 @@ enum class AssetCookerPlanStep : std::uint8_t
 
 struct AssetCookerSceneEntry final
 {
-	std::string relativePath;
+	std::string sourceId;
 	std::filesystem::path sourcePath;
+};
+
+struct AssetCookerSceneProduct final
+{
+	std::filesystem::path sceneAsset;
+	std::vector<std::size_t> sourceIndices;
 };
 
 struct AssetCookerProjectCookPlan final
@@ -26,5 +33,6 @@ struct AssetCookerProjectCookPlan final
 	std::filesystem::path textureCookerPath;
 	std::filesystem::path temporaryRoot;
 	std::vector<AssetCookerSceneEntry> sceneEntries;
+	std::vector<AssetCookerSceneProduct> sceneProducts;
 	std::vector<AssetCookerPlanStep> steps;
 };

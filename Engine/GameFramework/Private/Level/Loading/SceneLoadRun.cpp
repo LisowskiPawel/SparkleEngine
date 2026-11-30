@@ -2,7 +2,6 @@
 #include "Level/Loading/SceneLoadRun.h"
 
 #include "Level/Loading/SceneLoadCompletion.h"
-#include "Level/Loading/SceneLoadPackageBuilder.h"
 #include "Level/Loading/SceneLoadWorkState.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
@@ -20,8 +19,13 @@ namespace Assets
 	    m_cpu(cpu),
 	    m_parentStop(parentStop),
 	    m_work(std::move(work)),
-	    m_items(m_work->Assets.size())
+	    m_items(m_work->Package->Level.sceneAsset.empty() ? 0 : SceneLoadWorkState::ResourceBatchCount)
 	{
+		for (std::size_t index = 0; index < m_items.size(); ++index)
+		{
+			m_items[index].Owner = this;
+			m_items[index].Index = index;
+		}
 	}
 
 	SceneLoadRun::~SceneLoadRun() noexcept
@@ -31,16 +35,16 @@ namespace Assets
 			Diagnostics::Fatal(g_sceneLoadLogger, __FILE__, __LINE__, "Accepted scene work must be joined before destroying its native argument storage.");
 		}
 		ReleaseFinalizationGate();
-		ReleaseAssetWork();
+		ReleaseResourceWork();
 	}
 
 	void SceneLoadRun::ReleaseFinalizationGate() noexcept
 	{
-		for (auto* dependency : m_finalizeDependencies)
+		for (const auto& item : m_items)
 		{
-			if (dependency)
+			if (item.FinalizationDependency)
 			{
-				enkiDeleteDependency(m_cpu, dependency);
+				enkiDeleteDependency(m_cpu, item.FinalizationDependency);
 			}
 		}
 		if (m_finalizeGate)
@@ -49,14 +53,18 @@ namespace Assets
 		}
 	}
 
-	void SceneLoadRun::ReleaseAssetWork() noexcept
+	void SceneLoadRun::ReleaseResourceWork() noexcept
 	{
+		if (m_manifestComplete)
+		{
+			enkiDeleteCompletionAction(m_io, m_manifestComplete);
+		}
+		if (m_readManifest)
+		{
+			enkiDeletePinnedTask(m_io, m_readManifest);
+		}
 		for (auto& item : m_items)
 		{
-			if (item.Advance)
-			{
-				enkiDeleteCompletionAction(m_cpu, item.Advance);
-			}
 			if (item.ReadComplete)
 			{
 				enkiDeleteCompletionAction(m_io, item.ReadComplete);
@@ -101,8 +109,24 @@ namespace Assets
 			throw Diagnostics::Error("Scene loading requires physical native I/O and CPU workers.");
 		}
 		PrepareFinalizer(cpuConfig.numExternalTaskThreads + 1);
-		PrepareAssetWork(ioConfig, cpuConfig);
+		PrepareResourceWork(ioConfig, cpuConfig);
 		PrepareFinalizationGate();
+		if (!m_items.empty())
+		{
+			PrepareManifestRead(ioConfig.numExternalTaskThreads + 1);
+		}
+	}
+
+	void SceneLoadRun::PrepareManifestRead(std::uint32_t worker)
+	{
+		m_readManifest = enkiCreatePinnedTask(m_io, ReadSceneManifest, worker);
+		m_manifestComplete = enkiCreateCompletionAction(m_io, BeginResources, nullptr);
+		if (!m_readManifest || !m_manifestComplete)
+		{
+			throw std::bad_alloc();
+		}
+		enkiSetArgsPinnedTask(m_readManifest, this);
+		enkiSetParamsCompletionAction(m_manifestComplete, {this, nullptr, enkiGetCompletableFromPinnedTask(m_readManifest)});
 	}
 
 	void SceneLoadRun::PrepareFinalizer(std::uint32_t worker)
@@ -115,15 +139,12 @@ namespace Assets
 		enkiSetArgsPinnedTask(m_finalizer, this);
 	}
 
-	void SceneLoadRun::PrepareAssetWork(const enkiTaskSchedulerConfig& ioConfig, const enkiTaskSchedulerConfig& cpuConfig)
+	void SceneLoadRun::PrepareResourceWork(const enkiTaskSchedulerConfig& ioConfig, const enkiTaskSchedulerConfig& cpuConfig)
 	{
-		for (std::size_t index = 0; index < m_items.size(); ++index)
+		for (auto& item : m_items)
 		{
-			auto& item = m_items[index];
-			item.Owner = this;
-			item.Index = index;
-			const auto ioWorker = ioConfig.numExternalTaskThreads + 1 + static_cast<std::uint32_t>(index % ioConfig.numTaskThreadsToCreate);
-			const auto cpuWorker = cpuConfig.numExternalTaskThreads + 1 + static_cast<std::uint32_t>(index % cpuConfig.numTaskThreadsToCreate);
+			const auto ioWorker = ioConfig.numExternalTaskThreads + 1 + static_cast<std::uint32_t>(item.Index % ioConfig.numTaskThreadsToCreate);
+			const auto cpuWorker = cpuConfig.numExternalTaskThreads + 1 + static_cast<std::uint32_t>(item.Index % cpuConfig.numTaskThreadsToCreate);
 			item.Read = enkiCreatePinnedTask(m_io, Read, ioWorker);
 			item.Decode = enkiCreatePinnedTask(m_cpu, Decode, cpuWorker);
 			item.ReadComplete = enkiCreateCompletionAction(m_io, Handoff, nullptr);
@@ -134,15 +155,6 @@ namespace Assets
 			enkiSetArgsPinnedTask(item.Read, &item);
 			enkiSetArgsPinnedTask(item.Decode, &item);
 			enkiSetParamsCompletionAction(item.ReadComplete, {&item, nullptr, enkiGetCompletableFromPinnedTask(item.Read)});
-			if (index + MaximumAssetsInFlight < m_items.size())
-			{
-				item.Advance = enkiCreateCompletionAction(m_cpu, Advance, nullptr);
-				if (!item.Advance)
-				{
-					throw std::bad_alloc();
-				}
-				enkiSetParamsCompletionAction(item.Advance, {&item, nullptr, enkiGetCompletableFromPinnedTask(item.Decode)});
-			}
 		}
 	}
 
@@ -158,17 +170,14 @@ namespace Assets
 			throw std::bad_alloc();
 		}
 		enkiSetParamsTaskSet(m_finalizeGate, {this, 1, 1, 0});
-		const auto terminalCount = (std::min) (m_items.size(), MaximumAssetsInFlight);
-		for (std::size_t terminal = 0; terminal < terminalCount; ++terminal)
+		for (auto& item : m_items)
 		{
-			auto& dependency = m_finalizeDependencies[terminal];
-			dependency = enkiCreateDependency(m_cpu);
-			if (!dependency)
+			item.FinalizationDependency = enkiCreateDependency(m_cpu);
+			if (!item.FinalizationDependency)
 			{
 				throw std::bad_alloc();
 			}
-			auto* previous = m_items[m_items.size() - 1 - terminal].Decode;
-			enkiSetDependency(dependency, enkiGetCompletableFromPinnedTask(previous), enkiGetCompletableFromTaskSet(m_finalizeGate));
+			enkiSetDependency(item.FinalizationDependency, enkiGetCompletableFromPinnedTask(item.Decode), enkiGetCompletableFromTaskSet(m_finalizeGate));
 		}
 	}
 
@@ -177,10 +186,11 @@ namespace Assets
 		m_bSubmitted = true;
 		if (!m_io)
 		{
-			for (std::size_t index = 0; index < m_items.size(); ++index)
+			ReadManifest();
+			for (auto& item : m_items)
 			{
-				ReadAsset(index);
-				DecodeAsset(index);
+				ReadResources(item);
+				DecodeResources(item);
 			}
 			Finalize();
 			return;
@@ -190,53 +200,63 @@ namespace Assets
 			enkiAddPinnedTask(m_cpu, m_finalizer);
 			return;
 		}
-		for (std::size_t index = 0; index < (std::min) (m_items.size(), MaximumAssetsInFlight); ++index)
-		{
-			enkiAddPinnedTask(m_io, m_items[index].Read);
-		}
+		enkiAddPinnedTask(m_io, m_readManifest);
 	}
 
-	void SceneLoadRun::ReadAsset(std::size_t index) noexcept
+	void SceneLoadRun::ReadManifest() noexcept
 	{
-		const auto slot = index % MaximumAssetsInFlight;
-		if (IsCancelled() || m_failures[slot])
+		if (m_items.empty() || IsCancelled())
 		{
 			return;
 		}
 		try
 		{
-			m_work->ReadAsset(index);
+			m_work->ReadManifest();
 		}
 		catch (...)
 		{
-			m_failures[slot] = std::current_exception();
+			m_manifestFailure = std::current_exception();
 		}
 	}
 
-	void SceneLoadRun::DecodeAsset(std::size_t index) noexcept
+	void SceneLoadRun::ReadResources(ResourceWork& item) noexcept
 	{
-		const auto slot = index % MaximumAssetsInFlight;
-		if (!IsCancelled() && !m_failures[slot])
+		if (IsCancelled() || m_manifestFailure)
+		{
+			return;
+		}
+		try
+		{
+			m_work->ReadResources(item.Index);
+		}
+		catch (...)
+		{
+			item.Failure = std::current_exception();
+		}
+	}
+
+	void SceneLoadRun::DecodeResources(ResourceWork& item) noexcept
+	{
+		if (!IsCancelled() && !m_manifestFailure && !item.Failure)
 		{
 			try
 			{
-				m_work->DecodeAsset(index);
+				m_work->DecodeResources(item.Index);
 			}
 			catch (...)
 			{
-				m_failures[slot] = std::current_exception();
+				item.Failure = std::current_exception();
 			}
 		}
 		// A skipped or failed body still closes this admission's mapped inputs.
-		m_work->Assets[index].Files.Reset();
-		m_work->Assets[index].Manifest = {};
+		m_work->ReleaseResources(item.Index);
 	}
 
 	void SceneLoadRun::Finalize() noexcept
 	{
 		auto status = SceneLoadStatus::Ready;
-		const bool bFailed = std::any_of(m_failures.begin(), m_failures.end(), [](const auto& failure) { return bool(failure); });
-		if (bFailed)
+		const bool bFailed = std::any_of(m_items.begin(), m_items.end(), [](const ResourceWork& item) { return bool(item.Failure); });
+		if (m_manifestFailure || bFailed)
 		{
 			status = SceneLoadStatus::Failed;
 		}
@@ -248,7 +268,7 @@ namespace Assets
 		{
 			try
 			{
-				FinalizeSceneLoadPackage(*m_work);
+				m_work->AssemblePayload();
 			}
 			catch (...)
 			{
@@ -261,27 +281,34 @@ namespace Assets
 
 	void SceneLoadRun::Read(void* argument) noexcept
 	{
-		auto& item = *static_cast<AssetWork*>(argument);
-		item.Owner->ReadAsset(item.Index);
+		auto& item = *static_cast<ResourceWork*>(argument);
+		item.Owner->ReadResources(item);
 	}
 
 	void SceneLoadRun::Decode(void* argument) noexcept
 	{
-		auto& item = *static_cast<AssetWork*>(argument);
-		item.Owner->DecodeAsset(item.Index);
+		auto& item = *static_cast<ResourceWork*>(argument);
+		item.Owner->DecodeResources(item);
 	}
 
 	void SceneLoadRun::Handoff(void* argument, std::uint32_t) noexcept
 	{
-		auto& item = *static_cast<AssetWork*>(argument);
+		auto& item = *static_cast<ResourceWork*>(argument);
 		enkiAddPinnedTask(item.Owner->m_cpu, item.Decode);
 	}
 
-	void SceneLoadRun::Advance(void* argument, std::uint32_t) noexcept
+	void SceneLoadRun::ReadSceneManifest(void* argument) noexcept
 	{
-		auto& item = *static_cast<AssetWork*>(argument);
-		auto& owner = *item.Owner;
-		enkiAddPinnedTask(owner.m_io, owner.m_items[item.Index + MaximumAssetsInFlight].Read);
+		static_cast<SceneLoadRun*>(argument)->ReadManifest();
+	}
+
+	void SceneLoadRun::BeginResources(void* argument, std::uint32_t) noexcept
+	{
+		auto& run = *static_cast<SceneLoadRun*>(argument);
+		for (const auto& item : run.m_items)
+		{
+			enkiAddPinnedTask(run.m_io, item.Read);
+		}
 	}
 
 	void SceneLoadRun::Finish(void* argument) noexcept
@@ -313,13 +340,13 @@ namespace Assets
 		{
 			return false;
 		}
+		if (m_manifestComplete && !enkiIsCompletableComplete(m_io, enkiGetCompletableFromCompletionAction(m_manifestComplete)))
+		{
+			return false;
+		}
 		for (const auto& item : m_items)
 		{
 			if (!enkiIsCompletableComplete(m_io, enkiGetCompletableFromCompletionAction(item.ReadComplete)))
-			{
-				return false;
-			}
-			if (item.Advance && !enkiIsCompletableComplete(m_cpu, enkiGetCompletableFromCompletionAction(item.Advance)))
 			{
 				return false;
 			}
@@ -333,17 +360,17 @@ namespace Assets
 		{
 			return;
 		}
-		// Wait in admission order: each handoff has returned before a wait on its
-		// target. Native initial-complete state is never mistaken for submitted work.
+		// Wait for each handoff before waiting on the work it submits.
+		if (m_manifestComplete)
+		{
+			enkiWaitForPinnedTask(m_io, m_readManifest);
+			enkiWaitForCompletable(m_io, enkiGetCompletableFromCompletionAction(m_manifestComplete));
+		}
 		for (const auto& item : m_items)
 		{
 			enkiWaitForPinnedTask(m_io, item.Read);
 			enkiWaitForCompletable(m_io, enkiGetCompletableFromCompletionAction(item.ReadComplete));
 			enkiWaitForPinnedTask(m_cpu, item.Decode);
-			if (item.Advance)
-			{
-				enkiWaitForCompletable(m_cpu, enkiGetCompletableFromCompletionAction(item.Advance));
-			}
 		}
 		if (m_finalizeGate)
 		{
@@ -379,25 +406,22 @@ namespace Assets
 
 	std::string SceneLoadRun::DescribeFailure() const
 	{
-		auto failure = m_finalFailure;
+		auto failure = m_manifestFailure ? m_manifestFailure : m_finalFailure;
 		if (!failure)
 		{
-			for (const auto& item : m_failures)
+			const auto item = std::find_if(m_items.begin(), m_items.end(), [](const ResourceWork& batch) { return bool(batch.Failure); });
+			if (item != m_items.end())
 			{
-				if (item)
-				{
-					failure = item;
-					break;
-				}
+				failure = item->Failure;
 			}
+		}
+		if (!failure)
+		{
+			return "Scene load failed without a diagnostic.";
 		}
 		try
 		{
-			if (failure)
-			{
-				std::rethrow_exception(failure);
-			}
-			throw Diagnostics::Error("Scene load failed without a diagnostic.");
+			std::rethrow_exception(failure);
 		}
 		catch (const std::exception& error)
 		{

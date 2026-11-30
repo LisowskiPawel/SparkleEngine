@@ -42,7 +42,6 @@ set(SPARKLE_LAUNCHER_CORE_FOUNDATION_SOURCES
 set(SPARKLE_LAUNCHER_CORE_BUILD_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/State/BuildFilesFreshness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/State/BuildFreshnessSignature.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/NativeBuildOutputReset.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/BuildToolchainDetection.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/QtToolchainDiscovery.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/ShaderCompilerSdkDiscovery.cpp
@@ -60,7 +59,6 @@ set(SPARKLE_LAUNCHER_CORE_BUILD_SOURCES
 
 set(SPARKLE_LAUNCHER_CORE_BUILD_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/State/BuildFreshnessSignature.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/NativeBuildOutputReset.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceProcessRequests.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceFailure.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/State/BuildWorkspaceStateFiles.h
@@ -126,7 +124,6 @@ set(SPARKLE_LAUNCHER_CORE_MAINTENANCE_SOURCES
 
 set(SPARKLE_LAUNCHER_CORE_MAINTENANCE_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceCleanSteps.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceCleanPreview.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceCleanExecution.h
 )
 

@@ -10,7 +10,6 @@
 #include "Assets/Loaders/SkeletonAssetLoader.h"
 #include "Assets/Loaders/MaterialAssetLoader.h"
 #include "Assets/Loaders/CookedAssetFileSet.h"
-#include "Assets/Loading/SceneMeshDecoder.h"
 #include "Assets/Translators/SceneAssetCameraTranslator.h"
 #include "Assets/Translators/SceneAssetLightTranslator.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
@@ -65,6 +64,7 @@ namespace Assets
 			const std::filesystem::path animationAssetPath = Paths::CookedAnimationAsset(animationRef.animationAssetId);
 			const auto bytes = files.Get(animationAssetPath);
 			AnimationClipResource animation = AnimationAssetLoader::Load(bytes, animationRef.animationAssetId, payload.skeletons, budget);
+			animation.sourceInstanceId = animationRef.sourceInstanceId;
 			payload.animations.push_back(std::move(animation));
 			files.Release(animationAssetPath);
 		}
@@ -92,16 +92,13 @@ namespace Assets
 		}
 	}
 
-	SceneAssetPayload SceneAssetPayloadDecoder::Decode(const LoadedSceneManifest& manifest, CookedAssetFileSet& files)
+	void SceneAssetPayloadDecoder::DecodeMetadata(const LoadedSceneManifest& manifest, CookedAssetFileSet& files, SceneAssetPayload& payload)
 	{
-		SceneAssetPayload payload;
 		CookedAssetAllocationBudget& budget = files.GetAllocationBudget();
-		DecodeSceneMeshes(manifest, files, payload);
 		DecodeMaterials(manifest, files, payload);
 		DecodeSkeletons(manifest, files, payload);
 		DecodeAnimations(manifest, files, payload);
 		DecodeCameras(manifest, payload, budget);
 		DecodeLights(manifest, payload, budget);
-		return payload;
 	}
 }

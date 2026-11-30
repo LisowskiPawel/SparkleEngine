@@ -1,6 +1,5 @@
 #include "SparkleLauncher/MaintenanceOperations.h"
 
-#include "Maintenance/MaintenanceCleanPreview.h"
 #include "Maintenance/MaintenanceCleanSteps.h"
 #include "Workspace/LauncherProductPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -94,7 +93,7 @@ namespace SparkleLauncher
 			{
 				return plan;
 			}
-			InspectMaintenanceCleanTargets(plan);
+			plan.Steps = BuildMaintenanceCleanSteps(plan);
 			AdmitMaintenanceClean(plan);
 		}
 		catch (const Diagnostics::Error& error)

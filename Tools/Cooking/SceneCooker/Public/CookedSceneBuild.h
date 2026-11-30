@@ -32,12 +32,6 @@ struct CookedAnimationAssetBuild final
 	std::vector<Assets::CookedAnimationKeyframeRecord> keyframes;
 };
 
-struct CookedSceneIdentity final
-{
-	std::string assetId;
-	std::filesystem::path manifestPath;
-};
-
 struct CookedSceneManifestBuildData final
 {
 	std::uint32_t featureFlags = 0;
@@ -64,7 +58,12 @@ struct CookedSceneAssetOutputs final
 
 struct CookedSceneBuild final
 {
-	CookedSceneIdentity identity;
 	CookedSceneManifestBuildData manifest;
 	CookedSceneAssetOutputs outputs;
+};
+
+struct PreparedSceneManifest final
+{
+	std::filesystem::path sceneAsset;
+	CookedSceneManifestBuildData manifest;
 };

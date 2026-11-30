@@ -116,9 +116,9 @@ static bool ParseCookRequest(CLI::App& app, int argc, char** argv, AssetCookerRe
 	return false;
 }
 
-static void PrintCookResult(const AssetCookerResult& result)
+static void PrintCookErrors(const std::vector<AssetCookerDiagnosticRecord>& diagnostics)
 {
-	for (const AssetCookerDiagnosticRecord& diagnostic : result.diagnostics)
+	for (const AssetCookerDiagnosticRecord& diagnostic : diagnostics)
 	{
 		if (diagnostic.sourcePath.empty())
 		{
@@ -127,11 +127,6 @@ static void PrintCookResult(const AssetCookerResult& result)
 		}
 
 		ToolConsole::Message(std::cerr, ToolConsoleSeverity::Error, diagnostic.message, {ToolConsole::QuotedField("source", diagnostic.sourcePath)});
-	}
-
-	if (result.exitCode == 0)
-	{
-		ToolConsole::Message(std::cout, ToolConsoleSeverity::Info, "Cook completed", {ToolConsole::Field("products", std::to_string(result.productCount))});
 	}
 }
 
@@ -150,6 +145,6 @@ int RunAssetCooker(int argc, char** argv)
 
 	const AssetCookerResult result = CookProjectContent(request);
 
-	PrintCookResult(result);
+	PrintCookErrors(result.diagnostics);
 	return result.exitCode;
 }

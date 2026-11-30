@@ -10,20 +10,12 @@
 #include <limits>
 #include <sstream>
 
-#if defined(_WIN32)
-  #define NOMINMAX
-  #ifndef WIN32_LEAN_AND_MEAN
-	#define WIN32_LEAN_AND_MEAN
-  #endif
-  #include <Windows.h>
-  #include <bcrypt.h>
-#endif
+#include <bcrypt.h>
 
 namespace Hash
 {
 	static constexpr std::size_t kHashBufferSize = 64 * 1024;
 
-#if defined(_WIN32)
 	class Sha256Context final
 	{
 	public:
@@ -88,31 +80,22 @@ namespace Hash
 
 		BCRYPT_HASH_HANDLE m_hash = nullptr;
 	};
-#endif
 
 	bool TrySha256(const void* data, size_t size, Sha256Digest& outHash, std::string& outErrorMessage)
 	{
 		outHash = {};
 		outErrorMessage.clear();
 
-#if defined(_WIN32)
 		Sha256Context context;
 		const bool bInitialized = context.Initialize(outErrorMessage);
 		const bool bUpdated = bInitialized && context.Update(data, size, outErrorMessage);
 		return bUpdated && context.Finish(outHash, outErrorMessage);
-#else
-		(void) data;
-		(void) size;
-		outErrorMessage = "SHA-256 hashing is not implemented for this platform.";
-		return false;
-#endif
 	}
 
 	bool TrySha256File(const std::filesystem::path& path, Sha256Digest& outHash, std::string& outErrorMessage)
 	{
 		outHash = {};
 		outErrorMessage.clear();
-#if defined(_WIN32)
 		std::ifstream input(path, std::ios::binary);
 		if (!input.is_open())
 		{
@@ -141,11 +124,6 @@ namespace Hash
 			return false;
 		}
 		return context.Finish(outHash, outErrorMessage);
-#else
-		(void) path;
-		outErrorMessage = "SHA-256 hashing is not implemented for this platform.";
-		return false;
-#endif
 	}
 
 	std::string Sha256ToHex(const Sha256Digest& hash)

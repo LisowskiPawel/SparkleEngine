@@ -7,17 +7,14 @@
 #include <filesystem>
 #include <system_error>
 
-#if defined(_WIN32)
-  #include <boost/asio/io_context.hpp>
-  #include <boost/process/v2/windows/default_launcher.hpp>
-  #include <boost/process/v2/process.hpp>
-#endif
+#include <boost/asio/io_context.hpp>
+#include <boost/process/v2/windows/default_launcher.hpp>
+#include <boost/process/v2/process.hpp>
 
 namespace Process
 {
 	bool RelaunchCurrentProcess()
 	{
-#if defined(_WIN32)
 		const std::filesystem::path executable = Filesystem::GetExecutablePath();
 		std::error_code error;
 		const std::filesystem::path workingDirectory = std::filesystem::current_path(error);
@@ -37,8 +34,5 @@ namespace Process
 		}
 		child.detach();
 		return true;
-#else
-		return false;
-#endif
 	}
 }

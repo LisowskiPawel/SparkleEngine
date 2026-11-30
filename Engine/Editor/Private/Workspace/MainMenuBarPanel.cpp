@@ -93,10 +93,17 @@ void MainMenuBarPanel::BuildFileMenu()
 		ImGui::EndMenu();
 	}
 
-	const std::string saveAllLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Save, "Save All");
-	if (ImGui::MenuItem(saveAllLabel.c_str(), nullptr, false, bHasActiveLevel && !bLevelChangeInProgress))
+	if (ImGui::MenuItem("Reload Level", nullptr, false, bHasActiveLevel && !bLevelChangeInProgress))
 	{
-		m_levelSession->SaveActiveLevel();
+		m_levelSession->RequestLevelReload();
+	}
+	if (bHasLevelSession && m_levelSession->CanSaveActiveLevel())
+	{
+		const std::string saveLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Save, "Save Scene Properties");
+		if (ImGui::MenuItem(saveLabel.c_str()))
+		{
+			m_levelSession->SaveActiveLevel();
+		}
 	}
 
 	const std::string captureLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Save, "Capture Viewport");
@@ -205,8 +212,8 @@ void MainMenuBarPanel::BuildHelpWindow() noexcept
 		if (ImGui::Begin("Editor Help", &m_bHelpOpen))
 		{
 			ImGui::TextWrapped(
-			    "Start Editor or Game through Sparkle Launcher. File > Open Level selects a registered level; missing cooked content fails visibly. File > Save All explicitly saves the active level "
-			    "source. Use the scene inspector for supported edits and undo/redo. File > Shaders provides compile and reload actions.");
+			    "File > Open Level selects a registered level. File > Reload Level restores the loaded document. In a source editor, File > Save Scene Properties writes lighting, sky and the "
+			    "active camera description. Use the scene inspector for live edits and undo/redo. File > Shaders provides compile and reload actions.");
 
 			ImGui::TextWrapped(
 			    "Hold right mouse over the viewport to look. W/A/S/D or arrows move, E/Space up, Q/C down, Shift accelerates, wheel changes speed. Esc releases the mouse. Window > Settings changes "

@@ -14,14 +14,7 @@ namespace SparkleLauncher
 	    const std::filesystem::path& workspaceRoot,
 	    const BuildToolchainStatus& toolchain,
 	    std::string_view operationId,
-	    std::string_view logFileName);
-
-	Process::ChildProcessRequest MakeCMakeDependencySyncRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const BuildToolchainStatus& toolchain,
-	    std::string_view operationId,
-	    std::string_view sourceDependencyId,
-	    std::string_view logFileName);
+	    std::string_view sourceDependencyId);
 
 	Process::ChildProcessRequest MakeCMakeBuildRequest(
 	    const std::filesystem::path& workspaceRoot,

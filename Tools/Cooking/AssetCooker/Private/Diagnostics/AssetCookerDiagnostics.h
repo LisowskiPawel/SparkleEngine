@@ -11,7 +11,6 @@ class AssetCookerDiagnostics final
 public:
 	void AddError(std::string message, const std::filesystem::path& sourcePath = {});
 
-	void Append(std::vector<AssetCookerDiagnosticRecord> records);
 	std::vector<AssetCookerDiagnosticRecord> ReleaseRecords();
 
 private:

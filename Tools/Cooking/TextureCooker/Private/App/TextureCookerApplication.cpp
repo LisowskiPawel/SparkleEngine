@@ -3,34 +3,18 @@
 #include "App/TextureCookerApplication.h"
 
 #include "Cooking/CookTextureRequestFile.h"
-#include "Cli/InspectTextureCookRequestFileCommand.h"
 #include "Constants/TextureCookerConstants.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <iostream>
 #include <string_view>
 
-static void PrintUsage(std::ostream& output)
-{
-	output << "Usage:\n"
-	       << "  TextureCooker inspect-request-file <request-file-path>\n"
-	       << "  TextureCooker cook-request-file <request-file-path>\n";
-}
-
 int RunTextureCooker(int argc, char** argv)
 {
-	if (argc == 3)
+	if (argc == 3 && std::string_view(argv[1]) == TextureCookerConstants::CookRequestFileCommand)
 	{
-		const std::string_view command(argv[1] != nullptr ? argv[1] : "");
-		if (command == TextureCookerConstants::InspectRequestFileCommand)
-		{
-			return InspectTextureCookRequestFile(Strings::ToWide(argv[2]));
-		}
-		if (command == TextureCookerConstants::CookRequestFileCommand)
-		{
-			return CookTextureRequestFile(Strings::ToWide(argv[2]));
-		}
+		return CookTextureRequestFile(Strings::ToWide(argv[2]));
 	}
-	PrintUsage(std::cerr);
+	std::cerr << "Usage: TextureCooker cook-request-file <request-file-path>\n";
 	return TextureCookerConstants::ExitUsageError;
 }

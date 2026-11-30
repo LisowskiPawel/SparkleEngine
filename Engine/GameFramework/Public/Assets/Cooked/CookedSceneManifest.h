@@ -12,7 +12,7 @@
 
 namespace Assets
 {
-	inline constexpr std::uint32_t kCookedSceneManifestMagic = 0x4E435353u;
+	inline constexpr std::uint32_t kCookedSceneManifestMagic = 0x50435353u;
 	inline constexpr std::uint32_t kInvalidCookedMaterialAssetIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kInvalidCookedSceneInstanceGroupIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kInvalidCookedSceneSkeletonRefIndex = (std::numeric_limits<std::uint32_t>::max)();
@@ -37,6 +37,7 @@ namespace Assets
 
 	struct SPARKLE_ENGINE_API CookedSceneInstanceRecord
 	{
+		std::uint64_t sourceInstanceId = 0;
 		std::uint32_t meshAssetIndex = 0;
 		std::uint32_t materialAssetIndex = 0;
 		std::uint32_t groupIndex = kInvalidCookedSceneInstanceGroupIndex;

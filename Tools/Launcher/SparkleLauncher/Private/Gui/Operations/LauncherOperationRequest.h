@@ -4,6 +4,8 @@
 
 #include <QtCore/QString>
 
+#include <optional>
+
 namespace SparkleLauncher
 {
 	struct LauncherOperationRequest
@@ -11,5 +13,6 @@ namespace SparkleLauncher
 		QString RunId;
 		QString OperationId;
 		LauncherOperationInputs Inputs;
+		std::optional<MaintenanceOperationPlan> ConfirmedClean;
 	};
 }

@@ -9,11 +9,12 @@
 
 namespace ECS
 {
-	void GameWorldState::AppendAnimationClips(std::vector<AnimationClipResource> clips, AnimationClipResourceStore& resources, std::uint64_t sourceInstanceId)
+	void GameWorldState::AppendAnimationClips(std::vector<AnimationClipResource> clips, AnimationClipResourceStore& resources)
 	{
 		for (AnimationClipResource& clip : clips)
 		{
 			const std::string name = clip.animation.name();
+			const auto sourceInstanceId = clip.sourceInstanceId;
 			const std::uint32_t sourceAnimationIndex = clip.sourceAnimationIndex;
 			const Assets::CookedAssetId animationAssetId = clip.animationAssetId;
 			const AnimationResourceHandle resource = resources.Add(std::move(clip));

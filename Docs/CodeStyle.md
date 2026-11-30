@@ -61,13 +61,17 @@ Extract by responsibility and shared lifetime, not by arbitrary line count. Keep
 
 Review every changed function manually for purpose, abstraction level, ownership, naming, data flow and failure behavior before running mechanical checks. Formatting success does not establish single responsibility or correct separation of orchestration and mechanisms.
 
+### Templates
+
+Default to concrete domain types, named operations and ordinary overloads. Avoid new Sparkle-owned templates, including template dispatch and policies that hide the real call path. Simplify existing templates with known consumers to concrete code as the owner is refactored. Retain a narrow template only when its callers need compile-time type or layout guarantees, an external API requires it, or concrete replacements would duplicate a substantial shared invariant. Keep the compile-time boundary small and place ordinary mechanics in the owning `.cpp`. Use existing standard-library and dependency APIs directly.
+
 ### Enums
 
 Declare an explicit underlying type. Use `std::uint8_t` for bounded internal sets that fit. Wider storage needs a current flags, cooked, shader, native or serialized requirement; review callers/layouts and regenerate changed output. Do not rely on default `int` or hypothetical future values.
 
 ### Headers and namespaces
 
-Headers contain declarations, templates and trivial direct accessors. Put constructors/destructors, algorithms, transforms, validation, orchestration, factories, non-template operators, nontrivial `constexpr` and policy-bearing convenience functions in the matching `.cpp`. Deleted special-member declarations stay. Do not define classes, structs or enum-like implementation records inside functions.
+Headers contain declarations, trivial direct accessors and template definitions that require visibility at instantiation. Put constructors/destructors, algorithms, transforms, validation, orchestration, factories, non-template operators, nontrivial `constexpr` and policy-bearing convenience functions in the matching `.cpp`. Deleted special-member declarations stay. Do not define classes, structs or enum-like implementation records inside functions.
 
 Anonymous namespaces are forbidden. Use an established domain namespace or the actual owner; do not substitute `Detail/Internal/Private/Local/Implementation/Helpers/Common/Misc`. Indent named namespaces and omit namespace-end comments.
 

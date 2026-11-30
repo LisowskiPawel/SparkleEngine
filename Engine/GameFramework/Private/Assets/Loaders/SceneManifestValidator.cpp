@@ -50,6 +50,10 @@ namespace Assets
 	static void ValidateInstanceReferenceRanges(const LoadedSceneManifest& manifest, std::size_t instanceIndex)
 	{
 		const CookedSceneInstanceRecord& instance = manifest.instances[instanceIndex];
+		if (instance.sourceInstanceId == 0)
+		{
+			Invalid(std::format("Cooked scene instance {} has an invalid source identity", instanceIndex));
+		}
 		if (instance.meshAssetIndex >= manifest.meshAssetReferences.size())
 		{
 			Invalid(std::format("Cooked scene instance {} references mesh asset index {} but only {} mesh assets exist", instanceIndex, instance.meshAssetIndex, manifest.meshAssetReferences.size()));
@@ -248,7 +252,8 @@ namespace Assets
 	{
 		for (std::size_t animationIndex = 0; animationIndex < manifest.animationReferences.size(); ++animationIndex)
 		{
-			if (manifest.animationReferences[animationIndex].animationAssetId == InvalidCookedAssetId)
+			const auto& reference = manifest.animationReferences[animationIndex];
+			if (reference.animationAssetId == InvalidCookedAssetId || reference.sourceInstanceId == 0)
 			{
 				Invalid(std::format("Cooked scene animation ref {} has an invalid asset id", animationIndex));
 			}

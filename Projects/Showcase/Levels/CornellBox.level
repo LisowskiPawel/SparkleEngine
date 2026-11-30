@@ -1,5 +1,6 @@
 [Level]
 Name = CornellBox
+SceneAsset = CornellBox/CornellBox
 
 [Camera]
 Position = 0.0, 1.0, 3.8
@@ -18,6 +19,3 @@ RectLight0Tangent = 1.0, 0.0, 0.0
 RectLight0Width = 0.47
 RectLight0Height = 0.38
 RectLight0CastShadow = true
-
-[SceneAssets]
-Asset = CornellBox/CornellBox

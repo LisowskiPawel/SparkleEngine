@@ -26,5 +26,4 @@ public:
 	Event<void(std::string_view), 16> OnLevelWillLoad;
 	// The world is published and the session is ready for save/reload requests before notification.
 	Event<void(const LevelChangedEventArgs&), 16> OnLevelChanged;
-	Event<void(std::string_view), 16> OnLevelLoadFailed;
 };

@@ -18,12 +18,12 @@ Dominant execution owner for: PR-01, PR-02, PR-03, PR-04, PR-05, PR-07, PR-08, P
 
 ## Adapt the surviving design
 
-- **Ten explicit scene entries:** adopt explicit prepared-scene paths and the single Knight product when its SceneCooker stage lands. Remove runtime plural-asset metadata and catalog adapters that no retained map needs; keep the selected maps' source/rights dependencies.
+- **Ten explicit scene entries:** each nonempty level declares one prepared scene. The selected maps retain their source and rights dependencies. The Knight source recipe is maintained in the project catalog.
 - **Preparation is concrete:** keep Cornell/LPS conversion and the fixed Knight source recipe with checked units/identity. Source dependencies may be plural even though the runtime product is one scene. Do not replace retired composition with a generic converter framework, or require reviewers to acquire/cook content.
 
 **Structural acceptance:** reproduce all selected scene references from the narrowed catalog and launch prepared Editor/Game maps; confirm Knight animation and required source attribution. Check active products/previews for retired entries. Removing Base/Curtains data still needed by Knight or booking raw-asset bytes as authored-code reduction fails.
 
-**Reference application:** [P3](README.md#reference-choices-and-limits) informs explicit input/product composition; the selected scenes and their fixed preparation follow Sparkle's scope, not another repository's sample asset system.
+**References used in the stages.** [Scene sources](../../References.md#scene-sources), [Integration precedents](../../References.md#integration-precedents), [Build and automation examples](../../References.md#pipeline-automation), [Documentation examples](../../References.md#documentation-examples). Each prompt identifies the counterpart and the local source shape to accept.
 
 Apply the [shared before/after design gate](README.md#reshape-the-surviving-design) within the existing owning stages; these requirements do not authorize additional feature cuts.
 
@@ -33,45 +33,19 @@ Containing module baseline: **15 files / 762 physical code/script lines**. No as
 
 ## Stage 2: Reproduce one prepared Knight product and explicit scene paths
 
-Decisions: PR-08.
+The structural migration is implemented. Base, Curtains and the acquired Knight geometry cook into one product. The controlled cook preserves the constituent records and identities and emits nine manifests for ten selected levels. Knight and the CesiumMan control ran through the prepared scene path in Editor and Game on both APIs. The scoped results and shared open qualification are recorded in the [Stage 2 evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate) and the [SceneCooker plan](14_SceneCooker.md#stage-2-deliver-one-prepared-knight-scene-and-remove-runtime-multi-asset-composition).
 
-Showcase declares exact inputs in `Levels.catalog`. The cook planner checks those inputs against level bindings through GameFramework's level parser. The remaining migration is the qualified one-product preparation and its runtime and packaging consumers.
+PR-08 Knight motion remains a separate content qualification below. Knight's release eligibility stays false.
 
-The local recovery experiment cooked eight skinned Knight meshes and no clip. The main FBX animates control nodes while its weighted joints have constant curves. An offline fit against the acquired USD samples recovered some rigid joint motion but exceeded the position bound on mixed-weight vertices. Qualify complete deformation-joint motion against the authored samples before migrating the prepared scene.
+**Reference and shape acceptance.** Study [Intel Sponza and the scene source records](../../References.md#scene-sources) and [Donut dependency composition and NVRHI build](../../References.md#integration-precedents). Trace explicit Base, Curtains and Knight source inputs to the one prepared product. Source declarations own selection, cooker operations own merging, and runtime levels name only the prepared scene. Verify the boundary through the linked SceneCooker stage if the candidate changes.
 
-**Implementation prompt:**
+## Deferred Knight motion qualification
 
-```text
-Implement Stage 2 of Docs/Implementation/PortfolioReduction/04_Showcase.md: Reproduce one prepared Knight product and explicit scene paths.
-Read that plan, its Stage 0 evidence/dependencies, Docs/Implementation/PortfolioReduction/README.md, and Docs/CodeStyle.md, Docs/Engineering.md, Docs/Goals.md, Docs/References.md and Docs/Roadmap.md. Refresh actual source/callers and preserve unrelated/concurrent changes. Scope stays within the recorded decisions. Exhaust this stage's named retirement closure/participation: follow both outgoing dependencies and incoming users through code/data/build/runtime/docs, repeating until no newly orphaned owned node remains. Keep one owner per system.
+PR-08 retains the animated Knight requirement. The skin/bind recovery produced skinned meshes with zero clips. The animation-only FBX maps to 37 of 67 weighted drivers, and the retarget missed the rotation bound by 1.12 degrees. The USD and Alembic are geometry references. The tested geometry reconstruction missed the positional bound by 1.146 mm. The matched Maya skin clusters use dual-quaternion skinning.
 
-Required delivery:
-Participation boundary: execute the shared one-product migration inside **SceneCooker stage 2**, which owns the complete vertical cut. This stage owns its explicit resolver/project-recipe details and verifies its consumers; it does not start a second composition migration. Close both affected stages against the same qualified source identity when their distinct exits pass.
+Resume when an offline method or source provides complete deformation-joint tracks and binding for this take. Use the existing files and freeze their hashes. Check bind pose, duration, sampled positions/rotations, props, skinning and RT geometry on both APIs against the acquired references. Keep the current acceptance bounds. Use the single prepared-scene path and qualify Knight's release status only after this work passes. Keep current importer and skinning support while the required inputs and equivalence remain unverified.
 
-
-
-Use the Knight entry in Projects/Showcase/Levels.catalog as the source declaration. Recover the missing skin weights and bind matrices offline using Scenes/knight_ARNOLD_ANIM_002.rnd.ma and Scenes/knight_USD_PREVIEW_SURFACE_ANIM_002.rnd.ma in that same Knight pack. Bind the hashes of the qualified recovery inputs and deformation motion to the preparation identity. Keep asset identities and paths in project data and use asset-independent cooking code. Migrate the retained levels to the explicit prepared-scene contract.
-
-Implementation rules:
-- Apply this plan's Adapt the surviving design contract to surviving APIs, data, states, orchestration and callers. Use its bounded reference lessons; remove assumptions made obsolete by this stage.
-- Enforce every CodeStyle.md rule. Each changed function has one cohesive responsibility/invariant and an intent-based name. Orchestration states domain steps with explicit inputs/results; implementation operations own substantial I/O, decoding, math, validation, native or UI details. Do not create forwarding-only/numbered helpers or context/service bags to imitate separation.
-- Complete the cross-module producer/consumer change, registrations, settings/CLI/UI, schemas, build/dependency/package membership and docs. No legacy or backward-compatibility support for replaced owned contracts: no aliases, migrations, version gates, disabled stubs, old readers or dual implementations. Regenerate disposable output. Preserve required selected external SDK/ABI contracts.
-- Preserve parallel work, data-oriented layout, separate game/render ownership, immutable publication, worker settlement and GPU queue/fence lifetime. Simplify mechanisms, never concurrency or a retained feature.
-
-Acceptance criteria:
-- Prove the applicable survivor-design checks through real retained callers; show the before/after contracts and net result. Justify unchanged boundaries by retained invariants; no unused general protocol or replacement framework.
-- Knight reproduces complete composition/animation after clean preparation. A changed input is recooked and a missing one fails usefully. Import/cook/resource identity tests cover source-unit transforms and stable saved object references. The runtime contains one scene product per level.
-- Review each changed function and neighboring callers for responsibility, abstraction level, naming and actual data/lifetime ownership; remove duplicated policy/state and now-unused files/APIs. Run CMake/CodeStyle.ps1 -Mode Check -Path "<repo-relative-file>" for each changed owned C++/header/shader with clang-format 22.1.3, plus git diff --check. Use documentation/language checks for other files; formatting alone cannot pass the responsibility review.
-- Run the stage's positive and failure/lifetime checks on identified inputs and the affected real targets/APIs. An absent observation remains open. Provide a closure manifest classifying every discovered node as retired, retained with a named live consumer, or unresolved (stage stays open). No obsolete caller, registration, output expectation or compatibility route remains; include replacement/addition/moved code in the net footprint result.
-
-Failure modes to reject:
-- Old general machinery survives with fewer users, callers still carry retired policy, or code moves without exploiting the reduced scope.
-- Knight preparation is not reproducible or loses animation/material/light/transform identity.
-- A new general recipe language/runtime add-on path replaces the old composition instead of a fixed preparation routine.
-- Renaming/moving code without simplification, mixed-responsibility functions, a surviving old/new path, serial replacement or premature CPU/GPU destruction fails delivery. Orphan helpers, target edges, feature flags, generated products or docs left behind after the visible feature disappears also fail delivery.
-
-Deliver the complete change and identity-bound commands/results, manual responsibility review, net code/state/API/dependency delta and remaining limits in ignored stage evidence. Remove temporary probes; do not add permanent test-only infrastructure. For a failed conditional cut, remove the failed candidate, keep one authorized working path and leave the cut open; do not ship a compatibility fallback. Prune only the stage whose acceptance actually passed and repair links.
-```
+**Reference and shape acceptance.** Study the Intel source record in [Scene sources](../../References.md#scene-sources) and Ozz offline preparation and sampling in [Integration precedents](../../References.md#integration-precedents). When complete inputs are available, keep source matching and any offline conversion separate from the existing runtime sampling path. Accept only the existing motion and binding bounds.
 
 ## Stage 3: Close selected-scene walkthrough and acquisition boundaries
 
@@ -81,34 +55,51 @@ Decisions: PR-01, PR-02, PR-03, PR-04, PR-05, PR-11, PR-12, PR-15, PR-16.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/04_Showcase.md: Close selected-scene walkthrough and acquisition boundaries.
-Read that plan, its Stage 0 evidence/dependencies, Docs/Implementation/PortfolioReduction/README.md, and Docs/CodeStyle.md, Docs/Engineering.md, Docs/Goals.md, Docs/References.md and Docs/Roadmap.md. Refresh actual source/callers and preserve unrelated/concurrent changes. Scope stays within the recorded decisions. Exhaust this stage's named retirement closure/participation: follow both outgoing dependencies and incoming users through code/data/build/runtime/docs, repeating until no newly orphaned owned node remains. Keep one owner per system.
+Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+
+If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
 
 Required delivery:
 Remove unused script/catalog helpers exposed by the smaller set; retain the existing CornellBox/LPSHead reproducibility routes and source-authored camera/light/tangent semantics. Set intentional defaults and explain each selected scene purpose, controls and limits without adding new demos or features.
 
-Implementation rules:
-- Apply this plan's Adapt the surviving design contract to surviving APIs, data, states, orchestration and callers. Use its bounded reference lessons; remove assumptions made obsolete by this stage.
-- Enforce every CodeStyle.md rule. Each changed function has one cohesive responsibility/invariant and an intent-based name. Orchestration states domain steps with explicit inputs/results; implementation operations own substantial I/O, decoding, math, validation, native or UI details. Do not create forwarding-only/numbered helpers or context/service bags to imitate separation.
-- Complete the cross-module producer/consumer change, registrations, settings/CLI/UI, schemas, build/dependency/package membership and docs. No legacy or backward-compatibility support for replaced owned contracts: no aliases, migrations, version gates, disabled stubs, old readers or dual implementations. Regenerate disposable output. Preserve required selected external SDK/ABI contracts.
-- Preserve parallel work, data-oriented layout, separate game/render ownership, immutable publication, worker settlement and GPU queue/fence lifetime. Simplify mechanisms, never concurrency or a retained feature.
+Implementation rules
+- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
+- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
-Acceptance criteria:
-- Prove the applicable survivor-design checks through real retained callers; show the before/after contracts and net result. Justify unchanged boundaries by retained invariants; no unused general protocol or replacement framework.
+Acceptance criteria
+- Reference shape. Study Intel Sponza and the scene source records in Docs/References.md#scene-sources and RTXPT scene runner in Docs/References.md#pipeline-automation. Read the selected catalog and each conversion entry point as named inputs, preparation and outputs. Conversion helpers own format mechanics and the walkthrough exercises existing scenes directly without auxiliary orchestration or duplicate catalog text.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - All promised map/product/API combinations load from prepared output and source preparation remains reproducible for the maintainer. Rights/notice review is explicit and public export restrictions remain until resolved. Existing runtime/image defects are tracked separately from source-route success.
-- Review each changed function and neighboring callers for responsibility, abstraction level, naming and actual data/lifetime ownership; remove duplicated policy/state and now-unused files/APIs. Run CMake/CodeStyle.ps1 -Mode Check -Path "<repo-relative-file>" for each changed owned C++/header/shader with clang-format 22.1.3, plus git diff --check. Use documentation/language checks for other files; formatting alone cannot pass the responsibility review.
-- Run the stage's positive and failure/lifetime checks on identified inputs and the affected real targets/APIs. An absent observation remains open. Provide a closure manifest classifying every discovered node as retired, retained with a named live consumer, or unresolved (stage stays open). No obsolete caller, registration, output expectation or compatibility route remains; include replacement/addition/moved code in the net footprint result.
 
-Failure modes to reject:
-- Old general machinery survives with fewer users, callers still carry retired policy, or code moves without exploiting the reduced scope.
+Failure modes to reject
 - A selected source/converter/default is removed merely to reduce bytes.
 - A map runs only with raw source/cook tools, or source-route success is misreported as image/redistribution qualification.
-- Renaming/moving code without simplification, mixed-responsibility functions, a surviving old/new path, serial replacement or premature CPU/GPU destruction fails delivery. Orphan helpers, target edges, feature flags, generated products or docs left behind after the visible feature disappears also fail delivery.
 
-Deliver the complete change and identity-bound commands/results, manual responsibility review, net code/state/API/dependency delta and remaining limits in ignored stage evidence. Remove temporary probes; do not add permanent test-only infrastructure. For a failed conditional cut, remove the failed candidate, keep one authorized working path and leave the cut open; do not ship a compatibility fallback. Prune only the stage whose acceptance actually passed and repair links.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+```
+
+## Cleanup stage
+
+**Implementation prompt:**
+
+```text
+Implement the cleanup stage in Docs/Implementation/PortfolioReduction/04_Showcase.md. Review Projects/Showcase across the whole owner and its real callers. Ship ready deletions in the current session.
+
+Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+
+Start with the scene catalog, selected scene descriptions and preparation/conversion scripts. Cut repetitive scene text, unused hidden metadata, success banners and exception wrappers that only repeat a tool failure. Keep the scene identity, download or preparation action the user needs, deterministic output, required attribution and release eligibility.
+
+Run an affected preparation path or catalog consumer with existing inputs. Confirm that selection and acquisition still work and that a missing constituent is reported once.
+
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+
+Acceptance criteria
+- Reference shape. Study RTXPT scene runner in Docs/References.md#pipeline-automation and RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. Keep catalog labels and reacquisition actions with selected content. Scripts name the intended conversion and call the existing format owners. Remove report-only plumbing and keep required notices and useful failure context.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
 ```
 
 ## Ownership handover
 
 Before closing the last stage, read the surviving implementation with its callers and explain its data flow, invariants, threading, failures and destruction in plain source-oriented terms. Remove newly unused state/types/files/build membership, temporary validation code and duplicated comments/docs. Keep evidence outside active plans and current architecture guidance with its proper owner. The shared completion gate applies even to an all-retained module; do not invent deletions to satisfy a line quota.
 
-Use the implementation prompt attached to the next unmet stage; complete that stage's acceptance and failure checks before pruning it.
+Take the next ready implementation prompt. Prune verified actions and continue independent work while any checks stay open.

@@ -25,13 +25,13 @@ Delegated complete systems: LA-04 -> [BuildPackaging](09_BuildPackaging.md); LA-
 
 **Structural acceptance:** trace one GUI and one CLI build/cook/launch request through the same owner; restart with externally prepared outputs; show the reduced request/state/control-flow inventory and visual parity. A one-option selector, mirrored readiness store or wrapper chain retained only to preserve old call sites fails.
 
-**Reference application:** [P6 and P3](README.md#reference-choices-and-limits) guide Qt reuse and explicit target composition. Apply Sparkle's actual artifact and operation lifetimes; do not introduce a UI framework or universal job service.
+**References used in the stages.** [Native tools and APIs](../../References.md#tools-and-apis), [Integration precedents](../../References.md#integration-precedents), [Windows and Rider build references](../../References.md#windows-build-and-rider-selection), [Code organization examples](../../References.md#code-style). Each prompt identifies the counterpart and the local source shape to accept.
 
 Apply the [shared before/after design gate](README.md#reshape-the-surviving-design) within the existing owning stages; these requirements do not authorize additional feature cuts.
 
 ## Footprint and reduction obligation
 
-Current containing scope: **193 files / 17,761 physical code/build-script lines**, bound to the [Stage 2 receipt](../../../build/validation/portfolio-reduction/launcher-stage2/REPORT.md). Refresh remaining Stage 3-4 replacement scopes before implementation; the original [ledger](README.md#footprint-and-size-targets) is a dated gross allocation, not guaranteed net savings. Include replacements/callers and moved code; data-only changes do not count as native code savings.
+Current containing scope: **188 files / 17,004 physical code/build-script lines**. Refresh the remaining replacement scopes before implementation. Include replacements, callers and moved code in the net count. [Original allocation](README.md#footprint-and-size-targets) | [Stage 3 activity receipt](../../../build/validation/portfolio-reduction/launcher-stage3/activity/REPORT.md) | [Stage 3 execution receipt](../../../build/validation/portfolio-reduction/launcher-stage3/execution/REPORT.md)
 
 Historical overlapping replacement baselines from 25 November (refresh before each remaining stage; **not deletable totals**):
 
@@ -39,8 +39,6 @@ Historical overlapping replacement baselines from 25 November (refresh before ea
 | --- | --- |
 | LA-03 | 35 files / 3,924 lines |
 | LA-19 | 5 files / 494 lines |
-| LA-21 | 3 files / 667 lines |
-| LA-23 | 3 files / 716 lines |
 | LA-24 | 6 files / 778 lines |
 | LA-25 | 18 files / 1,773 lines |
 
@@ -52,9 +50,8 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | --- | --- | --- |
 | LA-15, AP-07; stage 2 | Qualify the retained native fault path on both APIs at the final selected build/shader/SDK/source identity. [Stage 2 receipt](../../../build/validation/portfolio-reduction/launcher-stage2/REPORT.md) | Native input/readiness checks, callbacks, dump/marker sidecars, matched native/shader symbols, bounded collection settlement and explicit debugger launch remain protected. |
 | LA-19; stage 3 | Build/State duplicate source-list freshness/signature authority. Trace BuildFilesFreshness, BuildFreshnessSignature, BuildWorkspaceStateFiles and their planner/readiness/cache users. Remove only bookkeeping replaced by native CMake/Ninja dependency/regeneration and minimal incompatible-cache identity. | Actual artifact availability, source/recipe/SDK invalidation and cache incompatibility errors; no history-based readiness. |
-| LA-20; stage 3 | NativeBuildOutputReset automatic toolchain-change wipe path. Remove reset plan/step/state triggers, stale reset reason/flags, UI status and old toolchain-difference branches; retain a helper only if another selected Clean workflow truly consumes it. | Explicit controlled native Clean, source/download caches, real incompatible-cache rejection and task/process settlement. |
-| LA-21; stage 3 | Stored multi-run history and history browser. Trace LauncherActivityPanel, operation/session serialization, activity row/time/log readers, GUI signals and shell activity consumers. Retire only history storage/presentation after current progress/failure consumers have direct ownership. | Active concurrent operation state, cancellation/settlement, useful current logs and artifact-derived readiness for external builds/cooks/dependencies. |
-| LA-23; stage 3 | Expanded compiler/SDK/dependency setup/repair dashboard. Retire detail-only cards/models, install/repair actions, duplicated readiness facts and update signals. Recheck generated dependency facts and compiler/generator fields after BuildPackaging changes. | Concise actionable readiness, selected tool/SDK paths, required setup observations and source workspace preparation. |
+| LA-20; stage 3 | Bind incompatible-cache recovery to the selected build identity and explicit Native compilation artifacts Clean scope. | Prerequisite rejection preserves existing outputs and source/download caches. |
+| LA-21; stage 3 | Qualify artifact readiness across restart and externally built or cooked outputs. Check selected product, profile, API and level identities with the actual artifact readers. | Active operation presentation, cancellation/settlement and the latest result with its log. |
 | LA-24; stage 3 | Per-dependency code-sync selection UI/commands. Remove selection widgets/state, public operation variants and CLI/help aliases; make one enabled pinned-set request. Audit SPARKLE_SYNC_SOURCE_DEPENDENCY and per-recipe/cache helpers by internal consumers before removing any. | Internal bounded parallel per-dependency execution, admitted-source identity/locks, incremental cache reuse and dependency-specific failures. |
 | LA-25; stage 4 | Custom Qt wrappers/manual layout and duplicated style/state mechanisms. Follow wrapper types to object ownership, signal wiring, models/delegates, duplicated roles, artwork/font/icon helpers and CMake/deployment components. Remove a helper or Qt component only after the replacement has no remaining use. | Current retained appearance/previews/theme, focus/DPI/accessibility and Qt6::Widgets; this is not wholesale Qt/icon removal. |
 | LA-09 / LA-10; stage 3 | Replace the old CleanScope variants and every name/UI/CLI/planner/executor/preview/path mapping with exactly All; Content; Native compilation artifacts; Third-party compilation artifacts, in that order. Audit MaintenanceOperations, MaintenanceOperationPlanner, MaintenanceCleanSteps/CleanExecution/ActionCleanPaths and their state. All is the union of the three selected generated-output scopes; obsolete independent log/workspace-state/source-cache/pristine choices and aliases are not retained. | Preserve containment, exact target reporting, accepted source/settings, required readiness state and concurrent-operation conflict handling. Do not wipe source/download caches or historical evidence as compilation artifacts. |
@@ -70,6 +67,20 @@ Decisions: LA-15, AP-07. [Stage 2 qualification status](../../../build/validatio
 - After BuildPackaging Stage 1, identify the final native exe/DLL/PDB, shader export/library, SDK/driver/source and both API candidates. Choose the dedicated opt-in fault reproduction, then demonstrate usable externally readable dump, breadcrumb/marker/native diagnostics and matched shader/debug/symbol data on D3D12 and Vulkan independently. Exercise marker lifetime across command-list reuse/frames in flight and bounded callback/writer completion during loss/shutdown, including the declared failure controls. Record Application/RHI runtime signoff in the same revision-bound receipt.
 Prune this stage and its queue and closure entries after native qualification passes. Preserve native callbacks, dump and marker writing, exact launch readiness, bounded collection and explicit configured debugger launch.
 
+**Implementation prompt:**
+
+```text
+Continue Launcher Stage 2 native qualification in Docs/Implementation/PortfolioReduction/03_Launcher.md. Use the linked status and the existing Application and RHI diagnostic paths on the selected build. Record the observed checks above, tied to source, binary, shader and environment identity.
+
+If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
+
+Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+
+Acceptance criteria
+- Reference shape. Study Nsight Aftermath sample trackers in Docs/References.md#tools-and-apis. Trace the explicit diagnostic launch to native collection, then the saved dump and shader sidecar to the external debugger. Launcher owns launch only and never acquires collection, settlement or duplicate incident state.
+- Low-complexity acceptance. Trace the delivered call path through its real consumer. Confirm intent-named orchestration, one responsibility per function and cohesive capability or lifetime files. Flag mixed-level functions or god files in the owning stage and keep independent qualification moving. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
+```
+
 ## Stage 3: Replace build/status bookkeeping with a small execution flow
 
 Decisions: LA-03, LA-09, LA-10, LA-19, LA-20, LA-21, LA-23, LA-24.
@@ -78,30 +89,27 @@ Decisions: LA-03, LA-09, LA-10, LA-19, LA-20, LA-21, LA-23, LA-24.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/03_Launcher.md: Replace build/status bookkeeping with a small execution flow.
-Read that plan, its Stage 0 evidence/dependencies, Docs/Implementation/PortfolioReduction/README.md, and Docs/CodeStyle.md, Docs/Engineering.md, Docs/Goals.md, Docs/References.md and Docs/Roadmap.md. Refresh actual source/callers and preserve unrelated/concurrent changes. Scope stays within the recorded decisions. Exhaust this stage's named retirement closure/participation: follow both outgoing dependencies and incoming users through code/data/build/runtime/docs, repeating until no newly orphaned owned node remains. Keep one owner per system.
+Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+
+If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
 
 Required delivery:
-After BuildPackaging stage 1, remove duplicate build freshness signatures/file-list scans, automatic incompatible-cache wipes, stored operation-history browser/records, expanded setup/repair cards and per-dependency sync selection UI. Keep one explicit request -> configure/build -> settlement -> observation flow. CMake/Ninja owns graph invalidation; minimal compiler/generator/profile/SDK identity rejects incompatible caches. Sync the enabled pinned set as one request with parallel independent work. Replace the old CleanScope enum/name/UI/CLI/planner/path branches with exactly the four approved scopes in order; remove obsolete scope state and aliases while preserving contained generated-output targets and source/download data. Reuse actual native/cooked/shader/dependency contracts, not a second readiness database or blanket recursive hash service.
+Remove duplicate build freshness signatures and file-list scans. Bind selected-toolchain configure, cache recovery and readiness qualification to BuildPackaging Stage 1. Deliver independent Clean and dependency-sync simplifications while the selected build is unavailable. Use one request → configure/build → settlement → observation flow. Let CMake/Ninja own graph invalidation and use the selected compiler, generator, profile and SDK identity to reject incompatible caches. Point recovery at explicit Native compilation artifacts Clean. Retire per-dependency sync selection and sync the enabled pinned set as one request with parallel independent work. Replace the remaining Clean scope mappings with exactly the four approved scopes in order. Use the resolved steps for confirmation and execution. Preserve contained generated-output targets and source/download data. Use actual native, cooked, shader and dependency contracts for readiness.
 
-Implementation rules:
-- Apply this plan's Adapt the surviving design contract to surviving APIs, data, states, orchestration and callers. Use its bounded reference lessons; remove assumptions made obsolete by this stage.
-- Enforce every CodeStyle.md rule. Each changed function has one cohesive responsibility/invariant and an intent-based name. Orchestration states domain steps with explicit inputs/results; implementation operations own substantial I/O, decoding, math, validation, native or UI details. Do not create forwarding-only/numbered helpers or context/service bags to imitate separation.
-- Complete the cross-module producer/consumer change, registrations, settings/CLI/UI, schemas, build/dependency/package membership and docs. No legacy or backward-compatibility support for replaced owned contracts: no aliases, migrations, version gates, disabled stubs, old readers or dual implementations. Regenerate disposable output. Preserve required selected external SDK/ABI contracts.
-- Preserve parallel work, data-oriented layout, separate game/render ownership, immutable publication, worker settlement and GPU queue/fence lifetime. Simplify mechanisms, never concurrency or a retained feature.
+Implementation rules
+- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
+- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
-Acceptance criteria:
-- Prove the applicable survivor-design checks through real retained callers; show the before/after contracts and net result. Justify unchanged boundaries by retained invariants; no unused general protocol or replacement framework.
+Acceptance criteria
+- Reference shape. Study CMake output and transitive target rules in Docs/References.md#integration-precedents and CMake generator and Ninja scheduling documentation in Docs/References.md#windows-build-and-rider-selection. Read request, configure/build, physical settlement and artifact observation in order. CMake/Ninja own dependency invalidation, Clean consumes the resolved steps, and the executor has no duplicate freshness scan or bookkeeping file.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - A valid externally built/cooked product is recognized after Launcher restart without operation history. Missing/stale/incomplete products are not ready. Added/removed source and changed SDK/recipe invalidate correctly. Independent jobs overlap; conflicting output writers are ordered. Cancellation joins workers/processes; no history record is needed for correctness. Clean exposes exactly the four approved scopes in order, with no old-scope aliases or accidental source/cache/evidence deletion. LA-03 replacement plus callers must be measurably smaller than its retired responsibility.
-- Review each changed function and neighboring callers for responsibility, abstraction level, naming and actual data/lifetime ownership; remove duplicated policy/state and now-unused files/APIs. Run CMake/CodeStyle.ps1 -Mode Check -Path "<repo-relative-file>" for each changed owned C++/header/shader with clang-format 22.1.3, plus git diff --check. Use documentation/language checks for other files; formatting alone cannot pass the responsibility review.
-- Run the stage's positive and failure/lifetime checks on identified inputs and the affected real targets/APIs. An absent observation remains open. Provide a closure manifest classifying every discovered node as retired, retained with a named live consumer, or unresolved (stage stays open). No obsolete caller, registration, output expectation or compatibility route remains; include replacement/addition/moved code in the net footprint result.
 
-Failure modes to reject:
-- Old general machinery survives with fewer users, callers still carry retired policy, or code moves without exploiting the reduced scope.
+Failure modes to reject
 - A remembered successful operation marks missing/incomplete/stale artifacts ready.
 - A new state/signature database replaces the old one, independent operations serialize, or cancellation fails to settle children.
-- Renaming/moving code without simplification, mixed-responsibility functions, a surviving old/new path, serial replacement or premature CPU/GPU destruction fails delivery. Orphan helpers, target edges, feature flags, generated products or docs left behind after the visible feature disappears also fail delivery.
 
-Deliver the complete change and identity-bound commands/results, manual responsibility review, net code/state/API/dependency delta and remaining limits in ignored stage evidence. Remove temporary probes; do not add permanent test-only infrastructure. For a failed conditional cut, remove the failed candidate, keep one authorized working path and leave the cut open; do not ship a compatibility fallback. Prune only the stage whose acceptance actually passed and repair links.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
 ```
 
 ## Stage 4: Use Qt ownership directly and close visual/workflow parity
@@ -112,34 +120,51 @@ Decisions: LA-25, LA-22, LA-26, LA-27.
 
 ```text
 Implement Stage 4 of Docs/Implementation/PortfolioReduction/03_Launcher.md: Use Qt ownership directly and close visual/workflow parity.
-Read that plan, its Stage 0 evidence/dependencies, Docs/Implementation/PortfolioReduction/README.md, and Docs/CodeStyle.md, Docs/Engineering.md, Docs/Goals.md, Docs/References.md and Docs/Roadmap.md. Refresh actual source/callers and preserve unrelated/concurrent changes. Scope stays within the recorded decisions. Exhaust this stage's named retirement closure/participation: follow both outgoing dependencies and incoming users through code/data/build/runtime/docs, repeating until no newly orphaned owned node remains. Keep one owner per system.
+Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+
+If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
 
 Required delivery:
 Replace unnecessary wrapper widgets/manual layout/model duplication with standard Qt controls, layouts and existing model/delegate facilities. Retain one compact theme, existing previews and visual hierarchy. Avoid a replacement generic widget/service framework. Keep concurrent operations, scene-ready child handshake and path override contracts; native crash readiness validation remains distinct from post-crash monitoring.
 
-Implementation rules:
-- Apply this plan's Adapt the surviving design contract to surviving APIs, data, states, orchestration and callers. Use its bounded reference lessons; remove assumptions made obsolete by this stage.
-- Enforce every CodeStyle.md rule. Each changed function has one cohesive responsibility/invariant and an intent-based name. Orchestration states domain steps with explicit inputs/results; implementation operations own substantial I/O, decoding, math, validation, native or UI details. Do not create forwarding-only/numbered helpers or context/service bags to imitate separation.
-- Complete the cross-module producer/consumer change, registrations, settings/CLI/UI, schemas, build/dependency/package membership and docs. No legacy or backward-compatibility support for replaced owned contracts: no aliases, migrations, version gates, disabled stubs, old readers or dual implementations. Regenerate disposable output. Preserve required selected external SDK/ABI contracts.
-- Preserve parallel work, data-oriented layout, separate game/render ownership, immutable publication, worker settlement and GPU queue/fence lifetime. Simplify mechanisms, never concurrency or a retained feature.
+Implementation rules
+- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
+- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
-Acceptance criteria:
-- Prove the applicable survivor-design checks through real retained callers; show the before/after contracts and net result. Justify unchanged boundaries by retained invariants; no unused general protocol or replacement framework.
+Acceptance criteria
+- Reference shape. Study Qt 6.11 item views in Docs/References.md#integration-precedents. Read view wiring at the widget, supported roles at the model and painting/size at the delegate. Keep operations and readiness outside the UI mechanics and verify no wrapper duplicates Qt layout, focus or selection state.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Compare retained pages/states at the three DPI settings and exercise keyboard focus/errors. Build/cook/sync/clean and Editor/Game launch work from source and prepared package. No developer SDK absence blocks reviewer runtime readiness; actual scene readiness still detects startup failure. Record final source/API/state/branch reduction and remaining largest files.
-- Review each changed function and neighboring callers for responsibility, abstraction level, naming and actual data/lifetime ownership; remove duplicated policy/state and now-unused files/APIs. Run CMake/CodeStyle.ps1 -Mode Check -Path "<repo-relative-file>" for each changed owned C++/header/shader with clang-format 22.1.3, plus git diff --check. Use documentation/language checks for other files; formatting alone cannot pass the responsibility review.
-- Run the stage's positive and failure/lifetime checks on identified inputs and the affected real targets/APIs. An absent observation remains open. Provide a closure manifest classifying every discovered node as retired, retained with a named live consumer, or unresolved (stage stays open). No obsolete caller, registration, output expectation or compatibility route remains; include replacement/addition/moved code in the net footprint result.
 
-Failure modes to reject:
-- Old general machinery survives with fewer users, callers still carry retired policy, or code moves without exploiting the reduced scope.
+Failure modes to reject
 - Standard Qt implementation changes selected appearance, previews, focus or supported-DPI states.
 - The handshake reports process creation as scene success, or reviewer launch requires development tools.
-- Renaming/moving code without simplification, mixed-responsibility functions, a surviving old/new path, serial replacement or premature CPU/GPU destruction fails delivery. Orphan helpers, target edges, feature flags, generated products or docs left behind after the visible feature disappears also fail delivery.
 
-Deliver the complete change and identity-bound commands/results, manual responsibility review, net code/state/API/dependency delta and remaining limits in ignored stage evidence. Remove temporary probes; do not add permanent test-only infrastructure. For a failed conditional cut, remove the failed candidate, keep one authorized working path and leave the cut open; do not ship a compatibility fallback. Prune only the stage whose acceptance actually passed and repair links.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+```
+
+## Cleanup stage
+
+**Implementation prompt:**
+
+```text
+Implement the cleanup stage in Docs/Implementation/PortfolioReduction/03_Launcher.md. Review Tools/Launcher/SparkleLauncher across the whole owner and its real callers. Ship ready deletions in the current session.
+
+Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+
+Start with Quick Start, scene cards, workspace setup, Clean, activity and operation results. Cut repeated help and hover copy, hidden labels with no functional consumer, duplicate status and log mirrors, and hover-only state used solely by removed text. Keep keyboard/focus behavior, accessible names, readiness, machine-readable progress, the scope and consequence of destructive operations, and a single actionable failure.
+
+Exercise the changed GUI and CLI entry points. Check readiness or operation completion and a failure. For Clean copy, check that the user can still tell what will be removed before running it.
+
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+
+Acceptance criteria
+- Reference shape. Study Qt 6.11 item views in Docs/References.md#integration-precedents and NVIDIA engineering standards in Docs/References.md#code-style. Keep actionable copy with the widget or its delegate and progress/failure with the operation result. Delete duplicate tooltip/hidden copy state while the view preserves focus, accessibility and existing visual hierarchy.
+- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
 ```
 
 ## Ownership handover
 
 Before closing the last stage, read the surviving implementation with its callers and explain its data flow, invariants, threading, failures and destruction in plain source-oriented terms. Remove newly unused state/types/files/build membership, temporary validation code and duplicated comments/docs. Keep evidence outside active plans and current architecture guidance with its proper owner. The shared completion gate applies even to an all-retained module; do not invent deletions to satisfy a line quota.
 
-Use the implementation prompt attached to the next unmet stage; complete that stage's acceptance and failure checks before pruning it.
+Take the next ready implementation prompt. Prune verified actions and continue independent work while any checks stay open.

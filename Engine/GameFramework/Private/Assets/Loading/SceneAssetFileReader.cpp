@@ -12,55 +12,43 @@
 
 namespace Assets
 {
-	static void ReadMeshFiles(const LoadedSceneManifest& manifest, CookedAssetFileSet& files)
+	void SceneAssetFileReader::ReadMeshes(std::span<const CookedSceneMeshAssetRef> references, CookedAssetFileSet& files)
 	{
-		for (const auto& reference : manifest.meshAssetReferences)
+		for (const auto& reference : references)
 		{
 			files.Read(Paths::CookedMeshAsset(reference.meshAssetId));
 		}
 	}
 
-	static void ReadMaterialFiles(const LoadedSceneManifest& manifest, CookedAssetFileSet& files)
+	void SceneAssetFileReader::ReadMetadata(const LoadedSceneManifest& manifest, CookedAssetFileSet& files)
 	{
 		for (const auto& reference : manifest.materialAssetReferences)
 		{
 			files.Read(Paths::CookedMaterialAsset(reference));
 		}
-	}
-
-	static void ReadSkeletonFiles(const LoadedSceneManifest& manifest, CookedAssetFileSet& files)
-	{
 		for (const auto& reference : manifest.skeletonRefs)
 		{
 			files.Read(Paths::CookedSkeletonAsset(reference.skeletonAssetId));
 		}
-	}
-
-	static void ReadAnimationFiles(const LoadedSceneManifest& manifest, CookedAssetFileSet& files)
-	{
 		for (const auto& reference : manifest.animationReferences)
 		{
 			files.Read(Paths::CookedAnimationAsset(reference.animationAssetId));
 		}
 	}
 
-	void SceneAssetFileReader::Read(const SceneAssetId& sceneAssetId, const std::filesystem::path& manifestRelativePath, LoadedSceneManifest& manifest, CookedAssetFileSet& files)
+	LoadedSceneManifest SceneAssetFileReader::ReadManifest(const std::filesystem::path& sceneAsset, CookedAssetFileSet& files)
 	{
-		const std::filesystem::path manifestPath = Paths::CookedSceneManifestRelative(manifestRelativePath);
+		const auto path = Paths::CookedSceneAsset(sceneAsset);
+		files.Read(path);
 		try
 		{
-			files.Read(manifestPath);
-			manifest = SceneManifestLoader::Decode(files.Get(manifestPath), files.GetAllocationBudget());
-			files.Release(manifestPath);
-
-			ReadMeshFiles(manifest, files);
-			ReadMaterialFiles(manifest, files);
-			ReadSkeletonFiles(manifest, files);
-			ReadAnimationFiles(manifest, files);
+			auto manifest = SceneManifestLoader::Decode(files.Get(path), files.GetAllocationBudget());
+			files.Release(path);
+			return manifest;
 		}
 		catch (const Diagnostics::Error& error)
 		{
-			throw Diagnostics::Error(std::format("Could not load scene asset '{}' from '{}': {}", sceneAssetId.value, manifestPath.generic_string(), error.what()));
+			throw Diagnostics::Error(std::format("Could not decode scene manifest '{}': {}", path.generic_string(), error.what()));
 		}
 	}
 }

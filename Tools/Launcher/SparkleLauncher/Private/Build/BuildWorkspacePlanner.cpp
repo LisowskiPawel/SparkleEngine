@@ -55,6 +55,18 @@ namespace SparkleLauncher
 
 	static bool AdmitWorkspaceOperation(BuildWorkspaceOperationPlan& plan)
 	{
+		const auto state = plan.Freshness.State;
+		const bool bIncompatibleCache = state == BuildFilesFreshnessState::GeneratorMismatch || state == BuildFilesFreshnessState::FreshnessStampMismatch;
+		if (bIncompatibleCache && plan.Request.SourceDependencyId.empty())
+		{
+			SetOperationFailure(
+			    plan.Operation,
+			    OperationProblemKind::Prerequisite,
+			    plan.Freshness.Summary,
+			    "Select the toolchain that configured this build tree, or explicitly prepare a compatible build tree before retrying.");
+			return false;
+		}
+
 		if (!plan.Toolchain.bRequiredToolsAvailable)
 		{
 			plan.ReadinessMessages.push_back("Required host prerequisites are missing or unsupported.");

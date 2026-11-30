@@ -1,8 +1,9 @@
 #pragma once
 
-#include "Level/LevelDesc.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 
 #include <filesystem>
+#include <span>
 
 namespace Assets
 {
@@ -11,6 +12,8 @@ namespace Assets
 
 	namespace SceneAssetFileReader
 	{
-		void Read(const SceneAssetId& sceneAssetId, const std::filesystem::path& manifestRelativePath, LoadedSceneManifest& manifest, CookedAssetFileSet& files);
+		LoadedSceneManifest ReadManifest(const std::filesystem::path& sceneAsset, CookedAssetFileSet& files);
+		void ReadMeshes(std::span<const CookedSceneMeshAssetRef> references, CookedAssetFileSet& files);
+		void ReadMetadata(const LoadedSceneManifest& manifest, CookedAssetFileSet& files);
 	}
 }

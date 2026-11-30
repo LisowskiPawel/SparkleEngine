@@ -2,20 +2,18 @@
 
 #include "Core/Public/Process/CommandLineUtils.h"
 
-#include <cwctype>
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
+
+#include <cwctype>
 #include <memory>
-#if defined(_WIN32)
-  #include <Windows.h>
-  #include <shellapi.h>
-#endif
+
+#include <shellapi.h>
 
 namespace CommandLine
 {
 	std::vector<std::string> ReadProcessArguments()
 	{
-#if defined(_WIN32)
 		int count = 0;
 		const wchar_t* commandLine = GetCommandLineW();
 		wchar_t** parsedArguments = CommandLineToArgvW(commandLine, &count);
@@ -31,9 +29,6 @@ namespace CommandLine
 			values.push_back(Strings::ToNarrow(arguments.get()[index]));
 		}
 		return values;
-#else
-		throw Diagnostics::Error("Process argument discovery is unavailable on this platform.");
-#endif
 	}
 
 	std::wstring_view ReadToken(std::wstring_view commandLine, std::size_t& offset) noexcept

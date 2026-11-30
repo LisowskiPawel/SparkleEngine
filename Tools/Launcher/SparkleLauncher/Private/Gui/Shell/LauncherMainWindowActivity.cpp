@@ -8,9 +8,9 @@
 
 namespace SparkleLauncher
 {
-	void LauncherMainWindow::DisplayOperationStarted(const QString& runId, const QString& title)
+	void LauncherMainWindow::DisplayOperationStarted(const QString& runId)
 	{
-		m_activityPanel->DisplayOperationStarted(runId, title);
+		m_activityPanel->DisplayOperationStarted(runId);
 		m_workflowPanel->setEnabled(false);
 	}
 

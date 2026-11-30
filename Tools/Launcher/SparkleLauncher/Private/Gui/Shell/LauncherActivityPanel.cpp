@@ -25,7 +25,13 @@
 
 namespace SparkleLauncher
 {
-	static constexpr int kMaxOperationOutputCharacters = 1000000;
+	static constexpr int kMaxOperationOutputCharacters = 128 * 1024;
+	static constexpr int kMaxOperationOutputBlocks = 2048;
+
+	static bool IsActive(OperationStatus status)
+	{
+		return status == OperationStatus::Pending || status == OperationStatus::Running;
+	}
 
 	static int ProgressPercentage(quint64 completed, quint64 total)
 	{
@@ -71,7 +77,22 @@ namespace SparkleLauncher
 		QVBoxLayout* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(0, 0, 0, 0);
 		layout->setSpacing(0);
+		layout->addWidget(CreateActivityHeader(registerFocusable), 0);
 
+		m_detailsPanel = new QFrame(this);
+		m_detailsPanel->setObjectName("ActivityDetailsPanel");
+		QHBoxLayout* detailsLayout = new QHBoxLayout(m_detailsPanel);
+		detailsLayout->setContentsMargins(0, 0, 0, 0);
+		detailsLayout->setSpacing(0);
+		detailsLayout->addWidget(CreateRunListPane(registerFocusable), 0);
+		detailsLayout->addWidget(CreateOutputPane(icons, registerFocusable, std::move(cancelRun)), 1);
+		layout->addWidget(m_detailsPanel, 1);
+
+		SetExpanded(false);
+	}
+
+	QFrame* LauncherActivityPanel::CreateActivityHeader(const std::function<void(QWidget*)>& registerFocusable)
+	{
 		QFrame* header = new QFrame(this);
 		header->setObjectName("ActivityHeader");
 		QHBoxLayout* headerLayout = new QHBoxLayout(header);
@@ -86,22 +107,15 @@ namespace SparkleLauncher
 		m_toggleOutputButton = new QPushButton(QString::fromLatin1(LauncherUi::Activity::ExpandGlyph), header);
 		m_toggleOutputButton->setObjectName("ActivityToggleButton");
 		m_toggleOutputButton->setFixedSize(LauncherUi::Activity::ToggleButtonSize);
-		m_toggleOutputButton->setEnabled(false);
-		m_toggleOutputButton->setVisible(false);
-		m_toggleOutputButton->setToolTip("Run a workflow to view its activity.");
 		m_toggleOutputButton->setAccessibleName("Toggle Activity panel");
-		m_toggleOutputButton->setAccessibleDescription("Shows or minimizes recent runs and raw process output.");
 		registerFocusable(m_toggleOutputButton);
-		connect(m_toggleOutputButton, &QPushButton::clicked, this, [this]() { ToggleExpanded(); });
+		connect(m_toggleOutputButton, &QPushButton::clicked, this, [this]() { SetExpanded(!m_bExpanded); });
 		headerLayout->addWidget(m_toggleOutputButton, 0);
-		layout->addWidget(header, 0);
+		return header;
+	}
 
-		m_detailsPanel = new QFrame(this);
-		m_detailsPanel->setObjectName("ActivityDetailsPanel");
-		QHBoxLayout* activityLayout = new QHBoxLayout(m_detailsPanel);
-		activityLayout->setContentsMargins(0, 0, 0, 0);
-		activityLayout->setSpacing(0);
-
+	QFrame* LauncherActivityPanel::CreateRunListPane(const std::function<void(QWidget*)>& registerFocusable)
+	{
 		QFrame* activityRail = new QFrame(m_detailsPanel);
 		activityRail->setObjectName("ActivityRail");
 		activityRail->setMinimumWidth(LauncherUi::Activity::ListWidth);
@@ -109,66 +123,27 @@ namespace SparkleLauncher
 		activityRailLayout->setContentsMargins(LauncherUi::Activity::RailMargins);
 		activityRailLayout->setSpacing(LauncherUi::Space::XSmall - 1);
 
-		QLabel* activityHeader = new QLabel("Runs", activityRail);
+		QLabel* activityHeader = new QLabel("Operations", activityRail);
 		activityHeader->setObjectName("OutputPaneLabel");
 		activityRailLayout->addWidget(activityHeader, 0);
 
 		m_runList = new QListWidget(activityRail);
 		m_runList->setObjectName("ActivityList");
-		m_runList->setAccessibleName("Activity runs");
-		m_runList->setAccessibleDescription("Recent runs. Select one to review its summary and output.");
+		m_runList->setAccessibleName("Active operations and latest result");
 		registerFocusable(m_runList);
 		connect(m_runList, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* current, QListWidgetItem*) { DisplaySelectedRunOutput(current); });
 		activityRailLayout->addWidget(m_runList, 1);
-		activityLayout->addWidget(activityRail, 0);
+		return activityRail;
+	}
 
+	QFrame* LauncherActivityPanel::CreateOutputPane(const LauncherIconLibrary& icons, const std::function<void(QWidget*)>& registerFocusable, std::function<void(const QString&)> cancelRun)
+	{
 		QFrame* outputPane = new QFrame(m_detailsPanel);
 		outputPane->setObjectName("OutputPane");
 		QVBoxLayout* outputLayout = new QVBoxLayout(outputPane);
 		outputLayout->setContentsMargins(LauncherUi::Activity::OutputMargins);
 		outputLayout->setSpacing(LauncherUi::Space::XSmall - 1);
-
-		QHBoxLayout* outputHeaderLayout = new QHBoxLayout();
-		outputHeaderLayout->setContentsMargins(0, 0, 0, 0);
-		outputHeaderLayout->setSpacing(LauncherUi::Space::Small - 2);
-		QLabel* outputHeader = new QLabel("Log", outputPane);
-		outputHeader->setObjectName("OutputPaneLabel");
-		outputHeaderLayout->addWidget(outputHeader, 0);
-		outputHeaderLayout->addStretch(1);
-
-		m_cancelRunButton = new QPushButton("Cancel run", outputPane);
-		m_cancelRunButton->setObjectName("SecondaryButton");
-		m_cancelRunButton->setAccessibleName("Cancel selected run");
-		m_cancelRunButton->setVisible(false);
-		registerFocusable(m_cancelRunButton);
-		connect(
-		    m_cancelRunButton,
-		    &QPushButton::clicked,
-		    this,
-		    [this, cancelRun = std::move(cancelRun)]()
-		    {
-			    const QListWidgetItem* item = m_runList->currentItem();
-			    if (item != nullptr)
-			    {
-				    cancelRun(item->data(Qt::UserRole).toString());
-			    }
-		    });
-		outputHeaderLayout->addWidget(m_cancelRunButton);
-
-		m_copyOutputButton = new QPushButton("Copy output", outputPane);
-		m_copyOutputButton->setObjectName("SecondaryButton");
-		m_copyOutputButton->setIcon(icons.Icon(LauncherIcon::Copy, QColor(LauncherUi::Color::StateQueued)));
-		m_copyOutputButton->setIconSize(QSize(LauncherUi::Icon::DefaultSize, LauncherUi::Icon::DefaultSize));
-		m_copyOutputButton->setEnabled(false);
-		m_copyOutputButton->setVisible(false);
-		m_copyOutputButton->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
-		m_copyOutputButton->setToolTip("Select a run to copy its output. Shortcut: Ctrl+Shift+C.");
-		m_copyOutputButton->setAccessibleName("Copy selected run output");
-		m_copyOutputButton->setAccessibleDescription("Copies output for the selected run.");
-		registerFocusable(m_copyOutputButton);
-		connect(m_copyOutputButton, &QPushButton::clicked, this, [this]() { CopySelectedRunOutput(); });
-		outputHeaderLayout->addWidget(m_copyOutputButton, 0);
-		outputLayout->addLayout(outputHeaderLayout);
+		outputLayout->addLayout(CreateOutputControls(*outputPane, icons, registerFocusable, std::move(cancelRun)));
 
 		m_selectedRunSummary = new QLabel("Select a run to view output.", outputPane);
 		m_selectedRunSummary->setObjectName("ActivitySummary");
@@ -195,51 +170,116 @@ namespace SparkleLauncher
 		m_operationOutput->setMaximumHeight(LauncherUi::OperationOutput::MaxHeight);
 		registerFocusable(m_operationOutput);
 		outputLayout->addWidget(m_operationOutput);
-		activityLayout->addWidget(outputPane, 1);
-		layout->addWidget(m_detailsPanel, 1);
+		return outputPane;
+	}
 
-		SetExpanded(false);
+	QHBoxLayout* LauncherActivityPanel::CreateOutputControls(
+	    QFrame& pane,
+	    const LauncherIconLibrary& icons,
+	    const std::function<void(QWidget*)>& registerFocusable,
+	    std::function<void(const QString&)> cancelRun)
+	{
+		QHBoxLayout* outputHeaderLayout = new QHBoxLayout();
+		outputHeaderLayout->setContentsMargins(0, 0, 0, 0);
+		outputHeaderLayout->setSpacing(LauncherUi::Space::Small - 2);
+		QLabel* outputHeader = new QLabel("Log", &pane);
+		outputHeader->setObjectName("OutputPaneLabel");
+		outputHeaderLayout->addWidget(outputHeader, 0);
+		outputHeaderLayout->addStretch(1);
+
+		m_cancelRunButton = new QPushButton("Cancel run", &pane);
+		m_cancelRunButton->setObjectName("SecondaryButton");
+		m_cancelRunButton->setAccessibleName("Cancel selected run");
+		m_cancelRunButton->setVisible(false);
+		registerFocusable(m_cancelRunButton);
+		connect(
+		    m_cancelRunButton,
+		    &QPushButton::clicked,
+		    this,
+		    [this, cancelRun = std::move(cancelRun)]()
+		    {
+			    const QListWidgetItem* item = m_runList->currentItem();
+			    if (item != nullptr)
+			    {
+				    cancelRun(item->data(Qt::UserRole).toString());
+			    }
+		    });
+		outputHeaderLayout->addWidget(m_cancelRunButton);
+
+		m_copyOutputButton = new QPushButton("Copy output", &pane);
+		m_copyOutputButton->setObjectName("SecondaryButton");
+		m_copyOutputButton->setIcon(icons.Icon(LauncherIcon::Copy, QColor(LauncherUi::Color::StateQueued)));
+		m_copyOutputButton->setIconSize(QSize(LauncherUi::Icon::DefaultSize, LauncherUi::Icon::DefaultSize));
+		m_copyOutputButton->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
+		m_copyOutputButton->setToolTip("Copy the displayed output. Shortcut: Ctrl+Shift+C.");
+		registerFocusable(m_copyOutputButton);
+		connect(m_copyOutputButton, &QPushButton::clicked, this, [this]() { QGuiApplication::clipboard()->setText(m_operationOutput->toPlainText()); });
+		outputHeaderLayout->addWidget(m_copyOutputButton, 0);
+		return outputHeaderLayout;
 	}
 
 	void LauncherActivityPanel::ShowMessage(const QString& message)
 	{
 		m_noticeDocument->setDefaultFont(m_operationOutput->font());
-		m_noticeDocument->setPlainText(message);
+		m_noticeDocument->setPlainText(message.right(kMaxOperationOutputCharacters));
+		m_runList->setCurrentItem(nullptr);
 		m_operationOutput->setDocument(m_noticeDocument);
+		m_selectedRunSummary->setText("Workflow unavailable");
+		m_selectedRunSummary->setProperty("RunState", QString());
+		m_selectedRunSummary->style()->unpolish(m_selectedRunSummary);
+		m_selectedRunSummary->style()->polish(m_selectedRunSummary);
+		m_progressBar->hide();
+		m_cancelRunButton->hide();
+		SetExpanded(true);
 	}
 
 	void LauncherActivityPanel::RegisterRun(const QString& runId, const QString& title)
 	{
+		if (m_runs.contains(runId))
+		{
+			return;
+		}
+
 		QListWidgetItem* item = new QListWidgetItem(m_runList);
 		item->setData(Qt::UserRole, runId);
-		item->setSizeHint(QSize(0, LauncherUi::Activity::HistoryRowHeight));
+		item->setSizeHint(QSize(0, LauncherUi::Activity::RowHeight));
 		QTextDocument* output = new QTextDocument(this);
 		output->setDefaultFont(m_operationOutput->font());
-		output->setUndoRedoEnabled(false);
-		output->setPlainText(title + " queued.\n");
-		m_runs.insert(runId, {item, OperationStatus::Pending, title, output});
-		SetRunState(runId, OperationStatus::Pending, title);
-		m_runList->setCurrentItem(item);
+		output->setMaximumBlockCount(kMaxOperationOutputBlocks);
+
+		auto run = m_runs.insert(runId, {item, OperationStatus::Pending, title, output});
+		UpdateRunItem(*run);
+		ShowRunOutput(runId);
 		SetExpanded(m_bExpanded);
 	}
 
-	void LauncherActivityPanel::DisplayOperationStarted(const QString& runId, const QString& title)
+	void LauncherActivityPanel::DisplayOperationStarted(const QString& runId)
 	{
-		const auto run = m_runs.constFind(runId);
-		const QString effectiveTitle = run == m_runs.constEnd() ? title : run->Title;
-		SetRunState(runId, OperationStatus::Running, effectiveTitle);
-		AppendRunOutput(runId, effectiveTitle + " started.\n");
+		auto run = m_runs.find(runId);
+		if (run == m_runs.end() || run->State != OperationStatus::Pending)
+		{
+			return;
+		}
+
+		run->State = OperationStatus::Running;
+		UpdateRunItem(*run);
 		ShowRunOutput(runId);
 		SetExpanded(true);
 	}
 
 	void LauncherActivityPanel::AppendOperationOutput(const QString& runId, const QString& outputText)
 	{
-		AppendRunOutput(runId, outputText);
-		const QListWidgetItem* item = m_runList->currentItem();
-		if (item != nullptr && item->data(Qt::UserRole).toString() == runId)
+		auto run = m_runs.find(runId);
+		if (run == m_runs.end() || !IsActive(run->State))
 		{
-			ShowRunOutput(runId);
+			return;
+		}
+
+		AppendRunOutput(*run, outputText);
+		if (m_operationOutput->document() == run->Output)
+		{
+			m_operationOutput->moveCursor(QTextCursor::End);
+			m_copyOutputButton->setEnabled(m_bExpanded && !run->Output->isEmpty());
 		}
 	}
 
@@ -258,70 +298,80 @@ namespace SparkleLauncher
 		UpdateRunItem(*run);
 		if (run->Item == m_runList->currentItem())
 		{
-			ShowRunOutput(runId);
+			ShowRunProgress(*run);
 		}
+	}
+
+	static QString DescribeResult(const OperationRecord& result)
+	{
+		QString text = "\nResult: " + QString::fromStdString(ToString(result.Status)) + "\n";
+		if (result.Failure)
+		{
+			const OperationFailure& failure = *result.Failure;
+			text += "Problem type: " + QString::fromStdString(ToString(failure.Kind)) + "\n";
+			text += "What failed: " + QString::fromStdString(failure.Summary) + "\n";
+			text += "Next action: " + QString::fromStdString(failure.ExpectedAction) + "\n";
+		}
+		if (result.ExitCode)
+		{
+			text += QStringLiteral("Exit code: %1\n").arg(*result.ExitCode);
+		}
+		if (!result.LogPath.empty())
+		{
+			text += "Log: " + QString::fromStdWString(result.LogPath.wstring()) + "\n";
+		}
+		return text;
 	}
 
 	void LauncherActivityPanel::DisplayOperationFinished(const QString& runId, const OperationRecord& result)
 	{
 		auto run = m_runs.find(runId);
-		if (run == m_runs.end())
+		if (run == m_runs.end() || !IsActive(run->State))
 		{
 			return;
 		}
 
-		SetRunState(runId, result.Status, run->Title);
-		const QString statusText = QString::fromStdString(ToString(result.Status));
-		if (result.Status == OperationStatus::Succeeded)
-		{
-			AppendRunOutput(runId, "\nResult: " + statusText + "\n");
-			if (!result.LogPath.empty())
-			{
-				AppendRunOutput(runId, "Log: " + QString::fromStdString(result.LogPath.string()) + "\n");
-			}
-		}
-		else
-		{
-			QString diagnosis = "Result: " + statusText + "\n";
-			const OperationFailure emptyFailure;
-			const OperationFailure& failure = result.Failure ? *result.Failure : emptyFailure;
-			diagnosis += "Problem type: " + (result.Failure ? QString::fromStdString(ToString(failure.Kind)) : QString()) + "\n";
-			diagnosis += "What failed: " + QString::fromStdString(failure.Summary) + "\n";
-			diagnosis += "Next action: " + QString::fromStdString(failure.ExpectedAction) + "\n";
-			if (result.ExitCode.has_value())
-			{
-				diagnosis += QStringLiteral("Exit code: %1\n").arg(*result.ExitCode);
-			}
-			if (!result.LogPath.empty())
-			{
-				diagnosis += "Log: " + QString::fromStdString(result.LogPath.string()) + "\n";
-			}
-			QTextCursor cursor(run->Output);
-			cursor.insertText(diagnosis + "\nProcess output:\n");
-		}
+		run->State = result.Status;
+		AppendRunOutput(*run, DescribeResult(result));
+		UpdateRunItem(*run);
 
+		// Switch the edit to the new result before releasing the previous document.
 		ShowRunOutput(runId);
+		const QString previousResult = std::exchange(m_latestResultId, runId);
+		const auto previous = m_runs.find(previousResult);
+		if (previous != m_runs.end())
+		{
+			delete previous->Item;
+			delete previous->Output;
+			m_runs.erase(previous);
+		}
 		SetExpanded(true);
 	}
 
-	void LauncherActivityPanel::AppendRunOutput(const QString& runId, const QString& text)
+	void LauncherActivityPanel::AppendRunOutput(RunRecord& run, const QString& text)
 	{
-		auto run = m_runs.find(runId);
-		if (run == m_runs.end() || text.isEmpty())
+		if (text.isEmpty())
 		{
 			return;
 		}
 
-		const bool bSkipLineFeed = run->bOutputEndsWithCarriageReturn && text.startsWith('\n');
-		run->bOutputEndsWithCarriageReturn = text.endsWith('\r');
-		QTextCursor cursor(run->Output);
+		const bool bSkipLineFeed = run.bOutputEndsWithCarriageReturn && text.startsWith('\n');
+		run.bOutputEndsWithCarriageReturn = text.endsWith('\r');
+		qsizetype start = std::max<qsizetype>(bSkipLineFeed ? 1 : 0, text.size() - kMaxOperationOutputCharacters);
+		if (start < text.size() && text.at(start).isLowSurrogate())
+		{
+			++start;
+		}
+
+		QTextCursor cursor(run.Output);
 		cursor.movePosition(QTextCursor::End);
-		cursor.insertText(bSkipLineFeed ? text.sliced(1) : text);
-		const int overflowCharacters = run->Output->characterCount() - 1 - kMaxOperationOutputCharacters;
+		cursor.insertText(text.sliced(start));
+		const int overflowCharacters = run.Output->characterCount() - 1 - kMaxOperationOutputCharacters;
 		if (overflowCharacters > 0)
 		{
+			const bool bSplitsSurrogate = run.Output->characterAt(overflowCharacters).isLowSurrogate();
 			cursor.setPosition(0);
-			cursor.setPosition(overflowCharacters, QTextCursor::KeepAnchor);
+			cursor.setPosition(overflowCharacters + (bSplitsSurrogate ? 1 : 0), QTextCursor::KeepAnchor);
 			cursor.removeSelectedText();
 		}
 	}
@@ -357,67 +407,14 @@ namespace SparkleLauncher
 		}
 
 		const OperationStatus state = run->State;
-		m_cancelRunButton->setVisible(state == OperationStatus::Pending || state == OperationStatus::Running);
+		m_cancelRunButton->setVisible(IsActive(state));
 		const QString stateText = RunStateText(state);
-		const QString stateName = stateText.toLower();
-		QString summary = stateText + ": " + run->Title + ". ";
-		if (state == OperationStatus::Running)
-		{
-			if (run->bHasProgress)
-			{
-				summary += run->ProgressPhase;
-				if (run->ProgressTotal != 0)
-				{
-					summary += QStringLiteral(" \u2014 %1/%2 (%3%)")
-					               .arg(static_cast<qulonglong>(run->ProgressCompleted))
-					               .arg(static_cast<qulonglong>(run->ProgressTotal))
-					               .arg(ProgressPercentage(run->ProgressCompleted, run->ProgressTotal));
-				}
-				summary += ".";
-			}
-			else
-			{
-				summary += "Waiting for progress from the active tool.";
-			}
-		}
-		else if (state == OperationStatus::Pending)
-		{
-			summary += "Waiting to start.";
-		}
-		else if (state == OperationStatus::Succeeded)
-		{
-			summary += "Output is available below.";
-		}
-		else if (state == OperationStatus::Canceled)
-		{
-			summary += "Run it again when ready.";
-		}
-		else
-		{
-			summary += "Follow the next action below.";
-		}
-		m_selectedRunSummary->setText(summary);
-		m_selectedRunSummary->setProperty("RunState", stateName);
+		m_selectedRunSummary->setText(stateText + ": " + run->Title);
+		m_selectedRunSummary->setProperty("RunState", stateText.toLower());
 		m_selectedRunSummary->style()->unpolish(m_selectedRunSummary);
 		m_selectedRunSummary->style()->polish(m_selectedRunSummary);
 
-		const bool bShowProgress = state == OperationStatus::Running && run->bHasProgress;
-		m_progressBar->setVisible(bShowProgress);
-		if (bShowProgress)
-		{
-			if (run->ProgressTotal == 0)
-			{
-				m_progressBar->setRange(0, 0);
-				m_progressBar->setFormat(run->ProgressPhase);
-			}
-			else
-			{
-				m_progressBar->setRange(0, 100);
-				m_progressBar->setValue(ProgressPercentage(run->ProgressCompleted, run->ProgressTotal));
-				m_progressBar->setFormat(run->ProgressPhase + QStringLiteral(" — %p%"));
-			}
-			m_progressBar->setAccessibleDescription(m_selectedRunSummary->text());
-		}
+		ShowRunProgress(*run);
 
 		const bool bCompactOutput = state == OperationStatus::Succeeded;
 		m_operationOutput->setMinimumHeight(bCompactOutput ? LauncherUi::OperationOutput::MinHeight : LauncherUi::OperationOutput::ProminentMinHeight);
@@ -427,16 +424,34 @@ namespace SparkleLauncher
 			m_operationOutput->setDocument(run->Output);
 		}
 		m_operationOutput->moveCursor(QTextCursor::End);
+		m_copyOutputButton->setEnabled(m_bExpanded && !run->Output->isEmpty());
+	}
 
-		const bool bCanCopyOutput = m_bExpanded && !m_operationOutput->document()->isEmpty();
-		m_copyOutputButton->setVisible(!runId.isEmpty());
-		m_copyOutputButton->setEnabled(bCanCopyOutput);
-		m_copyOutputButton->setToolTip(bCanCopyOutput ? "Copy output for the selected run. Shortcut: Ctrl+Shift+C." : "Select a run to copy its output. Shortcut: Ctrl+Shift+C.");
+	void LauncherActivityPanel::ShowRunProgress(const RunRecord& run)
+	{
+		const bool bShowProgress = run.State == OperationStatus::Running && run.bHasProgress;
+		m_progressBar->setVisible(bShowProgress);
+		if (!bShowProgress)
+		{
+			return;
+		}
+		if (run.ProgressTotal == 0)
+		{
+			m_progressBar->setRange(0, 0);
+			m_progressBar->setFormat(run.ProgressPhase);
+		}
+		else
+		{
+			m_progressBar->setRange(0, 100);
+			m_progressBar->setValue(ProgressPercentage(run.ProgressCompleted, run.ProgressTotal));
+			m_progressBar->setFormat(QStringLiteral("%1 \u2014 %2/%3 (%p%)").arg(run.ProgressPhase).arg(run.ProgressCompleted).arg(run.ProgressTotal));
+		}
+		m_progressBar->setAccessibleDescription(m_progressBar->text());
 	}
 
 	bool LauncherActivityPanel::HasActiveRun() const
 	{
-		return std::any_of(m_runs.cbegin(), m_runs.cend(), [](const RunRecord& run) { return run.State == OperationStatus::Pending || run.State == OperationStatus::Running; });
+		return std::any_of(m_runs.cbegin(), m_runs.cend(), [](const RunRecord& run) { return IsActive(run.State); });
 	}
 
 	QIcon LauncherActivityPanel::IconForState(OperationStatus state) const
@@ -477,53 +492,24 @@ namespace SparkleLauncher
 		}
 	}
 
-	void LauncherActivityPanel::CopySelectedRunOutput()
-	{
-		QGuiApplication::clipboard()->setText(m_operationOutput->toPlainText());
-	}
-
-	void LauncherActivityPanel::ToggleExpanded()
-	{
-		if (m_runs.isEmpty())
-		{
-			return;
-		}
-
-		SetExpanded(!m_bExpanded);
-	}
-
-	void LauncherActivityPanel::SetRunState(const QString& runId, OperationStatus state, const QString& title)
-	{
-		auto run = m_runs.find(runId);
-		if (run == m_runs.end() || run->Item == nullptr)
-		{
-			return;
-		}
-
-		run->State = state;
-		run->Title = title;
-
-		UpdateRunItem(*run);
-	}
-
 	void LauncherActivityPanel::SetExpanded(bool bExpanded)
 	{
-		const bool bHasRuns = !m_runs.isEmpty();
-		bExpanded = bExpanded && bHasRuns;
+		const bool bHasActivity = !m_runs.isEmpty() || !m_noticeDocument->isEmpty();
+		bExpanded = bExpanded && bHasActivity;
 		m_bExpanded = bExpanded;
 		setMinimumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
 		setMaximumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
 		m_detailsPanel->setVisible(bExpanded);
 		m_operationOutput->setVisible(bExpanded);
 
-		m_toggleOutputButton->setEnabled(bHasRuns);
-		m_toggleOutputButton->setVisible(bHasRuns);
+		m_toggleOutputButton->setEnabled(bHasActivity);
+		m_toggleOutputButton->setVisible(bHasActivity);
 		m_toggleOutputButton->setText(QString::fromLatin1(bExpanded ? LauncherUi::Activity::CollapseGlyph : LauncherUi::Activity::ExpandGlyph));
-		m_toggleOutputButton->setToolTip(!bHasRuns ? "Run a workflow to view its activity." : bExpanded ? "Minimize recent runs and raw process output." : "Show recent runs and raw process output.");
+		m_toggleOutputButton->setToolTip(bExpanded ? "Minimize operation output." : "Show operation output.");
 		m_toggleOutputButton->setAccessibleDescription(m_toggleOutputButton->toolTip());
 
 		const bool bCanCopyOutput = bExpanded && !m_operationOutput->document()->isEmpty();
-		m_copyOutputButton->setVisible(bExpanded && m_runList->currentItem() != nullptr);
+		m_copyOutputButton->setVisible(bExpanded);
 		m_copyOutputButton->setEnabled(bCanCopyOutput);
 	}
 }

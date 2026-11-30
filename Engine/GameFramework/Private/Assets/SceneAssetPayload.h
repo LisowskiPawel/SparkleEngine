@@ -21,8 +21,6 @@ struct SceneAssetMaterialVariantMapping final
 
 struct SceneAssetPayload final
 {
-	std::uint64_t authoredInstanceId = 0;
-
 	std::vector<ECS::SceneMeshInstanceData> meshes;
 	std::vector<SceneMeshInstanceGroupData> meshInstanceGroups;
 	std::vector<SceneCameraEntry> cameras;

@@ -20,6 +20,8 @@ public:
 
 	const LevelDesc& GetDescription() const noexcept { return m_levelDesc; }
 
+	bool HasSourceDocument() const noexcept { return !m_sourcePath.empty(); }
+
 	void Save(LevelDesc description);
 
 private:

@@ -100,7 +100,6 @@ namespace SparkleLauncher
 				AppendCleanPath(paths, "Cooked materials", content / "Materials", "Generated material outputs.");
 				AppendCleanPath(paths, "Cooked skeletons", content / "Skeletons", "Generated skeleton outputs.");
 				AppendCleanPath(paths, "Cooked animations", content / "Animations", "Generated animation outputs.");
-				AppendCleanPath(paths, "Cooked scene registry", content / "SceneAssetRegistry.sreg", "Generated scene asset registry.");
 				return;
 		}
 	}

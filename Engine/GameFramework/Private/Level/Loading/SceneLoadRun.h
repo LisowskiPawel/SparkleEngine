@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -35,32 +34,34 @@ namespace Assets
 		SceneLoadCompletion TakeCompletion();
 
 	private:
-		static constexpr std::size_t MaximumAssetsInFlight = 2;
-
-		struct AssetWork final
+		struct ResourceWork final
 		{
 			SceneLoadRun* Owner = nullptr;
 			std::size_t Index = 0;
 			enkiPinnedTask* Read = nullptr;
 			enkiPinnedTask* Decode = nullptr;
 			enkiCompletionAction* ReadComplete = nullptr;
-			enkiCompletionAction* Advance = nullptr;
+			enkiDependency* FinalizationDependency = nullptr;
+			std::exception_ptr Failure;
 		};
 
+		void PrepareManifestRead(std::uint32_t worker);
 		void PrepareFinalizer(std::uint32_t worker);
-		void PrepareAssetWork(const enkiTaskSchedulerConfig& ioConfig, const enkiTaskSchedulerConfig& cpuConfig);
+		void PrepareResourceWork(const enkiTaskSchedulerConfig& ioConfig, const enkiTaskSchedulerConfig& cpuConfig);
 		void PrepareFinalizationGate();
 		void ReleaseFinalizationGate() noexcept;
-		void ReleaseAssetWork() noexcept;
+		void ReleaseResourceWork() noexcept;
 		bool IsCancelled() const noexcept;
-		void ReadAsset(std::size_t index) noexcept;
-		void DecodeAsset(std::size_t index) noexcept;
+		void ReadResources(ResourceWork& item) noexcept;
+		void DecodeResources(ResourceWork& item) noexcept;
 		void Finalize() noexcept;
 		std::string DescribeFailure() const;
 		static void Read(void* argument) noexcept;
 		static void Decode(void* argument) noexcept;
 		static void Handoff(void* argument, std::uint32_t) noexcept;
-		static void Advance(void* argument, std::uint32_t) noexcept;
+		void ReadManifest() noexcept;
+		static void ReadSceneManifest(void* argument) noexcept;
+		static void BeginResources(void* argument, std::uint32_t) noexcept;
 		static void Finish(void* argument) noexcept;
 		static void AdmitFinalizer(std::uint32_t, std::uint32_t, std::uint32_t, void* argument) noexcept;
 
@@ -69,12 +70,13 @@ namespace Assets
 		std::stop_token m_parentStop;
 		std::stop_source m_stop;
 		std::unique_ptr<SceneLoadWorkState> m_work;
-		std::vector<AssetWork> m_items;
-		std::array<std::exception_ptr, MaximumAssetsInFlight> m_failures;
+		std::vector<ResourceWork> m_items;
+		std::exception_ptr m_manifestFailure;
 		std::exception_ptr m_finalFailure;
+		enkiPinnedTask* m_readManifest = nullptr;
+		enkiCompletionAction* m_manifestComplete = nullptr;
 		enkiPinnedTask* m_finalizer = nullptr;
 		enkiTaskSet* m_finalizeGate = nullptr;
-		std::array<enkiDependency*, MaximumAssetsInFlight> m_finalizeDependencies{};
 		bool m_bSubmitted = false;
 	};
 }

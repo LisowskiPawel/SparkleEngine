@@ -21,13 +21,15 @@ namespace SparkleLauncher
 	    const std::filesystem::path& workspaceRoot,
 	    const BuildToolchainStatus& toolchain,
 	    std::string_view operationId,
-	    std::string_view logFileName)
+	    std::string_view sourceDependencyId)
 	{
-		const SparkleTools::ToolOutputPaths outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
+		const auto outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
+		const bool bSyncDependency = !sourceDependencyId.empty();
+		const auto buildDirectory = bSyncDependency ? outputs.SourceDependencySyncDirectory(sourceDependencyId) : outputs.BuildRoot;
 		Process::ChildProcessRequest process;
 		process.ExecutablePath = toolchain.CMakePath;
-		process.WorkingDirectory = outputs.BuildRoot;
-		process.LogPath = ResolveLauncherOperationLogPath(workspaceRoot, operationId, logFileName);
+		process.WorkingDirectory = workspaceRoot;
+		process.LogPath = ResolveLauncherOperationLogPath(workspaceRoot, operationId, bSyncDependency ? "SyncSourceDependency.txt" : "Configure.txt");
 		process.Arguments = {"-G", toolchain.Generator};
 		if (CMakeGeneratorUsesPlatformArgument(toolchain.Generator))
 		{
@@ -64,7 +66,11 @@ namespace SparkleLauncher
 		process.Arguments.push_back("-DSPARKLE_ENABLE_SHADER_COMPILER=" + ToCMakeBool(featureSettings.bShaderCompilerEnabled));
 		process.Arguments.push_back("-DSPARKLE_ENABLE_NVIDIA_STREAMLINE=" + ToCMakeBool(featureSettings.bNvidiaStreamlineEnabled));
 		process.Arguments.push_back("-Wno-dev");
-		process.Arguments.push_back(Strings::ToNarrow(workspaceRoot.wstring()));
+		if (bSyncDependency)
+		{
+			process.Arguments.push_back("-DSPARKLE_SYNC_SOURCE_DEPENDENCY=" + std::string(sourceDependencyId));
+		}
+		process.Arguments.insert(process.Arguments.end(), {"-S", Strings::ToNarrow(workspaceRoot.wstring()), "-B", Strings::ToNarrow(buildDirectory.wstring())});
 		return process;
 	}
 
@@ -93,28 +99,4 @@ namespace SparkleLauncher
 		return process;
 	}
 
-	Process::ChildProcessRequest MakeCMakeDependencySyncRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const BuildToolchainStatus& toolchain,
-	    std::string_view operationId,
-	    std::string_view sourceDependencyId,
-	    std::string_view logFileName)
-	{
-		const SparkleTools::ToolOutputPaths outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
-		Process::ChildProcessRequest process = MakeCMakeConfigureRequest(workspaceRoot, toolchain, operationId, logFileName);
-		if (!process.Arguments.empty())
-		{
-			process.Arguments.pop_back();
-		}
-
-		const std::filesystem::path dependencySyncDirectory = outputs.SourceDependencySyncDirectory(sourceDependencyId);
-		process.WorkingDirectory = workspaceRoot;
-		process.Arguments.push_back("-DSPARKLE_SYNC_SOURCE_DEPENDENCY=" + std::string(sourceDependencyId));
-		process.Arguments.push_back("-DFETCHCONTENT_BASE_DIR=" + Strings::ToNarrow(outputs.DependencyCacheRoot.generic_wstring()));
-		process.Arguments.push_back("-S");
-		process.Arguments.push_back(Strings::ToNarrow(workspaceRoot.wstring()));
-		process.Arguments.push_back("-B");
-		process.Arguments.push_back(Strings::ToNarrow(dependencySyncDirectory.wstring()));
-		return process;
-	}
 }

@@ -7,12 +7,10 @@
 #include "Animations/CookedAnimationAssetWriter.h"
 #include "Skeletons/CookedSkeletonAssetWriter.h"
 #include "CookedSceneManifestWriter.h"
-#include "Assets/SceneAssetRegistry.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Files/FileSetPublication.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
-#include "Core/Public/Paths/PathUtils.h"
 #include "MaterialCooker.h"
 
 #include <vector>
@@ -25,24 +23,6 @@ namespace CookedSceneStaging
 		Files::CleanupTemporaryFile(stagedPath);
 		publication.push_back({stagedPath, outputPath});
 		return stagedPath;
-	}
-
-	static void StageRegistry(std::span<const CookedSceneBuild* const> builds, std::vector<Files::FilePublication>& publication)
-	{
-		Assets::SceneAssetRegistry registry;
-		registry.Load();
-		for (const CookedSceneBuild* build : builds)
-		{
-			const auto relativePath = Paths::TryMakeRelativeUnderRoot(build->identity.manifestPath, Filesystem::GetCookedSceneManifestRootPath());
-			if (!relativePath)
-			{
-				throw Diagnostics::Error("Failed to derive a relative cooked scene manifest path for scene asset id '" + build->identity.assetId + "'.");
-			}
-			registry.Upsert(build->identity.assetId, *relativePath);
-		}
-
-		const auto stagedPath = StagePath(Filesystem::GetSceneAssetRegistryPath(), publication);
-		registry.Save(stagedPath);
 	}
 
 	static void StageAssets(std::span<const CookedSceneBuild* const> builds, std::vector<Files::FilePublication>& publication)
@@ -70,7 +50,7 @@ namespace CookedSceneStaging
 	}
 }
 
-void CookedSceneGenerationWriter::Publish(std::span<const CookedSceneBuild* const> builds)
+void CookedSceneGenerationWriter::Publish(std::span<const CookedSceneBuild* const> builds, std::span<const PreparedSceneManifest> manifests)
 {
 	const std::filesystem::path roots[] = {Filesystem::GetCookedAssetRootPath()};
 	Files::FileSetPublisher publisher(roots);
@@ -78,12 +58,12 @@ void CookedSceneGenerationWriter::Publish(std::span<const CookedSceneBuild* cons
 	try
 	{
 		CookedSceneStaging::StageAssets(builds, publication);
-		for (const CookedSceneBuild* build : builds)
+		for (const auto& manifest : manifests)
 		{
-			const auto stagedPath = CookedSceneStaging::StagePath(build->identity.manifestPath, publication);
-			CookedSceneManifestWriter::Write(build->manifest, stagedPath);
+			const auto output = Paths::CookedSceneAsset(manifest.sceneAsset);
+			const auto stagedPath = CookedSceneStaging::StagePath(output, publication);
+			CookedSceneManifestWriter::Write(manifest.manifest, stagedPath);
 		}
-		CookedSceneStaging::StageRegistry(builds, publication);
 
 		std::string errorMessage;
 		if (!publisher.Publish(publication, errorMessage))

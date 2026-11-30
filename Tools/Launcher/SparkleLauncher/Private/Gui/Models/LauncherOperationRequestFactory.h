@@ -15,7 +15,6 @@ namespace SparkleLauncher
 	class LauncherSettings;
 
 	WorkspaceIde ResolveSelectedWorkspaceIde(const LauncherSettings& settings);
-	QString ResolveSelectedWorkspaceIdeName(const LauncherSettings& settings);
 	WorkspaceCompiler ResolveSelectedWorkspaceCompiler(const LauncherSettings& settings);
 
 	BuildWorkspaceOperationRequest BuildWorkspacePlanRequest(const std::filesystem::path& workspaceRoot, const LauncherContentModel& contentModel, const LauncherSettings& settings);

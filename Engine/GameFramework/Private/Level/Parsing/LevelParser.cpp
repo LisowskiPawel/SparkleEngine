@@ -7,10 +7,13 @@
 #include "Level/Parsing/LevelDocumentFormat.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/PathUtils.h"
 
 #include <fstream>
 #include <format>
 #include <sstream>
+#include <system_error>
 #include <utility>
 
 std::unique_ptr<LevelAsset> LevelParser::LoadFromFile(const std::filesystem::path& filePath)
@@ -25,12 +28,24 @@ std::unique_ptr<LevelAsset> LevelParser::LoadFromFile(const std::filesystem::pat
 	return std::make_unique<LevelAsset>(std::move(description), filePath);
 }
 
+static void ValidateLevelSaveDestination(const std::filesystem::path& sourcePath)
+{
+	const auto& projectRoot = Filesystem::GetProjectPath();
+	if (!Paths::IsUnderRoot(sourcePath, projectRoot) || !Paths::IsUnderRoot(sourcePath, projectRoot / "Levels"))
+	{
+		throw Diagnostics::Error("Level document is outside the source project's Levels directory.");
+	}
+
+	std::error_code error;
+	if (!std::filesystem::is_regular_file(sourcePath, error))
+	{
+		throw Diagnostics::Error(std::format("Level document '{}' is missing or is not a regular file.", sourcePath.string()));
+	}
+}
+
 void LevelParser::SaveToFile(const LevelDesc& description, const std::filesystem::path& sourcePath)
 {
-	if (sourcePath.empty())
-	{
-		throw Diagnostics::Error("Level has no source path.");
-	}
+	ValidateLevelSaveDestination(sourcePath);
 
 	std::ostringstream output;
 	LevelParsing::WriteLevelDescription(output, description);

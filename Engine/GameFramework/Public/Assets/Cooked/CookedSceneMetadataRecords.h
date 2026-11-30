@@ -37,6 +37,7 @@ namespace Assets
 	struct SPARKLE_ENGINE_API CookedAnimationReference
 	{
 		CookedAssetId animationAssetId = InvalidCookedAssetId;
+		std::uint64_t sourceInstanceId = 0;
 		std::uint32_t sourceAnimationIndex = 0;
 		std::uint32_t flags = 0;
 	};

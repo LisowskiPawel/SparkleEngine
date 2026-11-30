@@ -69,7 +69,7 @@ namespace ECS
 		std::optional<SceneLightDesc> ReadLight(EntityId entity) const;
 		bool WriteLight(EntityId entity, SceneLightDesc&& desc);
 
-		void AppendAnimationClips(std::vector<AnimationClipResource> clips, AnimationClipResourceStore& resources, std::uint64_t sourceInstanceId);
+		void AppendAnimationClips(std::vector<AnimationClipResource> clips, AnimationClipResourceStore& resources);
 		bool PrepareSystemResources(GameWorldResourceStores& resources);
 		bool ExecuteSystems(const GameWorldSystemExecutionContext& context);
 

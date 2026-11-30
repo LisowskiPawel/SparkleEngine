@@ -11,17 +11,16 @@
 struct AssetCookStage final
 {
 	const char* Name;
-	std::size_t ProductCount;
 	bool (*Validate)(const AssetCookerProjectCookPlan&, AssetCookerDiagnostics&);
 	bool (*Cook)(const AssetCookerProjectCookPlan&, AssetCookerDiagnostics&);
 };
 
 static constexpr std::array Stages{
-    AssetCookStage{"shaders", 2, ValidateShaderCookStage, CookShaders},
-    AssetCookStage{"textures", 1, ValidateTextureCookStage, CookTextures},
-    AssetCookStage{"scene-assets", 3, nullptr, CookSceneAssets}};
+    AssetCookStage{"shaders", ValidateShaderCookStage, CookShaders},
+    AssetCookStage{"textures", ValidateTextureCookStage, CookTextures},
+    AssetCookStage{"scene-assets", nullptr, CookSceneAssets}};
 
-bool DispatchAssetCookPlan(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics, std::size_t& productCount)
+bool DispatchAssetCookPlan(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics)
 {
 	for (const AssetCookerPlanStep step : plan.steps)
 	{
@@ -48,7 +47,6 @@ bool DispatchAssetCookPlan(const AssetCookerProjectCookPlan& plan, AssetCookerDi
 		{
 			return false;
 		}
-		productCount += stage.ProductCount;
 		progress.Report(phase, index + 1u, plan.steps.size());
 	}
 	return true;

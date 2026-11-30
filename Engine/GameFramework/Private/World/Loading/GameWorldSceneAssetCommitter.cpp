@@ -21,7 +21,7 @@ static void AppendAnimationResources(ECS::GameWorldState& state, GameWorldResour
 	}
 	if (!sceneAssetPayload.animations.empty())
 	{
-		state.AppendAnimationClips(std::move(sceneAssetPayload.animations), resources.AnimationClips, sceneAssetPayload.authoredInstanceId);
+		state.AppendAnimationClips(std::move(sceneAssetPayload.animations), resources.AnimationClips);
 	}
 }
 
@@ -47,7 +47,6 @@ static void AppendMeshes(
 	{
 		meshInstance.Material = meshInstance.Material.IsValid() ? MaterialHandle(materialBaseHandle.GetIndex() + meshInstance.Material.GetIndex(), materialBaseHandle.GetGeneration())
 		                                                        : materials.GetOrCreateDefault();
-		meshInstance.SourceInstanceId = sceneAssetPayload.authoredInstanceId;
 		if (meshInstance.InstanceGroupIndex != kInvalidSceneMeshInstanceGroupIndex)
 		{
 			meshInstance.InstanceGroupIndex += sceneGroupBaseIndex;

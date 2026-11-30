@@ -1,7 +1,6 @@
 #include "PCH.h"
 #include "Level/Loading/SceneLoadExecutor.h"
 
-#include "Assets/SceneAssetCatalog.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
 #include "Level/Loading/SceneLoadRun.h"
@@ -16,8 +15,6 @@ namespace Assets
 		enkiTaskScheduler* Cpu;
 		std::stop_token ParentStop;
 		std::unique_ptr<SceneLoadRun> Current;
-		std::shared_ptr<const SceneAssetCatalog> Catalog;
-		std::uint64_t NextCatalogGeneration = 1;
 	};
 
 	SceneLoadExecutor::SceneLoadExecutor(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop) :
@@ -41,8 +38,7 @@ namespace Assets
 			throw Diagnostics::Error("A scene load was started before the previous request settled and was consumed.");
 		}
 		auto work = std::make_unique<SceneLoadWorkState>(Filesystem::GetCookedAssetRootPath());
-		m_control->Catalog = LoadSceneAssetCatalog(m_control->NextCatalogGeneration++);
-		work->PreparePackage(requestId, worldGeneration, documentGeneration, std::move(level), *m_control->Catalog);
+		work->PreparePackage(requestId, worldGeneration, documentGeneration, std::move(level));
 		auto run = std::make_unique<SceneLoadRun>(m_control->Io, m_control->Cpu, m_control->ParentStop, std::move(work));
 		run->Prepare();
 		m_control->Current = std::move(run);
@@ -69,8 +65,4 @@ namespace Assets
 		return completion;
 	}
 
-	std::uint64_t SceneLoadExecutor::GetCatalogGeneration() const noexcept
-	{
-		return m_control->Catalog ? m_control->Catalog->GetGeneration() : 0;
-	}
 }

@@ -9,7 +9,6 @@
 
 void Process::SignalParentReadiness(std::string_view value) noexcept
 {
-#if defined(_WIN32)
 	std::string expectedValue;
 	std::string eventName;
 	const bool bExpectedValueRead = Environment::TryGetVariable(ReadinessValueEnvironmentVariable, expectedValue);
@@ -29,7 +28,4 @@ void Process::SignalParentReadiness(std::string_view value) noexcept
 	}
 	SetEvent(eventHandle);
 	CloseHandle(eventHandle);
-#else
-	(void) value;
-#endif
 }

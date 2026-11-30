@@ -17,33 +17,18 @@
 
 namespace Assets
 {
-	struct SceneMeshResource final
+	void DecodeMeshResources(std::span<const CookedSceneMeshAssetRef> references, CookedAssetFileSet& files, std::span<std::shared_ptr<const Mesh>> resources)
 	{
-		std::shared_ptr<const Mesh> Resource;
-		SceneMeshAssetIndex Index = kInvalidSceneMeshAssetIndex;
-	};
-
-	static std::vector<SceneMeshResource> DecodeMeshResources(const LoadedSceneManifest& manifest, CookedAssetFileSet& files)
-	{
-		auto& budget = files.GetAllocationBudget();
-		budget.ReserveArray<SceneMeshResource>(manifest.meshAssetReferences.size());
-		std::vector<SceneMeshResource> resources;
-		resources.reserve(manifest.meshAssetReferences.size());
-		SceneMeshAssetIndex staticIndex = 0;
-		SceneMeshAssetIndex skeletalIndex = 0;
-		for (const auto& reference : manifest.meshAssetReferences)
+		for (std::size_t index = 0; index < references.size(); ++index)
 		{
+			const auto& reference = references[index];
 			const auto path = Paths::CookedMeshAsset(reference.meshAssetId);
-			const auto bytes = files.Get(path);
-			auto mesh = MeshAssetLoader::Decode(bytes, reference.meshAssetId, reference.meshAssetKind, budget);
-			const auto index = reference.meshAssetKind == CookedMeshAssetKind::Skeletal ? skeletalIndex++ : staticIndex++;
-			resources.push_back({std::move(mesh), index});
+			resources[index] = MeshAssetLoader::Decode(files.Get(path), reference.meshAssetId, reference.meshAssetKind, files.GetAllocationBudget());
 			files.Release(path);
 		}
-		return resources;
 	}
 
-	static std::vector<float> DecodeMorphWeights(const LoadedSceneManifest& manifest, const CookedSceneInstanceRecord& instance)
+	static std::vector<float> CopyMorphWeights(const LoadedSceneManifest& manifest, const CookedSceneInstanceRecord& instance)
 	{
 		if (instance.firstMorphWeight == kInvalidCookedSceneMorphWeightIndex || instance.morphWeightCount == 0)
 		{
@@ -53,7 +38,12 @@ namespace Assets
 		return {weights.begin(), weights.end()};
 	}
 
-	static void DecodeMeshInstances(const LoadedSceneManifest& manifest, std::span<const SceneMeshResource> resources, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	static void AssembleMeshInstances(
+	    const LoadedSceneManifest& manifest,
+	    std::span<const std::shared_ptr<const Mesh>> meshes,
+	    std::span<const SceneMeshAssetIndex> assetIndices,
+	    SceneAssetPayload& payload,
+	    CookedAssetAllocationBudget& budget)
 	{
 		budget.ReserveArray<ECS::SceneMeshInstanceData>(manifest.instances.size());
 		payload.meshes.reserve(manifest.instances.size());
@@ -68,22 +58,22 @@ namespace Assets
 					continue;
 				}
 
-				const auto& resource = resources[instance.meshAssetIndex];
 				const Transform transform(DirectX::XMLoadFloat4x4(&instance.worldTransform));
 				const auto material = instance.materialAssetIndex == kInvalidCookedMaterialAssetIndex ? MaterialHandle::Invalid() : MaterialHandle(instance.materialAssetIndex);
 				auto& mesh = payload.meshes.emplace_back();
-				mesh.Resource = resource.Resource;
+				mesh.Resource = meshes[instance.meshAssetIndex];
 				mesh.LocalTransform = transform;
 				mesh.Material = material;
 				mesh.MeshAssetId = reference.meshAssetId;
-				mesh.MeshAssetIndex = resource.Index;
+				mesh.MeshAssetIndex = assetIndices[instance.meshAssetIndex];
 				mesh.SourceNodeIndex = instance.sourceNodeIndex;
+				mesh.SourceInstanceId = instance.sourceInstanceId;
 				if (kind == CookedMeshAssetKind::Skeletal)
 				{
 					mesh.Kind = SceneMeshKind::Skeletal;
 					mesh.SkeletonAssetId = manifest.skeletonRefs[instance.skeletonRefIndex].skeletonAssetId;
 					budget.ReserveArray<float>(instance.morphWeightCount);
-					mesh.InitialMorphWeights = DecodeMorphWeights(manifest, instance);
+					mesh.InitialMorphWeights = CopyMorphWeights(manifest, instance);
 				}
 				else
 				{
@@ -107,25 +97,39 @@ namespace Assets
 		}
 	}
 
-	static void DecodeMeshGroups(const LoadedSceneManifest& manifest, std::span<const SceneMeshResource> resources, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	static void AssembleMeshGroups(const LoadedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
 	{
+		if (manifest.instanceGroups.empty())
+		{
+			return;
+		}
 		budget.ReserveArray<SceneMeshInstanceGroupData>(manifest.instanceGroups.size());
 		payload.meshInstanceGroups.reserve(manifest.instanceGroups.size());
+		std::size_t staticInstanceCount = 0;
+		std::size_t scanned = 0;
+		// Group records point at the manifest order. World instances put static meshes first.
+		budget.ReserveArray<std::uint32_t>(manifest.instances.size());
+		std::vector<std::uint32_t> staticIndices(manifest.instances.size());
+		for (const auto& instance : manifest.instances)
+		{
+			staticIndices[scanned++] = static_cast<std::uint32_t>(staticInstanceCount);
+			staticInstanceCount += manifest.meshAssetReferences[instance.meshAssetIndex].meshAssetKind == CookedMeshAssetKind::Static;
+		}
 		for (const auto& group : manifest.instanceGroups)
 		{
 			const auto material = group.materialAssetIndex == kInvalidCookedMaterialAssetIndex ? MaterialHandle::Invalid() : MaterialHandle(group.materialAssetIndex);
 			payload.meshInstanceGroups.push_back(
 			    {.meshAssetId = manifest.meshAssetReferences[group.meshAssetIndex].meshAssetId,
-			        .meshAssetIndex = resources[group.meshAssetIndex].Index,
+			        .meshAssetIndex = assetIndices[group.meshAssetIndex],
 			        .materialHandle = material,
-			        .firstInstance = group.firstInstance,
+			        .firstInstance = staticIndices[group.firstInstance],
 			        .instanceCount = group.instanceCount,
 			        .groupKind = DecodeGroupKind(group.groupKind),
 			        .flags = group.flags});
 		}
 	}
 
-	static void DecodeMaterialVariants(const LoadedSceneManifest& manifest, std::span<const SceneMeshResource> resources, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	static void AssembleMaterialVariants(const LoadedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
 	{
 		budget.ReserveArray<MaterialVariantDesc>(manifest.materialVariants.size());
 		budget.ReserveArray<SceneAssetMaterialVariantMapping>(manifest.materialVariantMappings.size());
@@ -140,19 +144,26 @@ namespace Assets
 		{
 			const auto kind = manifest.meshAssetReferences[mapping.meshAssetIndex].meshAssetKind;
 			payload.materialVariantMappings.push_back(
-			    {.meshAssetIndex = resources[mapping.meshAssetIndex].Index,
+			    {.meshAssetIndex = assetIndices[mapping.meshAssetIndex],
 			        .meshKind = kind == CookedMeshAssetKind::Skeletal ? SceneMeshKind::Skeletal : SceneMeshKind::Static,
 			        .variantIndex = mapping.variantIndex,
 			        .material = MaterialHandle(mapping.materialAssetIndex)});
 		}
 	}
 
-	void DecodeSceneMeshes(const LoadedSceneManifest& manifest, CookedAssetFileSet& files, SceneAssetPayload& payload)
+	void AssembleSceneMeshes(const LoadedSceneManifest& manifest, std::span<const std::shared_ptr<const Mesh>> meshes, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
 	{
-		const auto resources = DecodeMeshResources(manifest, files);
-		auto& budget = files.GetAllocationBudget();
-		DecodeMeshInstances(manifest, resources, payload, budget);
-		DecodeMeshGroups(manifest, resources, payload, budget);
-		DecodeMaterialVariants(manifest, resources, payload, budget);
+		budget.ReserveArray<SceneMeshAssetIndex>(meshes.size());
+		std::vector<SceneMeshAssetIndex> assetIndices;
+		assetIndices.reserve(meshes.size());
+		SceneMeshAssetIndex staticIndex = 0;
+		SceneMeshAssetIndex skeletalIndex = 0;
+		for (const auto& reference : manifest.meshAssetReferences)
+		{
+			assetIndices.push_back(reference.meshAssetKind == CookedMeshAssetKind::Skeletal ? skeletalIndex++ : staticIndex++);
+		}
+		AssembleMeshInstances(manifest, meshes, assetIndices, payload, budget);
+		AssembleMeshGroups(manifest, assetIndices, payload, budget);
+		AssembleMaterialVariants(manifest, assetIndices, payload, budget);
 	}
 }

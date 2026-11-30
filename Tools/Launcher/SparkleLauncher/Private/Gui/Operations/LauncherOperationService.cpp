@@ -111,6 +111,11 @@ namespace SparkleLauncher
 				{
 					return;
 				}
+				if (run.Request.ConfirmedClean)
+				{
+					run.Record = RunLauncherOperationPlan(std::move(*run.Request.ConfirmedClean), run.Output, run.Stop.get_token());
+					return;
+				}
 				const auto operationId = run.Request.OperationId.toStdString();
 				run.Record = ExecuteLauncherOperation(operationId, run.Request.Inputs, run.Stop.get_token(), run.Output);
 			}

@@ -1,5 +1,6 @@
 [Level]
 Name = BistroInteriorWine
+SceneAsset = Bistro/Bistro_v5_2/BistroInterior_Wine
 
 [Camera]
 Position = 0, 2, -5
@@ -14,6 +15,3 @@ DirectionalLight0Direction = -0.44, -0.88, 0.14
 DirectionalLight0IlluminanceLux = 3.3
 DirectionalLight0Color = 1, 0.93, 0.82
 DirectionalLight0CastShadow = true
-
-[SceneAssets]
-Asset = Bistro/Bistro_v5_2/BistroInterior_Wine

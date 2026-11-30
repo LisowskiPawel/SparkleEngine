@@ -125,15 +125,16 @@ namespace SparkleLauncher
 		}
 	}
 
-	static void AppendCleanSteps(std::vector<MaintenanceCleanStep>& steps, const MaintenanceOperationPlan& plan)
+	std::vector<MaintenanceCleanStep> BuildMaintenanceCleanSteps(const MaintenanceOperationPlan& plan)
 	{
+		std::vector<MaintenanceCleanStep> steps;
 		if (plan.Request.bCleanLevelContent || !plan.Request.RequestedCleanTargets.empty())
 		{
 			for (const MaintenanceCleanPathSpec& target : plan.Request.RequestedCleanTargets)
 			{
 				AddCleanStep(steps, "Clean " + target.DisplayName, target.Path, MaintenanceCleanBehavior::RemovePath, {}, target.Detail);
 			}
-			return;
+			return steps;
 		}
 
 		const Filesystem::ProductUserStatePaths productUserState = Filesystem::ResolveDevelopmentProductUserStatePaths(plan.Request.WorkspaceRoot, plan.Request.ContentId);
@@ -143,12 +144,6 @@ namespace SparkleLauncher
 		{
 			AddCleanStepsForScope(steps, plan, scope, productUserState, outputs, launcherState);
 		}
-	}
-
-	std::vector<MaintenanceCleanStep> BuildMaintenanceCleanSteps(const MaintenanceOperationPlan& plan)
-	{
-		std::vector<MaintenanceCleanStep> steps;
-		AppendCleanSteps(steps, plan);
 		return steps;
 	}
 }

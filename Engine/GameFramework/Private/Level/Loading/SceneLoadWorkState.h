@@ -6,51 +6,39 @@
 #include "Assets/Loaders/CookedAssetFileSet.h"
 #include "Core/Public/Files/FileSetPublication.h"
 
-#include <cstdint>
+#include <array>
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <vector>
 
+class Mesh;
+
 namespace Assets
 {
-	class SceneAssetCatalog;
-
-	struct SceneAssetLoadWork final
-	{
-		SceneAssetLoadWork(const Files::FileSetReadScope& publication, CookedAssetAllocationBudget& budget, const SceneAssetId& id, std::filesystem::path manifestPath) :
-		    Id(id),
-		    ManifestPath(std::move(manifestPath)),
-		    Files(publication, budget)
-		{
-		}
-
-		SceneAssetId Id;
-		std::filesystem::path ManifestPath;
-		LoadedSceneManifest Manifest;
-		CookedAssetFileSet Files;
-		SceneAssetPayload Payload;
-	};
-
 	struct SceneLoadWorkState final
 	{
-		explicit SceneLoadWorkState(const std::filesystem::path& root) :
-		    Publication(root)
-		{
-		}
+		static constexpr std::size_t ResourceBatchCount = 2;
 
-		void PreparePackage(std::uint64_t requestId, std::uint64_t worldGeneration, std::uint64_t documentGeneration, LevelDesc level, const SceneAssetCatalog& catalog);
-		void ReadAsset(std::size_t index);
-		void DecodeAsset(std::size_t index);
+		explicit SceneLoadWorkState(const std::filesystem::path& root);
 
-	private:
-		void ResolveAssets(const SceneAssetCatalog& catalog);
+		void PreparePackage(std::uint64_t requestId, std::uint64_t worldGeneration, std::uint64_t documentGeneration, LevelDesc level);
+		void ReadManifest();
+		void ReadResources(std::size_t batch);
+		void DecodeResources(std::size_t batch);
+		void ReleaseResources(std::size_t batch) noexcept;
+		void AssemblePayload();
 
-	public:
 		Files::FileSetReadScope Publication;
 		CookedAssetAllocationBudget AllocationBudget;
 		std::unique_ptr<SceneLoadPackage> Package;
-		std::vector<SceneAssetLoadWork> Assets;
 		std::atomic<SceneLoadStatus> Status = SceneLoadStatus::Pending;
+
+	private:
+		LoadedSceneManifest m_manifest;
+		std::array<CookedAssetFileSet, ResourceBatchCount> m_files;
+		std::vector<std::shared_ptr<const Mesh>> m_meshes;
 	};
 }

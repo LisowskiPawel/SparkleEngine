@@ -93,10 +93,7 @@ void InitializeSceneLoadLevel(ECS::GameWorldState& state, const LevelDesc& desc)
 
 void PopulateStagedScene(ECS::GameWorldState& state, GameWorldResourceStores& resources, Assets::SceneLoadPackage& package)
 {
-	for (SceneAssetPayload& payload : package.AssetPayloads)
-	{
-		CommitSceneAssetPayload(state, resources, std::move(payload));
-	}
+	CommitSceneAssetPayload(state, resources, std::move(package.Payload));
 	SelectStagedCamera(state);
 	if (!state.PrepareSystemResources(resources))
 	{

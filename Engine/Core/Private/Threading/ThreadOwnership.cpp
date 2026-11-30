@@ -7,12 +7,6 @@
 
 #include <utility>
 
-#if defined(_WIN32)
-  #define WIN32_LEAN_AND_MEAN
-  #define NOMINMAX
-  #include <windows.h>
-#endif
-
 namespace Threading
 {
 
@@ -20,7 +14,6 @@ namespace Threading
 
 	void SetCurrentThreadRole(std::string_view role) noexcept
 	{
-#if defined(_WIN32)
 		try
 		{
 			const std::wstring wideRole(role.begin(), role.end());
@@ -30,9 +23,6 @@ namespace Threading
 		{
 			// A diagnostic label must never alter program control flow.
 		}
-#else
-		(void) role;
-#endif
 	}
 
 	OwnerThread::OwnerThread(std::string ownerDescription) noexcept :

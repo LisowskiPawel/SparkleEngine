@@ -19,7 +19,6 @@ set(TEXTURE_COOKER_PRIVATE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/SourceLoading/TextureSourceMetadata.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/SourceLoading/TextureSource.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/App/TextureCookerApplication.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cli/InspectTextureCookRequestFileCommand.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookTextureRequestFile.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureCookBatchExecutor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureCookMemoryLimiter.cpp
@@ -31,7 +30,6 @@ set(TEXTURE_COOKER_PRIVATE_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Processing/TextureProcessor.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/SourceLoading/TextureSource.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/App/TextureCookerApplication.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cli/InspectTextureCookRequestFileCommand.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Constants/TextureCookerConstants.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookTextureRequestFile.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureCookBatchExecutor.h

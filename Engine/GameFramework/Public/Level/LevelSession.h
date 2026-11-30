@@ -51,6 +51,7 @@ public:
 
 	std::string_view GetActiveLevelName() const noexcept;
 
+	bool CanSaveActiveLevel() const;
 	bool SaveActiveLevel() noexcept;
 
 private:

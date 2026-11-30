@@ -9,6 +9,6 @@ namespace Assets
 
 	namespace SceneAssetPayloadDecoder
 	{
-		SceneAssetPayload Decode(const LoadedSceneManifest& manifest, CookedAssetFileSet& files);
+		void DecodeMetadata(const LoadedSceneManifest& manifest, CookedAssetFileSet& files, SceneAssetPayload& payload);
 	}
 }

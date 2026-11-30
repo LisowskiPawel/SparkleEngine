@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -81,11 +82,27 @@ namespace SparkleLauncher
 		bool bDestructiveActionConfirmed = false;
 	};
 
+	enum class MaintenanceCleanBehavior : std::uint8_t
+	{
+		RemovePath,
+		RemoveDirectoryContentsPreservingPath,
+		RemoveRootGeneratedFiles
+	};
+
+	struct MaintenanceCleanStep
+	{
+		std::string DisplayName;
+		std::filesystem::path DestructivePath;
+		std::filesystem::path PreservedPath;
+		std::string PreviewDetail;
+		MaintenanceCleanBehavior CleanBehavior = MaintenanceCleanBehavior::RemovePath;
+	};
+
 	struct MaintenanceOperationPlan
 	{
 		OperationRecord Operation;
 		MaintenanceOperationRequest Request;
-		std::vector<MaintenanceCleanTarget> CleanTargets;
+		std::vector<MaintenanceCleanStep> Steps;
 		std::vector<std::string> ReadinessMessages;
 		bool bCanRun = false;
 	};
@@ -97,5 +114,5 @@ namespace SparkleLauncher
 	const std::vector<MaintenanceOperationDefinition>& GetMaintenanceOperationDefinitions();
 	const MaintenanceOperationDefinition* FindMaintenanceOperationDefinition(std::string_view operationId);
 	MaintenanceOperationPlan PlanLauncherOperation(std::string_view operationId, const MaintenanceOperationRequest& request);
-	OperationRecord RunLauncherOperationPlan(MaintenanceOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback = {});
+	OperationRecord RunLauncherOperationPlan(MaintenanceOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback = {}, std::stop_token cancellation = {});
 }

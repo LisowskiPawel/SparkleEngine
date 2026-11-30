@@ -34,12 +34,11 @@ namespace SparkleLauncher
 			return;
 		}
 
-		const QString title = QString::fromUtf8(displayName->data(), static_cast<qsizetype>(displayName->size()));
-		emit OperationStarted(runId, title);
+		emit OperationStarted(runId);
 
 		m_operationService->Launch(
 		    std::move(request),
-		    title.toStdString(),
+		    std::string(*displayName),
 		    [this, runId](std::string_view output) { QueueOperationOutput(runId, std::string(output)); },
 		    [this, runId](OperationRecord record) { QueueOperationFinished(runId, std::move(record)); });
 	}

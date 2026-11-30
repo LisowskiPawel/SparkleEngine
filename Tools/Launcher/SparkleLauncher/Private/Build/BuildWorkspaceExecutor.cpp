@@ -1,15 +1,12 @@
 #include "SparkleLauncher/BuildWorkspaceOperations.h"
 
-#include "Build/NativeBuildOutputReset.h"
 #include "Build/BuildWorkspaceFailure.h"
 #include "Operations/LauncherOperationProgress.h"
 #include "ToolOutputPaths.h"
 #include "SparkleLauncher/SourceDependencyState.h"
 
-#include <algorithm>
 #include <optional>
 #include <sstream>
-#include <system_error>
 #include <vector>
 
 namespace SparkleLauncher
@@ -74,62 +71,10 @@ namespace SparkleLauncher
 		return summary.str();
 	}
 
-	static bool PrepareBuildWorkspaceStep(
-	    const BuildWorkspaceOperationPlan& plan,
-	    const BuildWorkspaceOperationStep& step,
-	    const Process::ChildProcessOutputCallback& outputCallback,
-	    OperationRecord& operation)
-	{
-		if (step.Id == "configure")
-		{
-			std::error_code errorCode;
-			std::filesystem::create_directories(step.Request.WorkingDirectory, errorCode);
-			if (errorCode)
-			{
-				SetOperationFailure(
-				    operation,
-				    OperationProblemKind::Filesystem,
-				    "Failed to prepare the configure working directory: " + step.Request.WorkingDirectory.string() + ": " + errorCode.message(),
-				    "Verify that the build directory is writable and not locked, then retry Generate Build Files.");
-
-				MarkOperationFinished(operation, OperationStatus::Failed, std::nullopt);
-				return false;
-			}
-			if (plan.Request.SourceDependencyId.empty() && RequiresNativeBuildOutputReset(plan.Freshness.State))
-			{
-				if (outputCallback)
-				{
-					outputCallback(
-					    "The selected toolchain is incompatible with existing native outputs. Resetting generated build products while "
-					    "preserving downloaded sources and cooked content.\n");
-				}
-
-				std::string cleanupError;
-				if (!ResetNativeBuildOutputs(plan.Request.WorkspaceRoot, plan.Freshness.BuildDirectory, cleanupError))
-				{
-					SetOperationFailure(operation, OperationProblemKind::Filesystem, std::move(cleanupError), "Close processes using generated build outputs, verify path permissions, then retry.");
-					MarkOperationFinished(operation, OperationStatus::Failed, std::nullopt);
-					return false;
-				}
-			}
-		}
-
-		return true;
-	}
-
-	static bool RunBuildWorkspaceStep(
-	    const BuildWorkspaceOperationPlan& plan,
-	    const BuildWorkspaceOperationStep& step,
-	    const Process::ChildProcessOutputCallback& outputCallback,
-	    OperationRecord& operation,
-	    std::stop_token cancellation)
+	static bool RunBuildWorkspaceStep(const BuildWorkspaceOperationStep& step, const Process::ChildProcessOutputCallback& outputCallback, OperationRecord& operation, std::stop_token cancellation)
 	{
 		Process::ChildProcessRequest request = step.Request;
 		request.Cancellation = cancellation;
-		if (!PrepareBuildWorkspaceStep(plan, step, outputCallback, operation))
-		{
-			return false;
-		}
 
 		AppendProcessOutputCallback(request, outputCallback);
 		operation.LogPath = request.LogPath;
@@ -215,7 +160,7 @@ namespace SparkleLauncher
 		{
 			const BuildWorkspaceOperationStep& step = plan.Steps[stepIndex];
 			ReportOperationProgress(outputCallback, step.DisplayName, stepIndex, plan.Steps.size());
-			const bool bStepExecuted = RunBuildWorkspaceStep(plan, step, outputCallback, operation, cancellation);
+			const bool bStepExecuted = RunBuildWorkspaceStep(step, outputCallback, operation, cancellation);
 			const bool bStepValidated = bStepExecuted && ValidateBuildWorkspaceStep(plan, step, operation);
 
 			if (!bStepValidated)

@@ -6,21 +6,25 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <exception>
+#include <span>
 #include <vector>
 
 class AssetCookerSceneBatch final
 {
 public:
-	static bool Execute(const std::vector<AssetCookerSceneEntry>& sceneEntries, AssetCookerDiagnostics& diagnostics, const ToolWorkProgressCallback& progress = {});
+	static bool Execute(
+	    std::span<const AssetCookerSceneEntry> sceneEntries,
+	    std::span<const AssetCookerSceneProduct> products,
+	    AssetCookerDiagnostics& diagnostics,
+	    const ToolWorkProgressCallback& progress);
 
 private:
 	struct Item;
+	struct BuildRun;
 
 	static std::uint32_t ResolveWorkerCount() noexcept;
-	struct BuildRun;
 	static void BuildRange(std::uint32_t begin, std::uint32_t end, std::uint32_t thread, void* argument) noexcept;
-	static std::exception_ptr BuildProducts(const std::vector<AssetCookerSceneEntry>& sceneEntries, std::vector<Item>& items, const ToolWorkProgressCallback& progress, std::size_t totalWork);
-	static void MergeDiagnostics(std::vector<Item>& items, AssetCookerDiagnostics& diagnostics);
-	static bool PublishProducts(std::vector<Item>& items, AssetCookerDiagnostics& diagnostics);
+	static void BuildOnWorkers(BuildRun& run, std::uint32_t workers);
+	static bool BuildSources(BuildRun& run, AssetCookerDiagnostics& diagnostics);
+	static bool PublishProducts(std::span<const AssetCookerSceneProduct> products, const std::vector<Item>& items, AssetCookerDiagnostics& diagnostics);
 };

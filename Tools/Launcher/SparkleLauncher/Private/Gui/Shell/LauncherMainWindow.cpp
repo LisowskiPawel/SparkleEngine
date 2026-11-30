@@ -17,7 +17,6 @@
 #include "Gui/Models/LauncherOperationRequestFactory.h"
 #include "Gui/Models/LauncherContentModel.h"
 #include "Gui/App/LauncherSettings.h"
-#include "Gui/Models/LauncherToolchainUiModel.h"
 #include "Gui/Models/LauncherWorkflowCatalog.h"
 #include "Gui/Style/LauncherUiDesign.h"
 #include "Gui/Style/LauncherVisualStyle.h"
@@ -28,7 +27,6 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <QtCore/QSignalBlocker>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QPointer>
 #include <QtCore/QProcess>
@@ -178,8 +176,6 @@ namespace SparkleLauncher
 
 		connect(m_sceneCatalog, &LauncherSceneCatalog::FocusableWidgetCreated, this, &LauncherMainWindow::RegisterFocusable);
 		connect(m_workspaceSetup, &LauncherWorkspaceSetup::FocusableWidgetCreated, this, &LauncherMainWindow::RegisterFocusable);
-		connect(m_workspaceSetup, &LauncherWorkspaceSetup::OperationSelected, this, &LauncherMainWindow::SetSelectedOperation);
-		connect(m_workspaceSetup, &LauncherWorkspaceSetup::CompilerSelected, this, &LauncherMainWindow::SelectWorkspaceCompiler);
 	}
 
 	void LauncherMainWindow::HandleApplicationStateChanged(Qt::ApplicationState state)

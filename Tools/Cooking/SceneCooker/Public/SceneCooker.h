@@ -1,13 +1,13 @@
 #pragma once
 
-#include <filesystem>
+#include <string_view>
 
 struct CookedSceneBuild;
-struct CookedSceneIdentity;
+struct CookedSceneManifestBuildData;
 struct SourceImportOutput;
 
 namespace SceneCooker
 {
-	CookedSceneIdentity ResolveSceneIdentity(const std::filesystem::path& sourceScenePath);
-	void BuildManifest(const SourceImportOutput& importOutput, CookedSceneBuild& outBuild);
+	void BuildManifest(const SourceImportOutput& importOutput, std::string_view sourceId, CookedSceneBuild& outBuild);
+	void AppendSceneManifest(const CookedSceneManifestBuildData& source, CookedSceneManifestBuildData& product);
 }

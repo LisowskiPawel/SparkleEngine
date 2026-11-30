@@ -44,7 +44,7 @@ namespace SparkleLauncher
 		void HandleApplicationStateChanged(Qt::ApplicationState state);
 		void RunSelectedOperation();
 		void CleanSelectedOperation();
-		void DisplayOperationStarted(const QString& runId, const QString& title);
+		void DisplayOperationStarted(const QString& runId);
 		void AppendOperationOutput(const QString& runId, const QString& outputText);
 		void UpdateOperationProgress(const QString& runId, const QString& phase, quint64 completed, quint64 total);
 		void DisplayOperationFinished(const QString& runId, const OperationRecord& result);
@@ -57,7 +57,6 @@ namespace SparkleLauncher
 		QComboBox* CreateContextCombo(void (LauncherSettings::*setter)(const QString&));
 		void RefreshContextSelectors();
 		void AddOptionsForOperation(QVBoxLayout& layout, const QString& operationId);
-		void SelectWorkspaceCompiler(WorkspaceCompiler compiler);
 		void SetControlsEnabled(bool bEnabled);
 		void EnsureOptionsPage(const QString& operationId);
 		void RebuildOptionsPages();

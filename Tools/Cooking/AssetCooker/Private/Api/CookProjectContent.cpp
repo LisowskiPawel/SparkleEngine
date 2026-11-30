@@ -45,12 +45,11 @@ static bool ResolveProjects(const std::filesystem::path& workspaceRoot, std::str
 	return !outProjects.empty();
 }
 
-static AssetCookerResult Finish(bool bSucceeded, AssetCookerDiagnostics& diagnostics, std::size_t productCount = 0)
+static AssetCookerResult Finish(bool bSucceeded, AssetCookerDiagnostics& diagnostics)
 {
 	AssetCookerResult result;
 	result.exitCode = bSucceeded ? 0 : 1;
 	result.diagnostics = diagnostics.ReleaseRecords();
-	result.productCount = productCount;
 	return result;
 }
 
@@ -82,20 +81,19 @@ AssetCookerResult CookProjectContent(const AssetCookerRequest& request)
 		return Finish(false, diagnostics);
 	}
 
-	std::size_t productCount = 0;
 	for (const std::string& projectName : projects)
 	{
 		AssetCookerProjectCookPlan plan;
 		if (!ProjectCookPlanner::BuildProjectCookPlan(workspaceRoot, projectName, toolProfile, request.category, plan, diagnostics))
 		{
-			return Finish(false, diagnostics, productCount);
+			return Finish(false, diagnostics);
 		}
 
-		if (!DispatchAssetCookPlan(plan, diagnostics, productCount))
+		if (!DispatchAssetCookPlan(plan, diagnostics))
 		{
-			return Finish(false, diagnostics, productCount);
+			return Finish(false, diagnostics);
 		}
 	}
 
-	return Finish(true, diagnostics, productCount);
+	return Finish(true, diagnostics);
 }

@@ -6,6 +6,9 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Formatting/HexFormat.h"
+#include "Core/Public/Diagnostics/Error.h"
+
+#include <algorithm>
 
 namespace Filesystem
 {
@@ -20,12 +23,10 @@ namespace Filesystem
 		state.globalShaderMapPath = Filesystem::BuildGlobalShaderMapPath(state.cookedShaderRootPath);
 		state.cookedShaderLibraryPath = Filesystem::BuildCookedShaderLibraryPath(state.cookedShaderRootPath);
 		state.cookedTextureRootPath = Paths::Normalize(state.cookedAssetRootPath / "Textures");
-		state.cookedSceneManifestRootPath = Paths::Normalize(state.cookedAssetRootPath / "SceneManifests");
 		state.cookedMeshRootPath = Paths::Normalize(state.cookedAssetRootPath / "Meshes");
 		state.cookedMaterialRootPath = Paths::Normalize(state.cookedAssetRootPath / "Materials");
 		state.cookedSkeletonRootPath = Paths::Normalize(state.cookedAssetRootPath / "Skeletons");
 		state.cookedAnimationRootPath = Paths::Normalize(state.cookedAssetRootPath / "Animations");
-		state.sceneAssetRegistryPath = Paths::Normalize(state.cookedAssetRootPath / "SceneAssetRegistry.sreg");
 	}
 
 	const std::filesystem::path& GetCookedAssetRootPath()
@@ -53,11 +54,6 @@ namespace Filesystem
 		return GetFileSystemPathState().cookedTextureRootPath;
 	}
 
-	const std::filesystem::path& GetCookedSceneManifestRootPath()
-	{
-		return GetFileSystemPathState().cookedSceneManifestRootPath;
-	}
-
 	const std::filesystem::path& GetCookedMeshRootPath()
 	{
 		return GetFileSystemPathState().cookedMeshRootPath;
@@ -78,11 +74,6 @@ namespace Filesystem
 		return GetFileSystemPathState().cookedAnimationRootPath;
 	}
 
-	const std::filesystem::path& GetSceneAssetRegistryPath()
-	{
-		return GetFileSystemPathState().sceneAssetRegistryPath;
-	}
-
 	std::filesystem::path BuildGlobalShaderMapPath(const std::filesystem::path& cookedShaderRootPath)
 	{
 		return Paths::Normalize(cookedShaderRootPath / "GlobalShaderMap.smap");
@@ -96,16 +87,26 @@ namespace Filesystem
 
 namespace Paths
 {
-	std::filesystem::path CookedSceneManifest(std::string_view sceneAssetId)
+	bool IsSceneAssetName(const std::filesystem::path& path)
 	{
-		std::filesystem::path relativeScenePath{std::string(sceneAssetId)};
-		relativeScenePath.replace_extension(".sscn");
-		return Filesystem::GetCookedSceneManifestRootPath() / relativeScenePath;
+		if (!path.has_filename() || path.has_root_path() || path.has_extension())
+		{
+			return false;
+		}
+		const bool bContainsFieldDelimiter = path.native().find_first_of(L"|:\r\n") != std::wstring::npos;
+		return !bContainsFieldDelimiter && std::ranges::none_of(path, [](const auto& part) { return part == L"." || part == L".."; });
 	}
 
-	std::filesystem::path CookedSceneManifestRelative(const std::filesystem::path& relativeManifestPath)
+	std::filesystem::path CookedSceneAsset(const std::filesystem::path& sceneAsset)
 	{
-		return Filesystem::GetCookedSceneManifestRootPath() / relativeManifestPath;
+		const auto root = Filesystem::GetCookedAssetRootPath() / "SceneManifests";
+		auto path = root / sceneAsset;
+		path += ".sscn";
+		if (!IsSceneAssetName(sceneAsset) || !IsUnderRoot(path, root))
+		{
+			throw Diagnostics::Error("Invalid scene asset name: " + sceneAsset.generic_string());
+		}
+		return path;
 	}
 
 	std::filesystem::path CookedMeshAsset(std::uint64_t meshAssetId)

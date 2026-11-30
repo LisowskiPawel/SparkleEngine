@@ -13,5 +13,5 @@ bool CookSceneAssets(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnost
 		progress.Report(event);
 	};
 
-	return AssetCookerSceneBatch::Execute(plan.sceneEntries, diagnostics, reportProgress);
+	return AssetCookerSceneBatch::Execute(plan.sceneEntries, plan.sceneProducts, diagnostics, reportProgress);
 }

@@ -1,5 +1,6 @@
 [Level]
 Name = DamagedHelmet
+SceneAsset = DamagedHelmet/DamagedHelmet
 
 [Camera]
 Position = 0.0370000005, 0.153095871, -2.19272876
@@ -15,6 +16,3 @@ DirectionalLight1Direction = -0.24, -0.66, -0.71
 DirectionalLight1IlluminanceLux = 0.2
 DirectionalLight1Color = 0.42, 0.5, 0.72
 DirectionalLight1CastShadow = false
-
-[SceneAssets]
-Asset = DamagedHelmet/DamagedHelmet

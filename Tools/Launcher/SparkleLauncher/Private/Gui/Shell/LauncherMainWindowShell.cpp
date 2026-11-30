@@ -1,4 +1,3 @@
-#include <QtCore/QSignalBlocker>
 #include "Gui/Widgets/LauncherOptionWidgets.h"
 #include "Gui/GpuCrash/LauncherGpuCrashPanel.h"
 #include "Gui/Shell/LauncherMainWindow.h"
@@ -272,20 +271,4 @@ namespace SparkleLauncher
 		return scrollArea;
 	}
 
-	void LauncherMainWindow::SelectWorkspaceCompiler(WorkspaceCompiler compiler)
-	{
-		const QString value = QString::fromStdString(WorkspaceCompilerCommandLineValue(compiler));
-		m_settings.SetWorkspaceCompiler(value);
-		if (m_workspaceCompilerCombo == nullptr)
-		{
-			return;
-		}
-
-		const int index = m_workspaceCompilerCombo->findData(value);
-		if (index >= 0 && index != m_workspaceCompilerCombo->currentIndex())
-		{
-			const QSignalBlocker blocker(m_workspaceCompilerCombo);
-			m_workspaceCompilerCombo->setCurrentIndex(index);
-		}
-	}
 }

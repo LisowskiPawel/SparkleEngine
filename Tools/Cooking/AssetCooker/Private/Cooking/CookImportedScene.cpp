@@ -3,24 +3,14 @@
 #include "CookedMeshAssetBuilder.h"
 #include "MaterialCooker.h"
 #include "SceneCooker.h"
-#include "Core/Public/Diagnostics/Error.h"
 #include "SourceSceneImporter.h"
 
-CookedSceneBuild CookImportedScene(const std::filesystem::path& sourcePath, AssetCookerDiagnostics& diagnostics)
+CookedSceneBuild CookImportedScene(const std::filesystem::path& sourcePath, std::string_view sourceId)
 {
-	try
-	{
-		const SourceImportOutput importOutput = ImportSourceScene(sourcePath);
-		CookedSceneBuild build;
-		build.identity = SceneCooker::ResolveSceneIdentity(sourcePath);
-		build.outputs.meshAssets = CookedMeshAssetBuilder::BuildMeshAssets(importOutput, build.identity.assetId);
-		build.outputs.materialAssets = MaterialCooker::BuildMaterialAssets(importOutput, build.identity.assetId);
-		SceneCooker::BuildManifest(importOutput, build);
-		return build;
-	}
-	catch (const Diagnostics::Error& error)
-	{
-		diagnostics.AddError(error.what(), sourcePath);
-		throw;
-	}
+	const SourceImportOutput importOutput = ImportSourceScene(sourcePath);
+	CookedSceneBuild build;
+	build.outputs.meshAssets = CookedMeshAssetBuilder::BuildMeshAssets(importOutput, sourceId);
+	build.outputs.materialAssets = MaterialCooker::BuildMaterialAssets(importOutput, sourceId);
+	SceneCooker::BuildManifest(importOutput, sourceId, build);
+	return build;
 }

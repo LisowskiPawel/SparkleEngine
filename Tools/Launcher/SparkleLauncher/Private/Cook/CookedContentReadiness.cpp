@@ -1,59 +1,63 @@
 #include "Cook/CookedContentReadiness.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 
 #include "ToolOutputPaths.h"
 
 #include <array>
-#include <string>
+#include <fstream>
 #include <system_error>
 
 namespace SparkleLauncher
 {
-	static bool DirectoryHasRegularFiles(const std::filesystem::path& directory)
+	static bool HasPreparedSceneHeader(const std::filesystem::path& path)
+	{
+		std::ifstream stream(path, std::ios::binary);
+		Assets::CookedSceneManifestHeader header;
+		return stream.read(reinterpret_cast<char*>(&header), sizeof(header)) && header.fileHeader.magic == Assets::kCookedSceneManifestMagic;
+	}
+
+	static bool ContainsCookedArtifact(const std::filesystem::path& directory, std::wstring_view extension)
 	{
 		std::error_code errorCode;
-		const bool bPublicationComplete = !std::filesystem::exists(directory / ".publication-incomplete", errorCode) && !errorCode;
-		const bool bDirectoryPresent = bPublicationComplete && std::filesystem::is_directory(directory, errorCode);
-
-		if (!bDirectoryPresent)
+		if (std::filesystem::exists(directory / ".publication-incomplete", errorCode) || errorCode)
 		{
 			return false;
 		}
 
 		std::filesystem::recursive_directory_iterator iterator(directory, std::filesystem::directory_options::skip_permission_denied, errorCode);
 		const std::filesystem::recursive_directory_iterator end;
-		while (iterator != end)
+		while (!errorCode && iterator != end)
 		{
 			const std::filesystem::directory_entry& entry = *iterator;
-			if (entry.is_regular_file(errorCode) && !entry.path().filename().string().starts_with("."))
+			const auto& path = entry.path();
+			if (path.extension().native() == extension && !path.filename().native().starts_with(L".") && entry.is_regular_file(errorCode))
 			{
-				return true;
+				if (extension != L".sscn" || HasPreparedSceneHeader(path))
+				{
+					return true;
+				}
 			}
-			errorCode.clear();
 			iterator.increment(errorCode);
-			errorCode.clear();
 		}
 		return false;
 	}
 
-	static bool CookedAssetScopeHasFiles(const std::filesystem::path& cooked, const std::filesystem::path& shared, std::string_view relativeDirectory)
+	static bool CookedTexturesArePresent(const std::filesystem::path& cooked)
 	{
-		return (!cooked.empty() && DirectoryHasRegularFiles(cooked / relativeDirectory)) || (!shared.empty() && DirectoryHasRegularFiles(shared / relativeDirectory));
+		return !cooked.empty() && ContainsCookedArtifact(cooked / "Textures", L".stex");
 	}
 
-	static bool CookedSceneScopeIsReady(const std::filesystem::path& cooked)
+	static bool CookedSceneArtifactsArePresent(const std::filesystem::path& cooked)
 	{
 		std::error_code errorCode;
 
-		const bool bPublicationCompleteFilesystem = !cooked.empty() && !std::filesystem::exists(cooked / ".publication-incomplete", errorCode);
-		const bool bPublicationComplete = bPublicationCompleteFilesystem && (!errorCode);
-		const bool bPublicationLockPresentFilesystem = bPublicationComplete && std::filesystem::is_regular_file(cooked / ".publication-lock", errorCode);
-		const bool bPublicationLockPresent = bPublicationLockPresentFilesystem && (!errorCode);
-		const bool bRegistryPresentFilesystem = bPublicationLockPresent && std::filesystem::is_regular_file(cooked / "SceneAssetRegistry.sreg", errorCode);
-		const bool bRegistryPresent = bRegistryPresentFilesystem && (!errorCode);
-		const bool bManifestsPresent = bRegistryPresent && DirectoryHasRegularFiles(cooked / "SceneManifests");
-		const bool bMeshesPresent = bManifestsPresent && DirectoryHasRegularFiles(cooked / "Meshes");
-		return bMeshesPresent;
+		if (cooked.empty() || std::filesystem::exists(cooked / ".publication-incomplete", errorCode) || errorCode)
+		{
+			return false;
+		}
+		return std::filesystem::is_regular_file(cooked / ".publication-lock", errorCode) && ContainsCookedArtifact(cooked / "SceneManifests", L".sscn")
+		    && ContainsCookedArtifact(cooked / "Meshes", L".smsh");
 	}
 
 	static CookedShaderPublicationState InspectCookedShaderPublication(const std::filesystem::path& cookedShaderDirectory)
@@ -71,11 +75,7 @@ namespace SparkleLauncher
 
 		for (const auto& artifact : requiredArtifacts)
 		{
-			const bool bArtifactPresent = std::filesystem::is_regular_file(artifact, errorCode) && !errorCode;
-			const bool bArtifactNonemptyFilesystem = bArtifactPresent && std::filesystem::file_size(artifact, errorCode) != 0;
-			const bool bArtifactNonempty = bArtifactNonemptyFilesystem && (!errorCode);
-
-			if (!bArtifactNonempty)
+			if (!std::filesystem::is_regular_file(artifact, errorCode) || std::filesystem::file_size(artifact, errorCode) == 0 || errorCode)
 			{
 				return CookedShaderPublicationState::Missing;
 			}
@@ -90,8 +90,8 @@ namespace SparkleLauncher
 		const auto shared = outputs.SharedCookedProjectDirectory();
 
 		return CookedContentReadiness{
-		    .bMeshesReady = CookedSceneScopeIsReady(cooked) || CookedSceneScopeIsReady(shared),
-		    .bTexturesReady = CookedAssetScopeHasFiles(cooked, shared, "Textures"),
+		    .bMeshesReady = CookedSceneArtifactsArePresent(cooked) || CookedSceneArtifactsArePresent(shared),
+		    .bTexturesReady = CookedTexturesArePresent(cooked) || CookedTexturesArePresent(shared),
 		    .Shaders = cooked.empty() ? CookedShaderPublicationState::Missing : InspectCookedShaderPublication(cooked / "Shaders")};
 	}
 }

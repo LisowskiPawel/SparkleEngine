@@ -28,7 +28,7 @@ namespace SparkleLauncher
 		bool CancelOperation(const QString& runId);
 
 	signals:
-		void OperationStarted(const QString& runId, const QString& title);
+		void OperationStarted(const QString& runId);
 		void OperationOutputReceived(const QString& runId, const QString& outputText);
 		void OperationProgressReceived(const QString& runId, const QString& phase, quint64 completed, quint64 total);
 		void OperationFinished(const QString& runId, const OperationRecord& result);
