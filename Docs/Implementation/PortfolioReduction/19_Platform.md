@@ -50,7 +50,7 @@ Finish Stage 0 of Docs/Implementation/PortfolioReduction/19_Platform.md. Use the
 
 Refresh the applicable focus, drag, resize and input-routing observations after the owning Editor and Application changes. Use the existing native checks for the affected adapters and DPI cases. Keep unavailable physical input, mixed-DPI and Vulkan observations open at their owning qualification.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Acceptance criteria
 - Reference shape. Study SDL3/ImGui native window and Vulkan surface examples in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. Trace native SDL window/input operations, event delivery and RHI surface consumption. Identify the short Platform entry points and the separate ownership of native surface/device setup.
@@ -69,7 +69,7 @@ Decisions: PL-01, PL-02, PL-03, PL-04.
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/19_Platform.md: Reconcile platform consumers and retain the fixed adapter.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Update consumers only where App/Editor/RHI system cuts changed contracts. Remove last-consumer forwarding after proof, retaining both fixed input delivery paths and custom title-bar hit testing. No SDL replacement, generic input plugin system, new OS backend or serialized input bottleneck is authorized.
@@ -99,7 +99,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/19_Platform.md. Review Engine/Platform across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
 
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 

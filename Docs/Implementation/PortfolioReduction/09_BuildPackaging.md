@@ -157,7 +157,7 @@ Finish Stage 0 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md. U
 
 Freeze matched cold, no-op, one-file, public-header, PCH-header and link observations for the affected native targets. Use isolated output roots and record source, toolchain, profile and dependency identity, memory and independent task overlap. Retain the timing bounds from the existing record. Open timing cells gate only the corresponding comparisons and route acceptance.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Acceptance criteria
 - Reference shape. Study CMake generator and Ninja scheduling documentation in Docs/References.md#windows-build-and-rider-selection and Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. Sketch configure, native target build, deployment and package staging as distinct owners with explicit output paths. List the small command surface and checks required before changing the selected route.
@@ -176,7 +176,7 @@ Decisions: BU-01, BU-02, BU-03, LA-04, LA-17, LA-18.
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Deliver the sole Clang/Ninja/Rider DLL build route.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Configure controlled migration output with explicit clang-cl C/C++, Ninja Multi-Config, captured x64 SDK/library/resource environment and required Qt/SDK roots. Qualify lld-link full PDBs before making it the only linker. Retire cl.exe selection, Visual Studio/MSBuild generator/solution-opening, alternate static-engine mode and their exclusive flags/IDE fields through Launcher/CMake/targets. Keep required ABI/runtime conditions, vswhere/vcvars discovery and non-engine static/object contributors. Preserve six profiles, registration/exports and standalone Launcher. No legacy switch or internal ABI version is needed.
@@ -209,7 +209,7 @@ Decisions: BU-09, BU-10, BU-11, BU-12.
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Retire optional feature matrices and automation entry points.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Remove unneeded subsystem combination switches while retaining suite/standalone Launcher composition, both APIs and supported capture/crash modes. Remove the batch style wrapper, hosted GitHub source workflow and sanitizer-only flag/helper/options. Update Rider/manual/style callers to PowerShell. Do not delete formatter rules, local checks, PDB/native debugging or parallel workers with those optional modes.
@@ -242,7 +242,7 @@ Decisions: BU-07, BU-08.
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Reduce reviewer package payload and bespoke metadata process.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Exclude developer AssetCooker/TextureCooker/ShaderCompiler executables and source-only dependencies from reviewer package composition while keeping all workspace tools. Replace mandatory bespoke SBOM/provenance artifact workflow with one bounded file/dependency inventory, revision/input identity and required notices. Update every generator/stager/validator reader together; do not remove runtime closure checks or matched shader/native debug identity. Package support metadata must describe what is actually shipped.
@@ -275,7 +275,7 @@ Decisions: BU-04.
 Implement Stage 4 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Close the inspection bundle and maintainer iteration loop.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Reconcile artifact layout/deployment after all system owners remove their products. Preserve locked/correct accepted-output behavior, English keyboard/mouse windowed/borderless walkthrough and source-entry links. Resolve rights and existing Vulkan/image blockers before representing an external package as qualified. BU-05 product import is not authorized for deletion by its unanswered cell; keep current behavior without building more generality.
@@ -305,7 +305,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/09_BuildPackaging.md. Review the root build, CMake, Engine/CMake, Config and .github automation across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
 
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 

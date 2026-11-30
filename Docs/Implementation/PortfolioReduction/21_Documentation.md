@@ -47,7 +47,7 @@ Decisions: Existing guide/ownership requirements; no blank worksheet answer is i
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/21_Documentation.md: Keep one execution authority and prune delivered plan stages.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Use this folder index only for ownership/order/cost policy; each module owns its actual work. Keep stable stage numbers, remove verified completed stage heading/checklist/prompt in the same change and leave receipts in ignored output. Remove a finished module plan only after repairing incoming links and preserving durable decisions in current guide/code ownership. No second status dashboard or source-text enforcement framework.
@@ -80,7 +80,7 @@ Decisions: Existing guide/ownership requirements; no blank worksheet answer is i
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/21_Documentation.md: Handover a small readable architecture and reviewer entry path.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Write the actual reduced flow from launch -> prepared content -> world/jobs -> immutable frame -> frame graph -> RHI queues -> pixel, plus one source asset/material and one Knight animation trace. Explain ownership, data layout, units, synchronization, failure/retirement and chosen alternatives in the current source/module entry points. Include how local style/build/cook are run and how the reviewer restores defaults. Use personally reviewed explanations; do not add generic architecture prose or new rendering/neural features.
@@ -110,7 +110,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/21_Documentation.md. Review Docs and the written or generated help used by the retained workflows across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
 
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 

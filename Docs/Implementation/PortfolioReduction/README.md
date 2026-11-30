@@ -102,7 +102,7 @@ Each queued stage has one delivery owner. SceneCooker Stage 2 owns the remaining
 
 ## Stage protocol
 
-These stages cover maintenance of the local SparkleEngine checkout and verification with its builds, prepared content, graphics tools and reviewer package fixtures.
+Implementation prompts assign local SparkleEngine changes and focused project checks. Use linked references for design and linked reports for evidence. Dedicated GPU diagnostic runs belong to Launcher Stage 2 qualification. During implementation, review matching native results and leave missing results open while independent code changes proceed.
 
 ### Continue through blockers
 

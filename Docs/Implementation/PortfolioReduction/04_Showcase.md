@@ -1,6 +1,6 @@
 # Showcase content and conversion scripts: staged reduction plan
 
-[Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
+[Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md) | [Showcase walkthrough](../../../Projects/Showcase/README.md)
 
 Status: Stage 3 and Knight motion qualification remain. The [shared stage protocol](README.md#stage-protocol) applies.
 
@@ -43,34 +43,9 @@ Resume when an offline method or source provides complete deformation-joint trac
 
 Decisions: PR-01, PR-02, PR-03, PR-04, PR-05, PR-11, PR-12, PR-15, PR-16.
 
-**Implementation prompt:**
+The remaining check is native prepared-scene launch coverage. The [Stage 3 receipt](../../../build/validation/portfolio-reduction/showcase-stage-3/REPORT.md) records the current matrix, source parity, catalog cut and acquisition and notice checks. Re-run the cases identified there through Editor or Game on the affected API with the same prepared scene, a documented viewport and the repaired renderer or qualifying candidate. Record scene commit and completed readback. The renderer owns the device-loss investigation, and Shipping package rights and full-resolution qualification remain with their current owners.
 
-```text
-Implement Stage 3 of Docs/Implementation/PortfolioReduction/04_Showcase.md: Close selected-scene walkthrough and acquisition boundaries.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
-
-Required delivery:
-Remove unused script/catalog helpers exposed by the smaller set; retain the existing CornellBox/LPSHead reproducibility routes and source-authored camera/light/tangent semantics. Set intentional defaults and explain each selected scene purpose, controls and limits without adding new demos or features.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study Intel Sponza and the scene source records in Docs/References.md#scene-sources and RTXPT scene runner in Docs/References.md#pipeline-automation. Read the selected catalog and each conversion entry point as named inputs, preparation and outputs. Conversion helpers own format mechanics and the walkthrough exercises existing scenes directly without auxiliary orchestration or duplicate catalog text.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
-- All promised map/product/API combinations load from prepared output and source preparation remains reproducible for the maintainer. Rights/notice review is explicit and public export restrictions remain until resolved. Existing runtime/image defects are tracked separately from source-route success.
-
-Failure modes to reject
-- A selected source/converter/default is removed merely to reduce bytes.
-- A map runs only with raw source/cook tools, or source-route success is misreported as image/redistribution qualification.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
+Delete this section and its queue entry when the remaining launch checks pass.
 
 ## Cleanup stage
 
@@ -79,7 +54,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/04_Showcase.md. Review Projects/Showcase across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
 
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 

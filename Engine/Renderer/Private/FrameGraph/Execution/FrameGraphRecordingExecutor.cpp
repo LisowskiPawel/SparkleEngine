@@ -213,11 +213,8 @@ bool FrameGraphRecordingExecutor::RecordParallelRange(std::uint32_t firstResult,
 
 void FrameGraphRecordingExecutor::RecordChunk(std::uint32_t resultIndex)
 {
-	assert(resultIndex < m_resultCount);
-	RecordingChunkResult& result = m_results[resultIndex];
-	assert(result.Lease.IsValid());
-
 	const RecordingChunk& chunk = GetChunk(resultIndex);
+	RecordingChunkResult& result = m_results[resultIndex];
 	RenderCommandList& commandList = result.Lease.GetCommandList();
 	m_chunkRecorder.Record(chunk, commandList);
 	result.Lease.Close();

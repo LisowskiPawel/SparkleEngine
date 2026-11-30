@@ -58,7 +58,7 @@ Finish Stage 0 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md. Us
 
 Update the native Bistro and Knight image and request inventory after the owning importer decision. Establish the affected retained codec and request controls, including PNG/TGA through stb, JPEG through WIC, manual BC6H versus automatic RGBA32F and the unsigned BC6H negative-HDR expectation. Carry these controls into stages 1 and 2.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Acceptance criteria
 - Reference shape. Study DirectXTex image API in Docs/References.md#integration-precedents. Sketch a checked request followed by decode, mip/color/channel processing and publication. Isolate input-family dispatch from DirectXTex mechanics and any worker or output-lifetime decision.
@@ -77,7 +77,7 @@ Decisions: TX-05, TX-06.
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md: Remove unused input admissions.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Remove PSD/PIC/PNM-family and BMP/GIF source admission and exclusive handling. Keep the cook-request-file codec, validation, help and errors. Reject unsupported formats explicitly before publication and preserve BMP screenshots and shared JPEG/stb users.
@@ -110,7 +110,7 @@ Decisions: TX-01, TX-02, TX-04, TX-08.
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md: Simplify retained parallel processing/request ownership.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Remove duplicate format/property/policy state uncovered by stage 1. Keep RGBA32F default and explicit BC6H quality fallback/opt-in, bounded parallel preparation and one request format shared with AssetCooker. No new texture-container/format framework or blanket decoder replacement.
@@ -140,7 +140,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/08_TextureCooker.md. Review Tools/Cooking/TextureCooker, including TextureCookShared across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
 
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 

@@ -70,7 +70,7 @@ Decisions: CP-03, CP-08, CP-09.
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md: Remove optional analysis/catalog presentation and consolidate export CLI.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Delete stand-alone analysis/stats/catalog/inspection command presentation and exclusive writers; keep ABI/registration validation as a real compiler invariant and update the existing validation target. Use --debug-info as the public symbols switch; retire --debug-artifacts only after its exact code/source/fresh-output guarantees live in the shared publisher. Update all Launcher/diagnostic/script callers; do not remove the shader-target enum. SPIRV-Tools has retained ShaderMakeOutputs/SpirVDisassembler debug consumers; report removal alone does not retire its SDK/runtime.
@@ -103,7 +103,7 @@ Decisions: CP-04.
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md: Replace first-party preprocessing only through proven compiler reuse.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Investigate a smaller ShaderMake/DXC/Slang-owned include path with a minimal virtual-path adapter only if required. Preserve source mount containment/canonicalization, include closure/invalidation, defines/entry identity, diagnostics and debug-source mapping. Keep parallel isolated compiler sessions. Remove the old machinery/callers together after a candidate is both smaller end to end and semantically equivalent; no permanent dual path or speculative include service.
@@ -136,7 +136,7 @@ Decisions: CP-01, CP-02, CP-05, CP-06, CP-07, CP-10.
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md: Close retained compiler/publication boundaries.
 Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Use the local SparkleEngine checkout and the project tools, inputs and outputs named for this stage. Work within the current permissions. If a change or check is unavailable, record the reason and resume condition in this plan. Keep the affected item open and continue the next independent item in scope.
+Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
 
 Required delivery:
 Consolidate duplicate code/reflection/debug identity representations left by stages 1/2. Keep typed ABI data with its real consumers, bounded parallel compile jobs and correct accepted-output locks/journals. Remove Reference/morph/PTLAS shader registrations only through the corresponding system owner.
@@ -166,13 +166,13 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md. Review Tools/Shaders/ShaderCompiler across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Use the local SparkleEngine checkout. Run focused checks through the existing project tools and record the net removal. If an item cannot proceed under the current permissions or with the available inputs, record what it needs and continue independent cleanup.
+Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
 
 Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Start with CLI reports, job dispatch, DXC/Slang failures, reflection and stage publication. Remove nonessential summaries, repeated per-shader logging and catches that only restate native errors. Keep the compiler source location and actionable error, host/shader ABI and accepted-generation checks, and existing symbols and source correlation used by graphics tools.
 
-Compile or reload through the affected retained path and trigger an ordinary compiler failure using existing inputs. Verify the matched output and that the accepted shader generation survives failure.
+Use existing project inputs to check the affected compile or reload path. For a compile-error case, confirm the expected compiler result and that the accepted shader generation remains usable.
 
 Acceptance criteria
 - Reference shape. Study ShaderMake frontend alongside Slang session and reflection APIs in Docs/References.md#integration-precedents. Keep compiler failure and source location at the native adapter's result boundary. Remove optional reports and repeated translation while compile, reflect and publish remain distinct named operations.
