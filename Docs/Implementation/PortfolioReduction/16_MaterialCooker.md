@@ -65,6 +65,8 @@ Failure modes to reject
 - Historical MaterialCooker paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
 
 Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Narrow retained material/request flow after input cuts
@@ -95,7 +97,9 @@ Failure modes to reject
 - Removing embedded-source plumbing breaks external Bistro DDS or glTF texture/channel references.
 - A replacement duplicates material/texture data per instance, races deduplication or loses color/UV/alpha/subsurface semantics.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -111,11 +115,13 @@ Start with material mapping, texture requests and the writer. Remove optional ma
 
 Exercise the affected material and texture-request path and an invalid input. Check that retained material semantics and valid generated requests survive.
 
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and NVIDIA engineering standards in Docs/References.md#code-style. Delete unused material reporting and repeat checks once the typed material and request are admitted. Keep mapping, request creation and writing with their actual owners and preserve one useful failure.
 - Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

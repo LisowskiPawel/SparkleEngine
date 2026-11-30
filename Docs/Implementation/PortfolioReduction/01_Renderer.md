@@ -74,11 +74,13 @@ Apply this plan's cleanup stage to the affected code. Remove noncritical logs, d
 - Finish publishing the pinned ModernSponzaKnight texture cook, then capture both APIs and both GBuffer routes at 0, 0.5 and 1 s. Record resolved controls and clip/history identity for Knight and the captured CesiumMan frames.
 - Record the remaining baseline input, image and cost observations required by CHECKS.md. Keep corrupt output, failed cases and unmatched comparison frames explicitly unqualified. Report the actual camera, frame and history identities with raw signals.
 
-Record results and limits in ignored stage evidence. Apply CodeStyle to any necessary baseline repair and remove temporary probes at handoff. Remove Stage 0 when its remaining exits pass. Keep the recorded decisions and Stage 1 qualification separate.
+Record results and limits in ignored stage evidence. Apply CodeStyle to any necessary baseline repair and remove temporary probes at handoff. Keep the recorded decisions and Stage 1 qualification separate.
 
 Acceptance criteria
 - Reference shape. Study Falcor graph compilation in Docs/References.md#integration-precedents and Epic Render Dependency Graph in Docs/References.md#code-style. Trace frame inputs, declared pass resources, execution and outputs through separate owners. Put baseline commands around the existing frame path and record where topology actually invalidates.
 - Low-complexity acceptance. Trace the delivered call path through its real consumer. Confirm intent-named orchestration, one responsibility per function and cohesive capability or lifetime files. Flag mixed-level functions or god files in the owning stage and keep independent qualification moving. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Delete the independent Reference renderer as one system
@@ -101,11 +103,13 @@ Apply this plan's cleanup stage to the affected code. Remove noncritical logs, d
 - Bring the verified candidate into the current tree as one change. Reconcile the CornellBox description against the current catalogue. Preserve direct real-time composition, native capture, TinyEXR input, explicit thread ownership and parallel recording. Keep one path with no compatibility readers, aliases or retired registrations.
 - Recook active outputs and confirm the final source, registrations, package expectations and actual clients against the closure manifest. Recheck affected builds, shaders, shared consumers and CodeStyle on the final changes. Record final net savings with every replacement and all unresolved observations.
 
-Keep the stage open for missing or failing evidence. Remove the stage and its closure row when the final change passes. Keep later decisions and conditional cuts independent. Remove temporary probes at handoff.
+Keep later decisions and conditional cuts independent. Remove temporary probes at handoff.
 
 Acceptance criteria
 - Reference shape. Study Falcor graph compilation in Docs/References.md#integration-precedents and Epic Render Dependency Graph in Docs/References.md#code-style. The live host enters the real-time graph directly. Graph edits own dependency and output removal, surviving passes own execution, and capture consumers own readback. Verify the candidate leaves no alternate workflow or wrapper.
 - Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Remove advanced HDR display and lens effects
@@ -136,7 +140,9 @@ Failure modes to reject
 - HDR display retirement deletes linear/HDR lighting inputs or a stale settings/shader field keeps a removed effect alive.
 - Regenerated CPU/shader layouts disagree or SDR/exposure/reconstruction output regresses.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Remove automatic mesh batching only through its cost gate
@@ -167,7 +173,9 @@ Failure modes to reject
 - Automatic batching removal also deletes explicit instances, duplicates geometry or serializes extraction/recording.
 - The direct path violates frozen frame/memory/image bounds; the cut is declared passed despite an inconclusive comparison.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 4: Simplify the surviving real-time frame path
@@ -198,7 +206,9 @@ Failure modes to reject
 - Mode consolidation hides a rendering/queue dependency defect or deletes a retained GBuffer/lighting/debug route.
 - Old and new state/parameter representations remain, or new global locks/drains remove frame parallelism.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -214,11 +224,13 @@ Start with frame graph preparation and recording, pass diagnostics, resource bin
 
 Exercise affected graph creation and real-time execution on each affected backend. Use the existing capture or signal view to check the retained pass identity and diagnostic output.
 
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study Falcor pass profiling in Docs/References.md#tools-and-apis and NVIDIA engineering standards in Docs/References.md#code-style. Keep pass scope and graph failure evidence with their existing owners. Delete only proven nonessential formatting and duplicate checks so a pass reads as record work, with RHI submission and diagnostic mechanics outside it.
 - Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers. Review FrameGraph and RenderCoordinator templates for concrete entry points where all callers follow the same path. Preserve typed pass dependencies and parallel recording.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

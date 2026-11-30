@@ -37,7 +37,7 @@ The structural migration is implemented. Base, Curtains and the acquired Knight 
 
 PR-08 Knight motion remains a separate content qualification below. Knight's release eligibility stays false.
 
-**Reference and shape acceptance.** Study [Intel Sponza and the scene source records](../../References.md#scene-sources) and [Donut dependency composition and NVRHI build](../../References.md#integration-precedents). Trace explicit Base, Curtains and Knight source inputs to the one prepared product. Source declarations own selection, cooker operations own merging, and runtime levels name only the prepared scene. Verify the boundary through the linked SceneCooker stage if the candidate changes.
+**Reference and shape acceptance.** Study [Intel Sponza and the scene source records](../../References.md#scene-sources) and [Donut dependency composition and NVRHI build](../../References.md#integration-precedents). Trace explicit Base, Curtains and Knight source inputs to the one prepared product. Source declarations own selection, cooker operations own merging, and runtime levels name only the prepared scene. Verify the boundary through the linked SceneCooker stage if the candidate changes. Delete this stage section when the linked qualification closes its remaining required checks.
 
 ## Deferred Knight motion qualification
 
@@ -75,7 +75,9 @@ Failure modes to reject
 - A selected source/converter/default is removed merely to reduce bytes.
 - A map runs only with raw source/cook tools, or source-route success is misreported as image/redistribution qualification.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -91,11 +93,13 @@ Start with the scene catalog, selected scene descriptions and preparation/conver
 
 Run an affected preparation path or catalog consumer with existing inputs. Confirm that selection and acquisition still work and that a missing constituent is reported once.
 
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study RTXPT scene runner in Docs/References.md#pipeline-automation and RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. Keep catalog labels and reacquisition actions with selected content. Scripts name the intended conversion and call the existing format owners. Remove report-only plumbing and keep required notices and useful failure context.
 - Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

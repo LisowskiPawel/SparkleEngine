@@ -82,6 +82,8 @@ Failure modes to reject
 - Historical RHI paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
 
 Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Remove PTLAS vertical integration and its settings
@@ -112,7 +114,9 @@ Failure modes to reject
 - PTLAS calls/settings/provider selection survive as disabled branches or an old cooked/shader capability.
 - Standard BLAS/TLAS/refit, per-worker command contexts, queue synchronization or scratch retirement is damaged.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Close the native NVAPI dependency chain
@@ -143,7 +147,9 @@ Failure modes to reject
 - NVAPI is removed before its actual last consumer, or acquisition/build/notices still expect it.
 - The cut accidentally removes Aftermath, Streamline/DLSS, standard DXR or generic NVIDIA tool launch.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Review the retained thread and queue boundary after cuts
@@ -174,7 +180,9 @@ Failure modes to reject
 - A helper consolidation serializes command recording/submission or reuses descriptors/allocators before every queue completes.
 - Markers, target mappings or native diagnostics become unusable although compilation still passes.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -190,11 +198,13 @@ Start with demonstrably duplicate or dead reporting and checks already guarantee
 
 Use the actual D3D12 and Vulkan paths and existing capture/diagnostic tooling for the channels changed. Keep any removal that needs unavailable hardware or external-tool evidence open and take the next independent cut.
 
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study Nsight Aftermath sample trackers and NVRHI Programming Guide in Docs/References.md#tools-and-apis. Keep native capture, validation callbacks and fence/dump completion with their established owners. Cut only proven duplicate reporting or checks, with each affected capture/failure still usable through its real downstream tool.
 - Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers. Review backend helper templates and generic dispatch at the native boundary. Preserve shader parameter layout, distinct handle domains and the existing diagnostic path.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

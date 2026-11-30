@@ -81,6 +81,8 @@ Failure modes to reject
 - Historical ToolSupport paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
 
 Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Retire general multi-project discovery as one cross-module system
@@ -111,7 +113,9 @@ Failure modes to reject
 - Showcase-only policy leaves project/ALL selectors or duplicate root discovery alive elsewhere.
 - Internal Engine/shared-shader/standalone Launcher boundaries are mistaken for extra projects and deleted.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Flatten presentation and delete unused admission branches
@@ -142,7 +146,9 @@ Failure modes to reject
 - Flattened presentation drops real Knight/base/Curtains preparation or useful acquisition failures.
 - Unused policy remains behind hidden fields, or shared startup/path/progress code is copied into each tool.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -158,11 +164,13 @@ Start with console formatting, project/artifact discovery, progress and child-pr
 
 Exercise one real tool and the affected Launcher or downstream consumer. Confirm that the retained output contract still parses and a failed tool produces a useful error.
 
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study Epic module organization and NVIDIA engineering standards in Docs/References.md#code-style. Tools call the named process, path or progress mechanism directly. Remove unused severity/formatting and preflight wrappers without collecting catalog policy, process supervision and GUI formatting in a general helper file.
 - Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

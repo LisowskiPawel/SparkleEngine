@@ -90,6 +90,8 @@ Failure modes to reject
 - Historical ShaderCompiler paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
 
 Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Remove optional analysis/catalog presentation and consolidate export CLI
@@ -120,7 +122,9 @@ Failure modes to reject
 - Removed catalog/stats/export commands survive as aliases or existing validation still calls them.
 - Consolidated --debug-info drops fresh exact code/source/debug artifacts, ABI checks or target enumeration.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Replace first-party preprocessing only through proven compiler reuse
@@ -151,7 +155,9 @@ Failure modes to reject
 - Native includes change containment, include closure/invalidation, diagnostics or source correlation.
 - A failed replacement leaves old/new preprocessors or a compatibility filesystem active; a smaller but incorrect candidate is accepted.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Close retained compiler/publication boundaries
@@ -182,7 +188,9 @@ Failure modes to reject
 - Deduplicated code/reflection/debug state loses a consumed ABI field or identity association.
 - Parallel cooks/reloads expose incomplete output, publish nondeterministically or regress compiler-session concurrency.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -198,11 +206,13 @@ Start with CLI reports, job dispatch, DXC/Slang failures, reflection and stage p
 
 Compile or reload through the affected retained path and trigger an ordinary compiler failure using existing inputs. Verify the matched output and that the accepted shader generation survives failure.
 
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study ShaderMake frontend alongside Slang session and reflection APIs in Docs/References.md#integration-precedents. Keep compiler failure and source location at the native adapter's result boundary. Remove optional reports and repeated translation while compile, reflect and publish remain distinct named operations.
 - Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

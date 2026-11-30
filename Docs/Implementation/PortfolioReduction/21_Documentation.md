@@ -69,6 +69,8 @@ Failure modes to reject
 - Historical Documentation paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
 
 Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Keep one execution authority and prune delivered plan stages
@@ -99,7 +101,9 @@ Failure modes to reject
 - An approved cut has multiple dominant owners, or a retained/unanswered decision disappears.
 - Stage text is pruned on source/build evidence while a required animation/GPU/package exit remains unobserved.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Handover a small readable architecture and reviewer entry path
@@ -130,7 +134,9 @@ Failure modes to reject
 - The architecture guide describes the proposed design rather than the surviving source.
 - Docs preserve obsolete commands/compatibility promises or claim independent review, performance or hiring outcomes without evidence.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -146,11 +152,13 @@ Remove redundant instructions, verbose success/error examples, stale log/diagnos
 
 Check links and follow the affected entry point with its real help or UI owner. Remove delivered cleanup text once the reader can still complete the intended task.
 
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. A concise entry point links to the one relevant owner. Prune duplicate help/error examples and evidence-only tables while keeping runnable controls, source references and actionable failure explanations.
 - Low-complexity acceptance. Follow one documented workflow through the real owners. The guide points to intent-named orchestration, single-responsibility operations and cohesive implementation files. Keep each document or section focused on one reader task and remove duplicate authority. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

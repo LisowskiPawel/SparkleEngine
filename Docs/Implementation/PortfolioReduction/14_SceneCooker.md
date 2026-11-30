@@ -81,6 +81,8 @@ Failure modes to reject
 - Historical SceneCooker paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
 
 Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Move Ozz preparation into cooking and narrow resampling
@@ -111,7 +113,9 @@ Failure modes to reject
 - Offline Ozz construction remains in runtime, or cook/runtime copies both become permanent supported paths.
 - Required Knight/Cesium curves, joints/timing/rotation or motion/RT data change; source metadata alone is treated as playback proof.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Deliver one prepared Knight scene and remove runtime multi-asset composition
@@ -131,11 +135,13 @@ Remaining qualification:
 ```text
 Continue only the open Stage 2 qualification in Docs/Implementation/PortfolioReduction/14_SceneCooker.md. Use the checks and matching evidence above through the actual owners.
 
-Preserve the current diagnostic channels. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI. Skip policy-denied actions and defer only the check that needs an unavailable prerequisite. Continue independent work and prune verified actions.
+Preserve the current diagnostic channels. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI. Skip policy-denied actions and defer only the check that needs an unavailable prerequisite. Continue independent work.
 
 Acceptance criteria
 - Reference shape. Study Donut dependency composition and NVRHI build alongside enkiTS C task scheduler API in Docs/References.md#integration-precedents. Trace explicit source inputs to parallel constituent work, one prepared manifest and runtime range settlement before commit. Qualification checks the delivered boundary through actual installed/package and GPU consumers.
 - Low-complexity acceptance. Trace the delivered call path through its real consumer. Confirm intent-named orchestration, one responsibility per function and cohesive capability or lifetime files. Flag mixed-level functions or god files in the owning stage and keep independent qualification moving. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Close checked metadata/library ownership
@@ -166,7 +172,9 @@ Failure modes to reject
 - Metadata pruning drops retained camera/light/material associations or invalidates runtime bounds.
 - Moved builders introduce a second serialization model or duplicate records without net simplification.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -182,11 +190,13 @@ Start with scene assembly, index rebasing, skeleton/clip preparation and publica
 
 Cook an affected retained scene and exercise the changed invalid-data or interrupted-publication path. Check output through its real runtime consumer when the representation or validation contract changes.
 
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study Ozz offline builder and runtime sampling job in Docs/References.md#integration-precedents and glTF 2.0 specification in Docs/References.md#path-transport-and-materials. Delete report/adapter code around scene assembly, index admission and animation conversion while preserving each responsibility in a cohesive operation. Keep descriptive failures at the single admission or publication owner.
 - Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

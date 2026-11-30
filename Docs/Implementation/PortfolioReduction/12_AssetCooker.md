@@ -80,6 +80,8 @@ Failure modes to reject
 - Historical AssetCooker paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
 
 Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Remove project/category/argument generality and duplicate shader sequencing
@@ -110,14 +112,16 @@ Failure modes to reject
 - Removing category CLI generality breaks Launcher cook-assets/cook-textures or Cook All.
 - Both Launcher and AssetCooker still sequence shaders, or unsupported positional/ALL aliases remain.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Resolve explicit sources and one prepared scene product
 
 The exact-source and single-product cook participation is delivered. The project planner admits each catalog input, bounds its path and groups it by the level's prepared scene name. The existing parallel constituent work settles before publication. Source and texture recooks, stable asset identities and failed publication were exercised in the [shared Stage 2 evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate). The [SceneCooker plan](14_SceneCooker.md#stage-2-deliver-one-prepared-knight-scene-and-remove-runtime-multi-asset-composition) owns the remaining shared qualification.
 
-**Reference and shape acceptance.** Study [Donut dependency composition and NVRHI build alongside enkiTS C task scheduler API](../../References.md#integration-precedents). Pass catalog-selected source paths to independent range workers, settle and publish one prepared result. Keep identity/grouping in the planner and merge/write mechanics with SceneCooker. Verify the boundary through the linked SceneCooker stage if the candidate changes.
+**Reference and shape acceptance.** Study [Donut dependency composition and NVRHI build alongside enkiTS C task scheduler API](../../References.md#integration-precedents). Pass catalog-selected source paths to independent range workers, settle and publish one prepared result. Keep identity/grouping in the planner and merge/write mechanics with SceneCooker. Verify the boundary through the linked SceneCooker stage if the candidate changes. Delete this stage section when the linked qualification closes its remaining required checks.
 
 ## Stage 3: Consolidate parallel preparation/publication
 
@@ -147,7 +151,9 @@ Failure modes to reject
 - One operation or child process becomes serial cooking, or request deduplication races.
 - Cancellation/child failure publishes a partial set or destroys the previous accepted output.
 
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance. Prune verified work and keep open checks or failed conditional cuts in the owning plan.
+Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -163,11 +169,13 @@ Start with planning, dispatch, child tools and parallel scene preparation. Remov
 
 Run the affected cook command and a rejected input. Confirm that critical errors propagate once and that progress and accepted output still work.
 
-Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal and prune verified actions.
+Skip any policy-denied action. If evidence or a prerequisite is unavailable, defer only the affected removal and deliver the next independent cut. Run the focused checks through existing tools, record the net removal.
 
 Acceptance criteria
 - Reference shape. Study ShaderMake frontend in Docs/References.md#integration-precedents and NVIDIA engineering standards in Docs/References.md#code-style. Keep a concise CLI and a named cook result. Worker and publication owners supply one actionable failure. Delete reporting, repeated preflight and exception wrappers with their exclusive fields and callers.
 - Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
+
+Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover
