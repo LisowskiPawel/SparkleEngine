@@ -23,7 +23,7 @@ def vector_bounds(vectors: list[tuple[float, ...]]) -> tuple[list[float], list[f
     return minimum, maximum
 
 
-def _encode_glb(document: dict[str, object], binary: bytearray) -> bytes:
+def encode_glb(document: dict[str, object], binary: bytes | bytearray) -> bytes:
     json_chunk = json.dumps(document, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("utf-8")
     json_chunk += b" " * ((-len(json_chunk)) % 4)
     binary_padding = b"\x00" * ((-len(binary)) % 4)
@@ -125,4 +125,4 @@ class GlbBuffer:
             "buffers": [{"byteLength": len(self._binary)}],
             **scene,
         }
-        return _encode_glb(document, self._binary)
+        return encode_glb(document, self._binary)

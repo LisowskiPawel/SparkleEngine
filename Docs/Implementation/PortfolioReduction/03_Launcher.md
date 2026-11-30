@@ -62,9 +62,9 @@ Launcher scene-view qualification still requires physical fractional/mixed-DPI, 
 
 ## Stage 2: Qualify retained native GPU diagnostics
 
-Decisions LA-15 and AP-07. D3D12 and Vulkan qualification remain open. The older reports cover a different build and shader identity. [Stage 2 readiness review](../../../build/validation/portfolio-reduction/launcher-stage2/READINESS-32eab8f7.md)
+Decisions LA-15 and AP-07. D3D12 and Vulkan qualification remain open. The isolated candidate SDK passes the pinned Slang checks and runs the required compiler CLI. [Selected candidate](../../../build/validation/portfolio-reduction/launcher-stage2/CANDIDATE-32eab8f7.md) · [Earlier report comparison](../../../build/validation/portfolio-reduction/launcher-stage2/READINESS-32eab8f7.md)
 
-- After [BuildPackaging Stage 1](09_BuildPackaging.md#stage-1-deliver-the-sole-clangninjarider-dll-build-route), publish the selected Clang/Ninja DLL diagnostic executable, native module/PDB receipt and matching shader export, map and library. ShaderCompiler requires `slangc.exe` in the admitted patched SDK. The stock SDK fails the pinned compiler DLL hash. Record both API results under one receipt bound to the selected source, SDK, driver and artifact identities.
+- After [BuildPackaging Stage 1](09_BuildPackaging.md#stage-1-deliver-the-sole-clangninjarider-dll-build-route), publish the selected Clang/Ninja DLL diagnostic executable, native module/PDB receipt and matching shader export, map and library. Record both API results under one receipt bound to the selected source, SDK, driver and artifact identities.
 - Record the runnable opt-in fault case and use it in separate D3D12 and Vulkan runs after ordinary marked frames. Include the dumps and shader sidecars opened in Nsight Graphics, attributable scopes, matching shader/source and native symbols, and DRED or supported Vulkan checkpoints.
 - Verify marker reuse across command lists and frames in flight, observed callback and writer completion during device loss and shutdown, and incomplete-collection and write-failure results. Obtain Application/RHI runtime signoff on the selected identities. If the Application sink's `Drain` is split, include publication and settlement regression results.
 

@@ -13,7 +13,7 @@ namespace SparkleLauncher
 	static bool HasPreparedSceneHeader(const std::filesystem::path& path)
 	{
 		std::ifstream stream(path, std::ios::binary);
-		Assets::CookedSceneManifestHeader header;
+		Assets::CookedSceneManifestHeader header{};
 		return stream.read(reinterpret_cast<char*>(&header), sizeof(header)) && header.fileHeader.magic == Assets::kCookedSceneManifestMagic;
 	}
 

@@ -56,8 +56,7 @@ void SceneOutlinerPanel::BuildToolbar() noexcept
 	ImGui::PopStyleVar();
 }
 
-template <typename T>
-void SceneOutlinerPanel::DrawEntrySection(SceneOutlinerFilter filter, const char* id, const char* label, const char* emptyText, std::span<const T> entries) noexcept
+template <typename T> void SceneOutlinerPanel::DrawEntrySection(SceneOutlinerFilter filter, const char* id, const char* label, const char* emptyText, std::span<const T> entries) noexcept
 {
 	if (m_activeFilter != SceneOutlinerFilter::All && m_activeFilter != filter)
 	{

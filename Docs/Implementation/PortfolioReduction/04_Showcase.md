@@ -2,9 +2,9 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md) | [Showcase walkthrough](../../../Projects/Showcase/README.md)
 
-Status: Stage 3 and Knight motion qualification remain. The [shared stage protocol](README.md#stage-protocol) applies.
+Status: Knight motion qualification remains. The [shared stage protocol](README.md#stage-protocol) applies.
 
-**Execution order: 04 of 21.** Run Stage 3 in Wave 5. [SceneCooker Stage 2](14_SceneCooker.md#stage-2-qualify-the-prepared-scene-for-shipping-and-both-apis) owns the shared prepared-scene qualification. Follow the [stage queue](README.md#suggested-execution-order).
+**Execution order: 04 of 21.** [SceneCooker Stage 2](14_SceneCooker.md#stage-2-qualify-the-prepared-scene-for-shipping-and-both-apis) owns the shared prepared-scene qualification. Follow the [stage queue](README.md#suggested-execution-order).
 
 ## Outcome and ownership
 
@@ -38,36 +38,6 @@ PR-08 retains the animated Knight requirement. The skin/bind recovery produced s
 Resume when an offline method or source provides complete deformation-joint tracks and binding for this take. Use the existing files and freeze their hashes. Check bind pose, duration, sampled positions/rotations, props, skinning and RT geometry on both APIs against the acquired references. Keep the current acceptance bounds. Use the single prepared-scene path and qualify Knight's release status only after this work passes. Keep current importer and skinning support while the required inputs and equivalence remain unverified.
 
 **Reference and shape acceptance.** Study the Intel source record in [Scene sources](../../References.md#scene-sources) and Ozz offline preparation and sampling in [Integration precedents](../../References.md#integration-precedents). When complete inputs are available, keep source matching and any offline conversion separate from the existing runtime sampling path. Accept only the existing motion and binding bounds.
-
-## Stage 3: Close selected-scene walkthrough and acquisition boundaries
-
-Decisions: PR-01, PR-02, PR-03, PR-04, PR-05, PR-11, PR-12, PR-15, PR-16.
-
-Verify Bistro Exterior and Bistro Interior Wine in D3D12 Game. The [Stage 3 receipt](../../../build/validation/portfolio-reduction/showcase-stage-3/REPORT.md#prepared-runtime-matrix) records 38 of 40 combinations passing and the two Bistro Game cases that timed out on a fresh process after the sweep hit device removal. Resume with a renderer candidate that can run both scenes at a documented viewport. Record scene commit and completed readback. The renderer plan owns the device-loss investigation. Shipping package rights and full-resolution qualification have their own owners.
-
-Delete this section and its queue entry when the remaining launch checks pass.
-
-## Cleanup stage
-
-**Implementation prompt:**
-
-```text
-Implement the cleanup stage in Docs/Implementation/PortfolioReduction/04_Showcase.md. Review Projects/Showcase across the whole owner and its real callers. Ship ready deletions in the current session.
-
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Start with the scene catalog, selected scene descriptions and preparation/conversion scripts. Cut repetitive scene text, unused hidden metadata, success banners and exception wrappers that only repeat a tool failure. Keep the scene identity, download or preparation action the user needs, deterministic output, required attribution and release eligibility.
-
-Run an affected preparation path or catalog consumer with existing inputs. Confirm that selection and acquisition still work and that a missing constituent is reported once.
-
-Acceptance criteria
-- Reference shape. Study RTXPT scene runner in Docs/References.md#pipeline-automation and RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. Keep catalog labels and reacquisition actions with selected content. Scripts name the intended conversion and call the existing format owners. Remove report-only plumbing and keep required notices and useful failure context.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
 
 ## Ownership handover
 

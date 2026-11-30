@@ -17,6 +17,8 @@ The workspace starts with **Empty** selected for preparation and as the direct E
 | Damaged Helmet | Move around the helmet to inspect how normal mapping and roughness change the highlights. |
 | A Beautiful Game | Compare the highlights and layered materials across the black and white pieces. Some source material extensions have separate rendering qualification. |
 
+For the Bistro walkthrough in D3D12 Game, restore the Game window as it opens. The launch checks passed at a 1280 × 800 viewport.
+
 ## Preparation and notices
 
 Use the prepared outputs supplied with the workspace for the walkthrough. To rebuild them in a source checkout, select the desired scenes in Launcher, run **Sync Levels** for external inputs, and then cook the selected content. The catalog owns the exact source paths, archive identities and pack dependencies. Bistro shares one pack across both levels. Modern Sponza's Base, Curtains and Knight packs feed one cooked scene. Cornell Box uses its tracked GLB and requires the OBJ/MTL pair only for regeneration. LPS Head uses its tracked GLB and the publisher's JPEG, with OBJ needed to regenerate the GLB. [Catalog](Levels.catalog) · [Cornell Box conversion](Assets/Meshes/CornellBox/Conversion/README.md) · [LPS Head conversion](Assets/Meshes/LPSHead/Conversion/README.md)
