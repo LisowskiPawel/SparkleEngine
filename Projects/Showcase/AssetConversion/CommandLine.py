@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 
-def parse_paths(asset_name: str, source_name: str, description: str) -> tuple[Path, Path]:
+def parse_paths(asset_name: str, source_name: str, description: str, *, output_name: str | None = None) -> tuple[Path, Path]:
     asset_directory = Path(__file__).resolve().parents[1] / "Assets" / "Meshes" / asset_name
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument(
@@ -18,7 +18,7 @@ def parse_paths(asset_name: str, source_name: str, description: str) -> tuple[Pa
     parser.add_argument(
         "--output",
         type=Path,
-        default=asset_directory / f"{asset_name}.glb",
+        default=asset_directory / f"{output_name or asset_name}.glb",
         help="Path for the generated GLB artifact.",
     )
     arguments = parser.parse_args()

@@ -86,12 +86,12 @@ Selected = false
 
 [Level]
 Id = CornellBox
-DisplayName = Cornell Box
-Description = Inspect indirect lighting and color bleed.
+DisplayName = Cornell Box 2026
+Description = Inspect pendant shadows, textured walls and the glazed ceramic recess.
 Source = Levels/CornellBox.level
-SceneSource = Assets/Meshes/CornellBox/CornellBox.glb
-Thumbnail = Launcher/Thumbnails/CornellBox.png
-SourcePage = https://casual-effects.com/g3d/data10/index.html
+SceneSource = Assets/Meshes/CornellBox/CornellBox2026.glb
+Thumbnail = Launcher/Thumbnails/CornellBox.jpg
+SourcePage = https://boksajak.github.io/blog/CornellBox2026
 ReleaseSupported = true
 Selected = false
 
@@ -136,23 +136,6 @@ ArchiveBytes = 43603192
 ArchiveSha256 = cc683bb006de4c1770ffbf0ec6da64c02df0173398001013b3782814b6d619ca
 Version = Archive revision 2012-02-23
 License = CC BY 3.0; credit Infinite Realities / Lee Perry-Smith and the McGuire archive conversion
-External = true
-DownloadSupported = true
-GameSupported = true
-
-[AssetPack]
-Id = CornellBox
-DisplayName = Cornell Box
-Root = Assets/Meshes/CornellBox/Publisher
-ExtractRoot = Assets/Meshes/CornellBox/Publisher
-Required = CornellBox-Original.obj
-SourceUrl = https://casual-effects.com/g3d/data10/common/model/CornellBox/CornellBox.zip
-SourcePage = https://casual-effects.com/g3d/data10/index.html
-Archive = CornellBox.zip
-ArchiveBytes = 224880
-ArchiveSha256 = f27eaf47afec74b5236ce3095ac02d4256e8ac8610bfdb5a53560c67c2e0d8f1
-Version = Archive revision 2011-07-27
-License = CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/); credit Guedis Cardenas and Morgan McGuire, Williams College, 2011; retain CornellBox/COPYRIGHT.txt and conversion attribution
 External = true
 DownloadSupported = true
 GameSupported = true

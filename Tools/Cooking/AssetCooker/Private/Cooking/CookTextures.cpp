@@ -67,7 +67,7 @@ bool CookTextures(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics
 		return false;
 	}
 
-	if (!BuildTextureCookRequests(plan.sceneEntries, diagnostics, requestFile.GetPath()))
+	if (!BuildTextureCookRequests(plan, diagnostics, requestFile.GetPath()))
 	{
 		return false;
 	}

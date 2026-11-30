@@ -1,0 +1,2 @@
+TextureCookRequests|1
+f6ef510e0a42935e|linear|generate|linear|hdr-color|2d|rgba|rgba32f|Sky/Cornell_Striped_Studio_4K.stex|Assets/Textures/Sky/Cornell_Striped_Studio_4K.exr

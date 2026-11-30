@@ -73,26 +73,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 
 ## Stage 2: Remove property search and console completion
 
-Decisions: ED-19, ED-20. The [Stage 2 receipt](../../../build/validation/portfolio-editor-stage2-20261128/REPORT.md) records the cut, build and passing checks. Finish the remaining interactive qualification on the current candidate.
-
-1. Exercise the retained Details controls with camera, light, sky, static and skeletal mesh, and variant selections. Confirm typed edit and publication through the selected controls, selection change ending a drag, separate entities with the same interaction key, generation replacement, and initial variant undo.
-2. Verify the retained Outliner and Settings search widgets, console filter/copy/clear, keyboard Up/Down with draft restoration, and visible command failures. Exercise live compile with and without symbols and confirm explicit reload through the actual shader owner. The [frozen checks](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#stage-2) specify the unobserved input cases.
-
-**Implementation prompt:**
-
-```text
-Continue Editor Stage 2 qualification in Docs/Implementation/PortfolioReduction/02_Editor.md. Run the remaining interactive checks above through the actual Editor and shader owners, using the linked controls. Record the observed checks.
-
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization and NVIDIA engineering standards in Docs/References.md#code-style. Follow Details edits from UI controls to the typed world command and console input to its existing command owner. Inspect retained panels for direct intent flow without resurrecting search/completion controllers.
-- Low-complexity acceptance. Trace the delivered call path through its real consumer. Confirm intent-named orchestration, one responsibility per function and cohesive capability or lifetime files. Flag mixed-level functions or god files in the owning stage and keep independent qualification moving. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
+Decisions ED-19 and ED-20. The read-only `SetCVar` case in the [frozen checks](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#stage-2) needs a supported read-only CVar registration. The DevelopmentEditor candidate has no such registration. [Interactive qualification](../../../build/validation/portfolio-editor-stage2-20261130/REPORT.md)
 
 ## Stage 3: Bound maintainer persistence and forbid package authoring
 
@@ -133,6 +114,8 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 
 Decisions: ED-01, ED-08, ED-10, ED-17, ED-18.
 
+Review `MainMenuBarPanel::BuildLevelStatus` with GF-09. It currently tracks failure focus, lays out the overlay and draws recovery actions. Keep level settlement and failure state in `LevelSession`.
+
 **Implementation prompt:**
 
 ```text
@@ -163,6 +146,8 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```
 
 ## Cleanup stage
+
+Review `SceneSkyInspector::Build` where sky override, field conversion and transaction submission meet. Review concrete value parsing overloads in `EditorViewportSettingsSerialization.cpp` while keeping the shared settings field list.
 
 **Implementation prompt:**
 

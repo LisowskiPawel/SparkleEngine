@@ -1,29 +1,20 @@
-# Cornell Box Conversion
+# Cornell Box 2026 in Showcase
 
-The source is `CornellBox.zip` from [Morgan McGuire's Computer Graphics Archive](https://casual-effects.com/g3d/data10/index.html). The archive's Cornell Box set was created by Guedis Cardenas and Morgan McGuire and is distributed under CC BY 3.0. `CornellBox-Original.obj` and its MTL additionally identify that original variant as public domain; Sparkle retains the archive-level attribution in [COPYRIGHT.txt](../COPYRIGHT.txt), tracked beside the GLB so it remains available without the external publisher cache.
+Sparkle opens the existing `CornellBox` level at the publisher's front camera. The GLB preserves the scene geometry, authored transforms and cameras. The scene uses the compact emissive cube inside the slatted shade, the original material PNGs and the Cornell Striped Studio EXR sky. [Publisher and reference renders](https://boksajak.github.io/blog/CornellBox2026) · [CC0 notice](../COPYRIGHT.txt)
 
-**Use in Sparkle:** the retained CC BY 3.0 notice permits educational use, conversion and redistribution with attribution. Keep the authors, title, source link, [license link](https://creativecommons.org/licenses/by/3.0/) and modification description below with distributed source/cooked derivatives. Do not imply endorsement or apply additional restrictions to this asset. Sparkle's root MIT license does not replace this third-party notice.
+The level adds a spherical direct-light proxy at the emissive cube's center for the real-time lighting path. Its radius clears the cube's corners and its intensity is based on the cube's mean projected area and authored emission.
 
-**Attribution:** Cornell Box by Guedis Cardenas and Morgan McGuire, Williams College, 2011; obtained through Morgan McGuire's Computer Graphics Archive. Sparkle converts the original OBJ/MTL to GLB with triangulation, generated flat normals, Phong-to-roughness translation and emissive-strength mapping. The launcher thumbnail has its [own attribution](../../../../Launcher/Thumbnails/README.md).
+The conversion writes glTF 2.0 metadata, externalizes the embedded PNGs for Sparkle's texture cooker and welds byte-identical ceramic vertices while preserving the ordered triangle attributes. It retains emissive strength and dielectric F0 from IOR. The renderer shades the glass block as an opaque dielectric and the metal with isotropic roughness. The publisher's transmission, volume and thin-film effects are unavailable in this Showcase rendering. The source glTF retains those material definitions.
 
-[The Cornell Box command](../../../../AssetConversion/ConvertCornellBox.py) converts the original OBJ/MTL pair to one atomically published, tracked GLB 2.0 artifact. It validates the selected variant's source and material inventories, resolves OBJ indices, triangulates polygons in authored order, generates flat face normals, preserves diffuse colors and Phong roughness intent, and maps the ceiling panel emission through `KHR_materials_emissive_strength`. The other publisher variants stay in the external pack for future explicit levels; this level does not silently substitute them.
+Select **Cornell Box 2026** in Launcher and cook textures and scene assets. The [project texture request](../../../../TextureCookRequests.txt) supplies the EXR and its linear HDR policy to the same texture batch as material textures. Source paths are project-relative and output paths are relative to the cooked texture root.
 
-[OBJ/MTL parsing](../../../../AssetConversion/CornellBoxObj.py) owns the source inventory and material domains; [shared record reading](../../../../AssetConversion/ObjSource.py) streams lines, strips comments and rejects non-finite numeric fields. [Material and scene mapping](../../../../AssetConversion/CornellBoxGltf.py) supplies asset policy to the [GLB encoder](../../../../AssetConversion/Glb.py), which owns primitive layout, stream dimensions, triangle/index bounds and finite float32 encoding. [Publication](../../../../AssetConversion/Publication.py) uses a unique temporary file beside the output, flushes and closes it before atomic replacement, and cleans up its own temporary file on failure. Overlapping conversions cannot share temporary storage; the last successful replacement becomes the output.
-
-**Normal use:** the level uses the tracked, self-contained GLB and does not require the Publisher OBJ archive. Launcher selected-map sync therefore performs no Cornell download. The catalog retains the pinned Cornell archive recipe only for explicit source regeneration; the original server is currently unavailable from this workspace.
-
-Run from the repository root after explicitly acquiring the Cornell Box publisher pack for regeneration:
+To regenerate the GLB and PNGs, download the publisher's glTF and run the converter from the repository root. The converter verifies the input SHA-256 before writing.
 
 ```powershell
+$publisher = 'Projects/Showcase/Assets/Meshes/CornellBox/Publisher'
+New-Item -ItemType Directory -Force $publisher | Out-Null
+curl.exe -fL https://boksajak.github.io/files/cornell_box_2026/Cornell_Box_2026_Slatted_Pendant.gltf -o "$publisher/Cornell_Box_2026_Slatted_Pendant.gltf"
 python -m Projects.Showcase.AssetConversion.ConvertCornellBox
 ```
 
-Expected conversion inventory:
-
-- 8 materials and 8 material primitives;
-- 72 face vertices and 36 triangles;
-- `CornellBox.glb` SHA-256: `a2af112abeaa1b08087009afa3efef2c6b665c59bd7a6efe70d703e8f2349d91`.
-
-The source archive is pinned in `Projects/Showcase/Levels.catalog` by byte count and SHA-256. Re-run the conversion only when that source identity or conversion policy changes, then update the output hashes above and validate the cooked scene before publishing the result.
-
-**Verification:** the tracked GLB was reproduced byte-for-byte and checked for valid container, finite vertices, index bounds and embedded attribution. The OBJ/MTL match a pinned mirror after CRLF normalization; that is not a publisher ZIP receipt. The original archive remains optional regeneration input; cooked rendering, single-emitter semantics and package notices still need their own checks.
+The tracked EXR is the [unmodified publisher download](https://boksajak.github.io/files/cornell_box_2026/Cornell_Striped_Studio_4K.exr). Its SHA-256 is `e73fce9dd5ac7039e97d78671b8cee8dbfce4fcd76e168bfc8a2dc20a0e356b2`.

@@ -71,14 +71,11 @@ Work in the local SparkleEngine checkout. Use existing project checks for the as
 
 Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
-- Finish publishing the pinned ModernSponzaKnight texture cook, then capture both APIs and both GBuffer routes at 0, 0.5 and 1 s. Record resolved controls and clip/history identity for Knight and the captured CesiumMan frames.
-- Record the remaining baseline input, image and cost observations required by CHECKS.md. Keep corrupt output, failed cases and unmatched comparison frames explicitly unqualified. Report the actual camera, frame and history identities with raw signals.
+- Resume ModernSponzaKnight when the pinned texture batch publishes. Capture both APIs and both GBuffer routes at 0, 0.5 and 1 s with the resolved controls, camera, clip, temporal identity and raw signals.
+- Finish the retained Sponza image check and quantitative shadow and energy controls. Complete the image observations under the frozen presentation setting. Keep failed and unmatched comparisons unqualified.
+- Repeat cost runs under the frozen workload after the cook and concurrent build activity settle. Collect memory high-water and use an available displayed-frame timing capture. The existing preflight could only measure CPU owner time, GPU graph span and the host submit/present call.
 
 Record results and limits in ignored stage evidence. Apply CodeStyle to any necessary baseline repair and remove temporary probes at handoff. Keep the recorded decisions and Stage 1 qualification separate.
-
-Acceptance criteria
-- Reference shape. Study Falcor graph compilation in Docs/References.md#integration-precedents and Epic Render Dependency Graph in Docs/References.md#code-style. Trace frame inputs, declared pass resources, execution and outputs through separate owners. Put baseline commands around the existing frame path and record where topology actually invalidates.
-- Low-complexity acceptance. Trace the delivered call path through its real consumer. Confirm intent-named orchestration, one responsibility per function and cohesive capability or lifetime files. Flag mixed-level functions or god files in the owning stage and keep independent qualification moving. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
 
 Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```

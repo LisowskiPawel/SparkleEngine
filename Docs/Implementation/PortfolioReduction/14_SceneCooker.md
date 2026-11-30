@@ -84,6 +84,12 @@ Run focused checks through the changed owners and real retained callers using th
 Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
+### Deferred Knight motion qualification
+
+PR-08 retains the animated Knight requirement. The acquired skin and bind recovery produced skinned meshes with zero clips. The animation-only FBX matched 37 of 67 weighted drivers and the retarget missed the rotation bound by 1.12 degrees. The reconstruction from the geometry references missed the position bound by 1.146 mm. The matched Maya skin clusters use dual-quaternion skinning. The [Knight source and motion evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md) records the inputs and bounds.
+
+Resume with an offline method or source that provides complete deformation-joint tracks and binding for the selected take. Verify input hashes, bind pose, duration, sampled positions and rotations, prop motion, skinning and animated RT geometry on both APIs against the acquired references. Use the existing bounds and the single prepared-scene path. Keep Knight's release eligibility false and retain the current importer, clip and skinning support pending equivalence. Use the [Intel source records](../../References.md#scene-sources) and [Ozz preparation and sampling references](../../References.md#integration-precedents) at the offline and runtime boundaries.
+
 ## Stage 2: Qualify the prepared scene for Shipping and both APIs
 
 Reuse the observed recook, save, rollback, cancellation and reduced-resolution GPU results from the [prepared-scene receipt](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate).
@@ -94,7 +100,7 @@ Remaining qualification:
 - Qualify full-resolution GPU output and equivalent-workload costs with the full native texture cook. The bounded smoke fixture verifies the prepared scene path on both APIs. It used reduced-resolution copies for the scene textures.
 - For GPU retirement stress, delay the existing completion boundary during a scene change and observe resource retirement through final queue settlement on both APIs.
 
-[Knight motion](04_Showcase.md#deferred-knight-motion-qualification), GF-13 and the conditional importer changes have separate qualification.
+[Knight motion](#deferred-knight-motion-qualification), GF-13 and the conditional importer changes have separate qualification.
 
 **Implementation prompt:**
 

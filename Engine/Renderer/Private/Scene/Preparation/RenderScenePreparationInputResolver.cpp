@@ -105,14 +105,7 @@ static void ResolveSky(const RenderScene& scene, const TextureCache& textureCach
 		preparedScene.sky.bEnabled = sky->bEnabled;
 		preparedScene.sky.color = sky->color;
 		preparedScene.sky.brightness = sky->brightness;
-		if (!sky->skyTexture.IsValid())
-		{
-			skyTexture = textureCache.ResolveDefaultSkyTexture();
-		}
-		else
-		{
-			skyTexture = textureCache.GetSceneTexture(sky->skyTexture.texturePath);
-		}
+		skyTexture = textureCache.ResolveTextureReferenceOrSemanticDefault(&sky->skyTexture, DefaultTexture::Sky);
 	}
 	if (skyTexture == nullptr || !*skyTexture)
 	{

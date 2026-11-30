@@ -1,21 +1,23 @@
 [Level]
 Name = CornellBox
-SceneAsset = CornellBox/CornellBox
+SceneAsset = CornellBox/CornellBox2026
 
 [Camera]
-Position = 0.0, 1.0, 3.8
+Position = 0.0, 1.19732785, 4.1950345
 YawRadians = 3.14159265
 PitchRadians = 0.0
 FovYDegrees = 45.0
+NearZ = 0.01
+FarZ = 100.0
 
 [Lighting]
-RectLight0Name = Ceiling Panel
-RectLight0Position = 0.0, 1.96, -0.03
-RectLight0Color = 1.0, 0.705882353, 0.235294118
-RectLight0Visible = true
-RectLight0LuminanceCdPerM2 = 250.0
-RectLight0Direction = 0.0, -1.0, 0.0
-RectLight0Tangent = 1.0, 0.0, 0.0
-RectLight0Width = 0.47
-RectLight0Height = 0.38
-RectLight0CastShadow = true
+PointLight0Name = Pendant Direct Light
+PointLight0Position = 0.0, 2.18, 0.0
+PointLight0Color = 1.0, 0.92, 0.8
+PointLight0LuminousIntensityCandela = 2055.0
+PointLight0Radius = 0.0105
+PointLight0CastShadow = true
+
+[Sky]
+Enabled = true
+Texture = Sky/Cornell_Striped_Studio_4K.stex

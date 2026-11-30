@@ -7,7 +7,7 @@ The workspace starts with **Empty** selected for preparation and as the direct E
 | Scene | What to look at |
 | --- | --- |
 | Empty | Move the camera and check startup and navigation with no imported geometry. |
-| Cornell Box | Hold the starting view and compare the red and green color bleed on the white surfaces under the ceiling emitter. The compact scene is a controlled lighting example. |
+| Cornell Box 2026 | Inspect the wall normal maps, scratched metal, ceramic recess and compact emitter inside the slatted pendant. The glass block uses opaque shading in Sparkle. |
 | Sponza | Walk the classic atrium and compare arch silhouettes and repeating materials. This is the classic publisher scene and requires its own prepared assets. |
 | Bistro: Exterior | Move between the storefronts and down the street to see how much geometry and material detail enters the view. Use a fixed view when comparing cost. |
 | Bistro: Interior Wine | Inspect the table settings and filled glasses under the interior lighting. The assigned materials give a separate workload from the exterior. |
@@ -21,13 +21,13 @@ For the Bistro walkthrough in D3D12 Game, restore the Game window as it opens. T
 
 ## Preparation and notices
 
-Use the prepared outputs supplied with the workspace for the walkthrough. To rebuild them in a source checkout, select the desired scenes in Launcher, run **Sync Levels** for external inputs, and then cook the selected content. The catalog owns the exact source paths, archive identities and pack dependencies. Bistro shares one pack across both levels. Modern Sponza's Base, Curtains and Knight packs feed one cooked scene. Cornell Box uses its tracked GLB and requires the OBJ/MTL pair only for regeneration. LPS Head uses its tracked GLB and the publisher's JPEG, with OBJ needed to regenerate the GLB. [Catalog](Levels.catalog) · [Cornell Box conversion](Assets/Meshes/CornellBox/Conversion/README.md) · [LPS Head conversion](Assets/Meshes/LPSHead/Conversion/README.md)
+Use the prepared outputs supplied with the workspace for the walkthrough. To rebuild them in a source checkout, select the desired scenes in Launcher, run **Sync Levels** for external inputs, and then cook the selected content. The catalog owns the exact source paths, archive identities and pack dependencies. Bistro shares one pack across both levels. Modern Sponza's Base, Curtains and Knight packs feed one cooked scene. Cornell Box 2026 cooks from its tracked GLB, PNG textures and EXR sky. LPS Head uses its tracked GLB and the publisher's JPEG, with OBJ needed to regenerate the GLB. [Catalog](Levels.catalog) · [Cornell Box 2026 conversion](Assets/Meshes/CornellBox/Conversion/README.md) · [LPS Head conversion](Assets/Meshes/LPSHead/Conversion/README.md)
 
 The prepared scene set is selected separately for each distribution. The catalog's release-candidate flag is a product selection input. Include only explicitly reviewed source, cooked and preview files in public exports and carry their applicable notices.
 
 | Content | Notice and export boundary |
 | --- | --- |
-| Cornell Box and LPS Head | Carry the asset notices and conversion credits. [Cornell Box notice](Assets/Meshes/CornellBox/COPYRIGHT.txt) · [LPS Head notice](Assets/Meshes/LPSHead/COPYRIGHT.txt) |
+| Cornell Box 2026 and LPS Head | Carry the asset notices and conversion credits. [Cornell Box 2026 notice](Assets/Meshes/CornellBox/COPYRIGHT.txt) · [LPS Head notice](Assets/Meshes/LPSHead/COPYRIGHT.txt) |
 | Cesium Man and A Beautiful Game | Carry the model notices, including the Cesium mark terms for the supplied character. [Cesium Man notice](Assets/Meshes/CesiumMan/COPYRIGHT.txt) · [A Beautiful Game notice](Assets/Meshes/ABeautifulGame/COPYRIGHT.txt) |
 | Classic Sponza | Keep model bytes, cooked derivatives and thumbnail out of public packages pending the publisher-terms review. [Acquisition and rights](Assets/Meshes/Sponza/README.md) |
 | Bistro | Carry the acquired Bistro license and Amazon Lumberyard credit in any reviewed distribution. [NVIDIA ORCA](https://developer.nvidia.com/orca/amazon-lumberyard-bistro) |
