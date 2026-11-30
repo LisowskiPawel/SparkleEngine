@@ -62,29 +62,13 @@ Launcher scene-view qualification still requires physical fractional/mixed-DPI, 
 
 ## Stage 2: Qualify retained native GPU diagnostics
 
-Decisions: LA-15, AP-07. [Stage 2 qualification status](../../../build/validation/portfolio-reduction/launcher-stage2/CLOSEOUT.md)
+Decisions LA-15 and AP-07. D3D12 and Vulkan qualification remain open. The older reports cover a different build and shader identity. [Stage 2 readiness review](../../../build/validation/portfolio-reduction/launcher-stage2/READINESS-32eab8f7.md)
 
-BuildPackaging Stage 1 is open. The isolated Clang/Ninja DLL configure reaches shader SDK admission. The retained patched Slang SDK lacks the `slangc.exe` required by ShaderCompiler, and the stock Vulkan SDK's Slang compiler DLL fails the diagnostic hash check. Resume with the complete admitted Slang SDK, then publish the selected diagnostic executable, native DLL/PDB receipt, and matching shader export and library. Record the source, SDK, driver and artifact identities for each API. [Build and SDK preflight](../../../build/validation/portfolio-reduction/launcher-stage2/SELECTED-BUILD-PREFLIGHT.md)
+- After [BuildPackaging Stage 1](09_BuildPackaging.md#stage-1-deliver-the-sole-clangninjarider-dll-build-route), publish the selected Clang/Ninja DLL diagnostic executable, native module/PDB receipt and matching shader export, map and library. ShaderCompiler requires `slangc.exe` in the admitted patched SDK. The stock SDK fails the pinned compiler DLL hash. Record both API results under one receipt bound to the selected source, SDK, driver and artifact identities.
+- Record the runnable opt-in fault case and use it in separate D3D12 and Vulkan runs after ordinary marked frames. Include the dumps and shader sidecars opened in Nsight Graphics, attributable scopes, matching shader/source and native symbols, and DRED or supported Vulkan checkpoints.
+- Verify marker reuse across command lists and frames in flight, observed callback and writer completion during device loss and shutdown, and incomplete-collection and write-failure results. Obtain Application/RHI runtime signoff on the selected identities. If the Application sink's `Drain` is split, include publication and settlement regression results.
 
-Separate native graphics qualification requires one revision-bound receipt covering both D3D12 and Vulkan. Required evidence includes:
-
-- Results from the opt-in device-loss case defined in the qualification record, with ordinary marked frames before device loss. The receipt includes Nsight Graphics observations of the dump and shader sidecars, attributable scopes, matching shader and native symbols, and DRED or supported Vulkan checkpoints.
-- Marker reuse across command lists and frames in flight, plus observed callback and file-writing completion bounds during device loss and shutdown. Include the incomplete-collection and write-failure results and Application/RHI runtime signoff.
-- Regression evidence for any split of the Application sink's `Drain`, which currently combines payload draining and terminal publication. Launcher owns admission and debugger launch, Application owns publication, and RHI owns native callback lifetime.
-
-**Implementation prompt:**
-
-```text
-Review Launcher Stage 2 readiness in Docs/Implementation/PortfolioReduction/03_Launcher.md. Check the current SDK and build artifacts and trace Launcher admission, Application publication and RHI callback ownership in source. Review existing D3D12 and Vulkan qualification reports for matching build and shader identities. Record any missing input or result. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
-
-Acceptance criteria
-- Reference shape. Study the Nsight Aftermath sample trackers in Docs/References.md#tools-and-apis. Trace explicit launch, native collection and the dump and shader sidecar through their existing owners to Nsight Graphics.
-- Low-complexity acceptance. Keep Launcher admission, Application publication and RHI callback lifetime as separate responsibilities. Use intent-named operations and cohesive files. Apply Docs/CodeStyle.md#templates to any code changes.
-
-Once both API qualifications pass, delete the entire stage including this prompt, remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet checks.
-```
+After both API qualifications pass, remove this stage, its queue and closure entries, and any links to the retired stage. Keep the remaining stage numbers.
 
 ## Stage 3: Replace build/status bookkeeping with a small execution flow
 

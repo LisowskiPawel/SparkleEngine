@@ -43,7 +43,7 @@ Resume when an offline method or source provides complete deformation-joint trac
 
 Decisions: PR-01, PR-02, PR-03, PR-04, PR-05, PR-11, PR-12, PR-15, PR-16.
 
-The remaining check is native prepared-scene launch coverage. The [Stage 3 receipt](../../../build/validation/portfolio-reduction/showcase-stage-3/REPORT.md) records the current matrix, source parity, catalog cut and acquisition and notice checks. Re-run the cases identified there through Editor or Game on the affected API with the same prepared scene, a documented viewport and the repaired renderer or qualifying candidate. Record scene commit and completed readback. The renderer owns the device-loss investigation, and Shipping package rights and full-resolution qualification remain with their current owners.
+Verify Bistro Exterior and Bistro Interior Wine in D3D12 Game. The [Stage 3 receipt](../../../build/validation/portfolio-reduction/showcase-stage-3/REPORT.md#prepared-runtime-matrix) records 38 of 40 combinations passing and the two Bistro Game cases that timed out on a fresh process after the sweep hit device removal. Resume with a renderer candidate that can run both scenes at a documented viewport. Record scene commit and completed readback. The renderer plan owns the device-loss investigation. Shipping package rights and full-resolution qualification have their own owners.
 
 Delete this section and its queue entry when the remaining launch checks pass.
 

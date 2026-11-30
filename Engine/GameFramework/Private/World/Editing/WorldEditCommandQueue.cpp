@@ -76,7 +76,7 @@ bool WorldEditCommandQueue::IsTargetAvailable(const WorldEditPayload& payload, c
 		}
 		else if constexpr (std::is_same_v<T, SetMaterialVariantCommand>)
 		{
-			return command.Value < variants.GetCount();
+			return variants.CanSelect(command.Value);
 		}
 		else
 		{
@@ -125,12 +125,7 @@ void WorldEditCommandQueue::ApplyPayload(WorldEditPayload& payload, ECS::GameWor
 		}
 		else if constexpr (std::is_same_v<T, SetMaterialVariantCommand>)
 		{
-			const auto writeMaterial = [&state](EntityId entity, MaterialHandle material)
-			{
-				return state.WriteMeshMaterial(entity, material);
-			};
-
-			(void) variants.Apply(command.Value, writeMaterial);
+			variants.Select(command.Value, state);
 		}
 	};
 

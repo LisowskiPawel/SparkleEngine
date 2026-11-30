@@ -24,7 +24,6 @@ private:
 	void EndDockWindow();
 	void DrawDockHeader(bool bDisableInteraction);
 	void UpdateDockInteraction(float availableHeight, bool bDisableInteraction);
-	void Clear() noexcept;
 	static int HandleInputHistory(ImGuiInputTextCallbackData* data);
 	static void ReplaceInputText(ImGuiInputTextCallbackData& data, const std::string& text);
 

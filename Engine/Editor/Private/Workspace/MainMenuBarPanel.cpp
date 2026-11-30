@@ -225,7 +225,8 @@ void MainMenuBarPanel::BuildHelpWindow() noexcept
 
 void MainMenuBarPanel::BuildLevelStatus() noexcept
 {
-	const bool bFailed = m_levelSession && !m_levelSession->GetLastLoadDiagnostic().empty();
+	const std::string_view diagnostic = m_levelSession ? m_levelSession->GetLastLoadDiagnostic() : std::string_view{};
+	const bool bFailed = !diagnostic.empty();
 	const bool bFocusFailure = bFailed && !m_bLevelFailureVisible;
 	m_bLevelFailureVisible = bFailed;
 	if (m_levelSession && (m_levelSession->IsLevelChangeInProgress() || bFailed))
@@ -252,11 +253,13 @@ void MainMenuBarPanel::BuildLevelStatus() noexcept
 			ImGui::PushTextWrapPos(0.0f);
 			if (m_levelSession->IsLevelChangeInProgress())
 			{
-				ImGui::TextUnformatted("Loading selected level. The previous level remains active until loading succeeds.");
+				ImGui::TextUnformatted("Loading level...");
 			}
-			const std::string diagnostic(m_levelSession->GetLastLoadDiagnostic());
-			ImGui::TextWrapped("%s", diagnostic.c_str());
-			ImGui::TextUnformatted("Use File > Open Level to retry or select another level. Sync/cook missing content through Sparkle Launcher.");
+			if (bFailed)
+			{
+				ImGui::TextUnformatted(diagnostic.data(), diagnostic.data() + diagnostic.size());
+				ImGui::TextUnformatted("Retry from File > Open Level. Sync or cook missing content in Launcher.");
+			}
 			if (ImGui::Button("Quit Editor") && m_window)
 			{
 				m_window->RequestClose();

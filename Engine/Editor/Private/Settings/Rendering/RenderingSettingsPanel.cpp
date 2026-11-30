@@ -45,9 +45,6 @@ void RenderingSettingsPanel::BuildUI(bool bDisableInteraction, const char* filte
 	}
 
 	ImGui::TextUnformatted("Engine - Rendering");
-	ImGui::PushStyleColor(ImGuiCol_Text, SparkleUiPalette::TextMuted());
-	ImGui::TextUnformatted("Rendering settings.");
-	ImGui::PopStyleColor();
 	ImGui::Dummy(ImVec2(0.0f, 2.0f));
 
 	if (HasPendingRestart())

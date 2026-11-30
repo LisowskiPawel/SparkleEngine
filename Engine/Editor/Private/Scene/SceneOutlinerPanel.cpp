@@ -56,55 +56,34 @@ void SceneOutlinerPanel::BuildToolbar() noexcept
 	ImGui::PopStyleVar();
 }
 
-void SceneOutlinerPanel::BuildFooter(std::size_t displayedCount) noexcept
-{
-	const EditorSceneModel& model = m_scene.GetModel();
-	const std::size_t totalCount = 1u + model.GetCameras().size() + model.GetLights().size() + model.GetMeshes().size();
-	const bool bHasValidSelection = model.Contains(m_scene.GetSelection());
-	ImGui::Separator();
-	ImGui::TextDisabled("%zu actors%s", displayedCount, bHasValidSelection ? " (1 selected)" : "");
-	if (displayedCount != totalCount)
-	{
-		ImGui::SameLine();
-		ImGui::TextDisabled("of %zu", totalCount);
-	}
-}
-
 template <typename T>
-std::size_t SceneOutlinerPanel::DrawEntrySection(SceneOutlinerFilter filter, const char* id, const char* label, const char* emptyText, std::span<const T> entries, bool bDraw) noexcept
+void SceneOutlinerPanel::DrawEntrySection(SceneOutlinerFilter filter, const char* id, const char* label, const char* emptyText, std::span<const T> entries) noexcept
 {
 	if (m_activeFilter != SceneOutlinerFilter::All && m_activeFilter != filter)
 	{
-		return 0;
+		return;
 	}
 
-	const bool bOpen = bDraw && DrawSectionRow(id, label, entries.size());
-	if (bOpen && entries.empty())
+	if (!DrawSectionRow(id, label, entries.size()))
+	{
+		return;
+	}
+
+	if (entries.empty())
 	{
 		ImGui::TableNextRow();
 		ImGui::TableSetColumnIndex(1);
 		ImGui::TextDisabled("%s", emptyText);
 	}
 
-	if (!bOpen && m_filterText.empty())
-	{
-		return entries.size();
-	}
-
-	std::size_t count = 0;
 	for (std::size_t index = 0; index < entries.size(); ++index)
 	{
 		const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(entries[index], index);
 		if (MatchesFilter(entry))
 		{
-			++count;
-			if (bOpen)
-			{
-				DrawSelectionEntry(entry);
-			}
+			DrawSelectionEntry(entry);
 		}
 	}
-	return count;
 }
 
 bool SceneOutlinerPanel::MatchesFilter(const SceneObjectPresentation::Entry& entry) const noexcept
@@ -228,7 +207,7 @@ void SceneOutlinerPanel::BeginWindow() noexcept
 	m_widthPixels = ImGui::GetWindowWidth();
 }
 
-std::size_t SceneOutlinerPanel::BuildSceneTable() noexcept
+void SceneOutlinerPanel::BuildSceneTable() noexcept
 {
 	const EditorSceneModel& model = m_scene.GetModel();
 	ImGui::Spacing();
@@ -236,26 +215,20 @@ std::size_t SceneOutlinerPanel::BuildSceneTable() noexcept
 	ImGui::Spacing();
 	ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(4.0f, 2.0f));
 	constexpr ImGuiTableFlags tableFlags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY | ImGuiTableFlags_NoPadOuterX;
-	const bool bTableOpen = ImGui::BeginTable("##OutlinerTable", 3, tableFlags, ImVec2(0.0f, -28.0f));
-
-	if (bTableOpen)
+	if (ImGui::BeginTable("##OutlinerTable", 3, tableFlags, ImGui::GetContentRegionAvail()))
 	{
 		ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 20.0f);
 		ImGui::TableSetupColumn("Item Label", ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 88.0f);
 		ImGui::TableHeadersRow();
-	}
 
-	std::size_t count = DrawEntrySection(SceneOutlinerFilter::Cameras, "Camera", "Camera", "No cameras in scene", model.GetCameras(), bTableOpen);
-	count += DrawEntrySection(SceneOutlinerFilter::All, "Sky", "Sky", "", std::span(&model.GetSkyEnvironment(), 1), bTableOpen);
-	count += DrawEntrySection(SceneOutlinerFilter::Lights, "Lights", "Lights", "No lights in scene", model.GetLights(), bTableOpen);
-	count += DrawEntrySection(SceneOutlinerFilter::Meshes, "Meshes", "Meshes", "No meshes in scene", model.GetMeshes(), bTableOpen);
-	if (bTableOpen)
-	{
+		DrawEntrySection(SceneOutlinerFilter::Cameras, "Camera", "Camera", "No cameras", model.GetCameras());
+		DrawEntrySection(SceneOutlinerFilter::All, "Sky", "Sky", "", std::span(&model.GetSkyEnvironment(), 1));
+		DrawEntrySection(SceneOutlinerFilter::Lights, "Lights", "Lights", "No lights", model.GetLights());
+		DrawEntrySection(SceneOutlinerFilter::Meshes, "Meshes", "Meshes", "No meshes", model.GetMeshes());
 		ImGui::EndTable();
 	}
 	ImGui::PopStyleVar();
-	return count;
 }
 
 void SceneOutlinerPanel::BuildUI(bool bDisableInteraction)
@@ -272,8 +245,7 @@ void SceneOutlinerPanel::BuildUI(bool bDisableInteraction)
 
 	ImGui::BeginDisabled(bDisableInteraction);
 	BuildToolbar();
-	const std::size_t displayedCount = BuildSceneTable();
-	BuildFooter(displayedCount);
+	BuildSceneTable();
 	ImGui::EndDisabled();
 
 	ImGui::End();

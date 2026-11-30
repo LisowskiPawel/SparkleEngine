@@ -13,25 +13,13 @@ namespace SceneMaterialVariantInspector
 	void Build(const WorldMaterialVariantView& variants, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
 	{
 		const std::size_t variantCount = variants.Names.size();
-		if (variantCount == 0)
-		{
-			EditorWidgets::DrawDetailsEmptyState();
-			return;
-		}
-
 		if (!EditorWidgets::DrawDetailsCategory("Material Variants"))
 		{
 			return;
 		}
 
 		const MaterialVariantIndex activeVariantIndex = variants.Active;
-		const char* preview = "Select Variant";
-		std::string activeVariantName;
-		if (activeVariantIndex < variantCount)
-		{
-			activeVariantName = variants.Names[activeVariantIndex];
-			preview = activeVariantName.c_str();
-		}
+		const char* preview = activeVariantIndex < variantCount ? variants.Names[activeVariantIndex].c_str() : "Select Variant";
 
 		ImGui::SetNextItemWidth(-1.0f);
 		if (ImGui::BeginCombo("##SceneMaterialVariant", preview))
@@ -40,17 +28,10 @@ namespace SceneMaterialVariantInspector
 			{
 				const std::string& variantName = variants.Names[variantIndex];
 				const bool bSelected = variantIndex == activeVariantIndex;
-				if (ImGui::Selectable(variantName.c_str(), bSelected))
+				if (ImGui::Selectable(variantName.c_str(), bSelected) && !bSelected)
 				{
 					const MaterialVariantIndex selected = static_cast<MaterialVariantIndex>(variantIndex);
-					if (activeVariantIndex != kInvalidMaterialVariantIndex)
-					{
-						(void) transactionHistory.Execute(SetMaterialVariantCommand{selected}, SetMaterialVariantCommand{activeVariantIndex}, generation);
-					}
-					else
-					{
-						(void) transactionHistory.Execute(SetMaterialVariantCommand{selected}, SetMaterialVariantCommand{selected}, generation);
-					}
+					(void) transactionHistory.Execute(SetMaterialVariantCommand{selected}, SetMaterialVariantCommand{activeVariantIndex}, generation);
 				}
 
 				if (bSelected)

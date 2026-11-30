@@ -98,7 +98,7 @@ static void AppendMaterialVariants(
 			const auto& mesh = sceneAssetPayload.meshes[index];
 			if (mesh.Kind == mapping.meshKind && mesh.MeshAssetIndex == mapping.meshAssetIndex)
 			{
-				bindings.push_back({.Variant = mapping.variantIndex, .Entity = meshEntities[index], .Material = material});
+				bindings.push_back({.Variant = mapping.variantIndex, .Entity = meshEntities[index], .Material = material, .BaseMaterial = mesh.Material});
 			}
 		}
 	}

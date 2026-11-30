@@ -25,11 +25,6 @@ void EditorConsolePanel::RequestFocus() noexcept
 	m_bFocusInput = true;
 }
 
-void EditorConsolePanel::Clear() noexcept
-{
-	m_session.ClearOutput();
-}
-
 void EditorConsolePanel::BuildContent(bool bDisableInteraction)
 {
 	DrawToolbar(bDisableInteraction);
@@ -47,11 +42,6 @@ void EditorConsolePanel::ReplaceInputText(ImGuiInputTextCallbackData& data, cons
 
 int EditorConsolePanel::HandleInputHistory(ImGuiInputTextCallbackData* callbackData)
 {
-	if (callbackData == nullptr || callbackData->UserData == nullptr)
-	{
-		return 0;
-	}
-
 	ImGuiInputTextCallbackData& data = *callbackData;
 	ConsoleSession& session = static_cast<EditorConsolePanel*>(data.UserData)->m_session;
 	std::optional<std::string> replacement;
@@ -83,13 +73,12 @@ void EditorConsolePanel::SubmitInput()
 void EditorConsolePanel::DrawToolbar(bool bDisableInteraction)
 {
 	ImGui::BeginDisabled(bDisableInteraction);
-	if (ImGui::BeginTable("##EditorConsoleToolbar", 5, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX))
+	if (ImGui::BeginTable("##EditorConsoleToolbar", 4, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX))
 	{
 		ImGui::TableSetupColumn("help", ImGuiTableColumnFlags_WidthFixed, 66.0f);
 		ImGui::TableSetupColumn("clear", ImGuiTableColumnFlags_WidthFixed, 66.0f);
 		ImGui::TableSetupColumn("copy", ImGuiTableColumnFlags_WidthFixed, 66.0f);
 		ImGui::TableSetupColumn("filter", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("count", ImGuiTableColumnFlags_WidthFixed, 96.0f);
 		ImGui::TableNextRow();
 
 		ImGui::TableSetColumnIndex(0);
@@ -103,7 +92,7 @@ void EditorConsolePanel::DrawToolbar(bool bDisableInteraction)
 		const std::string clearLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Clear, "Clear");
 		if (ImGui::Button(clearLabel.c_str(), ImVec2(-1.0f, 0.0f)))
 		{
-			Clear();
+			m_session.ClearOutput();
 		}
 
 		ImGui::TableSetColumnIndex(2);
@@ -118,9 +107,6 @@ void EditorConsolePanel::DrawToolbar(bool bDisableInteraction)
 		ImGui::SetNextItemWidth(-1.0f);
 		ImGui::InputTextWithHint("##EditorConsoleFilter", "Filter output", m_filterBuffer.data(), m_filterBuffer.size());
 
-		ImGui::TableSetColumnIndex(4);
-		const std::size_t consoleRecordCount = m_session.GetOutputRecords().size();
-		ImGui::TextDisabled("%zu records", consoleRecordCount);
 		ImGui::EndTable();
 	}
 	ImGui::EndDisabled();
