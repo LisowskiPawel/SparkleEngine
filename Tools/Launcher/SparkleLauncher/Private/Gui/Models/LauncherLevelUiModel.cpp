@@ -8,7 +8,6 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "ProjectLevelCatalog.h"
 
-#include <QtCore/QStringList>
 #include <QtCore/QFileInfo>
 #include <QtCore/QDateTime>
 #include <QtGui/QPainter>
@@ -58,30 +57,13 @@ namespace SparkleLauncher
 
 	static QString BuildLevelDetail(const ProjectLevelCatalog& catalog, const ProjectLevelCatalogEntry& level, const ProjectAssetPack* pack)
 	{
-		QStringList traits{level.bReleaseSupported ? QStringLiteral("Release map") : QStringLiteral("Development map")};
-		if (level.variantKind == "SceneVariant")
+		QString detail = level.bReleaseSupported ? QStringLiteral("Release candidate") : QStringLiteral("Development map");
+		const std::uintmax_t archiveBytes = ArchiveChainBytes(catalog, pack);
+		if (archiveBytes > 0)
 		{
-			traits.push_back("variant");
+			detail += QStringLiteral("  ·  ") + FormatArchiveSize(archiveBytes) + QStringLiteral(" download");
 		}
-		else if (level.variantKind == "AddOn")
-		{
-			traits.push_back("add-on");
-		}
-		else if (level.variantKind == "Base")
-		{
-			traits.push_back("base map");
-		}
-
-		if (pack != nullptr)
-		{
-			const std::uintmax_t archiveBytes = ArchiveChainBytes(catalog, pack);
-			if (archiveBytes > 0)
-			{
-				traits.push_back(FormatArchiveSize(archiveBytes) + " download");
-			}
-		}
-
-		return traits.empty() ? QStringLiteral("Workspace map") : traits.join("  ·  ");
+		return detail;
 	}
 
 	static QString ResolveLevelStatus(const LauncherLevelUiEntry& level)

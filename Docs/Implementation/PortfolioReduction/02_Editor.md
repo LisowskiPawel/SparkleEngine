@@ -98,7 +98,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 
 Decisions: ED-22, ED-23, ED-24.
 
-The [Stage 3 evidence](../../../build/validation/portfolio-editor-stage3-20261128/REPORT.md) records the current save baseline, recook identity checks, and source-only save admission. Resume durable overrides with [SceneCooker Stage 2](14_SceneCooker.md#stage-2-deliver-one-prepared-knight-scene-and-remove-runtime-multi-asset-composition) and [GameFramework Stage 3](05_GameFramework.md#stage-3-simplify-level-description-and-immutable-view-publication). Re-run the [transform, visibility and material-variant example](../../../build/validation/portfolio-editor-stage0-20261128/example.json) with the prepared identity through the real importer, cook, Editor edit and reload flow.
+The writable-source save gate and prepared-scene identity are in use. Finish the durable overrides with [GameFramework Stage 3](05_GameFramework.md#stage-3-simplify-level-description-and-immutable-view-publication). Re-run the [transform, visibility and material-variant example](../../../build/validation/portfolio-editor-stage0-20261128/example.json) through the importer, cook, Editor edit and reload path. [Save gate receipt](../../../build/validation/portfolio-editor-stage3-save-slim-20261128/REPORT.md) | [Prepared-scene Editor receipt](../../../build/validation/portfolio-editor-scene-asset-20261130/REPORT.md)
 
 **Implementation prompt:**
 

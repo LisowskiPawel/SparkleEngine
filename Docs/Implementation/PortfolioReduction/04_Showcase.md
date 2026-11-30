@@ -2,9 +2,9 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: Stages 2?3 remain. The [shared stage protocol](README.md#stage-protocol) applies.
+Status: Stage 3 and Knight motion qualification remain. The [shared stage protocol](README.md#stage-protocol) applies.
 
-**Execution order: 04 of 21.** Run Stage 2 within SceneCooker Stage 2 and Stage 3 in Wave 5. Follow the [stage queue](README.md#suggested-execution-order).
+**Execution order: 04 of 21.** Run Stage 3 in Wave 5. [SceneCooker Stage 2](14_SceneCooker.md#stage-2-qualify-the-prepared-scene-for-shipping-and-both-apis) owns the shared prepared-scene qualification. Follow the [stage queue](README.md#suggested-execution-order).
 
 ## Outcome and ownership
 
@@ -29,15 +29,7 @@ Apply the [shared before/after design gate](README.md#reshape-the-surviving-desi
 
 ## Footprint and reduction obligation
 
-Containing module baseline: **15 files / 762 physical code/script lines**. No assigned whole-file or shared-span source retirement remains. Budget the fixed preparation and all changed callers in the SceneCooker stage 2 vertical change; count moved/replacement code and report asset bytes separately from native code savings.
-
-## Stage 2: Reproduce one prepared Knight product and explicit scene paths
-
-The structural migration is implemented. Base, Curtains and the acquired Knight geometry cook into one product. The controlled cook preserves the constituent records and identities and emits nine manifests for ten selected levels. Knight and the CesiumMan control ran through the prepared scene path in Editor and Game on both APIs. The scoped results and shared open qualification are recorded in the [Stage 2 evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate) and the [SceneCooker plan](14_SceneCooker.md#stage-2-deliver-one-prepared-knight-scene-and-remove-runtime-multi-asset-composition).
-
-PR-08 Knight motion remains a separate content qualification below. Knight's release eligibility stays false.
-
-**Reference and shape acceptance.** Study [Intel Sponza and the scene source records](../../References.md#scene-sources) and [Donut dependency composition and NVRHI build](../../References.md#integration-precedents). Trace explicit Base, Curtains and Knight source inputs to the one prepared product. Source declarations own selection, cooker operations own merging, and runtime levels name only the prepared scene. Verify the boundary through the linked SceneCooker stage if the candidate changes. Delete this stage section when the linked qualification closes its remaining required checks.
+Containing module baseline: **15 files / 762 physical code/script lines**. No assigned whole-file or shared-span source retirement remains. Count asset bytes separately from native code savings.
 
 ## Deferred Knight motion qualification
 

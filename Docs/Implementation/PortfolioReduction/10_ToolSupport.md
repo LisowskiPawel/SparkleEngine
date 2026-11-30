@@ -2,9 +2,11 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: planned, source inspected on 25 November 2026 at `039d7b802` with the current documentation working tree. No stage is delivered by writing this plan. The [shared stage protocol](README.md#stage-protocol) applies without duplication here; remove each verified stage in the delivery change.
+Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 10 of 21 (first focused visit).** Start: Stages 0-1 in Wave 4. Resume / dependency: Stage 2 at the end of Wave 5 after the fixed Knight recipe and source users settle. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 10 of 21 (first focused visit).** Start: Stage 1 in Wave 4. Resume / dependency: Stage 2 at the end of Wave 5 after the fixed Knight recipe and source users settle. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+
+[Design and baseline record](../../../build/validation/portfolio-reduction/toolsupport-stage0/design.md)
 
 ## Outcome and ownership
 
@@ -48,42 +50,6 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | TS-02; stage 1 | General project discovery/selection. Retire ToolSupport catalog/project enumerators, Core/product root fallback, Launcher selectors, cooker ALL paths, CMake Projects.cmake project discovery and package project matrices together. | Only Showcase is a user project; internal Engine/shared shader scopes, standalone Launcher and real root overrides remain. |
 | TS-03; stage 2 | Scene-family/variant presentation framework. Remove Family/VariantKind parsing/fields/enums, derived row grouping, selection models/delegates and unused GUI/CLI formatting while flattening retained scene entries. | Actual pack dependency/acquisition edges needed for Knight preparation and retained content readiness, not a duplicated browser model. |
 | TS-04; stage 2 | Unused catalog admission/capability policy. Review validator/reader fields, unsupported/download/game capability branches and duplicated reasons against retained packs; remove field producers and consumers together only when none remains. | Manual-source/acquisition/integrity/required-input errors and necessary pack parent relationships; entry removal alone is not proof of dead policy. |
-
-## Stage 0: freeze the actual responsibility and smaller target
-
-Trace ProjectLevelCatalog reader/validator, Core root helpers, Launcher project and content resolution, cook planning and CMake project discovery. Separate family/variant presentation from the Base/Curtains/Knight dependency edges in the ten-map catalog.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Tools/Support/ToolSupport/Public/ProjectLevelCatalog.h](../../../Tools/Support/ToolSupport/Public/ProjectLevelCatalog.h)
-- [Tools/Support/ToolSupport/Private/Projects/ProjectLevelCatalog.cpp](../../../Tools/Support/ToolSupport/Private/Projects/ProjectLevelCatalog.cpp)
-- [Tools/Support/ToolSupport/Private/Projects/ProjectLevelCatalogValidator.cpp](../../../Tools/Support/ToolSupport/Private/Projects/ProjectLevelCatalogValidator.cpp)
-- [Tools/Support/ToolSupport/Private/SourceAssetPaths.cpp](../../../Tools/Support/ToolSupport/Private/SourceAssetPaths.cpp)
-
-**Implementation prompt:**
-
-```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/10_ToolSupport.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization in Docs/References.md#code-style and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. Sketch explicit workspace/product inputs, narrow support APIs and consuming tools. Keep existing progress and child-process protocols with their actual roles and catalog policy outside the shared utilities.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical ToolSupport paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
 
 ## Stage 1: Retire general multi-project discovery as one cross-module system
 

@@ -4,7 +4,9 @@
 
 Status: Stage 2 implementation is delivered and scoped native checks passed. Remaining qualification is listed under Stage 2. The [shared stage protocol](README.md#stage-protocol) applies.
 
-**Execution order: 14 of 21 (first focused visit).** Start: Stages 0-2 in Wave 5, following SourceImporters stage 2. Resume / dependency: Stage 3 in Wave 5 after SourceImporters stage 3 and MeshCooker/MaterialCooker. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 14 of 21 (first focused visit).** In Wave 5, run Stage 1 after SourceImporters stage 2 and continue Stage 2 qualification as its inputs become available. Resume / dependency: Stage 3 in Wave 5 after SourceImporters stage 3 and MeshCooker/MaterialCooker. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+
+[Design and baseline record](../../../build/validation/portfolio-scenecooker-stage0-20261128/README.md)
 
 ## Outcome and ownership
 
@@ -47,43 +49,7 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | --- | --- | --- |
 | GF-13; stage 1 | Runtime Ozz offline construction. Move needed preparation to SceneCooker; remove GameFramework runtime builder code, includes/adapters and ozz_animation_offline link in Engine/GameFramework/CMakeLists.txt. Trace runtime deployment/source-package attribution after linkage changes. | Ozz offline target stays for cooking; ozz runtime/base, parallel animation evaluation, skeleton/clip identity and correct Knight/Cesium motion remain. |
 | SC-03; stage 1 | Over-general/duplicated cook curve resampling. Remove unused curve evaluation/baking adapters and intermediate records after IM-08/09 and cook-time Ozz preparation establish one path. Check skeleton/clip writer/readers and previous runtime builder links. | Minimal required TRS/quaternion sampling and correct bind pose/timing; Ozz prep remains in cooker and parallel evaluation remains. |
-| GF-14; stage 2 | General runtime multi-asset scene composition. Retire plural level asset list/parser/writer fields, loader aggregation/fan-out, runtime add-on/composite identity and extra scene-store paths only after fixed offline Knight preparation migrates all producers/consumers. | Base/Curtains/Knight source assembly, one prepared product, parallel reads/decode, all rebased camera/light/material/joint references and saved object identity. |
-
-## Stage 0: freeze the actual responsibility and smaller target
-
-Read CookedSceneBuild, instance/metadata writers and animation bake/resample flow, plus GameFramework runtime Ozz construction. Before flattening Knight, list every rebased mesh/material/node/camera/light/skeleton/clip index, texture reference and coordinate/unit transform. Record the current separate base/Curtains/Knight products and their loaded result.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Tools/Cooking/SceneCooker/Public/CookedSceneBuild.h](../../../Tools/Cooking/SceneCooker/Public/CookedSceneBuild.h)
-- [Tools/Cooking/SceneCooker/Private/Instances/CookedSceneInstanceBuilder.cpp](../../../Tools/Cooking/SceneCooker/Private/Instances/CookedSceneInstanceBuilder.cpp)
-- [Tools/Cooking/SceneCooker/Private/Metadata/CookedSceneMetadataBuilder.cpp](../../../Tools/Cooking/SceneCooker/Private/Metadata/CookedSceneMetadataBuilder.cpp)
-- [Engine/GameFramework/Private/World](../../../Engine/GameFramework/Private/World)
-
-**Implementation prompt:**
-
-```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/14_SceneCooker.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study Ozz offline builder and runtime sampling job in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. Sketch offline build and runtime sampling as separate owners, with scene admission, checked rebasing and publication behind a focused cook contract.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical SceneCooker paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
+| GF-14; stage 2 | Qualify the accepted prepared scene with the final Shipping package, full-resolution workload and delayed GPU retirement. | One prepared product, preserved source-qualified identity and bounded parallel reads and decode. |
 
 ## Stage 1: Move Ozz preparation into cooking and narrow resampling
 
@@ -118,9 +84,9 @@ Run focused checks through the changed owners and real retained callers using th
 Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
-## Stage 2: Deliver one prepared Knight scene and remove runtime multi-asset composition
+## Stage 2: Qualify the prepared scene for Shipping and both APIs
 
-GF-14 implementation is delivered across Showcase, AssetCooker, GameFramework, Editor, Launcher and package admission. A level's `SceneAsset` resolves to one prepared manifest. The source namespace in mesh and clip records preserves saved object keys. Independent resource ranges use the existing I/O and CPU schedulers and join before world commit. The [Stage 2 evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate) records control parity, native recooks, invalid input, rollback, cancellation and worker settlement, Editor save, both API smoke runs and the scoped load comparison.
+Reuse the observed recook, save, rollback, cancellation and reduced-resolution GPU results from the [prepared-scene receipt](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate).
 
 Remaining qualification:
 

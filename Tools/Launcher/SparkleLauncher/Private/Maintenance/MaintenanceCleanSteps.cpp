@@ -45,10 +45,10 @@ namespace SparkleLauncher
 
 	std::vector<CleanScope> ResolveRequestedCleanScopes(const MaintenanceOperationRequest& request)
 	{
-		std::vector<CleanScope> scopes = request.RequestedCleanScopes;
+		const auto& scopes = request.RequestedCleanScopes;
 		if (scopes.empty())
 		{
-			scopes.push_back(request.RequestedCleanScope);
+			return {request.RequestedCleanScope};
 		}
 
 		std::vector<CleanScope> uniqueScopes;
@@ -125,7 +125,7 @@ namespace SparkleLauncher
 		}
 	}
 
-	std::vector<MaintenanceCleanStep> BuildMaintenanceCleanSteps(const MaintenanceOperationPlan& plan)
+	std::vector<MaintenanceCleanStep> BuildMaintenanceCleanSteps(const MaintenanceOperationPlan& plan, std::span<const CleanScope> scopes)
 	{
 		std::vector<MaintenanceCleanStep> steps;
 		if (plan.Request.bCleanLevelContent || !plan.Request.RequestedCleanTargets.empty())
@@ -140,7 +140,7 @@ namespace SparkleLauncher
 		const Filesystem::ProductUserStatePaths productUserState = Filesystem::ResolveDevelopmentProductUserStatePaths(plan.Request.WorkspaceRoot, plan.Request.ContentId);
 		const SparkleTools::ToolOutputPaths outputs = SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot);
 		const LauncherStatePaths launcherState = ResolveLauncherStatePaths(plan.Request.WorkspaceRoot);
-		for (const CleanScope scope : ResolveRequestedCleanScopes(plan.Request))
+		for (const CleanScope scope : scopes)
 		{
 			AddCleanStepsForScope(steps, plan, scope, productUserState, outputs, launcherState);
 		}

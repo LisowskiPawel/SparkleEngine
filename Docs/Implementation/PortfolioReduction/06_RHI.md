@@ -50,38 +50,22 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 Neutral APIs use `RenderPipeline`, `GraphicsPipelineDesc/ComputePipelineDesc`, `Create*Pipeline`, `SetPipeline`, `renderTarget(s)` and `depthStencil`; PSO/RTV/DSV stay native. Use `GpuMesh/GpuMeshCache` and `commandContext`, not `GPU*/cmd`. `WorkspaceRoot` includes extracted products; `RepositoryRoot` refers to source/provenance.
 
-## Stage 0: freeze the actual responsibility and smaller target
+## Stage 0: Freeze standard acceleration-structure controls
 
-Trace every Ptlas descriptor/service/packer/provider through Renderer strategy, Editor settings and shader/build capabilities. Prove whether D3D12NvapiRayTracingProvider and acquired headers have any non-PTLAS consumer. List shared TLAS/BLAS descriptor/update helpers and native marker/context owners that must survive. Capture standard AS counts and skinned refit behavior.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Engine/RHI/Public/RayTracing/RhiPtlasService.h](../../../Engine/RHI/Public/RayTracing/RhiPtlasService.h)
-- [Engine/RHI/Private/D3D12/RayTracing/D3D12NvapiRayTracingProvider.cpp](../../../Engine/RHI/Private/D3D12/RayTracing/D3D12NvapiRayTracingProvider.cpp)
-- [Engine/Renderer/Private/RayTracing/Acceleration](../../../Engine/Renderer/Private/RayTracing/Acceleration)
-- [Engine/Editor/Private/Settings/Rendering/RenderingPtlasSettingsSection.cpp](../../../Engine/Editor/Private/Settings/Rendering/RenderingPtlasSettingsSection.cpp)
+Reuse the [design and checks record](../../../build/validation/portfolio-rhi-stage0-20261128/README.md).
 
 **Implementation prompt:**
 
 ```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/06_RHI.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+Finish Stage 0 of Docs/Implementation/PortfolioReduction/06_RHI.md. Use the existing design record and the shared stage protocol.
+
+Capture scene-specific standard BLAS and TLAS counts and skinned refit behavior on the current D3D12 and Vulkan paths. Record scene, revision and build identity for the same workload so Stage 1 can compare equivalent results. Keep native marker and failure channels available.
 
 If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Acceptance criteria
 - Reference shape. Study NVRHI Programming Guide in Docs/References.md#tools-and-apis and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. Sketch backend device, queue/command recording and retirement ownership plus SDK linkage. Identify where native failures and captures emerge while keeping setup and execution at separate abstraction levels.
 - Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical RHI paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
 
 Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```

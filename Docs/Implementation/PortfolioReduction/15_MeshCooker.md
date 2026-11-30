@@ -2,9 +2,11 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: planned, source inspected on 25 November 2026 at `039d7b802` with the current documentation working tree. No stage is delivered by writing this plan. The [shared stage protocol](README.md#stage-protocol) applies without duplication here; remove each verified stage in the delivery change.
+Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 15 of 21 (first focused visit).** Start: Stages 0-1 in Wave 5 after SceneCooker stage 2 and SourceImporters stage 3. Resume / dependency: No independent return visit; participate earlier in complete-system cuts when needed. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 15 of 21 (first focused visit).** Start: Stage 1 in Wave 5 after SourceImporters stage 3. Resume / dependency: No independent return visit; participate earlier in complete-system cuts when needed. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+
+[Design and baseline record](../../../build/validation/portfolio-reduction/meshcooker-stage0-20261128/README.md)
 
 ## Outcome and ownership
 
@@ -34,39 +36,6 @@ Containing module baseline: **7 files / 377 physical code/script lines**. Assign
 ## Retirement participation
 
 No independent system retirement is approved in this owner. Follow the shared last-consumer procedure when a delegated system removes local fields/adapters: delete newly orphaned helpers, exports, source/deployment membership and derived state only after proving there is no retained consumer. Credit the system owner once; retain this module's selected functionality.
-
-## Stage 0: freeze the actual responsibility and smaller target
-
-Trace public writer/build input to SourceImporters, SceneCooker and runtime mesh readers. Separate morph payloads from skeleton joints/weights and from ordinary static vertices. Measure only this owner, keeping generated/binary geometry out of authored code counts.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Tools/Cooking/MeshCooker](../../../Tools/Cooking/MeshCooker)
-
-**Implementation prompt:**
-
-```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/15_MeshCooker.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and Epic module organization in Docs/References.md#code-style. Sketch admitted primitive and skin data flowing to mesh layout and owned output writing. Identify the distinct decode/validation and geometry writing owners and the narrow cooker entry point.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical MeshCooker paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
 
 ## Stage 1: Reconcile retained mesh contract with vertical removals
 

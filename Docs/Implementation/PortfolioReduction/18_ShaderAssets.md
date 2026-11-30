@@ -2,9 +2,11 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: planned, source inspected on 25 November 2026 at `039d7b802` with the current documentation working tree. No stage is delivered by writing this plan. The [shared stage protocol](README.md#stage-protocol) applies without duplication here; remove each verified stage in the delivery change.
+Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 18 of 21 (first focused visit).** Start: Stages 0-1 in Wave 7 after Renderer, ShaderCompiler and RHI. Resume / dependency: Participate in earlier shader ABI cuts; this is the final retained-contract closure. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 18 of 21 (first focused visit).** Start: Stage 1 in Wave 7 after Renderer, ShaderCompiler and RHI. Resume / dependency: Participate in earlier shader ABI cuts; this is the final retained-contract closure. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+
+[Design and baseline record](../../../build/validation/shader-assets-stage0-20261128/REPORT.md)
 
 ## Outcome and ownership
 
@@ -38,41 +40,6 @@ No independent system retirement is approved in this owner. Follow the shared la
 ## Retained shared shader naming contracts
 
 Keep physical units and CPU/shader names explicit: illuminance/intensity/luminance, radians, `DeltaTimeSeconds`, `FovY/NearZ/FarZ`, `WorldMatrix/PreviousWorldMatrix/WorldInverseTranspose`, directional temporal matrices, `CurrentJitterNdc/PreviousJitterNdc`, `ViewportSizeInv`, `JointMatrix/Skinning/SkinInfluence`, `GpuSceneSlot`. A GPU slot is not identity. Rename mirrors together and check layout and target compilation.
-
-## Stage 0: freeze the actual responsibility and smaller target
-
-Trace source files to registrations, parameter layouts, generated/cooked outputs and retained runtime consumers. Note only one sky EXR is in the current default cook; preserve the agreed capability without claiming all four images are wired. Reference and morph deletions are owned by Renderer/GameFramework, not a second local task.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Engine/Assets/Shaders](../../../Engine/Assets/Shaders)
-- [Engine/Assets/Textures/Sky](../../../Engine/Assets/Textures/Sky)
-- [Engine/Renderer/Private/Passes/GBuffer/RayTracing/RayTracingGBufferShaderRegistrations.cpp](../../../Engine/Renderer/Private/Passes/GBuffer/RayTracing/RayTracingGBufferShaderRegistrations.cpp)
-
-**Implementation prompt:**
-
-```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/18_ShaderAssets.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study Epic Render Dependency Graph in Docs/References.md#code-style and Slang session and reflection APIs in Docs/References.md#integration-precedents. Map typed parameter blocks and native target outputs to the specific retained pass and compiler reflection owner. Identify which exclusive variant/include/field can disappear together.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical ShaderAssets paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
 
 ## Stage 1: Reconcile retained shader/data contracts after owned system cuts
 

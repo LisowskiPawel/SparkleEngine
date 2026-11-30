@@ -39,36 +39,22 @@ No independent system retirement is approved in this owner. Follow the shared la
 
 Window/input product qualification retains the [frozen comparison limits](../../../build/validation/window-input/stage-1-20261122/PROTOCOL.md) and [bound observations](../../../build/validation/window-input/delivery-20261122/REPORT.md). Focused 100% single-monitor, input, native chrome, both API capture/GPU replay and delivery results do not certify 150/200% or mixed-DPI displays, physical slow/fast/edge-crossing response, layout/IME/clipboard, full profile/image/startup/frame/memory distributions, or relocated package/clean-machine delivery; these remain UNVERIFIED. Preserve the failed Vulkan device-loss run with a preceding RenderDoc replay active and the replay-GUI loading/cleanup issue separately from passing isolated captures and CLI replays. Broader product/tool qualification stays here and in the report, without a replacement implementation plan.
 
-## Stage 0: freeze the actual responsibility and smaller target
+## Stage 0: Refresh native window and input controls
 
-Trace InputSystem/window ownership and actual Editor hit-test/surface callers. Distinguish selected input delivery from the removed operation-history or CPU execution mode selectors. Freeze focus/drag/resize and input-routing behavior.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Engine/Platform](../../../Engine/Platform)
-- [Engine/Editor/Private/Viewport](../../../Engine/Editor/Private/Viewport)
+Reuse the [design and checks record](../../../build/validation/portfolio-platform-stage0-20261128/REPORT.md).
 
 **Implementation prompt:**
 
 ```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/19_Platform.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+Finish Stage 0 of Docs/Implementation/PortfolioReduction/19_Platform.md. Use the existing design record and the shared stage protocol.
+
+Refresh the applicable focus, drag, resize and input-routing observations after the owning Editor and Application changes. Use the existing native checks for the affected adapters and DPI cases. Keep unavailable physical input, mixed-DPI and Vulkan observations open at their owning qualification.
 
 If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Acceptance criteria
 - Reference shape. Study SDL3/ImGui native window and Vulkan surface examples in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. Trace native SDL window/input operations, event delivery and RHI surface consumption. Identify the short Platform entry points and the separate ownership of native surface/device setup.
 - Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical Platform paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
 
 Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```

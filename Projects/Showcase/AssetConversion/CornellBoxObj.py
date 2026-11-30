@@ -149,9 +149,3 @@ def load_source(source_path: Path) -> tuple[dict[str, Material], dict[str, Primi
     materials = load_materials(material_path)
     primitives = load_obj(source_path, materials)
     return materials, primitives
-
-
-def summarize_source(materials: dict[str, Material], primitives: dict[str, Primitive]) -> str:
-    vertex_count = sum(len(primitive.positions) for primitive in primitives.values())
-    triangle_count = sum(len(primitive.indices) // 3 for primitive in primitives.values())
-    return f"materials={len(materials)} primitives={len(primitives)} vertices={vertex_count} triangles={triangle_count}"

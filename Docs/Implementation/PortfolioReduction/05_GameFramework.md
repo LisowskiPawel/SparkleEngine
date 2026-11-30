@@ -2,9 +2,11 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: planned, source inspected on 25 November 2026 at `039d7b802` with the current documentation working tree. No stage is delivered by writing this plan. The [shared stage protocol](README.md#stage-protocol) applies without duplication here; remove each verified stage in the delivery change.
+Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 05 of 21 (first focused visit).** Start: Stages 0-1 in Wave 2. Resume / dependency: Stages 2-3 in Wave 6 after prepared scenes/animation; stage 4 in Wave 7 after Application. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 05 of 21 (first focused visit).** Start: Stage 1 in Wave 2. Resume / dependency: Stages 2-3 in Wave 6 after prepared scenes/animation; stage 4 in Wave 7 after Application. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+
+[Design and baseline record](../../../build/validation/portfolio-reduction/gameframework-stage-0/design.md)
 
 ## Outcome and ownership
 
@@ -52,48 +54,11 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | --- | --- | --- |
 | GF-02; stage 1 | Morph targets/weights/animation support. Trace imported/cooked schema fields, mesh/scene serialization/validators, blend-weight jobs/storage, components/views/deltas, shader bindings/layouts/includes/registrations and debug/UI/CVar fields. Remove exclusive adapters and regenerate disposable contracts. | Skeletal joint/weight/pose/skinning and previous-frame/RT geometry data; shared deformation helpers stay while used. |
 | GF-06; stage 2 | Unnecessary world-system scheduling/orchestration machinery. Retire duplicate compiled system graphs/invoker wrappers/state mirrors only where the direct data-oriented range/dependency owner replaces them. Check Application scheduler/task adapters against frame, loading and Launcher consumers. | Parallel transforms/animation/extraction, deterministic merges, typed ECS, native task dependencies and separate game/render threads. |
-| GF-08; stage 2 | Cross-pool per-asset read/decode handoff machinery. Close SceneLoadRun/WorkState/PackageBuilder chains, chained task/callback/result records, I/O-to-background adapters and duplicate settlement state. Re-audit each task extension after all domain users migrate. | One load coordinator with bounded parallel I/O/decode jobs, physical settlement, owned source bytes, cancellation and failure cleanup. |
+| GF-08; stage 2 | Finish matched Knight/Bistro loading and delayed retirement checks on the bounded loader. Re-audit shared task extensions after their last consumer changes. | Parallel I/O and decode, owned source bytes, physical settlement and failure cleanup. |
 | GF-09; stage 2 | Whole-world staging/rollback transaction. Retire SceneLoadWorldStaging, staged-world generation/commit/rollback wrappers, old-world preservation callbacks, duplicate stores/snapshots and Editor status branches unique to restoration. | Empty/loading failure behavior, partial-construction cleanup, stale-generation checks with live concurrent readers, immutable handoff and fence-based retirement. |
 | GF-15; stage 2 | Shared cross-scene resource-store abstraction. Retire global/cross-level store maps, ownership/refcount adapters, resource-key mirrors and acquisition/release callbacks superseded by level-owned arrays. Check Renderer caches/handles and async upload readers before removing shared abstractions. | Within-level mesh/material/texture deduplication, stable handles, data-oriented parallel access and delayed CPU/GPU resource destruction. |
 | GF-16; stage 3 | Unnecessary whole-storage read-view clones. Replace the actual clone/copy expression and duplicate snapshot backing only after tracing borrowed Editor and Renderer readers, component spans, invalidation and generation lifetimes. | Immutable publication with stable references/ranges; the whole containing view/store is not a deletion quote and no racing mutable fallback is allowed. |
 | GF-12; stage 3 | Remove the general level grammar/intermediate parser models, plural composition aliases, duplicated dispatch/writer/projection fields and obsolete defaults while implementing the single prepared-scene contract. | Retain camera/light/sky and approved per-object maintainer fields, one writer, precise errors and safe parallel publication. |
-
-## Stage 0: freeze the actual responsibility and smaller target
-
-Trace SceneLoadExecutor/Run/PackageBuilder, SceneLoadWorldStaging, World/Resources, GameWorldSystems and immutable read-view builders to Renderer consumers. Record who owns world mutation, each task argument and resource handles. Inspect base/Curtains/Knight identity rebasing with SceneCooker before deleting runtime composition. Preserve read lifetime independently of whole-storage copy removal.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Engine/GameFramework/Private/Level/Loading/SceneLoadExecutor.cpp](../../../Engine/GameFramework/Private/Level/Loading/SceneLoadExecutor.cpp)
-- [Engine/GameFramework/Private/Level/Loading/SceneLoadRun.cpp](../../../Engine/GameFramework/Private/Level/Loading/SceneLoadRun.cpp)
-- [Engine/GameFramework/Private/World/Loading/SceneLoadWorldStaging.cpp](../../../Engine/GameFramework/Private/World/Loading/SceneLoadWorldStaging.cpp)
-- [Engine/GameFramework/Private/World/Systems/GameWorldSystems.cpp](../../../Engine/GameFramework/Private/World/Systems/GameWorldSystems.cpp)
-- [Engine/Renderer/Private/Scene/Preparation/RenderScenePreparationRanges.cpp](../../../Engine/Renderer/Private/Scene/Preparation/RenderScenePreparationRanges.cpp)
-
-**Implementation prompt:**
-
-```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/05_GameFramework.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization in Docs/References.md#code-style and enkiTS C task scheduler API in Docs/References.md#integration-precedents. Sketch level admission, independent resource ranges, settlement and immutable world publication. Assign each planned function one step and each file one lifetime, with native scheduling details private.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical GameFramework paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
 
 ## Stage 1: Remove morph targets throughout the pipeline
 
@@ -132,6 +97,8 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 
 Decisions: GF-06, GF-08, GF-09, GF-15.
 
+The bounded read/decode path is in use. Reuse the [prepared-scene evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate) for the observed workload and coordinate the remaining matching GPU retirement check with SceneCooker Stage 2.
+
 **Implementation prompt:**
 
 ```text
@@ -141,7 +108,7 @@ Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read
 If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
 
 Required delivery:
-Remove cross-pool per-asset chains, whole-world rollback staging and shared cross-scene store abstraction together. Use one load coordinator with bounded parallel asset/chunk jobs and level-owned deduplicated mesh/material/texture arrays. Keep the accepted-data boundary and explicit empty/loading failure state; whole previous-world rollback is not retained. Quiesce only readers of retiring generations; keep UI/loading-frame and independent workers running. Simplify world-system scheduling around data-oriented ranges without reducing parallel transforms/animation/extraction.
+Retire whole-world rollback staging and the shared cross-scene store abstraction. Keep the existing bounded parallel asset/chunk jobs and use level-owned deduplicated mesh/material/texture arrays. Keep the accepted-data boundary and explicit empty/loading failure state; whole previous-world rollback is not retained. Quiesce only readers of retiring generations; keep UI/loading-frame and independent workers running. Simplify world-system scheduling around data-oriented ranges without reducing parallel transforms/animation/extraction.
 
 Implementation rules
 - Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.

@@ -6,4 +6,4 @@ Launcher sync downloads the exact pinned Khronos glTF sample and its dependencie
 
 The publisher model license names the CRYENGINE agreement. Its CC BY 4.0 designation covers metadata, not model/image/binary files. Review the acquired `Publisher/LICENSE.md` and linked terms for your use. Existing educational intent does not certify public asset redistribution.
 
-Public source exports omit the previous bundled model, textures and thumbnail; retain this recipe. Product packages must also omit unqualified Sponza source/cooked derivatives and thumbnails. User-selected acquisition and offline use after sync remain the seven-map scope. A raw repository clone/history is a separate distribution surface and is not certified by archive exclusions.
+Public source exports retain the acquisition recipe and omit the model, textures and thumbnail. Product packages exclude unqualified Sponza sources, cooked derivatives and thumbnails. Local users can select the acquired scene and run it offline after preparation. Repository clones and history need their own rights review.

@@ -64,23 +64,24 @@ Launcher scene-view qualification still requires physical fractional/mixed-DPI, 
 
 Decisions: LA-15, AP-07. [Stage 2 qualification status](../../../build/validation/portfolio-reduction/launcher-stage2/CLOSEOUT.md)
 
-- After BuildPackaging Stage 1, identify the final native exe/DLL/PDB, shader export/library, SDK/driver/source and both API candidates. Choose the dedicated opt-in fault reproduction, then demonstrate usable externally readable dump, breadcrumb/marker/native diagnostics and matched shader/debug/symbol data on D3D12 and Vulkan independently. Exercise marker lifetime across command-list reuse/frames in flight and bounded callback/writer completion during loss/shutdown, including the declared failure controls. Record Application/RHI runtime signoff in the same revision-bound receipt.
-Prune this stage and its queue and closure entries after native qualification passes. Preserve native callbacks, dump and marker writing, exact launch readiness, bounded collection and explicit configured debugger launch.
+BuildPackaging Stage 1 is open. Resume when the selected Clang/Ninja DLL build publishes a diagnostic executable with its native DLL/PDB receipt and a matching shader export and library. Record the source, SDK, driver and artifact identities for each API.
+
+- Use a dedicated, opt-in GPU page-fault dispatch after ordinary marked frames in separate D3D12 and Vulkan runs. Open each dump and shader sidecar in Nsight Graphics. Confirm attributable scopes and matching shader/debug/symbol data, plus DRED or supported Vulkan checkpoints.
+- Exercise marker reuse across command lists and frames in flight. Record the result and completion bound for callbacks and file writing during loss and shutdown, including incomplete collection and write failure controls. Keep the Application/RHI runtime signoff in the same revision-bound receipt.
+- The Application sink's `Drain` combines payload draining and terminal publication. Use the native controls above when checking any split. Keep Launcher admission and debugger launch, Application publication and RHI callback lifetime with their current owners.
 
 **Implementation prompt:**
 
 ```text
-Continue Launcher Stage 2 native qualification in Docs/Implementation/PortfolioReduction/03_Launcher.md. Use the linked status and the existing Application and RHI diagnostic paths on the selected build. Record the observed checks above, tied to source, binary, shader and environment identity.
+Continue Launcher Stage 2 in Docs/Implementation/PortfolioReduction/03_Launcher.md. Run the remaining native qualification above using the existing diagnostic paths. Record results against the selected build and shader identity. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+If policy denies an action, skip it without retrying or bypassing the denial. Keep only the dependent check open and continue the next independent stage item.
 
 Acceptance criteria
-- Reference shape. Study Nsight Aftermath sample trackers in Docs/References.md#tools-and-apis. Trace the explicit diagnostic launch to native collection, then the saved dump and shader sidecar to the external debugger. Launcher owns launch only and never acquires collection, settlement or duplicate incident state.
-- Low-complexity acceptance. Trace the delivered call path through its real consumer. Confirm intent-named orchestration, one responsibility per function and cohesive capability or lifetime files. Flag mixed-level functions or god files in the owning stage and keep independent qualification moving. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
+- Reference shape. Study the Nsight Aftermath sample trackers in Docs/References.md#tools-and-apis. Trace explicit launch, native collection and the dump and shader sidecar through their existing owners to Nsight Graphics.
+- Low-complexity acceptance. Keep Launcher admission, Application publication and RHI callback lifetime as separate responsibilities. Use intent-named operations and cohesive files. Apply Docs/CodeStyle.md#templates to any code changes.
 
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
+Once both API qualifications pass, delete the entire stage including this prompt, remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet checks.
 ```
 
 ## Stage 3: Replace build/status bookkeeping with a small execution flow
@@ -96,7 +97,7 @@ Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read
 If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
 
 Required delivery:
-Remove duplicate build freshness signatures and file-list scans. Bind selected-toolchain configure, cache recovery and readiness qualification to BuildPackaging Stage 1. Deliver independent Clean and dependency-sync simplifications while the selected build is unavailable. Use one request → configure/build → settlement → observation flow. Let CMake/Ninja own graph invalidation and use the selected compiler, generator, profile and SDK identity to reject incompatible caches. Point recovery at explicit Native compilation artifacts Clean. Retire per-dependency sync selection and sync the enabled pinned set as one request with parallel independent work. Replace the remaining Clean scope mappings with exactly the four approved scopes in order. Use the resolved steps for confirmation and execution. Preserve contained generated-output targets and source/download data. Use actual native, cooked, shader and dependency contracts for readiness.
+Remove duplicate build freshness signatures and file-list scans. Bind selected-toolchain configure, cache recovery and readiness qualification to BuildPackaging Stage 1. Deliver independent Clean and dependency-sync simplifications while the selected build is unavailable. Use one request → configure/build → settlement → observation flow. Let CMake/Ninja own graph invalidation and use the selected compiler, generator, profile and SDK identity to reject incompatible caches. Point recovery at explicit Native compilation artifacts Clean. Retire per-dependency sync selection and sync the enabled pinned set as one request with parallel independent work. Replace the remaining Clean scope mappings with exactly the four approved scopes in order. Keep the existing shared confirmation and execution plan when changing scope targets. Preserve contained generated outputs and source/download data. Use actual native, cooked, shader and dependency contracts for readiness.
 
 Implementation rules
 - Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.

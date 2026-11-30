@@ -146,40 +146,22 @@ Repeat per file. Use `-Staged` only when it covers the whole change; it checks w
 
 Record the tool, coverage, mechanical result and manual layout review. Repeat affected checks after edits and identify unchecked files. Documentation changes use documentation checks.
 
-## Stage 0: freeze the actual responsibility and smaller target
+## Stage 0: Finish the native build timing baseline
 
-Inspect current Visual Studio-generator/static-engine caches without replacing them. Trace SparkleBuildProfiles/Foundation/WorkspaceFeatures, EngineModule exports, RuntimeDeployment and package inventory readers. Distinguish MSVC ABI/SDK/STL/CRT/Qt from cl.exe/IDE policy. Freeze source/build identity and cold/no-op/one-file/public-header/link baselines; no full rebuild is evidence of fast iteration.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [CMake/SparkleBuildProfiles.cmake](../../../CMake/SparkleBuildProfiles.cmake)
-- [CMake/SparkleBuildFoundation.cmake](../../../CMake/SparkleBuildFoundation.cmake)
-- [CMake/SparkleWorkspaceFeatures.cmake](../../../CMake/SparkleWorkspaceFeatures.cmake)
-- [Engine/CMake/EngineModule.cmake](../../../Engine/CMake/EngineModule.cmake)
-- [CMake/Packaging/ReleaseProducts.cmake](../../../CMake/Packaging/ReleaseProducts.cmake)
-- [CMake/Packaging/Payload/PackageMetadata.ps1](../../../CMake/Packaging/Payload/PackageMetadata.ps1)
+Reuse the [design and checks record](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/README.md).
 
 **Implementation prompt:**
 
 ```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+Finish Stage 0 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md. Use the existing design record and the shared stage protocol.
+
+Freeze matched cold, no-op, one-file, public-header, PCH-header and link observations for the affected native targets. Use isolated output roots and record source, toolchain, profile and dependency identity, memory and independent task overlap. Retain the timing bounds from the existing record. Open timing cells gate only the corresponding comparisons and route acceptance.
 
 If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Acceptance criteria
 - Reference shape. Study CMake generator and Ninja scheduling documentation in Docs/References.md#windows-build-and-rider-selection and Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. Sketch configure, native target build, deployment and package staging as distinct owners with explicit output paths. List the small command surface and checks required before changing the selected route.
 - Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical BuildPackaging paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
 
 Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```

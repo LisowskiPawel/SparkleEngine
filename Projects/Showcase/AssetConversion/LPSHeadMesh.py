@@ -16,10 +16,6 @@ class HeadMesh:
     normals: list[tuple[float, float, float]]
     texcoords: list[tuple[float, float]]
     indices: list[int]
-    skipped_degenerate_faces: int
-
-    def summary(self) -> str:
-        return f"vertices={len(self.positions)} triangles={len(self.indices) // 3} skipped_degenerate_faces={self.skipped_degenerate_faces}"
 
 
 class HeadMeshBuilder:
@@ -38,7 +34,6 @@ class HeadMeshBuilder:
         self._expanded_source_positions: list[int] = []
         self._vertex_indices: dict[tuple[int, float, float], int] = {}
         self._accumulated_normals = [[0.0, 0.0, 0.0] for _ in source_positions]
-        self._skipped_degenerate_faces = 0
 
     def _expand_face(self, source_indices: list[tuple[int, int]]) -> list[int]:
         face: list[int] = []
@@ -59,7 +54,6 @@ class HeadMeshBuilder:
         position_indices = [source_index[0] for source_index in source_indices]
         normal = polygon_normal(self._source_positions[index] for index in position_indices)
         if sum(component * component for component in normal) <= MINIMUM_NORMAL_LENGTH_SQUARED:
-            self._skipped_degenerate_faces += 1
             return
 
         face = self._expand_face(source_indices)
@@ -76,4 +70,4 @@ class HeadMeshBuilder:
             raise ValueError("OBJ conversion produced no triangles.")
 
         normals = [normalized(self._accumulated_normals[position_index], f"source position {position_index + 1}") for position_index in self._expanded_source_positions]
-        return HeadMesh(self._positions, normals, self._texcoords, self._indices, self._skipped_degenerate_faces)
+        return HeadMesh(self._positions, normals, self._texcoords, self._indices)

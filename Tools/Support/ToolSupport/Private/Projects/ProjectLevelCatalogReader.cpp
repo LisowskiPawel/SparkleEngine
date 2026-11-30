@@ -176,8 +176,6 @@ void ProjectLevelCatalogReader::ParseLevelField(std::string_view key, std::strin
 	    {"Description", &ProjectLevelCatalogEntry::description},
 	    {"SourcePage", &ProjectLevelCatalogEntry::sourcePageUrl},
 	    {"AssetPack", &ProjectLevelCatalogEntry::assetPackId},
-	    {"Family", &ProjectLevelCatalogEntry::family},
-	    {"VariantKind", &ProjectLevelCatalogEntry::variantKind},
 	};
 
 	if (ProjectLevelCatalogParsing::AssignTextField(*m_currentLevel, key, value, textFields))
@@ -241,7 +239,6 @@ void ProjectLevelCatalogReader::ParseAssetPackField(std::string_view key, std::s
 	static constexpr ProjectLevelCatalogParsing::TextField<ProjectAssetPack> textFields[] = {
 	    {"DisplayName", &ProjectAssetPack::displayName},
 	    {"Parent", &ProjectAssetPack::parentPackId},
-	    {"Kind", &ProjectAssetPack::contentKind},
 	    {"SourceUrl", &ProjectAssetPack::sourceUrl},
 	    {"SourcePage", &ProjectAssetPack::sourcePageUrl},
 	    {"Archive", &ProjectAssetPack::archiveName},
@@ -249,7 +246,6 @@ void ProjectLevelCatalogReader::ParseAssetPackField(std::string_view key, std::s
 	    {"Version", &ProjectAssetPack::version},
 	    {"License", &ProjectAssetPack::license},
 	    {"GameBlocker", &ProjectAssetPack::gameBlocker},
-	    {"DownloadBlocker", &ProjectAssetPack::downloadBlocker},
 	};
 
 	if (ProjectLevelCatalogParsing::AssignTextField(*m_currentPack, key, value, textFields))

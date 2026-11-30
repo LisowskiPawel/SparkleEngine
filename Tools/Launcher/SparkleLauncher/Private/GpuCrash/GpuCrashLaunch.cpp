@@ -3,7 +3,6 @@
 
 #include "SparkleLauncher/LevelRunOperations.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Hash/HashUtils.h"
 #include "Core/Public/Identifiers/Uuid.h"
 #include "Core/Public/Json/JsonInputAdmission.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -53,7 +52,6 @@ namespace SparkleLauncher
 			return false;
 		}
 		plan.SessionId = Identifiers::CreateUuidV4String();
-		plan.ReadinessMessages.emplace_back("Aftermath inputs will be qualified by the child before devices; native collection is not active yet.");
 		return true;
 	}
 

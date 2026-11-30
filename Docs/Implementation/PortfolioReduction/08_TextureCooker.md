@@ -47,37 +47,22 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | TX-05; stage 1 | Unused PSD/PIC/PNM-family admission. Remove dispatch/extensions/help/validation and format-only helpers that have no selected input; inspect embedded/default/manual requests as well as top-level asset files. | stb remains for PNG/TGA; shared decoder/cooked texture contracts and parallel processing stay. |
 | TX-06; stage 1 | BMP/GIF texture admission through WIC. Remove format admission and exclusive multi-frame/probe handling only after verifying remaining JPEG callers; update help/rejection/cook source identity. | WIC/JPEG and ordinary BMP screenshot output; output encoder and input decoder are separate. |
 
-## Stage 0: freeze the actual responsibility and smaller target
+## Stage 0: Freeze retained texture admission controls
 
-Recheck retained external and embedded image references after importer decisions. Identify shared stb/WIC dispatch: PNG/TGA still use stb, JPEG still uses WIC. Do not count those libraries as removable. KTX retirement is already complete and excluded. Inspect manual-request BC6H versus automatic default RGBA32F, not just EXR suffixes.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Tools/Cooking/TextureCooker/Private/SourceLoading/TextureSource.cpp](../../../Tools/Cooking/TextureCooker/Private/SourceLoading/TextureSource.cpp)
-- [Tools/Cooking/TextureCooker/Private/Processing/TextureProcessor.cpp](../../../Tools/Cooking/TextureCooker/Private/Processing/TextureProcessor.cpp)
-- [Tools/Cooking/TextureCooker/Public/TextureCookRequestList.h](../../../Tools/Cooking/TextureCooker/Public/TextureCookRequestList.h)
+Reuse the [design and checks record](../../../build/validation/portfolio-texturecooker-stage0-20261128/report.md).
 
 **Implementation prompt:**
 
 ```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
+Finish Stage 0 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md. Use the existing design record and the shared stage protocol.
+
+Update the native Bistro and Knight image and request inventory after the owning importer decision. Establish the affected retained codec and request controls, including PNG/TGA through stb, JPEG through WIC, manual BC6H versus automatic RGBA32F and the unsigned BC6H negative-HDR expectation. Carry these controls into stages 1 and 2.
 
 If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
 
 Acceptance criteria
 - Reference shape. Study DirectXTex image API in Docs/References.md#integration-precedents. Sketch a checked request followed by decode, mip/color/channel processing and publication. Isolate input-family dispatch from DirectXTex mechanics and any worker or output-lifetime decision.
 - Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical TextureCooker paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
 
 Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```

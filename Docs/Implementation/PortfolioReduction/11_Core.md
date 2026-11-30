@@ -4,7 +4,9 @@
 
 Remaining work covers product-root ownership and the final Core caller checks. Use the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 11 of 21 (first focused visit).** Start with Stages 0 and 2 in Wave 4. Resume Stage 3 in Wave 7 after Application and final root/DLL consumers. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 11 of 21 (first focused visit).** Start with Stage 2 in Wave 4. Resume Stage 3 in Wave 7 after Application and final root/DLL consumers. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+
+[Design and baseline record](../../../build/validation/portfolio-reduction/core-stage-0/20261128-de3d090/README.md)
 
 ## Outcome and ownership
 
@@ -38,41 +40,6 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
 | CO-06; stage 2 | Duplicate Core-owned product/layout discovery. Close engine/project/cooked root scans, product-selection defaults, mirrored root records, forwarding API/global mutable state and tool/runtime callers after composition supplies one small authority. | Neutral containment/filesystem/publication and one source/package layout contract; relocated runtime and concurrent immutable roots. |
-
-## Stage 0: freeze the actual responsibility and smaller target
-
-Trace engine/project/cooked-root discovery to host startup, Launcher, tools, resource resolution and relocated package consumers. Separate portable byte/path mechanisms from Showcase-specific selection. Count the proposed smaller API, retained storage and host composition before approving a move; relocating the same 969 lines is not a win.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Engine/Core/Public/Paths/FileSystemPaths.h](../../../Engine/Core/Public/Paths/FileSystemPaths.h)
-- [Engine/Core/Private/Paths](../../../Engine/Core/Private/Paths)
-- [Engine/Core/Private/Process](../../../Engine/Core/Private/Process)
-
-**Implementation prompt:**
-
-```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/11_Core.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization in Docs/References.md#code-style. Map composition, root values and neutral filesystem/process primitives. Keep product discovery outside neutral mechanisms and each proposed function focused on one invariant or operation.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical Core paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
 
 ## Stage 2: Replace product-root discovery with one bounded authority
 

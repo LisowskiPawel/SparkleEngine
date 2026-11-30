@@ -31,7 +31,7 @@ namespace SparkleLauncher
 		return OperationDestructiveScope::None;
 	}
 
-	static bool PrepareMaintenanceRequest(MaintenanceOperationPlan& plan)
+	static bool PrepareMaintenanceRequest(MaintenanceOperationPlan& plan, std::span<const CleanScope> scopes)
 	{
 		if (!HasBuildSources(plan.Request.WorkspaceRoot))
 		{
@@ -39,7 +39,6 @@ namespace SparkleLauncher
 			plan.ReadinessMessages.push_back(plan.Operation.Failure->Summary);
 			return false;
 		}
-		const auto scopes = ResolveRequestedCleanScopes(plan.Request);
 		const bool bScopeRequiresContent = std::any_of(scopes.begin(), scopes.end(), CleanScopeRequiresContent);
 		const bool bNeedsProjectScope = plan.Request.RequestedCleanTargets.empty() && bScopeRequiresContent;
 		const bool bRequiresContent = plan.Request.bCleanLevelContent || bNeedsProjectScope;
@@ -61,9 +60,8 @@ namespace SparkleLauncher
 		return true;
 	}
 
-	static void AdmitMaintenanceClean(MaintenanceOperationPlan& plan)
+	static void AdmitMaintenanceClean(MaintenanceOperationPlan& plan, std::span<const CleanScope> scopes)
 	{
-		const auto scopes = ResolveRequestedCleanScopes(plan.Request);
 		const bool bScopeClean = !plan.Request.bCleanLevelContent && plan.Request.RequestedCleanTargets.empty();
 		if (bScopeClean && scopes.size() == 1)
 		{
@@ -89,12 +87,13 @@ namespace SparkleLauncher
 		plan.Operation = MakeOperationRecord(definition->Id, definition->DisplayName);
 		try
 		{
-			if (!PrepareMaintenanceRequest(plan))
+			const auto scopes = ResolveRequestedCleanScopes(request);
+			if (!PrepareMaintenanceRequest(plan, scopes))
 			{
 				return plan;
 			}
-			plan.Steps = BuildMaintenanceCleanSteps(plan);
-			AdmitMaintenanceClean(plan);
+			plan.Steps = BuildMaintenanceCleanSteps(plan, scopes);
+			AdmitMaintenanceClean(plan, scopes);
 		}
 		catch (const Diagnostics::Error& error)
 		{

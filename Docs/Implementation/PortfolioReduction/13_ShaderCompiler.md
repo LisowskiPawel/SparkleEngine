@@ -2,9 +2,11 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: planned, source inspected on 25 November 2026 at `039d7b802` with the current documentation working tree. No stage is delivered by writing this plan. The [shared stage protocol](README.md#stage-protocol) applies without duplication here; remove each verified stage in the delivery change.
+Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 13 of 21 (first focused visit).** Start: Stages 0-1 in Wave 4. Resume / dependency: Stages 2-3 in Wave 7 after the retained shader/pass set settles. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 13 of 21 (first focused visit).** Start: Stage 1 in Wave 4. Resume / dependency: Stages 2-3 in Wave 7 after the retained shader/pass set settles. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+
+[Design and baseline record](../../../build/validation/portfolio-reduction/shadercompiler-stage-0/REPORT.md)
 
 ## Outcome and ownership
 
@@ -57,42 +59,6 @@ In the configured root workspace, run `code_style_check` or `ShaderCompilerCliVa
 ## Outstanding shader-tool product qualification
 
 ShaderMake code/build/CLI checks do not qualify development Editor reload/cancel/close, D3D12/Vulkan pipelines or native shader-source correlation; verify retained developer functionality, compiler/SDK delivery for your workflow and the frozen compiler cost cells against the [bound qualification record](../../../build/validation/shadermake/stage-2/20261122-next/qualification.json) and [remaining constraints](../../../build/validation/shadermake/closeout-20261122/qualification-handoff.md). Do not require compiler/SDK setup merely to run the inspection bundle.
-
-## Stage 0: freeze the actual responsibility and smaller target
-
-Trace CLI selectors, ValidateShaderCompilerCli.cmake, mount/preprocessing identity, ShaderMake invocation and ShaderArtifactPublication. The validation target calls reports/analysis/shader-id/changed; optional UI removal does not mean unreferenced code. Preserve source paths/private source/export bytes required by Aftermath and Slang patches.
-
-Start at these current sources (entry/retirement seeds, not a blind delete list):
-
-- [Tools/Shaders/ShaderCompiler/Private/Cli/ShaderCookOptions.cpp](../../../Tools/Shaders/ShaderCompiler/Private/Cli/ShaderCookOptions.cpp)
-- [Tools/Shaders/ShaderCompiler/ValidateShaderCompilerCli.cmake](../../../Tools/Shaders/ShaderCompiler/ValidateShaderCompilerCli.cmake)
-- [Tools/Shaders/ShaderCompiler/Private/Compiler/ShaderSourcePreprocessor.cpp](../../../Tools/Shaders/ShaderCompiler/Private/Compiler/ShaderSourcePreprocessor.cpp)
-- [Tools/Shaders/ShaderCompiler/Private/Cooking/Publication/ShaderArtifactPublication.cpp](../../../Tools/Shaders/ShaderCompiler/Private/Cooking/Publication/ShaderArtifactPublication.cpp)
-
-**Implementation prompt:**
-
-```text
-Prepare Stage 0 of Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md: freeze the actual responsibility and smaller target.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-If policy denies an action, skip it without retrying or bypassing the denial. If a prerequisite or check is unavailable, leave only the dependent change or qualification open. Record the specific blocker and resume condition in the existing plan, then deliver the next independent item in scope from the stage queue during this session.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study ShaderMake frontend alongside Slang session and reflection APIs in Docs/References.md#integration-precedents. Sketch one unit of requested shader work, native session inputs and the compiler/reflection outputs required by the publisher. Keep CLI selection and include/reflection mechanics in distinct owners.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-- Trace the actual source, producer/consumer and lifetime chain. Identify the affected APIs, state, targets and outputs. List what is retired, who still consumes retained pieces and what remains unresolved.
-- Specify the smaller survivor contract and footprint budget. Identify the existing owner checks and error reporting to reuse.
-- Fix the relevant success, failure and lifetime checks and any comparison bounds needed to judge the candidate. Preserve the recorded concurrency and lifetime contracts.
-
-Failure modes to reject
-- Historical ShaderCompiler paths, footprint counts or old receipts are treated as current without tracing actual callers/build inputs.
-
-Start the first ready production change in the same session once its callers, required inputs and invariants are understood. Keep only the plan details or evidence needed for decisions that still depend on them.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
 
 ## Stage 1: Remove optional analysis/catalog presentation and consolidate export CLI
 

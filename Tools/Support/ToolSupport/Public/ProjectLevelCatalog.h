@@ -17,8 +17,6 @@ struct ProjectLevelCatalogEntry final
 	std::filesystem::path thumbnailPath;
 	std::string sourcePageUrl;
 	std::string assetPackId;
-	std::string family;
-	std::string variantKind;
 	bool bReleaseSupported = false;
 	bool bSelected = false;
 };
@@ -31,7 +29,6 @@ struct ProjectAssetPack final
 	std::filesystem::path extractionPath;
 	std::filesystem::path requiredRelativePath;
 	std::string parentPackId;
-	std::string contentKind = "Scene";
 	std::string sourceUrl;
 	std::string sourcePageUrl;
 	std::filesystem::path sourceFilesManifestPath;
@@ -40,7 +37,6 @@ struct ProjectAssetPack final
 	std::string version;
 	std::string license;
 	std::string gameBlocker;
-	std::string downloadBlocker;
 	std::uintmax_t archiveBytes = 0;
 	bool bExternal = false;
 	bool bDownloadSupported = false;

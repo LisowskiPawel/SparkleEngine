@@ -10,7 +10,7 @@ def main() -> None:
     arguments = parse_arguments("LPSHead", "head.OBJ", __doc__)
     mesh = load_obj(arguments.source)
     glb = build_glb(mesh)
-    publish_conversion(arguments.output, glb, mesh.summary())
+    publish_conversion(arguments.output, glb)
 
 
 if __name__ == "__main__":

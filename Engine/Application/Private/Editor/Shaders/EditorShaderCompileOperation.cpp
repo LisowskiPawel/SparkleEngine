@@ -106,7 +106,7 @@ ConsoleCommandResult EditorShaderCompileOperation::Request(bool bGenerateSymbols
 	{
 		return ConsoleCommandResult::Error(error.what());
 	}
-	return ConsoleCommandResult::Success("Compiling shaders; the accepted shaders remain active until compilation and reload succeed.");
+	return ConsoleCommandResult::Success("Compiling shaders.");
 }
 
 void EditorShaderCompileOperation::Update(UI& ui, Renderer& renderer)
