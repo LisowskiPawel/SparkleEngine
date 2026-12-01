@@ -36,7 +36,6 @@ if(SPARKLE_ARTIFACT_VARIANT AND NOT SPARKLE_ARTIFACT_VARIANT MATCHES "^[A-Za-z0-
     message(FATAL_ERROR "SPARKLE_ARTIFACT_VARIANT contains unsupported path characters: '${SPARKLE_ARTIFACT_VARIANT}'")
 endif()
 
-set(_sparkle_dependency_sync_build_tree FALSE)
 set(_sparkle_launcher_product_build_tree FALSE)
 get_filename_component(_sparkle_launcher_source_root "${SPARKLE_REPOSITORY_ROOT}/Tools/Launcher" ABSOLUTE)
 get_filename_component(_sparkle_configured_source_root "${CMAKE_SOURCE_DIR}" ABSOLUTE)
@@ -53,29 +52,7 @@ if(_sparkle_configured_source_root STREQUAL _sparkle_launcher_source_root)
     set(_sparkle_launcher_product_build_tree TRUE)
 endif()
 
-if(DEFINED SPARKLE_SYNC_SOURCE_DEPENDENCY AND NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
-    if(NOT SPARKLE_SYNC_SOURCE_DEPENDENCY MATCHES "^[A-Za-z0-9._-]+$")
-        message(FATAL_ERROR
-            "SPARKLE_SYNC_SOURCE_DEPENDENCY contains unsupported path characters: '${SPARKLE_SYNC_SOURCE_DEPENDENCY}'")
-    endif()
-
-    set(_sparkle_expected_dependency_sync_tree
-        "_dependency-sync/${SPARKLE_SYNC_SOURCE_DEPENDENCY}")
-    if(NOT _sparkle_build_root_relative_to_canonical STREQUAL _sparkle_expected_dependency_sync_tree)
-        message(FATAL_ERROR
-            "Source dependency sync must use exactly 'build/${_sparkle_expected_dependency_sync_tree}'. "
-            "Rejected build tree: '${_sparkle_configured_build_root}'.")
-    endif()
-    if(SPARKLE_ARTIFACT_VARIANT)
-        message(FATAL_ERROR "Source dependency sync does not publish an artifact variant.")
-    endif()
-    set(_sparkle_dependency_sync_build_tree TRUE)
-endif()
-
-if(_sparkle_dependency_sync_build_tree)
-    # Selective dependency sync exits before product targets are generated. Its
-    # CMake state remains private while fetched sources use build/_deps.
-elseif(_sparkle_launcher_product_build_tree)
+if(_sparkle_launcher_product_build_tree)
     # The Launcher has an owned product entry point and private build tree.
 elseif(_sparkle_configured_build_root STREQUAL _sparkle_canonical_build_root)
     if(SPARKLE_ARTIFACT_VARIANT)
