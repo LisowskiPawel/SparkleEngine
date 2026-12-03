@@ -20,8 +20,6 @@ struct ResolvedRenderPrimitive final
 	MaterialGpuHandle Material;
 	RenderMeshInstanceGroupIndex InstanceGroupIndex = kInvalidRenderMeshInstanceGroupIndex;
 	std::uint32_t MaterialAlphaMode = 0u;
-	std::uint32_t MorphTargetCount = 0u;
-	std::uint32_t MorphTargetVertexCount = 0u;
 };
 
 struct PreparedRenderPrimitive final

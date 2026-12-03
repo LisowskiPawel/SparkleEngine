@@ -36,10 +36,6 @@ std::uint32_t CookedSceneMetadataBuilder::BuildFeatureFlags(const SourceImportOu
 		if (primitive.geometry.HasSkinInfluences())
 		{
 			bHasSkinnedMeshes = true;
-			if (primitive.geometry.HasMorphTargets())
-			{
-				flags |= ToCookedSceneFeatureFlagMask(CookedSceneFeatureFlags::MorphTargets);
-			}
 		}
 	}
 	if (bHasSkinnedMeshes)

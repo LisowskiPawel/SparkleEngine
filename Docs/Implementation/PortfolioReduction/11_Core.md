@@ -49,29 +49,19 @@ Decisions: CO-06.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/11_Core.md: Replace product-root discovery with one bounded authority.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 With ToolSupport/host composition, pass the minimum explicit engine/Showcase/cooked roots to actual consumers or retain a smaller existing root owner. Remove duplicate discovery/project scans and forwarding state. Keep one layout contract for source and extracted products, no universal path service or per-module mirrored roots. Do not delete Core primitives merely because policy moves.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study Epic module organization in Docs/References.md#code-style and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. Pass one small root contract from real host composition to neutral Core owners and actual consumers. Keep publication/containment independent of selection and delete rediscovery, mirrors and forwarding accessors.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Before retiring the old path, demonstrate fewer APIs/state/lines across Core plus new composition/callers. Relocated Launcher/Editor/Game, tools, content reads and path overrides resolve correctly without source prerequisites for reviewer runs. Concurrent readers see initialized immutable roots; initialization is not a global hot-path lock.
 
 Failure modes to reject
 - Root policy is merely moved with the same code/state, or two discovery authorities survive.
 - Relocated products require source/project discovery, or parallel readers observe uninitialized/changing roots.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Close neutral contract and DLL caller checks
@@ -82,29 +72,19 @@ Decisions: CO-01, CO-02, CO-03, CO-04.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/11_Core.md: Close neutral contract and DLL caller checks.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Apply Editor console-completion and Launcher history/incident removals only through their owning stages. Remove genuinely unconsumed helpers and keep readable neutral contracts; preserve process cancellation/settlement, file publication guards and category logger behavior across DLL boundaries.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study Epic module organization in Docs/References.md#code-style. Keep the public value or operation needed by each real DLL caller and the implementation under its invariant owner. Trace process and publication failure behavior without spanning unrelated mechanisms in one file.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Exercise a real DLL consumer, UTF-8/error paths and child failure/cancellation/output draining. Failed cooker publication preserves accepted files. No duplicate roots/event/log/process infrastructure survives under new names.
 
 Failure modes to reject
 - A real DLL consumer loses exports, logger state or process completion/error behavior.
 - Readers release publication guards too early, or cancellation frees process/worker arguments before settlement.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -114,9 +94,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/11_Core.md. Review Engine/Core across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with logger bootstrap and sinks, process/output ownership, paths, files and public error helpers. Remove dead log categories and formatters, duplicate path/input checks and catch-and-rethrow wrappers. Keep the shared sink and result mechanisms needed by retained consumers, real native failure context, containment, cancellation and atomic publication.
 
@@ -124,9 +102,7 @@ Run the affected Core owner through an actual consumer. Confirm the changed fail
 
 Acceptance criteria
 - Reference shape. Study NVIDIA engineering standards and Epic module organization in Docs/References.md#code-style. Route errors through the process/file/path owner and retain sink ownership. Cut dead categories or redundant wrappers while keeping synchronization, lifetime and error ownership clear from narrow signatures.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers. Start with numeric parsing, JSON admission and binary I/O helpers. Trace real instantiations and preserve event lifetime and checked I/O while narrowing the generic surface.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
+- Start with numeric parsing, JSON admission and binary I/O helpers. Trace real instantiations and preserve event lifetime and checked I/O while narrowing the generic surface.
 ```
 
 ## Ownership handover

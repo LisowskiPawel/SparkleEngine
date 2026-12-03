@@ -9,7 +9,7 @@
 // The session owns these synchronous actions; UI composition binds their existing execution owners.
 struct ConsoleCommandActions final
 {
-	CVarControlExecutor Variables;
+	const CVarControlExecutor& Variables;
 	std::function<ConsoleCommandResult(bool)> CompileShaders;
 	std::function<ConsoleCommandResult()> ReloadShaders;
 };

@@ -25,7 +25,7 @@ namespace Assets
 			{
 				if (elementSize != 0 && count > (m_maximumBytes - used) / elementSize)
 				{
-					throw Diagnostics::Error("Scene load exceeds its decoded-allocation budget; the active world remains unchanged.");
+					throw Diagnostics::Error("Scene load exceeds its decoded-allocation budget.");
 				}
 				const std::uint64_t next = used + count * elementSize;
 				if (m_reservedBytes.compare_exchange_weak(used, next, std::memory_order_relaxed))

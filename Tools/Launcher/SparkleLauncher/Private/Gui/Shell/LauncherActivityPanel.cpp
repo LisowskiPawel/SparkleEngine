@@ -449,11 +449,6 @@ namespace SparkleLauncher
 		m_progressBar->setAccessibleDescription(m_progressBar->text());
 	}
 
-	bool LauncherActivityPanel::HasActiveRun() const
-	{
-		return std::any_of(m_runs.cbegin(), m_runs.cend(), [](const RunRecord& run) { return IsActive(run.State); });
-	}
-
 	QIcon LauncherActivityPanel::IconForState(OperationStatus state) const
 	{
 		switch (state)

@@ -16,7 +16,6 @@ namespace ECS
 	{
 		AnimationClipResource Resource;
 		const SkeletonResource* Skeleton = nullptr;
-		std::uint32_t TargetGeneration = 0;
 	};
 
 	class AnimationClipResourceStore final
@@ -24,7 +23,7 @@ namespace ECS
 	public:
 		AnimationResourceHandle Add(AnimationClipResource&& clip);
 		const BoundAnimationClip* Resolve(AnimationResourceHandle handle) const noexcept;
-		bool ResolveTargets(const SkeletonResourceStore& skeletons, std::uint32_t targetGeneration) noexcept;
+		void ResolveTargets(const SkeletonResourceStore& skeletons) noexcept;
 
 	private:
 		std::vector<BoundAnimationClip> m_entries;

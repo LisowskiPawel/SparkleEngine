@@ -31,16 +31,12 @@ RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const RenderGpuG
 
 	storage.JointMatrices.Update(m_resourceService, std::span{payloads.JointMatrices}, L"SkinningJointMatrices");
 	storage.PreviousJointMatrices.Update(m_resourceService, std::span{payloads.PreviousJointMatrices}, L"PreviousSkinningJointMatrices");
-	storage.MorphWeights.Update(m_resourceService, std::span{payloads.MorphWeights}, L"MorphWeights");
-	storage.PreviousMorphWeights.Update(m_resourceService, std::span{payloads.PreviousMorphWeights}, L"PreviousMorphWeights");
 
 	return RenderSceneGpuGeometryBindings{
 	    .MeshInstances = storage.MeshInstances.GetBinding(),
 	    .MeshInstanceSlots = storage.MeshInstanceSlots.GetBinding(),
 	    .JointMatrices = storage.JointMatrices.GetBinding(),
-	    .PreviousJointMatrices = storage.PreviousJointMatrices.GetBinding(),
-	    .MorphWeights = storage.MorphWeights.GetBinding(),
-	    .PreviousMorphWeights = storage.PreviousMorphWeights.GetBinding()};
+	    .PreviousJointMatrices = storage.PreviousJointMatrices.GetBinding()};
 }
 
 void RenderGpuGeometryBuffers::Reset() noexcept
@@ -51,8 +47,6 @@ void RenderGpuGeometryBuffers::Reset() noexcept
 		storage.MeshInstanceSlots.Reset();
 		storage.JointMatrices.Reset();
 		storage.PreviousJointMatrices.Reset();
-		storage.MorphWeights.Reset();
-		storage.PreviousMorphWeights.Reset();
 		storage.MeshInstanceRevision = 0u;
 		storage.MeshInstanceSlotRevision = 0u;
 	}

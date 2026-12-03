@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Core/Public/Math/MathUtils.h"
-#include "ImportedMeshDeformation.h"
+#include "ImportedSkin.h"
 #include "ImportedSceneIndices.h"
 
 #include <DirectXMath.h>
@@ -34,13 +34,11 @@ struct ImportedMeshGeometry
 {
 	std::vector<ImportedVertex> vertices;
 	std::vector<std::uint32_t> indices;
-	ImportedMeshDeformation deformation;
+	std::vector<ImportedSkinInfluence> skinInfluences;
 
 	bool IsValid() const noexcept;
 
-	bool HasSkinInfluences() const noexcept { return deformation.HasSkinInfluences(); }
-
-	bool HasMorphTargets() const noexcept { return deformation.HasMorphTargets(); }
+	bool HasSkinInfluences() const noexcept { return !skinInfluences.empty(); }
 };
 
 struct ImportedMeshPrimitive
@@ -56,7 +54,6 @@ struct ImportedMeshInstance
 	ImportedMaterialIndex materialIndex = kInvalidImportedMaterialIndex;
 	ImportedMeshInstanceGroupIndex groupIndex = kInvalidImportedMeshInstanceGroupIndex;
 	ImportedSkeletonIndex skeletonIndex = kInvalidImportedSkeletonIndex;
-	std::vector<float> morphWeights;
 	DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
 	std::uint32_t sourceNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
 	std::string sourceNodeName;

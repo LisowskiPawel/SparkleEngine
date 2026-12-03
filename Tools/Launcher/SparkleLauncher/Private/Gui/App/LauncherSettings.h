@@ -89,6 +89,6 @@ namespace SparkleLauncher
 		RhiGpuCrashMode m_gpuCrashMode = RhiGpuCrashMode::Off;
 		QString m_shaderExportPath;
 		QString m_gpuCrashInspectorPath;
-		QString m_cleanScope = "cooked";
+		QString m_cleanScope = "content";
 	};
 }

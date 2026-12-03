@@ -2,6 +2,7 @@
 #include "Viewport/ViewportPanel.h"
 
 #include "Viewport/ReferencePathTracer/ReferencePathTracerOverlay.h"
+#include "Workspace/EditorWorkspaceLayout.h"
 
 #include "Editor/Public/Viewport/ViewportOverlay.h"
 
@@ -9,8 +10,6 @@
 #include <utility>
 
 #include <imgui.h>
-
-static constexpr float MinimumViewportExtent = 64.0f;
 
 static ImVec2 ComputeViewportImageSize(const ImVec2& availableRegion, const RenderViewportExtent& extent) noexcept
 {
@@ -25,9 +24,7 @@ static ImVec2 ComputeViewportImageSize(const ImVec2& availableRegion, const Rend
 	return ImVec2(extentWidth * scale, extentHeight * scale);
 }
 
-ViewportPanel::ViewportPanel(float leftInsetPixels, float rightInsetPixels) noexcept :
-    m_leftInsetPixels(leftInsetPixels),
-    m_rightInsetPixels(rightInsetPixels)
+ViewportPanel::ViewportPanel() noexcept
 {
 	m_renderRequest.ViewportId = 1;
 	m_renderRequest.Generation = 1;
@@ -41,39 +38,6 @@ ViewportPanel::~ViewportPanel() noexcept = default;
 void ViewportPanel::RequestOutputAction(ViewportOutputAction action) noexcept
 {
 	m_outputAction = action;
-}
-
-InputLayer ViewportPanel::GetTargetInputLayer() const noexcept
-{
-	return InputLayer::Gameplay;
-}
-
-void ViewportPanel::SetTopInset(float topInsetPixels) noexcept
-{
-	m_topInsetPixels = topInsetPixels;
-}
-
-void ViewportPanel::SetBottomInset(float bottomInsetPixels) noexcept
-{
-	m_bottomInsetPixels = bottomInsetPixels;
-}
-
-void ViewportPanel::SetSideInsets(float leftInsetPixels, float rightInsetPixels) noexcept
-{
-	m_leftInsetPixels = leftInsetPixels;
-	m_rightInsetPixels = rightInsetPixels;
-}
-
-void ViewportPanel::SetRequestedExtent(RenderViewportExtent extent) noexcept
-{
-	if (extent.IsValid())
-	{
-		if (!(m_renderRequest.Extent == extent))
-		{
-			m_renderRequest.Extent = extent;
-			++m_renderRequest.Generation;
-		}
-	}
 }
 
 void ViewportPanel::SetViewMode(RenderViewMode viewMode) noexcept
@@ -114,32 +78,16 @@ ViewportOutputAction ViewportPanel::ConsumeOutputAction() noexcept
 	return std::exchange(m_outputAction, ViewportOutputAction::None);
 }
 
-bool ViewportPanel::GetInputBounds(float& left, float& top, float& right, float& bottom) const noexcept
-{
-	if (!m_bHasInputBounds)
-	{
-		return false;
-	}
-
-	left = m_inputLeft;
-	top = m_inputTop;
-	right = m_inputRight;
-	bottom = m_inputBottom;
-	return true;
-}
-
 void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableHeight) noexcept
 {
-	const float clampedWidth = (std::max) (MinimumViewportExtent, availableWidth);
-	const float clampedHeight = (std::max) (MinimumViewportExtent, availableHeight);
-	SetRequestedExtent(RenderViewportExtent{static_cast<std::uint32_t>(clampedWidth), static_cast<std::uint32_t>(clampedHeight)});
-}
-
-void ViewportPanel::BuildEmptyState() noexcept
-{
-	ImGui::TextDisabled("Viewport output unavailable");
-	ImGui::Spacing();
-	ImGui::TextWrapped("Waiting for viewport output.");
+	const float clampedWidth = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, availableWidth);
+	const float clampedHeight = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, availableHeight);
+	const RenderViewportExtent extent{static_cast<std::uint32_t>(clampedWidth), static_cast<std::uint32_t>(clampedHeight)};
+	if (extent.IsValid() && m_renderRequest.Extent != extent)
+	{
+		m_renderRequest.Extent = extent;
+		++m_renderRequest.Generation;
+	}
 }
 
 void ViewportPanel::BuildProgressOverlay() noexcept
@@ -174,11 +122,11 @@ void ViewportPanel::SetOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcep
 	m_overlay = std::move(overlay);
 }
 
-void ViewportPanel::BuildOverlay(EditorIconService& icons, bool bDisableInteraction) noexcept
+bool ViewportPanel::DrawOverlay(EditorIconService& icons, bool bDisableInteraction) noexcept
 {
 	if (!m_overlay)
 	{
-		return;
+		return false;
 	}
 	const float margin = ImGui::GetFontSize() * 0.75f;
 	const ImVec2 origin = ImGui::GetWindowPos();
@@ -188,50 +136,37 @@ void ViewportPanel::BuildOverlay(EditorIconService& icons, bool bDisableInteract
 	const ImVec2 overlayPosition(origin.x + horizontalOffset, origin.y + margin);
 	ImGui::SetCursorScreenPos(overlayPosition);
 	m_overlay->Draw(icons, bDisableInteraction);
-	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-	{
-		m_bHasInputBounds = false;
-	}
+	return ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 }
 
-void ViewportPanel::BuildUI(EditorIconService& icons, bool bDisableInteraction)
+static void BeginViewportWindow(const ImVec2& position, const ImVec2& size)
 {
-	BeginViewportWindow();
+	ImGui::SetNextWindowPos(position, ImGuiCond_Always);
+	ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+	ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
+	ImGui::PopStyleVar();
+}
+
+std::optional<ViewportInputBounds> ViewportPanel::Draw(const ImVec2& position, const ImVec2& size, EditorIconService& icons, bool bDisableInteraction)
+{
+	BeginViewportWindow(position, size);
 	ImGui::BeginDisabled(bDisableInteraction);
-	BeginViewportSurface();
+	const float surfaceRegionHeight = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, ImGui::GetContentRegionAvail().y);
+	ImGui::BeginChild("##ViewportSurface", ImVec2(0.0f, surfaceRegionHeight), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+	const ImVec2 origin = ImGui::GetWindowPos();
+	const ImVec2 surface = ImGui::GetWindowSize();
 	BuildViewportImage();
 	BuildProgressOverlay();
-	BuildOverlay(icons, bDisableInteraction);
+	const bool bOverlayHovered = DrawOverlay(icons, bDisableInteraction);
 	ImGui::EndChild();
 	ImGui::EndDisabled();
 	ImGui::End();
-}
-
-void ViewportPanel::BeginViewportWindow() const
-{
-	ImGuiIO& io = ImGui::GetIO();
-	const float width = (std::max) (MinimumViewportExtent, io.DisplaySize.x - m_leftInsetPixels - m_rightInsetPixels);
-	const float height = (std::max) (MinimumViewportExtent, io.DisplaySize.y - m_topInsetPixels - m_bottomInsetPixels);
-
-	ImGui::SetNextWindowPos(ImVec2(m_leftInsetPixels, m_topInsetPixels), ImGuiCond_Always);
-	ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_Always);
-
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-	ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
-	ImGui::PopStyleVar(); // WindowPadding
-}
-
-void ViewportPanel::BeginViewportSurface()
-{
-	m_bHasInputBounds = false;
-	const float surfaceRegionHeight = (std::max) (MinimumViewportExtent, ImGui::GetContentRegionAvail().y);
-	ImGui::BeginChild("##ViewportSurface", ImVec2(0.0f, surfaceRegionHeight), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-	const ImVec2 viewportMin = ImGui::GetWindowPos();
-	m_inputLeft = viewportMin.x;
-	m_inputTop = viewportMin.y;
-	m_inputRight = viewportMin.x + ImGui::GetWindowWidth();
-	m_inputBottom = viewportMin.y + ImGui::GetWindowHeight();
-	m_bHasInputBounds = m_inputRight > m_inputLeft && m_inputBottom > m_inputTop;
+	if (bOverlayHovered || surface.x <= 0.0f || surface.y <= 0.0f)
+	{
+		return std::nullopt;
+	}
+	return ViewportInputBounds{.Left = origin.x, .Top = origin.y, .Right = origin.x + surface.x, .Bottom = origin.y + surface.y};
 }
 
 void ViewportPanel::BuildViewportImage()
@@ -242,7 +177,7 @@ void ViewportPanel::BuildViewportImage()
 	const RenderProduct* finalColor = m_renderProducts.FindProduct(RenderOutputFlags::FinalColorLdr);
 	if (!m_finalColorTexture || finalColor == nullptr)
 	{
-		BuildEmptyState();
+		ImGui::TextDisabled("Waiting for viewport output.");
 	}
 	else
 	{

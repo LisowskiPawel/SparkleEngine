@@ -46,17 +46,14 @@ Reuse the [design and checks record](../../../build/validation/portfolio-platfor
 **Implementation prompt:**
 
 ```text
-Finish Stage 0 of Docs/Implementation/PortfolioReduction/19_Platform.md. Use the existing design record and the shared stage protocol.
+Finish Stage 0 of Docs/Implementation/PortfolioReduction/19_Platform.md. Use the existing design record.
+
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Refresh the applicable focus, drag, resize and input-routing observations after the owning Editor and Application changes. Use the existing native checks for the affected adapters and DPI cases. Keep unavailable physical input, mixed-DPI and Vulkan observations open at their owning qualification.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
-
 Acceptance criteria
 - Reference shape. Study SDL3/ImGui native window and Vulkan surface examples in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. Trace native SDL window/input operations, event delivery and RHI surface consumption. Identify the short Platform entry points and the separate ownership of native surface/device setup.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Reconcile platform consumers and retain the fixed adapter
@@ -67,29 +64,19 @@ Decisions: PL-01, PL-02, PL-03, PL-04.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/19_Platform.md: Reconcile platform consumers and retain the fixed adapter.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Update consumers only where App/Editor/RHI system cuts changed contracts. Remove last-consumer forwarding after proof, retaining both fixed input delivery paths and custom title-bar hit testing. No SDL replacement, generic input plugin system, new OS backend or serialized input bottleneck is authorized.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study SDL3/ImGui native window and Vulkan surface examples in Docs/References.md#integration-precedents. SDL owns window/input mechanics and hands native properties or a Vulkan surface to its existing consumer. Separate event mapping and delivery from UI hit-test policy and renderer queue ownership.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Check focus loss releases, UI capture, viewport camera routing, deferred delivery lifetime, resize, windowed/borderless behavior and native surfaces on both APIs at supported DPI. Prior isolated platform results do not qualify all DPI/hardware cases. There is no independent approved system deletion or promised net saving in this all-retained module.
 
 Failure modes to reject
 - Window/input cleanup drops custom hit testing, focus-release events or a retained immediate/deferred delivery mode.
 - Events/surface handles cross the wrong affinity boundary, or old platform/input routing remains as a hidden alternative.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -99,9 +86,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/19_Platform.md. Review Engine/Platform across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with SDL3 initialization, native window/surface setup, window state and input routing. Remove routine event/window logs, repeated error wrappers and hover-only copy or state with no consumer. Keep action-changing native errors, focus/capture/DPI behavior, hit testing and immediate/deferred input lifetime.
 
@@ -109,9 +94,6 @@ Exercise the affected window or input path and the relevant native failure or fo
 
 Acceptance criteria
 - Reference shape. Study SDL3/ImGui native window and Vulkan surface examples in Docs/References.md#integration-precedents and NVIDIA engineering standards in Docs/References.md#code-style. Report a useful native error once through its existing owner. Keep window/input workflow readable and delete redundant check/log wrappers without combining event translation, window lifetime and UI behavior.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

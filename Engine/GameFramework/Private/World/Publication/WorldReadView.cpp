@@ -22,17 +22,17 @@ WorldSequence WorldReadView::GetSequence() const noexcept
 
 std::span<const WorldCameraReadData> WorldReadView::GetCameras() const noexcept
 {
-	return m_storage != nullptr ? std::span<const WorldCameraReadData>(m_storage->Cameras) : std::span<const WorldCameraReadData>{};
+	return m_storage && m_storage->Cameras ? std::span(*m_storage->Cameras) : std::span<const WorldCameraReadData>{};
 }
 
 std::span<const WorldLightReadData> WorldReadView::GetLights() const noexcept
 {
-	return m_storage != nullptr ? std::span<const WorldLightReadData>(m_storage->Lights) : std::span<const WorldLightReadData>{};
+	return m_storage && m_storage->Lights ? std::span(*m_storage->Lights) : std::span<const WorldLightReadData>{};
 }
 
 std::span<const WorldMeshReadData> WorldReadView::GetMeshes() const noexcept
 {
-	return m_storage != nullptr ? std::span<const WorldMeshReadData>(m_storage->Meshes) : std::span<const WorldMeshReadData>{};
+	return m_storage && m_storage->Meshes ? std::span(*m_storage->Meshes) : std::span<const WorldMeshReadData>{};
 }
 
 const std::optional<SkyEnvironment>& WorldReadView::GetSkyEnvironment() const noexcept

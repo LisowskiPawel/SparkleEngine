@@ -25,17 +25,10 @@ std::span<const DirectX::XMFLOAT4X4> RenderScene::FindPreviousJointMatrices(Rend
 	return history != m_jointMatrixHistory.end() ? std::span<const DirectX::XMFLOAT4X4>{history->second} : std::span<const DirectX::XMFLOAT4X4>{};
 }
 
-std::span<const float> RenderScene::FindPreviousMorphWeights(RenderObjectId primitiveId) const noexcept
-{
-	const auto history = m_morphWeightHistory.find(primitiveId);
-	return history != m_morphWeightHistory.end() ? std::span<const float>{history->second} : std::span<const float>{};
-}
-
 void RenderScene::CommitContinuity(std::span<const PreparedRenderPrimitive> primitives, const RenderDeformationWork& deformation)
 {
 	CommitPreviousWorldTransforms(primitives);
 	CommitJointMatrixContinuity(deformation);
-	CommitMorphWeightContinuity(deformation);
 }
 
 void RenderScene::CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives)
@@ -91,56 +84,8 @@ void RenderScene::CommitJointMatrixContinuity(const RenderDeformationWork& defor
 	}
 }
 
-void RenderScene::CommitMorphWeightContinuity(const RenderDeformationWork& deformation)
-{
-	const auto retainsMorphHistory = [&deformation](const RenderMorphWeightCopyRange& range) noexcept
-	{
-		const std::size_t begin = range.OutputOffset;
-		const std::size_t end = begin + range.TargetCount;
-		if (end > deformation.MorphWeights.size())
-		{
-			return false;
-		}
-		const std::span<const float> weights{deformation.MorphWeights.data() + begin, range.TargetCount};
-		return !range.Current.empty() || !std::all_of(weights.begin(), weights.end(), [](float weight) { return weight == 0.0f; });
-	};
-
-	std::size_t morphRangeIndex = 0u;
-	for (auto history = m_morphWeightHistory.begin(); history != m_morphWeightHistory.end();)
-	{
-		while (morphRangeIndex < deformation.MorphWeightCopyRanges.size() && deformation.MorphWeightCopyRanges[morphRangeIndex].Object < history->first)
-		{
-			++morphRangeIndex;
-		}
-
-		const bool bRetainFirst = morphRangeIndex < deformation.MorphWeightCopyRanges.size() && deformation.MorphWeightCopyRanges[morphRangeIndex].Object == history->first;
-		const bool bRetain = bRetainFirst && (retainsMorphHistory(deformation.MorphWeightCopyRanges[morphRangeIndex]));
-
-		if (!bRetain)
-		{
-			history = m_morphWeightHistory.erase(history);
-		}
-		else
-		{
-			++history;
-		}
-	}
-
-	for (const RenderMorphWeightCopyRange& range : deformation.MorphWeightCopyRanges)
-	{
-		const std::size_t begin = range.OutputOffset;
-		const std::size_t end = begin + range.TargetCount;
-		if (end <= deformation.MorphWeights.size() && retainsMorphHistory(range))
-		{
-			std::vector<float>& history = m_morphWeightHistory[range.Object];
-			history.assign(deformation.MorphWeights.begin() + begin, deformation.MorphWeights.begin() + end);
-		}
-	}
-}
-
 void RenderScene::ResetContinuity() noexcept
 {
 	m_previousWorldTransforms.clear();
 	m_jointMatrixHistory.clear();
-	m_morphWeightHistory.clear();
 }

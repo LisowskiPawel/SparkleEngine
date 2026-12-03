@@ -4,7 +4,6 @@
 #include "ImGui/EditorImGuiContext.h"
 #include "Editor/Public/Icons/EditorIconService.h"
 
-#include "Console/EditorConsoleSystem.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
 #include "Workspace/MainMenuBarPanel.h"
@@ -30,10 +29,10 @@
 
 void UI::Implementation::AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole)
 {
-	m_editorConsoleSystem->AppendOutput(std::move(record));
+	m_console.Append(std::move(record));
 	if (bShowConsole)
 	{
-		m_editorConsoleSystem->OpenConsole();
+		m_consolePanel.RequestFocus();
 	}
 }
 
@@ -65,7 +64,6 @@ void UI::Implementation::SetViewportOverlay(std::unique_ptr<ViewportOverlay> ove
 
 void UI::Implementation::SetViewportRenderProducts(const ViewportRenderProducts& products) noexcept
 {
-	m_viewportGeneration = products.GetGeneration();
 	m_viewportPanel->SetRenderProducts(products);
 }
 
@@ -83,20 +81,7 @@ bool UI::Implementation::ConsumeShaderReloadRequest() noexcept
 
 void UI::Implementation::SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler)
 {
-	if (handler)
-	{
-		m_mainMenuBar->SetShaderCompileHandler(
-		    [this, compile = handler](bool bGenerateSymbols)
-		    {
-			    ConsoleCommandResult result = compile(bGenerateSymbols);
-			    AppendConsoleOutput({result.Severity, std::move(result.Message)}, true);
-		    });
-	}
-	else
-	{
-		m_mainMenuBar->SetShaderCompileHandler({});
-	}
-	m_editorConsoleSystem->SetShaderCompileHandler(std::move(handler));
+	m_console.SetShaderCompileHandler(std::move(handler));
 }
 
 ViewportOutputAction UI::Implementation::ConsumeViewportOutputAction() noexcept
@@ -110,6 +95,17 @@ UiRenderPacket UI::Implementation::ConsumeRenderPacket()
 }
 
 UI::Implementation::Implementation(EditorHostServices hostServices) :
+    m_consoleVariables(std::move(hostServices.ConsoleVariables)),
+    m_console(
+        ConsoleCommandActions{
+            .Variables = m_consoleVariables,
+            .ReloadShaders =
+                [this]()
+            {
+	            m_bShaderReloadRequested = true;
+	            return ConsoleCommandResult::Success("Shader reload requested.");
+            }}),
+    m_consolePanel(m_console),
     m_scene(EditorSceneSource{.AcquireReadView = std::move(hostServices.AcquireWorldReadView), .MaterialVariants = std::move(hostServices.MaterialVariants)}, std::move(hostServices.SubmitWorldEdit)),
     m_timer(hostServices.GameTimer),
     m_levelSession(hostServices.Levels),
@@ -119,8 +115,6 @@ UI::Implementation::Implementation(EditorHostServices hostServices) :
 	m_renderPacketBuilder = std::make_unique<ImGuiRenderPacketBuilder>();
 
 	InitializeRenderingSettings(hostServices);
-	InitializeConsole(std::move(hostServices.ConsoleVariables));
-
 	InitializeImGuiContext();
 	m_imguiContext->ApplyDpiScale(m_window.GetDpiScale());
 	if (!m_imguiContext->InitializePlatformBackend())
@@ -141,5 +135,5 @@ void UI::Implementation::Update()
 {
 	NewFrame();
 	Build();
-	m_renderPacket = m_renderPacketBuilder->Build(*ImGui::GetDrawData(), UiPresentationMode::Viewport, m_viewportGeneration);
+	m_renderPacket = m_renderPacketBuilder->Build(*ImGui::GetDrawData(), UiPresentationMode::Viewport, m_viewportPanel->GetDisplayedGeneration());
 }

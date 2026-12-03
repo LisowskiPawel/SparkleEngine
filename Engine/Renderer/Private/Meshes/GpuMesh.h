@@ -8,7 +8,6 @@
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 #include "Scene/Meshes/MeshSkinningData.h"
-#include "ShaderData/MorphTargetShaderData.h"
 
 #include <DirectXMath.h>
 
@@ -67,8 +66,6 @@ public:
 
 	RhiGpuDescriptorHandle GetSkinInfluencesShaderResourceView() const noexcept { return m_skinInfluences.GetShaderResourceView(); }
 
-	RhiGpuDescriptorHandle GetMorphTargetDeltasShaderResourceView() const noexcept { return m_morphTargets.GetShaderResourceView(); }
-
 	RhiRayTracingGeometryDesc GetRayTracingGeometry() const noexcept;
 
 	const GpuMeshBounds& GetLocalBounds() const noexcept { return m_localBounds; }
@@ -83,15 +80,11 @@ public:
 
 	std::span<const VertexSkinInfluence> GetSkinInfluences() const noexcept { return m_cpuSkinInfluences; }
 
-	std::uint32_t GetMorphTargetCount() const noexcept { return m_morphTargetCount; }
-
-	std::span<const MorphTargetDeltaData> GetMorphTargetDeltas() const noexcept { return m_morphTargetDeltas; }
-
 private:
 	void CreateGeometryBuffers(RenderCommandList& commandList, const MeshData& meshData);
 	void CreateVertexBuffer(RenderCommandList& commandList, const MeshData& meshData);
 	void CreateIndexBuffer(RenderCommandList& commandList, const MeshData& meshData);
-	void CreateDeformationBuffers(RenderCommandList& commandList, GpuMeshPreparedData& preparedData);
+	void CreateSkinInfluenceBuffer(RenderCommandList& commandList, GpuMeshPreparedData& preparedData);
 	void CommitPreparedData(GpuMeshPreparedData&& preparedData);
 
 	RenderHardwareInterface* m_renderHardwareInterface = nullptr;
@@ -99,7 +92,6 @@ private:
 	GpuMeshBuffer m_vertexBuffer;
 	GpuMeshBuffer m_indexBuffer;
 	GpuMeshBuffer m_skinInfluences;
-	GpuMeshBuffer m_morphTargets;
 	RhiVertexBufferView m_vertexBufferView{};
 	RhiIndexBufferView m_indexBufferView{};
 
@@ -109,6 +101,4 @@ private:
 	std::vector<RayTracingHitVertex> m_rayTracingHitVertices;
 	std::vector<std::uint32_t> m_rayTracingHitIndices;
 	std::vector<VertexSkinInfluence> m_cpuSkinInfluences;
-	std::vector<MorphTargetDeltaData> m_morphTargetDeltas;
-	std::uint32_t m_morphTargetCount = 0;
 };

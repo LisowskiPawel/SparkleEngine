@@ -3,7 +3,6 @@
 #include "SparkleLauncher/OperationModel.h"
 #include "SparkleLauncher/LauncherProcess.h"
 #include "SparkleLauncher/LauncherContentDefaults.h"
-#include "SparkleLauncher/SourceDependencyState.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -76,32 +75,6 @@ namespace SparkleLauncher
 		Rider
 	};
 
-	enum class BuildFilesFreshnessState : std::uint8_t
-	{
-		Current,
-		BuildDirectoryMissing,
-		CMakeCacheMissing,
-		SolutionMissing,
-		GeneratorMismatch,
-		FeatureSetMismatch,
-		FreshnessStampMissing,
-		FreshnessStampMismatch,
-		SourceListChanged,
-		BuildInputChanged,
-		Unsupported
-	};
-
-	struct BuildFilesFreshnessStatus
-	{
-		BuildFilesFreshnessState State = BuildFilesFreshnessState::Unsupported;
-		bool bCurrent = false;
-		std::filesystem::path BuildDirectory;
-		std::filesystem::path CachePath;
-		std::filesystem::path SolutionPath;
-		std::filesystem::path StampPath;
-		std::string Summary;
-	};
-
 	enum class BuildWorkspaceOperationKind : std::uint8_t
 	{
 		SyncCode,
@@ -136,8 +109,8 @@ namespace SparkleLauncher
 		WorkspaceIde PreferredIde = WorkspaceIde::VisualStudio;
 		WorkspaceCompiler Compiler = WorkspaceCompiler::Msvc;
 		std::vector<BuildWorkspaceScope> SelectedScopes = {BuildWorkspaceScope::Editor, BuildWorkspaceScope::Game, BuildWorkspaceScope::CookTools};
-		std::string SourceDependencyId;
 		bool bForceConfigure = false;
+		std::string SourceDependencyId;
 	};
 
 	struct BuildWorkspaceOperationStep
@@ -145,7 +118,6 @@ namespace SparkleLauncher
 		std::string Id;
 		std::string DisplayName;
 		Process::ChildProcessRequest Request;
-		bool bUpdatesBuildFilesFreshness = false;
 	};
 
 	struct BuildWorkspaceOperationPlan
@@ -154,8 +126,7 @@ namespace SparkleLauncher
 		BuildWorkspaceOperationRequest Request;
 		BuildWorkspaceOperationKind Kind = BuildWorkspaceOperationKind::SyncCode;
 		BuildToolchainStatus Toolchain;
-		BuildFilesFreshnessStatus Freshness;
-		SourceDependencyInventoryStatus SourceDependencies;
+		bool bConfigure = false;
 		std::vector<BuildWorkspaceOperationStep> Steps;
 		std::vector<std::string> ReadinessMessages;
 		bool bCanRun = false;
@@ -170,13 +141,9 @@ namespace SparkleLauncher
 	std::string WorkspaceCompilerCommandLineValue(WorkspaceCompiler compiler);
 	bool TryParseWorkspaceCompiler(std::string_view text, WorkspaceCompiler& outCompiler);
 	WorkspaceFeatureSettings GetLauncherWorkspaceFeatureSettings();
-	bool HasIncompleteEnabledSourceDependencies(const BuildWorkspaceOperationPlan& plan);
-	bool BuildWorkspaceOperationRequiresConfigureStep(const BuildWorkspaceOperationPlan& plan);
 	const std::vector<BuildWorkspaceOperationDefinition>& GetBuildWorkspaceOperationDefinitions();
 	const BuildWorkspaceOperationDefinition* FindBuildWorkspaceOperationDefinition(std::string_view operationId);
 	BuildToolchainStatus DetectBuildToolchain(WorkspaceIde preferredIde, WorkspaceCompiler compiler = WorkspaceCompiler::Msvc);
-	BuildFilesFreshnessStatus CheckBuildFilesFreshness(const std::filesystem::path& workspaceRoot, const BuildToolchainStatus& toolchain);
-	bool UpdateBuildFilesFreshnessStamp(const std::filesystem::path& workspaceRoot, const BuildToolchainStatus& toolchain, std::string& errorMessage);
 	BuildWorkspaceOperationPlan PlanLauncherOperation(std::string_view operationId, const BuildWorkspaceOperationRequest& request);
 	OperationRecord RunLauncherOperationPlan(BuildWorkspaceOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback = {}, std::stop_token cancellation = {});
 }

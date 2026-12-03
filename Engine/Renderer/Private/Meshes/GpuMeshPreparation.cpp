@@ -4,7 +4,6 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Scene/Meshes/Mesh.h"
 #include "Scene/Meshes/MeshData.h"
-#include "Scene/Meshes/MeshMorphData.h"
 #include "Scene/Meshes/SkeletalCookedMesh.h"
 
 #include <algorithm>
@@ -12,8 +11,6 @@
 
 static void BuildBoundsAndRayTracing(GpuMeshPreparedData& output);
 static void BuildSkinInfluences(GpuMeshPreparedData& output);
-static void BuildMorphTargets(GpuMeshPreparedData& output);
-static MorphTargetDeltaData ConvertMorphTargetDelta(const MeshMorphTargetDelta& delta) noexcept;
 
 std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& source)
 {
@@ -43,14 +40,6 @@ std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& s
 			throw Diagnostics::Error("Skeletal mesh skin influence count does not match its vertex count.");
 		}
 		add(skeletal->GetSkeletalMeshData().skinInfluences.size(), sizeof(VertexSkinInfluence));
-		for (const MeshMorphTarget& target : skeletal->GetSkeletalMeshData().morphTargets)
-		{
-			if (!target.IsValidForVertexCount(mesh.vertices.size()))
-			{
-				throw Diagnostics::Error("Skeletal mesh morph target does not match its vertex count.");
-			}
-			add(target.deltas.size(), sizeof(MorphTargetDeltaData));
-		}
 	}
 	return bytes;
 }
@@ -58,13 +47,13 @@ std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& s
 std::uint64_t GpuMeshPreparedData::GetDecodedByteSize() const noexcept
 {
 	return RayTracingVertices.size() * sizeof(RayTracingHitVertex) + RayTracingIndices.size() * sizeof(std::uint32_t) + SkinInfluences.size() * sizeof(VertexSkinInfluence)
-	    + GpuSkinInfluences.size() * sizeof(VertexSkinInfluenceData) + MorphTargetDeltas.size() * sizeof(MorphTargetDeltaData);
+	    + GpuSkinInfluences.size() * sizeof(VertexSkinInfluenceData);
 }
 
 std::uint64_t GpuMeshPreparedData::GetResidentByteSize() const noexcept
 {
 	const MeshData& meshData = Source.GetResource()->GetMeshData();
-	return GetDecodedByteSize() + meshData.GetVertexBufferSize() + meshData.GetIndexBufferSize() + (std::max<std::size_t>(MorphTargetDeltas.size(), 1u) * sizeof(MorphTargetDeltaData));
+	return GetDecodedByteSize() + meshData.GetVertexBufferSize() + meshData.GetIndexBufferSize();
 }
 
 GpuMeshPreparedData PrepareGpuMesh(const ImmutableRenderMeshHandle& source)
@@ -84,7 +73,6 @@ GpuMeshPreparedData PrepareGpuMesh(const ImmutableRenderMeshHandle& source)
 
 	BuildBoundsAndRayTracing(output);
 	BuildSkinInfluences(output);
-	BuildMorphTargets(output);
 	const bool bPreparedSkinningTracingIndices = output.RayTracingVertices.empty() || output.RayTracingIndices.size() < 3u;
 	const bool bInvalidPreparedSkinning = bPreparedSkinningTracingIndices || (output.GpuSkinInfluences.size() != output.RayTracingVertices.size());
 
@@ -147,38 +135,6 @@ static void BuildSkinInfluences(GpuMeshPreparedData& output)
 	}
 }
 
-static void BuildMorphTargets(GpuMeshPreparedData& output)
-{
-	const auto* skeletalMesh = dynamic_cast<const SkeletalCookedMesh*>(output.Source.GetResource().get());
-	if (skeletalMesh == nullptr)
-	{
-		return;
-	}
-
-	const MeshMorphData& morphTargets = skeletalMesh->GetSkeletalMeshData().morphTargets;
-	if (morphTargets.empty())
-	{
-		return;
-	}
-
-	const std::size_t vertexCount = output.RayTracingVertices.size();
-	output.MorphTargetDeltas.reserve(vertexCount * morphTargets.size());
-	for (const MeshMorphTarget& target : morphTargets)
-	{
-		if (!target.IsValidForVertexCount(vertexCount))
-		{
-			throw Diagnostics::Error("Skeletal mesh morph target does not match its vertex count.");
-		}
-
-		for (const MeshMorphTargetDelta& delta : target.deltas)
-		{
-			output.MorphTargetDeltas.push_back(ConvertMorphTargetDelta(delta));
-		}
-	}
-
-	output.MorphTargetCount = static_cast<std::uint32_t>(morphTargets.size());
-}
-
 VertexSkinInfluenceData ConvertGpuMeshSkinInfluence(const VertexSkinInfluence& influence) noexcept
 {
 	return VertexSkinInfluenceData{
@@ -186,12 +142,4 @@ VertexSkinInfluenceData ConvertGpuMeshSkinInfluence(const VertexSkinInfluence& i
 	    .JointIndices1 = {influence.jointIndices[4], influence.jointIndices[5], influence.jointIndices[6], influence.jointIndices[7]},
 	    .JointWeights0 = {influence.jointWeights[0], influence.jointWeights[1], influence.jointWeights[2], influence.jointWeights[3]},
 	    .JointWeights1 = {influence.jointWeights[4], influence.jointWeights[5], influence.jointWeights[6], influence.jointWeights[7]}};
-}
-
-static MorphTargetDeltaData ConvertMorphTargetDelta(const MeshMorphTargetDelta& delta) noexcept
-{
-	return MorphTargetDeltaData{
-	    .Position = {delta.position.x, delta.position.y, delta.position.z, 0.0f},
-	    .Normal = {delta.normal.x, delta.normal.y, delta.normal.z, 0.0f},
-	    .Tangent = {delta.tangent.x, delta.tangent.y, delta.tangent.z, 0.0f}};
 }

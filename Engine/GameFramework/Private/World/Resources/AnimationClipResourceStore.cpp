@@ -24,22 +24,15 @@ namespace ECS
 		{
 			return nullptr;
 		}
-		const BoundAnimationClip& entry = m_entries[handle.Slot];
-		return entry.TargetGeneration != 0 ? &entry : nullptr;
+		return &m_entries[handle.Slot];
 	}
 
-	bool AnimationClipResourceStore::ResolveTargets(const SkeletonResourceStore& skeletons, std::uint32_t targetGeneration) noexcept
+	void AnimationClipResourceStore::ResolveTargets(const SkeletonResourceStore& skeletons) noexcept
 	{
-		if (targetGeneration == 0)
-		{
-			return false;
-		}
 		for (BoundAnimationClip& entry : m_entries)
 		{
 			entry.Skeleton = skeletons.Find(entry.Resource.targetSkeletonAssetId);
-			entry.TargetGeneration = targetGeneration;
 		}
-		return true;
 	}
 
 }

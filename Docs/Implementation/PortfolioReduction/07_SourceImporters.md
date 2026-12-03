@@ -48,7 +48,7 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | --- | --- | --- |
 | IM-03, RV-05; stage 1 | PLY-only importer/dispatch. Remove SourceSceneImporter format admission, PLY adapter/options/build selection and ASSIMP_BUILD_PLY_IMPORTER ON in ThirdParty/assimp/Dependency.cmake. Recompute upstream compiled objects/deployment/notices actually affected; no whole Assimp deletion. | FBX importer/material bounds patch and shared Assimp conversion/zlib/runtime; cached upstream source and historical evidence are not authored source savings. |
 | IM-06; stage 1 | FBX embedded texture extraction/cache/TGA encoder. Retire FbxEmbeddedTextureImporter, extraction vector/material handoff, imported-cache root helper and cache-path/encoding APIs only if their last users vanish. Check Core/ToolSupport and texture request source-root logic. | External Bistro DDS and Knight FBX; shared PNG/TGA/stb, JPEG/WIC, zlib/TinyEXR and any non-embedded input users. |
-| IM-08; stage 2 | Unused Step/Cubic curve semantics. Retire only unused sampler enum/validation/tangent coefficients/interpolation branches and cook resampling paths after all retained animation producers use the proven subset. Regenerate cooked data; no reader compatibility version. | Required linear TRS/quaternion sampling, timing/rotations and any Step/Cubic semantics actually needed by Knight/Cesium until equivalence passes. |
+| IM-08; stage 2 | Unused Step/Cubic curve semantics. Retire only unused sampler enum/validation/tangent coefficients/interpolation branches and cook resampling paths after all retained animation producers use the proven subset. Regenerate cooked data for the current reader. | Required linear TRS/quaternion sampling, timing/rotations and any Step/Cubic semantics actually needed by Knight/Cesium until equivalence passes. |
 | IM-09; stage 2 | Unbounded every-source-animation-clip obligation. Close generic clip selectors/catalog/state/metadata/load paths superseded by explicit required clips, while checking multiple skeleton associations and downstream Ozz/cooker/runtime consumers. | Every channel/clip necessary for the selected Knight/Cesium motion; no static-pose fallback or forced serial prep. |
 
 ## Stage 1: Remove PLY and embedded FBX texture extraction
@@ -59,29 +59,19 @@ Decisions: IM-03, IM-06, RV-05.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/07_SourceImporters.md: Remove PLY and embedded FBX texture extraction.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Delete PLY-only reader/dispatch/build options and stop compiling Assimp's PLY importer (ASSIMP_BUILD_PLY_IMPORTER) and FBX embedded-image extraction/cache/TGA encoding plus exclusive callers and cache writes. Retain Assimp FBX and externally resolved Bistro DDS, PNG/JPEG/default EXR routes. Remove unsupported admission explicitly; do not delete shared Assimp or TGA decoding used elsewhere. GameFramework owns morph removal through this importer.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Delete PLY-only reader/dispatch/build options and stop compiling Assimp's PLY importer (ASSIMP_BUILD_PLY_IMPORTER) and FBX embedded-image extraction/cache/TGA encoding plus exclusive callers and cache writes. Retain Assimp FBX and externally resolved Bistro DDS, PNG/JPEG/default EXR routes. Remove unsupported admission explicitly; do not delete shared Assimp or TGA decoding used elsewhere.
 
 Acceptance criteria
 - Reference shape. Study Assimp build options alongside cgltf parsing and accessors in Docs/References.md#integration-precedents. Disable PLY at the vendor target and retire its Sparkle dispatch. Keep FBX geometry ingest and external texture resolution distinct so deleting embedded-image extraction leaves no report/cache adapter.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Native retained FBX imports confirm no embedded payload is required; missing external texture errors stay actionable. PLY/embedded unsupported inputs fail cleanly and cannot partially replace accepted outputs. Knight skeleton/geometry and Bistro material/camera/light conversion remain intact.
 
 Failure modes to reject
 - PLY/embedded extraction survives through another dispatch/cache route or a permissive fallback.
 - Shared FBX/Assimp/external DDS conversion is deleted, or native import reveals a retained embedded-texture need.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Narrow animation curves and clip selection conditionally
@@ -92,29 +82,19 @@ Decisions: IM-08, IM-09.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/07_SourceImporters.md: Narrow animation curves and clip selection conditionally.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Select required Knight/Cesium clips explicitly; drop Step/Cubic/all-source-clips obligations only after prepared equivalent data passes. Preserve linear TRS/quaternion interpolation, timing, bind transforms, joint association and all required channels. Integrate with SceneCooker Ozz preparation; do not add a second runtime conversion path or force one worker.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and Ozz offline builder and runtime sampling job in Docs/References.md#integration-precedents. Identify source interpolation and selected clips at import. Cook compatible tracks offline and leave runtime sampling with Ozz. Split clip selection from interpolation mechanics and use the existing equivalence gate.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Import/cook and threaded runtime playback of Knight and CesiumMan on both APIs preserve motion, skinning, previous-frame and RT geometry behavior. If either needs a supposedly removed curve/clip route, retain that minimum support and leave the cut conditional. Source declarations or a static pose do not pass.
 
 Failure modes to reject
 - Required Knight/Cesium clips/curves/channels are lost or alter bind pose, timing, skinning or RT motion.
 - A forced linear/static fallback hides missing semantics, or both old/new animation admission routes are kept.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Narrow retained conversion flow and external references
@@ -125,29 +105,19 @@ Decisions: IM-01, IM-02, IM-04, IM-05, IM-07, RV-04.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/07_SourceImporters.md: Narrow retained conversion flow and external references.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 After fixed Knight preparation, remove unused importer-to-cooker adapters and duplicated coordinate/unit/material conversion. Keep source cameras/lights and MikkTSpace-backed missing tangents: DamagedHelmet plus ABeautifulGame need them. Retain current FBX source pipeline, not an external-only conversion replacement.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study cgltf parsing and accessors in Docs/References.md#integration-precedents and glTF 2.0 specification in Docs/References.md#path-transport-and-materials. Native parsing/buffer reads feed a single translation for units, tangents and materials. Keep camera/light extraction and material conversion in cohesive capability owners with no repeated coordinate or reference policy.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Check geometry/index bounds, normals/tangents/handedness, units, camera/light transforms and texture paths. Compare imported/cooked outputs and bounded rendered examples; retained inputs render correctly, and narrowed admissions have no permissive fallback.
 
 Failure modes to reject
 - Unit/coordinate/tangent/camera/light/material conversion is duplicated or applied twice.
 - DamagedHelmet/ABeautifulGame normal mapping or retained FBX behavior regresses while a metadata-only check passes.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -157,9 +127,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/07_SourceImporters.md. Review Tools/Import/SourceImporters across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with retained glTF/GLB and Assimp FBX admission and conversion. Remove per-file or per-item success chatter, redundant internal guards and catches that reissue the same parser failure. Keep rejection of malformed inputs and bad bounds, checked index and binding conversion, and the source context needed to fix a failed import.
 
@@ -167,9 +135,6 @@ Compare an affected retained import through its cooker and verify rejection of a
 
 Acceptance criteria
 - Reference shape. Study cgltf parsing and accessors in Docs/References.md#integration-precedents. Leave one parser/admission failure and checked translation at its owner. Remove repeated adapter checks or success messages without moving native parsing or vertex/material conversion into workflow code.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

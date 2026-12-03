@@ -39,9 +39,8 @@ namespace ECS
 		const bool bDerivedStateAdded = bCameraAdded && (m_registry.Add(entity, CameraDerivedState{}));
 		const bool bVisibilityAdded = bDerivedStateAdded && (m_registry.Add(entity, Visibility{}));
 		const bool bNameAdded = bVisibilityAdded && (m_registry.Add(entity, Name{std::move(entry.name)}));
-		const bool bIdentityAdded = bNameAdded && (m_registry.Add(entity, AuthoredIdentity{.SourceObjectId = ++m_nextCameraIdentity, .Kind = AuthoredObjectKind::Camera}));
 
-		if (!bIdentityAdded)
+		if (!bNameAdded)
 		{
 			m_registry.Destroy(entity);
 			return EntityId::Invalid();
@@ -55,14 +54,9 @@ namespace ECS
 		return entity;
 	}
 
-	std::size_t GameWorldState::GetCameraCount() const noexcept
+	std::span<const EntityId> GameWorldState::GetCameraEntities() const noexcept
 	{
-		return Count<Camera>();
-	}
-
-	EntityId GameWorldState::GetCameraEntity(std::size_t index) const noexcept
-	{
-		return EntityAt<Camera>(index);
+		return m_registry.GetStorage<Camera>().GetEntities();
 	}
 
 	bool GameWorldState::IsCamera(EntityId entity) const noexcept

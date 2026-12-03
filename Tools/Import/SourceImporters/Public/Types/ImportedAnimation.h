@@ -19,7 +19,6 @@ enum class ImportedAnimationTargetPath : std::uint8_t
 	Translation = 0,
 	Rotation = 1,
 	Scale = 2,
-	Weights = 3,
 	Unknown = 0xFFu,
 };
 

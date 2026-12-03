@@ -34,8 +34,7 @@ void RenderGpuRayTracing::RefreshPayloads(const PreparedRenderScene& preparedSce
 	{
 		BuildRenderGpuRayTracingPayloads(preparedScene, m_meshes, m_payloads);
 		const bool bRebuildRequiredInstanceCount = bTopologyChanged || m_payloads.InstanceCount == 0u;
-		const bool bTopologyRebuildRequiredVertices = bRebuildRequiredInstanceCount || (!m_topology.Vertices.GetBinding());
-		const bool bTopologyRebuildRequired = bTopologyRebuildRequiredVertices || (!m_topology.MorphTargetDeltas.GetBinding());
+		const bool bTopologyRebuildRequired = bRebuildRequiredInstanceCount || (!m_topology.Vertices.GetBinding());
 
 		if (bTopologyRebuildRequired)
 		{
@@ -65,7 +64,6 @@ RenderSceneGpuRayTracingBindings RenderGpuRayTracing::BuildBindings(const FrameS
 	return RenderSceneGpuRayTracingBindings{
 	    .Vertices = m_topology.Vertices.GetBinding(),
 	    .SkinInfluences = m_topology.SkinInfluences.GetBinding(),
-	    .MorphTargetDeltas = m_topology.MorphTargetDeltas.GetBinding(),
 	    .Indices = m_topology.Indices.GetBinding(),
 	    .Instances = storage.RayTracingInstances.GetBinding(),
 	    .Materials = storage.RayTracingMaterials.GetBinding(),
@@ -77,7 +75,6 @@ void RenderGpuRayTracing::UpdateTopology()
 {
 	m_topology.Vertices.Replace(m_resourceService, std::span{m_payloads.Vertices}, L"RayTracingHitVertices");
 	m_topology.SkinInfluences.Replace(m_resourceService, std::span{m_payloads.SkinInfluences}, L"RayTracingHitSkinInfluences");
-	m_topology.MorphTargetDeltas.Replace(m_resourceService, std::span{m_payloads.MorphTargetDeltas}, L"RayTracingHitMorphTargetDeltas");
 	m_topology.Indices.Replace(m_resourceService, std::span{m_payloads.Indices}, L"RayTracingHitIndices");
 }
 
@@ -91,7 +88,6 @@ void RenderGpuRayTracing::Reset() noexcept
 	}
 	m_topology.Vertices.Reset();
 	m_topology.SkinInfluences.Reset();
-	m_topology.MorphTargetDeltas.Reset();
 	m_topology.Indices.Reset();
 	m_payloads = {};
 	m_payloadRevision = 0u;

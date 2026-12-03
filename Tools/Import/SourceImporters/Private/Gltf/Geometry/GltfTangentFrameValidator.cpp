@@ -25,19 +25,6 @@ void GltfTangentFrameValidator::Validate(const ImportedMeshGeometry& geometry)
 	{
 		ValidateBaseFrame(geometry.vertices[vertexIndex], vertexIndex);
 	}
-
-	for (std::size_t targetIndex = 0; targetIndex < geometry.deformation.morphTargets.size(); ++targetIndex)
-	{
-		const ImportedMorphTarget& target = geometry.deformation.morphTargets[targetIndex];
-		if (target.deltas.size() != geometry.vertices.size())
-		{
-			throw Diagnostics::Error(std::format("glTF morph target {} contains {} deltas for {} remapped vertices.", targetIndex, target.deltas.size(), geometry.vertices.size()));
-		}
-		for (std::size_t vertexIndex = 0; vertexIndex < geometry.vertices.size(); ++vertexIndex)
-		{
-			ValidateMorphFrame(geometry.vertices[vertexIndex], target.deltas[vertexIndex], targetIndex, vertexIndex);
-		}
-	}
 }
 
 bool GltfTangentFrameValidator::IsFinite(const DirectX::XMFLOAT3& value) noexcept
@@ -65,14 +52,6 @@ void GltfTangentFrameValidator::ValidateBaseFrame(const ImportedVertex& vertex, 
 	{
 		throw Diagnostics::Error(std::format("Normal-mapped glTF vertex {} does not contain an orthonormal tangent frame.", vertexIndex));
 	}
-}
-
-void GltfTangentFrameValidator::ValidateMorphFrame(const ImportedVertex& vertex, const ImportedMorphTargetDelta& delta, std::size_t targetIndex, std::size_t vertexIndex)
-{
-	const DirectX::XMFLOAT3 normal{vertex.normal.x + delta.normal.x, vertex.normal.y + delta.normal.y, vertex.normal.z + delta.normal.z};
-	const DirectX::XMFLOAT3 tangent{vertex.tangent.x + delta.tangent.x, vertex.tangent.y + delta.tangent.y, vertex.tangent.z + delta.tangent.z};
-	const auto frameLabel = std::format("Normal-mapped glTF morph target {}, vertex {}", targetIndex, vertexIndex);
-	ValidateDirections(normal, tangent, frameLabel);
 }
 
 void GltfTangentFrameValidator::ValidateDirections(const DirectX::XMFLOAT3& normal, const DirectX::XMFLOAT3& tangent, std::string_view frameLabel)

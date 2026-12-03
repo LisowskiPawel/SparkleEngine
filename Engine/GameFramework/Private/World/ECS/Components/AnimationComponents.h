@@ -17,14 +17,13 @@ namespace ECS
 		constexpr auto operator<=>(const AnimationResourceHandle&) const noexcept = default;
 	};
 
-	struct AnimationOutputSlotHandle final
+	struct PoseSlotHandle final
 	{
 		std::uint32_t Slot = (std::numeric_limits<std::uint32_t>::max)();
-		std::uint32_t Generation = 0;
 
-		constexpr bool IsValid() const noexcept { return Slot != (std::numeric_limits<std::uint32_t>::max)() && Generation != 0; }
+		constexpr bool IsValid() const noexcept { return Slot != (std::numeric_limits<std::uint32_t>::max)(); }
 
-		constexpr auto operator<=>(const AnimationOutputSlotHandle&) const noexcept = default;
+		constexpr auto operator<=>(const PoseSlotHandle&) const noexcept = default;
 	};
 
 	struct AnimationState final
@@ -37,14 +36,9 @@ namespace ECS
 		bool bLooping = true;
 	};
 
-	struct MorphState final
-	{
-		AnimationOutputSlotHandle Weights;
-	};
-
 	struct SkinningState final
 	{
-		AnimationOutputSlotHandle Pose;
+		PoseSlotHandle Pose;
 		Assets::CookedAssetId SkeletonAssetId = Assets::InvalidCookedAssetId;
 	};
 }

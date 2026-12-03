@@ -3,6 +3,7 @@
 
 #include "World/ECS/Components/RenderingComponents.h"
 #include "World/ECS/Components/TransformComponents.h"
+#include "World/Loading/LevelInstallation.h"
 
 #include "World/Systems/CameraDerivedStateEvaluationSystem.h"
 #include "World/Systems/TransformEvaluationSystem.h"
@@ -15,8 +16,9 @@ namespace ECS
 	{
 		m_dirtyTransforms.reserve(MaximumPendingChanges);
 		m_pendingChanges.reserve(MaximumPendingChanges);
-		CommitDerivedStateAndPublish();
 	}
+
+	GameWorldState::~GameWorldState() noexcept = default;
 
 	void GameWorldState::MarkTransformDirty(EntityId entity) noexcept
 	{

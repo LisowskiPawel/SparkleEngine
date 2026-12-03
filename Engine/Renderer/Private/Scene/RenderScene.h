@@ -57,7 +57,6 @@ public:
 	void ResetContinuity() noexcept;
 	DirectX::XMFLOAT4X4 ResolvePreviousWorldMatrix(const RenderPrimitive& primitive) const noexcept;
 	std::span<const DirectX::XMFLOAT4X4> FindPreviousJointMatrices(RenderObjectId primitiveId) const noexcept;
-	std::span<const float> FindPreviousMorphWeights(RenderObjectId primitiveId) const noexcept;
 	const RenderPrimitive* Find(RenderObjectId primitiveId) const noexcept;
 
 	std::span<const RenderPrimitive> GetPrimitives() const noexcept { return m_primitives; }
@@ -73,10 +72,6 @@ public:
 	std::span<const RenderJointMatrixRange> GetJointMatrixRanges() const noexcept { return m_jointMatrixRanges; }
 
 	std::span<const DirectX::XMFLOAT4X4> GetJointMatrices() const noexcept { return m_jointMatrices; }
-
-	std::span<const RenderMorphWeightRange> GetMorphWeightRanges() const noexcept { return m_morphWeightRanges; }
-
-	std::span<const float> GetMorphWeights() const noexcept { return m_morphWeights; }
 
 	std::uint64_t GetSceneGeneration() const noexcept { return m_sceneGeneration; }
 
@@ -102,13 +97,11 @@ private:
 	void RetainReferencedGpuMeshes() noexcept;
 	void CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives);
 	void CommitJointMatrixContinuity(const RenderDeformationWork& deformation);
-	void CommitMorphWeightContinuity(const RenderDeformationWork& deformation);
 	bool IsObjectAvailable(RenderObjectId primitiveId, const RenderSceneDelta& delta) const noexcept;
 	static bool HasOrderedDeltaObjects(const RenderSceneDelta& delta) noexcept;
 	static bool HasConflictingDeltaObjects(const RenderSceneDelta& delta) noexcept;
 	static bool HasStrictlyOrderedDynamicObjects(std::span<const RenderObjectDynamicData> primitives) noexcept;
 	static bool HasStrictlyOrderedJointMatrixRanges(std::span<const RenderJointMatrixRange> ranges) noexcept;
-	static bool HasStrictlyOrderedMorphWeightRanges(std::span<const RenderMorphWeightRange> ranges) noexcept;
 	RenderPrimitive* FindMutable(RenderObjectId primitiveId) noexcept;
 
 	struct PreviousWorldTransform final
@@ -130,11 +123,8 @@ private:
 	std::vector<RenderLightData> m_lights;
 	std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
 	std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;
-	std::vector<RenderMorphWeightRange> m_morphWeightRanges;
-	std::vector<float> m_morphWeights;
 	std::vector<PreviousWorldTransform> m_previousWorldTransforms;
 	std::map<RenderObjectId, std::vector<DirectX::XMFLOAT4X4>> m_jointMatrixHistory;
-	std::map<RenderObjectId, std::vector<float>> m_morphWeightHistory;
 	std::uint64_t m_sceneGeneration = 0;
 	std::uint64_t m_sequenceNumber = 0;
 	std::uint64_t m_structuralRevision = 0;

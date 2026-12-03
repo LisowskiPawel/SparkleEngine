@@ -14,7 +14,8 @@ namespace LevelParsing
 		Level,
 		Camera,
 		Sky,
-		Lighting
+		Lighting,
+		Objects
 	};
 
 	struct ParsedLevelLine

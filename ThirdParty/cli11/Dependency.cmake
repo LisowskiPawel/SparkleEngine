@@ -7,7 +7,7 @@ sparkle_declare_git_dependency(cli11
     ID cli11 VERSION "${_sparkle_cli11_version}" PACKAGE_NAME "CLI11" LICENSE_ID "BSD-3-Clause"
     REQUIRED_PATHS CMakeLists.txt include/CLI/CLI.hpp include/CLI/App.hpp include/CLI/impl/App_inl.hpp LICENSE)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
+if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

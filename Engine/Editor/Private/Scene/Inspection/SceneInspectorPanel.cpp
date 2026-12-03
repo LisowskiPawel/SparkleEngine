@@ -23,11 +23,6 @@ SceneInspectorPanel::SceneInspectorPanel(EditorSceneSession& scene, float widthP
 {
 }
 
-void SceneInspectorPanel::SetTopInset(float topInsetPixels) noexcept
-{
-	m_topInsetPixels = topInsetPixels;
-}
-
 void SceneInspectorPanel::DrawSelectionHeader() noexcept
 {
 	const SceneObjectSelection& selection = m_scene.GetSelection();
@@ -121,16 +116,16 @@ void SceneInspectorPanel::BuildEditStatus() noexcept
 	ImGui::Separator();
 }
 
-void SceneInspectorPanel::BeginWindow() noexcept
+void SceneInspectorPanel::BeginWindow(float topInsetPixels) noexcept
 {
 	ImGuiIO& io = ImGui::GetIO();
 
 	constexpr float kMinWidth = 320.0f;
 	const float kMaxWidth = (std::max) (kMinWidth + 1.0f, io.DisplaySize.x * 0.7f);
 	m_widthPixels = std::clamp(m_widthPixels, kMinWidth, kMaxWidth);
-	const float panelHeight = (std::max) (1.0f, io.DisplaySize.y - m_topInsetPixels);
+	const float panelHeight = (std::max) (1.0f, io.DisplaySize.y - topInsetPixels);
 
-	ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - m_widthPixels, m_topInsetPixels), ImGuiCond_Always);
+	ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - m_widthPixels, topInsetPixels), ImGuiCond_Always);
 	ImGui::SetNextWindowSize(ImVec2(m_widthPixels, panelHeight), ImGuiCond_Once);
 	ImGui::SetNextWindowSizeConstraints(ImVec2(kMinWidth, panelHeight), ImVec2(kMaxWidth, panelHeight));
 
@@ -165,9 +160,9 @@ void SceneInspectorPanel::BuildInspectorTabs() noexcept
 	}
 }
 
-void SceneInspectorPanel::BuildUI(bool bDisableInteraction)
+void SceneInspectorPanel::BuildUI(float topInsetPixels, bool bDisableInteraction)
 {
-	BeginWindow();
+	BeginWindow(topInsetPixels);
 
 	if (!m_scene.GetModel().HasWorld())
 	{

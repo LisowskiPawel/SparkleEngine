@@ -11,7 +11,6 @@
 #include "Renderer/Private/RayTracing/RayTracingShaderFeatureFlags.h"
 #include "Renderer/Private/Scene/Materials/MaterialTextureTableCapability.h"
 #include "ShaderData/MeshInstanceShaderData.h"
-#include "ShaderData/MorphTargetShaderData.h"
 #include "ShaderData/LightGpuData.h"
 
 class RestirIndirectResolveCS final : public GlobalShader<RestirIndirectResolveCS>
@@ -46,7 +45,6 @@ public:
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SkyTexture)
 	SHADER_PARAMETER_SAMPLER(SamplerState, SamplerLinearNoMipWrapClampClamp)
 	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitVertex, RayTracingHitVertices)
-	SHADER_PARAMETER_BUFFER_SRV(MorphTargetDeltaData, MorphTargetDeltas)
 	SHADER_PARAMETER_BUFFER_SRV(uint32_t, RayTracingHitIndices)
 	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitInstance, RayTracingHitInstances)
 	SHADER_PARAMETER(std::uint32_t, EmissiveEnabled)
@@ -54,7 +52,6 @@ public:
 	SHADER_PARAMETER_BUFFER_SRV(MeshInstanceData, MeshInstances)
 	SHADER_PARAMETER_BUFFER_SRV(VertexSkinInfluenceData, SkinInfluences)
 	SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, JointMatrices)
-	SHADER_PARAMETER_BUFFER_SRV(float, MorphWeights)
 	SHADER_PARAMETER_BUFFER_SRV(DirectionalLightGpuData, DirectionalLights)
 	SHADER_PARAMETER_BUFFER_SRV(PointLightGpuData, PointLights)
 	SHADER_PARAMETER_BUFFER_SRV(SpotLightGpuData, SpotLights)

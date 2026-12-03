@@ -28,10 +28,9 @@ namespace Assets
 		manifest.lights = reader.ReadArray<CookedSceneLightRecord>(manifest.header.lightCount);
 		manifest.skeletonRefs = reader.ReadArray<CookedSceneSkeletonRef>(manifest.header.skeletonRefCount);
 		manifest.animationReferences = reader.ReadArray<CookedAnimationReference>(manifest.header.animationRefCount);
-		manifest.morphWeights = reader.ReadArray<float>(manifest.header.morphWeightCount);
 		manifest.materialVariants = reader.ReadArray<CookedSceneMaterialVariantRecord>(manifest.header.materialVariantCount);
 		manifest.materialVariantMappings = reader.ReadArray<CookedSceneMaterialVariantMappingRecord>(manifest.header.materialVariantMappingCount);
-		SceneManifestValidator::ValidateRecords(manifest);
+		SceneManifestValidator::ValidateRecords(manifest, budget);
 
 		if (reader.GetRemainingByteCount() != 0)
 		{

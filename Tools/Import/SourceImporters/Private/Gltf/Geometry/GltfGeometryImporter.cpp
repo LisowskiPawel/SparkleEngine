@@ -4,7 +4,6 @@
 
 #include "Gltf/Geometry/GltfMeshGeometryExtractor.h"
 #include "Gltf/Geometry/GltfMeshInstancingImporter.h"
-#include "Gltf/Geometry/GltfMorphTargetImporter.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Gltf/Animation/GltfSkinImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -109,8 +108,7 @@ void GltfGeometryImporter::ImportPrimitive(const NodeImportContext& context, con
 	ValidateDeformation(geometry, context.SkeletonIndex, primitiveLabel, importedScene);
 
 	const ImportedMaterialIndex materialIndex = ResolveMaterialIndex(context.Data, primitive, primitiveLabel, importedScene);
-	const std::vector<float> morphWeights = geometry.HasMorphTargets() ? GltfMorphTargetImporter::BuildNodeMorphWeights(context.Node, geometry.deformation.morphTargets.size()) : std::vector<float>{};
-	AppendInstances(context, importedPrimitiveIndex, materialIndex, morphWeights, importedScene);
+	AppendInstances(context, importedPrimitiveIndex, materialIndex, importedScene);
 }
 
 ImportedMeshPrimitiveIndex GltfGeometryImporter::ResolveImportedPrimitive(
@@ -138,7 +136,7 @@ ImportedMeshPrimitiveIndex GltfGeometryImporter::ResolveImportedPrimitive(
 	ImportedMeshGeometry meshGeometry;
 	try
 	{
-		meshGeometry = GltfMeshGeometryExtractor::ExtractMeshGeometry(*context.Node.mesh, primitive);
+		meshGeometry = GltfMeshGeometryExtractor::ExtractMeshGeometry(primitive);
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -156,10 +154,6 @@ ImportedMeshPrimitiveIndex GltfGeometryImporter::ResolveImportedPrimitive(
 
 void GltfGeometryImporter::ValidateDeformation(const ImportedMeshGeometry& geometry, ImportedSkeletonIndex skeletonIndex, std::string_view primitiveLabel, const ImportedScene& scene)
 {
-	if (geometry.HasMorphTargets() && !geometry.HasSkinInfluences())
-	{
-		throw Diagnostics::Error(std::format("glTF {} has morph targets but no skin; morph-only deformation is unsupported.", primitiveLabel));
-	}
 	if (geometry.HasSkinInfluences())
 	{
 		if (skeletonIndex == kInvalidImportedSkeletonIndex || skeletonIndex >= scene.skeletons.size())
@@ -170,12 +164,7 @@ void GltfGeometryImporter::ValidateDeformation(const ImportedMeshGeometry& geome
 	}
 }
 
-void GltfGeometryImporter::AppendInstances(
-    const NodeImportContext& context,
-    ImportedMeshPrimitiveIndex primitiveIndex,
-    ImportedMaterialIndex materialIndex,
-    std::span<const float> morphWeights,
-    ImportedScene& importedScene)
+void GltfGeometryImporter::AppendInstances(const NodeImportContext& context, ImportedMeshPrimitiveIndex primitiveIndex, ImportedMaterialIndex materialIndex, ImportedScene& importedScene)
 {
 	ImportedMeshInstance instance;
 	instance.primitiveIndex = primitiveIndex;
@@ -183,7 +172,6 @@ void GltfGeometryImporter::AppendInstances(
 	instance.skeletonIndex = context.SkeletonIndex;
 	instance.sourceNodeIndex = context.NodeIndex;
 	instance.sourceNodeName = context.Node.name != nullptr ? context.Node.name : "";
-	instance.morphWeights.assign(morphWeights.begin(), morphWeights.end());
 	if (context.MeshGpuInstancingTransforms == nullptr)
 	{
 		DirectX::XMStoreFloat4x4(&instance.worldTransform, context.WorldTransform);
@@ -229,7 +217,7 @@ ImportedMaterialIndex GltfGeometryImporter::ResolveMaterialIndex(const cgltf_dat
 
 void GltfGeometryImporter::ValidateSkinInfluences(const ImportedMeshGeometry& geometry, const ImportedSkeleton& skeleton, std::string_view primitiveLabel)
 {
-	for (const ImportedSkinInfluence& influence : geometry.deformation.skinInfluences)
+	for (const ImportedSkinInfluence& influence : geometry.skinInfluences)
 	{
 		for (std::size_t influenceIndex = 0; influenceIndex < 8u; ++influenceIndex)
 		{

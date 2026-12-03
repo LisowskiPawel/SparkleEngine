@@ -8,7 +8,7 @@
 
 #include <cstdint>
 
-class GameWorldResourceStores;
+struct LevelResources;
 struct enkiTaskScheduler;
 
 namespace ECS
@@ -17,8 +17,9 @@ namespace ECS
 
 	struct GameWorldSystemExecutionContext final
 	{
-		GameWorldResourceStores& Resources;
-		enkiTaskScheduler* Scheduler = nullptr;
+		LevelResources& Resources;
+		enkiTaskScheduler* Scheduler;
+		std::uint32_t SceneIdentity;
 		CameraSimulationInput Camera;
 	};
 
@@ -30,10 +31,8 @@ namespace ECS
 
 	private:
 		void UpdateCamera();
-		bool UpdateAnimation(enkiTaskScheduler* scheduler);
-		bool UpdateTransformsAndExtract(enkiTaskScheduler* scheduler);
-		bool ExecuteAnimationRanges(enkiTaskScheduler* scheduler);
-		bool ExecuteTransformRanges(enkiTaskScheduler* scheduler, std::uint32_t dirtyCount);
+		bool RunRangesOnCallingThread();
+		bool RunParallelRanges(enkiTaskScheduler* scheduler);
 
 		// Component storage stays fixed until every submitted task settles.
 		CameraMovementSystem m_camera;

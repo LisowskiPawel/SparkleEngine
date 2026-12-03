@@ -1,9 +1,9 @@
 #include "Gui/Models/LauncherCleanUiModel.h"
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
-#include "Gui/Pages/Workspace/LauncherWorkspaceSetup.h"
 #include "Gui/Widgets/LauncherOptionWidgets.h"
 #include "Gui/Operations/LauncherOperationConfirmation.h"
 #include "Gui/Shell/LauncherMainWindow.h"
+#include "Gui/Pages/Workspace/LauncherWorkspaceSetup.h"
 
 #include "Gui/Shell/LauncherActivityPanel.h"
 #include "Gui/Widgets/LauncherActionWidgets.h"
@@ -15,9 +15,6 @@
 
 #include "SparkleLauncher/CookOperations.h"
 
-#include <QtCore/QCoreApplication>
-
-#include <filesystem>
 #include <utility>
 
 namespace SparkleLauncher
@@ -42,29 +39,23 @@ namespace SparkleLauncher
 			m_activityPanel->ShowMessage(message);
 			return;
 		}
-		const QString cleanScopeError = m_selectedOperationId == "workspace.clean" ? CleanScopeSelectionError(m_settings.CleanScope()) : QString();
-		if (!cleanScopeError.isEmpty())
-		{
-			m_activityPanel->ShowMessage(cleanScopeError);
-			return;
-		}
-
 		if (m_selectedOperationId == "levels.sync")
 		{
 			m_sceneCatalog->SyncAllLevels();
 			return;
 		}
 
-		LauncherOperationRequest request;
+		auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, m_selectedOperationId);
 		if (m_selectedOperationId == "workspace.clean")
 		{
-			const std::filesystem::path launcherPath(QCoreApplication::applicationFilePath().toStdString());
 			const auto cleanScope = m_settings.CleanScope();
-			request = BuildScopedCleanOperationRequest(m_workspaceRoot, m_contentModel, m_settings, cleanScope, launcherPath);
-		}
-		else
-		{
-			request = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, m_selectedOperationId);
+			auto scopes = ParseCleanScopeSelection(cleanScope);
+			if (!scopes)
+			{
+				m_activityPanel->ShowMessage(CleanScopeSelectionError(cleanScope));
+				return;
+			}
+			std::get<MaintenanceOperationRequest>(request.Inputs).RequestedCleanScopes = std::move(*scopes);
 		}
 
 		if (!ConfirmLauncherRunRequest(*this, request))
@@ -152,7 +143,10 @@ namespace SparkleLauncher
 		}
 		const QString runId = request.RunId;
 		m_activityPanel->RegisterRun(request.RunId, title);
-		m_workspaceSetup->TrackSourceDependencyRun(request, runId);
+		if (m_workspaceSetup->TrackDependencySync(request, runId))
+		{
+			UpdateRunAvailability();
+		}
 		m_backend.RunOperation(std::move(request));
 		return runId;
 	}

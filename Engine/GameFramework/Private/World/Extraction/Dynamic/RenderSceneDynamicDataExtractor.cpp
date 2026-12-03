@@ -7,14 +7,11 @@
 #include "World/Extraction/Structural/RenderObjectDeltaExtractor.h"
 #include "World/Extraction/WorldExtractionStorage.h"
 #include "Animation/AnimationEvaluationStorage.h"
-#include "World/Resources/MorphWeightStorage.h"
 #include "World/Resources/SkeletonResourceStore.h"
 #include "World/WorldReadView.h"
 
 #include <algorithm>
 #include <cstring>
-#include <limits>
-#include <utility>
 
 namespace ECS
 {
@@ -22,7 +19,6 @@ namespace ECS
 	{
 		m_publishedObjects.clear();
 		m_currentObjects.clear();
-		m_morphMetadata.clear();
 	}
 
 	void RenderSceneDynamicDataExtractor::ExtractObjects(std::span<const WorldExtractionStorage::MeshSlot> meshes, const RenderObjectDeltaExtractor& objects, RenderSceneDynamicData& dynamic)
@@ -84,7 +80,7 @@ namespace ECS
 			{
 				continue;
 			}
-			if (skinning->Pose.Generation != animation.GetTargetGeneration() || skinning->Pose.Slot >= poses.size())
+			if (skinning->Pose.Slot >= poses.size())
 			{
 				continue;
 			}
@@ -104,87 +100,6 @@ namespace ECS
 			        .JointMatrixCount = static_cast<std::uint32_t>(pose.JointMatrices.size())});
 		}
 		std::sort(dynamic.JointMatrixRanges.begin(), dynamic.JointMatrixRanges.end(), [](const RenderJointMatrixRange& lhs, const RenderJointMatrixRange& rhs) { return lhs.Object < rhs.Object; });
-	}
-
-	void RenderSceneDynamicDataExtractor::ExtractMorphWeights(
-	    const ComponentStorage<MorphState>& morphStates,
-	    const ComponentStorage<AnimationState>& animationStates,
-	    const AnimationEvaluationStorage& animation,
-	    const MorphWeightStorage& weights,
-	    const RenderObjectDeltaExtractor& objects,
-	    RenderSceneDynamicData& dynamic)
-	{
-		BuildMorphMetadata(animation, animationStates);
-		ExtractMorphWeightRanges(morphStates, weights, objects, dynamic);
-	}
-
-	void RenderSceneDynamicDataExtractor::BuildMorphMetadata(const AnimationEvaluationStorage& animation, const ComponentStorage<AnimationState>& animationStates)
-	{
-		const auto samples = animation.GetMorphSamples();
-
-		m_morphMetadata.clear();
-		m_morphMetadata.reserve(animation.GetMorphBindings().size());
-		for (const AnimationEvaluationStorage::MorphTargetBinding& binding : animation.GetMorphBindings())
-		{
-			if (binding.SampleIndex >= samples.size())
-			{
-				continue;
-			}
-
-			const AnimationEvaluationStorage::MorphSampleSlot& sample = samples[binding.SampleIndex];
-			const AnimationState* playback = animationStates.Get(sample.AnimationEntity);
-
-			m_morphMetadata.push_back(
-			    MorphMetadata{
-			        .Entity = binding.TargetEntity,
-			        .Animation = playback != nullptr ? RenderAnimationAssetHandle(playback->AnimationAssetId) : RenderAnimationAssetHandle{},
-			        .TargetNodeIndex = sample.TargetNodeIndex});
-		}
-		std::stable_sort(m_morphMetadata.begin(), m_morphMetadata.end(), [](const MorphMetadata& left, const MorphMetadata& right) { return left.Entity < right.Entity; });
-	}
-
-	void RenderSceneDynamicDataExtractor::ExtractMorphWeightRanges(
-	    const ComponentStorage<MorphState>& morphStates,
-	    const MorphWeightStorage& weights,
-	    const RenderObjectDeltaExtractor& objects,
-	    RenderSceneDynamicData& dynamic)
-	{
-		const std::span<const EntityId> entities = morphStates.GetEntities();
-		const std::span<const MorphState> components = morphStates.GetComponents();
-		dynamic.MorphWeightRanges.reserve(entities.size());
-		for (std::size_t index = 0; index < entities.size(); ++index)
-		{
-			const RenderObjectId object = objects.FindObject(entities[index]);
-			const std::span<const float> values = weights.Read(components[index].Weights);
-			if (!object.IsValid() || values.empty())
-			{
-				continue;
-			}
-
-			const auto metadataEnd = std::upper_bound(
-			    m_morphMetadata.begin(),
-			    m_morphMetadata.end(),
-			    entities[index],
-			    [](EntityId entity, const MorphMetadata& metadata) { return entity < metadata.Entity; });
-
-			const MorphMetadata* candidate = metadataEnd != m_morphMetadata.begin() ? &*(metadataEnd - 1) : nullptr;
-			const MorphMetadata* metadata = candidate != nullptr && candidate->Entity == entities[index] ? candidate : nullptr;
-			const std::uint32_t weightOffset = static_cast<std::uint32_t>(dynamic.MorphWeights.size());
-			dynamic.MorphWeights.insert(dynamic.MorphWeights.end(), values.begin(), values.end());
-
-			dynamic.MorphWeightRanges.push_back(
-			    RenderMorphWeightRange{
-			        .Object = object,
-			        .Animation = metadata != nullptr ? metadata->Animation : RenderAnimationAssetHandle{},
-			        .TargetNodeIndex = metadata != nullptr ? metadata->TargetNodeIndex : (std::numeric_limits<std::uint32_t>::max)(),
-			        .WeightOffset = weightOffset,
-			        .WeightCount = static_cast<std::uint32_t>(values.size())});
-		}
-
-		std::sort(
-		    dynamic.MorphWeightRanges.begin(),
-		    dynamic.MorphWeightRanges.end(),
-		    [](const RenderMorphWeightRange& left, const RenderMorphWeightRange& right) { return left.Object < right.Object; });
 	}
 
 	void RenderSceneDynamicDataExtractor::ExtractLights(const WorldReadView& readView, RenderObjectIdentityMap& identities, RenderSceneDynamicData& dynamic)

@@ -72,21 +72,6 @@ DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertTranslationTangent(const Direc
 	return ReflectSourceX(value);
 }
 
-DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertMorphPositionDelta(const DirectX::XMFLOAT3& value) noexcept
-{
-	return ReflectSourceX(value);
-}
-
-DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertMorphNormalDelta(const DirectX::XMFLOAT3& value) noexcept
-{
-	return ReflectSourceX(value);
-}
-
-DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertMorphTangentDelta(const DirectX::XMFLOAT3& value) noexcept
-{
-	return ReflectSourceX(value);
-}
-
 DirectX::XMFLOAT4 GltfCoordinateConverter::ConvertTangentFrame(const DirectX::XMFLOAT4& value) noexcept
 {
 	return {-value.x, value.y, value.z, -value.w};

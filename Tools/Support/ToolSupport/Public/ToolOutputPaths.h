@@ -26,7 +26,6 @@ namespace SparkleTools
 		ToolTargetOutputPaths ToolTargetOutputs(std::string_view toolName, std::string_view profileName) const;
 		std::filesystem::path ToolScratchDirectory(std::string_view toolName, std::string_view profileName) const;
 		std::filesystem::path LauncherBuildDirectory() const;
-		std::filesystem::path SourceDependencySyncDirectory(std::string_view dependencyId) const;
 		ToolTargetOutputPaths ProjectTargetOutputs(std::string_view projectName, std::string_view productRole, std::string_view profileName) const;
 		std::filesystem::path CookedProjectDirectory(std::string_view projectName) const;
 		std::filesystem::path SharedCookedProjectDirectory() const;

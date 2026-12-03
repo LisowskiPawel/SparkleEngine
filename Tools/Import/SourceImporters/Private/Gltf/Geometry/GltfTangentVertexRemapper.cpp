@@ -9,26 +9,24 @@
 #include <limits>
 #include <utility>
 
-void GltfTangentVertexRemapper::Apply(ImportedMeshGeometry& geometry, const GltfGeneratedTangentFrameSet& frames)
+void GltfTangentVertexRemapper::Apply(ImportedMeshGeometry& geometry, std::span<const DirectX::XMFLOAT4> cornerTangents)
 {
-	GltfTangentVertexRemapper remapper(geometry, frames);
+	GltfTangentVertexRemapper remapper(geometry, cornerTangents);
 	remapper.Remap();
 	remapper.Publish();
 }
 
-GltfTangentVertexRemapper::GltfTangentVertexRemapper(ImportedMeshGeometry& geometry, const GltfGeneratedTangentFrameSet& frames) :
+GltfTangentVertexRemapper::GltfTangentVertexRemapper(ImportedMeshGeometry& geometry, std::span<const DirectX::XMFLOAT4> cornerTangents) :
     m_geometry(geometry),
-    m_frames(frames),
+    m_cornerTangents(cornerTangents),
     m_variantsBySourceVertex(geometry.vertices.size()),
     m_bHasSkinInfluences(geometry.HasSkinInfluences())
 {
-	const bool bTangentFrameCountsMismatch = frames.baseCornerTangents.size() != geometry.indices.size() || frames.morphCornerTangentDeltas.size() != geometry.deformation.morphTargets.size();
-
-	if (bTangentFrameCountsMismatch)
+	if (cornerTangents.size() != geometry.indices.size())
 	{
-		throw Diagnostics::Error("Generated glTF tangent frames do not match the geometry and deformation streams.");
+		throw Diagnostics::Error("Generated glTF tangent frames do not match the geometry index stream.");
 	}
-	if (m_bHasSkinInfluences && geometry.deformation.skinInfluences.size() != geometry.vertices.size())
+	if (m_bHasSkinInfluences && geometry.skinInfluences.size() != geometry.vertices.size())
 	{
 		throw Diagnostics::Error("Cannot remap incomplete glTF skin influences across tangent seams.");
 	}
@@ -39,53 +37,12 @@ GltfTangentVertexRemapper::GltfTangentVertexRemapper(ImportedMeshGeometry& geome
 	{
 		m_skinInfluences.reserve(geometry.indices.size());
 	}
-	m_morphTargets.reserve(geometry.deformation.morphTargets.size());
-	for (std::size_t targetIndex = 0; targetIndex < geometry.deformation.morphTargets.size(); ++targetIndex)
-	{
-		const ImportedMorphTarget& sourceTarget = geometry.deformation.morphTargets[targetIndex];
-		if (sourceTarget.deltas.size() != geometry.vertices.size())
-		{
-			throw Diagnostics::Error("Cannot remap incomplete glTF morph-target data across tangent seams.");
-		}
-		if (frames.morphCornerTangentDeltas[targetIndex].size() != geometry.indices.size())
-		{
-			throw Diagnostics::Error("Generated glTF morph-target tangents do not match the index stream.");
-		}
-		ImportedMorphTarget target;
-		target.name = sourceTarget.name;
-		target.defaultWeight = sourceTarget.defaultWeight;
-		target.deltas.reserve(geometry.indices.size());
-		m_morphTargets.push_back(std::move(target));
-	}
 }
 
 bool GltfTangentVertexRemapper::TangentsMatch(const DirectX::XMFLOAT4& first, const DirectX::XMFLOAT4& second) noexcept
 {
 	return first.w == second.w && std::abs(first.x - second.x) <= kTangentEqualityTolerance && std::abs(first.y - second.y) <= kTangentEqualityTolerance
 	    && std::abs(first.z - second.z) <= kTangentEqualityTolerance;
-}
-
-bool GltfTangentVertexRemapper::TangentsMatch(const DirectX::XMFLOAT3& first, const DirectX::XMFLOAT3& second) noexcept
-{
-	return std::abs(first.x - second.x) <= kTangentEqualityTolerance && std::abs(first.y - second.y) <= kTangentEqualityTolerance && std::abs(first.z - second.z) <= kTangentEqualityTolerance;
-}
-
-bool GltfTangentVertexRemapper::FrameSetsMatch(std::uint32_t remappedVertexIndex, std::size_t cornerIndex) const noexcept
-{
-	if (!TangentsMatch(m_vertices[remappedVertexIndex].tangent, m_frames.baseCornerTangents[cornerIndex]))
-	{
-		return false;
-	}
-	for (std::size_t targetIndex = 0; targetIndex < m_morphTargets.size(); ++targetIndex)
-	{
-		const bool bMorphTangentMismatch = !TangentsMatch(m_morphTargets[targetIndex].deltas[remappedVertexIndex].tangent, m_frames.morphCornerTangentDeltas[targetIndex][cornerIndex]);
-
-		if (bMorphTangentMismatch)
-		{
-			return false;
-		}
-	}
-	return true;
 }
 
 void GltfTangentVertexRemapper::Remap()
@@ -100,7 +57,10 @@ std::uint32_t GltfTangentVertexRemapper::ResolveVertex(std::size_t cornerIndex)
 {
 	const std::uint32_t sourceVertexIndex = m_geometry.indices[cornerIndex];
 	std::vector<std::uint32_t>& variants = m_variantsBySourceVertex[sourceVertexIndex];
-	const auto matchingVariant = std::find_if(variants.begin(), variants.end(), [this, cornerIndex](std::uint32_t remappedVertexIndex) { return FrameSetsMatch(remappedVertexIndex, cornerIndex); });
+	const auto matchingVariant = std::find_if(
+	    variants.begin(),
+	    variants.end(),
+	    [this, cornerIndex](std::uint32_t remappedVertexIndex) { return TangentsMatch(m_vertices[remappedVertexIndex].tangent, m_cornerTangents[cornerIndex]); });
 	if (matchingVariant != variants.end())
 	{
 		return *matchingVariant;
@@ -112,17 +72,11 @@ std::uint32_t GltfTangentVertexRemapper::ResolveVertex(std::size_t cornerIndex)
 	}
 	const std::uint32_t remappedVertexIndex = static_cast<std::uint32_t>(m_vertices.size());
 	ImportedVertex vertex = m_geometry.vertices[sourceVertexIndex];
-	vertex.tangent = m_frames.baseCornerTangents[cornerIndex];
+	vertex.tangent = m_cornerTangents[cornerIndex];
 	m_vertices.push_back(vertex);
 	if (m_bHasSkinInfluences)
 	{
-		m_skinInfluences.push_back(m_geometry.deformation.skinInfluences[sourceVertexIndex]);
-	}
-	for (std::size_t targetIndex = 0; targetIndex < m_morphTargets.size(); ++targetIndex)
-	{
-		ImportedMorphTargetDelta delta = m_geometry.deformation.morphTargets[targetIndex].deltas[sourceVertexIndex];
-		delta.tangent = m_frames.morphCornerTangentDeltas[targetIndex][cornerIndex];
-		m_morphTargets[targetIndex].deltas.push_back(delta);
+		m_skinInfluences.push_back(m_geometry.skinInfluences[sourceVertexIndex]);
 	}
 	variants.push_back(remappedVertexIndex);
 	return remappedVertexIndex;
@@ -132,6 +86,5 @@ void GltfTangentVertexRemapper::Publish()
 {
 	m_geometry.vertices = std::move(m_vertices);
 	m_geometry.indices = std::move(m_indices);
-	m_geometry.deformation.skinInfluences = std::move(m_skinInfluences);
-	m_geometry.deformation.morphTargets = std::move(m_morphTargets);
+	m_geometry.skinInfluences = std::move(m_skinInfluences);
 }

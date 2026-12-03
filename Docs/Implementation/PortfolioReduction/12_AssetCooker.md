@@ -12,7 +12,7 @@ Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
 Make selected Showcase asset preparation a short explicit parallel workflow, with one shader sequencer and one texture request contract.
 
-**Retain:** Incremental source/output identity, bounded parallel asset/texture work, accepted-output publication, selected scenes and supervised TextureCooker process.
+**Retain:** Existing checks for unchanged inputs and outputs, bounded parallel asset/texture work, accepted-output publication, selected scenes and supervised TextureCooker process.
 
 **Target flow:** Launcher selects Showcase/profile/scopes -> AssetCooker resolves explicit prepared scene inputs -> importer/cooker work -> TextureCooker request stage -> complete accepted publication. Launcher invokes ShaderCompiler separately.
 
@@ -21,7 +21,7 @@ Dominant execution owner for: AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07. C
 ## Adapt the surviving design
 
 - **One product grammar:** express Showcase, retained profiles/scopes and explicit source paths directly in command parsing and preparation. Remove multi-project/ALL/positional inference and extension probing from downstream requests and results, not just the CLI. Launcher owns direct ShaderCompiler invocation; delete the duplicate shader stage and its dependency/result bookkeeping.
-- **One bounded preparation flow:** use the retained importer/cooker boundaries and supervised TextureCooker stage. Simplify per-stage request/result intermediates and duplicate publication state while preserving incremental identity, bounded parallel work, cancellation, child settlement and accepted-output publication. Keep used cook-assets/cook-textures routes.
+- **One bounded preparation flow:** use the retained importer/cooker boundaries and supervised TextureCooker stage. Simplify per-stage request/result intermediates and duplicate publication state while preserving the existing checks for unchanged inputs and outputs, bounded parallel work, cancellation, child settlement and accepted-output publication. Keep used cook-assets/cook-textures routes.
 
 **Structural acceptance:** trace maintainer full and incremental/no-change preparation from Launcher to accepted assets/textures; test failure/cancel without corrupting accepted output. Inventory the smaller CLI, stage sequence and state holders. A general project/stage registry with one selected project or duplicate shader orchestration fails.
 
@@ -46,7 +46,7 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
-| AC-03; stage 1 | Unused extra AssetCooker subset/category interfaces. Identify actual extra interface before deletion; prune command registrations, category enum/planner/executor switches and caller-specific state only after a retained caller migration. | Launcher actively calls cook-assets/cook-textures; keep them or update all callers in one change. No blanket category deletion. |
+| AC-03; stage 1 | Unused extra AssetCooker subset/category interfaces. Identify actual extra interface before deletion; prune command registrations, category enum/planner/executor switches and caller-specific state only after updating retained callers. | Launcher actively calls cook-assets/cook-textures; keep them or update all callers in one change. No blanket category deletion. |
 | AC-04; stage 1 | ALL/multi-project/permissive positional CLI. Retire alternate tokens/aliases/project enumeration, argument-escaping/reordering complexity, duplicated profile/root derivation, help/validation and Launcher caller assumptions after one explicit grammar is live. | Showcase profiles/root contracts, shared tool startup, noninteractive calls and parallel scene work. |
 | AC-05; stage 1 | AssetCooker shader-stage wrapper. Retire shader runner/source/CMake dependency plus cook-shaders/full-project promises, categories and executor branches unique to that wrapper; update help/tests/callers. | Launcher -> ShaderCompiler sequence already used today, ShaderCompiler executable, Cook All and Editor compile/reload. |
 
@@ -58,29 +58,19 @@ Decisions: AC-03, AC-04, AC-05.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/12_AssetCooker.md: Remove project/category/argument generality and duplicate shader sequencing.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Fix the sole product to Showcase and use a small explicit CLI. Retire ALL/discovery, permissive positional permutations and unused fine-grained subsets; retain/update the active cook-assets/cook-textures callers together. Remove AssetCooker-owned shader stage and narrow cook-project/cook-shaders promises; Launcher already sequences ShaderCompiler. Keep one working Cook All and noninteractive Editor/Launcher integration.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study ShaderMake frontend in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. The CLI parses one explicit request and hands it to the cook plan. Compose only the actual asset/texture stages and let Launcher own shader sequencing. Remove rejected-mode state and avoid merging parser, planning and execution.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - CLI validation/help and Launcher callers agree on one grammar; full/asset/texture/shader actions reach the correct retained owners. Failed stages preserve accepted outputs. No second project discovery or duplicate shader runner remains.
 
 Failure modes to reject
 - Removing category CLI generality breaks Launcher cook-assets/cook-textures or Cook All.
 - Both Launcher and AssetCooker still sequence shaders, or unsupported positional/ALL aliases remain.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Consolidate parallel preparation/publication
@@ -91,29 +81,19 @@ Decisions: AC-01, AC-02, AC-06.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/12_AssetCooker.md: Consolidate parallel preparation/publication.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Remove redundant orchestration/state surfaced by stages 1/2. Retain parallel independent preparation, one supervised TextureCooker request-file stage, bounded cancellation/settlement and complete publication. One operation/process never implies one worker or global serial cooking.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study enkiTS C task scheduler API alongside CMake output and transitive target rules in Docs/References.md#integration-precedents. Read prepare independent assets, supervise the one request-file worker and publish in order. Native jobs and guarded file publication retain separate owners. Eliminate ad hoc state and repeated supervision.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Check full then no-op/one-input-changed cook, interrupted child, invalid source and delayed readers. Existing accepted scene/texture outputs remain valid on failure; no-op avoids actual preparation without trusting a past success flag. Account for end-to-end source reduction across Launcher/AssetCooker, not just moved functions.
 
 Failure modes to reject
 - One operation or child process becomes serial cooking, or request deduplication races.
 - Cancellation/child failure publishes a partial set or destroys the previous accepted output.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -123,9 +103,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/12_AssetCooker.md. Review Tools/Cooking/AssetCooker across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with planning, dispatch, child tools and parallel scene preparation. Remove aggregate counters or banners used only for display, redundant preflight checks and catch/log/rethrow chains. Keep one failure at the admission, worker or publication owner, machine-readable progress with a real consumer, and safe accepted-output handling.
 
@@ -133,9 +111,6 @@ Run the affected cook command and a rejected input. Confirm that critical errors
 
 Acceptance criteria
 - Reference shape. Study ShaderMake frontend in Docs/References.md#integration-precedents and NVIDIA engineering standards in Docs/References.md#code-style. Keep a concise CLI and a named cook result. Worker and publication owners supply one actionable failure. Delete reporting, repeated preflight and exception wrappers with their exclusive fields and callers.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

@@ -38,7 +38,7 @@ namespace AnimationPreviewBaker
 	static void AppendKey(std::vector<Assets::CookedAnimationKeyframeRecord>& output, float time, DirectX::XMVECTOR value, ImportedAnimationTargetPath path, float duration)
 	{
 		const float runtimeDuration = duration > 0.0f ? duration : 1.0f;
-		const float ratio = path == ImportedAnimationTargetPath::Weights ? time / runtimeDuration : time * (1.0f / runtimeDuration);
+		const float ratio = time * (1.0f / runtimeDuration);
 		const bool bCollapsedStart = time > 0.0f && ratio <= 0.0f;
 		const bool bCollapsedEnd = time < duration && ratio >= 1.0f;
 		if (bCollapsedStart || bCollapsedEnd)
@@ -48,7 +48,7 @@ namespace AnimationPreviewBaker
 		if (!output.empty())
 		{
 			const float previousTime = output.back().timeSeconds;
-			const float previousRatio = path == ImportedAnimationTargetPath::Weights ? previousTime / runtimeDuration : previousTime * (1.0f / runtimeDuration);
+			const float previousRatio = previousTime * (1.0f / runtimeDuration);
 			if (ratio <= previousRatio)
 			{
 				throw Diagnostics::Error("Animation preview time normalization merges distinct samples; shorten or rebake the clip.");
@@ -77,7 +77,7 @@ namespace AnimationPreviewBaker
 		const float components[] = {key.value.x, key.value.y, key.value.z, key.value.w};
 		for (float component : components)
 		{
-			const bool bOutsideSkeletalRange = path != ImportedAnimationTargetPath::Weights && std::abs(component) > 65504.0f;
+			const bool bOutsideSkeletalRange = std::abs(component) > 65504.0f;
 			if (!std::isfinite(component) || bOutsideSkeletalRange)
 			{
 				throw Diagnostics::Error("Animation preview contains non-finite or out-of-range skeletal values; rescale or bake the source asset.");

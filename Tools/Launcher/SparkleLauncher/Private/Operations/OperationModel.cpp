@@ -102,31 +102,6 @@ namespace SparkleLauncher
 		return "Unknown";
 	}
 
-	std::string ToString(OperationDestructiveScope scope)
-	{
-		switch (scope)
-		{
-			case OperationDestructiveScope::None:
-				return "None";
-			case OperationDestructiveScope::CookedOutputs:
-				return "CookedOutputs";
-			case OperationDestructiveScope::BuildTree:
-				return "BuildTree";
-			case OperationDestructiveScope::ArtifactOutputs:
-				return "ArtifactOutputs";
-			case OperationDestructiveScope::WorkspaceState:
-				return "WorkspaceState";
-			case OperationDestructiveScope::DependencyCache:
-				return "DependencyCache";
-			case OperationDestructiveScope::Logs:
-				return "Logs";
-			case OperationDestructiveScope::PristineGeneratedWorkspace:
-				return "PristineGeneratedWorkspace";
-		}
-
-		return "Unknown";
-	}
-
 	std::string ToString(OperationProblemKind kind)
 	{
 		switch (kind)

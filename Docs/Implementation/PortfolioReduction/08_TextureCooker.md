@@ -54,17 +54,14 @@ Reuse the [design and checks record](../../../build/validation/portfolio-texture
 **Implementation prompt:**
 
 ```text
-Finish Stage 0 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md. Use the existing design record and the shared stage protocol.
+Finish Stage 0 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md. Use the existing design record.
+
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Update the native Bistro and Knight image and request inventory after the owning importer decision. Establish the affected retained codec and request controls, including PNG/TGA through stb, JPEG through WIC, manual BC6H versus automatic RGBA32F and the unsigned BC6H negative-HDR expectation. Carry these controls into stages 1 and 2.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
-
 Acceptance criteria
 - Reference shape. Study DirectXTex image API in Docs/References.md#integration-precedents. Sketch a checked request followed by decode, mip/color/channel processing and publication. Isolate input-family dispatch from DirectXTex mechanics and any worker or output-lifetime decision.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Remove unused input admissions
@@ -75,29 +72,19 @@ Decisions: TX-05, TX-06.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md: Remove unused input admissions.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Remove PSD/PIC/PNM-family and BMP/GIF source admission and exclusive handling. Keep the cook-request-file codec, validation, help and errors. Reject unsupported formats explicitly before publication and preserve BMP screenshots and shared JPEG/stb users.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study DirectXTex image API and Assimp build options in Docs/References.md#integration-precedents. Keep one explicit decoder admission decision and leave supported decode/processing in the existing owners. Verify unsupported formats disappear from selection without adding an adapter per format or altering BMP screenshot output.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Retained PNG/JPEG/DDS/HDR/EXR requests still cook with correct mip/color/channel output. Removed formats are rejected while accepted output stays intact. Measure the actual diff.
 
 Failure modes to reject
 - Shared JPEG/PNG/TGA loading or BMP screenshot output is deleted with unsupported texture admissions.
 - Removed formats still have a fallback, or invalid input replaces an accepted cooked texture.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Simplify retained parallel processing/request ownership
@@ -108,29 +95,19 @@ Decisions: TX-01, TX-02, TX-04, TX-08.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md: Simplify retained parallel processing/request ownership.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Remove duplicate format/property/policy state uncovered by stage 1. Keep RGBA32F default and explicit BC6H quality fallback/opt-in, bounded parallel preparation and one request format shared with AssetCooker. No new texture-container/format framework or blanket decoder replacement.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study DirectXTex image API and enkiTS C task scheduler API in Docs/References.md#integration-precedents. Read request preparation, parallel processing and publication as distinct steps. Keep DirectXTex mip/compression calls in the processor and one request policy record from producer through consumer.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Check dimensions, HDR range/non-finite rejection, BC quality, normal orientation and preserved DDS mips with identified controls. Cancellation/child failure preserves accepted products; no-op cook and actual prepared requests agree. Benchmark throughput/peak memory only if this stage changes processing/concurrency.
 
 Failure modes to reject
 - RGBA32F/BC6H, HDR range, normal orientation, channel/color policy or DDS mip preservation changes incorrectly.
 - A request/policy rewrite leaves duplicate schemas/state, corrupts publication or serializes independent texture work.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -140,19 +117,15 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/08_TextureCooker.md. Review Tools/Cooking/TextureCooker, including TextureCookShared across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with the request codec, decode, worker completion and output publication. Delete remaining report-only data, duplicate input checks and repeated logs or exception wrappers. Keep the single request admission, the failure that identifies the input, supervised progress consumed by Launcher, and the safety of accepted output.
 
-Run the actual cook command with a retained input and an invalid or missing source. Confirm that an unsuccessful cook preserves the accepted generation and that the retained progress stream still parses.
+Run the actual cook command with a retained input and an invalid or missing source. Confirm that an unsuccessful cook preserves the accepted textures and that the retained progress stream still parses.
 
 Acceptance criteria
 - Reference shape. Study DirectXTex image API in Docs/References.md#integration-precedents. Keep one request/load error at admission and owned failures at processing or publication. Remove reporting-only fields and repeated checks so the cook workflow remains readable without opening codec or compression details.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers. Review the texture request codec policy templates. Prefer direct named conversions while preserving the admitted values and file format.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
+- Review the texture request codec policy templates. Prefer direct named conversions while preserving the admitted values and file format.
 ```
 
 ## Ownership handover

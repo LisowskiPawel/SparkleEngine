@@ -45,29 +45,20 @@ Decisions: Existing guide/ownership requirements; no blank worksheet answer is i
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/21_Documentation.md: Keep one execution authority and prune delivered plan stages.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Use this folder index only for ownership/order/cost policy; each module owns its actual work. Keep stable stage numbers, remove verified completed stage heading/checklist/prompt in the same change and leave receipts in ignored output. Remove a finished module plan only after repairing incoming links and preserving durable decisions in current guide/code ownership. No second status dashboard or source-text enforcement framework.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. Use the SHaRC small overview and single integration guide shape. The index leads to one active owner per decision. Pruned work and unrun qualification remain distinguishable without creating another tracker.
-- Low-complexity acceptance. Follow one documented workflow through the real owners. The guide points to intent-named orchestration, single-responsibility operations and cohesive implementation files. Keep each document or section focused on one reader task and remove duplicate authority. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
+- Follow one documented workflow through the real owners. The guide points to intent-named orchestration, single-responsibility operations and cohesive implementation files. Keep each document or section focused on one reader task and remove duplicate authority.
 - All 194 decision IDs have one dominant execution owner and each approved removal has one stage. Cross-module implementations remove complete retired chains. No obsolete stage can be mistaken for future work; no unrun GPU/package/animation gate is marked passed.
 
 Failure modes to reject
 - An approved cut has multiple dominant owners, or a retained/unanswered decision disappears.
 - Stage text is pruned on source/build evidence while a required animation/GPU/package exit remains unobserved.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Handover a small readable architecture and reviewer entry path
@@ -78,29 +69,20 @@ Decisions: Existing guide/ownership requirements; no blank worksheet answer is i
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/21_Documentation.md: Handover a small readable architecture and reviewer entry path.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Write the actual reduced flow from launch -> prepared content -> world/jobs -> immutable frame -> frame graph -> RHI queues -> pixel, plus one source asset/material and one Knight animation trace. Explain ownership, data layout, units, synchronization, failure/retirement and chosen alternatives in the current source/module entry points. Include how local style/build/cook are run and how the reviewer restores defaults. Use personally reviewed explanations; do not add generic architecture prose or new rendering/neural features.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. Use RTXPT's entry point plus pipeline design and NVRHI's focused lifetime guidance. A reader follows intent-named source operations from launch to pixel and can locate mechanics and lifetime owners independently.
-- Low-complexity acceptance. Follow one documented workflow through the real owners. The guide points to intent-named orchestration, single-responsibility operations and cohesive implementation files. Keep each document or section focused on one reader task and remove duplicate authority. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
+- Follow one documented workflow through the real owners. The guide points to intent-named orchestration, single-responsibility operations and cohesive implementation files. Keep each document or section focused on one reader task and remove duplicate authority.
 - The maintainer can walk every retained first-party path, explain a field/lifetime and make a small manual edit through the real build/debug flow. A reviewer finds source identity, clear entry points, relevant native evidence and honest limits. This prepares a defensible technical review; it cannot guarantee an NVIDIA hiring outcome. DO-01/02/03 blanks remain visible until explicitly resolved; existing Engineering stage-pruning rules still apply.
 
 Failure modes to reject
 - The architecture guide describes the proposed design rather than the surviving source.
 - Docs preserve obsolete commands/compatibility promises or claim independent review, performance or hiring outcomes without evidence.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -110,9 +92,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/21_Documentation.md. Review Docs and the written or generated help used by the retained workflows across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Remove redundant instructions, verbose success/error examples, stale log/diagnostic and optional report documentation, tooltip or hidden UI copy repeated in the guides, and evidence-only diagrams or tables with no reader. Coordinate generated help and UI sources with their owning module. Preserve the reviewer entry point, required controls/recovery, attribution and NVIDIA evidence links for graphics diagnostics.
 
@@ -120,9 +100,7 @@ Check links and follow the affected entry point with its real help or UI owner. 
 
 Acceptance criteria
 - Reference shape. Study RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. A concise entry point links to the one relevant owner. Prune duplicate help/error examples and evidence-only tables while keeping runnable controls, source references and actionable failure explanations.
-- Low-complexity acceptance. Follow one documented workflow through the real owners. The guide points to intent-named orchestration, single-responsibility operations and cohesive implementation files. Keep each document or section focused on one reader task and remove duplicate authority. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
+- Follow one documented workflow through the real owners. The guide points to intent-named orchestration, single-responsibility operations and cohesive implementation files. Keep each document or section focused on one reader task and remove duplicate authority.
 ```
 
 ## Ownership handover

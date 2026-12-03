@@ -1,27 +1,17 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 
 #include <cstdint>
 #include <string>
 
 namespace ECS
 {
-	enum class AuthoredObjectKind : std::uint8_t
+	struct MeshSourceIdentity final
 	{
-		Unknown = 0,
-		Camera,
-		Light,
-		MeshInstance,
-		Animation
-	};
-
-	struct AuthoredIdentity final
-	{
-		Assets::CookedAssetId SourceAssetId = Assets::InvalidCookedAssetId;
 		std::uint64_t SourceInstanceId = 0;
-		std::uint64_t SourceObjectId = 0;
-		AuthoredObjectKind Kind = AuthoredObjectKind::Unknown;
+		std::uint32_t SourceNodeIndex = Assets::kInvalidCookedSceneSourceNodeIndex;
+		std::uint32_t SourceRecord = 0;
 	};
 
 	struct Name final

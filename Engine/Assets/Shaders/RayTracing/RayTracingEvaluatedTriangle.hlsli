@@ -4,7 +4,6 @@
 #include "/Engine/Resources/MeshInstanceShaderData.hlsli"
 
 #include "/Engine/Geometry/Basis.hlsli"
-#include "/Engine/Geometry/Morphing.hlsli"
 #include "/Engine/Geometry/Skinning.hlsli"
 #include "/Engine/RayTracing/RayTracingHitData.hlsli"
 
@@ -28,16 +27,9 @@ struct RayTracingEvaluatedTriangle
 	RayTracingEvaluatedVertex V2;
 };
 
-RayTracingEvaluatedVertex EvaluateRayTracingVertex(RayTracingHitVertex vertex,
-                                                   MeshInstanceData mesh,
-                                                   RayTracingHitInstance instance,
-                                                   uint vertexIndex,
-                                                   StructuredBuffer<float> weights,
-                                                   StructuredBuffer<JointMatrixData> joints)
+RayTracingEvaluatedVertex EvaluateRayTracingVertex(RayTracingHitVertex vertex, MeshInstanceData mesh, uint vertexIndex, StructuredBuffer<JointMatrixData> joints)
 {
-	const uint localVertexIndex = vertexIndex - instance.FirstVertex;
-	const MorphedVertexAttributes morphed = ApplyMorphing(mesh, instance.MorphTargetDeltaOffset, localVertexIndex, vertex.Position, vertex.Normal, vertex.Tangent.xyz, weights);
-	const SkinnedVertexAttributes skinned = ApplySkinning(mesh, vertexIndex, morphed.Position, morphed.Normal, morphed.Tangent, joints);
+	const SkinnedVertexAttributes skinned = ApplySkinning(mesh, vertexIndex, vertex.Position, vertex.Normal, vertex.Tangent.xyz, joints);
 
 	RayTracingEvaluatedVertex result;
 	result.Position = skinned.Position;
@@ -57,9 +49,9 @@ RayTracingEvaluatedTriangle EvaluateRayTracingTriangle(uint instanceId, uint pri
 	result.Instance = source.Instance;
 	result.Material = source.Material;
 	result.BarycentricWeights = source.BarycentricWeights;
-	result.V0 = EvaluateRayTracingVertex(source.V0, mesh, source.Instance, source.VertexIndices.x, MorphWeights, JointMatrices);
-	result.V1 = EvaluateRayTracingVertex(source.V1, mesh, source.Instance, source.VertexIndices.y, MorphWeights, JointMatrices);
-	result.V2 = EvaluateRayTracingVertex(source.V2, mesh, source.Instance, source.VertexIndices.z, MorphWeights, JointMatrices);
+	result.V0 = EvaluateRayTracingVertex(source.V0, mesh, source.VertexIndices.x, JointMatrices);
+	result.V1 = EvaluateRayTracingVertex(source.V1, mesh, source.VertexIndices.y, JointMatrices);
+	result.V2 = EvaluateRayTracingVertex(source.V2, mesh, source.VertexIndices.z, JointMatrices);
 	return result;
 }
 
@@ -74,9 +66,9 @@ float3 InterpolateRayTracingPosition(RayTracingEvaluatedTriangle evaluatedTriang
 
 float3 EvaluatePreviousRayTracingPosition(RayTracingHitTriangle hitTriangle, MeshInstanceData mesh)
 {
-	const float3 p0 = EvaluateRayTracingVertex(hitTriangle.V0, mesh, hitTriangle.Instance, hitTriangle.VertexIndices.x, PreviousMorphWeights, PreviousJointMatrices).Position;
-	const float3 p1 = EvaluateRayTracingVertex(hitTriangle.V1, mesh, hitTriangle.Instance, hitTriangle.VertexIndices.y, PreviousMorphWeights, PreviousJointMatrices).Position;
-	const float3 p2 = EvaluateRayTracingVertex(hitTriangle.V2, mesh, hitTriangle.Instance, hitTriangle.VertexIndices.z, PreviousMorphWeights, PreviousJointMatrices).Position;
+	const float3 p0 = EvaluateRayTracingVertex(hitTriangle.V0, mesh, hitTriangle.VertexIndices.x, PreviousJointMatrices).Position;
+	const float3 p1 = EvaluateRayTracingVertex(hitTriangle.V1, mesh, hitTriangle.VertexIndices.y, PreviousJointMatrices).Position;
+	const float3 p2 = EvaluateRayTracingVertex(hitTriangle.V2, mesh, hitTriangle.VertexIndices.z, PreviousJointMatrices).Position;
 	precise float3 edge1 = p1 - p0;
 	precise float3 edge2 = p2 - p0;
 	precise float3 position = p0 + mad(hitTriangle.BarycentricWeights.y, edge1, hitTriangle.BarycentricWeights.z * edge2);

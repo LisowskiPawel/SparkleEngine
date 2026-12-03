@@ -1,10 +1,8 @@
 #include "SparkleLauncher/MaintenanceOperations.h"
 
-#include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Dependencies/SourceDependencyCacheAccess.h"
 #include "Maintenance/MaintenanceCleanExecution.h"
-#include "Maintenance/MaintenanceCleanSteps.h"
 #include "Levels/LevelSelectionCommit.h"
 #include "Operations/LauncherOperationProgress.h"
 #include "ToolOutputPaths.h"
@@ -17,13 +15,6 @@
 namespace SparkleLauncher
 {
 
-	static std::string MakeCleanFailureSummary(const MaintenanceCleanStep& step, const std::string& errorMessage)
-	{
-		std::string summary = errorMessage.empty() ? "Clean blocked by locked files or permissions." : errorMessage;
-		summary += " Scope: " + step.DestructivePath.string();
-		return summary;
-	}
-
 	static void FinishCanceledClean(OperationRecord& operation, std::size_t completed)
 	{
 		SetOperationFailure(
@@ -34,29 +25,16 @@ namespace SparkleLauncher
 		MarkOperationFinished(operation, OperationStatus::Canceled);
 	}
 
-	static bool CleanTouchesSourceCache(const MaintenanceOperationPlan& plan)
+	static bool CleanTouchesBuildTree(const MaintenanceOperationPlan& plan)
 	{
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot);
-		const auto& cacheRoot = outputs.DependencyCacheRoot;
-		return std::ranges::any_of(
-		    plan.Steps,
-		    [&cacheRoot](const MaintenanceCleanStep& step)
-		    {
-			    const bool bContainsCache = Paths::IsUnderRoot(cacheRoot, step.DestructivePath);
-			    const bool bInsideCache = Paths::IsUnderRoot(step.DestructivePath, cacheRoot);
-			    return bContainsCache || bInsideCache;
-		    });
+		const auto& buildRoot = outputs.BuildRoot;
+		return std::ranges::any_of(plan.Steps, [&buildRoot](const MaintenanceCleanStep& step) { return Paths::IsUnderRoot(step.DestructivePath, buildRoot); });
 	}
 
-	static bool RunCleanSteps(MaintenanceOperationPlan& plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation, OperationRecord& operation)
+	static bool RunCleanSteps(const MaintenanceOperationPlan& plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation, OperationRecord& operation)
 	{
 		const auto& steps = plan.Steps;
-		auto& preservedPaths = plan.Request.PreservedPaths;
-		if (const auto activeLogFilePath = Logging::GetActiveLogFilePath())
-		{
-			preservedPaths.push_back(*activeLogFilePath);
-		}
-
 		for (std::size_t stepIndex = 0; stepIndex < steps.size(); ++stepIndex)
 		{
 			const auto& step = steps[stepIndex];
@@ -67,13 +45,9 @@ namespace SparkleLauncher
 				return false;
 			}
 			std::string errorMessage;
-			if (!RunCleanStep(step, preservedPaths, errorMessage))
+			if (!RunCleanStep(step, plan.Request.WorkspaceRoot, errorMessage))
 			{
-				SetOperationFailure(
-				    operation,
-				    OperationProblemKind::Filesystem,
-				    MakeCleanFailureSummary(step, errorMessage),
-				    "Close processes using this scope, verify path permissions, then retry Clean.");
+				SetOperationFailure(operation, OperationProblemKind::Filesystem, std::move(errorMessage), "Close processes using this scope, verify path permissions, then retry Clean.");
 				MarkOperationFinished(operation, OperationStatus::Failed);
 				return false;
 			}
@@ -94,11 +68,14 @@ namespace SparkleLauncher
 
 		if (!plan.bCanRun)
 		{
-			SetOperationFailure(
-			    operation,
-			    OperationProblemKind::Prerequisite,
-			    plan.ReadinessMessages.empty() ? "Clean operation is not ready to run." : plan.ReadinessMessages.front(),
-			    "Adjust the selected clean scope or resolve the reported path prerequisite, then retry.");
+			if (!operation.Failure)
+			{
+				SetOperationFailure(
+				    operation,
+				    OperationProblemKind::Prerequisite,
+				    plan.ReadinessMessages.empty() ? "Clean operation is not ready to run." : plan.ReadinessMessages.front(),
+				    "Adjust the selected clean scope or resolve the reported path prerequisite, then retry.");
+			}
 
 			MarkOperationFinished(operation, OperationStatus::Failed);
 			return operation;
@@ -109,7 +86,7 @@ namespace SparkleLauncher
 			return operation;
 		}
 		std::optional<SourceDependencyCacheAccess> cacheAccess;
-		if (CleanTouchesSourceCache(plan))
+		if (CleanTouchesBuildTree(plan))
 		{
 			cacheAccess.emplace(plan.Request.WorkspaceRoot, SourceDependencyCacheAccessMode::Write);
 			if (!cacheAccess->IsAcquired())

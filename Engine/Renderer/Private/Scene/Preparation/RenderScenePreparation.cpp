@@ -66,8 +66,6 @@ void RenderScenePreparation::Impl::BeginRun(PreparedRenderScene& output)
 	m_run.PreparedPrimitives = std::move(m_run.PreparedScene.primitives);
 	m_run.Deformation.JointMatrices = std::move(m_run.PreparedScene.jointMatrices);
 	m_run.Deformation.PreviousJointMatrices = std::move(m_run.PreparedScene.previousJointMatrices);
-	m_run.Deformation.MorphWeights = std::move(m_run.PreparedScene.morphWeights);
-	m_run.Deformation.PreviousMorphWeights = std::move(m_run.PreparedScene.previousMorphWeights);
 	m_run.PreparedScene.ResetForReuse();
 }
 
@@ -81,7 +79,6 @@ void RenderScenePreparation::Impl::ReleaseInputViews(RenderScenePreparationRun& 
 {
 	run.Lights = {};
 	run.Deformation.JointMatrixCopyRanges.clear();
-	run.Deformation.MorphWeightCopyRanges.clear();
 }
 
 RenderScenePreparation::RenderScenePreparation(enkiTaskScheduler* scheduler, GpuMeshCache& gpuMeshCache, TextureCache& textureCache) :

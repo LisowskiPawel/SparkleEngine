@@ -6,9 +6,11 @@
 #include "Assets/Loaders/SceneManifestValidator.h"
 
 #include "Assets/Cooked/LoadedSceneManifest.h"
+#include "Assets/Loaders/CookedAssetAllocationBudget.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -31,8 +33,21 @@ namespace Assets
 		throw Diagnostics::Error(message);
 	}
 
-	static void ValidateMeshReferences(const LoadedSceneManifest& manifest)
+	static void RequireUniqueAssetIds(std::span<CookedAssetId> ids)
 	{
+		std::ranges::sort(ids);
+		if (std::ranges::adjacent_find(ids) != ids.end())
+		{
+			Invalid("Cooked scene contains duplicate resource asset references.");
+		}
+	}
+
+	static void ValidateResourceReferences(const LoadedSceneManifest& manifest, CookedAssetAllocationBudget& budget)
+	{
+		const auto maximumRefs = (std::max) (manifest.meshAssetReferences.size(), manifest.materialAssetReferences.size());
+		budget.ReserveArray<CookedAssetId>(maximumRefs);
+		std::vector<CookedAssetId> ids;
+		ids.reserve(maximumRefs);
 		for (std::size_t meshReferenceIndex = 0; meshReferenceIndex < manifest.meshAssetReferences.size(); ++meshReferenceIndex)
 		{
 			if (manifest.meshAssetReferences[meshReferenceIndex].meshAssetId == InvalidCookedAssetId)
@@ -44,7 +59,12 @@ namespace Assets
 			{
 				Invalid(std::format("Cooked scene manifest has an invalid mesh asset kind at index {}", meshReferenceIndex));
 			}
+			ids.push_back(manifest.meshAssetReferences[meshReferenceIndex].meshAssetId);
 		}
+		RequireUniqueAssetIds(ids);
+
+		ids.assign(manifest.materialAssetReferences.begin(), manifest.materialAssetReferences.end());
+		RequireUniqueAssetIds(ids);
 	}
 
 	static void ValidateInstanceReferenceRanges(const LoadedSceneManifest& manifest, std::size_t instanceIndex)
@@ -82,27 +102,6 @@ namespace Assets
 		if (bInvalidInstanceSkeleton)
 		{
 			Invalid(std::format("Cooked scene instance {} references skeleton ref index {} but only {} skeleton refs exist", instanceIndex, instance.skeletonRefIndex, manifest.skeletonRefs.size()));
-		}
-
-		if (instance.firstMorphWeight != kInvalidCookedSceneMorphWeightIndex)
-		{
-			const bool bInvalidWeightRangeMorphWeights = instance.morphWeightCount == 0u || instance.firstMorphWeight >= manifest.morphWeights.size();
-			const bool bInvalidMorphWeightRange = bInvalidWeightRangeMorphWeights || (instance.morphWeightCount > manifest.morphWeights.size() - instance.firstMorphWeight);
-
-			if (bInvalidMorphWeightRange)
-			{
-				Invalid(
-				    std::format(
-				        "Cooked scene instance {} references invalid morph weight range first={} count={} with {} weights",
-				        instanceIndex,
-				        instance.firstMorphWeight,
-				        instance.morphWeightCount,
-				        manifest.morphWeights.size()));
-			}
-		}
-		else if (instance.morphWeightCount != 0u)
-		{
-			Invalid(std::format("Cooked scene instance {} has morph weights without a valid first weight index", instanceIndex));
 		}
 	}
 
@@ -306,9 +305,9 @@ namespace Assets
 		}
 	}
 
-	void SceneManifestValidator::ValidateRecords(const LoadedSceneManifest& manifest)
+	void SceneManifestValidator::ValidateRecords(const LoadedSceneManifest& manifest, CookedAssetAllocationBudget& budget)
 	{
-		ValidateMeshReferences(manifest);
+		ValidateResourceReferences(manifest, budget);
 		ValidateInstances(manifest);
 		ValidateInstanceGroups(manifest);
 		ValidateMetadata(manifest);

@@ -148,22 +148,4 @@ namespace SparkleLauncher
 		return false;
 	}
 
-	bool HasIncompleteEnabledSourceDependencies(const BuildWorkspaceOperationPlan& plan)
-	{
-		return plan.SourceDependencies.ReadyDependencyCount < plan.SourceDependencies.EnabledDependencyCount;
-	}
-
-	bool BuildWorkspaceOperationRequiresConfigureStep(const BuildWorkspaceOperationPlan& plan)
-	{
-		switch (plan.Kind)
-		{
-			case BuildWorkspaceOperationKind::SyncCode:
-			case BuildWorkspaceOperationKind::GenerateBuildFiles:
-				return true;
-			case BuildWorkspaceOperationKind::BuildWorkspace:
-				return plan.Request.bForceConfigure || !plan.Freshness.bCurrent;
-			default:
-				return false;
-		}
-	}
 }

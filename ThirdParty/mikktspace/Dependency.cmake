@@ -10,7 +10,7 @@ sparkle_declare_git_dependency(mikktspace
     ID mikktspace VERSION "${_sparkle_mikktspace_revision}" PACKAGE_NAME "MikkTSpace" LICENSE_ID "Zlib"
     REQUIRED_PATHS mikktspace.c mikktspace.h)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
+if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

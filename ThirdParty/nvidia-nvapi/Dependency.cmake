@@ -8,7 +8,7 @@ function(sparkle_populate_nvidia_nvapi)
     set(sparkle_nvapi_SOURCE_DIR "${sparkle_nvapi_SOURCE_DIR}" PARENT_SCOPE)
 endfunction()
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "nvidia-nvapi")
+if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     sparkle_populate_nvidia_nvapi()
     return()
 endif()

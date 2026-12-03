@@ -20,7 +20,7 @@ Dominant execution owner for: SH-01, SH-02, SH-03. Cross-module deletion/refacto
 
 ## Adapt the surviving design
 
-- **Reflect the surviving pass set:** when a dominant owner removes Reference, PTLAS, morph or display/lens code, update matching registrations, typed layouts, includes and binding/reflection consumers together. Delete fields and permutations proven exclusive to the removed system; do not keep padding/aliases for an obsolete internal contract.
+- **Reflect the surviving pass set:** when a dominant owner removes Reference, PTLAS or display/lens code, update matching registrations, typed layouts, includes and binding/reflection consumers together. Delete fields and permutations proven exclusive to the removed system; do not keep padding/aliases for an obsolete internal contract.
 - **Retain shader ownership:** keep each remaining pass and its algorithm/math recognizable, shared material/subsurface semantics coherent and both query/pipeline paths available. No independent shader-asset purge is authorized; shared data with retained users stays. Do not combine unrelated shaders or registration/binding groups merely to reduce file count.
 
 **Structural acceptance:** reconcile the retained registration -> compiled ABI -> Renderer/RHI consumer inventory for both targets, with actual layout and native output checks where affected. A dead binding kept for old code, or lost retained debug/instance/material views, fails.
@@ -49,29 +49,19 @@ Decisions: SH-01, SH-02, SH-03.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/18_ShaderAssets.md: Reconcile retained shader/data contracts after owned system cuts.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Consume Renderer Reference/PTLAS/presentation and GameFramework morph removals; eliminate only their exclusive includes/fields/registrations and regenerate code/layout products. Keep HLSL/Slang/DXIL/SPIR-V paths and useful shared functions with one authority. Remove orphan forwarding math only after actual last-consumer proof, not because a scene was removed.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Consume the Renderer Reference, PTLAS and presentation removals. Eliminate their exclusive includes, fields and registrations, then regenerate the shader products. Keep HLSL/Slang/DXIL/SPIR-V paths and useful shared functions with one authority. Remove orphan forwarding math only after actual last-consumer proof, not because a scene was removed.
 
 Acceptance criteria
 - Reference shape. Study Epic Render Dependency Graph in Docs/References.md#code-style and Slang session and reflection APIs in Docs/References.md#integration-precedents. One typed pass contract matches its reflected shader layout on both targets. Remove unused fields/permutations at that boundary, keep shared math with its owning algorithm and keep compilation outside shader-authored code.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Both shader targets compile with ABI/reflection checks and retained debug correlation. Raster/ray GBuffer and material/instance/debug views render correctly. Report zero independent deletion allowance here; cross-module shader savings belong to their system owners.
 
 Failure modes to reject
 - A source file is removed by its name rather than its surviving registrations/consumers.
 - Shared layout/math or a retained tracing/debug/material/sky capability is lost, or stale cooked shaders mask a missing registration.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -81,9 +71,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/18_ShaderAssets.md. Review Engine/Assets shaders and retained built-in rendering data across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with retired shader debug output, debug-only permutations with no live consumer and plumbing for unused report data. Apply the Renderer and RHI evidence rules to any output they consume. Keep mathematical guards, binding/layout checks, supported signal views and existing debug/source identity used by both native targets.
 
@@ -91,9 +79,6 @@ Build the affected DXIL and SPIR-V targets. Use their real rendering or capture 
 
 Acceptance criteria
 - Reference shape. Study Epic Render Dependency Graph in Docs/References.md#code-style and Falcor pass profiling in Docs/References.md#tools-and-apis. Keep signal/debug data tied to a real pass consumer. Delete unused debug-only format/variant forwarding while preserving typed binding and numeric invariants. Each shader function performs one named mathematical or data operation.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

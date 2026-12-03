@@ -9,7 +9,7 @@ sparkle_declare_git_dependency(shadermake
     ID shadermake VERSION "git ${SPARKLE_SHADERMAKE_REVISION} + patch-sha256:${_shadermake_patch_hash}" PACKAGE_NAME "ShaderMake" LICENSE_ID "MIT"
     REQUIRED_PATHS ShaderMake/CMakeLists.txt ShaderMake/ShaderMake.cpp ShaderMake/ShaderBlob.cpp ShaderMake/ShaderBlob.h ShaderMake/argparse.c ShaderMake/argparse.h LICENSE.txt ThirdPartyLicenses.txt)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
+if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

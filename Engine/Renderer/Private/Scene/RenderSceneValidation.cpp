@@ -7,9 +7,8 @@ bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const R
 {
 	const bool bObjectsOrdered = HasStrictlyOrderedDynamicObjects(dynamic.Objects);
 	const bool bJointMatricesOrdered = bObjectsOrdered && HasStrictlyOrderedJointMatrixRanges(dynamic.JointMatrixRanges);
-	const bool bMorphWeightsOrdered = bJointMatricesOrdered && HasStrictlyOrderedMorphWeightRanges(dynamic.MorphWeightRanges);
 
-	if (!bMorphWeightsOrdered)
+	if (!bJointMatricesOrdered)
 	{
 		return false;
 	}
@@ -49,17 +48,6 @@ bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const R
 		}
 	}
 
-	for (const RenderMorphWeightRange& morphWeightRange : dynamic.MorphWeightRanges)
-	{
-		const bool bInvalidWeightRangeObject = !morphWeightRange.Object.IsValid() || !IsObjectAvailable(morphWeightRange.Object, delta);
-		const bool bInvalidWeightRangeMorphWeights = bInvalidWeightRangeObject || (morphWeightRange.WeightOffset > dynamic.MorphWeights.size());
-		const bool bInvalidMorphWeightRange = bInvalidWeightRangeMorphWeights || (morphWeightRange.WeightCount > dynamic.MorphWeights.size() - morphWeightRange.WeightOffset);
-
-		if (bInvalidMorphWeightRange)
-		{
-			return false;
-		}
-	}
 	return true;
 }
 
@@ -186,18 +174,6 @@ bool RenderScene::HasStrictlyOrderedDynamicObjects(std::span<const RenderObjectD
 }
 
 bool RenderScene::HasStrictlyOrderedJointMatrixRanges(std::span<const RenderJointMatrixRange> ranges) noexcept
-{
-	for (std::size_t index = 1u; index < ranges.size(); ++index)
-	{
-		if (!(ranges[index - 1u].Object < ranges[index].Object))
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
-bool RenderScene::HasStrictlyOrderedMorphWeightRanges(std::span<const RenderMorphWeightRange> ranges) noexcept
 {
 	for (std::size_t index = 1u; index < ranges.size(); ++index)
 	{

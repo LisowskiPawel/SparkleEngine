@@ -53,10 +53,6 @@ template <typename TParameterInstance> void BindSceneShaderParameters(FrameGraph
 	{
 		parameters->SkinInfluences = builder.CreateSRV(scene.RayTracing.SkinInfluences);
 	}
-	if constexpr (requires { parameters->MorphTargetDeltas; })
-	{
-		parameters->MorphTargetDeltas = builder.CreateSRV(scene.RayTracing.MorphTargetDeltas);
-	}
 	if constexpr (requires { parameters->RayTracingHitIndices; })
 	{
 		parameters->RayTracingHitIndices = builder.CreateSRV(scene.RayTracing.Indices);
@@ -80,14 +76,6 @@ template <typename TParameterInstance> void BindSceneShaderParameters(FrameGraph
 	if constexpr (requires { parameters->PreviousJointMatrices; })
 	{
 		parameters->PreviousJointMatrices = builder.CreateSRV(scene.Geometry.PreviousJointMatrices);
-	}
-	if constexpr (requires { parameters->MorphWeights; })
-	{
-		parameters->MorphWeights = builder.CreateSRV(scene.Geometry.MorphWeights);
-	}
-	if constexpr (requires { parameters->PreviousMorphWeights; })
-	{
-		parameters->PreviousMorphWeights = builder.CreateSRV(scene.Geometry.PreviousMorphWeights);
 	}
 	if constexpr (requires { parameters->SamplerLinearNoMipWrapClampClamp; })
 	{

@@ -20,7 +20,6 @@ namespace Assets
 		std::vector<CookedSceneLightRecord> lights;
 		std::vector<CookedSceneSkeletonRef> skeletonRefs;
 		std::vector<CookedAnimationReference> animationReferences;
-		std::vector<float> morphWeights;
 		std::vector<CookedSceneMaterialVariantRecord> materialVariants;
 		std::vector<CookedSceneMaterialVariantMappingRecord> materialVariantMappings;
 	};

@@ -21,18 +21,9 @@ ViewportToolbar::ViewportToolbar(EditorViewportSession& viewportSession, const E
 {
 }
 
-ViewportToolbar::~ViewportToolbar() noexcept = default;
-
-void ViewportToolbar::SetGeometry(float leftPixels, float topPixels, float widthPixels) noexcept
+static void DrawLevelName(std::string_view levelName, bool bCompact) noexcept
 {
-	m_leftPixels = leftPixels;
-	m_topPixels = topPixels;
-	m_widthPixels = widthPixels;
-}
-
-void ViewportToolbar::DrawLevelName(std::string_view levelName, bool bCompact) const noexcept
-{
-	const std::string activeLevelName(levelName);
+	const std::string activeLevelName(levelName.empty() ? "<None>" : levelName);
 
 	ImGui::AlignTextToFramePadding();
 	if (bCompact)
@@ -69,7 +60,7 @@ void ViewportToolbar::DrawCameraControls(bool bDisableInteraction, bool bCompact
 	ViewportCameraProperties::BuildPopup(m_viewportSession, m_renderingDefaults, bDisableInteraction);
 }
 
-void ViewportToolbar::DrawFrameStats() const noexcept
+static void DrawFrameStats() noexcept
 {
 	const ImGuiIO& io = ImGui::GetIO();
 	char statsText[64] = {};
@@ -83,39 +74,14 @@ void ViewportToolbar::DrawFrameStats() const noexcept
 		ImGui::SameLine(rightAlignedX);
 		ImGui::AlignTextToFramePadding();
 		ImGui::TextDisabled("%s", statsText);
-		if (ImGui::IsItemHovered())
-		{
-			ImGui::SetTooltip("Editor frame rate and frame interval");
-		}
 	}
 }
 
-std::optional<RenderViewMode> ViewportToolbar::Draw(std::string_view levelName, RenderViewMode viewMode, bool bDisableInteraction) noexcept
+static bool BeginToolbarWindow(float left, float top, float width, float height, const ImVec2& padding) noexcept
 {
-	if (!BeginToolbarWindow())
-	{
-		return std::nullopt;
-	}
-	const auto selection = DrawToolbarContents(levelName, viewMode, bDisableInteraction);
-	DrawToolbarBorder();
-	EndToolbarWindow();
-	return selection;
-}
-
-bool ViewportToolbar::BeginToolbarWindow() noexcept
-{
-	if (m_widthPixels <= 0.0f)
-	{
-		m_heightPixels = 0.0f;
-		return false;
-	}
-
-	const ImVec2 windowPadding(10.0f, 4.0f);
-	m_heightPixels = ImGui::GetFrameHeight() + (windowPadding.y * 2.0f);
-
-	ImGui::SetNextWindowPos(ImVec2(m_leftPixels, m_topPixels), ImGuiCond_Always);
-	ImGui::SetNextWindowSize(ImVec2(m_widthPixels, m_heightPixels), ImGuiCond_Always);
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, windowPadding);
+	ImGui::SetNextWindowPos(ImVec2(left, top), ImGuiCond_Always);
+	ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_Always);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
 	ImGui::PushStyleColor(ImGuiCol_WindowBg, SparkleUiPalette::TitleBarBackground());
 	ImGui::PushStyleColor(ImGuiCol_FrameBg, SparkleUiPalette::FrameBackground());
@@ -133,20 +99,14 @@ bool ViewportToolbar::BeginToolbarWindow() noexcept
 	windowFlags |= ImGuiWindowFlags_NoScrollWithMouse;
 	windowFlags |= ImGuiWindowFlags_NoSavedSettings;
 
-	if (!ImGui::Begin("Viewport Toolbar", nullptr, windowFlags))
-	{
-		EndToolbarWindow();
-		return false;
-	}
-
-	return true;
+	return ImGui::Begin("Viewport Toolbar", nullptr, windowFlags);
 }
 
-std::optional<RenderViewMode> ViewportToolbar::DrawToolbarContents(std::string_view levelName, RenderViewMode viewMode, bool bDisableInteraction) noexcept
+std::optional<RenderViewMode> ViewportToolbar::DrawToolbarContents(float width, std::string_view levelName, RenderViewMode viewMode, bool bDisableInteraction) noexcept
 {
-	const bool bCompactToolbar = m_widthPixels < 760.0f;
+	const bool bCompactToolbar = width < 760.0f;
 
-	const bool bShowLevel = m_widthPixels >= 480.0f;
+	const bool bShowLevel = width >= 480.0f;
 	if (bShowLevel)
 	{
 		DrawLevelName(levelName, bCompactToolbar);
@@ -167,7 +127,7 @@ std::optional<RenderViewMode> ViewportToolbar::DrawToolbarContents(std::string_v
 	return selection;
 }
 
-void ViewportToolbar::DrawToolbarBorder() const noexcept
+static void DrawToolbarBorder() noexcept
 {
 	ImDrawList* drawList = ImGui::GetWindowDrawList();
 	const ImVec2 windowMin = ImGui::GetWindowPos();
@@ -177,9 +137,17 @@ void ViewportToolbar::DrawToolbarBorder() const noexcept
 	drawList->AddLine(borderStart, borderEnd, SparkleUiPalette::PanelHeaderBorder(), 1.0f);
 }
 
-void ViewportToolbar::EndToolbarWindow() const noexcept
+ViewportToolbarFrame ViewportToolbar::Draw(float left, float top, float width, std::string_view levelName, RenderViewMode viewMode, bool bDisableInteraction) noexcept
 {
+	const ImVec2 padding(10.0f, 4.0f);
+	ViewportToolbarFrame frame{.Height = ImGui::GetFrameHeight() + padding.y * 2.0f};
+	if (BeginToolbarWindow(left, top, width, frame.Height, padding))
+	{
+		frame.SelectedViewMode = DrawToolbarContents(width, levelName, viewMode, bDisableInteraction);
+		DrawToolbarBorder();
+	}
 	ImGui::End();
 	ImGui::PopStyleColor(7);
 	ImGui::PopStyleVar(2);
+	return frame;
 }

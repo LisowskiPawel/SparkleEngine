@@ -122,25 +122,15 @@ namespace SparkleLauncher
 		return true;
 	}
 
-	template <typename Action> static bool VisitCleanDirectory(const std::filesystem::path& directory, Action&& action, std::string& outErrorMessage)
+	static bool IsRedirected(const std::filesystem::path& path)
 	{
+#if defined(_WIN32)
+		const auto attributes = GetFileAttributesW(MakePlatformDeletePath(path).c_str());
+		return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT);
+#else
 		std::error_code error;
-		std::filesystem::directory_iterator entry(directory, error);
-		const std::filesystem::directory_iterator end;
-		while (!error && entry != end)
-		{
-			if (!action(*entry))
-			{
-				return false;
-			}
-			entry.increment(error);
-		}
-		if (error)
-		{
-			return FailCleanPath(directory, error, outErrorMessage);
-		}
-		outErrorMessage.clear();
-		return true;
+		return std::filesystem::is_symlink(std::filesystem::symlink_status(path, error));
+#endif
 	}
 
 	static bool RemovePathPreservingChildren(const std::filesystem::path& path, const std::vector<std::filesystem::path>& preservedPaths, std::string& outErrorMessage)
@@ -155,7 +145,7 @@ namespace SparkleLauncher
 			}
 			bHasPreservedDescendant = bHasPreservedDescendant || IsSameOrDescendantPath(preservedPath, path);
 		}
-		if (!bHasPreservedDescendant)
+		if (!bHasPreservedDescendant || IsRedirected(path))
 		{
 			return RemovePath(path, outErrorMessage);
 		}
@@ -169,16 +159,21 @@ namespace SparkleLauncher
 			return RemovePath(path, outErrorMessage);
 		}
 
-		const bool bChildrenRemoved = VisitCleanDirectory(
-		    path,
-		    [&](const std::filesystem::directory_entry& entry) { return RemovePathPreservingChildren(entry.path(), preservedPaths, outErrorMessage); },
-		    outErrorMessage);
-
-		if (!bChildrenRemoved)
-		{
-			return false;
-		}
 		std::error_code error;
+		std::filesystem::directory_iterator entry(path, error);
+		const std::filesystem::directory_iterator end;
+		while (!error && entry != end)
+		{
+			if (!RemovePathPreservingChildren(entry->path(), preservedPaths, outErrorMessage))
+			{
+				return false;
+			}
+			entry.increment(error);
+		}
+		if (error)
+		{
+			return FailCleanPath(path, error, outErrorMessage);
+		}
 		const bool bEmpty = std::filesystem::is_empty(path, error);
 		if (error)
 		{
@@ -187,101 +182,27 @@ namespace SparkleLauncher
 		return !bEmpty || RemovePath(path, outErrorMessage);
 	}
 
-	static bool InspectCleanDirectory(const std::filesystem::path& directory, bool& bPresent, std::string& outErrorMessage)
+	bool RunCleanStep(const MaintenanceCleanStep& step, const std::filesystem::path& workspaceRoot, std::string& outErrorMessage)
 	{
-		std::filesystem::file_status status;
-		if (!InspectCleanPath(directory, status, outErrorMessage))
+		const auto& path = step.DestructivePath;
+		const auto relative = NormalizePathForCompare(path).lexically_relative(NormalizePathForCompare(workspaceRoot));
+		if (relative.empty() || relative == "." || *relative.begin() == "..")
 		{
+			outErrorMessage = "Clean target is outside the workspace: " + path.string();
 			return false;
 		}
-		bPresent = std::filesystem::exists(status);
-		if (bPresent && !std::filesystem::is_directory(status))
+
+		auto directory = workspaceRoot;
+		for (const auto& component : relative)
 		{
-			return FailCleanPath(directory, std::make_error_code(std::errc::not_a_directory), outErrorMessage);
+			directory /= component;
+			if (IsRedirected(directory))
+			{
+				outErrorMessage = "Clean target crosses a filesystem redirect: " + directory.string();
+				return false;
+			}
 		}
-		return true;
+
+		return RemovePathPreservingChildren(path, step.PreservedPaths, outErrorMessage);
 	}
-
-	static bool RemoveDirectoryContentsPreservingPath(const std::filesystem::path& directory, const std::filesystem::path& preservedPath, std::string& outErrorMessage)
-	{
-		bool bPresent = false;
-		if (!InspectCleanDirectory(directory, bPresent, outErrorMessage))
-		{
-			return false;
-		}
-		if (!bPresent)
-		{
-			outErrorMessage.clear();
-			return true;
-		}
-
-		return VisitCleanDirectory(
-		    directory,
-		    [&](const std::filesystem::directory_entry& entry)
-		    {
-			    const bool bPreserved = PathsEqual(NormalizePathForCompare(entry.path()), NormalizePathForCompare(preservedPath));
-			    return bPreserved || RemovePath(entry.path(), outErrorMessage);
-		    },
-		    outErrorMessage);
-	}
-
-	static bool IsRootGeneratedFile(const std::filesystem::path& path)
-	{
-		const std::string extension = path.extension().string();
-		const std::string filename = path.filename().string();
-		static constexpr std::string_view kRiderSettingsSuffix = ".DotSettings.user";
-
-		const bool bIsRiderSettingsFile = filename.size() >= kRiderSettingsSuffix.size()
-		    && filename.compare(filename.size() - kRiderSettingsSuffix.size(), kRiderSettingsSuffix.size(), kRiderSettingsSuffix) == 0;
-
-		return extension == ".sln" || extension == ".slnx" || extension == ".vcxproj" || extension == ".filters" || extension == ".user" || filename == "CMakeCache.txt"
-		    || filename == "cmake_install.cmake" || filename == "Makefile" || bIsRiderSettingsFile;
-	}
-
-	static bool RemoveRootGeneratedFiles(const std::filesystem::path& workspaceRoot, std::string& outErrorMessage)
-	{
-		bool bPresent = false;
-		if (!InspectCleanDirectory(workspaceRoot, bPresent, outErrorMessage))
-		{
-			return false;
-		}
-		if (!bPresent)
-		{
-			outErrorMessage.clear();
-			return true;
-		}
-
-		return VisitCleanDirectory(
-		    workspaceRoot,
-		    [&](const std::filesystem::directory_entry& entry)
-		    {
-			    std::filesystem::file_status status;
-			    if (!InspectCleanPath(entry.path(), status, outErrorMessage))
-			    {
-				    return false;
-			    }
-			    const bool bGeneratedDirectory = std::filesystem::is_directory(status) && entry.path().filename() == "CMakeFiles";
-			    const bool bGeneratedFile = std::filesystem::is_regular_file(status) && IsRootGeneratedFile(entry.path());
-			    const bool bGenerated = bGeneratedDirectory || bGeneratedFile;
-			    return !bGenerated || RemovePath(entry.path(), outErrorMessage);
-		    },
-		    outErrorMessage);
-	}
-
-	bool RunCleanStep(const MaintenanceCleanStep& step, const std::vector<std::filesystem::path>& preservedPaths, std::string& outErrorMessage)
-	{
-		switch (step.CleanBehavior)
-		{
-			case MaintenanceCleanBehavior::RemovePath:
-				return preservedPaths.empty() ? RemovePath(step.DestructivePath, outErrorMessage) : RemovePathPreservingChildren(step.DestructivePath, preservedPaths, outErrorMessage);
-			case MaintenanceCleanBehavior::RemoveDirectoryContentsPreservingPath:
-				return RemoveDirectoryContentsPreservingPath(step.DestructivePath, step.PreservedPath, outErrorMessage);
-			case MaintenanceCleanBehavior::RemoveRootGeneratedFiles:
-				return RemoveRootGeneratedFiles(step.DestructivePath, outErrorMessage);
-		}
-
-		outErrorMessage = "Unknown clean behavior.";
-		return false;
-	}
-
 }

@@ -10,8 +10,6 @@
 #include "GameFramework/Public/World/WorldReadView.h"
 #include "World/ECS/EntityRegistry.h"
 #include "World/Extraction/WorldExtractionStorage.h"
-#include "World/Resources/MorphWeightStorage.h"
-#include "World/Resources/MeshResourceStore.h"
 #include "World/SceneMeshInstanceData.h"
 #include "World/Systems/GameWorldSystems.h"
 
@@ -24,7 +22,9 @@
 #include <optional>
 
 class SkeletonResourceStore;
-class GameWorldResourceStores;
+class GameWorld;
+class LevelInstallation;
+struct LevelResources;
 
 namespace ECS
 {
@@ -36,12 +36,14 @@ namespace ECS
 	{
 	public:
 		GameWorldState();
+		~GameWorldState() noexcept;
 
 		bool IsAlive(EntityId entity) const noexcept { return m_registry.IsAlive(entity); }
 
+		const MeshSourceIdentity& GetMeshSourceIdentity(EntityId entity) const noexcept;
+
 		EntityId AddCamera(SceneCameraEntry&& entry, bool bActive = false);
-		std::size_t GetCameraCount() const noexcept;
-		EntityId GetCameraEntity(std::size_t index) const noexcept;
+		std::span<const EntityId> GetCameraEntities() const noexcept;
 		bool IsCamera(EntityId entity) const noexcept;
 		std::optional<SceneCameraEntry> ReadCamera(EntityId entity) const;
 		bool SetActiveCamera(EntityId entity) noexcept;
@@ -54,12 +56,10 @@ namespace ECS
 		bool WriteVisibility(EntityId entity, bool bVisible) noexcept;
 		bool ReadVisibility(EntityId entity) const noexcept;
 
-		EntityId AddMesh(SceneMeshInstanceData&& instance);
+		EntityId AddMesh(const SceneMeshInstanceData& instance);
 		std::span<const EntityId> GetMeshEntities() const noexcept;
 		bool WriteMeshMaterial(EntityId entity, MaterialHandle material) noexcept;
-		void AppendMeshInstanceGroups(std::vector<SceneMeshInstanceGroupData> groups);
-
-		std::size_t GetMeshInstanceGroupCount() const noexcept { return m_meshInstanceGroups.size(); }
+		void SetMeshInstanceGroups(std::vector<SceneMeshInstanceGroupData> groups);
 
 		std::span<const WorldExtractionStorage::MeshSlot> GetExtractedMeshes() const noexcept { return m_extraction.GetExtractedMeshes(); }
 
@@ -69,8 +69,7 @@ namespace ECS
 		std::optional<SceneLightDesc> ReadLight(EntityId entity) const;
 		bool WriteLight(EntityId entity, SceneLightDesc&& desc);
 
-		void AppendAnimationClips(std::vector<AnimationClipResource> clips, AnimationClipResourceStore& resources);
-		bool PrepareSystemResources(GameWorldResourceStores& resources);
+		EntityId AddAnimationClip(AnimationClipResource&& clip, AnimationClipResourceStore& resources);
 		bool ExecuteSystems(const GameWorldSystemExecutionContext& context);
 
 		std::optional<SkyEnvironment> ReadSkyEnvironment() const { return m_skyEnvironment; }
@@ -81,17 +80,18 @@ namespace ECS
 
 		void CommitDerivedStateAndPublish();
 		WorldReadView AcquireReadView(std::uint64_t generation) const noexcept;
+		static WorldReadView AcquireEmptyReadView(std::uint64_t generation) noexcept;
 
 	private:
 		static constexpr std::size_t MaximumPendingChanges = 4096;
 
 		friend class RenderFrameSubmissionExtractor;
 		friend class GameWorldSystemExecution;
+		friend class ::GameWorld;
 
 		void MarkTransformDirty(EntityId entity) noexcept;
-		bool AddMeshComponents(EntityId entity, const SceneMeshInstanceData& instance, MeshResourceHandle resource);
-		bool AddMeshDeformation(EntityId entity, const SceneMeshInstanceData& instance, AnimationOutputSlotHandle weights);
-		bool PrepareSystemExecution(GameWorldResourceStores& resources);
+		bool AddMeshComponents(EntityId entity, const SceneMeshInstanceData& instance);
+		bool AddMeshSkinning(EntityId entity, const SceneMeshInstanceData& instance);
 		void PrepareTransformWork();
 		void CommitExtraction();
 		void RecordChange(EntityId entity) noexcept;
@@ -99,24 +99,13 @@ namespace ECS
 		void CommitDirtyTransforms(std::span<const EntityId> entities);
 		void PublishPendingChanges();
 		void PublishReadView(std::span<const EntityId> changes, bool bFullBaseline);
-		void BuildReadViewBaseline(WorldReadView::Storage& next) const;
-		void RefreshReadViewEntity(WorldReadView::Storage& next, EntityId entity) const;
 		WorldCameraReadData BuildCameraReadData(EntityId entity) const;
 		WorldLightReadData BuildLightReadData(EntityId entity) const;
 		WorldMeshReadData BuildMeshReadData(EntityId entity) const;
 
-		template <typename T> std::size_t Count() const noexcept { return m_registry.GetStorage<T>().GetEntities().size(); }
-
-		template <typename T> EntityId EntityAt(std::size_t index) const noexcept
-		{
-			const std::span<const EntityId> entities = m_registry.GetStorage<T>().GetEntities();
-			return index < entities.size() ? entities[index] : EntityId::Invalid();
-		}
-
 		EntityRegistry m_registry;
-		MeshResourceStore m_meshResources;
+		std::unique_ptr<LevelInstallation> m_installation;
 		AnimationEvaluationStorage m_animationEvaluation;
-		MorphWeightStorage m_morphWeights;
 		WorldExtractionStorage m_extraction;
 		std::vector<EntityId> m_transformWork;
 		std::vector<SceneMeshInstanceGroupData> m_meshInstanceGroups;
@@ -127,7 +116,5 @@ namespace ECS
 		bool m_bForceFullPublication = true;
 		bool m_bEvaluateAllTransforms = false;
 		EntityId m_activeCamera;
-		std::uint64_t m_nextCameraIdentity = 0;
-		std::uint64_t m_nextLightIdentity = 0;
 	};
 }

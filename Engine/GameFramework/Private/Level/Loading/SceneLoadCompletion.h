@@ -19,7 +19,6 @@ namespace Assets
 	struct SceneLoadCompletion final
 	{
 		std::unique_ptr<SceneLoadPackage> Package;
-		std::uint64_t RequestId = 0;
 		SceneLoadStatus Status = SceneLoadStatus::Pending;
 		std::string Diagnostic;
 	};

@@ -4,7 +4,6 @@
 #include "ImGui/EditorImGuiContext.h"
 
 #include "EditorWorkspaceLayout.h"
-#include "Console/EditorConsoleSystem.h"
 #include "Input/InputSystem.h"
 #include "Level/LevelSession.h"
 #include "Workspace/MainMenuBarPanel.h"
@@ -37,13 +36,15 @@ void UI::Implementation::Build()
 	const bool bDisableInteraction = m_levelSession != nullptr && m_levelSession->IsLevelChangeInProgress();
 	HandleTransactionShortcuts(bDisableInteraction);
 	BeginInputRouting(bDisableInteraction);
-	const float mainMenuBarHeight = BuildMainMenuBar();
-	BuildSceneOutliner(bDisableInteraction, mainMenuBarHeight);
-	BuildCenterWorkspace(bDisableInteraction, mainMenuBarHeight);
-	BuildSceneInspector(bDisableInteraction, mainMenuBarHeight);
+	const MainMenuFrame menu = m_mainMenuBar.Draw(m_levelSession, m_window, m_console.CanCompileShaders());
+	ExecuteMenuAction(menu.Action);
+	m_sceneOutlinerPanel->BuildUI(menu.Height, bDisableInteraction);
+	BuildCenterWorkspace(bDisableInteraction, menu.Height);
+	m_sceneInspectorPanel->BuildUI(menu.Height, bDisableInteraction);
 	m_settingsPanel->BuildUI(bDisableInteraction);
 
-	m_mainMenuBar->BuildOverlays();
+	m_mainMenuBar.DrawHelpWindow();
+	DrawLevelStatus(bDisableInteraction);
 
 	if (!ImGui::IsAnyItemActive())
 	{
@@ -87,16 +88,30 @@ void UI::Implementation::BeginInputRouting(bool bDisableInteraction)
 	m_inputSystem.BeginInputRoutingFrame(bInteractionBlocked, bTextInputActive);
 }
 
-float UI::Implementation::BuildMainMenuBar()
+void UI::Implementation::ExecuteMenuAction(MainMenuAction action)
 {
-	m_mainMenuBar->BuildUI();
-	return m_mainMenuBar->GetHeight();
-}
-
-void UI::Implementation::BuildSceneOutliner(bool bDisableInteraction, float mainMenuBarHeight)
-{
-	m_sceneOutlinerPanel->SetTopInset(mainMenuBarHeight);
-	m_sceneOutlinerPanel->BuildUI(bDisableInteraction);
+	switch (action)
+	{
+		case MainMenuAction::None:
+			return;
+		case MainMenuAction::CaptureViewport:
+			m_viewportPanel->RequestOutputAction(ViewportOutputAction::CapturePresentation);
+			return;
+		case MainMenuAction::CompileShaders:
+		case MainMenuAction::CompileShaderSymbols:
+			m_console.CompileShaders(action == MainMenuAction::CompileShaderSymbols);
+			m_consolePanel.RequestFocus();
+			return;
+		case MainMenuAction::ReloadShaders:
+			m_bShaderReloadRequested = true;
+			return;
+		case MainMenuAction::OpenConsole:
+			m_consolePanel.RequestFocus();
+			return;
+		case MainMenuAction::OpenSettings:
+			m_settingsPanel->Open();
+			return;
+	}
 }
 
 void UI::Implementation::BuildCenterWorkspace(bool bDisableInteraction, float mainMenuBarHeight)
@@ -107,49 +122,22 @@ void UI::Implementation::BuildCenterWorkspace(bool bDisableInteraction, float ma
 	const float availableCenterHeight = (std::max) (0.0f, io.DisplaySize.y - mainMenuBarHeight);
 	const float viewportWidth = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, io.DisplaySize.x - outlinerWidth - inspectorWidth);
 
-	m_viewportToolbar->SetGeometry(outlinerWidth, mainMenuBarHeight, viewportWidth);
 	const std::string_view activeLevelName = m_levelSession != nullptr ? m_levelSession->GetActiveLevelName() : std::string_view{};
-	const std::string_view displayLevelName = activeLevelName.empty() ? "<None>" : activeLevelName;
-	const RenderViewMode viewMode = GetViewportRenderRequest().ViewMode;
-	const auto selectedMode = m_viewportToolbar->Draw(displayLevelName, viewMode, bDisableInteraction);
-	if (selectedMode)
+	const RenderViewMode viewMode = m_viewportPanel->GetRenderRequest().ViewMode;
+	const ViewportToolbarFrame toolbar = m_viewportToolbar->Draw(outlinerWidth, mainMenuBarHeight, viewportWidth, activeLevelName, viewMode, bDisableInteraction);
+	if (toolbar.SelectedViewMode)
 	{
-		m_viewportPanel->SetViewMode(*selectedMode);
+		m_viewportPanel->SetViewMode(*toolbar.SelectedViewMode);
 	}
-	const float viewportToolbarHeight = m_viewportToolbar->GetHeightPixels();
-
-	const float availableViewportHeight = (std::max) (0.0f, availableCenterHeight - viewportToolbarHeight);
-	const float consoleDockHeight = m_editorConsoleSystem->GetDockHeight(availableViewportHeight);
-	BuildViewport(bDisableInteraction, mainMenuBarHeight + viewportToolbarHeight, consoleDockHeight, outlinerWidth, inspectorWidth);
-
-	m_editorConsoleSystem->BuildDockedUI(outlinerWidth, mainMenuBarHeight + availableCenterHeight, viewportWidth, availableViewportHeight, bDisableInteraction);
-}
-
-void UI::Implementation::BuildViewport(bool bDisableInteraction, float topInset, float bottomInset, float outlinerWidth, float inspectorWidth)
-{
-	m_viewportPanel->SetTopInset(topInset);
-	m_viewportPanel->SetBottomInset(bottomInset);
-	m_viewportPanel->SetSideInsets(outlinerWidth, inspectorWidth);
-	m_viewportPanel->BuildUI(*m_icons, bDisableInteraction);
-	RegisterViewportInputRegion();
-}
-
-void UI::Implementation::RegisterViewportInputRegion()
-{
-	float viewportLeft = 0.0f;
-	float viewportTop = 0.0f;
-	float viewportRight = 0.0f;
-	float viewportBottom = 0.0f;
-	if (!m_viewportPanel->GetInputBounds(viewportLeft, viewportTop, viewportRight, viewportBottom))
+	const float availableViewportHeight = (std::max) (0.0f, availableCenterHeight - toolbar.Height);
+	const float consoleDockHeight = m_consolePanel.GetDockHeight(availableViewportHeight);
+	const ImVec2 position(outlinerWidth, mainMenuBarHeight + toolbar.Height);
+	const ImVec2 size(viewportWidth, (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, availableViewportHeight - consoleDockHeight));
+	const auto input = m_viewportPanel->Draw(position, size, *m_icons, bDisableInteraction);
+	if (input)
 	{
-		return;
+		m_inputSystem.RegisterInputTargetRegion(input->Left, input->Top, input->Right, input->Bottom, InputLayer::Gameplay);
 	}
 
-	m_inputSystem.RegisterInputTargetRegion(viewportLeft, viewportTop, viewportRight, viewportBottom, m_viewportPanel->GetTargetInputLayer());
-}
-
-void UI::Implementation::BuildSceneInspector(bool bDisableInteraction, float mainMenuBarHeight)
-{
-	m_sceneInspectorPanel->SetTopInset(mainMenuBarHeight);
-	m_sceneInspectorPanel->BuildUI(bDisableInteraction);
+	m_consolePanel.BuildDockedUI(outlinerWidth, mainMenuBarHeight + availableCenterHeight, viewportWidth, consoleDockHeight, availableViewportHeight, bDisableInteraction);
 }

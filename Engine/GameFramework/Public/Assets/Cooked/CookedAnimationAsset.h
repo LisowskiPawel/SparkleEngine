@@ -18,7 +18,6 @@ namespace Assets
 		Translation = 0,
 		Rotation = 1,
 		Scale = 2,
-		Weights = 3,
 		Unknown = 0xFFFFFFFFu,
 	};
 

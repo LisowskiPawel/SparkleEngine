@@ -34,8 +34,8 @@ namespace SparkleLauncher
 		BuildWorkspaceOperationStep step;
 		step.Id = "configure";
 		step.DisplayName = "Generate build files";
-		step.Request = MakeCMakeConfigureRequest(plan.Request.WorkspaceRoot, plan.Toolchain, plan.Operation.Id, plan.Request.SourceDependencyId);
-		step.bUpdatesBuildFilesFreshness = plan.Request.SourceDependencyId.empty();
+		step.Request = MakeCMakeConfigureRequest(plan.Request.WorkspaceRoot, plan.Toolchain, plan.Operation.Id);
+
 		steps.push_back(std::move(step));
 	}
 
@@ -50,16 +50,12 @@ namespace SparkleLauncher
 			step.DisplayName += targets[index];
 		}
 		step.DisplayName += " for " + std::string(profileName);
-		step.Request = MakeCMakeBuildRequest(plan.Request.WorkspaceRoot, plan.Toolchain, plan.Operation.Id, profileName, targets, "Build.txt");
+		step.Request = MakeCMakeBuildRequest(plan.Request.WorkspaceRoot, plan.Toolchain, plan.Operation.Id, profileName, targets, std::string(profileName) + ".txt");
 		steps.push_back(std::move(step));
 	}
 
 	static void AddWorkspaceBuildSteps(std::vector<BuildWorkspaceOperationStep>& steps, const BuildWorkspaceOperationPlan& plan)
 	{
-		if (BuildWorkspaceOperationRequiresConfigureStep(plan))
-		{
-			AddConfigureStep(steps, plan);
-		}
 		std::vector<std::string> editorProfileTargets;
 		for (BuildWorkspaceScope scope : {BuildWorkspaceScope::Editor, BuildWorkspaceScope::CookTools})
 		{
@@ -83,16 +79,15 @@ namespace SparkleLauncher
 	std::vector<BuildWorkspaceOperationStep> BuildProcessStepsForPlan(const BuildWorkspaceOperationPlan& plan)
 	{
 		std::vector<BuildWorkspaceOperationStep> steps;
-		if (!plan.Toolchain.bRequiredToolsAvailable)
+		if (plan.bConfigure)
 		{
-			return steps;
+			AddConfigureStep(steps, plan);
 		}
 
 		switch (plan.Kind)
 		{
 			case BuildWorkspaceOperationKind::SyncCode:
 			case BuildWorkspaceOperationKind::GenerateBuildFiles:
-				AddConfigureStep(steps, plan);
 				return steps;
 			case BuildWorkspaceOperationKind::BuildWorkspace:
 				AddWorkspaceBuildSteps(steps, plan);

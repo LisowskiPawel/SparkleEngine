@@ -31,7 +31,6 @@ namespace CookedSceneManifestWriter
 		    .lightCount = GetRecordCount(manifest.lights.size()),
 		    .skeletonRefCount = GetRecordCount(manifest.skeletonRefs.size()),
 		    .animationRefCount = GetRecordCount(manifest.animationReferences.size()),
-		    .morphWeightCount = GetRecordCount(manifest.morphWeights.size()),
 		    .materialVariantCount = GetRecordCount(manifest.materialVariants.size()),
 		    .materialVariantMappingCount = GetRecordCount(manifest.materialVariantMappings.size()),
 		    .featureFlags = manifest.featureFlags};
@@ -47,7 +46,6 @@ namespace CookedSceneManifestWriter
 		    manifest.lights,
 		    manifest.skeletonRefs,
 		    manifest.animationReferences,
-		    manifest.morphWeights,
 		    manifest.materialVariants,
 		    manifest.materialVariantMappings);
 	}

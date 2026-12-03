@@ -2,4 +2,4 @@
 
 class Window;
 
-void DrawTitleBarWindowControls(Window* window) noexcept;
+void DrawTitleBarWindowControls(Window& window) noexcept;

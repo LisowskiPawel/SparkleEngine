@@ -19,60 +19,32 @@
 
 #include <string>
 
-void RenderingSettingsPanel::SetSettings(EngineRenderingSettingsController* settings) noexcept
+void DrawRenderingSettings(EngineRenderingSettingsController& settings, bool bDisableInteraction, const char* filterText)
 {
-	m_settings = settings;
-}
-
-void RenderingSettingsPanel::RefreshFromRuntimeState() noexcept
-{
-	if (m_settings != nullptr)
+	if (settings.HasPendingRestart())
 	{
-		m_settings->RefreshFromRuntimeState();
-	}
-}
-
-bool RenderingSettingsPanel::HasPendingRestart() const noexcept
-{
-	return m_settings != nullptr && m_settings->HasPendingRestart();
-}
-
-void RenderingSettingsPanel::BuildUI(bool bDisableInteraction, const char* filterText)
-{
-	if (m_settings == nullptr)
-	{
-		return;
-	}
-
-	ImGui::TextUnformatted("Engine - Rendering");
-	ImGui::Dummy(ImVec2(0.0f, 2.0f));
-
-	if (HasPendingRestart())
-	{
-		const std::string restartMessage = m_settings->BuildPendingRestartMessage();
+		const std::string restartMessage = settings.BuildPendingRestartMessage();
 		ImGui::PushStyleColor(ImGuiCol_Text, SparkleUiPalette::AccentStrong());
 		ImGui::TextWrapped("%s", restartMessage.c_str());
 		ImGui::PopStyleColor();
 		ImGui::Dummy(ImVec2(0.0f, 4.0f));
 	}
 
-	if (!m_settings->GetLastError().empty())
+	if (!settings.GetLastError().empty())
 	{
-		ImGui::TextWrapped("Settings were not saved: %s", m_settings->GetLastError().c_str());
+		ImGui::TextWrapped("Settings were not saved: %s", settings.GetLastError().c_str());
 		ImGui::Dummy(ImVec2(0.0f, 4.0f));
 	}
 	ImGui::BeginDisabled(bDisableInteraction);
-	DrawDisplaySettingsSection(*m_settings, filterText);
-	DrawExposureSettingsSection(*m_settings, filterText);
-	DrawToneMappingSettingsSection(*m_settings, filterText);
-
-	DrawGeometrySettingsSection(*m_settings, filterText);
-
-	DrawRayReconstructionSettingsSection(*m_settings, filterText);
-	DrawUpscalingSettingsSection(*m_settings, filterText);
-	DrawRayTracingSceneSettingsSection(*m_settings, filterText);
+	DrawDisplaySettingsSection(settings, filterText);
+	DrawExposureSettingsSection(settings, filterText);
+	DrawToneMappingSettingsSection(settings, filterText);
+	DrawGeometrySettingsSection(settings, filterText);
+	DrawRayReconstructionSettingsSection(settings, filterText);
+	DrawUpscalingSettingsSection(settings, filterText);
+	DrawRayTracingSceneSettingsSection(settings, filterText);
 #if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	DrawExternalCaptureSettingsSection(*m_settings, filterText);
+	DrawExternalCaptureSettingsSection(settings, filterText);
 #endif
 
 	ImGui::EndDisabled();

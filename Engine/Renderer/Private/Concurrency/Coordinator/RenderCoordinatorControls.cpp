@@ -186,15 +186,7 @@ void RenderCoordinator::PublishReadState()
 
 	{
 		std::lock_guard lock(m_readStateMutex);
-		if (m_publishedViewportPresentation.PublicationSequence == (std::numeric_limits<std::uint64_t>::max)())
-		{
-			Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Viewport publication identity exhausted.");
-		}
-
-		m_publishedViewportPresentation = ViewportPresentationSnapshot{
-		    .Products = m_context->GetViewportRenderProducts(),
-		    .Texture = m_context->GetViewportPresentationTexture(),
-		    .PublicationSequence = m_publishedViewportPresentation.PublicationSequence + 1};
+		m_publishedViewportPresentation = ViewportPresentationSnapshot{.Products = m_context->GetViewportRenderProducts(), .Texture = m_context->GetViewportPresentationTexture()};
 
 		std::vector<ViewportCaptureCompletion> captures = m_context->TakeCompletedViewportCaptures();
 		for (ViewportCaptureCompletion& capture : captures)

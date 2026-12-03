@@ -35,7 +35,6 @@ namespace SparkleLauncher
 		void UpdateOperationProgress(const QString& runId, const QString& phase, quint64 completed, quint64 total);
 		void DisplayOperationFinished(const QString& runId, const OperationRecord& result);
 		void ShowRunOutput(const QString& runId);
-		bool HasActiveRun() const;
 
 	private:
 		struct RunRecord

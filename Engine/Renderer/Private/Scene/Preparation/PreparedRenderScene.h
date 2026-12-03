@@ -44,8 +44,6 @@ struct PreparedRenderScene final
 	std::vector<RenderMeshInstanceGroup> instanceGroups;
 	std::vector<DirectX::XMFLOAT4X4> jointMatrices;
 	std::vector<DirectX::XMFLOAT4X4> previousJointMatrices;
-	std::vector<float> morphWeights;
-	std::vector<float> previousMorphWeights;
 	std::vector<RenderRayTracingInstance> rayTracingInstances;
 	std::shared_ptr<const RenderMaterialGeneration> materialGeneration;
 	std::span<const MaterialData> materials;

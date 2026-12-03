@@ -153,17 +153,14 @@ Reuse the [design and checks record](../../../build/validation/portfolio-reducti
 **Implementation prompt:**
 
 ```text
-Finish Stage 0 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md. Use the existing design record and the shared stage protocol.
+Finish Stage 0 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md. Use the existing design record.
+
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Freeze matched cold, no-op, one-file, public-header, PCH-header and link observations for the affected native targets. Use isolated output roots and record source, toolchain, profile and dependency identity, memory and independent task overlap. Retain the timing bounds from the existing record. Open timing cells gate only the corresponding comparisons and route acceptance.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
-
 Acceptance criteria
 - Reference shape. Study CMake generator and Ninja scheduling documentation in Docs/References.md#windows-build-and-rider-selection and Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. Sketch configure, native target build, deployment and package staging as distinct owners with explicit output paths. List the small command surface and checks required before changing the selected route.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Deliver the sole Clang/Ninja/Rider DLL build route
@@ -174,29 +171,19 @@ Decisions: BU-01, BU-02, BU-03, LA-04, LA-17, LA-18.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Deliver the sole Clang/Ninja/Rider DLL build route.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Configure controlled migration output with explicit clang-cl C/C++, Ninja Multi-Config, captured x64 SDK/library/resource environment and required Qt/SDK roots. Qualify lld-link full PDBs before making it the only linker. Retire cl.exe selection, Visual Studio/MSBuild generator/solution-opening, alternate static-engine mode and their exclusive flags/IDE fields through Launcher/CMake/targets. Keep required ABI/runtime conditions, vswhere/vcvars discovery and non-engine static/object contributors. Preserve six profiles, registration/exports and standalone Launcher. No legacy switch or internal ABI version is needed.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Configure an isolated build with explicit clang-cl C/C++, Ninja Multi-Config, captured x64 SDK/library/resource environment and required Qt/SDK roots. Qualify lld-link full PDBs before making it the only linker. Retire cl.exe selection, Visual Studio/MSBuild generator/solution-opening, alternate static-engine mode and their exclusive flags/IDE fields through Launcher/CMake/targets. Keep required ABI/runtime conditions, vswhere/vcvars discovery and non-engine static/object contributors. Preserve six profiles, registration/exports and standalone Launcher. Use the selected build route and one current engine ABI.
 
 Acceptance criteria
 - Reference shape. Study CMake generator and Ninja scheduling documentation in Docs/References.md#windows-build-and-rider-selection and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. One configure request supplies clang-cl, the generator and explicit SDK/Qt roots. CMake targets own compile/link/deploy and Launcher invokes the workflow directly. Show the obsolete tool selection and duplicate configuration files disappear.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Use real DLL consumers and inspect exports/registration/runtime closure. Rider loads/navigates/builds/debugs actual Launcher/Editor/Game; all profiles configure/build relevant targets. Private PCHs, no-op/one-file/public-header invalidation and parallel independent native jobs work. Start job tuning from 16 compiles/two links on the recorded machine, then measure. Replace canonical incompatible cache explicitly only after the replacement passes; do not claim a speedup from choosing Ninja alone.
 
 Failure modes to reject
 - A generated solution, cl.exe choice, static-engine fallback or old generator remains necessary.
 - PCH/DLL registration, CRT/Qt closure, six-profile outputs or Rider source breakpoints fail on the sole selected route.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Retire optional feature matrices and automation entry points
@@ -207,29 +194,19 @@ Decisions: BU-09, BU-10, BU-11, BU-12.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Retire optional feature matrices and automation entry points.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Remove unneeded subsystem combination switches while retaining suite/standalone Launcher composition, both APIs and supported capture/crash modes. Remove the batch style wrapper, hosted GitHub source workflow and sanitizer-only flag/helper/options. Update Rider/manual/style callers to PowerShell. Do not delete formatter rules, local checks, PDB/native debugging or parallel workers with those optional modes.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. Use the thin native build/tool entry point seen in Falcor CI. Keep supported compile context at the target, replace no retired hosted wrapper, and preserve the existing local style entry point and parallel execution.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - No removed option/wrapper/workflow remains as a live documented command; supported configure/build combinations work. Local CodeStyle/rules are still refinable and callable. Both native debug and GPU-crash modes retain required dependencies, symbols and breadcrumbs.
 
 Failure modes to reject
 - Removing build switches accidentally removes native debug/capture support or a retained API.
 - The removed batch/CI/sanitizer entry still has live callers, or local refinable style tooling disappears.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Reduce reviewer package payload and bespoke metadata process
@@ -240,29 +217,19 @@ Decisions: BU-07, BU-08.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Reduce reviewer package payload and bespoke metadata process.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Exclude developer AssetCooker/TextureCooker/ShaderCompiler executables and source-only dependencies from reviewer package composition while keeping all workspace tools. Replace mandatory bespoke SBOM/provenance artifact workflow with one bounded file/dependency inventory, revision/input identity and required notices. Update every generator/stager/validator reader together; do not remove runtime closure checks or matched shader/native debug identity. Package support metadata must describe what is actually shipped.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Exclude developer AssetCooker/TextureCooker/ShaderCompiler executables and source-only dependencies from reviewer package composition while keeping all workspace tools. Replace mandatory bespoke SBOM/provenance artifact workflow with one bounded file and dependency inventory with hashes for the supplied products and inputs, plus required notices. Update every generator/stager/validator reader together; do not remove runtime closure checks or matched shader/native debug identity. Package support metadata must describe what is actually shipped.
 
 Acceptance criteria
 - Reference shape. Study CMake output and transitive target rules in Docs/References.md#integration-precedents and Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. A declared runtime output and its staging owner determine bundle membership. Keep the single inventory writer and package consumer narrow, with no separate provenance layer, duplicate payload scan or cooker artifacts in the reviewer path.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Combined ShippingEditor/ShippingGame inventories produce a complete relocated offline Launcher/Editor/Game bundle. No compiler/source acquisition/cook runs are required by the reviewer. Exact shader symbols and binary identity are retained where required for diagnostics; unused SDK binaries are not blindly shipped. Package-byte reduction is measured independently of authored source-line savings.
 
 Failure modes to reject
 - Developer tools remain required/shipped for reviewer launch, or validators still require retired SBOM/provenance artifacts.
 - Minimal inventory drops a real runtime DLL, notice or exact shader/native diagnostic identity.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 4: Close the inspection bundle and maintainer iteration loop
@@ -273,29 +240,19 @@ Decisions: BU-04.
 
 ```text
 Implement Stage 4 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Close the inspection bundle and maintainer iteration loop.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Reconcile artifact layout/deployment after all system owners remove their products. Preserve locked/correct accepted-output behavior, English keyboard/mouse windowed/borderless walkthrough and source-entry links. Resolve rights and existing Vulkan/image blockers before representing an external package as qualified. BU-05 product import is not authorized for deletion by its unanswered cell; keep current behavior without building more generality.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study RTXPT scene runner in Docs/References.md#pipeline-automation and RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. Read build, prepare, stage and launch in order through their existing owners. The extracted bundle has one documented run path and a focused inventory check, with no manual dependency repair or hidden rebuild.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - From an extracted package, run every promised scene in Editor/Game on D3D12/Vulkan, approved controls and basic animation offline as a standard user. Check relocation/writable state/failures, actual runtime dependency inventory and source matching. Maintain separate source-build/cook and package evidence. Public release/signing/rights limits remain explicit until their own evidence closes.
 
 Failure modes to reject
 - An extracted bundle works only on the source machine, online, or after automatic recooking.
 - One map/API/product silently fails, or source-build success is represented as package/image qualification.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -305,19 +262,14 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/09_BuildPackaging.md. Review the root build, CMake, Engine/CMake, Config and .github automation across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Start with configure, build, staging, packaging and local workflow scripts. Remove redundant banners, echoed errors, nested catch/exit wrappers and reports that have no real reader. Keep exit codes, actionable tool failures, actual artifact and source identity, packaging admission and required runtime/SDK staging and notices.
+Start with configure, build, staging, packaging and local workflow scripts. Remove redundant banners, echoed errors, nested catch/exit wrappers and reports that have no real reader. Keep dependency admission inputs limited to those the owner uses and derive the owned cache path in CMake. Preserve exact pin and clean-source checks, exit codes, actionable tool failures, artifact identity, packaging admission, required runtime and SDK staging, and notices.
 
 Run the affected build or packaging entry point and exercise its relevant failure. Use the existing package checks if the change affects actual bundle content.
 
 Acceptance criteria
 - Reference shape. Study CMake output and transitive target rules in Docs/References.md#integration-precedents and Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. Keep each script as an intent-named entry point with output, inputs and exit semantics. Take cleanup, inventory and native command details from their owners. Remove redundant wrappers and success-only logging across script and target.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

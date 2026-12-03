@@ -4,14 +4,11 @@
 #include "RayTracing/RayTracingHitData.h"
 #include "Scene/Meshes/MeshSkinningData.h"
 #include "ShaderData/MeshInstanceShaderData.h"
-#include "ShaderData/MorphTargetShaderData.h"
 
 #include <DirectXMath.h>
 
 #include <cstdint>
 #include <vector>
-
-struct MeshMorphTargetDelta;
 
 struct GpuMeshPreparedData final
 {
@@ -22,8 +19,6 @@ struct GpuMeshPreparedData final
 	std::vector<std::uint32_t> RayTracingIndices;
 	std::vector<VertexSkinInfluence> SkinInfluences;
 	std::vector<VertexSkinInfluenceData> GpuSkinInfluences;
-	std::vector<MorphTargetDeltaData> MorphTargetDeltas;
-	std::uint32_t MorphTargetCount = 0u;
 	bool bHasLocalBounds = false;
 
 	std::uint64_t GetDecodedByteSize() const noexcept;

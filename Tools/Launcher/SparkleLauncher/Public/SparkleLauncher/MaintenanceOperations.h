@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -17,13 +18,17 @@ namespace SparkleLauncher
 
 	enum class CleanScope : std::uint8_t
 	{
-		CookedOutputs,
-		BuildTree,
-		ArtifactOutputs,
-		WorkspaceState,
-		ThirdPartyDependencyCache,
-		Logs,
-		PristineGeneratedWorkspace
+		All,
+		Content,
+		NativeCompilation,
+		ThirdPartyCompilation
+	};
+
+	struct CleanScopeOption
+	{
+		CleanScope Scope;
+		std::string_view Id;
+		std::string_view Label;
 	};
 
 	struct MaintenanceOperationDefinition
@@ -32,19 +37,6 @@ namespace SparkleLauncher
 		std::string DisplayName;
 		std::string Description;
 	};
-
-	struct MaintenanceCleanTarget
-	{
-		std::string DisplayName;
-		std::filesystem::path Path;
-		std::string Detail;
-		std::uintmax_t FileCount = 0;
-		std::uintmax_t DirectoryCount = 0;
-		std::uintmax_t ByteCount = 0;
-		bool bExists = false;
-	};
-
-	void InspectMaintenanceCleanTarget(MaintenanceCleanTarget& target);
 
 	struct MaintenanceCleanPathSpec
 	{
@@ -74,28 +66,18 @@ namespace SparkleLauncher
 		std::filesystem::path WorkspaceRoot;
 		std::string ContentId = kDefaultContentId;
 		std::string EditorProfile = "DevelopmentEditor";
-		CleanScope RequestedCleanScope = CleanScope::CookedOutputs;
-		std::vector<CleanScope> RequestedCleanScopes;
+		std::vector<CleanScope> RequestedCleanScopes{CleanScope::Content};
 		std::vector<MaintenanceCleanPathSpec> RequestedCleanTargets;
-		std::vector<std::filesystem::path> PreservedPaths;
 		bool bCleanLevelContent = false;
 		bool bDestructiveActionConfirmed = false;
-	};
-
-	enum class MaintenanceCleanBehavior : std::uint8_t
-	{
-		RemovePath,
-		RemoveDirectoryContentsPreservingPath,
-		RemoveRootGeneratedFiles
 	};
 
 	struct MaintenanceCleanStep
 	{
 		std::string DisplayName;
 		std::filesystem::path DestructivePath;
-		std::filesystem::path PreservedPath;
 		std::string PreviewDetail;
-		MaintenanceCleanBehavior CleanBehavior = MaintenanceCleanBehavior::RemovePath;
+		std::vector<std::filesystem::path> PreservedPaths;
 	};
 
 	struct MaintenanceOperationPlan
@@ -107,8 +89,7 @@ namespace SparkleLauncher
 		bool bCanRun = false;
 	};
 
-	std::string ToString(CleanScope scope);
-	std::string_view CleanScopeId(CleanScope scope) noexcept;
+	std::span<const CleanScopeOption> CleanScopeOptions() noexcept;
 	bool CleanScopeRequiresContent(CleanScope scope) noexcept;
 	bool TryParseCleanScope(std::string_view text, CleanScope& outScope) noexcept;
 	const std::vector<MaintenanceOperationDefinition>& GetMaintenanceOperationDefinitions();

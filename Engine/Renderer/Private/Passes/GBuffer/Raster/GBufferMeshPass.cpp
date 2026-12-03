@@ -129,7 +129,6 @@ void GBufferMeshPass::BindBatchPipeline(const FrameGraphResourceCommands& resour
 	const GpuMesh& mesh = draw.Mesh.get();
 	PassBindingOverrides overrides;
 	overrides.SetDescriptorTable("SkinInfluences", mesh.GetSkinInfluencesShaderResourceView());
-	overrides.SetDescriptorTable("MorphTargetDeltas", mesh.GetMorphTargetDeltasShaderResourceView());
 
 	BindRasterShaderPass(commandList, resources, draw.BindingLayout.get(), draw.Pipeline.get(), drawParameters.GetPassParameterSet(), &overrides);
 }

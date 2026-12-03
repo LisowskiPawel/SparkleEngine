@@ -3,7 +3,6 @@
 #include <utility>
 
 #include "Gui/Widgets/LauncherActionWidgets.h"
-#include "Gui/Widgets/LauncherLayoutWidgets.h"
 #include "Gui/Models/LauncherOperationRequestFactory.h"
 #include "Gui/Models/LauncherContentModel.h"
 #include "Gui/App/LauncherSettings.h"
@@ -34,23 +33,6 @@ namespace SparkleLauncher
 	{
 	}
 
-	void LauncherWorkspaceSetup::ResetWidgets()
-	{
-		m_sourceDependencyRows.clear();
-	}
-
-	bool LauncherWorkspaceSetup::CompleteOperation(const QString& runId)
-	{
-		const auto completedRuns = m_sourceDependencyRunIds.removeIf([&runId](const auto& dependencyRun) { return dependencyRun.value() == runId; });
-		const bool bChanged = completedRuns > 0;
-		m_cleaningSourceDependencyRunIds.remove(runId);
-		if (bChanged)
-		{
-			RefreshSourceDependencyRows();
-		}
-		return bChanged;
-	}
-
 	void LauncherWorkspaceSetup::AddBuildEnvironmentStatus(QVBoxLayout& layout, const QString& operationId)
 	{
 		if (operationId.startsWith("cook.") && operationId != "cook.tools.prepare")
@@ -61,6 +43,10 @@ namespace SparkleLauncher
 
 		const auto request = BuildWorkspacePlanRequest(m_workspaceRoot, m_contentModel, m_settings);
 		const auto plan = PlanLauncherOperation(operationId.toStdString(), request);
+		if (operationId == "workspace.sync-code")
+		{
+			AddDependencyRows(layout, plan.bCanRun);
+		}
 		if (!plan.bCanRun)
 		{
 			auto* issues = AddOptionGroup(layout, "Setup needed", QString());
@@ -84,14 +70,6 @@ namespace SparkleLauncher
 			{
 				AddStatusRow(*issues, "Workspace", "Blocked", QString::fromStdString(plan.ReadinessMessages.back()), "bad");
 			}
-		}
-
-		if (operationId == "workspace.sync-code")
-		{
-			auto* dependencies = AddOptionGroup(layout, "Source dependencies", QString());
-			AddSyncDependencies(*dependencies, false);
-			dependencies->addWidget(CreateSectionLabel("Optional source dependencies"));
-			AddSyncDependencies(*dependencies, true);
 		}
 	}
 

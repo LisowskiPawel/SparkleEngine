@@ -2,24 +2,16 @@
 
 #include "Workspace/LauncherProductPaths.h"
 #include "Build/BuildWorkspaceProcessRequests.h"
+#include "Dependencies/SourceDependencySync.h"
+#include "SparkleLauncher/SourceDependencyState.h"
+#include "Build/CMakeBuildTree.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "ToolOutputPaths.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace SparkleLauncher
 {
-	static bool RequireCurrentWorkspace(BuildWorkspaceOperationPlan& plan)
-	{
-		if (plan.Freshness.bCurrent)
-		{
-			return true;
-		}
-
-		plan.ReadinessMessages.push_back("Generated build files are not current. Run Generate Build Files first.");
-		return false;
-	}
-
 	static bool RequireConfigurePrerequisites(BuildWorkspaceOperationPlan& plan)
 	{
 		if (plan.Toolchain.bConfigurePrerequisitesAvailable)
@@ -44,26 +36,22 @@ namespace SparkleLauncher
 
 	static bool RequireSyncedSourceDependencies(BuildWorkspaceOperationPlan& plan)
 	{
-		if (!HasIncompleteEnabledSourceDependencies(plan))
+		auto problem = FindUnavailableSourceDependency(plan.Request.WorkspaceRoot);
+		if (!problem)
 		{
 			return true;
 		}
 
-		plan.ReadinessMessages.push_back("Enabled repository dependencies are incomplete. Run Sync Code before local build workflows.");
+		plan.ReadinessMessages.push_back(std::move(*problem));
 		return false;
 	}
 
-	static bool AdmitWorkspaceOperation(BuildWorkspaceOperationPlan& plan)
+	static bool AdmitWorkspaceBuild(BuildWorkspaceOperationPlan& plan)
 	{
-		const auto state = plan.Freshness.State;
-		const bool bIncompatibleCache = state == BuildFilesFreshnessState::GeneratorMismatch || state == BuildFilesFreshnessState::FreshnessStampMismatch;
-		if (bIncompatibleCache && plan.Request.SourceDependencyId.empty())
+		const auto tree = InspectCMakeBuildTree(plan.Request, plan.Toolchain);
+		if (!tree.Incompatibility.empty())
 		{
-			SetOperationFailure(
-			    plan.Operation,
-			    OperationProblemKind::Prerequisite,
-			    plan.Freshness.Summary,
-			    "Select the toolchain that configured this build tree, or explicitly prepare a compatible build tree before retrying.");
+			SetOperationFailure(plan.Operation, OperationProblemKind::Prerequisite, tree.Incompatibility, "Run Clean with Native compilation artifacts, then generate build files.");
 			return false;
 		}
 
@@ -73,39 +61,21 @@ namespace SparkleLauncher
 			return false;
 		}
 
-		switch (plan.Kind)
+		if (plan.Kind == BuildWorkspaceOperationKind::BuildWorkspace && plan.Request.SelectedScopes.empty())
 		{
-			case BuildWorkspaceOperationKind::SyncCode:
-				if (plan.Request.SourceDependencyId.empty() && !RequireConfigurePrerequisites(plan))
-				{
-					return false;
-				}
-				return true;
-			case BuildWorkspaceOperationKind::GenerateBuildFiles:
-				return RequireConfigurePrerequisites(plan);
-			case BuildWorkspaceOperationKind::BuildWorkspace:
-				if (plan.Request.SelectedScopes.empty())
-				{
-					plan.ReadinessMessages.push_back("Select at least one workspace build scope.");
-					return false;
-				}
-				if (!RequireSyncedSourceDependencies(plan) || !RequireConfigurePrerequisites(plan))
-				{
-					return false;
-				}
-				return true;
-			case BuildWorkspaceOperationKind::CompileEditor:
-			case BuildWorkspaceOperationKind::CompileGame:
-			case BuildWorkspaceOperationKind::BuildCookTools:
-				return RequireSyncedSourceDependencies(plan) && RequireConfigurePrerequisites(plan) && RequireCurrentWorkspace(plan);
+			plan.ReadinessMessages.push_back("Select at least one workspace build scope.");
+			return false;
 		}
-		return false;
+
+		const bool bConfigureOnly = plan.Kind == BuildWorkspaceOperationKind::GenerateBuildFiles;
+		plan.bConfigure = bConfigureOnly || plan.Request.bForceConfigure || !tree.bGenerated;
+		return RequireConfigurePrerequisites(plan) && (bConfigureOnly || RequireSyncedSourceDependencies(plan));
 	}
 
 	const std::vector<BuildWorkspaceOperationDefinition>& GetBuildWorkspaceOperationDefinitions()
 	{
 		static const std::vector<BuildWorkspaceOperationDefinition> definitions = {
-		    {BuildWorkspaceOperationKind::SyncCode, "workspace.sync-code", "Sync Code", "Download enabled repository dependencies and refresh workspace configure state."},
+		    {BuildWorkspaceOperationKind::SyncCode, "workspace.sync-code", "Sync Code", "Sync the enabled pinned source dependencies."},
 		    {BuildWorkspaceOperationKind::GenerateBuildFiles,
 		        "workspace.generate-build-files",
 		        "Generate Build Files",
@@ -127,25 +97,6 @@ namespace SparkleLauncher
 		const std::vector<BuildWorkspaceOperationDefinition>& definitions = GetBuildWorkspaceOperationDefinitions();
 		const auto found = std::find_if(definitions.begin(), definitions.end(), [operationId](const BuildWorkspaceOperationDefinition& definition) { return definition.Id == operationId; });
 		return found == definitions.end() ? nullptr : &*found;
-	}
-
-	static void InspectWorkspacePrerequisites(BuildWorkspaceOperationPlan& plan)
-	{
-		const BuildWorkspaceOperationRequest& request = plan.Request;
-		plan.Toolchain = DetectBuildToolchain(request.PreferredIde, request.Compiler);
-		plan.Freshness = CheckBuildFilesFreshness(request.WorkspaceRoot, plan.Toolchain);
-		const SparkleTools::ToolOutputPaths workspaceOutputs = SparkleTools::ResolveToolOutputPaths(request.WorkspaceRoot);
-		plan.SourceDependencies = InspectSourceDependencyCache(workspaceOutputs.DependencyCacheRoot);
-
-		plan.ReadinessMessages.push_back(plan.Toolchain.bRequiredToolsAvailable ? "Required toolchain is available." : "Required toolchain is incomplete.");
-		plan.ReadinessMessages.push_back(plan.Freshness.Summary);
-		if (!plan.SourceDependencies.bAllEnabledDependenciesReady)
-		{
-			for (const std::string& message : plan.SourceDependencies.ReadinessMessages)
-			{
-				plan.ReadinessMessages.push_back(message);
-			}
-		}
 	}
 
 	static void PrepareBuildSteps(BuildWorkspaceOperationPlan& plan)
@@ -184,8 +135,14 @@ namespace SparkleLauncher
 			return plan;
 		}
 
-		InspectWorkspacePrerequisites(plan);
-		plan.bCanRun = AdmitWorkspaceOperation(plan);
+		if (plan.Kind == BuildWorkspaceOperationKind::SyncCode)
+		{
+			PrepareSourceDependencySync(plan);
+			return plan;
+		}
+
+		plan.Toolchain = DetectBuildToolchain(request.PreferredIde, request.Compiler);
+		plan.bCanRun = AdmitWorkspaceBuild(plan);
 		if (plan.bCanRun)
 		{
 			PrepareBuildSteps(plan);

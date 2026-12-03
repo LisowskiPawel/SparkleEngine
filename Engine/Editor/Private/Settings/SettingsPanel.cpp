@@ -14,58 +14,35 @@
 #include <string>
 #include <utility>
 
-SettingsPanel::SettingsPanel() = default;
-SettingsPanel::~SettingsPanel() = default;
-
-void SettingsPanel::SetOpen(bool bOpen) noexcept
+SettingsPanel::SettingsPanel(EngineRenderingSettingsController& renderingSettings, std::function<void()> requestRestart) :
+    m_renderingSettings(renderingSettings),
+    m_restartHandler(std::move(requestRestart))
 {
-	if (bOpen && !m_bIsOpen)
-	{
-		m_bRefreshFromRuntimeOnNextOpen = true;
-	}
-	m_bIsOpen = bOpen;
 }
 
-void SettingsPanel::SetRenderingSettings(EngineRenderingSettingsController* renderingSettings) noexcept
+void SettingsPanel::Open() noexcept
 {
-	m_renderingSettings = renderingSettings;
-	if (!m_renderingPanel)
+	if (!m_bIsOpen)
 	{
-		m_renderingPanel = std::make_unique<RenderingSettingsPanel>();
+		m_renderingSettings.RefreshFromRuntimeState();
+		m_bIsOpen = true;
 	}
-	m_renderingPanel->SetSettings(renderingSettings);
-}
-
-void SettingsPanel::SetRestartHandler(std::function<void()> restartHandler)
-{
-	m_restartHandler = std::move(restartHandler);
 }
 
 void SettingsPanel::BuildUI(bool bDisableInteraction)
 {
-	if (!m_bIsOpen || m_renderingSettings == nullptr)
+	if (!m_bIsOpen || !BeginWindow())
 	{
 		return;
 	}
 
-	if (m_bRefreshFromRuntimeOnNextOpen)
-	{
-		m_renderingPanel->RefreshFromRuntimeState();
-		m_bRefreshFromRuntimeOnNextOpen = false;
-	}
-
-	if (!BeginWindow())
-	{
-		return;
-	}
-
-	const bool bShowRestartBar = HasPendingRestart();
+	const bool bShowRestartBar = m_renderingSettings.HasPendingRestart();
 	const float restartBarHeight = bShowRestartBar ? 34.0f : 0.0f;
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f, 10.0f));
 	ImGui::BeginChild("##SettingsContent", ImVec2(0.0f, -restartBarHeight));
 	DrawToolbar(bDisableInteraction);
 	ImGui::Dummy(ImVec2(0.0f, 4.0f));
-	m_renderingPanel->BuildUI(bDisableInteraction, m_filterText.c_str());
+	DrawRenderingSettings(m_renderingSettings, bDisableInteraction, m_filterText.c_str());
 	ImGui::EndChild();
 
 	if (bShowRestartBar)
@@ -117,7 +94,7 @@ void SettingsPanel::DrawRestartBar(float restartBarHeight)
 	const float availableWidth = ImGui::GetContentRegionAvail().x;
 	const float buttonX = (std::max) (0.0f, availableWidth - buttonWidth);
 	ImGui::SetCursorPosX(buttonX);
-	if (ImGui::Button("Restart", ImVec2(buttonWidth, 0.0f)) && m_restartHandler)
+	if (ImGui::Button("Restart", ImVec2(buttonWidth, 0.0f)))
 	{
 		m_restartHandler();
 	}
@@ -132,7 +109,7 @@ void SettingsPanel::DrawToolbar(bool bDisableInteraction)
 	const std::string resetLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Reset, "Reset rendering defaults");
 	if (ImGui::Button(resetLabel.c_str()))
 	{
-		m_renderingSettings->ResetDefaults();
+		m_renderingSettings.ResetDefaults();
 	}
 	ImGui::EndDisabled();
 	ImGui::Dummy(ImVec2(0.0f, 4.0f));
@@ -142,9 +119,4 @@ void SettingsPanel::DrawToolbar(bool bDisableInteraction)
 	const std::string searchHint = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Search, "Search");
 	ImGui::InputTextWithHint("##SettingsSearch", searchHint.c_str(), &m_filterText);
 	ImGui::PopStyleVar();
-}
-
-bool SettingsPanel::HasPendingRestart() const noexcept
-{
-	return m_renderingPanel != nullptr && m_renderingPanel->HasPendingRestart();
 }

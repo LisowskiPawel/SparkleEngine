@@ -37,11 +37,4 @@ namespace SparkleLauncher
 	    const LauncherSettings& settings,
 	    const QString& operationId);
 
-	LauncherOperationRequest BuildScopedCleanOperationRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const LauncherContentModel& contentModel,
-	    const LauncherSettings& settings,
-	    const QString& cleanScope,
-	    const std::filesystem::path& runningLauncherPath = {});
-
 }

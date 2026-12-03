@@ -20,8 +20,8 @@ Dominant execution owner for: GF-13, GF-14, SC-01, SC-02, SC-03. Cross-module de
 
 ## Adapt the surviving design
 
-- **Prepared runtime data:** own source-to-runtime Ozz construction and the flat assembly of project-declared inputs. Emit one scene with ready runtime skeleton/clip data. Update runtime loading, manifests and source dependency identity together. Showcase data owns asset identities and paths. Cooking needs only the declared inputs and product identity.
-- **One checked scene contract:** narrow indices, resource references, metadata and writer/parser intermediates after morph/composition cuts. Keep reusable within-scene resources, authored cameras/lights and skeletal rebasing correct. Conditional curve/resampler removal follows native animation equivalence; retain the minimum required single working path if it fails.
+- **Prepared runtime data:** own source-to-runtime Ozz construction and the flat assembly of project-declared inputs. Emit one scene with ready runtime skeleton/clip data. Update runtime loading and manifests together using the declared source dependencies. Showcase data owns asset identities and paths. Cooking needs only the declared inputs and product identity.
+- **One checked scene contract:** narrow indices, resource references, metadata and writer/parser intermediates after composition cuts. Keep reusable within-scene resources, authored cameras/lights and skeletal rebasing correct. Conditional curve/resampler removal follows native animation equivalence; retain the minimum required single working path if it fails.
 
 **Structural acceptance:** reproduce Knight from admitted sources, check units/joints/material/camera/light rebasing and run Knight/Cesium animation through threaded loading and rendering. Confirm GameFramework no longer constructs offline Ozz data or interprets a source list. Flattening by duplication or hiding composition in runtime adapters fails.
 
@@ -59,29 +59,19 @@ Decisions: GF-13, SC-03.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/14_SceneCooker.md: Move Ozz preparation into cooking and narrow resampling.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Own the cross-module change through imported/cooked contracts, Ozz dependency linkage and GameFramework playback. Cook ready runtime skeleton/animation data once; keep only sampling needed by retained curves/clips. Retire runtime offline builders, the GameFramework ozz_animation_offline link and duplicate conversion, preserving names/associations and parallel preparation/evaluation. Do not invent versioned compatibility readers: regenerate disposable cooked data.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Own the cross-module change through imported/cooked contracts, Ozz dependency linkage and GameFramework playback. Cook ready runtime skeleton/animation data once; keep only sampling needed by retained curves/clips. Retire runtime offline builders, the GameFramework ozz_animation_offline link and duplicate conversion, preserving names/associations and parallel preparation/evaluation. Regenerate disposable cooked data for the current runtime reader.
 
 Acceptance criteria
 - Reference shape. Study Ozz offline builder and runtime sampling job in Docs/References.md#integration-precedents. The cooker calls the offline AnimationBuilder and hands cooked runtime data to the player. Runtime SamplingJob owns sampling inputs/context. Remove offline-builder linkage and runtime conversion without creating a shared animation manager.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Knight/Cesium import/cook/playback, duration, joint association, bind pose and animated RT geometry match defined controls. If IM-08/IM-09 equivalence fails, retain required sampling. Runtime no longer links/calls unused Ozz offline builders; cold load time and memory are measured. Cook-time additions are subtracted from runtime deletions.
 
 Failure modes to reject
 - Offline Ozz construction remains in runtime, or cook/runtime copies both become permanent supported paths.
 - Required Knight/Cesium curves, joints/timing/rotation or motion/RT data change; source metadata alone is treated as playback proof.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ### Deferred Knight motion qualification
@@ -107,15 +97,12 @@ Remaining qualification:
 ```text
 Continue only the open Stage 2 qualification in Docs/Implementation/PortfolioReduction/14_SceneCooker.md. Use the checks and matching evidence above through the actual owners.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
-Preserve the current diagnostic channels. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Preserve the current diagnostic channels.
 
 Acceptance criteria
 - Reference shape. Study Donut dependency composition and NVRHI build alongside enkiTS C task scheduler API in Docs/References.md#integration-precedents. Trace explicit source inputs to parallel constituent work, one prepared manifest and runtime range settlement before commit. Qualification checks the delivered boundary through actual installed/package and GPU consumers.
-- Low-complexity acceptance. Trace the delivered call path through its real consumer. Confirm intent-named orchestration, one responsibility per function and cohesive capability or lifetime files. Flag mixed-level functions or god files in the owning stage and keep independent qualification moving. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Close checked metadata/library ownership
@@ -126,29 +113,19 @@ Decisions: SC-01, SC-02.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/14_SceneCooker.md: Close checked metadata/library ownership.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Keep cohesive scene-writing and imported-camera/light metadata contracts. Remove builders/record copies whose only consumers were morph/old composition/runtime preparation. Coordinate with MeshCooker/MaterialCooker without merging their explicitly retained libraries or adding a general asset serialization layer.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Keep cohesive scene-writing and imported-camera/light metadata contracts. Remove builders/record copies whose only consumers were old composition or runtime preparation. Coordinate with MeshCooker/MaterialCooker without merging their explicitly retained libraries or adding a general asset serialization layer.
 
 Acceptance criteria
 - Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and Epic module organization in Docs/References.md#code-style. Write one scene representation from the retained importer metadata. Keep camera/light translation, asset identity and serialization with their owners and use existing mesh/material libraries through narrow contracts.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
-- Use local cooker fixtures to verify that malformed records, truncated data and invalid indices are rejected before publication. Runtime readers use the cooked layout produced by this cooker. Reviewer can trace source object/joint identity to one scene record and the corresponding runtime resource.
+- Use local cooker fixtures to verify that malformed records, truncated data and invalid indices are rejected before publication. Runtime readers use the cooked layout produced by this cooker. Trace source-qualified object identity and joint identity from metadata through the existing scene record to their runtime consumers. Keep external data checks at the admission boundary.
 
 Failure modes to reject
 - Metadata pruning drops retained camera/light/material associations or invalidates runtime bounds.
 - Moved builders introduce a second serialization model or duplicate records without net simplification.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -158,9 +135,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/14_SceneCooker.md. Review Tools/Cooking/SceneCooker across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with scene assembly, index rebasing, skeleton/clip preparation and publication. Delete trace or count output, proven redundant inner checks and failure adapters that only repeat the error. Keep source admission, representability of cooked indices, joint and animation identity, shared publication guarantees and the minimum source context for actionable rejection.
 
@@ -168,9 +143,6 @@ Cook an affected retained scene and exercise the changed invalid-data or interru
 
 Acceptance criteria
 - Reference shape. Study Ozz offline builder and runtime sampling job in Docs/References.md#integration-precedents and glTF 2.0 specification in Docs/References.md#path-transport-and-materials. Delete report/adapter code around scene assembly, index admission and animation conversion while preserving each responsibility in a cohesive operation. Keep descriptive failures at the single admission or publication owner.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

@@ -1,6 +1,5 @@
 #include "Gui/Models/LauncherOperationRequestFactory.h"
 
-#include "Gui/Models/LauncherCleanUiModel.h"
 #include "Gui/Models/LauncherContentModel.h"
 #include "Gui/App/LauncherSettings.h"
 
@@ -143,36 +142,4 @@ namespace SparkleLauncher
 		return request;
 	}
 
-	LauncherOperationRequest BuildScopedCleanOperationRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const LauncherContentModel& contentModel,
-	    const LauncherSettings& settings,
-	    const QString& cleanScope,
-	    const std::filesystem::path& runningLauncherPath)
-	{
-		LauncherOperationRequest request = BuildLauncherOperationRequest(workspaceRoot, contentModel, settings, "workspace.clean");
-		const auto scopes = ParseCleanScopeSelection(cleanScope);
-		if (!scopes.has_value())
-		{
-			throw std::invalid_argument("Invalid Launcher clean scope selection.");
-		}
-
-		auto& inputs = std::get<MaintenanceOperationRequest>(request.Inputs);
-		inputs.RequestedCleanScopes = *scopes;
-		const bool bCleansArtifacts = std::find(scopes->begin(), scopes->end(), CleanScope::ArtifactOutputs) != scopes->end();
-		const bool bCleansAll = std::find(scopes->begin(), scopes->end(), CleanScope::PristineGeneratedWorkspace) != scopes->end();
-		const bool bPreserveLauncher = bCleansArtifacts || bCleansAll;
-		if (bPreserveLauncher && !runningLauncherPath.empty())
-		{
-			std::error_code errorCode;
-			const std::filesystem::path absoluteRunningPath = std::filesystem::absolute(runningLauncherPath, errorCode);
-			const std::filesystem::path candidatePath = errorCode ? runningLauncherPath : absoluteRunningPath;
-			const std::filesystem::path launcherDirectory = candidatePath.parent_path();
-			if (!launcherDirectory.empty())
-			{
-				inputs.PreservedPaths.push_back(launcherDirectory);
-			}
-		}
-		return request;
-	}
 }

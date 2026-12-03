@@ -15,7 +15,7 @@ sparkle_declare_git_dependency(spirv_reflect
     ID spirv-reflect VERSION "b4dc70d8e6ac30c719a2d05b8ad05e1d277c92b4" PACKAGE_NAME "SPIRV-Reflect" LICENSE_ID "Apache-2.0"
     REQUIRED_PATHS spirv_reflect.c spirv_reflect.h include/spirv/unified1/spirv.h LICENSE)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
+if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

@@ -57,29 +57,19 @@ Decisions: TP-03.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/20_ThirdParty.md: Retire only unused enkiTS extensions after consumers vanish.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 After GameFramework/Launcher/frame owners narrow their state, audit each maintained extension against all remaining calls. Remove only an extension with no retained consumer or a smaller verified native equivalent, then update patch/source hashes and recipe validation. Keep ranges, dependencies, cancellation/failure propagation, task argument ownership, external-thread registration and physical completion. No scheduler replacement or thread-pool collapse is approved.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study enkiTS C task scheduler API in Docs/References.md#integration-precedents. Compare each patch entry with the pinned range/dependency/wait interface and actual Sparkle callers. Remove only unused extensions or proven native equivalents and preserve domain cancellation and physical settlement in their owners.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Real Launcher, scene-load, parallel world/render and shutdown consumers pass capacity/settlement/cancel checks. Patch reapplication/source qualification works from clean prepared dependency source. No unaccounted worker, dangling native argument or added global scheduling lock; entire fork saving is not claimed.
 
 Failure modes to reject
 - An extension is removed by patch size rather than live consumers, or source/patch hashes are no longer qualified.
 - Task argument lifetime, external-thread registration, cancellation/settlement or parallel scheduling contracts break.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Close retained dependency/patch/ABI inventory
@@ -90,29 +80,19 @@ Decisions: TP-01, TP-02, TP-04.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/20_ThirdParty.md: Close retained dependency/patch/ABI inventory.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Keep required patches/forks, including Slang debug/source fixes, while pruning only dependencies whose owning system closes last-consumer removal. Check recipes/bindings/notices and conditional DLL runtime/allocator/global requirements; do not impose one static/shared rule on every vendor. Do not add new SDK algorithms as part of cleanup.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study Donut dependency composition and NVRHI build alongside Slang session and reflection APIs in Docs/References.md#integration-precedents. Keep pins/patches with their dependency and bindings/export/debug identity at the consuming target. Trace shared-library and runtime use before deleting a recipe or introducing another general integration layer.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Prepared source/patch bytes and actual runtime DLL inputs are identified for the selected toolchain. Slang symbols/source and native diagnostic exports are usable; independent library tests are not a substitute for Sparkle integration. Required libraries remain attributed and removal savings are credited to the system owner once.
 
 Failure modes to reject
 - A required Slang/allocator/global/ABI patch is dropped without equivalent integration evidence.
 - A blanket static/shared policy or dependency purge breaks real DLL/runtime/debug consumers or attribution.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -122,9 +102,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/20_ThirdParty.md. Review ThirdParty recipes, first-party bindings and maintained patches across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with first-party dependency discovery, admission, adapters and patches. Remove repeated acquire/build messages, duplicate diagnostics at integration boundaries and patch hunks used only for disabled reporting. Check caller and runtime inventory before deleting shared outputs. Preserve attribution, identity, required upstream ABI and native graphics evidence. Leave upstream vendor internals under their dependency owner.
 
@@ -132,9 +110,6 @@ Exercise the affected dependency through a real retained target and confirm one 
 
 Acceptance criteria
 - Reference shape. Study Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents and NVIDIA engineering standards in Docs/References.md#code-style. First-party recipes expose selected targets directly, bindings own native mechanics, and each patch has a retained purpose. Remove redundant reporting and guard wrappers without hiding provenance or ABI checks.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

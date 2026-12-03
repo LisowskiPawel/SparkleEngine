@@ -1,18 +1,18 @@
 #pragma once
 
 #include "Assets/SceneAssetPayload.h"
-#include "Level/LevelDesc.h"
+#include "GameFramework/Public/World/SkyEnvironment.h"
 
-#include <cstdint>
+#include <cstddef>
+#include <optional>
 
 namespace Assets
 {
 	struct SceneLoadPackage final
 	{
-		std::uint64_t RequestId = 0;
-		std::uint64_t WorldGeneration = 0;
-		std::uint64_t DocumentGeneration = 0;
-		LevelDesc Level;
+		std::size_t AuthoredLightCount = 0;
+		std::size_t ActiveCamera = 0;
+		std::optional<SkyEnvironment> Sky;
 		SceneAssetPayload Payload;
 	};
 }

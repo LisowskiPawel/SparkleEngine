@@ -101,7 +101,7 @@ namespace SparkleLauncher
 			text = logText;
 		}
 
-		if (step.Id == "configure")
+		if (step.Id == "configure" || step.Id == "sync")
 		{
 			return ExtractCMakeFailureDetail(text);
 		}

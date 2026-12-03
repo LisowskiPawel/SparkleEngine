@@ -12,11 +12,10 @@
 
 namespace Assets
 {
-	inline constexpr std::uint32_t kCookedSceneManifestMagic = 0x50435353u;
+	inline constexpr std::uint32_t kCookedSceneManifestMagic = 0x4D435353u;
 	inline constexpr std::uint32_t kInvalidCookedMaterialAssetIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kInvalidCookedSceneInstanceGroupIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kInvalidCookedSceneSkeletonRefIndex = (std::numeric_limits<std::uint32_t>::max)();
-	inline constexpr std::uint32_t kInvalidCookedSceneMorphWeightIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kInvalidCookedSceneSourceNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
 
 	enum class CookedSceneInstanceGroupKind : std::uint32_t
@@ -43,8 +42,6 @@ namespace Assets
 		std::uint32_t groupIndex = kInvalidCookedSceneInstanceGroupIndex;
 		std::uint32_t skeletonRefIndex = kInvalidCookedSceneSkeletonRefIndex;
 		std::uint32_t sourceNodeIndex = kInvalidCookedSceneSourceNodeIndex;
-		std::uint32_t firstMorphWeight = kInvalidCookedSceneMorphWeightIndex;
-		std::uint32_t morphWeightCount = 0;
 		DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
 	};
 
@@ -69,7 +66,6 @@ namespace Assets
 		std::uint32_t lightCount = 0;
 		std::uint32_t skeletonRefCount = 0;
 		std::uint32_t animationRefCount = 0;
-		std::uint32_t morphWeightCount = 0;
 		std::uint32_t materialVariantCount = 0;
 		std::uint32_t materialVariantMappingCount = 0;
 		std::uint32_t featureFlags = 0;

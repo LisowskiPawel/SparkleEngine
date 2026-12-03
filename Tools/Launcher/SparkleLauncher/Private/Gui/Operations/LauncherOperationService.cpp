@@ -1,123 +1,79 @@
 #include "Gui/Operations/LauncherOperationService.h"
-#include "Operations/LauncherOperationExecution.h"
-#include <TaskScheduler_c.h>
-#include "Core/Public/Diagnostics/Verify.h"
-#include "Core/Public/Diagnostics/Logger.h"
-#include <thread>
+
+#include "Gui/Operations/LauncherOperationAccess.h"
+
 #include <algorithm>
 #include <array>
-#include <iostream>
+#include <condition_variable>
 #include <list>
 #include <mutex>
-#include <new>
-#include <optional>
-#include <stop_token>
-#include <stdexcept>
+#include <thread>
 #include <utility>
+#include <vector>
 
 namespace SparkleLauncher
 {
-	SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_operationLogger, "Launcher.Operations");
-
 	struct LauncherOperationService::Implementation final
 	{
 		static constexpr std::size_t MaximumRuns = 16;
 
-		struct Run final
+		struct Run
 		{
-			Implementation* Owner;
 			std::string Id;
 			LauncherOperationRequest Request;
 			OperationRecord Record;
 			OutputCallback Output;
 			CompletionCallback Completion;
+			OperationAccess Access;
 			std::stop_source Stop;
-			enkiPinnedTask* Work = nullptr;
-			enkiCompletionAction* Cleanup = nullptr;
-
-			~Run()
-			{
-				if (Cleanup)
-				{
-					enkiDeleteCompletionAction(Owner->Scheduler, Cleanup);
-				}
-				if (Work)
-				{
-					enkiDeletePinnedTask(Owner->Scheduler, Work);
-				}
-			}
+			bool bRunning = false;
 		};
 
 		Implementation()
 		{
-			Scheduler = enkiNewTaskScheduler();
-			if (!Scheduler)
+			for (auto& worker : Workers)
 			{
-				throw std::bad_alloc();
-			}
-			try
-			{
-				auto config = enkiGetTaskSchedulerConfig(Scheduler);
-				config.numTaskThreadsToCreate = 2;
-				config.numExternalTaskThreads = 0;
-				char error[256]{};
-				if (!enkiTryInitTaskSchedulerWithConfig(Scheduler, config, error, sizeof(error)))
-				{
-					throw std::runtime_error(error);
-				}
-			}
-			catch (...)
-			{
-				enkiDeleteTaskScheduler(Scheduler);
-				throw;
+				worker = std::jthread([this](std::stop_token shutdown) { Work(shutdown); });
 			}
 		}
 
 		~Implementation()
 		{
-			if (std::this_thread::get_id() != CreatorThread)
+			for (auto& worker : Workers)
 			{
-				Diagnostics::Fatal(g_operationLogger, __FILE__, __LINE__, "Launcher operation service must shut down on its initializing UI thread, after callback admission closes.");
+				worker.request_stop();
 			}
-
-			std::array<std::optional<std::stop_source>, MaximumRuns> stops;
-			std::size_t count = 0;
+			std::vector<std::stop_source> stops;
 			{
 				std::lock_guard lock(Mutex);
-				bClosing = true;
 				for (const auto& run : Runs)
 				{
-					stops[count++].emplace(run->Stop);
+					stops.push_back(run.Stop);
 				}
 			}
 			for (auto& stop : stops)
 			{
-				if (stop)
-				{
-					stop->request_stop();
-				}
+				stop.request_stop();
 			}
-			// Joining native workers also covers post actions already marked complete.
-			enkiWaitforAllAndShutdown(Scheduler);
-			enkiDeleteTaskScheduler(Scheduler);
 		}
 
-		static void Execute(void* argument) noexcept
+		static void Execute(Run& run)
 		{
-			auto& run = *static_cast<Run*>(argument);
 			try
 			{
 				if (run.Stop.stop_requested())
 				{
-					return;
+					MarkOperationFinished(run.Record, OperationStatus::Canceled);
 				}
-				if (run.Request.ConfirmedClean)
+				else if (run.Request.ConfirmedClean)
 				{
 					run.Record = RunLauncherOperationPlan(std::move(*run.Request.ConfirmedClean), run.Output, run.Stop.get_token());
-					return;
 				}
-				const auto operationId = run.Request.OperationId.toStdString();
-				run.Record = ExecuteLauncherOperation(operationId, run.Request.Inputs, run.Stop.get_token(), run.Output);
+				else
+				{
+					const auto operationId = run.Request.OperationId.toStdString();
+					run.Record = ExecuteLauncherOperation(operationId, run.Request.Inputs, run.Stop.get_token(), run.Output);
+				}
 			}
 			catch (const std::exception& error)
 			{
@@ -126,82 +82,83 @@ namespace SparkleLauncher
 					SetOperationFailure(run.Record, OperationProblemKind::Internal, error.what(), "Resolve the reported error, then retry.");
 				}
 				catch (...)
-				{ /* The pre-admission failure record remains valid. */
+				{
 				}
-				MarkOperationFinished(run.Record, OperationStatus::Failed, std::nullopt);
+				MarkOperationFinished(run.Record, OperationStatus::Failed);
 			}
 			catch (...)
 			{
+				MarkOperationFinished(run.Record, OperationStatus::Failed);
+			}
+		}
+
+		bool CanStart(const Run& candidate) const
+		{
+			if (candidate.bRunning)
+			{
+				return false;
+			}
+			if (candidate.Stop.stop_requested())
+			{
+				return true;
+			}
+			bool bEarlier = true;
+			for (const auto& run : Runs)
+			{
+				if (&run == &candidate)
+				{
+					bEarlier = false;
+				}
+				else if ((bEarlier || run.bRunning) && Conflicts(run.Access, candidate.Access))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		void Work(std::stop_token shutdown)
+		{
+			for (;;)
+			{
+				std::list<Run>::iterator selected;
+				{
+					std::unique_lock lock(Mutex);
+					Changed.wait(
+					    lock,
+					    shutdown,
+					    [&]
+					    {
+						    selected = std::ranges::find_if(Runs, [this](const Run& run) { return CanStart(run); });
+						    return selected != Runs.end();
+					    });
+					if (shutdown.stop_requested())
+					{
+						return;
+					}
+					selected->bRunning = true;
+				}
+				Execute(*selected);
+				std::list<Run> settled;
+				{
+					std::lock_guard lock(Mutex);
+					settled.splice(settled.begin(), Runs, selected);
+				}
+				Changed.notify_all();
 				try
 				{
-					SetOperationFailure(run.Record, OperationProblemKind::Internal, "Unhandled Launcher operation exception.", "Restart Sparkle Launcher before retrying.");
+					settled.front().Completion(std::move(settled.front().Record));
 				}
 				catch (...)
-				{ /* The pre-admission failure record remains valid. */
-				}
-				MarkOperationFinished(run.Record, OperationStatus::Failed, std::nullopt);
-			}
-		}
-
-		static void Complete(void* argument, std::uint32_t) noexcept
-		{
-			auto& run = *static_cast<Run*>(argument);
-			try
-			{
-				if (run.Record.Status == OperationStatus::Pending)
 				{
-					const bool bCanceled = run.Stop.stop_requested();
-					run.Record.Failure->Kind = bCanceled ? OperationProblemKind::Cancellation : OperationProblemKind::Internal;
-					MarkOperationFinished(run.Record, bCanceled ? OperationStatus::Canceled : OperationStatus::Failed, std::nullopt);
 				}
-				{
-					std::lock_guard lock(run.Owner->Mutex);
-					run.Owner->bBusy = false;
-				}
-				run.Completion(std::move(run.Record));
-			}
-			catch (...)
-			{
-				std::cerr << "Launcher completion callback failed.\n";
 			}
 		}
 
-		static void Release(void* argument, std::uint32_t) noexcept
-		{
-			auto* run = static_cast<Run*>(argument);
-			std::unique_ptr<Run> retired;
-			{
-				std::lock_guard lock(run->Owner->Mutex);
-				auto& runs = run->Owner->Runs;
-				const auto found = std::find_if(runs.begin(), runs.end(), [run](const auto& item) { return item.get() == run; });
-				retired = std::move(*found);
-				runs.erase(found);
-			}
-			// Upstream permits post-action deletion. Captures die outside the mutex.
-		}
-
-		void Prepare(Run& run)
-		{
-			run.Work = enkiCreatePinnedTask(Scheduler, Execute, static_cast<std::uint32_t>(Runs.size() % 2) + 1);
-			if (!run.Work)
-			{
-				throw std::bad_alloc();
-			}
-			enkiSetArgsPinnedTask(run.Work, &run);
-			run.Cleanup = enkiCreateCompletionAction(Scheduler, Complete, Release);
-			if (!run.Cleanup)
-			{
-				throw std::bad_alloc();
-			}
-			enkiSetParamsCompletionAction(run.Cleanup, {&run, &run, enkiGetCompletableFromPinnedTask(run.Work)});
-		}
-
-		const std::thread::id CreatorThread = std::this_thread::get_id();
-		enkiTaskScheduler* Scheduler = nullptr;
 		std::mutex Mutex;
-		std::list<std::unique_ptr<Run>> Runs;
-		bool bBusy = false;
-		bool bClosing = false;
+		std::condition_variable_any Changed;
+		std::list<Run> Runs;
+		std::array<std::jthread, 2> Workers;
 	};
 
 	LauncherOperationService::LauncherOperationService() :
@@ -215,36 +172,26 @@ namespace SparkleLauncher
 	{
 		auto& owner = *m_implementation;
 		const auto id = request.RunId.isEmpty() ? request.OperationId.toStdString() : request.RunId.toStdString();
-		if (id.empty())
+		const auto operationId = request.OperationId.toStdString();
+		if (const auto* clean = std::get_if<MaintenanceOperationRequest>(&request.Inputs); clean && !request.ConfirmedClean)
 		{
-			throw std::logic_error("Launcher operation run identity is empty.");
+			request.ConfirmedClean.emplace(PlanLauncherOperation(operationId, *clean));
 		}
-		auto run = std::make_unique<Implementation::Run>();
-		run->Owner = &owner;
-		run->Id = id;
-		run->Record = MakeOperationRecord(request.OperationId.toStdString(), std::move(title));
-		SetOperationFailure(run->Record, OperationProblemKind::Internal, "Launcher operation was interrupted before producing a result.", "Retry the operation when ready.");
-		run->Request = std::move(request);
-		run->Output = std::move(output);
-		run->Completion = std::move(completion);
+		const auto access = ResolveOperationAccess(request);
+		auto record = MakeOperationRecord(operationId, std::move(title));
+
 		std::unique_lock lock(owner.Mutex);
-		const bool bDuplicate = std::any_of(owner.Runs.begin(), owner.Runs.end(), [&id](const auto& active) { return active->Id == id; });
-		const bool bUnavailable = owner.bClosing || owner.bBusy;
-		const bool bCapacityReached = bDuplicate || owner.Runs.size() == Implementation::MaximumRuns;
-		if (bUnavailable || bCapacityReached)
+		if (owner.Runs.size() == Implementation::MaximumRuns || std::ranges::find(owner.Runs, id, &Implementation::Run::Id) != owner.Runs.end())
 		{
 			lock.unlock();
-			SetOperationFailure(run->Record, OperationProblemKind::Prerequisite, "Another Launcher operation is running.", "Wait for the running operation or cancel it, then retry.");
-			MarkOperationFinished(run->Record, OperationStatus::Skipped, std::nullopt);
-			run->Completion(std::move(run->Record));
+			SetOperationFailure(record, OperationProblemKind::Prerequisite, "Launcher operation queue is full or already owns this run.", "Wait for a running operation to settle.");
+			MarkOperationFinished(record, OperationStatus::Skipped);
+			completion(std::move(record));
 			return;
 		}
-		owner.Prepare(*run);
-		auto* work = run->Work;
-		owner.Runs.push_back(std::move(run));
-		owner.bBusy = true;
+		owner.Runs.push_back({id, std::move(request), std::move(record), std::move(output), std::move(completion), access, {}, false});
 		lock.unlock();
-		enkiAddPinnedTask(owner.Scheduler, work);
+		owner.Changed.notify_all();
 	}
 
 	bool LauncherOperationService::Cancel(std::string_view id) noexcept
@@ -253,13 +200,10 @@ namespace SparkleLauncher
 		std::stop_source stop{std::nostopstate};
 		{
 			std::lock_guard lock(owner.Mutex);
-			for (const auto& run : owner.Runs)
+			const auto run = std::ranges::find(owner.Runs, id, &Implementation::Run::Id);
+			if (run != owner.Runs.end())
 			{
-				if (run->Id == id)
-				{
-					stop = run->Stop;
-					break;
-				}
+				stop = run->Stop;
 			}
 		}
 		if (!stop.stop_possible())
@@ -267,7 +211,7 @@ namespace SparkleLauncher
 			return false;
 		}
 		stop.request_stop();
+		owner.Changed.notify_all();
 		return true;
 	}
-
 }

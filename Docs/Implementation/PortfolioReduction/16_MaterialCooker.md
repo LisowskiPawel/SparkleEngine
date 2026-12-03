@@ -45,29 +45,19 @@ Decisions: MA-01.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/16_MaterialCooker.md: Narrow retained material/request flow after input cuts.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-With SourceImporters and SceneCooker, remove unconsumed embedded-cache/morph/composition adapters and duplicate material/request keys. Keep one source-qualified texture identity and every retained semantic channel; do not duplicate a material/texture per mesh instance or add another request schema. Retain the existing library boundary.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+With SourceImporters and SceneCooker, remove unconsumed embedded-cache and composition adapters and duplicate material/request keys. Keep one source-qualified texture identity and every retained semantic channel; do not duplicate a material/texture per mesh instance or add another request schema. Retain the existing library boundary.
 
 Acceptance criteria
 - Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and DirectXTex image API in Docs/References.md#integration-precedents. Map explicit source material channels to one cooked record and a separate typed texture request. Keep identity independent of mesh instance, with no second descriptor or combined parser/codec/writer.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Bistro DDS, glTF PNG/JPEG, default EXR, normal maps and material variants retain valid mappings. Color space, alpha, UV transform/address/occlusion behavior are checked against the retained renderer; existing unresolved parity remains open. Parallel callers do not race request deduplication. No whole-library deletion saving is booked.
 
 Failure modes to reject
 - Removing embedded-source plumbing breaks external Bistro DDS or glTF texture/channel references.
 - A replacement duplicates material/texture data per instance, races deduplication or loses color/UV/alpha/subsurface semantics.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -77,9 +67,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/16_MaterialCooker.md. Review Tools/Cooking/MaterialCooker across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with material mapping, texture requests and the writer. Remove optional material reports, duplicated input validation and report-only adapters. Keep material and texture identity, input bounds, typed color/channel/mip contracts and an actionable failure through the existing caller.
 
@@ -87,9 +75,6 @@ Exercise the affected material and texture-request path and an invalid input. Ch
 
 Acceptance criteria
 - Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and NVIDIA engineering standards in Docs/References.md#code-style. Delete unused material reporting and repeat checks once the typed material and request are admitted. Keep mapping, request creation and writing with their actual owners and preserve one useful failure.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

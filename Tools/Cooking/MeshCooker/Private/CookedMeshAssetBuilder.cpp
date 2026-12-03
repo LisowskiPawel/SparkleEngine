@@ -9,16 +9,13 @@
 #include "GameFramework/Public/Assets/Cooked/CookedMeshAsset.h"
 #include "SourceImportOutput.h"
 #include "Types/ImportedGeometry.h"
-#include "Types/ImportedMorphTarget.h"
 #include "Types/ImportedSkin.h"
 
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
 #include <format>
 #include <limits>
 #include <string>
-#include <string_view>
 #include <utility>
 
 class CookedMeshAssetTranslation final
@@ -33,18 +30,17 @@ public:
 		asset.assetId = BuildMeshAssetId(sceneAssetId, primitiveIndex);
 		asset.assetKind = geometry.HasSkinInfluences() ? Assets::CookedMeshAssetKind::Skeletal : Assets::CookedMeshAssetKind::Static;
 		asset.vertices.reserve(geometry.vertices.size());
-		asset.skinInfluences.reserve(geometry.deformation.skinInfluences.size());
+		asset.skinInfluences.reserve(geometry.skinInfluences.size());
 
 		for (const ImportedVertex& vertex : geometry.vertices)
 		{
 			asset.vertices.push_back(Assets::CookedMeshVertex{.position = vertex.position, .uv = vertex.uv, .color = vertex.color, .normal = vertex.normal, .tangent = vertex.tangent});
 		}
-		for (const ImportedSkinInfluence& skinInfluence : geometry.deformation.skinInfluences)
+		for (const ImportedSkinInfluence& skinInfluence : geometry.skinInfluences)
 		{
 			asset.skinInfluences.push_back(BuildCookedSkinInfluence(skinInfluence));
 		}
 		asset.indices = geometry.indices;
-		AppendMorphTargets(geometry, primitiveIndex, asset);
 
 		return asset;
 	}
@@ -72,14 +68,9 @@ private:
 				throw Diagnostics::Error(std::format("Imported mesh primitive {} references vertex {} but only {} vertices exist.", primitiveIndex, index, geometry.vertices.size()));
 			}
 		}
-		if (geometry.HasSkinInfluences() && geometry.deformation.skinInfluences.size() != geometry.vertices.size())
+		if (geometry.HasSkinInfluences() && geometry.skinInfluences.size() != geometry.vertices.size())
 		{
-			throw Diagnostics::Error(
-			    std::format("Imported mesh primitive {} has {} skin influences for {} vertices.", primitiveIndex, geometry.deformation.skinInfluences.size(), geometry.vertices.size()));
-		}
-		if (geometry.HasMorphTargets() && !geometry.HasSkinInfluences())
-		{
-			throw Diagnostics::Error(std::format("Imported mesh primitive {} has morph targets but no skeletal binding.", primitiveIndex));
+			throw Diagnostics::Error(std::format("Imported mesh primitive {} has {} skin influences for {} vertices.", primitiveIndex, geometry.skinInfluences.size(), geometry.vertices.size()));
 		}
 	}
 
@@ -104,46 +95,6 @@ private:
 		        skinInfluence.jointWeights[5],
 		        skinInfluence.jointWeights[6],
 		        skinInfluence.jointWeights[7]}};
-	}
-
-	static Assets::CookedMeshMorphTargetDelta BuildCookedMorphTargetDelta(const ImportedMorphTargetDelta& delta) noexcept
-	{
-		return Assets::CookedMeshMorphTargetDelta{.position = delta.position, .normal = delta.normal, .tangent = delta.tangent};
-	}
-
-	static void CopyMorphTargetName(std::string_view sourceName, char (&outName)[Assets::kCookedMeshMorphTargetNameCapacity]) noexcept
-	{
-		std::memcpy(outName, sourceName.data(), sourceName.size());
-		outName[sourceName.size()] = '\0';
-	}
-
-	static void AppendMorphTargets(const ImportedMeshGeometry& geometry, std::size_t primitiveIndex, CookedMeshAssetBuild& asset)
-	{
-		asset.morphTargets.reserve(geometry.deformation.morphTargets.size());
-		for (const ImportedMorphTarget& morphTarget : geometry.deformation.morphTargets)
-		{
-			if (morphTarget.deltas.size() != geometry.vertices.size())
-			{
-				throw Diagnostics::Error(
-				    std::format("Imported mesh primitive {} has a morph target with {} deltas for {} vertices.", primitiveIndex, morphTarget.deltas.size(), geometry.vertices.size()));
-			}
-			if (morphTarget.name.size() >= Assets::kCookedMeshMorphTargetNameCapacity)
-			{
-				throw Diagnostics::Error(std::format("Imported mesh primitive {} has a morph-target name that exceeds the cooked format.", primitiveIndex));
-			}
-
-			Assets::CookedMeshMorphTargetRecord record;
-			CopyMorphTargetName(morphTarget.name, record.name);
-			record.defaultWeight = morphTarget.defaultWeight;
-			record.firstDelta = static_cast<std::uint32_t>(asset.morphTargetDeltas.size());
-			record.deltaCount = static_cast<std::uint32_t>(morphTarget.deltas.size());
-			asset.morphTargets.push_back(record);
-			asset.morphTargetDeltas.reserve(asset.morphTargetDeltas.size() + morphTarget.deltas.size());
-			for (const ImportedMorphTargetDelta& delta : morphTarget.deltas)
-			{
-				asset.morphTargetDeltas.push_back(BuildCookedMorphTargetDelta(delta));
-			}
-		}
 	}
 };
 

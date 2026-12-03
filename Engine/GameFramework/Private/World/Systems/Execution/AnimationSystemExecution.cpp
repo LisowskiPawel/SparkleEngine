@@ -5,7 +5,6 @@
 #include "Animation/AnimationEvaluationStorage.h"
 #include "Animation/AnimationPreviewEvaluator.h"
 #include "World/Resources/AnimationClipResourceStore.h"
-#include "World/Resources/MorphWeightStorage.h"
 #include "World/ECS/EntityRegistry.h"
 
 #include <algorithm>
@@ -13,16 +12,10 @@
 
 namespace ECS
 {
-	AnimationSystemExecution::AnimationSystemExecution(
-	    EntityRegistry& registry,
-	    const AnimationClipResourceStore& clips,
-	    AnimationEvaluationStorage& output,
-	    MorphWeightStorage& weights,
-	    float deltaSeconds) :
+	AnimationSystemExecution::AnimationSystemExecution(EntityRegistry& registry, const AnimationClipResourceStore& clips, AnimationEvaluationStorage& output, float deltaSeconds) :
 	    m_registry(registry),
 	    m_clips(clips),
 	    m_evaluation(output),
-	    m_weights(weights),
 	    m_deltaSeconds((std::max) (0.0f, deltaSeconds))
 	{
 	}
@@ -35,11 +28,6 @@ namespace ECS
 	std::uint32_t AnimationSystemExecution::GetPoseCount() const noexcept
 	{
 		return static_cast<std::uint32_t>(m_evaluation.GetPoseWork().size());
-	}
-
-	std::uint32_t AnimationSystemExecution::GetMorphSampleCount() const noexcept
-	{
-		return static_cast<std::uint32_t>(m_evaluation.GetMorphSamples().size());
 	}
 
 	bool AnimationSystemExecution::RunPlayback(std::uint32_t begin, std::uint32_t end)
@@ -83,47 +71,4 @@ namespace ECS
 		return true;
 	}
 
-	bool AnimationSystemExecution::RunMorphSamples(std::uint32_t begin, std::uint32_t end)
-	{
-		const auto samples = m_evaluation.GetMorphSamples();
-		for (std::uint32_t index = begin; index < end; ++index)
-		{
-			AnimationEvaluationStorage::MorphSampleSlot& sample = samples[index];
-			const AnimationState* state = m_registry.Get<AnimationState>(sample.AnimationEntity);
-			if (state == nullptr)
-			{
-				continue;
-			}
-
-			const BoundAnimationClip* clip = m_clips.Resolve(sample.Clip);
-			if (clip == nullptr)
-			{
-				continue;
-			}
-
-			const bool bWeightsEvaluated = AnimationPreviewEvaluator::EvaluateMorph(clip->Resource, sample.TrackIndex, state->TimeSeconds, sample.Weights);
-			if (!bWeightsEvaluated)
-			{
-				return false;
-			}
-		}
-		return true;
-	}
-
-	bool AnimationSystemExecution::CommitMorphOutputs()
-	{
-		const auto bindings = m_evaluation.GetMorphBindings();
-		const auto samples = m_evaluation.GetMorphSamples();
-		for (std::size_t index = 0; index < bindings.size(); ++index)
-		{
-			const AnimationEvaluationStorage::MorphTargetBinding& binding = bindings[index];
-			const bool bMorphWeightsWritten = m_weights.Write(binding.TargetWeights, samples[binding.SampleIndex].Weights);
-
-			if (!bMorphWeightsWritten)
-			{
-				return false;
-			}
-		}
-		return true;
-	}
 }

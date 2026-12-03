@@ -5,39 +5,20 @@
 
 #include <utility>
 
-void MaterialVariantResourceStore::Append(std::vector<MaterialVariantDesc> variants, std::vector<MaterialVariantBinding> bindings)
+void MaterialVariantResourceStore::Set(std::vector<std::string> names, std::vector<MaterialVariantBinding> bindings)
 {
-	const MaterialVariantIndex base = static_cast<MaterialVariantIndex>(m_variants.size());
-	for (MaterialVariantDesc& variant : variants)
-	{
-		m_variants.push_back(std::move(variant));
-	}
-	for (MaterialVariantBinding& binding : bindings)
-	{
-		if (binding.Variant == kInvalidMaterialVariantIndex || !binding.Entity.IsValid())
-		{
-			continue;
-		}
-		binding.Variant += base;
-		m_bindings.push_back(binding);
-	}
+	m_names = std::move(names);
+	m_bindings = std::move(bindings);
 }
 
 WorldMaterialVariantView MaterialVariantResourceStore::CaptureView() const
 {
-	WorldMaterialVariantView view;
-	view.Active = m_active;
-	view.Names.reserve(m_variants.size());
-	for (const MaterialVariantDesc& variant : m_variants)
-	{
-		view.Names.push_back(variant.name);
-	}
-	return view;
+	return {.Names = m_names, .Active = m_active};
 }
 
 bool MaterialVariantResourceStore::CanSelect(MaterialVariantIndex index) const noexcept
 {
-	return index == kInvalidMaterialVariantIndex || index < m_variants.size();
+	return index == kInvalidMaterialVariantIndex || index < m_names.size();
 }
 
 void MaterialVariantResourceStore::Select(MaterialVariantIndex index, ECS::GameWorldState& state) noexcept

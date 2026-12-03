@@ -7,183 +7,108 @@
 #include "Window/Window.h"
 
 #include <imgui.h>
-#include <algorithm>
-#include <utility>
-#include <string_view>
 
-MainMenuBarPanel::MainMenuBarPanel(LevelSession* levelSession, Window* window) noexcept
+static void DrawOpenLevelMenu(LevelSession& levels)
 {
-	SetLevelSession(levelSession);
-	SetWindow(window);
-}
-
-void MainMenuBarPanel::SetLevelSession(LevelSession* levelSession) noexcept
-{
-	m_levelSession = levelSession;
-}
-
-void MainMenuBarPanel::SetWindow(Window* window) noexcept
-{
-	m_window = window;
-}
-
-void MainMenuBarPanel::SetShaderCompileHandler(std::function<void(bool)> handler)
-{
-	m_shaderCompileHandler = std::move(handler);
-}
-
-void MainMenuBarPanel::SetShaderReloadHandler(std::function<void()> handler)
-{
-	m_shaderReloadHandler = std::move(handler);
-}
-
-void MainMenuBarPanel::SetSettingsOpenHandler(std::function<void()> handler)
-{
-	m_settingsOpenHandler = std::move(handler);
-}
-
-void MainMenuBarPanel::SetViewportCaptureHandler(std::function<void()> handler)
-{
-	m_viewportCaptureHandler = std::move(handler);
-}
-
-void MainMenuBarPanel::SetConsoleOpenHandler(std::function<void()> handler)
-{
-	m_consoleOpenHandler = std::move(handler);
-}
-
-void MainMenuBarPanel::BuildOpenLevelMenu() noexcept
-{
-	if (m_levelSession == nullptr)
+	const std::string_view active = levels.GetActiveLevelName();
+	for (const std::string& name : levels.GetRegisteredLevelNames())
 	{
-		ImGui::MenuItem("No level manager", nullptr, false, false);
-		return;
-	}
-
-	std::vector<std::string> levelNames = m_levelSession->GetRegisteredLevelNames();
-	if (levelNames.empty())
-	{
-		ImGui::MenuItem("No levels found", nullptr, false, false);
-		return;
-	}
-
-	const std::string_view activeLevelName = m_levelSession->GetActiveLevelName();
-
-	for (const std::string& levelName : levelNames)
-	{
-		const bool bIsActive = levelName == activeLevelName;
-		const std::string levelLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Level, levelName.c_str());
-		if (ImGui::MenuItem(levelLabel.c_str(), nullptr, bIsActive, !bIsActive))
+		const bool bActive = name == active;
+		const std::string label = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Level, name.c_str());
+		if (ImGui::MenuItem(label.c_str(), nullptr, bActive, !bActive))
 		{
-			m_levelSession->RequestLevelChange(levelName);
+			levels.RequestLevelChange(name);
 		}
 	}
 }
 
-void MainMenuBarPanel::BuildFileMenu()
+static void DrawLevelActions(LevelSession* levels)
 {
-	const bool bHasLevelSession = m_levelSession != nullptr;
-	const bool bHasActiveLevel = bHasLevelSession && m_levelSession->HasActiveLevel();
-	const bool bLevelChangeInProgress = bHasLevelSession && m_levelSession->IsLevelChangeInProgress();
-
-	const std::string openLevelLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::FolderOpen, "Open Level");
-	if (ImGui::BeginMenu(openLevelLabel.c_str(), bHasLevelSession && !bLevelChangeInProgress))
+	const std::string openLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::FolderOpen, "Open Level");
+	if (ImGui::BeginMenu(openLabel.c_str(), levels != nullptr))
 	{
-		BuildOpenLevelMenu();
+		DrawOpenLevelMenu(*levels);
 		ImGui::EndMenu();
 	}
-
-	if (ImGui::MenuItem("Reload Level", nullptr, false, bHasActiveLevel && !bLevelChangeInProgress))
+	if (ImGui::MenuItem("Reload Level", nullptr, false, levels && (levels->HasActiveLevel() || levels->IsLevelChangeInProgress())))
 	{
-		m_levelSession->RequestLevelReload();
+		levels->RequestLevelReload();
 	}
-	if (bHasLevelSession && m_levelSession->CanSaveActiveLevel())
+	if (levels && levels->CanSaveActiveLevel())
 	{
 		const std::string saveLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Save, "Save Scene Properties");
 		if (ImGui::MenuItem(saveLabel.c_str()))
 		{
-			m_levelSession->SaveActiveLevel();
+			levels->SaveActiveLevel();
 		}
-	}
-
-	const std::string captureLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Save, "Capture Viewport");
-	if (ImGui::MenuItem(captureLabel.c_str(), nullptr, false, static_cast<bool>(m_viewportCaptureHandler)))
-	{
-		m_viewportCaptureHandler();
-	}
-
-	BuildShaderMenu();
-	ImGui::Separator();
-	if (ImGui::MenuItem("Quit", "Alt+F4", false, m_window != nullptr))
-	{
-		m_window->RequestClose();
 	}
 }
 
-void MainMenuBarPanel::BuildShaderMenu()
+static MainMenuAction DrawShaderMenu(bool bCanCompile)
 {
 	const std::string label = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Shader, "Shaders");
 	if (!ImGui::BeginMenu(label.c_str()))
 	{
-		return;
+		return MainMenuAction::None;
 	}
-
-	const bool bCanCompile = static_cast<bool>(m_shaderCompileHandler);
+	MainMenuAction action = MainMenuAction::None;
 	if (ImGui::MenuItem("Recompile Shaders", nullptr, false, bCanCompile))
 	{
-		m_shaderCompileHandler(false);
+		action = MainMenuAction::CompileShaders;
 	}
 	if (ImGui::MenuItem("Recompile with Symbols", nullptr, false, bCanCompile))
 	{
-		m_shaderCompileHandler(true);
+		action = MainMenuAction::CompileShaderSymbols;
 	}
-
 	const std::string reloadLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Reload, "Reload Cooked Shaders");
-	if (ImGui::MenuItem(reloadLabel.c_str(), nullptr, false, static_cast<bool>(m_shaderReloadHandler)))
+	if (ImGui::MenuItem(reloadLabel.c_str()))
 	{
-		m_shaderReloadHandler();
+		action = MainMenuAction::ReloadShaders;
 	}
 	ImGui::EndMenu();
+	return action;
 }
 
-void MainMenuBarPanel::BuildWindowsMenu() noexcept
+static MainMenuAction DrawFileMenu(LevelSession* levels, Window& window, bool bCanCompile)
+{
+	DrawLevelActions(levels);
+	const std::string captureLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Save, "Capture Viewport");
+	const bool bCapture = ImGui::MenuItem(captureLabel.c_str());
+	const MainMenuAction shaderAction = DrawShaderMenu(bCanCompile);
+	ImGui::Separator();
+	if (ImGui::MenuItem("Quit", "Alt+F4"))
+	{
+		window.RequestClose();
+	}
+	return bCapture ? MainMenuAction::CaptureViewport : shaderAction;
+}
+
+static MainMenuAction DrawWindowMenu()
 {
 	const std::string consoleLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Console, "Console");
-	if (ImGui::MenuItem(consoleLabel.c_str(), "~", false, static_cast<bool>(m_consoleOpenHandler)))
-	{
-		m_consoleOpenHandler();
-	}
-
+	const bool bOpenConsole = ImGui::MenuItem(consoleLabel.c_str(), "~");
 	const std::string settingsLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Settings, "Settings");
-	if (ImGui::MenuItem(settingsLabel.c_str(), nullptr, false, static_cast<bool>(m_settingsOpenHandler)))
-	{
-		m_settingsOpenHandler();
-	}
+	const bool bOpenSettings = ImGui::MenuItem(settingsLabel.c_str());
+	return bOpenConsole ? MainMenuAction::OpenConsole : bOpenSettings ? MainMenuAction::OpenSettings : MainMenuAction::None;
 }
 
-void MainMenuBarPanel::BuildUI()
+MainMenuFrame MainMenuBarPanel::Draw(LevelSession* levels, Window& window, bool bCanCompileShaders)
 {
-	m_heightPixels = 0.0f;
-
 	if (!ImGui::BeginMainMenuBar())
 	{
-		return;
+		return {};
 	}
-
-	m_heightPixels = ImGui::GetWindowSize().y;
-
+	MainMenuFrame frame{.Height = ImGui::GetWindowSize().y};
 	if (ImGui::BeginMenu("File"))
 	{
-		BuildFileMenu();
+		frame.Action = DrawFileMenu(levels, window, bCanCompileShaders);
 		ImGui::EndMenu();
 	}
-
 	if (ImGui::BeginMenu("Window"))
 	{
-		BuildWindowsMenu();
+		frame.Action = DrawWindowMenu();
 		ImGui::EndMenu();
 	}
-
 	if (ImGui::BeginMenu("Help"))
 	{
 		const std::string controlsLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Help, "Controls");
@@ -193,79 +118,22 @@ void MainMenuBarPanel::BuildUI()
 		}
 		ImGui::EndMenu();
 	}
-	DrawTitleBarWindowControls(m_window);
-
+	DrawTitleBarWindowControls(window);
 	ImGui::EndMainMenuBar();
+	return frame;
 }
 
-void MainMenuBarPanel::BuildOverlays() noexcept
+void MainMenuBarPanel::DrawHelpWindow() noexcept
 {
-	BuildHelpWindow();
-	BuildLevelStatus();
-}
-
-void MainMenuBarPanel::BuildHelpWindow() noexcept
-{
-	if (m_bHelpOpen)
+	if (!m_bHelpOpen)
 	{
-		ImGui::SetNextWindowSize(ImVec2(520.0f, 320.0f), ImGuiCond_FirstUseEver);
-		if (ImGui::Begin("Editor Help", &m_bHelpOpen))
-		{
-			ImGui::TextWrapped(
-			    "File > Open Level selects a registered level. File > Reload Level restores the loaded document. In a source editor, File > Save Scene Properties writes lighting, sky and the "
-			    "active camera description. Use the scene inspector for live edits and undo/redo. File > Shaders provides compile and reload actions.");
-
-			ImGui::TextWrapped(
-			    "Hold right mouse over the viewport to look. W/A/S/D or arrows move, E/Space up, Q/C down, Shift accelerates, wheel changes speed. Esc releases the mouse. Window > Settings changes "
-			    "rendering settings; Reset rendering defaults restores defaults. Quit or Alt+F4 closes Editor.");
-		}
-		ImGui::End();
+		return;
 	}
-}
-
-void MainMenuBarPanel::BuildLevelStatus() noexcept
-{
-	const std::string_view diagnostic = m_levelSession ? m_levelSession->GetLastLoadDiagnostic() : std::string_view{};
-	const bool bFailed = !diagnostic.empty();
-	const bool bFocusFailure = bFailed && !m_bLevelFailureVisible;
-	m_bLevelFailureVisible = bFailed;
-	if (m_levelSession && (m_levelSession->IsLevelChangeInProgress() || bFailed))
+	ImGui::SetNextWindowSize(ImVec2(520.0f, 320.0f), ImGuiCond_FirstUseEver);
+	if (ImGui::Begin("Editor Help", &m_bHelpOpen))
 	{
-		const ImGuiViewport* viewport = ImGui::GetMainViewport();
-		const ImVec2 center(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, viewport->WorkPos.y + viewport->WorkSize.y * 0.5f);
-		ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-		const float preferredWidth = 560.0f * ImGui::GetStyle().FontScaleDpi;
-		const float windowWidth = (std::min) (preferredWidth, viewport->WorkSize.x);
-		ImGui::SetNextWindowSize(ImVec2(windowWidth, 0.0f), ImGuiCond_Always);
-		ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), viewport->WorkSize);
-		if (bFocusFailure)
-		{
-			ImGui::SetNextWindowFocus();
-		}
-
-		const bool bOperationWindowOpen = ImGui::Begin(
-		    "Level operation",
-		    nullptr,
-		    ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
-
-		if (bOperationWindowOpen)
-		{
-			ImGui::PushTextWrapPos(0.0f);
-			if (m_levelSession->IsLevelChangeInProgress())
-			{
-				ImGui::TextUnformatted("Loading level...");
-			}
-			if (bFailed)
-			{
-				ImGui::TextUnformatted(diagnostic.data(), diagnostic.data() + diagnostic.size());
-				ImGui::TextUnformatted("Retry from File > Open Level. Sync or cook missing content in Launcher.");
-			}
-			if (ImGui::Button("Quit Editor") && m_window)
-			{
-				m_window->RequestClose();
-			}
-			ImGui::PopTextWrapPos();
-		}
-		ImGui::End();
+		ImGui::TextWrapped("Hold right mouse over the viewport to look. W/A/S/D or arrows move, E/Space up, Q/C down, Shift accelerates, and the wheel changes speed. Esc releases the mouse.");
+		ImGui::TextWrapped("Ctrl+Z undoes an edit. Ctrl+Y redoes it.");
 	}
+	ImGui::End();
 }

@@ -79,9 +79,6 @@ static std::uint64_t AppendMeshState(std::uint64_t hash, const MeshDraw& draw) n
 	hash = Hash::ContinueFnv1a64Value(hash, draw.MaterialSlot);
 	hash = Hash::ContinueFnv1a64Value(hash, draw.Skinning.SkeletonAssetId);
 	hash = Hash::ContinueFnv1a64Value(hash, draw.Skinning.JointMatrixOffset);
-	hash = Hash::ContinueFnv1a64Value(hash, draw.Morph.WeightOffset);
-	hash = Hash::ContinueFnv1a64Value(hash, draw.Morph.TargetCount);
-	hash = Hash::ContinueFnv1a64Value(hash, draw.Morph.VertexCount);
 	hash = Hash::ContinueFnv1a64Value(hash, draw.Geometry.MeshKind);
 	hash = Hash::ContinueFnv1a64Value(hash, draw.Source.MeshAssetId);
 	hash = Hash::ContinueFnv1a64Value(hash, draw.Source.MeshGeneration);
@@ -161,11 +158,6 @@ static std::uint64_t HashDeformationState(const PreparedRenderScene& scene) noex
 	for (const DirectX::XMFLOAT4X4& jointMatrix : scene.jointMatrices)
 	{
 		deformation = LightingStateHash::AppendMatrix(deformation, jointMatrix);
-	}
-	deformation = AppendCount(deformation, scene.morphWeights);
-	for (float morphWeight : scene.morphWeights)
-	{
-		deformation = Hash::ContinueFnv1a64Value(deformation, morphWeight);
 	}
 	return Hash::FinalizeFnv1a64(deformation);
 }

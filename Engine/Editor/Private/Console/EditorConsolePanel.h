@@ -14,7 +14,7 @@ public:
 
 	void ToggleOpen() noexcept;
 	float GetDockHeight(float availableHeight) noexcept;
-	void BuildDockedUI(float left, float bottom, float width, float availableHeight, bool bDisableInteraction);
+	void BuildDockedUI(float left, float bottom, float width, float height, float availableHeight, bool bDisableInteraction);
 
 	void RequestFocus() noexcept;
 

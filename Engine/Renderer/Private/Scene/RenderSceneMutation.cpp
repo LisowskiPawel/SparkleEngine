@@ -127,8 +127,6 @@ void RenderScene::ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept
 	m_lights = std::move(dynamic.Lights);
 	m_jointMatrixRanges = std::move(dynamic.JointMatrixRanges);
 	m_jointMatrices = std::move(dynamic.JointMatrices);
-	m_morphWeightRanges = std::move(dynamic.MorphWeightRanges);
-	m_morphWeights = std::move(dynamic.MorphWeights);
 }
 
 void RenderScene::ApplyDestroys(const RenderSceneDelta& delta)

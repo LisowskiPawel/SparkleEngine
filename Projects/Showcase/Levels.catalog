@@ -49,7 +49,7 @@ Source = Levels/Sponza.level
 SceneSource = Assets/Meshes/Sponza/Publisher/glTF/Sponza.gltf
 AssetPack = Sponza
 ReleaseSupported = true
-Selected = false
+Selected = true
 
 [Level]
 Id = ABeautifulGame

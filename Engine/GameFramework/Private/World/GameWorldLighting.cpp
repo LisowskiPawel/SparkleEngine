@@ -107,9 +107,8 @@ namespace ECS
 		const bool bLightAdded = bTransformsAdded && m_registry.Add(entity, light);
 		const bool bVisibilityAdded = bLightAdded && (m_registry.Add(entity, Visibility{.bVisible = desc.common.bVisible}));
 		const bool bNameAdded = bVisibilityAdded && (m_registry.Add(entity, Name{std::move(desc.common.name)}));
-		const bool bIdentityAdded = bNameAdded && (m_registry.Add(entity, AuthoredIdentity{.SourceObjectId = ++m_nextLightIdentity, .Kind = AuthoredObjectKind::Light}));
 
-		if (!bIdentityAdded)
+		if (!bNameAdded)
 		{
 			m_registry.Destroy(entity);
 			return EntityId::Invalid();

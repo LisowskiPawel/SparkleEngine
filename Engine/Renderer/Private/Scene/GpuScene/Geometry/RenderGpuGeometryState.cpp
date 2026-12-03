@@ -147,14 +147,6 @@ void RenderGpuGeometryState::UpdateDeformation(const PreparedRenderScene& prepar
 			m_payloads.PreviousJointMatrices.push_back(JointMatrixData{.Matrix = matrix});
 		}
 	}
-
-	m_payloads.MorphWeights.assign(preparedScene.morphWeights.begin(), preparedScene.morphWeights.end());
-	m_payloads.PreviousMorphWeights = preparedScene.previousMorphWeights.size() == preparedScene.morphWeights.size() ? preparedScene.previousMorphWeights : preparedScene.morphWeights;
-	if (m_payloads.MorphWeights.empty())
-	{
-		m_payloads.MorphWeights.push_back(0.0f);
-		m_payloads.PreviousMorphWeights.push_back(0.0f);
-	}
 }
 
 MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const MeshDraw& draw) noexcept
@@ -168,8 +160,7 @@ MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const MeshDraw& draw)
 	DirectX::XMStoreFloat3x4(&worldInverseTranspose, inverseTranspose);
 
 	const bool bSkinned = draw.Geometry.MeshKind == RenderMeshKind::Skeletal && draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
-	const bool bMorphed = draw.Morph.TargetCount > 0u && draw.Morph.WeightOffset != kInvalidMeshInstanceMorphWeightOffset;
-	const std::uint32_t flags = (bSkinned ? MeshInstanceFlag_Skinned : 0u) | (bMorphed ? MeshInstanceFlag_Morphed : 0u);
+	const std::uint32_t flags = bSkinned ? MeshInstanceFlag_Skinned : 0u;
 
 	return MeshInstanceData{
 	    .WorldMatrix = draw.Transform.WorldMatrix,
@@ -179,9 +170,6 @@ MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const MeshDraw& draw)
 	    .MaterialSlot = draw.MaterialSlot,
 	    .Flags = flags,
 	    .JointMatrixOffset = draw.Skinning.JointMatrixOffset,
-	    .MorphWeightOffset = draw.Morph.WeightOffset,
-	    .MorphTargetCount = draw.Morph.TargetCount,
-	    .MorphTargetVertexCount = draw.Morph.VertexCount,
 	    .GpuSceneSlot = draw.Source.GpuSceneSlot};
 }
 
@@ -191,6 +179,5 @@ bool RenderGpuGeometryState::HasSameMeshInstance(const MeshInstanceData& left, c
 	    && std::memcmp(&left.PreviousWorldMatrix, &right.PreviousWorldMatrix, sizeof(left.PreviousWorldMatrix)) == 0
 	    && std::memcmp(&left.WorldInverseMatrix, &right.WorldInverseMatrix, sizeof(left.WorldInverseMatrix)) == 0
 	    && std::memcmp(&left.WorldInverseTranspose, &right.WorldInverseTranspose, sizeof(left.WorldInverseTranspose)) == 0 && left.MaterialSlot == right.MaterialSlot && left.Flags == right.Flags
-	    && left.JointMatrixOffset == right.JointMatrixOffset && left.MorphWeightOffset == right.MorphWeightOffset && left.MorphTargetCount == right.MorphTargetCount
-	    && left.MorphTargetVertexCount == right.MorphTargetVertexCount && left.GpuSceneSlot == right.GpuSceneSlot;
+	    && left.JointMatrixOffset == right.JointMatrixOffset && left.GpuSceneSlot == right.GpuSceneSlot;
 }

@@ -14,7 +14,7 @@ function(download_sparkle_editor_asset url output_path display_name expected_sha
     if(EXISTS "${_temporary_path}")
         file(SHA256 "${_temporary_path}" temporary_hash)
         if(NOT temporary_hash STREQUAL expected_sha256)
-            message(FATAL_ERROR "Incomplete ${display_name} download preserved at '${_temporary_path}'. Inspect it, then explicitly Clean and Sync.")
+            message(FATAL_ERROR "Incomplete ${display_name} download preserved at '${_temporary_path}'. Inspect it and remove the rejected download before running Sync Code.")
         endif()
         file(RENAME "${_temporary_path}" "${output_path}" NO_REPLACE)
         return()
@@ -46,38 +46,33 @@ function(sparkle_collect_missing_relative_paths root_path out_missing_paths)
     set(${out_missing_paths} "${missing_paths}" PARENT_SCOPE)
 endfunction()
 
-function(sparkle_prepare_git_fetchcontent_source dependency_name)
-    set(oneValueArgs DISPLAY_NAME SOURCE_DIR EXPECTED_REVISION)
-    set(multiValueArgs REQUIRED_PATHS)
-    cmake_parse_arguments(ARG "" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
-
-    if("${ARG_DISPLAY_NAME}" STREQUAL "")
-        set(ARG_DISPLAY_NAME "${dependency_name}")
-    endif()
-    if("${ARG_SOURCE_DIR}" STREQUAL "")
-        set(ARG_SOURCE_DIR "${FETCHCONTENT_BASE_DIR}/${dependency_name}-src")
-    endif()
-
+function(sparkle_prepare_git_fetchcontent_source dependency_name expected_revision)
+    set(source_dir "${FETCHCONTENT_BASE_DIR}/${dependency_name}-src")
     string(TOUPPER "${dependency_name}" dependency_upper)
     set(source_cache_key "FETCHCONTENT_SOURCE_DIR_${dependency_upper}")
-    if(NOT "${${source_cache_key}}" STREQUAL "" AND NOT "${${source_cache_key}}" STREQUAL "${ARG_SOURCE_DIR}")
-        message(FATAL_ERROR "${ARG_DISPLAY_NAME} source override escapes its owned cache: '${${source_cache_key}}'. Expected '${ARG_SOURCE_DIR}'.")
+    if(NOT "${${source_cache_key}}" STREQUAL "" AND NOT "${${source_cache_key}}" STREQUAL "${source_dir}")
+        message(FATAL_ERROR "${dependency_name} source override escapes its owned cache: '${${source_cache_key}}'. Expected '${source_dir}'.")
     endif()
-    if(NOT EXISTS "${ARG_SOURCE_DIR}")
+    if(NOT EXISTS "${source_dir}")
         set(${source_cache_key} "" CACHE PATH "" FORCE)
         return()
     endif()
 
+    sparkle_validate_git_source("${dependency_name}" "${source_dir}" "${expected_revision}" ${ARGN})
+    set(${source_cache_key} "${source_dir}" CACHE PATH "" FORCE)
+endfunction()
+
+function(sparkle_validate_git_source dependency_name source_dir expected_revision)
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
-        WORKING_DIRECTORY "${ARG_SOURCE_DIR}"
+        WORKING_DIRECTORY "${source_dir}"
         RESULT_VARIABLE revision_result
         OUTPUT_VARIABLE current_revision
         OUTPUT_STRIP_TRAILING_WHITESPACE
         ERROR_QUIET)
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" status --porcelain --untracked-files=all --ignore-submodules=none
-        WORKING_DIRECTORY "${ARG_SOURCE_DIR}"
+        WORKING_DIRECTORY "${source_dir}"
         RESULT_VARIABLE status_result
         OUTPUT_VARIABLE source_status
         OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -85,17 +80,17 @@ function(sparkle_prepare_git_fetchcontent_source dependency_name)
 
     # Accept the historical zlib 1.3.1 source-header rename without rewriting it.
     # New builds configure a private source copy and never create this exception.
-    if(dependency_name STREQUAL "zlib" AND source_status STREQUAL " D zconf.h" AND EXISTS "${ARG_SOURCE_DIR}/zconf.h.included")
+    if(dependency_name STREQUAL "zlib" AND source_status STREQUAL " D zconf.h" AND EXISTS "${source_dir}/zconf.h.included")
         execute_process(
             COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD:zconf.h
-            WORKING_DIRECTORY "${ARG_SOURCE_DIR}"
+            WORKING_DIRECTORY "${source_dir}"
             RESULT_VARIABLE original_result
             OUTPUT_VARIABLE original_header
             OUTPUT_STRIP_TRAILING_WHITESPACE
             ERROR_QUIET)
         execute_process(
             COMMAND "${GIT_EXECUTABLE}" hash-object --path=zconf.h zconf.h.included
-            WORKING_DIRECTORY "${ARG_SOURCE_DIR}"
+            WORKING_DIRECTORY "${source_dir}"
             RESULT_VARIABLE moved_result
             OUTPUT_VARIABLE moved_header
             OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -105,17 +100,16 @@ function(sparkle_prepare_git_fetchcontent_source dependency_name)
         endif()
     endif()
 
-    if(NOT EXISTS "${ARG_SOURCE_DIR}/.git" OR NOT revision_result EQUAL 0 OR NOT status_result EQUAL 0 OR
-        NOT current_revision STREQUAL ARG_EXPECTED_REVISION OR NOT source_status STREQUAL "")
+    if(NOT EXISTS "${source_dir}/.git" OR NOT revision_result EQUAL 0 OR NOT status_result EQUAL 0 OR
+        NOT current_revision STREQUAL expected_revision OR NOT source_status STREQUAL "")
         message(FATAL_ERROR
-            "${ARG_DISPLAY_NAME} cache is dirty, incomplete or not at ${ARG_EXPECTED_REVISION}: '${ARG_SOURCE_DIR}'. "
-        "Cache preserved. Inspect it, then explicitly clean the dependency cache and retry Sync Code.")
+            "${dependency_name} cache is dirty, incomplete or not at ${expected_revision}: '${source_dir}'. "
+        "Cache preserved. Inspect it and remove the rejected checkout before running Sync Code.")
     endif()
-    sparkle_collect_missing_relative_paths("${ARG_SOURCE_DIR}" missing_paths ${ARG_REQUIRED_PATHS})
+    sparkle_collect_missing_relative_paths("${source_dir}" missing_paths ${ARGN})
     if(missing_paths)
-        message(FATAL_ERROR "${ARG_DISPLAY_NAME} cache is incomplete: ${missing_paths}. Cache preserved at '${ARG_SOURCE_DIR}'.")
+        message(FATAL_ERROR "${dependency_name} cache is incomplete: ${missing_paths}. Cache preserved at '${source_dir}'.")
     endif()
-    set(${source_cache_key} "${ARG_SOURCE_DIR}" CACHE PATH "" FORCE)
 endfunction()
 
 function(sparkle_add_source_package target_name package_name version license location)
@@ -138,7 +132,7 @@ function(sparkle_target_source_package_dependencies target_name)
 endfunction()
 
 function(sparkle_record_source_dependency dependency_name)
-    cmake_parse_arguments(ARG "" "VERSION;REVISION;CACHE_DIRECTORY;PACKAGE_NAME;LICENSE_ID;LOCATION" "REQUIRED_PATHS;CACHE_FILES" ${ARGN})
+    cmake_parse_arguments(ARG "" "VERSION;REVISION;CACHE_DIRECTORY;PACKAGE_NAME;LICENSE_ID;LOCATION" "REQUIRED_PATHS" ${ARGN})
     set(ARG_LICENSE "${ARG_LICENSE_ID}")
     foreach(field IN ITEMS VERSION CACHE_DIRECTORY PACKAGE_NAME LICENSE LOCATION REQUIRED_PATHS)
         if("${ARG_${field}}" STREQUAL "")
@@ -149,7 +143,7 @@ function(sparkle_record_source_dependency dependency_name)
     if(NOT dependency_name IN_LIST dependencies)
         set_property(GLOBAL APPEND PROPERTY SPARKLE_SOURCE_DEPENDENCIES "${dependency_name}")
     endif()
-    foreach(field IN ITEMS VERSION REVISION CACHE_DIRECTORY PACKAGE_NAME LICENSE LOCATION REQUIRED_PATHS CACHE_FILES)
+    foreach(field IN ITEMS VERSION REVISION CACHE_DIRECTORY PACKAGE_NAME LICENSE LOCATION REQUIRED_PATHS)
         set_property(GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_${field} "${ARG_${field}}")
     endforeach()
 endfunction()
@@ -224,17 +218,35 @@ function(sparkle_declare_git_dependency dependency_name repository revision)
             list(APPEND git_options ${option} ${ARG_${option}})
         endif()
     endforeach()
+    set(source_dir "${FETCHCONTENT_BASE_DIR}/${dependency_name}-src")
+    sparkle_prepare_git_fetchcontent_source("${dependency_name}" "${revision}" ${ARG_REQUIRED_PATHS})
+    if(SPARKLE_SOURCE_DEPENDENCY_WORKER AND EXISTS "${source_dir}")
+        return()
+    endif()
+
+    set(source_override)
+    if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
+        string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef stage_id)
+        set(incoming "${CMAKE_BINARY_DIR}/incoming-${stage_id}")
+        set(source_override SOURCE_DIR "${incoming}")
+    endif()
     FetchContent_Declare(${dependency_name}
+        ${source_override}
         SOURCE_SUBDIR sparkle-source-only
         BINARY_DIR "${CMAKE_BINARY_DIR}/_deps/${dependency_name}-build"
         GIT_REPOSITORY "${repository}"
         GIT_TAG "${revision}"
         GIT_SHALLOW FALSE
         GIT_PROGRESS FALSE ${git_options})
-    sparkle_prepare_git_fetchcontent_source("${dependency_name}" EXPECTED_REVISION "${revision}" REQUIRED_PATHS ${ARG_REQUIRED_PATHS})
     FetchContent_MakeAvailable(${dependency_name})
+    if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
+        sparkle_validate_git_source("${dependency_name}" "${incoming}" "${revision}" ${ARG_REQUIRED_PATHS})
+        file(RENAME "${incoming}" "${source_dir}" NO_REPLACE)
+        return()
+    endif()
+
     # Check cold acquisition too, including consumed license/source files.
-    sparkle_prepare_git_fetchcontent_source("${dependency_name}" EXPECTED_REVISION "${revision}" REQUIRED_PATHS ${ARG_REQUIRED_PATHS})
+    sparkle_prepare_git_fetchcontent_source("${dependency_name}" "${revision}" ${ARG_REQUIRED_PATHS})
     set(${dependency_name}_SOURCE_DIR "${${dependency_name}_SOURCE_DIR}" PARENT_SCOPE)
     set(${dependency_name}_BINARY_DIR "${${dependency_name}_BINARY_DIR}" PARENT_SCOPE)
 endfunction()

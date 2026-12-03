@@ -68,29 +68,19 @@ Decisions: CP-03, CP-08, CP-09.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md: Remove optional analysis/catalog presentation and consolidate export CLI.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Delete stand-alone analysis/stats/catalog/inspection command presentation and exclusive writers; keep ABI/registration validation as a real compiler invariant and update the existing validation target. Use --debug-info as the public symbols switch; retire --debug-artifacts only after its exact code/source/fresh-output guarantees live in the shared publisher. Update all Launcher/diagnostic/script callers; do not remove the shader-target enum. SPIRV-Tools has retained ShaderMakeOutputs/SpirVDisassembler debug consumers; report removal alone does not retire its SDK/runtime.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study ShaderMake frontend in Docs/References.md#integration-precedents. Keep a small command surface that admits compile/export inputs and hands off dispatch. Remove optional reports without fusing compiler work, typed validation or native debug export into CLI code.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Full, shader-id and changed-source cooks still pass deterministic/invalid-selector/accepted-output checks. Both target contracts and symbols/source exports remain matched; stale debug identity is rejected. Updated validation checks retained behavior rather than expecting removed report text.
 
 Failure modes to reject
 - Removed catalog/stats/export commands survive as aliases or existing validation still calls them.
 - Consolidated --debug-info drops fresh exact code/source/debug artifacts, ABI checks or target enumeration.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Replace first-party preprocessing only through proven compiler reuse
@@ -101,29 +91,19 @@ Decisions: CP-04.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md: Replace first-party preprocessing only through proven compiler reuse.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Investigate a smaller ShaderMake/DXC/Slang-owned include path with a minimal virtual-path adapter only if required. Preserve source mount containment/canonicalization, include closure/invalidation, defines/entry identity, diagnostics and debug-source mapping. Keep parallel isolated compiler sessions. Remove the old machinery/callers together after a candidate is both smaller end to end and semantically equivalent; no permanent dual path or speculative include service.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study DXC include handler alongside Slang session and reflection APIs in Docs/References.md#integration-precedents. Use the native include handler or session filesystem for compiler reads while Sparkle supplies the minimal mount/identity policy. Track actual dependencies and debug paths without parallel preprocessors or one global mutable session.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Compile representative shared/nested includes and retained stages for DXIL/SPIR-V through both kept backends where supported. Changed includes select exactly affected shaders; escaping/missing includes fail without replacing accepted outputs. Source correlation/native debugging works at this exact toolchain identity. If the contract is not met, keep the minimum current path and leave conditional retirement open.
 
 Failure modes to reject
 - Native includes change containment, include closure/invalidation, diagnostics or source correlation.
 - A failed replacement leaves old/new preprocessors or a compatibility filesystem active; a smaller but incorrect candidate is accepted.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Close retained compiler/publication boundaries
@@ -134,29 +114,19 @@ Decisions: CP-01, CP-02, CP-05, CP-06, CP-07, CP-10.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md: Close retained compiler/publication boundaries.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Consolidate duplicate code/reflection/debug identity representations left by stages 1/2. Keep typed ABI data with its real consumers, bounded parallel compile jobs and correct accepted-output locks/journals. Remove Reference/morph/PTLAS shader registrations only through the corresponding system owner.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Consolidate duplicate code/reflection/debug identity representations left by stages 1/2. Keep typed ABI data with its real consumers, bounded parallel compile jobs and correct accepted-output locks/journals. Remove Reference/PTLAS shader registrations only through the corresponding system owner.
 
 Acceptance criteria
-- Reference shape. Study Slang session and reflection APIs alongside CMake output and transitive target rules in Docs/References.md#integration-precedents. Native compile and reflection feed one typed output generation. Keep identity and acceptance in the publisher, with explicit producer/consumer edges and no code/debug manifest mirrors.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
+- Reference shape. Study Slang session and reflection APIs alongside CMake output and transitive target rules in Docs/References.md#integration-precedents. Native compilation and reflection feed one typed output set. Keep identity and acceptance in the publisher, with explicit producer/consumer edges and no code/debug manifest mirrors.
 - Parallel repeated/incremental cooks and Editor reload remain deterministic; consumers cannot read incomplete products. Exact code/PDB/source/debug identifiers survive both APIs and retained GPU diagnostic workflows. Net reduction includes any replacement adapter, altered validation and publication code.
 
 Failure modes to reject
 - Deduplicated code/reflection/debug state loses a consumed ABI field or identity association.
 - Parallel cooks/reloads expose incomplete output, publish nondeterministically or regress compiler-session concurrency.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -166,19 +136,14 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md. Review Tools/Shaders/ShaderCompiler across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Start with CLI reports, job dispatch, DXC/Slang failures, reflection and stage publication. Remove nonessential summaries, repeated per-shader logging and catches that only restate native errors. Keep the compiler source location and actionable error, host/shader ABI and checks on the accepted output, and existing symbols and source correlation used by graphics tools.
 
-Start with CLI reports, job dispatch, DXC/Slang failures, reflection and stage publication. Remove nonessential summaries, repeated per-shader logging and catches that only restate native errors. Keep the compiler source location and actionable error, host/shader ABI and accepted-generation checks, and existing symbols and source correlation used by graphics tools.
-
-Use existing project inputs to check the affected compile or reload path. For a compile-error case, confirm the expected compiler result and that the accepted shader generation remains usable.
+Use existing project inputs to check the affected compile or reload path. For a compile-error case, confirm the expected compiler result and that the accepted shaders remain usable.
 
 Acceptance criteria
 - Reference shape. Study ShaderMake frontend alongside Slang session and reflection APIs in Docs/References.md#integration-precedents. Keep compiler failure and source location at the native adapter's result boundary. Remove optional reports and repeated translation while compile, reflect and publish remain distinct named operations.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

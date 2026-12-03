@@ -4,67 +4,29 @@
 
 namespace SparkleLauncher
 {
-	std::string ToString(CleanScope scope)
+	std::span<const CleanScopeOption> CleanScopeOptions() noexcept
 	{
-		return std::string(CleanScopeId(scope));
-	}
-
-	std::string_view CleanScopeId(CleanScope scope) noexcept
-	{
-		switch (scope)
-		{
-			case CleanScope::CookedOutputs:
-				return "cooked";
-			case CleanScope::BuildTree:
-				return "build-tree";
-			case CleanScope::ArtifactOutputs:
-				return "artifacts";
-			case CleanScope::WorkspaceState:
-				return "workspace-state";
-			case CleanScope::ThirdPartyDependencyCache:
-				return "deps";
-			case CleanScope::Logs:
-				return "logs";
-			case CleanScope::PristineGeneratedWorkspace:
-				return "clean-all";
-		}
-
-		return "unknown";
+		static constexpr CleanScopeOption options[]{
+		    {CleanScope::All, "all", "All"},
+		    {CleanScope::Content, "content", "Content"},
+		    {CleanScope::NativeCompilation, "native", "Native compilation artifacts"},
+		    {CleanScope::ThirdPartyCompilation, "third-party", "Third-party compilation artifacts"},
+		};
+		return options;
 	}
 
 	bool CleanScopeRequiresContent(CleanScope scope) noexcept
 	{
-		switch (scope)
-		{
-			case CleanScope::CookedOutputs:
-			case CleanScope::BuildTree:
-			case CleanScope::WorkspaceState:
-			case CleanScope::Logs:
-			case CleanScope::PristineGeneratedWorkspace:
-				return true;
-			case CleanScope::ArtifactOutputs:
-			case CleanScope::ThirdPartyDependencyCache:
-				return false;
-		}
-		return false;
+		return scope == CleanScope::All || scope == CleanScope::Content;
 	}
 
 	bool TryParseCleanScope(std::string_view text, CleanScope& outScope) noexcept
 	{
-		static constexpr CleanScope scopes[] = {
-		    CleanScope::CookedOutputs,
-		    CleanScope::BuildTree,
-		    CleanScope::ArtifactOutputs,
-		    CleanScope::WorkspaceState,
-		    CleanScope::ThirdPartyDependencyCache,
-		    CleanScope::Logs,
-		    CleanScope::PristineGeneratedWorkspace};
-
-		for (const CleanScope scope : scopes)
+		for (const auto& option : CleanScopeOptions())
 		{
-			if (CleanScopeId(scope) == text)
+			if (option.Id == text)
 			{
-				outScope = scope;
+				outScope = option.Scope;
 				return true;
 			}
 		}

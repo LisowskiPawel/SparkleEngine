@@ -28,12 +28,10 @@ public:
 
 	float GetWidth() const noexcept { return m_widthPixels; }
 
-	void SetTopInset(float topInsetPixels) noexcept;
-
-	void BuildUI(bool bDisableInteraction = false);
+	void BuildUI(float topInsetPixels, bool bDisableInteraction);
 
 private:
-	void BeginWindow() noexcept;
+	void BeginWindow(float topInsetPixels) noexcept;
 	void BuildToolbar() noexcept;
 	void BuildSceneTable() noexcept;
 	template <typename T> void DrawEntrySection(SceneOutlinerFilter filter, const char* id, const char* label, const char* emptyText, std::span<const T> entries) noexcept;
@@ -44,7 +42,6 @@ private:
 
 	EditorSceneSession& m_scene;
 	float m_widthPixels = 320.0f;
-	float m_topInsetPixels = 0.0f;
 	SceneOutlinerFilter m_activeFilter = SceneOutlinerFilter::All;
 	std::string m_filterText;
 };

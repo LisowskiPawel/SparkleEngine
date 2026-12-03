@@ -37,16 +37,6 @@ namespace CookedSceneInstanceBuilder
 		return materialIndex;
 	}
 
-	static bool SupportsMorphWeights(const ImportedMeshInstance& importedInstance, const CookedSceneBuild& build) noexcept
-	{
-		if (importedInstance.primitiveIndex >= build.manifest.meshAssetReferences.size())
-		{
-			return false;
-		}
-
-		return build.manifest.meshAssetReferences[importedInstance.primitiveIndex].meshAssetKind == Assets::CookedMeshAssetKind::Skeletal;
-	}
-
 	void BuildInstances(const SourceImportOutput& importOutput, CookedSceneBuild& build)
 	{
 		build.manifest.instances.clear();
@@ -86,15 +76,6 @@ namespace CookedSceneInstanceBuilder
 				skeletonRefIndex = importedInstance.skeletonIndex;
 			}
 
-			std::uint32_t firstMorphWeight = Assets::kInvalidCookedSceneMorphWeightIndex;
-			std::uint32_t morphWeightCount = 0;
-			if (!importedInstance.morphWeights.empty() && SupportsMorphWeights(importedInstance, build))
-			{
-				firstMorphWeight = static_cast<std::uint32_t>(build.manifest.morphWeights.size());
-				morphWeightCount = static_cast<std::uint32_t>(importedInstance.morphWeights.size());
-				build.manifest.morphWeights.insert(build.manifest.morphWeights.end(), importedInstance.morphWeights.begin(), importedInstance.morphWeights.end());
-			}
-
 			build.manifest.instances.push_back(
 			    Assets::CookedSceneInstanceRecord{
 			        .meshAssetIndex = importedInstance.primitiveIndex,
@@ -102,8 +83,6 @@ namespace CookedSceneInstanceBuilder
 			        .groupIndex = groupIndex,
 			        .skeletonRefIndex = skeletonRefIndex,
 			        .sourceNodeIndex = importedInstance.sourceNodeIndex,
-			        .firstMorphWeight = firstMorphWeight,
-			        .morphWeightCount = morphWeightCount,
 			        .worldTransform = importedInstance.worldTransform});
 		}
 

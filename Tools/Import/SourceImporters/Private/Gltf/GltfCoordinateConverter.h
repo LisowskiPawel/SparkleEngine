@@ -17,9 +17,6 @@ public:
 	static DirectX::XMFLOAT3 ConvertNormal(const DirectX::XMFLOAT3& value) noexcept;
 	static DirectX::XMFLOAT3 ConvertTranslation(const DirectX::XMFLOAT3& value) noexcept;
 	static DirectX::XMFLOAT3 ConvertTranslationTangent(const DirectX::XMFLOAT3& value) noexcept;
-	static DirectX::XMFLOAT3 ConvertMorphPositionDelta(const DirectX::XMFLOAT3& value) noexcept;
-	static DirectX::XMFLOAT3 ConvertMorphNormalDelta(const DirectX::XMFLOAT3& value) noexcept;
-	static DirectX::XMFLOAT3 ConvertMorphTangentDelta(const DirectX::XMFLOAT3& value) noexcept;
 	static DirectX::XMFLOAT4 ConvertTangentFrame(const DirectX::XMFLOAT4& value) noexcept;
 	static DirectX::XMFLOAT4 ConvertRotation(const DirectX::XMFLOAT4& value) noexcept;
 	static DirectX::XMFLOAT4 ConvertRotationTangent(const DirectX::XMFLOAT4& value) noexcept;

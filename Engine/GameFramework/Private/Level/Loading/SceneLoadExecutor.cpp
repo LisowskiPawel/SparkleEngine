@@ -9,60 +9,52 @@
 
 namespace Assets
 {
-	struct SceneLoadExecutor::ControlState final
-	{
-		enkiTaskScheduler* Io;
-		enkiTaskScheduler* Cpu;
-		std::stop_token ParentStop;
-		std::unique_ptr<SceneLoadRun> Current;
-	};
-
 	SceneLoadExecutor::SceneLoadExecutor(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop) :
-	    m_control(std::make_unique<ControlState>(io, cpu, parentStop))
+	    m_io(io),
+	    m_cpu(cpu),
+	    m_parentStop(parentStop)
 	{
 	}
 
 	SceneLoadExecutor::~SceneLoadExecutor()
 	{
-		Cancel();
-		if (m_control->Current)
+		if (m_current)
 		{
-			m_control->Current->Join();
+			m_current->Cancel();
+			m_current->Join();
 		}
 	}
 
-	void SceneLoadExecutor::Start(std::uint64_t requestId, std::uint64_t worldGeneration, std::uint64_t documentGeneration, LevelDesc level)
+	void SceneLoadExecutor::Start(LevelDesc level)
 	{
-		if (m_control->Current)
+		if (m_current)
 		{
 			throw Diagnostics::Error("A scene load was started before the previous request settled and was consumed.");
 		}
 		auto work = std::make_unique<SceneLoadWorkState>(Filesystem::GetCookedAssetRootPath());
-		work->PreparePackage(requestId, worldGeneration, documentGeneration, std::move(level));
-		auto run = std::make_unique<SceneLoadRun>(m_control->Io, m_control->Cpu, m_control->ParentStop, std::move(work));
+		work->PreparePackage(std::move(level));
+		auto run = std::make_unique<SceneLoadRun>(m_io, m_cpu, m_parentStop, std::move(work));
 		run->Prepare();
-		m_control->Current = std::move(run);
-		m_control->Current->Submit();
+		m_current = std::move(run);
+		m_current->Submit();
 	}
 
 	void SceneLoadExecutor::Cancel() noexcept
 	{
-		if (m_control->Current)
+		if (m_current)
 		{
-			m_control->Current->Cancel();
+			m_current->Cancel();
 		}
 	}
 
 	std::optional<SceneLoadCompletion> SceneLoadExecutor::ConsumeSettled()
 	{
-		auto& run = m_control->Current;
-		if (!run || !run->IsSettled())
+		if (!m_current || !m_current->IsSettled())
 		{
 			return std::nullopt;
 		}
-		auto completion = run->TakeCompletion();
-		run.reset();
-		return completion;
+		auto settled = std::move(m_current);
+		return settled->TakeCompletion();
 	}
 
 }

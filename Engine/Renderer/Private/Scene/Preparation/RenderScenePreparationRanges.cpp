@@ -17,7 +17,6 @@ enum class ScenePreparationBranch : std::uint8_t
 {
 	Primitives,
 	Joints,
-	MorphWeights,
 	Lights
 };
 
@@ -49,12 +48,6 @@ struct ScenePreparationRange final
 				CopyRenderJointMatrixRanges(ranges, run.Deformation.JointMatrices, run.Deformation.PreviousJointMatrices);
 				break;
 			}
-			case ScenePreparationBranch::MorphWeights:
-			{
-				const auto ranges = std::span<const RenderMorphWeightCopyRange>(run.Deformation.MorphWeightCopyRanges).subspan(begin, end - begin);
-				CopyRenderMorphWeightRanges(ranges, run.Deformation.MorphWeights, run.Deformation.PreviousMorphWeights);
-				break;
-			}
 			case ScenePreparationBranch::Lights:
 			{
 				const auto inputs = run.Lights.subspan(begin, end - begin);
@@ -71,18 +64,17 @@ void PrepareRenderSceneRanges(enkiTaskScheduler* scheduler, RenderScenePreparati
 	std::array ranges{
 	    ScenePreparationRange{run, ScenePreparationBranch::Primitives},
 	    ScenePreparationRange{run, ScenePreparationBranch::Joints},
-	    ScenePreparationRange{run, ScenePreparationBranch::MorphWeights},
 	    ScenePreparationRange{run, ScenePreparationBranch::Lights}};
-	const std::array counts{run.ResolvedPrimitives.size(), run.Deformation.JointMatrixCopyRanges.size(), run.Deformation.MorphWeightCopyRanges.size(), run.PreparedLights.size()};
-	const std::array thresholds{128u, 64u, 64u, 32u};
-	const std::array grains{64u, 16u, 16u, 16u};
-	const std::array maximumPartitions{8u, 8u, 8u, 4u};
+	const std::array counts{run.ResolvedPrimitives.size(), run.Deformation.JointMatrixCopyRanges.size(), run.PreparedLights.size()};
+	const std::array thresholds{128u, 64u, 32u};
+	const std::array grains{64u, 16u, 16u};
+	const std::array maximumPartitions{8u, 8u, 4u};
 	auto destroy = [scheduler](enkiTaskSet* task)
 	{
 		enkiDeleteTaskSet(scheduler, task);
 	};
 	using NativeTask = std::unique_ptr<enkiTaskSet, decltype(destroy)>;
-	std::array<NativeTask, 4> tasks{NativeTask{nullptr, destroy}, NativeTask{nullptr, destroy}, NativeTask{nullptr, destroy}, NativeTask{nullptr, destroy}};
+	std::array<NativeTask, 3> tasks{NativeTask{nullptr, destroy}, NativeTask{nullptr, destroy}, NativeTask{nullptr, destroy}};
 	for (std::size_t branch = 0; branch < ranges.size(); ++branch)
 	{
 		if (counts[branch] > (std::numeric_limits<std::uint32_t>::max)())

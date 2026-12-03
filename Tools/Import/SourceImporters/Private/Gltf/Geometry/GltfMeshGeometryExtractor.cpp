@@ -3,8 +3,8 @@
 #include "Gltf/Geometry/GltfMeshGeometryExtractor.h"
 
 #include "Gltf/GltfAccessorReader.h"
-#include "Gltf/Geometry/GltfMeshTangentGenerator.h"
-#include "Gltf/Geometry/GltfMorphTargetImporter.h"
+#include "Gltf/Geometry/GltfMikkTangentContext.h"
+#include "Gltf/Geometry/GltfTangentVertexRemapper.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Gltf/Animation/GltfSkinImporter.h"
 #include "Gltf/Geometry/GltfTangentFrameValidator.h"
@@ -141,18 +141,6 @@ namespace GltfMeshGeometryExtractor
 		{
 			throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
 		}
-
-		for (cgltf_size targetIndex = 0; targetIndex < primitive.targets_count; ++targetIndex)
-		{
-			const cgltf_morph_target& target = primitive.targets[targetIndex];
-			for (cgltf_size attributeIndex = 0; attributeIndex < target.attributes_count; ++attributeIndex)
-			{
-				if (target.attributes[attributeIndex].type == cgltf_attribute_type_tangent && attributes.Tangents == nullptr)
-				{
-					throw Diagnostics::Error("A glTF morph target cannot provide tangent deltas when the base primitive omits tangents.");
-				}
-			}
-		}
 	}
 
 	static void PopulateVertices(const Attributes& attributes, std::uint32_t vertexCount, ImportedMeshGeometry& geometry)
@@ -199,7 +187,7 @@ namespace GltfMeshGeometryExtractor
 
 			if (attributes.HasSkinInfluences())
 			{
-				geometry.deformation.skinInfluences[vertexIndex] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints0, attributes.Weights0, attributes.Joints1, attributes.Weights1, vertexIndex);
+				geometry.skinInfluences[vertexIndex] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints0, attributes.Weights0, attributes.Joints1, attributes.Weights1, vertexIndex);
 			}
 		}
 	}
@@ -221,7 +209,7 @@ namespace GltfMeshGeometryExtractor
 		GltfCoordinateConverter::ConvertTriangleWinding(geometry.indices);
 	}
 
-	ImportedMeshGeometry ExtractMeshGeometry(const cgltf_mesh& mesh, const cgltf_primitive& primitive)
+	ImportedMeshGeometry ExtractMeshGeometry(const cgltf_primitive& primitive)
 	{
 		const Attributes attributes = CollectAttributes(primitive);
 		ValidateAttributes(primitive, attributes);
@@ -231,7 +219,7 @@ namespace GltfMeshGeometryExtractor
 		geometry.vertices.resize(vertexCount);
 		if (attributes.HasSkinInfluences())
 		{
-			geometry.deformation.skinInfluences.resize(vertexCount);
+			geometry.skinInfluences.resize(vertexCount);
 		}
 
 		bool bAuthoredTangentsImported = attributes.Tangents != nullptr;
@@ -253,7 +241,6 @@ namespace GltfMeshGeometryExtractor
 			bAuthoredTangentsImported = false;
 		}
 		PopulateIndices(primitive, vertexCount, geometry);
-		geometry.deformation.morphTargets = GltfMorphTargetImporter::ImportMorphTargets(mesh, primitive, vertexCount);
 		if (RequiresTangents(primitive.material))
 		{
 			if (bAuthoredTangentsImported && HasValidTangentFrame(geometry))
@@ -261,7 +248,8 @@ namespace GltfMeshGeometryExtractor
 				return geometry;
 			}
 
-			GltfMeshTangentGenerator::GenerateTangents(geometry);
+			const auto cornerTangents = GltfMikkTangentContext(geometry.vertices, geometry.indices).Generate();
+			GltfTangentVertexRemapper::Apply(geometry, cornerTangents);
 			GltfTangentFrameValidator::Validate(geometry);
 		}
 		return geometry;

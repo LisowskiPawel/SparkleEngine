@@ -71,9 +71,9 @@ static void DrawCloseIcon() noexcept
 	drawList->AddLine(topRight, bottomLeft, iconColor, 1.6f);
 }
 
-void DrawTitleBarWindowControls(Window* window) noexcept
+void DrawTitleBarWindowControls(Window& window) noexcept
 {
-	if (window == nullptr || window->IsFullScreen())
+	if (window.IsFullScreen())
 	{
 		return;
 	}
@@ -92,7 +92,7 @@ void DrawTitleBarWindowControls(Window* window) noexcept
 
 	ImGui::SameLine();
 	const ImVec2 dragStart = ImGui::GetCursorScreenPos();
-	window->SetTitleBarDragRegion(dragStart.x, dragStart.y, dragStart.x + dragRegionWidth, dragStart.y + buttonHeight);
+	window.SetTitleBarDragRegion(dragStart.x, dragStart.y, dragStart.x + dragRegionWidth, dragStart.y + buttonHeight);
 	ImGui::Dummy(ImVec2(dragRegionWidth, buttonHeight));
 
 	ImGui::SameLine(0.0f, style.ItemSpacing.x);
@@ -106,7 +106,7 @@ void DrawTitleBarWindowControls(Window* window) noexcept
 
 	if (bMinimizeRequested)
 	{
-		window->Minimize();
+		window.Minimize();
 	}
 	DrawMinimizeIcon();
 
@@ -121,9 +121,9 @@ void DrawTitleBarWindowControls(Window* window) noexcept
 
 	if (bMaximizeRequested)
 	{
-		window->ToggleMaximizeRestore();
+		window.ToggleMaximizeRestore();
 	}
-	DrawMaximizeIcon(*window);
+	DrawMaximizeIcon(window);
 
 	ImGui::SameLine(0.0f, style.ItemSpacing.x);
 
@@ -136,7 +136,7 @@ void DrawTitleBarWindowControls(Window* window) noexcept
 
 	if (bCloseRequested)
 	{
-		window->RequestClose();
+		window.RequestClose();
 	}
 	DrawCloseIcon();
 }

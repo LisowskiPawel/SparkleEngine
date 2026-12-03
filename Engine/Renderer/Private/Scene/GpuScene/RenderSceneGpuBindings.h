@@ -30,8 +30,6 @@ struct RenderSceneGpuGeometryBindings final
 	RenderSceneGpuBufferBinding MeshInstanceSlots;
 	RenderSceneGpuBufferBinding JointMatrices;
 	RenderSceneGpuBufferBinding PreviousJointMatrices;
-	RenderSceneGpuBufferBinding MorphWeights;
-	RenderSceneGpuBufferBinding PreviousMorphWeights;
 
 	bool HasMeshInstanceBuffers() const noexcept;
 	bool HasSkinningBuffers() const noexcept;
@@ -41,7 +39,6 @@ struct RenderSceneGpuRayTracingBindings final
 {
 	RenderSceneGpuBufferBinding Vertices;
 	RenderSceneGpuBufferBinding SkinInfluences;
-	RenderSceneGpuBufferBinding MorphTargetDeltas;
 	RenderSceneGpuBufferBinding Indices;
 	RenderSceneGpuBufferBinding Instances;
 	RenderSceneGpuBufferBinding Materials;

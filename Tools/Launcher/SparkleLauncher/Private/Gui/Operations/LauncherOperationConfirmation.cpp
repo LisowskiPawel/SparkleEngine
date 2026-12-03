@@ -18,17 +18,13 @@ namespace SparkleLauncher
 			{
 				target += "\n" + QString::fromStdString(step.PreviewDetail);
 			}
-			if (!step.PreservedPath.empty())
+			for (const auto& preserved : step.PreservedPaths)
 			{
-				target += "\nPreserved: " + QString::fromStdWString(step.PreservedPath.wstring());
-			}
-			if (step.CleanBehavior == MaintenanceCleanBehavior::RemoveRootGeneratedFiles)
-			{
-				target += "\nOnly recognized root CMake and IDE generated files.";
+				target += "\nPreserved: " + QString::fromStdWString(preserved.wstring());
 			}
 			targets.push_back(std::move(target));
 		}
-		return "Targets to clean:\n\n" + targets.join("\n\n");
+		return "Targets to clean:\n\n" + targets.join("\n");
 	}
 
 	bool ConfirmLauncherRunRequest(QWidget& parent, LauncherOperationRequest& request)
@@ -47,23 +43,16 @@ namespace SparkleLauncher
 		}
 
 		const bool bCustomCleanRequested = clean->bCleanLevelContent || !clean->RequestedCleanTargets.empty();
-		QString message = DescribeCleanTargets(plan.Steps);
-		message += bCustomCleanRequested ? "\n\nThis removes only the generated outputs mapped to the selected action. Continue?"
-		                                 : "\n\nThis removes generated files for the selected scope. Continue?";
-
+		QString message = "Remove the selected outputs?";
 		if (clean->bCleanLevelContent)
 		{
 			message += "\n\nThis also disables catalog selection for all levels except Empty.";
 		}
 
-		const QMessageBox::StandardButton result = QMessageBox::question(
-		    &parent,
-		    bCustomCleanRequested ? "Confirm Action Clean" : "Confirm Clean Workspace",
-		    message,
-		    QMessageBox::Ok | QMessageBox::Cancel,
-		    QMessageBox::Cancel);
-
-		if (result != QMessageBox::Ok)
+		QMessageBox confirmation(QMessageBox::Question, bCustomCleanRequested ? "Confirm Action Clean" : "Confirm Clean Workspace", message, QMessageBox::Ok | QMessageBox::Cancel, &parent);
+		confirmation.setDetailedText(DescribeCleanTargets(plan.Steps));
+		confirmation.setDefaultButton(QMessageBox::Cancel);
+		if (confirmation.exec() != QMessageBox::Ok)
 		{
 			return false;
 		}

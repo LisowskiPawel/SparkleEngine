@@ -8,29 +8,6 @@
 
 namespace SparkleLauncher
 {
-	static OperationDestructiveScope ToOperationDestructiveScope(CleanScope scope)
-	{
-		switch (scope)
-		{
-			case CleanScope::CookedOutputs:
-				return OperationDestructiveScope::CookedOutputs;
-			case CleanScope::BuildTree:
-				return OperationDestructiveScope::BuildTree;
-			case CleanScope::ArtifactOutputs:
-				return OperationDestructiveScope::ArtifactOutputs;
-			case CleanScope::WorkspaceState:
-				return OperationDestructiveScope::WorkspaceState;
-			case CleanScope::ThirdPartyDependencyCache:
-				return OperationDestructiveScope::DependencyCache;
-			case CleanScope::Logs:
-				return OperationDestructiveScope::Logs;
-			case CleanScope::PristineGeneratedWorkspace:
-				return OperationDestructiveScope::PristineGeneratedWorkspace;
-		}
-
-		return OperationDestructiveScope::None;
-	}
-
 	static bool PrepareMaintenanceRequest(MaintenanceOperationPlan& plan, std::span<const CleanScope> scopes)
 	{
 		if (!HasBuildSources(plan.Request.WorkspaceRoot))
@@ -42,7 +19,8 @@ namespace SparkleLauncher
 		const bool bScopeRequiresContent = std::any_of(scopes.begin(), scopes.end(), CleanScopeRequiresContent);
 		const bool bNeedsProjectScope = plan.Request.RequestedCleanTargets.empty() && bScopeRequiresContent;
 		const bool bRequiresContent = plan.Request.bCleanLevelContent || bNeedsProjectScope;
-		if (bRequiresContent && plan.Request.ContentId.empty())
+		const auto projectRoot = ResolveProjectRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId);
+		if ((bRequiresContent || !plan.Request.ContentId.empty()) && projectRoot.empty())
 		{
 			SetOperationFailure(
 			    plan.Operation,
@@ -55,21 +33,9 @@ namespace SparkleLauncher
 		}
 		if (plan.Request.bCleanLevelContent)
 		{
-			plan.Request.RequestedCleanTargets = BuildLevelCleanPaths(ResolveProjectRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId), {});
+			plan.Request.RequestedCleanTargets = BuildLevelCleanPaths(projectRoot, {});
 		}
 		return true;
-	}
-
-	static void AdmitMaintenanceClean(MaintenanceOperationPlan& plan, std::span<const CleanScope> scopes)
-	{
-		const bool bScopeClean = !plan.Request.bCleanLevelContent && plan.Request.RequestedCleanTargets.empty();
-		if (bScopeClean && scopes.size() == 1)
-		{
-			plan.Operation.DestructiveScope = ToOperationDestructiveScope(scopes.front());
-		}
-		plan.Operation.bRequiresConfirmation = true;
-		plan.ReadinessMessages.push_back(plan.Request.bDestructiveActionConfirmed ? "Clean scope was confirmed." : "Clean scope requires explicit confirmation.");
-		plan.bCanRun = plan.Request.bDestructiveActionConfirmed;
 	}
 
 	MaintenanceOperationPlan PlanLauncherOperation(std::string_view operationId, const MaintenanceOperationRequest& request)
@@ -87,13 +53,17 @@ namespace SparkleLauncher
 		plan.Operation = MakeOperationRecord(definition->Id, definition->DisplayName);
 		try
 		{
-			const auto scopes = ResolveRequestedCleanScopes(request);
+			const auto& scopes = request.RequestedCleanScopes;
 			if (!PrepareMaintenanceRequest(plan, scopes))
 			{
 				return plan;
 			}
-			plan.Steps = BuildMaintenanceCleanSteps(plan, scopes);
-			AdmitMaintenanceClean(plan, scopes);
+			plan.Steps = BuildMaintenanceCleanSteps(plan.Request);
+			plan.bCanRun = request.bDestructiveActionConfirmed;
+			if (!plan.bCanRun)
+			{
+				plan.ReadinessMessages.push_back("Clean requires explicit confirmation.");
+			}
 		}
 		catch (const Diagnostics::Error& error)
 		{

@@ -16,7 +16,6 @@ namespace ECS
 
 		std::uint32_t GetDirtyTransformCount() const noexcept;
 		bool RunTransforms(std::uint32_t begin, std::uint32_t end);
-		bool RunCameraDerivedState(std::uint32_t begin, std::uint32_t end);
 
 	private:
 		EntityRegistry& m_registry;

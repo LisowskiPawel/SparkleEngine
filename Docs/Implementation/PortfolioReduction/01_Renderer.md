@@ -19,7 +19,7 @@ Dominant execution owner for: AP-03, RE-01, RE-02, RE-03, RE-04, RE-05, RE-06, R
 ## Adapt the surviving design
 
 - **One lighting owner:** after Reference retirement, narrow host-facing settings, scene/frame inputs, render-state ownership, pass scheduling and output contracts to the retained real-time path. Remove Reference-only mode dispatch, accumulation/export state and shared fields with no real-time consumer. Both GBuffer algorithms, subsurface and other selected controls remain real choices.
-- **Explicit retained passes:** compose the frame from recognizable per-pass operations and typed resource/parameter contracts. After display/lens and conditional automatic-batching cuts, remove unused graph edges, resources, shader permutations, grouping keys and policy branches through their consumers. Keep authored instances, temporal history needed by real-time rendering, parallel preparation/recording and queue lifetime.
+- **Explicit retained passes:** compose the frame from recognizable per-pass operations and typed resource/parameter contracts. After display/lens and conditional automatic-batching cuts, remove unused graph edges, resources, shader permutations, grouping keys and policy branches through their consumers. Keep authored instances, existing temporal inputs needed by real-time rendering, parallel preparation/recording and queue lifetime.
 
 **Structural acceptance:** map the complete retained frame on both APIs, exercise both GBuffer routes and animated geometry, and compare resources/state/branches plus the required image/cost bounds. Reject a one-option lighting selector, combined mega-pass file or blanket deletion of temporal/capture resources still used by the frame.
 
@@ -54,31 +54,15 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 Keep `RenderFrame` for frame-slot scene/view data and `RenderFrameGraph*` for topology/resources. `PassCommandContext` is narrower than `RenderCommandContext`; native recording contexts stay backend-private. Name queues for their payload. Avoid general context/service/resource bags.
 
-## Outstanding retained-image qualification
-
-Recover the real-time Sponza image using one fixed camera and identified source, content and settings. Inspect raw signals before and after display processing; use bounded analytic checks and suitable external comparisons to find the first incorrect stage. Retire Reference-only defects and convergence/export work; preserve repairs required by the retained real-time frame.
-
 ## Stage 0: freeze the remaining real-time baseline
 
 Continue from the [recorded baseline](../../../build/validation/portfolio-reduction/renderer-stage-0/BASELINE.md), [source/design checkpoint](../../../build/validation/portfolio-reduction/renderer-stage-0/REPORT.md) and [frozen checks](../../../build/validation/portfolio-reduction/renderer-stage-0/CHECKS.md).
 
-**Implementation prompt:**
+- After the pinned Knight texture batch publishes, capture both APIs and GBuffer routes at 0, 0.5 and 1 s. Record resolved controls, camera, clip, temporal identity and raw signals.
+- Finish the retained Sponza investigation under the frozen presentation setting. Trace the outlier paths in indirect lighting and check material coverage and image comparisons on matching inputs and temporal state. Resolve the CornellBox shadow-support disagreement and bound the direct-light energy comparison at the frozen rectangle and camera. Keep failed and unmatched comparisons unqualified.
+- Repeat the frozen ShippingGame cost workload three times per case and API after the cook and build activity settle. Record process commit and tracked device allocation high-water. Capture displayed-frame timing with an available trace session. PresentMon session admission was denied.
 
-```text
-Finish the partial Stage 0 baseline for 01_Renderer.md. Read the linked evidence, retained contracts, shared stage protocol and five guides. Refresh source, content and binary identities where they changed and preserve concurrent work.
-
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-- Resume ModernSponzaKnight when the pinned texture batch publishes. Capture both APIs and both GBuffer routes at 0, 0.5 and 1 s with the resolved controls, camera, clip, temporal identity and raw signals.
-- Finish the retained Sponza image check and quantitative shadow and energy controls. Complete the image observations under the frozen presentation setting. Keep failed and unmatched comparisons unqualified.
-- Repeat cost runs under the frozen workload after the cook and concurrent build activity settle. Collect memory high-water and use an available displayed-frame timing capture. The existing preflight could only measure CPU owner time, GPU graph span and the host submit/present call.
-
-Record results and limits in ignored stage evidence. Apply CodeStyle to any necessary baseline repair and remove temporary probes at handoff. Keep the recorded decisions and Stage 1 qualification separate.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
+Record results in the ignored baseline evidence. Apply [CodeStyle](../../CodeStyle.md) to repairs and follow the [shared diagnostic protection rules](README.md#renderer-and-rhi-diagnostic-retention). Remove the section and its queue entry when the frozen baseline checks are complete.
 
 ## Stage 1: Delete the independent Reference renderer as one system
 
@@ -86,30 +70,12 @@ Decisions: RE-04, AP-03.
 
 Continue from the [isolated candidate and checks](../../../build/validation/portfolio-reduction/renderer-stage-1/REPORT.md) and the [frozen qualification bounds](../../../build/validation/portfolio-reduction/renderer-stage-0/CHECKS.md).
 
-The [Showcase Stage 3 matrix](../../../build/validation/portfolio-reduction/showcase-stage-3/REPORT.md#prepared-runtime-matrix) records device loss during sequential scene switches at the maximized viewport. Reproduce the affected transitions with the same prepared content and track rendering separately from the byte-identical scene cook.
+- For D3D12 ray Bistro and CesiumMan's first pose, match resident textures and prior-frame inputs, then locate the first differing native lighting signal. Establish repeatable initial and temporal inputs for Vulkan Sponza before judging the candidate. Pair the remaining final frames without accepting existing lighting differences as a baseline.
+- Finish live scene-edit invalidation, remaining provider and native capture failure coverage, and shutdown with admitted capture work through the retained owners in the frozen checks. Exercise the sequential scene switches reported in the [Showcase Stage 3 matrix](../../../build/validation/portfolio-reduction/showcase-stage-3/REPORT.md#prepared-runtime-matrix).
+- Resolve the peak commit overruns on both APIs. Complete matched cost measurements on the refreshed candidate, including tracked device high-water and displayed-frame timing. PresentMon session admission was denied.
+- Reconcile the isolated retirement patch with concurrent Editor changes and adopt it as one change after qualification. Verify ordered composition through the real-time graph and native capture through its consumer. Check the owning paths for forwarding, duplicate state and avoidable [templates](../../CodeStyle.md#templates). Recook active outputs and verify the registrations, TinyEXR input, package membership, shared consumers and CodeStyle against the closure manifest. Record the final footprint including all replacements.
 
-**Implementation prompt:**
-
-```text
-Finish Stage 1 of 01_Renderer.md from the isolated retirement candidate. Read the linked receipts, retained contracts, shared stage protocol and five guides. Refresh current callers, content, SDKs and working-tree identity before adapting the candidate. Preserve concurrent work.
-
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
-
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-- Finish the baseline observations required to match and adopt the candidate. Compare resident textures, history and the first differing lighting resource for D3D12 ray-traced Bistro and CesiumMan's unstable first pose. Vulkan Sponza lighting differs between Reference-enabled runs, so match initial state and history before assessing the candidate. Match the unpaired final frames. Complete live scene-edit invalidation and the remaining provider, capture failure and shutdown checks in CHECKS.md through the actual retained owners.
-- Repeat the cost checks under matched workloads. The graph-replacement runs completed on both APIs, but peak process commit exceeded the paired memory allowance in both preflights.
-- Bring the verified candidate into the current tree as one change. Reconcile the CornellBox description against the current catalogue. Preserve direct real-time composition, native capture, TinyEXR input, explicit thread ownership and parallel recording. Keep one path with no compatibility readers, aliases or retired registrations.
-- Recook active outputs and confirm the final source, registrations, package expectations and actual clients against the closure manifest. Recheck affected builds, shaders, shared consumers and CodeStyle on the final changes. Record final net savings with every replacement and all unresolved observations.
-
-Keep later decisions and conditional cuts independent. Remove temporary probes at handoff.
-
-Acceptance criteria
-- Reference shape. Study Falcor graph compilation in Docs/References.md#integration-precedents and Epic Render Dependency Graph in Docs/References.md#code-style. The live host enters the real-time graph directly. Graph edits own dependency and output removal, surviving passes own execution, and capture consumers own readback. Verify the candidate leaves no alternate workflow or wrapper.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
+Use the [shared stage protocol](README.md#stage-protocol) and [diagnostic protection rules](README.md#renderer-and-rhi-diagnostic-retention). Remove this section, its queue entries and its closure row once the required checks pass.
 
 ## Stage 2: Remove advanced HDR display and lens effects
 
@@ -119,29 +85,19 @@ Decisions: RE-13, RE-14.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Remove advanced HDR display and lens effects.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Keep one explicit SDR presentation/output-color policy. Remove HDR display selection/metadata/branches and vignette/chromatic-aberration parameters, shader stages/settings/UI/defaults. Preserve EXR/HDR lighting inputs, internal linear/HDR math, sky environments and ordinary screenshot output. Keep resource transitions and CPU/shader ABI in sync.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study ITU HDR, Windows Advanced Color and Vulkan HDR metadata in Docs/References.md#decals-grading-and-hdr. Keep linear lighting, output transform and swap-chain presentation as distinct responsibilities. The present path has one SDR contract and no lens/HDR-display routing or duplicate CPU/shader parameters.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - No removed display/lens setting survives a profile or persisted option. SDR output, exposure/reconstruction and raw signal checks match defined tolerances on both backends. Runtime image parity is checked after regenerated shaders, not inferred from a host build.
 
 Failure modes to reject
 - HDR display retirement deletes linear/HDR lighting inputs or a stale settings/shader field keeps a removed effect alive.
 - Regenerated CPU/shader layouts disagree or SDR/exposure/reconstruction output regresses.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Remove automatic mesh batching only through its cost gate
@@ -152,29 +108,19 @@ Decisions: RE-07.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Remove automatic mesh batching only through its cost gate.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Keep explicit authored instance groups and shared geometry/material resources; remove only automatic grouping/cache/planner policy if the chosen direct path stays within fixed retained-scene CPU/GPU/memory budgets. Preserve data-oriented instance packets, parallel extraction/recording and stable object identity. If a smaller parallel equivalent cannot meet the gate, retain the necessary optimized mechanism and leave this stage open.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and NVRHI Programming Guide in Docs/References.md#tools-and-apis. Trace authored instances to shared mesh/material handles and direct parallel recording. Keep identity and range preparation out of submission. Accept the smaller path only within the existing cost bounds.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Compare Knight and Bistro geometry counts, draw/dispatch/build costs, CPU/GPU frame distributions and peak memory with equivalent images. Removing automatic batching cannot imply per-instance geometry duplication, serial loops or deleting explicit group support.
 
 Failure modes to reject
 - Automatic batching removal also deletes explicit instances, duplicates geometry or serializes extraction/recording.
 - The direct path violates frozen frame/memory/image bounds; the cut is declared passed despite an inconclusive comparison.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 4: Simplify the surviving real-time frame path
@@ -185,29 +131,19 @@ Decisions: RE-01, RE-02, RE-03, RE-05, RE-06, RE-08, RE-09, RE-10, RE-11, RE-12,
 
 ```text
 Implement Stage 4 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Simplify the surviving real-time frame path.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Collapse mode-routing/state wrappers and repeated representations made obsolete by stages 1/2. Keep frame-graph ownership, resource/queue lifetime and the selected algorithms. Repair surviving producer/consumer boundaries through RHI and ShaderAssets without a renderer rewrite or new rendering SDK feature campaign.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study Epic Render Dependency Graph in Docs/References.md#code-style and Falcor graph compilation in Docs/References.md#integration-precedents. Read graph construction, compile/invalidation and recording as distinct steps. Typed pass parameters expose dependencies and each pass owns its shader/resource mechanics instead of expanding a frame-wide coordinator.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
-- A specialist can trace GBuffer -> transport/reuse -> reconstruction -> exposure -> SDR and identify every resource/history reset/queue edge. Preserve failed and inconclusive comparisons. Current real-time image/Vulkan startup/material-parity issues remain open until actually observed fixed; removal builds do not close them.
+- A specialist can trace GBuffer -> transport/reuse -> reconstruction -> exposure -> SDR and identify resource resets, temporal resets and queue dependencies. Preserve failed and inconclusive comparisons. Current real-time image/Vulkan startup/material-parity issues remain open until actually observed fixed; removal builds do not close them.
 
 Failure modes to reject
 - Mode consolidation hides a rendering/queue dependency defect or deletes a retained GBuffer/lighting/debug route.
 - Old and new state/parameter representations remain, or new global locks/drains remove frame parallelism.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -217,19 +153,15 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/01_Renderer.md. Review Engine/Renderer across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Start with frame graph preparation and recording, pass diagnostics, resource binding and provider startup. Delete redundant host log output, caller-side checks of established invariants and debug data formatting with no consumer. Preserve the graph failure cause, named pass scopes, useful timing and memory evidence, captures and selected signal views. Treat diagnostics visible to a graphics reviewer as valuable only when they have a live Sparkle consumer and a comparable NVIDIA precedent.
+Start with frame graph preparation and recording, pass diagnostics, resource binding and provider startup. Delete redundant host logging and debug formatting with no consumer. Before removing a preparation-side range check, trace the admitted range through scene submission to use. Preserve binding, output and lifetime guarantees at their owners. Preserve the graph failure cause, named pass scopes, useful timing and memory evidence, captures and selected signal views. Treat diagnostics visible to a graphics reviewer as valuable only when they have a live Sparkle consumer and a comparable NVIDIA precedent.
 
 Exercise affected graph creation and real-time execution on each affected backend. Use the existing capture or signal view to check the retained pass identity and diagnostic output.
 
 Acceptance criteria
 - Reference shape. Study Falcor pass profiling in Docs/References.md#tools-and-apis and NVIDIA engineering standards in Docs/References.md#code-style. Keep pass scope and graph failure evidence with their existing owners. Delete only proven nonessential formatting and duplicate checks so a pass reads as record work, with RHI submission and diagnostic mechanics outside it.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers. Review FrameGraph and RenderCoordinator templates for concrete entry points where all callers follow the same path. Preserve typed pass dependencies and parallel recording.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
+- Review FrameGraph and RenderCoordinator templates for concrete entry points where all callers follow the same path. Preserve typed pass dependencies and parallel recording.
 ```
 
 ## Ownership handover

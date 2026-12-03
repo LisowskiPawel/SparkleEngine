@@ -5,13 +5,15 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <string>
 #include <stop_token>
 
 struct enkiTaskScheduler;
+struct LevelDesc;
 
 namespace Assets
 {
+	class SceneLoadRun;
+
 	class SceneLoadExecutor final
 	{
 	public:
@@ -21,12 +23,14 @@ namespace Assets
 		SceneLoadExecutor(const SceneLoadExecutor&) = delete;
 		SceneLoadExecutor& operator=(const SceneLoadExecutor&) = delete;
 
-		void Start(std::uint64_t requestId, std::uint64_t worldGeneration, std::uint64_t documentGeneration, LevelDesc level);
+		void Start(LevelDesc level);
 		void Cancel() noexcept;
 		std::optional<SceneLoadCompletion> ConsumeSettled();
 
 	private:
-		struct ControlState;
-		std::unique_ptr<ControlState> m_control;
+		enkiTaskScheduler* m_io;
+		enkiTaskScheduler* m_cpu;
+		std::stop_token m_parentStop;
+		std::unique_ptr<SceneLoadRun> m_current;
 	};
 }

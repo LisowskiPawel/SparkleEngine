@@ -5,22 +5,19 @@
 #include "Scene/Lighting/SceneLightDesc.h"
 #include "Scene/Materials/MaterialDesc.h"
 #include "Animation/SkeletonResource.h"
-#include "Scene/Materials/MaterialVariant.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneMetadataRecords.h"
 #include "World/SceneMeshInstanceData.h"
 
-#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
 #include <vector>
 
-struct SceneAssetMaterialVariantMapping final
-{
-	SceneMeshAssetIndex meshAssetIndex = kInvalidSceneMeshAssetIndex;
-	SceneMeshKind meshKind = SceneMeshKind::Static;
-	MaterialVariantIndex variantIndex = kInvalidMaterialVariantIndex;
-	MaterialHandle material;
-};
+class Mesh;
 
 struct SceneAssetPayload final
 {
+	std::vector<std::shared_ptr<const Mesh>> meshResources;
 	std::vector<ECS::SceneMeshInstanceData> meshes;
 	std::vector<SceneMeshInstanceGroupData> meshInstanceGroups;
 	std::vector<SceneCameraEntry> cameras;
@@ -28,6 +25,8 @@ struct SceneAssetPayload final
 	std::vector<SkeletonResource> skeletons;
 	std::vector<AnimationClipResource> animations;
 	std::vector<MaterialDesc> materials;
-	std::vector<MaterialVariantDesc> materialVariants;
-	std::vector<SceneAssetMaterialVariantMapping> materialVariantMappings;
+	std::vector<Assets::CookedAssetId> materialSources;
+	std::vector<std::filesystem::path> texturePaths;
+	std::vector<std::string> materialVariantNames;
+	std::vector<Assets::CookedSceneMaterialVariantMappingRecord> materialVariantMappings;
 };

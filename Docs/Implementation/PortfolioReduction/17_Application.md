@@ -69,29 +69,19 @@ Decisions: AP-11.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/17_Application.md: Fix production execution policy and remove diagnostic selectors.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Remove runtime/UI/CLI/CVar selection of CPU render-thread mode and frame lead, then delete unused alternate-mode branches. Preserve separate game/render owners, bounded frame handoff, parallel frame preparation and recording, actual worker execution and orderly shutdown. Pick the already intended threaded production policy; do not force single-thread or one-frame global drains to reduce branches.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study enkiTS C task scheduler API in Docs/References.md#integration-precedents and Epic Render Dependency Graph in Docs/References.md#code-style. Select the single production execution policy in host composition. Leave task ranges and dependency-correct parallel recording to existing native owners. Keep switches and global waits out of the frame workflow.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Trace game/render overlap and independent worker jobs on retained scenes. Repeated startup, switch, resize and shutdown do not leak/stall or race. Frame time, latency and peak memory are recorded against the frozen threaded baseline. Both APIs retain multiple queue/fence behavior.
 
 Failure modes to reject
 - Removing a diagnostic selector also disables the render thread or serializes frame jobs.
 - A fixed lead introduces unbounded queued frames, latency spikes, or shutdown/resize deadlock.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Narrow composition after cross-module removals
@@ -102,29 +92,19 @@ Decisions: AP-01, AP-02, AP-04, AP-05, AP-08, AP-09, AP-10.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/17_Application.md: Narrow composition after cross-module removals.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 After Renderer Reference and Launcher incident cuts, remove unused host forwarding/settings/encoding fields and redundant bootstrap state. Feed Core/ToolSupport roots from explicit product composition. Preserve normal BMP capture, native restart, shader accepted-output reload and adapter preference validation. Native fault collection/marker sidecars stay alive until completion even if UI is gone.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study Epic module organization in Docs/References.md#code-style and Nsight Aftermath sample trackers in Docs/References.md#tools-and-apis. The host reads as compose roots/resources, launch the selected workflow and settle it. Native restart, output reload and crash collection keep their mechanics/lifetime owners after UI and forwarding state are removed.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Editor compile failure leaves accepted shaders usable; ordinary capture/restart/preferences remain correct. Source-only actions are unavailable cleanly in reviewer products. Review the Launcher Stage 2 qualification report for Application output tied to the exact executable and shader build. Leave native qualification open until matching runtime evidence is available.
 
 Failure modes to reject
 - Pruning host glue removes native dump completion, marker storage or accepted shader reload.
 - Persisted adapter state defeats explicit launch selection, or screenshots/restart require retired Reference helpers.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -134,9 +114,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/17_Application.md. Review Engine/Application Editor and Game hosts across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with launch, host composition, settings, shader reload and shutdown. Remove startup chatter, repeated exception/report paths, redundant launch checks and decorative status text. Protect ready signaling, settlement and the native graphics failure and capture contracts. Apply the Renderer and RHI evidence rules to the native crash frontends and published outputs that they rely on.
 
@@ -144,9 +122,6 @@ Exercise the affected host startup, operation or shutdown and its failure path. 
 
 Acceptance criteria
 - Reference shape. Study Epic module organization in Docs/References.md#code-style and Nsight Aftermath sample trackers in Docs/References.md#tools-and-apis. Delete duplicate startup/settings/operation diagnostics from host composition. Keep existing capture and fault output through the native owner, and leave worker settlement and accepted output outside UI/report handlers.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

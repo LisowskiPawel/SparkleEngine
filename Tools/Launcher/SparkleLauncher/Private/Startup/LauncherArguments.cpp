@@ -133,10 +133,7 @@ namespace SparkleLauncher
 
 		guiOptions->option_defaults()->group("Cleanup");
 
-		guiOptions->add_option_function<std::string>(
-		    "--clean-scope",
-		    std::bind_front(ParseCleanScope, std::ref(arguments)),
-		    "Clean scope: cooked, build-tree, artifacts, workspace-state, deps, logs or clean-all.");
+		guiOptions->add_option_function<std::string>("--clean-scope", std::bind_front(ParseCleanScope, std::ref(arguments)), "Clean scope: all, content, native or third-party.");
 
 		guiOptions->add_flag("--confirm-clean", arguments.bCleanConfirmed, "Confirm cleanup of the selected generated output.");
 

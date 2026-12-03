@@ -12,7 +12,7 @@ sparkle_declare_git_dependency(assimp
     ID assimp VERSION "5.4.3 + patch-sha256:${_assimp_patch_hash}" PACKAGE_NAME "Assimp" LICENSE_ID "BSD-3-Clause"
     REQUIRED_PATHS CMakeLists.txt LICENSE include/assimp/Importer.hpp contrib/poly2tri/LICENSE contrib/utf8cpp/doc/LICENSE contrib/openddlparser/LICENSE)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
+if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

@@ -17,8 +17,6 @@ void RenderScenePreparationMerger::PublishSceneOutputs(RenderScenePreparationRun
 {
 	run.PreparedScene.jointMatrices = std::move(run.Deformation.JointMatrices);
 	run.PreparedScene.previousJointMatrices = std::move(run.Deformation.PreviousJointMatrices);
-	run.PreparedScene.morphWeights = std::move(run.Deformation.MorphWeights);
-	run.PreparedScene.previousMorphWeights = std::move(run.Deformation.PreviousMorphWeights);
 }
 
 void RenderScenePreparationMerger::BuildRayTracingPlan(RenderScenePreparationRun& run)

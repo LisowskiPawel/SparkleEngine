@@ -25,43 +25,9 @@ namespace GltfAnimationImporter
 				return ImportedAnimationTargetPath::Rotation;
 			case cgltf_animation_path_type_scale:
 				return ImportedAnimationTargetPath::Scale;
-			case cgltf_animation_path_type_weights:
-				return ImportedAnimationTargetPath::Weights;
 			default:
 				return ImportedAnimationTargetPath::Unknown;
 		}
-	}
-
-	static std::uint32_t ResolveMorphWeightCount(const cgltf_node& targetNode) noexcept
-	{
-		if (targetNode.mesh == nullptr || targetNode.mesh->primitives_count == 0)
-		{
-			return 0;
-		}
-		for (cgltf_size primitiveIndex = 0; primitiveIndex < targetNode.mesh->primitives_count; ++primitiveIndex)
-		{
-			if (targetNode.mesh->primitives[primitiveIndex].targets_count != 4u)
-			{
-				return 0;
-			}
-		}
-		return 4u;
-	}
-
-	static ImportedSkeletonIndex FindSkeletonForSkin(const ImportedScene& importedScene, const cgltf_data& data, const cgltf_skin* skin) noexcept
-	{
-		if (skin == nullptr)
-		{
-			return kInvalidImportedSkeletonIndex;
-		}
-		const cgltf_size sourceSkinIndex = cgltf_skin_index(&data, skin);
-		constexpr auto maximumSkinIndex = (std::numeric_limits<std::uint32_t>::max)();
-		if (sourceSkinIndex >= data.skins_count || sourceSkinIndex > maximumSkinIndex)
-		{
-			return kInvalidImportedSkeletonIndex;
-		}
-
-		return importedScene.FindSkeletonForSourceSkin(static_cast<std::uint32_t>(sourceSkinIndex));
 	}
 
 	static void ImportChannel(
@@ -88,20 +54,14 @@ namespace GltfAnimationImporter
 		}
 		samplerTargetPaths[samplerIndex] = targetPath;
 
-		const std::uint32_t morphWeightCount = targetPath == ImportedAnimationTargetPath::Weights ? ResolveMorphWeightCount(*channel.target_node) : 0u;
-		if (targetPath == ImportedAnimationTargetPath::Weights && morphWeightCount != 4u)
-		{
-			throw Diagnostics::Error(std::format("glTF animation channel {} does not target exactly four morph weights.", channelIndex));
-		}
 		if (clip.samplers[samplerIndex].keyframes.empty())
 		{
-			clip.samplers[samplerIndex] = GltfAnimationSampler::Import(*channel.sampler, targetPath, morphWeightCount, clip.durationSeconds);
+			clip.samplers[samplerIndex] = GltfAnimationSampler::Import(*channel.sampler, targetPath, clip.durationSeconds);
 		}
 
 		const std::uint32_t targetNodeIndex = static_cast<std::uint32_t>(cgltf_node_index(&data, channel.target_node));
-		const auto [jointSkeletonIndex, targetJointIndex] = importedScene.FindSkeletonJointForNode(targetNodeIndex);
-		const ImportedSkeletonIndex targetSkeletonIndex = targetPath == ImportedAnimationTargetPath::Weights ? FindSkeletonForSkin(importedScene, data, channel.target_node->skin) : jointSkeletonIndex;
-		if (targetSkeletonIndex == kInvalidImportedSkeletonIndex || (targetPath != ImportedAnimationTargetPath::Weights && targetJointIndex == (std::numeric_limits<std::uint32_t>::max)()))
+		const auto [targetSkeletonIndex, targetJointIndex] = importedScene.FindSkeletonJointForNode(targetNodeIndex);
+		if (targetSkeletonIndex == kInvalidImportedSkeletonIndex || targetJointIndex == (std::numeric_limits<std::uint32_t>::max)())
 		{
 			throw Diagnostics::Error(std::format("glTF animation channel {} is not owned by an imported skeleton.", channelIndex));
 		}
@@ -133,9 +93,6 @@ void GltfAnimationImporter::ImportAnimations(const cgltf_data& data, ImportedSce
 		return;
 	}
 
-	// Sparkle animation clips are skeleton-owned. Preserve static scene import for
-	// glTF assets that contain only node or morph animation until a node-animation
-	// runtime exists; skeletal assets continue through strict channel validation.
 	if (importedScene.skeletons.empty())
 	{
 		return;

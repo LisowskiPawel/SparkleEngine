@@ -17,7 +17,6 @@ struct RenderGpuMeshHitDataOffsets final
 {
 	std::uint32_t FirstVertex = 0;
 	std::uint32_t FirstIndex = 0;
-	std::uint32_t FirstMorphTargetDelta = 0;
 	std::uint32_t IndexCount = 0;
 };
 
@@ -33,7 +32,6 @@ static RenderGpuMeshHitDataOffsets ResolveMeshOffsets(MeshHitDataOffsets& meshOf
 	const std::span<const RayTracingHitVertex> meshVertices = mesh.GetRayTracingHitVertices();
 	const std::span<const std::uint32_t> meshIndices = mesh.GetRayTracingHitIndices();
 	const std::span<const VertexSkinInfluence> skinInfluences = mesh.GetSkinInfluences();
-	const std::span<const MorphTargetDeltaData> morphTargetDeltas = mesh.GetMorphTargetDeltas();
 	constexpr std::size_t maximumPayloadElementCount = (std::numeric_limits<std::uint32_t>::max)();
 	const bool bHitVerticesReady = mesh.HasRayTracingHitData() && !meshVertices.empty();
 	const bool bTriangleDataReady = bHitVerticesReady && (meshIndices.size() >= 3u);
@@ -44,13 +42,11 @@ static RenderGpuMeshHitDataOffsets ResolveMeshOffsets(MeshHitDataOffsets& meshOf
 
 	const bool bVertexPayloadBounded = bSkinningValid && payloads.Vertices.size() <= maximumPayloadElementCount;
 	const bool bIndexPayloadBounded = bVertexPayloadBounded && (payloads.Indices.size() <= maximumPayloadElementCount);
-	const bool bPayloadsBounded = bIndexPayloadBounded && (payloads.MorphTargetDeltas.size() <= maximumPayloadElementCount);
 
-	const bool bVerticesFit = bPayloadsBounded && meshVertices.size() <= maximumPayloadElementCount - payloads.Vertices.size();
+	const bool bVerticesFit = bIndexPayloadBounded && meshVertices.size() <= maximumPayloadElementCount - payloads.Vertices.size();
 	const bool bIndicesFit = bVerticesFit && meshIndices.size() <= maximumPayloadElementCount - payloads.Indices.size();
-	const bool bMorphTargetsFit = bIndicesFit && morphTargetDeltas.size() <= maximumPayloadElementCount - payloads.MorphTargetDeltas.size();
 
-	if (!bMorphTargetsFit)
+	if (!bIndicesFit)
 	{
 		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work references invalid mesh hit data.");
 	}
@@ -58,7 +54,6 @@ static RenderGpuMeshHitDataOffsets ResolveMeshOffsets(MeshHitDataOffsets& meshOf
 	const RenderGpuMeshHitDataOffsets offsets{
 	    .FirstVertex = static_cast<std::uint32_t>(payloads.Vertices.size()),
 	    .FirstIndex = static_cast<std::uint32_t>(payloads.Indices.size()),
-	    .FirstMorphTargetDelta = static_cast<std::uint32_t>(payloads.MorphTargetDeltas.size()),
 	    .IndexCount = static_cast<std::uint32_t>(meshIndices.size())};
 
 	payloads.Vertices.insert(payloads.Vertices.end(), meshVertices.begin(), meshVertices.end());
@@ -74,7 +69,6 @@ static RenderGpuMeshHitDataOffsets ResolveMeshOffsets(MeshHitDataOffsets& meshOf
 		payloads.SkinInfluences.resize(payloads.Vertices.size());
 	}
 	payloads.Indices.insert(payloads.Indices.end(), meshIndices.begin(), meshIndices.end());
-	payloads.MorphTargetDeltas.insert(payloads.MorphTargetDeltas.end(), morphTargetDeltas.begin(), morphTargetDeltas.end());
 	meshOffsets.emplace(&mesh, offsets);
 	return offsets;
 }
@@ -83,7 +77,6 @@ static void Clear(RenderGpuRayTracingPayloads& payloads) noexcept
 {
 	payloads.Vertices.clear();
 	payloads.SkinInfluences.clear();
-	payloads.MorphTargetDeltas.clear();
 	payloads.Indices.clear();
 	payloads.Instances.clear();
 	payloads.Materials.clear();
@@ -183,8 +176,7 @@ static void AppendInstance(
 	    .FirstIndex = offsets.FirstIndex,
 	    .IndexCount = offsets.IndexCount,
 	    .MaterialSlot = draw.MaterialSlot,
-	    .Flags = RayTracingHitData::InstanceFlagValid | (material.bDoubleSided ? RayTracingHitData::InstanceFlagTwoSided : 0u),
-	    .MorphTargetDeltaOffset = offsets.FirstMorphTargetDelta};
+	    .Flags = RayTracingHitData::InstanceFlagValid | (material.bDoubleSided ? RayTracingHitData::InstanceFlagTwoSided : 0u)};
 }
 
 void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, const GpuMeshCache& meshes, RenderGpuRayTracingPayloads& payloads)

@@ -26,7 +26,6 @@ struct RayTracingHitInstance
 	uint IndexCount;
 	uint MaterialSlot;
 	uint Flags;
-	uint MorphTargetDeltaOffset;
 };
 
 struct RayTracingHitMaterial

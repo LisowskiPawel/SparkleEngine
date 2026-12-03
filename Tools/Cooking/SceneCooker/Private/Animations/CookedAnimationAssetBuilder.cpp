@@ -29,8 +29,6 @@ namespace CookedAnimationAssetBuilder
 				return Assets::CookedAnimationTargetPath::Rotation;
 			case ImportedAnimationTargetPath::Scale:
 				return Assets::CookedAnimationTargetPath::Scale;
-			case ImportedAnimationTargetPath::Weights:
-				return Assets::CookedAnimationTargetPath::Weights;
 			case ImportedAnimationTargetPath::Unknown:
 				break;
 		}
@@ -57,7 +55,7 @@ namespace CookedAnimationAssetBuilder
 		}
 		const Assets::CookedAnimationTargetPath targetPath = ToCookedTargetPath(importedChannel.targetPath);
 		const auto bakedKeys = AnimationPreviewBaker::Bake(sampler, importedChannel.targetPath, importedClip.durationSeconds);
-		const bool bInvalidAnimationJoint = importedChannel.targetPath != ImportedAnimationTargetPath::Weights && importedChannel.targetJointIndex >= skeleton.joints.size();
+		const bool bInvalidAnimationJoint = importedChannel.targetJointIndex >= skeleton.joints.size();
 
 		if (bInvalidAnimationJoint)
 		{

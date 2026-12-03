@@ -12,13 +12,12 @@
 
 class LevelAsset;
 class LevelRegistry;
+class LevelSaveOperation;
 class GameWorld;
 
 namespace Assets
 {
 	class SceneLoadExecutor;
-	struct SceneLoadCompletion;
-	struct SceneLoadPackage;
 }
 struct enkiTaskScheduler;
 
@@ -33,7 +32,7 @@ public:
 	LevelSession(LevelSession&&) = delete;
 	LevelSession& operator=(LevelSession&&) = delete;
 
-	bool HasActiveLevel() const noexcept { return m_activeLevel != nullptr; }
+	bool HasActiveLevel() const noexcept { return m_activeLevel != nullptr && !m_bLevelChangeInProgress; }
 
 	bool IsLevelChangeInProgress() const noexcept { return m_bLevelChangeInProgress; }
 
@@ -58,19 +57,20 @@ private:
 	void InitializeStartupLevel() noexcept;
 	void StartLevelChange(LevelAsset& requestedLevel) noexcept;
 	void CompleteLevelChange() noexcept;
-	LevelAsset& TakeLoadingLevel(std::uint64_t requestId) noexcept;
-	void RejectLevelLoad(LevelAsset& level, std::string diagnostic) noexcept;
-	void ActivateLoadedLevel(LevelAsset& level, Assets::SceneLoadPackage package) noexcept;
+	bool CompleteLevelSave() noexcept;
+	void RejectLevelLoad(std::string diagnostic) noexcept;
+	void PublishLoadedLevel();
 
 	GameWorld& m_gameWorld;
 	std::unique_ptr<LevelRegistry> m_levelRegistry;
 	std::unique_ptr<Assets::SceneLoadExecutor> m_loadExecutor;
+	std::unique_ptr<LevelSaveOperation> m_save;
+	enkiTaskScheduler* m_io;
+	std::stop_token m_stop;
 	LevelChangeEvents m_levelChangeEvents;
 	LevelAsset* m_activeLevel = nullptr;
 	LevelAsset* m_pendingLevelChange = nullptr;
 	LevelAsset* m_loadingLevel = nullptr;
-	std::uint64_t m_latestRequestId = 0;
-	std::uint64_t m_documentGeneration = 1;
 	std::string m_lastLoadDiagnostic;
 	bool m_bLevelChangeInProgress = false;
 };

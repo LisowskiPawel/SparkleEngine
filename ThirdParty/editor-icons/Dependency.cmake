@@ -24,7 +24,7 @@ download_sparkle_editor_asset(
     "Font Awesome Free license"
     "9b914eae88817d63b576eab5aafde7068c7a1abae125d7cdfb034f1da43a9afc"
 )
-if(NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

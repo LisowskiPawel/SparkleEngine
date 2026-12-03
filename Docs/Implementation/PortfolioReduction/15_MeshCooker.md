@@ -20,7 +20,7 @@ Dominant execution owner for: MC-01. Cross-module deletion/refactoring is author
 
 ## Adapt the surviving design
 
-- **Retained mesh product:** after morph and scene-composition retirement, narrow mesh input/output fields, validation, writer arguments and caller adapters to the retained geometry, skeletal weights/joints and tangent frame. Remove only exclusive morph/composition metadata and remapping; regenerate the owned cooked contract with all consumers updated.
+- **Retained mesh product:** after scene-composition retirement, narrow mesh input/output fields, validation, writer arguments and caller adapters to the retained geometry, skeletal weights/joints and tangent frame. Remove only exclusive composition metadata and remapping; regenerate the owned cooked contract with all consumers updated.
 - **Keep a cohesive boundary:** use the existing mesh library for checked geometry writing and reuse shared resources within the prepared level. Avoid alternate mesh records, per-instance copies or a new serializer/geometry framework. Parallel callers must retain stable source bytes and independent outputs.
 
 **Structural acceptance:** verify indexed geometry, animated Knight/Cesium skinning, tangent/material association and repeated authored instances through cooking and both render backends. Show a smaller field/caller contract where changed. Loss of skeletal/previous-frame geometry or apparent savings achieved by moving duplicate records elsewhere fails.
@@ -45,29 +45,19 @@ Decisions: MC-01.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/15_MeshCooker.md: Reconcile retained mesh contract with vertical removals.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Participate in GameFramework morph and SceneCooker single-product/animation stages: remove only exclusive morph/duplicate record fields and adapters when those owners migrate all readers. Keep direct checked writing, required skin/previous-frame inputs and resource sharing. Collapse forwarding copies only where it removes an actual representation; do not merge the selected library for cosmetic file savings.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Participate in the SceneCooker single-product and animation stages. Remove exclusive duplicate record fields and adapters when that owner migrates all readers. Keep direct checked writing, required skin/previous-frame inputs and resource sharing. Collapse forwarding copies only where it removes an actual representation; do not merge the selected library for cosmetic file savings.
 
 Acceptance criteria
-- Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials. Follow explicit primitive topology, attributes and skin records to one checked mesh writer. Delete morph exclusives while keeping separate import conversion and cooked layout mechanics. Avoid merging independent cooker files.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
+- Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials. Follow explicit primitive topology, attributes and skin records to one checked mesh writer. Keep source conversion separate from cooked layout mechanics. Avoid merging independent cooker files.
 - Static and skinned retained meshes preserve indices, tangent frames, joint weights and resource identity. Invalid input leaves accepted products unchanged. Multiple independent meshes still prepare in parallel. No independent net saving is promised; any deleted mesh payload is credited once to its system owner.
 
 Failure modes to reject
-- A morph-only deletion removes skinning weights/tangents or changes the checked runtime mesh layout without all readers.
+- A cleanup removes skinning weights or tangents, or changes the checked runtime mesh layout without updating all readers.
 - A library merge/wrapper move is counted as a reduction, or independent mesh preparation becomes serial.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -77,19 +67,14 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/15_MeshCooker.md. Review Tools/Cooking/MeshCooker across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Start with mesh conversion, checked layout and the writer. Remove operation chatter, repeated validation of already admitted geometry and log/exception translation used only for presentation. Keep index, range and layout checks at their owner, tangent and skinning invariants, and one result when generation or writing fails.
+Start with mesh conversion, checked layout and the writer. Remove operation chatter, repeated validation of already admitted geometry and log/exception translation used only for presentation. Keep index, range and layout checks at their owner, tangent and skinning invariants, and one result when mesh preparation or writing fails.
 
 Cook an affected mesh through the caller and use a local mesh fixture to check rejection of malformed data or data outside the cooked format limits. Check that the retained mesh can still be decoded.
 
 Acceptance criteria
 - Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and NVIDIA engineering standards in Docs/References.md#code-style. Remove redundant geometry logs and rechecks after admission. The writer owns representation bounds and failure, while input conversion and skin/tangent semantics retain their own cohesive operations.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

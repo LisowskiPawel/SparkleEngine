@@ -30,20 +30,6 @@ namespace ECS
 			{
 				TransformEvaluationSystem::Evaluate(*local, *world);
 			}
-		}
-		return true;
-	}
-
-	bool TransformSystemExecution::RunCameraDerivedState(std::uint32_t begin, std::uint32_t end)
-	{
-		for (std::uint32_t index = begin; index < end; ++index)
-		{
-			const EntityId entity = m_dirtyTransforms[index];
-			if (m_registry.Get<Camera>(entity) == nullptr)
-			{
-				continue;
-			}
-			const LocalTransform* local = m_registry.Get<LocalTransform>(entity);
 			CameraDerivedState* derived = m_registry.GetMutable<CameraDerivedState>(entity);
 			if (local != nullptr && derived != nullptr)
 			{

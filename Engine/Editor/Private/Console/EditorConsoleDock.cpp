@@ -4,13 +4,13 @@
 #include "Style/SparkleUiPalette.h"
 #include "Icons/EditorIcon.h"
 #include "Widgets/UiPanelWidgets.h"
+#include "Workspace/EditorWorkspaceLayout.h"
 
 #include <imgui.h>
 
 #include <algorithm>
 
 static constexpr float MinimumDockHeight = 160.0f;
-static constexpr float MinimumViewportHeight = 64.0f;
 
 void EditorConsolePanel::ToggleOpen() noexcept
 {
@@ -26,7 +26,7 @@ void EditorConsolePanel::ToggleOpen() noexcept
 
 float EditorConsolePanel::GetDockHeight(float availableHeight) noexcept
 {
-	const float maxDockHeight = (std::max) (0.0f, availableHeight - MinimumViewportHeight);
+	const float maxDockHeight = (std::max) (0.0f, availableHeight - EditorWorkspaceLayout::MinimumViewportExtent);
 	if (!m_bIsOpen)
 	{
 		return (std::min) (ImGui::GetFrameHeight() + 12.0f, maxDockHeight);
@@ -42,9 +42,8 @@ float EditorConsolePanel::GetDockHeight(float availableHeight) noexcept
 	return m_dockHeight;
 }
 
-void EditorConsolePanel::BuildDockedUI(float left, float bottom, float width, float availableHeight, bool bDisableInteraction)
+void EditorConsolePanel::BuildDockedUI(float left, float bottom, float width, float height, float availableHeight, bool bDisableInteraction)
 {
-	const float height = GetDockHeight(availableHeight);
 	if (width <= 0.0f || height <= 0.0f)
 	{
 		return;
@@ -67,7 +66,7 @@ void EditorConsolePanel::BuildDockedUI(float left, float bottom, float width, fl
 
 bool EditorConsolePanel::BeginDockWindow(float left, float bottom, float width, float availableHeight, float height)
 {
-	const float maxDockHeight = (std::max) (0.0f, availableHeight - MinimumViewportHeight);
+	const float maxDockHeight = (std::max) (0.0f, availableHeight - EditorWorkspaceLayout::MinimumViewportExtent);
 	const float minDockHeight = (std::min) (MinimumDockHeight, maxDockHeight);
 	ImGui::SetNextWindowPos(ImVec2(left, bottom - height), ImGuiCond_Always);
 	ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_Always);

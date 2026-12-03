@@ -4,7 +4,6 @@
 #include "Animation/SkeletonResource.h"
 
 #include <ozz/animation/runtime/local_to_model_job.h>
-#include <ozz/animation/runtime/track_sampling_job.h>
 
 #include <algorithm>
 #include <cmath>
@@ -60,22 +59,4 @@ namespace AnimationPreviewEvaluator
 		return true;
 	}
 
-	bool EvaluateMorph(const AnimationClipResource& clip, std::uint32_t trackIndex, float timeSeconds, std::array<float, 4>& output)
-	{
-		if (!std::isfinite(timeSeconds) || trackIndex >= clip.morphTracks.size())
-		{
-			return false;
-		}
-		ozz::math::Float4 result;
-		ozz::animation::Float4TrackSamplingJob sampling;
-		sampling.track = &clip.morphTracks[trackIndex].track;
-		sampling.ratio = PlaybackRatio(clip, timeSeconds);
-		sampling.result = &result;
-		if (!sampling.Run())
-		{
-			return false;
-		}
-		output = {result.x, result.y, result.z, result.w};
-		return true;
-	}
 }

@@ -34,34 +34,33 @@ set(SPARKLE_LAUNCHER_CORE_FOUNDATION_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherProductPaths.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherProductPaths.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/WorkspaceLocator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencySync.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencySync.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencyState.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/HostGraphicsCapabilities.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/ToolResolver.cpp
 )
 
 set(SPARKLE_LAUNCHER_CORE_BUILD_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/State/BuildFilesFreshness.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/State/BuildFreshnessSignature.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/BuildToolchainDetection.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/QtToolchainDiscovery.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/ShaderCompilerSdkDiscovery.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/VisualStudioToolchainDiscovery.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/VulkanSdkDiscovery.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceExecutor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/CMakeBuildTree.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceFailure.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceOperations.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspacePlanner.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceProcessRequests.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/State/BuildWorkspaceStateFiles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/CMakeGeneratorModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/CMakeWorkflowProcessRequests.cpp
 )
 
 set(SPARKLE_LAUNCHER_CORE_BUILD_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/State/BuildFreshnessSignature.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceProcessRequests.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/CMakeBuildTree.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceFailure.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/State/BuildWorkspaceStateFiles.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/CMakeGeneratorModel.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/CMakeWorkflowProcessRequests.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/QtToolchainDiscovery.h
@@ -117,7 +116,6 @@ set(SPARKLE_LAUNCHER_CORE_MAINTENANCE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceCleanSteps.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceOperations.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceOperationPlanner.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceCleanPreview.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceCleanExecution.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/ActionCleanPaths.cpp
 )

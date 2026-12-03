@@ -5,6 +5,7 @@
 #include "Assets/Cooked/LoadedSceneManifest.h"
 #include "Assets/Loaders/CookedAssetFileSet.h"
 #include "Core/Public/Files/FileSetPublication.h"
+#include "Level/LevelDesc.h"
 
 #include <array>
 #include <atomic>
@@ -12,9 +13,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
-#include <vector>
-
-class Mesh;
 
 namespace Assets
 {
@@ -24,12 +22,15 @@ namespace Assets
 
 		explicit SceneLoadWorkState(const std::filesystem::path& root);
 
-		void PreparePackage(std::uint64_t requestId, std::uint64_t worldGeneration, std::uint64_t documentGeneration, LevelDesc level);
+		void PreparePackage(LevelDesc level);
 		void ReadManifest();
 		void ReadResources(std::size_t batch);
 		void DecodeResources(std::size_t batch);
 		void ReleaseResources(std::size_t batch) noexcept;
-		void AssemblePayload();
+
+		bool HasSceneAsset() const noexcept { return !m_level.sceneAsset.empty(); }
+
+		void PrepareInstallation();
 
 		Files::FileSetReadScope Publication;
 		CookedAssetAllocationBudget AllocationBudget;
@@ -37,8 +38,10 @@ namespace Assets
 		std::atomic<SceneLoadStatus> Status = SceneLoadStatus::Pending;
 
 	private:
+		void SelectActiveCamera();
+
+		LevelDesc m_level;
 		LoadedSceneManifest m_manifest;
 		std::array<CookedAssetFileSet, ResourceBatchCount> m_files;
-		std::vector<std::shared_ptr<const Mesh>> m_meshes;
 	};
 }

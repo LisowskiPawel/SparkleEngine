@@ -35,6 +35,7 @@ struct CookedAnimationAssetBuild final
 struct CookedSceneManifestBuildData final
 {
 	std::uint32_t featureFlags = 0;
+	std::vector<std::uint64_t> sourceInstances;
 	std::vector<Assets::CookedSceneMeshAssetRef> meshAssetReferences;
 	std::vector<Assets::CookedSceneMaterialAssetRef> materialAssetReferences;
 	std::vector<Assets::CookedSceneInstanceRecord> instances;
@@ -43,7 +44,6 @@ struct CookedSceneManifestBuildData final
 	std::vector<Assets::CookedSceneLightRecord> lights;
 	std::vector<Assets::CookedSceneSkeletonRef> skeletonRefs;
 	std::vector<Assets::CookedAnimationReference> animationReferences;
-	std::vector<float> morphWeights;
 	std::vector<Assets::CookedSceneMaterialVariantRecord> materialVariants;
 	std::vector<Assets::CookedSceneMaterialVariantMappingRecord> materialVariantMappings;
 };

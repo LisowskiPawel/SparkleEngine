@@ -11,14 +11,9 @@
 
 namespace SparkleLauncher
 {
-	template <typename Scope> static bool HasScope(const std::vector<Scope>& scopes, Scope scope)
-	{
-		return std::ranges::find(scopes, scope) != scopes.end();
-	}
-
 	static bool IncludesBuildScope(const ActionCleanTargetRequest& request, BuildWorkspaceScope scope)
 	{
-		return request.OperationId == "workspace.build" && HasScope(request.BuildScopes, scope);
+		return request.OperationId == "workspace.build" && std::ranges::find(request.BuildScopes, scope) != request.BuildScopes.end();
 	}
 
 	static void AppendCleanPath(std::vector<MaintenanceCleanPathSpec>& paths, std::string displayName, std::filesystem::path path, std::string detail)
@@ -118,7 +113,7 @@ namespace SparkleLauncher
 			case CookOperationKind::CookWorkspace:
 				for (const auto scope : {CookWorkspaceScope::Shaders, CookWorkspaceScope::Textures, CookWorkspaceScope::SceneAssets})
 				{
-					if (HasScope(request.CookScopes, scope))
+					if (std::ranges::find(request.CookScopes, scope) != request.CookScopes.end())
 					{
 						AppendCookedScopeCleanPaths(content, scope, paths);
 					}

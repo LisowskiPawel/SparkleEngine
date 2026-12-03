@@ -61,9 +61,7 @@ static ResolvedRenderPrimitive ResolvePrimitive(
 	    .WorldInverseTranspose = primitive.Dynamic.WorldInverseTranspose,
 	    .Material = material.gpuHandle,
 	    .InstanceGroupIndex = RenderMeshClassificationConversion::ToRenderMeshInstanceGroupIndex(primitive.Static.InstanceGroupIndex),
-	    .MaterialAlphaMode = material.alphaMode,
-	    .MorphTargetCount = gpuMesh->GetMorphTargetCount(),
-	    .MorphTargetVertexCount = gpuMesh->GetVertexCount()};
+	    .MaterialAlphaMode = material.alphaMode};
 }
 
 static void ResolvePrimitives(const RenderScene& scene, const GpuMeshCache& gpuMeshCache, RenderScenePreparationRun& run)

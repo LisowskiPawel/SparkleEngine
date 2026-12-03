@@ -13,8 +13,10 @@
 #include "Assets/Translators/SceneAssetCameraTranslator.h"
 #include "Assets/Translators/SceneAssetLightTranslator.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Core/Public/Paths/PathUtils.h"
 
 #include <filesystem>
+#include <unordered_set>
 #include <utility>
 
 namespace Assets
@@ -23,7 +25,8 @@ namespace Assets
 	{
 		CookedAssetAllocationBudget& budget = files.GetAllocationBudget();
 		budget.ReserveArray<MaterialDesc>(manifest.materialAssetReferences.size());
-		payload.materials.reserve(payload.materials.size() + manifest.materialAssetReferences.size());
+		payload.materials.reserve(manifest.materialAssetReferences.size());
+		std::unordered_set<std::wstring> textureKeys;
 
 		for (const CookedSceneMaterialAssetRef& materialReference : manifest.materialAssetReferences)
 		{
@@ -32,6 +35,18 @@ namespace Assets
 			const LoadedMaterialAsset materialAsset = MaterialAssetLoader::Decode(bytes, budget);
 			budget.Reserve(bytes.size());
 			MaterialDesc material = CookedMaterialTranslator::Translate(materialAsset);
+			for (const CookedTextureReference& texture : material.textureReferences)
+			{
+				const std::filesystem::path reference(texture.texturePath);
+				auto path = Filesystem::ResolveCookedTexturePath(reference).value_or(reference.lexically_normal());
+				const auto key = Paths::MakePathKey(path);
+				if (textureKeys.emplace(key).second)
+				{
+					budget.Reserve(sizeof(std::filesystem::path) + sizeof(std::wstring), 1);
+					budget.Reserve(path.native().size() + key.size(), sizeof(wchar_t));
+					payload.texturePaths.push_back(std::move(path));
+				}
+			}
 			payload.materials.push_back(std::move(material));
 			files.Release(materialAssetPath);
 		}
@@ -74,7 +89,7 @@ namespace Assets
 	{
 		budget.ReserveArray<SceneCameraEntry>(manifest.cameras.size());
 		budget.Reserve(manifest.cameras.size(), sizeof(CookedSceneCameraRecord));
-		payload.cameras.reserve(manifest.cameras.size());
+		payload.cameras.reserve(payload.cameras.size() + manifest.cameras.size());
 		for (const auto& camera : manifest.cameras)
 		{
 			payload.cameras.push_back(BuildSceneAssetCamera(camera));
@@ -85,20 +100,34 @@ namespace Assets
 	{
 		budget.ReserveArray<SceneLightDesc>(manifest.lights.size());
 		budget.Reserve(manifest.lights.size(), sizeof(CookedSceneLightRecord));
-		payload.lights.reserve(manifest.lights.size());
+		payload.lights.reserve(payload.lights.size() + manifest.lights.size());
 		for (const auto& light : manifest.lights)
 		{
 			payload.lights.push_back(BuildSceneAssetLight(light));
 		}
 	}
 
-	void SceneAssetPayloadDecoder::DecodeMetadata(const LoadedSceneManifest& manifest, CookedAssetFileSet& files, SceneAssetPayload& payload)
+	static void DecodeVariantNames(const LoadedSceneManifest& manifest, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	{
+		budget.ReserveArray<std::string>(manifest.materialVariants.size());
+		payload.materialVariantNames.reserve(manifest.materialVariants.size());
+		for (const auto& variant : manifest.materialVariants)
+		{
+			payload.materialVariantNames.emplace_back(variant.name);
+		}
+	}
+
+	void SceneAssetPayloadDecoder::DecodeMetadata(const LoadedSceneManifest& manifest, CookedAssetFileSet& files, bool bImportLights, SceneAssetPayload& payload)
 	{
 		CookedAssetAllocationBudget& budget = files.GetAllocationBudget();
 		DecodeMaterials(manifest, files, payload);
 		DecodeSkeletons(manifest, files, payload);
 		DecodeAnimations(manifest, files, payload);
 		DecodeCameras(manifest, payload, budget);
-		DecodeLights(manifest, payload, budget);
+		DecodeVariantNames(manifest, payload, budget);
+		if (bImportLights)
+		{
+			DecodeLights(manifest, payload, budget);
+		}
 	}
 }

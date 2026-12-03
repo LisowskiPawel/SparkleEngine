@@ -20,15 +20,12 @@ struct RenderSceneGpuGeometryResources final
 	FrameGraphBufferHandle MeshInstanceSlots = FrameGraphBufferHandle::Invalid();
 	FrameGraphBufferHandle JointMatrices = FrameGraphBufferHandle::Invalid();
 	FrameGraphBufferHandle PreviousJointMatrices = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle MorphWeights = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle PreviousMorphWeights = FrameGraphBufferHandle::Invalid();
 };
 
 struct RenderSceneGpuRayTracingResources final
 {
 	FrameGraphBufferHandle Vertices = FrameGraphBufferHandle::Invalid();
 	FrameGraphBufferHandle SkinInfluences = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle MorphTargetDeltas = FrameGraphBufferHandle::Invalid();
 	FrameGraphBufferHandle Indices = FrameGraphBufferHandle::Invalid();
 	FrameGraphBufferHandle Instances = FrameGraphBufferHandle::Invalid();
 	FrameGraphBufferHandle Materials = FrameGraphBufferHandle::Invalid();

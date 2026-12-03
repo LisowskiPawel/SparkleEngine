@@ -3,10 +3,9 @@ set(_sparkle_pix_version "1.0.240308001")
 set(_sparkle_pix_archive "${FETCHCONTENT_BASE_DIR}/winpixeventruntime.${_sparkle_pix_version}.nupkg")
 set(_sparkle_pix_required_paths Include/WinPixEventRuntime/pix3.h bin/x64/WinPixEventRuntime.lib bin/x64/WinPixEventRuntime.dll license.txt)
 get_filename_component(_cache_directory "${_sparkle_pix_root}" NAME)
-get_filename_component(_archive_name "${_sparkle_pix_archive}" NAME)
 sparkle_record_source_dependency(winpixeventruntime VERSION "${_sparkle_pix_version}"
     PACKAGE_NAME "WinPixEventRuntime" LICENSE_ID "MIT" LOCATION "https://www.nuget.org/packages/WinPixEventRuntime/${_sparkle_pix_version}"
-    CACHE_DIRECTORY "${_cache_directory}" REQUIRED_PATHS ${_sparkle_pix_required_paths} CACHE_FILES "${_archive_name}")
+    CACHE_DIRECTORY "${_cache_directory}" REQUIRED_PATHS ${_sparkle_pix_required_paths})
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
     return()
 endif()
@@ -18,7 +17,7 @@ sparkle_ensure_archive_dependency(
     EXPECTED_HASH "SHA256=726acc93d6968e2146261a1e415521747d50ad69894c2b42b5d0d4c29fd66ec4"
     REQUIRED_PATHS ${_sparkle_pix_required_paths}
 )
-if(NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR CMAKE_SYSTEM_PROCESSOR MATCHES "[Aa][Rr][Mm]" OR CMAKE_GENERATOR_PLATFORM MATCHES "[Aa][Rr][Mm]")

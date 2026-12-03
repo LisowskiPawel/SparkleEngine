@@ -35,12 +35,7 @@ private:
 	    std::string_view primitiveLabel,
 	    ImportedScene& importedScene);
 	static void ValidateDeformation(const ImportedMeshGeometry& geometry, ImportedSkeletonIndex skeletonIndex, std::string_view primitiveLabel, const ImportedScene& scene);
-	static void AppendInstances(
-	    const NodeImportContext& context,
-	    ImportedMeshPrimitiveIndex primitiveIndex,
-	    ImportedMaterialIndex materialIndex,
-	    std::span<const float> morphWeights,
-	    ImportedScene& importedScene);
+	static void AppendInstances(const NodeImportContext& context, ImportedMeshPrimitiveIndex primitiveIndex, ImportedMaterialIndex materialIndex, ImportedScene& importedScene);
 	static ImportedMaterialIndex ResolveMaterialIndex(const cgltf_data& data, const cgltf_primitive& primitive, std::string_view primitiveLabel, const ImportedScene& importedScene);
 	static void ValidateSkinInfluences(const ImportedMeshGeometry& geometry, const ImportedSkeleton& skeleton, std::string_view primitiveLabel);
 	static ImportedMeshPrimitiveIndex FindImportedPrimitiveIndex(const ImportedScene& scene, std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex) noexcept;

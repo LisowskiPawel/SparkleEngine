@@ -3,20 +3,15 @@
 #include "MeshExtractionSystemExecution.h"
 
 #include "World/Extraction/WorldExtractionStorage.h"
-#include "World/Resources/MeshResourceStore.h"
-#include "World/Resources/SkeletonResourceStore.h"
+#include "World/Resources/LevelResources.h"
 #include "World/ECS/EntityRegistry.h"
 
 namespace ECS
 {
-	MeshExtractionSystemExecution::MeshExtractionSystemExecution(
-	    const EntityRegistry& registry,
-	    const MeshResourceStore& meshes,
-	    const SkeletonResourceStore& skeletons,
-	    std::span<WorldExtractionStorage::MeshSlot> slots) :
+	MeshExtractionSystemExecution::MeshExtractionSystemExecution(const EntityRegistry& registry, const LevelResources& resources, std::uint32_t sceneIdentity, std::span<WorldExtractionStorage::MeshSlot> slots) :
 	    m_registry(registry),
-	    m_meshes(meshes),
-	    m_skeletons(skeletons),
+	    m_resources(resources),
+	    m_sceneIdentity(sceneIdentity),
 	    m_slots(slots)
 	{
 	}
@@ -47,17 +42,12 @@ namespace ECS
 			return;
 		}
 		slot.Entity = entity;
-		const std::shared_ptr<const Mesh> resource = m_meshes.ResolveImmutable(mesh.Resource);
-		slot.bIncluded = resource != nullptr;
-		if (!slot.bIncluded)
-		{
-			return;
-		}
-		slot.Mesh = ImmutableRenderMeshHandle(mesh.MeshAssetId, mesh.Resource.Generation, resource);
+		slot.bIncluded = true;
+		slot.Mesh = ImmutableRenderMeshHandle(mesh.MeshAssetId, m_sceneIdentity, m_resources.Meshes[mesh.MeshResourceIndex]);
 		slot.WorldMatrix = world->Matrix;
 		DirectX::XMStoreFloat3x4(&slot.WorldInverseTranspose, DirectX::XMLoadFloat4x4(&world->InverseTranspose));
 		slot.Material = mesh.Material;
-		const SkeletonResource* skeleton = m_skeletons.Find(mesh.SkeletonAssetId);
+		const SkeletonResource* skeleton = m_resources.Skeletons.Find(mesh.SkeletonAssetId);
 		slot.Skeleton = skeleton != nullptr ? RenderSkeletonAssetHandle(mesh.SkeletonAssetId) : RenderSkeletonAssetHandle{};
 		slot.Kind = mesh.Kind;
 		slot.MeshAssetIndex = mesh.MeshAssetIndex;

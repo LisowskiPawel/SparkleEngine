@@ -57,17 +57,14 @@ Reuse the [design and checks record](../../../build/validation/portfolio-rhi-sta
 **Implementation prompt:**
 
 ```text
-Finish Stage 0 of Docs/Implementation/PortfolioReduction/06_RHI.md. Use the existing design record and the shared stage protocol.
+Finish Stage 0 of Docs/Implementation/PortfolioReduction/06_RHI.md. Use the existing design record.
 
-Capture scene-specific standard BLAS and TLAS counts and skinned refit behavior on the current D3D12 and Vulkan paths. Record scene, revision and build identity for the same workload so Stage 1 can compare equivalent results. Keep native marker and failure channels available.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Capture scene-specific standard BLAS and TLAS counts and skinned refit behavior on the current D3D12 and Vulkan paths. Record the scene, source commit and build identity for the same workload so Stage 1 can compare equivalent results. Keep native marker and failure channels available.
 
 Acceptance criteria
 - Reference shape. Study NVRHI Programming Guide in Docs/References.md#tools-and-apis and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. Sketch backend device, queue/command recording and retirement ownership plus SDK linkage. Identify where native failures and captures emerge while keeping setup and execution at separate abstraction levels.
-- Low-complexity acceptance. The proposed call path reads as intent-named steps with explicit inputs and results. Give each function one purpose and group mechanics by capability or lifetime. Reject long mixed-level functions, god files and forwarding-only splits in the proposed design. Plan concrete types and named operations under Docs/CodeStyle.md#templates. Trace existing templates to the callers that still need them and identify ones the change can remove.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 1: Remove PTLAS vertical integration and its settings
@@ -78,29 +75,19 @@ Decisions: RH-03.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/06_RHI.md: Remove PTLAS vertical integration and its settings.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Delete PTLAS contracts, operation layout/packing, D3D12/Vulkan services, renderer partition/strategy/build state, capability/settings/UI controls and shader-side exclusive flags. Make standard AS behavior direct; remove alternate provider selection instead of keeping disabled stubs. Retain BLAS/TLAS builds/refits, barriers, multiqueue scheduling and concurrent native recording.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study DXR specification and Vulkan synchronization alongside NVRHI Programming Guide in Docs/References.md#tools-and-apis. Trace standard BLAS/TLAS build/refit through the existing native backend. Keep the queue/barrier and scratch lifetime owners narrow. The remaining call has neither PTLAS selection nor a replacement provider wrapper.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - No PTLAS admission/settings/commands/build membership remains. Standard static and skinned scenes load/render with both APIs and validation; parallel command contexts remain independent. Delayed GPU completion cannot reuse AS scratch/resources early. No backend-wide serialization or unconditional queue idle is introduced.
 
 Failure modes to reject
 - PTLAS calls/settings/provider selection survive as disabled branches or an old cooked/shader capability.
 - Standard BLAS/TLAS/refit, per-worker command contexts, queue synchronization or scratch retirement is damaged.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Close the native NVAPI dependency chain
@@ -111,29 +98,19 @@ Decisions: TP-05.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/06_RHI.md: Close the native NVAPI dependency chain.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 When the last-consumer trace from stage 1 closes, remove the PTLAS-only native provider, SparkleNVAPI target, SPARKLE_RHI_D3D12_NVAPI_* options, dependency-fact/generated-header/catalog entries and NVAPI recipe/acquisition/cache identity/build inputs/notices that are no longer consumed. ThirdParty owns retained-library patch qualification, not this provider retirement. Keep Streamline/DLSS, Aftermath/DRED and generic NVIDIA debugger launch separate.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. Follow the PTLAS-only dependency from actual link and SDK consumers through acquisition and staging. The backend target declares its remaining SDKs directly and the retained provider/crash composition needs no renamed NVAPI layer.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Clean configure and both API targets do not require removed NVAPI/PTLAS inputs; final runtime dependency inventory excludes the retired provider. Existing source caches are not recursively purged as part of this source cut. Native GPU-crash symbols/markers remain usable with the new binary identity.
 
 Failure modes to reject
 - NVAPI is removed before its actual last consumer, or acquisition/build/notices still expect it.
 - The cut accidentally removes Aftermath, Streamline/DLSS, standard DXR or generic NVIDIA tool launch.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 3: Review the retained thread and queue boundary after cuts
@@ -144,29 +121,19 @@ Decisions: RH-01, RH-02, RH-04, RH-05, RH-06, RH-07, RH-08, RH-09.
 
 ```text
 Implement Stage 3 of Docs/Implementation/PortfolioReduction/06_RHI.md: Review the retained thread and queue boundary after cuts.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Remove only adapters/derived state left without a consumer by the completed cuts. Explain native allocator/list ownership, descriptor lifetime, target mappings and each cross-queue dependency. Keep backend-specific conversions/workarounds with their backend and neutral invariants with RHI contracts. This stage has no authority to replace the owned RHI with a library or remove a native queue.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study NVRHI Programming Guide in Docs/References.md#tools-and-apis. Trace native recording contexts to their owning allocator and then fences and retirement through their queue. Keep backend conversion with its backend and keep neutral orchestrators free of API mechanics.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Exercise parallel recording, more than one queue where the retained frame uses it, resize/reload/shutdown and GPU captures in a local SparkleEngine test build. Review the matching Launcher Stage 2 report for device-loss diagnostics and keep that qualification open when results are missing. Record unexercised hardware/provider modes honestly. Reviewer can follow one resource from allocation through multiple submissions to deferred destruction on either API.
 
 Failure modes to reject
 - A helper consolidation serializes command recording/submission or reuses descriptors/allocators before every queue completes.
 - Markers, target mappings or native diagnostics become unusable although compilation still passes.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -176,9 +143,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/06_RHI.md. Review Engine/RHI and its existing cross-module capture and crash consumers across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with demonstrably duplicate or dead reporting and checks already guaranteed by the actual owner. Match discretionary reviewer evidence to its live consumer and the shared NVIDIA precedents. Protect native device and API failures, validation callbacks, DRED, Aftermath, Vulkan checkpoints, semantic marker lifetime, shader/debug identity, dump completion, captures, timestamps and memory evidence. Remove an unsupported optional channel only after showing that the retained evidence still reaches its consumers.
 
@@ -186,9 +151,7 @@ Use the actual D3D12 and Vulkan paths and existing capture/diagnostic tooling fo
 
 Acceptance criteria
 - Reference shape. Study Nsight Aftermath sample trackers and NVRHI Programming Guide in Docs/References.md#tools-and-apis. Keep native capture, validation callbacks and fence/dump completion with their established owners. Cut only proven duplicate reporting or checks, with each affected capture/failure still usable through its real downstream tool.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers. Review backend helper templates and generic dispatch at the native boundary. Preserve shader parameter layout, distinct handle domains and the existing diagnostic path.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
+- Review backend helper templates and generic dispatch at the native boundary. Preserve shader parameter layout, distinct handle domains and the existing diagnostic path.
 ```
 
 ## Ownership handover

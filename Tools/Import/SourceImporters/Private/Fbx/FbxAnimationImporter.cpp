@@ -162,15 +162,11 @@ public:
 
 void FbxAnimationImporter::ImportAnimations(const aiScene& scene, ImportedScene& importedScene)
 {
-	// A static FBX may contain an exporter-created transform take even though it has
-	// no skeleton. Sparkle cannot play node-only animation, but rejecting that take
-	// would also reject otherwise complete static scene geometry.
-	if (importedScene.skeletons.empty())
+	const bool bHasSkeletons = !importedScene.skeletons.empty();
+	if (bHasSkeletons)
 	{
-		return;
+		importedScene.animations.reserve(scene.mNumAnimations);
 	}
-
-	importedScene.animations.reserve(scene.mNumAnimations);
 	for (unsigned int animationIndex = 0; animationIndex < scene.mNumAnimations; ++animationIndex)
 	{
 		const aiAnimation* sourceAnimation = scene.mAnimations[animationIndex];
@@ -179,11 +175,19 @@ void FbxAnimationImporter::ImportAnimations(const aiScene& scene, ImportedScene&
 			throw Diagnostics::Error(std::format("FBX animation {} has incomplete or unsupported channel data.", animationIndex));
 		}
 
+		if (sourceAnimation->mNumMorphMeshChannels != 0)
+		{
+			throw Diagnostics::Error(std::format("FBX animation {} uses unsupported morph channels.", animationIndex));
+		}
+		if (!bHasSkeletons)
+		{
+			continue;
+		}
+
 		const bool bDurationValid = std::isfinite(sourceAnimation->mDuration) && sourceAnimation->mDuration >= 0.0;
 		const bool bTickRateValid = std::isfinite(sourceAnimation->mTicksPerSecond) && sourceAnimation->mTicksPerSecond > 0.0;
 		const bool bChannelsPresent = sourceAnimation->mNumChannels != 0 && sourceAnimation->mChannels != nullptr;
-		const bool bChannelKindsSupported = sourceAnimation->mNumMeshChannels == 0 && sourceAnimation->mNumMorphMeshChannels == 0;
-		if (!bDurationValid || !bTickRateValid || !bChannelsPresent || !bChannelKindsSupported)
+		if (!bDurationValid || !bTickRateValid || !bChannelsPresent || sourceAnimation->mNumMeshChannels != 0)
 		{
 			throw Diagnostics::Error(std::format("FBX animation {} has incomplete or unsupported channel data.", animationIndex));
 		}

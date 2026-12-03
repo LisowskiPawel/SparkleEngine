@@ -24,8 +24,6 @@ private:
 		PersistentStructuredBuffer MeshInstanceSlots;
 		PersistentStructuredBuffer JointMatrices;
 		PersistentStructuredBuffer PreviousJointMatrices;
-		PersistentStructuredBuffer MorphWeights;
-		PersistentStructuredBuffer PreviousMorphWeights;
 		std::uint64_t MeshInstanceRevision = 0u;
 		std::uint64_t MeshInstanceSlotRevision = 0u;
 	};

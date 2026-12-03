@@ -10,7 +10,7 @@ Use the [shared stage protocol](README.md#stage-protocol) and [frozen design and
 
 Keep a polished scene-inspection and editing frontend with a direct path from immutable observations to game-owned edits and approved persistence.
 
-**Retain:** Outliner, live transforms/visibility/material variants/cameras/lights, render/effect controls, undo/redo and drag coalescing, console execution/history, compile/reload, screenshot/capture launch, preferences, custom title bar and existing generated icons. Maintainer saves persist approved fields; reviewer changes remain in-session.
+**Retain:** Outliner, live transforms/visibility/material variants/cameras/lights, render/effect controls, undo/redo and drag coalescing, console execution and recall, compile/reload, screenshot/capture launch, preferences, custom title bar and existing generated icons. Maintainer saves persist approved fields; reviewer changes remain in-session.
 
 **Target flow:** UI reads immutable world views -> typed edits reach the game-thread owner -> accepted state publishes to Renderer; explicit maintainer save writes the narrow level schema.
 
@@ -18,7 +18,7 @@ Dominant execution owner for: ED-01, ED-02, ED-03, ED-04, ED-05, ED-06, ED-07, E
 
 ## Adapt the surviving design
 
-- **Remaining frontend:** narrow selection/query contracts and frame data to the outliner, selected property controls, rendering options and console execution/history. Keep custom chrome/icons and the accepted controls.
+- **Remaining frontend:** narrow selection/query contracts and frame data to the outliner, selected property controls, rendering options and console execution and recall. Keep custom chrome/icons and the accepted controls.
 - **One edit/save path:** immutable world observations feed the UI; typed edits are applied by the game owner. Maintainer persistence uses source-qualified identities and one narrow level writer. Reviewer edits stay in-session. Keep undo/coalescing and asynchronous preparation without copying the world or creating a second authoring model.
 
 **Structural acceptance:** follow selection -> observation -> edit -> publication -> undo and maintainer save through real callers. Confirm package edits reset, no retired query/update work runs per frame, and added ED-23 code is charged to the footprint. Reject a UI-owned world mirror or a compatibility persistence layer.
@@ -43,8 +43,8 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
-| ED-24; stage 3 | Reviewer-bundle scene writes. Qualify the final relocated reviewer archive against the source-only save gate and inspect the final paired writer for any package authoring route. | ED-22/23 explicit writable-source saves, live edits/undo, per-user settings and reload/reset; do not delete the shared level writer. |
-| ED-23; stage 3 | Do not grow a second save/session/persistence framework while adding the approved overrides: consolidate source-qualified identity, projection and writer callers; remove obsolete save-field mirrors. | This is accepted new implementation work, not a deletion credit. Preserve correct identity, undo, explicit maintainer saves and reviewer in-session edits. |
+| ED-24; stage 3 | Qualify the source-only save gate on the final relocated reviewer archive after BuildPackaging supplies its reviewed input inventory. | Live edits, undo, reload and per-user settings. |
+| ED-23; stage 3 | Finish the frozen source-object and document admission cases at scale. | Approved persistence, correct object binding before publication and undo. |
 
 ## Stage 1: Delete mesh, texture and shader inspection subsystems
 
@@ -52,7 +52,7 @@ Decisions: ED-12, ED-13, ED-14. The [retirement receipt](../../../build/validati
 
 1. Inspect a staged reviewer package for required runtime binaries and the absence of retired inspection files and sidecars. Finish selected-stack qualification with BuildPackaging when that identity is available.
 2. Exercise the remaining view and lifetime cases on D3D12 and Vulkan. Check D3D12 GBuffer Diffuse, atlas growth and stale handles, and resize, minimize, map change and close during delayed viewport readback or texture upload. Show independent worker overlap with the frozen settings. Observe native replay and any required provider cells. Keep the final external consumer of the exported memory snapshot unresolved until its owner supplies evidence.
-3. Load a local test fixture with invalid shader reflection data through the Editor shader reload path. Confirm that reload rejects the candidate and the accepted shader generation remains usable.
+3. Load a local test fixture with invalid shader reflection data through the Editor shader reload path. Confirm that reload rejects the candidate and the accepted shaders remain usable.
 4. Rebuild the frozen pre-cut source for the original visual reference and collect matched candidate images, load/frame percentiles and allocation observations on the frozen map matrix. Apply the [recorded sampling rules and bounds](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#inputs-and-numeric-bounds-fixed-before-a-candidate). Record unsupported cells explicitly and retain their gates. Once the outstanding cells pass, remove this stage and repair the queue links.
 
 **Implementation prompt:**
@@ -60,15 +60,12 @@ Decisions: ED-12, ED-13, ED-14. The [retirement receipt](../../../build/validati
 ```text
 Continue Editor Stage 1 qualification in Docs/Implementation/PortfolioReduction/02_Editor.md. Use the linked receipts and run the remaining relevant checks above on matching current inputs. Reuse the existing build, renderer and shader owners. Record the observed checks.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
-Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply this plan's cleanup rules to the affected Editor code.
 
 Acceptance criteria
 - Reference shape. Study Epic module organization in Docs/References.md#code-style and Slang session and reflection APIs in Docs/References.md#integration-precedents. Trace toolbar/panel actions to narrow Editor commands, compiler/reflection owners and native outputs. The frontend keeps the reload action and its result, with no inspection model or duplicate reflection work.
-- Low-complexity acceptance. Trace the delivered call path through its real consumer. Confirm intent-named orchestration, one responsibility per function and cohesive capability or lifetime files. Flag mixed-level functions or god files in the owning stage and keep independent qualification moving. Apply Docs/CodeStyle.md#templates to any code changes. Review avoidable templates with the owning cleanup stage and continue independent verification.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Remove property search and console completion
@@ -77,73 +74,15 @@ Decisions ED-19 and ED-20. The read-only `SetCVar` case in the [frozen checks](.
 
 ## Stage 3: Bound maintainer persistence and forbid package authoring
 
-Decisions: ED-22, ED-23, ED-24.
+Open decisions ED-22, ED-23 and ED-24. Use the [owner and Editor receipt](../../../build/validation/portfolio-editor-stage3-20261130/REPORT.md) to carry forward the observed cases and footprint.
 
-The writable-source save gate and prepared-scene identity are in use. Finish the durable overrides with [GameFramework Stage 3](05_GameFramework.md#stage-3-simplify-level-description-and-immutable-view-publication). Re-run the [transform, visibility and material-variant example](../../../build/validation/portfolio-editor-stage0-20261128/example.json) through the importer, cook, Editor edit and reload path. [Save gate receipt](../../../build/validation/portfolio-editor-stage3-save-slim-20261128/REPORT.md) | [Prepared-scene Editor receipt](../../../build/validation/portfolio-editor-scene-asset-20261130/REPORT.md)
-
-**Implementation prompt:**
-
-```text
-Implement Stage 3 of Docs/Implementation/PortfolioReduction/02_Editor.md: Bound maintainer persistence and forbid package authoring.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
-
-Required delivery:
-With GameFramework stage 3, retain one explicit save projection and small writer for camera/light/sky plus approved per-object transform/visibility/material overrides. Reuse source-qualified cooked node/object identity; runtime EntityId or pointer values are not persistent keys. Reject/reset overrides when source identity no longer matches. Preserve the existing source-only save gate in the paired writer and validate the relocated reviewer archive. Keep reviewer edits in-session and use one level document and writer.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization in Docs/References.md#code-style. The menu requests a save, GameFramework projects the approved fields, and the level writer performs persistence. Source-qualified keys cross the boundary directly with no UI serializer, second format or broad save file.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
-- An explicit maintainer save/reload restores the selected fields and undo semantics remain correct. Reordered/replaced source identities cannot silently edit another object. Failed save preserves accepted document bytes. A relocated reviewer bundle supports all live edits but writes no scene data; reload restores defaults. Record ED-23 added lines separately: this approved new behavior is not deletion savings.
-
-Failure modes to reject
-- Saved runtime IDs/indices silently target another object after source changes.
-- Reviewer edits modify supplied scene files, or a failed maintainer save corrupts accepted data.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
+1. Finish the remaining checks for mismatched source inputs, invalid object references and the largest valid scene in the [frozen checks](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#stage-3). Use the same writer and [GameFramework Stage 3](05_GameFramework.md#stage-3-simplify-level-description-and-immutable-view-publication).
+2. Observe storage exhaustion during temporary output and confirm the full Editor shutdown bound with a pending save.
+3. Qualify the final relocated ShippingEditor reviewer archive once [BuildPackaging](09_BuildPackaging.md) supplies its reviewed release input inventory and matching products. Repeat the source-only admission, live edits, reset and supplied-file hash checks on that archive.
 
 ## Stage 4: Consolidate retained frontend ownership
 
-Decisions: ED-01, ED-08, ED-10, ED-17, ED-18.
-
-Review `MainMenuBarPanel::BuildLevelStatus` with GF-09. It currently tracks failure focus, lays out the overlay and draws recovery actions. Keep level settlement and failure state in `LevelSession`.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 4 of Docs/Implementation/PortfolioReduction/02_Editor.md: Consolidate retained frontend ownership.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
-
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
-
-Required delivery:
-Collapse forwarding-only controllers and duplicate derived view state exposed by the cuts, using existing Editor composition owners. Keep custom title/hit testing, icon catalog/lifetime and the working console, preferences and undo command set. Coordinate GF-09 loading/empty failure UI without adding a second world-lifecycle owner.
-
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization and NVIDIA engineering standards in Docs/References.md#code-style. Panels compose recognizable actions and render views while existing transaction, preference and console owners perform their mechanics. Remove forwarding controllers without combining unrelated state or workflows in one frontend file.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
-- Native window interaction, DPI, icons, selection/undo and in-process map switching work on both APIs. UI observes snapshots and edits execute on the world owner; no render/global-world lock is introduced. Specialist can trace one edit and one saved property without walking obsolete diagnostic layers.
-
-Failure modes to reject
-- Wrapper cleanup changes the retained title bar/icons/DPI interaction or drops undo coalescing.
-- Map failure exposes a partial world or a new UI/render lock serializes observations and edits.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
-```
+Finish the outstanding window and input cells in the [frozen checks](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#stage-4-and-cross-stage-retained-contract-coverage). The available display ran at 96 DPI. The 150% and 200% title-bar, icon and input checks need a desktop at those scales on both APIs. At 100%, finish D3D12 title-button restore, active input focus-loss and atlas retirement. [Stage 4 qualification](../../../build/validation/portfolio-editor-stage4-20261201/REPORT.md)
 
 ## Cleanup stage
 
@@ -154,9 +93,7 @@ Review `SceneSkyInspector::Build` where sky override, field conversion and trans
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/02_Editor.md. Review Engine/Editor across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with Outliner, Details, console, shader results, preferences and level status. Delete redundant tooltip or hover text, hidden explanatory or debug copy, repeated status and panel-side exception relogging. Remove fields and formatting used only to present deleted copy. Keep discoverable controls, accessible names, actionable failures, save and undo/redo behavior, and meaningful capture controls.
 
@@ -164,9 +101,6 @@ Exercise affected actions from the Editor with keyboard as well as pointer where
 
 Acceptance criteria
 - Reference shape. Study Epic module organization and NVIDIA engineering standards in Docs/References.md#code-style. Trace each removed hover/status field through its panel and action. The existing command/result owner supplies needed feedback and the panel owns concise presentation, with no hidden copy model or giant UI handler.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

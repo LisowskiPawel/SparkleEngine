@@ -6,6 +6,7 @@
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <format>
 #include <sstream>
@@ -15,26 +16,17 @@ namespace LevelParsing
 	static bool TryParseFloatValue(std::string_view value, float& outValue)
 	{
 		const std::string trimmed = Strings::TrimCopy(value);
-		if (trimmed.empty())
+		std::string_view number(trimmed);
+		if (number.starts_with('+'))
 		{
-			return false;
-		}
-
-		try
-		{
-			std::size_t parsedLength = 0;
-			const float parsedValue = std::stof(trimmed, &parsedLength);
-			if (parsedLength != trimmed.size() || !std::isfinite(parsedValue))
+			number.remove_prefix(1);
+			if (number.starts_with('-'))
 			{
 				return false;
 			}
-			outValue = parsedValue;
-			return true;
 		}
-		catch (...)
-		{
-			return false;
-		}
+		const auto parsed = std::from_chars(number.data(), number.data() + number.size(), outValue);
+		return parsed.ec == std::errc{} && parsed.ptr == number.data() + number.size() && std::isfinite(outValue);
 	}
 
 	static bool TryParseFloat3Value(std::string_view value, DirectX::XMFLOAT3& outValue)
@@ -79,6 +71,10 @@ namespace LevelParsing
 		if (sectionName == "Lighting")
 		{
 			return LevelFileSection::Lighting;
+		}
+		if (sectionName == "Objects")
+		{
+			return LevelFileSection::Objects;
 		}
 		throw Diagnostics::Error(std::format("Unsupported level section '{}'.", sectionName));
 	}

@@ -1,13 +1,14 @@
 #pragma once
 
 #include "UI.h"
+#include "Console/ConsoleSession.h"
+#include "Console/EditorConsolePanel.h"
 #include "Scene/EditorSceneSession.h"
+#include "Workspace/MainMenuBarPanel.h"
 
 class EditorIconService;
 class EditorImGuiContext;
 class Timer;
-class MainMenuBarPanel;
-class EditorConsoleSystem;
 class SceneOutlinerPanel;
 class SceneInspectorPanel;
 class ViewportPanel;
@@ -46,34 +47,29 @@ private:
 
 	void Build();
 	void BeginInputRouting(bool bDisableInteraction);
-	float BuildMainMenuBar();
-	void BuildSceneOutliner(bool bDisableInteraction, float mainMenuBarHeight);
+	void ExecuteMenuAction(MainMenuAction action);
 	void BuildCenterWorkspace(bool bDisableInteraction, float mainMenuBarHeight);
-	void BuildViewport(bool bDisableInteraction, float topInset, float bottomInset, float outlinerWidth, float inspectorWidth);
-	void RegisterViewportInputRegion();
-	void BuildSceneInspector(bool bDisableInteraction, float mainMenuBarHeight);
+	void DrawLevelStatus(bool bLoading) noexcept;
 
 	void InitializeImGuiContext();
 	void InitializeRenderingSettings(EditorHostServices& hostServices);
-	void InitializeConsole(CVarControlExecutor&& consoleVariables);
 
 	void InitializeWorkspace(std::function<void()> requestRestart);
-	void InitializeCorePanels(std::function<void()> requestRestart);
 	void InitializeViewport();
 	void InitializeScenePanels();
 	void HandleTransactionShortcuts(bool bDisableInteraction);
-	void ConfigureMainMenuBarWindowActions();
 
 	void SubscribeToWindowEvents();
 
 	std::unique_ptr<EditorImGuiContext> m_imguiContext;
 	CVarControlExecutor m_consoleVariables;
+	ConsoleSession m_console;
+	EditorConsolePanel m_consolePanel;
 	std::unique_ptr<EditorIconService> m_icons;
 	EditorSceneSession m_scene;
 	std::unique_ptr<EngineRenderingSettingsController> m_renderingSettings;
 	std::unique_ptr<EditorViewportSession> m_viewportSession;
-	std::unique_ptr<MainMenuBarPanel> m_mainMenuBar;
-	std::unique_ptr<EditorConsoleSystem> m_editorConsoleSystem;
+	MainMenuBarPanel m_mainMenuBar;
 	std::unique_ptr<SceneOutlinerPanel> m_sceneOutlinerPanel;
 	std::unique_ptr<SceneInspectorPanel> m_sceneInspectorPanel;
 	std::unique_ptr<ViewportToolbar> m_viewportToolbar;
@@ -85,6 +81,5 @@ private:
 	InputSystem& m_inputSystem;
 	std::unique_ptr<ImGuiRenderPacketBuilder> m_renderPacketBuilder;
 	UiRenderPacket m_renderPacket;
-	std::uint64_t m_viewportGeneration = 0;
 	bool m_bShaderReloadRequested = false;
 };

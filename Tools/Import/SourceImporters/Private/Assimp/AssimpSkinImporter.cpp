@@ -307,7 +307,7 @@ namespace FbxSkinTranslation
 
 	static void WriteSkinInfluences(const aiMesh& mesh, ImportedMeshGeometry& geometry, const VertexSkinWeights& vertexWeights)
 	{
-		geometry.deformation.skinInfluences.resize(mesh.mNumVertices);
+		geometry.skinInfluences.resize(mesh.mNumVertices);
 		for (std::size_t vertexIndex = 0; vertexIndex < vertexWeights.size(); ++vertexIndex)
 		{
 			const std::vector<WeightedJoint>& weights = vertexWeights[vertexIndex];
@@ -331,7 +331,7 @@ namespace FbxSkinTranslation
 				throw Diagnostics::Error(std::format("FBX mesh '{}' vertex {} has an invalid total skin weight.", FbxSkinTranslation::MeshName(mesh), vertexIndex));
 			}
 
-			ImportedSkinInfluence& influence = geometry.deformation.skinInfluences[vertexIndex];
+			ImportedSkinInfluence& influence = geometry.skinInfluences[vertexIndex];
 			for (std::size_t influenceIndex = 0; influenceIndex < weights.size(); ++influenceIndex)
 			{
 				influence.jointIndices[influenceIndex] = weights[influenceIndex].first;

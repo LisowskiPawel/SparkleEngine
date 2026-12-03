@@ -67,7 +67,7 @@ namespace SparkleLauncher
 			    .WorkspaceRoot = workspaceRoot,
 			    .ContentId = contentId,
 			    .EditorProfile = editorProfile,
-			    .RequestedCleanScope = arguments.RequestedCleanScope,
+			    .RequestedCleanScopes = {arguments.RequestedCleanScope},
 			    .bDestructiveActionConfirmed = arguments.bCleanConfirmed};
 		}
 		return std::nullopt;

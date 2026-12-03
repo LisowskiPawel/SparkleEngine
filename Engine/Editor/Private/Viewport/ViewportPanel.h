@@ -3,17 +3,26 @@
 #include "Viewport/ViewportOutputAction.h"
 #include "../../../Renderer/Public/Viewport/ViewportContracts.h"
 #include "../../../Renderer/Public/UI/UiTextureHandle.h"
-#include "Input/Dispatch/InputLayer.h"
 
+#include <imgui.h>
 #include <memory>
+#include <optional>
 
 class EditorIconService;
 class ViewportOverlay;
 
+struct ViewportInputBounds final
+{
+	float Left;
+	float Top;
+	float Right;
+	float Bottom;
+};
+
 class ViewportPanel final
 {
 public:
-	ViewportPanel(float leftInsetPixels = 320.0f, float rightInsetPixels = 456.0f) noexcept;
+	ViewportPanel() noexcept;
 	~ViewportPanel() noexcept;
 
 	ViewportPanel(const ViewportPanel&) = delete;
@@ -21,47 +30,30 @@ public:
 	ViewportPanel& operator=(const ViewportPanel&) = delete;
 	ViewportPanel& operator=(ViewportPanel&&) = delete;
 
-	void SetTopInset(float topInsetPixels) noexcept;
-	void SetBottomInset(float bottomInsetPixels) noexcept;
-	void SetSideInsets(float leftInsetPixels, float rightInsetPixels) noexcept;
 	void SetViewMode(RenderViewMode viewMode) noexcept;
 	void SetExposureOverrides(const ViewportExposureOverrides& overrides) noexcept;
 	void SetRenderProducts(const ViewportRenderProducts& renderProducts) noexcept;
 	void SetFinalColorTexture(UiTextureHandle texture) noexcept;
 	const ViewportRenderRequest& GetRenderRequest() const noexcept;
 
+	std::uint64_t GetDisplayedGeneration() const noexcept { return m_renderProducts.GetGeneration(); }
+
 	void RequestOutputAction(ViewportOutputAction action) noexcept;
 
 	ViewportOutputAction ConsumeOutputAction() noexcept;
 
-	InputLayer GetTargetInputLayer() const noexcept;
-
-	bool GetInputBounds(float& left, float& top, float& right, float& bottom) const noexcept;
 	void SetOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept;
-	void BuildUI(EditorIconService& icons, bool bDisableInteraction = false);
+	std::optional<ViewportInputBounds> Draw(const ImVec2& position, const ImVec2& size, EditorIconService& icons, bool bDisableInteraction);
 
 private:
-	void SetRequestedExtent(RenderViewportExtent extent) noexcept;
-	void BeginViewportWindow() const;
-	void BeginViewportSurface();
 	void BuildViewportImage();
 	void UpdateRequestedExtent(float availableWidth, float availableHeight) noexcept;
-	void BuildEmptyState() noexcept;
 	void BuildProgressOverlay() noexcept;
-	void BuildOverlay(EditorIconService& icons, bool bDisableInteraction) noexcept;
+	bool DrawOverlay(EditorIconService& icons, bool bDisableInteraction) noexcept;
 
 	ViewportRenderRequest m_renderRequest = {};
 	ViewportRenderProducts m_renderProducts = {};
-	float m_topInsetPixels = 0.0f;
-	float m_bottomInsetPixels = 0.0f;
-	float m_leftInsetPixels = 320.0f;
-	float m_rightInsetPixels = 456.0f;
 	UiTextureHandle m_finalColorTexture;
-	float m_inputLeft = 0.0f;
-	float m_inputTop = 0.0f;
-	float m_inputRight = 0.0f;
-	float m_inputBottom = 0.0f;
-	bool m_bHasInputBounds = false;
 	ViewportOutputAction m_outputAction = ViewportOutputAction::None;
 	std::unique_ptr<ViewportOverlay> m_overlay;
 };

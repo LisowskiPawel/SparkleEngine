@@ -12,11 +12,6 @@ include(${CMAKE_SOURCE_DIR}/CMake/SparkleProjectProduct.cmake)
 include(${CMAKE_SOURCE_DIR}/CMake/SparkleWorkspaceFeatures.cmake)
 include(${CMAKE_SOURCE_DIR}/CMake/SparkleBuildFoundation.cmake)
 
-if(NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
-    include(${CMAKE_SOURCE_DIR}/CMake/Dependencies/FetchDependencies.cmake)
-    return()
-endif()
-
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Artifacts/BuildOutputs.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Dependencies/FetchDependencies.cmake" NO_POLICY_SCOPE)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Engine/CMake/EngineModule.cmake")

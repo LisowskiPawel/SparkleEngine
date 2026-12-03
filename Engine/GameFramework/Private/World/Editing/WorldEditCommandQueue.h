@@ -17,6 +17,8 @@ class MaterialVariantResourceStore;
 class WorldEditCommandQueue final
 {
 public:
+	bool IsEmpty() const noexcept { return m_pendingEdits.empty(); }
+
 	WorldEditResult Submit(WorldEditCommand command, std::uint64_t expectedGeneration, std::uint64_t currentGeneration, const ECS::GameWorldState& state, const MaterialVariantResourceStore& variants);
 	void Apply(std::uint64_t currentGeneration, ECS::GameWorldState& state, MaterialVariantResourceStore& variants);
 	void Clear() noexcept;

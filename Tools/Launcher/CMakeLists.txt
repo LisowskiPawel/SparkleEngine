@@ -19,7 +19,6 @@ include(${SPARKLE_REPOSITORY_ROOT}/CMake/SparkleHostTool.cmake)
 # Launcher at runtime and are not prerequisites of the Launcher product itself.
 set(SPARKLE_SOURCE_DEPENDENCY_ALLOWLIST
     cli11
-    enkits
     nlohmann_json
     spdlog
     boost-process

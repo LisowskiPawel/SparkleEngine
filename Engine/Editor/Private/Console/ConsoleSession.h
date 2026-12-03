@@ -16,6 +16,10 @@ public:
 	explicit ConsoleSession(ConsoleCommandActions actions);
 	void SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler);
 
+	bool CanCompileShaders() const noexcept { return static_cast<bool>(m_actions.CompileShaders); }
+
+	void CompileShaders(bool bGenerateSymbols);
+
 	ConsoleSession(const ConsoleSession&) = delete;
 	ConsoleSession& operator=(const ConsoleSession&) = delete;
 	ConsoleSession(ConsoleSession&&) = delete;

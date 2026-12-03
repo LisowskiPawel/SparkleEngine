@@ -5,7 +5,7 @@ sparkle_declare_git_dependency(spdlog
     ID spdlog VERSION "1.14.1" PACKAGE_NAME "spdlog" LICENSE_ID "MIT"
     REQUIRED_PATHS CMakeLists.txt include/spdlog/spdlog.h LICENSE include/spdlog/fmt/bundled/core.h include/spdlog/fmt/bundled/fmt.license.rst)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
+if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

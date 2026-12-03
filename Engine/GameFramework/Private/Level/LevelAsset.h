@@ -22,7 +22,10 @@ public:
 
 	bool HasSourceDocument() const noexcept { return !m_sourcePath.empty(); }
 
-	void Save(LevelDesc description);
+	const std::filesystem::path& GetSourcePath() const noexcept { return m_sourcePath; }
+
+
+	void AcceptSavedDocument(LevelDesc description) noexcept;
 
 private:
 	LevelDesc m_levelDesc;

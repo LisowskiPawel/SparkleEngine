@@ -1,7 +1,6 @@
 #pragma once
 
 #include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "GameFramework/Public/Scene/Lighting/SceneLightKind.h"
 #include "GameFramework/Public/Scene/Camera/CameraDesc.h"
 #include "GameFramework/Public/Scene/Materials/MaterialHandle.h"
@@ -9,32 +8,19 @@
 #include "GameFramework/Public/Scene/Meshes/SceneMeshKind.h"
 
 #include <DirectXMath.h>
-#include <compare>
 #include <cstdint>
-#include <limits>
 
 namespace ECS
 {
-	struct MeshResourceHandle final
-	{
-		std::uint32_t Slot = (std::numeric_limits<std::uint32_t>::max)();
-		std::uint32_t Generation = 0;
-
-		constexpr bool IsValid() const noexcept { return Slot != (std::numeric_limits<std::uint32_t>::max)() && Generation != 0; }
-
-		constexpr auto operator<=>(const MeshResourceHandle&) const noexcept = default;
-	};
-
 	struct MeshInstance final
 	{
-		MeshResourceHandle Resource;
+		std::uint32_t MeshResourceIndex = 0;
 		Assets::CookedAssetId MeshAssetId = Assets::InvalidCookedAssetId;
 		Assets::CookedAssetId SkeletonAssetId = Assets::InvalidCookedAssetId;
 		MaterialHandle Material = MaterialHandle::Invalid();
 		SceneMeshKind Kind = SceneMeshKind::Static;
 		SceneMeshAssetIndex MeshAssetIndex = kInvalidSceneMeshAssetIndex;
 		SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
-		std::uint32_t SourceNodeIndex = Assets::kInvalidCookedSceneSourceNodeIndex;
 	};
 
 	struct Visibility final

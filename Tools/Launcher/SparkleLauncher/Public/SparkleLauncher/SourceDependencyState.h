@@ -1,8 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace SparkleLauncher
@@ -12,35 +13,29 @@ namespace SparkleLauncher
 		std::string Id;
 		std::string Label;
 		std::string Version;
-		std::string Purpose;
 		std::string CacheDirectoryName;
 		std::vector<std::string> RequiredRelativePaths;
-		bool bRequired = false;
 		bool bEnabled = false;
+		bool bRequired = false;
 		std::string ExpectedGitRevision;
-		std::vector<std::string> AdditionalCacheFiles;
 	};
 
-	struct SourceDependencyValidation
+	enum class SourceDependencyCacheState : std::uint8_t
 	{
-		std::filesystem::path CachePath;
-		bool bReady = false;
-		std::vector<std::string> MissingRelativePaths;
-		std::string FailureReason;
+		Available,
+		Missing,
+		Incomplete,
+		Unavailable
 	};
 
-	struct SourceDependencyInventoryStatus
+	struct SourceDependencyObservation
 	{
-		std::filesystem::path CacheRoot;
-		int EnabledDependencyCount = 0;
-		int ReadyDependencyCount = 0;
-		bool bAllEnabledDependenciesReady = true;
-		std::vector<std::string> ReadinessMessages;
+		const SourceDependencyEntry& Dependency;
+		SourceDependencyCacheState State;
+		std::string Detail;
 	};
 
 	const std::vector<SourceDependencyEntry>& GetSourceDependencies();
-	const SourceDependencyEntry* FindSourceDependency(std::string_view id);
-	SourceDependencyValidation InspectSourceDependencyAvailability(const SourceDependencyEntry& dependency, const std::filesystem::path& dependencyCacheRoot);
-	std::vector<std::filesystem::path> GetSourceDependencyCachePaths(const SourceDependencyEntry& dependency, const std::filesystem::path& dependencyCacheRoot);
-	SourceDependencyInventoryStatus InspectSourceDependencyCache(const std::filesystem::path& dependencyCacheRoot);
+	std::vector<SourceDependencyObservation> ObserveSourceDependencies(const std::filesystem::path& workspaceRoot);
+	std::optional<std::string> FindUnavailableSourceDependency(const std::filesystem::path& workspaceRoot);
 }

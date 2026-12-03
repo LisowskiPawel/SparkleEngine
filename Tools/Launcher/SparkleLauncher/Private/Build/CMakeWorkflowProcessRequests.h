@@ -10,11 +10,7 @@
 
 namespace SparkleLauncher
 {
-	Process::ChildProcessRequest MakeCMakeConfigureRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const BuildToolchainStatus& toolchain,
-	    std::string_view operationId,
-	    std::string_view sourceDependencyId);
+	Process::ChildProcessRequest MakeCMakeConfigureRequest(const std::filesystem::path& workspaceRoot, const BuildToolchainStatus& toolchain, std::string_view operationId);
 
 	Process::ChildProcessRequest MakeCMakeBuildRequest(
 	    const std::filesystem::path& workspaceRoot,

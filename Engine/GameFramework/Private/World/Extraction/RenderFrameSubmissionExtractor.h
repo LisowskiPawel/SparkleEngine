@@ -8,7 +8,7 @@
 
 #include <cstdint>
 
-class GameWorldResourceStores;
+struct LevelResources;
 class WorldReadView;
 
 namespace ECS
@@ -18,7 +18,7 @@ namespace ECS
 	class RenderFrameSubmissionExtractor final
 	{
 	public:
-		RenderFrameSubmission Extract(GameWorldState& state, GameWorldResourceStores& resources, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId);
+		RenderFrameSubmission Extract(const GameWorldState* state, const LevelResources* resources, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId);
 
 	private:
 		void BeginFrame(RenderFrameSubmission& submission, std::uint64_t sceneGeneration, std::uint64_t frameId);

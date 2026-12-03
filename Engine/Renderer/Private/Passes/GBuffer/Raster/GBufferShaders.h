@@ -8,7 +8,6 @@
 
 #include "ShaderData/MeshInstanceShaderData.h"
 #include "ShaderData/PerObjectConstantBufferData.h"
-#include "ShaderData/MorphTargetShaderData.h"
 
 class GBufferVS final : public GlobalShader<GBufferVS>
 {
@@ -20,11 +19,8 @@ public:
 	SHADER_PARAMETER_BUFFER_SRV(MeshInstanceData, MeshInstances)
 	SHADER_PARAMETER_BUFFER_SRV(uint32_t, MeshInstanceSlots)
 	SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(VertexSkinInfluenceData, SkinInfluences)
-	SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(MorphTargetDeltaData, MorphTargetDeltas)
 	SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, JointMatrices)
 	SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, PreviousJointMatrices)
-	SHADER_PARAMETER_BUFFER_SRV(float, MorphWeights)
-	SHADER_PARAMETER_BUFFER_SRV(float, PreviousMorphWeights)
 	END_SHADER_PARAMETER_STRUCT()
 };
 

@@ -303,7 +303,6 @@ namespace SparkleLauncher
 			m_optionsPageByOperation.insert(scenesOperationId, m_optionsStack->addWidget(scenesPage));
 		}
 		m_sceneCatalog->Refresh();
-		m_workspaceSetup->ResetWidgets();
 
 		EnsureOptionsPage(m_selectedOperationId);
 		if (m_optionsPageByOperation.contains(m_selectedOperationId))
@@ -422,11 +421,19 @@ namespace SparkleLauncher
 
 	void LauncherMainWindow::UpdateWorkflowRunAvailability()
 	{
+		if (m_selectedOperationId == "workspace.sync-code" && m_workspaceSetup->HasPendingDependencySync())
+		{
+			ApplyActionAvailability(*m_runButton, false, "Wait for dependency sync to finish.");
+			return;
+		}
+
 		if (FindBuildWorkspaceOperationDefinition(m_selectedOperationId.toStdString()) != nullptr)
 		{
 			const BuildWorkspaceOperationRequest request = BuildWorkspacePlanRequest(m_workspaceRoot, m_contentModel, m_settings);
 			const BuildWorkspaceOperationPlan plan = PlanLauncherOperation(m_selectedOperationId.toStdString(), request);
-			const QString reason = plan.bCanRun ? "Run " + DisplayNameForOperation(m_selectedOperationId) + ". Existing runs keep going." : FirstBlockingReadinessMessage(plan.ReadinessMessages);
+			const QString reason = plan.Operation.Failure ? QString::fromStdString(plan.Operation.Failure->Summary + " " + plan.Operation.Failure->ExpectedAction)
+			    : plan.bCanRun                            ? QString{}
+			                                              : FirstBlockingReadinessMessage(plan.ReadinessMessages);
 			ApplyActionAvailability(*m_runButton, plan.bCanRun, reason);
 			return;
 		}
@@ -438,16 +445,14 @@ namespace SparkleLauncher
 			const CookOperationPlan plan = PlanLauncherOperation(m_selectedOperationId.toStdString(), cookRequest);
 
 			const QString reason = plan.bCanRun
-			    ? "Run " + DisplayNameForOperation(m_selectedOperationId) + ". Existing runs keep going."
+			    ? QString{}
 			    : (plan.ReadinessMessages.empty() ? QStringLiteral("This cooking workflow is currently blocked.") : QString::fromStdString(plan.ReadinessMessages.back()));
 
 			ApplyActionAvailability(*m_runButton, plan.bCanRun, reason);
 			return;
 		}
 
-		const QString title = DisplayNameForOperation(m_selectedOperationId);
-		const QString actionDescription = "Run " + title + ". Existing runs keep going.";
-		ApplyActionAvailability(*m_runButton, true, actionDescription);
+		ApplyActionAvailability(*m_runButton, true, {});
 	}
 
 	void LauncherMainWindow::SetSelectedOperation(const QString& operationId)

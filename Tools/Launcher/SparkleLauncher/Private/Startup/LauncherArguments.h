@@ -25,7 +25,7 @@ namespace SparkleLauncher
 		RhiGpuCrashMode GpuCrashMode = RhiGpuCrashMode::Off;
 		std::filesystem::path ShaderExportPath;
 		CookMode RequestedCookMode = CookMode::Incremental;
-		CleanScope RequestedCleanScope = CleanScope::CookedOutputs;
+		CleanScope RequestedCleanScope = CleanScope::Content;
 		bool bForceRecookConfirmed = false;
 		bool bCleanConfirmed = false;
 		bool bShowHelp = false;

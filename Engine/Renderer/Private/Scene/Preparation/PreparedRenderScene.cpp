@@ -20,8 +20,6 @@ void PreparedRenderScene::ResetForReuse() noexcept
 	instanceGroups.clear();
 	jointMatrices.clear();
 	previousJointMatrices.clear();
-	morphWeights.clear();
-	previousMorphWeights.clear();
 	rayTracingInstances.clear();
 	materialGeneration.reset();
 	materials = {};

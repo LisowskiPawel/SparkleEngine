@@ -17,7 +17,6 @@ namespace Assets
 		Skeletons = 1u << 2u,
 		Animations = 1u << 3u,
 		SkinnedMeshes = 1u << 4u,
-		MorphTargets = 1u << 5u,
 		MaterialVariants = 1u << 6u,
 		AuthoredMeshInstancing = 1u << 7u,
 	};

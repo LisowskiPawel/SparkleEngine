@@ -35,7 +35,7 @@ void CookedMeshAssetWriter::WriteMeshAsset(const CookedMeshAssetBuild& meshAsset
 {
 	const Assets::CookedMeshAssetHeader header = BuildHeader(meshAsset);
 
-	Files::WriteBinaryFile(outputPath, header, meshAsset.vertices, meshAsset.indices, meshAsset.skinInfluences, meshAsset.morphTargets, meshAsset.morphTargetDeltas);
+	Files::WriteBinaryFile(outputPath, header, meshAsset.vertices, meshAsset.indices, meshAsset.skinInfluences);
 }
 
 Assets::CookedMeshAssetHeader CookedMeshAssetWriter::BuildHeader(const CookedMeshAssetBuild& meshAsset) noexcept
@@ -48,12 +48,6 @@ Assets::CookedMeshAssetHeader CookedMeshAssetWriter::BuildHeader(const CookedMes
 	    .vertexStride = sizeof(Assets::CookedMeshVertex),
 	    .indexStride = sizeof(std::uint32_t),
 	    .skinInfluenceStride = sizeof(Assets::CookedMeshSkinInfluence),
-	    .morphTargetCount = static_cast<std::uint32_t>(meshAsset.morphTargets.size()),
-	    .morphTargetDeltaCount = static_cast<std::uint32_t>(meshAsset.morphTargetDeltas.size()),
-	    .morphTargetRecordStride = sizeof(Assets::CookedMeshMorphTargetRecord),
-	    .morphTargetDeltaStride = sizeof(Assets::CookedMeshMorphTargetDelta),
-	    .flags = (meshAsset.HasSkinInfluences() ? static_cast<std::uint32_t>(Assets::CookedMeshAssetFlag::HasSkinInfluences) : 0u)
-	        | (meshAsset.HasMorphTargets() ? static_cast<std::uint32_t>(Assets::CookedMeshAssetFlag::HasMorphTargets) : 0u),
 	    .assetKind = meshAsset.assetKind};
 }
 

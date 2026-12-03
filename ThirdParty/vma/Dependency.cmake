@@ -7,7 +7,7 @@ sparkle_declare_git_dependency(sparkle_vma
     ID vma VERSION "009ecd192c1289c7529bff248a16cfe896254816 + patch-sha256:${_vma_patch_hash}" PACKAGE_NAME "VulkanMemoryAllocator" LICENSE_ID MIT
     REQUIRED_PATHS include/vk_mem_alloc.h LICENSE.txt)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
+if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

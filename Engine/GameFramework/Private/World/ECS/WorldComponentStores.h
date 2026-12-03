@@ -19,8 +19,7 @@ namespace ECS
 	    ComponentStorage<Camera>,
 	    ComponentStorage<Light>,
 	    ComponentStorage<AnimationState>,
-	    ComponentStorage<MorphState>,
 	    ComponentStorage<SkinningState>,
 	    ComponentStorage<Name>,
-	    ComponentStorage<AuthoredIdentity>>;
+	    ComponentStorage<MeshSourceIdentity>>;
 }

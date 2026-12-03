@@ -19,7 +19,7 @@ namespace Assets
 	    m_cpu(cpu),
 	    m_parentStop(parentStop),
 	    m_work(std::move(work)),
-	    m_items(m_work->Package->Level.sceneAsset.empty() ? 0 : SceneLoadWorkState::ResourceBatchCount)
+	    m_items(m_work->HasSceneAsset() ? SceneLoadWorkState::ResourceBatchCount : 0)
 	{
 		for (std::size_t index = 0; index < m_items.size(); ++index)
 		{
@@ -268,7 +268,7 @@ namespace Assets
 		{
 			try
 			{
-				m_work->AssemblePayload();
+				m_work->PrepareInstallation();
 			}
 			catch (...)
 			{
@@ -387,7 +387,6 @@ namespace Assets
 	SceneLoadCompletion SceneLoadRun::TakeCompletion()
 	{
 		SceneLoadCompletion completion;
-		completion.RequestId = m_work->Package->RequestId;
 		completion.Status = m_work->Status.load(std::memory_order_acquire);
 		if (completion.Status == SceneLoadStatus::Ready)
 		{

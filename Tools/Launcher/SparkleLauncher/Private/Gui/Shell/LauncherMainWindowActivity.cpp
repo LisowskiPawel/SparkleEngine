@@ -4,14 +4,12 @@
 
 #include "Gui/Shell/LauncherActivityPanel.h"
 #include "Gui/App/LauncherSettings.h"
-#include "Gui/Shell/LauncherWorkflowPanel.h"
 
 namespace SparkleLauncher
 {
 	void LauncherMainWindow::DisplayOperationStarted(const QString& runId)
 	{
 		m_activityPanel->DisplayOperationStarted(runId);
-		m_workflowPanel->setEnabled(false);
 	}
 
 	void LauncherMainWindow::AppendOperationOutput(const QString& runId, const QString& outputText)
@@ -32,11 +30,10 @@ namespace SparkleLauncher
 			m_settings.SetShaderExportPath(QString::fromStdWString(result.ShaderExportPath.wstring()));
 		}
 		m_activityPanel->DisplayOperationFinished(runId, result);
-		m_workflowPanel->setEnabled(!m_activityPanel->HasActiveRun());
+		m_workspaceSetup->CompleteDependencySync(runId);
 
 		const bool bSceneStatusHandled = m_sceneCatalog->CompleteOperation(runId, QString::fromStdString(result.Id));
-		const bool bSetupStatusHandled = m_workspaceSetup->CompleteOperation(runId);
-		if (bSceneStatusHandled || bSetupStatusHandled)
+		if (bSceneStatusHandled)
 		{
 			UpdateRunAvailability();
 		}

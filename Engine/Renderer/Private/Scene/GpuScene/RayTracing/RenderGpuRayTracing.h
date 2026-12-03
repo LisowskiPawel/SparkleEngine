@@ -30,7 +30,6 @@ private:
 	{
 		PersistentStructuredBuffer Vertices;
 		PersistentStructuredBuffer SkinInfluences;
-		PersistentStructuredBuffer MorphTargetDeltas;
 		PersistentStructuredBuffer Indices;
 	};
 

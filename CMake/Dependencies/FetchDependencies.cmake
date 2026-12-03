@@ -27,11 +27,11 @@ set(_sparkle_source_dependencies
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
     # Read the same recipe declarations, without selecting or acquiring their sources.
-elseif(NOT SPARKLE_SYNC_SOURCE_DEPENDENCY STREQUAL "")
-    if(NOT SPARKLE_SYNC_SOURCE_DEPENDENCY IN_LIST _sparkle_source_dependencies)
-        message(FATAL_ERROR "Unknown source dependency '${SPARKLE_SYNC_SOURCE_DEPENDENCY}'.")
+elseif(SPARKLE_SOURCE_DEPENDENCY_WORKER)
+    if(NOT SPARKLE_SOURCE_DEPENDENCY_WORKER IN_LIST _sparkle_source_dependencies)
+        message(FATAL_ERROR "Unknown source dependency '${SPARKLE_SOURCE_DEPENDENCY_WORKER}'.")
     endif()
-    set(_sparkle_source_dependencies "${SPARKLE_SYNC_SOURCE_DEPENDENCY}")
+    set(_sparkle_source_dependencies "${SPARKLE_SOURCE_DEPENDENCY_WORKER}")
 else()
     # Graphics owners compose these recipes only when their backend is selected.
     list(REMOVE_ITEM _sparkle_source_dependencies vma d3d12ma)

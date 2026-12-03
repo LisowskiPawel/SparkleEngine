@@ -1,7 +1,5 @@
 #include "Gui/Models/LauncherCleanUiModel.h"
 
-#include "Core/Public/Paths/ProductUserStatePaths.h"
-#include "ToolOutputPaths.h"
 #include "SparkleLauncher/MaintenanceOperations.h"
 
 #include <QtCore/QRegularExpression>
@@ -13,63 +11,6 @@
 
 namespace SparkleLauncher
 {
-	std::filesystem::path ResolveCleanScopePreviewPath(const std::filesystem::path& workspaceRoot, const QString& projectId, const QString& scope)
-	{
-		const SparkleTools::ToolOutputPaths outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
-		CleanScope cleanScope = CleanScope::CookedOutputs;
-		if (!TryParseCleanScope(scope.toStdString(), cleanScope))
-		{
-			return workspaceRoot;
-		}
-
-		switch (cleanScope)
-		{
-			case CleanScope::CookedOutputs:
-				return outputs.CookedProjectDirectory(projectId.toStdString());
-			case CleanScope::BuildTree:
-				return outputs.BuildRoot;
-			case CleanScope::ArtifactOutputs:
-				return outputs.ArtifactRoot;
-			case CleanScope::WorkspaceState:
-			case CleanScope::PristineGeneratedWorkspace:
-				return workspaceRoot;
-			case CleanScope::ThirdPartyDependencyCache:
-				return outputs.DependencyCacheRoot;
-			case CleanScope::Logs:
-				return Filesystem::ResolveDevelopmentProductUserStatePaths(workspaceRoot, projectId.toStdString()).LogsRoot;
-		}
-		return workspaceRoot;
-	}
-
-	QString CleanScopeDisplayName(const QString& scopeValue)
-	{
-		CleanScope scope = CleanScope::CookedOutputs;
-		if (!TryParseCleanScope(scopeValue.toStdString(), scope))
-		{
-			return scopeValue;
-		}
-
-		switch (scope)
-		{
-			case CleanScope::CookedOutputs:
-				return "Cooked Content";
-			case CleanScope::BuildTree:
-				return "Build Outputs";
-			case CleanScope::ArtifactOutputs:
-				return "Generated Artifacts";
-			case CleanScope::WorkspaceState:
-				return "IDE And Workspace State";
-			case CleanScope::ThirdPartyDependencyCache:
-				return "Source Dependency Cache";
-			case CleanScope::Logs:
-				return "Log Files";
-			case CleanScope::PristineGeneratedWorkspace:
-				return "Clean All";
-		}
-
-		return scopeValue;
-	}
-
 	std::optional<std::vector<CleanScope>> ParseCleanScopeSelection(const QString& scopeSelection)
 	{
 		const QStringList selectedScopes = scopeSelection.split(QRegularExpression("[,;\\n]"), Qt::SkipEmptyParts);
@@ -81,7 +22,7 @@ namespace SparkleLauncher
 		std::vector<CleanScope> scopes;
 		for (const QString& selectedScope : selectedScopes)
 		{
-			CleanScope scope = CleanScope::CookedOutputs;
+			CleanScope scope = CleanScope::Content;
 			if (!TryParseCleanScope(selectedScope.trimmed().toStdString(), scope))
 			{
 				return std::nullopt;

@@ -21,11 +21,6 @@ SceneOutlinerPanel::SceneOutlinerPanel(EditorSceneSession& scene, float widthPix
 {
 }
 
-void SceneOutlinerPanel::SetTopInset(float topInsetPixels) noexcept
-{
-	m_topInsetPixels = topInsetPixels;
-}
-
 void SceneOutlinerPanel::BuildToolbar() noexcept
 {
 	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 3.0f));
@@ -186,16 +181,16 @@ void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry
 	ImGui::PopID();
 }
 
-void SceneOutlinerPanel::BeginWindow() noexcept
+void SceneOutlinerPanel::BeginWindow(float topInsetPixels) noexcept
 {
 	ImGuiIO& io = ImGui::GetIO();
 
 	constexpr float kMinWidth = 220.0f;
 	const float kMaxWidth = (std::max) (kMinWidth + 1.0f, io.DisplaySize.x * 0.5f);
 	m_widthPixels = std::clamp(m_widthPixels, kMinWidth, kMaxWidth);
-	const float panelHeight = (std::max) (1.0f, io.DisplaySize.y - m_topInsetPixels);
+	const float panelHeight = (std::max) (1.0f, io.DisplaySize.y - topInsetPixels);
 
-	ImGui::SetNextWindowPos(ImVec2(0.0f, m_topInsetPixels), ImGuiCond_Always);
+	ImGui::SetNextWindowPos(ImVec2(0.0f, topInsetPixels), ImGuiCond_Always);
 	ImGui::SetNextWindowSize(ImVec2(m_widthPixels, panelHeight), ImGuiCond_Once);
 	ImGui::SetNextWindowSizeConstraints(ImVec2(kMinWidth, panelHeight), ImVec2(kMaxWidth, panelHeight));
 
@@ -230,9 +225,9 @@ void SceneOutlinerPanel::BuildSceneTable() noexcept
 	ImGui::PopStyleVar();
 }
 
-void SceneOutlinerPanel::BuildUI(bool bDisableInteraction)
+void SceneOutlinerPanel::BuildUI(float topInsetPixels, bool bDisableInteraction)
 {
-	BeginWindow();
+	BeginWindow(topInsetPixels);
 	EditorWidgets::DrawPanelHeader("Scene", "Outliner");
 
 	if (!m_scene.GetModel().HasWorld())

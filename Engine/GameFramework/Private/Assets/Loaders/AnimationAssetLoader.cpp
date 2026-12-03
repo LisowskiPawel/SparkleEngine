@@ -13,9 +13,7 @@
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <ozz/animation/offline/raw_animation.h>
-#include <ozz/animation/offline/raw_track.h>
 #include <ozz/animation/offline/animation_builder.h>
-#include <ozz/animation/offline/track_builder.h>
 #include <ozz/animation/runtime/skeleton_utils.h>
 
 #include <span>
@@ -30,7 +28,6 @@
 
 #include <array>
 #include <algorithm>
-#include <unordered_set>
 #include <utility>
 
 namespace Assets
@@ -49,7 +46,6 @@ namespace Assets
 			case Assets::CookedAnimationTargetPath::Translation:
 			case Assets::CookedAnimationTargetPath::Rotation:
 			case Assets::CookedAnimationTargetPath::Scale:
-			case Assets::CookedAnimationTargetPath::Weights:
 				return true;
 			case Assets::CookedAnimationTargetPath::Unknown:
 			default:
@@ -143,8 +139,7 @@ namespace Assets
 			{
 				throw Diagnostics::Error(std::format("Cooked animation channel {} keyframe {} is invalid", channelIndex, offset));
 			}
-			// Match the pinned skeletal builder's multiplication and user-track division.
-			const float ratio = channel.targetPath == CookedAnimationTargetPath::Weights ? key.timeSeconds / duration : key.timeSeconds * inverseDuration;
+			const float ratio = key.timeSeconds * inverseDuration;
 			const bool bCollapsedStart = key.timeSeconds > 0.0f && ratio <= 0.0f;
 			const bool bCollapsedEnd = key.timeSeconds < duration && ratio >= 1.0f;
 			const bool bCollapsedBoundary = bCollapsedStart || bCollapsedEnd;
@@ -153,10 +148,9 @@ namespace Assets
 				throw Diagnostics::Error("Cooked animation keys collapse during preview time normalization; shorten or rebake the clip");
 			}
 			previousRatio = ratio;
-			const bool bSkeletal = channel.targetPath != CookedAnimationTargetPath::Weights;
 			const bool bOutsideRange = std::abs(key.value.x) > 65504.0f || std::abs(key.value.y) > 65504.0f;
 			const bool bOutsideZ = std::abs(key.value.z) > 65504.0f;
-			if (bSkeletal && (bOutsideRange || bOutsideZ))
+			if (bOutsideRange || bOutsideZ)
 			{
 				throw Diagnostics::Error("Cooked skeletal key exceeds the supported numeric range");
 			}
@@ -191,56 +185,15 @@ namespace Assets
 		}
 	}
 
-	template <typename TKeys, typename TConvert> static void CopyJointKeys(std::span<const CookedAnimationKeyframeRecord> keys, TKeys& output, TConvert convert)
-	{
-		output.resize(keys.size());
-		for (std::size_t index = 0; index < keys.size(); ++index)
-		{
-			const auto& key = keys[index];
-			const auto value = convert(key.value);
-			output[index] = {key.timeSeconds, value};
-		}
-	}
-
-	static AnimationMorphTrack BuildMorphTrack(const AnimationRecords& asset, const CookedAnimationChannelRecord& channel)
-	{
-		ozz::animation::offline::RawFloat4Track raw;
-		raw.keyframes.reserve(channel.keyframeCount);
-		for (std::uint32_t offset = 0; offset < channel.keyframeCount; ++offset)
-		{
-			const auto& key = asset.keyframes[channel.firstKeyframe + offset];
-			const float ratio = asset.header.durationSeconds > 0.0f ? key.timeSeconds / asset.header.durationSeconds : 0.0f;
-			const ozz::math::Float4 value{key.value.x, key.value.y, key.value.z, key.value.w};
-			raw.keyframes.push_back({ozz::animation::offline::RawTrackInterpolation::kLinear, ratio, value});
-		}
-		ozz::animation::offline::TrackBuilder builder;
-		auto track = builder(raw);
-		if (!track)
-		{
-			throw Diagnostics::Error("Could not construct an animation-preview morph track");
-		}
-		return {channel.targetNodeIndex, std::move(*track)};
-	}
-
-	static void ValidateTargets(const AnimationRecords& asset, const SkeletonResource& skeleton, CookedAssetAllocationBudget& budget)
+	static void ValidateTargets(const AnimationRecords& asset, const SkeletonResource& skeleton)
 	{
 		if (asset.header.targetSkeletonAssetId != skeleton.assetId)
 		{
 			throw Diagnostics::Error("Animation preview target identity does not match the loaded skeleton");
 		}
 		std::array<std::array<bool, 3>, kMaxAnimationEvaluationJoints> bound{};
-		budget.Reserve(asset.channels.size(), 64);
-		std::unordered_set<std::uint32_t> morphNodes;
 		for (const auto& channel : asset.channels)
 		{
-			if (channel.targetPath == CookedAnimationTargetPath::Weights)
-			{
-				if (!morphNodes.insert(channel.targetNodeIndex).second)
-				{
-					throw Diagnostics::Error("Animation preview repeats a morph-node binding");
-				}
-				continue;
-			}
 			if (channel.targetJointIndex >= skeleton.joints.size())
 			{
 				throw Diagnostics::Error("Animation preview refers to an invalid skin joint");
@@ -255,56 +208,47 @@ namespace Assets
 		}
 	}
 
-	static AnimationClipResource BuildAnimation(const AnimationRecords& asset, CookedAssetId animationAssetId, const SkeletonResource& skeleton, CookedAssetAllocationBudget& budget)
+	static void ApplyJointChannel(ozz::animation::offline::RawAnimation::JointTrack& track, CookedAnimationTargetPath path, std::span<const CookedAnimationKeyframeRecord> keys)
 	{
-		ValidateTargets(asset, skeleton, budget);
-		ReserveOzzConstruction(budget, skeleton.evaluation.num_joints(), asset.keyframes.size());
-		const auto morphCount = std::count_if(asset.channels.begin(), asset.channels.end(), [](const auto& channel) { return channel.targetPath == CookedAnimationTargetPath::Weights; });
-		budget.ReserveArray<AnimationMorphTrack>(morphCount);
+		switch (path)
+		{
+			case CookedAnimationTargetPath::Translation:
+				track.translations.reserve(keys.size());
+				for (const CookedAnimationKeyframeRecord& key : keys)
+				{
+					track.translations.push_back({key.timeSeconds, {key.value.x, key.value.y, key.value.z}});
+				}
+				break;
+			case CookedAnimationTargetPath::Rotation:
+				track.rotations.reserve(keys.size());
+				for (const CookedAnimationKeyframeRecord& key : keys)
+				{
+					track.rotations.push_back({key.timeSeconds, {key.value.x, key.value.y, key.value.z, key.value.w}});
+				}
+				break;
+			case CookedAnimationTargetPath::Scale:
+				track.scales.reserve(keys.size());
+				for (const CookedAnimationKeyframeRecord& key : keys)
+				{
+					track.scales.push_back({key.timeSeconds, {key.value.x, key.value.y, key.value.z}});
+				}
+				break;
+			case CookedAnimationTargetPath::Unknown:
+				break;
+		}
+	}
+
+	static ozz::animation::offline::RawAnimation AssembleJointTracks(const AnimationRecords& asset, const SkeletonResource& skeleton)
+	{
 		ozz::animation::offline::RawAnimation raw;
 		raw.name = asset.header.name;
 		raw.duration = asset.header.durationSeconds > 0.0f ? asset.header.durationSeconds : 1.0f;
 		raw.tracks.resize(skeleton.evaluation.num_joints());
-		const auto vectorValue = [](const DirectX::XMFLOAT4& value)
+		for (const CookedAnimationChannelRecord& channel : asset.channels)
 		{
-			return ozz::math::Float3{value.x, value.y, value.z};
-		};
-		const auto rotationValue = [](const DirectX::XMFLOAT4& value)
-		{
-			return ozz::math::Quaternion{value.x, value.y, value.z, value.w};
-		};
-
-		AnimationClipResource clip;
-		clip.animationAssetId = animationAssetId;
-		clip.targetSkeletonAssetId = asset.header.targetSkeletonAssetId;
-		clip.sourceAnimationIndex = asset.header.sourceAnimationIndex;
-		clip.durationSeconds = asset.header.durationSeconds;
-		clip.morphTracks.reserve(morphCount);
-		for (const auto& channel : asset.channels)
-		{
-			if (channel.targetPath == CookedAnimationTargetPath::Weights)
-			{
-				ReserveOzzConstruction(budget, 0, channel.keyframeCount);
-				clip.morphTracks.push_back(BuildMorphTrack(asset, channel));
-				continue;
-			}
 			const auto evaluationIndex = skeleton.joints[channel.targetJointIndex].evaluationJointIndex;
-			auto& track = raw.tracks[evaluationIndex];
 			const auto keys = std::span(asset.keyframes).subspan(channel.firstKeyframe, channel.keyframeCount);
-			switch (channel.targetPath)
-			{
-				case CookedAnimationTargetPath::Translation:
-					CopyJointKeys(keys, track.translations, vectorValue);
-					break;
-				case CookedAnimationTargetPath::Rotation:
-					CopyJointKeys(keys, track.rotations, rotationValue);
-					break;
-				case CookedAnimationTargetPath::Scale:
-					CopyJointKeys(keys, track.scales, vectorValue);
-					break;
-				default:
-					throw Diagnostics::Error("Invalid animation preview component");
-			}
+			ApplyJointChannel(raw.tracks[evaluationIndex], channel.targetPath, keys);
 		}
 		for (int joint = 0; joint < skeleton.evaluation.num_joints(); ++joint)
 		{
@@ -323,15 +267,26 @@ namespace Assets
 				track.scales.push_back({0.0f, rest.scale});
 			}
 		}
+		return raw;
+	}
+
+	static AnimationClipResource BuildAnimation(const AnimationRecords& asset, CookedAssetId animationAssetId, const SkeletonResource& skeleton, CookedAssetAllocationBudget& budget)
+	{
+		ValidateTargets(asset, skeleton);
+		ReserveOzzConstruction(budget, skeleton.evaluation.num_joints(), asset.keyframes.size());
+		const auto tracks = AssembleJointTracks(asset, skeleton);
 		ozz::animation::offline::AnimationBuilder builder;
 		builder.iframe_interval = 0.0f;
-		auto animation = builder(raw);
+		auto animation = builder(tracks);
 		if (!animation)
 		{
 			throw Diagnostics::Error("Could not construct the animation preview");
 		}
-		clip.animation = std::move(*animation);
-		return clip;
+		return AnimationClipResource{
+		    .animationAssetId = animationAssetId,
+		    .targetSkeletonAssetId = asset.header.targetSkeletonAssetId,
+		    .durationSeconds = asset.header.durationSeconds,
+		    .animation = std::move(*animation)};
 	}
 
 	AnimationClipResource AnimationAssetLoader::Load(

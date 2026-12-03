@@ -14,7 +14,7 @@ Remove a general project/content browser model while retaining one shared tool s
 
 **Retain:** Shared startup/errors/progress and source/output format contracts, retained scene identities and required source/download/error explanations. Keep parallel tool work and actual artifact observation.
 
-**Target flow:** Showcase explicit catalog and product roots -> retained source/pack dependency facts -> Launcher/cook consumers. Runtime readiness reads prepared outputs, not acquisition history.
+**Target flow:** Showcase explicit catalog and product roots -> retained source/pack dependency facts -> Launcher/cook consumers. Runtime readiness reads prepared outputs directly.
 
 Dominant execution owner for: TS-01, TS-02, TS-03, TS-04. Cross-module deletion/refactoring is authorized for this owner's complete system; keep touched module dependency/lifetime rules.
 
@@ -23,7 +23,7 @@ Dominant execution owner for: TS-01, TS-02, TS-03, TS-04. Cross-module deletion/
 - **One Showcase catalog:** remove general project enumeration and family/group/admission presentation layers from catalog schemas, loaders, Launcher models and cook requests. Represent the retained scenes and real constituent source/pack dependencies directly. Fixed user-project scope does not erase internal Engine/shared-shader roots or Knight's multiple preparation inputs.
 - **Neutral tool contracts:** keep one explicit startup/path/error/progress boundary used by actual tools. Remove project-policy mirrors and forwarding-only adapters; leave process supervision and domain publication with their owners. Read runtime readiness from actual prepared outputs, independently of source acquisition state.
 
-**Structural acceptance:** trace scene selection to acquisition/preparation and reviewer launch, including missing Knight inputs and absent development SDKs. Show a flatter catalog/API with retained actionable failures. A renamed general project registry, acquisition history used as runtime readiness or new universal tool service fails.
+**Structural acceptance:** trace scene selection to acquisition/preparation and reviewer launch, including missing Knight inputs and absent development SDKs. Show a flatter catalog/API with retained actionable failures. Reject a general project registry, readiness inferred from past acquisition results, or a new universal tool service.
 
 **References used in the stages.** [Code organization examples](../../References.md#code-style), [Integration precedents](../../References.md#integration-precedents). Each prompt identifies the counterpart and the local source shape to accept.
 
@@ -59,29 +59,19 @@ Decisions: TS-02.
 
 ```text
 Implement Stage 1 of Docs/Implementation/PortfolioReduction/10_ToolSupport.md: Retire general multi-project discovery as one cross-module system.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Fix user-product selection to Showcase across ToolSupport, Core/product composition, Launcher, cookers, CMake and packaging. Remove project enumeration/selection/fallback state and duplicate discovery. Keep internal Engine/shared shader domains, standalone Launcher and required source/cooked root distinction; they are not extra user projects.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study Epic module organization in Docs/References.md#code-style and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. Host composition selects Showcase once and passes concrete paths to shared tools. Eliminate independent discovery and mirrors in callers while preserving internal shader domains and package-relative roots.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - Source and relocated reviewer products identify Showcase without scanning for another project. Explicit path overrides work; a missing developer source catalog does not block a prepared runtime. No hidden ALL/project selector remains in retained entry points; roots have one authority with Core stage 2.
 
 Failure modes to reject
 - Showcase-only policy leaves project/ALL selectors or duplicate root discovery alive elsewhere.
 - Internal Engine/shared-shader/standalone Launcher boundaries are mistaken for extra projects and deleted.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Stage 2: Flatten presentation and delete unused admission branches
@@ -92,29 +82,19 @@ Decisions: TS-03, TS-04.
 
 ```text
 Implement Stage 2 of Docs/Implementation/PortfolioReduction/10_ToolSupport.md: Flatten presentation and delete unused admission branches.
-Use the Stage protocol in Docs/Implementation/PortfolioReduction/README.md. Read this module plan and its relevant guides and receipts, refresh actual callers and preserve concurrent work.
 
-Work in the local SparkleEngine checkout. Use existing project checks for the assigned work and matching reports for separate qualification. Record any unmet prerequisite and continue independent work in scope.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
 Use explicit retained scene entries, removing unneeded family/add-on variant presentation fields and their UI/parser branches. Preserve actual Knight/base/Curtains preparation dependencies until its fixed recipe owns them, plus source availability/manual-download errors and integrity checks needed by retained packs. Delete policy only after its last consumer vanishes; removed catalog data alone is not proof of dead code.
 
-Implementation rules
-- Follow the surviving-design and retirement closure in this plan through real producers, consumers, build and active outputs. Preserve retained behavior, concurrency, lifetimes and external ABI. Retire replaced internal paths with their consumers.
-- Apply this plan's cleanup stage to the affected code. Remove noncritical logs, diagnostics, throws, catches, error handling, checks, asserts and UI copy. Keep critical behavior at its owner and add no clutter. Follow the shared NVIDIA-backed protection rules. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
-
 Acceptance criteria
 - Reference shape. Study Qt 6.11 item views in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. Pass explicit selected scene metadata into the current view model while source availability stays with its domain owner. Remove obsolete presentation fields through parser and view, with one permission/acquisition path.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Apply Docs/CodeStyle.md#templates. Avoid new Sparkle-owned templates and replace avoidable existing ones in the affected path with concrete types and named operations.
 - All ten selected scenes resolve/cook/launch and acquisition failures identify the real missing input. Dependency graph contains required Knight inputs, no retired Candles/future add-on route. Tool startup/progress remains shared and thread-safe rather than copied into each executable.
 
 Failure modes to reject
 - Flattened presentation drops real Knight/base/Curtains preparation or useful acquisition failures.
 - Unused policy remains behind hidden fields, or shared startup/path/progress code is copied into each tool.
-
-Run focused checks through the changed owners and real retained callers using the shared protocol. Record the observed results, source and input identity, net footprint including added and moved code, and unmet acceptance.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Cleanup stage
@@ -124,9 +104,7 @@ Once this stage's deliverables and required acceptance checks are complete, dele
 ```text
 Implement the cleanup stage in Docs/Implementation/PortfolioReduction/10_ToolSupport.md. Review Tools/Support/ToolSupport and shared tool-facing entry points across the whole owner and its real callers. Ship ready deletions in the current session.
 
-Work in the local SparkleEngine checkout. Use existing regression checks for the affected code, review matching qualification reports and record the net removal. Record any unmet prerequisite and continue independent cleanup.
-
-Follow the shared cleanup rules in Docs/Implementation/PortfolioReduction/README.md. Remove noncritical diagnostics, logs, throws, catches, error handling, checks, asserts and unnecessary UI copy, including exclusive support code. Preserve critical failures and protected graphics evidence. Add no diagnostics, logs, assertions or validation checks in Renderer or RHI.
+Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Start with console formatting, project/artifact discovery, progress and child-process helpers. Remove unused severity variants, report helpers, repeated preflight and propagated error text when the owner already provides it. Keep machine-readable progress, actionable shared errors and paths/results that live callers use.
 
@@ -134,9 +112,6 @@ Exercise one real tool and the affected Launcher or downstream consumer. Confirm
 
 Acceptance criteria
 - Reference shape. Study Epic module organization and NVIDIA engineering standards in Docs/References.md#code-style. Tools call the named process, path or progress mechanism directly. Remove unused severity/formatting and preflight wrappers without collecting catalog policy, process supervision and GUI formatting in a general helper file.
-- Low-complexity acceptance. Read the affected call path at the owning boundary. Intent names and explicit inputs and results show orchestration as ordered steps. Each function has one responsibility and each file groups one cohesive capability or lifetime. Split long mixed-level functions and god files by responsibility. Remove forwarding-only splits and duplicated state. Review existing Sparkle-owned templates across the module and replace avoidable ones with concrete types and named operations. Keep only the narrow generic boundary justified by its actual callers.
-
-Once this stage's deliverables and required acceptance checks are complete, delete the entire stage section from the plan in the same change, including this prompt. Deletion marks completion. Remove its completed queue and closure entries, repair links and keep the remaining stage numbers. For partial delivery, keep only the unmet work and checks.
 ```
 
 ## Ownership handover

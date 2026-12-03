@@ -46,7 +46,7 @@ namespace SparkleLauncher
 
 		if (operationId == "workspace.clean")
 		{
-			BuildLauncherCleanOptions(layout, m_workspaceRoot, m_contentModel.ContentId(), m_settings, [this](QWidget* widget) { RegisterFocusable(widget); }, [this]() { UpdateRunAvailability(); });
+			BuildLauncherCleanOptions(layout, m_settings, [this](QWidget* widget) { RegisterFocusable(widget); }, [this]() { UpdateRunAvailability(); });
 			return;
 		}
 

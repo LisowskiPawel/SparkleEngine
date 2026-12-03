@@ -22,7 +22,8 @@ namespace Assets
 	struct SceneLoadPackage;
 }
 
-struct GameWorldResourceStores;
+struct LevelResources;
+struct LevelDesc;
 class WorldEditCommandQueue;
 struct enkiTaskScheduler;
 
@@ -49,11 +50,15 @@ public:
 
 private:
 	friend class LevelSession;
-	void CommitSceneLoadPackage(Assets::SceneLoadPackage package);
-	void FinalizeSceneLoadCommit();
+	LevelDesc CaptureLevelSave(const LevelDesc& document);
+	void RetireLevel() noexcept;
+	void BeginLevelInstallation(std::unique_ptr<Assets::SceneLoadPackage> package);
+	bool AdvanceLevelInstallation();
+	bool IsInstallingLevel() const noexcept;
+	bool HasPublishedLevel() const noexcept;
 
 	std::unique_ptr<ECS::GameWorldState> m_state;
-	std::unique_ptr<GameWorldResourceStores> m_resources;
+	std::unique_ptr<LevelResources> m_resources;
 	enkiTaskScheduler* m_frameScheduler = nullptr;
 	CameraInputIntent m_cameraInputIntent;
 	CameraNavigationSettings m_cameraNavigationSettings;

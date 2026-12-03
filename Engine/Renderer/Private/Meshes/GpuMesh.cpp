@@ -27,7 +27,7 @@ void GpuMesh::Upload(RenderHardwareInterface& renderHardwareInterface, RenderCom
 	m_renderHardwareInterface = &renderHardwareInterface;
 	const MeshData& meshData = preparedData.Source.GetResource()->GetMeshData();
 	CreateGeometryBuffers(commandList, meshData);
-	CreateDeformationBuffers(commandList, preparedData);
+	CreateSkinInfluenceBuffer(commandList, preparedData);
 
 	CommitPreparedData(std::move(preparedData));
 }
@@ -75,7 +75,7 @@ void GpuMesh::CreateIndexBuffer(RenderCommandList& commandList, const MeshData& 
 	}
 }
 
-void GpuMesh::CreateDeformationBuffers(RenderCommandList& commandList, GpuMeshPreparedData& preparedData)
+void GpuMesh::CreateSkinInfluenceBuffer(RenderCommandList& commandList, GpuMeshPreparedData& preparedData)
 {
 	const std::span<const VertexSkinInfluenceData> influences{preparedData.GpuSkinInfluences};
 
@@ -87,12 +87,6 @@ void GpuMesh::CreateDeformationBuffers(RenderCommandList& commandList, GpuMeshPr
 	    sizeof(VertexSkinInfluenceData),
 	    L"GpuMesh_SkinInfluences",
 	    L"GpuMesh_SkinInfluencesUpload");
-
-	const MorphTargetDeltaData emptyDelta{};
-	const std::span<const MorphTargetDeltaData> deltas = preparedData.MorphTargetDeltas.empty() ? std::span{&emptyDelta, 1} : std::span{preparedData.MorphTargetDeltas};
-
-	m_morphTargets
-	    .Upload(*m_renderHardwareInterface, commandList, std::as_bytes(deltas), RhiBufferKind::Structured, sizeof(MorphTargetDeltaData), L"GpuMesh_MorphTargetDeltas", L"GpuMesh_MorphTargetUpload");
 }
 
 void GpuMesh::CommitPreparedData(GpuMeshPreparedData&& preparedData)
@@ -101,8 +95,6 @@ void GpuMesh::CommitPreparedData(GpuMeshPreparedData&& preparedData)
 	m_rayTracingHitVertices = std::move(preparedData.RayTracingVertices);
 	m_rayTracingHitIndices = std::move(preparedData.RayTracingIndices);
 	m_cpuSkinInfluences = std::move(preparedData.SkinInfluences);
-	m_morphTargetDeltas = std::move(preparedData.MorphTargetDeltas);
-	m_morphTargetCount = preparedData.MorphTargetCount;
 }
 
 void GpuMesh::Bind(RenderCommandList& commandList) const noexcept

@@ -14,6 +14,12 @@ void ConsoleSession::SetShaderCompileHandler(std::function<ConsoleCommandResult(
 	m_actions.CompileShaders = std::move(handler);
 }
 
+void ConsoleSession::CompileShaders(bool bGenerateSymbols)
+{
+	ConsoleCommandResult result = m_actions.CompileShaders(bGenerateSymbols);
+	AddOutput(result.Severity, std::move(result.Message));
+}
+
 void ConsoleSession::SubmitLine(std::string_view line)
 {
 	const std::string_view trimmedLine = Strings::TrimAsciiWhitespace(line);

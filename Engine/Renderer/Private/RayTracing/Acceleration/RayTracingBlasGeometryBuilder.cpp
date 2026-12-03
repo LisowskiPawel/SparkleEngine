@@ -15,8 +15,6 @@ static DirectX::XMFLOAT3 TransformSkinnedPosition(
     const VertexSkinInfluence& influence,
     std::uint32_t jointMatrixOffset,
     const std::vector<DirectX::XMFLOAT4X4>& jointMatrices) noexcept;
-static void ValidateMorphInputs(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh) noexcept;
-static DirectX::XMFLOAT3 ApplyMorphPosition(const DirectX::XMFLOAT3& position, std::size_t vertexIndex, const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh) noexcept;
 
 bool AreRayTracingBlasGeometriesEqual(const RhiRayTracingGeometryDesc& left, const RhiRayTracingGeometryDesc& right) noexcept
 {
@@ -49,14 +47,12 @@ void ComputeRayTracingSkinnedPositions(const PreparedRenderScene& preparedScene,
 
 	const std::span<const RayTracingHitVertex> vertices = mesh.GetRayTracingHitVertices();
 	const std::span<const VertexSkinInfluence> skinInfluences = mesh.GetSkinInfluences();
-	ValidateMorphInputs(preparedScene, draw, mesh);
 
 	outPositions.clear();
 	outPositions.reserve(vertices.size());
 	for (std::size_t vertexIndex = 0; vertexIndex < vertices.size(); ++vertexIndex)
 	{
-		const DirectX::XMFLOAT3 morphedPosition = ApplyMorphPosition(vertices[vertexIndex].Position, vertexIndex, preparedScene, draw, mesh);
-		const DirectX::XMFLOAT3 skinnedPosition = TransformSkinnedPosition(morphedPosition, skinInfluences[vertexIndex], draw.Skinning.JointMatrixOffset, preparedScene.jointMatrices);
+		const DirectX::XMFLOAT3 skinnedPosition = TransformSkinnedPosition(vertices[vertexIndex].Position, skinInfluences[vertexIndex], draw.Skinning.JointMatrixOffset, preparedScene.jointMatrices);
 		outPositions.push_back(skinnedPosition);
 	}
 }
@@ -99,45 +95,4 @@ static DirectX::XMFLOAT3 TransformSkinnedPosition(
 	DirectX::XMFLOAT3 result;
 	DirectX::XMStoreFloat3(&result, skinnedPosition);
 	return result;
-}
-
-static void ValidateMorphInputs(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh) noexcept
-{
-	if (draw.Morph.TargetCount == 0u)
-	{
-		return;
-	}
-
-	const bool bVertexCountMatches = draw.Morph.VertexCount == mesh.GetVertexCount();
-	const bool bTargetCountMatches = bVertexCountMatches && mesh.GetMorphTargetCount() == draw.Morph.TargetCount;
-	const bool bWeightOffsetValid = bTargetCountMatches && draw.Morph.WeightOffset <= preparedScene.morphWeights.size();
-	const bool bWeightCountValid = bWeightOffsetValid && draw.Morph.TargetCount <= preparedScene.morphWeights.size() - draw.Morph.WeightOffset;
-	const bool bDeltaCountMatches = bWeightCountValid && mesh.GetMorphTargetDeltas().size() == static_cast<std::size_t>(draw.Morph.TargetCount) * draw.Morph.VertexCount;
-
-	if (!bDeltaCountMatches)
-	{
-		Diagnostics::Fatal(g_rayTracingBlasGeometryBuilderLogger, __FILE__, __LINE__, "Skinned BLAS morph inputs do not match the mesh and render-scene ranges.");
-	}
-}
-
-static DirectX::XMFLOAT3 ApplyMorphPosition(const DirectX::XMFLOAT3& position, std::size_t vertexIndex, const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh) noexcept
-{
-	DirectX::XMFLOAT3 morphed = position;
-	if (draw.Morph.TargetCount == 0u)
-	{
-		return morphed;
-	}
-
-	const std::span<const MorphTargetDeltaData> deltas = mesh.GetMorphTargetDeltas();
-	for (std::uint32_t targetIndex = 0u; targetIndex < draw.Morph.TargetCount; ++targetIndex)
-	{
-		const float weight = preparedScene.morphWeights[draw.Morph.WeightOffset + targetIndex];
-		const MorphTargetDeltaData& delta = deltas[static_cast<std::size_t>(targetIndex) * draw.Morph.VertexCount + vertexIndex];
-
-		morphed.x += delta.Position.x * weight;
-		morphed.y += delta.Position.y * weight;
-		morphed.z += delta.Position.z * weight;
-	}
-
-	return morphed;
 }

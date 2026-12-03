@@ -21,12 +21,6 @@ namespace SparkleLauncher
 		plan.Request = request;
 		plan.Operation = MakeOperationRecord(definition->Id, definition->DisplayName);
 		PrepareCookPlanInputs(plan);
-		if (request.Mode == CookMode::Force)
-		{
-			plan.Operation.DestructiveScope = OperationDestructiveScope::CookedOutputs;
-			plan.Operation.bRequiresConfirmation = true;
-		}
-
 		const bool bInputsReady = CheckCookInputs(plan);
 		const bool bConfirmed = CheckCookConfirmation(plan);
 		plan.bCanRun = bInputsReady && bConfirmed;

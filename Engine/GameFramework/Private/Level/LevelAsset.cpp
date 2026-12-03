@@ -1,8 +1,6 @@
 #include "PCH.h"
 #include "Level/LevelAsset.h"
 
-#include "Level/Parsing/LevelParser.h"
-
 #include <utility>
 
 LevelAsset::LevelAsset(LevelDesc levelDesc, std::filesystem::path sourcePath) :
@@ -13,8 +11,7 @@ LevelAsset::LevelAsset(LevelDesc levelDesc, std::filesystem::path sourcePath) :
 
 LevelAsset::~LevelAsset() = default;
 
-void LevelAsset::Save(LevelDesc description)
+void LevelAsset::AcceptSavedDocument(LevelDesc description) noexcept
 {
-	LevelParser::SaveToFile(description, m_sourcePath);
 	m_levelDesc = std::move(description);
 }

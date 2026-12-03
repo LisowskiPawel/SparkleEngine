@@ -20,13 +20,6 @@ struct MeshDrawSkinning final
 	std::uint32_t JointMatrixOffset = (std::numeric_limits<std::uint32_t>::max)();
 };
 
-struct MeshDrawMorph final
-{
-	std::uint32_t WeightOffset = (std::numeric_limits<std::uint32_t>::max)();
-	std::uint32_t TargetCount = 0u;
-	std::uint32_t VertexCount = 0u;
-};
-
 struct MeshDrawSourceIdentity final
 {
 	std::uint32_t GpuSceneSlot = 0;
@@ -48,7 +41,6 @@ struct MeshDraw
 	MeshDrawTransform Transform;
 	std::uint32_t MaterialSlot = 0;
 	MeshDrawSkinning Skinning;
-	MeshDrawMorph Morph;
 	MeshDrawSourceIdentity Source;
 	MeshDrawGeometry Geometry;
 };

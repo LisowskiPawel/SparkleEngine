@@ -73,11 +73,6 @@ namespace SparkleTools
 		return BuildRoot / "private" / "tools" / std::string(toolName) / std::string(profileName);
 	}
 
-	std::filesystem::path ToolOutputPaths::SourceDependencySyncDirectory(std::string_view dependencyId) const
-	{
-		return BuildRoot / "_dependency-sync" / std::string(dependencyId);
-	}
-
 	std::filesystem::path ToolOutputPaths::LauncherBuildDirectory() const
 	{
 		return BuildRoot / "private" / "tools" / "SparkleLauncher";

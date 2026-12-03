@@ -12,6 +12,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/HashUtils.h"
 
+#include <algorithm>
 #include <limits>
 #include <span>
 
@@ -42,6 +43,7 @@ void SceneCooker::BuildManifest(const SourceImportOutput& importOutput, std::str
 	{
 		throw Diagnostics::Error("Scene source hashes to the reserved null instance identity.");
 	}
+	outBuild.manifest.sourceInstances.push_back(sourceInstanceId);
 	for (auto& instance : outBuild.manifest.instances)
 	{
 		instance.sourceInstanceId = sourceInstanceId;
@@ -74,11 +76,19 @@ static void RebaseOptionalIndex(std::uint32_t& index, std::uint32_t first)
 
 void SceneCooker::AppendSceneManifest(const CookedSceneManifestBuildData& source, CookedSceneManifestBuildData& product)
 {
+	for (const auto instance : source.sourceInstances)
+	{
+		if (std::ranges::find(product.sourceInstances, instance) != product.sourceInstances.end())
+		{
+			throw Diagnostics::Error("Prepared scene contains a duplicate source instance identity.");
+		}
+		product.sourceInstances.push_back(instance);
+	}
+
 	using Assets::CookedSceneInstanceRecord;
 	const auto mesh = AppendManifestRecords(product.meshAssetReferences, source.meshAssetReferences);
 	const auto material = AppendManifestRecords(product.materialAssetReferences, source.materialAssetReferences);
 	const auto skeleton = AppendManifestRecords(product.skeletonRefs, source.skeletonRefs);
-	const auto morph = AppendManifestRecords(product.morphWeights, source.morphWeights);
 	const auto variant = AppendManifestRecords(product.materialVariants, source.materialVariants);
 	const auto instance = AppendManifestRecords(product.instances, source.instances);
 	const auto group = AppendManifestRecords(product.instanceGroups, source.instanceGroups);
@@ -88,7 +98,6 @@ void SceneCooker::AppendSceneManifest(const CookedSceneManifestBuildData& source
 		RebaseOptionalIndex(record.materialAssetIndex, material);
 		RebaseOptionalIndex(record.groupIndex, group);
 		RebaseOptionalIndex(record.skeletonRefIndex, skeleton);
-		RebaseOptionalIndex(record.firstMorphWeight, morph);
 	}
 	for (auto& record : std::span(product.instanceGroups).subspan(group))
 	{

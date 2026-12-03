@@ -20,18 +20,6 @@ namespace SparkleLauncher
 		Canceled
 	};
 
-	enum class OperationDestructiveScope : std::uint8_t
-	{
-		None,
-		CookedOutputs,
-		BuildTree,
-		ArtifactOutputs,
-		WorkspaceState,
-		DependencyCache,
-		Logs,
-		PristineGeneratedWorkspace
-	};
-
 	enum class OperationProblemKind : std::uint8_t
 	{
 		None,
@@ -61,8 +49,6 @@ namespace SparkleLauncher
 		std::chrono::system_clock::time_point StartTime;
 		std::chrono::system_clock::time_point EndTime;
 		std::optional<int> ExitCode;
-		OperationDestructiveScope DestructiveScope = OperationDestructiveScope::None;
-		bool bRequiresConfirmation = false;
 		std::optional<OperationFailure> Failure;
 		std::filesystem::path ShaderExportPath;
 	};
@@ -73,6 +59,5 @@ namespace SparkleLauncher
 	void SetOperationFailure(OperationRecord& operation, OperationProblemKind kind, std::string summary, std::string expectedAction);
 	void SetProcessOperationFailure(OperationRecord& operation, Process::ChildProcessStartFailure startFailure, std::string summary, std::string retryAction);
 	std::string ToString(OperationStatus status);
-	std::string ToString(OperationDestructiveScope scope);
 	std::string ToString(OperationProblemKind kind);
 }
