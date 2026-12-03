@@ -15,7 +15,6 @@
 #include <QtWidgets/QListWidgetItem>
 #include <QtWidgets/QProgressBar>
 #include <QtWidgets/QPushButton>
-#include <QtWidgets/QStyle>
 #include <QtWidgets/QTextEdit>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
@@ -145,12 +144,6 @@ namespace SparkleLauncher
 		outputLayout->setSpacing(LauncherUi::Space::XSmall - 1);
 		outputLayout->addLayout(CreateOutputControls(*outputPane, icons, registerFocusable, std::move(cancelRun)));
 
-		m_selectedRunSummary = new QLabel("Select a run to view output.", outputPane);
-		m_selectedRunSummary->setObjectName("ActivitySummary");
-		m_selectedRunSummary->setAccessibleName("Selected activity summary");
-		m_selectedRunSummary->setWordWrap(true);
-		outputLayout->addWidget(m_selectedRunSummary);
-
 		m_progressBar = new QProgressBar(outputPane);
 		m_progressBar->setObjectName("ActivityProgress");
 		m_progressBar->setAccessibleName("Selected activity progress");
@@ -163,9 +156,7 @@ namespace SparkleLauncher
 		m_operationOutput->setReadOnly(true);
 		m_noticeDocument = new QTextDocument(this);
 		m_noticeDocument->setUndoRedoEnabled(false);
-		m_operationOutput->setToolTip("Select a run to view its output.");
 		m_operationOutput->setAccessibleName("Selected run output");
-		m_operationOutput->setAccessibleDescription("Read-only output for the selected run.");
 		m_operationOutput->setMinimumHeight(LauncherUi::OperationOutput::MinHeight);
 		m_operationOutput->setMaximumHeight(LauncherUi::OperationOutput::MaxHeight);
 		registerFocusable(m_operationOutput);
@@ -211,7 +202,7 @@ namespace SparkleLauncher
 		m_copyOutputButton->setIcon(icons.Icon(LauncherIcon::Copy, QColor(LauncherUi::Color::StateQueued)));
 		m_copyOutputButton->setIconSize(QSize(LauncherUi::Icon::DefaultSize, LauncherUi::Icon::DefaultSize));
 		m_copyOutputButton->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
-		m_copyOutputButton->setToolTip("Copy the displayed output. Shortcut: Ctrl+Shift+C.");
+		m_copyOutputButton->setToolTip("Ctrl+Shift+C");
 		registerFocusable(m_copyOutputButton);
 		connect(m_copyOutputButton, &QPushButton::clicked, this, [this]() { QGuiApplication::clipboard()->setText(m_operationOutput->toPlainText()); });
 		outputHeaderLayout->addWidget(m_copyOutputButton, 0);
@@ -224,10 +215,6 @@ namespace SparkleLauncher
 		m_noticeDocument->setPlainText(message.right(kMaxOperationOutputCharacters));
 		m_runList->setCurrentItem(nullptr);
 		m_operationOutput->setDocument(m_noticeDocument);
-		m_selectedRunSummary->setText("Workflow unavailable");
-		m_selectedRunSummary->setProperty("RunState", QString());
-		m_selectedRunSummary->style()->unpolish(m_selectedRunSummary);
-		m_selectedRunSummary->style()->polish(m_selectedRunSummary);
 		m_progressBar->hide();
 		m_cancelRunButton->hide();
 		SetExpanded(true);
@@ -386,10 +373,7 @@ namespace SparkleLauncher
 		const QString caption = stateText + ": " + run.Title;
 		run.Item->setText(caption);
 		run.Item->setIcon(IconForState(run.State));
-		run.Item->setData(Qt::UserRole + 1, stateText);
 		run.Item->setData(Qt::AccessibleTextRole, caption);
-		run.Item->setData(Qt::AccessibleDescriptionRole, "Launcher activity run " + RunStateText(run.State).toLower());
-		run.Item->setToolTip(caption);
 	}
 
 	void LauncherActivityPanel::ShowRunOutput(const QString& runId)
@@ -408,11 +392,6 @@ namespace SparkleLauncher
 
 		const OperationStatus state = run->State;
 		m_cancelRunButton->setVisible(IsActive(state));
-		const QString stateText = RunStateText(state);
-		m_selectedRunSummary->setText(stateText + ": " + run->Title);
-		m_selectedRunSummary->setProperty("RunState", stateText.toLower());
-		m_selectedRunSummary->style()->unpolish(m_selectedRunSummary);
-		m_selectedRunSummary->style()->polish(m_selectedRunSummary);
 
 		ShowRunProgress(*run);
 
@@ -495,13 +474,11 @@ namespace SparkleLauncher
 		setMinimumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
 		setMaximumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
 		m_detailsPanel->setVisible(bExpanded);
-		m_operationOutput->setVisible(bExpanded);
 
 		m_toggleOutputButton->setEnabled(bHasActivity);
 		m_toggleOutputButton->setVisible(bHasActivity);
 		m_toggleOutputButton->setText(QString::fromLatin1(bExpanded ? LauncherUi::Activity::CollapseGlyph : LauncherUi::Activity::ExpandGlyph));
 		m_toggleOutputButton->setToolTip(bExpanded ? "Minimize operation output." : "Show operation output.");
-		m_toggleOutputButton->setAccessibleDescription(m_toggleOutputButton->toolTip());
 
 		const bool bCanCopyOutput = bExpanded && !m_operationOutput->document()->isEmpty();
 		m_copyOutputButton->setVisible(bExpanded);

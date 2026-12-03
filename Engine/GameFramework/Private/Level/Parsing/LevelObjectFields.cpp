@@ -84,8 +84,7 @@ namespace LevelParsing
 		output << "[Objects]\n";
 		for (const LevelObjectOverride& object : description.objects)
 		{
-			output << Formatting::FormatHexUInt64(object.SourceInstance) << ':' << object.SourceNode << ':' << object.SourceRecord << ':'
-			       << Formatting::FormatHexUInt64(object.MeshAssetId) << " = ";
+			output << Formatting::FormatHexUInt64(object.SourceInstance) << ':' << object.SourceNode << ':' << object.SourceRecord << ':' << Formatting::FormatHexUInt64(object.MeshAssetId) << " = ";
 			WriteFloat3(output, object.LocalTransform.GetTranslation());
 			output << '|';
 			WriteFloat3(output, object.LocalTransform.GetRotationEuler());

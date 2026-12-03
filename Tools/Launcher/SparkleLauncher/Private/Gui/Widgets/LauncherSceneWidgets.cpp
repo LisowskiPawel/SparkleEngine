@@ -71,10 +71,8 @@ namespace SparkleLauncher
 		card->setObjectName("CommandHeroCard");
 		card->setProperty("State", state);
 
-		auto* outerLayout = new QVBoxLayout(card);
-		outerLayout->setSizeConstraint(QLayout::SetNoConstraint);
-		auto* layout = new QVBoxLayout();
-		outerLayout->addLayout(layout);
+		auto* layout = new QVBoxLayout(card);
+		layout->setSizeConstraint(QLayout::SetNoConstraint);
 		layout->setContentsMargins(0, 0, 0, 0);
 		layout->setSpacing(LauncherUi::Hero::CopySpacing);
 

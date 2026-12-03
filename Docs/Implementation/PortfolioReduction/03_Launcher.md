@@ -32,7 +32,7 @@ Apply the [shared before/after design gate](README.md#reshape-the-surviving-desi
 
 ## Footprint and reduction obligation
 
-Current containing scope: **189 files / 16,100 physical code/build-script lines**. Refresh the remaining replacement scopes before implementation. Include replacements, callers and moved code in the net count. [Original allocation](README.md#footprint-and-size-targets) | [Stage 3 activity receipt](../../../build/validation/portfolio-reduction/launcher-stage3/activity/REPORT.md) | [Stage 3 execution receipt](../../../build/validation/portfolio-reduction/launcher-stage3/execution/REPORT.md) | [Stage 3 Clean, Sync and scheduling checks](../../../build/validation/portfolio-reduction/launcher-stage3/current/REPORT.md)
+Current containing scope: **187 files / 15,885 physical code, build and resource lines**. Refresh the remaining replacement scopes before implementation. Include replacements, callers and moved code in the net count. [Original allocation](README.md#footprint-and-size-targets) | [Stage 3 activity receipt](../../../build/validation/portfolio-reduction/launcher-stage3/activity/REPORT.md) | [Stage 3 execution receipt](../../../build/validation/portfolio-reduction/launcher-stage3/execution/REPORT.md) | [Stage 3 Clean, Sync and scheduling checks](../../../build/validation/portfolio-reduction/launcher-stage3/current/REPORT.md) | [Stage 4 footprint](../../../build/validation/portfolio-reduction/launcher-stage4/footprint.json)
 
 Historical overlapping replacement baselines from 25 November (refresh before each remaining stage; **not deletable totals**):
 
@@ -50,7 +50,7 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | LA-15, AP-07; stage 2 | Qualify the retained native fault path on both APIs at the final selected build/shader/SDK/source identity. [Stage 2 receipt](../../../build/validation/portfolio-reduction/launcher-stage2/REPORT.md) | Native input/readiness checks, callbacks, dump/marker sidecars, matched native/shader symbols, bounded collection settlement and explicit debugger launch remain protected. |
 | LA-03 / LA-19 / LA-20; stage 3 | Bind cache admission, configure/build and Native compilation artifacts recovery to the selected BuildPackaging Stage 1 route. Qualify source and recipe invalidation and the selected output inventory. | CMake/Ninja graph ownership, compatible cache identity, physical settlement and explicit recovery. |
 | LA-21; stage 3 | Qualify artifact readiness across restart and externally built or cooked outputs. Check selected product, profile, API and level identities with the actual artifact readers. | Active operation presentation, cancellation/settlement and the latest result with its log. |
-| LA-25; stage 4 | Custom Qt wrappers/manual layout and duplicated style/state mechanisms. Follow wrapper types to object ownership, signal wiring, models/delegates, duplicated roles, artwork/font/icon helpers and CMake/deployment components. Remove a helper or Qt component only after the replacement has no remaining use. | Current retained appearance/previews/theme, focus/DPI/accessibility and Qt6::Widgets; this is not wholesale Qt/icon removal. |
+| LA-25; stage 4 | Finish physical DPI and assistive-technology parity and source/package workflow qualification on matching outputs. | Retained Qt controls, theme, previews, focus and scene-ready launch. |
 
 ## Outstanding qualification from earlier UI delivery
 
@@ -76,26 +76,10 @@ The selected route is pending [BuildPackaging Stage 1](09_BuildPackaging.md#stag
 
 ## Stage 4: Use Qt ownership directly and close visual/workflow parity
 
-Decisions: LA-25, LA-22, LA-26, LA-27.
+Decisions LA-25, LA-22, LA-26 and LA-27. [Qt implementation and focused checks](../../../build/validation/portfolio-reduction/launcher-stage4/REPORT.md)
 
-**Implementation prompt:**
-
-```text
-Implement Stage 4 of Docs/Implementation/PortfolioReduction/03_Launcher.md: Use Qt ownership directly and close visual/workflow parity.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Replace unnecessary wrapper widgets/manual layout/model duplication with standard Qt controls, layouts and existing model/delegate facilities. Retain one compact theme, existing previews and visual hierarchy. Avoid a replacement generic widget/service framework. Keep concurrent operations, scene-ready child handshake and path override contracts; native crash readiness validation remains distinct from post-crash monitoring.
-
-Acceptance criteria
-- Reference shape. Study Qt 6.11 item views in Docs/References.md#integration-precedents. Read view wiring at the widget, supported roles at the model and painting/size at the delegate. Keep operations and readiness outside the UI mechanics and verify no wrapper duplicates Qt layout, focus or selection state.
-- Compare retained pages/states at the three DPI settings and exercise keyboard focus/errors. Build/cook/sync/clean and Editor/Game launch work from source and prepared package. No developer SDK absence blocks reviewer runtime readiness; actual scene readiness still detects startup failure. Record final source/API/state/branch reduction and remaining largest files.
-
-Failure modes to reject
-- Standard Qt implementation changes selected appearance, previews, focus or supported-DPI states.
-- The handshake reports process creation as scene success, or reviewer launch requires development tools.
-```
+- Finish physical and mixed-DPI visual parity and assistive-technology navigation. Confirm selected state, previews, keyboard focus and actionable errors on the retained pages.
+- After [BuildPackaging Stage 1](09_BuildPackaging.md#stage-1-deliver-the-sole-clangninjarider-dll-build-route), qualify Build, Cook, Sync and Clean through the source and prepared-product workflows on matching source and artifact identities. Exercise packaged Editor and Game launch on a reviewer machine without developer SDKs, including explicit path overrides and failure after native process creation before scene readiness. Reuse matching Stage 3 execution evidence. Refer native crash qualification to Stage 2.
 
 ## Cleanup stage
 

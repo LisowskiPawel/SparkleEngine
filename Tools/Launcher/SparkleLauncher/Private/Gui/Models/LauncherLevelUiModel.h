@@ -33,7 +33,6 @@ namespace SparkleLauncher
 		QString SourcePageUrl;
 		QString UnsupportedReason;
 		QString ActionText;
-		QString ActionToolTip;
 		QString ArtworkIdentity;
 		QPixmap Artwork;
 		LauncherLevelAction Action = LauncherLevelAction::None;

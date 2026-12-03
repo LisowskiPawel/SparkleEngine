@@ -9,7 +9,6 @@
 
 #include <functional>
 
-class QLabel;
 class QHBoxLayout;
 class QListWidget;
 class QListWidgetItem;
@@ -63,7 +62,6 @@ namespace SparkleLauncher
 
 		QFrame* m_detailsPanel = nullptr;
 		QListWidget* m_runList = nullptr;
-		QLabel* m_selectedRunSummary = nullptr;
 		QProgressBar* m_progressBar = nullptr;
 		QTextEdit* m_operationOutput = nullptr;
 		QTextDocument* m_noticeDocument = nullptr;

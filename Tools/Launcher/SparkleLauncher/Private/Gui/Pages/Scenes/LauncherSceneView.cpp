@@ -314,10 +314,9 @@ namespace SparkleLauncher
 		m_sourceButton->setGeometry(QRect(viewport()->mapTo(parentWidget(), geometry.Source.topLeft()), geometry.Source.size()));
 		m_primaryButton->setGeometry(QRect(viewport()->mapTo(parentWidget(), geometry.Primary.topLeft()), geometry.Primary.size()));
 		m_sourceButton->setAccessibleName("Source for " + level->DisplayName);
-		m_sourceButton->setToolTip("Open the publisher's preview and download page.");
 		m_primaryButton->setText(level->ActionText);
 		m_primaryButton->setAccessibleName(level->ActionText + " " + level->DisplayName);
-		m_primaryButton->setToolTip(level->ActionToolTip);
+		m_primaryButton->setAccessibleDescription(level->Action == LauncherLevelAction::Details ? level->UnsupportedReason : QString{});
 		m_primaryButton->setEnabled(level->Action != LauncherLevelAction::None);
 		m_sourceButton->raise();
 		m_primaryButton->raise();

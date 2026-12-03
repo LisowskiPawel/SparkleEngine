@@ -238,10 +238,6 @@ namespace SparkleLauncher
 			const QString runText = settings.RunMode() == "game" ? QStringLiteral("Run") : QStringLiteral("Open");
 			level.Action = !openingLevelId.isEmpty() ? LauncherLevelAction::None : bSync ? LauncherLevelAction::Sync : bDetails ? LauncherLevelAction::Details : LauncherLevelAction::Run;
 			level.ActionText = bPreparing ? QStringLiteral("Opening...") : bSync ? QStringLiteral("Sync") : bDetails ? QStringLiteral("Details") : runText;
-			level.ActionToolTip = bPreparing ? QStringLiteral("Waiting for this level to start.")
-			    : bSync                      ? QStringLiteral("Download and verify this level's source assets.")
-			    : bDetails                   ? level.UnsupportedReason
-			                                 : runText + QStringLiteral(" this level. Use Build and Cook first if required output files are missing.");
 		}
 		const bool bSameContent = contentId == m_contentId && levels.size() == m_levels.size();
 		const bool bSameRows = bSameContent && std::equal(levels.begin(), levels.end(), m_levels.begin(), [](const auto& left, const auto& right) { return left.Id == right.Id; });
@@ -286,9 +282,9 @@ namespace SparkleLauncher
 		{
 			return level->DisplayName;
 		}
-		if (role == Qt::ToolTipRole || role == Qt::AccessibleDescriptionRole)
+		if (role == Qt::AccessibleDescriptionRole)
 		{
-			return level->DisplayName + "\n" + level->Description + "\n" + level->Status + " - " + level->Detail + "\n" + level->ActionToolTip;
+			return level->Description + "\n" + level->Status + " - " + level->Detail;
 		}
 		return {};
 	}

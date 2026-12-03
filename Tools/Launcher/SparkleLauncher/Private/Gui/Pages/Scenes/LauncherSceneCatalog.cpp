@@ -132,13 +132,12 @@ namespace SparkleLauncher
 		    bCanClean,
 		    bCanClean ? "Disable all selected levels and clean extracted external level content. Cached archives are preserved." : "No selected levels are available to clean.");
 
-		const QString reason = bCanSyncLevel ? QStringLiteral("Sync all available levels. Existing runs keep going.") : QStringLiteral("No catalog levels are available to sync.");
-		ApplyActionAvailability(runButton, bCanSyncLevel, reason);
+		ApplyActionAvailability(runButton, bCanSyncLevel, bCanSyncLevel ? QString{} : QStringLiteral("No catalog levels are available to sync."));
 	}
 
 	void LauncherSceneCatalog::AddSceneSelection(QVBoxLayout& layout, QScrollArea& scrollArea)
 	{
-		const QString heroDetail = QStringLiteral("Choose a scene and open Editor or Game. Sync, Build and Cook are optional developer tools.");
+		const QString heroDetail = QStringLiteral("Choose a scene to open in Editor or Game.");
 		layout.addWidget(CreateSceneHeroCard(m_workspaceRoot, "Explore Sparkle", heroDetail, "neutral", nullptr, nullptr, "showcase-hero.png", layout.parentWidget()));
 		auto* body = new QWidget(layout.parentWidget());
 		body->setObjectName("SceneSelectionBody");
@@ -223,7 +222,7 @@ namespace SparkleLauncher
 		}
 		else if (action == level.Action && action == LauncherLevelAction::Details)
 		{
-			QMessageBox::information(&m_dialogParent, level.DisplayName, level.ActionToolTip);
+			QMessageBox::information(&m_dialogParent, level.DisplayName, level.UnsupportedReason);
 		}
 	}
 

@@ -118,10 +118,7 @@ namespace SparkleLauncher
 		const int topInset = static_cast<int>(std::round(LauncherUi::Hero::CopyTop * scale));
 		const int paneHeight = std::max(140, sceneHeight - topInset - bottom);
 
-		if (auto* copyLayout = heroLayout->itemAt(0)->layout())
-		{
-			copyLayout->setSpacing(std::max(10, static_cast<int>(std::round(18 * scale))));
-		}
+		heroLayout->setSpacing(std::max(10, static_cast<int>(std::round(18 * scale))));
 		heroLayout->setContentsMargins(left, top, std::max(0, width() - left - paneWidth), std::max(0, height() - top - paneHeight));
 	}
 
