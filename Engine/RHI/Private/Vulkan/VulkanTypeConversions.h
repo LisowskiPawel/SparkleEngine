@@ -34,5 +34,4 @@ public:
 	static VkBufferCreateInfo BuildBufferCreateInfo(const RhiBufferResourceDesc& desc, VkBufferUsageFlags extraUsage = 0) noexcept;
 	static VkImageCreateInfo BuildTextureCreateInfo(const RhiTextureResourceDesc& desc, VkImageUsageFlags extraUsage = 0) noexcept;
 	static VkImageAspectFlags ResolveAspectMask(PixelFormat format) noexcept;
-	static void ConfigurePtlasInput(const RhiPtlasDesc& desc, VkPartitionedAccelerationStructureInstancesInputNV& input, VkPartitionedAccelerationStructureFlagsNV& flags) noexcept;
 };

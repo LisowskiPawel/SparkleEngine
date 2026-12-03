@@ -3,7 +3,6 @@
 #include "Gui/Shell/LauncherMainWindow.h"
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
 
-#include "Gui/Models/LauncherContentModel.h"
 #include "Gui/Models/LauncherContextUiModel.h"
 #include "Gui/Models/LauncherExternalCaptureUiModel.h"
 #include "Gui/Models/LauncherOperationRequestFactory.h"
@@ -123,7 +122,6 @@ namespace SparkleLauncher
 		m_cleanButton = new QPushButton("Clean", panel);
 		m_cleanButton->setObjectName("SecondaryButton");
 		m_cleanButton->setFixedSize(LauncherUi::ActionMeta::SecondaryButtonWidth, LauncherUi::ActionMeta::ButtonHeight);
-		m_cleanButton->setToolTip("Clean only the generated outputs tied to this action.");
 		m_cleanButton->setEnabled(false);
 		m_cleanButton->setAccessibleName("Clean selected workflow outputs");
 		RegisterFocusable(m_cleanButton);
@@ -135,7 +133,6 @@ namespace SparkleLauncher
 		m_runButton->setFixedSize(LauncherUi::ActionMeta::PrimaryButtonWidth, LauncherUi::ActionMeta::ButtonHeight);
 		m_runButton->setIcon(m_icons.Icon(LauncherIcon::Run, QColor("#071006")));
 		m_runButton->setIconSize(QSize(kLauncherIconSize, kLauncherIconSize));
-		m_runButton->setToolTip("Run the selected workflow. Existing runs keep going.");
 		m_runButton->setEnabled(false);
 		m_runButton->setAccessibleName("Run selected workflow");
 		RegisterFocusable(m_runButton);
@@ -182,18 +179,15 @@ namespace SparkleLauncher
 
 		m_runModeCombo = CreateContextCombo(&LauncherSettings::SetRunMode);
 		m_runModeCombo->setAccessibleName("Run Mode");
-		m_runModeCombo->setToolTip("Open the selected scene in Editor or run it in Game.");
 		addContextItem("Run Mode", *m_runModeCombo, LauncherUi::ContextSelector::RunModeComboMinWidth, LauncherUi::ContextSelector::RunModeComboMaxWidth);
 		addGroupDivider();
 
 		m_graphicsApiCombo = CreateContextCombo(&LauncherSettings::SetGraphicsApi);
 		m_graphicsApiCombo->setAccessibleName("Graphics API");
-		m_graphicsApiCombo->setToolTip("Graphics API used for the selected scene.");
 		addContextItem("Graphics API", *m_graphicsApiCombo, LauncherUi::ContextSelector::GraphicsApiComboMinWidth, LauncherUi::ContextSelector::GraphicsApiComboMaxWidth);
 
 		m_shaderBackendCombo = CreateContextCombo(&LauncherSettings::SetShaderBackend);
 		m_shaderBackendCombo->setAccessibleName("Shader Compiler");
-		m_shaderBackendCombo->setToolTip("DXC or Slang backend passed to shader cook operations.");
 		addContextItem("Shader Compiler", *m_shaderBackendCombo, LauncherUi::ContextSelector::ShaderBackendComboMinWidth, LauncherUi::ContextSelector::ShaderBackendComboMaxWidth);
 
 		m_captureProviderCombo = CreateContextCombo(&LauncherSettings::SetCaptureProvider);
@@ -218,15 +212,11 @@ namespace SparkleLauncher
 		m_workspaceCompilerCombo = CreateContextCombo(&LauncherSettings::SetWorkspaceCompiler);
 		m_workspaceCompilerCombo->setAccessibleName("Compiler");
 
-		m_workspaceCompilerCombo->setToolTip(
-		    "Compiler configured by the launcher. Installed compilers are selectable; supported missing compilers remain visible for "
-		    "setup.");
-
 		addContextItem("Compiler", *m_workspaceCompilerCombo, LauncherUi::ContextSelector::CompilerComboMinWidth, LauncherUi::ContextSelector::CompilerComboMaxWidth);
 
 		m_workspaceIdeCombo = CreateContextCombo(&LauncherSettings::SetWorkspaceIde);
 		m_workspaceIdeCombo->setAccessibleName("IDE");
-		m_workspaceIdeCombo->setToolTip("IDE used when generating workspace files. Detected IDEs are selectable; supported missing IDEs remain visible for setup.");
+		m_workspaceIdeCombo->setToolTip("IDE used when generating workspace files.");
 		addContextItem("IDE", *m_workspaceIdeCombo, LauncherUi::ContextSelector::IdeComboMinWidth, LauncherUi::ContextSelector::IdeComboMaxWidth);
 		return panel;
 	}

@@ -35,7 +35,6 @@ target_link_libraries(SourceImporters
     PUBLIC
         SparkleCore
     PRIVATE
-        ToolSupport
         cgltf
         mikktspace
         assimp::assimp

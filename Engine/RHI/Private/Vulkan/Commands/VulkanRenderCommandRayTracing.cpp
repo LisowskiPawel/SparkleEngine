@@ -97,26 +97,6 @@ void VulkanRenderCommandList::BuildTlas(
 	    buildMode);
 }
 
-void VulkanRenderCommandList::BuildPtlas(const RhiPtlasBuildCommandDesc& desc) noexcept
-{
-	const bool bInvalidBuildInputsBuildPtlas = m_rhi->GetCmdBuildPtlas() == nullptr;
-	const bool bBuildInputsDestinationResource = bInvalidBuildInputsBuildPtlas || (!desc.DestinationResource);
-	const bool bBuildInputsAccelerationStructure = bBuildInputsDestinationResource || (desc.DestinationAccelerationStructure == 0);
-	const bool bInvalidBuildInputsScratch = bBuildInputsAccelerationStructure || (desc.Scratch == 0);
-	const bool bBuildInputsOperationHeaders = bInvalidBuildInputsScratch || (desc.OperationHeaders == 0);
-	const bool bInvalidBuildInputsOperationCount = bBuildInputsOperationHeaders || (desc.OperationCount == 0);
-	const bool bInvalidBuildInputsLayout = bInvalidBuildInputsOperationCount || (desc.Layout.InstanceCapacity == 0);
-	const bool bInvalidPtlasBuildInputs = bInvalidBuildInputsLayout || (desc.Layout.PartitionCount == 0);
-
-	if (bInvalidPtlasBuildInputs)
-	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan PTLAS build received incomplete device, command-buffer, layout, or GPU-address inputs.");
-	}
-	EndDynamicRenderingIfNeeded();
-
-	VulkanAccelerationStructureCommands::BuildPtlas(m_commandBuffer, m_rhi->GetCmdBuildPtlas(), desc);
-}
-
 void VulkanRenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 {
 	RhiContract::ValidateTraceRaysDesc(desc, m_queueType);

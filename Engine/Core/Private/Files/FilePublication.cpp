@@ -27,37 +27,6 @@ namespace Files
 		return false;
 	}
 
-	bool TryFinalizeTemporaryFileIfMissing(const std::filesystem::path& temporaryPath, const std::filesystem::path& finalPath, std::string& outErrorMessage)
-	{
-		std::error_code errorCode;
-		if (std::filesystem::exists(finalPath, errorCode))
-		{
-			CleanupTemporaryFile(temporaryPath);
-			outErrorMessage.clear();
-			return true;
-		}
-
-		errorCode.clear();
-		std::filesystem::rename(temporaryPath, finalPath, errorCode);
-		if (!errorCode)
-		{
-			outErrorMessage.clear();
-			return true;
-		}
-
-		std::error_code existsError;
-		if (std::filesystem::exists(finalPath, existsError))
-		{
-			CleanupTemporaryFile(temporaryPath);
-			outErrorMessage.clear();
-			return true;
-		}
-
-		CleanupTemporaryFile(temporaryPath);
-		outErrorMessage = std::format("Failed to move temporary file '{}' into place as '{}'", temporaryPath.string(), finalPath.string());
-		return false;
-	}
-
 	void CleanupTemporaryFile(const std::filesystem::path& temporaryPath, std::ofstream* output) noexcept
 	{
 		if (output != nullptr && output->is_open())

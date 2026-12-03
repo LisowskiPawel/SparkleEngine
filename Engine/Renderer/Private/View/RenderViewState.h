@@ -9,11 +9,6 @@
 #include <DirectXMath.h>
 
 #include <cstdint>
-#include <memory>
-
-class RenderRayTracingViewPlanner;
-struct PreparedRenderScene;
-struct RayTracingPtlasPartitionPlan;
 
 enum class RenderViewInvalidationReason : std::uint32_t
 {
@@ -59,15 +54,13 @@ struct RenderViewBuildRequest;
 class RenderViewState final
 {
 public:
-	RenderViewState();
-	~RenderViewState() noexcept;
+	RenderViewState() = default;
 
 	RenderViewState(const RenderViewState&) = delete;
 	RenderViewState& operator=(const RenderViewState&) = delete;
 
 	void Invalidate(RenderViewInvalidationReason reason) noexcept;
 	void UpdateTemporal(RenderView& view, const RenderViewBuildRequest& request) noexcept;
-	RayTracingPtlasPartitionPlan BuildRayTracingPlan(const PreparedRenderScene& preparedScene, const DirectX::XMFLOAT3& cameraPosition) noexcept;
 
 	RenderViewInvalidationReason GetLastInvalidationReasons() const noexcept { return m_lastInvalidationReasons; }
 
@@ -100,7 +93,6 @@ private:
 	std::uint64_t m_shaderGeneration = 0u;
 	std::uint64_t m_imageProviderGeneration = 0u;
 	std::uint64_t m_graphTopologyGeneration = 0u;
-	std::unique_ptr<RenderRayTracingViewPlanner> m_rayTracingPlanner;
 	std::uint32_t m_temporalSampleIndex = 0u;
 	RenderViewInvalidationReason m_pendingInvalidationReasons = RenderViewInvalidationReason::ExplicitReset;
 	RenderViewInvalidationReason m_lastInvalidationReasons = RenderViewInvalidationReason::ExplicitReset;

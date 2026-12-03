@@ -22,7 +22,7 @@ namespace SparkleLauncher
 		~LauncherSceneView() override;
 
 	signals:
-		void ActionRequested(const QString& contentId, const QString& levelId, LauncherLevelAction action);
+		void ActionRequested(const QString& levelId, LauncherLevelAction action);
 		void CurrentItemChanged(const QRect& rect);
 
 	protected:
@@ -43,7 +43,6 @@ namespace SparkleLauncher
 		QPushButton* m_sourceButton = nullptr;
 		QPushButton* m_primaryButton = nullptr;
 		QString m_restoreLevelId;
-		QString m_resetContentId;
 		int m_previousRow = 0;
 		QPoint m_clickPosition;
 	};

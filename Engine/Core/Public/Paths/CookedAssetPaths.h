@@ -11,6 +11,7 @@
 
 namespace Filesystem
 {
+	SPARKLE_CORE_API std::filesystem::path ShowcaseCookedDirectory(const std::filesystem::path& productRoot);
 	// Cooked product paths
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedAssetRootPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedShaderRootPath();

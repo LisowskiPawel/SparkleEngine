@@ -49,8 +49,7 @@ VkAccelerationStructureGeometryKHR VulkanRayTracingServices::BuildBottomLevelGeo
 VulkanRayTracingServices::VulkanRayTracingServices(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
     m_rhi(&rhi),
     m_memoryAllocator(&memoryAllocator),
-    m_tlasServices(rhi, memoryAllocator),
-    m_ptlasServices(rhi, memoryAllocator)
+    m_tlasServices(rhi, memoryAllocator)
 {
 }
 
@@ -62,16 +61,6 @@ RhiTlasService& VulkanRayTracingServices::GetTlasService() noexcept
 const RhiTlasService& VulkanRayTracingServices::GetTlasService() const noexcept
 {
 	return m_tlasServices;
-}
-
-RhiPtlasService& VulkanRayTracingServices::GetPtlasService() noexcept
-{
-	return m_ptlasServices;
-}
-
-const RhiPtlasService& VulkanRayTracingServices::GetPtlasService() const noexcept
-{
-	return m_ptlasServices;
 }
 
 RhiRayTracingAccelerationStructurePrebuildInfo VulkanRayTracingServices::GetBottomLevelAccelerationStructurePrebuildInfo(const RhiRayTracingGeometryDesc& geometry) const noexcept

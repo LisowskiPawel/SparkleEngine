@@ -1,14 +1,14 @@
 #include "SparkleLauncher/MaintenanceOperations.h"
 
+#include "Core/Public/Paths/FileSystemPaths.h"
+
 #include "Maintenance/MaintenanceCleanSteps.h"
 #include "Workspace/LauncherProductPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <algorithm>
-
 namespace SparkleLauncher
 {
-	static bool PrepareMaintenanceRequest(MaintenanceOperationPlan& plan, std::span<const CleanScope> scopes)
+	static bool PrepareMaintenanceRequest(MaintenanceOperationPlan& plan)
 	{
 		if (!HasBuildSources(plan.Request.WorkspaceRoot))
 		{
@@ -16,24 +16,9 @@ namespace SparkleLauncher
 			plan.ReadinessMessages.push_back(plan.Operation.Failure->Summary);
 			return false;
 		}
-		const bool bScopeRequiresContent = std::any_of(scopes.begin(), scopes.end(), CleanScopeRequiresContent);
-		const bool bNeedsProjectScope = plan.Request.RequestedCleanTargets.empty() && bScopeRequiresContent;
-		const bool bRequiresContent = plan.Request.bCleanLevelContent || bNeedsProjectScope;
-		const auto projectRoot = ResolveProjectRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId);
-		if ((bRequiresContent || !plan.Request.ContentId.empty()) && projectRoot.empty())
-		{
-			SetOperationFailure(
-			    plan.Operation,
-			    OperationProblemKind::Prerequisite,
-			    "The selected clean scope requires a content project.",
-			    "Select a content project or remove project-owned outputs from the clean request, then retry.");
-
-			plan.ReadinessMessages.push_back(plan.Operation.Failure->Summary);
-			return false;
-		}
 		if (plan.Request.bCleanLevelContent)
 		{
-			plan.Request.RequestedCleanTargets = BuildLevelCleanPaths(projectRoot, {});
+			plan.Request.RequestedCleanTargets = BuildLevelCleanPaths(Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot), {});
 		}
 		return true;
 	}
@@ -53,8 +38,7 @@ namespace SparkleLauncher
 		plan.Operation = MakeOperationRecord(definition->Id, definition->DisplayName);
 		try
 		{
-			const auto& scopes = request.RequestedCleanScopes;
-			if (!PrepareMaintenanceRequest(plan, scopes))
+			if (!PrepareMaintenanceRequest(plan))
 			{
 				return plan;
 			}

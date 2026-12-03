@@ -98,7 +98,7 @@ static void UpsertDescriptorBinding(VulkanRhi& rhi, std::vector<PendingDescripto
 	descriptorBindings.push_back(pendingBinding);
 }
 
-static VkDescriptorType ToVkDescriptorType(ShaderParameterSemanticKind semanticKind, const VulkanRhi& rhi) noexcept
+static VkDescriptorType ToVkDescriptorType(ShaderParameterSemanticKind semanticKind) noexcept
 {
 	switch (semanticKind)
 	{
@@ -115,8 +115,7 @@ static VkDescriptorType ToVkDescriptorType(ShaderParameterSemanticKind semanticK
 		case ShaderParameterSemanticKind::SamplerSet:
 			return VK_DESCRIPTOR_TYPE_SAMPLER;
 		case ShaderParameterSemanticKind::AccelerationStructure:
-			return rhi.GetRayTracingCapabilities().Groups.Provider.SelectedTlasProvider == ERhiRayTracingTlasProvider::Ptlas ? VK_DESCRIPTOR_TYPE_PARTITIONED_ACCELERATION_STRUCTURE_NV
-			                                                                                                                 : VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+			return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
 
 		default:
 			return VK_DESCRIPTOR_TYPE_MAX_ENUM;
@@ -216,7 +215,7 @@ static void CompileParameterBindings(
 			continue;
 		}
 
-		const VkDescriptorType descriptorType = ToVkDescriptorType(bindingRecord.Kind, rhi);
+		const VkDescriptorType descriptorType = ToVkDescriptorType(bindingRecord.Kind);
 		if (descriptorType == VK_DESCRIPTOR_TYPE_MAX_ENUM)
 		{
 			continue;

@@ -136,9 +136,6 @@ namespace SparkleLauncher
 		addRule("#WorkflowScopeCheckBox", "color: " + textPrimary + "; font-size: 9.25pt; font-weight: 700;");
 		addRule("#WorkflowScopeDescription", "color: " + textSecondary + "; font-size: 8.5pt;");
 		addRule("#WorkflowScopeMetadata", "color: " + textMuted + "; font-size: 8.25pt; font-weight: 650; padding-left: 18px;");
-		addRule("#WorkflowAutomationNote", "background: #171a17; border: 1px solid " + divider + "; border-left: 2px solid " + accent + "; border-radius: 4px; margin-top: 8px;");
-		addRule("#WorkflowAutomationTitle", "color: " + accent + "; font-size: 8pt; font-weight: 700; letter-spacing: 0.25px;");
-		addRule("#WorkflowAutomationDetail", "color: " + textSecondary + "; font-size: 8.5pt;");
 		addRule("#ActionMetaPanel", "background: #181b19; border: none; border-top: 1px solid " + divider + ";");
 		addRule("#StatusRow", "background: transparent; border: none; border-top: 1px solid " + divider + "; padding: 10px 12px; margin-top: 0;");
 		addRule("#StatusLabel", "color: " + textPrimary + "; font-size: 9.25pt; font-weight: 650;");
@@ -165,12 +162,6 @@ namespace SparkleLauncher
 		addRule("#StatusActionButton[ActionState=\"running\"]", "background: #3c351f; color: #d8c996; border: 1px solid #736438;");
 		addRule("#StatusActionButton:disabled", "background: #2d312d; color: " + textMuted + "; border-color: #41483e;");
 		addRule("#MutedLabel", "color: " + textMuted + "; padding: 4px 0;");
-		addRule("#ActivitySummary", "color: " + textSecondary + "; background: transparent; font-size: 8.25pt; font-weight: 600; padding: 0 0 2px 0;");
-		addRule("#ActivitySummary[RunState=\"running\"]", "color: " + textPrimary + ";");
-		addRule("#ActivitySummary[RunState=\"done\"]", "color: " + UiColor(LauncherUi::Color::StateSuccess) + ";");
-		addRule("#ActivitySummary[RunState=\"blocked\"]", "color: " + warning + ";");
-		addRule("#ActivitySummary[RunState=\"canceled\"]", "color: " + warning + ";");
-		addRule("#ActivitySummary[RunState=\"failed\"]", "color: " + destructive + ";");
 
 		addRule(
 		    "#ActivityProgress",

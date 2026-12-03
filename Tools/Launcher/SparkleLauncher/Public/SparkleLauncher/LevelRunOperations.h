@@ -4,7 +4,6 @@
 #include "RHI/Public/Diagnostics/RhiGpuCrash.h"
 
 #include "SparkleLauncher/BuildProfileCatalog.h"
-#include "SparkleLauncher/LauncherContentDefaults.h"
 #include "SparkleLauncher/OperationModel.h"
 #include "SparkleLauncher/LauncherProcess.h"
 
@@ -32,7 +31,6 @@ namespace SparkleLauncher
 	struct LevelRunOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
-		std::string ContentId = kDefaultContentId;
 		LevelRunMode RunMode = LevelRunMode::Editor;
 		std::string ProductProfile = "DevelopmentEditor";
 		std::string LevelId;

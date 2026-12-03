@@ -4,7 +4,7 @@
 
 Use the [shared stage protocol](README.md#stage-protocol) and [frozen design and check inputs](../../../build/validation/portfolio-editor-stage0-20261128/REPORT.md). The remaining gates are listed in execution order.
 
-**Execution order: 02 of 21 (first focused visit).** Continue with Stages 1-2 in Wave 1. Resume / dependency: Stages 3-4 in Wave 6, with GameFramework stage 3 and its loading contract. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 02 of 21 (first focused visit).** Continue with Stages 1-2 in Wave 1 and Stages 3-4 in Wave 6. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 ## Outcome and ownership
 
@@ -74,9 +74,9 @@ Decisions ED-19 and ED-20. The read-only `SetCVar` case in the [frozen checks](.
 
 ## Stage 3: Bound maintainer persistence and forbid package authoring
 
-Open decisions ED-22, ED-23 and ED-24. Use the [owner and Editor receipt](../../../build/validation/portfolio-editor-stage3-20261130/REPORT.md) for the earlier observations and the [current save and reopen checks](../../../build/validation/portfolio-reduction/unversioned-contracts-20261203/REPORT.md) for the current document contract.
+Open decisions ED-22, ED-23 and ED-24. The current native save and reopen checks include camera, lighting, sky, object and material edits, invalid references after a recook, and the largest stock scene. [GameFramework receipt](../../../build/validation/portfolio-reduction/gameframework-stage-3/REPORT.md) [Earlier interactive observations](../../../build/validation/portfolio-editor-stage3-20261130/REPORT.md)
 
-1. Exercise saved camera and lighting choices, invalid object references after a recook, and the largest valid scene in the [frozen checks](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#stage-3). The level document stores the authored choices and references used by the current loader. Use the same writer and [GameFramework Stage 3](05_GameFramework.md#stage-3-simplify-level-description-and-immutable-view-publication).
+1. Repeat the File menu save and reopen check with the current document contract, using the [frozen checks](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#stage-3).
 2. Observe storage exhaustion during temporary output and confirm the full Editor shutdown bound with a pending save.
 3. Qualify the final relocated ShippingEditor reviewer archive once [BuildPackaging](09_BuildPackaging.md) supplies its reviewed release input inventory and matching products. Repeat the source-only admission, live edits, reset and supplied-file hash checks on that archive.
 
@@ -88,7 +88,7 @@ Finish the outstanding window and input cells in the [frozen checks](../../../bu
 
 Use the [cleanup receipt](../../../build/validation/portfolio-editor-cleanup-20261203/REPORT.md) and [shared stage protocol](README.md#stage-protocol).
 
-- Link the current ShowcaseEditor candidate after the concurrent native build settles. Exercise the Outliner and Sky controls by pointer, keyboard undo and redo, source save and reload, Console input and shader reload failure, and the changed restart and capture controls on the matching build. Use a disposable source workspace for writes.
+- Use a matching ShowcaseEditor build and cooked shaders once Renderer resolves the OutputEncodingCS reflection failure. Exercise the Outliner and Sky controls by pointer, keyboard undo and redo, source save and reload, Console input and shader reload failure, and the changed restart and capture controls on the matching build. Use a disposable source workspace for writes.
 - Complete the remaining versioning review through the viewport request, frame presentation and edit submission owners. Preserve stale-work rejection and existing undo behavior through their live identities.
 
 ## Ownership handover

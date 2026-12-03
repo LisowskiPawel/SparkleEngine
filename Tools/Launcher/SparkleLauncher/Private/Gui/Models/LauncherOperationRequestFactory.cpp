@@ -1,6 +1,5 @@
 #include "Gui/Models/LauncherOperationRequestFactory.h"
 
-#include "Gui/Models/LauncherContentModel.h"
 #include "Gui/App/LauncherSettings.h"
 
 #include <QtCore/QRegularExpression>
@@ -46,11 +45,10 @@ namespace SparkleLauncher
 		return compiler;
 	}
 
-	BuildWorkspaceOperationRequest BuildWorkspacePlanRequest(const std::filesystem::path& workspaceRoot, const LauncherContentModel& contentModel, const LauncherSettings& settings)
+	BuildWorkspaceOperationRequest BuildWorkspacePlanRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings)
 	{
 		BuildWorkspaceOperationRequest request;
 		request.WorkspaceRoot = workspaceRoot;
-		request.ContentId = contentModel.ContentId().toStdString();
 		request.EditorProfile = settings.EditorProfile().toStdString();
 		request.GameProfile = settings.GameProfile().toStdString();
 		request.PreferredIde = ResolveSelectedWorkspaceIde(settings);
@@ -61,21 +59,18 @@ namespace SparkleLauncher
 
 	LauncherOperationRequest BuildLauncherOperationRequest(
 	    const std::filesystem::path& workspaceRoot,
-	    const LauncherContentModel& contentModel,
 	    const LauncherSettings& settings,
 	    const QString& operationId)
 	{
 		const std::string id = operationId.toStdString();
-		const std::string contentId = contentModel.ContentId().toStdString();
 		if (FindBuildWorkspaceOperationDefinition(id) != nullptr)
 		{
-			return {.OperationId = operationId, .Inputs = BuildWorkspacePlanRequest(workspaceRoot, contentModel, settings)};
+			return {.OperationId = operationId, .Inputs = BuildWorkspacePlanRequest(workspaceRoot, settings)};
 		}
 		if (FindCookOperationDefinition(id) != nullptr)
 		{
 			CookOperationRequest inputs;
 			inputs.WorkspaceRoot = workspaceRoot;
-			inputs.ContentId = contentId;
 			inputs.GameProfile = settings.GameProfile().toStdString();
 			inputs.SelectedScopes = ParseSelectedScopes(settings.CookScopes(), TryParseCookWorkspaceScope);
 			inputs.ShaderBackend = settings.ShaderBackend().toStdString();
@@ -84,13 +79,12 @@ namespace SparkleLauncher
 		}
 		if (FindLevelOperationDefinition(id) != nullptr)
 		{
-			return {.OperationId = operationId, .Inputs = LevelOperationRequest{.WorkspaceRoot = workspaceRoot, .ContentId = contentId}};
+			return {.OperationId = operationId, .Inputs = LevelOperationRequest{.WorkspaceRoot = workspaceRoot}};
 		}
 		if (FindLevelRunOperationDefinition(id) != nullptr)
 		{
 			LevelRunOperationRequest inputs;
 			inputs.WorkspaceRoot = workspaceRoot;
-			inputs.ContentId = contentId;
 			inputs.RunMode = settings.RunMode() == "game" ? LevelRunMode::Game : LevelRunMode::Editor;
 			inputs.ProductProfile = inputs.RunMode == LevelRunMode::Game ? settings.GameProfile().toStdString() : settings.EditorProfile().toStdString();
 			inputs.GraphicsApi = settings.GraphicsApi().toStdString();
@@ -106,7 +100,6 @@ namespace SparkleLauncher
 		{
 			MaintenanceOperationRequest inputs;
 			inputs.WorkspaceRoot = workspaceRoot;
-			inputs.ContentId = contentId;
 			inputs.EditorProfile = settings.EditorProfile().toStdString();
 			return {.OperationId = operationId, .Inputs = std::move(inputs)};
 		}
@@ -116,14 +109,12 @@ namespace SparkleLauncher
 
 	ActionCleanTargetRequest BuildActionCleanTargetRequest(
 	    const std::filesystem::path& workspaceRoot,
-	    const LauncherContentModel& contentModel,
 	    const LauncherSettings& settings,
 	    const QString& operationId)
 	{
 		return ActionCleanTargetRequest{
 		    workspaceRoot,
 		    operationId.toStdString(),
-		    contentModel.ContentId().toStdString(),
 		    settings.EditorProfile().toStdString(),
 		    settings.GameProfile().toStdString(),
 		    ParseSelectedScopes(settings.BuildScopes(), TryParseBuildWorkspaceScope),
@@ -132,12 +123,11 @@ namespace SparkleLauncher
 
 	LauncherOperationRequest BuildActionCleanOperationRequest(
 	    const std::filesystem::path& workspaceRoot,
-	    const LauncherContentModel& contentModel,
 	    const LauncherSettings& settings,
 	    const QString& operationId)
 	{
-		LauncherOperationRequest request = BuildLauncherOperationRequest(workspaceRoot, contentModel, settings, "workspace.clean");
-		const ActionCleanTargetRequest cleanRequest = BuildActionCleanTargetRequest(workspaceRoot, contentModel, settings, operationId);
+		LauncherOperationRequest request = BuildLauncherOperationRequest(workspaceRoot, settings, "workspace.clean");
+		const ActionCleanTargetRequest cleanRequest = BuildActionCleanTargetRequest(workspaceRoot, settings, operationId);
 		std::get<MaintenanceOperationRequest>(request.Inputs).RequestedCleanTargets = BuildActionCleanPaths(cleanRequest);
 		return request;
 	}

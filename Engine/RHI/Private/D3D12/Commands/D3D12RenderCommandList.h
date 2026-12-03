@@ -93,7 +93,6 @@ public:
 	    RhiGpuVirtualAddress scratchGpuAddress,
 	    RhiGpuVirtualAddress resultGpuAddress,
 	    ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept override;
-	void BuildPtlas(const RhiPtlasBuildCommandDesc& desc) noexcept override;
 	void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept override;
 	void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept override;
 	void TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept override;

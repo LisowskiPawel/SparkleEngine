@@ -169,15 +169,9 @@ const CompiledBinding* VulkanRenderCommandList::FindBindingByIndex(const VulkanB
 void VulkanRenderCommandList::WriteAccelerationStructureBinding(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiResourceHandle resourceHandle) noexcept
 {
 	VulkanGpuAllocationRecord* const allocation = m_memoryAllocator != nullptr ? m_memoryAllocator->FindAllocationRecord(resourceHandle) : nullptr;
-	if (allocation == nullptr || (allocation->AccelerationStructure == VK_NULL_HANDLE && !allocation->bIsPtlas))
+	if (allocation == nullptr || allocation->AccelerationStructure == VK_NULL_HANDLE)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure binding references an unresolved resource.");
-	}
-
-	if (allocation->bIsPtlas)
-	{
-		m_descriptorAllocator->WritePtlasDescriptor(descriptorSet, binding, allocation->DeviceAddress);
-		return;
 	}
 
 	m_descriptorAllocator->WriteAccelerationStructureDescriptor(descriptorSet, binding, allocation->AccelerationStructure);

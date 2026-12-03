@@ -44,11 +44,6 @@ namespace EngineRenderingSettingsPersistence
 		visit("r.RayReconstruction.Mode", &EngineRenderingSettingsState::RayReconstructionMode);
 		visit("r.GBuffer.Algorithm", &EngineRenderingSettingsState::SelectedGBufferAlgorithm);
 		visit("r.RayTracing.Tlas.Refit", &EngineRenderingSettingsState::bRefitTlas);
-		visit("r.RayTracing.PreferPtlas", &EngineRenderingSettingsState::bPtlasActive);
-		visit("r.RayTracing.Ptlas.PartitionsPerAxis", &EngineRenderingSettingsState::PtlasPartitionsPerAxis);
-		visit("r.RayTracing.Ptlas.PartitionUpdateMode", &EngineRenderingSettingsState::PtlasPartitionUpdateMode);
-		visit("r.RayTracing.Ptlas.MarkAllDynamicInPartition", &EngineRenderingSettingsState::bPtlasMarkAllDynamicInPartition);
-		visit("r.RayTracing.Ptlas.ModeChangeDistance", &EngineRenderingSettingsState::PtlasModeChangeDistance);
 	}
 
 	static bool IsPersistedName(std::string_view name)

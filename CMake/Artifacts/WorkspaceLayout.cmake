@@ -83,7 +83,6 @@ endif()
 
 set(_sparkle_product_root "${_sparkle_active_artifact_root}/dev")
 set(_sparkle_tool_artifact_root "${_sparkle_product_root}/Tools")
-set(_sparkle_project_artifact_root "${_sparkle_product_root}/Projects")
 set(_sparkle_runtime_support_artifact_root "${_sparkle_product_root}/Engine/Binaries")
 set(_sparkle_library_artifact_root "${_sparkle_product_root}/libraries")
 set(_sparkle_symbol_artifact_root "${_sparkle_active_artifact_root}/symbols")

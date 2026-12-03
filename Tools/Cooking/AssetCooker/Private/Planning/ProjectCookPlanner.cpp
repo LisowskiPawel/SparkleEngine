@@ -2,47 +2,17 @@
 #include "ToolOutputPaths.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Level/LevelDocumentReader.h"
 #include "ProjectLevelCatalog.h"
 #include "SourceSceneImporter.h"
 
-#include <algorithm>
 #include <format>
 #include <map>
 #include <optional>
 #include <system_error>
 #include <unordered_set>
 #include <utility>
-
-bool ProjectCookPlanner::TryFindWorkspaceRoot(const std::filesystem::path& startPath, std::filesystem::path& outWorkspaceRoot)
-{
-	std::error_code error;
-	std::filesystem::path currentPath = Paths::Normalize(startPath.empty() ? std::filesystem::current_path(error) : startPath);
-	if (error)
-	{
-		return false;
-	}
-	if (!std::filesystem::is_directory(currentPath))
-	{
-		currentPath = currentPath.parent_path();
-	}
-
-	const std::optional<std::filesystem::path> workspaceRoot = Filesystem::FindAncestorWithMarker(currentPath, Filesystem::kWorkspaceMarker);
-	const bool bWorkspaceFound = workspaceRoot.has_value();
-	const bool bEnginePresent = bWorkspaceFound && PathExists(*workspaceRoot / "Engine" / std::string(Filesystem::kEngineMarker));
-	const bool bProjectsPresent = bEnginePresent && PathExists(*workspaceRoot / "Projects");
-	const bool bToolsPresent = bProjectsPresent && PathExists(*workspaceRoot / "Tools");
-
-	if (!bToolsPresent)
-	{
-		return false;
-	}
-
-	outWorkspaceRoot = *workspaceRoot;
-	return true;
-}
 
 std::optional<std::string_view> ProjectCookPlanner::ResolveToolProfile(std::string_view configuration) noexcept
 {
@@ -61,60 +31,21 @@ std::optional<std::string_view> ProjectCookPlanner::ResolveToolProfile(std::stri
 	return std::nullopt;
 }
 
-std::vector<std::string> ProjectCookPlanner::DiscoverProjects(const std::filesystem::path& workspaceRoot, AssetCookerDiagnostics& diagnostics)
-{
-	std::vector<std::string> projects;
-	const std::filesystem::path projectsRoot = workspaceRoot / "Projects";
-	if (!PathExists(projectsRoot))
-	{
-		diagnostics.AddError("Projects directory was not found.", projectsRoot);
-		return projects;
-	}
-
-	std::error_code iteratorError;
-	for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(projectsRoot, iteratorError))
-	{
-		std::error_code statusError;
-		const std::string projectName = entry.path().filename().string();
-		const bool bProjectDirectory = entry.is_directory(statusError) && projectName != "TemplateProject";
-		const bool bProjectMarkerPresent = bProjectDirectory && PathExists(entry.path() / std::string(Filesystem::kProjectMarker));
-
-		if (bProjectMarkerPresent)
-		{
-			projects.push_back(projectName);
-		}
-	}
-
-	std::sort(projects.begin(), projects.end());
-	if (projects.empty())
-	{
-		diagnostics.AddError("No runnable projects were found under Projects.");
-	}
-	return projects;
-}
-
 bool ProjectCookPlanner::BuildProjectCookPlan(
     const std::filesystem::path& workspaceRoot,
-    std::string_view projectName,
+    const std::filesystem::path& projectRoot,
     std::string_view toolProfile,
     AssetCookerCategory category,
     AssetCookerProjectCookPlan& outPlan,
     AssetCookerDiagnostics& diagnostics)
 {
 	outPlan = {};
-	outPlan.projectName = std::string(projectName);
 	const auto outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
-	outPlan.projectRoot = workspaceRoot / "Projects" / projectName;
+	outPlan.projectRoot = projectRoot;
 	outPlan.shaderCompilerPath = outputs.ToolTargetOutputs("ShaderCompiler", toolProfile).BinaryDirectory / "ShaderCompiler.exe";
 	outPlan.textureCookerPath = outputs.ToolTargetOutputs("TextureCooker", toolProfile).BinaryDirectory / "TextureCooker.exe";
 	outPlan.temporaryRoot = outputs.ToolScratchDirectory("AssetCooker", toolProfile);
 	AddPlanSteps(category, outPlan.steps);
-
-	if (!PathExists(outPlan.projectRoot / std::string(Filesystem::kProjectMarker)))
-	{
-		diagnostics.AddError("Project marker was not found.", outPlan.projectRoot / std::string(Filesystem::kProjectMarker));
-		return false;
-	}
 
 	if (!CategoryNeedsScenes(category))
 	{
@@ -122,12 +53,6 @@ bool ProjectCookPlanner::BuildProjectCookPlan(
 	}
 
 	return CollectSceneProducts(outPlan, diagnostics);
-}
-
-bool ProjectCookPlanner::PathExists(const std::filesystem::path& path)
-{
-	std::error_code error;
-	return std::filesystem::exists(path, error) && !error;
 }
 
 bool ProjectCookPlanner::CategoryNeedsScenes(AssetCookerCategory category) noexcept
@@ -223,15 +148,11 @@ bool ProjectCookPlanner::CollectSceneProducts(AssetCookerProjectCookPlan& plan, 
 
 void ProjectCookPlanner::AddPlanSteps(AssetCookerCategory category, std::vector<AssetCookerPlanStep>& outSteps)
 {
-	outSteps.clear();
-	if (category == AssetCookerCategory::All)
-	{
-		outSteps = {AssetCookerPlanStep::Shaders, AssetCookerPlanStep::Textures, AssetCookerPlanStep::SceneAssets};
-		return;
-	}
-
 	switch (category)
 	{
+		case AssetCookerCategory::All:
+			outSteps = {AssetCookerPlanStep::Shaders, AssetCookerPlanStep::Textures, AssetCookerPlanStep::SceneAssets};
+			break;
 		case AssetCookerCategory::Shaders:
 			outSteps.push_back(AssetCookerPlanStep::Shaders);
 			break;

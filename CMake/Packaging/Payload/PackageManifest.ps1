@@ -13,7 +13,10 @@ function Assert-PackageManifest
         {
             throw "Duplicate or reserved manifest path: '$($file.Path)'."
         }
-        if ($file.Path.StartsWith('CMake/Diagnostics/', [StringComparison]::OrdinalIgnoreCase) -or
+        if ($file.Path -match '^Projects/(?!Showcase/)' -or
+            $file.Path -match '^artifacts/dev/Projects/(?!Showcase/|Shared/Cooked/Shaders/)' -or
+            $file.Path -match '(^|/)\.sparkle-project$' -or
+            $file.Path.StartsWith('CMake/Diagnostics/', [StringComparison]::OrdinalIgnoreCase) -or
             $file.Path.StartsWith('artifacts/gpu-crash/', [StringComparison]::OrdinalIgnoreCase) -or
             $file.Path -match '(^|/)recook\.signal$' -or
             $file.Path -match '(^|/)\.publication-incomplete$' -or
@@ -33,7 +36,7 @@ function Assert-PackageManifest
         {
             throw "Incomplete or private-path payload declaration: '$($file.Path)'."
         }
-        if (($file.Component -eq 'Game' -or $file.Path -match '^artifacts/dev/Projects/[^/]+/Binaries/ShippingGame/') -and $file.Path -match '(?i)(Qt6|SparkleEditor|AssetCooker|TextureCooker|ShaderCompiler)')
+        if (($file.Component -eq 'Game' -or $file.Path -match '^artifacts/dev/Projects/Showcase/Binaries/ShippingGame/') -and $file.Path -match '(?i)(Qt6|SparkleEditor|AssetCooker|TextureCooker|ShaderCompiler)')
         {
             throw "Editor/authoring dependency in Game component: '$($file.Path)'."
         }
@@ -52,7 +55,7 @@ function Assert-PackageLayout
 {
     param($Manifest)
     $paths = [Collections.Generic.HashSet[string]]::new([string[]] @($Manifest.Files.Path), [StringComparer]::OrdinalIgnoreCase)
-    foreach ($path in @('LaunchSparkle.cmd', '.sparkle', 'Engine/.sparkle-engine', 'Projects/Showcase/.sparkle-project', 'Projects/Showcase/Levels.catalog', 'Config/DefaultEngine.ini'))
+    foreach ($path in @('LaunchSparkle.cmd', '.sparkle', 'Engine/.sparkle-engine', 'Config/DefaultEngine.ini'))
     {
         if (@($Manifest.Files | Where-Object Path -ceq $path).Count -ne 1) { throw "Missing package recipe input: '$path'." }
     }
@@ -60,6 +63,10 @@ function Assert-PackageLayout
                         'artifacts/dev/Projects/Showcase/Cooked/Shaders/CookedShaderLibrary.slib', 'artifacts/dev/Projects/Showcase/Cooked/Shaders/ShaderDependencies.sdep'))
     {
         if (@($Manifest.Files | Where-Object Path -ceq $path).Count -ne 1) { throw "Missing installed content input: '$path'." }
+    }
+    if (!@($Manifest.Files | Where-Object { $_.Path -cmatch '^Projects/Showcase/Levels/[^/]+\.level$' }).Count)
+    {
+        throw 'Missing Showcase runtime level documents.'
     }
     if (!@($Manifest.Files | Where-Object { $_.Path.StartsWith('Engine/Assets/') -and $_.Role -eq 'EngineContent' }).Count)
     {

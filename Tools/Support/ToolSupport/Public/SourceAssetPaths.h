@@ -22,5 +22,4 @@ namespace SparkleTools
 	std::filesystem::path GetSourceAssetRoot(SourceAssetType type, SourceAssetRoot root);
 	// Absolute files are accepted directly; relative inputs search project assets before engine assets.
 	std::optional<std::filesystem::path> ResolveSourceAssetPath(const std::filesystem::path& inputPath, SourceAssetType type);
-	std::filesystem::path ImportedTextureCacheRoot();
 }

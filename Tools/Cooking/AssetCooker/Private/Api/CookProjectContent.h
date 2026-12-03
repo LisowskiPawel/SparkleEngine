@@ -9,7 +9,6 @@
 struct AssetCookerRequest final
 {
 	std::filesystem::path workspaceRoot;
-	std::string projectName;
 	std::string configuration = "DevelopmentGame";
 	std::string toolProfile;
 	AssetCookerCategory category = AssetCookerCategory::All;

@@ -2,20 +2,19 @@
 
 #include "Fbx/FbxImporter.h"
 
-#include "Fbx/FbxAnimationImporter.h"
-#include "Fbx/FbxCameraImporter.h"
-#include "Fbx/FbxEmbeddedTextureImporter.h"
 #include "Assimp/AssimpGeometryImporter.h"
-#include "Fbx/FbxLightImporter.h"
 #include "Assimp/AssimpMaterialImporter.h"
 #include "Assimp/AssimpSceneReader.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Fbx/FbxAnimationImporter.h"
+#include "Fbx/FbxCameraImporter.h"
+#include "Fbx/FbxLightImporter.h"
 
 #include <assimp/Importer.hpp>
 #include <assimp/config.h>
 
 #include <cmath>
-#include <vector>
+#include <format>
 
 static float ReadSourceMetersPerUnit(const Assimp::Importer& importer)
 {
@@ -35,6 +34,11 @@ SourceImportOutput ImportFbxScene(const std::filesystem::path& filePath)
 	Assimp::Importer importer;
 	importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
 	const aiScene& scene = AssimpSceneReader::LoadScene(filePath, importer);
+	if (scene.mNumTextures != 0)
+	{
+		throw Diagnostics::Error(std::format("FBX source '{}' contains embedded textures. Export the images as external files and update the material references.", filePath.string()));
+	}
+
 	const float sourceMetersPerUnit = ReadSourceMetersPerUnit(importer);
 	output.provenance.sourceMetersPerUnit = sourceMetersPerUnit;
 	output.scene.materials.reserve(scene.mNumMaterials);
@@ -42,8 +46,7 @@ SourceImportOutput ImportFbxScene(const std::filesystem::path& filePath)
 	output.scene.meshPrimitives.reserve(scene.mNumMeshes);
 	output.scene.meshInstances.reserve(importedMeshInstanceCount);
 
-	const std::vector<std::filesystem::path> embeddedTexturePaths = FbxEmbeddedTextureImporter::ExtractTextures(scene);
-	AssimpMaterialImporter::ImportMaterials(scene, filePath.parent_path(), embeddedTexturePaths, output.scene);
+	AssimpMaterialImporter::ImportMaterials(scene, filePath.parent_path(), output.scene);
 
 	AssimpGeometryImporter::ImportGeometry(scene, output.scene);
 	FbxCameraImporter::ImportCameras(scene, sourceMetersPerUnit, output.scene);

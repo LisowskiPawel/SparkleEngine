@@ -5,45 +5,12 @@
 #include "../Dispatch/AssetCookerDispatcher.h"
 #include "../Planning/ProjectCookPlan.h"
 
+#include "Core/Public/Paths/FileSystemPaths.h"
+
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
-#include <vector>
-
-static bool ResolveWorkspaceRoot(const std::filesystem::path& requestedRoot, AssetCookerDiagnostics& diagnostics, std::filesystem::path& outWorkspaceRoot)
-{
-	if (!requestedRoot.empty())
-	{
-		outWorkspaceRoot = std::filesystem::absolute(requestedRoot).lexically_normal();
-		return true;
-	}
-
-	std::error_code currentPathError;
-	const std::filesystem::path currentPath = std::filesystem::current_path(currentPathError);
-	if (currentPathError || !ProjectCookPlanner::TryFindWorkspaceRoot(currentPath, outWorkspaceRoot))
-	{
-		diagnostics.AddError("Failed to resolve workspace root. Pass --root or set workspaceRoot.");
-		return false;
-	}
-
-	return true;
-}
-
-static bool ResolveProjects(const std::filesystem::path& workspaceRoot, std::string_view projectName, AssetCookerDiagnostics& diagnostics, std::vector<std::string>& outProjects)
-{
-	const bool bAllProjects = projectName.empty() || projectName == "ALL";
-	const bool bAllAlias = projectName == "All" || projectName == "all";
-	if (!bAllProjects && !bAllAlias)
-	{
-		outProjects.emplace_back(projectName);
-		return true;
-	}
-
-	outProjects = ProjectCookPlanner::DiscoverProjects(workspaceRoot, diagnostics);
-	return !outProjects.empty();
-}
 
 static AssetCookerResult Finish(bool bSucceeded, AssetCookerDiagnostics& diagnostics)
 {
@@ -56,9 +23,10 @@ static AssetCookerResult Finish(bool bSucceeded, AssetCookerDiagnostics& diagnos
 AssetCookerResult CookProjectContent(const AssetCookerRequest& request)
 {
 	AssetCookerDiagnostics diagnostics;
-	std::filesystem::path workspaceRoot;
-	if (!ResolveWorkspaceRoot(request.workspaceRoot, diagnostics, workspaceRoot))
+	const auto workspaceRoot = Filesystem::FindWorkspaceRoot(request.workspaceRoot);
+	if (!workspaceRoot)
 	{
+		diagnostics.AddError("Sparkle workspace marker was not found. Pass --root with a Sparkle workspace.", request.workspaceRoot);
 		return Finish(false, diagnostics);
 	}
 
@@ -75,25 +43,12 @@ AssetCookerResult CookProjectContent(const AssetCookerRequest& request)
 		return Finish(false, diagnostics);
 	}
 
-	std::vector<std::string> projects;
-	if (!ResolveProjects(workspaceRoot, request.projectName, diagnostics, projects))
+	Filesystem::InitializeContentPaths(*workspaceRoot);
+	AssetCookerProjectCookPlan plan;
+	if (!ProjectCookPlanner::BuildProjectCookPlan(*workspaceRoot, Filesystem::GetProjectPath(), toolProfile, request.category, plan, diagnostics))
 	{
 		return Finish(false, diagnostics);
 	}
-
-	for (const std::string& projectName : projects)
-	{
-		AssetCookerProjectCookPlan plan;
-		if (!ProjectCookPlanner::BuildProjectCookPlan(workspaceRoot, projectName, toolProfile, request.category, plan, diagnostics))
-		{
-			return Finish(false, diagnostics);
-		}
-
-		if (!DispatchAssetCookPlan(plan, diagnostics))
-		{
-			return Finish(false, diagnostics);
-		}
-	}
-
-	return Finish(true, diagnostics);
+	const bool bSucceeded = DispatchAssetCookPlan(plan, diagnostics);
+	return Finish(bSucceeded, diagnostics);
 }

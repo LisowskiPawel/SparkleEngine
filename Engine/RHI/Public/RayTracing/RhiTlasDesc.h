@@ -5,14 +5,6 @@
 #include <array>
 #include <cstdint>
 
-struct RhiTlasCapabilities
-{
-	bool bSupportsTlasBuild = false;
-	bool bSupportsTlasUpdate = false;
-	bool bSupportsGpuReadableInstanceBuffer = false;
-	std::uint32_t InstanceDescSizeInBytes = 0;
-};
-
 enum class ERhiTlasBuildFlags : std::uint8_t
 {
 	None = 0,

@@ -1,5 +1,7 @@
 #include "SparkleLauncher/LevelOperations.h"
 
+#include "Core/Public/Paths/FileSystemPaths.h"
+
 #include "Levels/LevelSelectionCommit.h"
 #include "Workspace/LauncherProductPaths.h"
 #include "Operations/LauncherOperationProgress.h"
@@ -62,7 +64,7 @@ namespace SparkleLauncher
 
 		if (plan.Request.bSelectAvailableLevels)
 		{
-			const auto projectRoot = ResolveProjectRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId);
+			const auto projectRoot = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 			const bool bSelectionCommitted = CommitLevelSelection(projectRoot, plan.Request.RequestedLevelIds, true, operation);
 			if (!bSelectionCommitted)
 			{

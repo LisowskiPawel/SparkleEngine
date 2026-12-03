@@ -13,5 +13,4 @@ namespace PathFormatting
 	SPARKLE_CORE_API bool IsAsciiAlphaNumeric(char character) noexcept;
 	SPARKLE_CORE_API char ToLowerAscii(char character) noexcept;
 	SPARKLE_CORE_API std::string SanitizePathSegment(std::string_view segment, std::string_view fallback = "Unknown");
-	SPARKLE_CORE_API bool EndsWithIgnoreCase(std::string_view value, std::string_view suffix) noexcept;
 }

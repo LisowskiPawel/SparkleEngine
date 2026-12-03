@@ -4,7 +4,6 @@
 
 #include "RayTracing/RhiRayTracingService.h"
 #include "Vulkan/RayTracing/VulkanTlasServices.h"
-#include "Vulkan/RayTracing/VulkanPtlasServices.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <memory>
@@ -21,8 +20,6 @@ public:
 
 	RhiTlasService& GetTlasService() noexcept override;
 	const RhiTlasService& GetTlasService() const noexcept override;
-	RhiPtlasService& GetPtlasService() noexcept override;
-	const RhiPtlasService& GetPtlasService() const noexcept override;
 	RhiRayTracingAccelerationStructurePrebuildInfo GetBottomLevelAccelerationStructurePrebuildInfo(const RhiRayTracingGeometryDesc& geometry) const noexcept override;
 	RhiOwnedResourceHandle CreateRayTracingScratchBuffer(std::uint64_t sizeInBytes, std::wstring_view debugName) override;
 	RhiOwnedResourceHandle CreateRayTracingAccelerationStructureBuffer(std::uint64_t sizeInBytes, ERhiRayTracingAccelerationStructureType type, std::wstring_view debugName) override;
@@ -35,5 +32,4 @@ private:
 	VulkanRhi* m_rhi = nullptr;
 	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
 	VulkanTlasServices m_tlasServices;
-	VulkanPtlasServices m_ptlasServices;
 };

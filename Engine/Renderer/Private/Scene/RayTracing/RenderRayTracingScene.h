@@ -13,17 +13,15 @@ class RenderHardwareInterface;
 class GpuMeshCache;
 class PassExecutionDiagnostics;
 class RayTracingBlasCache;
-class RayTracingAccelerationStrategy;
+class RayTracingTlasBuilder;
 struct PreparedRenderScene;
 struct RenderMaterialTable;
 struct RenderPrimitive;
-struct RayTracingPtlasPartitionPlan;
-struct RayTracingCapabilityReport;
 
 class RenderRayTracingScene final
 {
 public:
-	RenderRayTracingScene(RenderHardwareInterface& renderHardwareInterface, const GpuMeshCache& meshes, const RayTracingCapabilityReport& capabilityReport) noexcept;
+	RenderRayTracingScene(RenderHardwareInterface& renderHardwareInterface, const GpuMeshCache& meshes) noexcept;
 	~RenderRayTracingScene() noexcept;
 
 	RenderRayTracingScene(const RenderRayTracingScene&) = delete;
@@ -31,8 +29,8 @@ public:
 	RenderRayTracingScene(RenderRayTracingScene&&) = delete;
 	RenderRayTracingScene& operator=(RenderRayTracingScene&&) = delete;
 
-	RenderRayTracingFrameBindings Prepare(const PreparedRenderScene& preparedScene, const RayTracingPtlasPartitionPlan& viewPlan) noexcept;
-	void Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, const RayTracingPtlasPartitionPlan& viewPlan, PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
+	RenderRayTracingFrameBindings Prepare(const PreparedRenderScene& preparedScene) noexcept;
+	void Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
 	void Clear() noexcept;
 	void SynchronizeShaderTablePlan(std::span<const RenderPrimitive> primitives, const RenderMaterialTable& materials) noexcept;
 
@@ -46,5 +44,5 @@ private:
 	RayTracingExecutionFrontend m_executionFrontend = RayTracingExecutionFrontend::None;
 	RayTracingShaderTablePlan m_shaderTablePlan;
 	std::unique_ptr<RayTracingBlasCache> m_blasCache;
-	std::unique_ptr<RayTracingAccelerationStrategy> m_accelerationStrategy;
+	std::unique_ptr<RayTracingTlasBuilder> m_tlasBuilder;
 };

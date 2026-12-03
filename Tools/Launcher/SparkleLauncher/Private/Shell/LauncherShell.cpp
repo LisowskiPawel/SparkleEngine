@@ -4,15 +4,13 @@
 #include "Operations/LauncherOperationExecution.h"
 #include "Workspace/LauncherRootResolver.h"
 #include "Workspace/LauncherProductPaths.h"
-#include "SparkleLauncher/ProjectResolver.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
 
 #include <optional>
 #include <ostream>
 
 namespace SparkleLauncher
 {
-	static std::optional<LauncherOperationInputs> BuildLauncherShellInputs(const std::filesystem::path& workspaceRoot, const std::string& contentId, const LauncherShellArguments& arguments)
+	static std::optional<LauncherOperationInputs> BuildLauncherShellInputs(const std::filesystem::path& workspaceRoot, const LauncherShellArguments& arguments)
 	{
 		const auto& operationId = arguments.RunOperationId;
 		const bool bSourceWorkspace = HasBuildSources(workspaceRoot);
@@ -22,7 +20,6 @@ namespace SparkleLauncher
 		{
 			return BuildWorkspaceOperationRequest{
 			    .WorkspaceRoot = workspaceRoot,
-			    .ContentId = contentId,
 			    .EditorProfile = editorProfile,
 			    .GameProfile = gameProfile,
 			    .PreferredIde = arguments.WorkspaceIdePreference,
@@ -32,7 +29,6 @@ namespace SparkleLauncher
 		{
 			CookOperationRequest request;
 			request.WorkspaceRoot = workspaceRoot;
-			request.ContentId = contentId;
 			request.GameProfile = gameProfile;
 			request.Mode = arguments.RequestedCookMode;
 			request.bShaderEnableDebugInfo = arguments.bShaderSymbols;
@@ -42,7 +38,7 @@ namespace SparkleLauncher
 		}
 		if (FindLevelOperationDefinition(operationId) != nullptr)
 		{
-			LevelOperationRequest request{.WorkspaceRoot = workspaceRoot, .ContentId = contentId};
+			LevelOperationRequest request{.WorkspaceRoot = workspaceRoot};
 			if (!arguments.LevelId.empty())
 			{
 				request.RequestedLevelIds = {arguments.LevelId};
@@ -53,7 +49,6 @@ namespace SparkleLauncher
 		{
 			return LevelRunOperationRequest{
 			    .WorkspaceRoot = workspaceRoot,
-			    .ContentId = contentId,
 			    .RunMode = arguments.Product,
 			    .ProductProfile = arguments.Product == LevelRunMode::Editor ? editorProfile : gameProfile,
 			    .LevelId = arguments.LevelId,
@@ -65,7 +60,6 @@ namespace SparkleLauncher
 		{
 			return MaintenanceOperationRequest{
 			    .WorkspaceRoot = workspaceRoot,
-			    .ContentId = contentId,
 			    .EditorProfile = editorProfile,
 			    .RequestedCleanScopes = {arguments.RequestedCleanScope},
 			    .bDestructiveActionConfirmed = arguments.bCleanConfirmed};
@@ -112,20 +106,13 @@ namespace SparkleLauncher
 		}
 
 		std::string failure;
-		const auto executableDirectory = Filesystem::GetExecutableDirectory();
-		const auto workspace = TryResolveLauncherRoot(arguments.StartPath, executableDirectory, failure);
+		const auto workspace = TryResolveLauncherRoot(arguments.StartPath, failure);
 		if (!workspace)
 		{
 			error << failure << '\n';
 			return 1;
 		}
-		const auto content = ResolveLauncherProject(*workspace, failure);
-		if (!content)
-		{
-			error << failure << '\n';
-			return 1;
-		}
-		const auto inputs = BuildLauncherShellInputs(*workspace, content->Id, arguments);
+		const auto inputs = BuildLauncherShellInputs(*workspace, arguments);
 		if (!inputs)
 		{
 			error << "Result: Failed\nProblem type: Planning\nWhat failed: Unknown --run operation: " << arguments.RunOperationId << "\nNext action: Use --help to choose a registered operation.\n";

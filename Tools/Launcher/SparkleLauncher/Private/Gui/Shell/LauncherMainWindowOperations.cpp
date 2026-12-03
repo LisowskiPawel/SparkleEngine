@@ -9,7 +9,6 @@
 #include "Gui/Widgets/LauncherActionWidgets.h"
 #include "Gui/App/LauncherBackend.h"
 #include "Gui/Models/LauncherOperationRequestFactory.h"
-#include "Gui/Models/LauncherContentModel.h"
 #include "Gui/App/LauncherSettings.h"
 #include "Gui/Models/LauncherWorkflowCatalog.h"
 
@@ -28,19 +27,13 @@ namespace SparkleLauncher
 			return;
 		}
 
-		if (OperationNeedsContent(operationId) && m_contentModel.ContentId().isEmpty())
-		{
-			const QString message = "Workspace content is unavailable. Confirm this is a complete Sparkle workspace.";
-			m_activityPanel->ShowMessage(message);
-			return;
-		}
 		if (operationId == "levels.sync")
 		{
 			m_sceneCatalog->SyncAllLevels();
 			return;
 		}
 
-		auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, operationId);
+		auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, operationId);
 		if (operationId == "workspace.clean")
 		{
 			const auto cleanScope = m_settings.CleanScope();
@@ -76,14 +69,11 @@ namespace SparkleLauncher
 			return;
 		}
 
-		LauncherOperationRequest request = BuildActionCleanOperationRequest(m_workspaceRoot, m_contentModel, m_settings, operationId);
+		LauncherOperationRequest request = BuildActionCleanOperationRequest(m_workspaceRoot, m_settings, operationId);
 
 		if (std::get<MaintenanceOperationRequest>(request.Inputs).RequestedCleanTargets.empty())
 		{
-			const QString message = OperationNeedsContent(operationId) && m_contentModel.ContentId().isEmpty() ? "Workspace content is unavailable for this workflow's generated outputs."
-			                                                                                                   : "No generated outputs were resolved for this workflow.";
-
-			m_activityPanel->ShowMessage(message);
+			m_activityPanel->ShowMessage("No generated outputs were resolved for this workflow.");
 			return;
 		}
 
@@ -104,22 +94,6 @@ namespace SparkleLauncher
 		}
 		const auto displayName = FindLauncherOperationDisplayName(operationId.toStdString());
 		return displayName ? QString::fromUtf8(displayName->data(), static_cast<qsizetype>(displayName->size())) : operationId;
-	}
-
-	bool LauncherMainWindow::OperationNeedsContent(const QString& operationId) const
-	{
-		if (operationId == "workspace.clean")
-		{
-			return CleanScopeSelectionRequiresContent(m_settings.CleanScope());
-		}
-
-		if (operationId == "workspace.build")
-		{
-			return m_settings.BuildScopes().contains("editor") || m_settings.BuildScopes().contains("game");
-		}
-
-		return operationId == LauncherScenesOperationId() || operationId == "levels.sync" || operationId == "levels.run" || operationId.startsWith("workspace.build.")
-		    || FindCookOperationDefinition(operationId.toStdString()) != nullptr;
 	}
 
 	QString LauncherMainWindow::CreateRunId()

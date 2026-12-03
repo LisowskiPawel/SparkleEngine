@@ -2,37 +2,28 @@
 
 #include "Core/Public/CoreAPI.h"
 
-#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string_view>
 
 namespace Filesystem
 {
-	inline constexpr std::string_view kWorkspaceMarker = ".sparkle";
-	inline constexpr std::string_view kEngineMarker = ".sparkle-engine";
-	inline constexpr std::string_view kProjectMarker = ".sparkle-project";
+	inline constexpr std::string_view kShowcaseName = "Showcase";
 
-	// Process paths
+	// An explicit layout wins. Otherwise prefer the executable's layout to the working directory.
+	SPARKLE_CORE_API std::optional<std::filesystem::path> FindWorkspaceRoot(const std::filesystem::path& requestedRoot = {});
+	SPARKLE_CORE_API std::filesystem::path ResolveWorkspaceRootPath();
+	SPARKLE_CORE_API std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot);
+	SPARKLE_CORE_API std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot, std::string_view variant);
+	// The relative Showcase directory is the same under the workspace and the built product tree.
+	SPARKLE_CORE_API std::filesystem::path ShowcaseDirectory(const std::filesystem::path& layoutRoot);
+
 	SPARKLE_CORE_API std::filesystem::path GetExecutablePath();
 	SPARKLE_CORE_API std::filesystem::path GetExecutableDirectory();
 
-	// Stateless root discovery for early bootstrap code
-	SPARKLE_CORE_API std::filesystem::path ResolveWorkspaceRootPath();
-	SPARKLE_CORE_API std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot);
-
-	// Cached workspace and content roots
+	// Hosts with overrides initialize before starting workers or reading process content paths.
+	SPARKLE_CORE_API void InitializeContentPaths(const std::filesystem::path& workspaceRoot, const std::filesystem::path& cookedRoot = {});
 	SPARKLE_CORE_API const std::filesystem::path& GetWorkspaceRootPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetProjectPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetEnginePath();
-	SPARKLE_CORE_API void ConfigureProjectRoot(const std::filesystem::path& projectRoot);
-
-	// Marker-based workspace and content discovery
-	SPARKLE_CORE_API std::optional<std::filesystem::path> FindAncestorWithMarker(const std::filesystem::path& startDir, std::string_view markerFileName, uint32_t maxDepth = 32);
-
-	SPARKLE_CORE_API std::optional<std::filesystem::path> DiscoverWorkspaceRoot();
-
-	SPARKLE_CORE_API std::optional<std::filesystem::path> DiscoverEngineRoot();
-
-	SPARKLE_CORE_API std::optional<std::filesystem::path> DiscoverProjectRoot();
 }

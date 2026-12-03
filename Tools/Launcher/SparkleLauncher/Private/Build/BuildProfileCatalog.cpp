@@ -1,5 +1,7 @@
 #include "SparkleLauncher/BuildProfileCatalog.h"
 
+#include "Core/Public/Paths/FileSystemPaths.h"
+
 #include <algorithm>
 #include <optional>
 #include <string>
@@ -34,9 +36,9 @@ namespace SparkleLauncher
 		return *found;
 	}
 
-	std::string BuildProjectTargetName(std::string_view projectName, const BuildProfile& profile)
+	std::string ShowcaseTargetName(const BuildProfile& profile)
 	{
-		std::string targetName(projectName);
+		std::string targetName(Filesystem::kShowcaseName);
 		targetName += profile.TargetSuffix;
 		return targetName;
 	}

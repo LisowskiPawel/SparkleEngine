@@ -9,7 +9,6 @@
 #include <span>
 
 #include "Commands/RhiQueue.h"
-#include "D3D12/RayTracing/D3D12NvapiRayTracingProvider.h"
 #include "Device/RenderHardwareInterface.h"
 #include "Interop/RhiInterposerHooks.h"
 #include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
@@ -74,8 +73,6 @@ public:
 	const ComPtr<ID3D12Fence1>& GetFence() const noexcept;
 	HANDLE GetFenceEvent() const noexcept;
 	D3D_FEATURE_LEVEL GetDeviceFeatureLevel() const noexcept;
-	D3D12NvapiRayTracingProvider& GetNvapiRayTracingProvider() noexcept;
-	const D3D12NvapiRayTracingProvider& GetNvapiRayTracingProvider() const noexcept;
 	D3D12GpuMemoryAllocator& GetMemoryAllocator() noexcept;
 	const D3D12GpuMemoryAllocator& GetMemoryAllocator() const noexcept;
 	bool TryUpgradeInterposerInterface(ERhiInterposerInterfaceKind kind, IUnknown* nativeInterface, REFIID requestedInterface, void** upgradedInterface) noexcept;
@@ -87,12 +84,10 @@ private:
 	void InitializeDebugLayer() noexcept;
 	void InitializeDeviceDiagnostics() noexcept;
 	void SelectAdapter() noexcept;
-	bool IsNvidiaAdapter() const noexcept;
 	void CreateFactory();
 	void CreateDevice();
 	void CreateMemoryAllocator();
 	void CheckRayTracingSupport() noexcept;
-	void SelectRayTracingTlasProvider() noexcept;
 	void CreateCommandQueues();
 	ComPtr<ID3D12CommandQueue> CreateInterposerGraphicsQueue() noexcept;
 	void DisableInterposer() noexcept;
@@ -106,7 +101,6 @@ private:
 	ComPtr<IDXGIAdapter1> m_adapter = nullptr;
 	ComPtr<ID3D12Device10> m_device = nullptr;
 	ComPtr<ID3D12Device10> m_externalDevice = nullptr;
-	D3D12NvapiRayTracingProvider m_nvapiRayTracingProvider;
 	std::unique_ptr<D3D12GpuMemoryAllocator> m_memoryAllocator;
 	std::array<std::unique_ptr<D3D12CommandQueue>, RhiQueueTypeCount> m_queues{};
 	ComPtr<ID3D12CommandQueue> m_externalCommandQueue = nullptr;

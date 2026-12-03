@@ -3,6 +3,7 @@
 #include "Gui/Operations/LauncherOperationRequest.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "ToolOutputPaths.h"
+#include "Core/Public/Paths/FileSystemPaths.h"
 
 namespace SparkleLauncher
 {
@@ -21,7 +22,7 @@ namespace SparkleLauncher
 	static OperationAccess CleanAccess(const MaintenanceOperationPlan& plan)
 	{
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot);
-		const auto project = outputs.ProjectArtifactRoot / plan.Request.ContentId;
+		const auto project = Filesystem::ShowcaseDirectory(outputs.ProductRoot);
 		if (plan.Request.bCleanLevelContent)
 		{
 			return {.Writes = kLevelSources};
@@ -34,7 +35,7 @@ namespace SparkleLauncher
 			{
 				writes |= kBuildTree;
 			}
-			else if (Paths::IsUnderRoot(path, project / "Cooked") || Paths::IsUnderRoot(path, outputs.SharedCookedProjectDirectory()))
+			else if (Paths::IsUnderRoot(path, project / "Cooked") || Paths::IsUnderRoot(path, outputs.SharedCookedDirectory()))
 			{
 				writes |= kCooked;
 			}

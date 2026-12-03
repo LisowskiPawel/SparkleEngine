@@ -1,5 +1,6 @@
 #include "ToolOutputPaths.h"
 
+#include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -34,7 +35,7 @@ namespace SparkleTools
 		const std::filesystem::path normalizedRoot = Paths::Normalize(workspaceRoot);
 		const std::filesystem::path canonicalBuildRoot = normalizedRoot / "build";
 		const auto buildRoot = variant.empty() ? canonicalBuildRoot : canonicalBuildRoot / "variants" / variant;
-		const auto artifactRoot = variant.empty() ? normalizedRoot / "artifacts" : normalizedRoot / "artifacts" / variant;
+		const auto artifactRoot = Filesystem::ResolveArtifactRootPath(normalizedRoot, variant);
 		const std::filesystem::path productRoot = artifactRoot / "dev";
 
 		return ToolOutputPaths{
@@ -42,7 +43,6 @@ namespace SparkleTools
 		    .DependencyCacheRoot = canonicalBuildRoot / "_deps",
 		    .ArtifactRoot = artifactRoot,
 		    .ProductRoot = productRoot,
-		    .ProjectArtifactRoot = productRoot / "Projects",
 		    .DiagnosticsRoot = artifactRoot / "diagnostics",
 		    .SymbolsRoot = artifactRoot / "symbols"};
 	}
@@ -78,25 +78,20 @@ namespace SparkleTools
 		return BuildRoot / "private" / "tools" / "SparkleLauncher";
 	}
 
-	ToolTargetOutputPaths ToolOutputPaths::ProjectTargetOutputs(std::string_view projectName, std::string_view productRole, std::string_view profileName) const
+	ToolTargetOutputPaths ToolOutputPaths::ShowcaseTargetOutputs(std::string_view productRole, std::string_view profileName) const
 	{
-		const std::string project(projectName);
+		const std::string project(Filesystem::kShowcaseName);
 		const std::string role(productRole);
 		const std::string profile(profileName);
 
 		return ToolTargetOutputPaths{
-		    .BinaryDirectory = ProjectArtifactRoot / project / "Binaries" / profile,
+		    .BinaryDirectory = Filesystem::ShowcaseDirectory(ProductRoot) / "Binaries" / profile,
 		    .LibraryDirectory = ProductRoot / "libraries" / "projects" / project / role / profile,
 		    .SymbolDirectory = SymbolsRoot / "projects" / project / role / profile};
 	}
 
-	std::filesystem::path ToolOutputPaths::CookedProjectDirectory(std::string_view projectName) const
+	std::filesystem::path ToolOutputPaths::SharedCookedDirectory() const
 	{
-		return ProjectArtifactRoot / std::string(projectName) / "Cooked";
-	}
-
-	std::filesystem::path ToolOutputPaths::SharedCookedProjectDirectory() const
-	{
-		return CookedProjectDirectory("Shared");
+		return ProductRoot / "Projects" / "Shared" / "Cooked";
 	}
 }

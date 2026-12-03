@@ -11,12 +11,12 @@
 #include "Diagnostics/RendererMemoryMonitor.h"
 #include "Pipeline/RenderPassRuntimeCache.h"
 #include "Providers/RendererImageProviderStack.h"
-#include "RayTracing/RayTracingCapabilityReport.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "Rendering/RenderFrameSubmission.h"
 #include "Scene/Preparation/RenderScenePreparation.h"
 #include "Scene/RenderScene.h"
+#include "Scene/RayTracing/RenderRayTracingScene.h"
 #include "Meshes/GpuMeshCache.h"
 #include "Textures/TextureCache.h"
 #include "View/RenderViewBuilder.h"
@@ -56,12 +56,7 @@ FramePipeline::FramePipeline(
 	m_renderViewPreparation = std::make_unique<RenderViewPreparation>(m_frameScheduler);
 	m_renderViewState = std::make_unique<RenderViewState>();
 
-	m_renderScene = std::make_unique<RenderScene>(
-	    &m_deviceServices,
-	    *m_gpuMeshCache,
-	    *m_textureCache,
-	    renderHardwareInterface,
-	    BuildRayTracingCapabilityReport(renderHardwareInterface.GetCapabilities()));
+	m_renderScene = std::make_unique<RenderScene>(&m_deviceServices, *m_gpuMeshCache, *m_textureCache, renderHardwareInterface);
 
 	m_imageProviders = std::make_unique<RendererImageProviderStack>(renderHardwareInterface, m_deviceServices);
 
@@ -204,7 +199,7 @@ void FramePipeline::PrepareRenderingState(RenderFrame& frame)
 	{
 		m_imageProviders->SetupFrame(frame.View, frame.Identity);
 	}
-	frame.RayTracingBindings = m_renderScene->PrepareRayTracingFrame(frame.PreparedScene, frame.View.rayTracingPlan);
+	frame.RayTracingBindings = m_renderScene->GetRayTracingScene().Prepare(frame.PreparedScene);
 }
 
 void FramePipeline::PublishFrameProducts()
@@ -254,7 +249,7 @@ void FramePipeline::PrepareRenderView(RenderFrame& frame, const RenderViewInput&
 	        .ImageProviderGeneration = frame.Identity.ImageProviderGeneration,
 	        .GraphTopologyGeneration = m_graphTopologyGeneration});
 
-	m_renderViewPreparation->Prepare(frame.PreparedScene, frame.View, *m_renderViewState);
+	m_renderViewPreparation->Prepare(frame.PreparedScene, frame.View);
 }
 
 void FramePipeline::SubmitAndPresent(const UiRenderPacket& packet) noexcept

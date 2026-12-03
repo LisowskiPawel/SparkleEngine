@@ -21,7 +21,6 @@ class RenderBindingLayout;
 class RenderPipeline;
 class RayTracingPipeline;
 struct TraceRaysDesc;
-struct RhiPtlasBuildCommandDesc;
 
 class SPARKLE_RHI_API RenderCommandList
 {
@@ -102,7 +101,6 @@ public:
 	    RhiGpuVirtualAddress resultGpuAddress,
 	    ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept = 0;
 
-	virtual void BuildPtlas(const RhiPtlasBuildCommandDesc& desc) noexcept = 0;
 	virtual void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept = 0;
 	virtual void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept = 0;
 	virtual void TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept = 0;

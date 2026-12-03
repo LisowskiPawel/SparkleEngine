@@ -24,13 +24,11 @@ namespace D3D12RayTracingText
 	}
 }
 
-D3D12RayTracingServices::D3D12RayTracingServices(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator, D3D12ResourceService& resourceService, D3D12NvapiRayTracingProvider& nvapiProvider) noexcept :
+D3D12RayTracingServices::D3D12RayTracingServices(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator, D3D12ResourceService& resourceService) noexcept :
     m_rhi(&rhi),
     m_memoryAllocator(&memoryAllocator),
     m_resourceService(&resourceService),
-    m_nvapiProvider(&nvapiProvider),
-    m_tlasServices(rhi, memoryAllocator),
-    m_ptlasServices(rhi, memoryAllocator, nvapiProvider)
+    m_tlasServices(rhi, memoryAllocator)
 {
 }
 
@@ -42,21 +40,6 @@ RhiTlasService& D3D12RayTracingServices::GetTlasService() noexcept
 const RhiTlasService& D3D12RayTracingServices::GetTlasService() const noexcept
 {
 	return m_tlasServices;
-}
-
-RhiPtlasService& D3D12RayTracingServices::GetPtlasService() noexcept
-{
-	return m_ptlasServices;
-}
-
-const RhiPtlasService& D3D12RayTracingServices::GetPtlasService() const noexcept
-{
-	return m_ptlasServices;
-}
-
-RhiRayTracingCapabilities D3D12RayTracingServices::GetCapabilities() const noexcept
-{
-	return m_rhi != nullptr ? m_rhi->GetRayTracingCapabilities() : RhiRayTracingCapabilities{};
 }
 
 RhiRayTracingAccelerationStructurePrebuildInfo D3D12RayTracingServices::GetBottomLevelAccelerationStructurePrebuildInfo(const RhiRayTracingGeometryDesc& geometry) const noexcept
@@ -144,16 +127,6 @@ RhiOwnedResourceHandle D3D12RayTracingServices::CreateRayTracingAccelerationStru
 	    ownedDebugName);
 
 	return ownedRecord != nullptr ? MakeD3D12OwnedResourceHandle(std::move(ownedRecord)) : RhiOwnedResourceHandle{};
-}
-
-bool D3D12RayTracingServices::BuildPtlas(ID3D12GraphicsCommandList7* commandList, const RhiPtlasBuildCommandDesc& desc) const noexcept
-{
-	const RhiRayTracingCapabilities capabilities = GetCapabilities();
-	if (!capabilities.Groups.Ptlas.bSupported)
-	{
-		return false;
-	}
-	return m_nvapiProvider != nullptr && m_nvapiProvider->BuildPtlas(commandList, desc);
 }
 
 std::unique_ptr<RayTracingShaderTable> D3D12RayTracingServices::CreateRayTracingShaderTable(const RayTracingShaderTableDesc& desc)

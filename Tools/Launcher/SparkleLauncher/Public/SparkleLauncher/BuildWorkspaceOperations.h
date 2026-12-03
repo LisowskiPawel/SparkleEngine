@@ -2,7 +2,6 @@
 
 #include "SparkleLauncher/OperationModel.h"
 #include "SparkleLauncher/LauncherProcess.h"
-#include "SparkleLauncher/LauncherContentDefaults.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -103,7 +102,6 @@ namespace SparkleLauncher
 	struct BuildWorkspaceOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
-		std::string ContentId = kDefaultContentId;
 		std::string EditorProfile = "DevelopmentEditor";
 		std::string GameProfile = "DevelopmentGame";
 		WorkspaceIde PreferredIde = WorkspaceIde::VisualStudio;

@@ -16,13 +16,6 @@
 #include <string_view>
 #include <utility>
 
-struct TextureResolutionContext final
-{
-	const aiScene& scene;
-	const std::filesystem::path& sourceDirectory;
-	std::span<const std::filesystem::path> embeddedTexturePaths;
-};
-
 struct AssimpMaterialTextureMapping final
 {
 	TextureGroup Group = TextureGroup::Default;
@@ -171,10 +164,10 @@ static void ApplyMaterialProperties(const aiMaterial& material, ImportedMaterial
 	ApplyMaterialFactors(material, importedMaterial);
 }
 
-static std::optional<std::filesystem::path> ResolveTexturePath(
+static std::optional<std::filesystem::path> ResolveExternalTexturePath(
     const aiMaterial& material,
     ImportedMaterialIndex materialIndex,
-    const TextureResolutionContext& textureContext,
+    const std::filesystem::path& sourceDirectory,
     aiTextureType textureType,
     std::string_view slotName)
 {
@@ -184,57 +177,29 @@ static std::optional<std::filesystem::path> ResolveTexturePath(
 		return std::nullopt;
 	}
 
-	const auto [embeddedTexture, embeddedTextureIndex] = textureContext.scene.GetEmbeddedTextureAndIndex(texturePath->c_str());
-	if (embeddedTexture != nullptr)
-	{
-		const bool bTextureUnavailableTexturePaths = embeddedTextureIndex < 0 || static_cast<std::size_t>(embeddedTextureIndex) >= textureContext.embeddedTexturePaths.size();
-		const bool bEmbeddedTextureUnavailable = bTextureUnavailableTexturePaths || (textureContext.embeddedTexturePaths[static_cast<std::size_t>(embeddedTextureIndex)].empty());
-
-		if (bEmbeddedTextureUnavailable)
-		{
-			throw Diagnostics::Error(std::format("Assimp material {} has unresolved embedded {} texture '{}'.", materialIndex, slotName, *texturePath));
-		}
-
-		return textureContext.embeddedTexturePaths[static_cast<std::size_t>(embeddedTextureIndex)];
-	}
-
 	if (texturePath->front() == '*')
 	{
-		throw Diagnostics::Error(std::format("Assimp material {} refers to missing embedded {} texture '{}'.", materialIndex, slotName, *texturePath));
+		throw Diagnostics::Error(std::format("Assimp material {} uses embedded {} texture '{}'. Reference an external texture file instead.", materialIndex, slotName, *texturePath));
 	}
 
-	return SourceTexturePathResolver::ResolveExistingFile(textureContext.sourceDirectory, *texturePath);
+	return SourceTexturePathResolver::ResolveExistingFile(sourceDirectory, *texturePath);
 }
 
 static std::optional<std::filesystem::path> ResolvePreferredTexturePath(
     const aiMaterial& material,
     ImportedMaterialIndex materialIndex,
-    const TextureResolutionContext& textureContext,
-    aiTextureType preferredType,
-    std::string_view preferredSlotName,
-    aiTextureType alternateType,
-    std::string_view alternateSlotName)
+    const std::filesystem::path& sourceDirectory,
+    const AssimpMaterialTextureMapping& mapping)
 {
-	const bool bHasPreferred = material.GetTextureCount(preferredType) > 0;
-	const bool bHasAlternate = material.GetTextureCount(alternateType) > 0;
-	if (bHasPreferred && bHasAlternate)
+	const auto preferredPath = ResolveExternalTexturePath(material, materialIndex, sourceDirectory, mapping.PreferredType, mapping.PreferredName);
+	const auto alternatePath = mapping.AlternateType != aiTextureType_NONE ? ResolveExternalTexturePath(material, materialIndex, sourceDirectory, mapping.AlternateType, mapping.AlternateName)
+	                                                                       : std::nullopt;
+	if (preferredPath && alternatePath && *preferredPath != *alternatePath)
 	{
-		const std::optional<std::filesystem::path> preferredPath = ResolveTexturePath(material, materialIndex, textureContext, preferredType, preferredSlotName);
-		const std::optional<std::filesystem::path> alternatePath = ResolveTexturePath(material, materialIndex, textureContext, alternateType, alternateSlotName);
-		if (!preferredPath || !alternatePath || *preferredPath != *alternatePath)
-		{
-			throw Diagnostics::Error(std::format("Assimp material {} assigns conflicting {} and {} textures.", materialIndex, preferredSlotName, alternateSlotName));
-		}
-
-		return preferredPath;
+		throw Diagnostics::Error(std::format("Assimp material {} assigns conflicting {} and {} textures.", materialIndex, mapping.PreferredName, mapping.AlternateName));
 	}
 
-	if (bHasPreferred)
-	{
-		return ResolveTexturePath(material, materialIndex, textureContext, preferredType, preferredSlotName);
-	}
-
-	return bHasAlternate ? ResolveTexturePath(material, materialIndex, textureContext, alternateType, alternateSlotName) : std::nullopt;
+	return preferredPath ? preferredPath : alternatePath;
 }
 
 static void ValidateTextureMappings(const aiMaterial& material, ImportedMaterialIndex materialIndex)
@@ -273,15 +238,13 @@ static void ValidateTextureMappings(const aiMaterial& material, ImportedMaterial
 	}
 }
 
-static void ApplyTextureMappings(const aiMaterial& material, ImportedMaterialIndex materialIndex, const TextureResolutionContext& textureContext, ImportedMaterial& importedMaterial)
+static void ApplyTextureMappings(const aiMaterial& material, ImportedMaterialIndex materialIndex, const std::filesystem::path& sourceDirectory, ImportedMaterial& importedMaterial)
 {
 	ValidateTextureMappings(material, materialIndex);
 
 	for (const AssimpMaterialTextureMapping& mapping : g_assimpMaterialTextureMappings)
 	{
-		std::optional<std::filesystem::path> texturePath = mapping.AlternateType != aiTextureType_NONE
-		    ? ResolvePreferredTexturePath(material, materialIndex, textureContext, mapping.PreferredType, mapping.PreferredName, mapping.AlternateType, mapping.AlternateName)
-		    : ResolveTexturePath(material, materialIndex, textureContext, mapping.PreferredType, mapping.PreferredName);
+		std::optional<std::filesystem::path> texturePath = ResolvePreferredTexturePath(material, materialIndex, sourceDirectory, mapping);
 
 		if (!texturePath)
 		{
@@ -300,22 +263,17 @@ static void ApplyTextureMappings(const aiMaterial& material, ImportedMaterialInd
 	}
 }
 
-static ImportedMaterial ExtractMaterial(const aiMaterial& material, ImportedMaterialIndex materialIndex, const TextureResolutionContext& textureContext)
+static ImportedMaterial ExtractMaterial(const aiMaterial& material, ImportedMaterialIndex materialIndex, const std::filesystem::path& sourceDirectory)
 {
 	ImportedMaterial importedMaterial;
 	ValidateShadingModel(material, materialIndex);
 	ApplyMaterialProperties(material, importedMaterial);
-	ApplyTextureMappings(material, materialIndex, textureContext, importedMaterial);
+	ApplyTextureMappings(material, materialIndex, sourceDirectory, importedMaterial);
 	return importedMaterial;
 }
 
-void AssimpMaterialImporter::ImportMaterials(
-    const aiScene& scene,
-    const std::filesystem::path& sourceDirectory,
-    std::span<const std::filesystem::path> embeddedTexturePaths,
-    ImportedScene& importedScene)
+void AssimpMaterialImporter::ImportMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene)
 {
-	const TextureResolutionContext textureContext{scene, sourceDirectory, embeddedTexturePaths};
 	for (unsigned int materialIndex = 0; materialIndex < scene.mNumMaterials; ++materialIndex)
 	{
 		if (scene.mMaterials[materialIndex] == nullptr)
@@ -323,7 +281,7 @@ void AssimpMaterialImporter::ImportMaterials(
 			throw Diagnostics::Error(std::format("Assimp material {} is null.", materialIndex));
 		}
 
-		ImportedMaterial importedMaterial = ExtractMaterial(*scene.mMaterials[materialIndex], materialIndex, textureContext);
+		ImportedMaterial importedMaterial = ExtractMaterial(*scene.mMaterials[materialIndex], materialIndex, sourceDirectory);
 		importedScene.materials.push_back(std::move(importedMaterial));
 	}
 }

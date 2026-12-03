@@ -5,10 +5,10 @@
 #include <QtGui/QPixmap>
 
 #include <cstdint>
+#include <filesystem>
 
 namespace SparkleLauncher
 {
-	struct LauncherContentSummary;
 	class LauncherSettings;
 
 	enum class LauncherLevelAction : std::uint8_t
@@ -49,20 +49,17 @@ namespace SparkleLauncher
 	{
 	public:
 		using QAbstractListModel::QAbstractListModel;
-		void Refresh(const LauncherContentSummary* content, const LauncherSettings& settings, const QString& openingLevelId);
+		void Refresh(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& openingLevelId);
 		int rowCount(const QModelIndex& parent = QModelIndex()) const override;
 		QVariant data(const QModelIndex& index, int role) const override;
 		const LauncherLevelUiEntry* Level(const QModelIndex& index) const;
 
 		const QVector<LauncherLevelUiEntry>& Levels() const { return m_levels; }
 
-		const QString& ContentId() const { return m_contentId; }
-
 		const QString& Error() const { return m_error; }
 
 	private:
 		QVector<LauncherLevelUiEntry> m_levels;
-		QString m_contentId;
 		QString m_error;
 	};
 }

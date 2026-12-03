@@ -5,6 +5,7 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "ToolOutputPaths.h"
+#include "Core/Public/Paths/CookedAssetPaths.h"
 
 #include <algorithm>
 #include <system_error>
@@ -108,12 +109,9 @@ namespace SparkleLauncher
 		AddPrivateLibraries(steps, build, false);
 	}
 
-	static void AddNativeProducts(std::vector<MaintenanceCleanStep>& steps, const SparkleTools::ToolOutputPaths& outputs, std::string_view contentId)
+	static void AddNativeProducts(std::vector<MaintenanceCleanStep>& steps, const SparkleTools::ToolOutputPaths& outputs)
 	{
-		if (!contentId.empty())
-		{
-			AddOutput(steps, outputs.ProjectArtifactRoot / contentId / "Binaries");
-		}
+		AddOutput(steps, Filesystem::ShowcaseDirectory(outputs.ProductRoot) / "Binaries");
 		const auto runtime = outputs.ProductRoot / "Engine/Binaries";
 		const auto libraries = outputs.ProductRoot / "libraries";
 		AddOutput(steps, runtime).PreservedPaths.push_back(runtime / "enkiTS");
@@ -175,14 +173,14 @@ namespace SparkleLauncher
 		const bool bAll = std::ranges::find(scopes, CleanScope::All) != scopes.end();
 		if (bAll || std::ranges::find(scopes, CleanScope::Content) != scopes.end())
 		{
-			AddOutput(steps, outputs.CookedProjectDirectory(request.ContentId));
-			AddOutput(steps, outputs.SharedCookedProjectDirectory());
+			AddOutput(steps, Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot));
+			AddOutput(steps, outputs.SharedCookedDirectory());
 		}
 		const bool bNative = bAll || std::ranges::find(scopes, CleanScope::NativeCompilation) != scopes.end();
 		if (bNative)
 		{
 			AddNativeBuildOutputs(steps, outputs);
-			AddNativeProducts(steps, outputs, request.ContentId);
+			AddNativeProducts(steps, outputs);
 		}
 		if (bAll || std::ranges::find(scopes, CleanScope::ThirdPartyCompilation) != scopes.end())
 		{

@@ -32,7 +32,7 @@ Apply the [shared before/after design gate](README.md#reshape-the-surviving-desi
 
 ## Footprint and reduction obligation
 
-Current containing scope: **187 files / 15,885 physical code, build and resource lines**. Refresh the remaining replacement scopes before implementation. Include replacements, callers and moved code in the net count. [Original allocation](README.md#footprint-and-size-targets) | [Stage 3 activity receipt](../../../build/validation/portfolio-reduction/launcher-stage3/activity/REPORT.md) | [Stage 3 execution receipt](../../../build/validation/portfolio-reduction/launcher-stage3/execution/REPORT.md) | [Stage 3 Clean, Sync and scheduling checks](../../../build/validation/portfolio-reduction/launcher-stage3/current/REPORT.md) | [Stage 4 footprint](../../../build/validation/portfolio-reduction/launcher-stage4/footprint.json)
+Stage 4 measured **187 files / 15,885 physical code, build and resource lines**. The cleanup removes 128 net lines before the overlapping Showcase path changes. Refresh the remaining replacement scopes before implementation. Include replacements, callers and moved code in the net count. [Original allocation](README.md#footprint-and-size-targets) | [Stage 3 activity receipt](../../../build/validation/portfolio-reduction/launcher-stage3/activity/REPORT.md) | [Stage 3 execution receipt](../../../build/validation/portfolio-reduction/launcher-stage3/execution/REPORT.md) | [Stage 3 Clean, Sync and scheduling checks](../../../build/validation/portfolio-reduction/launcher-stage3/current/REPORT.md) | [Stage 4 footprint](../../../build/validation/portfolio-reduction/launcher-stage4/footprint.json) | [Cleanup footprint](../../../build/validation/portfolio-reduction/launcher-cleanup/source-identity.json)
 
 Historical overlapping replacement baselines from 25 November (refresh before each remaining stage; **not deletable totals**):
 
@@ -83,20 +83,7 @@ Decisions LA-25, LA-22, LA-26 and LA-27. [Qt implementation and focused checks](
 
 ## Cleanup stage
 
-**Implementation prompt:**
-
-```text
-Implement the cleanup stage in Docs/Implementation/PortfolioReduction/03_Launcher.md. Review Tools/Launcher/SparkleLauncher across the whole owner and its real callers. Ship ready deletions in the current session.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Start with Quick Start, scene cards, workspace setup, Clean, activity and operation results. Cut repeated help and hover copy, hidden labels with no functional consumer, duplicate status and log mirrors, and hover-only state used solely by removed text. Keep keyboard/focus behavior, accessible names, readiness, machine-readable progress, the scope and consequence of destructive operations, and a single actionable failure.
-
-Exercise the changed GUI and CLI entry points. Check readiness or operation completion and a failure. For Clean, reuse the existing target inventory and verify the actual plan still distinguishes native from dependency outputs. Check that the user can tell what will be removed before running it.
-
-Acceptance criteria
-- Reference shape. Study Qt 6.11 item views in Docs/References.md#integration-precedents and NVIDIA engineering standards in Docs/References.md#code-style. Keep actionable copy with the widget or its delegate and progress/failure with the operation result. Delete duplicate tooltip/hidden copy state while the view preserves focus, accessibility and existing visual hierarchy.
-```
+After the overlapping Showcase-only path changes build through the Launcher, rerun the GUI and CLI completion and failure checks and both resolved Clean previews on that output. The tested cleanup executable predates changes to workspace admission, requests and Clean path resolution. [Cleanup implementation and checks](../../../build/validation/portfolio-reduction/launcher-cleanup/REPORT.md)
 
 ## Ownership handover
 

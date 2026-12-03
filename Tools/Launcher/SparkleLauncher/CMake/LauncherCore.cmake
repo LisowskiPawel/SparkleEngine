@@ -3,14 +3,11 @@ set(SPARKLE_LAUNCHER_CORE_PUBLIC_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/BuildProfileCatalog.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/EditorShaderCompilation.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/CookOperations.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/LauncherContentDefaults.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/LevelOperations.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/LevelRunOperations.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/MaintenanceOperations.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/OperationModel.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/LauncherProcess.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/ProjectResolver.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/WorkspaceLocator.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/SourceDependencyState.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/ToolResolver.h
 )
@@ -30,10 +27,8 @@ set(SPARKLE_LAUNCHER_CORE_FOUNDATION_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherStatePaths.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Operations/OperationModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Operations/LauncherProcess.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/ProjectResolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherProductPaths.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherProductPaths.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/WorkspaceLocator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencySync.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencySync.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencyState.cpp

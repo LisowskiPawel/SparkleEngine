@@ -1,23 +1,19 @@
-# Shared configuration for runnable Sparkle project products.
+# Shared configuration for Showcase Editor and Game.
 
 set(SPARKLE_WINDOWS_APPLICATION_MANIFEST
     "${SPARKLE_REPOSITORY_ROOT}/Engine/Platform/Private/Window/SparkleApplication.manifest")
 
-function(sparkle_configure_project_product target_name project_name product_role)
+function(sparkle_configure_showcase_product target_name product_role)
     sparkle_configure_native_target(${target_name})
-    sparkle_configure_project_artifacts("${target_name}" "${project_name}" "${product_role}")
+    sparkle_configure_showcase_artifacts("${target_name}" "${product_role}")
     sparkle_stage_msvc_runtime(${target_name})
     sparkle_stage_d3d12_pix_event_runtime(${target_name})
     sparkle_stage_external_capture_notices(${target_name})
 
-    if(project_name STREQUAL "Showcase")
-        if(product_role STREQUAL "editor")
-            sparkle_configure_product_identity(${target_name} "Sparkle Editor")
-        else()
-            sparkle_configure_product_identity(${target_name} "Sparkle Game")
-        endif()
+    if(product_role STREQUAL "editor")
+        sparkle_configure_product_identity(${target_name} "Sparkle Editor")
     else()
-        sparkle_configure_product_identity(${target_name} "${project_name} ${product_role}")
+        sparkle_configure_product_identity(${target_name} "Sparkle Game")
     endif()
 
     if(product_role STREQUAL "editor")

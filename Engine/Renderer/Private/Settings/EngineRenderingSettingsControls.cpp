@@ -30,11 +30,6 @@ template <typename TState, typename TVisitor> static void VisitControlledSetting
 	visit(CVarGBufferAlgorithm, state.SelectedGBufferAlgorithm);
 	visit(CVarRendererMeshAutoBatching, state.bMeshAutoBatching);
 	visit(CVarRayTracingTlasRefit, state.bRefitTlas);
-	visit(CVarRayTracingPreferPtlas, state.bPtlasActive);
-	visit(CVarRayTracingPartitionsPerAxis, state.PtlasPartitionsPerAxis);
-	visit(CVarRayTracingPtlasPartitionUpdateMode, state.PtlasPartitionUpdateMode);
-	visit(CVarRayTracingPtlasMarkAllDynamicInPartition, state.bPtlasMarkAllDynamicInPartition);
-	visit(CVarRayTracingPtlasModeChangeDistance, state.PtlasModeChangeDistance);
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 	visit(CVarExternalCaptureStartupProvider, state.StartupCaptureProvider);
 #endif

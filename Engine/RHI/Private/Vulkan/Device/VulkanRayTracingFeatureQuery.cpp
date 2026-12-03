@@ -16,14 +16,12 @@ VulkanRayTracingFeatureStatus VulkanRayTracingFeatureQuery::Query(VkPhysicalDevi
 	status.bSupportsRayQueryExtension = VulkanDeviceExtensions::IsAvailable(physicalDevice, VK_KHR_RAY_QUERY_EXTENSION_NAME);
 	status.bSupportsDeferredHostOperationsExtension = VulkanDeviceExtensions::IsAvailable(physicalDevice, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
 	status.bSupportsBufferDeviceAddressExtension = VulkanDeviceExtensions::IsAvailable(physicalDevice, VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
-	status.bSupportsPtlasExtension = VulkanDeviceExtensions::IsAvailable(physicalDevice, VK_NV_PARTITIONED_ACCELERATION_STRUCTURE_EXTENSION_NAME);
 
 	VkPhysicalDeviceFeatures2 features{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES};
 	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
 	VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
 	VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
-	VkPhysicalDevicePartitionedAccelerationStructureFeaturesNV ptlasFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PARTITIONED_ACCELERATION_STRUCTURE_FEATURES_NV};
 
 	void** next = &features.pNext;
 	*next = &bufferDeviceAddressFeatures;
@@ -41,11 +39,6 @@ VulkanRayTracingFeatureStatus VulkanRayTracingFeatureQuery::Query(VkPhysicalDevi
 	if (status.bSupportsRayQueryExtension)
 	{
 		*next = &rayQueryFeatures;
-		next = &rayQueryFeatures.pNext;
-	}
-	if (status.bSupportsPtlasExtension)
-	{
-		*next = &ptlasFeatures;
 	}
 
 	vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
@@ -53,7 +46,6 @@ VulkanRayTracingFeatureStatus VulkanRayTracingFeatureQuery::Query(VkPhysicalDevi
 	status.bSupportsAccelerationStructureFeature = accelerationStructureFeatures.accelerationStructure == VK_TRUE;
 	status.bSupportsRayTracingPipelineFeature = rayTracingPipelineFeatures.rayTracingPipeline == VK_TRUE;
 	status.bSupportsRayQueryFeature = rayQueryFeatures.rayQuery == VK_TRUE;
-	status.bSupportsPtlasFeature = ptlasFeatures.partitionedAccelerationStructure == VK_TRUE;
 
 	const bool bAsExtensionsAvailable = status.bSupportsAccelerationStructureExtension && status.bSupportsDeferredHostOperationsExtension;
 	const bool bAsFeaturesAvailable = status.bSupportsBufferDeviceAddressFeature && status.bSupportsAccelerationStructureFeature;

@@ -106,23 +106,6 @@ void D3D12RenderCommandList::BuildTlas(
 	m_commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
 }
 
-void D3D12RenderCommandList::BuildPtlas(const RhiPtlasBuildCommandDesc& desc) noexcept
-{
-	if (!desc.DestinationResource)
-	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 PTLAS build has no destination resource.");
-	}
-
-	BeginDiagnosticScope("RayTracing.PTLAS.Build", RhiDiagnosticLabelColor{92, 148, 255, 255});
-	const bool bSubmitted = m_owner.BuildPtlas(m_commandList, desc);
-	EndDiagnosticScope();
-	if (!bSubmitted)
-	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 PTLAS provider rejected the build command.");
-	}
-	UnorderedAccessBarrier(desc.DestinationResource);
-}
-
 void D3D12RenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 {
 	RhiContract::ValidateTraceRaysDesc(desc, m_queueType);

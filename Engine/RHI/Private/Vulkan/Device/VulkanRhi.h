@@ -97,8 +97,6 @@ public:
 	PFN_vkGetAccelerationStructureBuildSizesKHR GetAccelerationStructureBuildSizes() const noexcept;
 	PFN_vkCmdBuildAccelerationStructuresKHR GetCmdBuildAccelerationStructures() const noexcept;
 	PFN_vkGetAccelerationStructureDeviceAddressKHR GetAccelerationStructureDeviceAddress() const noexcept;
-	PFN_vkGetPartitionedAccelerationStructuresBuildSizesNV GetPtlasBuildSizes() const noexcept;
-	PFN_vkCmdBuildPartitionedAccelerationStructuresNV GetCmdBuildPtlas() const noexcept;
 	PFN_vkCreateRayTracingPipelinesKHR GetCreateRayTracingPipelines() const noexcept;
 	PFN_vkGetRayTracingShaderGroupHandlesKHR GetRayTracingShaderGroupHandles() const noexcept;
 	PFN_vkCmdTraceRaysKHR GetCmdTraceRays() const noexcept;
@@ -112,7 +110,6 @@ private:
 	void LoadDeviceDebugFunctions() noexcept;
 	void LoadRayTracingFunctions() noexcept;
 	void BuildRayTracingCapabilities() noexcept;
-	void SelectRayTracingTlasProvider() noexcept;
 	void NameBootstrapObjects() noexcept;
 	void PushDiagnosticMessage(ERhiDiagnosticMessageSeverity severity, ERhiDiagnosticMessageCategory category, std::string text) noexcept;
 
@@ -126,8 +123,6 @@ private:
 	    VkDebugUtilsMessageTypeFlagsEXT messageTypes,
 	    const VkDebugUtilsMessengerCallbackDataEXT* callbackData,
 	    void* userData) noexcept;
-
-	static constexpr std::uint32_t NvidiaVendorId = 0x10DE;
 
 	VkInstance m_instance = VK_NULL_HANDLE;
 	VulkanDebugLayer m_debugLayer;
@@ -148,8 +143,6 @@ private:
 	PFN_vkGetAccelerationStructureBuildSizesKHR m_getAccelerationStructureBuildSizes = nullptr;
 	PFN_vkCmdBuildAccelerationStructuresKHR m_cmdBuildAccelerationStructures = nullptr;
 	PFN_vkGetAccelerationStructureDeviceAddressKHR m_getAccelerationStructureDeviceAddress = nullptr;
-	PFN_vkGetPartitionedAccelerationStructuresBuildSizesNV m_getPtlasBuildSizes = nullptr;
-	PFN_vkCmdBuildPartitionedAccelerationStructuresNV m_cmdBuildPtlas = nullptr;
 	PFN_vkCreateRayTracingPipelinesKHR m_createRayTracingPipelines = nullptr;
 	PFN_vkGetRayTracingShaderGroupHandlesKHR m_getRayTracingShaderGroupHandles = nullptr;
 	PFN_vkCmdTraceRaysKHR m_cmdTraceRays = nullptr;

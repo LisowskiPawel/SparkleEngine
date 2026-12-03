@@ -1,6 +1,8 @@
 #include "Levels/LevelOperationProcessRequests.h"
 #include "Core/Public/Strings/StringUtils.h"
 
+#include "Core/Public/Paths/FileSystemPaths.h"
+
 #include "Workspace/LauncherProductPaths.h"
 #include "Levels/AssetPackSyncPlanner.h"
 
@@ -14,9 +16,9 @@ namespace SparkleLauncher
 {
 	static Process::ChildProcessRequest MakeAssetPackSyncRequest(const LevelOperationPlan& plan, const ProjectAssetPack& pack)
 	{
-		const std::filesystem::path projectRoot = ResolveProjectRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId);
+		const std::filesystem::path projectRoot = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 		const LauncherStatePaths statePaths = ResolveLauncherStatePaths(plan.Request.WorkspaceRoot);
-		const std::filesystem::path cacheRoot = statePaths.ContentArchivesRoot / plan.Request.ContentId;
+		const std::filesystem::path cacheRoot = statePaths.ContentArchivesRoot / Filesystem::kShowcaseName;
 		const std::filesystem::path rootRelativeToExtraction = pack.rootPath.lexically_relative(pack.extractionPath);
 
 		const std::filesystem::path syncScript = plan.Request.WorkspaceRoot / "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake";
@@ -54,7 +56,7 @@ namespace SparkleLauncher
 	std::vector<LevelOperationStep> BuildLevelOperationSteps(const LevelOperationPlan& plan)
 	{
 		std::vector<LevelOperationStep> steps;
-		const std::filesystem::path projectRoot = ResolveProjectRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId);
+		const std::filesystem::path projectRoot = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 		const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(projectRoot);
 		for (const std::string& packId : BuildAssetPackSyncPlan(catalog, plan.Request.RequestedLevelIds, plan.Request.bSelectAvailableLevels))
 		{

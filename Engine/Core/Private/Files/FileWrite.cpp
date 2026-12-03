@@ -103,12 +103,6 @@ namespace Files
 		return true;
 	}
 
-	bool TryWriteAllBytes(const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes, std::string& outErrorMessage)
-	{
-		const auto byteView = std::as_bytes(std::span(bytes));
-		return TryWriteAllBytes(path, byteView, outErrorMessage);
-	}
-
 	bool TryWriteAllBytesAtomic(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage)
 	{
 		const std::filesystem::path temporaryPath = BuildTemporaryPath(path);

@@ -4,41 +4,26 @@
 #include "Gui/Pages/Build/LauncherBuildOptions.h"
 #include "Gui/Pages/Cook/LauncherCookOptions.h"
 #include "Gui/Pages/Clean/LauncherCleanOptions.h"
-#include "Gui/Widgets/LauncherOptionWidgets.h"
-#include "Gui/Models/LauncherWorkflowCatalog.h"
-#include "Gui/Models/LauncherContentModel.h"
 
 namespace SparkleLauncher
 {
-	static bool UsesBuildEnvironmentStatus(const QString& operationId)
-	{
-		return operationId == "workspace.generate-build-files" || operationId == "workspace.sync-code" || operationId == "workspace.build" || operationId == "workspace.build.editor"
-		    || operationId == "workspace.build.game" || operationId.startsWith("cook.");
-	}
-
 	void LauncherMainWindow::AddOptionsForOperation(QVBoxLayout& layout, const QString& operationId)
 	{
-		if (operationId == "levels.run")
-		{
-			AddNoOptionsMessage(layout, "Choose a scene and use the launch settings in the footer.");
-			return;
-		}
-
 		if (operationId == "workspace.build")
 		{
 			BuildLauncherBuildOptions(layout, m_settings, [this](QWidget* widget) { RegisterFocusable(widget); }, [this]() { UpdateRunAvailability(); });
-			m_workspaceSetup->AddBuildEnvironmentStatus(layout, "workspace.build");
+			m_workspaceSetup->AddBuildEnvironmentStatus(layout, operationId);
 			return;
 		}
 
 		if (operationId == "cook.workspace")
 		{
 			BuildLauncherCookOptions(layout, m_settings, [this](QWidget* widget) { RegisterFocusable(widget); }, [this]() { UpdateRunAvailability(); });
-			m_workspaceSetup->AddBuildEnvironmentStatus(layout, "cook.workspace");
+			m_workspaceSetup->AddCookEnvironmentStatus(layout);
 			return;
 		}
 
-		if (UsesBuildEnvironmentStatus(operationId))
+		if (operationId == "workspace.sync-code")
 		{
 			m_workspaceSetup->AddBuildEnvironmentStatus(layout, operationId);
 			return;
@@ -47,9 +32,6 @@ namespace SparkleLauncher
 		if (operationId == "workspace.clean")
 		{
 			BuildLauncherCleanOptions(layout, m_settings, [this](QWidget* widget) { RegisterFocusable(widget); }, [this]() { UpdateRunAvailability(); });
-			return;
 		}
-
-		AddNoOptionsMessage(layout, "No settings");
 	}
 }

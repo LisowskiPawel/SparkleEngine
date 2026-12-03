@@ -7,7 +7,6 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "Fbx/FbxImporter.h"
 #include "Gltf/GltfImporter.h"
-#include "Ply/PlyImporter.h"
 
 #include <algorithm>
 #include <array>
@@ -24,8 +23,7 @@ struct SourceSceneFormat final
 static constexpr std::array SourceSceneFormats = {
     SourceSceneFormat{L".gltf", "GltfImporter", ImportGltfScene},
     SourceSceneFormat{L".glb", "GltfImporter", ImportGltfScene},
-    SourceSceneFormat{L".fbx", "FbxImporter", ImportFbxScene},
-    SourceSceneFormat{L".ply", "PlyImporter", ImportPlyScene}};
+    SourceSceneFormat{L".fbx", "FbxImporter", ImportFbxScene}};
 
 bool SupportsSourceScenePath(const std::filesystem::path& filePath)
 {

@@ -64,23 +64,4 @@ namespace PathFormatting
 		return sanitized.empty() ? std::string(fallback) : sanitized;
 	}
 
-	bool EndsWithIgnoreCase(std::string_view value, std::string_view suffix) noexcept
-	{
-		if (suffix.size() > value.size())
-		{
-			return false;
-		}
-
-		const std::string_view valueTail = value.substr(value.size() - suffix.size());
-		for (std::size_t index = 0; index < suffix.size(); ++index)
-		{
-			const char lhs = ToLowerAscii(valueTail[index]);
-			const char rhs = ToLowerAscii(suffix[index]);
-			if (lhs != rhs)
-			{
-				return false;
-			}
-		}
-		return true;
-	}
 }

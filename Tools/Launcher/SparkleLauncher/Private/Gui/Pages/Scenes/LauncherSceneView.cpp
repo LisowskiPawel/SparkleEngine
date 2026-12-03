@@ -175,7 +175,6 @@ namespace SparkleLauncher
 		    this,
 		    [this]()
 		    {
-			    m_resetContentId = m_model.ContentId();
 			    const auto* level = m_model.Level(currentIndex());
 			    m_restoreLevelId = level != nullptr ? level->Id : QString();
 			    m_previousRow = std::max(0, currentIndex().row());
@@ -200,8 +199,8 @@ namespace SparkleLauncher
 		    this,
 		    [this]()
 		    {
-			    int row = m_resetContentId == m_model.ContentId() ? std::min(m_previousRow, m_model.rowCount() - 1) : 0;
-			    for (int i = 0; m_resetContentId == m_model.ContentId() && i < m_model.rowCount(); ++i)
+			    int row = std::min(m_previousRow, m_model.rowCount() - 1);
+			    for (int i = 0; i < m_model.rowCount(); ++i)
 			    {
 				    if (m_model.Level(m_model.index(i))->Id == m_restoreLevelId)
 				    {
@@ -327,9 +326,8 @@ namespace SparkleLauncher
 		const auto* level = m_model.Level(currentIndex());
 		if (level != nullptr && action != LauncherLevelAction::None)
 		{
-			const QString contentId = m_model.ContentId();
 			const QString levelId = level->Id;
-			emit ActionRequested(contentId, levelId, action);
+			emit ActionRequested(levelId, action);
 		}
 	}
 

@@ -4,6 +4,7 @@
 #include "SparkleLauncher/BuildWorkspaceOperations.h"
 #include "SparkleLauncher/CookOperations.h"
 #include "ToolOutputPaths.h"
+#include "Core/Public/Paths/CookedAssetPaths.h"
 
 #include <algorithm>
 #include <initializer_list>
@@ -30,8 +31,7 @@ namespace SparkleLauncher
 		AppendCleanPath(paths, target + " compile database", outputs.SymbolDirectory / "obj" / (target + ".pdb"), detail);
 	}
 
-	static void AppendProjectCleanPaths(
-	    const ActionCleanTargetRequest& request,
+	static void AppendShowcaseCleanPaths(
 	    const SparkleTools::ToolOutputPaths& outputs,
 	    const std::string& profileName,
 	    const std::string& detail,
@@ -43,8 +43,8 @@ namespace SparkleLauncher
 			return;
 		}
 		const std::string role = profile->Target == BuildProfileTarget::Game ? "game" : "editor";
-		const auto targetOutputs = outputs.ProjectTargetOutputs(request.ContentId, role, profileName);
-		const auto targetName = BuildProjectTargetName(request.ContentId, *profile);
+		const auto targetOutputs = outputs.ShowcaseTargetOutputs(role, profileName);
+		const auto targetName = ShowcaseTargetName(*profile);
 		AppendTargetFiles(paths, targetOutputs, targetName, detail);
 	}
 
@@ -70,11 +70,11 @@ namespace SparkleLauncher
 	{
 		if (request.OperationId == "workspace.build.editor" || IncludesBuildScope(request, BuildWorkspaceScope::Editor))
 		{
-			AppendProjectCleanPaths(request, outputs, request.EditorProfile, "Editor target outputs.", paths);
+			AppendShowcaseCleanPaths(outputs, request.EditorProfile, "Editor target outputs.", paths);
 		}
 		if (request.OperationId == "workspace.build.game" || IncludesBuildScope(request, BuildWorkspaceScope::Game))
 		{
-			AppendProjectCleanPaths(request, outputs, request.GameProfile, "Game target outputs.", paths);
+			AppendShowcaseCleanPaths(outputs, request.GameProfile, "Game target outputs.", paths);
 		}
 		AppendCookToolCleanPaths(request, outputs, paths);
 	}
@@ -107,7 +107,7 @@ namespace SparkleLauncher
 			return;
 		}
 
-		const auto content = outputs.CookedProjectDirectory(request.ContentId);
+		const auto content = Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot);
 		switch (definition->Kind)
 		{
 			case CookOperationKind::CookWorkspace:
@@ -142,16 +142,6 @@ namespace SparkleLauncher
 
 	std::vector<MaintenanceCleanPathSpec> BuildActionCleanPaths(const ActionCleanTargetRequest& request)
 	{
-		const bool bSelectedProjectBuild = IncludesBuildScope(request, BuildWorkspaceScope::Editor) || IncludesBuildScope(request, BuildWorkspaceScope::Game);
-		const bool bDirectProjectBuild = request.OperationId == "workspace.build.editor" || request.OperationId == "workspace.build.game";
-		const bool bBuildNeedsContent = bSelectedProjectBuild || bDirectProjectBuild;
-		const bool bNeedsContent = bBuildNeedsContent || FindCookOperationDefinition(request.OperationId) != nullptr;
-
-		if (bNeedsContent && request.ContentId.empty())
-		{
-			return {};
-		}
-
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(request.WorkspaceRoot);
 		std::vector<MaintenanceCleanPathSpec> paths;
 		AppendBuildCleanPaths(request, outputs, paths);

@@ -7,7 +7,6 @@
 #include "Core/Public/Math/WorldCoordinateSystem.h"
 #include "Math/MathUtils.h"
 #include "Temporal/TemporalJitterPatterns.h"
-#include "View/RayTracing/RenderRayTracingViewPlanner.h"
 
 #include <cmath>
 
@@ -21,13 +20,6 @@ public:
 	static constexpr float CutFovDeltaDegrees = 6.0f;
 };
 
-RenderViewState::RenderViewState() :
-    m_rayTracingPlanner(std::make_unique<RenderRayTracingViewPlanner>())
-{
-}
-
-RenderViewState::~RenderViewState() noexcept = default;
-
 RenderViewInvalidationReason RenderViewState::CombineInvalidationReasons(RenderViewInvalidationReason left, RenderViewInvalidationReason right) noexcept
 {
 	return static_cast<RenderViewInvalidationReason>(static_cast<std::uint32_t>(left) | static_cast<std::uint32_t>(right));
@@ -36,12 +28,6 @@ RenderViewInvalidationReason RenderViewState::CombineInvalidationReasons(RenderV
 void RenderViewState::Invalidate(RenderViewInvalidationReason reason) noexcept
 {
 	m_pendingInvalidationReasons = CombineInvalidationReasons(m_pendingInvalidationReasons, reason);
-	m_rayTracingPlanner->Reset();
-}
-
-RayTracingPtlasPartitionPlan RenderViewState::BuildRayTracingPlan(const PreparedRenderScene& preparedScene, const DirectX::XMFLOAT3& cameraPosition) noexcept
-{
-	return m_rayTracingPlanner->Build(preparedScene, cameraPosition);
 }
 
 void RenderViewState::ObserveIdentityAndGenerations(const RenderViewStateBuildInput& input) noexcept

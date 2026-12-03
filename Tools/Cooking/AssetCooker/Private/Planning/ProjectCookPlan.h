@@ -27,7 +27,6 @@ struct AssetCookerSceneProduct final
 
 struct AssetCookerProjectCookPlan final
 {
-	std::string projectName;
 	std::filesystem::path projectRoot;
 	std::filesystem::path shaderCompilerPath;
 	std::filesystem::path textureCookerPath;

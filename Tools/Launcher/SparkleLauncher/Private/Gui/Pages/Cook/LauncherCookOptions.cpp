@@ -20,7 +20,7 @@ namespace SparkleLauncher
 		const QStringList selectedScopes = settings.CookScopes().split(QRegularExpression("[,;\\n]"), Qt::SkipEmptyParts);
 		QVector<QCheckBox*> scopeBoxes;
 
-		QVBoxLayout* cookLayout = AddOptionGroup(layout, "Choose outputs", "Select the cooked content to prepare.");
+		QVBoxLayout* cookLayout = AddOptionGroup(layout, "Choose outputs", {});
 
 		QFrame* selectionPanel = new QFrame(cookLayout->parentWidget());
 		selectionPanel->setObjectName("WorkflowSelectionPanel");
@@ -30,7 +30,7 @@ namespace SparkleLauncher
 		selectionLayout->setContentsMargins(0, 0, 0, 0);
 		selectionLayout->setSpacing(0);
 		QVector<QCheckBox*> selectAllBoxes;
-		AddWorkflowScopeRow(*selectionLayout, "All", QString(), "Select every available output.", QString(), true, QStringList(), selectAllBoxes, registerFocusable);
+		AddWorkflowScopeRow(*selectionLayout, "All", {}, {}, {}, true, {}, selectAllBoxes, registerFocusable);
 		QCheckBox* selectAllBox = selectAllBoxes.front();
 
 		AddWorkflowScopeRow(

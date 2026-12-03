@@ -15,7 +15,6 @@ class QVBoxLayout;
 
 namespace SparkleLauncher
 {
-	class LauncherContentModel;
 	class LauncherSettings;
 	struct SourceDependencyEntry;
 	struct SourceDependencyObservation;
@@ -27,11 +26,11 @@ namespace SparkleLauncher
 	public:
 		LauncherWorkspaceSetup(
 		    const std::filesystem::path& workspaceRoot,
-		    LauncherContentModel& contentModel,
-		    LauncherSettings& settings,
+			    LauncherSettings& settings,
 		    std::function<QString(LauncherOperationRequest, const QString&)> startOperation,
 		    QWidget& dialogParent);
 		void AddBuildEnvironmentStatus(QVBoxLayout& layout, const QString& operationId);
+		void AddCookEnvironmentStatus(QVBoxLayout& layout);
 		bool TrackDependencySync(const LauncherOperationRequest& request, const QString& runId);
 		void CompleteDependencySync(const QString& runId);
 		bool HasPendingDependencySync() const;
@@ -52,11 +51,9 @@ namespace SparkleLauncher
 		bool IsDependencySyncPending(const SourceDependencyEntry& dependency) const;
 		void UpdatePendingDependencyRows();
 		void SyncDependency(const SourceDependencyEntry& dependency);
-		void AddCookEnvironmentStatus(QVBoxLayout& layout, const QString& operationId);
 		QPushButton* CreateBuildCookingToolsButton();
 
 		const std::filesystem::path& m_workspaceRoot;
-		LauncherContentModel& m_contentModel;
 		LauncherSettings& m_settings;
 		std::function<QString(LauncherOperationRequest, const QString&)> m_startOperation;
 		QWidget& m_dialogParent;

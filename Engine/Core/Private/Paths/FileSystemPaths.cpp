@@ -3,6 +3,7 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 
 #include "FileSystemPathState.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
 
 namespace Filesystem
@@ -22,10 +23,14 @@ namespace Filesystem
 		return GetFileSystemPathState().enginePath;
 	}
 
-	void ConfigureProjectRoot(const std::filesystem::path& projectRoot)
+	void InitializeContentPaths(const std::filesystem::path& workspaceRoot, const std::filesystem::path& cookedRoot)
 	{
-		FileSystemPathState& state = GetFileSystemPathState();
-		state.projectPath = Paths::Normalize(projectRoot);
-		RebuildCookedAssetPaths(state);
+		const auto root = Paths::Normalize(workspaceRoot);
+		const auto cooked = Paths::Normalize(cookedRoot);
+		const auto& state = GetFileSystemPathState(root, cooked);
+		if (state.workspacePath != root || (!cooked.empty() && state.cookedAssetRootPath != cooked))
+		{
+			throw Diagnostics::Error("Content paths were already initialized for a different layout.");
+		}
 	}
 }

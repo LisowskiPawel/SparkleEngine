@@ -17,7 +17,3 @@ extern ConsoleVariable<bool> CVarRendererMeshAutoBatching;
 extern ConsoleVariable<RendererDiagnosticMarkerVerbosity> CVarRendererDiagnosticMarkerVerbosity;
 extern ConsoleVariable<bool> CVarRendererParallelFrameGraphRecording;
 extern ConsoleVariable<bool> CVarRayTracingTlasRefit;
-extern ConsoleVariable<std::uint32_t> CVarRayTracingPartitionsPerAxis;
-extern ConsoleVariable<RayTracingPtlasPartitionUpdateMode> CVarRayTracingPtlasPartitionUpdateMode;
-extern ConsoleVariable<bool> CVarRayTracingPtlasMarkAllDynamicInPartition;
-extern ConsoleVariable<float> CVarRayTracingPtlasModeChangeDistance;

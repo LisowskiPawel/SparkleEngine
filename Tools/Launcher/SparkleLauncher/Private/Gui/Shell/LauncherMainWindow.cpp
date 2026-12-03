@@ -3,7 +3,6 @@
 #include "Gui/App/LauncherBackend.h"
 #include "Gui/App/LauncherSettings.h"
 #include "Gui/Models/LauncherCleanUiModel.h"
-#include "Gui/Models/LauncherContentModel.h"
 #include "Gui/Models/LauncherOperationRequestFactory.h"
 #include "Gui/Models/LauncherWorkflowCatalog.h"
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
@@ -43,19 +42,6 @@ namespace SparkleLauncher
 	static constexpr int kLauncherInitialHeight = LauncherUi::Window::InitialHeight;
 	static constexpr qint64 kActivationRefreshIntervalMs = 1500;
 
-	static QString FirstBlockingReadinessMessage(const std::vector<std::string>& readinessMessages)
-	{
-		for (const std::string& message : readinessMessages)
-		{
-			if (!message.empty())
-			{
-				return QString::fromStdString(message);
-			}
-		}
-
-		return "This workflow is currently blocked.";
-	}
-
 	static void RestoreScrollBarPosition(QScrollBar* scrollBar, int position, QObject* context)
 	{
 		if (scrollBar == nullptr)
@@ -76,10 +62,9 @@ namespace SparkleLauncher
 		    });
 	}
 
-	LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspaceRoot, LauncherContentModel& contentModel, LauncherSettings& settings, LauncherBackend& backend, QWidget* parent) :
+	LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspaceRoot, LauncherSettings& settings, LauncherBackend& backend, QWidget* parent) :
 	    QMainWindow(parent),
 	    m_workspaceRoot(std::move(workspaceRoot)),
-	    m_contentModel(contentModel),
 	    m_settings(settings),
 	    m_backend(backend)
 	{
@@ -109,8 +94,6 @@ namespace SparkleLauncher
 		ApplyLauncherVisualStyle(*this);
 		ApplyNativeDarkTitleBar(*this);
 
-		connect(&m_contentModel, &LauncherContentModel::ContentChanged, this, [this]() { ScheduleUiRefresh(false); });
-		connect(&m_contentModel, &LauncherContentModel::ContentDiscoveryFailed, this, &LauncherMainWindow::SetStartupNotice);
 		connect(&m_settings, &LauncherSettings::SettingsChanged, this, [this]() { ScheduleUiRefresh(false); });
 		connect(&m_backend, &LauncherBackend::OperationStarted, this, &LauncherMainWindow::DisplayOperationStarted);
 		connect(&m_backend, &LauncherBackend::OperationOutputReceived, this, &LauncherMainWindow::AppendOperationOutput);
@@ -127,7 +110,6 @@ namespace SparkleLauncher
 
 		m_sceneCatalog = new LauncherSceneCatalog(
 		    m_workspaceRoot,
-		    m_contentModel,
 		    m_settings,
 		    *m_activityPanel,
 		    [this](LauncherOperationRequest request, const QString& title) { return StartOperation(std::move(request), title); },
@@ -135,7 +117,6 @@ namespace SparkleLauncher
 
 		m_workspaceSetup = new LauncherWorkspaceSetup(
 		    m_workspaceRoot,
-		    m_contentModel,
 		    m_settings,
 		    [this](LauncherOperationRequest request, const QString& title) { return StartOperation(std::move(request), title); },
 		    *this);
@@ -159,14 +140,6 @@ namespace SparkleLauncher
 
 		m_lastActivationRefreshMs = nowMs;
 		ScheduleUiRefresh(true);
-	}
-
-	void LauncherMainWindow::SetStartupNotice(const QString& message)
-	{
-		if (!message.isEmpty())
-		{
-			UpdateRunAvailability();
-		}
 	}
 
 	void LauncherMainWindow::RefreshContent()
@@ -200,7 +173,6 @@ namespace SparkleLauncher
 
 		if (bRefreshContent)
 		{
-			m_contentModel.Refresh(m_workspaceRoot);
 			RefreshContextSelectors();
 		}
 
@@ -325,18 +297,10 @@ namespace SparkleLauncher
 		const bool bIsLevelCatalog = operationId == LauncherScenesOperationId();
 		m_cleanButton->setVisible(bIsLevelCatalog || SupportsActionSpecificClean(operationId.toStdString()));
 
-		if (OperationNeedsContent(operationId) && m_contentModel.ContentId().isEmpty())
-		{
-			const QString reason = "Workspace content is unavailable. Confirm this is a complete Sparkle workspace, then regenerate build files if needed.";
-			ApplyActionAvailability(*m_runButton, false, reason);
-			ApplyActionAvailability(*m_cleanButton, false, "Workspace content is unavailable for this clean action.");
-			return;
-		}
-
 		std::vector<MaintenanceCleanPathSpec> cleanTargets;
 		if (SupportsActionSpecificClean(operationId.toStdString()))
 		{
-			const auto cleanRequest = BuildActionCleanTargetRequest(m_workspaceRoot, m_contentModel, m_settings, operationId);
+			const auto cleanRequest = BuildActionCleanTargetRequest(m_workspaceRoot, m_settings, operationId);
 			cleanTargets = BuildActionCleanPaths(cleanRequest);
 		}
 
@@ -373,26 +337,18 @@ namespace SparkleLauncher
 
 		if (FindBuildWorkspaceOperationDefinition(operationId.toStdString()) != nullptr)
 		{
-			const BuildWorkspaceOperationRequest request = BuildWorkspacePlanRequest(m_workspaceRoot, m_contentModel, m_settings);
+			const BuildWorkspaceOperationRequest request = BuildWorkspacePlanRequest(m_workspaceRoot, m_settings);
 			const BuildWorkspaceOperationPlan plan = PlanLauncherOperation(operationId.toStdString(), request);
-			const QString reason = plan.Operation.Failure ? QString::fromStdString(plan.Operation.Failure->Summary + " " + plan.Operation.Failure->ExpectedAction)
-			    : plan.bCanRun                            ? QString{}
-			                                              : FirstBlockingReadinessMessage(plan.ReadinessMessages);
-			ApplyActionAvailability(*m_runButton, plan.bCanRun, reason);
+			ApplyActionAvailability(*m_runButton, plan.bCanRun, {});
 			return;
 		}
 
 		if (FindCookOperationDefinition(operationId.toStdString()) != nullptr)
 		{
-			const LauncherOperationRequest operationRequest = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, operationId);
+			const LauncherOperationRequest operationRequest = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, operationId);
 			const auto& cookRequest = std::get<CookOperationRequest>(operationRequest.Inputs);
 			const CookOperationPlan plan = PlanLauncherOperation(operationId.toStdString(), cookRequest);
-
-			const QString reason = plan.bCanRun
-			    ? QString{}
-			    : (plan.ReadinessMessages.empty() ? QStringLiteral("This cooking workflow is currently blocked.") : QString::fromStdString(plan.ReadinessMessages.back()));
-
-			ApplyActionAvailability(*m_runButton, plan.bCanRun, reason);
+			ApplyActionAvailability(*m_runButton, plan.bCanRun, {});
 			return;
 		}
 

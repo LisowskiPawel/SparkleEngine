@@ -238,7 +238,7 @@ void VulkanRhi::SelectPhysicalDevice() noexcept
 
 void VulkanRhi::CreateLogicalDevice() noexcept
 {
-	m_device = CreateVulkanLogicalDevice(m_physicalDevice, m_queueTopology, m_adapterInfo.ApiVersion, m_adapterInfo.VendorId == NvidiaVendorId, m_featureStatus, m_enabledDeviceExtensions);
+	m_device = CreateVulkanLogicalDevice(m_physicalDevice, m_queueTopology, m_adapterInfo.ApiVersion, m_featureStatus, m_enabledDeviceExtensions);
 	CreateCommandQueues();
 }
 

@@ -4,13 +4,11 @@
 
 #include "Gui/Widgets/LauncherActionWidgets.h"
 #include "Gui/Models/LauncherOperationRequestFactory.h"
-#include "Gui/Models/LauncherContentModel.h"
 #include "Gui/App/LauncherSettings.h"
 
 #include "SparkleLauncher/BuildWorkspaceOperations.h"
 #include "SparkleLauncher/CookOperations.h"
 
-#include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QVBoxLayout>
 
@@ -20,13 +18,11 @@ namespace SparkleLauncher
 {
 	LauncherWorkspaceSetup::LauncherWorkspaceSetup(
 	    const std::filesystem::path& workspaceRoot,
-	    LauncherContentModel& contentModel,
 	    LauncherSettings& settings,
 	    std::function<QString(LauncherOperationRequest, const QString&)> startOperation,
 	    QWidget& dialogParent) :
 	    QObject(&dialogParent),
 	    m_workspaceRoot(workspaceRoot),
-	    m_contentModel(contentModel),
 	    m_settings(settings),
 	    m_startOperation(std::move(startOperation)),
 	    m_dialogParent(dialogParent)
@@ -35,49 +31,43 @@ namespace SparkleLauncher
 
 	void LauncherWorkspaceSetup::AddBuildEnvironmentStatus(QVBoxLayout& layout, const QString& operationId)
 	{
-		if (operationId.startsWith("cook.") && operationId != "cook.tools.prepare")
-		{
-			AddCookEnvironmentStatus(layout, operationId);
-			return;
-		}
-
-		const auto request = BuildWorkspacePlanRequest(m_workspaceRoot, m_contentModel, m_settings);
+		const auto request = BuildWorkspacePlanRequest(m_workspaceRoot, m_settings);
 		const auto plan = PlanLauncherOperation(operationId.toStdString(), request);
 		if (operationId == "workspace.sync-code")
 		{
 			AddDependencyRows(layout, plan.bCanRun);
 		}
-		if (!plan.bCanRun)
+		if (plan.bCanRun)
 		{
-			auto* issues = AddOptionGroup(layout, "Setup needed", QString());
-			bool bReportedTool = false;
-			for (const auto& item : plan.Toolchain.Items)
-			{
-				if (item.bRequired && item.State != ToolchainItemState::Found)
-				{
-					AddStatusRow(*issues, QString::fromStdString(item.DisplayName), "Blocked", QString::fromStdString(item.Detail), "bad");
-					bReportedTool = true;
-				}
-			}
+			return;
+		}
 
-			if (plan.Operation.Failure)
+		auto* issues = AddOptionGroup(layout, "Setup needed", {});
+		if (plan.Operation.Failure)
+		{
+			const auto& failure = *plan.Operation.Failure;
+			AddStatusRow(*issues, "Workspace", "Blocked", QString::fromStdString(failure.Summary + " " + failure.ExpectedAction), "bad");
+			return;
+		}
+		for (const auto& item : plan.Toolchain.Items)
+		{
+			if (item.bRequired && item.State != ToolchainItemState::Found && !item.Detail.empty())
 			{
-				const auto& failure = *plan.Operation.Failure;
-				const auto detail = QString::fromStdString(failure.Summary + " " + failure.ExpectedAction);
-				AddStatusRow(*issues, "Workspace", "Blocked", detail, "bad");
+				AddStatusRow(*issues, QString::fromStdString(item.DisplayName), "Blocked", QString::fromStdString(item.Detail), "bad");
+				return;
 			}
-			else if (!bReportedTool && !plan.ReadinessMessages.empty())
-			{
-				AddStatusRow(*issues, "Workspace", "Blocked", QString::fromStdString(plan.ReadinessMessages.back()), "bad");
-			}
+		}
+		if (!plan.ReadinessMessages.empty())
+		{
+			AddStatusRow(*issues, "Workspace", "Blocked", QString::fromStdString(plan.ReadinessMessages.back()), "bad");
 		}
 	}
 
-	void LauncherWorkspaceSetup::AddCookEnvironmentStatus(QVBoxLayout& layout, const QString& operationId)
+	void LauncherWorkspaceSetup::AddCookEnvironmentStatus(QVBoxLayout& layout)
 	{
-		const LauncherOperationRequest operationRequest = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, operationId);
+		const LauncherOperationRequest operationRequest = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, "cook.workspace");
 		const auto& cookRequest = std::get<CookOperationRequest>(operationRequest.Inputs);
-		const CookOperationPlan cookPlan = PlanLauncherOperation(operationId.toStdString(), cookRequest);
+		const CookOperationPlan cookPlan = PlanLauncherOperation("cook.workspace", cookRequest);
 		if (cookPlan.bCanRun || cookPlan.ReadinessMessages.empty())
 		{
 			return;
@@ -102,7 +92,7 @@ namespace SparkleLauncher
 		    this,
 		    [this, title]()
 		    {
-			    auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, "cook.tools.prepare");
+			    auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, "cook.tools.prepare");
 			    m_startOperation(std::move(request), title);
 		    });
 

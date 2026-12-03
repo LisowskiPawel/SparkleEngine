@@ -18,6 +18,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/Engine/CMake/EngineModule.cmake")
 
 add_subdirectory(Engine)
 add_subdirectory(Tools)
-include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Workspace/Projects.cmake")
+add_subdirectory(Projects/Showcase)
+set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ShowcaseEditor)
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Workspace/Checks.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Packaging/ReleaseProducts.cmake")

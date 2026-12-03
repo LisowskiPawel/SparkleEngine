@@ -30,8 +30,8 @@ target_link_libraries(ShowcaseGame PRIVATE
     SparkleGameFramework
 )
 
-sparkle_configure_project_product(ShowcaseEditor Showcase editor)
-sparkle_configure_project_product(ShowcaseGame Showcase game)
+sparkle_configure_showcase_product(ShowcaseEditor editor)
+sparkle_configure_showcase_product(ShowcaseGame game)
 sparkle_stage_linked_runtime(ShowcaseEditor)
 sparkle_stage_linked_runtime(ShowcaseGame)
 

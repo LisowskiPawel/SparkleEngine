@@ -15,11 +15,6 @@ namespace SparkleLauncher
 		return options;
 	}
 
-	bool CleanScopeRequiresContent(CleanScope scope) noexcept
-	{
-		return scope == CleanScope::All || scope == CleanScope::Content;
-	}
-
 	bool TryParseCleanScope(std::string_view text, CleanScope& outScope) noexcept
 	{
 		for (const auto& option : CleanScopeOptions())

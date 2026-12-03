@@ -1,7 +1,6 @@
 #include "AssetCookerDispatcher.h"
 
 #include "Cooking/AssetCookStages.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
 #include "ToolWorkProgressWriter.h"
 
 #include <array>
@@ -36,7 +35,6 @@ bool DispatchAssetCookPlan(const AssetCookerProjectCookPlan& plan, AssetCookerDi
 		}
 	}
 
-	Filesystem::ConfigureProjectRoot(plan.projectRoot);
 	ToolWorkProgressWriter progress(std::cout);
 	for (std::size_t index = 0; index < plan.steps.size(); ++index)
 	{

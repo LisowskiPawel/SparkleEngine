@@ -18,7 +18,6 @@ struct DescriptorWriteChunk final
 	std::array<VkDescriptorImageInfo, DescriptorWriteChunkCapacity> ImageInfos;
 	std::array<VkDescriptorBufferInfo, DescriptorWriteChunkCapacity> BufferInfos;
 	std::array<VkAccelerationStructureKHR, DescriptorWriteChunkCapacity> AccelerationStructures;
-	std::array<VkDeviceAddress, DescriptorWriteChunkCapacity> PtlasAddresses;
 	std::uint32_t Count = 0;
 };
 
@@ -38,8 +37,6 @@ static VkDescriptorType ToDescriptorType(VulkanDescriptorEntryKind kind) noexcep
 			return VK_DESCRIPTOR_TYPE_SAMPLER;
 		case VulkanDescriptorEntryKind::AccelerationStructure:
 			return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
-		case VulkanDescriptorEntryKind::Ptlas:
-			return VK_DESCRIPTOR_TYPE_PARTITIONED_ACCELERATION_STRUCTURE_NV;
 		case VulkanDescriptorEntryKind::Empty:
 		default:
 			return VK_DESCRIPTOR_TYPE_MAX_ENUM;
@@ -67,7 +64,7 @@ static bool EntryKindMatchesBinding(const CompiledBinding& binding, VulkanDescri
 		case ShaderParameterSemanticKind::SamplerSet:
 			return entryKind == VulkanDescriptorEntryKind::Sampler;
 		case ShaderParameterSemanticKind::AccelerationStructure:
-			return entryKind == VulkanDescriptorEntryKind::AccelerationStructure || entryKind == VulkanDescriptorEntryKind::Ptlas;
+			return entryKind == VulkanDescriptorEntryKind::AccelerationStructure;
 		default:
 			return false;
 	}
@@ -94,10 +91,6 @@ static bool BuildWriteChunk(std::span<const VulkanDescriptorEntry> entries, Vulk
 
 			case VulkanDescriptorEntryKind::AccelerationStructure:
 				outChunk.AccelerationStructures[index] = entry.AccelerationStructure;
-				break;
-
-			case VulkanDescriptorEntryKind::Ptlas:
-				outChunk.PtlasAddresses[index] = entry.PtlasAddress;
 				break;
 
 			case VulkanDescriptorEntryKind::UniformBuffer:
@@ -128,20 +121,13 @@ static void CommitWriteChunk(
 	    .accelerationStructureCount = chunk.Count,
 	    .pAccelerationStructures = chunk.AccelerationStructures.data()};
 
-	const VkWriteDescriptorSetPartitionedAccelerationStructureNV ptlasWrite{
-	    .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_PARTITIONED_ACCELERATION_STRUCTURE_NV,
-	    .pNext = nullptr,
-	    .accelerationStructureCount = chunk.Count,
-	    .pAccelerationStructures = chunk.PtlasAddresses.data()};
-
 	const bool bImageEntry = entryKind == VulkanDescriptorEntryKind::SampledImage || entryKind == VulkanDescriptorEntryKind::StorageImage;
 	const bool bWritesImages = bImageEntry || (entryKind == VulkanDescriptorEntryKind::Sampler);
 	const bool bWritesBuffers = entryKind == VulkanDescriptorEntryKind::UniformBuffer || entryKind == VulkanDescriptorEntryKind::StorageBuffer;
 
 	const VkWriteDescriptorSet write{
 	    .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-	    .pNext = entryKind == VulkanDescriptorEntryKind::AccelerationStructure ? static_cast<const void*>(&accelerationStructureWrite)
-	                                                                           : (entryKind == VulkanDescriptorEntryKind::Ptlas ? static_cast<const void*>(&ptlasWrite) : nullptr),
+	    .pNext = entryKind == VulkanDescriptorEntryKind::AccelerationStructure ? &accelerationStructureWrite : nullptr,
 	    .dstSet = descriptorSet,
 	    .dstBinding = binding.BindingPoint.Binding,
 	    .dstArrayElement = firstDescriptor,

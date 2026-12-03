@@ -1,5 +1,7 @@
 #include "SparkleLauncher/LevelOperations.h"
 
+#include "Core/Public/Paths/FileSystemPaths.h"
+
 #include "Levels/LevelOperationProcessRequests.h"
 #include "Levels/LevelPreparation.h"
 #include "Cook/CookedContentReadiness.h"
@@ -36,7 +38,7 @@ namespace SparkleLauncher
 			return;
 		}
 
-		const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(ResolveProjectRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId));
+		const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot));
 		plan.Request.RequestedLevelIds.clear();
 		for (const ProjectLevelCatalogEntry& level : catalog.levels)
 		{
@@ -65,11 +67,6 @@ namespace SparkleLauncher
 		if (!cmake.bFound)
 		{
 			plan.ReadinessMessages.push_back(cmake.FailureReason);
-			return false;
-		}
-		if (plan.Request.ContentId.empty())
-		{
-			plan.ReadinessMessages.push_back("Workspace content is unavailable for level synchronization.");
 			return false;
 		}
 		plan.CMakePath = cmake.Path;

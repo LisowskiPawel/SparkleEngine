@@ -254,8 +254,7 @@ VulkanRecordingResource VulkanRecordingResourceTable::BuildResource(const Vulkan
 	    .AspectMask = record.AspectMask,
 	    .Usage = record.Usage,
 	    .AccelerationStructureType = record.AccelerationStructureType,
-	    .ResourceKind = record.ResourceKind,
-	    .bIsPtlas = record.bIsPtlas};
+	    .ResourceKind = record.ResourceKind};
 }
 
 void VulkanRecordingResourceTable::RetainReference(VulkanGpuAllocationRecord& record) noexcept

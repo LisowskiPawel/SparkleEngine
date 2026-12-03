@@ -340,19 +340,6 @@ void VulkanDescriptorAllocator::WriteAccelerationStructureDescriptor(VkDescripto
 	VulkanDescriptorWrites::Write(m_rhi.GetDevice(), descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
 }
 
-void VulkanDescriptorAllocator::WritePtlasDescriptor(VkDescriptorSet descriptorSet, const CompiledBinding& binding, VkDeviceAddress accelerationStructureAddress) noexcept
-{
-	if (accelerationStructureAddress == 0)
-	{
-		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, "Vulkan PTLAS binding requires a descriptor set and GPU address.");
-	}
-
-	VulkanDescriptorEntry entry{};
-	entry.Kind = VulkanDescriptorEntryKind::Ptlas;
-	entry.PtlasAddress = accelerationStructureAddress;
-	VulkanDescriptorWrites::Write(m_rhi.GetDevice(), descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
-}
-
 VulkanDescriptorEntryKind VulkanDescriptorAllocator::ToImageEntryKind(ERhiResourceViewKind viewKind) noexcept
 {
 	switch (viewKind)

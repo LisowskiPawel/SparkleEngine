@@ -136,14 +136,8 @@ static TextureSourceLocation ResolveSourceLocation(const std::filesystem::path& 
 		return {"engine", "Engine", *relativePath};
 	}
 
-	const std::filesystem::path importedTextureRoot = SparkleTools::ImportedTextureCacheRoot();
-	if (const auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, importedTextureRoot))
-	{
-		return {"imported", "Imported", *relativePath};
-	}
-
 	throw Diagnostics::Error(
-	    "Source texture path must be under the project, engine, or imported-texture cache root "
+	    "Source texture path must be under the project or engine root "
 	    "to derive its cooked texture identity and output path: '"
 	    + sourcePath.string() + "'.");
 }

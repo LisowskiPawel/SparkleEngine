@@ -48,7 +48,7 @@ namespace SparkleLauncher
 				{
 					return {};
 				}
-				return {BuildProjectTargetName(plan.Request.ContentId, *profile)};
+				return {ShowcaseTargetName(*profile)};
 			}
 		}
 		return {};

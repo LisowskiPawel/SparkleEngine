@@ -36,14 +36,10 @@ std::uint64_t RayTracingTlasBuilder::AlignRayTracingBufferSize(std::uint64_t siz
 	return alignment > 0 ? MathUtils::AlignUp(sizeInBytes, alignment) : sizeInBytes;
 }
 
-bool RayTracingTlasBuilder::SupportsTlasRefit(RenderHardwareInterface& renderHardwareInterface) noexcept
-{
-	return renderHardwareInterface.GetCapabilities().RayTracing.Groups.Tlas.bSupportsTlasUpdate;
-}
-
 ERhiTlasBuildFlags RayTracingTlasBuilder::ResolveTlasBuildFlags(RenderHardwareInterface& renderHardwareInterface) noexcept
 {
-	return CVarRayTracingTlasRefit.Get() && SupportsTlasRefit(renderHardwareInterface) ? ERhiTlasBuildFlags::AllowUpdate : ERhiTlasBuildFlags::None;
+	const bool bSupportsAccelerationStructure = renderHardwareInterface.GetCapabilities().RayTracing.bSupportsAccelerationStructure;
+	return CVarRayTracingTlasRefit.Get() && bSupportsAccelerationStructure ? ERhiTlasBuildFlags::AllowUpdate : ERhiTlasBuildFlags::None;
 }
 
 std::uint64_t RayTracingTlasBuilder::ResolveScratchSize(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, ERhiTlasBuildFlags buildFlags) noexcept

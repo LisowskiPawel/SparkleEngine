@@ -36,7 +36,7 @@ static std::vector<VkDeviceQueueCreateInfo> BuildQueueCreateInfos(const VulkanQu
 	return queueCreateInfos;
 }
 
-static std::vector<const char*> SelectDeviceExtensions(VkPhysicalDevice physicalDevice, std::uint32_t apiVersion, bool bNvidiaAdapter, VulkanFeatureStatus& status)
+static std::vector<const char*> SelectDeviceExtensions(VkPhysicalDevice physicalDevice, std::uint32_t apiVersion, const VulkanFeatureStatus& status)
 {
 	std::vector<const char*> deviceExtensions;
 	if (VulkanDeviceExtensions::IsAvailable(physicalDevice, VK_KHR_SWAPCHAIN_EXTENSION_NAME))
@@ -62,11 +62,6 @@ static std::vector<const char*> SelectDeviceExtensions(VkPhysicalDevice physical
 		if (apiVersion < VK_API_VERSION_1_2 && status.RayTracing.bSupportsBufferDeviceAddressExtension)
 		{
 			deviceExtensions.push_back(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
-		}
-		if (bNvidiaAdapter && status.RayTracing.bSupportsPtlasExtension && status.RayTracing.bSupportsPtlasFeature)
-		{
-			deviceExtensions.push_back(VK_NV_PARTITIONED_ACCELERATION_STRUCTURE_EXTENSION_NAME);
-			status.RayTracing.bEnabledPtlas = true;
 		}
 	}
 	VulkanDeviceExtensions::AppendIfAvailable(physicalDevice, deviceExtensions, "VK_NVX_binary_import");
@@ -162,13 +157,6 @@ private:
 			{
 				m_rayQuery.rayQuery = VK_TRUE;
 				*m_next = &m_rayQuery;
-				m_next = &m_rayQuery.pNext;
-			}
-			if (status.RayTracing.bEnabledPtlas)
-			{
-				m_ptlas.partitionedAccelerationStructure = VK_TRUE;
-				*m_next = &m_ptlas;
-				m_next = &m_ptlas.pNext;
 			}
 		}
 	}
@@ -180,7 +168,6 @@ private:
 	VkPhysicalDeviceBufferDeviceAddressFeatures m_bufferDeviceAddress{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES};
 	VkPhysicalDeviceRayTracingPipelineFeaturesKHR m_rayTracingPipeline{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
 	VkPhysicalDeviceRayQueryFeaturesKHR m_rayQuery{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
-	VkPhysicalDevicePartitionedAccelerationStructureFeaturesNV m_ptlas{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PARTITIONED_ACCELERATION_STRUCTURE_FEATURES_NV};
 	void** m_next = &m_features.pNext;
 };
 
@@ -188,13 +175,12 @@ VkDevice CreateVulkanLogicalDevice(
     VkPhysicalDevice physicalDevice,
     const VulkanQueueTopology& topology,
     std::uint32_t apiVersion,
-    bool bNvidiaAdapter,
     VulkanFeatureStatus& status,
     std::vector<std::string>& enabledExtensions) noexcept
 {
 	std::vector<std::vector<float>> queuePriorities;
 	const std::vector<VkDeviceQueueCreateInfo> queueCreateInfos = BuildQueueCreateInfos(topology, queuePriorities);
-	std::vector<const char*> deviceExtensions = SelectDeviceExtensions(physicalDevice, apiVersion, bNvidiaAdapter, status);
+	std::vector<const char*> deviceExtensions = SelectDeviceExtensions(physicalDevice, apiVersion, status);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrashConfiguration gpuCrash(physicalDevice, deviceExtensions);
 #endif

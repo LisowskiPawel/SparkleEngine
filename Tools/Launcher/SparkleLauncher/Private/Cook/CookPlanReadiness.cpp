@@ -1,5 +1,8 @@
 #include "Cook/CookPlanReadiness.h"
 
+#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "ToolOutputPaths.h"
+
 #include "Cook/CookOperationProcessRequests.h"
 #include "Build/Toolchains/ShaderCompilerSdkDiscovery.h"
 #include "SparkleLauncher/BuildProfileCatalog.h"
@@ -177,19 +180,14 @@ namespace SparkleLauncher
 	{
 		NormalizeCookScopes(plan);
 		plan.ToolProfile = ResolveCookToolProfile(plan.Request.GameProfile);
-		plan.CookedOutputDirectory = ResolveCookedRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId);
+		plan.CookedOutputDirectory = Filesystem::ShowcaseCookedDirectory(SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot).ProductRoot);
 		ResolveRequiredCookTools(plan);
 	}
 
 	bool CheckCookInputs(CookOperationPlan& plan)
 	{
-		const bool bContentAvailable = !plan.Request.ContentId.empty();
-		if (!bContentAvailable)
-		{
-			plan.ReadinessMessages.push_back("Workspace content is unavailable for cooking.");
-		}
 		const bool bScopesSupported = ValidateCookScopes(plan);
 		const bool bToolsAvailable = CheckRequiredCookTools(plan);
-		return bContentAvailable && bScopesSupported && bToolsAvailable;
+		return bScopesSupported && bToolsAvailable;
 	}
 }

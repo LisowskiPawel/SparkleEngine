@@ -37,15 +37,6 @@ namespace SparkleLauncher
 		return groupLayout;
 	}
 
-	void AddNoOptionsMessage(QVBoxLayout& layout, const QString& text)
-	{
-		QLabel* label = new QLabel(text, layout.parentWidget());
-		label->setObjectName("MutedLabel");
-		label->setAccessibleName(text);
-		label->setWordWrap(true);
-		layout.addWidget(label);
-	}
-
 	QLabel* AddStatusRow(QVBoxLayout& layout, const QString& label, const QString& status, const QString& detail, const QString& state, QWidget* accessory)
 	{
 		QFrame* row = new QFrame(layout.parentWidget());

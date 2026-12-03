@@ -12,21 +12,9 @@
 
 namespace Filesystem
 {
-	void RebuildCookedAssetPaths(FileSystemPathState& state)
+	std::filesystem::path ShowcaseCookedDirectory(const std::filesystem::path& productRoot)
 	{
-		const std::filesystem::path projectName = state.projectPath.empty() ? std::filesystem::path("Shared") : state.projectPath.filename();
-		const auto artifactRoot = ResolveArtifactRootPath(state.workspacePath);
-
-		state.cookedAssetRootPath = Paths::Normalize(artifactRoot / "dev" / "Projects" / projectName / "Cooked");
-
-		state.cookedShaderRootPath = Paths::Normalize(state.cookedAssetRootPath / "Shaders");
-		state.globalShaderMapPath = Filesystem::BuildGlobalShaderMapPath(state.cookedShaderRootPath);
-		state.cookedShaderLibraryPath = Filesystem::BuildCookedShaderLibraryPath(state.cookedShaderRootPath);
-		state.cookedTextureRootPath = Paths::Normalize(state.cookedAssetRootPath / "Textures");
-		state.cookedMeshRootPath = Paths::Normalize(state.cookedAssetRootPath / "Meshes");
-		state.cookedMaterialRootPath = Paths::Normalize(state.cookedAssetRootPath / "Materials");
-		state.cookedSkeletonRootPath = Paths::Normalize(state.cookedAssetRootPath / "Skeletons");
-		state.cookedAnimationRootPath = Paths::Normalize(state.cookedAssetRootPath / "Animations");
+		return ShowcaseDirectory(productRoot) / "Cooked";
 	}
 
 	const std::filesystem::path& GetCookedAssetRootPath()

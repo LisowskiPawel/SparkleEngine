@@ -7,8 +7,6 @@ ConsoleVariable<bool> CVarVSync("r.VSync", true, "Enable vertical sync during sw
 
 ConsoleVariable<bool> CVarPreferHighPerformanceAdapter("r.PreferHighPerformanceAdapter", true, "Prefer the high-performance GPU when selecting a DXGI adapter.");
 
-ConsoleVariable<bool> CVarRayTracingPreferPtlas("r.RayTracing.PreferPtlas", false, "Prefer PTLAS when a backend provider is available.");
-
 ConsoleVariable<std::uint32_t> CVarBackBufferCount(
     "r.BackBufferCount",
     RhiPresentationDefaults::DefaultBackBufferCount,

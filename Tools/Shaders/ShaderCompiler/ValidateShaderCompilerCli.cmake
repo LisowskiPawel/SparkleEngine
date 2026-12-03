@@ -18,13 +18,11 @@ if(NOT DEFINED REPRESENTATIVE_VIRTUAL_SOURCE OR REPRESENTATIVE_VIRTUAL_SOURCE ST
     set(REPRESENTATIVE_VIRTUAL_SOURCE "/Engine/Passes/Compute/ComputeClear.hlsl")
 endif()
 
-if(NOT DEFINED REPRESENTATIVE_PROJECT OR REPRESENTATIVE_PROJECT STREQUAL "")
-    set(REPRESENTATIVE_PROJECT "Shared")
-endif()
+get_filename_component(validation_cooked_root "${COOKED_SHADER_DIRECTORY}" DIRECTORY)
 
 function(run_shader_compiler)
     execute_process(
-        COMMAND "${SHADER_COMPILER_EXECUTABLE}" ${ARGV}
+        COMMAND "${CMAKE_COMMAND}" -E env "SPARKLE_SHADER_COOKED_ROOT=${validation_cooked_root}" "${SHADER_COMPILER_EXECUTABLE}" ${ARGV}
         WORKING_DIRECTORY "${WORKING_DIRECTORY}"
         RESULT_VARIABLE command_result)
     if(NOT command_result EQUAL 0)
@@ -35,7 +33,7 @@ endfunction()
 
 function(run_shader_compiler_capture output_variable)
     execute_process(
-        COMMAND "${SHADER_COMPILER_EXECUTABLE}" ${ARGN}
+        COMMAND "${CMAKE_COMMAND}" -E env "SPARKLE_SHADER_COOKED_ROOT=${validation_cooked_root}" "${SHADER_COMPILER_EXECUTABLE}" ${ARGN}
         WORKING_DIRECTORY "${WORKING_DIRECTORY}"
         RESULT_VARIABLE command_result
         OUTPUT_VARIABLE command_output
@@ -50,7 +48,7 @@ endfunction()
 
 function(expect_shader_compiler_failure)
     execute_process(
-        COMMAND "${SHADER_COMPILER_EXECUTABLE}" ${ARGV}
+        COMMAND "${CMAKE_COMMAND}" -E env "SPARKLE_SHADER_COOKED_ROOT=${validation_cooked_root}" "${SHADER_COMPILER_EXECUTABLE}" ${ARGV}
         WORKING_DIRECTORY "${WORKING_DIRECTORY}"
         RESULT_VARIABLE command_result
         OUTPUT_QUIET
@@ -69,7 +67,7 @@ endfunction()
 
 function(read_artifact_hashes map_output library_output)
     if(NOT EXISTS "${global_shader_map_path}" OR NOT EXISTS "${cooked_shader_library_path}")
-        message(FATAL_ERROR "Expected the cooked shader map and code library for project ${REPRESENTATIVE_PROJECT}.")
+        message(FATAL_ERROR "Expected the cooked shader map and code library under ${COOKED_SHADER_DIRECTORY}.")
     endif()
     file(SHA256 "${global_shader_map_path}" map_hash)
     file(SHA256 "${cooked_shader_library_path}" library_hash)

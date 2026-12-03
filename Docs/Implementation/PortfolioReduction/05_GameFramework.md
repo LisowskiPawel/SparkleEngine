@@ -4,7 +4,7 @@
 
 Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 05 of 21 (first focused visit).** Stage 1 qualification remains in Wave 2. Resume / dependency: Stage 2 qualification and Stage 3 implementation in Wave 6; stage 4 in Wave 7 after Application. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 05 of 21 (first focused visit).** Stage 1 qualification remains in Wave 2, Stage 2 qualification in Wave 6 and Stage 4 in Wave 7 after Application. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 [Design and baseline record](../../../build/validation/portfolio-reduction/gameframework-stage-0/design.md)
 
@@ -55,8 +55,6 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | GF-02; stage 1 | Qualify retained skinning on the regenerated contracts after the remaining prerequisites below are met. | Joint and weight data, animation poses, previous-frame geometry and RT acceleration updates. |
 | GF-08; stage 2 | Match the Knight/Bistro load and overlap measurements against a frozen control. | Parallel I/O and decode, owned source bytes, physical settlement and failure cleanup. |
 | GF-09 and GF-15; stage 2 | Qualify delayed reader and queue retirement during level changes and close with SceneCooker Stage 2. | Empty/loading publication, deduplicated arrays, and independent CPU/GPU resource lifetimes. |
-| GF-16; stage 3 | Finish copy-work and retained-reader qualification on the largest supported scene. | Immutable publication with stable component spans and independent render resource lifetime. |
-| GF-12; stage 3 | Remove the general level grammar/intermediate parser models, plural composition aliases, duplicated dispatch/writer/projection fields and obsolete defaults while implementing the single prepared-scene contract. | Retain camera/light/sky and approved per-object maintainer fields, one writer, precise errors and safe parallel publication. |
 
 ## Stage 1: Remove morph targets throughout the pipeline
 
@@ -71,32 +69,6 @@ Decisions: GF-08, GF-09, GF-15. [Implementation evidence](../../../build/validat
 
 - Repeat Knight and Bistro load, memory and game/render overlap measurements against a frozen control with matching inputs and rendering settings. The [prepared-scene evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate) covers the earlier Knight CPU workload.
 - With [SceneCooker Stage 2](14_SceneCooker.md#stage-2-qualify-the-prepared-scene-for-shipping-and-both-apis), delay the real upload and graphics/compute/copy completion boundaries during level changes, reload and close in Game and Editor on D3D12 and Vulkan. Observe retirement and reuse through final settlement.
-
-## Stage 3: Simplify level description and immutable view publication
-
-Decisions: GF-12, GF-16, GF-10, GF-11.
-
-The [payload and snapshot receipt](../../../build/validation/scene-payload-snapshots-20261201/REPORT.md) covers unchanged row-array reuse and held readers through level replacement. Measure the copy work and retained-reader behavior at the largest supported scene size.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 3 of Docs/Implementation/PortfolioReduction/05_GameFramework.md: Simplify level description and immutable view publication.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Consume the prepared scene from SceneCooker stage 2. Narrow the level parser and writer to one scene reference and the approved camera, light, sky and object settings. Validate saved references against the loaded scene. Maintain one current grammar, owned representations and useful errors. Verify bounded copy work and held read views using the current immutable row arrays.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization in Docs/References.md#code-style. Keep one level grammar and writer, with parsing, publication and UI policy at their owners. Use NVIDIA Donut's change-driven scene refresh as a precedent for updating only the affected data. https://github.com/NVIDIA-RTX/Donut/blob/e50042f4bbd762971cc90431261e967404855b81/src/engine/Scene.cpp#L560-L665
-- Keep SceneAssetPayload private to scene installation and trace added or retained fields to their install consumer. Preserve the typed identities and ownership in WorldReadView and RenderSceneDelta. Confirm that WorldReadView reuses unchanged arrays and holds them for readers across level replacement.
-- Corrupt/escaping/missing inputs fail before unsafe publication. Maintainer save/load works with Editor stage 3 and old disposable output is regenerated. A camera/property change has measured bounded copy work; no serial UI/render lock replaces it. Stable render identities and animated deltas survive switch/reload.
-
-Failure modes to reject
-- Parser/view simplification preserves two grammars/storage copies or breaks approved saved fields.
-- A smaller view races mutable world storage, loses render identity, or serializes Editor/render readers.
-```
 
 ## Stage 4: Close reduced runtime path and explain ownership
 

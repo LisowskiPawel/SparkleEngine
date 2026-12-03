@@ -40,7 +40,6 @@ private:
 	struct BuildState;
 
 	static std::uint64_t AlignRayTracingBufferSize(std::uint64_t sizeInBytes, std::uint64_t alignment) noexcept;
-	static bool SupportsTlasRefit(RenderHardwareInterface& renderHardwareInterface) noexcept;
 	static ERhiTlasBuildFlags ResolveTlasBuildFlags(RenderHardwareInterface& renderHardwareInterface) noexcept;
 	static std::uint64_t ResolveScratchSize(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, ERhiTlasBuildFlags buildFlags) noexcept;
 	static RhiRayTracingInstanceFlags ResolveInstanceFlags(const PreparedRenderScene& preparedScene, const MeshDraw& draw) noexcept;

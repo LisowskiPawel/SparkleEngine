@@ -29,31 +29,4 @@ namespace SparkleLauncher
 		return ResolveExecutable(product.BinaryDirectory, target);
 	}
 
-	std::filesystem::path ResolveProjectExecutable(const std::filesystem::path& root, std::string_view project, std::string_view role, std::string_view profile, std::string_view variant)
-	{
-		if (role != "editor" && role != "game")
-		{
-			return {};
-		}
-		const auto outputs = variant.empty() ? SparkleTools::ResolveToolOutputPaths(root) : SparkleTools::ResolveToolOutputPaths(root, variant);
-		const auto product = outputs.ProjectTargetOutputs(project, role, profile);
-		const std::string targetName = std::string(project) + (role == "editor" ? "Editor" : "Game");
-		return ResolveExecutable(product.BinaryDirectory, targetName);
-	}
-
-	std::filesystem::path ResolveProjectRoot(const std::filesystem::path& root, std::string_view project)
-	{
-		if (project.empty() || project == "." || project == ".." || project.find_first_of("/\\:") != std::string_view::npos)
-		{
-			return {};
-		}
-		return root / "Projects" / project;
-	}
-
-	std::filesystem::path ResolveCookedRoot(const std::filesystem::path& root, std::string_view project)
-	{
-		const auto outputs = SparkleTools::ResolveToolOutputPaths(root);
-		return outputs.CookedProjectDirectory(project);
-	}
-
 }

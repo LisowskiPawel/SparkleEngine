@@ -1,6 +1,5 @@
 #pragma once
 
-#include "SparkleLauncher/LauncherContentDefaults.h"
 #include "SparkleLauncher/OperationModel.h"
 #include "SparkleLauncher/LauncherProcess.h"
 
@@ -45,7 +44,6 @@ namespace SparkleLauncher
 	struct CookOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
-		std::string ContentId = kDefaultContentId;
 		std::string GameProfile = "DevelopmentGame";
 		CookMode Mode = CookMode::Incremental;
 		bool bForceRecookConfirmed = false;

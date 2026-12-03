@@ -2,11 +2,9 @@
 
 #include "Gui/App/LauncherBackend.h"
 #include "Gui/Shell/LauncherMainWindow.h"
-#include "Gui/Models/LauncherContentModel.h"
 #include "Workspace/LauncherRootResolver.h"
 #include "Gui/App/LauncherSettings.h"
 #include "Startup/LauncherArguments.h"
-#include "SparkleLauncher/WorkspaceLocator.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
@@ -49,16 +47,14 @@ namespace SparkleLauncher
 	static void CreateLauncherWindow(const std::filesystem::path& workspaceRoot)
 	{
 		auto* settings = new LauncherSettings();
-		auto* contentModel = new LauncherContentModel();
 		auto* backend = new LauncherBackend();
-		auto* mainWindow = new LauncherMainWindow(workspaceRoot, *contentModel, *settings, *backend);
+		auto* mainWindow = new LauncherMainWindow(workspaceRoot, *settings, *backend);
 		const auto showWindow = std::bind_front(ForceShowWindow, std::ref(*mainWindow));
 		showWindow();
 		QTimer::singleShot(0, mainWindow, showWindow);
 		QTimer::singleShot(250, mainWindow, showWindow);
 
 		QObject::connect(mainWindow, &QObject::destroyed, settings, &QObject::deleteLater);
-		QObject::connect(mainWindow, &QObject::destroyed, contentModel, &QObject::deleteLater);
 		QObject::connect(mainWindow, &QObject::destroyed, backend, &QObject::deleteLater);
 	}
 
@@ -71,8 +67,7 @@ namespace SparkleLauncher
 		std::string repositoryError;
 
 		const auto requestedRoot = ParseLauncherGuiRoot(argc, argv);
-		const std::filesystem::path applicationDirectory(QCoreApplication::applicationDirPath().toStdWString());
-		const std::optional<std::filesystem::path> workspace = TryResolveLauncherRoot(requestedRoot, applicationDirectory, repositoryError);
+		const std::optional<std::filesystem::path> workspace = TryResolveLauncherRoot(requestedRoot, repositoryError);
 
 		if (!workspace)
 		{

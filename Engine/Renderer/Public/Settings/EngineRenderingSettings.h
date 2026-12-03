@@ -30,11 +30,6 @@ struct EngineRenderingSettingsState final
 	GBufferAlgorithm SelectedGBufferAlgorithm = GBufferAlgorithm::Rasterized;
 	bool bMeshAutoBatching = true;
 	bool bRefitTlas = true;
-	bool bPtlasActive = false;
-	std::uint32_t PtlasPartitionsPerAxis = 8;
-	RayTracingPtlasPartitionUpdateMode PtlasPartitionUpdateMode = RayTracingPtlasPartitionUpdateMode::AlwaysUpdatePartition;
-	bool bPtlasMarkAllDynamicInPartition = false;
-	float PtlasModeChangeDistance = 100.0f;
 #if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	ExternalCaptureProvider StartupCaptureProvider = ExternalCaptureProvider::None;
 	bool bCaptureToolsInstalled = false;

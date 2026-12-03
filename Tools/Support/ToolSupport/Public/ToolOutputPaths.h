@@ -18,7 +18,6 @@ namespace SparkleTools
 		std::filesystem::path DependencyCacheRoot;
 		std::filesystem::path ArtifactRoot;
 		std::filesystem::path ProductRoot;
-		std::filesystem::path ProjectArtifactRoot;
 		std::filesystem::path DiagnosticsRoot;
 		std::filesystem::path SymbolsRoot;
 
@@ -26,9 +25,8 @@ namespace SparkleTools
 		ToolTargetOutputPaths ToolTargetOutputs(std::string_view toolName, std::string_view profileName) const;
 		std::filesystem::path ToolScratchDirectory(std::string_view toolName, std::string_view profileName) const;
 		std::filesystem::path LauncherBuildDirectory() const;
-		ToolTargetOutputPaths ProjectTargetOutputs(std::string_view projectName, std::string_view productRole, std::string_view profileName) const;
-		std::filesystem::path CookedProjectDirectory(std::string_view projectName) const;
-		std::filesystem::path SharedCookedProjectDirectory() const;
+		ToolTargetOutputPaths ShowcaseTargetOutputs(std::string_view productRole, std::string_view profileName) const;
+		std::filesystem::path SharedCookedDirectory() const;
 	};
 
 	ToolOutputPaths ResolveToolOutputPaths(const std::filesystem::path& workspaceRoot);

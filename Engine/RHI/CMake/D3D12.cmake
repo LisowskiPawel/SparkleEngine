@@ -1,9 +1,5 @@
 include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/D3DX12/Dependency.cmake")
 
-if(SPARKLE_RHI_WITH_D3D12_NVAPI)
-    sparkle_configure_nvidia_nvapi_target()
-endif()
-
 include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/d3d12ma/Dependency.cmake")
 
 file(GLOB_RECURSE SPARKLE_RHI_D3D12_SOURCES CONFIGURE_DEPENDS
@@ -47,11 +43,6 @@ target_link_libraries(SparkleRHI_D3D12
         SparkleRHIDiagnostics
 )
 
-target_compile_definitions(SparkleRHI_D3D12
-    PRIVATE
-        SPARKLE_RHI_WITH_D3D12_NVAPI=$<BOOL:${SPARKLE_RHI_WITH_D3D12_NVAPI}>
-)
-
 set(_sparkle_pix_enabled "0")
 if(SPARKLE_RHI_WITH_D3D12_PIX_EVENTS)
     if(NOT TARGET Microsoft::WinPixEventRuntime)
@@ -66,10 +57,6 @@ if(SPARKLE_RHI_WITH_D3D12_PIX_EVENTS)
 endif()
 set_property(TARGET SparkleRHI_D3D12 PROPERTY SPARKLE_PIX_EVENTS_ENABLED "${_sparkle_pix_enabled}")
 target_compile_definitions(SparkleRHI_D3D12 PRIVATE SPARKLE_RHI_WITH_D3D12_PIX_EVENTS=${_sparkle_pix_enabled})
-
-if(SPARKLE_RHI_WITH_D3D12_NVAPI)
-    target_link_libraries(SparkleRHI_D3D12 PRIVATE SparkleNVAPI)
-endif()
 
 sparkle_target_precompile_headers(SparkleRHI_D3D12
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12/D3D12PCH.h

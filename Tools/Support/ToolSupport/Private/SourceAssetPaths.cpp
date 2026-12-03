@@ -2,7 +2,6 @@
 
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
-#include "Core/Public/Paths/ProductUserStatePaths.h"
 
 #include <initializer_list>
 #include <string_view>
@@ -67,10 +66,5 @@ namespace SparkleTools
 			}
 		}
 		return std::nullopt;
-	}
-
-	std::filesystem::path ImportedTextureCacheRoot()
-	{
-		return Filesystem::GetProductUserStatePaths().CacheRoot / "ImportedTextures";
 	}
 }

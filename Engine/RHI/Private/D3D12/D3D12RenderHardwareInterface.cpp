@@ -47,7 +47,7 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 	m_captureService = std::make_unique<RhiCaptureServiceAdapter<D3D12TextureReadback>>(rhi, memoryAllocator, *m_resourceService);
 	m_presentationService = std::make_unique<RhiPresentationServiceAdapter<D3D12BackBufferPresentation>>(rhi, swapChain, *m_descriptorService, *m_resourceService);
 
-	m_rayTracingServices = std::make_unique<D3D12RayTracingServices>(rhi, memoryAllocator, *m_resourceService, rhi.GetNvapiRayTracingProvider());
+	m_rayTracingServices = std::make_unique<D3D12RayTracingServices>(rhi, memoryAllocator, *m_resourceService);
 
 	m_diagnostics = CreateD3D12RenderDiagnostics(rhi, swapChain.GetMaximumFramesInFlight());
 	m_capabilities = BuildD3D12Capabilities(*m_rhi, *m_swapChain, *m_diagnostics);
@@ -204,9 +204,4 @@ D3D12_GPU_DESCRIPTOR_HANDLE D3D12RenderHardwareInterface::ResolveDescriptorTable
 {
 	const RhiGpuDescriptorHandle handle = m_descriptorService->GetDescriptorTableGpuHandle(tableHandle, descriptorIndex);
 	return D3D12_GPU_DESCRIPTOR_HANDLE{handle.Value};
-}
-
-bool D3D12RenderHardwareInterface::BuildPtlas(ID3D12GraphicsCommandList7* commandList, const RhiPtlasBuildCommandDesc& desc) const noexcept
-{
-	return m_rayTracingServices->BuildPtlas(commandList, desc);
 }

@@ -4,7 +4,6 @@
 
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "View/RenderView.h"
-#include "View/RenderViewState.h"
 
 #include <TaskScheduler_c.h>
 #include <algorithm>
@@ -34,7 +33,7 @@ RenderViewPreparation::RenderViewPreparation(enkiTaskScheduler* scheduler) noexc
 {
 }
 
-void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, RenderView& view, RenderViewState& viewState)
+void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, RenderView& view)
 {
 	try
 	{
@@ -42,7 +41,6 @@ void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, Re
 		ExecuteVisibility();
 		BuildMeshBatches(preparedScene, view);
 		BuildRenderViewWorkload(preparedScene, view);
-		view.rayTracingPlan = viewState.BuildRayTracingPlan(preparedScene, view.cameraUniform.Position);
 	}
 	catch (...)
 	{

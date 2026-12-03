@@ -1,14 +1,14 @@
 #include "SparkleLauncher/LevelRunOperations.h"
 
 #include "Core/Public/Strings/StringUtils.h"
-#include "Workspace/LauncherProductPaths.h"
-#include "ProjectLevelCatalog.h"
-#include "Core/Public/Diagnostics/Error.h"
+#include "ToolOutputPaths.h"
+#include "Core/Public/Paths/CookedAssetPaths.h"
 #include "Cook/CookedContentReadiness.h"
 #include "Levels/LevelRunOperationProcessRequests.h"
 #include "ExternalCapture/ExternalCaptureDiscovery.h"
 #include "GpuCrash/GpuCrashLaunch.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/PathUtils.h"
 
 #include <algorithm>
 #include <optional>
@@ -18,31 +18,26 @@ namespace SparkleLauncher
 {
 	static bool InspectRequestedLevel(LevelRunOperationPlan& plan)
 	{
-		try
+		if (plan.Request.LevelId == "Empty")
 		{
-			const auto catalog = LoadProjectLevelCatalog(plan.Step.Request.WorkingDirectory);
-			const auto level = std::find_if(catalog.levels.begin(), catalog.levels.end(), [&plan](const ProjectLevelCatalogEntry& entry) { return entry.id == plan.Request.LevelId; });
-			if (level == catalog.levels.end())
-			{
-				plan.ReadinessMessages.push_back("Requested level is not present in the catalog: " + plan.Request.LevelId);
-				return false;
-			}
-			std::error_code error;
-			if (!std::filesystem::is_regular_file(level->sourcePath, error) || error)
-			{
-				plan.ReadinessMessages.push_back("Requested level definition is missing: " + level->id);
-				return false;
-			}
 			return true;
 		}
-		catch (const Diagnostics::Error& error)
+		const auto levelId = std::filesystem::path(Strings::ToWide(plan.Request.LevelId));
+		const auto levels = plan.Step.Request.WorkingDirectory / "Levels";
+		auto document = levels / levelId;
+		document += ".level";
+		std::error_code error;
+		const bool bSimpleLevelId = !levelId.has_root_path() && !levelId.has_parent_path();
+		const bool bDocumentPresent = Paths::IsUnderRoot(document, levels) && std::filesystem::is_regular_file(document, error);
+		if (!bSimpleLevelId || !bDocumentPresent)
 		{
-			plan.ReadinessMessages.push_back(error.what());
+			plan.ReadinessMessages.push_back("Requested Showcase level definition was not found: " + plan.Request.LevelId);
 			return false;
 		}
+		return true;
 	}
 
-	static bool ResolveRunProduct(LevelRunOperationPlan& plan)
+	static bool ResolveRunProduct(LevelRunOperationPlan& plan, const SparkleTools::ToolOutputPaths& outputs)
 	{
 		const BuildProfileTarget expectedTarget = plan.Request.RunMode == LevelRunMode::Editor ? BuildProfileTarget::Editor : BuildProfileTarget::Game;
 		const std::optional<BuildProfile> profile = FindBuildProfile(plan.Request.ProductProfile);
@@ -52,34 +47,29 @@ namespace SparkleLauncher
 			return false;
 		}
 
-		plan.TargetName = BuildProjectTargetName(plan.Request.ContentId, *profile);
+		const std::string target = ShowcaseTargetName(*profile);
+		const auto role = plan.Request.RunMode == LevelRunMode::Editor ? "editor" : "game";
+		const auto product = outputs.ShowcaseTargetOutputs(role, profile->Name);
+		plan.Step.Request.ExecutablePath = product.BinaryDirectory / (target + ".exe");
+		plan.Step.Request.WorkingDirectory = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
+
+		plan.TargetName = target;
 		if (plan.Request.GpuCrashMode == RhiGpuCrashMode::Aftermath)
 		{
 			plan.TargetName += "GpuCrashReceipt";
 		}
 
-		plan.Step.Request.ExecutablePath = ResolveProjectExecutable(
-		    plan.Request.WorkspaceRoot,
-		    plan.Request.ContentId,
-		    plan.Request.RunMode == LevelRunMode::Editor ? "editor" : "game",
-		    plan.Request.ProductProfile,
-		    plan.Request.GpuCrashMode == RhiGpuCrashMode::Off ? "" : "gpu-crash");
-
-		plan.Step.Request.WorkingDirectory = ResolveProjectRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId);
 		return true;
 	}
 
-	static bool InspectRunReadiness(LevelRunOperationPlan& plan)
+	static bool InspectRunReadiness(LevelRunOperationPlan& plan, const std::filesystem::path& cookedRoot)
 	{
 		std::error_code errorCode;
 		const bool bExecutableReady = std::filesystem::is_regular_file(plan.Step.Request.ExecutablePath, errorCode);
 		errorCode.clear();
-		const bool bContentDirectoryReady = std::filesystem::exists(plan.Step.Request.WorkingDirectory / std::string(Filesystem::kProjectMarker), errorCode);
+		const bool bContentDirectoryReady = std::filesystem::is_directory(plan.Step.Request.WorkingDirectory, errorCode);
 
-		const CookedContentReadiness cookedContent = InspectCookedContentReadiness(
-		    plan.Request.WorkspaceRoot,
-		    plan.Request.ContentId,
-		    plan.Request.GpuCrashMode == RhiGpuCrashMode::Off ? "" : "gpu-crash");
+		const CookedContentReadiness cookedContent = InspectCookedContentReadiness(cookedRoot);
 
 		// GameFramework always registers built-in Empty without imported scene assets.
 		const bool bCookedMeshesReady = plan.Request.LevelId == "Empty" || cookedContent.bMeshesReady;
@@ -187,7 +177,10 @@ namespace SparkleLauncher
 			return plan;
 		}
 
-		if (!ResolveRunProduct(plan))
+		const auto outputs = plan.Request.GpuCrashMode == RhiGpuCrashMode::Off
+		    ? SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot)
+		    : SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot, "gpu-crash");
+		if (!ResolveRunProduct(plan, outputs))
 		{
 			return plan;
 		}
@@ -198,7 +191,8 @@ namespace SparkleLauncher
 
 		plan.Step.Request.Environment.push_back({"SPARKLE_STARTUP_LEVEL", plan.Request.LevelId});
 
-		plan.bCanRun = InspectRunReadiness(plan);
+		const auto cookedRoot = Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot);
+		plan.bCanRun = InspectRunReadiness(plan, cookedRoot);
 
 		if (plan.bCanRun)
 		{

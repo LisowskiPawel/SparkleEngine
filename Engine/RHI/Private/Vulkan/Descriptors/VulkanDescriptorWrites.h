@@ -16,7 +16,6 @@ enum class VulkanDescriptorEntryKind : std::uint8_t
 	StorageBuffer,
 	Sampler,
 	AccelerationStructure,
-	Ptlas,
 };
 
 struct VulkanDescriptorEntry final
@@ -25,7 +24,6 @@ struct VulkanDescriptorEntry final
 	VkDescriptorImageInfo Image = {};
 	VkDescriptorBufferInfo Buffer = {};
 	VkAccelerationStructureKHR AccelerationStructure = VK_NULL_HANDLE;
-	VkDeviceAddress PtlasAddress = 0;
 };
 
 namespace VulkanDescriptorWrites

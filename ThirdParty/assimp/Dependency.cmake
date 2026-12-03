@@ -1,7 +1,7 @@
 # Assimp - Open Asset Import Library
 # https://github.com/assimp/assimp
 #
-# SourceImporters owns FBX and PLY import; runtime modules remain cooked-only.
+# SourceImporters owns FBX import; runtime modules remain cooked-only.
 set(_sparkle_assimp_revision c35200e38ea8f058812b83de2ef32c6093b0ece2)
 set(_assimp_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/AssimpMaterialKeyBounds.patch")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_assimp_patch}")
@@ -29,7 +29,7 @@ function(sparkle_add_assimp)
     set(ASSIMP_NO_EXPORT ON)
     set(ASSIMP_BUILD_ALL_IMPORTERS_BY_DEFAULT OFF)
     set(ASSIMP_BUILD_FBX_IMPORTER ON)
-    set(ASSIMP_BUILD_PLY_IMPORTER ON)
+    set(ASSIMP_BUILD_PLY_IMPORTER OFF)
     # Pinned Assimp uses the legacy POST_BUILD default; make that supported policy explicit.
     set(_sparkle_previous_cmp0175_default "${CMAKE_POLICY_DEFAULT_CMP0175}")
     set(CMAKE_POLICY_DEFAULT_CMP0175 OLD)

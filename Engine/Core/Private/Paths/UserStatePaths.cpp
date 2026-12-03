@@ -7,7 +7,6 @@
 
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
-#include "FileSystemDiscovery.h"
 #include "UserStatePaths.h"
 
 #include <cctype>
@@ -15,7 +14,6 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
-#include <utility>
 
 namespace Filesystem
 {
@@ -43,17 +41,6 @@ namespace Filesystem
 		return result.str();
 	}
 
-	static std::string ResolveProductName(const std::filesystem::path& projectRoot)
-	{
-		if (!projectRoot.empty())
-		{
-			return projectRoot.filename().string();
-		}
-		std::string executableStem = GetExecutableStem();
-		const std::string inferredName = InferProjectNameFromExecutableStem(std::move(executableStem));
-		return inferredName.empty() ? "Sparkle" : inferredName;
-	}
-
 	static ProductUserStatePaths BuildProductUserStatePaths(const std::filesystem::path& root)
 	{
 		const std::filesystem::path normalizedRoot = Paths::Normalize(root);
@@ -63,8 +50,7 @@ namespace Filesystem
 		    .SettingsRoot = normalizedRoot / "Settings",
 		    .LogsRoot = normalizedRoot / "Logs",
 		    .CapturesRoot = normalizedRoot / "Captures",
-		    .CrashesRoot = normalizedRoot / "Crashes",
-		    .CacheRoot = normalizedRoot / "Cache"};
+		    .CrashesRoot = normalizedRoot / "Crashes"};
 	}
 
 	WorkspaceUserStatePaths ResolveWorkspaceUserStatePaths(const std::filesystem::path& workspaceRoot)
@@ -74,23 +60,9 @@ namespace Filesystem
 		return WorkspaceUserStatePaths{.DevelopmentProductsRoot = root / "Development" / workspaceKey, .LauncherRoot = root / "LauncherState" / workspaceKey};
 	}
 
-	ProductUserStatePaths ResolveDevelopmentProductUserStatePaths(const std::filesystem::path& workspaceRoot, std::string_view productName)
-	{
-		std::string safeProductName = Paths::MakeSafePathComponent(productName);
-		if (safeProductName.empty())
-		{
-			safeProductName = "Sparkle";
-		}
-		const WorkspaceUserStatePaths workspaceState = ResolveWorkspaceUserStatePaths(workspaceRoot);
-		return BuildProductUserStatePaths(workspaceState.DevelopmentProductsRoot / safeProductName);
-	}
-
 	ProductUserStatePaths ResolveCurrentProductUserStatePaths()
 	{
-		const std::filesystem::path workspaceRoot = ResolveWorkspaceRootPath();
-		const auto projectRoot = DiscoverProjectRoot();
-		const auto resolvedProjectRoot = projectRoot.value_or(std::filesystem::path{});
-		const std::string productName = ResolveProductName(resolvedProjectRoot);
-		return ResolveDevelopmentProductUserStatePaths(workspaceRoot, productName);
+		const auto workspaceState = ResolveWorkspaceUserStatePaths(GetWorkspaceRootPath());
+		return BuildProductUserStatePaths(workspaceState.DevelopmentProductsRoot / kShowcaseName);
 	}
 }

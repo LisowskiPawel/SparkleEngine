@@ -5,7 +5,6 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStringList>
 
-#include <algorithm>
 #include <optional>
 #include <vector>
 
@@ -45,9 +44,4 @@ namespace SparkleLauncher
 		return {};
 	}
 
-	bool CleanScopeSelectionRequiresContent(const QString& scopeSelection)
-	{
-		const std::optional<std::vector<CleanScope>> scopes = ParseCleanScopeSelection(scopeSelection);
-		return scopes.has_value() && std::any_of(scopes->begin(), scopes->end(), CleanScopeRequiresContent);
-	}
 }

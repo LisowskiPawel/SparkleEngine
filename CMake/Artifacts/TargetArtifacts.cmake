@@ -40,13 +40,9 @@ function(sparkle_configure_runtime_support_artifacts target_name)
         "runtime-support/${target_name}")
 endfunction()
 
-function(sparkle_configure_project_artifacts target_name project_name product_role)
+function(sparkle_configure_showcase_artifacts target_name product_role)
     _sparkle_set_target_artifact_directories(
         ${target_name}
-        "${_sparkle_project_artifact_root}/${project_name}/Binaries"
-        "projects/${project_name}/${product_role}")
-endfunction()
-
-function(sparkle_get_project_cooked_directory output_variable project_name)
-    set(${output_variable} "${_sparkle_project_artifact_root}/${project_name}/Cooked" PARENT_SCOPE)
+        "${_sparkle_product_root}/Projects/Showcase/Binaries"
+        "projects/Showcase/${product_role}")
 endfunction()

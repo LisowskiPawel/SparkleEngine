@@ -1,6 +1,8 @@
 #include "Cook/CookOperationProcessRequests.h"
 #include "Core/Public/Strings/StringUtils.h"
 
+#include "Core/Public/Paths/FileSystemPaths.h"
+
 #include "Workspace/LauncherProductPaths.h"
 #include "Workspace/LauncherStatePaths.h"
 
@@ -56,7 +58,7 @@ namespace SparkleLauncher
 		process.LogPath = ResolveLauncherOperationLogPath(plan.Request.WorkspaceRoot, plan.Operation.Id, logFileName);
 
 		process.Arguments =
-		    {std::string(command), plan.Request.ContentId, plan.Request.GameProfile, "--tool-profile", plan.ToolProfile, "--root", Strings::ToNarrow(plan.Request.WorkspaceRoot.wstring())};
+		    {std::string(command), plan.Request.GameProfile, "--tool-profile", plan.ToolProfile, "--root", Strings::ToNarrow(plan.Request.WorkspaceRoot.wstring())};
 
 		return process;
 	}
@@ -65,7 +67,7 @@ namespace SparkleLauncher
 	{
 		Process::ChildProcessRequest process;
 		process.ExecutablePath = ResolveToolExecutable(plan.Request.WorkspaceRoot, "ShaderCompiler", plan.ToolProfile);
-		process.WorkingDirectory = ResolveProjectRoot(plan.Request.WorkspaceRoot, plan.Request.ContentId);
+		process.WorkingDirectory = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 		process.LogPath = ResolveLauncherOperationLogPath(plan.Request.WorkspaceRoot, plan.Operation.Id, "CookShaders.txt");
 		process.Arguments = {"cook"};
 		AppendCommonShaderCompilerArguments(plan, process.Arguments);

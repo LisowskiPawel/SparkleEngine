@@ -1,72 +1,77 @@
 #include "PCH.h"
 
-#include "Paths/FileSystemDiscovery.h"
-
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 
 #include <system_error>
+#include <utility>
 
 namespace Filesystem
 {
-	std::optional<std::filesystem::path> DiscoverWorkspaceRoot()
+	static bool HasWorkspaceMarker(const std::filesystem::path& root)
 	{
-		return FindProcessAncestorWithMarker(kWorkspaceMarker);
+		std::error_code error;
+		return !root.empty() && std::filesystem::is_regular_file(root / ".sparkle", error);
 	}
 
-	std::optional<std::filesystem::path> DiscoverEngineRoot()
+	static std::optional<std::filesystem::path> FindWorkspaceAncestor(const std::filesystem::path& start)
 	{
-		if (const auto processRoot = FindProcessAncestorWithMarker(kEngineMarker))
+		auto root = Paths::Normalize(start);
+		while (!root.empty())
 		{
-			return processRoot;
-		}
-		std::error_code errorCode;
-		if (const auto workspaceRoot = DiscoverWorkspaceRoot())
-		{
-			const std::filesystem::path enginePath = *workspaceRoot / "engine";
-			if (std::filesystem::exists(enginePath / kEngineMarker, errorCode))
+			if (HasWorkspaceMarker(root))
 			{
-				return Paths::Normalize(enginePath);
+				return root;
 			}
+			auto parent = root.parent_path();
+			if (parent == root)
+			{
+				break;
+			}
+			root = std::move(parent);
 		}
 		return std::nullopt;
 	}
 
-	std::optional<std::filesystem::path> DiscoverProjectRoot()
+	std::optional<std::filesystem::path> FindWorkspaceRoot(const std::filesystem::path& requestedRoot)
 	{
-		if (const auto processRoot = FindProcessAncestorWithMarker(kProjectMarker))
+		if (!requestedRoot.empty())
 		{
-			return processRoot;
+			auto root = Paths::Normalize(requestedRoot);
+			return HasWorkspaceMarker(root) ? std::optional(std::move(root)) : std::nullopt;
 		}
-		if (const auto workspaceProjectRoot = DiscoverWorkspaceProjectRoot())
+		if (auto root = FindWorkspaceAncestor(GetExecutableDirectory()))
 		{
-			return Paths::Normalize(*workspaceProjectRoot);
+			return root;
 		}
-
-		return std::nullopt;
-	}
-
-	std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot)
-	{
-		return Paths::Normalize(workspaceRoot / "artifacts" / SPARKLE_ARTIFACT_VARIANT_NAME);
+		std::error_code error;
+		return FindWorkspaceAncestor(std::filesystem::current_path(error));
 	}
 
 	std::filesystem::path ResolveWorkspaceRootPath()
 	{
-		if (const auto workspaceRoot = DiscoverWorkspaceRoot())
+		if (auto root = FindWorkspaceRoot())
 		{
-			return Paths::Normalize(*workspaceRoot);
+			return *root;
 		}
-		if (const auto engineRoot = DiscoverEngineRoot())
-		{
-			return Paths::Normalize(engineRoot->parent_path());
-		}
-
-		std::error_code errorCode;
-		const std::filesystem::path workingDirectory = std::filesystem::current_path(errorCode);
-		const bool bWorkingDirectoryAvailable = !workingDirectory.empty() && !errorCode;
-		const auto root = bWorkingDirectoryAvailable ? workingDirectory : GetExecutableDirectory();
-		return Paths::Normalize(root);
+		std::error_code error;
+		auto workingDirectory = std::filesystem::current_path(error);
+		return error ? GetExecutableDirectory() : Paths::Normalize(workingDirectory);
 	}
 
+	std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot, std::string_view variant)
+	{
+		const auto root = workspaceRoot / "artifacts";
+		return Paths::Normalize(variant.empty() ? root : root / variant);
+	}
+
+	std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot)
+	{
+		return ResolveArtifactRootPath(workspaceRoot, SPARKLE_ARTIFACT_VARIANT_NAME);
+	}
+
+	std::filesystem::path ShowcaseDirectory(const std::filesystem::path& layoutRoot)
+	{
+		return layoutRoot / "Projects" / kShowcaseName;
+	}
 }

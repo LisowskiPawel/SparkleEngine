@@ -1,6 +1,5 @@
 #pragma once
 
-#include "SparkleLauncher/LauncherContentDefaults.h"
 #include "SparkleLauncher/OperationModel.h"
 #include "SparkleLauncher/LauncherProcess.h"
 
@@ -21,7 +20,6 @@ namespace SparkleLauncher
 	struct LevelOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
-		std::string ContentId = kDefaultContentId;
 		std::vector<std::string> RequestedLevelIds;
 		bool bSelectAvailableLevels = false;
 	};

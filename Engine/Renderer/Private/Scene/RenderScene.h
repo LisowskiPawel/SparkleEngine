@@ -23,31 +23,22 @@ class RenderHardwareInterface;
 class RenderRayTracingScene;
 class RhiCommandSubmissionService;
 class TextureCache;
-struct RayTracingCapabilityReport;
 struct PreparedRenderPrimitive;
 struct RenderDeformationWork;
 struct PreparedRenderScene;
-struct RayTracingPtlasPartitionPlan;
-struct RenderRayTracingFrameBindings;
 struct RenderSceneGpuBindings;
 struct RenderView;
 
 class RenderScene final
 {
 public:
-	RenderScene(
-	    RhiCommandSubmissionService* submissionService,
-	    GpuMeshCache& gpuMeshCache,
-	    TextureCache& textureCache,
-	    RenderHardwareInterface& renderHardwareInterface,
-	    const RayTracingCapabilityReport& rayTracingCapabilities);
+	RenderScene(RhiCommandSubmissionService* submissionService, GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface);
 	~RenderScene() noexcept;
 
 	bool Apply(const RenderSceneDelta& delta, RenderSceneDynamicData dynamic);
 	void PromoteResidentGpuMeshes() noexcept;
 	void BuildMaterials(PreparedRenderScene& preparedScene);
 	const RenderSceneGpuBindings& UpdateGpuScene(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex);
-	RenderRayTracingFrameBindings PrepareRayTracingFrame(const PreparedRenderScene& preparedScene, const RayTracingPtlasPartitionPlan& viewPlan) noexcept;
 
 	RenderRayTracingScene& GetRayTracingScene() noexcept { return *m_renderRayTracingScene; }
 

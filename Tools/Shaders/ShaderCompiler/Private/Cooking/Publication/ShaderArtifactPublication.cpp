@@ -47,7 +47,7 @@ ShaderCookOutput PublishShaderArtifacts(
 	const bool bReplaceCompleteCatalog = settings.shaderId.empty() && settings.changedVirtualPaths.empty();
 
 	const std::filesystem::path debugDirectory = settings.debugArtifactDirectory.empty()
-	    ? (Filesystem::ResolveArtifactRootPath(Filesystem::GetWorkspaceRootPath()) / "symbols" / "shaders" / Filesystem::GetProjectPath().filename())
+	    ? (Filesystem::ResolveArtifactRootPath(Filesystem::GetWorkspaceRootPath()) / "symbols" / "shaders" / Filesystem::kShowcaseName)
 	    : settings.debugArtifactDirectory;
 
 	std::vector<std::filesystem::path> publicationRoots{outputDirectory};

@@ -109,7 +109,7 @@ namespace SparkleLauncher
 		{
 			return;
 		}
-		auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, "workspace.sync-code");
+		auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, "workspace.sync-code");
 		std::get<BuildWorkspaceOperationRequest>(request.Inputs).SourceDependencyId = dependency.Id;
 		m_startOperation(std::move(request), "Sync " + QString::fromStdString(dependency.Label));
 	}

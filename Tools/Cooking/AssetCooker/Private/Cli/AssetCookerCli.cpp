@@ -24,7 +24,7 @@ static void ParseWorkspaceRoot(AssetCookerRequest& request, const std::string& v
 	request.workspaceRoot = Strings::ToWide(value);
 }
 
-static void ConfigureCookOptions(CLI::App& command, AssetCookerRequest& request, bool bRequiresProject)
+static void ConfigureCookOptions(CLI::App& command, AssetCookerRequest& request)
 {
 	command.validate_positionals()->allow_extras(CLI::ExtrasMode::ErrorImmediately);
 
@@ -34,14 +34,8 @@ static void ConfigureCookOptions(CLI::App& command, AssetCookerRequest& request,
 	    ->allow_extra_args()
 	    ->capture_default_str();
 
-	command.add_option("ProjectName", request.projectName, "Project name (also ALL, All or all).")
-	    ->expected(0, 1)
-	    ->allow_extra_args()
-	    ->check(CLI::Validator([&request](std::string&) { return request.projectName.empty() ? "" : "project already selected"; }, ""))
-	    ->required(bRequiresProject);
-
 	command.add_option("--tool-profile", request.toolProfile, "Editor tool profile; defaults to the editor profile matching the configuration.")->type_name("EDITOR_PROFILE");
-	command.add_option_function<std::string>("--root", std::bind_front(ParseWorkspaceRoot, std::ref(request)), "Workspace root; defaults to discovery from the current directory.")->type_name("PATH");
+	command.add_option_function<std::string>("--root", std::bind_front(ParseWorkspaceRoot, std::ref(request)), "Sparkle workspace root; defaults to the executable or current layout.")->type_name("PATH");
 
 	for (CLI::Option* option : command.get_options())
 	{
@@ -54,14 +48,14 @@ static void ConfigureCookCommands(CLI::App& app, AssetCookerRequest& request)
 	app.set_help_flag();
 	app.allow_windows_style_options(false);
 
-	CLI::App* project = app.add_subcommand("cook-project", "Cook all categories; omit the project or use ALL to cook every project.");
-	app.add_subcommand("cook-shaders", "Cook project shaders.")->callback([&request] { request.category = AssetCookerCategory::Shaders; });
-	app.add_subcommand("cook-textures", "Cook project textures.")->callback([&request] { request.category = AssetCookerCategory::Textures; });
-	app.add_subcommand("cook-assets", "Cook project scenes, meshes and materials.")->callback([&request] { request.category = AssetCookerCategory::SceneAssets; });
+	app.add_subcommand("cook-project", "Cook all Showcase categories.");
+	app.add_subcommand("cook-shaders", "Cook Showcase shaders.")->callback([&request] { request.category = AssetCookerCategory::Shaders; });
+	app.add_subcommand("cook-textures", "Cook Showcase textures.")->callback([&request] { request.category = AssetCookerCategory::Textures; });
+	app.add_subcommand("cook-assets", "Cook Showcase scenes, meshes and materials.")->callback([&request] { request.category = AssetCookerCategory::SceneAssets; });
 
 	for (CLI::App* command : app.get_subcommands({}))
 	{
-		ConfigureCookOptions(*command, request, command != project);
+		ConfigureCookOptions(*command, request);
 	}
 }
 
@@ -83,7 +77,7 @@ static std::vector<std::string> EscapeLiteralArguments(const CLI::App& command, 
 	return arguments;
 }
 
-static bool ParseCookRequest(CLI::App& app, int argc, char** argv, AssetCookerRequest& request)
+static bool ParseCookRequest(CLI::App& app, int argc, char** argv)
 {
 	CLI::App* command = argc > 1 ? app.get_subcommand_no_throw(argv[1]) : nullptr;
 	if (command == nullptr)
@@ -95,8 +89,7 @@ static bool ParseCookRequest(CLI::App& app, int argc, char** argv, AssetCookerRe
 	try
 	{
 		command->parse(arguments);
-		const CLI::Option* project = command->get_option("ProjectName");
-		return !project->get_required() || !request.projectName.empty();
+		return true;
 	}
 	catch (const CLI::ArgumentMismatch& failure)
 	{
@@ -108,9 +101,6 @@ static bool ParseCookRequest(CLI::App& app, int argc, char** argv, AssetCookerRe
 	catch (const CLI::ExtrasError&)
 	{
 		std::cerr << "AssetCooker: unexpected argument '" << UnescapeArgument(arguments.back()) << "'.\n";
-	}
-	catch (const CLI::RequiredError&)
-	{
 	}
 
 	return false;
@@ -133,10 +123,10 @@ static void PrintCookErrors(const std::vector<AssetCookerDiagnosticRecord>& diag
 int RunAssetCooker(int argc, char** argv)
 {
 	AssetCookerRequest request;
-	CLI::App app("Cook project content. Top-level help: --help, -h, /? or /h.", "AssetCooker");
+	CLI::App app("Cook Showcase content. Top-level help: --help, -h, /? or /h.", "AssetCooker");
 	ConfigureCookCommands(app, request);
 
-	const bool bParsed = ParseCookRequest(app, argc, argv, request);
+	const bool bParsed = ParseCookRequest(app, argc, argv);
 	if (!bParsed)
 	{
 		std::cerr << app.help("", CLI::AppFormatMode::All);

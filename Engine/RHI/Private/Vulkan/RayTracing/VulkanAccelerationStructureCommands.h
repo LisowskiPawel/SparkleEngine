@@ -2,7 +2,6 @@
 
 #include "RayTracing/RhiRayTracingDesc.h"
 #include "RayTracing/RhiTlasDesc.h"
-#include "RayTracing/RhiPtlasDesc.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <cstdint>
@@ -25,5 +24,4 @@ namespace VulkanAccelerationStructureCommands
 	    VkDeviceAddress scratchGpuAddress,
 	    VkAccelerationStructureKHR destination,
 	    ERhiTlasBuildMode buildMode) noexcept;
-	void BuildPtlas(VkCommandBuffer commandBuffer, PFN_vkCmdBuildPartitionedAccelerationStructuresNV build, const RhiPtlasBuildCommandDesc& desc) noexcept;
 }

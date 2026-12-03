@@ -5,7 +5,7 @@
 
 enum class AssetCookerCategory : std::uint8_t
 {
-	All = 0,
+	All,
 	Shaders,
 	Textures,
 	SceneAssets

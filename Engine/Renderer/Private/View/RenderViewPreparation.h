@@ -8,14 +8,13 @@
 
 struct enkiTaskScheduler;
 struct PreparedRenderScene;
-class RenderViewState;
 struct RenderView;
 
 class RenderViewPreparation final
 {
 public:
 	explicit RenderViewPreparation(enkiTaskScheduler* scheduler) noexcept;
-	void Prepare(const PreparedRenderScene& preparedScene, RenderView& view, RenderViewState& viewState);
+	void Prepare(const PreparedRenderScene& preparedScene, RenderView& view);
 
 private:
 	void BeginPreparation(const PreparedRenderScene& preparedScene, RenderView& view);

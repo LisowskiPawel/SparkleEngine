@@ -22,7 +22,6 @@ namespace SparkleLauncher
 {
 	enum class WorkspaceCompiler : std::uint8_t;
 	class LauncherBackend;
-	class LauncherContentModel;
 	class LauncherSettings;
 	class LauncherActivityPanel;
 	class LauncherSceneCatalog;
@@ -33,9 +32,8 @@ namespace SparkleLauncher
 		Q_OBJECT
 
 	public:
-		LauncherMainWindow(std::filesystem::path workspaceRoot, LauncherContentModel& contentModel, LauncherSettings& settings, LauncherBackend& backend, QWidget* parent = nullptr);
+		LauncherMainWindow(std::filesystem::path workspaceRoot, LauncherSettings& settings, LauncherBackend& backend, QWidget* parent = nullptr);
 
-		void SetStartupNotice(const QString& message);
 
 	private slots:
 		void RefreshContent();
@@ -66,14 +64,12 @@ namespace SparkleLauncher
 		void UpdateRunAvailability();
 		void UpdateWorkflowRunAvailability(const QString& operationId);
 		QString DisplayNameForOperation(const QString& operationId) const;
-		bool OperationNeedsContent(const QString& operationId) const;
 		QString CreateRunId();
 		QString StartOperation(LauncherOperationRequest request, const QString& title);
 		QString SelectedOperationId() const;
 		void ShowSelectedWorkflow();
 
 		std::filesystem::path m_workspaceRoot;
-		LauncherContentModel& m_contentModel;
 		LauncherSettings& m_settings;
 		LauncherBackend& m_backend;
 		LauncherIconLibrary m_icons;

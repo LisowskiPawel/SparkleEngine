@@ -41,7 +41,7 @@ const std::filesystem::path& AssetCookerTemporaryFile::GetPath() const noexcept
 static std::filesystem::path MakeTemporaryPath(const AssetCookerProjectCookPlan& plan, std::string_view stem, std::string_view extension)
 {
 	const auto timestamp = std::chrono::steady_clock::now().time_since_epoch().count();
-	return plan.temporaryRoot / (std::string(stem) + "-" + plan.projectName + "-" + std::to_string(timestamp) + std::string(extension));
+	return plan.temporaryRoot / (std::string(stem) + "-" + std::to_string(timestamp) + std::string(extension));
 }
 
 bool ValidateTextureCookStage(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics)

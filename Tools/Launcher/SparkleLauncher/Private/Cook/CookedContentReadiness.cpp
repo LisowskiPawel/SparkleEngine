@@ -83,15 +83,11 @@ namespace SparkleLauncher
 		return CookedShaderPublicationState::Ready;
 	}
 
-	CookedContentReadiness InspectCookedContentReadiness(const std::filesystem::path& workspaceRoot, std::string_view projectId, std::string_view variant)
+	CookedContentReadiness InspectCookedContentReadiness(const std::filesystem::path& cooked)
 	{
-		const auto outputs = variant.empty() ? SparkleTools::ResolveToolOutputPaths(workspaceRoot) : SparkleTools::ResolveToolOutputPaths(workspaceRoot, variant);
-		const auto cooked = outputs.CookedProjectDirectory(projectId);
-		const auto shared = outputs.SharedCookedProjectDirectory();
-
 		return CookedContentReadiness{
-		    .bMeshesReady = CookedSceneArtifactsArePresent(cooked) || CookedSceneArtifactsArePresent(shared),
-		    .bTexturesReady = CookedTexturesArePresent(cooked) || CookedTexturesArePresent(shared),
-		    .Shaders = cooked.empty() ? CookedShaderPublicationState::Missing : InspectCookedShaderPublication(cooked / "Shaders")};
+		    .bMeshesReady = CookedSceneArtifactsArePresent(cooked),
+		    .bTexturesReady = CookedTexturesArePresent(cooked),
+		    .Shaders = InspectCookedShaderPublication(cooked / "Shaders")};
 	}
 }

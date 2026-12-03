@@ -16,10 +16,8 @@ class QScrollArea;
 namespace SparkleLauncher
 {
 	class LauncherActivityPanel;
-	class LauncherContentModel;
 	class LauncherSettings;
 	class LauncherSceneView;
-	struct LauncherContentSummary;
 	struct LauncherLevelUiEntry;
 
 	class LauncherSceneCatalog final : public QObject
@@ -29,8 +27,7 @@ namespace SparkleLauncher
 	public:
 		LauncherSceneCatalog(
 		    const std::filesystem::path& workspaceRoot,
-		    LauncherContentModel& contentModel,
-		    LauncherSettings& settings,
+			    LauncherSettings& settings,
 		    LauncherActivityPanel& activityPanel,
 		    std::function<QString(LauncherOperationRequest, const QString&)> startOperation,
 		    QWidget& dialogParent);
@@ -46,10 +43,9 @@ namespace SparkleLauncher
 		void FocusableWidgetCreated(QWidget* widget);
 
 	private:
-		void DispatchAction(const QString& contentId, const QString& levelId, LauncherLevelAction action);
+		void DispatchAction(const QString& levelId, LauncherLevelAction action);
 
 		const std::filesystem::path& m_workspaceRoot;
-		LauncherContentModel& m_contentModel;
 		LauncherSettings& m_settings;
 		LauncherActivityPanel* m_activityPanel;
 		std::function<QString(LauncherOperationRequest, const QString&)> m_startOperation;

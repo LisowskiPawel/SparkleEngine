@@ -11,15 +11,10 @@
 
 #include <utility>
 
-RenderScene::RenderScene(
-    RhiCommandSubmissionService* submissionService,
-    GpuMeshCache& gpuMeshCache,
-    TextureCache& textureCache,
-    RenderHardwareInterface& renderHardwareInterface,
-    const RayTracingCapabilityReport& rayTracingCapabilities) :
+RenderScene::RenderScene(RhiCommandSubmissionService* submissionService, GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface) :
     m_gpuSceneSlots(std::make_unique<GpuSceneSlotAllocator>(submissionService)),
     m_renderGpuScene(std::make_unique<RenderGpuScene>(renderHardwareInterface.GetResourceService(), gpuMeshCache)),
-    m_renderRayTracingScene(std::make_unique<RenderRayTracingScene>(renderHardwareInterface, gpuMeshCache, rayTracingCapabilities)),
+    m_renderRayTracingScene(std::make_unique<RenderRayTracingScene>(renderHardwareInterface, gpuMeshCache)),
     m_gpuMeshCache(&gpuMeshCache),
     m_textureCache(&textureCache),
     m_materialCache(std::make_unique<MaterialCache>(textureCache, renderHardwareInterface))
@@ -31,11 +26,6 @@ RenderScene::~RenderScene() noexcept = default;
 const RenderSceneGpuBindings& RenderScene::UpdateGpuScene(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex)
 {
 	return m_renderGpuScene->Update(preparedScene, view, frameIndex);
-}
-
-RenderRayTracingFrameBindings RenderScene::PrepareRayTracingFrame(const PreparedRenderScene& preparedScene, const RayTracingPtlasPartitionPlan& viewPlan) noexcept
-{
-	return m_renderRayTracingScene->Prepare(preparedScene, viewPlan);
 }
 
 bool RenderScene::Apply(const RenderSceneDelta& delta, RenderSceneDynamicData dynamic)

@@ -3,7 +3,6 @@
 #include "Core/Public/Math/Frustum.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
-#include "RayTracing/Acceleration/RayTracingPtlasPartitionPlanner.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
 #include "ShaderData/ViewUniformData.h"
 #include "ShaderData/ViewCameraUniformData.h"
@@ -35,7 +34,6 @@ struct RenderView final
 	ViewTemporalUniformData temporalUniform = {};
 	std::vector<std::uint32_t> rasterPrimitiveIndices;
 	std::vector<MeshInstanceBatch> meshInstanceBatches;
-	RayTracingPtlasPartitionPlan rayTracingPlan = {};
 	RenderViewWorkloadSummary workload = {};
 
 	void InitializeFromRequest(const RenderViewBuildRequest& request) noexcept;

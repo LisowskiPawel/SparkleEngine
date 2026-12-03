@@ -1,6 +1,5 @@
 #pragma once
 
-#include "SparkleLauncher/LauncherContentDefaults.h"
 #include "SparkleLauncher/OperationModel.h"
 
 #include <cstdint>
@@ -51,7 +50,6 @@ namespace SparkleLauncher
 	{
 		std::filesystem::path WorkspaceRoot;
 		std::string OperationId;
-		std::string ContentId;
 		std::string EditorProfile;
 		std::string GameProfile;
 		std::vector<BuildWorkspaceScope> BuildScopes;
@@ -64,7 +62,6 @@ namespace SparkleLauncher
 	struct MaintenanceOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
-		std::string ContentId = kDefaultContentId;
 		std::string EditorProfile = "DevelopmentEditor";
 		std::vector<CleanScope> RequestedCleanScopes{CleanScope::Content};
 		std::vector<MaintenanceCleanPathSpec> RequestedCleanTargets;
@@ -90,7 +87,6 @@ namespace SparkleLauncher
 	};
 
 	std::span<const CleanScopeOption> CleanScopeOptions() noexcept;
-	bool CleanScopeRequiresContent(CleanScope scope) noexcept;
 	bool TryParseCleanScope(std::string_view text, CleanScope& outScope) noexcept;
 	const std::vector<MaintenanceOperationDefinition>& GetMaintenanceOperationDefinitions();
 	const MaintenanceOperationDefinition* FindMaintenanceOperationDefinition(std::string_view operationId);
