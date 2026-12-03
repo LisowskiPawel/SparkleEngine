@@ -20,11 +20,11 @@ namespace ECS
 
 	void AnimationEvaluationStorage::BuildPoseWork(std::span<AnimationState> playbacks, const AnimationClipResourceStore& clips)
 	{
-		// Installation appends these components in manifest order and seals the structure before evaluation.
+		// Animation components and clip entries stay in place until the level is retired.
 		m_poseWork.reserve(playbacks.size());
 		for (AnimationState& playback : playbacks)
 		{
-			const auto& clip = *clips.Resolve(playback.Resource);
+			const auto& clip = clips.Get(playback.Resource);
 			PoseWorkSlot& work = m_poseWork.emplace_back(PoseWorkSlot{.Playback = playback, .Clip = clip});
 			if (const SkeletonResource* skeleton = clip.Skeleton)
 			{
@@ -42,10 +42,10 @@ namespace ECS
 		{
 			const auto& mesh = *registry.Get<MeshInstance>(entity);
 			const auto& source = *registry.Get<MeshSourceIdentity>(entity);
-			const auto pose = std::ranges::find_if(m_poseWork, [&](const PoseWorkSlot& work)
-			{
-				return work.Clip.Skeleton && work.Clip.Resource.targetSkeletonAssetId == mesh.SkeletonAssetId && work.Clip.Resource.sourceInstanceId == source.SourceInstanceId;
-			});
+			const auto pose = std::ranges::find_if(
+			    m_poseWork,
+			    [&](const PoseWorkSlot& work)
+			    { return work.Clip.Skeleton && work.Clip.Resource.targetSkeletonAssetId == mesh.SkeletonAssetId && work.Clip.Resource.sourceInstanceId == source.SourceInstanceId; });
 			if (pose != m_poseWork.end())
 			{
 				registry.Replace(entity, SkinningState{PoseSlotHandle{static_cast<std::uint32_t>(pose - m_poseWork.begin())}});

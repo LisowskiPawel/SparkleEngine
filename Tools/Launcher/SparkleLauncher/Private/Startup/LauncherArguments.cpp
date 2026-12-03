@@ -114,7 +114,7 @@ namespace SparkleLauncher
 		guiOptions->add_option_function<std::string>("--compiler", std::bind_front(ParseWorkspaceCompiler, std::ref(arguments)), "Workspace compiler: msvc or clang-cl.");
 
 		app.option_defaults()->group("Scene selection");
-		app.add_option("--level", arguments.LevelId, "Catalog level for levels.sync or levels.run.")->type_name("ID");
+		app.add_option("--level", arguments.LevelId, "Showcase level ID for synchronization or launch.")->type_name("ID");
 
 		app.add_option_function<std::string>("--product", std::bind_front(SelectLaunchProduct, std::ref(arguments)), "Application to launch.")->check(CLI::IsMember({"editor", "game"}));
 

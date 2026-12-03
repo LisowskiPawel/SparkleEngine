@@ -5,12 +5,12 @@
 
 #include <cstdint>
 #include <cstddef>
+#include <span>
 #include <utility>
 #include <vector>
 
 namespace ECS
 {
-	class AnimationSystemExecution;
 	class CameraMovementSystem;
 	class EntityIterationScope;
 	class TransformSystemExecution;
@@ -56,6 +56,7 @@ namespace ECS
 		template <ComponentStorageCompatible T> const T* Get(EntityId entity) const noexcept { return IsAlive(entity) ? GetStorage<T>().Get(entity) : nullptr; }
 
 		template <ComponentStorageCompatible T> const ComponentStorage<T>& GetStorage() const noexcept { return std::get<ComponentStorage<T>>(m_components); }
+
 		std::span<AnimationState> EditAnimationStates() noexcept { return std::get<ComponentStorage<AnimationState>>(m_components).EditComponents(); }
 
 	private:

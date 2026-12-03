@@ -87,6 +87,7 @@ namespace ECS
 
 	private:
 		friend class EntityRegistry;
+
 		std::span<T> EditComponents() noexcept { return m_components; }
 
 		static constexpr std::uint32_t InvalidDenseIndex = (std::numeric_limits<std::uint32_t>::max)();

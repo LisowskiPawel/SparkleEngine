@@ -74,9 +74,7 @@ void UI::Implementation::SetViewportFinalColorTexture(UiTextureHandle texture) n
 
 bool UI::Implementation::ConsumeShaderReloadRequest() noexcept
 {
-	const bool bRequested = m_bShaderReloadRequested;
-	m_bShaderReloadRequested = false;
-	return bRequested;
+	return std::exchange(m_bShaderReloadRequested, false);
 }
 
 void UI::Implementation::SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler)
@@ -103,7 +101,7 @@ UI::Implementation::Implementation(EditorHostServices hostServices) :
                 [this]()
             {
 	            m_bShaderReloadRequested = true;
-	            return ConsoleCommandResult::Success("Shader reload requested.");
+	            return ConsoleCommandResult::Success();
             }}),
     m_consolePanel(m_console),
     m_scene(EditorSceneSource{.AcquireReadView = std::move(hostServices.AcquireWorldReadView), .MaterialVariants = std::move(hostServices.MaterialVariants)}, std::move(hostServices.SubmitWorldEdit)),

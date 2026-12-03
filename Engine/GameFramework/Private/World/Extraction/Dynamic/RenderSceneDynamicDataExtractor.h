@@ -8,7 +8,6 @@
 #include <span>
 #include <vector>
 
-class SkeletonResourceStore;
 class WorldReadView;
 
 namespace ECS
@@ -24,10 +23,7 @@ namespace ECS
 		void ExtractObjects(std::span<const WorldExtractionStorage::MeshSlot> meshes, const RenderObjectDeltaExtractor& objects, RenderSceneDynamicData& dynamic);
 		static void ExtractSkinning(
 		    const ComponentStorage<SkinningState>& skinningStates,
-		    const ComponentStorage<AnimationState>& animationStates,
 		    const AnimationEvaluationStorage& animation,
-		    const SkeletonResourceStore& skeletons,
-		    std::span<const WorldExtractionStorage::MeshSlot> meshes,
 		    const RenderObjectDeltaExtractor& objects,
 		    RenderSceneDynamicData& dynamic);
 

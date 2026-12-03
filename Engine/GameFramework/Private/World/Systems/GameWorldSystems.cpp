@@ -84,7 +84,7 @@ namespace ECS
 
 	GameWorldSystemExecution::GameWorldSystemExecution(GameWorldState& state, const GameWorldSystemExecutionContext& context) :
 	    m_camera(state.m_registry, state.m_activeCamera, context.Camera),
-	    m_animation(state.m_registry, context.Resources.AnimationClips, state.m_animationEvaluation, context.Camera.DeltaSeconds),
+	    m_animation(state.m_animationEvaluation, context.Camera.DeltaSeconds),
 	    m_transform(state.m_registry, state.m_transformWork),
 	    m_extraction(state.m_registry, context.Resources, context.SceneIdentity, state.m_extraction.GetMeshSlots()),
 	    m_state(state)
@@ -116,28 +116,24 @@ namespace ECS
 
 	bool GameWorldSystemExecution::RunRangesOnCallingThread()
 	{
-		return m_animation.RunPlayback(0, m_animation.GetPlaybackCount()) && m_animation.RunPose(0, m_animation.GetPoseCount()) && m_transform.RunTransforms(0, m_transform.GetDirtyTransformCount())
-		    && m_extraction.Run(0, m_extraction.GetMeshCount());
+		return m_animation.Run(0, m_animation.GetAnimationCount()) && m_transform.RunTransforms(0, m_transform.GetDirtyTransformCount()) && m_extraction.Run(0, m_extraction.GetMeshCount());
 	}
 
 	bool GameWorldSystemExecution::RunParallelRanges(enkiTaskScheduler* scheduler)
 	{
 		std::atomic<bool> bSucceeded{true};
-		WorldSystemRange playback{m_animation, &AnimationSystemExecution::RunPlayback, m_animation.GetPlaybackCount(), bSucceeded};
-		WorldSystemRange pose{m_animation, &AnimationSystemExecution::RunPose, m_animation.GetPoseCount(), bSucceeded};
+		WorldSystemRange animation{m_animation, &AnimationSystemExecution::Run, m_animation.GetAnimationCount(), bSucceeded};
 		WorldSystemRange transforms{m_transform, &TransformSystemExecution::RunTransforms, m_transform.GetDirtyTransformCount(), bSucceeded};
 		WorldSystemRange meshes{m_extraction, &MeshExtractionSystemExecution::Run, m_extraction.GetMeshCount(), bSucceeded};
 
-		auto playbackTask = CreateSystemRange(scheduler, playback, 8, 16);
-		auto poseTask = CreateSystemRange(scheduler, pose, 2, 4);
+		auto animationTask = CreateSystemRange(scheduler, animation, 2, 4);
 		auto transformTask = CreateSystemRange(scheduler, transforms, 64, 128);
 		auto meshTask = CreateSystemRange(scheduler, meshes, 64, 128);
-		auto poseDependency = DependOnSystem(scheduler, playbackTask.get(), poseTask.get());
 		auto meshDependency = DependOnSystem(scheduler, transformTask.get(), meshTask.get());
 
-		enkiAddTaskSet(scheduler, playbackTask.get());
+		enkiAddTaskSet(scheduler, animationTask.get());
 		enkiAddTaskSet(scheduler, transformTask.get());
-		enkiWaitForTaskSet(scheduler, poseTask.get());
+		enkiWaitForTaskSet(scheduler, animationTask.get());
 		enkiWaitForTaskSet(scheduler, meshTask.get());
 		return bSucceeded.load();
 	}

@@ -3,8 +3,6 @@
 #include "Animation/AnimationClipResource.h"
 #include "World/ECS/Components/AnimationComponents.h"
 
-#include <cstdint>
-#include <span>
 #include <vector>
 
 class SkeletonResourceStore;
@@ -22,7 +20,7 @@ namespace ECS
 	{
 	public:
 		AnimationResourceHandle Add(AnimationClipResource&& clip);
-		const BoundAnimationClip* Resolve(AnimationResourceHandle handle) const noexcept;
+		const BoundAnimationClip& Get(AnimationResourceHandle handle) const noexcept;
 		void ResolveTargets(const SkeletonResourceStore& skeletons) noexcept;
 
 	private:

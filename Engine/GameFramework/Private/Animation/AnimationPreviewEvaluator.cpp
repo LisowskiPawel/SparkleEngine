@@ -1,6 +1,7 @@
 #include "PCH.h"
 
 #include "Animation/AnimationPreviewEvaluator.h"
+#include "Animation/AnimationClipResource.h"
 #include "Animation/SkeletonResource.h"
 
 #include <ozz/animation/runtime/local_to_model_job.h>
@@ -17,7 +18,7 @@ namespace AnimationPreviewEvaluator
 
 	bool EvaluatePose(const AnimationClipResource& clip, const SkeletonResource& skeleton, float timeSeconds, ECS::AnimationEvaluationStorage::PoseWorkSlot& output)
 	{
-		if (!output.Context || !std::isfinite(timeSeconds))
+		if (!std::isfinite(timeSeconds))
 		{
 			return false;
 		}
@@ -35,10 +36,6 @@ namespace AnimationPreviewEvaluator
 		hierarchy.input = ozz::make_span(output.LocalTransforms);
 		hierarchy.output = ozz::make_span(output.ModelSpaceTransforms);
 		if (!hierarchy.Run())
-		{
-			return false;
-		}
-		if (output.JointMatrices.size() != skeleton.joints.size())
 		{
 			return false;
 		}

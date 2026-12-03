@@ -22,7 +22,7 @@ Delegated complete systems: TP-05 -> [RHI](06_RHI.md). Cross-module deletion/ref
 
 ## Adapt the surviving design
 
-- **Binding follows real use:** after native enkiTS users are migrated and PTLAS/PLY/runtime-Ozz edges close with their dominant owners, narrow dependency recipes, patches, compile bindings and SDK staging to the actual retained consumers. Keep libraries and required patches selected for retention; upstream API reuse replaces duplicate first-party mechanics only when the full path is smaller and qualified.
+- **Binding follows real use:** after native enkiTS users are migrated and PTLAS and runtime-Ozz edges close with their dominant owners, narrow dependency recipes, patches, compile bindings and SDK staging to the actual retained consumers. Keep libraries and required patches selected for retention; upstream API reuse replaces duplicate first-party mechanics only when the full path is smaller and qualified.
 - **Keep per-library semantics:** maintain explicit include/link/export, allocator/context and source/debug identity boundaries across DLLs. Retire only unused enkiTS extension hunks after consumer and native-equivalence proof; do not replace the scheduler or drop required concurrency/settlement behavior. Ozz offline remains a cook dependency; Assimp remains required for FBX.
 
 **Structural acceptance:** map every changed dependency/patch hunk to a native consumer and build/runtime/notice contribution, then verify the changed ABI and threaded lifecycle. A recipe retained solely for a retired system, blanket static/linkage rule or locally duplicated supported library mechanism without a required contract fails.

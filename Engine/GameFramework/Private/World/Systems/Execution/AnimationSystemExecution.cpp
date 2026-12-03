@@ -5,70 +5,43 @@
 #include "Animation/AnimationEvaluationStorage.h"
 #include "Animation/AnimationPreviewEvaluator.h"
 #include "World/Resources/AnimationClipResourceStore.h"
-#include "World/ECS/EntityRegistry.h"
 
 #include <algorithm>
 #include <cmath>
 
 namespace ECS
 {
-	AnimationSystemExecution::AnimationSystemExecution(EntityRegistry& registry, const AnimationClipResourceStore& clips, AnimationEvaluationStorage& output, float deltaSeconds) :
-	    m_registry(registry),
-	    m_clips(clips),
+	AnimationSystemExecution::AnimationSystemExecution(AnimationEvaluationStorage& output, float deltaSeconds) :
 	    m_evaluation(output),
 	    m_deltaSeconds((std::max) (0.0f, deltaSeconds))
 	{
 	}
 
-	std::uint32_t AnimationSystemExecution::GetPlaybackCount() const noexcept
-	{
-		return static_cast<std::uint32_t>(m_registry.GetStorage<AnimationState>().GetEntities().size());
-	}
-
-	std::uint32_t AnimationSystemExecution::GetPoseCount() const noexcept
+	std::uint32_t AnimationSystemExecution::GetAnimationCount() const noexcept
 	{
 		return static_cast<std::uint32_t>(m_evaluation.GetPoseWork().size());
 	}
 
-	bool AnimationSystemExecution::RunPlayback(std::uint32_t begin, std::uint32_t end)
+	static void AdvancePlayback(AnimationState& playback, float duration, float deltaSeconds)
 	{
-		const auto entities = m_registry.GetStorage<AnimationState>().GetEntities();
-		for (std::uint32_t index = begin; index < end; ++index)
+		if (playback.bPlaying && duration > 0.0f)
 		{
-			const EntityId entity = entities[index];
-			AnimationState& state = *m_registry.GetMutable<AnimationState>(entity);
-			const BoundAnimationClip* clip = m_clips.Resolve(state.Resource);
-			if (clip == nullptr || !state.bPlaying || clip->Resource.durationSeconds <= 0.0f)
-			{
-				continue;
-			}
-			state.TimeSeconds += m_deltaSeconds * state.PlaybackRate;
-			state.TimeSeconds = state.bLooping ? std::fmod(state.TimeSeconds, clip->Resource.durationSeconds) : (std::min) (state.TimeSeconds, clip->Resource.durationSeconds);
+			const float time = playback.TimeSeconds + deltaSeconds * playback.PlaybackRate;
+			playback.TimeSeconds = playback.bLooping ? std::fmod(time, duration) : (std::min) (time, duration);
 		}
-		return true;
 	}
 
-	bool AnimationSystemExecution::RunPose(std::uint32_t begin, std::uint32_t end)
+	bool AnimationSystemExecution::Run(std::uint32_t begin, std::uint32_t end)
 	{
-		const auto work = m_evaluation.GetPoseWork();
-		for (std::uint32_t index = begin; index < end; ++index)
+		for (auto& work : m_evaluation.GetPoseWork().subspan(begin, end - begin))
 		{
-			AnimationEvaluationStorage::PoseWorkSlot& slot = work[index];
-			const AnimationState* state = m_registry.Get<AnimationState>(slot.Entity);
-			if (state == nullptr)
-			{
-				continue;
-			}
-
-			const BoundAnimationClip* clip = m_clips.Resolve(slot.Clip);
-			const bool bInputsAvailable = clip != nullptr && slot.Skeleton != nullptr;
-			const bool bPoseEvaluated = bInputsAvailable && AnimationPreviewEvaluator::EvaluatePose(clip->Resource, *slot.Skeleton, state->TimeSeconds, slot);
-			if (!bPoseEvaluated)
+			const auto& clip = work.Clip;
+			AdvancePlayback(work.Playback, clip.Resource.durationSeconds, m_deltaSeconds);
+			if (clip.Skeleton && !AnimationPreviewEvaluator::EvaluatePose(clip.Resource, *clip.Skeleton, work.Playback.TimeSeconds, work))
 			{
 				return false;
 			}
 		}
 		return true;
 	}
-
 }

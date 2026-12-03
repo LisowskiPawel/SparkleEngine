@@ -7,7 +7,7 @@
 #include "World/Extraction/Structural/RenderObjectDeltaExtractor.h"
 #include "World/Extraction/WorldExtractionStorage.h"
 #include "Animation/AnimationEvaluationStorage.h"
-#include "World/Resources/SkeletonResourceStore.h"
+#include "World/Resources/AnimationClipResourceStore.h"
 #include "World/WorldReadView.h"
 
 #include <algorithm>
@@ -65,37 +65,35 @@ namespace ECS
 
 	void RenderSceneDynamicDataExtractor::ExtractSkinning(
 	    const ComponentStorage<SkinningState>& skinningStates,
-	    const ComponentStorage<AnimationState>& animationStates,
 	    const AnimationEvaluationStorage& animation,
-	    const SkeletonResourceStore& skeletons,
-	    std::span<const WorldExtractionStorage::MeshSlot> meshes,
 	    const RenderObjectDeltaExtractor& objects,
 	    RenderSceneDynamicData& dynamic)
 	{
 		const auto poses = animation.GetPoseWork();
-		for (const WorldExtractionStorage::MeshSlot& mesh : meshes)
+		const auto entities = skinningStates.GetEntities();
+		const auto states = skinningStates.GetComponents();
+		for (std::size_t index = 0; index < states.size(); ++index)
 		{
-			const SkinningState* skinning = skinningStates.Get(mesh.Entity);
-			if (skinning == nullptr || !skinning->Pose.IsValid())
+			const std::uint32_t slot = states[index].Pose.Slot;
+			if (slot >= poses.size())
 			{
 				continue;
 			}
-			if (skinning->Pose.Slot >= poses.size())
+			const auto object = objects.FindObject(entities[index]);
+			if (!object.IsValid())
 			{
 				continue;
 			}
-
-			const AnimationEvaluationStorage::PoseWorkSlot& pose = poses[skinning->Pose.Slot];
-			const SkeletonResource* skeleton = skeletons.Find(skinning->SkeletonAssetId);
-			const AnimationState* playback = animationStates.Get(pose.Entity);
+			const auto& pose = poses[slot];
+			const auto& clip = pose.Clip.Resource;
 			const std::uint32_t jointMatrixOffset = static_cast<std::uint32_t>(dynamic.JointMatrices.size());
 			dynamic.JointMatrices.insert(dynamic.JointMatrices.end(), pose.JointMatrices.begin(), pose.JointMatrices.end());
 
 			dynamic.JointMatrixRanges.push_back(
 			    RenderJointMatrixRange{
-			        .Object = objects.FindObject(mesh.Entity),
-			        .Skeleton = skeleton != nullptr ? RenderSkeletonAssetHandle(skinning->SkeletonAssetId) : RenderSkeletonAssetHandle{},
-			        .Animation = playback != nullptr ? RenderAnimationAssetHandle(playback->AnimationAssetId) : RenderAnimationAssetHandle{},
+			        .Object = object,
+			        .Skeleton = RenderSkeletonAssetHandle(clip.targetSkeletonAssetId),
+			        .Animation = RenderAnimationAssetHandle(clip.animationAssetId),
 			        .JointMatrixOffset = jointMatrixOffset,
 			        .JointMatrixCount = static_cast<std::uint32_t>(pose.JointMatrices.size())});
 		}

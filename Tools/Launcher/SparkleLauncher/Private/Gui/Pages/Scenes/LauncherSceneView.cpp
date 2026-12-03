@@ -151,6 +151,8 @@ namespace SparkleLauncher
 		setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 		m_sourceButton = new QPushButton("Source", parent);
 		m_primaryButton = new QPushButton(parent);
+		m_sourceButton->hide();
+		m_primaryButton->hide();
 		m_sourceButton->setObjectName("MapCardSourceButton");
 		m_primaryButton->setObjectName("MapCardActionButton");
 		m_sourceButton->installEventFilter(this);
@@ -240,7 +242,7 @@ namespace SparkleLauncher
 		addAction(copy);
 		setContextMenuPolicy(Qt::ActionsContextMenu);
 		UpdateCellSize();
-		UpdateActions();
+		setCurrentIndex(m_model.index(0));
 		registerFocusable(this);
 		registerFocusable(m_sourceButton);
 		registerFocusable(m_primaryButton);

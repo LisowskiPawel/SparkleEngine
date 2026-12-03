@@ -29,14 +29,7 @@ namespace ECS
 		m_resourcePublisher.Publish(meshGroups, sky, resources, submission.Scene.Structural);
 		m_dynamicExtractor.ExtractObjects(meshes, m_objectExtractor, submission.Scene.Dynamic);
 
-		m_dynamicExtractor.ExtractSkinning(
-		    state->m_registry.GetStorage<SkinningState>(),
-		    state->m_registry.GetStorage<AnimationState>(),
-		    state->m_animationEvaluation,
-		    resources->Skeletons,
-		    meshes,
-		    m_objectExtractor,
-		    submission.Scene.Dynamic);
+		m_dynamicExtractor.ExtractSkinning(state->m_registry.GetStorage<SkinningState>(), state->m_animationEvaluation, m_objectExtractor, submission.Scene.Dynamic);
 
 		m_dynamicExtractor.ExtractLights(readView, m_identities, submission.Scene.Dynamic);
 		return submission;

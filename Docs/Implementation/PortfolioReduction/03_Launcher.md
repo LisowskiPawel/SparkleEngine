@@ -32,7 +32,7 @@ Apply the [shared before/after design gate](README.md#reshape-the-surviving-desi
 
 ## Footprint and reduction obligation
 
-Stage 4 measured **187 files / 15,885 physical code, build and resource lines**. The cleanup removes 128 net lines before the overlapping Showcase path changes. Refresh the remaining replacement scopes before implementation. Include replacements, callers and moved code in the net count. [Original allocation](README.md#footprint-and-size-targets) | [Stage 3 activity receipt](../../../build/validation/portfolio-reduction/launcher-stage3/activity/REPORT.md) | [Stage 3 execution receipt](../../../build/validation/portfolio-reduction/launcher-stage3/execution/REPORT.md) | [Stage 3 Clean, Sync and scheduling checks](../../../build/validation/portfolio-reduction/launcher-stage3/current/REPORT.md) | [Stage 4 footprint](../../../build/validation/portfolio-reduction/launcher-stage4/footprint.json) | [Cleanup footprint](../../../build/validation/portfolio-reduction/launcher-cleanup/source-identity.json)
+Stage 4 measured **187 files / 15,885 physical code, build and resource lines**. The cleanup removes 126 net lines across 21 files, excluding the concurrent Showcase path migration. Refresh the remaining replacement scopes before implementation. Include replacements, callers and moved code in the net count. [Original allocation](README.md#footprint-and-size-targets) | [Stage 3 activity receipt](../../../build/validation/portfolio-reduction/launcher-stage3/activity/REPORT.md) | [Stage 3 execution receipt](../../../build/validation/portfolio-reduction/launcher-stage3/execution/REPORT.md) | [Stage 3 Clean, Sync and scheduling checks](../../../build/validation/portfolio-reduction/launcher-stage3/current/REPORT.md) | [Stage 4 footprint](../../../build/validation/portfolio-reduction/launcher-stage4/footprint.json) | [Cleanup receipt](../../../build/validation/portfolio-reduction/launcher-cleanup/REPORT.md)
 
 Historical overlapping replacement baselines from 25 November (refresh before each remaining stage; **not deletable totals**):
 
@@ -80,10 +80,6 @@ Decisions LA-25, LA-22, LA-26 and LA-27. [Qt implementation and focused checks](
 
 - Finish physical and mixed-DPI visual parity and assistive-technology navigation. Confirm selected state, previews, keyboard focus and actionable errors on the retained pages.
 - After [BuildPackaging Stage 1](09_BuildPackaging.md#stage-1-deliver-the-sole-clangninjarider-dll-build-route), qualify Build, Cook, Sync and Clean through the source and prepared-product workflows on matching source and artifact identities. Exercise packaged Editor and Game launch on a reviewer machine without developer SDKs, including explicit path overrides and failure after native process creation before scene readiness. Reuse matching Stage 3 execution evidence. Refer native crash qualification to Stage 2.
-
-## Cleanup stage
-
-After the overlapping Showcase-only path changes build through the Launcher, rerun the GUI and CLI completion and failure checks and both resolved Clean previews on that output. The tested cleanup executable predates changes to workspace admission, requests and Clean path resolution. [Cleanup implementation and checks](../../../build/validation/portfolio-reduction/launcher-cleanup/REPORT.md)
 
 ## Ownership handover
 

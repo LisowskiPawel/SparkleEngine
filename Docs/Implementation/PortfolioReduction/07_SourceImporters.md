@@ -4,7 +4,7 @@
 
 Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 07 of 21 (first focused visit).** Start: Stage 1 in Wave 2. Resume / dependency: Stage 2 before SceneCooker stage 1; stage 3 in Wave 5 after prepared-scene implementation. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 07 of 21 (first focused visit).** Stage 2 precedes SceneCooker stage 1. Stage 3 follows prepared-scene implementation in Wave 5. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 [Design and baseline record](../../../build/validation/portfolio-reduction/sourceimporters-stage-0/REPORT.md)
 
@@ -20,7 +20,7 @@ Dominant execution owner for: IM-01, IM-02, IM-03, IM-04, IM-05, IM-06, IM-07, I
 
 ## Adapt the surviving design
 
-- **Explicit admitted inputs:** after PLY and embedded FBX extraction retirement, narrow source admission, imported material/texture references and error paths to the retained glTF/GLB and external-texture FBX routes. Remove extraction/cache options and intermediates through cooker callers; keep the Assimp FBX recipe and shared geometry conversion.
+- **Retained conversion:** preserve glTF/GLB and external-texture FBX admission as Stage 3 narrows conversion and cooker handoffs. Keep source units, shared geometry conversion and external texture identities.
 - **Animation by actual need:** conditionally narrow curve/clip conversion only after Knight/Cesium equivalence. Update imported records and cook consumers to the single qualified selection path; remove unneeded resampling/selection plumbing rather than leaving a disabled general importer. Preserve source cameras/lights, units, skeleton identity, tangents and owned bytes for parallel consumers.
 
 **Structural acceptance:** native-import retained Bistro/Knight/Cesium sources, audit external texture identities and verify cooked moving output. Show removal of obsolete imported fields and callbacks through consumers. Silent curve approximation, static-pose substitution, dangling source spans or loss of FBX support fails; a failed conditional cut stays open.
@@ -31,7 +31,7 @@ Apply the [shared before/after design gate](README.md#reshape-the-surviving-desi
 
 ## Footprint and reduction obligation
 
-Containing module baseline: **89 files / 5,900 physical code/script lines**. Assigned cross-module whole-file retirement candidates: **4 files / 269 lines**; assigned shared spans: **0 lines in 0 files**. These are unique allocations from the [ledger](README.md#footprint-and-size-targets), not a guaranteed net diff. Required replacements/callers, moved code and new retained behavior are accounted there. Data-only changes do not count as native code savings.
+Stage 0 measured **89 files / 5,900 physical code/script lines** in SourceImporters. The [ledger](README.md#footprint-and-size-targets) records the original retirement allocations and how to count net reductions.
 
 Measured containing scopes that need a smaller replacement (overlapping; **not deletable totals**):
 
@@ -46,33 +46,8 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
-| IM-03, RV-05; stage 1 | PLY-only importer/dispatch. Remove SourceSceneImporter format admission, PLY adapter/options/build selection and ASSIMP_BUILD_PLY_IMPORTER ON in ThirdParty/assimp/Dependency.cmake. Recompute upstream compiled objects/deployment/notices actually affected; no whole Assimp deletion. | FBX importer/material bounds patch and shared Assimp conversion/zlib/runtime; cached upstream source and historical evidence are not authored source savings. |
-| IM-06; stage 1 | FBX embedded texture extraction/cache/TGA encoder. Retire FbxEmbeddedTextureImporter, extraction vector/material handoff, imported-cache root helper and cache-path/encoding APIs only if their last users vanish. Check Core/ToolSupport and texture request source-root logic. | External Bistro DDS and Knight FBX; shared PNG/TGA/stb, JPEG/WIC, zlib/TinyEXR and any non-embedded input users. |
 | IM-08; stage 2 | Unused Step/Cubic curve semantics. Retire only unused sampler enum/validation/tangent coefficients/interpolation branches and cook resampling paths after all retained animation producers use the proven subset. Regenerate cooked data for the current reader. | Required linear TRS/quaternion sampling, timing/rotations and any Step/Cubic semantics actually needed by Knight/Cesium until equivalence passes. |
 | IM-09; stage 2 | Unbounded every-source-animation-clip obligation. Close generic clip selectors/catalog/state/metadata/load paths superseded by explicit required clips, while checking multiple skeleton associations and downstream Ozz/cooker/runtime consumers. | Every channel/clip necessary for the selected Knight/Cesium motion; no static-pose fallback or forced serial prep. |
-
-## Stage 1: Remove PLY and embedded FBX texture extraction
-
-Decisions: IM-03, IM-06, RV-05.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/07_SourceImporters.md: Remove PLY and embedded FBX texture extraction.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Delete PLY-only reader/dispatch/build options and stop compiling Assimp's PLY importer (ASSIMP_BUILD_PLY_IMPORTER) and FBX embedded-image extraction/cache/TGA encoding plus exclusive callers and cache writes. Retain Assimp FBX and externally resolved Bistro DDS, PNG/JPEG/default EXR routes. Remove unsupported admission explicitly; do not delete shared Assimp or TGA decoding used elsewhere.
-
-Acceptance criteria
-- Reference shape. Study Assimp build options alongside cgltf parsing and accessors in Docs/References.md#integration-precedents. Disable PLY at the vendor target and retire its Sparkle dispatch. Keep FBX geometry ingest and external texture resolution distinct so deleting embedded-image extraction leaves no report/cache adapter.
-- Native retained FBX imports confirm no embedded payload is required; missing external texture errors stay actionable. PLY/embedded unsupported inputs fail cleanly and cannot partially replace accepted outputs. Knight skeleton/geometry and Bistro material/camera/light conversion remain intact.
-
-Failure modes to reject
-- PLY/embedded extraction survives through another dispatch/cache route or a permissive fallback.
-- Shared FBX/Assimp/external DDS conversion is deleted, or native import reveals a retained embedded-texture need.
-```
 
 ## Stage 2: Narrow animation curves and clip selection conditionally
 

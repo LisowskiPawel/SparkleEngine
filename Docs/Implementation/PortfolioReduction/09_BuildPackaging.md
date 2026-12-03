@@ -148,20 +148,9 @@ Record the tool, coverage, mechanical result and manual layout review. Repeat af
 
 ## Stage 0: Finish the native build timing baseline
 
-Reuse the [design and checks record](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/README.md).
+The [Stage 0 design record](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/README.md) includes the [configure, build, deployment and packaging owners, output paths and route checks](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/20261203-b23be53/reference-and-checks.md).
 
-**Implementation prompt:**
-
-```text
-Finish Stage 0 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md. Use the existing design record.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Freeze matched cold, no-op, one-file, public-header, PCH-header and link observations for the affected native targets. Use isolated output roots and record source, toolchain, profile and dependency identity, memory and independent task overlap. Retain the timing bounds from the existing record. Open timing cells gate only the corresponding comparisons and route acceptance.
-
-Acceptance criteria
-- Reference shape. Study CMake generator and Ninja scheduling documentation in Docs/References.md#windows-build-and-rider-selection and Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. Sketch configure, native target build, deployment and package staging as distinct owners with explicit output paths. List the small command surface and checks required before changing the selected route.
-```
+Complete the open cells in the [native timing matrix](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/20261203-b23be53/timing-matrix.json) on isolated roots when other native work settles. Use the [matched protocol and existing bounds](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/20261203-b23be53/protocol.md). Each open cell holds its comparison and acceptance of the replacement route.
 
 ## Stage 1: Deliver the sole Clang/Ninja/Rider DLL build route
 

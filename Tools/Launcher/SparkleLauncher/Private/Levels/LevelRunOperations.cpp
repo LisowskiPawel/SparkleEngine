@@ -126,7 +126,7 @@ namespace SparkleLauncher
 	const std::vector<LevelRunOperationDefinition>& GetLevelRunOperationDefinitions()
 	{
 		static const std::vector<LevelRunOperationDefinition> definitions = {
-		    {"levels.run", "Run Level", "Open a catalog level in the selected product after its prerequisites are ready."},
+		    {"levels.run", "Run Level", "Open a Showcase level in Editor or Game."},
 		};
 
 		return definitions;
@@ -156,7 +156,7 @@ namespace SparkleLauncher
 
 		if (plan.Request.LevelId.empty())
 		{
-			plan.ReadinessMessages.push_back("A catalog level id is required.");
+			plan.ReadinessMessages.push_back("A Showcase level ID is required.");
 			return plan;
 		}
 		if (plan.Request.GraphicsApi != "d3d12" && plan.Request.GraphicsApi != "vulkan")

@@ -18,13 +18,9 @@ namespace ECS
 		return AnimationResourceHandle{slot};
 	}
 
-	const BoundAnimationClip* AnimationClipResourceStore::Resolve(AnimationResourceHandle handle) const noexcept
+	const BoundAnimationClip& AnimationClipResourceStore::Get(AnimationResourceHandle handle) const noexcept
 	{
-		if (handle.Slot >= m_entries.size())
-		{
-			return nullptr;
-		}
-		return &m_entries[handle.Slot];
+		return m_entries[handle.Slot];
 	}
 
 	void AnimationClipResourceStore::ResolveTargets(const SkeletonResourceStore& skeletons) noexcept

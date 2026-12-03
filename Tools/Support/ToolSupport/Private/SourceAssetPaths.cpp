@@ -30,8 +30,7 @@ namespace SparkleTools
 
 	std::filesystem::path GetSourceAssetRoot(SourceAssetType type, SourceAssetRoot root)
 	{
-		const std::filesystem::path& path = GetRoot(root);
-		return path.empty() ? std::filesystem::path{} : path / "Assets" / GetSourceAssetSubdirectory(type);
+		return GetRoot(root) / "Assets" / GetSourceAssetSubdirectory(type);
 	}
 
 	static std::optional<std::filesystem::path> ResolveSourceFile(const std::filesystem::path& path)
@@ -52,15 +51,12 @@ namespace SparkleTools
 		}
 		for (const SourceAssetRoot root : {SourceAssetRoot::Project, SourceAssetRoot::Engine})
 		{
-			if (GetRoot(root).empty())
-			{
-				continue;
-			}
-			if (const auto path = ResolveSourceFile(GetSourceAssetRoot(type, root) / inputPath))
+			const auto assets = GetRoot(root) / "Assets";
+			if (const auto path = ResolveSourceFile(assets / GetSourceAssetSubdirectory(type) / inputPath))
 			{
 				return path;
 			}
-			if (const auto path = ResolveSourceFile(GetRoot(root) / "Assets" / inputPath))
+			if (const auto path = ResolveSourceFile(assets / inputPath))
 			{
 				return path;
 			}

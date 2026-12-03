@@ -2,9 +2,9 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: planned, source inspected on 25 November 2026 at `039d7b802` with the current documentation working tree. No stage is delivered by writing this plan. The [shared stage protocol](README.md#stage-protocol) applies without duplication here; remove each verified stage in the delivery change.
+The [standard acceleration-structure baseline](../../../build/validation/portfolio-rhi-stage0-20261128/standard-as-baseline-20261203.md) is frozen for D3D12 and Vulkan. Apply the [shared stage protocol](README.md#stage-protocol) to the remaining work.
 
-**Execution order: 06 of 21 (first focused visit).** Start: Stages 0-2 in Wave 2. Resume / dependency: Stage 3 in Wave 7 after final renderer and selected build changes. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 06 of 21 (first focused visit).** Start: Stages 1-2 in Wave 2. Resume / dependency: Stage 3 in Wave 7 after final renderer and selected build changes. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 ## Outcome and ownership
 
@@ -49,23 +49,6 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 ## Retained neutral and native vocabulary
 
 Neutral APIs use `RenderPipeline`, `GraphicsPipelineDesc/ComputePipelineDesc`, `Create*Pipeline`, `SetPipeline`, `renderTarget(s)` and `depthStencil`; PSO/RTV/DSV stay native. Use `GpuMesh/GpuMeshCache` and `commandContext`, not `GPU*/cmd`. `WorkspaceRoot` includes extracted products; `RepositoryRoot` refers to source/provenance.
-
-## Stage 0: Freeze standard acceleration-structure controls
-
-Reuse the [design and checks record](../../../build/validation/portfolio-rhi-stage0-20261128/README.md).
-
-**Implementation prompt:**
-
-```text
-Finish Stage 0 of Docs/Implementation/PortfolioReduction/06_RHI.md. Use the existing design record.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Capture scene-specific standard BLAS and TLAS counts and skinned refit behavior on the current D3D12 and Vulkan paths. Record the scene, source commit and build identity for the same workload so Stage 1 can compare equivalent results. Keep native marker and failure channels available.
-
-Acceptance criteria
-- Reference shape. Study NVRHI Programming Guide in Docs/References.md#tools-and-apis and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. Sketch backend device, queue/command recording and retirement ownership plus SDK linkage. Identify where native failures and captures emerge while keeping setup and execution at separate abstraction levels.
-```
 
 ## Stage 1: Remove PTLAS vertical integration and its settings
 
