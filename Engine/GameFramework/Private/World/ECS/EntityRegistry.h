@@ -56,9 +56,9 @@ namespace ECS
 		template <ComponentStorageCompatible T> const T* Get(EntityId entity) const noexcept { return IsAlive(entity) ? GetStorage<T>().Get(entity) : nullptr; }
 
 		template <ComponentStorageCompatible T> const ComponentStorage<T>& GetStorage() const noexcept { return std::get<ComponentStorage<T>>(m_components); }
+		std::span<AnimationState> EditAnimationStates() noexcept { return std::get<ComponentStorage<AnimationState>>(m_components).EditComponents(); }
 
 	private:
-		friend class AnimationSystemExecution;
 		friend class CameraMovementSystem;
 		friend class EntityIterationScope;
 		friend class TransformSystemExecution;

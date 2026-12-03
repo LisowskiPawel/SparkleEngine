@@ -177,9 +177,8 @@ namespace SparkleLauncher
 			return plan;
 		}
 
-		const auto outputs = plan.Request.GpuCrashMode == RhiGpuCrashMode::Off
-		    ? SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot)
-		    : SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot, "gpu-crash");
+		const auto outputs = plan.Request.GpuCrashMode == RhiGpuCrashMode::Off ? SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot)
+		                                                                       : SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot, "gpu-crash");
 		if (!ResolveRunProduct(plan, outputs))
 		{
 			return plan;

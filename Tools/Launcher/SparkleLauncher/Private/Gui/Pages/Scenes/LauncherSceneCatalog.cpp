@@ -5,6 +5,7 @@
 #include "Gui/Widgets/LauncherOptionWidgets.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
+#include "Workspace/LauncherProductPaths.h"
 #include "Gui/Operations/LauncherOperationConfirmation.h"
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QLabel>
@@ -110,7 +111,7 @@ namespace SparkleLauncher
 			}
 		}
 
-		if (std::ranges::any_of(m_levelModel.Levels(), [](const auto& level) { return level.bCanPrepare; }))
+		if (HasBuildSources(m_workspaceRoot))
 		{
 			try
 			{

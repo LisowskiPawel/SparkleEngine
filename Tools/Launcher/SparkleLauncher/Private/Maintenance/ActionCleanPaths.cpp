@@ -31,11 +31,7 @@ namespace SparkleLauncher
 		AppendCleanPath(paths, target + " compile database", outputs.SymbolDirectory / "obj" / (target + ".pdb"), detail);
 	}
 
-	static void AppendShowcaseCleanPaths(
-	    const SparkleTools::ToolOutputPaths& outputs,
-	    const std::string& profileName,
-	    const std::string& detail,
-	    std::vector<MaintenanceCleanPathSpec>& paths)
+	static void AppendShowcaseCleanPaths(const SparkleTools::ToolOutputPaths& outputs, const std::string& profileName, const std::string& detail, std::vector<MaintenanceCleanPathSpec>& paths)
 	{
 		const auto profile = FindBuildProfile(profileName);
 		if (!profile)

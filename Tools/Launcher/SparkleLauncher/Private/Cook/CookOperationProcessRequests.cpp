@@ -57,8 +57,7 @@ namespace SparkleLauncher
 		process.WorkingDirectory = plan.Request.WorkspaceRoot;
 		process.LogPath = ResolveLauncherOperationLogPath(plan.Request.WorkspaceRoot, plan.Operation.Id, logFileName);
 
-		process.Arguments =
-		    {std::string(command), plan.Request.GameProfile, "--tool-profile", plan.ToolProfile, "--root", Strings::ToNarrow(plan.Request.WorkspaceRoot.wstring())};
+		process.Arguments = {std::string(command), plan.Request.GameProfile, "--tool-profile", plan.ToolProfile, "--root", Strings::ToNarrow(plan.Request.WorkspaceRoot.wstring())};
 
 		return process;
 	}

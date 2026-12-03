@@ -40,11 +40,6 @@ namespace PathFormatting
 		return bIsLower || bIsUpper || bIsDigit;
 	}
 
-	char ToLowerAscii(char character) noexcept
-	{
-		return character >= 'A' && character <= 'Z' ? static_cast<char>(character + 32) : character;
-	}
-
 	std::string SanitizePathSegment(std::string_view segment, std::string_view fallback)
 	{
 		std::string sanitized;

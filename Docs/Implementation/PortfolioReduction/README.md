@@ -88,7 +88,7 @@ Use Stage 0 to establish the facts required for the next change. Cross-module pa
 
 | Wave | Stage priority, skipping unavailable work | Dependency / reason |
 | --- | --- | --- |
-| 0 | Stage 0 for [Renderer](01_Renderer.md), [RHI](06_RHI.md), [TextureCooker](08_TextureCooker.md), [BuildPackaging](09_BuildPackaging.md) and [Platform](19_Platform.md) | Capture the remaining controls as each dependent change approaches. Use existing design records and refresh any changed inputs. |
+| 0 | Stage 0 for [Renderer](01_Renderer.md), [RHI](06_RHI.md), [BuildPackaging](09_BuildPackaging.md) and [Platform](19_Platform.md) | Capture the remaining controls as each dependent change approaches. Use existing design records and refresh any changed inputs. |
 | 1 | [Renderer](01_Renderer.md) 1; [Editor](02_Editor.md) 1-2 (qualification) | Remove the optional renderer system and qualify the delivered Editor cuts. Preserve the current build route until its replacement qualifies. |
 | 2 | [GameFramework](05_GameFramework.md) 1 (qualification); [RHI](06_RHI.md) 1-2; [SourceImporters](07_SourceImporters.md) 1; [TextureCooker](08_TextureCooker.md) 1 | Qualify retained skinning and close PTLAS and unused input chains. Update shared shader/cooked ABI consumers in each dominant cut. |
 | 3 | [BuildPackaging](09_BuildPackaging.md) 1; [Launcher](03_Launcher.md) 2 (native qualification) | Qualify Clang/Ninja/DLLs before final native dump, source and symbol checks. Final acceptance matches the selected build identity. |

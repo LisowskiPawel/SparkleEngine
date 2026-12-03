@@ -9,9 +9,8 @@ namespace SparkleLauncher
 		auto root = Filesystem::FindWorkspaceRoot(requestedRoot);
 		if (!root)
 		{
-			outErrorMessage = requestedRoot.empty()
-			    ? "Sparkle workspace not found. Start Launcher from a Sparkle workspace or pass --root <workspace-root>."
-			    : "Sparkle workspace marker was not found at: " + requestedRoot.string();
+			outErrorMessage = requestedRoot.empty() ? "Sparkle workspace not found. Start Launcher from a Sparkle workspace or pass --root <workspace-root>."
+			                                        : "Sparkle workspace marker was not found at: " + requestedRoot.string();
 		}
 		return root;
 	}

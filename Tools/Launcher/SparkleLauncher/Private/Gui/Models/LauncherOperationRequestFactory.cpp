@@ -57,10 +57,7 @@ namespace SparkleLauncher
 		return request;
 	}
 
-	LauncherOperationRequest BuildLauncherOperationRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const LauncherSettings& settings,
-	    const QString& operationId)
+	LauncherOperationRequest BuildLauncherOperationRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& operationId)
 	{
 		const std::string id = operationId.toStdString();
 		if (FindBuildWorkspaceOperationDefinition(id) != nullptr)
@@ -107,10 +104,7 @@ namespace SparkleLauncher
 		throw std::invalid_argument("Unknown Launcher operation: " + id);
 	}
 
-	ActionCleanTargetRequest BuildActionCleanTargetRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const LauncherSettings& settings,
-	    const QString& operationId)
+	ActionCleanTargetRequest BuildActionCleanTargetRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& operationId)
 	{
 		return ActionCleanTargetRequest{
 		    workspaceRoot,
@@ -121,10 +115,7 @@ namespace SparkleLauncher
 		    ParseSelectedScopes(settings.CookScopes(), TryParseCookWorkspaceScope)};
 	}
 
-	LauncherOperationRequest BuildActionCleanOperationRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const LauncherSettings& settings,
-	    const QString& operationId)
+	LauncherOperationRequest BuildActionCleanOperationRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& operationId)
 	{
 		LauncherOperationRequest request = BuildLauncherOperationRequest(workspaceRoot, settings, "workspace.clean");
 		const ActionCleanTargetRequest cleanRequest = BuildActionCleanTargetRequest(workspaceRoot, settings, operationId);

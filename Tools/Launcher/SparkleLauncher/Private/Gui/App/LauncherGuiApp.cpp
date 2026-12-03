@@ -6,7 +6,6 @@
 #include "Gui/App/LauncherSettings.h"
 #include "Startup/LauncherArguments.h"
 
-#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QObject>
 #include <QtCore/QTimer>

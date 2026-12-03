@@ -10,7 +10,6 @@ namespace ECS
 {
 	EntityId GameWorldState::AddAnimationClip(AnimationClipResource&& clip, AnimationClipResourceStore& resources)
 	{
-		const Assets::CookedAssetId animationAssetId = clip.animationAssetId;
 		const AnimationResourceHandle resource = resources.Add(std::move(clip));
 		if (!resource.IsValid())
 		{
@@ -22,7 +21,7 @@ namespace ECS
 			return EntityId::Invalid();
 		}
 
-		if (!m_registry.Add(entity, AnimationState{.Resource = resource, .AnimationAssetId = animationAssetId}))
+		if (!m_registry.Add(entity, AnimationState{.Resource = resource}))
 		{
 			m_registry.Destroy(entity);
 			return EntityId::Invalid();

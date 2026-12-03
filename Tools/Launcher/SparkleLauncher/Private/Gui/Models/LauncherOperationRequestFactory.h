@@ -18,19 +18,9 @@ namespace SparkleLauncher
 
 	BuildWorkspaceOperationRequest BuildWorkspacePlanRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings);
 
-	LauncherOperationRequest BuildLauncherOperationRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const LauncherSettings& settings,
-	    const QString& operationId);
+	LauncherOperationRequest BuildLauncherOperationRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& operationId);
 
-	ActionCleanTargetRequest BuildActionCleanTargetRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const LauncherSettings& settings,
-	    const QString& operationId);
+	ActionCleanTargetRequest BuildActionCleanTargetRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& operationId);
 
-	LauncherOperationRequest BuildActionCleanOperationRequest(
-	    const std::filesystem::path& workspaceRoot,
-	    const LauncherSettings& settings,
-	    const QString& operationId);
-
+	LauncherOperationRequest BuildActionCleanOperationRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& operationId);
 }

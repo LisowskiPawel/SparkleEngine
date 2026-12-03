@@ -57,7 +57,7 @@ namespace ECS
 		{
 			return true;
 		}
-		return m_registry.Add(entity, SkinningState{.SkeletonAssetId = instance.SkeletonAssetId});
+		return m_registry.Add(entity, SkinningState{});
 	}
 
 	std::span<const EntityId> GameWorldState::GetMeshEntities() const noexcept

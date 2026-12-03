@@ -4,7 +4,7 @@
 
 Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 08 of 21 (first focused visit).** Stage 1 is in Wave 2 after the retained texture request check against the [IM-06 importer change](07_SourceImporters.md). Stage 2 is in Wave 5 after MeshCooker, MaterialCooker and SceneCooker stage 3. Use the [stage queue](README.md#suggested-execution-order) for ready work.
+**Execution order: 08 of 21 (first focused visit).** Stage 1 is in Wave 2 after [SourceImporters Stage 1](07_SourceImporters.md). Stage 2 is in Wave 5 after MeshCooker, MaterialCooker and SceneCooker stage 3. Use the [stage queue](README.md#suggested-execution-order) for ready work.
 
 ## Outcome and ownership
 
@@ -25,7 +25,7 @@ Dominant execution owner for: TX-01, TX-02, TX-04, TX-05, TX-06, TX-07, TX-08. C
 
 ## Retained controls for Stages 1 and 2
 
-Use the [Stage 0 design and checks record](../../../build/validation/portfolio-texturecooker-stage0-20261128/report.md). Freeze the source bytes, normalized request rows and selected tool and dependency identities before each candidate.
+Use the [design and checks record](../../../build/validation/portfolio-texturecooker-stage0-20261128/report.md), including the native Bistro and Knight request comparison against the external-texture importer. Freeze the source bytes, normalized request rows and selected tool and dependency identities before each candidate.
 
 | Route | Control and expected behavior |
 | --- | --- |
@@ -45,7 +45,7 @@ Apply the [shared before/after design gate](README.md#reshape-the-surviving-desi
 
 The [frozen inventory](README.md#footprint-and-size-targets) counted **30 files / 2,019 physical code/script lines**. The refreshed TextureCooker owner has **28 files / 1,946 physical lines**. TX-07's delivered inspector removal is excluded from the remaining budget. Count the net source change across the remaining format cuts and their callers.
 
-Measured containing scopes that need a smaller replacement (overlapping; **not deletable totals**):
+Frozen containing scopes for the remaining cuts. These scopes overlap.
 
 | Decision | Existing shared/replacement scope |
 | --- | --- |
@@ -60,10 +60,6 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | --- | --- | --- |
 | TX-05; stage 1 | Unused PSD/PIC/PNM-family admission. Remove dispatch/extensions/help/validation and format-only helpers that have no selected input; inspect embedded/default/manual requests as well as top-level asset files. | stb remains for PNG/TGA; shared decoder/cooked texture contracts and parallel processing stay. |
 | TX-06; stage 1 | BMP/GIF texture admission through WIC. Remove format admission and exclusive multi-frame/probe handling only after verifying remaining JPEG callers; update help/rejection/cook source identity. | WIC/JPEG and ordinary BMP screenshot output; output encoder and input decoder are separate. |
-
-## Stage 0: Refresh requests after IM-06
-
-Compare the delivered external-texture importer against the frozen native Bistro and Knight inventories. Rerun AssetCooker's actual request producer with both Bistro FBXs and the selected Knight level. Compare source paths, asset IDs, policy fields and output identities, including the zero requests from the Knight FBX and the retained requests from Base and Curtains. Record the tool and source identities with the comparison.
 
 ## Stage 1: Remove unused input admissions
 
@@ -100,7 +96,7 @@ Implement Stage 2 of Docs/Implementation/PortfolioReduction/08_TextureCooker.md:
 Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Remove duplicate format/property/policy state uncovered by stage 1. Keep RGBA32F default and explicit BC6H quality fallback/opt-in, bounded parallel preparation and one request format shared with AssetCooker. No new texture-container/format framework or blanket decoder replacement.
+Remove duplicate format/property/policy state uncovered by stage 1. Keep RGBA32F as the default and an explicit choice after a BC6H quality failure. Preserve BC6H opt-in, bounded parallel preparation and one request format shared with AssetCooker. Use the existing texture container and decoder families.
 
 Acceptance criteria
 - Reference shape. Study DirectXTex image API and enkiTS C task scheduler API in Docs/References.md#integration-precedents. Read request preparation, parallel processing and publication as distinct steps. Keep DirectXTex mip/compression calls in the processor and one request policy record from producer through consumer.

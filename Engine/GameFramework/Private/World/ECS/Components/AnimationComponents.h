@@ -1,7 +1,5 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
-
 #include <compare>
 #include <cstdint>
 #include <limits>
@@ -29,7 +27,6 @@ namespace ECS
 	struct AnimationState final
 	{
 		AnimationResourceHandle Resource;
-		Assets::CookedAssetId AnimationAssetId = Assets::InvalidCookedAssetId;
 		float TimeSeconds = 0.0f;
 		float PlaybackRate = 1.0f;
 		bool bPlaying = true;
@@ -39,6 +36,5 @@ namespace ECS
 	struct SkinningState final
 	{
 		PoseSlotHandle Pose;
-		Assets::CookedAssetId SkeletonAssetId = Assets::InvalidCookedAssetId;
 	};
 }

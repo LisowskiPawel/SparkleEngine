@@ -26,7 +26,7 @@ namespace SparkleLauncher
 	public:
 		LauncherWorkspaceSetup(
 		    const std::filesystem::path& workspaceRoot,
-			    LauncherSettings& settings,
+		    LauncherSettings& settings,
 		    std::function<QString(LauncherOperationRequest, const QString&)> startOperation,
 		    QWidget& dialogParent);
 		void AddBuildEnvironmentStatus(QVBoxLayout& layout, const QString& operationId);

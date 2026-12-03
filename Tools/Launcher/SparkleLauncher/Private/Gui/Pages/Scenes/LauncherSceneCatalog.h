@@ -27,7 +27,7 @@ namespace SparkleLauncher
 	public:
 		LauncherSceneCatalog(
 		    const std::filesystem::path& workspaceRoot,
-			    LauncherSettings& settings,
+		    LauncherSettings& settings,
 		    LauncherActivityPanel& activityPanel,
 		    std::function<QString(LauncherOperationRequest, const QString&)> startOperation,
 		    QWidget& dialogParent);

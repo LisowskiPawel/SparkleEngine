@@ -34,7 +34,6 @@ namespace SparkleLauncher
 	public:
 		LauncherMainWindow(std::filesystem::path workspaceRoot, LauncherSettings& settings, LauncherBackend& backend, QWidget* parent = nullptr);
 
-
 	private slots:
 		void RefreshContent();
 		void HandleApplicationStateChanged(Qt::ApplicationState state);

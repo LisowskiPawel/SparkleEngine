@@ -49,7 +49,7 @@ bool GameWorld::AdvanceLevelInstallation()
 	    .SceneIdentity = sceneIdentity,
 	    .Camera = {.Intent = noCameraInput, .NavigationSettings = m_cameraNavigationSettings, .DeltaSeconds = 0.0f}};
 	m_resources->AnimationClips.ResolveTargets(m_resources->Skeletons);
-	m_state->m_animationEvaluation.Prepare(m_state->m_registry, m_resources->AnimationClips, m_resources->Skeletons);
+	m_state->m_animationEvaluation.Prepare(m_state->m_registry, m_resources->AnimationClips);
 	if (!m_state->ExecuteSystems(initialFrame))
 	{
 		throw Diagnostics::Error("The world could not prepare the level for simulation.");

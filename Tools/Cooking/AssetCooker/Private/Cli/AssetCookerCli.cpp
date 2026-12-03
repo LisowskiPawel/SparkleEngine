@@ -35,7 +35,8 @@ static void ConfigureCookOptions(CLI::App& command, AssetCookerRequest& request)
 	    ->capture_default_str();
 
 	command.add_option("--tool-profile", request.toolProfile, "Editor tool profile; defaults to the editor profile matching the configuration.")->type_name("EDITOR_PROFILE");
-	command.add_option_function<std::string>("--root", std::bind_front(ParseWorkspaceRoot, std::ref(request)), "Sparkle workspace root; defaults to the executable or current layout.")->type_name("PATH");
+	command.add_option_function<std::string>("--root", std::bind_front(ParseWorkspaceRoot, std::ref(request)), "Sparkle workspace root; defaults to the executable or current layout.")
+	    ->type_name("PATH");
 
 	for (CLI::Option* option : command.get_options())
 	{

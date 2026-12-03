@@ -2,83 +2,54 @@
 
 #include "Animation/AnimationEvaluationStorage.h"
 
+#include "Animation/SkeletonResource.h"
 #include "World/ECS/Components/EditorComponents.h"
 #include "World/ECS/Components/RenderingComponents.h"
 #include "World/ECS/EntityRegistry.h"
-#include "World/Resources/SkeletonResourceStore.h"
+#include "World/Resources/AnimationClipResourceStore.h"
 
 #include <algorithm>
 
 namespace ECS
 {
-	void AnimationEvaluationStorage::Prepare(EntityRegistry& registry, const AnimationClipResourceStore& clips, const SkeletonResourceStore& skeletons)
+	void AnimationEvaluationStorage::Prepare(EntityRegistry& registry, const AnimationClipResourceStore& clips)
 	{
-		BuildPoseWork(registry, clips);
-		BindSkinningOutputs(registry, skeletons);
+		BuildPoseWork(registry.EditAnimationStates(), clips);
+		BindSkinningOutputs(registry);
 	}
 
-	void AnimationEvaluationStorage::BuildPoseWork(const EntityRegistry& registry, const AnimationClipResourceStore& clips)
+	void AnimationEvaluationStorage::BuildPoseWork(std::span<AnimationState> playbacks, const AnimationClipResourceStore& clips)
 	{
-		const ComponentStorage<AnimationState>& animations = registry.GetStorage<AnimationState>();
-		std::vector<std::pair<EntityId, AnimationResourceHandle>> ordered;
-		ordered.reserve(animations.GetEntities().size());
-		for (std::size_t index = 0; index < animations.GetEntities().size(); ++index)
+		// Installation appends these components in manifest order and seals the structure before evaluation.
+		m_poseWork.reserve(playbacks.size());
+		for (AnimationState& playback : playbacks)
 		{
-			ordered.emplace_back(animations.GetEntities()[index], animations.GetComponents()[index].Resource);
-		}
-		std::sort(ordered.begin(), ordered.end(), [](const auto& lhs, const auto& rhs) { return lhs.first < rhs.first; });
-
-		for (const auto& [entity, clipHandle] : ordered)
-		{
-			const BoundAnimationClip* clip = clips.Resolve(clipHandle);
-			if (clip == nullptr)
+			const auto& clip = *clips.Resolve(playback.Resource);
+			PoseWorkSlot& work = m_poseWork.emplace_back(PoseWorkSlot{.Playback = playback, .Clip = clip});
+			if (const SkeletonResource* skeleton = clip.Skeleton)
 			{
-				continue;
+				work.Context = std::make_unique<ozz::animation::SamplingJob::Context>(skeleton->evaluation.num_joints());
+				work.LocalTransforms.resize(skeleton->evaluation.num_soa_joints());
+				work.ModelSpaceTransforms.resize(skeleton->evaluation.num_joints());
+				work.JointMatrices.resize(skeleton->joints.size());
 			}
-
-			AppendPoseWork(entity, clipHandle, *clip);
 		}
 	}
 
-	void AnimationEvaluationStorage::AppendPoseWork(EntityId entity, AnimationResourceHandle clipHandle, const BoundAnimationClip& clip)
+	void AnimationEvaluationStorage::BindSkinningOutputs(EntityRegistry& registry)
 	{
-		const SkeletonResource* skeleton = clip.Skeleton;
-		if (skeleton == nullptr)
+		for (EntityId entity : registry.GetStorage<SkinningState>().GetEntities())
 		{
-			return;
-		}
-
-		PoseWorkSlot work{.Entity = entity, .Clip = clipHandle, .Skeleton = clip.Skeleton, .SourceInstanceId = clip.Resource.sourceInstanceId};
-		const std::size_t jointCount = skeleton->joints.size();
-		work.Context = std::make_unique<ozz::animation::SamplingJob::Context>(skeleton->evaluation.num_joints());
-		work.LocalTransforms.resize(skeleton->evaluation.num_soa_joints());
-		work.ModelSpaceTransforms.resize(skeleton->evaluation.num_joints());
-		work.JointMatrices.resize(jointCount);
-		m_poseWork.push_back(std::move(work));
-	}
-
-	void AnimationEvaluationStorage::BindSkinningOutputs(EntityRegistry& registry, const SkeletonResourceStore& skeletons)
-	{
-		const ComponentStorage<SkinningState>& skinnedMeshes = registry.GetStorage<SkinningState>();
-		for (std::size_t index = 0; index < skinnedMeshes.GetEntities().size(); ++index)
-		{
-			SkinningState updated = skinnedMeshes.GetComponents()[index];
-			updated.Pose = {};
-			const SkeletonResource* skeleton = skeletons.Find(updated.SkeletonAssetId);
-			const MeshSourceIdentity* targetIdentity = registry.Get<MeshSourceIdentity>(skinnedMeshes.GetEntities()[index]);
-			for (std::uint32_t poseIndex = 0; poseIndex < m_poseWork.size(); ++poseIndex)
+			const auto& mesh = *registry.Get<MeshInstance>(entity);
+			const auto& source = *registry.Get<MeshSourceIdentity>(entity);
+			const auto pose = std::ranges::find_if(m_poseWork, [&](const PoseWorkSlot& work)
 			{
-				const PoseWorkSlot& work = m_poseWork[poseIndex];
-				const bool bMatchingInstance = targetIdentity != nullptr && work.SourceInstanceId == targetIdentity->SourceInstanceId;
-				const bool bMatchingTarget = bMatchingInstance && work.Skeleton == skeleton;
-
-				if (bMatchingTarget)
-				{
-					updated.Pose = PoseSlotHandle{poseIndex};
-					break;
-				}
+				return work.Clip.Skeleton && work.Clip.Resource.targetSkeletonAssetId == mesh.SkeletonAssetId && work.Clip.Resource.sourceInstanceId == source.SourceInstanceId;
+			});
+			if (pose != m_poseWork.end())
+			{
+				registry.Replace(entity, SkinningState{PoseSlotHandle{static_cast<std::uint32_t>(pose - m_poseWork.begin())}});
 			}
-			registry.Replace(skinnedMeshes.GetEntities()[index], updated);
 		}
 	}
 }
