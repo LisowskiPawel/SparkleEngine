@@ -8,64 +8,60 @@
 #include <algorithm>
 #include <string>
 
+static bool EditSkyRendering(SkyEnvironment& sky)
+{
+	if (!EditorWidgets::DrawDetailsCategory("Rendering"))
+	{
+		return false;
+	}
+
+	const bool bDefaultEnabled = true;
+	bool bChanged = EditorWidgets::EditDetailsCheckbox("Enabled", sky.bEnabled, &bDefaultEnabled);
+	float color[3] = {sky.color.x, sky.color.y, sky.color.z};
+	const float defaultColor[3] = {1.0f, 1.0f, 1.0f};
+	if (EditorWidgets::EditDetailsColor3("Color", color, defaultColor))
+	{
+		sky.color = {(std::max) (0.0f, color[0]), (std::max) (0.0f, color[1]), (std::max) (0.0f, color[2])};
+		bChanged = true;
+	}
+
+	const float defaultBrightness = 1.0f;
+	if (EditorWidgets::EditDetailsFloat("Brightness", sky.brightness, 0.01f, 0.0f, 0.0f, "%.3f", &defaultBrightness))
+	{
+		sky.brightness = (std::max) (0.0f, sky.brightness);
+		bChanged = true;
+	}
+
+	const std::string defaultTexture;
+	if (EditorWidgets::EditDetailsText("Texture", sky.skyTexture.texturePath, &defaultTexture))
+	{
+		sky.skyTexture.textureGroup = TextureGroup::HdrColor;
+		bChanged = true;
+	}
+	return bChanged;
+}
+
 void SceneSkyInspector::Build(const std::optional<SkyEnvironment>& current, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
 {
-	bool bHasSky = current.has_value();
-	const bool bSkyOpen = EditorWidgets::DrawDetailsCategory("Sky");
-
-	if (bSkyOpen)
+	if (EditorWidgets::DrawDetailsCategory("Sky"))
 	{
+		bool bHasSky = current.has_value();
 		const bool bDefaultHasSky = false;
 		if (EditorWidgets::EditDetailsCheckbox("Override Default", bHasSky, &bDefaultHasSky))
 		{
-			std::optional<SkyEnvironment> after = bHasSky ? std::optional<SkyEnvironment>{SkyEnvironment{}} : std::nullopt;
+			const auto after = bHasSky ? std::optional<SkyEnvironment>{SkyEnvironment{}} : std::nullopt;
 			(void) transactionHistory.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, generation);
-		}
-		if (!bHasSky)
-		{
-			EditorWidgets::DrawDetailsValueRow("Source", "Engine Default");
+			return;
 		}
 	}
-	if (!bHasSky || !current)
+	if (!current)
 	{
 		return;
 	}
 
-	SceneSkyDesc after = *current;
-	bool bChanged = false;
-	const bool bRenderingOpen = EditorWidgets::DrawDetailsCategory("Rendering");
-
-	if (bRenderingOpen)
+	SkyEnvironment after = *current;
+	if (EditSkyRendering(after))
 	{
-		const bool bDefaultEnabled = true;
-		bChanged |= EditorWidgets::EditDetailsCheckbox("Enabled", after.bEnabled, &bDefaultEnabled);
-		float color[3] = {after.color.x, after.color.y, after.color.z};
-		const float defaultColor[3] = {1.0f, 1.0f, 1.0f};
-		if (EditorWidgets::EditDetailsColor3("Color", color, defaultColor))
-		{
-			const float red = (std::max) (0.0f, color[0]);
-			const float green = (std::max) (0.0f, color[1]);
-			const float blue = (std::max) (0.0f, color[2]);
-			after.color = {red, green, blue};
-			bChanged = true;
-		}
-
-		const float defaultBrightness = 1.0f;
-		if (EditorWidgets::EditDetailsFloat("Brightness", after.brightness, 0.01f, 0.0f, 0.0f, "%.3f", &defaultBrightness))
-		{
-			after.brightness = (std::max) (0.0f, after.brightness);
-			bChanged = true;
-		}
-
-		const std::string defaultTexture;
-		if (EditorWidgets::EditDetailsText("Texture", after.skyTexture.texturePath, &defaultTexture))
-		{
-			after.skyTexture.textureGroup = TextureGroup::HdrColor;
-			bChanged = true;
-		}
-	}
-	if (bChanged)
-	{
-		(void) transactionHistory.Execute(SetSkyEnvironmentCommand{SkyEnvironment{after}}, SetSkyEnvironmentCommand{current}, generation, "sky-environment");
+		(void) transactionHistory.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, generation, "sky-environment");
 	}
 }

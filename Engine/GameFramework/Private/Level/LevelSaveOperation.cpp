@@ -11,9 +11,9 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Level/LevelAsset.h"
-#include "Level/LevelDocumentReader.h"
 #include "Level/Loading/SceneObjectOverrides.h"
 #include "Level/Parsing/LevelDocumentFormat.h"
+#include "Level/Parsing/SkySectionParser.h"
 
 #include <TaskScheduler_c.h>
 #include <locale>
@@ -119,6 +119,7 @@ void LevelSaveOperation::WriteSourceDocument()
 	{
 		throw Diagnostics::Error("Level saving requires a source project document.");
 	}
+	LevelParsing::ValidateSkyTexture(m_description.sky);
 	if (m_description.sceneAsset.empty())
 	{
 		SerializeAndPublish();
@@ -129,7 +130,7 @@ void LevelSaveOperation::WriteSourceDocument()
 	Assets::CookedAssetAllocationBudget budget;
 	Assets::CookedAssetFileSet files(publication, budget);
 	const auto manifest = Assets::SceneAssetFileReader::ReadManifest(m_description.sceneAsset, files);
-	Assets::ValidateSceneCamera(m_description, manifest);
+	Assets::ValidateSceneCamera(m_description.sceneCamera, manifest);
 	Assets::KeepChangedSceneObjects(m_description, manifest);
 	SerializeAndPublish();
 }
@@ -143,12 +144,11 @@ void LevelSaveOperation::SerializeAndPublish()
 	{
 		throw Diagnostics::Error("Could not serialize the level document.");
 	}
-	const std::string contents = std::move(output).str();
-	std::istringstream input(contents);
+	std::istringstream input(std::move(output).str());
 	LevelDesc accepted = LevelParsing::ReadLevelDescription(input, m_path);
 
 	std::string error;
-	if (!Files::TryReplaceTextAtomic(m_path, contents, m_stop.get_token(), error))
+	if (!Files::TryReplaceTextAtomic(m_path, input.view(), m_stop.get_token(), error))
 	{
 		throw Diagnostics::Error(error);
 	}

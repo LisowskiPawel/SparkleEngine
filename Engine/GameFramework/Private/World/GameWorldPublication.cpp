@@ -9,8 +9,8 @@
 #include <algorithm>
 #include <utility>
 
-template <typename Row, typename Component> static std::shared_ptr<const std::vector<Row>> PublishRows(
-    const ECS::ComponentStorage<Component>& components,
+template <typename Row> static std::shared_ptr<const std::vector<Row>> PublishRows(
+    std::span<const EntityId> entities,
     const std::shared_ptr<const std::vector<Row>>& previous,
     std::span<const EntityId> changes,
     const ECS::GameWorldState& world,
@@ -18,7 +18,6 @@ template <typename Row, typename Component> static std::shared_ptr<const std::ve
 {
 	if (!previous)
 	{
-		const auto entities = components.GetEntities();
 		if (entities.empty())
 		{
 			return {};
@@ -36,33 +35,17 @@ template <typename Row, typename Component> static std::shared_ptr<const std::ve
 	std::shared_ptr<std::vector<Row>> edited;
 	for (EntityId entity : changes)
 	{
-		const auto& rows = edited ? *edited : *previous;
-		const auto position = std::ranges::lower_bound(rows, entity, {}, &Row::Entity);
-		const bool bWasPresent = position != rows.end() && position->Entity == entity;
-		const bool bIsPresent = components.Get(entity) != nullptr;
-		if (!bWasPresent && !bIsPresent)
+		const auto position = std::ranges::lower_bound(*previous, entity, {}, &Row::Entity);
+		if (position == previous->end() || position->Entity != entity)
 		{
 			continue;
 		}
 
-		const auto index = position - rows.begin();
 		if (!edited)
 		{
 			edited = std::make_shared<std::vector<Row>>(*previous);
 		}
-		const auto destination = edited->begin() + index;
-		if (!bIsPresent)
-		{
-			edited->erase(destination);
-		}
-		else if (bWasPresent)
-		{
-			*destination = (world.*read)(entity);
-		}
-		else
-		{
-			edited->insert(destination, (world.*read)(entity));
-		}
+		(*edited)[position - previous->begin()] = (world.*read)(entity);
 	}
 	return edited ? std::move(edited) : previous;
 }
@@ -129,16 +112,18 @@ namespace ECS
 		return read;
 	}
 
-	void GameWorldState::PublishReadView(std::span<const EntityId> changes, bool bFullBaseline)
+	void GameWorldState::PublishReadView(std::span<const EntityId> changes)
 	{
 		const auto previous = m_publishedReadView.load(std::memory_order_acquire);
 		const WorldReadView::Storage empty;
-		const auto& baseline = previous && !bFullBaseline ? *previous : empty;
+		const auto& baseline = previous && !m_bForceFullPublication ? *previous : empty;
+		const auto& cameras = m_bRebuildCameraRows ? empty.Cameras : baseline.Cameras;
+		const auto& lights = m_bRebuildLightRows ? empty.Lights : baseline.Lights;
+		const auto& meshes = m_bRebuildMeshRows ? empty.Meshes : baseline.Meshes;
 		auto next = std::make_shared<WorldReadView::Storage>();
-		next->Sequence = previous ? previous->Sequence + 1 : 1;
-		next->Cameras = PublishRows(m_registry.GetStorage<Camera>(), baseline.Cameras, changes, *this, &GameWorldState::BuildCameraReadData);
-		next->Lights = PublishRows(m_registry.GetStorage<Light>(), baseline.Lights, changes, *this, &GameWorldState::BuildLightReadData);
-		next->Meshes = PublishRows(m_registry.GetStorage<MeshInstance>(), baseline.Meshes, changes, *this, &GameWorldState::BuildMeshReadData);
+		next->Cameras = PublishRows(m_registry.GetStorage<Camera>().GetEntities(), cameras, changes, *this, &GameWorldState::BuildCameraReadData);
+		next->Lights = PublishRows(m_registry.GetStorage<Light>().GetEntities(), lights, changes, *this, &GameWorldState::BuildLightReadData);
+		next->Meshes = PublishRows(m_registry.GetStorage<MeshInstance>().GetEntities(), meshes, changes, *this, &GameWorldState::BuildMeshReadData);
 		next->Sky = m_skyEnvironment;
 		m_publishedReadView.store(std::move(next), std::memory_order_release);
 	}

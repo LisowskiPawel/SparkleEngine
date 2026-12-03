@@ -71,9 +71,10 @@ namespace SparkleLauncher
 		card->setObjectName("CommandHeroCard");
 		card->setProperty("State", state);
 
-		QWidget* copyPane = new QWidget(card);
-		copyPane->setObjectName("CommandHeroCopyPane");
-		QVBoxLayout* layout = new QVBoxLayout(copyPane);
+		auto* outerLayout = new QVBoxLayout(card);
+		outerLayout->setSizeConstraint(QLayout::SetNoConstraint);
+		auto* layout = new QVBoxLayout();
+		outerLayout->addLayout(layout);
 		layout->setContentsMargins(0, 0, 0, 0);
 		layout->setSpacing(LauncherUi::Hero::CopySpacing);
 
@@ -91,19 +92,16 @@ namespace SparkleLauncher
 		actionRow->setSpacing(kSpaceSmall);
 		if (primaryAction != nullptr)
 		{
-			primaryAction->setParent(copyPane);
 			actionRow->addWidget(primaryAction, 0, Qt::AlignLeft);
 		}
 		if (secondaryAction != nullptr)
 		{
-			secondaryAction->setParent(copyPane);
 			actionRow->addWidget(secondaryAction, 0, Qt::AlignLeft);
 		}
 		actionRow->addStretch(1);
 		layout->addLayout(actionRow);
 		layout->addStretch(1);
 
-		card->SetCopyPane(copyPane);
 		return card;
 	}
 

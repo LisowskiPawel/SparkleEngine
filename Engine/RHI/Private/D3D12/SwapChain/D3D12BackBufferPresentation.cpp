@@ -78,8 +78,3 @@ void D3D12BackBufferPresentation::EndPresentRenderPass() noexcept
 	RenderCommandList& commandList = GetGraphicsCommandList();
 	commandList.TransitionResource(presentTexture, ResourceState::RenderTarget, ResourceState::Present);
 }
-
-PixelFormat D3D12BackBufferPresentation::GetPresentColorFormat() const noexcept
-{
-	return m_swapChain->GetBackBufferFormat();
-}

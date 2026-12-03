@@ -36,7 +36,6 @@ public:
 	void BeginPresentRenderPass(RhiClearColorView clearColor) noexcept;
 	void BeginPresentOverlayPass() noexcept;
 	void EndPresentRenderPass() noexcept;
-	PixelFormat GetPresentColorFormat() const noexcept;
 
 private:
 	RhiResourceViewHandle GetCurrentBackBufferViewHandle() const noexcept;

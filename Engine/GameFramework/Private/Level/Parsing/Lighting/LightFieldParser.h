@@ -7,5 +7,5 @@
 
 namespace LevelParsing
 {
-	void ParseLightField(const ParsedLevelLine& parsedLine, std::vector<SceneLightDesc>& lights);
+	void ParseLightField(std::string_view key, std::string_view value, std::vector<SceneLightDesc>& lights);
 }

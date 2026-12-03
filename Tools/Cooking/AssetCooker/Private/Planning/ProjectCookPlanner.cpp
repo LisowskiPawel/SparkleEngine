@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <format>
-#include <fstream>
 #include <map>
 #include <optional>
 #include <system_error>
@@ -172,12 +171,7 @@ static std::size_t AdmitSceneSource(
 
 static std::filesystem::path ReadLevelSceneAsset(const ProjectLevelCatalogEntry& level)
 {
-	std::ifstream input(level.sourcePath);
-	if (!input.is_open())
-	{
-		throw Diagnostics::Error(std::format("Failed to open level file '{}'.", level.sourcePath.string()));
-	}
-	LevelDesc description = LevelParsing::ReadLevelDescription(input, level.sourcePath);
+	LevelDesc description = LevelParsing::ReadLevelDescription(level.sourcePath);
 	if (description.sceneAsset.empty() != level.sceneSourcePaths.empty())
 	{
 		throw Diagnostics::Error(std::format("Level '{}' must declare both a scene asset and scene inputs, or omit both.", level.id));

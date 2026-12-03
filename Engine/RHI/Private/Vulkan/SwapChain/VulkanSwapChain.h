@@ -2,7 +2,6 @@
 
 #include "Device/RenderHardwareInterface.h"
 #include "Frame/RhiFrameConstants.h"
-#include "Formats/PixelFormat.h"
 #include "Presentation/RhiPresentationDefaults.h"
 #include "Vulkan/VulkanIncludes.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
@@ -17,7 +16,7 @@ class Window;
 class VulkanSwapChain final
 {
 public:
-	VulkanSwapChain(VulkanRhi& rhi, Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration);
+	VulkanSwapChain(VulkanRhi& rhi, Window& window, const RhiPresentationConfiguration& presentationConfiguration);
 	~VulkanSwapChain() noexcept;
 
 	VulkanSwapChain(const VulkanSwapChain&) = delete;
@@ -49,10 +48,6 @@ public:
 	RhiViewport GetDefaultViewport() const noexcept;
 	RhiRect GetDefaultScissorRect() const noexcept;
 
-	PixelFormat GetBackBufferFormat() const noexcept { return m_backBufferFormat; }
-
-	VkFormat GetNativeBackBufferFormat() const noexcept { return m_surfaceFormat.format; }
-
 	Window& GetHostWindow() noexcept { return *m_window; }
 
 private:
@@ -71,7 +66,7 @@ private:
 	void ReleaseBackBufferImageViews() noexcept;
 	void ReleaseSwapChain() noexcept;
 	bool HasValidWindowSize() const noexcept;
-	VkSurfaceFormatKHR SelectSurfaceFormat() const;
+	void RequireSdrSurfaceFormat() const;
 	VkPresentModeKHR SelectPresentMode(bool bVsyncEnabled) const;
 	VkExtent2D SelectExtent(const VkSurfaceCapabilitiesKHR& capabilities) const noexcept;
 	std::uint32_t SelectImageCount(const VkSurfaceCapabilitiesKHR& capabilities) const noexcept;
@@ -81,11 +76,9 @@ private:
 	Window* m_window = nullptr;
 	VkSurfaceKHR m_surface = VK_NULL_HANDLE;
 	VkSwapchainKHR m_swapChain = VK_NULL_HANDLE;
-	VkSurfaceFormatKHR m_surfaceFormat = {};
 	VkPresentModeKHR m_presentMode = VK_PRESENT_MODE_FIFO_KHR;
 	bool m_bVsyncEnabled = true;
 	VkExtent2D m_extent = {};
-	PixelFormat m_backBufferFormat = PixelFormat::Unknown;
 	std::uint32_t m_configuredBackBufferCount = 0;
 	std::uint32_t m_maximumFramesInFlight = 0;
 	std::vector<BackBufferRecord> m_backBuffers;

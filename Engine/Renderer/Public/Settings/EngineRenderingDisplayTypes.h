@@ -20,10 +20,3 @@ enum class EngineExposureMeteringMethod : std::uint8_t
 	Histogram,
 	DownsamplePyramid,
 };
-
-enum class EngineOutputColorEncoding : std::uint8_t
-{
-	Automatic,
-	Linear,
-	Srgb,
-};

@@ -17,8 +17,6 @@
 #include <span>
 #include <string>
 
-using WorldSequence = std::uint64_t;
-
 namespace ECS
 {
 	class GameWorldState;
@@ -60,7 +58,9 @@ public:
 	bool IsValid() const noexcept { return m_storage != nullptr; }
 
 	std::uint64_t GetGeneration() const noexcept;
-	WorldSequence GetSequence() const noexcept;
+
+	bool SharesSnapshotWith(const WorldReadView& other) const noexcept { return m_storage == other.m_storage && m_generation == other.m_generation; }
+
 	std::span<const WorldCameraReadData> GetCameras() const noexcept;
 	std::span<const WorldLightReadData> GetLights() const noexcept;
 	std::span<const WorldMeshReadData> GetMeshes() const noexcept;

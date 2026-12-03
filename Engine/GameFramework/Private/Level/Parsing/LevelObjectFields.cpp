@@ -27,9 +27,9 @@ namespace LevelParsing
 	{
 		const auto key = Strings::Split(identity, ':');
 		const auto values = Strings::Split(fields, '|');
-		if (key.size() != 3 || values.size() != 5)
+		if (key.size() != 4 || values.size() != 5)
 		{
-			throw Diagnostics::Error("Scene object needs a source instance, node and record, followed by transform, visibility and material.");
+			throw Diagnostics::Error("Scene object needs a source instance, node, record and mesh asset, followed by transform, visibility and material.");
 		}
 		LevelObjectOverride object;
 		if (key[0].size() != 16 || !Formatting::TryParseHexUInt64(key[0], object.SourceInstance) || object.SourceInstance == 0 || values[4].size() != 16
@@ -39,6 +39,11 @@ namespace LevelParsing
 		}
 		object.SourceNode = ParseSourceRecord(key[1]);
 		object.SourceRecord = ParseSourceRecord(key[2]);
+		const bool bMeshIdParsed = key[3].size() == 16 && Formatting::TryParseHexUInt64(key[3], object.MeshAssetId);
+		if (!bMeshIdParsed || object.MeshAssetId == Assets::InvalidCookedAssetId)
+		{
+			throw Diagnostics::Error("Invalid scene object mesh asset identity.");
+		}
 		const auto translation = ParseFloat3(values[0], "object translation");
 		const auto rotation = ParseFloat3(values[1], "object rotation");
 		const auto scale = ParseFloat3(values[2], "object scale");
@@ -79,7 +84,8 @@ namespace LevelParsing
 		output << "[Objects]\n";
 		for (const LevelObjectOverride& object : description.objects)
 		{
-			output << Formatting::FormatHexUInt64(object.SourceInstance) << ':' << object.SourceNode << ':' << object.SourceRecord << " = ";
+			output << Formatting::FormatHexUInt64(object.SourceInstance) << ':' << object.SourceNode << ':' << object.SourceRecord << ':'
+			       << Formatting::FormatHexUInt64(object.MeshAssetId) << " = ";
 			WriteFloat3(output, object.LocalTransform.GetTranslation());
 			output << '|';
 			WriteFloat3(output, object.LocalTransform.GetRotationEuler());

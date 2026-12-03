@@ -27,12 +27,12 @@ namespace EditorWidgets
 		return DrawVisibilityIconButton(id, bVisible);
 	}
 
-	void DrawEditorIcon(EditorIcons::EditorIcon icon, const char* tooltip, bool bDrawBadgeBackground)
+	void DrawEditorIcon(EditorIcons::EditorIcon icon, bool bDrawBadgeBackground)
 	{
 		const char* text = EditorIcons::GetEditorIconGlyph(icon);
 		const ImVec2 size(EditorIconSize, EditorIconSize);
 		const ImVec2 start = ImGui::GetCursorScreenPos();
-		ImGui::InvisibleButton("##placeholder_type_icon", size);
+		ImGui::Dummy(size);
 
 		ImDrawList* drawList = ImGui::GetWindowDrawList();
 		const ImVec2 end(start.x + size.x, start.y + size.y);
@@ -42,14 +42,7 @@ namespace EditorWidgets
 			drawList->AddRect(start, end, SparkleUiPalette::PanelHeaderBorder(), 3.0f, 0, 1.0f);
 		}
 
-		const ImVec2 textSize = ImGui::CalcTextSize(text);
-		const ImVec2 textPos(start.x + ((size.x - textSize.x) * 0.5f), start.y + ((size.y - textSize.y) * 0.5f));
-		drawList->AddText(textPos, SparkleUiPalette::SceneOutlinerBadgeText(), text);
-
-		if (tooltip != nullptr && tooltip[0] != '\0' && ImGui::IsItemHovered())
-		{
-			ImGui::SetTooltip("%s", tooltip);
-		}
+		DrawCenteredGlyph(drawList, start, size, text, SparkleUiPalette::SceneOutlinerBadgeText());
 	}
 
 	bool DrawVisibilityIconButton(const char* id, bool bVisible)

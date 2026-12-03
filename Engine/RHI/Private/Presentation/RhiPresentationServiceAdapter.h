@@ -47,8 +47,6 @@ public:
 		m_bRendering = false;
 	}
 
-	PixelFormat GetPresentColorFormat() const noexcept override { return m_implementation.GetPresentColorFormat(); }
-
 private:
 	void Begin() noexcept
 	{

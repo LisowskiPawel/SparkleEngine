@@ -90,11 +90,11 @@ void SettingsPanel::DrawRestartBar(float restartBarHeight)
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 4.0f));
 	ImGui::BeginChild("##SettingsFooter", ImVec2(0.0f, restartBarHeight - 6.0f));
 	ImGui::BeginDisabled(!m_restartHandler);
-	const float buttonWidth = 96.0f;
+	const float buttonWidth = 132.0f;
 	const float availableWidth = ImGui::GetContentRegionAvail().x;
 	const float buttonX = (std::max) (0.0f, availableWidth - buttonWidth);
 	ImGui::SetCursorPosX(buttonX);
-	if (ImGui::Button("Restart", ImVec2(buttonWidth, 0.0f)))
+	if (ImGui::Button("Restart to apply###Restart", ImVec2(buttonWidth, 0.0f)))
 	{
 		m_restartHandler();
 	}

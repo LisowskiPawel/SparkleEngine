@@ -22,10 +22,11 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanSwapChainLogger, "RHI.Vulkan.SwapChain");
 
-VulkanSwapChain::VulkanSwapChain(VulkanRhi& rhi, Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration) :
+static constexpr VkColorSpaceKHR SdrColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+
+VulkanSwapChain::VulkanSwapChain(VulkanRhi& rhi, Window& window, const RhiPresentationConfiguration& presentationConfiguration) :
     m_rhi(rhi),
     m_window(&window),
-    m_backBufferFormat(backBufferFormat),
     m_configuredBackBufferCount(presentationConfiguration.BackBufferCount),
     m_maximumFramesInFlight(presentationConfiguration.MaximumFramesInFlight),
     m_imageAvailableSemaphores(m_maximumFramesInFlight, VK_NULL_HANDLE)
@@ -211,7 +212,7 @@ void VulkanSwapChain::CreateSwapChain(VkSwapchainKHR oldSwapChain)
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, failureMessage);
 	}
 
-	m_surfaceFormat = SelectSurfaceFormat();
+	RequireSdrSurfaceFormat();
 	m_bVsyncEnabled = CVarVSync.Get();
 	m_presentMode = SelectPresentMode(m_bVsyncEnabled);
 	m_extent = SelectExtent(capabilities);
@@ -222,8 +223,8 @@ void VulkanSwapChain::CreateSwapChain(VkSwapchainKHR oldSwapChain)
 	    .flags = 0,
 	    .surface = m_surface,
 	    .minImageCount = SelectImageCount(capabilities),
-	    .imageFormat = m_surfaceFormat.format,
-	    .imageColorSpace = m_surfaceFormat.colorSpace,
+	    .imageFormat = VulkanTypeConversions::ToVkFormat(RhiPresentationDefaults::SdrColorFormat),
+	    .imageColorSpace = SdrColorSpace,
 	    .imageExtent = m_extent,
 	    .imageArrayLayers = 1,
 	    .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
@@ -266,9 +267,10 @@ void VulkanSwapChain::CreateBackBufferImageViews()
 
 	m_backBuffers.clear();
 	m_backBuffers.reserve(images.size());
+	const VkFormat format = VulkanTypeConversions::ToVkFormat(RhiPresentationDefaults::SdrColorFormat);
 	for (VkImage image : images)
 	{
-		BackBufferRecord record{.Image = image, .ImageView = CreateImageView(image, m_surfaceFormat.format)};
+		BackBufferRecord record{.Image = image, .ImageView = CreateImageView(image, format)};
 		const VkSemaphoreCreateInfo semaphoreInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = nullptr, .flags = 0};
 		const VkResult semaphoreResult = vkCreateSemaphore(m_rhi.GetDevice(), &semaphoreInfo, nullptr, &record.RenderFinishedSemaphore);
 		if (!VulkanResult::Succeeded(semaphoreResult))
@@ -341,7 +343,7 @@ bool VulkanSwapChain::HasValidWindowSize() const noexcept
 	return m_window != nullptr && m_window->HasValidSize();
 }
 
-VkSurfaceFormatKHR VulkanSwapChain::SelectSurfaceFormat() const
+void VulkanSwapChain::RequireSdrSurfaceFormat() const
 {
 	std::uint32_t formatCount = 0;
 	VkResult result = vkGetPhysicalDeviceSurfaceFormatsKHR(m_rhi.GetPhysicalDevice(), m_surface, &formatCount, nullptr);
@@ -358,20 +360,13 @@ VkSurfaceFormatKHR VulkanSwapChain::SelectSurfaceFormat() const
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, failureMessage);
 	}
 
-	const VkFormat requestedFormat = VulkanTypeConversions::ToVkFormat(m_backBufferFormat);
-
-	const auto requestedIt = std::find_if(
-	    formats.begin(),
-	    formats.end(),
-	    [requestedFormat](const VkSurfaceFormatKHR& format) noexcept { return format.format == requestedFormat && format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR; });
-
-	if (requestedIt != formats.end())
+	const VkFormat sdrFormat = VulkanTypeConversions::ToVkFormat(RhiPresentationDefaults::SdrColorFormat);
+	const bool bSupportsSdr = std::ranges::any_of(formats, [sdrFormat](const VkSurfaceFormatKHR& format) noexcept { return format.format == sdrFormat && format.colorSpace == SdrColorSpace; });
+	if (!bSupportsSdr)
 	{
-		return *requestedIt;
+		const auto failureMessage = std::format("Requested Vulkan present format '{}' is not supported by the surface.", PixelFormatName(RhiPresentationDefaults::SdrColorFormat));
+		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, failureMessage);
 	}
-
-	const auto failureMessage = std::format("Requested Vulkan present format '{}' is not supported by the surface.", PixelFormatName(m_backBufferFormat));
-	Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, failureMessage);
 }
 
 VkPresentModeKHR VulkanSwapChain::SelectPresentMode(bool bVsyncEnabled) const

@@ -3,7 +3,6 @@
 #include "Gui/Style/LauncherIconLibrary.h"
 #include "Gui/Operations/LauncherOperationRequest.h"
 
-#include <QtCore/QHash>
 #include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
@@ -13,8 +12,8 @@
 #include <cstdint>
 #include <filesystem>
 
+class QButtonGroup;
 class QComboBox;
-class QFrame;
 class QPushButton;
 class QStackedWidget;
 class QVBoxLayout;
@@ -26,7 +25,6 @@ namespace SparkleLauncher
 	class LauncherContentModel;
 	class LauncherSettings;
 	class LauncherActivityPanel;
-	class LauncherWorkflowPanel;
 	class LauncherSceneCatalog;
 	class LauncherWorkspaceSetup;
 
@@ -51,34 +49,35 @@ namespace SparkleLauncher
 
 	private:
 		void InitializeWorkflowPresentation(QWidget& parent);
+		QWidget* CreateWorkflowSurface(QWidget* parent);
 		QWidget* CreateOptionsPanel(QWidget* parent);
 		QWidget* CreateOptionsPage(const QString& operationId, QWidget* parent);
 		QWidget* CreateFooterContextPanel(QWidget* parent);
 		QComboBox* CreateContextCombo(void (LauncherSettings::*setter)(const QString&));
 		void RefreshContextSelectors();
 		void AddOptionsForOperation(QVBoxLayout& layout, const QString& operationId);
-		void SetControlsEnabled(bool bEnabled);
-		void EnsureOptionsPage(const QString& operationId);
+		QWidget* FindOptionsPage(const QString& operationId) const;
+		void ShowOptionsPage(const QString& operationId);
 		void RebuildOptionsPages();
 		void ScheduleUiRefresh(bool bRefreshContent);
 		void ApplyScheduledUiRefresh();
 		void RegisterFocusable(QWidget* widget);
 		void ConfigureTabOrder();
 		void UpdateRunAvailability();
-		void UpdateWorkflowRunAvailability();
+		void UpdateWorkflowRunAvailability(const QString& operationId);
 		QString DisplayNameForOperation(const QString& operationId) const;
 		bool OperationNeedsContent(const QString& operationId) const;
 		QString CreateRunId();
 		QString StartOperation(LauncherOperationRequest request, const QString& title);
-		void SetSelectedOperation(const QString& operationId);
-		void ApplyVisualStyle();
+		QString SelectedOperationId() const;
+		void ShowSelectedWorkflow();
 
 		std::filesystem::path m_workspaceRoot;
 		LauncherContentModel& m_contentModel;
 		LauncherSettings& m_settings;
 		LauncherBackend& m_backend;
 		LauncherIconLibrary m_icons;
-		LauncherWorkflowPanel* m_workflowPanel = nullptr;
+		QButtonGroup* m_workflowButtons = nullptr;
 		LauncherSceneCatalog* m_sceneCatalog = nullptr;
 		LauncherWorkspaceSetup* m_workspaceSetup = nullptr;
 		QVector<QPointer<QWidget>> m_tabOrderWidgets;
@@ -90,13 +89,9 @@ namespace SparkleLauncher
 		QComboBox* m_captureProviderCombo = nullptr;
 		QComboBox* m_shaderBackendCombo = nullptr;
 		QStackedWidget* m_optionsStack = nullptr;
-		QHash<QString, int> m_optionsPageByOperation;
 		QPushButton* m_cleanButton = nullptr;
 		QPushButton* m_runButton = nullptr;
-		QFrame* m_actionMetaPanel = nullptr;
 		LauncherActivityPanel* m_activityPanel = nullptr;
-		QString m_selectedOperationId;
-		bool m_bIsRebuildingOptions = false;
 		bool m_bIsApplyingUiRefresh = false;
 		bool m_bUiRefreshQueued = false;
 		bool m_bRefreshContentRequested = false;

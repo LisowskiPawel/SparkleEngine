@@ -15,11 +15,6 @@ std::uint64_t WorldReadView::GetGeneration() const noexcept
 	return m_generation;
 }
 
-WorldSequence WorldReadView::GetSequence() const noexcept
-{
-	return m_storage != nullptr ? m_storage->Sequence : 0;
-}
-
 std::span<const WorldCameraReadData> WorldReadView::GetCameras() const noexcept
 {
 	return m_storage && m_storage->Cameras ? std::span(*m_storage->Cameras) : std::span<const WorldCameraReadData>{};

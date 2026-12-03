@@ -15,16 +15,10 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12SwapChainLogger, "RHI.D3D12.SwapChain");
 
-D3D12SwapChain::D3D12SwapChain(
-    D3D12Rhi& rhi,
-    Window& window,
-    D3D12DescriptorHeapManager& descriptorHeapManager,
-    PixelFormat backBufferFormat,
-    const RhiPresentationConfiguration& presentationConfiguration) :
+D3D12SwapChain::D3D12SwapChain(D3D12Rhi& rhi, Window& window, D3D12DescriptorHeapManager& descriptorHeapManager, const RhiPresentationConfiguration& presentationConfiguration) :
     m_rhi(rhi),
     m_backBufferCount(presentationConfiguration.BackBufferCount),
     m_maximumFramesInFlight(presentationConfiguration.MaximumFramesInFlight),
-    m_backBufferFormat(backBufferFormat),
     m_window(&window),
     m_descriptorHeapManager(&descriptorHeapManager)
 {
@@ -78,7 +72,7 @@ void D3D12SwapChain::Create()
 	DXGI_SWAP_CHAIN_DESC1 swapChainDesc{};
 	swapChainDesc.Width = GetWindowWidth();
 	swapChainDesc.Height = GetWindowHeight();
-	swapChainDesc.Format = D3D12TypeConversions::ToDxgiFormat(m_backBufferFormat);
+	swapChainDesc.Format = D3D12TypeConversions::ToDxgiFormat(RhiPresentationDefaults::SdrColorFormat);
 	swapChainDesc.Stereo = false;
 	swapChainDesc.SampleDesc.Quality = 0;
 	swapChainDesc.SampleDesc.Count = 1;
@@ -158,7 +152,7 @@ void D3D12SwapChain::ResizeBuffersToWindow()
 	auto* const swapChain = GetPresentationInterface();
 	const UINT width = GetWindowWidth();
 	const UINT height = GetWindowHeight();
-	const DXGI_FORMAT format = D3D12TypeConversions::ToDxgiFormat(m_backBufferFormat);
+	const DXGI_FORMAT format = D3D12TypeConversions::ToDxgiFormat(RhiPresentationDefaults::SdrColorFormat);
 	const UINT flags = ComputeSwapChainFlags();
 	CHECK(swapChain->ResizeBuffers(m_backBufferCount, width, height, format, flags));
 }
@@ -179,7 +173,7 @@ void D3D12SwapChain::CreateRenderTargetViews()
 		m_buffers[i]->SetName(L"RHI_BackBuffer");
 
 		D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-		rtvDesc.Format = D3D12TypeConversions::ToDxgiFormat(m_backBufferFormat);
+		rtvDesc.Format = D3D12TypeConversions::ToDxgiFormat(RhiPresentationDefaults::SdrColorFormat);
 		rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 		rtvDesc.Texture2D.MipSlice = 0;
 		rtvDesc.Texture2D.PlaneSlice = 0;

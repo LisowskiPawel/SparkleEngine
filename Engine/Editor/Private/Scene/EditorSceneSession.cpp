@@ -26,15 +26,12 @@ void EditorSceneSession::Refresh()
 		return;
 	}
 
-	const std::uint64_t worldGeneration = view.GetGeneration();
-	if (m_model.HasWorld() && m_model.GetWorldGeneration() == worldGeneration)
+	if (m_model.SharesSnapshotWith(view))
 	{
-		if (m_model.GetWorldSequence() == view.GetSequence())
-		{
-			return;
-		}
+		return;
 	}
 
+	const std::uint64_t worldGeneration = view.GetGeneration();
 	WorldMaterialVariantView materialVariants = m_source.MaterialVariants ? m_source.MaterialVariants() : WorldMaterialVariantView{};
 	const bool bWorldChanged = m_model.HasWorld() && m_model.GetWorldGeneration() != worldGeneration;
 	m_model = EditorSceneModel(std::move(view), std::move(materialVariants));

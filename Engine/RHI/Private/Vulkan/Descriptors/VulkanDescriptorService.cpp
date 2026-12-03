@@ -2,6 +2,7 @@
 
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 
+#include "Presentation/RhiPresentationDefaults.h"
 #include "Vulkan/Core/VulkanResult.h"
 #include "Vulkan/Descriptors/VulkanDescriptorHandles.h"
 #include "Vulkan/Device/VulkanRhi.h"
@@ -411,7 +412,7 @@ void VulkanDescriptorService::RebuildSwapChainBackBufferViews(const VulkanSwapCh
 		    .Kind = ERhiResourceViewKind::RenderTarget,
 		    .Image = swapChain.GetBackBufferImage(backBufferIndex),
 		    .ImageView = swapChain.GetBackBufferImageView(backBufferIndex),
-		    .Format = swapChain.GetBackBufferFormat(),
+		    .Format = RhiPresentationDefaults::SdrColorFormat,
 		    .Extent = swapChain.GetBackBufferExtent(),
 		    .Usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
 		    .bOwnsImageView = false};

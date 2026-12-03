@@ -7,7 +7,6 @@
 
 namespace LevelParsing
 {
-	void ParseLightingSectionField(const ParsedLevelLine& parsedLine, LevelDesc& levelDesc);
 	void ValidateLightingSection(const LevelDesc& levelDesc);
 	void WriteLightingSection(std::ostream& output, const LevelDesc& levelDesc);
 }

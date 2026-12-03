@@ -24,17 +24,13 @@ namespace EngineRenderingSettingsPersistence
 	template <typename TVisitor> void VisitPersistedSettings(TVisitor&& visit)
 	{
 		visit("r.VSync", &EngineRenderingSettingsState::bVSync);
-		visit("r.Vignette", &EngineRenderingSettingsState::bVignette);
-		visit("r.ChromaticAberration", &EngineRenderingSettingsState::bChromaticAberration);
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 		visit("r.ExternalCapture.StartupProvider", &EngineRenderingSettingsState::StartupCaptureProvider);
 #endif
-		visit("r.BackBufferFormat", &EngineRenderingSettingsState::BackBufferFormat);
 		visit("r.PreferHighPerformanceAdapter", &EngineRenderingSettingsState::bPreferHighPerformanceAdapter);
 		visit("r.ToneMapper", &EngineRenderingSettingsState::ToneMapper);
 		visit("r.Exposure.Mode", &EngineRenderingSettingsState::ExposureMode);
 		visit("r.Exposure.MeteringMethod", &EngineRenderingSettingsState::ExposureMeteringMethod);
-		visit("r.OutputColorEncoding", &EngineRenderingSettingsState::OutputColorEncoding);
 		visit("r.Exposure.Manual", &EngineRenderingSettingsState::ManualExposure);
 		visit("r.Exposure.Compensation", &EngineRenderingSettingsState::ExposureCompensation);
 		visit("r.Exposure.TargetLuminance", &EngineRenderingSettingsState::ExposureTargetLuminance);

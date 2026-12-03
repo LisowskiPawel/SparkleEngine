@@ -6,6 +6,7 @@
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "RHI/Public/Interop/ResourceState.h"
+#include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 
 RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& builder, const RenderFrameGraphSettings& settings)
 {
@@ -30,7 +31,11 @@ RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& bui
 
 	if (settings.PresentationTarget == FramePresentationTarget::BackBuffer)
 	{
-		const FrameGraphTextureDesc backBufferDesc = FrameGraphTextureDesc::CreateColor("BackBuffer", settings.OutputExtent.Width, settings.OutputExtent.Height, settings.OutputFormat);
+		const FrameGraphTextureDesc backBufferDesc = FrameGraphTextureDesc::CreateColor(
+		    "BackBuffer",
+		    settings.OutputExtent.Width,
+		    settings.OutputExtent.Height,
+		    RhiPresentationDefaults::SdrColorFormat);
 		resources.Presentation.BackBuffer = builder.ImportBackBuffer(backBufferDesc, ResourceState::Present);
 	}
 

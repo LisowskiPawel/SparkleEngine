@@ -115,7 +115,6 @@ namespace SparkleLauncher
 		addRule("#OptionGroup", "background: transparent; border: none; margin-top: 4px;");
 		addRule("#CommandHeroCard", "background: transparent; border: none; border-radius: 0;");
 		addRule("#CommandHeroCard[State=\"warning\"]", "background: transparent; border: none;");
-		addRule("#CommandHeroCopyPane", "background: transparent; border: none;");
 		addRule("#CommandHeroTitle", "color: #ffffff; font-size: 24pt; font-weight: 700; letter-spacing: -0.35px;");
 		addRule("#CommandHeroText", "color: " + textBody + "; font-size: 10.25pt; line-height: 140%;");
 
@@ -187,9 +186,9 @@ namespace SparkleLauncher
 		          "text-align: left; font-size: 9.25pt; font-weight: 650;");
 
 		addRule("#WorkflowGroupButton:hover", "background: #1d211e; color: " + textPrimary + "; border-left: 3px solid #465044;");
-		addRule("#WorkflowGroupButton[ActiveState=\"true\"]", "background: #20251f; color: " + textPrimary + "; border-left: 3px solid " + accent + ";");
+		addRule("#WorkflowGroupButton:checked", "background: #20251f; color: " + textPrimary + "; border-left: 3px solid " + accent + ";");
 		addRule("#WorkflowGroupButton:focus", "background: #1d211e; color: " + textPrimary + "; border: none; border-left: 3px solid #65715f;");
-		addRule("#WorkflowGroupButton[ActiveState=\"true\"]:focus", "background: #20251f; color: " + textPrimary + "; border: none; border-left: 3px solid " + accent + ";");
+		addRule("#WorkflowGroupButton:checked:focus", "background: #20251f; color: " + textPrimary + "; border: none; border-left: 3px solid " + accent + ";");
 
 		addRule("QPushButton", "background: " + primary + "; color: #071006; border: 1px solid #92d83a; border-radius: 4px; padding: 6px 15px; font-weight: 700;");
 		addRule("QPushButton:hover", "background: " + primaryHover + ";");

@@ -47,6 +47,7 @@ LevelDesc CaptureLevelWorldState(const LevelDesc& document, const WorldReadView&
 		    {.SourceInstance = identity.SourceInstanceId,
 		        .SourceNode = identity.SourceNodeIndex,
 		        .SourceRecord = identity.SourceRecord,
+		        .MeshAssetId = mesh.MeshAssetId,
 		        .LocalTransform = mesh.LocalTransform,
 		        .Material = resources.GetMaterialSource(mesh.Material),
 		        .bVisible = mesh.bVisible});

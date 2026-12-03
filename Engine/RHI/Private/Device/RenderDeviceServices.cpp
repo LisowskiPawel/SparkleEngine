@@ -43,14 +43,6 @@ void RenderDeviceServices::FailUnsupportedBackend(ERhiBackendApi api) noexcept
 	FailCreation(std::string("RHI backend '") + RhiBackendApiToString(api) + "' is not available in this RenderDeviceServices build.");
 }
 
-void RenderDeviceServices::ValidateBackBufferFormat(PixelFormat backBufferFormat) noexcept
-{
-	if (!RhiPresentationDefaults::IsSupportedBackBufferFormat(backBufferFormat))
-	{
-		FailCreation(std::string("Unsupported back buffer format for present swapchain: ") + PixelFormatName(backBufferFormat));
-	}
-}
-
 RhiPresentationConfiguration RenderDeviceServices::ResolvePresentationConfiguration() noexcept
 {
 	const RhiPresentationConfiguration configuration{.BackBufferCount = CVarBackBufferCount.Get(), .MaximumFramesInFlight = CVarMaximumFramesInFlight.Get()};
@@ -102,8 +94,6 @@ std::unique_ptr<RenderDeviceServices> RenderDeviceServices::Create(Window& windo
 {
 	const ERhiBackendApi backendApi = launch.BackendApi;
 	const RhiInterposerHooks interposerHooks = launch.InterposerHooks;
-	const PixelFormat backBufferFormat = CVarBackBufferFormat.Get();
-	ValidateBackBufferFormat(backBufferFormat);
 	const RhiPresentationConfiguration presentationConfiguration = ResolvePresentationConfiguration();
 
 	auto services = std::unique_ptr<RenderDeviceServices>(new RenderDeviceServices());
@@ -112,7 +102,7 @@ std::unique_ptr<RenderDeviceServices> RenderDeviceServices::Create(Window& windo
 	{
 		case ERhiBackendApi::D3D12:
 #if SPARKLE_RHI_WITH_D3D12
-			backendServices = CreateD3D12RenderDeviceServices(window, backBufferFormat, presentationConfiguration, interposerHooks);
+			backendServices = CreateD3D12RenderDeviceServices(window, presentationConfiguration, interposerHooks);
 			break;
 #else
 			FailUnsupportedBackend(backendApi);
@@ -124,7 +114,7 @@ std::unique_ptr<RenderDeviceServices> RenderDeviceServices::Create(Window& windo
 			{
 				FailCreation("Vulkan device creation received interposer hooks that only the D3D12 bridge implements.");
 			}
-			backendServices = CreateVulkanRenderDeviceServices(window, backBufferFormat, presentationConfiguration);
+			backendServices = CreateVulkanRenderDeviceServices(window, presentationConfiguration);
 			break;
 #else
 			FailUnsupportedBackend(backendApi);

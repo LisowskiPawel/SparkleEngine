@@ -91,11 +91,11 @@ namespace LevelParsing
 		return lights.back();
 	}
 
-	static bool ParseCommonField(std::string_view field, const ParsedLevelLine& line, SceneLightCommonDesc& common)
+	static bool ParseCommonField(std::string_view field, std::string_view text, SceneLightCommonDesc& common)
 	{
 		if (field == "Name")
 		{
-			common.name = Strings::UnquoteCopy(line.value);
+			common.name = Strings::UnquoteCopy(text);
 			if (common.name.empty())
 			{
 				throw Diagnostics::Error("Light name cannot be empty.");
@@ -104,41 +104,41 @@ namespace LevelParsing
 		}
 		if (field == "Color")
 		{
-			common.color = ParseFloat3(line.value, "light color");
+			common.color = ParseFloat3(text, "light color");
 			return true;
 		}
 		if (field == "Visible")
 		{
-			common.bVisible = ParseBool(line.value, "light visibility");
+			common.bVisible = ParseBool(text, "light visibility");
 			return true;
 		}
 		if (field == "Position")
 		{
-			const DirectX::XMFLOAT3 position = ParseFloat3(line.value, "light position");
+			const DirectX::XMFLOAT3 position = ParseFloat3(text, "light position");
 			SetLightPosition(common, position);
 			return true;
 		}
 		return false;
 	}
 
-	static void ParseDirectionalField(std::string_view field, const ParsedLevelLine& line, SceneLightDesc& light)
+	static void ParseDirectionalField(std::string_view field, std::string_view text, SceneLightDesc& light)
 	{
 		SceneDirectionalLightDesc& value = *light.GetDirectional();
 		if (field == "Direction")
 		{
-			value.direction = ParseFloat3(line.value, "directional light direction");
+			value.direction = ParseFloat3(text, "directional light direction");
 		}
 		else if (field == "CastShadow")
 		{
-			value.bCastShadow = ParseBool(line.value, "directional light shadow flag");
+			value.bCastShadow = ParseBool(text, "directional light shadow flag");
 		}
 		else if (field == "IlluminanceLux")
 		{
-			value.illuminance = ParseFloat(line.value, "directional light illuminance");
+			value.illuminance = ParseFloat(text, "directional light illuminance");
 		}
 		else if (field == "AngularSizeRadians")
 		{
-			value.angularSizeRadians = ParseFloat(line.value, "directional light angular size");
+			value.angularSizeRadians = ParseFloat(text, "directional light angular size");
 		}
 		else
 		{
@@ -146,28 +146,28 @@ namespace LevelParsing
 		}
 	}
 
-	template <typename TLight> static bool ParseLocalLightField(std::string_view field, const ParsedLevelLine& line, TLight& value)
+	template <typename TLight> static bool ParseLocalLightField(std::string_view field, std::string_view text, TLight& value)
 	{
 		constexpr bool bSpot = std::is_same_v<TLight, SpotLightDesc>;
 		if (field == "LuminousIntensityCandela")
 		{
-			value.luminousIntensity = ParseFloat(line.value, bSpot ? "spot light luminous intensity" : "point light luminous intensity");
+			value.luminousIntensity = ParseFloat(text, bSpot ? "spot light luminous intensity" : "point light luminous intensity");
 		}
 		else if (field == "Range")
 		{
-			value.range = ParseFloat(line.value, bSpot ? "spot light range" : "point light range");
+			value.range = ParseFloat(text, bSpot ? "spot light range" : "point light range");
 		}
 		else if (field == "Radius")
 		{
-			value.radius = ParseFloat(line.value, bSpot ? "spot light radius" : "point light radius");
+			value.radius = ParseFloat(text, bSpot ? "spot light radius" : "point light radius");
 		}
 		else if (field == "DistanceAttenuationCoefficients")
 		{
-			value.distanceAttenuationCoefficients = ParseFloat3(line.value, bSpot ? "spot light distance attenuation coefficients" : "point light distance attenuation coefficients");
+			value.distanceAttenuationCoefficients = ParseFloat3(text, bSpot ? "spot light distance attenuation coefficients" : "point light distance attenuation coefficients");
 		}
 		else if (field == "CastShadow")
 		{
-			value.bCastShadow = ParseBool(line.value, bSpot ? "spot light shadow flag" : "point light shadow flag");
+			value.bCastShadow = ParseBool(text, bSpot ? "spot light shadow flag" : "point light shadow flag");
 		}
 		else
 		{
@@ -176,24 +176,24 @@ namespace LevelParsing
 		return true;
 	}
 
-	static void ParseSpotField(std::string_view field, const ParsedLevelLine& line, SceneLightDesc& light)
+	static void ParseSpotField(std::string_view field, std::string_view text, SceneLightDesc& light)
 	{
 		SpotLightDesc& value = *light.GetSpot();
-		if (ParseLocalLightField(field, line, value))
+		if (ParseLocalLightField(field, text, value))
 		{
 			return;
 		}
 		if (field == "Direction")
 		{
-			value.direction = ParseFloat3(line.value, "spot light direction");
+			value.direction = ParseFloat3(text, "spot light direction");
 		}
 		else if (field == "InnerAngleRadians")
 		{
-			value.innerAngleRadians = ParseFloat(line.value, "spot light inner angle");
+			value.innerAngleRadians = ParseFloat(text, "spot light inner angle");
 		}
 		else if (field == "OuterAngleRadians")
 		{
-			value.outerAngleRadians = ParseFloat(line.value, "spot light outer angle");
+			value.outerAngleRadians = ParseFloat(text, "spot light outer angle");
 		}
 		else
 		{
@@ -201,32 +201,32 @@ namespace LevelParsing
 		}
 	}
 
-	static void ParseRectField(std::string_view field, const ParsedLevelLine& line, SceneLightDesc& light)
+	static void ParseRectField(std::string_view field, std::string_view text, SceneLightDesc& light)
 	{
 		RectLightDesc& value = *light.GetRect();
 		if (field == "LuminanceCdPerM2")
 		{
-			value.luminance = ParseFloat(line.value, "rect light luminance");
+			value.luminance = ParseFloat(text, "rect light luminance");
 		}
 		else if (field == "Direction")
 		{
-			value.direction = ParseFloat3(line.value, "rect light direction");
+			value.direction = ParseFloat3(text, "rect light direction");
 		}
 		else if (field == "Tangent")
 		{
-			value.tangent = ParseFloat3(line.value, "rect light tangent");
+			value.tangent = ParseFloat3(text, "rect light tangent");
 		}
 		else if (field == "Width")
 		{
-			value.width = ParseFloat(line.value, "rect light width");
+			value.width = ParseFloat(text, "rect light width");
 		}
 		else if (field == "Height")
 		{
-			value.height = ParseFloat(line.value, "rect light height");
+			value.height = ParseFloat(text, "rect light height");
 		}
 		else if (field == "CastShadow")
 		{
-			value.bCastShadow = ParseBool(line.value, "rect light shadow flag");
+			value.bCastShadow = ParseBool(text, "rect light shadow flag");
 		}
 		else
 		{
@@ -239,30 +239,30 @@ namespace LevelParsing
 		throw Diagnostics::Error(std::format("Unsupported {} light field '{}'.", GetLightKindName(kind), field));
 	}
 
-	void ParseLightField(const ParsedLevelLine& parsedLine, std::vector<SceneLightDesc>& lights)
+	void ParseLightField(std::string_view key, std::string_view value, std::vector<SceneLightDesc>& lights)
 	{
-		const ParsedLightFieldKey key = ParseLightFieldKey(parsedLine.key);
-		SceneLightDesc& light = ResolveLight(lights, key.Kind, key.Index);
-		if (ParseCommonField(key.Field, parsedLine, light.common))
+		const ParsedLightFieldKey field = ParseLightFieldKey(key);
+		SceneLightDesc& light = ResolveLight(lights, field.Kind, field.Index);
+		if (ParseCommonField(field.Field, value, light.common))
 		{
 			return;
 		}
-		switch (key.Kind)
+		switch (field.Kind)
 		{
 			case SceneLightKind::Directional:
-				ParseDirectionalField(key.Field, parsedLine, light);
+				ParseDirectionalField(field.Field, value, light);
 				return;
 			case SceneLightKind::Point:
-				if (!ParseLocalLightField(key.Field, parsedLine, *light.GetPoint()))
+				if (!ParseLocalLightField(field.Field, value, *light.GetPoint()))
 				{
-					UnsupportedField(SceneLightKind::Point, key.Field);
+					UnsupportedField(SceneLightKind::Point, field.Field);
 				}
 				return;
 			case SceneLightKind::Spot:
-				ParseSpotField(key.Field, parsedLine, light);
+				ParseSpotField(field.Field, value, light);
 				return;
 			case SceneLightKind::Rect:
-				ParseRectField(key.Field, parsedLine, light);
+				ParseRectField(field.Field, value, light);
 				return;
 			case SceneLightKind::Unknown:
 			default:

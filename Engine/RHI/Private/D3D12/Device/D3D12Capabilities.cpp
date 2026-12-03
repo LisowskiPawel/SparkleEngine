@@ -86,7 +86,6 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain,
 	capabilities.Queues.Set(ERhiQueueType::Graphics, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Compute, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Copy, true, true);
-	capabilities.bSupportsPresent = swapChain.GetBackBufferFormat() != PixelFormat::Unknown;
 	capabilities.MemoryAllocator = ERhiMemoryAllocatorBackend::D3D12Managed;
 	capabilities.MemorySupport = BuildRhiBackendMemorySupport(diagnostics);
 	capabilities.ExternalFeatureInterop = BuildD3D12ExternalFeatureInteropCapabilities(&rhi, rhi.GetDevice() != nullptr);

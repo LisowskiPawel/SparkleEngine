@@ -28,7 +28,6 @@ public:
 	void BeginPresentRenderPass(RhiClearColorView clearColor) noexcept;
 	void BeginPresentOverlayPass() noexcept;
 	void EndPresentRenderPass() noexcept;
-	PixelFormat GetPresentColorFormat() const noexcept;
 
 private:
 	RhiCpuDescriptorHandle BindBackBuffer(RenderCommandList& commandList) noexcept;

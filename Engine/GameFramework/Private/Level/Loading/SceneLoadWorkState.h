@@ -28,7 +28,7 @@ namespace Assets
 		void DecodeResources(std::size_t batch);
 		void ReleaseResources(std::size_t batch) noexcept;
 
-		bool HasSceneAsset() const noexcept { return !m_level.sceneAsset.empty(); }
+		bool HasSceneAsset() const noexcept { return !m_sceneAsset.empty(); }
 
 		void PrepareInstallation();
 
@@ -40,7 +40,10 @@ namespace Assets
 	private:
 		void SelectActiveCamera();
 
-		LevelDesc m_level;
+		std::filesystem::path m_sceneAsset;
+		std::optional<std::uint32_t> m_sceneCamera;
+		std::vector<LevelObjectOverride> m_objectOverrides;
+		bool m_bImportSceneLights = true;
 		LoadedSceneManifest m_manifest;
 		std::array<CookedAssetFileSet, ResourceBatchCount> m_files;
 	};

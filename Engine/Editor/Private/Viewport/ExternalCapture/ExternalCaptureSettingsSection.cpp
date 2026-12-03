@@ -20,11 +20,6 @@ static void DrawStartupCaptureSelection(EngineRenderingSettingsController& setti
 		}
 		ImGui::EndCombo();
 	}
-
-	if (ImGui::IsItemHovered())
-	{
-		ImGui::SetTooltip("Attach this capture tool when the Editor starts");
-	}
 }
 
 void DrawExternalCaptureSettingsSection(EngineRenderingSettingsController& settings, const char* filterText)
@@ -39,6 +34,5 @@ void DrawExternalCaptureSettingsSection(EngineRenderingSettingsController& setti
 	}
 
 	DrawStartupCaptureSelection(settings);
-	ImGui::TextDisabled("Restart Editor to apply.");
 	ImGui::Dummy(ImVec2(0.0f, 4.0f));
 }

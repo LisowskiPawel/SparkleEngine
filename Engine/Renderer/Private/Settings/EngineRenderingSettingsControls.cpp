@@ -1,9 +1,6 @@
 #include "PCH.h"
 #include "Settings/EngineRenderingSettingsControls.h"
 
-#include "Passes/Presentation/Display/OutputEncodingCVars.h"
-#include "Passes/Presentation/PostProcessing/Vignette.h"
-#include "Passes/Presentation/PostProcessing/ChromaticAberration.h"
 #include "View/ViewportDisplayCVars.h"
 #include "RayReconstruction/RayReconstructionSettings.h"
 #include "Debug/RendererCVars.h"
@@ -16,14 +13,10 @@
 template <typename TState, typename TVisitor> static void VisitControlledSettings(TState& state, TVisitor&& visit) noexcept
 {
 	visit(CVarVSync, state.bVSync);
-	visit(CVarVignette, state.bVignette);
-	visit(CVarChromaticAberration, state.bChromaticAberration);
-	visit(CVarBackBufferFormat, state.BackBufferFormat);
 	visit(CVarPreferHighPerformanceAdapter, state.bPreferHighPerformanceAdapter);
 	visit(CVarToneMapper, state.ToneMapper);
 	visit(CVarExposureMode, state.ExposureMode);
 	visit(CVarExposureMeteringMethod, state.ExposureMeteringMethod);
-	visit(CVarOutputColorEncoding, state.OutputColorEncoding);
 	visit(CVarManualExposure, state.ManualExposure);
 	visit(CVarExposureCompensation, state.ExposureCompensation);
 	visit(CVarExposureTargetLuminance, state.ExposureTargetLuminance);

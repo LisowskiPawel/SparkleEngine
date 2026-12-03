@@ -5,9 +5,8 @@
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <array>
-#include <cctype>
+#include <charconv>
 #include <format>
-#include <limits>
 
 namespace LevelParsing
 {
@@ -26,28 +25,18 @@ namespace LevelParsing
 
 	static ParsedLightFieldKey ParseIndexedField(std::string_view key, const LightFieldPrefix& prefix)
 	{
-		std::size_t cursor = prefix.Text.size();
-		if (cursor >= key.size() || !std::isdigit(static_cast<unsigned char>(key[cursor])))
-		{
-			throw Diagnostics::Error(std::format("Lighting field '{}' has no light index.", key));
-		}
-
+		const auto suffix = key.substr(prefix.Text.size());
+		const auto* end = suffix.data() + suffix.size();
 		std::size_t index = 0;
-		while (cursor < key.size() && std::isdigit(static_cast<unsigned char>(key[cursor])))
+		const auto parsed = std::from_chars(suffix.data(), end, index);
+		const auto digits = static_cast<std::size_t>(parsed.ptr - suffix.data());
+		const bool bLeadingZero = digits > 1 && suffix.front() == '0';
+		const bool bMissingIndexOrProperty = parsed.ec != std::errc{} || parsed.ptr == end;
+		if (bMissingIndexOrProperty || bLeadingZero)
 		{
-			const std::size_t digit = static_cast<std::size_t>(key[cursor] - '0');
-			if (index > ((std::numeric_limits<std::size_t>::max)() - digit) / 10u)
-			{
-				throw Diagnostics::Error(std::format("Lighting field '{}' has an overflowing light index.", key));
-			}
-			index = index * 10u + digit;
-			++cursor;
+			throw Diagnostics::Error(std::format("Lighting field '{}' requires a canonical index and a property name.", key));
 		}
-		if (cursor >= key.size())
-		{
-			throw Diagnostics::Error(std::format("Lighting field '{}' has no property name.", key));
-		}
-		return ParsedLightFieldKey{.Kind = prefix.Kind, .Index = index, .Field = key.substr(cursor)};
+		return {.Kind = prefix.Kind, .Index = index, .Field = suffix.substr(digits)};
 	}
 
 	ParsedLightFieldKey ParseLightFieldKey(std::string_view key)

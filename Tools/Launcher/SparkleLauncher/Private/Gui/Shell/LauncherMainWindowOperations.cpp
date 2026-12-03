@@ -21,32 +21,27 @@ namespace SparkleLauncher
 {
 	void LauncherMainWindow::RunSelectedOperation()
 	{
-		if (m_selectedOperationId.isEmpty())
-		{
-			m_activityPanel->ShowMessage("Choose a workflow before running.");
-			return;
-		}
-
-		if (m_selectedOperationId == LauncherScenesOperationId())
+		const QString operationId = SelectedOperationId();
+		if (operationId == LauncherScenesOperationId())
 		{
 			m_sceneCatalog->SyncAllLevels();
 			return;
 		}
 
-		if (OperationNeedsContent(m_selectedOperationId) && m_contentModel.ContentId().isEmpty())
+		if (OperationNeedsContent(operationId) && m_contentModel.ContentId().isEmpty())
 		{
 			const QString message = "Workspace content is unavailable. Confirm this is a complete Sparkle workspace.";
 			m_activityPanel->ShowMessage(message);
 			return;
 		}
-		if (m_selectedOperationId == "levels.sync")
+		if (operationId == "levels.sync")
 		{
 			m_sceneCatalog->SyncAllLevels();
 			return;
 		}
 
-		auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, m_selectedOperationId);
-		if (m_selectedOperationId == "workspace.clean")
+		auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, operationId);
+		if (operationId == "workspace.clean")
 		{
 			const auto cleanScope = m_settings.CleanScope();
 			auto scopes = ParseCleanScopeSelection(cleanScope);
@@ -63,33 +58,30 @@ namespace SparkleLauncher
 			return;
 		}
 
-		const QString title = DisplayNameForOperation(m_selectedOperationId);
+		const QString title = DisplayNameForOperation(operationId);
 		StartOperation(std::move(request), title);
 	}
 
 	void LauncherMainWindow::CleanSelectedOperation()
 	{
-		if (m_selectedOperationId.isEmpty())
-		{
-			return;
-		}
-		if (m_selectedOperationId == LauncherScenesOperationId())
+		const QString operationId = SelectedOperationId();
+		if (operationId == LauncherScenesOperationId())
 		{
 			m_sceneCatalog->CleanAllLevels();
 			return;
 		}
 
-		if (!SupportsActionSpecificClean(m_selectedOperationId.toStdString()))
+		if (!SupportsActionSpecificClean(operationId.toStdString()))
 		{
 			return;
 		}
 
-		LauncherOperationRequest request = BuildActionCleanOperationRequest(m_workspaceRoot, m_contentModel, m_settings, m_selectedOperationId);
+		LauncherOperationRequest request = BuildActionCleanOperationRequest(m_workspaceRoot, m_contentModel, m_settings, operationId);
 
 		if (std::get<MaintenanceOperationRequest>(request.Inputs).RequestedCleanTargets.empty())
 		{
-			const QString message = OperationNeedsContent(m_selectedOperationId) && m_contentModel.ContentId().isEmpty() ? "Workspace content is unavailable for this workflow's generated outputs."
-			                                                                                                             : "No generated outputs were resolved for this workflow.";
+			const QString message = OperationNeedsContent(operationId) && m_contentModel.ContentId().isEmpty() ? "Workspace content is unavailable for this workflow's generated outputs."
+			                                                                                                   : "No generated outputs were resolved for this workflow.";
 
 			m_activityPanel->ShowMessage(message);
 			return;
@@ -100,7 +92,7 @@ namespace SparkleLauncher
 			return;
 		}
 
-		StartOperation(std::move(request), "Clean " + DisplayNameForOperation(m_selectedOperationId));
+		StartOperation(std::move(request), "Clean " + DisplayNameForOperation(operationId));
 	}
 
 	QString LauncherMainWindow::DisplayNameForOperation(const QString& operationId) const

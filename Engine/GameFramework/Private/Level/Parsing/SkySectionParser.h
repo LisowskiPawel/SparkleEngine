@@ -7,6 +7,8 @@
 
 namespace LevelParsing
 {
-	void ParseSkySectionField(const ParsedLevelLine& parsedLine, LevelDesc& levelDesc);
+	void ParseSkySectionField(std::string_view key, std::string_view value, LevelDesc& levelDesc);
+	bool CanUseSkyTexture(std::string_view texture);
+	void ValidateSkyTexture(const std::optional<SceneSkyDesc>& sky);
 	void WriteSkySection(std::ostream& output, const LevelDesc& levelDesc);
 }

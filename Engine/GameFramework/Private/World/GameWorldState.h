@@ -98,7 +98,7 @@ namespace ECS
 		std::span<const EntityId> PrepareDirtyTransforms();
 		void CommitDirtyTransforms(std::span<const EntityId> entities);
 		void PublishPendingChanges();
-		void PublishReadView(std::span<const EntityId> changes, bool bFullBaseline);
+		void PublishReadView(std::span<const EntityId> changes);
 		WorldCameraReadData BuildCameraReadData(EntityId entity) const;
 		WorldLightReadData BuildLightReadData(EntityId entity) const;
 		WorldMeshReadData BuildMeshReadData(EntityId entity) const;
@@ -113,6 +113,9 @@ namespace ECS
 		std::vector<EntityId> m_dirtyTransforms;
 		std::vector<EntityId> m_pendingChanges;
 		std::atomic<std::shared_ptr<const WorldReadView::Storage>> m_publishedReadView;
+		bool m_bRebuildCameraRows = false;
+		bool m_bRebuildLightRows = false;
+		bool m_bRebuildMeshRows = false;
 		bool m_bForceFullPublication = true;
 		bool m_bEvaluateAllTransforms = false;
 		EntityId m_activeCamera;

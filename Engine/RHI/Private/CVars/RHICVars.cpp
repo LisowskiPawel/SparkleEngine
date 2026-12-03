@@ -9,11 +9,6 @@ ConsoleVariable<bool> CVarPreferHighPerformanceAdapter("r.PreferHighPerformanceA
 
 ConsoleVariable<bool> CVarRayTracingPreferPtlas("r.RayTracing.PreferPtlas", false, "Prefer PTLAS when a backend provider is available.");
 
-ConsoleVariable<PixelFormat> CVarBackBufferFormat(
-    "r.BackBufferFormat",
-    RhiPresentationDefaults::DefaultBackBufferFormat,
-    "Preferred swap chain color format. Device lifetime setting; recreate the renderer to apply.");
-
 ConsoleVariable<std::uint32_t> CVarBackBufferCount(
     "r.BackBufferCount",
     RhiPresentationDefaults::DefaultBackBufferCount,

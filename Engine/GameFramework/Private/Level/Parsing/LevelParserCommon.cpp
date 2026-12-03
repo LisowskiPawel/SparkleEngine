@@ -5,18 +5,15 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 
-#include <array>
 #include <charconv>
 #include <cmath>
 #include <format>
-#include <sstream>
 
 namespace LevelParsing
 {
 	static bool TryParseFloatValue(std::string_view value, float& outValue)
 	{
-		const std::string trimmed = Strings::TrimCopy(value);
-		std::string_view number(trimmed);
+		std::string_view number = Strings::TrimAsciiWhitespace(value);
 		if (number.starts_with('+'))
 		{
 			number.remove_prefix(1);
@@ -31,31 +28,19 @@ namespace LevelParsing
 
 	static bool TryParseFloat3Value(std::string_view value, DirectX::XMFLOAT3& outValue)
 	{
-		constexpr std::size_t componentCount = 3;
-		std::stringstream stream{std::string(value)};
-		std::string segment;
-		std::array<float, componentCount> values{};
-		for (float& component : values)
-		{
-			const bool bReadComponent = static_cast<bool>(std::getline(stream, segment, ','));
-			const bool bParsedComponent = bReadComponent && TryParseFloatValue(segment, component);
-			if (!bParsedComponent)
-			{
-				return false;
-			}
-		}
-		if (!stream.eof())
+		const auto first = value.find(',');
+		const auto second = first == std::string_view::npos ? std::string_view::npos : value.find(',', first + 1);
+		if (second == std::string_view::npos)
 		{
 			return false;
 		}
-
-		outValue = {values.front(), values[1], values.back()};
-		return true;
+		const bool bParsedXY = TryParseFloatValue(value.substr(0, first), outValue.x) && TryParseFloatValue(value.substr(first + 1, second - first - 1), outValue.y);
+		return bParsedXY && TryParseFloatValue(value.substr(second + 1), outValue.z);
 	}
 
 	LevelFileSection ParseSection(std::string_view line)
 	{
-		const std::string sectionName = Strings::TrimCopy(line.substr(1, line.size() - 2));
+		const auto sectionName = Strings::TrimAsciiWhitespace(line.substr(1, line.size() - 2));
 		if (sectionName == "Level")
 		{
 			return LevelFileSection::Level;
@@ -77,17 +62,6 @@ namespace LevelParsing
 			return LevelFileSection::Objects;
 		}
 		throw Diagnostics::Error(std::format("Unsupported level section '{}'.", sectionName));
-	}
-
-	ParsedLevelLine ParseField(std::string_view line)
-	{
-		std::string_view key;
-		std::string_view value;
-		if (!Strings::TrySplitKeyValue(line, '=', key, value))
-		{
-			throw Diagnostics::Error("Malformed level field.");
-		}
-		return ParsedLevelLine{.key = std::string(key), .value = std::string(value)};
 	}
 
 	float ParseFloat(std::string_view value, std::string_view fieldName)

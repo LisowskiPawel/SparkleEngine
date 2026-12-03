@@ -47,8 +47,9 @@ namespace ECS
 			m_pendingChanges.push_back(entity);
 			return;
 		}
-		m_pendingChanges.clear();
-		m_bForceFullPublication = true;
+		m_bRebuildCameraRows |= m_registry.Get<Camera>(entity) != nullptr;
+		m_bRebuildLightRows |= m_registry.Get<Light>(entity) != nullptr;
+		m_bRebuildMeshRows |= m_registry.Get<MeshInstance>(entity) != nullptr;
 	}
 
 	void GameWorldState::WriteSkyEnvironment(SkyEnvironment environment) noexcept
@@ -125,8 +126,11 @@ namespace ECS
 		std::sort(m_pendingChanges.begin(), m_pendingChanges.end());
 		const auto uniqueEnd = std::unique(m_pendingChanges.begin(), m_pendingChanges.end());
 		m_pendingChanges.erase(uniqueEnd, m_pendingChanges.end());
-		PublishReadView(m_pendingChanges, m_bForceFullPublication);
+		PublishReadView(m_pendingChanges);
 		m_pendingChanges.clear();
+		m_bRebuildCameraRows = false;
+		m_bRebuildLightRows = false;
+		m_bRebuildMeshRows = false;
 		m_bForceFullPublication = false;
 	}
 

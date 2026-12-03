@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../Descriptors/RhiDescriptorHandles.h"
-#include "../Formats/PixelFormat.h"
 #include "../Resources/RhiResourceDesc.h"
 #include "../Resources/RhiResourceHandles.h"
 #include "../RHIAPI.h"
@@ -23,7 +22,6 @@ public:
 	virtual void BeginPresentRenderPass(RhiClearColorView clearColor) noexcept = 0;
 	virtual void BeginPresentOverlayPass() noexcept = 0;
 	virtual void EndPresentRenderPass() noexcept = 0;
-	virtual PixelFormat GetPresentColorFormat() const noexcept = 0;
 
 protected:
 	RhiPresentationService() noexcept = default;

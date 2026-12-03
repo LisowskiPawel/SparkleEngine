@@ -7,8 +7,10 @@
 
 #include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <istream>
 #include <ostream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -44,48 +46,87 @@ namespace EditorViewportSettingsSerialization
 		visit("ExposureAdaptationSpeedDown", state.Exposure.AdaptationSpeedDown);
 	}
 
-	template <typename TValue> static void ParseValue(std::string_view text, TValue& value) noexcept
+	static void ParseValue(std::string_view text, float& value) noexcept
 	{
-		using Number = std::conditional_t<std::is_enum_v<TValue> || std::is_same_v<TValue, bool>, int, TValue>;
-		const std::string_view trimmed = Strings::TrimAsciiWhitespace(text);
-		if (trimmed.empty())
+		float parsed{};
+		const char* end = text.data() + text.size();
+		const auto result = std::from_chars(text.data(), end, parsed);
+		const bool bComplete = result.ec == std::errc{} && result.ptr == end;
+		if (bComplete && std::isfinite(parsed))
 		{
-			return;
+			value = parsed;
 		}
-		const char* begin = trimmed.data();
-		const char* end = begin + trimmed.size();
-		Number parsed{};
-		const auto result = std::from_chars(begin, end, parsed);
-		if (result.ec != std::errc{} || result.ptr != end || !std::isfinite(parsed))
+	}
+
+	static std::optional<int> ReadSettingInteger(std::string_view text) noexcept
+	{
+		int parsed{};
+		const char* end = text.data() + text.size();
+		const auto result = std::from_chars(text.data(), end, parsed);
+		if (result.ec != std::errc{} || result.ptr != end)
 		{
-			return;
+			return std::nullopt;
 		}
-		if constexpr (std::is_same_v<TValue, bool>)
+		return parsed;
+	}
+
+	static void ParseValue(std::string_view text, bool& bValue) noexcept
+	{
+		const auto parsed = ReadSettingInteger(text);
+		if (parsed == 0 || parsed == 1)
 		{
-			if (parsed != 0 && parsed != 1)
-			{
-				return;
-			}
+			bValue = *parsed == 1;
 		}
-		else if constexpr (std::is_enum_v<TValue>)
+	}
+
+	static std::optional<std::uint8_t> ReadSettingEnum(std::string_view text) noexcept
+	{
+		const auto parsed = ReadSettingInteger(text);
+		if (!parsed || !std::in_range<std::uint8_t>(*parsed))
 		{
-			if (!std::in_range<std::underlying_type_t<TValue>>(parsed))
-			{
-				return;
-			}
+			return std::nullopt;
 		}
-		value = static_cast<TValue>(parsed);
+		return static_cast<std::uint8_t>(*parsed);
+	}
+
+	static void ParseValue(std::string_view text, CameraProjectionKind& value) noexcept
+	{
+		if (const auto parsed = ReadSettingEnum(text))
+		{
+			value = static_cast<CameraProjectionKind>(*parsed);
+		}
+	}
+
+	static void ParseValue(std::string_view text, EngineExposureMode& value) noexcept
+	{
+		if (const auto parsed = ReadSettingEnum(text))
+		{
+			value = static_cast<EngineExposureMode>(*parsed);
+		}
+	}
+
+	static void ParseValue(std::string_view text, EngineExposureMeteringMethod& value) noexcept
+	{
+		if (const auto parsed = ReadSettingEnum(text))
+		{
+			value = static_cast<EngineExposureMeteringMethod>(*parsed);
+		}
 	}
 
 	static void ApplySetting(std::string_view key, std::string_view value, EditorViewportSettingsState& state) noexcept
 	{
+		const auto trimmed = Strings::TrimAsciiWhitespace(value);
+		if (trimmed.empty())
+		{
+			return;
+		}
 		VisitSettings(
 		    state,
-		    [key, value](std::string_view fieldKey, auto& field)
+		    [key, trimmed](std::string_view fieldKey, auto& field)
 		    {
 			    if (key == fieldKey)
 			    {
-				    ParseValue(value, field);
+				    ParseValue(trimmed, field);
 			    }
 		    });
 	}

@@ -4,7 +4,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Level/LevelAsset.h"
-#include "Level/Parsing/LevelParser.h"
+#include "Level/LevelDocumentReader.h"
 
 #include <format>
 
@@ -47,14 +47,14 @@ void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
 {
 	try
 	{
-		auto loadedLevel = LevelParser::LoadFromFile(path);
-		const std::string loadedLevelName(loadedLevel->GetName());
+		auto description = LevelParsing::ReadLevelDescription(path);
+		const auto& loadedLevelName = description.name;
 		const std::string fileLevelName = path.stem().string();
 		if (loadedLevelName != fileLevelName)
 		{
 			throw Diagnostics::Error(std::format("Level filename identity '{}' does not match authored level name '{}'.", fileLevelName, loadedLevelName));
 		}
-		Register(std::move(loadedLevel));
+		Register(std::make_unique<LevelAsset>(std::move(description), path));
 	}
 	catch (const Diagnostics::Error& error)
 	{

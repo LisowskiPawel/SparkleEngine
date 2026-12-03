@@ -1,68 +1,39 @@
-#include <QtWidgets/QPushButton>
-#include <QtWidgets/QStackedWidget>
-#include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
-#include "Gui/Pages/Workspace/LauncherWorkspaceSetup.h"
-#include "Gui/Widgets/LauncherOptionWidgets.h"
-#include "Gui/Operations/LauncherOperationConfirmation.h"
 #include "Gui/Shell/LauncherMainWindow.h"
 
-#include "Gui/Shell/LauncherActivityPanel.h"
-#include "Gui/Shell/LauncherWorkflowPanel.h"
-#include "Gui/Widgets/LauncherActionWidgets.h"
 #include "Gui/App/LauncherBackend.h"
-#include "Gui/Models/LauncherCleanUiModel.h"
-#include "Gui/Style/LauncherIconLibrary.h"
-#include "Gui/Widgets/LauncherLayoutWidgets.h"
-#include "Gui/Models/LauncherLevelUiModel.h"
-#include "Gui/Models/LauncherOperationRequestFactory.h"
-#include "Gui/Models/LauncherContentModel.h"
 #include "Gui/App/LauncherSettings.h"
+#include "Gui/Models/LauncherCleanUiModel.h"
+#include "Gui/Models/LauncherContentModel.h"
+#include "Gui/Models/LauncherOperationRequestFactory.h"
 #include "Gui/Models/LauncherWorkflowCatalog.h"
+#include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
+#include "Gui/Pages/Workspace/LauncherWorkspaceSetup.h"
+#include "Gui/Shell/LauncherActivityPanel.h"
 #include "Gui/Style/LauncherUiDesign.h"
 #include "Gui/Style/LauncherVisualStyle.h"
+#include "Gui/Widgets/LauncherActionWidgets.h"
 
 #include "SparkleLauncher/BuildWorkspaceOperations.h"
 #include "SparkleLauncher/CookOperations.h"
 #include "SparkleLauncher/MaintenanceOperations.h"
 
-#include "Core/Public/Diagnostics/Error.h"
-
-#include <QtCore/QCoreApplication>
-#include <QtCore/QPointer>
-#include <QtCore/QProcess>
-#include <QtCore/QRegularExpression>
-#include <QtCore/QStringList>
-#include <QtCore/QTimer>
-#include <QtCore/Qt>
 #include <QtCore/QDateTime>
-#include <QtGui/QBrush>
-#include <QtGui/QClipboard>
+#include <QtCore/QPointer>
+#include <QtCore/QTimer>
 #include <QtGui/QColor>
-#include <QtGui/QDesktopServices>
-#include <QtGui/QFont>
 #include <QtGui/QGuiApplication>
-#include <QtGui/QImage>
-#include <QtGui/QKeyEvent>
-#include <QtGui/QKeySequence>
-#include <QtGui/QMouseEvent>
-#include <QtGui/QPixmap>
-#include <QtGui/QResizeEvent>
-#include <QtGui/QTextCursor>
-#include <QtGui/QTextDocument>
-#include <QtWidgets/QHBoxLayout>
-#include <QtWidgets/QGridLayout>
-#include <QtWidgets/QMessageBox>
+#include <QtWidgets/QAbstractButton>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QButtonGroup>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QScrollBar>
-#include <QtWidgets/QSizePolicy>
+#include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QStyle>
-#include <QtWidgets/QWidget>
-#include <QtCore/QUrl>
+#include <QtWidgets/QVBoxLayout>
 
-#include <algorithm>
-#include <cmath>
-#include <system_error>
 #include <utility>
+#include <vector>
 
 namespace SparkleLauncher
 {
@@ -125,22 +96,17 @@ namespace SparkleLauncher
 		rootLayout->setContentsMargins(0, 0, 0, 0);
 		rootLayout->setSpacing(0);
 
-		// The workflow panel invokes its page factory during construction.
 		InitializeWorkflowPresentation(*centralWidget);
-
-		m_workflowPanel = new LauncherWorkflowPanel(m_icons, [this](QWidget* widget) { RegisterFocusable(widget); }, [this](QWidget* parent) { return CreateOptionsPanel(parent); }, centralWidget);
-
-		connect(m_workflowPanel, &LauncherWorkflowPanel::OperationSelected, this, &LauncherMainWindow::SetSelectedOperation);
-		rootLayout->addWidget(m_workflowPanel, 1);
+		rootLayout->addWidget(CreateWorkflowSurface(centralWidget), 1);
 
 		rootLayout->addWidget(m_activityPanel, 0);
 		rootLayout->addWidget(CreateFooterContextPanel(centralWidget), 0);
 		RefreshContextSelectors();
 		setCentralWidget(centralWidget);
-		SetSelectedOperation(LauncherScenesOperationId());
+		ShowSelectedWorkflow();
 
 		ConfigureTabOrder();
-		ApplyVisualStyle();
+		ApplyLauncherVisualStyle(*this);
 		ApplyNativeDarkTitleBar(*this);
 
 		connect(&m_contentModel, &LauncherContentModel::ContentChanged, this, [this]() { ScheduleUiRefresh(false); });
@@ -247,25 +213,9 @@ namespace SparkleLauncher
 		}
 	}
 
-	void LauncherMainWindow::SetControlsEnabled(bool bEnabled)
-	{
-		if (m_cleanButton != nullptr)
-		{
-			m_cleanButton->setEnabled(bEnabled);
-		}
-		if (m_runButton != nullptr)
-		{
-			m_runButton->setEnabled(bEnabled);
-		}
-		if (m_optionsStack != nullptr)
-		{
-			m_optionsStack->setVisible(bEnabled);
-		}
-	}
-
 	void LauncherMainWindow::RebuildOptionsPages()
 	{
-		if (m_optionsStack == nullptr || m_bIsRebuildingOptions)
+		if (m_optionsStack == nullptr)
 		{
 			return;
 		}
@@ -284,10 +234,7 @@ namespace SparkleLauncher
 			}
 		}
 
-		m_bIsRebuildingOptions = true;
-		const QString scenesOperationId = LauncherScenesOperationId();
-		QWidget* scenesPage = m_optionsPageByOperation.contains(scenesOperationId) ? m_optionsStack->widget(m_optionsPageByOperation.value(scenesOperationId)) : nullptr;
-
+		QWidget* scenesPage = FindOptionsPage(LauncherScenesOperationId());
 		while (m_optionsStack->count() > 0)
 		{
 			QWidget* page = m_optionsStack->widget(0);
@@ -297,38 +244,42 @@ namespace SparkleLauncher
 				page->deleteLater();
 			}
 		}
-		m_optionsPageByOperation.clear();
 		if (scenesPage != nullptr)
 		{
-			m_optionsPageByOperation.insert(scenesOperationId, m_optionsStack->addWidget(scenesPage));
+			m_optionsStack->addWidget(scenesPage);
 		}
 		m_sceneCatalog->Refresh();
-
-		EnsureOptionsPage(m_selectedOperationId);
-		if (m_optionsPageByOperation.contains(m_selectedOperationId))
+		ShowOptionsPage(SelectedOperationId());
+		if (auto* scrollArea = qobject_cast<QScrollArea*>(m_optionsStack->currentWidget()))
 		{
-			m_optionsStack->setCurrentIndex(m_optionsPageByOperation.value(m_selectedOperationId));
-			if (QScrollArea* rebuiltScrollArea = qobject_cast<QScrollArea*>(m_optionsStack->currentWidget()))
-			{
-				RestoreScrollBarPosition(rebuiltScrollArea->verticalScrollBar(), preservedVerticalScroll, this);
-				RestoreScrollBarPosition(rebuiltScrollArea->horizontalScrollBar(), preservedHorizontalScroll, this);
-			}
+			RestoreScrollBarPosition(scrollArea->verticalScrollBar(), preservedVerticalScroll, this);
+			RestoreScrollBarPosition(scrollArea->horizontalScrollBar(), preservedHorizontalScroll, this);
 		}
-
 		ConfigureTabOrder();
-		m_bIsRebuildingOptions = false;
 	}
 
-	void LauncherMainWindow::EnsureOptionsPage(const QString& operationId)
+	QWidget* LauncherMainWindow::FindOptionsPage(const QString& operationId) const
 	{
-		if (m_optionsStack == nullptr || operationId.isEmpty() || m_optionsPageByOperation.contains(operationId))
+		for (int index = 0; index < m_optionsStack->count(); ++index)
 		{
-			return;
+			auto* page = m_optionsStack->widget(index);
+			if (page->property("OperationId").toString() == operationId)
+			{
+				return page;
+			}
 		}
+		return nullptr;
+	}
 
-		const int pageIndex = m_optionsStack->addWidget(CreateOptionsPage(operationId, m_optionsStack));
-		m_optionsPageByOperation.insert(operationId, pageIndex);
-		m_optionsStack->setCurrentIndex(pageIndex);
+	void LauncherMainWindow::ShowOptionsPage(const QString& operationId)
+	{
+		auto* page = FindOptionsPage(operationId);
+		if (page == nullptr)
+		{
+			page = CreateOptionsPage(operationId, m_optionsStack);
+			m_optionsStack->addWidget(page);
+		}
+		m_optionsStack->setCurrentWidget(page);
 	}
 
 	void LauncherMainWindow::RegisterFocusable(QWidget* widget)
@@ -369,19 +320,12 @@ namespace SparkleLauncher
 			return;
 		}
 
-		if (m_selectedOperationId.isEmpty())
-		{
-			const QString reason = "Select a workflow before running.";
-			ApplyActionAvailability(*m_runButton, false, reason);
-			ApplyActionAvailability(*m_cleanButton, false, "Select a workflow before cleaning generated outputs.");
-			return;
-		}
-
+		const QString operationId = SelectedOperationId();
 		m_runButton->setVisible(true);
-		const bool bIsLevelCatalog = m_selectedOperationId == LauncherScenesOperationId();
-		m_cleanButton->setVisible(bIsLevelCatalog || SupportsActionSpecificClean(m_selectedOperationId.toStdString()));
+		const bool bIsLevelCatalog = operationId == LauncherScenesOperationId();
+		m_cleanButton->setVisible(bIsLevelCatalog || SupportsActionSpecificClean(operationId.toStdString()));
 
-		if (OperationNeedsContent(m_selectedOperationId) && m_contentModel.ContentId().isEmpty())
+		if (OperationNeedsContent(operationId) && m_contentModel.ContentId().isEmpty())
 		{
 			const QString reason = "Workspace content is unavailable. Confirm this is a complete Sparkle workspace, then regenerate build files if needed.";
 			ApplyActionAvailability(*m_runButton, false, reason);
@@ -390,13 +334,13 @@ namespace SparkleLauncher
 		}
 
 		std::vector<MaintenanceCleanPathSpec> cleanTargets;
-		if (SupportsActionSpecificClean(m_selectedOperationId.toStdString()))
+		if (SupportsActionSpecificClean(operationId.toStdString()))
 		{
-			const auto cleanRequest = BuildActionCleanTargetRequest(m_workspaceRoot, m_contentModel, m_settings, m_selectedOperationId);
+			const auto cleanRequest = BuildActionCleanTargetRequest(m_workspaceRoot, m_contentModel, m_settings, operationId);
 			cleanTargets = BuildActionCleanPaths(cleanRequest);
 		}
 
-		const bool bCleanWorkspaceSelected = m_selectedOperationId == "workspace.clean";
+		const bool bCleanWorkspaceSelected = operationId == "workspace.clean";
 		const QString cleanScopeError = bCleanWorkspaceSelected ? CleanScopeSelectionError(m_settings.CleanScope()) : QString();
 		if (!cleanScopeError.isEmpty())
 		{
@@ -414,23 +358,23 @@ namespace SparkleLauncher
 		ApplyActionAvailability(
 		    *m_cleanButton,
 		    bCanClean,
-		    bCanClean ? "Clean only the generated outputs tied to " + DisplayNameForOperation(m_selectedOperationId) + "." : "Clean is not available for this workflow.");
+		    bCanClean ? "Clean only the generated outputs tied to " + DisplayNameForOperation(operationId) + "." : "Clean is not available for this workflow.");
 
-		UpdateWorkflowRunAvailability();
+		UpdateWorkflowRunAvailability(operationId);
 	}
 
-	void LauncherMainWindow::UpdateWorkflowRunAvailability()
+	void LauncherMainWindow::UpdateWorkflowRunAvailability(const QString& operationId)
 	{
-		if (m_selectedOperationId == "workspace.sync-code" && m_workspaceSetup->HasPendingDependencySync())
+		if (operationId == "workspace.sync-code" && m_workspaceSetup->HasPendingDependencySync())
 		{
 			ApplyActionAvailability(*m_runButton, false, "Wait for dependency sync to finish.");
 			return;
 		}
 
-		if (FindBuildWorkspaceOperationDefinition(m_selectedOperationId.toStdString()) != nullptr)
+		if (FindBuildWorkspaceOperationDefinition(operationId.toStdString()) != nullptr)
 		{
 			const BuildWorkspaceOperationRequest request = BuildWorkspacePlanRequest(m_workspaceRoot, m_contentModel, m_settings);
-			const BuildWorkspaceOperationPlan plan = PlanLauncherOperation(m_selectedOperationId.toStdString(), request);
+			const BuildWorkspaceOperationPlan plan = PlanLauncherOperation(operationId.toStdString(), request);
 			const QString reason = plan.Operation.Failure ? QString::fromStdString(plan.Operation.Failure->Summary + " " + plan.Operation.Failure->ExpectedAction)
 			    : plan.bCanRun                            ? QString{}
 			                                              : FirstBlockingReadinessMessage(plan.ReadinessMessages);
@@ -438,11 +382,11 @@ namespace SparkleLauncher
 			return;
 		}
 
-		if (FindCookOperationDefinition(m_selectedOperationId.toStdString()) != nullptr)
+		if (FindCookOperationDefinition(operationId.toStdString()) != nullptr)
 		{
-			const LauncherOperationRequest operationRequest = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, m_selectedOperationId);
+			const LauncherOperationRequest operationRequest = BuildLauncherOperationRequest(m_workspaceRoot, m_contentModel, m_settings, operationId);
 			const auto& cookRequest = std::get<CookOperationRequest>(operationRequest.Inputs);
-			const CookOperationPlan plan = PlanLauncherOperation(m_selectedOperationId.toStdString(), cookRequest);
+			const CookOperationPlan plan = PlanLauncherOperation(operationId.toStdString(), cookRequest);
 
 			const QString reason = plan.bCanRun
 			    ? QString{}
@@ -455,14 +399,14 @@ namespace SparkleLauncher
 		ApplyActionAvailability(*m_runButton, true, {});
 	}
 
-	void LauncherMainWindow::SetSelectedOperation(const QString& operationId)
+	QString LauncherMainWindow::SelectedOperationId() const
 	{
-		m_selectedOperationId = operationId;
-		SetControlsEnabled(true);
-		if (m_actionMetaPanel != nullptr)
-		{
-			m_actionMetaPanel->setVisible(true);
-		}
+		return m_workflowButtons->checkedButton()->property("OperationId").toString();
+	}
+
+	void LauncherMainWindow::ShowSelectedWorkflow()
+	{
+		const auto operationId = SelectedOperationId();
 		if (m_runButton != nullptr)
 		{
 			const bool bDestructive = operationId == "workspace.clean";
@@ -506,25 +450,8 @@ namespace SparkleLauncher
 			m_cleanButton->style()->unpolish(m_cleanButton);
 			m_cleanButton->style()->polish(m_cleanButton);
 		}
-		if (m_optionsStack != nullptr)
-		{
-			EnsureOptionsPage(operationId);
-			if (m_optionsPageByOperation.contains(operationId))
-			{
-				m_optionsStack->setCurrentIndex(m_optionsPageByOperation.value(operationId));
-			}
-		}
-
-		if (m_workflowPanel != nullptr)
-		{
-			m_workflowPanel->SetSelectedOperation(operationId);
-		}
+		ShowOptionsPage(operationId);
 
 		UpdateRunAvailability();
-	}
-
-	void LauncherMainWindow::ApplyVisualStyle()
-	{
-		ApplyLauncherVisualStyle(*this);
 	}
 }

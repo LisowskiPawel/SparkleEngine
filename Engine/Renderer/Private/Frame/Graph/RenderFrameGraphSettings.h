@@ -2,7 +2,6 @@
 
 #include "Renderer/Public/Settings/EngineRenderingDisplayTypes.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
-#include "RHI/Public/Formats/PixelFormat.h"
 
 #include <cstdint>
 
@@ -16,7 +15,6 @@ struct RenderFrameGraphSettings final
 {
 	RenderViewportExtent RenderExtent;
 	RenderViewportExtent OutputExtent;
-	PixelFormat OutputFormat = PixelFormat::Unknown;
 	EngineExposureMeteringMethod ExposureMeteringMethod = EngineExposureMeteringMethod::Histogram;
 	FramePresentationTarget PresentationTarget = FramePresentationTarget::ViewportProduct;
 	RenderOutputFlags RequestedOutputs = RenderOutputFlags::None;

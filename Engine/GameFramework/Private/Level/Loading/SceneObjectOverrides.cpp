@@ -10,11 +10,16 @@
 
 namespace Assets
 {
-	void ValidateSceneCamera(const LevelDesc& description, const LoadedSceneManifest& manifest)
+	void ValidateSceneCamera(std::optional<std::uint32_t> sceneCamera, const LoadedSceneManifest& manifest)
 	{
-		if (description.sceneCamera && *description.sceneCamera != kUseLevelCamera && *description.sceneCamera >= manifest.cameras.size())
+		if (!sceneCamera || *sceneCamera == kUseLevelCamera)
 		{
-			throw Diagnostics::Error("Saved scene camera record is unavailable.");
+			return;
+		}
+		const auto index = *sceneCamera;
+		if (index >= manifest.cameras.size() || manifest.cameras[index].projectionKind != CookedSceneCameraProjectionKind::Perspective)
+		{
+			throw Diagnostics::Error("Saved perspective camera is unavailable in the cooked scene.");
 		}
 	}
 
@@ -30,44 +35,52 @@ namespace Assets
 			throw Diagnostics::Error("Saved scene object record is outside the cooked scene.");
 		}
 		const auto& instance = manifest.instances[object.SourceRecord];
-		if (object.SourceInstance == 0 || object.SourceInstance != instance.sourceInstanceId || object.SourceNode != instance.sourceNodeIndex)
+		const auto& mesh = manifest.meshAssetReferences[instance.meshAssetIndex];
+		const bool bSourceMatches = object.SourceInstance == instance.sourceInstanceId && object.SourceNode == instance.sourceNodeIndex;
+		if (!bSourceMatches || object.MeshAssetId != mesh.meshAssetId)
 		{
-			throw Diagnostics::Error("Saved scene object does not match its cooked source instance and node.");
+			throw Diagnostics::Error("Saved scene object does not match its cooked source or mesh.");
 		}
 		return instance;
 	}
 
-	void ApplySceneObjectOverrides(const LevelDesc& description, const LoadedSceneManifest& manifest, std::span<ECS::SceneMeshInstanceData> meshes)
+	static MaterialHandle ResolveSavedMaterial(const LoadedSceneManifest& manifest, const CookedSceneInstanceRecord& instance, CookedAssetId material)
 	{
-		if (description.objects.empty())
+		if (material == BaseMaterial(manifest, instance))
+		{
+			return instance.materialAssetIndex == kInvalidCookedMaterialAssetIndex ? MaterialHandle::Invalid() : MaterialHandle(instance.materialAssetIndex);
+		}
+		const auto mapping = std::ranges::find_if(
+		    manifest.materialVariantMappings,
+		    [&](const CookedSceneMaterialVariantMappingRecord& candidate)
+		    { return candidate.meshAssetIndex == instance.meshAssetIndex && manifest.materialAssetReferences[candidate.materialAssetIndex] == material; });
+		if (mapping == manifest.materialVariantMappings.end())
+		{
+			throw Diagnostics::Error("Saved material is unavailable for its cooked scene object.");
+		}
+		return MaterialHandle(mapping->materialAssetIndex);
+	}
+
+	void ApplySceneObjectOverrides(std::span<const LevelObjectOverride> objects, const LoadedSceneManifest& manifest, std::span<ECS::SceneMeshInstanceData> meshes)
+	{
+		if (objects.empty())
 		{
 			return;
 		}
-		for (const auto& object : description.objects)
+		for (const auto& object : objects)
 		{
 			ResolveSourceObject(manifest, object);
 		}
 		for (auto& mesh : meshes)
 		{
 			const auto record = mesh.Source.SourceRecord;
-			const auto found = std::ranges::lower_bound(description.objects, record, {}, &LevelObjectOverride::SourceRecord);
-			if (found == description.objects.end() || found->SourceRecord != record)
+			const auto found = std::ranges::lower_bound(objects, record, {}, &LevelObjectOverride::SourceRecord);
+			if (found == objects.end() || found->SourceRecord != record)
 			{
 				continue;
 			}
 			const auto& instance = manifest.instances[record];
-			if (found->Material != BaseMaterial(manifest, instance))
-			{
-				const auto mapping = std::ranges::find_if(
-				    manifest.materialVariantMappings,
-				    [&](const CookedSceneMaterialVariantMappingRecord& candidate)
-				    { return candidate.meshAssetIndex == instance.meshAssetIndex && manifest.materialAssetReferences[candidate.materialAssetIndex] == found->Material; });
-				if (mapping == manifest.materialVariantMappings.end())
-				{
-					throw Diagnostics::Error("Saved material is unavailable for its cooked scene object.");
-				}
-				mesh.Material = MaterialHandle(mapping->materialAssetIndex);
-			}
+			mesh.Material = ResolveSavedMaterial(manifest, instance, found->Material);
 			mesh.LocalTransform = found->LocalTransform;
 			mesh.bVisible = found->bVisible;
 		}
@@ -86,6 +99,7 @@ namespace Assets
 		    [&](const LevelObjectOverride& object)
 		    {
 			    const auto& instance = ResolveSourceObject(manifest, object);
+			    (void) ResolveSavedMaterial(manifest, instance, object.Material);
 			    const Transform baked(DirectX::XMLoadFloat4x4(&instance.worldTransform));
 			    const auto& local = object.LocalTransform;
 			    return object.bVisible && object.Material == BaseMaterial(manifest, instance) && SameVector(local.GetTranslation(), baked.GetTranslation())

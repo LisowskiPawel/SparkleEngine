@@ -152,7 +152,7 @@ void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry
 	ImGui::TableSetColumnIndex(1);
 	ImGui::Indent(16.0f);
 	const EditorIcons::EditorIcon icon = SceneObjectPresentation::BuildSelectionIcon(selection, entry.LightKind);
-	EditorWidgets::DrawEditorIcon(icon, typeLabel, !bIsSelected);
+	EditorWidgets::DrawEditorIcon(icon, !bIsSelected);
 	if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
 	{
 		m_scene.Select(selection);

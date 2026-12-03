@@ -2,6 +2,7 @@
 
 #include "WorldEditCommandQueue.h"
 
+#include "Level/Parsing/SkySectionParser.h"
 #include "World/GameWorldState.h"
 #include "World/Resources/MaterialVariantResourceStore.h"
 
@@ -78,9 +79,9 @@ bool WorldEditCommandQueue::IsTargetAvailable(const WorldEditPayload& payload, c
 		{
 			return variants.CanSelect(command.Value);
 		}
-		else
+		else if constexpr (std::is_same_v<T, SetSkyEnvironmentCommand>)
 		{
-			return true;
+			return !command.Value || LevelParsing::CanUseSkyTexture(command.Value->skyTexture.texturePath);
 		}
 	};
 

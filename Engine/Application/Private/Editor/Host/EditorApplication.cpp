@@ -238,6 +238,6 @@ void EditorApplication::ReloadShaders(Renderer& renderer)
 	}
 	catch (const Diagnostics::Error& error)
 	{
-		m_ui->AppendConsoleOutput({ConsoleCommandSeverity::Error, error.what()});
+		m_ui->AppendConsoleOutput({ConsoleCommandSeverity::Error, error.what()}, true);
 	}
 }

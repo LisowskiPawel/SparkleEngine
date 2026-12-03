@@ -26,18 +26,6 @@ namespace SparkleLauncher
 		setSizePolicy(policy);
 	}
 
-	void SceneHeroCardWidget::SetCopyPane(QWidget* copyPane)
-	{
-		m_copyPane = copyPane;
-		if (m_copyPane != nullptr)
-		{
-			m_copyPane->setParent(this);
-			m_copyPane->setMaximumWidth(QWIDGETSIZE_MAX);
-			m_copyPane->show();
-			LayoutCopyPane();
-		}
-	}
-
 	bool SceneHeroCardWidget::hasHeightForWidth() const
 	{
 		return true;
@@ -87,7 +75,7 @@ namespace SparkleLauncher
 	{
 		QFrame::resizeEvent(event);
 		SyncProportionalHeight();
-		LayoutCopyPane();
+		UpdateCopyLayout();
 	}
 
 	void SceneHeroCardWidget::SyncProportionalHeight()
@@ -108,9 +96,10 @@ namespace SparkleLauncher
 		updateGeometry();
 	}
 
-	void SceneHeroCardWidget::LayoutCopyPane()
+	void SceneHeroCardWidget::UpdateCopyLayout()
 	{
-		if (m_copyPane == nullptr || width() <= 0 || height() <= 0)
+		auto* heroLayout = layout();
+		if (heroLayout == nullptr || width() <= 0 || height() <= 0)
 		{
 			return;
 		}
@@ -129,12 +118,11 @@ namespace SparkleLauncher
 		const int topInset = static_cast<int>(std::round(LauncherUi::Hero::CopyTop * scale));
 		const int paneHeight = std::max(140, sceneHeight - topInset - bottom);
 
-		if (QLayout* copyLayout = m_copyPane->layout())
+		if (auto* copyLayout = heroLayout->itemAt(0)->layout())
 		{
-			copyLayout->setContentsMargins(0, 0, 0, 0);
 			copyLayout->setSpacing(std::max(10, static_cast<int>(std::round(18 * scale))));
 		}
-		m_copyPane->setGeometry(left, top, paneWidth, paneHeight);
+		heroLayout->setContentsMargins(left, top, std::max(0, width() - left - paneWidth), std::max(0, height() - top - paneHeight));
 	}
 
 	QRectF SceneHeroCardWidget::HeroSceneRect() const

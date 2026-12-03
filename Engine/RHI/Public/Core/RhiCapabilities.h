@@ -183,7 +183,6 @@ struct RhiCapabilities
 	bool bSupportsMeshShaders = false;
 	bool bSupportsTaskShaders = false;
 	RhiQueueCapabilities Queues;
-	bool bSupportsPresent = false;
 	ERhiMemoryAllocatorBackend MemoryAllocator = ERhiMemoryAllocatorBackend::Unknown;
 	RhiBackendMemorySupport MemorySupport;
 	RhiExternalFeatureInteropCapabilities ExternalFeatureInterop;

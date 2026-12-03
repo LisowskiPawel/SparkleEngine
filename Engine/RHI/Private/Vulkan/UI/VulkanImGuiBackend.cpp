@@ -5,9 +5,11 @@
 
 #include "Vulkan/Core/VulkanResult.h"
 #include "Commands/RenderCommandList.h"
+#include "Presentation/RhiPresentationDefaults.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
+#include "Vulkan/VulkanTypeConversions.h"
 #include "UI/RhiImGuiContext.h"
 
 #include <backends/imgui_impl_vulkan.h>
@@ -38,13 +40,13 @@ void VulkanImGuiBackend::Initialize()
 void VulkanImGuiBackend::InitializeRendererBackend(ImGuiContext* previousContext)
 {
 	const std::uint32_t backBufferCount = m_swapChain.GetBackBufferCount();
-	const VkFormat colorFormat = m_swapChain.GetNativeBackBufferFormat();
-	if (backBufferCount < 2 || colorFormat == VK_FORMAT_UNDEFINED)
+	if (backBufferCount < 2)
 	{
 		RestoreImGuiContext(previousContext);
 		Diagnostics::Fatal(g_vulkanImGuiBackendLogger, __FILE__, __LINE__, "Cannot initialize ImGui without a valid Vulkan swap chain.");
 	}
 
+	const VkFormat colorFormat = VulkanTypeConversions::ToVkFormat(RhiPresentationDefaults::SdrColorFormat);
 	VkPipelineRenderingCreateInfo pipelineRenderingInfo{
 	    .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
 	    .pNext = nullptr,

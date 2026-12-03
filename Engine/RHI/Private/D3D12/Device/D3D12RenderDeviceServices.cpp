@@ -22,11 +22,7 @@
 class D3D12RenderDeviceServices final : public RenderDeviceBackendServices
 {
 public:
-	static std::unique_ptr<D3D12RenderDeviceServices> Create(
-	    Window& window,
-	    PixelFormat backBufferFormat,
-	    const RhiPresentationConfiguration& presentationConfiguration,
-	    RhiInterposerHooks interposerHooks) noexcept;
+	static std::unique_ptr<D3D12RenderDeviceServices> Create(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept;
 	~D3D12RenderDeviceServices() noexcept override;
 
 	D3D12RenderDeviceServices(const D3D12RenderDeviceServices&) = delete;
@@ -62,9 +58,9 @@ public:
 private:
 	D3D12RenderDeviceServices() noexcept = default;
 
-	void Initialize(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks);
+	void Initialize(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks);
 	void InitializeDevice(RhiInterposerHooks interposerHooks);
-	void InitializePresentation(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration);
+	void InitializePresentation(Window& window, const RhiPresentationConfiguration& presentationConfiguration);
 	void InitializeHardwareInterface();
 	void InitializeCommandRecording();
 	void InitializeSamplers();
@@ -80,30 +76,22 @@ private:
 	std::uint32_t m_currentFrameIndex = 0;
 };
 
-std::unique_ptr<RenderDeviceBackendServices> CreateD3D12RenderDeviceServices(
-    Window& window,
-    PixelFormat backBufferFormat,
-    const RhiPresentationConfiguration& presentationConfiguration,
-    RhiInterposerHooks interposerHooks) noexcept
+std::unique_ptr<RenderDeviceBackendServices> CreateD3D12RenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept
 {
-	return D3D12RenderDeviceServices::Create(window, backBufferFormat, presentationConfiguration, interposerHooks);
+	return D3D12RenderDeviceServices::Create(window, presentationConfiguration, interposerHooks);
 }
 
-std::unique_ptr<D3D12RenderDeviceServices> D3D12RenderDeviceServices::Create(
-    Window& window,
-    PixelFormat backBufferFormat,
-    const RhiPresentationConfiguration& presentationConfiguration,
-    RhiInterposerHooks interposerHooks) noexcept
+std::unique_ptr<D3D12RenderDeviceServices> D3D12RenderDeviceServices::Create(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept
 {
 	auto services = std::unique_ptr<D3D12RenderDeviceServices>(new D3D12RenderDeviceServices());
-	services->Initialize(window, backBufferFormat, presentationConfiguration, interposerHooks);
+	services->Initialize(window, presentationConfiguration, interposerHooks);
 	return services;
 }
 
-void D3D12RenderDeviceServices::Initialize(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks)
+void D3D12RenderDeviceServices::Initialize(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks)
 {
 	InitializeDevice(interposerHooks);
-	InitializePresentation(window, backBufferFormat, presentationConfiguration);
+	InitializePresentation(window, presentationConfiguration);
 	InitializeHardwareInterface();
 	InitializeCommandRecording();
 	InitializeSamplers();
@@ -115,9 +103,9 @@ void D3D12RenderDeviceServices::InitializeDevice(RhiInterposerHooks interposerHo
 	m_descriptorHeapManager = std::make_unique<D3D12DescriptorHeapManager>(*m_rhi);
 }
 
-void D3D12RenderDeviceServices::InitializePresentation(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration)
+void D3D12RenderDeviceServices::InitializePresentation(Window& window, const RhiPresentationConfiguration& presentationConfiguration)
 {
-	m_swapChain = std::make_unique<D3D12SwapChain>(*m_rhi, window, *m_descriptorHeapManager, backBufferFormat, presentationConfiguration);
+	m_swapChain = std::make_unique<D3D12SwapChain>(*m_rhi, window, *m_descriptorHeapManager, presentationConfiguration);
 }
 
 void D3D12RenderDeviceServices::InitializeHardwareInterface()

@@ -68,11 +68,6 @@ void VulkanBackBufferPresentation::EndPresentRenderPass() noexcept
 	EndCurrentBackBufferRendering();
 }
 
-PixelFormat VulkanBackBufferPresentation::GetPresentColorFormat() const noexcept
-{
-	return m_swapChain->GetBackBufferFormat();
-}
-
 RhiResourceViewHandle VulkanBackBufferPresentation::GetCurrentBackBufferViewHandle() const noexcept
 {
 	const std::uint32_t backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();

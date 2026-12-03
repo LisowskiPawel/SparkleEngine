@@ -21,7 +21,7 @@
 class VulkanRenderDeviceServices final : public RenderDeviceBackendServices
 {
 public:
-	static std::unique_ptr<VulkanRenderDeviceServices> Create(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration) noexcept;
+	static std::unique_ptr<VulkanRenderDeviceServices> Create(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept;
 	~VulkanRenderDeviceServices() noexcept override;
 
 	VulkanRenderDeviceServices(const VulkanRenderDeviceServices&) = delete;
@@ -57,9 +57,9 @@ public:
 private:
 	VulkanRenderDeviceServices() noexcept = default;
 
-	void Initialize(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration);
+	void Initialize(Window& window, const RhiPresentationConfiguration& presentationConfiguration);
 	void InitializeDevice();
-	void InitializePresentation(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration);
+	void InitializePresentation(Window& window, const RhiPresentationConfiguration& presentationConfiguration);
 	void InitializeHardwareInterface();
 	void BeginFrameRecording();
 	void AcquireFrameBackBuffer();
@@ -73,22 +73,22 @@ private:
 	std::uint32_t m_currentFrameIndex = 0;
 };
 
-std::unique_ptr<RenderDeviceBackendServices> CreateVulkanRenderDeviceServices(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration) noexcept
+std::unique_ptr<RenderDeviceBackendServices> CreateVulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept
 {
-	return VulkanRenderDeviceServices::Create(window, backBufferFormat, presentationConfiguration);
+	return VulkanRenderDeviceServices::Create(window, presentationConfiguration);
 }
 
-std::unique_ptr<VulkanRenderDeviceServices> VulkanRenderDeviceServices::Create(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration) noexcept
+std::unique_ptr<VulkanRenderDeviceServices> VulkanRenderDeviceServices::Create(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept
 {
 	auto services = std::unique_ptr<VulkanRenderDeviceServices>(new VulkanRenderDeviceServices());
-	services->Initialize(window, backBufferFormat, presentationConfiguration);
+	services->Initialize(window, presentationConfiguration);
 	return services;
 }
 
-void VulkanRenderDeviceServices::Initialize(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration)
+void VulkanRenderDeviceServices::Initialize(Window& window, const RhiPresentationConfiguration& presentationConfiguration)
 {
 	InitializeDevice();
-	InitializePresentation(window, backBufferFormat, presentationConfiguration);
+	InitializePresentation(window, presentationConfiguration);
 	InitializeHardwareInterface();
 }
 
@@ -98,9 +98,9 @@ void VulkanRenderDeviceServices::InitializeDevice()
 	m_memoryAllocator = std::make_unique<VulkanGpuMemoryAllocator>(*m_rhi);
 }
 
-void VulkanRenderDeviceServices::InitializePresentation(Window& window, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration)
+void VulkanRenderDeviceServices::InitializePresentation(Window& window, const RhiPresentationConfiguration& presentationConfiguration)
 {
-	m_swapChain = std::make_unique<VulkanSwapChain>(*m_rhi, window, backBufferFormat, presentationConfiguration);
+	m_swapChain = std::make_unique<VulkanSwapChain>(*m_rhi, window, presentationConfiguration);
 }
 
 void VulkanRenderDeviceServices::InitializeHardwareInterface()

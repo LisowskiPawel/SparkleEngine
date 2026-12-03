@@ -2,13 +2,10 @@
 
 #include "Settings/EngineRenderingSettingsController.h"
 
-#include <sstream>
 #include <utility>
-#include <vector>
 
 EngineRenderingSettingsController::EngineRenderingSettingsController(EngineRenderingSettingsState state, CommitHandler commitHandler, RefreshHandler refreshHandler) :
     m_state(std::move(state)),
-    m_sessionBackBufferFormat(m_state.BackBufferFormat),
     m_bSessionPreferHighPerformanceAdapter(m_state.bPreferHighPerformanceAdapter),
     m_commitHandler(std::move(commitHandler)),
     m_refreshHandler(std::move(refreshHandler))
@@ -65,41 +62,5 @@ bool EngineRenderingSettingsController::HasPendingRestart() const noexcept
 		return true;
 	}
 #endif
-	return m_bSessionPreferHighPerformanceAdapter != m_state.bPreferHighPerformanceAdapter || m_sessionBackBufferFormat != m_state.BackBufferFormat;
-}
-
-std::string EngineRenderingSettingsController::BuildPendingRestartMessage() const
-{
-	std::vector<std::string> reasons;
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	if (m_sessionStartupCaptureProvider != m_state.StartupCaptureProvider)
-	{
-		reasons.emplace_back("capture startup provider");
-	}
-#endif
-	if (m_bSessionPreferHighPerformanceAdapter != m_state.bPreferHighPerformanceAdapter)
-	{
-		reasons.emplace_back("GPU adapter preference");
-	}
-	if (m_sessionBackBufferFormat != m_state.BackBufferFormat)
-	{
-		reasons.emplace_back("back buffer format");
-	}
-	if (reasons.empty())
-	{
-		return {};
-	}
-
-	std::ostringstream stream;
-	stream << "Restart the application to apply ";
-	for (std::size_t index = 0; index < reasons.size(); ++index)
-	{
-		if (index > 0)
-		{
-			stream << (index + 1 == reasons.size() ? " and " : ", ");
-		}
-		stream << reasons[index];
-	}
-	stream << ".";
-	return stream.str();
+	return m_bSessionPreferHighPerformanceAdapter != m_state.bPreferHighPerformanceAdapter;
 }

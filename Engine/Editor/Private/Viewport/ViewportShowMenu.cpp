@@ -106,10 +106,6 @@ static void DrawShowControl(const ShowControl& control, bool bEnabled, const CVa
 	{
 		SetShowControlIntent(executor, std::span(&control, 1), !bEnabled, error);
 	}
-	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-	{
-		ImGui::SetTooltip("%s\nShared by all viewports.", control.CVarName);
-	}
 }
 
 static void DrawShowControlGroup(

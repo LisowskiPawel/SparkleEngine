@@ -2,7 +2,6 @@
 
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
 
-#include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 #include "Renderer/Public/Settings/EngineRenderingDisplayTypes.h"
 #include "Renderer/Public/Settings/EngineRenderingRayReconstructionTypes.h"
 #include "Renderer/Public/Settings/EngineRenderingRayTracingTypes.h"
@@ -14,14 +13,10 @@
 struct EngineRenderingSettingsState final
 {
 	bool bVSync = true;
-	bool bVignette = true;
-	bool bChromaticAberration = true;
-	PixelFormat BackBufferFormat = RhiPresentationDefaults::DefaultBackBufferFormat;
 	bool bPreferHighPerformanceAdapter = true;
 	EngineToneMapper ToneMapper = EngineToneMapper::AcesApprox;
 	EngineExposureMode ExposureMode = EngineExposureMode::Automatic;
 	EngineExposureMeteringMethod ExposureMeteringMethod = EngineExposureMeteringMethod::Histogram;
-	EngineOutputColorEncoding OutputColorEncoding = EngineOutputColorEncoding::Automatic;
 	float ManualExposure = 1.0f;
 	float ExposureCompensation = 0.0f;
 	float ExposureTargetLuminance = 0.18f;

@@ -22,8 +22,6 @@ public:
 
 	const std::string& GetLastError() const noexcept { return m_lastError; }
 
-	std::string BuildPendingRestartMessage() const;
-
 	void ResetDefaults();
 
 	template <typename TValue> void Set(TValue EngineRenderingSettingsState::* field, TValue value)
@@ -46,7 +44,6 @@ private:
 
 	EngineRenderingSettingsState m_state{};
 	std::string m_lastError;
-	PixelFormat m_sessionBackBufferFormat = RhiPresentationDefaults::DefaultBackBufferFormat;
 	bool m_bSessionPreferHighPerformanceAdapter = true;
 #if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	ExternalCaptureProvider m_sessionStartupCaptureProvider = ExternalCaptureProvider::None;

@@ -1,4 +1,4 @@
-#include "/Engine/Display/OutputEncoding.hlsli"
+#include "/Engine/Common/Color.hlsli"
 
 Texture2D DisplayLinearColor;
 RWTexture2D<float4> EncodedColor;
@@ -16,6 +16,6 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	}
 
 	const float4 displayLinear = DisplayLinearColor.Load(int3(pixelCoord, 0));
-	const float3 encodedColor = OutputEncoding::Encode(displayLinear.rgb, OutputColorEncoding);
+	const float3 encodedColor = CommonColor::EncodeSrgb(displayLinear.rgb);
 	EncodedColor[pixelCoord] = float4(encodedColor, saturate(displayLinear.a));
 }

@@ -9,6 +9,7 @@
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
 #include "UI/RhiImGuiContext.h"
 #include "D3D12/D3D12TypeConversions.h"
+#include "Presentation/RhiPresentationDefaults.h"
 
 #include <backends/imgui_impl_dx12.h>
 
@@ -40,7 +41,7 @@ void D3D12ImGuiBackend::InitializeRendererBackend(ImGuiContext* previousContext)
 	initInfo.Device = m_rhi.GetDevice().Get();
 	initInfo.CommandQueue = m_rhi.GetCommandQueue().Get();
 	initInfo.NumFramesInFlight = static_cast<int>(m_swapChain.GetMaximumFramesInFlight());
-	initInfo.RTVFormat = D3D12TypeConversions::ToDxgiFormat(m_swapChain.GetBackBufferFormat());
+	initInfo.RTVFormat = D3D12TypeConversions::ToDxgiFormat(RhiPresentationDefaults::SdrColorFormat);
 	initInfo.DSVFormat = D3D12TypeConversions::ToDxgiFormat(PixelFormat::Unknown);
 	initInfo.SrvDescriptorHeap = m_descriptorService.GetShaderResourceDescriptorHeap();
 	initInfo.SrvDescriptorAllocFn = &D3D12ImGuiBackend::AllocateDescriptor;

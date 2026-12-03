@@ -102,7 +102,7 @@ namespace EditorWidgets
 		return true;
 	}
 
-	static bool DrawDetailsResetButton(int utilityColumnIndex, bool bDirty, const char* tooltip = "Reset to default")
+	static bool DrawDetailsResetButton(int utilityColumnIndex, bool bDirty)
 	{
 		ImGui::TableSetColumnIndex(utilityColumnIndex);
 		if (!bDirty)
@@ -129,9 +129,9 @@ namespace EditorWidgets
 		const ImVec4 iconColor = bHovered ? SparkleUiPalette::TextPrimary() : SparkleUiPalette::WithAlpha(SparkleUiPalette::TextMuted(), 0.62f);
 		const ImU32 iconColorU32 = ImGui::ColorConvertFloat4ToU32(iconColor);
 		DrawCenteredGlyph(drawList, start, size, EditorIcons::GetEditorIconGlyph(EditorIcons::EditorIcon::Reset), iconColorU32);
-		if (tooltip != nullptr && tooltip[0] != '\0' && bHovered)
+		if (bHovered)
 		{
-			ImGui::SetTooltip("%s", tooltip);
+			ImGui::SetTooltip("Reset to default");
 		}
 
 		ImGui::PopID();

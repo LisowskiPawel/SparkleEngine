@@ -28,7 +28,7 @@ class D3D12Rhi;
 class D3D12SwapChain final
 {
 public:
-	D3D12SwapChain(D3D12Rhi& rhi, Window& window, D3D12DescriptorHeapManager& descriptorHeapManager, PixelFormat backBufferFormat, const RhiPresentationConfiguration& presentationConfiguration);
+	D3D12SwapChain(D3D12Rhi& rhi, Window& window, D3D12DescriptorHeapManager& descriptorHeapManager, const RhiPresentationConfiguration& presentationConfiguration);
 
 	~D3D12SwapChain() noexcept;
 
@@ -60,8 +60,6 @@ public:
 
 	RhiRect GetDefaultScissorRect() const;
 
-	PixelFormat GetBackBufferFormat() const { return m_backBufferFormat; }
-
 	UINT GetAllowTearingFlag() const;
 
 	UINT GetFrameLatencyWaitableFlag() const;
@@ -90,7 +88,6 @@ private:
 	ComPtr<IDXGISwapChain3> m_externalSwapChain = nullptr;
 	std::vector<ComPtr<ID3D12Resource2>> m_buffers;
 	std::vector<D3D12DescriptorHandle> m_rtvHandles;
-	PixelFormat m_backBufferFormat = PixelFormat::Unknown;
 	HANDLE m_waitableObject = nullptr;
 	Window* m_window = nullptr;
 	D3D12DescriptorHeapManager* m_descriptorHeapManager = nullptr;

@@ -48,8 +48,6 @@ namespace SceneMeshInspector
 			return;
 		}
 
-		const bool bSkeletal = mesh.Kind == SceneMeshKind::Skeletal;
-		EditorWidgets::DrawDetailsValueRow("Type", bSkeletal ? "Skeletal" : "Static");
 		char value[64] = {};
 		std::snprintf(value, sizeof(value), "%llu", static_cast<unsigned long long>(mesh.MeshAssetId));
 		EditorWidgets::DrawDetailsValueRow("Asset Id", value);
@@ -83,7 +81,7 @@ namespace SceneMeshInspector
 		char buffer[64] = "None";
 		if (mesh.Material.IsValid())
 		{
-			std::snprintf(buffer, sizeof(buffer), "Material %u (generation %u)", mesh.Material.GetIndex(), mesh.Material.GetGeneration());
+			std::snprintf(buffer, sizeof(buffer), "Material %u", mesh.Material.GetIndex());
 		}
 		EditorWidgets::DrawDetailsValueRow("Element 0", buffer);
 	}

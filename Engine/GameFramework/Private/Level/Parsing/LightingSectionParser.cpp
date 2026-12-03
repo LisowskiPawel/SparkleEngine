@@ -3,7 +3,6 @@
 #include "Level/Parsing/LightingSectionParser.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Level/Parsing/Lighting/LightFieldParser.h"
 
 #include <format>
 
@@ -17,11 +16,6 @@ namespace LevelParsing
 		{
 			throw Diagnostics::Error(std::format("Rect light {} has parallel direction and tangent vectors.", lightIndex));
 		}
-	}
-
-	void ParseLightingSectionField(const ParsedLevelLine& parsedLine, LevelDesc& levelDesc)
-	{
-		ParseLightField(parsedLine, levelDesc.lights);
 	}
 
 	void ValidateLightingSection(const LevelDesc& levelDesc)

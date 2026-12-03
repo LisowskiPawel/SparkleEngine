@@ -6,22 +6,24 @@
 #include "Level/Parsing/LevelParserCommon.h"
 #include "Level/Parsing/LevelObjectFields.h"
 #include "Level/Parsing/LightingSectionParser.h"
+#include "Level/Parsing/Lighting/LightFieldParser.h"
 #include "Level/Parsing/SkySectionParser.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <format>
+#include <fstream>
 #include <istream>
 #include <ostream>
 #include <unordered_set>
 #include <utility>
 
-static void ParseLevelSectionField(const LevelParsing::ParsedLevelLine& parsedLine, LevelDesc& levelDesc)
+static void ParseLevelSectionField(std::string_view key, std::string_view value, LevelDesc& levelDesc)
 {
-	if (parsedLine.key == "Name")
+	if (key == "Name")
 	{
-		levelDesc.name = Strings::UnquoteCopy(parsedLine.value);
+		levelDesc.name = Strings::UnquoteCopy(value);
 		if (levelDesc.name.empty())
 		{
 			throw Diagnostics::Error("Level name cannot be empty.");
@@ -29,9 +31,9 @@ static void ParseLevelSectionField(const LevelParsing::ParsedLevelLine& parsedLi
 		return;
 	}
 
-	if (parsedLine.key == "SceneAsset")
+	if (key == "SceneAsset")
 	{
-		std::filesystem::path sceneAsset(Strings::UnquoteCopy(parsedLine.value));
+		std::filesystem::path sceneAsset(Strings::UnquoteCopy(value));
 		if (!Paths::IsSceneAssetName(sceneAsset))
 		{
 			throw Diagnostics::Error("SceneAsset must be a single relative asset name without a file extension.");
@@ -39,37 +41,37 @@ static void ParseLevelSectionField(const LevelParsing::ParsedLevelLine& parsedLi
 		levelDesc.sceneAsset = std::move(sceneAsset);
 		return;
 	}
-	if (parsedLine.key == "ImportSceneLights")
+	if (key == "ImportSceneLights")
 	{
-		levelDesc.bImportSceneLights = LevelParsing::ParseBool(parsedLine.value, "ImportSceneLights");
+		levelDesc.bImportSceneLights = LevelParsing::ParseBool(value, "ImportSceneLights");
 		return;
 	}
-	if (parsedLine.key == "SceneCamera")
+	if (key == "SceneCamera")
 	{
-		levelDesc.sceneCamera = parsedLine.value == "Level" ? kUseLevelCamera : LevelParsing::ParseSourceRecord(parsedLine.value);
+		levelDesc.sceneCamera = value == "Level" ? kUseLevelCamera : LevelParsing::ParseSourceRecord(value);
 		return;
 	}
-	throw Diagnostics::Error("Unsupported level field: " + parsedLine.key);
+	throw Diagnostics::Error("Unsupported level field: " + std::string(key));
 }
 
-static void ParseField(LevelParsing::LevelFileSection currentSection, const LevelParsing::ParsedLevelLine& parsedLine, LevelDesc& levelDesc)
+static void ParseField(LevelParsing::LevelFileSection currentSection, std::string_view key, std::string_view value, LevelDesc& levelDesc)
 {
 	switch (currentSection)
 	{
 		case LevelParsing::LevelFileSection::Level:
-			ParseLevelSectionField(parsedLine, levelDesc);
+			ParseLevelSectionField(key, value, levelDesc);
 			return;
 
 		case LevelParsing::LevelFileSection::Camera:
-			LevelParsing::ParseCameraSectionField(parsedLine, levelDesc);
+			LevelParsing::ParseCameraSectionField(key, value, levelDesc);
 			return;
 
 		case LevelParsing::LevelFileSection::Sky:
-			LevelParsing::ParseSkySectionField(parsedLine, levelDesc);
+			LevelParsing::ParseSkySectionField(key, value, levelDesc);
 			return;
 
 		case LevelParsing::LevelFileSection::Lighting:
-			LevelParsing::ParseLightingSectionField(parsedLine, levelDesc);
+			LevelParsing::ParseLightField(key, value, levelDesc.lights);
 			return;
 
 		case LevelParsing::LevelFileSection::Objects:
@@ -77,7 +79,7 @@ static void ParseField(LevelParsing::LevelFileSection currentSection, const Leve
 			{
 				throw Diagnostics::Error("Level exceeds its scene object override count.");
 			}
-			levelDesc.objects.push_back(LevelParsing::ParseLevelObject(parsedLine.key, parsedLine.value));
+			levelDesc.objects.push_back(LevelParsing::ParseLevelObject(key, value));
 			return;
 
 		case LevelParsing::LevelFileSection::None:
@@ -105,9 +107,9 @@ static void WriteLevelSection(std::ostream& output, const LevelDesc& levelDesc)
 	output << '\n';
 }
 
-static void ParseDescriptionLine(std::string line, LevelParsing::LevelFileSection& section, std::uint32_t& sections, std::unordered_set<std::string>& fields, LevelDesc& description)
+static void ParseDescriptionLine(std::string_view line, LevelParsing::LevelFileSection& section, std::uint32_t& sections, std::unordered_set<std::string>& fields, LevelDesc& description)
 {
-	line = Strings::TrimCopy(line);
+	line = Strings::TrimAsciiWhitespace(line);
 	if (line.empty() || line[0] == '#' || line[0] == ';')
 	{
 		return;
@@ -124,12 +126,17 @@ static void ParseDescriptionLine(std::string line, LevelParsing::LevelFileSectio
 		fields.clear();
 		return;
 	}
-	const auto field = LevelParsing::ParseField(line);
-	if (section != LevelParsing::LevelFileSection::Objects && !fields.insert(field.key).second)
+	std::string_view key;
+	std::string_view value;
+	if (!Strings::TrySplitKeyValue(line, '=', key, value))
 	{
-		throw Diagnostics::Error("Duplicate level field: " + field.key);
+		throw Diagnostics::Error("Malformed level field.");
 	}
-	ParseField(section, field, description);
+	if (section != LevelParsing::LevelFileSection::Objects && !fields.emplace(key).second)
+	{
+		throw Diagnostics::Error("Duplicate level field: " + std::string(key));
+	}
+	ParseField(section, key, value, description);
 }
 
 static LevelDesc ReadDescription(std::istream& input, const std::filesystem::path& sourcePath)
@@ -140,27 +147,46 @@ static LevelDesc ReadDescription(std::istream& input, const std::filesystem::pat
 	std::unordered_set<std::string> fields;
 	std::size_t documentBytes = 0;
 	std::size_t lineNumber = 0;
-	for (std::string line; std::getline(input, line);)
+	constexpr std::size_t MaximumLineBytes = 64u * 1024u;
+	std::string buffer(MaximumLineBytes + 2, '\0');
+	for (;;)
 	{
-		++lineNumber;
-		if (line.size() > 64u * 1024u || line.size() + 1 > LevelParsing::MaximumLevelBytes - documentBytes)
+		input.getline(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+		if (input.bad())
 		{
-			throw Diagnostics::Error("Level document exceeds its text limit.");
+			throw Diagnostics::Error(std::format("Failed while reading level file '{}'.", sourcePath.string()));
 		}
-		documentBytes += line.size() + 1;
+
+		const auto readBytes = static_cast<std::size_t>(input.gcount());
+		const bool bAtEnd = input.eof();
+		if (readBytes == 0 && bAtEnd)
+		{
+			break;
+		}
+		++lineNumber;
+		const std::size_t delimiterBytes = !bAtEnd && readBytes != 0;
+		const std::size_t lineBytes = readBytes - delimiterBytes;
+		const bool bLineTooLong = lineBytes > MaximumLineBytes || input.fail();
+		if (bLineTooLong || readBytes > LevelParsing::MaximumLevelBytes - documentBytes)
+		{
+			throw Diagnostics::Error(std::format("Level document exceeds its text limit ({}:{}).", sourcePath.string(), lineNumber));
+		}
+		documentBytes += readBytes;
 		try
 		{
-			ParseDescriptionLine(std::move(line), section, sections, fields, description);
+			const std::string_view line(buffer.data(), lineBytes);
+			if (line.find('\0') != std::string_view::npos)
+			{
+				throw Diagnostics::Error("Level document contains a NUL byte.");
+			}
+			ParseDescriptionLine(line, section, sections, fields, description);
 		}
 		catch (const Diagnostics::Error& error)
 		{
 			throw Diagnostics::Error(std::format("{} ({}:{})", error.what(), sourcePath.string(), lineNumber));
 		}
 	}
-	if (input.bad())
-	{
-		throw Diagnostics::Error(std::format("Failed while reading level file '{}'.", sourcePath.string()));
-	}
+
 	return description;
 }
 
@@ -175,6 +201,16 @@ LevelDesc LevelParsing::ReadLevelDescription(std::istream& input, const std::fil
 	ValidateLightingSection(description);
 	ValidateLevelObjects(description);
 	return description;
+}
+
+LevelDesc LevelParsing::ReadLevelDescription(const std::filesystem::path& sourcePath)
+{
+	std::ifstream input(sourcePath, std::ios::binary);
+	if (!input)
+	{
+		throw Diagnostics::Error(std::format("Failed to open level file '{}'.", sourcePath.string()));
+	}
+	return ReadLevelDescription(input, sourcePath);
 }
 
 void LevelParsing::WriteLevelDescription(std::ostream& output, const LevelDesc& description)

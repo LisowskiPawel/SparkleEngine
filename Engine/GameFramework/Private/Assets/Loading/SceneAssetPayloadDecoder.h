@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Assets/SceneAssetPayload.h"
+struct SceneAssetPayload;
 
 namespace Assets
 {

@@ -2,7 +2,6 @@
 
 #include "../Core/RhiBackendApi.h"
 #include "../Commands/RhiCommandSubmissionService.h"
-#include "../Formats/PixelFormat.h"
 #include "../RHIAPI.h"
 
 #include <span>
@@ -61,7 +60,6 @@ private:
 	RenderDeviceServices() noexcept;
 	static void FailCreation(std::string_view message) noexcept;
 	static void FailUnsupportedBackend(ERhiBackendApi api) noexcept;
-	static void ValidateBackBufferFormat(PixelFormat backBufferFormat) noexcept;
 	static RhiPresentationConfiguration ResolvePresentationConfiguration() noexcept;
 	RenderDeviceBackendServices& GetBackendServices(std::source_location location = std::source_location::current()) noexcept;
 	const RenderDeviceBackendServices& GetBackendServices(std::source_location location = std::source_location::current()) const noexcept;

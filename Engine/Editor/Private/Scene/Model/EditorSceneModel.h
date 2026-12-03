@@ -17,7 +17,7 @@ public:
 
 	bool HasWorld() const noexcept { return m_readView.IsValid(); }
 
-	WorldSequence GetWorldSequence() const noexcept { return m_readView.GetSequence(); }
+	bool SharesSnapshotWith(const WorldReadView& view) const noexcept { return m_readView.SharesSnapshotWith(view); }
 
 	std::uint64_t GetWorldGeneration() const noexcept { return m_readView.GetGeneration(); }
 

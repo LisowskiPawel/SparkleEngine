@@ -1,6 +1,7 @@
 #include "PCH.h"
 
 #include "Assets/Loading/SceneAssetPayloadDecoder.h"
+#include "Assets/SceneAssetPayload.h"
 
 #include "Assets/Cooked/LoadedSceneManifest.h"
 #include "Assets/Cooked/LoadedMaterialAsset.h"

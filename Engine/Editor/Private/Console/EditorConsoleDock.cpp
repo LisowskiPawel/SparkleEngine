@@ -102,9 +102,12 @@ void EditorConsolePanel::DrawDockHeader(bool bDisableInteraction)
 	{
 		ToggleOpen();
 	}
-	ImGui::SameLine();
-	ImGui::AlignTextToFramePadding();
-	ImGui::TextDisabled(bOpen ? "Esc to close" : "~ to open");
+	if (bOpen)
+	{
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextDisabled("Esc to close");
+	}
 	ImGui::EndDisabled();
 }
 

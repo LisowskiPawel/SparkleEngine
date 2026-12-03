@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "Level/Loading/SceneLoadWorkState.h"
 #include "Level/Loading/SceneObjectOverrides.h"
+#include "Level/Parsing/SkySectionParser.h"
 
 #include "Assets/Loading/SceneAssetFileReader.h"
 #include "Assets/Loading/SceneAssetPayloadDecoder.h"
@@ -26,13 +27,16 @@ namespace Assets
 		Package->Payload.lights = std::move(level.lights);
 		Package->Payload.cameras.push_back({.name = "Scene Camera", .desc = level.cameraDesc});
 		Package->Sky = std::move(level.sky);
-		m_level = std::move(level);
+		m_sceneAsset = std::move(level.sceneAsset);
+		m_sceneCamera = level.sceneCamera;
+		m_objectOverrides = std::move(level.objects);
+		m_bImportSceneLights = level.bImportSceneLights;
 	}
 
 	void SceneLoadWorkState::ReadManifest()
 	{
-		m_manifest = SceneAssetFileReader::ReadManifest(m_level.sceneAsset, m_files[0]);
-		ValidateSceneCamera(m_level, m_manifest);
+		m_manifest = SceneAssetFileReader::ReadManifest(m_sceneAsset, m_files[0]);
+		ValidateSceneCamera(m_sceneCamera, m_manifest);
 		AllocationBudget.ReserveArray<std::shared_ptr<const Mesh>>(m_manifest.meshAssetReferences.size());
 		Package->Payload.meshResources.resize(m_manifest.meshAssetReferences.size());
 	}
@@ -70,7 +74,7 @@ namespace Assets
 		DecodeMeshResources(references.subspan(first, count), files, resources.subspan(first, count));
 		if (batch == 0)
 		{
-			SceneAssetPayloadDecoder::DecodeMetadata(m_manifest, files, m_level.bImportSceneLights, Package->Payload);
+			SceneAssetPayloadDecoder::DecodeMetadata(m_manifest, files, m_bImportSceneLights, Package->Payload);
 		}
 	}
 
@@ -81,20 +85,15 @@ namespace Assets
 
 	void SceneLoadWorkState::SelectActiveCamera()
 	{
-		if (m_level.sceneCamera == kUseLevelCamera)
+		if (m_sceneCamera == kUseLevelCamera)
 		{
 			return;
 		}
 		auto cameras = std::span(Package->Payload.cameras).subspan(1);
-		if (m_level.sceneCamera)
+		if (m_sceneCamera)
 		{
-			auto& camera = cameras[*m_level.sceneCamera];
-			if (!camera.IsPerspective())
-			{
-				throw Diagnostics::Error("Saved scene camera must be perspective.");
-			}
-			camera.desc = m_level.cameraDesc;
-			Package->ActiveCamera = static_cast<std::size_t>(*m_level.sceneCamera) + 1;
+			cameras[*m_sceneCamera].desc = Package->Payload.cameras.front().desc;
+			Package->ActiveCamera = static_cast<std::size_t>(*m_sceneCamera) + 1;
 		}
 		else
 		{
@@ -108,9 +107,10 @@ namespace Assets
 
 	void SceneLoadWorkState::PrepareInstallation()
 	{
+		LevelParsing::ValidateSkyTexture(Package->Sky);
 		SelectActiveCamera();
 		AssembleSceneMeshes(m_manifest, Package->Payload, AllocationBudget);
-		ApplySceneObjectOverrides(m_level, m_manifest, Package->Payload.meshes);
+		ApplySceneObjectOverrides(m_objectOverrides, m_manifest, Package->Payload.meshes);
 		std::ranges::sort(m_manifest.materialVariantMappings, {}, &CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
 		Package->Payload.materialSources = std::move(m_manifest.materialAssetReferences);
 		Package->Payload.materialVariantMappings = std::move(m_manifest.materialVariantMappings);

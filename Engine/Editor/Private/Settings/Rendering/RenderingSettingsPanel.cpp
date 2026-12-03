@@ -10,26 +10,14 @@
 #include "Settings/Rendering/RenderingToneMappingSettingsSection.h"
 #include "Settings/Rendering/RenderingUpscalingSettingsSection.h"
 #include "Settings/EngineRenderingSettingsController.h"
-#include "Style/SparkleUiPalette.h"
 #if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
   #include "Viewport/ExternalCapture/ExternalCaptureSettingsSection.h"
 #endif
 
 #include <imgui.h>
 
-#include <string>
-
 void DrawRenderingSettings(EngineRenderingSettingsController& settings, bool bDisableInteraction, const char* filterText)
 {
-	if (settings.HasPendingRestart())
-	{
-		const std::string restartMessage = settings.BuildPendingRestartMessage();
-		ImGui::PushStyleColor(ImGuiCol_Text, SparkleUiPalette::AccentStrong());
-		ImGui::TextWrapped("%s", restartMessage.c_str());
-		ImGui::PopStyleColor();
-		ImGui::Dummy(ImVec2(0.0f, 4.0f));
-	}
-
 	if (!settings.GetLastError().empty())
 	{
 		ImGui::TextWrapped("Settings were not saved: %s", settings.GetLastError().c_str());

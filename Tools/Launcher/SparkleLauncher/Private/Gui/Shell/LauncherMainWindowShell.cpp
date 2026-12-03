@@ -3,7 +3,6 @@
 #include "Gui/Shell/LauncherMainWindow.h"
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
 
-#include "Gui/Widgets/LauncherLayoutWidgets.h"
 #include "Gui/Models/LauncherContentModel.h"
 #include "Gui/Models/LauncherContextUiModel.h"
 #include "Gui/Models/LauncherExternalCaptureUiModel.h"
@@ -17,6 +16,7 @@
 #include "Workspace/LauncherProductPaths.h"
 
 #include <QtGui/QColor>
+#include <QtWidgets/QButtonGroup>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFrame>
@@ -27,6 +27,7 @@
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSizePolicy>
 #include <QtWidgets/QStackedWidget>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
 namespace SparkleLauncher
@@ -60,6 +61,46 @@ namespace SparkleLauncher
 		}
 	}
 
+	QWidget* LauncherMainWindow::CreateWorkflowSurface(QWidget* parent)
+	{
+		auto* surface = new QWidget(parent);
+		surface->setObjectName("WorkflowSurface");
+		auto* surfaceLayout = new QHBoxLayout(surface);
+		surfaceLayout->setContentsMargins(0, 0, 0, 0);
+		surfaceLayout->setSpacing(0);
+
+		auto* rail = new QFrame(surface);
+		rail->setObjectName("ProcessPanel");
+		rail->setFixedWidth(LauncherUi::Shell::RailWidth);
+		auto* railLayout = new QVBoxLayout(rail);
+		railLayout->setContentsMargins(0, LauncherUi::Shell::RailTopPadding, 0, LauncherUi::Shell::RailBottomPadding);
+		railLayout->setSpacing(LauncherUi::Shell::RailGroupSpacing);
+		m_workflowButtons = new QButtonGroup(rail);
+		for (const auto& workflow : CreateLauncherWorkflowCatalog())
+		{
+			auto* button = new QToolButton(rail);
+			button->setText(workflow.DisplayName);
+			button->setObjectName("WorkflowGroupButton");
+			button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+			button->setFixedSize(LauncherUi::Shell::RailWidth, LauncherUi::Shell::RailItemMinHeight);
+			button->setProperty("OperationId", workflow.OperationId);
+			button->setAccessibleName(workflow.DisplayName + " workflow group");
+			button->setIcon(m_icons.Icon(workflow.Icon, QColor(LauncherUi::Color::StateQueued)));
+			button->setIconSize(QSize(LauncherUi::Shell::RailIconSize, LauncherUi::Shell::RailIconSize));
+			button->setCheckable(true);
+			m_workflowButtons->addButton(button);
+			button->setChecked(workflow.OperationId == LauncherScenesOperationId());
+			RegisterFocusable(button);
+			railLayout->addWidget(button);
+		}
+		railLayout->addStretch(1);
+		connect(m_workflowButtons, &QButtonGroup::buttonClicked, this, &LauncherMainWindow::ShowSelectedWorkflow);
+
+		surfaceLayout->addWidget(rail);
+		surfaceLayout->addWidget(CreateOptionsPanel(surface), 1);
+		return surface;
+	}
+
 	QWidget* LauncherMainWindow::CreateOptionsPanel(QWidget* parent)
 	{
 		QFrame* panel = new QFrame(parent);
@@ -70,13 +111,11 @@ namespace SparkleLauncher
 
 		m_optionsStack = new QStackedWidget(panel);
 		m_optionsStack->setObjectName("OptionsStack");
-		RebuildOptionsPages();
 		layout->addWidget(m_optionsStack, 1);
-		m_optionsStack->setVisible(false);
 
-		m_actionMetaPanel = new QFrame(panel);
-		m_actionMetaPanel->setObjectName("ActionMetaPanel");
-		QHBoxLayout* actionMetaRowLayout = new QHBoxLayout(m_actionMetaPanel);
+		auto* actionPanel = new QFrame(panel);
+		actionPanel->setObjectName("ActionMetaPanel");
+		auto* actionMetaRowLayout = new QHBoxLayout(actionPanel);
 		actionMetaRowLayout->setContentsMargins(LauncherUi::ActionMeta::Margins);
 		actionMetaRowLayout->setSpacing(LauncherUi::ActionMeta::Spacing);
 		actionMetaRowLayout->addStretch(1);
@@ -102,7 +141,7 @@ namespace SparkleLauncher
 		RegisterFocusable(m_runButton);
 		connect(m_runButton, &QPushButton::clicked, this, &LauncherMainWindow::RunSelectedOperation);
 		actionMetaRowLayout->addWidget(m_runButton, 0, Qt::AlignRight | Qt::AlignVCenter);
-		layout->addWidget(m_actionMetaPanel);
+		layout->addWidget(actionPanel);
 		return panel;
 	}
 
@@ -242,6 +281,7 @@ namespace SparkleLauncher
 	{
 		QScrollArea* scrollArea = new QScrollArea(parent);
 		scrollArea->setObjectName("OptionsScrollArea");
+		scrollArea->setProperty("OperationId", operationId);
 		scrollArea->setWidgetResizable(true);
 		scrollArea->setFrameShape(QFrame::NoFrame);
 		scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
