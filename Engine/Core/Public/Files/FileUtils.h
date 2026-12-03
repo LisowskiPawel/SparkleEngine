@@ -27,11 +27,7 @@ namespace Files
 	SPARKLE_CORE_API bool TryWriteAllBytesAtomic(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage);
 	SPARKLE_CORE_API bool TryWriteAllText(const std::filesystem::path& path, std::string_view text, std::string& outErrorMessage);
 	SPARKLE_CORE_API bool TryWriteAllTextAtomic(const std::filesystem::path& path, std::string_view text, std::string& outErrorMessage);
-	SPARKLE_CORE_API bool TryReplaceTextAtomic(
-	    const std::filesystem::path& path,
-	    std::string_view text,
-	    std::stop_token cancellation,
-	    std::string& outErrorMessage);
+	SPARKLE_CORE_API bool TryReplaceTextAtomic(const std::filesystem::path& path, std::string_view text, std::stop_token cancellation, std::string& outErrorMessage);
 	SPARKLE_CORE_API bool TryOpenBinaryOutput(const std::filesystem::path& path, std::ofstream& output, std::string& outErrorMessage);
 	SPARKLE_CORE_API bool TryOpenTextOutput(const std::filesystem::path& path, std::ofstream& output, std::string& outErrorMessage);
 	SPARKLE_CORE_API std::filesystem::path BuildTemporaryPath(const std::filesystem::path& path, std::string_view suffix = ".tmp");

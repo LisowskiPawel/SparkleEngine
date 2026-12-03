@@ -86,7 +86,7 @@ Implement Stage 3 of Docs/Implementation/PortfolioReduction/05_GameFramework.md:
 Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Consume the prepared scene from SceneCooker stage 2. Narrow the remaining level parser/writer to one scene reference plus kept camera/light/sky and Editor-approved override fields. Maintain one current grammar, owned representations and useful errors. Verify bounded copy work and held read views using the current immutable row arrays.
+Consume the prepared scene from SceneCooker stage 2. Narrow the level parser and writer to one scene reference and the approved camera, light, sky and object settings. Validate saved references against the loaded scene. Maintain one current grammar, owned representations and useful errors. Verify bounded copy work and held read views using the current immutable row arrays.
 
 Acceptance criteria
 - Reference shape. Study Epic module organization in Docs/References.md#code-style. Keep one level grammar and writer, with parsing, publication and UI policy at their owners. Use NVIDIA Donut's change-driven scene refresh as a precedent for updating only the affected data. https://github.com/NVIDIA-RTX/Donut/blob/e50042f4bbd762971cc90431261e967404855b81/src/engine/Scene.cpp#L560-L665

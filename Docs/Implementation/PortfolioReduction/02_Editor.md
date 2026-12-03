@@ -74,9 +74,9 @@ Decisions ED-19 and ED-20. The read-only `SetCVar` case in the [frozen checks](.
 
 ## Stage 3: Bound maintainer persistence and forbid package authoring
 
-Open decisions ED-22, ED-23 and ED-24. Use the [owner and Editor receipt](../../../build/validation/portfolio-editor-stage3-20261130/REPORT.md) to carry forward the observed cases and footprint.
+Open decisions ED-22, ED-23 and ED-24. Use the [owner and Editor receipt](../../../build/validation/portfolio-editor-stage3-20261130/REPORT.md) for the earlier observations and the [current save and reopen checks](../../../build/validation/portfolio-reduction/unversioned-contracts-20261203/REPORT.md) for the current document contract.
 
-1. Finish the remaining checks for mismatched source inputs, invalid object references and the largest valid scene in the [frozen checks](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#stage-3). Use the same writer and [GameFramework Stage 3](05_GameFramework.md#stage-3-simplify-level-description-and-immutable-view-publication).
+1. Exercise saved camera and lighting choices, invalid object references after a recook, and the largest valid scene in the [frozen checks](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#stage-3). The level document stores the authored choices and references used by the current loader. Use the same writer and [GameFramework Stage 3](05_GameFramework.md#stage-3-simplify-level-description-and-immutable-view-publication).
 2. Observe storage exhaustion during temporary output and confirm the full Editor shutdown bound with a pending save.
 3. Qualify the final relocated ShippingEditor reviewer archive once [BuildPackaging](09_BuildPackaging.md) supplies its reviewed release input inventory and matching products. Repeat the source-only admission, live edits, reset and supplied-file hash checks on that archive.
 

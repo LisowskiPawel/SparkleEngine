@@ -8,7 +8,11 @@
 
 namespace ECS
 {
-	MeshExtractionSystemExecution::MeshExtractionSystemExecution(const EntityRegistry& registry, const LevelResources& resources, std::uint32_t sceneIdentity, std::span<WorldExtractionStorage::MeshSlot> slots) :
+	MeshExtractionSystemExecution::MeshExtractionSystemExecution(
+	    const EntityRegistry& registry,
+	    const LevelResources& resources,
+	    std::uint32_t sceneIdentity,
+	    std::span<WorldExtractionStorage::MeshSlot> slots) :
 	    m_registry(registry),
 	    m_resources(resources),
 	    m_sceneIdentity(sceneIdentity),

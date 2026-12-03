@@ -24,7 +24,6 @@ public:
 
 	const std::filesystem::path& GetSourcePath() const noexcept { return m_sourcePath; }
 
-
 	void AcceptSavedDocument(LevelDesc description) noexcept;
 
 private:

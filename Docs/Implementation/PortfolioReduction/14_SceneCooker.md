@@ -86,7 +86,7 @@ Reuse the observed recook, save, rollback, cancellation and reduced-resolution G
 
 Remaining qualification:
 
-- Verify the reviewed Shipping package inventory when the hash-bound release inputs and matching shader export exist. Check the installed prepared scene and exclude superseded registry and constituent outputs.
+- Verify the reviewed Shipping package inventory when the qualified release inputs and matching shader export exist. Check the installed prepared scene and exclude superseded registry and constituent outputs.
 - Qualify full-resolution GPU output and equivalent-workload costs with the full native texture cook. The bounded smoke fixture verifies the prepared scene path on both APIs. It used reduced-resolution copies for the scene textures.
 - For GPU retirement stress, delay the existing completion boundary during a scene change and observe resource retirement through final queue settlement on both APIs.
 

@@ -147,8 +147,9 @@ namespace Files
 		}
 		const std::unique_ptr<void, decltype(&CloseHandle)> ownership(file, CloseHandle);
 		const auto temporaryPath = BuildTemporaryPath(path);
+		CleanupTemporaryFile(temporaryPath);
 		const auto bytes = std::as_bytes(std::span(text));
-		const bool bWritten = TryWriteAllBytes(temporaryPath, bytes, outErrorMessage);
+		const bool bWritten = TryWriteNewFileDurable(temporaryPath, bytes, outErrorMessage);
 		if (bWritten && cancellation.stop_requested())
 		{
 			outErrorMessage = "Document save cancelled before publication.";

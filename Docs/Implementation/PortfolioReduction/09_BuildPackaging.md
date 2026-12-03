@@ -221,7 +221,7 @@ Implement Stage 3 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md
 Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Exclude developer AssetCooker/TextureCooker/ShaderCompiler executables and source-only dependencies from reviewer package composition while keeping all workspace tools. Replace mandatory bespoke SBOM/provenance artifact workflow with one bounded file and dependency inventory with hashes for the supplied products and inputs, plus required notices. Update every generator/stager/validator reader together; do not remove runtime closure checks or matched shader/native debug identity. Package support metadata must describe what is actually shipped.
+Exclude developer AssetCooker/TextureCooker/ShaderCompiler executables and source-only dependencies from reviewer package composition while keeping all workspace tools. Replace the bespoke SBOM and provenance workflow with a bounded inventory of supplied files and dependencies plus required notices. Record input and product hashes in the local qualification receipt. Update the generator, stager and validator together. Preserve runtime closure checks and matched shader and native debug identity. Package support metadata must describe what ships.
 
 Acceptance criteria
 - Reference shape. Study CMake output and transitive target rules in Docs/References.md#integration-precedents and Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. A declared runtime output and its staging owner determine bundle membership. Keep the single inventory writer and package consumer narrow, with no separate provenance layer, duplicate payload scan or cooker artifacts in the reviewer path.
