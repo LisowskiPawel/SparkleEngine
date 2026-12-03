@@ -86,22 +86,10 @@ Finish the outstanding window and input cells in the [frozen checks](../../../bu
 
 ## Cleanup stage
 
-Review `SceneSkyInspector::Build` where sky override, field conversion and transaction submission meet. Review concrete value parsing overloads in `EditorViewportSettingsSerialization.cpp` while keeping the shared settings field list.
+Use the [cleanup receipt](../../../build/validation/portfolio-editor-cleanup-20261203/REPORT.md) and [shared stage protocol](README.md#stage-protocol).
 
-**Implementation prompt:**
-
-```text
-Implement the cleanup stage in Docs/Implementation/PortfolioReduction/02_Editor.md. Review Engine/Editor across the whole owner and its real callers. Ship ready deletions in the current session.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Start with Outliner, Details, console, shader results, preferences and level status. Delete redundant tooltip or hover text, hidden explanatory or debug copy, repeated status and panel-side exception relogging. Remove fields and formatting used only to present deleted copy. Keep discoverable controls, accessible names, actionable failures, save and undo/redo behavior, and meaningful capture controls.
-
-Exercise affected actions from the Editor with keyboard as well as pointer where relevant. Check an actionable failure and that save, undo and tool state still behave as required.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization and NVIDIA engineering standards in Docs/References.md#code-style. Trace each removed hover/status field through its panel and action. The existing command/result owner supplies needed feedback and the panel owns concise presentation, with no hidden copy model or giant UI handler.
-```
+- Link the current ShowcaseEditor candidate after the concurrent native build settles. Exercise the Outliner and Sky controls by pointer, keyboard undo and redo, source save and reload, Console input and shader reload failure, and the changed restart and capture controls on the matching build. Use a disposable source workspace for writes.
+- Complete the remaining versioning review through the viewport request, frame presentation and edit submission owners. Preserve stale-work rejection and existing undo behavior through their live identities.
 
 ## Ownership handover
 

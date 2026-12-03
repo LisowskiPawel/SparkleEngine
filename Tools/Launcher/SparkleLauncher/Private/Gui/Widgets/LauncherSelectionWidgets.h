@@ -30,5 +30,4 @@ namespace SparkleLauncher
 	    const QStringList& selectedScopes,
 	    QVector<QCheckBox*>& scopeBoxes,
 	    const std::function<void(QWidget*)>& registerFocusable);
-	void AddWorkflowAutomationNote(QVBoxLayout& layout, const QString& detail);
 }

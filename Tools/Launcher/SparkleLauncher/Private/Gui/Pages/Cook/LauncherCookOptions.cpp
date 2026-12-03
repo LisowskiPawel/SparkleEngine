@@ -75,11 +75,6 @@ namespace SparkleLauncher
 		cookLayout->addWidget(shaderSymbols);
 		QObject::connect(shaderSymbols, &QCheckBox::toggled, &settings, &LauncherSettings::SetShaderSymbols);
 
-		AddWorkflowAutomationNote(
-		    *cookLayout,
-		    selectedScopes.contains("shaders") ? QStringLiteral("ShaderCompiler discovers typed shaders and canonical targets. Incremental cooking preserves unaffected map entries.")
-		                                       : QStringLiteral("Incremental cooking reuses current outputs."));
-
 		const auto commitSelection = [&settings, scopeBoxes, selectionChanged](bool)
 		{
 			const QStringList selectedValues = CollectSelectedScopeValues(scopeBoxes);

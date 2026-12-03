@@ -86,7 +86,6 @@ namespace SparkleLauncher
 		ApplyStatusActionButtonPresentation(*button, "Sync", bAvailable ? "neutral" : "warning");
 		button->setEnabled(bCanSync && !bPending);
 		button->setAccessibleName("Sync " + label);
-		button->setToolTip(details);
 		button->setAccessibleDescription(details);
 		auto* status = AddStatusRow(layout, label, bPending ? QStringLiteral("Pending") : DependencyStatusText(observation.State), version, state, button);
 		auto* row = status->parentWidget();

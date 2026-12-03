@@ -21,7 +21,7 @@ namespace SparkleLauncher
 		const QStringList selectedScopes = settings.BuildScopes().split(QRegularExpression("[,;\\n]"), Qt::SkipEmptyParts);
 		QVector<QCheckBox*> scopeBoxes;
 
-		QVBoxLayout* buildLayout = AddOptionGroup(layout, "Choose products", "Select the products to build. CMake resolves their shared dependencies.");
+		QVBoxLayout* buildLayout = AddOptionGroup(layout, "Choose products", "Close Launcher before rebuilding its CMake target.");
 
 		QFrame* selectionPanel = new QFrame(buildLayout->parentWidget());
 		selectionPanel->setObjectName("WorkflowSelectionPanel");
@@ -31,7 +31,7 @@ namespace SparkleLauncher
 		selectionLayout->setContentsMargins(0, 0, 0, 0);
 		selectionLayout->setSpacing(0);
 		QVector<QCheckBox*> selectAllBoxes;
-		AddWorkflowScopeRow(*selectionLayout, "All", QString(), "Select every available product.", QString(), true, QStringList(), selectAllBoxes, registerFocusable);
+		AddWorkflowScopeRow(*selectionLayout, "All", {}, {}, {}, true, {}, selectAllBoxes, registerFocusable);
 		QCheckBox* selectAllBox = selectAllBoxes.front();
 
 		AddWorkflowScopeRow(*selectionLayout, "Editor", "editor", "Authoring, inspection, and developer tools.", settings.EditorProfile(), true, selectedScopes, scopeBoxes, registerFocusable);
@@ -49,8 +49,6 @@ namespace SparkleLauncher
 		    registerFocusable);
 
 		buildLayout->addWidget(selectionPanel);
-
-		AddWorkflowAutomationNote(*buildLayout, "CMake refreshes stale build files and skips current targets. To rebuild Launcher, close it and build SparkleLauncher with CMake.");
 
 		const auto commitSelection = [&settings, scopeBoxes, selectionChanged](bool)
 		{

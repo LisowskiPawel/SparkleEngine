@@ -238,22 +238,28 @@ namespace SparkleLauncher
 		QCheckBox* scopeBox = new QCheckBox(label, scopeRow);
 		scopeBox->setObjectName("WorkflowScopeCheckBox");
 		scopeBox->setProperty("ScopeValue", value);
-		scopeBox->setToolTip(detail);
+		scopeBox->setAccessibleDescription(detail);
 		scopeBox->setChecked(bAvailable && selectedScopes.contains(value));
 		scopeBox->setEnabled(bAvailable);
 		registerFocusable(scopeBox);
 		descriptionLayout->addWidget(scopeBox);
 
-		QLabel* scopeDescription = new QLabel(detail, scopeRow);
-		scopeDescription->setObjectName("WorkflowScopeDescription");
-		scopeDescription->setWordWrap(true);
-		descriptionLayout->addWidget(scopeDescription);
+		if (!detail.isEmpty())
+		{
+			auto* description = new QLabel(detail, scopeRow);
+			description->setObjectName("WorkflowScopeDescription");
+			description->setWordWrap(true);
+			descriptionLayout->addWidget(description);
+		}
 		scopeRowLayout->addLayout(descriptionLayout, 1);
 
-		QLabel* scopeMetadata = new QLabel(metadata, scopeRow);
-		scopeMetadata->setObjectName("WorkflowScopeMetadata");
-		scopeMetadata->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		scopeRowLayout->addWidget(scopeMetadata, 0);
+		if (!metadata.isEmpty())
+		{
+			auto* metadataLabel = new QLabel(metadata, scopeRow);
+			metadataLabel->setObjectName("WorkflowScopeMetadata");
+			metadataLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+			scopeRowLayout->addWidget(metadataLabel, 0);
+		}
 
 		scopeRow->setProperty("Selected", scopeBox->isChecked());
 
@@ -270,24 +276,5 @@ namespace SparkleLauncher
 
 		layout.addWidget(scopeRow);
 		scopeBoxes.push_back(scopeBox);
-	}
-
-	void AddWorkflowAutomationNote(QVBoxLayout& layout, const QString& detail)
-	{
-		QFrame* automationNote = new QFrame(layout.parentWidget());
-		automationNote->setObjectName("WorkflowAutomationNote");
-		automationNote->setMinimumWidth(LauncherUi::ScopeSelection::ContentMinWidth);
-		automationNote->setMaximumWidth(LauncherUi::ScopeSelection::ContentMaxWidth);
-		QHBoxLayout* automationLayout = new QHBoxLayout(automationNote);
-		automationLayout->setContentsMargins(LauncherUi::ScopeSelection::RowMargins);
-		automationLayout->setSpacing(LauncherUi::ScopeSelection::RowSpacing);
-		QLabel* automationTitle = new QLabel("AUTOMATIC", automationNote);
-		automationTitle->setObjectName("WorkflowAutomationTitle");
-		automationLayout->addWidget(automationTitle, 0, Qt::AlignTop);
-		QLabel* automationDetail = new QLabel(detail, automationNote);
-		automationDetail->setObjectName("WorkflowAutomationDetail");
-		automationDetail->setWordWrap(true);
-		automationLayout->addWidget(automationDetail, 1);
-		layout.addWidget(automationNote);
 	}
 }

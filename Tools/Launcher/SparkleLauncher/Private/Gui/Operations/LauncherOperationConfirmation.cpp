@@ -13,7 +13,11 @@ namespace SparkleLauncher
 		QStringList targets;
 		for (const auto& step : steps)
 		{
-			QString target = QString::fromStdString(step.DisplayName) + "\n" + QString::fromStdWString(step.DestructivePath.wstring());
+			QString target = QString::fromStdWString(step.DestructivePath.wstring());
+			if (step.DisplayName != step.DestructivePath.filename().string())
+			{
+				target.prepend(QString::fromStdString(step.DisplayName) + "\n");
+			}
 			if (!step.PreviewDetail.empty())
 			{
 				target += "\n" + QString::fromStdString(step.PreviewDetail);
@@ -24,7 +28,7 @@ namespace SparkleLauncher
 			}
 			targets.push_back(std::move(target));
 		}
-		return "Targets to clean:\n\n" + targets.join("\n");
+		return targets.join("\n\n");
 	}
 
 	bool ConfirmLauncherRunRequest(QWidget& parent, LauncherOperationRequest& request)
@@ -43,7 +47,7 @@ namespace SparkleLauncher
 		}
 
 		const bool bCustomCleanRequested = clean->bCleanLevelContent || !clean->RequestedCleanTargets.empty();
-		QString message = "Remove the selected outputs?";
+		QString message = "Remove the generated outputs listed in Show Details?";
 		if (clean->bCleanLevelContent)
 		{
 			message += "\n\nThis also disables catalog selection for all levels except Empty.";
