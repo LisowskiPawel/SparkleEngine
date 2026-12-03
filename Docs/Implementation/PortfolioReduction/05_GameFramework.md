@@ -74,24 +74,10 @@ Decisions: GF-08, GF-09, GF-15. [Implementation evidence](../../../build/validat
 
 Decisions: GF-01, GF-03, GF-04, GF-05, GF-07, RV-02, RV-03.
 
-**Implementation prompt:**
+[Runtime ownership and validation](../../../build/validation/portfolio-reduction/gameframework-stage-4/REPORT.md)
 
-```text
-Implement Stage 4 of Docs/Implementation/PortfolioReduction/05_GameFramework.md: Close reduced runtime path and explain ownership.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Consume SceneCooker-prepared Ozz runtime data and single prepared Knight scene; remove runtime offline-builder/old multi-asset adapters only in the stages owned by SceneCooker. Consolidate remaining neutral data contracts and component/resource iteration with current typed ECS. Keep intentionally retained material-variant/authored-instance capabilities even where current inputs do not exercise them.
-
-Acceptance criteria
-- Reference shape. Study Ozz offline builder and runtime sampling job in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. Runtime samples prepared data through a bounded job and commits its result at the game-owned boundary. Keep clip construction in the cooker and native task/storage mechanics out of the host flow.
-- Trace a Knight joint and an edited object from cooked identity through game jobs, immutable view, render extraction, GPU use and retirement. Run Empty, Knight, CesiumMan and Bistro switching under both APIs with cancellation/failure. Publish net source/state/storage reduction; retained feature support is demonstrated or its qualification stays open.
-
-Failure modes to reject
-- Runtime still builds offline Ozz data or follows hidden multi-asset fallback routes.
-- Knight animation/RT updates fail, or kept variants/instance capability are silently removed because current content lacks them.
-```
+- Qualify the current runtime consumer with the prepared skeleton and clip products from [SceneCooker Stage 1](14_SceneCooker.md#stage-1-move-ozz-preparation-into-cooking-and-narrow-resampling). That stage owns the producer, reader and `ozz_animation_offline` linkage cutover. The current reader still constructs Ozz runtime objects at load.
+- After a qualified Knight source supplies a bound moving joint, trace it through sampling, joint extraction, skinning, animated ray tracing and retirement on D3D12 and Vulkan. Pair the check with the [Knight motion gate](14_SceneCooker.md#deferred-knight-motion-qualification). The current prepared Knight manifest supplies static meshes only.
 
 ## Cleanup stage
 

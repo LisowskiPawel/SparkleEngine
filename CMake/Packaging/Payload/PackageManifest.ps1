@@ -20,7 +20,7 @@ function Assert-PackageManifest
             $file.Path.StartsWith('artifacts/gpu-crash/', [StringComparison]::OrdinalIgnoreCase) -or
             $file.Path -match '(^|/)recook\.signal$' -or
             $file.Path -match '(^|/)\.publication-incomplete$' -or
-            $file.Path -match '^artifacts/dev/Projects/[^/]+/Cooked/[^/]+\.sreg$' -or
+            $file.Path -match '^artifacts/dev/Projects/Showcase/Cooked/[^/]+\.sreg$' -or
             $file.Path -match '\.(pdb|ilk|obj|lib|exp|cpp|cxx|h|hpp)$' -or
             $file.Path -match '(^|/)(build|_deps|\.git|Cache|Logs|Settings)(/|$)' -or
             $file.Path -match '(^|/)(Sponza|ModernSponza)/.*\.(glb|gltf|bin|dds|png|jpg|ktx2)$')

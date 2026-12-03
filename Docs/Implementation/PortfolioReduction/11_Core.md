@@ -2,9 +2,9 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Remaining work covers product-root ownership and the final Core caller checks. Use the [shared stage protocol](README.md#stage-protocol).
+Remaining work covers the final Core caller checks. Use the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 11 of 21 (first focused visit).** Start with Stage 2 in Wave 4. Resume Stage 3 in Wave 7 after Application and final root/DLL consumers. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 11 of 21.** Resume Stage 3 in Wave 7 after Application and final DLL consumers. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 [Design and baseline record](../../../build/validation/portfolio-reduction/core-stage-0/20261128-de3d090/README.md)
 
@@ -14,16 +14,16 @@ Keep neutral mechanisms and make product layout authority small and explicit.
 
 **Retain:** CVar execution, category logging, events/subscriptions, child-process supervision, path containment/publication, UTF-8/JSON/hash mechanisms and their concurrency/lifetime contracts.
 
-**Target flow:** Host/product composition selects roots -> neutral Core values/mechanisms validate and operate -> domain owners interpret products/results. Core has no Editor/Renderer dependency.
+**Target flow:** Hosts admit one layout and initialize its content paths once. Domain consumers use the resulting paths and Core filesystem mechanisms.
 
 Dominant execution owner for: CO-01, CO-02, CO-03, CO-04, CO-05, CO-06. Cross-module deletion/refactoring is authorized for this owner's complete system; keep touched module dependency/lifetime rules.
 
 ## Adapt the surviving design
 
-- **Product policy leaves Core:** composition supplies the selected product/workspace roots once. Core validates explicit paths and provides neutral filesystem/process/publication mechanisms; remove competing discovery caches, project selection and forwarding APIs from consumers. Keep a single authority without a new global service locator.
+- **Content path ownership:** Core resolves the fixed Showcase layout and holds immutable process paths. Hosts supply explicit overrides at startup. Keep containment, file publication, and process supervision independent of the Showcase layout.
 - **Narrow actual mechanisms:** reshape callers around explicit inputs and results and existing retained library facilities. Keep logging/CVar/event/process ownership and concurrency boundaries cohesive; remove a wrapper or duplicate store only when the full caller chain no longer needs its invariant. No broad rewrite of retained foundation contracts is authorized by this stage.
 
-**Structural acceptance:** trace Launcher, host and tool startup to the same root authority, including explicit overrides, missing paths, containment and DLL callers. Show no upward Core dependency or hidden duplicated roots. Moving discovery elsewhere unchanged or scattering fixed paths through callers fails.
+**Structural acceptance:** trace real DLL callers through the public contracts and private implementations. Verify containment, publication, and process lifetime independently of the fixed content layout.
 
 **References used in the stages.** [Code organization examples](../../References.md#code-style), [Integration precedents](../../References.md#integration-precedents). Each prompt identifies the counterpart and the local source shape to accept.
 
@@ -31,38 +31,7 @@ Apply the [shared before/after design gate](README.md#reshape-the-surviving-desi
 
 ## Footprint and reduction obligation
 
-The [frozen baseline](README.md#footprint-and-size-targets) counted **127 files / 7,278 physical code/script lines**. CO-06 covers a measured containing scope of **23 files / 1,128 lines**. Count the full replacement and its callers against that scope.
-
-## Named retirement closure
-
-These are source-audit seeds for the owning stages, including indirect code/build/data paths. Follow the shared last-consumer fixed-point procedure; names alone are not a blind delete list. Refresh actual callers before editing. Remove a closure row only when its owning stage is verified complete; split a partially delivered row rather than retain a completed diary. Full third-party runtime/build removals require their own last-consumer proof.
-
-| Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
-| --- | --- | --- |
-| CO-06; stage 2 | Duplicate Core-owned product/layout discovery. Close engine/project/cooked root scans, product-selection defaults, mirrored root records, forwarding API/global mutable state and tool/runtime callers after composition supplies one small authority. | Neutral containment/filesystem/publication and one source/package layout contract; relocated runtime and concurrent immutable roots. |
-
-## Stage 2: Replace product-root discovery with one bounded authority
-
-Decisions: CO-06.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 2 of Docs/Implementation/PortfolioReduction/11_Core.md: Replace product-root discovery with one bounded authority.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-With ToolSupport/host composition, pass the minimum explicit engine/Showcase/cooked roots to actual consumers or retain a smaller existing root owner. Remove duplicate discovery/project scans and forwarding state. Keep one layout contract for source and extracted products, no universal path service or per-module mirrored roots. Do not delete Core primitives merely because policy moves.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization in Docs/References.md#code-style and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. Pass one small root contract from real host composition to neutral Core owners and actual consumers. Keep publication/containment independent of selection and delete rediscovery, mirrors and forwarding accessors.
-- Before retiring the old path, demonstrate fewer APIs/state/lines across Core plus new composition/callers. Relocated Launcher/Editor/Game, tools, content reads and path overrides resolve correctly without source prerequisites for reviewer runs. Concurrent readers see initialized immutable roots; initialization is not a global hot-path lock.
-
-Failure modes to reject
-- Root policy is merely moved with the same code/state, or two discovery authorities survive.
-- Relocated products require source/project discovery, or parallel readers observe uninitialized/changing roots.
-```
+The [frozen baseline](README.md#footprint-and-size-targets) counted **127 files / 7,278 physical code/script lines**.
 
 ## Stage 3: Close neutral contract and DLL caller checks
 

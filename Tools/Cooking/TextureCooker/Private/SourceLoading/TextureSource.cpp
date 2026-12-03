@@ -8,6 +8,8 @@
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/PathUtils.h"
 
+#include <algorithm>
+#include <array>
 #include <vector>
 #include <Windows.h>
 #include <objbase.h>
@@ -63,50 +65,56 @@ namespace TextureSourceLoading
 
 	constexpr auto WicFlags = static_cast<WIC_FLAGS>(WIC_FLAGS_FORCE_RGB | WIC_FLAGS_NO_16BPP | WIC_FLAGS_IGNORE_SRGB);
 
-	TexMetadata ReadNativeMetadata(std::span<const std::uint8_t> bytes, std::wstring_view extension)
+	enum class NativeTextureFormat
+	{
+		Dds,
+		RadianceHdr,
+		Jpeg,
+	};
+
+	TexMetadata ReadNativeMetadata(std::span<const std::uint8_t> bytes, NativeTextureFormat format)
 	{
 		TexMetadata metadata{};
 		HRESULT result = E_INVALIDARG;
-		if (extension == L".dds")
+		switch (format)
 		{
-			result = GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, metadata);
-		}
-		else if (extension == L".hdr" || extension == L".hdri")
-		{
-			result = GetMetadataFromHDRMemory(bytes.data(), bytes.size(), metadata);
-		}
-		else if (extension == L".jpg" || extension == L".jpeg" || extension == L".bmp" || extension == L".gif")
-		{
-			InitializeTextureWicApartment();
-			result = GetMetadataFromWICMemory(bytes.data(), bytes.size(), static_cast<WIC_FLAGS>(WicFlags | WIC_FLAGS_ALL_FRAMES), metadata);
-			if (SUCCEEDED(result) && metadata.arraySize != 1)
+			case NativeTextureFormat::Dds:
+				result = GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, metadata);
+				break;
+			case NativeTextureFormat::RadianceHdr:
+				result = GetMetadataFromHDRMemory(bytes.data(), bytes.size(), metadata);
+				break;
+			case NativeTextureFormat::Jpeg:
 			{
-				throw Diagnostics::Error("Animated or multi-frame raster sources are unsupported.");
+				constexpr std::array<std::uint8_t, 3> jpegPrefix{0xff, 0xd8, 0xff};
+				if (bytes.size() < jpegPrefix.size() || !std::ranges::equal(jpegPrefix, bytes.first(jpegPrefix.size())))
+				{
+					throw Diagnostics::Error("Source texture does not have a JPEG signature.");
+				}
+				thread_local const ComApartment comApartment;
+				result = GetMetadataFromWICMemory(bytes.data(), bytes.size(), WicFlags, metadata);
+				break;
 			}
-		}
-		else
-		{
-			throw Diagnostics::Error("Unsupported source texture extension.");
 		}
 		CheckTextureOperation(result, "read source metadata");
 		return metadata;
 	}
 
-	ScratchImage DecodeNativeSource(std::span<const std::uint8_t> bytes, std::wstring_view extension, const TexMetadata& admitted)
+	ScratchImage DecodeNativeSource(std::span<const std::uint8_t> bytes, NativeTextureFormat format, const TexMetadata& admitted)
 	{
 		ScratchImage images;
 		HRESULT result = E_INVALIDARG;
-		if (extension == L".dds")
+		switch (format)
 		{
-			result = LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, images);
-		}
-		else if (extension == L".hdr" || extension == L".hdri")
-		{
-			result = LoadFromHDRMemory(bytes.data(), bytes.size(), nullptr, images);
-		}
-		else
-		{
-			result = LoadFromWICMemory(bytes.data(), bytes.size(), WicFlags, nullptr, images);
+			case NativeTextureFormat::Dds:
+				result = LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, images);
+				break;
+			case NativeTextureFormat::RadianceHdr:
+				result = LoadFromHDRMemory(bytes.data(), bytes.size(), nullptr, images);
+				break;
+			case NativeTextureFormat::Jpeg:
+				result = LoadFromWICMemory(bytes.data(), bytes.size(), WicFlags, nullptr, images);
+				break;
 		}
 		CheckTextureOperation(result, "decode source");
 
@@ -117,14 +125,19 @@ namespace TextureSourceLoading
 		}
 		return images;
 	}
+
+	TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes, NativeTextureFormat format, const TextureCookRequest& request, TextureCookMemoryLimiter& processingMemory)
+	{
+		const auto metadata = ReadNativeMetadata(bytes, format);
+		TextureSource source;
+		const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), request);
+		source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
+		source.Images = DecodeNativeSource(bytes, format, metadata);
+		return source;
+	}
 }
 
 using namespace TextureSourceLoading;
-
-void InitializeTextureWicApartment()
-{
-	thread_local const ComApartment comApartment;
-}
 
 TextureSource LoadTextureSource(const TextureCookRequest& request, TextureCookMemoryLimiter& processingMemory)
 {
@@ -135,15 +148,21 @@ TextureSource LoadTextureSource(const TextureCookRequest& request, TextureCookMe
 	{
 		return LoadExrTextureSource(bytes, request, processingMemory);
 	}
-	if (extension == L".png" || extension == L".psd" || extension == L".pic" || extension == L".pnm" || extension == L".ppm" || extension == L".pgm" || extension == L".tga")
+	if (extension == L".png" || extension == L".tga")
 	{
 		return LoadRasterTextureSource(bytes, request, processingMemory);
 	}
-
-	const auto metadata = ReadNativeMetadata(bytes, extension);
-	TextureSource source;
-	const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), request);
-	source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
-	source.Images = DecodeNativeSource(bytes, extension, metadata);
-	return source;
+	if (extension == L".dds")
+	{
+		return LoadNativeTextureSource(bytes, NativeTextureFormat::Dds, request, processingMemory);
+	}
+	if (extension == L".hdr" || extension == L".hdri")
+	{
+		return LoadNativeTextureSource(bytes, NativeTextureFormat::RadianceHdr, request, processingMemory);
+	}
+	if (extension == L".jpg" || extension == L".jpeg")
+	{
+		return LoadNativeTextureSource(bytes, NativeTextureFormat::Jpeg, request, processingMemory);
+	}
+	throw Diagnostics::Error("Unsupported source texture extension.");
 }

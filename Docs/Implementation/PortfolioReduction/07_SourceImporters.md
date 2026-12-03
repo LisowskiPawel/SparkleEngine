@@ -53,6 +53,8 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 Decisions: IM-08, IM-09.
 
+The selection and curve cuts remain conditional. The intended sources are CesiumMan's unnamed clip at index 0 and the equivalent prepared take for Knight's `Take 001` at index 0. The current Knight cook and the recovered-skin fixture both emit zero clips. CesiumMan's cooked clip preserves its duration and all 57 channels, but the current Ozz playback exceeds the frozen local translation and rotation bounds. Resume once Knight has a qualified moving take and both prepared clips pass the pose, skinning, previous-frame and RT checks on D3D12 and Vulkan. [Knight motion gate](14_SceneCooker.md#deferred-knight-motion-qualification) · [Native cook and sampling evidence](../../../build/validation/portfolio-reduction/sourceimporters-stage-2/REPORT.md)
+
 **Implementation prompt:**
 
 ```text

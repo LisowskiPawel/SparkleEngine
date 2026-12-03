@@ -47,30 +47,30 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
 | AC-03; stage 1 | Unused extra AssetCooker subset/category interfaces. Identify actual extra interface before deletion; prune command registrations, category enum/planner/executor switches and caller-specific state only after updating retained callers. | Launcher actively calls cook-assets/cook-textures; keep them or update all callers in one change. No blanket category deletion. |
-| AC-04; stage 1 | ALL/multi-project/permissive positional CLI. Retire alternate tokens/aliases/project enumeration, argument-escaping/reordering complexity, duplicated profile/root derivation, help/validation and Launcher caller assumptions after one explicit grammar is live. | Showcase profiles/root contracts, shared tool startup, noninteractive calls and parallel scene work. |
+| AC-04; stage 1 | Permissive positional CLI. Retire argument-escaping/reordering complexity, duplicate profile derivation and now-unused help/validation once Launcher uses the explicit grammar. | Showcase profiles/root contracts, shared tool startup, noninteractive calls and parallel scene work. |
 | AC-05; stage 1 | AssetCooker shader-stage wrapper. Retire shader runner/source/CMake dependency plus cook-shaders/full-project promises, categories and executor branches unique to that wrapper; update help/tests/callers. | Launcher -> ShaderCompiler sequence already used today, ShaderCompiler executable, Cook All and Editor compile/reload. |
 
-## Stage 1: Remove project/category/argument generality and duplicate shader sequencing
+## Stage 1: Narrow the CLI and remove duplicate shader sequencing
 
 Decisions: AC-03, AC-04, AC-05.
 
 **Implementation prompt:**
 
 ```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/12_AssetCooker.md: Remove project/category/argument generality and duplicate shader sequencing.
+Implement Stage 1 of Docs/Implementation/PortfolioReduction/12_AssetCooker.md: Narrow the CLI and remove duplicate shader sequencing.
 
 Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Required delivery:
-Fix the sole product to Showcase and use a small explicit CLI. Retire ALL/discovery, permissive positional permutations and unused fine-grained subsets; retain/update the active cook-assets/cook-textures callers together. Remove AssetCooker-owned shader stage and narrow cook-project/cook-shaders promises; Launcher already sequences ShaderCompiler. Keep one working Cook All and noninteractive Editor/Launcher integration.
+Keep the fixed Showcase layout and use a small explicit CLI. Retire permissive positional permutations and unused fine-grained subsets. Update the active cook-assets and cook-textures callers together. Remove AssetCooker-owned shader stage and narrow cook-project/cook-shaders promises; Launcher already sequences ShaderCompiler. Keep one working Cook All and noninteractive Editor/Launcher integration.
 
 Acceptance criteria
 - Reference shape. Study ShaderMake frontend in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. The CLI parses one explicit request and hands it to the cook plan. Compose only the actual asset/texture stages and let Launcher own shader sequencing. Remove rejected-mode state and avoid merging parser, planning and execution.
-- CLI validation/help and Launcher callers agree on one grammar; full/asset/texture/shader actions reach the correct retained owners. Failed stages preserve accepted outputs. No second project discovery or duplicate shader runner remains.
+- CLI validation/help and Launcher callers agree on one grammar; full/asset/texture/shader actions reach the correct retained owners. Failed stages preserve accepted outputs. Launcher owns the shader runner.
 
 Failure modes to reject
 - Removing category CLI generality breaks Launcher cook-assets/cook-textures or Cook All.
-- Both Launcher and AssetCooker still sequence shaders, or unsupported positional/ALL aliases remain.
+- Both Launcher and AssetCooker still sequence shaders, or unsupported positional aliases remain.
 ```
 
 ## Stage 3: Consolidate parallel preparation/publication

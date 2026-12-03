@@ -4,7 +4,7 @@
 
 Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 10 of 21 (first focused visit).** Start: Stage 1 in Wave 4. Resume / dependency: Stage 2 at the end of Wave 5 after the fixed Knight recipe and source users settle. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 10 of 21.** Resume Stage 2 at the end of Wave 5 after the fixed Knight recipe and source users settle. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 [Design and baseline record](../../../build/validation/portfolio-reduction/toolsupport-stage0/design.md)
 
@@ -37,7 +37,6 @@ Measured containing scopes that need a smaller replacement (overlapping; **not d
 
 | Decision | Existing shared/replacement scope |
 | --- | --- |
-| TS-02 | 5 files / 524 lines |
 | TS-03 | 8 files / 1,053 lines |
 | TS-04 | 6 files / 760 lines |
 
@@ -47,32 +46,8 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
-| TS-02; stage 1 | General project discovery/selection. Retire ToolSupport catalog/project enumerators, Core/product root fallback, Launcher selectors, cooker ALL paths, CMake Projects.cmake project discovery and package project matrices together. | Only Showcase is a user project; internal Engine/shared shader scopes, standalone Launcher and real root overrides remain. |
 | TS-03; stage 2 | Scene-family/variant presentation framework. Remove Family/VariantKind parsing/fields/enums, derived row grouping, selection models/delegates and unused GUI/CLI formatting while flattening retained scene entries. | Actual pack dependency/acquisition edges needed for Knight preparation and retained content readiness, not a duplicated browser model. |
 | TS-04; stage 2 | Unused catalog admission/capability policy. Review validator/reader fields, unsupported/download/game capability branches and duplicated reasons against retained packs; remove field producers and consumers together only when none remains. | Manual-source/acquisition/integrity/required-input errors and necessary pack parent relationships; entry removal alone is not proof of dead policy. |
-
-## Stage 1: Retire general multi-project discovery as one cross-module system
-
-Decisions: TS-02.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/10_ToolSupport.md: Retire general multi-project discovery as one cross-module system.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Fix user-product selection to Showcase across ToolSupport, Core/product composition, Launcher, cookers, CMake and packaging. Remove project enumeration/selection/fallback state and duplicate discovery. Keep internal Engine/shared shader domains, standalone Launcher and required source/cooked root distinction; they are not extra user projects.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization in Docs/References.md#code-style and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. Host composition selects Showcase once and passes concrete paths to shared tools. Eliminate independent discovery and mirrors in callers while preserving internal shader domains and package-relative roots.
-- Source and relocated reviewer products identify Showcase without scanning for another project. Explicit path overrides work; a missing developer source catalog does not block a prepared runtime. No hidden ALL/project selector remains in retained entry points; roots have one authority with Core stage 2.
-
-Failure modes to reject
-- Showcase-only policy leaves project/ALL selectors or duplicate root discovery alive elsewhere.
-- Internal Engine/shared-shader/standalone Launcher boundaries are mistaken for extra projects and deleted.
-```
 
 ## Stage 2: Flatten presentation and delete unused admission branches
 
