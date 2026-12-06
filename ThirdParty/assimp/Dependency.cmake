@@ -10,7 +10,7 @@ sparkle_declare_git_dependency(assimp
     https://github.com/assimp/assimp.git
     ${_sparkle_assimp_revision}
     ID assimp VERSION "5.4.3 + patch-sha256:${_assimp_patch_hash}" PACKAGE_NAME "Assimp" LICENSE_ID "BSD-3-Clause"
-    REQUIRED_PATHS CMakeLists.txt LICENSE include/assimp/Importer.hpp contrib/poly2tri/LICENSE contrib/utf8cpp/doc/LICENSE contrib/openddlparser/LICENSE)
+    REQUIRED_PATHS CMakeLists.txt LICENSE include/assimp/Importer.hpp contrib/utf8cpp/doc/LICENSE contrib/unzip/MiniZip64_info.txt)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
@@ -30,6 +30,11 @@ function(sparkle_add_assimp)
     set(ASSIMP_BUILD_ALL_IMPORTERS_BY_DEFAULT OFF)
     set(ASSIMP_BUILD_FBX_IMPORTER ON)
     set(ASSIMP_BUILD_PLY_IMPORTER OFF)
+    foreach(importer IN ITEMS BLEND GLTF IFC OPENGEX)
+        set(ASSIMP_BUILD_${importer}_IMPORTER OFF)
+    endforeach()
+    set(ASSIMP_BUILD_DRACO OFF)
+    set(ASSIMP_BUILD_DRACO_STATIC OFF)
     # Pinned Assimp uses the legacy POST_BUILD default; make that supported policy explicit.
     set(_sparkle_previous_cmp0175_default "${CMAKE_POLICY_DEFAULT_CMP0175}")
     set(CMAKE_POLICY_DEFAULT_CMP0175 OLD)
@@ -57,6 +62,8 @@ if(TARGET assimp)
         message(FATAL_ERROR "Assimp's material source membership changed; review the bounds patch before building.")
     endif()
     list(APPEND _assimp_sources "${_assimp_build_source}/code/Material/MaterialSystem.cpp")
+    # Upstream lists these helpers even with their format readers disabled.
+    list(FILTER _assimp_sources EXCLUDE REGEX "(^|/)contrib/(clipper|Open3DGC|openddlparser|poly2tri)/")
     set_property(TARGET assimp PROPERTY SOURCES "${_assimp_sources}")
     set_property(SOURCE "${_assimp_build_source}/code/Material/MaterialSystem.cpp" TARGET_DIRECTORY assimp
         APPEND PROPERTY INCLUDE_DIRECTORIES "${assimp_SOURCE_DIR}/code/Material")
@@ -66,10 +73,7 @@ if(TARGET assimp)
     set_target_properties(assimp PROPERTIES FOLDER "ThirdParty/assimp")
 
     sparkle_add_dependency_source_package(assimp assimp)
-    sparkle_add_bundled_source_package(assimp assimp "Assimp bundled OpenDDL" MIT contrib/openddlparser/LICENSE)
-    sparkle_add_bundled_source_package(assimp assimp "Assimp bundled poly2tri" BSD-3-Clause contrib/poly2tri/LICENSE)
     sparkle_add_bundled_source_package(assimp assimp "Assimp bundled utf8cpp" BSL-1.0 contrib/utf8cpp/doc/LICENSE)
-    sparkle_add_bundled_source_package(assimp assimp "Assimp bundled Clipper" BSL-1.0 contrib/clipper/License.txt)
-    sparkle_add_bundled_source_package(assimp assimp "Assimp bundled Open3DGC" MIT contrib/Open3DGC/o3dgcCommon.h)
-    sparkle_add_bundled_source_package(assimp assimp "Assimp bundled minizip" "Zlib AND Info-ZIP" contrib/unzip/unzip.c contrib/unzip/crypt.h)
+    sparkle_add_bundled_source_package(assimp assimp "Assimp bundled minizip" Zlib
+        contrib/unzip/unzip.c contrib/unzip/MiniZip64_info.txt)
 endif()

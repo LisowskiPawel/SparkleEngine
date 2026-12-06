@@ -42,10 +42,10 @@ The 20% support-code target is **67,682 lines or fewer**, a gap of **3,145** at 
 
 | Approved change | Candidate net support-code reduction | Adoption status |
 | --- | ---: | --- |
-| [Reference renderer retirement](ReferencePathTracerRetirement.md) | 1,469 | Stage 0 froze the refreshed source pair. Build and cook acceptance on that pair and native adoption checks remain open. |
+| [Reference renderer retirement](ReferencePathTracerRetirement.md) | 1,587 | [Stage 1 acceptance](../../../build/validation/portfolio-reduction/reference-retirement-stage-1-20261206/REPORT.md) passed on the refreshed isolated pair. Paired native qualification and adoption remain open. |
 | [Sole Clang/Ninja DLL build route](../../../build/validation/portfolio-reduction/buildpackaging-stage1/live-20261206/REPORT.md) | 562 | Code acceptance passed in the full-changelist candidate. Matched timing and canonical migration remain in [build qualification](09_BuildPackaging.md#stage-0-finish-the-native-build-timing-baseline). |
 
-If both adopt at those sizes, support code reaches **68,796 lines**. The verified Core and ShaderCompiler publication changes remove another **52** and **397** lines, respectively, bringing the projection to **68,347** with **665** left. The two remaining allocations total **855 lines**. Measure each replacement before crediting savings. [Core Stage 4](11_Core.md#stage-4-simplify-file-set-publication) · [ShaderCompiler delivery receipt](../../../build/validation/portfolio-reduction/shadercompiler-stage-4/REPORT.md)
+If both adopt at those sizes, support code reaches **68,678 lines**. The verified Core and ShaderCompiler publication changes remove another **52** and **397** lines, respectively, bringing the projection to **68,229** with **547** left. The two remaining allocations total **855 lines**. Measure each replacement before crediting savings. [Core Stage 4](11_Core.md#stage-4-simplify-file-set-publication) · [ShaderCompiler delivery receipt](../../../build/validation/portfolio-reduction/shadercompiler-stage-4/REPORT.md)
 
 | Owning stage | Net design objective | Work to size |
 | --- | ---: | --- |
@@ -54,7 +54,7 @@ If both adopt at those sizes, support code reaches **68,796 lines**. The verifie
 
 Run these reviews while adoption checks are open where the source paths are independent. Refresh the remaining gap after each landing. If a candidate grows or a refactor cannot preserve its contract within its design objective, record the measured delta and review the next owner slice before allocating more work. Credit the Reference-specific host deletion once under Renderer. The size target passes when the submission inventory reaches 67,682 support-code lines or fewer. Record any shortfall as open and leave the accepted scope in force.
 
-Keep [automatic batching](01_Renderer.md#stage-3-remove-automatic-mesh-batching-only-through-its-cost-gate), [clip and curve narrowing](07_SourceImporters.md#stage-2-narrow-qualified-clip-and-curve-inputs) and [enkiTS patch pruning](20_ThirdParty.md#stage-1-retire-only-unused-enkits-extensions-after-consumers-vanish) gated independently. The size projection uses zero lines from these cuts. Authored shader lines, maintained patch lines and package bytes have their own counts. BU-05 remains an unanswered product-import choice. Editor already meets its original review ceiling, so focus its remaining work on the retained behavior and shared contracts.
+Keep [automatic batching](01_Renderer.md#stage-3-remove-automatic-mesh-batching-only-through-its-cost-gate), [clip and curve narrowing](07_SourceImporters.md#stage-2-narrow-qualified-clip-and-curve-inputs) and [enkiTS patch adoption](20_ThirdParty.md#product-qualification-stage) gated independently. The size projection uses zero lines from these cuts. Authored shader lines, maintained patch lines and package bytes have their own counts. BU-05 remains an unanswered product-import choice. Editor already meets its original review ceiling, so focus its remaining work on the retained behavior and shared contracts.
 
 ## Module ownership and delivery
 
@@ -81,7 +81,7 @@ The 194 decisions below retain the original owners. Source cuts with a dependent
 | [17. Application hosts](17_Application.md) | AP-01, AP-02, AP-04, AP-05, AP-06, AP-08, AP-09, AP-10, AP-11 | The fixed threaded path is in production. Host composition passed on the isolated Reference retirement candidate. Final-product qualification remains. [Host checks](../../../build/validation/portfolio-reduction/application-stage0-20261128/follow-up-20261206/REPORT.md) |
 | [18. Shader assets and rendering data](../PortfolioScopeDecisions.md#shader-assets-and-rendering-data) | SH-01, SH-02, SH-03 | Candidate shader contracts closed. [Renderer qualification](01_Renderer.md#product-qualification-stage) owns the final registered products and native checks. |
 | [19. Platform](#native-window-and-input-qualification) | PL-01, PL-02, PL-03, PL-04 | SDL3 source path delivered. Remaining native window and input checks follow the matching products. |
-| [20. Third-party integration maintenance](20_ThirdParty.md) | TP-01, TP-02, TP-03, TP-04 | Patch and native ABI/deployment closure follows the final consumers and selected build. |
+| [20. Third-party integration maintenance](20_ThirdParty.md#product-qualification-stage) | TP-01, TP-02, TP-03, TP-04 | Qualify the final staged dependency and diagnostic inventory and the isolated enkiTS candidate. |
 | [21. Documentation and ownership handover](21_Documentation.md) | DO-01, DO-02, DO-03 | Prune during each delivery change. The final source walkthrough and independent reader rehearsal remain. |
 
 ## Cross-module systems: one owner each
@@ -103,8 +103,8 @@ Take the first ready source change. Use focused local inputs such as Empty, Corn
 | Priority | Code stages | Source exit |
 | --- | --- | --- |
 | 1 | [Launcher 3](03_Launcher.md#stage-3-replace-buildstatus-bookkeeping-with-a-small-execution-flow) and [GameFramework 4](05_GameFramework.md#stage-4-close-reduced-runtime-path-and-explain-ownership) | Work through the measured [size plan](#remaining-reduction-work), taking independent slices first. Use the actual changed entry points with small local inputs. |
-| 2 | [Reference retirement 1](ReferencePathTracerRetirement.md#stage-1--reconcile-the-complete-removal-candidate), [Renderer 3–4 and cleanup](01_Renderer.md#stage-3-remove-automatic-mesh-batching-only-through-its-cost-gate), [Application cleanup](17_Application.md#cleanup-stage) | Verify the refreshed isolated retirement and simplify retained data, frame and host paths. Verify actual callers and contracts. Keep batching in the current production route while its gate is open. |
-| 3 | [ThirdParty 1–2](20_ThirdParty.md#stage-1-retire-only-unused-enkits-extensions-after-consumers-vanish), [Documentation 2](21_Documentation.md#stage-2-handover-a-small-readable-architecture-and-reviewer-entry-path) | Close patch, staging and handover work. Take [SourceImporters 2](07_SourceImporters.md#stage-2-narrow-qualified-clip-and-curve-inputs) when its named inputs are ready. |
+| 2 | [Renderer 3–4 and cleanup](01_Renderer.md#stage-3-remove-automatic-mesh-batching-only-through-its-cost-gate), [Application cleanup](17_Application.md#cleanup-stage) | Simplify retained data, frame and host paths. Verify actual callers and contracts. Keep batching in the current production route while its gate is open. |
+| 3 | [Documentation 2](21_Documentation.md#stage-2-handover-a-small-readable-architecture-and-reviewer-entry-path) | Close handover work. Take [SourceImporters 2](07_SourceImporters.md#stage-2-narrow-qualified-clip-and-curve-inputs) when its named inputs are ready. |
 
 ### Product qualification queue
 

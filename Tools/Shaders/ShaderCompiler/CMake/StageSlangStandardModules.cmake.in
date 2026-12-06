@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.30)
 
 # Generated from the same module enumeration as the toolchain/package inventory.
 set(_module_names [==[@_shader_module_names@]==])
-set(_module_files [==[@_shader_module_files@]==])
+set(_module_files [==[@SLANG_STANDARD_MODULE_FILES@]==])
 
 if(NOT IS_DIRECTORY "${SPARKLE_SLANG_MODULE_SOURCE_DIRECTORY}" OR
    NOT IS_DIRECTORY "${SPARKLE_RUNTIME_DIRECTORY}" OR

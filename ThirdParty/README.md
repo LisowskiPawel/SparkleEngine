@@ -1,6 +1,6 @@
 # Third-party integrations
 
-[Integration contract](../Docs/ThirdPartyMigration.md#ownership-and-dependency-workflow) | [Primary precedents](../Docs/References.md#integration-precedents)
+[Module ownership](../Docs/Engineering.md#module-boundaries) | [Build and delivery](../Docs/Engineering.md#build-and-delivery) | [Integration precedents](../Docs/References.md#integration-precedents)
 
 Start with the dependency's `Dependency.cmake`: it owns identity, required inputs, build options, targets and package facts. Optional `Bindings/` contains Sparkle-authored compile carriers/configuration; `Patches/` contains maintained upstream corrections. Fetched vendor source remains in ignored `build/_deps`, and each configured tree owns its compiled and patched outputs. The checked-in D3DX12 header lives separately under `D3DX12/Include`, beside its license and origin record.
 
