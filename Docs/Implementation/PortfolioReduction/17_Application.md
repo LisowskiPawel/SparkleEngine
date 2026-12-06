@@ -4,7 +4,7 @@
 
 Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 17 of 21 (first focused visit).** Start: Stages 1-2 at the start of Wave 7. Resume / dependency: Both stages follow Reference/incident removal and the narrowed root/world contracts. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 17 of 21 (first focused visit).** Stage 1 has remaining qualification. Stage 2 has remaining Reference-dependent cleanup and qualification. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 [Design and baseline record](../../../build/validation/portfolio-reduction/application-stage0-20261128/REPORT.md)
 
@@ -47,7 +47,7 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
-| AP-11; stage 1 | Selectable CPU render-thread/frame-lead diagnostic modes. Retire r.ThreadedRenderer/r.RenderPipelineDepth registration, command/UI/persistence/default fields, settings mirrors and otherwise unused alternate execution branches through Renderer configuration/frame queue. | Threaded production game/render owners, bounded frames, parallel jobs/recording, queue synchronization and necessary diagnostic build support. |
+| AP-11; stage 1 | Qualify the fixed execution policy through the retained hosts and confirm selector rejection on current build outputs. | Separate game and render owners, two CPU handoff slots, native frame jobs and recording, and GPU queue synchronization. |
 
 ## Existing task and shutdown integration constraints
 
@@ -63,49 +63,19 @@ Task-runtime code delivery closes with actual owner/capacity/lifetime checks and
 
 ## Stage 1: Fix production execution policy and remove diagnostic selectors
 
-Decisions: AP-11.
+AP-11 source delivery uses separate game and render threads and a two-slot CPU handoff. The Game build reached Empty on both APIs and passed the D3D12 resize and close smoke. Editor needs a coherent rebuild after the concurrent source and cache activity settles. Performance comparison needs an executed baseline and a trace-capable environment. [Source and qualification record](../../../build/validation/portfolio-reduction/application-stage0-20261128/STAGE-1.md)
 
-**Implementation prompt:**
-
-```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/17_Application.md: Fix production execution policy and remove diagnostic selectors.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Remove runtime/UI/CLI/CVar selection of CPU render-thread mode and frame lead, then delete unused alternate-mode branches. Preserve separate game/render owners, bounded frame handoff, parallel frame preparation and recording, actual worker execution and orderly shutdown. Pick the already intended threaded production policy; do not force single-thread or one-frame global drains to reduce branches.
-
-Acceptance criteria
-- Reference shape. Study enkiTS C task scheduler API in Docs/References.md#integration-precedents and Epic Render Dependency Graph in Docs/References.md#code-style. Select the single production execution policy in host composition. Leave task ranges and dependency-correct parallel recording to existing native owners. Keep switches and global waits out of the frame workflow.
-- Trace game/render overlap and independent worker jobs on retained scenes. Repeated startup, switch, resize and shutdown do not leak/stall or race. Frame time, latency and peak memory are recorded against the frozen threaded baseline. Both APIs retain multiple queue/fence behavior.
-
-Failure modes to reject
-- Removing a diagnostic selector also disables the render thread or serializes frame jobs.
-- A fixed lead introduces unbounded queued frames, latency spikes, or shutdown/resize deadlock.
-```
+- Qualify retained scenes and Editor on D3D12 and Vulkan. Verify console selector absence and Editor CLI behavior, trace game/render and worker overlap, and exercise queue/fence retirement through repeated startup, switch, resize, failure and shutdown. Investigate the CornellBox startup and close timeouts with matching inputs and a threaded baseline.
+- Exercise windowed and borderless transitions, focus release and resize through the final Game and Editor hosts. Trace the Editor viewport request through the retained render queue on that build. [Platform native observations](../../../build/validation/portfolio-platform-stage0-20261128/closeout/REPORT.md)
+- Build and measure the frozen threaded baseline and the candidate with matching scene, shader, profile and driver inputs. Record frame-time distributions, submit-to-present latency and peak memory against the stage limits.
 
 ## Stage 2: Narrow composition after cross-module removals
 
-Decisions: AP-01, AP-02, AP-04, AP-05, AP-08, AP-09, AP-10.
+AP-01, AP-02, AP-04, AP-05, AP-08, AP-09 and AP-10. [Source delivery and focused checks](../../../build/validation/portfolio-reduction/application-stage0-20261128/STAGE-2.md)
 
-**Implementation prompt:**
-
-```text
-Implement Stage 2 of Docs/Implementation/PortfolioReduction/17_Application.md: Narrow composition after cross-module removals.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-After Renderer Reference and Launcher incident cuts, remove unused host forwarding/settings/encoding fields and redundant bootstrap state. Feed Core/ToolSupport roots from explicit product composition. Preserve normal BMP capture, native restart, shader accepted-output reload and adapter preference validation. Native fault collection/marker sidecars stay alive until completion even if UI is gone.
-
-Acceptance criteria
-- Reference shape. Study Epic module organization in Docs/References.md#code-style and Nsight Aftermath sample trackers in Docs/References.md#tools-and-apis. The host reads as compose roots/resources, launch the selected workflow and settle it. Native restart, output reload and crash collection keep their mechanics/lifetime owners after UI and forwarding state are removed.
-- Editor compile failure leaves accepted shaders usable; ordinary capture/restart/preferences remain correct. Source-only actions are unavailable cleanly in reviewer products. Review the Launcher Stage 2 qualification report for Application output tied to the exact executable and shader build. Leave native qualification open until matching runtime evidence is available.
-
-Failure modes to reject
-- Pruning host glue removes native dump completion, marker storage or accepted shader reload.
-- Persisted adapter state defeats explicit launch selection, or screenshots/restart require retired Reference helpers.
-```
+- After [Renderer Stage 1](01_Renderer.md#stage-1-delete-the-independent-reference-renderer-as-one-system) is adopted, close any remaining Reference-only dispatch, capture encoding and build membership through their last consumers. Keep the ordinary BMP writer and readback path.
+- The isolated DevelopmentEditor build reached Empty on both APIs with matching cooked shaders. Vulkan closed in the minimized-window control. Investigate the D3D12 close timeout and exercise compile failure against accepted runtime shaders, GPU viewport BMP capture, restart after a preference edit, and source-action availability through the packaged UI.
+- Reuse [Launcher Stage 2](03_Launcher.md#stage-2-qualify-retained-native-gpu-diagnostics) evidence when it identifies the same executable, shader bundle and native SDK. Fault output, marker sidecars and deadline settlement still need the matching native runs.
 
 ## Cleanup stage
 

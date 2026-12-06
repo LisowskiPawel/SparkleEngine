@@ -4,7 +4,7 @@
 
 Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 20 of 21 (first focused visit).** Start: Stages 1-2 in Wave 8 after BuildPackaging stages 2-3. Resume / dependency: Do not retire a patch/library before its real callers disappear; finish before the final package gate. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 20 of 21 (first focused visit).** Start: Stages 1-2 in Wave 8 after BuildPackaging Stage 3. Resume / dependency: Do not retire a patch/library before its real callers disappear; finish before the final package gate. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 [Design and baseline record](../../../build/validation/portfolio-thirdparty-stage0-20261128/REPORT.md)
 

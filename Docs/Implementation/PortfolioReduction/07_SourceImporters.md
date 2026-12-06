@@ -4,7 +4,7 @@
 
 Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 07 of 21 (first focused visit).** Stage 2 precedes SceneCooker stage 1. Stage 3 follows prepared-scene implementation in Wave 5. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 07 of 21 (first focused visit).** Stage 2 shares animation qualification with SceneCooker Stage 1. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 [Design and baseline record](../../../build/validation/portfolio-reduction/sourceimporters-stage-0/REPORT.md)
 
@@ -20,7 +20,6 @@ Dominant execution owner for: IM-01, IM-02, IM-03, IM-04, IM-05, IM-06, IM-07, I
 
 ## Adapt the surviving design
 
-- **Retained conversion:** preserve glTF/GLB and external-texture FBX admission as Stage 3 narrows conversion and cooker handoffs. Keep source units, shared geometry conversion and external texture identities.
 - **Animation by actual need:** conditionally narrow curve/clip conversion only after Knight/Cesium equivalence. Update imported records and cook consumers to the single qualified selection path; remove unneeded resampling/selection plumbing rather than leaving a disabled general importer. Preserve source cameras/lights, units, skeleton identity, tangents and owned bytes for parallel consumers.
 
 **Structural acceptance:** native-import retained Bistro/Knight/Cesium sources, audit external texture identities and verify cooked moving output. Show removal of obsolete imported fields and callbacks through consumers. Silent curve approximation, static-pose substitution, dangling source spans or loss of FBX support fails; a failed conditional cut stays open.
@@ -53,7 +52,7 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 Decisions: IM-08, IM-09.
 
-The selection and curve cuts remain conditional. The intended sources are CesiumMan's unnamed clip at index 0 and the equivalent prepared take for Knight's `Take 001` at index 0. The current Knight cook and the recovered-skin fixture both emit zero clips. CesiumMan's cooked clip preserves its duration and all 57 channels, but the current Ozz playback exceeds the frozen local translation and rotation bounds. Resume once Knight has a qualified moving take and both prepared clips pass the pose, skinning, previous-frame and RT checks on D3D12 and Vulkan. [Knight motion gate](14_SceneCooker.md#deferred-knight-motion-qualification) · [Native cook and sampling evidence](../../../build/validation/portfolio-reduction/sourceimporters-stage-2/REPORT.md)
+The remaining gate covers explicit admission and curve retirement. The intended sources are CesiumMan's unnamed clip at index 0 and the equivalent prepared take for Knight's `Take 001` at index 0. The publisher FBX and recovered-skin fixture both import zero clips. An isolated Ozz build passes CesiumMan's CPU pose and skinned-position bounds with wider vector and rotation keys. The production archive path and both-API playback, previous-frame and RT checks remain open. Resume with qualified Knight motion and matching prepared data for both clips. [Knight motion gate](14_SceneCooker.md#deferred-knight-motion-qualification) · [Native cook and sampling evidence](../../../build/validation/portfolio-reduction/sourceimporters-stage-2/REPORT.md#current-knight-and-cesiumman-precision-check)
 
 **Implementation prompt:**
 
@@ -66,35 +65,12 @@ Required delivery:
 Select required Knight/Cesium clips explicitly; drop Step/Cubic/all-source-clips obligations only after prepared equivalent data passes. Preserve linear TRS/quaternion interpolation, timing, bind transforms, joint association and all required channels. Integrate with SceneCooker Ozz preparation; do not add a second runtime conversion path or force one worker.
 
 Acceptance criteria
-- Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and Ozz offline builder and runtime sampling job in Docs/References.md#integration-precedents. Identify source interpolation and selected clips at import. Cook compatible tracks offline and leave runtime sampling with Ozz. Split clip selection from interpolation mechanics and use the existing equivalence gate.
+- Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and Ozz offline builder and runtime sampling job in Docs/References.md#integration-precedents. Select clips at import through the existing single-clip conversion functions and preserve authored interpolation. Cook compatible tracks offline and leave runtime sampling with Ozz. Use the existing equivalence gate.
 - Import/cook and threaded runtime playback of Knight and CesiumMan on both APIs preserve motion, skinning, previous-frame and RT geometry behavior. If either needs a supposedly removed curve/clip route, retain that minimum support and leave the cut conditional. Source declarations or a static pose do not pass.
 
 Failure modes to reject
 - Required Knight/Cesium clips/curves/channels are lost or alter bind pose, timing, skinning or RT motion.
 - A forced linear/static fallback hides missing semantics, or both old/new animation admission routes are kept.
-```
-
-## Stage 3: Narrow retained conversion flow and external references
-
-Decisions: IM-01, IM-02, IM-04, IM-05, IM-07, RV-04.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 3 of Docs/Implementation/PortfolioReduction/07_SourceImporters.md: Narrow retained conversion flow and external references.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-After fixed Knight preparation, remove unused importer-to-cooker adapters and duplicated coordinate/unit/material conversion. Keep source cameras/lights and MikkTSpace-backed missing tangents: DamagedHelmet plus ABeautifulGame need them. Retain current FBX source pipeline, not an external-only conversion replacement.
-
-Acceptance criteria
-- Reference shape. Study cgltf parsing and accessors in Docs/References.md#integration-precedents and glTF 2.0 specification in Docs/References.md#path-transport-and-materials. Native parsing/buffer reads feed a single translation for units, tangents and materials. Keep camera/light extraction and material conversion in cohesive capability owners with no repeated coordinate or reference policy.
-- Check geometry/index bounds, normals/tangents/handedness, units, camera/light transforms and texture paths. Compare imported/cooked outputs and bounded rendered examples; retained inputs render correctly, and narrowed admissions have no permissive fallback.
-
-Failure modes to reject
-- Unit/coordinate/tangent/camera/light/material conversion is duplicated or applied twice.
-- DamagedHelmet/ABeautifulGame normal mapping or retained FBX behavior regresses while a metadata-only check passes.
 ```
 
 ## Cleanup stage

@@ -25,6 +25,8 @@ Dominant execution owner for: LA-04, LA-17, LA-18, BU-01, BU-02, BU-03, BU-04, B
 
 **References used in the stages.** [Windows and Rider build references](../../References.md#windows-build-and-rider-selection), [Build and automation examples](../../References.md#pipeline-automation), [Integration precedents](../../References.md#integration-precedents), [Documentation examples](../../References.md#documentation-examples). Each prompt identifies the counterpart and the local source shape to accept.
 
+The [completed Stage 2 receipt](../../../build/validation/portfolio-reduction/buildpackaging-stage2/973ffd4/REPORT.md) records the fixed suite composition, retired automation entry points, native products and GPU-crash build checks.
+
 Apply the [shared before/after design gate](README.md#reshape-the-surviving-design) within the existing owning stages; these requirements do not authorize additional feature cuts.
 
 ## Footprint and reduction obligation
@@ -48,10 +50,6 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | --- | --- | --- |
 | LA-17; stage 1 | cl.exe frontend selection and exclusive compile policy. Trace WorkspaceCompiler values/defaults/settings, GUI/CLI selection, -T ClangCL routing, /MP-only policy, generated constants, freshness/reset signatures and dependency-specific compiler options. Update callers to explicit clang-cl. | Selected Windows/MSVC ABI, /MD-family runtime agreement, SDK/STL/CRT and applicable compiler-compatibility conditions. |
 | LA-18; stage 1 | Visual Studio/MSBuild generator/solution route and alternate generator policy. Retire CMakeGeneratorModel choices used only by removed generators, -A/-T/MSBuild arguments, solution-path/open/freshness checks, VS_* project conveniences and mirrored generator state across Launcher/CMake/docs. | Ninja Multi-Config, six profiles, standalone Launcher, Rider direct CMake and necessary SDK/resource environment setup. |
-| BU-09; stage 2 | Unneeded subsystem/compiler/configuration combinations. Retire unsupported options, cache/CMake definitions, conditional source/dependency lists, generated feature flags and extra test/package combinations; remove split state after selected composition is direct. | Both APIs, suite/standalone Launcher, six profiles, DLLs/PCHs and intentional GPU capture/crash/debug composition. |
-| BU-10; stage 2 | CodeStyle.bat wrapper. Retire file and every live Rider/README/CodeStyle/Engineering/CI command reference; use the existing CodeStyle.ps1 interface. Check external-tool arguments/quoting and source-family selection. | Formatter/rules, style scripts and local checks; no deletion of the refinable PowerShell implementation. |
-| BU-11; stage 2 | Hosted GitHub source-check workflow. Retire .github/workflows/repository-checks.yml and only workflow-exclusive hooks/scripts/badges/status promises after actual consumer checks. | Local source/style checks, .clang-format/.clang-tidy/.editorconfig and required script owners; no blanket .github/config purge. |
-| BU-12; stage 2 | Optional sanitizer build mode. Retire CMake/Build/Sanitizers.cmake, its include, ENABLE_SANITIZERS option, exclusive compile/link/runtime staging flags and obsolete configure instructions. | Normal debug/PDB/errors, retained native GPU validation/crash modes and threaded production execution. |
 | BU-07; stage 3 | Cooker/compiler payloads in reviewer archive. Close ReleaseProducts product selection, runtime support/source-package inventories, package generators/validators and staging/deployment references that force developer components into runtime bundles. | Tools remain built/usable in source workspace; Launcher/Editor/Game and their actual DLL/data/notices/debug identity ship completely. |
 | BU-08; stage 3 | Mandatory bespoke SBOM/provenance workflow. Trace package generators, SPARKLE_RELEASE_INPUTS metadata, PackageInputs/Metadata/Manifest/Outputs and validation/archive callers. Retire exclusive SPDX/provenance schemas/writers/settings after minimal inventory owns consumed identity/notice requirements. | SPARKLE_SOURCE_PACKAGES/Qt-source metadata may still support retained runtime closure/licenses: prove each last use. Compiler source provenance and crash identity are independent retained contracts. |
 | BU-01 / BU-02 / LA-04; stage 1 | Retire SPARKLE_BUILD_SHARED as an alternate engine-mode choice after DLL is the direct model; close static-only exports/registration/global-state branches, selected IDE metadata and generated settings. Update EngineModule and all module callers, source groups, deployment/PDB inventory and documentation. | Keep non-engine static/object contributors and selected external ABI/runtime linkage. DLL export/registration correctness is mandatory; moving state into global services is not simplification. |
@@ -156,6 +154,8 @@ Complete the open cells in the [native timing matrix](../../../build/validation/
 
 Decisions: BU-01, BU-02, BU-03, LA-04, LA-17, LA-18.
 
+The [Stage 1 candidate and qualification receipt](../../../build/validation/portfolio-reduction/buildpackaging-stage1/973ffd4/REPORT.md) record the isolated route, six native profiles and Rider builds and source breakpoints for Launcher, Editor and Game. Finish the matched Stage 0 comparisons before promoting the candidate and explicitly replacing incompatible canonical caches.
+
 **Implementation prompt:**
 
 ```text
@@ -173,29 +173,6 @@ Acceptance criteria
 Failure modes to reject
 - A generated solution, cl.exe choice, static-engine fallback or old generator remains necessary.
 - PCH/DLL registration, CRT/Qt closure, six-profile outputs or Rider source breakpoints fail on the sole selected route.
-```
-
-## Stage 2: Retire optional feature matrices and automation entry points
-
-Decisions: BU-09, BU-10, BU-11, BU-12.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 2 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Retire optional feature matrices and automation entry points.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Remove unneeded subsystem combination switches while retaining suite/standalone Launcher composition, both APIs and supported capture/crash modes. Remove the batch style wrapper, hosted GitHub source workflow and sanitizer-only flag/helper/options. Update Rider/manual/style callers to PowerShell. Do not delete formatter rules, local checks, PDB/native debugging or parallel workers with those optional modes.
-
-Acceptance criteria
-- Reference shape. Study Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. Use the thin native build/tool entry point seen in Falcor CI. Keep supported compile context at the target, replace no retired hosted wrapper, and preserve the existing local style entry point and parallel execution.
-- No removed option/wrapper/workflow remains as a live documented command; supported configure/build combinations work. Local CodeStyle/rules are still refinable and callable. Both native debug and GPU-crash modes retain required dependencies, symbols and breadcrumbs.
-
-Failure modes to reject
-- Removing build switches accidentally removes native debug/capture support or a retained API.
-- The removed batch/CI/sanitizer entry still has live callers, or local refinable style tooling disappears.
 ```
 
 ## Stage 3: Reduce reviewer package payload and bespoke metadata process

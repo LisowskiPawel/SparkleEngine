@@ -2,9 +2,9 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: Stage 2 implementation is delivered and scoped native checks passed. Remaining qualification is listed under Stage 2. The [shared stage protocol](README.md#stage-protocol) applies.
+Status: Stages 1 and 2 have delivered their production paths. Remaining animation, GPU and package qualification is listed below. The [shared stage protocol](README.md#stage-protocol) applies.
 
-**Execution order: 14 of 21 (first focused visit).** In Wave 5, run Stage 1 after SourceImporters stage 2 and continue Stage 2 qualification as its inputs become available. Resume / dependency: Stage 3 in Wave 5 after SourceImporters stage 3 and MeshCooker/MaterialCooker. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 14 of 21 (first focused visit).** Continue Stage 1 jointly with SourceImporters Stage 2 when qualified Knight motion inputs are available. Continue Stage 2 qualification as its inputs become available. Stage 3 is in Wave 5. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 [Design and baseline record](../../../build/validation/portfolio-scenecooker-stage0-20261128/README.md)
 
@@ -47,48 +47,39 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
-| GF-13; stage 1 | Runtime Ozz offline construction. Move needed preparation to SceneCooker; remove GameFramework runtime builder code, includes/adapters and ozz_animation_offline link in Engine/GameFramework/CMakeLists.txt. Trace runtime deployment/source-package attribution after linkage changes. | Ozz offline target stays for cooking; ozz runtime/base, parallel animation evaluation, skeleton/clip identity and correct Knight/Cesium motion remain. |
-| SC-03; stage 1 | Over-general/duplicated cook curve resampling. Remove unused curve evaluation/baking adapters and intermediate records after IM-08/09 and cook-time Ozz preparation establish one path. Check skeleton/clip writer/readers and previous runtime builder links. | Minimal required TRS/quaternion sampling and correct bind pose/timing; Ozz prep remains in cooker and parallel evaluation remains. |
+| GF-13; stage 1 | Qualify prepared animation through the final game and editor playback, animated RT geometry and runtime package inventories. | Parallel animation evaluation, skeleton/clip identity, Ozz runtime and source attribution. |
+| SC-03; stage 1 | Narrow curve sampling and clip selection only after IM-08/IM-09 equivalence. | Current TRS/quaternion sampling, bind pose and timing, including retained Step and CubicSpline support. |
 | GF-14; stage 2 | Qualify the accepted prepared scene with the final Shipping package, full-resolution workload and delayed GPU retirement. | One prepared product, preserved source-qualified identity and bounded parallel reads and decode. |
 
 ## Stage 1: Move Ozz preparation into cooking and narrow resampling
 
 Decisions: GF-13, SC-03.
 
-**Implementation prompt:**
+SceneCooker prepares the Ozz skeleton and clip archives directly from imported skin bindings and curves. GameFramework admits the archives and samples them with per-playback contexts. See the [local cutover receipt](../../../build/validation/portfolio-reduction/scenecooker-stage-1/REPORT.md).
 
-```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/14_SceneCooker.md: Move Ozz preparation into cooking and narrow resampling.
+Remaining qualification:
 
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Own the cross-module change through imported/cooked contracts, Ozz dependency linkage and GameFramework playback. Cook ready runtime skeleton/animation data once; keep only sampling needed by retained curves/clips. Retire runtime offline builders, the GameFramework ozz_animation_offline link and duplicate conversion, preserving names/associations and parallel preparation/evaluation. Regenerate disposable cooked data for the current runtime reader.
-
-Acceptance criteria
-- Reference shape. Study Ozz offline builder and runtime sampling job in Docs/References.md#integration-precedents. The cooker calls the offline AnimationBuilder and hands cooked runtime data to the player. Runtime SamplingJob owns sampling inputs/context. Remove offline-builder linkage and runtime conversion without creating a shared animation manager.
-- Knight/Cesium import/cook/playback, duration, joint association, bind pose and animated RT geometry match defined controls. If IM-08/IM-09 equivalence fails, retain required sampling. Runtime no longer links/calls unused Ozz offline builders; cold load time and memory are measured. Cook-time additions are subtracted from runtime deletions.
-
-Failure modes to reject
-- Offline Ozz construction remains in runtime, or cook/runtime copies both become permanent supported paths.
-- Required Knight/Cesium curves, joints/timing/rotation or motion/RT data change; source metadata alone is treated as playback proof.
-```
+- Compare animated RT geometry and playback against native controls in the current Game and Editor on D3D12 and Vulkan. Exercise the [Knight motion gate](#deferred-knight-motion-qualification) with complete deformation-joint inputs.
+- Verify Ozz runtime and source attribution in the final package inventory.
+- Revisit Step, CubicSpline and clip selection with [SourceImporters Stage 2](07_SourceImporters.md#stage-2-narrow-animation-curves-and-clip-selection-conditionally). IM-08/IM-09 still require the authored CesiumMan error bounds and a qualified Knight take.
 
 ### Deferred Knight motion qualification
 
 PR-08 retains the animated Knight requirement. The acquired skin and bind recovery produced skinned meshes with zero clips. The animation-only FBX matched 37 of 67 weighted drivers and the retarget missed the rotation bound by 1.12 degrees. The reconstruction from the geometry references missed the position bound by 1.146 mm. The matched Maya skin clusters use dual-quaternion skinning. The [Knight source and motion evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md) records the inputs and bounds.
 
-Resume with an offline method or source that provides complete deformation-joint tracks and binding for the selected take. Verify input hashes, bind pose, duration, sampled positions and rotations, prop motion, skinning and animated RT geometry on both APIs against the acquired references. Use the existing bounds and the single prepared-scene path. Keep Knight's release eligibility false and retain the current importer, clip and skinning support pending equivalence. Use the [Intel source records](../../References.md#scene-sources) and [Ozz preparation and sampling references](../../References.md#integration-precedents) at the offline and runtime boundaries.
+Resume with an offline method or source that provides complete deformation-joint tracks and binding for the selected take. Verify input hashes, bind pose, duration, sampled positions and rotations, prop motion, skinning and animated RT geometry on both APIs against the acquired references. Use the existing bounds and the single prepared-scene path. Keep Knight out of public release payloads and retain the current importer, clip and skinning support pending equivalence. Use the [Intel source records](../../References.md#scene-sources) and [Ozz preparation and sampling references](../../References.md#integration-precedents) at the offline and runtime boundaries.
 
 ## Stage 2: Qualify the prepared scene for Shipping and both APIs
 
 Reuse the observed recook, save, rollback, cancellation and reduced-resolution GPU results from the [prepared-scene receipt](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate).
 
+The [Stage 2 follow-up receipt](../../../build/validation/portfolio-reduction/scenecooker-stage-2/REPORT.md) records native CesiumMan retirement and full-resolution Knight readbacks in the reference Game and Editor on both APIs. The authored shared-mesh control covers indexed geometry, tangent handedness, material binding and two distinct instances of one cooked mesh.
+
 Remaining qualification:
 
-- Verify the reviewed Shipping package inventory when the qualified release inputs and matching shader export exist. Check the installed prepared scene and exclude superseded registry and constituent outputs.
-- Qualify full-resolution GPU output and equivalent-workload costs with the full native texture cook. The bounded smoke fixture verifies the prepared scene path on both APIs. It used reduced-resolution copies for the scene textures.
-- For GPU retirement stress, delay the existing completion boundary during a scene change and observe resource retirement through final queue settlement on both APIs.
+- Obtain the reviewed release inventory and matching shader export from [BuildPackaging](09_BuildPackaging.md), then verify the installed Shipping products and check the archive for superseded registry and constituent outputs. The previous inventory failed the source identity check.
+- Complete the combined full-resolution production cook and compare costs on a matched Knight and CesiumMan workload. The local encoder variant furnished the full-resolution reference workload for GPU checks.
+- Resolve the full-resolution Knight to Empty device loss. The reference Editor reproduced it on D3D12 and Vulkan with normal retirement. Then verify full-resolution playback and delayed retirement on matching current Game and Editor binaries.
 
 [Knight motion](#deferred-knight-motion-qualification), GF-13 and the conditional importer changes have separate qualification.
 

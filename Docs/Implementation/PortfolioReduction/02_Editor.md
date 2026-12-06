@@ -48,24 +48,24 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 ## Stage 1: Delete mesh, texture and shader inspection subsystems
 
-Decisions: ED-12, ED-13, ED-14. The [retirement receipt](../../../build/validation/portfolio-editor-stage1-20261128/REPORT.md) and [DLL follow-up](../../../build/validation/portfolio-editor-stage1-followup-20261128/REPORT.md) bind the completed work. Finish qualification against the current source/build and matching cooked inputs.
+Decisions: ED-12, ED-13, ED-14. Use the [retirement receipt](../../../build/validation/portfolio-editor-stage1-20261128/REPORT.md), [DLL follow-up](../../../build/validation/portfolio-editor-stage1-followup-20261128/REPORT.md) and [current qualification receipt](../../../build/validation/portfolio-editor-stage1-20261205/REPORT.md).
 
-1. Inspect a staged reviewer package for required runtime binaries and the absence of retired inspection files and sidecars. Finish selected-stack qualification with BuildPackaging when that identity is available.
-2. Exercise the remaining view and lifetime cases on D3D12 and Vulkan. Check D3D12 GBuffer Diffuse, atlas growth and stale handles, and resize, minimize, map change and close during delayed viewport readback or texture upload. Show independent worker overlap with the frozen settings. Observe native replay and any required provider cells. Keep the final external consumer of the exported memory snapshot unresolved until its owner supplies evidence.
-3. Load a local test fixture with invalid shader reflection data through the Editor shader reload path. Confirm that reload rejects the candidate and the accepted shaders remain usable.
+1. Inspect the final staged reviewer package for the runtime inventory and absence of retired inspection files and sidecars. Finish selected-stack qualification with BuildPackaging when it supplies matching products.
+2. Exercise the remaining view and lifetime cases on D3D12 and Vulkan. Check D3D12 GBuffer Diffuse on the current candidate, atlas growth and stale handles, and resize, minimize, map change and close during delayed viewport readback or texture upload. Show independent worker overlap with the frozen settings. The recorded RenderDoc files replayed. Keep outstanding provider cells and the final external consumer of the exported memory snapshot with their owners.
+3. Use a disposable local SparkleEngine workspace. With a matching build and cook running, reload a test copy of the cooked shader map whose reflection record refers past the resource binding table. Verify that the Editor reports the invalid record and continues rendering with the last accepted shaders. Restore the fixture files after the check.
 4. Rebuild the frozen pre-cut source for the original visual reference and collect matched candidate images, load/frame percentiles and allocation observations on the frozen map matrix. Apply the [recorded sampling rules and bounds](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#inputs-and-numeric-bounds-fixed-before-a-candidate). Record unsupported cells explicitly and retain their gates. Once the outstanding cells pass, remove this stage and repair the queue links.
 
 **Implementation prompt:**
 
 ```text
-Continue Editor Stage 1 qualification in Docs/Implementation/PortfolioReduction/02_Editor.md. Use the linked receipts and run the remaining relevant checks above on matching current inputs. Reuse the existing build, renderer and shader owners. Record the observed checks.
+Continue Editor Stage 1 qualification in Docs/Implementation/PortfolioReduction/02_Editor.md. Work in the local SparkleEngine checkout and use a disposable local workspace for edited test fixtures. Use the linked receipts and run the remaining checks above with matching build and cooked inputs. Reuse the existing build, Renderer and ShaderCompiler owners. Record the input identities, observed results and unmet prerequisites.
 
 Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
 
 Apply this plan's cleanup rules to the affected Editor code.
 
 Acceptance criteria
-- Reference shape. Study Epic module organization in Docs/References.md#code-style and Slang session and reflection APIs in Docs/References.md#integration-precedents. Trace toolbar/panel actions to narrow Editor commands, compiler/reflection owners and native outputs. The frontend keeps the reload action and its result, with no inspection model or duplicate reflection work.
+- Reference shape. Study Epic module organization in Docs/References.md#code-style and Slang session and reflection APIs in Docs/References.md#integration-precedents. Follow File > Shaders > Reload Cooked Shaders and the Console's ReloadShaders command through Application to the Renderer. ShaderCompiler produces the target reflection alongside the cooked native shader output. The Editor requests reload and displays the result from the owner.
 ```
 
 ## Stage 2: Remove property search and console completion
@@ -83,6 +83,8 @@ Open decisions ED-22, ED-23 and ED-24. The current native save and reopen checks
 ## Stage 4: Consolidate retained frontend ownership
 
 Finish the outstanding window and input cells in the [frozen checks](../../../build/validation/portfolio-editor-stage0-20261128/CHECKS.md#stage-4-and-cross-stage-retained-contract-coverage). The available display ran at 96 DPI. The 150% and 200% title-bar, icon and input checks need a desktop at those scales on both APIs. At 100%, finish D3D12 title-button restore, active input focus-loss and atlas retirement. [Stage 4 qualification](../../../build/validation/portfolio-editor-stage4-20261201/REPORT.md)
+
+On the matching Editor build, exercise UI capture and viewport camera routing on both APIs. Repeat Vulkan title drag, including after a fullscreen round trip, and restore after focus cancellation while relative input was active. [Platform native observations](../../../build/validation/portfolio-platform-stage0-20261128/closeout/REPORT.md)
 
 ## Cleanup stage
 

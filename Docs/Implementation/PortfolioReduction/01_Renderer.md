@@ -2,9 +2,9 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Remaining: partial Stage 0 qualification and **four delivery stages (1-4)**. The [shared stage protocol](README.md#stage-protocol) applies. Remove each verified stage in its delivery change and list only unmet work in partial stages.
+Remaining: partial Stage 0 qualification and **three delivery stages (1, 3 and 4)**. The [shared stage protocol](README.md#stage-protocol) applies. Remove each verified stage in its delivery change and list only unmet work in partial stages.
 
-**Execution order: 01 of 21 (first focused visit).** Start: Stages 0-1 in Wave 1. Resume / dependency: Stages 2-4 in Wave 7, after runtime/content contracts are narrowed. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 01 of 21 (first focused visit).** Start: Stages 0-1 in Wave 1. Resume / dependency: Stages 3-4 in Wave 7, after runtime/content contracts are narrowed. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 ## Outcome and ownership
 
@@ -19,7 +19,7 @@ Dominant execution owner for: AP-03, RE-01, RE-02, RE-03, RE-04, RE-05, RE-06, R
 ## Adapt the surviving design
 
 - **One lighting owner:** after Reference retirement, narrow host-facing settings, scene/frame inputs, render-state ownership, pass scheduling and output contracts to the retained real-time path. Remove Reference-only mode dispatch, accumulation/export state and shared fields with no real-time consumer. Both GBuffer algorithms, subsurface and other selected controls remain real choices.
-- **Explicit retained passes:** compose the frame from recognizable per-pass operations and typed resource/parameter contracts. After display/lens and conditional automatic-batching cuts, remove unused graph edges, resources, shader permutations, grouping keys and policy branches through their consumers. Keep authored instances, existing temporal inputs needed by real-time rendering, parallel preparation/recording and queue lifetime.
+- **Explicit retained passes:** compose the frame from recognizable per-pass operations and typed resource/parameter contracts. Remove unused graph edges, resources, shader permutations and policy branches through their consumers. Remove automatic grouping keys only after the batching cut qualifies. Keep authored instances, existing temporal inputs needed by real-time rendering, parallel preparation/recording and queue lifetime.
 
 **Structural acceptance:** map the complete retained frame on both APIs, exercise both GBuffer routes and animated geometry, and compare resources/state/branches plus the required image/cost bounds. Reject a one-option lighting selector, combined mega-pass file or blanket deletion of temporal/capture resources still used by the frame.
 
@@ -37,7 +37,6 @@ Measured containing scopes that need a smaller replacement (overlapping; **not d
 | --- | --- |
 | AP-03 | 2 files / 310 lines |
 | RE-07 | 2 files / 521 lines |
-| RE-13 | 8 files / 132 lines |
 
 ## Named retirement closure
 
@@ -46,8 +45,6 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
 | RE-04, AP-03; stage 1 | Independent Reference PT and all artifact/session machinery. Close render-mode/CVar/UI/defaults, accumulation/convergence/checkpoint/resume, work/session graph/resources, dedicated shader registrations/includes, Application artifact encoders/writers/publication, readback queues, CLI/export/cook/package expectations and obsolete validation/docs. Repeat for helpers made unused by those deletions. | Real-time tracing/RNG/material/light math, ordinary screenshots/readback, TinyEXR input, required symbols/source and frame graph; academic external references are not executable Reference code. |
-| RE-13; stage 2 | HDR display/output-color modes beyond SDR. Retire output policy selectors, settings persistence/defaults/UI, display-specific metadata/color-space negotiation, calibration/export branches and exclusive shader parameters; trace neutral RHI enums/helpers for remaining consumers. | Linear/HDR lighting math, EXR/HDR texture input, BC6H/RGBA32F textures, correct SDR presentation and retained neutral format support. |
-| RE-14; stage 2 | Vignette/chromatic-aberration effects. Retire shader/pass helpers, registrations, constant-buffer fields, settings/CVars/UI/persistence/defaults and otherwise unused resource/graph bindings. Rebuild both native shader targets/layouts. | Exposure, tonemapping, reconstruction, other kept signal/debug outputs and ABI alignment. |
 | RE-07; stage 3 | Automatic mesh grouping/batch policy. Retire grouping/planning/cache/dirty invalidation state, batching-only render extraction fields and corresponding settings/UI/shader flags if the qualified direct path replaces them. | Explicit authored instance groups, resource reuse, data-oriented instance packets, parallel extraction/recording and frozen quality/performance/memory bounds. |
 
 ## Retained frame and recording vocabulary
@@ -59,7 +56,7 @@ Keep `RenderFrame` for frame-slot scene/view data and `RenderFrameGraph*` for to
 Continue from the [recorded baseline](../../../build/validation/portfolio-reduction/renderer-stage-0/BASELINE.md), [source/design checkpoint](../../../build/validation/portfolio-reduction/renderer-stage-0/REPORT.md) and [frozen checks](../../../build/validation/portfolio-reduction/renderer-stage-0/CHECKS.md).
 
 - After the pinned Knight texture batch publishes, capture both APIs and GBuffer routes at 0, 0.5 and 1 s. Record resolved controls, camera, clip, temporal identity and raw signals.
-- Finish the retained Sponza investigation under the frozen presentation setting. Trace the outlier paths in indirect lighting and check material coverage and image comparisons on matching inputs and temporal state. Resolve the CornellBox shadow-support disagreement and bound the direct-light energy comparison at the frozen rectangle and camera. Keep failed and unmatched comparisons unqualified.
+- Finish the retained Sponza investigation under the frozen presentation setting. Trace the outlier paths in indirect lighting and check material coverage and image comparisons on matching inputs and temporal state. Resolve the CornellBox shadow-support disagreement and bound the direct-light energy comparison at the frozen rectangle and camera. Keep failed and unmatched comparisons unqualified, including the [CornellBox raster lighting repeatability observations](../../../build/validation/portfolio-reduction/renderer-stage-2/REPORT.md#verified-outputs-on-5-december).
 - Repeat the frozen ShippingGame cost workload three times per case and API after the cook and build activity settle. Record process commit and tracked device allocation high-water. Capture displayed-frame timing with an available trace session. PresentMon session admission was denied.
 
 Record results in the ignored baseline evidence. Apply [CodeStyle](../../CodeStyle.md) to repairs and follow the [shared diagnostic protection rules](README.md#renderer-and-rhi-diagnostic-retention). Remove the section and its queue entry when the frozen baseline checks are complete.
@@ -77,74 +74,25 @@ Continue from the [isolated candidate and checks](../../../build/validation/port
 
 Use the [shared stage protocol](README.md#stage-protocol) and [diagnostic protection rules](README.md#renderer-and-rhi-diagnostic-retention). Remove this section, its queue entries and its closure row once the required checks pass.
 
-## Stage 2: Remove advanced HDR display and lens effects
-
-Decisions: RE-13, RE-14.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 2 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Remove advanced HDR display and lens effects.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Keep one explicit SDR presentation/output-color policy. Remove HDR display selection/metadata/branches and vignette/chromatic-aberration parameters, shader stages/settings/UI/defaults. Preserve EXR/HDR lighting inputs, internal linear/HDR math, sky environments and ordinary screenshot output. Keep resource transitions and CPU/shader ABI in sync.
-
-Acceptance criteria
-- Reference shape. Study ITU HDR, Windows Advanced Color and Vulkan HDR metadata in Docs/References.md#decals-grading-and-hdr. Keep linear lighting, output transform and swap-chain presentation as distinct responsibilities. The present path has one SDR contract and no lens/HDR-display routing or duplicate CPU/shader parameters.
-- No removed display/lens setting survives a profile or persisted option. SDR output, exposure/reconstruction and raw signal checks match defined tolerances on both backends. Runtime image parity is checked after regenerated shaders, not inferred from a host build.
-
-Failure modes to reject
-- HDR display retirement deletes linear/HDR lighting inputs or a stale settings/shader field keeps a removed effect alive.
-- Regenerated CPU/shader layouts disagree or SDR/exposure/reconstruction output regresses.
-```
-
 ## Stage 3: Remove automatic mesh batching only through its cost gate
 
 Decisions: RE-07.
 
-**Implementation prompt:**
+Keep the current batching policy active. Resume from the [batching evidence](../../../build/validation/portfolio-reduction/renderer-stage-3/REPORT.md) and the [frozen checks](../../../build/validation/portfolio-reduction/renderer-stage-0/CHECKS.md#positive-failure-and-lifetime-exits).
 
-```text
-Implement Stage 3 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Remove automatic mesh batching only through its cost gate.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Keep explicit authored instance groups and shared geometry/material resources; remove only automatic grouping/cache/planner policy if the chosen direct path stays within fixed retained-scene CPU/GPU/memory budgets. Preserve data-oriented instance packets, parallel extraction/recording and stable object identity. If a smaller parallel equivalent cannot meet the gate, retain the necessary optimized mechanism and leave this stage open.
-
-Acceptance criteria
-- Reference shape. Study glTF 2.0 specification in Docs/References.md#path-transport-and-materials and NVRHI Programming Guide in Docs/References.md#tools-and-apis. Trace authored instances to shared mesh/material handles and direct parallel recording. Keep identity and range preparation out of submission. Accept the smaller path only within the existing cost bounds.
-- Compare Knight and Bistro geometry counts, draw/dispatch/build costs, CPU/GPU frame distributions and peak memory with equivalent images. Removing automatic batching cannot imply per-instance geometry duplication, serial loops or deleting explicit group support.
-
-Failure modes to reject
-- Automatic batching removal also deletes explicit instances, duplicates geometry or serializes extraction/recording.
-- The direct path violates frozen frame/memory/image bounds; the cut is declared passed despite an inconclusive comparison.
-```
+- Match current source, shaders and full cooked Knight and Bistro inputs, including resident textures, on both APIs and GBuffer routes. Record geometry and instance counts, live draw/dispatch/acceleration-build work, and equivalent raw signals and SDR output at matching camera, pose and history identities.
+- When build and cook activity settles, compare the actual smaller path in the frozen ShippingGame workload. Collect the paired CPU, GPU and displayed-frame distributions, process commit and tracked-device allocation high-water, and settlement results under P1/P2. PresentMon returned access denied when opening the timing session.
+- Adopt the cut only after those checks pass. Verify the authored-group control, shared handles, data-oriented instance packets, stable identity and parallel extraction/recording on the final candidate. Keep identity and range preparation before submission. Close the retired policy through its consumers and record net savings before deleting this stage.
 
 ## Stage 4: Simplify the surviving real-time frame path
 
 Decisions: RE-01, RE-02, RE-03, RE-05, RE-06, RE-08, RE-09, RE-10, RE-11, RE-12, RE-15.
 
-**Implementation prompt:**
+Continue from the [frame-path evidence](../../../build/validation/portfolio-reduction/renderer-stage-4/REPORT.md) and the [frozen checks](../../../build/validation/portfolio-reduction/renderer-stage-0/CHECKS.md#positive-failure-and-lifetime-exits).
 
-```text
-Implement Stage 4 of Docs/Implementation/PortfolioReduction/01_Renderer.md: Simplify the surviving real-time frame path.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Collapse mode-routing/state wrappers and repeated representations made obsolete by stages 1/2. Keep frame-graph ownership, resource/queue lifetime and the selected algorithms. Repair surviving producer/consumer boundaries through RHI and ShaderAssets without a renderer rewrite or new rendering SDK feature campaign.
-
-Acceptance criteria
-- Reference shape. Study Epic Render Dependency Graph in Docs/References.md#code-style and Falcor graph compilation in Docs/References.md#integration-precedents. Read graph construction, compile/invalidation and recording as distinct steps. Typed pass parameters expose dependencies and each pass owns its shader/resource mechanics instead of expanding a frame-wide coordinator.
-- A specialist can trace GBuffer -> transport/reuse -> reconstruction -> exposure -> SDR and identify resource resets, temporal resets and queue dependencies. Preserve failed and inconclusive comparisons. Current real-time image/Vulkan startup/material-parity issues remain open until actually observed fixed; removal builds do not close them.
-
-Failure modes to reject
-- Mode consolidation hides a rendering/queue dependency defect or deletes a retained GBuffer/lighting/debug route.
-- Old and new state/parameter representations remain, or new global locks/drains remove frame parallelism.
-```
+- After Stage 1 lands, reconcile the presentation changes and remove any remaining routing or state that served only Reference. Verify that declaration, compilation and parallel recording remain distinct and that typed passes own shader and resource bindings.
+- Pair native images and raw signals against the frozen baseline on both APIs and GBuffer routes. Qualify retained lighting and signal views, reconstruction providers, exposure, SDR and native readback on matched builds and cooked inputs. Observe scene/provider/resize history resets, queue dependencies and retirement. Keep the existing image and Vulkan startup issues open until matched native results resolve them.
+- Verify raster and ray-traced GBuffer parity for per-texture UV transforms, address modes and occlusion strength. The cooked material carries all three through to the renderer.
 
 ## Cleanup stage
 

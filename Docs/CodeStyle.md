@@ -4,6 +4,8 @@
 
 These conventions apply to project C++ and shaders. [.clang-format](../.clang-format), [.clang-tidy](../.clang-tidy) and module CMake define the mechanical settings. [CodeStyle.ps1](../CMake/CodeStyle.ps1) runs the formatter; naming, decision complexity, braces and logical paragraphs are reviewed with the code.
 
+Run the local check from the repository root with `powershell.exe -NoProfile -File CMake\CodeStyle.ps1 -Mode Check`. For a Rider external tool, set the program to `powershell.exe`, the arguments to `-NoProfile -File "$ProjectFileDir$\CMake\CodeStyle.ps1" -Mode Check`, and the working directory to `$ProjectFileDir$` in the suite project. Use `-Mode Format` to apply the formatter or `-Path` to select a repository-relative file.
+
 ## Formatting and paragraphs
 
 Use clang-format **22.1.3**, C++20, Allman braces, tabs at width four, a 200-column limit and left-bound pointers/references. Control flow uses braces and multiline bodies. Wrapped lists use one item per line.

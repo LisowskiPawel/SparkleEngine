@@ -4,13 +4,13 @@
 
 Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 13 of 21 (first focused visit).** Start: Stage 1 in Wave 4. Resume / dependency: Stages 2-3 in Wave 7 after the retained shader/pass set settles. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 13 of 21.** Resume Stages 2-3 in Wave 7 after the retained shader/pass set settles. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
 [Design and baseline record](../../../build/validation/portfolio-reduction/shadercompiler-stage-0/REPORT.md)
 
 ## Outcome and ownership
 
-Keep one correct incremental parallel shader tool with DXC/Slang and matched native debug data; remove optional reports and redundant source/export mechanisms only when equivalence is proven.
+Keep one incremental parallel shader tool with DXC and Slang and matched native debug data. Establish equivalence before replacing the first-party preprocessor.
 
 **Retain:** DXC and Slang, target enumeration, shader-id/changed/include closure selection, bounded parallel sessions, runtime reflection/host ABI checks, accepted-output publication, symbols/source identity and required native exports.
 
@@ -20,7 +20,7 @@ Dominant execution owner for: CP-01, CP-02, CP-03, CP-04, CP-05, CP-06, CP-07, C
 
 ## Adapt the surviving design
 
-- **Runtime-oriented products:** after optional analysis/catalog reporting and export-selector retirement, narrow CLI/request/result records and callers to selected code, reflection, debug and publication products. Remove report-centric stores/aggregation and obsolete selectors throughout validation/build users. Keep symbols and the live SPIRV-Tools disassembly/debug consumers.
+- **Runtime-oriented products:** keep the cook request and result focused on code, reflection, debug data and publication. Preserve native symbols and the SPIRV-Tools disassembly used by debug export.
 - **Delegate supported mechanics:** keep compiler-specific include/preprocess/compile operations at the actual DXC/Slang boundary. Replace first-party preprocessing only through its qualified smaller path, then remove old intermediates and include-policy mirrors. Registered shader selection, independent sessions, source/include identity, typed ABI checks and accepted-output reload stay explicit and parallel.
 
 **Structural acceptance:** run changed/include invalidation, symbols/source correlation, both target layouts and reload/cancel/failure publication checks on real callers. Show net savings including compiler adapters and debug products. A report-shaped runtime model, lost source identity or a shipped old/new preprocessing path fails; conditional failure leaves the sole authorized path and the stage open.
@@ -31,15 +31,7 @@ Apply the [shared before/after design gate](README.md#reshape-the-surviving-desi
 
 ## Footprint and reduction obligation
 
-Containing module baseline: **104 files / 7,938 physical code/script lines**. Assigned cross-module whole-file retirement candidates: **8 files / 213 lines**; assigned shared spans: **0 lines in 0 files**. These are unique allocations from the [ledger](README.md#footprint-and-size-targets), not a guaranteed net diff. Required replacements/callers, moved code and new retained behavior are accounted there. Data-only changes do not count as native code savings.
-
-Measured containing scopes that need a smaller replacement (overlapping; **not deletable totals**):
-
-| Decision | Existing shared/replacement scope |
-| --- | --- |
-| CP-04 | 6 files / 560 lines |
-| CP-08 | 2 files / 260 lines |
-| CP-09 | 2 files / 49 lines |
+Measure the native replacement against the retained source preparation, mount policy and callers. Include the adapter, build and staging changes in the net footprint.
 
 ## Named retirement closure
 
@@ -47,45 +39,23 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
-| CP-03; stage 1 | Optional shader analysis/stats/report pipeline. Retire Analysis/CookedShaderStatsPass, --analysis parsing/registries and report-only counters/formatters; rewrite ValidateShaderCompilerCli.cmake count/report expectations around retained invariant checks. | Typed shader contracts/ABI/reflection, exact debug export; SPIRV-Tools disassembly has ShaderMakeOutputs/SpirVDisassembler debug consumers. |
-| CP-08; stage 1 | Second debug export CLI route. Retire --debug-artifacts option/state and exclusive output-directory branches after --debug-info shared publication owns exact fresh code/source/symbol exports. Update Launcher/diagnostic/validation consumers and output help. | Native export manifests/identifiers, full debug source/PDBs and matched code; no deletion of writer mechanics still used by --debug-info. |
-| CP-09; stage 1 | Optional backend/target/shader listing and inspection commands. Retire CLI registrations/presentation and exclusive inspection readers/output types; update list-backends/list-targets/list-shaders/inspect-shader validation callers and shared formatting after final use. | Backend/target enums/mappings, shader registration validation and runtime reflection/ABI; listing API internals may still resolve real compile jobs. |
-| CP-04; stage 2 | Redundant owned include/preprocessor machinery. After proven native replacement, retire include expander/mount/resolver mirrors, source/path caches and duplicated closure identity only where the single compiler path owns the same contract. Recheck callers, validation and SDK staging. | Canonical source containment, include invalidation/diagnostics, private source/debug correlation, concurrent DXC/Slang sessions; no dual filesystem fallback. |
+| CP-04; stage 2 | Retire the remaining first-party include expansion after the native path can capture the same source and dependency snapshot under Sparkle's mount policy. Recheck callers, validation and SDK staging. | Canonical source containment, include invalidation and diagnostics, private source and debug correlation, and concurrent DXC and Slang sessions. |
 
 ## Existing workspace validation entry points
 
-In the configured root workspace, run `code_style_check` or `ShaderCompilerCliValidation` with `cmake --build build --config <Profile> --target <Target>`. The standalone Launcher lacks these targets. Shader validation requires `SPARKLE_ENABLE_SHADER_COMPILER=ON` and cooks DXIL/SPIR-V into Shared's cooked shader directory.
+In the configured root workspace, run `code_style_check` or `ShaderCompilerCliValidation` with `cmake --build build --config <Profile> --target <Target>`. Shader validation cooks DXIL and SPIR-V into Shared's cooked shader directory. The target checks full and selective publication, determinism and matched `--debug-info` exports.
 
 ## Outstanding shader-tool product qualification
 
 ShaderMake code/build/CLI checks do not qualify development Editor reload/cancel/close, D3D12/Vulkan pipelines or native shader-source correlation; verify retained developer functionality, compiler/SDK delivery for your workflow and the frozen compiler cost cells against the [bound qualification record](../../../build/validation/shadermake/stage-2/20261122-next/qualification.json) and [remaining constraints](../../../build/validation/shadermake/closeout-20261122/qualification-handoff.md). Do not require compiler/SDK setup merely to run the inspection bundle.
 
-## Stage 1: Remove optional analysis/catalog presentation and consolidate export CLI
-
-Decisions: CP-03, CP-08, CP-09.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md: Remove optional analysis/catalog presentation and consolidate export CLI.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Delete stand-alone analysis/stats/catalog/inspection command presentation and exclusive writers; keep ABI/registration validation as a real compiler invariant and update the existing validation target. Use --debug-info as the public symbols switch; retire --debug-artifacts only after its exact code/source/fresh-output guarantees live in the shared publisher. Update all Launcher/diagnostic/script callers; do not remove the shader-target enum. SPIRV-Tools has retained ShaderMakeOutputs/SpirVDisassembler debug consumers; report removal alone does not retire its SDK/runtime.
-
-Acceptance criteria
-- Reference shape. Study ShaderMake frontend in Docs/References.md#integration-precedents. Keep a small command surface that admits compile/export inputs and hands off dispatch. Remove optional reports without fusing compiler work, typed validation or native debug export into CLI code.
-- Full, shader-id and changed-source cooks still pass deterministic/invalid-selector/accepted-output checks. Both target contracts and symbols/source exports remain matched; stale debug identity is rejected. Updated validation checks retained behavior rather than expecting removed report text.
-
-Failure modes to reject
-- Removed catalog/stats/export commands survive as aliases or existing validation still calls them.
-- Consolidated --debug-info drops fresh exact code/source/debug artifacts, ABI checks or target enumeration.
-```
+The prepared ordinary Slang SDK with both maintained patches publishes a matched DXIL PDB for `ComputeClearCS`. The SDK admitted for GPU crash diagnostics omitted the PDB in the same replay. Qualify an SDK that supplies the full PDB at the final diagnostic product identity.
 
 ## Stage 2: Replace first-party preprocessing only through proven compiler reuse
 
 Decisions: CP-04.
+
+Native replacement remains open. DXC and Slang callbacks and dependency files omit inactive literal includes that Sparkle validates. Slang also normalizes traversal segments before its filesystem read callback. Keep the single source preparation path until a smaller native boundary preserves authored-path admission and dependency failures. Verify source correlation with the exact compiler and debugger inputs before retiring the expander.
 
 **Implementation prompt:**
 
@@ -110,24 +80,9 @@ Failure modes to reject
 
 Decisions: CP-01, CP-02, CP-05, CP-06, CP-07, CP-10.
 
-**Implementation prompt:**
-
-```text
-Implement Stage 3 of Docs/Implementation/PortfolioReduction/13_ShaderCompiler.md: Close retained compiler/publication boundaries.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Consolidate duplicate code/reflection/debug identity representations left by stages 1/2. Keep typed ABI data with its real consumers, bounded parallel compile jobs and correct accepted-output locks/journals. Remove Reference/PTLAS shader registrations only through the corresponding system owner.
-
-Acceptance criteria
-- Reference shape. Study Slang session and reflection APIs alongside CMake output and transitive target rules in Docs/References.md#integration-precedents. Native compilation and reflection feed one typed output set. Keep identity and acceptance in the publisher, with explicit producer/consumer edges and no code/debug manifest mirrors.
-- Parallel repeated/incremental cooks and Editor reload remain deterministic; consumers cannot read incomplete products. Exact code/PDB/source/debug identifiers survive both APIs and retained GPU diagnostic workflows. Net reduction includes any replacement adapter, altered validation and publication code.
-
-Failure modes to reject
-- Deduplicated code/reflection/debug state loses a consumed ABI field or identity association.
-- Parallel cooks/reloads expose incomplete output, publish nondeterministically or regress compiler-session concurrency.
-```
+- Exercise Editor compile, reload, cancellation and close against the final shader set on D3D12 and Vulkan. Verify session settlement and continued use of the accepted shader files after failure.
+- Qualify the exact code, symbols and source lookup on the final GPU diagnostic products. Slang SPIR-V debug data embeds invocation paths, so validate debugger lookup and repeatability with the final SDK and generated paths.
+- Recheck the shader registrations after any Reference or PTLAS retirement by its renderer owner.
 
 ## Cleanup stage
 

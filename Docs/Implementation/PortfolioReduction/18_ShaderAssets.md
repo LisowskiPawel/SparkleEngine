@@ -45,41 +45,11 @@ Keep physical units and CPU/shader names explicit: illuminance/intensity/luminan
 
 Decisions: SH-01, SH-02, SH-03.
 
-**Implementation prompt:**
+Finish after [Renderer Stage 1](01_Renderer.md#stage-1-delete-the-independent-reference-renderer-as-one-system) adopts the qualified cut. Its live Reference registrations still consume the exclusive shader sources, bindings and sampling helpers. Rerun the last-consumer walk when those registrations retire, including shared layout fields and writes. Keep any shared math with a surviving caller.
 
-```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/18_ShaderAssets.md: Reconcile retained shader/data contracts after owned system cuts.
+The isolated retirement candidate has verified shader products and native smoke coverage. Renderer image and cost qualification still gate adoption. Displayed-frame timing requires a Windows session that can start a PresentMon trace. [Candidate and checks](../../../build/validation/portfolio-reduction/shaderassets-closeout/REPORT.md)
 
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Consume the Renderer Reference, PTLAS and presentation removals. Eliminate their exclusive includes, fields and registrations, then regenerate the shader products. Keep HLSL/Slang/DXIL/SPIR-V paths and useful shared functions with one authority. Remove orphan forwarding math only after actual last-consumer proof, not because a scene was removed.
-
-Acceptance criteria
-- Reference shape. Study Epic Render Dependency Graph in Docs/References.md#code-style and Slang session and reflection APIs in Docs/References.md#integration-precedents. One typed pass contract matches its reflected shader layout on both targets. Remove unused fields/permutations at that boundary, keep shared math with its owning algorithm and keep compilation outside shader-authored code.
-- Both shader targets compile with ABI/reflection checks and retained debug correlation. Raster/ray GBuffer and material/instance/debug views render correctly. Report zero independent deletion allowance here; cross-module shader savings belong to their system owners.
-
-Failure modes to reject
-- A source file is removed by its name rather than its surviving registrations/consumers.
-- Shared layout/math or a retained tracing/debug/material/sky capability is lost, or stale cooked shaders mask a missing registration.
-```
-
-## Cleanup stage
-
-**Implementation prompt:**
-
-```text
-Implement the cleanup stage in Docs/Implementation/PortfolioReduction/18_ShaderAssets.md. Review Engine/Assets shaders and retained built-in rendering data across the whole owner and its real callers. Ship ready deletions in the current session.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Start with retired shader debug output, debug-only permutations with no live consumer and plumbing for unused report data. Apply the Renderer and RHI evidence rules to any output they consume. Keep mathematical guards, binding/layout checks, supported signal views and existing debug/source identity used by both native targets.
-
-Build the affected DXIL and SPIR-V targets. Use their real rendering or capture consumers to check a changed signal, layout or diagnostic output.
-
-Acceptance criteria
-- Reference shape. Study Epic Render Dependency Graph in Docs/References.md#code-style and Falcor pass profiling in Docs/References.md#tools-and-apis. Keep signal/debug data tied to a real pass consumer. Delete unused debug-only format/variant forwarding while preserving typed binding and numeric invariants. Each shader function performs one named mathematical or data operation.
-```
+Regenerate both target products from the adopted runtime and cook registration set. Verify typed layout, native reflection and debug correlation, and reject requests for the retired shader IDs. Exercise raster and ray GBuffer, retained material, instance and debug views, and sky on D3D12 and Vulkan with those products. Apply the typed parameter and target reflection precedents in [References](../../References.md). Charge shader savings to the owning cuts.
 
 ## Ownership handover
 

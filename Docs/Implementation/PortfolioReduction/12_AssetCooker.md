@@ -4,24 +4,23 @@
 
 Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
-**Execution order: 12 of 21 (first focused visit).** Start: Stage 1 in Wave 4. Resume Stage 3 in Wave 5 after TextureCooker stage 2. [SceneCooker Stage 2](14_SceneCooker.md#stage-2-qualify-the-prepared-scene-for-shipping-and-both-apis) owns the shared prepared-scene qualification. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+**Execution order: 12 of 21 (first focused visit).** Finish Stage 1 qualification in Wave 4. [SceneCooker Stage 2](14_SceneCooker.md#stage-2-qualify-the-prepared-scene-for-shipping-and-both-apis) owns the shared prepared-scene qualification. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
-[Design and baseline record](../../../build/validation/portfolio-reduction/assetcooker-stage-0/REPORT.md)
+[Design and baseline record](../../../build/validation/portfolio-reduction/assetcooker-stage-0/REPORT.md) | [Stage 3 validation](../../../build/validation/portfolio-reduction/assetcooker-stage-3-closure/REPORT.md)
 
 ## Outcome and ownership
 
 Make selected Showcase asset preparation a short explicit parallel workflow, with one shader sequencer and one texture request contract.
 
-**Retain:** Existing checks for unchanged inputs and outputs, bounded parallel asset/texture work, accepted-output publication, selected scenes and supervised TextureCooker process.
+**Retain:** Bounded parallel preparation, selected Showcase scenes, one supervised TextureCooker request batch and guarded publication.
 
-**Target flow:** Launcher selects Showcase/profile/scopes -> AssetCooker resolves explicit prepared scene inputs -> importer/cooker work -> TextureCooker request stage -> complete accepted publication. Launcher invokes ShaderCompiler separately.
+Launcher runs ShaderCompiler for the shader scope. AssetCooker checks the selected Showcase inputs, cook tools, resolved texture requests and installed products before admitting preparation. The cookers share bounded task-range setup. Independent texture-discovery jobs return their own requests for one merge after settlement. TextureCooker writes to a private directory. AssetCooker publishes the accepted set after successful preparation. Launcher cancellation during replacement lets Core restore the previous set before the process settles.
 
 Dominant execution owner for: AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07. Cross-module deletion/refactoring is authorized for this owner's complete system; keep touched module dependency/lifetime rules.
 
 ## Adapt the surviving design
 
-- **One product grammar:** express Showcase, retained profiles/scopes and explicit source paths directly in command parsing and preparation. Remove multi-project/ALL/positional inference and extension probing from downstream requests and results, not just the CLI. Launcher owns direct ShaderCompiler invocation; delete the duplicate shader stage and its dependency/result bookkeeping.
-- **One bounded preparation flow:** use the retained importer/cooker boundaries and supervised TextureCooker stage. Simplify per-stage request/result intermediates and duplicate publication state while preserving the existing checks for unchanged inputs and outputs, bounded parallel work, cancellation, child settlement and accepted-output publication. Keep used cook-assets/cook-textures routes.
+- **One bounded preparation flow:** Keep source import, native work and guarded publication with their respective owners. Preserve the scene and texture commands and the request-file process boundary.
 
 **Structural acceptance:** trace maintainer full and incremental/no-change preparation from Launcher to accepted assets/textures; test failure/cancel without corrupting accepted output. Inventory the smaller CLI, stage sequence and state holders. A general project/stage registry with one selected project or duplicate shader orchestration fails.
 
@@ -29,72 +28,9 @@ Dominant execution owner for: AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07. C
 
 Apply the [shared before/after design gate](README.md#reshape-the-surviving-design) within the existing owning stages; these requirements do not authorize additional feature cuts.
 
-## Footprint and reduction obligation
+## Stage 1 qualification
 
-Containing module baseline: **30 files / 1,550 physical code/script lines**. Assigned cross-module whole-file retirement candidates: **1 files / 24 lines**; assigned shared spans: **35 lines in 1 files**. These are unique allocations from the [ledger](README.md#footprint-and-size-targets), not a guaranteed net diff. Required replacements/callers, moved code and new retained behavior are accounted there. Data-only changes do not count as native code savings.
-
-Measured containing scopes that need a smaller replacement (overlapping; **not deletable totals**):
-
-| Decision | Existing shared/replacement scope |
-| --- | --- |
-| AC-03 | 7 files / 285 lines |
-| AC-04 | 2 files / 462 lines |
-
-## Named retirement closure
-
-These are source-audit seeds for the owning stages, including indirect code/build/data paths. Follow the shared last-consumer fixed-point procedure; names alone are not a blind delete list. Refresh actual callers before editing. Remove a closure row only when its owning stage is verified complete; split a partially delivered row rather than retain a completed diary. Full third-party runtime/build removals require their own last-consumer proof.
-
-| Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
-| --- | --- | --- |
-| AC-03; stage 1 | Unused extra AssetCooker subset/category interfaces. Identify actual extra interface before deletion; prune command registrations, category enum/planner/executor switches and caller-specific state only after updating retained callers. | Launcher actively calls cook-assets/cook-textures; keep them or update all callers in one change. No blanket category deletion. |
-| AC-04; stage 1 | Permissive positional CLI. Retire argument-escaping/reordering complexity, duplicate profile derivation and now-unused help/validation once Launcher uses the explicit grammar. | Showcase profiles/root contracts, shared tool startup, noninteractive calls and parallel scene work. |
-| AC-05; stage 1 | AssetCooker shader-stage wrapper. Retire shader runner/source/CMake dependency plus cook-shaders/full-project promises, categories and executor branches unique to that wrapper; update help/tests/callers. | Launcher -> ShaderCompiler sequence already used today, ShaderCompiler executable, Cook All and Editor compile/reload. |
-
-## Stage 1: Narrow the CLI and remove duplicate shader sequencing
-
-Decisions: AC-03, AC-04, AC-05.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/12_AssetCooker.md: Narrow the CLI and remove duplicate shader sequencing.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Keep the fixed Showcase layout and use a small explicit CLI. Retire permissive positional permutations and unused fine-grained subsets. Update the active cook-assets and cook-textures callers together. Remove AssetCooker-owned shader stage and narrow cook-project/cook-shaders promises; Launcher already sequences ShaderCompiler. Keep one working Cook All and noninteractive Editor/Launcher integration.
-
-Acceptance criteria
-- Reference shape. Study ShaderMake frontend in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. The CLI parses one explicit request and hands it to the cook plan. Compose only the actual asset/texture stages and let Launcher own shader sequencing. Remove rejected-mode state and avoid merging parser, planning and execution.
-- CLI validation/help and Launcher callers agree on one grammar; full/asset/texture/shader actions reach the correct retained owners. Failed stages preserve accepted outputs. Launcher owns the shader runner.
-
-Failure modes to reject
-- Removing category CLI generality breaks Launcher cook-assets/cook-textures or Cook All.
-- Both Launcher and AssetCooker still sequence shaders, or unsupported positional aliases remain.
-```
-
-## Stage 3: Consolidate parallel preparation/publication
-
-Decisions: AC-01, AC-02, AC-06.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 3 of Docs/Implementation/PortfolioReduction/12_AssetCooker.md: Consolidate parallel preparation/publication.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Remove redundant orchestration/state surfaced by stages 1/2. Retain parallel independent preparation, one supervised TextureCooker request-file stage, bounded cancellation/settlement and complete publication. One operation/process never implies one worker or global serial cooking.
-
-Acceptance criteria
-- Reference shape. Study enkiTS C task scheduler API alongside CMake output and transitive target rules in Docs/References.md#integration-precedents. Read prepare independent assets, supervise the one request-file worker and publish in order. Native jobs and guarded file publication retain separate owners. Eliminate ad hoc state and repeated supervision.
-- Check full then no-op/one-input-changed cook, interrupted child, invalid source and delayed readers. Existing accepted scene/texture outputs remain valid on failure; no-op avoids actual preparation without trusting a past success flag. Account for end-to-end source reduction across Launcher/AssetCooker, not just moved functions.
-
-Failure modes to reject
-- One operation or child process becomes serial cooking, or request deduplication races.
-- Cancellation/child failure publishes a partial set or destroys the previous accepted output.
-```
+The shared source-cache lock blocked the DevelopmentEditor build of `SparkleCookTools` and `SparkleLauncher`. Rebuild both targets once the cache is available and verify Cook All and accepted-output preservation with the staged tools.
 
 ## Cleanup stage
 

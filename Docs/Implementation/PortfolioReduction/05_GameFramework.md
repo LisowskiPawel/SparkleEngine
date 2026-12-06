@@ -6,7 +6,7 @@ Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
 
 **Execution order: 05 of 21 (first focused visit).** Stage 1 qualification remains in Wave 2, Stage 2 qualification in Wave 6 and Stage 4 in Wave 7 after Application. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
 
-[Design and baseline record](../../../build/validation/portfolio-reduction/gameframework-stage-0/design.md)
+[Design and baseline record](../../../build/validation/portfolio-reduction/gameframework-stage-0/design.md) | [Closeout evidence](../../../build/validation/portfolio-reduction/gameframework-closeout/REPORT.md)
 
 ## Outcome and ownership
 
@@ -60,7 +60,7 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 Decisions: GF-02. [Implementation evidence](../../../build/validation/portfolio-reduction/gameframework-stage-1/REPORT.md).
 
-- Qualify animated Knight on D3D12 and Vulkan when the selected asset has joint bindings and moving tracks. The current Knight cook has no skeleton or clip. Showcase PR-08 owns the missing motion source.
+- Qualify animated Knight on D3D12 and Vulkan once [PR-08 provides the bound moving take](14_SceneCooker.md#deferred-knight-motion-qualification).
 - Compare CesiumMan's previous-frame skinned output and motion vectors against a matching native control on D3D12 and Vulkan.
 
 ## Stage 2: Replace loading/staging/resource orchestration as one lifecycle
@@ -68,7 +68,7 @@ Decisions: GF-02. [Implementation evidence](../../../build/validation/portfolio-
 Decisions: GF-08, GF-09, GF-15. [Implementation evidence](../../../build/validation/portfolio-reduction/gameframework-stage-2/REPORT.md).
 
 - Repeat Knight and Bistro load, memory and game/render overlap measurements against a frozen control with matching inputs and rendering settings. The [prepared-scene evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate) covers the earlier Knight CPU workload.
-- With [SceneCooker Stage 2](14_SceneCooker.md#stage-2-qualify-the-prepared-scene-for-shipping-and-both-apis), delay the real upload and graphics/compute/copy completion boundaries during level changes, reload and close in Game and Editor on D3D12 and Vulkan. Observe retirement and reuse through final settlement.
+- With [SceneCooker Stage 2](14_SceneCooker.md#stage-2-qualify-the-prepared-scene-for-shipping-and-both-apis), exercise delayed scene upload and queue completion during level change, reload and close in Game and Editor on D3D12 and Vulkan. Confirm that retiring scene resources survive those waits and are reclaimed after settlement.
 
 ## Stage 4: Close reduced runtime path and explain ownership
 
@@ -76,26 +76,8 @@ Decisions: GF-01, GF-03, GF-04, GF-05, GF-07, RV-02, RV-03.
 
 [Runtime ownership and validation](../../../build/validation/portfolio-reduction/gameframework-stage-4/REPORT.md)
 
-- Qualify the current runtime consumer with the prepared skeleton and clip products from [SceneCooker Stage 1](14_SceneCooker.md#stage-1-move-ozz-preparation-into-cooking-and-narrow-resampling). That stage owns the producer, reader and `ozz_animation_offline` linkage cutover. The current reader still constructs Ozz runtime objects at load.
+- Regenerate the shared skeleton and clip products alongside matching Game and Editor builds. Qualify playback and animated ray tracing on D3D12 and Vulkan with the paired checks from [SceneCooker Stage 1](14_SceneCooker.md#stage-1-move-ozz-preparation-into-cooking-and-narrow-resampling).
 - After a qualified Knight source supplies a bound moving joint, trace it through sampling, joint extraction, skinning, animated ray tracing and retirement on D3D12 and Vulkan. Pair the check with the [Knight motion gate](14_SceneCooker.md#deferred-knight-motion-qualification). The current prepared Knight manifest supplies static meshes only.
-
-## Cleanup stage
-
-**Implementation prompt:**
-
-```text
-Implement the cleanup stage in Docs/Implementation/PortfolioReduction/05_GameFramework.md. Review Engine/GameFramework across the whole owner and its real callers. Ship ready deletions in the current session.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Start with level parsing, scene admission, asynchronous load settlement and world publication. Delete duplicate validation of immutable data, unused failure events, repeated logging and exception translation with no recovery. Keep external input admission, rejection of superseded results, reader-lifetime checks, cancellation and settlement, and the accepted-world failure policy.
-
-Exercise an actual level change, a bad input and the affected cancellation or publication path. Confirm that a rejected or superseded load cannot publish.
-
-Acceptance criteria
-- Reference shape. Study enkiTS C task scheduler API in Docs/References.md#integration-precedents and Epic module organization in Docs/References.md#code-style. Read cancellation, settlement and publication separately. Remove repeated admission checks and relogging while keeping a single owner for mutable state and lifetime, with no general failure/event forwarding layer.
-- Review ECS iteration, cooked asset readers and render handle templates. Prefer concrete operations where callers are fixed and preserve type separation, publication and data layout.
-```
 
 ## Ownership handover
 
