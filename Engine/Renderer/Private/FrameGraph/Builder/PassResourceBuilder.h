@@ -40,6 +40,7 @@ public:
 private:
 	void Record(FrameGraphResourceHandle handle, ResourceUsage usage, std::string_view label) noexcept;
 	static ResourceUsage GetFrameGraphUsage(const PassParameterDesc& parameter) noexcept;
+	void DeclareGraphBinding(const PassParameterLayout& layout, const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;
 	void DeclareTextureBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;
 	void DeclareBufferBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;
 	void DeclareAccelerationStructureBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;

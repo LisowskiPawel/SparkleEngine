@@ -5,12 +5,17 @@
 
   #include "Core/Public/Formatting/HexFormat.h"
 
+  #include <algorithm>
   #include <cstring>
+  #include <optional>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12DiagnosticsLogger, "RHI.D3D12.Diagnostics");
 
 namespace D3D12DebugLayerDiagnostics
 {
+	constexpr UINT64 MaximumStoredMessages = 256;
+	constexpr SIZE_T MaximumMessageBytes = 64u * 1024u;
+
 	std::string FormatHRESULT(HRESULT hr)
 	{
 		return Formatting::FormatPrefixedHexUInt32(static_cast<std::uint32_t>(hr));
@@ -57,6 +62,33 @@ namespace D3D12DebugLayerDiagnostics
 		}
 	}
 
+	void FilterValidationMessages(ID3D12InfoQueue& queue) noexcept
+	{
+		D3D12_MESSAGE_SEVERITY disabledSeverities[] = {D3D12_MESSAGE_SEVERITY_INFO, D3D12_MESSAGE_SEVERITY_MESSAGE};
+		D3D12_MESSAGE_ID disabledMessages[] = {D3D12_MESSAGE_ID_FENCE_ZERO_WAIT};
+		D3D12_INFO_QUEUE_FILTER filter = {};
+		filter.DenyList.NumSeverities = static_cast<UINT>(std::size(disabledSeverities));
+		filter.DenyList.pSeverityList = disabledSeverities;
+		filter.DenyList.NumIDs = static_cast<UINT>(std::size(disabledMessages));
+		filter.DenyList.pIDList = disabledMessages;
+		queue.AddStorageFilterEntries(&filter);
+	}
+
+	std::optional<RhiDiagnosticMessage> ReadStoredMessage(ID3D12InfoQueue& queue, UINT64 index, SIZE_T length)
+	{
+		std::vector<char> messageData(length);
+		auto* message = reinterpret_cast<D3D12_MESSAGE*>(messageData.data());
+		if (FAILED(queue.GetMessage(index, message, &length)))
+		{
+			return std::nullopt;
+		}
+
+		const char* const description = message->pDescription;
+		const std::size_t descriptionLength = description != nullptr ? strnlen(description, length) : 0;
+		std::string text = description != nullptr ? std::string(description, descriptionLength) : "";
+
+		return RhiDiagnosticMessage{.Severity = ToDiagnosticSeverity(message->Severity), .Category = ToDiagnosticCategory(message->Category), .Text = std::move(text)};
+	}
 }
 
 using namespace D3D12DebugLayerDiagnostics;
@@ -98,14 +130,7 @@ void D3D12DebugLayer::InitializeInfoQueue(ID3D12Device& device)
 	m_infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, debuggerAttached);
 	m_infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, debuggerAttached);
 
-	D3D12_MESSAGE_SEVERITY disabledSeverities[] = {D3D12_MESSAGE_SEVERITY_INFO, D3D12_MESSAGE_SEVERITY_MESSAGE};
-	D3D12_MESSAGE_ID disabledMessages[] = {D3D12_MESSAGE_ID_FENCE_ZERO_WAIT};
-	D3D12_INFO_QUEUE_FILTER filter = {};
-	filter.DenyList.NumSeverities = static_cast<UINT>(std::size(disabledSeverities));
-	filter.DenyList.pSeverityList = disabledSeverities;
-	filter.DenyList.NumIDs = static_cast<UINT>(std::size(disabledMessages));
-	filter.DenyList.pIDList = disabledMessages;
-	m_infoQueue->AddStorageFilterEntries(&filter);
+	FilterValidationMessages(*m_infoQueue.Get());
 	ClearMessages();
 }
 
@@ -251,29 +276,24 @@ void D3D12DebugLayer::DrainStoredMessages()
 	}
 
 	const UINT64 numMessages = m_infoQueue->GetNumStoredMessagesAllowedByRetrievalFilter();
-	bool bTruncated = numMessages > 256;
-	for (UINT64 messageIndex = 0; messageIndex < (std::min) (numMessages, UINT64{256}); ++messageIndex)
+	const UINT64 messagesToRead = (std::min) (numMessages, MaximumStoredMessages);
+	bool bTruncated = numMessages > messagesToRead;
+	for (UINT64 messageIndex = 0; messageIndex < messagesToRead; ++messageIndex)
 	{
 		SIZE_T messageLength = 0;
 		if (FAILED(m_infoQueue->GetMessage(messageIndex, nullptr, &messageLength)) || messageLength == 0)
 		{
 			continue;
 		}
-		if (messageLength > 64u * 1024u)
+		if (messageLength > MaximumMessageBytes)
 		{
 			bTruncated = true;
 			continue;
 		}
 
-		std::vector<char> messageData(messageLength);
-		auto* message = reinterpret_cast<D3D12_MESSAGE*>(messageData.data());
-		if (SUCCEEDED(m_infoQueue->GetMessage(messageIndex, message, &messageLength)))
+		if (auto message = ReadStoredMessage(*m_infoQueue.Get(), messageIndex, messageLength))
 		{
-			const char* const description = message->pDescription;
-			const std::size_t descriptionLength = description != nullptr ? strnlen(description, messageLength) : 0;
-			std::string text = description != nullptr ? std::string(description, descriptionLength) : "";
-
-			m_messages.push_back(RhiDiagnosticMessage{.Severity = ToDiagnosticSeverity(message->Severity), .Category = ToDiagnosticCategory(message->Category), .Text = std::move(text)});
+			m_messages.push_back(std::move(*message));
 		}
 	}
 	if (bTruncated)

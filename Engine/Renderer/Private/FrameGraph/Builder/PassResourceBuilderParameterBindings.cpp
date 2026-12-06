@@ -2,7 +2,6 @@
 #include "FrameGraph/Builder/PassResourceBuilder.h"
 
 #include "Core/Public/Diagnostics/Logger.h"
-#include "Core/Public/Diagnostics/Verify.h"
 
 #include <cassert>
 #include <format>
@@ -17,44 +16,39 @@ void PassResourceBuilder::DeclareParameterUsages(const PassParameterSet& paramet
 
 	for (std::uint32_t index = 0; index < static_cast<std::uint32_t>(parameters.size()); ++index)
 	{
-		const PassParameterDesc& parameter = parameters[index];
-		if (!parameterSet.UsesGraphResource(index))
+		if (parameterSet.UsesGraphResource(index))
 		{
-			continue;
+			DeclareGraphBinding(layout, parameters[index], *parameterSet.GetBinding(index));
 		}
+	}
+}
 
-		const PassParameterBinding* binding = parameterSet.GetBinding(index);
-		if (!binding->IsBound())
-		{
-			const std::string message = std::format("Graph pass '{}' has no binding for '{}'.", layout.GetDebugName(), parameter.Name);
+void PassResourceBuilder::DeclareGraphBinding(const PassParameterLayout& layout, const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept
+{
+	if (!binding.IsBound())
+	{
+		const std::string message = std::format("Graph pass '{}' has no binding for '{}'.", layout.GetDebugName(), parameter.Name);
+		Diagnostics::Fatal(g_passResourceBuilderLogger, __FILE__, __LINE__, message);
+	}
+	if (binding.AsDescriptorTableData() != nullptr)
+	{
+		return;
+	}
 
-			Diagnostics::Fatal(g_passResourceBuilderLogger, __FILE__, __LINE__, message);
-		}
-
-		if (binding->AsDescriptorTableData() != nullptr)
-		{
-			continue;
-		}
-
-		if (parameter.ResourceDomain == ShaderParameterResourceDomain::Texture)
-		{
-			DeclareTextureBinding(parameter, *binding);
-			continue;
-		}
-
-		if (parameter.ResourceDomain == ShaderParameterResourceDomain::Buffer)
-		{
-			DeclareBufferBinding(parameter, *binding);
-			continue;
-		}
-
-		if (parameter.ResourceDomain == ShaderParameterResourceDomain::AccelerationStructure)
-		{
-			DeclareAccelerationStructureBinding(parameter, *binding);
-			continue;
-		}
-
-		assert(false);
+	switch (parameter.ResourceDomain)
+	{
+		case ShaderParameterResourceDomain::Texture:
+			DeclareTextureBinding(parameter, binding);
+			return;
+		case ShaderParameterResourceDomain::Buffer:
+			DeclareBufferBinding(parameter, binding);
+			return;
+		case ShaderParameterResourceDomain::AccelerationStructure:
+			DeclareAccelerationStructureBinding(parameter, binding);
+			return;
+		default:
+			assert(false);
+			return;
 	}
 }
 

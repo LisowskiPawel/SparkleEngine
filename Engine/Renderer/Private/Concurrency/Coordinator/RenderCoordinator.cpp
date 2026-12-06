@@ -96,13 +96,6 @@ void RenderCoordinator::SubmitFrame()
 	SubmitThreadCommand(RenderFrameReadyCommand{*ticket});
 }
 
-ViewportPresentationSnapshot RenderCoordinator::GetViewportPresentation() const
-{
-	m_producerOwner.AssertAccess();
-	std::lock_guard lock(m_readStateMutex);
-	return m_publishedViewportPresentation;
-}
-
 void RenderCoordinator::SubmitResize()
 {
 	const RenderResizeCommand command{{m_window->GetWidth(), m_window->GetHeight()}, m_window->IsMinimized()};

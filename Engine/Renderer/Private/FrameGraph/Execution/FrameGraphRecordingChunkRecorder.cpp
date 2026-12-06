@@ -60,26 +60,31 @@ void FrameGraphRecordingChunkRecorder::RecordGroup(const RecordingGroup& group, 
 void FrameGraphRecordingChunkRecorder::RecordPass(FrameGraphPassIndex passIndex, RenderCommandList& commandList, RenderCommandContext& commands, FrameGraphExecutionDiagnostics& graphDiagnostics) const
 {
 	const FrameGraphPassNode& passRecord = m_plan.passes[passIndex];
-	TrackPassResources(passRecord, commandList);
-
-	graphDiagnostics.InsertPassAliasingBarrierMarker(passRecord);
-	m_frameGraph.EmitTransientAliasingBarriers(commandList, passRecord.passName, passRecord.transientAliasingBarriers);
-
-	graphDiagnostics.InsertPassResourceBarrierMarker(passRecord);
-	m_frameGraph.EmitCompiledBarriers(commandList, passRecord.passName, passRecord.compiledBarriers);
+	PreparePassResources(passRecord, commandList, graphDiagnostics);
 
 	PassExecutionDiagnostics passDiagnostics(commandList, passRecord.eventScopeLabel, passRecord.kind);
 	auto passScope = graphDiagnostics.BeginPassScope(passDiagnostics);
+	ExecutePass(passIndex, commandList, commands, passDiagnostics);
+	m_frameGraph.EmitCompiledBarriers(commandList, passRecord.passName, passRecord.compiledReleaseBarriers);
+}
 
-	PassCommandContext passContext{commands, passDiagnostics, FrameGraphResourceCommands{m_frameGraph}};
+void FrameGraphRecordingChunkRecorder::PreparePassResources(const FrameGraphPassNode& pass, RenderCommandList& commandList, FrameGraphExecutionDiagnostics& diagnostics) const
+{
+	TrackPassResources(pass, commandList);
+	diagnostics.InsertPassAliasingBarrierMarker(pass);
+	m_frameGraph.EmitTransientAliasingBarriers(commandList, pass.passName, pass.transientAliasingBarriers);
+	diagnostics.InsertPassResourceBarrierMarker(pass);
+	m_frameGraph.EmitCompiledBarriers(commandList, pass.passName, pass.compiledBarriers);
+}
+
+void FrameGraphRecordingChunkRecorder::ExecutePass(FrameGraphPassIndex passIndex, RenderCommandList& commandList, RenderCommandContext& commands, PassExecutionDiagnostics& diagnostics) const
+{
+	PassCommandContext passContext{commands, diagnostics, FrameGraphResourceCommands{m_frameGraph}};
 	m_frameGraph.m_passes[passIndex].executeCallback(passContext);
-
-	if (passRecord.kind == EFrameGraphPassKind::ExternalProvider)
+	if (m_plan.passes[passIndex].kind == EFrameGraphPassKind::ExternalProvider)
 	{
 		commandList.ResetBoundState();
 	}
-
-	m_frameGraph.EmitCompiledBarriers(commandList, passRecord.passName, passRecord.compiledReleaseBarriers);
 }
 
 void FrameGraphRecordingChunkRecorder::TrackPassResources(const FrameGraphPassNode& pass, RenderCommandList& commandList) const

@@ -10,7 +10,6 @@ struct VulkanDebugEventFunctions final
 	PFN_vkCmdBeginDebugUtilsLabelEXT BeginLabel = nullptr;
 	PFN_vkCmdEndDebugUtilsLabelEXT EndLabel = nullptr;
 	PFN_vkCmdInsertDebugUtilsLabelEXT InsertLabel = nullptr;
-
 	bool SupportsScopes() const noexcept { return BeginLabel != nullptr && EndLabel != nullptr; }
 };
 

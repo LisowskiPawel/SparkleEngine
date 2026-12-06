@@ -4,7 +4,6 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Concurrency/Coordinator/RendererExecutionContext.h"
 
-#include <algorithm>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -48,71 +47,6 @@ RendererMemoryDiagnosticsSnapshot RenderCoordinator::CaptureMemoryDiagnostics()
 	return ExtractControlResult<RendererMemoryDiagnosticsSnapshot>(std::move(result));
 }
 
-ViewportCaptureAdmission RenderCoordinator::RequestViewportCapture(ViewportCaptureRequest request)
-{
-	m_producerOwner.AssertAccess();
-	std::lock_guard lock(m_readStateMutex);
-
-	const auto slot = std::find_if(m_outstandingViewportCaptures.begin(), m_outstandingViewportCaptures.end(), [](ViewportCaptureId candidate) { return !candidate; });
-
-	if (slot == m_outstandingViewportCaptures.end())
-	{
-		return {.Status = ViewportCaptureAdmissionStatus::Full};
-	}
-	if (m_nextViewportCaptureId == 0)
-	{
-		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Viewport capture identity exhausted.");
-	}
-	const ViewportCaptureId id{m_nextViewportCaptureId};
-	const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
-	RenderCaptureCommand captureCommand{id, std::move(request)};
-	RenderThreadCommand threadCommand{sequenceNumber, RendererExecutionControl{std::move(captureCommand)}};
-	const RenderThreadCommandAdmission admission = m_threadCommandQueue.TryPush(std::move(threadCommand));
-
-	if (admission == RenderThreadCommandAdmission::Full)
-	{
-		return {.Status = ViewportCaptureAdmissionStatus::Full};
-	}
-	if (admission == RenderThreadCommandAdmission::Closed)
-	{
-		return {.Status = ViewportCaptureAdmissionStatus::Closed};
-	}
-	*slot = id;
-	++m_nextViewportCaptureId;
-	return {.Status = ViewportCaptureAdmissionStatus::Accepted, .Id = id};
-}
-
-bool RenderCoordinator::TryTakeViewportCapture(ViewportCaptureId id, ViewportCaptureReadback& readback)
-{
-	m_producerOwner.AssertAccess();
-	if (!id)
-	{
-		return false;
-	}
-	std::lock_guard lock(m_readStateMutex);
-
-	const auto completion = std::find_if(
-	    m_publishedViewportCaptures.begin(),
-	    m_publishedViewportCaptures.end(),
-	    [id](const ViewportCaptureCompletion& candidate) { return candidate.Id.Value == id.Value; });
-
-	if (completion == m_publishedViewportCaptures.end())
-	{
-		return false;
-	}
-	readback = std::move(completion->Readback);
-	m_publishedViewportCaptures.erase(completion);
-
-	const auto slot = std::find_if(m_outstandingViewportCaptures.begin(), m_outstandingViewportCaptures.end(), [id](ViewportCaptureId candidate) { return candidate.Value == id.Value; });
-
-	if (slot == m_outstandingViewportCaptures.end())
-	{
-		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Viewport completion has no outstanding capture owner.");
-	}
-	*slot = {};
-	return true;
-}
-
 void RenderCoordinator::CancelPendingControls() noexcept
 {
 	m_threadCommandQueue.Close();
@@ -143,39 +77,6 @@ void RenderCoordinator::CancelPendingControls() noexcept
 		    },
 		    *control);
 	}
-}
-
-void RenderCoordinator::FailOutstandingViewportCaptures() noexcept
-{
-	std::lock_guard lock(m_readStateMutex);
-	for (ViewportCaptureId id : m_outstandingViewportCaptures)
-	{
-		const bool bDuplicateCaptureCompletion = !id
-		    || std::any_of(m_publishedViewportCaptures.begin(), m_publishedViewportCaptures.end(), [id](const ViewportCaptureCompletion& completion) { return completion.Id.Value == id.Value; });
-
-		if (bDuplicateCaptureCompletion)
-		{
-			continue;
-		}
-
-		m_publishedViewportCaptures.push_back(
-		    ViewportCaptureCompletion{.Id = id, .Readback = {.Result = {.Status = ViewportCaptureStatus::Failed, .FailureReason = "Render owner stopped before viewport readback completed"}}});
-	}
-}
-
-void RenderCoordinator::PublishReadState(RendererExecutionContext& context)
-{
-	{
-		std::lock_guard lock(m_readStateMutex);
-		m_publishedViewportPresentation = ViewportPresentationSnapshot{.Products = context.GetViewportRenderProducts(), .Texture = context.GetViewportPresentationTexture()};
-
-		std::vector<ViewportCaptureCompletion> captures = context.TakeCompletedViewportCaptures();
-		for (ViewportCaptureCompletion& capture : captures)
-		{
-			m_publishedViewportCaptures.push_back(std::move(capture));
-		}
-	}
-	m_shaderGeneration.store(context.GetShaderGeneration(), std::memory_order_release);
 }
 
 CVarControlResult RenderCoordinator::ExecuteConsoleVariables(CVarControlRequest request)
@@ -225,6 +126,12 @@ RenderControlResult RenderCoordinator::ExecuteSynchronousControl(RendererExecuti
 	return completion.Wait();
 }
 
+RenderThreadCommandAdmission RenderCoordinator::TrySubmitControl(RendererExecutionControl control)
+{
+	const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
+	return m_threadCommandQueue.TryPush(RenderThreadCommand{sequenceNumber, std::move(control)});
+}
+
 std::uint64_t RenderCoordinator::IssueThreadCommandSequence() noexcept
 {
 	if (m_nextThreadCommandSequence == 0)
@@ -251,10 +158,7 @@ ExternalCaptureAdmission RenderCoordinator::RequestExternalCapture(std::uint64_t
 	{
 		return admission;
 	}
-	const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
-	const RenderExternalCaptureCommand command{admission.RequestId};
-	RenderThreadCommand threadCommand{sequenceNumber, RendererExecutionControl{command}};
-	const auto result = m_threadCommandQueue.TryPush(std::move(threadCommand));
+	const RenderThreadCommandAdmission result = TrySubmitControl(RenderExternalCaptureCommand{admission.RequestId});
 
 	if (result != RenderThreadCommandAdmission::Accepted)
 	{

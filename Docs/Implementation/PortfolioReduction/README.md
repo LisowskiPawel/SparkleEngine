@@ -42,7 +42,7 @@ The 20% support-code target is **67,682 lines or fewer**, a gap of **3,145** at 
 
 | Approved change | Candidate net support-code reduction | Adoption status |
 | --- | ---: | --- |
-| [Reference renderer retirement](ReferencePathTracerRetirement.md) | 1,469 | Code acceptance passed on the frozen full changelist. Image, memory, lifetime and displayed-frame checks gate adoption. |
+| [Reference renderer retirement](ReferencePathTracerRetirement.md) | 1,469 | Stage 0 froze the refreshed source pair. Build and cook acceptance on that pair and native adoption checks remain open. |
 | [Sole Clang/Ninja DLL build route](../../../build/validation/portfolio-reduction/buildpackaging-stage1/live-20261206/REPORT.md) | 562 | Code acceptance passed in the full-changelist candidate. Matched timing and canonical migration remain in [build qualification](09_BuildPackaging.md#stage-0-finish-the-native-build-timing-baseline). |
 
 If both adopt at those sizes, support code reaches **68,796 lines**. The verified Core and ShaderCompiler publication changes remove another **52** and **397** lines, respectively, bringing the projection to **68,347** with **665** left. The two remaining allocations total **855 lines**. Measure each replacement before crediting savings. [Core Stage 4](11_Core.md#stage-4-simplify-file-set-publication) · [ShaderCompiler delivery receipt](../../../build/validation/portfolio-reduction/shadercompiler-stage-4/REPORT.md)
@@ -103,7 +103,7 @@ Take the first ready source change. Use focused local inputs such as Empty, Corn
 | Priority | Code stages | Source exit |
 | --- | --- | --- |
 | 1 | [Launcher 3](03_Launcher.md#stage-3-replace-buildstatus-bookkeeping-with-a-small-execution-flow) and [GameFramework 4](05_GameFramework.md#stage-4-close-reduced-runtime-path-and-explain-ownership) | Work through the measured [size plan](#remaining-reduction-work), taking independent slices first. Use the actual changed entry points with small local inputs. |
-| 2 | [Reference retirement 0–1](ReferencePathTracerRetirement.md#stage-0--refresh-the-baseline-and-find-the-last-consumers), [Renderer 3–4 and cleanup](01_Renderer.md#stage-3-remove-automatic-mesh-batching-only-through-its-cost-gate), [Application cleanup](17_Application.md#cleanup-stage) | Reconcile the isolated retirement and simplify retained data, frame and host paths. Verify actual callers and contracts. Keep batching in the current production route while its gate is open. |
+| 2 | [Reference retirement 1](ReferencePathTracerRetirement.md#stage-1--reconcile-the-complete-removal-candidate), [Renderer 3–4 and cleanup](01_Renderer.md#stage-3-remove-automatic-mesh-batching-only-through-its-cost-gate), [Application cleanup](17_Application.md#cleanup-stage) | Verify the refreshed isolated retirement and simplify retained data, frame and host paths. Verify actual callers and contracts. Keep batching in the current production route while its gate is open. |
 | 3 | [ThirdParty 1–2](20_ThirdParty.md#stage-1-retire-only-unused-enkits-extensions-after-consumers-vanish), [Documentation 2](21_Documentation.md#stage-2-handover-a-small-readable-architecture-and-reviewer-entry-path) | Close patch, staging and handover work. Take [SourceImporters 2](07_SourceImporters.md#stage-2-narrow-qualified-clip-and-curve-inputs) when its named inputs are ready. |
 
 ### Product qualification queue

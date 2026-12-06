@@ -9,11 +9,10 @@
 #include "Vulkan/Device/VulkanRhi.h"
 
 #include <algorithm>
-#include <array>
 #include <cassert>
 #include <format>
 #include <map>
-#include <string_view>
+#include <span>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanBindingLayoutLogger, "RHI.Vulkan.BindingLayout");
 
@@ -174,13 +173,9 @@ VulkanBindingLayout::~VulkanBindingLayout() noexcept
 	}
 }
 
-static CompiledBinding CompileParameterBinding(
-    const RenderBindingLayoutCompileDesc& desc,
-    const PassParameterDesc& parameter,
-    std::uint32_t parameterIndex,
-    const char* bindingName)
+static CompiledBinding CompileParameterBinding(const RenderBindingLayoutCompileDesc& desc, const PassParameterDesc& parameter, std::uint32_t parameterIndex, const char* bindingName)
 {
-	const std::vector<RhiReflectedBindingLocation> reflectedLocations = ResolveShaderBindingLocations(desc.Shaders, *desc.ParameterLayout, bindingName, parameter.Kind);
+	const std::vector<RhiReflectedBindingLocation> reflectedLocations = ResolveShaderBindingLocations(desc.Shaders, *desc.ParameterLayout, parameter.Name, parameter.Kind);
 	if (reflectedLocations.size() != 1u)
 	{
 		const auto failureMessage = std::format("Vulkan shader parameter '{}' resolves to {} distinct descriptor locations.", bindingName, reflectedLocations.size());
@@ -192,17 +187,14 @@ static CompiledBinding CompileParameterBinding(
 	    .Name = bindingName,
 	    .Type = ToCompiledBindingType(parameter, desc.bInlineUniformDataAsPushConstants),
 	    .SemanticKind = parameter.Kind,
-	    .BindingPoint = location.BindingPoint,
 	    .BindingIndex = parameterIndex,
+	    .BindingPoint = location.BindingPoint,
 	    .VisibilityMask = location.VisibilityMask,
 	    .DescriptorCount = std::max(1u, parameter.ArrayCount),
-	    .PushConstantCount = parameter.ValueSizeInBytes / sizeof(std::uint32_t)};
+	    .PushConstantCount = parameter.ValueSizeInBytes / static_cast<std::uint32_t>(sizeof(std::uint32_t))};
 }
 
-static void DeclareDescriptorBinding(
-    VulkanRhi& rhi,
-    const CompiledBinding& binding,
-    std::map<std::uint32_t, std::vector<PendingDescriptorBinding>>& descriptorBindingsBySet)
+static void DeclareDescriptorBinding(VulkanRhi& rhi, const CompiledBinding& binding, std::map<std::uint32_t, std::vector<PendingDescriptorBinding>>& descriptorBindingsBySet)
 {
 	const VkDescriptorType descriptorType = ToVkDescriptorType(binding.SemanticKind);
 	if (descriptorType == VK_DESCRIPTOR_TYPE_MAX_ENUM)
@@ -255,14 +247,51 @@ static void CompileParameterBindings(
 
 		if (compiledBinding.Type == CompiledBindingType::PushConstants)
 		{
-			pushConstantRanges.push_back(
-			    VkPushConstantRange{.stageFlags = VulkanTypeConversions::ToVkShaderStages(compiledBinding.VisibilityMask), .offset = 0, .size = parameter.ValueSizeInBytes});
+			pushConstantRanges.push_back(VkPushConstantRange{.stageFlags = VulkanTypeConversions::ToVkShaderStages(compiledBinding.VisibilityMask), .offset = 0, .size = parameter.ValueSizeInBytes});
 
 			continue;
 		}
 
 		DeclareDescriptorBinding(rhi, compiledBinding, descriptorBindingsBySet);
 	}
+}
+
+static void AccumulateDescriptorRequirement(std::vector<VkDescriptorPoolSize>& requirements, const VkDescriptorSetLayoutBinding& binding)
+{
+	const auto requirement = std::ranges::find(requirements, binding.descriptorType, &VkDescriptorPoolSize::type);
+	if (requirement == requirements.end())
+	{
+		requirements.push_back({binding.descriptorType, binding.descriptorCount});
+		return;
+	}
+
+	requirement->descriptorCount += binding.descriptorCount;
+}
+
+static VkDescriptorSetLayout CreateNativeDescriptorSetLayout(VkDevice device, std::span<const VkDescriptorSetLayoutBinding> bindings, std::span<const VkDescriptorBindingFlags> bindingFlags = {})
+{
+	const bool bHasBindingFlags = std::ranges::any_of(bindingFlags, [](VkDescriptorBindingFlags flags) noexcept { return flags != 0; });
+	const VkDescriptorSetLayoutBindingFlagsCreateInfo bindingFlagsCreateInfo{
+	    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
+	    .pNext = nullptr,
+	    .bindingCount = static_cast<std::uint32_t>(bindingFlags.size()),
+	    .pBindingFlags = bindingFlags.data()};
+
+	const VkDescriptorSetLayoutCreateInfo createInfo{
+	    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+	    .pNext = bHasBindingFlags ? static_cast<const void*>(&bindingFlagsCreateInfo) : nullptr,
+	    .flags = 0,
+	    .bindingCount = static_cast<std::uint32_t>(bindings.size()),
+	    .pBindings = bindings.data()};
+
+	VkDescriptorSetLayout layout = VK_NULL_HANDLE;
+	const VkResult result = vkCreateDescriptorSetLayout(device, &createInfo, nullptr, &layout);
+	if (!VulkanResult::Succeeded(result))
+	{
+		const auto failureMessage = VulkanResult::FormatFailure("vkCreateDescriptorSetLayout", result);
+		Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, failureMessage);
+	}
+	return layout;
 }
 
 static void CreateDescriptorSetLayouts(
@@ -290,16 +319,7 @@ static void CreateDescriptorSetLayouts(
 		for (const PendingDescriptorBinding& descriptorBinding : descriptorBindings)
 		{
 			nativeBindings.push_back(descriptorBinding.Binding);
-			auto& requirements = descriptorSetRequirements[setIndex];
-			const auto requirement = std::ranges::find(requirements, descriptorBinding.Binding.descriptorType, &VkDescriptorPoolSize::type);
-			if (requirement == requirements.end())
-			{
-				requirements.push_back({descriptorBinding.Binding.descriptorType, descriptorBinding.Binding.descriptorCount});
-			}
-			else
-			{
-				requirement->descriptorCount += descriptorBinding.Binding.descriptorCount;
-			}
+			AccumulateDescriptorRequirement(descriptorSetRequirements[setIndex], descriptorBinding.Binding);
 			nativeBindingFlags.push_back(descriptorBinding.BindingFlags);
 			if (descriptorBinding.ImmutableSampler != VK_NULL_HANDLE)
 			{
@@ -308,33 +328,8 @@ static void CreateDescriptorSetLayouts(
 			}
 		}
 
-		const bool bHasBindingFlags = std::any_of(nativeBindingFlags.begin(), nativeBindingFlags.end(), [](VkDescriptorBindingFlags flags) noexcept { return flags != 0; });
-
-		const VkDescriptorSetLayoutBindingFlagsCreateInfo bindingFlagsCreateInfo{
-		    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
-		    .pNext = nullptr,
-		    .bindingCount = static_cast<std::uint32_t>(nativeBindingFlags.size()),
-		    .pBindingFlags = nativeBindingFlags.empty() ? nullptr : nativeBindingFlags.data()};
-
-		const VkDescriptorSetLayoutCreateInfo createInfo{
-		    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-		    .pNext = bHasBindingFlags ? static_cast<const void*>(&bindingFlagsCreateInfo) : nullptr,
-		    .flags = 0,
-		    .bindingCount = static_cast<std::uint32_t>(nativeBindings.size()),
-		    .pBindings = nativeBindings.data()};
-
-		VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
-		const VkResult result = vkCreateDescriptorSetLayout(rhi.GetDevice(), &createInfo, nullptr, &descriptorSetLayout);
-		if (!VulkanResult::Succeeded(result))
-		{
-			const auto failureMessage = VulkanResult::FormatFailure("vkCreateDescriptorSetLayout", result);
-			Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, failureMessage);
-		}
-		for (VkSampler sampler : nativeImmutableSamplers)
-		{
-			immutableSamplers.push_back(sampler);
-		}
-		descriptorSetLayouts[setIndex] = descriptorSetLayout;
+		descriptorSetLayouts[setIndex] = CreateNativeDescriptorSetLayout(rhi.GetDevice(), nativeBindings, nativeBindingFlags);
+		immutableSamplers.insert(immutableSamplers.end(), nativeImmutableSamplers.begin(), nativeImmutableSamplers.end());
 	}
 }
 
@@ -342,17 +337,9 @@ static void CreateMissingDescriptorSetLayouts(VulkanRhi& rhi, std::vector<VkDesc
 {
 	for (VkDescriptorSetLayout& descriptorSetLayout : descriptorSetLayouts)
 	{
-		if (descriptorSetLayout != VK_NULL_HANDLE)
+		if (descriptorSetLayout == VK_NULL_HANDLE)
 		{
-			continue;
-		}
-
-		const VkDescriptorSetLayoutCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .pNext = nullptr, .flags = 0, .bindingCount = 0, .pBindings = nullptr};
-		const VkResult result = vkCreateDescriptorSetLayout(rhi.GetDevice(), &createInfo, nullptr, &descriptorSetLayout);
-		if (!VulkanResult::Succeeded(result))
-		{
-			const auto failureMessage = VulkanResult::FormatFailure("vkCreateDescriptorSetLayout", result);
-			Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, failureMessage);
+			descriptorSetLayout = CreateNativeDescriptorSetLayout(rhi.GetDevice(), {});
 		}
 	}
 }

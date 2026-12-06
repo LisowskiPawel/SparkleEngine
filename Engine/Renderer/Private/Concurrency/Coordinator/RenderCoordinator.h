@@ -73,6 +73,7 @@ private:
 	void FailOutstandingViewportCaptures() noexcept;
 	void PublishReadState(RendererExecutionContext& context);
 	void SubmitThreadCommand(RenderThreadCommandPayload payload, RenderControlCompletion* completion = nullptr);
+	RenderThreadCommandAdmission TrySubmitControl(RendererExecutionControl control);
 	RenderControlResult ExecuteSynchronousControl(RendererExecutionControl command, RenderControlCompletion& completion);
 	std::uint64_t IssueThreadCommandSequence() noexcept;
 	void SubmitResize();
