@@ -33,15 +33,12 @@ public:
 		Draw<TVertexShader, TPixelShader>(shader.ShaderName, parameters, renderState, std::move(drawCollaborator));
 	}
 
-	template <typename SetupFn, typename ExecuteFn> void AddPass(std::string_view name, EFrameGraphPassKind kind, SetupFn&& setupFn, ExecuteFn&& executeFn)
-	{
-		AddPass(name, kind, EFrameGraphQueuePreference::Graphics, std::forward<SetupFn>(setupFn), std::forward<ExecuteFn>(executeFn));
-	}
-
-	template <typename SetupFn, typename ExecuteFn> void AddPass(std::string_view name, EFrameGraphPassKind kind, EFrameGraphQueuePreference queuePreference, SetupFn&& setupFn, ExecuteFn&& executeFn)
-	{
-		m_frameGraph.AddPass(name, kind, queuePreference, std::forward<SetupFn>(setupFn), std::forward<ExecuteFn>(executeFn));
-	}
+	void AddPass(
+	    std::string_view name,
+	    EFrameGraphPassKind kind,
+	    FrameGraph::SetupCallback setup,
+	    FrameGraph::ExecuteCallback execute,
+	    EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics);
 
 	template <typename TVertexShader, typename TPixelShader, typename TParameters, typename TDrawCollaborator>
 	void Draw(std::string_view label, TypedPassParameterInstance<TParameters>& parameters, const RasterPassRenderState& renderState, TDrawCollaborator drawCollaborator)
@@ -60,10 +57,8 @@ public:
 			    passState->Draw.MaterializePipelines(*runtimeCache, renderState, passState->Pass.Compatibility);
 		    });
 
-		const std::string diagnosticLabel(label);
-
 		m_frameGraph.AddRasterPass(
-		    diagnosticLabel,
+		    label,
 		    parameters,
 		    [passState](PassCommandContext& context, TypedPassParameterInstance<TParameters>& passParameters) mutable
 		    {

@@ -27,7 +27,7 @@ target_include_directories(SourceImporters
 
 target_compile_features(SourceImporters PUBLIC cxx_std_20)
 
-sparkle_target_precompile_headers(SourceImporters
+target_precompile_headers(SourceImporters PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 

@@ -1,7 +1,6 @@
 #include "../PCH.h"
 #include "Streamline/StreamlineDlssOptions.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 sl::DLSSMode ToStreamlineDlssMode(EUpscalerQualityMode mode) noexcept
 {
 	switch (mode)
@@ -32,4 +31,9 @@ sl::DLSSOptions BuildStreamlineDlssOptions(EUpscalerQualityMode qualityMode, Ren
 	options.alphaUpscalingEnabled = sl::Boolean::eFalse;
 	return options;
 }
-#endif
+
+bool ConfigureStreamlineDlss(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent) noexcept
+{
+	const auto options = BuildStreamlineDlssOptions(qualityMode, outputExtent);
+	return slDLSSSetOptions(viewport, options) == sl::Result::eOk;
+}

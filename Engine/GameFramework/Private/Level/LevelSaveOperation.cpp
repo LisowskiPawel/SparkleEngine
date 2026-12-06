@@ -1,7 +1,7 @@
 #include "PCH.h"
 #include "Level/LevelSaveOperation.h"
 
-#include "Assets/Cooked/LoadedSceneManifest.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "Assets/Loaders/CookedAssetFileSet.h"
 #include "Assets/Loading/SceneAssetFileReader.h"
 #include "Core/Public/Diagnostics/Error.h"

@@ -5,24 +5,14 @@
 #include "RHI/Public/CVars/RHICVars.h"
 #include <TaskScheduler_c.h>
 
-bool RendererExecutionConfig::IsThreaded() const noexcept
-{
-	return Mode == RendererExecutionMode::Threaded;
-}
-
 void RendererExecutionConfig::Validate() const
 {
-	const bool bAnyNative = FrameScheduler || IoScheduler;
-	const bool bSomeNative = bAnyNative || BackgroundScheduler;
-	const bool bMissingFirst = !FrameScheduler || !IoScheduler;
-	const bool bMissingResource = bMissingFirst || !BackgroundScheduler;
-	if (bSomeNative && bMissingResource)
+	if (FrameScheduler || IoScheduler || BackgroundScheduler)
 	{
-		throw Diagnostics::Error("Renderer requires all native frame/CPU/I/O resources, or none.");
-	}
-
-	if (bSomeNative)
-	{
+		if (!FrameScheduler || !IoScheduler || !BackgroundScheduler)
+		{
+			throw Diagnostics::Error("Renderer requires all native frame/CPU/I/O resources, or none.");
+		}
 		const bool bFrameAliased = FrameScheduler == IoScheduler || FrameScheduler == BackgroundScheduler;
 		if (bFrameAliased || IoScheduler == BackgroundScheduler)
 		{
@@ -40,30 +30,13 @@ void RendererExecutionConfig::Validate() const
 		}
 		const bool bSomeSlotsMissing = frame.numExternalTaskThreads == 0 || cpu.numExternalTaskThreads == 0;
 		const bool bAnySlotsMissing = bSomeSlotsMissing || io.numExternalTaskThreads == 0;
-		if (IsThreaded() && bAnySlotsMissing)
+		if (bAnySlotsMissing)
 		{
-			throw Diagnostics::Error("Threaded Renderer requires an external registration slot in each native resource.");
+			throw Diagnostics::Error("Renderer requires an external registration slot in each native resource.");
 		}
 	}
-	if (Mode != RendererExecutionMode::Serial && Mode != RendererExecutionMode::Threaded)
+	if (CVarMaximumFramesInFlight.Get() < FrameQueueCapacity)
 	{
-		throw Diagnostics::Error("RendererExecutionConfig has an unknown execution mode.");
+		throw Diagnostics::Error("r.MaximumFramesInFlight must provide at least two GPU frame slots for the renderer's bounded CPU handoff.");
 	}
-	if (!IsThreaded())
-	{
-		return;
-	}
-	if (RenderPipelineDepth > 2u)
-	{
-		throw Diagnostics::Error("r.RenderPipelineDepth is outside the supported range [0, 2].");
-	}
-	if (RenderPipelineDepth >= CVarMaximumFramesInFlight.Get())
-	{
-		throw Diagnostics::Error("r.RenderPipelineDepth must be lower than r.MaximumFramesInFlight so queued simulation frames have distinct GPU frame slots.");
-	}
-}
-
-std::uint32_t RendererExecutionConfig::GetFrameQueueCapacity() const noexcept
-{
-	return IsThreaded() ? RenderPipelineDepth + 1u : 1u;
 }

@@ -3,10 +3,8 @@
 
 #include "UI/UiFrameRenderer.h"
 #include "Frame/RenderFrame.h"
-#include "Frame/RenderFrameTime.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/ReferencePathTracer/ReferencePathTracerSession.h"
-#include "Passes/Presentation/PresentationPolicy.h"
 #include "Resources/History/FrameHistory.h"
 #include "Diagnostics/RendererMemoryMonitor.h"
 #include "Pipeline/RenderPassRuntimeCache.h"
@@ -19,7 +17,6 @@
 #include "Scene/RayTracing/RenderRayTracingScene.h"
 #include "Meshes/GpuMeshCache.h"
 #include "Textures/TextureCache.h"
-#include "View/RenderViewBuilder.h"
 #include "View/RenderViewPreparation.h"
 #include "View/RenderViewState.h"
 #include "Viewport/ViewportCaptureService.h"
@@ -84,7 +81,7 @@ FramePipeline::~FramePipeline() noexcept = default;
 
 UiTextureHandle FramePipeline::GetViewportPresentationTexture() const noexcept
 {
-	return m_uiFrameRenderer->GetViewportTexture();
+	return m_viewportRenderProducts.HasOutput(RenderOutputFlags::FinalColorLdr) ? m_uiFrameRenderer->GetViewportTexture() : UiTextureHandle{};
 }
 
 bool FramePipeline::BeginViewportCapture(ViewportCaptureId id, const ViewportCaptureRequest& request) noexcept
@@ -104,14 +101,14 @@ void FramePipeline::RequestResize(RenderViewportExtent extent, bool bMinimized) 
 	m_bResizePending = true;
 }
 
-void FramePipeline::OnRender(RenderFrameSubmission submission, const RenderFrameTime& time, const UiRenderPacket& ui) noexcept
+void FramePipeline::OnRender(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept
 {
 	if (!BeginFrame(submission))
 	{
 		return;
 	}
 
-	PrepareFrame(submission.View, time);
+	PrepareFrame(submission.View, unscaledDelta);
 	ExecuteFrame();
 	SubmitAndPresent(ui);
 }
@@ -125,7 +122,10 @@ bool FramePipeline::BeginFrame(RenderFrameSubmission& submission) noexcept
 	}
 
 	ApplyPendingResize();
-	BeginBackendFrame();
+	if (!BeginBackendFrame())
+	{
+		return false;
+	}
 	RefreshFrameResources();
 
 	return true;
@@ -164,92 +164,27 @@ bool FramePipeline::AcceptFrameSubmission(RenderFrameSubmission& submission) noe
 	return true;
 }
 
-void FramePipeline::BeginBackendFrame() noexcept
+bool FramePipeline::BeginBackendFrame() noexcept
 {
-	RenderDeviceServices& deviceServices = m_deviceServices;
-	deviceServices.BeginFrame(m_frameId);
+	if (!m_deviceServices.BeginFrame(m_frameId))
+	{
+		m_viewportRenderProducts.Clear();
+		return false;
+	}
+
 	m_uiFrameRenderer->BeginFrame();
 
 	m_memoryMonitor.Tick(m_frameId);
+	return true;
 }
 
-void FramePipeline::PrepareFrame(const RenderViewInput& viewInput, const RenderFrameTime& time)
+void FramePipeline::PrepareFrame(const RenderViewInput& viewInput, std::chrono::duration<double> unscaledDelta)
 {
 	UploadSceneAssets();
-	RenderFrame& frame = PrepareRenderFrame(viewInput, time);
+	RenderFrame& frame = PrepareRenderFrame(viewInput, unscaledDelta);
 	PrepareRenderingState(frame);
-	PrepareFrameGraph(frame);
-	PublishFrameProducts();
-}
-
-void FramePipeline::UploadSceneAssets()
-{
-	RenderCommandList& graphicsCommandList = m_deviceServices.GetCurrentGraphicsCommandList();
-	m_gpuMeshCache->UploadReadyMeshes(graphicsCommandList);
-	m_textureCache->UpdateSceneTextures(m_deviceServices);
-}
-
-void FramePipeline::PrepareRenderingState(RenderFrame& frame)
-{
-	UpdateFrameHistory(*m_frameGraph, m_frameResources.History, frame.View);
-	m_restirLightingHistory.Update(*m_frameGraph, m_frameResources.History, frame, *m_imageProviders);
-
-	m_bFrameGraphExecutable = m_referencePathTracerSession->PrepareFrame(frame, m_viewportRenderRequest.RenderAction, m_viewportRenderRequest.RenderActionSequence);
-	if (m_bFrameGraphExecutable)
-	{
-		m_imageProviders->SetupFrame(frame.View, frame.Identity);
-	}
-	frame.RayTracingBindings = m_renderScene->GetRayTracingScene().Prepare(frame.PreparedScene);
-}
-
-void FramePipeline::PublishFrameProducts()
-{
-	PublishViewportRenderProducts(m_viewportRenderProducts, m_viewportRenderRequest, m_frameResources.ViewportProducts, m_frameGraphSettings.RenderExtent, m_frameGraphSettings.OutputExtent);
-}
-
-RenderFrame& FramePipeline::PrepareRenderFrame(const RenderViewInput& viewInput, const RenderFrameTime& time)
-{
-	RenderFrame& frame = InitializeRenderFrame(time);
-	m_renderScenePreparation->Execute(*m_renderScene, frame.PreparedScene);
-	PrepareRenderView(frame, viewInput);
-	frame.PreparedScene.gpuBindings = &m_renderScene->UpdateGpuScene(frame.PreparedScene, frame.View, frame.FrameInFlightIndex);
-	return frame;
-}
-
-RenderFrame& FramePipeline::InitializeRenderFrame(const RenderFrameTime& time)
-{
-	const std::uint32_t frameIndex = m_deviceServices.GetRenderHardwareInterface().GetCurrentFrameIndex();
-	RenderFrame& frame = *m_renderFrames[frameIndex];
-
-	frame.Identity = RenderFrameIdentity{
-	    .FrameId = m_frameId,
-	    .SceneGeneration = m_renderScene->GetSceneGeneration(),
-	    .ShaderGeneration = m_renderPassRuntimeCache.GetShaderGeneration(),
-	    .ShaderPublicationHash = m_renderPassRuntimeCache.GetShaderPublicationHash(),
-	    .ImageProviderGeneration = m_imageProviders->GetGeneration()};
-
-	frame.Time = time;
-	frame.FrameInFlightIndex = frameIndex;
-	return frame;
-}
-
-void FramePipeline::PrepareRenderView(RenderFrame& frame, const RenderViewInput& viewInput)
-{
-	BuildRenderView(
-	    frame.View,
-	    *m_renderViewState,
-	    RenderViewBuildRequest{
-	        .Input = viewInput,
-	        .ViewportRequest = m_viewportRenderRequest,
-	        .RenderExtent = m_frameGraphSettings.RenderExtent,
-	        .OutputExtent = m_frameGraphSettings.OutputExtent,
-	        .FrameId = frame.Identity.FrameId,
-	        .SceneGeneration = frame.Identity.SceneGeneration,
-	        .ShaderGeneration = frame.Identity.ShaderGeneration,
-	        .ImageProviderGeneration = frame.Identity.ImageProviderGeneration,
-	        .GraphTopologyGeneration = m_graphTopologyGeneration});
-
-	m_renderViewPreparation->Prepare(frame.PreparedScene, frame.View);
+	const ViewportFrameProducts products = PrepareFrameGraph(frame);
+	PublishViewportRenderProducts(m_viewportRenderProducts, m_viewportRenderRequest, products, m_frameGraphSettings.RenderExtent, m_frameGraphSettings.OutputExtent);
 }
 
 void FramePipeline::SubmitAndPresent(const UiRenderPacket& packet) noexcept

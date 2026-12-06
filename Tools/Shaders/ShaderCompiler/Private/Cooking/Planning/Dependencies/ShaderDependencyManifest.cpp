@@ -3,7 +3,6 @@
 #include "Cooking/Planning/Dependencies/ShaderDependencyManifest.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "ToolOutputPaths.h"
 #include "Core/Public/Files/FileSetPublication.h"
 #include "Core/Public/Files/FileUtils.h"
 
@@ -16,11 +15,6 @@
 #include <unordered_map>
 
 static constexpr std::string_view kShaderDependencyManifestHeader = "SparkleShaderDependencies";
-
-std::filesystem::path ShaderDependencyManifest::GetPath(const std::filesystem::path& cookedShaderRoot)
-{
-	return SparkleTools::ShaderDependencyManifestPath(cookedShaderRoot);
-}
 
 ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::path& path)
 {

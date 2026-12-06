@@ -28,8 +28,6 @@ namespace ECS
 		bool Destroy(EntityId entity);
 		bool IsAlive(EntityId entity) const noexcept;
 
-		bool IsStructureFrozen() const noexcept { return m_bStructureFrozen; }
-
 		template <ComponentStorageCompatible T> bool Add(EntityId entity, T component)
 		{
 			if (!CanMutateStructure() || !IsAlive(entity))
@@ -43,8 +41,7 @@ namespace ECS
 
 		template <ComponentStorageCompatible T> bool Replace(EntityId entity, T component)
 		{
-			const bool bCanReplace = CanMutateStructure() && IsAlive(entity);
-			if (!bCanReplace)
+			if (!CanMutateStructure())
 			{
 				return false;
 			}
@@ -53,7 +50,7 @@ namespace ECS
 			return storage.Replace(entity, std::move(component));
 		}
 
-		template <ComponentStorageCompatible T> const T* Get(EntityId entity) const noexcept { return IsAlive(entity) ? GetStorage<T>().Get(entity) : nullptr; }
+		template <ComponentStorageCompatible T> const T* Get(EntityId entity) const noexcept { return GetStorage<T>().Get(entity); }
 
 		template <ComponentStorageCompatible T> const ComponentStorage<T>& GetStorage() const noexcept { return std::get<ComponentStorage<T>>(m_components); }
 
@@ -72,7 +69,7 @@ namespace ECS
 
 		bool CanMutateStructure() const noexcept { return !m_bStructureFrozen; }
 
-		template <ComponentStorageCompatible T> T* GetMutable(EntityId entity) noexcept { return IsAlive(entity) ? std::get<ComponentStorage<T>>(m_components).GetMutable(entity) : nullptr; }
+		template <ComponentStorageCompatible T> T* GetMutable(EntityId entity) noexcept { return std::get<ComponentStorage<T>>(m_components).GetMutable(entity); }
 
 		std::vector<EntitySlot> m_slots;
 		std::vector<EntityId::Slot> m_freeSlots;

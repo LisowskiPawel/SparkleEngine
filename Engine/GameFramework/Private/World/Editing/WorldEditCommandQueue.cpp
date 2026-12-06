@@ -9,46 +9,26 @@
 #include <type_traits>
 #include <utility>
 
-WorldEditResult WorldEditCommandQueue::Submit(
-    WorldEditCommand command,
-    std::uint64_t expectedGeneration,
-    std::uint64_t currentGeneration,
-    const ECS::GameWorldState& state,
-    const MaterialVariantResourceStore& variants)
+WorldEditResult WorldEditCommandQueue::Submit(WorldEditPayload payload, const ECS::GameWorldState& state, const MaterialVariantResourceStore& variants)
 {
-	WorldEditResult result{.RequestId = command.RequestId};
-	if (expectedGeneration != currentGeneration)
-	{
-		result.Status = WorldEditResultStatus::Stale;
-		result.Message = "The editor model belongs to an older world generation.";
-		return result;
-	}
 	if (m_pendingEdits.size() >= MaximumPendingEditCount)
 	{
-		result.Status = WorldEditResultStatus::Rejected;
-		result.Message = "The bounded world-edit queue is full.";
-		return result;
+		return {.Message = "The bounded world-edit queue is full."};
 	}
-	if (!IsTargetAvailable(command.Payload, state, variants))
+	if (!IsTargetAvailable(payload, state, variants))
 	{
-		result.Status = WorldEditResultStatus::Rejected;
-		result.Message = "The semantic edit target or value is unavailable.";
-		return result;
+		return {.Message = "The semantic edit target or value is unavailable."};
 	}
 
-	m_pendingEdits.push_back({expectedGeneration, std::move(command)});
-	result.Status = WorldEditResultStatus::Accepted;
-	return result;
+	m_pendingEdits.push_back(std::move(payload));
+	return {.Status = WorldEditResultStatus::Accepted};
 }
 
-void WorldEditCommandQueue::Apply(std::uint64_t currentGeneration, ECS::GameWorldState& state, MaterialVariantResourceStore& variants)
+void WorldEditCommandQueue::Apply(ECS::GameWorldState& state, MaterialVariantResourceStore& variants)
 {
-	for (PendingEdit& pending : m_pendingEdits)
+	for (WorldEditPayload& pending : m_pendingEdits)
 	{
-		if (pending.ExpectedGeneration == currentGeneration)
-		{
-			ApplyPayload(pending.Command.Payload, state, variants);
-		}
+		ApplyPayload(pending, state, variants);
 	}
 	Clear();
 }

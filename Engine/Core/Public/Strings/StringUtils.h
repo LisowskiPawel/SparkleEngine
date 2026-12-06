@@ -3,13 +3,10 @@
 #include "Core/Public/CoreAPI.h"
 
 #include <cstddef>
-#include <charconv>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
-#include <type_traits>
 #include <vector>
 
 namespace Strings
@@ -17,12 +14,10 @@ namespace Strings
 	SPARKLE_CORE_API bool IsAsciiWhitespace(char character) noexcept;
 	SPARKLE_CORE_API bool IsNullTerminated(std::span<const char> buffer) noexcept;
 	SPARKLE_CORE_API std::string_view TrimAsciiWhitespace(std::string_view str) noexcept;
-	SPARKLE_CORE_API std::string_view Unquote(std::string_view str) noexcept;
 	SPARKLE_CORE_API std::string TrimCopy(std::string_view str);
 	SPARKLE_CORE_API std::string UnquoteCopy(std::string_view str);
 	SPARKLE_CORE_API std::vector<std::string_view> Split(std::string_view str, char separator, bool bKeepEmptyFields = true);
 	SPARKLE_CORE_API std::string ToLowerCopy(std::string_view str);
-	SPARKLE_CORE_API std::string EscapeCsvField(std::string_view str);
 	SPARKLE_CORE_API bool EqualsIgnoreCase(std::string_view lhs, std::string_view rhs) noexcept;
 	SPARKLE_CORE_API bool StartsWithIgnoreCase(std::string_view value, std::string_view prefix) noexcept;
 	SPARKLE_CORE_API bool ContainsIgnoreCase(std::string_view haystack, std::string_view needle) noexcept;
@@ -30,22 +25,6 @@ namespace Strings
 	SPARKLE_CORE_API bool TrySplitKeyValue(std::string_view str, char separator, std::string_view& outKey, std::string_view& outValue) noexcept;
 	SPARKLE_CORE_API std::string Join(std::span<const std::string_view> values, std::string_view separator, std::size_t firstValueIndex = 0);
 	SPARKLE_CORE_API std::string Join(std::span<const std::string> values, std::string_view separator, std::size_t firstValueIndex = 0);
-
-	template <typename TNumber> bool TryParseNumber(std::string_view str, TNumber& outValue)
-	{
-		static_assert(std::is_arithmetic_v<TNumber>);
-
-		const std::string_view trimmed = TrimAsciiWhitespace(str);
-		if (trimmed.empty())
-		{
-			return false;
-		}
-
-		const char* begin = trimmed.data();
-		const char* end = begin + trimmed.size();
-		const std::from_chars_result result = std::from_chars(begin, end, outValue);
-		return result.ec == std::errc{} && result.ptr == end;
-	}
 
 	// UTF-8 <-> native wide text; invalid encoding throws std::invalid_argument.
 	SPARKLE_CORE_API std::wstring ToWide(std::string_view str);

@@ -29,7 +29,7 @@ class SPARKLE_RENDERER_API Renderer final
 {
 public:
 	// Returns no renderer when the host closes during graphics preparation.
-	static std::unique_ptr<Renderer> Create(Timer& timer, Window& window, RendererGraphicsLaunch graphicsLaunch, RendererExecutionConfig config = {});
+	static std::unique_ptr<Renderer> Create(Timer& timer, Window& window, RendererGraphicsLaunch graphicsLaunch, RendererExecutionConfig config);
 	~Renderer() noexcept;
 
 	Renderer(const Renderer&) = delete;

@@ -12,11 +12,11 @@
 
 namespace CookedSceneMaterialVariantBuilder
 {
-	static std::uint32_t ResolveCookedMeshAssetIndex(const SourceImportOutput& importOutput, const ImportedMaterialVariantMapping& importedMapping)
+	static std::uint32_t ResolveCookedMeshAssetIndex(const ImportedScene& importedScene, const ImportedMaterialVariantMapping& importedMapping)
 	{
-		for (std::size_t primitiveIndex = 0; primitiveIndex < importOutput.scene.meshPrimitives.size(); ++primitiveIndex)
+		for (std::size_t primitiveIndex = 0; primitiveIndex < importedScene.meshPrimitives.size(); ++primitiveIndex)
 		{
-			const ImportedMeshPrimitive& primitive = importOutput.scene.meshPrimitives[primitiveIndex];
+			const ImportedMeshPrimitive& primitive = importedScene.meshPrimitives[primitiveIndex];
 			if (primitive.sourceMeshIndex == importedMapping.sourceMeshIndex && primitive.sourcePrimitiveIndex == importedMapping.sourcePrimitiveIndex)
 			{
 				return static_cast<std::uint32_t>(primitiveIndex);
@@ -30,10 +30,7 @@ namespace CookedSceneMaterialVariantBuilder
 		        importedMapping.sourcePrimitiveIndex));
 	}
 
-	static Assets::CookedSceneMaterialVariantMappingRecord BuildMappingRecord(
-	    const SourceImportOutput& importOutput,
-	    const CookedSceneBuild& build,
-	    const ImportedMaterialVariantMapping& importedMapping)
+	static Assets::CookedSceneMaterialVariantMappingRecord BuildMappingRecord(const ImportedScene& importedScene, const CookedSceneBuild& build, const ImportedMaterialVariantMapping& importedMapping)
 	{
 		if (importedMapping.variantIndex >= build.manifest.materialVariants.size())
 		{
@@ -45,24 +42,15 @@ namespace CookedSceneMaterialVariantBuilder
 			throw Diagnostics::Error("Imported material variant mapping references a material outside the cooked material set.");
 		}
 
-		const std::uint32_t meshAssetIndex = ResolveCookedMeshAssetIndex(importOutput, importedMapping);
-
-		if (meshAssetIndex >= build.manifest.meshAssetReferences.size())
-		{
-			throw Diagnostics::Error("Imported material variant mapping resolved to a mesh asset outside the cooked mesh asset set.");
-		}
-
-		return Assets::CookedSceneMaterialVariantMappingRecord{.meshAssetIndex = meshAssetIndex, .variantIndex = importedMapping.variantIndex, .materialAssetIndex = importedMapping.materialIndex};
+		return {.meshAssetIndex = ResolveCookedMeshAssetIndex(importedScene, importedMapping), .variantIndex = importedMapping.variantIndex, .materialAssetIndex = importedMapping.materialIndex};
 	}
 
-	void BuildMaterialVariants(const SourceImportOutput& importOutput, CookedSceneBuild& outBuild)
+	void BuildMaterialVariants(const ImportedScene& importedScene, CookedSceneBuild& outBuild)
 	{
-		outBuild.manifest.materialVariants.clear();
-		outBuild.manifest.materialVariantMappings.clear();
-		outBuild.manifest.materialVariants.reserve(importOutput.scene.materialVariants.size());
-		outBuild.manifest.materialVariantMappings.reserve(importOutput.scene.materialVariantMappings.size());
+		outBuild.manifest.materialVariants.reserve(importedScene.materialVariants.size());
+		outBuild.manifest.materialVariantMappings.reserve(importedScene.materialVariantMappings.size());
 
-		for (const ImportedMaterialVariant& importedVariant : importOutput.scene.materialVariants)
+		for (const ImportedMaterialVariant& importedVariant : importedScene.materialVariants)
 		{
 			if (importedVariant.name.empty() || importedVariant.name.size() >= Assets::kCookedSceneMaterialVariantNameCapacity)
 			{
@@ -70,13 +58,12 @@ namespace CookedSceneMaterialVariantBuilder
 			}
 			Assets::CookedSceneMaterialVariantRecord record;
 			std::memcpy(record.name, importedVariant.name.data(), importedVariant.name.size());
-			record.sourceVariantIndex = importedVariant.sourceVariantIndex;
 			outBuild.manifest.materialVariants.push_back(record);
 		}
 
-		for (const ImportedMaterialVariantMapping& importedMapping : importOutput.scene.materialVariantMappings)
+		for (const ImportedMaterialVariantMapping& importedMapping : importedScene.materialVariantMappings)
 		{
-			outBuild.manifest.materialVariantMappings.push_back(BuildMappingRecord(importOutput, outBuild, importedMapping));
+			outBuild.manifest.materialVariantMappings.push_back(BuildMappingRecord(importedScene, outBuild, importedMapping));
 		}
 	}
 }

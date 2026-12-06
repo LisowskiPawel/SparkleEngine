@@ -28,30 +28,30 @@ void RenderCoordinator::ReloadShaders()
 {
 	m_producerOwner.AssertAccess();
 
-	RenderReloadShadersCommand command{std::make_shared<RenderControlCompletion>()};
-	RenderControlResult result = ExecuteSynchronousControl(std::move(command));
+	const auto completion = std::make_shared<RenderControlCompletion>();
+	RenderControlResult result = ExecuteSynchronousControl(RenderReloadShadersCommand{completion}, *completion);
 	(void) ExtractControlResult<std::monostate>(std::move(result));
 }
 
 std::uint64_t RenderCoordinator::GetShaderGeneration() const noexcept
 {
 	m_producerOwner.AssertAccess();
-	return m_config.IsThreaded() ? m_shaderGeneration.load(std::memory_order_acquire) : GetSerialContext().GetShaderGeneration();
+	return m_shaderGeneration.load(std::memory_order_acquire);
 }
 
 RendererMemoryDiagnosticsSnapshot RenderCoordinator::CaptureMemoryDiagnostics()
 {
 	m_producerOwner.AssertAccess();
 
-	RenderMemoryDiagnosticsCommand command{std::make_shared<RenderControlCompletion>()};
-	RenderControlResult result = ExecuteSynchronousControl(std::move(command));
+	const auto completion = std::make_shared<RenderControlCompletion>();
+	RenderControlResult result = ExecuteSynchronousControl(RenderMemoryDiagnosticsCommand{completion}, *completion);
 	return ExtractControlResult<RendererMemoryDiagnosticsSnapshot>(std::move(result));
 }
 
 ViewportCaptureAdmission RenderCoordinator::RequestViewportCapture(ViewportCaptureRequest request)
 {
 	m_producerOwner.AssertAccess();
-	std::unique_lock lock(m_readStateMutex);
+	std::lock_guard lock(m_readStateMutex);
 
 	const auto slot = std::find_if(m_outstandingViewportCaptures.begin(), m_outstandingViewportCaptures.end(), [](ViewportCaptureId candidate) { return !candidate; });
 
@@ -64,30 +64,21 @@ ViewportCaptureAdmission RenderCoordinator::RequestViewportCapture(ViewportCaptu
 		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Viewport capture identity exhausted.");
 	}
 	const ViewportCaptureId id{m_nextViewportCaptureId};
-	if (m_config.IsThreaded())
-	{
-		const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
-		RenderCaptureCommand captureCommand{id, std::move(request)};
-		RenderThreadCommand threadCommand{sequenceNumber, RendererExecutionControl{std::move(captureCommand)}};
-		const RenderThreadCommandAdmission admission = m_threadCommandQueue->TryPush(std::move(threadCommand));
+	const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
+	RenderCaptureCommand captureCommand{id, std::move(request)};
+	RenderThreadCommand threadCommand{sequenceNumber, RendererExecutionControl{std::move(captureCommand)}};
+	const RenderThreadCommandAdmission admission = m_threadCommandQueue.TryPush(std::move(threadCommand));
 
-		if (admission == RenderThreadCommandAdmission::Full)
-		{
-			return {.Status = ViewportCaptureAdmissionStatus::Full};
-		}
-		if (admission == RenderThreadCommandAdmission::Closed)
-		{
-			return {.Status = ViewportCaptureAdmissionStatus::Closed};
-		}
+	if (admission == RenderThreadCommandAdmission::Full)
+	{
+		return {.Status = ViewportCaptureAdmissionStatus::Full};
+	}
+	if (admission == RenderThreadCommandAdmission::Closed)
+	{
+		return {.Status = ViewportCaptureAdmissionStatus::Closed};
 	}
 	*slot = id;
 	++m_nextViewportCaptureId;
-	lock.unlock();
-	if (!m_config.IsThreaded())
-	{
-		GetSerialContext().ExecuteControl(RenderCaptureCommand{id, std::move(request)});
-		PublishReadState();
-	}
 	return {.Status = ViewportCaptureAdmissionStatus::Accepted, .Id = id};
 }
 
@@ -98,11 +89,6 @@ bool RenderCoordinator::TryTakeViewportCapture(ViewportCaptureId id, ViewportCap
 	{
 		return false;
 	}
-	if (!m_config.IsThreaded())
-	{
-		PublishReadState();
-	}
-
 	std::lock_guard lock(m_readStateMutex);
 
 	const auto completion = std::find_if(
@@ -129,8 +115,8 @@ bool RenderCoordinator::TryTakeViewportCapture(ViewportCaptureId id, ViewportCap
 
 void RenderCoordinator::CancelPendingControls() noexcept
 {
-	m_threadCommandQueue->Close();
-	for (RenderThreadCommand& command : m_threadCommandQueue->Drain())
+	m_threadCommandQueue.Close();
+	for (RenderThreadCommand& command : m_threadCommandQueue.Drain())
 	{
 		RendererExecutionControl* control = std::get_if<RendererExecutionControl>(&command.Payload);
 		if (control == nullptr)
@@ -177,44 +163,27 @@ void RenderCoordinator::FailOutstandingViewportCaptures() noexcept
 	}
 }
 
-void RenderCoordinator::PublishReadState()
+void RenderCoordinator::PublishReadState(RendererExecutionContext& context)
 {
-	if (m_context == nullptr)
-	{
-		return;
-	}
-
 	{
 		std::lock_guard lock(m_readStateMutex);
-		m_publishedViewportPresentation = ViewportPresentationSnapshot{.Products = m_context->GetViewportRenderProducts(), .Texture = m_context->GetViewportPresentationTexture()};
+		m_publishedViewportPresentation = ViewportPresentationSnapshot{.Products = context.GetViewportRenderProducts(), .Texture = context.GetViewportPresentationTexture()};
 
-		std::vector<ViewportCaptureCompletion> captures = m_context->TakeCompletedViewportCaptures();
+		std::vector<ViewportCaptureCompletion> captures = context.TakeCompletedViewportCaptures();
 		for (ViewportCaptureCompletion& capture : captures)
 		{
 			m_publishedViewportCaptures.push_back(std::move(capture));
 		}
 	}
-	m_shaderGeneration.store(m_context->GetShaderGeneration(), std::memory_order_release);
-}
-
-void RenderCoordinator::DispatchControl(RendererExecutionControl control)
-{
-	if (m_config.IsThreaded())
-	{
-		SubmitThreadCommand(std::move(control));
-	}
-	else
-	{
-		GetSerialContext().ExecuteControl(std::move(control));
-	}
+	m_shaderGeneration.store(context.GetShaderGeneration(), std::memory_order_release);
 }
 
 CVarControlResult RenderCoordinator::ExecuteConsoleVariables(CVarControlRequest request)
 {
 	m_producerOwner.AssertAccess();
 
-	RenderCVarCommand command{std::move(request), std::make_shared<RenderControlCompletion>()};
-	RenderControlResult result = ExecuteSynchronousControl(std::move(command));
+	const auto completion = std::make_shared<RenderControlCompletion>();
+	RenderControlResult result = ExecuteSynchronousControl(RenderCVarCommand{std::move(request), completion}, *completion);
 
 	if (auto* error = std::get_if<RenderControlError>(&result))
 	{
@@ -227,30 +196,17 @@ EngineRenderingSettingsState RenderCoordinator::CaptureRenderingSettings()
 {
 	m_producerOwner.AssertAccess();
 
-	RenderSettingsCaptureCommand command{std::make_shared<RenderControlCompletion>()};
-	RenderControlResult result = ExecuteSynchronousControl(std::move(command));
+	const auto completion = std::make_shared<RenderControlCompletion>();
+	RenderControlResult result = ExecuteSynchronousControl(RenderSettingsCaptureCommand{completion}, *completion);
 	return ExtractControlResult<EngineRenderingSettingsState>(std::move(result));
 }
 
-void RenderCoordinator::SubmitThreadCommand(RenderThreadCommandPayload payload)
+void RenderCoordinator::SubmitThreadCommand(RenderThreadCommandPayload payload, RenderControlCompletion* completion)
 {
 	m_producerOwner.AssertAccess();
 	const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
-	std::shared_ptr<RenderControlCompletion> completion;
-	if (const auto* control = std::get_if<RendererExecutionControl>(&payload))
-	{
-		std::visit(
-		    [&completion](const auto& command)
-		    {
-			    if constexpr (requires { command.Completion; })
-			    {
-				    completion = command.Completion;
-			    }
-		    },
-		    *control);
-	}
 	RenderThreadCommand command{sequenceNumber, std::move(payload)};
-	if (!m_threadCommandQueue->WaitPush(std::move(command)))
+	if (!m_threadCommandQueue.WaitPush(std::move(command)))
 	{
 		if (completion)
 		{
@@ -263,15 +219,10 @@ void RenderCoordinator::SubmitThreadCommand(RenderThreadCommandPayload payload)
 	}
 }
 
-template <typename TCommand> RenderControlResult RenderCoordinator::ExecuteSynchronousControl(TCommand command)
+RenderControlResult RenderCoordinator::ExecuteSynchronousControl(RendererExecutionControl command, RenderControlCompletion& completion)
 {
-	const std::shared_ptr<RenderControlCompletion> completion = command.Completion;
-	if (!completion)
-	{
-		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Synchronous render-control command has no completion owner.");
-	}
-	DispatchControl(RendererExecutionControl{std::move(command)});
-	return completion->Wait();
+	SubmitThreadCommand(std::move(command), &completion);
+	return completion.Wait();
 }
 
 std::uint64_t RenderCoordinator::IssueThreadCommandSequence() noexcept
@@ -300,23 +251,15 @@ ExternalCaptureAdmission RenderCoordinator::RequestExternalCapture(std::uint64_t
 	{
 		return admission;
 	}
-	RenderExternalCaptureCommand command{admission.RequestId};
-	if (m_config.IsThreaded())
-	{
-		const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
-		RenderThreadCommand threadCommand{sequenceNumber, RendererExecutionControl{command}};
-		const auto result = m_threadCommandQueue->TryPush(std::move(threadCommand));
+	const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
+	const RenderExternalCaptureCommand command{admission.RequestId};
+	RenderThreadCommand threadCommand{sequenceNumber, RendererExecutionControl{command}};
+	const auto result = m_threadCommandQueue.TryPush(std::move(threadCommand));
 
-		if (result != RenderThreadCommandAdmission::Accepted)
-		{
-			capture->Reject(admission.RequestId, "Render command queue rejected capture admission.");
-
-			return {.Status = result == RenderThreadCommandAdmission::Full ? ExternalCaptureAdmissionStatus::Full : ExternalCaptureAdmissionStatus::Closed};
-		}
-	}
-	else
+	if (result != RenderThreadCommandAdmission::Accepted)
 	{
-		GetSerialContext().ExecuteControl(command);
+		capture->Reject(admission.RequestId, "Render command queue rejected capture admission.");
+		return {.Status = result == RenderThreadCommandAdmission::Full ? ExternalCaptureAdmissionStatus::Full : ExternalCaptureAdmissionStatus::Closed};
 	}
 	return admission;
 #else

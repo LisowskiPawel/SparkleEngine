@@ -37,17 +37,6 @@ RenderCommandList& RhiCommandRecordingLease::GetCommandList() noexcept
 	return *m_commandList;
 }
 
-RhiTransientDescriptorRange RhiCommandRecordingLease::AllocateTransientDescriptors(std::uint32_t count) noexcept
-{
-	if (m_backendState == nullptr || m_allocateDescriptors == nullptr || m_bClosed || count == 0)
-	{
-		return {};
-	}
-
-	BeginRecording();
-	return m_allocateDescriptors(m_backendState, count);
-}
-
 void RhiCommandRecordingLease::Close() noexcept
 {
 	if (m_backendState == nullptr || m_bClosed)
@@ -70,13 +59,10 @@ void RhiCommandRecordingLease::Reset() noexcept
 	m_begin = nullptr;
 	m_close = nullptr;
 	m_release = nullptr;
-	m_allocateDescriptors = nullptr;
 	m_queueType = ERhiQueueType::Graphics;
 	m_frameSlot = 0;
-	m_contextId = {};
+	m_contextIndex = 0;
 	m_owner = {};
-	m_descriptorPage = {};
-	m_retirementToken = {};
 	m_bClosed = false;
 }
 
@@ -84,7 +70,7 @@ void RhiCommandRecordingLease::Release() noexcept
 {
 	if (m_backendState != nullptr && m_release != nullptr)
 	{
-		m_release(m_backendState, m_bClosed);
+		m_release(m_backendState);
 	}
 	Reset();
 }
@@ -96,13 +82,10 @@ void RhiCommandRecordingLease::MoveFrom(RhiCommandRecordingLease& other) noexcep
 	m_begin = other.m_begin;
 	m_close = other.m_close;
 	m_release = other.m_release;
-	m_allocateDescriptors = other.m_allocateDescriptors;
 	m_queueType = other.m_queueType;
 	m_frameSlot = other.m_frameSlot;
-	m_contextId = other.m_contextId;
+	m_contextIndex = other.m_contextIndex;
 	m_owner = other.m_owner;
-	m_descriptorPage = other.m_descriptorPage;
-	m_retirementToken = other.m_retirementToken;
 	m_bClosed = other.m_bClosed;
 
 	other.Reset();
@@ -124,13 +107,10 @@ RhiCommandRecordingLease RhiCommandRecordingLeaseAccess::Create(const RhiCommand
 	lease.m_begin = initialization.Begin;
 	lease.m_close = initialization.Close;
 	lease.m_release = initialization.Release;
-	lease.m_allocateDescriptors = initialization.AllocateDescriptors;
 	lease.m_queueType = initialization.QueueType;
 	lease.m_frameSlot = initialization.FrameSlot;
-	lease.m_contextId = initialization.ContextId;
+	lease.m_contextIndex = initialization.ContextIndex;
 	lease.m_owner = initialization.Owner;
-	lease.m_descriptorPage = initialization.DescriptorPage;
-	lease.m_retirementToken = initialization.RetirementToken;
 	return lease;
 }
 
@@ -143,7 +123,7 @@ RhiCommandRecordingLeaseBackendState RhiCommandRecordingLeaseAccess::Consume(Rhi
 	    .CommandList = lease.m_commandList,
 	    .QueueType = lease.m_queueType,
 	    .FrameSlot = lease.m_frameSlot,
-	    .ContextId = lease.m_contextId,
+	    .ContextIndex = lease.m_contextIndex,
 	    .Owner = lease.m_owner,
 	    .bClosed = lease.m_bClosed};
 	lease.Reset();
@@ -153,6 +133,6 @@ RhiCommandRecordingLeaseBackendState RhiCommandRecordingLeaseAccess::Consume(Rhi
 bool RhiCommandRecordingLeaseAccess::Matches(const RhiCommandRecordingLeaseBackendState& state, const RhiCommandRecordingLeaseBackendState& expected) noexcept
 {
 	return state.State == expected.State && state.CommandList == expected.CommandList && state.QueueType == expected.QueueType && state.FrameSlot == expected.FrameSlot
-	    && state.ContextId.Value == expected.ContextId.Value && state.Owner.PartitionIndex == expected.Owner.PartitionIndex && state.Owner.TaskIdentity == expected.Owner.TaskIdentity
+	    && state.ContextIndex == expected.ContextIndex && state.Owner.PartitionIndex == expected.Owner.PartitionIndex && state.Owner.TaskIdentity == expected.Owner.TaskIdentity
 	    && state.bClosed == expected.bClosed;
 }

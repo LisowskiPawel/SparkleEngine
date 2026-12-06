@@ -1,5 +1,4 @@
 set(TOOL_SUPPORT_PUBLIC_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/SourceAssetPaths.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/ToolConsole.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/ToolMain.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/ProjectLevelCatalog.h
@@ -10,7 +9,6 @@ set(TOOL_SUPPORT_PUBLIC_HEADERS
 )
 
 set(TOOL_SUPPORT_PRIVATE_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/SourceAssetPaths.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/ToolConsole.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/ToolMain.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Projects/ProjectLevelCatalog.cpp
@@ -39,7 +37,7 @@ target_include_directories(ToolSupport
 
 target_compile_features(ToolSupport PUBLIC cxx_std_20)
 target_link_libraries(ToolSupport PUBLIC SparkleCore)
-sparkle_target_precompile_headers(ToolSupport
+target_precompile_headers(ToolSupport PRIVATE
     <filesystem>
     <string>
     <string_view>

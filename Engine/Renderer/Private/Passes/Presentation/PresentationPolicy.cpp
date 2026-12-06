@@ -3,7 +3,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 
-RenderViewPresentationDomain ResolveRenderViewPresentationDomain(RenderViewMode viewMode)
+bool IsSceneColorHdr(RenderViewMode viewMode)
 {
 	switch (viewMode)
 	{
@@ -16,7 +16,7 @@ RenderViewPresentationDomain ResolveRenderViewPresentationDomain(RenderViewMode 
 		case RenderViewMode::DirectSubsurface:
 		case RenderViewMode::IndirectDiffuse:
 		case RenderViewMode::IndirectSpecular:
-			return RenderViewPresentationDomain::SceneReferredHdr;
+			return true;
 		case RenderViewMode::GBufferDiffuse:
 		case RenderViewMode::GBufferWorldNormal:
 		case RenderViewMode::GBufferWorldTangent:
@@ -26,7 +26,7 @@ RenderViewPresentationDomain ResolveRenderViewPresentationDomain(RenderViewMode 
 		case RenderViewMode::GBufferSubsurfaceColor:
 		case RenderViewMode::GBufferSubsurfaceStrength:
 		case RenderViewMode::GpuSceneInstances:
-			return RenderViewPresentationDomain::DisplayLinearExact;
+			return false;
 		case RenderViewMode::Count:
 		default:
 			throw Diagnostics::Error("Presentation graph construction received an invalid view mode.");
@@ -35,15 +35,6 @@ RenderViewPresentationDomain ResolveRenderViewPresentationDomain(RenderViewMode 
 
 SceneUpscalingMethod ResolveSceneUpscalingMethod(RenderViewMode viewMode)
 {
-	if (viewMode == RenderViewMode::ReferencePathTracer)
-	{
-		return SceneUpscalingMethod::Linear;
-	}
-
-	return ResolveRenderViewPresentationDomain(viewMode) == RenderViewPresentationDomain::DisplayLinearExact ? SceneUpscalingMethod::Point : SceneUpscalingMethod::ConfiguredProvider;
-}
-
-RenderViewportExtent ResolveSceneRenderExtent(RenderViewMode viewMode, RenderViewportExtent outputExtent, RenderViewportExtent configuredRenderExtent)
-{
-	return ResolveSceneUpscalingMethod(viewMode) == SceneUpscalingMethod::ConfiguredProvider ? configuredRenderExtent : outputExtent;
+	const bool bUseLinearUpscaling = viewMode == RenderViewMode::ReferencePathTracer || !IsSceneColorHdr(viewMode);
+	return bUseLinearUpscaling ? SceneUpscalingMethod::Linear : SceneUpscalingMethod::ConfiguredProvider;
 }

@@ -10,13 +10,18 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Files/FileSetPublication.h"
-#include "Core/Public/Formatting/HexFormat.h"
+#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/PathUtils.h"
 #include "ToolConsole.h"
 #include "ToolWorkProgressWriter.h"
-#include "SourceAssetPaths.h"
 
 #include <iostream>
 #include <exception>
+#include <initializer_list>
+#include <optional>
+#include <span>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 static std::vector<Files::FilePublication> BuildPublication(const std::vector<TextureCookRequest>& requests)
@@ -30,57 +35,55 @@ static std::vector<Files::FilePublication> BuildPublication(const std::vector<Te
 	return publication;
 }
 
+static std::optional<std::filesystem::path> FindTextureFile(const std::filesystem::path& path)
+{
+	std::error_code error;
+	if (std::filesystem::is_regular_file(path, error))
+	{
+		return Paths::Normalize(path);
+	}
+	return std::nullopt;
+}
+
+static std::optional<std::filesystem::path> ResolveSourceTexture(const std::filesystem::path& path)
+{
+	if (path.empty())
+	{
+		return std::nullopt;
+	}
+	if (path.is_absolute())
+	{
+		return FindTextureFile(path);
+	}
+	for (const auto* root : {&Filesystem::GetProjectPath(), &Filesystem::GetEnginePath()})
+	{
+		const auto assets = *root / "Assets";
+		if (auto texture = FindTextureFile(assets / "Textures" / path))
+		{
+			return texture;
+		}
+		if (auto texture = FindTextureFile(assets / path))
+		{
+			return texture;
+		}
+	}
+	return std::nullopt;
+}
+
 static std::vector<std::filesystem::path> CollectProtectedInputs(const std::vector<TextureCookRequest>& requests, const std::filesystem::path& requestFilePath)
 {
 	std::vector<std::filesystem::path> inputs{requestFilePath};
+	inputs.reserve(requests.size() + 1);
 	for (const auto& request : requests)
 	{
-		const auto source = SparkleTools::ResolveSourceAssetPath(request.sourcePath, SparkleTools::SourceAssetType::Texture);
+		auto source = ResolveSourceTexture(request.sourcePath);
 		if (!source)
 		{
-			throw Diagnostics::Error("Unable to resolve source texture.");
+			throw Diagnostics::Error("Unable to resolve source texture '" + Strings::ToNarrow(request.sourcePath.wstring()) + "'.");
 		}
-		inputs.push_back(*source);
+		inputs.push_back(std::move(*source));
 	}
 	return inputs;
-}
-
-static std::size_t ReportFailures(const std::vector<TextureCookRequest>& requests, const std::vector<std::exception_ptr>& results)
-{
-	std::size_t failureCount = 0;
-	for (std::size_t index = 0; index < requests.size(); ++index)
-	{
-		const auto& failure = results[index];
-		if (!failure)
-		{
-			continue;
-		}
-
-		++failureCount;
-		std::string reason;
-		try
-		{
-			std::rethrow_exception(failure);
-		}
-		catch (const std::exception& error)
-		{
-			reason = error.what();
-		}
-		catch (...)
-		{
-			reason = "Unknown texture cook failure.";
-		}
-
-		ToolConsole::Message(
-		    std::cerr,
-		    ToolConsoleSeverity::Error,
-		    "Texture cook failed",
-		    {ToolConsole::Field("assetId", Formatting::FormatHexUInt64(requests[index].assetId)),
-		        ToolConsole::PathField("source", requests[index].sourcePath),
-		        ToolConsole::QuotedField("reason", reason)});
-	}
-
-	return failureCount;
 }
 
 int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
@@ -92,12 +95,7 @@ int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 	}
 	catch (const Diagnostics::Error& error)
 	{
-		ToolConsole::Message(
-		    std::cerr,
-		    ToolConsoleSeverity::Error,
-		    "Failed to load texture request file",
-		    {ToolConsole::PathField("requestFile", requestFilePath), ToolConsole::QuotedField("reason", error.what())});
-
+		ToolConsole::Error(error.what());
 		return TextureCookerConstants::ExitLoadRequestFileFailed;
 	}
 
@@ -117,38 +115,22 @@ int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 			roots.push_back(root);
 		}
 		Files::FileSetPublisher publisher(roots);
-		std::string fileError;
-		if (!publisher.ValidatePaths(publication, inputs, fileError))
-		{
-			throw Diagnostics::Error(fileError);
-		}
+		publisher.Admit(publication, inputs);
 
-		TextureCookBatchExecutor executor(
-		    requests,
-		    publication,
-		    textureCookMemoryBudget,
-		    [&progress, &requests, totalWork](std::size_t requestIndex, std::size_t completed)
-		    {
-			    const auto sourceName = Strings::ToNarrow(requests[requestIndex].sourcePath.filename().wstring());
-			    progress.Report("Cooked texture", sourceName, completed, totalWork);
-		    });
-		const std::vector<std::exception_ptr>& results = executor.Execute();
-
-		if (ReportFailures(requests, results) != 0)
+		const auto sources = std::span(inputs).subspan(1);
+		TextureCookBatchExecutor executor(requests, sources, publication, textureCookMemoryBudget, progress);
+		if (!executor.Execute())
 		{
 			return TextureCookerConstants::ExitCookFailed;
 		}
 
 		progress.Report("Publishing cooked textures", requests.size(), totalWork);
 
-		if (!publisher.Publish(publication, fileError))
-		{
-			throw Diagnostics::Error(fileError);
-		}
+		publisher.Publish();
 	}
 	catch (const std::exception& error)
 	{
-		ToolConsole::Error("Texture cook generation failed: " + std::string(error.what()));
+		ToolConsole::Error(error.what());
 		return TextureCookerConstants::ExitCookFailed;
 	}
 

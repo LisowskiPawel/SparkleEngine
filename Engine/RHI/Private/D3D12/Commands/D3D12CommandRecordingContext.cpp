@@ -6,21 +6,15 @@
 #include "D3D12/Commands/D3D12CommandQueue.h"
 #include "D3D12/Commands/D3D12RenderCommandList.h"
 #include "D3D12/D3D12RenderHardwareInterface.h"
-#include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
 #include "D3D12/Device/D3D12Rhi.h"
 
 #include <cassert>
 #include <exception>
 #include <format>
 
-D3D12CommandRecordingContext::D3D12CommandRecordingContext(
-    D3D12Rhi& rhi,
-    D3D12RenderHardwareInterface& hardwareInterface,
-    D3D12DescriptorHeapManager& descriptorHeapManager,
-    std::uint32_t maximumFramesInFlight) noexcept :
+D3D12CommandRecordingContext::D3D12CommandRecordingContext(D3D12Rhi& rhi, D3D12RenderHardwareInterface& hardwareInterface, std::uint32_t maximumFramesInFlight) noexcept :
     m_rhi(&rhi),
     m_hardwareInterface(&hardwareInterface),
-    m_descriptorHeapManager(&descriptorHeapManager),
     m_frames(maximumFramesInFlight)
 {
 	InitializeSlots();
@@ -28,7 +22,14 @@ D3D12CommandRecordingContext::D3D12CommandRecordingContext(
 
 D3D12CommandRecordingContext::~D3D12CommandRecordingContext() noexcept
 {
-	ReleaseDescriptorPages();
+	for (auto& frame : m_frames)
+	{
+		for (QueueFrameState& queue : frame)
+		{
+			queue.CurrentLease.reset();
+			WaitForFrameStateRetirement(queue);
+		}
+	}
 }
 
 void D3D12CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
@@ -49,7 +50,6 @@ void D3D12CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept
 {
 	CommandSlot& slot = AcquireSlot(queueType, frameIndex);
-	const RhiSubmissionToken reusableAfter = slot.RetirementToken;
 	slot.RetirementToken = {};
 	slot.RecordingOwner = owner;
 	slot.CommandList->SetRecordingOwner(owner);
@@ -61,18 +61,11 @@ RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType que
 	    .CommandList = slot.CommandList.get(),
 	    .QueueType = queueType,
 	    .FrameSlot = slot.FrameSlot,
-	    .ContextId = RhiCommandRecordingContextId{.Value = slot.ContextIndex},
+	    .ContextIndex = slot.ContextIndex,
 	    .Owner = owner,
-	    .DescriptorPage =
-	        RhiCommandRecordingDescriptorPage{
-	            .CpuBase = RhiCpuDescriptorHandle{.Value = slot.DescriptorPage.GetCPU().ptr},
-	            .GpuBase = RhiGpuDescriptorHandle{.Value = slot.DescriptorPage.GetGPU().ptr},
-	            .Capacity = DescriptorPageCapacity},
-	    .RetirementToken = reusableAfter,
 	    .Begin = &BeginLease,
 	    .Close = &CloseLease,
-	    .Release = &ReleaseLease,
-	    .AllocateDescriptors = &AllocateLeaseDescriptors};
+	    .Release = &ReleaseLease};
 
 	return RhiCommandRecordingLeaseAccess::Create(initialization);
 }
@@ -212,7 +205,7 @@ D3D12CommandRecordingContext::CommandSlot& D3D12CommandRecordingContext::CreateS
 	slot->ContextIndex = contextIndex;
 
 	CreateNativeCommandObjects(*slot);
-	InitializeSlotResources(*slot);
+	InitializeUploadPage(*slot);
 	NameSlotObjects(*slot);
 
 	frameState.Slots.push_back(std::move(slot));
@@ -228,10 +221,8 @@ void D3D12CommandRecordingContext::CreateNativeCommandObjects(CommandSlot& slot)
 	CHECK(slot.NativeCommandList->Close());
 }
 
-void D3D12CommandRecordingContext::InitializeSlotResources(CommandSlot& slot)
+void D3D12CommandRecordingContext::InitializeUploadPage(CommandSlot& slot)
 {
-	slot.DescriptorPage = m_descriptorHeapManager->AllocateContiguous(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, DescriptorPageCapacity);
-
 	const std::wstring uploadName = std::format(L"Sparkle {} Recording Upload Frame {} Context {}", QueueTypeName(slot.QueueType), slot.FrameSlot, slot.ContextIndex);
 	slot.UploadPage.Initialize(*m_rhi, UploadPageCapacityInBytes, uploadName.c_str(), slot.RecordingThread);
 	slot.CommandList->SetRecordingUploadPage(slot.UploadPage);
@@ -265,7 +256,6 @@ void D3D12CommandRecordingContext::ResetSlot(CommandSlot& slot) noexcept
 {
 	assert(slot.State != SlotState::Recording);
 	slot.UploadPage.Reset();
-	slot.DescriptorOffset = 0;
 	slot.RecordingOwner = {};
 	slot.RecordingThread = {};
 	slot.State = SlotState::Available;
@@ -335,44 +325,6 @@ void D3D12CommandRecordingContext::ResolveSubmittedSlot(CommandSlot& slot, RhiSu
 	slot.State = SlotState::Submitted;
 }
 
-RhiTransientDescriptorRange D3D12CommandRecordingContext::AllocateDescriptors(CommandSlot& slot, std::uint32_t count) noexcept
-{
-	assert(slot.State == SlotState::Recording);
-	assert(slot.RecordingThread == std::this_thread::get_id());
-	if (count == 0 || slot.DescriptorOffset + count > DescriptorPageCapacity)
-	{
-		return {};
-	}
-
-	const std::uint32_t offset = slot.DescriptorOffset;
-	slot.DescriptorOffset += count;
-	const std::uintptr_t cpu = slot.DescriptorPage.GetCPU().ptr + static_cast<std::uintptr_t>(slot.DescriptorPage.GetIncrementSize()) * offset;
-	const std::uint64_t gpu = slot.DescriptorPage.GetGPU().ptr + static_cast<std::uint64_t>(slot.DescriptorPage.GetIncrementSize()) * offset;
-	return RhiTransientDescriptorRange{.CpuBase = RhiCpuDescriptorHandle{.Value = cpu}, .GpuBase = RhiGpuDescriptorHandle{.Value = gpu}, .Count = count};
-}
-
-void D3D12CommandRecordingContext::ReleaseDescriptorPages() noexcept
-{
-	if (m_descriptorHeapManager == nullptr)
-	{
-		return;
-	}
-
-	for (auto& frame : m_frames)
-	{
-		for (QueueFrameState& queue : frame)
-		{
-			queue.CurrentLease.reset();
-			WaitForFrameStateRetirement(queue);
-
-			for (const std::unique_ptr<CommandSlot>& slot : queue.Slots)
-			{
-				m_descriptorHeapManager->FreeContiguous(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, slot->DescriptorPage, DescriptorPageCapacity);
-			}
-		}
-	}
-}
-
 void D3D12CommandRecordingContext::CloseLease(void* state) noexcept
 {
 	auto& slot = *static_cast<CommandSlot*>(state);
@@ -385,16 +337,10 @@ void D3D12CommandRecordingContext::BeginLease(void* state) noexcept
 	slot.Owner->BeginSlot(slot);
 }
 
-void D3D12CommandRecordingContext::ReleaseLease(void* state, bool) noexcept
+void D3D12CommandRecordingContext::ReleaseLease(void* state) noexcept
 {
 	auto& slot = *static_cast<CommandSlot*>(state);
 	slot.Owner->ReleaseSlot(slot);
-}
-
-RhiTransientDescriptorRange D3D12CommandRecordingContext::AllocateLeaseDescriptors(void* state, std::uint32_t count) noexcept
-{
-	auto& slot = *static_cast<CommandSlot*>(state);
-	return slot.Owner->AllocateDescriptors(slot, count);
 }
 
 const wchar_t* D3D12CommandRecordingContext::QueueTypeName(ERhiQueueType queueType) noexcept

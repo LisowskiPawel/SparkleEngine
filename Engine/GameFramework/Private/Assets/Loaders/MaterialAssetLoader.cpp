@@ -1,36 +1,67 @@
 #include "PCH.h"
-#include "GameFramework/Public/Assets/Cooked/CookedTextureReference.h"
 
 #include "Assets/Loaders/MaterialAssetLoader.h"
 
-#include "Assets/Cooked/LoadedMaterialAsset.h"
 #include "Assets/Loaders/CookedAssetByteReader.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "GameFramework/Public/Assets/Cooked/CookedMaterialAsset.h"
+#include "Scene/Materials/MaterialDesc.h"
+
+#include <algorithm>
+#include <format>
+#include <utility>
 
 namespace Assets
 {
-	LoadedMaterialAsset MaterialAssetLoader::Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
+	MaterialDesc MaterialAssetLoader::Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
 	{
 		CookedAssetByteReader reader(bytes, budget);
-		LoadedMaterialAsset materialAsset;
-		materialAsset.header = reader.Read<CookedMaterialAssetHeader>();
-
-		if (!materialAsset.header.fileHeader.HasMagic(kCookedMaterialAssetMagic))
+		const auto header = reader.Read<CookedMaterialAssetHeader>();
+		if (!header.fileHeader.HasMagic(kCookedMaterialAssetMagic))
 		{
 			throw Diagnostics::Error("Invalid cooked material asset header");
 		}
 
-		materialAsset.name = reader.ReadString(materialAsset.header.nameByteCount);
-		const std::vector<CookedTextureReferenceRecord> textureReferenceRecords = reader.ReadArray<CookedTextureReferenceRecord>(materialAsset.header.textureReferenceCount);
-
-		materialAsset.textureReferences.reserve(textureReferenceRecords.size());
-		for (const CookedTextureReferenceRecord& textureReferenceRecord : textureReferenceRecords)
+		if (header.alphaMode > AlphaMode::Blend)
 		{
-			materialAsset.textureReferences.push_back(
-			    CookedTextureReference{
-			        .texturePath = reader.ReadString(textureReferenceRecord.texturePathByteCount),
-			        .textureGroup = textureReferenceRecord.textureGroup,
-			        .mapping = textureReferenceRecord.mapping});
+			throw Diagnostics::Error(std::format("Cooked material contains unknown alpha mode {}", static_cast<std::uint32_t>(header.alphaMode)));
+		}
+
+		MaterialDesc material{
+		    .baseColor = header.baseColor,
+		    .metallic = header.metallic,
+		    .roughness = header.roughness,
+		    .f0 = header.f0,
+		    .subsurfaceColor = header.subsurfaceColor,
+		    .subsurfaceStrength = header.subsurfaceStrength,
+		    .emissiveColor = header.emissiveColor,
+		    .alphaMode = header.alphaMode,
+		    .alphaCutoff = header.alphaCutoff,
+		    .bDoubleSided = header.doubleSided != 0};
+		const auto records = reader.ReadArray<CookedTextureReferenceRecord>(header.textureReferenceCount);
+		budget.ReserveArray<CookedTextureReference>(records.size());
+		material.textureReferences.reserve(records.size());
+		for (const CookedTextureReferenceRecord& record : records)
+		{
+			CookedTextureReference reference{.texturePath = reader.ReadString(record.texturePathByteCount), .textureGroup = record.textureGroup, .mapping = record.mapping};
+			if (!reference.IsValid())
+			{
+				throw Diagnostics::Error(std::format("Cooked material contains an empty texture path for group {}", static_cast<std::uint32_t>(record.textureGroup)));
+			}
+			if (record.textureGroup < TextureGroup::Diffuse || record.textureGroup > TextureGroup::SubsurfaceStrength)
+			{
+				continue;
+			}
+
+			const auto existing = std::ranges::find(material.textureReferences, record.textureGroup, &CookedTextureReference::textureGroup);
+			if (existing != material.textureReferences.end())
+			{
+				*existing = std::move(reference);
+			}
+			else
+			{
+				material.textureReferences.push_back(std::move(reference));
+			}
 		}
 
 		if (reader.GetRemainingByteCount() != 0)
@@ -38,6 +69,6 @@ namespace Assets
 			throw Diagnostics::Error("Cooked material asset contains unexpected trailing bytes");
 		}
 
-		return materialAsset;
+		return material;
 	}
 }

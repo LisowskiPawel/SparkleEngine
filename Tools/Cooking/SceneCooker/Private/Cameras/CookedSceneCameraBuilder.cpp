@@ -4,20 +4,20 @@
 #include "CookedSceneCameraBuilder.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Types/ImportedCamera.h"
 
 #include <cstring>
 #include <format>
 
 namespace CookedSceneCameraBuilder
 {
-	void BuildCameras(const SourceImportOutput& importOutput, CookedSceneBuild& outBuild)
+	void BuildCameras(std::span<const ImportedCamera> cameras, std::vector<Assets::CookedSceneCameraRecord>& records)
 	{
-		outBuild.manifest.cameras.clear();
-		outBuild.manifest.cameras.reserve(importOutput.scene.cameras.size());
+		records.reserve(cameras.size());
 
-		for (std::size_t cameraIndex = 0; cameraIndex < importOutput.scene.cameras.size(); ++cameraIndex)
+		for (std::size_t cameraIndex = 0; cameraIndex < cameras.size(); ++cameraIndex)
 		{
-			const ImportedCamera& importedCamera = importOutput.scene.cameras[cameraIndex];
+			const ImportedCamera& importedCamera = cameras[cameraIndex];
 			const bool bInvalidCameraDescription = importedCamera.name.size() >= Assets::kCookedSceneCameraNameCapacity || importedCamera.projectionKind != ImportedCameraProjectionKind::Perspective;
 
 			if (bInvalidCameraDescription)
@@ -35,7 +35,7 @@ namespace CookedSceneCameraBuilder
 			cameraRecord.nearZ = importedCamera.nearZ;
 			cameraRecord.farZ = importedCamera.farZ;
 			cameraRecord.sourceNodeIndex = importedCamera.sourceNodeIndex;
-			outBuild.manifest.cameras.push_back(cameraRecord);
+			records.push_back(cameraRecord);
 		}
 	}
 }

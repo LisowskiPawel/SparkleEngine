@@ -24,11 +24,6 @@ namespace Process
 	{
 		if (!logPath.empty())
 		{
-			if (!PrepareChildProcessLogDirectory(logPath, result))
-			{
-				return false;
-			}
-
 			log.open(logPath, std::ios::binary | std::ios::trunc);
 			if (!log)
 			{

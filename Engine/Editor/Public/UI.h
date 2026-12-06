@@ -30,8 +30,7 @@ struct EditorHostServices final
 	LevelSession* Levels = nullptr;
 	std::function<WorldReadView()> AcquireWorldReadView;
 	std::function<WorldMaterialVariantView()> MaterialVariants;
-	std::function<WorldEditResult(WorldEditCommand, std::uint64_t)> SubmitWorldEdit;
-	EngineRenderingSettingsState RenderingSettings;
+	std::function<WorldEditResult(WorldEditPayload, std::uint64_t)> SubmitWorldEdit;
 	std::function<void(EngineRenderingSettingsState)> SubmitRenderingSettings;
 	std::function<EngineRenderingSettingsState()> CaptureRenderingSettings;
 	CVarControlExecutor ConsoleVariables;

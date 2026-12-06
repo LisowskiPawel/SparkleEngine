@@ -4,9 +4,10 @@
 
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
-#include "Core/Public/Paths/PathFormatting.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Paths/ProductUserStatePaths.h"
+#include "Core/Public/Strings/StringUtils.h"
+#include "Paths/PathFormatting.h"
 
 #include <memory>
 #include <string>
@@ -34,9 +35,9 @@ namespace Logging
 		}
 
 		const std::filesystem::path executablePath = Filesystem::GetExecutablePath();
-		const std::string executableStem = executablePath.stem().string();
-		const std::string fileStem = PathFormatting::SanitizePathSegment(executableStem);
-		return userState.LogsRoot / PathFormatting::TimestampedFileName(fileStem, ".log");
+		const auto executableStem = Strings::ToNarrow(executablePath.stem().native());
+		const auto fileStem = PathFormatting::SanitizeLogFileStem(executableStem);
+		return userState.LogsRoot / (fileStem + "_" + PathFormatting::TimestampForFileName() + ".log");
 	}
 
 	spdlog::level::level_enum ReadConfiguredLoggerLevel() noexcept
@@ -59,10 +60,9 @@ namespace Logging
 		return configuredSpdlogLevel == spdlog::level::off && configuredLevel != "off" ? spdlog::level::info : configuredSpdlogLevel;
 	}
 
-	std::vector<spdlog::sink_ptr> CreateLoggerSinks(std::optional<std::filesystem::path>& activeLogFilePath)
+	std::vector<spdlog::sink_ptr> CreateLoggerSinks()
 	{
 		std::vector<spdlog::sink_ptr> sinks;
-		activeLogFilePath.reset();
 
 		auto stderrSink = std::make_shared<spdlog::sinks::stderr_sink_mt>();
 		stderrSink->set_pattern("[%n] [%l] %s:%# %v");
@@ -81,7 +81,6 @@ namespace Logging
 			auto fileSink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logPath.string(), 5 * 1024 * 1024, 2);
 			fileSink->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%n] [%l] %s:%# %v");
 			sinks.push_back(fileSink);
-			activeLogFilePath = logPath;
 		}
 		catch (...)
 		{

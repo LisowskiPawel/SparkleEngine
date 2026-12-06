@@ -28,15 +28,4 @@ namespace Hash
 	{
 		return ContinueFnv1a64(kFnv64OffsetBasis, data, size);
 	}
-
-	uint32_t Fnv1a32(std::string_view str) noexcept
-	{
-		uint32_t hash = kFnv32OffsetBasis;
-		for (const char character : str)
-		{
-			hash ^= static_cast<uint32_t>(static_cast<unsigned char>(character));
-			hash *= kFnv32Prime;
-		}
-		return hash;
-	}
 }

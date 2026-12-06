@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ShaderData/MaterialShaderData.h"
 #include "ShaderParameters/ShaderParameterStruct.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 #include "Renderer/Private/RayTracing/RayTracingHitData.h"
@@ -33,7 +34,7 @@ public:
 	SHADER_PARAMETER_BUFFER_SRV(uint32_t, RayTracingHitIndices)
 	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitInstance, RayTracingHitInstances)
 	SHADER_PARAMETER(std::uint32_t, EmissiveEnabled)
-	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitMaterial, RayTracingHitMaterials)
+	SHADER_PARAMETER_BUFFER_SRV(MaterialShaderData, SceneMaterials)
 	SHADER_PARAMETER_BUFFER_SRV(MeshInstanceData, MeshInstances)
 	SHADER_PARAMETER_BUFFER_SRV(VertexSkinInfluenceData, SkinInfluences)
 	SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, JointMatrices)

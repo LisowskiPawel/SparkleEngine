@@ -20,6 +20,7 @@ endif()
 add_library(cgltf STATIC "${CMAKE_CURRENT_LIST_DIR}/Bindings/CgltfImplementation.cpp")
 sparkle_prepare_patched_dependency_files("${cgltf_SOURCE_DIR}" "${cgltf_BINARY_DIR}" "${_cgltf_patch}" _cgltf_build_source cgltf.h)
 target_include_directories(cgltf SYSTEM PUBLIC "${_cgltf_build_source}")
+target_include_directories(cgltf PUBLIC "${CMAKE_CURRENT_LIST_DIR}/Bindings")
 set_target_properties(cgltf PROPERTIES FOLDER "ThirdParty/cgltf")
 
 sparkle_add_dependency_source_package(cgltf cgltf)

@@ -7,7 +7,9 @@
 #include "ImportedMaterial.h"
 #include "ImportedMaterialVariant.h"
 #include "ImportedSkin.h"
+#include "SourceFileDependency.h"
 
+#include <filesystem>
 #include <vector>
 #include <utility>
 
@@ -23,6 +25,7 @@ struct ImportedScene
 	std::vector<ImportedMaterialVariant> materialVariants;
 	std::vector<ImportedMaterialVariantMapping> materialVariantMappings;
 	std::vector<ImportedSkeleton> skeletons;
+	std::vector<SourceFileDependency> sourceFiles;
 
 	bool HasSupportedContent() const noexcept;
 

@@ -2,7 +2,8 @@
 
 #include "Gui/App/LauncherSettings.h"
 #include "Cook/CookedContentReadiness.h"
-#include "Levels/LevelPreparation.h"
+#include "Levels/CookedLevelReadiness.h"
+#include "Levels/AssetPackSyncPlanner.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
@@ -11,7 +12,6 @@
 #include "ProjectLevelCatalog.h"
 
 #include <QtCore/QFileInfo>
-#include <QtCore/QDateTime>
 #include <QtGui/QPainter>
 #include <QtGui/QLinearGradient>
 #include <QtGui/QPen>
@@ -19,7 +19,6 @@
 #include <algorithm>
 
 #include <filesystem>
-#include <limits>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -34,48 +33,9 @@ namespace SparkleLauncher
 		return byteCount >= bytesPerGibibyte ? QString::number(byteCount / bytesPerGibibyte, 'f', 2) + " GiB" : QString::number(byteCount / bytesPerMebibyte, 'f', 2) + " MiB";
 	}
 
-	static std::uintmax_t ArchiveChainBytes(const ProjectLevelCatalog& catalog, const ProjectAssetPack* pack)
-	{
-		std::uintmax_t total = 0;
-		while (pack != nullptr)
-		{
-			if (pack->bDownloadSupported)
-			{
-				if (pack->archiveBytes > std::numeric_limits<std::uintmax_t>::max() - total)
-				{
-					return std::numeric_limits<std::uintmax_t>::max();
-				}
-				total += pack->archiveBytes;
-			}
-			if (pack->parentPackId.empty())
-			{
-				break;
-			}
-
-			const auto parent = catalog.assetPacks.find(pack->parentPackId);
-			pack = parent == catalog.assetPacks.end() ? nullptr : &parent->second;
-		}
-		return total;
-	}
-
-	static QString BuildLevelDetail(const ProjectLevelCatalog& catalog, const ProjectLevelCatalogEntry& level, const ProjectAssetPack* pack)
-	{
-		QString detail = level.bReleaseSupported ? QStringLiteral("Release candidate") : QStringLiteral("Development map");
-		const std::uintmax_t archiveBytes = ArchiveChainBytes(catalog, pack);
-		if (archiveBytes > 0)
-		{
-			detail += QStringLiteral("  ·  ") + FormatArchiveSize(archiveBytes) + QStringLiteral(" download");
-		}
-		return detail;
-	}
-
 	static QString ResolveLevelStatus(const LauncherLevelUiEntry& level)
 	{
-		if (!level.bGameSupported)
-		{
-			return QStringLiteral("Game unsupported");
-		}
-		if (!level.bCanSelect)
+		if (!level.UnavailableReason.isEmpty())
 		{
 			return "Unavailable";
 		}
@@ -85,50 +45,61 @@ namespace SparkleLauncher
 		}
 		if (level.bSelected)
 		{
-			return "Download required";
+			return level.bSourceReady ? QStringLiteral("Cook required") : QStringLiteral("Sync required");
 		}
 		return level.bSourceReady ? QStringLiteral("Source ready") : QStringLiteral("Available to sync");
 	}
 
 	static QString ResolveLevelState(const LauncherLevelUiEntry& level)
 	{
-		const bool bUnavailable = !level.bGameSupported || !level.bCanSelect;
-		const bool bDownloadRequired = level.bSelected && !level.bReady;
-		if (bUnavailable || bDownloadRequired)
+		const bool bUnavailable = !level.UnavailableReason.isEmpty();
+		const bool bPreparationRequired = level.bSelected && !level.bReady;
+		if (bUnavailable || bPreparationRequired)
 		{
 			return "warning";
 		}
 		return level.bReady || level.bSourceReady ? QStringLiteral("ok") : QStringLiteral("neutral");
 	}
 
-	static LauncherLevelUiEntry BuildLevel(const ProjectLevelCatalog& catalog, const ProjectLevelCatalogEntry& level, const CookedContentReadiness& cooked, bool bHasSourceTools)
+	static LauncherLevelUiEntry BuildCatalogLevel(
+	    const ProjectLevelCatalog& catalog,
+	    const ProjectLevelCatalogEntry& level,
+	    const std::filesystem::path& cookedRoot,
+	    const CookedContentReadiness& cooked,
+	    bool bHasSourceTools)
 	{
 		const auto pack = level.assetPackId.empty() ? catalog.assetPacks.end() : catalog.assetPacks.find(level.assetPackId);
 		const ProjectAssetPack* assetPack = pack == catalog.assetPacks.end() ? nullptr : &pack->second;
-		const LevelPreparation preparation = InspectLevelPreparation(catalog, level, cooked, bHasSourceTools);
+		const auto acquisition = PlanLevelAcquisition(catalog, level);
+		const bool bCanAcquire = acquisition.Blocker.empty();
+		const bool bNeedsPack = acquisition.Pack != nullptr;
+		const bool bCanPrepare = bHasSourceTools && bCanAcquire;
+		const auto document = level.id == "Empty" ? std::filesystem::path{} : level.sourcePath;
 
 		LauncherLevelUiEntry entry{
 		    .Id = QString::fromStdString(level.id),
 		    .DisplayName = QString::fromStdString(level.displayName.empty() ? level.id : level.displayName),
 		    .Description = QString::fromStdString(level.description),
 		    .ThumbnailPath = QString::fromStdWString(level.thumbnailPath.wstring()),
-		    .Detail = BuildLevelDetail(catalog, level, assetPack),
 		    .SourcePageUrl = QString::fromStdString(level.sourcePageUrl.empty() && assetPack != nullptr ? assetPack->sourcePageUrl : level.sourcePageUrl),
-		    .UnsupportedReason = QString::fromStdString(preparation.UnavailableReason),
 		    .bSelected = level.bSelected,
-		    .bSourceReady = preparation.bSourceReady,
-		    .bGameSupported = preparation.bGameSupported,
-		    .bReady = preparation.bReady,
-		    .bCanSelect = preparation.bCanSelect,
-		    .bCanPrepare = preparation.bCanPrepare,
-		    .bCanSync = preparation.bCanSync};
+		    .bSourceReady = bCanAcquire && !bNeedsPack,
+		    .bReady = cooked.IsReady() && HasPreparedLevelScene(cookedRoot, document),
+		    .bCanPrepare = bCanPrepare,
+		    .bCanSync = bCanPrepare && bNeedsPack};
 
-		entry.Status = ResolveLevelStatus(entry);
-		entry.State = ResolveLevelState(entry);
+		if (!entry.bReady && !entry.bCanPrepare)
+		{
+			entry.UnavailableReason = bCanAcquire ? QStringLiteral("Prepared content is incomplete. Use a source workspace to cook the scene.") : QString::fromStdString(acquisition.Blocker);
+		}
+		if (entry.bCanSync && acquisition.Pack->archiveBytes != 0)
+		{
+			entry.Detail = FormatArchiveSize(acquisition.Pack->archiveBytes) + QStringLiteral(" download");
+		}
 		return entry;
 	}
 
-	static QVector<LauncherLevelUiEntry> BuildRuntimeLevels(const std::filesystem::path& showcase, const CookedContentReadiness& cooked)
+	static QVector<LauncherLevelUiEntry> BuildRuntimeLevels(const std::filesystem::path& showcase, const std::filesystem::path& cookedRoot, const CookedContentReadiness& cooked, bool bHasSourceTools)
 	{
 		std::vector<std::filesystem::path> levelIds;
 		std::error_code error;
@@ -158,25 +129,29 @@ namespace SparkleLauncher
 			auto thumbnail = showcase / "Launcher" / "Thumbnails" / id;
 			thumbnail += ".jpg";
 			level.ThumbnailPath = QString::fromStdWString(thumbnail.wstring());
-			level.bReady = (id == "Empty" || cooked.bMeshesReady) && cooked.bTexturesReady && cooked.Shaders == CookedShaderPublicationState::Ready;
-			level.bCanSelect = level.bReady;
+			auto document = showcase / "Levels" / id;
+			document += ".level";
+			if (id == "Empty")
+			{
+				document.clear();
+			}
+			level.bReady = cooked.IsReady() && HasPreparedLevelScene(cookedRoot, document);
 			if (!level.bReady)
 			{
-				level.UnsupportedReason = "Prepared content is incomplete.";
+				level.UnavailableReason = bHasSourceTools ? "Prepared content is incomplete. Repair Levels.catalog, then use Sync and Cook to prepare the scene."
+				                                          : "Prepared content is incomplete. Extract a complete Sparkle package and open Launcher from that folder.";
 			}
-			level.Status = ResolveLevelStatus(level);
-			level.State = ResolveLevelState(level);
 			levels.push_back(std::move(level));
 		}
 		return levels;
 	}
 
-	static QVector<LauncherLevelUiEntry> BuildLevels(const std::filesystem::path& workspaceRoot, QString& error)
+	static QVector<LauncherLevelUiEntry> BuildLevels(const std::filesystem::path& workspaceRoot, std::string_view graphicsApi, QString& error)
 	{
 		const auto showcase = Filesystem::ShowcaseDirectory(workspaceRoot);
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
 		const auto cookedRoot = Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot);
-		const auto cooked = InspectCookedContentReadiness(cookedRoot);
+		const auto cooked = InspectCookedContentReadiness(cookedRoot, graphicsApi);
 		std::error_code sourceError;
 		const bool bHasSourceTools = std::filesystem::is_regular_file(workspaceRoot / "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake", sourceError);
 		try
@@ -186,7 +161,7 @@ namespace SparkleLauncher
 			levels.reserve(static_cast<qsizetype>(catalog.levels.size()));
 			for (const ProjectLevelCatalogEntry& level : catalog.levels)
 			{
-				levels.push_back(BuildLevel(catalog, level, cooked, bHasSourceTools));
+				levels.push_back(BuildCatalogLevel(catalog, level, cookedRoot, cooked, bHasSourceTools));
 			}
 			return levels;
 		}
@@ -196,7 +171,7 @@ namespace SparkleLauncher
 			{
 				error = QString::fromStdString(loadError.what());
 			}
-			return BuildRuntimeLevels(showcase, cooked);
+			return BuildRuntimeLevels(showcase, cookedRoot, cooked, bHasSourceTools);
 		}
 	}
 
@@ -267,19 +242,17 @@ namespace SparkleLauncher
 	void LauncherLevelUiModel::Refresh(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& openingLevelId)
 	{
 		QString error;
-		auto levels = BuildLevels(workspaceRoot, error);
+		auto levels = BuildLevels(workspaceRoot, settings.GraphicsApi().toStdString(), error);
+		const QString runText = settings.RunMode() == "game" ? QStringLiteral("Run") : QStringLiteral("Open");
 		for (LauncherLevelUiEntry& level : levels)
 		{
-			const QFileInfo artworkFile(level.ThumbnailPath);
-			level.ArtworkIdentity = level.ThumbnailPath + ":" + QString::number(artworkFile.size()) + ":" + QString::number(artworkFile.lastModified().toMSecsSinceEpoch());
-			const auto previous = std::find_if(m_levels.begin(), m_levels.end(), [&level](const auto& row) { return row.Id == level.Id && row.ArtworkIdentity == level.ArtworkIdentity; });
-			level.Artwork = previous != m_levels.end() ? previous->Artwork : LoadMapArtwork(level);
+			level.Artwork = LoadMapArtwork(level);
+			level.Status = ResolveLevelStatus(level);
+			level.State = ResolveLevelState(level);
 			const bool bPreparing = !openingLevelId.isEmpty() && openingLevelId == level.Id;
 			const bool bSourceMissing = !level.bReady && !level.bSourceReady;
-			const bool bCanSync = level.bCanSync && level.bGameSupported;
-			const bool bSync = bSourceMissing && bCanSync;
-			const bool bDetails = !level.bGameSupported || !level.bCanSelect;
-			const QString runText = settings.RunMode() == "game" ? QStringLiteral("Run") : QStringLiteral("Open");
+			const bool bSync = bSourceMissing && level.bCanSync;
+			const bool bDetails = !level.UnavailableReason.isEmpty();
 			level.Action = !openingLevelId.isEmpty() ? LauncherLevelAction::None : bSync ? LauncherLevelAction::Sync : bDetails ? LauncherLevelAction::Details : LauncherLevelAction::Run;
 			level.ActionText = bPreparing ? QStringLiteral("Opening...") : bSync ? QStringLiteral("Sync") : bDetails ? QStringLiteral("Details") : runText;
 		}
@@ -327,7 +300,8 @@ namespace SparkleLauncher
 		}
 		if (role == Qt::AccessibleDescriptionRole)
 		{
-			return level->Description + "\n" + level->Status + " - " + level->Detail;
+			const auto summary = level->Description + "\n" + level->Status;
+			return level->Detail.isEmpty() ? summary : summary + " - " + level->Detail;
 		}
 		return {};
 	}

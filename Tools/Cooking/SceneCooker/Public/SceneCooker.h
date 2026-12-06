@@ -3,11 +3,10 @@
 #include <string_view>
 
 struct CookedSceneBuild;
-struct CookedSceneManifestBuildData;
-struct SourceImportOutput;
+struct ImportedScene;
 
 namespace SceneCooker
 {
-	void BuildManifest(const SourceImportOutput& importOutput, std::string_view sourceId, CookedSceneBuild& outBuild);
-	void AppendSceneManifest(const CookedSceneManifestBuildData& source, CookedSceneManifestBuildData& product);
+	// Complete a fresh source build after its mesh and material outputs have been prepared.
+	void BuildManifest(const ImportedScene& importedScene, std::string_view sourceId, CookedSceneBuild& outBuild);
 }

@@ -3,58 +3,25 @@
 #include "CookedMeshAssetWriter.h"
 
 #include "CookedMeshAssetBuild.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
-#include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Files/FileSetPublication.h"
-
-#include "Core/Public/Paths/CookedAssetPaths.h"
 
 #include <cstdint>
-#include <filesystem>
+#include <limits>
 
-namespace CookedMeshAssetWriter
+void CookedMeshAssetWriter::Write(const CookedMeshAssetBuild& asset, const std::filesystem::path& outputPath)
 {
-	static void StageMeshAsset(const CookedMeshAssetBuild& meshAsset, std::vector<Files::FilePublication>& outPublication);
-	static void WriteMeshAsset(const CookedMeshAssetBuild& meshAsset, const std::filesystem::path& outputPath);
-	static Assets::CookedMeshAssetHeader BuildHeader(const CookedMeshAssetBuild& meshAsset) noexcept;
-}
-
-void CookedMeshAssetWriter::StageMeshAsset(const CookedMeshAssetBuild& meshAsset, std::vector<Files::FilePublication>& outPublication)
-{
-	const std::filesystem::path outputPath = Paths::CookedMeshAsset(meshAsset.assetId);
-	const std::filesystem::path stagedOutputPath = Files::BuildTemporaryPath(outputPath, ".cook-generation");
-
-	Files::CleanupTemporaryFile(stagedOutputPath);
-
-	outPublication.push_back({stagedOutputPath, outputPath});
-
-	WriteMeshAsset(meshAsset, stagedOutputPath);
-}
-
-void CookedMeshAssetWriter::WriteMeshAsset(const CookedMeshAssetBuild& meshAsset, const std::filesystem::path& outputPath)
-{
-	const Assets::CookedMeshAssetHeader header = BuildHeader(meshAsset);
-
-	Files::WriteBinaryFile(outputPath, header, meshAsset.vertices, meshAsset.indices, meshAsset.skinInfluences);
-}
-
-Assets::CookedMeshAssetHeader CookedMeshAssetWriter::BuildHeader(const CookedMeshAssetBuild& meshAsset) noexcept
-{
-	return Assets::CookedMeshAssetHeader{
-	    .fileHeader = {Assets::kCookedMeshAssetMagic},
-	    .vertexCount = static_cast<std::uint32_t>(meshAsset.vertices.size()),
-	    .indexCount = static_cast<std::uint32_t>(meshAsset.indices.size()),
-	    .skinInfluenceCount = static_cast<std::uint32_t>(meshAsset.skinInfluences.size()),
-	    .vertexStride = sizeof(Assets::CookedMeshVertex),
-	    .indexStride = sizeof(std::uint32_t),
-	    .skinInfluenceStride = sizeof(Assets::CookedMeshSkinInfluence),
-	    .assetKind = meshAsset.assetKind};
-}
-
-void CookedMeshAssetWriter::StageMeshAssets(const std::vector<CookedMeshAssetBuild>& meshAssets, std::vector<Files::FilePublication>& outPublication)
-{
-	for (const CookedMeshAssetBuild& meshAsset : meshAssets)
+	constexpr auto countLimit = (std::numeric_limits<std::uint32_t>::max)();
+	if (asset.vertices.size() > countLimit || asset.indices.size() > countLimit || asset.skinInfluences.size() > countLimit)
 	{
-		CookedMeshAssetWriter::StageMeshAsset(meshAsset, outPublication);
+		throw Diagnostics::Error("Mesh stream exceeds the cooked mesh count limit.");
 	}
+
+	const Assets::CookedMeshAssetHeader header{
+	    .vertexCount = static_cast<std::uint32_t>(asset.vertices.size()),
+	    .indexCount = static_cast<std::uint32_t>(asset.indices.size()),
+	    .skinInfluenceCount = static_cast<std::uint32_t>(asset.skinInfluences.size()),
+	    .assetKind = asset.GetAssetKind()};
+
+	Files::WriteBinaryFile(outputPath, header, asset.vertices, asset.indices, asset.skinInfluences);
 }

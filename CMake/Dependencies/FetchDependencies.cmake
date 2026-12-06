@@ -3,7 +3,6 @@ set(_sparkle_source_dependencies
     cli11
     enkits
     nlohmann_json
-    nvidia-nvapi
     sdl3
     imgui
     cgltf
@@ -47,22 +46,15 @@ else()
             endif()
         endforeach()
     endif()
-    if(NOT SPARKLE_ENABLE_CONTENT_PIPELINE)
-        list(REMOVE_ITEM _sparkle_source_dependencies cgltf mikktspace stb assimp directxtex)
-    endif()
-    if(NOT SPARKLE_ENABLE_SHADER_COMPILER)
-        list(REMOVE_ITEM _sparkle_source_dependencies spirv-reflect shadermake)
-    endif()
-    if(NOT SPARKLE_ENABLE_NVIDIA_STREAMLINE)
-        list(REMOVE_ITEM _sparkle_source_dependencies nvidia-streamline)
-    endif()
     if(NOT SPARKLE_RHI_WITH_D3D12_PIX_EVENTS AND NOT SPARKLE_RHI_WITH_EXTERNAL_CAPTURE)
         list(REMOVE_ITEM _sparkle_source_dependencies winpixeventruntime)
     endif()
 endif()
 
-include("${CMAKE_CURRENT_LIST_DIR}/DependencySetup.cmake" NO_POLICY_SCOPE)
 include("${CMAKE_CURRENT_LIST_DIR}/DependencyCache.cmake")
+set(FETCHCONTENT_BASE_DIR "${FETCHCONTENT_BASE_DIR}" CACHE PATH
+    "Shared Sparkle source-dependency cache beneath the canonical build root." FORCE)
+include("${CMAKE_CURRENT_LIST_DIR}/DependencySetup.cmake" NO_POLICY_SCOPE)
 
 # Source-only acquisition skips LFS media and tolerates machines without git-lfs.
 # Restore the caller's environment after every recipe, including selective sync.

@@ -61,13 +61,6 @@ namespace SparkleLauncher
 		bool bConfigurePrerequisitesAvailable = true;
 	};
 
-	struct WorkspaceFeatureSettings
-	{
-		bool bContentPipelineEnabled = false;
-		bool bShaderCompilerEnabled = false;
-		bool bNvidiaStreamlineEnabled = false;
-	};
-
 	enum class WorkspaceIde : std::uint8_t
 	{
 		VisualStudio,
@@ -138,7 +131,6 @@ namespace SparkleLauncher
 	std::string DisplayName(WorkspaceCompiler compiler);
 	std::string WorkspaceCompilerCommandLineValue(WorkspaceCompiler compiler);
 	bool TryParseWorkspaceCompiler(std::string_view text, WorkspaceCompiler& outCompiler);
-	WorkspaceFeatureSettings GetLauncherWorkspaceFeatureSettings();
 	const std::vector<BuildWorkspaceOperationDefinition>& GetBuildWorkspaceOperationDefinitions();
 	const BuildWorkspaceOperationDefinition* FindBuildWorkspaceOperationDefinition(std::string_view operationId);
 	BuildToolchainStatus DetectBuildToolchain(WorkspaceIde preferredIde, WorkspaceCompiler compiler = WorkspaceCompiler::Msvc);

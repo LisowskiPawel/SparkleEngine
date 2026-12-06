@@ -55,12 +55,6 @@ struct SetMaterialVariantCommand final
 using WorldEditPayload = std::
     variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand, SetMaterialVariantCommand>;
 
-struct WorldEditCommand final
-{
-	std::uint64_t RequestId = 0;
-	WorldEditPayload Payload;
-};
-
 enum class WorldEditResultStatus : std::uint8_t
 {
 	Accepted,
@@ -70,7 +64,6 @@ enum class WorldEditResultStatus : std::uint8_t
 
 struct SPARKLE_ENGINE_API WorldEditResult final
 {
-	std::uint64_t RequestId = 0;
 	WorldEditResultStatus Status = WorldEditResultStatus::Rejected;
 	std::string Message;
 

@@ -238,7 +238,7 @@ void VulkanRenderCommandList::CopyDescriptorSet(const VulkanBindingLayout* layou
 	for (std::size_t bindingIndex = 0; bindingIndex < layout->GetBindingCount(); ++bindingIndex)
 	{
 		const CompiledBinding& binding = bindings[bindingIndex];
-		if (binding.BindingPoint.Set != setIndex || binding.Type == CompiledBindingType::PushConstants || binding.Type == CompiledBindingType::SamplerTable)
+		if (binding.BindingPoint.Set != setIndex || binding.Type == CompiledBindingType::PushConstants || binding.Type == CompiledBindingType::ImmutableSampler)
 		{
 			continue;
 		}
@@ -339,7 +339,7 @@ void VulkanRenderCommandList::BindShaderDescriptorTable(ShaderBindingState& stat
 		return;
 	}
 	VkDescriptorSet descriptorSet = EnsureDescriptorSet(state.Layout, binding->BindingPoint.Set, state.DescriptorSets, state.BoundDescriptorSets);
-	if (binding->Type != CompiledBindingType::SamplerTable)
+	if (binding->Type != CompiledBindingType::ImmutableSampler)
 	{
 		m_descriptorAllocator->WriteDescriptorTable(descriptorSet, *binding, tableBinding);
 	}

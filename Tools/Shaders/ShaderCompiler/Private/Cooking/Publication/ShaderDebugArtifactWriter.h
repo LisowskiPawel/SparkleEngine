@@ -1,11 +1,6 @@
 #pragma once
 
-#include "Compiler/ShaderCompileRequest.h"
-#include "Cooking/CookedStageBuild.h"
-#include "Compiler/Output/ShaderDebugArtifactSet.h"
 #include "Core/Public/Files/FileSetPublication.h"
-
-#include <nlohmann/json_fwd.hpp>
 
 #include <string_view>
 #include <cstddef>
@@ -15,9 +10,12 @@
 #include <map>
 #include <optional>
 #include <span>
-#include <vector>
 
 struct ShaderCookPipelinePlan;
+struct ShaderCompileJob;
+struct ShaderCompileInvocation;
+struct ShaderCompileRequest;
+struct ShaderReflection;
 struct ShaderCompileResult;
 class GlobalShaderMap;
 class CookedShaderLibrary;
@@ -42,39 +40,21 @@ private:
 		std::uint64_t Bytes;
 	};
 
-	void WriteCompiledJobs(const ShaderCookPipelinePlan& plan, std::span<const ShaderCompileResult> compileResults, const GlobalShaderMap& map, const CookedShaderLibrary& library);
-	void Write(const ShaderCompileRequest& request, const CookedStageBuild& compiledStage, const ShaderDebugArtifactSet& debugArtifacts);
-	void WriteCompilerOutputs(const std::filesystem::path& bundleDirectory, const ShaderDebugArtifactSet& debugArtifacts, const CookedStageBuild& compiledStage);
-
+	std::string WriteJob(const ShaderCompileJob& job, const ShaderCompileResult& result);
+	std::filesystem::path WriteInvocation(const std::filesystem::path& argsPath, const ShaderCompileInvocation& invocation);
 	std::string WriteBytes(const std::filesystem::path& relativePath, std::span<const std::byte> contents);
 	std::string WriteText(const std::filesystem::path& relativePath, std::string_view contents);
+	static std::string BuildReflectionJson(const ShaderReflection& reflection);
+	static std::string HashFile(const std::filesystem::path& path);
 
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	void RecordSourceCandidate();
-	void VerifySourceCandidateFiles(const nlohmann::json& sourceFiles);
-	void VerifyCapturedSource(const ShaderCompileRequest& request, const ShaderSourceFile& source) const;
+	void RecordSourceCandidate(std::string_view executableHash);
+	void VerifyCapturedSource(const ShaderCompileRequest& request, std::string_view virtualPath, std::string_view hash) const;
 #endif
-
-	void RecordCompiler(std::uint64_t version);
-
-	static std::string BuildBundleDirectoryName(const ShaderCompileRequest& request, const CookedStageBuild& compiledStage);
-	std::string BuildManifestJson(const ShaderCookPipelinePlan& plan, const std::filesystem::path& mapPath, const std::filesystem::path& libraryPath) const;
-	static std::string BuildCompileRequestJson(
-	    const ShaderCompileRequest& request,
-	    const CookedStageBuild& compiledStage,
-	    std::string_view codeSha256,
-	    std::string_view compilerInputSha256,
-	    const ShaderDebugArtifactSet& debugArtifacts);
-	static std::string BuildReflectionJson(const ShaderReflection& reflection);
-
-	static std::string HashFile(const std::filesystem::path& path);
-	static std::string HashBytes(std::span<const std::byte> bytes);
 
 	std::filesystem::path m_directory;
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::map<std::wstring, std::optional<std::string>> m_sourceFileHashes;
 #endif
 	std::map<std::string, FileReceipt> m_files;
-	std::map<std::string, std::string> m_compilerModules;
-	std::vector<std::string> m_jobs;
 };

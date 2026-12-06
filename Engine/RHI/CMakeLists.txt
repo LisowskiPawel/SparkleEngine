@@ -66,13 +66,10 @@ function(sparkle_configure_rhi_implementation_target target_name)
 
     target_compile_definitions(${target_name}
         PRIVATE
-            SPARKLE_RHI_WITH_D3D12=$<BOOL:${SPARKLE_RHI_WITH_D3D12}>
             SPARKLE_WITH_GPU_CRASH_DEBUGGING=$<BOOL:${SPARKLE_WITH_GPU_CRASH_DEBUGGING}>
             SPARKLE_WITH_EXTERNAL_CAPTURE=$<AND:$<BOOL:${SPARKLE_RHI_WITH_EXTERNAL_CAPTURE}>,$<CONFIG:DebugEditor,DevelopmentEditor>>
-            SPARKLE_RHI_WITH_VULKAN=$<BOOL:${SPARKLE_RHI_WITH_VULKAN}>
             SPARKLE_RHI_DEFAULT_BACKEND_${SPARKLE_RHI_DEFAULT_BACKEND_UPPER}=1
             ENGINE_GPU_VALIDATION=$<NOT:$<CONFIG:ShippingEditor,ShippingGame>>
-            ENGINE_REPORT_LIVE_OBJECTS=$<NOT:$<CONFIG:ShippingEditor,ShippingGame>>
     )
 
     if(SPARKLE_BUILD_SHARED)
@@ -113,7 +110,7 @@ target_link_libraries(SparkleRHICommon
         imgui
 )
 
-sparkle_target_precompile_headers(SparkleRHICommon
+target_precompile_headers(SparkleRHICommon PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 
@@ -132,18 +129,14 @@ target_link_libraries(SparkleRHIDiagnostics
         SparkleCore
 )
 
-sparkle_target_precompile_headers(SparkleRHIDiagnostics
+target_precompile_headers(SparkleRHIDiagnostics PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 
 set(SPARKLE_RHI_BACKEND_TARGETS "")
 
-if(SPARKLE_RHI_WITH_D3D12)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/D3D12.cmake")
-endif()
-if(SPARKLE_RHI_WITH_VULKAN)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Vulkan.cmake")
-endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/D3D12.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Vulkan.cmake")
 
 if(SPARKLE_WITH_GPU_CRASH_DEBUGGING)
     foreach(target_name IN ITEMS SparkleRHIDiagnostics ${SPARKLE_RHI_BACKEND_TARGETS})
@@ -184,24 +177,15 @@ sparkle_assert_rhi_target_excludes_backend_sources(SparkleRHIDiagnostics D3D12)
 sparkle_assert_rhi_target_excludes_backend_sources(SparkleRHIDiagnostics Vulkan)
 sparkle_assert_rhi_target_excludes_backend_sources(SparkleRHI D3D12)
 sparkle_assert_rhi_target_excludes_backend_sources(SparkleRHI Vulkan)
-if(TARGET SparkleRHI_D3D12)
-    sparkle_assert_rhi_target_excludes_backend_sources(SparkleRHI_D3D12 Vulkan)
-endif()
-if(TARGET SparkleRHI_Vulkan)
-    sparkle_assert_rhi_target_excludes_backend_sources(SparkleRHI_Vulkan D3D12)
-endif()
+sparkle_assert_rhi_target_excludes_backend_sources(SparkleRHI_D3D12 Vulkan)
+sparkle_assert_rhi_target_excludes_backend_sources(SparkleRHI_Vulkan D3D12)
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${SPARKLE_RHI_PUBLIC_HEADERS})
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private PREFIX "Private\\Common" FILES ${SPARKLE_RHI_COMMON_PRIVATE_SOURCES} ${SPARKLE_RHI_COMMON_PRIVATE_HEADERS})
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private/Diagnostics PREFIX "Private\\Diagnostics" FILES ${SPARKLE_RHI_DIAGNOSTICS_SOURCES} ${SPARKLE_RHI_DIAGNOSTICS_HEADERS})
 
-if(SPARKLE_RHI_WITH_D3D12)
-    source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12 PREFIX "Private\\D3D12" FILES ${SPARKLE_RHI_D3D12_SOURCES} ${SPARKLE_RHI_D3D12_HEADERS})
-endif()
-
-if(SPARKLE_RHI_WITH_VULKAN)
-    source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private/Vulkan PREFIX "Private\\Vulkan" FILES ${SPARKLE_RHI_VULKAN_SOURCES} ${SPARKLE_RHI_VULKAN_HEADERS})
-endif()
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12 PREFIX "Private\\D3D12" FILES ${SPARKLE_RHI_D3D12_SOURCES} ${SPARKLE_RHI_D3D12_HEADERS})
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private/Vulkan PREFIX "Private\\Vulkan" FILES ${SPARKLE_RHI_VULKAN_SOURCES} ${SPARKLE_RHI_VULKAN_HEADERS})
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/ExternalCapture.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/RuntimeDeployment.cmake")

@@ -41,7 +41,6 @@ namespace Process
 	std::string FormatWindowsProcessError(DWORD code);
 	void TerminateOwnedWindowsProcess(WindowsOwnedProcess& process) noexcept;
 	void AppendWindowsProcessTerminationFailure(const WindowsOwnedProcess& process, ChildProcessResult& result);
-	bool PrepareChildProcessLogDirectory(const std::filesystem::path& logPath, ChildProcessResult& result);
 	bool LaunchOwnedWindowsProcess(
 	    const ChildProcessRequest& request,
 	    const std::vector<EnvironmentOverride>& environmentOverrides,

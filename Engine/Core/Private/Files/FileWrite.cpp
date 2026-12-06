@@ -1,12 +1,14 @@
 #include "PCH.h"
 
 #include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Strings/StringUtils.h"
 
 #include <Windows.h>
 
 #include <algorithm>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <memory>
 
 namespace Files
@@ -58,7 +60,7 @@ namespace Files
 			std::filesystem::create_directories(parentDirectory, errorCode);
 			if (errorCode)
 			{
-				outErrorMessage = std::format("Failed to create directories for '{}': {}", path.string(), errorCode.message());
+				outErrorMessage = std::format("Failed to create directories for '{}': {}", Strings::ToNarrow(path.native()), errorCode.message());
 				return false;
 			}
 		}
@@ -66,7 +68,7 @@ namespace Files
 		output.open(path, mode | std::ios::trunc);
 		if (!output)
 		{
-			outErrorMessage = std::format("Failed to open '{}' for writing", path.string());
+			outErrorMessage = std::format("Failed to open '{}' for writing", Strings::ToNarrow(path.native()));
 			return false;
 		}
 
@@ -76,6 +78,11 @@ namespace Files
 
 	bool TryWriteAllBytes(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage)
 	{
+		if (bytes.size() > static_cast<std::size_t>((std::numeric_limits<std::streamsize>::max)()))
+		{
+			outErrorMessage = "Binary payload exceeds the output stream size limit.";
+			return false;
+		}
 		std::ofstream output;
 		if (!TryOpenBinaryOutput(path, output, outErrorMessage))
 		{
@@ -88,19 +95,12 @@ namespace Files
 			output.write(contents, byteCount);
 			if (!output)
 			{
-				outErrorMessage = std::format("Failed to write '{}'", path.string());
+				outErrorMessage = std::format("Failed to write '{}'", Strings::ToNarrow(path.native()));
 				return false;
 			}
 		}
 
-		output.flush();
-		if (!output)
-		{
-			outErrorMessage = std::format("Failed to flush '{}'", path.string());
-			return false;
-		}
-		outErrorMessage.clear();
-		return true;
+		return TryCloseOutput(output, path, outErrorMessage);
 	}
 
 	bool TryWriteAllBytesAtomic(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage)
@@ -179,7 +179,7 @@ namespace Files
 			return true;
 		}
 
-		outErrorMessage = std::format("Failed to finalize output '{}'", path.string());
+		outErrorMessage = std::format("Failed to finalize output '{}'", Strings::ToNarrow(path.native()));
 		return false;
 	}
 }

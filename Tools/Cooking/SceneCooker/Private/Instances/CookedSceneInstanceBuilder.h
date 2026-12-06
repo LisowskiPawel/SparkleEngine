@@ -1,9 +1,9 @@
 #pragma once
 
 #include "CookedSceneBuild.h"
-#include "SourceImportOutput.h"
+#include "Types/ImportedScene.h"
 
 namespace CookedSceneInstanceBuilder
 {
-	void BuildInstances(const SourceImportOutput& importOutput, CookedSceneBuild& build);
+	void BuildInstances(const ImportedScene& importedScene, CookedSceneBuild& build);
 }

@@ -38,17 +38,15 @@ namespace CookedTextureWriting
 		return mipHeaders;
 	}
 
-	void WriteContents(Files::BinaryFileWriter& output, const DirectX::ScratchImage& texture, std::span<const CookedTextureMipHeader> mipHeaders)
+	void WriteContents(Files::BinaryFileWriter& output, const DirectX::ScratchImage& texture, std::size_t levels, std::span<const CookedTextureMipHeader> mipHeaders)
 	{
 		const auto& metadata = texture.GetMetadata();
-		const auto levels = mipHeaders.size() / metadata.arraySize;
 		CookedTextureAssetHeader header{};
-		header.magic = kCookedTextureAssetMagic;
 		header.width = static_cast<std::uint32_t>(metadata.width);
 		header.height = static_cast<std::uint32_t>(metadata.height);
 		header.format = static_cast<std::uint32_t>(metadata.format);
 		header.formatIntent = static_cast<std::uint32_t>(DirectX::IsSRGB(metadata.format) ? TextureFormatIntent::ColorSrgb : TextureFormatIntent::DataLinear);
-		header.mipCount = static_cast<std::uint16_t>(levels);
+		header.mipCount = static_cast<std::uint32_t>(levels);
 		const auto dimension = metadata.IsCubemap() ? TextureResourceDimension::TextureCube : TextureResourceDimension::Texture2D;
 		header.packedLayout = PackCookedTextureLayout(dimension, static_cast<std::uint16_t>(metadata.arraySize));
 
@@ -70,6 +68,6 @@ void StageCookedTextureAsset(const DirectX::ScratchImage& texture, TextureMipPol
 	const auto mipHeaders = CookedTextureWriting::BuildMipHeaders(texture, levels);
 
 	Files::BinaryFileWriter output(stagedOutputPath);
-	CookedTextureWriting::WriteContents(output, texture, mipHeaders);
+	CookedTextureWriting::WriteContents(output, texture, levels, mipHeaders);
 	output.Close();
 }

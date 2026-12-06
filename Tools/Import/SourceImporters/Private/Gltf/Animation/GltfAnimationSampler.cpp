@@ -78,22 +78,17 @@ namespace GltfAnimationSampler
 		return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z) && std::isfinite(value.w);
 	}
 
-	static DirectX::XMFLOAT4 ConvertTranslationValue(const DirectX::XMFLOAT4& source, bool bTangent) noexcept
-	{
-		const DirectX::XMFLOAT3 converted = bTangent ? GltfCoordinateConverter::ConvertTranslationTangent({source.x, source.y, source.z})
-		                                             : GltfCoordinateConverter::ConvertTranslation({source.x, source.y, source.z});
-
-		return {converted.x, converted.y, converted.z, 0.0f};
-	}
-
-	static DirectX::XMFLOAT4 ConvertAnimationValue(ImportedAnimationTargetPath targetPath, const DirectX::XMFLOAT4& source, bool bTangent) noexcept
+	static DirectX::XMFLOAT4 ConvertAnimationValue(ImportedAnimationTargetPath targetPath, const DirectX::XMFLOAT4& source) noexcept
 	{
 		switch (targetPath)
 		{
 			case ImportedAnimationTargetPath::Translation:
-				return ConvertTranslationValue(source, bTangent);
+			{
+				const auto translation = GltfCoordinateConverter::ConvertSpatialVector({source.x, source.y, source.z});
+				return {translation.x, translation.y, translation.z, 0.0f};
+			}
 			case ImportedAnimationTargetPath::Rotation:
-				return bTangent ? GltfCoordinateConverter::ConvertRotationTangent(source) : GltfCoordinateConverter::ConvertRotation(source);
+				return GltfCoordinateConverter::ConvertRotationComponents(source);
 			case ImportedAnimationTargetPath::Scale:
 			case ImportedAnimationTargetPath::Unknown:
 			default:
@@ -103,11 +98,11 @@ namespace GltfAnimationSampler
 
 	static void NormalizeKeyframe(ImportedAnimationTargetPath targetPath, bool bCubicSpline, const DirectX::XMFLOAT4* previousRotation, ImportedAnimationKeyframe& keyframe)
 	{
-		keyframe.value = ConvertAnimationValue(targetPath, keyframe.value, false);
+		keyframe.value = ConvertAnimationValue(targetPath, keyframe.value);
 		if (bCubicSpline)
 		{
-			keyframe.inTangent = ConvertAnimationValue(targetPath, keyframe.inTangent, true);
-			keyframe.outTangent = ConvertAnimationValue(targetPath, keyframe.outTangent, true);
+			keyframe.inTangent = ConvertAnimationValue(targetPath, keyframe.inTangent);
+			keyframe.outTangent = ConvertAnimationValue(targetPath, keyframe.outTangent);
 		}
 		if (!IsFinite(keyframe.value) || (bCubicSpline && (!IsFinite(keyframe.inTangent) || !IsFinite(keyframe.outTangent))))
 		{

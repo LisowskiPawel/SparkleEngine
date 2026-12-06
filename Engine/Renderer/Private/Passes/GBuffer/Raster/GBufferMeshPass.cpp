@@ -60,7 +60,7 @@ void GBufferMeshPass::PrepareRasterPass(RenderCommandList& commandList) const
 
 void GBufferMeshPass::BindMaterial(DrawParameterInstance& drawParameters, const PreparedDraw& draw)
 {
-	drawParameters->Pixel.PerObjectPS = draw.MaterialParameters;
+	drawParameters->Pixel.MaterialSlot = draw.MaterialSlot;
 	const RhiDescriptorTableHandle textureTable = draw.MaterialTextures;
 	drawParameters->Pixel.TextureBaseColor = {textureTable, MaterialTextureSlots::BaseColor};
 	drawParameters->Pixel.TextureNormal = {textureTable, MaterialTextureSlots::Normal};
@@ -124,13 +124,11 @@ RhiRasterizerState GBufferMeshPass::ResolveRasterizerState(const MaterialData& m
 	    .bDepthClipEnable = gpuMesh.UsesDepthClipping()};
 }
 
-void GBufferMeshPass::BindBatchPipeline(const FrameGraphResourceCommands& resources, RenderCommandList& commandList, DrawParameterInstance& drawParameters, const PreparedDraw& draw)
+static PassBindingOverrides PrepareDrawBindings(const GpuMesh& mesh)
 {
-	const GpuMesh& mesh = draw.Mesh.get();
 	PassBindingOverrides overrides;
 	overrides.SetDescriptorTable("SkinInfluences", mesh.GetSkinInfluencesShaderResourceView());
-
-	BindRasterShaderPass(commandList, resources, draw.BindingLayout.get(), draw.Pipeline.get(), drawParameters.GetPassParameterSet(), &overrides);
+	return overrides;
 }
 
 void GBufferMeshPass::DrawBatch(
@@ -148,7 +146,7 @@ void GBufferMeshPass::DrawBatch(
 	ConfigureDrawParameters(passParameters, draw.FirstInstance, drawParameters);
 	BindMaterial(drawParameters, draw);
 
-	BindBatchPipeline(resources, commandList, drawParameters, draw);
+	BindRasterShaderPass(commandList, resources, draw.BindingLayout.get(), draw.Pipeline.get(), drawParameters.GetPassParameterSet(), &draw.BindingOverrides);
 
 	commandContext.DrawIndexedInstanced(mesh.GetIndexCount(), draw.InstanceCount, 0, 0, 0);
 }
@@ -164,61 +162,77 @@ void GBufferMeshPass::Draw(PassCommandContext& context, ParameterInstance& param
 	m_preparedDraws.clear();
 }
 
+const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& batch) const noexcept
+{
+	const bool bOpaque = batch.materialClassification == RenderMaterialClassification::Opaque;
+	const bool bAlphaTested = batch.materialClassification == RenderMaterialClassification::AlphaTested;
+	if (!bOpaque && !bAlphaTested)
+	{
+		return nullptr;
+	}
+
+	const GpuMesh* mesh = ResolveBatch(m_view, batch, m_gpuMeshCache);
+	if (mesh == nullptr || batch.materialSlot >= m_scene.materials.size())
+	{
+		return nullptr;
+	}
+
+	const MaterialData& material = m_scene.materials[batch.materialSlot];
+	if (!material.gpuHandle || !material.rasterTextureTable)
+	{
+		return nullptr;
+	}
+	if (batch.meshKind == RenderMeshKind::Skeletal)
+	{
+		const bool bHasSkinningBuffers = m_scene.gpuBindings->Geometry.HasSkinningBuffers();
+		if (!bHasSkinningBuffers || !HasValidSkinning(m_scene, m_view, batch))
+		{
+			return nullptr;
+		}
+	}
+	return mesh;
+}
+
+GBufferMeshPass::PreparedDraw GBufferMeshPass::PrepareBatchDraw(
+    const MeshInstanceBatch& batch,
+    const GpuMesh& mesh,
+    const RenderPassRuntimeCache& runtimeCache,
+    const RasterPassRenderState& renderState,
+    const GraphicsAttachmentSignature& attachments) const
+{
+	const MaterialData& material = m_scene.materials[batch.materialSlot];
+	const bool bWireframe = m_view.viewMode == RenderViewMode::Wireframe;
+	const auto rasterizerState = ResolveRasterizerState(material, mesh, bWireframe);
+
+	const GraphicsPipelineRequest pipelineRequest = BuildGraphicsPipelineRequest(renderState, rasterizerState, mesh.GetPrimitiveTopology(), mesh.GetVertexInputDeclaration(), attachments);
+
+	runtimeCache.MaterializeGraphicsShaderRuntime<GBufferVS, GBufferPS>(pipelineRequest);
+	const RasterPassRuntime pipeline = runtimeCache.GetGraphicsShaderRuntime<GBufferVS, GBufferPS>(pipelineRequest);
+
+	return PreparedDraw{
+	    .Mesh = std::cref(mesh),
+	    .FirstInstance = batch.firstInstance,
+	    .InstanceCount = batch.instanceCount,
+	    .MaterialSlot = batch.materialSlot,
+	    .MaterialTextures = material.rasterTextureTable.Table,
+	    .BindingOverrides = PrepareDrawBindings(mesh),
+	    .BindingLayout = std::ref(pipeline.BindingLayout),
+	    .Pipeline = std::ref(pipeline.Pipeline)};
+}
+
 void GBufferMeshPass::MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const RasterPassRenderState& renderState, const GraphicsAttachmentSignature& attachments)
 {
-	const PreparedRenderScene& preparedScene = m_scene;
-	const RenderView& view = m_view;
-	const bool bWireframe = view.viewMode == RenderViewMode::Wireframe;
-
 	m_preparedDraws.clear();
-	if (preparedScene.gpuBindings == nullptr || !preparedScene.gpuBindings->Geometry.HasMeshInstanceBuffers())
+	if (m_scene.gpuBindings == nullptr || !m_scene.gpuBindings->Geometry.HasMeshInstanceBuffers())
 	{
 		return;
 	}
 
-	for (const MeshInstanceBatch& batch : view.meshInstanceBatches)
+	for (const MeshInstanceBatch& batch : m_view.meshInstanceBatches)
 	{
-		const bool bOpaque = batch.materialClassification == RenderMaterialClassification::Opaque;
-		const bool bAlphaTested = batch.materialClassification == RenderMaterialClassification::AlphaTested;
-		const bool bRasterMaterial = bOpaque || bAlphaTested;
-		if (!bRasterMaterial)
+		if (const GpuMesh* mesh = ResolveDrawableMesh(batch))
 		{
-			continue;
+			m_preparedDraws.push_back(PrepareBatchDraw(batch, *mesh, runtimeCache, renderState, attachments));
 		}
-		const GpuMesh* const gpuMesh = ResolveBatch(view, batch, m_gpuMeshCache);
-		if (gpuMesh == nullptr || batch.materialSlot >= preparedScene.materials.size())
-		{
-			continue;
-		}
-		const MaterialData& material = preparedScene.materials[batch.materialSlot];
-		const bool bMaterialReady = material.gpuHandle && material.rasterTextureTable;
-		const bool bSkeletal = batch.meshKind == RenderMeshKind::Skeletal;
-		const bool bCheckSkinning = bMaterialReady && bSkeletal;
-		const bool bSkinningBuffers = bCheckSkinning && preparedScene.gpuBindings->Geometry.HasSkinningBuffers();
-		const bool bSkinningReady = bSkinningBuffers && HasValidSkinning(preparedScene, view, batch);
-		const bool bRigidReady = bMaterialReady && !bSkeletal;
-		const bool bDrawReady = bRigidReady || bSkinningReady;
-
-		if (!bDrawReady)
-		{
-			continue;
-		}
-
-		const auto rasterizerState = ResolveRasterizerState(material, *gpuMesh, bWireframe);
-
-		const GraphicsPipelineRequest pipelineRequest = BuildGraphicsPipelineRequest(renderState, rasterizerState, gpuMesh->GetPrimitiveTopology(), gpuMesh->GetVertexInputDeclaration(), attachments);
-
-		runtimeCache.MaterializeGraphicsShaderRuntime<GBufferVS, GBufferPS>(pipelineRequest);
-		const RasterPassRuntime pipeline = runtimeCache.GetGraphicsShaderRuntime<GBufferVS, GBufferPS>(pipelineRequest);
-
-		m_preparedDraws.push_back(
-		    PreparedDraw{
-		        .Mesh = std::cref(*gpuMesh),
-		        .FirstInstance = batch.firstInstance,
-		        .InstanceCount = batch.instanceCount,
-		        .MaterialParameters = material.ToPerObjectPSData(),
-		        .MaterialTextures = material.rasterTextureTable.Table,
-		        .BindingLayout = std::ref(pipeline.BindingLayout),
-		        .Pipeline = std::ref(pipeline.Pipeline)});
 	}
 }

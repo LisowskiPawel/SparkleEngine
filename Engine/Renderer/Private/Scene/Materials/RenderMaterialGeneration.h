@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Resources/OwnedStructuredBuffer.h"
+#include "Scene/GpuScene/RenderSceneGpuBindings.h"
 #include "Scene/Materials/MaterialData.h"
 #include "Scene/Materials/MaterialTextureTable.h"
 
@@ -25,6 +27,8 @@ public:
 
 	const MaterialTextureTable& GetTextureTable() const noexcept { return m_textureTable; }
 
+	RenderSceneGpuBufferBinding GetMaterialBufferBinding() const noexcept;
+
 	std::uint64_t GetSourceRevision() const noexcept { return m_sourceRevision; }
 
 	std::uint64_t GetTextureRevision() const noexcept { return m_textureRevision; }
@@ -33,10 +37,11 @@ public:
 
 private:
 	friend class MaterialCache;
-	RenderMaterialGeneration() noexcept = default;
+	RenderMaterialGeneration(std::uint64_t generation, std::uint64_t sourceRevision, std::uint64_t textureRevision) noexcept;
 
 	std::vector<MaterialData> m_materials;
 	std::vector<std::unique_ptr<RenderBindingSet>> m_rasterTextureTables;
+	OwnedStructuredBuffer m_materialBuffer;
 	MaterialTextureTable m_textureTable;
 	std::uint64_t m_sourceRevision = 0u;
 	std::uint64_t m_textureRevision = 0u;

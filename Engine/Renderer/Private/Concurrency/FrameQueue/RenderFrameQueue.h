@@ -1,10 +1,11 @@
 #pragma once
 
 #include "Concurrency/FrameQueue/RenderExecutionRequest.h"
+#include "Renderer/Public/Concurrency/RendererExecutionConfig.h"
 
+#include <array>
 #include <condition_variable>
 #include <cstdint>
-#include <memory>
 #include <mutex>
 #include <optional>
 
@@ -27,7 +28,7 @@ struct RenderFrameQueueTicket final
 class RenderFrameQueue final
 {
 public:
-	explicit RenderFrameQueue(std::uint32_t capacity);
+	RenderFrameQueue() = default;
 
 	RenderFrameQueue(const RenderFrameQueue&) = delete;
 	RenderFrameQueue& operator=(const RenderFrameQueue&) = delete;
@@ -36,7 +37,6 @@ public:
 	bool Publish(RenderFrameQueueTicket ticket, RenderExecutionRequest request);
 	bool Consume(RenderFrameQueueTicket ticket, RenderExecutionRequest& request);
 	bool Retire(RenderFrameQueueTicket ticket);
-	bool WaitUntilReusable(RenderFrameQueueTicket ticket);
 	void Close() noexcept;
 	void SettleAll() noexcept;
 
@@ -52,8 +52,7 @@ private:
 	std::optional<std::uint32_t> FindFreeSlotLocked() const noexcept;
 	std::uint64_t IssueSequenceNumberLocked() noexcept;
 
-	std::unique_ptr<Slot[]> m_slots;
-	std::uint32_t m_capacity = 0;
+	std::array<Slot, RendererExecutionConfig::FrameQueueCapacity> m_slots;
 	std::mutex m_mutex;
 	std::condition_variable m_reusable;
 	std::uint64_t m_nextSequenceNumber = 1;

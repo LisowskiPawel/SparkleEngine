@@ -1,16 +1,14 @@
 #pragma once
 
 #include "Cooking/Planning/ShaderCookPipelinePlan.h"
-#include "Cooking/ShaderCookOutput.h"
+#include "Cooking/ShaderCookResult.h"
 
 #include <filesystem>
 #include <span>
 
 struct ShaderCookSettings;
 
-void PrepareShaderProducts(ShaderCookPipelinePlan& plan, std::span<ShaderCompileResult> compileResults);
-
-ShaderCookOutput PublishShaderArtifacts(
+ShaderCookResult PublishShaderArtifacts(
     const ShaderCookPipelinePlan& plan,
     std::span<const ShaderCompileResult> compileResults,
     const ShaderCookSettings& settings,

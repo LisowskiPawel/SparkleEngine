@@ -42,11 +42,7 @@ RhiGpuVirtualAddress VulkanRenderCommandList::AllocateUniformConstantBuffer(cons
 	return m_bIsRecording && m_recordingUploadPage != nullptr ? m_recordingUploadPage->AllocateAndCopy(data, sizeInBytes) : RhiGpuVirtualAddress{};
 }
 
-void VulkanRenderCommandList::SetNativeCommandBuffer(
-    VkCommandBuffer commandBuffer,
-    PFN_vkCmdBeginDebugUtilsLabelEXT beginLabel,
-    PFN_vkCmdEndDebugUtilsLabelEXT endLabel,
-    PFN_vkCmdInsertDebugUtilsLabelEXT insertLabel) noexcept
+void VulkanRenderCommandList::SetNativeCommandBuffer(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& debugEvents) noexcept
 {
 	assert(commandBuffer != VK_NULL_HANDLE);
 	assert(m_rhi != nullptr && m_memoryAllocator != nullptr);
@@ -66,7 +62,7 @@ void VulkanRenderCommandList::SetNativeCommandBuffer(
 	m_retainedDescriptorTables.clear();
 	m_retainedDescriptorHandles.clear();
 	m_retainedDescriptorBuffers.clear();
-	m_debugEvents = VulkanDebugEventFunctions{.BeginLabel = beginLabel, .EndLabel = endLabel, .InsertLabel = insertLabel};
+	m_debugEvents = debugEvents;
 }
 
 ERhiBackendApi VulkanRenderCommandList::GetBackendApi() const noexcept
@@ -128,12 +124,12 @@ NativeGraphicsCommandListHandle VulkanRenderCommandList::GetNativeHandle(const R
 bool VulkanRenderCommandList::SupportsDiagnosticScopes() const noexcept
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (GpuCrashSession::Current() != nullptr)
+	if (VulkanGpuCrash::SupportsCheckpoints())
 	{
 		return true;
 	}
 #endif
-	return VulkanDebugEvents::SupportsScopes(m_commandBuffer, m_debugEvents);
+	return m_commandBuffer != VK_NULL_HANDLE && m_debugEvents.SupportsScopes();
 }
 
 void VulkanRenderCommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept

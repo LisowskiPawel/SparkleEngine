@@ -5,41 +5,9 @@
 #include <SDL3/SDL.h>
 #include "Window/Window.h"
 
-#include <type_traits>
-
 template <typename TEvent> void InputSystem::State::ProcessEvent(const TEvent& event)
 {
-	// Native releases queued before an interruption must not repeat its logical releases.
-	if constexpr (std::is_same_v<TEvent, KeyboardEvent>)
-	{
-		if (!event.bPressed && !GlobalState.IsKeyDown(event.KeyCode))
-		{
-			return;
-		}
-	}
-	if constexpr (std::is_same_v<TEvent, MouseButtonEvent>)
-	{
-		if (!event.bPressed && !GlobalState.IsMouseButtonDown(event.Button))
-		{
-			return;
-		}
-	}
-	InputLayer targetLayer = MouseCaptureLayer ? *MouseCaptureLayer : FocusRouter.ResolveTargetLayer(event);
-	if constexpr (std::is_same_v<TEvent, MouseButtonEvent>)
-	{
-		if (event.bPressed)
-		{
-			const auto cancellationEpoch = CancellationEpoch;
-			SetActiveLayer(targetLayer);
-			if (cancellationEpoch != CancellationEpoch)
-			{
-				return;
-			}
-
-			// Focus cancellation can reenter routing, for example by opening a modal.
-			targetLayer = MouseCaptureLayer ? *MouseCaptureLayer : FocusRouter.ResolveTargetLayer(event);
-		}
-	}
+	const InputLayer targetLayer = MouseCaptureLayer ? *MouseCaptureLayer : FocusRouter.ResolveTargetLayer(event);
 
 	UpdateStateFromEvent(GlobalState, event);
 	InputState& targetState = GetRoutedState(targetLayer);
@@ -52,7 +20,7 @@ template <typename TEvent> void InputSystem::State::ProcessEvent(const TEvent& e
 
 void InputSystem::State::HandleWindowEvent(const SdlWindowEvent& message)
 {
-	if (BoundWindow->ShouldClose() || !IsSdlWindowEventCurrent(*BoundWindow, message))
+	if (BoundWindow->ShouldClose() || message.IsCanceled())
 	{
 		return;
 	}
@@ -66,32 +34,17 @@ void InputSystem::State::HandleWindowEvent(const SdlWindowEvent& message)
 		case SDL_EVENT_KEY_UP:
 		{
 			const KeyboardEvent key{.KeyCode = TranslateSdlKey(event.key.key), .Modifiers = TranslateSdlModifiers(event.key.mod), .bPressed = event.key.down, .bRepeat = event.key.repeat};
-			ProcessEvent(key);
+			// An interrupted press may already have delivered its logical release.
+			if (key.bPressed || GlobalState.IsKeyDown(key.KeyCode))
+			{
+				ProcessEvent(key);
+			}
 			break;
 		}
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 		case SDL_EVENT_MOUSE_BUTTON_UP:
-		{
-			MouseButton button;
-			switch (event.button.button)
-			{
-				case SDL_BUTTON_LEFT:
-					button = MouseButton::Left;
-					break;
-				case SDL_BUTTON_MIDDLE:
-					button = MouseButton::Middle;
-					break;
-				case SDL_BUTTON_RIGHT:
-					button = MouseButton::Right;
-					break;
-				default:
-					return;
-			}
-			// SDL's pump may already have acquired later keys; retain the preceding key event's modifiers.
-			const MouseButtonEvent mouse{.Button = button, .Position = {event.button.x, event.button.y}, .Modifiers = GlobalState.GetModifiers(), .bPressed = event.button.down};
-			ProcessEvent(mouse);
+			RouteMouseButton(event.button);
 			break;
-		}
 		case SDL_EVENT_MOUSE_MOTION:
 			ProcessEvent(MouseMoveEvent{.Position = {event.motion.x, event.motion.y}, .Delta = {event.motion.xrel, event.motion.yrel}, .Modifiers = GlobalState.GetModifiers()});
 			break;
@@ -103,7 +56,7 @@ void InputSystem::State::HandleWindowEvent(const SdlWindowEvent& message)
 			{
 				ProcessEvent(MouseWheelEvent{event.wheel.y * direction, position, false});
 			}
-			if (event.wheel.x != 0.0f && IsSdlWindowEventCurrent(*BoundWindow, message))
+			if (event.wheel.x != 0.0f && !message.IsCanceled())
 			{
 				ProcessEvent(MouseWheelEvent{event.wheel.x * direction, position, true});
 			}
@@ -112,6 +65,45 @@ void InputSystem::State::HandleWindowEvent(const SdlWindowEvent& message)
 		default:
 			break;
 	}
+}
+
+void InputSystem::State::RouteMouseButton(const SDL_MouseButtonEvent& event)
+{
+	MouseButton button;
+	switch (event.button)
+	{
+		case SDL_BUTTON_LEFT:
+			button = MouseButton::Left;
+			break;
+		case SDL_BUTTON_MIDDLE:
+			button = MouseButton::Middle;
+			break;
+		case SDL_BUTTON_RIGHT:
+			button = MouseButton::Right;
+			break;
+		default:
+			return;
+	}
+
+	// SDL's pump may already have acquired later keys; retain the preceding key event's modifiers.
+	const MouseButtonEvent mouse{.Button = button, .Position = {event.x, event.y}, .Modifiers = GlobalState.GetModifiers(), .bPressed = event.down};
+	if (mouse.bPressed)
+	{
+		PointerAction action(ActivePointerAction);
+		const InputLayer targetLayer = MouseCaptureLayer ? *MouseCaptureLayer : FocusRouter.ResolveTargetLayer(mouse);
+		SetActiveLayer(targetLayer);
+		if (action.bCanceled)
+		{
+			return;
+		}
+	}
+	else if (!GlobalState.IsMouseButtonDown(mouse.Button))
+	{
+		return;
+	}
+
+	// Resolve again after focus callbacks, which can change routing.
+	ProcessEvent(mouse);
 }
 
 void InputSystem::State::UpdateStateFromEvent(InputState& state, const KeyboardEvent& event)
@@ -133,19 +125,10 @@ void InputSystem::State::UpdateStateFromEvent(InputState& state, const MouseButt
 void InputSystem::State::UpdateStateFromEvent(InputState& state, const MouseMoveEvent& event)
 {
 	state.SetMousePosition(event.Position.X, event.Position.Y);
-	state.AccumulateMouseDelta(event.Delta.X, event.Delta.Y);
 	state.SetModifiers(event.Modifiers);
 }
 
 void InputSystem::State::UpdateStateFromEvent(InputState& state, const MouseWheelEvent& event)
 {
-	if (event.bHorizontal)
-	{
-		state.AccumulateWheelHorizontalDelta(event.Delta);
-	}
-	else
-	{
-		state.AccumulateWheelDelta(event.Delta);
-	}
 	state.SetMousePosition(event.Position.X, event.Position.Y);
 }

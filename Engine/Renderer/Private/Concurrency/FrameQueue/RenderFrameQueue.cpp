@@ -2,19 +2,8 @@
 #include "Concurrency/FrameQueue/RenderFrameQueue.h"
 
 #include <limits>
-#include <vector>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderFrameQueueLogger, "Renderer.FrameQueue");
-
-RenderFrameQueue::RenderFrameQueue(std::uint32_t capacity) :
-    m_slots(std::make_unique<Slot[]>(capacity)),
-    m_capacity(capacity)
-{
-	if (m_capacity == 0)
-	{
-		Diagnostics::Fatal(g_renderFrameQueueLogger, __FILE__, __LINE__, "Render frame queue capacity is zero.");
-	}
-}
 
 std::optional<RenderFrameQueueTicket> RenderFrameQueue::Acquire()
 {
@@ -94,18 +83,6 @@ bool RenderFrameQueue::Retire(RenderFrameQueueTicket ticket)
 	return true;
 }
 
-bool RenderFrameQueue::WaitUntilReusable(RenderFrameQueueTicket ticket)
-{
-	std::unique_lock lock(m_mutex);
-	if (!IsTicketCurrentLocked(ticket))
-	{
-		return false;
-	}
-
-	m_reusable.wait(lock, [this, ticket] { return m_bClosed || !IsTicketCurrentLocked(ticket) || m_slots[ticket.SlotIndex].State == RenderFrameSlotState::Free; });
-	return !m_bClosed && IsTicketCurrentLocked(ticket) && m_slots[ticket.SlotIndex].State == RenderFrameSlotState::Free;
-}
-
 void RenderFrameQueue::Close() noexcept
 {
 	{
@@ -117,18 +94,14 @@ void RenderFrameQueue::Close() noexcept
 
 void RenderFrameQueue::SettleAll() noexcept
 {
-	std::vector<RenderExecutionRequest> abandoned;
-	abandoned.reserve(m_capacity);
+	std::array<std::optional<RenderExecutionRequest>, RendererExecutionConfig::FrameQueueCapacity> abandoned;
 	{
 		std::lock_guard lock(m_mutex);
 		m_bClosed = true;
-		for (std::uint32_t slotIndex = 0; slotIndex < m_capacity; ++slotIndex)
+		for (std::uint32_t slotIndex = 0; slotIndex < m_slots.size(); ++slotIndex)
 		{
 			Slot& slot = m_slots[slotIndex];
-			if (slot.Request)
-			{
-				abandoned.push_back(std::move(*slot.Request));
-			}
+			abandoned[slotIndex] = std::move(slot.Request);
 			slot.Request.reset();
 			slot.State = RenderFrameSlotState::Free;
 		}
@@ -138,12 +111,12 @@ void RenderFrameQueue::SettleAll() noexcept
 
 bool RenderFrameQueue::IsTicketCurrentLocked(RenderFrameQueueTicket ticket) const noexcept
 {
-	return ticket.IsValid() && ticket.SlotIndex < m_capacity && m_slots[ticket.SlotIndex].SequenceNumber == ticket.SequenceNumber;
+	return ticket.IsValid() && ticket.SlotIndex < m_slots.size() && m_slots[ticket.SlotIndex].SequenceNumber == ticket.SequenceNumber;
 }
 
 std::optional<std::uint32_t> RenderFrameQueue::FindFreeSlotLocked() const noexcept
 {
-	for (std::uint32_t slotIndex = 0; slotIndex < m_capacity; ++slotIndex)
+	for (std::uint32_t slotIndex = 0; slotIndex < m_slots.size(); ++slotIndex)
 	{
 		if (m_slots[slotIndex].State == RenderFrameSlotState::Free)
 		{

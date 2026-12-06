@@ -22,28 +22,21 @@
 
 namespace SparkleLauncher
 {
-	static void SetScopeBoxChecked(QCheckBox* scopeBox, bool bChecked)
+	static void UpdateScopeRow(QCheckBox& box)
 	{
-		if (scopeBox == nullptr || !scopeBox->isEnabled())
-		{
-			return;
-		}
-
-		const QSignalBlocker blocker(scopeBox);
-		scopeBox->setChecked(bChecked);
-		if (QWidget* scopeRow = scopeBox->parentWidget())
-		{
-			scopeRow->setProperty("Selected", bChecked);
-			scopeRow->style()->unpolish(scopeRow);
-			scopeRow->style()->polish(scopeRow);
-		}
+		QWidget* row = box.parentWidget();
+		row->setProperty("Selected", box.isChecked());
+		row->style()->unpolish(row);
+		row->style()->polish(row);
 	}
 
-	static void SetAllScopeBoxesChecked(const QVector<QCheckBox*>& scopeBoxes, bool bChecked)
+	static void SetScopeBoxChecked(QCheckBox* scopeBox, bool bChecked)
 	{
-		for (QCheckBox* scopeBox : scopeBoxes)
+		if (scopeBox->isEnabled())
 		{
-			SetScopeBoxChecked(scopeBox, bChecked);
+			const QSignalBlocker blocker(scopeBox);
+			scopeBox->setChecked(bChecked);
+			UpdateScopeRow(*scopeBox);
 		}
 	}
 
@@ -52,7 +45,7 @@ namespace SparkleLauncher
 		bool bHasAvailableScope = false;
 		for (const QCheckBox* scopeBox : scopeBoxes)
 		{
-			if (scopeBox == nullptr || !scopeBox->isEnabled())
+			if (!scopeBox->isEnabled())
 			{
 				continue;
 			}
@@ -92,7 +85,10 @@ namespace SparkleLauncher
 		    context,
 		    [scopeBoxes, selectAllBox, commitSelection](bool bSelected)
 		    {
-			    SetAllScopeBoxesChecked(scopeBoxes, bSelected);
+			    for (QCheckBox* scopeBox : scopeBoxes)
+			    {
+				    SetScopeBoxChecked(scopeBox, bSelected);
+			    }
 			    commitSelection(bSelected);
 			    UpdateSelectAllBox(selectAllBox, scopeBoxes);
 		    });
@@ -105,7 +101,7 @@ namespace SparkleLauncher
 		QStringList selectedValues;
 		for (const QCheckBox* scopeBox : scopeBoxes)
 		{
-			if (scopeBox != nullptr && scopeBox->isEnabled() && scopeBox->isChecked())
+			if (scopeBox->isEnabled() && scopeBox->isChecked())
 			{
 				selectedValues.push_back(scopeBox->property("ScopeValue").toString());
 			}
@@ -215,15 +211,27 @@ namespace SparkleLauncher
 		return selectedIndex < 0 ? QString() : combo.currentData().toString();
 	}
 
-	void AddWorkflowScopeRow(
+	QVBoxLayout& AddWorkflowScopeSelection(QVBoxLayout& layout, const QString& accessibleName)
+	{
+		auto* panel = new QFrame(layout.parentWidget());
+		panel->setObjectName("WorkflowSelectionPanel");
+		panel->setAccessibleName(accessibleName);
+		panel->setMinimumWidth(LauncherUi::ScopeSelection::ContentMinWidth);
+		panel->setMaximumWidth(LauncherUi::ScopeSelection::ContentMaxWidth);
+		auto* rows = new QVBoxLayout(panel);
+		rows->setContentsMargins(0, 0, 0, 0);
+		rows->setSpacing(0);
+		layout.addWidget(panel);
+		return *rows;
+	}
+
+	QCheckBox* AddWorkflowScopeRow(
 	    QVBoxLayout& layout,
 	    const QString& label,
 	    const QString& value,
 	    const QString& detail,
 	    const QString& metadata,
-	    bool bAvailable,
 	    const QStringList& selectedScopes,
-	    QVector<QCheckBox*>& scopeBoxes,
 	    const std::function<void(QWidget*)>& registerFocusable)
 	{
 		QFrame* scopeRow = new QFrame(layout.parentWidget());
@@ -239,8 +247,7 @@ namespace SparkleLauncher
 		scopeBox->setObjectName("WorkflowScopeCheckBox");
 		scopeBox->setProperty("ScopeValue", value);
 		scopeBox->setAccessibleDescription(detail);
-		scopeBox->setChecked(bAvailable && selectedScopes.contains(value));
-		scopeBox->setEnabled(bAvailable);
+		scopeBox->setChecked(selectedScopes.contains(value));
 		registerFocusable(scopeBox);
 		descriptionLayout->addWidget(scopeBox);
 
@@ -263,18 +270,9 @@ namespace SparkleLauncher
 
 		scopeRow->setProperty("Selected", scopeBox->isChecked());
 
-		QObject::connect(
-		    scopeBox,
-		    &QCheckBox::toggled,
-		    scopeRow,
-		    [scopeRow](bool bSelected)
-		    {
-			    scopeRow->setProperty("Selected", bSelected);
-			    scopeRow->style()->unpolish(scopeRow);
-			    scopeRow->style()->polish(scopeRow);
-		    });
+		QObject::connect(scopeBox, &QCheckBox::toggled, scopeRow, [scopeBox]() { UpdateScopeRow(*scopeBox); });
 
 		layout.addWidget(scopeRow);
-		scopeBoxes.push_back(scopeBox);
+		return scopeBox;
 	}
 }

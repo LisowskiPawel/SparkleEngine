@@ -3,14 +3,8 @@
 
 #include "Core/Public/Paths/FileSystemPaths.h"
 
-#include "Workspace/LauncherProductPaths.h"
-#include "Levels/AssetPackSyncPlanner.h"
-
 #include "ProjectLevelCatalog.h"
 #include "Workspace/LauncherStatePaths.h"
-#include "Core/Public/Diagnostics/Error.h"
-
-#include <utility>
 
 namespace SparkleLauncher
 {
@@ -35,7 +29,6 @@ namespace SparkleLauncher
 		    "-DSPARKLE_PACK_ARCHIVE_BYTES=" + std::to_string(pack.archiveBytes),
 		    "-DSPARKLE_PACK_ARCHIVE_SHA256=" + pack.archiveSha256,
 		    "-DSPARKLE_PACK_SOURCE_PAGE=" + pack.sourcePageUrl,
-		    "-DSPARKLE_PACK_VERSION=" + pack.version,
 		    "-DSPARKLE_PACK_LICENSE=" + pack.license,
 		    "-DSPARKLE_PACK_PROJECT_ROOT=" + Strings::ToNarrow(projectRoot.generic_wstring()),
 		    "-DSPARKLE_PACK_CACHE_ROOT=" + Strings::ToNarrow(cacheRoot.generic_wstring()),
@@ -53,24 +46,8 @@ namespace SparkleLauncher
 		return process;
 	}
 
-	std::vector<LevelOperationStep> BuildLevelOperationSteps(const LevelOperationPlan& plan)
+	LevelOperationStep MakeAssetPackSyncStep(const LevelOperationPlan& plan, const ProjectAssetPack& pack)
 	{
-		std::vector<LevelOperationStep> steps;
-		const std::filesystem::path projectRoot = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
-		const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(projectRoot);
-		for (const std::string& packId : BuildAssetPackSyncPlan(catalog, plan.Request.RequestedLevelIds, plan.Request.bSelectAvailableLevels))
-		{
-			const ProjectAssetPack& pack = catalog.assetPacks.at(packId);
-			if (catalog.IsAssetPackPayloadPresent(pack))
-			{
-				continue;
-			}
-
-			LevelOperationStep step;
-			step.DisplayName = "Acquire " + pack.displayName;
-			step.Request = MakeAssetPackSyncRequest(plan, pack);
-			steps.push_back(std::move(step));
-		}
-		return steps;
+		return {.DisplayName = "Acquire " + pack.displayName, .Request = MakeAssetPackSyncRequest(plan, pack)};
 	}
 }

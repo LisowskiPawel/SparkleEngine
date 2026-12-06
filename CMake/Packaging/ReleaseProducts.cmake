@@ -12,10 +12,7 @@ endforeach()
 foreach(_product IN ITEMS
     "Launcher|SparkleLauncher|ShippingEditor"
     "Editor|ShowcaseEditor|ShippingEditor"
-    "Game|ShowcaseGame|ShippingGame"
-    "AssetCooker|AssetCooker|ShippingEditor"
-    "TextureCooker|TextureCooker|ShippingEditor"
-    "ShaderCompiler|ShaderCompiler|ShippingEditor")
+    "Game|ShowcaseGame|ShippingGame")
     string(REPLACE "|" ";" _fields "${_product}")
     list(GET _fields 0 _component)
     list(GET _fields 1 _target)
@@ -28,6 +25,7 @@ foreach(_product IN ITEMS
     set(_symbols "")
     set(_runtime_json "")
     set(_support_json "")
+    set(_notices_json "")
     set(_source_packages "")
     if(TARGET ${_target})
 
@@ -55,11 +53,15 @@ foreach(_product IN ITEMS
         endif()
         set(_support_files "$<REMOVE_DUPLICATES:$<TARGET_GENEX_EVAL:${_target},$<TARGET_PROPERTY:${_target},SPARKLE_RUNTIME_SUPPORT_FILES>>>")
         set(_support_json "$<$<BOOL:${_support_files}>:\"$<JOIN:${_support_files},\",\">\">")
+        get_target_property(_notices ${_target} SPARKLE_RUNTIME_NOTICE_FILES)
+        if(_notices)
+            set(_notices_json "\"$<JOIN:${_notices},\",\">\"")
+        endif()
 
     endif()
     list(JOIN _runtime_json "," _runtime_json)
     list(APPEND _sparkle_release_products_${_profile}
-        "{\"Component\":\"${_component}\",\"Target\":\"${_target}\",\"Configuration\":\"${_profile}\",\"Source\":\"${_source}\",\"Symbols\":\"${_symbols}\",\"MSVCRuntime\":[${_runtime_json}],\"RuntimeSupport\":[${_support_json}],\"SourcePackages\":[${_source_packages}],\"Path\":\"${_directory}/${_target}.exe\"}")
+        "{\"Component\":\"${_component}\",\"Target\":\"${_target}\",\"Configuration\":\"${_profile}\",\"Source\":\"${_source}\",\"Symbols\":\"${_symbols}\",\"MSVCRuntime\":[${_runtime_json}],\"RuntimeSupport\":[${_support_json}],\"RuntimeNotices\":[${_notices_json}],\"Dependencies\":[${_source_packages}],\"Path\":\"${_directory}/${_target}.exe\"}")
 endforeach()
 foreach(_profile IN LISTS _sparkle_release_profiles)
     list(JOIN _sparkle_release_products_${_profile} ",\n" _sparkle_release_product_json)

@@ -1,6 +1,6 @@
 #pragma once
 
 struct ShaderCompileJob;
-struct CookedStageBuild;
+struct ShaderReflection;
 
-void VerifyCookedShaderParameters(const ShaderCompileJob& job, const CookedStageBuild& compiledStage);
+void VerifyCookedShaderParameters(const ShaderCompileJob& job, const ShaderReflection& reflection);

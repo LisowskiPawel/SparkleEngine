@@ -4,6 +4,7 @@
 #include "ToolOutputPaths.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
 #include "Cook/CookedContentReadiness.h"
+#include "Levels/CookedLevelReadiness.h"
 #include "Levels/LevelRunOperationProcessRequests.h"
 #include "ExternalCapture/ExternalCaptureDiscovery.h"
 #include "GpuCrash/GpuCrashLaunch.h"
@@ -16,11 +17,11 @@
 
 namespace SparkleLauncher
 {
-	static bool InspectRequestedLevel(LevelRunOperationPlan& plan)
+	static std::optional<std::filesystem::path> ResolveRequestedLevel(LevelRunOperationPlan& plan)
 	{
 		if (plan.Request.LevelId == "Empty")
 		{
-			return true;
+			return std::filesystem::path{};
 		}
 		const auto levelId = std::filesystem::path(Strings::ToWide(plan.Request.LevelId));
 		const auto levels = plan.Step.Request.WorkingDirectory / "Levels";
@@ -32,9 +33,9 @@ namespace SparkleLauncher
 		if (!bSimpleLevelId || !bDocumentPresent)
 		{
 			plan.ReadinessMessages.push_back("Requested Showcase level definition was not found: " + plan.Request.LevelId);
-			return false;
+			return std::nullopt;
 		}
-		return true;
+		return document;
 	}
 
 	static bool ResolveRunProduct(LevelRunOperationPlan& plan, const SparkleTools::ToolOutputPaths& outputs)
@@ -62,19 +63,15 @@ namespace SparkleLauncher
 		return true;
 	}
 
-	static bool InspectRunReadiness(LevelRunOperationPlan& plan, const std::filesystem::path& cookedRoot)
+	static bool InspectRunReadiness(LevelRunOperationPlan& plan, const std::filesystem::path& cookedRoot, const std::filesystem::path& levelDocument)
 	{
 		std::error_code errorCode;
 		const bool bExecutableReady = std::filesystem::is_regular_file(plan.Step.Request.ExecutablePath, errorCode);
 		errorCode.clear();
 		const bool bContentDirectoryReady = std::filesystem::is_directory(plan.Step.Request.WorkingDirectory, errorCode);
 
-		const CookedContentReadiness cookedContent = InspectCookedContentReadiness(cookedRoot);
-
-		// GameFramework always registers built-in Empty without imported scene assets.
-		const bool bCookedMeshesReady = plan.Request.LevelId == "Empty" || cookedContent.bMeshesReady;
-		const bool bCookedTexturesReady = cookedContent.bTexturesReady;
-		const bool bCookedShadersReady = cookedContent.Shaders == CookedShaderPublicationState::Ready;
+		const auto cooked = InspectCookedContentReadiness(cookedRoot, plan.Request.GraphicsApi);
+		const bool bLevelSceneReady = HasPreparedLevelScene(cookedRoot, levelDocument);
 
 		if (!bExecutableReady)
 		{
@@ -84,20 +81,20 @@ namespace SparkleLauncher
 		{
 			plan.ReadinessMessages.push_back("Content working directory is missing or invalid: " + Strings::ToNarrow(plan.Step.Request.WorkingDirectory.wstring()));
 		}
-		if (!bCookedMeshesReady)
+		if (!bLevelSceneReady)
 		{
-			plan.ReadinessMessages.push_back("Cooked scenes and meshes are missing.");
+			plan.ReadinessMessages.push_back("The selected level's cooked scene or mesh outputs are missing or incomplete. Cook Scenes and Meshes, then retry.");
 		}
-		if (!bCookedTexturesReady)
+		if (!cooked.bTexturesReady)
 		{
-			plan.ReadinessMessages.push_back("Cooked textures are missing.");
+			plan.ReadinessMessages.push_back("The default cooked textures are missing or incomplete. Cook Textures, then retry.");
 		}
-		switch (cookedContent.Shaders)
+		switch (cooked.Shaders)
 		{
 			case CookedShaderPublicationState::Ready:
 				break;
 			case CookedShaderPublicationState::Invalid:
-				plan.ReadinessMessages.push_back("Cooked shader publication is incomplete or internally inconsistent.");
+				plan.ReadinessMessages.push_back("Cooked shaders are incomplete or incompatible with " + plan.Request.GraphicsApi + ". Cook Shaders, then retry.");
 				break;
 			case CookedShaderPublicationState::Missing:
 				plan.ReadinessMessages.push_back("The complete cooked shader generation is missing.");
@@ -105,9 +102,8 @@ namespace SparkleLauncher
 		}
 
 		const bool bProductReady = bExecutableReady && bContentDirectoryReady;
-		const bool bSceneAssetsReady = bCookedMeshesReady && bCookedTexturesReady;
-		const bool bCookedContentReady = bSceneAssetsReady && bCookedShadersReady;
-		return bProductReady && bCookedContentReady;
+		const bool bContentReady = bLevelSceneReady && cooked.IsReady();
+		return bProductReady && bContentReady;
 	}
 
 	std::string_view ToString(LevelRunMode mode) noexcept
@@ -183,7 +179,8 @@ namespace SparkleLauncher
 		{
 			return plan;
 		}
-		if (!InspectRequestedLevel(plan))
+		const auto levelDocument = ResolveRequestedLevel(plan);
+		if (!levelDocument)
 		{
 			return plan;
 		}
@@ -191,7 +188,7 @@ namespace SparkleLauncher
 		plan.Step.Request.Environment.push_back({"SPARKLE_STARTUP_LEVEL", plan.Request.LevelId});
 
 		const auto cookedRoot = Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot);
-		plan.bCanRun = InspectRunReadiness(plan, cookedRoot);
+		plan.bCanRun = InspectRunReadiness(plan, cookedRoot, *levelDocument);
 
 		if (plan.bCanRun)
 		{

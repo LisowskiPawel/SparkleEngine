@@ -27,6 +27,7 @@ static PassParameterDesc BuildParameter(const ShaderParameterStructFieldDescript
 	    .ResourceDomain = field.ResourceDomain,
 	    .Access = field.Access,
 	    .Visibility = field.Visibility == ShaderStageVisibility::None ? GetDefaultShaderVisibility(stage) : field.Visibility,
+	    .bBindSamplerTable = field.bBindSamplerTable,
 	    .ArrayCount = field.ArrayCount,
 	    .ValueSizeInBytes = field.ValueSizeInBytes,
 	    .ValueLayoutHash = field.ValueLayoutHash};
@@ -44,8 +45,8 @@ static std::uint32_t Category(const PassParameterDesc& parameter) noexcept
 static bool Matches(const ParameterLayoutEntry& current, const PassParameterDesc& incoming, std::uint32_t alignment) noexcept
 {
 	return current.Parameter.Kind == incoming.Kind && current.Parameter.ResourceDomain == incoming.ResourceDomain && current.Parameter.Access == incoming.Access
-	    && current.Parameter.ArrayCount == incoming.ArrayCount && current.Parameter.ValueSizeInBytes == incoming.ValueSizeInBytes && current.Parameter.ValueLayoutHash == incoming.ValueLayoutHash
-	    && (current.Parameter.Kind != ShaderParameterSemanticKind::UniformData || current.ValueAlignmentInBytes == alignment);
+	    && current.Parameter.bBindSamplerTable == incoming.bBindSamplerTable && current.Parameter.ArrayCount == incoming.ArrayCount && current.Parameter.ValueSizeInBytes == incoming.ValueSizeInBytes
+	    && current.Parameter.ValueLayoutHash == incoming.ValueLayoutHash && (current.Parameter.Kind != ShaderParameterSemanticKind::UniformData || current.ValueAlignmentInBytes == alignment);
 }
 
 ShaderStageVisibility GetDefaultShaderVisibility(ShaderStage stage) noexcept

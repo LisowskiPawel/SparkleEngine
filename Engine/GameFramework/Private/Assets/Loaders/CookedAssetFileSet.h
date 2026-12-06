@@ -18,15 +18,13 @@ namespace Assets
 	class CookedAssetFileSet final
 	{
 	public:
-		CookedAssetAllocationBudget& GetAllocationBudget() const noexcept { return *m_budget; }
+		CookedAssetAllocationBudget& GetAllocationBudget() const noexcept { return m_budget; }
 
 		explicit CookedAssetFileSet(const Files::FileSetReadScope& publication, CookedAssetAllocationBudget& budget);
 		~CookedAssetFileSet();
 
 		CookedAssetFileSet(const CookedAssetFileSet&) = delete;
 		CookedAssetFileSet& operator=(const CookedAssetFileSet&) = delete;
-		CookedAssetFileSet(CookedAssetFileSet&&) noexcept;
-		CookedAssetFileSet& operator=(CookedAssetFileSet&&) noexcept;
 
 		// Get spans remain valid until the matching manifest references are released or the set is reset.
 		void Read(const std::filesystem::path& path);
@@ -37,8 +35,8 @@ namespace Assets
 	private:
 		struct File;
 		static std::unique_ptr<File> Map(const std::filesystem::path& path);
-		CookedAssetAllocationBudget* m_budget = nullptr;
-		const Files::FileSetReadScope* m_publication = nullptr;
+		CookedAssetAllocationBudget& m_budget;
+		const Files::FileSetReadScope& m_publication;
 		std::map<std::filesystem::path, std::unique_ptr<File>> m_files;
 	};
 }

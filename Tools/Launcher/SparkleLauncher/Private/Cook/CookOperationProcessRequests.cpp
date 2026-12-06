@@ -57,7 +57,7 @@ namespace SparkleLauncher
 		process.WorkingDirectory = plan.Request.WorkspaceRoot;
 		process.LogPath = ResolveLauncherOperationLogPath(plan.Request.WorkspaceRoot, plan.Operation.Id, logFileName);
 
-		process.Arguments = {std::string(command), plan.Request.GameProfile, "--tool-profile", plan.ToolProfile, "--root", Strings::ToNarrow(plan.Request.WorkspaceRoot.wstring())};
+		process.Arguments = {std::string(command), "--profile", plan.ToolProfile, "--root", Strings::ToNarrow(plan.Request.WorkspaceRoot.wstring())};
 
 		return process;
 	}
@@ -100,13 +100,10 @@ namespace SparkleLauncher
 			AddCleanStep(steps, plan);
 		}
 
-#if SPARKLE_ENABLE_SHADER_COMPILER
 		if (IncludesCookScope(plan, CookWorkspaceScope::Shaders))
 		{
 			AddStep(steps, "cook-shaders", "Cook shaders", MakeShaderCompilerCookAllRequest(plan));
 		}
-#endif
-#if SPARKLE_ENABLE_CONTENT_PIPELINE
 		if (IncludesCookScope(plan, CookWorkspaceScope::Textures))
 		{
 			auto request = MakeAssetCookerRequest(plan, "cook-textures", "CookTextures.txt");
@@ -115,9 +112,8 @@ namespace SparkleLauncher
 		if (IncludesCookScope(plan, CookWorkspaceScope::SceneAssets))
 		{
 			auto request = MakeAssetCookerRequest(plan, "cook-assets", "CookSceneAssets.txt");
-			AddStep(steps, "cook-scene-assets", "Cook meshes", std::move(request));
+			AddStep(steps, "cook-scene-assets", "Cook scene assets", std::move(request));
 		}
-#endif
 		return steps;
 	}
 }

@@ -27,22 +27,6 @@ static const std::array<ShaderBackendEntry, 2> kShaderBackends = {{
     {"slang", ".slang", {.bSupportsDxil = true, .bSupportsSpirV = true, .bSupportsSpirVRayTracingLibrary = true, .bSupportsSpirVInlineRayQuery = true}},
 }};
 
-static constexpr std::array<std::string_view, 2> kShaderBinaryFormats = {"Dxil", "SpirV"};
-
-static constexpr std::array<ShaderTarget, 11> kShaderCodegenTargets = {
-    ShaderTarget::DxilSm60,
-    ShaderTarget::DxilSm61,
-    ShaderTarget::DxilSm62,
-    ShaderTarget::DxilSm63,
-    ShaderTarget::DxilSm64,
-    ShaderTarget::DxilSm65,
-    ShaderTarget::DxilSm66,
-    ShaderTarget::DxilSm67,
-    ShaderTarget::SpirV14,
-    ShaderTarget::SpirV15,
-    ShaderTarget::SpirV16,
-};
-
 static std::string NormalizeShaderBackendName(std::string_view name)
 {
 	std::string normalized(name);
@@ -86,32 +70,10 @@ static std::string SelectAutomaticShaderBackendName(std::string_view sourcePath,
 	return {};
 }
 
-std::vector<ShaderBackendDescriptor> ListShaderBackends()
-{
-	const std::uint64_t version = ReadShaderCompilerToolchain().Version;
-	std::vector<ShaderBackendDescriptor> descriptors;
-	descriptors.reserve(kShaderBackends.size());
-	for (const ShaderBackendEntry& backend : kShaderBackends)
-	{
-		descriptors.push_back({.Name = backend.Name, .SourceExtension = backend.SourceExtension, .Capabilities = backend.Capabilities, .Version = version});
-	}
-	return descriptors;
-}
-
 ShaderBackendDescriptor QueryShaderBackend(std::string_view name)
 {
 	const ShaderBackendEntry& backend = GetShaderBackend(name);
-	return {.Name = backend.Name, .SourceExtension = backend.SourceExtension, .Capabilities = backend.Capabilities, .Version = ReadShaderCompilerToolchain().Version};
-}
-
-std::span<const std::string_view> ListShaderBinaryFormats() noexcept
-{
-	return kShaderBinaryFormats;
-}
-
-std::span<const ShaderTarget> ListShaderCodegenTargets() noexcept
-{
-	return kShaderCodegenTargets;
+	return {.Name = backend.Name, .Capabilities = backend.Capabilities, .Version = ReadShaderCompilerToolchain().Version};
 }
 
 std::string ResolveShaderBackendName(std::string_view sourcePath, ShaderTarget target, std::string_view requestedName)

@@ -23,8 +23,6 @@
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QMessageBox>
 #include <QtGui/QDesktopServices>
-#include <QtGui/QClipboard>
-#include <QtGui/QGuiApplication>
 #include <QtCore/QUrl>
 #include <algorithm>
 #include <utility>
@@ -102,8 +100,7 @@ namespace SparkleLauncher
 		bool bHasExtractedLevelContent = false;
 		for (const LauncherLevelUiEntry& level : m_levelModel.Levels())
 		{
-			const bool bSupportedLevel = level.Id != "Empty" && level.bGameSupported;
-			const bool bSelectableLevel = bSupportedLevel && level.bCanPrepare;
+			const bool bSelectableLevel = level.Id != "Empty" && level.bCanPrepare;
 			bCanSyncLevel = bCanSyncLevel || bSelectableLevel;
 			if (level.Id != "Empty" && level.bSelected)
 			{
@@ -188,10 +185,6 @@ namespace SparkleLauncher
 				QDesktopServices::openUrl(QUrl(level.SourcePageUrl));
 			}
 		}
-		else if (action == LauncherLevelAction::CopyDetails)
-		{
-			QGuiApplication::clipboard()->setText(level.Detail);
-		}
 		else if (action == level.Action && action == LauncherLevelAction::Run)
 		{
 			LauncherOperationRequest request = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, QStringLiteral("levels.run"));
@@ -214,7 +207,7 @@ namespace SparkleLauncher
 		}
 		else if (action == level.Action && action == LauncherLevelAction::Details)
 		{
-			QMessageBox::information(&m_dialogParent, level.DisplayName, level.UnsupportedReason);
+			QMessageBox::information(&m_dialogParent, level.DisplayName, level.UnavailableReason);
 		}
 	}
 

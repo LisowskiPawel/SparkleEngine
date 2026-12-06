@@ -3,7 +3,10 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 
 #include "Levels/LevelSelectionCommit.h"
-#include "Workspace/LauncherProductPaths.h"
+#include "Levels/AssetPackSyncPlanner.h"
+#include "ProjectLevelCatalog.h"
+#include "Core/Public/Diagnostics/Error.h"
+
 #include "Operations/LauncherOperationProgress.h"
 
 namespace SparkleLauncher
@@ -19,7 +22,7 @@ namespace SparkleLauncher
 			AppendProcessOutputCallback(request, outputCallback);
 			operation.LogPath = request.LogPath;
 
-			const Process::ChildProcessResult result = RunLauncherProcess(request);
+			const Process::ChildProcessResult result = Process::RunChildProcess(request);
 			if (!result.Succeeded())
 			{
 				if (result.bCancelled)
@@ -39,6 +42,22 @@ namespace SparkleLauncher
 		}
 
 		return true;
+	}
+
+	static bool VerifyAcquiredSources(const std::filesystem::path& root, const std::vector<std::string>& levelIds, OperationRecord& operation)
+	{
+		try
+		{
+			const auto catalog = LoadProjectLevelCatalog(root);
+			RequireLevelSourceInputs(catalog, levelIds);
+			return true;
+		}
+		catch (const Diagnostics::Error& error)
+		{
+			SetOperationFailure(operation, OperationProblemKind::Prerequisite, error.what(), "Restore the reported input, then retry Sync.");
+			MarkOperationFinished(operation, OperationStatus::Failed, std::nullopt);
+			return false;
+		}
 	}
 
 	OperationRecord RunLauncherOperationPlan(LevelOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation)
@@ -62,14 +81,17 @@ namespace SparkleLauncher
 			return operation;
 		}
 
+		const auto root = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 		if (plan.Request.bSelectAvailableLevels)
 		{
-			const auto projectRoot = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
-			const bool bSelectionCommitted = CommitLevelSelection(projectRoot, plan.Request.RequestedLevelIds, true, operation);
-			if (!bSelectionCommitted)
+			if (!CommitLevelSelection(root, plan.Request.RequestedLevelIds, true, operation))
 			{
 				return operation;
 			}
+		}
+		else if (!plan.Steps.empty() && !VerifyAcquiredSources(root, plan.Request.RequestedLevelIds, operation))
+		{
+			return operation;
 		}
 
 		MarkOperationFinished(operation, OperationStatus::Succeeded, 0);

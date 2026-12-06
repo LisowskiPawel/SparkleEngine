@@ -15,8 +15,6 @@ RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& bui
 	const FrameGraphTextureDesc sceneColorDesc = FrameGraphTextureDesc::CreateColor("SceneColor", settings.RenderExtent.Width, settings.RenderExtent.Height, RenderFrameGraphFormats::SceneColor);
 	resources.Transient.Scene.SceneColor = builder.CreateTexture(sceneColorDesc);
 
-	resources.Presentation.SceneColorInput = resources.Transient.Scene.SceneColor;
-
 	const FrameGraphTextureDesc sceneDepthDesc = FrameGraphTextureDesc::CreateColor("SceneDepth", settings.RenderExtent.Width, settings.RenderExtent.Height, RenderFrameGraphFormats::SceneDepth);
 	resources.Transient.Scene.SceneDepth = builder.CreateTexture(sceneDepthDesc);
 
@@ -36,15 +34,9 @@ RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& bui
 		    settings.OutputExtent.Width,
 		    settings.OutputExtent.Height,
 		    RhiPresentationDefaults::SdrColorFormat);
-		resources.Presentation.BackBuffer = builder.ImportBackBuffer(backBufferDesc, ResourceState::Present);
+		resources.BackBuffer = builder.ImportBackBuffer(backBufferDesc, ResourceState::Present);
 	}
 
 	resources.ViewportProducts.SceneDepth = resources.Transient.Scene.SceneDepth;
 	return resources;
-}
-
-FrameGraphTextureHandle CreateResolvedSceneColorTarget(FrameGraphBuilder& builder, RenderViewportExtent outputExtent)
-{
-	const FrameGraphTextureDesc desc = FrameGraphTextureDesc::CreateColor("ResolvedSceneColor", outputExtent.Width, outputExtent.Height, RenderFrameGraphFormats::SceneColor);
-	return builder.CreateTexture(desc);
 }

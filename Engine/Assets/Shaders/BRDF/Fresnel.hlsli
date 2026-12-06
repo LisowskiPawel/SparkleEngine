@@ -1,7 +1,6 @@
 #pragma once
 
 #include "/Engine/Common/Math.hlsli"
-#include "/Engine/BRDF/Config.hlsli"
 
 namespace BRDF
 {
@@ -14,18 +13,8 @@ namespace BRDF
 
 		float3 SchlickRoughness(float NoV, float3 F0, float roughness)
 		{
-			const float3 Fr = max((1.0f - roughness).xxx, F0) - F0;
-			return F0 + Fr * Pow5(1.0f - NoV);
-		}
-
-		float3 EvaluateDirect(float VoH, float3 F0)
-		{
-			return Schlick(VoH, F0);
-		}
-
-		float3 EvaluateIndirect(float NoV, float3 F0, float roughness)
-		{
-			return SchlickRoughness(NoV, F0, roughness);
+			const float3 grazingReflectance = max((1.0f - roughness).xxx, F0);
+			return F0 + (grazingReflectance - F0) * Pow5(1.0f - NoV);
 		}
 	}
 }

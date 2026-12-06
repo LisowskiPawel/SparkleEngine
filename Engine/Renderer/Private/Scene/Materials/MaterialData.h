@@ -1,27 +1,13 @@
 #pragma once
 
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
-#include "ShaderData/PerObjectConstantBufferData.h"
-#include "ShaderData/MaterialTextureMappingData.h"
+#include "ShaderData/MaterialShaderData.h"
 
 #include <DirectXMath.h>
 #include <array>
 #include <cstdint>
 
 struct MaterialDesc;
-
-namespace MaterialTextureSlots
-{
-	constexpr std::uint32_t BaseColor = 0;
-	constexpr std::uint32_t Normal = 1;
-	constexpr std::uint32_t Roughness = 2;
-	constexpr std::uint32_t Metallic = 3;
-	constexpr std::uint32_t Occlusion = 4;
-	constexpr std::uint32_t Emissive = 5;
-	constexpr std::uint32_t SubsurfaceColor = 6;
-	constexpr std::uint32_t SubsurfaceStrength = 7;
-	constexpr std::uint32_t Count = 8;
-}
 
 inline constexpr std::uint32_t InvalidMaterialTextureIndex = UINT32_MAX;
 
@@ -64,5 +50,5 @@ struct MaterialData
 	RhiDescriptorTableBinding rasterTextureTable = {};
 
 	static MaterialData FromDesc(const MaterialDesc& desc);
-	PerObjectPSConstantBufferData ToPerObjectPSData() const;
+	MaterialShaderData ToShaderData() const noexcept;
 };

@@ -142,18 +142,16 @@ namespace Assets
 	}
 
 	CookedAssetFileSet::CookedAssetFileSet(const Files::FileSetReadScope& publication, CookedAssetAllocationBudget& budget) :
-	    m_budget(&budget),
-	    m_publication(&publication)
+	    m_budget(budget),
+	    m_publication(publication)
 	{
 	}
 
 	CookedAssetFileSet::~CookedAssetFileSet() = default;
-	CookedAssetFileSet::CookedAssetFileSet(CookedAssetFileSet&&) noexcept = default;
-	CookedAssetFileSet& CookedAssetFileSet::operator=(CookedAssetFileSet&&) noexcept = default;
 
 	void CookedAssetFileSet::Read(const std::filesystem::path& path)
 	{
-		if (!m_publication->Contains(path))
+		if (!m_publication.Contains(path))
 		{
 			throw Diagnostics::Error(std::format("Cooked asset '{}' escapes its pinned publication scope.", path.generic_string()));
 		}
@@ -171,7 +169,7 @@ namespace Assets
 		const auto file = m_files.find(path);
 		if (file == m_files.end())
 		{
-			throw Diagnostics::Error(std::format("Cooked asset '{}' was not retained by the scene-load transaction.", path.generic_string()));
+			throw Diagnostics::Error(std::format("Cooked asset '{}' was not retained by the scene load.", path.generic_string()));
 		}
 		return {static_cast<const std::uint8_t*>(file->second->Data), file->second->Size};
 	}

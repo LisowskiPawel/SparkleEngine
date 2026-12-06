@@ -47,11 +47,6 @@ const ComPtr<ID3D12Device10>& D3D12Rhi::GetDevice() const noexcept
 	return m_device;
 }
 
-D3D_FEATURE_LEVEL D3D12Rhi::GetDeviceFeatureLevel() const noexcept
-{
-	return m_desiredD3DFeatureLevel;
-}
-
 D3D12GpuMemoryAllocator& D3D12Rhi::GetMemoryAllocator() noexcept
 {
 	return *m_memoryAllocator;
@@ -75,11 +70,18 @@ D3D12Rhi::~D3D12Rhi() noexcept
 	m_externalDevice.Reset();
 	m_memoryAllocator.reset();
 
-#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	m_debugLayer.reset();
+#if ENGINE_GPU_VALIDATION
+	m_debugLayer->ReportLiveDeviceObjects(*m_device.Get());
 #endif
 
 	m_device.Reset();
 	m_adapter.Reset();
 	m_dxgiFactory.Reset();
+
+#if ENGINE_GPU_VALIDATION
+	m_debugLayer->ReportLiveDXGIObjects();
+#endif
+#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	m_debugLayer.reset();
+#endif
 }

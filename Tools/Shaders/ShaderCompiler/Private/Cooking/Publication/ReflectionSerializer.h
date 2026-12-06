@@ -4,13 +4,12 @@
 #include "RHI/Public/Shaders/ShaderReflection.h"
 #include "Compiler/Output/ShaderReflection.h"
 
-#include <span>
 #include <vector>
 
 class GlobalShaderMap;
 struct GlobalShaderMapEntry;
 
-// Encodes and decodes per-stage reflection in global shader map POD arrays.
+// Appends per-stage reflection in global shader map POD arrays.
 // Strings are interned through the caller-owned StringTableBuilder.
 struct ShaderReflectionTables
 {
@@ -23,6 +22,5 @@ struct ShaderReflectionTables
 	std::vector<CookedShaderSpecializationConstantRecord> specializationConstants;
 };
 
-ShaderReflection DecodeShaderReflection(const GlobalShaderMap& map, const GlobalShaderMapEntry& entry);
-
-void BuildShaderReflectionTables(std::span<const ShaderReflection* const> reflections, Strings::StringTableBuilder& stringTable, ShaderReflectionTables& outOutput);
+void AppendShaderReflection(const ShaderReflection& reflection, Strings::StringTableBuilder& strings, ShaderReflectionTables& tables);
+void AppendShaderReflection(const GlobalShaderMap& map, const GlobalShaderMapEntry& entry, Strings::StringTableBuilder& strings, ShaderReflectionTables& tables);

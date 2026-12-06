@@ -7,12 +7,13 @@
 
 #include <Windows.h>
 #include <cstdlib>
+#include <exception>
 
 Application::Application() = default;
 
 Application::~Application() = default;
 
-void Application::ConfigureProcessFromCommandLine()
+static void ConfigureProcessFromCommandLine()
 {
 	if (Environment::GetFlag("SPARKLE_SUPPRESS_CRASH_DIALOGS"))
 	{
@@ -26,17 +27,28 @@ void Application::ConfigureProcessFromCommandLine()
 #endif
 }
 
+int Application::Launch(const char* failureTitle)
+{
+	try
+	{
+		ConfigureProcessFromCommandLine();
+		Run();
+		return 0;
+	}
+	catch (const std::exception& error)
+	{
+		MessageBoxA(nullptr, error.what(), failureTitle, MB_OK | MB_ICONERROR);
+		return 1;
+	}
+}
+
 void Application::Run()
 {
 	try
 	{
 		Initialize();
-		for (;;)
+		while (Tick())
 		{
-			if (!Tick())
-			{
-				break;
-			}
 		}
 	}
 	catch (...)

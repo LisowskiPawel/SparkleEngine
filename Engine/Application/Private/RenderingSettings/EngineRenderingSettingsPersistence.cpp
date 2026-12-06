@@ -53,17 +53,6 @@ namespace EngineRenderingSettingsPersistence
 		return bPersisted;
 	}
 
-	static std::filesystem::path GetDefaultConfigPath()
-	{
-		const auto path = Filesystem::GetWorkspaceRootPath() / "Config" / "DefaultEngine.ini";
-		std::error_code error;
-		if (!std::filesystem::is_regular_file(path, error) || error)
-		{
-			throw Diagnostics::Error("Rendering defaults are missing or inaccessible: " + path.string());
-		}
-		return path;
-	}
-
 	static std::filesystem::path GetUserConfigPath()
 	{
 		return Filesystem::GetProductUserStatePaths().SettingsRoot / "EngineRendering.ini";
@@ -75,7 +64,7 @@ namespace EngineRenderingSettingsPersistence
 		std::string failure;
 		if (!Files::TryReadAllText(path, text, failure))
 		{
-			throw Diagnostics::Error(failure + " Repair or remove this settings file before retrying.");
+			throw Diagnostics::Error(failure);
 		}
 		return text;
 	}
@@ -90,7 +79,7 @@ namespace EngineRenderingSettingsPersistence
 		const std::size_t separator = line.find('=');
 		if (separator == std::string_view::npos)
 		{
-			throw Diagnostics::Error("Malformed settings in " + path.string() + ". Repair or remove this file before retrying.");
+			throw Diagnostics::Error("Expected a key=value setting in " + path.string() + ": " + std::string(line));
 		}
 		const std::string key = Strings::TrimCopy(line.substr(0, separator));
 		if (!IsPersistedName(key))
@@ -106,7 +95,7 @@ namespace EngineRenderingSettingsPersistence
 		std::string failure;
 		if (!variable->ValidateValueFromString(value, failure))
 		{
-			throw Diagnostics::Error("Invalid " + key + " in " + path.string() + ": " + failure + ". Repair or remove this file before retrying.");
+			throw Diagnostics::Error("Invalid " + key + " in " + path.string() + ": " + failure);
 		}
 		return SettingsAssignment{variable, std::move(value)};
 	}
@@ -116,7 +105,6 @@ namespace EngineRenderingSettingsPersistence
 		std::istringstream input(text);
 		std::vector<SettingsAssignment> assignments;
 		bool bInTargetSection = false;
-		bool bFoundSection = false;
 		for (std::string line; std::getline(input, line);)
 		{
 			const std::string trimmed = Strings::TrimCopy(line);
@@ -128,7 +116,6 @@ namespace EngineRenderingSettingsPersistence
 			if (IsSectionHeader(trimmed))
 			{
 				bInTargetSection = trimmed.substr(1, trimmed.size() - 2) == SettingsSection;
-				bFoundSection = bFoundSection || bInTargetSection;
 				continue;
 			}
 			if (bInTargetSection)
@@ -139,9 +126,9 @@ namespace EngineRenderingSettingsPersistence
 				}
 			}
 		}
-		if (!bFoundSection || assignments.empty())
+		if (assignments.empty())
 		{
-			throw Diagnostics::Error("No valid rendering settings in " + path.string() + ". Repair or remove this file before retrying.");
+			throw Diagnostics::Error("No valid rendering settings in " + path.string());
 		}
 		return assignments;
 	}
@@ -160,11 +147,6 @@ namespace EngineRenderingSettingsPersistence
 
 	static void ApplyFile(const std::filesystem::path& path)
 	{
-		std::error_code error;
-		if (!std::filesystem::exists(path, error) && !error)
-		{
-			return;
-		}
 		const std::string text = ReadConfigText(path);
 		const std::vector<SettingsAssignment> assignments = ParseAssignments(text, path);
 		ApplyAssignments(assignments);
@@ -280,10 +262,13 @@ namespace EngineRenderingSettingsPersistence
 
 void EngineRenderingSettingsPersistence::Apply()
 {
-	const auto defaultPath = GetDefaultConfigPath();
-	ApplyFile(defaultPath);
+	ApplyFile(Filesystem::GetWorkspaceRootPath() / "Config" / "DefaultEngine.ini");
 	const auto userPath = GetUserConfigPath();
-	ApplyFile(userPath);
+	std::error_code error;
+	if (std::filesystem::exists(userPath, error) || error)
+	{
+		ApplyFile(userPath);
+	}
 }
 
 void EngineRenderingSettingsPersistence::Write(const EngineRenderingSettingsState& state)

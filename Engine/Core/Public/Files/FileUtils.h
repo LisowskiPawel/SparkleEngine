@@ -31,6 +31,6 @@ namespace Files
 	SPARKLE_CORE_API bool TryOpenTextOutput(const std::filesystem::path& path, std::ofstream& output, std::string& outErrorMessage);
 	SPARKLE_CORE_API std::filesystem::path BuildTemporaryPath(const std::filesystem::path& path, std::string_view suffix = ".tmp");
 	SPARKLE_CORE_API bool TryFinalizeTemporaryFile(const std::filesystem::path& temporaryPath, const std::filesystem::path& finalPath, std::string& outErrorMessage);
-	SPARKLE_CORE_API void CleanupTemporaryFile(const std::filesystem::path& temporaryPath, std::ofstream* output = nullptr) noexcept;
+	SPARKLE_CORE_API void CleanupTemporaryFile(const std::filesystem::path& temporaryPath) noexcept;
 	SPARKLE_CORE_API bool TryCloseOutput(std::ofstream& output, const std::filesystem::path& path, std::string& outErrorMessage);
 }

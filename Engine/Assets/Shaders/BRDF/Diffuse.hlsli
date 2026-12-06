@@ -2,8 +2,6 @@
 
 #include "/Engine/Common/Constants.hlsli"
 #include "/Engine/Common/Math.hlsli"
-#include "/Engine/BRDF/Config.hlsli"
-#include "/Engine/BRDF/ShadingData.hlsli"
 
 namespace BRDF
 {
@@ -12,6 +10,14 @@ namespace BRDF
 		float3 Lambert(float3 albedo)
 		{
 			return albedo * INV_PI;
+		}
+
+		float3 Burley(float3 albedo, float roughness, float NoV, float NoL, float LoH)
+		{
+			const float f90 = 0.5f + 2.0f * roughness * LoH * LoH;
+			const float lightScatter = 1.0f + (f90 - 1.0f) * Pow5(1.0f - NoL);
+			const float viewScatter = 1.0f + (f90 - 1.0f) * Pow5(1.0f - NoV);
+			return albedo * INV_PI * lightScatter * viewScatter;
 		}
 
 		float3 Frostbite(float3 albedo, float roughness, float NoV, float NoL, float LoH)
@@ -23,66 +29,17 @@ namespace BRDF
 			return albedo * INV_PI * lightScatter * viewScatter * energyFactor;
 		}
 
-		float3 OrenNayar(float3 albedo, float roughness, float NoV, float NoL, float3 N, float3 V, float3 L)
-		{
-			const float sigma2 = roughness * roughness;
-			const float A = 1.0f - 0.5f * sigma2 / (sigma2 + 0.33f);
-			const float B = 0.45f * sigma2 / (sigma2 + 0.09f);
-
-			const float3 Vtan = normalize(V - N * NoV);
-			const float3 Ltan = normalize(L - N * NoL);
-			const float cosPhiDiff = max(0.0f, dot(Vtan, Ltan));
-
-			const float sinThetaV = sqrt(max(0.0f, 1.0f - NoV * NoV));
-			const float sinThetaL = sqrt(max(0.0f, 1.0f - NoL * NoL));
-			const float sinAlpha = max(sinThetaV, sinThetaL);
-			const float tanThetaV = sinThetaV / max(NoV, EPSILON);
-			const float tanThetaL = sinThetaL / max(NoL, EPSILON);
-			const float tanBeta = min(tanThetaV, tanThetaL);
-
-			return albedo * INV_PI * (A + B * cosPhiDiff * sinAlpha * tanBeta);
-		}
-
 		float3 Chan(float3 albedo, float roughness, float NoV, float NoL, float LoH, float NoH)
 		{
 			const float f90 = 0.5f + 2.0f * roughness * LoH * LoH;
+			const float lightFresnel = 1.0f + (f90 - 1.0f) * Pow5(1.0f - NoL);
+			const float viewFresnel = 1.0f + (f90 - 1.0f) * Pow5(1.0f - NoV);
+			const float diffuseScatter = lerp(1.0f, f90, lightFresnel) * lerp(1.0f, f90, viewFresnel);
 
-			const float FV = 1.0f + (f90 - 1.0f) * Pow5(1.0f - NoV);
-			const float FL = 1.0f + (f90 - 1.0f) * Pow5(1.0f - NoL);
-
-			const float Fd90 = f90;
-			const float lightDiffuseScatter = lerp(1.0f, Fd90, FL);
-			const float viewDiffuseScatter = lerp(1.0f, Fd90, FV);
-			const float Fd = lightDiffuseScatter * viewDiffuseScatter;
-
-			const float Fss90 = roughness * LoH * LoH;
-			const float lightSubsurfaceScatter = lerp(1.0f, Fss90, FL);
-			const float viewSubsurfaceScatter = lerp(1.0f, Fss90, FV);
-			const float Fss = lightSubsurfaceScatter * viewSubsurfaceScatter;
-			const float ss = 1.25f * (Fss * (1.0f / max(NoL + NoV, EPSILON) - 0.5f) + 0.5f);
-
-			return albedo * INV_PI * lerp(Fd, ss, saturate(roughness));
+			const float subsurfaceF90 = roughness * LoH * LoH;
+			const float subsurfaceScatter = lerp(1.0f, subsurfaceF90, lightFresnel) * lerp(1.0f, subsurfaceF90, viewFresnel);
+			const float subsurface = 1.25f * (subsurfaceScatter * (1.0f / max(NoL + NoV, EPSILON) - 0.5f) + 0.5f);
+			return albedo * INV_PI * lerp(diffuseScatter, subsurface, saturate(roughness));
 		}
-
-		float3 EvaluateDirect(float3 albedo, float roughness, ShadingData sd)
-		{
-#if BRDF_DIFFUSE_MODEL == BRDF_DIFFUSE_LAMBERT
-			return Lambert(albedo);
-#elif BRDF_DIFFUSE_MODEL == BRDF_DIFFUSE_FROSTBITE
-			return Frostbite(albedo, roughness, sd.NoV, sd.NoL, sd.LoH);
-#elif BRDF_DIFFUSE_MODEL == BRDF_DIFFUSE_OREN_NAYAR
-			return OrenNayar(albedo, roughness, sd.NoV, sd.NoL, sd.N, sd.V, sd.L);
-#elif BRDF_DIFFUSE_MODEL == BRDF_DIFFUSE_CHAN
-			return Chan(albedo, roughness, sd.NoV, sd.NoL, sd.LoH, sd.NoH);
-#else
-			return Lambert(albedo);
-#endif
-		}
-
-		float3 EvaluateIndirect(float3 albedo)
-		{
-			return Lambert(albedo);
-		}
-
 	}
 }

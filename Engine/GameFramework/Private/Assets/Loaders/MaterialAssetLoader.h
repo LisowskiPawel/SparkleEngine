@@ -3,13 +3,14 @@
 #include <span>
 #include <cstdint>
 
+struct MaterialDesc;
+
 namespace Assets
 {
 	class CookedAssetAllocationBudget;
-	struct LoadedMaterialAsset;
 
 	namespace MaterialAssetLoader
 	{
-		LoadedMaterialAsset Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget);
+		MaterialDesc Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget);
 	}
 }

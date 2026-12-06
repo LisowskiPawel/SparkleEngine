@@ -17,7 +17,7 @@ RendererExecutionContext::RendererExecutionContext(Window& window, const RhiDevi
 	m_externalCapture = deviceLaunch.ExternalCapture;
 #endif
 	enkiTaskScheduler* const frameScheduler = executionConfig.FrameScheduler;
-	if (executionConfig.IsThreaded() && frameScheduler)
+	if (frameScheduler)
 	{
 		if (!enkiRegisterExternalTaskThread(frameScheduler))
 		{
@@ -70,7 +70,7 @@ void RendererExecutionContext::ExecuteFrame(RenderExecutionRequest request) noex
 		ValidateExternalCaptureContext(*m_externalCapture, m_pipeline->GetViewportRequestGeneration(), request.Submission.Scene.Structural.bResetScene);
 	}
 #endif
-	m_pipeline->OnRender(std::move(request.Submission), request.Time, request.Ui);
+	m_pipeline->OnRender(std::move(request.Submission), request.UnscaledDelta, request.Ui);
 }
 
 void RendererExecutionContext::ExecuteControl(RendererExecutionControl control) noexcept

@@ -2,13 +2,10 @@
 
 #include "Cooking/Planning/ShaderCompileJobBuilder.h"
 
-#include "SourceAssetPaths.h"
-
 #include "Backend/ShaderBackends.h"
 #include "Compiler/ShaderCompileProfile.h"
 #include "Compiler/ShaderSourceMountTable.h"
 #include "Compiler/ShaderSourcePreprocessor.h"
-#include "Cooking/Planning/Identity/IncludeClosureHasher.h"
 #include "Cooking/Planning/Identity/ShaderCompileRequestHasher.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Cooking/ShaderCookDiagnostics.h"
@@ -68,13 +65,15 @@ ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settin
 	try
 	{
 		backend.Capabilities.ValidateRequest(request);
-		IncludeClosureHash closure = PreprocessSource(request, backend.Name);
+		// DXC preserves virtual debug paths. Slang needs root-relative names to embed authored source.
+		const ShaderSourceLinePaths linePaths = backend.Name == "slang" ? ShaderSourceLinePaths::RootRelative : ShaderSourceLinePaths::Virtual;
+		ShaderSourceDependencies dependencies = PrepareShaderSource(request, linePaths);
 		const std::uint64_t sourceHash = Hash::Fnv1a64(request.SourceCode);
 		const std::uint64_t requestHash = HashShaderCompileRequest(request);
 		std::string backendName(backend.Name);
 		const std::uint64_t backendVersion = backend.Version;
 		std::string targetProfile = BuildShaderTargetProfile(request);
-		const ShaderCompileInputHash inputHash = BuildInputHash(sourceHash, closure.includeClosureHash, requestHash, backendName, backendVersion);
+		const ShaderCompileInputHash inputHash = BuildInputHash(sourceHash, dependencies.closureHash, requestHash, backendName, backendVersion);
 
 		return ShaderCompileJob{
 		    .Request = std::move(request),
@@ -82,10 +81,10 @@ ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settin
 		    .TargetProfile = std::move(targetProfile),
 		    .BackendVersion = backendVersion,
 		    .SourceContentHash = sourceHash,
-		    .DependencyClosureHash = closure.includeClosureHash,
+		    .DependencyClosureHash = dependencies.closureHash,
 		    .RequestHash = requestHash,
 		    .InputHash = inputHash,
-		    .VirtualDependencies = std::move(closure.virtualDependencies)};
+		    .VirtualDependencies = std::move(dependencies.virtualPaths)};
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -94,26 +93,9 @@ ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settin
 	}
 }
 
-IncludeClosureHash ShaderCompileJobBuilder::PreprocessSource(ShaderCompileRequest& request, std::string_view backendName)
-{
-	const IncludeClosureHash before = HashShaderIncludeClosure(request);
-	// DXC's source-bearing SPIR-V debug emitter cannot validate some macro-expanded
-	// columns against materialized originals. Preserve its established virtual names;
-	// Slang needs root-relative names to embed the captured authored files.
-	const ShaderSourceLinePaths linePaths = backendName == "slang" ? ShaderSourceLinePaths::RootRelative : ShaderSourceLinePaths::Virtual;
-	std::vector<ShaderSourceFile>* capturedSources = request.bCaptureDebugArtifacts ? &request.SourceFiles : nullptr;
-	request.SourceCode = PreprocessShaderSource(request.VirtualSourcePath, request, capturedSources, linePaths);
-	IncludeClosureHash closure = HashShaderIncludeClosure(request);
-	if (before.sourceHash != closure.sourceHash || before.includeClosureHash != closure.includeClosureHash || before.virtualDependencies != closure.virtualDependencies)
-	{
-		throw Diagnostics::Error(std::format("Shader source closure changed while constructing compile job for '{}'.", request.ShaderTypeName));
-	}
-	return closure;
-}
-
 ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSettings& settings, const ShaderCookDesc& shader, ShaderTarget target) const
 {
-	ShaderCompileRequest request(GetSourceMounts());
+	ShaderCompileRequest request(ShaderSourceMountTable::WorkspaceMounts());
 	request.ShaderType = shader.shaderTypeId;
 	request.ShaderTypeName = shader.shaderTypeName;
 	request.VirtualSourcePath = request.SourceMounts.get().CanonicalizeVirtualPath(shader.sourcePath);
@@ -128,8 +110,7 @@ ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSetti
 	}
 
 	request.ParameterStruct = shader.parameterStruct;
-	request.bCaptureDebugArtifacts = settings.bEnableDebugInfo || !settings.debugArtifactDirectory.empty();
-	request.bEnableDebugInfo = request.bCaptureDebugArtifacts;
+	request.bEnableDebugInfo = settings.bEnableDebugInfo;
 	request.bEnableOptimizations = settings.bEnableOptimizations;
 	request.bTreatWarningsAsErrors = settings.bTreatWarningsAsErrors;
 	request.bStripDebugInfo = settings.bStripDebugInfo;
@@ -189,12 +170,4 @@ ShaderCompileFeatureFlags ShaderCompileJobBuilder::BuildRequiredFeatures(ShaderF
 		result |= ShaderCompileFeatureFlags::DescriptorIndexing;
 	}
 	return result;
-}
-
-const ShaderSourceMountTable& ShaderCompileJobBuilder::GetSourceMounts()
-{
-	static const ShaderSourceMountTable mounts(
-	    SparkleTools::GetSourceAssetRoot(SparkleTools::SourceAssetType::Shader, SparkleTools::SourceAssetRoot::Engine),
-	    SparkleTools::GetSourceAssetRoot(SparkleTools::SourceAssetType::Shader, SparkleTools::SourceAssetRoot::Project));
-	return mounts;
 }

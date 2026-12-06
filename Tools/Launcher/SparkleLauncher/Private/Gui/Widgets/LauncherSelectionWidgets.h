@@ -20,14 +20,13 @@ namespace SparkleLauncher
 
 	void ConnectSelectAllScopeBox(QCheckBox* selectAllBox, const QVector<QCheckBox*>& scopeBoxes, QObject* context, std::function<void(bool)> commitSelection);
 	QStringList CollectSelectedScopeValues(const QVector<QCheckBox*>& scopeBoxes);
-	void AddWorkflowScopeRow(
+	QVBoxLayout& AddWorkflowScopeSelection(QVBoxLayout& layout, const QString& accessibleName = {});
+	QCheckBox* AddWorkflowScopeRow(
 	    QVBoxLayout& layout,
 	    const QString& label,
 	    const QString& value,
 	    const QString& detail,
 	    const QString& metadata,
-	    bool bAvailable,
 	    const QStringList& selectedScopes,
-	    QVector<QCheckBox*>& scopeBoxes,
 	    const std::function<void(QWidget*)>& registerFocusable);
 }

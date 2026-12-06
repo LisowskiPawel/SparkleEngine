@@ -17,7 +17,10 @@ void ConsoleSession::SetShaderCompileHandler(std::function<ConsoleCommandResult(
 void ConsoleSession::CompileShaders(bool bGenerateSymbols)
 {
 	ConsoleCommandResult result = m_actions.CompileShaders(bGenerateSymbols);
-	AddOutput(result.Severity, std::move(result.Message));
+	if (!result.Message.empty())
+	{
+		AddOutput(result.Severity, std::move(result.Message));
+	}
 }
 
 void ConsoleSession::SubmitLine(std::string_view line)

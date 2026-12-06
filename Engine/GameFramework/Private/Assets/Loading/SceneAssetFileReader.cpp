@@ -2,7 +2,7 @@
 
 #include "Assets/Loading/SceneAssetFileReader.h"
 
-#include "Assets/Cooked/LoadedSceneManifest.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "Assets/Loaders/CookedAssetFileSet.h"
 #include "Assets/Loaders/SceneManifestLoader.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -20,7 +20,7 @@ namespace Assets
 		}
 	}
 
-	void SceneAssetFileReader::ReadMetadata(const LoadedSceneManifest& manifest, CookedAssetFileSet& files)
+	void SceneAssetFileReader::ReadMetadata(const CookedSceneManifest& manifest, CookedAssetFileSet& files)
 	{
 		for (const auto& reference : manifest.materialAssetReferences)
 		{
@@ -28,7 +28,7 @@ namespace Assets
 		}
 		for (const auto& reference : manifest.skeletonRefs)
 		{
-			files.Read(Paths::CookedSkeletonAsset(reference.skeletonAssetId));
+			files.Read(Paths::CookedSkeletonAsset(reference));
 		}
 		for (const auto& reference : manifest.animationReferences)
 		{
@@ -36,7 +36,7 @@ namespace Assets
 		}
 	}
 
-	LoadedSceneManifest SceneAssetFileReader::ReadManifest(const std::filesystem::path& sceneAsset, CookedAssetFileSet& files)
+	CookedSceneManifest SceneAssetFileReader::ReadManifest(const std::filesystem::path& sceneAsset, CookedAssetFileSet& files)
 	{
 		const auto path = Paths::CookedSceneAsset(sceneAsset);
 		files.Read(path);

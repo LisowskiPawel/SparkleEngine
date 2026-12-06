@@ -10,6 +10,7 @@ namespace MaterialTextures
 	static const uint TextureSlotEmissive = 5u;
 	static const uint TextureSlotSubsurfaceColor = 6u;
 	static const uint TextureSlotSubsurfaceStrength = 7u;
+	static const uint TextureSlotCount = 8u;
 
 	uint TextureFlag(uint textureSlot)
 	{

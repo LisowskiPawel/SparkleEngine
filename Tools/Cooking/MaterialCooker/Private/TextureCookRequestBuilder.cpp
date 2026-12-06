@@ -3,9 +3,9 @@
 
 #include "TextureCookRequestBuilder.h"
 #include "MaterialCooker.h"
-#include "SourceImportOutput.h"
+#include "TextureCookRequestList.h"
+#include "Types/ImportedMaterial.h"
 
-#include "SourceAssetPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Formatting/HexFormat.h"
@@ -22,104 +22,60 @@ struct TextureSourceLocation final
 	std::filesystem::path relativePath;
 };
 
-static TextureColorSpace ResolveColorSpace(TextureGroup textureGroup, const std::filesystem::path& sourcePath);
-static TextureMipPolicy ResolveMipPolicy(const std::filesystem::path& sourceTexturePath);
-static std::filesystem::path NormalizeSourceTexturePath(const std::filesystem::path& sourceTexturePath);
+static TextureColorSpace ResolveColorSpace(TextureGroup textureGroup, std::wstring_view extension);
 static TextureSourceLocation ResolveSourceLocation(const std::filesystem::path& sourcePath);
 
-static std::string BuildTextureSourceKey(const TextureCookRequest& request, const TextureSourceLocation& location)
+static std::string BuildTextureSourceKey(const TextureCookPolicy& policy, const TextureSourceLocation& location)
 {
-	return std::string(location.rootName) + ":" + GetTextureColorSpaceName(request.policy.colorSpace) + ":" + GetTextureMipPolicyName(request.policy.mipPolicy) + ":"
-	    + GetTextureColorProcessingPolicyName(request.policy.colorProcessingPolicy) + ":" + GetTextureGroupName(request.policy.textureGroup) + ":" + GetTextureDimensionName(request.policy.dimension)
-	    + ":" + GetTextureChannelMaskName(request.policy.channelMask) + ":" + GetTextureHdrEncodingName(request.policy.hdrEncoding) + ":" + location.relativePath.generic_string();
+	return std::string(location.rootName) + ":" + GetTextureColorSpaceName(policy.colorSpace) + ":" + GetTextureMipPolicyName(policy.mipPolicy) + ":"
+	    + GetTextureColorProcessingPolicyName(policy.colorProcessingPolicy) + ":" + GetTextureGroupName(policy.textureGroup) + ":" + GetTextureDimensionName(policy.dimension) + ":"
+	    + GetTextureChannelMaskName(policy.channelMask) + ":" + GetTextureHdrEncodingName(policy.hdrEncoding) + ":" + location.relativePath.generic_string();
 }
 
-static std::filesystem::path BuildTextureOutputPath(const TextureCookRequest& request, const TextureSourceLocation& location)
+static std::filesystem::path BuildTextureOutputPath(TextureAssetId assetId, const TextureSourceLocation& location)
 {
 	std::filesystem::path cookedRelativePath = std::filesystem::path(location.cookedDirectory) / location.relativePath;
-	cookedRelativePath.replace_extension("." + Formatting::FormatHexUInt64(request.assetId) + ".stex");
+	cookedRelativePath.replace_extension("." + Formatting::FormatHexUInt64(assetId) + ".stex");
 	return Filesystem::GetCookedTextureRootPath() / cookedRelativePath;
 }
 
-TextureCookRequest BuildTextureCookRequest(const std::filesystem::path& sourceTexturePath, TextureGroup textureGroup, TextureChannelMask channelMask)
+TextureCookRequest BuildTextureCookRequest(const ImportedTextureSource& textureSource)
 {
 	TextureCookRequest request;
-	request.sourcePath = NormalizeSourceTexturePath(sourceTexturePath);
-	request.policy.colorSpace = ResolveColorSpace(textureGroup, request.sourcePath);
-	request.policy.mipPolicy = ResolveMipPolicy(request.sourcePath);
-	request.policy.colorProcessingPolicy = request.IsSrgb() ? TextureColorProcessingPolicy::SrgbLinearize : TextureColorProcessingPolicy::Linear;
-	request.policy.textureGroup = textureGroup;
-	request.policy.channelMask = channelMask;
+	request.sourcePath = textureSource.sourcePath;
+	const auto extension = Paths::GetLowercaseExtension(textureSource.sourcePath);
+	request.policy.colorSpace = ResolveColorSpace(textureSource.textureGroup, extension);
+	request.policy.mipPolicy = extension == L".dds" ? TextureMipPolicy::PreserveExisting : TextureMipPolicy::Generate;
+	request.policy.colorProcessingPolicy = request.policy.IsSrgb() ? TextureColorProcessingPolicy::SrgbLinearize : TextureColorProcessingPolicy::Linear;
+	request.policy.textureGroup = textureSource.textureGroup;
+	request.policy.channelMask = textureSource.channelMask;
 	const TextureSourceLocation location = ResolveSourceLocation(request.sourcePath);
-	const std::string sourceKey = BuildTextureSourceKey(request, location);
+	const std::string sourceKey = BuildTextureSourceKey(request.policy, location);
 	request.assetId = Hash::Fnv1a64(sourceKey);
-	request.outputPath = BuildTextureOutputPath(request, location);
+	request.outputPath = BuildTextureOutputPath(request.assetId, location);
 	return request;
 }
 
-void MaterialCooker::AppendTextureCookRequests(const SourceImportOutput& importOutput, TextureCookRequestSet& requests)
+std::vector<TextureCookRequest> MaterialCooker::CollectTextureCookRequests(std::span<const ImportedMaterial> materials)
 {
-	for (const ImportedMaterial& material : importOutput.scene.materials)
+	std::vector<TextureCookRequest> requests;
+	for (const ImportedMaterial& material : materials)
 	{
 		for (const ImportedTextureSource& textureSource : material.textureSources)
 		{
-			if (textureSource.sourcePath.empty())
-			{
-				continue;
-			}
-
-			const TextureCookRequest request = BuildTextureCookRequest(textureSource.sourcePath, textureSource.textureGroup, textureSource.channelMask);
-			requests.Add(request);
+			requests.push_back(BuildTextureCookRequest(textureSource));
 		}
 	}
+	return requests;
 }
 
-static TextureColorSpace ResolveColorSpace(TextureGroup textureGroup, const std::filesystem::path& sourcePath)
+static TextureColorSpace ResolveColorSpace(TextureGroup textureGroup, std::wstring_view extension)
 {
-	switch (textureGroup)
-	{
-		case TextureGroup::Diffuse:
-		case TextureGroup::Emissive:
-		case TextureGroup::SubsurfaceColor:
-		{
-			const auto extension = Paths::GetLowercaseExtension(sourcePath);
-			const bool bRadiance = extension == L".hdr" || extension == L".hdri";
-			const bool bLinearHdr = extension == L".exr" || bRadiance;
-			return bLinearHdr ? TextureColorSpace::Linear : TextureColorSpace::Srgb;
-		}
-
-		case TextureGroup::Default:
-		case TextureGroup::NormalMap:
-		case TextureGroup::Roughness:
-		case TextureGroup::Metallic:
-		case TextureGroup::AmbientOcclusion:
-		case TextureGroup::SubsurfaceStrength:
-		case TextureGroup::HdrColor:
-		default:
-			return TextureColorSpace::Linear;
-	}
-}
-
-static TextureMipPolicy ResolveMipPolicy(const std::filesystem::path& sourceTexturePath)
-{
-	const auto extension = Paths::GetLowercaseExtension(sourceTexturePath);
-	if (extension == L".dds")
-	{
-		return TextureMipPolicy::PreserveExisting;
-	}
-	return TextureMipPolicy::Generate;
-}
-
-static std::filesystem::path NormalizeSourceTexturePath(const std::filesystem::path& sourceTexturePath)
-{
-	const auto resolvedPath = SparkleTools::ResolveSourceAssetPath(sourceTexturePath, SparkleTools::SourceAssetType::Texture);
-
-	if (resolvedPath)
-	{
-		return *resolvedPath;
-	}
-
-	throw Diagnostics::Error("Unable to resolve source texture path '" + sourceTexturePath.string() + "'.");
+	const bool bDiffuseOrEmissive = textureGroup == TextureGroup::Diffuse || textureGroup == TextureGroup::Emissive;
+	const bool bColorTexture = bDiffuseOrEmissive || textureGroup == TextureGroup::SubsurfaceColor;
+	const bool bRadiance = extension == L".hdr" || extension == L".hdri";
+	const bool bLinearHdr = bRadiance || extension == L".exr";
+	return bColorTexture && !bLinearHdr ? TextureColorSpace::Srgb : TextureColorSpace::Linear;
 }
 
 static TextureSourceLocation ResolveSourceLocation(const std::filesystem::path& sourcePath)

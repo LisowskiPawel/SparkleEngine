@@ -28,7 +28,7 @@ target_include_directories(MeshCooker
 
 target_compile_features(MeshCooker PUBLIC cxx_std_20)
 
-sparkle_target_precompile_headers(MeshCooker
+target_precompile_headers(MeshCooker PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 
@@ -38,7 +38,6 @@ target_link_libraries(MeshCooker
         SparkleGameFramework
     PRIVATE
         SourceImporters
-        ToolSupport
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${MESH_COOKER_PUBLIC_HEADERS})

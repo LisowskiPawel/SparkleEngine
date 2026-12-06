@@ -3,12 +3,16 @@
 #include "Core/Public/Math/MathUtils.h"
 #include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
 #include "GameFramework/Public/Assets/Cooked/CookedMeshAsset.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneCameraRecord.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneLightRecord.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneMetadataRecords.h"
 
 #include <DirectXMath.h>
 
 #include <cstdint>
 #include <limits>
 #include <type_traits>
+#include <vector>
 
 namespace Assets
 {
@@ -43,6 +47,7 @@ namespace Assets
 		std::uint32_t skeletonRefIndex = kInvalidCookedSceneSkeletonRefIndex;
 		std::uint32_t sourceNodeIndex = kInvalidCookedSceneSourceNodeIndex;
 		DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
+		std::uint32_t padding = 0;
 	};
 
 	struct SPARKLE_ENGINE_API CookedSceneInstanceGroupRecord
@@ -68,12 +73,28 @@ namespace Assets
 		std::uint32_t animationRefCount = 0;
 		std::uint32_t materialVariantCount = 0;
 		std::uint32_t materialVariantMappingCount = 0;
-		std::uint32_t featureFlags = 0;
 	};
+
+	struct CookedSceneManifest final
+	{
+		std::vector<CookedSceneMeshAssetRef> meshAssetReferences;
+		std::vector<CookedSceneMaterialAssetRef> materialAssetReferences;
+		std::vector<CookedSceneInstanceRecord> instances;
+		std::vector<CookedSceneInstanceGroupRecord> instanceGroups;
+		std::vector<CookedSceneCameraRecord> cameras;
+		std::vector<CookedSceneLightRecord> lights;
+		std::vector<CookedSceneSkeletonRef> skeletonRefs;
+		std::vector<CookedAnimationReference> animationReferences;
+		std::vector<CookedSceneMaterialVariantRecord> materialVariants;
+		std::vector<CookedSceneMaterialVariantMappingRecord> materialVariantMappings;
+	};
+
+	SPARKLE_ENGINE_API void ValidateCookedSceneManifest(const CookedSceneManifest& manifest);
 }
 
 static_assert(std::is_trivially_copyable_v<Assets::CookedSceneMeshAssetRef>, "CookedSceneMeshAssetRef must stay trivially copyable.");
 static_assert(std::is_trivially_copyable_v<Assets::CookedSceneMaterialAssetRef>, "CookedSceneMaterialAssetRef must stay trivially copyable.");
 static_assert(std::is_trivially_copyable_v<Assets::CookedSceneInstanceRecord>, "CookedSceneInstanceRecord must stay trivially copyable.");
+static_assert(sizeof(Assets::CookedSceneInstanceRecord) == 96);
 static_assert(std::is_trivially_copyable_v<Assets::CookedSceneInstanceGroupRecord>, "CookedSceneInstanceGroupRecord must stay trivially copyable.");
 static_assert(std::is_trivially_copyable_v<Assets::CookedSceneManifestHeader>, "CookedSceneManifestHeader must stay trivially copyable.");

@@ -5,7 +5,7 @@
 
 bool SupportsMaterialTextureTable(const RhiCapabilities& capabilities) noexcept
 {
-	if (capabilities.BackendApi == ERhiBackendApi::Unknown || capabilities.DescriptorModel == ERhiDescriptorModel::Unknown)
+	if (capabilities.BackendApi == ERhiBackendApi::Unknown)
 	{
 		return false;
 	}

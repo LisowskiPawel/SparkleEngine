@@ -10,7 +10,6 @@
 #include <format>
 #include <limits>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace GltfAnimationImporter
@@ -84,22 +83,8 @@ namespace GltfAnimationImporter
 		clip.channels.push_back(
 		    ImportedAnimationChannel{.targetPath = targetPath, .targetNodeIndex = targetNodeIndex, .targetJointIndex = targetJointIndex, .samplerIndex = static_cast<std::uint32_t>(samplerIndex)});
 	}
-}
 
-void GltfAnimationImporter::ImportAnimations(const cgltf_data& data, ImportedScene& importedScene)
-{
-	if (data.animations_count == 0)
-	{
-		return;
-	}
-
-	if (importedScene.skeletons.empty())
-	{
-		return;
-	}
-
-	importedScene.animations.reserve(data.animations_count);
-	for (cgltf_size animationIndex = 0; animationIndex < data.animations_count; ++animationIndex)
+	static ImportedAnimationClip ImportClip(const cgltf_data& data, cgltf_size animationIndex, const ImportedScene& importedScene)
 	{
 		const cgltf_animation& animation = data.animations[animationIndex];
 		ImportedAnimationClip clip;
@@ -119,6 +104,20 @@ void GltfAnimationImporter::ImportAnimations(const cgltf_data& data, ImportedSce
 			throw Diagnostics::Error(std::format("glTF animation {} has no complete channel set.", animationIndex));
 		}
 
-		importedScene.animations.push_back(std::move(clip));
+		return clip;
+	}
+}
+
+void GltfAnimationImporter::ImportAnimations(const cgltf_data& data, ImportedScene& importedScene)
+{
+	if (data.animations_count == 0 || importedScene.skeletons.empty())
+	{
+		return;
+	}
+
+	importedScene.animations.reserve(data.animations_count);
+	for (cgltf_size animationIndex = 0; animationIndex < data.animations_count; ++animationIndex)
+	{
+		importedScene.animations.push_back(ImportClip(data, animationIndex, importedScene));
 	}
 }

@@ -151,11 +151,7 @@ private:
 	void SetQueueType(ERhiQueueType queueType) noexcept { m_queueType = queueType; }
 
 	void CloseOpenRendering() noexcept;
-	void SetNativeCommandBuffer(
-	    VkCommandBuffer commandBuffer,
-	    PFN_vkCmdBeginDebugUtilsLabelEXT beginLabel,
-	    PFN_vkCmdEndDebugUtilsLabelEXT endLabel,
-	    PFN_vkCmdInsertDebugUtilsLabelEXT insertLabel) noexcept;
+	void SetNativeCommandBuffer(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& debugEvents) noexcept;
 	void OnResourceTrackingStarted(RhiResourceHandle resource) noexcept override;
 	void OnResourceTrackingFinished(RhiResourceHandle resource, RhiSubmissionToken submissionToken) noexcept override;
 

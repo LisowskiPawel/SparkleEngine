@@ -21,7 +21,6 @@ struct ShaderDependencyRecord final
 class ShaderDependencyManifest final
 {
 public:
-	static std::filesystem::path GetPath(const std::filesystem::path& cookedShaderRoot);
 	static ShaderDependencyManifest ReadRequired(const std::filesystem::path& path);
 	static std::optional<ShaderDependencyManifest> ReadForUpdate(const std::filesystem::path& path);
 	static void Write(const ShaderDependencyManifest& manifest, const std::filesystem::path& path);

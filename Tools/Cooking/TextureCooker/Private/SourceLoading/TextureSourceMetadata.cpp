@@ -39,7 +39,7 @@ namespace TextureSourceAdmission
 		}
 	}
 
-	void ValidateMetadata(const TexMetadata& metadata, const TextureCookRequest& request)
+	void ValidateMetadata(const TexMetadata& metadata, const TextureCookPolicy& policy)
 	{
 		const bool bDimensionsInRange = metadata.width > 0 && metadata.width <= kMaximumCookedTextureDimension;
 		const bool bHeightInRange = metadata.height > 0 && metadata.height <= kMaximumCookedTextureDimension;
@@ -52,7 +52,7 @@ namespace TextureSourceAdmission
 		{
 			throw Diagnostics::Error("A texture cube must contain exactly six square faces.");
 		}
-		if (metadata.IsCubemap() != request.IsCube())
+		if (metadata.IsCubemap() != policy.IsCube())
 		{
 			throw Diagnostics::Error("Texture request dimension does not match its source container.");
 		}
@@ -79,9 +79,9 @@ TexMetadata MakeFlatTextureMetadata(std::int64_t width, std::int64_t height, DXG
 	return metadata;
 }
 
-std::size_t MeasureTextureProcessingMemory(const TexMetadata& metadata, std::size_t fileBytes, const TextureCookRequest& request)
+std::size_t MeasureTextureProcessingMemory(const TexMetadata& metadata, std::size_t fileBytes, const TextureCookPolicy& policy)
 {
-	TextureSourceAdmission::ValidateMetadata(metadata, request);
+	TextureSourceAdmission::ValidateMetadata(metadata, policy);
 
 	std::uint64_t texels = 0;
 	std::uint64_t nativeBytes = 0;
@@ -100,7 +100,7 @@ std::size_t MeasureTextureProcessingMemory(const TexMetadata& metadata, std::siz
 	}
 
 	// Covers source-file/decode overlap, native float chains, transformations and encoded staging.
-	const bool bPreserveBlocks = CanPreserveTextureBlocks(request, metadata.format);
+	const bool bPreserveBlocks = CanPreserveTextureBlocks(policy, metadata.format);
 	const std::uint64_t filterRows = (metadata.width + metadata.height) * metadata.arraySize * 256ull;
 	const auto storage = bPreserveBlocks ? nativeBytes * 2ull : texels * 48ull + filterRows;
 	const auto descriptors = metadata.arraySize * metadata.mipLevels * 4096ull;

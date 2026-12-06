@@ -1,14 +1,14 @@
 # This build prerequisite verifies existing inputs. It cannot acquire or repair them.
 function(sparkle_configure_source_dependency_admission)
-    set(script "cmake_minimum_required(VERSION 3.30)\nset(GIT_EXECUTABLE [==[${GIT_EXECUTABLE}]==])\nset(FETCHCONTENT_BASE_DIR [==[${FETCHCONTENT_BASE_DIR}]==])\ninclude([==[${SPARKLE_REPOSITORY_ROOT}/CMake/Dependencies/DependencyCache.cmake]==])\n")
+    set(script "cmake_minimum_required(VERSION 3.30)\nset(GIT_EXECUTABLE [==[${GIT_EXECUTABLE}]==])\ninclude([==[${CMAKE_CURRENT_FUNCTION_LIST_DIR}/DependencyCache.cmake]==])\n")
     get_property(dependencies GLOBAL PROPERTY SPARKLE_ADMITTED_GIT_DEPENDENCIES)
     list(REMOVE_DUPLICATES dependencies)
     foreach(dependency IN LISTS dependencies)
         get_property(id GLOBAL PROPERTY SPARKLE_GIT_DEPENDENCY_${dependency}_ID)
         get_property(revision GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${id}_REVISION)
         get_property(required GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${id}_REQUIRED_PATHS)
-        set(root "${FETCHCONTENT_BASE_DIR}/${dependency}-src")
-        string(APPEND script "if(NOT IS_DIRECTORY [==[${root}]==])\n    message(FATAL_ERROR [==[Missing prepared ${id} source. Run explicit Sync; builds do not fetch it.]==])\nendif()\nsparkle_prepare_git_fetchcontent_source(${dependency} ${revision} ${required})\n")
+        string(APPEND script
+            "sparkle_validate_git_source(${dependency} \"\${FETCHCONTENT_BASE_DIR}/${dependency}-src\" ${revision} [==[${required}]==])\n")
     endforeach()
     get_property(files GLOBAL PROPERTY SPARKLE_ADMITTED_SOURCE_FILES)
     list(REMOVE_DUPLICATES files)

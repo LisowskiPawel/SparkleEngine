@@ -11,13 +11,6 @@
 #include <cstdint>
 #include <string>
 
-enum class ERhiDescriptorModel : std::uint8_t
-{
-	Unknown = 0,
-	DescriptorTables,
-	DescriptorSets,
-};
-
 enum class ERhiMemoryAllocatorBackend : std::uint8_t
 {
 	Unknown = 0,
@@ -30,13 +23,6 @@ enum class ERhiPresentationThrottle : std::uint8_t
 	None = 0,
 	FrameLatencyWaitableObject,
 	SwapChainImageAcquisition,
-};
-
-enum class ERhiBackendVersionSemantic : std::uint8_t
-{
-	Unknown = 0,
-	ApiVersion,
-	FeatureLevel,
 };
 
 struct RhiBindingLimits
@@ -66,37 +52,6 @@ struct RhiDescriptorIndexingCapabilities
 {
 	bool bNonUniformSampledImages = false;
 	bool bSupportsPartiallyBoundDescriptorArrays = false;
-};
-
-struct RhiBackendVersionInfo
-{
-	ERhiBackendVersionSemantic Semantic = ERhiBackendVersionSemantic::Unknown;
-	std::uint32_t Major = 0;
-	std::uint32_t Minor = 0;
-	std::uint32_t Patch = 0;
-	std::uint32_t PackedValue = 0;
-
-	constexpr bool IsKnown() const noexcept { return Semantic != ERhiBackendVersionSemantic::Unknown; }
-};
-
-struct RhiBackendDiagnosticsSupport
-{
-	bool bValidationEnabled = false;
-	bool bSupportsDebugLayer = false;
-	bool bSupportsObjectNames = false;
-	bool bSupportsGpuEvents = false;
-	bool bSupportsTimestampQueries = false;
-	bool bSupportsDebugMessages = false;
-	bool bSupportsLiveObjectReports = false;
-	bool bSupportsCrashDiagnostics = false;
-};
-
-struct RhiBackendMemorySupport
-{
-	bool bSupportsMemoryDiagnostics = false;
-	bool bSupportsBudgetQueries = false;
-	bool bSupportsDelayedDestructionTracking = false;
-	bool bSupportsResidencyPressure = false;
 };
 
 enum class ERhiExternalFeatureBridgeKind : std::uint8_t
@@ -166,34 +121,37 @@ inline constexpr std::array<PixelFormat, 24> kRhiCapabilityPixelFormats = {
     PixelFormat::BC7_UNorm_Srgb,
 };
 
+struct RhiDiagnosticsCapabilities
+{
+	bool bValidationEnabled = false;
+	bool bSupportsObjectNames = false;
+	bool bSupportsGpuEvents = false;
+	bool bSupportsTimestampQueries = false;
+	bool bSupportsDebugMessages = false;
+	bool bSupportsLiveObjectReports = false;
+	bool bSupportsCrashDiagnostics = false;
+	bool bSupportsMemoryDiagnostics = false;
+	bool bSupportsMemoryBudgetQueries = false;
+};
+
 struct RhiCapabilities
 {
 	ERhiBackendApi BackendApi = ERhiBackendApi::Unknown;
 	ShaderBinaryFormat RuntimeShaderBinaryFormat = ShaderBinaryFormat::Dxil;
-	RhiBackendVersionInfo BackendVersion;
-	ERhiDescriptorModel DescriptorModel = ERhiDescriptorModel::Unknown;
 	RhiBindingLimits BindingLimits;
 	RhiDescriptorIndexingCapabilities DescriptorIndexing;
 	RhiUploadReadbackCapabilities UploadReadback;
 	RhiPresentationCapabilities Presentation;
 	std::array<RhiFormatSupport, kRhiCapabilityPixelFormats.size()> FormatSupport = {};
-	RhiBackendDiagnosticsSupport Diagnostics;
+	RhiDiagnosticsCapabilities Diagnostics;
 	RhiRayTracingCapabilities RayTracing;
 	bool bSupportsShaderFloat64 = false;
 	bool bSupportsMeshShaders = false;
 	bool bSupportsTaskShaders = false;
 	RhiQueueCapabilities Queues;
-	ERhiMemoryAllocatorBackend MemoryAllocator = ERhiMemoryAllocatorBackend::Unknown;
-	RhiBackendMemorySupport MemorySupport;
 	RhiExternalFeatureInteropCapabilities ExternalFeatureInterop;
 
 	SPARKLE_RHI_API const RhiFormatSupport* FindFormatSupport(PixelFormat format) const noexcept;
 };
 
-SPARKLE_RHI_API const char* RhiDescriptorModelToString(ERhiDescriptorModel model) noexcept;
-
-SPARKLE_RHI_API const char* RhiMemoryAllocatorBackendToString(ERhiMemoryAllocatorBackend backend) noexcept;
-
 SPARKLE_RHI_API const char* RhiExternalFeatureBridgeKindToString(ERhiExternalFeatureBridgeKind kind) noexcept;
-
-SPARKLE_RHI_API const char* RhiBackendVersionSemanticToString(ERhiBackendVersionSemantic semantic) noexcept;

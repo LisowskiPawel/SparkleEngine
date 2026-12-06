@@ -13,48 +13,31 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <cstring>
 #include <format>
 #include <map>
 #include <span>
-#include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 #include <utility>
-#include <tuple>
 
 namespace ShaderArtifactWriter
 {
-	struct ArtifactBinding final
+	struct ArtifactTables final
 	{
-		std::string Name;
-		ShaderParameterSemanticKind SemanticKind = ShaderParameterSemanticKind::ReadTexture;
-		ShaderParameterResourceDomain ResourceDomain = ShaderParameterResourceDomain::None;
-		ShaderParameterAccess Access = ShaderParameterAccess::None;
-		ShaderStageMask VisibilityMask = ShaderStageMask::None;
-		std::uint32_t LogicalBindingIndex = 0;
-		std::uint32_t ArrayCount = 1;
-		std::uint32_t ValueSizeInBytes = 0;
+		Strings::StringTableBuilder Strings;
+		std::vector<GlobalShaderMapEntry> Entries;
+		std::vector<ShaderMapBindingRecord> Bindings;
+		ShaderReflectionTables Reflection;
+		std::map<ShaderCodeHash, ShaderBytecode> UniqueCode;
 	};
 
-	struct ArtifactEntry final
+	static ShaderMapStringRef AddString(ArtifactTables& tables, std::string_view value)
 	{
-		ShaderTypeId ShaderType = 0;
-		ShaderTarget Target = kDefaultShaderTarget;
-		ShaderStage Stage = ShaderStage::Count;
-		ShaderFeatureFlags Features = ShaderFeatureFlags::None;
-		RayTracingShaderMetadata RayTracing;
-		ShaderCodeHash CodeHash = 0;
-		ShaderParameterSignature ParameterSignature = 0;
-		std::uint64_t CompileInputHash = 0;
-		std::uint64_t BackendVersion = 0;
-		std::string ShaderName;
-		std::string EntryPoint;
-		std::string BackendName;
-		std::string CodegenTarget;
-		std::vector<ArtifactBinding> Bindings;
-		ShaderReflection Reflection;
-		std::span<const std::uint8_t> Code;
-	};
+		const auto entry = tables.Strings.Add(value);
+		return {entry.OffsetInBytes, entry.SizeInBytes};
+	}
 
 	static ShaderStageMask ToStageMask(ShaderStageVisibility visibility) noexcept
 	{
@@ -78,10 +61,10 @@ namespace ShaderArtifactWriter
 		}
 	}
 
-	static std::uint32_t FindBindingIndex(const ShaderCookProduct& product, std::string_view name)
+	static std::uint32_t FindBindingIndex(std::span<const ShaderDescriptorBindingRemap> bindingRemaps, std::string_view name)
 	{
-		const auto found = std::ranges::find_if(product.bindingRemaps, [name](const ShaderDescriptorBindingRemap& remap) { return remap.Name == name; });
-		if (found == product.bindingRemaps.end())
+		const auto found = std::ranges::find(bindingRemaps, name, &ShaderDescriptorBindingRemap::Name);
+		if (found == bindingRemaps.end())
 		{
 			throw Diagnostics::Error(std::format("Compiled shader output is missing descriptor binding '{}'.", name));
 		}
@@ -89,257 +72,176 @@ namespace ShaderArtifactWriter
 		return found->Binding;
 	}
 
-	static bool MatchesCatalog(const ShaderCookDesc& shader, const ShaderCookProduct& product, ShaderCodeHash codeHash)
+	static void AppendEntry(ArtifactTables& tables, GlobalShaderMapEntry entry, ShaderBytecode bytecode)
 	{
-		if (product.shaderTypeId != shader.shaderTypeId || !IsShaderTarget(product.target))
+		const auto [code, bInserted] = tables.UniqueCode.try_emplace(entry.CodeHash, bytecode);
+		if (!bInserted)
 		{
-			return false;
+			const bool bSameCode = code->second.Size == bytecode.Size && std::memcmp(code->second.Data, bytecode.Data, bytecode.Size) == 0;
+			if (!bSameCode)
+			{
+				throw Diagnostics::Error("Two shader code records collided on one code hash.");
+			}
 		}
-
-		const auto productMetadata = std::tie(product.features, product.rayTracing, product.compiled.stage);
-		const auto catalogMetadata = std::tie(shader.features, shader.rayTracing, shader.stage);
-		if (productMetadata != catalogMetadata || product.compiled.format != GetShaderBinaryFormat(product.target))
-		{
-			return false;
-		}
-
-		const bool bSourceMatches = product.compiled.sourcePath == shader.sourcePath && product.compiled.entryPoint == shader.entryPoint;
-		if (!bSourceMatches || product.compiled.backendName.empty())
-		{
-			return false;
-		}
-		if (product.compiled.codegenTarget != GetShaderTargetName(product.target) || product.compiled.backendVersion == 0)
-		{
-			return false;
-		}
-		if (product.compiled.compileInputHash == 0 || product.compiled.bytecodeHash != codeHash)
-		{
-			return false;
-		}
-
-		return BuildShaderParameterSignature(product.parameterLayout) == BuildShaderParameterSignature(shader.parameterLayout);
+		entry.ReflectionRecordIndex = static_cast<std::uint32_t>(tables.Entries.size());
+		tables.Entries.push_back(entry);
 	}
 
-	static ArtifactEntry BuildEntryFromProduct(const ShaderCookDesc& shader, const ShaderCookProduct& product)
+	static void AppendCompiledEntry(ArtifactTables& tables, const ShaderCookDesc& shader, const ShaderCompileJob& job, const ShaderCompileResult& result)
 	{
-		if (product.compiled.bytecode.empty())
+		const ShaderCompileRequest& request = job.Request;
+		if (request.VirtualSourcePath != shader.sourcePath)
 		{
-			throw Diagnostics::Error("A compiled shader product cannot publish empty bytecode.");
+			throw Diagnostics::Error(std::format("Compiled shader product for '{}' does not match its catalog source.", shader.shaderTypeName));
 		}
-
-		const ShaderCodeHash codeHash = Hash::Fnv1a64(product.compiled.bytecode.data(), product.compiled.bytecode.size());
-		const bool bMatchesCatalog = MatchesCatalog(shader, product, codeHash);
-		if (!bMatchesCatalog)
+		GlobalShaderMapEntry entry{};
+		entry.ShaderType = shader.shaderTypeId;
+		entry.Target = request.Target;
+		entry.Stage = shader.stage;
+		entry.BinaryFormat = GetShaderBinaryFormat(request.Target);
+		entry.Features = shader.features;
+		entry.RayPayloadSizeInBytes = shader.rayTracing.PayloadSizeInBytes;
+		entry.RayAttributeSizeInBytes = shader.rayTracing.AttributeSizeInBytes;
+		entry.MinimumRayRecursionDepth = shader.rayTracing.MinimumRecursionDepth;
+		entry.LocalRecordSizeInBytes = shader.rayTracing.LocalRecordSizeInBytes;
+		entry.LocalRecordSignature = shader.rayTracing.LocalRecordSignature;
+		entry.CodeHash = Hash::Fnv1a64(result.Bytecode.data(), result.Bytecode.size());
+		entry.ParameterSignature = BuildShaderParameterSignature(shader.parameterLayout);
+		entry.CompileInputHash = job.InputHash;
+		entry.BackendVersion = job.BackendVersion;
+		entry.ShaderName = AddString(tables, shader.shaderTypeName);
+		entry.EntryPoint = AddString(tables, request.EntryPoint);
+		entry.BackendName = AddString(tables, job.BackendName);
+		entry.CodegenTarget = AddString(tables, GetShaderTargetName(request.Target));
+		const auto parameters = shader.parameterLayout.GetParameters();
+		entry.BindingRecordOffset = static_cast<std::uint32_t>(tables.Bindings.size());
+		entry.BindingRecordCount = static_cast<std::uint32_t>(parameters.size());
+		for (const PassParameterDesc& parameter : parameters)
 		{
-			throw Diagnostics::Error(std::format("Compiled shader product for '{}' does not match its catalog contract.", shader.shaderTypeName));
-		}
-
-		ArtifactEntry entry;
-		entry.ShaderType = product.shaderTypeId;
-		entry.Target = product.target;
-		entry.Stage = product.compiled.stage;
-		entry.Features = product.features;
-		entry.RayTracing = product.rayTracing;
-		entry.CodeHash = codeHash;
-		entry.ParameterSignature = BuildShaderParameterSignature(product.parameterLayout);
-		entry.CompileInputHash = product.compiled.compileInputHash;
-		entry.BackendVersion = product.compiled.backendVersion;
-		entry.ShaderName = shader.shaderTypeName;
-		entry.EntryPoint = product.compiled.entryPoint;
-		entry.BackendName = product.compiled.backendName;
-		entry.CodegenTarget = product.compiled.codegenTarget;
-		entry.Reflection = product.compiled.reflection;
-		entry.Code = product.compiled.bytecode;
-		for (const PassParameterDesc& parameter : product.parameterLayout.GetParameters())
-		{
-			entry.Bindings.push_back(
-			    ArtifactBinding{
-			        .Name = parameter.Name,
+			tables.Bindings.push_back(
+			    ShaderMapBindingRecord{
+			        .Name = AddString(tables, parameter.Name),
 			        .SemanticKind = parameter.Kind,
 			        .ResourceDomain = parameter.ResourceDomain,
 			        .Access = parameter.Access,
 			        .VisibilityMask = ToStageMask(parameter.Visibility),
-			        .LogicalBindingIndex = FindBindingIndex(product, parameter.Name),
+			        .LogicalBindingIndex = FindBindingIndex(request.DescriptorBindingRemaps, parameter.Name),
 			        .ArrayCount = parameter.ArrayCount,
 			        .ValueSizeInBytes = parameter.ValueSizeInBytes});
 		}
-		return entry;
+		AppendEntry(tables, entry, {result.Bytecode.data(), result.Bytecode.size()});
 	}
 
-	static ArtifactEntry ReadExistingEntry(const GlobalShaderMap& map, const CookedShaderLibrary& library, const GlobalShaderMapEntry& source)
+	static void AppendAcceptedEntry(ArtifactTables& tables, const GlobalShaderMap& map, const CookedShaderLibrary& library, GlobalShaderMapEntry entry)
 	{
-		ArtifactEntry entry;
-		entry.ShaderType = source.ShaderType;
-		entry.Target = source.Target;
-		entry.Stage = source.Stage;
-		entry.Features = source.Features;
-
-		entry.RayTracing = RayTracingShaderMetadata{
-		    .PayloadSizeInBytes = source.RayPayloadSizeInBytes,
-		    .AttributeSizeInBytes = source.RayAttributeSizeInBytes,
-		    .MinimumRecursionDepth = source.MinimumRayRecursionDepth,
-		    .LocalRecordSizeInBytes = source.LocalRecordSizeInBytes,
-		    .LocalRecordSignature = source.LocalRecordSignature};
-
-		entry.CodeHash = source.CodeHash;
-		entry.ParameterSignature = source.ParameterSignature;
-		entry.CompileInputHash = source.CompileInputHash;
-		entry.BackendVersion = source.BackendVersion;
-		entry.ShaderName = map.ResolveString(source.ShaderName);
-		entry.EntryPoint = map.ResolveString(source.EntryPoint);
-		entry.BackendName = map.ResolveString(source.BackendName);
-		entry.CodegenTarget = map.ResolveString(source.CodegenTarget);
-		for (const ShaderMapBindingRecord& binding : map.GetBindings(source))
+		const auto bindings = map.GetBindings(entry);
+		entry.ShaderName = AddString(tables, map.ResolveString(entry.ShaderName));
+		entry.EntryPoint = AddString(tables, map.ResolveString(entry.EntryPoint));
+		entry.BackendName = AddString(tables, map.ResolveString(entry.BackendName));
+		entry.CodegenTarget = AddString(tables, map.ResolveString(entry.CodegenTarget));
+		entry.BindingRecordOffset = static_cast<std::uint32_t>(tables.Bindings.size());
+		for (ShaderMapBindingRecord binding : bindings)
 		{
-			entry.Bindings.push_back(
-			    ArtifactBinding{
-			        .Name = std::string(map.ResolveString(binding.Name)),
-			        .SemanticKind = binding.SemanticKind,
-			        .ResourceDomain = binding.ResourceDomain,
-			        .Access = binding.Access,
-			        .VisibilityMask = binding.VisibilityMask,
-			        .LogicalBindingIndex = binding.LogicalBindingIndex,
-			        .ArrayCount = binding.ArrayCount,
-			        .ValueSizeInBytes = binding.ValueSizeInBytes});
+			binding.Name = AddString(tables, map.ResolveString(binding.Name));
+			tables.Bindings.push_back(binding);
 		}
-		entry.Reflection = DecodeShaderReflection(map, source);
-		const CookedShaderCodeRecord* const code = library.Find(source.CodeHash);
-		if (code == nullptr)
-		{
-			throw Diagnostics::Error("Existing global shader map references missing library code.");
-		}
-
-		const ShaderBytecode bytecode = library.GetBytecode(*code);
-		entry.Code = {static_cast<const std::uint8_t*>(bytecode.Data), bytecode.Size};
-		return entry;
+		// GlobalShaderMap::Open admits every code reference against this library.
+		const ShaderBytecode code = library.GetBytecode(*library.Find(entry.CodeHash));
+		AppendEntry(tables, entry, code);
 	}
 
-	struct ArtifactTables final
+	struct EntrySource final
 	{
-		Strings::StringTableBuilder Strings;
-		std::vector<GlobalShaderMapEntry> Entries;
-		std::vector<ShaderMapBindingRecord> Bindings;
-		std::vector<const ShaderReflection*> Reflections;
-		// The cook plan and previous library outlive encoding; entries retain their reflections.
-		std::map<ShaderCodeHash, std::span<const std::uint8_t>> UniqueCode;
+		const GlobalShaderMapEntry* Accepted = nullptr;
+		std::size_t JobIndex = 0;
 	};
 
-	static ShaderMapStringRef ToStringRef(const Strings::StringTableEntry& entry) noexcept
+	static ArtifactTables BuildTables(const ShaderCookPipelinePlan& plan, std::span<const ShaderCompileResult> results, const GlobalShaderMap& map, const CookedShaderLibrary& library)
 	{
-		return ShaderMapStringRef{entry.OffsetInBytes, entry.SizeInBytes};
-	}
-
-	static void AppendEntry(const ArtifactEntry& source, ArtifactTables& tables, ShaderCookOutput& result)
-	{
-		const std::span<const std::uint8_t> bytecode(source.Code);
-		const auto [code, bInserted] = tables.UniqueCode.try_emplace(source.CodeHash, bytecode);
-		if (!bInserted && !std::ranges::equal(code->second, bytecode))
+		std::map<std::pair<ShaderTypeId, ShaderTarget>, EntrySource> entries;
+		for (std::size_t index = 0; index < plan.jobs.size(); ++index)
 		{
-			throw Diagnostics::Error("Two shader code records collided on one code hash.");
+			const ShaderCompileRequest& request = plan.jobs[index].Request;
+			const auto key = std::pair{request.ShaderType, request.Target};
+			if (!entries.try_emplace(key, EntrySource{.JobIndex = index}).second)
+			{
+				throw Diagnostics::Error("Global shader map production contains a duplicate logical key.");
+			}
 		}
-		GlobalShaderMapEntry entry{};
-		entry.ShaderType = source.ShaderType;
-		entry.Target = source.Target;
-		entry.Stage = source.Stage;
-		entry.BinaryFormat = GetShaderBinaryFormat(source.Target);
-		entry.Features = source.Features;
-		entry.RayPayloadSizeInBytes = source.RayTracing.PayloadSizeInBytes;
-		entry.RayAttributeSizeInBytes = source.RayTracing.AttributeSizeInBytes;
-		entry.MinimumRayRecursionDepth = source.RayTracing.MinimumRecursionDepth;
-		entry.LocalRecordSizeInBytes = source.RayTracing.LocalRecordSizeInBytes;
-		entry.LocalRecordSignature = source.RayTracing.LocalRecordSignature;
-		entry.CodeHash = source.CodeHash;
-		entry.ParameterSignature = source.ParameterSignature;
-		entry.CompileInputHash = source.CompileInputHash;
-		entry.BackendVersion = source.BackendVersion;
-		entry.ShaderName = ToStringRef(tables.Strings.Add(source.ShaderName));
-		entry.EntryPoint = ToStringRef(tables.Strings.Add(source.EntryPoint));
-		entry.BackendName = ToStringRef(tables.Strings.Add(source.BackendName));
-		entry.CodegenTarget = ToStringRef(tables.Strings.Add(source.CodegenTarget));
-		entry.BindingRecordOffset = static_cast<std::uint32_t>(tables.Bindings.size());
-		entry.BindingRecordCount = static_cast<std::uint32_t>(source.Bindings.size());
-		entry.ReflectionRecordIndex = static_cast<std::uint32_t>(tables.Reflections.size());
-		for (const ArtifactBinding& sourceBinding : source.Bindings)
+		for (const GlobalShaderMapEntry& entry : map.GetEntries())
 		{
-			tables.Bindings.push_back(
-			    ShaderMapBindingRecord{
-			        .Name = ToStringRef(tables.Strings.Add(sourceBinding.Name)),
-			        .SemanticKind = sourceBinding.SemanticKind,
-			        .ResourceDomain = sourceBinding.ResourceDomain,
-			        .Access = sourceBinding.Access,
-			        .VisibilityMask = sourceBinding.VisibilityMask,
-			        .LogicalBindingIndex = sourceBinding.LogicalBindingIndex,
-			        .ArrayCount = sourceBinding.ArrayCount,
-			        .ValueSizeInBytes = sourceBinding.ValueSizeInBytes});
-		}
-		tables.Entries.push_back(entry);
-		tables.Reflections.push_back(&source.Reflection);
-
-		result.entries.push_back(
-		    ShaderCookedEntry{.shaderType = source.ShaderType, .shaderName = source.ShaderName, .target = source.Target, .codeHash = source.CodeHash, .codeSizeInBytes = source.Code.size()});
-	}
-
-	static ArtifactTables BuildTables(std::vector<ArtifactEntry>& entries, ShaderCookOutput& result)
-	{
-		std::ranges::sort(
-		    entries,
-		    [](const ArtifactEntry& left, const ArtifactEntry& right) { return left.ShaderType < right.ShaderType || (left.ShaderType == right.ShaderType && left.Target < right.Target); });
-
-		const auto duplicate = std::adjacent_find(
-		    entries.begin(),
-		    entries.end(),
-		    [](const ArtifactEntry& left, const ArtifactEntry& right) { return left.ShaderType == right.ShaderType && left.Target == right.Target; });
-
-		if (duplicate != entries.end())
-		{
-			throw Diagnostics::Error("Global shader map production contains a duplicate logical key.");
+			if (std::ranges::binary_search(plan.registeredShaderTypes, entry.ShaderType))
+			{
+				entries.try_emplace(std::pair{entry.ShaderType, entry.Target}, EntrySource{.Accepted = &entry});
+			}
 		}
 
 		ArtifactTables tables;
-		for (const ArtifactEntry& source : entries)
+		for (const auto& [key, source] : entries)
 		{
-			AppendEntry(source, tables, result);
+			if (source.Accepted)
+			{
+				AppendAcceptedEntry(tables, map, library, *source.Accepted);
+			}
+			else
+			{
+				const ShaderCompileJob& job = plan.jobs[source.JobIndex];
+				AppendCompiledEntry(tables, plan.shaders.at(job.ShaderIndex), job, results[source.JobIndex]);
+			}
 		}
-
+		// Keep entry and binding strings ahead of reflection strings in the map.
+		for (const auto& [key, source] : entries)
+		{
+			if (source.Accepted)
+			{
+				AppendShaderReflection(map, *source.Accepted, tables.Strings, tables.Reflection);
+			}
+			else
+			{
+				AppendShaderReflection(results[source.JobIndex].Reflection, tables.Strings, tables.Reflection);
+			}
+		}
 		return tables;
 	}
 
-	static std::vector<CookedShaderCodeRecord> BuildCodeRecords(const std::map<ShaderCodeHash, std::span<const std::uint8_t>>& uniqueCode, std::vector<std::uint8_t>& codeBlob)
+	static std::vector<CookedShaderCodeRecord> BuildCodeRecords(const std::map<ShaderCodeHash, ShaderBytecode>& uniqueCode, std::vector<std::uint8_t>& codeBlob)
 	{
 		std::vector<CookedShaderCodeRecord> codeRecords;
-		for (const auto& [hash, bytes] : uniqueCode)
+		for (const auto& [hash, code] : uniqueCode)
 		{
 			const std::uint32_t offset = static_cast<std::uint32_t>(codeBlob.size());
-			codeBlob.insert(codeBlob.end(), bytes.begin(), bytes.end());
-			codeRecords.push_back(CookedShaderCodeRecord{.CodeHash = hash, .Code = ShaderCodeBlobRef{offset, static_cast<std::uint32_t>(bytes.size())}});
+			const auto* bytes = static_cast<const std::uint8_t*>(code.Data);
+			codeBlob.insert(codeBlob.end(), bytes, bytes + code.Size);
+			codeRecords.push_back(CookedShaderCodeRecord{.CodeHash = hash, .Code = ShaderCodeBlobRef{offset, static_cast<std::uint32_t>(code.Size)}});
 		}
 		return codeRecords;
 	}
 
-	static std::uint64_t ComputePublicationHash(
+	static void WriteArtifacts(
+	    const std::filesystem::path& mapPath,
+	    const std::filesystem::path& libraryPath,
 	    const ArtifactTables& tables,
-	    const ShaderReflectionTables& reflectionOutput,
 	    const std::vector<CookedShaderCodeRecord>& codeRecords,
 	    const std::vector<std::uint8_t>& codeBlob)
 	{
-		std::uint64_t publicationHash = Hash::kFnv64OffsetBasis;
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, tables.Entries);
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, tables.Bindings);
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, reflectionOutput.reflectionRecords);
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, reflectionOutput.resourceBindings);
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, reflectionOutput.constantBuffers);
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, reflectionOutput.constantBufferMembers);
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, reflectionOutput.inputElements);
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, reflectionOutput.pushConstantRanges);
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, reflectionOutput.specializationConstants);
-		publicationHash = Hash::ContinueFnv1a64(publicationHash, tables.Strings.GetBytes().data(), tables.Strings.GetBytes().size());
-		publicationHash = Hash::ContinueFnv1a64Vector(publicationHash, codeRecords);
-		publicationHash = Hash::ContinueFnv1a64(publicationHash, codeBlob.data(), codeBlob.size());
-		return Hash::FinalizeFnv1a64(publicationHash);
-	}
+		const auto& reflection = tables.Reflection;
+		const auto mapArrays = std::tie(
+		    tables.Entries,
+		    tables.Bindings,
+		    reflection.reflectionRecords,
+		    reflection.resourceBindings,
+		    reflection.constantBuffers,
+		    reflection.constantBufferMembers,
+		    reflection.inputElements,
+		    reflection.pushConstantRanges,
+		    reflection.specializationConstants,
+		    tables.Strings.GetBytes());
+		std::uint64_t hash = Hash::kFnv64OffsetBasis;
+		std::apply([&](const auto&... arrays) { ((hash = Hash::ContinueFnv1a64Vector(hash, arrays)), ...); }, mapArrays);
+		hash = Hash::ContinueFnv1a64Vector(hash, codeRecords);
+		hash = Hash::ContinueFnv1a64Vector(hash, codeBlob);
+		const auto publicationHash = Hash::FinalizeFnv1a64(hash);
 
-	static void WriteMap(const std::filesystem::path& path, std::uint64_t publicationHash, const ArtifactTables& tables, const ShaderReflectionTables& reflection)
-	{
 		GlobalShaderMapHeader mapHeader{};
 		mapHeader.EntryCount = static_cast<std::uint32_t>(tables.Entries.size());
 		mapHeader.PublicationHash = publicationHash;
@@ -352,79 +254,18 @@ namespace ShaderArtifactWriter
 		mapHeader.PushConstantRangeRecordCount = static_cast<std::uint32_t>(reflection.pushConstantRanges.size());
 		mapHeader.SpecializationConstantRecordCount = static_cast<std::uint32_t>(reflection.specializationConstants.size());
 		mapHeader.StringTableSizeInBytes = tables.Strings.SizeInBytes();
-		Files::WriteBinaryFile(
-		    path,
-		    mapHeader,
-		    tables.Entries,
-		    tables.Bindings,
-		    reflection.reflectionRecords,
-		    reflection.resourceBindings,
-		    reflection.constantBuffers,
-		    reflection.constantBufferMembers,
-		    reflection.inputElements,
-		    reflection.pushConstantRanges,
-		    reflection.specializationConstants,
-		    tables.Strings.GetBytes());
-	}
+		std::apply([&](const auto&... arrays) { Files::WriteBinaryFile(mapPath, mapHeader, arrays...); }, mapArrays);
 
-	static void WriteLibrary(const std::filesystem::path& path, std::uint64_t publicationHash, const std::vector<CookedShaderCodeRecord>& records, const std::vector<std::uint8_t>& code)
-	{
 		CookedShaderLibraryHeader libraryHeader{};
-		libraryHeader.RecordCount = static_cast<std::uint32_t>(records.size());
+		libraryHeader.RecordCount = static_cast<std::uint32_t>(codeRecords.size());
 		libraryHeader.PublicationHash = publicationHash;
-		libraryHeader.CodeBlobSizeInBytes = static_cast<std::uint32_t>(code.size());
-
-		Files::WriteBinaryFile(path, libraryHeader, records, code);
+		libraryHeader.CodeBlobSizeInBytes = static_cast<std::uint32_t>(codeBlob.size());
+		Files::WriteBinaryFile(libraryPath, libraryHeader, codeRecords, codeBlob);
 	}
 
-	static ShaderCookOutput WriteArtifacts(std::vector<ArtifactEntry> entries, const std::filesystem::path& mapPath, const std::filesystem::path& libraryPath)
-	{
-		ShaderCookOutput result{.mapPath = mapPath, .libraryPath = libraryPath};
-		ArtifactTables tables = BuildTables(entries, result);
-		ShaderReflectionTables reflectionOutput;
-		BuildShaderReflectionTables(tables.Reflections, tables.Strings, reflectionOutput);
-
-		std::vector<std::uint8_t> codeBlob;
-		const std::vector<CookedShaderCodeRecord> codeRecords = BuildCodeRecords(tables.UniqueCode, codeBlob);
-		result.uniqueCodeCount = codeRecords.size();
-		const std::uint64_t publicationHash = ComputePublicationHash(tables, reflectionOutput, codeRecords, codeBlob);
-		WriteMap(mapPath, publicationHash, tables, reflectionOutput);
-		WriteLibrary(libraryPath, publicationHash, codeRecords, codeBlob);
-		return result;
-	}
-
-	static std::vector<ArtifactEntry> BuildEntries(const ShaderCookPipelinePlan& plan, const GlobalShaderMap& existingMap, const CookedShaderLibrary& existingLibrary)
-	{
-		std::map<std::pair<ShaderTypeId, ShaderTarget>, ArtifactEntry> entries;
-		for (const GlobalShaderMapEntry& entry : existingMap.GetEntries())
-		{
-			if (!std::ranges::binary_search(plan.registeredShaderTypes, entry.ShaderType))
-			{
-				continue;
-			}
-
-			entries.emplace(std::pair{entry.ShaderType, entry.Target}, ReadExistingEntry(existingMap, existingLibrary, entry));
-		}
-		for (std::size_t shaderIndex = 0; shaderIndex < plan.shaders.size(); ++shaderIndex)
-		{
-			for (const ShaderCookProduct& product : plan.shaderOutputs[shaderIndex])
-			{
-				ArtifactEntry entry = BuildEntryFromProduct(plan.shaders[shaderIndex], product);
-				entries.insert_or_assign(std::pair{entry.ShaderType, entry.Target}, std::move(entry));
-			}
-		}
-
-		std::vector<ArtifactEntry> orderedEntries;
-		for (auto& [key, entry] : entries)
-		{
-			(void) key;
-			orderedEntries.push_back(std::move(entry));
-		}
-		return orderedEntries;
-	}
-
-	ShaderCookOutput Write(
+	void Write(
 	    const ShaderCookPipelinePlan& plan,
+	    std::span<const ShaderCompileResult> compileResults,
 	    bool bReplaceCompleteCatalog,
 	    const std::filesystem::path& mapPath,
 	    const std::filesystem::path& libraryPath,
@@ -440,7 +281,9 @@ namespace ShaderArtifactWriter
 			existingMap = GlobalShaderMap::Open(mapPath, existingLibrary);
 		}
 
-		std::vector<ArtifactEntry> entries = BuildEntries(plan, existingMap, existingLibrary);
-		return WriteArtifacts(std::move(entries), stagedMapPath, stagedLibraryPath);
+		const ArtifactTables tables = BuildTables(plan, compileResults, existingMap, existingLibrary);
+		std::vector<std::uint8_t> codeBlob;
+		const auto codeRecords = BuildCodeRecords(tables.UniqueCode, codeBlob);
+		WriteArtifacts(stagedMapPath, stagedLibraryPath, tables, codeRecords, codeBlob);
 	}
 }

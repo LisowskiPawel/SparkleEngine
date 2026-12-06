@@ -1,6 +1,5 @@
 #include "Cooking/DefaultTextureCookRequestBuilder.h"
 
-#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Assets/DefaultTexture.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
@@ -10,7 +9,6 @@
 #include <array>
 #include <string>
 #include <string_view>
-#include <system_error>
 
 struct DefaultTextureCookDesc final
 {
@@ -34,12 +32,6 @@ static constexpr std::array DefaultTextures = {
 static TextureCookRequest BuildRequest(const DefaultTextureCookDesc& description)
 {
 	const std::filesystem::path sourcePath = (Filesystem::GetEnginePath() / std::filesystem::path(description.SourceRelativePath)).lexically_normal();
-	std::error_code errorCode;
-	if (!std::filesystem::exists(sourcePath, errorCode))
-	{
-		throw Diagnostics::Error("Default source texture was not found: " + sourcePath.string() + ".");
-	}
-
 	const DefaultTextureDesc& product = DefaultTextureDescs[static_cast<std::size_t>(description.Product)];
 	TextureCookRequest request;
 	request.assetId = Hash::Fnv1a64(std::string("engine-default-texture:") + std::string(product.path));

@@ -20,7 +20,7 @@ std::uint32_t AssimpNodeTransformConverter::FindNodeIndex(const aiScene& scene, 
 	return FindNodeIndex(*scene.mRootNode, target, nextIndex, index) ? index : (std::numeric_limits<std::uint32_t>::max)();
 }
 
-aiMatrix4x4 AssimpNodeTransformConverter::ComputeNodeWorldTransform(const aiNode& node)
+static aiMatrix4x4 ComputeNodeWorldTransform(const aiNode& node)
 {
 	std::vector<const aiNode*> hierarchy;
 	for (const aiNode* current = &node; current != nullptr; current = current->mParent)
@@ -36,7 +36,7 @@ aiMatrix4x4 AssimpNodeTransformConverter::ComputeNodeWorldTransform(const aiNode
 	return worldTransform;
 }
 
-DirectX::XMMATRIX AssimpNodeTransformConverter::ConvertAssimpMatrixToEngine(const aiMatrix4x4& matrix) noexcept
+static DirectX::XMMATRIX ConvertAssimpMatrixToEngine(const aiMatrix4x4& matrix) noexcept
 {
 	return DirectX::
 	    XMMATRIX(matrix.a1, matrix.b1, matrix.c1, matrix.d1, matrix.a2, matrix.b2, matrix.c2, matrix.d2, matrix.a3, matrix.b3, matrix.c3, matrix.d3, matrix.a4, matrix.b4, matrix.c4, matrix.d4);
@@ -49,8 +49,14 @@ DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::ConvertAssimpTransformToEngine
 	return transform;
 }
 
-DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedTranslation(const aiNode& node, const aiVector3D& position)
+static aiVector3D ReflectAttachmentVector(const aiVector3D& source) noexcept
 {
+	return {source.x, source.y, -source.z};
+}
+
+DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedTranslation(const aiNode& node, const aiVector3D& sourcePosition, float sourceMetersPerUnit)
+{
+	const aiVector3D position = ReflectAttachmentVector(sourcePosition) * sourceMetersPerUnit;
 	const DirectX::XMMATRIX nodeWorld = ConvertAssimpMatrixToEngine(ComputeNodeWorldTransform(node));
 	const DirectX::XMMATRIX worldTransform = DirectX::XMMatrixTranslation(position.x, position.y, position.z) * nodeWorld;
 
@@ -59,8 +65,16 @@ DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedTranslation(c
 	return result;
 }
 
-DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedOrientation(const aiNode& node, const aiVector3D& position, const aiVector3D& direction, const aiVector3D& up)
+DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedOrientation(
+    const aiNode& node,
+    const aiVector3D& sourcePosition,
+    const aiVector3D& sourceDirection,
+    const aiVector3D& sourceUp,
+    float sourceMetersPerUnit)
 {
+	const aiVector3D position = ReflectAttachmentVector(sourcePosition) * sourceMetersPerUnit;
+	const aiVector3D direction = ReflectAttachmentVector(sourceDirection);
+	const aiVector3D up = ReflectAttachmentVector(sourceUp);
 	const DirectX::XMVECTOR localPosition = DirectX::XMVectorSet(position.x, position.y, position.z, 1.0f);
 	const DirectX::XMVECTOR localDirection = DirectX::XMVectorSet(direction.x, direction.y, direction.z, 0.0f);
 	const DirectX::XMVECTOR localUp = DirectX::XMVectorSet(up.x, up.y, up.z, 0.0f);

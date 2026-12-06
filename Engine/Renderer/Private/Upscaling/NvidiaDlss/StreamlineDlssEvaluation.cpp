@@ -1,13 +1,12 @@
 #include "../../PCH.h"
 #include "Upscaling/NvidiaDlss/StreamlineDlssEvaluation.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include "Streamline/StreamlineDlssOptions.h"
-  #include "Streamline/StreamlineFrameEvaluation.h"
-  #include "Streamline/StreamlineResourceInterop.h"
-  #include "Upscaling/NvidiaDlss/StreamlineDlssResourceTags.h"
+#include "Streamline/StreamlineDlssOptions.h"
+#include "Streamline/StreamlineFrameEvaluation.h"
+#include "Streamline/StreamlineResourceInterop.h"
+#include "Upscaling/NvidiaDlss/StreamlineDlssResourceTags.h"
 
-  #include <sl_dlss.h>
+#include <sl_dlss.h>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineDlssEvaluationLogger, "Renderer.Streamline.DLSS");
 
@@ -22,18 +21,21 @@ RenderViewportExtent QueryStreamlineDlssOptimalRenderExtent(RenderViewportExtent
 	return RenderViewportExtent{settings.optimalRenderWidth, settings.optimalRenderHeight};
 }
 
-bool EvaluateStreamlineDlssFrame(const ImageProviderFrameInput& frameInput, EUpscalerQualityMode qualityMode, sl::ViewportHandle viewport, const UpscalerEvaluationDesc& evaluation)
+static bool HasValidDlssInputs(const UpscalerEvaluationDesc& evaluation) noexcept
 {
-	const bool bInvalidDlssInputs = !evaluation.NativeCommandList
-	    || !AreStreamlineTextureViewsValid(
+	return evaluation.NativeCommandList
+	    && AreStreamlineTextureViewsValid(
 	        evaluation.BackendApi,
 	        evaluation.NativeScalingInputColorView,
 	        evaluation.NativeDepthView,
 	        evaluation.NativeMotionVectorsView,
 	        evaluation.NativeExposureView,
 	        evaluation.NativeScalingOutputColorView);
+}
 
-	if (bInvalidDlssInputs)
+bool EvaluateStreamlineDlssFrame(const ImageProviderFrameInput& frameInput, EUpscalerQualityMode qualityMode, sl::ViewportHandle viewport, const UpscalerEvaluationDesc& evaluation)
+{
+	if (!HasValidDlssInputs(evaluation))
 	{
 		return false;
 	}
@@ -44,8 +46,8 @@ bool EvaluateStreamlineDlssFrame(const ImageProviderFrameInput& frameInput, EUps
 		return false;
 	}
 
-	sl::DLSSOptions options = BuildStreamlineDlssOptions(qualityMode, evaluation.OutputExtent);
-	if (slDLSSSetOptions(viewport, options) != sl::Result::eOk || !frameEvaluation.SetViewConstants(frameInput))
+	const bool bConfigured = ConfigureStreamlineDlss(viewport, qualityMode, evaluation.OutputExtent);
+	if (!bConfigured || !frameEvaluation.SetViewConstants(frameInput))
 	{
 		return false;
 	}
@@ -57,4 +59,3 @@ bool EvaluateStreamlineDlssFrame(const ImageProviderFrameInput& frameInput, EUps
 
 	return frameEvaluation.Evaluate(sl::kFeatureDLSS);
 }
-#endif

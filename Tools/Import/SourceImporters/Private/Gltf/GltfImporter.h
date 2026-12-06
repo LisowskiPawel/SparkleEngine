@@ -1,7 +1,7 @@
 #pragma once
 
-#include "SourceImportOutput.h"
+#include "Types/ImportedScene.h"
 
 #include <filesystem>
 
-SourceImportOutput ImportGltfScene(const std::filesystem::path& filePath);
+ImportedScene ImportGltfScene(const std::filesystem::path& filePath);

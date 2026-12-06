@@ -12,5 +12,5 @@ struct ToolWorkProgress final
 	std::string phase;
 };
 
-std::string FormatToolWorkProgress(std::string_view phase, std::size_t completed = 0, std::size_t total = 0);
+std::string FormatToolWorkProgress(std::string_view phase, std::size_t completed, std::size_t total);
 std::optional<ToolWorkProgress> ParseToolWorkProgress(std::string_view line);

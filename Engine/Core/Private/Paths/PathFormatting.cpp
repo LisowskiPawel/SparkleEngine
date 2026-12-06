@@ -1,6 +1,6 @@
 #include "PCH.h"
 
-#include "Core/Public/Paths/PathFormatting.h"
+#include "Paths/PathFormatting.h"
 
 #include <chrono>
 #include <ctime>
@@ -21,17 +21,6 @@ namespace PathFormatting
 		return stream.str();
 	}
 
-	std::filesystem::path TimestampedFileName(std::string_view stem, std::string_view extension)
-	{
-		std::string fileStem(stem.empty() ? "Sparkle" : stem);
-		std::string fileExtension(extension.empty() ? ".log" : extension);
-		if (!fileExtension.starts_with('.'))
-		{
-			fileExtension.insert(fileExtension.begin(), '.');
-		}
-		return fileStem + "_" + TimestampForFileName() + fileExtension;
-	}
-
 	bool IsAsciiAlphaNumeric(char character) noexcept
 	{
 		const bool bIsLower = character >= 'a' && character <= 'z';
@@ -40,7 +29,7 @@ namespace PathFormatting
 		return bIsLower || bIsUpper || bIsDigit;
 	}
 
-	std::string SanitizePathSegment(std::string_view segment, std::string_view fallback)
+	std::string SanitizeLogFileStem(std::string_view segment)
 	{
 		std::string sanitized;
 		sanitized.reserve(segment.size());
@@ -56,7 +45,7 @@ namespace PathFormatting
 			}
 		}
 
-		return sanitized.empty() ? std::string(fallback) : sanitized;
+		return sanitized.empty() ? "Unknown" : sanitized;
 	}
 
 }

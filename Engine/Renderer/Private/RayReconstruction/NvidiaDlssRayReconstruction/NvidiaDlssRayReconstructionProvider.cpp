@@ -3,32 +3,22 @@
 
 #include "RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionEvaluation.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include "Streamline/StreamlineRuntimeSupport.h"
+#include "Streamline/StreamlineFeatureSupport.h"
 
-  #include <sl.h>
-  #include <sl_dlss.h>
-  #include <sl_dlss_d.h>
-#endif
+#include <sl.h>
+#include <sl_dlss.h>
+#include <sl_dlss_d.h>
 
 class NvidiaDlssRayReconstructionProviderConstants final
 {
 public:
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	static constexpr std::uint32_t kRayReconstructionViewportId = 2u;
-#endif
 };
 
 bool NvidiaDlssRayReconstructionProvider::Initialize(const RhiCapabilities& capabilities, RhiNativeDeviceQueueInterop nativeInterop)
 {
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	m_bInitialized = IsStreamlineFeatureSupported(sl::kFeatureDLSS_RR, capabilities, nativeInterop);
 	return m_bInitialized;
-#else
-	(void) capabilities;
-	(void) nativeInterop;
-	return false;
-#endif
 }
 
 void NvidiaDlssRayReconstructionProvider::SetDenoisingExtent(RenderViewportExtent extent) noexcept
@@ -48,26 +38,19 @@ bool NvidiaDlssRayReconstructionProvider::Evaluate(const RayReconstructionEvalua
 		return false;
 	}
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	return EvaluateStreamlineRayReconstructionFrame(
 	    m_frameState.GetFrameInput(),
 	    EUpscalerQualityMode::NativeAA,
 	    sl::ViewportHandle{NvidiaDlssRayReconstructionProviderConstants::kRayReconstructionViewportId},
 	    evaluation);
-#else
-	(void) evaluation;
-	return false;
-#endif
 }
 
 void NvidiaDlssRayReconstructionProvider::Shutdown() noexcept
 {
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	if (m_bInitialized)
 	{
 		(void) slFreeResources(sl::kFeatureDLSS_RR, sl::ViewportHandle{NvidiaDlssRayReconstructionProviderConstants::kRayReconstructionViewportId});
 	}
-#endif
 	m_bInitialized = false;
 	m_frameState.Reset();
 }

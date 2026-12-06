@@ -28,13 +28,13 @@ struct RenderSceneGpuRayTracingResources final
 	FrameGraphBufferHandle SkinInfluences = FrameGraphBufferHandle::Invalid();
 	FrameGraphBufferHandle Indices = FrameGraphBufferHandle::Invalid();
 	FrameGraphBufferHandle Instances = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle Materials = FrameGraphBufferHandle::Invalid();
 };
 
 struct RenderSceneGpuResources final
 {
 	RenderSceneGpuLightingResources Lighting = {};
 	RenderSceneGpuGeometryResources Geometry = {};
+	FrameGraphBufferHandle Materials = FrameGraphBufferHandle::Invalid();
 	RenderSceneGpuRayTracingResources RayTracing = {};
 };
 

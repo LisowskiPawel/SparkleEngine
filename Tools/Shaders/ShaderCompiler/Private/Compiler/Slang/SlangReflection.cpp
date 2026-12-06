@@ -322,58 +322,51 @@ ShaderReflection ReadSlangReflection(std::string_view input, ShaderStage stage, 
 		}
 		return true;
 	};
-	try
+	const nlohmann::json document = nlohmann::json::parse(input, admit);
+	ShaderReflection reflection;
+	if (const auto globals = document.find("parameters"); globals != document.end())
 	{
-		const nlohmann::json document = nlohmann::json::parse(input, admit);
-		ShaderReflection reflection;
-		if (const auto globals = document.find("parameters"); globals != document.end())
-		{
-			ReadVariables(*globals, stage, reflection);
-		}
-		const auto& entries = document.at("entryPoints");
-		if (!entries.is_array() || entries.size() != 1u)
-		{
-			throw Diagnostics::Error("Slang reflection requires exactly one selected entry point.");
-		}
-		const auto entry = std::ranges::find_if(entries, [entryPoint](const nlohmann::json& value) { return value.at("name") == entryPoint; });
-		if (entry == entries.end())
-		{
-			throw Diagnostics::Error("Slang reflection does not contain the requested entry point.");
-		}
-		if (entry->at("stage") != GetSlangShaderStageName(stage))
-		{
-			throw Diagnostics::Error("Slang reflection stage does not match the requested shader.");
-		}
-		if (stage == ShaderStage::Compute)
-		{
-			const auto& group = entry->at("threadGroupSize");
-			if (!group.is_array() || group.size() != 3u)
-			{
-				throw Diagnostics::Error("Slang reflection requires three compute group dimensions.");
-			}
-			for (std::size_t index = 0; index < 3; ++index)
-			{
-				const auto& dimension = group.at(index);
-				if (!dimension.is_number_unsigned())
-				{
-					throw Diagnostics::Error("Slang compute group dimensions require unsigned integers.");
-				}
-				const std::uint64_t size = dimension.get<std::uint64_t>();
-				if (size == 0 || size > std::numeric_limits<std::uint32_t>::max())
-				{
-					throw Diagnostics::Error("Slang compute group dimension is outside the engine representation.");
-				}
-				reflection.ThreadGroupSize[index] = static_cast<std::uint32_t>(size);
-			}
-		}
-		if (const auto parameters = entry->find("parameters"); parameters != entry->end())
-		{
-			ReadVariables(*parameters, stage, reflection);
-		}
-		return reflection;
+		ReadVariables(*globals, stage, reflection);
 	}
-	catch (const nlohmann::json::exception& error)
+	const auto& entries = document.at("entryPoints");
+	if (!entries.is_array() || entries.size() != 1u)
 	{
-		throw Diagnostics::Error(std::format("Invalid Slang reflection: {}", error.what()));
+		throw Diagnostics::Error("Slang reflection requires exactly one selected entry point.");
 	}
+	const auto entry = std::ranges::find_if(entries, [entryPoint](const nlohmann::json& value) { return value.at("name") == entryPoint; });
+	if (entry == entries.end())
+	{
+		throw Diagnostics::Error("Slang reflection does not contain the requested entry point.");
+	}
+	if (entry->at("stage") != GetSlangShaderStageName(stage))
+	{
+		throw Diagnostics::Error("Slang reflection stage does not match the requested shader.");
+	}
+	if (stage == ShaderStage::Compute)
+	{
+		const auto& group = entry->at("threadGroupSize");
+		if (!group.is_array() || group.size() != 3u)
+		{
+			throw Diagnostics::Error("Slang reflection requires three compute group dimensions.");
+		}
+		for (std::size_t index = 0; index < 3; ++index)
+		{
+			const auto& dimension = group.at(index);
+			if (!dimension.is_number_unsigned())
+			{
+				throw Diagnostics::Error("Slang compute group dimensions require unsigned integers.");
+			}
+			const std::uint64_t size = dimension.get<std::uint64_t>();
+			if (size == 0 || size > std::numeric_limits<std::uint32_t>::max())
+			{
+				throw Diagnostics::Error("Slang compute group dimension is outside the engine representation.");
+			}
+			reflection.ThreadGroupSize[index] = static_cast<std::uint32_t>(size);
+		}
+	}
+	if (const auto parameters = entry->find("parameters"); parameters != entry->end())
+	{
+		ReadVariables(*parameters, stage, reflection);
+	}
+	return reflection;
 }

@@ -2,8 +2,6 @@
 
 #include "Core/Public/Environment/EnvironmentVariables.h"
 
-#include "Core/Public/Strings/StringUtils.h"
-
 #include <cstdlib>
 
 namespace Environment
@@ -33,17 +31,5 @@ namespace Environment
 	{
 		std::string value;
 		return TryGetVariable(name, value) && value[0] != '0';
-	}
-
-	std::uint32_t GetUInt32(const char* name, std::uint32_t fallbackValue) noexcept
-	{
-		std::string value;
-		if (!TryGetVariable(name, value))
-		{
-			return fallbackValue;
-		}
-
-		std::uint32_t parsedValue = fallbackValue;
-		return Strings::TryParseNumber(value, parsedValue) ? parsedValue : fallbackValue;
 	}
 }

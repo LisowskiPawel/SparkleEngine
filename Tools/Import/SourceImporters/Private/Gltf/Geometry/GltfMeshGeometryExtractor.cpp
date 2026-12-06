@@ -14,8 +14,8 @@
 #include <cgltf.h>
 
 #include <cstdint>
-#include <format>
 #include <limits>
+#include <span>
 
 namespace GltfMeshGeometryExtractor
 {
@@ -61,11 +61,11 @@ namespace GltfMeshGeometryExtractor
 		    .Weights1 = cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 1)};
 	}
 
-	static bool HasValidTangentFrame(const ImportedMeshGeometry& geometry) noexcept
+	static bool HasValidTangentFrame(std::span<const ImportedVertex> vertices) noexcept
 	{
 		try
 		{
-			GltfTangentFrameValidator::Validate(geometry);
+			GltfTangentFrameValidator::Validate(vertices);
 			return true;
 		}
 		catch (const Diagnostics::Error&)
@@ -133,11 +133,7 @@ namespace GltfMeshGeometryExtractor
 		const bool bPrimaryPaired = (attributes.Joints0 == nullptr) == (attributes.Weights0 == nullptr);
 		const bool bSecondaryPaired = (attributes.Joints1 == nullptr) == (attributes.Weights1 == nullptr);
 		const bool bSkinSetsPaired = bPrimaryPaired && bSecondaryPaired;
-		const bool bAttributeShapesValid = bShapesValid && bSkinSetsPaired;
-		const bool bJointSetsSupported = bAttributeShapesValid && cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 2) == nullptr;
-		const bool bWeightSetsSupported = bJointSetsSupported && cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 2) == nullptr;
-
-		if (!bWeightSetsSupported)
+		if (!bShapesValid || !bSkinSetsPaired)
 		{
 			throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
 		}
@@ -149,23 +145,10 @@ namespace GltfMeshGeometryExtractor
 		{
 			ImportedVertex& vertex = geometry.vertices[vertexIndex];
 			const DirectX::XMFLOAT3 sourcePosition = GltfAccessorReader::ReadFloat3(attributes.Positions, vertexIndex);
-			vertex.position = GltfCoordinateConverter::ConvertPosition(sourcePosition);
+			vertex.position = GltfCoordinateConverter::ConvertSpatialVector(sourcePosition);
 
-			try
-			{
-				const DirectX::XMFLOAT3 sourceNormal = GltfAccessorReader::ReadFloat3(attributes.Normals, vertexIndex);
-				vertex.normal = GltfVertexFrameBuilder::BuildNormal(GltfCoordinateConverter::ConvertNormal(sourceNormal));
-
-				if (attributes.Tangents != nullptr)
-				{
-					const DirectX::XMFLOAT4 sourceTangent = GltfAccessorReader::ReadFloat4(attributes.Tangents, vertexIndex);
-					vertex.tangent = GltfVertexFrameBuilder::BuildAuthoredTangent(GltfCoordinateConverter::ConvertTangentFrame(sourceTangent), vertex.normal);
-				}
-			}
-			catch (const Diagnostics::Error& error)
-			{
-				throw Diagnostics::Error(std::format("glTF vertex {} frame validation failed: {}", vertexIndex, error.what()));
-			}
+			const DirectX::XMFLOAT3 sourceNormal = GltfAccessorReader::ReadFloat3(attributes.Normals, vertexIndex);
+			vertex.normal = GltfVertexFrameBuilder::BuildNormal(GltfCoordinateConverter::ConvertSpatialVector(sourceNormal), vertexIndex);
 
 			if (attributes.TextureCoordinates != nullptr)
 			{
@@ -189,6 +172,28 @@ namespace GltfMeshGeometryExtractor
 			{
 				geometry.skinInfluences[vertexIndex] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints0, attributes.Weights0, attributes.Joints1, attributes.Weights1, vertexIndex);
 			}
+		}
+	}
+
+	static bool TryPopulateAuthoredTangents(const cgltf_accessor& tangents, std::span<ImportedVertex> vertices)
+	{
+		try
+		{
+			for (std::size_t vertexIndex = 0; vertexIndex < vertices.size(); ++vertexIndex)
+			{
+				ImportedVertex& vertex = vertices[vertexIndex];
+				const DirectX::XMFLOAT4 sourceTangent = GltfAccessorReader::ReadFloat4(&tangents, vertexIndex);
+				vertex.tangent = GltfVertexFrameBuilder::BuildAuthoredTangent(GltfCoordinateConverter::ConvertTangentFrame(sourceTangent), vertex.normal);
+			}
+			return true;
+		}
+		catch (const Diagnostics::Error&)
+		{
+			for (ImportedVertex& vertex : vertices)
+			{
+				vertex.tangent = ImportedVertex{}.tangent;
+			}
+			return false;
 		}
 	}
 
@@ -222,35 +227,19 @@ namespace GltfMeshGeometryExtractor
 			geometry.skinInfluences.resize(vertexCount);
 		}
 
-		bool bAuthoredTangentsImported = attributes.Tangents != nullptr;
-		try
-		{
-			PopulateVertices(attributes, vertexCount, geometry);
-		}
-		catch (const Diagnostics::Error&)
-		{
-			if (!bAuthoredTangentsImported)
-			{
-				throw;
-			}
-
-			Attributes generatedTangentAttributes = attributes;
-			generatedTangentAttributes.Tangents = nullptr;
-			geometry.vertices.assign(vertexCount, ImportedVertex{});
-			PopulateVertices(generatedTangentAttributes, vertexCount, geometry);
-			bAuthoredTangentsImported = false;
-		}
+		PopulateVertices(attributes, vertexCount, geometry);
 		PopulateIndices(primitive, vertexCount, geometry);
+		const bool bAuthoredTangentsImported = attributes.Tangents != nullptr && TryPopulateAuthoredTangents(*attributes.Tangents, geometry.vertices);
 		if (RequiresTangents(primitive.material))
 		{
-			if (bAuthoredTangentsImported && HasValidTangentFrame(geometry))
+			if (bAuthoredTangentsImported && HasValidTangentFrame(geometry.vertices))
 			{
 				return geometry;
 			}
 
 			const auto cornerTangents = GltfMikkTangentContext(geometry.vertices, geometry.indices).Generate();
 			GltfTangentVertexRemapper::Apply(geometry, cornerTangents);
-			GltfTangentFrameValidator::Validate(geometry);
+			GltfTangentFrameValidator::Validate(geometry.vertices);
 		}
 		return geometry;
 	}

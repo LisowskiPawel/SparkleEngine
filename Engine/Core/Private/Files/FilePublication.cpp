@@ -1,11 +1,11 @@
 #include "PCH.h"
 
 #include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Strings/StringUtils.h"
 
 #include <Windows.h>
 
 #include <format>
-#include <fstream>
 
 namespace Files
 {
@@ -23,17 +23,15 @@ namespace Files
 			outErrorMessage.clear();
 			return true;
 		}
-		outErrorMessage = std::format("Failed to move temporary file '{}' into place as '{}'", temporaryPath.string(), finalPath.string());
+		const DWORD moveError = GetLastError();
+		const auto temporaryText = Strings::ToNarrow(temporaryPath.native());
+		const auto finalText = Strings::ToNarrow(finalPath.native());
+		outErrorMessage = std::format("Failed to move temporary file '{}' into place as '{}': {}", temporaryText, finalText, moveError);
 		return false;
 	}
 
-	void CleanupTemporaryFile(const std::filesystem::path& temporaryPath, std::ofstream* output) noexcept
+	void CleanupTemporaryFile(const std::filesystem::path& temporaryPath) noexcept
 	{
-		if (output != nullptr && output->is_open())
-		{
-			output->close();
-		}
-
 		std::error_code errorCode;
 		std::filesystem::remove(temporaryPath, errorCode);
 	}

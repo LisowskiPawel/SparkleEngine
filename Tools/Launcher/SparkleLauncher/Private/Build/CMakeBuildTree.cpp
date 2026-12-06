@@ -102,14 +102,6 @@ namespace SparkleLauncher
 		return std::filesystem::is_regular_file(build / "build.ninja", error);
 	}
 
-	static bool MatchesWorkspaceFeatures(const CMakeCache& cache)
-	{
-		const auto features = GetLauncherWorkspaceFeatureSettings();
-		return CacheValue(cache, "SPARKLE_ENABLE_CONTENT_PIPELINE") == (features.bContentPipelineEnabled ? "ON" : "OFF")
-		    && CacheValue(cache, "SPARKLE_ENABLE_SHADER_COMPILER") == (features.bShaderCompilerEnabled ? "ON" : "OFF")
-		    && CacheValue(cache, "SPARKLE_ENABLE_NVIDIA_STREAMLINE") == (features.bNvidiaStreamlineEnabled ? "ON" : "OFF");
-	}
-
 	CMakeBuildTree InspectCMakeBuildTree(const BuildWorkspaceOperationRequest& request, const BuildToolchainStatus& toolchain)
 	{
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(request.WorkspaceRoot);
@@ -130,6 +122,6 @@ namespace SparkleLauncher
 		{
 			return {.Incompatibility = incompatibility};
 		}
-		return {.bGenerated = HasGeneratedBuild(outputs.BuildRoot, toolchain.Generator) && MatchesWorkspaceFeatures(cache)};
+		return {.bGenerated = HasGeneratedBuild(outputs.BuildRoot, toolchain.Generator)};
 	}
 }

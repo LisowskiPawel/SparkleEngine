@@ -8,17 +8,20 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_samplerLibraryLogger, "RHI.D3D12.Samplers");
 
-static const std::array<RhiSamplerDesc, 31>& GetSharedSamplerDescs() noexcept
+static constexpr std::size_t SharedSamplerCount = 37;
+
+static const std::array<RhiSamplerDesc, SharedSamplerCount>& GetSharedSamplerDescs() noexcept
 {
 	static const auto samplers = []
 	{
-		std::array<RhiSamplerDesc, 31> descriptions{};
+		std::array<RhiSamplerDesc, SharedSamplerCount> descriptions{};
+		constexpr std::array addressModes{RhiSamplerAddressMode::Wrap, RhiSamplerAddressMode::Clamp, RhiSamplerAddressMode::Mirror};
 		std::size_t index = 0;
 		for (const auto filter : {RhiSamplerMinMagFilter::Point, RhiSamplerMinMagFilter::Linear})
 		{
 			for (const auto mip : {RhiSamplerMipFilter::Point, RhiSamplerMipFilter::Linear, RhiSamplerMipFilter::None})
 			{
-				for (const auto address : {RhiSamplerAddressMode::Wrap, RhiSamplerAddressMode::Clamp, RhiSamplerAddressMode::Mirror})
+				for (const auto address : addressModes)
 				{
 					descriptions[index++] = {.MinMagFilter = filter, .MipFilter = mip, .Address = MakeRhiSamplerAddressModes(address)};
 				}
@@ -32,9 +35,19 @@ static const std::array<RhiSamplerDesc, 31>& GetSharedSamplerDescs() noexcept
 
 		for (const auto anisotropy : {RhiSamplerAnisotropy::X2, RhiSamplerAnisotropy::X4, RhiSamplerAnisotropy::X8, RhiSamplerAnisotropy::X16})
 		{
-			for (const auto address : {RhiSamplerAddressMode::Wrap, RhiSamplerAddressMode::Clamp, RhiSamplerAddressMode::Mirror})
+			for (const auto address : addressModes)
 			{
 				descriptions[index++] = {.Address = MakeRhiSamplerAddressModes(address), .MaxAnisotropy = anisotropy};
+			}
+		}
+		for (const auto addressU : addressModes)
+		{
+			for (const auto addressV : addressModes)
+			{
+				if (addressU != addressV)
+				{
+					descriptions[index++] = {.Address = {.U = addressU, .V = addressV, .W = addressU}, .MaxAnisotropy = RhiSamplerAnisotropy::X16};
+				}
 			}
 		}
 		return descriptions;

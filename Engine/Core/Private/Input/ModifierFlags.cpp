@@ -46,11 +46,6 @@ ModifierFlags& operator^=(ModifierFlags& lhs, ModifierFlags rhs) noexcept
 	return lhs;
 }
 
-bool HasAllFlags(ModifierFlags flags, ModifierFlags test) noexcept
-{
-	return (flags & test) == test;
-}
-
 bool HasAnyFlag(ModifierFlags flags, ModifierFlags test) noexcept
 {
 	return (flags & test) != ModifierFlags::None;

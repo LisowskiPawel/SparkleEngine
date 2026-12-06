@@ -2,13 +2,10 @@
 
 #include "Level/Parsing/LightingSectionParser.h"
 
-#include "Core/Public/Diagnostics/Verify.h"
-#include "Core/Public/Diagnostics/Logger.h"
+#include "Core/Public/Diagnostics/Error.h"
 
 #include <iomanip>
 #include <ostream>
-
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_lightingSectionWriterLogger, "GameFramework.LevelParsing");
 
 namespace LevelParsing
 {
@@ -99,7 +96,7 @@ namespace LevelParsing
 				WriteRect(output, "RectLight" + std::to_string(rectIndex++), light, *value);
 				continue;
 			}
-			Diagnostics::Fatal(g_lightingSectionWriterLogger, __FILE__, __LINE__, "Level contains an unsupported light payload.");
+			throw Diagnostics::Error("Level contains an unsupported light payload.");
 		}
 		output << "\n";
 	}

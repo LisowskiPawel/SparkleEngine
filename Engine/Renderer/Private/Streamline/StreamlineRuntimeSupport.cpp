@@ -1,15 +1,18 @@
 #include "../PCH.h"
 #include "Streamline/StreamlineRuntimeSupport.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include <sl_dlss.h>
-  #include <sl_dlss_d.h>
-  #include <sl_helpers.h>
-  #include <sl_pcl.h>
-  #include <sl_reflex.h>
+#include "RHI/Public/Core/RhiCapabilities.h"
+#include "RHI/Public/Interop/RhiInteropService.h"
+#include "Streamline/StreamlineFeatureSupport.h"
 
-  #include <condition_variable>
-  #include <mutex>
+#include <sl_dlss.h>
+#include <sl_dlss_d.h>
+#include <sl_helpers.h>
+#include <sl_pcl.h>
+#include <sl_reflex.h>
+
+#include <condition_variable>
+#include <mutex>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineRuntimeLogger, "Renderer.Streamline.Runtime");
 
@@ -319,42 +322,27 @@ bool StreamlineRuntime::s_bReflexSupported = false;
 bool StreamlineRuntime::s_bInitializing = false;
 bool StreamlineRuntime::s_bShuttingDown = false;
 std::uint32_t StreamlineRuntime::s_activeCalls = 0;
-#endif
 
 RhiInterposerHooks InitializeSharedStreamlineRuntime(ERhiBackendApi backendApi)
 {
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	if (!StreamlineRuntime::Initialize(backendApi))
 	{
 		return {};
 	}
 	return StreamlineRuntime::GetInterposerHooks();
-#else
-	(void) backendApi;
-	return {};
-#endif
 }
 
 void ShutdownSharedStreamlineRuntime() noexcept
 {
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	StreamlineRuntime::Shutdown();
-#endif
 }
 
 void SetSharedStreamlineFrameMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept
 {
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	StreamlineRuntime::SetApplicationFrameMarker(marker, frameId);
-#else
-	(void) marker;
-	(void) frameId;
-#endif
 }
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 bool IsStreamlineFeatureSupported(sl::Feature feature, const RhiCapabilities& capabilities, RhiNativeDeviceQueueInterop nativeInterop) noexcept
 {
 	return StreamlineRuntime::IsFeatureSupported(feature, capabilities, nativeInterop);
 }
-#endif

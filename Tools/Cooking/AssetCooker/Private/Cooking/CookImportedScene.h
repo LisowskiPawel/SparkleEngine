@@ -1,8 +1,11 @@
 #pragma once
 
-#include "CookedSceneBuild.h"
-
+#include <exception>
 #include <filesystem>
 #include <string_view>
 
-CookedSceneBuild CookImportedScene(const std::filesystem::path& sourcePath, std::string_view sourceId);
+struct ImportedScene;
+struct CookedSceneBuild;
+
+CookedSceneBuild CookImportedScene(ImportedScene& importedScene, std::string_view sourceId);
+[[noreturn]] void RethrowScenePreparationFailure(const std::exception_ptr& failure, const std::filesystem::path& sourcePath);

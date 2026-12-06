@@ -1,6 +1,5 @@
 #include "SparkleLauncher/SourceDependencyState.h"
 
-#include "SparkleLauncher/BuildWorkspaceOperations.h"
 #include "Dependencies/SourceDependencyCacheAccess.h"
 #include "Dependencies/SourceDependencyFacts.h"
 #include "ToolOutputPaths.h"
@@ -34,7 +33,6 @@ namespace SparkleLauncher
 	{
 		static const std::vector<SourceDependencyEntry> dependencies = []
 		{
-			const WorkspaceFeatureSettings features = GetLauncherWorkspaceFeatureSettings();
 			const SourceDependencySelection selection[]{
 			    {"nlohmann_json", true, true},
 			    {"cli11", true, true},
@@ -45,20 +43,19 @@ namespace SparkleLauncher
 			    {"enkits", true, true},
 			    {"ozz_animation", true},
 			    {"editor-icons", true, true},
-			    {"cgltf", features.bContentPipelineEnabled},
-			    {"mikktspace", features.bContentPipelineEnabled},
-			    {"stb", features.bContentPipelineEnabled},
+			    {"cgltf", true},
+			    {"mikktspace", true},
+			    {"stb", true},
 			    {"tinyexr", true},
 			    {"zlib", true},
-			    {"assimp", features.bContentPipelineEnabled},
-			    {"directxtex", features.bContentPipelineEnabled},
-			    {"shadermake", features.bShaderCompilerEnabled},
-			    {"spirv-reflect", features.bShaderCompilerEnabled},
-			    {"nvidia-nvapi", SPARKLE_SOURCE_NVAPI_ENABLED != 0},
-			    {"nvidia-streamline", features.bNvidiaStreamlineEnabled},
+			    {"assimp", true},
+			    {"directxtex", true},
+			    {"shadermake", true},
+			    {"spirv-reflect", true},
+			    {"nvidia-streamline", true},
 			    {"winpixeventruntime", SPARKLE_SOURCE_PIX_ENABLED != 0},
-			    {"vma", SPARKLE_SOURCE_VULKAN_ENABLED != 0},
-			    {"d3d12ma", SPARKLE_SOURCE_D3D12_ENABLED != 0},
+			    {"vma", true},
+			    {"d3d12ma", true},
 			};
 			auto entries = BuildSourceDependencyEntries();
 			for (auto& entry : entries)

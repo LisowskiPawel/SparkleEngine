@@ -1,6 +1,5 @@
 #pragma once
 
-#include "../Descriptors/RhiDescriptorHandles.h"
 #include "../RHIAPI.h"
 #include "RhiQueue.h"
 
@@ -19,29 +18,6 @@ struct RhiCommandRecordingOwner final
 	constexpr bool IsCoordinator() const noexcept { return PartitionIndex == CoordinatorPartitionIndex; }
 };
 
-struct RhiCommandRecordingContextId final
-{
-	std::uint32_t Value = ~0u;
-
-	constexpr bool IsValid() const noexcept { return Value != ~0u; }
-};
-
-struct RhiCommandRecordingDescriptorPage final
-{
-	RhiCpuDescriptorHandle CpuBase = {};
-	RhiGpuDescriptorHandle GpuBase = {};
-	std::uint32_t Capacity = 0;
-};
-
-struct RhiTransientDescriptorRange final
-{
-	RhiCpuDescriptorHandle CpuBase = {};
-	RhiGpuDescriptorHandle GpuBase = {};
-	std::uint32_t Count = 0;
-
-	constexpr bool IsValid() const noexcept { return static_cast<bool>(CpuBase) && Count != 0; }
-};
-
 class SPARKLE_RHI_API RhiCommandRecordingLease final
 {
 public:
@@ -55,22 +31,11 @@ public:
 
 	ERhiQueueType GetQueueType() const noexcept { return m_queueType; }
 
-	std::uint32_t GetFrameSlot() const noexcept { return m_frameSlot; }
-
-	RhiCommandRecordingContextId GetContextId() const noexcept { return m_contextId; }
-
-	RhiCommandRecordingOwner GetOwner() const noexcept { return m_owner; }
-
-	const RhiCommandRecordingDescriptorPage& GetDescriptorPage() const noexcept { return m_descriptorPage; }
-
-	RhiSubmissionToken GetRetirementToken() const noexcept { return m_retirementToken; }
-
 	bool IsValid() const noexcept { return m_commandList != nullptr; }
 
 	bool IsClosed() const noexcept { return m_bClosed; }
 
 	RenderCommandList& GetCommandList() noexcept;
-	RhiTransientDescriptorRange AllocateTransientDescriptors(std::uint32_t count) noexcept;
 	void Close() noexcept;
 
 private:
@@ -78,8 +43,7 @@ private:
 
 	using BeginFunction = void (*)(void*) noexcept;
 	using CloseFunction = void (*)(void*) noexcept;
-	using ReleaseFunction = void (*)(void*, bool) noexcept;
-	using AllocateDescriptorsFunction = RhiTransientDescriptorRange (*)(void*, std::uint32_t) noexcept;
+	using ReleaseFunction = void (*)(void*) noexcept;
 
 	void Reset() noexcept;
 	void Release() noexcept;
@@ -91,12 +55,9 @@ private:
 	BeginFunction m_begin = nullptr;
 	CloseFunction m_close = nullptr;
 	ReleaseFunction m_release = nullptr;
-	AllocateDescriptorsFunction m_allocateDescriptors = nullptr;
 	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
 	std::uint32_t m_frameSlot = 0;
-	RhiCommandRecordingContextId m_contextId = {};
+	std::uint32_t m_contextIndex = 0;
 	RhiCommandRecordingOwner m_owner = {};
-	RhiCommandRecordingDescriptorPage m_descriptorPage = {};
-	RhiSubmissionToken m_retirementToken = {};
 	bool m_bClosed = false;
 };

@@ -1,15 +1,10 @@
 #pragma once
 
-#include <vector>
-
-namespace Files
-{
-	struct FilePublication;
-}
+#include <filesystem>
 
 struct CookedMeshAssetBuild;
 
 namespace CookedMeshAssetWriter
 {
-	void StageMeshAssets(const std::vector<CookedMeshAssetBuild>& meshAssets, std::vector<Files::FilePublication>& outPublication);
+	void Write(const CookedMeshAssetBuild& asset, const std::filesystem::path& outputPath);
 }

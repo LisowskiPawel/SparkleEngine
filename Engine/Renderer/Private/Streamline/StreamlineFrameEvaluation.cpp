@@ -1,9 +1,8 @@
 #include "../PCH.h"
 #include "Streamline/StreamlineFrameEvaluation.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include "Providers/ImageProviderFrameInput.h"
-  #include "Streamline/StreamlineViewConstants.h"
+#include "Providers/ImageProviderFrameInput.h"
+#include "Streamline/StreamlineViewConstants.h"
 
 StreamlineFrameEvaluation::StreamlineFrameEvaluation(sl::ViewportHandle viewport, NativeGraphicsCommandListHandle commandList) noexcept :
     m_viewport(viewport),
@@ -49,4 +48,3 @@ bool StreamlineFrameEvaluation::Evaluate(sl::Feature feature) noexcept
 	const sl::BaseStructure* inputs[] = {&m_viewport};
 	return slEvaluateFeature(feature, *m_frameToken, inputs, static_cast<std::uint32_t>(std::size(inputs)), m_commandBuffer) == sl::Result::eOk;
 }
-#endif

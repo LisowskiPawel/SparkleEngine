@@ -8,22 +8,13 @@
 
 #include <cgltf.h>
 
-#include <cstdint>
 #include <format>
 #include <string_view>
 
 namespace GltfMaterialTextureMapper
 {
-	static std::filesystem::path ResolveTexturePath(const cgltf_texture_view& textureView, ImportedMaterialIndex materialIndex, const std::filesystem::path& sourceDirectory, std::string_view slotName)
+	static std::filesystem::path ResolveTexturePath(const cgltf_texture& texture, ImportedMaterialIndex materialIndex, const std::filesystem::path& sourceDirectory, std::string_view slotName)
 	{
-		const std::uint32_t texCoord = textureView.has_transform && textureView.transform.has_texcoord ? static_cast<std::uint32_t>(textureView.transform.texcoord)
-		                                                                                               : static_cast<std::uint32_t>(textureView.texcoord);
-
-		if (texCoord != 0u)
-		{
-			throw Diagnostics::Error(std::format("glTF material {} uses an unsupported {} texture coordinate mapping.", materialIndex, slotName));
-		}
-		const cgltf_texture& texture = *textureView.texture;
 		if (texture.has_basisu || texture.has_webp)
 		{
 			throw Diagnostics::Error(std::format("glTF material {} uses an unsupported {} texture encoding.", materialIndex, slotName));
@@ -48,8 +39,14 @@ namespace GltfMaterialTextureMapper
 		throw Diagnostics::Error(std::format("glTF material {} has no supported {} texture source.", materialIndex, slotName));
 	}
 
-	static TextureCoordinateMapping BuildTextureMapping(const cgltf_texture_view& textureView)
+	static TextureCoordinateMapping ReadTextureMapping(const cgltf_texture_view& textureView, ImportedMaterialIndex materialIndex, std::string_view slotName)
 	{
+		const auto texCoord = textureView.has_transform && textureView.transform.has_texcoord ? textureView.transform.texcoord : textureView.texcoord;
+		if (texCoord != 0)
+		{
+			throw Diagnostics::Error(std::format("glTF material {} uses an unsupported {} texture coordinate mapping.", materialIndex, slotName));
+		}
+
 		TextureCoordinateMapping mapping;
 		mapping.Strength = textureView.scale;
 		if (textureView.has_transform)
@@ -57,14 +54,9 @@ namespace GltfMaterialTextureMapper
 			mapping.Offset = {textureView.transform.offset[0], textureView.transform.offset[1]};
 			mapping.Scale = {textureView.transform.scale[0], textureView.transform.scale[1]};
 			mapping.Rotation = textureView.transform.rotation;
-			mapping.TexCoord = textureView.transform.has_texcoord ? static_cast<std::uint32_t>(textureView.transform.texcoord) : static_cast<std::uint32_t>(textureView.texcoord);
-		}
-		else
-		{
-			mapping.TexCoord = static_cast<std::uint32_t>(textureView.texcoord);
 		}
 
-		if (textureView.texture && textureView.texture->sampler)
+		if (const cgltf_sampler* sampler = textureView.texture->sampler)
 		{
 			auto addressMode = [](cgltf_wrap_mode wrap)
 			{
@@ -80,8 +72,8 @@ namespace GltfMaterialTextureMapper
 				}
 			};
 
-			mapping.AddressU = addressMode(textureView.texture->sampler->wrap_s);
-			mapping.AddressV = addressMode(textureView.texture->sampler->wrap_t);
+			mapping.AddressU = addressMode(sampler->wrap_s);
+			mapping.AddressV = addressMode(sampler->wrap_t);
 		}
 		return mapping;
 	}
@@ -100,8 +92,9 @@ namespace GltfMaterialTextureMapper
 			return;
 		}
 
-		const std::filesystem::path texturePath = ResolveTexturePath(textureView, materialIndex, sourceDirectory, slotName);
-		importedMaterial.textureSources.push_back({textureGroup, texturePath, channelMask, BuildTextureMapping(textureView)});
+		const TextureCoordinateMapping mapping = ReadTextureMapping(textureView, materialIndex, slotName);
+		const std::filesystem::path texturePath = ResolveTexturePath(*textureView.texture, materialIndex, sourceDirectory, slotName);
+		importedMaterial.textureSources.push_back({textureGroup, texturePath, channelMask, mapping});
 	}
 
 	static void AssignPackedMetallicRoughness(const cgltf_material& material, ImportedMaterialIndex materialIndex, const std::filesystem::path& sourceDirectory, ImportedMaterial& importedMaterial)
@@ -112,8 +105,8 @@ namespace GltfMaterialTextureMapper
 		}
 
 		const cgltf_texture_view& textureView = material.pbr_metallic_roughness.metallic_roughness_texture;
-		const std::filesystem::path texturePath = ResolveTexturePath(textureView, materialIndex, sourceDirectory, "metallic-roughness");
-		const TextureCoordinateMapping mapping = BuildTextureMapping(textureView);
+		const TextureCoordinateMapping mapping = ReadTextureMapping(textureView, materialIndex, "metallic-roughness");
+		const std::filesystem::path texturePath = ResolveTexturePath(*textureView.texture, materialIndex, sourceDirectory, "metallic-roughness");
 		importedMaterial.textureSources.push_back({TextureGroup::Roughness, texturePath, TextureChannelMask::Green, mapping});
 		importedMaterial.textureSources.push_back({TextureGroup::Metallic, texturePath, TextureChannelMask::Blue, mapping});
 	}

@@ -69,7 +69,7 @@ target_include_directories(SparkleApplication
 target_compile_features(SparkleApplication PUBLIC cxx_std_20)
 
 # Precompiled header (per-module PCH)
-sparkle_target_precompile_headers(SparkleApplication
+target_precompile_headers(SparkleApplication PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 
@@ -106,7 +106,7 @@ target_compile_definitions(SparkleApplicationEditor PRIVATE
     SPARKLE_APPLICATION_WITH_EXTERNAL_CAPTURE_UI=$<AND:$<BOOL:${SPARKLE_RHI_WITH_EXTERNAL_CAPTURE}>,$<CONFIG:DebugEditor,DevelopmentEditor>>
 )
 
-sparkle_target_precompile_headers(SparkleApplicationEditor
+target_precompile_headers(SparkleApplicationEditor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 

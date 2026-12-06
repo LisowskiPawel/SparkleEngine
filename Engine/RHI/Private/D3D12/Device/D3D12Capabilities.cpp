@@ -1,7 +1,6 @@
 #include "D3D12/D3D12PCH.h"
 #include "D3D12/Device/D3D12Capabilities.h"
 
-#include "Device/RhiCapabilitySupport.h"
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/Device/D3D12ExternalFeatureInteropCapabilities.h"
 #include "D3D12/SwapChain/D3D12SwapChain.h"
@@ -33,30 +32,26 @@ static RhiFormatSupport QueryFormatSupport(D3D12Rhi& rhi, PixelFormat format) no
 	return support;
 }
 
-RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain, RenderDiagnostics& diagnostics) noexcept
+static RhiDiagnosticsCapabilities DescribeDiagnostics(const D3D12Rhi& rhi, const RenderDiagnostics& diagnostics) noexcept
+{
+	const RenderMemoryDiagnostics* const memory = diagnostics.GetMemoryDiagnostics();
+	return RhiDiagnosticsCapabilities{
+	    .bValidationEnabled = rhi.IsValidationEnabled(),
+	    .bSupportsObjectNames = true,
+	    .bSupportsGpuEvents = SPARKLE_RHI_WITH_D3D12_PIX_EVENTS != 0,
+	    .bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
+	    .bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
+	    .bSupportsLiveObjectReports = rhi.IsValidationEnabled(),
+	    .bSupportsCrashDiagnostics = rhi.SupportsCrashDiagnostics(),
+	    .bSupportsMemoryDiagnostics = memory != nullptr,
+	    .bSupportsMemoryBudgetQueries = memory != nullptr && memory->SupportsBudgetQueries()};
+}
+
+RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain, const RenderDiagnostics& diagnostics) noexcept
 {
 	RhiCapabilities capabilities{};
-	const D3D_FEATURE_LEVEL featureLevel = rhi.GetDeviceFeatureLevel();
-	const std::uint32_t featureLevelMajor = featureLevel >= D3D_FEATURE_LEVEL_12_0 ? 12u : featureLevel >= D3D_FEATURE_LEVEL_11_0 ? 11u : 0u;
-
-	const std::uint32_t featureLevelMinor = featureLevel == D3D_FEATURE_LEVEL_12_2 ? 2u
-	    : featureLevel == D3D_FEATURE_LEVEL_12_1                                   ? 1u
-	    : featureLevel == D3D_FEATURE_LEVEL_12_0                                   ? 0u
-	    : featureLevel == D3D_FEATURE_LEVEL_11_1                                   ? 1u
-	    : featureLevel == D3D_FEATURE_LEVEL_11_0                                   ? 0u
-	                                                                               : 0u;
-
 	capabilities.BackendApi = ERhiBackendApi::D3D12;
 	capabilities.RuntimeShaderBinaryFormat = ShaderBinaryFormat::Dxil;
-
-	capabilities.BackendVersion = RhiBackendVersionInfo{
-	    .Semantic = ERhiBackendVersionSemantic::FeatureLevel,
-	    .Major = featureLevelMajor,
-	    .Minor = featureLevelMinor,
-	    .Patch = 0,
-	    .PackedValue = static_cast<std::uint32_t>(featureLevel)};
-
-	capabilities.DescriptorModel = ERhiDescriptorModel::DescriptorTables;
 
 	capabilities.BindingLimits = RhiBindingLimits{
 	    .MaxDescriptorSets = 1,
@@ -77,7 +72,7 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain,
 	{
 		capabilities.FormatSupport[index] = QueryFormatSupport(rhi, kRhiCapabilityPixelFormats[index]);
 	}
-	capabilities.Diagnostics = BuildRhiBackendDiagnosticsSupport(rhi.IsValidationEnabled(), diagnostics);
+	capabilities.Diagnostics = DescribeDiagnostics(rhi, diagnostics);
 	capabilities.RayTracing = rhi.GetRayTracingCapabilities();
 	D3D12_FEATURE_DATA_D3D12_OPTIONS options{};
 	capabilities.bSupportsShaderFloat64 = SUCCEEDED(rhi.GetDevice()->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options))) && options.DoublePrecisionFloatShaderOps != FALSE;
@@ -86,8 +81,6 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain,
 	capabilities.Queues.Set(ERhiQueueType::Graphics, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Compute, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Copy, true, true);
-	capabilities.MemoryAllocator = ERhiMemoryAllocatorBackend::D3D12Managed;
-	capabilities.MemorySupport = BuildRhiBackendMemorySupport(diagnostics);
 	capabilities.ExternalFeatureInterop = BuildD3D12ExternalFeatureInteropCapabilities(&rhi, rhi.GetDevice() != nullptr);
 	return capabilities;
 }

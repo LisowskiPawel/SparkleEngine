@@ -1,31 +1,26 @@
 set(ASSET_COOKER_CORE_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Api/CookProjectContent.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Api/CookShowcaseContent.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/AssetCookerSceneBatch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookImportedScene.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/BuildTextureCookRequests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/DefaultTextureCookRequestBuilder.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Diagnostics/AssetCookerDiagnostics.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Planning/ProjectCookPlanner.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dispatch/AssetCookerDispatcher.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookShaders.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Planning/ShowcaseCookPlan.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Planning/CookDependencies.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookTextures.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookSceneAssets.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dispatch/AssetCookerToolProcess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureCookPublication.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Planning/TextureCookReuse.cpp
 )
 
 set(ASSET_COOKER_CORE_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Api/CookProjectContent.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Api/AssetCookerTypes.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/AssetCookerSceneBatch.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Api/CookShowcaseContent.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookImportedScene.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/BuildTextureCookRequests.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/DefaultTextureCookRequestBuilder.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Diagnostics/AssetCookerDiagnostics.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Planning/ProjectCookPlanner.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dispatch/AssetCookerDispatcher.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/AssetCookStages.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dispatch/AssetCookerToolProcess.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Planning/ProjectCookPlan.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureCookPublication.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Planning/TextureCookReuse.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Planning/ShowcaseCookPlan.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Planning/CookDependencies.h
 )
 
 set(ASSET_COOKER_CLI_SOURCES
@@ -50,21 +45,17 @@ target_include_directories(AssetCookerCore
 )
 
 target_compile_features(AssetCookerCore PRIVATE cxx_std_20)
-set(ASSET_COOKER_COOKING_LINK_LIBRARIES
-    SourceImporters
-    MeshCooker
-    MaterialCooker
-    SceneCooker
-    TextureCookShared
-    ToolSupport
-    SparkleCore
-    SparkleGameFramework
-    enkiTS
-)
-
 target_link_libraries(AssetCookerCore
     PRIVATE
-        ${ASSET_COOKER_COOKING_LINK_LIBRARIES}
+        CookTaskRange
+        SourceImporters
+        MeshCooker
+        MaterialCooker
+        SceneCooker
+        TextureCookShared
+        ToolSupport
+        SparkleGameFramework
+        nlohmann_json::nlohmann_json
 )
 
 add_executable(AssetCooker
@@ -84,7 +75,7 @@ target_include_directories(AssetCooker
 )
 
 target_compile_features(AssetCooker PRIVATE cxx_std_20)
-sparkle_target_precompile_headers(AssetCooker <CLI/CLI.hpp>)
+target_precompile_headers(AssetCooker PRIVATE <CLI/CLI.hpp>)
 if(MSVC)
     # Bound CLI11 parser/help code size without changing the cooking libraries.
     target_compile_options(AssetCooker PRIVATE
@@ -95,7 +86,7 @@ target_link_libraries(AssetCooker
     PRIVATE
         CLI11::CLI11
         AssetCookerCore
-        ${ASSET_COOKER_COOKING_LINK_LIBRARIES}
+        ToolSupport
 )
 sparkle_stage_linked_runtime(AssetCooker)
 

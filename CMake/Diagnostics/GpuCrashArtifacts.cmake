@@ -7,13 +7,13 @@ function(sparkle_configure_gpu_crash_artifacts target_name)
     set(_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/GpuCrashArtifacts.ps1")
     set(_snapshot "${CMAKE_BINARY_DIR}/private/gpu-crash/${target_name}/$<CONFIG>/source.json")
     add_custom_target(${target_name}GpuCrashSource
-        COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File "${_script}"
+        COMMAND "${SPARKLE_POWERSHELL_EXECUTABLE}" -NoProfile -ExecutionPolicy Bypass -File "${_script}"
             -Action Prepare -RepositoryRoot "${SPARKLE_REPOSITORY_ROOT}"
             -SnapshotPath "${_snapshot}" -Profile "$<CONFIG>" -ReceiptPath "$<TARGET_FILE_DIR:${target_name}>/gpu-crash-product.json"
         VERBATIM)
     add_dependencies(${target_name} ${target_name}GpuCrashSource)
     add_custom_target(${target_name}GpuCrashReceipt
-        COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File "${_script}"
+        COMMAND "${SPARKLE_POWERSHELL_EXECUTABLE}" -NoProfile -ExecutionPolicy Bypass -File "${_script}"
             -Action Publish -RepositoryRoot "${SPARKLE_REPOSITORY_ROOT}"
             -SnapshotPath "${_snapshot}" -Profile "$<CONFIG>"
             -ExecutablePath "$<TARGET_FILE:${target_name}>" -PdbPath "$<TARGET_PDB_FILE:${target_name}>"
@@ -39,5 +39,5 @@ function(sparkle_stage_aftermath_runtime target_name)
     endif()
     add_dependencies(${target_name} SparkleAftermathRuntime)
     sparkle_add_source_package(${target_name} "NVIDIA Aftermath" "${SPARKLE_AFTERMATH_VERSION}"
-        LicenseRef-NVIDIA-Aftermath-SDK "https://developer.nvidia.com/nsight-aftermath")
+        LicenseRef-NVIDIA-Aftermath-SDK)
 endfunction()

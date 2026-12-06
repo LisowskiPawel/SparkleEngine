@@ -46,7 +46,7 @@ public:
 
 	void PublishCameraInputIntent(const CameraInputIntent& intent) noexcept;
 	WorldMaterialVariantView CaptureMaterialVariants() const;
-	WorldEditResult SubmitEdit(WorldEditCommand command, std::uint64_t expectedGeneration);
+	WorldEditResult SubmitEdit(WorldEditPayload payload, std::uint64_t expectedGeneration);
 
 private:
 	friend class LevelSession;

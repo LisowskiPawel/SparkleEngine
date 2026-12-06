@@ -12,7 +12,7 @@
 class EditorTransactionHistory final
 {
 public:
-	using SubmitFunction = std::function<WorldEditResult(WorldEditCommand, std::uint64_t)>;
+	using SubmitFunction = std::function<WorldEditResult(WorldEditPayload, std::uint64_t)>;
 
 	explicit EditorTransactionHistory(SubmitFunction submit);
 
@@ -40,7 +40,6 @@ private:
 	std::vector<Transaction> m_transactions;
 	std::size_t m_position = 0;
 	std::optional<WorldEditResult> m_lastResult;
-	std::uint64_t m_nextRequestId = 1;
 	std::uint64_t m_worldGeneration = 0;
 	bool m_bCoalescing = false;
 };

@@ -43,7 +43,7 @@ foreach(_source IN LISTS _sparkle_editor_capture_sources)
 endforeach()
 
 # Precompiled header (per-module PCH)
-sparkle_target_precompile_headers(SparkleEditor
+target_precompile_headers(SparkleEditor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 

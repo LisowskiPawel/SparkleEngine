@@ -1,4 +1,5 @@
 #include "Levels/LevelSelectionWriter.h"
+#include "Levels/AssetPackSyncPlanner.h"
 
 #include "ProjectLevelCatalog.h"
 
@@ -113,7 +114,11 @@ namespace SparkleLauncher
 				updatedText += line;
 				updatedText += '\n';
 			}
-			(void) ParseProjectLevelCatalog(projectRoot, updatedText);
+			const auto updated = ParseProjectLevelCatalog(projectRoot, updatedText);
+			if (bSelected)
+			{
+				RequireLevelSourceInputs(updated, levelIds);
+			}
 			return Files::TryWriteAllTextAtomic(catalogPath, updatedText, outErrorMessage);
 		}
 		catch (const Diagnostics::Error& error)

@@ -70,24 +70,10 @@ void ViewportRenderProducts::Clear() noexcept
 	m_availableOutputs = RenderOutputFlags::None;
 	m_finalColorLdr = {};
 	m_sceneDepth = {};
-	m_objectId = {};
 	m_normals = {};
-	m_overlayMask = {};
 	m_radiance = {};
 	m_radianceSecondMoment = {};
 	m_progress = {};
-}
-
-void ViewportRenderProducts::ClearProduct(RenderOutputFlags output) noexcept
-{
-	RenderProduct* product = SelectProduct(output);
-	if (product == nullptr)
-	{
-		return;
-	}
-
-	*product = {};
-	RemoveAvailableOutput(output);
 }
 
 void ViewportRenderProducts::SetProduct(RenderOutputFlags output, RenderProduct product) noexcept
@@ -121,12 +107,8 @@ const RenderProduct* ViewportRenderProducts::SelectProduct(RenderOutputFlags out
 			return &m_finalColorLdr;
 		case RenderOutputFlags::SceneDepth:
 			return &m_sceneDepth;
-		case RenderOutputFlags::ObjectId:
-			return &m_objectId;
 		case RenderOutputFlags::Normals:
 			return &m_normals;
-		case RenderOutputFlags::OverlayMask:
-			return &m_overlayMask;
 		case RenderOutputFlags::Radiance:
 			return &m_radiance;
 		case RenderOutputFlags::RadianceSecondMoment:

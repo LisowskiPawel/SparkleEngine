@@ -31,7 +31,5 @@ struct RenderGpuRayTracingPayloads final
 	std::vector<VertexSkinInfluenceData> SkinInfluences;
 	std::vector<std::uint32_t> Indices;
 	std::vector<RayTracingHitInstance> Instances;
-	std::vector<RayTracingHitMaterial> Materials;
 	std::uint32_t InstanceCount = 0;
-	std::uint32_t MaterialCount = 0;
 };

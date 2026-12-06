@@ -2,9 +2,9 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
+Audit source recipes, patch consumers and native bindings while the final build and bundle are in qualification. [Stage protocol](README.md#stage-protocol)
 
-**Execution order: 20 of 21 (first focused visit).** Start: Stages 1-2 in Wave 8 after BuildPackaging Stage 3. Resume / dependency: Do not retire a patch/library before its real callers disappear; finish before the final package gate. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+Use the [code queue](README.md#suggested-execution-order) to choose work and the module qualification stage to record product evidence.
 
 [Design and baseline record](../../../build/validation/portfolio-thirdparty-stage0-20261128/REPORT.md)
 
@@ -25,15 +25,15 @@ Delegated complete systems: TP-05 -> [RHI](06_RHI.md). Cross-module deletion/ref
 - **Binding follows real use:** after native enkiTS users are migrated and PTLAS and runtime-Ozz edges close with their dominant owners, narrow dependency recipes, patches, compile bindings and SDK staging to the actual retained consumers. Keep libraries and required patches selected for retention; upstream API reuse replaces duplicate first-party mechanics only when the full path is smaller and qualified.
 - **Keep per-library semantics:** maintain explicit include/link/export, allocator/context and source/debug identity boundaries across DLLs. Retire only unused enkiTS extension hunks after consumer and native-equivalence proof; do not replace the scheduler or drop required concurrency/settlement behavior. Ozz offline remains a cook dependency; Assimp remains required for FBX.
 
-**Structural acceptance:** map every changed dependency/patch hunk to a native consumer and build/runtime/notice contribution, then verify the changed ABI and threaded lifecycle. A recipe retained solely for a retired system, blanket static/linkage rule or locally duplicated supported library mechanism without a required contract fails.
+**Source design.** Trace every changed hunk through native bindings, real consumer targets, staging and notice obligations. Check the changed recipe or ABI at the owning boundary and preserve worker argument lifetime and settlement.
 
 **References used in the stages.** [Integration precedents](../../References.md#integration-precedents), [Code organization examples](../../References.md#code-style). Each prompt identifies the counterpart and the local source shape to accept.
 
-Apply the [shared before/after design gate](README.md#reshape-the-surviving-design) within the existing owning stages; these requirements do not authorize additional feature cuts.
+Use the [shared source design checks](README.md#reshape-the-surviving-design) in the affected stage.
 
 ## Footprint and reduction obligation
 
-Containing module baseline: **33 files / 1,078 physical code/script lines**. Assigned cross-module whole-file retirement candidates: **0 files / 0 lines**; assigned shared spans: **0 lines in 0 files**. These are unique allocations from the [ledger](README.md#footprint-and-size-targets), not a guaranteed net diff. Required replacements/callers, moved code and new retained behavior are accounted there. Data-only changes do not count as native code savings.
+The maintained patch set is **seven files / 1,071 diff lines**, unchanged since November. Reconcile compiled bindings and runtime payload separately through the actual owner and final build inventory.
 
 Measured containing scopes that need a smaller replacement (overlapping; **not deletable totals**):
 
@@ -51,69 +51,12 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 
 ## Stage 1: Retire only unused enkiTS extensions after consumers vanish
 
-Decisions: TP-03.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/20_ThirdParty.md: Retire only unused enkiTS extensions after consumers vanish.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-After GameFramework/Launcher/frame owners narrow their state, audit each maintained extension against all remaining calls. Remove only an extension with no retained consumer or a smaller verified native equivalent, then update patch/source hashes and recipe validation. Keep ranges, dependencies, cancellation/failure propagation, task argument ownership, external-thread registration and physical completion. No scheduler replacement or thread-pool collapse is approved.
-
-Acceptance criteria
-- Reference shape. Study enkiTS C task scheduler API in Docs/References.md#integration-precedents. Compare each patch entry with the pinned range/dependency/wait interface and actual Sparkle callers. Remove only unused extensions or proven native equivalents and preserve domain cancellation and physical settlement in their owners.
-- Real Launcher, scene-load, parallel world/render and shutdown consumers pass capacity/settlement/cancel checks. Patch reapplication/source qualification works from clean prepared dependency source. No unaccounted worker, dangling native argument or added global scheduling lock; entire fork saving is not claimed.
-
-Failure modes to reject
-- An extension is removed by patch size rather than live consumers, or source/patch hashes are no longer qualified.
-- Task argument lifetime, external-thread registration, cancellation/settlement or parallel scheduling contracts break.
-```
+**Code acceptance (TP-03).** Trace every candidate patch hunk through native ABI bindings, required-source recipes and task consumers. Remove only an extension with no live consumer or a verified smaller equivalent. Apply the pinned recipe in an isolated tree and build one affected native caller. Preserve argument lifetime, external-thread registration, bounded parallel ranges, cancellation and physical settlement. Exercise the affected real task boundary with a small local control.
 
 ## Stage 2: Close retained dependency/patch/ABI inventory
 
-Decisions: TP-01, TP-02, TP-04.
+**Code acceptance (TP-01/02/04).** Trace each changed dependency to its actual compiled target, native symbols, runtime staging and notice. Remove last-consumer residue and duplicate wrappers. Keep required Slang source/debug fixes and graphics SDK diagnostics. Verify affected recipes, linkage and actual staged inventory at the changed owner. Shared source/code cleanup proceeds while full-package identity is pending.
 
-**Implementation prompt:**
+## Product qualification stage
 
-```text
-Implement Stage 2 of Docs/Implementation/PortfolioReduction/20_ThirdParty.md: Close retained dependency/patch/ABI inventory.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Keep required patches/forks, including Slang debug/source fixes, while pruning only dependencies whose owning system closes last-consumer removal. Check recipes/bindings/notices and conditional DLL runtime/allocator/global requirements; do not impose one static/shared rule on every vendor. Do not add new SDK algorithms as part of cleanup.
-
-Acceptance criteria
-- Reference shape. Study Donut dependency composition and NVRHI build alongside Slang session and reflection APIs in Docs/References.md#integration-precedents. Keep pins/patches with their dependency and bindings/export/debug identity at the consuming target. Trace shared-library and runtime use before deleting a recipe or introducing another general integration layer.
-- Prepared source/patch bytes and actual runtime DLL inputs are identified for the selected toolchain. Slang symbols/source and native diagnostic exports are usable; independent library tests are not a substitute for Sparkle integration. Required libraries remain attributed and removal savings are credited to the system owner once.
-
-Failure modes to reject
-- A required Slang/allocator/global/ABI patch is dropped without equivalent integration evidence.
-- A blanket static/shared policy or dependency purge breaks real DLL/runtime/debug consumers or attribution.
-```
-
-## Cleanup stage
-
-**Implementation prompt:**
-
-```text
-Implement the cleanup stage in Docs/Implementation/PortfolioReduction/20_ThirdParty.md. Review ThirdParty recipes, first-party bindings and maintained patches across the whole owner and its real callers. Ship ready deletions in the current session.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Start with first-party dependency discovery, admission, adapters and patches. Remove repeated acquire/build messages, duplicate diagnostics at integration boundaries and patch hunks used only for disabled reporting. Check caller and runtime inventory before deleting shared outputs. Preserve attribution, identity, required upstream ABI and native graphics evidence. Leave upstream vendor internals under their dependency owner.
-
-Exercise the affected dependency through a real retained target and confirm one actionable failure. Check runtime payload or shader/debug identity if the integration supplies it.
-
-Acceptance criteria
-- Reference shape. Study Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents and NVIDIA engineering standards in Docs/References.md#code-style. First-party recipes expose selected targets directly, bindings own native mechanics, and each patch has a retained purpose. Remove redundant reporting and guard wrappers without hiding provenance or ABI checks.
-```
-
-## Ownership handover
-
-Before closing the last stage, read the surviving implementation with its callers and explain its data flow, invariants, threading, failures and destruction in plain source-oriented terms. Remove newly unused state/types/files/build membership, temporary validation code and duplicated comments/docs. Keep evidence outside active plans and current architecture guidance with its proper owner. The shared completion gate applies even to an all-retained module; do not invent deletions to satisfy a line quota.
-
-Take the next ready implementation prompt. Prune verified actions and continue independent work while any checks stay open.
+Match runtime DLLs, usable native diagnostic exports, notices and pinned inputs to the adopted build in [BuildPackaging Stage 4](09_BuildPackaging.md#stage-4-close-the-inspection-bundle-and-maintainer-iteration-loop). Check the affected runtime consumer on the selected stack.

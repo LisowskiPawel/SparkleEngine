@@ -10,7 +10,6 @@
 
 struct ShaderBackendDescriptor;
 struct ShaderCookSettings;
-struct IncludeClosureHash;
 
 class ShaderCompileJobBuilder final
 {
@@ -21,10 +20,8 @@ public:
 
 private:
 	ShaderCompileRequest BuildRequest(const ShaderCookSettings& settings, const ShaderCookDesc& shader, ShaderTarget target) const;
-	static IncludeClosureHash PreprocessSource(ShaderCompileRequest& request, std::string_view backendName);
 	void AppendDescriptorBindingRemaps(const ShaderCookDesc& shader, ShaderCompileRequest& request) const;
 	static ShaderCompileFeatureFlags BuildRequiredFeatures(ShaderFeatureFlags features) noexcept;
-	static const ShaderSourceMountTable& GetSourceMounts();
 	static ShaderCompileInputHash BuildInputHash(
 	    std::uint64_t sourceContentHash,
 	    std::uint64_t dependencyClosureHash,

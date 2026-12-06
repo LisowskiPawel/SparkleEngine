@@ -1,10 +1,7 @@
 #pragma once
 
-#include "Diagnostics/AssetCookerDiagnostics.h"
-#include "Planning/ProjectCookPlan.h"
+#include "Planning/ShowcaseCookPlan.h"
 
-bool ValidateShaderCookStage(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics);
-bool ValidateTextureCookStage(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics);
-bool CookShaders(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics);
-bool CookTextures(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics);
-bool CookSceneAssets(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics);
+// A false result means TextureCooker already reported the failure.
+bool CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& scratch, const std::filesystem::path& worker);
+void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& scratch);

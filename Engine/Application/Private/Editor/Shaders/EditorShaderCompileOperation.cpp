@@ -3,10 +3,11 @@
 
 #include "Core/Public/Console/ConsoleOutput.h"
 #include "Core/Public/Diagnostics/Verify.h"
-#include "Editor/Public/UI.h"
 #include "Renderer.h"
 #include <TaskScheduler_c.h>
+#include <chrono>
 #include <exception>
+#include <future>
 #include <new>
 #include <utility>
 
@@ -14,15 +15,16 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_editorShaderLogger, "Application.ShaderComp
 
 struct EditorShaderCompileOperation::Compile final
 {
-	EditorShaderCompileAction Action;
+	const EditorShaderCompileAction& Action;
 	bool bGenerateSymbols;
 	std::stop_token Stop;
 	ConsoleCommandResult Result;
 	enkiPinnedTask* Task = nullptr;
+	std::future<void> Completion;
 };
 
-EditorShaderCompileOperation::EditorShaderCompileOperation(enkiTaskScheduler* io, std::stop_token stop, const EditorShaderCompileAction& compile) noexcept :
-    m_compile(compile),
+EditorShaderCompileOperation::EditorShaderCompileOperation(enkiTaskScheduler* io, std::stop_token stop, EditorShaderCompileAction compile) noexcept :
+    m_compile(std::move(compile)),
     m_io(io),
     m_stop(stop)
 {
@@ -46,6 +48,10 @@ void EditorShaderCompileOperation::Shutdown() noexcept
 	{
 		enkiWaitForPinnedTask(m_io, m_operation->Task);
 		enkiDeletePinnedTask(m_io, m_operation->Task);
+	}
+	else
+	{
+		m_operation->Completion.wait();
 	}
 	m_operation.reset();
 }
@@ -76,10 +82,6 @@ void EditorShaderCompileOperation::CompileShaders(void* argument) noexcept
 
 ConsoleCommandResult EditorShaderCompileOperation::Request(bool bGenerateSymbols)
 {
-	if (!m_compile)
-	{
-		return ConsoleCommandResult::Error("Shader compilation is unavailable in this host.");
-	}
 	if (m_operation)
 	{
 		return ConsoleCommandResult::Error("Shader compilation is already running.");
@@ -92,49 +94,54 @@ ConsoleCommandResult EditorShaderCompileOperation::Request(bool bGenerateSymbols
 	{
 		auto compile = std::make_unique<Compile>(m_compile, bGenerateSymbols, m_stop);
 		PrepareNativeWork(*compile);
+		if (!compile->Task)
+		{
+			compile->Completion = std::async(std::launch::async, CompileShaders, compile.get());
+		}
 		m_operation = std::move(compile);
-		if (m_io)
+		if (m_operation->Task)
 		{
 			enkiAddPinnedTask(m_io, m_operation->Task);
-		}
-		else
-		{
-			CompileShaders(m_operation.get());
 		}
 	}
 	catch (const std::exception& error)
 	{
 		return ConsoleCommandResult::Error(error.what());
 	}
-	return ConsoleCommandResult::Success("Compiling shaders.");
+	return ConsoleCommandResult::Success();
 }
 
-void EditorShaderCompileOperation::Update(UI& ui, Renderer& renderer)
+std::optional<ConsoleCommandResult> EditorShaderCompileOperation::Update(Renderer& renderer)
 {
-	const bool bSettled = !m_operation || !m_operation->Task;
-	const bool bComplete = bSettled || enkiIsPinnedTaskComplete(m_io, m_operation->Task);
-	if (m_operation && bComplete)
+	if (!m_operation)
 	{
-		auto result = std::move(m_operation->Result);
-		if (m_operation->Task)
-		{
-			enkiDeletePinnedTask(m_io, m_operation->Task);
-		}
-		m_operation.reset();
-		if (result.bSucceeded)
-		{
-			try
-			{
-				renderer.ReloadShaders();
-				result.Message += " Cooked shaders reloaded.";
-			}
-			catch (const std::exception& error)
-			{
-				result = ConsoleCommandResult::Error("Shader reload failed: " + std::string(error.what()));
-			}
-		}
-		ui.AppendConsoleOutput({result.Severity, std::move(result.Message)}, !result.bSucceeded);
+		return std::nullopt;
 	}
+	const bool bComplete = m_operation->Task ? enkiIsPinnedTaskComplete(m_io, m_operation->Task) : m_operation->Completion.wait_for(std::chrono::seconds::zero()) == std::future_status::ready;
+	if (!bComplete)
+	{
+		return std::nullopt;
+	}
+
+	auto result = std::move(m_operation->Result);
+	if (m_operation->Task)
+	{
+		enkiDeletePinnedTask(m_io, m_operation->Task);
+	}
+	m_operation.reset();
+	if (result.bSucceeded)
+	{
+		try
+		{
+			renderer.ReloadShaders();
+			result.Message += " Cooked shaders reloaded.";
+		}
+		catch (const std::exception& error)
+		{
+			return ConsoleCommandResult::Error("Shader reload failed: " + std::string(error.what()));
+		}
+	}
+	return result;
 }
 
 void EditorShaderCompileOperation::PrepareNativeWork(Compile& compile)

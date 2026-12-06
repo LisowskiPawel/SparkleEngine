@@ -40,7 +40,6 @@ static std::unique_ptr<ExternalCaptureAdapter> BootstrapCaptureProvider(ERhiBack
 		return {};
 	}
 
-#if SPARKLE_RHI_WITH_D3D12
 	switch (provider)
 	{
 		case ExternalCaptureProvider::Pix:
@@ -50,7 +49,6 @@ static std::unique_ptr<ExternalCaptureAdapter> BootstrapCaptureProvider(ERhiBack
 		default:
 			break;
 	}
-#endif
 
 	return {};
 }

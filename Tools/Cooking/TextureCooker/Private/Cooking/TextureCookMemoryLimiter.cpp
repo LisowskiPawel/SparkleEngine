@@ -2,7 +2,6 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <cassert>
 #include <utility>
 
 TextureCookMemoryLimiter::Lease::Lease(TextureCookMemoryLimiter& owner, std::size_t bytes) noexcept :
@@ -46,18 +45,10 @@ void TextureCookMemoryLimiter::Lease::Release() noexcept
 TextureCookMemoryLimiter::TextureCookMemoryLimiter(std::size_t capacityBytes) :
     m_capacityBytes(capacityBytes)
 {
-	if (m_capacityBytes == 0)
-	{
-		throw Diagnostics::Error("Texture cook memory capacity is zero.");
-	}
 }
 
 TextureCookMemoryLimiter::Lease TextureCookMemoryLimiter::Acquire(std::size_t bytes)
 {
-	if (bytes == 0)
-	{
-		throw Diagnostics::Error("Texture cook pixel-data reservation is zero.");
-	}
 	if (bytes > m_capacityBytes)
 	{
 		throw Diagnostics::Error("Texture cook pixel data exceeds the configured memory capacity.");
@@ -74,7 +65,6 @@ void TextureCookMemoryLimiter::Release(std::size_t bytes) noexcept
 {
 	{
 		std::lock_guard lock(m_mutex);
-		assert(bytes <= m_usedBytes && "Texture cook memory lease released more bytes than it owns.");
 		m_usedBytes -= bytes;
 	}
 

@@ -24,8 +24,6 @@ public:
 
 	std::vector<std::string> GetLevelNames() const;
 
-	std::string_view GetDefaultLevelName() const noexcept;
-
 private:
 	void DiscoverLevels(const std::filesystem::path& projectRoot);
 	void LoadLevelFile(const std::filesystem::path& path);
@@ -33,5 +31,4 @@ private:
 	void Register(std::unique_ptr<LevelAsset> level);
 
 	std::unordered_map<std::string, std::unique_ptr<LevelAsset>> m_levels;
-	std::string m_defaultLevelName;
 };

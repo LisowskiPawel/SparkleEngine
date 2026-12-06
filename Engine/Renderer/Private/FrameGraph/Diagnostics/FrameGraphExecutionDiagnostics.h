@@ -23,6 +23,7 @@ public:
 	void InsertFrameEndResourceBarrierMarker() const;
 
 private:
+	void InsertPassBarrierMarker(std::string_view passName, std::string_view suffix) const;
 	void InsertDetailedMarker(std::string_view label) const;
 
 	const RenderDiagnostics& m_backendDiagnostics;

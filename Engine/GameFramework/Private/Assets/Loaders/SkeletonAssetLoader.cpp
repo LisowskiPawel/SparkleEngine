@@ -1,81 +1,106 @@
 #include "PCH.h"
 
 #include "Assets/Loaders/SkeletonAssetLoader.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSkeletonAsset.h"
+#include "Assets/Loaders/OzzArchiveInput.h"
 #include "Animation/SkeletonResource.h"
-
-#include "Assets/Loaders/CookedAssetByteReader.h"
-#include "Assets/Loaders/OzzConstructionBudget.h"
-#include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Strings/StringUtils.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSkeletonAsset.h"
 #include "GameFramework/Public/Scene/Animations/SkeletonTransformContract.h"
 
+#include <ozz/animation/runtime/skeleton_utils.h>
+#include <ozz/base/maths/soa_transform.h>
+#include <ozz/base/maths/transform.h>
+
+#include <algorithm>
 #include <array>
 #include <cmath>
-#include <vector>
-#include <ozz/animation/offline/raw_skeleton.h>
-#include <ozz/animation/offline/skeleton_builder.h>
-#include <utility>
 
 namespace Assets
 {
-	struct SkeletonRecords final
+	static void ValidateSkeletonArchiveSize(CookedAssetByteReader& reader, std::uint32_t skinJointCount, CookedAssetAllocationBudget& budget)
 	{
-		CookedSkeletonAssetHeader header;
-		std::vector<CookedSkeletonJointRecord> joints;
-		std::vector<CookedSkeletonEvaluationJointRecord> evaluationJoints;
-	};
-
-	static void ValidateEvaluationJoints(const SkeletonRecords& asset)
-	{
-		std::array<std::uint32_t, kMaxAnimationEvaluationJoints> ancestors;
-		std::size_t depth = 0;
-		for (std::uint32_t index = 0; index < asset.evaluationJoints.size(); ++index)
+		CheckOzzArchiveHeader<ozz::animation::Skeleton, 2>(reader);
+		const auto jointCount = reader.Read<std::uint32_t>();
+		const auto nameBytes = reader.Read<std::uint32_t>();
+		if (jointCount < skinJointCount || jointCount > kMaxAnimationEvaluationJoints || nameBytes > jointCount * 64)
 		{
-			const auto& joint = asset.evaluationJoints[index];
-			if (joint.parentJointIndex == kInvalidCookedSkeletonJointIndex)
+			throw Diagnostics::Error("Cooked Ozz skeleton has invalid joint or name capacity.");
+		}
+
+		auto names = reader.ReadBytes(nameBytes);
+		for (std::uint32_t joint = 0; joint < jointCount; ++joint)
+		{
+			const auto end = std::find(names.begin(), names.end(), 0);
+			if (end == names.end() || end - names.begin() >= 64)
+			{
+				throw Diagnostics::Error("Cooked Ozz skeleton has an invalid joint name.");
+			}
+			names = names.subspan(end - names.begin() + 1);
+		}
+
+		const auto soaCount = (jointCount + 3) / 4;
+		constexpr std::size_t kArchiveFloatsPerSoaTransform = 40;
+		const auto poseBytes = soaCount * kArchiveFloatsPerSoaTransform * sizeof(float);
+		const auto parentBytes = jointCount * sizeof(std::int16_t);
+		if (!names.empty() || reader.GetRemainingByteCount() != parentBytes + poseBytes)
+		{
+			throw Diagnostics::Error("Cooked Ozz skeleton archive size does not match its joints.");
+		}
+		budget.Reserve(nameBytes + parentBytes);
+		budget.ReserveArray<const char*>(jointCount);
+		budget.ReserveArray<ozz::math::SoaTransform>(soaCount);
+	}
+
+	static void ValidateEvaluationJoints(const ozz::animation::Skeleton& skeleton)
+	{
+		std::array<int, kMaxAnimationEvaluationJoints> ancestors;
+		std::size_t depth = 0;
+		for (int index = 0; index < skeleton.num_joints(); ++index)
+		{
+			const auto parent = skeleton.joint_parents()[index];
+			if (parent == ozz::animation::Skeleton::kNoParent)
 			{
 				depth = 0;
 			}
 			else
 			{
-				while (depth > 0 && ancestors[depth - 1] != joint.parentJointIndex)
+				while (depth > 0 && ancestors[depth - 1] != parent)
 				{
 					--depth;
 				}
 				if (depth == 0)
 				{
-					throw Diagnostics::Error("Cooked skeleton must use depth-first parent-before-child evaluation order; recook the asset");
+					throw Diagnostics::Error("Cooked Ozz skeleton must use depth-first parent-before-child evaluation order.");
 				}
 			}
 			ancestors[depth++] = index;
-			const float components[] = {joint.translation.x, joint.translation.y, joint.translation.z, joint.scale.x, joint.scale.y, joint.scale.z};
+
+			const auto rest = ozz::animation::GetJointRestPoseLocalSpace(skeleton, index);
+			const float components[] = {rest.translation.x, rest.translation.y, rest.translation.z, rest.scale.x, rest.scale.y, rest.scale.z};
 			for (float component : components)
 			{
 				if (!std::isfinite(component) || std::abs(component) > 65504.0f)
 				{
-					throw Diagnostics::Error("Cooked skeleton contains invalid evaluation transforms");
+					throw Diagnostics::Error("Cooked Ozz skeleton contains invalid evaluation transforms.");
 				}
 			}
-			const auto rotation = DirectX::XMLoadFloat4(&joint.rotation);
-			const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation));
+			const float lengthSquared = ozz::math::Dot(rest.rotation, rest.rotation);
 			if (!std::isfinite(lengthSquared) || std::abs(lengthSquared - 1.0f) > 1.0e-3f)
 			{
-				throw Diagnostics::Error("Cooked skeleton contains an invalid evaluation rotation");
+				throw Diagnostics::Error("Cooked Ozz skeleton contains an invalid evaluation rotation.");
 			}
 		}
 	}
 
-	static void ValidateSkinJoints(const SkeletonRecords& asset)
+	static void ValidateSkinJoints(const SkeletonResource& skeleton)
 	{
+		const auto& joints = skeleton.joints;
 		std::array<bool, kMaxAnimationEvaluationJoints> mapped{};
-		for (std::size_t index = 0; index < asset.joints.size(); ++index)
+		for (std::size_t index = 0; index < joints.size(); ++index)
 		{
-			const auto& joint = asset.joints[index];
-			const bool bValidName = Strings::IsNullTerminated(std::span(joint.name));
+			const auto& joint = joints[index];
 			const bool bValidNode = joint.sourceNodeIndex != kInvalidCookedSkeletonJointIndex;
-			const bool bValidMapping = joint.evaluationJointIndex < asset.evaluationJoints.size();
-			if (!bValidName || !bValidNode || !bValidMapping)
+			const bool bValidMapping = joint.evaluationJointIndex < static_cast<std::uint32_t>(skeleton.evaluation.num_joints());
+			if (!bValidNode || !bValidMapping)
 			{
 				throw Diagnostics::Error("Cooked skeleton has invalid skin identity or evaluation mapping");
 			}
@@ -86,7 +111,7 @@ namespace Assets
 			mapped[joint.evaluationJointIndex] = true;
 			for (std::size_t previous = 0; previous < index; ++previous)
 			{
-				if (asset.joints[previous].sourceNodeIndex == joint.sourceNodeIndex)
+				if (joints[previous].sourceNodeIndex == joint.sourceNodeIndex)
 				{
 					throw Diagnostics::Error("Cooked skeleton repeats a source node identity");
 				}
@@ -100,72 +125,27 @@ namespace Assets
 		}
 	}
 
-	static SkeletonResource BuildSkeleton(const SkeletonRecords& asset, CookedAssetId skeletonAssetId, CookedAssetAllocationBudget& budget)
-	{
-		ReserveOzzConstruction(budget, asset.evaluationJoints.size(), 0);
-		ozz::animation::offline::RawSkeleton raw;
-		std::array<std::uint32_t, kMaxAnimationEvaluationJoints + 1> childCounts{};
-		std::array<std::uint32_t, kMaxAnimationEvaluationJoints + 1> nextChild{};
-		std::array<ozz::animation::offline::RawSkeleton::Joint*, kMaxAnimationEvaluationJoints> nodes{};
-		for (const auto& joint : asset.evaluationJoints)
-		{
-			const auto parent = joint.parentJointIndex == kInvalidCookedSkeletonJointIndex ? kMaxAnimationEvaluationJoints : joint.parentJointIndex;
-			++childCounts[parent];
-		}
-		raw.roots.resize(childCounts[kMaxAnimationEvaluationJoints]);
-		for (std::uint32_t index = 0; index < asset.evaluationJoints.size(); ++index)
-		{
-			const auto& joint = asset.evaluationJoints[index];
-			const auto parent = joint.parentJointIndex == kInvalidCookedSkeletonJointIndex ? kMaxAnimationEvaluationJoints : joint.parentJointIndex;
-			auto& siblings = parent == kMaxAnimationEvaluationJoints ? raw.roots : nodes[parent]->children;
-			auto& node = siblings[nextChild[parent]++];
-			nodes[index] = &node;
-			node.children.resize(childCounts[index]);
-			node.transform.translation = {joint.translation.x, joint.translation.y, joint.translation.z};
-			node.transform.rotation = {joint.rotation.x, joint.rotation.y, joint.rotation.z, joint.rotation.w};
-			node.transform.scale = {joint.scale.x, joint.scale.y, joint.scale.z};
-		}
-		ozz::animation::offline::SkeletonBuilder builder;
-		auto evaluation = builder(raw);
-		if (!evaluation || evaluation->num_joints() != asset.evaluationJoints.size())
-		{
-			throw Diagnostics::Error("Could not construct the animation-preview skeleton");
-		}
-
-		SkeletonResource skeleton;
-		skeleton.assetId = skeletonAssetId;
-		skeleton.evaluation = std::move(*evaluation);
-		skeleton.joints.reserve(asset.joints.size());
-		for (const auto& record : asset.joints)
-		{
-			skeleton.joints.push_back({record.sourceNodeIndex, record.evaluationJointIndex, record.inverseBindMatrix});
-		}
-		return skeleton;
-	}
-
 	SkeletonResource SkeletonAssetLoader::Load(std::span<const std::uint8_t> bytes, CookedAssetId skeletonAssetId, CookedAssetAllocationBudget& budget)
 	{
 		CookedAssetByteReader reader(bytes, budget);
-		SkeletonRecords asset;
-		asset.header = reader.Read<CookedSkeletonAssetHeader>();
-		const auto& header = asset.header;
-		const bool bSkinLayout = header.fileHeader.HasMagic(kCookedSkeletonAssetMagic) && header.jointStride == sizeof(CookedSkeletonJointRecord);
-		const bool bCurrentLayout = bSkinLayout && header.evaluationJointStride == sizeof(CookedSkeletonEvaluationJointRecord);
-		const bool bSkinCount = header.jointCount > 0 && header.jointCount <= kMaxAnimationEvaluationJoints;
-		const bool bEvaluationCount = header.evaluationJointCount >= header.jointCount && header.evaluationJointCount <= kMaxAnimationEvaluationJoints;
-		if (!bCurrentLayout || header.flags != 0 || !bSkinCount || !bEvaluationCount)
+		const auto header = reader.Read<CookedSkeletonAssetHeader>();
+		const bool bValidJointCount = header.jointCount != 0 && header.jointCount <= kMaxAnimationEvaluationJoints;
+		if (!header.fileHeader.HasMagic(kCookedSkeletonAssetMagic) || !bValidJointCount)
 		{
-			throw Diagnostics::Error("Invalid cooked animation-preview skeleton header or capacity; recook the asset");
+			throw Diagnostics::Error("Invalid cooked skeleton header or joint capacity; recook the asset.");
 		}
-		asset.joints = reader.ReadArray<CookedSkeletonJointRecord>(header.jointCount);
-		asset.evaluationJoints = reader.ReadArray<CookedSkeletonEvaluationJointRecord>(header.evaluationJointCount);
-		ValidateEvaluationJoints(asset);
-		ValidateSkinJoints(asset);
-		if (reader.GetRemainingByteCount() != 0)
-		{
-			throw Diagnostics::Error("Cooked skeleton asset contains unexpected trailing bytes");
-		}
-		budget.ReserveArray<SkeletonJoint>(asset.joints.size());
-		return BuildSkeleton(asset, skeletonAssetId, budget);
+		SkeletonResource skeleton;
+		skeleton.assetId = skeletonAssetId;
+		skeleton.joints = reader.ReadArray<CookedSkeletonJointRecord>(header.jointCount);
+		const auto archiveBytes = reader.ReadBytes(reader.GetRemainingByteCount());
+		CookedAssetByteReader preflight(archiveBytes, budget);
+		ValidateSkeletonArchiveSize(preflight, header.jointCount, budget);
+
+		OzzArchiveInput input(archiveBytes);
+		ozz::io::IArchive archive(&input);
+		archive >> skeleton.evaluation;
+		ValidateEvaluationJoints(skeleton.evaluation);
+		ValidateSkinJoints(skeleton);
+		return skeleton;
 	}
 }

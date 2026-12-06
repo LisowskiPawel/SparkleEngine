@@ -38,7 +38,7 @@ void GameWorld::Update(float deltaSeconds)
 	{
 		return;
 	}
-	m_editCommands->Apply(m_generation, *m_state, m_resources->MaterialVariants);
+	m_editCommands->Apply(*m_state, m_resources->MaterialVariants);
 	if (m_cameraInputIntent.SpeedStepCount != 0.0f)
 	{
 		m_cameraNavigationSettings.MoveSpeedMetersPerSecond = CameraNavigation::ApplySpeedSteps(
@@ -69,14 +69,17 @@ void GameWorld::Update(float deltaSeconds)
 	m_cameraInputIntent.SpeedStepCount = 0.0f;
 }
 
-WorldEditResult GameWorld::SubmitEdit(WorldEditCommand command, std::uint64_t expectedGeneration)
+WorldEditResult GameWorld::SubmitEdit(WorldEditPayload payload, std::uint64_t expectedGeneration)
 {
+	if (expectedGeneration != m_generation)
+	{
+		return {.Status = WorldEditResultStatus::Stale, .Message = "The editor model belongs to an older level."};
+	}
 	if (!HasPublishedLevel())
 	{
-		const auto status = expectedGeneration == m_generation ? WorldEditResultStatus::Rejected : WorldEditResultStatus::Stale;
-		return {.RequestId = command.RequestId, .Status = status};
+		return {};
 	}
-	return m_editCommands->Submit(std::move(command), expectedGeneration, m_generation, *m_state, m_resources->MaterialVariants);
+	return m_editCommands->Submit(std::move(payload), *m_state, m_resources->MaterialVariants);
 }
 
 void GameWorld::PublishCameraInputIntent(const CameraInputIntent& intent) noexcept
@@ -88,7 +91,7 @@ LevelDesc GameWorld::CaptureLevelSave(const LevelDesc& document)
 {
 	if (!m_editCommands->IsEmpty())
 	{
-		m_editCommands->Apply(m_generation, *m_state, m_resources->MaterialVariants);
+		m_editCommands->Apply(*m_state, m_resources->MaterialVariants);
 		m_state->CommitDerivedStateAndPublish();
 	}
 	return CaptureLevelWorldState(document, AcquireReadView(), *m_state, *m_resources);

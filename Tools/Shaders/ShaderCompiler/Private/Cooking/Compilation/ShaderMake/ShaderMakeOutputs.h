@@ -7,5 +7,8 @@
 
 struct ShaderMakeProducer;
 
-void ValidateShaderMakeTree(const std::filesystem::path& root);
-ShaderCompileResult ReadShaderMakeOutput(const std::filesystem::path& root, const ShaderMakeProducer& producer, std::shared_ptr<const ShaderCompileInvocation> invocation);
+ShaderCompileResult ReadShaderMakeOutput(
+    const std::filesystem::path& root,
+    const ShaderMakeProducer& producer,
+    const std::shared_ptr<const ShaderCompileInvocation>& invocation,
+    const std::shared_ptr<const ShaderCompileInvocation>& preprocessing);

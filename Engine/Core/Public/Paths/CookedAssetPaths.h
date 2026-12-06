@@ -5,9 +5,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
-#include <span>
-#include <string_view>
-#include <vector>
 
 namespace Filesystem
 {
@@ -27,7 +24,6 @@ namespace Filesystem
 
 	// Runtime texture lookup accepts .stex products only and never searches source assets.
 	SPARKLE_CORE_API std::optional<std::filesystem::path> ResolveCookedTexturePath(const std::filesystem::path& inputPath);
-	SPARKLE_CORE_API void AppendCookedTexturePaths(std::span<const std::filesystem::path> inputPaths, std::vector<std::filesystem::path>& destination);
 }
 
 namespace Paths

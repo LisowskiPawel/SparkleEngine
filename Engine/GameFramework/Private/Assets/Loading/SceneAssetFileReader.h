@@ -7,13 +7,13 @@
 
 namespace Assets
 {
-	struct LoadedSceneManifest;
+	struct CookedSceneManifest;
 	class CookedAssetFileSet;
 
 	namespace SceneAssetFileReader
 	{
-		LoadedSceneManifest ReadManifest(const std::filesystem::path& sceneAsset, CookedAssetFileSet& files);
+		CookedSceneManifest ReadManifest(const std::filesystem::path& sceneAsset, CookedAssetFileSet& files);
 		void ReadMeshes(std::span<const CookedSceneMeshAssetRef> references, CookedAssetFileSet& files);
-		void ReadMetadata(const LoadedSceneManifest& manifest, CookedAssetFileSet& files);
+		void ReadMetadata(const CookedSceneManifest& manifest, CookedAssetFileSet& files);
 	}
 }

@@ -27,7 +27,7 @@ public:
 	virtual void BindExternalCapture(RhiExternalCapture& capture) noexcept = 0;
 #endif
 	virtual void ResizeSwapChain() noexcept = 0;
-	virtual void BeginFrame(std::uint64_t frameId) noexcept = 0;
+	virtual bool BeginFrame(std::uint64_t frameId) noexcept = 0;
 	virtual void PrepareCommandRecording() noexcept;
 	virtual RenderCommandList& GetCurrentGraphicsCommandList() noexcept = 0;
 	virtual RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept = 0;
@@ -38,7 +38,6 @@ public:
 	virtual RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept = 0;
 	virtual RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept = 0;
 	virtual void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept = 0;
-	virtual void WaitForSubmission(RhiSubmissionToken token) noexcept = 0;
 	virtual bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept = 0;
 	virtual RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept = 0;
 	virtual void SubmitFrame(std::uint64_t frameId) noexcept = 0;

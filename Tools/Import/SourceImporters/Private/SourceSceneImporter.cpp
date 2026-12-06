@@ -17,7 +17,7 @@ struct SourceSceneFormat final
 {
 	std::wstring_view Extension;
 	std::string_view ImporterId;
-	SourceImportOutput (*Import)(const std::filesystem::path&);
+	ImportedScene (*Import)(const std::filesystem::path&);
 };
 
 static constexpr std::array SourceSceneFormats = {
@@ -25,28 +25,30 @@ static constexpr std::array SourceSceneFormats = {
     SourceSceneFormat{L".glb", "GltfImporter", ImportGltfScene},
     SourceSceneFormat{L".fbx", "FbxImporter", ImportFbxScene}};
 
-bool SupportsSourceScenePath(const std::filesystem::path& filePath)
-{
-	const std::wstring extension = Paths::GetLowercaseExtension(filePath);
-	return std::ranges::any_of(SourceSceneFormats, [&extension](const SourceSceneFormat& format) { return format.Extension == extension; });
-}
-
-SourceImportOutput ImportSourceScene(const std::filesystem::path& filePath)
+ImportedScene ImportSourceScene(const std::filesystem::path& filePath, std::optional<RequiredSourceAnimation> requiredAnimation)
 {
 	const std::wstring extension = Paths::GetLowercaseExtension(filePath);
 	for (const SourceSceneFormat& format : SourceSceneFormats)
 	{
 		if (format.Extension == extension)
 		{
-			SourceImportOutput output = format.Import(filePath);
-			if (!output.scene.HasSupportedContent())
+			ImportedScene importedScene = format.Import(filePath);
+			if (!importedScene.HasSupportedContent())
 			{
 				throw Diagnostics::Error(std::format("{} produced incomplete mesh content or no supported scene content.", format.ImporterId));
 			}
 
-			output.provenance.sourcePath = filePath;
-			output.provenance.importerId = format.ImporterId;
-			return output;
+			if (requiredAnimation)
+			{
+				const auto clip = std::ranges::find(importedScene.animations, requiredAnimation->sourceIndex, &ImportedAnimationClip::sourceAnimationIndex);
+				if (clip == importedScene.animations.end() || clip->name != requiredAnimation->name)
+				{
+					const auto name = requiredAnimation->name.empty() ? std::string_view("<unnamed>") : requiredAnimation->name;
+					throw Diagnostics::Error(std::format("Scene source '{}' did not import required animation '{}' at source index {}.", filePath.string(), name, requiredAnimation->sourceIndex));
+				}
+			}
+
+			return importedScene;
 		}
 	}
 	throw Diagnostics::Error(std::format("No source scene importer supports extension '{}' for '{}'.", extension.empty() ? std::string("<none>") : Strings::ToNarrow(extension), filePath.string()));

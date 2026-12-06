@@ -45,48 +45,39 @@ void Window::NativeState::Initialize(std::string_view title)
 	RequireSdlOperation(Handle != nullptr, "SDL native window creation");
 	RequireSdlOperation(SDL_GetWindowDisplayScale(Handle) > 0.0f, "SDL initial display scale");
 	const SDL_PropertiesID properties = SDL_GetWindowProperties(Handle);
+	RequireSdlOperation(properties != 0, "SDL native window properties");
 	NativeHandle = static_cast<HWND>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
-	RequireSdlOperation(NativeHandle != nullptr, "SDL borrowed Win32 presentation handle");
+	if (NativeHandle == nullptr)
+	{
+		throw std::runtime_error("SDL window has no Win32 presentation handle");
+	}
 	RequireSdlOperation(SDL_SetWindowHitTest(Handle, HitTest, this), "SDL borderless hit testing");
 	if (!SetWindowSubclass(NativeHandle, ObserveCancellation, 1, reinterpret_cast<DWORD_PTR>(this)))
 	{
-		throw std::runtime_error("Window cancellation observer installation failed: " + std::to_string(GetLastError()));
+		throw std::runtime_error("Win32 window cancellation observer installation failed");
 	}
 	bObservingCancellation = true;
 }
 
 Window::NativeState::~NativeState()
 {
-	Shutdown();
-}
-
-void Window::NativeState::Shutdown() noexcept
-{
 	Thread.AssertAccess();
 	if (bObservingCancellation)
 	{
 		RemoveWindowSubclass(NativeHandle, ObserveCancellation, 1);
-		bObservingCancellation = false;
 	}
 	if (Handle != nullptr)
 	{
 		SDL_SetWindowHitTest(Handle, nullptr, nullptr);
 		SDL_DestroyWindow(Handle);
-		Handle = nullptr;
-		NativeHandle = nullptr;
 	}
 	if (bVideoInitialized)
 	{
 		SDL_QuitSubSystem(SDL_INIT_VIDEO);
-		bVideoInitialized = false;
 	}
 }
 
-bool Window::NativeState::CheckOperation(bool bSucceeded, const char* operation) noexcept
+void Window::NativeState::ReportSdlFailure(const char* operation) noexcept
 {
-	if (!bSucceeded)
-	{
-		SPDLOG_LOGGER_ERROR(g_windowLogger, "{}: {}", operation, SDL_GetError());
-	}
-	return bSucceeded;
+	SPDLOG_LOGGER_ERROR(g_windowLogger, "{}: {}", operation, SDL_GetError());
 }

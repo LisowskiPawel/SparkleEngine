@@ -22,7 +22,6 @@ private:
 	struct FrameStorage final
 	{
 		PersistentStructuredBuffer RayTracingInstances;
-		PersistentStructuredBuffer RayTracingMaterials;
 		std::uint64_t PayloadRevision = 0u;
 	};
 
@@ -45,6 +44,5 @@ private:
 	std::uint64_t m_structuralRevision = (std::numeric_limits<std::uint64_t>::max)();
 	std::uint64_t m_workTopologyHash = (std::numeric_limits<std::uint64_t>::max)();
 	std::uint64_t m_materialRevision = (std::numeric_limits<std::uint64_t>::max)();
-	std::uint64_t m_textureGeneration = (std::numeric_limits<std::uint64_t>::max)();
 	std::array<FrameStorage, RhiFrameConstants::MaxFrameSlotCount> m_frames;
 };

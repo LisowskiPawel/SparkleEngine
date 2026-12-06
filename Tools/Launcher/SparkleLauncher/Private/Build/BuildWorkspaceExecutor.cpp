@@ -17,7 +17,7 @@ namespace SparkleLauncher
 		AppendProcessOutputCallback(request, outputCallback);
 		operation.LogPath = request.LogPath;
 
-		const Process::ChildProcessResult result = RunLauncherProcess(request);
+		const Process::ChildProcessResult result = Process::RunChildProcess(request);
 		if (!result.Succeeded())
 		{
 			if (result.bCancelled)

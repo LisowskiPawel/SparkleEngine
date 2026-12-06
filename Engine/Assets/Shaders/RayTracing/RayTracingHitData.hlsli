@@ -1,13 +1,12 @@
 #ifndef SPARKLE_RAY_TRACING_HIT_DATA_HLSLI
 #define SPARKLE_RAY_TRACING_HIT_DATA_HLSLI
 
-#include "/Engine/Resources/MaterialTextureMappingData.hlsli"
+#include "/Engine/Resources/MaterialShaderData.hlsli"
 
 namespace RayTracingHitData
 {
 	static const uint InstanceFlagValid = 1u << 0u;
 	static const uint InstanceFlagTwoSided = 1u << 2u;
-	static const uint MaterialFlagEmissive = 1u << 5u;
 }
 
 struct RayTracingHitVertex
@@ -28,33 +27,14 @@ struct RayTracingHitInstance
 	uint Flags;
 };
 
-struct RayTracingHitMaterial
-{
-	float4 BaseColor;
-	float3 EmissiveColor;
-	float Metallic;
-	float Roughness;
-	float F0;
-	float AlphaCutoff;
-	uint AlphaMode;
-	uint TextureFlags;
-	float3 SubsurfaceColor;
-	float SubsurfaceStrength;
-	uint Flags;
-	uint4 TextureIndices0;
-	uint4 TextureIndices1;
-	MaterialTextureMappingData TextureMappings[8];
-};
-
 StructuredBuffer<RayTracingHitVertex> RayTracingHitVertices : register(t4096, space1);
 StructuredBuffer<uint> RayTracingHitIndices : register(t4097, space1);
 StructuredBuffer<RayTracingHitInstance> RayTracingHitInstances : register(t4098, space1);
-StructuredBuffer<RayTracingHitMaterial> RayTracingHitMaterials : register(t4099, space1);
 
 struct RayTracingHitTriangle
 {
 	RayTracingHitInstance Instance;
-	RayTracingHitMaterial Material;
+	MaterialShaderData Material;
 	float3 BarycentricWeights;
 	uint3 VertexIndices;
 	RayTracingHitVertex V0;
@@ -66,7 +46,7 @@ RayTracingHitTriangle LoadRayTracingHitTriangle(uint instanceId, uint primitiveI
 {
 	RayTracingHitTriangle hitTriangle;
 	hitTriangle.Instance = RayTracingHitInstances[instanceId];
-	hitTriangle.Material = RayTracingHitMaterials[hitTriangle.Instance.MaterialSlot];
+	hitTriangle.Material = SceneMaterials[hitTriangle.Instance.MaterialSlot];
 	hitTriangle.BarycentricWeights = float3(1.0f - barycentrics.x - barycentrics.y, barycentrics.x, barycentrics.y);
 	const uint primitiveFirstIndex = hitTriangle.Instance.FirstIndex + primitiveIndex * 3u;
 	const uint3 localVertexIndices = uint3(RayTracingHitIndices[primitiveFirstIndex], RayTracingHitIndices[primitiveFirstIndex + 1u], RayTracingHitIndices[primitiveFirstIndex + 2u]);

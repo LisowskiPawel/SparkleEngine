@@ -10,14 +10,9 @@
 
 namespace Formatting
 {
-	std::string FormatHexUInt32(std::uint32_t value)
-	{
-		return std::format("{:08X}", value);
-	}
-
 	std::string FormatPrefixedHexUInt32(std::uint32_t value)
 	{
-		return "0x" + FormatHexUInt32(value);
+		return std::format("0x{:08X}", value);
 	}
 
 	std::string FormatHexUInt64(std::uint64_t value)

@@ -7,7 +7,6 @@
 #include "Animations/CookedAnimationAssetWriter.h"
 #include "Skeletons/CookedSkeletonAssetWriter.h"
 #include "CookedSceneManifestWriter.h"
-#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Files/FileSetPublication.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
@@ -24,59 +23,32 @@ namespace CookedSceneStaging
 		publication.push_back({stagedPath, outputPath});
 		return stagedPath;
 	}
-
-	static void StageAssets(std::span<const CookedSceneBuild* const> builds, std::vector<Files::FilePublication>& publication)
-	{
-		for (const CookedSceneBuild* build : builds)
-		{
-			if (build == nullptr)
-			{
-				throw Diagnostics::Error("Scene generation contains a null build.");
-			}
-
-			CookedMeshAssetWriter::StageMeshAssets(build->outputs.meshAssets, publication);
-			MaterialCooker::StageMaterialAssets(build->outputs.materialAssets, publication);
-			for (const auto& asset : build->outputs.skeletonAssets)
-			{
-				const auto stagedPath = StagePath(Paths::CookedSkeletonAsset(asset.assetId), publication);
-				CookedSkeletonAssetWriter::Write(asset, stagedPath);
-			}
-			for (const auto& asset : build->outputs.animationAssets)
-			{
-				const auto stagedPath = StagePath(Paths::CookedAnimationAsset(asset.assetId), publication);
-				CookedAnimationAssetWriter::Write(asset, stagedPath);
-			}
-		}
-	}
 }
 
-void CookedSceneGenerationWriter::Publish(std::span<const CookedSceneBuild* const> builds, std::span<const PreparedSceneManifest> manifests)
+void CookedSceneGenerationWriter::Stage(const CookedSceneBuild& build, const std::filesystem::path& sceneAsset, std::vector<Files::FilePublication>& publication)
 {
-	const std::filesystem::path roots[] = {Filesystem::GetCookedAssetRootPath()};
-	Files::FileSetPublisher publisher(roots);
-	std::vector<Files::FilePublication> publication;
-	try
+	Assets::ValidateCookedSceneManifest(build.manifest);
+	using CookedSceneStaging::StagePath;
+	for (const auto& asset : build.outputs.meshAssets)
 	{
-		CookedSceneStaging::StageAssets(builds, publication);
-		for (const auto& manifest : manifests)
-		{
-			const auto output = Paths::CookedSceneAsset(manifest.sceneAsset);
-			const auto stagedPath = CookedSceneStaging::StagePath(output, publication);
-			CookedSceneManifestWriter::Write(manifest.manifest, stagedPath);
-		}
-
-		std::string errorMessage;
-		if (!publisher.Publish(publication, errorMessage))
-		{
-			throw Diagnostics::Error(errorMessage);
-		}
+		const auto stagedPath = StagePath(Paths::CookedMeshAsset(asset.assetId), publication);
+		CookedMeshAssetWriter::Write(asset, stagedPath);
 	}
-	catch (...)
+	for (const auto& asset : build.outputs.materialAssets)
 	{
-		for (const Files::FilePublication& file : publication)
-		{
-			Files::CleanupTemporaryFile(file.StagedPath);
-		}
-		throw;
+		const auto stagedPath = StagePath(Paths::CookedMaterialAsset(asset.assetId), publication);
+		MaterialCooker::WriteMaterialAsset(asset, stagedPath);
 	}
+	for (const auto& asset : build.outputs.skeletonAssets)
+	{
+		const auto stagedPath = StagePath(Paths::CookedSkeletonAsset(asset.assetId), publication);
+		CookedSkeletonAssetWriter::Write(asset, stagedPath);
+	}
+	for (const auto& asset : build.outputs.animationAssets)
+	{
+		const auto stagedPath = StagePath(Paths::CookedAnimationAsset(asset.assetId), publication);
+		CookedAnimationAssetWriter::Write(asset, stagedPath);
+	}
+	const auto stagedPath = StagePath(Paths::CookedSceneAsset(sceneAsset), publication);
+	CookedSceneManifestWriter::Write(build.manifest, stagedPath);
 }

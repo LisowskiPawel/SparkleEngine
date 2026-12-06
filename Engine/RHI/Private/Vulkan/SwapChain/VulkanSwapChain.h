@@ -61,7 +61,10 @@ private:
 	void CreateSurface();
 	void CreatePresentationSemaphores();
 	void ReleasePresentationSemaphores() noexcept;
-	void CreateSwapChain(VkSwapchainKHR oldSwapChain = VK_NULL_HANDLE);
+	bool TryCreateSwapChain();
+	VkSurfaceCapabilitiesKHR QuerySurfaceCapabilities() const;
+	VkSwapchainCreateInfoKHR BuildSwapChainCreateInfo(const VkSurfaceCapabilitiesKHR& capabilities, VkExtent2D extent, VkPresentModeKHR presentMode) const;
+	void ReplaceNativeSwapChain(const VkSwapchainCreateInfoKHR& createInfo);
 	void CreateBackBufferImageViews();
 	void ReleaseBackBufferImageViews() noexcept;
 	void ReleaseSwapChain() noexcept;
@@ -76,7 +79,6 @@ private:
 	Window* m_window = nullptr;
 	VkSurfaceKHR m_surface = VK_NULL_HANDLE;
 	VkSwapchainKHR m_swapChain = VK_NULL_HANDLE;
-	VkPresentModeKHR m_presentMode = VK_PRESENT_MODE_FIFO_KHR;
 	bool m_bVsyncEnabled = true;
 	VkExtent2D m_extent = {};
 	std::uint32_t m_configuredBackBufferCount = 0;

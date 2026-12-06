@@ -5,22 +5,19 @@
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cmath>
+#include <format>
 
-DirectX::XMFLOAT3 GltfVertexFrameBuilder::BuildNormal(const DirectX::XMFLOAT3& normal)
+DirectX::XMFLOAT3 GltfVertexFrameBuilder::BuildNormal(const DirectX::XMFLOAT3& normal, std::size_t vertexIndex)
 {
-	if (!IsFinite(normal))
-	{
-		throw Diagnostics::Error("glTF primitive contains a non-finite vertex normal.");
-	}
 	const DirectX::XMVECTOR direction = DirectX::XMLoadFloat3(&normal);
 	const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(direction));
 	if (lengthSquared <= kMinimumDirectionLengthSquared)
 	{
-		throw Diagnostics::Error("glTF primitive contains a zero-length vertex normal.");
+		throw Diagnostics::Error(std::format("glTF vertex {} has a zero-length normal.", vertexIndex));
 	}
 	if (std::abs(lengthSquared - 1.0f) > kUnitFrameTolerance)
 	{
-		throw Diagnostics::Error("glTF primitive contains a non-unit vertex normal; repair the source mesh.");
+		throw Diagnostics::Error(std::format("glTF vertex {} has a non-unit normal. Repair the source mesh.", vertexIndex));
 	}
 
 	DirectX::XMFLOAT3 normalizedNormal;

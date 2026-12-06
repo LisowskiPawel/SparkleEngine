@@ -16,6 +16,7 @@ public:
 	};
 
 	ShaderSourceMountTable(const std::filesystem::path& engineRoot, const std::filesystem::path& projectRoot, std::span<const PluginMount> pluginMounts = {});
+	static const ShaderSourceMountTable& WorkspaceMounts();
 
 	std::string CanonicalizeVirtualPath(std::string_view path) const;
 	std::string ResolveInclude(std::string_view includerPath, std::string_view includePath) const;

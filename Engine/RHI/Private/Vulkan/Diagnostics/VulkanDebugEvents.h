@@ -10,12 +10,13 @@ struct VulkanDebugEventFunctions final
 	PFN_vkCmdBeginDebugUtilsLabelEXT BeginLabel = nullptr;
 	PFN_vkCmdEndDebugUtilsLabelEXT EndLabel = nullptr;
 	PFN_vkCmdInsertDebugUtilsLabelEXT InsertLabel = nullptr;
+
+	bool SupportsScopes() const noexcept { return BeginLabel != nullptr && EndLabel != nullptr; }
 };
 
 class VulkanDebugEvents final
 {
 public:
-	static bool SupportsScopes(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& functions) noexcept;
 	static void BeginScope(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& functions, std::string_view label, RhiDiagnosticLabelColor color) noexcept;
 	static void EndScope(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& functions) noexcept;
 	static void InsertMarker(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& functions, std::string_view label, RhiDiagnosticLabelColor color) noexcept;

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "/Engine/Resources/ObjectShaderData.hlsli"
-
+#include "/Engine/Resources/MaterialShaderData.hlsli"
 #include "/Engine/Resources/Samplers.hlsli"
+
 #include "/Engine/Geometry/Basis.hlsli"
 #include "/Engine/Geometry/PixelInput.hlsli"
 #include "/Engine/Material/MaterialAlpha.hlsli"
@@ -20,11 +20,11 @@ Texture2D TextureSubsurfaceStrength;
 
 namespace RasterMaterial
 {
-	void ApplyAlphaMode(float alpha)
+	void ApplyAlphaMode(MaterialShaderData material, float alpha)
 	{
-		if (AlphaMode == MaterialAlpha::Mask)
+		if (material.AlphaMode == MaterialAlpha::Mask)
 		{
-			clip(alpha - AlphaCutoff);
+			clip(alpha - material.AlphaCutoff);
 		}
 	}
 
@@ -45,97 +45,106 @@ namespace RasterMaterial
 		uint AlphaMode;
 	};
 
-	float4 SampleBaseColor(float2 uv)
+	float4 SampleTexture(MaterialShaderData material, Texture2D texture, uint slot, float2 uv)
 	{
-		const bool bHasBaseColorTexture = MaterialTextures::HasTexture(TextureFlags, MaterialTextures::TextureSlotBaseColor);
-		return bHasBaseColorTexture ? TextureBaseColor.Sample(SamplerAniso16xWrap, uv) * BaseColor : BaseColor;
+		const MaterialTextureMappingData mapping = material.TextureMappings[slot];
+		const float2 mappedUv = MaterialTextures::TransformUv(uv, mapping);
+		return texture.Sample(SamplerAniso16xWrap, mappedUv);
 	}
 
-	float3 SampleNormalTangent(float2 uv)
+	float4 SampleBaseColor(MaterialShaderData material, float2 uv)
 	{
-		if (!MaterialTextures::HasTexture(TextureFlags, MaterialTextures::TextureSlotNormal))
+		const bool bHasBaseColorTexture = MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotBaseColor);
+		return bHasBaseColorTexture ? SampleTexture(material, TextureBaseColor, MaterialTextures::TextureSlotBaseColor, uv) * material.BaseColor : material.BaseColor;
+	}
+
+	float3 SampleNormalTangent(MaterialShaderData material, float2 uv)
+	{
+		if (!MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotNormal))
 		{
 			return float3(0.0f, 0.0f, 1.0f);
 		}
 
-		const float3 sampledNormal = TextureNormal.Sample(SamplerAniso16xWrap, uv).rgb;
-		return DecodeTangentNormal(sampledNormal, NormalScale, TextureFlags);
+		const float3 sampledNormal = SampleTexture(material, TextureNormal, MaterialTextures::TextureSlotNormal, uv).rgb;
+		return DecodeTangentNormal(sampledNormal, material.TextureMappings[MaterialTextures::TextureSlotNormal].Strength, material.TextureFlags);
 	}
 
-	float SampleRoughness(float2 uv)
+	float SampleRoughness(MaterialShaderData material, float2 uv)
 	{
-		if (!MaterialTextures::HasTexture(TextureFlags, MaterialTextures::TextureSlotRoughness))
+		if (!MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotRoughness))
 		{
-			return Roughness;
+			return material.Roughness;
 		}
 
-		return TextureRoughness.Sample(SamplerAniso16xWrap, uv).r * Roughness;
+		return SampleTexture(material, TextureRoughness, MaterialTextures::TextureSlotRoughness, uv).r * material.Roughness;
 	}
 
-	float3 SampleEmissive(float2 uv)
+	float3 SampleEmissive(MaterialShaderData material, float2 uv)
 	{
 		if (EmissiveEnabled == 0u)
 		{
 			return 0.0f.xxx;
 		}
-		if (!MaterialTextures::HasTexture(TextureFlags, MaterialTextures::TextureSlotEmissive))
+		if (!MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotEmissive))
 		{
-			return EmissiveColor;
+			return material.EmissiveColor;
 		}
 
-		return TextureEmissive.Sample(SamplerAniso16xWrap, uv).rgb * EmissiveColor;
+		return SampleTexture(material, TextureEmissive, MaterialTextures::TextureSlotEmissive, uv).rgb * material.EmissiveColor;
 	}
 
-	float SampleMetallic(float2 uv)
+	float SampleMetallic(MaterialShaderData material, float2 uv)
 	{
-		if (!MaterialTextures::HasTexture(TextureFlags, MaterialTextures::TextureSlotMetallic))
+		if (!MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotMetallic))
 		{
-			return Metallic;
+			return material.Metallic;
 		}
 
-		return TextureMetallic.Sample(SamplerAniso16xWrap, uv).r * Metallic;
+		return SampleTexture(material, TextureMetallic, MaterialTextures::TextureSlotMetallic, uv).r * material.Metallic;
 	}
 
-	float SampleAmbientOcclusion(float2 uv)
+	float SampleAmbientOcclusion(MaterialShaderData material, float2 uv)
 	{
-		if (!MaterialTextures::HasTexture(TextureFlags, MaterialTextures::TextureSlotOcclusion))
+		if (!MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotOcclusion))
 		{
 			return 1.0f;
 		}
 
-		return TextureOcclusion.Sample(SamplerAniso16xWrap, uv).r;
+		const float sampledOcclusion = SampleTexture(material, TextureOcclusion, MaterialTextures::TextureSlotOcclusion, uv).r;
+		return lerp(1.0f, sampledOcclusion, material.TextureMappings[MaterialTextures::TextureSlotOcclusion].Strength);
 	}
 
-	float3 SampleSubsurfaceColor(float2 uv)
+	float3 SampleSubsurfaceColor(MaterialShaderData material, float2 uv)
 	{
-		if (!MaterialTextures::HasTexture(TextureFlags, MaterialTextures::TextureSlotSubsurfaceColor))
+		if (!MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotSubsurfaceColor))
 		{
-			return SubsurfaceColor;
+			return material.SubsurfaceColor;
 		}
 
-		return TextureSubsurfaceColor.Sample(SamplerAniso16xWrap, uv).rgb * SubsurfaceColor;
+		return SampleTexture(material, TextureSubsurfaceColor, MaterialTextures::TextureSlotSubsurfaceColor, uv).rgb * material.SubsurfaceColor;
 	}
 
-	float SampleSubsurfaceStrength(float2 uv)
+	float SampleSubsurfaceStrength(MaterialShaderData material, float2 uv)
 	{
-		if (!MaterialTextures::HasTexture(TextureFlags, MaterialTextures::TextureSlotSubsurfaceStrength))
+		if (!MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotSubsurfaceStrength))
 		{
-			return SubsurfaceStrength;
+			return material.SubsurfaceStrength;
 		}
 
-		return TextureSubsurfaceStrength.Sample(SamplerAniso16xWrap, uv).r * SubsurfaceStrength;
+		return SampleTexture(material, TextureSubsurfaceStrength, MaterialTextures::TextureSlotSubsurfaceStrength, uv).r * material.SubsurfaceStrength;
 	}
 
 	Properties Sample(PS::Input input)
 	{
+		const MaterialShaderData material = SceneMaterials[MaterialSlot];
 		Properties properties;
-		const float4 baseColor = SampleBaseColor(input.TexCoord);
+		const float4 baseColor = SampleBaseColor(material, input.TexCoord);
 		properties.BaseColor = baseColor.rgb;
 		properties.Alpha = baseColor.a;
-		properties.AlphaMode = AlphaMode;
-		ApplyAlphaMode(properties.Alpha);
+		properties.AlphaMode = material.AlphaMode;
+		ApplyAlphaMode(material, properties.Alpha);
 
-		const float3 normalTangent = SampleNormalTangent(input.TexCoord);
+		const float3 normalTangent = SampleNormalTangent(material, input.TexCoord);
 		const float tangentSign = input.TangentWorld.w >= 0.0f ? 1.0f : -1.0f;
 		const float3 bitangentWorld = ComputeBitangentFromSign(input.NormalWorld, input.TangentWorld.xyz, tangentSign);
 		properties.NormalWorld = TransformTangentNormalToWorld(normalTangent, input.NormalWorld, input.TangentWorld.xyz, bitangentWorld);
@@ -144,13 +153,13 @@ namespace RasterMaterial
 			properties.NormalWorld = -properties.NormalWorld;
 		}
 
-		properties.Roughness = SampleRoughness(input.TexCoord);
-		properties.Metallic = SampleMetallic(input.TexCoord);
-		properties.DielectricF0 = saturate(F0);
-		properties.AmbientOcclusion = SampleAmbientOcclusion(input.TexCoord);
-		properties.SubsurfaceColor = SampleSubsurfaceColor(input.TexCoord);
-		properties.SubsurfaceStrength = SampleSubsurfaceStrength(input.TexCoord);
-		properties.Emissive = SampleEmissive(input.TexCoord);
+		properties.Roughness = SampleRoughness(material, input.TexCoord);
+		properties.Metallic = SampleMetallic(material, input.TexCoord);
+		properties.DielectricF0 = saturate(material.F0);
+		properties.AmbientOcclusion = SampleAmbientOcclusion(material, input.TexCoord);
+		properties.SubsurfaceColor = SampleSubsurfaceColor(material, input.TexCoord);
+		properties.SubsurfaceStrength = SampleSubsurfaceStrength(material, input.TexCoord);
+		properties.Emissive = SampleEmissive(material, input.TexCoord);
 		return properties;
 	}
 }

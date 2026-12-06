@@ -80,18 +80,15 @@ public:
 
 	static WorldPose ComputeWorldPose(const aiLight& source, ImportedLightKind kind, const aiNode& node, float sourceMetersPerUnit)
 	{
-		const aiVector3D position = aiVector3D(source.mPosition.x, source.mPosition.y, -source.mPosition.z) * sourceMetersPerUnit;
-		const aiVector3D localDirection(source.mDirection.x, source.mDirection.y, -source.mDirection.z);
-		const aiVector3D up(source.mUp.x, source.mUp.y, -source.mUp.z);
 		WorldPose pose;
 
 		if (kind == ImportedLightKind::Point)
 		{
-			pose.Transform = AssimpNodeTransformConverter::BuildNodeAttachedTranslation(node, position);
+			pose.Transform = AssimpNodeTransformConverter::BuildNodeAttachedTranslation(node, source.mPosition, sourceMetersPerUnit);
 		}
 		else
 		{
-			pose.Transform = AssimpNodeTransformConverter::BuildNodeAttachedOrientation(node, position, localDirection, up);
+			pose.Transform = AssimpNodeTransformConverter::BuildNodeAttachedOrientation(node, source.mPosition, source.mDirection, source.mUp, sourceMetersPerUnit);
 		}
 		const DirectX::XMMATRIX lightWorld = DirectX::XMLoadFloat4x4(&pose.Transform);
 

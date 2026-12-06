@@ -22,10 +22,8 @@ MaterialHandle LevelResources::BindMaterial(MaterialHandle localMaterial, std::u
 	}
 	if (!m_defaultMaterialIndex)
 	{
-		MaterialDesc material;
-		material.name = "Scene_DefaultMaterial";
 		m_defaultMaterialIndex = static_cast<std::uint32_t>(m_materials.size());
-		m_materials.push_back(std::move(material));
+		m_materials.emplace_back();
 	}
 	return MaterialHandle(*m_defaultMaterialIndex, sceneIdentity);
 }

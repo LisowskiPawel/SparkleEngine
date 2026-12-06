@@ -9,6 +9,7 @@
 #include "RHI/Public/Interop/ResourceState.h"
 #include "Scene/GpuScene/RenderSceneGpuBindings.h"
 #include "ShaderData/LightGpuData.h"
+#include "ShaderData/MaterialShaderData.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 
 template <typename TValue> static FrameGraphBufferHandle DeclareRenderSceneGpuBuffer(FrameGraphBuilder& builder, const char* name)
@@ -44,12 +45,12 @@ RenderSceneGpuResources DeclareRenderSceneGpuResources(FrameGraphBuilder& builde
 	            .MeshInstanceSlots = DeclareRenderSceneGpuBuffer<std::uint32_t>(builder, "MeshInstanceSlots"),
 	            .JointMatrices = DeclareRenderSceneGpuBuffer<JointMatrixData>(builder, "JointMatrices"),
 	            .PreviousJointMatrices = DeclareRenderSceneGpuBuffer<JointMatrixData>(builder, "PreviousJointMatrices")},
+	    .Materials = DeclareRenderSceneGpuBuffer<MaterialShaderData>(builder, "SceneMaterials"),
 	    .RayTracing = RenderSceneGpuRayTracingResources{
 	        .Vertices = DeclareRenderSceneGpuBuffer<RayTracingHitVertex>(builder, "RayTracingHitVertices"),
 	        .SkinInfluences = DeclareRenderSceneGpuBuffer<VertexSkinInfluenceData>(builder, "RayTracingHitSkinInfluences"),
 	        .Indices = DeclareRenderSceneGpuBuffer<std::uint32_t>(builder, "RayTracingHitIndices"),
-	        .Instances = DeclareRenderSceneGpuBuffer<RayTracingHitInstance>(builder, "RayTracingHitInstances"),
-	        .Materials = DeclareRenderSceneGpuBuffer<RayTracingHitMaterial>(builder, "RayTracingHitMaterials")}};
+	        .Instances = DeclareRenderSceneGpuBuffer<RayTracingHitInstance>(builder, "RayTracingHitInstances")}};
 }
 
 void BindRenderSceneGpuResources(FrameGraph& graph, const RenderSceneGpuResources& resources, const RenderSceneGpuBindings& sceneGpuBindings) noexcept
@@ -64,6 +65,7 @@ void BindRenderSceneGpuResources(FrameGraph& graph, const RenderSceneGpuResource
 	BindRenderSceneGpuBuffer(graph, resources.Geometry.JointMatrices, sceneGpuBindings.Geometry.JointMatrices, "JointMatrices");
 
 	BindRenderSceneGpuBuffer(graph, resources.Geometry.PreviousJointMatrices, sceneGpuBindings.Geometry.PreviousJointMatrices, "PreviousJointMatrices");
+	BindRenderSceneGpuBuffer(graph, resources.Materials, sceneGpuBindings.Materials, "SceneMaterials");
 
 	BindRenderSceneGpuBuffer(graph, resources.RayTracing.Vertices, sceneGpuBindings.RayTracing.Vertices, "RayTracingHitVertices");
 
@@ -71,5 +73,4 @@ void BindRenderSceneGpuResources(FrameGraph& graph, const RenderSceneGpuResource
 
 	BindRenderSceneGpuBuffer(graph, resources.RayTracing.Indices, sceneGpuBindings.RayTracing.Indices, "RayTracingHitIndices");
 	BindRenderSceneGpuBuffer(graph, resources.RayTracing.Instances, sceneGpuBindings.RayTracing.Instances, "RayTracingHitInstances");
-	BindRenderSceneGpuBuffer(graph, resources.RayTracing.Materials, sceneGpuBindings.RayTracing.Materials, "RayTracingHitMaterials");
 }

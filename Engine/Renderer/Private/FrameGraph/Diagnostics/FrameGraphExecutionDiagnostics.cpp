@@ -21,7 +21,7 @@ bool FrameGraphExecutionDiagnostics::ShouldEmitFramePassMarkers() const noexcept
 {
 	const RendererDiagnosticMarkerVerbosity verbosity = CVarRendererDiagnosticMarkerVerbosity.Get();
 
-	return m_backendDiagnostics.GetCapabilities().bRequiresBaselineScopes || verbosity == RendererDiagnosticMarkerVerbosity::FramePass || verbosity == RendererDiagnosticMarkerVerbosity::Detailed;
+	return m_backendDiagnostics.RequiresBaselineScopes() || verbosity == RendererDiagnosticMarkerVerbosity::FramePass || verbosity == RendererDiagnosticMarkerVerbosity::Detailed;
 }
 
 bool FrameGraphExecutionDiagnostics::ShouldEmitDetailedMarkers() const noexcept
@@ -41,25 +41,17 @@ void FrameGraphExecutionDiagnostics::InsertPassAliasingBarrierMarker(const Frame
 		return;
 	}
 
-	std::string marker = passRecord.diagnosticName;
-	marker += ".AliasingBarriers";
-	InsertDetailedMarker(marker);
+	InsertPassBarrierMarker(passRecord.passName, ".AliasingBarriers");
 }
 
 void FrameGraphExecutionDiagnostics::InsertPassResourceBarrierMarker(const FrameGraphPassNode& passRecord) const
 {
-	if (!ShouldEmitDetailedMarkers())
-	{
-		return;
-	}
-	if (passRecord.compiledBarriers.empty() && passRecord.compiledReleaseBarriers.empty())
+	if (!ShouldEmitDetailedMarkers() || (passRecord.compiledBarriers.empty() && passRecord.compiledReleaseBarriers.empty()))
 	{
 		return;
 	}
 
-	std::string marker = passRecord.diagnosticName;
-	marker += ".ResourceBarriers";
-	InsertDetailedMarker(marker);
+	InsertPassBarrierMarker(passRecord.passName, ".ResourceBarriers");
 }
 
 void FrameGraphExecutionDiagnostics::InsertFrameBeginAliasingBarrierMarker() const
@@ -81,4 +73,12 @@ void FrameGraphExecutionDiagnostics::InsertFrameEndResourceBarrierMarker() const
 void FrameGraphExecutionDiagnostics::InsertDetailedMarker(std::string_view label) const
 {
 	m_commands.InsertDiagnosticMarker(label, kFrameGraphDetailMarkerColor);
+}
+
+void FrameGraphExecutionDiagnostics::InsertPassBarrierMarker(std::string_view passName, std::string_view suffix) const
+{
+	std::string marker{"Renderer.FrameGraph."};
+	marker.append(passName);
+	marker.append(suffix);
+	InsertDetailedMarker(marker);
 }

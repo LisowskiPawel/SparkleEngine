@@ -41,7 +41,6 @@ public:
 
 			ImportedMaterialVariant importedVariant;
 			importedVariant.name = data.variants[variantIndex].name;
-			importedVariant.sourceVariantIndex = static_cast<std::uint32_t>(variantIndex);
 			importedScene.materialVariants.push_back(std::move(importedVariant));
 		}
 	}

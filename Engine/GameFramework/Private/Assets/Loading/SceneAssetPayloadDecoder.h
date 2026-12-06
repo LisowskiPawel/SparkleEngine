@@ -4,11 +4,11 @@ struct SceneAssetPayload;
 
 namespace Assets
 {
-	struct LoadedSceneManifest;
+	struct CookedSceneManifest;
 	class CookedAssetFileSet;
 
 	namespace SceneAssetPayloadDecoder
 	{
-		void DecodeMetadata(const LoadedSceneManifest& manifest, CookedAssetFileSet& files, bool bImportLights, SceneAssetPayload& payload);
+		void DecodeMetadata(const CookedSceneManifest& manifest, CookedAssetFileSet& files, bool bImportLights, SceneAssetPayload& payload);
 	}
 }

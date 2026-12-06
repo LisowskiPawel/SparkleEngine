@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
+#include "ToolOutputPaths.h"
 
 #include "Cooking/Planning/ShaderCookPlanBuilder.h"
 
@@ -40,7 +41,7 @@ static void ValidateTargets(std::span<const ShaderTarget> targets)
 
 static ShaderDependencyManifest ReadDependencyManifest(const ShaderCookSettings& settings)
 {
-	const std::filesystem::path dependencyPath = ShaderDependencyManifest::GetPath(Filesystem::GetCookedShaderRootPath());
+	const auto dependencyPath = SparkleTools::ShaderDependencyManifestPath(Filesystem::GetCookedShaderRootPath());
 	if (!settings.changedVirtualPaths.empty())
 	{
 		return ShaderDependencyManifest::ReadRequired(dependencyPath);
@@ -55,21 +56,6 @@ static ShaderDependencyManifest ReadDependencyManifest(const ShaderCookSettings&
 	return {};
 }
 
-static ShaderContractCatalog BuildValidatedCatalog()
-{
-	ShaderContractCatalog catalog = BuildShaderContractCatalog(ShaderContractSelectionKind::All, {});
-	const std::vector<ShaderContractVerificationFailure> contractFailures = ValidateShaderContracts(catalog);
-	if (catalog.empty())
-	{
-		throw Diagnostics::Error("Shader catalog is empty.");
-	}
-	if (!contractFailures.empty())
-	{
-		throw Diagnostics::Error("Shader contract invalid " + FormatShaderContractFailure(contractFailures.front()));
-	}
-	return catalog;
-}
-
 static void SelectShaders(const ShaderCookSettings& settings, const ShaderContractCatalog& catalog, ShaderCookPipelinePlan& plan)
 {
 	plan.registeredShaderTypes.reserve(catalog.size());
@@ -78,7 +64,6 @@ static void SelectShaders(const ShaderCookSettings& settings, const ShaderContra
 		plan.registeredShaderTypes.push_back(shader.shaderTypeId);
 	}
 	plan.shaders = SelectShadersForCook(settings, plan.dependencyManifest, catalog);
-	plan.shaderOutputs.resize(plan.shaders.size());
 }
 
 static const ShaderBackendDescriptor& ResolveBackendDescriptor(std::vector<ShaderBackendDescriptor>& backends, std::string_view name)
@@ -91,7 +76,7 @@ static const ShaderBackendDescriptor& ResolveBackendDescriptor(std::vector<Shade
 	return backends.emplace_back(QueryShaderBackend(name));
 }
 
-static void BuildCompileJobs(const ShaderCookSettings& settings, const ShaderContractCatalog& catalog, ShaderCookPipelinePlan& plan, const ToolWorkProgressCallback& progress)
+static void BuildCompileJobs(const ShaderCookSettings& settings, const ShaderContractCatalog& catalog, ShaderCookPipelinePlan& plan)
 {
 	if (plan.shaders.empty())
 	{
@@ -99,27 +84,17 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, const ShaderCon
 	}
 	const ShaderCompileJobBuilder jobBuilder(catalog);
 	std::vector<ShaderBackendDescriptor> backends;
-	const std::size_t planningWork = plan.shaders.size() * settings.targets.size();
-	std::size_t completedPlanningWork = 0;
-	if (progress)
-	{
-		progress({.Action = "Planning shader compile jobs", .Total = planningWork});
-	}
+	plan.jobs.reserve(plan.shaders.size() * settings.targets.size());
 	for (std::size_t shaderIndex = 0; shaderIndex < plan.shaders.size(); ++shaderIndex)
 	{
-		plan.shaderOutputs[shaderIndex].reserve(settings.targets.size());
+		const ShaderCookDesc& shader = plan.shaders[shaderIndex];
 		for (const ShaderTarget target : settings.targets)
 		{
-			const ShaderCookDesc& shader = plan.shaders[shaderIndex];
 			const std::string backendName = ResolveShaderBackendName(shader.sourcePath, target, settings.backendName);
 			const ShaderBackendDescriptor& backend = ResolveBackendDescriptor(backends, backendName);
 			ShaderCompileJob job = jobBuilder.Build(settings, shader, target, backend);
 			job.ShaderIndex = shaderIndex;
 			plan.jobs.push_back(std::move(job));
-			if (progress)
-			{
-				progress({.Action = "Planned shader", .Item = plan.shaders[shaderIndex].shaderTypeName, .Completed = ++completedPlanningWork, .Total = planningWork});
-			}
 		}
 	}
 }
@@ -154,14 +129,15 @@ static void BuildDependencyManifest(ShaderCookPipelinePlan& plan)
 	}
 }
 
-ShaderCookPipelinePlan BuildShaderCookPlan(const ShaderCookSettings& settings, const ToolWorkProgressCallback& progress)
+ShaderCookPipelinePlan BuildShaderCookPlan(const ShaderCookSettings& settings)
 {
 	ValidateTargets(settings.targets);
 	ShaderCookPipelinePlan plan;
 	plan.dependencyManifest = ReadDependencyManifest(settings);
-	const ShaderContractCatalog catalog = BuildValidatedCatalog();
+	const ShaderContractCatalog catalog = BuildShaderContractCatalog();
+	ValidateShaderContracts(catalog);
 	SelectShaders(settings, catalog, plan);
-	BuildCompileJobs(settings, catalog, plan, progress);
+	BuildCompileJobs(settings, catalog, plan);
 	BuildDependencyManifest(plan);
 	return plan;
 }

@@ -10,6 +10,11 @@ FrameGraphBuilder::FrameGraphBuilder(FrameGraph& frameGraph, const RenderPassRun
 {
 }
 
+void FrameGraphBuilder::AddPass(std::string_view name, EFrameGraphPassKind kind, FrameGraph::SetupCallback setup, FrameGraph::ExecuteCallback execute, EFrameGraphQueuePreference queuePreference)
+{
+	m_frameGraph.AddPass(name, kind, queuePreference, std::move(setup), std::move(execute));
+}
+
 FrameGraphTextureHandle FrameGraphBuilder::ImportBackBuffer(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept
 {
 	return m_frameGraph.ImportBackBuffer(desc, initialState);

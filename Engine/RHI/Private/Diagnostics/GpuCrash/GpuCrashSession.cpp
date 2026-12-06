@@ -73,12 +73,10 @@ GpuCrashSession::GpuCrashSession(ERhiBackendApi api, const RhiGpuCrashLaunch& la
 
 	constexpr std::string_view unknownMarker = "unknown: marker capacity, nesting or label limit; frame/recording unavailable";
 	std::copy(unknownMarker.begin(), unknownMarker.end(), m_unknown.Text.begin());
-#if SPARKLE_RHI_WITH_D3D12
 	if (api == ERhiBackendApi::D3D12)
 	{
 		PrepareD3D12GpuCrash();
 	}
-#endif
 	const auto watched = api == ERhiBackendApi::D3D12 ? GFSDK_Aftermath_GpuCrashDumpWatchedApiFlags_DX : GFSDK_Aftermath_GpuCrashDumpWatchedApiFlags_Vulkan;
 	HMODULE callbackModule = nullptr;
 

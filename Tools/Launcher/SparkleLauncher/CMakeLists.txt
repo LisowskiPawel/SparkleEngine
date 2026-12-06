@@ -126,7 +126,7 @@ target_link_libraries(SparkleLauncher
 )
 
 target_compile_features(SparkleLauncher PRIVATE cxx_std_20)
-sparkle_target_precompile_headers(SparkleLauncher
+target_precompile_headers(SparkleLauncher PRIVATE
     <filesystem>
     <memory>
     <string>
@@ -141,7 +141,7 @@ sparkle_configure_host_tool_target(SparkleLauncherCli)
 target_include_directories(SparkleLauncherCli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Private)
 target_link_libraries(SparkleLauncherCli PRIVATE CLI11::CLI11 SparkleLauncherCore SparkleCore)
 target_compile_features(SparkleLauncherCli PRIVATE cxx_std_20)
-sparkle_target_precompile_headers(SparkleLauncherCli <CLI/CLI.hpp>)
+target_precompile_headers(SparkleLauncherCli PRIVATE <CLI/CLI.hpp>)
 target_link_libraries(SparkleLauncher PRIVATE SparkleLauncherCli)
 
 if(MSVC)

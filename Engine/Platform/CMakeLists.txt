@@ -32,7 +32,7 @@ target_include_directories(SparklePlatform
 target_compile_features(SparklePlatform PUBLIC cxx_std_20)
 
 # Precompiled header (per-module PCH)
-sparkle_target_precompile_headers(SparklePlatform
+target_precompile_headers(SparklePlatform PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 

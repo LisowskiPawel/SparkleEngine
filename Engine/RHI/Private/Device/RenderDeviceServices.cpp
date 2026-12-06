@@ -13,16 +13,11 @@
 #endif
 #include "Device/RenderDeviceBackendFactory.h"
 #include "Device/RenderDeviceBackendServices.h"
-#include "CVars/RHICVars.h"
-#include "Presentation/RhiPresentationDefaults.h"
 
 #include "Window/Window.h"
 
 #include "Core/Public/Diagnostics/Logger.h"
-#include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
-#include <format>
-#include <string>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderDeviceServicesLogger, "RHI.Services");
@@ -32,41 +27,6 @@ struct RenderDeviceServices::State final
 	Threading::OwnerThread Owner{"RenderDeviceServices"};
 	std::unique_ptr<RenderDeviceBackendServices> Backend;
 };
-
-void RenderDeviceServices::FailCreation(std::string_view message) noexcept
-{
-	Diagnostics::Fatal(g_renderDeviceServicesLogger, __FILE__, __LINE__, message);
-}
-
-void RenderDeviceServices::FailUnsupportedBackend(ERhiBackendApi api) noexcept
-{
-	FailCreation(std::string("RHI backend '") + RhiBackendApiToString(api) + "' is not available in this RenderDeviceServices build.");
-}
-
-RhiPresentationConfiguration RenderDeviceServices::ResolvePresentationConfiguration() noexcept
-{
-	const RhiPresentationConfiguration configuration{.BackBufferCount = CVarBackBufferCount.Get(), .MaximumFramesInFlight = CVarMaximumFramesInFlight.Get()};
-	if (configuration.BackBufferCount < RhiPresentationDefaults::MinBackBufferCount || configuration.BackBufferCount > RhiPresentationDefaults::MaxBackBufferCount)
-	{
-		const std::string failureMessage = std::format(
-		    "r.BackBufferCount={} is outside the DXGI flip-model and Sparkle presentation range [2, 3]. Use r.MaximumFramesInFlight=1 "
-		    "for single-frame pacing.",
-		    configuration.BackBufferCount);
-
-		FailCreation(failureMessage);
-	}
-	if (configuration.MaximumFramesInFlight < RhiPresentationDefaults::MinFramesInFlight || configuration.MaximumFramesInFlight > RhiPresentationDefaults::MaxFramesInFlight)
-	{
-		const std::string failureMessage = std::format("r.MaximumFramesInFlight={} is outside the supported range [1, 3].", configuration.MaximumFramesInFlight);
-		FailCreation(failureMessage);
-	}
-	if (configuration.MaximumFramesInFlight > configuration.BackBufferCount)
-	{
-		const std::string failureMessage = std::format("r.MaximumFramesInFlight={} exceeds r.BackBufferCount={}.", configuration.MaximumFramesInFlight, configuration.BackBufferCount);
-		FailCreation(failureMessage);
-	}
-	return configuration;
-}
 
 RenderDeviceServices::RenderDeviceServices() noexcept :
     m_state(std::make_unique<State>())
@@ -90,51 +50,9 @@ const RenderDeviceBackendServices& RenderDeviceServices::GetBackendServices(std:
 	return *m_state->Backend;
 }
 
-std::unique_ptr<RenderDeviceServices> RenderDeviceServices::Create(Window& window, const RhiDeviceLaunch& launch) noexcept
+static void LogCreatedDevice(ERhiBackendApi backendApi, const RhiCapabilities& capabilities)
 {
-	const ERhiBackendApi backendApi = launch.BackendApi;
-	const RhiInterposerHooks interposerHooks = launch.InterposerHooks;
-	const RhiPresentationConfiguration presentationConfiguration = ResolvePresentationConfiguration();
-
-	auto services = std::unique_ptr<RenderDeviceServices>(new RenderDeviceServices());
-	std::unique_ptr<RenderDeviceBackendServices> backendServices;
-	switch (backendApi)
-	{
-		case ERhiBackendApi::D3D12:
-#if SPARKLE_RHI_WITH_D3D12
-			backendServices = CreateD3D12RenderDeviceServices(window, presentationConfiguration, interposerHooks);
-			break;
-#else
-			FailUnsupportedBackend(backendApi);
-			break;
-#endif
-		case ERhiBackendApi::Vulkan:
-#if SPARKLE_RHI_WITH_VULKAN
-			if (static_cast<bool>(interposerHooks))
-			{
-				FailCreation("Vulkan device creation received interposer hooks that only the D3D12 bridge implements.");
-			}
-			backendServices = CreateVulkanRenderDeviceServices(window, presentationConfiguration);
-			break;
-#else
-			FailUnsupportedBackend(backendApi);
-			break;
-#endif
-		case ERhiBackendApi::Unknown:
-		default:
-			FailUnsupportedBackend(backendApi);
-	}
-
-	services->m_state->Backend = std::move(backendServices);
-
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
-	services->m_externalCapture = launch.ExternalCapture;
-	if (launch.ExternalCapture)
-	{
-		services->GetBackendServices().BindExternalCapture(*launch.ExternalCapture);
-	}
-#endif
-	const RhiAdapterIdentity& adapter = services->GetCapabilities().ExternalFeatureInterop.Adapter;
+	const RhiAdapterIdentity& adapter = capabilities.ExternalFeatureInterop.Adapter;
 
 	SPDLOG_LOGGER_INFO(
 	    g_renderDeviceServicesLogger,
@@ -143,7 +61,21 @@ std::unique_ptr<RenderDeviceServices> RenderDeviceServices::Create(Window& windo
 	    adapter.Name,
 	    adapter.VendorId,
 	    adapter.DeviceId);
+}
 
+std::unique_ptr<RenderDeviceServices> RenderDeviceServices::Create(Window& window, const RhiDeviceLaunch& launch) noexcept
+{
+	auto services = std::unique_ptr<RenderDeviceServices>(new RenderDeviceServices());
+	services->m_state->Backend = CreateRenderDeviceBackend(window, launch);
+
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	services->m_externalCapture = launch.ExternalCapture;
+	if (launch.ExternalCapture)
+	{
+		services->GetBackendServices().BindExternalCapture(*launch.ExternalCapture);
+	}
+#endif
+	LogCreatedDevice(launch.BackendApi, services->GetCapabilities());
 	return services;
 }
 
@@ -198,7 +130,7 @@ void RenderDeviceServices::ResizeSwapChain() noexcept
 	GetBackendServices().ResizeSwapChain();
 }
 
-void RenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
+bool RenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
 {
 	RenderDeviceBackendServices& backendServices = GetBackendServices();
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
@@ -207,9 +139,21 @@ void RenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
 		m_externalCapture->BeginFrame(frameId);
 	}
 #endif
-	backendServices.BeginFrame(frameId);
+	if (!backendServices.BeginFrame(frameId))
+	{
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+		if (m_externalCapture)
+		{
+			m_externalCapture->InvalidateTarget();
+			m_externalCapture->EndFrame();
+		}
+#endif
+		return false;
+	}
+
 	RenderHardwareInterface& renderHardwareInterface = backendServices.GetRenderHardwareInterface();
 	renderHardwareInterface.GetDescriptorService().BeginFrame(renderHardwareInterface.GetCurrentFrameIndex());
+	return true;
 }
 
 void RenderDeviceServices::PrepareCommandRecording() noexcept
@@ -260,11 +204,6 @@ RhiSubmissionToken RenderDeviceServices::SubmitCurrentGraphicsCommandList(std::s
 void RenderDeviceServices::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
 {
 	GetBackendServices().QueueWait(waitQueue, executionToken);
-}
-
-void RenderDeviceServices::WaitForSubmission(RhiSubmissionToken token) noexcept
-{
-	GetBackendServices().WaitForSubmission(token);
 }
 
 bool RenderDeviceServices::IsSubmissionComplete(RhiSubmissionToken token) const noexcept

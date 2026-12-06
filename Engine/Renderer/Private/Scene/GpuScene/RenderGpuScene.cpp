@@ -6,6 +6,8 @@
 #include "Scene/GpuScene/Geometry/RenderGpuGeometryState.h"
 #include "Scene/GpuScene/Lighting/RenderGpuLighting.h"
 #include "Scene/GpuScene/RayTracing/RenderGpuRayTracing.h"
+#include "Scene/Materials/RenderMaterialGeneration.h"
+#include "Scene/Preparation/PreparedRenderScene.h"
 
 #include <array>
 
@@ -24,6 +26,7 @@ struct RenderGpuScene::Impl final
 		Geometry.Update(preparedScene, view);
 		bindings.Lighting = Lighting.Update(preparedScene, frameIndex);
 		bindings.Geometry = GeometryBuffers.Update(Geometry, frameIndex);
+		bindings.Materials = preparedScene.materialGeneration->GetMaterialBufferBinding();
 		bindings.RayTracing = RayTracing.Update(preparedScene, frameIndex);
 		return bindings;
 	}

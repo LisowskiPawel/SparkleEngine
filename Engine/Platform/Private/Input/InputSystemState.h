@@ -8,25 +8,37 @@
 
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 
+struct SDL_MouseButtonEvent;
 struct SdlWindowEvent;
 
 struct InputSystem::State final
 {
 	static constexpr std::size_t RoutedLayerCount = static_cast<std::size_t>(InputLayer::Count) - 1;
 
+	struct PointerAction final
+	{
+		explicit PointerAction(PointerAction*& active) noexcept;
+		~PointerAction();
+
+		PointerAction*& Slot;
+		PointerAction* Previous;
+		bool bCanceled = false;
+	};
+
 	void HandleWindowEvent(const SdlWindowEvent& event);
+	void RouteMouseButton(const SDL_MouseButtonEvent& event);
 	InputState& GetRoutedState(InputLayer layer) noexcept;
 	void SetActiveLayer(InputLayer layer);
 
 	bool ReleaseRelativeMode();
-	bool DisableNativeRelativeMode();
+	static bool DisableNativeRelativeMode(Window& window);
 
 	void CancelInput();
 	void CancelPointerInput();
 	void CancelLayer(InputLayer layer);
+	void CancelPointerActions() noexcept;
 
 	void ReleaseStateKeys(const InputState& state, InputLayer layer);
 	void ReleaseStateMouseButtons(const InputState& state, InputLayer layer);
@@ -43,7 +55,7 @@ struct InputSystem::State final
 	InputState GlobalState;
 	std::array<InputState, RoutedLayerCount> LayerStates;
 	std::optional<InputLayer> MouseCaptureLayer;
-	std::uint64_t CancellationEpoch = 0;
+	PointerAction* ActivePointerAction = nullptr;
 	Window* BoundWindow = nullptr;
 	ScopedEventHandle WindowEventHandle;
 	ScopedEventHandle WindowCancellationHandle;

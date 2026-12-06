@@ -1,9 +1,16 @@
 #pragma once
 
-#include "CookedSceneBuild.h"
-#include "SourceImportOutput.h"
+#include <span>
+#include <vector>
+
+struct ImportedLight;
+
+namespace Assets
+{
+	struct CookedSceneLightRecord;
+}
 
 namespace CookedSceneLightBuilder
 {
-	void BuildLights(const SourceImportOutput& importOutput, CookedSceneBuild& outBuild);
+	void BuildLights(std::span<const ImportedLight> lights, std::vector<Assets::CookedSceneLightRecord>& records);
 }

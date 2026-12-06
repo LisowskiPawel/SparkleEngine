@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Core/Public/CoreAPI.h"
-
 #include <cstdint>
 
 enum class Key : std::uint8_t
@@ -121,10 +119,3 @@ enum class Key : std::uint8_t
 
 	Count
 };
-
-SPARKLE_CORE_API bool IsLetterKey(Key key) noexcept;
-SPARKLE_CORE_API bool IsNumberKey(Key key) noexcept;
-SPARKLE_CORE_API bool IsFunctionKey(Key key) noexcept;
-SPARKLE_CORE_API bool IsNumpadKey(Key key) noexcept;
-SPARKLE_CORE_API bool IsModifierKey(Key key) noexcept;
-SPARKLE_CORE_API bool IsNavigationKey(Key key) noexcept;

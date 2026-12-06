@@ -1,8 +1,16 @@
 #pragma once
 
-#include "SourceImportOutput.h"
+#include "Types/ImportedScene.h"
 
+#include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <string_view>
 
-bool SupportsSourceScenePath(const std::filesystem::path& filePath);
-SourceImportOutput ImportSourceScene(const std::filesystem::path& filePath);
+struct RequiredSourceAnimation final
+{
+	std::uint32_t sourceIndex;
+	std::string_view name;
+};
+
+ImportedScene ImportSourceScene(const std::filesystem::path& filePath, std::optional<RequiredSourceAnimation> requiredAnimation = std::nullopt);

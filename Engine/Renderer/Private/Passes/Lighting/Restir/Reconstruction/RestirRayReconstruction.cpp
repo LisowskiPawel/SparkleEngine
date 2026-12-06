@@ -9,21 +9,21 @@
 #include "Providers/RendererImageProviderStack.h"
 #include "RayReconstruction/RayReconstructionPass.h"
 
-void AddRestirRayReconstructionPass(
+FrameGraphTextureHandle AddRestirRayReconstructionPass(
     FrameGraphBuilder& builder,
     const RenderFrame& frame,
     RenderViewportExtent sceneExtent,
     RendererImageProviderStack& imageProviders,
-    RenderFrameGraphResources& resources)
+    const RenderFrameGraphResources& resources)
 {
 	if (!ShouldUseRayReconstruction(frame.View.viewMode))
 	{
-		return;
+		return resources.Transient.Scene.SceneColor;
 	}
 
 	const RayReconstructionPassResources providerInputs = CreateRestirRayReconstructionResources(builder, sceneExtent, resources);
 
 	AddRayReconstructionPass(builder, *imageProviders.GetRayReconstructionProvider(), "DlssRayReconstruction", sceneExtent, sceneExtent, providerInputs);
 
-	resources.Presentation.SceneColorInput = providerInputs.OutputColor;
+	return providerInputs.OutputColor;
 }

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Frame/Graph/RenderFrameGraphSettings.h"
 #include "FrameGraph/FrameGraphTextureHandle.h"
+#include "Renderer/Public/Viewport/ViewportContracts.h"
 
 class FrameGraphBuilder;
 
-FrameGraphTextureHandle AddOutputEncodingPass(FrameGraphBuilder& builder, const RenderFrameGraphSettings& settings, FrameGraphTextureHandle displayLinearColor);
+FrameGraphTextureHandle AddOutputEncodingPass(FrameGraphBuilder& builder, RenderViewportExtent outputExtent, FrameGraphTextureHandle displayLinearColor);

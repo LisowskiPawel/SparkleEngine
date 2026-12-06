@@ -11,48 +11,42 @@
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Files/FileSetPublication.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
+#include "ToolOutputPaths.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 
 #include <utility>
 
-void PrepareShaderProducts(ShaderCookPipelinePlan& plan, std::span<ShaderCompileResult> compileResults)
+static void ValidateCompiledJobs(std::span<const ShaderCompileJob> jobs, std::span<const ShaderCompileResult> compileResults)
 {
-	for (std::size_t jobIndex = 0; jobIndex < plan.jobs.size(); ++jobIndex)
+	if (jobs.size() != compileResults.size())
 	{
-		const ShaderCompileJob& job = plan.jobs[jobIndex];
-		const ShaderCookDesc& shader = plan.shaders[job.ShaderIndex];
-		ShaderCompileResult& compiled = compileResults[jobIndex];
-		if (compiled.ShaderType != job.Request.ShaderType || compiled.Target != job.Request.Target || compiled.InputHash != job.InputHash)
+		throw Diagnostics::Error("Shader compile results do not cover the planned jobs.");
+	}
+	for (std::size_t jobIndex = 0; jobIndex < jobs.size(); ++jobIndex)
+	{
+		const ShaderCompileJob& job = jobs[jobIndex];
+		const ShaderCompileResult& result = compileResults[jobIndex];
+		if (result.ShaderType != job.Request.ShaderType || result.Target != job.Request.Target || result.InputHash != job.InputHash)
 		{
 			throw Diagnostics::Error("Shader compile result does not match its immutable job identity.");
 		}
-		plan.shaderOutputs[job.ShaderIndex].push_back(
-		    ShaderCookProduct{
-		        .shaderTypeId = shader.shaderTypeId,
-		        .target = compiled.Target,
-		        .features = shader.features,
-		        .rayTracing = shader.rayTracing,
-		        .parameterLayout = shader.parameterLayout,
-		        .bindingRemaps = job.Request.DescriptorBindingRemaps,
-		        .compiled = std::move(compiled.Output)});
 	}
 }
 
-ShaderCookOutput PublishShaderArtifacts(
+ShaderCookResult PublishShaderArtifacts(
     const ShaderCookPipelinePlan& plan,
     std::span<const ShaderCompileResult> compileResults,
     const ShaderCookSettings& settings,
     const std::filesystem::path& outputDirectory)
 {
+	ValidateCompiledJobs(plan.jobs, compileResults);
 	const bool bReplaceCompleteCatalog = settings.shaderId.empty() && settings.changedVirtualPaths.empty();
 
-	const std::filesystem::path debugDirectory = settings.debugArtifactDirectory.empty()
-	    ? (Filesystem::ResolveArtifactRootPath(Filesystem::GetWorkspaceRootPath()) / "symbols" / "shaders" / Filesystem::kShowcaseName)
-	    : settings.debugArtifactDirectory;
-
+	std::filesystem::path debugDirectory;
 	std::vector<std::filesystem::path> publicationRoots{outputDirectory};
-	if (settings.bEnableDebugInfo || !settings.debugArtifactDirectory.empty())
+	if (settings.bEnableDebugInfo)
 	{
+		debugDirectory = Filesystem::ResolveArtifactRootPath(Filesystem::GetWorkspaceRootPath()) / "symbols" / "shaders" / Filesystem::kShowcaseName;
 		publicationRoots.push_back(debugDirectory);
 	}
 	Files::FileSetPublisher publisher(publicationRoots);
@@ -60,7 +54,7 @@ ShaderCookOutput PublishShaderArtifacts(
 	const std::filesystem::path& libraryPath = Filesystem::GetCookedShaderLibraryPath();
 	const std::filesystem::path stagedMapPath = Files::BuildTemporaryPath(mapPath, ".cook-generation");
 	const std::filesystem::path stagedLibraryPath = Files::BuildTemporaryPath(libraryPath, ".cook-generation");
-	const std::filesystem::path dependencyPath = ShaderDependencyManifest::GetPath(outputDirectory);
+	const auto dependencyPath = SparkleTools::ShaderDependencyManifestPath(outputDirectory);
 	const std::filesystem::path stagedDependencyPath = Files::BuildTemporaryPath(dependencyPath, ".cook-generation");
 
 	const auto cleanupStagedFiles = [&]() noexcept
@@ -74,25 +68,21 @@ ShaderCookOutput PublishShaderArtifacts(
 
 	try
 	{
-		ShaderCookOutput result = ShaderArtifactWriter::Write(plan, bReplaceCompleteCatalog, mapPath, libraryPath, stagedMapPath, stagedLibraryPath);
-		result.mapPath = mapPath;
-		result.libraryPath = libraryPath;
+		ShaderArtifactWriter::Write(plan, compileResults, bReplaceCompleteCatalog, mapPath, libraryPath, stagedMapPath, stagedLibraryPath);
 		const CookedShaderLibrary stagedLibrary = CookedShaderLibrary::Open(stagedLibraryPath);
 		const GlobalShaderMap stagedMap = GlobalShaderMap::Open(stagedMapPath, stagedLibrary);
+		ShaderCookResult result{.bHasCookedShaders = !stagedMap.GetEntries().empty()};
 		ShaderDependencyManifest::Write(plan.dependencyManifest, stagedDependencyPath);
 		std::vector<Files::FilePublication> files = {{stagedMapPath, mapPath}, {stagedLibraryPath, libraryPath}, {stagedDependencyPath, dependencyPath}};
-		if (settings.bEnableDebugInfo || !settings.debugArtifactDirectory.empty())
+		if (settings.bEnableDebugInfo)
 		{
 			ShaderDebugArtifactWriter debugWriter(debugDirectory);
 			Files::FilePublication debugPublication = debugWriter.StageManifest(plan, compileResults, stagedMap, stagedLibrary, stagedMapPath, stagedLibraryPath);
 			files.push_back(std::move(debugPublication));
 			result.debugManifestPath = files.back().PublishedPath;
 		}
-		std::string error;
-		if (!publisher.Publish(files, error))
-		{
-			throw Diagnostics::Error(error);
-		}
+		publisher.Admit(files);
+		publisher.Publish();
 		return result;
 	}
 	catch (...)

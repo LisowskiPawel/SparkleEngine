@@ -7,7 +7,7 @@ Add-Type -AssemblyName System.IO.Compression
 function Expand-PackageArchive
 {
     param([string] $ArchivePath, [string] $Stage)
-    $zip = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    $zip = [IO.Compression.ZipFile]::OpenRead((ConvertTo-ArtifactIoPath $ArchivePath))
     try
     {
         $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -16,7 +16,12 @@ function Expand-PackageArchive
             Assert-ArtifactPath $entry.FullName
             if (!$paths.Add($entry.FullName)) { throw 'Duplicate archive member.' }
         }
-        [IO.Compression.ZipFile]::ExtractToDirectory($ArchivePath, $Stage)
+        foreach ($entry in $zip.Entries)
+        {
+            $path = ConvertTo-ArtifactIoPath (Resolve-LocalArtifactPath (Join-Path $Stage $entry.FullName))
+            [void] [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $path, $false)
+        }
     }
     finally { $zip.Dispose() }
 }
@@ -24,7 +29,8 @@ function Expand-PackageArchive
 function Write-PackageArchive
 {
     param([string] $ArchivePath, [string] $Stage, $Manifest)
-    $zip = [IO.Compression.ZipFile]::Open($ArchivePath, [IO.Compression.ZipArchiveMode]::Create)
+    $archive = ConvertTo-ArtifactIoPath $ArchivePath
+    $zip = [IO.Compression.ZipFile]::Open($archive, [IO.Compression.ZipArchiveMode]::Create)
     try
     {
         $paths = [string[]] (@($Manifest.Files.Path) + @('manifests/sparkle-package-manifest.json'))
@@ -34,7 +40,7 @@ function Write-PackageArchive
             $entry = $zip.CreateEntry($path, [IO.Compression.CompressionLevel]::Optimal)
             $entry.LastWriteTime = [DateTimeOffset]::new(1980,1,1,0,0,0,[TimeSpan]::Zero)
             $entry.ExternalAttributes = 1
-            $reader = [IO.File]::OpenRead((Join-Path $Stage $path))
+            $reader = [IO.File]::OpenRead((ConvertTo-ArtifactIoPath (Join-Path $Stage $path)))
             try
             {
                 $writer = $entry.Open()
@@ -45,7 +51,7 @@ function Write-PackageArchive
         }
     }
     finally { $zip.Dispose() }
-    [IO.File]::SetAttributes($ArchivePath, [IO.FileAttributes]::ReadOnly)
+    [IO.File]::SetAttributes($archive, [IO.FileAttributes]::ReadOnly)
 }
 
 function Test-PackageArchive
@@ -58,7 +64,7 @@ function Test-PackageArchive
         Size = (Get-Item -LiteralPath $manifestPath).Length
         Sha256 = (Get-FileHash -LiteralPath $manifestPath).Hash.ToLowerInvariant()
     }
-    $zip = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    $zip = [IO.Compression.ZipFile]::OpenRead((ConvertTo-ArtifactIoPath $ArchivePath))
     try
     {
         foreach ($entry in $zip.Entries)

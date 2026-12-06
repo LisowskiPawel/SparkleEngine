@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <format>
 #include <unordered_set>
-#include <vector>
 
 static bool IsSafeCatalogIdentifier(std::string_view value) noexcept
 {
@@ -33,35 +32,21 @@ static void ValidateLevel(const ProjectLevelCatalogEntry& level, const std::file
 	{
 		throw Diagnostics::Error(std::format("Catalog level '{}' must use Levels/<id>.level.", level.id));
 	}
-	const std::filesystem::path meshRoot = projectRoot / "Assets" / "Meshes";
-	std::unordered_set<std::filesystem::path> sceneSources;
-	for (const std::filesystem::path& sceneSource : level.sceneSourcePaths)
+	if (!level.sceneSourcePath.empty() && !Paths::IsUnderRoot(level.sceneSourcePath, projectRoot / "Assets" / "Meshes"))
 	{
-		const auto meshRelativePath = sceneSource.lexically_relative(meshRoot);
-		if (meshRelativePath.empty() || *meshRelativePath.begin() == "..")
-		{
-			throw Diagnostics::Error(std::format("Catalog level '{}' SceneSource must remain under Assets/Meshes.", level.id));
-		}
-		if (!sceneSources.insert(sceneSource).second)
-		{
-			throw Diagnostics::Error(std::format("Catalog level '{}' repeats SceneSource '{}'.", level.id, meshRelativePath.generic_string()));
-		}
+		throw Diagnostics::Error(std::format("Catalog level '{}' SceneSource must remain under Assets/Meshes.", level.id));
 	}
 }
 
-static void ValidateAssetPackIdentity(const ProjectLevelCatalog& catalog, const ProjectAssetPack& pack)
+static void ValidateAssetPackIdentity(const ProjectAssetPack& pack)
 {
 	if (!IsSafeCatalogIdentifier(pack.id))
 	{
 		throw Diagnostics::Error(std::format("Asset pack '{}' has an unsafe identity.", pack.id));
 	}
-	if (!pack.parentPackId.empty() && !catalog.assetPacks.contains(pack.parentPackId))
-	{
-		throw Diagnostics::Error(std::format("Asset pack '{}' references unknown parent '{}'.", pack.id, pack.parentPackId));
-	}
 }
 
-static void ValidateAssetPackPaths(const ProjectAssetPack& pack)
+static void ValidateAssetPackPaths(const ProjectAssetPack& pack, const std::filesystem::path& projectRoot)
 {
 	if (pack.rootPath.empty())
 	{
@@ -75,18 +60,18 @@ static void ValidateAssetPackPaths(const ProjectAssetPack& pack)
 	{
 		throw Diagnostics::Error(std::format("Asset pack '{}' has an unsafe required path.", pack.id));
 	}
-	if (!pack.extractionPath.empty() && !Paths::IsUnderRoot(pack.rootPath, pack.extractionPath))
+	if (!pack.extractionPath.empty())
 	{
-		throw Diagnostics::Error(std::format("Asset pack '{}' root must remain within its extraction root.", pack.id));
+		const auto extraction = Paths::TryMakeRelativeUnderRoot(pack.extractionPath, projectRoot);
+		if (!extraction || *extraction == "." || !Paths::IsUnderRoot(pack.rootPath, pack.extractionPath))
+		{
+			throw Diagnostics::Error(std::format("Asset pack '{}' needs an owned extraction directory below the project.", pack.id));
+		}
 	}
 }
 
 static void ValidateArchivePayload(const ProjectAssetPack& pack)
 {
-	if (!pack.bDownloadSupported)
-	{
-		return;
-	}
 	const bool bNameOrSizeMissing = pack.archiveName.empty() || pack.archiveBytes == 0;
 	if (bNameOrSizeMissing || pack.archiveSha256.empty())
 	{
@@ -110,7 +95,7 @@ static void ValidateLooseFilePayload(const ProjectAssetPack& pack)
 {
 	const bool bArchiveSpecified = !pack.archiveName.empty() || pack.archiveBytes != 0;
 	const bool bArchiveMetadata = bArchiveSpecified || !pack.archiveSha256.empty();
-	if (!pack.bDownloadSupported || bArchiveMetadata)
+	if (bArchiveMetadata)
 	{
 		throw Diagnostics::Error(std::format("Asset pack '{}' must choose either a file manifest or an archive payload.", pack.id));
 	}
@@ -123,20 +108,24 @@ static void ValidateLooseFilePayload(const ProjectAssetPack& pack)
 
 static void ValidateAssetPackAcquisition(const ProjectAssetPack& pack)
 {
-	if (pack.bDownloadSupported)
+	if (pack.sourceUrl.empty())
 	{
-		if (!pack.bExternal)
+		const bool bArchiveSpecified = !pack.archiveName.empty() || pack.archiveBytes != 0;
+		const bool bArchiveMetadata = bArchiveSpecified || !pack.archiveSha256.empty();
+		const bool bOwnsPayload = !pack.extractionPath.empty() || !pack.sourceFilesManifestPath.empty();
+		if (bArchiveMetadata || bOwnsPayload)
 		{
-			throw Diagnostics::Error(std::format("Downloadable asset pack '{}' must be declared external.", pack.id));
+			throw Diagnostics::Error(std::format("Manual asset pack '{}' may only declare its required input and source page.", pack.id));
 		}
-		if (pack.sourceUrl.empty() || pack.extractionPath.empty())
-		{
-			throw Diagnostics::Error(std::format("Downloadable asset pack '{}' has incomplete acquisition metadata.", pack.id));
-		}
-		if (!pack.sourceUrl.starts_with("https://"))
-		{
-			throw Diagnostics::Error(std::format("Downloadable asset pack '{}' must use an HTTPS source URL.", pack.id));
-		}
+		return;
+	}
+	if (!pack.sourceUrl.starts_with("https://") || pack.extractionPath.empty())
+	{
+		throw Diagnostics::Error(std::format("Asset pack '{}' needs an HTTPS source URL and an extraction root.", pack.id));
+	}
+	if (pack.sourcePageUrl.empty() || pack.license.empty())
+	{
+		throw Diagnostics::Error(std::format("Asset pack '{}' needs a source page and license for its acquisition receipt.", pack.id));
 	}
 	if (pack.sourceFilesManifestPath.empty())
 	{
@@ -148,45 +137,23 @@ static void ValidateAssetPackAcquisition(const ProjectAssetPack& pack)
 	}
 }
 
-static void ValidateAssetPackMetadata(const ProjectLevelCatalog& catalog, const ProjectAssetPack& pack)
+static void ValidateExtractionOwnership(const ProjectLevelCatalog& catalog, const ProjectAssetPack& pack)
 {
-	ValidateAssetPackIdentity(catalog, pack);
-	ValidateAssetPackPaths(pack);
-	ValidateAssetPackAcquisition(pack);
-}
-
-static void ValidateParentChain(const ProjectLevelCatalog& catalog, const ProjectAssetPack& pack)
-{
-	std::unordered_set<std::string_view> ancestors;
-	const ProjectAssetPack* ancestor = &pack;
-	while (!ancestor->parentPackId.empty())
+	if (pack.extractionPath.empty())
 	{
-		if (!ancestors.insert(ancestor->id).second)
-		{
-			throw Diagnostics::Error(std::format("Asset pack '{}' has a cyclic parent chain.", pack.id));
-		}
-		ancestor = &catalog.assetPacks.at(ancestor->parentPackId);
-		if (pack.bGameSupported && !ancestor->bGameSupported)
-		{
-			throw Diagnostics::Error(std::format("Game-supported asset pack '{}' depends on game-unsupported parent '{}'.", pack.id, ancestor->id));
-		}
+		return;
 	}
-}
-
-static void ValidateExtractionRoots(const std::vector<const ProjectAssetPack*>& downloadablePacks)
-{
-	for (std::size_t leftIndex = 0; leftIndex < downloadablePacks.size(); ++leftIndex)
+	for (const auto& [id, other] : catalog.assetPacks)
 	{
-		for (std::size_t rightIndex = leftIndex + 1; rightIndex < downloadablePacks.size(); ++rightIndex)
+		if (id == pack.id)
 		{
-			const ProjectAssetPack& left = *downloadablePacks[leftIndex];
-			const ProjectAssetPack& right = *downloadablePacks[rightIndex];
-			const bool bExtractionRootsOverlap = Paths::IsUnderRoot(left.extractionPath, right.extractionPath) || Paths::IsUnderRoot(right.extractionPath, left.extractionPath);
-
-			if (bExtractionRootsOverlap)
-			{
-				throw Diagnostics::Error(std::format("Downloadable asset packs '{}' and '{}' have overlapping extraction roots.", left.id, right.id));
-			}
+			continue;
+		}
+		const auto& otherRoot = other.extractionPath.empty() ? other.rootPath : other.extractionPath;
+		const bool bOverlappingRoots = Paths::IsUnderRoot(otherRoot, pack.extractionPath) || Paths::IsUnderRoot(pack.extractionPath, otherRoot);
+		if (bOverlappingRoots)
+		{
+			throw Diagnostics::Error(std::format("Asset packs '{}' and '{}' have overlapping content ownership.", pack.id, id));
 		}
 	}
 }
@@ -213,24 +180,19 @@ void ValidateProjectLevelCatalog(const ProjectLevelCatalog& catalog, const std::
 	}
 
 	std::unordered_set<std::string_view> archiveNames;
-	std::vector<const ProjectAssetPack*> downloadablePacks;
 	for (const auto& [packId, pack] : catalog.assetPacks)
 	{
-		ValidateAssetPackMetadata(catalog, pack);
-		if (pack.bDownloadSupported && !pack.archiveName.empty() && !archiveNames.insert(pack.archiveName).second)
+		ValidateAssetPackIdentity(pack);
+		ValidateAssetPackPaths(pack, projectRoot);
+		ValidateAssetPackAcquisition(pack);
+		if (!pack.archiveName.empty() && !archiveNames.insert(pack.archiveName).second)
 		{
 			throw Diagnostics::Error(std::format("Downloadable asset pack archive name '{}' is duplicated.", pack.archiveName));
 		}
-		if (pack.bDownloadSupported)
-		{
-			downloadablePacks.push_back(&pack);
-		}
 	}
 
 	for (const auto& [packId, pack] : catalog.assetPacks)
 	{
-		ValidateParentChain(catalog, pack);
+		ValidateExtractionOwnership(catalog, pack);
 	}
-
-	ValidateExtractionRoots(downloadablePacks);
 }

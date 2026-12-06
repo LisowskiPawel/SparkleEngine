@@ -1,17 +1,16 @@
 #include "../../PCH.h"
 #include "RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionEvaluation.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include "RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionResourceTags.h"
-  #include "Streamline/StreamlineDlssOptions.h"
-  #include "Streamline/StreamlineFrameEvaluation.h"
-  #include "Streamline/StreamlineResourceInterop.h"
-  #include "Streamline/StreamlineViewConstants.h"
+#include "RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionResourceTags.h"
+#include "Streamline/StreamlineDlssOptions.h"
+#include "Streamline/StreamlineFrameEvaluation.h"
+#include "Streamline/StreamlineResourceInterop.h"
+#include "Streamline/StreamlineViewConstants.h"
 
-  #include <sl_dlss.h>
-  #include <sl_dlss_d.h>
+#include <sl_dlss.h>
+#include <sl_dlss_d.h>
 
-static sl::DLSSDOptions BuildStreamlineRayReconstructionOptions(EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent) noexcept
+static bool ConfigureRayReconstruction(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent, const ViewCameraUniformData& camera) noexcept
 {
 	sl::DLSSDOptions options{};
 	options.mode = ToStreamlineDlssMode(qualityMode);
@@ -26,17 +25,15 @@ static sl::DLSSDOptions BuildStreamlineRayReconstructionOptions(EUpscalerQuality
 	options.performancePreset = sl::DLSSDPreset::ePresetD;
 	options.ultraPerformancePreset = sl::DLSSDPreset::ePresetD;
 	options.ultraQualityPreset = sl::DLSSDPreset::ePresetD;
-	return options;
+	options.worldToCameraView = ToStreamlineMatrix(camera.ViewMTX);
+	options.cameraViewToWorld = ToStreamlineMatrix(camera.InvViewMTX);
+	return slDLSSDSetOptions(viewport, options) == sl::Result::eOk;
 }
 
-bool EvaluateStreamlineRayReconstructionFrame(
-    const ImageProviderFrameInput& frameInput,
-    EUpscalerQualityMode qualityMode,
-    sl::ViewportHandle viewport,
-    const RayReconstructionEvaluationDesc& evaluation)
+static bool HasValidRayReconstructionInputs(const RayReconstructionEvaluationDesc& evaluation) noexcept
 {
-	const bool bInvalidReconstructionInputs = !evaluation.NativeCommandList
-	    || !AreStreamlineTextureViewsValid(
+	return evaluation.NativeCommandList
+	    && AreStreamlineTextureViewsValid(
 	        evaluation.BackendApi,
 	        evaluation.NativeNoisyInputColorView,
 	        evaluation.NativeOutputColorView,
@@ -48,8 +45,15 @@ bool EvaluateStreamlineRayReconstructionFrame(
 	        evaluation.NativeSpecularAlbedoView,
 	        evaluation.NativeSpecularHitDistanceView,
 	        evaluation.NativeExposureView);
+}
 
-	if (bInvalidReconstructionInputs)
+bool EvaluateStreamlineRayReconstructionFrame(
+    const ImageProviderFrameInput& frameInput,
+    EUpscalerQualityMode qualityMode,
+    sl::ViewportHandle viewport,
+    const RayReconstructionEvaluationDesc& evaluation)
+{
+	if (!HasValidRayReconstructionInputs(evaluation))
 	{
 		return false;
 	}
@@ -60,16 +64,13 @@ bool EvaluateStreamlineRayReconstructionFrame(
 		return false;
 	}
 
-	const sl::DLSSOptions dlssOptions = BuildStreamlineDlssOptions(qualityMode, evaluation.OutputExtent);
-	if (slDLSSSetOptions(viewport, dlssOptions) != sl::Result::eOk)
+	if (!ConfigureStreamlineDlss(viewport, qualityMode, evaluation.OutputExtent))
 	{
 		return false;
 	}
 
-	sl::DLSSDOptions options = BuildStreamlineRayReconstructionOptions(qualityMode, evaluation.OutputExtent);
-	options.worldToCameraView = ToStreamlineMatrix(frameInput.Camera.ViewMTX);
-	options.cameraViewToWorld = ToStreamlineMatrix(frameInput.Camera.InvViewMTX);
-	if (slDLSSDSetOptions(viewport, options) != sl::Result::eOk || !frameEvaluation.SetViewConstants(frameInput))
+	const bool bConfigured = ConfigureRayReconstruction(viewport, qualityMode, evaluation.OutputExtent, frameInput.Camera);
+	if (!bConfigured || !frameEvaluation.SetViewConstants(frameInput))
 	{
 		return false;
 	}
@@ -81,4 +82,3 @@ bool EvaluateStreamlineRayReconstructionFrame(
 
 	return frameEvaluation.Evaluate(sl::kFeatureDLSS_RR);
 }
-#endif

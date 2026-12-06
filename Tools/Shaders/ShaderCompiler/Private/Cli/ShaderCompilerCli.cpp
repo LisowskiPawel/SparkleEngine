@@ -1,10 +1,6 @@
 #include "Cli/ShaderCompilerCli.h"
 
 #include "Cli/CookShadersCommand.h"
-#include "Cli/InspectShaderCommand.h"
-#include "Cli/ListBackendsCommand.h"
-#include "Cli/ListShadersCommand.h"
-#include "Cli/ListTargetsCommand.h"
 #include "Cli/ShaderCookOptions.h"
 #include "Cli/ShaderCompilerExitCodes.h"
 #include "Cooking/ShaderCookSettings.h"
@@ -40,7 +36,7 @@ static void AppendOptionArguments(const CLI::App& command, int argc, char** argv
 	}
 }
 
-static std::vector<std::string> NormalizeShaderArguments(const CLI::App& app, int argc, char** argv)
+static std::vector<std::string> NormalizeShaderArguments(const CLI::App& cook, int argc, char** argv)
 {
 	std::vector<std::string> arguments;
 	if (argc < 2)
@@ -49,26 +45,9 @@ static std::vector<std::string> NormalizeShaderArguments(const CLI::App& app, in
 	}
 
 	arguments.emplace_back(argv[1]);
-	const CLI::App* command = app.get_subcommand_no_throw(argv[1]);
-	if (command == nullptr)
+	if (cook.check_name(argv[1]))
 	{
-		return arguments;
-	}
-
-	const auto options = command->get_options();
-	const bool bHasPositional = std::ranges::any_of(options, &CLI::Option::get_positional);
-	if (bHasPositional)
-	{
-		// Inspect IDs are literal, including option-like values and command names.
-		arguments.emplace_back("--");
-		for (int index = 2; index < argc; ++index)
-		{
-			arguments.emplace_back(argv[index]);
-		}
-	}
-	else
-	{
-		AppendOptionArguments(*command, argc, argv, arguments);
+		AppendOptionArguments(cook, argc, argv, arguments);
 	}
 	std::ranges::reverse(arguments);
 	return arguments;
@@ -87,7 +66,7 @@ static bool TryPrintHelp(const CLI::App& app, const CLI::App& cook, int argc, ch
 		std::cout << app.help("", CLI::AppFormatMode::All);
 		return true;
 	}
-	const bool bCookHelp = argc == 3 && app.get_subcommand_no_throw(argv[1]) == &cook;
+	const bool bCookHelp = argc == 3 && cook.check_name(argv[1]);
 	if (bCookHelp && cook.get_help_ptr()->check_name(argv[2]))
 	{
 		std::cout << cook.help(app.get_name());
@@ -106,7 +85,7 @@ static void PrintArgumentFailure(const CLI::App& app, const CLI::App& cook, cons
 	}
 	if (cook.parsed())
 	{
-		ToolConsole::Message(std::cerr, ToolConsoleSeverity::Error, "Invalid shader cook arguments", {ToolConsole::QuotedField("reason", reason)});
+		ToolConsole::Error(reason);
 		return;
 	}
 
@@ -119,33 +98,14 @@ static void PrintArgumentFailure(const CLI::App& app, const CLI::App& cook, cons
 
 int RunShaderCompiler(int argc, char** argv)
 {
-	CLI::App app("Compile and inspect typed shader registrations.", "ShaderCompiler");
+	CLI::App app("Cook typed shader registrations and export shader debug data.", "ShaderCompiler");
 	app.set_help_flag("-h,--help", "Show help and exit; top level also accepts /?.");
 	app.require_subcommand(1, 1);
 	ShaderCookSettings settings;
 	CLI::App* cook = app.add_subcommand("cook", "Compile typed shader registrations into GlobalShaderMap.smap and CookedShaderLibrary.slib.");
 	ConfigureShaderCookOptions(*cook, settings);
 
-	CLI::App* backends = app.add_subcommand("list-backends", "List compiler backends and their capabilities.");
-	CLI::App* targets = app.add_subcommand("list-targets", "List shader codegen target names.");
-
-	CLI::App* shaders = app.add_subcommand("list-shaders", "List typed shader registrations or validate their contracts.");
-	bool bValidateOnly = false;
-	shaders->add_flag("--validate", bValidateOnly, "Validate registered shader contracts without listing them.")->multi_option_policy(CLI::MultiOptionPolicy::Throw);
-
-	CLI::App* inspect = app.add_subcommand("inspect-shader", "Inspect cooked map and library records for a registered shader.");
-	std::string shaderId;
-	inspect->add_option("shader-id", shaderId, "Registered shader ID.")->required();
-
-	const auto declaredCommands = app.get_subcommands({});
-	for (CLI::App* command : declaredCommands)
-	{
-		command->subcommand_fallthrough(false);
-		if (command != cook)
-		{
-			command->set_help_flag("");
-		}
-	}
+	cook->subcommand_fallthrough(false);
 
 	const bool bHelpPrinted = TryPrintHelp(app, *cook, argc, argv);
 	if (bHelpPrinted)
@@ -155,7 +115,7 @@ int RunShaderCompiler(int argc, char** argv)
 
 	try
 	{
-		std::vector<std::string> arguments = NormalizeShaderArguments(app, argc, argv);
+		std::vector<std::string> arguments = NormalizeShaderArguments(*cook, argc, argv);
 		app.parse(arguments);
 	}
 	catch (const CLI::ParseError& failure)
@@ -163,21 +123,5 @@ int RunShaderCompiler(int argc, char** argv)
 		PrintArgumentFailure(app, *cook, failure);
 		return kExitCodeUsage;
 	}
-	if (cook->parsed())
-	{
-		return CookShaders(settings);
-	}
-	if (backends->parsed())
-	{
-		return ListBackends();
-	}
-	if (targets->parsed())
-	{
-		return ListShaderTargets();
-	}
-	if (shaders->parsed())
-	{
-		return ListShaders(bValidateOnly);
-	}
-	return InspectShader(shaderId);
+	return CookShaders(settings);
 }

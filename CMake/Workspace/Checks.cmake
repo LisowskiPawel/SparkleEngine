@@ -1,4 +1,3 @@
-find_program(SPARKLE_POWERSHELL_EXECUTABLE NAMES pwsh powershell REQUIRED)
 set(SPARKLE_CLANG_FORMAT_EXECUTABLE "" CACHE FILEPATH "Optional path to the required clang-format 22.1.3 executable")
 
 add_custom_target(
@@ -10,7 +9,6 @@ add_custom_target(
         -Mode Check
         -ClangFormatPath "${SPARKLE_CLANG_FORMAT_EXECUTABLE}"
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    COMMENT "Checking source formatting..."
     USES_TERMINAL
     VERBATIM
 )
@@ -24,7 +22,6 @@ add_custom_target(
         -Mode Format
         -ClangFormatPath "${SPARKLE_CLANG_FORMAT_EXECUTABLE}"
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    COMMENT "Formatting source..."
     USES_TERMINAL
     VERBATIM
 )

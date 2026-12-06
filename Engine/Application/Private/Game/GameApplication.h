@@ -23,7 +23,6 @@ class GpuCrashIncidentSink;
 struct RendererGraphicsLaunch;
 struct CameraInputIntent;
 struct RenderViewCameraData;
-struct ViewportRenderRequest;
 
 enum class GameApplicationFrameResult : std::uint8_t
 {
@@ -50,16 +49,15 @@ public:
 	GameApplication(GameApplication&&) = delete;
 	GameApplication& operator=(GameApplication&&) = delete;
 
+private:
+	friend class EditorApplication;
+
 	void Initialize() override;
 	bool Tick() override;
 	void Shutdown() override;
 
-private:
-	friend class EditorApplication;
-
 	GameApplicationFrameResult BeginFrame();
 	void UpdateGame();
-	void SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept;
 
 	Timer& GetTimer() noexcept;
 	Window& GetWindow() noexcept;
@@ -103,5 +101,4 @@ private:
 	std::stop_source m_stop{std::nostopstate};
 	std::unique_ptr<CameraInputIntentCollector> m_cameraInputIntentCollector;
 	GameApplicationOptions m_options;
-	bool m_bIsInitialized = false;
 };

@@ -11,7 +11,7 @@
 
 using namespace DirectX;
 
-TextureSource LoadRasterTextureSource(std::span<const std::uint8_t> bytes, const TextureCookRequest& request, TextureCookMemoryLimiter& processingMemory)
+TextureSource LoadRasterTextureSource(std::span<const std::uint8_t> bytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
 	TextureSource source;
 	int width = 0;
@@ -26,7 +26,7 @@ TextureSource LoadRasterTextureSource(std::span<const std::uint8_t> bytes, const
 	const bool bSixteenBit = stbi_is_16_bit_from_memory(bytes.data(), byteCount) != 0;
 	const auto format = bSixteenBit ? DXGI_FORMAT_R16G16B16A16_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
 	const auto metadata = MakeFlatTextureMetadata(width, height, format);
-	const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), request);
+	const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), policy);
 	source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
 
 	void* decodedPixels = nullptr;

@@ -2,8 +2,9 @@
 
 #include "Compiler/ShaderCompileRequest.h"
 
+#include <cstdint>
 #include <string>
-#include <string_view>
+#include <vector>
 
 enum class ShaderSourceLinePaths : std::uint8_t
 {
@@ -11,8 +12,10 @@ enum class ShaderSourceLinePaths : std::uint8_t
 	RootRelative,
 };
 
-std::string PreprocessShaderSource(
-    std::string_view sourcePath,
-    const ShaderCompileRequest& request,
-    std::vector<ShaderSourceFile>* sourceFiles = nullptr,
-    ShaderSourceLinePaths linePaths = ShaderSourceLinePaths::Virtual);
+struct ShaderSourceDependencies final
+{
+	std::uint64_t closureHash = 0;
+	std::vector<std::string> virtualPaths;
+};
+
+ShaderSourceDependencies PrepareShaderSource(ShaderCompileRequest& request, ShaderSourceLinePaths linePaths);

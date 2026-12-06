@@ -225,10 +225,6 @@ namespace Process
 			return result;
 		}
 
-		if (!PrepareChildProcessLogDirectory(request.LogPath, result))
-		{
-			return result;
-		}
 		WindowsProcessHandle readinessEvent;
 		std::wstring eventName;
 		if (!CreateChildReadinessEvent(readinessEvent, eventName, result))

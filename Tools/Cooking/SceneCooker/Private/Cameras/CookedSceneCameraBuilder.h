@@ -1,9 +1,16 @@
 #pragma once
 
-#include "CookedSceneBuild.h"
-#include "SourceImportOutput.h"
+#include <span>
+#include <vector>
+
+struct ImportedCamera;
+
+namespace Assets
+{
+	struct CookedSceneCameraRecord;
+}
 
 namespace CookedSceneCameraBuilder
 {
-	void BuildCameras(const SourceImportOutput& importOutput, CookedSceneBuild& outBuild);
+	void BuildCameras(std::span<const ImportedCamera> cameras, std::vector<Assets::CookedSceneCameraRecord>& records);
 }

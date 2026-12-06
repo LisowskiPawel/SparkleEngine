@@ -163,21 +163,6 @@ namespace Process
 		}
 	}
 
-	bool PrepareChildProcessLogDirectory(const std::filesystem::path& logPath, ChildProcessResult& result)
-	{
-		std::error_code error;
-		if (!logPath.parent_path().empty())
-		{
-			std::filesystem::create_directories(logPath.parent_path(), error);
-		}
-		if (error)
-		{
-			result.FailureReason = "Failed to create the child process log directory: " + error.message();
-			return false;
-		}
-		return true;
-	}
-
 	void TerminateOwnedWindowsProcess(WindowsOwnedProcess& process) noexcept
 	{
 		TerminateWindowsProcessTree(process, process.Process.native_handle());

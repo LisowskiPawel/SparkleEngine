@@ -6,10 +6,10 @@
 namespace Assets
 {
 	class CookedAssetAllocationBudget;
-	struct LoadedSceneManifest;
+	struct CookedSceneManifest;
 
 	namespace SceneManifestLoader
 	{
-		LoadedSceneManifest Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget);
+		CookedSceneManifest Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget);
 	}
 }

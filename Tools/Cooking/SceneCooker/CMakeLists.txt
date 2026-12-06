@@ -28,7 +28,7 @@ target_include_directories(SceneCooker
 
 target_compile_features(SceneCooker PUBLIC cxx_std_20)
 
-sparkle_target_precompile_headers(SceneCooker
+target_precompile_headers(SceneCooker PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 
@@ -38,9 +38,10 @@ target_link_libraries(SceneCooker
         MaterialCooker
         SparkleCore
         SparkleGameFramework
+        ozz_animation
     PRIVATE
+        ozz_animation_offline
         SourceImporters
-        ToolSupport
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${SCENE_COOKER_PUBLIC_HEADERS})

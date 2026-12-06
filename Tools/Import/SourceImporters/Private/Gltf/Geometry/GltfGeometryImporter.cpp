@@ -192,8 +192,6 @@ void GltfGeometryImporter::AppendInstances(const NodeImportContext& context, Imp
 
 	importedScene.meshInstanceGroups.push_back(
 	    ImportedMeshInstanceGroup{
-	        .primitiveIndex = primitiveIndex,
-	        .materialIndex = materialIndex,
 	        .firstInstanceIndex = firstInstanceIndex,
 	        .instanceCount = static_cast<std::uint32_t>(transforms.instanceCount),
 	        .groupKind = ImportedMeshInstanceGroupKind::AuthoredInstanceGroup});

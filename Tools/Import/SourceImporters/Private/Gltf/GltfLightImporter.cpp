@@ -60,7 +60,7 @@ void GltfLightImporter::ImportLights(const cgltf_data& data, ImportedScene& impo
 		}
 
 		const cgltf_light& sourceLight = *node.light;
-		const DirectX::XMMATRIX worldTransform = GltfCoordinateConverter::ConvertCameraOrLightWorldTransform(GltfCoordinateConverter::ComputeNodeWorldTransform(&node));
+		const DirectX::XMMATRIX worldTransform = GltfCoordinateConverter::ComputeCameraOrLightWorldTransform(node);
 
 		ImportedLight light;
 		light.name = GltfLightTranslation::ResolveLightName(node, sourceLight);

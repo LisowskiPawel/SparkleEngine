@@ -2,9 +2,9 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: planned, source inspected on 25 November 2026 at `039d7b802` with the current documentation working tree. No stage is delivered by writing this plan. The [shared stage protocol](README.md#stage-protocol) applies without duplication here; remove each verified stage in the delivery change.
+The isolated build candidate passed code acceptance. Native timing, canonical migration and offline package qualification are the remaining build and packaging stages. [Stage protocol](README.md#stage-protocol)
 
-**Execution order: 09 of 21 (first focused visit).** Start: Stages 0-1 in Wave 3. Resume / dependency: Stages 2-3 in Wave 8; stage 4 after ThirdParty and the final product changes. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+Use the [code queue](README.md#suggested-execution-order) to choose work and the module qualification stage to record product evidence.
 
 ## Outcome and ownership
 
@@ -18,41 +18,25 @@ Dominant execution owner for: LA-04, LA-17, LA-18, BU-01, BU-02, BU-03, BU-04, B
 
 ## Adapt the surviving design
 
-- **Selected composition directly:** qualify then express clang-cl, Ninja Multi-Config and engine DLLs as the supported route. Remove compiler/generator/static-engine selection and exclusive arguments/cache facts across CMake, Launcher, presets and Rider integration. Keep six profiles, private PCHs, standalone Launcher, both APIs and required Windows ABI/SDK inputs; they remain intentional dimensions.
 - **One runtime bundle inventory:** after extra modes/automation and developer package payloads retire, narrow target/output staging and package metadata to actual Launcher/Editor/Game dependencies, selected content, identity and notices. Maintainer tools remain in the workspace. Remove obsolete schema/option plumbing rather than replacing the bespoke process with a package framework; preserve required source/license companions and native debug identity.
 
-**Structural acceptance:** show reduced options/target edges/metadata through real DLL consumers, no-op/one-file iteration and a relocated offline package. Repair missing staged files without treating a no-compile build as deployment proof. A one-option compiler abstraction, hidden static route, forced developer SDK payload or lost runtime/license dependency fails.
+**Source design.** Check the reduced options and target/deployment edges through the actual DLL consumer and staged inventory. Keep runtime and license dependencies. Timing and offline rehearsal govern adoption and delivery.
 
 **References used in the stages.** [Windows and Rider build references](../../References.md#windows-build-and-rider-selection), [Build and automation examples](../../References.md#pipeline-automation), [Integration precedents](../../References.md#integration-precedents), [Documentation examples](../../References.md#documentation-examples). Each prompt identifies the counterpart and the local source shape to accept.
 
+The [sole build route receipt](../../../build/validation/portfolio-reduction/buildpackaging-stage1/live-20261206/REPORT.md) records the rebased Clang/Ninja DLL candidate, standalone Launcher and ShowcaseEditor builds, runtime inventory, and **562 net support-code lines** removed in the frozen inventory.
+
 The [completed Stage 2 receipt](../../../build/validation/portfolio-reduction/buildpackaging-stage2/973ffd4/REPORT.md) records the fixed suite composition, retired automation entry points, native products and GPU-crash build checks.
 
-Apply the [shared before/after design gate](README.md#reshape-the-surviving-design) within the existing owning stages; these requirements do not authorize additional feature cuts.
+The [Stage 3 receipt](../../../build/validation/portfolio-reduction/buildpackaging-stage3/973ffd4/REPORT.md) records the reduced reviewer inventory, diagnostic identity, paired ZIP measurement, preserved importer and relocated startup checks.
+
+The [cleanup receipt](../../../build/validation/portfolio-reduction/buildpackaging-cleanup/ffc32d3/REPORT.md) records the direct build and staging entry points, cache admission, and archive import checks.
+
+Use the [shared source design checks](README.md#reshape-the-surviving-design) in the affected stage.
 
 ## Footprint and reduction obligation
 
-Containing module baseline: **50 files / 3,207 physical code/script lines**. Assigned cross-module whole-file retirement candidates: **3 files / 118 lines**; assigned shared spans: **0 lines in 0 files**. These are unique allocations from the [ledger](README.md#footprint-and-size-targets), not a guaranteed net diff. Required replacements/callers, moved code and new retained behavior are accounted there. Data-only changes do not count as native code savings.
-
-Measured containing scopes that need a smaller replacement (overlapping; **not deletable totals**):
-
-| Decision | Existing shared/replacement scope |
-| --- | --- |
-| LA-17 | 17 files / 1,974 lines |
-| LA-18 | 5 files / 506 lines |
-| BU-08 | 2 files / 185 lines |
-| BU-09 | 5 files / 197 lines |
-
-## Named retirement closure
-
-These are source-audit seeds for the owning stages, including indirect code/build/data paths. Follow the shared last-consumer fixed-point procedure; names alone are not a blind delete list. Refresh actual callers before editing. Remove a closure row only when its owning stage is verified complete; split a partially delivered row rather than retain a completed diary. Full third-party runtime/build removals require their own last-consumer proof.
-
-| Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
-| --- | --- | --- |
-| LA-17; stage 1 | cl.exe frontend selection and exclusive compile policy. Trace WorkspaceCompiler values/defaults/settings, GUI/CLI selection, -T ClangCL routing, /MP-only policy, generated constants, freshness/reset signatures and dependency-specific compiler options. Update callers to explicit clang-cl. | Selected Windows/MSVC ABI, /MD-family runtime agreement, SDK/STL/CRT and applicable compiler-compatibility conditions. |
-| LA-18; stage 1 | Visual Studio/MSBuild generator/solution route and alternate generator policy. Retire CMakeGeneratorModel choices used only by removed generators, -A/-T/MSBuild arguments, solution-path/open/freshness checks, VS_* project conveniences and mirrored generator state across Launcher/CMake/docs. | Ninja Multi-Config, six profiles, standalone Launcher, Rider direct CMake and necessary SDK/resource environment setup. |
-| BU-07; stage 3 | Cooker/compiler payloads in reviewer archive. Close ReleaseProducts product selection, runtime support/source-package inventories, package generators/validators and staging/deployment references that force developer components into runtime bundles. | Tools remain built/usable in source workspace; Launcher/Editor/Game and their actual DLL/data/notices/debug identity ship completely. |
-| BU-08; stage 3 | Mandatory bespoke SBOM/provenance workflow. Trace package generators, SPARKLE_RELEASE_INPUTS metadata, PackageInputs/Metadata/Manifest/Outputs and validation/archive callers. Retire exclusive SPDX/provenance schemas/writers/settings after minimal inventory owns consumed identity/notice requirements. | SPARKLE_SOURCE_PACKAGES/Qt-source metadata may still support retained runtime closure/licenses: prove each last use. Compiler source provenance and crash identity are independent retained contracts. |
-| BU-01 / BU-02 / LA-04; stage 1 | Retire SPARKLE_BUILD_SHARED as an alternate engine-mode choice after DLL is the direct model; close static-only exports/registration/global-state branches, selected IDE metadata and generated settings. Update EngineModule and all module callers, source groups, deployment/PDB inventory and documentation. | Keep non-engine static/object contributors and selected external ABI/runtime linkage. DLL export/registration correctness is mandatory; moving state into global services is not simplification. |
+The CMake directory snapshot is **45 files / 2,840 lines**, down 367 lines from 3,207. See the [6 December source inventory](../PortfolioScopeDecisions.md#where-the-code-footprint-actually-is) for the counting basis.
 
 ## Recorded maintainer workflow and build selection
 
@@ -116,14 +100,17 @@ The current [build-stack decision](../PortfolioScopeDecisions.md#recommended-win
 
 | Primary source | Decision relevance |
 | --- | --- |
-| [Rider 2026.1 CMake support](https://www.jetbrains.com/rider/whatsnew/2026-1/) | Direct CMake opening/editing/building became available as Beta. Installed Rider is 2026.1.2; Sparkle navigation/build/native debug and its six profiles still need qualification. Earlier .sln-only advice does not establish the current feature boundary. |
+| [Rider 2026.1 CMake support](https://www.jetbrains.com/rider/whatsnew/2026-1/) | Direct CMake opening, editing and building became available as Beta. The isolated candidate used Rider 2026.1.2 to navigate, build and hit source breakpoints in Launcher, Editor and Game. The candidate's native build covered all six profiles. |
 | [CMake Ninja Multi-Config](https://cmake.org/cmake/help/v4.3/generator/Ninja%20Multi-Config.html), [Ninja execution/pools](https://ninja-build.org/manual.html) | Keep one tree with explicit --config selection and bounded native scheduling. Plain Ninja uses one build type per tree. Actual elapsed time and memory remain local measurements. |
 | [Falcor pinned Windows presets](https://github.com/NVIDIAGameWorks/Falcor/blob/759aad033ff610fb0d82c74f7e0a508d0096d5f2/CMakePresets.json) | NVIDIA graphics-project precedent for Ninja Multi-Config on Windows, alongside a VS preset. The Windows Ninja preset uses MSVC; it does not justify claiming an internal clang-cl standard. |
 | [clang-cl configuration](https://clang.llvm.org/docs/UsersManual.html#clang-cl), [Windows ABI compatibility](https://clang.llvm.org/docs/MSVCCompatibility.html), [lld-link DLL/PDB support](https://lld.llvm.org/windows_support.html) | Native Clang can retain Microsoft-compatible libraries/runtime/SDK. Ninja needs explicit compiler/environment selection. DLL exports, PDB/source debugging and crash identity must be verified for the selected stack. |
 
 ## Existing packaging and publication constraints
 
-Prepare the release base with a complete build and cook. [ReleaseProducts.cmake](../../../CMake/Packaging/ReleaseProducts.cmake) declares `release_package`; [Package.ps1](../../../CMake/Packaging/Package.ps1) requires canonical `build/`, reviewed `SPARKLE_RELEASE_INPUTS`, matching source/product hashes and the final `--shader-symbols` export. The current implementation publishes an **unsigned internal** archive with a path, SHA-256, manifest, SBOM and provenance. The selected BU-08 reduction replaces the bespoke SBOM/provenance workflow with bounded inventory/identity/notices under [BuildPackaging stage 3](09_BuildPackaging.md); do not treat the old format as a new target requirement. Staging rejects changed qualified bytes. Signing and public-release qualification remain open in [Roadmap](../../Roadmap.md#before-the-first-release).
+1. Configure and build the source workspace through Launcher. Prepare the ShippingEditor Launcher and Editor, the ShippingGame executable, and the workspace cook tools.
+2. Select the reviewed Showcase content, sync its required sources, and cook it with `--shader-symbols`. Keep the final export beside the matching shader publication. `ShaderCompilerCliValidation` uses private build output for iteration checks.
+3. Run `release_package` using the checkout's canonical `build/` and reviewed `SPARKLE_RELEASE_INPUTS`. The reviewed inputs bind the three Shipping products, cooked content, `README.md`, notices, and the expected system imports. The unsigned internal archive contains one inventory. Its sibling `qualification.json` records source and reviewed input digests, the archive digest, matched executable/PDB identities, and the shader export.
+4. Verify the archive hash, extract it, and follow its `README.md` to `LaunchSparkle.cmd`. The source and cook steps belong to the maintainer. Record the extracted run separately from the build. Signing and public-release qualification remain open. [Product declarations](../../../CMake/Packaging/ReleaseProducts.cmake), [stager](../../../CMake/Packaging/Package.ps1), [bundle guide](../../../CMake/Packaging/README.md), [Roadmap](../../Roadmap.md#before-the-first-release).
 
 The combined package requires **both ShippingEditor and ShippingGame inventories**. Multi-config builds produce both; a single Shipping configuration supplies only its own inventory.
 
@@ -144,102 +131,21 @@ Repeat per file. Use `-Staged` only when it covers the whole change; it checks w
 
 Record the tool, coverage, mechanical result and manual layout review. Repeat affected checks after edits and identify unchecked files. Documentation changes use documentation checks.
 
-## Stage 0: Finish the native build timing baseline
+## Product qualification stage
+
+### Stage 0: Finish the native build timing baseline
 
 The [Stage 0 design record](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/README.md) includes the [configure, build, deployment and packaging owners, output paths and route checks](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/20261203-b23be53/reference-and-checks.md).
 
-Complete the open cells in the [native timing matrix](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/20261203-b23be53/timing-matrix.json) on isolated roots when other native work settles. Use the [matched protocol and existing bounds](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/20261203-b23be53/protocol.md). Each open cell holds its comparison and acceptance of the replacement route.
+Freeze matching MSVC and clang-cl control inputs from the submission changelist. Carry over eligible measurements after checking source and target identities. Complete the open cold, no-op and one-file cells in the [matched timing matrix for `973ffd4e6`](../../../build/validation/portfolio-reduction/buildpackaging-stage1/973ffd4/matched-dec06/timing-matrix.json) on isolated roots when other native work settles. The [earlier baseline matrix](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/20261203-b23be53/timing-matrix.json) retains its original source identity. Apply the [matched protocol and existing bounds](../../../build/validation/portfolio-reduction/buildpackaging-stage0/20261128-de3d090/20261203-b23be53/protocol.md). Each open timing cell holds its comparison and the matching route adoption decision. Use the recorded 16 compile and two link slots for the matched comparison. After the candidate meets its timing and retained DLL/Rider checks, apply the accepted candidate. Run Native Clean for the incompatible canonical suite and standalone Launcher build trees, preserve the source caches and cooked outputs, and exercise the replacement trees through Launcher.
 
-## Stage 1: Deliver the sole Clang/Ninja/Rider DLL build route
-
-Decisions: BU-01, BU-02, BU-03, LA-04, LA-17, LA-18.
-
-The [Stage 1 candidate and qualification receipt](../../../build/validation/portfolio-reduction/buildpackaging-stage1/973ffd4/REPORT.md) record the isolated route, six native profiles and Rider builds and source breakpoints for Launcher, Editor and Game. Finish the matched Stage 0 comparisons before promoting the candidate and explicitly replacing incompatible canonical caches.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 1 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Deliver the sole Clang/Ninja/Rider DLL build route.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Configure an isolated build with explicit clang-cl C/C++, Ninja Multi-Config, captured x64 SDK/library/resource environment and required Qt/SDK roots. Qualify lld-link full PDBs before making it the only linker. Retire cl.exe selection, Visual Studio/MSBuild generator/solution-opening, alternate static-engine mode and their exclusive flags/IDE fields through Launcher/CMake/targets. Keep required ABI/runtime conditions, vswhere/vcvars discovery and non-engine static/object contributors. Preserve six profiles, registration/exports and standalone Launcher. Use the selected build route and one current engine ABI.
-
-Acceptance criteria
-- Reference shape. Study CMake generator and Ninja scheduling documentation in Docs/References.md#windows-build-and-rider-selection and Donut dependency composition and NVRHI build in Docs/References.md#integration-precedents. One configure request supplies clang-cl, the generator and explicit SDK/Qt roots. CMake targets own compile/link/deploy and Launcher invokes the workflow directly. Show the obsolete tool selection and duplicate configuration files disappear.
-- Use real DLL consumers and inspect exports/registration/runtime closure. Rider loads/navigates/builds/debugs actual Launcher/Editor/Game; all profiles configure/build relevant targets. Private PCHs, no-op/one-file/public-header invalidation and parallel independent native jobs work. Start job tuning from 16 compiles/two links on the recorded machine, then measure. Replace canonical incompatible cache explicitly only after the replacement passes; do not claim a speedup from choosing Ninja alone.
-
-Failure modes to reject
-- A generated solution, cl.exe choice, static-engine fallback or old generator remains necessary.
-- PCH/DLL registration, CRT/Qt closure, six-profile outputs or Rider source breakpoints fail on the sole selected route.
-```
-
-## Stage 3: Reduce reviewer package payload and bespoke metadata process
-
-Decisions: BU-07, BU-08.
-
-**Implementation prompt:**
-
-```text
-Implement Stage 3 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Reduce reviewer package payload and bespoke metadata process.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Exclude developer AssetCooker/TextureCooker/ShaderCompiler executables and source-only dependencies from reviewer package composition while keeping all workspace tools. Replace the bespoke SBOM and provenance workflow with a bounded inventory of supplied files and dependencies plus required notices. Record input and product hashes in the local qualification receipt. Update the generator, stager and validator together. Preserve runtime closure checks and matched shader and native debug identity. Package support metadata must describe what ships.
-
-Acceptance criteria
-- Reference shape. Study CMake output and transitive target rules in Docs/References.md#integration-precedents and Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. A declared runtime output and its staging owner determine bundle membership. Keep the single inventory writer and package consumer narrow, with no separate provenance layer, duplicate payload scan or cooker artifacts in the reviewer path.
-- Combined ShippingEditor/ShippingGame inventories produce a complete relocated offline Launcher/Editor/Game bundle. No compiler/source acquisition/cook runs are required by the reviewer. Exact shader symbols and binary identity are retained where required for diagnostics; unused SDK binaries are not blindly shipped. Package-byte reduction is measured independently of authored source-line savings.
-
-Failure modes to reject
-- Developer tools remain required/shipped for reviewer launch, or validators still require retired SBOM/provenance artifacts.
-- Minimal inventory drops a real runtime DLL, notice or exact shader/native diagnostic identity.
-```
-
-## Stage 4: Close the inspection bundle and maintainer iteration loop
+### Stage 4: Close the inspection bundle and maintainer iteration loop
 
 Decisions: BU-04.
 
-**Implementation prompt:**
+The [Stage 4 receipt](../../../build/validation/portfolio-reduction/buildpackaging-stage4/973ffd4/REPORT.md) records the package guide, isolated shader validation, the recovered ten-scene internal archive, and its separate package checks. Product import remains available to maintainers. The frozen shader tooling comparison records performance, deployment and package checks. [Qualification handoff](../../../build/validation/shadermake/closeout-20261122/qualification-handoff.md) · [Bound result](../../../build/validation/shadermake/stage-2/20261122-next/qualification.json)
 
-```text
-Implement Stage 4 of Docs/Implementation/PortfolioReduction/09_BuildPackaging.md: Close the inspection bundle and maintainer iteration loop.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Required delivery:
-Reconcile artifact layout/deployment after all system owners remove their products. Preserve locked/correct accepted-output behavior, English keyboard/mouse windowed/borderless walkthrough and source-entry links. Resolve rights and existing Vulkan/image blockers before representing an external package as qualified. BU-05 product import is not authorized for deletion by its unanswered cell; keep current behavior without building more generality.
-
-Acceptance criteria
-- Reference shape. Study RTXPT scene runner in Docs/References.md#pipeline-automation and RTXPT, NVRHI and SHaRC documentation examples in Docs/References.md#documentation-examples. Read build, prepare, stage and launch in order through their existing owners. The extracted bundle has one documented run path and a focused inventory check, with no manual dependency repair or hidden rebuild.
-- From an extracted package, run every promised scene in Editor/Game on D3D12/Vulkan, approved controls and basic animation offline as a standard user. Check relocation/writable state/failures, actual runtime dependency inventory and source matching. Maintain separate source-build/cook and package evidence. Public release/signing/rights limits remain explicit until their own evidence closes.
-
-Failure modes to reject
-- An extracted bundle works only on the source machine, online, or after automatic recooking.
-- One map/API/product silently fails, or source-build success is represented as package/image qualification.
-```
-
-## Cleanup stage
-
-**Implementation prompt:**
-
-```text
-Implement the cleanup stage in Docs/Implementation/PortfolioReduction/09_BuildPackaging.md. Review the root build, CMake, Engine/CMake, Config and .github automation across the whole owner and its real callers. Ship ready deletions in the current session.
-
-Apply the shared Stage protocol in Docs/Implementation/PortfolioReduction/README.md#stage-protocol.
-
-Start with configure, build, staging, packaging and local workflow scripts. Remove redundant banners, echoed errors, nested catch/exit wrappers and reports that have no real reader. Keep dependency admission inputs limited to those the owner uses and derive the owned cache path in CMake. Preserve exact pin and clean-source checks, exit codes, actionable tool failures, artifact identity, packaging admission, required runtime and SDK staging, and notices.
-
-Run the affected build or packaging entry point and exercise its relevant failure. Use the existing package checks if the change affects actual bundle content.
-
-Acceptance criteria
-- Reference shape. Study CMake output and transitive target rules in Docs/References.md#integration-precedents and Falcor CI and RTXPT target composition in Docs/References.md#pipeline-automation. Keep each script as an intent-named entry point with output, inputs and exit semantics. Take cleanup, inventory and native command details from their owners. Remove redundant wrappers and success-only logging across script and target.
-```
-
-## Ownership handover
-
-Before closing the last stage, read the surviving implementation with its callers and explain its data flow, invariants, threading, failures and destruction in plain source-oriented terms. Remove newly unused state/types/files/build membership, temporary validation code and duplicated comments/docs. Keep evidence outside active plans and current architecture guidance with its proper owner. The shared completion gate applies even to an all-retained module; do not invent deletions to satisfy a line quota.
-
-Take the next ready implementation prompt. Prune verified actions and continue independent work while any checks stay open.
+- Reconcile the final package with the adopted build route and runtime outputs after the remaining owner changes. Generate the inventory and source, executable, PDB, and shader identities from the final reviewed inputs. Verify the final archive against that inventory and dependency closure.
+- Run every promised scene in Editor and Game on D3D12 and Vulkan from that exact archive on a disconnected clean Windows machine with a standard-user token. Observe English keyboard and mouse controls, basic animation, state writes and explicit failure reporting. Keep the matching source-build and cook receipt separate from package observations. Reuse matching development observations from the [ten-scene smoke matrix](../../../build/validation/portfolio-reduction/showcase-stage-3/REPORT.md#prepared-runtime-matrix).
+- Rehearse cold source sync/build/cook/run and warm no-change iteration through the adopted Launcher route. Check the Roadmap limits and the final package byte totals. Keep relocation, publication interruption and recovery, and maintained product import tied to the final artifact identity.
+- Resolve the D3D12 Empty Game close failure and the Vulkan Cornell Box Editor queue device loss observed in the internal replay. Close the existing Vulkan startup and image gates with matched native evidence. Review per-file rights, notices and signing for the actual published payload. Clear rights for Modern Sponza before publishing its sources, derivatives or previews. [Showcase rights](../../../Projects/Showcase/README.md#preparation-and-notices) · [Observed runtime failures and publication limits](../../../build/validation/portfolio-reduction/buildpackaging-stage4/973ffd4/REPORT.md#package-verification)

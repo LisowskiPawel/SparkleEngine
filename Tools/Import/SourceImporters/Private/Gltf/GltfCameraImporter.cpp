@@ -43,7 +43,7 @@ namespace GltfCameraImporter
 			ImportedCamera camera;
 			camera.name = ResolveCameraName(node);
 			camera.sourceNodeIndex = static_cast<std::uint32_t>(nodeIndex);
-			DirectX::XMStoreFloat4x4(&camera.worldTransform, GltfCoordinateConverter::ConvertCameraOrLightWorldTransform(GltfCoordinateConverter::ComputeNodeWorldTransform(&node)));
+			DirectX::XMStoreFloat4x4(&camera.worldTransform, GltfCoordinateConverter::ComputeCameraOrLightWorldTransform(node));
 
 			const cgltf_camera& sourceCamera = *node.camera;
 			if (sourceCamera.type != cgltf_camera_type_perspective)

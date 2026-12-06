@@ -20,17 +20,14 @@ bool InputSystem::SetRelativeMouseMode(bool bEnabled)
 	{
 		return false;
 	}
-	const auto epoch = m_state->CancellationEpoch;
+	State::PointerAction action(m_state->ActivePointerAction);
 	if (!SetSdlWindowRelativeMode(*window, true))
 	{
 		return false;
 	}
-	if (m_state->CancellationEpoch != epoch)
+	if (action.bCanceled)
 	{
-		if (!SetSdlWindowRelativeMode(*window, false))
-		{
-			window->RequestClose();
-		}
+		State::DisableNativeRelativeMode(*window);
 		return false;
 	}
 	m_state->MouseCaptureLayer = m_state->FocusRouter.GetActiveTargetLayer();
@@ -40,21 +37,17 @@ bool InputSystem::SetRelativeMouseMode(bool bEnabled)
 bool InputSystem::State::ReleaseRelativeMode()
 {
 	const auto capturedLayer = std::exchange(MouseCaptureLayer, std::nullopt);
-	return !capturedLayer || DisableNativeRelativeMode();
+	return !capturedLayer || DisableNativeRelativeMode(*BoundWindow);
 }
 
-bool InputSystem::State::DisableNativeRelativeMode()
+bool InputSystem::State::DisableNativeRelativeMode(Window& window)
 {
-	if (BoundWindow == nullptr)
-	{
-		return true;
-	}
-	if (SetSdlWindowRelativeMode(*BoundWindow, false))
+	if (SetSdlWindowRelativeMode(window, false))
 	{
 		return true;
 	}
 	// Stop admitting camera work if native recovery failed; retain the owning SDL diagnostic.
-	BoundWindow->RequestClose();
+	window.RequestClose();
 	return false;
 }
 

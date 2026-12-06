@@ -53,12 +53,10 @@ public:
 	bool SupportsDebugMessages() const noexcept;
 	bool TryPopDebugMessage(RhiDiagnosticMessage& outMessage) noexcept;
 	void ClearDebugMessages() noexcept;
-	bool SupportsLiveObjectReports() const noexcept;
 	bool SupportsCrashDiagnostics() const noexcept;
 
 	bool IsInterposerActive() const noexcept { return m_bInterposerActive; }
 
-	void ReportLiveObjects() noexcept;
 	void CollectCrashDiagnostics() noexcept;
 
 	void CheckShaderModel6Support() const noexcept;
@@ -72,7 +70,6 @@ public:
 	ID3D12CommandQueue* GetPresentationCommandQueue() const noexcept;
 	const ComPtr<ID3D12Fence1>& GetFence() const noexcept;
 	HANDLE GetFenceEvent() const noexcept;
-	D3D_FEATURE_LEVEL GetDeviceFeatureLevel() const noexcept;
 	D3D12GpuMemoryAllocator& GetMemoryAllocator() noexcept;
 	const D3D12GpuMemoryAllocator& GetMemoryAllocator() const noexcept;
 	bool TryUpgradeInterposerInterface(ERhiInterposerInterfaceKind kind, IUnknown* nativeInterface, REFIID requestedInterface, void** upgradedInterface) noexcept;

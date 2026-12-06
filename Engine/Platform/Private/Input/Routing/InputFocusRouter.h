@@ -12,9 +12,7 @@
 class InputFocusRouter final
 {
 public:
-	InputFocusRouter() noexcept;
-
-	~InputFocusRouter();
+	InputFocusRouter() noexcept = default;
 
 	InputFocusRouter(const InputFocusRouter&) = delete;
 	InputFocusRouter& operator=(const InputFocusRouter&) = delete;
@@ -50,5 +48,4 @@ private:
 	InputLayer m_activeTargetLayer = InputLayer::Gameplay;
 	bool m_bHasRoutingFrame = false;
 	bool m_bInteractionDisabled = false;
-	bool m_bTextInputActive = false;
 };

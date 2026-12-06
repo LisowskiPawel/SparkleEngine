@@ -5,47 +5,26 @@
 #include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "GameFramework/Public/Assets/Cooked/CookedAnimationAsset.h"
 #include "GameFramework/Public/Assets/Cooked/CookedSkeletonAsset.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneCameraRecord.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneLightRecord.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneMetadataRecords.h"
+
+#include <ozz/animation/runtime/animation.h>
+#include <ozz/animation/runtime/skeleton.h>
 
 #include <cstdint>
-#include <filesystem>
-#include <string>
 #include <vector>
 
 struct CookedSkeletonAssetBuild final
 {
 	Assets::CookedAssetId assetId = Assets::InvalidCookedAssetId;
 	std::vector<Assets::CookedSkeletonJointRecord> joints;
-	std::vector<Assets::CookedSkeletonEvaluationJointRecord> evaluationJoints;
+	ozz::animation::Skeleton evaluation;
 };
 
 struct CookedAnimationAssetBuild final
 {
 	Assets::CookedAssetId assetId = Assets::InvalidCookedAssetId;
 	Assets::CookedAssetId targetSkeletonAssetId = Assets::InvalidCookedAssetId;
-	std::uint32_t sourceAnimationIndex = 0;
 	float durationSeconds = 0.0f;
-	std::string name;
-	std::vector<Assets::CookedAnimationChannelRecord> channels;
-	std::vector<Assets::CookedAnimationKeyframeRecord> keyframes;
-};
-
-struct CookedSceneManifestBuildData final
-{
-	std::uint32_t featureFlags = 0;
-	std::vector<std::uint64_t> sourceInstances;
-	std::vector<Assets::CookedSceneMeshAssetRef> meshAssetReferences;
-	std::vector<Assets::CookedSceneMaterialAssetRef> materialAssetReferences;
-	std::vector<Assets::CookedSceneInstanceRecord> instances;
-	std::vector<Assets::CookedSceneInstanceGroupRecord> instanceGroups;
-	std::vector<Assets::CookedSceneCameraRecord> cameras;
-	std::vector<Assets::CookedSceneLightRecord> lights;
-	std::vector<Assets::CookedSceneSkeletonRef> skeletonRefs;
-	std::vector<Assets::CookedAnimationReference> animationReferences;
-	std::vector<Assets::CookedSceneMaterialVariantRecord> materialVariants;
-	std::vector<Assets::CookedSceneMaterialVariantMappingRecord> materialVariantMappings;
+	ozz::animation::Animation animation;
 };
 
 struct CookedSceneAssetOutputs final
@@ -58,12 +37,7 @@ struct CookedSceneAssetOutputs final
 
 struct CookedSceneBuild final
 {
-	CookedSceneManifestBuildData manifest;
+	std::uint64_t sourceInstanceId = 0;
+	Assets::CookedSceneManifest manifest;
 	CookedSceneAssetOutputs outputs;
-};
-
-struct PreparedSceneManifest final
-{
-	std::filesystem::path sceneAsset;
-	CookedSceneManifestBuildData manifest;
 };

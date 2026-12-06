@@ -24,16 +24,12 @@ namespace Json
 
 	bool InputAdmission::ReadKey(int depth, const std::string& key)
 	{
-		if (!TryReadKey(depth, key))
+		const bool bInserted = m_keys.at(static_cast<std::size_t>(depth) - 1).insert(key).second;
+		if (!bInserted)
 		{
 			throw Diagnostics::Error("JSON input repeats a consumed member.");
 		}
 		return true;
-	}
-
-	bool InputAdmission::TryReadKey(int depth, const std::string& key)
-	{
-		return m_keys.at(static_cast<std::size_t>(depth) - 1).insert(key).second;
 	}
 
 }

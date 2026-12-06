@@ -6,7 +6,8 @@
 #include "Level/LevelAsset.h"
 #include "Level/LevelDocumentReader.h"
 
-#include <format>
+#include <algorithm>
+#include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_levelRegistryLogger, "GameFramework.LevelRegistry");
 
@@ -52,14 +53,14 @@ void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
 		const std::string fileLevelName = path.stem().string();
 		if (loadedLevelName != fileLevelName)
 		{
-			throw Diagnostics::Error(std::format("Level filename identity '{}' does not match authored level name '{}'.", fileLevelName, loadedLevelName));
+			SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, loadedLevelName);
+			return;
 		}
 		Register(std::make_unique<LevelAsset>(std::move(description), path));
 	}
 	catch (const Diagnostics::Error& error)
 	{
-		const std::string failure = std::format("LevelRegistry: Failed to load level document '{}': {}", path.string(), error.what());
-		SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "{}", failure);
+		SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Invalid level document '{}': {}", path.string(), error.what());
 	}
 }
 
@@ -71,7 +72,6 @@ void LevelRegistry::EnsureDefaultLevel()
 		fallbackLevel.name = "Empty";
 		Register(std::make_unique<LevelAsset>(std::move(fallbackLevel)));
 	}
-	m_defaultLevelName = "Empty";
 }
 
 void LevelRegistry::Register(std::unique_ptr<LevelAsset> level)
@@ -79,11 +79,7 @@ void LevelRegistry::Register(std::unique_ptr<LevelAsset> level)
 	auto name = level->GetName();
 	std::string nameKey(name);
 
-	const bool bInserted = m_levels.try_emplace(std::move(nameKey), std::move(level)).second;
-	if (!bInserted)
-	{
-		throw Diagnostics::Error(std::format("Duplicate level name '{}'.", name));
-	}
+	m_levels.try_emplace(std::move(nameKey), std::move(level));
 }
 
 LevelAsset* LevelRegistry::FindLevel(std::string_view name) const
@@ -107,9 +103,4 @@ std::vector<std::string> LevelRegistry::GetLevelNames() const
 	}
 	std::sort(levelNames.begin(), levelNames.end());
 	return levelNames;
-}
-
-std::string_view LevelRegistry::GetDefaultLevelName() const noexcept
-{
-	return m_defaultLevelName;
 }

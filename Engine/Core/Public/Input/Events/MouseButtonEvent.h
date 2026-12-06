@@ -20,10 +20,4 @@ struct MouseButtonEvent
 	constexpr bool IsReleased() const noexcept { return !bPressed; }
 
 	SPARKLE_CORE_API bool HasModifier(ModifierFlags flag) const noexcept;
-
-	constexpr bool IsLeftButton() const noexcept { return Button == MouseButton::Left; }
-
-	constexpr bool IsRightButton() const noexcept { return Button == MouseButton::Right; }
-
-	constexpr bool IsMiddleButton() const noexcept { return Button == MouseButton::Middle; }
 };

@@ -74,22 +74,7 @@ static std::vector<ShaderCompileResult> FanOutResults(std::span<const ShaderComp
 	return results;
 }
 
-static void FinalizeResults(std::span<const ShaderCompileJob> jobs, std::span<ShaderCompileResult> results, std::size_t totalWork, const ToolWorkProgressCallback& progress)
-{
-	for (std::size_t jobIndex = 0; jobIndex < jobs.size(); ++jobIndex)
-	{
-		const ShaderCompileJob& job = jobs[jobIndex];
-		ShaderCompileResult& result = results[jobIndex];
-		VerifyCookedShaderParameters(job, result.Output);
-
-		if (progress)
-		{
-			progress({.Action = "Verified shader", .Item = job.Request.ShaderTypeName, .Completed = jobs.size() + jobIndex + 1, .Total = totalWork});
-		}
-	}
-}
-
-std::vector<ShaderCompileResult> CompileShaderBatch(const ShaderCookSettings& settings, std::span<const ShaderCompileJob> jobs, std::size_t totalWork, const ToolWorkProgressCallback& progress)
+std::vector<ShaderCompileResult> CompileShaderBatch(const ShaderCookSettings& settings, std::span<const ShaderCompileJob> jobs)
 {
 	if (jobs.empty())
 	{
@@ -97,8 +82,11 @@ std::vector<ShaderCompileResult> CompileShaderBatch(const ShaderCookSettings& se
 	}
 
 	const ProducerMap producerMap = SelectProducers(jobs);
-	std::vector<ShaderCompileResult> producerResults = CompileShaderMakeProducers(settings, jobs, producerMap.ProducerJobIndices, totalWork, progress);
+	std::vector<ShaderCompileResult> producerResults = CompileShaderMakeProducers(settings, jobs, producerMap.ProducerJobIndices);
 	std::vector<ShaderCompileResult> results = FanOutResults(jobs, producerResults, producerMap.ProducerForJob);
-	FinalizeResults(jobs, results, totalWork, progress);
+	for (std::size_t jobIndex = 0; jobIndex < jobs.size(); ++jobIndex)
+	{
+		VerifyCookedShaderParameters(jobs[jobIndex], results[jobIndex].Reflection);
+	}
 	return results;
 }

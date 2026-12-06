@@ -65,10 +65,10 @@ set(SPARKLE_LAUNCHER_CORE_BUILD_HEADERS
 )
 
 set(SPARKLE_LAUNCHER_CORE_LEVEL_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedLevelReadiness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/GpuCrash/GpuCrashLaunch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/GpuCrash/GpuCrashLaunch.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/AssetPackSyncPlanner.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelPreparation.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelCleanPaths.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelSelectionCommit.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelSelectionWriter.cpp
@@ -82,8 +82,8 @@ set(SPARKLE_LAUNCHER_CORE_LEVEL_SOURCES
 )
 
 set(SPARKLE_LAUNCHER_CORE_LEVEL_HEADERS
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedLevelReadiness.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/AssetPackSyncPlanner.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelPreparation.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelSelectionCommit.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelSelectionWriter.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelOperationProcessRequests.h
@@ -94,6 +94,7 @@ set(SPARKLE_LAUNCHER_CORE_LEVEL_HEADERS
 set(SPARKLE_LAUNCHER_CORE_COOK_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookedContentReadiness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperationExecutor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookStepExecution.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperationProcessRequests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperations.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperationPlanner.cpp
@@ -104,6 +105,7 @@ set(SPARKLE_LAUNCHER_CORE_COOK_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookPlanReadiness.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookedContentReadiness.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperationProcessRequests.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookStepExecution.h
 )
 
 set(SPARKLE_LAUNCHER_CORE_MAINTENANCE_SOURCES
@@ -143,7 +145,7 @@ target_include_directories(SparkleLauncherCore
 )
 
 target_compile_features(SparkleLauncherCore PUBLIC cxx_std_20)
-sparkle_target_precompile_headers(SparkleLauncherCore
+target_precompile_headers(SparkleLauncherCore PRIVATE
     <algorithm>
     <filesystem>
     <memory>
@@ -154,13 +156,6 @@ sparkle_target_precompile_headers(SparkleLauncherCore
 )
 
 include("${CMAKE_CURRENT_LIST_DIR}/SourceDependencyFacts.cmake")
-
-target_compile_definitions(SparkleLauncherCore
-    PUBLIC
-        SPARKLE_ENABLE_CONTENT_PIPELINE=$<BOOL:${SPARKLE_ENABLE_CONTENT_PIPELINE}>
-        SPARKLE_ENABLE_SHADER_COMPILER=$<BOOL:${SPARKLE_ENABLE_SHADER_COMPILER}>
-        SPARKLE_ENABLE_NVIDIA_STREAMLINE=$<BOOL:${SPARKLE_ENABLE_NVIDIA_STREAMLINE}>
-)
 
 target_link_libraries(SparkleLauncherCore
     PUBLIC SparkleCore SparkleRHIContracts

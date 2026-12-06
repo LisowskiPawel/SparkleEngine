@@ -12,13 +12,15 @@ public:
 	Application(Application&&) = delete;
 	Application& operator=(Application&&) = delete;
 
-	static void ConfigureProcessFromCommandLine();
+	int Launch(const char* failureTitle);
 
-	void Run();
+protected:
+	Application();
+
+private:
 	virtual void Initialize() = 0;
 	virtual bool Tick() = 0;
 	virtual void Shutdown() = 0;
 
-protected:
-	Application();
+	void Run();
 };

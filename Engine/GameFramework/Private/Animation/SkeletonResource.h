@@ -1,23 +1,14 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
-#include "Core/Public/Math/MathUtils.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSkeletonAsset.h"
 
 #include <ozz/animation/runtime/skeleton.h>
 
-#include <cstdint>
 #include <vector>
-
-struct SkeletonJoint final
-{
-	std::uint32_t sourceNodeIndex = 0;
-	std::uint32_t evaluationJointIndex = 0;
-	DirectX::XMFLOAT4X4 inverseBindMatrix = MathUtils::IdentityFloat4x4();
-};
 
 struct SkeletonResource final
 {
 	Assets::CookedAssetId assetId = Assets::InvalidCookedAssetId;
-	std::vector<SkeletonJoint> joints;
+	std::vector<Assets::CookedSkeletonJointRecord> joints;
 	ozz::animation::Skeleton evaluation;
 };

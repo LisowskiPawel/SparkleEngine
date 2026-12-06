@@ -2,6 +2,7 @@
 
 #if defined(_WIN32)
   #include <boost/system/error_code.hpp>
+  #include <system_error>
 
 namespace Process
 {
@@ -22,6 +23,17 @@ namespace Process
 		{
 			result.bCancelled = true;
 			return result;
+		}
+		const auto logDirectory = request.LogPath.parent_path();
+		if (!logDirectory.empty())
+		{
+			std::error_code error;
+			std::filesystem::create_directories(logDirectory, error);
+			if (error)
+			{
+				result.FailureReason = "Failed to create the child process log directory: " + error.message();
+				return result;
+			}
 		}
 		return request.ReadinessValue.has_value() ? RunWindowsChildProcessUntilReady(request) : RunWindowsChildProcessToExit(request);
 	}

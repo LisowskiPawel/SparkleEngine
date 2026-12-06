@@ -17,11 +17,9 @@ static std::string FormatPassEventScopeLabel(FrameGraphPassIndex passIndex, std:
 	return label;
 }
 
-static std::string FormatPassDiagnosticName(std::string_view passName)
+void FrameGraph::AddPass(std::string_view name, EFrameGraphPassKind kind, EFrameGraphQueuePreference queuePreference, SetupCallback setup, ExecuteCallback execute)
 {
-	std::string name{"Renderer.FrameGraph."};
-	name.append(passName.begin(), passName.end());
-	return name;
+	m_passes.push_back(RegisteredPass{.name = std::string(name), .kind = kind, .queuePreference = queuePreference, .setupCallback = std::move(setup), .executeCallback = std::move(execute)});
 }
 
 void FrameGraph::BeginFrame()
@@ -37,7 +35,7 @@ void FrameGraph::PreparePasses()
 {
 	for (const auto& [passIndex, prepare] : m_passPreparations)
 	{
-		if (passIndex < m_compiledPlan.passes.size() && m_compiledPlan.passes[passIndex].bAlive)
+		if (m_compiledPlan.passes[passIndex].bAlive)
 		{
 			prepare();
 		}
@@ -55,7 +53,7 @@ void FrameGraph::Setup()
 		auto& pass = m_passes[passIndex];
 		std::vector<PassResourceDeclaration> declarations;
 		PassResourceBuilder builder(declarations);
-		pass.bActive = pass.setupCallback(builder);
+		pass.setupCallback(builder);
 		assert(IsQueuePreferenceCompatible(pass.kind, pass.queuePreference));
 
 		m_compiledPlan.passes.push_back(
@@ -64,7 +62,6 @@ void FrameGraph::Setup()
 		        .passName = pass.name,
 		        .kind = pass.kind,
 		        .queuePreference = pass.queuePreference,
-		        .diagnosticName = FormatPassDiagnosticName(pass.name),
 		        .eventScopeLabel = FormatPassEventScopeLabel(static_cast<FrameGraphPassIndex>(passIndex), pass.name, pass.kind),
 		        .declarations = std::move(declarations),
 		        .executionModel = pass.executionModel});

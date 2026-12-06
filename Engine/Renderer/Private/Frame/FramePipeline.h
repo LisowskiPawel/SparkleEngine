@@ -10,6 +10,7 @@
 #include "Viewport/ViewportContracts.h"
 #include "Renderer/Public/UI/UiTextureHandle.h"
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -36,7 +37,6 @@ struct enkiTaskScheduler;
 class TextureCache;
 class ViewportCaptureService;
 class Window;
-struct RenderFrameTime;
 struct RenderViewInput;
 struct UiRenderPacket;
 enum class RenderViewInvalidationReason : std::uint32_t;
@@ -75,14 +75,13 @@ private:
 
 	UiTextureHandle GetViewportPresentationTexture() const noexcept;
 
-	void OnRender(RenderFrameSubmission submission, const RenderFrameTime& time, const UiRenderPacket& ui) noexcept;
+	void OnRender(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept;
 
 	bool BeginViewportCapture(ViewportCaptureId id, const ViewportCaptureRequest& request) noexcept;
 	std::vector<ViewportCaptureCompletion> TakeCompletedViewportCaptures();
 	void InitializeRenderFrames();
-	void PrepareFrameGraph(const RenderFrame& frame);
-	RenderFrameGraphResources BuildRenderFrameGraph(FrameGraphBuilder& builder, const RenderFrame& frame);
-	void AddSceneRenderingPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderFrameGraphResources& resources);
+	ViewportFrameProducts PrepareFrameGraph(const RenderFrame& frame);
+	FrameGraphTextureHandle AddSceneRenderingPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderFrameGraphResources& resources);
 	void InitializeFrameGraph(const RenderFrameGraphSettings& settings) noexcept;
 	void RefreshFrameExecution(const RenderFrameGraphSettings& settings) noexcept;
 	void RebuildFrameExecutionAfterSwapChainDrain(const RenderFrameGraphSettings& settings) noexcept;
@@ -95,16 +94,15 @@ private:
 	bool AcceptFrameSubmission(RenderFrameSubmission& submission) noexcept;
 	void ApplyPendingResize() noexcept;
 	void RefreshFrameResources() noexcept;
-	void BeginBackendFrame() noexcept;
-	void PrepareFrame(const RenderViewInput& viewInput, const RenderFrameTime& time);
+	bool BeginBackendFrame() noexcept;
+	void PrepareFrame(const RenderViewInput& viewInput, std::chrono::duration<double> unscaledDelta);
 	void UploadSceneAssets();
 	void PrepareRenderingState(RenderFrame& frame);
-	void PublishFrameProducts();
 	void ExecuteFrame();
 	void SubmitAndPresent(const UiRenderPacket& packet) noexcept;
 	void RecordFrameSubmission() noexcept;
-	RenderFrame& PrepareRenderFrame(const RenderViewInput& viewInput, const RenderFrameTime& time);
-	RenderFrame& InitializeRenderFrame(const RenderFrameTime& time);
+	RenderFrame& PrepareRenderFrame(const RenderViewInput& viewInput, std::chrono::duration<double> unscaledDelta);
+	RenderFrame& InitializeRenderFrame(std::chrono::duration<double> unscaledDelta);
 	void PrepareRenderView(RenderFrame& frame, const RenderViewInput& viewInput);
 	void InvalidateViewHistory(RenderViewInvalidationReason reason) noexcept;
 
@@ -130,7 +128,7 @@ private:
 	RenderViewportExtent m_windowExtent = {};
 	ViewportRenderRequest m_viewportRenderRequest = {};
 	ViewportRenderProducts m_viewportRenderProducts = {};
-	RenderFrameGraphResources m_frameResources = {};
+	FrameHistoryResourceLayout m_frameHistory = {};
 	std::uint64_t m_frameId = 0u;
 	std::uint64_t m_graphTopologyGeneration = 0u;
 	std::unique_ptr<UiFrameRenderer> m_uiFrameRenderer;

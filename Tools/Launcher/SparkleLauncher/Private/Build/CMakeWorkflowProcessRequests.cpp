@@ -12,11 +12,6 @@ namespace SparkleLauncher
 		return {"/nologo", "/v:minimal", "/p:UseMultiToolTask=false", "/nodeReuse:false"};
 	}
 
-	static std::string ToCMakeBool(bool bValue)
-	{
-		return bValue ? "ON" : "OFF";
-	}
-
 	Process::ChildProcessRequest MakeCMakeConfigureRequest(const std::filesystem::path& workspaceRoot, const BuildToolchainStatus& toolchain, std::string_view operationId)
 	{
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
@@ -46,7 +41,6 @@ namespace SparkleLauncher
 		if (!toolchain.GitPath.empty())
 		{
 			process.Arguments.push_back("-DGIT_EXECUTABLE=" + Strings::ToNarrow(toolchain.GitPath.generic_wstring()));
-			process.Arguments.push_back("-DSPARKLE_GIT_EXE=" + Strings::ToNarrow(toolchain.GitPath.generic_wstring()));
 		}
 		if (!toolchain.VulkanSdkRoot.empty())
 		{
@@ -63,10 +57,6 @@ namespace SparkleLauncher
 				process.Arguments.push_back(std::string("-D") + sdk + "=" + sdkRoot);
 			}
 		}
-		const WorkspaceFeatureSettings featureSettings = GetLauncherWorkspaceFeatureSettings();
-		process.Arguments.push_back("-DSPARKLE_ENABLE_CONTENT_PIPELINE=" + ToCMakeBool(featureSettings.bContentPipelineEnabled));
-		process.Arguments.push_back("-DSPARKLE_ENABLE_SHADER_COMPILER=" + ToCMakeBool(featureSettings.bShaderCompilerEnabled));
-		process.Arguments.push_back("-DSPARKLE_ENABLE_NVIDIA_STREAMLINE=" + ToCMakeBool(featureSettings.bNvidiaStreamlineEnabled));
 		process.Arguments.push_back("-Wno-dev");
 		process.Arguments.insert(process.Arguments.end(), {"-S", Strings::ToNarrow(workspaceRoot.wstring()), "-B", Strings::ToNarrow(outputs.BuildRoot.wstring())});
 		return process;

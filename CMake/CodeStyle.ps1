@@ -33,8 +33,7 @@ if ($ownedSourcePaths.Count -eq 0)
 {
     if ($Staged)
     {
-        Write-Host "No staged owned source files match the selected source family."
-        exit 0
+        return
     }
 
     throw "No owned source files match the selection."
@@ -46,5 +45,3 @@ if ($formatFailed)
 {
     throw "Code-style $($Mode.ToLowerInvariant()) failed."
 }
-
-Write-Host "Code-style $($Mode.ToLowerInvariant()) passed for $($ownedSourcePaths.Count) files with clang-format $requiredClangFormatVersion."

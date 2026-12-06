@@ -23,7 +23,7 @@ namespace Assets
 			std::string error;
 			if (!m_reader.ReadValue(value, error))
 			{
-				throw Diagnostics::Error("Unexpected end of cooked asset data.");
+				throw Diagnostics::Error(error);
 			}
 			return value;
 		}
@@ -35,20 +35,18 @@ namespace Assets
 			std::string error;
 			if (!m_reader.ReadArray(elementCount, values, error))
 			{
-				ThrowArrayError<T>(elementCount);
+				throw Diagnostics::Error(error);
 			}
 			return values;
 		}
 
-		template <typename T> std::span<const std::uint8_t> ReadArrayBytes(std::size_t elementCount)
+		std::span<const std::uint8_t> ReadArrayBytes(std::size_t elementCount, std::size_t elementSize)
 		{
-			std::span<const std::uint8_t> bytes;
-			std::string error;
-			if (!m_reader.ReadArrayBytes<T>(elementCount, bytes, error))
+			if (elementSize != 0 && elementCount > (std::numeric_limits<std::size_t>::max)() / elementSize)
 			{
-				ThrowArrayError<T>(elementCount);
+				throw Diagnostics::Error("Cooked asset array size overflow.");
 			}
-			return bytes;
+			return ReadBytes(elementCount * elementSize);
 		}
 
 		std::span<const std::uint8_t> ReadBytes(std::size_t byteCount)
@@ -57,7 +55,7 @@ namespace Assets
 			std::string error;
 			if (!m_reader.ReadBytes(byteCount, bytes, error))
 			{
-				throw Diagnostics::Error("Unexpected end of cooked asset data.");
+				throw Diagnostics::Error(error);
 			}
 			return bytes;
 		}
@@ -69,7 +67,7 @@ namespace Assets
 			std::string error;
 			if (!m_reader.ReadString(byteCount, value, error))
 			{
-				throw Diagnostics::Error("Unexpected end of cooked asset string data.");
+				throw Diagnostics::Error(error);
 			}
 			return value;
 		}
@@ -77,15 +75,6 @@ namespace Assets
 		std::size_t GetRemainingByteCount() const noexcept { return m_reader.GetRemainingByteCount(); }
 
 	private:
-		template <typename T> [[noreturn]] static void ThrowArrayError(std::size_t elementCount)
-		{
-			if (elementCount > (std::numeric_limits<std::size_t>::max)() / sizeof(T))
-			{
-				throw Diagnostics::Error("Cooked asset array byte count exceeds the host address range.");
-			}
-			throw Diagnostics::Error("Unexpected end of cooked asset data.");
-		}
-
 		CookedAssetAllocationBudget& m_budget;
 		Files::BinarySpanReader m_reader;
 	};

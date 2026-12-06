@@ -80,12 +80,6 @@ RendererGraphicsLaunch ResolveApplicationGraphicsLaunch() noexcept
 	{
 		Diagnostics::Fatal(g_applicationGraphicsLogger, __FILE__, __LINE__, "Invalid graphics backend selection. Use D3D12 or Vulkan with SPARKLE_RHI_BACKEND or --graphics-api.");
 	}
-	if (!IsRhiBackendApiCompiled(api))
-	{
-		const std::string message = std::string("Graphics backend '") + RhiBackendApiToString(api) + "' is not compiled into this product.";
-		Diagnostics::Fatal(g_applicationGraphicsLogger, __FILE__, __LINE__, message);
-	}
-
 	RendererGraphicsLaunch launch{.BackendApi = api};
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 	launch.CaptureProvider = ResolveExternalCaptureStartupProvider();

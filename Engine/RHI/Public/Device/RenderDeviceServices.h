@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <memory>
 #include <source_location>
-#include <string_view>
 
 class Window;
 class RenderHardwareInterface;
@@ -17,7 +16,6 @@ class RenderDeviceBackendServices;
 class RhiExternalCapture;
 struct RhiCapabilities;
 struct RhiDeviceLaunch;
-struct RhiPresentationConfiguration;
 
 class SPARKLE_RHI_API RenderDeviceServices final : public RhiCommandSubmissionService
 {
@@ -37,7 +35,7 @@ public:
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept;
 	void SettleForShutdown() noexcept;
 	void ResizeSwapChain() noexcept;
-	void BeginFrame(std::uint64_t frameId) noexcept;
+	[[nodiscard]] bool BeginFrame(std::uint64_t frameId) noexcept;
 	void PrepareCommandRecording() noexcept override;
 	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
 	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept override;
@@ -48,7 +46,6 @@ public:
 	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept override;
 	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens = {}) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
-	void WaitForSubmission(RhiSubmissionToken token) noexcept override;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept override;
 	void SubmitFrame(std::uint64_t frameId) noexcept;
@@ -58,9 +55,6 @@ private:
 	struct State;
 
 	RenderDeviceServices() noexcept;
-	static void FailCreation(std::string_view message) noexcept;
-	static void FailUnsupportedBackend(ERhiBackendApi api) noexcept;
-	static RhiPresentationConfiguration ResolvePresentationConfiguration() noexcept;
 	RenderDeviceBackendServices& GetBackendServices(std::source_location location = std::source_location::current()) noexcept;
 	const RenderDeviceBackendServices& GetBackendServices(std::source_location location = std::source_location::current()) const noexcept;
 

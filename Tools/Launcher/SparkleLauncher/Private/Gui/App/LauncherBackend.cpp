@@ -34,11 +34,10 @@ namespace SparkleLauncher
 			return;
 		}
 
-		emit OperationStarted(runId);
-
 		m_operationService->Launch(
 		    std::move(request),
 		    std::string(*displayName),
+		    [this, runId]() { QMetaObject::invokeMethod(this, [this, runId]() { emit OperationStarted(runId); }, Qt::QueuedConnection); },
 		    [this, runId](std::string_view output) { QueueOperationOutput(runId, std::string(output)); },
 		    [this, runId](OperationRecord record) { QueueOperationFinished(runId, std::move(record)); });
 	}

@@ -9,11 +9,7 @@ Window::Window(std::string_view windowTitle) :
 	RefreshNativeState();
 }
 
-Window::~Window()
-{
-	// Detach native callbacks while all of the Window's published state is still alive.
-	m_native->Shutdown();
-}
+Window::~Window() = default;
 
 bool Window::HasValidSize() const noexcept
 {
@@ -35,14 +31,6 @@ Event<void(const SdlWindowEvent&), 16>& GetSdlWindowEvents(Window& window) noexc
 {
 	window.m_native->Thread.AssertAccess();
 	return window.m_native->Events;
-}
-
-bool IsSdlWindowEventCurrent(const Window& window, const SdlWindowEvent& event) noexcept
-{
-	window.m_native->Thread.AssertAccess();
-	const bool bPointerEvent = event.Value.type >= SDL_EVENT_MOUSE_MOTION && event.Value.type <= SDL_EVENT_MOUSE_WHEEL;
-	const bool bPointerCurrent = !bPointerEvent || window.m_native->PointerCancellationEpoch == event.PointerCancellationEpoch;
-	return window.m_native->CancellationEpoch == event.CancellationEpoch && bPointerCurrent;
 }
 
 void Window::RequestClose() noexcept

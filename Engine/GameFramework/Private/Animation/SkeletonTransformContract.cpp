@@ -3,6 +3,7 @@
 #include "GameFramework/Public/Scene/Animations/SkeletonTransformContract.h"
 
 #include <cmath>
+#include <cstdint>
 
 namespace SkeletonTransformContract
 {
@@ -25,21 +26,6 @@ namespace SkeletonTransformContract
 		DirectX::XMMatrixInverse(&determinant, DirectX::XMLoadFloat4x4(&matrix));
 		const float value = DirectX::XMVectorGetX(determinant);
 		return std::isfinite(value) && std::abs(value) > epsilon;
-	}
-
-	bool IsTrsDecomposable(const DirectX::XMFLOAT4X4& matrix) noexcept
-	{
-		DirectX::XMVECTOR scale;
-		DirectX::XMVECTOR rotation;
-		DirectX::XMVECTOR translation;
-		const DirectX::XMMATRIX transform = DirectX::XMLoadFloat4x4(&matrix);
-		const bool bDecomposed = DirectX::XMMatrixDecompose(&scale, &rotation, &translation, transform);
-		if (!bDecomposed)
-		{
-			return false;
-		}
-		const float rotationLengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation));
-		return rotationLengthSquared > 1.0e-8f;
 	}
 
 	bool MatricesNear(DirectX::FXMMATRIX lhs, DirectX::CXMMATRIX rhs, float epsilon) noexcept

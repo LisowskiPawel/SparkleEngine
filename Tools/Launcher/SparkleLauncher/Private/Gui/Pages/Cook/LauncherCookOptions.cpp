@@ -2,13 +2,10 @@
 #include "Gui/Widgets/LauncherOptionWidgets.h"
 #include "Gui/Widgets/LauncherSelectionWidgets.h"
 #include "Gui/App/LauncherSettings.h"
-#include "Gui/Style/LauncherUiDesign.h"
-#include "SparkleLauncher/BuildWorkspaceOperations.h"
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStringList>
 #include <QtWidgets/QCheckBox>
-#include <QtWidgets/QFrame>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 
@@ -16,61 +13,20 @@ namespace SparkleLauncher
 {
 	void BuildLauncherCookOptions(QVBoxLayout& layout, LauncherSettings& settings, const std::function<void(QWidget*)>& registerFocusable, const std::function<void()>& selectionChanged)
 	{
-		const WorkspaceFeatureSettings features = GetLauncherWorkspaceFeatureSettings();
 		const QStringList selectedScopes = settings.CookScopes().split(QRegularExpression("[,;\\n]"), Qt::SkipEmptyParts);
-		QVector<QCheckBox*> scopeBoxes;
 
 		QVBoxLayout* cookLayout = AddOptionGroup(layout, "Choose outputs", {});
+		auto& rows = AddWorkflowScopeSelection(*cookLayout);
+		auto* selectAllBox = AddWorkflowScopeRow(rows, "All", {}, {}, {}, {}, registerFocusable);
 
-		QFrame* selectionPanel = new QFrame(cookLayout->parentWidget());
-		selectionPanel->setObjectName("WorkflowSelectionPanel");
-		selectionPanel->setMinimumWidth(LauncherUi::ScopeSelection::ContentMinWidth);
-		selectionPanel->setMaximumWidth(LauncherUi::ScopeSelection::ContentMaxWidth);
-		QVBoxLayout* selectionLayout = new QVBoxLayout(selectionPanel);
-		selectionLayout->setContentsMargins(0, 0, 0, 0);
-		selectionLayout->setSpacing(0);
-		QVector<QCheckBox*> selectAllBoxes;
-		AddWorkflowScopeRow(*selectionLayout, "All", {}, {}, {}, true, {}, selectAllBoxes, registerFocusable);
-		QCheckBox* selectAllBox = selectAllBoxes.front();
+		const QVector<QCheckBox*> scopeBoxes{
+		    AddWorkflowScopeRow(rows, "Shaders", "shaders", "Compile every registered shader into the cooked map and code library.", "DXIL + SPIR-V", selectedScopes, registerFocusable),
+		    AddWorkflowScopeRow(rows, "Textures", "textures", "Create cooked texture products.", "Asset + Texture cooker", selectedScopes, registerFocusable),
+		    AddWorkflowScopeRow(rows, "Scene assets", "assets", "Cook scenes, meshes, and materials.", "Asset cooker", selectedScopes, registerFocusable)};
 
-		AddWorkflowScopeRow(
-		    *selectionLayout,
-		    "Shaders",
-		    "shaders",
-		    features.bShaderCompilerEnabled ? "Compile every registered shader into the cooked map and code library." : "Shader cooking is not enabled by this workspace configuration.",
-		    features.bShaderCompilerEnabled ? QStringLiteral("DXIL + SPIR-V") : QStringLiteral("Unavailable"),
-		    features.bShaderCompilerEnabled,
-		    selectedScopes,
-		    scopeBoxes,
-		    registerFocusable);
-
-		AddWorkflowScopeRow(
-		    *selectionLayout,
-		    "Textures",
-		    "textures",
-		    features.bContentPipelineEnabled ? "Create cooked texture products." : "Texture cooking is not enabled by this workspace configuration.",
-		    features.bContentPipelineEnabled ? QStringLiteral("Asset + Texture cooker") : QStringLiteral("Unavailable"),
-		    features.bContentPipelineEnabled,
-		    selectedScopes,
-		    scopeBoxes,
-		    registerFocusable);
-
-		AddWorkflowScopeRow(
-		    *selectionLayout,
-		    "Scene assets",
-		    "assets",
-		    features.bContentPipelineEnabled ? "Cook scenes, meshes, and materials." : "Scene-asset cooking is not enabled by this workspace configuration.",
-		    features.bContentPipelineEnabled ? QStringLiteral("Asset cooker") : QStringLiteral("Unavailable"),
-		    features.bContentPipelineEnabled,
-		    selectedScopes,
-		    scopeBoxes,
-		    registerFocusable);
-
-		cookLayout->addWidget(selectionPanel);
 		QCheckBox* shaderSymbols = new QCheckBox("Generate shader symbols", cookLayout->parentWidget());
 		shaderSymbols->setChecked(settings.ShaderSymbols());
-		shaderSymbols->setEnabled(features.bShaderCompilerEnabled);
-		shaderSymbols->setToolTip("Export private shader debug data. Runtime optimization is unchanged.");
+		shaderSymbols->setToolTip("Export matched shader code, debug data, and private source.");
 		registerFocusable(shaderSymbols);
 		cookLayout->addWidget(shaderSymbols);
 		QObject::connect(shaderSymbols, &QCheckBox::toggled, &settings, &LauncherSettings::SetShaderSymbols);

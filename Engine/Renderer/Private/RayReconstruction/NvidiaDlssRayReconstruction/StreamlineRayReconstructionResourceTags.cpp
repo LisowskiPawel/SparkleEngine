@@ -1,10 +1,9 @@
 #include "../../PCH.h"
 #include "RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionResourceTags.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include "Streamline/StreamlineResourceInterop.h"
+#include "Streamline/StreamlineResourceInterop.h"
 
-  #include <array>
+#include <array>
 
 sl::Result TagRayReconstructionResourcesForFrame(const sl::FrameToken& frameToken, sl::ViewportHandle viewport, const RayReconstructionEvaluationDesc& evaluation) noexcept
 {
@@ -37,4 +36,3 @@ sl::Result TagRayReconstructionResourcesForFrame(const sl::FrameToken& frameToke
 	auto* commandBuffer = static_cast<sl::CommandBuffer*>(evaluation.NativeCommandList.Value);
 	return slSetTagForFrame(frameToken, viewport, tags.data(), static_cast<std::uint32_t>(tags.size()), commandBuffer);
 }
-#endif

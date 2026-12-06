@@ -117,7 +117,7 @@ private:
 
 	static void BeginLease(void* state) noexcept;
 	static void CloseLease(void* state) noexcept;
-	static void ReleaseLease(void* state, bool bClosed) noexcept;
+	static void ReleaseLease(void* state) noexcept;
 	[[noreturn]] void FailExhausted(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 	[[noreturn]] static void FailOwnershipViolation(const CommandSlot& slot, const char* operation) noexcept;
 

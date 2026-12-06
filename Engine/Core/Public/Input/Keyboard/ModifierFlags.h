@@ -39,5 +39,4 @@ SPARKLE_CORE_API ModifierFlags& operator|=(ModifierFlags& lhs, ModifierFlags rhs
 SPARKLE_CORE_API ModifierFlags& operator&=(ModifierFlags& lhs, ModifierFlags rhs) noexcept;
 SPARKLE_CORE_API ModifierFlags& operator^=(ModifierFlags& lhs, ModifierFlags rhs) noexcept;
 
-SPARKLE_CORE_API bool HasAllFlags(ModifierFlags flags, ModifierFlags test) noexcept;
 SPARKLE_CORE_API bool HasAnyFlag(ModifierFlags flags, ModifierFlags test) noexcept;

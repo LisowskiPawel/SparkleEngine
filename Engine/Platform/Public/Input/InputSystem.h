@@ -15,12 +15,10 @@
 class Window;
 class InputState;
 
-template <typename TEvent> using InputCallback = std::function<void(const TEvent&)>;
-
-using KeyboardCallback = InputCallback<KeyboardEvent>;
-using MouseButtonCallback = InputCallback<MouseButtonEvent>;
-using MouseMoveCallback = InputCallback<MouseMoveEvent>;
-using MouseWheelCallback = InputCallback<MouseWheelEvent>;
+using KeyboardCallback = std::function<void(const KeyboardEvent&)>;
+using MouseButtonCallback = std::function<void(const MouseButtonEvent&)>;
+using MouseMoveCallback = std::function<void(const MouseMoveEvent&)>;
+using MouseWheelCallback = std::function<void(const MouseWheelEvent&)>;
 
 // Operations and callbacks run on the creating thread. State is published before callbacks.
 // Cancellation delivers releases synchronously to both delivery modes on each affected layer.

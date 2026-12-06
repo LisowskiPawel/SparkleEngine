@@ -30,9 +30,9 @@ namespace Diagnostics
 		return false;
 	}
 
-	[[noreturn]] void Fatal(const std::shared_ptr<spdlog::logger>& logger, const char* file, std::uint32_t line, std::string_view message) noexcept
+	[[noreturn]] void Fatal(const Logging::LogCategory& category, const char* file, std::uint32_t line, std::string_view message) noexcept
 	{
-		if (!TryLogFatal(logger, file, line, message))
+		if (!TryLogFatal(category.GetLogger(), file, line, message))
 		{
 			std::fprintf(stderr, "%s:%u: ", file != nullptr ? file : "", static_cast<unsigned>(line));
 			std::fwrite(message.data(), 1, message.size(), stderr);
@@ -46,11 +46,6 @@ namespace Diagnostics
 		}
 #endif
 		std::abort();
-	}
-
-	[[noreturn]] void Fatal(const Logging::LogCategory& category, const char* file, std::uint32_t line, std::string_view message) noexcept
-	{
-		Fatal(category.GetLogger(), file, line, message);
 	}
 
 	[[noreturn]] void CheckHResult(std::int32_t result, const char* expression, const char* file, std::uint32_t line) noexcept

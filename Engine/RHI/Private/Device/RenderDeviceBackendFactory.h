@@ -7,6 +7,9 @@
 #include <memory>
 
 class Window;
+struct RhiDeviceLaunch;
+
+std::unique_ptr<RenderDeviceBackendServices> CreateRenderDeviceBackend(Window& window, const RhiDeviceLaunch& launch) noexcept;
 
 std::unique_ptr<RenderDeviceBackendServices> CreateD3D12RenderDeviceServices(
     Window& window,

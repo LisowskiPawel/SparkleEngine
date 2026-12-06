@@ -37,22 +37,14 @@ struct RenderFrameGraphImportedSceneResources final
 	RenderSceneGpuResources Scene = {};
 };
 
-struct RenderFrameGraphPresentationResources final
-{
-	FrameGraphTextureHandle SceneColorInput = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle ResolvedSceneColor = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle BackBuffer = FrameGraphTextureHandle::Invalid();
-};
-
 struct RenderFrameGraphResources final
 {
 	RenderFrameGraphTransientResources Transient = {};
 	RenderFrameGraphImportedSceneResources ImportedScene = {};
-	RenderFrameGraphPresentationResources Presentation = {};
+	FrameGraphTextureHandle BackBuffer = FrameGraphTextureHandle::Invalid();
 	FrameGraphAccelerationStructureHandle SceneTlas = FrameGraphAccelerationStructureHandle::Invalid();
 	FrameHistoryResourceLayout History = {};
 	ViewportFrameProducts ViewportProducts = {};
 };
 
 RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& builder, const RenderFrameGraphSettings& settings);
-FrameGraphTextureHandle CreateResolvedSceneColorTarget(FrameGraphBuilder& builder, RenderViewportExtent outputExtent);

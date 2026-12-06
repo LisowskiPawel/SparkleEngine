@@ -2,8 +2,6 @@
 
 #include "SourceLoading/TextureSource.h"
 #include "Processing/TextureProcessor.h"
-#include "TextureCookRequestList.h"
-#include "SourceAssetPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/PathUtils.h"
@@ -49,14 +47,9 @@ namespace TextureSourceLoading
 
 	std::vector<std::uint8_t> ReadSource(const std::filesystem::path& path)
 	{
-		const auto resolved = SparkleTools::ResolveSourceAssetPath(path, SparkleTools::SourceAssetType::Texture);
-		if (!resolved)
-		{
-			throw Diagnostics::Error("Unable to resolve source texture.");
-		}
 		std::vector<std::uint8_t> bytes;
 		std::string error;
-		if (!Files::TryReadAllBytes(*resolved, bytes, error, MaximumTextureSourceBytes))
+		if (!Files::TryReadAllBytes(path, bytes, error, MaximumTextureSourceBytes))
 		{
 			throw Diagnostics::Error(error);
 		}
@@ -126,11 +119,11 @@ namespace TextureSourceLoading
 		return images;
 	}
 
-	TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes, NativeTextureFormat format, const TextureCookRequest& request, TextureCookMemoryLimiter& processingMemory)
+	TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes, NativeTextureFormat format, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 	{
 		const auto metadata = ReadNativeMetadata(bytes, format);
 		TextureSource source;
-		const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), request);
+		const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), policy);
 		source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
 		source.Images = DecodeNativeSource(bytes, format, metadata);
 		return source;
@@ -139,30 +132,30 @@ namespace TextureSourceLoading
 
 using namespace TextureSourceLoading;
 
-TextureSource LoadTextureSource(const TextureCookRequest& request, TextureCookMemoryLimiter& processingMemory)
+TextureSource LoadTextureSource(const std::filesystem::path& requestedPath, const std::filesystem::path& resolvedPath, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
-	const auto bytes = ReadSource(request.sourcePath);
-	const auto extension = Paths::GetLowercaseExtension(request.sourcePath);
+	const auto bytes = ReadSource(resolvedPath);
+	const auto extension = Paths::GetLowercaseExtension(requestedPath);
 
 	if (extension == L".exr")
 	{
-		return LoadExrTextureSource(bytes, request, processingMemory);
+		return LoadExrTextureSource(bytes, policy, processingMemory);
 	}
 	if (extension == L".png" || extension == L".tga")
 	{
-		return LoadRasterTextureSource(bytes, request, processingMemory);
+		return LoadRasterTextureSource(bytes, policy, processingMemory);
 	}
 	if (extension == L".dds")
 	{
-		return LoadNativeTextureSource(bytes, NativeTextureFormat::Dds, request, processingMemory);
+		return LoadNativeTextureSource(bytes, NativeTextureFormat::Dds, policy, processingMemory);
 	}
 	if (extension == L".hdr" || extension == L".hdri")
 	{
-		return LoadNativeTextureSource(bytes, NativeTextureFormat::RadianceHdr, request, processingMemory);
+		return LoadNativeTextureSource(bytes, NativeTextureFormat::RadianceHdr, policy, processingMemory);
 	}
 	if (extension == L".jpg" || extension == L".jpeg")
 	{
-		return LoadNativeTextureSource(bytes, NativeTextureFormat::Jpeg, request, processingMemory);
+		return LoadNativeTextureSource(bytes, NativeTextureFormat::Jpeg, policy, processingMemory);
 	}
 	throw Diagnostics::Error("Unsupported source texture extension.");
 }

@@ -6,7 +6,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 
 namespace CookedSceneInstanceBuilder
 {
@@ -37,16 +36,14 @@ namespace CookedSceneInstanceBuilder
 		return materialIndex;
 	}
 
-	void BuildInstances(const SourceImportOutput& importOutput, CookedSceneBuild& build)
+	void BuildInstances(const ImportedScene& importedScene, CookedSceneBuild& build)
 	{
-		build.manifest.instances.clear();
-		build.manifest.instances.reserve(importOutput.scene.meshInstances.size());
-		build.manifest.instanceGroups.clear();
-		build.manifest.instanceGroups.reserve(importOutput.scene.meshInstanceGroups.size());
+		build.manifest.instances.reserve(importedScene.meshInstances.size());
+		build.manifest.instanceGroups.reserve(importedScene.meshInstanceGroups.size());
 
-		for (std::size_t instanceIndex = 0; instanceIndex < importOutput.scene.meshInstances.size(); ++instanceIndex)
+		for (std::size_t instanceIndex = 0; instanceIndex < importedScene.meshInstances.size(); ++instanceIndex)
 		{
-			const ImportedMeshInstance& importedInstance = importOutput.scene.meshInstances[instanceIndex];
+			const ImportedMeshInstance& importedInstance = importedScene.meshInstances[instanceIndex];
 			if (!importedInstance.HasPrimitiveBinding() || importedInstance.primitiveIndex >= build.manifest.meshAssetReferences.size())
 			{
 				throw Diagnostics::Error("Imported mesh instance references a primitive index outside the cooked mesh asset set.");
@@ -57,7 +54,7 @@ namespace CookedSceneInstanceBuilder
 			std::uint32_t groupIndex = Assets::kInvalidCookedSceneInstanceGroupIndex;
 			if (importedInstance.groupIndex != kInvalidImportedMeshInstanceGroupIndex)
 			{
-				if (importedInstance.groupIndex >= importOutput.scene.meshInstanceGroups.size())
+				if (importedInstance.groupIndex >= importedScene.meshInstanceGroups.size())
 				{
 					throw Diagnostics::Error("Imported mesh instance references an instance group outside the imported group set.");
 				}
@@ -78,6 +75,7 @@ namespace CookedSceneInstanceBuilder
 
 			build.manifest.instances.push_back(
 			    Assets::CookedSceneInstanceRecord{
+			        .sourceInstanceId = build.sourceInstanceId,
 			        .meshAssetIndex = importedInstance.primitiveIndex,
 			        .materialAssetIndex = materialAssetIndex,
 			        .groupIndex = groupIndex,
@@ -86,33 +84,20 @@ namespace CookedSceneInstanceBuilder
 			        .worldTransform = importedInstance.worldTransform});
 		}
 
-		for (std::size_t groupIndex = 0; groupIndex < importOutput.scene.meshInstanceGroups.size(); ++groupIndex)
+		for (const auto& importedGroup : importedScene.meshInstanceGroups)
 		{
-			const ImportedMeshInstanceGroup& importedGroup = importOutput.scene.meshInstanceGroups[groupIndex];
-			if (!importedGroup.HasPrimitiveBinding() || importedGroup.primitiveIndex >= build.manifest.meshAssetReferences.size())
-			{
-				throw Diagnostics::Error("Imported mesh instance group references a primitive index outside the cooked mesh asset set.");
-			}
-
-			const std::uint32_t materialAssetIndex = ResolveMaterialAssetIndex(importedGroup.materialIndex, build.outputs.materialAssets.size());
-
-			const bool bInvalidGroupRangeInstancesSize = !importedGroup.HasInstanceRange() || importedGroup.firstInstanceIndex >= build.manifest.instances.size();
-			const bool bInvalidInstanceGroupRange = bInvalidGroupRangeInstancesSize || (importedGroup.instanceCount > build.manifest.instances.size() - importedGroup.firstInstanceIndex);
-
-			if (bInvalidInstanceGroupRange)
+			const auto instanceCount = build.manifest.instances.size();
+			const bool bRangeStartsInBounds = importedGroup.HasInstanceRange() && importedGroup.firstInstanceIndex < instanceCount;
+			if (!bRangeStartsInBounds || importedGroup.instanceCount > instanceCount - importedGroup.firstInstanceIndex)
 			{
 				throw Diagnostics::Error("Imported mesh instance group references an instance range outside the cooked instance set.");
 			}
 
-			if (groupIndex > (std::numeric_limits<std::uint32_t>::max)())
-			{
-				throw Diagnostics::Error("Imported mesh instance group count exceeds the cooked scene manifest range.");
-			}
-
+			const Assets::CookedSceneInstanceRecord& firstInstance = build.manifest.instances[importedGroup.firstInstanceIndex];
 			build.manifest.instanceGroups.push_back(
 			    Assets::CookedSceneInstanceGroupRecord{
-			        .meshAssetIndex = importedGroup.primitiveIndex,
-			        .materialAssetIndex = materialAssetIndex,
+			        .meshAssetIndex = firstInstance.meshAssetIndex,
+			        .materialAssetIndex = firstInstance.materialAssetIndex,
 			        .firstInstance = importedGroup.firstInstanceIndex,
 			        .instanceCount = importedGroup.instanceCount,
 			        .groupKind = ToCookedInstanceGroupKind(importedGroup.groupKind),

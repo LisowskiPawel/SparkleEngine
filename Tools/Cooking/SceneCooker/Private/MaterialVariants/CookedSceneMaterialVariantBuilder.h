@@ -1,9 +1,9 @@
 #pragma once
 
 #include "CookedSceneBuild.h"
-#include "SourceImportOutput.h"
+#include "Types/ImportedScene.h"
 
 namespace CookedSceneMaterialVariantBuilder
 {
-	void BuildMaterialVariants(const SourceImportOutput& importOutput, CookedSceneBuild& outBuild);
+	void BuildMaterialVariants(const ImportedScene& importedScene, CookedSceneBuild& outBuild);
 }

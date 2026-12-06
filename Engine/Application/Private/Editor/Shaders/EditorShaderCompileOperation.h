@@ -2,24 +2,24 @@
 
 #include "EditorShaderCompileAction.h"
 #include <memory>
+#include <optional>
 #include <stop_token>
 
 struct enkiTaskScheduler;
 
-class UI;
 class Renderer;
 
 class EditorShaderCompileOperation final
 {
 public:
-	EditorShaderCompileOperation(enkiTaskScheduler* io, std::stop_token stop, const EditorShaderCompileAction& compile) noexcept;
+	EditorShaderCompileOperation(enkiTaskScheduler* io, std::stop_token stop, EditorShaderCompileAction compile) noexcept;
 	~EditorShaderCompileOperation();
 	void Shutdown() noexcept;
 	ConsoleCommandResult Request(bool bGenerateSymbols);
-	void Update(UI& ui, Renderer& renderer);
+	std::optional<ConsoleCommandResult> Update(Renderer& renderer);
 
 private:
-	const EditorShaderCompileAction& m_compile;
+	const EditorShaderCompileAction m_compile;
 	struct Compile;
 	void PrepareNativeWork(Compile& compile);
 	static void CompileShaders(void* argument) noexcept;

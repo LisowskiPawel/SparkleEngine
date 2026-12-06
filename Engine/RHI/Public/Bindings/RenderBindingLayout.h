@@ -23,6 +23,7 @@ enum class CompiledBindingType : std::uint8_t
 	ReadWriteResourceTable,
 	SamplerTable,
 	PushConstants,
+	ImmutableSampler,
 };
 
 struct RhiBindingPoint

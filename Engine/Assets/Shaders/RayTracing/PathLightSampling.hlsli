@@ -14,7 +14,7 @@ namespace PathLightSampling
 {
 	struct EmissiveTriangle
 	{
-		RayTracingHitMaterial Material;
+		MaterialShaderData Material;
 		MeshInstanceData Mesh;
 		float3 Normal;
 		float Area;
@@ -30,7 +30,7 @@ namespace PathLightSampling
 
 		const RayTracingHitInstance instance = RayTracingHitInstances[instanceId];
 		const bool bInstanceValid = (instance.Flags & RayTracingHitData::InstanceFlagValid) != 0u;
-		const bool bMaterialEmissive = bInstanceValid && (RayTracingHitMaterials[instance.MaterialSlot].Flags & RayTracingHitData::MaterialFlagEmissive) != 0u;
+		const bool bMaterialEmissive = bInstanceValid && (SceneMaterials[instance.MaterialSlot].Flags & MaterialShaderFlags::Emissive) != 0u;
 		return bMaterialEmissive ? instance.IndexCount / 3u : 0u;
 	}
 

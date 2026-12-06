@@ -7,15 +7,15 @@
 
 Texture2D MaterialTextureTable[4096] : register(t0, space1);
 
-float4 SampleRayTracingMaterialTexture(RayTracingHitMaterial material, uint textureSlot, float2 uv)
+float4 SampleRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv)
 {
 	const uint textureIndex = MaterialTextures::ResolveTextureIndex(material.TextureIndices0, material.TextureIndices1, textureSlot);
 	const MaterialTextureMappingData mapping = material.TextureMappings[textureSlot];
-	const float2 mappedUv = MaterialTextures::TransformUv(uv, mapping.UvLinear, mapping.UvOffset);
+	const float2 mappedUv = MaterialTextures::TransformUv(uv, mapping);
 	return MaterialTextures::SampleBaseLevelBilinear(MaterialTextureTable, textureIndex, mappedUv, mapping.AddressModes);
 }
 
-bool PassesRayTracingMaterialAlpha(RayTracingHitMaterial material, float2 texCoord0, float4 vertexColor)
+bool PassesRayTracingMaterialAlpha(MaterialShaderData material, float2 texCoord0, float4 vertexColor)
 {
 	if (material.AlphaMode != MaterialAlpha::Mask)
 	{
@@ -55,7 +55,7 @@ struct RayTracingMaterialSample
 	float SubsurfaceStrength;
 };
 
-void ModulateRayTracingMaterialTexture(RayTracingHitMaterial material, uint textureSlot, float2 uv, float4 factor, inout float4 result, bool bEnabled = true)
+void ModulateRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv, float4 factor, inout float4 result, bool bEnabled = true)
 {
 	if (bEnabled && MaterialTextures::HasTexture(material.TextureFlags, textureSlot))
 	{
@@ -63,7 +63,7 @@ void ModulateRayTracingMaterialTexture(RayTracingHitMaterial material, uint text
 	}
 }
 
-void ModulateRayTracingMaterialTexture(RayTracingHitMaterial material, uint textureSlot, float2 uv, float factor, inout float result, bool bEnabled = true)
+void ModulateRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv, float factor, inout float result, bool bEnabled = true)
 {
 	if (bEnabled && MaterialTextures::HasTexture(material.TextureFlags, textureSlot))
 	{
@@ -71,7 +71,7 @@ void ModulateRayTracingMaterialTexture(RayTracingHitMaterial material, uint text
 	}
 }
 
-void ModulateRayTracingMaterialTexture(RayTracingHitMaterial material, uint textureSlot, float2 uv, float3 factor, inout float3 result, bool bEnabled = true)
+void ModulateRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv, float3 factor, inout float3 result, bool bEnabled = true)
 {
 	if (bEnabled && MaterialTextures::HasTexture(material.TextureFlags, textureSlot))
 	{
@@ -79,7 +79,7 @@ void ModulateRayTracingMaterialTexture(RayTracingHitMaterial material, uint text
 	}
 }
 
-void ApplyRayTracingMaterialNormal(RayTracingHitMaterial material, float2 uv, inout float3 normalTangent)
+void ApplyRayTracingMaterialNormal(MaterialShaderData material, float2 uv, inout float3 normalTangent)
 {
 	if (MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotNormal))
 	{
@@ -89,7 +89,7 @@ void ApplyRayTracingMaterialNormal(RayTracingHitMaterial material, float2 uv, in
 	}
 }
 
-void ApplyRayTracingMaterialOcclusion(RayTracingHitMaterial material, float2 uv, inout float occlusion)
+void ApplyRayTracingMaterialOcclusion(MaterialShaderData material, float2 uv, inout float occlusion)
 {
 	if (MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotOcclusion))
 	{
@@ -99,7 +99,7 @@ void ApplyRayTracingMaterialOcclusion(RayTracingHitMaterial material, float2 uv,
 	}
 }
 
-RayTracingMaterialSample SampleRayTracingMaterial(RayTracingHitMaterial material, float2 uv, float4 vertexColor, bool bEvaluateEmissive)
+RayTracingMaterialSample SampleRayTracingMaterial(MaterialShaderData material, float2 uv, float4 vertexColor, bool bEvaluateEmissive)
 {
 	RayTracingMaterialSample result;
 	result.BaseColor = material.BaseColor;

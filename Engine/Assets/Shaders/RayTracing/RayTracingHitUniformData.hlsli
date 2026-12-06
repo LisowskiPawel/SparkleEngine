@@ -4,7 +4,6 @@
 cbuffer RayTracingHitConstants
 {
 	uint RayTracingHitInstanceCount;
-	uint RayTracingHitMaterialCount;
 };
 
 #endif

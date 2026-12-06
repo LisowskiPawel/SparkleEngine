@@ -12,27 +12,26 @@
 
 #include <cgltf.h>
 
-SourceImportOutput ImportGltfScene(const std::filesystem::path& filePath)
+ImportedScene ImportGltfScene(const std::filesystem::path& filePath)
 {
-	SourceImportOutput output;
-	output.provenance.sourceMetersPerUnit = 1.0f;
-	const GltfScene scene(filePath);
+	ImportedScene importedScene;
+	const GltfScene scene(filePath, importedScene.sourceFiles);
 	const cgltf_data& data = scene.GetData();
 
-	GltfCameraImporter::ImportCameras(data, output.scene);
-	GltfLightImporter::ImportLights(data, output.scene);
+	GltfCameraImporter::ImportCameras(data, importedScene);
+	GltfLightImporter::ImportLights(data, importedScene);
 
 	const std::filesystem::path sourceDirectory = filePath.parent_path();
-	output.scene.materials.reserve(data.materials_count);
-	GltfMaterialImporter::ImportMaterials(data, sourceDirectory, output.scene);
-	GltfMaterialVariantImporter::ImportMaterialVariants(data, output.scene);
+	importedScene.materials.reserve(data.materials_count);
+	GltfMaterialImporter::ImportMaterials(data, sourceDirectory, importedScene);
+	GltfMaterialVariantImporter::ImportMaterialVariants(data, importedScene);
 
 	const std::size_t importedMeshInstanceCount = GltfGeometryImporter::CountImportedMeshInstances(data);
-	output.scene.meshPrimitives.reserve(data.meshes_count);
-	output.scene.meshInstances.reserve(importedMeshInstanceCount);
-	output.scene.meshInstanceGroups.reserve(data.nodes_count);
-	GltfGeometryImporter::ImportGeometry(data, output.scene);
-	GltfAnimationImporter::ImportAnimations(data, output.scene);
+	importedScene.meshPrimitives.reserve(data.meshes_count);
+	importedScene.meshInstances.reserve(importedMeshInstanceCount);
+	importedScene.meshInstanceGroups.reserve(data.nodes_count);
+	GltfGeometryImporter::ImportGeometry(data, importedScene);
+	GltfAnimationImporter::ImportAnimations(data, importedScene);
 
-	return output;
+	return importedScene;
 }

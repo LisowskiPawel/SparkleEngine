@@ -1,7 +1,7 @@
 #include "PCH.h"
 
 #include "Assets/Loading/SceneMeshDecoder.h"
-#include "Assets/Cooked/LoadedSceneManifest.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "Assets/Loaders/CookedAssetFileSet.h"
 #include "Assets/Loaders/MeshAssetLoader.h"
 #include "Assets/SceneAssetPayload.h"
@@ -28,7 +28,7 @@ namespace Assets
 		}
 	}
 
-	static void AssembleMeshInstances(const LoadedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	static void AssembleMeshInstances(const CookedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
 	{
 		budget.ReserveArray<ECS::SceneMeshInstanceData>(manifest.instances.size());
 		payload.meshes.reserve(manifest.instances.size());
@@ -56,7 +56,7 @@ namespace Assets
 				if (kind == CookedMeshAssetKind::Skeletal)
 				{
 					mesh.Kind = SceneMeshKind::Skeletal;
-					mesh.SkeletonAssetId = manifest.skeletonRefs[instance.skeletonRefIndex].skeletonAssetId;
+					mesh.SkeletonAssetId = manifest.skeletonRefs[instance.skeletonRefIndex];
 				}
 				else
 				{
@@ -80,7 +80,7 @@ namespace Assets
 		}
 	}
 
-	static void AssembleMeshGroups(const LoadedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	static void AssembleMeshGroups(const CookedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
 	{
 		if (manifest.instanceGroups.empty())
 		{
@@ -100,7 +100,7 @@ namespace Assets
 		}
 	}
 
-	void AssembleSceneMeshes(const LoadedSceneManifest& manifest, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	void AssembleSceneMeshes(const CookedSceneManifest& manifest, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
 	{
 		budget.ReserveArray<SceneMeshAssetIndex>(manifest.meshAssetReferences.size());
 		std::vector<SceneMeshAssetIndex> assetIndices;

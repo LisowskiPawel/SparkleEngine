@@ -22,17 +22,6 @@ namespace Files
 		return true;
 	}
 
-	bool BinarySpanReader::ReadStringWithUInt32Length(std::string& outValue, std::string& outErrorMessage)
-	{
-		std::uint32_t sizeInBytes = 0;
-		if (!ReadValue(sizeInBytes, outErrorMessage))
-		{
-			return false;
-		}
-
-		return ReadString(sizeInBytes, outValue, outErrorMessage);
-	}
-
 	bool BinarySpanReader::ReadString(std::size_t byteCount, std::string& outValue, std::string& outErrorMessage)
 	{
 		if (!CanRead(byteCount))
@@ -52,8 +41,4 @@ namespace Files
 		return true;
 	}
 
-	bool BinarySpanReader::CanRead(std::size_t byteCount) const noexcept
-	{
-		return byteCount <= m_bytes.size() - m_offset;
-	}
 }

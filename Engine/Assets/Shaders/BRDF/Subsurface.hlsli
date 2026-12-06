@@ -2,8 +2,6 @@
 
 #include "/Engine/Common/Constants.hlsli"
 #include "/Engine/Common/Math.hlsli"
-#include "/Engine/BRDF/Config.hlsli"
-#include "/Engine/BRDF/ShadingData.hlsli"
 
 namespace BRDF
 {
@@ -11,6 +9,11 @@ namespace BRDF
 	{
 		float3 WrapLighting(float3 albedo, float3 subsurfaceColor, float NoL, float wrap)
 		{
+			if (wrap <= 0.0f)
+			{
+				return 0.0f.xxx;
+			}
+
 			const float wrappedNoL = (NoL + wrap) / (1.0f + wrap);
 			const float scatterWidth = saturate(wrappedNoL);
 			return albedo * subsurfaceColor * scatterWidth * INV_PI;
@@ -18,35 +21,12 @@ namespace BRDF
 
 		float3 Disney(float3 albedo, float3 subsurfaceColor, float roughness, float NoV, float NoL, float LoH)
 		{
-			const float FL = Pow5(1.0f - NoL);
-			const float FV = Pow5(1.0f - NoV);
-
-			const float Fss90 = roughness * LoH * LoH;
-			const float lightScatter = lerp(1.0f, Fss90, FL);
-			const float viewScatter = lerp(1.0f, Fss90, FV);
-			const float Fss = lightScatter * viewScatter;
-			const float ss = 1.25f * (Fss * (1.0f / max(NoL + NoV, EPSILON) - 0.5f) + 0.5f);
-
-			return albedo * subsurfaceColor * INV_PI * ss;
+			const float f90 = roughness * LoH * LoH;
+			const float lightScatter = lerp(1.0f, f90, Pow5(1.0f - NoL));
+			const float viewScatter = lerp(1.0f, f90, Pow5(1.0f - NoV));
+			const float scatter = lightScatter * viewScatter;
+			const float subsurface = 1.25f * (scatter * (1.0f / max(NoL + NoV, EPSILON) - 0.5f) + 0.5f);
+			return albedo * subsurfaceColor * INV_PI * subsurface;
 		}
-
-		float3 EvaluateDirect(float3 albedo, float3 subsurfaceColor, float roughness, float subsurfaceStrength, ShadingData sd)
-		{
-			if (subsurfaceStrength <= 0.0f)
-			{
-				return float3(0.0f, 0.0f, 0.0f);
-			}
-
-#if BRDF_SUBSURFACE_MODEL == BRDF_SUBSURFACE_NONE
-			return float3(0.0f, 0.0f, 0.0f);
-#elif BRDF_SUBSURFACE_MODEL == BRDF_SUBSURFACE_WRAP
-			return WrapLighting(albedo, subsurfaceColor, sd.NoL, subsurfaceStrength);
-#elif BRDF_SUBSURFACE_MODEL == BRDF_SUBSURFACE_DISNEY
-			return Disney(albedo, subsurfaceColor, roughness, sd.NoV, sd.NoL, sd.LoH) * subsurfaceStrength;
-#else
-			return float3(0.0f, 0.0f, 0.0f);
-#endif
-		}
-
 	}
 }

@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
+#include "Compiler/ShaderCompileRequest.h"
 #include "Compiler/ShaderSourceMountTable.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
@@ -14,168 +15,139 @@
 #include <array>
 #include <optional>
 
-static nlohmann::json ParseSourceCandidateReceipt(std::string_view receipt)
+static constexpr std::size_t MaximumSourceReceiptBytes = 32u * 1024u * 1024u;
+static constexpr std::array<std::string_view, 7> SourceReceiptIdentityKeys{"product", "profile", "variant", "revision", "sourceInputsSha256", "dirtyPatchSha256", "executableSha256"};
+
+static nlohmann::json ParseSourceReceipt(std::string_view receipt)
 {
-	Json::InputAdmission admission(receipt, 32u * 1024u * 1024u);
-	const std::array<std::string_view, 8> fields{"product", "profile", "variant", "revision", "sourceInputsSha256", "dirtyPatchSha256", "executableSha256", "sourceFiles"};
-	std::size_t fileCount = 0;
+	Json::InputAdmission admission(receipt, MaximumSourceReceiptBytes);
+	std::size_t memberCount = 0;
 	bool bSourceFiles = false;
 	bool bScalarField = false;
+	auto identity = nlohmann::json::parse(
+	    receipt,
+	    [&](int depth, nlohmann::json::parse_event_t event, nlohmann::json& value)
+	    {
+		    using Event = nlohmann::json::parse_event_t;
+		    admission.ReadEvent(depth, event);
+		    if (event == Event::key)
+		    {
+			    const auto& key = value.get_ref<const std::string&>();
+			    if (depth == 1)
+			    {
+				    bSourceFiles = key == "sourceFiles";
+				    bScalarField = std::ranges::find(SourceReceiptIdentityKeys, key) != SourceReceiptIdentityKeys.end();
+				    return (bSourceFiles || bScalarField) && admission.ReadKey(depth, key);
+			    }
+			    bScalarField = bSourceFiles && depth == 3 && (key == "Path" || key == "Sha256");
+			    return bScalarField && admission.ReadKey(depth, key);
+		    }
+		    const bool bContainer = event == Event::object_start || event == Event::array_start;
+		    if (bContainer && bScalarField && (depth == 1 || (bSourceFiles && depth == 3)))
+		    {
+			    throw Diagnostics::Error("Source receipt identity and file fields require scalar values.");
+		    }
+		    if (bSourceFiles && depth == 1 && event == Event::object_start)
+		    {
+			    throw Diagnostics::Error("Source receipt membership must be an array.");
+		    }
+		    if (bSourceFiles && depth == 2 && (bContainer || event == Event::value))
+		    {
+			    if (event != Event::object_start || ++memberCount > 65'536)
+			    {
+				    throw Diagnostics::Error("Source receipt has an invalid member or exceeds its membership limit.");
+			    }
+		    }
+		    return true;
+	    });
 
-	const auto admitValue = [&](int depth, nlohmann::json::parse_event_t event, nlohmann::json& value)
-	{
-		using Event = nlohmann::json::parse_event_t;
-		admission.ReadEvent(depth, event);
-		const bool bContainerStart = event == Event::object_start || event == Event::array_start;
-		const bool bRecordDepth = bSourceFiles && depth == 3;
-		const bool bScalarDepth = depth == 1 || bRecordDepth;
-		const bool bScalarValue = bScalarDepth && bScalarField;
-		if (bContainerStart && bScalarValue)
-		{
-			throw Diagnostics::Error("Source receipt identity and file fields require scalar values.");
-		}
-		if (bSourceFiles && depth == 1 && event == Event::object_start)
-		{
-			throw Diagnostics::Error("Source receipt membership must be an array.");
-		}
-		const bool bEntryStart = bContainerStart || event == Event::value;
-		if (bSourceFiles && depth == 2 && bEntryStart)
-		{
-			if (event != Event::object_start)
-			{
-				throw Diagnostics::Error("Source receipt member must be an object.");
-			}
-			if (++fileCount > 65'536)
-			{
-				throw Diagnostics::Error("Source receipt exceeds its membership limit.");
-			}
-		}
-		if (event != Event::key)
-		{
-			return true;
-		}
-
-		const auto& key = value.get_ref<const std::string&>();
-		if (depth == 1)
-		{
-			bSourceFiles = key == "sourceFiles";
-			const bool bConsumed = std::find(fields.begin(), fields.end(), key) != fields.end();
-			bScalarField = bConsumed && !bSourceFiles;
-			return bConsumed && admission.ReadKey(depth, key);
-		}
-		const bool bFileKey = key == "Path" || key == "Sha256";
-		bScalarField = bRecordDepth && bFileKey;
-		return bScalarField && admission.ReadKey(depth, key);
-	};
-
-	auto document = nlohmann::json::parse(receipt.begin(), receipt.end(), admitValue);
-	if (!document.is_object() || !document.at("sourceFiles").is_array() || fileCount == 0)
+	const auto& sourceFiles = identity.at("sourceFiles");
+	if (!sourceFiles.is_array() || memberCount == 0)
 	{
 		throw Diagnostics::Error("Compiler source receipt has no bounded membership array.");
 	}
-	for (const auto key : fields)
+	return identity;
+}
+
+static nlohmann::json ReadSourceReceipt(std::string_view executableHash)
+{
+	const auto path = Filesystem::GetExecutableDirectory() / "gpu-crash-product.json";
+	std::string error;
+	std::string receipt;
+	if (!Files::TryReadAllText(path, receipt, error, MaximumSourceReceiptBytes))
 	{
-		if (key == "sourceFiles")
-		{
-			continue;
-		}
-		const auto* value = document.at(std::string(key)).get_ptr<const std::string*>();
-		if (value == nullptr || value->empty())
+		throw Diagnostics::Error("Diagnostic shader export requires this compiler's complete source receipt.");
+	}
+
+	auto identity = ParseSourceReceipt(receipt);
+	for (const auto key : SourceReceiptIdentityKeys)
+	{
+		if (identity.at(std::string(key)).get_ref<const std::string&>().empty())
 		{
 			throw Diagnostics::Error("Compiler source identity is incomplete.");
 		}
 	}
-
-	for (const auto& file : document.at("sourceFiles"))
+	if (identity.at("executableSha256").get_ref<const std::string&>() != executableHash)
 	{
-		const auto& relative = file.at("Path").get_ref<const std::string&>();
-		const std::filesystem::path relativePath = Strings::ToWide(relative);
-		const auto normalized = relativePath.lexically_normal();
-		const bool bInvalidRoot = relativePath.has_root_path() || relative.empty();
-		const bool bInvalidName = relative.find(':') != std::string::npos || relative.find('\0') != std::string::npos;
-		const bool bInvalidPath = bInvalidRoot || bInvalidName;
-		if (bInvalidPath || *normalized.begin() == "..")
-		{
-			throw Diagnostics::Error("Source receipt escapes the workspace.");
-		}
-		const auto& hash = file.at("Sha256");
-		const bool bValidHashType = hash.is_null() || hash.is_string();
-		if (!bValidHashType)
-		{
-			throw Diagnostics::Error("Compiler source receipt has invalid JSON, member types or numeric range.");
-		}
+		throw Diagnostics::Error("Compiler source receipt does not identify this executable.");
 	}
-	return document;
+
+	return identity;
 }
 
-void ShaderDebugArtifactWriter::VerifySourceCandidateFiles(const nlohmann::json& sourceFiles)
+static std::filesystem::path ResolveReceiptMember(const std::filesystem::path& root, const std::string& name)
 {
-	const auto& root = Filesystem::GetWorkspaceRootPath();
-	for (const auto& file : sourceFiles)
+	const bool bHasInvalidCharacters = name.find(':') != std::string::npos || name.find('\0') != std::string::npos;
+	if (name.empty() || bHasInvalidCharacters)
 	{
-		const auto source = root / Strings::ToWide(file.at("Path").get_ref<const std::string&>());
-		if (!Paths::IsUnderRoot(source, root))
-		{
-			throw Diagnostics::Error("Source receipt escapes the workspace.");
-		}
+		throw Diagnostics::Error("Source receipt escapes the workspace.");
+	}
+	const std::filesystem::path relative = Strings::ToWide(name);
+	const auto normalized = relative.lexically_normal();
+	const auto source = root / relative;
+	const bool bRootedOrEmpty = relative.has_root_path() || normalized.empty();
+	const bool bRelativeMember = !bRootedOrEmpty && *normalized.begin() != "..";
+	if (!bRelativeMember || !Paths::IsUnderRoot(source, root))
+	{
+		throw Diagnostics::Error("Source receipt escapes the workspace.");
+	}
+	return source;
+}
+
+void ShaderDebugArtifactWriter::RecordSourceCandidate(std::string_view executableHash)
+try
+{
+	auto identity = ReadSourceReceipt(executableHash);
+	const auto& root = Filesystem::GetWorkspaceRootPath();
+	for (const auto& file : identity.at("sourceFiles"))
+	{
+		const auto& name = file.at("Path").get_ref<const std::string&>();
+		const auto source = ResolveReceiptMember(root, name);
 		const auto& hash = file.at("Sha256");
 		const auto expected = hash.is_null() ? std::nullopt : std::make_optional(hash.get<std::string>());
 		if (!m_sourceFileHashes.emplace(Paths::MakePathKey(source), expected).second)
 		{
 			throw Diagnostics::Error("Source receipt repeats a path.");
 		}
-		if (!expected.has_value())
-		{
-			if (std::filesystem::exists(source))
-			{
-				throw Diagnostics::Error("A deleted build input has reappeared; rebuild the diagnostic candidate.");
-			}
-		}
-		else if (HashFile(source) != *expected)
+		const bool bChanged = expected ? HashFile(source) != *expected : std::filesystem::exists(source);
+		if (bChanged)
 		{
 			throw Diagnostics::Error("Source changed since the diagnostic compiler build; rebuild the candidate.");
 		}
 	}
+	identity.erase("sourceFiles");
+	WriteText("product-receipt.json", identity.dump());
+}
+catch (const nlohmann::json::exception&)
+{
+	throw Diagnostics::Error("Compiler source receipt has invalid JSON, member types or numeric range.");
 }
 
-void ShaderDebugArtifactWriter::RecordSourceCandidate()
+void ShaderDebugArtifactWriter::VerifyCapturedSource(const ShaderCompileRequest& request, std::string_view virtualPath, std::string_view hash) const
 {
-	const auto path = Filesystem::GetExecutableDirectory() / "gpu-crash-product.json";
-	std::string error;
-	std::string receipt;
-	if (!Files::TryReadAllText(path, receipt, error, 32u * 1024u * 1024u))
-	{
-		throw Diagnostics::Error("Diagnostic shader export requires this compiler's complete source receipt.");
-	}
-
-	try
-	{
-		auto identity = ParseSourceCandidateReceipt(receipt);
-		const auto& expectedExecutableHash = identity.at("executableSha256").get_ref<const std::string&>();
-		const auto executablePath = Filesystem::GetExecutablePath();
-		const auto executableHash = HashFile(executablePath);
-		if (expectedExecutableHash != executableHash)
-		{
-			throw Diagnostics::Error("Compiler source receipt does not identify this executable.");
-		}
-
-		VerifySourceCandidateFiles(identity.at("sourceFiles"));
-		identity.erase("sourceFiles");
-
-		WriteText("product-receipt.json", identity.dump());
-	}
-	catch (const nlohmann::json::exception&)
-	{
-		throw Diagnostics::Error("Compiler source receipt has invalid JSON, member types or numeric range.");
-	}
-}
-
-void ShaderDebugArtifactWriter::VerifyCapturedSource(const ShaderCompileRequest& request, const ShaderSourceFile& source) const
-{
-	const auto physicalPath = request.SourceMounts.get().ResolvePhysicalPath(source.VirtualPath);
-	const auto input = m_sourceFileHashes.find(Paths::MakePathKey(physicalPath));
-	const auto bytes = std::as_bytes(std::span(source.Contents));
-	if (input == m_sourceFileHashes.end() || input->second != HashBytes(bytes))
+	const auto path = request.SourceMounts.get().ResolvePhysicalPath(virtualPath);
+	const auto source = m_sourceFileHashes.find(Paths::MakePathKey(path));
+	if (source == m_sourceFileHashes.end() || source->second != hash)
 	{
 		throw Diagnostics::Error("Captured shader source does not belong to the diagnostic source candidate.");
 	}

@@ -32,7 +32,7 @@ target_link_libraries(SparkleRHI_Vulkan
         SparkleVMA
 )
 
-sparkle_target_precompile_headers(SparkleRHI_Vulkan
+target_precompile_headers(SparkleRHI_Vulkan PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Vulkan/VulkanPCH.h
 )
 

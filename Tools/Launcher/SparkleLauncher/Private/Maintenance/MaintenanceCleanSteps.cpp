@@ -19,6 +19,7 @@ namespace SparkleLauncher
 
 	static constexpr std::string_view kPrivateNativeLibraries[]{
 	    "AssetCookerCore",
+	    "CookTaskRange",
 	    "MaterialCooker",
 	    "MeshCooker",
 	    "SceneCooker",
@@ -174,7 +175,6 @@ namespace SparkleLauncher
 		if (bAll || std::ranges::find(scopes, CleanScope::Content) != scopes.end())
 		{
 			AddOutput(steps, Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot));
-			AddOutput(steps, outputs.SharedCookedDirectory());
 		}
 		const bool bNative = bAll || std::ranges::find(scopes, CleanScope::NativeCompilation) != scopes.end();
 		if (bNative)

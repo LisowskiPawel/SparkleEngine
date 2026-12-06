@@ -2,6 +2,7 @@
 #define SPARKLE_RAY_TRACING_PATH_BSDF_HLSLI
 
 #include "/Engine/Common/Constants.hlsli"
+#include "/Engine/BRDF/Diffuse.hlsli"
 #include "/Engine/BRDF/Fresnel.hlsli"
 #include "/Engine/BRDF/Distribution.hlsli"
 #include "/Engine/Common/Sampling.hlsli"
@@ -98,7 +99,7 @@ namespace PathBsdf
 		float3 diffuse = 0.0f.xxx;
 		if (bEvaluateDiffuse)
 		{
-			diffuse = (1.0f.xxx - fresnel) * (1.0f - surface.Metallic) * surface.BaseColor * INV_PI;
+			diffuse = (1.0f.xxx - fresnel) * (1.0f - surface.Metallic) * BRDF::Diffuse::Lambert(surface.BaseColor);
 		}
 
 		float3 specular = 0.0f.xxx;

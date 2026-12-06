@@ -59,16 +59,16 @@ namespace GltfMaterialPropertyMapper
 		switch (material.alpha_mode)
 		{
 			case cgltf_alpha_mode_mask:
-				importedMaterial.alphaMode = ImportedAlphaMode::Mask;
+				importedMaterial.alphaMode = AlphaMode::Mask;
 				break;
 
 			case cgltf_alpha_mode_blend:
-				importedMaterial.alphaMode = ImportedAlphaMode::Blend;
+				importedMaterial.alphaMode = AlphaMode::Blend;
 				break;
 
 			case cgltf_alpha_mode_opaque:
 			default:
-				importedMaterial.alphaMode = ImportedAlphaMode::Opaque;
+				importedMaterial.alphaMode = AlphaMode::Opaque;
 				break;
 		}
 

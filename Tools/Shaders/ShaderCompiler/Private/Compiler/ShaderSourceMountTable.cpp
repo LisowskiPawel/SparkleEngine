@@ -4,11 +4,18 @@
 
 #include "Compiler/ShaderCompilerPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 
 #include <algorithm>
 #include <cctype>
 #include <format>
+
+const ShaderSourceMountTable& ShaderSourceMountTable::WorkspaceMounts()
+{
+	static const ShaderSourceMountTable mounts(Filesystem::GetEnginePath() / "Assets/Shaders", Filesystem::GetProjectPath() / "Assets/Shaders");
+	return mounts;
+}
 
 std::string ShaderSourceMountTable::FoldAsciiCase(std::string_view value)
 {

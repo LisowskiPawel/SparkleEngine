@@ -2,6 +2,6 @@
 
 #include "TextureCookRequestList.h"
 
-#include <filesystem>
+struct ImportedTextureSource;
 
-TextureCookRequest BuildTextureCookRequest(const std::filesystem::path& sourceTexturePath, TextureGroup textureGroup, TextureChannelMask channelMask = TextureChannelMask::Rgba);
+TextureCookRequest BuildTextureCookRequest(const ImportedTextureSource& textureSource);

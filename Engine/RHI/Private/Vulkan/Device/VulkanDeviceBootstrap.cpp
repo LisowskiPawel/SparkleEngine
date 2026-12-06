@@ -50,6 +50,7 @@ void VulkanRhi::CreateInstance() noexcept
 	if (IsInstanceExtensionAvailable(VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
 	{
 		instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+		m_bDebugUtilsEnabled = true;
 	}
 	else
 	{

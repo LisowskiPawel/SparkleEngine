@@ -18,7 +18,6 @@ struct ViewTemporalUniformData;
 struct SceneLightingUniformData;
 struct SkyUniformData;
 struct RayTracingHitUniformData;
-struct PerObjectPSConstantBufferData;
 
 template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::disjunction_v<
     std::is_same<T, FrameUniformData>,
@@ -27,8 +26,7 @@ template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::di
     std::is_same<T, ViewTemporalUniformData>,
     std::is_same<T, SceneLightingUniformData>,
     std::is_same<T, SkyUniformData>,
-    std::is_same<T, RayTracingHitUniformData>,
-    std::is_same<T, PerObjectPSConstantBufferData>>;
+    std::is_same<T, RayTracingHitUniformData>>;
 
 template <typename TResource, std::size_t ArrayCount = 1> struct ShaderTextureSRVField;
 
@@ -207,7 +205,7 @@ template <typename TValue> struct ShaderBufferUAVField<RWStructuredBuffer<TValue
 	    0u,                                                                                                              \
 	    0u,                                                                                                              \
 	    true,                                                                                                            \
-	    ::ShaderParameterSamplerBindingPolicy::Unique};                                                                  \
+	    true};                                                                                                           \
 	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
 
 #define SHADER_PARAMETER_SHARED_SAMPLER(Name)                                                                            \
@@ -223,8 +221,7 @@ template <typename TValue> struct ShaderBufferUAVField<RWStructuredBuffer<TValue
 	    1u,                                                                                                              \
 	    0u,                                                                                                              \
 	    0u,                                                                                                              \
-	    true,                                                                                                            \
-	    ::ShaderParameterSamplerBindingPolicy::Shared};                                                                  \
+	    true};                                                                                                           \
 	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
 
 #define SHADER_PARAMETER_ACCELERATION_STRUCTURE(Name)                                                                    \

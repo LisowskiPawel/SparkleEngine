@@ -2,12 +2,6 @@
 
 #include "SceneAssetLightTranslator.h"
 
-#include "Core/Public/Diagnostics/Verify.h"
-
-#include <string>
-
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_sceneAssetLightTranslatorLogger, "GameFramework.SceneAssetLightTranslator");
-
 namespace Assets
 {
 	static SceneLightPayload BuildPayload(const CookedSceneLightRecord& lightRecord)
@@ -58,7 +52,7 @@ namespace Assets
 			}
 			case CookedSceneLightKind::Unknown:
 			default:
-				Diagnostics::Fatal(g_sceneAssetLightTranslatorLogger, __FILE__, __LINE__, "Validated cooked scene contains an unsupported light kind.");
+				return {};
 		}
 	}
 

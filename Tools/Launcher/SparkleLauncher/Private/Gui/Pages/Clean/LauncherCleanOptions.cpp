@@ -3,12 +3,10 @@
 #include "Gui/Widgets/LauncherSelectionWidgets.h"
 #include "SparkleLauncher/MaintenanceOperations.h"
 #include "Gui/App/LauncherSettings.h"
-#include "Gui/Style/LauncherUiDesign.h"
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStringList>
 #include <QtWidgets/QCheckBox>
-#include <QtWidgets/QFrame>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 
@@ -27,24 +25,14 @@ namespace SparkleLauncher
 			}
 		}
 		auto* cleanLayout = AddOptionGroup(layout, "Choose generated data", QString());
-		auto* selectionPanel = new QFrame(cleanLayout->parentWidget());
-		selectionPanel->setObjectName("WorkflowSelectionPanel");
-		selectionPanel->setAccessibleName("Generated data to clean");
-		selectionPanel->setMinimumWidth(LauncherUi::ScopeSelection::ContentMinWidth);
-		selectionPanel->setMaximumWidth(LauncherUi::ScopeSelection::ContentMaxWidth);
-		auto* selectionLayout = new QVBoxLayout(selectionPanel);
-		selectionLayout->setContentsMargins(0, 0, 0, 0);
-		selectionLayout->setSpacing(0);
-		QVector<QCheckBox*> selectAllBoxes;
-		AddWorkflowScopeRow(*selectionLayout, QString::fromUtf8(options.front().Label), allId, {}, {}, true, selected, selectAllBoxes, registerFocusable);
+		auto& rows = AddWorkflowScopeSelection(*cleanLayout, "Generated data to clean");
+		auto* selectAllBox = AddWorkflowScopeRow(rows, QString::fromUtf8(options.front().Label), allId, {}, {}, selected, registerFocusable);
 
-		QCheckBox* selectAllBox = selectAllBoxes.front();
 		QVector<QCheckBox*> scopeBoxes;
 		for (const auto& option : options.subspan(1))
 		{
-			AddWorkflowScopeRow(*selectionLayout, QString::fromUtf8(option.Label), QString::fromUtf8(option.Id), {}, {}, true, selected, scopeBoxes, registerFocusable);
+			scopeBoxes.push_back(AddWorkflowScopeRow(rows, QString::fromUtf8(option.Label), QString::fromUtf8(option.Id), {}, {}, selected, registerFocusable));
 		}
-		cleanLayout->addWidget(selectionPanel);
 		const auto commitSelection = [&settings, scopeBoxes, allId, selectionChanged](bool bCleanAll)
 		{
 			const QStringList selected = CollectSelectedScopeValues(scopeBoxes);

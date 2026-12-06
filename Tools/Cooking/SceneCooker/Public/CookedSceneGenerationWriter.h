@@ -1,12 +1,14 @@
 #pragma once
 
-#include <span>
+#include "Core/Public/Files/FileSetPublication.h"
+
+#include <filesystem>
+#include <vector>
 
 struct CookedSceneBuild;
-struct PreparedSceneManifest;
 
 class CookedSceneGenerationWriter final
 {
 public:
-	static void Publish(std::span<const CookedSceneBuild* const> builds, std::span<const PreparedSceneManifest> manifests);
+	static void Stage(const CookedSceneBuild& build, const std::filesystem::path& sceneAsset, std::vector<Files::FilePublication>& publication);
 };

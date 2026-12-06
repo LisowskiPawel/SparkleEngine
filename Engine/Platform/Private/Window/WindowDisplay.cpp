@@ -2,6 +2,7 @@
 #include "Window/WindowNativeState.h"
 
 #include <cmath>
+#include <utility>
 
 float Window::GetDpiScale() const noexcept
 {
@@ -28,7 +29,10 @@ bool Window::IsMaximized() const noexcept
 void Window::ToggleFullScreen() noexcept
 {
 	const bool bFullScreen = IsFullScreen();
-	m_native->CheckOperation(SDL_SetWindowFullscreen(m_native->Handle, !bFullScreen), "SDL fullscreen transition");
+	if (!SDL_SetWindowFullscreen(m_native->Handle, !bFullScreen))
+	{
+		NativeState::ReportSdlFailure("SDL fullscreen transition");
+	}
 	RefreshNativeState();
 }
 
@@ -38,53 +42,36 @@ void Window::Minimize() noexcept
 	m_native->PendingShow = NativeState::ShowCommand::Minimize;
 }
 
-void Window::Maximize() noexcept
-{
-	m_native->Thread.AssertAccess();
-	m_native->PendingShow = NativeState::ShowCommand::Maximize;
-}
-
-void Window::Restore() noexcept
-{
-	m_native->Thread.AssertAccess();
-	m_native->PendingShow = NativeState::ShowCommand::Restore;
-}
-
 void Window::ToggleMaximizeRestore() noexcept
 {
 	if (!IsFullScreen())
 	{
-		if (IsMaximized())
-		{
-			Restore();
-		}
-		else
-		{
-			Maximize();
-		}
+		m_native->PendingShow = IsMaximized() ? NativeState::ShowCommand::Restore : NativeState::ShowCommand::Maximize;
 	}
 }
 
 void Window::ApplyPendingShowCommand() noexcept
 {
-	if (!m_native->PendingShow)
-	{
-		return;
-	}
-	const auto pending = *m_native->PendingShow;
-	m_native->PendingShow.reset();
+	const auto pending = std::exchange(m_native->PendingShow, NativeState::ShowCommand::None);
+	const char* failedOperation = nullptr;
 	switch (pending)
 	{
+		case NativeState::ShowCommand::None:
+			return;
 		case NativeState::ShowCommand::Minimize:
 			CancelInput(InputCancellation::All);
-			m_native->CheckOperation(SDL_MinimizeWindow(m_native->Handle), "SDL minimize");
+			failedOperation = SDL_MinimizeWindow(m_native->Handle) ? nullptr : "SDL minimize";
 			break;
 		case NativeState::ShowCommand::Maximize:
-			m_native->CheckOperation(SDL_MaximizeWindow(m_native->Handle), "SDL maximize");
+			failedOperation = SDL_MaximizeWindow(m_native->Handle) ? nullptr : "SDL maximize";
 			break;
-		default:
-			m_native->CheckOperation(SDL_RestoreWindow(m_native->Handle), "SDL restore");
+		case NativeState::ShowCommand::Restore:
+			failedOperation = SDL_RestoreWindow(m_native->Handle) ? nullptr : "SDL restore";
 			break;
+	}
+	if (failedOperation)
+	{
+		NativeState::ReportSdlFailure(failedOperation);
 	}
 	RefreshNativeState();
 }
@@ -98,12 +85,16 @@ void Window::RefreshNativeState() noexcept
 		m_native->DpiScale = dpiScale;
 		const int minimumWidth = static_cast<int>(std::lround(320.0f * dpiScale));
 		const int minimumHeight = static_cast<int>(std::lround(240.0f * dpiScale));
-		m_native->CheckOperation(SDL_SetWindowMinimumSize(m_native->Handle, minimumWidth, minimumHeight), "SDL minimum window extent");
+		if (!SDL_SetWindowMinimumSize(m_native->Handle, minimumWidth, minimumHeight))
+		{
+			NativeState::ReportSdlFailure("SDL minimum window extent");
+		}
 	}
 	int width = 0;
 	int height = 0;
-	if (!m_native->CheckOperation(SDL_GetWindowSizeInPixels(m_native->Handle, &width, &height), "SDL drawable dimensions"))
+	if (!SDL_GetWindowSizeInPixels(m_native->Handle, &width, &height))
 	{
+		NativeState::ReportSdlFailure("SDL drawable dimensions");
 		RequestClose();
 		return;
 	}

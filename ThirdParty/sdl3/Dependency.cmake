@@ -32,7 +32,6 @@ function(sparkle_add_sdl3)
     set_target_properties(SDL3-shared PROPERTIES FOLDER "ThirdParty/sdl3")
 
     sparkle_add_dependency_source_package(SDL3-shared sdl3)
-    sparkle_add_source_package(SDL_uclibc "SDL3 bundled fdlibm" "${SPARKLE_SDL_REVISION}" "SunPro AND LicenseRef-Public-Domain"
-        "https://github.com/libsdl-org/SDL/tree/${SPARKLE_SDL_REVISION}/src/libm")
+    sparkle_add_source_package(SDL_uclibc "SDL3 bundled fdlibm" "${SPARKLE_SDL_REVISION}" "SunPro AND LicenseRef-Public-Domain")
 endfunction()
 sparkle_add_sdl3()

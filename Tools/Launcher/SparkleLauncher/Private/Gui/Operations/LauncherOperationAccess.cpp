@@ -35,7 +35,7 @@ namespace SparkleLauncher
 			{
 				writes |= kBuildTree;
 			}
-			else if (Paths::IsUnderRoot(path, cooked) || Paths::IsUnderRoot(path, outputs.SharedCookedDirectory()))
+			else if (Paths::IsUnderRoot(path, cooked))
 			{
 				writes |= kCooked;
 			}

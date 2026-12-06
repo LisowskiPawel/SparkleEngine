@@ -6,6 +6,7 @@
 
 #include <string>
 #include <atomic>
+#include <charconv>
 #include <mutex>
 #include <variant>
 #include <string_view>
@@ -133,6 +134,19 @@ private:
 		}
 	}
 
+	template <typename Number> static bool ParseNumber(std::string_view text, Number& value)
+	{
+		const auto trimmed = Strings::TrimAsciiWhitespace(text);
+		if (trimmed.empty())
+		{
+			return false;
+		}
+
+		const char* end = trimmed.data() + trimmed.size();
+		const auto result = std::from_chars(trimmed.data(), end, value);
+		return result.ec == std::errc{} && result.ptr == end;
+	}
+
 	static bool ParseValue(std::string_view value, T& parsedValue, std::string& errorMessage)
 	{
 		if constexpr (std::is_same_v<T, bool>)
@@ -148,7 +162,7 @@ private:
 		else if constexpr (std::is_enum_v<T>)
 		{
 			std::underlying_type_t<T> underlyingValue{};
-			if (!Strings::TryParseNumber(value, underlyingValue))
+			if (!ParseNumber(value, underlyingValue))
 			{
 				errorMessage = "expected numeric enum value";
 				return false;
@@ -168,7 +182,7 @@ private:
 		}
 		else if constexpr (std::is_integral_v<T>)
 		{
-			if (!Strings::TryParseNumber(value, parsedValue))
+			if (!ParseNumber(value, parsedValue))
 			{
 				errorMessage = "expected integer value";
 				return false;
@@ -177,7 +191,7 @@ private:
 		}
 		else if constexpr (std::is_floating_point_v<T>)
 		{
-			if (!Strings::TryParseNumber(value, parsedValue))
+			if (!ParseNumber(value, parsedValue))
 			{
 				errorMessage = "expected floating-point value";
 				return false;

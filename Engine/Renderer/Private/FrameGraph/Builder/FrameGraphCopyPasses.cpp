@@ -12,13 +12,13 @@ namespace FrameGraphCopyPasses
 		builder.AddPass(
 		    name,
 		    EFrameGraphPassKind::Transfer,
-		    EFrameGraphQueuePreference::Copy,
 		    [destination, source](PassResourceBuilder& resources)
 		    {
 			    resources.Read(source, ResourceUsage::CopySource, "Source");
 			    resources.Write(destination, ResourceUsage::CopyDest, "Destination");
 		    },
-		    [destination, source](PassCommandContext& context) { context.Resources.CopyTexture(context.Commands.GetRenderCommandList(), destination, source); });
+		    [destination, source](PassCommandContext& context) { context.Resources.CopyTexture(context.Commands.GetRenderCommandList(), destination, source); },
+		    EFrameGraphQueuePreference::Copy);
 	}
 
 	void AddBufferCopy(FrameGraphBuilder& builder, std::string_view name, FrameGraphBufferHandle destination, FrameGraphBufferHandle source)
@@ -26,12 +26,12 @@ namespace FrameGraphCopyPasses
 		builder.AddPass(
 		    name,
 		    EFrameGraphPassKind::Transfer,
-		    EFrameGraphQueuePreference::Copy,
 		    [destination, source](PassResourceBuilder& resources)
 		    {
 			    resources.Read(source, ResourceUsage::CopySource, "Source");
 			    resources.Write(destination, ResourceUsage::CopyDest, "Destination");
 		    },
-		    [destination, source](PassCommandContext& context) { context.Resources.CopyBuffer(context.Commands.GetRenderCommandList(), destination, source); });
+		    [destination, source](PassCommandContext& context) { context.Resources.CopyBuffer(context.Commands.GetRenderCommandList(), destination, source); },
+		    EFrameGraphQueuePreference::Copy);
 	}
 }

@@ -7,6 +7,10 @@
 #include "Core/Public/Hash/HashUtils.h"
 #include "GameFramework/Public/Scene/Animations/SkeletonTransformContract.h"
 
+#include <ozz/animation/offline/raw_skeleton.h>
+#include <ozz/animation/offline/skeleton_builder.h>
+
+#include <algorithm>
 #include <cstring>
 #include <cmath>
 #include <cstdint>
@@ -24,36 +28,24 @@ namespace CookedSceneSkeletonBuilder
 		return Hash::Fnv1a64(std::string(sceneAssetId) + "#skeleton#" + std::to_string(sourceSkinIndex));
 	}
 
-	static void CopyJointName(std::string_view sourceName, char (&destination)[64]) noexcept
+	static ozz::math::Transform BuildLocalTransform(const DirectX::XMFLOAT4X4& matrix)
 	{
-		std::memset(destination, 0, sizeof(destination));
-		std::memcpy(destination, sourceName.data(), sourceName.size());
-	}
-
-	static std::uint32_t AppendEvaluationTransform(const DirectX::XMFLOAT4X4& matrix, std::uint32_t parent, CookedSkeletonAssetBuild& asset)
-	{
-		if (asset.evaluationJoints.size() >= Assets::kMaxAnimationEvaluationJoints)
-		{
-			throw Diagnostics::Error("Animation preview exceeds 1,024 evaluation joints including parent helpers; simplify the exported rig.");
-		}
-		if (!SkeletonTransformContract::IsTrsDecomposable(matrix))
-		{
-			throw Diagnostics::Error("Animation preview cannot represent a sheared parent transform; bake transforms in the source asset before export.");
-		}
-
 		DirectX::XMVECTOR scale;
 		DirectX::XMVECTOR rotation;
 		DirectX::XMVECTOR translation;
 		const auto transform = DirectX::XMLoadFloat4x4(&matrix);
-		if (!DirectX::XMMatrixDecompose(&scale, &rotation, &translation, transform))
+		const bool bDecomposed = DirectX::XMMatrixDecompose(&scale, &rotation, &translation, transform);
+		const bool bValidRotation = bDecomposed && DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation)) > 1.0e-8f;
+		if (!bValidRotation)
 		{
-			throw Diagnostics::Error("Animation preview transform decomposition failed; bake the source rig.");
+			throw Diagnostics::Error("Animation preview cannot decompose a bind transform; bake the source rig.");
 		}
-		Assets::CookedSkeletonEvaluationJointRecord record{.parentJointIndex = parent};
-		DirectX::XMStoreFloat3(&record.translation, translation);
-		DirectX::XMStoreFloat4(&record.rotation, DirectX::XMQuaternionNormalize(rotation));
-		DirectX::XMStoreFloat3(&record.scale, scale);
-		const auto normalizedRotation = DirectX::XMLoadFloat4(&record.rotation);
+		DirectX::XMFLOAT3 localTranslation, localScale;
+		DirectX::XMFLOAT4 localRotation;
+		const auto normalizedRotation = DirectX::XMQuaternionNormalize(rotation);
+		DirectX::XMStoreFloat3(&localTranslation, translation);
+		DirectX::XMStoreFloat4(&localRotation, normalizedRotation);
+		DirectX::XMStoreFloat3(&localScale, scale);
 		const auto reconstructed = DirectX::XMMatrixAffineTransformation(scale, DirectX::XMVectorZero(), normalizedRotation, translation);
 		DirectX::XMFLOAT4X4 reconstructedValues;
 		DirectX::XMStoreFloat4x4(&reconstructedValues, reconstructed);
@@ -69,7 +61,7 @@ namespace CookedSceneSkeletonBuilder
 				}
 			}
 		}
-		const float components[] = {record.translation.x, record.translation.y, record.translation.z, record.scale.x, record.scale.y, record.scale.z};
+		const float components[] = {localTranslation.x, localTranslation.y, localTranslation.z, localScale.x, localScale.y, localScale.z};
 		for (float component : components)
 		{
 			if (!std::isfinite(component) || std::abs(component) > 65504.0f)
@@ -77,41 +69,86 @@ namespace CookedSceneSkeletonBuilder
 				throw Diagnostics::Error("Animation preview bind transform exceeds the skeletal numeric range; rescale the source rig.");
 			}
 		}
-		const auto index = static_cast<std::uint32_t>(asset.evaluationJoints.size());
-		asset.evaluationJoints.push_back(record);
-		return index;
+		return {{localTranslation.x, localTranslation.y, localTranslation.z}, {localRotation.x, localRotation.y, localRotation.z, localRotation.w}, {localScale.x, localScale.y, localScale.z}};
 	}
 
-	static void AppendEvaluationBranch(const ImportedSkeleton& skeleton, std::uint32_t jointIndex, std::uint32_t parent, CookedSkeletonAssetBuild& asset)
+	static ozz::animation::offline::RawSkeleton::Joint& AppendEvaluationJoint(
+	    ozz::animation::offline::RawSkeleton::Joint::Children& siblings,
+	    const DirectX::XMFLOAT4X4& transform,
+	    std::uint32_t& jointCount)
+	{
+		if (jointCount == Assets::kMaxAnimationEvaluationJoints)
+		{
+			throw Diagnostics::Error("Animation preview exceeds 1,024 evaluation joints including parent helpers; simplify the exported rig.");
+		}
+		++jointCount;
+		auto& joint = siblings.emplace_back();
+		joint.transform = BuildLocalTransform(transform);
+		return joint;
+	}
+
+	static void AppendEvaluationBranch(
+	    const ImportedSkeleton& skeleton,
+	    std::uint32_t jointIndex,
+	    ozz::animation::offline::RawSkeleton::Joint::Children& siblings,
+	    std::uint32_t& jointCount,
+	    CookedSkeletonAssetBuild& asset)
 	{
 		const auto& joint = skeleton.joints[jointIndex];
 		const DirectX::XMFLOAT4X4 identity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+		auto* evaluationSiblings = &siblings;
 		if (std::memcmp(&joint.parentSpaceTransform, &identity, sizeof(identity)) != 0)
 		{
-			parent = AppendEvaluationTransform(joint.parentSpaceTransform, parent, asset);
+			evaluationSiblings = &AppendEvaluationJoint(siblings, joint.parentSpaceTransform, jointCount).children;
 		}
-		const auto evaluationIndex = AppendEvaluationTransform(joint.bindLocalTransform, parent, asset);
-		asset.joints[jointIndex].evaluationJointIndex = evaluationIndex;
+		asset.joints[jointIndex].evaluationJointIndex = jointCount;
+		auto& evaluationJoint = AppendEvaluationJoint(*evaluationSiblings, joint.bindLocalTransform, jointCount);
+		evaluationJoint.name.assign(joint.name.data(), joint.name.size());
 		for (std::uint32_t child = 0; child < skeleton.joints.size(); ++child)
 		{
 			if (skeleton.joints[child].parentJointIndex == jointIndex)
 			{
-				AppendEvaluationBranch(skeleton, child, evaluationIndex, asset);
+				AppendEvaluationBranch(skeleton, child, evaluationJoint.children, jointCount, asset);
 			}
 		}
 	}
 
-	void BuildSkeletons(const SourceImportOutput& importOutput, std::string_view sceneAssetId, CookedSceneBuild& outBuild)
+	static void PrepareEvaluationSkeleton(const ImportedSkeleton& importedSkeleton, CookedSkeletonAssetBuild& asset)
 	{
-		outBuild.outputs.skeletonAssets.clear();
-		outBuild.manifest.skeletonRefs.clear();
-		outBuild.outputs.skeletonAssets.reserve(importOutput.scene.skeletons.size());
-		outBuild.manifest.skeletonRefs.reserve(importOutput.scene.skeletons.size());
+		ozz::animation::offline::RawSkeleton raw;
+		std::uint32_t jointCount = 0;
+		for (std::uint32_t joint = 0; joint < importedSkeleton.joints.size(); ++joint)
+		{
+			if (importedSkeleton.joints[joint].parentJointIndex == Assets::kInvalidCookedSkeletonJointIndex)
+			{
+				AppendEvaluationBranch(importedSkeleton, joint, raw.roots, jointCount, asset);
+			}
+		}
+		// With in-range parents, any joint unreachable from a root belongs to a cyclic branch.
+		const bool bCyclicHierarchy = std::ranges::any_of(asset.joints, [](const auto& joint) { return joint.evaluationJointIndex == Assets::kInvalidCookedSkeletonJointIndex; });
+		if (bCyclicHierarchy)
+		{
+			throw Diagnostics::Error(std::format("Imported skin {} has a cyclic joint hierarchy.", importedSkeleton.sourceSkinIndex));
+		}
+
+		ozz::animation::offline::SkeletonBuilder builder;
+		auto skeleton = builder(raw);
+		if (!skeleton)
+		{
+			throw Diagnostics::Error("Could not prepare the animation-preview skeleton.");
+		}
+		asset.evaluation = std::move(*skeleton);
+	}
+
+	void BuildSkeletons(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild)
+	{
+		outBuild.outputs.skeletonAssets.reserve(importedScene.skeletons.size());
+		outBuild.manifest.skeletonRefs.reserve(importedScene.skeletons.size());
 
 		std::unordered_set<std::uint32_t> sourceSkinIndices;
-		for (std::size_t skeletonIndex = 0; skeletonIndex < importOutput.scene.skeletons.size(); ++skeletonIndex)
+		for (std::size_t skeletonIndex = 0; skeletonIndex < importedScene.skeletons.size(); ++skeletonIndex)
 		{
-			const ImportedSkeleton& importedSkeleton = importOutput.scene.skeletons[skeletonIndex];
+			const ImportedSkeleton& importedSkeleton = importedScene.skeletons[skeletonIndex];
 			if (importedSkeleton.joints.size() > Assets::kMaxAnimationEvaluationJoints)
 			{
 				throw Diagnostics::Error("Animation preview exceeds 1,024 joints before parent helper expansion; simplify the exported rig.");
@@ -125,12 +162,6 @@ namespace CookedSceneSkeletonBuilder
 				throw Diagnostics::Error(std::format("Imported skeleton {} duplicates source skin index {}.", skeletonIndex, importedSkeleton.sourceSkinIndex));
 			}
 
-			std::vector<std::uint32_t> evaluationOrder;
-			if (!SkeletonTransformContract::BuildEvaluationOrder(importedSkeleton.joints, evaluationOrder))
-			{
-				throw Diagnostics::Error(std::format("Imported skeleton {} has a cyclic joint hierarchy.", skeletonIndex));
-			}
-
 			CookedSkeletonAssetBuild skeletonAsset;
 			skeletonAsset.assetId = BuildSkeletonAssetId(sceneAssetId, importedSkeleton.sourceSkinIndex);
 			skeletonAsset.joints.reserve(importedSkeleton.joints.size());
@@ -140,13 +171,12 @@ namespace CookedSceneSkeletonBuilder
 			{
 				const ImportedJoint& importedJoint = importedSkeleton.joints[jointIndex];
 
-				const bool bJointIdentityValid = importedJoint.name.size() < sizeof(Assets::CookedSkeletonJointRecord::name)
-				    && importedJoint.sourceNodeIndex != (std::numeric_limits<std::uint32_t>::max)();
+				const bool bJointNameValid = importedJoint.name.size() < 64 && importedJoint.name.find('\0') == std::string::npos;
+				const bool bJointIdentityValid = bJointNameValid && importedJoint.sourceNodeIndex != (std::numeric_limits<std::uint32_t>::max)();
 
 				const bool bSourceNodeUnique = bJointIdentityValid && sourceNodeIndices.insert(importedJoint.sourceNodeIndex).second;
 				const bool bRootJoint = importedJoint.parentJointIndex == (std::numeric_limits<std::uint32_t>::max)();
-				const bool bDistinctParent = importedJoint.parentJointIndex < importedSkeleton.joints.size() && importedJoint.parentJointIndex != jointIndex;
-				const bool bParentValid = bRootJoint || bDistinctParent;
+				const bool bParentValid = bRootJoint || importedJoint.parentJointIndex < importedSkeleton.joints.size();
 				const bool bJointValid = bSourceNodeUnique && bParentValid;
 
 				if (!bJointValid)
@@ -154,9 +184,7 @@ namespace CookedSceneSkeletonBuilder
 					throw Diagnostics::Error(std::format("Imported skeleton {} has invalid joint {}.", skeletonIndex, jointIndex));
 				}
 
-				const DirectX::XMFLOAT4X4* parentBindModel = importedJoint.parentJointIndex < importedSkeleton.joints.size()
-				    ? &importedSkeleton.joints[importedJoint.parentJointIndex].bindModelTransform
-				    : nullptr;
+				const auto* parentBindModel = bRootJoint ? nullptr : &importedSkeleton.joints[importedJoint.parentJointIndex].bindModelTransform;
 
 				const bool bInverseBindFinite = SkeletonTransformContract::IsFinite(importedJoint.inverseBindMatrix);
 				const bool bLocalBindFinite = bInverseBindFinite && SkeletonTransformContract::IsFinite(importedJoint.bindLocalTransform);
@@ -164,9 +192,7 @@ namespace CookedSceneSkeletonBuilder
 				const bool bModelBindFinite = bParentSpaceFinite && SkeletonTransformContract::IsFinite(importedJoint.bindModelTransform);
 				const bool bInverseBindInvertible = bModelBindFinite && SkeletonTransformContract::IsInvertible(importedJoint.inverseBindMatrix);
 				const bool bLocalBindInvertible = bInverseBindInvertible && SkeletonTransformContract::IsInvertible(importedJoint.bindLocalTransform);
-				const bool bLocalBindDecomposable = bLocalBindInvertible && SkeletonTransformContract::IsTrsDecomposable(importedJoint.bindLocalTransform);
-
-				const bool bBindInvariantSatisfied = bLocalBindDecomposable
+				const bool bBindInvariantSatisfied = bLocalBindInvertible
 				    && SkeletonTransformContract::SatisfiesBindInvariant(importedJoint.bindLocalTransform, importedJoint.parentSpaceTransform, parentBindModel, importedJoint.bindModelTransform);
 
 				if (!bBindInvariantSatisfied)
@@ -175,20 +201,13 @@ namespace CookedSceneSkeletonBuilder
 				}
 
 				Assets::CookedSkeletonJointRecord jointRecord;
-				CopyJointName(importedJoint.name, jointRecord.name);
 				jointRecord.sourceNodeIndex = importedJoint.sourceNodeIndex;
 				jointRecord.inverseBindMatrix = importedJoint.inverseBindMatrix;
 				skeletonAsset.joints.push_back(jointRecord);
 			}
-			for (std::uint32_t joint = 0; joint < importedSkeleton.joints.size(); ++joint)
-			{
-				if (importedSkeleton.joints[joint].parentJointIndex == Assets::kInvalidCookedSkeletonJointIndex)
-				{
-					AppendEvaluationBranch(importedSkeleton, joint, Assets::kInvalidCookedSkeletonJointIndex, skeletonAsset);
-				}
-			}
+			PrepareEvaluationSkeleton(importedSkeleton, skeletonAsset);
 
-			outBuild.manifest.skeletonRefs.push_back(Assets::CookedSceneSkeletonRef{.skeletonAssetId = skeletonAsset.assetId, .sourceSkinIndex = importedSkeleton.sourceSkinIndex, .flags = 0});
+			outBuild.manifest.skeletonRefs.push_back(skeletonAsset.assetId);
 			outBuild.outputs.skeletonAssets.push_back(std::move(skeletonAsset));
 		}
 	}

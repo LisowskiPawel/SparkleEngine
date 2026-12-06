@@ -1,11 +1,10 @@
 #pragma once
 
-#include "SourceImportOutput.h"
-#include "GameFramework/Public/Assets/Cooked/CookedAnimationAsset.h"
+#include "Types/ImportedAnimation.h"
 
-#include <vector>
+#include <ozz/animation/offline/raw_animation.h>
 
 namespace AnimationPreviewBaker
 {
-	std::vector<Assets::CookedAnimationKeyframeRecord> Bake(const ImportedAnimationSampler& sampler, ImportedAnimationTargetPath path, float durationSeconds);
+	std::size_t BakeTrack(const ImportedAnimationSampler& sampler, ImportedAnimationTargetPath path, float durationSeconds, ozz::animation::offline::RawAnimation::JointTrack& track);
 }

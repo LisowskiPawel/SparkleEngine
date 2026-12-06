@@ -17,7 +17,7 @@ foreach(_registration IN ITEMS Shader ShaderCook)
     )
     target_compile_features(${_object_target} PUBLIC cxx_std_20)
     target_link_libraries(${_object_target} PUBLIC SparkleRHI PRIVATE SparkleCore)
-    sparkle_target_precompile_headers(${_object_target} ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h)
+    target_precompile_headers(${_object_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h)
 
     # Object files must reach the final executable so static registration is retained.
     add_library(${_interface_target} INTERFACE)

@@ -29,8 +29,6 @@ if(IS_ABSOLUTE "${_sparkle_build_root_relative_to_canonical}"
 endif()
 
 set(_sparkle_artifact_root "${SPARKLE_REPOSITORY_ROOT}/artifacts")
-set(FETCHCONTENT_BASE_DIR "${_sparkle_canonical_build_root}/_deps" CACHE PATH
-    "Shared Sparkle source-dependency cache; fixed beneath the canonical build root." FORCE)
 
 if(SPARKLE_ARTIFACT_VARIANT AND NOT SPARKLE_ARTIFACT_VARIANT MATCHES "^[A-Za-z0-9._-]+$")
     message(FATAL_ERROR "SPARKLE_ARTIFACT_VARIANT contains unsupported path characters: '${SPARKLE_ARTIFACT_VARIANT}'")

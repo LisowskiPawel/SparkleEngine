@@ -1,10 +1,12 @@
 Set-StrictMode -Version Latest
 
+. (Join-Path $PSScriptRoot '../../Artifacts/ArtifactIdentity.ps1')
+
 function Get-PackagePeImports
 {
     param([string] $Path)
     $ErrorActionPreference = 'Stop'
-    $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Path))
+    $reader = [IO.BinaryReader]::new([IO.File]::OpenRead((ConvertTo-ArtifactIoPath $Path)))
     try
     {
         $length = $reader.BaseStream.Length

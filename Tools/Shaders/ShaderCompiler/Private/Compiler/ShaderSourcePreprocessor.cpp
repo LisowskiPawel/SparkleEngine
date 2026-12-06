@@ -2,41 +2,41 @@
 
 #include "Compiler/ShaderSourcePreprocessor.h"
 
-#include "Compiler/ShaderIncludeResolver.h"
 #include "Compiler/ShaderSourceMountTable.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Hash/HashUtils.h"
 
 #include <format>
 #include <algorithm>
+#include <map>
 #include <regex>
 #include <sstream>
 #include <unordered_set>
+#include <utility>
 
 struct ShaderPreprocessContext;
 
-static void CaptureSourceFile(const std::string& pathKey, const std::string& sourceText, std::vector<ShaderSourceFile>* sourceFiles);
-
-static void VisitFile(std::string_view filePath, const ShaderCompileRequest& request, ShaderPreprocessContext& context, std::string& outSource);
+static const std::string& ReadSourceFile(const std::string& path, const ShaderCompileRequest& request, ShaderPreprocessContext& context);
 static std::string ReadSourceText(std::string_view virtualPath, const ShaderCompileRequest& request);
+static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath, const ShaderCompileRequest& request);
 static bool ContainsPragmaOnce(std::string_view sourceText);
 static std::string MakeLinePath(std::string_view path, ShaderSourceLinePaths linePaths);
 static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber, std::string_view linePath);
-static void AppendExpandedInclude(std::string_view includerPath, std::string_view includeSpec, const ShaderCompileRequest& request, ShaderPreprocessContext& context, std::string& outSource);
 
 struct ShaderPreprocessContext final
 {
 	ShaderSourceLinePaths LinePaths = ShaderSourceLinePaths::Virtual;
 	std::unordered_set<std::string> OncePathKeys;
 	std::unordered_set<std::string> ActivePathKeys;
-	std::vector<ShaderSourceFile>* SourceFiles = nullptr;
+	std::map<std::string, std::string> Sources;
 };
 
 static void VisitFile(std::string_view filePath, const ShaderCompileRequest& request, ShaderPreprocessContext& context, std::string& outSource)
 {
 	const std::string pathKey = request.SourceMounts.get().CanonicalizeVirtualPath(filePath);
 
-	const std::string sourceText = ReadSourceText(pathKey, request);
+	const std::string& sourceText = ReadSourceFile(pathKey, request, context);
 
 	if (ContainsPragmaOnce(sourceText) && !context.OncePathKeys.insert(pathKey).second)
 	{
@@ -47,7 +47,6 @@ static void VisitFile(std::string_view filePath, const ShaderCompileRequest& req
 	{
 		throw Diagnostics::Error(std::format("Detected recursive shader include while preprocessing '{}'", pathKey));
 	}
-	CaptureSourceFile(pathKey, sourceText, context.SourceFiles);
 
 	const std::string linePath = MakeLinePath(pathKey, context.LinePaths);
 	AppendLineDirective(outSource, 1u, linePath);
@@ -71,7 +70,7 @@ static void VisitFile(std::string_view filePath, const ShaderCompileRequest& req
 		if (std::regex_search(line, match, includeRegex))
 		{
 			const std::string includeSpec = match[1].str();
-			AppendExpandedInclude(pathKey, includeSpec, request, context, outSource);
+			VisitFile(ResolveIncludePath(pathKey, includeSpec, request), request, context, outSource);
 			AppendLineDirective(outSource, lineNumber + 1u, linePath);
 		}
 		else
@@ -86,20 +85,15 @@ static void VisitFile(std::string_view filePath, const ShaderCompileRequest& req
 	context.ActivePathKeys.erase(pathKey);
 }
 
-static void CaptureSourceFile(const std::string& pathKey, const std::string& sourceText, std::vector<ShaderSourceFile>* sourceFiles)
+static const std::string& ReadSourceFile(const std::string& path, const ShaderCompileRequest& request, ShaderPreprocessContext& context)
 {
-	if (sourceFiles != nullptr)
+	std::string contents = ReadSourceText(path, request);
+	const auto [source, bInserted] = context.Sources.try_emplace(path, std::move(contents));
+	if (!bInserted && source->second != contents)
 	{
-		const auto existing = std::ranges::find(*sourceFiles, pathKey, &ShaderSourceFile::VirtualPath);
-		if (existing == sourceFiles->end())
-		{
-			sourceFiles->push_back({.VirtualPath = pathKey, .Contents = sourceText});
-		}
-		else if (existing->Contents != sourceText)
-		{
-			throw Diagnostics::Error(std::format("Shader source '{}' changed while preprocessing.", pathKey));
-		}
+		throw Diagnostics::Error(std::format("Shader source '{}' changed while preprocessing.", path));
 	}
+	return source->second;
 }
 
 static std::string ReadSourceText(std::string_view virtualPath, const ShaderCompileRequest& request)
@@ -153,15 +147,16 @@ static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber
 	outSource += "\"\n";
 }
 
-static void AppendExpandedInclude(std::string_view includerPath, std::string_view includeSpec, const ShaderCompileRequest& request, ShaderPreprocessContext& context, std::string& outSource)
+static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath, const ShaderCompileRequest& request)
 {
-	const auto includePath = ShaderIncludeResolver::ResolveIncludePath(includerPath, includeSpec, request);
-	if (!includePath)
+	try
 	{
-		throw Diagnostics::Error(std::format("Failed to resolve include '{}' referenced from '{}' while preprocessing shader source", includeSpec, includerPath));
+		return request.SourceMounts.get().ResolveInclude(includerPath, includePath);
 	}
-
-	VisitFile(*includePath, request, context, outSource);
+	catch (const Diagnostics::Error& error)
+	{
+		throw Diagnostics::Error(std::format("Failed to resolve include '{}' referenced from '{}': {}", includePath, includerPath, error.what()));
+	}
 }
 
 static bool IsShaderIdentifier(std::string_view name)
@@ -216,7 +211,40 @@ static std::string BuildShaderDefines(const ShaderCompileRequest& request)
 	return prefix;
 }
 
-std::string PreprocessShaderSource(std::string_view sourcePath, const ShaderCompileRequest& request, std::vector<ShaderSourceFile>* sourceFiles, ShaderSourceLinePaths linePaths)
+static void VerifySourceSnapshot(const ShaderPreprocessContext& context, const ShaderCompileRequest& request)
+{
+	for (const auto& [path, contents] : context.Sources)
+	{
+		if (ReadSourceText(path, request) != contents)
+		{
+			throw Diagnostics::Error(std::format("Shader source '{}' changed while preprocessing.", path));
+		}
+	}
+}
+
+static ShaderSourceDependencies DescribeSourceDependencies(const ShaderPreprocessContext& context)
+{
+	ShaderSourceDependencies dependencies;
+	dependencies.virtualPaths.reserve(context.Sources.size());
+	std::string canonical;
+	canonical.reserve(context.Sources.size() * 64);
+	for (const auto& [path, contents] : context.Sources)
+	{
+		const auto hash = Hash::Fnv1a64(contents);
+		canonical += std::to_string(path.size());
+		canonical += ':';
+		canonical += path;
+		canonical += ';';
+		canonical += std::to_string(hash == 0 ? Hash::kFnv64OffsetBasis : hash);
+		canonical += ';';
+		dependencies.virtualPaths.push_back(path);
+	}
+	const auto closureHash = Hash::Fnv1a64(canonical);
+	dependencies.closureHash = closureHash == 0 ? Hash::kFnv64OffsetBasis : closureHash;
+	return dependencies;
+}
+
+ShaderSourceDependencies PrepareShaderSource(ShaderCompileRequest& request, ShaderSourceLinePaths linePaths)
 {
 	std::string sourceText = BuildShaderDefines(request);
 	if (request.ParameterStruct && !request.ParameterStruct->Values.empty())
@@ -229,7 +257,19 @@ std::string PreprocessShaderSource(std::string_view sourcePath, const ShaderComp
 		}
 		sourceText += "};\n";
 	}
-	ShaderPreprocessContext context{.LinePaths = linePaths, .SourceFiles = sourceFiles};
-	VisitFile(sourcePath, request, context, sourceText);
-	return sourceText;
+	ShaderPreprocessContext context{.LinePaths = linePaths};
+	VisitFile(request.VirtualSourcePath, request, context, sourceText);
+	VerifySourceSnapshot(context, request);
+
+	ShaderSourceDependencies dependencies = DescribeSourceDependencies(context);
+	request.SourceCode = std::move(sourceText);
+	if (request.bEnableDebugInfo)
+	{
+		request.SourceFiles.reserve(context.Sources.size());
+		for (auto& [path, contents] : context.Sources)
+		{
+			request.SourceFiles.push_back({.VirtualPath = path, .Contents = std::move(contents)});
+		}
+	}
+	return dependencies;
 }

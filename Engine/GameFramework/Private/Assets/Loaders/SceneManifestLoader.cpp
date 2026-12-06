@@ -1,42 +1,43 @@
 #include "PCH.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneCameraRecord.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneLightRecord.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneMetadataRecords.h"
 
 #include "Assets/Loaders/SceneManifestLoader.h"
 
-#include "Assets/Cooked/LoadedSceneManifest.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "Assets/Loaders/CookedAssetByteReader.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Assets/Loaders/SceneManifestValidator.h"
-#include <cstdint>
+
+#include <algorithm>
 
 namespace Assets
 {
-	LoadedSceneManifest SceneManifestLoader::Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
+	CookedSceneManifest SceneManifestLoader::Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
 	{
 		CookedAssetByteReader reader(bytes, budget);
-		LoadedSceneManifest manifest;
-		manifest.header = reader.Read<CookedSceneManifestHeader>();
-		SceneManifestValidator::ValidateHeader(manifest);
+		const auto header = reader.Read<CookedSceneManifestHeader>();
+		if (!header.fileHeader.HasMagic(kCookedSceneManifestMagic))
+		{
+			throw Diagnostics::Error("Invalid cooked scene manifest magic");
+		}
 
-		manifest.meshAssetReferences = reader.ReadArray<CookedSceneMeshAssetRef>(manifest.header.meshAssetReferenceCount);
-		manifest.materialAssetReferences = reader.ReadArray<CookedSceneMaterialAssetRef>(manifest.header.materialAssetReferenceCount);
-		manifest.instances = reader.ReadArray<CookedSceneInstanceRecord>(manifest.header.instanceCount);
-		manifest.instanceGroups = reader.ReadArray<CookedSceneInstanceGroupRecord>(manifest.header.instanceGroupCount);
-		manifest.cameras = reader.ReadArray<CookedSceneCameraRecord>(manifest.header.cameraCount);
-		manifest.lights = reader.ReadArray<CookedSceneLightRecord>(manifest.header.lightCount);
-		manifest.skeletonRefs = reader.ReadArray<CookedSceneSkeletonRef>(manifest.header.skeletonRefCount);
-		manifest.animationReferences = reader.ReadArray<CookedAnimationReference>(manifest.header.animationRefCount);
-		manifest.materialVariants = reader.ReadArray<CookedSceneMaterialVariantRecord>(manifest.header.materialVariantCount);
-		manifest.materialVariantMappings = reader.ReadArray<CookedSceneMaterialVariantMappingRecord>(manifest.header.materialVariantMappingCount);
-		SceneManifestValidator::ValidateRecords(manifest, budget);
+		CookedSceneManifest manifest{
+		    .meshAssetReferences = reader.ReadArray<CookedSceneMeshAssetRef>(header.meshAssetReferenceCount),
+		    .materialAssetReferences = reader.ReadArray<CookedSceneMaterialAssetRef>(header.materialAssetReferenceCount),
+		    .instances = reader.ReadArray<CookedSceneInstanceRecord>(header.instanceCount),
+		    .instanceGroups = reader.ReadArray<CookedSceneInstanceGroupRecord>(header.instanceGroupCount),
+		    .cameras = reader.ReadArray<CookedSceneCameraRecord>(header.cameraCount),
+		    .lights = reader.ReadArray<CookedSceneLightRecord>(header.lightCount),
+		    .skeletonRefs = reader.ReadArray<CookedSceneSkeletonRef>(header.skeletonRefCount),
+		    .animationReferences = reader.ReadArray<CookedAnimationReference>(header.animationRefCount),
+		    .materialVariants = reader.ReadArray<CookedSceneMaterialVariantRecord>(header.materialVariantCount),
+		    .materialVariantMappings = reader.ReadArray<CookedSceneMaterialVariantMappingRecord>(header.materialVariantMappingCount)};
 
 		if (reader.GetRemainingByteCount() != 0)
 		{
 			throw Diagnostics::Error("Cooked scene manifest contains unexpected trailing bytes");
 		}
 
+		budget.ReserveArray<CookedAssetId>((std::max) (header.meshAssetReferenceCount, header.materialAssetReferenceCount));
+		ValidateCookedSceneManifest(manifest);
 		return manifest;
 	}
 }

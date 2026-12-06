@@ -22,13 +22,27 @@ function Assert-ArtifactFile
 {
     param([string] $Root, [string] $Path, [long] $Size, [string] $Sha256)
     Assert-ArtifactPath $Path
-    $file = Get-LocalArtifactFile (Join-Path $Root $Path) ([long]::MaxValue)
-    if ($Sha256 -notmatch '^[0-9a-f]{64}$' -or $file.Length -ne $Size -or
-        (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Sha256)
+    $resolved = Resolve-LocalArtifactPath (Join-Path $Root $Path)
+    $stream = [IO.File]::OpenRead((ConvertTo-ArtifactIoPath $resolved))
+    try
     {
-        throw "Artifact input size/hash mismatch: '$Path'."
+        if ($Sha256 -notmatch '^[0-9a-f]{64}$' -or $stream.Length -ne $Size -or
+            (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Sha256)
+        {
+            throw "Artifact input size/hash mismatch: '$Path'."
+        }
     }
-    return $file.FullName
+    finally { $stream.Dispose() }
+    return $resolved
+}
+
+function ConvertTo-ArtifactIoPath
+{
+    param([string] $Path)
+    $resolved = [IO.Path]::GetFullPath($Path)
+    if ($resolved -notmatch '^[a-zA-Z]:\\') { throw 'Choose a local artifact path, not a network/device path.' }
+    # Keep the extended Windows syntax at the I/O boundary.
+    return '\\?\' + $resolved
 }
 
 function Resolve-LocalArtifactPath
@@ -42,7 +56,7 @@ function Resolve-LocalArtifactPath
     {
         try
         {
-            $attributes = [IO.File]::GetAttributes($current)
+            $attributes = [IO.File]::GetAttributes((ConvertTo-ArtifactIoPath $current))
             if (($attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)
             {
                 throw 'Artifact input/output uses a reparse point.'

@@ -1,76 +1,42 @@
 #include "TextureCookRequestCodec.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Core/Public/Diagnostics/Verify.h"
 
+#include <span>
 #include <sstream>
-#include <stdexcept>
-
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_textureCookRequestCodecLogger, "TextureCooker.RequestCodec");
 
 namespace TextureCookRequestEncoding
 {
-	template <typename T> struct PolicyName final
+	// Each table follows the values of its policy enum.
+	static constexpr const char* ColorSpaces[] = {"linear", "srgb"};
+	static constexpr const char* MipPolicies[] = {"generate", "preserve-existing", "no-mips"};
+	static constexpr const char* ColorProcessingPolicies[] = {"linear", "srgb-linearize"};
+	static constexpr const char* Groups[] = {"default", "diffuse", "normal-map", "roughness", "metallic", "ambient-occlusion", "emissive", "subsurface-color", "subsurface-strength", "hdr-color"};
+	static constexpr const char* Dimensions[] = {"2d", "cube"};
+	static constexpr const char* Channels[] = {"rgba", "red", "green", "blue", "alpha"};
+	static constexpr const char* HdrEncodings[] = {"rgba32f", "bc6h"};
+
+	static std::size_t FindPolicy(std::string_view value, std::span<const char* const> names)
 	{
-		T Value;
-		const char* Name;
-	};
-
-	static constexpr PolicyName<TextureColorSpace> ColorSpaces[] = {{TextureColorSpace::Linear, "linear"}, {TextureColorSpace::Srgb, "srgb"}};
-
-	static constexpr PolicyName<TextureMipPolicy> MipPolicies[] = {
-	    {TextureMipPolicy::Generate, "generate"},
-	    {TextureMipPolicy::PreserveExisting, "preserve-existing"},
-	    {TextureMipPolicy::NoMips, "no-mips"}};
-
-	static constexpr PolicyName<TextureColorProcessingPolicy> ColorProcessingPolicies[] = {
-	    {TextureColorProcessingPolicy::Linear, "linear"},
-	    {TextureColorProcessingPolicy::SrgbLinearize, "srgb-linearize"}};
-
-	static constexpr PolicyName<TextureGroup> Groups[] = {
-	    {TextureGroup::Default, "default"},
-	    {TextureGroup::Diffuse, "diffuse"},
-	    {TextureGroup::NormalMap, "normal-map"},
-	    {TextureGroup::Roughness, "roughness"},
-	    {TextureGroup::Metallic, "metallic"},
-	    {TextureGroup::AmbientOcclusion, "ambient-occlusion"},
-	    {TextureGroup::Emissive, "emissive"},
-	    {TextureGroup::SubsurfaceColor, "subsurface-color"},
-	    {TextureGroup::SubsurfaceStrength, "subsurface-strength"},
-	    {TextureGroup::HdrColor, "hdr-color"}};
-
-	static constexpr PolicyName<TextureDimension> Dimensions[] = {{TextureDimension::Texture2D, "2d"}, {TextureDimension::TextureCube, "cube"}};
-
-	static constexpr PolicyName<TextureChannelMask> Channels[] =
-	    {{TextureChannelMask::Rgba, "rgba"}, {TextureChannelMask::Red, "red"}, {TextureChannelMask::Green, "green"}, {TextureChannelMask::Blue, "blue"}, {TextureChannelMask::Alpha, "alpha"}};
-
-	static constexpr PolicyName<TextureHdrEncoding> HdrEncodings[] = {{TextureHdrEncoding::Rgba32Float, "rgba32f"}, {TextureHdrEncoding::Bc6h, "bc6h"}};
-
-	template <typename T, std::size_t N> static T Parse(std::string_view value, const PolicyName<T> (&names)[N])
-	{
-		for (const auto& entry : names)
+		for (std::size_t index = 0; index < names.size(); ++index)
 		{
-			if (Strings::EqualsIgnoreCase(value, entry.Name))
+			if (Strings::EqualsIgnoreCase(value, names[index]))
 			{
-				return entry.Value;
+				return index;
 			}
 		}
 		throw Diagnostics::Error("Unknown texture request policy '" + std::string(value) + "'.");
 	}
 
-	template <typename T, std::size_t N> static const char* Name(T value, const PolicyName<T> (&names)[N]) noexcept
+	static const char* GetPolicyName(std::size_t index, std::span<const char* const> names)
 	{
-		for (const auto& entry : names)
+		if (index < names.size())
 		{
-			if (value == entry.Value)
-			{
-				return entry.Name;
-			}
+			return names[index];
 		}
-		Diagnostics::Fatal(g_textureCookRequestCodecLogger, __FILE__, __LINE__, "Unknown texture request policy value.");
+		throw Diagnostics::Error("Unknown texture request policy value.");
 	}
 
 	static constexpr std::size_t FieldCount = 10;
@@ -78,23 +44,16 @@ namespace TextureCookRequestEncoding
 	static TextureAssetId ParseAssetId(std::string_view value)
 	{
 		std::uint64_t parsedAssetId = 0;
-		if (!Formatting::TryParseHexUInt64(value, parsedAssetId) || parsedAssetId == InvalidTextureAssetId)
+		if (!Formatting::TryParseHexUInt64(value, parsedAssetId))
 		{
 			throw Diagnostics::Error("Texture cook request entry has an invalid asset id '" + std::string(value) + "'.");
 		}
 		return static_cast<TextureAssetId>(parsedAssetId);
 	}
 
-	static std::filesystem::path NormalizePath(std::string_view value)
+	static std::filesystem::path ParsePath(std::string_view value)
 	{
-		try
-		{
-			return std::filesystem::path(Strings::ToWide(value)).lexically_normal();
-		}
-		catch (const std::invalid_argument&)
-		{
-			throw Diagnostics::Error("Texture cook request path is not valid UTF-8.");
-		}
+		return std::filesystem::path(Strings::ToWide(value)).lexically_normal();
 	}
 
 	static std::string FormatPath(const std::filesystem::path& path)
@@ -108,24 +67,26 @@ namespace TextureCookRequestEncoding
 	}
 }
 
+using namespace TextureCookRequestEncoding;
+
 TextureCookRequest TextureCookRequestCodec::ParseLine(std::string_view line)
 {
 	const auto fields = Strings::Split(line, '|');
-	if (fields.size() != TextureCookRequestEncoding::FieldCount)
+	if (fields.size() != FieldCount)
 	{
 		throw Diagnostics::Error("Texture cook request entry is malformed.");
 	}
 	TextureCookRequest request;
-	request.assetId = TextureCookRequestEncoding::ParseAssetId(fields[0]);
-	request.policy.colorSpace = TextureCookRequestEncoding::Parse(fields[1], TextureCookRequestEncoding::ColorSpaces);
-	request.policy.mipPolicy = TextureCookRequestEncoding::Parse(fields[2], TextureCookRequestEncoding::MipPolicies);
-	request.policy.colorProcessingPolicy = TextureCookRequestEncoding::Parse(fields[3], TextureCookRequestEncoding::ColorProcessingPolicies);
-	request.policy.textureGroup = TextureCookRequestEncoding::Parse(fields[4], TextureCookRequestEncoding::Groups);
-	request.policy.dimension = TextureCookRequestEncoding::Parse(fields[5], TextureCookRequestEncoding::Dimensions);
-	request.policy.channelMask = TextureCookRequestEncoding::Parse(fields[6], TextureCookRequestEncoding::Channels);
-	request.policy.hdrEncoding = TextureCookRequestEncoding::Parse(fields[7], TextureCookRequestEncoding::HdrEncodings);
-	request.outputPath = TextureCookRequestEncoding::NormalizePath(fields[8]);
-	request.sourcePath = TextureCookRequestEncoding::NormalizePath(fields[9]);
+	request.assetId = ParseAssetId(fields[0]);
+	request.policy.colorSpace = static_cast<TextureColorSpace>(FindPolicy(fields[1], ColorSpaces));
+	request.policy.mipPolicy = static_cast<TextureMipPolicy>(FindPolicy(fields[2], MipPolicies));
+	request.policy.colorProcessingPolicy = static_cast<TextureColorProcessingPolicy>(FindPolicy(fields[3], ColorProcessingPolicies));
+	request.policy.textureGroup = static_cast<TextureGroup>(FindPolicy(fields[4], Groups));
+	request.policy.dimension = static_cast<TextureDimension>(FindPolicy(fields[5], Dimensions));
+	request.policy.channelMask = static_cast<TextureChannelMask>(FindPolicy(fields[6], Channels));
+	request.policy.hdrEncoding = static_cast<TextureHdrEncoding>(FindPolicy(fields[7], HdrEncodings));
+	request.outputPath = ParsePath(fields[8]);
+	request.sourcePath = ParsePath(fields[9]);
 	return request;
 }
 
@@ -135,41 +96,41 @@ std::string TextureCookRequestCodec::FormatLine(const TextureCookRequest& reques
 	output << Formatting::FormatHexUInt64(request.assetId) << '|' << GetTextureColorSpaceName(request.policy.colorSpace) << '|' << GetTextureMipPolicyName(request.policy.mipPolicy) << '|'
 	       << GetTextureColorProcessingPolicyName(request.policy.colorProcessingPolicy) << '|' << GetTextureGroupName(request.policy.textureGroup) << '|'
 	       << GetTextureDimensionName(request.policy.dimension) << '|' << GetTextureChannelMaskName(request.policy.channelMask) << '|' << GetTextureHdrEncodingName(request.policy.hdrEncoding) << '|'
-	       << TextureCookRequestEncoding::FormatPath(request.outputPath) << '|' << TextureCookRequestEncoding::FormatPath(request.sourcePath);
+	       << FormatPath(request.outputPath) << '|' << FormatPath(request.sourcePath);
 	return output.str();
 }
 
-const char* GetTextureColorSpaceName(TextureColorSpace value) noexcept
+const char* GetTextureColorSpaceName(TextureColorSpace value)
 {
-	return TextureCookRequestEncoding::Name(value, TextureCookRequestEncoding::ColorSpaces);
+	return GetPolicyName(static_cast<std::size_t>(value), ColorSpaces);
 }
 
-const char* GetTextureMipPolicyName(TextureMipPolicy value) noexcept
+const char* GetTextureMipPolicyName(TextureMipPolicy value)
 {
-	return TextureCookRequestEncoding::Name(value, TextureCookRequestEncoding::MipPolicies);
+	return GetPolicyName(static_cast<std::size_t>(value), MipPolicies);
 }
 
-const char* GetTextureColorProcessingPolicyName(TextureColorProcessingPolicy value) noexcept
+const char* GetTextureColorProcessingPolicyName(TextureColorProcessingPolicy value)
 {
-	return TextureCookRequestEncoding::Name(value, TextureCookRequestEncoding::ColorProcessingPolicies);
+	return GetPolicyName(static_cast<std::size_t>(value), ColorProcessingPolicies);
 }
 
-const char* GetTextureGroupName(TextureGroup value) noexcept
+const char* GetTextureGroupName(TextureGroup value)
 {
-	return TextureCookRequestEncoding::Name(value, TextureCookRequestEncoding::Groups);
+	return GetPolicyName(static_cast<std::size_t>(value), Groups);
 }
 
-const char* GetTextureDimensionName(TextureDimension value) noexcept
+const char* GetTextureDimensionName(TextureDimension value)
 {
-	return TextureCookRequestEncoding::Name(value, TextureCookRequestEncoding::Dimensions);
+	return GetPolicyName(static_cast<std::size_t>(value), Dimensions);
 }
 
-const char* GetTextureChannelMaskName(TextureChannelMask value) noexcept
+const char* GetTextureChannelMaskName(TextureChannelMask value)
 {
-	return TextureCookRequestEncoding::Name(value, TextureCookRequestEncoding::Channels);
+	return GetPolicyName(static_cast<std::size_t>(value), Channels);
 }
 
-const char* GetTextureHdrEncodingName(TextureHdrEncoding value) noexcept
+const char* GetTextureHdrEncodingName(TextureHdrEncoding value)
 {
-	return TextureCookRequestEncoding::Name(value, TextureCookRequestEncoding::HdrEncodings);
+	return GetPolicyName(static_cast<std::size_t>(value), HdrEncodings);
 }

@@ -8,7 +8,7 @@ This roadmap sets outcome priorities and product limits. The implementation plan
 
 Finish a smaller, understandable engine whose retained behavior works end to end. Reduce support-system complexity while preserving owned rendering, concurrency, native diagnostics and the selected portfolio capabilities.
 
-The delivery path is prepared bundle -> Launcher -> supplied scene -> Editor or Game -> rendering controls and matching source. Keep the maintainer's preparation workflow separate from reviewer prerequisites.
+The delivery path is prepared bundle -> Launcher -> supplied scene -> Editor or Game -> rendering controls and matching source. The [current stage queue](Implementation/PortfolioReduction/README.md#suggested-execution-order) identifies the next ready code change and the separate product qualification work. Keep the maintainer's preparation workflow separate from reviewer prerequisites.
 
 ## Before the first release
 

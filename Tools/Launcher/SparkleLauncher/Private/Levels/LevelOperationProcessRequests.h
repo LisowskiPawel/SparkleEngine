@@ -2,9 +2,9 @@
 
 #include "SparkleLauncher/LevelOperations.h"
 
-#include <vector>
+struct ProjectAssetPack;
 
 namespace SparkleLauncher
 {
-	std::vector<LevelOperationStep> BuildLevelOperationSteps(const LevelOperationPlan& plan);
+	LevelOperationStep MakeAssetPackSyncStep(const LevelOperationPlan& plan, const ProjectAssetPack& pack);
 }

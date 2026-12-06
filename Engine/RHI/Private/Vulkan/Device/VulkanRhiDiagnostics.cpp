@@ -18,37 +18,33 @@ void VulkanRhi::ClearDiagnosticMessages() noexcept
 	m_diagnosticMessageQueue.Clear();
 }
 
+bool VulkanRhi::SupportsDebugMessages() const noexcept
+{
+	return m_debugLayer.GetMessenger() != VK_NULL_HANDLE;
+}
+
 PFN_vkSetDebugUtilsObjectNameEXT VulkanRhi::GetSetDebugUtilsObjectName() const noexcept
 {
 	return m_setDebugUtilsObjectName;
 }
 
-PFN_vkCmdBeginDebugUtilsLabelEXT VulkanRhi::GetCmdBeginDebugUtilsLabel() const noexcept
+const VulkanDebugEventFunctions& VulkanRhi::GetDebugEventFunctions() const noexcept
 {
-	return m_cmdBeginDebugUtilsLabel;
-}
-
-PFN_vkCmdEndDebugUtilsLabelEXT VulkanRhi::GetCmdEndDebugUtilsLabel() const noexcept
-{
-	return m_cmdEndDebugUtilsLabel;
-}
-
-PFN_vkCmdInsertDebugUtilsLabelEXT VulkanRhi::GetCmdInsertDebugUtilsLabel() const noexcept
-{
-	return m_cmdInsertDebugUtilsLabel;
+	return m_debugEvents;
 }
 
 void VulkanRhi::LoadDeviceDebugFunctions() noexcept
 {
-	if (m_device == VK_NULL_HANDLE)
+	if (!m_bDebugUtilsEnabled || m_device == VK_NULL_HANDLE)
 	{
 		return;
 	}
 
 	m_setDebugUtilsObjectName = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(vkGetDeviceProcAddr(m_device, "vkSetDebugUtilsObjectNameEXT"));
-	m_cmdBeginDebugUtilsLabel = reinterpret_cast<PFN_vkCmdBeginDebugUtilsLabelEXT>(vkGetDeviceProcAddr(m_device, "vkCmdBeginDebugUtilsLabelEXT"));
-	m_cmdEndDebugUtilsLabel = reinterpret_cast<PFN_vkCmdEndDebugUtilsLabelEXT>(vkGetDeviceProcAddr(m_device, "vkCmdEndDebugUtilsLabelEXT"));
-	m_cmdInsertDebugUtilsLabel = reinterpret_cast<PFN_vkCmdInsertDebugUtilsLabelEXT>(vkGetDeviceProcAddr(m_device, "vkCmdInsertDebugUtilsLabelEXT"));
+	m_debugEvents = VulkanDebugEventFunctions{
+	    .BeginLabel = reinterpret_cast<PFN_vkCmdBeginDebugUtilsLabelEXT>(vkGetDeviceProcAddr(m_device, "vkCmdBeginDebugUtilsLabelEXT")),
+	    .EndLabel = reinterpret_cast<PFN_vkCmdEndDebugUtilsLabelEXT>(vkGetDeviceProcAddr(m_device, "vkCmdEndDebugUtilsLabelEXT")),
+	    .InsertLabel = reinterpret_cast<PFN_vkCmdInsertDebugUtilsLabelEXT>(vkGetDeviceProcAddr(m_device, "vkCmdInsertDebugUtilsLabelEXT"))};
 }
 
 void VulkanRhi::PushDiagnosticMessage(ERhiDiagnosticMessageSeverity severity, ERhiDiagnosticMessageCategory category, std::string text) noexcept

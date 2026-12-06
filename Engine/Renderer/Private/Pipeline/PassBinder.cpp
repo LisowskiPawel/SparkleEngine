@@ -125,6 +125,8 @@ static void BindCompiledPassParameter(
 		case CompiledBindingType::SamplerTable:
 			BindSamplerTable(request);
 			return;
+		case CompiledBindingType::ImmutableSampler:
+			return;
 		case CompiledBindingType::PushConstants:
 			BindPushConstantData(request);
 			return;

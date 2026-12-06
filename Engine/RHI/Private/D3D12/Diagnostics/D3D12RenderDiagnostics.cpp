@@ -30,8 +30,6 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RenderDiagnosticsLogger, "RHI.D3D12.Di
 class D3D12RenderObjectDiagnostics final : public RenderObjectDiagnostics
 {
 public:
-	bool SupportsObjectNames() const noexcept override { return true; }
-
 	void SetDebugName(const RenderCommandList& commandList, std::wstring_view debugName) noexcept override
 	{
 		SetD3D12ObjectDebugName(
@@ -273,26 +271,6 @@ private:
 	D3D12Rhi& m_rhi;
 };
 
-class D3D12RenderFailureDiagnostics final : public RenderFailureDiagnostics
-{
-public:
-	explicit D3D12RenderFailureDiagnostics(D3D12Rhi& rhi) noexcept :
-	    m_rhi(rhi)
-	{
-	}
-
-	bool SupportsLiveObjectReports() const noexcept override { return m_rhi.SupportsLiveObjectReports(); }
-
-	bool SupportsCrashDiagnostics() const noexcept override { return m_rhi.SupportsCrashDiagnostics(); }
-
-	void ReportLiveObjects() noexcept override { m_rhi.ReportLiveObjects(); }
-
-	void CollectCrashDiagnostics() noexcept override { m_rhi.CollectCrashDiagnostics(); }
-
-private:
-	D3D12Rhi& m_rhi;
-};
-
 class D3D12RenderMemoryDiagnostics final : public RenderMemoryDiagnostics
 {
 public:
@@ -302,8 +280,6 @@ public:
 	}
 
 	bool SupportsBudgetQueries() const noexcept override { return true; }
-
-	bool SupportsDelayedDestructionTracking() const noexcept override { return false; }
 
 	RhiMemoryUsageSnapshot GetLatestMemorySnapshot() const override { return m_allocator.CreateMemoryUsageSnapshot(); }
 
@@ -316,14 +292,7 @@ std::unique_ptr<RenderDiagnostics> CreateD3D12RenderDiagnostics(D3D12Rhi& rhi, s
 	auto objectDiagnostics = std::make_unique<D3D12RenderObjectDiagnostics>();
 	auto timingDiagnostics = std::make_unique<D3D12RenderTimingDiagnostics>(rhi, maximumFramesInFlight);
 	auto messageDiagnostics = std::make_unique<D3D12RenderMessageDiagnostics>(rhi);
-	auto failureDiagnostics = std::make_unique<D3D12RenderFailureDiagnostics>(rhi);
 	auto memoryDiagnostics = std::make_unique<D3D12RenderMemoryDiagnostics>(rhi.GetMemoryAllocator());
 
-	return CreateRhiDiagnosticsComposition(
-	    std::move(objectDiagnostics),
-	    std::move(timingDiagnostics),
-	    std::move(messageDiagnostics),
-	    std::move(failureDiagnostics),
-	    std::move(memoryDiagnostics),
-	    SPARKLE_RHI_WITH_D3D12_PIX_EVENTS != 0);
+	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), std::move(messageDiagnostics), std::move(memoryDiagnostics));
 }

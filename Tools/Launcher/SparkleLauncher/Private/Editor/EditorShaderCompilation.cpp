@@ -2,6 +2,7 @@
 
 #include "SparkleLauncher/BuildProfileCatalog.h"
 #include "ToolOutputPaths.h"
+#include "Workspace/LauncherProductPaths.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/ProductUserStatePaths.h"
 #include "Core/Public/Process/ChildProcess.h"
@@ -9,10 +10,11 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
 namespace SparkleLauncher
 {
-	ConsoleCommandResult RecompileEditorShaders(bool bGenerateSymbols, std::stop_token cancellation)
+	static ConsoleCommandResult RecompileEditorShaders(const std::filesystem::path& workspaceRoot, bool bGenerateSymbols, std::stop_token cancellation)
 	{
 		const auto editorProfile = FindBuildProfile(Filesystem::GetExecutableDirectory().filename().string());
 		if (!editorProfile || editorProfile->Target != BuildProfileTarget::Editor)
@@ -26,13 +28,12 @@ namespace SparkleLauncher
 			return ConsoleCommandResult::Error("No matching shader cook profile.");
 		}
 
-		const auto& root = Filesystem::GetWorkspaceRootPath();
 		Process::ChildProcessRequest request;
-		request.ExecutablePath = SparkleTools::ResolveToolOutputPaths(root).LauncherTargetOutputs(editorProfile->Name).BinaryDirectory / "SparkleLauncher.exe";
-		request.WorkingDirectory = root;
+		request.ExecutablePath = SparkleTools::ResolveToolOutputPaths(workspaceRoot).LauncherTargetOutputs(editorProfile->Name).BinaryDirectory / "SparkleLauncher.exe";
+		request.WorkingDirectory = workspaceRoot;
 		request.LogPath = Filesystem::GetProductUserStatePaths().LogsRoot / "ShaderCompile.txt";
 		request.Cancellation = cancellation;
-		request.Arguments = {"--root", Strings::ToNarrow(root.wstring()), "--editor-profile", editorProfile->Name, "--game-profile", gameProfile->Name, "--run", "cook.shaders"};
+		request.Arguments = {"--root", Strings::ToNarrow(workspaceRoot.wstring()), "--editor-profile", editorProfile->Name, "--game-profile", gameProfile->Name, "--run", "cook.shaders"};
 		if (bGenerateSymbols)
 		{
 			request.Arguments.push_back("--shader-symbols");
@@ -50,5 +51,18 @@ namespace SparkleLauncher
 			    + result.CapturedOutput.substr(result.CapturedOutput.size() > 2048 ? result.CapturedOutput.size() - 2048 : 0));
 		}
 		return ConsoleCommandResult::Success(bGenerateSymbols ? "Shaders recompiled with private symbols." : "Shaders recompiled.");
+	}
+
+	std::function<ConsoleCommandResult(bool, std::stop_token)> BindEditorShaderCompilation(std::filesystem::path workspaceRoot)
+	{
+		if (!HasBuildSources(workspaceRoot))
+		{
+			return {};
+		}
+
+		return [workspaceRoot = std::move(workspaceRoot)](bool bGenerateSymbols, std::stop_token cancellation)
+		{
+			return RecompileEditorShaders(workspaceRoot, bGenerateSymbols, cancellation);
+		};
 	}
 }

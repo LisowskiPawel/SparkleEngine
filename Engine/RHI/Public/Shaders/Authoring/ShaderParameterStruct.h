@@ -15,13 +15,6 @@
 #include <DirectXMath.h>
 #include <algorithm>
 
-enum class ShaderParameterSamplerBindingPolicy : std::uint8_t
-{
-	None = 0,
-	Shared,
-	Unique,
-};
-
 struct ShaderParameterStructFieldDescriptor final
 {
 	std::string Name;
@@ -36,7 +29,7 @@ struct ShaderParameterStructFieldDescriptor final
 	std::uint32_t ValueAlignmentInBytes = 0;
 	std::uint64_t ValueLayoutHash = 0;
 	bool bReflected = true;
-	ShaderParameterSamplerBindingPolicy SamplerPolicy = ShaderParameterSamplerBindingPolicy::None;
+	bool bBindSamplerTable = false;
 };
 
 struct ShaderParameterValueDescriptor final
@@ -156,7 +149,7 @@ public:
 	    std::uint32_t valueSizeInBytes,
 	    std::uint32_t valueAlignmentInBytes,
 	    bool bReflected,
-	    ShaderParameterSamplerBindingPolicy samplerPolicy = ShaderParameterSamplerBindingPolicy::None)
+	    bool bBindSamplerTable = false)
 	{
 		ShaderParameterDescriptorRegistry<TParameters>::AddField(
 		    ShaderParameterStructFieldDescriptor{
@@ -171,7 +164,7 @@ public:
 		        .ValueSizeInBytes = valueSizeInBytes,
 		        .ValueAlignmentInBytes = valueAlignmentInBytes,
 		        .bReflected = bReflected,
-		        .SamplerPolicy = samplerPolicy,
+		        .bBindSamplerTable = bBindSamplerTable,
 		    });
 	}
 

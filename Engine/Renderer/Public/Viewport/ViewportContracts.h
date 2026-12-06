@@ -25,9 +25,7 @@ enum class RenderOutputFlags : std::uint16_t
 	None = 0,
 	FinalColorLdr = 1 << 0,
 	SceneDepth = 1 << 1,
-	ObjectId = 1 << 2,
 	Normals = 1 << 3,
-	OverlayMask = 1 << 4,
 	Radiance = 1 << 5,
 	RadianceSecondMoment = 1 << 6,
 };
@@ -90,7 +88,6 @@ enum class RenderProductFormat : std::uint8_t
 	ColorLdr = 1,
 	ColorHdr = 2,
 	DepthStencil = 3,
-	UnsignedInteger = 4,
 	Float = 5,
 };
 
@@ -250,11 +247,7 @@ struct SPARKLE_RENDERER_API ViewportRenderProducts
 
 	const RenderProduct& GetSceneDepth() const noexcept { return m_sceneDepth; }
 
-	const RenderProduct& GetObjectId() const noexcept { return m_objectId; }
-
 	const RenderProduct& GetNormals() const noexcept { return m_normals; }
-
-	const RenderProduct& GetOverlayMask() const noexcept { return m_overlayMask; }
 
 	const ViewportRenderProgress& GetProgress() const noexcept { return m_progress; }
 
@@ -271,7 +264,6 @@ private:
 
 	void SetGeneration(std::uint64_t generation) noexcept { m_generation = generation; }
 
-	void ClearProduct(RenderOutputFlags output) noexcept;
 	void SetProduct(RenderOutputFlags output, RenderProduct product) noexcept;
 
 	void SetProgress(ViewportRenderProgress progress) noexcept { m_progress = progress; }
@@ -284,9 +276,7 @@ private:
 	std::uint64_t m_generation = 0;
 	RenderProduct m_finalColorLdr = {};
 	RenderProduct m_sceneDepth = {};
-	RenderProduct m_objectId = {};
 	RenderProduct m_normals = {};
-	RenderProduct m_overlayMask = {};
 	RenderProduct m_radiance = {};
 	RenderProduct m_radianceSecondMoment = {};
 	ViewportRenderProgress m_progress = {};

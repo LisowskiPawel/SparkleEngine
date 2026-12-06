@@ -40,14 +40,9 @@ void FbxCameraImporter::ImportCameras(const aiScene& scene, float sourceMetersPe
 			throw Diagnostics::Error(std::format("FBX camera '{}' cannot be mapped to an engine camera.", camera.name));
 		}
 
-		// Assimp's left-handed postprocess leaves camera position untouched and
-		// rewrites LookAt as 2 * Position - LookAt. Recover the authored direction,
-		// then reflect camera-local spatial values exactly once to match meshes/nodes.
+		// Undo Assimp's 2 * Position - LookAt rewrite before converting the attachment.
 		const aiVector3D authoredDirection = sourceCamera->mPosition * 2.0f - sourceCamera->mLookAt;
-		const aiVector3D position = aiVector3D(sourceCamera->mPosition.x, sourceCamera->mPosition.y, -sourceCamera->mPosition.z) * sourceMetersPerUnit;
-		const aiVector3D direction(authoredDirection.x, authoredDirection.y, -authoredDirection.z);
-		const aiVector3D up(sourceCamera->mUp.x, sourceCamera->mUp.y, -sourceCamera->mUp.z);
-		camera.worldTransform = AssimpNodeTransformConverter::BuildNodeAttachedOrientation(*node, position, direction, up);
+		camera.worldTransform = AssimpNodeTransformConverter::BuildNodeAttachedOrientation(*node, sourceCamera->mPosition, authoredDirection, sourceCamera->mUp, sourceMetersPerUnit);
 
 		importedScene.cameras.push_back(std::move(camera));
 	}

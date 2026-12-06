@@ -1,10 +1,15 @@
 #pragma once
 
-struct RenderFrame;
-
-#include "Frame/Graph/RenderFrameGraphSettings.h"
+#include "FrameGraph/FrameGraphTextureHandle.h"
 
 class FrameGraphBuilder;
+struct RenderFrame;
 struct RenderFrameGraphResources;
+struct RenderFrameGraphSettings;
 
-void AddPresentationPasses(FrameGraphBuilder& builder, const RenderFrame& frame, const RenderFrameGraphSettings& settings, RenderFrameGraphResources& resources);
+void AddPresentationPasses(
+    FrameGraphBuilder& builder,
+    const RenderFrame& frame,
+    const RenderFrameGraphSettings& settings,
+    FrameGraphTextureHandle resolvedSceneColor,
+    RenderFrameGraphResources& resources);

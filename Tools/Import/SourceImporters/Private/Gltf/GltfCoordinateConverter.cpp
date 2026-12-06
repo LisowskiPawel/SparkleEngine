@@ -17,11 +17,6 @@ DirectX::XMMATRIX GltfCoordinateConverter::LoadSourceMatrix(const float (&values
 	return DirectX::XMLoadFloat4x4(&matrix);
 }
 
-DirectX::XMFLOAT3 GltfCoordinateConverter::ReflectSourceX(const DirectX::XMFLOAT3& value) noexcept
-{
-	return {-value.x, value.y, value.z};
-}
-
 DirectX::XMMATRIX GltfCoordinateConverter::ComputeNodeLocalTransform(const cgltf_node* node)
 {
 	if (node == nullptr)
@@ -52,24 +47,9 @@ DirectX::XMMATRIX GltfCoordinateConverter::ConvertMatrix(DirectX::FXMMATRIX sour
 	return sourceToEngine * sourceRowMatrix * sourceToEngine;
 }
 
-DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertPosition(const DirectX::XMFLOAT3& value) noexcept
+DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertSpatialVector(const DirectX::XMFLOAT3& value) noexcept
 {
-	return ReflectSourceX(value);
-}
-
-DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertNormal(const DirectX::XMFLOAT3& value) noexcept
-{
-	return ReflectSourceX(value);
-}
-
-DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertTranslation(const DirectX::XMFLOAT3& value) noexcept
-{
-	return ReflectSourceX(value);
-}
-
-DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertTranslationTangent(const DirectX::XMFLOAT3& value) noexcept
-{
-	return ReflectSourceX(value);
+	return {-value.x, value.y, value.z};
 }
 
 DirectX::XMFLOAT4 GltfCoordinateConverter::ConvertTangentFrame(const DirectX::XMFLOAT4& value) noexcept
@@ -77,19 +57,14 @@ DirectX::XMFLOAT4 GltfCoordinateConverter::ConvertTangentFrame(const DirectX::XM
 	return {-value.x, value.y, value.z, -value.w};
 }
 
-DirectX::XMFLOAT4 GltfCoordinateConverter::ConvertRotation(const DirectX::XMFLOAT4& value) noexcept
+DirectX::XMFLOAT4 GltfCoordinateConverter::ConvertRotationComponents(const DirectX::XMFLOAT4& value) noexcept
 {
 	return {value.x, -value.y, -value.z, value.w};
 }
 
-DirectX::XMFLOAT4 GltfCoordinateConverter::ConvertRotationTangent(const DirectX::XMFLOAT4& value) noexcept
+DirectX::XMMATRIX GltfCoordinateConverter::ComputeCameraOrLightWorldTransform(const cgltf_node& node)
 {
-	return {value.x, -value.y, -value.z, value.w};
-}
-
-DirectX::XMMATRIX GltfCoordinateConverter::ConvertCameraOrLightWorldTransform(DirectX::FXMMATRIX nodeWorldTransform) noexcept
-{
-	return DirectX::XMMatrixRotationY(DirectX::XM_PI) * nodeWorldTransform;
+	return DirectX::XMMatrixRotationY(DirectX::XM_PI) * ComputeNodeWorldTransform(&node);
 }
 
 void GltfCoordinateConverter::ConvertTriangleWinding(std::vector<std::uint32_t>& indices) noexcept

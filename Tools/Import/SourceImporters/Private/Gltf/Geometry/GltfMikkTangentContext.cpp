@@ -6,7 +6,6 @@
 
 #include <cmath>
 #include <cstdint>
-#include <format>
 #include <limits>
 #include <utility>
 
@@ -18,7 +17,11 @@ GltfMikkTangentContext::GltfMikkTangentContext(std::span<const ImportedVertex> v
 
 std::vector<DirectX::XMFLOAT4> GltfMikkTangentContext::Generate()
 {
-	ValidateSourceGeometry();
+	if (m_indices.size() / kVerticesPerTriangle > static_cast<std::size_t>((std::numeric_limits<int>::max)()))
+	{
+		throw Diagnostics::Error("The glTF primitive contains too many triangles for MikkTSpace.");
+	}
+
 	const float invalid = std::numeric_limits<float>::quiet_NaN();
 	m_cornerTangents.assign(m_indices.size(), {invalid, invalid, invalid, invalid});
 
@@ -42,16 +45,6 @@ std::vector<DirectX::XMFLOAT4> GltfMikkTangentContext::Generate()
 	return std::move(m_cornerTangents);
 }
 
-bool GltfMikkTangentContext::IsFinite(const DirectX::XMFLOAT2& value) noexcept
-{
-	return std::isfinite(value.x) && std::isfinite(value.y);
-}
-
-bool GltfMikkTangentContext::IsFinite(const DirectX::XMFLOAT3& value) noexcept
-{
-	return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
-}
-
 bool GltfMikkTangentContext::IsUsableTangent(const DirectX::XMFLOAT4& tangent, const DirectX::XMFLOAT3& normal) noexcept
 {
 	const float tangentLengthSquared = tangent.x * tangent.x + tangent.y * tangent.y + tangent.z * tangent.z;
@@ -72,48 +65,6 @@ DirectX::XMFLOAT4 GltfMikkTangentContext::BuildFallbackTangent(const DirectX::XM
 	DirectX::XMFLOAT3 tangent;
 	DirectX::XMStoreFloat3(&tangent, direction);
 	return {tangent.x, tangent.y, tangent.z, 1.0f};
-}
-
-void GltfMikkTangentContext::ValidateSourceGeometry() const
-{
-	if (m_vertices.empty() || m_indices.empty() || m_indices.size() % kVerticesPerTriangle != 0u)
-	{
-		throw Diagnostics::Error("Cannot generate a tangent basis for incomplete triangle geometry.");
-	}
-	if (m_indices.size() / kVerticesPerTriangle > static_cast<std::size_t>((std::numeric_limits<int>::max)()))
-	{
-		throw Diagnostics::Error("The glTF primitive contains too many triangles for MikkTSpace.");
-	}
-
-	for (std::size_t faceIndex = 0; faceIndex < m_indices.size() / kVerticesPerTriangle; ++faceIndex)
-	{
-		// MikkTSpace defines stable fallback frames for isolated degenerate UVs and
-		// triangles found in production glTF assets. Validate its emitted frames
-		// after generation instead of rejecting those inputs preemptively.
-		ValidateTriangle(faceIndex);
-	}
-}
-
-void GltfMikkTangentContext::ValidateTriangle(std::size_t faceIndex) const
-{
-	const std::size_t firstCorner = faceIndex * kVerticesPerTriangle;
-	for (std::size_t cornerIndex = firstCorner; cornerIndex < firstCorner + kVerticesPerTriangle; ++cornerIndex)
-	{
-		const std::uint32_t vertexIndex = m_indices[cornerIndex];
-		if (vertexIndex >= m_vertices.size())
-		{
-			throw Diagnostics::Error(std::format("glTF triangle {} has an out-of-range vertex index.", faceIndex));
-		}
-
-		const ImportedVertex& vertex = m_vertices[vertexIndex];
-		const bool bPositionFinite = IsFinite(vertex.position);
-		const bool bNormalFinite = IsFinite(vertex.normal);
-		const bool bUvFinite = IsFinite(vertex.uv);
-		if (!bPositionFinite || !bNormalFinite || !bUvFinite)
-		{
-			throw Diagnostics::Error(std::format("Normal-mapped glTF triangle {} contains non-finite position, normal, or texture-coordinate data.", faceIndex));
-		}
-	}
 }
 
 const ImportedVertex& GltfMikkTangentContext::GetVertex(int faceIndex, int faceVertexIndex) const noexcept

@@ -28,7 +28,7 @@ target_include_directories(MaterialCooker
 
 target_compile_features(MaterialCooker PUBLIC cxx_std_20)
 
-sparkle_target_precompile_headers(MaterialCooker
+target_precompile_headers(MaterialCooker PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 
@@ -39,7 +39,6 @@ target_link_libraries(MaterialCooker
     PRIVATE
         SourceImporters
         TextureCookShared
-        ToolSupport
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${MATERIAL_COOKER_PUBLIC_HEADERS})

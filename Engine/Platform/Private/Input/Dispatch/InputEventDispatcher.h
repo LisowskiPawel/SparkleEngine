@@ -34,8 +34,7 @@ public:
 
 		const EventHandle handle{m_nextCallbackId++};
 		auto& callbacks = GetCallbacks<TEvent>();
-		auto function = std::make_shared<Callback<TEvent>>(std::move(callback));
-		callbacks.push_back({std::move(function), handle, layer, mode});
+		callbacks.push_back(std::make_shared<CallbackEntry<TEvent>>(std::move(callback), handle, layer, mode));
 		return handle;
 	}
 
@@ -47,7 +46,7 @@ public:
 	{
 		for (const auto& entry : GetCallbacks<TEvent>())
 		{
-			if (entry.MatchesRoute(DispatchMode::Deferred, targetLayer))
+			if (entry->MatchesRoute(DispatchMode::Deferred, targetLayer))
 			{
 				m_deferredEvents.push_back({event, targetLayer});
 				return;
@@ -61,7 +60,7 @@ public:
 		const auto callbacks = SnapshotCallbacks<TEvent>([targetLayer](const auto& entry) { return entry.Layer == targetLayer; });
 		for (const auto& invocation : callbacks)
 		{
-			(*invocation.Function)(event);
+			invocation->Function(event);
 		}
 	}
 
@@ -72,11 +71,9 @@ public:
 	void CancelPointerEvents();
 
 private:
-	template <typename TEvent> using Callback = std::function<void(const TEvent&)>;
-
 	template <typename TEvent> struct CallbackEntry final
 	{
-		std::shared_ptr<Callback<TEvent>> Function;
+		std::function<void(const TEvent&)> Function;
 		EventHandle Handle;
 		InputLayer Layer = InputLayer::Gameplay;
 		DispatchMode Mode = DispatchMode::Immediate;
@@ -88,12 +85,17 @@ private:
 		}
 	};
 
-	template <typename TEvent> using CallbackList = std::vector<CallbackEntry<TEvent>>;
+	template <typename TEvent> using CallbackList = std::vector<std::shared_ptr<CallbackEntry<TEvent>>>;
 
-	template <typename TEvent> struct CallbackInvocation final
+	struct ActiveDelivery final
 	{
-		std::shared_ptr<Callback<TEvent>> Function;
-		InputLayer Layer;
+		ActiveDelivery(ActiveDelivery*& active, bool bPointerEvent) noexcept;
+		~ActiveDelivery();
+
+		ActiveDelivery*& Slot;
+		ActiveDelivery* Previous;
+		bool bPointer;
+		std::array<bool, LayerCount> Canceled{};
 	};
 
 	struct RoutedInputEvent final
@@ -109,12 +111,12 @@ private:
 	template <typename TEvent, typename TPredicate> auto SnapshotCallbacks(TPredicate&& select)
 	{
 		// Invocation handles keep the registered callable alive without copying its mutable target.
-		std::vector<CallbackInvocation<TEvent>> callbacks;
+		CallbackList<TEvent> callbacks;
 		for (const auto& entry : GetCallbacks<TEvent>())
 		{
-			if (select(entry))
+			if (select(*entry))
 			{
-				callbacks.push_back({.Function = entry.Function, .Layer = entry.Layer});
+				callbacks.push_back(entry);
 			}
 		}
 		return callbacks;
@@ -122,29 +124,24 @@ private:
 
 	template <typename TEvent> void DispatchToCallbacks(const TEvent& event, DispatchMode mode, InputLayer targetLayer)
 	{
-		const auto layerEpochs = m_layerEpochs;
-		const auto pointerEpoch = m_pointerEpoch;
+		ActiveDelivery delivery(m_activeDelivery, !std::is_same_v<TEvent, KeyboardEvent>);
 		const auto matchesRoute = [mode, targetLayer](const auto& entry)
 		{
 			return entry.MatchesRoute(mode, targetLayer);
 		};
 		const auto callbacks = SnapshotCallbacks<TEvent>(matchesRoute);
-		for (const auto& [callback, layer] : callbacks)
+		for (const auto& callback : callbacks)
 		{
-			const auto index = static_cast<std::size_t>(layer);
-			const bool bLayerCurrent = layerEpochs[index] == m_layerEpochs[index];
-			const bool bPointerCurrent = std::is_same_v<TEvent, KeyboardEvent> || pointerEpoch == m_pointerEpoch;
-			if (bLayerCurrent && bPointerCurrent)
+			if (!delivery.Canceled[static_cast<std::size_t>(callback->Layer)])
 			{
-				(*callback)(event);
+				callback->Function(event);
 			}
 		}
 	}
 
 	CallbackLists m_callbacks;
 	std::deque<RoutedInputEvent> m_deferredEvents;
-	std::array<std::uint64_t, LayerCount> m_layerEpochs{};
-	std::uint64_t m_pointerEpoch = 0;
+	ActiveDelivery* m_activeDelivery = nullptr;
 	std::uint32_t m_nextCallbackId = 1;
 	bool m_bIsProcessingDeferredEvents = false;
 };

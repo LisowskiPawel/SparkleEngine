@@ -74,10 +74,10 @@ foreach(component IN ITEMS DXC SPIRV_TOOLS)
     string(SHA256 identity "${identity}")
     if(component STREQUAL DXC)
         sparkle_add_source_package(Dxc::Dxc "Microsoft DXC runtime" "sha256:${identity}"
-            LicenseRef-DXC-ThirdPartyNotices "https://github.com/microsoft/DirectXShaderCompiler")
+            LicenseRef-DXC-ThirdPartyNotices)
     else()
         sparkle_add_source_package(SPIRVTools::SPIRVTools SPIRV-Tools "sha256:${identity}"
-            Apache-2.0 "https://github.com/KhronosGroup/SPIRV-Tools")
+            Apache-2.0)
     endif()
 endforeach()
 set(_slang_identity)
@@ -93,5 +93,4 @@ foreach(input IN ITEMS "${SLANG_TOOL_EXECUTABLE}" "${SLANG_RUNTIME_LIBRARY}" ${S
 endforeach()
 string(SHA256 _slang_identity "${_slang_identity}")
 sparkle_add_source_package(ShaderCompiler "Slang compiler and runtime" "sha256:${_slang_identity}"
-    "Apache-2.0 WITH LLVM-exception AND LicenseRef-Slang-ThirdPartyNotices"
-    "https://github.com/shader-slang/slang")
+    "Apache-2.0 WITH LLVM-exception AND LicenseRef-Slang-ThirdPartyNotices")

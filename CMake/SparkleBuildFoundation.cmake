@@ -25,12 +25,6 @@ function(sparkle_enable_parallel_compilation target_name)
     endforeach()
 endfunction()
 
-function(sparkle_target_precompile_headers target_name)
-    target_precompile_headers(${target_name} PRIVATE ${ARGN})
-endfunction()
-
-include("${CMAKE_CURRENT_LIST_DIR}/Build/Sanitizers.cmake")
-
 option(ENABLE_STRICT_WARNINGS "Enable strict compiler warnings and treat warnings as errors" OFF)
 
 function(sparkle_configure_native_target target_name)

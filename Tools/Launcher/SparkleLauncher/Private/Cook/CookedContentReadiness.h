@@ -15,10 +15,11 @@ namespace SparkleLauncher
 
 	struct CookedContentReadiness
 	{
-		bool bMeshesReady = false;
 		bool bTexturesReady = false;
 		CookedShaderPublicationState Shaders = CookedShaderPublicationState::Missing;
+
+		bool IsReady() const noexcept;
 	};
 
-	CookedContentReadiness InspectCookedContentReadiness(const std::filesystem::path& cooked);
+	CookedContentReadiness InspectCookedContentReadiness(const std::filesystem::path& cooked, std::string_view graphicsApi);
 }

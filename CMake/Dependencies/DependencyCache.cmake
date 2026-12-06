@@ -1,3 +1,5 @@
+cmake_path(SET FETCHCONTENT_BASE_DIR NORMALIZE "${CMAKE_CURRENT_LIST_DIR}/../../build/_deps")
+
 function(download_sparkle_editor_asset url output_path display_name expected_sha256)
     set_property(GLOBAL APPEND PROPERTY SPARKLE_ADMITTED_SOURCE_FILES "${expected_sha256}|${output_path}")
     if(EXISTS "${output_path}")
@@ -19,7 +21,6 @@ function(download_sparkle_editor_asset url output_path display_name expected_sha
         file(RENAME "${_temporary_path}" "${output_path}" NO_REPLACE)
         return()
     endif()
-    message(STATUS "    Downloading ${display_name}...")
     file(DOWNLOAD "${url}" "${_temporary_path}"
         STATUS _download_status TLS_VERIFY ON SHOW_PROGRESS
         EXPECTED_HASH "SHA256=${expected_sha256}")
@@ -63,6 +64,9 @@ function(sparkle_prepare_git_fetchcontent_source dependency_name expected_revisi
 endfunction()
 
 function(sparkle_validate_git_source dependency_name source_dir expected_revision)
+    if(NOT IS_DIRECTORY "${source_dir}")
+        message(FATAL_ERROR "Missing prepared ${dependency_name} source at '${source_dir}'. Run Sync Code.")
+    endif()
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
         WORKING_DIRECTORY "${source_dir}"
@@ -78,28 +82,6 @@ function(sparkle_validate_git_source dependency_name source_dir expected_revisio
         OUTPUT_STRIP_TRAILING_WHITESPACE
         ERROR_QUIET)
 
-    # Accept the historical zlib 1.3.1 source-header rename without rewriting it.
-    # New builds configure a private source copy and never create this exception.
-    if(dependency_name STREQUAL "zlib" AND source_status STREQUAL " D zconf.h" AND EXISTS "${source_dir}/zconf.h.included")
-        execute_process(
-            COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD:zconf.h
-            WORKING_DIRECTORY "${source_dir}"
-            RESULT_VARIABLE original_result
-            OUTPUT_VARIABLE original_header
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-            ERROR_QUIET)
-        execute_process(
-            COMMAND "${GIT_EXECUTABLE}" hash-object --path=zconf.h zconf.h.included
-            WORKING_DIRECTORY "${source_dir}"
-            RESULT_VARIABLE moved_result
-            OUTPUT_VARIABLE moved_header
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-            ERROR_QUIET)
-        if(original_result EQUAL 0 AND moved_result EQUAL 0 AND original_header STREQUAL moved_header)
-            set(source_status "")
-        endif()
-    endif()
-
     if(NOT EXISTS "${source_dir}/.git" OR NOT revision_result EQUAL 0 OR NOT status_result EQUAL 0 OR
         NOT current_revision STREQUAL expected_revision OR NOT source_status STREQUAL "")
         message(FATAL_ERROR
@@ -112,9 +94,9 @@ function(sparkle_validate_git_source dependency_name source_dir expected_revisio
     endif()
 endfunction()
 
-function(sparkle_add_source_package target_name package_name version license location)
+function(sparkle_add_source_package target_name package_name version license)
     cmake_parse_arguments(ARG "" "CONDITION" "" ${ARGN})
-    set(package "{\"name\":\"${package_name}\",\"versionInfo\":\"${version}\",\"licenseDeclared\":\"${license}\",\"downloadLocation\":\"${location}\"}")
+    set(package "{\"Name\":\"${package_name}\",\"Version\":\"${version}\",\"License\":\"${license}\"}")
     if(ARG_CONDITION)
         set(package "$<${ARG_CONDITION}:${package}>")
     endif()
@@ -132,9 +114,9 @@ function(sparkle_target_source_package_dependencies target_name)
 endfunction()
 
 function(sparkle_record_source_dependency dependency_name)
-    cmake_parse_arguments(ARG "" "VERSION;REVISION;CACHE_DIRECTORY;PACKAGE_NAME;LICENSE_ID;LOCATION" "REQUIRED_PATHS" ${ARGN})
+    cmake_parse_arguments(ARG "" "VERSION;REVISION;CACHE_DIRECTORY;PACKAGE_NAME;LICENSE_ID" "REQUIRED_PATHS" ${ARGN})
     set(ARG_LICENSE "${ARG_LICENSE_ID}")
-    foreach(field IN ITEMS VERSION CACHE_DIRECTORY PACKAGE_NAME LICENSE LOCATION REQUIRED_PATHS)
+    foreach(field IN ITEMS VERSION CACHE_DIRECTORY PACKAGE_NAME LICENSE REQUIRED_PATHS)
         if("${ARG_${field}}" STREQUAL "")
             message(FATAL_ERROR "${dependency_name} is missing its ${field} declaration.")
         endif()
@@ -143,19 +125,19 @@ function(sparkle_record_source_dependency dependency_name)
     if(NOT dependency_name IN_LIST dependencies)
         set_property(GLOBAL APPEND PROPERTY SPARKLE_SOURCE_DEPENDENCIES "${dependency_name}")
     endif()
-    foreach(field IN ITEMS VERSION REVISION CACHE_DIRECTORY PACKAGE_NAME LICENSE LOCATION REQUIRED_PATHS)
+    foreach(field IN ITEMS VERSION REVISION CACHE_DIRECTORY PACKAGE_NAME LICENSE REQUIRED_PATHS)
         set_property(GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_${field} "${ARG_${field}}")
     endforeach()
 endfunction()
 
 function(sparkle_add_dependency_source_package target_name dependency_name)
-    foreach(field IN ITEMS PACKAGE_NAME VERSION LICENSE LOCATION)
+    foreach(field IN ITEMS PACKAGE_NAME VERSION LICENSE)
         get_property(${field} GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_${field})
         if("${${field}}" STREQUAL "")
             message(FATAL_ERROR "Missing ${field} for source dependency '${dependency_name}'.")
         endif()
     endforeach()
-    sparkle_add_source_package(${target_name} "${PACKAGE_NAME}" "${VERSION}" "${LICENSE}" "${LOCATION}" ${ARGN})
+    sparkle_add_source_package(${target_name} "${PACKAGE_NAME}" "${VERSION}" "${LICENSE}" ${ARGN})
 endfunction()
 
 # Patch only named build inputs. The final copy preserves timestamps when the
@@ -183,12 +165,11 @@ endfunction()
 function(sparkle_add_bundled_source_package target_name dependency_name component license)
     get_property(directory GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_CACHE_DIRECTORY)
     get_property(revision GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_REVISION)
-    get_property(location GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_LOCATION)
     sparkle_collect_missing_relative_paths("${FETCHCONTENT_BASE_DIR}/${directory}" missing ${ARGN})
     if(missing)
         message(FATAL_ERROR "Bundled ${component} source/license inputs are missing: ${missing}")
     endif()
-    sparkle_add_source_package(${target_name} "${component}" "${revision}" "${license}" "${location}")
+    sparkle_add_source_package(${target_name} "${component}" "${revision}" "${license}")
 endfunction()
 
 function(sparkle_declare_git_dependency dependency_name repository revision)
@@ -202,10 +183,9 @@ function(sparkle_declare_git_dependency dependency_name repository revision)
     if(NOT ARG_PACKAGE_NAME)
         set(ARG_PACKAGE_NAME "${dependency_name}")
     endif()
-    string(REGEX REPLACE "[.]git$" "" location "${repository}")
     sparkle_record_source_dependency("${ARG_ID}"
         VERSION "${ARG_VERSION}" REVISION "${revision}" LICENSE_ID "${ARG_LICENSE_ID}"
-        PACKAGE_NAME "${ARG_PACKAGE_NAME}" LOCATION "${location}/tree/${revision}"
+        PACKAGE_NAME "${ARG_PACKAGE_NAME}"
         CACHE_DIRECTORY "${dependency_name}-src" REQUIRED_PATHS ${ARG_REQUIRED_PATHS})
     if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
         return()

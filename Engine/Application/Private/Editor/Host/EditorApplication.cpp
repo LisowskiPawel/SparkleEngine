@@ -20,7 +20,6 @@
 #include "Window/Window.h"
 #include "World/GameWorld.h"
 
-#include <chrono>
 #include <utility>
 
 EditorApplication::EditorApplication(EditorShaderCompileAction compileShaders) noexcept :
@@ -35,13 +34,9 @@ EditorApplication::~EditorApplication()
 
 void EditorApplication::Initialize()
 {
-	if (m_bIsEditorSessionActive)
-	{
-		return;
-	}
-
-	InitializeGameApplication();
-	if (!m_game->m_bIsInitialized || m_game->GetWindow().ShouldClose())
+	m_game = std::make_unique<GameApplication>(GameApplicationOptions{.WindowTitle = "Sparkle Editor", .bEnableUiRenderPackets = true});
+	m_game->Initialize();
+	if (!m_game->m_renderer || m_game->GetWindow().ShouldClose())
 	{
 		return;
 	}
@@ -52,12 +47,11 @@ void EditorApplication::Initialize()
 	auto overlay = CreateEditorExternalCaptureOverlay(m_game->GetRenderer());
 	m_ui->SetViewportOverlay(std::move(overlay));
 #endif
-	m_bIsEditorSessionActive = true;
 }
 
 bool EditorApplication::Tick()
 {
-	if (!m_bIsEditorSessionActive)
+	if (!m_ui)
 	{
 		return false;
 	}
@@ -86,7 +80,10 @@ void EditorApplication::UpdateEditorOperations(Renderer& renderer)
 	m_viewportOutput->Update(*m_ui, renderer);
 	if (m_shaderCompileOperation)
 	{
-		m_shaderCompileOperation->Update(*m_ui, renderer);
+		if (auto result = m_shaderCompileOperation->Update(renderer))
+		{
+			m_ui->AppendConsoleOutput({result->Severity, std::move(result->Message)}, !result->bSucceeded);
+		}
 	}
 
 	if (m_ui->ConsumeShaderReloadRequest())
@@ -108,7 +105,7 @@ void EditorApplication::RenderEditorFrame(Renderer& renderer)
 
 	const std::uint64_t frameId = m_game->GetTimer().GetFrameCount();
 	m_viewportOutput->HandleAction(*m_ui, renderer, frameId);
-	m_game->SubmitViewportRenderRequest(m_ui->GetViewportRenderRequest());
+	renderer.SubmitViewportRenderRequest(m_ui->GetViewportRenderRequest());
 }
 
 void EditorApplication::Shutdown()
@@ -127,13 +124,10 @@ void EditorApplication::Shutdown()
 	{
 		m_shaderCompileOperation->Shutdown();
 	}
-	m_parentStop.reset();
-
 	m_ui.reset();
 	m_viewportOutput.reset();
 	m_shaderCompileOperation.reset();
 	m_game.reset();
-	m_bIsEditorSessionActive = false;
 }
 
 static void SaveAndSubmitRenderingSettings(Renderer& renderer, EngineRenderingSettingsState settings)
@@ -142,45 +136,21 @@ static void SaveAndSubmitRenderingSettings(Renderer& renderer, EngineRenderingSe
 	renderer.SubmitRenderingSettings(std::move(settings));
 }
 
-void EditorApplication::InitializeGameApplication()
-{
-	if (!m_game)
-	{
-		m_game = std::make_unique<GameApplication>(GameApplicationOptions{.WindowTitle = "Sparkle Editor", .bEnableUiRenderPackets = true});
-	}
-
-	m_game->Initialize();
-}
-
 void EditorApplication::InitializeEditorOperations()
 {
-	const bool bNewStop = !m_operationStop.stop_possible() || m_operationStop.stop_requested();
-	if (bNewStop)
-	{
-		m_parentStop.reset();
-		m_operationStop = std::stop_source{};
-		m_parentStop.emplace(m_game->m_stop.get_token(), [stop = m_operationStop]() mutable noexcept { stop.request_stop(); });
-	}
+	m_operationStop = std::stop_source{};
+	const std::stop_token stop = m_operationStop.get_token();
+	m_viewportOutput = std::make_unique<EditorViewportOutputCoordinator>(m_game->m_ioScheduler, stop);
 
-	if (!m_viewportOutput)
+	if (m_compileShaders)
 	{
-		m_viewportOutput = std::make_unique<EditorViewportOutputCoordinator>(m_game->m_ioScheduler, m_operationStop.get_token());
-	}
-
-	if (!m_shaderCompileOperation && m_compileShaders)
-	{
-		m_shaderCompileOperation = std::make_unique<EditorShaderCompileOperation>(m_game->m_ioScheduler, m_operationStop.get_token(), m_compileShaders);
+		m_shaderCompileOperation = std::make_unique<EditorShaderCompileOperation>(m_game->m_ioScheduler, stop, std::move(m_compileShaders));
 	}
 }
 
 void EditorApplication::InitializeUi()
 {
 	m_game->GetInputSystem().BeginInputRoutingFrame(false, false);
-	if (m_ui)
-	{
-		return;
-	}
-
 	Renderer& renderer = m_game->GetRenderer();
 	GameWorld& world = m_game->GetWorldForEditor();
 
@@ -189,8 +159,7 @@ void EditorApplication::InitializeUi()
 	    .Levels = m_game->GetLevelSession(),
 	    .AcquireWorldReadView = [&world]() { return world.AcquireReadView(); },
 	    .MaterialVariants = [&world]() { return world.CaptureMaterialVariants(); },
-	    .SubmitWorldEdit = [&world](WorldEditCommand command, std::uint64_t generation) { return world.SubmitEdit(std::move(command), generation); },
-	    .RenderingSettings = renderer.CaptureRenderingSettings(),
+	    .SubmitWorldEdit = [&world](WorldEditPayload payload, std::uint64_t generation) { return world.SubmitEdit(std::move(payload), generation); },
 	    .SubmitRenderingSettings = [&renderer](EngineRenderingSettingsState settings) { SaveAndSubmitRenderingSettings(renderer, std::move(settings)); },
 	    .CaptureRenderingSettings = [&renderer]() { return renderer.CaptureRenderingSettings(); },
 	    .ConsoleVariables = [&renderer](CVarControlRequest request) { return renderer.ExecuteConsoleVariables(std::move(request)); },

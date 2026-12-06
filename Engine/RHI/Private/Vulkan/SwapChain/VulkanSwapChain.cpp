@@ -33,8 +33,10 @@ VulkanSwapChain::VulkanSwapChain(VulkanRhi& rhi, Window& window, const RhiPresen
 {
 	CreateSurface();
 	CreatePresentationSemaphores();
-	CreateSwapChain();
-	CreateBackBufferImageViews();
+	if (!TryCreateSwapChain())
+	{
+		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, "The initial Vulkan surface extent is zero.");
+	}
 }
 
 VulkanSwapChain::~VulkanSwapChain() noexcept
@@ -121,14 +123,7 @@ void VulkanSwapChain::Resize() noexcept
 		return;
 	}
 
-	VkSwapchainKHR oldSwapChain = m_swapChain;
-	ReleaseBackBufferImageViews();
-	CreateSwapChain(oldSwapChain);
-	if (oldSwapChain != VK_NULL_HANDLE)
-	{
-		vkDestroySwapchainKHR(m_rhi.GetDevice(), oldSwapChain, nullptr);
-	}
-	CreateBackBufferImageViews();
+	(void) TryCreateSwapChain();
 }
 
 RhiResourceHandle VulkanSwapChain::GetCurrentBackBufferResource() const noexcept
@@ -202,21 +197,20 @@ void VulkanSwapChain::CreateSurface()
 	}
 }
 
-void VulkanSwapChain::CreateSwapChain(VkSwapchainKHR oldSwapChain)
+VkSurfaceCapabilitiesKHR VulkanSwapChain::QuerySurfaceCapabilities() const
 {
 	VkSurfaceCapabilitiesKHR capabilities{};
-	VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_rhi.GetPhysicalDevice(), m_surface, &capabilities);
+	const VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_rhi.GetPhysicalDevice(), m_surface, &capabilities);
 	if (!VulkanResult::Succeeded(result))
 	{
 		const auto failureMessage = VulkanResult::FormatFailure("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", result);
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, failureMessage);
 	}
+	return capabilities;
+}
 
-	RequireSdrSurfaceFormat();
-	m_bVsyncEnabled = CVarVSync.Get();
-	m_presentMode = SelectPresentMode(m_bVsyncEnabled);
-	m_extent = SelectExtent(capabilities);
-
+VkSwapchainCreateInfoKHR VulkanSwapChain::BuildSwapChainCreateInfo(const VkSurfaceCapabilitiesKHR& capabilities, VkExtent2D extent, VkPresentModeKHR presentMode) const
+{
 	VkSwapchainCreateInfoKHR createInfo{
 	    .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
 	    .pNext = nullptr,
@@ -225,7 +219,7 @@ void VulkanSwapChain::CreateSwapChain(VkSwapchainKHR oldSwapChain)
 	    .minImageCount = SelectImageCount(capabilities),
 	    .imageFormat = VulkanTypeConversions::ToVkFormat(RhiPresentationDefaults::SdrColorFormat),
 	    .imageColorSpace = SdrColorSpace,
-	    .imageExtent = m_extent,
+	    .imageExtent = extent,
 	    .imageArrayLayers = 1,
 	    .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
 	    .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
@@ -233,18 +227,51 @@ void VulkanSwapChain::CreateSwapChain(VkSwapchainKHR oldSwapChain)
 	    .pQueueFamilyIndices = nullptr,
 	    .preTransform = capabilities.currentTransform,
 	    .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
-	    .presentMode = m_presentMode,
+	    .presentMode = presentMode,
 	    .clipped = VK_TRUE,
-	    .oldSwapchain = oldSwapChain};
+	    .oldSwapchain = m_swapChain};
 
 	m_rhi.ConfigureResourceQueueSharing(createInfo);
+	return createInfo;
+}
 
-	result = vkCreateSwapchainKHR(m_rhi.GetDevice(), &createInfo, nullptr, &m_swapChain);
+void VulkanSwapChain::ReplaceNativeSwapChain(const VkSwapchainCreateInfoKHR& createInfo)
+{
+	ReleaseBackBufferImageViews();
+	VkSwapchainKHR newSwapChain = VK_NULL_HANDLE;
+	const VkResult result = vkCreateSwapchainKHR(m_rhi.GetDevice(), &createInfo, nullptr, &newSwapChain);
 	if (!VulkanResult::Succeeded(result))
 	{
 		const auto failureMessage = VulkanResult::FormatFailure("vkCreateSwapchainKHR", result);
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, failureMessage);
 	}
+
+	if (createInfo.oldSwapchain != VK_NULL_HANDLE)
+	{
+		vkDestroySwapchainKHR(m_rhi.GetDevice(), createInfo.oldSwapchain, nullptr);
+	}
+	m_swapChain = newSwapChain;
+}
+
+bool VulkanSwapChain::TryCreateSwapChain()
+{
+	const auto capabilities = QuerySurfaceCapabilities();
+	const VkExtent2D extent = SelectExtent(capabilities);
+	if (extent.width == 0 || extent.height == 0)
+	{
+		// The Win32 surface can become minimized after the render thread reads the window size.
+		return false;
+	}
+
+	RequireSdrSurfaceFormat();
+	const bool bVsyncEnabled = CVarVSync.Get();
+	const auto presentMode = SelectPresentMode(bVsyncEnabled);
+	const auto createInfo = BuildSwapChainCreateInfo(capabilities, extent, presentMode);
+	ReplaceNativeSwapChain(createInfo);
+	m_extent = extent;
+	m_bVsyncEnabled = bVsyncEnabled;
+	CreateBackBufferImageViews();
+	return true;
 }
 
 void VulkanSwapChain::CreateBackBufferImageViews()

@@ -4,7 +4,6 @@
 #include "Cooking/Compilation/ShaderMake/ShaderMakeProducer.h"
 #include "Cooking/Compilation/ShaderCompileJob.h"
 #include "Compiler/ShaderCompileProfile.h"
-#include "Core/Public/Diagnostics/Error.h"
 
 #include <format>
 
@@ -171,6 +170,7 @@ std::vector<std::string> BuildShaderMakeArguments(const ShaderCompileJob& job, s
 	    "--compiler",
 	    std::move(compilerPath),
 	    "--binary",
+	    "--compactProgress",
 	    "--force",
 	    "--noRegShifts",
 	    "--no16bitTypes",
@@ -186,7 +186,7 @@ std::vector<std::string> BuildShaderMakeArguments(const ShaderCompileJob& job, s
 	if (job.BackendName == "slang")
 	{
 		arguments.insert(arguments.end(), {"--slangProfile", GetSlangTargetProfileName(request.Target), "--matrixRowMajor"});
-		const bool bDxilSymbols = IsDxilTarget(request.Target) && request.bCaptureDebugArtifacts;
+		const bool bDxilSymbols = IsDxilTarget(request.Target) && request.bEnableDebugInfo;
 		if (bDxilSymbols)
 		{
 			arguments.insert(arguments.end(), {"--outputExt", ".dir"});

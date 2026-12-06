@@ -21,10 +21,8 @@
 
 void UI::Implementation::InitializeRenderingSettings(EditorHostServices& hostServices)
 {
-	m_renderingSettings = std::make_unique<EngineRenderingSettingsController>(
-	    std::move(hostServices.RenderingSettings),
-	    std::move(hostServices.SubmitRenderingSettings),
-	    std::move(hostServices.CaptureRenderingSettings));
+	EngineRenderingSettingsState state = hostServices.CaptureRenderingSettings ? hostServices.CaptureRenderingSettings() : EngineRenderingSettingsState{};
+	m_renderingSettings = std::make_unique<EngineRenderingSettingsController>(std::move(state), std::move(hostServices.SubmitRenderingSettings), std::move(hostServices.CaptureRenderingSettings));
 }
 
 void UI::Implementation::InitializeWorkspace(std::function<void()> requestRestart)

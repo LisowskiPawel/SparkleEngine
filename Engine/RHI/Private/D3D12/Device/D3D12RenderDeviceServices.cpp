@@ -38,7 +38,7 @@ public:
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
 #endif
 	void ResizeSwapChain() noexcept override;
-	void BeginFrame(std::uint64_t frameId) noexcept override;
+	bool BeginFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
 	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
 	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept override;
@@ -49,7 +49,6 @@ public:
 	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
-	void WaitForSubmission(RhiSubmissionToken token) noexcept override;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept override;
 	void SubmitFrame(std::uint64_t frameId) noexcept override;
@@ -64,6 +63,9 @@ private:
 	void InitializeHardwareInterface();
 	void InitializeCommandRecording();
 	void InitializeSamplers();
+	void BeginFrameRecording() noexcept;
+	void WaitForAsyncQueues() noexcept;
+	void PresentFrame(std::uint64_t frameId) noexcept;
 	void DrainPresentationQueue() noexcept;
 
 	std::unique_ptr<D3D12Rhi> m_rhi;
@@ -116,7 +118,7 @@ void D3D12RenderDeviceServices::InitializeHardwareInterface()
 
 void D3D12RenderDeviceServices::InitializeCommandRecording()
 {
-	m_commandRecordingContext = std::make_unique<D3D12CommandRecordingContext>(*m_rhi, *m_renderHardwareInterface, *m_descriptorHeapManager, m_swapChain->GetMaximumFramesInFlight());
+	m_commandRecordingContext = std::make_unique<D3D12CommandRecordingContext>(*m_rhi, *m_renderHardwareInterface, m_swapChain->GetMaximumFramesInFlight());
 	m_renderHardwareInterface->SetCommandRecordingContext(*m_commandRecordingContext);
 }
 
@@ -173,11 +175,17 @@ void D3D12RenderDeviceServices::DrainPresentationQueue() noexcept
 	m_rhi->WaitForSubmission(presentationToken);
 }
 
-void D3D12RenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
+bool D3D12RenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
 {
 	m_swapChain->WaitForPresentationSlot();
 	m_rhi->GetMemoryAllocator().SetCurrentFrameIndex(static_cast<std::uint32_t>(frameId));
 	m_rhi->NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::RenderSubmitStart, frameId);
+	BeginFrameRecording();
+	return true;
+}
+
+void D3D12RenderDeviceServices::BeginFrameRecording() noexcept
+{
 	m_rhi->SetCurrentFrameIndex(m_currentFrameIndex);
 	m_commandRecordingContext->BeginFrame(m_currentFrameIndex);
 	m_uploadService->BeginFrame();
@@ -234,11 +242,6 @@ void D3D12RenderDeviceServices::QueueWait(ERhiQueueType waitQueue, RhiSubmission
 	m_rhi->QueueWait(waitQueue, executionToken);
 }
 
-void D3D12RenderDeviceServices::WaitForSubmission(RhiSubmissionToken token) noexcept
-{
-	m_rhi->WaitForSubmission(token);
-}
-
 bool D3D12RenderDeviceServices::IsSubmissionComplete(RhiSubmissionToken token) const noexcept
 {
 	return m_rhi->IsSubmissionComplete(token);
@@ -251,13 +254,22 @@ RhiSubmissionToken D3D12RenderDeviceServices::GetLastSubmittedToken(ERhiQueueTyp
 
 void D3D12RenderDeviceServices::SubmitFrame(std::uint64_t frameId) noexcept
 {
+	WaitForAsyncQueues();
+	(void) SubmitCurrentGraphicsCommandList({});
+	m_rhi->NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::RenderSubmitEnd, frameId);
+	PresentFrame(frameId);
+}
+
+void D3D12RenderDeviceServices::WaitForAsyncQueues() noexcept
+{
 	for (const ERhiQueueType queueType : {ERhiQueueType::Compute, ERhiQueueType::Copy})
 	{
 		m_rhi->QueueWait(ERhiQueueType::Graphics, m_rhi->GetLastSubmittedToken(queueType));
 	}
+}
 
-	(void) SubmitCurrentGraphicsCommandList({});
-	m_rhi->NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::RenderSubmitEnd, frameId);
+void D3D12RenderDeviceServices::PresentFrame(std::uint64_t frameId) noexcept
+{
 	m_rhi->NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::PresentStart, frameId);
 	m_swapChain->Present();
 	m_rhi->NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::PresentEnd, frameId);

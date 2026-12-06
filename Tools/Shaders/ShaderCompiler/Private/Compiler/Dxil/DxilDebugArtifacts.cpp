@@ -2,6 +2,7 @@
 
 #include "Compiler/Dxil/DxilDebugArtifacts.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <Windows.h>
@@ -55,11 +56,12 @@ std::string ReadDxilSymbolName(IDxcUtils& utils, std::span<const std::uint8_t> c
 	}
 	const std::wstring_view wideName(name->GetStringPointer(), name->GetStringLength());
 	const std::filesystem::path filename = std::filesystem::path(wideName).filename();
-	if (filename.extension() != ".pdb")
+	const auto symbolName = Strings::ToNarrow(filename.native());
+	if (filename.extension() != ".pdb" || symbolName != Paths::MakeSafePathComponent(symbolName))
 	{
-		throw Diagnostics::Error("Compiler symbol name does not identify a PDB.");
+		throw Diagnostics::Error("Shader compiler returned an unsafe PDB lookup name.");
 	}
-	return Strings::ToNarrow(filename.native());
+	return symbolName;
 }
 
 std::string DisassembleDxil(std::span<const std::uint8_t> code)

@@ -41,14 +41,13 @@ struct RenderSceneGpuRayTracingBindings final
 	RenderSceneGpuBufferBinding SkinInfluences;
 	RenderSceneGpuBufferBinding Indices;
 	RenderSceneGpuBufferBinding Instances;
-	RenderSceneGpuBufferBinding Materials;
 	std::uint32_t InstanceCount = 0u;
-	std::uint32_t MaterialCount = 0u;
 };
 
 struct RenderSceneGpuBindings final
 {
 	RenderSceneGpuLightingBindings Lighting = {};
 	RenderSceneGpuGeometryBindings Geometry = {};
+	RenderSceneGpuBufferBinding Materials;
 	RenderSceneGpuRayTracingBindings RayTracing = {};
 };

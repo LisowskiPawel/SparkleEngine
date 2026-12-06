@@ -1,141 +1,50 @@
 #include "AssetCookerCli.h"
 
-#include "../Api/CookProjectContent.h"
-
-#include "ToolConsole.h"
+#include "Api/CookShowcaseContent.h"
 #include "Core/Public/Strings/StringUtils.h"
+#include "ToolConsole.h"
 
 #include <CLI/CLI.hpp>
 
-#include <algorithm>
-#include <functional>
-#include <iostream>
 #include <string>
-#include <string_view>
-#include <vector>
+#include <utility>
 
-static std::string UnescapeArgument(std::string value)
+static void ConfigureCookOptions(CLI::App& command, std::string& toolProfile, std::string& workspaceRoot)
 {
-	return value.starts_with(' ') ? value.substr(1) : value;
-}
-
-static void ParseWorkspaceRoot(AssetCookerRequest& request, const std::string& value)
-{
-	request.workspaceRoot = Strings::ToWide(value);
-}
-
-static void ConfigureCookOptions(CLI::App& command, AssetCookerRequest& request)
-{
-	command.validate_positionals()->allow_extras(CLI::ExtrasMode::ErrorImmediately);
-
-	command.add_option("configuration", request.configuration, "Build configuration, in any position; repeated configurations use the last value.")
-	    ->check(CLI::IsMember({"DebugEditor", "DebugGame", "DevelopmentEditor", "DevelopmentGame", "ShippingEditor", "ShippingGame"}))
-	    ->expected(0, 1)
-	    ->allow_extra_args()
-	    ->capture_default_str();
-
-	command.add_option("--tool-profile", request.toolProfile, "Editor tool profile; defaults to the editor profile matching the configuration.")->type_name("EDITOR_PROFILE");
-	command.add_option_function<std::string>("--root", std::bind_front(ParseWorkspaceRoot, std::ref(request)), "Sparkle workspace root; defaults to the executable or current layout.")
-	    ->type_name("PATH");
-
-	for (CLI::Option* option : command.get_options())
-	{
-		option->trigger_on_parse()->take_last()->transform(UnescapeArgument);
-	}
-}
-
-static void ConfigureCookCommands(CLI::App& app, AssetCookerRequest& request)
-{
-	app.set_help_flag();
-	app.allow_windows_style_options(false);
-
-	app.add_subcommand("cook-project", "Cook all Showcase categories.");
-	app.add_subcommand("cook-shaders", "Cook Showcase shaders.")->callback([&request] { request.category = AssetCookerCategory::Shaders; });
-	app.add_subcommand("cook-textures", "Cook Showcase textures.")->callback([&request] { request.category = AssetCookerCategory::Textures; });
-	app.add_subcommand("cook-assets", "Cook Showcase scenes, meshes and materials.")->callback([&request] { request.category = AssetCookerCategory::SceneAssets; });
-
-	for (CLI::App* command : app.get_subcommands({}))
-	{
-		ConfigureCookOptions(*command, request);
-	}
-}
-
-static std::vector<std::string> EscapeLiteralArguments(const CLI::App& command, int argc, char** argv)
-{
-	// Escape literal tokens independently. CLI11 alone consumes option values and selects positionals.
-	std::vector<std::string> arguments(argv + 2, argv + argc);
-
-	std::ranges::transform(
-	    arguments,
-	    arguments.begin(),
-	    [&command](const std::string& value)
-	    {
-		    const CLI::Option* option = command.get_option_no_throw(value);
-		    return option != nullptr && !option->get_positional() ? value : " " + value;
-	    });
-
-	std::ranges::reverse(arguments);
-	return arguments;
-}
-
-static bool ParseCookRequest(CLI::App& app, int argc, char** argv)
-{
-	CLI::App* command = argc > 1 ? app.get_subcommand_no_throw(argv[1]) : nullptr;
-	if (command == nullptr)
-	{
-		return false;
-	}
-
-	std::vector<std::string> arguments = EscapeLiteralArguments(*command, argc, argv);
-	try
-	{
-		command->parse(arguments);
-		return true;
-	}
-	catch (const CLI::ArgumentMismatch& failure)
-	{
-		const std::string_view message = failure.what();
-		const CLI::Option* root = command->get_option("--root");
-		const bool bMissingRoot = message.starts_with(root->get_name());
-		std::cerr << "AssetCooker: " << (bMissingRoot ? "--root requires a path." : "--tool-profile requires an editor profile.") << '\n';
-	}
-	catch (const CLI::ExtrasError&)
-	{
-		std::cerr << "AssetCooker: unexpected argument '" << UnescapeArgument(arguments.back()) << "'.\n";
-	}
-
-	return false;
-}
-
-static void PrintCookErrors(const std::vector<AssetCookerDiagnosticRecord>& diagnostics)
-{
-	for (const AssetCookerDiagnosticRecord& diagnostic : diagnostics)
-	{
-		if (diagnostic.sourcePath.empty())
-		{
-			ToolConsole::Error(diagnostic.message);
-			continue;
-		}
-
-		ToolConsole::Message(std::cerr, ToolConsoleSeverity::Error, diagnostic.message, {ToolConsole::QuotedField("source", diagnostic.sourcePath)});
-	}
+	command.add_option("--profile", toolProfile, "Editor tool profile.")->check(CLI::IsMember({"DebugEditor", "DevelopmentEditor", "ShippingEditor"}))->required();
+	command.add_option("--root", workspaceRoot, "Sparkle workspace directory containing .sparkle.")->type_name("PATH")->required();
 }
 
 int RunAssetCooker(int argc, char** argv)
 {
-	AssetCookerRequest request;
-	CLI::App app("Cook Showcase content. Top-level help: --help, -h, /? or /h.", "AssetCooker");
-	ConfigureCookCommands(app, request);
+	std::string toolProfile;
+	std::string workspaceRoot;
+	CLI::App app("Cook selected Showcase content.", "AssetCooker");
+	app.require_subcommand(1);
+	app.footer("Use Launcher Cook All to prepare shaders, textures and scene assets.");
 
-	const bool bParsed = ParseCookRequest(app, argc, argv);
-	if (!bParsed)
+	CLI::App& assets = *app.add_subcommand("cook-assets", "Cook Showcase scenes, meshes and materials.");
+	CLI::App& textures = *app.add_subcommand("cook-textures", "Cook Showcase textures.");
+	ConfigureCookOptions(assets, toolProfile, workspaceRoot);
+	ConfigureCookOptions(textures, toolProfile, workspaceRoot);
+
+	try
 	{
-		std::cerr << app.help("", CLI::AppFormatMode::All);
-		return 1;
+		app.parse(argc, argv);
+	}
+	catch (const CLI::ParseError& error)
+	{
+		return app.exit(error);
 	}
 
-	const AssetCookerResult result = CookProjectContent(request);
-
-	PrintCookErrors(result.diagnostics);
+	const AssetCookerRequest request{
+	    .scope = assets.parsed() ? AssetCookScope::SceneAssets : AssetCookScope::Textures,
+	    .workspaceRoot = Strings::ToWide(workspaceRoot),
+	    .toolProfile = std::move(toolProfile)};
+	const AssetCookerResult result = CookShowcaseContent(request);
+	if (!result.error.empty())
+	{
+		ToolConsole::Error(result.error);
+	}
 	return result.exitCode;
 }

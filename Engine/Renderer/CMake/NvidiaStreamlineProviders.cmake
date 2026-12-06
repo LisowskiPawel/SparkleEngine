@@ -64,40 +64,16 @@ target_link_libraries(SparkleRendererNvidiaStreamlineProviders
         SparkleRHI
     PRIVATE
         SparklePlatform
+        NVIDIA::Streamline
 )
 
-if(SPARKLE_ENABLE_NVIDIA_STREAMLINE AND TARGET NVIDIA::Streamline)
-    target_link_libraries(SparkleRendererNvidiaStreamlineProviders PRIVATE NVIDIA::Streamline)
-    target_compile_definitions(SparkleRendererNvidiaStreamlineProviders PRIVATE SPARKLE_WITH_NVIDIA_STREAMLINE=1)
-else()
-    target_compile_definitions(SparkleRendererNvidiaStreamlineProviders PRIVATE SPARKLE_WITH_NVIDIA_STREAMLINE=0)
-endif()
-
-sparkle_target_precompile_headers(SparkleRendererNvidiaStreamlineProviders
+target_precompile_headers(SparkleRendererNvidiaStreamlineProviders PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 
 function(sparkle_stage_nvidia_streamline_runtime product_target)
     if(NOT TARGET ${product_target})
         message(FATAL_ERROR "Unknown Sparkle product target '${product_target}'")
-    endif()
-
-    # Read the same declared payload when disabled, so old owned files can retire.
-    set(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY TRUE)
-    include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/nvidia-streamline/Dependency.cmake")
-    set(_stale_files)
-    foreach(_runtime IN LISTS _sparkle_streamline_runtime_files)
-        get_filename_component(_name "${_runtime}" NAME)
-        list(APPEND _stale_files "${_name}")
-    endforeach()
-    foreach(_notice IN LISTS _sparkle_streamline_notice_files)
-        get_filename_component(_name "${_notice}" NAME)
-        list(APPEND _stale_files "Notices/NVIDIA/${_name}")
-    endforeach()
-    list(APPEND _stale_files "Notices/NVIDIA/README.md")
-    if(NOT SPARKLE_ENABLE_NVIDIA_STREAMLINE)
-        sparkle_stage_runtime_files(${product_target} Nvidia STALE_FILES ${_stale_files})
-        return()
     endif()
 
     if(NOT TARGET NVIDIA::Streamline)
@@ -122,12 +98,15 @@ function(sparkle_stage_nvidia_streamline_runtime product_target)
         endif()
     endforeach()
     set(_staging_files ${_runtime_files})
+    set(_notice_paths Notices/NVIDIA/README.md)
     foreach(_notice IN LISTS _notice_sources)
         get_filename_component(_name "${_notice}" NAME)
         list(APPEND _staging_files "${_notice}|Notices/NVIDIA/${_name}")
+        list(APPEND _notice_paths "Notices/NVIDIA/${_name}")
     endforeach()
     list(APPEND _staging_files "${SPARKLE_REPOSITORY_ROOT}/CMake/Notices/NVIDIA/README.md|Notices/NVIDIA/README.md")
-    sparkle_stage_runtime_files(${product_target} Nvidia FILES ${_staging_files} STALE_FILES ${_stale_files})
+    sparkle_stage_runtime_files(${product_target} Nvidia FILES ${_staging_files})
     set_property(TARGET ${product_target} APPEND PROPERTY SPARKLE_RUNTIME_SUPPORT_FILES
         "$<PATH:GET_FILENAME,${_runtime_files}>")
+    set_property(TARGET ${product_target} APPEND PROPERTY SPARKLE_RUNTIME_NOTICE_FILES ${_notice_paths})
 endfunction()

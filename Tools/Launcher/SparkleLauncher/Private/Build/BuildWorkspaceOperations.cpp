@@ -1,44 +1,17 @@
 #include "SparkleLauncher/BuildWorkspaceOperations.h"
 
-#include "Build/Toolchains/HostGraphicsCapabilities.h"
 #include "SparkleLauncher/BuildProfileCatalog.h"
 
 #include <algorithm>
 
 namespace SparkleLauncher
 {
-	WorkspaceFeatureSettings GetLauncherWorkspaceFeatureSettings()
-	{
-		WorkspaceFeatureSettings settings;
-		const HostGraphicsCapabilities& hostGraphics = GetHostGraphicsCapabilities();
-#if SPARKLE_ENABLE_CONTENT_PIPELINE
-		settings.bContentPipelineEnabled = true;
-#endif
-#if SPARKLE_ENABLE_SHADER_COMPILER
-		settings.bShaderCompilerEnabled = true;
-#endif
-#if SPARKLE_ENABLE_NVIDIA_STREAMLINE
-		settings.bNvidiaStreamlineEnabled = hostGraphics.bHasNvidiaAdapter;
-#endif
-		return settings;
-	}
-
 	std::vector<std::string> ResolveWorkspaceBuildTargets(const BuildWorkspaceOperationPlan& plan, BuildWorkspaceScope scope)
 	{
 		switch (scope)
 		{
 			case BuildWorkspaceScope::CookTools:
-			{
-				std::vector<std::string> targets;
-#if SPARKLE_ENABLE_CONTENT_PIPELINE
-				targets.push_back("AssetCooker");
-				targets.push_back("TextureCooker");
-#endif
-#if SPARKLE_ENABLE_SHADER_COMPILER
-				targets.push_back("ShaderCompiler");
-#endif
-				return targets;
-			}
+				return {"SparkleCookTools"};
 			case BuildWorkspaceScope::Editor:
 			case BuildWorkspaceScope::Game:
 			{

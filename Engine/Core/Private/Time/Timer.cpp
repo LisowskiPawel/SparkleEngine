@@ -11,16 +11,12 @@ void Timer::Tick() noexcept
 	const TimePoint now = Clock::now();
 	const Duration unscaledDelta = std::chrono::duration_cast<Duration>(now - m_last);
 	m_last = now;
-	const bool bPaused = m_bPaused;
-	const Duration scaledDelta = bPaused ? Duration::zero() : Duration{unscaledDelta.count() * m_timeScale};
 
 	++m_timeInfo.frameIndex;
 	m_timeInfo.unscaledTime += unscaledDelta;
-	m_timeInfo.scaledTime += scaledDelta;
+	m_timeInfo.scaledTime = m_timeInfo.unscaledTime;
 	m_timeInfo.unscaledDelta = unscaledDelta;
-	m_timeInfo.timeScale = m_timeScale;
-	m_timeInfo.scaledDelta = scaledDelta;
-	m_timeInfo.bPaused = bPaused;
+	m_timeInfo.scaledDelta = unscaledDelta;
 }
 
 double Timer::ToUnit(Duration d, TimeUnit u) noexcept
@@ -47,10 +43,4 @@ double Timer::GetDelta(TimeDomain domain, TimeUnit unit) const noexcept
 	}
 	const Duration delta = (domain == TimeDomain::Scaled) ? m_timeInfo.scaledDelta : m_timeInfo.unscaledDelta;
 	return ToUnit(delta, unit);
-}
-
-double Timer::GetTotalTime(TimeDomain domain, TimeUnit unit) const noexcept
-{
-	const Duration total = (domain == TimeDomain::Scaled) ? m_timeInfo.scaledTime : m_timeInfo.unscaledTime;
-	return ToUnit(total, unit);
 }

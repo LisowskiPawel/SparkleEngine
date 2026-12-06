@@ -1,11 +1,14 @@
 #include "PCH.h"
 
 #include "Core/Public/Files/FileSetPublication.h"
+#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Files/FileSetCommit.h"
 
 #include "Files/FileSetCoordination.h"
 #include "Files/FileSetReplacement.h"
-#include "Core/Public/Diagnostics/Error.h"
 
+#include <cstdint>
+#include <exception>
 #include <format>
 #include <memory>
 #include <vector>
@@ -24,54 +27,16 @@ namespace Files
 			RequireCompletePublications(Roots);
 		}
 
-		bool Publish(std::span<const FilePublication> files, std::string& outErrorMessage)
-		{
-			std::vector<FileSetReplacement> replacements;
-			bool bStarted = false;
-			bool bCommitted = false;
-			try
-			{
-				RequireCompletePublications(Roots);
-				replacements = PlanFileSetReplacements(files, Roots);
-				bStarted = !files.empty();
-				if (bStarted)
-				{
-					MarkPublicationsIncomplete(Roots);
-				}
-				ReplaceFileSet(replacements);
-
-				bCommitted = true;
-				DiscardFileSetBackups(replacements);
-				ClearPublicationMarkers(Roots);
-				outErrorMessage.clear();
-				return true;
-			}
-			catch (const Diagnostics::Error& error)
-			{
-				outErrorMessage = error.what();
-				if (bStarted && !bCommitted)
-				{
-					try
-					{
-						RollbackFileSet(replacements);
-						ClearPublicationMarkers(Roots);
-						return false;
-					}
-					catch (const Diagnostics::Error& rollback)
-					{
-						outErrorMessage += std::format(" Rollback failed: {}", rollback.what());
-					}
-				}
-				if (bStarted)
-				{
-					outErrorMessage += " Clean generated output and cook again.";
-				}
-				return false;
-			}
-		}
-
 		std::vector<std::filesystem::path> Roots;
 		std::vector<std::unique_ptr<FileSetLock>> Locks;
+		std::vector<FileSetReplacement> Replacements;
+		enum class Phase : std::uint8_t
+		{
+			Acquired,
+			Admitted,
+			Finished
+		};
+		Phase CurrentPhase = Phase::Acquired;
 	};
 
 	FileSetPublisher::FileSetPublisher(std::span<const std::filesystem::path> roots) :
@@ -81,23 +46,69 @@ namespace Files
 
 	FileSetPublisher::~FileSetPublisher() = default;
 
-	bool FileSetPublisher::ValidatePaths(std::span<const FilePublication> files, std::span<const std::filesystem::path> protectedInputs, std::string& outErrorMessage) const
+	void FileSetPublisher::Admit(std::span<const FilePublication> files, std::span<const std::filesystem::path> protectedInputs)
+	{
+		auto& publisher = *m_implementation;
+		if (publisher.CurrentPhase != Implementation::Phase::Acquired)
+		{
+			throw Diagnostics::Error("Publication already has an admitted file set.");
+		}
+		publisher.Replacements = AdmitFileSetPaths(files, publisher.Roots, protectedInputs);
+		publisher.CurrentPhase = Implementation::Phase::Admitted;
+	}
+
+	static void RecoverPublication(std::span<const FileSetReplacement> replacements, std::span<const std::filesystem::path> roots, const std::exception& failure)
 	{
 		try
 		{
-			ValidateFileSetPaths(files, m_implementation->Roots, protectedInputs);
-			outErrorMessage.clear();
-			return true;
+			RollbackFileSet(replacements);
+			ClearPublicationMarkers(roots);
 		}
-		catch (const Diagnostics::Error& error)
+		catch (const std::exception& rollback)
 		{
-			outErrorMessage = error.what();
-			return false;
+			throw Diagnostics::Error(std::format("{} Rollback failed: {} Clean generated output and cook again.", failure.what(), rollback.what()));
 		}
 	}
 
-	bool FileSetPublisher::Publish(std::span<const FilePublication> files, std::string& outErrorMessage)
+	void FileSetPublisher::Publish(FileSetCommit* commit)
 	{
-		return m_implementation->Publish(files, outErrorMessage);
+		auto& publisher = *m_implementation;
+		if (publisher.CurrentPhase != Implementation::Phase::Admitted)
+		{
+			throw Diagnostics::Error("Publication needs an unconsumed file set.");
+		}
+		publisher.CurrentPhase = Implementation::Phase::Finished;
+		auto& replacements = publisher.Replacements;
+		const auto markedRoots = replacements.empty() ? std::span<const std::filesystem::path>{} : std::span<const std::filesystem::path>{publisher.Roots};
+		RequirePublicationInputs(replacements);
+		if (commit && !commit->Begin())
+		{
+			throw Diagnostics::Error("Cook canceled before publication.");
+		}
+
+		try
+		{
+			MarkPublicationsIncomplete(markedRoots);
+			ReplaceFileSet(replacements, commit);
+			if (commit && !commit->Accept())
+			{
+				throw Diagnostics::Error("Cook canceled during publication.");
+			}
+		}
+		catch (const std::exception& error)
+		{
+			RecoverPublication(replacements, markedRoots, error);
+			throw;
+		}
+
+		try
+		{
+			DiscardFileSetBackups(replacements);
+			ClearPublicationMarkers(markedRoots);
+		}
+		catch (const std::exception& error)
+		{
+			throw Diagnostics::Error(std::format("{} Clean generated output and cook again.", error.what()));
+		}
 	}
 }

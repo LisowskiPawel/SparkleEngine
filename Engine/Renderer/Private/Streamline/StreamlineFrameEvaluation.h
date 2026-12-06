@@ -6,8 +6,7 @@
 
 struct ImageProviderFrameInput;
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include <sl.h>
+#include <sl.h>
 
 // Owns the common Streamline evaluation sequence shared by image providers:
 // frame-token acquisition, view constants, and feature dispatch.
@@ -28,4 +27,3 @@ private:
 	sl::ViewportHandle m_viewport = {};
 	sl::CommandBuffer* m_commandBuffer = nullptr;
 };
-#endif

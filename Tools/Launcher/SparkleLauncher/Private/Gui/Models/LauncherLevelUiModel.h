@@ -18,7 +18,6 @@ namespace SparkleLauncher
 		Sync,
 		Details,
 		Source,
-		CopyDetails,
 	};
 
 	struct LauncherLevelUiEntry final
@@ -31,16 +30,13 @@ namespace SparkleLauncher
 		QString Status;
 		QString State;
 		QString SourcePageUrl;
-		QString UnsupportedReason;
+		QString UnavailableReason;
 		QString ActionText;
-		QString ArtworkIdentity;
 		QPixmap Artwork;
 		LauncherLevelAction Action = LauncherLevelAction::None;
 		bool bSelected = false;
 		bool bSourceReady = false;
-		bool bGameSupported = true;
 		bool bReady = false;
-		bool bCanSelect = true;
 		bool bCanPrepare = false;
 		bool bCanSync = false;
 	};

@@ -3,37 +3,34 @@
 #include "Cooking/TextureCookBatchExecutor.h"
 
 #include "Cooking/TextureAssetCooker.h"
+#include "CookTaskRange.h"
 #include "SourceLoading/TextureSource.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Diagnostics/Logger.h"
-#include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Strings/StringUtils.h"
+#include "ToolConsole.h"
+#include "ToolWorkProgressWriter.h"
 
-#include <TaskScheduler_c.h>
-#include <memory>
-#include <new>
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <limits>
-#include <optional>
-#include <thread>
-#include <utility>
+#include <format>
+#include <string>
 #include <vector>
-
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_textureCookBatchExecutorLogger, "TextureCooker.BatchExecutor");
 
 TextureCookBatchExecutor::TextureCookBatchExecutor(
     const std::vector<TextureCookRequest>& requests,
+    std::span<const std::filesystem::path> sources,
     std::span<const Files::FilePublication> publication,
     std::size_t memoryBudgetBytes,
-    std::function<void(std::size_t, std::size_t)> progress) :
+    ToolWorkProgressWriter& progress) :
     m_requests(requests),
+    m_sources(sources),
     m_publication(publication),
+    m_workers(Cooking::CookWorkerCount()),
     m_memoryLimiter(memoryBudgetBytes),
-    m_sourceMemoryLimiter(2 * MaximumTextureSourceBytes * ResolveBackgroundWorkerCount()),
-    m_progress(std::move(progress))
+    m_sourceMemoryLimiter(2 * MaximumTextureSourceBytes * m_workers),
+    m_progress(progress)
 {
 }
 
@@ -45,62 +42,41 @@ TextureCookBatchExecutor::~TextureCookBatchExecutor()
 	}
 }
 
-const std::vector<std::exception_ptr>& TextureCookBatchExecutor::Execute()
+bool TextureCookBatchExecutor::Execute()
 {
-	if (m_requests.size() > (std::numeric_limits<std::uint32_t>::max)())
-	{
-		throw Diagnostics::Error("Texture cook request count exceeds task capacity.");
-	}
-	if (m_publication.size() != m_requests.size())
-	{
-		throw Diagnostics::Error("Texture publication does not match its cook requests.");
-	}
 	m_results.assign(m_requests.size(), {});
 	m_completedRequests.store(0);
-	if (m_requests.empty())
-	{
-		return m_results;
-	}
-
-	const auto workers = ResolveBackgroundWorkerCount();
-	if (workers == 1)
-	{
-		CookRange(0, static_cast<std::uint32_t>(m_requests.size()), 0, this);
-		return m_results;
-	}
-
-	CookParallel(workers);
-	return m_results;
+	Cooking::RunCookRange(m_requests.size(), m_workers, CookRange, this);
+	return !ReportFirstFailure();
 }
 
-void TextureCookBatchExecutor::CookParallel(std::uint32_t workers)
+bool TextureCookBatchExecutor::ReportFirstFailure() const
 {
-	auto scheduler = std::unique_ptr<enkiTaskScheduler, decltype(&enkiDeleteTaskScheduler)>(enkiNewTaskScheduler(), enkiDeleteTaskScheduler);
-	if (!scheduler)
+	for (std::size_t index = 0; index < m_results.size(); ++index)
 	{
-		throw std::bad_alloc();
-	}
-	auto config = enkiGetTaskSchedulerConfig(scheduler.get());
-	config.numTaskThreadsToCreate = workers - 1;
-	config.numExternalTaskThreads = 0;
-	char error[256]{};
-	if (!enkiTryInitTaskSchedulerWithConfig(scheduler.get(), config, error, sizeof(error)))
-	{
-		throw Diagnostics::Error(error);
-	}
+		const auto& failure = m_results[index];
+		if (!failure)
+		{
+			continue;
+		}
 
-	auto deleteRange = [&scheduler](enkiTaskSet* task)
-	{
-		enkiDeleteTaskSet(scheduler.get(), task);
-	};
-	std::unique_ptr<enkiTaskSet, decltype(deleteRange)> range(enkiCreateTaskSet(scheduler.get(), CookRange), deleteRange);
-	if (!range)
-	{
-		throw std::bad_alloc();
+		std::string reason;
+		try
+		{
+			std::rethrow_exception(failure);
+		}
+		catch (const std::exception& error)
+		{
+			reason = error.what();
+		}
+		catch (...)
+		{
+			reason = "Unknown texture cook failure.";
+		}
+		ToolConsole::Error(std::format("{}: {}", Strings::ToNarrow(m_requests[index].sourcePath.wstring()), reason));
+		return true;
 	}
-	enkiSetParamsTaskSet(range.get(), {this, static_cast<std::uint32_t>(m_requests.size()), 1, 0});
-	enkiAddTaskSet(scheduler.get(), range.get());
-	enkiWaitForTaskSet(scheduler.get(), range.get());
+	return false;
 }
 
 void TextureCookBatchExecutor::CookRange(std::uint32_t begin, std::uint32_t end, std::uint32_t, void* argument) noexcept
@@ -121,20 +97,12 @@ void TextureCookBatchExecutor::CookRange(std::uint32_t begin, std::uint32_t end,
 
 void TextureCookBatchExecutor::CookRequest(std::uint32_t index)
 {
-	TextureCookRequest stagedRequest = m_requests[index];
-	stagedRequest.outputPath = m_publication[index].StagedPath;
-	Files::CleanupTemporaryFile(stagedRequest.outputPath);
+	const auto& request = m_requests[index];
+	const auto& stagedPath = m_publication[index].StagedPath;
+	Files::CleanupTemporaryFile(stagedPath);
 
-	CookTextureAsset(stagedRequest, m_memoryLimiter, m_sourceMemoryLimiter);
-	if (m_progress)
-	{
-		const std::size_t completed = ++m_completedRequests;
-		m_progress(index, completed);
-	}
-}
-
-std::uint32_t TextureCookBatchExecutor::ResolveBackgroundWorkerCount()
-{
-	const std::uint32_t hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
-	return std::clamp(hardwareThreads > 1 ? hardwareThreads - 1 : 1u, 1u, 4u);
+	CookTextureAsset(request, m_sources[index], stagedPath, m_memoryLimiter, m_sourceMemoryLimiter);
+	const std::size_t completed = ++m_completedRequests;
+	const auto sourceName = Strings::ToNarrow(request.sourcePath.filename().wstring());
+	m_progress.Report("Cooked texture", sourceName, completed, m_requests.size() + 1);
 }

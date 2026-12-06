@@ -20,7 +20,7 @@ struct RayTracingEvaluatedVertex
 struct RayTracingEvaluatedTriangle
 {
 	RayTracingHitInstance Instance;
-	RayTracingHitMaterial Material;
+	MaterialShaderData Material;
 	float3 BarycentricWeights;
 	RayTracingEvaluatedVertex V0;
 	RayTracingEvaluatedVertex V1;

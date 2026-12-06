@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Assets/Cooked/LoadedSceneManifest.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 
 #include <memory>
 #include <span>
@@ -14,5 +14,5 @@ namespace Assets
 	class CookedAssetAllocationBudget;
 
 	void DecodeMeshResources(std::span<const CookedSceneMeshAssetRef> references, CookedAssetFileSet& files, std::span<std::shared_ptr<const Mesh>> resources);
-	void AssembleSceneMeshes(const LoadedSceneManifest& manifest, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget);
+	void AssembleSceneMeshes(const CookedSceneManifest& manifest, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget);
 }

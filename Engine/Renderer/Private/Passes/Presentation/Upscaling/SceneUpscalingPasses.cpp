@@ -3,45 +3,45 @@
 
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Frame/Graph/RenderFrameGraphFormats.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "Frame/Graph/RenderFrameGraphSettings.h"
+#include "FrameGraph/FrameGraphTextureDesc.h"
 #include "Passes/Presentation/PresentationPolicy.h"
 #include "Passes/Presentation/Upscaling/LinearUpscale.h"
-#include "Passes/Presentation/Upscaling/PointUpscale.h"
 #include "Upscaling/NvidiaDlss/NvidiaDlssUpscale.h"
+#include "Upscaling/UpscalerPass.h"
 #include "Upscaling/UpscalerSettings.h"
 
-void AddSceneUpscalingPasses(
+FrameGraphTextureHandle AddSceneUpscalingPass(
     FrameGraphBuilder& builder,
     const RenderFrameGraphSettings& settings,
     SceneUpscalingMethod method,
+    FrameGraphTextureHandle inputColor,
     RendererImageProviderStack& imageProviders,
-    RenderFrameGraphResources& resources)
+    const RenderFrameGraphResources& resources)
 {
-	const EUpscalerProviderKind provider = CVarUpscalerProvider.Get();
+	const RenderViewportExtent outputExtent = settings.OutputExtent;
+	const FrameGraphTextureDesc resolvedColorDesc = FrameGraphTextureDesc::CreateColor("ResolvedSceneColor", outputExtent.Width, outputExtent.Height, RenderFrameGraphFormats::SceneColor);
+	const FrameGraphTextureHandle resolvedColor = builder.CreateTexture(resolvedColorDesc);
 
-	resources.Presentation.ResolvedSceneColor = CreateResolvedSceneColorTarget(builder, settings.OutputExtent);
-
-	switch (method)
-	{
-		case SceneUpscalingMethod::Linear:
-			AddLinearUpscalePass(builder, resources.Presentation.SceneColorInput, resources.Presentation.ResolvedSceneColor, settings.OutputExtent);
-			return;
-		case SceneUpscalingMethod::Point:
-			AddPointUpscalePass(builder, resources.Presentation.SceneColorInput, resources.Presentation.ResolvedSceneColor, settings.OutputExtent);
-			return;
-		case SceneUpscalingMethod::ConfiguredProvider:
-			break;
-	}
-
+	const EUpscalerProviderKind provider = method == SceneUpscalingMethod::Linear ? EUpscalerProviderKind::Linear : CVarUpscalerProvider.Get();
 	switch (provider)
 	{
 		case EUpscalerProviderKind::Linear:
-			AddLinearUpscalePass(builder, resources.Presentation.SceneColorInput, resources.Presentation.ResolvedSceneColor, settings.OutputExtent);
-			return;
+			AddLinearUpscalePass(builder, inputColor, resolvedColor, outputExtent);
+			return resolvedColor;
 		case EUpscalerProviderKind::NvidiaDlss:
-			AddNvidiaDlssUpscalePass(builder, settings.RenderExtent, settings.OutputExtent, imageProviders, resources);
-			return;
+		{
+			const UpscalerPassResources inputs{
+			    .InputColor = inputColor,
+			    .OutputColor = resolvedColor,
+			    .Depth = resources.Transient.GBuffer.DeviceZ,
+			    .MotionVectors = resources.Transient.GBuffer.MotionVector,
+			    .Exposure = resources.Transient.Exposure};
+			AddNvidiaDlssUpscalePass(builder, settings.RenderExtent, outputExtent, imageProviders, inputs);
+			return resolvedColor;
+		}
 		default:
 			throw Diagnostics::Error("Scene upscaling graph construction received an invalid provider.");
 	}

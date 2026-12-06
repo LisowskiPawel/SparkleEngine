@@ -7,7 +7,6 @@
 #include <memory>
 #include <string_view>
 
-class Window;
 struct SDL_Window;
 struct SdlWindowEvent;
 
@@ -49,8 +48,6 @@ public:
 	bool IsMinimized() const noexcept;
 	bool IsMaximized() const noexcept;
 	void Minimize() noexcept;
-	void Maximize() noexcept;
-	void Restore() noexcept;
 	void ToggleMaximizeRestore() noexcept;
 	void RequestClose() noexcept;
 
@@ -61,7 +58,6 @@ private:
 	friend SPARKLE_PLATFORM_API void* GetWin32WindowHandle(const Window&) noexcept;
 	friend SPARKLE_PLATFORM_API SDL_Window* GetSdlWindow(const Window&) noexcept;
 	friend SPARKLE_PLATFORM_API Event<void(const SdlWindowEvent&), 16>& GetSdlWindowEvents(Window&) noexcept;
-	friend SPARKLE_PLATFORM_API bool IsSdlWindowEventCurrent(const Window&, const SdlWindowEvent&) noexcept;
 	friend SPARKLE_PLATFORM_API bool SetSdlWindowRelativeMode(Window&, bool) noexcept;
 
 	struct NativeState;
@@ -70,8 +66,9 @@ private:
 	void ApplyPendingShowCommand() noexcept;
 	void ToggleFullScreen() noexcept;
 
-	std::unique_ptr<NativeState> m_native;
 	std::atomic<uint32_t> m_clientWidth{0};
 	std::atomic<uint32_t> m_clientHeight{0};
 	bool m_bShouldClose = false;
+	// Tear down the native callbacks before the published Window state.
+	std::unique_ptr<NativeState> m_native;
 };

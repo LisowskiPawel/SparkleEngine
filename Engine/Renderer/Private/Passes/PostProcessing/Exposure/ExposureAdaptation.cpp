@@ -26,7 +26,7 @@ void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& fr
 	parameters->ExposureAdaptationSpeedUp = frame.View.displaySettings.ExposureAdaptationSpeedUp;
 	parameters->ExposureAdaptationSpeedDown = frame.View.displaySettings.ExposureAdaptationSpeedDown;
 
-	parameters->Frame = BuildFrameUniformData(frame.Identity.FrameId, frame.Time);
+	parameters->Frame = BuildFrameUniformData(frame.Identity.FrameId, frame.UnscaledDelta);
 
 	builder.Dispatch<ExposureCS>(parameters, ComputeDispatchDesc{1u, 1u, 1u}, EFrameGraphQueuePreference::AsyncCompute);
 }

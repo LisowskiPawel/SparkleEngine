@@ -13,7 +13,11 @@ try
     }
     $lockFile = $invocation[$fileOption + 2]
     $sharing = [IO.FileShare]::Read -bor [IO.FileShare]::Inheritable
-    $reader = [IO.File]::Open($lockFile, [IO.FileMode]::Open, [IO.FileAccess]::Read, $sharing)
+    try { $reader = [IO.File]::Open($lockFile, [IO.FileMode]::Open, [IO.FileAccess]::Read, $sharing) }
+    catch [IO.IOException]
+    {
+        throw "Cannot read source dependency cache through '$lockFile'. Retry after configure or Clean settles. $($_.Exception.Message)"
+    }
     $executable = $invocation[$fileOption + 3]
     $arguments = @($invocation | Select-Object -Skip ($fileOption + 4))
     # Preserve literal quotes in compiler definitions on Windows PowerShell 5.1.
@@ -30,11 +34,6 @@ try
     $process = [Diagnostics.Process]::Start($start)
     $process.WaitForExit()
     $commandExit = $process.ExitCode
-}
-catch
-{
-    [Console]::Error.WriteLine("Source dependency cache command failed; retry after configure/Clean settles. $_")
-    $commandExit = 1
 }
 finally
 {

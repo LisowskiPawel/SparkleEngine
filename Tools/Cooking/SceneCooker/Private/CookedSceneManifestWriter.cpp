@@ -2,7 +2,7 @@
 
 #include "CookedSceneManifestWriter.h"
 
-#include "CookedSceneBuild.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
 
@@ -20,7 +20,7 @@ namespace CookedSceneManifestWriter
 		return static_cast<std::uint32_t>(count);
 	}
 
-	void Write(const CookedSceneManifestBuildData& manifest, const std::filesystem::path& outputPath)
+	void Write(const Assets::CookedSceneManifest& manifest, const std::filesystem::path& outputPath)
 	{
 		const Assets::CookedSceneManifestHeader header{
 		    .meshAssetReferenceCount = GetRecordCount(manifest.meshAssetReferences.size()),
@@ -32,8 +32,7 @@ namespace CookedSceneManifestWriter
 		    .skeletonRefCount = GetRecordCount(manifest.skeletonRefs.size()),
 		    .animationRefCount = GetRecordCount(manifest.animationReferences.size()),
 		    .materialVariantCount = GetRecordCount(manifest.materialVariants.size()),
-		    .materialVariantMappingCount = GetRecordCount(manifest.materialVariantMappings.size()),
-		    .featureFlags = manifest.featureFlags};
+		    .materialVariantMappingCount = GetRecordCount(manifest.materialVariantMappings.size())};
 
 		Files::WriteBinaryFile(
 		    outputPath,

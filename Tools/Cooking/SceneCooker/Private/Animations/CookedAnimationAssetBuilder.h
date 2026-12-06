@@ -1,11 +1,11 @@
 #pragma once
 
 #include "CookedSceneBuild.h"
-#include "SourceImportOutput.h"
+#include "Types/ImportedScene.h"
 
 #include <string_view>
 
 namespace CookedAnimationAssetBuilder
 {
-	void Build(const SourceImportOutput& importOutput, std::string_view sceneAssetId, CookedSceneBuild& outBuild);
+	void Build(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild);
 }

@@ -96,17 +96,13 @@ bool SceneOutlinerPanel::DrawSectionRow(const char* id, const char* label, std::
 	ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, SparkleUiPalette::SectionHeaderBackground());
 	ImGui::TableSetColumnIndex(1);
 	ImGui::PushID(id);
-	const ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
+	const ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_NoTreePushOnOpen;
 	const std::string sectionLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::FolderOpen, label);
 	const bool bOpen = ImGui::TreeNodeEx("##section", flags, "%s (%zu)", sectionLabel.c_str(), count);
 	ImGui::PopID();
 	ImGui::TableSetColumnIndex(2);
 	const std::string typeLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Folder, "Folder");
 	EditorWidgets::DrawMutedText(typeLabel.c_str(), 0.58f);
-	if (bOpen)
-	{
-		ImGui::TreePop();
-	}
 	return bOpen;
 }
 
@@ -142,7 +138,9 @@ void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry
 		ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, selectionColor);
 		ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, selectionColor);
 	}
-	ImGui::PushID(label);
+	ImGui::PushID(static_cast<int>(selection.type));
+	ImGui::PushID(static_cast<int>(selection.entity.GetSlot()));
+	ImGui::PushID(static_cast<int>(selection.entity.GetGeneration()));
 	ImGui::TableSetColumnIndex(0);
 	if (EditorWidgets::DrawCenteredVisibilityIconButton("visibility", bIsVisible))
 	{
@@ -176,8 +174,12 @@ void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry
 	ImVec4 mutedTypeColor = SparkleUiPalette::TextMuted();
 	mutedTypeColor.w *= 0.62f;
 	ImGui::PushStyleColor(ImGuiCol_Text, mutedTypeColor);
+	ImGui::PushID("Type");
 	DrawSelectionCell(typeLabel, selection, bIsSelected, 0);
+	ImGui::PopID();
 	ImGui::PopStyleColor();
+	ImGui::PopID();
+	ImGui::PopID();
 	ImGui::PopID();
 }
 

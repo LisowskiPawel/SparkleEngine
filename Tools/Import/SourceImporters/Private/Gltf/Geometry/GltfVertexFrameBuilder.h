@@ -1,11 +1,12 @@
 #pragma once
 
 #include <DirectXMath.h>
+#include <cstddef>
 
 class GltfVertexFrameBuilder final
 {
 public:
-	static DirectX::XMFLOAT3 BuildNormal(const DirectX::XMFLOAT3& normal);
+	static DirectX::XMFLOAT3 BuildNormal(const DirectX::XMFLOAT3& normal, std::size_t vertexIndex);
 	static DirectX::XMFLOAT4 BuildAuthoredTangent(const DirectX::XMFLOAT4& tangent, const DirectX::XMFLOAT3& normalizedNormal);
 
 private:

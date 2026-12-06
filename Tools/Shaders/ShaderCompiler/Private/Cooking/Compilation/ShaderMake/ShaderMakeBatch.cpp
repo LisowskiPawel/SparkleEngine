@@ -89,7 +89,7 @@ struct ShaderMakeGroup final
 {
 	std::string_view Backend;
 	ShaderTarget Target = kDefaultShaderTarget;
-	bool bCaptureDebugArtifacts = false;
+	bool bEnableDebugInfo = false;
 	std::vector<ShaderMakeProducer> Producers;
 };
 
@@ -101,7 +101,7 @@ static ShaderMakeProducer MakeProducer(const ShaderCompileJob& job, std::size_t 
 	const bool bDxil = IsDxilTarget(job.Request.Target);
 	const bool bSlang = job.BackendName == "slang";
 	const bool bSlangDxil = bSlang && bDxil;
-	const bool bContainer = bSlangDxil && job.Request.bCaptureDebugArtifacts;
+	const bool bContainer = bSlangDxil && job.Request.bEnableDebugInfo;
 	const std::string extension = bContainer ? "" : bDxil ? ".dxil" : ".spirv";
 	const std::filesystem::path code = output / (name + suffix + extension);
 	return {
@@ -121,11 +121,11 @@ static std::vector<ShaderMakeGroup> GroupProducers(std::span<const ShaderCompile
 	for (std::size_t index = 0; index < indices.size(); ++index)
 	{
 		const ShaderCompileJob& job = jobs[indices[index]];
-		const auto key = std::tie(job.BackendName, job.Request.Target, job.Request.bCaptureDebugArtifacts);
-		const auto group = std::ranges::find_if(groups, [&key](const ShaderMakeGroup& candidate) { return std::tie(candidate.Backend, candidate.Target, candidate.bCaptureDebugArtifacts) == key; });
+		const auto key = std::tie(job.BackendName, job.Request.Target, job.Request.bEnableDebugInfo);
+		const auto group = std::ranges::find_if(groups, [&key](const ShaderMakeGroup& candidate) { return std::tie(candidate.Backend, candidate.Target, candidate.bEnableDebugInfo) == key; });
 		if (group == groups.end())
 		{
-			groups.push_back({.Backend = job.BackendName, .Target = job.Request.Target, .bCaptureDebugArtifacts = job.Request.bCaptureDebugArtifacts});
+			groups.push_back({.Backend = job.BackendName, .Target = job.Request.Target, .bEnableDebugInfo = job.Request.bEnableDebugInfo});
 			groups.back().Producers.push_back(MakeProducer(job, index));
 		}
 		else
@@ -220,14 +220,17 @@ static std::shared_ptr<const ShaderCompileInvocation> RunShaderMake(
 	staging.bCanRemove = !result.bLaunched || result.FailureReason.empty();
 	if (!result.Succeeded())
 	{
-		throw Diagnostics::Error(
-		    std::format(
-		        "ShaderMake {} batch failed (exit {}): {}\n{}\nInvocation: {}",
-		        group.Backend,
-		        result.ExitCode,
-		        result.FailureReason,
-		        result.CapturedOutput,
-		        Strings::ToNarrow(staging.Directory.native())));
+		const char* action = operation == ShaderMakeOperation::Compile ? "compile" : "preprocess";
+		std::string failure = std::format("ShaderMake {} {} batch failed (exit {}).", group.Backend, action, result.ExitCode);
+		if (!result.FailureReason.empty())
+		{
+			failure += " " + result.FailureReason;
+		}
+		if (!staging.bCanRemove)
+		{
+			failure += "\nRetained invocation: " + Strings::ToNarrow(staging.Directory.native());
+		}
+		throw Diagnostics::Error(failure + "\n" + result.CapturedOutput);
 	}
 	invocation->WorkingDirectory = process.WorkingDirectory;
 	invocation->CompilerOutput = std::move(result.CapturedOutput);
@@ -235,18 +238,12 @@ static std::shared_ptr<const ShaderCompileInvocation> RunShaderMake(
 	return invocation;
 }
 
-std::vector<ShaderCompileResult> CompileShaderMakeProducers(
-    const ShaderCookSettings& settings,
-    std::span<const ShaderCompileJob> jobs,
-    std::span<const std::size_t> producerIndices,
-    std::size_t totalWork,
-    const ToolWorkProgressCallback& progress)
+std::vector<ShaderCompileResult> CompileShaderMakeProducers(const ShaderCookSettings& settings, std::span<const ShaderCompileJob> jobs, std::span<const std::size_t> producerIndices)
 {
 	const std::uint32_t hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
 	const std::uint32_t workers = std::clamp(settings.maximumParallelCompiles, 1u, std::min(hardwareThreads, 8u));
 	const std::vector<ShaderMakeGroup> groups = GroupProducers(jobs, producerIndices);
 	std::vector<ShaderCompileResult> results(producerIndices.size());
-	std::size_t completed = 0;
 	for (std::size_t index = 0; index < groups.size(); ++index)
 	{
 		const ShaderMakeGroup& group = groups[index];
@@ -254,7 +251,7 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 		WriteCapturedSources(staging.Directory, group);
 		const auto invocation = RunShaderMake(staging, group, index, workers, ShaderMakeOperation::Compile);
 		std::shared_ptr<const ShaderCompileInvocation> preprocessing;
-		if (group.Backend == "dxc" && group.bCaptureDebugArtifacts)
+		if (group.Backend == "dxc" && group.bEnableDebugInfo)
 		{
 			preprocessing = RunShaderMake(staging, group, index, workers, ShaderMakeOperation::Preprocess);
 		}
@@ -262,17 +259,11 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 		{
 			try
 			{
-				ShaderCompileResult result = ReadShaderMakeOutput(staging.Directory, producer, invocation);
-				result.DebugArtifacts.PreprocessingInvocation = preprocessing;
-				results[producer.ResultIndex] = std::move(result);
+				results[producer.ResultIndex] = ReadShaderMakeOutput(staging.Directory, producer, invocation, preprocessing);
 			}
 			catch (const std::exception& error)
 			{
 				throw Diagnostics::Error(std::format("Failed to ingest {} - {}", FormatShaderCompileJob(producer.Job), error.what()));
-			}
-			if (progress)
-			{
-				progress({.Action = "Read compiled producer", .Item = producer.Job.Request.ShaderTypeName, .Completed = ++completed, .Total = totalWork});
 			}
 		}
 	}

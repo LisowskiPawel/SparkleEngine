@@ -22,14 +22,3 @@ struct ShaderContract final
 };
 
 using ShaderContractCatalog = std::vector<ShaderContract>;
-
-struct ShaderContractVerificationFailure final
-{
-	std::string shaderName;
-	std::string sourcePath;
-	std::string entryPoint;
-	ShaderStage stage = ShaderStage::Count;
-	std::string parameterName;
-	std::string expectedLayout;
-	std::string reason;
-};

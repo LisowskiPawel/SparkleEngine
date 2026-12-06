@@ -49,17 +49,3 @@ ERhiBackendApi ResolveBuildDefaultRhiBackendApi() noexcept
 	return ERhiBackendApi::D3D12;
 #endif
 }
-
-bool IsRhiBackendApiCompiled(ERhiBackendApi api) noexcept
-{
-	switch (api)
-	{
-		case ERhiBackendApi::D3D12:
-			return SPARKLE_RHI_WITH_D3D12 != 0;
-		case ERhiBackendApi::Vulkan:
-			return SPARKLE_RHI_WITH_VULKAN != 0;
-		case ERhiBackendApi::Unknown:
-		default:
-			return false;
-	}
-}

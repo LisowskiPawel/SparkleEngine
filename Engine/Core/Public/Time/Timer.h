@@ -29,9 +29,7 @@ struct TimeInfo
 	Duration unscaledTime = Duration::zero();
 	Duration scaledTime = Duration::zero();
 	Duration unscaledDelta = Duration::zero();
-	double timeScale = 1.0;
 	Duration scaledDelta = Duration::zero();
-	bool bPaused = false;
 };
 
 class SPARKLE_CORE_API Timer final
@@ -52,24 +50,10 @@ public:
 	uint64_t GetFrameCount() const noexcept { return m_timeInfo.frameIndex; }
 
 	double GetDelta(TimeDomain domain, TimeUnit unit = TimeUnit::Milliseconds) const noexcept;
-	double GetTotalTime(TimeDomain domain, TimeUnit unit = TimeUnit::Milliseconds) const noexcept;
-
-	void SetTimeScale(double scale) noexcept { m_timeScale = scale; }
-
-	double GetTimeScale() const noexcept { return m_timeScale; }
-
-	void Pause() noexcept { m_bPaused = true; }
-
-	void Resume() noexcept { m_bPaused = false; }
-
-	bool IsPaused() const noexcept { return m_bPaused; }
 
 private:
 	static double ToUnit(Duration d, TimeUnit u) noexcept;
 
 	TimePoint m_last{};
-	// Controls apply on the next tick; the completed frame retains its own observation.
-	double m_timeScale{1.0};
-	bool m_bPaused{false};
 	TimeInfo m_timeInfo{};
 };

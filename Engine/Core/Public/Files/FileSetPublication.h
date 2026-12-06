@@ -5,10 +5,11 @@
 #include <filesystem>
 #include <memory>
 #include <span>
-#include <string>
 
 namespace Files
 {
+	class FileSetCommit;
+
 	struct FilePublication final
 	{
 		std::filesystem::path StagedPath;
@@ -41,9 +42,9 @@ namespace Files
 		FileSetPublisher(const FileSetPublisher&) = delete;
 		FileSetPublisher& operator=(const FileSetPublisher&) = delete;
 
-		// Check before staging so overlapping outputs cannot overwrite inputs or coordination files.
-		bool ValidatePaths(std::span<const FilePublication> files, std::span<const std::filesystem::path> protectedInputs, std::string& outErrorMessage) const;
-		bool Publish(std::span<const FilePublication> files, std::string& outErrorMessage);
+		// Admit one file set. Call before staging when the paths can overlap source inputs.
+		void Admit(std::span<const FilePublication> files, std::span<const std::filesystem::path> protectedInputs = {});
+		void Publish(FileSetCommit* commit = nullptr);
 
 	private:
 		struct Implementation;

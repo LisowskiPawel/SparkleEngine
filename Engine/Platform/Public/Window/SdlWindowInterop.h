@@ -2,7 +2,6 @@
 
 #include "Platform/Public/PlatformAPI.h"
 #include "Events/Event.h"
-#include <cstdint>
 
 class Window;
 struct SDL_Window;
@@ -13,11 +12,25 @@ union SDL_Event;
 struct SdlWindowEvent final
 {
 	const SDL_Event& Value;
-	std::uint64_t CancellationEpoch;
-	std::uint64_t PointerCancellationEpoch;
+
+	bool IsCanceled() const noexcept { return m_bCanceled; }
+
+	SdlWindowEvent(const SdlWindowEvent&) = delete;
+	SdlWindowEvent& operator=(const SdlWindowEvent&) = delete;
+
+private:
+	friend class Window;
+
+	SdlWindowEvent(const SDL_Event& value, SdlWindowEvent* previous) noexcept :
+	    Value(value),
+	    m_previous(previous)
+	{
+	}
+
+	SdlWindowEvent* m_previous;
+	bool m_bCanceled = false;
 };
 
 SPARKLE_PLATFORM_API SDL_Window* GetSdlWindow(const Window& window) noexcept;
 SPARKLE_PLATFORM_API Event<void(const SdlWindowEvent&), 16>& GetSdlWindowEvents(Window& window) noexcept;
-SPARKLE_PLATFORM_API bool IsSdlWindowEventCurrent(const Window& window, const SdlWindowEvent& event) noexcept;
 SPARKLE_PLATFORM_API bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept;

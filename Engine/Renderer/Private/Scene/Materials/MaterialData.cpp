@@ -52,19 +52,31 @@ MaterialData MaterialData::FromDesc(const MaterialDesc& desc)
 	return mat;
 }
 
-PerObjectPSConstantBufferData MaterialData::ToPerObjectPSData() const
+MaterialShaderData MaterialData::ToShaderData() const noexcept
 {
-	PerObjectPSConstantBufferData data{};
-	data.BaseColor = baseColor;
-	data.EmissiveColor = emissiveColor;
-	data.Metallic = metallic;
-	data.Roughness = roughness;
-	data.F0 = f0;
-	data.AlphaCutoff = alphaCutoff;
-	data.AlphaMode = alphaMode;
-	data.TextureFlags = textureFlags;
-	data.SubsurfaceColor = subsurfaceColor;
-	data.SubsurfaceStrength = subsurfaceStrength;
-	data.NormalScale = materialTextureMappings[MaterialTextureSlots::Normal].Strength;
-	return data;
+	const bool bEmissiveRedOrGreen = emissiveColor.x > 0.0f || emissiveColor.y > 0.0f;
+	const bool bEmissive = bEmissiveRedOrGreen || emissiveColor.z > 0.0f;
+	return MaterialShaderData{
+	    .BaseColor = baseColor,
+	    .EmissiveColor = emissiveColor,
+	    .Metallic = metallic,
+	    .Roughness = roughness,
+	    .F0 = f0,
+	    .AlphaCutoff = alphaCutoff,
+	    .AlphaMode = alphaMode,
+	    .TextureFlags = textureFlags,
+	    .SubsurfaceColor = subsurfaceColor,
+	    .SubsurfaceStrength = subsurfaceStrength,
+	    .Flags = bEmissive ? MaterialShaderFlags::Emissive : 0u,
+	    .TextureIndices0 =
+	        {materialTextureIndices[MaterialTextureSlots::BaseColor],
+	            materialTextureIndices[MaterialTextureSlots::Normal],
+	            materialTextureIndices[MaterialTextureSlots::Roughness],
+	            materialTextureIndices[MaterialTextureSlots::Metallic]},
+	    .TextureIndices1 =
+	        {materialTextureIndices[MaterialTextureSlots::Occlusion],
+	            materialTextureIndices[MaterialTextureSlots::Emissive],
+	            materialTextureIndices[MaterialTextureSlots::SubsurfaceColor],
+	            materialTextureIndices[MaterialTextureSlots::SubsurfaceStrength]},
+	    .TextureMappings = materialTextureMappings};
 }

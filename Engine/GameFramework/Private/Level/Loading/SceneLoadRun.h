@@ -1,82 +1,74 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
+#include "Assets/Loaders/CookedAssetFileSet.h"
+#include "Core/Public/Files/FileSetPublication.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
+#include "Level/LevelDesc.h"
+#include "Level/Loading/SceneLoadPackage.h"
+
+#include <array>
+#include <atomic>
 #include <exception>
 #include <memory>
+#include <span>
 #include <stop_token>
-#include <string>
-#include <vector>
 
 struct enkiTaskScheduler;
-struct enkiTaskSchedulerConfig;
 struct enkiPinnedTask;
-struct enkiCompletionAction;
-struct enkiTaskSet;
-struct enkiDependency;
 
 namespace Assets
 {
-	struct SceneLoadCompletion;
-	struct SceneLoadWorkState;
-
-	// One admitted scene's native read/decode chains and physical lifetime.
+	// Owns one prepared scene from manifest admission to physical native settlement.
 	class SceneLoadRun final
 	{
 	public:
-		SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, std::unique_ptr<SceneLoadWorkState> work);
+		SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, LevelDesc level);
 		~SceneLoadRun() noexcept;
-		void Prepare();
-		void Submit();
+		void Start();
 		void Cancel() noexcept;
 		bool IsSettled() const noexcept;
-		void Join() noexcept;
-		SceneLoadCompletion TakeCompletion();
+		std::unique_ptr<SceneLoadPackage> TakePackage();
 
 	private:
-		struct ResourceWork final
+		struct ResourceRange final
 		{
-			SceneLoadRun* Owner = nullptr;
-			std::size_t Index = 0;
-			enkiPinnedTask* Read = nullptr;
-			enkiPinnedTask* Decode = nullptr;
-			enkiCompletionAction* ReadComplete = nullptr;
-			enkiDependency* FinalizationDependency = nullptr;
+			SceneLoadRun& Owner;
+			CookedAssetFileSet Files;
+			std::span<const CookedSceneMeshAssetRef> MeshInputs{};
+			std::span<std::shared_ptr<const Mesh>> MeshOutputs{};
 			std::exception_ptr Failure;
+			enkiPinnedTask* ReadTask = nullptr;
+			enkiPinnedTask* DecodeTask = nullptr;
 		};
 
-		void PrepareManifestRead(std::uint32_t worker);
-		void PrepareFinalizer(std::uint32_t worker);
-		void PrepareResourceWork(const enkiTaskSchedulerConfig& ioConfig, const enkiTaskSchedulerConfig& cpuConfig);
-		void PrepareFinalizationGate();
-		void ReleaseFinalizationGate() noexcept;
-		void ReleaseResourceWork() noexcept;
+		void PrepareRangeTasks();
+		void SubmitRead(ResourceRange& range) noexcept;
+		void SubmitDecode(ResourceRange& range) noexcept;
+		void SubmitRemainingRead() noexcept;
+		void FinishDecode(ResourceRange& range) noexcept;
+		void Read(ResourceRange& range) noexcept;
+		void Decode(ResourceRange& range) noexcept;
+		void AdmitSceneManifest(CookedAssetFileSet& files);
+		void PrepareInstallation();
+		void SelectActiveCamera();
+		void Join() noexcept;
 		bool IsCancelled() const noexcept;
-		void ReadResources(ResourceWork& item) noexcept;
-		void DecodeResources(ResourceWork& item) noexcept;
-		void Finalize() noexcept;
-		std::string DescribeFailure() const;
-		static void Read(void* argument) noexcept;
-		static void Decode(void* argument) noexcept;
-		static void Handoff(void* argument, std::uint32_t) noexcept;
-		void ReadManifest() noexcept;
-		static void ReadSceneManifest(void* argument) noexcept;
-		static void BeginResources(void* argument, std::uint32_t) noexcept;
-		static void Finish(void* argument) noexcept;
-		static void AdmitFinalizer(std::uint32_t, std::uint32_t, std::uint32_t, void* argument) noexcept;
+		std::exception_ptr FirstFailure() const noexcept;
 
 		enkiTaskScheduler* m_io;
 		enkiTaskScheduler* m_cpu;
 		std::stop_token m_parentStop;
-		std::stop_source m_stop;
-		std::unique_ptr<SceneLoadWorkState> m_work;
-		std::vector<ResourceWork> m_items;
-		std::exception_ptr m_manifestFailure;
-		std::exception_ptr m_finalFailure;
-		enkiPinnedTask* m_readManifest = nullptr;
-		enkiCompletionAction* m_manifestComplete = nullptr;
-		enkiPinnedTask* m_finalizer = nullptr;
-		enkiTaskSet* m_finalizeGate = nullptr;
-		bool m_bSubmitted = false;
+		std::filesystem::path m_sceneAsset;
+		std::optional<std::uint32_t> m_sceneCamera;
+		std::vector<LevelObjectOverride> m_objectOverrides;
+		bool m_bImportSceneLights;
+		Files::FileSetReadScope m_publication;
+		CookedAssetAllocationBudget m_allocationBudget;
+		std::unique_ptr<SceneLoadPackage> m_package;
+		CookedSceneManifest m_manifest;
+		std::array<ResourceRange, 2> m_ranges;
+		std::atomic<unsigned int> m_remainingDecodes = 1;
+		std::atomic<bool> m_bCancelled = false;
+		bool m_bStarted = false;
 	};
 }

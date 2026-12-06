@@ -16,7 +16,7 @@
 #include "Passes/Presentation/PresentationPolicy.h"
 #include "Scene/RenderScene.h"
 
-void FramePipeline::AddSceneRenderingPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderFrameGraphResources& resources)
+FrameGraphTextureHandle FramePipeline::AddSceneRenderingPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderFrameGraphResources& resources)
 {
 	const RenderFrameGraphSettings& settings = m_frameGraphSettings;
 	m_referencePathTracerSession->PublishFrameProducts(resources.ViewportProducts);
@@ -31,6 +31,7 @@ void FramePipeline::AddSceneRenderingPasses(FrameGraphBuilder& builder, const Re
 
 	AddExposurePasses(builder, frame, settings, resources);
 	AddSceneVisualizationPasses(builder, frame, settings.RenderExtent, resources);
-	AddRestirRayReconstructionPass(builder, frame, settings.RenderExtent, *m_imageProviders, resources);
-	AddSceneUpscalingPasses(builder, settings, ResolveSceneUpscalingMethod(frame.View.viewMode), *m_imageProviders, resources);
+	const FrameGraphTextureHandle sceneColor = AddRestirRayReconstructionPass(builder, frame, settings.RenderExtent, *m_imageProviders, resources);
+	const SceneUpscalingMethod upscaling = ResolveSceneUpscalingMethod(frame.View.viewMode);
+	return AddSceneUpscalingPass(builder, settings, upscaling, sceneColor, *m_imageProviders, resources);
 }

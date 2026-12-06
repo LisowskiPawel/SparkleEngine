@@ -98,11 +98,6 @@ void D3D12RenderCommandList::BeginDiagnosticScope(std::string_view label, RhiDia
 	}
 #endif
 #if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
-	if (!SupportsDiagnosticScopes() || label.empty())
-	{
-		return;
-	}
-
 	const std::string ownedLabel(label);
 	D3D12PixEvents::BeginEvent(m_commandList, D3D12PixEvents::ToColor(color), ownedLabel.c_str());
 #endif
@@ -117,10 +112,7 @@ void D3D12RenderCommandList::EndDiagnosticScope() noexcept
 	}
 #endif
 #if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
-	if (SupportsDiagnosticScopes())
-	{
-		D3D12PixEvents::EndEvent(m_commandList);
-	}
+	D3D12PixEvents::EndEvent(m_commandList);
 #endif
 }
 
@@ -133,7 +125,7 @@ void D3D12RenderCommandList::InsertDiagnosticMarker(std::string_view label, RhiD
 	}
 #endif
 #if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
-	if (!SupportsDiagnosticScopes() || label.empty())
+	if (label.empty())
 	{
 		return;
 	}

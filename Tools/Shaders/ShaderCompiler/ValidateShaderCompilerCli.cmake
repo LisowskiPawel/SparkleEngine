@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.25)
+
 if(NOT DEFINED SHADER_COMPILER_EXECUTABLE OR SHADER_COMPILER_EXECUTABLE STREQUAL "")
     message(FATAL_ERROR "SHADER_COMPILER_EXECUTABLE is required.")
 endif()
@@ -20,107 +22,131 @@ endif()
 
 get_filename_component(validation_cooked_root "${COOKED_SHADER_DIRECTORY}" DIRECTORY)
 
-function(run_shader_compiler)
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env "SPARKLE_SHADER_COOKED_ROOT=${validation_cooked_root}" "${SHADER_COMPILER_EXECUTABLE}" ${ARGV}
-        WORKING_DIRECTORY "${WORKING_DIRECTORY}"
-        RESULT_VARIABLE command_result)
-    if(NOT command_result EQUAL 0)
-        string(REPLACE ";" " " command_line "${ARGV}")
-        message(FATAL_ERROR "ShaderCompiler ${command_line} failed with exit code ${command_result}.")
-    endif()
-endfunction()
-
-function(run_shader_compiler_capture output_variable)
+function(run_shader_compiler expected_result)
     execute_process(
         COMMAND "${CMAKE_COMMAND}" -E env "SPARKLE_SHADER_COOKED_ROOT=${validation_cooked_root}" "${SHADER_COMPILER_EXECUTABLE}" ${ARGN}
         WORKING_DIRECTORY "${WORKING_DIRECTORY}"
         RESULT_VARIABLE command_result
         OUTPUT_VARIABLE command_output
-        ERROR_VARIABLE command_error)
-    if(NOT command_result EQUAL 0)
-        string(REPLACE ";" " " command_line "${ARGN}")
-        message(FATAL_ERROR
-            "ShaderCompiler ${command_line} failed with exit code ${command_result}.\n${command_output}${command_error}")
+        ERROR_VARIABLE command_output)
+    if(NOT command_result STREQUAL expected_result)
+        string(JOIN " " command_line ${ARGN})
+        message(FATAL_ERROR "ShaderCompiler ${command_line} returned ${command_result}, expected ${expected_result}.\n${command_output}")
     endif()
-    set(${output_variable} "${command_output}${command_error}" PARENT_SCOPE)
+    set(shader_compiler_output "${command_output}" PARENT_SCOPE)
 endfunction()
 
-function(expect_shader_compiler_failure)
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env "SPARKLE_SHADER_COOKED_ROOT=${validation_cooked_root}" "${SHADER_COMPILER_EXECUTABLE}" ${ARGV}
-        WORKING_DIRECTORY "${WORKING_DIRECTORY}"
-        RESULT_VARIABLE command_result
-        OUTPUT_QUIET
-        ERROR_QUIET)
-    if(command_result EQUAL 0)
-        string(REPLACE ";" " " command_line "${ARGV}")
-        message(FATAL_ERROR "ShaderCompiler ${command_line} unexpectedly succeeded.")
+function(require_file_hash path expected_hash)
+    file(SHA256 "${path}" actual_hash)
+    if(NOT actual_hash STREQUAL expected_hash)
+        message(FATAL_ERROR "Unexpected SHA256 for ${path}.")
     endif()
 endfunction()
 
-function(require_output_match output pattern claim)
-    if(NOT "${output}" MATCHES "${pattern}")
-        message(FATAL_ERROR "ShaderCompiler output did not prove ${claim}.\n${output}")
-    endif()
+function(require_cooked_hashes)
+    require_file_hash("${map_path}" "${full_map_hash}")
+    require_file_hash("${library_path}" "${full_library_hash}")
 endfunction()
 
-function(read_artifact_hashes map_output library_output)
-    if(NOT EXISTS "${global_shader_map_path}" OR NOT EXISTS "${cooked_shader_library_path}")
-        message(FATAL_ERROR "Expected the cooked shader map and code library under ${COOKED_SHADER_DIRECTORY}.")
+function(read_shader_export expected_scope)
+    string(REGEX MATCH "SPARKLE_SHADER_EXPORT ([^\r\n]+)" marker "${shader_compiler_output}")
+    if(NOT marker)
+        message(FATAL_ERROR "ShaderCompiler did not report a published shader export.\n${shader_compiler_output}")
     endif()
-    file(SHA256 "${global_shader_map_path}" map_hash)
-    file(SHA256 "${cooked_shader_library_path}" library_hash)
-    set(${map_output} "${map_hash}" PARENT_SCOPE)
-    set(${library_output} "${library_hash}" PARENT_SCOPE)
+    string(JSON manifest_path GET "[${CMAKE_MATCH_1}]" 0)
+    if(manifest_path IN_LIST export_paths)
+        message(FATAL_ERROR "ShaderCompiler reused a previous export at ${manifest_path}.")
+    endif()
+    set(export_paths "${export_paths};${manifest_path}" PARENT_SCOPE)
+
+    file(READ "${manifest_path}" manifest)
+    string(JSON scope GET "${manifest}" scope)
+    string(JSON job_count LENGTH "${manifest}" jobs)
+    if(NOT scope STREQUAL expected_scope OR job_count LESS 2)
+        message(FATAL_ERROR "Shader export scope or job count is incorrect at ${manifest_path}.")
+    endif()
+    string(JSON map_hash GET "${manifest}" globalShaderMapSha256)
+    string(JSON library_hash GET "${manifest}" cookedShaderLibrarySha256)
+    string(JSON executable_hash GET "${manifest}" shaderCompilerExecutableSha256)
+    require_file_hash("${map_path}" "${map_hash}")
+    require_file_hash("${library_path}" "${library_hash}")
+    require_file_hash("${SHADER_COMPILER_EXECUTABLE}" "${executable_hash}")
+
+    get_filename_component(export_directory "${manifest_path}" DIRECTORY)
+    set(representative_targets)
+    math(EXPR last_job "${job_count} - 1")
+    foreach(job_index RANGE ${last_job})
+        string(JSON request_path GET "${manifest}" jobs ${job_index})
+        file(READ "${export_directory}/${request_path}" request)
+        string(JSON shader_id GET "${request}" shaderType)
+        if(NOT shader_id STREQUAL REPRESENTATIVE_SHADER)
+            continue()
+        endif()
+        string(JSON target GET "${request}" target)
+        string(JSON source GET "${request}" sourcePath)
+        string(JSON compiler_input GET "${request}" compilerInputPath)
+        string(JSON compiler_input_hash GET "${request}" compilerInputSha256)
+        string(JSON code_hash GET "${request}" codeSha256)
+        string(JSON input_hash GET "${request}" compileInputHash)
+        if(NOT source STREQUAL REPRESENTATIVE_VIRTUAL_SOURCE OR NOT input_hash MATCHES "^[0-9A-F]+$")
+            message(FATAL_ERROR "Shader export is missing the representative source or compile identity.")
+        endif()
+        list(APPEND representative_targets "${target}")
+        require_file_hash("${export_directory}/${compiler_input}" "${compiler_input_hash}")
+
+        string(REGEX REPLACE "^/Engine/" "" authored_source "${source}")
+        file(SHA256 "${WORKING_DIRECTORY}/Engine/Assets/Shaders/${authored_source}" source_hash)
+        require_file_hash("${export_directory}/sources${source}" "${source_hash}")
+
+        get_filename_component(bundle_directory "${export_directory}/${request_path}" DIRECTORY)
+        string(JSON debug_information GET "${request}" debugInformation)
+        if(target STREQUAL "DxilSm66" AND debug_information STREQUAL "full-pdb")
+            string(JSON symbol_name GET "${request}" symbolName)
+            require_file_hash("${bundle_directory}/shader.dxil" "${code_hash}")
+            file(SIZE "${bundle_directory}/${symbol_name}" symbol_size)
+            if(symbol_size EQUAL 0)
+                message(FATAL_ERROR "The DXIL shader PDB is empty.")
+            endif()
+        elseif(target STREQUAL "SpirV16" AND debug_information STREQUAL "embedded-spirv")
+            require_file_hash("${bundle_directory}/shader.spv" "${code_hash}")
+        else()
+            message(FATAL_ERROR "Unexpected representative target or native debug format in ${request_path}.")
+        endif()
+    endforeach()
+    list(SORT representative_targets)
+    if(NOT representative_targets STREQUAL "DxilSm66;SpirV16" OR
+       (expected_scope STREQUAL "compiled-selection" AND NOT job_count EQUAL 2))
+        message(FATAL_ERROR "Shader export did not select the expected representative jobs.")
+    endif()
+    message(STATUS "Verified ${expected_scope} shader export at ${manifest_path}.")
 endfunction()
 
-function(require_artifact_hashes expected_map expected_library claim)
-    read_artifact_hashes(actual_map actual_library)
-    if(NOT actual_map STREQUAL expected_map OR NOT actual_library STREQUAL expected_library)
-        message(FATAL_ERROR "Shader artifacts changed during ${claim}.")
-    endif()
-endfunction()
+set(map_path "${COOKED_SHADER_DIRECTORY}/GlobalShaderMap.smap")
+set(library_path "${COOKED_SHADER_DIRECTORY}/CookedShaderLibrary.slib")
+set(targets --target DxilSm66 --target SpirV16)
 
-set(global_shader_map_path
-    "${COOKED_SHADER_DIRECTORY}/GlobalShaderMap.smap")
-set(cooked_shader_library_path
-    "${COOKED_SHADER_DIRECTORY}/CookedShaderLibrary.slib")
+run_shader_compiler(0 cook ${targets})
+file(SHA256 "${map_path}" full_map_hash)
+file(SHA256 "${library_path}" full_library_hash)
+run_shader_compiler(0 cook --parallel-compiles 1 ${targets})
+require_cooked_hashes()
+run_shader_compiler(0 cook --changed "${REPRESENTATIVE_VIRTUAL_SOURCE}" ${targets})
+require_cooked_hashes()
+foreach(repeat RANGE 1 2)
+    run_shader_compiler(0 cook --shader-id "${REPRESENTATIVE_SHADER}" ${targets})
+    require_cooked_hashes()
+endforeach()
 
-run_shader_compiler(list-backends)
-run_shader_compiler(list-targets)
-run_shader_compiler(list-shaders --validate)
-run_shader_compiler_capture(
-    full_cook_output
-    cook --target DxilSm66 --target SpirV16 --analysis cooked-shader-stats)
-require_output_match("${full_cook_output}" "shaderTypes=[1-9][0-9]*" "a non-empty typed shader catalog")
-require_output_match("${full_cook_output}" "mapEntries=[1-9][0-9]*" "a non-empty global shader map")
-require_output_match("${full_cook_output}" "uniqueCodeRecords=[1-9][0-9]*" "a non-empty cooked shader code library")
-read_artifact_hashes(full_map_hash full_library_hash)
+run_shader_compiler(1 cook --target __MissingShaderTarget)
+run_shader_compiler(1 cook --shader-id "${REPRESENTATIVE_SHADER}" --changed "${REPRESENTATIVE_VIRTUAL_SOURCE}")
+run_shader_compiler(6 cook --changed "/Engine/../Outside.hlsl" --target DxilSm66)
+run_shader_compiler(6 cook --shader-id "__MissingShaderValidationSentinel" --target DxilSm66)
+require_cooked_hashes()
 
-run_shader_compiler_capture(inspect_output inspect-shader "${REPRESENTATIVE_SHADER}")
-require_output_match("${inspect_output}" "target=DxilSm66.*codeHash=.*parameterSignature=.*compileInputHash=" "typed DXIL map lookup")
-require_output_match("${inspect_output}" "target=SpirV16.*codeHash=.*parameterSignature=.*compileInputHash=" "typed SPIR-V map lookup")
-
-run_shader_compiler_capture(
-    changed_cook_output
-    cook --changed "${REPRESENTATIVE_VIRTUAL_SOURCE}" --target DxilSm66 --target SpirV16)
-require_output_match("${changed_cook_output}" "shaderTypes=1" "exact representative changed-source selection")
-require_output_match("${changed_cook_output}" "compileJobs=2" "one representative compile request per selected target")
-require_artifact_hashes("${full_map_hash}" "${full_library_hash}" "deterministic changed-source republication")
-
-run_shader_compiler_capture(
-    first_repeat_output
-    cook --shader-id "${REPRESENTATIVE_SHADER}" --target DxilSm66 --target SpirV16)
-require_output_match("${first_repeat_output}" "compileJobs=2" "the first explicit repeated operation")
-require_artifact_hashes("${full_map_hash}" "${full_library_hash}" "the first explicit repeated operation")
-run_shader_compiler_capture(
-    second_repeat_output
-    cook --shader-id "${REPRESENTATIVE_SHADER}" --target DxilSm66 --target SpirV16)
-require_output_match("${second_repeat_output}" "compileJobs=2" "the second explicit repeated operation")
-require_artifact_hashes("${full_map_hash}" "${full_library_hash}" "the second explicit repeated operation")
-
-expect_shader_compiler_failure(cook --changed "/Engine/../Outside.hlsl" --target DxilSm66)
-require_artifact_hashes("${full_map_hash}" "${full_library_hash}" "traversal rejection")
-expect_shader_compiler_failure(cook --shader-id "__MissingShaderValidationSentinel" --target DxilSm66)
-require_artifact_hashes("${full_map_hash}" "${full_library_hash}" "unknown shader rejection")
+run_shader_compiler(0 cook --debug-info --changed "${REPRESENTATIVE_VIRTUAL_SOURCE}" ${targets})
+read_shader_export(compiled-selection)
+run_shader_compiler(0 cook --debug-info --shader-id "${REPRESENTATIVE_SHADER}" ${targets})
+read_shader_export(compiled-selection)
+run_shader_compiler(0 cook --debug-info ${targets})
+read_shader_export(registered-catalog)
+message(STATUS "ShaderCompiler cooked publication and debug export checks passed.")

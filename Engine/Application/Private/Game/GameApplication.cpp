@@ -1,11 +1,9 @@
 #include "PCH.h"
 #include "Game/GameApplication.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
   #include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"
 #endif
-#include "Core/Public/Console/CVar.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
@@ -13,7 +11,6 @@
 #include "Input/InputSystem.h"
 #include "Level/LevelSession.h"
 #include "Renderer.h"
-#include "Renderer/Public/Concurrency/RendererExecutionConfig.h"
 #include "Startup/ApplicationGraphicsLaunch.h"
 #include "Time/Timer.h"
 #include "Window/Window.h"
@@ -22,12 +19,6 @@
 #include <cstdint>
 #include <memory>
 #include <utility>
-
-namespace ConcurrencyLaunchCVars
-{
-	static ConsoleVariable<bool> g_bThreadedRenderer("r.ThreadedRenderer", true, "Run renderer/RHI ownership on Sparkle.RenderThread.");
-	static ConsoleVariable<std::uint32_t> g_renderPipelineDepth("r.RenderPipelineDepth", 1, "Bounded renderer CPU lead in frames. Supported values are 0 through 2.");
-}
 
 GameApplication::GameApplication() = default;
 
@@ -73,36 +64,16 @@ Renderer& GameApplication::GetRenderer() noexcept
 
 void GameApplication::Initialize()
 {
-	if (m_bIsInitialized)
-	{
-		return;
-	}
-
-	try
-	{
-		InitializeExecution();
-		InitializeHost();
-		InitializeInput();
-		InitializeGameWorld();
-		InitializeRenderer();
-		if (!m_renderer)
-		{
-			Shutdown();
-			return;
-		}
-	}
-	catch (...)
-	{
-		Shutdown();
-		throw;
-	}
-
-	m_bIsInitialized = true;
+	InitializeExecution();
+	InitializeHost();
+	InitializeInput();
+	InitializeGameWorld();
+	InitializeRenderer();
 }
 
 GameApplicationFrameResult GameApplication::BeginFrame()
 {
-	if (!m_bIsInitialized)
+	if (!m_renderer)
 	{
 		return GameApplicationFrameResult::Exit;
 	}
@@ -166,7 +137,6 @@ void GameApplication::Shutdown()
 	m_inputSystem.reset();
 	m_window.reset();
 	m_timer.reset();
-	m_bIsInitialized = false;
 }
 
 void GameApplication::InitializeHost()
@@ -187,22 +157,17 @@ void GameApplication::InitializeGameWorld()
 	m_cameraInputIntentCollector = std::make_unique<CameraInputIntentCollector>(*m_inputSystem, *m_window);
 
 	m_levelSession = std::make_unique<LevelSession>(*m_gameWorld, m_ioScheduler, m_backgroundScheduler, m_stop.get_token());
-	auto& levelChangeEvents = m_levelSession->GetLevelChangeEvents();
-	levelChangeEvents.OnLevelChanged.Add([this](const LevelChangedEventArgs& event) { SignalLevelReadiness(event.activeLevelName); });
+	m_levelSession->OnLevelChanged().Add([this](std::string_view level) { SignalLevelReadiness(level); });
 }
 
 void GameApplication::InitializeRenderer()
 {
-	RendererExecutionConfig execution;
-	if (ConcurrencyLaunchCVars::g_bThreadedRenderer.Get())
-	{
-		execution.Mode = RendererExecutionMode::Threaded;
-		execution.RenderPipelineDepth = ConcurrencyLaunchCVars::g_renderPipelineDepth.Get();
-	}
-	execution.bEnableUiRenderPackets = m_options.bEnableUiRenderPackets;
-	execution.FrameScheduler = m_frameScheduler;
-	execution.IoScheduler = m_ioScheduler;
-	execution.BackgroundScheduler = m_backgroundScheduler;
+	const RendererExecutionConfig execution{
+	    .bEnableUiRenderPackets = m_options.bEnableUiRenderPackets,
+	    .FrameScheduler = m_frameScheduler,
+	    .IoScheduler = m_ioScheduler,
+	    .BackgroundScheduler = m_backgroundScheduler,
+	};
 
 	RendererGraphicsLaunch graphics = ResolveApplicationGraphicsLaunch();
 	try
@@ -235,18 +200,15 @@ void GameApplication::UpdateEditorGame(const RenderViewCameraData& renderCamera)
 
 void GameApplication::UpdateGameFrame(const CameraInputIntent* worldCameraIntent, const RenderViewCameraData* renderCameraOverride)
 {
-	if (m_gameWorld && m_timer)
-	{
-		const std::uint64_t frameId = m_timer->GetFrameCount();
-		m_renderer->BeginSimulationFrame(frameId);
-		m_gameWorld->PublishCameraInputIntent(worldCameraIntent != nullptr ? *worldCameraIntent : CameraInputIntent{});
+	const std::uint64_t frameId = m_timer->GetFrameCount();
+	m_renderer->BeginSimulationFrame(frameId);
+	m_gameWorld->PublishCameraInputIntent(worldCameraIntent != nullptr ? *worldCameraIntent : CameraInputIntent{});
 
-		const float deltaSeconds = static_cast<float>(m_timer->GetDelta(TimeDomain::Scaled, TimeUnit::Seconds));
-		m_gameWorld->Update(deltaSeconds);
+	const float deltaSeconds = static_cast<float>(m_timer->GetDelta(TimeDomain::Scaled, TimeUnit::Seconds));
+	m_gameWorld->Update(deltaSeconds);
 
-		m_renderer->EndSimulationFrame(frameId);
-		SubmitRenderFrame(frameId, renderCameraOverride);
-	}
+	m_renderer->EndSimulationFrame(frameId);
+	SubmitRenderFrame(frameId, renderCameraOverride);
 }
 
 void GameApplication::SubmitRenderFrame(std::uint64_t frameId, const RenderViewCameraData* renderCameraOverride)
@@ -258,12 +220,4 @@ void GameApplication::SubmitRenderFrame(std::uint64_t frameId, const RenderViewC
 	}
 
 	m_renderer->SubmitRenderFrame(std::move(submission));
-}
-
-void GameApplication::SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept
-{
-	if (m_renderer)
-	{
-		m_renderer->SubmitViewportRenderRequest(request);
-	}
 }

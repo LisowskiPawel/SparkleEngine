@@ -67,29 +67,25 @@ D3D12DebugLayer::D3D12DebugLayer(bool bEnableValidation)
 	if (bEnableValidation)
 	{
 		InitD3D12Debug();
-		InitDXGIDebug();
 	}
 }
 
 D3D12DebugLayer::~D3D12DebugLayer() noexcept
 {
+  #if ENGINE_GPU_VALIDATION
+	if (m_bEnabledDXGILeakTracking)
+	{
+		m_dxgiDebug->DisableLeakTrackingForThread();
+	}
+  #endif
 	m_messages.clear();
 	m_infoQueue.Reset();
-	m_dxgiDebug.Reset();
 	m_d3d12Debug.Reset();
 }
 
-void D3D12DebugLayer::InitializeInfoQueue(ID3D12Device* device)
+void D3D12DebugLayer::InitializeInfoQueue(ID3D12Device& device)
 {
-	if (!device)
-	{
-		m_infoQueue.Reset();
-		m_messages.clear();
-		SPDLOG_LOGGER_WARN(g_d3d12DiagnosticsLogger, "D3D12 debug messages unavailable: no device was available when attaching the info queue.");
-		return;
-	}
-
-	const HRESULT infoQueueHr = device->QueryInterface(IID_PPV_ARGS(m_infoQueue.ReleaseAndGetAddressOf()));
+	const HRESULT infoQueueHr = device.QueryInterface(IID_PPV_ARGS(m_infoQueue.ReleaseAndGetAddressOf()));
 	if (FAILED(infoQueueHr))
 	{
 		m_infoQueue.Reset();
@@ -149,24 +145,9 @@ void D3D12DebugLayer::ClearMessages() noexcept
 	}
 }
 
-bool D3D12DebugLayer::SupportsLiveObjectReports() const noexcept
-{
-  #if ENGINE_REPORT_LIVE_OBJECTS
-	return m_dxgiDebug != nullptr;
-  #else
-	return false;
-  #endif
-}
-
 bool D3D12DebugLayer::SupportsCrashDiagnostics() const noexcept
 {
 	return m_bSupportsCrashDiagnostics;
-}
-
-void D3D12DebugLayer::ReportLiveObjects(ID3D12Device* device)
-{
-	ReportLiveDeviceObjects(device);
-	ReportLiveDXGIObjects();
 }
 
 void D3D12DebugLayer::InitDredSettings() noexcept
@@ -199,11 +180,68 @@ void D3D12DebugLayer::InitD3D12Debug()
 	m_d3d12Debug->EnableDebugLayer();
 }
 
-void D3D12DebugLayer::InitDXGIDebug()
+  #if ENGINE_GPU_VALIDATION
+void D3D12DebugLayer::InitDXGIDebug() noexcept
 {
-	CHECK(DXGIGetDebugInterface1(0, IID_PPV_ARGS(m_dxgiDebug.ReleaseAndGetAddressOf())));
-	m_dxgiDebug->EnableLeakTrackingForThread();
+	const HRESULT result = DXGIGetDebugInterface1(0, IID_PPV_ARGS(m_dxgiDebug.GetAddressOf()));
+	if (FAILED(result))
+	{
+		SPDLOG_LOGGER_WARN(g_d3d12DiagnosticsLogger, "DXGI live-object reporting unavailable: IDXGIDebug1 query failed with HRESULT {}.", FormatHRESULT(result));
+		return;
+	}
+
+	if (!m_dxgiDebug->IsLeakTrackingEnabledForThread())
+	{
+		m_dxgiDebug->EnableLeakTrackingForThread();
+		m_bEnabledDXGILeakTracking = true;
+	}
 }
+
+void D3D12DebugLayer::ReportLiveDeviceObjects(ID3D12Device& device) noexcept
+{
+	// Drop the debug layer's own device reference before taking the snapshot.
+	m_infoQueue.Reset();
+
+	ComPtr<ID3D12DebugDevice2> detailedDebugDevice;
+	ComPtr<ID3D12DebugDevice> debugDevice;
+	HRESULT queryResult = device.QueryInterface(IID_PPV_ARGS(detailedDebugDevice.GetAddressOf()));
+	if (SUCCEEDED(queryResult))
+	{
+		debugDevice = std::move(detailedDebugDevice);
+	}
+	else
+	{
+		queryResult = device.QueryInterface(IID_PPV_ARGS(debugDevice.GetAddressOf()));
+	}
+	if (FAILED(queryResult))
+	{
+		SPDLOG_LOGGER_WARN(g_d3d12DiagnosticsLogger, "D3D12 live-object reporting unavailable: ID3D12DebugDevice query failed with HRESULT {}.", FormatHRESULT(queryResult));
+		return;
+	}
+
+	OutputDebugStringW(L"D3D12 live device objects (detail + summary):\n");
+	const HRESULT reportResult = debugDevice->ReportLiveDeviceObjects(D3D12_RLDO_DETAIL | D3D12_RLDO_SUMMARY | D3D12_RLDO_IGNORE_INTERNAL);
+	if (FAILED(reportResult))
+	{
+		SPDLOG_LOGGER_WARN(g_d3d12DiagnosticsLogger, "D3D12 live-object report failed with HRESULT {}.", FormatHRESULT(reportResult));
+	}
+}
+
+void D3D12DebugLayer::ReportLiveDXGIObjects() noexcept
+{
+	if (m_dxgiDebug == nullptr)
+	{
+		return;
+	}
+
+	OutputDebugStringW(L"DXGI live objects (detail + summary):\n");
+	const HRESULT result = m_dxgiDebug->ReportLiveObjects(DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_ALL);
+	if (FAILED(result))
+	{
+		SPDLOG_LOGGER_WARN(g_d3d12DiagnosticsLogger, "DXGI live-object report failed with HRESULT {}.", FormatHRESULT(result));
+	}
+}
+  #endif
 
 void D3D12DebugLayer::DrainStoredMessages()
 {
@@ -250,26 +288,4 @@ void D3D12DebugLayer::DrainStoredMessages()
 	m_infoQueue->ClearStoredMessages();
 }
 
-void D3D12DebugLayer::ReportLiveDeviceObjects(ID3D12Device* device)
-{
-  #if ENGINE_REPORT_LIVE_OBJECTS
-	ComPtr<ID3D12DebugDevice> debugDevice;
-	if (device && SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(debugDevice.ReleaseAndGetAddressOf()))))
-	{
-		OutputDebugStringW(L"D3D12 Live Device Objects (detail + summary):\n");
-		debugDevice->ReportLiveDeviceObjects(D3D12_RLDO_DETAIL | D3D12_RLDO_SUMMARY);
-	}
-  #endif
-}
-
-void D3D12DebugLayer::ReportLiveDXGIObjects()
-{
-  #if ENGINE_REPORT_LIVE_OBJECTS
-	if (m_dxgiDebug)
-	{
-		OutputDebugStringW(L"DXGI Live Objects (all flags):\n");
-		m_dxgiDebug->ReportLiveObjects(DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_FLAGS(DXGI_DEBUG_RLO_ALL));
-	}
-  #endif
-}
 #endif

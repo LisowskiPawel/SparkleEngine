@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include "Core/Public/Assets/AlphaMode.h"
 #include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
 
 #include <DirectXMath.h>
@@ -9,21 +10,13 @@
 
 namespace Assets
 {
-	enum class CookedAlphaMode : std::uint32_t
-	{
-		Opaque = 0,
-		Mask = 1,
-		Blend = 2,
-	};
-
-	inline constexpr std::uint32_t kCookedMaterialAssetMagic = 0x32414D53u;
+	inline constexpr std::uint32_t kCookedMaterialAssetMagic = 0x4C54414Du; // MATL
 
 	struct SPARKLE_ENGINE_API CookedMaterialAssetHeader
 	{
 		CookedAssetHeader fileHeader{kCookedMaterialAssetMagic};
-		std::uint32_t nameByteCount = 0;
 		std::uint32_t textureReferenceCount = 0;
-		CookedAlphaMode alphaMode = CookedAlphaMode::Opaque;
+		AlphaMode alphaMode = AlphaMode::Opaque;
 		DirectX::XMFLOAT4 baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
 		float metallic = 0.0f;
 		float roughness = 0.5f;

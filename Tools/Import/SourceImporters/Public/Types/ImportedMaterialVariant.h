@@ -13,7 +13,6 @@ constexpr ImportedMaterialVariantIndex kInvalidImportedMaterialVariantIndex = (s
 struct ImportedMaterialVariant
 {
 	std::string name;
-	std::uint32_t sourceVariantIndex = 0;
 };
 
 struct ImportedMaterialVariantMapping

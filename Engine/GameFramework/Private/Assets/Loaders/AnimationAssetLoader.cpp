@@ -1,292 +1,226 @@
 #include "PCH.h"
 
 #include "Assets/Loaders/AnimationAssetLoader.h"
-
-#include "GameFramework/Public/Assets/Cooked/CookedAnimationAsset.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSkeletonAsset.h"
+#include "Assets/Loaders/OzzArchiveInput.h"
 #include "Animation/AnimationClipResource.h"
 #include "Animation/SkeletonResource.h"
-#include "Assets/Loaders/CookedAssetByteReader.h"
-#include "Assets/Loaders/OzzConstructionBudget.h"
-#include "Assets/Loaders/CookedAssetAllocationBudget.h"
-#include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Strings/StringUtils.h"
+#include "GameFramework/Public/Assets/Cooked/CookedAnimationAsset.h"
 
-#include <ozz/animation/offline/raw_animation.h>
-#include <ozz/animation/offline/animation_builder.h>
-#include <ozz/animation/runtime/skeleton_utils.h>
-
-#include <span>
-#include <vector>
-#include <DirectXMath.h>
-
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <format>
-#include <limits>
-
-#include <array>
 #include <algorithm>
-#include <utility>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <vector>
 
 namespace Assets
 {
-	struct AnimationRecords final
+	// Ozz serializes primitive arrays contiguously, without alignment padding.
+	template <typename T> static T ArchiveElement(std::span<const std::uint8_t> bytes, std::size_t index)
 	{
-		CookedAnimationAssetHeader header;
-		std::vector<CookedAnimationChannelRecord> channels;
-		std::vector<CookedAnimationKeyframeRecord> keyframes;
-	};
-
-	static bool IsKnownTargetPath(Assets::CookedAnimationTargetPath targetPath) noexcept
-	{
-		switch (targetPath)
-		{
-			case Assets::CookedAnimationTargetPath::Translation:
-			case Assets::CookedAnimationTargetPath::Rotation:
-			case Assets::CookedAnimationTargetPath::Scale:
-				return true;
-			case Assets::CookedAnimationTargetPath::Unknown:
-			default:
-				return false;
-		}
+		T value;
+		std::memcpy(&value, bytes.data() + index * sizeof(T), sizeof(T));
+		return value;
 	}
 
-	static bool IsFinite(const DirectX::XMFLOAT4& value) noexcept
+	[[noreturn]] static void InvalidTrack()
 	{
-		return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z) && std::isfinite(value.w);
+		throw Diagnostics::Error("Cooked Ozz animation contains an invalid sampling track.");
 	}
 
-	static void ValidateAnimationHeader(const CookedAnimationAssetHeader& header)
+	static DirectX::XMVECTOR DecodeRotation(std::span<const std::uint8_t> values, std::size_t key)
 	{
-		const bool bCurrentChannelLayout = header.fileHeader.HasMagic(kCookedAnimationAssetMagic) && header.channelStride == sizeof(CookedAnimationChannelRecord);
-		const bool bCurrentLayout = bCurrentChannelLayout && header.keyframeStride == sizeof(CookedAnimationKeyframeRecord);
-		if (!bCurrentLayout || !Strings::IsNullTerminated(std::span(header.name)))
+		const std::size_t first = key * 3;
+		const auto low = ArchiveElement<std::uint16_t>(values, first);
+		const auto middle = ArchiveElement<std::uint16_t>(values, first + 1);
+		const auto high = ArchiveElement<std::uint16_t>(values, first + 2);
+		const std::uint64_t packed = low | (std::uint64_t(middle) << 16) | (std::uint64_t(high) << 32);
+		constexpr float kRange = 1.41421356237f;
+		std::array<float, 4> rotation;
+		float remaining = 1.0f;
+		const auto largest = low & 3u;
+		unsigned shift = 3;
+		for (unsigned component = 0; component < rotation.size(); ++component)
 		{
-			throw Diagnostics::Error("Invalid cooked animation asset header; recook the asset");
-		}
-		if (!std::isfinite(header.durationSeconds) || header.durationSeconds < 0.0f)
-		{
-			throw Diagnostics::Error("Cooked animation asset has an invalid duration");
-		}
-		const float runtimeDuration = header.durationSeconds > 0.0f ? header.durationSeconds : 1.0f;
-		if (!std::isfinite(1.0f / runtimeDuration))
-		{
-			throw Diagnostics::Error("Cooked animation duration is too small for preview time normalization");
-		}
-	}
-
-	static void ValidateChannelRange(const CookedAnimationChannelRecord& channel, std::size_t keyframeCount)
-	{
-		const bool bKnownSemantics = IsKnownTargetPath(channel.targetPath);
-		const bool bValidTarget = channel.targetNodeIndex != (std::numeric_limits<std::uint32_t>::max)();
-		const bool bValidOffset = channel.firstKeyframe <= keyframeCount && channel.keyframeCount != 0u;
-		const bool bValidRange = bValidOffset && channel.keyframeCount <= keyframeCount - channel.firstKeyframe;
-		if (!bKnownSemantics || !bValidTarget)
-		{
-			throw Diagnostics::Error("Cooked animation channel semantics are invalid");
-		}
-		if (!bValidRange)
-		{
-			throw Diagnostics::Error("Cooked animation channel range is invalid");
-		}
-	}
-
-	static bool IsValidKeyframe(const CookedAnimationKeyframeRecord& key, float previousTime, float duration) noexcept
-	{
-		const bool bOrdered = std::isfinite(key.timeSeconds) && key.timeSeconds > previousTime;
-		const bool bInRange = key.timeSeconds >= 0.0f && key.timeSeconds <= duration;
-		if (!bOrdered || !bInRange)
-		{
-			return false;
-		}
-		if (!IsFinite(key.value))
-		{
-			return false;
-		}
-		return true;
-	}
-
-	static bool IsContinuousRotation(const DirectX::XMFLOAT4& value, const DirectX::XMFLOAT4* previous) noexcept
-	{
-		const DirectX::XMVECTOR rotation = DirectX::XMLoadFloat4(&value);
-		const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation));
-		if (!std::isfinite(lengthSquared) || std::abs(lengthSquared - 1.0f) > 1.0e-3f)
-		{
-			return false;
-		}
-		if (previous == nullptr)
-		{
-			return true;
-		}
-		const DirectX::XMVECTOR previousRotation = DirectX::XMLoadFloat4(previous);
-		const DirectX::XMVECTOR alignment = DirectX::XMVector4Dot(previousRotation, rotation);
-		return DirectX::XMVectorGetX(alignment) >= -1.0e-5f;
-	}
-
-	static void ValidateChannelKeys(const AnimationRecords& asset, const CookedAnimationChannelRecord& channel, std::size_t channelIndex)
-	{
-		float previousTime = -1.0f;
-		float previousRatio = -1.0f;
-		const float duration = asset.header.durationSeconds > 0.0f ? asset.header.durationSeconds : 1.0f;
-		const float inverseDuration = 1.0f / duration;
-		const DirectX::XMFLOAT4* previousRotation = nullptr;
-		for (std::uint32_t offset = 0; offset < channel.keyframeCount; ++offset)
-		{
-			const auto& key = asset.keyframes[channel.firstKeyframe + offset];
-			if (!IsValidKeyframe(key, previousTime, asset.header.durationSeconds))
+			if (component != largest)
 			{
-				throw Diagnostics::Error(std::format("Cooked animation channel {} keyframe {} is invalid", channelIndex, offset));
+				const float value = static_cast<float>((packed >> shift) & 0x7fffu) * (kRange / 32767.0f) - kRange * 0.5f;
+				remaining -= value * value;
+				rotation[component] = value;
+				shift += 15;
 			}
-			const float ratio = key.timeSeconds * inverseDuration;
-			const bool bCollapsedStart = key.timeSeconds > 0.0f && ratio <= 0.0f;
-			const bool bCollapsedEnd = key.timeSeconds < duration && ratio >= 1.0f;
-			const bool bCollapsedBoundary = bCollapsedStart || bCollapsedEnd;
-			if (ratio <= previousRatio || bCollapsedBoundary)
+		}
+		if (remaining <= 0.0f)
+		{
+			InvalidTrack();
+		}
+		rotation[largest] = std::copysign(std::sqrt(remaining), (low & 4u) != 0 ? -1.0f : 1.0f);
+		return DirectX::XMVectorSet(rotation[0], rotation[1], rotation[2], rotation[3]);
+	}
+
+	static void ValidateKeyValues(std::span<const std::uint8_t> values, std::span<const std::uint8_t> offsets, std::size_t keyCount, bool bRotation)
+	{
+		if (bRotation)
+		{
+			for (std::size_t key = 0; key < keyCount; ++key)
 			{
-				throw Diagnostics::Error("Cooked animation keys collapse during preview time normalization; shorten or rebake the clip");
-			}
-			previousRatio = ratio;
-			const bool bOutsideRange = std::abs(key.value.x) > 65504.0f || std::abs(key.value.y) > 65504.0f;
-			const bool bOutsideZ = std::abs(key.value.z) > 65504.0f;
-			if (bOutsideRange || bOutsideZ)
-			{
-				throw Diagnostics::Error("Cooked skeletal key exceeds the supported numeric range");
-			}
-			if (channel.targetPath == CookedAnimationTargetPath::Rotation)
-			{
-				if (!IsContinuousRotation(key.value, previousRotation))
+				const auto rotation = DecodeRotation(values, key);
+				const auto offset = ArchiveElement<std::uint16_t>(offsets, key);
+				if (offset != 0 && DirectX::XMVectorGetX(DirectX::XMVector4Dot(rotation, DecodeRotation(values, key - offset))) < -0.01f)
 				{
-					throw Diagnostics::Error(std::format("Cooked animation channel {} keyframe {} has an invalid rotation", channelIndex, offset));
+					InvalidTrack();
 				}
-				previousRotation = &key.value;
 			}
-			previousTime = key.timeSeconds;
+			return;
+		}
+		for (std::size_t component = 0; component < keyCount * 3; ++component)
+		{
+			if ((ArchiveElement<std::uint16_t>(values, component) & 0x7c00u) == 0x7c00u)
+			{
+				InvalidTrack();
+			}
 		}
 	}
 
-	static void ValidateAnimationChannels(const AnimationRecords& asset)
+	static void ValidateTrackLinks(std::span<const std::uint8_t> ratios, std::span<const std::uint8_t> offsets, std::span<const float> timepoints, std::size_t trackCount, std::vector<bool>& active)
 	{
-		std::size_t nextKey = 0;
-		for (std::size_t index = 0; index < asset.channels.size(); ++index)
+		const bool bWideRatio = timepoints.size() > (std::numeric_limits<std::uint8_t>::max)();
+		const auto ratioIndex = [&](std::size_t key) -> std::size_t
 		{
-			ValidateChannelRange(asset.channels[index], asset.keyframes.size());
-			if (asset.channels[index].firstKeyframe != nextKey)
+			return bWideRatio ? ArchiveElement<std::uint16_t>(ratios, key) : ratios[key];
+		};
+		std::size_t endedTracks = 0;
+		float latestPreviousTime = 0.0f;
+		const auto lastRatio = timepoints.size() - 1;
+		for (std::size_t key = 0; key < active.size(); ++key)
+		{
+			const auto ratio = ratioIndex(key);
+			const auto offset = ArchiveElement<std::uint16_t>(offsets, key);
+			if (ratio >= timepoints.size())
 			{
-				throw Diagnostics::Error("Cooked animation channels must own contiguous, distinct keys");
+				InvalidTrack();
 			}
-			nextKey += asset.channels[index].keyframeCount;
-			ValidateChannelKeys(asset, asset.channels[index], index);
-		}
-		if (nextKey != asset.keyframes.size())
-		{
-			throw Diagnostics::Error("Cooked animation contains unreferenced keys");
-		}
-	}
-
-	static void ValidateTargets(const AnimationRecords& asset, const SkeletonResource& skeleton)
-	{
-		if (asset.header.targetSkeletonAssetId != skeleton.assetId)
-		{
-			throw Diagnostics::Error("Animation preview target identity does not match the loaded skeleton");
-		}
-		std::array<std::array<bool, 3>, kMaxAnimationEvaluationJoints> bound{};
-		for (const auto& channel : asset.channels)
-		{
-			if (channel.targetJointIndex >= skeleton.joints.size())
+			if (key < trackCount)
 			{
-				throw Diagnostics::Error("Animation preview refers to an invalid skin joint");
-			}
-			const auto& joint = skeleton.joints[channel.targetJointIndex];
-			const auto component = static_cast<std::uint32_t>(channel.targetPath);
-			if (channel.targetNodeIndex != joint.sourceNodeIndex || bound[channel.targetJointIndex][component])
-			{
-				throw Diagnostics::Error("Animation preview has a mismatched or duplicate joint binding");
-			}
-			bound[channel.targetJointIndex][component] = true;
-		}
-	}
-
-	static void ApplyJointChannel(ozz::animation::offline::RawAnimation::JointTrack& track, CookedAnimationTargetPath path, std::span<const CookedAnimationKeyframeRecord> keys)
-	{
-		switch (path)
-		{
-			case CookedAnimationTargetPath::Translation:
-				track.translations.reserve(keys.size());
-				for (const CookedAnimationKeyframeRecord& key : keys)
+				if (ratio != 0 || offset != 0)
 				{
-					track.translations.push_back({key.timeSeconds, {key.value.x, key.value.y, key.value.z}});
+					InvalidTrack();
 				}
-				break;
-			case CookedAnimationTargetPath::Rotation:
-				track.rotations.reserve(keys.size());
-				for (const CookedAnimationKeyframeRecord& key : keys)
-				{
-					track.rotations.push_back({key.timeSeconds, {key.value.x, key.value.y, key.value.z, key.value.w}});
-				}
-				break;
-			case CookedAnimationTargetPath::Scale:
-				track.scales.reserve(keys.size());
-				for (const CookedAnimationKeyframeRecord& key : keys)
-				{
-					track.scales.push_back({key.timeSeconds, {key.value.x, key.value.y, key.value.z}});
-				}
-				break;
-			case CookedAnimationTargetPath::Unknown:
-				break;
+				continue;
+			}
+
+			// Sampling starts with two keys per padded track. Each later key
+			// must advance exactly one current end of a track in previous-time order.
+			const bool bSecondKey = key < trackCount * 2;
+			if (offset == 0 || offset > key || (bSecondKey && offset != trackCount))
+			{
+				InvalidTrack();
+			}
+			const auto previous = key - offset;
+			const auto previousRatio = ratioIndex(previous);
+			const float previousTime = timepoints[previousRatio];
+			if (!active[previous] || previousTime < latestPreviousTime || timepoints[ratio] <= previousTime)
+			{
+				InvalidTrack();
+			}
+			active[previous] = false;
+			active[key] = true;
+			latestPreviousTime = previousTime;
+			endedTracks += ratio == lastRatio;
+		}
+		if (endedTracks != trackCount)
+		{
+			InvalidTrack();
 		}
 	}
 
-	static ozz::animation::offline::RawAnimation AssembleJointTracks(const AnimationRecords& asset, const SkeletonResource& skeleton)
+	static std::vector<float> ReadAnimationTimepoints(CookedAssetByteReader& reader, std::size_t timepointCount, float endRatio)
 	{
-		ozz::animation::offline::RawAnimation raw;
-		raw.name = asset.header.name;
-		raw.duration = asset.header.durationSeconds > 0.0f ? asset.header.durationSeconds : 1.0f;
-		raw.tracks.resize(skeleton.evaluation.num_joints());
-		for (const CookedAnimationChannelRecord& channel : asset.channels)
+		auto timepoints = reader.ReadArray<float>(timepointCount);
+		const bool bValidTimepoints = std::all_of(timepoints.begin(), timepoints.end(), [endRatio](float ratio) { return ratio >= 0.0f && ratio <= endRatio; });
+		const bool bExpectedEndpoints = timepoints.front() == 0.0f && timepoints.back() == endRatio;
+		const bool bTimepointsInRange = bValidTimepoints && bExpectedEndpoints;
+		const bool bOrdered = bTimepointsInRange && std::is_sorted(timepoints.begin(), timepoints.end());
+		if (!bOrdered)
 		{
-			const auto evaluationIndex = skeleton.joints[channel.targetJointIndex].evaluationJointIndex;
-			const auto keys = std::span(asset.keyframes).subspan(channel.firstKeyframe, channel.keyframeCount);
-			ApplyJointChannel(raw.tracks[evaluationIndex], channel.targetPath, keys);
+			InvalidTrack();
 		}
-		for (int joint = 0; joint < skeleton.evaluation.num_joints(); ++joint)
-		{
-			const auto rest = ozz::animation::GetJointRestPoseLocalSpace(skeleton.evaluation, joint);
-			auto& track = raw.tracks[joint];
-			if (track.translations.empty())
-			{
-				track.translations.push_back({0.0f, rest.translation});
-			}
-			if (track.rotations.empty())
-			{
-				track.rotations.push_back({0.0f, rest.rotation});
-			}
-			if (track.scales.empty())
-			{
-				track.scales.push_back({0.0f, rest.scale});
-			}
-		}
-		return raw;
+
+		return timepoints;
 	}
 
-	static AnimationClipResource BuildAnimation(const AnimationRecords& asset, CookedAssetId animationAssetId, const SkeletonResource& skeleton, CookedAssetAllocationBudget& budget)
+	static void ValidateAnimationArchive(CookedAssetByteReader& reader, CookedAssetAllocationBudget& budget, int jointCount, float duration)
 	{
-		ValidateTargets(asset, skeleton);
-		ReserveOzzConstruction(budget, skeleton.evaluation.num_joints(), asset.keyframes.size());
-		const auto tracks = AssembleJointTracks(asset, skeleton);
-		ozz::animation::offline::AnimationBuilder builder;
-		builder.iframe_interval = 0.0f;
-		auto animation = builder(tracks);
-		if (!animation)
+		CheckOzzArchiveHeader<ozz::animation::Animation, 7>(reader);
+		const float runtimeDuration = duration > 0.0f ? duration : 1.0f;
+		const float inverseDuration = 1.0f / runtimeDuration;
+		const auto archivedDuration = reader.Read<float>();
+		const auto tracks = reader.Read<std::uint32_t>();
+		const auto nameBytes = reader.Read<std::uint32_t>();
+		const auto timepointCount = reader.Read<std::uint32_t>();
+		const std::array keyCounts{reader.Read<std::uint32_t>(), reader.Read<std::uint32_t>(), reader.Read<std::uint32_t>()};
+		const bool bDurationMatches = archivedDuration == runtimeDuration && std::isfinite(inverseDuration);
+		const bool bTimepointCountValid = timepointCount >= 2 && timepointCount <= (std::numeric_limits<std::uint16_t>::max)();
+		if (!bDurationMatches || tracks != static_cast<std::uint32_t>(jointCount) || nameBytes >= 64 || !bTimepointCountValid)
 		{
-			throw Diagnostics::Error("Could not construct the animation preview");
+			throw Diagnostics::Error("Cooked Ozz animation does not match the clip duration or skeleton.");
 		}
-		return AnimationClipResource{
-		    .animationAssetId = animationAssetId,
-		    .targetSkeletonAssetId = asset.header.targetSkeletonAssetId,
-		    .durationSeconds = asset.header.durationSeconds,
-		    .animation = std::move(*animation)};
+		for (int index = 0; index < 6; ++index)
+		{
+			if (reader.Read<std::uint32_t>() != 0)
+			{
+				throw Diagnostics::Error("Cooked Ozz animation contains unsupported seek tables.");
+			}
+		}
+		const auto name = reader.ReadBytes(nameBytes);
+		if (std::find(name.begin(), name.end(), 0) != name.end())
+		{
+			throw Diagnostics::Error("Cooked Ozz animation contains an invalid name.");
+		}
+
+		const float endRatio = runtimeDuration * inverseDuration;
+		const auto timepoints = ReadAnimationTimepoints(reader, timepointCount, endRatio);
+
+		const auto paddedTracks = ((tracks + 3) / 4) * 4;
+		const auto ratioSize = timepointCount <= (std::numeric_limits<std::uint8_t>::max)() ? 1u : 2u;
+		const auto maxKeys = *std::max_element(keyCounts.begin(), keyCounts.end());
+		if (maxKeys > kMaxCookedAnimationKeys + paddedTracks * 2)
+		{
+			throw Diagnostics::Error("Cooked Ozz animation exceeds the supported key capacity.");
+		}
+
+		std::vector<bool> active;
+		budget.Reserve((maxKeys + 7) / 8);
+		active.reserve(maxKeys);
+		for (std::size_t component = 0; component < keyCounts.size(); ++component)
+		{
+			const auto count = keyCounts[component];
+			if (count < paddedTracks * 2)
+			{
+				InvalidTrack();
+			}
+			const auto ratios = reader.ReadArrayBytes(count, ratioSize);
+			const auto offsets = reader.ReadArrayBytes(count, sizeof(std::uint16_t));
+			const float seekInterval = reader.Read<float>();
+			const auto values = reader.ReadArrayBytes(count, 3 * sizeof(std::uint16_t));
+			if (seekInterval != 1.0f)
+			{
+				InvalidTrack();
+			}
+			active.assign(count, false);
+			std::fill_n(active.begin(), paddedTracks, true);
+			ValidateTrackLinks(ratios, offsets, timepoints, paddedTracks, active);
+			ValidateKeyValues(values, offsets, count, component == 1);
+		}
+		if (reader.GetRemainingByteCount() != 0)
+		{
+			throw Diagnostics::Error("Cooked Ozz animation contains unexpected trailing bytes.");
+		}
+		budget.Reserve(nameBytes + 1 + timepointCount * sizeof(float));
+		for (const auto count : keyCounts)
+		{
+			budget.Reserve(count, ratioSize + 4 * sizeof(std::uint16_t));
+		}
 	}
 
 	AnimationClipResource AnimationAssetLoader::Load(
@@ -296,26 +230,26 @@ namespace Assets
 	    CookedAssetAllocationBudget& budget)
 	{
 		CookedAssetByteReader reader(bytes, budget);
-		AnimationRecords asset;
-		asset.header = reader.Read<CookedAnimationAssetHeader>();
-		ValidateAnimationHeader(asset.header);
-		if (asset.header.keyframeCount > 4000000 || asset.header.channelCount > 1000000 || asset.header.flags != 0)
+		const auto header = reader.Read<CookedAnimationAssetHeader>();
+		const bool bValidDuration = std::isfinite(header.durationSeconds) && header.durationSeconds >= 0.0f;
+		if (!header.fileHeader.HasMagic(kCookedAnimationAssetMagic) || !bValidDuration)
 		{
-			throw Diagnostics::Error("Cooked animation preview exceeds supported sample/channel capacity");
+			throw Diagnostics::Error("Invalid cooked animation header or duration; recook the asset.");
 		}
-		asset.channels = reader.ReadArray<CookedAnimationChannelRecord>(asset.header.channelCount);
-		asset.keyframes = reader.ReadArray<CookedAnimationKeyframeRecord>(asset.header.keyframeCount);
-		ValidateAnimationChannels(asset);
-		if (reader.GetRemainingByteCount() != 0)
-		{
-			throw Diagnostics::Error("Cooked animation asset contains unexpected trailing bytes");
-		}
-		const auto skeleton = std::find_if(skeletons.begin(), skeletons.end(), [&](const auto& entry) { return entry.assetId == asset.header.targetSkeletonAssetId; });
+		const auto skeleton = std::find_if(skeletons.begin(), skeletons.end(), [&](const auto& entry) { return entry.assetId == header.targetSkeletonAssetId; });
 		if (skeleton == skeletons.end())
 		{
-			throw Diagnostics::Error("Animation preview target skeleton was not loaded in the same scene generation");
+			throw Diagnostics::Error("Animation preview target skeleton was not loaded with the scene.");
 		}
-		budget.Reserve(sizeof(asset.header.name));
-		return BuildAnimation(asset, animationAssetId, *skeleton, budget);
+
+		const auto archiveBytes = reader.ReadBytes(reader.GetRemainingByteCount());
+		CookedAssetByteReader preflight(archiveBytes, budget);
+		ValidateAnimationArchive(preflight, budget, skeleton->evaluation.num_joints(), header.durationSeconds);
+
+		AnimationClipResource clip{.animationAssetId = animationAssetId, .targetSkeletonAssetId = header.targetSkeletonAssetId, .durationSeconds = header.durationSeconds};
+		OzzArchiveInput input(archiveBytes);
+		ozz::io::IArchive archive(&input);
+		archive >> clip.animation;
+		return clip;
 	}
 }

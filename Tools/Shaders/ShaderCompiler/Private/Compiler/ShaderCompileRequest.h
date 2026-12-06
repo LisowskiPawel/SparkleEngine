@@ -69,7 +69,6 @@ struct ShaderCompileRequest final
 	bool bEnableOptimizations = true;
 	bool bTreatWarningsAsErrors = true;
 	bool bStripDebugInfo = true;
-	bool bCaptureDebugArtifacts = false;
 
 	std::vector<std::string> Defines;
 	std::vector<ShaderDescriptorBindingRemap> DescriptorBindingRemaps;

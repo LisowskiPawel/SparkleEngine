@@ -11,14 +11,11 @@ struct RhiCommandRecordingLeaseInitialization final
 	RenderCommandList* CommandList = nullptr;
 	ERhiQueueType QueueType = ERhiQueueType::Graphics;
 	std::uint32_t FrameSlot = 0;
-	RhiCommandRecordingContextId ContextId = {};
+	std::uint32_t ContextIndex = 0;
 	RhiCommandRecordingOwner Owner = {};
-	RhiCommandRecordingDescriptorPage DescriptorPage = {};
-	RhiSubmissionToken RetirementToken = {};
 	void (*Begin)(void*) noexcept = nullptr;
 	void (*Close)(void*) noexcept = nullptr;
-	void (*Release)(void*, bool) noexcept = nullptr;
-	RhiTransientDescriptorRange (*AllocateDescriptors)(void*, std::uint32_t) noexcept = nullptr;
+	void (*Release)(void*) noexcept = nullptr;
 };
 
 struct RhiCommandRecordingLeaseBackendState final
@@ -27,7 +24,7 @@ struct RhiCommandRecordingLeaseBackendState final
 	RenderCommandList* CommandList = nullptr;
 	ERhiQueueType QueueType = ERhiQueueType::Graphics;
 	std::uint32_t FrameSlot = 0;
-	RhiCommandRecordingContextId ContextId = {};
+	std::uint32_t ContextIndex = 0;
 	RhiCommandRecordingOwner Owner = {};
 	bool bClosed = false;
 };
@@ -56,7 +53,7 @@ public:
 		    .CommandList = slot->CommandList.get(),
 		    .QueueType = slot->QueueType,
 		    .FrameSlot = slot->FrameSlot,
-		    .ContextId = RhiCommandRecordingContextId{.Value = slot->ContextIndex},
+		    .ContextIndex = slot->ContextIndex,
 		    .Owner = slot->RecordingOwner,
 		    .bClosed = true};
 

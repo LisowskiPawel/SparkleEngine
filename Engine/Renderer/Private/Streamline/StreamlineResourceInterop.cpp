@@ -1,7 +1,6 @@
 #include "../PCH.h"
 #include "Streamline/StreamlineResourceInterop.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 class StreamlineResourceTranslation final
 {
 public:
@@ -54,4 +53,3 @@ bool IsStreamlineTextureViewValid(ERhiBackendApi backendApi, const NativeTexture
 {
 	return backendApi == ERhiBackendApi::Vulkan ? static_cast<bool>(view) : static_cast<bool>(view.Resource);
 }
-#endif

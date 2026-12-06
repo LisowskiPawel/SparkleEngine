@@ -55,6 +55,7 @@ namespace SparkleLauncher
 		QFrame* CreateOutputPane(const LauncherIconLibrary& icons, const std::function<void(QWidget*)>& registerFocusable, std::function<void(const QString&)> cancelRun);
 		QHBoxLayout* CreateOutputControls(QFrame& pane, const LauncherIconLibrary& icons, const std::function<void(QWidget*)>& registerFocusable, std::function<void(const QString&)> cancelRun);
 		void DisplaySelectedRunOutput(QListWidgetItem* currentItem);
+		void DisplayRunOutput(const RunRecord& run);
 		static void AppendRunOutput(RunRecord& run, const QString& text);
 		void UpdateRunItem(const RunRecord& run);
 		void ShowRunProgress(const RunRecord& run);
@@ -75,6 +76,5 @@ namespace SparkleLauncher
 		QIcon m_doneIcon;
 		QIcon m_canceledIcon;
 		QIcon m_failedIcon;
-		bool m_bExpanded = false;
 	};
 }

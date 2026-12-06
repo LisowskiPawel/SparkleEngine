@@ -13,12 +13,11 @@
 #include "Core/Public/Threading/ThreadOwnership.h"
 
 #include <array>
-#include <cstddef>
 #include <atomic>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <memory>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -54,8 +53,6 @@ public:
 
 	ExternalCaptureAdmission RequestExternalCapture(std::uint64_t viewportGeneration) noexcept;
 
-	RendererExecutionMode GetMode() const noexcept { return m_config.Mode; }
-
 private:
 	static constexpr std::size_t RenderThreadCommandCapacity = 64;
 
@@ -63,51 +60,38 @@ private:
 
 	template <typename TResult> static TResult ExtractControlResult(RenderControlResult result);
 
-	void Initialize();
-	void InitializeSerial();
-	void InitializeThreaded();
-	void StartRenderThread();
-	bool WaitForRenderThreadStart();
-	void HandleRenderThreadStartFailure();
+	void StartRenderThread(RendererExecutionConfig config);
 	RenderExecutionRequest TakePendingExecutionRequest();
-	void ExecuteSerialFrame();
-	void SubmitThreadedFrame();
-	void RenderThreadMain();
-	void InitializeRenderThreadContext();
-	void ProcessRenderThreadCommands();
-	void FinishRenderThread(std::exception_ptr failure) noexcept;
-	void ProcessThreadedCommand(RenderThreadCommand command);
-	void ExecuteThreadedFrame(RenderFrameQueueTicket ticket);
+	void SubmitFrame();
+	void RenderThreadMain(const RendererExecutionConfig& config);
+	bool ReportRenderThreadStart(std::exception_ptr failure);
+	void ProcessRenderThreadCommands(RendererExecutionContext& context);
+	void ProcessCommand(RendererExecutionContext& context, RenderThreadCommand command);
+	void ExecuteFrame(RendererExecutionContext& context, RenderFrameQueueTicket ticket);
 	void SettleAbandonedWork() noexcept;
 	void CancelPendingControls() noexcept;
 	void FailOutstandingViewportCaptures() noexcept;
-	void PublishReadState();
-	void DispatchControl(RendererExecutionControl control);
-	void SubmitThreadCommand(RenderThreadCommandPayload payload);
-	template <typename TCommand> RenderControlResult ExecuteSynchronousControl(TCommand command);
+	void PublishReadState(RendererExecutionContext& context);
+	void SubmitThreadCommand(RenderThreadCommandPayload payload, RenderControlCompletion* completion = nullptr);
+	RenderControlResult ExecuteSynchronousControl(RendererExecutionControl command, RenderControlCompletion& completion);
 	std::uint64_t IssueThreadCommandSequence() noexcept;
 	void SubmitResize();
-	RendererExecutionContext& GetSerialContext();
-	const RendererExecutionContext& GetSerialContext() const;
 
 	Timer* m_timer = nullptr;
 	Window* m_window = nullptr;
-	RendererExecutionConfig m_config;
 	RhiDeviceLaunch m_deviceLaunch;
 	Threading::OwnerThread m_producerOwner{"RenderCoordinator producer"};
-	std::unique_ptr<RenderFrameQueue> m_frameQueue;
-	std::unique_ptr<RenderThreadCommandQueue> m_threadCommandQueue;
-	std::unique_ptr<RendererExecutionContext> m_context;
+	RenderFrameQueue m_frameQueue;
+	RenderThreadCommandQueue m_threadCommandQueue{RenderThreadCommandCapacity};
 	std::thread m_renderThread;
 	ScopedEventHandle m_resizeHandle;
 	std::optional<RenderFrameSubmission> m_pendingSubmission;
 	std::optional<UiRenderPacket> m_pendingUi;
 	std::uint64_t m_nextThreadCommandSequence = 1;
 	std::uint64_t m_lastConsumedThreadCommandSequence = 0;
-	mutable std::mutex m_startMutex;
+	std::mutex m_startMutex;
 	std::condition_variable m_startedCondition;
-	bool m_bStarted = false;
-	bool m_bStartSucceeded = false;
+	bool m_bStartReported = false;
 	std::exception_ptr m_startFailure;
 	mutable std::mutex m_readStateMutex;
 	ViewportPresentationSnapshot m_publishedViewportPresentation;

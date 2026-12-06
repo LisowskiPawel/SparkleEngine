@@ -1,7 +1,6 @@
 #pragma once
 
 #include "/Engine/Common/Constants.hlsli"
-#include "/Engine/BRDF/Config.hlsli"
 
 namespace BRDF
 {
@@ -25,31 +24,16 @@ namespace BRDF
 
 		float Beckmann(float NoH, float alpha)
 		{
-			const float a2 = alpha * alpha;
 			const float NoH2 = NoH * NoH;
-			const float exponent = (NoH2 - 1.0f) / (a2 * NoH2);
-			return exp(exponent) / (PI * a2 * NoH2 * NoH2);
-		}
+			const float a2NoH2 = alpha * alpha * NoH2;
+			const float denominator = a2NoH2 * NoH2;
+			if (NoH <= 0.0f || denominator <= 0.0f)
+			{
+				return 0.0f;
+			}
 
-		float BlinnPhong(float NoH, float alpha)
-		{
-			const float a2 = max(alpha * alpha, EPSILON);
-			const float n = 2.0f / a2 - 2.0f;
-			return (n + 2.0f) / (2.0f * PI) * pow(max(NoH, 0.0f), n);
-		}
-
-		float Evaluate(float3 normal, float3 halfVector, float alpha)
-		{
-			const float NoH = saturate(dot(normal, halfVector));
-#if BRDF_DISTRIBUTION_MODEL == BRDF_DISTRIBUTION_GGX
-			return GGX(normal, halfVector, alpha);
-#elif BRDF_DISTRIBUTION_MODEL == BRDF_DISTRIBUTION_BECKMANN
-			return Beckmann(NoH, alpha);
-#elif BRDF_DISTRIBUTION_MODEL == BRDF_DISTRIBUTION_BLINN_PHONG
-			return BlinnPhong(NoH, alpha);
-#else
-			return GGX(normal, halfVector, alpha);
-#endif
+			const float exponent = (NoH2 - 1.0f) / a2NoH2;
+			return exp(exponent) * INV_PI / denominator;
 		}
 	}
 }

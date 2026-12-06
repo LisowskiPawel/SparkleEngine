@@ -1,8 +1,7 @@
 #include "PCH.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
 
 #include "Core/Public/Paths/PathUtils.h"
-#include "Core/Public/Paths/PathFormatting.h"
+#include "Paths/PathFormatting.h"
 
 #include <algorithm>
 #include <cwctype>
@@ -49,23 +48,6 @@ namespace Paths
 		return path;
 	}
 
-	std::string MakeProjectRelativeString(const std::filesystem::path& path)
-	{
-		if (path.empty())
-		{
-			return {};
-		}
-
-		const std::filesystem::path normalizedPath = Normalize(path);
-		const std::filesystem::path& projectRoot = Filesystem::GetProjectPath();
-		if (const auto relativePath = TryMakeRelativeUnderRoot(normalizedPath, projectRoot))
-		{
-			return relativePath->generic_string();
-		}
-
-		return normalizedPath.generic_string();
-	}
-
 	std::filesystem::path Normalize(const std::filesystem::path& path)
 	{
 		if (path.empty())
@@ -82,22 +64,6 @@ namespace Paths
 			return canonical;
 		}
 		return normalized;
-	}
-
-	std::optional<std::filesystem::path> ResolveRelativePath(const std::filesystem::path& baseDirectory, const std::filesystem::path& path)
-	{
-		if (path.empty())
-		{
-			return std::nullopt;
-		}
-
-		std::filesystem::path resolvedPath = path;
-		if (!resolvedPath.is_absolute())
-		{
-			resolvedPath = baseDirectory / resolvedPath;
-		}
-
-		return Normalize(resolvedPath);
 	}
 
 	std::string MakeSafePathComponent(std::string_view value)

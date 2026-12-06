@@ -26,10 +26,6 @@ namespace Assets
 		{
 			throw Diagnostics::Error("Invalid cooked mesh asset header; recook the asset");
 		}
-		if (header.assetKind != CookedMeshAssetKind::Static && header.assetKind != CookedMeshAssetKind::Skeletal)
-		{
-			throw Diagnostics::Error("Invalid cooked mesh asset kind");
-		}
 	}
 
 	static void ValidateSkinStream(const CookedMeshAssetHeader& header)
@@ -45,7 +41,7 @@ namespace Assets
 
 	static MeshData DecodeGeometry(CookedAssetByteReader& reader, const CookedMeshAssetHeader& header, CookedAssetAllocationBudget& budget)
 	{
-		const auto vertices = reader.ReadArrayBytes<CookedMeshVertex>(header.vertexCount);
+		const auto vertices = reader.ReadArrayBytes(header.vertexCount, sizeof(CookedMeshVertex));
 		MeshData geometry;
 		budget.ReserveArray<VertexData>(header.vertexCount);
 		geometry.vertices.resize(header.vertexCount);
@@ -78,18 +74,17 @@ namespace Assets
 		CookedAssetByteReader reader(bytes, budget);
 		const auto header = reader.Read<CookedMeshAssetHeader>();
 		ValidateMeshHeader(header);
-		ValidateSkinStream(header);
-
-		MeshData geometry = DecodeGeometry(reader, header, budget);
-		const auto skin = reader.ReadArrayBytes<CookedMeshSkinInfluence>(header.skinInfluenceCount);
-		if (reader.GetRemainingByteCount() != 0)
-		{
-			throw Diagnostics::Error("Cooked mesh asset contains unexpected trailing bytes");
-		}
-
 		if (expectedKind != header.assetKind)
 		{
 			throw Diagnostics::Error(std::format("Cooked scene mesh asset kind does not match manifest for asset {}", Formatting::FormatHexUInt64(assetId)));
+		}
+		ValidateSkinStream(header);
+
+		MeshData geometry = DecodeGeometry(reader, header, budget);
+		const auto skin = reader.ReadArrayBytes(header.skinInfluenceCount, sizeof(CookedMeshSkinInfluence));
+		if (reader.GetRemainingByteCount() != 0)
+		{
+			throw Diagnostics::Error("Cooked mesh asset contains unexpected trailing bytes");
 		}
 
 		// Bound the shared allocation's object and control-block storage during decoding.

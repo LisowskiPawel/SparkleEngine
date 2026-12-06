@@ -33,9 +33,10 @@ RenderFrameGraphSettings FramePipeline::ResolveFrameGraphSettings() const noexce
 	const RenderViewportExtent outputExtent = ResolveOutputExtent();
 	const ResolvedViewportDisplaySettings displaySettings = ResolvedViewportDisplaySettings::Resolve(m_viewportRenderRequest.Exposure);
 	const RenderViewportExtent configuredRenderExtent = m_imageProviders->ResolveRenderExtent(outputExtent);
+	const bool bUseConfiguredRenderExtent = ResolveSceneUpscalingMethod(m_viewportRenderRequest.ViewMode) == SceneUpscalingMethod::ConfiguredProvider;
 
 	return RenderFrameGraphSettings{
-	    .RenderExtent = ResolveSceneRenderExtent(m_viewportRenderRequest.ViewMode, outputExtent, configuredRenderExtent),
+	    .RenderExtent = bUseConfiguredRenderExtent ? configuredRenderExtent : outputExtent,
 	    .OutputExtent = outputExtent,
 	    .ExposureMeteringMethod = displaySettings.ExposureMeteringMethod,
 	    .PresentationTarget = ShouldOutputToBackBuffer() ? FramePresentationTarget::BackBuffer : FramePresentationTarget::ViewportProduct,
@@ -52,7 +53,7 @@ void FramePipeline::InitializeFrameGraph(const RenderFrameGraphSettings& setting
 	RenderRayTracingScene& rayTracingScene = m_renderScene->GetRayTracingScene();
 	auto frameGraph = std::make_unique<FrameGraph>(m_deviceServices.GetRenderHardwareInterface(), m_window);
 	FrameGraphBuilder builder(*frameGraph, m_renderPassRuntimeCache);
-	m_frameResources = CreateRenderFrameGraphResources(builder, settings);
+	m_frameHistory = CreateRenderFrameGraphResources(builder, settings).History;
 
 	m_frameGraphSettings = settings;
 	m_builtGBufferAlgorithm = CVarGBufferAlgorithm.Get();
@@ -89,7 +90,7 @@ void FramePipeline::InvalidateViewHistory(RenderViewInvalidationReason reason) n
 {
 	if (m_frameGraph != nullptr)
 	{
-		InvalidateFrameHistory(*m_frameGraph, m_frameResources.History);
+		InvalidateFrameHistory(*m_frameGraph, m_frameHistory);
 	}
 	m_renderViewState->Invalidate(reason);
 	m_imageProviders->ResetHistory();

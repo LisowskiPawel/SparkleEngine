@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <system_error>
+#include <unordered_set>
 
 namespace SparkleLauncher
 {
@@ -70,26 +71,6 @@ namespace SparkleLauncher
 		return "DevelopmentEditor";
 	}
 
-	static void ResolveRequiredCookTools(CookOperationPlan& plan)
-	{
-#if SPARKLE_ENABLE_SHADER_COMPILER
-		if (IncludesCookScope(plan, CookWorkspaceScope::Shaders))
-		{
-			plan.RequiredToolPaths.push_back(ResolveToolExecutable(plan.Request.WorkspaceRoot, "ShaderCompiler", plan.ToolProfile));
-		}
-#endif
-#if SPARKLE_ENABLE_CONTENT_PIPELINE
-		if (IncludesCookScope(plan, CookWorkspaceScope::Textures) || IncludesCookScope(plan, CookWorkspaceScope::SceneAssets))
-		{
-			plan.RequiredToolPaths.push_back(ResolveToolExecutable(plan.Request.WorkspaceRoot, "AssetCooker", plan.ToolProfile));
-		}
-		if (IncludesCookScope(plan, CookWorkspaceScope::Textures))
-		{
-			plan.RequiredToolPaths.push_back(ResolveToolExecutable(plan.Request.WorkspaceRoot, "TextureCooker", plan.ToolProfile));
-		}
-#endif
-	}
-
 	static bool ValidateCookScopes(CookOperationPlan& plan)
 	{
 		if (plan.Kind == CookOperationKind::CookWorkspace && plan.Request.SelectedScopes.empty())
@@ -97,60 +78,27 @@ namespace SparkleLauncher
 			plan.ReadinessMessages.push_back("Select at least one output to cook.");
 			return false;
 		}
-		if (plan.Kind == CookOperationKind::CookAllAssets)
-		{
-#if !SPARKLE_ENABLE_CONTENT_PIPELINE && !SPARKLE_ENABLE_SHADER_COMPILER
-			plan.ReadinessMessages.push_back("No cook features are enabled in this workspace configuration.");
-			return false;
-#else
-			return true;
-#endif
-		}
-		bool bSupported = true;
-#if !SPARKLE_ENABLE_SHADER_COMPILER
-		if (IncludesCookScope(plan, CookWorkspaceScope::Shaders))
-		{
-			bSupported = false;
-			plan.ReadinessMessages.push_back("ShaderCompiler is disabled in this workspace configuration.");
-		}
-#endif
-#if !SPARKLE_ENABLE_CONTENT_PIPELINE
-		if (IncludesCookScope(plan, CookWorkspaceScope::Textures) || IncludesCookScope(plan, CookWorkspaceScope::SceneAssets))
-		{
-			bSupported = false;
-			plan.ReadinessMessages.push_back("Content pipeline tools are disabled in this workspace configuration.");
-		}
-#endif
-		return bSupported;
+		return true;
 	}
 
-	static bool CheckRequiredCookTools(CookOperationPlan& plan)
+	static bool CheckCookTool(const std::filesystem::path& toolPath, std::vector<std::string>& messages)
 	{
-		bool bRequiredCookToolsAvailable = true;
-		for (const std::filesystem::path& toolPath : plan.RequiredToolPaths)
+		std::error_code errorCode;
+		if (!std::filesystem::is_regular_file(toolPath, errorCode))
 		{
-			std::error_code errorCode;
-			const bool bToolAvailable = std::filesystem::is_regular_file(toolPath, errorCode) && !errorCode;
-			if (!bToolAvailable)
-			{
-				bRequiredCookToolsAvailable = false;
-				plan.ReadinessMessages.push_back("Cook tool is missing; sync products or build cooking tools: " + toolPath.string());
-				continue;
-			}
+			messages.push_back("Cook tool is missing; sync products or build cooking tools: " + toolPath.string());
+			return false;
+		}
 
-			const std::vector<std::string> missingSupportEntries = FindMissingCookToolSupport(toolPath);
-			if (missingSupportEntries.empty())
-			{
-				continue;
-			}
-
-			bRequiredCookToolsAvailable = false;
-
-			plan.ReadinessMessages.push_back(
+		const auto missingSupportEntries = FindMissingCookToolSupport(toolPath);
+		if (!missingSupportEntries.empty())
+		{
+			messages.push_back(
 			    "Cook tool runtime support bundle is incomplete beside " + toolPath.filename().string()
 			    + "; sync the complete product bundle or rebuild cooking tools: " + Strings::Join(missingSupportEntries, ", "));
+			return false;
 		}
-		return bRequiredCookToolsAvailable;
+		return true;
 	}
 
 	static void NormalizeCookScopes(CookOperationPlan& plan)
@@ -181,13 +129,26 @@ namespace SparkleLauncher
 		NormalizeCookScopes(plan);
 		plan.ToolProfile = ResolveCookToolProfile(plan.Request.GameProfile);
 		plan.CookedOutputDirectory = Filesystem::ShowcaseCookedDirectory(SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot).ProductRoot);
-		ResolveRequiredCookTools(plan);
 	}
 
 	bool CheckCookInputs(CookOperationPlan& plan)
 	{
 		const bool bScopesSupported = ValidateCookScopes(plan);
-		const bool bToolsAvailable = CheckRequiredCookTools(plan);
+		bool bToolsAvailable = true;
+		std::unordered_set<std::filesystem::path> checkedTools;
+		for (const auto& step : plan.Steps)
+		{
+			const auto& executable = step.Request.ExecutablePath;
+			if (!step.bDestructive && checkedTools.insert(executable).second)
+			{
+				bToolsAvailable &= CheckCookTool(executable, plan.ReadinessMessages);
+			}
+		}
+		if (IncludesCookScope(plan, CookWorkspaceScope::Textures))
+		{
+			const auto textureCooker = ResolveToolExecutable(plan.Request.WorkspaceRoot, "TextureCooker", plan.ToolProfile);
+			bToolsAvailable &= CheckCookTool(textureCooker, plan.ReadinessMessages);
+		}
 		return bScopesSupported && bToolsAvailable;
 	}
 }

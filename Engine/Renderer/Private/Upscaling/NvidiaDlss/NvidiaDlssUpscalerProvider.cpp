@@ -3,42 +3,30 @@
 
 #include "Upscaling/NvidiaDlss/StreamlineDlssEvaluation.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include "Streamline/StreamlineRuntimeSupport.h"
+#include "Streamline/StreamlineFeatureSupport.h"
 
-  #include <sl.h>
-  #include <sl_dlss.h>
-#endif
+#include <sl.h>
+#include <sl_dlss.h>
 
 class NvidiaDlssUpscalerProviderConstants final
 {
 public:
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	static constexpr std::uint32_t kDlssViewportId = 1u;
-#endif
 };
 
 bool NvidiaDlssUpscalerProvider::Initialize(const RhiCapabilities& capabilities, RhiNativeDeviceQueueInterop nativeInterop)
 {
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	m_bInitialized = IsStreamlineFeatureSupported(sl::kFeatureDLSS, capabilities, nativeInterop);
 	return m_bInitialized;
-#else
-	(void) capabilities;
-	(void) nativeInterop;
-	return false;
-#endif
 }
 
 RenderViewportExtent NvidiaDlssUpscalerProvider::ResolveRenderExtent(RenderViewportExtent outputExtent) noexcept
 {
 	RenderViewportExtent providerRenderExtent = {};
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	if (m_bInitialized)
 	{
 		providerRenderExtent = QueryStreamlineDlssOptimalRenderExtent(outputExtent, m_frameState.GetRequestedQualityMode());
 	}
-#endif
 	return m_frameState.StoreResolution(outputExtent, providerRenderExtent);
 }
 
@@ -54,22 +42,15 @@ bool NvidiaDlssUpscalerProvider::Evaluate(const UpscalerEvaluationDesc& evaluati
 		return false;
 	}
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	return EvaluateStreamlineDlssFrame(m_frameState.GetFrameInput(), m_frameState.GetQualityMode(), sl::ViewportHandle{NvidiaDlssUpscalerProviderConstants::kDlssViewportId}, evaluation);
-#else
-	(void) evaluation;
-	return false;
-#endif
 }
 
 void NvidiaDlssUpscalerProvider::Shutdown() noexcept
 {
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
 	if (m_bInitialized)
 	{
 		(void) slFreeResources(sl::kFeatureDLSS, sl::ViewportHandle{NvidiaDlssUpscalerProviderConstants::kDlssViewportId});
 	}
-#endif
 	m_bInitialized = false;
 	m_frameState.Reset();
 }

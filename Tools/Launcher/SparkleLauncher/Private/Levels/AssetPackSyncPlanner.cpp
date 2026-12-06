@@ -1,115 +1,66 @@
 #include "Levels/AssetPackSyncPlanner.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Paths/PathUtils.h"
 #include "ProjectLevelCatalog.h"
 
 #include <algorithm>
-#include <set>
+#include <system_error>
 #include <utility>
 
 namespace SparkleLauncher
 {
-	std::string FindAssetPackAcquisitionBlocker(const ProjectLevelCatalog& catalog, std::string_view packId)
+	LevelAcquisition PlanLevelAcquisition(const ProjectLevelCatalog& catalog, const ProjectLevelCatalogEntry& level)
 	{
-		while (!packId.empty())
+		std::error_code error;
+		if (!std::filesystem::is_regular_file(level.sourcePath, error))
 		{
-			const ProjectAssetPack& pack = catalog.assetPacks.find(packId)->second;
-			if (!pack.bDownloadSupported && !catalog.IsAssetPackPayloadPresent(pack))
-			{
-				return "Asset pack '" + pack.id + "' is required but has no supported acquisition path.";
-			}
-			packId = pack.parentPackId;
+			return {.Blocker = "Level definition is missing: " + level.sourcePath.string()};
 		}
-		return {};
+
+		LevelAcquisition result;
+		const auto pack = catalog.assetPacks.find(level.assetPackId);
+		if (pack != catalog.assetPacks.end())
+		{
+			const auto& entry = pack->second;
+			if (const auto missing = entry.FindMissingInput())
+			{
+				if (entry.sourceUrl.empty())
+				{
+					std::string reason = "Obtain asset pack '" + entry.displayName + "' manually. Missing input: " + missing->string();
+					if (!entry.sourcePageUrl.empty())
+					{
+						reason += "\nSource: " + entry.sourcePageUrl;
+					}
+					return {.Blocker = std::move(reason)};
+				}
+				result.Pack = &entry;
+			}
+		}
+
+		const auto& source = level.sceneSourcePath;
+		const bool bSourceMissing = !source.empty() && !std::filesystem::is_regular_file(source, error);
+		const bool bPackCanSupplySource = bSourceMissing && result.Pack != nullptr;
+		if (bSourceMissing && (!bPackCanSupplySource || !Paths::IsUnderRoot(source, result.Pack->extractionPath)))
+		{
+			return {.Blocker = "Scene source is missing: " + source.string()};
+		}
+		return result;
 	}
 
-	class AssetPackSyncPlanner final
+	void RequireLevelSourceInputs(const ProjectLevelCatalog& catalog, std::span<const std::string> levelIds)
 	{
-	public:
-		AssetPackSyncPlanner(const ProjectLevelCatalog& catalog, std::span<const std::string> requestedLevelIds, bool bRequireGameSupport) noexcept :
-		    m_catalog(catalog),
-		    m_requestedLevelIds(requestedLevelIds),
-		    m_bRequireGameSupport(bRequireGameSupport)
+		for (const auto& id : levelIds)
 		{
-		}
-
-		std::vector<std::string> Build()
-		{
-			AppendSelectedLevelPacks();
-			return std::move(m_packIds);
-		}
-
-	private:
-		void AppendSelectedLevelPacks()
-		{
-			if (!m_requestedLevelIds.empty())
+			const auto level = std::ranges::find(catalog.levels, id, &ProjectLevelCatalogEntry::id);
+			if (level == catalog.levels.end())
 			{
-				for (const std::string& levelId : m_requestedLevelIds)
-				{
-					const auto level = std::find_if(m_catalog.levels.begin(), m_catalog.levels.end(), [&levelId](const ProjectLevelCatalogEntry& candidate) { return candidate.id == levelId; });
-					if (level == m_catalog.levels.end())
-					{
-						throw Diagnostics::Error("Requested level '" + levelId + "' is not present in the level catalog.");
-					}
-					AppendLevelPack(*level, m_bRequireGameSupport);
-				}
-				return;
+				throw Diagnostics::Error("Level '" + id + "' is no longer in Levels.catalog.");
 			}
-
-			for (const ProjectLevelCatalogEntry& level : m_catalog.levels)
+			if (const auto missing = catalog.FindMissingLevelSourceInput(*level))
 			{
-				if (!level.bSelected || level.assetPackId.empty())
-				{
-					continue;
-				}
-				AppendLevelPack(level, true);
+				throw Diagnostics::Error("Level '" + id + "' is missing required source input: " + missing->string());
 			}
 		}
-
-		void AppendLevelPack(const ProjectLevelCatalogEntry& level, bool bSelected)
-		{
-			if (level.assetPackId.empty())
-			{
-				return;
-			}
-
-			const ProjectAssetPack& pack = m_catalog.assetPacks.at(level.assetPackId);
-			if (bSelected && !pack.bGameSupported)
-			{
-				throw Diagnostics::Error("Selected level '" + level.id + "' requires game-unsupported asset pack '" + pack.id + "': " + pack.gameBlocker);
-			}
-			const std::string blocker = FindAssetPackAcquisitionBlocker(m_catalog, pack.id);
-			if (!blocker.empty())
-			{
-				throw Diagnostics::Error(blocker);
-			}
-			AppendPackAndParents(pack);
-		}
-
-		void AppendPackAndParents(const ProjectAssetPack& pack)
-		{
-			if (m_appendedIds.contains(pack.id))
-			{
-				return;
-			}
-			if (!pack.parentPackId.empty())
-			{
-				AppendPackAndParents(m_catalog.assetPacks.at(pack.parentPackId));
-			}
-
-			m_appendedIds.insert(pack.id);
-			m_packIds.push_back(pack.id);
-		}
-
-		const ProjectLevelCatalog& m_catalog;
-		std::span<const std::string> m_requestedLevelIds;
-		bool m_bRequireGameSupport;
-		std::set<std::string, std::less<>> m_appendedIds;
-		std::vector<std::string> m_packIds;
-	};
-
-	std::vector<std::string> BuildAssetPackSyncPlan(const ProjectLevelCatalog& catalog, std::span<const std::string> requestedLevelIds, bool bRequireGameSupport)
-	{
-		return AssetPackSyncPlanner(catalog, requestedLevelIds, bRequireGameSupport).Build();
 	}
 }

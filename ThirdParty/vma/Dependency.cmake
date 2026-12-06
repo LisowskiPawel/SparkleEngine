@@ -12,7 +12,7 @@ if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
 endif()
 
 sparkle_add_source_package(Vulkan::Vulkan Vulkan-Headers "${Vulkan_VERSION}"
-    Apache-2.0 "https://github.com/KhronosGroup/Vulkan-Headers/tree/v${Vulkan_VERSION}")
+    Apache-2.0)
 
 add_library(SparkleVMA STATIC "${CMAKE_CURRENT_LIST_DIR}/Bindings/VmaImplementation.cpp")
 target_compile_features(SparkleVMA PRIVATE cxx_std_14)

@@ -77,7 +77,7 @@ target_include_directories(TextureCooker
 
 target_compile_features(TextureCooker PRIVATE cxx_std_20)
 
-sparkle_target_precompile_headers(TextureCooker
+target_precompile_headers(TextureCooker PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 
@@ -86,7 +86,7 @@ target_link_libraries(TextureCooker
         DirectXTex
         ToolSupport
         SparkleCore
-        enkiTS
+        CookTaskRange
         TextureCookShared
         zlibstatic
         SparkleRHIContracts

@@ -1,12 +1,13 @@
 #pragma once
 
-#include "Frame/RenderFrameTime.h"
 #include "Renderer/Public/UI/UiRenderPacket.h"
 #include "Rendering/RenderFrameSubmission.h"
+
+#include <chrono>
 
 struct RenderExecutionRequest final
 {
 	RenderFrameSubmission Submission;
-	RenderFrameTime Time;
+	std::chrono::duration<double> UnscaledDelta{};
 	UiRenderPacket Ui;
 };

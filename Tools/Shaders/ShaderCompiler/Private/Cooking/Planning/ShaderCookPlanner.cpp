@@ -2,8 +2,6 @@
 
 #include "Cooking/Planning/ShaderCookPlanner.h"
 
-#include "SourceAssetPaths.h"
-
 #include "Compiler/ShaderSourceMountTable.h"
 #include "Cooking/Planning/Dependencies/ShaderDependencyManifest.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -23,9 +21,7 @@ std::vector<ShaderCookDesc> SelectShadersForCook(const ShaderCookSettings& setti
 	std::unordered_set<ShaderTypeId> affectedShaderTypes;
 	if (!settings.changedVirtualPaths.empty())
 	{
-		const auto engineSourceRoot = SparkleTools::GetSourceAssetRoot(SparkleTools::SourceAssetType::Shader, SparkleTools::SourceAssetRoot::Engine);
-		const auto projectSourceRoot = SparkleTools::GetSourceAssetRoot(SparkleTools::SourceAssetType::Shader, SparkleTools::SourceAssetRoot::Project);
-		const ShaderSourceMountTable sourceMounts(engineSourceRoot, projectSourceRoot);
+		const auto& sourceMounts = ShaderSourceMountTable::WorkspaceMounts();
 		std::vector<std::string> canonicalChangedPaths;
 		canonicalChangedPaths.reserve(settings.changedVirtualPaths.size());
 		for (const std::string& changedPath : settings.changedVirtualPaths)

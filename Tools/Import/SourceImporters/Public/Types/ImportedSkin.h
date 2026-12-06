@@ -36,9 +36,7 @@ struct ImportedJoint
 
 struct ImportedSkeleton
 {
-	std::string name;
 	std::uint32_t sourceSkinIndex = 0;
-	std::uint32_t sourceSkeletonRootNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
 	std::vector<ImportedJoint> joints;
 
 	bool IsValid() const noexcept;

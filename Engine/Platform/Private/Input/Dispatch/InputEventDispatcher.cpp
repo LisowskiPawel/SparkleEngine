@@ -3,11 +3,30 @@
 
 #include <algorithm>
 
+struct DeferredInputDrain final
+{
+	bool& Active;
+
+	~DeferredInputDrain() { Active = false; }
+};
+
+InputEventDispatcher::ActiveDelivery::ActiveDelivery(ActiveDelivery*& active, bool bPointerEvent) noexcept :
+    Slot(active),
+    Previous(std::exchange(active, this)),
+    bPointer(bPointerEvent)
+{
+}
+
+InputEventDispatcher::ActiveDelivery::~ActiveDelivery()
+{
+	Slot = Previous;
+}
+
 void InputEventDispatcher::Unsubscribe(EventHandle handle)
 {
 	auto removeByHandle = [handle](auto& callbacks)
 	{
-		std::erase_if(callbacks, [handle](const auto& entry) { return entry.Handle == handle; });
+		std::erase_if(callbacks, [handle](const auto& entry) { return entry->Handle == handle; });
 	};
 
 	std::apply([&removeByHandle](auto&... callbacks) { (removeByHandle(callbacks), ...); }, m_callbacks);
@@ -15,32 +34,19 @@ void InputEventDispatcher::Unsubscribe(EventHandle handle)
 
 void InputEventDispatcher::ProcessDeferredEvents()
 {
-	if (m_bIsProcessingDeferredEvents)
+	if (std::exchange(m_bIsProcessingDeferredEvents, true))
 	{
 		return;
 	}
 
-	m_bIsProcessingDeferredEvents = true;
-	try
+	const DeferredInputDrain drain{m_bIsProcessingDeferredEvents};
+	while (!m_deferredEvents.empty())
 	{
-		while (!m_deferredEvents.empty())
-		{
-			// Remove before invoking user code, which can clear, append or recursively process the queue.
-			const RoutedInputEvent routedEvent = std::move(m_deferredEvents.front());
-			m_deferredEvents.pop_front();
-			const auto dispatchEvent = [&](const auto& event)
-			{
-				DispatchToCallbacks(event, DispatchMode::Deferred, routedEvent.TargetLayer);
-			};
-			std::visit(dispatchEvent, routedEvent.Event);
-		}
+		// Remove before invoking user code, which can clear, append or recursively process the queue.
+		const RoutedInputEvent routedEvent = std::move(m_deferredEvents.front());
+		m_deferredEvents.pop_front();
+		std::visit([&](const auto& event) { DispatchToCallbacks(event, DispatchMode::Deferred, routedEvent.TargetLayer); }, routedEvent.Event);
 	}
-	catch (...)
-	{
-		m_bIsProcessingDeferredEvents = false;
-		throw;
-	}
-	m_bIsProcessingDeferredEvents = false;
 }
 
 void InputEventDispatcher::ClearDeferredEvents()
@@ -50,9 +56,9 @@ void InputEventDispatcher::ClearDeferredEvents()
 
 void InputEventDispatcher::CancelAllEvents()
 {
-	for (auto& epoch : m_layerEpochs)
+	for (auto* delivery = m_activeDelivery; delivery; delivery = delivery->Previous)
 	{
-		++epoch;
+		delivery->Canceled.fill(true);
 	}
 	m_deferredEvents.clear();
 }
@@ -60,7 +66,10 @@ void InputEventDispatcher::CancelAllEvents()
 void InputEventDispatcher::CancelLayerEvents(InputLayer layer)
 {
 	const auto index = static_cast<std::size_t>(layer);
-	++m_layerEpochs[index];
+	for (auto* delivery = m_activeDelivery; delivery; delivery = delivery->Previous)
+	{
+		delivery->Canceled[index] = true;
+	}
 	for (auto& event : m_deferredEvents)
 	{
 		if (event.TargetLayer == layer)
@@ -73,6 +82,12 @@ void InputEventDispatcher::CancelLayerEvents(InputLayer layer)
 
 void InputEventDispatcher::CancelPointerEvents()
 {
-	++m_pointerEpoch;
+	for (auto* delivery = m_activeDelivery; delivery; delivery = delivery->Previous)
+	{
+		if (delivery->bPointer)
+		{
+			delivery->Canceled.fill(true);
+		}
+	}
 	std::erase_if(m_deferredEvents, [](const RoutedInputEvent& event) { return !std::holds_alternative<KeyboardEvent>(event.Event); });
 }

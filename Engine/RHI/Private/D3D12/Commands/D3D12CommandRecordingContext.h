@@ -3,7 +3,6 @@
 #include "Commands/RhiCommandRecordingLease.h"
 #include "Frame/RhiFrameConstants.h"
 #include "D3D12/Commands/D3D12RecordingUploadPage.h"
-#include "D3D12/Descriptors/D3D12DescriptorHandle.h"
 
 #include <array>
 #include <cstdint>
@@ -15,7 +14,6 @@
 #include <vector>
 #include <wrl/client.h>
 
-class D3D12DescriptorHeapManager;
 class D3D12RenderCommandList;
 class D3D12RenderHardwareInterface;
 class D3D12Rhi;
@@ -27,9 +25,7 @@ public:
 	static constexpr std::uint32_t MaximumContextsPerFrameQueue = 8;
 
 	static constexpr std::uint64_t UploadPageCapacityInBytes = 256 * 1024;
-	static constexpr std::uint32_t DescriptorPageCapacity = 256;
-
-	D3D12CommandRecordingContext(D3D12Rhi& rhi, D3D12RenderHardwareInterface& hardwareInterface, D3D12DescriptorHeapManager& descriptorHeapManager, std::uint32_t maximumFramesInFlight) noexcept;
+	D3D12CommandRecordingContext(D3D12Rhi& rhi, D3D12RenderHardwareInterface& hardwareInterface, std::uint32_t maximumFramesInFlight) noexcept;
 	~D3D12CommandRecordingContext() noexcept;
 
 	D3D12CommandRecordingContext(const D3D12CommandRecordingContext&) = delete;
@@ -64,13 +60,11 @@ private:
 		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList7> NativeCommandList;
 		std::unique_ptr<D3D12RenderCommandList> CommandList;
 		D3D12RecordingUploadPage UploadPage;
-		D3D12DescriptorHandle DescriptorPage;
 		RhiSubmissionToken RetirementToken = {};
 		RhiCommandRecordingOwner RecordingOwner = {};
 		std::thread::id RecordingThread;
 		std::uint32_t FrameSlot = 0;
 		std::uint32_t ContextIndex = 0;
-		std::uint32_t DescriptorOffset = 0;
 		ERhiQueueType QueueType = ERhiQueueType::Graphics;
 		SlotState State = SlotState::Available;
 	};
@@ -86,7 +80,7 @@ private:
 	void InitializeSlots();
 	CommandSlot& CreateSlot(ERhiQueueType queueType, std::uint32_t frameIndex);
 	void CreateNativeCommandObjects(CommandSlot& slot);
-	void InitializeSlotResources(CommandSlot& slot);
+	void InitializeUploadPage(CommandSlot& slot);
 	void NameSlotObjects(CommandSlot& slot) const noexcept;
 	void WaitForFrameStateRetirement(const QueueFrameState& frameState) noexcept;
 	void ResetSlot(CommandSlot& slot) noexcept;
@@ -95,19 +89,15 @@ private:
 	void ReleaseSlot(CommandSlot& slot) noexcept;
 	CommandSlot* ConsumeClosedLease(RhiCommandRecordingLease&& lease) noexcept;
 	void ResolveSubmittedSlot(CommandSlot& slot, RhiSubmissionToken token) noexcept;
-	RhiTransientDescriptorRange AllocateDescriptors(CommandSlot& slot, std::uint32_t count) noexcept;
-	void ReleaseDescriptorPages() noexcept;
 
 	static void BeginLease(void* state) noexcept;
 	static void CloseLease(void* state) noexcept;
-	static void ReleaseLease(void* state, bool bClosed) noexcept;
-	static RhiTransientDescriptorRange AllocateLeaseDescriptors(void* state, std::uint32_t count) noexcept;
+	static void ReleaseLease(void* state) noexcept;
 	static const wchar_t* QueueTypeName(ERhiQueueType queueType) noexcept;
 	[[noreturn]] static void FailClose(const CommandSlot& slot, HRESULT result) noexcept;
 	[[noreturn]] static void FailExhausted(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 
 	D3D12Rhi* m_rhi = nullptr;
 	D3D12RenderHardwareInterface* m_hardwareInterface = nullptr;
-	D3D12DescriptorHeapManager* m_descriptorHeapManager = nullptr;
 	std::vector<std::array<QueueFrameState, RhiQueueTypeCount>> m_frames;
 };

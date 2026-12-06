@@ -38,11 +38,11 @@ namespace ExrSourceLoading
 	}
 }
 
-TextureSource LoadExrTextureSource(std::span<const std::uint8_t> bytes, const TextureCookRequest& request, TextureCookMemoryLimiter& processingMemory)
+TextureSource LoadExrTextureSource(std::span<const std::uint8_t> bytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
 	const auto metadata = ExrSourceLoading::ReadMetadata(bytes);
 	TextureSource source;
-	const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), request);
+	const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), policy);
 	source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
 
 	int width = 0;

@@ -50,16 +50,12 @@ namespace SparkleLauncher
 		{
 			return;
 		}
-#if SPARKLE_ENABLE_CONTENT_PIPELINE
 		const auto assetCookerOutputs = outputs.ToolTargetOutputs("AssetCooker", request.EditorProfile);
 		AppendTargetFiles(paths, assetCookerOutputs, "AssetCooker", "AssetCooker executable outputs.");
 		const auto textureCookerOutputs = outputs.ToolTargetOutputs("TextureCooker", request.EditorProfile);
 		AppendTargetFiles(paths, textureCookerOutputs, "TextureCooker", "TextureCooker executable outputs.");
-#endif
-#if SPARKLE_ENABLE_SHADER_COMPILER
 		const auto shaderCompilerOutputs = outputs.ToolTargetOutputs("ShaderCompiler", request.EditorProfile);
 		AppendTargetFiles(paths, shaderCompilerOutputs, "ShaderCompiler", "ShaderCompiler executable outputs.");
-#endif
 	}
 
 	static void AppendBuildCleanPaths(const ActionCleanTargetRequest& request, const SparkleTools::ToolOutputPaths& outputs, std::vector<MaintenanceCleanPathSpec>& paths)

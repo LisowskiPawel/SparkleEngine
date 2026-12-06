@@ -66,8 +66,6 @@ public:
 
 	std::uint64_t GetSceneGeneration() const noexcept { return m_sceneGeneration; }
 
-	std::uint64_t GetSequenceNumber() const noexcept { return m_sequenceNumber; }
-
 	std::uint64_t GetStructuralRevision() const noexcept { return m_structuralRevision; }
 
 	std::uint64_t GetMaterialRevision() const noexcept { return m_materialRevision; }

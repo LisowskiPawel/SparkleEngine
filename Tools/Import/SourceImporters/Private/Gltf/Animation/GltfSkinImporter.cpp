@@ -179,9 +179,7 @@ namespace GltfSkinImporter
 		}
 
 		ImportedSkeleton skeleton;
-		skeleton.name = skin->name != nullptr ? skin->name : "";
 		skeleton.sourceSkinIndex = sourceSkinIndex;
-		skeleton.sourceSkeletonRootNodeIndex = skin->skeleton != nullptr ? static_cast<std::uint32_t>(cgltf_node_index(data, skin->skeleton)) : (std::numeric_limits<std::uint32_t>::max)();
 		skeleton.joints.reserve(skin->joints_count);
 		const DirectX::XMMATRIX skinReferenceToWorld = ComputeSkinReferenceToWorldTransform(skin);
 		const DirectX::XMMATRIX worldToSkinReference = InvertSkinTransform(skinReferenceToWorld, "skin-reference-to-world");

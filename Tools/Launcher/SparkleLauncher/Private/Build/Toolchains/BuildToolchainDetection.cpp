@@ -96,7 +96,6 @@ namespace SparkleLauncher
 	BuildToolchainStatus DetectBuildToolchain(WorkspaceIde preferredIde, WorkspaceCompiler compiler)
 	{
 		BuildToolchainStatus status;
-		const WorkspaceFeatureSettings featureSettings = GetLauncherWorkspaceFeatureSettings();
 		status.Generator = ResolveGenerator();
 		status.Platform = ResolvePlatform();
 		status.Compiler = compiler;
@@ -172,34 +171,16 @@ namespace SparkleLauncher
 		    qt.bFoundMsvcKit ? qt.QtRootPath : (!qt.MingwCandidates.empty() ? qt.MingwCandidates.front() : std::filesystem::path()),
 		    BuildQtToolchainStatusDetail(qt)));
 
-#if SPARKLE_ENABLE_SHADER_COMPILER
 		const ShaderCompilerSdkStatus shaderCompilerSdk = DetectShaderCompilerSdk();
 		status.ShaderCompilerSdkRoot = shaderCompilerSdk.Root;
-		status.bConfigurePrerequisitesAvailable = shaderCompilerSdk.bAvailable;
 
 		status.Items.push_back(
 		    MakeToolStatus("shader-compiler-sdk", "Shader compiler SDK (DXC + Slang bundle)", false, shaderCompilerSdk.bAvailable, shaderCompilerSdk.Root, shaderCompilerSdk.Detail));
-#else
-		status.bConfigurePrerequisitesAvailable = true;
-#endif
 
-		const bool bVulkanSdkRequired = featureSettings.bNvidiaStreamlineEnabled;
 		const VulkanSdkStatus vulkanSdk = DetectVulkanSdk();
 		status.VulkanSdkRoot = vulkanSdk.Root;
-		std::string vulkanDetail;
-		if (bVulkanSdkRequired)
-		{
-			vulkanDetail = vulkanSdk.bAvailable ? "Required for enabled NVIDIA Streamline and Vulkan-backed renderer integrations. " + vulkanSdk.Detail : vulkanSdk.Detail;
-		}
-		else
-		{
-			vulkanDetail = vulkanSdk.bAvailable ? "Optional Vulkan SDK root: " + vulkanSdk.Root.string() : "Optional unless Vulkan-backed integrations are enabled.";
-		}
-		status.Items.push_back(MakeToolStatus("vulkan-sdk", "Vulkan SDK", false, vulkanSdk.bAvailable, vulkanSdk.Root, std::move(vulkanDetail)));
-		if (bVulkanSdkRequired)
-		{
-			status.bConfigurePrerequisitesAvailable = status.bConfigurePrerequisitesAvailable && vulkanSdk.bAvailable;
-		}
+		status.Items.push_back(MakeToolStatus("vulkan-sdk", "Vulkan SDK", false, vulkanSdk.bAvailable, vulkanSdk.Root, vulkanSdk.Detail));
+		status.bConfigurePrerequisitesAvailable = shaderCompilerSdk.bAvailable && vulkanSdk.bAvailable;
 
 		status.bRequiredToolsAvailable = AreRequiredToolsAvailable(status.Items);
 		return status;

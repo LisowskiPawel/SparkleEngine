@@ -20,7 +20,6 @@ RenderSceneGpuRayTracingBindings RenderGpuRayTracing::Update(const PreparedRende
 
 void RenderGpuRayTracing::RefreshPayloads(const PreparedRenderScene& preparedScene)
 {
-	const std::uint64_t textureGeneration = preparedScene.materialTextureTable.Generation;
 	std::uint64_t topologyHash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, preparedScene.rayTracingInstances.size());
 	for (const RenderRayTracingInstance& input : preparedScene.rayTracingInstances)
 	{
@@ -28,8 +27,7 @@ void RenderGpuRayTracing::RefreshPayloads(const PreparedRenderScene& preparedSce
 	}
 	topologyHash = Hash::FinalizeFnv1a64(topologyHash);
 	const bool bTopologyChanged = preparedScene.structuralRevision != m_structuralRevision || topologyHash != m_workTopologyHash;
-	const bool bPayloadChangedMaterialRevision = bTopologyChanged || preparedScene.materialRevision != m_materialRevision;
-	const bool bPayloadChanged = bPayloadChangedMaterialRevision || (textureGeneration != m_textureGeneration);
+	const bool bPayloadChanged = bTopologyChanged || preparedScene.materialRevision != m_materialRevision;
 	if (bPayloadChanged)
 	{
 		BuildRenderGpuRayTracingPayloads(preparedScene, m_meshes, m_payloads);
@@ -44,7 +42,6 @@ void RenderGpuRayTracing::RefreshPayloads(const PreparedRenderScene& preparedSce
 		m_structuralRevision = preparedScene.structuralRevision;
 		m_workTopologyHash = topologyHash;
 		m_materialRevision = preparedScene.materialRevision;
-		m_textureGeneration = textureGeneration;
 		++m_payloadRevision;
 	}
 }
@@ -54,7 +51,6 @@ void RenderGpuRayTracing::UploadFrame(FrameStorage& storage)
 	if (storage.PayloadRevision != m_payloadRevision)
 	{
 		storage.RayTracingInstances.Update(m_resourceService, std::span{m_payloads.Instances}, L"RayTracingHitInstances");
-		storage.RayTracingMaterials.Update(m_resourceService, std::span{m_payloads.Materials}, L"RayTracingHitMaterials");
 		storage.PayloadRevision = m_payloadRevision;
 	}
 }
@@ -66,9 +62,7 @@ RenderSceneGpuRayTracingBindings RenderGpuRayTracing::BuildBindings(const FrameS
 	    .SkinInfluences = m_topology.SkinInfluences.GetBinding(),
 	    .Indices = m_topology.Indices.GetBinding(),
 	    .Instances = storage.RayTracingInstances.GetBinding(),
-	    .Materials = storage.RayTracingMaterials.GetBinding(),
-	    .InstanceCount = m_payloads.InstanceCount,
-	    .MaterialCount = m_payloads.MaterialCount};
+	    .InstanceCount = m_payloads.InstanceCount};
 }
 
 void RenderGpuRayTracing::UpdateTopology()
@@ -83,7 +77,6 @@ void RenderGpuRayTracing::Reset() noexcept
 	for (FrameStorage& storage : m_frames)
 	{
 		storage.RayTracingInstances.Reset();
-		storage.RayTracingMaterials.Reset();
 		storage.PayloadRevision = 0u;
 	}
 	m_topology.Vertices.Reset();
@@ -94,5 +87,4 @@ void RenderGpuRayTracing::Reset() noexcept
 	m_structuralRevision = (std::numeric_limits<std::uint64_t>::max)();
 	m_workTopologyHash = (std::numeric_limits<std::uint64_t>::max)();
 	m_materialRevision = (std::numeric_limits<std::uint64_t>::max)();
-	m_textureGeneration = (std::numeric_limits<std::uint64_t>::max)();
 }

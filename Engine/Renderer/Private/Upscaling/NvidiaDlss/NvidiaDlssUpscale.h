@@ -4,11 +4,11 @@
 
 class FrameGraphBuilder;
 class RendererImageProviderStack;
-struct RenderFrameGraphResources;
+struct UpscalerPassResources;
 
 void AddNvidiaDlssUpscalePass(
     FrameGraphBuilder& builder,
     RenderViewportExtent renderExtent,
     RenderViewportExtent outputExtent,
     RendererImageProviderStack& imageProviders,
-    const RenderFrameGraphResources& resources);
+    const UpscalerPassResources& inputs);

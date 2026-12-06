@@ -9,6 +9,11 @@ struct CanceledSdlInput final
 	InputCancellation Scope;
 };
 
+static bool IsPointerEvent(Uint32 type) noexcept
+{
+	return type >= SDL_EVENT_MOUSE_MOTION && type <= SDL_EVENT_MOUSE_WHEEL;
+}
+
 static bool SDLCALL KeepPendingSdlEvent(void* userData, SDL_Event* event) noexcept
 {
 	const auto& canceled = *static_cast<const CanceledSdlInput*>(userData);
@@ -16,18 +21,19 @@ static bool SDLCALL KeepPendingSdlEvent(void* userData, SDL_Event* event) noexce
 	{
 		return true;
 	}
-	const bool bPointerEvent = event->type >= SDL_EVENT_MOUSE_MOTION && event->type <= SDL_EVENT_MOUSE_WHEEL;
 	const bool bKeyboardEvent = event->type >= SDL_EVENT_KEY_DOWN && event->type <= SDL_EVENT_TEXT_EDITING_CANDIDATES;
 	const bool bCancelKeyboard = canceled.Scope == InputCancellation::All && bKeyboardEvent;
-	return !bPointerEvent && !bCancelKeyboard;
+	return !IsPointerEvent(event->type) && !bCancelKeyboard;
 }
 
 void Window::CancelInput(InputCancellation cancellation) noexcept
 {
-	++m_native->PointerCancellationEpoch;
-	if (cancellation == InputCancellation::All)
+	for (auto* event = m_native->ActiveEvent; event; event = event->m_previous)
 	{
-		++m_native->CancellationEpoch;
+		if (cancellation == InputCancellation::All || IsPointerEvent(event->Value.type))
+		{
+			event->m_bCanceled = true;
+		}
 	}
 	// Synchronous native cancellation can interrupt SDL's pump before its queued input is delivered.
 	// Discard that pending input as well as invalidating the event already borrowed by observers.
@@ -82,8 +88,10 @@ void Window::PollEvents() noexcept
 			default:
 				break;
 		}
-		const SdlWindowEvent borrowed{event, m_native->CancellationEpoch, m_native->PointerCancellationEpoch};
+		SdlWindowEvent borrowed{event, m_native->ActiveEvent};
+		m_native->ActiveEvent = &borrowed;
 		m_native->Events.Broadcast(borrowed);
+		m_native->ActiveEvent = borrowed.m_previous;
 	}
 }
 
@@ -91,8 +99,9 @@ void Window::WaitForEvent() noexcept
 {
 	m_native->Thread.AssertAccess();
 	// A null destination waits without consuming the wake event; PollEvents delivers it once.
-	if (!m_native->CheckOperation(SDL_WaitEvent(nullptr), "SDL event wait"))
+	if (!SDL_WaitEvent(nullptr))
 	{
+		NativeState::ReportSdlFailure("SDL event wait");
 		RequestClose();
 	}
 }
@@ -109,7 +118,11 @@ bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept
 	native.bChangingRelativeMode = true;
 	const bool bSucceeded = SDL_SetWindowRelativeMouseMode(native.Handle, bEnabled);
 	native.bChangingRelativeMode = bWasChangingMode;
-	return native.CheckOperation(bSucceeded, "SDL relative pointer mode");
+	if (!bSucceeded)
+	{
+		Window::NativeState::ReportSdlFailure(bEnabled ? "Enable SDL relative pointer mode" : "Disable SDL relative pointer mode");
+	}
+	return bSucceeded;
 }
 
 LRESULT CALLBACK Window::NativeState::ObserveCancellation(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR subclassId, DWORD_PTR userData) noexcept

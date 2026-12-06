@@ -1,27 +1,39 @@
 #include "PCH.h"
 #include "Input/InputSystemState.h"
-#include "Window/Window.h"
-
 #include <utility>
+
+InputSystem::State::PointerAction::PointerAction(PointerAction*& active) noexcept :
+    Slot(active),
+    Previous(std::exchange(active, this))
+{
+}
+
+InputSystem::State::PointerAction::~PointerAction()
+{
+	Slot = Previous;
+}
+
+void InputSystem::State::CancelPointerActions() noexcept
+{
+	for (auto* action = ActivePointerAction; action; action = action->Previous)
+	{
+		action->bCanceled = true;
+	}
+}
 
 void InputSystem::State::CancelInput()
 {
-	++CancellationEpoch;
+	CancelPointerActions();
 
 	// These snapshots outlive publication of empty state while cancellation callbacks run.
 	InputState canceledGlobal = std::move(GlobalState);
 	auto canceledLayers = std::move(LayerStates);
-	const auto capturedLayer = std::exchange(MouseCaptureLayer, std::nullopt);
 
 	GlobalState = InputState{};
 	LayerStates = {};
 	FocusRouter.ResetFocus();
 	Dispatcher.CancelAllEvents();
-
-	if (capturedLayer)
-	{
-		DisableNativeRelativeMode();
-	}
+	ReleaseRelativeMode();
 
 	for (std::size_t index = 0; index < RoutedLayerCount; ++index)
 	{
@@ -36,7 +48,7 @@ void InputSystem::State::CancelInput()
 
 void InputSystem::State::CancelPointerInput()
 {
-	++CancellationEpoch;
+	CancelPointerActions();
 	InputState canceledGlobal = GlobalState.ExtractPointerState();
 	std::array<InputState, RoutedLayerCount> canceledLayers;
 	for (std::size_t index = 0; index < RoutedLayerCount; ++index)
@@ -44,13 +56,8 @@ void InputSystem::State::CancelPointerInput()
 		canceledLayers[index] = LayerStates[index].ExtractPointerState();
 	}
 
-	const auto capturedLayer = std::exchange(MouseCaptureLayer, std::nullopt);
 	Dispatcher.CancelPointerEvents();
-
-	if (capturedLayer)
-	{
-		DisableNativeRelativeMode();
-	}
+	ReleaseRelativeMode();
 
 	for (std::size_t index = 0; index < RoutedLayerCount; ++index)
 	{

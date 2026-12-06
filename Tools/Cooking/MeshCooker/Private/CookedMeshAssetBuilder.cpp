@@ -2,112 +2,53 @@
 
 #include "CookedMeshAssetBuilder.h"
 
-#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/HashUtils.h"
-#include "CookedMeshAssetBuild.h"
-#include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
-#include "GameFramework/Public/Assets/Cooked/CookedMeshAsset.h"
-#include "SourceImportOutput.h"
 #include "Types/ImportedGeometry.h"
-#include "Types/ImportedSkin.h"
 
-#include <cstdint>
-#include <filesystem>
-#include <format>
-#include <limits>
+#include <algorithm>
+#include <cstddef>
 #include <string>
+#include <type_traits>
 #include <utility>
 
-class CookedMeshAssetTranslation final
+static Assets::CookedMeshSkinInfluence ConvertSkinInfluence(const ImportedSkinInfluence& skinInfluence) noexcept
 {
-public:
-	static CookedMeshAssetBuild BuildAsset(const ImportedMeshPrimitive& importedPrimitive, std::size_t primitiveIndex, std::string_view sceneAssetId)
+	Assets::CookedMeshSkinInfluence record;
+	static_assert(std::is_same_v<decltype(record.jointIndices), decltype(skinInfluence.jointIndices)>);
+	static_assert(std::is_same_v<decltype(record.jointWeights), decltype(skinInfluence.jointWeights)>);
+	std::ranges::copy(skinInfluence.jointIndices, record.jointIndices);
+	std::ranges::copy(skinInfluence.jointWeights, record.jointWeights);
+	return record;
+}
+
+static CookedMeshAssetBuild ConvertMeshGeometry(ImportedMeshGeometry& geometry, Assets::CookedAssetId assetId)
+{
+	CookedMeshAssetBuild asset;
+	asset.assetId = assetId;
+	asset.vertices.reserve(geometry.vertices.size());
+	asset.skinInfluences.reserve(geometry.skinInfluences.size());
+
+	for (const ImportedVertex& vertex : geometry.vertices)
 	{
-		const ImportedMeshGeometry& geometry = importedPrimitive.geometry;
-		ValidateGeometry(geometry, primitiveIndex);
-
-		CookedMeshAssetBuild asset;
-		asset.assetId = BuildMeshAssetId(sceneAssetId, primitiveIndex);
-		asset.assetKind = geometry.HasSkinInfluences() ? Assets::CookedMeshAssetKind::Skeletal : Assets::CookedMeshAssetKind::Static;
-		asset.vertices.reserve(geometry.vertices.size());
-		asset.skinInfluences.reserve(geometry.skinInfluences.size());
-
-		for (const ImportedVertex& vertex : geometry.vertices)
-		{
-			asset.vertices.push_back(Assets::CookedMeshVertex{.position = vertex.position, .uv = vertex.uv, .color = vertex.color, .normal = vertex.normal, .tangent = vertex.tangent});
-		}
-		for (const ImportedSkinInfluence& skinInfluence : geometry.skinInfluences)
-		{
-			asset.skinInfluences.push_back(BuildCookedSkinInfluence(skinInfluence));
-		}
-		asset.indices = geometry.indices;
-
-		return asset;
+		asset.vertices.push_back(Assets::CookedMeshVertex{.position = vertex.position, .uv = vertex.uv, .color = vertex.color, .normal = vertex.normal, .tangent = vertex.tangent});
 	}
-
-private:
-	static Assets::CookedAssetId BuildMeshAssetId(std::string_view sceneAssetId, std::size_t meshIndex)
+	for (const ImportedSkinInfluence& skinInfluence : geometry.skinInfluences)
 	{
-		const std::string sourceKey = std::string(sceneAssetId) + "#mesh#" + std::to_string(meshIndex);
-		return Hash::Fnv1a64(sourceKey);
+		asset.skinInfluences.push_back(ConvertSkinInfluence(skinInfluence));
 	}
+	asset.indices = std::move(geometry.indices);
+	return asset;
+}
 
-	static void ValidateGeometry(const ImportedMeshGeometry& geometry, std::size_t primitiveIndex)
-	{
-		const bool bMeshGeometryInvalidVertices = !geometry.IsValid() || geometry.vertices.size() > (std::numeric_limits<std::uint32_t>::max)();
-		const bool bMeshGeometryInvalid = bMeshGeometryInvalidVertices || (geometry.indices.size() % 3u != 0u);
-
-		if (bMeshGeometryInvalid)
-		{
-			throw Diagnostics::Error(std::format("Imported mesh primitive {} has invalid triangle geometry.", primitiveIndex));
-		}
-		for (const std::uint32_t index : geometry.indices)
-		{
-			if (index >= geometry.vertices.size())
-			{
-				throw Diagnostics::Error(std::format("Imported mesh primitive {} references vertex {} but only {} vertices exist.", primitiveIndex, index, geometry.vertices.size()));
-			}
-		}
-		if (geometry.HasSkinInfluences() && geometry.skinInfluences.size() != geometry.vertices.size())
-		{
-			throw Diagnostics::Error(std::format("Imported mesh primitive {} has {} skin influences for {} vertices.", primitiveIndex, geometry.skinInfluences.size(), geometry.vertices.size()));
-		}
-	}
-
-	static Assets::CookedMeshSkinInfluence BuildCookedSkinInfluence(const ImportedSkinInfluence& skinInfluence) noexcept
-	{
-		return Assets::CookedMeshSkinInfluence{
-		    .jointIndices =
-		        {skinInfluence.jointIndices[0],
-		            skinInfluence.jointIndices[1],
-		            skinInfluence.jointIndices[2],
-		            skinInfluence.jointIndices[3],
-		            skinInfluence.jointIndices[4],
-		            skinInfluence.jointIndices[5],
-		            skinInfluence.jointIndices[6],
-		            skinInfluence.jointIndices[7]},
-		    .jointWeights = {
-		        skinInfluence.jointWeights[0],
-		        skinInfluence.jointWeights[1],
-		        skinInfluence.jointWeights[2],
-		        skinInfluence.jointWeights[3],
-		        skinInfluence.jointWeights[4],
-		        skinInfluence.jointWeights[5],
-		        skinInfluence.jointWeights[6],
-		        skinInfluence.jointWeights[7]}};
-	}
-};
-
-std::vector<CookedMeshAssetBuild> CookedMeshAssetBuilder::BuildMeshAssets(const SourceImportOutput& importOutput, std::string_view sceneAssetId)
+std::vector<CookedMeshAssetBuild> CookedMeshAssetBuilder::BuildMeshAssets(std::span<ImportedMeshPrimitive> primitives, std::string_view sceneAssetId)
 {
 	std::vector<CookedMeshAssetBuild> assets;
-	assets.reserve(importOutput.scene.meshPrimitives.size());
+	assets.reserve(primitives.size());
 
-	for (std::size_t primitiveIndex = 0; primitiveIndex < importOutput.scene.meshPrimitives.size(); ++primitiveIndex)
+	for (std::size_t primitiveIndex = 0; primitiveIndex < primitives.size(); ++primitiveIndex)
 	{
-		const ImportedMeshPrimitive& importedPrimitive = importOutput.scene.meshPrimitives[primitiveIndex];
-		auto asset = CookedMeshAssetTranslation::BuildAsset(importedPrimitive, primitiveIndex, sceneAssetId);
-		assets.push_back(std::move(asset));
+		const std::string sourceKey = std::string(sceneAssetId) + "#mesh#" + std::to_string(primitiveIndex);
+		assets.push_back(ConvertMeshGeometry(primitives[primitiveIndex].geometry, Hash::Fnv1a64(sourceKey)));
 	}
 
 	return assets;

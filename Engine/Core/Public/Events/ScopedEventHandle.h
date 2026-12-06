@@ -29,10 +29,6 @@ public:
 
 	SPARKLE_CORE_API void Reset() noexcept;
 
-	bool IsValid() const noexcept { return m_handle.IsValid(); }
-
-	EventHandle GetHandle() const noexcept { return m_handle; }
-
 private:
 	template <typename Signature, std::size_t Capacity> static void RemoveSubscription(void* event, EventHandle handle) noexcept { static_cast<Event<Signature, Capacity>*>(event)->Remove(handle); }
 

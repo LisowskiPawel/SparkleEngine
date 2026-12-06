@@ -32,7 +32,11 @@ function Get-ProductReplacements
         $destination = Resolve-LocalArtifactPath (Join-Path $RepositoryRoot $directory)
         $incoming = Join-Path $stage $directory
         if (!(Test-Path -LiteralPath $incoming -PathType Container)) { throw "Missing product output directory: '$directory'." }
-        foreach ($file in Get-ChildItem -LiteralPath $incoming -Recurse -File -Force) { $file.IsReadOnly = $false }
+        $stagedDirectory = [IO.DirectoryInfo]::new((ConvertTo-ArtifactIoPath $incoming))
+        foreach ($file in $stagedDirectory.EnumerateFiles('*', [IO.SearchOption]::AllDirectories))
+        {
+            if ($file.IsReadOnly) { $file.IsReadOnly = $false }
+        }
         [pscustomobject]@{ Destination = $destination; Incoming = $incoming; Previous = (Join-Path $transaction "previous/$directory"); MovedPrevious = $false; Published = $false }
     }
 }

@@ -6,6 +6,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/PathUtils.h"
+#include "Core/Public/Strings/StringUtils.h"
 
 #include <format>
 #include <unordered_set>
@@ -13,7 +14,7 @@
 
 namespace Files
 {
-	std::filesystem::path PublicationRoot(const std::filesystem::path& root)
+	static std::filesystem::path PublicationRoot(const std::filesystem::path& root)
 	{
 		if (root.empty())
 		{
@@ -38,7 +39,7 @@ namespace Files
 		}
 		if (error)
 		{
-			const std::string message = std::format("Could not create publication directory '{}': {}", root.string(), error.message());
+			const std::string message = std::format("Could not create publication directory '{}': {}", Strings::ToNarrow(root.native()), error.message());
 			throw Diagnostics::Error(message);
 		}
 
@@ -64,7 +65,7 @@ namespace Files
 			CloseHandle(m_file);
 			m_file = INVALID_HANDLE_VALUE;
 		}
-		const std::string message = std::format("Publication directory '{}' is unavailable or in use; retry after its reader or writer settles.", root.string());
+		const std::string message = std::format("Publication directory '{}' is unavailable or in use; retry after its reader or writer settles.", Strings::ToNarrow(root.native()));
 		throw Diagnostics::Error(message);
 	}
 
@@ -93,12 +94,12 @@ namespace Files
 		return result;
 	}
 
-	void RequireCompletePublication(const std::filesystem::path& root)
+	static void RequireCompletePublication(const std::filesystem::path& root)
 	{
 		std::error_code error;
 		if (std::filesystem::exists(root / ".publication-incomplete", error) || error)
 		{
-			const std::string message = std::format("Incomplete publication at '{}'. Clean this generated output and cook again.", root.string());
+			const std::string message = std::format("Incomplete publication at '{}'. Clean this generated output and cook again.", Strings::ToNarrow(root.native()));
 			throw Diagnostics::Error(message);
 		}
 	}
@@ -120,7 +121,7 @@ namespace Files
 			std::filesystem::remove(marker, error);
 			if (error)
 			{
-				const std::string message = std::format("Could not remove publication file '{}': {}", marker.string(), error.message());
+				const std::string message = std::format("Could not remove publication file '{}': {}", Strings::ToNarrow(marker.native()), error.message());
 				throw Diagnostics::Error(message);
 			}
 		}
@@ -133,7 +134,7 @@ namespace Files
 			std::string error;
 			if (!TryWriteNewFileDurable(root / ".publication-incomplete", {}, error))
 			{
-				const std::string message = std::format("Could not mark publication at '{}': {}", root.string(), error);
+				const std::string message = std::format("Could not mark publication at '{}': {}", Strings::ToNarrow(root.native()), error);
 				throw Diagnostics::Error(message);
 			}
 		}

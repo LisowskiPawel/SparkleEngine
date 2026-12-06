@@ -17,23 +17,22 @@ void D3D12Rhi::InitializeDebugLayer() noexcept
 	{
 		m_debugLayer = std::make_unique<D3D12DebugLayer>();
 	}
+	// The render owner creates and destroys the RHI on the thread that tracks DXGI leaks.
+	m_debugLayer->InitDXGIDebug();
 #endif
 }
 
 void D3D12Rhi::InitializeDeviceDiagnostics() noexcept
 {
 #if ENGINE_GPU_VALIDATION
-	m_debugLayer->InitializeInfoQueue(m_device.Get());
+	m_debugLayer->InitializeInfoQueue(*m_device.Get());
 #endif
 }
 
 bool D3D12Rhi::IsValidationEnabled() const noexcept
 {
-#if ENGINE_GPU_VALIDATION
-	return m_debugLayer != nullptr;
-#else
-	return false;
-#endif
+	// Validation builds require the debug layer to be enabled before creating the device.
+	return ENGINE_GPU_VALIDATION != 0;
 }
 
 bool D3D12Rhi::SupportsDebugMessages() const noexcept
@@ -65,31 +64,12 @@ void D3D12Rhi::ClearDebugMessages() noexcept
 #endif
 }
 
-bool D3D12Rhi::SupportsLiveObjectReports() const noexcept
-{
-#if ENGINE_GPU_VALIDATION
-	return m_debugLayer != nullptr && m_debugLayer->SupportsLiveObjectReports();
-#else
-	return false;
-#endif
-}
-
 bool D3D12Rhi::SupportsCrashDiagnostics() const noexcept
 {
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	return m_debugLayer != nullptr && m_debugLayer->SupportsCrashDiagnostics();
 #else
 	return false;
-#endif
-}
-
-void D3D12Rhi::ReportLiveObjects() noexcept
-{
-#if ENGINE_GPU_VALIDATION
-	if (m_debugLayer != nullptr)
-	{
-		m_debugLayer->ReportLiveObjects(m_device.Get());
-	}
 #endif
 }
 

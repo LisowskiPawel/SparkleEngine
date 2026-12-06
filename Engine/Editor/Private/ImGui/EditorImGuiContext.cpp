@@ -113,7 +113,7 @@ void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
 
 void EditorImGuiContext::HandleWindowEvent(const SdlWindowEvent& message)
 {
-	if (!m_bPlatformInitialized || !IsSdlWindowEventCurrent(m_window, message))
+	if (!m_bPlatformInitialized || message.IsCanceled())
 	{
 		return;
 	}

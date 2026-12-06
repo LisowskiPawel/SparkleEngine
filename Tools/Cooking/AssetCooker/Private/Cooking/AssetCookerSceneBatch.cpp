@@ -1,207 +1,226 @@
-#include "AssetCookerSceneBatch.h"
+#include "Cooking/AssetCookStages.h"
 
+#include "CookImportedScene.h"
+#include "CookTaskRange.h"
+#include "CookedSceneBuild.h"
 #include "CookedSceneGenerationWriter.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "CookImportedScene.h"
-#include "SceneCooker.h"
-#include <TaskScheduler_c.h>
-#include <memory>
-#include <new>
+#include "Core/Public/Files/FileSetCommit.h"
+#include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Core/Public/Paths/PathUtils.h"
+#include "Planning/CookDependencies.h"
+#include "SourceSceneImporter.h"
+#include "ToolWorkProgressWriter.h"
 
 #include <algorithm>
 #include <atomic>
 #include <exception>
-#include <limits>
-#include <thread>
+#include <iostream>
 
-struct AssetCookerSceneBatch::Item final
+struct SceneCookItem final
 {
-	CookedSceneBuild Build;
-	std::exception_ptr Failure;
+	CookedSceneBuild build;
+	CookFiles inputs;
+	std::vector<std::filesystem::path> textures;
+	std::exception_ptr failure;
+	bool bCurrent = false;
 };
 
-struct AssetCookerSceneBatch::BuildRun final
+struct SceneCookRun final
 {
-	std::span<const AssetCookerSceneEntry> Entries;
-	std::vector<Item>& Items;
-	const ToolWorkProgressCallback& Progress;
-	std::size_t TotalWork;
-	std::atomic<std::size_t> Completed{0};
+	const ShowcaseCookPlan& plan;
+	std::span<const std::size_t> sources;
+	std::span<SceneCookItem> items;
+	ToolWorkProgressWriter& progress;
+	std::atomic<std::size_t> completed{0};
 };
 
-bool AssetCookerSceneBatch::Execute(
-    std::span<const AssetCookerSceneEntry> sceneEntries,
-    std::span<const AssetCookerSceneProduct> products,
-    AssetCookerDiagnostics& diagnostics,
-    const ToolWorkProgressCallback& progress)
+static std::filesystem::path SceneDependencyPath(const AssetCookerSceneEntry& entry, const std::filesystem::path& cache)
 {
-	if (sceneEntries.size() > (std::numeric_limits<std::uint32_t>::max)())
-	{
-		diagnostics.AddError("Scene cook count exceeds task capacity.");
-		return false;
-	}
+	const auto path = Paths::CookedSceneAsset(entry.sceneAsset);
+	auto relative = path.lexically_relative(Filesystem::GetCookedAssetRootPath());
+	relative.replace_extension(".json");
+	return cache / relative;
+}
 
-	const std::size_t totalWork = sceneEntries.size() + 1;
-	if (progress)
-	{
-		progress({.Action = "Cooking scene assets", .Total = totalWork});
-	}
-	std::vector<Item> items(sceneEntries.size());
-	BuildRun run{sceneEntries, items, progress, totalWork};
-	if (!BuildSources(run, diagnostics))
+static bool SceneCurrent(const AssetCookerSceneEntry& entry, const CookFiles& tools, const std::filesystem::path& cache)
+{
+	const auto dependencies = ReadCookDependencies(SceneDependencyPath(entry, cache));
+	if (!dependencies || dependencies->tools != tools || !CookInputsCurrent(dependencies->inputs))
 	{
 		return false;
 	}
-
-	if (progress)
-	{
-		progress({.Action = "Publishing cooked scene assets", .Completed = sceneEntries.size(), .Total = totalWork});
-	}
-	const bool bPublished = PublishProducts(products, items, diagnostics);
-	if (bPublished && progress)
-	{
-		progress({.Action = "Cooked scene assets published", .Completed = totalWork, .Total = totalWork});
-	}
-	return bPublished;
+	return dependencies->inputs.contains(CookDependencyPath(entry.levelPath)) && dependencies->inputs.contains(CookDependencyPath(entry.sourcePath))
+	    && dependencies->products.contains(Paths::Normalize(Paths::CookedSceneAsset(entry.sceneAsset)))
+	    && std::ranges::all_of(dependencies->products, [&](const auto& product) { return CookProductCurrent(product.first, *dependencies); })
+	    && std::ranges::all_of(dependencies->textureSources, [](const auto& texture) { return ObserveCookFile(texture.first).changed != 0; });
 }
 
-std::uint32_t AssetCookerSceneBatch::ResolveWorkerCount() noexcept
+static void ObserveAcceptedScenes(std::span<SceneCookItem> items, const ShowcaseCookPlan& plan, const CookFiles& tools, const std::filesystem::path& cache)
 {
-	const std::uint32_t hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
-	return std::clamp(hardwareThreads > 1u ? hardwareThreads - 1u : 1u, 1u, 4u);
+	try
+	{
+		const Files::FileSetReadScope dependencies(cache);
+		const Files::FileSetReadScope assets(Filesystem::GetCookedAssetRootPath());
+		for (std::size_t index = 0; index < items.size(); ++index)
+		{
+			items[index].bCurrent = SceneCurrent(plan.sceneEntries[index], tools, cache);
+		}
+	}
+	catch (const Diagnostics::Error&)
+	{
+		// A missing or busy accepted set cannot be reused.
+	}
 }
 
-void AssetCookerSceneBatch::BuildRange(std::uint32_t begin, std::uint32_t end, std::uint32_t, void* argument) noexcept
+static void CookSceneRange(std::uint32_t begin, std::uint32_t end, std::uint32_t, void* context) noexcept
 {
-	auto& run = *static_cast<BuildRun*>(argument);
+	auto& run = *static_cast<SceneCookRun*>(context);
 	for (auto index = begin; index < end; ++index)
 	{
-		auto& item = run.Items[index];
+		const auto sourceIndex = run.sources[index];
+		auto& item = run.items[sourceIndex];
 		try
 		{
-			const auto& entry = run.Entries[index];
-			item.Build = CookImportedScene(entry.sourcePath, entry.sourceId);
-			if (run.Progress)
+			const auto& entry = run.plan.sceneEntries[sourceIndex];
+			auto imported = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
+			item.inputs = ObserveSceneInputs(imported, run.plan.observedBefore);
+			for (const auto& material : imported.materials)
 			{
-				const auto completed = ++run.Completed;
-				run.Progress({.Action = "Cooked scene", .Item = entry.sourceId, .Completed = completed, .Total = run.TotalWork});
+				for (const auto& texture : material.textureSources)
+				{
+					item.textures.push_back(texture.sourcePath);
+				}
 			}
+			item.build = CookImportedScene(imported, entry.sourceId);
+			const auto completed = ++run.completed;
+			run.progress.Report("Cooking scene assets", completed, run.sources.size() + 1);
 		}
 		catch (...)
 		{
-			item.Failure = std::current_exception();
+			item.failure = std::current_exception();
 		}
 	}
 }
 
-void AssetCookerSceneBatch::BuildOnWorkers(BuildRun& run, std::uint32_t workers)
+static CookDependencies StageScene(const ShowcaseCookPlan& plan, const AssetCookerSceneEntry& entry, SceneCookItem& item, std::vector<Files::FilePublication>& publication)
 {
-	auto scheduler = std::unique_ptr<enkiTaskScheduler, decltype(&enkiDeleteTaskScheduler)>(enkiNewTaskScheduler(), enkiDeleteTaskScheduler);
-	if (!scheduler)
+	CookDependencies dependencies;
+	const auto catalog = CookDependencyPath(plan.projectRoot / "Levels.catalog");
+	dependencies.inputs.emplace(catalog, plan.inputs.at(catalog));
+	const auto level = CookDependencyPath(entry.levelPath);
+	dependencies.inputs.emplace(level, plan.inputs.at(level));
+	dependencies.inputs.merge(item.inputs);
+	for (const auto& texture : item.textures)
 	{
-		throw std::bad_alloc();
-	}
-	auto config = enkiGetTaskSchedulerConfig(scheduler.get());
-	config.numTaskThreadsToCreate = workers - 1;
-	config.numExternalTaskThreads = 0;
-	char error[256]{};
-	if (!enkiTryInitTaskSchedulerWithConfig(scheduler.get(), config, error, sizeof(error)))
-	{
-		throw Diagnostics::Error(error);
-	}
-
-	const auto deleteRange = [&scheduler](enkiTaskSet* task)
-	{
-		enkiDeleteTaskSet(scheduler.get(), task);
-	};
-	std::unique_ptr<enkiTaskSet, decltype(deleteRange)> range(enkiCreateTaskSet(scheduler.get(), BuildRange), deleteRange);
-	if (!range)
-	{
-		throw std::bad_alloc();
-	}
-	enkiSetParamsTaskSet(range.get(), {&run, static_cast<std::uint32_t>(run.Entries.size()), 1, 0});
-	enkiAddTaskSet(scheduler.get(), range.get());
-	enkiWaitForTaskSet(scheduler.get(), range.get());
-}
-
-static void ReportSceneBuildFailure(std::exception_ptr failure, AssetCookerDiagnostics& diagnostics, const std::filesystem::path& sourcePath = {})
-{
-	try
-	{
-		std::rethrow_exception(failure);
-	}
-	catch (const std::exception& error)
-	{
-		diagnostics.AddError(error.what(), sourcePath);
-	}
-	catch (...)
-	{
-		diagnostics.AddError("Unknown scene generation failure.", sourcePath);
-	}
-}
-
-bool AssetCookerSceneBatch::BuildSources(BuildRun& run, AssetCookerDiagnostics& diagnostics)
-{
-	if (run.Entries.empty())
-	{
-		return true;
-	}
-	try
-	{
-		const auto workers = ResolveWorkerCount();
-		if (workers == 1)
+		const auto path = CookDependencyPath(texture);
+		const auto [position, inserted] = dependencies.textureSources.try_emplace(path);
+		if (inserted)
 		{
-			BuildRange(0, static_cast<std::uint32_t>(run.Entries.size()), 0, &run);
-		}
-		else
-		{
-			BuildOnWorkers(run, workers);
-		}
-	}
-	catch (...)
-	{
-		ReportSceneBuildFailure(std::current_exception(), diagnostics);
-		return false;
-	}
-	bool bSucceeded = true;
-	for (std::size_t index = 0; index < run.Items.size(); ++index)
-	{
-		if (const auto& failure = run.Items[index].Failure)
-		{
-			ReportSceneBuildFailure(failure, diagnostics, run.Entries[index].sourcePath);
-			bSucceeded = false;
-		}
-	}
-	return bSucceeded;
-}
-
-bool AssetCookerSceneBatch::PublishProducts(std::span<const AssetCookerSceneProduct> products, const std::vector<Item>& items, AssetCookerDiagnostics& diagnostics)
-{
-	std::vector<const CookedSceneBuild*> builds;
-	builds.reserve(items.size());
-	for (const Item& item : items)
-	{
-		builds.push_back(&item.Build);
-	}
-
-	try
-	{
-		std::vector<PreparedSceneManifest> manifests;
-		manifests.reserve(products.size());
-		for (const auto& product : products)
-		{
-			auto& manifest = manifests.emplace_back(PreparedSceneManifest{.sceneAsset = product.sceneAsset});
-			for (const auto index : product.sourceIndices)
+			position->second = ObserveCookFile(path);
+			if (position->second.changed == 0)
 			{
-				SceneCooker::AppendSceneManifest(items[index].Build.manifest, manifest.manifest);
+				throw Diagnostics::Error("Scene texture disappeared before publication: " + path.string());
 			}
 		}
-		CookedSceneGenerationWriter::Publish(builds, manifests);
-		return true;
 	}
-	catch (const Diagnostics::Error& error)
+	const auto firstOutput = publication.size();
+	CookedSceneGenerationWriter::Stage(item.build, entry.sceneAsset, publication);
+	RecordCookOutputs(dependencies, std::span(publication).subspan(firstOutput));
+	return dependencies;
+}
+
+static void PublishScenes(const ShowcaseCookPlan& plan, std::span<SceneCookItem> items, const CookFiles& tools, const std::filesystem::path& cache)
+{
+	const std::filesystem::path roots[]{Filesystem::GetCookedAssetRootPath(), cache};
+	Files::FileSetPublisher publisher(roots);
+	std::vector<Files::FilePublication> publication;
+	auto inputs = plan.inputs;
+	try
 	{
-		diagnostics.AddError(error.what());
-		return false;
+		for (std::size_t index = 0; index < items.size(); ++index)
+		{
+			auto& item = items[index];
+			const auto& entry = plan.sceneEntries[index];
+			if (item.bCurrent)
+			{
+				continue;
+			}
+			auto dependencies = StageScene(plan, entry, item, publication);
+			dependencies.tools = tools;
+			const auto accepted = SceneDependencyPath(entry, cache);
+			const auto staged = Files::BuildTemporaryPath(accepted, ".cook-dependencies");
+			publication.push_back({staged, accepted});
+			WriteCookDependencies(staged, dependencies);
+			inputs.merge(dependencies.inputs);
+		}
+
+		for (std::size_t index = 0; index < items.size(); ++index)
+		{
+			if (items[index].bCurrent && !SceneCurrent(plan.sceneEntries[index], tools, cache))
+			{
+				throw Diagnostics::Error("A retained scene changed before publication.");
+			}
+		}
+		if (!CookInputsCurrent(inputs) || ObserveCookTools({}, plan.observedBefore) != tools)
+		{
+			throw Diagnostics::Error("Scene cook dependencies changed before publication.");
+		}
+		publisher.Admit(publication);
+		const auto commit = Files::FileSetCommit::OpenFromEnvironment();
+		publisher.Publish(commit.get());
 	}
+	catch (...)
+	{
+		for (const auto& file : publication)
+		{
+			Files::CleanupTemporaryFile(file.StagedPath);
+		}
+		throw;
+	}
+}
+
+void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& scratch)
+{
+	const auto tools = ObserveCookTools({}, plan.observedBefore);
+	const auto cache = scratch / "Scenes";
+	std::vector<SceneCookItem> items(plan.sceneEntries.size());
+	ObserveAcceptedScenes(items, plan, tools, cache);
+	std::vector<std::size_t> sources;
+	for (std::size_t index = 0; index < items.size(); ++index)
+	{
+		if (!items[index].bCurrent)
+		{
+			sources.push_back(index);
+		}
+	}
+	if (sources.empty())
+	{
+		// An Empty-only workspace still needs a publication lock for the runtime reader.
+		if (plan.sceneEntries.empty())
+		{
+			const std::filesystem::path roots[]{Filesystem::GetCookedAssetRootPath()};
+			const Files::FileSetPublisher empty(roots);
+		}
+		return;
+	}
+
+	ToolWorkProgressWriter progress(std::cout);
+	const auto totalWork = sources.size() + 1;
+	progress.Report("Cooking scene assets", 0, totalWork);
+	SceneCookRun run{plan, sources, items, progress};
+	Cooking::RunCookRange(sources.size(), Cooking::CookWorkerCount(), CookSceneRange, &run);
+
+	for (const auto index : sources)
+	{
+		if (items[index].failure)
+		{
+			RethrowScenePreparationFailure(items[index].failure, plan.sceneEntries[index].sourcePath);
+		}
+	}
+
+	progress.Report("Publishing cooked scene assets", sources.size(), totalWork);
+	PublishScenes(plan, items, tools, cache);
+	progress.Report("Publishing cooked scene assets", totalWork, totalWork);
 }

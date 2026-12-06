@@ -22,6 +22,7 @@ namespace SparkleLauncher
 			std::string Id;
 			LauncherOperationRequest Request;
 			OperationRecord Record;
+			StartCallback Start;
 			OutputCallback Output;
 			CompletionCallback Completion;
 			OperationAccess Access;
@@ -64,8 +65,10 @@ namespace SparkleLauncher
 				if (run.Stop.stop_requested())
 				{
 					MarkOperationFinished(run.Record, OperationStatus::Canceled);
+					return;
 				}
-				else if (run.Request.ConfirmedClean)
+				run.Start();
+				if (run.Request.ConfirmedClean)
 				{
 					run.Record = RunLauncherOperationPlan(std::move(*run.Request.ConfirmedClean), run.Output, run.Stop.get_token());
 				}
@@ -168,7 +171,7 @@ namespace SparkleLauncher
 
 	LauncherOperationService::~LauncherOperationService() = default;
 
-	void LauncherOperationService::Launch(LauncherOperationRequest request, std::string title, OutputCallback output, CompletionCallback completion)
+	void LauncherOperationService::Launch(LauncherOperationRequest request, std::string title, StartCallback start, OutputCallback output, CompletionCallback completion)
 	{
 		auto& owner = *m_implementation;
 		const auto id = request.RunId.isEmpty() ? request.OperationId.toStdString() : request.RunId.toStdString();
@@ -189,7 +192,7 @@ namespace SparkleLauncher
 			completion(std::move(record));
 			return;
 		}
-		owner.Runs.push_back({id, std::move(request), std::move(record), std::move(output), std::move(completion), access, {}, false});
+		owner.Runs.push_back({id, std::move(request), std::move(record), std::move(start), std::move(output), std::move(completion), access, {}, false});
 		lock.unlock();
 		owner.Changed.notify_all();
 	}

@@ -4,8 +4,7 @@
 #include "ShaderData/ViewTemporalUniformData.h"
 #include "Viewport/ViewportContracts.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include <sl.h>
+#include <sl.h>
 
 struct StreamlineViewConstantsInput final
 {
@@ -19,4 +18,3 @@ struct StreamlineViewConstantsInput final
 
 void FillStreamlineViewConstants(sl::Constants& constants, const StreamlineViewConstantsInput& input);
 sl::float4x4 ToStreamlineMatrix(const DirectX::XMFLOAT4X4& source);
-#endif

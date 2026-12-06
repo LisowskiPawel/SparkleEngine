@@ -23,7 +23,7 @@ static void BindRayTracingScene(FrameGraph& frameGraph, const RenderFrameGraphRe
 
 	const RenderSceneGpuBindings& gpuBindings = *scene.gpuBindings;
 	const bool bPayloadMissingTraceableInstances = bindings.HasTraceableInstances();
-	const bool bTraceablePayloadMissingRayTracing = gpuBindings.RayTracing.InstanceCount == 0u || gpuBindings.RayTracing.MaterialCount == 0u;
+	const bool bTraceablePayloadMissingRayTracing = gpuBindings.RayTracing.InstanceCount == 0u || scene.materials.empty();
 	const bool bTraceablePayloadMissing = bPayloadMissingTraceableInstances && bTraceablePayloadMissingRayTracing;
 
 	if (bTraceablePayloadMissing)

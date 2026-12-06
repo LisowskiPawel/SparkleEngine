@@ -9,10 +9,10 @@ function New-PackageStage
     foreach ($file in $Files)
     {
         Assert-ArtifactPath $file.Source
-        $source = (Get-LocalArtifactFile (Join-Path $RepositoryRoot $file.Source) ([long]::MaxValue)).FullName
-        $destination = Join-Path $Stage $file.Path
-        [void] (New-Item -ItemType Directory -Force -Path (Split-Path $destination))
-        [IO.File]::Copy($source, $destination, $false)
+        $source = Resolve-LocalArtifactPath (Join-Path $RepositoryRoot $file.Source)
+        $destination = ConvertTo-ArtifactIoPath (Join-Path $Stage $file.Path)
+        [void] [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
+        [IO.File]::Copy((ConvertTo-ArtifactIoPath $source), $destination, $false)
         [IO.File]::SetAttributes($destination, [IO.FileAttributes]::ReadOnly)
     }
     [void] (New-Item -ItemType Directory -Force -Path (Join-Path $Stage 'manifests'))
@@ -27,6 +27,7 @@ function Test-PackageStage
     Assert-PackageManifest $Manifest
     Assert-PackageLayout $Manifest
     $expected = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $signed = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     [void] $expected.Add('manifests/sparkle-package-manifest.json')
     foreach ($file in $Manifest.Files)
     {
@@ -34,7 +35,8 @@ function Test-PackageStage
         $path = Assert-ArtifactFile $Stage $file.Path $file.Size $file.Sha256
         if ($file.Path -match '\.(exe|dll)$')
         {
-            if ($file.Signature -eq 'VendorSigned' -and (Get-AuthenticodeSignature -LiteralPath $path).Status -ne 'Valid')
+            if ($file.Signature -eq 'VendorSigned' -and $signed.Add($file.Sha256) -and
+                (Get-AuthenticodeSignature -LiteralPath $path).Status -ne 'Valid')
             {
                 throw "Invalid vendor signature: '$($file.Path)'."
             }
@@ -46,13 +48,15 @@ function Test-PackageStage
     $pending.Push($Stage)
     while ($pending.Count -gt 0)
     {
-        $directory = Get-Item -LiteralPath $pending.Pop() -Force
+        $path = $pending.Pop()
+        $directory = [IO.DirectoryInfo]::new((ConvertTo-ArtifactIoPath $path))
         if (($directory.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Reparse stage directory.' }
-        foreach ($item in Get-ChildItem -LiteralPath $directory.FullName -Force)
+        foreach ($item in $directory.EnumerateFileSystemInfos())
         {
             if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Reparse stage member.' }
-            if ($item.PSIsContainer) { $pending.Push($item.FullName); continue }
-            $relative = $item.FullName.Substring($Stage.Length + 1).Replace('\','/')
+            $member = Join-Path $path $item.Name
+            if ($item -is [IO.DirectoryInfo]) { $pending.Push($member); continue }
+            $relative = $member.Substring($Stage.Length + 1).Replace('\','/')
             if (!$expected.Remove($relative)) { throw "Extra stage member: '$relative'." }
         }
     }

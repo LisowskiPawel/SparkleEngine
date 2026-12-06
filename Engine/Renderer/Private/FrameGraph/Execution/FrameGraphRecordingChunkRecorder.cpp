@@ -72,11 +72,7 @@ void FrameGraphRecordingChunkRecorder::RecordPass(FrameGraphPassIndex passIndex,
 	auto passScope = graphDiagnostics.BeginPassScope(passDiagnostics);
 
 	PassCommandContext passContext{commands, passDiagnostics, FrameGraphResourceCommands{m_frameGraph}};
-	const FrameGraph::RegisteredPass& registeredPass = m_frameGraph.m_passes[passIndex];
-	if (registeredPass.bActive)
-	{
-		registeredPass.executeCallback(passContext);
-	}
+	m_frameGraph.m_passes[passIndex].executeCallback(passContext);
 
 	if (passRecord.kind == EFrameGraphPassKind::ExternalProvider)
 	{

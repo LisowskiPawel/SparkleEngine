@@ -10,12 +10,12 @@
 
 class Mesh;
 
-template <typename TDomain> class RenderAssetHandle final
+class RenderSkeletonAssetHandle final
 {
 public:
-	constexpr RenderAssetHandle() noexcept = default;
+	constexpr RenderSkeletonAssetHandle() noexcept = default;
 
-	constexpr explicit RenderAssetHandle(Assets::CookedAssetId assetId) noexcept :
+	constexpr explicit RenderSkeletonAssetHandle(Assets::CookedAssetId assetId) noexcept :
 	    m_assetId(assetId)
 	{
 	}
@@ -24,16 +24,27 @@ public:
 
 	constexpr Assets::CookedAssetId GetAssetId() const noexcept { return m_assetId; }
 
-	constexpr auto operator<=>(const RenderAssetHandle&) const noexcept = default;
+	constexpr auto operator<=>(const RenderSkeletonAssetHandle&) const noexcept = default;
 
 private:
 	Assets::CookedAssetId m_assetId = Assets::InvalidCookedAssetId;
 };
 
-struct RenderSkeletonAssetDomain;
-struct RenderAnimationAssetDomain;
-using RenderSkeletonAssetHandle = RenderAssetHandle<RenderSkeletonAssetDomain>;
-using RenderAnimationAssetHandle = RenderAssetHandle<RenderAnimationAssetDomain>;
+class RenderAnimationAssetHandle final
+{
+public:
+	constexpr RenderAnimationAssetHandle() noexcept = default;
+
+	explicit constexpr RenderAnimationAssetHandle(Assets::CookedAssetId assetId) noexcept :
+	    m_assetId(assetId)
+	{
+	}
+
+	constexpr bool IsValid() const noexcept { return m_assetId != Assets::InvalidCookedAssetId; }
+
+private:
+	Assets::CookedAssetId m_assetId = Assets::InvalidCookedAssetId;
+};
 
 struct RenderTextureAssetHandle final
 {

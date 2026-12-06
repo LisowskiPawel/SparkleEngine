@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <map>
+#include <span>
 #include <vector>
 
 typedef std::uint64_t TextureAssetId;
@@ -56,10 +57,6 @@ struct TextureCookRequest final
 	std::filesystem::path outputPath;
 	TextureCookPolicy policy;
 
-	bool IsSrgb() const noexcept { return policy.IsSrgb(); }
-
-	bool IsCube() const noexcept { return policy.IsCube(); }
-
 	bool operator==(const TextureCookRequest&) const noexcept = default;
 };
 
@@ -67,21 +64,20 @@ class TextureCookRequestSet final
 {
 public:
 	void Add(const TextureCookRequest& request);
-	std::vector<TextureCookRequest> ReleaseRequests() noexcept;
+	std::vector<TextureCookRequest> ReleaseRequests();
 
 private:
-	std::map<TextureAssetId, std::size_t> m_requestIndices;
-	std::vector<TextureCookRequest> m_requests;
+	std::map<TextureAssetId, TextureCookRequest> m_requests;
 };
 
-const char* GetTextureColorSpaceName(TextureColorSpace colorSpace) noexcept;
-const char* GetTextureMipPolicyName(TextureMipPolicy mipPolicy) noexcept;
-const char* GetTextureColorProcessingPolicyName(TextureColorProcessingPolicy colorProcessingPolicy) noexcept;
-const char* GetTextureGroupName(TextureGroup textureGroup) noexcept;
-const char* GetTextureDimensionName(TextureDimension dimension) noexcept;
-const char* GetTextureChannelMaskName(TextureChannelMask channelMask) noexcept;
-const char* GetTextureHdrEncodingName(TextureHdrEncoding hdrEncoding) noexcept;
+const char* GetTextureColorSpaceName(TextureColorSpace colorSpace);
+const char* GetTextureMipPolicyName(TextureMipPolicy mipPolicy);
+const char* GetTextureColorProcessingPolicyName(TextureColorProcessingPolicy colorProcessingPolicy);
+const char* GetTextureGroupName(TextureGroup textureGroup);
+const char* GetTextureDimensionName(TextureDimension dimension);
+const char* GetTextureChannelMaskName(TextureChannelMask channelMask);
+const char* GetTextureHdrEncodingName(TextureHdrEncoding hdrEncoding);
 
-void WriteTextureCookRequestList(const std::filesystem::path& outputPath, TextureCookRequestSet&& requests);
+void WriteTextureCookRequestList(const std::filesystem::path& outputPath, std::span<const TextureCookRequest> requests);
 
 std::vector<TextureCookRequest> LoadTextureCookRequestList(const std::filesystem::path& inputPath);

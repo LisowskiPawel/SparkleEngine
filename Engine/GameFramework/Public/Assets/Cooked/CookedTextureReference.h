@@ -14,6 +14,7 @@ namespace Assets
 	{
 		std::uint32_t texturePathByteCount = 0;
 		TextureGroup textureGroup = TextureGroup::Diffuse;
+		std::uint8_t reserved[3]{};
 		TextureCoordinateMapping mapping;
 	};
 

@@ -7,8 +7,6 @@
 #include <algorithm>
 #include <cmath>
 
-using namespace DirectX;
-
 namespace AnimationPreviewBaker
 {
 	static DirectX::XMVECTOR EvaluateSegment(
@@ -30,74 +28,83 @@ namespace AnimationPreviewBaker
 		}
 
 		const float interval = right.timeSeconds - left.timeSeconds;
-		const auto outgoing = DirectX::XMLoadFloat4(&left.outTangent) * interval;
-		const auto incoming = DirectX::XMLoadFloat4(&right.inTangent) * interval;
+		const auto outgoing = DirectX::XMVectorScale(DirectX::XMLoadFloat4(&left.outTangent), interval);
+		const auto incoming = DirectX::XMVectorScale(DirectX::XMLoadFloat4(&right.inTangent), interval);
 		return DirectX::XMVectorHermite(a, outgoing, b, incoming, ratio);
 	}
 
-	static void AppendKey(std::vector<Assets::CookedAnimationKeyframeRecord>& output, float time, DirectX::XMVECTOR value, ImportedAnimationTargetPath path, float duration)
+	struct KeyWriter final
 	{
-		const float runtimeDuration = duration > 0.0f ? duration : 1.0f;
-		const float ratio = time * (1.0f / runtimeDuration);
-		const bool bCollapsedStart = time > 0.0f && ratio <= 0.0f;
-		const bool bCollapsedEnd = time < duration && ratio >= 1.0f;
-		if (bCollapsedStart || bCollapsedEnd)
+		ozz::animation::offline::RawAnimation::JointTrack& track;
+		ImportedAnimationTargetPath path;
+		float duration;
+		float inverseDuration;
+		float previousRatio = -1.0f;
+		std::size_t sampleCount = 0;
+
+		void Append(float time, DirectX::XMVECTOR value)
 		{
-			throw Diagnostics::Error("Animation preview time normalization loses a clip boundary; shorten or rebake the clip.");
-		}
-		if (!output.empty())
-		{
-			const float previousTime = output.back().timeSeconds;
-			const float previousRatio = previousTime * (1.0f / runtimeDuration);
-			if (ratio <= previousRatio)
+			const float ratio = time * inverseDuration;
+			const bool bCollapsedStart = time > 0.0f && ratio <= 0.0f;
+			const bool bCollapsedEnd = time < duration && ratio >= 1.0f;
+			if (ratio <= previousRatio || bCollapsedStart || bCollapsedEnd)
 			{
-				throw Diagnostics::Error("Animation preview time normalization merges distinct samples; shorten or rebake the clip.");
+				throw Diagnostics::Error("Animation preview time normalization merges samples or loses a clip boundary; shorten or rebake the clip.");
 			}
-		}
-		if (path == ImportedAnimationTargetPath::Rotation)
-		{
-			const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(value));
-			if (!std::isfinite(lengthSquared) || lengthSquared < 1.0e-12f)
+			if (path == ImportedAnimationTargetPath::Rotation)
 			{
-				throw Diagnostics::Error("Animation preview has a degenerate rotation; bake the source animation before export.");
-			}
-			value = DirectX::XMQuaternionNormalize(value);
-			if (!output.empty())
-			{
-				const auto previous = DirectX::XMLoadFloat4(&output.back().value);
-				if (DirectX::XMVectorGetX(DirectX::XMVector4Dot(previous, value)) < 0.0f)
+				const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(value));
+				if (!std::isfinite(lengthSquared) || lengthSquared < 1.0e-12f)
 				{
-					value = DirectX::XMVectorNegate(value);
+					throw Diagnostics::Error("Animation preview has a degenerate rotation; bake the source animation before export.");
+				}
+				value = DirectX::XMQuaternionNormalize(value);
+				if (!track.rotations.empty())
+				{
+					const auto& previous = track.rotations.back().value;
+					const auto previousRotation = DirectX::XMVectorSet(previous.x, previous.y, previous.z, previous.w);
+					if (DirectX::XMVectorGetX(DirectX::XMVector4Dot(previousRotation, value)) < 0.0f)
+					{
+						value = DirectX::XMVectorNegate(value);
+					}
 				}
 			}
-		}
 
-		Assets::CookedAnimationKeyframeRecord key{.timeSeconds = time};
-		DirectX::XMStoreFloat4(&key.value, value);
-		const float components[] = {key.value.x, key.value.y, key.value.z, key.value.w};
-		for (float component : components)
-		{
-			const bool bOutsideSkeletalRange = std::abs(component) > 65504.0f;
-			if (!std::isfinite(component) || bOutsideSkeletalRange)
+			DirectX::XMFLOAT4 components;
+			DirectX::XMStoreFloat4(&components, value);
+			for (float component : {components.x, components.y, components.z, components.w})
 			{
-				throw Diagnostics::Error("Animation preview contains non-finite or out-of-range skeletal values; rescale or bake the source asset.");
+				if (!std::isfinite(component) || std::abs(component) > 65504.0f)
+				{
+					throw Diagnostics::Error("Animation preview contains non-finite or out-of-range skeletal values; rescale or bake the source asset.");
+				}
 			}
+			if (path == ImportedAnimationTargetPath::Rotation)
+			{
+				track.rotations.push_back({time, {components.x, components.y, components.z, components.w}});
+			}
+			else if (path == ImportedAnimationTargetPath::Translation)
+			{
+				track.translations.push_back({time, {components.x, components.y, components.z}});
+			}
+			else
+			{
+				track.scales.push_back({time, {components.x, components.y, components.z}});
+			}
+			previousRatio = ratio;
+			++sampleCount;
 		}
-		if (!output.empty() && time <= output.back().timeSeconds)
-		{
-			throw Diagnostics::Error("Animation preview sample times exceed float precision; shorten or bake the source clip.");
-		}
-		output.push_back(key);
-	}
+	};
 
-	std::vector<Assets::CookedAnimationKeyframeRecord> Bake(const ImportedAnimationSampler& sampler, ImportedAnimationTargetPath path, float durationSeconds)
+	std::size_t BakeTrack(const ImportedAnimationSampler& sampler, ImportedAnimationTargetPath path, float durationSeconds, ozz::animation::offline::RawAnimation::JointTrack& track)
 	{
-		if (!sampler.IsValid() || !std::isfinite(durationSeconds) || durationSeconds < 0.0f)
+		if (!sampler.IsValid())
 		{
-			throw Diagnostics::Error("Animation preview has invalid source samples or duration.");
+			throw Diagnostics::Error("Animation preview has no source samples.");
 		}
 		const float runtimeDuration = durationSeconds > 0.0f ? durationSeconds : 1.0f;
-		if (!std::isfinite(1.0f / runtimeDuration))
+		const float inverseDuration = 1.0f / runtimeDuration;
+		if (!std::isfinite(inverseDuration))
 		{
 			throw Diagnostics::Error("Animation preview duration is too small for normalized sampling; rebake the clip.");
 		}
@@ -117,8 +124,9 @@ namespace AnimationPreviewBaker
 			previousTime = key.timeSeconds;
 		}
 
-		std::vector<Assets::CookedAnimationKeyframeRecord> output;
-		AppendKey(output, sampler.keyframes.front().timeSeconds, DirectX::XMLoadFloat4(&sampler.keyframes.front().value), path, durationSeconds);
+		KeyWriter output{track, path, durationSeconds, inverseDuration};
+		const auto& first = sampler.keyframes.front();
+		output.Append(first.timeSeconds, DirectX::XMLoadFloat4(&first.value));
 		for (std::size_t index = 1; index < sampler.keyframes.size(); ++index)
 		{
 			const auto& left = sampler.keyframes[index - 1];
@@ -133,7 +141,7 @@ namespace AnimationPreviewBaker
 				steps = (std::max) (steps, std::ceil(double(2.0f * std::acos(dot)) / (DirectX::XM_PI / 18.0)));
 			}
 			steps = (std::max) (steps, 1.0);
-			if (steps > 1000000.0 - double(output.size()))
+			if (steps > 1000000.0 - double(output.sampleCount))
 			{
 				throw Diagnostics::Error("Animation preview exceeds one million samples per channel; shorten or bake the source clip.");
 			}
@@ -143,9 +151,9 @@ namespace AnimationPreviewBaker
 				const float ratio = float(sample) / float(sampleCount);
 				const float time = sample == sampleCount ? right.timeSeconds : left.timeSeconds + ratio * (right.timeSeconds - left.timeSeconds);
 				const auto value = EvaluateSegment(sampler, path, left, right, ratio);
-				AppendKey(output, time, value, path, durationSeconds);
+				output.Append(time, value);
 			}
 		}
-		return output;
+		return output.sampleCount;
 	}
 }

@@ -89,9 +89,4 @@ namespace SparkleTools
 		    .LibraryDirectory = ProductRoot / "libraries" / "projects" / project / role / profile,
 		    .SymbolDirectory = SymbolsRoot / "projects" / project / role / profile};
 	}
-
-	std::filesystem::path ToolOutputPaths::SharedCookedDirectory() const
-	{
-		return ProductRoot / "Projects" / "Shared" / "Cooked";
-	}
 }

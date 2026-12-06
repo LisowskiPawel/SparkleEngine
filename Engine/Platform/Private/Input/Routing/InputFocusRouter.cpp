@@ -1,17 +1,11 @@
 #include "PCH.h"
 #include "Input/Routing/InputFocusRouter.h"
 
-InputFocusRouter::InputFocusRouter() noexcept = default;
-
-InputFocusRouter::~InputFocusRouter() = default;
-
 void InputFocusRouter::BeginFrame(bool bInteractionDisabled, bool bTextInputActive)
 {
 	m_targetRegions.clear();
 	m_bInteractionDisabled = bInteractionDisabled;
-	m_bTextInputActive = bTextInputActive;
-	const bool bUiFocusRequested = m_bInteractionDisabled || m_bTextInputActive;
-	if (!m_bHasRoutingFrame || bUiFocusRequested)
+	if (!m_bHasRoutingFrame || bInteractionDisabled || bTextInputActive)
 	{
 		m_activeTargetLayer = InputLayer::UI;
 	}
@@ -34,16 +28,7 @@ void InputFocusRouter::RegisterTargetRegion(float left, float top, float right, 
 
 InputLayer InputFocusRouter::ResolveTargetLayer(const KeyboardEvent&) const noexcept
 {
-	if (m_bInteractionDisabled)
-	{
-		return InputLayer::UI;
-	}
-	if (m_bTextInputActive && m_activeTargetLayer != InputLayer::Gameplay)
-	{
-		return InputLayer::UI;
-	}
-
-	return m_activeTargetLayer;
+	return m_bInteractionDisabled ? InputLayer::UI : m_activeTargetLayer;
 }
 
 InputLayer InputFocusRouter::ResolveTargetLayer(const MouseButtonEvent& event) const noexcept
@@ -92,16 +77,11 @@ InputLayer InputFocusRouter::GetActiveTargetLayer() const noexcept
 void InputFocusRouter::SetActiveTargetLayer(InputLayer layer) noexcept
 {
 	m_activeTargetLayer = layer;
-	if (layer == InputLayer::Gameplay)
-	{
-		m_bTextInputActive = false;
-	}
 }
 
 void InputFocusRouter::ResetFocus() noexcept
 {
 	m_activeTargetLayer = m_bHasRoutingFrame ? InputLayer::UI : InputLayer::Gameplay;
-	m_bTextInputActive = false;
 }
 
 bool InputFocusRouter::TargetRegion::IsValid() const noexcept

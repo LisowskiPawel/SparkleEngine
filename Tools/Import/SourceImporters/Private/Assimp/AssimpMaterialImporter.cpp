@@ -129,7 +129,7 @@ static void ApplyMaterialFactors(const aiMaterial& material, ImportedMaterial& i
 		importedMaterial.baseColor.w = static_cast<float>(opacity);
 		if (importedMaterial.baseColor.w < 1.0f)
 		{
-			importedMaterial.alphaMode = ImportedAlphaMode::Blend;
+			importedMaterial.alphaMode = AlphaMode::Blend;
 		}
 	}
 
@@ -150,18 +150,6 @@ static void ApplyMaterialFactors(const aiMaterial& material, ImportedMaterial& i
 	{
 		importedMaterial.bDoubleSided = twoSided != 0;
 	}
-}
-
-static void ApplyMaterialProperties(const aiMaterial& material, ImportedMaterial& importedMaterial)
-{
-	aiString name;
-	if (material.Get(AI_MATKEY_NAME, name) == AI_SUCCESS)
-	{
-		importedMaterial.name = name.C_Str();
-	}
-
-	ApplyMaterialColors(material, importedMaterial);
-	ApplyMaterialFactors(material, importedMaterial);
 }
 
 static std::optional<std::filesystem::path> ResolveExternalTexturePath(
@@ -267,7 +255,8 @@ static ImportedMaterial ExtractMaterial(const aiMaterial& material, ImportedMate
 {
 	ImportedMaterial importedMaterial;
 	ValidateShadingModel(material, materialIndex);
-	ApplyMaterialProperties(material, importedMaterial);
+	ApplyMaterialColors(material, importedMaterial);
+	ApplyMaterialFactors(material, importedMaterial);
 	ApplyTextureMappings(material, materialIndex, sourceDirectory, importedMaterial);
 	return importedMaterial;
 }

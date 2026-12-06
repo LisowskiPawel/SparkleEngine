@@ -4,14 +4,9 @@
 
 #include <string>
 
-bool VulkanDebugEvents::SupportsScopes(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& functions) noexcept
-{
-	return commandBuffer != VK_NULL_HANDLE && functions.BeginLabel != nullptr && functions.EndLabel != nullptr;
-}
-
 void VulkanDebugEvents::BeginScope(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& functions, std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
-	if (!SupportsScopes(commandBuffer, functions))
+	if (commandBuffer == VK_NULL_HANDLE || !functions.SupportsScopes())
 	{
 		return;
 	}
@@ -23,7 +18,7 @@ void VulkanDebugEvents::BeginScope(VkCommandBuffer commandBuffer, const VulkanDe
 
 void VulkanDebugEvents::EndScope(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& functions) noexcept
 {
-	if (commandBuffer != VK_NULL_HANDLE && functions.EndLabel != nullptr)
+	if (commandBuffer != VK_NULL_HANDLE && functions.SupportsScopes())
 	{
 		functions.EndLabel(commandBuffer);
 	}

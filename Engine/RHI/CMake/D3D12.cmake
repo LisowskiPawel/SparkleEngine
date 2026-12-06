@@ -58,7 +58,7 @@ endif()
 set_property(TARGET SparkleRHI_D3D12 PROPERTY SPARKLE_PIX_EVENTS_ENABLED "${_sparkle_pix_enabled}")
 target_compile_definitions(SparkleRHI_D3D12 PRIVATE SPARKLE_RHI_WITH_D3D12_PIX_EVENTS=${_sparkle_pix_enabled})
 
-sparkle_target_precompile_headers(SparkleRHI_D3D12
+target_precompile_headers(SparkleRHI_D3D12 PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12/D3D12PCH.h
 )
 

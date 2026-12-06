@@ -1,12 +1,6 @@
 #include "PCH.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneCameraRecord.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneLightRecord.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneMetadataRecords.h"
 
-#include "Assets/Loaders/SceneManifestValidator.h"
-
-#include "Assets/Cooked/LoadedSceneManifest.h"
-#include "Assets/Loaders/CookedAssetAllocationBudget.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 
@@ -15,75 +9,65 @@
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <span>
 
 namespace Assets
 {
-	template <std::size_t Capacity> static bool HasTerminatedName(const char (&name)[Capacity]) noexcept
-	{
-		return Strings::IsNullTerminated(std::span(name));
-	}
-
-	template <std::size_t Capacity> static bool HasValidName(const char (&name)[Capacity]) noexcept
-	{
-		return name[0] != '\0' && HasTerminatedName(name);
-	}
-
-	[[noreturn]] static void Invalid(const std::string& message)
-	{
-		throw Diagnostics::Error(message);
-	}
-
 	static void RequireUniqueAssetIds(std::span<CookedAssetId> ids)
 	{
 		std::ranges::sort(ids);
 		if (std::ranges::adjacent_find(ids) != ids.end())
 		{
-			Invalid("Cooked scene contains duplicate resource asset references.");
+			throw Diagnostics::Error("Cooked scene contains duplicate resource asset references.");
 		}
 	}
 
-	static void ValidateResourceReferences(const LoadedSceneManifest& manifest, CookedAssetAllocationBudget& budget)
+	static void ValidateResourceReferences(const CookedSceneManifest& manifest)
 	{
 		const auto maximumRefs = (std::max) (manifest.meshAssetReferences.size(), manifest.materialAssetReferences.size());
-		budget.ReserveArray<CookedAssetId>(maximumRefs);
 		std::vector<CookedAssetId> ids;
 		ids.reserve(maximumRefs);
 		for (std::size_t meshReferenceIndex = 0; meshReferenceIndex < manifest.meshAssetReferences.size(); ++meshReferenceIndex)
 		{
 			if (manifest.meshAssetReferences[meshReferenceIndex].meshAssetId == InvalidCookedAssetId)
 			{
-				Invalid(std::format("Cooked scene manifest has an invalid mesh asset reference at index {}", meshReferenceIndex));
+				throw Diagnostics::Error(std::format("Cooked scene manifest has an invalid mesh asset reference at index {}", meshReferenceIndex));
 			}
 			if (manifest.meshAssetReferences[meshReferenceIndex].meshAssetKind != CookedMeshAssetKind::Static
 			    && manifest.meshAssetReferences[meshReferenceIndex].meshAssetKind != CookedMeshAssetKind::Skeletal)
 			{
-				Invalid(std::format("Cooked scene manifest has an invalid mesh asset kind at index {}", meshReferenceIndex));
+				throw Diagnostics::Error(std::format("Cooked scene manifest has an invalid mesh asset kind at index {}", meshReferenceIndex));
 			}
 			ids.push_back(manifest.meshAssetReferences[meshReferenceIndex].meshAssetId);
 		}
 		RequireUniqueAssetIds(ids);
 
 		ids.assign(manifest.materialAssetReferences.begin(), manifest.materialAssetReferences.end());
+		if (std::ranges::find(ids, InvalidCookedAssetId) != ids.end())
+		{
+			throw Diagnostics::Error("Cooked scene contains an invalid material asset reference.");
+		}
 		RequireUniqueAssetIds(ids);
 	}
 
-	static void ValidateInstanceReferenceRanges(const LoadedSceneManifest& manifest, std::size_t instanceIndex)
+	static void ValidateInstanceReferenceRanges(const CookedSceneManifest& manifest, std::size_t instanceIndex)
 	{
 		const CookedSceneInstanceRecord& instance = manifest.instances[instanceIndex];
 		if (instance.sourceInstanceId == 0)
 		{
-			Invalid(std::format("Cooked scene instance {} has an invalid source identity", instanceIndex));
+			throw Diagnostics::Error(std::format("Cooked scene instance {} has an invalid source identity", instanceIndex));
 		}
 		if (instance.meshAssetIndex >= manifest.meshAssetReferences.size())
 		{
-			Invalid(std::format("Cooked scene instance {} references mesh asset index {} but only {} mesh assets exist", instanceIndex, instance.meshAssetIndex, manifest.meshAssetReferences.size()));
+			throw Diagnostics::Error(
+			    std::format("Cooked scene instance {} references mesh asset index {} but only {} mesh assets exist", instanceIndex, instance.meshAssetIndex, manifest.meshAssetReferences.size()));
 		}
 
 		const bool bInvalidInstanceMaterial = instance.materialAssetIndex != kInvalidCookedMaterialAssetIndex && instance.materialAssetIndex >= manifest.materialAssetReferences.size();
 
 		if (bInvalidInstanceMaterial)
 		{
-			Invalid(
+			throw Diagnostics::Error(
 			    std::format(
 			        "Cooked scene instance {} references material asset index {} but only {} material assets exist",
 			        instanceIndex,
@@ -94,32 +78,34 @@ namespace Assets
 		const bool bInvalidInstanceGroup = instance.groupIndex != kInvalidCookedSceneInstanceGroupIndex && instance.groupIndex >= manifest.instanceGroups.size();
 		if (bInvalidInstanceGroup)
 		{
-			Invalid(std::format("Cooked scene instance {} references instance group index {} but only {} groups exist", instanceIndex, instance.groupIndex, manifest.instanceGroups.size()));
+			throw Diagnostics::Error(
+			    std::format("Cooked scene instance {} references instance group index {} but only {} groups exist", instanceIndex, instance.groupIndex, manifest.instanceGroups.size()));
 		}
 
 		const bool bInvalidInstanceSkeleton = instance.skeletonRefIndex != kInvalidCookedSceneSkeletonRefIndex && instance.skeletonRefIndex >= manifest.skeletonRefs.size();
 
 		if (bInvalidInstanceSkeleton)
 		{
-			Invalid(std::format("Cooked scene instance {} references skeleton ref index {} but only {} skeleton refs exist", instanceIndex, instance.skeletonRefIndex, manifest.skeletonRefs.size()));
+			throw Diagnostics::Error(
+			    std::format("Cooked scene instance {} references skeleton ref index {} but only {} skeleton refs exist", instanceIndex, instance.skeletonRefIndex, manifest.skeletonRefs.size()));
 		}
 	}
 
-	static void ValidateInstanceMeshBinding(const LoadedSceneManifest& manifest, std::size_t instanceIndex)
+	static void ValidateInstanceMeshBinding(const CookedSceneManifest& manifest, std::size_t instanceIndex)
 	{
 		const CookedSceneInstanceRecord& instance = manifest.instances[instanceIndex];
 		const CookedSceneMeshAssetRef& meshReference = manifest.meshAssetReferences[instance.meshAssetIndex];
 		if (meshReference.meshAssetKind == CookedMeshAssetKind::Skeletal && instance.skeletonRefIndex == kInvalidCookedSceneSkeletonRefIndex)
 		{
-			Invalid(std::format("Cooked scene instance {} uses a skeletal mesh without a skeleton ref", instanceIndex));
+			throw Diagnostics::Error(std::format("Cooked scene instance {} uses a skeletal mesh without a skeleton ref", instanceIndex));
 		}
 		if (meshReference.meshAssetKind == CookedMeshAssetKind::Static && instance.skeletonRefIndex != kInvalidCookedSceneSkeletonRefIndex)
 		{
-			Invalid(std::format("Cooked scene instance {} uses a static mesh with a skeleton ref", instanceIndex));
+			throw Diagnostics::Error(std::format("Cooked scene instance {} uses a static mesh with a skeleton ref", instanceIndex));
 		}
 	}
 
-	static void ValidateInstances(const LoadedSceneManifest& manifest)
+	static void ValidateInstances(const CookedSceneManifest& manifest)
 	{
 		for (std::size_t instanceIndex = 0; instanceIndex < manifest.instances.size(); ++instanceIndex)
 		{
@@ -128,19 +114,20 @@ namespace Assets
 		}
 	}
 
-	static void ValidateInstanceGroupReferences(const LoadedSceneManifest& manifest, std::size_t groupIndex)
+	static void ValidateInstanceGroupReferences(const CookedSceneManifest& manifest, std::size_t groupIndex)
 	{
 		const CookedSceneInstanceGroupRecord& group = manifest.instanceGroups[groupIndex];
 		if (group.meshAssetIndex >= manifest.meshAssetReferences.size())
 		{
-			Invalid(std::format("Cooked scene instance group {} references mesh asset index {} but only {} mesh assets exist", groupIndex, group.meshAssetIndex, manifest.meshAssetReferences.size()));
+			throw Diagnostics::Error(
+			    std::format("Cooked scene instance group {} references mesh asset index {} but only {} mesh assets exist", groupIndex, group.meshAssetIndex, manifest.meshAssetReferences.size()));
 		}
 
 		const bool bInvalidGroupMaterial = group.materialAssetIndex != kInvalidCookedMaterialAssetIndex && group.materialAssetIndex >= manifest.materialAssetReferences.size();
 
 		if (bInvalidGroupMaterial)
 		{
-			Invalid(
+			throw Diagnostics::Error(
 			    std::format(
 			        "Cooked scene instance group {} references material asset index {} but only {} material assets exist",
 			        groupIndex,
@@ -149,7 +136,7 @@ namespace Assets
 		}
 	}
 
-	static void ValidateInstanceGroupRange(const LoadedSceneManifest& manifest, std::size_t groupIndex)
+	static void ValidateInstanceGroupRange(const CookedSceneManifest& manifest, std::size_t groupIndex)
 	{
 		const CookedSceneInstanceGroupRecord& group = manifest.instanceGroups[groupIndex];
 		const bool bInvalidInstanceRangeInstances = group.instanceCount == 0 || group.firstInstance >= manifest.instances.size();
@@ -157,7 +144,7 @@ namespace Assets
 
 		if (bInvalidGroupInstanceRange)
 		{
-			Invalid(
+			throw Diagnostics::Error(
 			    std::format(
 			        "Cooked scene instance group {} references invalid instance range first={} count={} with {} instances",
 			        groupIndex,
@@ -171,23 +158,23 @@ namespace Assets
 			const std::size_t instanceIndex = static_cast<std::size_t>(group.firstInstance) + instanceOffset;
 			if (manifest.instances[instanceIndex].groupIndex != groupIndex)
 			{
-				Invalid(
+				throw Diagnostics::Error(
 				    std::format("Cooked scene instance group {} range contains instance {} with mismatched group index {}", groupIndex, instanceIndex, manifest.instances[instanceIndex].groupIndex));
 			}
 		}
 	}
 
-	static void ValidateInstanceGroupKind(const LoadedSceneManifest& manifest, std::size_t groupIndex)
+	static void ValidateInstanceGroupKind(const CookedSceneManifest& manifest, std::size_t groupIndex)
 	{
 		const CookedSceneInstanceGroupRecord& group = manifest.instanceGroups[groupIndex];
 		if (group.groupKind != CookedSceneInstanceGroupKind::None && group.groupKind != CookedSceneInstanceGroupKind::SharedMeshReference
 		    && group.groupKind != CookedSceneInstanceGroupKind::AuthoredInstanceGroup)
 		{
-			Invalid(std::format("Cooked scene instance group {} uses an unknown group kind", groupIndex));
+			throw Diagnostics::Error(std::format("Cooked scene instance group {} uses an unknown group kind", groupIndex));
 		}
 	}
 
-	static void ValidateInstanceGroups(const LoadedSceneManifest& manifest)
+	static void ValidateInstanceGroups(const CookedSceneManifest& manifest)
 	{
 		for (std::size_t groupIndex = 0; groupIndex < manifest.instanceGroups.size(); ++groupIndex)
 		{
@@ -197,28 +184,28 @@ namespace Assets
 		}
 	}
 
-	static void ValidateCameras(const LoadedSceneManifest& manifest)
+	static void ValidateCameras(const CookedSceneManifest& manifest)
 	{
 		for (std::size_t cameraIndex = 0; cameraIndex < manifest.cameras.size(); ++cameraIndex)
 		{
 			const CookedSceneCameraRecord& camera = manifest.cameras[cameraIndex];
-			const bool bInvalidCameraRecordProjectionKind = !HasTerminatedName(camera.name) || camera.projectionKind != CookedSceneCameraProjectionKind::Perspective;
+			const bool bInvalidCameraRecordProjectionKind = !Strings::IsNullTerminated(camera.name) || camera.projectionKind != CookedSceneCameraProjectionKind::Perspective;
 			const bool bInvalidCameraRecordNodeIndex = bInvalidCameraRecordProjectionKind || (camera.sourceNodeIndex == (std::numeric_limits<std::uint32_t>::max)());
 			const bool bInvalidCameraRecord = bInvalidCameraRecordNodeIndex || (camera.flags != 0u);
 
 			if (bInvalidCameraRecord)
 			{
-				Invalid(std::format("Cooked scene camera {} has an unsupported or invalid projection", cameraIndex));
+				throw Diagnostics::Error(std::format("Cooked scene camera {} has an unsupported or invalid projection", cameraIndex));
 			}
 		}
 	}
 
-	static void ValidateLights(const LoadedSceneManifest& manifest)
+	static void ValidateLights(const CookedSceneManifest& manifest)
 	{
 		for (std::size_t lightIndex = 0; lightIndex < manifest.lights.size(); ++lightIndex)
 		{
 			const CookedSceneLightRecord& light = manifest.lights[lightIndex];
-			const bool bInvalidLightRecordName = !HasTerminatedName(light.name);
+			const bool bInvalidLightRecordName = !Strings::IsNullTerminated(light.name);
 			const bool bInvalidLightRecordKind = light.kind != CookedSceneLightKind::Directional && light.kind != CookedSceneLightKind::Point;
 			const bool bNotPunctual = bInvalidLightRecordKind && (light.kind != CookedSceneLightKind::Spot);
 			const bool bUnknownLightKind = bNotPunctual && (light.kind != CookedSceneLightKind::Rect);
@@ -226,40 +213,40 @@ namespace Assets
 
 			if (bInvalidLightRecord)
 			{
-				Invalid(std::format("Cooked scene light {} uses an unknown light kind", lightIndex));
+				throw Diagnostics::Error(std::format("Cooked scene light {} uses an unknown light kind", lightIndex));
 			}
 
 			if (light.sourceNodeIndex == kInvalidCookedSceneLightSourceNodeIndex || (light.flags & ~1u) != 0u)
 			{
-				Invalid(std::format("Cooked scene light {} has invalid structural metadata", lightIndex));
+				throw Diagnostics::Error(std::format("Cooked scene light {} has invalid structural metadata", lightIndex));
 			}
 		}
 	}
 
-	static void ValidateSkeletonRefs(const LoadedSceneManifest& manifest)
+	static void ValidateSkeletonRefs(const CookedSceneManifest& manifest)
 	{
 		for (std::size_t skeletonIndex = 0; skeletonIndex < manifest.skeletonRefs.size(); ++skeletonIndex)
 		{
-			if (manifest.skeletonRefs[skeletonIndex].skeletonAssetId == InvalidCookedAssetId)
+			if (manifest.skeletonRefs[skeletonIndex] == InvalidCookedAssetId)
 			{
-				Invalid(std::format("Cooked scene skeleton ref {} has an invalid asset id", skeletonIndex));
+				throw Diagnostics::Error(std::format("Cooked scene skeleton ref {} has an invalid asset id", skeletonIndex));
 			}
 		}
 	}
 
-	static void ValidateAnimationRefs(const LoadedSceneManifest& manifest)
+	static void ValidateAnimationRefs(const CookedSceneManifest& manifest)
 	{
 		for (std::size_t animationIndex = 0; animationIndex < manifest.animationReferences.size(); ++animationIndex)
 		{
 			const auto& reference = manifest.animationReferences[animationIndex];
 			if (reference.animationAssetId == InvalidCookedAssetId || reference.sourceInstanceId == 0)
 			{
-				Invalid(std::format("Cooked scene animation ref {} has an invalid asset id", animationIndex));
+				throw Diagnostics::Error(std::format("Cooked scene animation ref {} has an invalid asset id", animationIndex));
 			}
 		}
 	}
 
-	static void ValidateMetadata(const LoadedSceneManifest& manifest)
+	static void ValidateMetadata(const CookedSceneManifest& manifest)
 	{
 		ValidateCameras(manifest);
 		ValidateLights(manifest);
@@ -267,13 +254,14 @@ namespace Assets
 		ValidateAnimationRefs(manifest);
 	}
 
-	static void ValidateMaterialVariants(const LoadedSceneManifest& manifest)
+	static void ValidateMaterialVariants(const CookedSceneManifest& manifest)
 	{
 		for (std::size_t variantIndex = 0; variantIndex < manifest.materialVariants.size(); ++variantIndex)
 		{
-			if (!HasValidName(manifest.materialVariants[variantIndex].name))
+			const auto& name = manifest.materialVariants[variantIndex].name;
+			if (name[0] == '\0' || !Strings::IsNullTerminated(name))
 			{
-				Invalid(std::format("Cooked scene material variant {} has an invalid name", variantIndex));
+				throw Diagnostics::Error(std::format("Cooked scene material variant {} has an invalid name", variantIndex));
 			}
 		}
 
@@ -282,32 +270,24 @@ namespace Assets
 			const CookedSceneMaterialVariantMappingRecord& mapping = manifest.materialVariantMappings[mappingIndex];
 			if (mapping.meshAssetIndex >= manifest.meshAssetReferences.size())
 			{
-				Invalid(std::format("Cooked scene material variant mapping {} references an invalid mesh asset", mappingIndex));
+				throw Diagnostics::Error(std::format("Cooked scene material variant mapping {} references an invalid mesh asset", mappingIndex));
 			}
 
 			if (mapping.variantIndex >= manifest.materialVariants.size())
 			{
-				Invalid(std::format("Cooked scene material variant mapping {} references an invalid variant", mappingIndex));
+				throw Diagnostics::Error(std::format("Cooked scene material variant mapping {} references an invalid variant", mappingIndex));
 			}
 
 			if (mapping.materialAssetIndex >= manifest.materialAssetReferences.size())
 			{
-				Invalid(std::format("Cooked scene material variant mapping {} references an invalid material", mappingIndex));
+				throw Diagnostics::Error(std::format("Cooked scene material variant mapping {} references an invalid material", mappingIndex));
 			}
 		}
 	}
 
-	void SceneManifestValidator::ValidateHeader(const LoadedSceneManifest& manifest)
+	void ValidateCookedSceneManifest(const CookedSceneManifest& manifest)
 	{
-		if (!manifest.header.fileHeader.HasMagic(kCookedSceneManifestMagic))
-		{
-			Invalid("Invalid cooked scene manifest magic");
-		}
-	}
-
-	void SceneManifestValidator::ValidateRecords(const LoadedSceneManifest& manifest, CookedAssetAllocationBudget& budget)
-	{
-		ValidateResourceReferences(manifest, budget);
+		ValidateResourceReferences(manifest);
 		ValidateInstances(manifest);
 		ValidateInstanceGroups(manifest);
 		ValidateMetadata(manifest);

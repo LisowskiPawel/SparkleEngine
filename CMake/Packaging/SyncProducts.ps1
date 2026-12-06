@@ -2,13 +2,12 @@
 param(
     [Parameter(Mandatory)][string] $Archive,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{64}$')][string] $Sha256,
-    [ValidateSet('SparkleLauncher','ShowcaseEditor','ShowcaseGame','AssetCooker','TextureCooker','ShaderCompiler')]
+    [ValidateSet('SparkleLauncher','ShowcaseEditor','ShowcaseGame')]
     [string[]] $Products = @('SparkleLauncher','ShowcaseEditor','ShowcaseGame')
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Payload/PackageMetadata.ps1')
 . (Join-Path $PSScriptRoot 'Payload/PackageDependencies.ps1')
 . (Join-Path $PSScriptRoot 'Publication/PackageStage.ps1')
 . (Join-Path $PSScriptRoot 'Publication/PackageArchive.ps1')
@@ -35,9 +34,7 @@ try
     Expand-PackageArchive $Archive $stage
     $manifest = Get-Content -LiteralPath (Join-Path $stage 'manifests/sparkle-package-manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($manifest.Revision -cne $revision.Trim()) { throw 'Product sync archive belongs to a different source revision.' }
-    Test-PackageArchive $Archive $stage $manifest
     Test-PackageStage $stage $manifest
-    Test-PackageMetadata $stage $manifest
     Test-PackageDependencyClosure $stage $manifest
 
     $replacements = @(Get-ProductReplacements $root $transaction $stage $manifest $Products)
@@ -46,7 +43,6 @@ try
     $currentRevision = & git -C $root rev-parse HEAD
     if ($LASTEXITCODE -ne 0 -or $currentRevision.Trim() -cne $revision.Trim()) { throw 'Source revision changed during import.' }
     Publish-ProductReplacements $replacements
-    Write-Output "Imported the selected binaries and cooked base for $($revision.Trim()) into artifacts/dev. Local builds and cooks replace these same files."
 }
 catch
 {

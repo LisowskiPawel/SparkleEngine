@@ -1,13 +1,16 @@
 #pragma once
 
+#include "Types/SourceFileDependency.h"
+
 #include <filesystem>
+#include <vector>
 
 struct cgltf_data;
 
 class GltfScene final
 {
 public:
-	explicit GltfScene(const std::filesystem::path& filePath);
+	GltfScene(const std::filesystem::path& filePath, std::vector<SourceFileDependency>& sourceFiles);
 	~GltfScene();
 	GltfScene(const GltfScene&) = delete;
 	GltfScene& operator=(const GltfScene&) = delete;

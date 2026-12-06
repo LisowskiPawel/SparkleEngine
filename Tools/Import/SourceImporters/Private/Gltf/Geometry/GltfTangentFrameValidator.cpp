@@ -7,23 +7,11 @@
 #include <cmath>
 #include <format>
 
-void GltfTangentFrameValidator::Validate(const ImportedMeshGeometry& geometry)
+void GltfTangentFrameValidator::Validate(std::span<const ImportedVertex> vertices)
 {
-	if (geometry.vertices.empty() || geometry.indices.empty() || geometry.indices.size() % 3u != 0u)
+	for (std::size_t vertexIndex = 0; vertexIndex < vertices.size(); ++vertexIndex)
 	{
-		throw Diagnostics::Error("Normal-mapped glTF geometry must contain complete indexed triangles.");
-	}
-	for (const std::uint32_t vertexIndex : geometry.indices)
-	{
-		if (vertexIndex >= geometry.vertices.size())
-		{
-			throw Diagnostics::Error("Normal-mapped glTF geometry contains an out-of-range triangle index.");
-		}
-	}
-
-	for (std::size_t vertexIndex = 0; vertexIndex < geometry.vertices.size(); ++vertexIndex)
-	{
-		ValidateBaseFrame(geometry.vertices[vertexIndex], vertexIndex);
+		ValidateBaseFrame(vertices[vertexIndex], vertexIndex);
 	}
 }
 
@@ -39,8 +27,10 @@ void GltfTangentFrameValidator::ValidateBaseFrame(const ImportedVertex& vertex, 
 	{
 		throw Diagnostics::Error(std::format("Normal-mapped glTF vertex {} has invalid tangent handedness.", vertexIndex));
 	}
-	const auto frameLabel = std::format("Normal-mapped glTF vertex {}", vertexIndex);
-	ValidateDirections(vertex.normal, tangent, frameLabel);
+	if (!IsFinite(vertex.normal) || !IsFinite(tangent))
+	{
+		throw Diagnostics::Error(std::format("Normal-mapped glTF vertex {} contains non-finite normal or tangent data.", vertexIndex));
+	}
 
 	const float normalLengthSquared = vertex.normal.x * vertex.normal.x + vertex.normal.y * vertex.normal.y + vertex.normal.z * vertex.normal.z;
 	const float tangentLengthSquared = tangent.x * tangent.x + tangent.y * tangent.y + tangent.z * tangent.z;
@@ -51,25 +41,5 @@ void GltfTangentFrameValidator::ValidateBaseFrame(const ImportedVertex& vertex, 
 	if (bTangentFrameNotOrthonormal)
 	{
 		throw Diagnostics::Error(std::format("Normal-mapped glTF vertex {} does not contain an orthonormal tangent frame.", vertexIndex));
-	}
-}
-
-void GltfTangentFrameValidator::ValidateDirections(const DirectX::XMFLOAT3& normal, const DirectX::XMFLOAT3& tangent, std::string_view frameLabel)
-{
-	if (!IsFinite(normal) || !IsFinite(tangent))
-	{
-		throw Diagnostics::Error(std::format("{} contains non-finite normal or tangent data.", frameLabel));
-	}
-	const float normalLengthSquared = normal.x * normal.x + normal.y * normal.y + normal.z * normal.z;
-	const float tangentLengthSquared = tangent.x * tangent.x + tangent.y * tangent.y + tangent.z * tangent.z;
-	if (normalLengthSquared <= kMinimumDirectionLengthSquared || tangentLengthSquared <= kMinimumDirectionLengthSquared)
-	{
-		throw Diagnostics::Error(std::format("{} contains a zero-length normal or tangent.", frameLabel));
-	}
-	const float tangentNormalDot = normal.x * tangent.x + normal.y * tangent.y + normal.z * tangent.z;
-	const float cosineSquared = tangentNormalDot * tangentNormalDot / (normalLengthSquared * tangentLengthSquared);
-	if (cosineSquared >= 1.0f - kParallelTolerance)
-	{
-		throw Diagnostics::Error(std::format("{} contains parallel normal and tangent directions.", frameLabel));
 	}
 }

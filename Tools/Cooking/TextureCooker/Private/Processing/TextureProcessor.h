@@ -7,5 +7,5 @@
 
 void CheckTextureOperation(HRESULT result, std::string_view operation);
 
-bool CanPreserveTextureBlocks(const TextureCookRequest& request, DXGI_FORMAT format);
-DirectX::ScratchImage ProcessTexture(const TextureCookRequest& request, DirectX::ScratchImage source);
+bool CanPreserveTextureBlocks(const TextureCookPolicy& policy, DXGI_FORMAT format);
+DirectX::ScratchImage ProcessTexture(const TextureCookPolicy& policy, DirectX::ScratchImage source);

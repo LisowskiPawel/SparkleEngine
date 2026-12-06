@@ -108,7 +108,7 @@ namespace SparkleLauncher
 		m_toggleOutputButton->setFixedSize(LauncherUi::Activity::ToggleButtonSize);
 		m_toggleOutputButton->setAccessibleName("Toggle Activity panel");
 		registerFocusable(m_toggleOutputButton);
-		connect(m_toggleOutputButton, &QPushButton::clicked, this, [this]() { SetExpanded(!m_bExpanded); });
+		connect(m_toggleOutputButton, &QPushButton::clicked, this, [this]() { SetExpanded(m_detailsPanel->isHidden()); });
 		headerLayout->addWidget(m_toggleOutputButton, 0);
 		return header;
 	}
@@ -237,7 +237,7 @@ namespace SparkleLauncher
 		auto run = m_runs.insert(runId, {item, OperationStatus::Pending, title, output});
 		UpdateRunItem(*run);
 		ShowRunOutput(runId);
-		SetExpanded(m_bExpanded);
+		SetExpanded(!m_detailsPanel->isHidden());
 	}
 
 	void LauncherActivityPanel::DisplayOperationStarted(const QString& runId)
@@ -266,7 +266,7 @@ namespace SparkleLauncher
 		if (m_operationOutput->document() == run->Output)
 		{
 			m_operationOutput->moveCursor(QTextCursor::End);
-			m_copyOutputButton->setEnabled(m_bExpanded && !run->Output->isEmpty());
+			m_copyOutputButton->setEnabled(!m_detailsPanel->isHidden() && !run->Output->isEmpty());
 		}
 	}
 
@@ -389,21 +389,25 @@ namespace SparkleLauncher
 			m_runList->setCurrentItem(run->Item);
 			return;
 		}
+		DisplayRunOutput(*run);
+	}
 
-		const OperationStatus state = run->State;
+	void LauncherActivityPanel::DisplayRunOutput(const RunRecord& run)
+	{
+		const OperationStatus state = run.State;
 		m_cancelRunButton->setVisible(IsActive(state));
 
-		ShowRunProgress(*run);
+		ShowRunProgress(run);
 
 		const bool bCompactOutput = state == OperationStatus::Succeeded;
 		m_operationOutput->setMinimumHeight(bCompactOutput ? LauncherUi::OperationOutput::MinHeight : LauncherUi::OperationOutput::ProminentMinHeight);
 		m_operationOutput->setMaximumHeight(bCompactOutput ? LauncherUi::OperationOutput::CompactMaxHeight : LauncherUi::OperationOutput::MaxHeight);
-		if (m_operationOutput->document() != run->Output)
+		if (m_operationOutput->document() != run.Output)
 		{
-			m_operationOutput->setDocument(run->Output);
+			m_operationOutput->setDocument(run.Output);
 		}
 		m_operationOutput->moveCursor(QTextCursor::End);
-		m_copyOutputButton->setEnabled(m_bExpanded && !run->Output->isEmpty());
+		m_copyOutputButton->setEnabled(!m_detailsPanel->isHidden() && !run.Output->isEmpty());
 	}
 
 	void LauncherActivityPanel::ShowRunProgress(const RunRecord& run)
@@ -456,10 +460,13 @@ namespace SparkleLauncher
 			return;
 		}
 
-		const QString runId = currentItem->data(Qt::UserRole).toString();
-		ShowRunOutput(runId);
-		const auto run = m_runs.constFind(runId);
-		const OperationStatus state = run == m_runs.constEnd() ? OperationStatus::Succeeded : run->State;
+		const auto run = m_runs.constFind(currentItem->data(Qt::UserRole).toString());
+		if (run == m_runs.constEnd())
+		{
+			return;
+		}
+		DisplayRunOutput(*run);
+		const OperationStatus state = run->State;
 		if (state == OperationStatus::Running || state == OperationStatus::Skipped || state == OperationStatus::Canceled || state == OperationStatus::Failed)
 		{
 			SetExpanded(true);
@@ -470,7 +477,6 @@ namespace SparkleLauncher
 	{
 		const bool bHasActivity = !m_runs.isEmpty() || !m_noticeDocument->isEmpty();
 		bExpanded = bExpanded && bHasActivity;
-		m_bExpanded = bExpanded;
 		setMinimumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
 		setMaximumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
 		m_detailsPanel->setVisible(bExpanded);

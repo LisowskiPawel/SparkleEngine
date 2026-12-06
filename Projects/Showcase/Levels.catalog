@@ -3,20 +3,15 @@ Id = Empty
 DisplayName = Empty
 Description = Start here to check startup and camera controls.
 Source = Levels/Empty.level
-ReleaseSupported = true
 Selected = true
 
 [Level]
-Id = ModernSponzaKnight
-DisplayName = Modern Sponza: Knight
-Description = Inspect atrium lighting and the current static Knight.
-Source = Levels/ModernSponzaKnight.level
-SceneSource = Assets/Meshes/ModernSponza/Base/main_sponza/NewSponza_Main_glTF_003.gltf
-SceneSource = Assets/Meshes/ModernSponza/AddOns/Curtains/pkg_a_curtains/NewSponza_Curtains_glTF.gltf
-SceneSource = Assets/Meshes/ModernSponza/AddOns/Knight/pkg_e_knight_anim/Exports/FBX/Knight_USD_002.fbx
-Thumbnail = Launcher/Thumbnails/ModernSponzaKnight.jpg
-AssetPack = ModernSponzaKnight
-ReleaseSupported = false
+Id = ModernSponza
+DisplayName = Modern Sponza
+Description = Inspect atrium lighting and the colorful curtains.
+Source = Levels/ModernSponza.level
+SceneSource = Assets/Meshes/ModernSponza/ModernSponza.gltf
+AssetPack = ModernSponza
 Selected = false
 
 [Level]
@@ -27,7 +22,6 @@ Source = Levels/BistroExterior.level
 SceneSource = Assets/Meshes/Bistro/Bistro_v5_2/BistroExterior.fbx
 Thumbnail = Launcher/Thumbnails/BistroExterior.jpg
 AssetPack = Bistro
-ReleaseSupported = false
 Selected = false
 
 [Level]
@@ -38,7 +32,6 @@ Source = Levels/BistroInteriorWine.level
 SceneSource = Assets/Meshes/Bistro/Bistro_v5_2/BistroInterior_Wine.fbx
 Thumbnail = Launcher/Thumbnails/BistroInteriorWine.jpg
 AssetPack = Bistro
-ReleaseSupported = false
 Selected = false
 
 [Level]
@@ -48,7 +41,6 @@ Description = Compare geometry and materials in the classic atrium.
 Source = Levels/Sponza.level
 SceneSource = Assets/Meshes/Sponza/Publisher/glTF/Sponza.gltf
 AssetPack = Sponza
-ReleaseSupported = true
 Selected = true
 
 [Level]
@@ -59,7 +51,6 @@ Source = Levels/ABeautifulGame.level
 SceneSource = Assets/Meshes/ABeautifulGame/ABeautifulGame.gltf
 Thumbnail = Launcher/Thumbnails/ABeautifulGame.jpg
 SourcePage = https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame
-ReleaseSupported = true
 Selected = false
 
 [Level]
@@ -70,7 +61,6 @@ Source = Levels/DamagedHelmet.level
 SceneSource = Assets/Meshes/DamagedHelmet/DamagedHelmet.gltf
 Thumbnail = Launcher/Thumbnails/DamagedHelmet.jpg
 SourcePage = https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DamagedHelmet
-ReleaseSupported = false
 Selected = false
 
 [Level]
@@ -81,7 +71,6 @@ Source = Levels/LPSHead.level
 SceneSource = Assets/Meshes/LPSHead/LPSHead.glb
 Thumbnail = Launcher/Thumbnails/LPSHead.jpg
 AssetPack = LPSHead
-ReleaseSupported = true
 Selected = false
 
 [Level]
@@ -92,7 +81,6 @@ Source = Levels/CornellBox.level
 SceneSource = Assets/Meshes/CornellBox/CornellBox2026.glb
 Thumbnail = Launcher/Thumbnails/CornellBox.jpg
 SourcePage = https://boksajak.github.io/blog/CornellBox2026
-ReleaseSupported = true
 Selected = false
 
 [Level]
@@ -103,7 +91,6 @@ Source = Levels/CesiumMan.level
 SceneSource = Assets/Meshes/CesiumMan/CesiumMan.gltf
 Thumbnail = Launcher/Thumbnails/CesiumMan.jpg
 SourcePage = https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan
-ReleaseSupported = true
 Selected = false
 
 [AssetPack]
@@ -117,11 +104,7 @@ SourcePage = https://developer.nvidia.com/orca/amazon-lumberyard-bistro
 Archive = Bistro_v5_2.zip
 ArchiveBytes = 894377473
 ArchiveSha256 = 0d50e3c724c6c5da19f8eb99ad3f53e36fec37ffa2df9621f9ccf0603f3934e1
-Version = v5.2
 License = CC BY 4.0
-External = true
-DownloadSupported = true
-GameSupported = true
 
 [AssetPack]
 Id = LPSHead
@@ -134,11 +117,7 @@ SourcePage = https://casual-effects.com/g3d/data10/index.html
 Archive = lpshead.zip
 ArchiveBytes = 43603192
 ArchiveSha256 = cc683bb006de4c1770ffbf0ec6da64c02df0173398001013b3782814b6d619ca
-Version = Archive revision 2012-02-23
 License = CC BY 3.0; credit Infinite Realities / Lee Perry-Smith and the McGuire archive conversion
-External = true
-DownloadSupported = true
-GameSupported = true
 
 [AssetPack]
 Id = ModernSponza
@@ -151,47 +130,7 @@ SourcePage = https://www.intel.com/content/www/us/en/developer/topic-technology/
 Archive = main_sponza.zip
 ArchiveBytes = 3987608266
 ArchiveSha256 = b8bb853884ab1566b3beb35666bd09882a4e0dc16661e4684e103792cf0229b9
-Version = Intel GPU Research Samples 2025-06-16
 License = Local acquisition only pending review of embedded credits_license.txt and publisher terms
-External = true
-DownloadSupported = true
-GameSupported = true
-
-[AssetPack]
-Id = ModernSponzaCurtains
-DisplayName = Colorful Curtains
-Root = Assets/Meshes/ModernSponza/AddOns/Curtains/pkg_a_curtains
-ExtractRoot = Assets/Meshes/ModernSponza/AddOns/Curtains
-Required = NewSponza_Curtains_glTF.gltf
-Parent = ModernSponza
-SourceUrl = https://cdrdv2.intel.com/v1/dl/getContent/726650
-SourcePage = https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html
-Archive = pkg_a_curtains.zip
-ArchiveBytes = 786898766
-ArchiveSha256 = 3ba96e967c8f5ad0a133309cedb342e3563f9cccb42d04e188f55c0f2125bb65
-Version = Intel GPU Research Samples 2025-06-16
-License = Local acquisition only pending review of embedded credits_license.txt and publisher terms
-External = true
-DownloadSupported = true
-GameSupported = true
-
-[AssetPack]
-Id = ModernSponzaKnight
-DisplayName = Animated Knight
-Root = Assets/Meshes/ModernSponza/AddOns/Knight/pkg_e_knight_anim
-ExtractRoot = Assets/Meshes/ModernSponza/AddOns/Knight
-Required = Exports/FBX/Knight_USD_002.fbx
-Parent = ModernSponzaCurtains
-SourceUrl = https://cdrdv2.intel.com/v1/dl/getContent/763175
-SourcePage = https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html
-Archive = pkg_e_knight_anim.zip
-ArchiveBytes = 1202508298
-ArchiveSha256 = 9112d9789ab2da50c77529907833bd008e5fa602f89438a5c1e82d7d4bcde2a5
-Version = Intel GPU Research Samples 2025-06-16
-License = Local acquisition only pending review of embedded credits_license.txt and publisher terms
-External = true
-DownloadSupported = true
-GameSupported = true
 
 [AssetPack]
 Id = Sponza
@@ -202,8 +141,4 @@ Required = .sparkle-acquisition.txt
 SourceUrl = https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/edc7c9e67c639d230715049ee31f9a96a6babbbe/Models/Sponza/
 SourcePage = https://github.com/KhronosGroup/glTF-Sample-Assets/tree/edc7c9e67c639d230715049ee31f9a96a6babbbe/Models/Sponza
 SourceFiles = Assets/Meshes/Sponza/SourceFiles.txt
-Version = glTF-Sample-Assets edc7c9e67c639d230715049ee31f9a96a6babbbe
 License = Model/image/binary files: CRYENGINE agreement; metadata: CC BY 4.0; acquisition only, bundled redistribution unqualified
-External = true
-DownloadSupported = true
-GameSupported = true

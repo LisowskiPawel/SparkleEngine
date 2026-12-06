@@ -3,15 +3,15 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 
 #include "Levels/LevelOperationProcessRequests.h"
-#include "Levels/LevelPreparation.h"
-#include "Cook/CookedContentReadiness.h"
+#include "Levels/AssetPackSyncPlanner.h"
 #include "ProjectLevelCatalog.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "SparkleLauncher/ToolResolver.h"
-#include "Workspace/LauncherProductPaths.h"
 
 #include <algorithm>
+#include <set>
+#include <utility>
 
 namespace SparkleLauncher
 {
@@ -31,24 +31,55 @@ namespace SparkleLauncher
 		return found == definitions.end() ? nullptr : &*found;
 	}
 
-	static void ResolveAvailableLevels(LevelOperationPlan& plan)
+	static void PlanLevelSync(LevelOperationPlan& plan)
 	{
-		if (!plan.Request.bSelectAvailableLevels)
+		const auto root = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
+		const auto catalog = LoadProjectLevelCatalog(root);
+		const auto requestedIds = std::exchange(plan.Request.RequestedLevelIds, {});
+		std::set<const ProjectAssetPack*> scheduled;
+		const auto planLevel = [&](const ProjectLevelCatalogEntry& level)
 		{
-			return;
-		}
-
-		const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot));
-		plan.Request.RequestedLevelIds.clear();
-		for (const ProjectLevelCatalogEntry& level : catalog.levels)
-		{
-			const LevelPreparation preparation = InspectLevelPreparation(catalog, level, CookedContentReadiness{}, true);
-			if (level.id != "Empty" && preparation.bGameSupported && preparation.bCanPrepare)
+			auto acquisition = PlanLevelAcquisition(catalog, level);
+			if (!acquisition.Blocker.empty())
 			{
-				plan.Request.RequestedLevelIds.push_back(level.id);
+				if (!plan.Request.bSelectAvailableLevels)
+				{
+					throw Diagnostics::Error(acquisition.Blocker);
+				}
+				plan.ReadinessMessages.push_back(std::move(acquisition.Blocker));
+				return;
+			}
+			plan.Request.RequestedLevelIds.push_back(level.id);
+			if (const auto* pack = acquisition.Pack; pack != nullptr && scheduled.insert(pack).second)
+			{
+				plan.Steps.push_back(MakeAssetPackSyncStep(plan, *pack));
+			}
+		};
+
+		if (plan.Request.bSelectAvailableLevels || requestedIds.empty())
+		{
+			for (const auto& level : catalog.levels)
+			{
+				const bool bInclude = plan.Request.bSelectAvailableLevels ? level.id != "Empty" : level.bSelected;
+				if (bInclude)
+				{
+					planLevel(level);
+				}
 			}
 		}
-		if (plan.Request.RequestedLevelIds.empty())
+		else
+		{
+			for (const auto& id : requestedIds)
+			{
+				const auto level = std::ranges::find(catalog.levels, id, &ProjectLevelCatalogEntry::id);
+				if (level == catalog.levels.end())
+				{
+					throw Diagnostics::Error("Requested level '" + id + "' is not present in the level catalog.");
+				}
+				planLevel(*level);
+			}
+		}
+		if (plan.Request.bSelectAvailableLevels && plan.Request.RequestedLevelIds.empty() && plan.ReadinessMessages.empty())
 		{
 			throw Diagnostics::Error("No levels have a supported synchronization path.");
 		}
@@ -70,7 +101,6 @@ namespace SparkleLauncher
 			return false;
 		}
 		plan.CMakePath = cmake.Path;
-		plan.ReadinessMessages.push_back("CMake is available for level asset acquisition.");
 		return true;
 	}
 
@@ -93,9 +123,8 @@ namespace SparkleLauncher
 		}
 		try
 		{
-			ResolveAvailableLevels(plan);
-			plan.Steps = BuildLevelOperationSteps(plan);
-			plan.bCanRun = true;
+			PlanLevelSync(plan);
+			plan.bCanRun = !plan.Request.bSelectAvailableLevels || !plan.Request.RequestedLevelIds.empty();
 		}
 		catch (const Diagnostics::Error& error)
 		{

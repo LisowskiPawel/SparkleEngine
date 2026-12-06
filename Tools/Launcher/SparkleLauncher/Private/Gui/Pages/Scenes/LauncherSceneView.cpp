@@ -9,7 +9,6 @@
 #include <QtGui/QKeySequence>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
-#include <QtGui/QAction>
 #include <QtGui/QShortcut>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QStyle>
@@ -235,12 +234,6 @@ namespace SparkleLauncher
 				    }
 			    });
 		}
-		auto* copy = new QAction("Copy details", this);
-		copy->setShortcut(QKeySequence::Copy);
-		copy->setShortcutContext(Qt::WidgetShortcut);
-		connect(copy, &QAction::triggered, this, [this]() { Activate(LauncherLevelAction::CopyDetails); });
-		addAction(copy);
-		setContextMenuPolicy(Qt::ActionsContextMenu);
 		UpdateCellSize();
 		setCurrentIndex(m_model.index(0));
 		registerFocusable(this);
@@ -317,7 +310,7 @@ namespace SparkleLauncher
 		m_sourceButton->setAccessibleName("Source for " + level->DisplayName);
 		m_primaryButton->setText(level->ActionText);
 		m_primaryButton->setAccessibleName(level->ActionText + " " + level->DisplayName);
-		m_primaryButton->setAccessibleDescription(level->Action == LauncherLevelAction::Details ? level->UnsupportedReason : QString{});
+		m_primaryButton->setAccessibleDescription(level->Action == LauncherLevelAction::Details ? level->UnavailableReason : QString{});
 		m_primaryButton->setEnabled(level->Action != LauncherLevelAction::None);
 		m_sourceButton->raise();
 		m_primaryButton->raise();

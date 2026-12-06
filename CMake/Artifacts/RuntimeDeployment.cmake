@@ -15,7 +15,7 @@ endfunction()
 cmake_language(DEFER CALL sparkle_record_runtime_targets "${CMAKE_SOURCE_DIR}")
 
 function(sparkle_stage_runtime_files product_target owner_name)
-    cmake_parse_arguments(ARG "" "DESTINATION_DIRECTORY" "FILES;DEPENDS;STALE_FILES;PRESERVE_FILES" ${ARGN})
+    cmake_parse_arguments(ARG "" "DESTINATION_DIRECTORY" "FILES;DEPENDS;PRESERVE_FILES" ${ARGN})
     set(staging_name "${product_target}${owner_name}Runtime")
     set(staging_root "${CMAKE_CURRENT_BINARY_DIR}/runtime-staging/${staging_name}")
     set(manifest "${staging_root}-$<CONFIG>.cmake")
@@ -24,7 +24,7 @@ function(sparkle_stage_runtime_files product_target owner_name)
         set(destination "$<TARGET_FILE_DIR:${product_target}>")
     endif()
     file(GENERATE OUTPUT "${manifest}" CONTENT
-        "set(SPARKLE_RUNTIME_DIRECTORY [==[${destination}]==])\nset(SPARKLE_RUNTIME_FILES [==[${ARG_FILES}]==])\nset(SPARKLE_RUNTIME_STALE_FILES [==[${ARG_STALE_FILES}]==])\nset(SPARKLE_RUNTIME_PRESERVE_FILES [==[${ARG_PRESERVE_FILES}]==])\nset(SPARKLE_RUNTIME_RECORD [==[${staging_root}-$<CONFIG>.files]==])\n")
+        "set(SPARKLE_RUNTIME_DIRECTORY [==[${destination}]==])\nset(SPARKLE_RUNTIME_FILES [==[${ARG_FILES}]==])\nset(SPARKLE_RUNTIME_PRESERVE_FILES [==[${ARG_PRESERVE_FILES}]==])\nset(SPARKLE_RUNTIME_RECORD [==[${staging_root}-$<CONFIG>.files]==])\n")
     add_custom_target(${staging_name}
         COMMAND "${SPARKLE_POWERSHELL_EXECUTABLE}" -NoProfile -ExecutionPolicy Bypass
             -File "${SPARKLE_REPOSITORY_ROOT}/CMake/Dependencies/SourceCacheRead.ps1"
@@ -60,8 +60,7 @@ function(sparkle_stage_msvc_runtime target_name)
         endforeach()
         string(SHA256 runtime_identity "${runtime_identity}")
         sparkle_add_source_package(${target_name} "Microsoft Visual C++ runtime" "sha256:${runtime_identity}"
-            LicenseRef-Microsoft-Visual-Cpp-Runtime
-            "https://visualstudio.microsoft.com/license-terms/vs2026-ga-visualcpp-v14-redist-runtime/")
+            LicenseRef-Microsoft-Visual-Cpp-Runtime)
     endif()
 endfunction()
 

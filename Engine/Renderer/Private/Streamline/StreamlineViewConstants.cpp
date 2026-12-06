@@ -1,11 +1,10 @@
 #include "../PCH.h"
 #include "Streamline/StreamlineViewConstants.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include <cmath>
-  #include <cstddef>
-  #include <string>
-  #include <string_view>
+#include <cmath>
+#include <cstddef>
+#include <string>
+#include <string_view>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineViewConstantsLogger, "Renderer.StreamlineViewConstants");
 
@@ -132,4 +131,3 @@ void FillStreamlineViewConstants(sl::Constants& constants, const StreamlineViewC
 	constants.reset = input.bResetRequested || input.Temporal.HistoryValid == 0u ? sl::Boolean::eTrue : sl::Boolean::eFalse;
 	constants.motionVectorsJittered = sl::Boolean::eFalse;
 }
-#endif

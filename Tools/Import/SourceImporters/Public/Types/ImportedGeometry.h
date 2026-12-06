@@ -36,8 +36,6 @@ struct ImportedMeshGeometry
 	std::vector<std::uint32_t> indices;
 	std::vector<ImportedSkinInfluence> skinInfluences;
 
-	bool IsValid() const noexcept;
-
 	bool HasSkinInfluences() const noexcept { return !skinInfluences.empty(); }
 };
 
@@ -67,16 +65,10 @@ struct ImportedMeshInstance
 
 struct ImportedMeshInstanceGroup
 {
-	ImportedMeshPrimitiveIndex primitiveIndex = kInvalidImportedMeshPrimitiveIndex;
-	ImportedMaterialIndex materialIndex = kInvalidImportedMaterialIndex;
 	ImportedMeshInstanceIndex firstInstanceIndex = kInvalidImportedMeshInstanceIndex;
 	std::uint32_t instanceCount = 0;
 	ImportedMeshInstanceGroupKind groupKind = ImportedMeshInstanceGroupKind::None;
 	std::uint32_t flags = 0;
-
-	bool HasPrimitiveBinding() const noexcept { return primitiveIndex != kInvalidImportedMeshPrimitiveIndex; }
-
-	bool HasMaterialBinding() const noexcept { return materialIndex != kInvalidImportedMaterialIndex; }
 
 	bool HasInstanceRange() const noexcept;
 };

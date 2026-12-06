@@ -38,6 +38,7 @@ static auto& BuildGBufferRasterParameters(FrameGraphBuilder& builder, const Rend
 	parameters->Shader.Vertex.MeshInstanceSlots = builder.CreateSRV<std::uint32_t>(externalResources.Scene.Geometry.MeshInstanceSlots);
 	parameters->Shader.Vertex.JointMatrices = builder.CreateSRV<JointMatrixData>(externalResources.Scene.Geometry.JointMatrices);
 	parameters->Shader.Vertex.PreviousJointMatrices = builder.CreateSRV<JointMatrixData>(externalResources.Scene.Geometry.PreviousJointMatrices);
+	parameters->Shader.Pixel.SceneMaterials = builder.CreateSRV<MaterialShaderData>(externalResources.Scene.Materials);
 	parameters->Shader.Pixel.SamplerAniso16xWrap = RhiSamplerDesc{.MaxAnisotropy = RhiSamplerAnisotropy::X16};
 	parameters->Shader.Pixel.GBufferWriteInstanceIdentity = IsGpuSceneVisualizationActive(frame.View.viewMode) ? 1u : 0u;
 	parameters->Shader.Pixel.EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;

@@ -6,6 +6,7 @@
 #include "Diagnostics/RhiDiagnostics.h"
 #include "RayTracing/RhiRayTracingDesc.h"
 #include "Vulkan/Diagnostics/VulkanDebugLayer.h"
+#include "Vulkan/Diagnostics/VulkanDebugEvents.h"
 #include "Vulkan/Diagnostics/VulkanDiagnosticMessageQueue.h"
 #include "Vulkan/Device/VulkanQueueTopology.h"
 #include "Vulkan/Device/VulkanRayTracingFeatureQuery.h"
@@ -83,13 +84,12 @@ public:
 	void ConfigureResourceQueueSharing(VkImageCreateInfo& createInfo) const noexcept;
 	void ConfigureResourceQueueSharing(VkSwapchainCreateInfoKHR& createInfo) const noexcept;
 	PFN_vkSetDebugUtilsObjectNameEXT GetSetDebugUtilsObjectName() const noexcept;
-	PFN_vkCmdBeginDebugUtilsLabelEXT GetCmdBeginDebugUtilsLabel() const noexcept;
-	PFN_vkCmdEndDebugUtilsLabelEXT GetCmdEndDebugUtilsLabel() const noexcept;
-	PFN_vkCmdInsertDebugUtilsLabelEXT GetCmdInsertDebugUtilsLabel() const noexcept;
+	const VulkanDebugEventFunctions& GetDebugEventFunctions() const noexcept;
 	const VulkanAdapterInfo& GetAdapterInfo() const noexcept;
 	const VulkanFeatureStatus& GetFeatureStatus() const noexcept;
 	const std::vector<std::string>& GetEnabledDeviceExtensions() const noexcept;
 	bool IsValidationEnabled() const noexcept;
+	bool SupportsDebugMessages() const noexcept;
 	RhiRayTracingCapabilities GetRayTracingCapabilities() const noexcept;
 	PFN_vkGetBufferDeviceAddress GetGetBufferDeviceAddress() const noexcept;
 	PFN_vkCreateAccelerationStructureKHR GetCreateAccelerationStructure() const noexcept;
@@ -131,9 +131,7 @@ private:
 	std::array<std::unique_ptr<VulkanCommandQueue>, RhiQueueTypeCount> m_queues{};
 	VulkanQueueTopology m_queueTopology;
 	PFN_vkSetDebugUtilsObjectNameEXT m_setDebugUtilsObjectName = nullptr;
-	PFN_vkCmdBeginDebugUtilsLabelEXT m_cmdBeginDebugUtilsLabel = nullptr;
-	PFN_vkCmdEndDebugUtilsLabelEXT m_cmdEndDebugUtilsLabel = nullptr;
-	PFN_vkCmdInsertDebugUtilsLabelEXT m_cmdInsertDebugUtilsLabel = nullptr;
+	VulkanDebugEventFunctions m_debugEvents;
 	VulkanAdapterInfo m_adapterInfo;
 	VulkanFeatureStatus m_featureStatus;
 	RhiRayTracingCapabilities m_rayTracingCapabilities;
@@ -150,4 +148,5 @@ private:
 	std::vector<std::string> m_enabledLayers;
 	VulkanDiagnosticMessageQueue m_diagnosticMessageQueue;
 	bool m_bValidationEnabled = false;
+	bool m_bDebugUtilsEnabled = false;
 };

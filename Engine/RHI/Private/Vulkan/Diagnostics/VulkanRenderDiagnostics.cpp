@@ -30,8 +30,6 @@ public:
 	{
 	}
 
-	bool SupportsObjectNames() const noexcept override { return m_rhi.GetSetDebugUtilsObjectName() != nullptr; }
-
 	void SetDebugName(const RenderCommandList& commandList, std::wstring_view debugName) noexcept override
 	{
 		SetDebugName(
@@ -260,7 +258,7 @@ public:
 	{
 	}
 
-	bool SupportsDebugMessages() const noexcept override { return m_rhi.IsValidationEnabled(); }
+	bool SupportsDebugMessages() const noexcept override { return m_rhi.SupportsDebugMessages(); }
 
 	bool TryPopMessage(RhiDiagnosticMessage& outMessage) noexcept override { return m_rhi.TryPopDiagnosticMessage(outMessage); }
 
@@ -280,8 +278,6 @@ public:
 
 	bool SupportsBudgetQueries() const noexcept override { return true; }
 
-	bool SupportsDelayedDestructionTracking() const noexcept override { return true; }
-
 	RhiMemoryUsageSnapshot GetLatestMemorySnapshot() const override { return m_allocator.CreateMemoryUsageSnapshot(); }
 
 private:
@@ -290,14 +286,10 @@ private:
 
 std::unique_ptr<RenderDiagnostics> CreateVulkanRenderDiagnostics(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator)
 {
-	const bool bSupportsGpuEventsUtilsLabel = rhi.GetSetDebugUtilsObjectName() != nullptr && rhi.GetCmdBeginDebugUtilsLabel() != nullptr;
-	const bool bEndLabelLoaded = bSupportsGpuEventsUtilsLabel && (rhi.GetCmdEndDebugUtilsLabel() != nullptr);
-	const bool bSupportsGpuEvents = bEndLabelLoaded && (rhi.GetCmdInsertDebugUtilsLabel() != nullptr);
-
 	auto objectDiagnostics = std::make_unique<VulkanRenderObjectDiagnostics>(rhi);
 	auto timingDiagnostics = std::make_unique<VulkanRenderTimingDiagnostics>(rhi);
 	auto messageDiagnostics = std::make_unique<VulkanRenderMessageDiagnostics>(rhi);
 	auto memoryDiagnostics = std::make_unique<VulkanRenderMemoryDiagnostics>(memoryAllocator);
 
-	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), std::move(messageDiagnostics), nullptr, std::move(memoryDiagnostics), bSupportsGpuEvents);
+	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), std::move(messageDiagnostics), std::move(memoryDiagnostics));
 }

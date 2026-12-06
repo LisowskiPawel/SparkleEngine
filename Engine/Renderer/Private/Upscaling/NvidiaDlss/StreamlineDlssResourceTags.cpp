@@ -1,10 +1,9 @@
 #include "../../PCH.h"
 #include "Upscaling/NvidiaDlss/StreamlineDlssResourceTags.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include "Streamline/StreamlineResourceInterop.h"
+#include "Streamline/StreamlineResourceInterop.h"
 
-  #include <array>
+#include <array>
 
 sl::Result TagDlssResourcesForFrame(const sl::FrameToken& frameToken, sl::ViewportHandle viewport, const UpscalerEvaluationDesc& evaluation) noexcept
 {
@@ -27,4 +26,3 @@ sl::Result TagDlssResourcesForFrame(const sl::FrameToken& frameToken, sl::Viewpo
 	auto* commandBuffer = static_cast<sl::CommandBuffer*>(evaluation.NativeCommandList.Value);
 	return slSetTagForFrame(frameToken, viewport, tags.data(), static_cast<std::uint32_t>(tags.size()), commandBuffer);
 }
-#endif

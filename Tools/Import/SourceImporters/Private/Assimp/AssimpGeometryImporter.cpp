@@ -2,7 +2,6 @@
 
 #include "Assimp/AssimpGeometryImporter.h"
 #include "Assimp/AssimpNodeTransformConverter.h"
-#include "Assimp/AssimpSkinImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <format>
@@ -37,7 +36,7 @@ void AssimpGeometryImporter::ExtractNodeMeshes(const aiScene& scene, const aiNod
 			throw Diagnostics::Error(std::format("Assimp node '{}' references unknown mesh index {}.", GetNodeName(node), sceneMeshIndex));
 		}
 
-		AppendMeshInstance(scene, node, *scene.mMeshes[sceneMeshIndex], sceneMeshIndex, sourceNodeIndex, worldTransform, importedScene);
+		AppendMeshInstance(node, *scene.mMeshes[sceneMeshIndex], sceneMeshIndex, sourceNodeIndex, worldTransform, importedScene);
 	}
 
 	for (unsigned int childIndex = 0; childIndex < node.mNumChildren; ++childIndex)
@@ -47,7 +46,6 @@ void AssimpGeometryImporter::ExtractNodeMeshes(const aiScene& scene, const aiNod
 }
 
 void AssimpGeometryImporter::AppendMeshInstance(
-    const aiScene& scene,
     const aiNode& node,
     const aiMesh& mesh,
     std::uint32_t sourceMeshIndex,
@@ -63,18 +61,15 @@ void AssimpGeometryImporter::AppendMeshInstance(
 		return;
 	}
 
-	const ImportedSkeletonIndex skeletonIndex = AssimpSkinImporter::ImportSkeleton(scene, node, mesh, sourceMeshIndex, importedScene);
-	if (mesh.HasBones() && skeletonIndex == kInvalidImportedSkeletonIndex)
+	if (mesh.HasBones())
 	{
-		throw Diagnostics::Error(std::format("Assimp mesh '{}' has bones but no imported skeleton.", GetMeshName(mesh)));
+		throw Diagnostics::Error(std::format("FBX mesh '{}' contains unsupported skinning. Use glTF for skeletal animation.", GetMeshName(mesh)));
 	}
-
-	const ImportedSkeleton* skeleton = skeletonIndex < importedScene.skeletons.size() ? &importedScene.skeletons[skeletonIndex] : nullptr;
 
 	ImportedMeshPrimitiveIndex importedPrimitiveIndex = FindImportedPrimitiveIndex(importedScene, sourceMeshIndex);
 	if (importedPrimitiveIndex == kInvalidImportedMeshPrimitiveIndex)
 	{
-		ImportedMeshGeometry meshGeometry = ExtractMeshGeometry(mesh, node, skeleton);
+		ImportedMeshGeometry meshGeometry = ExtractMeshGeometry(mesh, node);
 
 		ImportedMeshPrimitive primitiveEntry;
 		primitiveEntry.geometry = std::move(meshGeometry);
@@ -88,7 +83,6 @@ void AssimpGeometryImporter::AppendMeshInstance(
 	instanceEntry.primitiveIndex = importedPrimitiveIndex;
 	instanceEntry.worldTransform = AssimpNodeTransformConverter::ConvertAssimpTransformToEngine(worldTransform);
 	instanceEntry.materialIndex = ResolveMaterialIndex(mesh, importedScene);
-	instanceEntry.skeletonIndex = skeletonIndex;
 	instanceEntry.sourceNodeIndex = sourceNodeIndex;
 	instanceEntry.sourceNodeName = GetNodeName(node);
 	importedScene.meshInstances.push_back(std::move(instanceEntry));
@@ -108,7 +102,7 @@ ImportedMeshPrimitiveIndex AssimpGeometryImporter::FindImportedPrimitiveIndex(co
 	return kInvalidImportedMeshPrimitiveIndex;
 }
 
-ImportedMeshGeometry AssimpGeometryImporter::ExtractMeshGeometry(const aiMesh& mesh, const aiNode& node, const ImportedSkeleton* skeleton)
+ImportedMeshGeometry AssimpGeometryImporter::ExtractMeshGeometry(const aiMesh& mesh, const aiNode& node)
 {
 	if (!mesh.HasPositions())
 	{
@@ -119,25 +113,16 @@ ImportedMeshGeometry AssimpGeometryImporter::ExtractMeshGeometry(const aiMesh& m
 	{
 		throw Diagnostics::Error(std::format("Assimp mesh '{}' contains unsupported morph targets.", GetMeshName(mesh)));
 	}
+	if (!mesh.HasFaces())
+	{
+		throw Diagnostics::Error(std::format("Assimp mesh '{}' has no triangle faces.", GetMeshName(mesh)));
+	}
 
 	ImportedMeshGeometry meshGeometry;
 	meshGeometry.indices.reserve(static_cast<std::size_t>(mesh.mNumFaces) * 3u);
 	meshGeometry.vertices.resize(mesh.mNumVertices);
 	PopulateVertices(mesh, meshGeometry);
 	AppendTriangleIndices(mesh, meshGeometry);
-	if (mesh.HasBones() && skeleton == nullptr)
-	{
-		throw Diagnostics::Error(std::format("Assimp mesh '{}' has incomplete skin influences.", GetMeshName(mesh)));
-	}
-	if (mesh.HasBones())
-	{
-		AssimpSkinImporter::ImportSkinInfluences(mesh, *skeleton, meshGeometry);
-	}
-
-	if (!meshGeometry.IsValid())
-	{
-		throw Diagnostics::Error(std::format("Assimp mesh '{}' did not produce complete triangle geometry.", GetMeshName(mesh)));
-	}
 
 	return meshGeometry;
 }

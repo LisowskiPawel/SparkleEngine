@@ -4,46 +4,32 @@
 
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 
-#include <utility>
-
-static std::string ResolveString(const GlobalShaderMap& map, std::uint32_t offset, std::uint32_t size)
+void AppendShaderReflection(const ShaderReflection& reflection, Strings::StringTableBuilder& stringTable, ShaderReflectionTables& tables)
 {
-	return std::string(map.ResolveString(ShaderMapStringRef{offset, size}));
-}
-
-static CookedShaderReflectionRecord BeginReflectionRecord(const ShaderReflection& reflection, const ShaderReflectionTables& outOutput) noexcept
-{
-	CookedShaderReflectionRecord record{};
-	record.ResourceBindingOffset = static_cast<std::uint32_t>(outOutput.resourceBindings.size());
-	record.ResourceBindingCount = static_cast<std::uint32_t>(reflection.Bindings.size());
-	record.ConstantBufferOffset = static_cast<std::uint32_t>(outOutput.constantBuffers.size());
-	record.ConstantBufferCount = static_cast<std::uint32_t>(reflection.ConstantBuffers.size());
-	record.InputElementOffset = static_cast<std::uint32_t>(outOutput.inputElements.size());
-	record.InputElementCount = static_cast<std::uint32_t>(reflection.InputElements.size());
-	record.PushConstantRangeOffset = static_cast<std::uint32_t>(outOutput.pushConstantRanges.size());
-	record.PushConstantRangeCount = static_cast<std::uint32_t>(reflection.PushConstants.size());
-	record.SpecializationConstantOffset = static_cast<std::uint32_t>(outOutput.specializationConstants.size());
-	record.SpecializationConstantCount = static_cast<std::uint32_t>(reflection.SpecializationConstants.size());
-	record.ThreadGroupSize[0] = reflection.ThreadGroupSize[0];
-	record.ThreadGroupSize[1] = reflection.ThreadGroupSize[1];
-	record.ThreadGroupSize[2] = reflection.ThreadGroupSize[2];
-	record.EntryFlags = reflection.EntryFlags;
-	record.WaveSize = reflection.WaveSize;
-	return record;
-}
-
-static void AppendConstantBuffers(std::span<const ShaderReflectionConstantBuffer> constantBuffers, Strings::StringTableBuilder& stringTable, ShaderReflectionTables& outOutput)
-{
-	for (const ShaderReflectionConstantBuffer& cb : constantBuffers)
+	const CookedShaderReflectionRecord record{
+	    .ResourceBindingOffset = static_cast<std::uint32_t>(tables.resourceBindings.size()),
+	    .ResourceBindingCount = static_cast<std::uint32_t>(reflection.Bindings.size()),
+	    .ConstantBufferOffset = static_cast<std::uint32_t>(tables.constantBuffers.size()),
+	    .ConstantBufferCount = static_cast<std::uint32_t>(reflection.ConstantBuffers.size()),
+	    .InputElementOffset = static_cast<std::uint32_t>(tables.inputElements.size()),
+	    .InputElementCount = static_cast<std::uint32_t>(reflection.InputElements.size()),
+	    .PushConstantRangeOffset = static_cast<std::uint32_t>(tables.pushConstantRanges.size()),
+	    .PushConstantRangeCount = static_cast<std::uint32_t>(reflection.PushConstants.size()),
+	    .SpecializationConstantOffset = static_cast<std::uint32_t>(tables.specializationConstants.size()),
+	    .SpecializationConstantCount = static_cast<std::uint32_t>(reflection.SpecializationConstants.size()),
+	    .ThreadGroupSize = {reflection.ThreadGroupSize[0], reflection.ThreadGroupSize[1], reflection.ThreadGroupSize[2]},
+	    .EntryFlags = reflection.EntryFlags,
+	    .WaveSize = reflection.WaveSize};
+	for (const ShaderReflectionConstantBuffer& cb : reflection.ConstantBuffers)
 	{
 		const auto nameEntry = stringTable.Add(cb.Name);
-		const std::uint32_t memberOffset = static_cast<std::uint32_t>(outOutput.constantBufferMembers.size());
+		const std::uint32_t memberOffset = static_cast<std::uint32_t>(tables.constantBufferMembers.size());
 
 		for (const ShaderReflectionConstantBufferMember& member : cb.Members)
 		{
 			const auto memberNameEntry = stringTable.Add(member.Name);
 
-			outOutput.constantBufferMembers.push_back(
+			tables.constantBufferMembers.push_back(
 			    CookedShaderConstantBufferMemberRecord{
 			        .NameOffsetInBytes = memberNameEntry.OffsetInBytes,
 			        .NameSizeInBytes = memberNameEntry.SizeInBytes,
@@ -56,7 +42,7 @@ static void AppendConstantBuffers(std::span<const ShaderReflectionConstantBuffer
 			        .ColumnCount = member.ColumnCount});
 		}
 
-		outOutput.constantBuffers.push_back(
+		tables.constantBuffers.push_back(
 		    CookedShaderConstantBufferRecord{
 		        .NameOffsetInBytes = nameEntry.OffsetInBytes,
 		        .NameSizeInBytes = nameEntry.SizeInBytes,
@@ -64,20 +50,14 @@ static void AppendConstantBuffers(std::span<const ShaderReflectionConstantBuffer
 		        .MemberCount = static_cast<std::uint32_t>(cb.Members.size()),
 		        .SizeInBytes = cb.SizeInBytes});
 	}
-}
 
-static void AppendResourceBindings(std::span<const ShaderReflectionResourceBinding> bindings, Strings::StringTableBuilder& stringTable, ShaderReflectionTables& outOutput, std::uint32_t cbBaseIndex)
-{
-	for (const ShaderReflectionResourceBinding& binding : bindings)
+	for (const ShaderReflectionResourceBinding& binding : reflection.Bindings)
 	{
 		const auto nameEntry = stringTable.Add(binding.Name);
-		std::uint32_t cbIndex = kCookedShaderReflectionInvalidIndex;
-		if (binding.ConstantBufferIndex != kCookedShaderReflectionInvalidIndex)
-		{
-			cbIndex = cbBaseIndex + binding.ConstantBufferIndex;
-		}
+		const auto localBufferIndex = binding.ConstantBufferIndex;
+		const auto bufferIndex = localBufferIndex == kCookedShaderReflectionInvalidIndex ? localBufferIndex : record.ConstantBufferOffset + localBufferIndex;
 
-		outOutput.resourceBindings.push_back(
+		tables.resourceBindings.push_back(
 		    CookedShaderResourceBindingRecord{
 		        .NameOffsetInBytes = nameEntry.OffsetInBytes,
 		        .NameSizeInBytes = nameEntry.SizeInBytes,
@@ -88,17 +68,14 @@ static void AppendResourceBindings(std::span<const ShaderReflectionResourceBindi
 		        .Slot = binding.Slot,
 		        .ArrayCount = binding.ArrayCount,
 		        .SizeInBytes = binding.SizeInBytes,
-		        .ConstantBufferIndex = cbIndex});
+		        .ConstantBufferIndex = bufferIndex});
 	}
-}
 
-static void AppendInputElements(std::span<const ShaderReflectionInputElement> inputs, Strings::StringTableBuilder& stringTable, ShaderReflectionTables& outOutput)
-{
-	for (const ShaderReflectionInputElement& element : inputs)
+	for (const ShaderReflectionInputElement& element : reflection.InputElements)
 	{
 		const auto semanticEntry = stringTable.Add(element.Semantic);
 
-		outOutput.inputElements.push_back(
+		tables.inputElements.push_back(
 		    CookedShaderInputElementRecord{
 		        .SemanticOffsetInBytes = semanticEntry.OffsetInBytes,
 		        .SemanticSizeInBytes = semanticEntry.SizeInBytes,
@@ -107,23 +84,17 @@ static void AppendInputElements(std::span<const ShaderReflectionInputElement> in
 		        .ScalarType = element.ScalarType,
 		        .ComponentCount = element.ComponentCount});
 	}
-}
 
-static void AppendPushConstants(std::span<const ShaderReflectionPushConstantRange> ranges, ShaderReflectionTables& outOutput)
-{
-	for (const ShaderReflectionPushConstantRange& range : ranges)
+	for (const ShaderReflectionPushConstantRange& range : reflection.PushConstants)
 	{
-		outOutput.pushConstantRanges.push_back(CookedShaderPushConstantRangeRecord{.OffsetInBytes = range.OffsetInBytes, .SizeInBytes = range.SizeInBytes, .VisibilityMask = range.VisibilityMask});
+		tables.pushConstantRanges.push_back(CookedShaderPushConstantRangeRecord{.OffsetInBytes = range.OffsetInBytes, .SizeInBytes = range.SizeInBytes, .VisibilityMask = range.VisibilityMask});
 	}
-}
 
-static void AppendSpecializationConstants(std::span<const ShaderReflectionSpecializationConstant> constants, Strings::StringTableBuilder& stringTable, ShaderReflectionTables& outOutput)
-{
-	for (const ShaderReflectionSpecializationConstant& spec : constants)
+	for (const ShaderReflectionSpecializationConstant& spec : reflection.SpecializationConstants)
 	{
 		const auto nameEntry = stringTable.Add(spec.Name);
 
-		outOutput.specializationConstants.push_back(
+		tables.specializationConstants.push_back(
 		    CookedShaderSpecializationConstantRecord{
 		        .NameOffsetInBytes = nameEntry.OffsetInBytes,
 		        .NameSizeInBytes = nameEntry.SizeInBytes,
@@ -131,141 +102,68 @@ static void AppendSpecializationConstants(std::span<const ShaderReflectionSpecia
 		        .DefaultValueBits = spec.DefaultValueBits,
 		        .ScalarType = spec.ScalarType});
 	}
+	tables.reflectionRecords.push_back(record);
 }
 
-static void DecodeConstantBuffers(const GlobalShaderMap& map, const CookedShaderReflectionRecord& record, ShaderReflection& result)
+static void RemapString(const GlobalShaderMap& map, Strings::StringTableBuilder& strings, std::uint32_t& offset, std::uint32_t& size)
 {
-	const auto allConstantBuffers = map.GetConstantBuffers();
-	const auto allMembers = map.GetConstantBufferMembers();
-	for (std::uint32_t index = 0; index < record.ConstantBufferCount; ++index)
-	{
-		const CookedShaderConstantBufferRecord& buffer = allConstantBuffers[record.ConstantBufferOffset + index];
-		ShaderReflectionConstantBuffer decoded;
-		decoded.Name = ResolveString(map, buffer.NameOffsetInBytes, buffer.NameSizeInBytes);
-		decoded.SizeInBytes = buffer.SizeInBytes;
-		for (std::uint32_t memberIndex = 0; memberIndex < buffer.MemberCount; ++memberIndex)
-		{
-			const CookedShaderConstantBufferMemberRecord& member = allMembers[buffer.MemberOffset + memberIndex];
+	const auto name = strings.Add(map.ResolveString({offset, size}));
+	offset = name.OffsetInBytes;
+	size = name.SizeInBytes;
+}
 
-			decoded.Members.push_back(
-			    ShaderReflectionConstantBufferMember{
-			        .Name = ResolveString(map, member.NameOffsetInBytes, member.NameSizeInBytes),
-			        .OffsetInBytes = member.OffsetInBytes,
-			        .SizeInBytes = member.SizeInBytes,
-			        .ArrayCount = member.ArrayCount,
-			        .ArrayStrideInBytes = member.ArrayStrideInBytes,
-			        .ScalarType = member.ScalarType,
-			        .RowCount = member.RowCount,
-			        .ColumnCount = member.ColumnCount});
-		}
-		result.ConstantBuffers.push_back(std::move(decoded));
+template <typename Record, typename Remap> static void AppendRecords(std::span<const Record> source, std::uint32_t& offset, std::uint32_t count, std::vector<Record>& destination, Remap remap)
+{
+	const auto records = source.subspan(offset, count);
+	offset = static_cast<std::uint32_t>(destination.size());
+	for (Record record : records)
+	{
+		remap(record);
+		destination.push_back(record);
 	}
 }
 
-static void DecodeResourceBindings(const GlobalShaderMap& map, const CookedShaderReflectionRecord& record, ShaderReflection& result)
+void AppendShaderReflection(const GlobalShaderMap& map, const GlobalShaderMapEntry& entry, Strings::StringTableBuilder& strings, ShaderReflectionTables& tables)
 {
-	const auto allBindings = map.GetResourceBindings();
-	for (std::uint32_t index = 0; index < record.ResourceBindingCount; ++index)
+	auto reflection = map.GetReflection(entry);
+	const auto remapName = [&](auto& record)
 	{
-		const CookedShaderResourceBindingRecord& binding = allBindings[record.ResourceBindingOffset + index];
-		std::uint32_t constantBufferIndex = kCookedShaderReflectionInvalidIndex;
-		if (binding.ConstantBufferIndex >= record.ConstantBufferOffset && binding.ConstantBufferIndex < record.ConstantBufferOffset + record.ConstantBufferCount)
-		{
-			constantBufferIndex = binding.ConstantBufferIndex - record.ConstantBufferOffset;
-		}
+		RemapString(map, strings, record.NameOffsetInBytes, record.NameSizeInBytes);
+	};
+	const auto oldBufferOffset = reflection.ConstantBufferOffset;
+	AppendRecords(
+	    map.GetConstantBuffers(),
+	    reflection.ConstantBufferOffset,
+	    reflection.ConstantBufferCount,
+	    tables.constantBuffers,
+	    [&](CookedShaderConstantBufferRecord& buffer)
+	    {
+		    remapName(buffer);
+		    AppendRecords(map.GetConstantBufferMembers(), buffer.MemberOffset, buffer.MemberCount, tables.constantBufferMembers, remapName);
+	    });
+	AppendRecords(
+	    map.GetResourceBindings(),
+	    reflection.ResourceBindingOffset,
+	    reflection.ResourceBindingCount,
+	    tables.resourceBindings,
+	    [&](CookedShaderResourceBindingRecord& resource)
+	    {
+		    remapName(resource);
+		    if (resource.ConstantBufferIndex != kCookedShaderReflectionInvalidIndex)
+		    {
+			    resource.ConstantBufferIndex = reflection.ConstantBufferOffset + (resource.ConstantBufferIndex - oldBufferOffset);
+		    }
+	    });
+	AppendRecords(
+	    map.GetInputElements(),
+	    reflection.InputElementOffset,
+	    reflection.InputElementCount,
+	    tables.inputElements,
+	    [&](CookedShaderInputElementRecord& input) { RemapString(map, strings, input.SemanticOffsetInBytes, input.SemanticSizeInBytes); });
 
-		result.Bindings.push_back(
-		    ShaderReflectionResourceBinding{
-		        .Name = ResolveString(map, binding.NameOffsetInBytes, binding.NameSizeInBytes),
-		        .Kind = binding.Kind,
-		        .Dimension = binding.Dimension,
-		        .bIsReadOnly = binding.IsReadOnly != 0,
-		        .Set = binding.Set,
-		        .Slot = binding.Slot,
-		        .ArrayCount = binding.ArrayCount,
-		        .SizeInBytes = binding.SizeInBytes,
-		        .ConstantBufferIndex = constantBufferIndex});
-	}
-}
-
-static void DecodeInputElements(const GlobalShaderMap& map, const CookedShaderReflectionRecord& record, ShaderReflection& result)
-{
-	const auto allInputs = map.GetInputElements();
-	for (std::uint32_t index = 0; index < record.InputElementCount; ++index)
-	{
-		const CookedShaderInputElementRecord& input = allInputs[record.InputElementOffset + index];
-
-		result.InputElements.push_back(
-		    ShaderReflectionInputElement{
-		        .Semantic = ResolveString(map, input.SemanticOffsetInBytes, input.SemanticSizeInBytes),
-		        .SemanticIndex = input.SemanticIndex,
-		        .Location = input.Location,
-		        .ScalarType = input.ScalarType,
-		        .ComponentCount = input.ComponentCount});
-	}
-}
-
-static void DecodePushConstants(const GlobalShaderMap& map, const CookedShaderReflectionRecord& record, ShaderReflection& result)
-{
-	const auto allPushConstants = map.GetPushConstantRanges();
-	for (std::uint32_t index = 0; index < record.PushConstantRangeCount; ++index)
-	{
-		const CookedShaderPushConstantRangeRecord& range = allPushConstants[record.PushConstantRangeOffset + index];
-		result.PushConstants.push_back(ShaderReflectionPushConstantRange{.OffsetInBytes = range.OffsetInBytes, .SizeInBytes = range.SizeInBytes, .VisibilityMask = range.VisibilityMask});
-	}
-}
-
-static void DecodeSpecializationConstants(const GlobalShaderMap& map, const CookedShaderReflectionRecord& record, ShaderReflection& result)
-{
-	const auto allSpecializations = map.GetSpecializationConstants();
-	for (std::uint32_t index = 0; index < record.SpecializationConstantCount; ++index)
-	{
-		const CookedShaderSpecializationConstantRecord& value = allSpecializations[record.SpecializationConstantOffset + index];
-
-		result.SpecializationConstants.push_back(
-		    ShaderReflectionSpecializationConstant{
-		        .Name = ResolveString(map, value.NameOffsetInBytes, value.NameSizeInBytes),
-		        .ConstantId = value.ConstantId,
-		        .DefaultValueBits = value.DefaultValueBits,
-		        .ScalarType = value.ScalarType});
-	}
-}
-
-void BuildShaderReflectionTables(std::span<const ShaderReflection* const> reflections, Strings::StringTableBuilder& stringTable, ShaderReflectionTables& outOutput)
-{
-	outOutput.reflectionRecords.clear();
-	outOutput.resourceBindings.clear();
-	outOutput.constantBuffers.clear();
-	outOutput.constantBufferMembers.clear();
-	outOutput.inputElements.clear();
-	outOutput.pushConstantRanges.clear();
-	outOutput.specializationConstants.clear();
-
-	outOutput.reflectionRecords.reserve(reflections.size());
-
-	for (const ShaderReflection* reflection : reflections)
-	{
-		const auto record = BeginReflectionRecord(*reflection, outOutput);
-		AppendConstantBuffers(reflection->ConstantBuffers, stringTable, outOutput);
-		AppendResourceBindings(reflection->Bindings, stringTable, outOutput, record.ConstantBufferOffset);
-		AppendInputElements(reflection->InputElements, stringTable, outOutput);
-		AppendPushConstants(reflection->PushConstants, outOutput);
-		AppendSpecializationConstants(reflection->SpecializationConstants, stringTable, outOutput);
-		outOutput.reflectionRecords.push_back(record);
-	}
-}
-
-ShaderReflection DecodeShaderReflection(const GlobalShaderMap& map, const GlobalShaderMapEntry& entry)
-{
-	ShaderReflection result;
-	const auto& record = map.GetReflection(entry);
-	DecodeConstantBuffers(map, record, result);
-	DecodeResourceBindings(map, record, result);
-	DecodeInputElements(map, record, result);
-	DecodePushConstants(map, record, result);
-	DecodeSpecializationConstants(map, record, result);
-	result.ThreadGroupSize = {record.ThreadGroupSize[0], record.ThreadGroupSize[1], record.ThreadGroupSize[2]};
-	result.EntryFlags = record.EntryFlags;
-	result.WaveSize = record.WaveSize;
-	return result;
+	const auto pushConstants = map.GetPushConstantRanges().subspan(reflection.PushConstantRangeOffset, reflection.PushConstantRangeCount);
+	reflection.PushConstantRangeOffset = static_cast<std::uint32_t>(tables.pushConstantRanges.size());
+	tables.pushConstantRanges.insert(tables.pushConstantRanges.end(), pushConstants.begin(), pushConstants.end());
+	AppendRecords(map.GetSpecializationConstants(), reflection.SpecializationConstantOffset, reflection.SpecializationConstantCount, tables.specializationConstants, remapName);
+	tables.reflectionRecords.push_back(reflection);
 }

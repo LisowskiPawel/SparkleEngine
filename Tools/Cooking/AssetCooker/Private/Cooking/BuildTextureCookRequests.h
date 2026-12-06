@@ -1,8 +1,14 @@
 #pragma once
 
-#include "Diagnostics/AssetCookerDiagnostics.h"
-#include "Planning/ProjectCookPlan.h"
+#include "Planning/ShowcaseCookPlan.h"
+#include "TextureCookRequestList.h"
 
-#include <filesystem>
+#include <vector>
 
-bool BuildTextureCookRequests(const AssetCookerProjectCookPlan& plan, AssetCookerDiagnostics& diagnostics, const std::filesystem::path& outputPath);
+struct ShowcaseTextureRequests final
+{
+	std::vector<TextureCookRequest> requests;
+	CookFiles inputs;
+};
+
+ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan);

@@ -61,9 +61,9 @@ template <typename TParameterInstance> void BindSceneShaderParameters(FrameGraph
 	{
 		parameters->RayTracingHitInstances = builder.CreateSRV(scene.RayTracing.Instances);
 	}
-	if constexpr (requires { parameters->RayTracingHitMaterials; })
+	if constexpr (requires { parameters->SceneMaterials; })
 	{
-		parameters->RayTracingHitMaterials = builder.CreateSRV(scene.RayTracing.Materials);
+		parameters->SceneMaterials = builder.CreateSRV(scene.Materials);
 	}
 	if constexpr (requires { parameters->MeshInstances; })
 	{
@@ -87,7 +87,7 @@ template <typename TParameterInstance> void BindSceneShaderParameters(FrameGraph
 
 	if constexpr (requires { parameters->Frame; })
 	{
-		parameters->Frame = BuildFrameUniformData(frame.Identity.FrameId, frame.Time);
+		parameters->Frame = BuildFrameUniformData(frame.Identity.FrameId, frame.UnscaledDelta);
 	}
 	if constexpr (requires { parameters->View; } || requires { parameters->ViewCamera; } || requires { parameters->ViewTemporal; })
 	{
@@ -116,9 +116,7 @@ template <typename TParameterInstance> void BindSceneShaderParameters(FrameGraph
 		}
 		if constexpr (requires { parameters->RayTracingHitConstants; })
 		{
-			parameters->RayTracingHitConstants = RayTracingHitUniformData{
-			    .RayTracingHitInstanceCount = frame.PreparedScene.gpuBindings->RayTracing.InstanceCount,
-			    .RayTracingHitMaterialCount = frame.PreparedScene.gpuBindings->RayTracing.MaterialCount};
+			parameters->RayTracingHitConstants = RayTracingHitUniformData{.RayTracingHitInstanceCount = frame.PreparedScene.gpuBindings->RayTracing.InstanceCount};
 		}
 		if constexpr (requires { parameters->MaterialTextureTable; })
 		{

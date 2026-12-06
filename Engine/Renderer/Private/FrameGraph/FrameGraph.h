@@ -78,6 +78,9 @@ private:
 	};
 
 public:
+	using SetupCallback = std::function<void(PassResourceBuilder&)>;
+	using ExecuteCallback = std::function<void(PassCommandContext&)>;
+
 	FrameGraph(RenderHardwareInterface& renderHardwareInterface, Window& window);
 	~FrameGraph();
 
@@ -86,30 +89,7 @@ public:
 	FrameGraph(FrameGraph&&) = delete;
 	FrameGraph& operator=(FrameGraph&&) = delete;
 
-	template <typename SetupFn, typename ExecuteFn> void AddPass(std::string_view name, EFrameGraphPassKind kind, EFrameGraphQueuePreference queuePreference, SetupFn&& setupFn, ExecuteFn&& executeFn)
-	{
-		using SetupFnType = std::decay_t<SetupFn>;
-		using ExecuteFnType = std::decay_t<ExecuteFn>;
-
-		static_assert(std::is_invocable_v<SetupFnType&, PassResourceBuilder&>, "FrameGraph setup lambda must accept (PassResourceBuilder&).\n");
-		static_assert(std::is_invocable_v<ExecuteFnType&, PassCommandContext&>, "FrameGraph execute lambda must accept (PassCommandContext&). ");
-
-		SetupFnType normalizedSetup(std::forward<SetupFn>(setupFn));
-		ExecuteFnType normalizedExecute(std::forward<ExecuteFn>(executeFn));
-
-		m_passes.push_back(
-		    RegisteredPass{
-		        .name = std::string(name),
-		        .kind = kind,
-		        .queuePreference = queuePreference,
-		        .setupCallback =
-		            [setup = std::move(normalizedSetup)](PassResourceBuilder& builder) mutable
-		        {
-			        setup(builder);
-			        return true;
-		        },
-		        .executeCallback = [execute = std::move(normalizedExecute)](PassCommandContext& context) mutable { execute(context); }});
-	}
+	void AddPass(std::string_view name, EFrameGraphPassKind kind, EFrameGraphQueuePreference queuePreference, SetupCallback setup, ExecuteCallback execute);
 
 	template <typename TParameterBindings, typename ExecuteFn> requires std::is_invocable_v<std::decay_t<ExecuteFn>&, PassCommandContext&, TParameterBindings&>
 	void AddRasterPass(std::string_view name, TParameterBindings& parameters, ExecuteFn&& executeFn)
@@ -235,9 +215,6 @@ public:
 	FrameGraphRasterPass BuildRasterPass(const PassParameterSet& parameters, const RasterPassRenderState& renderState) const;
 
 private:
-	using SetupCallback = std::function<bool(PassResourceBuilder&)>;
-
-	using ExecuteCallback = std::function<void(PassCommandContext&)>;
 	using PassPreparationCallback = std::function<void()>;
 	using PassPreparation = std::pair<FrameGraphPassIndex, PassPreparationCallback>;
 
@@ -264,11 +241,7 @@ private:
 		    .kind = kind,
 		    .queuePreference = queuePreference,
 		    .executionModel = FrameGraphPassExecutionModel::TypedShader,
-		    .setupCallback = [parameterBindings, setupFn = std::forward<SetupFn>(setupFn)](PassResourceBuilder& builder) mutable
-		    {
-			    setupFn(builder, *parameterBindings);
-			    return true;
-		    }};
+		    .setupCallback = [parameterBindings, setupFn = std::forward<SetupFn>(setupFn)](PassResourceBuilder& builder) mutable { setupFn(builder, *parameterBindings); }};
 
 		pass.executeCallback = MakeParameterizedExecuteCallback(parameterBindings, std::forward<ExecuteFn>(executeFn));
 		m_passes.push_back(std::move(pass));
@@ -342,7 +315,6 @@ private:
 		FrameGraphPassExecutionModel executionModel = FrameGraphPassExecutionModel::Callback;
 		SetupCallback setupCallback;
 		ExecuteCallback executeCallback;
-		bool bActive = true;
 	};
 
 	std::unordered_map<std::string, std::shared_ptr<RayTracingShaderTable>> m_rayTracingShaderTables;

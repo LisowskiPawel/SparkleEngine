@@ -6,8 +6,11 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/HashUtils.h"
 
+#include <ozz/animation/offline/animation_builder.h>
+#include <ozz/animation/runtime/skeleton_utils.h>
+
+#include <cmath>
 #include <format>
-#include <limits>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -19,110 +22,98 @@ namespace CookedAnimationAssetBuilder
 		return Hash::Fnv1a64(std::string(sceneAssetId) + "#animation#" + std::to_string(sourceAnimationIndex));
 	}
 
-	static Assets::CookedAnimationTargetPath ToCookedTargetPath(ImportedAnimationTargetPath targetPath)
+	static void FillRestPoseTracks(const ozz::animation::Skeleton& skeleton, ozz::animation::offline::RawAnimation& raw)
 	{
-		switch (targetPath)
+		for (int joint = 0; joint < skeleton.num_joints(); ++joint)
 		{
-			case ImportedAnimationTargetPath::Translation:
-				return Assets::CookedAnimationTargetPath::Translation;
-			case ImportedAnimationTargetPath::Rotation:
-				return Assets::CookedAnimationTargetPath::Rotation;
-			case ImportedAnimationTargetPath::Scale:
-				return Assets::CookedAnimationTargetPath::Scale;
-			case ImportedAnimationTargetPath::Unknown:
-				break;
+			const auto rest = ozz::animation::GetJointRestPoseLocalSpace(skeleton, joint);
+			auto& track = raw.tracks[joint];
+			if (track.translations.empty())
+			{
+				track.translations.push_back({0.0f, rest.translation});
+			}
+			if (track.rotations.empty())
+			{
+				track.rotations.push_back({0.0f, rest.rotation});
+			}
+			if (track.scales.empty())
+			{
+				track.scales.push_back({0.0f, rest.scale});
+			}
 		}
-		throw Diagnostics::Error("Imported animation uses an unsupported target path.");
 	}
 
-	static void AppendChannel(
-	    const ImportedAnimationClip& importedClip,
-	    const ImportedAnimationChannel& importedChannel,
-	    std::size_t clipIndex,
-	    std::size_t channelIndex,
-	    const CookedSkeletonAssetBuild& skeleton,
-	    CookedAnimationAssetBuild& asset)
+	static ozz::animation::Animation PrepareAnimation(const ImportedAnimationClip& clip, const CookedSkeletonAssetBuild& skeleton)
 	{
-		if (importedChannel.samplerIndex >= importedClip.samplers.size())
+		ozz::animation::offline::RawAnimation raw;
+		raw.name.assign(clip.name.data(), clip.name.size());
+		raw.duration = clip.durationSeconds > 0.0f ? clip.durationSeconds : 1.0f;
+		raw.tracks.resize(skeleton.evaluation.num_joints());
+
+		std::size_t keyCount = 0;
+		for (const auto& channel : clip.channels)
 		{
-			throw Diagnostics::Error(std::format("Imported animation clip {} channel {} references an invalid sampler.", clipIndex, channelIndex));
+			if (channel.samplerIndex >= clip.samplers.size() || channel.targetJointIndex >= skeleton.joints.size())
+			{
+				throw Diagnostics::Error("Imported animation references an invalid sampler or skin joint.");
+			}
+			const auto& joint = skeleton.joints[channel.targetJointIndex];
+			auto& track = raw.tracks[joint.evaluationJointIndex];
+			const bool bUnboundTranslation = channel.targetPath == ImportedAnimationTargetPath::Translation && track.translations.empty();
+			const bool bUnboundRotation = channel.targetPath == ImportedAnimationTargetPath::Rotation && track.rotations.empty();
+			const bool bUnboundScale = channel.targetPath == ImportedAnimationTargetPath::Scale && track.scales.empty();
+			if (channel.targetNodeIndex != joint.sourceNodeIndex || !(bUnboundTranslation || bUnboundRotation || bUnboundScale))
+			{
+				throw Diagnostics::Error("Imported animation has an invalid or duplicate joint channel.");
+			}
+			keyCount += AnimationPreviewBaker::BakeTrack(clip.samplers[channel.samplerIndex], channel.targetPath, clip.durationSeconds, track);
+			if (keyCount > Assets::kMaxCookedAnimationKeys)
+			{
+				throw Diagnostics::Error("Animation preview exceeds the supported key capacity.");
+			}
 		}
 
-		const ImportedAnimationSampler& sampler = importedClip.samplers[importedChannel.samplerIndex];
-		if (!sampler.IsValid())
+		FillRestPoseTracks(skeleton.evaluation, raw);
+		ozz::animation::offline::AnimationBuilder builder;
+		auto animation = builder(raw);
+		if (!animation)
 		{
-			throw Diagnostics::Error(std::format("Imported animation clip {} channel {} has incomplete sampler data.", clipIndex, channelIndex));
+			throw Diagnostics::Error("Could not prepare the animation preview.");
 		}
-		const Assets::CookedAnimationTargetPath targetPath = ToCookedTargetPath(importedChannel.targetPath);
-		const auto bakedKeys = AnimationPreviewBaker::Bake(sampler, importedChannel.targetPath, importedClip.durationSeconds);
-		const bool bInvalidAnimationJoint = importedChannel.targetJointIndex >= skeleton.joints.size();
-
-		if (bInvalidAnimationJoint)
-		{
-			throw Diagnostics::Error(std::format("Imported animation clip {} channel {} references an invalid target joint.", clipIndex, channelIndex));
-		}
-
-		const bool bKeyframeStorageOverflow = asset.keyframes.size() > (std::numeric_limits<std::uint32_t>::max)()
-		    || bakedKeys.size() > (std::numeric_limits<std::uint32_t>::max)() - asset.keyframes.size();
-
-		if (bKeyframeStorageOverflow)
-		{
-			throw Diagnostics::Error(std::format("Imported animation clip {} channel {} has too many keyframes.", clipIndex, channelIndex));
-		}
-
-		const auto firstKeyframe = static_cast<std::uint32_t>(asset.keyframes.size());
-		asset.keyframes.insert(asset.keyframes.end(), bakedKeys.begin(), bakedKeys.end());
-
-		asset.channels.push_back(
-		    {.targetPath = targetPath,
-		        .targetNodeIndex = importedChannel.targetNodeIndex,
-		        .targetJointIndex = importedChannel.targetJointIndex,
-		        .firstKeyframe = firstKeyframe,
-		        .keyframeCount = static_cast<std::uint32_t>(bakedKeys.size())});
+		return std::move(*animation);
 	}
 
 	static CookedAnimationAssetBuild BuildAsset(std::string_view sceneAssetId, const ImportedAnimationClip& importedClip, std::size_t clipIndex, const CookedSceneBuild& build)
 	{
-		const bool bAnimationClipInvalidName = !importedClip.IsValid() || importedClip.name.size() >= sizeof(Assets::CookedAnimationAssetHeader::name);
-		const bool bClipInvalidSkeletonAssetsSize = bAnimationClipInvalidName || (importedClip.targetSkeletonIndex >= build.outputs.skeletonAssets.size());
-		const bool bAnimationClipInvalid = bClipInvalidSkeletonAssetsSize || (importedClip.targetSkeletonIndex >= build.manifest.skeletonRefs.size());
-
-		if (bAnimationClipInvalid)
+		const bool bValidName = importedClip.name.size() < 64 && importedClip.name.find('\0') == std::string::npos;
+		const bool bValidClip = importedClip.IsValid() && std::isfinite(importedClip.durationSeconds);
+		const bool bTargetSkeletonPresent = importedClip.targetSkeletonIndex < build.outputs.skeletonAssets.size();
+		if (!bValidClip || !bValidName || !bTargetSkeletonPresent)
 		{
 			throw Diagnostics::Error(std::format("Imported animation clip {} is invalid.", clipIndex));
 		}
 
-		CookedAnimationAssetBuild asset;
-		asset.assetId = BuildAnimationAssetId(sceneAssetId, importedClip.sourceAnimationIndex);
-		asset.targetSkeletonAssetId = build.manifest.skeletonRefs[importedClip.targetSkeletonIndex].skeletonAssetId;
-		if (asset.targetSkeletonAssetId == Assets::InvalidCookedAssetId)
+		const auto& skeleton = build.outputs.skeletonAssets[importedClip.targetSkeletonIndex];
+		if (skeleton.assetId == Assets::InvalidCookedAssetId)
 		{
 			throw Diagnostics::Error(std::format("Imported animation clip {} has no target skeleton.", clipIndex));
 		}
-		asset.sourceAnimationIndex = importedClip.sourceAnimationIndex;
-		asset.durationSeconds = importedClip.durationSeconds;
-		asset.name = importedClip.name;
-		asset.channels.reserve(importedClip.channels.size());
-
-		const CookedSkeletonAssetBuild& skeleton = build.outputs.skeletonAssets[importedClip.targetSkeletonIndex];
-		for (std::size_t channelIndex = 0; channelIndex < importedClip.channels.size(); ++channelIndex)
-		{
-			AppendChannel(importedClip, importedClip.channels[channelIndex], clipIndex, channelIndex, skeleton, asset);
-		}
-		return asset;
+		return {
+		    .assetId = BuildAnimationAssetId(sceneAssetId, importedClip.sourceAnimationIndex),
+		    .targetSkeletonAssetId = skeleton.assetId,
+		    .durationSeconds = importedClip.durationSeconds,
+		    .animation = PrepareAnimation(importedClip, skeleton)};
 	}
 
-	void Build(const SourceImportOutput& importOutput, std::string_view sceneAssetId, CookedSceneBuild& outBuild)
+	void Build(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild)
 	{
-		outBuild.outputs.animationAssets.clear();
-		outBuild.manifest.animationReferences.clear();
-		outBuild.outputs.animationAssets.reserve(importOutput.scene.animations.size());
-		outBuild.manifest.animationReferences.reserve(importOutput.scene.animations.size());
+		outBuild.outputs.animationAssets.reserve(importedScene.animations.size());
+		outBuild.manifest.animationReferences.reserve(importedScene.animations.size());
 
 		std::unordered_set<std::uint32_t> sourceAnimationIndices;
-		for (std::size_t clipIndex = 0; clipIndex < importOutput.scene.animations.size(); ++clipIndex)
+		for (std::size_t clipIndex = 0; clipIndex < importedScene.animations.size(); ++clipIndex)
 		{
-			const ImportedAnimationClip& importedClip = importOutput.scene.animations[clipIndex];
+			const ImportedAnimationClip& importedClip = importedScene.animations[clipIndex];
 			if (!sourceAnimationIndices.insert(importedClip.sourceAnimationIndex).second)
 			{
 				throw Diagnostics::Error(std::format("Imported animation clip {} duplicates a source animation index.", clipIndex));
@@ -130,7 +121,7 @@ namespace CookedAnimationAssetBuilder
 
 			CookedAnimationAssetBuild animationAsset = BuildAsset(sceneAssetId, importedClip, clipIndex, outBuild);
 
-			outBuild.manifest.animationReferences.push_back({.animationAssetId = animationAsset.assetId, .sourceAnimationIndex = importedClip.sourceAnimationIndex, .flags = 0});
+			outBuild.manifest.animationReferences.push_back({.animationAssetId = animationAsset.assetId, .sourceInstanceId = outBuild.sourceInstanceId});
 			outBuild.outputs.animationAssets.push_back(std::move(animationAsset));
 		}
 	}

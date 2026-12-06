@@ -2,9 +2,12 @@
 
 #include <filesystem>
 
-struct CookedSceneManifestBuildData;
+namespace Assets
+{
+	struct CookedSceneManifest;
+}
 
 namespace CookedSceneManifestWriter
 {
-	void Write(const CookedSceneManifestBuildData& manifest, const std::filesystem::path& outputPath);
+	void Write(const Assets::CookedSceneManifest& manifest, const std::filesystem::path& outputPath);
 }

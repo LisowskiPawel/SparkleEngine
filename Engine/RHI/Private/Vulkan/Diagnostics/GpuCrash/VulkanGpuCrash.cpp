@@ -89,6 +89,11 @@ void VulkanGpuCrash::Initialize(VkDevice device)
 	}
 }
 
+bool VulkanGpuCrash::SupportsCheckpoints() noexcept
+{
+	return GpuCrashSession::Current() != nullptr && SetCheckpoint != nullptr && GetCheckpoints != nullptr;
+}
+
 void VulkanGpuCrash::Checkpoint(VkCommandBuffer commands, const void* token) noexcept
 {
 	if (SetCheckpoint != nullptr && commands != VK_NULL_HANDLE && token != nullptr)

@@ -1,11 +1,14 @@
 #pragma once
 
-struct RenderFrame;
-
 #include "FrameGraph/FrameGraphTextureHandle.h"
+#include "Renderer/Public/Settings/EngineRenderingDisplayTypes.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 class FrameGraphBuilder;
-struct RenderFrameGraphResources;
 
-FrameGraphTextureHandle AddToneMappingPass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent outputExtent, const RenderFrameGraphResources& resources);
+FrameGraphTextureHandle AddToneMappingPass(
+    FrameGraphBuilder& builder,
+    RenderViewportExtent outputExtent,
+    EngineToneMapper toneMapper,
+    FrameGraphTextureHandle sceneColor,
+    FrameGraphTextureHandle exposure);

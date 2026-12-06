@@ -33,6 +33,7 @@ struct PassParameterDesc
 	ShaderParameterResourceDomain ResourceDomain = ShaderParameterResourceDomain::None;
 	ShaderParameterAccess Access = ShaderParameterAccess::None;
 	ShaderStageVisibility Visibility = ShaderStageVisibility::All;
+	bool bBindSamplerTable = false;
 	std::uint32_t ArrayCount = 1;
 	std::uint32_t ValueSizeInBytes = 0;
 	std::uint64_t ValueLayoutHash = 0;

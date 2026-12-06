@@ -1,10 +1,9 @@
 #pragma once
 
 #include "GameFramework/Public/GameFrameworkAPI.h"
-#include "Level/LevelChangeEvents.h"
+#include "Core/Public/Events/Event.h"
 
 #include <memory>
-#include <cstdint>
 #include <string>
 #include <string_view>
 #include <stop_token>
@@ -17,7 +16,7 @@ class GameWorld;
 
 namespace Assets
 {
-	class SceneLoadExecutor;
+	class SceneLoadRun;
 }
 struct enkiTaskScheduler;
 
@@ -32,15 +31,13 @@ public:
 	LevelSession(LevelSession&&) = delete;
 	LevelSession& operator=(LevelSession&&) = delete;
 
-	bool HasActiveLevel() const noexcept { return m_activeLevel != nullptr && !m_bLevelChangeInProgress; }
+	bool HasActiveLevel() const noexcept { return m_activeLevel != nullptr; }
 
-	bool IsLevelChangeInProgress() const noexcept { return m_bLevelChangeInProgress; }
+	bool IsLevelChangeInProgress() const noexcept { return m_loadingLevel != nullptr; }
 
 	std::vector<std::string> GetRegisteredLevelNames() const;
 
-	LevelChangeEvents& GetLevelChangeEvents() noexcept { return m_levelChangeEvents; }
-
-	const LevelChangeEvents& GetLevelChangeEvents() const noexcept { return m_levelChangeEvents; }
+	Event<void(std::string_view), 16>& OnLevelChanged() noexcept { return m_levelChanged; }
 
 	std::string_view GetLastLoadDiagnostic() const noexcept { return m_lastLoadDiagnostic; }
 
@@ -63,14 +60,14 @@ private:
 
 	GameWorld& m_gameWorld;
 	std::unique_ptr<LevelRegistry> m_levelRegistry;
-	std::unique_ptr<Assets::SceneLoadExecutor> m_loadExecutor;
+	std::unique_ptr<Assets::SceneLoadRun> m_load;
 	std::unique_ptr<LevelSaveOperation> m_save;
 	enkiTaskScheduler* m_io;
+	enkiTaskScheduler* m_cpu;
 	std::stop_token m_stop;
-	LevelChangeEvents m_levelChangeEvents;
+	Event<void(std::string_view), 16> m_levelChanged;
 	LevelAsset* m_activeLevel = nullptr;
 	LevelAsset* m_pendingLevelChange = nullptr;
 	LevelAsset* m_loadingLevel = nullptr;
 	std::string m_lastLoadDiagnostic;
-	bool m_bLevelChangeInProgress = false;
 };

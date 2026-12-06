@@ -2,48 +2,45 @@
 
 [Execution order and shared delivery rules](README.md) | [Closed scope record](../PortfolioScopeDecisions.md) | [Engineering](../../Engineering.md)
 
-Status: active. Follow the [shared stage protocol](README.md#stage-protocol).
+Continue loader and publication code with small local scenes. [Stage protocol](README.md#stage-protocol)
 
-**Execution order: 05 of 21 (first focused visit).** Stage 1 qualification remains in Wave 2, Stage 2 qualification in Wave 6 and Stage 4 in Wave 7 after Application. Use the [stage queue](README.md#suggested-execution-order) for ready work. Dominant owners can change this module earlier as part of an owned change.
+Use the [code queue](README.md#suggested-execution-order) to choose work and the module qualification stage to record product evidence.
 
-[Design and baseline record](../../../build/validation/portfolio-reduction/gameframework-stage-0/design.md) | [Closeout evidence](../../../build/validation/portfolio-reduction/gameframework-closeout/REPORT.md)
+[Design and baseline record](../../../build/validation/portfolio-reduction/gameframework-stage-0/design.md) | [Stage 2 lifecycle evidence](../../../build/validation/portfolio-reduction/gameframework-stage-2/REPORT.md) | [Closeout evidence](../../../build/validation/portfolio-reduction/gameframework-closeout/REPORT.md)
 
 ## Outcome and ownership
 
 Replace general loading/resource orchestration with an owned small runtime scene path while preserving typed ECS, parallel work and safe game/render publication.
 
-**Retain:** Basic Knight/Cesium skeleton playback and skinning, material variants, authored instance groups, typed ECS, immutable Editor read views, incremental render identity/publication and in-process asynchronous map switching. Separate game/render threads and data-oriented parallel ranges are mandatory.
+**Retain:** Basic CesiumMan skeleton playback and skinning, material variants, authored instance groups, typed ECS, immutable Editor read views, incremental render identity/publication and in-process asynchronous map switching. Separate game/render threads and data-oriented parallel ranges are mandatory.
 
 **Target flow:** One prepared scene -> bounded parallel read/decode -> level-owned reusable resources and typed world -> parallel system ranges -> immutable Editor/render publication -> reader settlement and fence-based retirement.
 
 Dominant execution owner for: GF-01, GF-02, GF-03, GF-04, GF-05, GF-06, GF-07, GF-08, GF-09, GF-10, GF-11, GF-12, GF-15, GF-16, RV-02, RV-03.
 
-Delegated complete systems: GF-13 -> [SceneCooker](14_SceneCooker.md); GF-14 -> [SceneCooker](14_SceneCooker.md). Cross-module deletion/refactoring is authorized for this owner's complete system; keep touched module dependency/lifetime rules.
+SceneCooker owns offline Ozz preparation. Showcase cooks each scene-bearing level from one source. [SceneCooker scope](../PortfolioScopeDecisions.md#scenecooker)
 
 ## Adapt the surviving design
 
 - **One level lifecycle:** Use one level session, bounded parallel read/decode jobs and level-owned resource arrays. Retire the active world at load admission and publish the next world after owner-thread installation settles. Keep partial-load cleanup, admission bounds, worker and reader settlement, and fence-based retirement.
-- **Smaller world contracts:** one prepared scene feeds typed ECS and parallel transform/animation/extraction ranges. Move Ozz offline preparation and Knight source composition to SceneCooker, then remove runtime-only preparation arguments/intermediates. Narrow the existing level grammar and published read-view contents; preserve immutable lifetime and incremental resource/identity publication without whole-storage copying where safe.
+- **Smaller world contracts:** one prepared scene feeds typed ECS and parallel transform/animation/extraction ranges. Move Ozz offline preparation to SceneCooker, then remove runtime-only preparation arguments/intermediates. Narrow the existing level grammar and published read-view contents; preserve immutable lifetime and incremental resource/identity publication without whole-storage copying where safe.
 
-**Structural acceptance:** draw the sole load -> world -> Editor/render handoff and teardown flow; exercise rapid switch/cancel/failure and moving Knight/Cesium. Show fewer state holders and task adapters with bounded memory and retained parallel overlap. A one-item runtime composer, disguised staging world or mutable shared read view fails.
+**Source design.** Trace the changed load, world, Editor/render handoff and teardown. Use a small local switch, cancellation or failure check. Preserve immutable views, bounded parallel ranges and queue retirement. Match full-scene cost and animation in product qualification.
 
 **References used in the stages.** [Code organization examples](../../References.md#code-style), [Integration precedents](../../References.md#integration-precedents), [glTF and material references](../../References.md#path-transport-and-materials). Each prompt identifies the counterpart and the local source shape to accept.
 
-Apply the [shared before/after design gate](README.md#reshape-the-surviving-design) within the existing owning stages; these requirements do not authorize additional feature cuts.
+Use the [shared source design checks](README.md#reshape-the-surviving-design) in the affected stage.
 
 ## Footprint and reduction obligation
 
-Containing module baseline: **219 files / 12,223 physical code/script lines**. Assigned cross-module whole-file retirement candidates: **8 files / 355 lines**; assigned shared spans: **1 lines in 1 files**. These are unique allocations from the [ledger](README.md#footprint-and-size-targets), not a guaranteed net diff. Required replacements/callers, moved code and new retained behavior are accounted there. Data-only changes do not count as native code savings.
+The GameFramework snapshot is **199 files / 10,417 lines**, down 1,806 lines from 12,223. See the [6 December source inventory](../PortfolioScopeDecisions.md#where-the-code-footprint-actually-is) for the counting basis.
 
 Measured containing scopes that need a smaller replacement (overlapping; **not deletable totals**):
 
 | Decision | Existing shared/replacement scope |
 | --- | --- |
 | GF-06 | 8 files / 617 lines |
-| GF-08 | 4 files / 614 lines |
-| GF-09 | 7 files / 397 lines |
 | GF-12 | 17 files / 1,092 lines |
-| GF-15 | 16 files / 651 lines |
 | GF-16 | 1 files / 159 lines |
 
 ## Named retirement closure
@@ -53,34 +50,25 @@ These are source-audit seeds for the owning stages, including indirect code/buil
 | Decision / owning stage | Direct system and secondary retirement to close | Protected surviving consumers / boundary |
 | --- | --- | --- |
 | GF-02; stage 1 | Qualify retained skinning on the regenerated contracts after the remaining prerequisites below are met. | Joint and weight data, animation poses, previous-frame geometry and RT acceleration updates. |
-| GF-08; stage 2 | Match the Knight/Bistro load and overlap measurements against a frozen control. | Parallel I/O and decode, owned source bytes, physical settlement and failure cleanup. |
-| GF-09 and GF-15; stage 2 | Qualify delayed reader and queue retirement during level changes and close with SceneCooker Stage 2. | Empty/loading publication, deduplicated arrays, and independent CPU/GPU resource lifetimes. |
-
-## Stage 1: Remove morph targets throughout the pipeline
-
-Decisions: GF-02. [Implementation evidence](../../../build/validation/portfolio-reduction/gameframework-stage-1/REPORT.md).
-
-- Qualify animated Knight on D3D12 and Vulkan once [PR-08 provides the bound moving take](14_SceneCooker.md#deferred-knight-motion-qualification).
-- Compare CesiumMan's previous-frame skinned output and motion vectors against a matching native control on D3D12 and Vulkan.
-
-## Stage 2: Replace loading/staging/resource orchestration as one lifecycle
-
-Decisions: GF-08, GF-09, GF-15. [Implementation evidence](../../../build/validation/portfolio-reduction/gameframework-stage-2/REPORT.md).
-
-- Repeat Knight and Bistro load, memory and game/render overlap measurements against a frozen control with matching inputs and rendering settings. The [prepared-scene evidence](../../../build/validation/portfolio-reduction/showcase-stage-2/REPORT.md#current-sceneasset-candidate) covers the earlier Knight CPU workload.
-- With [SceneCooker Stage 2](14_SceneCooker.md#stage-2-qualify-the-prepared-scene-for-shipping-and-both-apis), exercise delayed scene upload and queue completion during level change, reload and close in Game and Editor on D3D12 and Vulkan. Confirm that retiring scene resources survive those waits and are reclaimed after settlement.
 
 ## Stage 4: Close reduced runtime path and explain ownership
 
-Decisions: GF-01, GF-03, GF-04, GF-05, GF-07, RV-02, RV-03.
+**Code acceptance.** Simplify installed-world identity and the Editor/render publication contract through the actual owners. Reject stale events after switching, preserve sampled skinning inputs and immutable reader lifetime. Document the load, edit, publish and retirement path. Build changed clients and check a small world switch plus a retained edit or skinning control. [Runtime record](../../../build/validation/portfolio-reduction/gameframework-stage-4/REPORT.md)
 
-[Runtime ownership and validation](../../../build/validation/portfolio-reduction/gameframework-stage-4/REPORT.md)
+### Remaining publication size work
 
-- Regenerate the shared skeleton and clip products alongside matching Game and Editor builds. Qualify playback and animated ray tracing on D3D12 and Vulkan with the paired checks from [SceneCooker Stage 1](14_SceneCooker.md#stage-1-move-ozz-preparation-into-cooking-and-narrow-resampling).
-- After a qualified Knight source supplies a bound moving joint, trace it through sampling, joint extraction, skinning, animated ray tracing and retirement on D3D12 and Vulkan. Pair the check with the [Knight motion gate](14_SceneCooker.md#deferred-knight-motion-qualification). The current prepared Knight manifest supplies static meshes only.
+Stage 2 removed 232 lines from the load lifecycle. The 375-line support-code allocation leaves a 143-line design objective for retained publication. [Support-code allocation](README.md#remaining-reduction-work)
 
-## Ownership handover
+Trace level identity from the installed world to the immutable Editor read view, edit acceptance and render submission. Use the current direct `WorldEditPayload` submission as the starting point. Remove repeated scene-change bookkeeping once an existing owner can supply the needed identity. Keep generation or equivalent identity where it prevents reuse of retired entities/resources. Verify held read views, edit/undo after a scene switch, delta ordering, reference reuse, and GPU retirement through the real owners. Keep layout, allocation and external-input admission at the appropriate boundaries. [LevelSession](../../../Engine/GameFramework/Private/Level/LevelSession.cpp) · [RenderFrameSubmissionExtractor](../../../Engine/GameFramework/Private/World/Extraction/RenderFrameSubmissionExtractor.cpp) · [WorldReadView](../../../Engine/GameFramework/Public/World/WorldReadView.h)
 
-Before closing the last stage, read the surviving implementation with its callers and explain its data flow, invariants, threading, failures and destruction in plain source-oriented terms. Remove newly unused state/types/files/build membership, temporary validation code and duplicated comments/docs. Keep evidence outside active plans and current architecture guidance with its proper owner. The shared completion gate applies even to an all-retained module; do not invent deletions to satisfy a line quota.
+## Product qualification stage
 
-Take the next ready implementation prompt. Prune verified actions and continue independent work while any checks stay open.
+### Stage 1: Remove morph targets throughout the pipeline
+
+Decisions: GF-02. [Implementation evidence](../../../build/validation/portfolio-reduction/gameframework-stage-1/REPORT.md).
+
+- Reuse the isolated 19-joint palette and Vulkan moving-depth observations after checking the relevant inputs. Compare CesiumMan's previous-frame skinned output and motion vectors against a matching native control on D3D12 and Vulkan.
+
+### Load cost, GPU retirement and playback
+
+For GF-08, GF-09 and GF-15, use a local scene first for delayed upload and fence completion during switch, reload and close in Game and Editor on both APIs. The full Modern Sponza/Bistro workload supplies its own matched load, memory and overlap cells. Recook CesiumMan against the current Ozz product and observe previous-frame skinning, animated RT and readiness from a confirmed level handoff. [Owner observations](../../../build/validation/portfolio-reduction/gameframework-closeout/REPORT.md)

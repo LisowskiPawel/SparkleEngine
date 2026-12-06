@@ -1,7 +1,7 @@
 #include "PCH.h"
 #include "Level/Loading/SceneObjectOverrides.h"
 
-#include "Assets/Cooked/LoadedSceneManifest.h"
+#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Level/LevelDesc.h"
 #include "World/SceneMeshInstanceData.h"
@@ -10,25 +10,25 @@
 
 namespace Assets
 {
-	void ValidateSceneCamera(std::optional<std::uint32_t> sceneCamera, const LoadedSceneManifest& manifest)
+	void ValidateSceneCamera(std::optional<std::uint32_t> sceneCamera, const CookedSceneManifest& manifest)
 	{
 		if (!sceneCamera || *sceneCamera == kUseLevelCamera)
 		{
 			return;
 		}
 		const auto index = *sceneCamera;
-		if (index >= manifest.cameras.size() || manifest.cameras[index].projectionKind != CookedSceneCameraProjectionKind::Perspective)
+		if (index >= manifest.cameras.size())
 		{
 			throw Diagnostics::Error("Saved perspective camera is unavailable in the cooked scene.");
 		}
 	}
 
-	static CookedAssetId BaseMaterial(const LoadedSceneManifest& manifest, const CookedSceneInstanceRecord& instance)
+	static CookedAssetId BaseMaterial(const CookedSceneManifest& manifest, const CookedSceneInstanceRecord& instance)
 	{
 		return instance.materialAssetIndex == kInvalidCookedMaterialAssetIndex ? InvalidCookedAssetId : manifest.materialAssetReferences[instance.materialAssetIndex];
 	}
 
-	static const CookedSceneInstanceRecord& ResolveSourceObject(const LoadedSceneManifest& manifest, const LevelObjectOverride& object)
+	static const CookedSceneInstanceRecord& ResolveSourceObject(const CookedSceneManifest& manifest, const LevelObjectOverride& object)
 	{
 		if (object.SourceRecord >= manifest.instances.size())
 		{
@@ -44,7 +44,7 @@ namespace Assets
 		return instance;
 	}
 
-	static MaterialHandle ResolveSavedMaterial(const LoadedSceneManifest& manifest, const CookedSceneInstanceRecord& instance, CookedAssetId material)
+	static MaterialHandle ResolveSavedMaterial(const CookedSceneManifest& manifest, const CookedSceneInstanceRecord& instance, CookedAssetId material)
 	{
 		if (material == BaseMaterial(manifest, instance))
 		{
@@ -61,7 +61,7 @@ namespace Assets
 		return MaterialHandle(mapping->materialAssetIndex);
 	}
 
-	void ApplySceneObjectOverrides(std::span<const LevelObjectOverride> objects, const LoadedSceneManifest& manifest, std::span<ECS::SceneMeshInstanceData> meshes)
+	void ApplySceneObjectOverrides(std::span<const LevelObjectOverride> objects, const CookedSceneManifest& manifest, std::span<ECS::SceneMeshInstanceData> meshes)
 	{
 		if (objects.empty())
 		{
@@ -92,7 +92,7 @@ namespace Assets
 		return DirectX::XMVector3NearEqual(DirectX::XMLoadFloat3(&left), DirectX::XMLoadFloat3(&right), epsilon);
 	}
 
-	void KeepChangedSceneObjects(LevelDesc& description, const LoadedSceneManifest& manifest)
+	void KeepChangedSceneObjects(LevelDesc& description, const CookedSceneManifest& manifest)
 	{
 		std::erase_if(
 		    description.objects,

@@ -1,9 +1,10 @@
 #pragma once
 
 #include "GameFramework/Public/GameFrameworkAPI.h"
-#include "Core/Public/CoreTypes.h"
 
 #include <DirectXMath.h>
+#include <cstddef>
+#include <cstdint>
 #include <type_traits>
 #include <vector>
 
@@ -37,21 +38,21 @@ static_assert(std::is_trivially_copyable_v<VertexData>, "VertexData must be triv
 struct MeshData
 {
 	std::vector<VertexData> vertices;
-	std::vector<uint32> indices;
+	std::vector<std::uint32_t> indices;
 
 	bool IsValid() const noexcept { return !vertices.empty() && !indices.empty(); }
 
-	uint32 GetVertexCount() const noexcept { return static_cast<uint32>(vertices.size()); }
+	std::uint32_t GetVertexCount() const noexcept { return static_cast<std::uint32_t>(vertices.size()); }
 
-	uint32 GetIndexCount() const noexcept { return static_cast<uint32>(indices.size()); }
+	std::uint32_t GetIndexCount() const noexcept { return static_cast<std::uint32_t>(indices.size()); }
 
-	SizeType GetVertexBufferSize() const noexcept { return vertices.size() * sizeof(VertexData); }
+	std::size_t GetVertexBufferSize() const noexcept { return vertices.size() * sizeof(VertexData); }
 
-	SizeType GetIndexBufferSize() const noexcept { return indices.size() * sizeof(uint32); }
+	std::size_t GetIndexBufferSize() const noexcept { return indices.size() * sizeof(std::uint32_t); }
 
 	const VertexData* GetVertexData() const noexcept { return vertices.data(); }
 
-	const uint32* GetIndexData() const noexcept { return indices.data(); }
+	const std::uint32_t* GetIndexData() const noexcept { return indices.data(); }
 
 	void Clear() noexcept
 	{
@@ -59,7 +60,7 @@ struct MeshData
 		indices.clear();
 	}
 
-	void Reserve(uint32 vertexCount, uint32 indexCount)
+	void Reserve(std::uint32_t vertexCount, std::uint32_t indexCount)
 	{
 		vertices.reserve(vertexCount);
 		indices.reserve(indexCount);

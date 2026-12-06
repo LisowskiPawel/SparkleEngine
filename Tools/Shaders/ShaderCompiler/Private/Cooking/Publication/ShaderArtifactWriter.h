@@ -1,15 +1,16 @@
 #pragma once
 
-#include "Cooking/ShaderCookOutput.h"
-
 #include <filesystem>
+#include <span>
 
 struct ShaderCookPipelinePlan;
+struct ShaderCompileResult;
 
 namespace ShaderArtifactWriter
 {
-	ShaderCookOutput Write(
+	void Write(
 	    const ShaderCookPipelinePlan& plan,
+	    std::span<const ShaderCompileResult> compileResults,
 	    bool bReplaceCompleteCatalog,
 	    const std::filesystem::path& mapPath,
 	    const std::filesystem::path& libraryPath,

@@ -4,6 +4,7 @@
 #include "Vulkan/VulkanIncludes.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -32,7 +33,6 @@ public:
 	void DrainForSwapChainRecreation() noexcept;
 
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept;
-	void WaitForSubmission(RhiSubmissionToken token) noexcept;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept;
 	RhiSubmissionToken Submit(RhiCommandRecordingLease&& lease, std::span<const RhiSubmissionToken> waitTokens) noexcept;
@@ -42,6 +42,16 @@ public:
 	bool SubmitAndPresent() noexcept;
 
 private:
+	struct SubmissionWaits final
+	{
+		std::array<RhiSubmissionToken, RhiQueueTypeCount> Tokens{};
+		std::size_t TokenCount = 0;
+		VkSemaphore AcquireSemaphore = VK_NULL_HANDLE;
+
+		std::span<const RhiSubmissionToken> GetTokens() const noexcept { return std::span(Tokens).first(TokenCount); }
+	};
+
+	SubmissionWaits ResolveSubmissionWaits(ERhiQueueType queueType, const RhiSubmissionState& state) noexcept;
 	RhiSubmissionState ConsumeQueueWaits(ERhiQueueType queueType, std::span<const RhiSubmissionToken> waitTokens) noexcept;
 	RhiSubmissionState ConsumePresentationWaits() noexcept;
 	VkSemaphore ConsumeAcquireSemaphore(ERhiQueueType queueType) noexcept;

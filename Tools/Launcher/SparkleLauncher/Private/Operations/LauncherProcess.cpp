@@ -2,29 +2,17 @@
 
 #include "Core/Public/Strings/StringUtils.h"
 #include "Core/Public/Process/ChildProcess.h"
-#include "Core/Public/Process/CommandLineUtils.h"
 #include "Core/Public/Json/JsonInputAdmission.h"
 
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace SparkleLauncher
 {
-	Process::ChildProcessResult RunLauncherProcess(const Process::ChildProcessRequest& request)
-	{
-		if (request.OutputCallback)
-		{
-			request.OutputCallback("Running: " + BuildDisplayCommandLine(request.ExecutablePath, request.Arguments) + "\n");
-		}
-		return Process::RunChildProcess(request);
-	}
-
 	void AppendProcessOutputCallback(Process::ChildProcessRequest& request, Process::ChildProcessOutputCallback callback)
 	{
 		if (!callback)
@@ -101,14 +89,4 @@ namespace SparkleLauncher
 		return manifest;
 	}
 
-	std::string BuildDisplayCommandLine(const std::filesystem::path& executablePath, const std::vector<std::string>& arguments)
-	{
-		std::ostringstream commandLine;
-		commandLine << CommandLine::QuotePath(executablePath);
-		for (const std::string& argument : arguments)
-		{
-			commandLine << ' ' << CommandLine::QuoteArgument(argument);
-		}
-		return commandLine.str();
-	}
 }

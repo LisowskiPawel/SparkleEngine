@@ -3,7 +3,6 @@
 
 #include "Providers/RendererImageProviderStack.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Frame/Graph/RenderFrameGraphResources.h"
 #include "Upscaling/UpscalerPass.h"
 
 #include <string>
@@ -21,15 +20,8 @@ void AddNvidiaDlssUpscalePass(
     RenderViewportExtent renderExtent,
     RenderViewportExtent outputExtent,
     RendererImageProviderStack& imageProviders,
-    const RenderFrameGraphResources& resources)
+    const UpscalerPassResources& inputs)
 {
-	const UpscalerPassResources inputs{
-	    .InputColor = resources.Presentation.SceneColorInput,
-	    .OutputColor = resources.Presentation.ResolvedSceneColor,
-	    .Depth = resources.Transient.GBuffer.DeviceZ,
-	    .MotionVectors = resources.Transient.GBuffer.MotionVector,
-	    .Exposure = resources.Transient.Exposure};
-
 	RequireDlssInput(inputs.InputColor, "scene color");
 	RequireDlssInput(inputs.OutputColor, "resolved color");
 	RequireDlssInput(inputs.Depth, "device depth");

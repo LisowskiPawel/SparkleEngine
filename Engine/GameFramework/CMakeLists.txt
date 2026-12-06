@@ -33,7 +33,7 @@ target_include_directories(SparkleGameFramework
 target_compile_features(SparkleGameFramework PUBLIC cxx_std_20)
 
 # Precompiled header (per-module PCH)
-sparkle_target_precompile_headers(SparkleGameFramework
+target_precompile_headers(SparkleGameFramework PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
 )
 
@@ -42,7 +42,7 @@ target_link_libraries(SparkleGameFramework
         SparkleCore
     PRIVATE
         enkiTS
-        ozz_animation_offline
+        ozz_animation
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${SPARKLE_GAMEFRAMEWORK_PUBLIC_HEADERS})

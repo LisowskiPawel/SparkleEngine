@@ -48,7 +48,7 @@ function(sparkle_download_asset_pack_file pack_id url staging_root root_relative
     endif()
 endfunction()
 
-function(sparkle_stage_asset_pack_files pack_id url manifest_path project_root staging_root root_relative out_hash)
+function(sparkle_stage_asset_pack_files pack_id url manifest_path project_root staging_root root_relative)
     file(REAL_PATH "${project_root}" project_root_real)
     cmake_path(ABSOLUTE_PATH manifest_path NORMALIZE OUTPUT_VARIABLE _files_manifest)
     cmake_path(IS_PREFIX project_root "${_files_manifest}" NORMALIZE _manifest_is_project_owned)
@@ -73,6 +73,4 @@ function(sparkle_stage_asset_pack_files pack_id url manifest_path project_root s
         list(APPEND _seen_source_files "${_name}")
         sparkle_download_asset_pack_file("${pack_id}" "${url}" "${staging_root}" "${root_relative}" "${_name}" "${_bytes}" "${_sha256}")
     endforeach()
-    file(SHA256 "${_files_manifest}" _manifest_hash)
-    set(${out_hash} "${_manifest_hash}" PARENT_SCOPE)
 endfunction()

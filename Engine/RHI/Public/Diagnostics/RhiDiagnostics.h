@@ -53,19 +53,6 @@ struct RhiDiagnosticMessage
 	std::string Text = {};
 };
 
-struct RhiDiagnosticsCapabilities
-{
-	bool bSupportsObjectNames = false;
-	bool bSupportsGpuEvents = false;
-	bool bRequiresBaselineScopes = false;
-	bool bSupportsTimestampQueries = false;
-	bool bSupportsDebugMessages = false;
-	bool bSupportsLiveObjectReports = false;
-	bool bSupportsCrashDiagnostics = false;
-	bool bSupportsMemoryDiagnostics = false;
-	bool bSupportsMemoryBudgetQueries = false;
-};
-
 class SPARKLE_RHI_API RenderObjectDiagnostics
 {
 public:
@@ -76,7 +63,6 @@ public:
 	RenderObjectDiagnostics(RenderObjectDiagnostics&&) = delete;
 	RenderObjectDiagnostics& operator=(RenderObjectDiagnostics&&) = delete;
 
-	virtual bool SupportsObjectNames() const noexcept = 0;
 	virtual void SetDebugName(const RenderCommandList& commandList, std::wstring_view debugName) noexcept = 0;
 	virtual void SetDebugName(RhiResourceHandle resource, std::wstring_view debugName) noexcept = 0;
 	virtual void SetDebugName(RhiOwnedMemoryBlockHandle memoryBlock, std::wstring_view debugName) noexcept = 0;
@@ -126,25 +112,6 @@ protected:
 	RenderMessageDiagnostics() noexcept = default;
 };
 
-class SPARKLE_RHI_API RenderFailureDiagnostics
-{
-public:
-	virtual ~RenderFailureDiagnostics() noexcept = default;
-
-	RenderFailureDiagnostics(const RenderFailureDiagnostics&) = delete;
-	RenderFailureDiagnostics& operator=(const RenderFailureDiagnostics&) = delete;
-	RenderFailureDiagnostics(RenderFailureDiagnostics&&) = delete;
-	RenderFailureDiagnostics& operator=(RenderFailureDiagnostics&&) = delete;
-
-	virtual bool SupportsLiveObjectReports() const noexcept = 0;
-	virtual bool SupportsCrashDiagnostics() const noexcept = 0;
-	virtual void ReportLiveObjects() noexcept = 0;
-	virtual void CollectCrashDiagnostics() noexcept = 0;
-
-protected:
-	RenderFailureDiagnostics() noexcept = default;
-};
-
 class SPARKLE_RHI_API RenderDiagnostics
 {
 public:
@@ -155,15 +122,13 @@ public:
 	RenderDiagnostics(RenderDiagnostics&&) = delete;
 	RenderDiagnostics& operator=(RenderDiagnostics&&) = delete;
 
-	virtual RhiDiagnosticsCapabilities GetCapabilities() const noexcept = 0;
+	virtual bool RequiresBaselineScopes() const noexcept = 0;
 	virtual RenderObjectDiagnostics& GetObjectDiagnostics() noexcept = 0;
 	virtual const RenderObjectDiagnostics& GetObjectDiagnostics() const noexcept = 0;
 	virtual RenderTimingDiagnostics* GetTimingDiagnostics() noexcept = 0;
 	virtual const RenderTimingDiagnostics* GetTimingDiagnostics() const noexcept = 0;
 	virtual RenderMessageDiagnostics* GetMessageDiagnostics() noexcept = 0;
 	virtual const RenderMessageDiagnostics* GetMessageDiagnostics() const noexcept = 0;
-	virtual RenderFailureDiagnostics* GetFailureDiagnostics() noexcept = 0;
-	virtual const RenderFailureDiagnostics* GetFailureDiagnostics() const noexcept = 0;
 	virtual RenderMemoryDiagnostics* GetMemoryDiagnostics() noexcept = 0;
 	virtual const RenderMemoryDiagnostics* GetMemoryDiagnostics() const noexcept = 0;
 

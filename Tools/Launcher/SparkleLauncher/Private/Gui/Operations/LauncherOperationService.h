@@ -13,6 +13,7 @@ namespace SparkleLauncher
 	class LauncherOperationService final
 	{
 	public:
+		using StartCallback = std::function<void()>;
 		using OutputCallback = std::function<void(std::string_view)>;
 		using CompletionCallback = std::function<void(OperationRecord)>;
 
@@ -22,7 +23,7 @@ namespace SparkleLauncher
 		LauncherOperationService(const LauncherOperationService&) = delete;
 		LauncherOperationService& operator=(const LauncherOperationService&) = delete;
 
-		void Launch(LauncherOperationRequest request, std::string title, OutputCallback outputCallback, CompletionCallback completionCallback);
+		void Launch(LauncherOperationRequest request, std::string title, StartCallback startCallback, OutputCallback outputCallback, CompletionCallback completionCallback);
 		bool Cancel(std::string_view runId) noexcept;
 
 	private:

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Compiler/ShaderCompileRequest.h"
-#include "Cooking/CookedStageBuild.h"
+#include "Compiler/Output/ShaderReflection.h"
 #include "Compiler/Output/ShaderDebugArtifactSet.h"
 
 #include <cstddef>
@@ -34,6 +34,7 @@ struct ShaderCompileResult final
 	ShaderTypeId ShaderType = 0;
 	ShaderTarget Target = kDefaultShaderTarget;
 	ShaderCompileInputHash InputHash = 0;
-	CookedStageBuild Output;
+	std::vector<std::uint8_t> Bytecode;
+	ShaderReflection Reflection;
 	ShaderDebugArtifactSet DebugArtifacts;
 };

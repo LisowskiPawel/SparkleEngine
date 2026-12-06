@@ -10,20 +10,17 @@
 #include "Scene/RenderSceneFrameGraphBindings.h"
 #include "Frame/Graph/ViewportFrameProductExports.h"
 
-void FramePipeline::PrepareFrameGraph(const RenderFrame& frame)
+ViewportFrameProducts FramePipeline::PrepareFrameGraph(const RenderFrame& frame)
 {
 	m_frameGraph->BeginFrame();
 	FrameGraphBuilder builder(*m_frameGraph, m_renderPassRuntimeCache);
-	m_frameResources = BuildRenderFrameGraph(builder, frame);
-	BindRenderSceneFrameGraphResources(*m_frameGraph, m_frameResources, frame.PreparedScene, frame.RayTracingBindings);
-}
-
-RenderFrameGraphResources FramePipeline::BuildRenderFrameGraph(FrameGraphBuilder& builder, const RenderFrame& frame)
-{
 	RenderFrameGraphResources resources = CreateRenderFrameGraphResources(builder, m_frameGraphSettings);
 	AddRayTracingScenePass(builder, frame, m_renderScene->GetRayTracingScene(), resources);
-	AddSceneRenderingPasses(builder, frame, resources);
-	AddPresentationPasses(builder, frame, m_frameGraphSettings, resources);
+	const FrameGraphTextureHandle resolvedSceneColor = AddSceneRenderingPasses(builder, frame, resources);
+	AddPresentationPasses(builder, frame, m_frameGraphSettings, resolvedSceneColor, resources);
 	ExportViewportFrameProducts(builder, m_frameGraphSettings, resources);
-	return resources;
+
+	m_frameHistory = resources.History;
+	BindRenderSceneFrameGraphResources(*m_frameGraph, resources, frame.PreparedScene, frame.RayTracingBindings);
+	return resources.ViewportProducts;
 }

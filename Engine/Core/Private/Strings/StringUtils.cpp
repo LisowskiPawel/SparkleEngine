@@ -34,7 +34,7 @@ namespace Strings
 		return str.substr(start, end - start + 1);
 	}
 
-	std::string_view Unquote(std::string_view str) noexcept
+	static std::string_view Unquote(std::string_view str) noexcept
 	{
 		constexpr std::size_t quoteCharacterCount = 2;
 		if (str.size() >= quoteCharacterCount && str.front() == '"' && str.back() == '"')

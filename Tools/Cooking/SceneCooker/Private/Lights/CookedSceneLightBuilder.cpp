@@ -4,6 +4,7 @@
 #include "CookedSceneLightBuilder.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Types/ImportedLight.h"
 
 #include <cstring>
 #include <format>
@@ -28,14 +29,13 @@ namespace CookedSceneLightBuilder
 		}
 	}
 
-	void BuildLights(const SourceImportOutput& importOutput, CookedSceneBuild& outBuild)
+	void BuildLights(std::span<const ImportedLight> lights, std::vector<Assets::CookedSceneLightRecord>& records)
 	{
-		outBuild.manifest.lights.clear();
-		outBuild.manifest.lights.reserve(importOutput.scene.lights.size());
+		records.reserve(lights.size());
 
-		for (std::size_t lightIndex = 0; lightIndex < importOutput.scene.lights.size(); ++lightIndex)
+		for (std::size_t lightIndex = 0; lightIndex < lights.size(); ++lightIndex)
 		{
-			const ImportedLight& importedLight = importOutput.scene.lights[lightIndex];
+			const ImportedLight& importedLight = lights[lightIndex];
 			const Assets::CookedSceneLightKind kind = ToCookedLightKind(importedLight.kind);
 
 			const bool bInvalidLightDescription = importedLight.name.size() >= Assets::kCookedSceneLightNameCapacity || kind == Assets::CookedSceneLightKind::Unknown;
@@ -68,7 +68,7 @@ namespace CookedSceneLightBuilder
 			lightRecord.height = importedLight.height;
 			lightRecord.sourceNodeIndex = importedLight.sourceNodeIndex;
 			lightRecord.flags = importedLight.bVisible ? 1u : 0u;
-			outBuild.manifest.lights.push_back(lightRecord);
+			records.push_back(lightRecord);
 		}
 	}
 }

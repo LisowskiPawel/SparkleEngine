@@ -5,8 +5,6 @@
 
 #include <memory>
 #include <stop_token>
-#include <functional>
-#include <optional>
 
 class Renderer;
 class GameApplication;
@@ -26,12 +24,11 @@ public:
 	EditorApplication(EditorApplication&&) = delete;
 	EditorApplication& operator=(EditorApplication&&) = delete;
 
+private:
 	void Initialize() override;
 	bool Tick() override;
 	void Shutdown() override;
 
-private:
-	void InitializeGameApplication();
 	void InitializeEditorOperations();
 	void InitializeUi();
 	void Restart();
@@ -43,9 +40,7 @@ private:
 	EditorShaderCompileAction m_compileShaders;
 	std::unique_ptr<GameApplication> m_game;
 	std::stop_source m_operationStop{std::nostopstate};
-	std::optional<std::stop_callback<std::function<void()>>> m_parentStop;
 	std::unique_ptr<EditorViewportOutputCoordinator> m_viewportOutput;
 	std::unique_ptr<EditorShaderCompileOperation> m_shaderCompileOperation;
 	std::unique_ptr<UI> m_ui;
-	bool m_bIsEditorSessionActive = false;
 };

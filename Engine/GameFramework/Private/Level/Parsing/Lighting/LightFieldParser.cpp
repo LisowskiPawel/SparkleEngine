@@ -4,16 +4,12 @@
 #include "LightFieldKeyParser.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Diagnostics/Logger.h"
-#include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <cstddef>
 #include <format>
 #include <string_view>
 #include <type_traits>
-
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_lightFieldParserLogger, "GameFramework.LightFieldParser");
 
 namespace LevelParsing
 {
@@ -62,7 +58,7 @@ namespace LevelParsing
 				break;
 			case SceneLightKind::Unknown:
 			default:
-				Diagnostics::Fatal(g_lightFieldParserLogger, __FILE__, __LINE__, "Light field parser received an unknown light kind.");
+				break;
 		}
 		return light;
 	}
@@ -266,7 +262,7 @@ namespace LevelParsing
 				return;
 			case SceneLightKind::Unknown:
 			default:
-				Diagnostics::Fatal(g_lightFieldParserLogger, __FILE__, __LINE__, "Light field parser received an unknown light kind.");
+				UnsupportedField(field.Kind, field.Field);
 		}
 	}
 }

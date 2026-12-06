@@ -79,47 +79,7 @@ static void Clear(RenderGpuRayTracingPayloads& payloads) noexcept
 	payloads.SkinInfluences.clear();
 	payloads.Indices.clear();
 	payloads.Instances.clear();
-	payloads.Materials.clear();
 	payloads.InstanceCount = 0u;
-	payloads.MaterialCount = 0u;
-}
-
-static void AppendMaterials(const PreparedRenderScene& preparedScene, RenderGpuRayTracingPayloads& payloads)
-{
-	payloads.Materials.reserve(preparedScene.materials.size());
-	for (const MaterialData& material : preparedScene.materials)
-	{
-		const bool bEmissiveRedOrGreen = material.emissiveColor.x > 0.0f || material.emissiveColor.y > 0.0f;
-		const bool bEmissive = bEmissiveRedOrGreen || material.emissiveColor.z > 0.0f;
-
-		RayTracingHitMaterial rayTracingMaterial{
-		    .BaseColor = material.baseColor,
-		    .EmissiveColor = material.emissiveColor,
-		    .Metallic = material.metallic,
-		    .Roughness = material.roughness,
-		    .F0 = material.f0,
-		    .AlphaCutoff = material.alphaCutoff,
-		    .AlphaMode = material.alphaMode,
-		    .TextureFlags = material.textureFlags,
-		    .SubsurfaceColor = material.subsurfaceColor,
-		    .SubsurfaceStrength = material.subsurfaceStrength,
-		    .Flags = bEmissive ? RayTracingHitData::MaterialFlagEmissive : 0u,
-		    .TextureIndices0 =
-		        DirectX::XMUINT4{
-		            material.materialTextureIndices[MaterialTextureSlots::BaseColor],
-		            material.materialTextureIndices[MaterialTextureSlots::Normal],
-		            material.materialTextureIndices[MaterialTextureSlots::Roughness],
-		            material.materialTextureIndices[MaterialTextureSlots::Metallic]},
-		    .TextureIndices1 =
-		        DirectX::XMUINT4{
-		            material.materialTextureIndices[MaterialTextureSlots::Occlusion],
-		            material.materialTextureIndices[MaterialTextureSlots::Emissive],
-		            material.materialTextureIndices[MaterialTextureSlots::SubsurfaceColor],
-		            material.materialTextureIndices[MaterialTextureSlots::SubsurfaceStrength]},
-		    .TextureMappings = material.materialTextureMappings};
-
-		payloads.Materials.push_back(rayTracingMaterial);
-	}
 }
 
 static void PrepareInstances(const PreparedRenderScene& preparedScene, RenderGpuRayTracingPayloads& payloads, MeshHitDataOffsets& meshOffsets)
@@ -193,8 +153,6 @@ void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, 
 		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work exists without any material records.");
 	}
 
-	AppendMaterials(preparedScene, payloads);
-
 	MeshHitDataOffsets meshOffsets;
 	PrepareInstances(preparedScene, payloads, meshOffsets);
 	for (const RenderRayTracingInstance& input : instances)
@@ -208,5 +166,4 @@ void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, 
 	}
 
 	payloads.InstanceCount = static_cast<std::uint32_t>(payloads.Instances.size());
-	payloads.MaterialCount = static_cast<std::uint32_t>(payloads.Materials.size());
 }

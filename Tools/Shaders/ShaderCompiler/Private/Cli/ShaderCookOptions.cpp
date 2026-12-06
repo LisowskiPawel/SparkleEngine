@@ -43,14 +43,6 @@ static void SelectTarget(ShaderCookSettings& settings, const CLI::App& cook, Sha
 	}
 }
 
-static void AppendAnalysisPasses(ShaderCookSettings& settings, const std::string& value)
-{
-	for (const std::string_view pass : Strings::Split(value, ',', false))
-	{
-		settings.analysisPasses.emplace_back(pass);
-	}
-}
-
 static std::string ValidateChangedPath(std::string& value)
 {
 	return value.starts_with('/') ? std::string{} : "requires a canonical virtual shader path beginning with '/'";
@@ -100,19 +92,12 @@ void ConfigureShaderCookOptions(CLI::App& cook, ShaderCookSettings& settings)
 
 	cook.add_option("--backend", settings.backendName, "Compiler backend name, or auto.")->capture_default_str();
 
-	cook.add_option("--debug-artifacts", settings.debugArtifactDirectory, "Export exact code, full debug data and private source to a fresh cook directory.");
-
-	cook.add_option_function<std::string>(
-	    "--analysis",
-	    std::bind_front(AppendAnalysisPasses, std::ref(settings)),
-	    "Optional analysis passes, such as cooked-shader-stats; repeat or separate with commas.");
-
 	cook.add_option("--parallel-compiles", settings.maximumParallelCompiles, "Bound concurrent compiler sessions; use 1 as the serial oracle.")
 	    ->check(CLI::Validator(ValidateCompileCountSyntax, "UINT"))
 	    ->check(CLI::Range(1, 8))
 	    ->capture_default_str();
 
-	cook.add_flag("--debug-info", settings.bEnableDebugInfo, "Export full debug data under the workspace shader symbols root. Optimization is unchanged.");
+	cook.add_flag("--debug-info", settings.bEnableDebugInfo, "Export exact runtime code, full debug data, and private source to a fresh workspace shader symbols directory.");
 	cook.add_flag("!--disable-optimizations", settings.bEnableOptimizations, "Build shaders without backend optimization passes.");
 
 	cook.add_option("--warnings-as-errors", settings.bTreatWarningsAsErrors, "Treat shader warnings as hard errors; on/true or off/false.")

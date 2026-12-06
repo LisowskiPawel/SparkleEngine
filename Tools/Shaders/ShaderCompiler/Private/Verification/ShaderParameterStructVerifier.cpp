@@ -4,7 +4,6 @@
 
 #include "Cooking/ShaderCookDiagnostics.h"
 #include "Cooking/Compilation/ShaderCompileJob.h"
-#include "Cooking/CookedStageBuild.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <algorithm>
@@ -184,14 +183,14 @@ static std::optional<std::string> FindShaderParameterMismatch(const ShaderParame
 	return ShaderParameterVerification::FindDeclaredBindingMismatch(descriptor, reflection, bAllowUnreflectedDeclarations);
 }
 
-void VerifyCookedShaderParameters(const ShaderCompileJob& job, const CookedStageBuild& compiledStage)
+void VerifyCookedShaderParameters(const ShaderCompileJob& job, const ShaderReflection& reflection)
 {
 	if (!job.Request.ParameterStruct.has_value())
 	{
 		return;
 	}
 
-	const auto mismatch = FindShaderParameterMismatch(*job.Request.ParameterStruct, compiledStage.reflection, job.Request.UnitKind == ShaderCompileUnitKind::Library);
+	const auto mismatch = FindShaderParameterMismatch(*job.Request.ParameterStruct, reflection, job.Request.UnitKind == ShaderCompileUnitKind::Library);
 	if (mismatch)
 	{
 		const auto jobDescription = FormatShaderCompileJob(job);

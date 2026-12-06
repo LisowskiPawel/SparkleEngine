@@ -70,7 +70,6 @@ namespace SparkleLauncher
 		CookOperationRequest Request;
 		CookOperationKind Kind = CookOperationKind::CookAllAssets;
 		std::string ToolProfile;
-		std::vector<std::filesystem::path> RequiredToolPaths;
 		std::filesystem::path CookedOutputDirectory;
 		std::vector<CookOperationStep> Steps;
 		std::vector<std::string> ReadinessMessages;

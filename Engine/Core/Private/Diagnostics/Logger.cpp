@@ -3,9 +3,7 @@
 
 #include "LoggerBootstrap.h"
 
-#include <filesystem>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <string_view>
 
@@ -24,16 +22,10 @@ namespace Logging
 		return GetLogger();
 	}
 
-	LogCategory::operator std::shared_ptr<spdlog::logger>() const noexcept
-	{
-		return GetLogger();
-	}
-
 	struct LoggerBootstrapState final
 	{
 		std::mutex Mutex;
 		bool bInitialized = false;
-		std::optional<std::filesystem::path> ActiveLogFilePath;
 	};
 
 	static LoggerBootstrapState& GetBootstrapState() noexcept
@@ -50,7 +42,7 @@ namespace Logging
 			return;
 		}
 
-		const auto sinks = CreateLoggerSinks(state.ActiveLogFilePath);
+		const auto sinks = CreateLoggerSinks();
 		auto coreLogger = std::make_shared<spdlog::logger>(std::string(kCoreLoggerName), sinks.begin(), sinks.end());
 		coreLogger->set_level(ReadConfiguredLoggerLevel());
 		coreLogger->flush_on(spdlog::level::err);
@@ -68,21 +60,6 @@ namespace Logging
 		catch (...)
 		{
 			return;
-		}
-	}
-
-	std::optional<std::filesystem::path> GetActiveLogFilePath() noexcept
-	{
-		try
-		{
-			LoggerBootstrapState& state = GetBootstrapState();
-			std::lock_guard<std::mutex> lock(state.Mutex);
-			EnsureInitializedLocked();
-			return state.ActiveLogFilePath;
-		}
-		catch (...)
-		{
-			return std::nullopt;
 		}
 	}
 

@@ -132,8 +132,7 @@ void ProjectLevelCatalogReader::ParseLine(std::string line)
 	{
 		throw Diagnostics::Error("Catalog field name is empty.");
 	}
-	const bool bRepeatable = m_section == Section::Level && key == "SceneSource";
-	if (!bRepeatable && !m_sectionFields.emplace(key).second)
+	if (!m_sectionFields.emplace(key).second)
 	{
 		throw Diagnostics::Error(std::format("Catalog section repeats field '{}'.", key));
 	}
@@ -196,15 +195,11 @@ void ProjectLevelCatalogReader::ParseLevelField(std::string_view key, std::strin
 		{
 			throw Diagnostics::Error("SceneSource requires a project-relative file path with an extension.");
 		}
-		level.sceneSourcePaths.push_back((m_projectRoot / path).lexically_normal());
+		level.sceneSourcePath = (m_projectRoot / path).lexically_normal();
 	}
 	else if (key == "Thumbnail")
 	{
 		level.thumbnailPath = ResolveProjectPath(value);
-	}
-	else if (key == "ReleaseSupported")
-	{
-		level.bReleaseSupported = ParseBool(value);
 	}
 	else if (key == "Selected")
 	{
@@ -241,14 +236,11 @@ void ProjectLevelCatalogReader::ParseAssetPackField(std::string_view key, std::s
 	auto& pack = *m_currentPack;
 	const ProjectLevelCatalogParsing::TextField textFields[] = {
 	    {"DisplayName", pack.displayName},
-	    {"Parent", pack.parentPackId},
 	    {"SourceUrl", pack.sourceUrl},
 	    {"SourcePage", pack.sourcePageUrl},
 	    {"Archive", pack.archiveName},
 	    {"ArchiveSha256", pack.archiveSha256},
-	    {"Version", pack.version},
 	    {"License", pack.license},
-	    {"GameBlocker", pack.gameBlocker},
 	};
 
 	if (ProjectLevelCatalogParsing::AssignTextField(textFields, key, value))
@@ -277,18 +269,6 @@ void ProjectLevelCatalogReader::ParseAssetPackField(std::string_view key, std::s
 	{
 		pack.archiveBytes = ParseByteCount(value);
 	}
-	else if (key == "External")
-	{
-		pack.bExternal = ParseBool(value);
-	}
-	else if (key == "DownloadSupported")
-	{
-		pack.bDownloadSupported = ParseBool(value);
-	}
-	else if (key == "GameSupported")
-	{
-		pack.bGameSupported = ParseBool(value);
-	}
 	else
 	{
 		throw Diagnostics::Error(std::format("Unsupported asset pack field '{}'.", key));
@@ -310,7 +290,6 @@ void ProjectLevelCatalogReader::ValidateCurrentSection() const
 		requireField("Id");
 		requireField("Source");
 		requireField("Selected");
-		requireField("ReleaseSupported");
 	}
 	else if (m_section == Section::AssetPack)
 	{
@@ -318,9 +297,6 @@ void ProjectLevelCatalogReader::ValidateCurrentSection() const
 		requireField("DisplayName");
 		requireField("Root");
 		requireField("Required");
-		requireField("External");
-		requireField("DownloadSupported");
-		requireField("GameSupported");
 	}
 }
 

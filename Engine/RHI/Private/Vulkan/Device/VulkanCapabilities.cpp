@@ -1,13 +1,14 @@
 #include "Vulkan/VulkanPCH.h"
 #include "Vulkan/Device/VulkanCapabilities.h"
 
-#include "Device/RhiCapabilitySupport.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Device/VulkanExternalFeatureInteropCapabilities.h"
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/VulkanTypeConversions.h"
-#include "Diagnostics/RhiDiagnostics.h"
 #include "Shaders/ShaderTarget.h"
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+#endif
 
 static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) noexcept
 {
@@ -36,7 +37,26 @@ static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) n
 	return support;
 }
 
-RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain, RenderDiagnostics& diagnostics, bool bHasCommandRecordingContext) noexcept
+static RhiDiagnosticsCapabilities DescribeDiagnostics(const VulkanRhi& rhi, const RenderDiagnostics& diagnostics) noexcept
+{
+	const RenderMemoryDiagnostics* const memory = diagnostics.GetMemoryDiagnostics();
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	const bool bSupportsCrashDiagnostics = VulkanGpuCrash::SupportsCheckpoints();
+#else
+	constexpr bool bSupportsCrashDiagnostics = false;
+#endif
+	return RhiDiagnosticsCapabilities{
+	    .bValidationEnabled = rhi.IsValidationEnabled(),
+	    .bSupportsObjectNames = rhi.GetSetDebugUtilsObjectName() != nullptr,
+	    .bSupportsGpuEvents = rhi.GetDebugEventFunctions().SupportsScopes(),
+	    .bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
+	    .bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
+	    .bSupportsCrashDiagnostics = bSupportsCrashDiagnostics,
+	    .bSupportsMemoryDiagnostics = memory != nullptr,
+	    .bSupportsMemoryBudgetQueries = memory != nullptr && memory->SupportsBudgetQueries()};
+}
+
+RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain, const RenderDiagnostics& diagnostics, bool bHasCommandRecordingContext) noexcept
 {
 	VkPhysicalDeviceProperties properties{};
 	vkGetPhysicalDeviceProperties(rhi.GetPhysicalDevice(), &properties);
@@ -44,16 +64,6 @@ RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapCha
 	RhiCapabilities capabilities{};
 	capabilities.BackendApi = ERhiBackendApi::Vulkan;
 	capabilities.RuntimeShaderBinaryFormat = ShaderBinaryFormat::SpirV;
-	const std::uint32_t apiVersion = rhi.GetAdapterInfo().ApiVersion;
-
-	capabilities.BackendVersion = RhiBackendVersionInfo{
-	    .Semantic = ERhiBackendVersionSemantic::ApiVersion,
-	    .Major = VK_VERSION_MAJOR(apiVersion),
-	    .Minor = VK_VERSION_MINOR(apiVersion),
-	    .Patch = VK_VERSION_PATCH(apiVersion),
-	    .PackedValue = apiVersion};
-
-	capabilities.DescriptorModel = ERhiDescriptorModel::DescriptorSets;
 
 	capabilities.BindingLimits = RhiBindingLimits{
 	    .MaxDescriptorSets = properties.limits.maxBoundDescriptorSets,
@@ -78,7 +88,7 @@ RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapCha
 	{
 		capabilities.FormatSupport[index] = QueryFormatSupport(rhi, kRhiCapabilityPixelFormats[index]);
 	}
-	capabilities.Diagnostics = BuildRhiBackendDiagnosticsSupport(rhi.IsValidationEnabled(), diagnostics);
+	capabilities.Diagnostics = DescribeDiagnostics(rhi, diagnostics);
 	capabilities.RayTracing = rhi.GetRayTracingCapabilities();
 	capabilities.bSupportsShaderFloat64 = rhi.GetFeatureStatus().bEnabledShaderFloat64;
 	capabilities.bSupportsMeshShaders = false;
@@ -88,8 +98,6 @@ RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapCha
 	capabilities.Queues.Set(ERhiQueueType::Graphics, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Compute, bHasComputeQueue, bHasComputeQueue && rhi.HasIndependentQueue(ERhiQueueType::Compute));
 	capabilities.Queues.Set(ERhiQueueType::Copy, bHasCopyQueue, bHasCopyQueue && rhi.HasIndependentQueue(ERhiQueueType::Copy));
-	capabilities.MemoryAllocator = ERhiMemoryAllocatorBackend::VulkanManaged;
-	capabilities.MemorySupport = BuildRhiBackendMemorySupport(diagnostics);
 	capabilities.ExternalFeatureInterop = BuildVulkanExternalFeatureInteropCapabilities(&rhi, bHasCommandRecordingContext);
 	return capabilities;
 }

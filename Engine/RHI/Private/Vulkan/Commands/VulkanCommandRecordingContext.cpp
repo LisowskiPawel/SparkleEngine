@@ -69,7 +69,6 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::Acquire(ERhiQueueType qu
 {
 	m_owner.AssertAccess();
 	CommandSlot& slot = AcquireSlot(queueType, frameIndex);
-	const RhiSubmissionToken reusableAfter = slot.RetirementToken;
 	slot.RetirementToken = {};
 	slot.RecordingOwner = owner;
 	slot.RecordingThread = {};
@@ -81,9 +80,8 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::Acquire(ERhiQueueType qu
 	    .CommandList = slot.CommandList.get(),
 	    .QueueType = queueType,
 	    .FrameSlot = slot.FrameSlot,
-	    .ContextId = RhiCommandRecordingContextId{.Value = slot.ContextIndex},
+	    .ContextIndex = slot.ContextIndex,
 	    .Owner = owner,
-	    .RetirementToken = reusableAfter,
 	    .Begin = &BeginLease,
 	    .Close = &CloseLease,
 	    .Release = &ReleaseLease};
@@ -316,7 +314,7 @@ void VulkanCommandRecordingContext::InitializeRecordingResources(CommandSlot& sl
 	slot.CommandList->SetRecordingDescriptorPool(slot.DescriptorPool.get());
 	slot.CommandList->SetRecordingUploadPage(slot.UploadPage.get());
 	slot.CommandList->SetQueueType(slot.QueueType);
-	slot.CommandList->SetNativeCommandBuffer(slot.CommandBuffer, m_rhi->GetCmdBeginDebugUtilsLabel(), m_rhi->GetCmdEndDebugUtilsLabel(), m_rhi->GetCmdInsertDebugUtilsLabel());
+	slot.CommandList->SetNativeCommandBuffer(slot.CommandBuffer, m_rhi->GetDebugEventFunctions());
 }
 
 void VulkanCommandRecordingContext::NameSlotObjects(const CommandSlot& slot) const noexcept
@@ -522,7 +520,7 @@ void VulkanCommandRecordingContext::CloseLease(void* state) noexcept
 	slot.Owner->CloseSlot(slot);
 }
 
-void VulkanCommandRecordingContext::ReleaseLease(void* state, bool) noexcept
+void VulkanCommandRecordingContext::ReleaseLease(void* state) noexcept
 {
 	auto& slot = *static_cast<CommandSlot*>(state);
 	slot.Owner->ReleaseSlot(slot);

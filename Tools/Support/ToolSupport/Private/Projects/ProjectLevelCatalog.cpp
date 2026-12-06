@@ -1,70 +1,34 @@
 #include "ProjectLevelCatalog.h"
 
-#include <cstdint>
 #include <system_error>
-#include <unordered_set>
 
-enum class AssetPackRequirement : std::uint8_t
+std::optional<std::filesystem::path> ProjectAssetPack::FindMissingInput() const
 {
-	Payload,
-	GameSource
-};
-
-bool ProjectLevelCatalog::IsAssetPackPayloadPresent(const ProjectAssetPack& pack) const
-{
-	if (pack.rootPath.empty())
-	{
-		return false;
-	}
-
-	const std::filesystem::path requiredPath = pack.requiredRelativePath.empty() ? pack.rootPath : pack.rootPath / pack.requiredRelativePath;
+	const auto required = rootPath / requiredRelativePath;
 	std::error_code error;
-	return std::filesystem::exists(requiredPath, error) && !error;
-}
-
-static bool IsAssetPackChainReady(const ProjectLevelCatalog& catalog, std::string_view packId, AssetPackRequirement requirement)
-{
-	std::unordered_set<std::string_view> visitedPackIds;
-	while (!packId.empty())
+	if (!std::filesystem::is_regular_file(required, error))
 	{
-		if (!visitedPackIds.insert(packId).second)
-		{
-			return false;
-		}
-
-		const auto pack = catalog.assetPacks.find(packId);
-		if (pack == catalog.assetPacks.end() || !catalog.IsAssetPackPayloadPresent(pack->second))
-		{
-			return false;
-		}
-		if (requirement == AssetPackRequirement::GameSource && !pack->second.bGameSupported)
-		{
-			return false;
-		}
-
-		packId = pack->second.parentPackId;
+		return required;
 	}
-
-	return true;
+	return std::nullopt;
 }
 
-bool ProjectLevelCatalog::IsAssetPackSourceReady(std::string_view packId) const
+std::optional<std::filesystem::path> ProjectLevelCatalog::FindMissingLevelSourceInput(const ProjectLevelCatalogEntry& level) const
 {
-	return IsAssetPackChainReady(*this, packId, AssetPackRequirement::Payload);
-}
-
-bool ProjectLevelCatalog::HasLevelSourceInputs(const ProjectLevelCatalogEntry& level) const
-{
-	if (level.id.empty() || level.sourcePath.empty())
-	{
-		return false;
-	}
-
 	std::error_code error;
 	if (!std::filesystem::is_regular_file(level.sourcePath, error))
 	{
-		return false;
+		return level.sourcePath;
 	}
+	if (!level.sceneSourcePath.empty() && !std::filesystem::is_regular_file(level.sceneSourcePath, error))
+	{
+		return level.sceneSourcePath;
+	}
+	return FindMissingAssetPackInput(level.assetPackId);
+}
 
-	return IsAssetPackChainReady(*this, level.assetPackId, AssetPackRequirement::GameSource);
+std::optional<std::filesystem::path> ProjectLevelCatalog::FindMissingAssetPackInput(std::string_view assetPackId) const
+{
+	const auto pack = assetPacks.find(assetPackId);
+	return pack == assetPacks.end() ? std::nullopt : pack->second.FindMissingInput();
 }

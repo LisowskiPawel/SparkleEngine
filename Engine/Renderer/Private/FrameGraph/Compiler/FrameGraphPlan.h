@@ -67,7 +67,6 @@ struct FrameGraphPassNode
 	EFrameGraphPassKind kind = EFrameGraphPassKind::None;
 	EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics;
 	ERhiQueueType queue = ERhiQueueType::Graphics;
-	std::string diagnosticName;
 	std::string eventScopeLabel;
 	std::vector<PassResourceDeclaration> declarations;
 	std::vector<FrameGraphPassIndex> dependsOn;

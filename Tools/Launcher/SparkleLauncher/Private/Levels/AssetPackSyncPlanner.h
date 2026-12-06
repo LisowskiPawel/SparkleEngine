@@ -1,14 +1,21 @@
 #pragma once
 
-#include <string>
-#include <string_view>
 #include <span>
-#include <vector>
+#include <string>
 
+struct ProjectAssetPack;
 struct ProjectLevelCatalog;
+struct ProjectLevelCatalogEntry;
 
 namespace SparkleLauncher
 {
-	std::string FindAssetPackAcquisitionBlocker(const ProjectLevelCatalog& catalog, std::string_view packId);
-	std::vector<std::string> BuildAssetPackSyncPlan(const ProjectLevelCatalog& catalog, std::span<const std::string> requestedLevelIds = {}, bool bRequireGameSupport = false);
+	struct LevelAcquisition final
+	{
+		const ProjectAssetPack* Pack = nullptr;
+		std::string Blocker;
+	};
+
+	// The pack pointer borrows the validated catalog.
+	LevelAcquisition PlanLevelAcquisition(const ProjectLevelCatalog& catalog, const ProjectLevelCatalogEntry& level);
+	void RequireLevelSourceInputs(const ProjectLevelCatalog& catalog, std::span<const std::string> levelIds);
 }

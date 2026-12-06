@@ -23,6 +23,7 @@ private:
 namespace VulkanGpuCrash
 {
 	void Initialize(VkDevice device);
+	bool SupportsCheckpoints() noexcept;
 	void Checkpoint(VkCommandBuffer commands, const void* token) noexcept;
 	void Shader(std::span<const std::byte> code) noexcept;
 	void ObserveLoss(VulkanRhi& rhi, ERhiQueueType observedQueue, VkResult result) noexcept;

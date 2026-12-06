@@ -58,15 +58,6 @@ public:
 		}
 	}
 
-	void Clear() noexcept
-	{
-		for (std::size_t i = 0; i < Capacity; ++i)
-		{
-			m_entries[i].Handle.Invalidate();
-			m_entries[i].Callback = nullptr;
-		}
-	}
-
 	void Broadcast(Args... args) const noexcept
 	{
 		for (std::size_t i = 0; i < Capacity; ++i)
@@ -77,33 +68,6 @@ public:
 			}
 		}
 	}
-
-	bool IsBound() const noexcept
-	{
-		for (std::size_t i = 0; i < Capacity; ++i)
-		{
-			if (m_entries[i].Handle.IsValid())
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	std::size_t GetBoundCount() const noexcept
-	{
-		std::size_t count = 0;
-		for (std::size_t i = 0; i < Capacity; ++i)
-		{
-			if (m_entries[i].Handle.IsValid())
-			{
-				++count;
-			}
-		}
-		return count;
-	}
-
-	static constexpr std::size_t GetCapacity() noexcept { return Capacity; }
 
 private:
 	struct Entry

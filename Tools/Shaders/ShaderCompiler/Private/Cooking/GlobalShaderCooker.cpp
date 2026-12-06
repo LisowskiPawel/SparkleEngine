@@ -9,45 +9,30 @@
 
 ShaderCookResult CookGlobalShaders(const ShaderCookSettings& settings, const ToolWorkProgressCallback& progress)
 {
-	ShaderCookResult result;
-	result.outputDirectory = Filesystem::GetCookedShaderRootPath();
 	if (progress)
 	{
 		progress({.Action = "Planning shader cook"});
 	}
-	ShaderCookPipelinePlan plan = BuildShaderCookPlan(settings, progress);
-	result.compileJobCount = plan.jobs.size();
-	result.selectedShaderCount = plan.shaders.size();
+	const ShaderCookPipelinePlan plan = BuildShaderCookPlan(settings);
 	if (plan.jobs.empty() && plan.removedShaderTypeCount == 0)
 	{
 		if (progress)
 		{
 			progress({.Action = "Shader cook is up to date", .Completed = 1, .Total = 1});
 		}
-		return result;
+		return {};
 	}
-	const std::size_t totalWork = plan.jobs.size() * 2 + 1;
-	if (progress)
+	const std::size_t totalWork = plan.jobs.empty() ? 1u : 2u;
+	if (progress && !plan.jobs.empty())
 	{
-		progress({.Action = plan.jobs.empty() ? "Preparing shader publication" : "Compiling shaders", .Total = totalWork});
+		progress({.Action = "Compiling shaders", .Total = totalWork});
 	}
-
-	std::vector<ShaderCompileResult> compileResults;
-	if (!plan.jobs.empty())
-	{
-		compileResults = CompileShaderBatch(settings, plan.jobs, totalWork, progress);
-	}
-	if (progress)
-	{
-		progress({.Action = "Preparing shader publication", .Completed = totalWork - 1, .Total = totalWork});
-	}
-	PrepareShaderProducts(plan, compileResults);
-
+	const std::vector<ShaderCompileResult> compileResults = CompileShaderBatch(settings, plan.jobs);
 	if (progress)
 	{
 		progress({.Action = "Publishing cooked shaders", .Completed = totalWork - 1, .Total = totalWork});
 	}
-	result.output = PublishShaderArtifacts(plan, compileResults, settings, result.outputDirectory);
+	ShaderCookResult result = PublishShaderArtifacts(plan, compileResults, settings, Filesystem::GetCookedShaderRootPath());
 	if (progress)
 	{
 		progress({.Action = "Cooked shaders published", .Completed = totalWork, .Total = totalWork});

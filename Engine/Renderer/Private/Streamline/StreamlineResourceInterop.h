@@ -4,8 +4,7 @@
 #include "RHI/Public/Interop/RhiNativeHandles.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
-#if SPARKLE_WITH_NVIDIA_STREAMLINE
-  #include <sl.h>
+#include <sl.h>
 
 // Keeps a Streamline resource and its optional Vulkan subresource range in one
 // stable object so feature-specific tag builders do not duplicate backend rules.
@@ -35,4 +34,3 @@ template <typename... TViews> bool AreStreamlineTextureViewsValid(ERhiBackendApi
 }
 
 sl::Extent BuildStreamlineExtent(RenderViewportExtent extent) noexcept;
-#endif

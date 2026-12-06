@@ -36,15 +36,9 @@ bool ShaderCompileJob::HasSameCompilerInput(const ShaderCompileJob& other) const
 		return false;
 	}
 
-	const auto options = std::tie(Request.bEnableDebugInfo, Request.bEnableOptimizations, Request.bTreatWarningsAsErrors, Request.bStripDebugInfo, Request.bCaptureDebugArtifacts, Request.Defines);
+	const auto options = std::tie(Request.bEnableDebugInfo, Request.bEnableOptimizations, Request.bTreatWarningsAsErrors, Request.bStripDebugInfo, Request.Defines);
 
-	const auto otherOptions = std::tie(
-	    other.Request.bEnableDebugInfo,
-	    other.Request.bEnableOptimizations,
-	    other.Request.bTreatWarningsAsErrors,
-	    other.Request.bStripDebugInfo,
-	    other.Request.bCaptureDebugArtifacts,
-	    other.Request.Defines);
+	const auto otherOptions = std::tie(other.Request.bEnableDebugInfo, other.Request.bEnableOptimizations, other.Request.bTreatWarningsAsErrors, other.Request.bStripDebugInfo, other.Request.Defines);
 
 	if (options != otherOptions)
 	{

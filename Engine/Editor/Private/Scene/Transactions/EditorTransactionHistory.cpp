@@ -43,12 +43,11 @@ void EditorTransactionHistory::DismissLastResult() noexcept
 
 WorldEditResult EditorTransactionHistory::Submit(WorldEditPayload payload, std::uint64_t worldGeneration)
 {
-	WorldEditCommand command{.RequestId = m_nextRequestId++, .Payload = std::move(payload)};
 	if (!m_submit)
 	{
-		return {command.RequestId, WorldEditResultStatus::Rejected, "The editor command boundary is unavailable."};
+		return {.Message = "The editor command boundary is unavailable."};
 	}
-	return m_submit(std::move(command), worldGeneration);
+	return m_submit(std::move(payload), worldGeneration);
 }
 
 void EditorTransactionHistory::InvalidateForWorldGeneration(std::uint64_t worldGeneration) noexcept
@@ -106,7 +105,7 @@ WorldEditResult EditorTransactionHistory::Undo(std::uint64_t worldGeneration)
 	InvalidateForWorldGeneration(worldGeneration);
 	if (m_position == 0)
 	{
-		m_lastResult = WorldEditResult{0, WorldEditResultStatus::Rejected, "There is no editor transaction to undo."};
+		m_lastResult = WorldEditResult{.Message = "There is no editor transaction to undo."};
 		return *m_lastResult;
 	}
 	WorldEditResult result = Submit(m_transactions[m_position - 1].Inverse, worldGeneration);
@@ -124,7 +123,7 @@ WorldEditResult EditorTransactionHistory::Redo(std::uint64_t worldGeneration)
 	InvalidateForWorldGeneration(worldGeneration);
 	if (m_position == m_transactions.size())
 	{
-		m_lastResult = WorldEditResult{0, WorldEditResultStatus::Rejected, "There is no editor transaction to redo."};
+		m_lastResult = WorldEditResult{.Message = "There is no editor transaction to redo."};
 		return *m_lastResult;
 	}
 	WorldEditResult result = Submit(m_transactions[m_position].Forward, worldGeneration);

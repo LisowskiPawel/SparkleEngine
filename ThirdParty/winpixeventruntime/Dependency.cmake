@@ -4,7 +4,7 @@ set(_sparkle_pix_archive "${FETCHCONTENT_BASE_DIR}/winpixeventruntime.${_sparkle
 set(_sparkle_pix_required_paths Include/WinPixEventRuntime/pix3.h bin/x64/WinPixEventRuntime.lib bin/x64/WinPixEventRuntime.dll license.txt)
 get_filename_component(_cache_directory "${_sparkle_pix_root}" NAME)
 sparkle_record_source_dependency(winpixeventruntime VERSION "${_sparkle_pix_version}"
-    PACKAGE_NAME "WinPixEventRuntime" LICENSE_ID "MIT" LOCATION "https://www.nuget.org/packages/WinPixEventRuntime/${_sparkle_pix_version}"
+    PACKAGE_NAME "WinPixEventRuntime" LICENSE_ID MIT
     CACHE_DIRECTORY "${_cache_directory}" REQUIRED_PATHS ${_sparkle_pix_required_paths})
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
     return()

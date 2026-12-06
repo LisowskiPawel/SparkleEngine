@@ -4,31 +4,30 @@ Set-StrictMode -Version Latest
 
 function New-PackageManifest
 {
-    param([string] $RepositoryRoot, [string] $Version, [string] $Revision, [string] $SourceInputsSha256, $Products, $Inputs)
-    $packagedProducts = @($Products | Where-Object { $Inputs.Files.Path -ccontains $_.Path })
-    foreach ($component in @('Launcher','Editor','Game'))
-    {
-        if (@($packagedProducts | Where-Object Component -ceq $component).Count -ne 1) { throw "Missing/duplicate release product: '$component'." }
-    }
+    param([string] $RepositoryRoot, [string] $Version, [string] $Revision, $Products, $Inputs)
     $manifest = [ordered]@{
-        Version = $Version; Revision = $Revision; SourceInputsSha256 = $SourceInputsSha256
+        Version = $Version; Revision = $Revision
         Signing = 'UnsignedInternal'
-        Products = @($packagedProducts | Select-Object Component, Target, Configuration, Path, SourcePackages)
+        Products = @($Products | Select-Object Component, Target, Configuration, Path, Dependencies)
         SystemImports = @($Inputs.SystemImports)
-        Files = @($Inputs.Files | Select-Object Path, Size, Sha256, Component, Role, Permission, Owner, Origin, License, Notice, Signature)
+        Files = @($Inputs.Files | Select-Object Path, Size, Sha256, Component, Role, License, Notice, Signature)
     }
     Assert-PackageManifest $manifest
     Assert-PackageLayout $manifest
-    Assert-PackageProductInputs $RepositoryRoot $packagedProducts $Inputs
-    foreach ($path in @('notices/ThirdPartyNotices.txt',
-                        'manifests/sparkle-sbom.spdx.json','manifests/sparkle-provenance.json'))
+    foreach ($file in $Inputs.Files) { Assert-ArtifactPath $file.Source }
+    Assert-PackageProductInputs $RepositoryRoot $Products $Inputs
+    foreach ($name in @('LaunchSparkle.cmd', 'README.md'))
     {
-        if (@($Inputs.Files | Where-Object Path -eq $path).Count -ne 1) { throw "Missing required input: '$path'." }
+        $entry = @($Inputs.Files | Where-Object Path -ceq $name)
+        if ($entry.Count -ne 1 -or $entry[0].Source -cne "CMake/Packaging/$name" -or $entry[0].Role -cne 'Recipe')
+        {
+            throw "Missing canonical package entry: '$name'."
+        }
     }
-    $entry = @($Inputs.Files | Where-Object Path -ceq 'LaunchSparkle.cmd')
-    if ($entry.Count -ne 1 -or $entry[0].Source -cne 'CMake/Packaging/LaunchSparkle.cmd')
+    $notice = @($Inputs.Files | Where-Object Path -ceq 'notices/ThirdPartyNotices.txt')
+    if ($notice[0].Source -cne 'CMake/Notices/ThirdPartyNotices.txt' -or $notice[0].Role -cne 'Notice')
     {
-        throw 'Missing canonical Launcher entry script.'
+        throw 'Missing canonical third-party notices.'
     }
     Assert-PackageRecipeInputs $RepositoryRoot $Inputs
     return $manifest
@@ -36,26 +35,55 @@ function New-PackageManifest
 
 function Assert-PackageProductInputs
 {
-    param([string] $RepositoryRoot, $PackagedProducts, $Inputs)
+    param([string] $RepositoryRoot, $Products, $Inputs)
 
-    foreach ($product in $packagedProducts)
+    $files = @{}
+    foreach ($file in $Inputs.Files) { $files[$file.Path] = $file }
+    $owned = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $runtimeHashes = @{}
+    foreach ($product in $Products)
     {
-        $member = @($Inputs.Files | Where-Object Path -eq $product.Path)
-        if ([string]::IsNullOrWhiteSpace($product.Source) -or $member.Count -ne 1 -or
-            $member[0].Component -cne $product.Component -or
-            [IO.Path]::GetFullPath((Join-Path $RepositoryRoot $member[0].Source)) -ne [IO.Path]::GetFullPath($product.Source))
+        if ([string]::IsNullOrWhiteSpace($product.Source) -or
+            [IO.Path]::GetFullPath((Join-Path $RepositoryRoot $product.Path)) -ne [IO.Path]::GetFullPath($product.Source))
         {
-            throw "Missing/incompatible product admission: '$($product.Component)'."
+            throw "Configured output differs from the product layout: '$($product.Component)'."
         }
         $directory = $product.Path.Substring(0, $product.Path.LastIndexOf('/') + 1)
-        foreach ($support in $product.RuntimeSupport)
+        $required = @{$product.Path = 'Runtime'}
+        foreach ($support in $product.RuntimeSupport) { $required[$directory + $support] = 'Helper' }
+        foreach ($notice in $product.RuntimeNotices) { $required[$directory + $notice] = 'Notice' }
+        if (@($product.MSVCRuntime).Count -eq 0) { throw 'Missing compiler-selected redistributables.' }
+        foreach ($publisher in $product.MSVCRuntime)
         {
-            Assert-ArtifactPath $support
-            $member = @($Inputs.Files | Where-Object Path -ceq ($directory + $support))
-            if ($member.Count -ne 1 -or $member[0].Component -cne $product.Component -or $member[0].Role -cne 'Helper')
+            $path = $directory + [IO.Path]::GetFileName($publisher)
+            $required[$path] = 'Helper'
+            if (!$runtimeHashes.ContainsKey($publisher))
             {
-                throw "Missing/incompatible runtime support: '$($directory + $support)'."
+                $runtime = Get-LocalArtifactFile $publisher ([long]::MaxValue)
+                $runtimeHashes[$publisher] = (Get-FileHash -LiteralPath $runtime.FullName).Hash.ToLowerInvariant()
             }
+            $member = $files[$path]
+            if ($null -eq $member -or $member.Signature -ne 'VendorSigned' -or $member.Sha256 -cne $runtimeHashes[$publisher])
+            {
+                throw "Reviewed runtime differs from the compiler-selected signed redistributable: '$path'."
+            }
+        }
+        foreach ($path in $required.Keys)
+        {
+            Assert-ArtifactPath $path
+            $member = $files[$path]
+            if ($null -eq $member -or !$owned.Add($path) -or $member.Path -cne $path -or $member.Source -cne $path -or
+                $member.Component -cne $product.Component -or $member.Role -cne $required[$path])
+            {
+                throw "Missing/incompatible declared product member: '$path'."
+            }
+        }
+    }
+    foreach ($file in $Inputs.Files)
+    {
+        if (($file.Component -in @('Launcher','Editor','Game') -or $file.Role -in @('Runtime','Helper')) -and !$owned.Contains($file.Path))
+        {
+            throw "File has no product staging owner: '$($file.Path)'."
         }
     }
 }
@@ -63,6 +91,10 @@ function Assert-PackageProductInputs
 function Assert-PackageRecipeInputs
 {
     param([string] $RepositoryRoot, $Inputs)
+    if (@($Inputs.Files | Where-Object Path -like 'artifacts/dev/Projects/Shared/Cooked/*').Count -ne 0)
+    {
+        throw 'Reviewer packages use the Showcase cooked publication. Shader validation output belongs in the build tree.'
+    }
 
     foreach ($file in $Inputs.Files | Where-Object Path -like '*.gltf')
     {

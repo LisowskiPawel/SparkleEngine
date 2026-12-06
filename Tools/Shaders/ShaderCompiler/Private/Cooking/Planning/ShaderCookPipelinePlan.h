@@ -10,7 +10,6 @@
 struct ShaderCookPipelinePlan final
 {
 	std::vector<ShaderCookDesc> shaders;
-	std::vector<ShaderCookOutputSet> shaderOutputs;
 	std::vector<ShaderCompileJob> jobs;
 	std::vector<ShaderTypeId> registeredShaderTypes;
 	ShaderDependencyManifest dependencyManifest;

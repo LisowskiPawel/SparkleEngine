@@ -1,90 +1,45 @@
 #include "PCH.h"
-#include "GameFramework/Public/Assets/Cooked/CookedTextureReference.h"
 
 #include "MaterialCooker.h"
 #include "CookedMaterialAssetBuild.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
-#include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Files/FileSetPublication.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
 
 #include <limits>
-#include <cstring>
 
-static Assets::CookedMaterialAssetHeader BuildHeader(const CookedMaterialAssetBuild& materialAsset)
+static void WriteTextureReferences(Files::BinaryFileWriter& output, const std::vector<Assets::CookedTextureReference>& references)
 {
-	const bool bNameTooLarge = materialAsset.name.size() > (std::numeric_limits<std::uint32_t>::max)();
-	const bool bReferencesTooLarge = materialAsset.textureReferences.size() > (std::numeric_limits<std::uint32_t>::max)();
-	if (bNameTooLarge || bReferencesTooLarge)
-	{
-		throw Diagnostics::Error("Cooked material payload exceeds the cooked format.");
-	}
-
-	Assets::CookedMaterialAssetHeader header = materialAsset.header;
-	header.nameByteCount = static_cast<std::uint32_t>(materialAsset.name.size());
-	header.textureReferenceCount = static_cast<std::uint32_t>(materialAsset.textureReferences.size());
-	return header;
-}
-
-static std::vector<Assets::CookedTextureReferenceRecord> BuildTextureReferenceRecords(const CookedMaterialAssetBuild& materialAsset)
-{
-	std::vector<Assets::CookedTextureReferenceRecord> records;
-	records.reserve(materialAsset.textureReferences.size());
-	for (const Assets::CookedTextureReference& reference : materialAsset.textureReferences)
+	for (const Assets::CookedTextureReference& reference : references)
 	{
 		if (reference.texturePath.size() > (std::numeric_limits<std::uint32_t>::max)())
 		{
 			throw Diagnostics::Error("Cooked material texture reference path is too large to serialize.");
 		}
 
-		records.emplace_back();
-		Assets::CookedTextureReferenceRecord& record = records.back();
-		// The binary record includes alignment bytes that must be deterministic too.
-		std::memset(&record, 0, sizeof(record));
-		record.texturePathByteCount = static_cast<std::uint32_t>(reference.texturePath.size());
-		record.textureGroup = reference.textureGroup;
-		record.mapping = reference.mapping;
+		const Assets::CookedTextureReferenceRecord record{
+		    .texturePathByteCount = static_cast<std::uint32_t>(reference.texturePath.size()),
+		    .textureGroup = reference.textureGroup,
+		    .mapping = reference.mapping};
+		output.WriteValue(record);
 	}
 
-	return records;
-}
-
-static void WriteTextureReferencePaths(Files::BinaryFileWriter& output, const CookedMaterialAssetBuild& materialAsset)
-{
-	for (const Assets::CookedTextureReference& reference : materialAsset.textureReferences)
+	for (const Assets::CookedTextureReference& reference : references)
 	{
 		output.WriteBytes(reference.texturePath.data(), reference.texturePath.size());
 	}
 }
 
-static void WriteMaterialAsset(const CookedMaterialAssetBuild& materialAsset, const std::filesystem::path& stagedOutputPath)
+void MaterialCooker::WriteMaterialAsset(const CookedMaterialAssetBuild& materialAsset, const std::filesystem::path& outputPath)
 {
-	const Assets::CookedMaterialAssetHeader header = BuildHeader(materialAsset);
-	const std::vector<Assets::CookedTextureReferenceRecord> records = BuildTextureReferenceRecords(materialAsset);
-	Files::BinaryFileWriter output(stagedOutputPath);
-	output.WriteValue(header);
-	output.WriteBytes(materialAsset.name.data(), materialAsset.name.size(), "Failed to write cooked material asset name payload.");
-	output.WriteArray(records);
-	WriteTextureReferencePaths(output, materialAsset);
-	output.Close();
-}
-
-static void StageMaterialAsset(const CookedMaterialAssetBuild& materialAsset, std::vector<Files::FilePublication>& outPublication)
-{
-	const std::filesystem::path outputPath = Paths::CookedMaterialAsset(materialAsset.assetId);
-	const std::filesystem::path stagedOutputPath = Files::BuildTemporaryPath(outputPath, ".cook-generation");
-
-	Files::CleanupTemporaryFile(stagedOutputPath);
-	outPublication.push_back({stagedOutputPath, outputPath});
-
-	WriteMaterialAsset(materialAsset, stagedOutputPath);
-}
-
-void MaterialCooker::StageMaterialAssets(const std::vector<CookedMaterialAssetBuild>& materialAssets, std::vector<Files::FilePublication>& outPublication)
-{
-	for (const CookedMaterialAssetBuild& materialAsset : materialAssets)
+	if (materialAsset.textureReferences.size() > (std::numeric_limits<std::uint32_t>::max)())
 	{
-		StageMaterialAsset(materialAsset, outPublication);
+		throw Diagnostics::Error("Cooked material has too many texture references to serialize.");
 	}
+
+	Assets::CookedMaterialAssetHeader header = materialAsset.header;
+	header.textureReferenceCount = static_cast<std::uint32_t>(materialAsset.textureReferences.size());
+	Files::BinaryFileWriter output(outputPath);
+	output.WriteValue(header);
+	WriteTextureReferences(output, materialAsset.textureReferences);
+	output.Close();
 }

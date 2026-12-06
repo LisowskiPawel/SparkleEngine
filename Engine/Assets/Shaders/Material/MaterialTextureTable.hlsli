@@ -1,21 +1,13 @@
 #pragma once
 
 #include "/Engine/Material/MaterialTextureSlots.hlsli"
+#include "/Engine/Resources/MaterialTextureMappingData.hlsli"
 
 namespace MaterialTextures
 {
-	static const uint AddressRepeat = 0u;
-	static const uint AddressClampToEdge = 1u;
-	static const uint AddressMirroredRepeat = 2u;
-
 	uint ResolveTextureIndex(uint4 textureIndices0, uint4 textureIndices1, uint textureSlot)
 	{
 		return textureSlot < 4u ? textureIndices0[textureSlot] : textureIndices1[textureSlot - 4u];
-	}
-
-	float2 TransformUv(float2 uv, float4 linearTransform, float2 offset)
-	{
-		return float2(linearTransform.x * uv.x + linearTransform.y * uv.y, linearTransform.z * uv.x + linearTransform.w * uv.y) + offset;
 	}
 
 	int AddressTexel(int texel, uint extent, uint mode)

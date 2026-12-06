@@ -37,7 +37,7 @@ public:
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
 #endif
 	void ResizeSwapChain() noexcept override;
-	void BeginFrame(std::uint64_t frameId) noexcept override;
+	bool BeginFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
 	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
 	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept override;
@@ -48,7 +48,6 @@ public:
 	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
-	void WaitForSubmission(RhiSubmissionToken token) noexcept override;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept override;
 	void SubmitFrame(std::uint64_t frameId) noexcept override;
@@ -61,8 +60,9 @@ private:
 	void InitializeDevice();
 	void InitializePresentation(Window& window, const RhiPresentationConfiguration& presentationConfiguration);
 	void InitializeHardwareInterface();
+	void InitializeCommandRecording();
 	void BeginFrameRecording();
-	void AcquireFrameBackBuffer();
+	bool AcquireFrameBackBuffer();
 
 	std::unique_ptr<VulkanRhi> m_rhi;
 	std::unique_ptr<VulkanGpuMemoryAllocator> m_memoryAllocator;
@@ -90,6 +90,7 @@ void VulkanRenderDeviceServices::Initialize(Window& window, const RhiPresentatio
 	InitializeDevice();
 	InitializePresentation(window, presentationConfiguration);
 	InitializeHardwareInterface();
+	InitializeCommandRecording();
 }
 
 void VulkanRenderDeviceServices::InitializeDevice()
@@ -106,7 +107,10 @@ void VulkanRenderDeviceServices::InitializePresentation(Window& window, const Rh
 void VulkanRenderDeviceServices::InitializeHardwareInterface()
 {
 	m_renderHardwareInterface = std::make_unique<VulkanRenderHardwareInterface>(*m_rhi, *m_swapChain, *m_memoryAllocator);
+}
 
+void VulkanRenderDeviceServices::InitializeCommandRecording()
+{
 	m_commandRecordingContext = std::make_unique<VulkanCommandRecordingContext>(*m_rhi, *m_memoryAllocator, *m_renderHardwareInterface->m_descriptorService, m_swapChain->GetMaximumFramesInFlight());
 	m_renderHardwareInterface->SetCommandRecordingContext(*m_commandRecordingContext);
 	m_frameSubmission = std::make_unique<VulkanFrameSubmission>(*m_rhi, *m_swapChain, *m_commandRecordingContext, m_currentFrameIndex);
@@ -150,12 +154,12 @@ void VulkanRenderDeviceServices::ResizeSwapChain() noexcept
 	m_renderHardwareInterface->RebuildSwapChainBackBufferViews();
 }
 
-void VulkanRenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
+bool VulkanRenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
 {
 	m_memoryAllocator->SetCurrentFrameIndex(static_cast<std::uint32_t>(frameId));
 	m_renderHardwareInterface->SetCurrentFrameIndex(m_currentFrameIndex);
 	BeginFrameRecording();
-	AcquireFrameBackBuffer();
+	return AcquireFrameBackBuffer();
 }
 
 void VulkanRenderDeviceServices::PrepareCommandRecording() noexcept
@@ -173,7 +177,7 @@ void VulkanRenderDeviceServices::BeginFrameRecording()
 	(void) BeginCurrentGraphicsCommandList();
 }
 
-void VulkanRenderDeviceServices::AcquireFrameBackBuffer()
+bool VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 {
 	bool bAcquired = m_frameSubmission->AcquireBackBuffer();
 	if (!bAcquired && m_swapChain->ConsumeResizeRequest())
@@ -184,11 +188,11 @@ void VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 	if (!bAcquired)
 	{
 		m_commandRecordingContext->CancelFrame(m_currentFrameIndex);
-		m_renderHardwareInterface->RebuildSwapChainBackBufferViews();
-		return;
+		return false;
 	}
 
 	m_renderHardwareInterface->PrepareAcquiredBackBuffer();
+	return true;
 }
 
 RenderCommandList& VulkanRenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
@@ -234,11 +238,6 @@ RhiSubmissionToken VulkanRenderDeviceServices::SubmitCurrentGraphicsCommandList(
 void VulkanRenderDeviceServices::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
 {
 	m_frameSubmission->QueueWait(waitQueue, executionToken);
-}
-
-void VulkanRenderDeviceServices::WaitForSubmission(RhiSubmissionToken token) noexcept
-{
-	m_frameSubmission->WaitForSubmission(token);
 }
 
 bool VulkanRenderDeviceServices::IsSubmissionComplete(RhiSubmissionToken token) const noexcept

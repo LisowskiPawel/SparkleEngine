@@ -21,12 +21,13 @@ namespace SparkleLauncher
 		plan.Request = request;
 		plan.Operation = MakeOperationRecord(definition->Id, definition->DisplayName);
 		PrepareCookPlanInputs(plan);
+		plan.Steps = BuildCookProcessStepsForPlan(plan);
 		const bool bInputsReady = CheckCookInputs(plan);
 		const bool bConfirmed = CheckCookConfirmation(plan);
 		plan.bCanRun = bInputsReady && bConfirmed;
-		if (bInputsReady)
+		if (!bInputsReady)
 		{
-			plan.Steps = BuildCookProcessStepsForPlan(plan);
+			plan.Steps.clear();
 		}
 		return plan;
 	}

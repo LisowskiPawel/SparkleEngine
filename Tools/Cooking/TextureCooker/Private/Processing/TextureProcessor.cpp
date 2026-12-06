@@ -14,10 +14,10 @@ using namespace DirectX;
 
 namespace TextureProcessing
 {
-	DXGI_FORMAT ApplyOutputIntent(DXGI_FORMAT format, const TextureCookRequest& request)
+	DXGI_FORMAT ApplyOutputIntent(DXGI_FORMAT format, const TextureCookPolicy& policy)
 	{
-		const auto output = request.IsSrgb() ? MakeSRGB(format) : MakeLinear(format);
-		if (request.IsSrgb() && !IsSRGB(output))
+		const auto output = policy.IsSrgb() ? MakeSRGB(format) : MakeLinear(format);
+		if (policy.IsSrgb() && !IsSRGB(output))
 		{
 			throw Diagnostics::Error("The selected texture encoding cannot represent sRGB output intent.");
 		}
@@ -25,15 +25,13 @@ namespace TextureProcessing
 		return output;
 	}
 
-	std::vector<Image> SelectImages(const ScratchImage& texture, TextureMipPolicy policy)
+	std::vector<Image> SelectImages(const ScratchImage& texture, const TexMetadata& metadata)
 	{
-		const auto& metadata = texture.GetMetadata();
-		const std::size_t levels = policy == TextureMipPolicy::PreserveExisting ? metadata.mipLevels : 1;
 		std::vector<Image> images;
-		images.reserve(metadata.arraySize * levels);
+		images.reserve(metadata.arraySize * metadata.mipLevels);
 		for (std::size_t item = 0; item < metadata.arraySize; ++item)
 		{
-			for (std::size_t mip = 0; mip < levels; ++mip)
+			for (std::size_t mip = 0; mip < metadata.mipLevels; ++mip)
 			{
 				images.push_back(*texture.GetImage(mip, item, 0));
 			}
@@ -41,7 +39,7 @@ namespace TextureProcessing
 		return images;
 	}
 
-	TexMetadata SelectMetadata(const ScratchImage& texture, TextureMipPolicy policy)
+	TexMetadata SelectSourceMetadata(const ScratchImage& texture, TextureMipPolicy policy)
 	{
 		TexMetadata metadata = texture.GetMetadata();
 		if (policy != TextureMipPolicy::PreserveExisting)
@@ -51,7 +49,7 @@ namespace TextureProcessing
 		return metadata;
 	}
 
-	ScratchImage DecodeWorkingPixels(ScratchImage& source, const TextureCookRequest& request)
+	ScratchImage DecodeWorkingPixels(ScratchImage& source, TextureMipPolicy mipPolicy)
 	{
 		ScratchImage pixels;
 		const auto format = source.GetMetadata().format;
@@ -60,8 +58,8 @@ namespace TextureProcessing
 			return std::move(source);
 		}
 		source.OverrideFormat(MakeLinear(format));
-		const auto images = SelectImages(source, request.policy.mipPolicy);
-		const auto metadata = SelectMetadata(source, request.policy.mipPolicy);
+		const auto metadata = SelectSourceMetadata(source, mipPolicy);
+		const auto images = SelectImages(source, metadata);
 		if (IsCompressed(format))
 		{
 			const auto result = Decompress(images.data(), images.size(), metadata, DXGI_FORMAT_R32G32B32A32_FLOAT, pixels);
@@ -93,21 +91,20 @@ namespace TextureProcessing
 		return XMVectorSetW(encodedNormal, XMVectorGetW(pixel));
 	}
 
-	void ApplySourcePolicy(ScratchImage& pixels, const TextureCookRequest& request, DXGI_FORMAT sourceFormat, bool bFloatValues)
+	void ApplySourcePolicy(ScratchImage& pixels, const TexMetadata& metadata, const TextureCookPolicy& policy, DXGI_FORMAT sourceFormat, bool bFloatValues)
 	{
-		const bool bDecodeSrgb = !bFloatValues && request.policy.colorProcessingPolicy == TextureColorProcessingPolicy::SrgbLinearize;
-		const bool bExtractChannel = request.policy.channelMask != TextureChannelMask::Rgba;
+		const bool bDecodeSrgb = !bFloatValues && policy.colorProcessingPolicy == TextureColorProcessingPolicy::SrgbLinearize;
+		const bool bExtractChannel = policy.channelMask != TextureChannelMask::Rgba;
 		const bool bBc5 = sourceFormat == DXGI_FORMAT_BC5_UNORM || sourceFormat == DXGI_FORMAT_BC5_SNORM;
-		const bool bNormalBc5 = bBc5 && request.policy.textureGroup == TextureGroup::NormalMap;
+		const bool bNormalBc5 = bBc5 && policy.textureGroup == TextureGroup::NormalMap;
 		const bool bSignedBc5 = sourceFormat == DXGI_FORMAT_BC5_SNORM;
 		const bool bUnchangedChannels = !bDecodeSrgb && !bExtractChannel;
 		if (bUnchangedChannels && !bNormalBc5)
 		{
 			return;
 		}
-		const unsigned channel = static_cast<unsigned>(request.policy.channelMask) - static_cast<unsigned>(TextureChannelMask::Red);
-		const auto images = SelectImages(pixels, request.policy.mipPolicy);
-		const auto metadata = SelectMetadata(pixels, request.policy.mipPolicy);
+		const unsigned channel = static_cast<unsigned>(policy.channelMask) - static_cast<unsigned>(TextureChannelMask::Red);
+		const auto images = SelectImages(pixels, metadata);
 		ScratchImage extracted;
 
 		const auto transformResult = TransformImage(
@@ -138,13 +135,11 @@ namespace TextureProcessing
 		pixels = std::move(extracted);
 	}
 
-	void NormalizeNormals(ScratchImage& pixels, TextureMipPolicy policy)
+	void NormalizeNormals(ScratchImage& pixels, const TexMetadata& metadata)
 	{
-		const auto& metadata = pixels.GetMetadata();
-		const auto levels = policy == TextureMipPolicy::NoMips ? 1 : metadata.mipLevels;
 		for (std::size_t item = 0; item < metadata.arraySize; ++item)
 		{
-			for (std::size_t mip = 0; mip < levels; ++mip)
+			for (std::size_t mip = 0; mip < metadata.mipLevels; ++mip)
 			{
 				const Image& image = *pixels.GetImage(mip, item, 0);
 				ScratchImage normalized;
@@ -172,9 +167,9 @@ namespace TextureProcessing
 		}
 	}
 
-	void GenerateMips(ScratchImage& pixels, const TextureCookRequest& request)
+	void GenerateMips(ScratchImage& pixels, const TextureCookPolicy& policy)
 	{
-		if (request.policy.mipPolicy != TextureMipPolicy::Generate)
+		if (policy.mipPolicy != TextureMipPolicy::Generate)
 		{
 			return;
 		}
@@ -183,9 +178,9 @@ namespace TextureProcessing
 		{
 			return;
 		}
-		const auto group = request.policy.textureGroup;
-		const bool bStandardColor = group == TextureGroup::Diffuse || group == TextureGroup::Emissive;
-		const bool bCubicColor = bStandardColor || group == TextureGroup::SubsurfaceColor;
+		const auto group = policy.textureGroup;
+		const bool bDiffuseOrEmissive = group == TextureGroup::Diffuse || group == TextureGroup::Emissive;
+		const bool bCubicColor = bDiffuseOrEmissive || group == TextureGroup::SubsurfaceColor;
 		const auto filter = bCubicColor ? TEX_FILTER_CUBIC : TEX_FILTER_LINEAR;
 		const auto flags = static_cast<TEX_FILTER_FLAGS>(filter | TEX_FILTER_FORCE_NON_WIC | TEX_FILTER_SEPARATE_ALPHA);
 		ScratchImage generated;
@@ -202,11 +197,24 @@ namespace TextureProcessing
 		bool bHasNegativeNormalZ = false;
 	};
 
-	PixelProperties InspectPixels(const ScratchImage& pixels, TextureMipPolicy policy)
+	void RequireFinitePixel(XMVECTOR pixel)
+	{
+		if (XMVector4IsNaN(pixel) || XMVector4IsInfinite(pixel))
+		{
+			throw Diagnostics::Error("Texture contains non-finite pixel data.");
+		}
+	}
+
+	void ValidateFinitePixels(const ScratchImage& pixels, const TexMetadata& metadata)
+	{
+		const auto images = SelectImages(pixels, metadata);
+		const auto result = EvaluateImage(images.data(), images.size(), metadata, [](const XMVECTOR* input, std::size_t width, std::size_t) { std::for_each_n(input, width, RequireFinitePixel); });
+		CheckTextureOperation(result, "inspect effective texture pixels");
+	}
+
+	PixelProperties InspectPixels(std::span<const Image> images, const TexMetadata& metadata)
 	{
 		PixelProperties properties;
-		const auto images = SelectImages(pixels, policy);
-		const auto metadata = SelectMetadata(pixels, policy);
 
 		const auto inspectionResult = EvaluateImage(
 		    images.data(),
@@ -216,10 +224,7 @@ namespace TextureProcessing
 		    {
 			    for (std::size_t x = 0; x < width; ++x)
 			    {
-				    if (XMVector4IsNaN(input[x]) || XMVector4IsInfinite(input[x]))
-				    {
-					    throw Diagnostics::Error("Texture contains non-finite pixel data.");
-				    }
+				    RequireFinitePixel(input[x]);
 
 				    const float red = XMVectorGetX(input[x]);
 				    const float green = XMVectorGetY(input[x]);
@@ -235,15 +240,15 @@ namespace TextureProcessing
 		return properties;
 	}
 
-	DXGI_FORMAT SelectOutputFormat(const TextureCookRequest& request, bool bFloatValues, bool bNativeFloat, const PixelProperties& properties)
+	DXGI_FORMAT SelectOutputFormat(const TextureCookPolicy& policy, bool bFloatValues, bool bNativeFloat, const PixelProperties& properties)
 	{
 		const auto uncompressed = bFloatValues ? DXGI_FORMAT_R32G32B32A32_FLOAT : DXGI_FORMAT_R8G8B8A8_UNORM;
-		const auto hdr = request.policy.hdrEncoding == TextureHdrEncoding::Bc6h ? DXGI_FORMAT_BC6H_UF16 : DXGI_FORMAT_R32G32B32A32_FLOAT;
+		const auto hdr = policy.hdrEncoding == TextureHdrEncoding::Bc6h ? DXGI_FORMAT_BC6H_UF16 : DXGI_FORMAT_R32G32B32A32_FLOAT;
 		DXGI_FORMAT format = uncompressed;
-		switch (request.policy.textureGroup)
+		switch (policy.textureGroup)
 		{
 			case TextureGroup::NormalMap:
-				format = properties.bHasNegativeNormalZ || request.IsSrgb() ? DXGI_FORMAT_BC7_UNORM : DXGI_FORMAT_BC5_UNORM;
+				format = properties.bHasNegativeNormalZ || policy.IsSrgb() ? DXGI_FORMAT_BC7_UNORM : DXGI_FORMAT_BC5_UNORM;
 				break;
 			case TextureGroup::Roughness:
 			case TextureGroup::Metallic:
@@ -267,7 +272,7 @@ namespace TextureProcessing
 		{
 			throw Diagnostics::Error("Texture exceeds the finite unsigned-half range required by BC6H.");
 		}
-		return ApplyOutputIntent(format, request);
+		return ApplyOutputIntent(format, policy);
 	}
 
 	void ValidateBc6hQuality(std::span<const Image> reference, const ScratchImage& encoded)
@@ -310,14 +315,8 @@ namespace TextureProcessing
 		}
 	}
 
-	ScratchImage EncodeTexture(ScratchImage pixels, DXGI_FORMAT format, TextureMipPolicy policy, TextureGroup group)
+	ScratchImage EncodeTexture(std::span<const Image> images, const TexMetadata& metadata, DXGI_FORMAT format, TextureGroup group)
 	{
-		if (format == DXGI_FORMAT_R32G32B32A32_FLOAT)
-		{
-			return pixels;
-		}
-		const auto images = SelectImages(pixels, policy);
-		const auto metadata = SelectMetadata(pixels, policy);
 		ScratchImage output;
 		if (!IsCompressed(format))
 		{
@@ -352,51 +351,60 @@ void CheckTextureOperation(HRESULT result, std::string_view operation)
 	}
 }
 
-bool CanPreserveTextureBlocks(const TextureCookRequest& request, DXGI_FORMAT format)
+bool CanPreserveTextureBlocks(const TextureCookPolicy& policy, DXGI_FORMAT format)
 {
-	const bool bSuppliedMips = request.policy.mipPolicy != TextureMipPolicy::Generate;
-	const bool bUnchangedChannels = request.policy.channelMask == TextureChannelMask::Rgba;
-	const bool bSignedNormal = request.policy.textureGroup == TextureGroup::NormalMap && format == DXGI_FORMAT_BC5_SNORM;
-	const bool bDecodeHdr = format == DXGI_FORMAT_BC6H_UF16 && request.policy.hdrEncoding == TextureHdrEncoding::Rgba32Float;
+	const bool bSuppliedMips = policy.mipPolicy != TextureMipPolicy::Generate;
+	const bool bUnchangedChannels = policy.channelMask == TextureChannelMask::Rgba;
+	const bool bSignedNormal = policy.textureGroup == TextureGroup::NormalMap && format == DXGI_FORMAT_BC5_SNORM;
+	const bool bDecodeHdr = format == DXGI_FORMAT_BC6H_UF16 && policy.hdrEncoding == TextureHdrEncoding::Rgba32Float;
 	const bool bSignedValues = format == DXGI_FORMAT_BC4_SNORM || format == DXGI_FORMAT_BC5_SNORM;
 	const bool bLinearSource = format == DXGI_FORMAT_BC6H_UF16 || bSignedValues;
-	const bool bDecodeSrgb = !bLinearSource && request.policy.colorProcessingPolicy == TextureColorProcessingPolicy::SrgbLinearize;
-	const bool bUnchangedTransfer = bDecodeSrgb == request.IsSrgb();
-	const bool bOutputIntentSupported = !request.IsSrgb() || IsSRGB(MakeSRGB(format));
+	const bool bDecodeSrgb = !bLinearSource && policy.colorProcessingPolicy == TextureColorProcessingPolicy::SrgbLinearize;
+	const bool bUnchangedTransfer = bDecodeSrgb == policy.IsSrgb();
+	const bool bOutputIntentSupported = !policy.IsSrgb() || IsSRGB(MakeSRGB(format));
 	const bool bPreserveSemantics = !bSignedNormal && !bDecodeHdr;
 	const bool bUnchangedEncoding = IsCompressed(format) && bPreserveSemantics;
 	return bUnchangedEncoding && bSuppliedMips && bUnchangedChannels && bUnchangedTransfer && bOutputIntentSupported;
 }
 
-ScratchImage ProcessTexture(const TextureCookRequest& request, ScratchImage source)
+ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source)
 {
 	const auto sourceFormat = source.GetMetadata().format;
-	if (CanPreserveTextureBlocks(request, sourceFormat))
+	if (CanPreserveTextureBlocks(policy, sourceFormat))
 	{
-		source.OverrideFormat(ApplyOutputIntent(sourceFormat, request));
+		source.OverrideFormat(ApplyOutputIntent(sourceFormat, policy));
 		return std::move(source);
 	}
 
-	const bool bUncompressedFloat = sourceFormat == DXGI_FORMAT_R32G32B32A32_FLOAT || sourceFormat == DXGI_FORMAT_R16G16B16A16_FLOAT;
-	const bool bNativeFloat = bUncompressedFloat || sourceFormat == DXGI_FORMAT_BC6H_UF16;
+	const bool bFloatRgba = sourceFormat == DXGI_FORMAT_R32G32B32A32_FLOAT || sourceFormat == DXGI_FORMAT_R16G16B16A16_FLOAT;
+	const bool bNativeFloat = bFloatRgba || sourceFormat == DXGI_FORMAT_BC6H_UF16;
 	const bool bSignedValues = sourceFormat == DXGI_FORMAT_BC4_SNORM || sourceFormat == DXGI_FORMAT_BC5_SNORM;
 	const bool bFloatValues = bNativeFloat || bSignedValues;
-	ScratchImage pixels = DecodeWorkingPixels(source, request);
+	ScratchImage pixels = DecodeWorkingPixels(source, policy.mipPolicy);
+	const auto sourceMetadata = SelectSourceMetadata(pixels, policy.mipPolicy);
 	if (bNativeFloat)
 	{
-		InspectPixels(pixels, request.policy.mipPolicy);
+		ValidateFinitePixels(pixels, sourceMetadata);
 	}
 
-	ApplySourcePolicy(pixels, request, sourceFormat, bFloatValues);
-	GenerateMips(pixels, request);
+	ApplySourcePolicy(pixels, sourceMetadata, policy, sourceFormat, bFloatValues);
+	GenerateMips(pixels, policy);
 
-	const auto policy = request.policy.mipPolicy == TextureMipPolicy::NoMips ? TextureMipPolicy::NoMips : TextureMipPolicy::PreserveExisting;
-	if (request.policy.textureGroup == TextureGroup::NormalMap)
+	auto outputMetadata = pixels.GetMetadata();
+	if (policy.mipPolicy == TextureMipPolicy::NoMips)
 	{
-		NormalizeNormals(pixels, policy);
+		outputMetadata.mipLevels = 1;
 	}
-	const auto properties = InspectPixels(pixels, policy);
-	const DXGI_FORMAT format = SelectOutputFormat(request, bFloatValues, bNativeFloat, properties);
-
-	return EncodeTexture(std::move(pixels), format, policy, request.policy.textureGroup);
+	if (policy.textureGroup == TextureGroup::NormalMap)
+	{
+		NormalizeNormals(pixels, outputMetadata);
+	}
+	const auto outputImages = SelectImages(pixels, outputMetadata);
+	const auto properties = InspectPixels(outputImages, outputMetadata);
+	const DXGI_FORMAT format = SelectOutputFormat(policy, bFloatValues, bNativeFloat, properties);
+	if (format == DXGI_FORMAT_R32G32B32A32_FLOAT)
+	{
+		return pixels;
+	}
+	return EncodeTexture(outputImages, outputMetadata, format, policy.textureGroup);
 }

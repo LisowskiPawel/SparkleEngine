@@ -26,5 +26,5 @@ string(SHA256 _math_identity "${_math_identity}")
 add_library(SparkleDirectXMath INTERFACE)
 target_include_directories(SparkleDirectXMath SYSTEM INTERFACE "${SPARKLE_DIRECTXMATH_INCLUDE_DIR}")
 sparkle_add_source_package(SparkleDirectXMath DirectXMath "sha256:${_math_identity}"
-    MIT "https://github.com/microsoft/DirectXMath")
+    MIT)
 set_target_properties(SparkleDirectXMath PROPERTIES FOLDER "ThirdParty/directxmath")

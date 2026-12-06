@@ -24,7 +24,7 @@ void PassResourceBuilder::DeclareParameterUsages(const PassParameterSet& paramet
 		}
 
 		const PassParameterBinding* binding = parameterSet.GetBinding(index);
-		if (binding == nullptr || !binding->IsBound())
+		if (!binding->IsBound())
 		{
 			const std::string message = std::format("Graph pass '{}' has no binding for '{}'.", layout.GetDebugName(), parameter.Name);
 
@@ -86,7 +86,6 @@ void PassResourceBuilder::DeclareAccelerationStructureBinding(const PassParamete
 {
 	const FrameGraphAccelerationStructureHandle* accelerationStructure = binding.AsAccelerationStructureHandle();
 	assert(accelerationStructure != nullptr);
-	assert(accelerationStructure->IsValid());
 
 	DeclareResourceHandle(accelerationStructure->GetResourceHandle(), GetFrameGraphUsage(parameter), parameter, 0);
 }

@@ -1,7 +1,5 @@
 #pragma once
 
-#include "/Engine/BRDF/Config.hlsli"
-
 namespace BRDF
 {
 	namespace Occlusion
@@ -14,43 +12,17 @@ namespace BRDF
 			return max(ao.xxx, ((ao * a + b) * ao + c) * ao);
 		}
 
-		float3 MultibounceAO(float ao, float3 albedo)
-		{
-#if BRDF_MULTIBOUNCE_AO_MODEL == BRDF_MULTIBOUNCE_AO_JIMENEZ
-			return MultibounceAO_Jimenez(ao, albedo);
-#else
-			return ao.xxx;
-#endif
-		}
-
 		float SpecularOcclusion_Lagarde(float NoV, float ao)
 		{
-			return saturate(pow(NoV + ao, 2.0f) - 1.0f + ao);
+			const float visibility = NoV + ao;
+			return saturate(visibility * visibility - 1.0f + ao);
 		}
 
 		float SpecularOcclusion_LagardeApprox(float NoV, float ao, float roughness)
 		{
 			const float exponent = exp2(-16.0f * roughness - 1.0f);
-			const float visibleFraction = pow(NoV + ao, exponent);
-			return saturate(visibleFraction - 1.0f + ao);
-		}
-
-		float SpecularOcclusion_GTAO(float NoV, float ao, float roughness)
-		{
-			return saturate(pow(NoV + ao, roughness * roughness) - 1.0f + ao);
-		}
-
-		float SpecularOcclusion(float NoV, float ao, float roughness)
-		{
-#if BRDF_SO_MODEL == BRDF_SO_NONE
-			return 1.0f;
-#elif BRDF_SO_MODEL == BRDF_SO_LAGARDE
-			return SpecularOcclusion_Lagarde(NoV, ao);
-#elif BRDF_SO_MODEL == BRDF_SO_LAGARDE_APPROX
-			return SpecularOcclusion_LagardeApprox(NoV, ao, roughness);
-#else
-			return SpecularOcclusion_GTAO(NoV, ao, roughness);
-#endif
+			const float visibility = pow(NoV + ao, exponent);
+			return saturate(visibility - 1.0f + ao);
 		}
 	}
 }
