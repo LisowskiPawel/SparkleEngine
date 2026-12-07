@@ -37,17 +37,6 @@ Two archived stock Vulkan Bistro raster runs matched depth, normals and radiance
 - **Accept when** packet coverage, material/object identity, transparent order, reuse and authored ranges pass, and the full production build passes on both APIs and GBuffer routes. Match raw depth, normals and radiance and final SDR at the agreed tolerances. Apply the frozen CPU, GPU and displayed-frame noninferiority and memory gates with live command counts and capture-free timing. [Frozen image and cost contract](../../../build/validation/portfolio-reduction/renderer-stage-0/CHECKS.md#positive-failure-and-lifetime-exits)
 - **Failure modes.** Lost or duplicated instances, changed material mapping, image mismatch, excessive draw growth with a cost regression, unrepeatable controls or unavailable presented-frame timing hold adoption. The prior Vulkan mismatch needs a matched first-divergence investigation. Use the retired Knight controls as historical evidence and freeze the retained Modern Sponza inputs for current runs.
 
-## enkiTS patch adoption
-
-**Owner and budget.** ThirdParty, TP-03. The isolated candidate takes the maintained enkiTS patch from **675 to 611 lines** and its generated C binding down 22 lines. It changes zero first-party code/script lines. [Candidate and controls](../../../build/validation/tp03-20261206/REPORT.md)
-
-The live caller recheck, regenerated carrier, DevelopmentEditor and ShippingGame DLL exports, native settlement controls, rebuilt cook tools and focused notice staging passed. The candidate is in the isolated TP-03 worktree. The Showcase rebuild ran out of disk space. [Adoption receipt](../../../build/validation/tp03-adoption-20261206/REPORT.md)
-
-> Complete the selected Clang/Ninja DLL build and stage Showcase Editor and Showcase Game. Compare their imports and staged bytes against the prepared dependency, run the retained runtime paths and held settlement controls with the staged DLLs, and adopt the four candidate files together after qualification passes. Refresh the caller closure against any intervening source changes.
-
-- **Accept when** the admitted source pin and expected carrier bytes match, exports and real imports are preserved, and final products exercise bounded cook work, async texture settlement and the retained runtime task paths. Verify staged DLL and notice hashes and rerun initialization failure, cancellation and physical settlement controls with matching products.
-- **Failure modes.** A newly discovered consumer, changed export, stale carrier, staging hash mismatch, failure to clean up partial initialization, or early callback/context release holds adoption. Preserve scheduler concurrency and the retained fallible constructors and completion APIs.
-
 ## Launcher operation results
 
 **Owner and budget.** Launcher, LA-03/19/20/21/23/24/25. The isolated `levels.run` candidate removes **99 net support lines**, taking SparkleLauncher from **14,486 to 14,387** on the sole-route candidate. The real GUI and CLI controls passed incomplete and stale artifact admission, scene-ready recovery after restart, cancellation settlement, overlap, Activity diagnostics, keyboard activation and the Developer and extracted Shipping layouts. [Acceptance matrix and rebased patch](../../../build/validation/portfolio-reduction/launcher-operation-results/selected-route/REPORT.md)

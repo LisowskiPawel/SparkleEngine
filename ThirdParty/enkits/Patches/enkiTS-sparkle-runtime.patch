@@ -378,7 +378,7 @@ diff --git a/src/TaskScheduler_c.cpp b/src/TaskScheduler_c.cpp
  
  using namespace enki;
  
-@@ -111,26 +115,48 @@
+@@ -111,12 +115,23 @@
  
  enkiTaskScheduler* enkiNewTaskScheduler()
  {
@@ -407,43 +407,7 @@ diff --git a/src/TaskScheduler_c.cpp b/src/TaskScheduler_c.cpp
  
  enkiTaskScheduler* enkiNewTaskSchedulerWithCustomAllocator( struct enkiCustomAllocator customAllocator_ )
  {
--    enkiTaskScheduler* pETS = (enkiTaskScheduler*)customAllocator_.alloc(
--        alignof(enkiTaskScheduler), sizeof(enkiTaskScheduler), customAllocator_.userData, ENKI_FILE_AND_LINE );
--
--    CustomAllocator customAllocatorCpp;
--    customAllocatorCpp.alloc      = customAllocator_.alloc;
--    customAllocatorCpp.free       = customAllocator_.free;
--    customAllocatorCpp.userData = customAllocator_.userData;
--
--    new(pETS) enkiTaskScheduler;
--    pETS->enkiSetCustomAllocator( customAllocatorCpp );
--    return pETS;
-+    try
-+    {
-+        enkiTaskScheduler* pETS = (enkiTaskScheduler*)customAllocator_.alloc(
-+            alignof(enkiTaskScheduler), sizeof(enkiTaskScheduler), customAllocator_.userData, ENKI_FILE_AND_LINE );
-+        if( !pETS )
-+        {
-+            return nullptr;
-+        }
-+    
-+        CustomAllocator customAllocatorCpp;
-+        customAllocatorCpp.alloc      = customAllocator_.alloc;
-+        customAllocatorCpp.free       = customAllocator_.free;
-+        customAllocatorCpp.userData = customAllocator_.userData;
-+    
-+        new(pETS) enkiTaskScheduler;
-+        pETS->enkiSetCustomAllocator( customAllocatorCpp );
-+        return pETS;
-+    }
-+    catch( ... )
-+    {
-+        return nullptr;
-+    }
- }
- 
- struct enkiTaskSchedulerConfig enkiGetTaskSchedulerConfig( enkiTaskScheduler* pETS_ )
-@@ -197,6 +223,40 @@
+@@ -197,6 +212,40 @@
     pETS_->Initialize( config );
  }
  
@@ -484,7 +448,7 @@ diff --git a/src/TaskScheduler_c.cpp b/src/TaskScheduler_c.cpp
  void enkiWaitforAllAndShutdown( enkiTaskScheduler* pETS_ )
  {
      pETS_->WaitforAllAndShutdown();
-@@ -216,12 +276,23 @@
+@@ -216,12 +265,23 @@
  
  enkiTaskSet* enkiCreateTaskSet( enkiTaskScheduler* pETS_, enkiTaskExecuteRange taskFunc_  )
  {
@@ -514,7 +478,7 @@ diff --git a/src/TaskScheduler_c.cpp b/src/TaskScheduler_c.cpp
  }
  
  void enkiDeleteTaskSet( enkiTaskScheduler* pETS_, enkiTaskSet* pTaskSet_ )
-@@ -310,11 +381,22 @@
+@@ -310,11 +370,22 @@
  
  enkiPinnedTask* enkiCreatePinnedTask(enkiTaskScheduler* pETS_, enkiPinnedTaskExecute taskFunc_, uint32_t threadNum_)
  {
@@ -542,35 +506,7 @@ diff --git a/src/TaskScheduler_c.cpp b/src/TaskScheduler_c.cpp
  }
  
  void enkiDeletePinnedTask( enkiTaskScheduler* pETS_, enkiPinnedTask* pPinnedTask_ )
-@@ -453,11 +535,22 @@
- 
- enkiCompletable* enkiCreateCompletable( enkiTaskScheduler* pETS_ )
- {
--    CustomAllocator customAllocator = pETS_->GetConfig().customAllocator;
--    enkiCompletable* pTask = (enkiCompletable*)customAllocator.alloc(
--        alignof(enkiCompletable), sizeof(enkiCompletable), customAllocator.userData, ENKI_FILE_AND_LINE );
--    new(pTask) enkiCompletable();
--    return pTask;
-+    try
-+    {
-+        CustomAllocator customAllocator = pETS_->GetConfig().customAllocator;
-+        enkiCompletable* pTask = (enkiCompletable*)customAllocator.alloc(
-+            alignof(enkiCompletable), sizeof(enkiCompletable), customAllocator.userData, ENKI_FILE_AND_LINE );
-+        if( !pTask )
-+        {
-+            return nullptr;
-+        }
-+        new(pTask) enkiCompletable();
-+        return pTask;
-+    }
-+    catch( ... )
-+    {
-+        return nullptr;
-+    }
- }
- 
- void enkiDeleteCompletable( enkiTaskScheduler* pETS_, enkiCompletable* pCompletable_ )
-@@ -468,6 +561,11 @@
+@@ -468,6 +539,11 @@
      customAllocator.free( pCompletable_, sizeof(enkiCompletable), customAllocator.userData, ENKI_FILE_AND_LINE );
  }
  
@@ -582,7 +518,7 @@ diff --git a/src/TaskScheduler_c.cpp b/src/TaskScheduler_c.cpp
  void enkiWaitForCompletable( enkiTaskScheduler* pETS_, enkiCompletable* pTask_ )
  {
      return pETS_->WaitforTask( reinterpret_cast<ICompletable*>( pTask_ ) );
-@@ -480,11 +578,22 @@
+@@ -480,11 +556,22 @@
  
  enkiDependency* enkiCreateDependency( enkiTaskScheduler* pETS_ )
  {
@@ -610,7 +546,7 @@ diff --git a/src/TaskScheduler_c.cpp b/src/TaskScheduler_c.cpp
  }
  
  void enkiDeleteDependency( enkiTaskScheduler* pETS_, enkiDependency* pDependency_ )
-@@ -502,13 +611,24 @@
+@@ -502,13 +589,24 @@
  
  enkiCompletionAction* enkiCreateCompletionAction( enkiTaskScheduler* pETS_, enkiCompletionFunction completionFunctionPreComplete_, enkiCompletionFunction completionFunctionPostComplete_ )
  {

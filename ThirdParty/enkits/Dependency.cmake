@@ -1,6 +1,6 @@
 set(SPARKLE_ENKITS_REVISION "0289cf6ffce86697e1f46cb4eeca1c946bffec71")
 set(SPARKLE_ENKITS_PATCH "ThirdParty/enkits/Patches/enkiTS-sparkle-runtime.patch")
-set(SPARKLE_ENKITS_PATCH_SHA256 "8d066c5a4227d6943a7f3cd68176e5f5c2791e257875ef194e0e9ab43d46b201")
+set(SPARKLE_ENKITS_PATCH_SHA256 "bdb895285a2e8bfecbf7a7aa981aba91e517b6737fd0ca6cc54429df6beeda29")
 set(SPARKLE_ENKITS_VERSION "1.12+sparkle.runtime.${SPARKLE_ENKITS_PATCH_SHA256}")
 set(SPARKLE_ENKITS_REQUIRED_PATHS
     CMakeLists.txt License.txt README.md src/TaskScheduler.h src/LockLessMultiReadPipe.h

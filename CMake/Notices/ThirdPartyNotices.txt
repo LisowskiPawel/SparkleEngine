@@ -4991,7 +4991,7 @@ enkiTS v1.12, Sparkle runtime fork
 Source: https://github.com/dougbinks/enkiTS/blob/0289cf6ffce86697e1f46cb4eeca1c946bffec71/License.txt (Git blob)
 Revision: 0289cf6ffce86697e1f46cb4eeca1c946bffec71
 Patch: ThirdParty/enkits/Patches/enkiTS-sparkle-runtime.patch
-Patch SHA-256: 8d066c5a4227d6943a7f3cd68176e5f5c2791e257875ef194e0e9ab43d46b201
+Patch SHA-256: bdb895285a2e8bfecbf7a7aa981aba91e517b6737fd0ca6cc54429df6beeda29
 Changes: native preparation rollback, public C preparation error handling and a C binding for public completable observation.
 License: Zlib
 SHA-256: 445bc1c1f7c6a7c6c7b57e4132c02404816a64ed8bf678d3c8c049bebf57d61b
