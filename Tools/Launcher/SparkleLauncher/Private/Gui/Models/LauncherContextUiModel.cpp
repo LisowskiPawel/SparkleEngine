@@ -1,7 +1,7 @@
 #include "Gui/Models/LauncherContextUiModel.h"
 
 #include "SparkleLauncher/BuildProfileCatalog.h"
-#include "SparkleLauncher/BuildWorkspaceOperations.h"
+#include "Build/Toolchains/ShaderCompilerSdkDiscovery.h"
 #include "Workspace/LauncherProductPaths.h"
 
 #include <QtCore/QStringList>
@@ -11,23 +11,6 @@
 
 namespace SparkleLauncher
 {
-	static const ToolchainItemStatus* FindToolchainItem(const BuildToolchainStatus& toolchain, const std::string& id)
-	{
-		const auto found = std::find_if(toolchain.Items.begin(), toolchain.Items.end(), [&id](const ToolchainItemStatus& item) { return item.Id == id; });
-		return found == toolchain.Items.end() ? nullptr : &*found;
-	}
-
-	static bool IsToolAvailable(const BuildToolchainStatus& toolchain, const std::string& id)
-	{
-		const ToolchainItemStatus* item = FindToolchainItem(toolchain, id);
-		return item != nullptr && item->State == ToolchainItemState::Found;
-	}
-
-	static QString PathDetail(const std::filesystem::path& path, const QString& fallback)
-	{
-		return path.empty() ? fallback : QString::fromStdString(path.string());
-	}
-
 	static QVector<LauncherSelectionOption> BuildRunModeOptions()
 	{
 		return {
@@ -44,15 +27,10 @@ namespace SparkleLauncher
 		};
 	}
 
-	static QVector<LauncherSelectionOption> BuildShaderBackendOptions(const BuildToolchainStatus& toolchain)
+	static QVector<LauncherSelectionOption> BuildShaderBackendOptions()
 	{
-		const ToolchainItemStatus* shaderCompilerSdk = FindToolchainItem(toolchain, "shader-compiler-sdk");
-
-		const QString detail = shaderCompilerSdk == nullptr
-		    ? QStringLiteral("The cook prerequisite check will report any missing shader compiler SDK files.")
-		    : PathDetail(
-		          shaderCompilerSdk->Path,
-		          shaderCompilerSdk->Detail.empty() ? QStringLiteral("The DXC and Slang runtime bundle is installed.") : QString::fromStdString(shaderCompilerSdk->Detail));
+		const auto sdk = DetectShaderCompilerSdk();
+		const QString detail = QString::fromStdString(sdk.Detail);
 
 		return {
 		    {"DXC", "dxc", detail, true},
@@ -98,46 +76,7 @@ namespace SparkleLauncher
 		return options;
 	}
 
-	static QVector<LauncherSelectionOption> BuildCompilerOptions(const BuildToolchainStatus& toolchain)
-	{
-		const bool bVisualStudioAvailable = IsToolAvailable(toolchain, "visualstudio");
-		const bool bMsvcAvailable = bVisualStudioAvailable && IsToolAvailable(toolchain, "msbuild");
-		const ToolchainItemStatus* clangCl = FindToolchainItem(toolchain, "clangcl");
-		const bool bClangClAvailableClangCl = bVisualStudioAvailable && clangCl != nullptr;
-		const bool bClangClAvailable = bClangClAvailableClangCl && (clangCl->State == ToolchainItemState::Found);
-
-		return {
-		    {"MSVC",
-		        "msvc",
-		        bMsvcAvailable ? PathDetail(toolchain.VisualStudioPath, QStringLiteral("Visual Studio C++ tools are installed."))
-		                       : QStringLiteral("Install Visual Studio C++ tools and MSBuild, then reactivate the launcher."),
-		        bMsvcAvailable},
-		    {"clang-cl",
-		        "clang-cl",
-		        bClangClAvailable ? PathDetail(toolchain.ClangClPath, QStringLiteral("clang-cl is installed.")) : QStringLiteral("Install clang-cl outside Launcher, then reactivate the launcher."),
-		        bClangClAvailable},
-		};
-	}
-
-	static QVector<LauncherSelectionOption> BuildIdeOptions(const BuildToolchainStatus& toolchain)
-	{
-		const bool bVisualStudioAvailable = IsToolAvailable(toolchain, "visualstudio-ide");
-		const bool bRiderAvailable = IsToolAvailable(toolchain, "rider");
-
-		return {
-		    {"Visual Studio",
-		        "visual-studio",
-		        bVisualStudioAvailable ? PathDetail(toolchain.VisualStudioIdePath, QStringLiteral("Visual Studio is installed."))
-		                               : QStringLiteral("Install Visual Studio with C++ tools, then reactivate the launcher."),
-		        bVisualStudioAvailable},
-		    {"Rider",
-		        "rider",
-		        bRiderAvailable ? PathDetail(toolchain.RiderPath, QStringLiteral("Rider is installed.")) : QStringLiteral("Install Rider, then reactivate the launcher."),
-		        bRiderAvailable},
-		};
-	}
-
-	LauncherContextUiModel LauncherContextUiModel::Build(const BuildToolchainStatus& toolchain, const std::filesystem::path& root)
+	LauncherContextUiModel LauncherContextUiModel::Build(const std::filesystem::path& root)
 	{
 		if (!HasBuildSources(root))
 		{
@@ -151,10 +90,8 @@ namespace SparkleLauncher
 		return {
 		    .RunModes = BuildRunModeOptions(),
 		    .GraphicsApis = BuildGraphicsApiOptions(),
-		    .ShaderBackends = BuildShaderBackendOptions(toolchain),
+		    .ShaderBackends = BuildShaderBackendOptions(),
 		    .BuildConfigurations = BuildConfigurationOptions(),
-		    .Compilers = BuildCompilerOptions(toolchain),
-		    .Ides = BuildIdeOptions(toolchain),
 		};
 	}
 }

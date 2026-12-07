@@ -1,6 +1,7 @@
 #include "PCH.h"
 
 #include "Gltf/Animation/GltfAnimationSampler.h"
+#include "Gltf/GltfAccessorReader.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -9,26 +10,9 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
-#include <limits>
-#include <vector>
 
 namespace GltfAnimationSampler
 {
-	static ImportedAnimationInterpolation ToImportedInterpolation(cgltf_interpolation_type interpolation)
-	{
-		switch (interpolation)
-		{
-			case cgltf_interpolation_type_step:
-				return ImportedAnimationInterpolation::Step;
-			case cgltf_interpolation_type_cubic_spline:
-				return ImportedAnimationInterpolation::CubicSpline;
-			case cgltf_interpolation_type_linear:
-				return ImportedAnimationInterpolation::Linear;
-			default:
-				throw Diagnostics::Error("glTF animation sampler uses an unsupported interpolation mode.");
-		}
-	}
-
 	static std::uint32_t GetValueComponentCount(ImportedAnimationTargetPath targetPath) noexcept
 	{
 		switch (targetPath)
@@ -42,21 +26,6 @@ namespace GltfAnimationSampler
 			default:
 				return 0;
 		}
-	}
-
-	static DirectX::XMFLOAT4 ReadOutputValue(const cgltf_accessor* accessor, std::size_t index, std::uint32_t componentCount)
-	{
-		if (accessor == nullptr || index >= accessor->count || componentCount == 0 || componentCount > 4)
-		{
-			throw Diagnostics::Error(std::format("glTF animation output element {} is outside its accessor.", index));
-		}
-
-		cgltf_float values[4] = {};
-		if (!cgltf_accessor_read_float(accessor, index, values, componentCount))
-		{
-			throw Diagnostics::Error(std::format("Cannot decode glTF animation output element {}.", index));
-		}
-		return {values[0], values[1], values[2], componentCount > 3 ? values[3] : 0.0f};
 	}
 
 	static float ReadInputTime(const cgltf_accessor* accessor, std::size_t index)
@@ -73,52 +42,24 @@ namespace GltfAnimationSampler
 		return time;
 	}
 
-	static bool IsFinite(const DirectX::XMFLOAT4& value) noexcept
+	static DirectX::XMFLOAT4 ReadVectorKey(const cgltf_accessor* output, std::size_t index, ImportedAnimationTargetPath targetPath)
 	{
-		return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z) && std::isfinite(value.w);
+		const auto source = GltfAccessorReader::ReadFloat3(output, index);
+		const auto value = targetPath == ImportedAnimationTargetPath::Translation ? GltfCoordinateConverter::ConvertSpatialVector(source) : source;
+		return {value.x, value.y, value.z, 0.0f};
 	}
 
-	static DirectX::XMFLOAT4 ConvertAnimationValue(ImportedAnimationTargetPath targetPath, const DirectX::XMFLOAT4& source) noexcept
+	static DirectX::XMFLOAT4 ReadRotationKey(const cgltf_accessor* output, std::size_t index, const DirectX::XMFLOAT4* previousRotation)
 	{
-		switch (targetPath)
+		const auto source = GltfAccessorReader::ReadFloat4(output, index);
+		const auto converted = GltfCoordinateConverter::ConvertRotationComponents(source);
+		auto rotation = DirectX::XMLoadFloat4(&converted);
+		const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation));
+		if (!std::isfinite(lengthSquared) || lengthSquared <= 1.0e-8f)
 		{
-			case ImportedAnimationTargetPath::Translation:
-			{
-				const auto translation = GltfCoordinateConverter::ConvertSpatialVector({source.x, source.y, source.z});
-				return {translation.x, translation.y, translation.z, 0.0f};
-			}
-			case ImportedAnimationTargetPath::Rotation:
-				return GltfCoordinateConverter::ConvertRotationComponents(source);
-			case ImportedAnimationTargetPath::Scale:
-			case ImportedAnimationTargetPath::Unknown:
-			default:
-				return source;
-		}
-	}
-
-	static void NormalizeKeyframe(ImportedAnimationTargetPath targetPath, bool bCubicSpline, const DirectX::XMFLOAT4* previousRotation, ImportedAnimationKeyframe& keyframe)
-	{
-		keyframe.value = ConvertAnimationValue(targetPath, keyframe.value);
-		if (bCubicSpline)
-		{
-			keyframe.inTangent = ConvertAnimationValue(targetPath, keyframe.inTangent);
-			keyframe.outTangent = ConvertAnimationValue(targetPath, keyframe.outTangent);
-		}
-		if (!IsFinite(keyframe.value) || (bCubicSpline && (!IsFinite(keyframe.inTangent) || !IsFinite(keyframe.outTangent))))
-		{
-			throw Diagnostics::Error("glTF animation contains a non-finite keyframe value or tangent.");
+			throw Diagnostics::Error("glTF animation contains a zero-length or invalid rotation keyframe.");
 		}
 
-		if (targetPath != ImportedAnimationTargetPath::Rotation)
-		{
-			return;
-		}
-
-		DirectX::XMVECTOR rotation = DirectX::XMLoadFloat4(&keyframe.value);
-		if (DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation)) <= 1.0e-8f)
-		{
-			throw Diagnostics::Error("glTF animation contains a zero-length rotation keyframe.");
-		}
 		rotation = DirectX::XMQuaternionNormalize(rotation);
 		if (previousRotation != nullptr)
 		{
@@ -128,19 +69,14 @@ namespace GltfAnimationSampler
 			if (bRotationSignNeedsFlip)
 			{
 				rotation = DirectX::XMVectorNegate(rotation);
-				if (bCubicSpline)
-				{
-					const auto inTangent = DirectX::XMLoadFloat4(&keyframe.inTangent);
-					const auto outTangent = DirectX::XMLoadFloat4(&keyframe.outTangent);
-					DirectX::XMStoreFloat4(&keyframe.inTangent, DirectX::XMVectorNegate(inTangent));
-					DirectX::XMStoreFloat4(&keyframe.outTangent, DirectX::XMVectorNegate(outTangent));
-				}
 			}
 		}
-		DirectX::XMStoreFloat4(&keyframe.value, rotation);
+		DirectX::XMFLOAT4 value;
+		DirectX::XMStoreFloat4(&value, rotation);
+		return value;
 	}
 
-	static std::size_t ValidateSamplerAccessors(const cgltf_animation_sampler& sampler, ImportedAnimationInterpolation interpolation, std::uint32_t componentCount)
+	static void ValidateSamplerAccessors(const cgltf_animation_sampler& sampler, std::uint32_t componentCount)
 	{
 		const cgltf_accessor* input = sampler.input;
 		const cgltf_accessor* output = sampler.output;
@@ -159,47 +95,25 @@ namespace GltfAnimationSampler
 		{
 			throw Diagnostics::Error("glTF animation sampler output type differs from its target path.");
 		}
-		const bool bCubicSpline = interpolation == ImportedAnimationInterpolation::CubicSpline;
-		const std::size_t outputElementsPerKeyframe = bCubicSpline ? 3u : 1u;
-		if (input->count > (std::numeric_limits<std::size_t>::max)() / outputElementsPerKeyframe)
+		if (output->count != input->count)
 		{
-			throw Diagnostics::Error("glTF animation sampler keyframe count exceeds the engine range.");
-		}
-		const std::size_t expectedOutputCount = input->count * outputElementsPerKeyframe;
-		if (output->count != expectedOutputCount)
-		{
-			throw Diagnostics::Error("glTF animation sampler input and output counts do not agree.");
-		}
-		return outputElementsPerKeyframe;
-	}
-
-	static void ReadKeyframeValues(const cgltf_accessor* output, std::size_t baseIndex, std::uint32_t componentCount, bool bCubicSpline, ImportedAnimationKeyframe& keyframe)
-	{
-		if (bCubicSpline)
-		{
-			keyframe.inTangent = ReadOutputValue(output, baseIndex, componentCount);
-			keyframe.value = ReadOutputValue(output, baseIndex + 1u, componentCount);
-			keyframe.outTangent = ReadOutputValue(output, baseIndex + 2u, componentCount);
-		}
-		else
-		{
-			keyframe.value = ReadOutputValue(output, baseIndex, componentCount);
+			throw Diagnostics::Error("glTF LINEAR animation sampler input and output counts do not agree.");
 		}
 	}
 
 	ImportedAnimationSampler Import(const cgltf_animation_sampler& sampler, ImportedAnimationTargetPath targetPath, float& inOutClipDurationSeconds)
 	{
-		ImportedAnimationSampler importedSampler;
-		importedSampler.interpolation = ToImportedInterpolation(sampler.interpolation);
+		if (sampler.interpolation != cgltf_interpolation_type_linear)
+		{
+			throw Diagnostics::Error("glTF animation sampler uses unsupported interpolation. Export the required clip with LINEAR interpolation.");
+		}
 		const std::uint32_t componentCount = GetValueComponentCount(targetPath);
-		const bool bCubicSpline = importedSampler.interpolation == ImportedAnimationInterpolation::CubicSpline;
-		const std::size_t outputElementsPerKeyframe = ValidateSamplerAccessors(sampler, importedSampler.interpolation, componentCount);
+		ValidateSamplerAccessors(sampler, componentCount);
+		ImportedAnimationSampler importedSampler;
 		const cgltf_accessor* input = sampler.input;
 		const cgltf_accessor* output = sampler.output;
 		importedSampler.keyframes.reserve(input->count);
 		float previousTime = -1.0f;
-		DirectX::XMFLOAT4 previousRotation{};
-		bool bHasPreviousRotation = false;
 		for (cgltf_size keyframeIndex = 0; keyframeIndex < input->count; ++keyframeIndex)
 		{
 			ImportedAnimationKeyframe keyframe;
@@ -209,15 +123,8 @@ namespace GltfAnimationSampler
 				throw Diagnostics::Error(std::format("glTF animation keyframe {} is not strictly time ordered.", keyframeIndex));
 			}
 
-			const std::size_t outputBaseIndex = static_cast<std::size_t>(keyframeIndex) * outputElementsPerKeyframe;
-			ReadKeyframeValues(output, outputBaseIndex, componentCount, bCubicSpline, keyframe);
-
-			NormalizeKeyframe(targetPath, bCubicSpline, bHasPreviousRotation ? &previousRotation : nullptr, keyframe);
-			if (targetPath == ImportedAnimationTargetPath::Rotation)
-			{
-				previousRotation = keyframe.value;
-				bHasPreviousRotation = true;
-			}
+			const auto* previous = importedSampler.keyframes.empty() ? nullptr : &importedSampler.keyframes.back().value;
+			keyframe.value = targetPath == ImportedAnimationTargetPath::Rotation ? ReadRotationKey(output, keyframeIndex, previous) : ReadVectorKey(output, keyframeIndex, targetPath);
 			inOutClipDurationSeconds = (std::max) (inOutClipDurationSeconds, keyframe.timeSeconds);
 			importedSampler.keyframes.push_back(keyframe);
 			previousTime = keyframe.timeSeconds;

@@ -35,24 +35,6 @@ namespace SparkleLauncher
 		return names;
 	}
 
-	static void ParseWorkspaceIde(LauncherShellArguments& arguments, const std::string& value)
-	{
-		const bool bParsed = TryParseWorkspaceIde(value, arguments.WorkspaceIdePreference);
-		if (!bParsed)
-		{
-			throw CLI::ValidationError("--ide", "unsupported IDE '" + value + "'");
-		}
-	}
-
-	static void ParseWorkspaceCompiler(LauncherShellArguments& arguments, const std::string& value)
-	{
-		const bool bParsed = TryParseWorkspaceCompiler(value, arguments.WorkspaceCompilerPreference);
-		if (!bParsed)
-		{
-			throw CLI::ValidationError("--compiler", "unsupported compiler '" + value + "'");
-		}
-	}
-
 	static void ParseCleanScope(LauncherShellArguments& arguments, const std::string& value)
 	{
 		const bool bParsed = TryParseCleanScope(value, arguments.RequestedCleanScope);
@@ -108,10 +90,6 @@ namespace SparkleLauncher
 		guiOptions->add_option("--editor-profile", arguments.EditorProfile, "Editor build profile.")->check(CLI::IsMember(GetBuildProfileNames(BuildProfileTarget::Editor)))->capture_default_str();
 
 		guiOptions->add_option("--game-profile", arguments.GameProfile, "Game build profile.")->check(CLI::IsMember(GetBuildProfileNames(BuildProfileTarget::Game)))->capture_default_str();
-
-		guiOptions->add_option_function<std::string>("--ide", std::bind_front(ParseWorkspaceIde, std::ref(arguments)), "Workspace IDE: visual-studio or rider.");
-
-		guiOptions->add_option_function<std::string>("--compiler", std::bind_front(ParseWorkspaceCompiler, std::ref(arguments)), "Workspace compiler: msvc or clang-cl.");
 
 		app.option_defaults()->group("Scene selection");
 		app.add_option("--level", arguments.LevelId, "Showcase level ID for synchronization or launch.")->type_name("ID");

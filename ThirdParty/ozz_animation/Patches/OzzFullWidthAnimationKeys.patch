@@ -1,0 +1,382 @@
+diff --git a/include/ozz/animation/runtime/animation.h b/include/ozz/animation/runtime/animation.h
+--- a/include/ozz/animation/runtime/animation.h
++++ b/include/ozz/animation/runtime/animation.h
+@@ -216,7 +216,7 @@
+ }  // namespace animation
+ 
+ namespace io {
+-OZZ_IO_TYPE_VERSION(7, animation::Animation)
++OZZ_IO_TYPE_VERSION(8, animation::Animation)
+ OZZ_IO_TYPE_TAG("ozz-animation", animation::Animation)
+ }  // namespace io
+ }  // namespace ozz
+diff --git a/src/animation/runtime/animation_keyframe.h b/src/animation/runtime/animation_keyframe.h
+--- a/src/animation/runtime/animation_keyframe.h
++++ b/src/animation/runtime/animation_keyframe.h
+@@ -42,65 +42,14 @@
+ // Offset to previous keyframes are stored on uint16_t.
+ enum Constants { kMaxPreviousOffset = (1 << 16) - 1 };
+ 
+-// Define animation key frame types (translation, rotation, scale). Every type
+-// as the same base made of the key time ratio and it's track index. This is
+-// required as key frames are not sorted per track, but sorted by ratio to favor
+-// cache coherency. Key frame values are compressed, according on their type.
+-// Decompression is efficient because it's done on SoA data and cached during
+-// sampling.
+-
+-// Defines the float3 key frame type, used for translations and scales.
+-// Translation values are stored as half precision floats with 16 bits per
+-// component.
++// Sparkle stores full-width TRS values for the retained skeletal clip.
+ struct OZZ_ANIMATION_DLL Float3Key {
+-  uint16_t values[3];
++  float values[3];
+ };
+ 
+-// Defines the rotation key frame type.
+-// Rotation value is a quaternion. Quaternion are normalized, which means each
+-// component is in range [-1:1]. This property allows to quantize the 3
+-// components to 3 signed integer 16 bits values. The 4th component is restored
+-// at runtime, using the knowledge that |w| = sqrt(1 - (a^2 + b^2 + c^2)).
+-// The sign of this 4th component is stored using 1 bit taken from the track
+-// member.
+-//
+-// In more details, compression algorithm stores the 3 smallest components of
+-// the quaternion and restores the largest. The 3 smallest can be pre-multiplied
+-// by sqrt(2) to gain some precision indeed.
+ struct QuaternionKey {
+-  // 2b for the largest component index of the quaternion.
+-  // 1b for the sign of the largest component. 1 for negative.
+-  // 15b for each component
+-  uint16_t values[3];
+-
+-  // Quantization scale, depends on number of bits.
+-  static constexpr int kBits = 15;
+-  static constexpr int kiScale = (1 << kBits) - 1;
+-  static constexpr float kfScale = 1.f * kiScale;
++  float values[4];
+ };
+-
+-// Endianness independent load and store
+-inline void pack(int _largest, int _sign, const int _cpnt[3],
+-                 QuaternionKey* _key) {
+-  const uint64_t packed =
+-      (_largest & 0x3) | ((_sign & 0x1) << 2) | (_cpnt[0] & 0x7fff) << 3 |
+-      uint64_t(_cpnt[1] & 0x7fff) << 18 | (uint64_t(_cpnt[2]) & 0x7fff) << 33;
+-  _key->values[0] = packed & 0xffff;
+-  _key->values[1] = (packed >> 16) & 0xffff;
+-  _key->values[2] = (packed >> 32) & 0xffff;
+-}
+-
+-inline void unpack(const QuaternionKey& _key, int& _biggest, int& _sign,
+-                   int _cpnt[3]) {
+-  const uint32_t packed = uint32_t(_key.values[0]) >> 3 |
+-                          uint32_t(_key.values[1]) << 13 |
+-                          uint32_t(_key.values[2]) << 29;
+-  _biggest = _key.values[0] & 0x3;
+-  _sign = (_key.values[0] >> 2) & 0x1;
+-  _cpnt[0] = packed & 0x7fff;
+-  _cpnt[1] = (packed >> 15) & 0x7fff;
+-  _cpnt[2] = _key.values[2] >> 1;
+-}
+ 
+ }  // namespace internal
+ }  // namespace animation
+diff --git a/src/animation/runtime/animation.cc b/src/animation/runtime/animation.cc
+--- a/src/animation/runtime/animation.cc
++++ b/src/animation/runtime/animation.cc
+@@ -69,9 +69,9 @@
+   // alignment values first).
+   static_assert(
+       alignof(float) >= alignof(uint32_t) &&
+-          alignof(uint32_t) >= alignof(uint16_t) &&
+-          alignof(uint16_t) >= alignof(internal::Float3Key) &&
++          alignof(uint32_t) >= alignof(internal::Float3Key) &&
+           alignof(internal::Float3Key) >= alignof(internal::QuaternionKey) &&
++          alignof(internal::QuaternionKey) >= alignof(uint16_t) &&
+           alignof(internal::QuaternionKey) >= alignof(char),
+       "Must serve larger alignment values first)");
+ 
+@@ -116,16 +116,18 @@
+   scales_ctrl_.iframe_desc =
+       fill_span<uint32_t>(buffer, _params.scale_iframes.offsets);
+ 
++  translations_values_ =
++      fill_span<internal::Float3Key>(buffer, _params.translations);
++  scales_values_ = fill_span<internal::Float3Key>(buffer, _params.scales);
++
++  rotations_values_ =
++      fill_span<internal::QuaternionKey>(buffer, _params.rotations);
++
+   // 16b alignment
+   translations_ctrl_.previouses =
+       fill_span<uint16_t>(buffer, _params.translations);
+   rotations_ctrl_.previouses = fill_span<uint16_t>(buffer, _params.rotations);
+   scales_ctrl_.previouses = fill_span<uint16_t>(buffer, _params.scales);
+-  translations_values_ =
+-      fill_span<internal::Float3Key>(buffer, _params.translations);
+-  rotations_values_ =
+-      fill_span<internal::QuaternionKey>(buffer, _params.rotations);
+-  scales_values_ = fill_span<internal::Float3Key>(buffer, _params.scales);
+ 
+   // 16b / 8b alignment
+   translations_ctrl_.ratios =
+@@ -281,7 +283,7 @@
+   num_tracks_ = 0;
+ 
+   // No retro-compatibility with anterior versions.
+-  if (_version != 7) {
++  if (_version != 8) {
+     log::Err() << "Unsupported animation version " << _version << "."
+                << std::endl;
+     return;
+diff --git a/src/animation/runtime/sampling_job.cc b/src/animation/runtime/sampling_job.cc
+--- a/src/animation/runtime/sampling_job.cc
++++ b/src/animation/runtime/sampling_job.cc
+@@ -320,108 +320,33 @@
+   }
+ }
+ 
+-inline void DecompressFloat3(const internal::Float3Key& _k0,
++inline void LoadFloat3(const internal::Float3Key& _k0,
+                              const internal::Float3Key& _k1,
+                              const internal::Float3Key& _k2,
+                              const internal::Float3Key& _k3,
+                              math::SoaFloat3* _soa_float3) {
+-  _soa_float3->x = math::HalfToFloat(math::simd_int4::Load(
+-      _k0.values[0], _k1.values[0], _k2.values[0], _k3.values[0]));
+-  _soa_float3->y = math::HalfToFloat(math::simd_int4::Load(
+-      _k0.values[1], _k1.values[1], _k2.values[1], _k3.values[1]));
+-  _soa_float3->z = math::HalfToFloat(math::simd_int4::Load(
+-      _k0.values[2], _k1.values[2], _k2.values[2], _k3.values[2]));
+-}
+-
+-// Defines a mapping table that defines components assignation in the output
+-// quaternion.
+-static constexpr uint8_t kCpntMapping[4][4] = {
+-    {0, 0, 1, 2}, {0, 0, 1, 2}, {0, 1, 0, 2}, {0, 1, 2, 0}};
+-
+-inline void DecompressQuaternion(const internal::QuaternionKey& _k0,
+-                                 const internal::QuaternionKey& _k1,
+-                                 const internal::QuaternionKey& _k2,
+-                                 const internal::QuaternionKey& _k3,
+-                                 math::SoaQuaternion* _quaternion) {
+-  int largests[4], signs[4], values[4][3];
+-  internal::unpack(_k0, largests[0], signs[0], values[0]);
+-  internal::unpack(_k1, largests[1], signs[1], values[1]);
+-  internal::unpack(_k2, largests[2], signs[2], values[2]);
+-  internal::unpack(_k3, largests[3], signs[3], values[3]);
+-
+-  // Selects proper mapping for each key.
+-  const uint8_t* m0 = kCpntMapping[largests[0]];
+-  const uint8_t* m1 = kCpntMapping[largests[1]];
+-  const uint8_t* m2 = kCpntMapping[largests[2]];
+-  const uint8_t* m3 = kCpntMapping[largests[3]];
+-
+-  // Prepares an array of input values, according to the mapping required to
+-  // restore quaternion largest component.
+-  alignas(16) int cmp_keys[4][4] = {
+-      {values[0][m0[0]], values[1][m1[0]], values[2][m2[0]], values[3][m3[0]]},
+-      {values[0][m0[1]], values[1][m1[1]], values[2][m2[1]], values[3][m3[1]]},
+-      {values[0][m0[2]], values[1][m1[2]], values[2][m2[2]], values[3][m3[2]]},
+-      {values[0][m0[3]], values[1][m1[3]], values[2][m2[3]], values[3][m3[3]]},
+-  };
+-
+-  // Rebuilds quaternion from quantized values.
+-  const math::SimdFloat4 kScale =
+-      math::simd_float4::Load1(math::kSqrt2 / internal::QuaternionKey::kfScale);
+-  const math::SimdFloat4 kOffset = math::simd_float4::Load1(-math::kSqrt2_2);
+-  math::SimdFloat4 cpnt[4] = {
+-      kScale * math::simd_float4::FromInt(
+-                   math::simd_int4::LoadPtr(cmp_keys[0])) +
+-          kOffset,
+-      kScale * math::simd_float4::FromInt(
+-                   math::simd_int4::LoadPtr(cmp_keys[1])) +
+-          kOffset,
+-      kScale * math::simd_float4::FromInt(
+-                   math::simd_int4::LoadPtr(cmp_keys[2])) +
+-          kOffset,
+-      kScale * math::simd_float4::FromInt(
+-                   math::simd_int4::LoadPtr(cmp_keys[3])) +
+-          kOffset};
+-
+-  // Zeroed largest components so they're not part of the dot.
+-  const math::SimdInt4 mask_f000 = math::simd_int4::mask_f000();
+-  const math::SimdInt4 mask_0f00 = math::simd_int4::mask_0f00();
+-  const math::SimdInt4 mask_00f0 = math::simd_int4::mask_00f0();
+-  const math::SimdInt4 mask_000f = math::simd_int4::mask_000f();
+-  cpnt[largests[0]] = math::AndNot(cpnt[largests[0]], mask_f000);
+-  cpnt[largests[1]] = math::AndNot(cpnt[largests[1]], mask_0f00);
+-  cpnt[largests[2]] = math::AndNot(cpnt[largests[2]], mask_00f0);
+-  cpnt[largests[3]] = math::AndNot(cpnt[largests[3]], mask_000f);
+-
+-  // Get back length of 4th component. Favors performance over accuracy by using
+-  // x * RSqrtEst(x) instead of Sqrt(x).
+-  // ww0 cannot be 0 because we 're recomputing the largest component.
+-  const math::SimdFloat4 dot = cpnt[0] * cpnt[0] + cpnt[1] * cpnt[1] +
+-                               cpnt[2] * cpnt[2] + cpnt[3] * cpnt[3];
+-  // dot cannot be >= 1, because it does not include the largest component.
+-  const math::SimdFloat4 ww0 = math::simd_float4::one() - dot;
+-  const math::SimdFloat4 w0 = ww0 * math::RSqrtEst(ww0);
+-
+-  // Re-applies 4th component's sign.
+-  const math::SimdInt4 sign = math::ShiftL(
+-      math::simd_int4::Load(signs[0], signs[1], signs[2], signs[3]), 31);
+-  const math::SimdFloat4 restored = math::Or(w0, sign);
+-
+-  // Re-injects the largest component inside the SoA structure.
+-  // Note that largest component is already 0.
+-  cpnt[largests[0]] =
+-      math::Or(cpnt[largests[0]], math::And(restored, mask_f000));
+-  cpnt[largests[1]] =
+-      math::Or(cpnt[largests[1]], math::And(restored, mask_0f00));
+-  cpnt[largests[2]] =
+-      math::Or(cpnt[largests[2]], math::And(restored, mask_00f0));
+-  cpnt[largests[3]] =
+-      math::Or(cpnt[largests[3]], math::And(restored, mask_000f));
+-
+-  // Stores result.
+-  _quaternion->x = cpnt[0];
+-  _quaternion->y = cpnt[1];
+-  _quaternion->z = cpnt[2];
+-  _quaternion->w = cpnt[3];
++  _soa_float3->x = math::simd_float4::Load(
++      _k0.values[0], _k1.values[0], _k2.values[0], _k3.values[0]);
++  _soa_float3->y = math::simd_float4::Load(
++      _k0.values[1], _k1.values[1], _k2.values[1], _k3.values[1]);
++  _soa_float3->z = math::simd_float4::Load(
++      _k0.values[2], _k1.values[2], _k2.values[2], _k3.values[2]);
++}
++
++
++inline void LoadQuaternion(const internal::QuaternionKey& _k0,
++                           const internal::QuaternionKey& _k1,
++                           const internal::QuaternionKey& _k2,
++                           const internal::QuaternionKey& _k3,
++                           math::SoaQuaternion* _out) {
++  _out->x = math::simd_float4::Load(
++      _k0.values[0], _k1.values[0], _k2.values[0], _k3.values[0]);
++  _out->y = math::simd_float4::Load(
++      _k0.values[1], _k1.values[1], _k2.values[1], _k3.values[1]);
++  _out->z = math::simd_float4::Load(
++      _k0.values[2], _k1.values[2], _k2.values[2], _k3.values[2]);
++  _out->w = math::simd_float4::Load(
++      _k0.values[3], _k1.values[3], _k2.values[3], _k3.values[3]);
+ }
+ 
+ void Interpolates(float _anim_ratio, size_t _num_soa_tracks,
+@@ -485,7 +410,7 @@
+               context->translations_cache_);
+   Decompress(num_soa_tracks, animation->timepoints(), translations_ctrl,
+              animation->translations_values(), context->translations_cache_,
+-             context->translations_, &DecompressFloat3);
++             context->translations_, &LoadFloat3);
+ 
+   // Rotations
+   const Animation::KeyframesCtrlConst& rotations_ctrl =
+@@ -495,7 +420,7 @@
+               context->rotations_cache_);
+   Decompress(num_soa_tracks, animation->timepoints(), rotations_ctrl,
+              animation->rotations_values(), context->rotations_cache_,
+-             context->rotations_, &DecompressQuaternion);
++             context->rotations_, &LoadQuaternion);
+ 
+   // Scales
+   const Animation::KeyframesCtrlConst& scales_ctrl = animation->scales_ctrl();
+@@ -503,7 +428,7 @@
+               animation->timepoints(), scales_ctrl, context->scales_cache_);
+   Decompress(num_soa_tracks, animation->timepoints(), scales_ctrl,
+              animation->scales_values(), context->scales_cache_,
+-             context->scales_, &DecompressFloat3);
++             context->scales_, &LoadFloat3);
+ 
+   // Only interp as much as we have output for.
+   const size_t num_soa_interp_tracks = math::Min(output.size(), num_soa_tracks);
+diff --git a/src/animation/offline/animation_builder.cc b/src/animation/offline/animation_builder.cc
+--- a/src/animation/offline/animation_builder.cc
++++ b/src/animation/offline/animation_builder.cc
+@@ -238,52 +238,22 @@
+   }
+ }
+ 
+-void CompressFloat3(const ozz::math::Float3& _src,
++void StoreFloat3(const ozz::math::Float3& _src,
+                     ozz::animation::internal::Float3Key* _dest) {
+-  _dest->values[0] = ozz::math::FloatToHalf(_src.x);
+-  _dest->values[1] = ozz::math::FloatToHalf(_src.y);
+-  _dest->values[2] = ozz::math::FloatToHalf(_src.z);
+-}
+-
+-// Compares float absolute values.
+-bool LessAbs(float _left, float _right) {
+-  return std::abs(_left) < std::abs(_right);
+-}
+-
+-// Compresses quaternion to ozz::animation::RotationKey format.
+-// The 3 smallest components of the quaternion are quantized to x bits
+-// integers, while the largest is recomputed thanks to quaternion
+-// normalization property (x^2+y^2+z^2+w^2 = 1). Because the 3 components are
+-// the 3 smallest, their value cannot be greater than sqrt(2)/2. Thus
+-// quantization quality is improved by pre-multiplying each componenent by
+-// sqrt(2).
+-void CompressQuaternion(const ozz::math::Quaternion& _src,
+-                        ozz::animation::internal::QuaternionKey* _dest) {
+-  // Finds the largest quaternion component.
+-  const float quat[4] = {_src.x, _src.y, _src.z, _src.w};
+-  const ptrdiff_t largest = std::max_element(quat, quat + 4, LessAbs) - quat;
+-  assert(largest <= 3);
+-
+-  // Quantize the 3 smallest components on x bits signed integers.
+-  const float kScale = internal::QuaternionKey::kfScale / math::kSqrt2;
+-  const float kOffset = -math::kSqrt2_2;
+-  const int kMapping[4][3] = {{1, 2, 3}, {0, 2, 3}, {0, 1, 3}, {0, 1, 2}};
+-  const int* map = kMapping[largest];
+-  const int cpnt[3] = {
+-      math::Min(static_cast<int>((quat[map[0]] - kOffset) * kScale + .5f),
+-                internal::QuaternionKey::kiScale),
+-      math::Min(static_cast<int>((quat[map[1]] - kOffset) * kScale + .5f),
+-                internal::QuaternionKey::kiScale),
+-      math::Min(static_cast<int>((quat[map[2]] - kOffset) * kScale + .5f),
+-                internal::QuaternionKey::kiScale)};
+-
+-  pack(static_cast<int>(largest), quat[largest] < 0.f, cpnt, _dest);
+-}  // namespace
+-
+-// Normalize quaternions. Fixes-up successive opposite quaternions that would
+-// fail to take the shortest path during the normalized-lerp. Note that keys
+-// are still sorted per-track at that point, which allows this algorithm to
+-// process all consecutive keys.
++  _dest->values[0] = _src.x;
++  _dest->values[1] = _src.y;
++  _dest->values[2] = _src.z;
++}
++
++
++void StoreQuaternion(const ozz::math::Quaternion& _src,
++                     internal::QuaternionKey* _dest) {
++  _dest->values[0] = _src.x;
++  _dest->values[1] = _src.y;
++  _dest->values[2] = _src.z;
++  _dest->values[3] = _src.w;
++}
++
+ void FixupQuaternions(ozz::vector<SortingQuaternionKey>* _src) {
+   size_t track = std::numeric_limits<size_t>::max();
+   const math::Quaternion identity = math::Quaternion::identity();
+@@ -553,13 +523,13 @@
+   // Copy sorted keys to final animation.
+   Compress(make_span(time_points), make_span(sorting_translations),
+            num_soa_tracks, make_span(animation->translations_values_),
+-           animation->translations_ctrl_, &CompressFloat3);
++           animation->translations_ctrl_, &StoreFloat3);
+   Compress(make_span(time_points), make_span(sorting_rotations), num_soa_tracks,
+            make_span(animation->rotations_values_), animation->rotations_ctrl_,
+-           &CompressQuaternion);
++           &StoreQuaternion);
+   Compress(make_span(time_points), make_span(sorting_scales), num_soa_tracks,
+            make_span(animation->scales_values_), animation->scales_ctrl_,
+-           &CompressFloat3);
++           &StoreFloat3);
+ 
+   // Converts timepoints to ratio and copy to animation. Must be done once
+   // indices have been set.

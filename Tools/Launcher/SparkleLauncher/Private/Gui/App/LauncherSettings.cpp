@@ -101,16 +101,6 @@ namespace SparkleLauncher
 		AssignSetting(m_buildConfiguration, normalized);
 	}
 
-	void LauncherSettings::SetWorkspaceIde(const QString& ide)
-	{
-		AssignSetting(m_workspaceIde, ide);
-	}
-
-	void LauncherSettings::SetWorkspaceCompiler(const QString& compiler)
-	{
-		AssignSetting(m_workspaceCompiler, compiler);
-	}
-
 	void LauncherSettings::SetBuildScopes(const QString& scopes)
 	{
 		AssignSetting(m_buildScopes, scopes);

@@ -9,11 +9,7 @@ function(_sparkle_set_target_artifact_directories target_name runtime_root symbo
         COMPILE_PDB_OUTPUT_DIRECTORY "${_sparkle_symbol_artifact_root}/${symbol_owner}/$<CONFIG>/obj"
     )
 
-    set(_sparkle_output_configurations ${CMAKE_CONFIGURATION_TYPES})
-    if(NOT _sparkle_output_configurations AND CMAKE_BUILD_TYPE)
-        set(_sparkle_output_configurations "${CMAKE_BUILD_TYPE}")
-    endif()
-    foreach(config_type IN LISTS _sparkle_output_configurations)
+    foreach(config_type IN LISTS SPARKLE_BUILD_CONFIGURATIONS)
         string(TOUPPER "${config_type}" config_upper)
         set_target_properties(${target_name} PROPERTIES
             RUNTIME_OUTPUT_DIRECTORY_${config_upper} "${runtime_root}/${config_type}"

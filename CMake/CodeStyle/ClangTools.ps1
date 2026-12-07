@@ -26,13 +26,10 @@ function Resolve-ClangFormat
         $candidates.Add($pathCommand.Source)
     }
 
-    foreach ($visualStudioVersion in @("18", "17"))
+    $llvmRoot = Join-Path $env:ProgramFiles 'LLVM'
+    if (Test-Path -LiteralPath $llvmRoot -PathType Container)
     {
-        foreach ($visualStudioEdition in @("Community", "Professional", "Enterprise", "BuildTools"))
-        {
-            $candidates.Add(
-                "C:\Program Files\Microsoft Visual Studio\$visualStudioVersion\$visualStudioEdition\VC\Tools\Llvm\x64\bin\clang-format.exe")
-        }
+        $candidates.Add((Join-Path $llvmRoot 'bin/clang-format.exe'))
     }
 
     foreach ($candidate in $candidates)

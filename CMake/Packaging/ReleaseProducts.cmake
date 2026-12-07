@@ -1,11 +1,5 @@
 # BuildAndPackaging owns release composition. Target owners still own their files.
 set(_sparkle_release_profiles ShippingEditor ShippingGame)
-if(NOT CMAKE_CONFIGURATION_TYPES)
-    if(NOT CMAKE_BUILD_TYPE IN_LIST _sparkle_release_profiles)
-        return()
-    endif()
-    set(_sparkle_release_profiles "${CMAKE_BUILD_TYPE}")
-endif()
 foreach(_profile IN LISTS _sparkle_release_profiles)
     set(_sparkle_release_products_${_profile})
 endforeach()

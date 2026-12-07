@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Types/ImportedScene.h"
+#include "SourceSceneImporter.h"
 
-#include <filesystem>
-
-ImportedScene ImportGltfScene(const std::filesystem::path& filePath);
+ImportedScene ImportGltfScene(const std::filesystem::path& filePath, std::optional<RequiredSourceAnimation> requiredAnimation);

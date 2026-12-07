@@ -37,7 +37,7 @@ struct enkiTaskScheduler;
 class TextureCache;
 class ViewportCaptureService;
 class Window;
-struct RenderViewInput;
+struct RenderViewCameraData;
 struct UiRenderPacket;
 enum class RenderViewInvalidationReason : std::uint32_t;
 
@@ -95,15 +95,15 @@ private:
 	void ApplyPendingResize() noexcept;
 	void RefreshFrameResources() noexcept;
 	bool BeginBackendFrame() noexcept;
-	void PrepareFrame(const RenderViewInput& viewInput, std::chrono::duration<double> unscaledDelta);
+	void PrepareFrame(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta);
 	void UploadSceneAssets();
 	void PrepareRenderingState(RenderFrame& frame);
 	void ExecuteFrame();
 	void SubmitAndPresent(const UiRenderPacket& packet) noexcept;
 	void RecordFrameSubmission() noexcept;
-	RenderFrame& PrepareRenderFrame(const RenderViewInput& viewInput, std::chrono::duration<double> unscaledDelta);
+	RenderFrame& PrepareRenderFrame(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta);
 	RenderFrame& InitializeRenderFrame(std::chrono::duration<double> unscaledDelta);
-	void PrepareRenderView(RenderFrame& frame, const RenderViewInput& viewInput);
+	void PrepareRenderView(RenderFrame& frame, const RenderViewCameraData& camera);
 	void InvalidateViewHistory(RenderViewInvalidationReason reason) noexcept;
 
 	Window& m_window;

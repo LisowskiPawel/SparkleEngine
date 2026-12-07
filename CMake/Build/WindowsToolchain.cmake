@@ -1,0 +1,10 @@
+# The invoking toolchain initializes the x64 Windows SDK and VC library environment.
+if(NOT CMAKE_C_COMPILER AND NOT "$ENV{SPARKLE_CLANG_CL_EXE}" STREQUAL "")
+    set(CMAKE_C_COMPILER "$ENV{SPARKLE_CLANG_CL_EXE}" CACHE FILEPATH "Sparkle Windows C compiler")
+endif()
+find_program(CMAKE_C_COMPILER NAMES clang-cl REQUIRED)
+set(CMAKE_CXX_COMPILER "${CMAKE_C_COMPILER}" CACHE FILEPATH "Sparkle Windows C++ compiler")
+get_filename_component(_sparkle_llvm_bin "${CMAKE_C_COMPILER}" DIRECTORY)
+find_program(CMAKE_LINKER NAMES lld-link PATHS "${_sparkle_llvm_bin}" NO_DEFAULT_PATH REQUIRED)
+set(CMAKE_LINKER_TYPE LLD CACHE STRING "Sparkle Windows linker type")
+find_program(CMAKE_RC_COMPILER NAMES rc REQUIRED)

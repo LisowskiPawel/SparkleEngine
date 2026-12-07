@@ -1,6 +1,6 @@
 #include "Build/CMakeBuildTree.h"
 
-#include "Build/Toolchains/CMakeGeneratorModel.h"
+#include "Build/CMakeWorkflowProcessRequests.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "SparkleLauncher/BuildWorkspaceOperations.h"
 #include "SparkleLauncher/BuildProfileCatalog.h"
@@ -54,19 +54,30 @@ namespace SparkleLauncher
 		{
 			return "CMake cache belongs to another source directory.";
 		}
-		if (CacheValue(cache, "CMAKE_GENERATOR") != toolchain.Generator || CacheValue(cache, "CMAKE_GENERATOR_PLATFORM") != GetCMakeCachePlatformValue(toolchain)
-		    || CacheValue(cache, "CMAKE_GENERATOR_TOOLSET") != GetCMakeCacheToolsetValue(toolchain))
+		if (CacheValue(cache, "CMAKE_GENERATOR") != kWorkspaceCMakeGenerator)
 		{
-			return "CMake cache generator, platform or compiler toolset differs from the selected build.";
+			return "CMake cache uses a different generator. The workspace requires Ninja Multi-Config.";
 		}
-		const auto configs = CacheValue(cache, "CMAKE_CONFIGURATION_TYPES");
-		if (!configs.empty())
+		if (!CachePathMatches(cache, "CMAKE_MAKE_PROGRAM", toolchain.NinjaPath))
 		{
-			const auto configured = ";" + std::string(configs) + ";";
-			if (!std::ranges::all_of(GetBuildProfileCatalog(), [&configured](const auto& profile) { return configured.find(";" + profile.Name + ";") != std::string::npos; }))
-			{
-				return "CMake cache does not contain the supported build profiles.";
-			}
+			return "CMake cache uses a different Ninja executable.";
+		}
+		if (!CachePathMatches(cache, "CMAKE_C_COMPILER", toolchain.ClangClPath) || !CachePathMatches(cache, "CMAKE_CXX_COMPILER", toolchain.ClangClPath))
+		{
+			return "CMake cache uses a different clang-cl compiler.";
+		}
+		if (CacheValue(cache, "CMAKE_LINKER_TYPE") != "LLD" || !CachePathMatches(cache, "CMAKE_LINKER", toolchain.LldLinkPath))
+		{
+			return "CMake cache uses a different linker.";
+		}
+		if (!CachePathMatches(cache, "CMAKE_RC_COMPILER", toolchain.ResourceCompilerPath) || !CachePathMatches(cache, "CMAKE_ASM_MASM_COMPILER", toolchain.AssemblerPath))
+		{
+			return "CMake cache uses a different Windows SDK or VC toolset.";
+		}
+		const auto configured = ";" + std::string(CacheValue(cache, "CMAKE_CONFIGURATION_TYPES")) + ";";
+		if (!std::ranges::all_of(GetBuildProfileCatalog(), [&configured](const auto& profile) { return configured.find(";" + profile.Name + ";") != std::string::npos; }))
+		{
+			return "CMake cache does not contain the supported build profiles.";
 		}
 		const auto qtKit = CacheValue(cache, "Qt6_DIR");
 		if (!toolchain.QtRootPath.empty() && !qtKit.empty() && !qtKit.ends_with("-NOTFOUND") && !CachePathMatches(cache, "Qt6_DIR", toolchain.QtRootPath / "lib/cmake/Qt6"))
@@ -91,15 +102,15 @@ namespace SparkleLauncher
 		return {};
 	}
 
-	static bool HasGeneratedBuild(const std::filesystem::path& build, std::string_view generator)
+	static bool HasGeneratedBuild(const std::filesystem::path& build)
 	{
-		std::error_code error;
-		if (CMakeGeneratorProducesSolution(generator))
-		{
-			return std::filesystem::is_regular_file(build / "CMakeFiles/generate.stamp", error)
-			    && (std::filesystem::is_regular_file(build / "Sparkle.slnx", error) || std::filesystem::is_regular_file(build / "Sparkle.sln", error));
-		}
-		return std::filesystem::is_regular_file(build / "build.ninja", error);
+		return std::ranges::all_of(
+		    GetBuildProfileCatalog(),
+		    [&build](const auto& profile)
+		    {
+			    std::error_code error;
+			    return std::filesystem::is_regular_file(build / ("build-" + profile.Name + ".ninja"), error);
+		    });
 	}
 
 	CMakeBuildTree InspectCMakeBuildTree(const BuildWorkspaceOperationRequest& request, const BuildToolchainStatus& toolchain)
@@ -122,6 +133,6 @@ namespace SparkleLauncher
 		{
 			return {.Incompatibility = incompatibility};
 		}
-		return {.bGenerated = HasGeneratedBuild(outputs.BuildRoot, toolchain.Generator)};
+		return {.bGenerated = HasGeneratedBuild(outputs.BuildRoot)};
 	}
 }

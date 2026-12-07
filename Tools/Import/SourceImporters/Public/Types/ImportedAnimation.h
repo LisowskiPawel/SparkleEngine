@@ -7,13 +7,6 @@
 #include <string>
 #include <vector>
 
-enum class ImportedAnimationInterpolation : std::uint8_t
-{
-	Linear = 0,
-	Step = 1,
-	CubicSpline = 2,
-};
-
 enum class ImportedAnimationTargetPath : std::uint8_t
 {
 	Translation = 0,
@@ -26,13 +19,10 @@ struct ImportedAnimationKeyframe
 {
 	float timeSeconds = 0.0f;
 	DirectX::XMFLOAT4 value = {};
-	DirectX::XMFLOAT4 inTangent = {};
-	DirectX::XMFLOAT4 outTangent = {};
 };
 
 struct ImportedAnimationSampler
 {
-	ImportedAnimationInterpolation interpolation = ImportedAnimationInterpolation::Linear;
 	std::vector<ImportedAnimationKeyframe> keyframes;
 
 	bool IsValid() const noexcept;

@@ -1,0 +1,30 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 30
+  },
+  "configurePresets": [
+    {
+      "name": "rider",
+      "displayName": "Sparkle Windows x64 (Clang/Ninja)",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build",
+      "toolchainFile": "${sourceDir}/CMake/Build/WindowsToolchain.cmake"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "editor",
+      "configurePreset": "rider",
+      "configuration": "DevelopmentEditor",
+      "targets": ["ShowcaseEditor"]
+    },
+    {
+      "name": "game",
+      "configurePreset": "rider",
+      "configuration": "DevelopmentGame",
+      "targets": ["ShowcaseGame"]
+    }
+  ]
+}

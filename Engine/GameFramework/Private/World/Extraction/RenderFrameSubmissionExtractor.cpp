@@ -20,7 +20,7 @@ namespace ECS
 			m_resourcePublisher.Publish({}, {}, nullptr, submission.Scene.Structural);
 			return submission;
 		}
-		submission.View.Camera = BuildViewCamera(readView);
+		submission.Camera = BuildViewCamera(readView);
 
 		const auto meshes = state->GetExtractedMeshes();
 		m_objectExtractor.Extract(meshes, m_identities, submission.Scene.Structural);
@@ -41,7 +41,6 @@ namespace ECS
 		submission.Scene.Structural.SceneGeneration = sceneGeneration;
 		submission.Scene.Structural.SequenceNumber = ++m_sequence;
 		submission.Scene.Structural.bResetScene = m_sceneGeneration != sceneGeneration;
-		submission.View.bCameraCut = submission.Scene.Structural.bResetScene;
 		if (!submission.Scene.Structural.bResetScene)
 		{
 			return;

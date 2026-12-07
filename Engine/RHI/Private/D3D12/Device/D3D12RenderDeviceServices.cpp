@@ -130,6 +130,12 @@ void D3D12RenderDeviceServices::InitializeSamplers()
 
 D3D12RenderDeviceServices::~D3D12RenderDeviceServices() noexcept
 {
+	// Streamline shutdown requires the native swap chain and device to remain alive.
+	if (m_rhi)
+	{
+		m_rhi->ShutdownInterposer();
+	}
+
 	m_samplerLibrary.reset();
 	m_commandRecordingContext.reset();
 	m_renderHardwareInterface.reset();

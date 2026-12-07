@@ -9,30 +9,6 @@
 
 namespace AnimationPreviewBaker
 {
-	static DirectX::XMVECTOR EvaluateSegment(
-	    const ImportedAnimationSampler& sampler,
-	    ImportedAnimationTargetPath path,
-	    const ImportedAnimationKeyframe& left,
-	    const ImportedAnimationKeyframe& right,
-	    float ratio)
-	{
-		const auto a = DirectX::XMLoadFloat4(&left.value);
-		const auto b = DirectX::XMLoadFloat4(&right.value);
-		if (sampler.interpolation == ImportedAnimationInterpolation::Step)
-		{
-			return ratio < 1.0f ? a : b;
-		}
-		if (sampler.interpolation == ImportedAnimationInterpolation::Linear)
-		{
-			return path == ImportedAnimationTargetPath::Rotation ? DirectX::XMQuaternionSlerp(a, b, ratio) : DirectX::XMVectorLerp(a, b, ratio);
-		}
-
-		const float interval = right.timeSeconds - left.timeSeconds;
-		const auto outgoing = DirectX::XMVectorScale(DirectX::XMLoadFloat4(&left.outTangent), interval);
-		const auto incoming = DirectX::XMVectorScale(DirectX::XMLoadFloat4(&right.inTangent), interval);
-		return DirectX::XMVectorHermite(a, outgoing, b, incoming, ratio);
-	}
-
 	struct KeyWriter final
 	{
 		ozz::animation::offline::RawAnimation::JointTrack& track;
@@ -98,20 +74,20 @@ namespace AnimationPreviewBaker
 
 	std::size_t BakeTrack(const ImportedAnimationSampler& sampler, ImportedAnimationTargetPath path, float durationSeconds, ozz::animation::offline::RawAnimation::JointTrack& track)
 	{
+		constexpr std::size_t maxSamplesPerChannel = 1'000'000;
 		if (!sampler.IsValid())
 		{
 			throw Diagnostics::Error("Animation preview has no source samples.");
+		}
+		if (sampler.keyframes.size() > maxSamplesPerChannel)
+		{
+			throw Diagnostics::Error("Animation preview exceeds one million source samples per channel; shorten or bake the source clip.");
 		}
 		const float runtimeDuration = durationSeconds > 0.0f ? durationSeconds : 1.0f;
 		const float inverseDuration = 1.0f / runtimeDuration;
 		if (!std::isfinite(inverseDuration))
 		{
 			throw Diagnostics::Error("Animation preview duration is too small for normalized sampling; rebake the clip.");
-		}
-		const bool bLinearOrStep = sampler.interpolation == ImportedAnimationInterpolation::Linear || sampler.interpolation == ImportedAnimationInterpolation::Step;
-		if (!bLinearOrStep && sampler.interpolation != ImportedAnimationInterpolation::CubicSpline)
-		{
-			throw Diagnostics::Error("Animation preview source interpolation is unsupported.");
 		}
 		float previousTime = -1.0f;
 		for (const auto& key : sampler.keyframes)
@@ -131,17 +107,22 @@ namespace AnimationPreviewBaker
 		{
 			const auto& left = sampler.keyframes[index - 1];
 			const auto& right = sampler.keyframes[index];
-			const bool bBakeCurve = sampler.interpolation != ImportedAnimationInterpolation::Linear || path == ImportedAnimationTargetPath::Rotation;
-			double steps = bBakeCurve ? std::ceil(double(right.timeSeconds - left.timeSeconds) * 60.0) : 1.0;
-			if (path == ImportedAnimationTargetPath::Rotation && sampler.interpolation == ImportedAnimationInterpolation::Linear)
+			if (path != ImportedAnimationTargetPath::Rotation)
 			{
-				const auto a = DirectX::XMQuaternionNormalize(DirectX::XMLoadFloat4(&left.value));
-				const auto b = DirectX::XMQuaternionNormalize(DirectX::XMLoadFloat4(&right.value));
-				const float dot = std::clamp(std::abs(DirectX::XMVectorGetX(DirectX::XMVector4Dot(a, b))), 0.0f, 1.0f);
-				steps = (std::max) (steps, std::ceil(double(2.0f * std::acos(dot)) / (DirectX::XM_PI / 18.0)));
+				output.Append(right.timeSeconds, DirectX::XMLoadFloat4(&right.value));
+				continue;
 			}
-			steps = (std::max) (steps, 1.0);
-			if (steps > 1000000.0 - double(output.sampleCount))
+
+			const auto a = DirectX::XMLoadFloat4(&left.value);
+			const auto b = DirectX::XMLoadFloat4(&right.value);
+			const auto unitA = DirectX::XMQuaternionNormalize(a);
+			const auto unitB = DirectX::XMQuaternionNormalize(b);
+			const float dot = std::clamp(std::abs(DirectX::XMVectorGetX(DirectX::XMVector4Dot(unitA, unitB))), 0.0f, 1.0f);
+			const double timeSteps = std::ceil(double(right.timeSeconds - left.timeSeconds) * 60.0);
+			const double angularSteps = std::ceil(double(2.0f * std::acos(dot)) / (DirectX::XM_PI / 18.0));
+			// Ozz samples rotations with normalized lerp. Subdivide the authored spherical arc to bound that approximation.
+			const double steps = (std::max) ({timeSteps, angularSteps, 1.0});
+			if (steps > double(maxSamplesPerChannel - output.sampleCount))
 			{
 				throw Diagnostics::Error("Animation preview exceeds one million samples per channel; shorten or bake the source clip.");
 			}
@@ -150,7 +131,7 @@ namespace AnimationPreviewBaker
 			{
 				const float ratio = float(sample) / float(sampleCount);
 				const float time = sample == sampleCount ? right.timeSeconds : left.timeSeconds + ratio * (right.timeSeconds - left.timeSeconds);
-				const auto value = EvaluateSegment(sampler, path, left, right, ratio);
+				const auto value = DirectX::XMQuaternionSlerp(a, b, ratio);
 				output.Append(time, value);
 			}
 		}

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GameFramework/Public/Rendering/RenderViewInput.h"
+#include "GameFramework/Public/Scene/Camera/CameraDesc.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "Renderer/Public/Viewport/RenderViewMode.h"
 #include "ShaderData/ViewCameraUniformData.h"
@@ -15,8 +15,6 @@ enum class RenderViewInvalidationReason : std::uint32_t
 	None = 0u,
 	ViewIdentity = 1u << 0u,
 	SceneGeneration = 1u << 1u,
-	CameraCut = 1u << 2u,
-	CameraTeleport = 1u << 3u,
 	CameraDiscontinuity = 1u << 4u,
 	GraphTopology = 1u << 5u,
 	ShaderGeneration = 1u << 6u,
@@ -35,11 +33,15 @@ struct RenderViewStateIdentity final
 	bool operator==(const RenderViewStateIdentity&) const noexcept = default;
 };
 
+struct RenderView;
+struct RenderViewBuildRequest;
+struct RenderViewCameraData;
+
 struct RenderViewStateBuildInput final
 {
-	const RenderViewInput& ViewInput;
+	const RenderViewCameraData& Camera;
+	const ViewCameraUniformData& CameraUniform;
 	RenderViewStateIdentity Identity = {};
-	ViewCameraUniformData Camera = {};
 	RenderViewportExtent RenderExtent = {};
 	std::uint64_t FrameId = 0u;
 	std::uint64_t SceneGeneration = 0u;
@@ -47,9 +49,6 @@ struct RenderViewStateBuildInput final
 	std::uint64_t ImageProviderGeneration = 0u;
 	std::uint64_t GraphTopologyGeneration = 0u;
 };
-
-struct RenderView;
-struct RenderViewBuildRequest;
 
 class RenderViewState final
 {

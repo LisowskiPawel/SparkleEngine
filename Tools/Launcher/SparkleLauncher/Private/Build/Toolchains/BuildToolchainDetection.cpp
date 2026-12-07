@@ -1,44 +1,19 @@
 #include "SparkleLauncher/BuildWorkspaceOperations.h"
 
-#include "Build/Toolchains/CMakeGeneratorModel.h"
 #include "Build/Toolchains/QtToolchainDiscovery.h"
 #include "Build/Toolchains/ShaderCompilerSdkDiscovery.h"
-#include "Build/Toolchains/VisualStudioToolchainDiscovery.h"
+#include "Build/Toolchains/WindowsToolchainDiscovery.h"
 #include "Build/Toolchains/VulkanSdkDiscovery.h"
-#include "Core/Public/Environment/EnvironmentVariables.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "SparkleLauncher/ToolResolver.h"
 
 #include <algorithm>
-#include <optional>
 #include <utility>
 
 namespace SparkleLauncher
 {
-	static constexpr std::string_view kVisualStudioCppComponent = "Microsoft.VisualStudio.Component.VC.Tools.x86.x64";
 	static constexpr std::string_view kMinimumCMakeVersion = "3.30.0";
 	static constexpr std::string_view kMinimumGitVersion = "2.25.0";
-
-	static std::string ResolveGenerator()
-	{
-		std::string overrideGenerator;
-		if (Environment::TryGetVariable("SPARKLE_CMAKE_GENERATOR", overrideGenerator))
-		{
-			return overrideGenerator;
-		}
-		return ResolveVisualStudioGenerator();
-	}
-
-	static std::string ResolvePlatform()
-	{
-		std::string architecture;
-		return Environment::TryGetVariable("SPARKLE_CMAKE_ARCH", architecture) ? architecture : "x64";
-	}
-
-	static std::string ResolveToolset(WorkspaceCompiler compiler)
-	{
-		return compiler == WorkspaceCompiler::ClangCl ? "ClangCL" : std::string();
-	}
 
 	static ToolchainItemStatus MakeToolStatus(std::string id, std::string displayName, bool bRequired, bool bFound, std::filesystem::path path, std::string detail)
 	{
@@ -52,7 +27,7 @@ namespace SparkleLauncher
 		return status;
 	}
 
-	static void AppendKnownToolStatus(BuildToolchainStatus& status, KnownTool tool, bool bRequired, std::string detail)
+	static std::filesystem::path AppendKnownToolStatus(BuildToolchainStatus& status, KnownTool tool, bool bRequired, std::string detail)
 	{
 		const ToolResolveResult resolvedTool = ResolveKnownTool(tool);
 
@@ -63,29 +38,7 @@ namespace SparkleLauncher
 		    resolvedTool.bFound,
 		    resolvedTool.Path,
 		    resolvedTool.bFound ? std::move(detail) : resolvedTool.FailureReason));
-
-		switch (tool)
-		{
-			case KnownTool::CMake:
-				status.CMakePath = resolvedTool.Path;
-				break;
-
-			case KnownTool::MSBuild:
-				status.MSBuildPath = resolvedTool.Path;
-				break;
-
-			case KnownTool::Ninja:
-				status.NinjaPath = resolvedTool.Path;
-				break;
-
-			case KnownTool::Rider:
-				status.RiderPath = resolvedTool.Path;
-				break;
-
-			case KnownTool::Git:
-				status.GitPath = resolvedTool.Path;
-				break;
-		}
+		return resolvedTool.Path;
 	}
 
 	static bool AreRequiredToolsAvailable(const std::vector<ToolchainItemStatus>& items)
@@ -93,75 +46,44 @@ namespace SparkleLauncher
 		return std::none_of(items.begin(), items.end(), [](const ToolchainItemStatus& item) { return item.bRequired && item.State != ToolchainItemState::Found; });
 	}
 
-	BuildToolchainStatus DetectBuildToolchain(WorkspaceIde preferredIde, WorkspaceCompiler compiler)
+	BuildToolchainStatus DetectBuildToolchain()
 	{
 		BuildToolchainStatus status;
-		status.Generator = ResolveGenerator();
-		status.Platform = ResolvePlatform();
-		status.Compiler = compiler;
-		status.Toolset = ResolveToolset(compiler);
-		const bool bVisualStudioGenerator = GetCMakeGeneratorFamily(status.Generator) == CMakeGeneratorFamily::VisualStudio;
-		const bool bNinjaGenerator = CMakeGeneratorUsesNinjaMakeProgram(status.Generator);
+		status.CMakePath = AppendKnownToolStatus(status, KnownTool::CMake, true, "Minimum required version: " + std::string(kMinimumCMakeVersion));
+		status.NinjaPath = AppendKnownToolStatus(status, KnownTool::Ninja, true, "Builds the configured Ninja Multi-Config targets.");
+		status.GitPath = AppendKnownToolStatus(status, KnownTool::Git, true, "Minimum required version: " + std::string(kMinimumGitVersion));
+		AppendKnownToolStatus(status, KnownTool::Rider, false, "Optional direct CMake IDE.");
 
-		AppendKnownToolStatus(status, KnownTool::CMake, true, "Minimum required version: " + std::string(kMinimumCMakeVersion));
-		AppendKnownToolStatus(status, KnownTool::MSBuild, bVisualStudioGenerator, bVisualStudioGenerator ? "Required by the selected CMake generator." : "Optional for non-Visual Studio generators.");
-		AppendKnownToolStatus(status, KnownTool::Ninja, bNinjaGenerator, bNinjaGenerator ? "Required by the selected CMake generator." : "Optional for Ninja generators.");
-		AppendKnownToolStatus(status, KnownTool::Rider, false, preferredIde == WorkspaceIde::Rider ? "Selected IDE integration. Required only when opening the IDE." : "Optional IDE integration.");
-		AppendKnownToolStatus(status, KnownTool::Git, true, "Minimum required version: " + std::string(kMinimumGitVersion));
-
-		const VisualStudioToolchainDiscovery visualStudio = DiscoverVisualStudioToolchain();
-		status.VswherePath = visualStudio.DiscoveryPath;
-		status.VisualStudioPath = visualStudio.InstallationPath;
-		status.VisualStudioIdePath = visualStudio.IdePath;
-		status.ClangClPath = visualStudio.ClangClPath;
-		status.WindowsSdkVersion = visualStudio.WindowsSdkVersion;
-
-		status.Items.push_back(MakeToolStatus(
-		    "visualstudio",
-		    "Visual Studio C++ tools",
-		    bVisualStudioGenerator,
-		    !status.VisualStudioPath.empty(),
-		    status.VisualStudioPath,
-		    !status.VisualStudioPath.empty() ? "Visual Studio C++ tools are available for generator/workload discovery: " + std::string(kVisualStudioCppComponent)
-		                                     : "Visual Studio C++ tools were not found."));
-
-		status.Items.push_back(MakeToolStatus(
-		    "visualstudio-ide",
-		    "Visual Studio IDE",
-		    false,
-		    !status.VisualStudioIdePath.empty(),
-		    status.VisualStudioIdePath,
-		    !status.VisualStudioIdePath.empty() ? "Visual Studio IDE is available." : "Visual Studio C++ build tools are installed without the Visual Studio IDE."));
-
+		auto windows = DiscoverWindowsToolchain();
+		status.ClangClPath = std::move(windows.ClangCl);
+		status.LldLinkPath = std::move(windows.LldLink);
+		status.ResourceCompilerPath = std::move(windows.ResourceCompiler);
+		status.AssemblerPath = std::move(windows.Assembler);
+		const bool bNativeEnvironmentReady = windows.EnvironmentProblem.empty();
 		status.Items.push_back(MakeToolStatus(
 		    "windowssdk",
-		    "Windows SDK",
-		    bVisualStudioGenerator,
-		    !status.WindowsSdkVersion.empty(),
-		    {},
-		    !status.WindowsSdkVersion.empty() ? "Latest SDK: " + status.WindowsSdkVersion : "Windows Kits 10 Include directory was not found."));
-
-		const bool bClangClRequired = compiler == WorkspaceCompiler::ClangCl;
-		if (status.ClangClPath.empty())
-		{
-			status.ClangClPath = FindExecutableOnPath("clang-cl.exe").value_or(std::filesystem::path());
-		}
-
-		ToolchainItemStatus clangCl = MakeToolStatus(
+		    "Windows x64 SDK and VC libraries",
+		    true,
+		    bNativeEnvironmentReady,
+		    status.ResourceCompilerPath,
+		    bNativeEnvironmentReady ? "x64 headers, libraries, resource compiler and assembler are available." : std::move(windows.EnvironmentProblem)));
+		const bool bHaveClang = !status.ClangClPath.empty();
+		status.Items.push_back(MakeToolStatus(
 		    "clangcl",
 		    "clang-cl",
-		    bClangClRequired,
-		    !status.ClangClPath.empty(),
+		    true,
+		    bHaveClang,
 		    status.ClangClPath,
-		    bClangClRequired ? "Selected compiler. The launcher configures CMake with the Visual Studio ClangCL toolset."
-		                     : (!status.ClangClPath.empty() ? "Available as a launcher compiler choice." : "Not installed."));
-
-		clangCl.Compiler = WorkspaceCompiler::ClangCl;
-		status.Items.push_back(std::move(clangCl));
+		    bHaveClang ? "Windows x64 C and C++ frontend." : "Install clang-cl or set SPARKLE_CLANG_CL_EXE to its executable."));
+		if (bHaveClang)
+		{
+			const bool bHaveLld = !status.LldLinkPath.empty();
+			status.Items.push_back(
+			    MakeToolStatus("lldlink", "lld-link", true, bHaveLld, status.LldLinkPath, bHaveLld ? "Windows x64 linker." : "Install lld-link beside the selected clang-cl executable."));
+		}
 
 		const QtToolchainDiscovery qt = DiscoverQtToolchain();
 		status.QtRootPath = qt.QtRootPath;
-		status.QtQmakePath = qt.QtQmakePath;
 
 		status.Items.push_back(MakeToolStatus(
 		    "qt-msvc",

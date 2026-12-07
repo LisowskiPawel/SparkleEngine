@@ -7,7 +7,6 @@
 
 namespace SparkleLauncher
 {
-	struct BuildToolchainStatus;
 
 	struct LauncherSelectionOption final
 	{
@@ -24,9 +23,7 @@ namespace SparkleLauncher
 		QVector<LauncherSelectionOption> GraphicsApis;
 		QVector<LauncherSelectionOption> ShaderBackends;
 		QVector<LauncherSelectionOption> BuildConfigurations;
-		QVector<LauncherSelectionOption> Compilers;
-		QVector<LauncherSelectionOption> Ides;
 
-		static LauncherContextUiModel Build(const BuildToolchainStatus& toolchain, const std::filesystem::path& root);
+		static LauncherContextUiModel Build(const std::filesystem::path& root);
 	};
 }

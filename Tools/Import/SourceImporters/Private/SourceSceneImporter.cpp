@@ -8,48 +8,27 @@
 #include "Fbx/FbxImporter.h"
 #include "Gltf/GltfImporter.h"
 
-#include <algorithm>
-#include <array>
 #include <format>
-#include <string_view>
-
-struct SourceSceneFormat final
-{
-	std::wstring_view Extension;
-	std::string_view ImporterId;
-	ImportedScene (*Import)(const std::filesystem::path&);
-};
-
-static constexpr std::array SourceSceneFormats = {
-    SourceSceneFormat{L".gltf", "GltfImporter", ImportGltfScene},
-    SourceSceneFormat{L".glb", "GltfImporter", ImportGltfScene},
-    SourceSceneFormat{L".fbx", "FbxImporter", ImportFbxScene}};
 
 ImportedScene ImportSourceScene(const std::filesystem::path& filePath, std::optional<RequiredSourceAnimation> requiredAnimation)
 {
 	const std::wstring extension = Paths::GetLowercaseExtension(filePath);
-	for (const SourceSceneFormat& format : SourceSceneFormats)
+	const bool bGltf = extension == L".gltf" || extension == L".glb";
+	const bool bFbx = extension == L".fbx";
+	if (!bGltf && !bFbx)
 	{
-		if (format.Extension == extension)
-		{
-			ImportedScene importedScene = format.Import(filePath);
-			if (!importedScene.HasSupportedContent())
-			{
-				throw Diagnostics::Error(std::format("{} produced incomplete mesh content or no supported scene content.", format.ImporterId));
-			}
-
-			if (requiredAnimation)
-			{
-				const auto clip = std::ranges::find(importedScene.animations, requiredAnimation->sourceIndex, &ImportedAnimationClip::sourceAnimationIndex);
-				if (clip == importedScene.animations.end() || clip->name != requiredAnimation->name)
-				{
-					const auto name = requiredAnimation->name.empty() ? std::string_view("<unnamed>") : requiredAnimation->name;
-					throw Diagnostics::Error(std::format("Scene source '{}' did not import required animation '{}' at source index {}.", filePath.string(), name, requiredAnimation->sourceIndex));
-				}
-			}
-
-			return importedScene;
-		}
+		throw Diagnostics::Error(
+		    std::format("No source scene importer supports extension '{}' for '{}'.", extension.empty() ? std::string("<none>") : Strings::ToNarrow(extension), filePath.string()));
 	}
-	throw Diagnostics::Error(std::format("No source scene importer supports extension '{}' for '{}'.", extension.empty() ? std::string("<none>") : Strings::ToNarrow(extension), filePath.string()));
+	if (bFbx && requiredAnimation)
+	{
+		throw Diagnostics::Error(std::format("FBX source '{}' cannot provide a required skeletal animation.", filePath.string()));
+	}
+
+	auto scene = bGltf ? ImportGltfScene(filePath, requiredAnimation) : ImportFbxScene(filePath);
+	if (!scene.HasSupportedContent())
+	{
+		throw Diagnostics::Error(std::format("Source '{}' produced incomplete mesh content or no supported scene content.", filePath.string()));
+	}
+	return scene;
 }

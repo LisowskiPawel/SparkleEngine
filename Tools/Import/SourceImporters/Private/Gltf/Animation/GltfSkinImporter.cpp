@@ -158,7 +158,7 @@ namespace GltfSkinImporter
 		}
 		const bool bNoInverseBind = skin->inverse_bind_matrices == nullptr;
 		const bool bBindCountValid = bNoInverseBind || skin->inverse_bind_matrices->count == skin->joints_count;
-		const bool bBindShapeValid = bNoInverseBind || skin->inverse_bind_matrices->type == cgltf_type_mat4;
+		const bool bBindShapeValid = bNoInverseBind || (skin->inverse_bind_matrices->type == cgltf_type_mat4 && skin->inverse_bind_matrices->component_type == cgltf_component_type_r_32f);
 		const bool bInverseBindValid = bBindCountValid && bBindShapeValid;
 		if (!bInverseBindValid)
 		{
@@ -207,6 +207,12 @@ namespace GltfSkinImporter
 			}
 			inverseBindMatrix = GltfCoordinateConverter::ConvertMatrix(inverseBindMatrix);
 			DirectX::XMStoreFloat4x4(&joint.inverseBindMatrix, inverseBindMatrix);
+			const auto& bind = joint.inverseBindMatrix;
+			if (bind._14 != 0.0f || bind._24 != 0.0f || bind._34 != 0.0f || bind._44 != 1.0f)
+			{
+				throw Diagnostics::Error(std::format("glTF skin {} joint {} has a non-affine inverse-bind matrix.", sourceSkinIndex, jointIndex));
+			}
+			(void) InvertSkinTransform(inverseBindMatrix, "joint inverse-bind");
 
 			const DirectX::XMMATRIX bindLocalTransform = GltfCoordinateConverter::ComputeNodeLocalTransform(jointNode);
 			const DirectX::XMMATRIX bindModelTransform = GltfCoordinateConverter::ComputeNodeWorldTransform(jointNode) * worldToSkinReference;
@@ -218,6 +224,8 @@ namespace GltfSkinImporter
 			}
 
 			const DirectX::XMMATRIX parentSpaceTransform = InvertSkinTransform(bindLocalTransform, "joint-local bind") * collapsedBindLocal;
+			(void) DecomposeImportedBindTransform(bindLocalTransform);
+			(void) DecomposeImportedBindTransform(parentSpaceTransform);
 			DirectX::XMStoreFloat4x4(&joint.bindLocalTransform, bindLocalTransform);
 			DirectX::XMStoreFloat4x4(&joint.parentSpaceTransform, parentSpaceTransform);
 			DirectX::XMStoreFloat4x4(&joint.bindModelTransform, bindModelTransform);

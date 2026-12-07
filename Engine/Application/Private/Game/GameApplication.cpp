@@ -216,7 +216,7 @@ void GameApplication::SubmitRenderFrame(std::uint64_t frameId, const RenderViewC
 	RenderFrameSubmission submission = m_gameWorld->ExtractRenderFrameSubmission(frameId);
 	if (renderCameraOverride != nullptr)
 	{
-		submission.View.Camera = *renderCameraOverride;
+		submission.Camera = *renderCameraOverride;
 	}
 
 	m_renderer->SubmitRenderFrame(std::move(submission));

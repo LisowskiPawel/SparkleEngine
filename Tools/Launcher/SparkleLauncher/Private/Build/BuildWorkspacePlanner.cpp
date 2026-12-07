@@ -48,16 +48,22 @@ namespace SparkleLauncher
 
 	static bool AdmitWorkspaceBuild(BuildWorkspaceOperationPlan& plan)
 	{
+		if (!plan.Toolchain.bRequiredToolsAvailable)
+		{
+			for (const auto& item : plan.Toolchain.Items)
+			{
+				if (item.bRequired && item.State != ToolchainItemState::Found)
+				{
+					plan.ReadinessMessages.push_back(item.Detail);
+				}
+			}
+			return false;
+		}
+
 		const auto tree = InspectCMakeBuildTree(plan.Request, plan.Toolchain);
 		if (!tree.Incompatibility.empty())
 		{
 			SetOperationFailure(plan.Operation, OperationProblemKind::Prerequisite, tree.Incompatibility, "Run Clean with Native compilation artifacts, then generate build files.");
-			return false;
-		}
-
-		if (!plan.Toolchain.bRequiredToolsAvailable)
-		{
-			plan.ReadinessMessages.push_back("Required host prerequisites are missing or unsupported.");
 			return false;
 		}
 
@@ -76,10 +82,7 @@ namespace SparkleLauncher
 	{
 		static const std::vector<BuildWorkspaceOperationDefinition> definitions = {
 		    {BuildWorkspaceOperationKind::SyncCode, "workspace.sync-code", "Sync Code", "Sync the enabled pinned source dependencies."},
-		    {BuildWorkspaceOperationKind::GenerateBuildFiles,
-		        "workspace.generate-build-files",
-		        "Generate Build Files",
-		        "Refresh generated CMake and IDE build files for the selected generator, platform, toolset, and Qt kit."},
+		    {BuildWorkspaceOperationKind::GenerateBuildFiles, "workspace.generate-build-files", "Generate Build Files", "Generate the workspace CMake and Ninja build files."},
 		    {BuildWorkspaceOperationKind::BuildWorkspace,
 		        "workspace.build",
 		        "Build Workspace",
@@ -141,7 +144,7 @@ namespace SparkleLauncher
 			return plan;
 		}
 
-		plan.Toolchain = DetectBuildToolchain(request.PreferredIde, request.Compiler);
+		plan.Toolchain = DetectBuildToolchain();
 		plan.bCanRun = AdmitWorkspaceBuild(plan);
 		if (plan.bCanRun)
 		{

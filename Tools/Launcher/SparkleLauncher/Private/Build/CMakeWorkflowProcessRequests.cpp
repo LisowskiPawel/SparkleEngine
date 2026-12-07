@@ -1,43 +1,32 @@
 #include "Build/CMakeWorkflowProcessRequests.h"
 
-#include "Build/Toolchains/CMakeGeneratorModel.h"
 #include "Workspace/LauncherStatePaths.h"
 #include "ToolOutputPaths.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 namespace SparkleLauncher
 {
-	static std::vector<std::string> GetDefaultBuildToolArguments()
-	{
-		return {"/nologo", "/v:minimal", "/p:UseMultiToolTask=false", "/nodeReuse:false"};
-	}
-
 	Process::ChildProcessRequest MakeCMakeConfigureRequest(const std::filesystem::path& workspaceRoot, const BuildToolchainStatus& toolchain, std::string_view operationId)
 	{
-		const auto outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
 		Process::ChildProcessRequest process;
 		process.ExecutablePath = toolchain.CMakePath;
 		process.WorkingDirectory = workspaceRoot;
 		process.LogPath = ResolveLauncherOperationLogPath(workspaceRoot, operationId, "Configure.txt");
-		process.Arguments = {"-G", toolchain.Generator};
-		if (CMakeGeneratorUsesPlatformArgument(toolchain.Generator))
+		const auto configurePath = [](std::string_view key, const std::filesystem::path& path)
 		{
-			process.Arguments.push_back("-A");
-			process.Arguments.push_back(toolchain.Platform);
-		}
-		if (!toolchain.Toolset.empty() && CMakeGeneratorUsesToolsetArgument(toolchain.Generator))
-		{
-			process.Arguments.push_back("-T");
-			process.Arguments.push_back(toolchain.Toolset);
-		}
-		if (!toolchain.NinjaPath.empty() && CMakeGeneratorUsesNinjaMakeProgram(toolchain.Generator))
-		{
-			process.Arguments.push_back("-DCMAKE_MAKE_PROGRAM=" + Strings::ToNarrow(toolchain.NinjaPath.generic_wstring()));
-		}
-		if (!toolchain.QtRootPath.empty())
-		{
-			process.Arguments.push_back("-DCMAKE_PREFIX_PATH=" + Strings::ToNarrow(toolchain.QtRootPath.generic_wstring()));
-		}
+			return "-D" + std::string(key) + "=" + Strings::ToNarrow(path.generic_wstring());
+		};
+		process.Arguments = {
+		    "--preset",
+		    "rider",
+		    configurePath("CMAKE_MAKE_PROGRAM", toolchain.NinjaPath),
+		    configurePath("CMAKE_C_COMPILER", toolchain.ClangClPath),
+		    configurePath("CMAKE_CXX_COMPILER", toolchain.ClangClPath),
+		    configurePath("CMAKE_LINKER", toolchain.LldLinkPath),
+		    configurePath("CMAKE_RC_COMPILER", toolchain.ResourceCompilerPath),
+		    configurePath("CMAKE_ASM_MASM_COMPILER", toolchain.AssemblerPath),
+		    configurePath("CMAKE_PREFIX_PATH", toolchain.QtRootPath),
+		};
 		if (!toolchain.GitPath.empty())
 		{
 			process.Arguments.push_back("-DGIT_EXECUTABLE=" + Strings::ToNarrow(toolchain.GitPath.generic_wstring()));
@@ -58,7 +47,6 @@ namespace SparkleLauncher
 			}
 		}
 		process.Arguments.push_back("-Wno-dev");
-		process.Arguments.insert(process.Arguments.end(), {"-S", Strings::ToNarrow(workspaceRoot.wstring()), "-B", Strings::ToNarrow(outputs.BuildRoot.wstring())});
 		return process;
 	}
 
@@ -77,13 +65,7 @@ namespace SparkleLauncher
 		process.LogPath = ResolveLauncherOperationLogPath(workspaceRoot, operationId, logFileName);
 		process.Arguments = {"--build", Strings::ToNarrow(outputs.BuildRoot.wstring()), "--config", std::string(profileName), "--target"};
 		process.Arguments.insert(process.Arguments.end(), targets.begin(), targets.end());
-		process.Arguments.insert(process.Arguments.end(), {"--parallel", "4"});
-		if (CMakeGeneratorUsesMsBuildArguments(toolchain.Generator))
-		{
-			process.Arguments.push_back("--");
-			const std::vector<std::string> buildToolArguments = GetDefaultBuildToolArguments();
-			process.Arguments.insert(process.Arguments.end(), buildToolArguments.begin(), buildToolArguments.end());
-		}
+		process.Arguments.insert(process.Arguments.end(), {"--parallel", "16"});
 		return process;
 	}
 

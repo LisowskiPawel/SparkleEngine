@@ -16,11 +16,6 @@ if(WIN32)
     unset(SPARKLE_WINDEPLOYQT_EXECUTABLE CACHE)
     find_program(SPARKLE_WINDEPLOYQT_EXECUTABLE NAMES windeployqt windeployqt6
         HINTS "${_qt_bin}" REQUIRED NO_DEFAULT_PATH)
-    set(_deploy_command "${SPARKLE_WINDEPLOYQT_EXECUTABLE}")
-    if(CMAKE_GENERATOR MATCHES "^Visual Studio" AND CMAKE_GENERATOR_INSTANCE)
-        string(REGEX REPLACE ",.*$" "" _vs_root "${CMAKE_GENERATOR_INSTANCE}")
-        set(_deploy_command "${CMAKE_COMMAND}" -E env "VCINSTALLDIR=${_vs_root}/VC/" "${SPARKLE_WINDEPLOYQT_EXECUTABLE}")
-    endif()
     set(_qt_inputs)
     set(_qt_support)
     set(_qt_roots)
@@ -58,7 +53,7 @@ if(WIN32)
         list(JOIN _qt_profiles_${index} "," configurations)
         # Widgets is Launcher's sole direct Qt module. Its SDK binary is available
         # before a cold native link, and windeployqt owns the plugin/module closure.
-        execute_process(COMMAND ${_deploy_command} --verbose 0 --dry-run --json --no-patchqt --no-compiler-runtime
+        execute_process(COMMAND "${SPARKLE_WINDEPLOYQT_EXECUTABLE}" --verbose 0 --dry-run --json --no-patchqt --no-compiler-runtime
                 --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw
                 --dir "${CMAKE_CURRENT_BINARY_DIR}/qt-discovery" "${_widgets}"
             RESULT_VARIABLE result OUTPUT_VARIABLE deployment ERROR_VARIABLE diagnostic)

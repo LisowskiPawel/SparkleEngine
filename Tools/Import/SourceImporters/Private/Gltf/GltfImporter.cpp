@@ -10,9 +10,11 @@
 #include "Gltf/Materials/GltfMaterialImporter.h"
 #include "Gltf/Materials/GltfMaterialVariantImporter.h"
 
+#include "Core/Public/Diagnostics/Error.h"
+
 #include <cgltf.h>
 
-ImportedScene ImportGltfScene(const std::filesystem::path& filePath)
+ImportedScene ImportGltfScene(const std::filesystem::path& filePath, std::optional<RequiredSourceAnimation> requiredAnimation)
 {
 	ImportedScene importedScene;
 	const GltfScene scene(filePath, importedScene.sourceFiles);
@@ -31,7 +33,14 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath)
 	importedScene.meshInstances.reserve(importedMeshInstanceCount);
 	importedScene.meshInstanceGroups.reserve(data.nodes_count);
 	GltfGeometryImporter::ImportGeometry(data, importedScene);
-	GltfAnimationImporter::ImportAnimations(data, importedScene);
+	if (requiredAnimation)
+	{
+		importedScene.animation = GltfAnimationImporter::ImportRequiredAnimation(data, *requiredAnimation, importedScene);
+	}
+	else if (data.animations_count != 0 && !importedScene.skeletons.empty())
+	{
+		throw Diagnostics::Error("glTF skeletal animation requires an explicit source clip selection.");
+	}
 
 	return importedScene;
 }

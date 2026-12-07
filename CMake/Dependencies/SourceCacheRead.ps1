@@ -20,9 +20,14 @@ try
     }
     $executable = $invocation[$fileOption + 3]
     $arguments = @($invocation | Select-Object -Skip ($fileOption + 4))
-    # Preserve literal quotes in compiler definitions on Windows PowerShell 5.1.
+    # cmcldeps expects bare resource switches. Preserve literal quotes and spaces in values.
     $quotedArguments = foreach ($argument in $arguments)
     {
+        if ($argument.Length -gt 0 -and $argument -notmatch '[\s"]')
+        {
+            $argument
+            continue
+        }
         $escaped = [regex]::Replace($argument, '(\\*)"', '$1$1\"')
         $escaped = [regex]::Replace($escaped, '(\\+)$', '$1$1')
         '"' + $escaped + '"'

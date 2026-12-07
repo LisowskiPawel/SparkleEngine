@@ -10,6 +10,8 @@
 
 namespace SparkleLauncher
 {
+	inline constexpr std::string_view kWorkspaceCMakeGenerator = "Ninja Multi-Config";
+
 	Process::ChildProcessRequest MakeCMakeConfigureRequest(const std::filesystem::path& workspaceRoot, const BuildToolchainStatus& toolchain, std::string_view operationId);
 
 	Process::ChildProcessRequest MakeCMakeBuildRequest(

@@ -70,12 +70,8 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/ShaderCompilerRuntime.cmake")
 
 sparkle_configure_development_tool_artifacts(ShaderCompiler)
 sparkle_stage_msvc_runtime(ShaderCompiler)
-if(SPARKLE_BUILD_SHARED)
-    sparkle_stage_linked_runtime(ShaderCompiler EXCLUDE_REGEX "WinPixEventRuntime[.]dll$")
-    sparkle_stage_d3d12_pix_event_runtime(ShaderCompiler)
-else()
-    sparkle_stage_linked_runtime(ShaderCompiler)
-endif()
+sparkle_stage_linked_runtime(ShaderCompiler EXCLUDE_REGEX "WinPixEventRuntime[.]dll$")
+sparkle_stage_d3d12_pix_event_runtime(ShaderCompiler)
 sparkle_configure_gpu_crash_artifacts(ShaderCompiler)
 
 add_custom_target(ShaderCompilerCliValidation

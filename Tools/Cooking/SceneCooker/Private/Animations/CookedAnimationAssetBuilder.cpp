@@ -12,7 +12,6 @@
 #include <cmath>
 #include <format>
 #include <string>
-#include <unordered_set>
 #include <utility>
 
 namespace CookedAnimationAssetBuilder
@@ -83,20 +82,20 @@ namespace CookedAnimationAssetBuilder
 		return std::move(*animation);
 	}
 
-	static CookedAnimationAssetBuild BuildAsset(std::string_view sceneAssetId, const ImportedAnimationClip& importedClip, std::size_t clipIndex, const CookedSceneBuild& build)
+	static CookedAnimationAssetBuild BuildAsset(std::string_view sceneAssetId, const ImportedAnimationClip& importedClip, const CookedSceneBuild& build)
 	{
 		const bool bValidName = importedClip.name.size() < 64 && importedClip.name.find('\0') == std::string::npos;
 		const bool bValidClip = importedClip.IsValid() && std::isfinite(importedClip.durationSeconds);
 		const bool bTargetSkeletonPresent = importedClip.targetSkeletonIndex < build.outputs.skeletonAssets.size();
 		if (!bValidClip || !bValidName || !bTargetSkeletonPresent)
 		{
-			throw Diagnostics::Error(std::format("Imported animation clip {} is invalid.", clipIndex));
+			throw Diagnostics::Error(std::format("Imported animation clip {} is invalid.", importedClip.sourceAnimationIndex));
 		}
 
 		const auto& skeleton = build.outputs.skeletonAssets[importedClip.targetSkeletonIndex];
 		if (skeleton.assetId == Assets::InvalidCookedAssetId)
 		{
-			throw Diagnostics::Error(std::format("Imported animation clip {} has no target skeleton.", clipIndex));
+			throw Diagnostics::Error(std::format("Imported animation clip {} has no target skeleton.", importedClip.sourceAnimationIndex));
 		}
 		return {
 		    .assetId = BuildAnimationAssetId(sceneAssetId, importedClip.sourceAnimationIndex),
@@ -107,22 +106,11 @@ namespace CookedAnimationAssetBuilder
 
 	void Build(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild)
 	{
-		outBuild.outputs.animationAssets.reserve(importedScene.animations.size());
-		outBuild.manifest.animationReferences.reserve(importedScene.animations.size());
-
-		std::unordered_set<std::uint32_t> sourceAnimationIndices;
-		for (std::size_t clipIndex = 0; clipIndex < importedScene.animations.size(); ++clipIndex)
+		if (importedScene.animation)
 		{
-			const ImportedAnimationClip& importedClip = importedScene.animations[clipIndex];
-			if (!sourceAnimationIndices.insert(importedClip.sourceAnimationIndex).second)
-			{
-				throw Diagnostics::Error(std::format("Imported animation clip {} duplicates a source animation index.", clipIndex));
-			}
-
-			CookedAnimationAssetBuild animationAsset = BuildAsset(sceneAssetId, importedClip, clipIndex, outBuild);
-
-			outBuild.manifest.animationReferences.push_back({.animationAssetId = animationAsset.assetId, .sourceInstanceId = outBuild.sourceInstanceId});
-			outBuild.outputs.animationAssets.push_back(std::move(animationAsset));
+			auto asset = BuildAsset(sceneAssetId, *importedScene.animation, outBuild);
+			outBuild.manifest.animationReferences.push_back({.animationAssetId = asset.assetId, .sourceInstanceId = outBuild.sourceInstanceId});
+			outBuild.outputs.animationAssets.push_back(std::move(asset));
 		}
 	}
 }

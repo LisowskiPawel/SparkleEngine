@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Types/ImportedScene.h"
+#include "SourceSceneImporter.h"
 
 struct cgltf_data;
 
 namespace GltfAnimationImporter
 {
-	void ImportAnimations(const cgltf_data& data, ImportedScene& importedScene);
+	ImportedAnimationClip ImportRequiredAnimation(const cgltf_data& data, RequiredSourceAnimation required, const ImportedScene& importedScene);
 }

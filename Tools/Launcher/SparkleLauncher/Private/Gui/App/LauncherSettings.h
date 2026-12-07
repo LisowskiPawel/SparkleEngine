@@ -22,10 +22,6 @@ namespace SparkleLauncher
 		const QString& EditorProfile() const;
 		const QString& GameProfile() const;
 
-		const QString& WorkspaceIde() const { return m_workspaceIde; }
-
-		const QString& WorkspaceCompiler() const { return m_workspaceCompiler; }
-
 		const QString& BuildScopes() const { return m_buildScopes; }
 
 		const QString& CookScopes() const { return m_cookScopes; }
@@ -49,8 +45,6 @@ namespace SparkleLauncher
 	public slots:
 		void SetRunMode(const QString& runMode);
 		void SetBuildConfiguration(const QString& configuration);
-		void SetWorkspaceIde(const QString& ide);
-		void SetWorkspaceCompiler(const QString& compiler);
 		void SetBuildScopes(const QString& scopes);
 		void SetCookScopes(const QString& scopes);
 		void SetShaderBackend(const QString& backend);
@@ -78,8 +72,6 @@ namespace SparkleLauncher
 		QString m_runMode = "editor";
 
 		QString m_buildConfiguration = "development";
-		QString m_workspaceIde = "rider";
-		QString m_workspaceCompiler = "msvc";
 		QString m_buildScopes;
 		QString m_cookScopes;
 		QString m_shaderBackend = "dxc";

@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <cmath>
 #include <cstdint>
 #include <format>
 #include <limits>
@@ -28,50 +27,6 @@ namespace CookedSceneSkeletonBuilder
 		return Hash::Fnv1a64(std::string(sceneAssetId) + "#skeleton#" + std::to_string(sourceSkinIndex));
 	}
 
-	static ozz::math::Transform BuildLocalTransform(const DirectX::XMFLOAT4X4& matrix)
-	{
-		DirectX::XMVECTOR scale;
-		DirectX::XMVECTOR rotation;
-		DirectX::XMVECTOR translation;
-		const auto transform = DirectX::XMLoadFloat4x4(&matrix);
-		const bool bDecomposed = DirectX::XMMatrixDecompose(&scale, &rotation, &translation, transform);
-		const bool bValidRotation = bDecomposed && DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation)) > 1.0e-8f;
-		if (!bValidRotation)
-		{
-			throw Diagnostics::Error("Animation preview cannot decompose a bind transform; bake the source rig.");
-		}
-		DirectX::XMFLOAT3 localTranslation, localScale;
-		DirectX::XMFLOAT4 localRotation;
-		const auto normalizedRotation = DirectX::XMQuaternionNormalize(rotation);
-		DirectX::XMStoreFloat3(&localTranslation, translation);
-		DirectX::XMStoreFloat4(&localRotation, normalizedRotation);
-		DirectX::XMStoreFloat3(&localScale, scale);
-		const auto reconstructed = DirectX::XMMatrixAffineTransformation(scale, DirectX::XMVectorZero(), normalizedRotation, translation);
-		DirectX::XMFLOAT4X4 reconstructedValues;
-		DirectX::XMStoreFloat4x4(&reconstructedValues, reconstructed);
-		for (std::uint32_t row = 0; row < 4; ++row)
-		{
-			for (std::uint32_t column = 0; column < 4; ++column)
-			{
-				const float expected = matrix.m[row][column];
-				const float error = std::abs(reconstructedValues.m[row][column] - expected);
-				if (error > 1.0e-5f + 1.0e-5f * std::abs(expected))
-				{
-					throw Diagnostics::Error("Animation preview would lose shear or non-TRS bind data; bake the source transforms before export.");
-				}
-			}
-		}
-		const float components[] = {localTranslation.x, localTranslation.y, localTranslation.z, localScale.x, localScale.y, localScale.z};
-		for (float component : components)
-		{
-			if (!std::isfinite(component) || std::abs(component) > 65504.0f)
-			{
-				throw Diagnostics::Error("Animation preview bind transform exceeds the skeletal numeric range; rescale the source rig.");
-			}
-		}
-		return {{localTranslation.x, localTranslation.y, localTranslation.z}, {localRotation.x, localRotation.y, localRotation.z, localRotation.w}, {localScale.x, localScale.y, localScale.z}};
-	}
-
 	static ozz::animation::offline::RawSkeleton::Joint& AppendEvaluationJoint(
 	    ozz::animation::offline::RawSkeleton::Joint::Children& siblings,
 	    const DirectX::XMFLOAT4X4& transform,
@@ -83,7 +38,11 @@ namespace CookedSceneSkeletonBuilder
 		}
 		++jointCount;
 		auto& joint = siblings.emplace_back();
-		joint.transform = BuildLocalTransform(transform);
+		const auto local = DecomposeImportedBindTransform(DirectX::XMLoadFloat4x4(&transform));
+		joint.transform = {
+		    {local.translation.x, local.translation.y, local.translation.z},
+		    {local.rotation.x, local.rotation.y, local.rotation.z, local.rotation.w},
+		    {local.scale.x, local.scale.y, local.scale.z}};
 		return joint;
 	}
 

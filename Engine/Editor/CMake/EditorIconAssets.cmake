@@ -1,13 +1,8 @@
-set(_icon_configurations ${CMAKE_CONFIGURATION_TYPES})
-if(NOT _icon_configurations)
-    set(_icon_configurations "${CMAKE_BUILD_TYPE}")
-endif()
-
 # Declarative icon collections produce private, profile-specific static assets.
 # The service consumes descriptors and never includes this generated catalog.
 file(GLOB_RECURSE _icon_manifests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Icons/Icons.json")
 set(_icon_catalog "#pragma once\n#include <array>\n#include \"Editor/Public/Icons/EditorIconAsset.h\"\nnamespace EditorIconAssets {\n")
-foreach(_icon_configuration IN LISTS _icon_configurations)
+foreach(_icon_configuration IN LISTS SPARKLE_BUILD_CONFIGURATIONS)
     set(_icon_catalog_${_icon_configuration} "${_icon_catalog}")
 endforeach()
 set(_icon_names "")
@@ -73,7 +68,7 @@ foreach(_icon_manifest IN LISTS _icon_manifests)
         string(APPEND _icon_catalog_${_icon_profile} "${_icon_collection}")
     endforeach()
 endforeach()
-foreach(_icon_configuration IN LISTS _icon_configurations)
+foreach(_icon_configuration IN LISTS SPARKLE_BUILD_CONFIGURATIONS)
     string(APPEND _icon_catalog_${_icon_configuration} "}\n")
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Icons/${_icon_configuration}")
     file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/Icons/${_icon_configuration}/EditorIconAssets.h" CONTENT "${_icon_catalog_${_icon_configuration}}" @ONLY)

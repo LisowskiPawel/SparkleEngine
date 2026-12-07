@@ -21,24 +21,18 @@ function(sparkle_protect_source_cache_readers directory)
             add_dependencies(${target} SparkleSourceDependenciesReady)
         endif()
         if(type MATCHES "^(STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY|EXECUTABLE)$")
-            if(CMAKE_GENERATOR MATCHES "^Visual Studio ")
-                set_target_properties(${target} PROPERTIES
-                    VS_GLOBAL_ForceImportAfterCppTargets "${SPARKLE_REPOSITORY_ROOT}/CMake/Dependencies/SourceCacheRead.targets"
-                    VS_GLOBAL_SparkleSourceCacheLock "${SPARKLE_SOURCE_CACHE_LOCK_FILE}")
-            elseif(WIN32)
-                # Compiler launchers omit Ninja's module/resource dependency scans.
-                # The documented rule launch properties cover the complete rule,
-                # including MASM, and retain any compiler cache inside our reader.
-                # Keep this target-local so configure's try_compile uses its writer.
-                foreach(action IN ITEMS COMPILE LINK)
-                    get_target_property(launcher ${target} RULE_LAUNCH_${action})
-                    set(reader_launcher "\"${SPARKLE_POWERSHELL_EXECUTABLE}\" -NoProfile -ExecutionPolicy Bypass -File \"${SPARKLE_REPOSITORY_ROOT}/CMake/Dependencies/SourceCacheRead.ps1\" \"${SPARKLE_SOURCE_CACHE_LOCK_FILE}\"")
-                    if(launcher)
-                        string(APPEND reader_launcher " ${launcher}")
-                    endif()
-                    set_property(TARGET ${target} PROPERTY RULE_LAUNCH_${action} "${reader_launcher}")
-                endforeach()
-            endif()
+            # Compiler launchers omit Ninja's module/resource dependency scans.
+            # The documented rule launch properties cover the complete rule,
+            # including MASM, and retain any compiler cache inside our reader.
+            # Keep this target-local so configure's try_compile uses its writer.
+            foreach(action IN ITEMS COMPILE LINK)
+                get_target_property(launcher ${target} RULE_LAUNCH_${action})
+                set(reader_launcher "\"${SPARKLE_POWERSHELL_EXECUTABLE}\" -NoProfile -ExecutionPolicy Bypass -File \"${SPARKLE_REPOSITORY_ROOT}/CMake/Dependencies/SourceCacheRead.ps1\" \"${SPARKLE_SOURCE_CACHE_LOCK_FILE}\"")
+                if(launcher)
+                    string(APPEND reader_launcher " ${launcher}")
+                endif()
+                set_property(TARGET ${target} PROPERTY RULE_LAUNCH_${action} "${reader_launcher}")
+            endforeach()
         endif()
     endforeach()
     get_property(subdirectories DIRECTORY "${directory}" PROPERTY SUBDIRECTORIES)

@@ -56,3 +56,14 @@ index 316a11d..60ebdfa 100644
  
  			CGLTF_ASSERT_IF(sparse->indices_buffer_view->size < indices_req_size ||
  							sparse->values_buffer_view->size < values_req_size, cgltf_result_data_too_short);
+@@ -5992,6 +6003,10 @@ static int cgltf_parse_json_animation_sampler(cgltf_options* options, jsmntok_t
+ 			else if (cgltf_json_strcmp(tokens + i, json_chunk, "CUBICSPLINE") == 0)
+ 			{
+ 				out_sampler->interpolation = cgltf_interpolation_type_cubic_spline;
+ 			}
++			else
++			{
++				out_sampler->interpolation = cgltf_interpolation_type_max_enum;
++			}
+ 			++i;
+ 		}

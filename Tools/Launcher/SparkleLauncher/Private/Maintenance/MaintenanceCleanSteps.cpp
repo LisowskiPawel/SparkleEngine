@@ -80,6 +80,15 @@ namespace SparkleLauncher
 		}
 	}
 
+	static void AddNinjaBuildGraphs(std::vector<MaintenanceCleanStep>& steps, const std::filesystem::path& build)
+	{
+		AddOutput(steps, build / "build.ninja");
+		for (const auto& profile : GetBuildProfileCatalog())
+		{
+			AddOutput(steps, build / ("build-" + profile.Name + ".ninja"));
+		}
+	}
+
 	static void AddNativeBuildOutputs(std::vector<MaintenanceCleanStep>& steps, const SparkleTools::ToolOutputPaths& outputs)
 	{
 		const auto& build = outputs.BuildRoot;
@@ -89,10 +98,12 @@ namespace SparkleLauncher
 			cmakeFiles.PreservedPaths.push_back(build / "CMakeFiles" / (std::string(target) + ".dir"));
 		}
 		for (const auto* name :
-		    {"CMakeCache.txt", "cmake_install.cmake", "build.ninja", ".ninja_deps", ".ninja_log", "Sparkle.slnx", "Sparkle.sln", "Projects", "Tools", "private/SourceDependencyAdmission.cmake", "x64"})
+		    {"CMakeCache.txt", "cmake_install.cmake", "compile_commands.json", ".cmake/api/v1/reply", ".ninja_deps", ".ninja_log", "Projects", "Tools", "private/SourceDependencyAdmission.cmake"})
 		{
 			AddOutput(steps, build / name);
 		}
+		AddNinjaBuildGraphs(steps, build);
+
 		const auto launcherBuild = outputs.LauncherBuildDirectory();
 		AddOutput(steps, launcherBuild).PreservedPaths.push_back(launcherBuild / "_deps");
 
@@ -102,10 +113,6 @@ namespace SparkleLauncher
 			const auto directory = std::string(target) + ".dir";
 			engine.PreservedPaths.push_back(build / "Engine/RHI" / directory);
 			engine.PreservedPaths.push_back(build / "Engine/RHI/CMakeFiles" / directory);
-		}
-		for (const auto& profile : GetBuildProfileCatalog())
-		{
-			AddOutput(steps, build / ("build-" + profile.Name + ".ninja"));
 		}
 		AddPrivateLibraries(steps, build, false);
 	}
@@ -149,11 +156,9 @@ namespace SparkleLauncher
 		AddOutput(steps, outputs.SymbolsRoot / "runtime-support/enkiTS");
 		if (!bNativeIncluded)
 		{
-			// Recipes generate headers and subprojects inside their binary directories.
-			AddOutput(steps, build / "CMakeFiles/generate.stamp");
-			AddOutput(steps, build / "build.ninja");
-			AddOutput(steps, outputs.LauncherBuildDirectory() / "CMakeFiles/generate.stamp");
-			AddOutput(steps, outputs.LauncherBuildDirectory() / "build.ninja");
+			// Reconfigure before building against regenerated dependency headers and subprojects.
+			AddNinjaBuildGraphs(steps, build);
+			AddNinjaBuildGraphs(steps, outputs.LauncherBuildDirectory());
 		}
 	}
 

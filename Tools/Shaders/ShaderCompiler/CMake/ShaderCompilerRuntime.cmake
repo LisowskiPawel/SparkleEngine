@@ -1,4 +1,4 @@
-sparkle_configure_host_tool_target(ShaderMake UPSTREAM)
+set_property(TARGET ShaderMake PROPERTY EXCLUDE_FROM_ALL "$<CONFIG:DevelopmentGame,DebugGame,ShippingGame>")
 sparkle_target_source_package_dependencies(ShaderCompiler ShaderMake)
 
 # Keep linked SDK DLLs in the compiler identity. Linked staging owns their copies.

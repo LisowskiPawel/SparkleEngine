@@ -4,28 +4,6 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.IO.Compression
 . (Join-Path $PSScriptRoot '../../Artifacts/ArtifactIdentity.ps1')
 
-function Expand-PackageArchive
-{
-    param([string] $ArchivePath, [string] $Stage)
-    $zip = [IO.Compression.ZipFile]::OpenRead((ConvertTo-ArtifactIoPath $ArchivePath))
-    try
-    {
-        $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-        foreach ($entry in $zip.Entries)
-        {
-            Assert-ArtifactPath $entry.FullName
-            if (!$paths.Add($entry.FullName)) { throw 'Duplicate archive member.' }
-        }
-        foreach ($entry in $zip.Entries)
-        {
-            $path = ConvertTo-ArtifactIoPath (Resolve-LocalArtifactPath (Join-Path $Stage $entry.FullName))
-            [void] [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $path, $false)
-        }
-    }
-    finally { $zip.Dispose() }
-}
-
 function Write-PackageArchive
 {
     param([string] $ArchivePath, [string] $Stage, $Manifest)

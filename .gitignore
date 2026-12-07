@@ -1,16 +1,15 @@
-########################################################
-# Visual Studio, CMake, and Editor Intermediate Files   #
-########################################################
-# Generated build roots used by this repository.
-# Keep these rules path-based and intentional. Do not ignore folders by generic
-# names everywhere, because this repository contains real source directories such
-# as `Tools/Launcher/SparkleLauncher/Private/Build`.
+# Workspace build, products and local IDE state.
 /build/
-/.sparkle-source-cache.lock
-
-# Generated artifact and package roots introduced by the release architecture.
 /artifacts/
 /dist/
+/.sparkle-source-cache.lock
+/cmake-build-*/
+/CMakeUserPresets.json
+/.idea/
+/.history/
+/.vscode/
+/.vs/
+*.pdb
 
 # Showcase source media is acquired explicitly through the launcher. Catalog,
 # level, provenance, and conversion records remain tracked outside these roots.
@@ -22,45 +21,6 @@
 # Keep shader debug include files tracked.
 !Engine/Assets/Shaders/Debug/
 !Engine/Assets/Shaders/Debug/ViewModes.hlsli
-
-# User-specific files
-*.rsuser
-*.suo
-*.user
-*.userosscache
-*.sln.docstates
-mono_crash.*
-
-# Editor files
-.history
-.vscode/
-.vscode/*.code-workspace
-.vscode/settings.json
-.vscode/tasks.json
-.vscode/launch.json
-.vscode/extensions.json
-
-# Visual Studio files
-.vs/
-.vs/*
-.vs/.*
-.vs/.vscode/*
-.vs/.vscode/*.code-workspace
-.vs/.vscode/settings.json
-.vs/.vscode/tasks.json
-.vs/.vscode/launch.json
-.vs/.vscode/extensions.json
-
-# Visual Studio versioned local folders
-.vs20*/
-.vs20*/*
-.vs20*/.*
-.vs20*/.vscode/*
-.vs20*/.vscode/*.code-workspace
-.vs20*/.vscode/settings.json
-.vs20*/.vscode/tasks.json
-.vs20*/.vscode/launch.json
-.vs20*/.vscode/extensions.json
 
 # Python bytecode, environments, and tool caches.
 __pycache__/
@@ -79,6 +39,3 @@ Thumbs.db
 
 # User-selected classic Sponza publisher acquisition (recipe stays tracked).
 /Projects/Showcase/Assets/Meshes/Sponza/Publisher/
-
-# Generated compiler databases.
-*.pdb

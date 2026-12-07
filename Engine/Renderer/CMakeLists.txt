@@ -57,14 +57,9 @@ target_link_libraries(SparkleRenderer
         SparkleGameFramework
         enkiTS
         SparkleRendererNvidiaStreamlineProviders
+        SparkleRendererShaderRegistrations
         imgui
 )
-
-if(SPARKLE_BUILD_SHARED)
-    target_link_libraries(SparkleRenderer PRIVATE SparkleRendererShaderRegistrations)
-else()
-    target_link_libraries(SparkleRenderer PUBLIC SparkleRendererShaderRegistrationObjects)
-endif()
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${SPARKLE_RENDERER_PUBLIC_HEADERS})
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private PREFIX "Private" FILES ${SPARKLE_RENDERER_PRIVATE_SOURCES} ${SPARKLE_RENDERER_PRIVATE_HEADERS})

@@ -66,17 +66,12 @@ function(sparkle_configure_rhi_implementation_target target_name)
 
     target_compile_definitions(${target_name}
         PRIVATE
+            SPARKLE_RHI_EXPORTS
             SPARKLE_WITH_GPU_CRASH_DEBUGGING=$<BOOL:${SPARKLE_WITH_GPU_CRASH_DEBUGGING}>
             SPARKLE_WITH_EXTERNAL_CAPTURE=$<AND:$<BOOL:${SPARKLE_RHI_WITH_EXTERNAL_CAPTURE}>,$<CONFIG:DebugEditor,DevelopmentEditor>>
             SPARKLE_RHI_DEFAULT_BACKEND_${SPARKLE_RHI_DEFAULT_BACKEND_UPPER}=1
             ENGINE_GPU_VALIDATION=$<NOT:$<CONFIG:ShippingEditor,ShippingGame>>
     )
-
-    if(SPARKLE_BUILD_SHARED)
-        target_compile_definitions(${target_name} PRIVATE SPARKLE_RHI_EXPORTS)
-    else()
-        target_compile_definitions(${target_name} PRIVATE SPARKLE_STATIC)
-    endif()
 
     if(SPARKLE_WITH_GPU_CRASH_DEBUGGING)
         target_include_directories(${target_name} PRIVATE "${SPARKLE_AFTERMATH_SDK_ROOT}/include")
@@ -185,6 +180,7 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private PREFIX "Private\\Common" F
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private/Diagnostics PREFIX "Private\\Diagnostics" FILES ${SPARKLE_RHI_DIAGNOSTICS_SOURCES} ${SPARKLE_RHI_DIAGNOSTICS_HEADERS})
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12 PREFIX "Private\\D3D12" FILES ${SPARKLE_RHI_D3D12_SOURCES} ${SPARKLE_RHI_D3D12_HEADERS})
+
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private/Vulkan PREFIX "Private\\Vulkan" FILES ${SPARKLE_RHI_VULKAN_SOURCES} ${SPARKLE_RHI_VULKAN_HEADERS})
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/ExternalCapture.cmake")

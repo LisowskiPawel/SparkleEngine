@@ -1,18 +1,18 @@
 cmake_minimum_required(VERSION 3.30)
 
 get_filename_component(SPARKLE_REPOSITORY_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/SparkleArtifactContract.cmake)
+include(${SPARKLE_REPOSITORY_ROOT}/CMake/Workspace/WorkspaceContract.cmake)
 include(${SPARKLE_REPOSITORY_ROOT}/CMake/SparkleProductIdentity.cmake)
 project(SparkleLauncherProduct VERSION ${SPARKLE_VERSION} LANGUAGES C CXX)
 if(WIN32)
     enable_language(RC)
 endif()
 
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/SparkleBuildProfiles.cmake)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/SparkleQtDiscovery.cmake)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/SparkleWorkspaceFeatures.cmake)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/SparkleBuildFoundation.cmake)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/SparkleHostTool.cmake)
+include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/Profiles.cmake)
+include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/QtDiscovery.cmake)
+include(${SPARKLE_REPOSITORY_ROOT}/CMake/Workspace/Features.cmake)
+include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/NativeTargets.cmake)
+include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/HostTools.cmake)
 
 # This entry point owns the complete source dependency closure needed to build
 # and run SparkleLauncher. Optional workspace capabilities are detected by the

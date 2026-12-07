@@ -1,4 +1,4 @@
-include(${CMAKE_SOURCE_DIR}/CMake/SparkleHostTool.cmake)
+include(${CMAKE_SOURCE_DIR}/CMake/Build/HostTools.cmake)
 add_subdirectory(Support/ToolSupport)
 add_subdirectory(Launcher/SparkleLauncher)
 

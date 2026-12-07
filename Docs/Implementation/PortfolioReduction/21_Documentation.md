@@ -39,7 +39,7 @@ No independent system retirement is approved in this owner. Follow the shared la
 
 ## Stage 2: Handover a small readable architecture and reviewer entry path
 
-**Acceptance.** Trace launch to pixel, one cooked asset/material and one retained animation through current owners. Use CesiumMan for animation. Explain the current layout, units, thread and retirement boundaries. Link the actual maintainer commands and reviewer reset, and prune stage instructions after the relevant code or product exit. Check local links and scope/stage ownership. Preserve the five unanswered decision cells.
+**Acceptance.** Trace launch to pixel, one cooked asset/material and one retained animation through current owners. Use CesiumMan for animation. Explain the current layout, units, thread and retirement boundaries. Link the actual maintainer commands and reviewer reset, and prune stage instructions after the relevant code or product exit. Check local links and scope/stage ownership. Preserve unanswered decision cells until the user resolves them.
 
 ## Product qualification stage
 

@@ -67,9 +67,6 @@ if(TARGET assimp)
     set_property(TARGET assimp PROPERTY SOURCES "${_assimp_sources}")
     set_property(SOURCE "${_assimp_build_source}/code/Material/MaterialSystem.cpp" TARGET_DIRECTORY assimp
         APPEND PROPERTY INCLUDE_DIRECTORIES "${assimp_SOURCE_DIR}/code/Material")
-    if(MSVC)
-        target_compile_options(assimp PRIVATE /MP1 /FS)
-    endif()
     set_target_properties(assimp PROPERTIES FOLDER "ThirdParty/assimp")
 
     sparkle_add_dependency_source_package(assimp assimp)

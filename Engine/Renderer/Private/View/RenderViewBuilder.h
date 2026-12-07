@@ -1,16 +1,16 @@
 #pragma once
 
-#include "GameFramework/Public/Rendering/RenderViewInput.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #include <cstdint>
 
 class RenderViewState;
 struct RenderView;
+struct RenderViewCameraData;
 
 struct RenderViewBuildRequest final
 {
-	const RenderViewInput& Input;
+	const RenderViewCameraData& Camera;
 	const ViewportRenderRequest& ViewportRequest;
 	RenderViewportExtent RenderExtent = {};
 	RenderViewportExtent OutputExtent = {};

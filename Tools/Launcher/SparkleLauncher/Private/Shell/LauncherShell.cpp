@@ -18,12 +18,7 @@ namespace SparkleLauncher
 		const std::string gameProfile = bSourceWorkspace ? arguments.GameProfile : "ShippingGame";
 		if (FindBuildWorkspaceOperationDefinition(operationId) != nullptr)
 		{
-			return BuildWorkspaceOperationRequest{
-			    .WorkspaceRoot = workspaceRoot,
-			    .EditorProfile = editorProfile,
-			    .GameProfile = gameProfile,
-			    .PreferredIde = arguments.WorkspaceIdePreference,
-			    .Compiler = arguments.WorkspaceCompilerPreference};
+			return BuildWorkspaceOperationRequest{.WorkspaceRoot = workspaceRoot, .EditorProfile = editorProfile, .GameProfile = gameProfile};
 		}
 		if (FindCookOperationDefinition(operationId) != nullptr)
 		{

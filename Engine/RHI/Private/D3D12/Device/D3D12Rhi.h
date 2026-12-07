@@ -75,6 +75,7 @@ public:
 	bool TryUpgradeInterposerInterface(ERhiInterposerInterfaceKind kind, IUnknown* nativeInterface, REFIID requestedInterface, void** upgradedInterface) noexcept;
 	bool TryResolveNativeInterface(ERhiInterposerInterfaceKind kind, IUnknown* externalInterface, REFIID requestedInterface, void** nativeInterface) noexcept;
 	void NotifyInterposerPresentationReady(bool bReady) noexcept;
+	void ShutdownInterposer() noexcept;
 	void NotifyFrameLatencyMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept;
 
 private:
@@ -88,7 +89,6 @@ private:
 	void CreateCommandQueues();
 	ComPtr<ID3D12CommandQueue> CreateInterposerGraphicsQueue() noexcept;
 	void DisableInterposer() noexcept;
-	void ShutdownInterposer() noexcept;
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<D3D12DebugLayer> m_debugLayer;

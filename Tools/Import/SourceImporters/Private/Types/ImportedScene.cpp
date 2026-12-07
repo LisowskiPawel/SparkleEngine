@@ -41,6 +41,6 @@ bool ImportedScene::HasSupportedContent() const noexcept
 	}
 
 	const bool bGeometryOrCamera = !meshPrimitives.empty() || !cameras.empty();
-	const bool bLightOrAnimation = !lights.empty() || !animations.empty();
+	const bool bLightOrAnimation = !lights.empty() || animation.has_value();
 	return bGeometryOrCamera || bLightOrAnimation;
 }

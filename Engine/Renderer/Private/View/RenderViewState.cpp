@@ -52,14 +52,6 @@ void RenderViewState::ObserveIdentityAndGenerations(const RenderViewStateBuildIn
 	{
 		Invalidate(RenderViewInvalidationReason::GraphTopology);
 	}
-	if (input.ViewInput.bCameraCut)
-	{
-		Invalidate(RenderViewInvalidationReason::CameraCut);
-	}
-	if (input.ViewInput.bCameraTeleported)
-	{
-		Invalidate(RenderViewInvalidationReason::CameraTeleport);
-	}
 
 	m_identity = input.Identity;
 	m_sceneGeneration = input.SceneGeneration;
@@ -72,16 +64,16 @@ void RenderViewState::ObserveIdentityAndGenerations(const RenderViewStateBuildIn
 RenderViewState::CameraPose RenderViewState::CapturePose(const RenderViewStateBuildInput& input) noexcept
 {
 	return CameraPose{
-	    .WorldToViewMatrix = input.Camera.ViewMTX,
-	    .ViewToClipMatrix = input.Camera.ProjectionMTX,
-	    .WorldToClipMatrix = input.Camera.ViewProjMTX,
+	    .WorldToViewMatrix = input.CameraUniform.ViewMTX,
+	    .ViewToClipMatrix = input.CameraUniform.ProjectionMTX,
+	    .WorldToClipMatrix = input.CameraUniform.ViewProjMTX,
 	    .Position = input.Camera.Position,
 	    .Direction = MathUtils::Normalize3(input.Camera.Direction, {WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ}),
-	    .ProjectionKind = input.ViewInput.Camera.ProjectionKind,
-	    .FovYDegrees = input.ViewInput.Camera.FovYDegrees,
-	    .NearZ = input.ViewInput.Camera.NearZ,
-	    .FarZ = input.ViewInput.Camera.FarZ,
-	    .OrthographicHeightMeters = input.ViewInput.Camera.OrthographicHeightMeters};
+	    .ProjectionKind = input.Camera.ProjectionKind,
+	    .FovYDegrees = input.Camera.FovYDegrees,
+	    .NearZ = input.Camera.NearZ,
+	    .FarZ = input.Camera.FarZ,
+	    .OrthographicHeightMeters = input.Camera.OrthographicHeightMeters};
 }
 
 bool RenderViewState::HasProjectionChange(const CameraPose& previousPose, const CameraPose& currentPose) noexcept
@@ -160,7 +152,8 @@ void RenderViewState::UpdateTemporal(RenderView& view, const RenderViewBuildRequ
 {
 	view.temporalUniform = BuildTemporal(
 	    RenderViewStateBuildInput{
-	        .ViewInput = request.Input,
+	        .Camera = view.camera,
+	        .CameraUniform = view.cameraUniform,
 	        .Identity =
 	            {
 	                .ViewportId = view.viewportId,
@@ -168,7 +161,6 @@ void RenderViewState::UpdateTemporal(RenderView& view, const RenderViewBuildRequ
 	                .Kind = view.kind,
 	                .Mode = view.viewMode,
 	            },
-	        .Camera = view.cameraUniform,
 	        .RenderExtent = request.RenderExtent,
 	        .FrameId = request.FrameId,
 	        .SceneGeneration = request.SceneGeneration,

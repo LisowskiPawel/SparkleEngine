@@ -109,7 +109,6 @@ namespace SparkleLauncher
 
 		discovery.bFoundMsvcKit = !discovery.MsvcCandidates.empty();
 		discovery.QtRootPath = discovery.bFoundMsvcKit ? discovery.MsvcCandidates.front() : std::filesystem::path();
-		discovery.QtQmakePath = discovery.bFoundMsvcKit ? discovery.QtRootPath / "bin" / "qmake.exe" : std::filesystem::path();
 	}
 
 	QtToolchainDiscovery DiscoverQtToolchain()

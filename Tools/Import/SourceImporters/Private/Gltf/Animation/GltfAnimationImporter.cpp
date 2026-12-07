@@ -84,12 +84,28 @@ namespace GltfAnimationImporter
 		    ImportedAnimationChannel{.targetPath = targetPath, .targetNodeIndex = targetNodeIndex, .targetJointIndex = targetJointIndex, .samplerIndex = static_cast<std::uint32_t>(samplerIndex)});
 	}
 
-	static ImportedAnimationClip ImportClip(const cgltf_data& data, cgltf_size animationIndex, const ImportedScene& importedScene)
+	ImportedAnimationClip ImportRequiredAnimation(const cgltf_data& data, RequiredSourceAnimation required, const ImportedScene& importedScene)
 	{
-		const cgltf_animation& animation = data.animations[animationIndex];
+		const auto requiredName = required.name.empty() ? std::string_view("<unnamed>") : required.name;
+		const cgltf_animation* selected = required.sourceIndex < data.animations_count ? &data.animations[required.sourceIndex] : nullptr;
+		if (selected == nullptr || required.name != (selected->name != nullptr ? selected->name : ""))
+		{
+			throw Diagnostics::Error(std::format("glTF source did not contain required animation '{}' at source index {}.", requiredName, required.sourceIndex));
+		}
+		if (importedScene.skeletons.empty())
+		{
+			throw Diagnostics::Error(std::format("glTF animation '{}' at source index {} has no imported skeleton.", requiredName, required.sourceIndex));
+		}
+		const auto& animation = *selected;
+		if (animation.channels_count != required.channelCount || animation.channels_count == 0)
+		{
+			throw Diagnostics::Error(
+			    std::format("glTF animation '{}' at source index {} requires {} channels but has {}.", requiredName, required.sourceIndex, required.channelCount, animation.channels_count));
+		}
+
 		ImportedAnimationClip clip;
-		clip.name = animation.name != nullptr ? animation.name : "";
-		clip.sourceAnimationIndex = static_cast<std::uint32_t>(animationIndex);
+		clip.name = required.name;
+		clip.sourceAnimationIndex = required.sourceIndex;
 		clip.samplers.resize(animation.samplers_count);
 		clip.channels.reserve(animation.channels_count);
 		std::vector<ImportedAnimationTargetPath> samplerTargetPaths(animation.samplers_count, ImportedAnimationTargetPath::Unknown);
@@ -99,25 +115,6 @@ namespace GltfAnimationImporter
 			ImportChannel(data, animation, animation.channels[channelIndex], channelIndex, importedScene, samplerTargetPaths, clip);
 		}
 
-		if (!clip.IsValid())
-		{
-			throw Diagnostics::Error(std::format("glTF animation {} has no complete channel set.", animationIndex));
-		}
-
 		return clip;
-	}
-}
-
-void GltfAnimationImporter::ImportAnimations(const cgltf_data& data, ImportedScene& importedScene)
-{
-	if (data.animations_count == 0 || importedScene.skeletons.empty())
-	{
-		return;
-	}
-
-	importedScene.animations.reserve(data.animations_count);
-	for (cgltf_size animationIndex = 0; animationIndex < data.animations_count; ++animationIndex)
-	{
-		importedScene.animations.push_back(ImportClip(data, animationIndex, importedScene));
 	}
 }

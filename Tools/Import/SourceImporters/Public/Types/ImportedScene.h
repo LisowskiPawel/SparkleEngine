@@ -10,6 +10,7 @@
 #include "SourceFileDependency.h"
 
 #include <filesystem>
+#include <optional>
 #include <vector>
 #include <utility>
 
@@ -20,7 +21,7 @@ struct ImportedScene
 	std::vector<ImportedMeshInstanceGroup> meshInstanceGroups;
 	std::vector<ImportedCamera> cameras;
 	std::vector<ImportedLight> lights;
-	std::vector<ImportedAnimationClip> animations;
+	std::optional<ImportedAnimationClip> animation;
 	std::vector<ImportedMaterial> materials;
 	std::vector<ImportedMaterialVariant> materialVariants;
 	std::vector<ImportedMaterialVariantMapping> materialVariantMappings;

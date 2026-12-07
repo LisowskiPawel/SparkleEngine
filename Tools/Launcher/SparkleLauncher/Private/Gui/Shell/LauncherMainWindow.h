@@ -20,7 +20,6 @@ class QVBoxLayout;
 
 namespace SparkleLauncher
 {
-	enum class WorkspaceCompiler : std::uint8_t;
 	class LauncherBackend;
 	class LauncherSettings;
 	class LauncherActivityPanel;
@@ -78,8 +77,6 @@ namespace SparkleLauncher
 		QVector<QPointer<QWidget>> m_tabOrderWidgets;
 		QComboBox* m_runModeCombo = nullptr;
 		QComboBox* m_buildConfigurationCombo = nullptr;
-		QComboBox* m_workspaceCompilerCombo = nullptr;
-		QComboBox* m_workspaceIdeCombo = nullptr;
 		QComboBox* m_graphicsApiCombo = nullptr;
 		QComboBox* m_captureProviderCombo = nullptr;
 		QComboBox* m_shaderBackendCombo = nullptr;

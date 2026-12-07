@@ -31,28 +31,12 @@ namespace SparkleLauncher
 		return scopes;
 	}
 
-	WorkspaceIde ResolveSelectedWorkspaceIde(const LauncherSettings& settings)
-	{
-		WorkspaceIde ide = WorkspaceIde::VisualStudio;
-		TryParseWorkspaceIde(settings.WorkspaceIde().toStdString(), ide);
-		return ide;
-	}
-
-	WorkspaceCompiler ResolveSelectedWorkspaceCompiler(const LauncherSettings& settings)
-	{
-		WorkspaceCompiler compiler = WorkspaceCompiler::Msvc;
-		TryParseWorkspaceCompiler(settings.WorkspaceCompiler().toStdString(), compiler);
-		return compiler;
-	}
-
 	BuildWorkspaceOperationRequest BuildWorkspacePlanRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings)
 	{
 		BuildWorkspaceOperationRequest request;
 		request.WorkspaceRoot = workspaceRoot;
 		request.EditorProfile = settings.EditorProfile().toStdString();
 		request.GameProfile = settings.GameProfile().toStdString();
-		request.PreferredIde = ResolveSelectedWorkspaceIde(settings);
-		request.Compiler = ResolveSelectedWorkspaceCompiler(settings);
 		request.SelectedScopes = ParseSelectedScopes(settings.BuildScopes(), TryParseBuildWorkspaceScope);
 		return request;
 	}

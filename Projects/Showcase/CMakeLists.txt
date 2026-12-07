@@ -1,4 +1,4 @@
-# Showcase project CMake configuration
+include("${CMAKE_CURRENT_LIST_DIR}/ConfigureProduct.cmake")
 
 # Explicit editor and game launch targets keep the host split visible at the
 # project boundary instead of hiding it behind a single mixed executable.
@@ -32,16 +32,6 @@ sparkle_stage_linked_runtime(ShowcaseGame)
 
 sparkle_stage_nvidia_streamline_runtime(ShowcaseEditor)
 sparkle_stage_nvidia_streamline_runtime(ShowcaseGame)
-
-if(MSVC)
-    set_target_properties(ShowcaseEditor PROPERTIES
-        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    )
-
-    set_target_properties(ShowcaseGame PROPERTIES
-        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    )
-endif()
 
 sparkle_stage_aftermath_runtime(ShowcaseEditor)
 sparkle_stage_aftermath_runtime(ShowcaseGame)

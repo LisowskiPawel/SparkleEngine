@@ -12,7 +12,6 @@ namespace SparkleLauncher
 	enum class KnownTool : std::uint8_t
 	{
 		CMake,
-		MSBuild,
 		Ninja,
 		Rider,
 		Git

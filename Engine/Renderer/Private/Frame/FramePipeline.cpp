@@ -108,7 +108,7 @@ void FramePipeline::OnRender(RenderFrameSubmission submission, std::chrono::dura
 		return;
 	}
 
-	PrepareFrame(submission.View, unscaledDelta);
+	PrepareFrame(submission.Camera, unscaledDelta);
 	ExecuteFrame();
 	SubmitAndPresent(ui);
 }
@@ -178,10 +178,10 @@ bool FramePipeline::BeginBackendFrame() noexcept
 	return true;
 }
 
-void FramePipeline::PrepareFrame(const RenderViewInput& viewInput, std::chrono::duration<double> unscaledDelta)
+void FramePipeline::PrepareFrame(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta)
 {
 	UploadSceneAssets();
-	RenderFrame& frame = PrepareRenderFrame(viewInput, unscaledDelta);
+	RenderFrame& frame = PrepareRenderFrame(camera, unscaledDelta);
 	PrepareRenderingState(frame);
 	const ViewportFrameProducts products = PrepareFrameGraph(frame);
 	PublishViewportRenderProducts(m_viewportRenderProducts, m_viewportRenderRequest, products, m_frameGraphSettings.RenderExtent, m_frameGraphSettings.OutputExtent);

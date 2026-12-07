@@ -23,6 +23,15 @@ struct ImportedSkinInfluence
 
 static_assert(std::is_trivially_copyable_v<ImportedSkinInfluence>, "ImportedSkinInfluence must be trivially copyable for mesh cooking");
 
+struct ImportedBindTransform
+{
+	DirectX::XMFLOAT3 translation;
+	DirectX::XMFLOAT4 rotation;
+	DirectX::XMFLOAT3 scale;
+};
+
+ImportedBindTransform DecomposeImportedBindTransform(DirectX::FXMMATRIX transform);
+
 struct ImportedJoint
 {
 	std::string name;

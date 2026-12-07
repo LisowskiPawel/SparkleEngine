@@ -28,54 +28,37 @@ namespace Assets
 		throw Diagnostics::Error("Cooked Ozz animation contains an invalid sampling track.");
 	}
 
-	static DirectX::XMVECTOR DecodeRotation(std::span<const std::uint8_t> values, std::size_t key)
-	{
-		const std::size_t first = key * 3;
-		const auto low = ArchiveElement<std::uint16_t>(values, first);
-		const auto middle = ArchiveElement<std::uint16_t>(values, first + 1);
-		const auto high = ArchiveElement<std::uint16_t>(values, first + 2);
-		const std::uint64_t packed = low | (std::uint64_t(middle) << 16) | (std::uint64_t(high) << 32);
-		constexpr float kRange = 1.41421356237f;
-		std::array<float, 4> rotation;
-		float remaining = 1.0f;
-		const auto largest = low & 3u;
-		unsigned shift = 3;
-		for (unsigned component = 0; component < rotation.size(); ++component)
-		{
-			if (component != largest)
-			{
-				const float value = static_cast<float>((packed >> shift) & 0x7fffu) * (kRange / 32767.0f) - kRange * 0.5f;
-				remaining -= value * value;
-				rotation[component] = value;
-				shift += 15;
-			}
-		}
-		if (remaining <= 0.0f)
-		{
-			InvalidTrack();
-		}
-		rotation[largest] = std::copysign(std::sqrt(remaining), (low & 4u) != 0 ? -1.0f : 1.0f);
-		return DirectX::XMVectorSet(rotation[0], rotation[1], rotation[2], rotation[3]);
-	}
-
 	static void ValidateKeyValues(std::span<const std::uint8_t> values, std::span<const std::uint8_t> offsets, std::size_t keyCount, bool bRotation)
 	{
 		if (bRotation)
 		{
 			for (std::size_t key = 0; key < keyCount; ++key)
 			{
-				const auto rotation = DecodeRotation(values, key);
-				const auto offset = ArchiveElement<std::uint16_t>(offsets, key);
-				if (offset != 0 && DirectX::XMVectorGetX(DirectX::XMVector4Dot(rotation, DecodeRotation(values, key - offset))) < -0.01f)
+				const auto rotation = ArchiveElement<DirectX::XMFLOAT4>(values, key);
+				const auto q = DirectX::XMLoadFloat4(&rotation);
+				const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(q));
+				if (!std::isfinite(lengthSquared) || std::abs(lengthSquared - 1.0f) > 1.0e-5f)
 				{
 					InvalidTrack();
+				}
+
+				const auto offset = ArchiveElement<std::uint16_t>(offsets, key);
+				if (offset != 0)
+				{
+					const auto previous = ArchiveElement<DirectX::XMFLOAT4>(values, key - offset);
+					const auto dot = DirectX::XMVector4Dot(q, DirectX::XMLoadFloat4(&previous));
+					if (DirectX::XMVectorGetX(dot) < -0.01f)
+					{
+						InvalidTrack();
+					}
 				}
 			}
 			return;
 		}
+
 		for (std::size_t component = 0; component < keyCount * 3; ++component)
 		{
-			if ((ArchiveElement<std::uint16_t>(values, component) & 0x7c00u) == 0x7c00u)
+			if (!std::isfinite(ArchiveElement<float>(values, component)))
 			{
 				InvalidTrack();
 			}
@@ -151,7 +134,8 @@ namespace Assets
 
 	static void ValidateAnimationArchive(CookedAssetByteReader& reader, CookedAssetAllocationBudget& budget, int jointCount, float duration)
 	{
-		CheckOzzArchiveHeader<ozz::animation::Animation, 7>(reader);
+		// Sparkle's Ozz patch stores three float components for each vector key and four for each rotation.
+		CheckOzzArchiveHeader<ozz::animation::Animation, 8>(reader);
 		const float runtimeDuration = duration > 0.0f ? duration : 1.0f;
 		const float inverseDuration = 1.0f / runtimeDuration;
 		const auto archivedDuration = reader.Read<float>();
@@ -202,7 +186,9 @@ namespace Assets
 			const auto ratios = reader.ReadArrayBytes(count, ratioSize);
 			const auto offsets = reader.ReadArrayBytes(count, sizeof(std::uint16_t));
 			const float seekInterval = reader.Read<float>();
-			const auto values = reader.ReadArrayBytes(count, 3 * sizeof(std::uint16_t));
+			const bool bRotation = component == 1;
+			const std::size_t valueSize = (bRotation ? 4 : 3) * sizeof(float);
+			const auto values = reader.ReadArrayBytes(count, valueSize);
 			if (seekInterval != 1.0f)
 			{
 				InvalidTrack();
@@ -210,17 +196,14 @@ namespace Assets
 			active.assign(count, false);
 			std::fill_n(active.begin(), paddedTracks, true);
 			ValidateTrackLinks(ratios, offsets, timepoints, paddedTracks, active);
-			ValidateKeyValues(values, offsets, count, component == 1);
+			ValidateKeyValues(values, offsets, count, bRotation);
+			budget.Reserve(count, ratioSize + sizeof(std::uint16_t) + valueSize);
 		}
 		if (reader.GetRemainingByteCount() != 0)
 		{
 			throw Diagnostics::Error("Cooked Ozz animation contains unexpected trailing bytes.");
 		}
 		budget.Reserve(nameBytes + 1 + timepointCount * sizeof(float));
-		for (const auto count : keyCounts)
-		{
-			budget.Reserve(count, ratioSize + 4 * sizeof(std::uint16_t));
-		}
 	}
 
 	AnimationClipResource AnimationAssetLoader::Load(

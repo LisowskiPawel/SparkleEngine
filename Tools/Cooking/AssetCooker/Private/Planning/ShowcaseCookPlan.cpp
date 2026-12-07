@@ -58,7 +58,7 @@ ShowcaseCookPlan BuildShowcaseCookPlan(const std::filesystem::path& projectRoot,
 		auto& entry = plan.sceneEntries.emplace_back(sourceIdPath->generic_string(), level.sceneSourcePath, std::move(description.sceneAsset), level.sourcePath);
 		if (bCesiumMan)
 		{
-			entry.requiredAnimation = RequiredSourceAnimation{.sourceIndex = 0, .name = {}};
+			entry.requiredAnimation = RequiredSourceAnimation{.sourceIndex = 0, .name = {}, .channelCount = 57};
 		}
 	}
 	if (!CookInputsCurrent(plan.inputs))

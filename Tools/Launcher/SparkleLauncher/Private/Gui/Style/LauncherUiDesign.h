@@ -72,10 +72,6 @@ namespace SparkleLauncher::LauncherUi
 		inline constexpr int RunModeComboMaxWidth = 110;
 		inline constexpr int ConfigurationComboMinWidth = 140;
 		inline constexpr int ConfigurationComboMaxWidth = 180;
-		inline constexpr int IdeComboMinWidth = 120;
-		inline constexpr int IdeComboMaxWidth = 150;
-		inline constexpr int CompilerComboMinWidth = 100;
-		inline constexpr int CompilerComboMaxWidth = 130;
 		inline constexpr int CaptureComboWidth = 136;
 		inline constexpr int GraphicsApiComboMinWidth = 92;
 		inline constexpr int GraphicsApiComboMaxWidth = 116;

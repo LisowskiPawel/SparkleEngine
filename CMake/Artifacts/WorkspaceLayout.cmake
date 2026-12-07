@@ -1,6 +1,6 @@
 # Sparkle development artifact naming contract.
 #
-# Generated build trees are private CMake/MSBuild state. Runnable development
+# Generated build trees are private CMake and Ninja state. Runnable development
 # products live under artifacts/.
 
 if(NOT DEFINED SPARKLE_REPOSITORY_ROOT)

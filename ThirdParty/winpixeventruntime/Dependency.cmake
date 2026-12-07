@@ -20,7 +20,7 @@ sparkle_ensure_archive_dependency(
 if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
-if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR CMAKE_SYSTEM_PROCESSOR MATCHES "[Aa][Rr][Mm]" OR CMAKE_GENERATOR_PLATFORM MATCHES "[Aa][Rr][Mm]")
+if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
     message(FATAL_ERROR "The selected WinPixEventRuntime integration requires Windows x64.")
 endif()
 add_library(Microsoft::WinPixEventRuntime SHARED IMPORTED GLOBAL)

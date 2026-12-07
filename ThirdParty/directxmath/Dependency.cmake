@@ -1,10 +1,7 @@
 if(TARGET SparkleDirectXMath)
     return()
 endif()
-set(_windows_sdk_version "${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}")
-if(NOT _windows_sdk_version)
-    string(REGEX REPLACE "[/\\]+$" "" _windows_sdk_version "$ENV{WindowsSDKVersion}")
-endif()
+string(REGEX REPLACE "[/\\]+$" "" _windows_sdk_version "$ENV{WindowsSDKVersion}")
 unset(SPARKLE_DIRECTXMATH_INCLUDE_DIR)
 unset(SPARKLE_DIRECTXMATH_INCLUDE_DIR CACHE)
 find_path(SPARKLE_DIRECTXMATH_INCLUDE_DIR DirectXMath.h

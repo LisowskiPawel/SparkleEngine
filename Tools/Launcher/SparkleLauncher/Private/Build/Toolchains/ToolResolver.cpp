@@ -21,7 +21,6 @@ namespace SparkleLauncher
 
 	static constexpr KnownToolDescription kKnownTools[] = {
 	    {KnownTool::CMake, "CMake", "SPARKLE_CMAKE_EXE", {"cmake.exe", "cmake"}},
-	    {KnownTool::MSBuild, "MSBuild", "SPARKLE_MSBUILD_EXE", {"MSBuild.exe", "msbuild.exe", "MSBuild"}},
 	    {KnownTool::Ninja, "Ninja", "SPARKLE_NINJA_EXE", {"ninja.exe", "ninja"}},
 	    {KnownTool::Rider, "Rider", "SPARKLE_RIDER_EXE", {"rider64.exe", "rider.exe", "rider.bat", "rider"}},
 	    {KnownTool::Git, "Git", "SPARKLE_GIT_EXE", {"git.exe", "git"}},
@@ -161,19 +160,6 @@ namespace SparkleLauncher
 		}
 	}
 
-	static void AddVisualStudioMSBuildCandidates(std::vector<std::filesystem::path>& candidates)
-	{
-		const std::vector<std::string> versions = {"18", "2026", "17", "2022"};
-		const std::vector<std::string> editions = {"Community", "Professional", "Enterprise", "BuildTools"};
-		for (const std::string& version : versions)
-		{
-			for (const std::string& edition : editions)
-			{
-				AddEnvironmentPath(candidates, "ProgramFiles", std::filesystem::path("Microsoft Visual Studio") / version / edition / "MSBuild" / "Current" / "Bin" / "MSBuild.exe");
-			}
-		}
-	}
-
 	static void AddJetBrainsRiderCandidates(std::vector<std::filesystem::path>& candidates)
 	{
 		AddEnvironmentPath(candidates, "LocalAppData", std::filesystem::path("Programs") / "Rider" / "bin" / "rider64.exe");
@@ -209,9 +195,6 @@ namespace SparkleLauncher
 		{
 			case KnownTool::CMake:
 				AddEnvironmentPath(candidates, "ProgramFiles", std::filesystem::path("CMake") / "bin" / "cmake.exe");
-				break;
-			case KnownTool::MSBuild:
-				AddVisualStudioMSBuildCandidates(candidates);
 				break;
 			case KnownTool::Ninja:
 				AddEnvironmentPath(candidates, "ProgramFiles", std::filesystem::path("CMake") / "bin" / "ninja.exe");

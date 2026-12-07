@@ -24,5 +24,5 @@ void RenderView::InitializeFromRequest(const RenderViewBuildRequest& request) no
 	renderExtent = request.RenderExtent;
 	outputExtent = request.OutputExtent;
 	displaySettings = ResolvedViewportDisplaySettings::Resolve(request.ViewportRequest.Exposure);
-	camera = request.Input.Camera;
+	camera = request.Camera;
 }
