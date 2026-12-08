@@ -6,11 +6,20 @@
   },
   "configurePresets": [
     {
-      "name": "rider",
-      "displayName": "Sparkle Windows x64 (Clang/Ninja)",
+      "name": "workspace",
+      "displayName": "Sparkle Launcher-managed workspace",
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build",
       "toolchainFile": "${sourceDir}/CMake/Build/WindowsToolchain.cmake"
+    },
+    {
+      "name": "rider",
+      "displayName": "Sparkle Rider x64 (clang-cl/Ninja)",
+      "inherits": "workspace",
+      "binaryDir": "${sourceDir}/build/variants/rider-clang",
+      "cacheVariables": {
+        "SPARKLE_ARTIFACT_VARIANT": "rider-clang"
+      }
     }
   ],
   "buildPresets": [
@@ -25,6 +34,42 @@
       "configurePreset": "rider",
       "configuration": "DevelopmentGame",
       "targets": ["ShowcaseGame"]
+    },
+    {
+      "name": "debug-editor",
+      "configurePreset": "rider",
+      "configuration": "DebugEditor",
+      "targets": ["ShowcaseEditor"]
+    },
+    {
+      "name": "debug-game",
+      "configurePreset": "rider",
+      "configuration": "DebugGame",
+      "targets": ["ShowcaseGame"]
+    },
+    {
+      "name": "shipping-editor",
+      "configurePreset": "rider",
+      "configuration": "ShippingEditor",
+      "targets": ["ShowcaseEditor"]
+    },
+    {
+      "name": "shipping-game",
+      "configurePreset": "rider",
+      "configuration": "ShippingGame",
+      "targets": ["ShowcaseGame"]
+    },
+    {
+      "name": "launcher",
+      "configurePreset": "rider",
+      "configuration": "DevelopmentEditor",
+      "targets": ["SparkleLauncher"]
+    },
+    {
+      "name": "cook-tools",
+      "configurePreset": "rider",
+      "configuration": "DevelopmentEditor",
+      "targets": ["SparkleCookTools"]
     }
   ]
 }

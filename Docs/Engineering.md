@@ -12,13 +12,19 @@ Keep workspace, generated products and authored inputs distinct. Packaging and r
 
 ### Rider on Windows
 
-Open the repository [CMakeLists.txt](../CMakeLists.txt) in Rider. In the CMake profiles, enable the imported `rider - editor` profile and select `DevelopmentEditor` for `ShowcaseEditor`. Enable `rider - game` with `DevelopmentGame` for `ShowcaseGame`. Disable Rider's generic `Debug` profile. The suite also exposes `SparkleLauncher` under `DevelopmentEditor`.
+Open the repository [CMakeLists.txt](../CMakeLists.txt) in Rider. In CMake profiles, disable the generic `Debug` profile and enable the imported `rider - editor`, `rider - game`, and `rider - launcher` profiles. Select `ShowcaseEditor`, `ShowcaseGame`, or `SparkleLauncher` from the shared [.run configurations](../.run/) to build before running or debugging. The imported `debug-editor`, `debug-game`, `shipping-editor`, and `shipping-game` build presets select the other four configurations. The `cook-tools` preset builds the development cook pipeline.
 
 Launch Rider and Launcher from an initialized x64 Windows SDK and Microsoft C++ tools environment. Set `VCToolsInstallDir`, `VCToolsRedistDir`, `WindowsSdkDir`, `WindowsSDKVersion`, `UniversalCRTSdkDir`, `UCRTVersion`, `INCLUDE` and `LIB` in that environment. Point `VCToolsRedistDir` at the versioned redistributable root with an `x64` directory. The standalone Microsoft C++ Build Tools provide the STL, CRT and x64 assembler. Put LLVM and Ninja on `PATH` and install the Qt 6 x64 MSVC ABI kit, Vulkan SDK and shader compiler SDKs. Set `SPARKLE_CLANG_CL_EXE` to select an LLVM installation explicitly or `SPARKLE_QT_ROOT` to select a Qt kit outside `C:/Qt`.
 
-[CMakePresets.json](../CMakePresets.json) owns the shared Ninja Multi-Config, clang-cl and LLD route. Use an ignored `CMakeUserPresets.json` inheriting `rider` for machine-specific paths. For isolated IDE output, set the build directory to `build/variants/<name>` and `SPARKLE_ARTIFACT_VARIANT` to the same name. Rider's `.idea/` state stays local. Use the repository root as the Git directory mapping and sign in under **Version Control → GitHub** for pull requests.
+[CMakePresets.json](../CMakePresets.json) owns the shared Ninja Multi-Config, clang-cl and LLD route. The `rider` preset generates into `build/variants/rider-clang/` and publishes products and symbols under `artifacts/rider-clang/`. The Rider-built Launcher builds and cooks in that variant. The canonical Launcher uses `build/` and `artifacts/` for the suite, and its standalone product build uses `build/private/tools/SparkleLauncher/`. All three routes share the admitted source dependency cache in `build/_deps/`.
 
-Start with a fresh build tree. Launcher Native Clean clears current native build state and preserves the source cache and cooked content. From the initialized x64 shell, run `cmake --preset rider`, then `cmake --build --preset editor` or `cmake --build --preset game`.
+Use an ignored `CMakeUserPresets.json` inheriting `rider` for machine-specific paths when needed. Enable only one configure-preset family per build directory. For an additional build tree, set `binaryDir` to `${sourceDir}/build/variants/<name>` and `SPARKLE_ARTIFACT_VARIANT` to the same name. Any local build preset can inherit its shared counterpart and select the local configure preset through `configurePreset`.
+
+Rider keeps its project settings in `.idea/`, and Ruff keeps its cache in `build/cache/ruff/`. Keep the workspace's `.sparkle-source-cache.lock` in place across cleans so configure, build and Launcher processes coordinate access to source dependencies. Use the repository root as the Git directory mapping and sign in under **Version Control → GitHub** for pull requests.
+
+From the initialized x64 shell, run `cmake --preset rider`, then `cmake --build --preset editor` or `cmake --build --preset game`. Use `cmake --build --list-presets` to list the other targets. Start with a fresh tree when switching generators. Launcher Native Clean clears Launcher-managed native build state and preserves the source cache and cooked content.
+
+On a new Rider build tree, build the `launcher` and `cook-tools` presets and cook through the Rider-built Launcher before running Showcase. This publishes to the Rider variant's `artifacts/rider-clang/dev/Projects/Showcase/Cooked/` directory, which the Rider-built Editor and Game read.
 
 ## Making a change
 

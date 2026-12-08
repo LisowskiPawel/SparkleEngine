@@ -8,6 +8,7 @@ namespace SparkleLauncher
 {
 	Process::ChildProcessRequest MakeCMakeConfigureRequest(const std::filesystem::path& workspaceRoot, const BuildToolchainStatus& toolchain, std::string_view operationId)
 	{
+		const SparkleTools::ToolOutputPaths outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
 		Process::ChildProcessRequest process;
 		process.ExecutablePath = toolchain.CMakePath;
 		process.WorkingDirectory = workspaceRoot;
@@ -18,7 +19,9 @@ namespace SparkleLauncher
 		};
 		process.Arguments = {
 		    "--preset",
-		    "rider",
+		    "workspace",
+		    "-B",
+		    Strings::ToNarrow(outputs.BuildRoot.wstring()),
 		    configurePath("CMAKE_MAKE_PROGRAM", toolchain.NinjaPath),
 		    configurePath("CMAKE_C_COMPILER", toolchain.ClangClPath),
 		    configurePath("CMAKE_CXX_COMPILER", toolchain.ClangClPath),
@@ -27,6 +30,10 @@ namespace SparkleLauncher
 		    configurePath("CMAKE_ASM_MASM_COMPILER", toolchain.AssemblerPath),
 		    configurePath("CMAKE_PREFIX_PATH", toolchain.QtRootPath),
 		};
+		if (outputs.BuildRoot != outputs.DependencyCacheRoot.parent_path())
+		{
+			process.Arguments.push_back(configurePath("SPARKLE_ARTIFACT_VARIANT", outputs.BuildRoot.filename()));
+		}
 		if (!toolchain.GitPath.empty())
 		{
 			process.Arguments.push_back("-DGIT_EXECUTABLE=" + Strings::ToNarrow(toolchain.GitPath.generic_wstring()));

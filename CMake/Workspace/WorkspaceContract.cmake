@@ -1,6 +1,9 @@
 # Both native entry points use the same generator and artifact layout.
 if(NOT CMAKE_GENERATOR STREQUAL "Ninja Multi-Config")
-    message(FATAL_ERROR "Sparkle requires Ninja Multi-Config. Open the CMake project in Rider or configure a fresh tree with -G \"Ninja Multi-Config\".")
+    message(FATAL_ERROR
+        "Sparkle requires Ninja Multi-Config. In Rider, disable the generic Debug profile "
+        "and enable the imported Sparkle CMake build presets. "
+        "From an initialized x64 shell, run 'cmake --preset rider'.")
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../Artifacts/WorkspaceLayout.cmake")

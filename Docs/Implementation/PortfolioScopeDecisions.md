@@ -54,6 +54,8 @@ The local application of these precedents is a recommendation, not a claim that 
 
 ## Where the code footprint actually is
 
+Explore the [interactive repository footprint](RepositoryFootprint.html) by module, feature or source path. Tile area shows the selected measure, and each tile opens to its nested systems and files.
+
 The baseline is the 25 November source inventory at `039d7b802fbf2f3f46a076a4157c8e43ee27f662`. The 6 December measurement treats `ffc32d39c7120101b5ef4b77141fdd31cc5876b5` plus the full working changelist as the submission candidate. It includes 19 new untracked source/build files (896 lines). The same counting rule covers first-party C/C++ and authored build/automation files, including blank lines and comments. Docs, assets, generated outputs and vendor source are excluded. [Local measurement and per-file hashes](../../build/validation/portfolio-scope-refresh-20261206/footprint.json)
 
 | Counted material | 25 November files / lines | 6 December files / lines | Net lines |
