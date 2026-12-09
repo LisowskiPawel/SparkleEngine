@@ -2,46 +2,32 @@
 
 #include "Viewport/ViewportCaptureService.h"
 
-#include "Frame/Graph/RenderProductGraphHandle.h"
+#include "Viewport/ViewportFrameProducts.h"
 #include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 
-struct ViewportCaptureService::CaptureSource final
+bool ViewportCaptureService::ResolveSource(const ViewportFrameProducts& products, FrameGraph& frameGraph, RenderOutputFlags output, RhiTextureCaptureRequest& source, std::string& failureReason)
 {
-	const RenderProduct* Product = nullptr;
-	FrameGraphResourceHandle FrameGraphResource;
-	RhiResourceHandle Resource;
-	ResourceState State = ResourceState::Common;
-};
-
-bool ViewportCaptureService::ResolveSource(const ViewportRenderProducts& products, FrameGraph& frameGraph, RenderOutputFlags output, CaptureSource& source, std::string& failureReason)
-{
-	source.Product = products.FindProduct(output);
-	if (source.Product == nullptr || !source.Product->Handle)
+	const FrameGraphTextureHandle texture = products.FindTexture(output);
+	if (!texture.IsValid())
 	{
 		failureReason = "Viewport output is not available";
 		return false;
 	}
-	if (source.Product->Format != RenderProductFormat::ColorLdr && source.Product->Format != RenderProductFormat::ColorHdr && source.Product->Format != RenderProductFormat::Float)
-	{
-		failureReason = "Viewport output format is not supported for readback";
-		return false;
-	}
 
-	source.FrameGraphResource = ToFrameGraphResourceHandle(source.Product->Handle);
-	if (!source.FrameGraphResource.IsValid())
-	{
-		failureReason = "Viewport output resource is not available";
-		return false;
-	}
-	source.Resource = frameGraph.ResolveResource(FrameGraphTextureHandle{source.FrameGraphResource});
+	source.Resource = frameGraph.ResolveResource(texture);
 	if (!source.Resource)
 	{
 		failureReason = "Viewport output resource is not available";
 		return false;
 	}
-	source.State = frameGraph.GetTrackedResourceState(source.FrameGraphResource);
+
+	const RenderViewportExtent extent = output == RenderOutputFlags::FinalColorLdr ? products.OutputExtent : products.RenderExtent;
+	source.Width = extent.Width;
+	source.Height = extent.Height;
+	source.SourceFormat = frameGraph.GetTextureFormat(texture);
+	source.SourceState = frameGraph.GetTrackedResourceState(texture.GetResourceHandle());
 	return true;
 }
 
@@ -53,13 +39,11 @@ ViewportCaptureService::ViewportCaptureService(RenderDeviceServices& deviceServi
 bool ViewportCaptureService::BeginCapture(
     ViewportCaptureId id,
     const ViewportCaptureRequest& request,
-    const ViewportRenderProducts& products,
+    const ViewportFrameProducts& products,
     FrameGraph& frameGraph,
-    std::uint64_t frameId,
-    std::uint64_t sceneGeneration,
-    std::uint64_t providerGeneration) noexcept
+    std::uint64_t frameId) noexcept
 {
-	ViewportCaptureResult result{.FrameId = frameId, .SceneGeneration = sceneGeneration, .ProviderGeneration = providerGeneration};
+	ViewportCaptureResult result{.FrameId = frameId};
 	if (!id)
 	{
 		result.FailureReason = "Viewport capture identity is invalid";
@@ -69,25 +53,17 @@ bool ViewportCaptureService::BeginCapture(
 		result.FailureReason = "Viewport output belongs to a different frame identity";
 	}
 
-	CaptureSource source;
+	RhiTextureCaptureRequest source{.FrameId = frameId};
 	if (!result.FailureReason.empty() || !ResolveSource(products, frameGraph, request.Output, source, result.FailureReason))
 	{
 		result.Status = ViewportCaptureStatus::Failed;
 		m_completedCaptures.push_back(ViewportCaptureCompletion{.Id = id, .Readback = {.Result = std::move(result)}});
 		return false;
 	}
-	result.SamplePrefix = source.Product->SamplePrefix;
 
 	RhiCaptureService& captureService = m_deviceServices.GetRenderHardwareInterface().GetCaptureService();
 
-	const RhiCaptureTicket ticket = captureService.BeginTextureReadback(
-	    RhiTextureCaptureRequest{
-	        .Resource = source.Resource,
-	        .Width = source.Product->Extent.Width,
-	        .Height = source.Product->Extent.Height,
-	        .SourceFormat = frameGraph.GetTextureFormat(FrameGraphTextureHandle{source.FrameGraphResource}),
-	        .SourceState = source.State,
-	        .FrameId = frameId});
+	const RhiCaptureTicket ticket = captureService.BeginTextureReadback(source);
 
 	if (!ticket)
 	{
@@ -97,7 +73,7 @@ bool ViewportCaptureService::BeginCapture(
 		return false;
 	}
 
-	m_pendingCaptures.push_back(PendingCapture{.Id = id, .Ticket = ticket, .Result = std::move(result)});
+	m_pendingCaptures.push_back(PendingCapture{.Id = id, .Ticket = ticket});
 	return true;
 }
 
@@ -122,9 +98,6 @@ void ViewportCaptureService::Poll() noexcept
 		                ViewportCaptureResult{
 		                    .Status = rhiReadback.Result.Status == ERhiCaptureStatus::Succeeded ? ViewportCaptureStatus::Succeeded : ViewportCaptureStatus::Failed,
 		                    .FrameId = rhiReadback.Result.FrameId,
-		                    .SceneGeneration = pending.Result.SceneGeneration,
-		                    .ProviderGeneration = pending.Result.ProviderGeneration,
-		                    .SamplePrefix = pending.Result.SamplePrefix,
 		                    .FailureReason = rhiReadback.Result.FailureReason},
 		            .Pixels = std::move(rhiReadback.Pixels),
 		            .Width = rhiReadback.Width,

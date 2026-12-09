@@ -23,7 +23,6 @@ class FrameGraph;
 class FrameGraphBuilder;
 class RenderDeviceServices;
 class GpuMeshCache;
-class ReferencePathTracerSession;
 class RendererExecutionContext;
 class RendererHost;
 class RendererImageProviderStack;
@@ -71,7 +70,7 @@ private:
 
 	std::uint64_t GetViewportRequestGeneration() const noexcept { return m_viewportRenderRequest.Generation; }
 
-	const ViewportRenderProducts& GetViewportRenderProducts() const noexcept { return m_viewportRenderProducts; }
+	const ViewportFrameProducts& GetViewportFrameProducts() const noexcept { return m_viewportRenderProducts; }
 
 	UiTextureHandle GetViewportPresentationTexture() const noexcept;
 
@@ -127,16 +126,14 @@ private:
 	std::uint64_t m_builtShaderGeneration = 0u;
 	RenderViewportExtent m_windowExtent = {};
 	ViewportRenderRequest m_viewportRenderRequest = {};
-	ViewportRenderProducts m_viewportRenderProducts = {};
+	ViewportFrameProducts m_viewportRenderProducts = {};
 	FrameHistoryResourceLayout m_frameHistory = {};
 	std::uint64_t m_frameId = 0u;
 	std::uint64_t m_graphTopologyGeneration = 0u;
 	std::unique_ptr<UiFrameRenderer> m_uiFrameRenderer;
 	std::unique_ptr<ViewportCaptureService> m_viewportCaptureService;
-	std::unique_ptr<ReferencePathTracerSession> m_referencePathTracerSession;
 	RestirLightingHistory m_restirLightingHistory;
 	bool m_bResizePending = false;
 	bool m_bWindowMinimized = false;
-	bool m_bFrameGraphExecutable = true;
 	ImageProviderGraphKey m_imageProviderFrameGraphKey = {};
 };

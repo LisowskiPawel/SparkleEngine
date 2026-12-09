@@ -1,7 +1,6 @@
 #include "SparkleLauncher/CookOperations.h"
 
 #include "Cook/CookStepExecution.h"
-#include "Operations/LauncherOperationProgress.h"
 
 #include <optional>
 
@@ -24,20 +23,17 @@ namespace SparkleLauncher
 			return operation;
 		}
 
-		for (std::size_t stepIndex = 0; stepIndex < plan.Steps.size(); ++stepIndex)
+		for (const auto& step : plan.Steps)
 		{
-			const CookOperationStep& step = plan.Steps[stepIndex];
 			if (cancellation.stop_requested())
 			{
 				FinishCanceledCookStep(operation, step.DisplayName + " was canceled.");
 				return operation;
 			}
-			ReportOperationProgress(outputCallback, step.DisplayName, stepIndex, plan.Steps.size());
 			if (!ExecuteCookStep(step, plan.Request.bShaderEnableDebugInfo, operation, outputCallback, cancellation))
 			{
 				return operation;
 			}
-			ReportOperationProgress(outputCallback, step.DisplayName, stepIndex + 1, plan.Steps.size());
 		}
 
 		MarkOperationFinished(operation, OperationStatus::Succeeded, 0);

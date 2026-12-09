@@ -9,6 +9,7 @@
 
 class FrameGraph;
 class RenderDeviceServices;
+struct ViewportFrameProducts;
 
 class ViewportCaptureService final
 {
@@ -18,23 +19,19 @@ public:
 	bool BeginCapture(
 	    ViewportCaptureId id,
 	    const ViewportCaptureRequest& request,
-	    const ViewportRenderProducts& products,
+	    const ViewportFrameProducts& products,
 	    FrameGraph& frameGraph,
-	    std::uint64_t frameId,
-	    std::uint64_t sceneGeneration,
-	    std::uint64_t providerGeneration) noexcept;
+	    std::uint64_t frameId) noexcept;
 	void Poll() noexcept;
 	std::vector<ViewportCaptureCompletion> TakeCompletedCaptures();
 
 private:
-	struct CaptureSource;
-	static bool ResolveSource(const ViewportRenderProducts& products, FrameGraph& frameGraph, RenderOutputFlags output, CaptureSource& source, std::string& failureReason);
+	static bool ResolveSource(const ViewportFrameProducts& products, FrameGraph& frameGraph, RenderOutputFlags output, RhiTextureCaptureRequest& source, std::string& failureReason);
 
 	struct PendingCapture final
 	{
 		ViewportCaptureId Id;
 		RhiCaptureTicket Ticket;
-		ViewportCaptureResult Result;
 	};
 
 	RenderDeviceServices& m_deviceServices;

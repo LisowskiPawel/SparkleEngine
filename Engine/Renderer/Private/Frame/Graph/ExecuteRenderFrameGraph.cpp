@@ -6,10 +6,6 @@
 
 void FramePipeline::ExecuteFrame()
 {
-	if (!m_bFrameGraphExecutable)
-	{
-		return;
-	}
 	m_frameGraph->Setup();
 	const FrameGraphPlan& plan = m_frameGraph->Compile();
 	m_frameGraph->PreparePasses();

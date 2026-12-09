@@ -1,7 +1,5 @@
 #include "SparkleLauncher/LevelRunOperations.h"
 
-#include "Operations/LauncherOperationProgress.h"
-
 #include <optional>
 
 namespace SparkleLauncher
@@ -23,7 +21,6 @@ namespace SparkleLauncher
 		}
 
 		const LevelRunOperationStep& step = plan.Step;
-		ReportOperationProgress(outputCallback, step.DisplayName);
 		Process::ChildProcessRequest request = step.Request;
 		request.Cancellation = cancellation;
 		AppendProcessOutputCallback(request, outputCallback);

@@ -10,7 +10,7 @@ class Renderer;
 class GameApplication;
 class UI;
 class EditorShaderCompileOperation;
-class EditorViewportOutputCoordinator;
+class EditorViewportCaptureCoordinator;
 struct RenderViewCameraData;
 
 class EditorApplication final : public Application
@@ -40,7 +40,7 @@ private:
 	EditorShaderCompileAction m_compileShaders;
 	std::unique_ptr<GameApplication> m_game;
 	std::stop_source m_operationStop{std::nostopstate};
-	std::unique_ptr<EditorViewportOutputCoordinator> m_viewportOutput;
+	std::unique_ptr<EditorViewportCaptureCoordinator> m_viewportCapture;
 	std::unique_ptr<EditorShaderCompileOperation> m_shaderCompileOperation;
 	std::unique_ptr<UI> m_ui;
 };

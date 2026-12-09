@@ -2,6 +2,7 @@
 #include "Concurrency/Coordinator/RenderCoordinator.h"
 
 #include "Concurrency/Coordinator/RendererExecutionContext.h"
+#include "Viewport/ViewportFrameProducts.h"
 
 #include <algorithm>
 #include <utility>
@@ -100,7 +101,11 @@ void RenderCoordinator::PublishReadState(RendererExecutionContext& context)
 {
 	{
 		std::lock_guard lock(m_readStateMutex);
-		m_publishedViewportPresentation = ViewportPresentationSnapshot{.Products = context.GetViewportRenderProducts(), .Texture = context.GetViewportPresentationTexture()};
+		const ViewportFrameProducts& products = context.GetViewportFrameProducts();
+		m_publishedViewportPresentation = ViewportPresentationSnapshot{
+		    .Generation = products.Generation,
+		    .Extent = products.FinalColorLdr.IsValid() ? products.OutputExtent : RenderViewportExtent{},
+		    .Texture = context.GetViewportPresentationTexture()};
 
 		std::vector<ViewportCaptureCompletion> captures = context.TakeCompletedViewportCaptures();
 		for (ViewportCaptureCompletion& capture : captures)

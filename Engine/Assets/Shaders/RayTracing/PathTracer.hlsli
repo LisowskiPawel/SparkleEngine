@@ -19,22 +19,6 @@ namespace PathTracer
 		contribution += throughput * radiance;
 	}
 
-	float PowerHeuristic(float selectedProbability, float competingProbability)
-	{
-		const float scale = max(selectedProbability, competingProbability);
-		if (selectedProbability <= 0.0f || scale <= 0.0f)
-		{
-			return 0.0f;
-		}
-
-		const float selected = selectedProbability / scale;
-		const float competing = competingProbability / scale;
-		const float selected2 = selected * selected;
-		const float competing2 = competing * competing;
-		const float denominator = selected2 + competing2;
-		return denominator > 0.0f ? selected2 / denominator : 0.0f;
-	}
-
 	void ApplySurvivalCompensation(inout float3 throughput, float survivalProbability)
 	{
 		throughput /= survivalProbability;

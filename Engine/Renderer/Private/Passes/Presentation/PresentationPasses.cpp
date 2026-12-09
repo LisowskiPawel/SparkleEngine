@@ -16,11 +16,6 @@ void AddPresentationPasses(
     FrameGraphTextureHandle resolvedSceneColor,
     RenderFrameGraphResources& resources)
 {
-	if (resources.ViewportProducts.Progress.State == ViewportRenderProgressState::Unavailable)
-	{
-		return;
-	}
-
 	FrameGraphTextureHandle displayLinearColor = resolvedSceneColor;
 	if (IsSceneColorHdr(frame.View.viewMode))
 	{

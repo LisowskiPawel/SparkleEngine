@@ -17,7 +17,7 @@ public:
 	ExternalCaptureAdmission Request() noexcept override
 	{
 		const auto presentation = m_renderer.GetViewportPresentation();
-		return m_renderer.RequestExternalCapture(presentation.Products.GetGeneration());
+		return m_renderer.RequestExternalCapture(presentation.Generation);
 	}
 
 private:

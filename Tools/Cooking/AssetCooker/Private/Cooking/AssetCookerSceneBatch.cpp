@@ -11,18 +11,14 @@
 #include "Core/Public/Paths/PathUtils.h"
 #include "Planning/CookDependencies.h"
 #include "SourceSceneImporter.h"
-#include "ToolWorkProgressWriter.h"
 
 #include <algorithm>
-#include <atomic>
 #include <exception>
-#include <iostream>
 
 struct SceneCookItem final
 {
 	CookedSceneBuild build;
 	CookFiles inputs;
-	std::vector<std::filesystem::path> textures;
 	std::exception_ptr failure;
 	bool bCurrent = false;
 };
@@ -32,8 +28,6 @@ struct SceneCookRun final
 	const ShowcaseCookPlan& plan;
 	std::span<const std::size_t> sources;
 	std::span<SceneCookItem> items;
-	ToolWorkProgressWriter& progress;
-	std::atomic<std::size_t> completed{0};
 };
 
 static std::filesystem::path SceneDependencyPath(const AssetCookerSceneEntry& entry, const std::filesystem::path& cache)
@@ -53,8 +47,7 @@ static bool SceneCurrent(const AssetCookerSceneEntry& entry, const CookFiles& to
 	}
 	return dependencies->inputs.contains(CookDependencyPath(entry.levelPath)) && dependencies->inputs.contains(CookDependencyPath(entry.sourcePath))
 	    && dependencies->products.contains(Paths::Normalize(Paths::CookedSceneAsset(entry.sceneAsset)))
-	    && std::ranges::all_of(dependencies->products, [&](const auto& product) { return CookProductCurrent(product.first, *dependencies); })
-	    && std::ranges::all_of(dependencies->textureSources, [](const auto& texture) { return ObserveCookFile(texture.first).changed != 0; });
+	    && std::ranges::all_of(dependencies->products, [&](const auto& product) { return CookProductCurrent(product.first, *dependencies); });
 }
 
 static void ObserveAcceptedScenes(std::span<SceneCookItem> items, const ShowcaseCookPlan& plan, const CookFiles& tools, const std::filesystem::path& cache)
@@ -90,12 +83,20 @@ static void CookSceneRange(std::uint32_t begin, std::uint32_t end, std::uint32_t
 			{
 				for (const auto& texture : material.textureSources)
 				{
-					item.textures.push_back(texture.sourcePath);
+					const auto path = CookDependencyPath(texture.sourcePath);
+					const auto [position, bInserted] = item.inputs.try_emplace(path);
+					if (bInserted)
+					{
+						position->second = ObserveCookFile(path);
+					}
+					const auto changeTime = position->second.changed;
+					if (changeTime == 0 || changeTime > run.plan.observedBefore)
+					{
+						throw Diagnostics::Error("Scene texture is missing or changed during preparation: " + path.string());
+					}
 				}
 			}
 			item.build = CookImportedScene(imported, entry.sourceId);
-			const auto completed = ++run.completed;
-			run.progress.Report("Cooking scene assets", completed, run.sources.size() + 1);
 		}
 		catch (...)
 		{
@@ -112,19 +113,6 @@ static CookDependencies StageScene(const ShowcaseCookPlan& plan, const AssetCook
 	const auto level = CookDependencyPath(entry.levelPath);
 	dependencies.inputs.emplace(level, plan.inputs.at(level));
 	dependencies.inputs.merge(item.inputs);
-	for (const auto& texture : item.textures)
-	{
-		const auto path = CookDependencyPath(texture);
-		const auto [position, inserted] = dependencies.textureSources.try_emplace(path);
-		if (inserted)
-		{
-			position->second = ObserveCookFile(path);
-			if (position->second.changed == 0)
-			{
-				throw Diagnostics::Error("Scene texture disappeared before publication: " + path.string());
-			}
-		}
-	}
 	const auto firstOutput = publication.size();
 	CookedSceneGenerationWriter::Stage(item.build, entry.sceneAsset, publication);
 	RecordCookOutputs(dependencies, std::span(publication).subspan(firstOutput));
@@ -206,10 +194,7 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 		return;
 	}
 
-	ToolWorkProgressWriter progress(std::cout);
-	const auto totalWork = sources.size() + 1;
-	progress.Report("Cooking scene assets", 0, totalWork);
-	SceneCookRun run{plan, sources, items, progress};
+	SceneCookRun run{plan, sources, items};
 	Cooking::RunCookRange(sources.size(), Cooking::CookWorkerCount(), CookSceneRange, &run);
 
 	for (const auto index : sources)
@@ -220,7 +205,5 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 		}
 	}
 
-	progress.Report("Publishing cooked scene assets", sources.size(), totalWork);
 	PublishScenes(plan, items, tools, cache);
-	progress.Report("Publishing cooked scene assets", totalWork, totalWork);
 }

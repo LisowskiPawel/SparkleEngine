@@ -13,9 +13,7 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "ToolConsole.h"
-#include "ToolWorkProgressWriter.h"
 
-#include <iostream>
 #include <exception>
 #include <initializer_list>
 #include <optional>
@@ -100,9 +98,6 @@ int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 	}
 
 	constexpr std::size_t textureCookMemoryBudget = 1024ull * 1024ull * 1024ull;
-	const std::size_t totalWork = requests.size() + 1;
-	ToolWorkProgressWriter progress(std::cout);
-	progress.Report("Cooking textures", 0, totalWork);
 
 	try
 	{
@@ -118,13 +113,11 @@ int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 		publisher.Admit(publication, inputs);
 
 		const auto sources = std::span(inputs).subspan(1);
-		TextureCookBatchExecutor executor(requests, sources, publication, textureCookMemoryBudget, progress);
+		TextureCookBatchExecutor executor(requests, sources, publication, textureCookMemoryBudget);
 		if (!executor.Execute())
 		{
 			return TextureCookerConstants::ExitCookFailed;
 		}
-
-		progress.Report("Publishing cooked textures", requests.size(), totalWork);
 
 		publisher.Publish();
 	}
@@ -134,6 +127,5 @@ int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 		return TextureCookerConstants::ExitCookFailed;
 	}
 
-	progress.Report("Cooked textures published", totalWork, totalWork);
 	return TextureCookerConstants::ExitSuccess;
 }

@@ -1,14 +1,14 @@
 #pragma once
 
 #include "Gui/Operations/LauncherOperationRequest.h"
-#include "Gui/Operations/LauncherProgressStreamDecoder.h"
 #include "SparkleLauncher/OperationModel.h"
 
-#include <QtCore/QHash>
 #include <QtCore/QMetaType>
 #include <QtCore/QObject>
 #include <QtCore/QString>
+#include <QtCore/QStringDecoder>
 
+#include <map>
 #include <memory>
 #include <string>
 
@@ -30,14 +30,13 @@ namespace SparkleLauncher
 	signals:
 		void OperationStarted(const QString& runId);
 		void OperationOutputReceived(const QString& runId, const QString& outputText);
-		void OperationProgressReceived(const QString& runId, const QString& phase, quint64 completed, quint64 total);
 		void OperationFinished(const QString& runId, const OperationRecord& result);
 
 	private:
 		void QueueOperationOutput(QString runId, std::string outputText);
 		void QueueOperationFinished(QString runId, OperationRecord record);
 
-		QHash<QString, LauncherProgressStreamDecoder> m_progressDecoders;
+		std::map<QString, QStringDecoder> m_outputDecoders;
 		std::unique_ptr<LauncherOperationService> m_operationService;
 	};
 }

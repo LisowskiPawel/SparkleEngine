@@ -4,7 +4,6 @@
 #include "UI/UiFrameRenderer.h"
 #include "Frame/RenderFrame.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Passes/Lighting/ReferencePathTracer/ReferencePathTracerSession.h"
 #include "Resources/History/FrameHistory.h"
 #include "Diagnostics/RendererMemoryMonitor.h"
 #include "Pipeline/RenderPassRuntimeCache.h"
@@ -14,13 +13,11 @@
 #include "Rendering/RenderFrameSubmission.h"
 #include "Scene/Preparation/RenderScenePreparation.h"
 #include "Scene/RenderScene.h"
-#include "Scene/RayTracing/RenderRayTracingScene.h"
 #include "Meshes/GpuMeshCache.h"
 #include "Textures/TextureCache.h"
 #include "View/RenderViewPreparation.h"
 #include "View/RenderViewState.h"
 #include "Viewport/ViewportCaptureService.h"
-#include "Viewport/ViewportRenderProductPublication.h"
 #include "Window/Window.h"
 
 FramePipeline::FramePipeline(
@@ -57,8 +54,6 @@ FramePipeline::FramePipeline(
 
 	m_imageProviders = std::make_unique<RendererImageProviderStack>(renderHardwareInterface, m_deviceServices);
 
-	m_referencePathTracerSession = std::make_unique<ReferencePathTracerSession>(m_deviceServices, m_memoryMonitor, m_renderScene->GetRayTracingScene());
-
 	m_uiFrameRenderer = std::make_unique<UiFrameRenderer>(m_deviceServices, bEnableUiRenderPackets);
 	m_viewportCaptureService = std::make_unique<ViewportCaptureService>(m_deviceServices);
 	m_windowExtent = {static_cast<std::uint32_t>(m_window.GetWidth()), static_cast<std::uint32_t>(m_window.GetHeight())};
@@ -81,12 +76,12 @@ FramePipeline::~FramePipeline() noexcept = default;
 
 UiTextureHandle FramePipeline::GetViewportPresentationTexture() const noexcept
 {
-	return m_viewportRenderProducts.HasOutput(RenderOutputFlags::FinalColorLdr) ? m_uiFrameRenderer->GetViewportTexture() : UiTextureHandle{};
+	return m_viewportRenderProducts.FinalColorLdr.IsValid() ? m_uiFrameRenderer->GetViewportTexture() : UiTextureHandle{};
 }
 
 bool FramePipeline::BeginViewportCapture(ViewportCaptureId id, const ViewportCaptureRequest& request) noexcept
 {
-	return m_viewportCaptureService->BeginCapture(id, request, m_viewportRenderProducts, *m_frameGraph, m_frameId, m_renderScene->GetSceneGeneration(), m_imageProviders->GetGeneration());
+	return m_viewportCaptureService->BeginCapture(id, request, m_viewportRenderProducts, *m_frameGraph, m_frameId);
 }
 
 std::vector<ViewportCaptureCompletion> FramePipeline::TakeCompletedViewportCaptures()
@@ -168,7 +163,7 @@ bool FramePipeline::BeginBackendFrame() noexcept
 {
 	if (!m_deviceServices.BeginFrame(m_frameId))
 	{
-		m_viewportRenderProducts.Clear();
+		m_viewportRenderProducts = ViewportFrameProducts{.Generation = m_viewportRenderProducts.Generation};
 		return false;
 	}
 
@@ -183,8 +178,7 @@ void FramePipeline::PrepareFrame(const RenderViewCameraData& camera, std::chrono
 	UploadSceneAssets();
 	RenderFrame& frame = PrepareRenderFrame(camera, unscaledDelta);
 	PrepareRenderingState(frame);
-	const ViewportFrameProducts products = PrepareFrameGraph(frame);
-	PublishViewportRenderProducts(m_viewportRenderProducts, m_viewportRenderRequest, products, m_frameGraphSettings.RenderExtent, m_frameGraphSettings.OutputExtent);
+	m_viewportRenderProducts = PrepareFrameGraph(frame);
 }
 
 void FramePipeline::SubmitAndPresent(const UiRenderPacket& packet) noexcept
@@ -198,10 +192,6 @@ void FramePipeline::SubmitAndPresent(const UiRenderPacket& packet) noexcept
 void FramePipeline::RecordFrameSubmission() noexcept
 {
 	const RhiSubmissionToken graphicsToken = m_deviceServices.GetLastSubmittedToken(ERhiQueueType::Graphics);
-	if (m_bFrameGraphExecutable)
-	{
-		m_referencePathTracerSession->OnFrameSubmitted(graphicsToken);
-	}
 	m_textureCache->RecordUploadSubmission(graphicsToken);
 	m_gpuMeshCache->RecordUploadSubmission(graphicsToken);
 }

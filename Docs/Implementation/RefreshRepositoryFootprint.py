@@ -66,7 +66,6 @@ SYSTEM_NAMES = {
     "PostProcessing": "Post-processing",
     "Compute": "Compute clears",
     "Visualization": "Debug visualization",
-    "ReferencePathTracer": "Reference Path Tracer",
     "Restir": "ReSTIR lighting",
     "Gltf": "glTF",
     "Fbx": "FBX",
@@ -228,14 +227,6 @@ COMPONENTS = (
     (r"Renderer:FrameGraph/Compiler", "Dependencies and pass ordering", r"Dependencies"),
     (r"Renderer:FrameGraph/Compiler", "Recording plans", r"Recording"),
     (r"Renderer:FrameGraph/Compiler", "Transient lifetimes", r"Transients"),
-    (r"Renderer:Passes/Lighting/ReferencePathTracer", "Sampling and transport", r"Transport|Shader|Work"),
-    (r"Renderer:Passes/Lighting/ReferencePathTracer", "Session, identity and accumulation", r"Session|Identity|Resources"),
-    (r"Renderer:Passes/Lighting/ReferencePathTracer", "Display and viewport products", r"Display|Products"),
-    (r"Shader assets:Passes/Lighting/ReferencePathTracer", "Sampling and transport", r"Sampling|Sampler|Kernel|Transport"),
-    (r"Shader assets:Passes/Lighting/ReferencePathTracer", "Shader entry points", r"Pipeline|Inline|Display"),
-    (r"Application:Editor/ReferencePathTracer", "Artifact actions and coordination", r"Actions|Coordinator"),
-    (r"Application:Editor/ReferencePathTracer", "Checkpoint encoding and publication", r"Artifact"),
-    (r"Editor:Viewport/ReferencePathTracer", "Viewport overlay", r"Overlay"),
     (r"Renderer:View", "Mesh instance batching", r"MeshInstanceBatch"),
     (r"Renderer:View", "Visibility and workload", r"Visibility|Workload"),
     (r"Renderer:Textures", "Texture cache and residency", r"TextureCache"),
@@ -274,7 +265,6 @@ COMPONENTS = [(re.compile(route), name, re.compile(stem)) for route, name, stem 
 # Cross-owner families use dedicated paths and file names. Shared callers stay
 # with their primary responsibility unless a dedicated rule identifies them.
 FEATURES = (
-    ("Rendering", "Reference Path Tracer", r"/(?:ReferencePathTracer[^/]*)(?:/|\.)"),
     ("Rendering", "DLSS Ray Reconstruction", r"/(?:RayReconstruction[^/]*|NvidiaDlssRayReconstruction|RestirRayReconstruction[^/]*)(?:/|\.)|/Restir/Reconstruction/"),
     ("Rendering", "Upscaling and DLSS Super Resolution", r"/(?:Upscaling|Upscaler[^/]*|NvidiaDlss[^/]*|StreamlineDlss[^/]*|LinearUpscale[^/]*)(?:/|\.)"),
     ("Rendering", "NVIDIA Streamline runtime", r"/Streamline/|/NvidiaStreamlineProviders\.cmake|/nvidia-streamline/|/Notices/NVIDIA/"),

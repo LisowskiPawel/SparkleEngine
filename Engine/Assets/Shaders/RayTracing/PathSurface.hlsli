@@ -15,9 +15,6 @@ struct RayTracingPathSurface
 	float Roughness;
 	float Metallic;
 	float DielectricF0;
-	uint InstanceId;
-	uint PrimitiveIndex;
-	bool bEmissionTwoSided;
 };
 
 RayTracingPathSurface BuildPrimaryRayTracingPathSurface(float3 positionWorld, float3 normalWorld, float3 viewDirWorld, float3 baseColor, float roughness, float metallic, float dielectricF0)
@@ -33,9 +30,6 @@ RayTracingPathSurface BuildPrimaryRayTracingPathSurface(float3 positionWorld, fl
 	surface.Roughness = roughness;
 	surface.Metallic = metallic;
 	surface.DielectricF0 = dielectricF0;
-	surface.InstanceId = 0xFFFFFFFFu;
-	surface.PrimitiveIndex = 0xFFFFFFFFu;
-	surface.bEmissionTwoSided = false;
 	return surface;
 }
 
@@ -52,9 +46,6 @@ RayTracingPathSurface BuildHitRayTracingPathSurface(RayTracingHitSurfaceData hit
 	surface.Roughness = hitSurface.Roughness;
 	surface.Metallic = hitSurface.Metallic;
 	surface.DielectricF0 = hitSurface.DielectricF0;
-	surface.InstanceId = hitSurface.InstanceId;
-	surface.PrimitiveIndex = hitSurface.PrimitiveIndex;
-	surface.bEmissionTwoSided = hitSurface.bEmissionTwoSided;
 	return surface;
 }
 

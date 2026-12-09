@@ -119,7 +119,7 @@ void RendererExecutionContext::ExecuteControl(RendererExecutionControl control) 
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 			    if (m_externalCapture)
 			    {
-				    ArmExternalCapture(*m_externalCapture, command, m_pipeline->GetViewportRenderProducts());
+				    ArmExternalCapture(*m_externalCapture, command, m_pipeline->GetViewportFrameProducts());
 			    }
 #endif
 		    }
@@ -140,10 +140,10 @@ void RendererExecutionContext::CompleteShaderReload(const RenderReloadShadersCom
 	}
 }
 
-const ViewportRenderProducts& RendererExecutionContext::GetViewportRenderProducts() const noexcept
+const ViewportFrameProducts& RendererExecutionContext::GetViewportFrameProducts() const noexcept
 {
 	m_owner.AssertAccess();
-	return m_pipeline->GetViewportRenderProducts();
+	return m_pipeline->GetViewportFrameProducts();
 }
 
 UiTextureHandle RendererExecutionContext::GetViewportPresentationTexture() const noexcept

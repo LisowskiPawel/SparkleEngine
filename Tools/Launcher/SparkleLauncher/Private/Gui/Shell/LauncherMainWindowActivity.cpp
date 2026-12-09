@@ -17,11 +17,6 @@ namespace SparkleLauncher
 		m_activityPanel->AppendOperationOutput(runId, outputText);
 	}
 
-	void LauncherMainWindow::UpdateOperationProgress(const QString& runId, const QString& phase, quint64 completed, quint64 total)
-	{
-		m_activityPanel->UpdateOperationProgress(runId, phase, completed, total);
-	}
-
 	void LauncherMainWindow::DisplayOperationFinished(const QString& runId, const OperationRecord& result)
 	{
 		const bool bSucceeded = result.Status == OperationStatus::Succeeded;

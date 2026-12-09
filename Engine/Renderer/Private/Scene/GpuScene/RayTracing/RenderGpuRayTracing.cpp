@@ -31,8 +31,7 @@ void RenderGpuRayTracing::RefreshPayloads(const PreparedRenderScene& preparedSce
 	if (bPayloadChanged)
 	{
 		BuildRenderGpuRayTracingPayloads(preparedScene, m_meshes, m_payloads);
-		const bool bRebuildRequiredInstanceCount = bTopologyChanged || m_payloads.InstanceCount == 0u;
-		const bool bTopologyRebuildRequired = bRebuildRequiredInstanceCount || (!m_topology.Vertices.GetBinding());
+		const bool bTopologyRebuildRequired = bTopologyChanged || m_payloads.Instances.empty() || !m_topology.Vertices.GetBinding();
 
 		if (bTopologyRebuildRequired)
 		{
@@ -62,7 +61,7 @@ RenderSceneGpuRayTracingBindings RenderGpuRayTracing::BuildBindings(const FrameS
 	    .SkinInfluences = m_topology.SkinInfluences.GetBinding(),
 	    .Indices = m_topology.Indices.GetBinding(),
 	    .Instances = storage.RayTracingInstances.GetBinding(),
-	    .InstanceCount = m_payloads.InstanceCount};
+	    .bHasHitInstances = !m_payloads.Instances.empty()};
 }
 
 void RenderGpuRayTracing::UpdateTopology()

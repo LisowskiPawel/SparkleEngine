@@ -28,23 +28,6 @@ namespace PathBsdf
 		bool bHasSupport;
 	};
 
-	LobeMasses BuildEqualLobeMasses(RayTracingPathSurface surface)
-	{
-		LobeMasses result = (LobeMasses)0;
-		const float3 f0 = lerp(surface.DielectricF0.xxx, surface.BaseColor, surface.Metallic);
-		const bool bDiffuse = any((1.0f - surface.Metallic) * surface.BaseColor > 0.0f);
-		const bool bSpecular = any(f0 > 0.0f);
-		result.Count = (bDiffuse ? 1u : 0u) + (bSpecular ? 1u : 0u);
-		if (result.Count != 0u)
-		{
-			const float mass = rcp((float)result.Count);
-			result.Diffuse = bDiffuse ? mass : 0.0f;
-			result.Specular = bSpecular ? mass : 0.0f;
-		}
-		result.bSpecularDelta = surface.Roughness == 0.0f;
-		return result;
-	}
-
 	float SmithG1(float noX, float alpha)
 	{
 		if (noX <= 0.0f)
@@ -184,7 +167,6 @@ namespace PathBsdf
 			const float correction = ShadingNormalCorrection(surface, result.DirectionWorld);
 			result.SpecularThroughput = BRDF::Fresnel::Schlick(cosine, f0) * correction / specularMass;
 		}
-		result.bDelta = true;
 		result.bHasSupport = any(result.SpecularThroughput > 0.0f);
 		return result;
 	}
@@ -195,7 +177,6 @@ namespace PathBsdf
 		result.DirectionWorld = directionWorld;
 
 		const Evaluation evaluation = EvaluateContinuous(surface, result.DirectionWorld, masses, bEvaluateDiffuse, bEvaluateSpecular);
-		result.PdfW = evaluation.PdfW;
 		if (evaluation.bHasSupport)
 		{
 			const float sampleWeight = evaluation.Cosine / evaluation.PdfW;
@@ -208,7 +189,6 @@ namespace PathBsdf
 				result.SpecularThroughput = evaluation.Specular * sampleWeight;
 			}
 		}
-		result.bDelta = false;
 		result.bHasSupport = evaluation.bHasSupport;
 		return result;
 	}

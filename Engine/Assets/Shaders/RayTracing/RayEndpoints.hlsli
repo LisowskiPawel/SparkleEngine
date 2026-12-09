@@ -10,12 +10,6 @@ namespace RayEndpoints
 	static const float TriangleIntersectionError = 0x1.8p-23f;
 	static const float TransformError = 0x1.0p-23f;
 
-	struct SurfaceEndpointError
-	{
-		float BaseOffset;
-		float4 TraversalSensitivity;
-	};
-
 	float3 TransformPosition(float3 position, row_major float4x4 transform)
 	{
 		precise float3 yzContribution;
@@ -36,7 +30,7 @@ namespace RayEndpoints
 		return transformedNormal * rsqrt(dot(transformedNormal, transformedNormal));
 	}
 
-	SurfaceEndpointError BuildSurfaceEndpointError(RayTracingEvaluatedTriangle evaluatedTriangle, MeshInstanceData mesh, float3 positionObject, float3 normalObject)
+	float SurfaceErrorBound(RayTracingEvaluatedTriangle evaluatedTriangle, MeshInstanceData mesh, float3 positionObject, float3 positionWorld, float3 normalObject)
 	{
 		const float3 edge1 = evaluatedTriangle.V1.Position - evaluatedTriangle.V0.Position;
 		const float3 edge2 = evaluatedTriangle.V2.Position - evaluatedTriangle.V0.Position;
@@ -56,16 +50,9 @@ namespace RayEndpoints
 		const float4 objectNormalMagnitude = float4(abs(normalObject), 0.0f);
 		const float4 traversalProjection = mul(abs(mesh.WorldInverseMatrix), objectNormalMagnitude);
 
-		SurfaceEndpointError result;
-		result.BaseOffset = worldOffset + objectOffset;
-		result.TraversalSensitivity = TransformError * inverseNormalLength * traversalProjection;
-		return result;
-	}
-
-	float SurfaceErrorBound(RayTracingEvaluatedTriangle evaluatedTriangle, MeshInstanceData mesh, float3 positionObject, float3 positionWorld, float3 normalObject)
-	{
-		const SurfaceEndpointError error = BuildSurfaceEndpointError(evaluatedTriangle, mesh, positionObject, normalObject);
-		return error.BaseOffset + dot(float4(abs(positionWorld), 1.0f), error.TraversalSensitivity);
+		const float baseOffset = worldOffset + objectOffset;
+		const float4 traversalSensitivity = TransformError * inverseNormalLength * traversalProjection;
+		return baseOffset + dot(float4(abs(positionWorld), 1.0f), traversalSensitivity);
 	}
 
 	float3 OffsetSurface(float3 position, float3 geometricNormal, float errorBound, float3 direction)
@@ -82,24 +69,6 @@ namespace RayEndpoints
 		ray.Direction = direction;
 		ray.TMin = 0.0f;
 		ray.TMax = FLT_MAX;
-		return ray;
-	}
-
-	RayDesc Connection(float3 position, float3 geometricNormal, float errorBound, float3 targetPosition, float3 targetGeometricNormal, float targetBaseOffset, float4 targetTraversalSensitivity)
-	{
-		const float3 semanticDirection = normalize(targetPosition - position);
-		const float3 source = OffsetSurface(position, geometricNormal, errorBound, semanticDirection);
-		precise float3 direction = targetPosition - source;
-		const float3 targetPositionMagnitude = abs(source) + abs(direction);
-		const float traversalError = dot(float4(targetPositionMagnitude, 1.0f), targetTraversalSensitivity);
-		const float targetError = targetBaseOffset + traversalError;
-		const float targetSide = dot(-direction, targetGeometricNormal) >= 0.0f ? 1.0f : -1.0f;
-		direction = mad(targetSide * targetError, targetGeometricNormal, direction);
-		RayDesc ray;
-		ray.Origin = source;
-		ray.Direction = direction;
-		ray.TMin = 0.0f;
-		ray.TMax = asfloat(asuint(1.0f) - 1u);
 		return ray;
 	}
 }

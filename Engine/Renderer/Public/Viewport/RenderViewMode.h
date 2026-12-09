@@ -2,25 +2,24 @@
 
 #include <cstdint>
 
-enum class RenderViewMode : std::uint32_t
+enum class RenderViewMode : std::uint8_t
 {
 	Lit = 0,
-	ReferencePathTracer = 1,
-	Wireframe = 2,
-	GBufferDiffuse = 3,
-	GBufferWorldNormal = 4,
-	GBufferWorldTangent = 5,
-	GBufferRoughness = 6,
-	GBufferMetallic = 7,
-	GBufferEmissive = 8,
-	GBufferAmbientOcclusion = 9,
-	GBufferSubsurfaceColor = 10,
-	GBufferSubsurfaceStrength = 11,
-	DirectDiffuse = 12,
-	DirectSpecular = 13,
-	DirectSubsurface = 14,
-	IndirectDiffuse = 15,
-	IndirectSpecular = 16,
-	GpuSceneInstances = 17,
-	Count = 18
+	Wireframe = 1,
+	GBufferDiffuse = 2,
+	GBufferWorldNormal = 3,
+	GBufferWorldTangent = 4,
+	GBufferRoughness = 5,
+	GBufferMetallic = 6,
+	GBufferEmissive = 7,
+	GBufferAmbientOcclusion = 8,
+	GBufferSubsurfaceColor = 9,
+	GBufferSubsurfaceStrength = 10,
+	DirectDiffuse = 11,
+	DirectSpecular = 12,
+	DirectSubsurface = 13,
+	IndirectDiffuse = 14,
+	IndirectSpecular = 15,
+	GpuSceneInstances = 16,
+	Count = 17
 };

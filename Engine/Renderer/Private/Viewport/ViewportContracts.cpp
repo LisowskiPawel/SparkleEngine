@@ -1,8 +1,6 @@
 #include "PCH.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
-#include <utility>
-
 RenderOutputFlags operator|(RenderOutputFlags lhs, RenderOutputFlags rhs) noexcept
 {
 	return static_cast<RenderOutputFlags>(static_cast<std::uint16_t>(lhs) | static_cast<std::uint16_t>(rhs));
@@ -39,11 +37,6 @@ RenderViewSelectionToken::operator bool() const noexcept
 	return Value != 0;
 }
 
-RenderProductHandle::operator bool() const noexcept
-{
-	return Value != 0;
-}
-
 ViewportCaptureResult::operator bool() const noexcept
 {
 	return Status == ViewportCaptureStatus::Succeeded;
@@ -52,74 +45,4 @@ ViewportCaptureResult::operator bool() const noexcept
 ViewportCaptureId::operator bool() const noexcept
 {
 	return Value != 0;
-}
-
-bool ViewportRenderProducts::HasOutput(RenderOutputFlags output) const noexcept
-{
-	return HasAnyRenderOutputFlags(m_availableOutputs, output);
-}
-
-const RenderProduct* ViewportRenderProducts::FindProduct(RenderOutputFlags output) const noexcept
-{
-	const RenderProduct* product = SelectProduct(output);
-	return product != nullptr && HasOutput(output) ? product : nullptr;
-}
-
-void ViewportRenderProducts::Clear() noexcept
-{
-	m_availableOutputs = RenderOutputFlags::None;
-	m_finalColorLdr = {};
-	m_sceneDepth = {};
-	m_normals = {};
-	m_radiance = {};
-	m_radianceSecondMoment = {};
-	m_progress = {};
-}
-
-void ViewportRenderProducts::SetProduct(RenderOutputFlags output, RenderProduct product) noexcept
-{
-	RenderProduct* target = SelectProduct(output);
-	if (target == nullptr)
-	{
-		return;
-	}
-
-	*target = product;
-	if (product.Handle)
-	{
-		m_availableOutputs |= output;
-		return;
-	}
-
-	RemoveAvailableOutput(output);
-}
-
-RenderProduct* ViewportRenderProducts::SelectProduct(RenderOutputFlags output) noexcept
-{
-	return const_cast<RenderProduct*>(std::as_const(*this).SelectProduct(output));
-}
-
-const RenderProduct* ViewportRenderProducts::SelectProduct(RenderOutputFlags output) const noexcept
-{
-	switch (output)
-	{
-		case RenderOutputFlags::FinalColorLdr:
-			return &m_finalColorLdr;
-		case RenderOutputFlags::SceneDepth:
-			return &m_sceneDepth;
-		case RenderOutputFlags::Normals:
-			return &m_normals;
-		case RenderOutputFlags::Radiance:
-			return &m_radiance;
-		case RenderOutputFlags::RadianceSecondMoment:
-			return &m_radianceSecondMoment;
-		case RenderOutputFlags::None:
-		default:
-			return nullptr;
-	}
-}
-
-void ViewportRenderProducts::RemoveAvailableOutput(RenderOutputFlags output) noexcept
-{
-	m_availableOutputs = static_cast<RenderOutputFlags>(static_cast<std::uint16_t>(m_availableOutputs) & ~static_cast<std::uint16_t>(output));
 }

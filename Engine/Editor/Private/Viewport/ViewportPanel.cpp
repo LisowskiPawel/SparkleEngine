@@ -1,9 +1,7 @@
 #include "PCH.h"
 #include "Viewport/ViewportPanel.h"
 
-#include "Viewport/ReferencePathTracer/ReferencePathTracerOverlay.h"
 #include "Workspace/EditorWorkspaceLayout.h"
-
 #include "Editor/Public/Viewport/ViewportOverlay.h"
 
 #include <algorithm>
@@ -35,11 +33,6 @@ ViewportPanel::ViewportPanel() noexcept
 
 ViewportPanel::~ViewportPanel() noexcept = default;
 
-void ViewportPanel::RequestOutputAction(ViewportOutputAction action) noexcept
-{
-	m_outputAction = action;
-}
-
 void ViewportPanel::SetViewMode(RenderViewMode viewMode) noexcept
 {
 	if (viewMode < RenderViewMode::Count && m_renderRequest.ViewMode != viewMode)
@@ -49,14 +42,9 @@ void ViewportPanel::SetViewMode(RenderViewMode viewMode) noexcept
 	}
 }
 
-void ViewportPanel::SetRenderProducts(const ViewportRenderProducts& renderProducts) noexcept
+void ViewportPanel::SetPresentation(const ViewportPresentationSnapshot& presentation) noexcept
 {
-	m_renderProducts = renderProducts;
-}
-
-void ViewportPanel::SetFinalColorTexture(UiTextureHandle texture) noexcept
-{
-	m_finalColorTexture = texture;
+	m_presentation = presentation;
 }
 
 void ViewportPanel::SetExposureOverrides(const ViewportExposureOverrides& overrides) noexcept
@@ -73,11 +61,6 @@ const ViewportRenderRequest& ViewportPanel::GetRenderRequest() const noexcept
 	return m_renderRequest;
 }
 
-ViewportOutputAction ViewportPanel::ConsumeOutputAction() noexcept
-{
-	return std::exchange(m_outputAction, ViewportOutputAction::None);
-}
-
 void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableHeight) noexcept
 {
 	const float clampedWidth = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, availableWidth);
@@ -87,33 +70,6 @@ void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableH
 	{
 		m_renderRequest.Extent = extent;
 		++m_renderRequest.Generation;
-	}
-}
-
-void ViewportPanel::BuildProgressOverlay() noexcept
-{
-	const ViewportRenderProgress& progress = m_renderProducts.GetProgress();
-	if (m_renderRequest.ViewMode != RenderViewMode::ReferencePathTracer || progress.State == ViewportRenderProgressState::None)
-	{
-		return;
-	}
-
-	const ImVec2 viewportMin = ImGui::GetWindowPos();
-	ImGui::SetCursorScreenPos(ImVec2(viewportMin.x + 12.0f, viewportMin.y + 12.0f));
-	const auto actions = DrawReferencePathTracerOverlay(progress);
-	if (actions.ViewMode)
-	{
-		SetViewMode(*actions.ViewMode);
-	}
-	if (actions.RenderAction != ViewportRenderAction::None)
-	{
-		m_renderRequest.RenderAction = actions.RenderAction;
-		++m_renderRequest.RenderActionSequence;
-		++m_renderRequest.Generation;
-	}
-	if (actions.OutputAction != ViewportOutputAction::None)
-	{
-		RequestOutputAction(actions.OutputAction);
 	}
 }
 
@@ -157,7 +113,6 @@ std::optional<ViewportInputBounds> ViewportPanel::Draw(const ImVec2& position, c
 	const ImVec2 origin = ImGui::GetWindowPos();
 	const ImVec2 surface = ImGui::GetWindowSize();
 	BuildViewportImage();
-	BuildProgressOverlay();
 	const bool bOverlayHovered = DrawOverlay(icons, bDisableInteraction);
 	ImGui::EndChild();
 	ImGui::EndDisabled();
@@ -174,14 +129,13 @@ void ViewportPanel::BuildViewportImage()
 	const ImVec2 availableRegion = ImGui::GetContentRegionAvail();
 	UpdateRequestedExtent(availableRegion.x, availableRegion.y);
 
-	const RenderProduct* finalColor = m_renderProducts.FindProduct(RenderOutputFlags::FinalColorLdr);
-	if (!m_finalColorTexture || finalColor == nullptr)
+	if (!m_presentation.Texture || !m_presentation.Extent.IsValid())
 	{
 		ImGui::TextDisabled("Waiting for viewport output.");
 	}
 	else
 	{
-		const ImVec2 imageSize = ComputeViewportImageSize(availableRegion, finalColor->Extent);
+		const ImVec2 imageSize = ComputeViewportImageSize(availableRegion, m_presentation.Extent);
 		const ImVec2 start = ImGui::GetCursorPos();
 		if (availableRegion.x > imageSize.x)
 		{
@@ -192,6 +146,6 @@ void ViewportPanel::BuildViewportImage()
 			ImGui::SetCursorPosY(start.y + ((availableRegion.y - imageSize.y) * 0.5f));
 		}
 
-		ImGui::Image(static_cast<ImTextureID>(m_finalColorTexture.Pack()), imageSize);
+		ImGui::Image(static_cast<ImTextureID>(m_presentation.Texture.Pack()), imageSize);
 	}
 }

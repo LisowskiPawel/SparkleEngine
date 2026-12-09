@@ -121,9 +121,6 @@ target_link_libraries(SparkleApplicationEditor
         SparkleEditor
         enkiTS
         imgui
-        tinyexr
-        nlohmann_json::nlohmann_json
-        ZLIB::ZLIB
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${SPARKLE_APPLICATION_PUBLIC_HEADERS})

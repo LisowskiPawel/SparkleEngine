@@ -6,7 +6,7 @@
   #include "Editor/ExternalCapture/ExternalCaptureUiComposition.h"
 #endif
 #include "Editor/Public/UI.h"
-#include "Editor/Viewport/EditorViewportOutputCoordinator.h"
+#include "Editor/Capture/EditorViewportCaptureCoordinator.h"
 #include "Editor/Shaders/EditorShaderCompileOperation.h"
 #include "Game/GameApplication.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
@@ -77,7 +77,11 @@ bool EditorApplication::Tick()
 
 void EditorApplication::UpdateEditorOperations(Renderer& renderer)
 {
-	m_viewportOutput->Update(*m_ui, renderer);
+	if (auto status = m_viewportCapture->Update(renderer))
+	{
+		m_ui->AppendConsoleOutput(std::move(*status), true);
+	}
+
 	if (m_shaderCompileOperation)
 	{
 		if (auto result = m_shaderCompileOperation->Update(renderer))
@@ -94,9 +98,7 @@ void EditorApplication::UpdateEditorOperations(Renderer& renderer)
 
 void EditorApplication::RenderEditorFrame(Renderer& renderer)
 {
-	const ViewportPresentationSnapshot presentation = renderer.GetViewportPresentation();
-	m_ui->SetViewportRenderProducts(presentation.Products);
-	m_ui->SetViewportFinalColorTexture(presentation.Texture);
+	m_ui->SetViewportPresentation(renderer.GetViewportPresentation());
 	m_ui->Update();
 
 	auto renderPacket = m_ui->ConsumeRenderPacket();
@@ -104,7 +106,13 @@ void EditorApplication::RenderEditorFrame(Renderer& renderer)
 	renderer.OnRender();
 
 	const std::uint64_t frameId = m_game->GetTimer().GetFrameCount();
-	m_viewportOutput->HandleAction(*m_ui, renderer, frameId);
+	if (m_ui->ConsumeViewportCaptureRequest())
+	{
+		if (auto status = m_viewportCapture->Request(renderer, frameId))
+		{
+			m_ui->AppendConsoleOutput(std::move(*status), true);
+		}
+	}
 	renderer.SubmitViewportRenderRequest(m_ui->GetViewportRenderRequest());
 }
 
@@ -116,16 +124,16 @@ void EditorApplication::Shutdown()
 		// GPU diagnostics must settle before operation joins share their I/O worker.
 		m_game->m_renderer.reset();
 	}
-	if (m_viewportOutput)
+	if (m_viewportCapture)
 	{
-		m_viewportOutput->Shutdown();
+		m_viewportCapture->Shutdown();
 	}
 	if (m_shaderCompileOperation)
 	{
 		m_shaderCompileOperation->Shutdown();
 	}
 	m_ui.reset();
-	m_viewportOutput.reset();
+	m_viewportCapture.reset();
 	m_shaderCompileOperation.reset();
 	m_game.reset();
 }
@@ -140,7 +148,7 @@ void EditorApplication::InitializeEditorOperations()
 {
 	m_operationStop = std::stop_source{};
 	const std::stop_token stop = m_operationStop.get_token();
-	m_viewportOutput = std::make_unique<EditorViewportOutputCoordinator>(m_game->m_ioScheduler, stop);
+	m_viewportCapture = std::make_unique<EditorViewportCaptureCoordinator>(m_game->m_ioScheduler, stop);
 
 	if (m_compileShaders)
 	{

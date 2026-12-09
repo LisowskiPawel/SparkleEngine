@@ -20,7 +20,4 @@ struct RayTracingHitSurfaceData
 	float SubsurfaceStrength;
 	uint AlphaMode;
 	uint GpuSceneSlot;
-	uint InstanceId;
-	uint PrimitiveIndex;
-	bool bEmissionTwoSided;
 };

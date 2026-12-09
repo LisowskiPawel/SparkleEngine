@@ -49,7 +49,7 @@ namespace CookedSceneInstanceBuilder
 				throw Diagnostics::Error("Imported mesh instance references a primitive index outside the cooked mesh asset set.");
 			}
 
-			const std::uint32_t materialAssetIndex = ResolveMaterialAssetIndex(importedInstance.materialIndex, build.outputs.materialAssets.size());
+			const std::uint32_t materialAssetIndex = ResolveMaterialAssetIndex(importedInstance.materialIndex, build.manifest.materialAssetReferences.size());
 
 			std::uint32_t groupIndex = Assets::kInvalidCookedSceneInstanceGroupIndex;
 			if (importedInstance.groupIndex != kInvalidImportedMeshInstanceGroupIndex)

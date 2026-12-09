@@ -26,13 +26,13 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, std::option
 	const std::filesystem::path sourceDirectory = filePath.parent_path();
 	importedScene.materials.reserve(data.materials_count);
 	GltfMaterialImporter::ImportMaterials(data, sourceDirectory, importedScene);
-	GltfMaterialVariantImporter::ImportMaterialVariants(data, importedScene);
 
 	const std::size_t importedMeshInstanceCount = GltfGeometryImporter::CountImportedMeshInstances(data);
 	importedScene.meshPrimitives.reserve(data.meshes_count);
 	importedScene.meshInstances.reserve(importedMeshInstanceCount);
 	importedScene.meshInstanceGroups.reserve(data.nodes_count);
 	GltfGeometryImporter::ImportGeometry(data, importedScene);
+	GltfMaterialVariantImporter::ImportMaterialVariants(data, importedScene);
 	if (requiredAnimation)
 	{
 		importedScene.animation = GltfAnimationImporter::ImportRequiredAnimation(data, *requiredAnimation, importedScene);

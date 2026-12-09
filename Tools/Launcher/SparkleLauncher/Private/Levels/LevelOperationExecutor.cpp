@@ -7,16 +7,12 @@
 #include "ProjectLevelCatalog.h"
 #include "Core/Public/Diagnostics/Error.h"
 
-#include "Operations/LauncherOperationProgress.h"
-
 namespace SparkleLauncher
 {
 	static bool AcquireLevelPacks(const std::vector<LevelOperationStep>& steps, const Process::ChildProcessOutputCallback& outputCallback, OperationRecord& operation, std::stop_token cancellation)
 	{
-		for (std::size_t stepIndex = 0; stepIndex < steps.size(); ++stepIndex)
+		for (const auto& step : steps)
 		{
-			const LevelOperationStep& step = steps[stepIndex];
-			ReportOperationProgress(outputCallback, step.DisplayName, stepIndex, steps.size());
 			Process::ChildProcessRequest request = step.Request;
 			request.Cancellation = cancellation;
 			AppendProcessOutputCallback(request, outputCallback);
@@ -38,7 +34,6 @@ namespace SparkleLauncher
 				MarkOperationFinished(operation, result.bCancelled ? OperationStatus::Canceled : OperationStatus::Failed, result.ExitCode);
 				return false;
 			}
-			ReportOperationProgress(outputCallback, step.DisplayName, stepIndex + 1, steps.size());
 		}
 
 		return true;

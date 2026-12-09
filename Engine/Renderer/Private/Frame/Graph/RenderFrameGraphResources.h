@@ -5,6 +5,7 @@
 #include "Scene/GpuScene/RenderSceneFrameGraphResources.h"
 #include "FrameGraph/FrameGraphAccelerationStructureHandle.h"
 #include "FrameGraph/FrameGraphTextureHandle.h"
+#include "Viewport/ViewportFrameProducts.h"
 
 class FrameGraphBuilder;
 struct RenderFrameGraphSettings;
@@ -18,17 +19,6 @@ struct RenderFrameGraphTransientResources final
 	FrameGraphTextureHandle DirectLightTemporalReservoirSample = FrameGraphTextureHandle::Invalid();
 	FrameGraphTextureHandle DirectLightTemporalReservoirWeight = FrameGraphTextureHandle::Invalid();
 	FrameGraphTextureHandle Exposure = FrameGraphTextureHandle::Invalid();
-};
-
-struct ViewportFrameProducts final
-{
-	FrameGraphTextureHandle FinalColorLdr = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle SceneDepth = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Normals = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Radiance = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle RadianceSecondMoment = FrameGraphTextureHandle::Invalid();
-	RenderProductSamplePrefix RadianceSamplePrefix = {};
-	ViewportRenderProgress Progress = {};
 };
 
 struct RenderFrameGraphImportedSceneResources final

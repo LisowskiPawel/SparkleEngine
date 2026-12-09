@@ -1,8 +1,6 @@
 #pragma once
 
-#include "Viewport/ViewportOutputAction.h"
-#include "../../../Renderer/Public/Viewport/ViewportContracts.h"
-#include "../../../Renderer/Public/UI/UiTextureHandle.h"
+#include "Renderer/Public/Viewport/ViewportPresentationSnapshot.h"
 
 #include <imgui.h>
 #include <memory>
@@ -32,15 +30,10 @@ public:
 
 	void SetViewMode(RenderViewMode viewMode) noexcept;
 	void SetExposureOverrides(const ViewportExposureOverrides& overrides) noexcept;
-	void SetRenderProducts(const ViewportRenderProducts& renderProducts) noexcept;
-	void SetFinalColorTexture(UiTextureHandle texture) noexcept;
+	void SetPresentation(const ViewportPresentationSnapshot& presentation) noexcept;
 	const ViewportRenderRequest& GetRenderRequest() const noexcept;
 
-	std::uint64_t GetDisplayedGeneration() const noexcept { return m_renderProducts.GetGeneration(); }
-
-	void RequestOutputAction(ViewportOutputAction action) noexcept;
-
-	ViewportOutputAction ConsumeOutputAction() noexcept;
+	std::uint64_t GetDisplayedGeneration() const noexcept { return m_presentation.Generation; }
 
 	void SetOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept;
 	std::optional<ViewportInputBounds> Draw(const ImVec2& position, const ImVec2& size, EditorIconService& icons, bool bDisableInteraction);
@@ -48,12 +41,9 @@ public:
 private:
 	void BuildViewportImage();
 	void UpdateRequestedExtent(float availableWidth, float availableHeight) noexcept;
-	void BuildProgressOverlay() noexcept;
 	bool DrawOverlay(EditorIconService& icons, bool bDisableInteraction) noexcept;
 
 	ViewportRenderRequest m_renderRequest = {};
-	ViewportRenderProducts m_renderProducts = {};
-	UiTextureHandle m_finalColorTexture;
-	ViewportOutputAction m_outputAction = ViewportOutputAction::None;
+	ViewportPresentationSnapshot m_presentation = {};
 	std::unique_ptr<ViewportOverlay> m_overlay;
 };

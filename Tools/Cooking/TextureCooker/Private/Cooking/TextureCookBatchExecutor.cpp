@@ -9,12 +9,13 @@
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "ToolConsole.h"
-#include "ToolWorkProgressWriter.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <iostream>
+#include <syncstream>
 #include <string>
 #include <vector>
 
@@ -22,15 +23,13 @@ TextureCookBatchExecutor::TextureCookBatchExecutor(
     const std::vector<TextureCookRequest>& requests,
     std::span<const std::filesystem::path> sources,
     std::span<const Files::FilePublication> publication,
-    std::size_t memoryBudgetBytes,
-    ToolWorkProgressWriter& progress) :
+    std::size_t memoryBudgetBytes) :
     m_requests(requests),
     m_sources(sources),
     m_publication(publication),
     m_workers(Cooking::CookWorkerCount()),
     m_memoryLimiter(memoryBudgetBytes),
-    m_sourceMemoryLimiter(2 * MaximumTextureSourceBytes * m_workers),
-    m_progress(progress)
+    m_sourceMemoryLimiter(2 * MaximumTextureSourceBytes * m_workers)
 {
 }
 
@@ -45,7 +44,6 @@ TextureCookBatchExecutor::~TextureCookBatchExecutor()
 bool TextureCookBatchExecutor::Execute()
 {
 	m_results.assign(m_requests.size(), {});
-	m_completedRequests.store(0);
 	Cooking::RunCookRange(m_requests.size(), m_workers, CookRange, this);
 	return !ReportFirstFailure();
 }
@@ -102,7 +100,6 @@ void TextureCookBatchExecutor::CookRequest(std::uint32_t index)
 	Files::CleanupTemporaryFile(stagedPath);
 
 	CookTextureAsset(request, m_sources[index], stagedPath, m_memoryLimiter, m_sourceMemoryLimiter);
-	const std::size_t completed = ++m_completedRequests;
 	const auto sourceName = Strings::ToNarrow(request.sourcePath.filename().wstring());
-	m_progress.Report("Cooked texture", sourceName, completed, m_requests.size() + 1);
+	std::osyncstream(std::cout) << "Prepared texture " << sourceName << std::endl;
 }

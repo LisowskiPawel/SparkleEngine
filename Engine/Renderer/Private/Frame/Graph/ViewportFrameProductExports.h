@@ -1,7 +1,8 @@
 #pragma once
 
-class FrameGraphBuilder;
-struct RenderFrameGraphResources;
-struct RenderFrameGraphSettings;
+#include "Renderer/Public/Viewport/ViewportContracts.h"
 
-void ExportViewportFrameProducts(FrameGraphBuilder& builder, const RenderFrameGraphSettings& settings, const RenderFrameGraphResources& resources) noexcept;
+class FrameGraphBuilder;
+struct ViewportFrameProducts;
+
+void ExportViewportFrameProducts(FrameGraphBuilder& builder, RenderOutputFlags requestedOutputs, ViewportFrameProducts& products) noexcept;

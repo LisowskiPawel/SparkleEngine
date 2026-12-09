@@ -12,7 +12,6 @@
 class QHBoxLayout;
 class QListWidget;
 class QListWidgetItem;
-class QProgressBar;
 class QPushButton;
 class QTextEdit;
 class QTextDocument;
@@ -31,7 +30,6 @@ namespace SparkleLauncher
 		void RegisterRun(const QString& runId, const QString& title);
 		void DisplayOperationStarted(const QString& runId);
 		void AppendOperationOutput(const QString& runId, const QString& outputText);
-		void UpdateOperationProgress(const QString& runId, const QString& phase, quint64 completed, quint64 total);
 		void DisplayOperationFinished(const QString& runId, const OperationRecord& result);
 		void ShowRunOutput(const QString& runId);
 
@@ -43,10 +41,6 @@ namespace SparkleLauncher
 			QString Title;
 			QTextDocument* Output = nullptr;
 			bool bOutputEndsWithCarriageReturn = false;
-			QString ProgressPhase;
-			quint64 ProgressCompleted = 0;
-			quint64 ProgressTotal = 0;
-			bool bHasProgress = false;
 		};
 
 		QIcon IconForState(OperationStatus state) const;
@@ -58,12 +52,10 @@ namespace SparkleLauncher
 		void DisplayRunOutput(const RunRecord& run);
 		static void AppendRunOutput(RunRecord& run, const QString& text);
 		void UpdateRunItem(const RunRecord& run);
-		void ShowRunProgress(const RunRecord& run);
 		void SetExpanded(bool bExpanded);
 
 		QFrame* m_detailsPanel = nullptr;
 		QListWidget* m_runList = nullptr;
-		QProgressBar* m_progressBar = nullptr;
 		QTextEdit* m_operationOutput = nullptr;
 		QTextDocument* m_noticeDocument = nullptr;
 		QPushButton* m_toggleOutputButton = nullptr;

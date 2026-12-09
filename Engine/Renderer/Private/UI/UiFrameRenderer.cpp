@@ -1,16 +1,15 @@
 #include "PCH.h"
 #include "UI/UiFrameRenderer.h"
 
-#include "Frame/Graph/RenderProductGraphHandle.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Renderer/Public/UI/UiRenderPacket.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
 #include "RHI/Public/UI/RhiImGuiRenderer.h"
 #include "UI/UiRenderPacketPlayer.h"
+#include "Viewport/ViewportFrameProducts.h"
 
 UiFrameRenderer::UiFrameRenderer(RenderDeviceServices& deviceServices, bool bOwnsBackend) :
     m_deviceServices(deviceServices),
@@ -40,7 +39,7 @@ void UiFrameRenderer::BeginFrame() noexcept
 	}
 }
 
-void UiFrameRenderer::Render(const UiRenderPacket& packet, FrameGraph* frameGraph, ViewportRenderProducts& viewportProducts) noexcept
+void UiFrameRenderer::Render(const UiRenderPacket& packet, FrameGraph* frameGraph, const ViewportFrameProducts& viewportProducts) noexcept
 {
 	m_packetPlayer->SynchronizeTextures(packet, m_deviceServices.GetImGuiRenderer());
 
@@ -63,22 +62,21 @@ void UiFrameRenderer::Render(const UiRenderPacket& packet, FrameGraph* frameGrap
 	}
 }
 
-bool UiFrameRenderer::BeginViewportPresentation(FrameGraph& frameGraph, ViewportRenderProducts& viewportProducts) noexcept
+bool UiFrameRenderer::BeginViewportPresentation(FrameGraph& frameGraph, const ViewportFrameProducts& viewportProducts) noexcept
 {
-	const RenderProduct* product = viewportProducts.FindProduct(RenderOutputFlags::FinalColorLdr);
-	if (product == nullptr || !product->Handle)
+	const FrameGraphTextureHandle texture = viewportProducts.FinalColorLdr;
+	if (!texture.IsValid())
 	{
 		return false;
 	}
 
-	TransitionViewportProduct(frameGraph, viewportProducts, ResourceState::ShaderResource);
-	const FrameGraphResourceHandle resource = ToFrameGraphResourceHandle(product->Handle);
-	const RhiGpuDescriptorHandle shaderResourceView = frameGraph.ResolveShaderResourceView(FrameGraphTextureHandle{resource});
+	TransitionViewportProduct(frameGraph, texture, ResourceState::ShaderResource);
+	const RhiGpuDescriptorHandle shaderResourceView = frameGraph.ResolveShaderResourceView(texture);
 	const std::uint64_t textureId = m_deviceServices.GetImGuiRenderer().ResolveTextureId(shaderResourceView);
-	const UiTextureHandle viewportTexture = UiTextureHandle::Viewport(viewportProducts.GetGeneration());
+	const UiTextureHandle viewportTexture = UiTextureHandle::Viewport(viewportProducts.Generation);
 	if (textureId == 0u || !viewportTexture)
 	{
-		TransitionViewportProduct(frameGraph, viewportProducts, ResourceState::Common);
+		TransitionViewportProduct(frameGraph, texture, ResourceState::Common);
 		return false;
 	}
 
@@ -87,14 +85,9 @@ bool UiFrameRenderer::BeginViewportPresentation(FrameGraph& frameGraph, Viewport
 	return true;
 }
 
-void UiFrameRenderer::EndViewportPresentation(FrameGraph& frameGraph, const ViewportRenderProducts& viewportProducts) noexcept
+void UiFrameRenderer::RenderViewport(const UiRenderPacket& packet, FrameGraph* frameGraph, const ViewportFrameProducts& viewportProducts) noexcept
 {
-	TransitionViewportProduct(frameGraph, viewportProducts, ResourceState::Common);
-}
-
-void UiFrameRenderer::RenderViewport(const UiRenderPacket& packet, FrameGraph* frameGraph, ViewportRenderProducts& viewportProducts) noexcept
-{
-	const bool bMatchingViewportGeneration = frameGraph != nullptr && packet.ViewportGeneration == viewportProducts.GetGeneration();
+	const bool bMatchingViewportGeneration = frameGraph != nullptr && packet.ViewportGeneration == viewportProducts.Generation;
 	const bool bPresentingViewport = bMatchingViewportGeneration && (BeginViewportPresentation(*frameGraph, viewportProducts));
 	if (!bPresentingViewport)
 	{
@@ -112,7 +105,7 @@ void UiFrameRenderer::RenderViewport(const UiRenderPacket& packet, FrameGraph* f
 	}
 	if (bPresentingViewport)
 	{
-		EndViewportPresentation(*frameGraph, viewportProducts);
+		TransitionViewportProduct(*frameGraph, viewportProducts.FinalColorLdr, ResourceState::Common);
 	}
 }
 
@@ -134,21 +127,15 @@ void UiFrameRenderer::Play(const UiRenderPacket& packet) noexcept
 	m_packetPlayer->Render(packet, m_viewportTexture, m_viewportTextureId, m_deviceServices.GetImGuiRenderer(), m_deviceServices.GetCurrentGraphicsCommandList());
 }
 
-void UiFrameRenderer::TransitionViewportProduct(FrameGraph& frameGraph, const ViewportRenderProducts& viewportProducts, ResourceState after) noexcept
+void UiFrameRenderer::TransitionViewportProduct(FrameGraph& frameGraph, FrameGraphTextureHandle texture, ResourceState after) noexcept
 {
-	const RenderProduct* product = viewportProducts.FindProduct(RenderOutputFlags::FinalColorLdr);
-	if (product == nullptr || !product->Handle)
-	{
-		return;
-	}
-
-	const FrameGraphResourceHandle resourceHandle = ToFrameGraphResourceHandle(product->Handle);
-	const RhiResourceHandle resource = frameGraph.ResolveResource(FrameGraphTextureHandle{resourceHandle});
+	const RhiResourceHandle resource = frameGraph.ResolveResource(texture);
 	if (!resource)
 	{
 		return;
 	}
 
+	const FrameGraphResourceHandle resourceHandle = texture.GetResourceHandle();
 	const ResourceState before = frameGraph.GetTrackedResourceState(resourceHandle);
 	if (before == after)
 	{

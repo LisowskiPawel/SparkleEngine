@@ -7,7 +7,7 @@
 #include "Renderer/Public/UI/UiRenderPacket.h"
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
-#include "Viewport/ViewportOutputAction.h"
+#include "Renderer/Public/Viewport/ViewportPresentationSnapshot.h"
 #include "Viewport/ViewportOverlay.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
@@ -55,12 +55,11 @@ public:
 	RenderViewCameraData UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds);
 	// Install, replace or clear the viewport overlay after UI construction on the Editor thread.
 	void SetViewportOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept;
-	void SetViewportRenderProducts(const ViewportRenderProducts& products) noexcept;
-	void SetViewportFinalColorTexture(UiTextureHandle texture) noexcept;
+	void SetViewportPresentation(const ViewportPresentationSnapshot& presentation) noexcept;
 	void SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler);
 	void AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole = false);
 	bool ConsumeShaderReloadRequest() noexcept;
-	ViewportOutputAction ConsumeViewportOutputAction() noexcept;
+	bool ConsumeViewportCaptureRequest() noexcept;
 	UiRenderPacket ConsumeRenderPacket();
 
 	void Update();

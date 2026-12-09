@@ -3,9 +3,6 @@ set(TOOL_SUPPORT_PUBLIC_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/ToolMain.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/ProjectLevelCatalog.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/ToolOutputPaths.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/ToolWorkProgress.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/ToolWorkProgressEvent.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/ToolWorkProgressWriter.h
 )
 
 set(TOOL_SUPPORT_PRIVATE_SOURCES
@@ -18,8 +15,6 @@ set(TOOL_SUPPORT_PRIVATE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Projects/ProjectLevelCatalogValidator.h
 
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/ToolOutputPaths.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/ToolWorkProgress.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/ToolWorkProgressWriter.cpp
 )
 
 add_library(ToolSupport STATIC

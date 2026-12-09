@@ -68,12 +68,16 @@ CookFiles ObserveCookFiles(std::span<const std::filesystem::path> paths, std::ui
 	for (const auto& path : paths)
 	{
 		const auto normalized = CookDependencyPath(path);
-		const auto state = ObserveCookFile(normalized);
-		if (state.changed > observedBefore)
+		const auto [file, bInserted] = files.try_emplace(normalized);
+		if (!bInserted)
+		{
+			continue;
+		}
+		file->second = ObserveCookFile(normalized);
+		if (file->second.changed > observedBefore)
 		{
 			throw Diagnostics::Error("Cook dependency changed during preparation: " + Strings::ToNarrow(normalized.wstring()));
 		}
-		files.emplace(normalized, state);
 	}
 	return files;
 }

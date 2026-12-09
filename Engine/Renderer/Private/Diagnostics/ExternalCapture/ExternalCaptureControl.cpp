@@ -1,15 +1,17 @@
 #include "PCH.h"
 #include "Diagnostics/ExternalCapture/ExternalCaptureControl.h"
 
-void ArmExternalCapture(RhiExternalCapture& capture, const RenderExternalCaptureCommand& command, const ViewportRenderProducts& products) noexcept
+#include "Viewport/ViewportFrameProducts.h"
+
+void ArmExternalCapture(RhiExternalCapture& capture, const RenderExternalCaptureCommand& command, const ViewportFrameProducts& products) noexcept
 {
 	const auto snapshot = capture.Observe();
 	if (snapshot.RequestId != command.RequestId)
 	{
 		return;
 	}
-	const bool bProductUnavailableContextToken = snapshot.ContextToken == 0 || products.GetGeneration() != snapshot.ContextToken;
-	const bool bCaptureProductUnavailable = bProductUnavailableContextToken || (!products.HasOutput(RenderOutputFlags::FinalColorLdr));
+	const bool bProductUnavailableContextToken = snapshot.ContextToken == 0 || products.Generation != snapshot.ContextToken;
+	const bool bCaptureProductUnavailable = bProductUnavailableContextToken || !products.FinalColorLdr.IsValid();
 
 	if (bCaptureProductUnavailable)
 	{

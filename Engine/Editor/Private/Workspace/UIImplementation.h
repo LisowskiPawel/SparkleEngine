@@ -30,14 +30,13 @@ public:
 	const ViewportRenderRequest& GetViewportRenderRequest() const noexcept;
 	RenderViewCameraData UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds);
 	void SetViewportOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept;
-	void SetViewportRenderProducts(const ViewportRenderProducts& products) noexcept;
-	void SetViewportFinalColorTexture(UiTextureHandle texture) noexcept;
+	void SetViewportPresentation(const ViewportPresentationSnapshot& presentation) noexcept;
 	void SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler);
 
 	void AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole);
 
 	bool ConsumeShaderReloadRequest() noexcept;
-	ViewportOutputAction ConsumeViewportOutputAction() noexcept;
+	bool ConsumeViewportCaptureRequest() noexcept;
 	UiRenderPacket ConsumeRenderPacket();
 
 	void Update();
@@ -82,4 +81,5 @@ private:
 	std::unique_ptr<ImGuiRenderPacketBuilder> m_renderPacketBuilder;
 	UiRenderPacket m_renderPacket;
 	bool m_bShaderReloadRequested = false;
+	bool m_bViewportCaptureRequested = false;
 };

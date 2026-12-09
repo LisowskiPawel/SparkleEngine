@@ -40,7 +40,6 @@ namespace SparkleLauncher
 		void CleanSelectedOperation();
 		void DisplayOperationStarted(const QString& runId);
 		void AppendOperationOutput(const QString& runId, const QString& outputText);
-		void UpdateOperationProgress(const QString& runId, const QString& phase, quint64 completed, quint64 total);
 		void DisplayOperationFinished(const QString& runId, const OperationRecord& result);
 
 	private:

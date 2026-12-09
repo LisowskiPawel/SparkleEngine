@@ -5,7 +5,6 @@
 
 namespace RayTracingHitData
 {
-	static const uint InstanceFlagValid = 1u << 0u;
 	static const uint InstanceFlagTwoSided = 1u << 2u;
 }
 
@@ -22,7 +21,6 @@ struct RayTracingHitInstance
 {
 	uint FirstVertex;
 	uint FirstIndex;
-	uint IndexCount;
 	uint MaterialSlot;
 	uint Flags;
 };

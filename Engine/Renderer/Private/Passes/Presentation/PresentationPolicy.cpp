@@ -8,7 +8,6 @@ bool IsSceneColorHdr(RenderViewMode viewMode)
 	switch (viewMode)
 	{
 		case RenderViewMode::Lit:
-		case RenderViewMode::ReferencePathTracer:
 		case RenderViewMode::Wireframe:
 		case RenderViewMode::GBufferEmissive:
 		case RenderViewMode::DirectDiffuse:
@@ -35,6 +34,6 @@ bool IsSceneColorHdr(RenderViewMode viewMode)
 
 SceneUpscalingMethod ResolveSceneUpscalingMethod(RenderViewMode viewMode)
 {
-	const bool bUseLinearUpscaling = viewMode == RenderViewMode::ReferencePathTracer || !IsSceneColorHdr(viewMode);
+	const bool bUseLinearUpscaling = !IsSceneColorHdr(viewMode);
 	return bUseLinearUpscaling ? SceneUpscalingMethod::Linear : SceneUpscalingMethod::ConfiguredProvider;
 }

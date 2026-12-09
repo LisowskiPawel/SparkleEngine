@@ -17,7 +17,6 @@ struct RenderGpuMeshHitDataOffsets final
 {
 	std::uint32_t FirstVertex = 0;
 	std::uint32_t FirstIndex = 0;
-	std::uint32_t IndexCount = 0;
 };
 
 using MeshHitDataOffsets = std::unordered_map<const GpuMesh*, RenderGpuMeshHitDataOffsets>;
@@ -51,10 +50,7 @@ static RenderGpuMeshHitDataOffsets ResolveMeshOffsets(MeshHitDataOffsets& meshOf
 		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work references invalid mesh hit data.");
 	}
 
-	const RenderGpuMeshHitDataOffsets offsets{
-	    .FirstVertex = static_cast<std::uint32_t>(payloads.Vertices.size()),
-	    .FirstIndex = static_cast<std::uint32_t>(payloads.Indices.size()),
-	    .IndexCount = static_cast<std::uint32_t>(meshIndices.size())};
+	const RenderGpuMeshHitDataOffsets offsets{.FirstVertex = static_cast<std::uint32_t>(payloads.Vertices.size()), .FirstIndex = static_cast<std::uint32_t>(payloads.Indices.size())};
 
 	payloads.Vertices.insert(payloads.Vertices.end(), meshVertices.begin(), meshVertices.end());
 	if (mesh.HasSkinInfluences())
@@ -79,7 +75,6 @@ static void Clear(RenderGpuRayTracingPayloads& payloads) noexcept
 	payloads.SkinInfluences.clear();
 	payloads.Indices.clear();
 	payloads.Instances.clear();
-	payloads.InstanceCount = 0u;
 }
 
 static void PrepareInstances(const PreparedRenderScene& preparedScene, RenderGpuRayTracingPayloads& payloads, MeshHitDataOffsets& meshOffsets)
@@ -134,9 +129,8 @@ static void AppendInstance(
 	payloads.Instances[input.GpuSceneSlot] = RayTracingHitInstance{
 	    .FirstVertex = offsets.FirstVertex,
 	    .FirstIndex = offsets.FirstIndex,
-	    .IndexCount = offsets.IndexCount,
 	    .MaterialSlot = draw.MaterialSlot,
-	    .Flags = RayTracingHitData::InstanceFlagValid | (material.bDoubleSided ? RayTracingHitData::InstanceFlagTwoSided : 0u)};
+	    .Flags = material.bDoubleSided ? RayTracingHitData::InstanceFlagTwoSided : 0u};
 }
 
 void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, const GpuMeshCache& meshes, RenderGpuRayTracingPayloads& payloads)
@@ -164,6 +158,4 @@ void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, 
 	{
 		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work produced no geometry payload.");
 	}
-
-	payloads.InstanceCount = static_cast<std::uint32_t>(payloads.Instances.size());
 }

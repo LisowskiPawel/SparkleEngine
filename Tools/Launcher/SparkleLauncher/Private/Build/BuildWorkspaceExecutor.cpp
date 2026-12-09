@@ -1,7 +1,6 @@
 #include "SparkleLauncher/BuildWorkspaceOperations.h"
 
 #include "Build/BuildWorkspaceFailure.h"
-#include "Operations/LauncherOperationProgress.h"
 #include "Dependencies/SourceDependencySync.h"
 
 #include <optional>
@@ -58,18 +57,15 @@ namespace SparkleLauncher
 
 		if (plan.Kind == BuildWorkspaceOperationKind::SyncCode)
 		{
-			return RunSourceDependencySync(plan, std::move(operation), outputCallback, cancellation);
+			return RunSourceDependencySync(plan, std::move(operation), cancellation);
 		}
 
-		for (std::size_t stepIndex = 0; stepIndex < plan.Steps.size(); ++stepIndex)
+		for (const auto& step : plan.Steps)
 		{
-			const BuildWorkspaceOperationStep& step = plan.Steps[stepIndex];
-			ReportOperationProgress(outputCallback, step.DisplayName, stepIndex, plan.Steps.size());
 			if (!RunBuildWorkspaceStep(step, outputCallback, operation, cancellation))
 			{
 				return operation;
 			}
-			ReportOperationProgress(outputCallback, step.DisplayName, stepIndex + 1, plan.Steps.size());
 		}
 		MarkOperationFinished(operation, OperationStatus::Succeeded, 0);
 		return operation;

@@ -21,8 +21,6 @@ set(SPARKLE_LAUNCHER_CORE_FOUNDATION_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Editor/EditorShaderCompilation.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherRootResolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherRootResolver.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Operations/LauncherOperationProgress.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Operations/LauncherOperationProgress.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherStatePaths.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherStatePaths.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Operations/OperationModel.cpp

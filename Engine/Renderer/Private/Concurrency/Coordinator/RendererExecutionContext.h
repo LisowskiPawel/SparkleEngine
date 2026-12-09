@@ -17,7 +17,7 @@ class Window;
 struct RhiDeviceLaunch;
 struct RendererExecutionConfig;
 struct RenderExecutionRequest;
-struct ViewportRenderProducts;
+struct ViewportFrameProducts;
 
 class RendererExecutionContext final
 {
@@ -31,7 +31,7 @@ private:
 	void ExecuteFrame(RenderExecutionRequest request) noexcept;
 	void ExecuteControl(RendererExecutionControl control) noexcept;
 
-	const ViewportRenderProducts& GetViewportRenderProducts() const noexcept;
+	const ViewportFrameProducts& GetViewportFrameProducts() const noexcept;
 	UiTextureHandle GetViewportPresentationTexture() const noexcept;
 	std::vector<ViewportCaptureCompletion> TakeCompletedViewportCaptures();
 	std::uint64_t GetShaderGeneration() const noexcept;

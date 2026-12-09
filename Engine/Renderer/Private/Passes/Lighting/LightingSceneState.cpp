@@ -128,18 +128,6 @@ static std::uint64_t AppendSkyState(std::uint64_t hash, const RenderSkyData& sky
 	return Hash::ContinueFnv1a64Value(hash, sky.texture->ShaderResourceView.Value);
 }
 
-std::uint64_t BuildLightingSceneInvalidationHash(const PreparedRenderScene& scene) noexcept
-{
-	const LightingSceneStateIdentity identity = BuildLightingSceneStateIdentity(scene);
-	std::uint64_t hash = Hash::kFnv64OffsetBasis;
-	hash = Hash::ContinueFnv1a64Value(hash, identity.Geometry);
-	hash = Hash::ContinueFnv1a64Value(hash, identity.Deformation);
-	hash = Hash::ContinueFnv1a64Value(hash, identity.Materials);
-	hash = Hash::ContinueFnv1a64Value(hash, identity.Lights);
-	hash = Hash::ContinueFnv1a64Value(hash, identity.Environment);
-	return Hash::FinalizeFnv1a64(hash);
-}
-
 static std::uint64_t HashGeometryState(const PreparedRenderScene& scene) noexcept
 {
 	std::uint64_t geometry = Hash::kFnv64OffsetBasis;
@@ -187,12 +175,14 @@ static std::uint64_t HashLightsState(const PreparedRenderScene& scene) noexcept
 	return Hash::FinalizeFnv1a64(lights);
 }
 
-LightingSceneStateIdentity BuildLightingSceneStateIdentity(const PreparedRenderScene& scene) noexcept
+std::uint64_t BuildLightingSceneInvalidationHash(const PreparedRenderScene& scene) noexcept
 {
-	return LightingSceneStateIdentity{
-	    .Geometry = HashGeometryState(scene),
-	    .Deformation = HashDeformationState(scene),
-	    .Materials = HashMaterialState(scene),
-	    .Lights = HashLightsState(scene),
-	    .Environment = Hash::FinalizeFnv1a64(AppendSkyState(Hash::kFnv64OffsetBasis, scene.sky))};
+	const std::uint64_t environment = Hash::FinalizeFnv1a64(AppendSkyState(Hash::kFnv64OffsetBasis, scene.sky));
+	std::uint64_t hash = Hash::kFnv64OffsetBasis;
+	hash = Hash::ContinueFnv1a64Value(hash, HashGeometryState(scene));
+	hash = Hash::ContinueFnv1a64Value(hash, HashDeformationState(scene));
+	hash = Hash::ContinueFnv1a64Value(hash, HashMaterialState(scene));
+	hash = Hash::ContinueFnv1a64Value(hash, HashLightsState(scene));
+	hash = Hash::ContinueFnv1a64Value(hash, environment);
+	return Hash::FinalizeFnv1a64(hash);
 }

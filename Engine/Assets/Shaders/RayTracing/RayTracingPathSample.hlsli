@@ -8,10 +8,8 @@ namespace PathSample
 	struct DirectionSample
 	{
 		float3 DirectionWorld;
-		float PdfW;
 		float3 DiffuseThroughput;
 		float3 SpecularThroughput;
-		bool bDelta;
 		bool bHasSupport;
 	};
 

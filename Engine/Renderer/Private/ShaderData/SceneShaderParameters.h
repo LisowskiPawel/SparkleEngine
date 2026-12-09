@@ -8,7 +8,6 @@
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "Scene/Materials/MaterialEmissionControls.h"
 #include "ShaderData/FrameUniformData.h"
-#include "ShaderData/RayTracingHitUniformData.h"
 #include "ShaderData/SkyUniformData.h"
 #include "View/RenderView.h"
 
@@ -104,7 +103,7 @@ template <typename TParameterInstance> void BindSceneShaderParameters(FrameGraph
 			parameters->ViewTemporal = frame.View.temporalUniform;
 		}
 	}
-	if constexpr (requires { parameters->Sky; } || requires { parameters->SceneLighting; } || requires { parameters->RayTracingHitConstants; } || requires { parameters->MaterialTextureTable; })
+	if constexpr (requires { parameters->Sky; } || requires { parameters->SceneLighting; } || requires { parameters->MaterialTextureTable; })
 	{
 		if constexpr (requires { parameters->Sky; })
 		{
@@ -113,10 +112,6 @@ template <typename TParameterInstance> void BindSceneShaderParameters(FrameGraph
 		if constexpr (requires { parameters->SceneLighting; })
 		{
 			parameters->SceneLighting = frame.PreparedScene.gpuBindings->Lighting.Uniform;
-		}
-		if constexpr (requires { parameters->RayTracingHitConstants; })
-		{
-			parameters->RayTracingHitConstants = RayTracingHitUniformData{.RayTracingHitInstanceCount = frame.PreparedScene.gpuBindings->RayTracing.InstanceCount};
 		}
 		if constexpr (requires { parameters->MaterialTextureTable; })
 		{

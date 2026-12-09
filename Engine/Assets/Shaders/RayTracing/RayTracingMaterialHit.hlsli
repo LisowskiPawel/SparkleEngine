@@ -65,9 +65,6 @@ RayTracingHitSurfaceData ReconstructRayTracingHitSurface(RayTracingTraceResult t
 	surface.AlphaMode = evaluatedTriangle.Material.AlphaMode;
 
 	surface.GpuSceneSlot = mesh.GpuSceneSlot;
-	surface.InstanceId = trace.InstanceId;
-	surface.PrimitiveIndex = trace.PrimitiveIndex;
-	surface.bEmissionTwoSided = bTwoSided;
 
 	return surface;
 }

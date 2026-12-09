@@ -6,7 +6,6 @@
 #include "Dependencies/SourceDependencyCacheAccess.h"
 #include "Maintenance/MaintenanceCleanExecution.h"
 #include "Levels/LevelSelectionCommit.h"
-#include "Operations/LauncherOperationProgress.h"
 #include "ToolOutputPaths.h"
 #include "Workspace/LauncherProductPaths.h"
 
@@ -34,13 +33,12 @@ namespace SparkleLauncher
 		return std::ranges::any_of(plan.Steps, [&buildRoot](const MaintenanceCleanStep& step) { return Paths::IsUnderRoot(step.DestructivePath, buildRoot); });
 	}
 
-	static bool RunCleanSteps(const MaintenanceOperationPlan& plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation, OperationRecord& operation)
+	static bool RunCleanSteps(const MaintenanceOperationPlan& plan, std::stop_token cancellation, OperationRecord& operation)
 	{
 		const auto& steps = plan.Steps;
 		for (std::size_t stepIndex = 0; stepIndex < steps.size(); ++stepIndex)
 		{
 			const auto& step = steps[stepIndex];
-			ReportOperationProgress(outputCallback, step.DisplayName, stepIndex, steps.size());
 			if (cancellation.stop_requested())
 			{
 				FinishCanceledClean(operation, stepIndex);
@@ -53,7 +51,6 @@ namespace SparkleLauncher
 				MarkOperationFinished(operation, OperationStatus::Failed);
 				return false;
 			}
-			ReportOperationProgress(outputCallback, step.DisplayName, stepIndex + 1, steps.size());
 		}
 		if (cancellation.stop_requested())
 		{
@@ -63,7 +60,7 @@ namespace SparkleLauncher
 		return true;
 	}
 
-	OperationRecord RunLauncherOperationPlan(MaintenanceOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation)
+	OperationRecord RunLauncherOperationPlan(MaintenanceOperationPlan plan, const Process::ChildProcessOutputCallback&, std::stop_token cancellation)
 	{
 		OperationRecord operation = std::move(plan.Operation);
 		MarkOperationStarted(operation, operation.LogPath);
@@ -98,7 +95,7 @@ namespace SparkleLauncher
 				return operation;
 			}
 		}
-		if (!RunCleanSteps(plan, outputCallback, cancellation, operation))
+		if (!RunCleanSteps(plan, cancellation, operation))
 		{
 			return operation;
 		}

@@ -5,13 +5,10 @@
 #include "Cooking/TextureCookMemoryLimiter.h"
 #include "Core/Public/Files/FileSetPublication.h"
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
-
-class ToolWorkProgressWriter;
 
 class TextureCookBatchExecutor final
 {
@@ -20,8 +17,7 @@ public:
 	    const std::vector<TextureCookRequest>& requests,
 	    std::span<const std::filesystem::path> sources,
 	    std::span<const Files::FilePublication> publication,
-	    std::size_t memoryBudgetBytes,
-	    ToolWorkProgressWriter& progress);
+	    std::size_t memoryBudgetBytes);
 	~TextureCookBatchExecutor();
 
 	TextureCookBatchExecutor(const TextureCookBatchExecutor&) = delete;
@@ -40,7 +36,5 @@ private:
 	const std::uint32_t m_workers;
 	TextureCookMemoryLimiter m_memoryLimiter;
 	TextureCookMemoryLimiter m_sourceMemoryLimiter;
-	ToolWorkProgressWriter& m_progress;
-	std::atomic<std::size_t> m_completedRequests{0};
 	std::vector<std::exception_ptr> m_results;
 };

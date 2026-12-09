@@ -5,8 +5,7 @@
 
 struct SPARKLE_RENDERER_API ViewportPresentationSnapshot final
 {
-	ViewportRenderProducts Products;
+	std::uint64_t Generation = 0;
+	RenderViewportExtent Extent = {};
 	UiTextureHandle Texture;
 };
-
-static_assert(sizeof(ViewportPresentationSnapshot) <= 2048);

@@ -23,7 +23,6 @@ struct ViewModePresentation final
 
 static constexpr auto viewModePresentations = std::to_array<ViewModePresentation>(
     {{RenderViewMode::Lit, EditorIcons::EditorIcon::ViewLit, "Lit", ""},
-        {RenderViewMode::ReferencePathTracer, EditorIcons::EditorIcon::ViewLit, "Reference Path Tracer", ""},
         {RenderViewMode::Wireframe, EditorIcons::EditorIcon::ViewMode, "Wireframe", ""},
         {RenderViewMode::GpuSceneInstances, EditorIcons::EditorIcon::ViewMode, "GPU Scene Instances", ""},
         {RenderViewMode::GBufferDiffuse, EditorIcons::EditorIcon::ViewDiffuse, "GBuffer Diffuse", "GBuffer"},

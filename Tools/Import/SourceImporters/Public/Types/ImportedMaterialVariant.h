@@ -17,8 +17,7 @@ struct ImportedMaterialVariant
 
 struct ImportedMaterialVariantMapping
 {
-	std::uint32_t sourceMeshIndex = 0;
-	std::uint32_t sourcePrimitiveIndex = 0;
+	ImportedMeshPrimitiveIndex primitiveIndex = kInvalidImportedMeshPrimitiveIndex;
 	ImportedMaterialVariantIndex variantIndex = kInvalidImportedMaterialVariantIndex;
 	ImportedMaterialIndex materialIndex = kInvalidImportedMaterialIndex;
 };

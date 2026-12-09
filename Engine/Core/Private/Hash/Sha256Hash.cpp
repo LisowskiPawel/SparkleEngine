@@ -81,17 +81,6 @@ namespace Hash
 		BCRYPT_HASH_HANDLE m_hash = nullptr;
 	};
 
-	bool TrySha256(const void* data, size_t size, Sha256Digest& outHash, std::string& outErrorMessage)
-	{
-		outHash = {};
-		outErrorMessage.clear();
-
-		Sha256Context context;
-		const bool bInitialized = context.Initialize(outErrorMessage);
-		const bool bUpdated = bInitialized && context.Update(data, size, outErrorMessage);
-		return bUpdated && context.Finish(outHash, outErrorMessage);
-	}
-
 	bool TrySha256File(const std::filesystem::path& path, Sha256Digest& outHash, std::string& outErrorMessage)
 	{
 		outHash = {};
@@ -139,20 +128,18 @@ namespace Hash
 
 	bool TrySha256Hex(std::span<const std::byte> bytes, std::string& outHashHex, std::string& outErrorMessage)
 	{
+		outErrorMessage.clear();
 		Sha256Digest hash{};
-		if (!TrySha256(bytes.data(), bytes.size(), hash, outErrorMessage))
+		Sha256Context context;
+		const bool bInitialized = context.Initialize(outErrorMessage);
+		const bool bUpdated = bInitialized && context.Update(bytes.data(), bytes.size(), outErrorMessage);
+		if (!bUpdated || !context.Finish(hash, outErrorMessage))
 		{
 			outHashHex.clear();
 			return false;
 		}
 		outHashHex = Sha256ToHex(hash);
 		return true;
-	}
-
-	bool TrySha256Hex(std::string_view text, std::string& outHashHex, std::string& outErrorMessage)
-	{
-		const auto bytes = std::as_bytes(std::span<const char>(text.data(), text.size()));
-		return TrySha256Hex(bytes, outHashHex, outErrorMessage);
 	}
 
 }

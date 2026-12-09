@@ -41,7 +41,7 @@ struct RenderSceneGpuRayTracingBindings final
 	RenderSceneGpuBufferBinding SkinInfluences;
 	RenderSceneGpuBufferBinding Indices;
 	RenderSceneGpuBufferBinding Instances;
-	std::uint32_t InstanceCount = 0u;
+	bool bHasHitInstances = false;
 };
 
 struct RenderSceneGpuBindings final

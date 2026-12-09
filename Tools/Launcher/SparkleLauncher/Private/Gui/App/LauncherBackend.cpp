@@ -3,6 +3,7 @@
 #include "Gui/Operations/LauncherOperationService.h"
 #include "Operations/LauncherOperationExecution.h"
 
+#include <QtCore/QByteArrayView>
 #include <QtCore/QMetaObject>
 
 #include <memory>
@@ -53,19 +54,13 @@ namespace SparkleLauncher
 		    this,
 		    [this, runId = std::move(runId), outputText = std::move(outputText)]
 		    {
-			    m_progressDecoders[runId].Consume(
-			        outputText,
-			        [this, &runId](std::string_view output)
-			        {
-				        const auto text = QString::fromUtf8(output.data(), static_cast<qsizetype>(output.size()));
-				        emit OperationOutputReceived(runId, text);
-			        },
-			        [this, &runId](const ToolWorkProgress& progress)
-			        {
-				        const auto phase = QString::fromUtf8(progress.phase.data(), static_cast<qsizetype>(progress.phase.size()));
-
-				        emit OperationProgressReceived(runId, phase, static_cast<quint64>(progress.completed), static_cast<quint64>(progress.total));
-			        });
+			    auto decoder = m_outputDecoders.try_emplace(runId, QStringDecoder::Utf8).first;
+			    const QByteArrayView bytes(outputText.data(), static_cast<qsizetype>(outputText.size()));
+			    const QString text = decoder->second(bytes);
+			    if (!text.isEmpty())
+			    {
+				    emit OperationOutputReceived(runId, text);
+			    }
 		    },
 		    Qt::QueuedConnection);
 	}
@@ -76,16 +71,16 @@ namespace SparkleLauncher
 		    this,
 		    [this, runId = std::move(runId), record = std::move(record)]
 		    {
-			    auto progressDecoder = m_progressDecoders.find(runId);
-			    if (progressDecoder != m_progressDecoders.end())
+			    const auto decoder = m_outputDecoders.find(runId);
+			    if (decoder != m_outputDecoders.end())
 			    {
-				    progressDecoder->Flush(
-				        [this, &runId](std::string_view output)
-				        {
-					        const auto text = QString::fromUtf8(output.data(), static_cast<qsizetype>(output.size()));
-					        emit OperationOutputReceived(runId, text);
-				        });
-				    m_progressDecoders.erase(progressDecoder);
+				    QChar trailing;
+				    const auto result = decoder->second.finalize(&trailing, 1);
+				    if (result.next != &trailing)
+				    {
+					    emit OperationOutputReceived(runId, QString(trailing));
+				    }
+				    m_outputDecoders.erase(decoder);
 			    }
 			    emit OperationFinished(runId, record);
 		    },

@@ -7,7 +7,6 @@
 #include "Cli/ShaderCompilerExitCodes.h"
 #include "Cooking/GlobalShaderCooker.h"
 #include "ToolConsole.h"
-#include "ToolWorkProgressWriter.h"
 
 #include <iostream>
 #include <exception>
@@ -17,10 +16,9 @@ static void PrintExportCompletion(const std::filesystem::path& manifest);
 
 int CookShaders(const ShaderCookSettings& settings)
 {
-	ToolWorkProgressWriter progressOutput(std::cout);
 	try
 	{
-		const ShaderCookResult cookResult = CookGlobalShaders(settings, [&progressOutput](const ToolWorkProgressEvent& progress) { progressOutput.Report(progress); });
+		const ShaderCookResult cookResult = CookGlobalShaders(settings);
 		PrintExportCompletion(cookResult.debugManifestPath);
 		return cookResult.bHasCookedShaders ? kExitCodeSuccess : kExitCodeNoWork;
 	}

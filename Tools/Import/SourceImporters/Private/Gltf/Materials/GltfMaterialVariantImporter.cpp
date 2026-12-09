@@ -1,6 +1,7 @@
 #include "PCH.h"
 
 #include "Gltf/Materials/GltfMaterialVariantImporter.h"
+#include "Gltf/Geometry/GltfGeometryImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cgltf.h>
@@ -47,6 +48,11 @@ public:
 
 	static void ImportPrimitiveMappings(const cgltf_data& data, const cgltf_primitive& primitive, std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex, ImportedScene& importedScene)
 	{
+		if (primitive.mappings_count == 0)
+		{
+			return;
+		}
+		const auto importedPrimitive = GltfGeometryImporter::FindImportedPrimitiveIndex(importedScene, sourceMeshIndex, sourcePrimitiveIndex);
 		for (cgltf_size mappingIndex = 0; mappingIndex < primitive.mappings_count; ++mappingIndex)
 		{
 			const cgltf_material_mapping& mapping = primitive.mappings[mappingIndex];
@@ -68,8 +74,7 @@ public:
 			}
 
 			ImportedMaterialVariantMapping importedMapping;
-			importedMapping.sourceMeshIndex = sourceMeshIndex;
-			importedMapping.sourcePrimitiveIndex = sourcePrimitiveIndex;
+			importedMapping.primitiveIndex = importedPrimitive;
 			importedMapping.variantIndex = static_cast<ImportedMaterialVariantIndex>(sourceVariantIndex);
 			importedMapping.materialIndex = materialIndex;
 			importedScene.materialVariantMappings.push_back(importedMapping);

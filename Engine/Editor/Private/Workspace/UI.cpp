@@ -26,14 +26,9 @@ void UI::SetViewportOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept
 	m_implementation->SetViewportOverlay(std::move(overlay));
 }
 
-void UI::SetViewportRenderProducts(const ViewportRenderProducts& products) noexcept
+void UI::SetViewportPresentation(const ViewportPresentationSnapshot& presentation) noexcept
 {
-	m_implementation->SetViewportRenderProducts(products);
-}
-
-void UI::SetViewportFinalColorTexture(UiTextureHandle texture) noexcept
-{
-	m_implementation->SetViewportFinalColorTexture(texture);
+	m_implementation->SetViewportPresentation(presentation);
 }
 
 void UI::SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler)
@@ -51,9 +46,9 @@ bool UI::ConsumeShaderReloadRequest() noexcept
 	return m_implementation->ConsumeShaderReloadRequest();
 }
 
-ViewportOutputAction UI::ConsumeViewportOutputAction() noexcept
+bool UI::ConsumeViewportCaptureRequest() noexcept
 {
-	return m_implementation->ConsumeViewportOutputAction();
+	return m_implementation->ConsumeViewportCaptureRequest();
 }
 
 UiRenderPacket UI::ConsumeRenderPacket()

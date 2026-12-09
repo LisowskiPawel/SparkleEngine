@@ -34,8 +34,8 @@ namespace ShadowRays
 		const bool bDirectionalShadowsEnabled = lightSample.bIsDirectional && (RayTracedDirectionalShadowsEnabled != 0u);
 		const bool bLocalShadowsEnabled = !lightSample.bIsDirectional && (RayTracedLocalLightShadowsEnabled != 0u);
 		const bool bShadowsEnabled = bDirectionalShadowsEnabled || bLocalShadowsEnabled;
-		const bool bLocalLightTooClose = !lightSample.bIsDirectional && lightSample.VisibilityDistance <= MinimumShadowTMin;
-		const float maxDistance = lightSample.bIsDirectional ? RayTracedShadowMaxDistance : lightSample.VisibilityDistance;
+		const bool bLocalLightTooClose = !lightSample.bIsDirectional && lightSample.Distance <= MinimumShadowTMin;
+		const float maxDistance = lightSample.bIsDirectional ? RayTracedShadowMaxDistance : lightSample.Distance;
 		immediateSignal = BuildUnshadowedSignal(maxDistance);
 		if (!bCastsShadow || !bShadowsEnabled || bLocalLightTooClose)
 		{
@@ -44,7 +44,7 @@ namespace ShadowRays
 
 		request.OriginWorld = positionWorld + normalize(normalWorld) * RayTracedShadowNormalBias;
 		request.DirectionWorld = lightSample.DirectionWorld;
-		request.MaxDistance = lightSample.bIsDirectional ? RayTracedShadowMaxDistance : max(lightSample.VisibilityDistance - MinimumShadowTMin, MinimumShadowTMin);
+		request.MaxDistance = lightSample.bIsDirectional ? RayTracedShadowMaxDistance : max(lightSample.Distance - MinimumShadowTMin, MinimumShadowTMin);
 		return true;
 	}
 

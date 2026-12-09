@@ -95,7 +95,7 @@ void UI::Implementation::ExecuteMenuAction(MainMenuAction action)
 		case MainMenuAction::None:
 			return;
 		case MainMenuAction::CaptureViewport:
-			m_viewportPanel->RequestOutputAction(ViewportOutputAction::CapturePresentation);
+			m_bViewportCaptureRequested = true;
 			return;
 		case MainMenuAction::CompileShaders:
 		case MainMenuAction::CompileShaderSymbols:

@@ -17,7 +17,6 @@ struct ViewCameraUniformData;
 struct ViewTemporalUniformData;
 struct SceneLightingUniformData;
 struct SkyUniformData;
-struct RayTracingHitUniformData;
 
 template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::disjunction_v<
     std::is_same<T, FrameUniformData>,
@@ -25,8 +24,7 @@ template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::di
     std::is_same<T, ViewCameraUniformData>,
     std::is_same<T, ViewTemporalUniformData>,
     std::is_same<T, SceneLightingUniformData>,
-    std::is_same<T, SkyUniformData>,
-    std::is_same<T, RayTracingHitUniformData>>;
+    std::is_same<T, SkyUniformData>>;
 
 template <typename TResource, std::size_t ArrayCount = 1> struct ShaderTextureSRVField;
 

@@ -2,7 +2,6 @@
 
 #include "../RendererAPI.h"
 #include "../Settings/EngineRenderingDisplayTypes.h"
-#include "Core/Public/Hash/HashUtils.h"
 #include "RenderViewMode.h"
 #include "RHI/Public/Formats/PixelFormat.h"
 
@@ -10,9 +9,6 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-
-class FramePipeline;
-struct ViewportFrameProducts;
 
 enum class RenderViewKind : std::uint8_t
 {
@@ -27,7 +23,6 @@ enum class RenderOutputFlags : std::uint16_t
 	SceneDepth = 1 << 1,
 	Normals = 1 << 3,
 	Radiance = 1 << 5,
-	RadianceSecondMoment = 1 << 6,
 };
 
 SPARKLE_RENDERER_API RenderOutputFlags operator|(RenderOutputFlags lhs, RenderOutputFlags rhs) noexcept;
@@ -75,39 +70,6 @@ struct SPARKLE_RENDERER_API RenderViewSelectionToken
 	explicit operator bool() const noexcept;
 };
 
-struct SPARKLE_RENDERER_API RenderProductHandle
-{
-	std::uint64_t Value = 0;
-
-	explicit operator bool() const noexcept;
-};
-
-enum class RenderProductFormat : std::uint8_t
-{
-	Unknown = 0,
-	ColorLdr = 1,
-	ColorHdr = 2,
-	DepthStencil = 3,
-	Float = 5,
-};
-
-struct RenderProductSamplePrefix final
-{
-	Hash::Sha256Digest RenderIdentitySha256 = {};
-	std::uint64_t SampleCount = 0;
-	std::uint64_t TargetSampleCount = 0;
-
-	bool operator==(const RenderProductSamplePrefix&) const noexcept = default;
-};
-
-struct RenderProduct
-{
-	RenderProductHandle Handle = {};
-	RenderViewportExtent Extent = {};
-	RenderProductFormat Format = RenderProductFormat::Unknown;
-	RenderProductSamplePrefix SamplePrefix = {};
-};
-
 struct SPARKLE_RENDERER_API ViewportCaptureRequest
 {
 	RenderOutputFlags Output = RenderOutputFlags::FinalColorLdr;
@@ -127,9 +89,6 @@ struct SPARKLE_RENDERER_API ViewportCaptureResult
 {
 	ViewportCaptureStatus Status = ViewportCaptureStatus::Failed;
 	std::uint64_t FrameId = 0;
-	std::uint64_t SceneGeneration = 0;
-	std::uint64_t ProviderGeneration = 0;
-	RenderProductSamplePrefix SamplePrefix = {};
 	std::string FailureReason;
 
 	explicit operator bool() const noexcept;
@@ -165,119 +124,14 @@ struct SPARKLE_RENDERER_API ViewportCaptureReadback
 	PixelFormat Format = PixelFormat::Unknown;
 };
 
-enum class ViewportRenderAction : std::uint8_t
-{
-	None = 0,
-	Pause,
-	Resume,
-	Restart,
-	Transfer,
-};
-
 struct SPARKLE_RENDERER_API ViewportRenderRequest
 {
 	std::uint64_t ViewportId = 0;
 	std::uint64_t Generation = 0;
-	std::uint64_t RenderActionSequence = 0;
 	RenderViewKind ViewKind = RenderViewKind::Game;
 	RenderViewMode ViewMode = RenderViewMode::Lit;
-	ViewportRenderAction RenderAction = ViewportRenderAction::None;
 	RenderViewportExtent Extent = {};
 	RenderViewSelectionToken ViewSelection = {};
 	RenderOutputFlags RequestedOutputs = RenderOutputFlags::FinalColorLdr;
 	ViewportExposureOverrides Exposure;
-};
-
-enum class ViewportRenderProgressState : std::uint8_t
-{
-	None = 0,
-	Resetting,
-	Accumulating,
-	Paused,
-	Unavailable,
-	Complete,
-};
-
-enum class ViewportRenderProgressReason : std::uint8_t
-{
-	None = 0,
-	ViewChanged,
-	CameraChanged,
-	GeometryChanged,
-	DeformationChanged,
-	MaterialChanged,
-	LightingChanged,
-	EnvironmentChanged,
-	ShaderChanged,
-	ExecutionChanged,
-	BackendChanged,
-	ManualRestart,
-	Resumed,
-	RetentionReleased,
-	UnsupportedView,
-	UnsupportedContent,
-	UnsupportedCapability,
-	SessionCapacity,
-};
-
-struct SPARKLE_RENDERER_API ViewportRenderProgress final
-{
-	ViewportRenderProgressState State = ViewportRenderProgressState::None;
-	ViewportRenderProgressReason Reason = ViewportRenderProgressReason::None;
-	std::uint64_t CompletedSamples = 0;
-	std::uint64_t TargetSamples = 0;
-	std::uint64_t DiscardedSamples = 0;
-	std::uint64_t OwnerViewportId = 0;
-	double SamplesPerSecond = 0.0;
-	double EstimatedSecondsRemaining = 0.0;
-	bool bRetentionAvailable = false;
-};
-
-struct SPARKLE_RENDERER_API ViewportRenderProducts
-{
-	std::uint64_t GetGeneration() const noexcept { return m_generation; }
-
-	RenderOutputFlags GetAvailableOutputs() const noexcept { return m_availableOutputs; }
-
-	bool HasOutput(RenderOutputFlags output) const noexcept;
-
-	const RenderProduct* FindProduct(RenderOutputFlags output) const noexcept;
-
-	const RenderProduct& GetFinalColorLdr() const noexcept { return m_finalColorLdr; }
-
-	const RenderProduct& GetSceneDepth() const noexcept { return m_sceneDepth; }
-
-	const RenderProduct& GetNormals() const noexcept { return m_normals; }
-
-	const ViewportRenderProgress& GetProgress() const noexcept { return m_progress; }
-
-private:
-	friend class FramePipeline;
-	friend void PublishViewportRenderProducts(
-	    ViewportRenderProducts& products,
-	    const ViewportRenderRequest& request,
-	    const ViewportFrameProducts& frameProducts,
-	    RenderViewportExtent renderExtent,
-	    RenderViewportExtent outputExtent) noexcept;
-
-	void Clear() noexcept;
-
-	void SetGeneration(std::uint64_t generation) noexcept { m_generation = generation; }
-
-	void SetProduct(RenderOutputFlags output, RenderProduct product) noexcept;
-
-	void SetProgress(ViewportRenderProgress progress) noexcept { m_progress = progress; }
-
-	RenderProduct* SelectProduct(RenderOutputFlags output) noexcept;
-	const RenderProduct* SelectProduct(RenderOutputFlags output) const noexcept;
-	void RemoveAvailableOutput(RenderOutputFlags output) noexcept;
-
-	RenderOutputFlags m_availableOutputs = RenderOutputFlags::None;
-	std::uint64_t m_generation = 0;
-	RenderProduct m_finalColorLdr = {};
-	RenderProduct m_sceneDepth = {};
-	RenderProduct m_normals = {};
-	RenderProduct m_radiance = {};
-	RenderProduct m_radianceSecondMoment = {};
-	ViewportRenderProgress m_progress = {};
 };

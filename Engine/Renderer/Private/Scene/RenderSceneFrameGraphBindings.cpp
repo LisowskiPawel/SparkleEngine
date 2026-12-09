@@ -22,11 +22,8 @@ static void BindRayTracingScene(FrameGraph& frameGraph, const RenderFrameGraphRe
 	}
 
 	const RenderSceneGpuBindings& gpuBindings = *scene.gpuBindings;
-	const bool bPayloadMissingTraceableInstances = bindings.HasTraceableInstances();
-	const bool bTraceablePayloadMissingRayTracing = gpuBindings.RayTracing.InstanceCount == 0u || scene.materials.empty();
-	const bool bTraceablePayloadMissing = bPayloadMissingTraceableInstances && bTraceablePayloadMissingRayTracing;
-
-	if (bTraceablePayloadMissing)
+	const bool bMissingHitData = !gpuBindings.RayTracing.bHasHitInstances || scene.materials.empty();
+	if (bindings.HasTraceableInstances() && bMissingHitData)
 	{
 		Diagnostics::Fatal(g_renderSceneFrameGraphLogger, __FILE__, __LINE__, "Traceable SceneTlas instances have no matching hit-instance or material records.");
 	}

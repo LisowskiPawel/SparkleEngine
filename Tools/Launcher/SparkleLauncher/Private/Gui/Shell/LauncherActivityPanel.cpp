@@ -13,7 +13,6 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QListWidgetItem>
-#include <QtWidgets/QProgressBar>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QTextEdit>
 #include <QtWidgets/QVBoxLayout>
@@ -30,16 +29,6 @@ namespace SparkleLauncher
 	static bool IsActive(OperationStatus status)
 	{
 		return status == OperationStatus::Pending || status == OperationStatus::Running;
-	}
-
-	static int ProgressPercentage(quint64 completed, quint64 total)
-	{
-		if (total == 0)
-		{
-			return 0;
-		}
-		const quint64 boundedCompleted = std::min(completed, total);
-		return static_cast<int>(static_cast<long double>(boundedCompleted) * 100.0L / static_cast<long double>(total));
 	}
 
 	static QString RunStateText(OperationStatus state)
@@ -144,13 +133,6 @@ namespace SparkleLauncher
 		outputLayout->setSpacing(LauncherUi::Space::XSmall - 1);
 		outputLayout->addLayout(CreateOutputControls(*outputPane, icons, registerFocusable, std::move(cancelRun)));
 
-		m_progressBar = new QProgressBar(outputPane);
-		m_progressBar->setObjectName("ActivityProgress");
-		m_progressBar->setAccessibleName("Selected activity progress");
-		m_progressBar->setTextVisible(true);
-		m_progressBar->setVisible(false);
-		outputLayout->addWidget(m_progressBar);
-
 		m_operationOutput = new QTextEdit(outputPane);
 		m_operationOutput->setObjectName("OperationOutput");
 		m_operationOutput->setReadOnly(true);
@@ -215,7 +197,6 @@ namespace SparkleLauncher
 		m_noticeDocument->setPlainText(message.right(kMaxOperationOutputCharacters));
 		m_runList->setCurrentItem(nullptr);
 		m_operationOutput->setDocument(m_noticeDocument);
-		m_progressBar->hide();
 		m_cancelRunButton->hide();
 		SetExpanded(true);
 	}
@@ -267,25 +248,6 @@ namespace SparkleLauncher
 		{
 			m_operationOutput->moveCursor(QTextCursor::End);
 			m_copyOutputButton->setEnabled(!m_detailsPanel->isHidden() && !run->Output->isEmpty());
-		}
-	}
-
-	void LauncherActivityPanel::UpdateOperationProgress(const QString& runId, const QString& phase, quint64 completed, quint64 total)
-	{
-		auto run = m_runs.find(runId);
-		if (run == m_runs.end() || run->State != OperationStatus::Running)
-		{
-			return;
-		}
-
-		run->bHasProgress = true;
-		run->ProgressPhase = phase;
-		run->ProgressCompleted = completed;
-		run->ProgressTotal = total;
-		UpdateRunItem(*run);
-		if (run->Item == m_runList->currentItem())
-		{
-			ShowRunProgress(*run);
 		}
 	}
 
@@ -365,12 +327,7 @@ namespace SparkleLauncher
 
 	void LauncherActivityPanel::UpdateRunItem(const RunRecord& run)
 	{
-		QString stateText = RunStateText(run.State);
-		if (run.State == OperationStatus::Running && run.ProgressTotal != 0)
-		{
-			stateText += QStringLiteral(" \u00b7 %1%").arg(ProgressPercentage(run.ProgressCompleted, run.ProgressTotal));
-		}
-		const QString caption = stateText + ": " + run.Title;
+		const QString caption = RunStateText(run.State) + ": " + run.Title;
 		run.Item->setText(caption);
 		run.Item->setIcon(IconForState(run.State));
 		run.Item->setData(Qt::AccessibleTextRole, caption);
@@ -397,8 +354,6 @@ namespace SparkleLauncher
 		const OperationStatus state = run.State;
 		m_cancelRunButton->setVisible(IsActive(state));
 
-		ShowRunProgress(run);
-
 		const bool bCompactOutput = state == OperationStatus::Succeeded;
 		m_operationOutput->setMinimumHeight(bCompactOutput ? LauncherUi::OperationOutput::MinHeight : LauncherUi::OperationOutput::ProminentMinHeight);
 		m_operationOutput->setMaximumHeight(bCompactOutput ? LauncherUi::OperationOutput::CompactMaxHeight : LauncherUi::OperationOutput::MaxHeight);
@@ -408,28 +363,6 @@ namespace SparkleLauncher
 		}
 		m_operationOutput->moveCursor(QTextCursor::End);
 		m_copyOutputButton->setEnabled(!m_detailsPanel->isHidden() && !run.Output->isEmpty());
-	}
-
-	void LauncherActivityPanel::ShowRunProgress(const RunRecord& run)
-	{
-		const bool bShowProgress = run.State == OperationStatus::Running && run.bHasProgress;
-		m_progressBar->setVisible(bShowProgress);
-		if (!bShowProgress)
-		{
-			return;
-		}
-		if (run.ProgressTotal == 0)
-		{
-			m_progressBar->setRange(0, 0);
-			m_progressBar->setFormat(run.ProgressPhase);
-		}
-		else
-		{
-			m_progressBar->setRange(0, 100);
-			m_progressBar->setValue(ProgressPercentage(run.ProgressCompleted, run.ProgressTotal));
-			m_progressBar->setFormat(QStringLiteral("%1 \u2014 %2/%3 (%p%)").arg(run.ProgressPhase).arg(run.ProgressCompleted).arg(run.ProgressTotal));
-		}
-		m_progressBar->setAccessibleDescription(m_progressBar->text());
 	}
 
 	QIcon LauncherActivityPanel::IconForState(OperationStatus state) const

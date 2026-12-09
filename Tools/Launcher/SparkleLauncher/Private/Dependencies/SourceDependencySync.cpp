@@ -3,7 +3,6 @@
 #include "Build/BuildWorkspaceFailure.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Dependencies/SourceDependencyCacheAccess.h"
-#include "Operations/LauncherOperationProgress.h"
 #include "SparkleLauncher/ToolResolver.h"
 #include "SparkleLauncher/SourceDependencyState.h"
 #include "ToolOutputPaths.h"
@@ -12,7 +11,6 @@
 #include <algorithm>
 #include <atomic>
 #include <future>
-#include <mutex>
 #include <utility>
 
 namespace SparkleLauncher
@@ -65,15 +63,10 @@ namespace SparkleLauncher
 		plan.bCanRun = true;
 	}
 
-	static std::vector<Process::ChildProcessResult> SettleDependencyWorkers(
-	    const std::vector<BuildWorkspaceOperationStep>& steps,
-	    const Process::ChildProcessOutputCallback& output,
-	    std::stop_token cancellation)
+	static std::vector<Process::ChildProcessResult> SettleDependencyWorkers(const std::vector<BuildWorkspaceOperationStep>& steps, std::stop_token cancellation)
 	{
 		std::vector<Process::ChildProcessResult> results(steps.size());
 		std::atomic_size_t next = 0;
-		std::mutex progressMutex;
-		std::size_t completed = 0;
 		const auto work = [&]
 		{
 			while (!cancellation.stop_requested())
@@ -86,9 +79,6 @@ namespace SparkleLauncher
 				auto request = steps[index].Request;
 				request.Cancellation = cancellation;
 				results[index] = Process::RunChildProcess(request);
-
-				std::lock_guard lock(progressMutex);
-				ReportOperationProgress(output, steps[index].DisplayName, ++completed, steps.size());
 			}
 		};
 
@@ -105,7 +95,7 @@ namespace SparkleLauncher
 		return results;
 	}
 
-	OperationRecord RunSourceDependencySync(const BuildWorkspaceOperationPlan& plan, OperationRecord operation, const Process::ChildProcessOutputCallback& output, std::stop_token cancellation)
+	OperationRecord RunSourceDependencySync(const BuildWorkspaceOperationPlan& plan, OperationRecord operation, std::stop_token cancellation)
 	{
 		const SourceDependencyCacheAccess writer(plan.Request.WorkspaceRoot, SourceDependencyCacheAccessMode::Write);
 		if (!writer.IsAcquired())
@@ -115,7 +105,7 @@ namespace SparkleLauncher
 			return operation;
 		}
 
-		const auto results = SettleDependencyWorkers(plan.Steps, output, cancellation);
+		const auto results = SettleDependencyWorkers(plan.Steps, cancellation);
 		if (cancellation.stop_requested())
 		{
 			SetOperationFailure(operation, OperationProblemKind::Cancellation, "Sync Code canceled.", "Run Sync again to finish the request.");

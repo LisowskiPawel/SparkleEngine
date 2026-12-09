@@ -4,7 +4,6 @@
 
 #include "Frame/RenderFrame.h"
 #include "Meshes/GpuMeshCache.h"
-#include "Passes/Lighting/ReferencePathTracer/ReferencePathTracerSession.h"
 #include "Pipeline/RenderPassRuntimeCache.h"
 #include "Providers/RendererImageProviderStack.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
@@ -30,11 +29,7 @@ void FramePipeline::PrepareRenderingState(RenderFrame& frame)
 	UpdateFrameHistory(*m_frameGraph, m_frameHistory, frame.View);
 	m_restirLightingHistory.Update(*m_frameGraph, m_frameHistory, frame, *m_imageProviders);
 
-	m_bFrameGraphExecutable = m_referencePathTracerSession->PrepareFrame(frame, m_viewportRenderRequest.RenderAction, m_viewportRenderRequest.RenderActionSequence);
-	if (m_bFrameGraphExecutable)
-	{
-		m_imageProviders->SetupFrame(frame.View, frame.Identity);
-	}
+	m_imageProviders->SetupFrame(frame.View, frame.Identity);
 	frame.RayTracingBindings = m_renderScene->GetRayTracingScene().Prepare(frame.PreparedScene);
 }
 
