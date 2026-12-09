@@ -3,6 +3,7 @@ include(FetchContent)
 function(sparkle_add_dependency_subdirectory source_dir binary_dir)
     # Keep upstream status chatter out of normal workspace configuration.
     set(CMAKE_MESSAGE_LOG_LEVEL WARNING)
+    sparkle_set_build_output_defaults("${binary_dir}/bin" "${binary_dir}/lib")
     add_subdirectory("${source_dir}" "${binary_dir}" SYSTEM ${ARGN})
 endfunction()
 

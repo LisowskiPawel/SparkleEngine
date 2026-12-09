@@ -2,18 +2,18 @@
 #include "Core/Public/Hash/FileHash.h"
 
 #include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"
-#include "Diagnostics/GpuCrash/GpuCrashInputs.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Hash/HashUtils.h"
-#include "Core/Public/Identifiers/Uuid.h"
+#include "Core/Public/Strings/StringUtils.h"
 #include <nlohmann/json.hpp>
-#include "Core/Public/Paths/ProductUserStatePaths.h"
 
 #include <Windows.h>
 #include <format>
 #include <string_view>
+
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogGpuCrashWriter, "RHI.GpuCrash.Writer");
 
 namespace GpuCrashIncidentFiles
 {
@@ -28,6 +28,7 @@ namespace GpuCrashIncidentFiles
 		{
 			throw Diagnostics::Error("GPU crash storage requires an absolute product user-state path.");
 		}
+
 		std::filesystem::path current = directory.root_path();
 		for (const auto& component : directory.relative_path())
 		{
@@ -54,16 +55,12 @@ namespace GpuCrashIncidentFiles
 	}
 }
 
-void GpuCrashIncidentSink::ReserveSlot()
+void GpuCrashIncidentSink::ReserveSlot(const std::filesystem::path& root)
 {
-	const auto root = Filesystem::GetProductUserStatePaths().CrashesRoot / "GpuCrash";
 	GpuCrashIncidentFiles::CheckDirectoryPath(root);
 	std::filesystem::create_directories(root);
 	GpuCrashIncidentFiles::CheckDirectoryPath(root);
-	if (!Identifiers::IsUuidV4String(m_identity))
-	{
-		throw Diagnostics::Error("GPU crash session UUID is invalid.");
-	}
+
 	for (unsigned index = 0; index < 4; ++index)
 	{
 		const std::string slotName = std::format("slot-{}.partial", index);
@@ -128,6 +125,7 @@ void GpuCrashIncidentSink::WritePayload(const Payload& payload)
 		}
 		return;
 	}
+
 	const bool bFileLimitReached = m_files.size() + 2 >= MaximumFiles;
 	const bool bByteLimitExceeded = payload.Bytes.size() > MaximumIncidentBytes - MetadataAllowance - m_writtenBytes;
 	if (bFileLimitReached || bByteLimitExceeded)
@@ -139,6 +137,7 @@ void GpuCrashIncidentSink::WritePayload(const Payload& payload)
 	m_writtenBytes += payload.Bytes.size();
 	const auto path = m_directory / name;
 	WriteDurableFile(path, payload.Bytes);
+
 	Hash::Sha256Digest writtenHash;
 	const bool bFileHashed = Hash::TrySha256File(path, writtenHash, error);
 	const bool bHashMatches = bFileHashed && Hash::Sha256ToHex(writtenHash) == hash;
@@ -151,26 +150,27 @@ void GpuCrashIncidentSink::WritePayload(const Payload& payload)
 	m_bHasDump |= payload.Id.Kind == RhiGpuCrashArtifactKind::Dump;
 }
 
-std::string GpuCrashIncidentSink::BuildManifest(std::string_view state) const
+std::string GpuCrashIncidentSink::BuildManifest(std::string_view state)
 {
 	std::int64_t nativeFailure;
 	bool bSdkFinished;
+	bool bTimedOut;
 	{
 		std::lock_guard lock(m_mutex);
 		nativeFailure = m_nativeFailure;
 		bSdkFinished = m_bSdkFinished;
+		bTimedOut = m_bTimedOut;
 	}
 
 	nlohmann::json manifest{
 	    {"incidentId", m_identity},
 	    {"state", state},
 	    {"childPid", GetCurrentProcessId()},
-	    {"candidate", m_inputs ? m_inputs->GetIdentity() : nlohmann::json(nullptr)},
-	    {"executableSha256", m_executableHash},
-	    {"privacy", "private-native-artifacts"},
-	    {"sourceMapping", "unqualified"},
+	    {"candidate", m_candidate},
+	    {"executableSha256", m_candidate.at("executableSha256")},
 	    {"nativeFailure", nativeFailure},
 	    {"sdkFinished", bSdkFinished},
+	    {"timedOut", bTimedOut},
 	    {"files", nlohmann::json::array()}};
 
 	for (const auto& [name, receipt] : m_files)
@@ -192,22 +192,48 @@ void GpuCrashIncidentSink::WriteManifest(std::string_view state)
 	const auto temporary = Files::BuildTemporaryPath(destination, ".pending");
 	const auto manifestBytes = std::as_bytes(std::span(json));
 	WriteDurableFile(temporary, manifestBytes);
+
 	std::string error;
 	if (!Files::TryFinalizeTemporaryFile(temporary, destination, error))
 	{
+		Files::CleanupTemporaryFile(temporary);
 		throw Diagnostics::Error(error);
 	}
+}
 
-	if (state == "Ready")
+void GpuCrashIncidentSink::PublishFinalIncident() noexcept
+{
+	if (m_nativeFailure != 0 || m_bHasDump)
 	{
-		std::lock_guard lock(m_mutex);
-		m_bReadyPublished = m_nativeFailure == 0 && !m_bFinalizing;
+		const bool bCollected = m_bSdkFinished && m_bHasDump && !m_bIncomplete.load(std::memory_order_relaxed);
+		try
+		{
+			const char* state = "Partial";
+			if (m_bTimedOut)
+			{
+				state = "Timed out";
+			}
+			else if (bCollected)
+			{
+				state = "Collected";
+			}
+			WriteManifest(state);
+			SPDLOG_LOGGER_INFO(LogGpuCrashWriter.GetLogger(), "GPU crash artifacts ({}) saved to {}", state, Strings::ToNarrow(m_directory.native()));
+		}
+		catch (...)
+		{
+			MarkIncomplete();
+		}
+	}
+	else
+	{
+		RemoveUnusedSlot();
 	}
 }
 
 void GpuCrashIncidentSink::RemoveUnusedSlot() noexcept
 {
-	if (m_directory.empty() || m_bKeepSlot || m_bHasDump || m_nativeFailure != 0)
+	if (m_directory.empty())
 	{
 		return;
 	}

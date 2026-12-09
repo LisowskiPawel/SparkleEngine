@@ -1,8 +1,8 @@
 
 set(_sparkle_streamline_version "2.11.1")
 set(_sparkle_streamline_url "https://github.com/NVIDIA-RTX/Streamline/releases/download/v${_sparkle_streamline_version}/streamline-sdk-v${_sparkle_streamline_version}.zip")
-set(_sparkle_streamline_zip "${FETCHCONTENT_BASE_DIR}/streamline-sdk-v${_sparkle_streamline_version}.zip")
-set(_sparkle_streamline_root "${FETCHCONTENT_BASE_DIR}/streamline-sdk-src")
+set(_sparkle_streamline_zip "${SPARKLE_SOURCE_CACHE_ROOT}/streamline-sdk-v${_sparkle_streamline_version}.zip")
+set(_sparkle_streamline_root "${SPARKLE_SOURCE_CACHE_ROOT}/streamline-sdk-src")
 set(_sparkle_streamline_runtime_files
     "bin/x64/sl.interposer.dll"
     "bin/x64/sl.common.dll"

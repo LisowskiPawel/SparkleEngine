@@ -23,11 +23,6 @@ file(GLOB_RECURSE SPARKLE_APPLICATION_PRIVATE_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/*.h
 )
 
-if(NOT SPARKLE_WITH_GPU_CRASH_DEBUGGING)
-    list(FILTER SPARKLE_APPLICATION_PRIVATE_SOURCES EXCLUDE REGEX "/Private/Diagnostics/GpuCrash/")
-    list(FILTER SPARKLE_APPLICATION_PRIVATE_HEADERS EXCLUDE REGEX "/Private/Diagnostics/GpuCrash/")
-endif()
-
 set(SPARKLE_APPLICATION_GAME_PRIVATE_SOURCES ${SPARKLE_APPLICATION_PRIVATE_SOURCES})
 set(SPARKLE_APPLICATION_CONSOLE_SOURCES ${SPARKLE_APPLICATION_GAME_PRIVATE_SOURCES})
 list(FILTER SPARKLE_APPLICATION_CONSOLE_SOURCES INCLUDE REGEX "/Private/Startup/ApplicationCommandLineCVars\\.cpp$")
@@ -83,10 +78,6 @@ target_link_libraries(SparkleApplication
         enkiTS
 )
 
-if(SPARKLE_WITH_GPU_CRASH_DEBUGGING)
-    target_link_libraries(SparkleApplication PRIVATE nlohmann_json::nlohmann_json)
-endif()
-
 sparkle_add_engine_module(SparkleApplicationEditor SPARKLE_APPLICATION_EDITOR_EXPORTS
         ${SPARKLE_APPLICATION_EDITOR_PUBLIC_HEADERS}
         ${SPARKLE_APPLICATION_EDITOR_PRIVATE_SOURCES}
@@ -137,11 +128,10 @@ if(SPARKLE_RHI_WITH_EXTERNAL_CAPTURE)
         target_sources(SparkleApplicationEditor PRIVATE
             "$<$<CONFIG:DebugEditor,DevelopmentEditor>:${capture_source}>")
     endforeach()
+    foreach(capture_source IN LISTS SPARKLE_APPLICATION_CAPTURE_SOURCES)
+        target_sources(SparkleApplication PRIVATE "$<$<CONFIG:DebugEditor,DevelopmentEditor>:${capture_source}>")
+    endforeach()
 endif()
-foreach(capture_source IN LISTS SPARKLE_APPLICATION_CAPTURE_SOURCES)
-    target_sources(SparkleApplication PRIVATE
-        "$<$<OR:$<BOOL:${SPARKLE_WITH_GPU_CRASH_DEBUGGING}>,$<AND:$<BOOL:${SPARKLE_RHI_WITH_EXTERNAL_CAPTURE}>,$<CONFIG:DebugEditor,DevelopmentEditor>>>:${capture_source}>")
-endforeach()
 
 foreach(console_source IN LISTS SPARKLE_APPLICATION_CONSOLE_SOURCES)
     target_sources(SparkleApplication PRIVATE "$<$<NOT:$<CONFIG:ShippingEditor,ShippingGame>>:${console_source}>")

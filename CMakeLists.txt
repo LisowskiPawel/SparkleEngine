@@ -11,7 +11,7 @@ include(${CMAKE_SOURCE_DIR}/CMake/Build/QtDiscovery.cmake)
 include(${CMAKE_SOURCE_DIR}/CMake/Workspace/Features.cmake)
 include(${CMAKE_SOURCE_DIR}/CMake/Build/NativeTargets.cmake)
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Artifacts/BuildOutputs.cmake")
+sparkle_set_build_output_defaults("${CMAKE_BINARY_DIR}/private/runtime" "${CMAKE_BINARY_DIR}/private/lib")
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Dependencies/FetchDependencies.cmake" NO_POLICY_SCOPE)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Engine/CMake/EngineModule.cmake")
 

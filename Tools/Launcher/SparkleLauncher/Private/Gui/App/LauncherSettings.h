@@ -1,7 +1,6 @@
 #pragma once
 
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
-#include "RHI/Public/Diagnostics/RhiGpuCrash.h"
 
 #include <QtCore/QObject>
 #include <QtCore/QString>
@@ -32,7 +31,7 @@ namespace SparkleLauncher
 
 		ExternalCaptureProvider CaptureProvider() const { return m_captureProvider; }
 
-		RhiGpuCrashMode GpuCrashMode() const { return m_gpuCrashMode; }
+		bool IsGpuCrashDebuggingEnabled() const { return m_bGpuCrashDebuggingEnabled; }
 
 		const QString& ShaderExportPath() const { return m_shaderExportPath; }
 
@@ -48,7 +47,7 @@ namespace SparkleLauncher
 		void SetShaderSymbols(bool bEnabled);
 		void SetGraphicsApi(const QString& graphicsApi);
 		void SetCaptureProvider(const QString& provider);
-		void SetGpuCrashMode(const QString& mode);
+		void SetGpuCrashDebuggingEnabled(bool bEnabled);
 		void SetShaderExportPath(const QString& path);
 		void SetGpuCrashInspectorPath(const QString& path);
 		void SetCleanScope(const QString& scope);
@@ -74,7 +73,7 @@ namespace SparkleLauncher
 		bool m_bShaderSymbols = false;
 		QString m_graphicsApi = "d3d12";
 		ExternalCaptureProvider m_captureProvider = ExternalCaptureProvider::None;
-		RhiGpuCrashMode m_gpuCrashMode = RhiGpuCrashMode::Off;
+		bool m_bGpuCrashDebuggingEnabled = false;
 		QString m_shaderExportPath;
 		QString m_gpuCrashInspectorPath;
 		QString m_cleanScope = "content";

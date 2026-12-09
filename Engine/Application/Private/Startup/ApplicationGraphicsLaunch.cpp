@@ -2,18 +2,18 @@
 
 #include "Startup/ApplicationGraphicsLaunch.h"
 
+#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "Core/Public/Process/CommandLineUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Core/RhiBackendSelection.h"
-#if SPARKLE_WITH_EXTERNAL_CAPTURE || SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
   #include "ExternalCapture/ExternalCaptureStartupPolicy.h"
 #endif
 
-#include <Windows.h>
-
 #include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -28,46 +28,84 @@ namespace ApplicationGraphicsLaunch
 		return api;
 	}
 
-	bool TryResolveCommandLineSelection(ERhiBackendApi& api) noexcept
+	bool TryResolveCommandLineSelection(std::span<const std::string> arguments, ERhiBackendApi& api) noexcept
 	{
-		const std::wstring_view commandLine{GetCommandLineW()};
-		std::size_t offset = 0;
-		while (offset < commandLine.size())
+		for (std::size_t index = 0; index < arguments.size(); ++index)
 		{
-			const std::wstring_view wideToken = CommandLine::ReadToken(commandLine, offset);
-			if (wideToken.empty())
-			{
-				continue;
-			}
+			const std::string_view argument = arguments[index];
+			const auto separator = argument.find('=');
+			const auto name = argument.substr(0, separator);
 
-			const std::string token = Strings::ToNarrow(wideToken);
-			constexpr std::string_view prefixes[]{"--renderer=", "--rhi=", "--graphics-api="};
-			for (const std::string_view prefix : prefixes)
+			if (Strings::EqualsIgnoreCase(name, "--renderer") || Strings::EqualsIgnoreCase(name, "--rhi") || Strings::EqualsIgnoreCase(name, "--graphics-api"))
 			{
-				if (Strings::StartsWithIgnoreCase(token, prefix))
-				{
-					const std::string_view value = std::string_view(token).substr(prefix.size());
-					api = ParseSelection(value);
-					return true;
-				}
-			}
-
-			const bool bIsApiSwitchStrings = Strings::EqualsIgnoreCase(token, "--renderer") || Strings::EqualsIgnoreCase(token, "--rhi");
-			const bool bIsGraphicsApiSwitch = bIsApiSwitchStrings || (Strings::EqualsIgnoreCase(token, "--graphics-api"));
-
-			if (bIsGraphicsApiSwitch)
-			{
-				const std::wstring_view wideValue = CommandLine::ReadToken(commandLine, offset);
-				const std::string value = Strings::ToNarrow(wideValue);
+				const std::string_view nextArgument = index + 1 < arguments.size() ? std::string_view(arguments[index + 1]) : std::string_view{};
+				const auto value = separator == std::string_view::npos ? nextArgument : argument.substr(separator + 1);
 				api = ParseSelection(value);
 				return true;
 			}
 		}
 		return false;
 	}
+
+	RhiGpuCrashLaunch ParseGpuCrashOptions(std::span<const std::string> arguments)
+	{
+		std::string_view mode;
+		std::string_view shaderExport;
+
+		for (std::size_t index = 0; index < arguments.size(); ++index)
+		{
+			const std::string_view argument = arguments[index];
+			const auto separator = argument.find('=');
+			const auto name = argument.substr(0, separator);
+
+			std::string_view* option = nullptr;
+			if (name == "--gpu-crash-debugging")
+			{
+				option = &mode;
+			}
+			else if (name == "--shader-export")
+			{
+				option = &shaderExport;
+			}
+			else
+			{
+				continue;
+			}
+
+			std::string_view value;
+			if (separator != std::string_view::npos)
+			{
+				value = argument.substr(separator + 1);
+			}
+			else if (++index < arguments.size())
+			{
+				value = arguments[index];
+			}
+
+			if (!option->empty() || value.empty() || value.starts_with("--"))
+			{
+				throw Diagnostics::Error("GPU crash options require one nonempty value each.");
+			}
+			*option = value;
+		}
+
+		if (mode == "aftermath")
+		{
+			return {.Mode = RhiGpuCrashMode::Aftermath, .ShaderExport = Strings::ToWide(shaderExport)};
+		}
+		if (!mode.empty() && mode != "off")
+		{
+			throw Diagnostics::Error("Use --gpu-crash-debugging off|aftermath.");
+		}
+		if (!shaderExport.empty())
+		{
+			throw Diagnostics::Error("--shader-export requires --gpu-crash-debugging aftermath.");
+		}
+		return {};
+	}
 }
 
-RendererGraphicsLaunch ResolveApplicationGraphicsLaunch() noexcept
+RendererGraphicsLaunch ResolveApplicationGraphicsLaunch()
 {
 	ERhiBackendApi api = ResolveBuildDefaultRhiBackendApi();
 	std::string configuredBackend;
@@ -75,19 +113,17 @@ RendererGraphicsLaunch ResolveApplicationGraphicsLaunch() noexcept
 	{
 		api = ApplicationGraphicsLaunch::ParseSelection(configuredBackend);
 	}
-	ApplicationGraphicsLaunch::TryResolveCommandLineSelection(api);
+
+	const auto processArguments = CommandLine::ReadProcessArguments();
+	const auto options = std::span(processArguments).subspan(1);
+	ApplicationGraphicsLaunch::TryResolveCommandLineSelection(options, api);
 	if (api == ERhiBackendApi::Unknown)
 	{
 		Diagnostics::Fatal(g_applicationGraphicsLogger, __FILE__, __LINE__, "Invalid graphics backend selection. Use D3D12 or Vulkan with SPARKLE_RHI_BACKEND or --graphics-api.");
 	}
-	RendererGraphicsLaunch launch{.BackendApi = api};
+	RendererGraphicsLaunch launch{.BackendApi = api, .GpuCrash = ApplicationGraphicsLaunch::ParseGpuCrashOptions(options)};
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 	launch.CaptureProvider = ResolveExternalCaptureStartupProvider();
-#elif SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (ResolveExternalCaptureStartupProvider() != ExternalCaptureProvider::None)
-	{
-		Diagnostics::Fatal(g_applicationGraphicsLogger, __FILE__, __LINE__, "Frame capture is unavailable in this profile; use a separate supported capture launch.");
-	}
 #endif
 	return launch;
 }

@@ -42,6 +42,5 @@ function(sparkle_add_enkits)
     endif()
     set_target_properties(enkiTS PROPERTIES FOLDER "ThirdParty/enkits"
         MSVC_RUNTIME_LIBRARY "${CMAKE_MSVC_RUNTIME_LIBRARY}")
-    sparkle_configure_runtime_support_artifacts(enkiTS)
 endfunction()
 sparkle_add_enkits()

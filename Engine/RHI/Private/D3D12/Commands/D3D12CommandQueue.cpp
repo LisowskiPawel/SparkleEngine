@@ -36,9 +36,10 @@ public:
 	}
 };
 
-D3D12CommandQueue::D3D12CommandQueue(ID3D12Device& device, ERhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue) noexcept :
+D3D12CommandQueue::D3D12CommandQueue(ID3D12Device& device, ERhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue, D3D12DebugLayer* crashDiagnostics) noexcept :
     m_queueType(queueType),
-    m_queue(std::move(nativeQueue))
+    m_queue(std::move(nativeQueue)),
+    m_crashDiagnostics(crashDiagnostics)
 {
 	if (m_queue == nullptr)
 	{
@@ -114,7 +115,7 @@ RhiSubmissionToken D3D12CommandQueue::Submit(std::span<ID3D12CommandList* const>
 		{
 			const HRESULT result = m_queue->Wait(wait.ProducerQueue->m_fence.Get(), wait.SubmissionValue);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-			D3D12GpuCrash::ObserveLoss(m_queue.Get(), result);
+			D3D12GpuCrash::ObserveLoss(m_queue.Get(), result, m_crashDiagnostics);
 #endif
 			CHECK(result);
 		}
@@ -135,7 +136,7 @@ RhiSubmissionToken D3D12CommandQueue::Signal() noexcept
 	const std::uint64_t submissionValue = m_nextSubmissionValue++;
 	const HRESULT result = m_queue->Signal(m_fence.Get(), submissionValue);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	D3D12GpuCrash::ObserveLoss(m_queue.Get(), result);
+	D3D12GpuCrash::ObserveLoss(m_queue.Get(), result, m_crashDiagnostics);
 #endif
 	CHECK(result);
 	m_lastSubmittedValue = submissionValue;
@@ -162,7 +163,7 @@ void D3D12CommandQueue::WaitFor(const D3D12CommandQueue& executionQueue, std::ui
 
 	const HRESULT result = m_queue->Wait(executionQueue.m_fence.Get(), submissionValue);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	D3D12GpuCrash::ObserveLoss(m_queue.Get(), result);
+	D3D12GpuCrash::ObserveLoss(m_queue.Get(), result, m_crashDiagnostics);
 #endif
 	CHECK(result);
 }
@@ -191,7 +192,7 @@ void D3D12CommandQueue::WaitForSubmission(std::uint64_t submissionValue) noexcep
 
 	const HRESULT result = m_fence->SetEventOnCompletion(submissionValue, m_fenceEvent);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	D3D12GpuCrash::ObserveLoss(m_fence.Get(), result);
+	D3D12GpuCrash::ObserveLoss(m_fence.Get(), result, m_crashDiagnostics);
 #endif
 	CHECK(result);
 	const auto waitStart = std::chrono::steady_clock::now();
@@ -199,7 +200,7 @@ void D3D12CommandQueue::WaitForSubmission(std::uint64_t submissionValue) noexcep
 	if (waitResult != WAIT_OBJECT_0)
 	{
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		D3D12GpuCrash::ObserveLoss(m_fence.Get(), DXGI_ERROR_DEVICE_REMOVED);
+		D3D12GpuCrash::ObserveLoss(m_fence.Get(), DXGI_ERROR_DEVICE_REMOVED, m_crashDiagnostics);
 #endif
 		const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - waitStart);
 
@@ -244,7 +245,7 @@ std::uint64_t D3D12CommandQueue::GetCompletedSubmissionValue() const noexcept
 	if (value == UINT64_MAX)
 	{
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		D3D12GpuCrash::ObserveLoss(m_fence.Get(), DXGI_ERROR_DEVICE_REMOVED);
+		D3D12GpuCrash::ObserveLoss(m_fence.Get(), DXGI_ERROR_DEVICE_REMOVED, m_crashDiagnostics);
 #endif
 		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "D3D12 fence reported device removal (UINT64_MAX), not completed work.");
 	}

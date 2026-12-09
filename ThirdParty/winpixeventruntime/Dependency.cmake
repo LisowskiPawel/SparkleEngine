@@ -1,6 +1,6 @@
-set(_sparkle_pix_root "${FETCHCONTENT_BASE_DIR}/winpixeventruntime-src")
+set(_sparkle_pix_root "${SPARKLE_SOURCE_CACHE_ROOT}/winpixeventruntime-src")
 set(_sparkle_pix_version "1.0.240308001")
-set(_sparkle_pix_archive "${FETCHCONTENT_BASE_DIR}/winpixeventruntime.${_sparkle_pix_version}.nupkg")
+set(_sparkle_pix_archive "${SPARKLE_SOURCE_CACHE_ROOT}/winpixeventruntime.${_sparkle_pix_version}.nupkg")
 set(_sparkle_pix_required_paths Include/WinPixEventRuntime/pix3.h bin/x64/WinPixEventRuntime.lib bin/x64/WinPixEventRuntime.dll license.txt)
 get_filename_component(_cache_directory "${_sparkle_pix_root}" NAME)
 sparkle_record_source_dependency(winpixeventruntime VERSION "${_sparkle_pix_version}"

@@ -9,11 +9,15 @@ void D3D12Rhi::CreateCommandQueues()
 {
 	ComPtr<ID3D12CommandQueue> nativeGraphicsQueue = CreateInterposerGraphicsQueue();
 
+	D3D12DebugLayer* crashDiagnostics = nullptr;
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	crashDiagnostics = m_debugLayer.get();
+#endif
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
 		const ERhiQueueType queueType = static_cast<ERhiQueueType>(queueIndex);
 		ComPtr<ID3D12CommandQueue> nativeQueue = queueType == ERhiQueueType::Graphics ? std::move(nativeGraphicsQueue) : ComPtr<ID3D12CommandQueue>{};
-		m_queues[queueIndex] = std::make_unique<D3D12CommandQueue>(*m_device.Get(), queueType, std::move(nativeQueue));
+		m_queues[queueIndex] = std::make_unique<D3D12CommandQueue>(*m_device.Get(), queueType, std::move(nativeQueue), crashDiagnostics);
 	}
 }
 

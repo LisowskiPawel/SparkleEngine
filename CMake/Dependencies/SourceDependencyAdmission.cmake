@@ -8,7 +8,7 @@ function(sparkle_configure_source_dependency_admission)
         get_property(revision GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${id}_REVISION)
         get_property(required GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${id}_REQUIRED_PATHS)
         string(APPEND script
-            "sparkle_validate_git_source(${dependency} \"\${FETCHCONTENT_BASE_DIR}/${dependency}-src\" ${revision} [==[${required}]==])\n")
+            "sparkle_validate_git_source(${dependency} \"\${SPARKLE_SOURCE_CACHE_ROOT}/${dependency}-src\" ${revision} [==[${required}]==])\n")
     endforeach()
     get_property(files GLOBAL PROPERTY SPARKLE_ADMITTED_SOURCE_FILES)
     list(REMOVE_DUPLICATES files)

@@ -52,30 +52,14 @@ else()
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/DependencyCache.cmake")
-set(FETCHCONTENT_BASE_DIR "${FETCHCONTENT_BASE_DIR}" CACHE PATH
-    "Shared Sparkle source-dependency cache beneath the canonical build root." FORCE)
+set(FETCHCONTENT_BASE_DIR "${CMAKE_BINARY_DIR}/${SPARKLE_THIRD_PARTY_BUILD_SUBDIRECTORY}" CACHE PATH
+    "FetchContent working files for this configured build tree." FORCE)
 include("${CMAKE_CURRENT_LIST_DIR}/DependencySetup.cmake" NO_POLICY_SCOPE)
 
-# Source-only acquisition skips LFS media and tolerates machines without git-lfs.
-# Restore the caller's environment after every recipe, including selective sync.
-foreach(_variable IN ITEMS GIT_LFS_SKIP_SMUDGE GIT_CONFIG_PARAMETERS)
-    set(_sparkle_had_${_variable} FALSE)
-    if(DEFINED ENV{${_variable}})
-        set(_sparkle_had_${_variable} TRUE)
-        set(_sparkle_saved_${_variable} "$ENV{${_variable}}")
-    endif()
-endforeach()
-set(ENV{GIT_LFS_SKIP_SMUDGE} 1)
-set(ENV{GIT_CONFIG_PARAMETERS} "'filter.lfs.process=' 'filter.lfs.smudge=' 'filter.lfs.clean=' 'filter.lfs.required=false' 'core.longpaths=true'")
-
-foreach(_dependency IN LISTS _sparkle_source_dependencies)
-    include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/${_dependency}/Dependency.cmake")
-endforeach()
-
-foreach(_variable IN ITEMS GIT_LFS_SKIP_SMUDGE GIT_CONFIG_PARAMETERS)
-    if(_sparkle_had_${_variable})
-        set(ENV{${_variable}} "${_sparkle_saved_${_variable}}")
-    else()
-        unset(ENV{${_variable}})
-    endif()
-endforeach()
+set(SPARKLE_DEPENDENCY_RECIPES "${_sparkle_source_dependencies}")
+list(TRANSFORM SPARKLE_DEPENDENCY_RECIPES APPEND "/Dependency.cmake")
+if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+    include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/CMakeLists.txt")
+else()
+    add_subdirectory("${SPARKLE_REPOSITORY_ROOT}/ThirdParty" "${FETCHCONTENT_BASE_DIR}/recipes")
+endif()

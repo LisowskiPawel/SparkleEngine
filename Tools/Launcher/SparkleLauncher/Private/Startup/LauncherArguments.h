@@ -20,7 +20,7 @@ namespace SparkleLauncher
 		std::string LevelId;
 		LevelRunMode Product = LevelRunMode::Editor;
 		std::string GraphicsApi = "d3d12";
-		RhiGpuCrashMode GpuCrashMode = RhiGpuCrashMode::Off;
+		bool bEnableGpuCrashDebugging = false;
 		std::filesystem::path ShaderExportPath;
 		CookMode RequestedCookMode = CookMode::Incremental;
 		CleanScope RequestedCleanScope = CleanScope::Content;

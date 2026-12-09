@@ -69,14 +69,9 @@ namespace SparkleLauncher
 		AssignSetting(m_captureProvider, provider);
 	}
 
-	void LauncherSettings::SetGpuCrashMode(const QString& mode)
+	void LauncherSettings::SetGpuCrashDebuggingEnabled(bool bEnabled)
 	{
-		if (mode != "off" && mode != "aftermath")
-		{
-			return;
-		}
-		const auto selected = mode == "off" ? RhiGpuCrashMode::Off : RhiGpuCrashMode::Aftermath;
-		AssignSetting(m_gpuCrashMode, selected);
+		AssignSetting(m_bGpuCrashDebuggingEnabled, bEnabled);
 	}
 
 	void LauncherSettings::SetShaderExportPath(const QString& path)

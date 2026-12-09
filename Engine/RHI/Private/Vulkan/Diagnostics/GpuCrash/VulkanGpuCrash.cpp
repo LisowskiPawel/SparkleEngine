@@ -1,14 +1,11 @@
 #include "Vulkan/VulkanPCH.h"
 #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
-#include "Vulkan/Device/VulkanRhi.h"
-
-#include "Core/Public/Formatting/HexFormat.h"
-
-#include <nlohmann/json.hpp>
+#include "Diagnostics/GpuCrash/GpuCrashSession.h"
 
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <exception>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogVulkanGpuCrash, "RHI.Vulkan.GpuCrash");
 
@@ -16,6 +13,7 @@ namespace VulkanGpuCrash
 {
 	PFN_vkCmdSetCheckpointNV SetCheckpoint = nullptr;
 	PFN_vkGetQueueCheckpointDataNV GetCheckpoints = nullptr;
+	static PFN_GFSDK_Aftermath_GetShaderHashSpirv GetShaderHash = nullptr;
 }
 
 VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(VkPhysicalDevice physicalDevice, std::vector<const char*>& extensions)
@@ -30,6 +28,7 @@ VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(VkPhysicalDevice physic
 	{
 		Diagnostics::Fatal(LogVulkanGpuCrash, __FILE__, __LINE__, "Aftermath requires an NVIDIA Vulkan device.");
 	}
+
 	std::uint32_t count = 0;
 	if (vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, nullptr) != VK_SUCCESS)
 	{
@@ -40,6 +39,7 @@ VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(VkPhysicalDevice physic
 	{
 		Diagnostics::Fatal(LogVulkanGpuCrash, __FILE__, __LINE__, "Cannot read Aftermath Vulkan extensions.");
 	}
+
 	const std::array required{VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME, VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME};
 	for (const char* name : required)
 	{
@@ -51,6 +51,7 @@ VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(VkPhysicalDevice physic
 		}
 		extensions.push_back(name);
 	}
+
 	VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &m_features};
 	vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
 	if (m_features.diagnosticsConfig != VK_TRUE)
@@ -76,17 +77,22 @@ void VulkanGpuCrashConfiguration::Attach(VkDeviceCreateInfo& device, VkPhysicalD
 }
 
 void VulkanGpuCrash::Initialize(VkDevice device)
+try
 {
 	if (auto* session = GpuCrashSession::Current())
 	{
+		GetShaderHash = reinterpret_cast<PFN_GFSDK_Aftermath_GetShaderHashSpirv>(session->Aftermath().RequireExport("GFSDK_Aftermath_GetShaderHashSpirv"));
 		SetCheckpoint = reinterpret_cast<PFN_vkCmdSetCheckpointNV>(vkGetDeviceProcAddr(device, "vkCmdSetCheckpointNV"));
 		GetCheckpoints = reinterpret_cast<PFN_vkGetQueueCheckpointDataNV>(vkGetDeviceProcAddr(device, "vkGetQueueCheckpointDataNV"));
 		if (SetCheckpoint == nullptr || GetCheckpoints == nullptr)
 		{
 			Diagnostics::Fatal(LogVulkanGpuCrash, __FILE__, __LINE__, "Requested Vulkan checkpoint functions are unavailable.");
 		}
-		session->Ready();
 	}
+}
+catch (const std::exception& error)
+{
+	Diagnostics::Fatal(LogVulkanGpuCrash, __FILE__, __LINE__, error.what());
 }
 
 bool VulkanGpuCrash::SupportsCheckpoints() noexcept
@@ -107,11 +113,10 @@ void VulkanGpuCrash::Shader(std::span<const std::byte> code) noexcept
 	if (auto* session = GpuCrashSession::Current())
 	{
 		const GFSDK_Aftermath_SpirvCode spirv{code.data(), static_cast<std::uint32_t>(code.size())};
-		const auto hash = reinterpret_cast<PFN_GFSDK_Aftermath_GetShaderHashSpirv>(session->RequireExport("GFSDK_Aftermath_GetShaderHashSpirv"));
 		GFSDK_Aftermath_ShaderBinaryHash id{};
-		const bool bHasHash = hash(GFSDK_Aftermath_Version_API, &spirv, &id) == GFSDK_Aftermath_Result_Success;
+		const bool bHasHash = GetShaderHash(GFSDK_Aftermath_Version_API, &spirv, &id) == GFSDK_Aftermath_Result_Success;
 		// The SDK debug-name API requires a qualified full/stripped pair, which this cook does not emit.
-		session->ShaderIdentity(code, id.hash, bHasHash, nullptr);
+		session->RecordShaderIdentity(code, id.hash, bHasHash, nullptr);
 	}
 }
 
@@ -122,51 +127,7 @@ void VulkanGpuCrash::ObserveLoss(VulkanRhi& rhi, ERhiQueueType observedQueue, Vk
 	{
 		return;
 	}
-	try
-	{
-		nlohmann::json json{
-		    {"cpuObservedQueue", static_cast<std::uint64_t>(observedQueue)},
-		    {"frame", nullptr},
-		    {"recording", nullptr},
-		    {"resourceAliases", nullptr},
-		    {"queues", nlohmann::json::array()}};
 
-		std::array<VkCheckpointDataNV, 64> data{};
-		for (auto& item : data)
-		{
-			item.sType = VK_STRUCTURE_TYPE_CHECKPOINT_DATA_NV;
-		}
-		for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
-		{
-			const auto queueType = static_cast<ERhiQueueType>(queueIndex);
-			const auto queue = rhi.GetQueue(queueType);
-			if (queue == VK_NULL_HANDLE || GetCheckpoints == nullptr)
-			{
-				continue;
-			}
-			nlohmann::json observation{{"logicalQueue", queueIndex}, {"nativeQueue", Formatting::FormatHexUInt64(reinterpret_cast<std::uint64_t>(queue))}, {"checkpoints", nlohmann::json::array()}};
-			std::uint32_t available = 0;
-			GetCheckpoints(queue, &available, nullptr);
-			std::uint32_t count = std::min(available, static_cast<std::uint32_t>(data.size()));
-			GetCheckpoints(queue, &count, data.data());
-			if (available > data.size())
-			{
-				session->Incomplete();
-			}
-			for (std::size_t index = 0; index < std::min<std::size_t>(count, data.size()); ++index)
-			{
-				observation["checkpoints"].push_back({{"stage", data[index].stage}, {"semanticScope", session->MarkerText(data[index].pCheckpointMarker)}});
-			}
-			observation["reportedCount"] = available;
-			observation["truncated"] = available > data.size();
-			json["queues"].push_back(std::move(observation));
-		}
-		const auto text = json.dump();
-		session->Enqueue({RhiGpuCrashArtifactKind::NativeDiagnostics, 1, 0}, std::as_bytes(std::span(text)));
-	}
-	catch (...)
-	{
-		session->Incomplete();
-	}
+	CollectDeviceLossReport(rhi, observedQueue, GetCheckpoints, *session);
 	session->FinishLoss(result);
 }

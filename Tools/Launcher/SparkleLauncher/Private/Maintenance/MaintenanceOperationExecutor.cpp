@@ -26,11 +26,13 @@ namespace SparkleLauncher
 		MarkOperationFinished(operation, OperationStatus::Canceled);
 	}
 
-	static bool CleanTouchesBuildTree(const MaintenanceOperationPlan& plan)
+	static bool CleanNeedsSourceCacheLock(const MaintenanceOperationPlan& plan)
 	{
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot, "");
-		const auto& buildRoot = outputs.BuildRoot;
-		return std::ranges::any_of(plan.Steps, [&buildRoot](const MaintenanceCleanStep& step) { return Paths::IsUnderRoot(step.DestructivePath, buildRoot); });
+		return std::ranges::any_of(
+		    plan.Steps,
+		    [&outputs](const MaintenanceCleanStep& step)
+		    { return Paths::IsUnderRoot(step.DestructivePath, outputs.BuildRoot) || Paths::IsUnderRoot(step.DestructivePath, outputs.DependencyCacheRoot); });
 	}
 
 	static bool RunCleanSteps(const MaintenanceOperationPlan& plan, std::stop_token cancellation, OperationRecord& operation)
@@ -85,7 +87,7 @@ namespace SparkleLauncher
 			return operation;
 		}
 		std::optional<SourceDependencyCacheAccess> cacheAccess;
-		if (CleanTouchesBuildTree(plan))
+		if (CleanNeedsSourceCacheLock(plan))
 		{
 			cacheAccess.emplace(plan.Request.WorkspaceRoot, SourceDependencyCacheAccessMode::Write);
 			if (!cacheAccess->IsAcquired())

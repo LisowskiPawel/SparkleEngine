@@ -56,7 +56,7 @@ namespace SparkleLauncher
 
 	static void SelectGpuCrashMode(LauncherShellArguments& arguments, const std::string& value)
 	{
-		arguments.GpuCrashMode = value == "off" ? RhiGpuCrashMode::Off : RhiGpuCrashMode::Aftermath;
+		arguments.bEnableGpuCrashDebugging = value == "aftermath";
 	}
 
 	static std::string ValidateSingleUseOption(const CLI::App& app, const CLI::Option* option, std::string&)
@@ -122,7 +122,7 @@ namespace SparkleLauncher
 		const auto validateGpuCrashUse = std::bind_front(ValidateSingleUseOption, std::cref(app), gpuCrash);
 		gpuCrash->check(CLI::Validator(validateGpuCrashUse, ""))->check(CLI::IsMember({"off", "aftermath"}));
 
-		CLI::Option* shaderExport = app.add_option("--shader-export", arguments.ShaderExportPath, "Absolute shader-export.json for GPU crash correlation.");
+		CLI::Option* shaderExport = app.add_option("--shader-export", arguments.ShaderExportPath, "Optional absolute shader-export.json for GPU crash source correlation.");
 		const auto validateShaderExportUse = std::bind_front(ValidateSingleUseOption, std::cref(app), shaderExport);
 		shaderExport->check(CLI::Validator(validateShaderExportUse, ""))->type_name("PATH");
 

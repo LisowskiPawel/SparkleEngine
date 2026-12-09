@@ -5,22 +5,45 @@
 #include "RHI/Public/Diagnostics/RhiDiagnostics.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
   #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
+  #include "Diagnostics/GpuCrash/GpuCrashSession.h"
+#endif
+
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12GpuCrashLogger, "RHI.D3D12.GpuCrash");
 #endif
 
 void D3D12Rhi::InitializeDebugLayer() noexcept
 {
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	m_debugLayer = D3D12GpuCrash::TakePreparedDred();
+#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	constexpr bool bEnableValidation = ENGINE_GPU_VALIDATION != 0;
+  #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	const bool bRequireDred = GpuCrashSession::Current() != nullptr;
+  #else
+	constexpr bool bRequireDred = false;
+  #endif
+	if (bEnableValidation || bRequireDred)
+	{
+		m_debugLayer = std::make_unique<D3D12DebugLayer>(bEnableValidation);
+  #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		if (bRequireDred && !m_debugLayer->SupportsCrashDiagnostics())
+		{
+			Diagnostics::Fatal(g_d3d12GpuCrashLogger, __FILE__, __LINE__, "Requested GPU crash diagnostics require pre-device DRED configuration.");
+		}
+  #endif
+	}
 #endif
 #if ENGINE_GPU_VALIDATION
-	if (m_debugLayer == nullptr)
-	{
-		m_debugLayer = std::make_unique<D3D12DebugLayer>();
-	}
 	// The render owner creates and destroys the RHI on the thread that tracks DXGI leaks.
 	m_debugLayer->InitDXGIDebug();
 #endif
 }
+
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+void D3D12Rhi::ObserveGpuCrash(HRESULT result) noexcept
+{
+	D3D12GpuCrash::ObserveLoss(m_device.Get(), result, m_debugLayer.get());
+}
+#endif
 
 void D3D12Rhi::InitializeDeviceDiagnostics() noexcept
 {

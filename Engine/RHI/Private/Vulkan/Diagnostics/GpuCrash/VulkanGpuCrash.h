@@ -1,11 +1,13 @@
 #pragma once
 
 #include "Vulkan/VulkanIncludes.h"
-#include "Diagnostics/GpuCrash/GpuCrashSession.h"
 #include "Commands/RhiQueue.h"
 
+#include <cstddef>
+#include <span>
 #include <vector>
 
+class GpuCrashSession;
 class VulkanRhi;
 
 class VulkanGpuCrashConfiguration final
@@ -27,4 +29,5 @@ namespace VulkanGpuCrash
 	void Checkpoint(VkCommandBuffer commands, const void* token) noexcept;
 	void Shader(std::span<const std::byte> code) noexcept;
 	void ObserveLoss(VulkanRhi& rhi, ERhiQueueType observedQueue, VkResult result) noexcept;
+	void CollectDeviceLossReport(VulkanRhi& rhi, ERhiQueueType observedQueue, PFN_vkGetQueueCheckpointDataNV readCheckpoints, GpuCrashSession& session) noexcept;
 }

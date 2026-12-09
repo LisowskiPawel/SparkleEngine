@@ -1,4 +1,3 @@
-include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/vma/Dependency.cmake")
 
 file(GLOB_RECURSE SPARKLE_RHI_VULKAN_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Vulkan/*.cpp

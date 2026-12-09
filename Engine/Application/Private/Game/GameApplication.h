@@ -17,10 +17,6 @@ class LevelSession;
 struct enkiTaskScheduler;
 class CameraInputIntentCollector;
 class EditorApplication;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-class GpuCrashIncidentSink;
-#endif
-struct RendererGraphicsLaunch;
 struct CameraInputIntent;
 struct RenderViewCameraData;
 
@@ -72,13 +68,6 @@ private:
 	void InitializeGameWorld();
 	void InitializeRenderer();
 
-	void PrepareGpuCrashDiagnostics(RendererGraphicsLaunch& graphics);
-	void AbortGpuCrashDiagnostics() noexcept;
-	void SignalLevelReadiness(std::string_view level);
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	void ReportReadiness();
-#endif
-
 	CameraInputIntent CollectCameraInputIntent(float aspectRatio) noexcept;
 	void UpdateGameFrame(const CameraInputIntent* worldCameraIntent, const RenderViewCameraData* renderCameraOverride);
 	void UpdateEditorGame(const RenderViewCameraData& renderCamera);
@@ -91,10 +80,6 @@ private:
 	std::unique_ptr<GameWorld> m_gameWorld;
 	std::unique_ptr<LevelSession> m_levelSession;
 	std::unique_ptr<Renderer> m_renderer;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	std::unique_ptr<GpuCrashIncidentSink> m_gpuCrashSink;
-	std::string m_pendingReadiness;
-#endif
 	enkiTaskScheduler* m_frameScheduler = nullptr;
 	enkiTaskScheduler* m_backgroundScheduler = nullptr;
 	enkiTaskScheduler* m_ioScheduler = nullptr;

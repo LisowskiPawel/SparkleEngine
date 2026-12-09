@@ -1,7 +1,6 @@
 #pragma once
 
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
-#include "RHI/Public/Diagnostics/RhiGpuCrash.h"
 
 #include "SparkleLauncher/BuildProfileCatalog.h"
 #include "SparkleLauncher/OperationModel.h"
@@ -36,7 +35,7 @@ namespace SparkleLauncher
 		std::string LevelId;
 		std::string GraphicsApi = "d3d12";
 		ExternalCaptureProvider CaptureProvider = ExternalCaptureProvider::None;
-		RhiGpuCrashMode GpuCrashMode = RhiGpuCrashMode::Off;
+		bool bEnableGpuCrashDebugging = false;
 		std::filesystem::path ShaderExportPath;
 	};
 
@@ -51,7 +50,6 @@ namespace SparkleLauncher
 		OperationRecord Operation;
 		LevelRunOperationRequest Request;
 		std::string TargetName;
-		std::string SessionId;
 		LevelRunOperationStep Step;
 		std::vector<std::string> ReadinessMessages;
 		bool bCanRun = false;

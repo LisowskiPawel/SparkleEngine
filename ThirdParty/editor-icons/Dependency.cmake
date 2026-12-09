@@ -1,5 +1,5 @@
 
-set(_sparkle_editor_icons_dir "${FETCHCONTENT_BASE_DIR}/editor-icons/fontawesome-6.7.1")
+set(_sparkle_editor_icons_dir "${SPARKLE_SOURCE_CACHE_ROOT}/editor-icons/fontawesome-6.7.1")
 sparkle_record_source_dependency(editor-icons VERSION 6.7.1
     PACKAGE_NAME "Font Awesome Free Solid"
     CACHE_DIRECTORY editor-icons

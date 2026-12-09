@@ -1,4 +1,4 @@
 #pragma once
 
-#include "Renderer/Public/ExternalCapture/RendererGraphicsLaunch.h"
-RendererGraphicsLaunch ResolveApplicationGraphicsLaunch() noexcept;
+#include "Renderer/Public/RendererGraphicsLaunch.h"
+RendererGraphicsLaunch ResolveApplicationGraphicsLaunch();

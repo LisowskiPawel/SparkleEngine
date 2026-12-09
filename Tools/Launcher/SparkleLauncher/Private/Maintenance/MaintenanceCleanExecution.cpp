@@ -20,7 +20,7 @@ namespace SparkleLauncher
 	static bool PathsEqual(const std::filesystem::path& left, const std::filesystem::path& right)
 	{
 #if defined(_WIN32)
-		return Strings::ToLowerCopy(left.generic_string()) == Strings::ToLowerCopy(right.generic_string());
+		return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) == CSTR_EQUAL;
 #else
 		return left == right;
 #endif
@@ -63,9 +63,27 @@ namespace SparkleLauncher
 #endif
 	}
 
+	static std::string DescribeCleanError(const std::error_code& error)
+	{
+#if defined(_WIN32)
+		if (error.category() == std::system_category())
+		{
+			wchar_t message[512]{};
+			const DWORD length = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, error.value(), 0, message, 512, nullptr);
+			if (length != 0)
+			{
+				const std::wstring_view description(message, length);
+				return Strings::ToNarrow(description.substr(0, description.find_last_not_of(L"\r\n") + 1));
+			}
+			return "Windows error " + std::to_string(error.value());
+		}
+#endif
+		return error.message();
+	}
+
 	static bool FailCleanPath(const std::filesystem::path& path, const std::error_code& error, std::string& outErrorMessage)
 	{
-		outErrorMessage = "Clean blocked while inspecting or removing '" + path.string() + "': " + error.message();
+		outErrorMessage = "Clean blocked while inspecting or removing '" + Strings::ToNarrow(path.wstring()) + "': " + DescribeCleanError(error);
 		return false;
 	}
 
@@ -87,41 +105,6 @@ namespace SparkleLauncher
 		return true;
 	}
 
-	static bool RemovePath(const std::filesystem::path& path, std::string& outErrorMessage)
-	{
-		std::filesystem::file_status status;
-		if (!InspectCleanPath(path, status, outErrorMessage))
-		{
-			return false;
-		}
-		if (!std::filesystem::exists(status))
-		{
-			outErrorMessage.clear();
-			return true;
-		}
-
-		std::error_code error;
-		std::filesystem::remove_all(path, error);
-		if (error)
-		{
-			std::filesystem::remove_all(MakePlatformDeletePath(path), error);
-		}
-		if (error)
-		{
-			return FailCleanPath(path, error, outErrorMessage);
-		}
-		if (!InspectCleanPath(path, status, outErrorMessage))
-		{
-			return false;
-		}
-		if (std::filesystem::exists(status))
-		{
-			return FailCleanPath(path, std::make_error_code(std::errc::device_or_resource_busy), outErrorMessage);
-		}
-		outErrorMessage.clear();
-		return true;
-	}
-
 	static bool IsRedirected(const std::filesystem::path& path)
 	{
 #if defined(_WIN32)
@@ -131,6 +114,34 @@ namespace SparkleLauncher
 		std::error_code error;
 		return std::filesystem::is_symlink(std::filesystem::symlink_status(path, error));
 #endif
+	}
+
+	static bool RemovePath(const std::filesystem::path& path, std::string& outErrorMessage)
+	{
+		const auto deletePath = MakePlatformDeletePath(path);
+		std::error_code error;
+		std::filesystem::remove(deletePath, error);
+		if (!error)
+		{
+			return true;
+		}
+		if (error != std::errc::directory_not_empty || IsRedirected(path))
+		{
+			return FailCleanPath(path, error, outErrorMessage);
+		}
+
+		for (std::filesystem::directory_iterator entry(deletePath, error), end; !error && entry != end; entry.increment(error))
+		{
+			if (!RemovePath(path / entry->path().filename(), outErrorMessage))
+			{
+				return false;
+			}
+		}
+		if (!error)
+		{
+			std::filesystem::remove(deletePath, error);
+		}
+		return !error || FailCleanPath(path, error, outErrorMessage);
 	}
 
 	static bool RemovePathPreservingChildren(const std::filesystem::path& path, const std::vector<std::filesystem::path>& preservedPaths, std::string& outErrorMessage)

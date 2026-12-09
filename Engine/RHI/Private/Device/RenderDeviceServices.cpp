@@ -111,7 +111,7 @@ void RenderDeviceServices::SettleForShutdown() noexcept
 #endif
 	GetBackendServices().SettleForShutdown();
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	// Settle diagnostics before cache joins can wait behind their writer on I/O.
+	// Settle the crash session while the native device is still alive.
 	if (auto* session = GpuCrashSession::Current())
 	{
 		session->Shutdown();

@@ -1,4 +1,6 @@
-cmake_path(SET FETCHCONTENT_BASE_DIR NORMALIZE "${CMAKE_CURRENT_LIST_DIR}/../../build/_deps")
+set(SPARKLE_SOURCE_CACHE_SUBDIRECTORY "ThirdParty/.source-cache")
+set(SPARKLE_THIRD_PARTY_BUILD_SUBDIRECTORY "ThirdParty")
+cmake_path(SET SPARKLE_SOURCE_CACHE_ROOT NORMALIZE "${CMAKE_CURRENT_LIST_DIR}/../../${SPARKLE_SOURCE_CACHE_SUBDIRECTORY}")
 
 function(download_sparkle_editor_asset url output_path display_name expected_sha256)
     set_property(GLOBAL APPEND PROPERTY SPARKLE_ADMITTED_SOURCE_FILES "${expected_sha256}|${output_path}")
@@ -48,10 +50,13 @@ function(sparkle_collect_missing_relative_paths root_path out_missing_paths)
 endfunction()
 
 function(sparkle_prepare_git_fetchcontent_source dependency_name expected_revision)
-    set(source_dir "${FETCHCONTENT_BASE_DIR}/${dependency_name}-src")
+    set(source_dir "${SPARKLE_SOURCE_CACHE_ROOT}/${dependency_name}-src")
+    set(old_source_dir "${SPARKLE_REPOSITORY_ROOT}/build/_deps/${dependency_name}-src")
     string(TOUPPER "${dependency_name}" dependency_upper)
     set(source_cache_key "FETCHCONTENT_SOURCE_DIR_${dependency_upper}")
-    if(NOT "${${source_cache_key}}" STREQUAL "" AND NOT "${${source_cache_key}}" STREQUAL "${source_dir}")
+    if(NOT "${${source_cache_key}}" STREQUAL "" AND
+       NOT "${${source_cache_key}}" STREQUAL "${source_dir}" AND
+       NOT "${${source_cache_key}}" STREQUAL "${old_source_dir}")
         message(FATAL_ERROR "${dependency_name} source override escapes its owned cache: '${${source_cache_key}}'. Expected '${source_dir}'.")
     endif()
     if(NOT EXISTS "${source_dir}")
@@ -157,30 +162,37 @@ function(sparkle_declare_git_dependency dependency_name repository revision)
             list(APPEND git_options ${option} ${ARG_${option}})
         endif()
     endforeach()
-    set(source_dir "${FETCHCONTENT_BASE_DIR}/${dependency_name}-src")
+    set(source_dir "${SPARKLE_SOURCE_CACHE_ROOT}/${dependency_name}-src")
     sparkle_prepare_git_fetchcontent_source("${dependency_name}" "${revision}" ${ARG_REQUIRED_PATHS})
     if(SPARKLE_SOURCE_DEPENDENCY_WORKER AND EXISTS "${source_dir}")
         return()
     endif()
 
-    set(source_override)
+    set(download_dir "${source_dir}")
     if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
         string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef stage_id)
-        set(incoming "${CMAKE_BINARY_DIR}/incoming-${stage_id}")
-        set(source_override SOURCE_DIR "${incoming}")
+        set(download_dir "${CMAKE_BINARY_DIR}/incoming-${stage_id}")
     endif()
     FetchContent_Declare(${dependency_name}
-        ${source_override}
+        SOURCE_DIR "${download_dir}"
         SOURCE_SUBDIR sparkle-source-only
-        BINARY_DIR "${CMAKE_BINARY_DIR}/_deps/${dependency_name}-build"
+        BINARY_DIR "${FETCHCONTENT_BASE_DIR}/${dependency_name}-build"
         GIT_REPOSITORY "${repository}"
         GIT_TAG "${revision}"
         GIT_SHALLOW FALSE
         GIT_PROGRESS FALSE ${git_options})
+    # Source downloads need no LFS media or git-lfs installation.
+    set(saved_lfs "$ENV{GIT_LFS_SKIP_SMUDGE}")
+    set(saved_git_config "$ENV{GIT_CONFIG_PARAMETERS}")
+    set(ENV{GIT_LFS_SKIP_SMUDGE} 1)
+    set(ENV{GIT_CONFIG_PARAMETERS} "${saved_git_config} 'filter.lfs.process=' 'filter.lfs.smudge=' 'filter.lfs.clean=' 'filter.lfs.required=false' 'core.longpaths=true'")
     FetchContent_MakeAvailable(${dependency_name})
+    set(ENV{GIT_LFS_SKIP_SMUDGE} "${saved_lfs}")
+    set(ENV{GIT_CONFIG_PARAMETERS} "${saved_git_config}")
     if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
-        sparkle_validate_git_source("${dependency_name}" "${incoming}" "${revision}" ${ARG_REQUIRED_PATHS})
-        file(RENAME "${incoming}" "${source_dir}" NO_REPLACE)
+        sparkle_validate_git_source("${dependency_name}" "${download_dir}" "${revision}" ${ARG_REQUIRED_PATHS})
+        file(MAKE_DIRECTORY "${SPARKLE_SOURCE_CACHE_ROOT}")
+        file(RENAME "${download_dir}" "${source_dir}" NO_REPLACE)
         return()
     endif()
 

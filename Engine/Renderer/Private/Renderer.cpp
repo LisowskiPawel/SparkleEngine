@@ -11,7 +11,7 @@
 class RendererFacadeState final
 {
 public:
-	explicit RendererFacadeState(RendererGraphicsLaunch graphicsLaunch) :
+	explicit RendererFacadeState(const RendererGraphicsLaunch& graphicsLaunch) :
 	    ExternalRuntime(graphicsLaunch)
 	{
 	}

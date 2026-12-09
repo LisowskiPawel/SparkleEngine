@@ -1,6 +1,5 @@
 include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/D3DX12/Dependency.cmake")
 
-include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/d3d12ma/Dependency.cmake")
 
 file(GLOB_RECURSE SPARKLE_RHI_D3D12_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12/*.cpp

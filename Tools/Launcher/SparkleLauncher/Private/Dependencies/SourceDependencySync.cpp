@@ -18,8 +18,8 @@ namespace SparkleLauncher
 	static BuildWorkspaceOperationStep MakeDependencyWorker(const BuildWorkspaceOperationPlan& plan, const SourceDependencyEntry& dependency)
 	{
 		const auto& root = plan.Request.WorkspaceRoot;
-		const auto cache = SparkleTools::ResolveToolOutputPaths(root).DependencyCacheRoot;
-		const auto build = cache.parent_path() / "_dependency-sync" / "recipes" / dependency.Id;
+		const auto outputs = SparkleTools::ResolveToolOutputPaths(root, "");
+		const auto build = SparkleTools::ThirdPartyBuildDirectory(outputs.BuildRoot) / "Sync" / dependency.Id;
 		Process::ChildProcessRequest request;
 		request.ExecutablePath = plan.Toolchain.CMakePath;
 		request.WorkingDirectory = root;

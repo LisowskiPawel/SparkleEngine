@@ -26,6 +26,7 @@ namespace SparkleLauncher
 		auto* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(LauncherUi::FooterContext::FieldMargins);
 		layout->setSpacing(LauncherUi::FooterContext::FieldSpacing);
+
 		auto* heading = new QHBoxLayout();
 		heading->setSpacing(LauncherUi::Space::XSmall);
 		auto* label = new QLabel("GPU Crash Debugging", this);
@@ -46,18 +47,19 @@ namespace SparkleLauncher
 		m_enabled = new QCheckBox("Enabled", this);
 		m_enabled->setFixedHeight(LauncherUi::ContextSelector::ComboHeight);
 		m_enabled->setAccessibleName("GPU crash debugging");
-		m_enabled->setToolTip("Use NVIDIA Aftermath with prepared diagnostic build and shader export. GPU Capture must be None.");
+		m_enabled->setToolTip("Use NVIDIA Aftermath with a diagnostic build. GPU Capture must be None.");
 		layout->addWidget(m_enabled);
 		label->setBuddy(m_enabled);
+
 		const auto refresh = [this, bHasBuildSources]()
 		{
-			const bool bActive = m_settings.GpuCrashMode() != RhiGpuCrashMode::Off;
+			const bool bActive = m_settings.IsGpuCrashDebuggingEnabled();
 			m_enabled->setChecked(bActive);
 			m_enabled->setEnabled(bHasBuildSources || bActive);
 		};
 		refresh();
 		connect(&m_settings, &LauncherSettings::SettingsChanged, this, refresh);
-		connect(m_enabled, &QCheckBox::clicked, this, [this](bool bActive) { m_settings.SetGpuCrashMode(bActive ? "aftermath" : "off"); });
+		connect(m_enabled, &QCheckBox::clicked, &m_settings, &LauncherSettings::SetGpuCrashDebuggingEnabled);
 		if (!bHasBuildSources)
 		{
 			m_enabled->setToolTip("GPU crash debugging requires a source workspace and prepared diagnostic build.");
@@ -71,21 +73,25 @@ namespace SparkleLauncher
 		dialog.setMinimumWidth(640);
 		auto* layout = new QVBoxLayout(&dialog);
 		auto* form = new QFormLayout();
+
 		auto* shaderExport = new QLineEdit(m_settings.ShaderExportPath(), &dialog);
-		shaderExport->setPlaceholderText("Exact shader-export.json");
+		shaderExport->setPlaceholderText("Optional matching shader-export.json");
 		shaderExport->setToolTip("Paste the absolute manifest path returned by the diagnostic shader cook.");
 		form->addRow("Shader export", shaderExport);
 		connect(shaderExport, &QLineEdit::textChanged, &m_settings, &LauncherSettings::SetShaderExportPath);
+
 		auto* debugger = new QLineEdit(m_settings.GpuCrashInspectorPath(), &dialog);
 		debugger->setPlaceholderText("Debugger executable");
 		debugger->setToolTip("Choose an installed Nsight Graphics executable.");
 		form->addRow("Debugger", debugger);
 		connect(debugger, &QLineEdit::textChanged, &m_settings, &LauncherSettings::SetGpuCrashInspectorPath);
 		layout->addLayout(form);
+
 		auto* open = new QPushButton("Open debugger", &dialog);
 		open->setObjectName("CommandSecondaryButton");
 		layout->addWidget(open);
 		connect(open, &QPushButton::clicked, this, &LauncherGpuCrashPanel::LaunchConfiguredGpuDebugger);
+
 		auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
 		connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
 		layout->addWidget(buttons);

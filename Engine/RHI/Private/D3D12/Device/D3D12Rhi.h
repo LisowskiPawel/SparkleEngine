@@ -58,6 +58,9 @@ public:
 	bool IsInterposerActive() const noexcept { return m_bInterposerActive; }
 
 	void CollectCrashDiagnostics() noexcept;
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	void ObserveGpuCrash(HRESULT result) noexcept;
+#endif
 
 	void CheckShaderModel6Support() const noexcept;
 	RhiRayTracingCapabilities GetRayTracingCapabilities() const noexcept;

@@ -7,7 +7,7 @@
 #include "Vulkan/VulkanIncludes.h"
 #include "RHI/Public/Bindings/RenderBindingLayout.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Diagnostics/GpuCrash/GpuCrashSession.h"
+  #include "Diagnostics/GpuCrash/GpuCrashMarkers.h"
 #endif
 
 #include <array>

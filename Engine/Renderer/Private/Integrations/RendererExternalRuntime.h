@@ -2,7 +2,7 @@
 
 #include "Core/Public/Threading/ThreadOwnership.h"
 #include "RHI/Public/Device/RhiDeviceLaunch.h"
-#include "Renderer/Public/ExternalCapture/RendererGraphicsLaunch.h"
+#include "Renderer/Public/RendererGraphicsLaunch.h"
 #include <memory>
 
 #include <cstdint>
@@ -12,7 +12,7 @@
 class RendererExternalRuntime final
 {
 public:
-	explicit RendererExternalRuntime(RendererGraphicsLaunch graphicsLaunch);
+	explicit RendererExternalRuntime(const RendererGraphicsLaunch& graphicsLaunch);
 	~RendererExternalRuntime() noexcept;
 
 	RendererExternalRuntime(const RendererExternalRuntime&) = delete;

@@ -5,7 +5,7 @@ find_path(SPARKLE_RENDERDOC_CAPTURE_INCLUDE_DIR renderdoc_app.h
 find_path(SPARKLE_NSIGHT_CAPTURE_INCLUDE_DIR NGFX_GraphicsCapture_D3D12.h
     PATHS "$ENV{ProgramFiles}/NVIDIA Corporation/Nsight Graphics 2026.3.1/SDKs/NsightGraphicsSDK/0.9.2/include"
     DOC "Directory containing the selected NGFX SDK headers")
-set(_capture_pix_headers "${FETCHCONTENT_BASE_DIR}/winpixeventruntime-src/Include/WinPixEventRuntime")
+set(_capture_pix_headers "${SPARKLE_SOURCE_CACHE_ROOT}/winpixeventruntime-src/Include/WinPixEventRuntime")
 foreach(_source IN LISTS _sparkle_native_capture_sources)
     if(_source MATCHES "/ExternalCaptureInstallations\\.cpp$")
         target_sources(SparkleRHICommon PRIVATE "$<${_capture_profile}:${_source}>")

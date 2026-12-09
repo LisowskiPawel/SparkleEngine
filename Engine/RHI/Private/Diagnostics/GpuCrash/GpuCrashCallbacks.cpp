@@ -1,9 +1,73 @@
 #include "PCH.h"
 #include "Diagnostics/GpuCrash/GpuCrashSession.h"
+#include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"
 
 #include <algorithm>
 #include <cstring>
-#include <format>
+#include <thread>
+
+GpuCrashSession::SinkBorrow::SinkBorrow(GpuCrashSession& session) noexcept :
+    m_session(session)
+{
+	std::lock_guard lock(session.m_sinkMutex);
+	if (session.m_bAccepting && session.m_sink != nullptr)
+	{
+		m_sink = session.m_sink.get();
+		++session.m_borrows;
+	}
+}
+
+GpuCrashSession::SinkBorrow::~SinkBorrow()
+{
+	if (m_sink != nullptr)
+	{
+		std::lock_guard lock(m_session.m_sinkMutex);
+		--m_session.m_borrows;
+	}
+}
+
+GpuCrashIncidentSink* GpuCrashSession::SinkBorrow::Get() const noexcept
+{
+	return m_sink;
+}
+
+void GpuCrashSession::Incomplete() noexcept
+{
+	SinkBorrow borrow(*this);
+	if (auto* sink = borrow.Get())
+	{
+		sink->MarkIncomplete();
+	}
+}
+
+void GpuCrashSession::Enqueue(RhiGpuCrashArtifactId id, std::span<const std::byte> bytes) noexcept
+{
+	SinkBorrow borrow(*this);
+	if (auto* sink = borrow.Get())
+	{
+		sink->Enqueue(id, bytes);
+	}
+}
+
+bool GpuCrashSession::CloseArtifactIntake(std::chrono::steady_clock::time_point deadline) noexcept
+{
+	for (;;)
+	{
+		{
+			std::lock_guard lock(m_sinkMutex);
+			m_bAccepting = false;
+			if (m_borrows == 0)
+			{
+				return true;
+			}
+		}
+		if (std::chrono::steady_clock::now() >= deadline)
+		{
+			return false;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
+}
 
 void GFSDK_AFTERMATH_CALL GpuCrashSession::DumpCallback(const void* data, std::uint32_t size, void* user) noexcept
 {
@@ -29,10 +93,7 @@ void GFSDK_AFTERMATH_CALL GpuCrashSession::DebugCallback(const void* data, std::
 	try
 	{
 		GFSDK_Aftermath_ShaderDebugInfoIdentifier id{};
-		const bool bDebugPayloadAvailable = data != nullptr && size != 0;
-		const bool bDebugIdentifierRead = bDebugPayloadAvailable && session.m_debugIdentifier(GFSDK_Aftermath_Version_API, data, size, &id) == GFSDK_Aftermath_Result_Success;
-
-		if (!bDebugIdentifierRead)
+		if (!session.m_aftermath.ReadShaderDebugIdentifier(data, size, id))
 		{
 			session.Incomplete();
 			return;
@@ -69,7 +130,7 @@ void GFSDK_AFTERMATH_CALL GpuCrashSession::MarkerCallback(const void* marker, st
 			return;
 		}
 		std::array<char, 128> copy{};
-		const auto text = session.MarkerText(marker);
+		const auto text = session.Markers().Resolve(marker);
 		std::copy(text.begin(), text.end(), copy.begin());
 		resolve(copy.data(), static_cast<std::uint32_t>(strnlen(copy.data(), copy.size())));
 	}
@@ -77,126 +138,4 @@ void GFSDK_AFTERMATH_CALL GpuCrashSession::MarkerCallback(const void* marker, st
 	{
 		session.Incomplete();
 	}
-}
-
-const void* GpuCrashSession::Marker(std::string_view label, std::uint32_t parent, char operation, std::uint32_t& id) noexcept
-{
-	id = 0;
-	try
-	{
-		if (label.size() >= m_unknown.Label.size() || label.empty())
-		{
-			Incomplete();
-			return &m_unknown;
-		}
-		std::lock_guard lock(m_markerMutex);
-		for (std::size_t index = 0; index < m_markerCount; ++index)
-		{
-			const auto& entry = m_markers[index];
-			if (entry.Parent == parent && entry.Operation == operation && label == entry.Label.data())
-			{
-				id = static_cast<std::uint32_t>(index + 1);
-				return &entry;
-			}
-		}
-		if (m_markerCount == MaximumMarkers)
-		{
-			Incomplete();
-			return &m_unknown;
-		}
-		auto& entry = m_markers[m_markerCount];
-		entry = {};
-		entry.Parent = parent;
-		entry.Operation = operation;
-		std::copy(label.begin(), label.end(), entry.Label.begin());
-		const auto markerId = static_cast<std::uint32_t>(m_markerCount + 1);
-		const auto text = std::format("{} id={} parent={} {}", operation, markerId, parent, label);
-		if (text.size() >= entry.Text.size())
-		{
-			Incomplete();
-			id = 0;
-			return &m_unknown;
-		}
-		std::copy(text.begin(), text.end(), entry.Text.begin());
-		++m_markerCount;
-		id = markerId;
-		return &entry;
-	}
-	catch (...)
-	{
-		Incomplete();
-		return &m_unknown;
-	}
-}
-
-std::string_view GpuCrashSession::MarkerText(const void* token) const noexcept
-{
-	std::lock_guard lock(m_markerMutex);
-	const auto address = reinterpret_cast<std::uintptr_t>(token);
-	const auto first = reinterpret_cast<std::uintptr_t>(m_markers.get());
-	if (address >= first && address - first < m_markerCount * sizeof(MarkerEntry) && (address - first) % sizeof(MarkerEntry) == 0)
-	{
-		return static_cast<const MarkerEntry*>(token)->Text.data();
-	}
-	return m_unknown.Text.data();
-}
-
-const void* GpuCrashScopes::Record(std::string_view label, char operation) noexcept
-{
-	auto* session = GpuCrashSession::Current();
-	if (session == nullptr)
-	{
-		return nullptr;
-	}
-	std::uint32_t id;
-	const auto* token = session->Marker(label, m_depth == 0 ? 0 : m_parents[m_depth - 1], operation, id);
-	if (operation == 'B')
-	{
-		m_parents[m_depth++] = id;
-	}
-	return token;
-}
-
-const void* GpuCrashScopes::Begin(std::string_view label) noexcept
-{
-	if (m_overflowDepth != 0 || m_depth == m_parents.size())
-	{
-		++m_overflowDepth;
-		if (auto* session = GpuCrashSession::Current())
-		{
-			session->Incomplete();
-			std::uint32_t id;
-			return session->Marker({}, 0, 'B', id);
-		}
-		return nullptr;
-	}
-	return Record(label, 'B');
-}
-
-const void* GpuCrashScopes::End() noexcept
-{
-	if (m_overflowDepth != 0)
-	{
-		--m_overflowDepth;
-		return Record("unknown nesting", 'E');
-	}
-	if (m_depth == 0)
-	{
-		return Record("unmatched end", 'E');
-	}
-	// End refers to its Begin entry; never to a later recording or frame.
-	const void* token = Record("scope end", 'E');
-	--m_depth;
-	return token;
-}
-
-const void* GpuCrashScopes::Insert(std::string_view label) noexcept
-{
-	return Record(label, 'M');
-}
-
-void GpuCrashScopes::Reset() noexcept
-{
-	m_depth = 0;
-	m_overflowDepth = 0;
 }

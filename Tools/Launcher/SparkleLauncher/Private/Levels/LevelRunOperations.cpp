@@ -7,7 +7,6 @@
 #include "Levels/CookedLevelReadiness.h"
 #include "Levels/LevelRunOperationProcessRequests.h"
 #include "ExternalCapture/ExternalCaptureDiscovery.h"
-#include "GpuCrash/GpuCrashLaunch.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 
@@ -55,10 +54,6 @@ namespace SparkleLauncher
 		plan.Step.Request.WorkingDirectory = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 
 		plan.TargetName = target;
-		if (plan.Request.GpuCrashMode == RhiGpuCrashMode::Aftermath)
-		{
-			plan.TargetName += "GpuCrashReceipt";
-		}
 
 		return true;
 	}
@@ -161,11 +156,6 @@ namespace SparkleLauncher
 			return plan;
 		}
 
-		if (!PrepareGpuCrashLaunch(plan))
-		{
-			return plan;
-		}
-
 		const auto capture = InspectExternalCaptureProvider(plan.Request.CaptureProvider, plan.Request.GraphicsApi, plan.Request.ProductProfile);
 		if (!capture.Available())
 		{
@@ -173,8 +163,8 @@ namespace SparkleLauncher
 			return plan;
 		}
 
-		const auto outputs = plan.Request.GpuCrashMode == RhiGpuCrashMode::Off ? SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot)
-		                                                                       : SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot, "gpu-crash");
+		const auto outputs = plan.Request.bEnableGpuCrashDebugging ? SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot, "gpu-crash")
+		                                                           : SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot);
 		if (!ResolveRunProduct(plan, outputs))
 		{
 			return plan;

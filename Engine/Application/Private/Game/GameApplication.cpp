@@ -1,9 +1,7 @@
 #include "PCH.h"
 #include "Game/GameApplication.h"
 
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"
-#endif
+#include "Core/Public/Process/ProcessReadiness.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
@@ -99,9 +97,6 @@ GameApplicationFrameResult GameApplication::BeginFrame()
 		m_levelSession->ProcessPendingLevelChange();
 	}
 
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	ReportReadiness();
-#endif
 	return GameApplicationFrameResult::Ready;
 }
 
@@ -126,9 +121,6 @@ bool GameApplication::Tick()
 void GameApplication::Shutdown()
 {
 	m_renderer.reset();
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	m_gpuCrashSink.reset();
-#endif
 	m_stop.request_stop();
 	m_levelSession.reset();
 	m_cameraInputIntentCollector.reset();
@@ -157,7 +149,7 @@ void GameApplication::InitializeGameWorld()
 	m_cameraInputIntentCollector = std::make_unique<CameraInputIntentCollector>(*m_inputSystem, *m_window);
 
 	m_levelSession = std::make_unique<LevelSession>(*m_gameWorld, m_ioScheduler, m_backgroundScheduler, m_stop.get_token());
-	m_levelSession->OnLevelChanged().Add([this](std::string_view level) { SignalLevelReadiness(level); });
+	m_levelSession->OnLevelChanged().Add(Process::SignalParentReadiness);
 }
 
 void GameApplication::InitializeRenderer()
@@ -169,17 +161,7 @@ void GameApplication::InitializeRenderer()
 	    .BackgroundScheduler = m_backgroundScheduler,
 	};
 
-	RendererGraphicsLaunch graphics = ResolveApplicationGraphicsLaunch();
-	try
-	{
-		PrepareGpuCrashDiagnostics(graphics);
-		m_renderer = Renderer::Create(*m_timer, *m_window, graphics, execution);
-	}
-	catch (...)
-	{
-		AbortGpuCrashDiagnostics();
-		throw;
-	}
+	m_renderer = Renderer::Create(*m_timer, *m_window, ResolveApplicationGraphicsLaunch(), execution);
 }
 
 void GameApplication::UpdateGame()

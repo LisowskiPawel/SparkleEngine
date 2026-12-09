@@ -44,7 +44,7 @@ namespace SparkleLauncher
 			    .ProductProfile = arguments.Product == LevelRunMode::Editor ? arguments.EditorProfile : arguments.GameProfile,
 			    .LevelId = arguments.LevelId,
 			    .GraphicsApi = arguments.GraphicsApi,
-			    .GpuCrashMode = arguments.GpuCrashMode,
+			    .bEnableGpuCrashDebugging = arguments.bEnableGpuCrashDebugging,
 			    .ShaderExportPath = arguments.ShaderExportPath};
 		}
 		if (FindMaintenanceOperationDefinition(operationId) != nullptr)

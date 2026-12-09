@@ -69,8 +69,8 @@ namespace SparkleLauncher
 			inputs.ProductProfile = inputs.RunMode == LevelRunMode::Game ? settings.GameProfile().toStdString() : settings.EditorProfile().toStdString();
 			inputs.GraphicsApi = settings.GraphicsApi().toStdString();
 			inputs.CaptureProvider = settings.CaptureProvider();
-			inputs.GpuCrashMode = settings.GpuCrashMode();
-			if (inputs.GpuCrashMode != RhiGpuCrashMode::Off)
+			inputs.bEnableGpuCrashDebugging = settings.IsGpuCrashDebuggingEnabled();
+			if (inputs.bEnableGpuCrashDebugging)
 			{
 				inputs.ShaderExportPath = settings.ShaderExportPath().toStdWString();
 			}

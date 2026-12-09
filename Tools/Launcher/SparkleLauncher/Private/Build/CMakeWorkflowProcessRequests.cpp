@@ -30,7 +30,7 @@ namespace SparkleLauncher
 		    configurePath("CMAKE_ASM_MASM_COMPILER", toolchain.AssemblerPath),
 		    configurePath("CMAKE_PREFIX_PATH", toolchain.QtRootPath),
 		};
-		if (outputs.BuildRoot != outputs.DependencyCacheRoot.parent_path())
+		if (outputs.BuildRoot != SparkleTools::ResolveToolOutputPaths(workspaceRoot, "").BuildRoot)
 		{
 			process.Arguments.push_back(configurePath("SPARKLE_ARTIFACT_VARIANT", outputs.BuildRoot.filename()));
 		}

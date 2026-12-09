@@ -1,3 +1,13 @@
+# Per-configuration defaults take precedence over upstream generic directories.
+function(sparkle_set_build_output_defaults runtime_root archive_root)
+    foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES)
+        string(TOUPPER "${config}" config_upper)
+        set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${config_upper} "${runtime_root}/${config}" PARENT_SCOPE)
+        set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${config_upper} "${runtime_root}/${config}" PARENT_SCOPE)
+        set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${config_upper} "${archive_root}/${config}" PARENT_SCOPE)
+    endforeach()
+endfunction()
+
 # Assign artifact locations; target composition owns runtime staging.
 function(_sparkle_set_target_artifact_directories target_name runtime_root symbol_owner)
     set_target_properties(${target_name} PROPERTIES

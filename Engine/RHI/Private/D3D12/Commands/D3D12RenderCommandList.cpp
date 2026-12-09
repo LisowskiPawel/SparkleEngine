@@ -29,10 +29,7 @@ D3D12RenderCommandList::D3D12RenderCommandList(D3D12RenderHardwareInterface& own
 	assert(commandList != nullptr);
 	m_recordingResourceUses.reserve(32);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (GpuCrashSession::Current() != nullptr)
-	{
-		m_gpuCrash = std::make_unique<D3D12GpuCrashContext>(commandList, queueType);
-	}
+	m_gpuCrash = D3D12GpuCrashContext::CreateIfEnabled(commandList, queueType);
 #endif
 }
 

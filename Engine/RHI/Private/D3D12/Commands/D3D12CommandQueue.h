@@ -10,6 +10,7 @@
 #include <span>
 
 class D3D12CommandQueue;
+class D3D12DebugLayer;
 
 struct D3D12QueueWait final
 {
@@ -20,7 +21,7 @@ struct D3D12QueueWait final
 class D3D12CommandQueue final
 {
 public:
-	D3D12CommandQueue(ID3D12Device& device, ERhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue = {}) noexcept;
+	D3D12CommandQueue(ID3D12Device& device, ERhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue, D3D12DebugLayer* crashDiagnostics) noexcept;
 	~D3D12CommandQueue() noexcept;
 
 	D3D12CommandQueue(const D3D12CommandQueue&) = delete;
@@ -67,6 +68,7 @@ private:
 	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
 	Microsoft::WRL::ComPtr<ID3D12CommandQueue> m_queue;
 	Microsoft::WRL::ComPtr<ID3D12Fence1> m_fence;
+	[[maybe_unused]] D3D12DebugLayer* const m_crashDiagnostics;
 	HANDLE m_fenceEvent = nullptr;
 	std::uint64_t m_nextSubmissionValue = 1;
 	std::uint64_t m_lastSubmittedValue = 0;

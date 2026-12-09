@@ -1,8 +1,5 @@
 #include "PCH.h"
 #include "Platform/Public/Window/Win32WindowInterop.h"
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
-#endif
 #include "D3D12/SwapChain/D3D12SwapChain.h"
 #include "CVars/RHICVars.h"
 #include "Window/Window.h"
@@ -230,7 +227,7 @@ void D3D12SwapChain::Present()
 
 	const HRESULT result = GetPresentationInterface()->Present(presentInterval, presentFlags);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	D3D12GpuCrash::ObserveLoss(m_rhi.GetDevice().Get(), result);
+	m_rhi.ObserveGpuCrash(result);
 #endif
 	CHECK(result);
 }

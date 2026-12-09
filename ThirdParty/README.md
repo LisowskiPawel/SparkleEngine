@@ -2,7 +2,17 @@
 
 [Module ownership](../Docs/Engineering.md#module-boundaries) | [Build and delivery](../Docs/Engineering.md#build-and-delivery) | [Integration precedents](../Docs/References.md#integration-precedents)
 
-Start with the dependency's `Dependency.cmake`: it owns identity, required inputs, build options and targets. Optional `Bindings/` contains Sparkle-authored compile carriers/configuration; `Patches/` contains maintained upstream corrections. Fetched vendor source remains in ignored `build/_deps`, and each configured tree owns its compiled and patched outputs. The checked-in D3DX12 header lives separately under `D3DX12/Include`, beside its license and origin record.
+Start with the dependency's `Dependency.cmake` for its pin, required inputs, options, and targets. Optional `Bindings/` holds Sparkle-authored adapters, and `Patches/` holds maintained upstream corrections. The checked-in D3DX12 header lives under `D3DX12/Include` beside its license and origin record.
+
+| Location | Ownership |
+| --- | --- |
+| `ThirdParty/.source-cache/` | Shared ignored vendor sources and verified downloads |
+| `<build tree>/ThirdParty/` | Per-tree dependency generation, patched sources, objects, and linked libraries |
+| `<product>/Binaries/` | Runtime files staged by the executable that consumes them |
+
+When updating an existing checkout, stop active builds before moving cached source checkouts and verified downloads from `build/_deps/` to `ThirdParty/.source-cache/`. Regenerate the build files afterward. Launcher **Sync Code** can acquire missing sources.
+
+Launcher **Clean → All** removes the downloaded source cache along with generated build and cooked outputs. **Third-party compilation artifacts** clears dependency work under the configured build tree. Native clean owns the published binaries and their staged DLLs. The individual scopes keep downloaded source available.
 
 Shared acquisition, admission and cache locking live in [CMake/Dependencies](../CMake/Dependencies); qualified GPU-crash SDK inputs belong to [Diagnostics](../CMake/Diagnostics/GpuCrashInputs.cmake). Engine/tool `Private` folders own semantic adapters and runtime lifetime; their `CMake` folders select backends/installed SDKs and stage the payload they consume. Qt/MSVC delivery and installed capture/compiler SDKs retain those owners. Slang's [patches](slang/Patches) support the installed SDK selected by [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMake/ShaderCompilerSdks.cmake); they do not introduce a second acquisition path.
 

@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <exception>
 #include <fstream>
 #include <stop_token>
 #include <string>
@@ -82,24 +81,6 @@ namespace Process
 		return environmentOverrides;
 	}
 
-	static ChildReadinessDecision EvaluateChildReadiness(const ChildProcessRequest& request, ChildProcessResult& result)
-	{
-		auto decision = Process::ChildReadinessDecision::Ready;
-		if (request.ReadinessValidator)
-		{
-			decision = Process::ChildReadinessDecision::Rejected;
-			try
-			{
-				decision = request.ReadinessValidator(result.ProcessId, result.CapturedOutput, result.FailureReason);
-			}
-			catch (...)
-			{
-				result.FailureReason = "Child readiness verification failed.";
-			}
-		}
-		return decision;
-	}
-
 	static bool VerifyChildAfterReadiness(WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		boost::system::error_code error;
@@ -143,15 +124,9 @@ namespace Process
 		return true;
 	}
 
-	static void ValidateAndReleaseChildProcess(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
+	static void ReleaseReadyChildProcess(WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
-		const auto decision = EvaluateChildReadiness(request, result);
-		if (decision == ChildReadinessDecision::Rejected)
-		{
-			TerminateOwnedWindowsProcess(child);
-			return;
-		}
-		if (decision == ChildReadinessDecision::Ready && !VerifyChildAfterReadiness(child, result))
+		if (!VerifyChildAfterReadiness(child, result))
 		{
 			return;
 		}
@@ -162,8 +137,8 @@ namespace Process
 		child.Process.detach();
 		child.Job.reset();
 		child.JobCompletion.reset();
-		result.bReady = decision == ChildReadinessDecision::Ready;
-		result.ExitCode = result.bReady ? 0 : -1;
+		result.bReady = true;
+		result.ExitCode = 0;
 	}
 
 	static void WaitForChildReadiness(const ChildProcessRequest& request, WindowsOwnedProcess& child, const WindowsProcessHandle& readinessEvent, ChildProcessResult& result)
@@ -199,7 +174,7 @@ namespace Process
 			}
 			if (waitResult == WAIT_OBJECT_0 + 1)
 			{
-				ValidateAndReleaseChildProcess(request, child, result);
+				ReleaseReadyChildProcess(child, result);
 				return;
 			}
 			if (waitResult == WAIT_OBJECT_0 + 2)
