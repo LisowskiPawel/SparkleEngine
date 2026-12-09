@@ -262,7 +262,7 @@ namespace EngineRenderingSettingsPersistence
 
 void EngineRenderingSettingsPersistence::Apply()
 {
-	ApplyFile(Filesystem::GetWorkspaceRootPath() / "Config" / "DefaultEngine.ini");
+	ApplyFile(Filesystem::GetEnginePath() / "Config" / "DefaultEngine.ini");
 	const auto userPath = GetUserConfigPath();
 	std::error_code error;
 	if (std::filesystem::exists(userPath, error) || error)
