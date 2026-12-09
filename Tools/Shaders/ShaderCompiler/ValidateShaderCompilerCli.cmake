@@ -109,6 +109,12 @@ function(read_shader_export expected_scope)
             endif()
         elseif(target STREQUAL "SpirV16" AND debug_information STREQUAL "embedded-spirv")
             require_file_hash("${bundle_directory}/shader.spv" "${code_hash}")
+            file(READ "${bundle_directory}/disassembly.txt" disassembly)
+            if(NOT disassembly MATCHES "OpExtInstImport \"NonSemantic[.]Shader[.]DebugInfo[.]100\"" OR
+               NOT disassembly MATCHES "OpExtInst[^\n]* DebugSource " OR
+               NOT disassembly MATCHES "OpExtInst[^\n]* DebugLine ")
+                message(FATAL_ERROR "The SPIR-V shader lacks embedded source and line debug records.")
+            endif()
         else()
             message(FATAL_ERROR "Unexpected representative target or native debug format in ${request_path}.")
         endif()

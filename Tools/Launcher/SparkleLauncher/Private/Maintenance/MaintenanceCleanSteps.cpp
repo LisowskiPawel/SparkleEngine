@@ -2,6 +2,7 @@
 
 #include "SparkleLauncher/BuildProfileCatalog.h"
 #include "SparkleLauncher/SourceDependencyState.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "ToolOutputPaths.h"
@@ -162,47 +163,91 @@ namespace SparkleLauncher
 		}
 	}
 
-	std::vector<MaintenanceCleanStep> BuildMaintenanceCleanSteps(const MaintenanceOperationRequest& request)
+	static std::vector<MaintenanceCleanStep> BuildRequestedCleanSteps(const MaintenanceOperationRequest& request)
 	{
 		std::vector<MaintenanceCleanStep> steps;
-		if (request.bCleanLevelContent || !request.RequestedCleanTargets.empty())
+		for (const auto& target : request.RequestedCleanTargets)
 		{
-			for (const auto& target : request.RequestedCleanTargets)
-			{
-				steps.push_back({"Clean " + target.DisplayName, target.Path, target.Detail, {}});
-			}
-			return steps;
+			steps.push_back({"Clean " + target.DisplayName, target.Path, target.Detail, {}});
 		}
+		return steps;
+	}
 
+	static void AddLocalCMakeBuildDirectories(std::vector<MaintenanceCleanStep>& steps, const std::filesystem::path& workspaceRoot)
+	{
+		std::error_code error;
+		for (std::filesystem::directory_iterator entry(workspaceRoot, error), end; !error && entry != end; entry.increment(error))
+		{
+			if (entry->path().filename().wstring().starts_with(L"cmake-build-") && entry->is_directory(error))
+			{
+				AddOutput(steps, entry->path());
+			}
+			if (error)
+			{
+				break;
+			}
+		}
+		if (error)
+		{
+			throw Diagnostics::Error("Could not enumerate workspace build directories: " + error.message());
+		}
+	}
+
+	static std::vector<MaintenanceCleanStep> BuildAllWorkspaceCleanSteps(const std::filesystem::path& workspaceRoot)
+	{
+		const auto outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot, "");
+		std::vector<MaintenanceCleanStep> steps;
+		AddOutput(steps, outputs.BuildRoot);
+		AddOutput(steps, outputs.ArtifactRoot);
+		AddLocalCMakeBuildDirectories(steps, workspaceRoot);
+		return steps;
+	}
+
+	static std::vector<MaintenanceCleanStep> BuildSelectedScopeCleanSteps(const MaintenanceOperationRequest& request)
+	{
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(request.WorkspaceRoot);
 		const auto& scopes = request.RequestedCleanScopes;
-		const bool bAll = std::ranges::find(scopes, CleanScope::All) != scopes.end();
-		if (bAll || std::ranges::find(scopes, CleanScope::Content) != scopes.end())
+		std::vector<MaintenanceCleanStep> steps;
+		if (std::ranges::find(scopes, CleanScope::Content) != scopes.end())
 		{
 			AddOutput(steps, Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot));
 		}
-		const bool bNative = bAll || std::ranges::find(scopes, CleanScope::NativeCompilation) != scopes.end();
+		const bool bNative = std::ranges::find(scopes, CleanScope::NativeCompilation) != scopes.end();
 		if (bNative)
 		{
 			AddNativeBuildOutputs(steps, outputs);
 			AddNativeProducts(steps, outputs);
 		}
-		if (bAll || std::ranges::find(scopes, CleanScope::ThirdPartyCompilation) != scopes.end())
+		if (std::ranges::find(scopes, CleanScope::ThirdPartyCompilation) != scopes.end())
 		{
 			AddThirdPartyOutputs(steps, outputs, bNative);
 		}
+		return steps;
+	}
 
+	static void PreserveRunningLauncher(std::vector<MaintenanceCleanStep>& steps)
+	{
 		const auto runningLauncher = Filesystem::GetExecutablePath().parent_path();
-		if (Paths::IsUnderRoot(runningLauncher, outputs.LauncherTargetOutputs("").BinaryDirectory.parent_path()))
+		for (auto& step : steps)
 		{
-			for (auto& step : steps)
+			if (Paths::IsUnderRoot(runningLauncher, step.DestructivePath))
 			{
-				if (Paths::IsUnderRoot(runningLauncher, step.DestructivePath))
-				{
-					step.PreservedPaths.push_back(runningLauncher);
-				}
+				step.PreservedPaths.push_back(runningLauncher);
 			}
 		}
+	}
+
+	std::vector<MaintenanceCleanStep> BuildMaintenanceCleanSteps(const MaintenanceOperationRequest& request)
+	{
+		if (request.bCleanLevelContent || !request.RequestedCleanTargets.empty())
+		{
+			return BuildRequestedCleanSteps(request);
+		}
+
+		const auto& scopes = request.RequestedCleanScopes;
+		const bool bCleanAll = std::ranges::find(scopes, CleanScope::All) != scopes.end();
+		auto steps = bCleanAll ? BuildAllWorkspaceCleanSteps(request.WorkspaceRoot) : BuildSelectedScopeCleanSteps(request);
+		PreserveRunningLauncher(steps);
 		return steps;
 	}
 }

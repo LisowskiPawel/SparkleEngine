@@ -28,7 +28,7 @@ namespace SparkleLauncher
 
 	static bool CleanTouchesBuildTree(const MaintenanceOperationPlan& plan)
 	{
-		const auto outputs = SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot);
+		const auto outputs = SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot, "");
 		const auto& buildRoot = outputs.BuildRoot;
 		return std::ranges::any_of(plan.Steps, [&buildRoot](const MaintenanceCleanStep& step) { return Paths::IsUnderRoot(step.DestructivePath, buildRoot); });
 	}
