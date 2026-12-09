@@ -186,10 +186,6 @@ namespace SparkleLauncher
 		m_graphicsApiCombo->setAccessibleName("Graphics API");
 		addContextItem("Graphics API", *m_graphicsApiCombo, LauncherUi::ContextSelector::GraphicsApiComboMinWidth, LauncherUi::ContextSelector::GraphicsApiComboMaxWidth);
 
-		m_shaderBackendCombo = CreateContextCombo(&LauncherSettings::SetShaderBackend);
-		m_shaderBackendCombo->setAccessibleName("Shader Compiler");
-		addContextItem("Shader Compiler", *m_shaderBackendCombo, LauncherUi::ContextSelector::ShaderBackendComboMinWidth, LauncherUi::ContextSelector::ShaderBackendComboMaxWidth);
-
 		m_captureProviderCombo = CreateContextCombo(&LauncherSettings::SetCaptureProvider);
 		m_captureProviderCombo->setAccessibleName("GPU Capture");
 		m_captureProviderCombo->setToolTip("Attach a capture tool when the Editor starts.");
@@ -234,13 +230,7 @@ namespace SparkleLauncher
 
 	void LauncherMainWindow::RefreshContextSelectors()
 	{
-		const bool bInstalled = !HasBuildSources(m_workspaceRoot);
-		if (bInstalled)
-		{
-			m_settings.SetBuildConfiguration("shipping");
-		}
-
-		const LauncherContextUiModel model = LauncherContextUiModel::Build(m_workspaceRoot);
+		const LauncherContextUiModel model = LauncherContextUiModel::Build();
 		PopulateBoundContextCombo(m_runModeCombo, model.RunModes, m_settings.RunMode(), m_settings, &LauncherSettings::SetRunMode);
 		PopulateBoundContextCombo(m_graphicsApiCombo, model.GraphicsApis, m_settings.GraphicsApi(), m_settings, &LauncherSettings::SetGraphicsApi);
 		const QString profile = m_settings.RunMode() == "editor" ? m_settings.EditorProfile() : m_settings.GameProfile();
@@ -250,7 +240,6 @@ namespace SparkleLauncher
 		const QString selectedProvider = QString::fromUtf8(providerName.data());
 		PopulateBoundContextCombo(m_captureProviderCombo, captureOptions, selectedProvider, m_settings, &LauncherSettings::SetCaptureProvider);
 
-		PopulateBoundContextCombo(m_shaderBackendCombo, model.ShaderBackends, m_settings.ShaderBackend(), m_settings, &LauncherSettings::SetShaderBackend);
 		PopulateBoundContextCombo(m_buildConfigurationCombo, model.BuildConfigurations, m_settings.BuildConfiguration(), m_settings, &LauncherSettings::SetBuildConfiguration);
 	}
 

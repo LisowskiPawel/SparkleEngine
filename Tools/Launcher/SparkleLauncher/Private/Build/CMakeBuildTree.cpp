@@ -91,7 +91,7 @@ namespace SparkleLauncher
 		}
 		if (!toolchain.ShaderCompilerSdkRoot.empty())
 		{
-			for (const auto* sdk : {"DXC_SDK_ROOT", "SLANG_SDK_ROOT", "SPIRV_TOOLS_SDK_ROOT"})
+			for (const auto* sdk : {"DXC_SDK_ROOT", "SPIRV_TOOLS_SDK_ROOT"})
 			{
 				if (!CacheValue(cache, sdk).empty() && !CachePathMatches(cache, sdk, toolchain.ShaderCompilerSdkRoot))
 				{

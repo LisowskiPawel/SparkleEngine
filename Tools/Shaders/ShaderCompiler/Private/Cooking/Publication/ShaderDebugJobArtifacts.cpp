@@ -2,6 +2,7 @@
 
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
+#include "Compiler/ShaderCompilerToolchain.h"
 #include "Cooking/Planning/ShaderCookPipelinePlan.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Paths/PathUtils.h"
@@ -34,7 +35,7 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 	    "{}__{}__{}__{}__{}",
 	    Paths::MakeSafePathComponent(request.ShaderTypeName),
 	    shaderType,
-	    Paths::MakeSafePathComponent(job.BackendName),
+	    Paths::MakeSafePathComponent(kShaderCompilerName),
 	    Paths::MakeSafePathComponent(target),
 	    inputHash);
 
@@ -76,7 +77,7 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 	    {"entryPoint", request.EntryPoint},
 	    {"stage", GetShaderStagePrefix(request.Stage)},
 	    {"target", target},
-	    {"backend", job.BackendName},
+	    {"backend", kShaderCompilerName},
 	    {"backendVersion", job.BackendVersion},
 	    {"format", bDxil ? "Dxil" : "SpirV"},
 	    {"sourceHash", Formatting::FormatHexUInt64(job.SourceContentHash)},

@@ -13,8 +13,8 @@ bool ShaderCompileJob::HasSameCompilerInput(const ShaderCompileJob& other) const
 		return false;
 	}
 
-	const auto backendIdentity = std::tie(BackendName, BackendVersion, TargetProfile);
-	const auto otherBackendIdentity = std::tie(other.BackendName, other.BackendVersion, other.TargetProfile);
+	const auto backendIdentity = std::tie(BackendVersion, TargetProfile);
+	const auto otherBackendIdentity = std::tie(other.BackendVersion, other.TargetProfile);
 	if (backendIdentity != otherBackendIdentity)
 	{
 		return false;

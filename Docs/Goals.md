@@ -25,13 +25,13 @@ The [role sources](References.md#role-sources) explain this choice. Compiler eng
 
 Sparkle is a personally owned rendering portfolio, maintained by one developer. Keep a reduced suite with distinct Launcher, Editor and Game, one Showcase project and a deliberately selected scene set. Exact capability and content decisions live in the [scope record](Implementation/PortfolioScopeDecisions.md).
 
-Reviewers choose a supplied map in Launcher, explore Editor/Game and rendering controls, then inspect matching source. They receive a complete offline bundle and a concise architecture walkthrough; they do not build, cook or install a development environment. The maintainer retains efficient preparation, iteration and debugging workflows.
+Reviewers choose a supplied map in Launcher, explore Editor/Game and rendering controls, then inspect matching source. Demonstrate the locally built workspace and share a concise architecture walkthrough. The maintainer retains efficient preparation, iteration and debugging workflows.
 
 Real-time path tracing is the only supported lighting path. Retain ownership of the renderer, frame graph, graphics API integration and resource lifetime on D3D12 and Vulkan. Preserve basic skeletal motion, selected material/rendering capabilities and useful native GPU diagnostics, including breadcrumbs and usable crash data.
 
 Preserve separate game and render ownership, data-oriented storage, useful parallel work, multiple GPU queues and safe immutable handoffs. Smaller support systems must strengthen this architecture and remain understandable enough to modify manually.
 
-The first release targets Windows with English keyboard/mouse input on one windowed or borderless display. Support 100%, 150% and 200% DPI; display resolution is independent of benchmark resolution. Controllers, exclusive fullscreen and VR are outside the release. Packaged use is offline, without accounts, telemetry, automatic downloads or crash uploads; acquisition is explicit.
+The workspace targets Windows with English keyboard/mouse input on one windowed or borderless display. Support 100%, 150% and 200% DPI; display resolution is independent of benchmark resolution. Source and content acquisition is explicit.
 
 No general gameplay platform, contributor SDK, installer/updater or support service is required. Optional research and additional experiment repositories follow a focused, usable engine. [Roadmap](Roadmap.md) owns outcome order and product limits; [Engineering](Engineering.md) owns design and delivery principles.
 
@@ -79,7 +79,7 @@ Use permitted professional work, technical discussion and optional feedback to d
 
 - **Technical direction.** Choose high-value problems and finish repeated substantial work under real constraints. Lead uncertain investigations, challenge designs, review constructively, teach reasoning and remove complexity. Demonstrate decisions improved through feedback and second-context use, alongside credible professional evidence of shipped impact, mentoring, stewardship or partner trust.
 
-The [product scope](#product-scope) selects retained engine features; [Roadmap](Roadmap.md#after-release) sets delivery order.
+The [product scope](#product-scope) selects retained engine features; [Roadmap](Roadmap.md#later-development) sets delivery order.
 
 ### Professional qualifications
 
@@ -87,7 +87,7 @@ Assess role-specific essentials, preferred experience and equivalent qualificati
 
 ## The three cases
 
-Use these as a framework for explaining your work and longer-term growth. Reviewer Quick Start is the prepared engine and its code guide, not a request to run research, build shaders or prepare datasets. These are explanatory and longer-term development themes, not additional engine-release prerequisites.
+Use these as a framework for explaining your work and longer-term growth. The portfolio walkthrough uses the locally prepared engine and its code guide. These themes guide longer-term development.
 
 1. **Content to correct pixel.** Follow an asset and material through cooking, shading and checked raw output. Include selected material and bounded volumetric work, with a defined reference domain and uncertainty.
 2. **One measured frame, two APIs.** Combine CPU preparation, shader and resource-lifetime studies with a difficult incident and whole-frame results. Include relevant lighting, reconstruction, cache and acceleration-structure comparisons, plus a rejected or inconclusive alternative.
@@ -103,13 +103,13 @@ Open each case with the result, problem, constraints, personal contribution, bas
 | Reviewer running the portfolio | 30 minutes | Quick Start, map selection, Editor/Game controls, supported effects/options, expected results and troubleshooting; no development setup |
 | Reviewer inspecting the code | As needed | Matching source, application entry points, module ownership/data flow and explanations of important decisions; no requirement to build |
 
-Prepare a landing/Quick Start page, complete inspection bundle, concise architecture guide, matching source links and selected code/capture/result explanations. Your own build/cook commands remain documented separately. A reviewer can assess the prepared walkthrough and source without taking part in development or future research.
+Prepare a landing/Quick Start page, concise architecture guide, matching source links and selected code/capture/result explanations. Your own build/cook commands remain documented separately. A reviewer can assess the prepared walkthrough and source without taking part in development or future research.
 
 ## Review and transfer
 
 A reviewer should be able to run the selected demonstrations, explore the approved runtime controls and trace a claim through matching source, cooked/native output and your measurements. Provide the important assumptions, uncertainty and failure cases. You reproduce the build/cook and controlled experiments; a reviewer may inspect their evidence without repeating the development workflow.
 
-Reproduce your maintainer build/cook workflow and the reviewer's extracted-package result without undocumented repairs. Reviewer acceptance does not require building or cooking from source. Record who performed the run, prior involvement, environment, failed steps, assistance and output. Check hashes, prerequisites, settings and sharing rights before review. Distinguish assisted reproduction from an independent run.
+Reproduce the maintainer build and cook workflow and run the walkthrough from the resulting workspace. Record who performed the run, prior involvement, environment, failed steps, assistance and output. Check hashes, prerequisites, settings and sharing rights before review. Distinguish assisted reproduction from an independent run.
 
 For further technical development, challenge an assumption in review and try a result in a second context when useful. Record actual feedback and revisions. External adoption, another developer's source build and a second project are optional evidence, not prerequisites for reviewer Quick Start; separate experiment repositories follow Sparkle cleanup.
 

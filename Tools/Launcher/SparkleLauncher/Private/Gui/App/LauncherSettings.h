@@ -26,8 +26,6 @@ namespace SparkleLauncher
 
 		const QString& CookScopes() const { return m_cookScopes; }
 
-		const QString& ShaderBackend() const { return m_shaderBackend; }
-
 		bool ShaderSymbols() const { return m_bShaderSymbols; }
 
 		const QString& GraphicsApi() const { return m_graphicsApi; }
@@ -47,7 +45,6 @@ namespace SparkleLauncher
 		void SetBuildConfiguration(const QString& configuration);
 		void SetBuildScopes(const QString& scopes);
 		void SetCookScopes(const QString& scopes);
-		void SetShaderBackend(const QString& backend);
 		void SetShaderSymbols(bool bEnabled);
 		void SetGraphicsApi(const QString& graphicsApi);
 		void SetCaptureProvider(const QString& provider);
@@ -74,7 +71,6 @@ namespace SparkleLauncher
 		QString m_buildConfiguration = "development";
 		QString m_buildScopes;
 		QString m_cookScopes;
-		QString m_shaderBackend = "dxc";
 		bool m_bShaderSymbols = false;
 		QString m_graphicsApi = "d3d12";
 		ExternalCaptureProvider m_captureProvider = ExternalCaptureProvider::None;

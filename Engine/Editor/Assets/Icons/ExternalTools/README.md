@@ -15,11 +15,9 @@ their respective owners and identify the external tool without endorsement.
 | nsight.rgba | NVIDIA Nsight Graphics 2026.3.1 / ngfx-ui.exe | `d741e530f466ee87deaa764705fbb7cd588e390ae4a2fc2938e6e6a695bfa6dc` | `cd4747768f2b7596cc3276a356e19032868e278402736e214837b8760c00e4d5` |
 | renderdoc.rgba | RenderDoc 1.46 / qrenderdoc.exe | `c5e9d3f254d80a7649fbd9eae1c67618cb19278c603710370c220de469397277` | `30bb8d041ce1c1424bdff03705974e348c64476fee15bd1961e4371feb33b091` |
 
-Regeneration uses the same tool identities and extraction route, retains exact
-source/pixel hashes, and reviews the resulting native toolbar. Shipping/Game
-catalogs omit this collection, and capture action source is excluded. Full product/import/package
-erasure remains a separate acceptance claim. Native capture and package acceptance
-remain separate gates in the owning [dossier](../../../../../Docs/References.md#tools-and-apis).
+Regenerate using the recorded tool identities and extraction route. Record the
+source and pixel hashes and inspect the resulting native toolbar. DebugEditor
+and DevelopmentEditor include the capture actions and icon collection.
 
 For asset addition, lifetime and client usage, see the owning
 [Editor icon service](../../../../../Docs/Rendering.md#source-map).

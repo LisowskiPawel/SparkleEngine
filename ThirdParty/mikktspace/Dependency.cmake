@@ -7,7 +7,7 @@ set(_sparkle_mikktspace_revision 3e895b49d05ea07e4c2133156cfa94369e19e409)
 sparkle_declare_git_dependency(mikktspace
     https://github.com/mmikk/MikkTSpace.git
     ${_sparkle_mikktspace_revision}
-    ID mikktspace VERSION "${_sparkle_mikktspace_revision}" PACKAGE_NAME "MikkTSpace" LICENSE_ID "Zlib"
+    ID mikktspace VERSION "${_sparkle_mikktspace_revision}" PACKAGE_NAME "MikkTSpace"
     REQUIRED_PATHS mikktspace.c mikktspace.h)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -23,5 +23,3 @@ if(MSVC)
     target_compile_options(mikktspace PRIVATE /W0)
 endif()
 set_target_properties(mikktspace PROPERTIES FOLDER "ThirdParty/mikktspace")
-
-sparkle_add_dependency_source_package(mikktspace mikktspace)

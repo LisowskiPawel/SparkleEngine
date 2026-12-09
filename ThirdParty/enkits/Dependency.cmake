@@ -17,7 +17,7 @@ endif()
 
 sparkle_declare_git_dependency(enkits https://github.com/dougbinks/enkiTS.git
     ${SPARKLE_ENKITS_REVISION}
-    ID enkits VERSION "${SPARKLE_ENKITS_VERSION}" PACKAGE_NAME "enkiTS (Sparkle runtime fork)" LICENSE_ID "Zlib"
+    ID enkits VERSION "${SPARKLE_ENKITS_VERSION}" PACKAGE_NAME "enkiTS (Sparkle runtime fork)"
     REQUIRED_PATHS ${SPARKLE_ENKITS_REQUIRED_PATHS} GIT_CONFIG core.autocrlf=false)
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
@@ -43,6 +43,5 @@ function(sparkle_add_enkits)
     set_target_properties(enkiTS PROPERTIES FOLDER "ThirdParty/enkits"
         MSVC_RUNTIME_LIBRARY "${CMAKE_MSVC_RUNTIME_LIBRARY}")
     sparkle_configure_runtime_support_artifacts(enkiTS)
-    sparkle_add_dependency_source_package(enkiTS enkits)
 endfunction()
 sparkle_add_enkits()

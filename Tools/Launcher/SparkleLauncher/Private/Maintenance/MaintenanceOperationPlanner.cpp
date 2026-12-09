@@ -12,7 +12,7 @@ namespace SparkleLauncher
 	{
 		if (!HasBuildSources(plan.Request.WorkspaceRoot))
 		{
-			SetOperationFailure(plan.Operation, OperationProblemKind::Planning, "Source workspace operations are unavailable in a portable package.", "Use a source checkout for this operation.");
+			SetOperationFailure(plan.Operation, OperationProblemKind::Planning, "This operation requires the workspace CMakeLists.txt.", "Use a source checkout for this operation.");
 			plan.ReadinessMessages.push_back(plan.Operation.Failure->Summary);
 			return false;
 		}

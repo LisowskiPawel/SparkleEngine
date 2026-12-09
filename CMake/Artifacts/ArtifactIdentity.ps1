@@ -1,41 +1,5 @@
 Set-StrictMode -Version Latest
 
-function Assert-ArtifactPath
-{
-    param([string] $Path)
-    if ([string]::IsNullOrWhiteSpace($Path) -or $Path -match '[\\:\x00-\x1f]' -or
-        $Path.StartsWith('/') -or $Path.EndsWith('/') -or $Path -match '(^|/)\.\.?(/|$)')
-    {
-        throw "Invalid artifact-relative path: '$Path'."
-    }
-    foreach ($part in $Path.Split('/'))
-    {
-        if ($part -eq '' -or $part -match '[<>"|?*]' -or $part -match '[. ]$' -or
-            $part -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)')
-        {
-            throw "Invalid Windows artifact path: '$Path'."
-        }
-    }
-}
-
-function Assert-ArtifactFile
-{
-    param([string] $Root, [string] $Path, [long] $Size, [string] $Sha256)
-    Assert-ArtifactPath $Path
-    $resolved = Resolve-LocalArtifactPath (Join-Path $Root $Path)
-    $stream = [IO.File]::OpenRead((ConvertTo-ArtifactIoPath $resolved))
-    try
-    {
-        if ($Sha256 -notmatch '^[0-9a-f]{64}$' -or $stream.Length -ne $Size -or
-            (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Sha256)
-        {
-            throw "Artifact input size/hash mismatch: '$Path'."
-        }
-    }
-    finally { $stream.Dispose() }
-    return $resolved
-}
-
 function ConvertTo-ArtifactIoPath
 {
     param([string] $Path)

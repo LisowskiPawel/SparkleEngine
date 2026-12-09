@@ -4,15 +4,13 @@ file(SHA256 "${_vma_patch}" _vma_patch_hash)
 sparkle_declare_git_dependency(sparkle_vma
     https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git
     009ecd192c1289c7529bff248a16cfe896254816
-    ID vma VERSION "009ecd192c1289c7529bff248a16cfe896254816 + patch-sha256:${_vma_patch_hash}" PACKAGE_NAME "VulkanMemoryAllocator" LICENSE_ID MIT
+    ID vma VERSION "009ecd192c1289c7529bff248a16cfe896254816 + patch-sha256:${_vma_patch_hash}" PACKAGE_NAME "VulkanMemoryAllocator"
     REQUIRED_PATHS include/vk_mem_alloc.h LICENSE.txt)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 
-sparkle_add_source_package(Vulkan::Vulkan Vulkan-Headers "${Vulkan_VERSION}"
-    Apache-2.0)
 
 add_library(SparkleVMA STATIC "${CMAKE_CURRENT_LIST_DIR}/Bindings/VmaImplementation.cpp")
 target_compile_features(SparkleVMA PRIVATE cxx_std_14)
@@ -31,5 +29,3 @@ if(MSVC)
     target_compile_options(SparkleVMA PRIVATE /W0)
 endif()
 set_target_properties(SparkleVMA PROPERTIES FOLDER "ThirdParty/vma")
-sparkle_add_dependency_source_package(SparkleVMA vma)
-

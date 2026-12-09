@@ -21,7 +21,7 @@ namespace SparkleLauncher
 		{
 			if (step.Id == "cook-shaders")
 			{
-				return "ShaderCompiler could not start because its DXC/Slang runtime support bundle is incomplete.";
+				return "ShaderCompiler could not start because its runtime support bundle is incomplete.";
 			}
 			return "A required runtime DLL is missing for this cooking tool.";
 		}

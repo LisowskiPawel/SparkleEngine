@@ -96,8 +96,7 @@ namespace SparkleLauncher
 		const ShaderCompilerSdkStatus shaderCompilerSdk = DetectShaderCompilerSdk();
 		status.ShaderCompilerSdkRoot = shaderCompilerSdk.Root;
 
-		status.Items.push_back(
-		    MakeToolStatus("shader-compiler-sdk", "Shader compiler SDK (DXC + Slang bundle)", false, shaderCompilerSdk.bAvailable, shaderCompilerSdk.Root, shaderCompilerSdk.Detail));
+		status.Items.push_back(MakeToolStatus("shader-compiler-sdk", "Shader compiler SDK (DXC + SPIRV-Tools)", false, shaderCompilerSdk.bAvailable, shaderCompilerSdk.Root, shaderCompilerSdk.Detail));
 
 		const VulkanSdkStatus vulkanSdk = DetectVulkanSdk();
 		status.VulkanSdkRoot = vulkanSdk.Root;

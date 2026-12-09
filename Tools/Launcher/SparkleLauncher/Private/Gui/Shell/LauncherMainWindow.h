@@ -78,7 +78,6 @@ namespace SparkleLauncher
 		QComboBox* m_buildConfigurationCombo = nullptr;
 		QComboBox* m_graphicsApiCombo = nullptr;
 		QComboBox* m_captureProviderCombo = nullptr;
-		QComboBox* m_shaderBackendCombo = nullptr;
 		QStackedWidget* m_optionsStack = nullptr;
 		QPushButton* m_cleanButton = nullptr;
 		QPushButton* m_runButton = nullptr;

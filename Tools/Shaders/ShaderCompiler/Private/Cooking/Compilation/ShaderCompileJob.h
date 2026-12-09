@@ -16,7 +16,6 @@ struct ShaderCompileJob final
 	bool HasSameCompilerInput(const ShaderCompileJob& other) const noexcept;
 
 	ShaderCompileRequest Request;
-	std::string BackendName;
 	std::string TargetProfile;
 	std::uint64_t BackendVersion = 0;
 	std::uint64_t SourceContentHash = 0;

@@ -6,17 +6,17 @@
 
 **Selected scope, Option C:** a reduced engine suite with distinct Launcher, Editor and Game and one real-time lighting path. The maintainer builds and prepares content. Reviewers launch the prepared portfolio and can inspect the matching source.
 
-**Delivery review, 8 December 2026.** The source tree has retired the Reference Path Tracer. Automatic mesh batching remains enabled. Final product qualification remains open. See the [release requirements](../Roadmap.md#release-requirements).
+**Delivery review, 8 December 2026.** The source tree has retired the Reference Path Tracer. Automatic mesh batching remains enabled. Final product qualification remains open. See the [runtime requirements](../Roadmap.md#runtime-requirements).
 
 **🟢 Keep** means retain the capability, understand its full data flow and lifetime, and refine or reimplement it to the required standard. **⚫ Remove** means retire the capability and its otherwise unused callers, state, settings, build membership, scripts, dependencies and documentation. An undecided item stays undecided. The current recommendations below reflect this audience split; your recorded answers remain authoritative and are not changed by an editorial update.
 
 A `-` in `Your answer` means no decision has been recorded. You can answer a section at a time, using the item IDs. An asterisk on a suggestion means another decision or content requirement must be resolved first. When options compete, **Current recommendation names the preferred survivor/replacement beside the 🟢/⚫ marker**. Keeping both is stated explicitly when both serve the chosen scope; a conditional preference does not claim its replacement is proven. Coupled choices are listed near the end.
 
-There are 194 decision records, including retained capabilities and delivered cuts. The four unanswered cells are BU-06, DO-01, DO-02 and DO-03. Stable IDs and user answers are preserved.
+The decision records include retained capabilities and delivered cuts. The four unanswered cells are BU-06, DO-01, DO-02 and DO-03. Stable IDs and user answers are preserved.
 
 Correctness, safe lifetime, useful errors and protection of accepted outputs remain requirements of every retained workflow. They are not optional features in this checklist. Existing working code also needs your review and understanding; a 🟢 is not approval of its current architecture.
 
-**Single-project assumption for every decision:** Showcase is the only supported user project. Remove unnecessary multi-project discovery, selection and ALL-project orchestration across Launcher, Core/product paths, import/cook tools, CMake and packaging. Preserve one correct product/layout authority, selected-scene workflows and their parallel execution. Engine/shared shader domains and standalone Launcher remain valid internal build/data boundaries.
+**Single-project assumption for every decision:** Showcase is the only supported user project. Remove unnecessary multi-project discovery, selection and ALL-project orchestration across Launcher, Core/product paths, import/cook tools, CMake. Preserve one correct product/layout authority, selected-scene workflows and their parallel execution. Engine/shared shader domains and standalone Launcher remain valid internal build/data boundaries.
 
 ## Protected concurrency and data-oriented architecture
 
@@ -103,7 +103,7 @@ Counts include headers, implementation, shaders, scripts and relevant text confi
 
 Usage notes in the decision rows describe the input and caller evidence at selection time unless labeled **Delivery**. Content describes a retained source dependency. Workflow describes a reachable producer or consumer. The [owner disposition](PortfolioReduction/README.md#module-ownership-and-delivery) records the current delivery state.
 
-The current catalog has ten levels, with seven glTF/GLB sources and two static FBX sources. Modern Sponza uses the base atrium with Curtains. The [Showcase walkthrough](../../Projects/Showcase/README.md) records the supplied scenes and notices. Release qualification uses the actual cooked files and rights review for the chosen archive.
+The current catalog has ten levels, with seven glTF/GLB sources and two static FBX sources. Modern Sponza uses the base atrium with Curtains. The [Showcase walkthrough](../../Projects/Showcase/README.md) records the supplied scenes and notices.
 
 | Retained map | Actual source dependency | Decision-relevant source use |
 | --- | --- | --- |
@@ -130,7 +130,6 @@ The most consequential caller findings are that Launcher **already calls ShaderC
 | Real cook callers | [Launcher process requests](../../Tools/Launcher/SparkleLauncher/Private/Cook/CookOperationProcessRequests.cpp), [AssetCooker CLI](../../Tools/Cooking/AssetCooker/Private/Cli/AssetCookerCli.cpp). |
 | Texture inputs and output defaults | [Engine default list](../../Tools/Cooking/AssetCooker/Private/Cooking/DefaultTextureCookRequestBuilder.cpp), [material requests](../../Tools/Cooking/MaterialCooker/Private/TextureCookRequestBuilder.cpp), [request defaults](../../Tools/Cooking/TextureCooker/Public/TextureCookRequestList.h). |
 | Optional compiler modes with callers | [CLI validation script](../../Tools/Shaders/ShaderCompiler/ValidateShaderCompilerCli.cmake), [backend selection](../../Tools/Shaders/ShaderCompiler/Private/Backend/ShaderBackends.cpp). A checked-in validation caller is not proof that its target passed. |
-| Active package contracts | [Product list](../../CMake/Packaging/ReleaseProducts.cmake), [required package inputs](../../CMake/Packaging/Payload/PackageInputs.ps1), [inventory validation](../../CMake/Packaging/Payload/PackageManifest.ps1). |
 
 The local metadata receipt is `build/validation/portfolio-footprint-20261125/content-usage.json`. It records each level-to-source edge, image reference/format, glTF feature counts, FBX object/payload metadata and source/catalog/level hashes. It is ignored audit output; the decision document above contains the durable findings. A removal implementation must still check final consumers, rebuild/recook where appropriate and remove stale cooked/package products so obsolete output cannot masquerade as retained support.
 
@@ -138,13 +137,13 @@ The local metadata receipt is `build/validation/portfolio-footprint-20261125/con
 
 | Person | Intended workflow | What the repository must provide |
 | --- | --- | --- |
-| You, sole maintainer/developer | Use Launcher to prepare/sync dependencies and content, configure the Rider workflow, build DLLs, cook shaders/assets, launch/debug, clean outputs and package a result | Efficient iteration, explicit state/lifetime, useful errors and small reusable implementations you understand. No contributor onboarding, plugin SDK or general engine-user workflow is required. |
-| Reviewer exploring the portfolio | Open Launcher, choose a supplied map and start Editor or Game; move around, try supported options/effects and inspect scene/render signals | A complete prebuilt runtime, clear starting configuration and controls, usable performance and honest feature/hardware limits. No build, cook, source acquisition or shader compilation is required. |
+| You, sole maintainer/developer | Use Launcher to prepare/sync dependencies and content, configure the Rider workflow, build DLLs, cook shaders/assets, launch/debug, clean outputs | Efficient iteration, explicit state/lifetime, useful errors and small reusable implementations you understand. No contributor onboarding, plugin SDK or general engine-user workflow is required. |
+| Reviewer exploring the portfolio | Open Launcher, choose a supplied map and start Editor or Game; move around, try supported options/effects and inspect scene/render signals | A prepared development workspace, clear starting configuration and controls, usable performance and honest feature/hardware limits. No build, cook, source acquisition or shader compilation is required. |
 | Reviewer inspecting engineering | Read the matching source, follow application entry points and trace a selected asset/material/frame through the modules | A concise architecture/data-flow map, navigable code and explicit ownership/tradeoffs. Reading and questioning the design does not require installing Rider or becoming another developer. |
 
-Keep reviewer Quick Start focused on scene selection, Editor/Game launch and the supported runtime options. In Editor, retain the approved camera, light, transform, visibility, material-variant, exposure, reconstruction and debug-view controls; reviewer simplicity must not reduce it to a video player. Ordinary runtime changes use shipped cooked shaders/data. Preserve supplied demo defaults so an inspection session can return to a known starting state through the supported reload/reset workflow.
+Keep reviewer Quick Start focused on scene selection, Editor/Game launch and the supported runtime options. In Editor, retain the approved camera, light, transform, visibility, material-variant, exposure, reconstruction and debug-view controls; reviewer simplicity must not reduce it to a video player. Ordinary runtime changes use cooked shaders and data. Preserve supplied demo defaults so an inspection session can return to a known starting state through the supported reload/reset workflow.
 
-Keep your developer workflow in Launcher with its agreed preparation/build/cook/clean controls. In a prebuilt inspection bundle, source-only actions can be absent or clearly unavailable; missing developer tools must not make a runnable scene appear unready. Derive availability from actual source/product/tool capabilities, without accounts, permissions or a new user-role framework. Share the existing operation owners and runtime contracts between the two workflows.
+Keep the Launcher preparation, build, cook and clean actions. Derive availability from the actual source, product and tool state.
 
 A retained feature earns its place by serving your iteration/understanding, the reviewer's exploration/code inspection, or the correctness/delivery of those workflows. Multiple developers are not needed to justify useful module boundaries, DLL contracts, symbols, breadcrumbs, PCHs or reproducibility. General consumer extensibility, stable third-party engine APIs, broad setup matrices and unneeded workflows do not follow from being a portfolio engine.
 
@@ -160,10 +159,10 @@ Reviewer Quick Start is its public entry point. Your source-workspace Launcher a
 | --- | --- | --- | --- |
 | LA-01 | Reviewer Quick Start: select a supplied scene, see runtime readiness and launch Editor or Game with explicit settings; also usable during your iteration.<br>**Current use:** Workflow: the catalog exposes all ten retained levels to Editor/Game launch. Removing this changes the agreed reviewer entry point; it is not unused UI.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **8 files / 1,072 lines**; these are not all deletable. | 🟢 | 🟢 |
 | LA-02 | Scene thumbnails/previews and Qt scene browsing that make the prepared demonstrations easy to find.<br>**Current use:** Workflow: retained catalog entries reference scene thumbnails. Optional presentation, with current data consumers; removing previews does not remove their scene assets.<br>**Removal footprint:** **If removed, gross baseline: 2 whole files / 423 lines**. | 🟢 | 🟢 |
-| LA-03 | **Build Editor, Game and cooking tools: retain the capability, substantially simplify its implementation.** Reviewers run the prepared products. Trace request -> configuration/readiness -> CMake/Ninja invocation -> output/cancellation -> completion/artifact checks. Use one explicit execution flow for suite and standalone Launcher builds; consolidate duplicate orchestration, forwarding, mirrored state and compiler/generator branches. Delegate build graph/invalidation to CMake/Ninja and keep bounded process ownership, useful failures, DLL/PCH behavior and fast iteration. Review the entire measured owner scope and its callers, rather than only shortening the GUI action.<br>**Current use:** Workflow: Launcher build operations prepare the retained applications and content tools. No individual scene requires the build GUI, but your maintainer workflow does.<br>**Concurrency boundary:** Preserve parallel native build jobs, dependency ordering and asynchronous process supervision; reduce orchestration state rather than scheduler capacity.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **35 files / 3,924 lines**; these are not all deletable. This is an architecture/refactor scope, not a 3,924-line deletion target; measure net reduction after accounting for retained execution code. | 🟢; keep function, deeply simplify execution/ownership | 🟢; keep build actions, substantially simplify architecture |
+| LA-03 | **Build Editor, Game and cooking tools: retain the capability, substantially simplify its implementation.** Trace request -> configuration/readiness -> CMake/Ninja invocation -> output/cancellation -> completion/artifact checks. Use one explicit execution flow for suite and standalone Launcher builds; consolidate duplicate orchestration, forwarding, mirrored state and compiler/generator branches. Delegate build graph/invalidation to CMake/Ninja and keep bounded process ownership, useful failures, DLL/PCH behavior and fast iteration. Review the entire measured owner scope and its callers, rather than only shortening the GUI action.<br>**Current use:** Workflow: Launcher build operations prepare the retained applications and content tools. No individual scene requires the build GUI, but your maintainer workflow does.<br>**Concurrency boundary:** Preserve parallel native build jobs, dependency ordering and asynchronous process supervision; reduce orchestration state rather than scheduler capacity.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **35 files / 3,924 lines**; these are not all deletable. This is an architecture/refactor scope, not a 3,924-line deletion target; measure net reduction after accounting for retained execution code. | 🟢; keep function, deeply simplify execution/ownership | 🟢; keep build actions, substantially simplify architecture |
 | LA-04 | Maintainer workspace/toolchain readiness and setup for Rider only. Keep the required compiler and SDK setup.<br>**Current use:** Workflow: SDK/project readiness feeds native builds. Rider direct CMake uses clang-cl and Ninja Multi-Config.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **19 files / 2,374 lines**; these are not all deletable. | 🟢; keep **Rider direct CMake** | 🟢; Rider direct CMake |
 | LA-05 | Maintainer dependency acquisition/preparation controls. Missing source dependencies do not block a prebuilt reviewer run.<br>**Current use:** Workflow: retained FBX, shader, UI and GPU integrations still need dependency preparation in your source workspace. Prepared reviewer products consume their runtime closure instead.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **11 files / 844 lines**; these are not all deletable. | 🟢 | 🟢 |
-| LA-06 | Maintainer scene-content download/sync. Required reviewer content is already in the inspection bundle.<br>**Current use:** Content/workflow: Bistro, Sponza, Modern Sponza base and source conversions have catalog acquisition dependencies. These controls prepare real retained inputs; reviewer launches need none of the acquisition UI.<br>**Removal footprint:** **If removed, gross baseline: 8 whole files / 489 lines**. | 🟢 | 🟢 |
+| LA-06 | Maintainer scene-content download/sync.<br>**Current use:** Content/workflow: Bistro, Sponza, Modern Sponza base and source conversions have catalog acquisition dependencies. These controls prepare real retained inputs; reviewer launches need none of the acquisition UI.<br>**Removal footprint:** **If removed, gross baseline: 8 whole files / 489 lines**. | 🟢 | 🟢 |
 | LA-07 | Maintainer Launcher actions to cook selected content and shaders; no reviewer cook step.<br>**Current use:** Workflow: shaders go directly to ShaderCompiler; textures and scenes go to AssetCooker. All nonempty retained maps need the cooked results. Removing the GUI requires another maintainer entry point.<br>**Removal footprint:** **If removed, gross baseline: 16 whole files / 1,129 lines**. | 🟢 | 🟢 |
 | LA-08 | Retained advanced build/cook options useful to your iteration, bounded to supported operations and the separately decided cooker scope.<br>**Current use:** Optional/workflow: existing options control real build/cook requests, including backend, symbols and force cooking. They are not map-format dependencies; removal changes your iteration controls.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **5 files / 511 lines**; these are not all deletable. | 🟢 | 🟢 |
 | LA-09 | Maintainer Clean page, reduced to the four ordered scopes under LA-10; outside reviewer Quick Start.<br>**Current use:** Optional: reachable maintainer cleanup operations, not a retained source-asset requirement. Removal loses controlled output cleanup; it does not remove the outputs themselves.<br>**Removal footprint:** **If removed, gross baseline: 2 whole files / 155 lines**. | 🟢 | 🟢 |
@@ -259,7 +258,6 @@ Existing ED-12/ED-13/ED-14 retire mesh, texture and shader-inspection interfaces
 | ED-21 | **Undo/redo command pairs and drag coalescing**<br>**Removal footprint:** **If removed, gross baseline: 2 whole files / 183 lines**. | ⚫ weakens undo/redo selected in ED-08. Keep the bounded command set without building a generic transaction framework. | 🟢 | [reviewer usability](../Goals.md#review-and-transfer): reversible edits make the selected Editor inspection usable. | 🟢 |
 | ED-22 | **Save lighting, sky and active-camera description**<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **4 files / 305 lines**; these are not all deletable. | These are the fields currently captured by `CaptureLevelWorldState`. Recommendation preserves ED-09's existing narrow responsibility. | 🟢 | [product scope](../Goals.md#product-scope): preserve the selected narrow authoring workflow and describe its real saved fields. | 🟢 |
 | ED-23 | **Persistent per-object transform/visibility/material overrides**<br>**Removal footprint:** **Current code savings: 0 files / 0 lines.** Full per-object persistence is not implemented; retaining it adds bounded implementation work rather than removing current code. | Retain bounded persistence of supported per-object transform, visibility and material overrides for your writable source-workspace workflow. This requires new implementation: define stable object identity, supported saved fields, reload/reset and failure behavior. It does not authorize writing into reviewer bundles (ED-24); reviewer changes remain in-session. Do not expand this into general asset or animation authoring. | 🟢 | [product scope](../Goals.md#product-scope): your decision adds narrow maintainer scene persistence; keep it separate from the prebuilt reviewer workflow. | 🟢 |
-| ED-24 | **Writing scene edits into the reviewer bundle**<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **2 files / 497 lines**; these are not all deletable. | Keep maintainer save in a writable source workspace; reviewer edits stay in-session and reload returns to supplied defaults. Avoid a second user-content storage system. | ⚫ | [reviewer usability](../Goals.md#review-and-transfer): preserve supplied defaults and offline inspection without a second content-authoring system. | ⚫ |
 
 The [save projection](../../Engine/GameFramework/Private/Level/LevelWorldProjection.cpp) captures light descriptions, sky and the active camera description into the existing level document. It does not serialize every object edit or establish persistence of every imported camera transform/selection. The [writer](../../Engine/GameFramework/Private/Level/Parsing/LevelDocumentFormat.cpp) supports fixed level/camera/sky/lighting/scene-assets sections. Rename or explain Save All according to the selected fields. ED-23 now selects additional bounded per-object persistence for the maintainer workspace; it is not implemented by this projection/writer today. ED-24 excludes persistence into the reviewer bundle.
 
@@ -273,7 +271,7 @@ Shared host composition makes Editor/Game run reliably for reviewers and connect
 
 | ID | Keep this capability? | Current recommendation | Your answer |
 | --- | --- | --- | --- |
-| AP-01 | Maintainer Editor shader compile/reload with accepted-output preservation. The reviewer bundle uses cooked shaders and does not require this development action.<br>**Current use:** Workflow: Editor requests Launcher shader cooking, then adopts accepted shader outputs. All retained scenes use the resulting shader contracts; reviewers only need the prepared outputs.<br>**Removal footprint:** **If removed, gross baseline: 2 whole files / 186 lines**. | 🟢 | 🟢 |
+| AP-01 | Maintainer Editor shader compile/reload with accepted-output preservation. Normal scene launch uses cooked shaders.<br>**Current use:** Workflow: Editor requests Launcher shader cooking, then adopts accepted shader outputs. All retained scenes use the resulting shader contracts; reviewers only need the prepared outputs.<br>**Removal footprint:** **If removed, gross baseline: 2 whole files / 186 lines**. | 🟢 | 🟢 |
 | AP-02 | Viewport screenshot/image export for your evidence and optional reviewer captures, independent of the removed Reference artifact pipeline.<br>**Removal footprint:** **If removed, gross baseline: 9 whole files / 528 lines**. | 🟢 | 🟢 |
 | AP-03 | Reference path tracer accumulation, checkpoint/resume and dedicated raw/reference artifact export. Remove completely; no replacement offline renderer.<br>**Removal footprint:** **If removed, gross baseline: 11 whole files / 949 lines** + **57 lines in 1 shared file**. | ⚫ | ⚫ |
 | AP-04 | Persisting user rendering settings across runs, separate from authored scene settings.<br>**Removal footprint:** **If removed, gross baseline: 2 whole files / 316 lines**. | 🟢 | 🟢 |
@@ -507,7 +505,7 @@ The PLY adapter and embedded FBX extraction are retired. Assimp FBX retains chec
 
 Owner: [Tools/Cooking/AssetCooker](../../Tools/Cooking/AssetCooker). Current scope: 19 files / 1,423 lines.
 
-Maintainer iteration and release preparation. A missing cooker/toolchain does not block reviewer scene readiness when the required cooked outputs are already shipped.
+The AssetCooker supports maintainer iteration and scene preparation.
 
 | ID | Keep this capability? | Current recommendation | Your answer |
 | --- | --- | --- | --- |
@@ -601,7 +599,7 @@ Correct sRGB/linear handling, normal-map processing, mip generation, dimensions 
 
 
 
-Preserve unsupported BasisU admission rejection and the raw-source package rejection guard. GPU BC compression, DDS, PNG/JPEG and HDR/EXR support remain independently retained.
+Preserve unsupported BasisU admission rejection and GPU BC compression, DDS, PNG/JPEG and HDR/EXR support.
 
 ### TextureCooker: additional decisions
 
@@ -646,7 +644,7 @@ In the frozen 7,938-line baseline, cook publication is 1,524, planning 1,016, co
 
 Sources: [cook options](../../Tools/Shaders/ShaderCompiler/Private/Cli/ShaderCookOptions.cpp), [planning](../../Tools/Shaders/ShaderCompiler/Private/Cooking/Planning/ShaderCookPlanBuilder.cpp), [debug artifact writer](../../Tools/Shaders/ShaderCompiler/Private/Cooking/Publication/ShaderDebugArtifactWriter.cpp), [ABI verification](../../Tools/Shaders/ShaderCompiler/Private/Verification/ShaderParameterStructVerifier.cpp). CP-08 must follow the protected GPU-diagnostics boundary before touching manifests or identity data.
 
-The default cook already selects DXIL SM 6.6 and SPIR-V 1.6. Keeping the shader-target enum does not require cooking every target for every release, nor does a narrower default justify deleting the enum or Slang.
+The default cook already selects DXIL SM 6.6 and SPIR-V 1.6. Keeping the shader-target enum does not require cooking every target for every local run, nor does a narrower default justify deleting the enum or Slang.
 
 ## ToolSupport
 
@@ -657,7 +655,7 @@ ToolSupport owns the shared tool entry, error output and artifact paths. Core ow
 | ID | Keep this capability? | Current recommendation | Your answer |
 | --- | --- | --- | --- |
 | TS-01 | Shared tool startup, error and artifact-path contracts. **Baseline review scope:** 6 files / 282 lines. | 🟢 | 🟢 |
-| TS-02 | General multi-project discovery. Showcase is the single product across Core, Launcher, cookers, CMake, and packaging. Engine and Shared shader roots remain internal. **Baseline review scope:** 5 files / 524 lines. | ⚫ | ⚫ |
+| TS-02 | General multi-project discovery. Showcase is the single product across Core, Launcher, cookers, and CMake. Engine and Shared shader roots remain internal. **Baseline review scope:** 5 files / 524 lines. | ⚫ | ⚫ |
 
 ### ToolSupport: additional decisions
 
@@ -694,26 +692,24 @@ Modern Sponza uses the base atrium with Curtains. PR-11 retains CesiumMan as the
 
 Any future Stanford readmission requires a reproducible supported non-PLY route. PLY import is selected for removal under IM-03/RV-05.
 
-A ⚫ removes the associated level/catalog/thumbnail/acquisition/conversion/package obligations when unused. It does not authorize deleting unrelated local downloads or captures. Removing a scene does not automatically retire a rendering algorithm still needed by another scene.
+A ⚫ removes the associated level/catalog/thumbnail/acquisition/conversion obligations when unused. It does not authorize deleting unrelated local downloads or captures. Removing a scene does not automatically retire a rendering algorithm still needed by another scene.
 
-## CMake, packaging and repository automation
+## CMake and repository automation
 
-Owners: [CMake](../../CMake) and root/module build files. The CMake directory is now 45 source/script files and 2,840 lines. The hosted source-check workflow, batch style wrapper and optional sanitizer configuration have been removed.
+Owners are [CMake](../../CMake) and root/module build files. The hosted source-check workflow, batch style wrapper and optional sanitizer configuration have been removed.
 
-Build efficiency serves your iteration; packaging serves reviewer Quick Start. A reviewer is not asked to configure CMake, open a solution, build/cook, sync dependencies or repair deployment.
+The workspace supports native builds, local runtime staging, cook tools and selected-scene preparation. Shipping Editor and Shipping Game remain available for local performance work. The release publisher was retired.
 
 | ID | Keep this capability? | Current recommendation | Your answer |
 | --- | --- | --- | --- |
 | BU-01 | Shared/DLL builds for Sparkle engine modules, private per-module PCHs and efficient incremental iteration.<br>**Current use:** Sparkle engine targets are shared libraries. Dependencies and helpers retain static and object linkage where needed. Exports, deployment and incremental behavior remain in build qualification. | 🟢, DLL only | 🟢, DLL only |
 | BU-02 | Rider as the only supported maintainer IDE, with one proven Windows toolchain/project workflow. Use the shared Rider CMake presets.<br>**Current use:** Workflow/target: installed Rider 2026.1.2 includes CMake support introduced as Beta in 2026.1. Use the CMake project model. The isolated candidate at `973ffd4e6` recorded Rider navigation, builds and source breakpoints. The [rebased native receipt](../../build/validation/portfolio-reduction/buildpackaging-stage1/live-20261206/REPORT.md) tracks the current source identity; matched timing still gates adoption.<br>**Removal footprint:** **Current code savings: 0 files / 0 lines.** Rider-only is a support policy: dropping exclusivity does not remove current code. IDE-only branch cuts are LA-04, not additional savings here. | 🟢; keep **Rider direct CMake** | 🟢, Rider only |
 | BU-03 | Standalone Launcher configure/build, independent of the full engine build.<br>**Current use:** Workflow: the separate Launcher CMake entry point exists and supports preparing Launcher without configuring the engine suite. It is a maintainer path, not a scene-format dependency.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **1 files / 34 lines**; these are not all deletable. | 🟢 | 🟢 |
-| BU-04 | Self-contained prebuilt Launcher/Editor/Game inspection bundle with approved cooked content and all required runtime files. Reviewers need no development setup.<br>**Current use:** Workflow: packaging already assembles/validates products and cooked inputs. Every retained runtime scene needs its prepared closure; a complete offline inspection bundle has not been qualified by this source audit.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **13 files / 954 lines**; these are not all deletable. | 🟢, inspection bundle | 🟢, inspection bundle |
-| BU-05 | **Prepared-product import across source workspaces**<br>**Delivery:** Retired the importer, its replacement and rollback code, and its private archive extraction routine. Launcher source dependency and content sync, archive creation and ordinary offline ZIP extraction remain supported.<br>**Removal footprint:** **2 scripts deleted (143 lines), 22 further lines removed from the retained archive helper, 165 net script lines removed**. | ⚫; keep **source/content sync**, retire product import | ⚫; keep **source/content sync**, retire product import |
 | BU-06 | Your refinable local style tooling and focused source checks. Hosted GitHub automation is removed under BU-11. No broad external-contributor build matrix or reviewer test setup is required.<br>**Current use:** Workflow: repository style tooling and existing source checks inspect the maintained code. No scene requires a formatter at runtime; removal would discard your requested code-quality workflow.<br>**Removal footprint:** **If removed, gross baseline: 6 whole files / 329 lines**. | 🟢 | - |
 
 ### Maintainer development workflow
 
-Rider is the only intended IDE and you are the only developer. Keep source acquisition/sync, native builds, shader/content cooking, debugging and packaging as your iteration tools. The inspection bundle is not a developer SDK or a general engine distribution. This does not remove those operations from your source Launcher.
+Rider is the intended IDE. Use the source workspace for dependency and asset sync, native builds, shader and content cooking, and debugging.
 
 Keep Sparkle engine modules as DLLs with explicit exports, consistent ABI/CRT use, owned allocation/global-state boundaries and correct runtime staging. Retain private target/module PCHs and explicit includes; narrow dependencies so private edits do not rebuild unrelated modules. No-change builds should avoid unnecessary compilation, relinking, recooking and deployment. Verify private-source edits, public-header edits, shader edits and dependency changes separately, including the invalidation each genuinely requires. Bound compilation concurrency and PCH creation rather than applying conflicting flags indiscriminately. No measured speedup or automatic DLL hot-reload feature is claimed by this decision.
 
@@ -721,38 +717,22 @@ BU-01 removes the alternate static Sparkle engine variant, not every STATIC/OBJE
 
 ### Windows build route
 
-Rider opens the CMake project directly. The suite and standalone Launcher use clang-cl, lld-link, Ninja Multi-Config and shared engine libraries. Ninja schedules up to 16 compile jobs and two link jobs. Configure from a fresh build tree and supply the matching x64 Windows SDK, Microsoft STL/CRT and Qt kit. Keep all six profiles, private PCHs, dependent static and object targets, and configuration-correct runtime deployment. DXC and Slang remain the shader backends. [Maintainer setup](../Engineering.md#rider-on-windows)
+Rider opens the CMake project directly. The suite and standalone Launcher use clang-cl, lld-link, Ninja Multi-Config and shared engine libraries. Ninja schedules up to 16 compile jobs and two link jobs. Configure from a fresh build tree and supply the matching x64 Windows SDK, Microsoft STL/CRT and Qt kit. Keep all six build profiles, private PCHs, dependent static and object targets, and configuration-correct runtime deployment. DXC and Slang remain the shader backends. [Maintainer setup](../Engineering.md#rider-on-windows)
 
 Verify Rider profile selection, build, deployment and native source breakpoints for Launcher, Editor and Game. Compare cold, no-op, one-file, public-header, PCH and link propagation with the frozen timing protocol. Verify Native Clean for the selected route and preserve source caches and cooked outputs. [Build qualification](PortfolioReduction/RemainingImplementation.md#sole-clang-and-ninja-dll-route)
 
-### Reviewer inspection bundle
+### Build and automation decisions
 
-Deliver Launcher, Editor and Game together with their engine DLLs, required third-party runtimes, cooked shaders/content, configuration, notices and concise instructions. A reviewer must be able to extract and run the promised experience offline on the supported system without Rider, CMake, compilers, source downloads or cooking. Explicit hardware/driver/runtime requirements still apply. Missing runtime files are packaging defects, not a request that the reviewer builds them.
-
-Reviewer Quick Start opens the map list and provides clear Editor/Game launch actions from supplied content, with the actual graphics API/hardware prerequisites reported. After launch, the approved runtime controls/effects, scene inspection, camera movement and basic animated examples work without cooking, compilation or source downloads. Missing cooked data is a package/readiness error, not an invitation to install a toolchain. Keep the supported route back to supplied defaults clear.
-
-Build/cook/sync/clean and shader recompile stay in your source-workspace Launcher/Editor. Their absence from the inspection environment must not block ready-to-run scenes. AP-01 remains retained for your development Editor; do not ship compiler payloads merely to make an unavailable developer button appear active. Optional native debugger integrations report their own prerequisites without blocking normal inspection.
-
-Provide matching source links or a suitable source companion for code inspection, with three application entry points and a concise scene-to-pixel/module ownership guide. No contributor setup, public engine extension API, model-training workflow or reviewer-generated shader/content artifact is part of Quick Start.
-
-Source remains available as portfolio evidence and for your reproducible development workflow. Release acceptance exercises the actual extracted runtime bundle, all three products and selected scenes at the final source/content identity. Include source companions and notices required by dependency distribution terms.
-
-Keep one artifact layout and authoritative dependency declarations. The three products share real build policy; copying it into separate scripts is not simplification.
-
-### Build, packaging and automation: additional decisions
-
-**Recorded decision: remove all six capabilities below (BU-07 through BU-12).** Keep maintainer cooker/compiler tools in the workspace, the complete runtime inspection bundle, minimal runtime inventory/identity/notices, standalone Launcher, both APIs, intentional native GPU diagnostics, parallel execution and local refinable PowerShell style tooling. The cuts target extra package payload/process, unused configuration combinations, the batch wrapper, GitHub automation and optional sanitizer mode.
+Retain the workspace cook tools, standalone Launcher, both graphics APIs, native GPU diagnostics, parallel execution and PowerShell style tooling.
 
 | ID | Keep this capability or mechanism? | Precise removal boundary / retained behavior | Recommendation | Portfolio reason | Your answer |
 | --- | --- | --- | --- | --- | --- |
-| BU-07 | **Developer cooker/compiler payloads in reviewer packages**<br>**Delivery:** Shipping inventories admit Launcher, Editor, and Game. AssetCooker, TextureCooker, and ShaderCompiler remain workspace targets. The package excludes the incremental shader index and optional graphics SDK binaries removed from Launcher's Qt deployment. | Ship runtime Launcher/Editor/Game and their actual dependencies. Preserve required notices and source companion obligations. | ⚫ | [Product scope](../Goals.md#product-scope) | ⚫ |
-| BU-08 | **Mandatory bespoke SBOM/provenance package artifacts**<br>**Delivery:** The publisher uses one manifest of shipped files, linked contributions and notices. A local qualification receipt records the input, archive, executable/PDB and shader identities. | Preserve exact shader/debug identity and runtime closure. | ⚫*; keep **minimal inventory, identity and notices** | [Pipeline precedents](../References.md#pipeline-automation) | ⚫ |
 | BU-09 | **Unused build-feature combination matrix**<br>**Current use:** Optional combinations plus real composition: standalone Launcher and intentional debug/capture modes use build switches. No map requires every speculative combination; remove only combinations outside the retained product/debug contract.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **5 files / 197 lines**; these are not all deletable. | Retire unused optional-subsystem combinations. Preserve composition switches needed by BU-03 and intentional capture/crash-debug modes, plus both retained APIs. Do not replace a matrix with duplicated build policy. | ⚫*; keep **suite, standalone Launcher and intentional diagnostics** | [product scope](../Goals.md#product-scope): qualify real products and diagnostic modes, not speculative subsystem combinations. | ⚫ |
 | BU-10 | **Batch wrapper around PowerShell code-style tooling**<br>**Delivery:** The batch wrapper was retired. CMake/CodeStyle.ps1 is the maintained local entry point.<br>**Removal footprint:** **If removed, gross baseline: 1 whole files / 49 lines**. | Use one documented PowerShell/Rider external-tool command, updating callers. Keep the formatter, project-specific style rules and your ability to refine them under BU-06. Only a small wrapper is at issue. | ⚫*; keep **PowerShell style entry point** | [code ownership/style](../References.md#code-style): keep refinable style rules through one supported entry point; tiny direct savings. | ⚫ |
 | BU-11 | **Existing lightweight GitHub source checks**<br>**Delivery:** The hosted source-check workflow is absent. Local PowerShell style checks remain available.<br>**Removal footprint:** **If removed, gross baseline: 1 whole files / 41 lines**. | Remove the GitHub source-check workflow and its exclusive automation hooks. Retain local PowerShell/Rider formatting and refinable project style rules under BU-06. This removes automatic hosted checks; no replacement CI matrix is requested. | ⚫ | [product scope](../Goals.md#product-scope): your decision removes hosted source-check automation while retaining your local maintainer style workflow. | ⚫ |
 | BU-12 | **Optional native sanitizer build support**<br>**Delivery:** The optional sanitizer build setting and helper are absent. Normal build profiles and native diagnostics remain in scope.<br>**Removal footprint:** **If removed, gross baseline: 1 whole files / 28 lines**. | Remove the optional sanitizer build flag, configuration helper and otherwise unused sanitizer-specific options/callers. Keep normal debug builds, native symbols/PDBs, compiler errors, GPU validation, breadcrumbs and crash-debugging support. This does not alter production thread ownership, worker execution or synchronization. | ⚫ | [product scope](../Goals.md#product-scope): your decision removes this optional instrumentation mode; the retained native/GPU diagnostic and concurrency contracts remain required. | ⚫ |
 
-Sources: [release inventory](../../CMake/Packaging/ReleaseProducts.cmake), [package inputs](../../CMake/Packaging/Payload/PackageInputs.ps1), [workspace features](../../CMake/Workspace/Features.cmake), [local style entry point](../../CMake/CodeStyle.ps1).
+[workspace features](../../CMake/Workspace/Features.cmake), [local style entry point](../../CMake/CodeStyle.ps1).
 
 ## Third-party integration maintenance
 
@@ -786,7 +766,7 @@ Write a short runtime walkthrough and code-architecture entry point for reviewer
 | ID | Keep this commitment? | Current recommendation | Your answer |
 | --- | --- | --- | --- |
 | DO-01 | Require three complete case narratives before delivering the selected engine. Recommend finishing the reviewer walkthrough and inspectable architecture first; case narratives can draw on that work.<br>**Removal footprint:** **Current code savings: 0 files / 0 lines.** Delivery prerequisite/case-writing policy only; no implemented engine subsystem is removed by relaxing it. | ⚫ | - |
-| DO-02 | Treat optional future rendering/SDK/neural features as cleanup-release prerequisites. Recommend keeping them outside the current reviewer delivery unless separately selected.<br>**Removal footprint:** **Current code savings: 0 files / 0 lines.** Future-feature requirement policy only; unimplemented research does not provide current deletion savings. | ⚫ | - |
+| DO-02 | Treat optional future rendering/SDK/neural features as current development prerequisites. Recommend keeping them outside the current reviewer delivery unless separately selected.<br>**Removal footprint:** **Current code savings: 0 files / 0 lines.** Future-feature requirement policy only; unimplemented research does not provide current deletion savings. | ⚫ | - |
 
 The already chosen direction remains: Sparkle is the main piece, every retained first-party responsibility must be understood, and separate experiment repositories come after cleanup. Preserve the useful professional/role references and current correctness limitations. Remove completed diaries, duplicate policy and obsolete feature instructions as their owners change.
 
@@ -808,7 +788,7 @@ These are alternatives for a second reduction pass if the normal refinements lea
 | RV-04 | **In-repository static FBX pipeline** | Retain Assimp for both Bistro meshes and their external textures, materials, transforms, cameras and lights. | Retain | Both Bistro levels require static FBX. | Retain |
 | RV-05 | **PLY source import without a retained PLY scene**<br>**Current use:** No retained input: the agreed 11 maps contain no PLY source reference and Stanford is retired. Your removal decision supersedes IM-03; FBX still keeps shared Assimp integration alive.<br>**Removal footprint:** **If removed, gross baseline: 2 whole files / 37 lines**. | Remove the PLY adapter, dispatch/admission, build option and otherwise unused PLY-specific callers. This explicitly supersedes the earlier IM-03 keep answer. The adapter is only 37 lines; Assimp remains required by the retained FBX pipeline. Do not delete shared Assimp or material/geometry conversion with the PLY-only code. | ⚫; remove PLY-only support | [product scope](../Goals.md#product-scope): no retained source needs PLY; your RV-05 answer supersedes the earlier IM-03 selection. | ⚫ |
 
-The strongest first pass is the approved feature cuts plus LA-16 through LA-25, GF-08/GF-13 and the Editor/tool/package refinements. RV-01 through RV-04 are now retained; focus their simplification on implementation rather than reopening those capability removals. RV-05 retires PLY-only support. There is no defensible fixed percentage reduction yet: conditional replacements are unimplemented, scopes overlap and the retained large scenes impose real obligations.
+The strongest first pass is the approved feature cuts plus LA-16 through LA-25, GF-08/GF-13 and the Editor and tool refinements. RV-01 through RV-04 are now retained; focus their simplification on implementation rather than reopening those capability removals. RV-05 retires PLY-only support. There is no defensible fixed percentage reduction yet: conditional replacements are unimplemented, scopes overlap and the retained large scenes impose real obligations.
 
 For each accepted cut, list the actual producer, consumers, state lifetime, build membership and dependency before editing; then remove its last-use closure in one coherent change. For each retained large subsystem, produce a short path from entry point to final consumer that you can explain yourself. This planning pass does not implement new decisions.
 
@@ -844,7 +824,7 @@ The live inventory covers the first-party code/script owners under the stated co
 | Core/Platform and shared tool catalogs/paths | CO/PL/TS decisions distinguish reusable mechanisms from product policy. No independent gameplay, physics, audio, networking, scripting, controller/VR or public-plugin module appears among the current module owners; do not manufacture savings from absent systems. |
 | Importers, cookers and source-content routes | IM/AC/SC/MC/MA/TX and PR decisions cover the admitted data path. MeshCooker and MaterialCooker remain intentionally small retained boundaries; no extra format/schema abstraction is justified just to simplify their names. |
 | ShaderCompiler, source mounts/reflection, debug publication and maintained patches | CP/TP decisions preserve the measured-frame/debugging path. CP-04 keeps one mounted source snapshot for dependency selection and debug export. |
-| Build graph, deployment, package metadata/import, style and CI | BU/TP/DO decisions cover the actual repository automation. Current build-route and package work belongs to BuildPackaging. |
+| Build graph, runtime staging, style and CI | BU/TP/DO decisions cover the actual repository automation. CMake and Launcher own the build route. |
 | Showcase scenes, conversion scripts, shader assets, Renderer and RHI | Existing PR/SH/RE/RH answers remain authoritative. Source formats, generated data, SDK/build consumers and runtime contracts must be pruned with their retired features; shader/RHI algorithms are not indirectly removed by a tool UI decision. |
 
 For an accepted No, the implementation starts with a bounded list of exact files/functions/fields, their remaining consumers and the retained behavior that must still work. For a conditional No, first show the smaller replacement and acceptance limits. Validate affected success/failure paths and remove superseded code in the same change. Do not keep compatibility branches or add a new generic framework to manage this cleanup.
@@ -885,7 +865,7 @@ Acceptance requires a diagnostic-mode run on each retained supported API: ordina
 
 AP-03 and RE-04 are implemented in source. Editor and Game share the real-time lighting path under RE-02. The retirement removes the dedicated render mode, session and accumulation, shader kernels and registrations, Editor progress controls, and Application EXR export and checkpoint handling. The surviving viewport presentation and foreground capture use the real-time frame. The texture cooker still supports EXR inputs.
 
-The [release requirements](../Roadmap.md#release-requirements) cover the remaining image, lifetime and performance checks.
+The [runtime requirements](../Roadmap.md#runtime-requirements) cover the remaining image, lifetime and performance checks.
 
 ## Coupled decisions to resolve together
 
@@ -905,21 +885,20 @@ These are consequences of the IDs above, not additional votes.
 | RE-08 / RE-09 DLSS | Retain shared Streamline while either feature uses it; remove only feature-specific resources/options when one is retired. |
 | RE-05 / RE-10 GBuffer and subsurface retention | Keep both GBuffer algorithms and their layouts/registrations, and subsurface material import/cook/runtime fields, shader math/payload/debug views and relevant UI. Dedicated scene choices remain separate. |
 | RE-13 / RE-14 presentation | Renderer/shader paths, settings, Editor controls, native presentation metadata where applicable and tests of retained output. |
-| TS-02 project generality | Launcher project resolution, ToolSupport, cook planning, CMake project discovery and product packaging. |
+| TS-02 project generality | Launcher project resolution, ToolSupport, cook planning, CMake project discovery. |
 | BU-01 shared engine | Keep DLL exports/ABI, private PCHs, necessary static/object contributors and registration behavior, incremental builds and runtime closure. Remove only the alternate static-engine variant. |
 | BU-02 / LA-04 Rider-only IDE | Use Rider direct CMake with clang-cl and Ninja Multi-Config. Preserve the required Windows SDK, STL/CRT and Qt inputs. |
-| BU-04 reviewer bundle | All three applications, engine/vendor DLLs and cooked inputs must run without a development setup. Keep maintainer build/cook/sync and AP-01 recompile separate from reviewer readiness. |
 
 ## Acceptance by workflow
 
 | Workflow | Required evidence | Outside that workflow |
 | --- | --- | --- |
 | Your development iteration | Rider load/navigation/build/debug, DLL/PCH incremental behavior, Launcher prepare/sync/build/cook/clean, failed-operation recovery and protected native crash diagnostics | A matrix of other IDEs, other developers onboarding, general SDK/extension workflows |
-| Reviewer Quick Start | Extracted bundle launches Launcher and every promised map/product offline on the supported system; no source/build/cook prerequisites; readiness is based on runtime dependencies | Automatic downloading/building/cooking to repair an incomplete inspection bundle |
+| Reviewer Quick Start | Launcher opens selected prepared scenes in Editor and Game from the development workspace. | Automatic downloading or rebuilding during launch |
 | Reviewer exploration | Editor/Game controls, approved effect switches, debug views, movement/animation and return to supplied state work using prepared data | Editing source, compiling shaders or operating content converters |
 | Reviewer code inspection | Matching source identity, obvious application/module entry points, traceable data flow and concise ownership/tradeoff explanations | An independent source build, developer installation or external adoption requirement |
 
-Single-maintainer scope does not relax correctness, reproducibility, input/publication safety or your understanding of retained code. Verify your development workflow and the actual reviewer bundle separately. Runtime tests do not establish build-iteration performance, and successful builds do not establish reviewer/GPU/image correctness. External source-build reproduction is optional evidence, not reviewer acceptance.
+Single-maintainer scope does not relax correctness, reproducibility, input/publication safety or your understanding of retained code. Verify the development workflow and the prepared scene walkthrough separately. Runtime tests do not establish build-iteration performance, and successful builds do not establish reviewer/GPU/image correctness. External source-build reproduction is optional evidence, not reviewer acceptance.
 
 ## Review basis
 

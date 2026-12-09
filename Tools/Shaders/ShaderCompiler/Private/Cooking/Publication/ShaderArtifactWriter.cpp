@@ -2,6 +2,7 @@
 
 #include "Cooking/Publication/ShaderArtifactWriter.h"
 
+#include "Compiler/ShaderCompilerToolchain.h"
 #include "Cooking/Publication/ReflectionSerializer.h"
 #include "Cooking/Planning/ShaderCookPipelinePlan.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -111,7 +112,7 @@ namespace ShaderArtifactWriter
 		entry.BackendVersion = job.BackendVersion;
 		entry.ShaderName = AddString(tables, shader.shaderTypeName);
 		entry.EntryPoint = AddString(tables, request.EntryPoint);
-		entry.BackendName = AddString(tables, job.BackendName);
+		entry.BackendName = AddString(tables, kShaderCompilerName);
 		entry.CodegenTarget = AddString(tables, GetShaderTargetName(request.Target));
 		const auto parameters = shader.parameterLayout.GetParameters();
 		entry.BindingRecordOffset = static_cast<std::uint32_t>(tables.Bindings.size());

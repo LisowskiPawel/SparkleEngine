@@ -8,7 +8,6 @@ function(sparkle_configure_showcase_product target_name product_role)
     sparkle_configure_showcase_artifacts("${target_name}" "${product_role}")
     sparkle_stage_msvc_runtime(${target_name})
     sparkle_stage_d3d12_pix_event_runtime(${target_name})
-    sparkle_stage_external_capture_notices(${target_name})
 
     if(product_role STREQUAL "editor")
         sparkle_configure_product_identity(${target_name} "Sparkle Editor")
@@ -24,7 +23,6 @@ function(sparkle_configure_showcase_product target_name product_role)
         endif()
         sparkle_stage_runtime_files(${target_name} EditorFont
             FILES "${SPARKLE_FONT_AWESOME_SOLID_TTF}|Fonts/fa-solid-900.ttf")
-        sparkle_target_source_package_dependencies(${target_name} SparkleEditorIcons)
     endif()
 
     if(WIN32)

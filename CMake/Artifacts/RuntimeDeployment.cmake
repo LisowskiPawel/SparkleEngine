@@ -1,4 +1,3 @@
-# Runtime files and their distribution notices are staged together.
 function(sparkle_record_runtime_targets directory)
     get_property(targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
     foreach(target IN LISTS targets)
@@ -54,19 +53,11 @@ function(sparkle_stage_msvc_runtime target_name)
             list(APPEND runtime_files "${runtime_directories}/${name}")
         endforeach()
         sparkle_stage_runtime_files(${target_name} Msvc FILES ${runtime_files})
-        set_property(TARGET ${target_name} PROPERTY SPARKLE_MSVC_RUNTIME_FILES "${runtime_files}")
-        set(runtime_identity)
         foreach(input IN LISTS runtime_files)
             if(NOT EXISTS "${input}")
                 message(FATAL_ERROR "Microsoft C++ runtime DLL is missing: '${input}'. Check VCToolsRedistDir.")
             endif()
-            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input}")
-            file(SHA256 "${input}" hash)
-            string(APPEND runtime_identity "${hash}\n")
         endforeach()
-        string(SHA256 runtime_identity "${runtime_identity}")
-        sparkle_add_source_package(${target_name} "Microsoft Visual C++ runtime" "sha256:${runtime_identity}"
-            LicenseRef-Microsoft-Visual-Cpp-Runtime)
     endif()
 endfunction()
 
@@ -80,8 +71,6 @@ function(sparkle_stage_linked_runtime product_target)
         set(runtime_files "$<FILTER:${runtime_files},EXCLUDE,${ARG_EXCLUDE_REGEX}>")
     endif()
     set_property(TARGET ${product_target} APPEND PROPERTY TRANSITIVE_LINK_PROPERTIES SPARKLE_RUNTIME_TARGETS)
-    set_property(TARGET ${product_target} APPEND PROPERTY SPARKLE_RUNTIME_SUPPORT_FILES
-        "$<PATH:GET_FILENAME,$<TARGET_RUNTIME_DLLS:${product_target}>>")
     sparkle_stage_runtime_files(${product_target} Linked
         FILES "${runtime_files}"
         PRESERVE_FILES "${preserved_files}"

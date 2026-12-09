@@ -3,7 +3,7 @@ set(SPARKLE_NLOHMANN_JSON_VERSION "3.12.0+git.d732d616 (unreleased)")
 sparkle_declare_git_dependency(nlohmann_json
     https://github.com/nlohmann/json.git
     ${SPARKLE_NLOHMANN_JSON_REVISION}
-    ID nlohmann_json VERSION "${SPARKLE_NLOHMANN_JSON_VERSION}" PACKAGE_NAME "nlohmann/json" LICENSE_ID "MIT"
+    ID nlohmann_json VERSION "${SPARKLE_NLOHMANN_JSON_VERSION}" PACKAGE_NAME "nlohmann/json"
     REQUIRED_PATHS CMakeLists.txt include/nlohmann/json.hpp include/nlohmann/json_fwd.hpp LICENSE.MIT
         include/nlohmann/thirdparty/hedley/hedley.hpp LICENSES/CC0-1.0.txt
         include/nlohmann/detail/conversions/to_chars.hpp include/nlohmann/detail/conversions/zmij.hpp)
@@ -22,11 +22,3 @@ block(SCOPE_FOR VARIABLES)
     set(JSON_LegacyDiscardedValueComparison OFF)
     sparkle_add_dependency_subdirectory(${nlohmann_json_SOURCE_DIR} ${nlohmann_json_BINARY_DIR})
 endblock()
-
-sparkle_add_dependency_source_package(nlohmann_json nlohmann_json)
-sparkle_add_bundled_source_package(nlohmann_json nlohmann_json "nlohmann/json bundled Hedley" "MIT AND CC0-1.0"
-    include/nlohmann/thirdparty/hedley/hedley.hpp LICENSES/CC0-1.0.txt)
-sparkle_add_bundled_source_package(nlohmann_json nlohmann_json "nlohmann/json bundled Grisu2" MIT
-    include/nlohmann/detail/conversions/to_chars.hpp LICENSE.MIT)
-sparkle_add_bundled_source_package(nlohmann_json nlohmann_json "nlohmann/json bundled Zmij" MIT
-    include/nlohmann/detail/conversions/zmij.hpp LICENSE.MIT)

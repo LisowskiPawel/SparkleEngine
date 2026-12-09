@@ -1,7 +1,6 @@
 # Workspace build, products and local IDE state.
 /build/
 /artifacts/
-/dist/
 /.sparkle-source-cache.lock
 /cmake-build-*/
 /CMakeUserPresets.json

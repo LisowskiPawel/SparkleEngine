@@ -6,7 +6,7 @@ file(SHA256 "${_ozz_patch}" _ozz_patch_hash)
 sparkle_declare_git_dependency(ozz_animation
     https://github.com/guillaumeblanc/ozz-animation.git
     ${SPARKLE_OZZ_ANIMATION_REVISION}
-    ID ozz_animation VERSION "0.17.0 + patch-sha256:${_ozz_patch_hash}" PACKAGE_NAME "ozz-animation" LICENSE_ID "MIT"
+    ID ozz_animation VERSION "0.17.0 + patch-sha256:${_ozz_patch_hash}" PACKAGE_NAME "ozz-animation"
     REQUIRED_PATHS CMakeLists.txt LICENSE.md include/ozz/animation/runtime/skeleton.h include/ozz/animation/runtime/animation.h include/ozz/animation/runtime/sampling_job.h include/ozz/animation/offline/skeleton_builder.h include/ozz/animation/offline/animation_builder.h include/ozz/base/memory/allocator.h)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -41,8 +41,6 @@ function(sparkle_add_ozz_animation)
             COMPILE_WARNING_AS_ERROR OFF
             MSVC_RUNTIME_LIBRARY "${CMAKE_MSVC_RUNTIME_LIBRARY}")
         target_compile_options(${target} PRIVATE /W4)
-
-        sparkle_add_dependency_source_package(${target} ozz_animation)
     endforeach()
 endfunction()
 sparkle_add_ozz_animation()

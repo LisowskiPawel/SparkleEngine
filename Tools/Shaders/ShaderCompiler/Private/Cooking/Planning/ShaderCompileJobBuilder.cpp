@@ -2,8 +2,8 @@
 
 #include "Cooking/Planning/ShaderCompileJobBuilder.h"
 
-#include "Backend/ShaderBackends.h"
 #include "Compiler/ShaderCompileProfile.h"
+#include "Compiler/ShaderCompilerToolchain.h"
 #include "Compiler/ShaderSourceMountTable.h"
 #include "Compiler/ShaderSourcePreprocessor.h"
 #include "Cooking/Planning/Identity/ShaderCompileRequestHasher.h"
@@ -11,6 +11,7 @@
 #include "Cooking/ShaderCookDiagnostics.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Strings/StringUtils.h"
 
 #include <algorithm>
 #include <format>
@@ -43,43 +44,38 @@ ShaderCompileJobBuilder::ShaderCompileJobBuilder(const ShaderContractCatalog& ca
 	m_descriptorBindings.erase(duplicates.begin(), duplicates.end());
 }
 
-ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(
-    std::uint64_t sourceContentHash,
-    std::uint64_t dependencyClosureHash,
-    std::uint64_t requestHash,
-    std::string_view backendName,
-    std::uint64_t backendVersion)
+ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(std::uint64_t sourceContentHash, std::uint64_t dependencyClosureHash, std::uint64_t requestHash, std::uint64_t compilerVersion)
 {
 	std::uint64_t hash = Hash::kFnv64OffsetBasis;
 	hash = Hash::ContinueFnv1a64Value(hash, sourceContentHash);
 	hash = Hash::ContinueFnv1a64Value(hash, dependencyClosureHash);
 	hash = Hash::ContinueFnv1a64Value(hash, requestHash);
-	hash = Hash::ContinueFnv1a64(hash, backendName.data(), backendName.size());
-	hash = Hash::ContinueFnv1a64Value(hash, backendVersion);
+	hash = Hash::ContinueFnv1a64(hash, kShaderCompilerName.data(), kShaderCompilerName.size());
+	hash = Hash::ContinueFnv1a64Value(hash, compilerVersion);
 	return Hash::FinalizeFnv1a64(hash);
 }
 
-ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderCookDesc& shader, ShaderTarget target, const ShaderBackendDescriptor& backend) const
+ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderCookDesc& shader, ShaderTarget target, std::uint64_t compilerVersion) const
 {
 	ShaderCompileRequest request = BuildRequest(settings, shader, target);
 	try
 	{
-		backend.Capabilities.ValidateRequest(request);
-		// DXC preserves virtual debug paths. Slang needs root-relative names to embed authored source.
-		const ShaderSourceLinePaths linePaths = backend.Name == "slang" ? ShaderSourceLinePaths::RootRelative : ShaderSourceLinePaths::Virtual;
-		ShaderSourceDependencies dependencies = PrepareShaderSource(request, linePaths);
+		const std::string sourcePath = Strings::ToLowerCopy(request.VirtualSourcePath);
+		if (!sourcePath.ends_with(".hlsl"))
+		{
+			throw Diagnostics::Error("Shader cooking requires an HLSL source file.");
+		}
+
+		ShaderSourceDependencies dependencies = PrepareShaderSource(request);
 		const std::uint64_t sourceHash = Hash::Fnv1a64(request.SourceCode);
 		const std::uint64_t requestHash = HashShaderCompileRequest(request);
-		std::string backendName(backend.Name);
-		const std::uint64_t backendVersion = backend.Version;
 		std::string targetProfile = BuildShaderTargetProfile(request);
-		const ShaderCompileInputHash inputHash = BuildInputHash(sourceHash, dependencies.closureHash, requestHash, backendName, backendVersion);
+		const ShaderCompileInputHash inputHash = BuildInputHash(sourceHash, dependencies.closureHash, requestHash, compilerVersion);
 
 		return ShaderCompileJob{
 		    .Request = std::move(request),
-		    .BackendName = std::move(backendName),
 		    .TargetProfile = std::move(targetProfile),
-		    .BackendVersion = backendVersion,
+		    .BackendVersion = compilerVersion,
 		    .SourceContentHash = sourceHash,
 		    .DependencyClosureHash = dependencies.closureHash,
 		    .RequestHash = requestHash,
@@ -88,7 +84,7 @@ ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settin
 	}
 	catch (const Diagnostics::Error& error)
 	{
-		const std::string requestDescription = FormatShaderCompileRequest(request, backend.Name);
+		const std::string requestDescription = FormatShaderCompileRequest(request);
 		throw Diagnostics::Error(std::format("Failed to plan {} - {}", requestDescription, error.what()));
 	}
 }

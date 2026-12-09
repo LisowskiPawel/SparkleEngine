@@ -2,7 +2,7 @@ Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot 'Artifacts/ArtifactIdentity.ps1')
 
-function Get-ReleaseSourceInputs
+function Get-SourceInputInventory
 {
     param([Parameter(Mandatory)][string] $SourceRoot)
     $encoding = [Console]::OutputEncoding
@@ -52,7 +52,7 @@ function Get-SourceCandidate
 
     $revision = & git -C $RepositoryRoot rev-parse HEAD
     if ($LASTEXITCODE -ne 0 -or $revision -cnotmatch '^[a-f0-9]{40}$') { throw 'Source revision is unavailable.' }
-    $source = Get-ReleaseSourceInputs -SourceRoot $RepositoryRoot
+    $source = Get-SourceInputInventory -SourceRoot $RepositoryRoot
     $patch = Get-SourcePatch -RepositoryRoot $RepositoryRoot
     # Untracked bytes are independently covered by sourceInputsSha256.
     return [ordered]@{ revision = $revision; sourceInputsSha256 = Get-TextSha256 $source

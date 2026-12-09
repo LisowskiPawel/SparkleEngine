@@ -48,7 +48,6 @@ namespace SparkleLauncher
 		CookMode Mode = CookMode::Incremental;
 		bool bForceRecookConfirmed = false;
 		std::vector<CookWorkspaceScope> SelectedScopes;
-		std::string ShaderBackend = "auto";
 		bool bShaderEnableDebugInfo = false;
 		bool bShaderEnableOptimizations = true;
 		bool bShaderWarningsAsErrors = true;

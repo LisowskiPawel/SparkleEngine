@@ -27,7 +27,7 @@ set(_sparkle_streamline_required_paths "include/sl.h" "lib/x64/sl.interposer.lib
     ${_sparkle_streamline_runtime_files} ${_sparkle_streamline_notice_files})
 get_filename_component(_cache_directory "${_sparkle_streamline_root}" NAME)
 sparkle_record_source_dependency(nvidia-streamline VERSION "${_sparkle_streamline_version}"
-    PACKAGE_NAME "NVIDIA Streamline" LICENSE_ID "MIT AND LicenseRef-NVIDIA-RTX-SDK"
+    PACKAGE_NAME "NVIDIA Streamline"
     CACHE_DIRECTORY "${_cache_directory}" REQUIRED_PATHS ${_sparkle_streamline_required_paths})
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
     return()
@@ -54,9 +54,6 @@ if(NOT TARGET NVIDIA::Streamline)
     )
 endif()
 
-sparkle_add_dependency_source_package(NVIDIA::Streamline nvidia-streamline)
 list(TRANSFORM _sparkle_streamline_runtime_files PREPEND "${_sparkle_streamline_root}/")
-list(TRANSFORM _sparkle_streamline_notice_files PREPEND "${_sparkle_streamline_root}/")
 set_target_properties(NVIDIA::Streamline PROPERTIES
-    SPARKLE_STREAMLINE_RUNTIME_FILES "${_sparkle_streamline_runtime_files}"
-    SPARKLE_STREAMLINE_NOTICE_FILES "${_sparkle_streamline_notice_files}")
+    SPARKLE_STREAMLINE_RUNTIME_FILES "${_sparkle_streamline_runtime_files}")

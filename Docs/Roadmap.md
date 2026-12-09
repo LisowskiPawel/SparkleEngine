@@ -8,19 +8,18 @@ This roadmap sets outcome priorities and product limits. The implementation plan
 
 Finish a smaller, understandable engine whose retained behavior works end to end. Reduce support-system complexity while preserving owned rendering, concurrency, native diagnostics and the selected portfolio capabilities.
 
-The delivery path is prepared bundle -> Launcher -> supplied scene -> Editor or Game -> rendering controls and matching source. The [current stage queue](Implementation/PortfolioReduction/README.md#suggested-execution-order) identifies the next ready code change and the separate product qualification work. Keep the maintainer's preparation workflow separate from reviewer prerequisites.
+The local workflow builds Launcher, Editor and Game, cooks selected scenes and runs them from Launcher.
 
-## Before the first release
+## Current development goals
 
 1. **Focus the engine.** Complete approved removals and reshape surviving systems around the reduced scope, preserving thread, data and resource-lifetime boundaries.
 2. **Establish correct rendering.** Verify the real-time lighting path, scene/material meaning, animation, temporal behavior and image quality on both APIs.
 3. **Make inspection useful.** Provide intentional scene defaults, runtime controls, native debugging and clear source/architecture entry points.
 4. **Meet product limits.** Measure frame time, startup, cancellation, memory and stability under declared conditions.
-5. **Qualify delivery.** Verify the actual complete bundle offline on a clean system, separately from maintainer build/cook reproduction. Resolve rights, notices, signing and download identity before public release.
 
-Keep unmet image, performance, native-API, diagnostics and package gates open until observed on the affected final identities. Earlier source/build or focused feature results do not establish release readiness. Later research and optional renderer extensions are not first-release prerequisites.
+Track image, performance, native-API and diagnostic checks against the build and cooked inputs exercised.
 
-## Release requirements
+## Runtime requirements
 
 ### Hardware
 
@@ -36,11 +35,8 @@ D3D12 requires feature level 12_1, Shader Model 6.6 and DXR 1.1. Vulkan requires
 | Default example selected to first correct frame | 30 seconds; other selected examples 60 seconds |
 | Quit or cancellation | Game 5 seconds; Launcher/Editor finish owned work in 10 seconds |
 | Runtime memory high-water | Process commit 12 GiB; tracked local GPU memory 7 GiB; no growth across repeated loops |
-| Game size | Archive 4 GiB; extracted tree 8 GiB; 16 GiB free before extraction |
 | Source preparation | Cold sync/configure/build/cook 120 minutes; warm no-change replay 15 minutes; peak system memory 32 GiB and working storage 100 GiB |
 | Local Launcher readiness refresh | 5 seconds, with download/process time reported separately |
-
-The Game size limits do not establish a combined-bundle limit. Measure and report the complete bundle separately.
 
 ### Frame-rate test
 
@@ -48,9 +44,9 @@ Target at least 30 FPS at 1920x1080 under declared quality settings: presented, 
 
 ### Starting settings
 
-Ship intentional, documented defaults and a reliable return to the supplied state. Keep normal presentation settings distinct from controlled benchmark settings.
+Provide intentional, documented defaults and a reliable return to the supplied state. Keep normal presentation settings distinct from controlled benchmark settings.
 
-## After release
+## Later development
 
 Develop two connected bodies of evidence: classical CPU/GPU/resource-lifetime studies with a difficult debugging case, then owned neural graphics with checked data, models, operators and held-out evaluation. Model production follows the classical-study results; final reproduction should explain both bodies of work.
 

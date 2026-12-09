@@ -1,7 +1,5 @@
 #pragma once
 
-#include <filesystem>
-
 #include <QtCore/QString>
 #include <QtCore/QVector>
 
@@ -21,9 +19,8 @@ namespace SparkleLauncher
 	{
 		QVector<LauncherSelectionOption> RunModes;
 		QVector<LauncherSelectionOption> GraphicsApis;
-		QVector<LauncherSelectionOption> ShaderBackends;
 		QVector<LauncherSelectionOption> BuildConfigurations;
 
-		static LauncherContextUiModel Build(const std::filesystem::path& root);
+		static LauncherContextUiModel Build();
 	};
 }

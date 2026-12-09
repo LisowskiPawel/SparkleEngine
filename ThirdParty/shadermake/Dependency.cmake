@@ -6,7 +6,7 @@ file(SHA256 "${_shadermake_patch}" _shadermake_patch_hash)
 sparkle_declare_git_dependency(shadermake
     https://github.com/NVIDIA-RTX/ShaderMake.git
     ${SPARKLE_SHADERMAKE_REVISION}
-    ID shadermake VERSION "git ${SPARKLE_SHADERMAKE_REVISION} + patch-sha256:${_shadermake_patch_hash}" PACKAGE_NAME "ShaderMake" LICENSE_ID "MIT"
+    ID shadermake VERSION "git ${SPARKLE_SHADERMAKE_REVISION} + patch-sha256:${_shadermake_patch_hash}" PACKAGE_NAME "ShaderMake"
     REQUIRED_PATHS ShaderMake/CMakeLists.txt ShaderMake/ShaderMake.cpp ShaderMake/ShaderBlob.cpp ShaderMake/ShaderBlob.h ShaderMake/argparse.c ShaderMake/argparse.h LICENSE.txt ThirdPartyLicenses.txt)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -26,7 +26,3 @@ set_property(TARGET ShaderMake PROPERTY SOURCES
     "${shadermake_SOURCE_DIR}/ShaderMake/argparse.c")
 target_include_directories(ShaderMake PRIVATE "${shadermake_SOURCE_DIR}/ShaderMake")
 set_target_properties(ShaderMake PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON FOLDER "ThirdParty/shadermake")
-
-sparkle_add_dependency_source_package(ShaderMake shadermake)
-sparkle_add_bundled_source_package(ShaderMake shadermake "ShaderMake bundled argparse" MIT
-    ShaderMake/argparse.c ShaderMake/argparse.h ThirdPartyLicenses.txt)

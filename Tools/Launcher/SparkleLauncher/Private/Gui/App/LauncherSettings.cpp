@@ -111,12 +111,6 @@ namespace SparkleLauncher
 		AssignSetting(m_cookScopes, scopes);
 	}
 
-	void LauncherSettings::SetShaderBackend(const QString& backend)
-	{
-		const QString normalized = backend.trimmed().toLower() == "slang" ? QStringLiteral("slang") : QStringLiteral("dxc");
-		AssignSetting(m_shaderBackend, normalized);
-	}
-
 	void LauncherSettings::SetGraphicsApi(const QString& graphicsApi)
 	{
 		const QString normalized = graphicsApi.trimmed().toLower() == "vulkan" ? QStringLiteral("vulkan") : QStringLiteral("d3d12");

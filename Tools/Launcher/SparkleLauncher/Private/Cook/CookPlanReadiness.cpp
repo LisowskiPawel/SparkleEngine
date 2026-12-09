@@ -44,11 +44,6 @@ namespace SparkleLauncher
 			requireRuntimeFile(sdkFile.substr(binaryPrefix.size()));
 		}
 
-		if (!HasShaderCompilerStandardModules(toolDirectory))
-		{
-			missingEntries.emplace_back("slang-standard-module-*");
-		}
-
 		return missingEntries;
 	}
 
@@ -86,7 +81,7 @@ namespace SparkleLauncher
 		std::error_code errorCode;
 		if (!std::filesystem::is_regular_file(toolPath, errorCode))
 		{
-			messages.push_back("Cook tool is missing; sync products or build cooking tools: " + toolPath.string());
+			messages.push_back("Build cooking tools. Missing executable: " + toolPath.string());
 			return false;
 		}
 
@@ -94,8 +89,8 @@ namespace SparkleLauncher
 		if (!missingSupportEntries.empty())
 		{
 			messages.push_back(
-			    "Cook tool runtime support bundle is incomplete beside " + toolPath.filename().string()
-			    + "; sync the complete product bundle or rebuild cooking tools: " + Strings::Join(missingSupportEntries, ", "));
+			    "Cook tool runtime files are missing beside " + toolPath.filename().string()
+			    + ". Rebuild cooking tools to restore: " + Strings::Join(missingSupportEntries, ", "));
 			return false;
 		}
 		return true;

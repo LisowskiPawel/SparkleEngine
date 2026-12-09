@@ -1,7 +1,7 @@
 
 set(_sparkle_editor_icons_dir "${FETCHCONTENT_BASE_DIR}/editor-icons/fontawesome-6.7.1")
 sparkle_record_source_dependency(editor-icons VERSION 6.7.1
-    PACKAGE_NAME "Font Awesome Free Solid" LICENSE_ID OFL-1.1
+    PACKAGE_NAME "Font Awesome Free Solid"
     CACHE_DIRECTORY editor-icons
     REQUIRED_PATHS fontawesome-6.7.1/fa-solid-900.ttf fontawesome-6.7.1/LICENSE.txt)
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
@@ -21,9 +21,3 @@ download_sparkle_editor_asset(
     "Font Awesome Free license"
     "9b914eae88817d63b576eab5aafde7068c7a1abae125d7cdfb034f1da43a9afc"
 )
-if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
-    return()
-endif()
-
-add_library(SparkleEditorIcons INTERFACE)
-sparkle_add_dependency_source_package(SparkleEditorIcons editor-icons)

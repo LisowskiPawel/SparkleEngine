@@ -1,4 +1,4 @@
-# Release identity shared by the workspace and standalone Launcher entry points.
+# Product identity shared by the workspace and standalone Launcher entry points.
 include_guard(GLOBAL)
 set(SPARKLE_VERSION "0.1.0")
 set(SPARKLE_PUBLISHER "Pawel Lisowski")

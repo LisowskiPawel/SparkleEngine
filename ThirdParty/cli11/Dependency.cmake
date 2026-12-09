@@ -4,7 +4,7 @@ set(_sparkle_cli11_repository "https://github.com/CLIUtils/CLI11.git")
 sparkle_declare_git_dependency(cli11
     ${_sparkle_cli11_repository}
     ${_sparkle_cli11_revision}
-    ID cli11 VERSION "${_sparkle_cli11_version}" PACKAGE_NAME "CLI11" LICENSE_ID "BSD-3-Clause"
+    ID cli11 VERSION "${_sparkle_cli11_version}" PACKAGE_NAME "CLI11"
     REQUIRED_PATHS CMakeLists.txt include/CLI/CLI.hpp include/CLI/App.hpp include/CLI/impl/App_inl.hpp LICENSE)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -28,5 +28,3 @@ if(NOT _sparkle_cli11_actual_version STREQUAL _sparkle_cli11_version)
 endif()
 set_target_properties(CLI11 PROPERTIES FOLDER "ThirdParty/cli11")
 target_compile_definitions(CLI11 INTERFACE CLI11_ENABLE_EXTRA_VALIDATORS=0)
-
-sparkle_add_dependency_source_package(CLI11 cli11)

@@ -31,11 +31,6 @@ namespace SparkleLauncher
 
 	static void AppendCommonShaderCompilerArguments(const CookOperationPlan& plan, std::vector<std::string>& arguments)
 	{
-		if (!plan.Request.ShaderBackend.empty())
-		{
-			arguments.push_back("--backend");
-			arguments.push_back(plan.Request.ShaderBackend);
-		}
 		if (plan.Request.bShaderEnableDebugInfo)
 		{
 			arguments.push_back("--debug-info");

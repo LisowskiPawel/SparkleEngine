@@ -28,7 +28,7 @@ sparkle_declare_git_dependency(boost-process
     https://github.com/boostorg/boost.git ${SPARKLE_BOOST_REVISION}
     GIT_SUBMODULES ${_sparkle_boost_modules} tools/cmake
     GIT_SUBMODULES_RECURSE FALSE GIT_CONFIG submodule.fetchJobs=4
-    ID boost-process VERSION "${SPARKLE_BOOST_VERSION}" PACKAGE_NAME "Boost" LICENSE_ID "BSL-1.0"
+    ID boost-process VERSION "${SPARKLE_BOOST_VERSION}" PACKAGE_NAME "Boost"
     REQUIRED_PATHS ${SPARKLE_BOOST_REQUIRED_PATHS})
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -52,8 +52,6 @@ function(sparkle_add_boost_process)
     endif()
     foreach(_target IN ITEMS boost_process boost_container boost_context boost_date_time boost_scope)
         set_target_properties(${_target} PROPERTIES FOLDER "ThirdParty/boost-process")
-
-        sparkle_add_dependency_source_package(${_target} boost-process)
     endforeach()
 endfunction()
 sparkle_add_boost_process()

@@ -38,6 +38,4 @@ function(sparkle_stage_aftermath_runtime target_name)
                 "${SPARKLE_AFTERMATH_SDK_ROOT}/nsight-aftermath-usage-guidelines.txt")
     endif()
     add_dependencies(${target_name} SparkleAftermathRuntime)
-    sparkle_add_source_package(${target_name} "NVIDIA Aftermath" "${SPARKLE_AFTERMATH_VERSION}"
-        LicenseRef-NVIDIA-Aftermath-SDK)
 endfunction()

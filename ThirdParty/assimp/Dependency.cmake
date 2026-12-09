@@ -9,7 +9,7 @@ file(SHA256 "${_assimp_patch}" _assimp_patch_hash)
 sparkle_declare_git_dependency(assimp
     https://github.com/assimp/assimp.git
     ${_sparkle_assimp_revision}
-    ID assimp VERSION "5.4.3 + patch-sha256:${_assimp_patch_hash}" PACKAGE_NAME "Assimp" LICENSE_ID "BSD-3-Clause"
+    ID assimp VERSION "5.4.3 + patch-sha256:${_assimp_patch_hash}" PACKAGE_NAME "Assimp"
     REQUIRED_PATHS CMakeLists.txt LICENSE include/assimp/Importer.hpp contrib/utf8cpp/doc/LICENSE contrib/unzip/MiniZip64_info.txt)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -68,9 +68,4 @@ if(TARGET assimp)
     set_property(SOURCE "${_assimp_build_source}/code/Material/MaterialSystem.cpp" TARGET_DIRECTORY assimp
         APPEND PROPERTY INCLUDE_DIRECTORIES "${assimp_SOURCE_DIR}/code/Material")
     set_target_properties(assimp PROPERTIES FOLDER "ThirdParty/assimp")
-
-    sparkle_add_dependency_source_package(assimp assimp)
-    sparkle_add_bundled_source_package(assimp assimp "Assimp bundled utf8cpp" BSL-1.0 contrib/utf8cpp/doc/LICENSE)
-    sparkle_add_bundled_source_package(assimp assimp "Assimp bundled minizip" Zlib
-        contrib/unzip/unzip.c contrib/unzip/MiniZip64_info.txt)
 endif()

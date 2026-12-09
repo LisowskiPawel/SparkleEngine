@@ -21,12 +21,11 @@ static const std::string& ReadSourceFile(const std::string& path, const ShaderCo
 static std::string ReadSourceText(std::string_view virtualPath, const ShaderCompileRequest& request);
 static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath, const ShaderCompileRequest& request);
 static bool ContainsPragmaOnce(std::string_view sourceText);
-static std::string MakeLinePath(std::string_view path, ShaderSourceLinePaths linePaths);
+static std::string MakeLinePath(std::string_view path);
 static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber, std::string_view linePath);
 
 struct ShaderPreprocessContext final
 {
-	ShaderSourceLinePaths LinePaths = ShaderSourceLinePaths::Virtual;
 	std::unordered_set<std::string> OncePathKeys;
 	std::unordered_set<std::string> ActivePathKeys;
 	std::map<std::string, std::string> Sources;
@@ -48,7 +47,7 @@ static void VisitFile(std::string_view filePath, const ShaderCompileRequest& req
 		throw Diagnostics::Error(std::format("Detected recursive shader include while preprocessing '{}'", pathKey));
 	}
 
-	const std::string linePath = MakeLinePath(pathKey, context.LinePaths);
+	const std::string linePath = MakeLinePath(pathKey);
 	AppendLineDirective(outSource, 1u, linePath);
 
 	static const std::regex includeRegex(R"(^\s*#\s*include\s*["<]([^">]+)[">])", std::regex::icase);
@@ -124,9 +123,9 @@ static bool ContainsPragmaOnce(std::string_view sourceText)
 	return false;
 }
 
-static std::string MakeLinePath(std::string_view path, ShaderSourceLinePaths linePaths)
+static std::string MakeLinePath(std::string_view path)
 {
-	std::string linePath(linePaths == ShaderSourceLinePaths::RootRelative ? path.substr(1) : path);
+	std::string linePath(path);
 	for (std::size_t index = 0; index < linePath.size(); ++index)
 	{
 		if (linePath[index] == '"')
@@ -244,7 +243,7 @@ static ShaderSourceDependencies DescribeSourceDependencies(const ShaderPreproces
 	return dependencies;
 }
 
-ShaderSourceDependencies PrepareShaderSource(ShaderCompileRequest& request, ShaderSourceLinePaths linePaths)
+ShaderSourceDependencies PrepareShaderSource(ShaderCompileRequest& request)
 {
 	std::string sourceText = BuildShaderDefines(request);
 	if (request.ParameterStruct && !request.ParameterStruct->Values.empty())
@@ -257,7 +256,7 @@ ShaderSourceDependencies PrepareShaderSource(ShaderCompileRequest& request, Shad
 		}
 		sourceText += "};\n";
 	}
-	ShaderPreprocessContext context{.LinePaths = linePaths};
+	ShaderPreprocessContext context;
 	VisitFile(request.VirtualSourcePath, request, context, sourceText);
 	VerifySourceSnapshot(context, request);
 

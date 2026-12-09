@@ -94,29 +94,9 @@ function(sparkle_validate_git_source dependency_name source_dir expected_revisio
     endif()
 endfunction()
 
-function(sparkle_add_source_package target_name package_name version license)
-    cmake_parse_arguments(ARG "" "CONDITION" "" ${ARGN})
-    set(package "{\"Name\":\"${package_name}\",\"Version\":\"${version}\",\"License\":\"${license}\"}")
-    if(ARG_CONDITION)
-        set(package "$<${ARG_CONDITION}:${package}>")
-    endif()
-    set_property(TARGET ${target_name} APPEND PROPERTY SPARKLE_SOURCE_PACKAGES "${package}")
-    set_property(TARGET ${target_name} PROPERTY INTERFACE_SPARKLE_SOURCE_PACKAGES "$<TARGET_PROPERTY:${target_name},SPARKLE_SOURCE_PACKAGES>")
-    set_property(TARGET ${target_name} APPEND PROPERTY TRANSITIVE_LINK_PROPERTIES SPARKLE_SOURCE_PACKAGES)
-endfunction()
-
-# Shipped helper executables and data do not necessarily appear in the link graph.
-function(sparkle_target_source_package_dependencies target_name)
-    foreach(dependency IN LISTS ARGN)
-        set_property(TARGET ${target_name} APPEND PROPERTY SPARKLE_SOURCE_PACKAGES
-            "$<TARGET_PROPERTY:${dependency},SPARKLE_SOURCE_PACKAGES>")
-    endforeach()
-endfunction()
-
 function(sparkle_record_source_dependency dependency_name)
-    cmake_parse_arguments(ARG "" "VERSION;REVISION;CACHE_DIRECTORY;PACKAGE_NAME;LICENSE_ID" "REQUIRED_PATHS" ${ARGN})
-    set(ARG_LICENSE "${ARG_LICENSE_ID}")
-    foreach(field IN ITEMS VERSION CACHE_DIRECTORY PACKAGE_NAME LICENSE REQUIRED_PATHS)
+    cmake_parse_arguments(ARG "" "VERSION;REVISION;CACHE_DIRECTORY;PACKAGE_NAME" "REQUIRED_PATHS" ${ARGN})
+    foreach(field IN ITEMS VERSION CACHE_DIRECTORY PACKAGE_NAME REQUIRED_PATHS)
         if("${ARG_${field}}" STREQUAL "")
             message(FATAL_ERROR "${dependency_name} is missing its ${field} declaration.")
         endif()
@@ -125,19 +105,9 @@ function(sparkle_record_source_dependency dependency_name)
     if(NOT dependency_name IN_LIST dependencies)
         set_property(GLOBAL APPEND PROPERTY SPARKLE_SOURCE_DEPENDENCIES "${dependency_name}")
     endif()
-    foreach(field IN ITEMS VERSION REVISION CACHE_DIRECTORY PACKAGE_NAME LICENSE REQUIRED_PATHS)
+    foreach(field IN ITEMS VERSION REVISION CACHE_DIRECTORY PACKAGE_NAME REQUIRED_PATHS)
         set_property(GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_${field} "${ARG_${field}}")
     endforeach()
-endfunction()
-
-function(sparkle_add_dependency_source_package target_name dependency_name)
-    foreach(field IN ITEMS PACKAGE_NAME VERSION LICENSE)
-        get_property(${field} GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_${field})
-        if("${${field}}" STREQUAL "")
-            message(FATAL_ERROR "Missing ${field} for source dependency '${dependency_name}'.")
-        endif()
-    endforeach()
-    sparkle_add_source_package(${target_name} "${PACKAGE_NAME}" "${VERSION}" "${LICENSE}" ${ARGN})
 endfunction()
 
 # Patch only named build inputs. The final copy preserves timestamps when the
@@ -161,21 +131,10 @@ function(sparkle_prepare_patched_dependency_files source_dir binary_dir patch_fi
     set(${out_directory} "${output_root}" PARENT_SCOPE)
 endfunction()
 
-# Bundled components retain their parent's admitted source identity and license inputs.
-function(sparkle_add_bundled_source_package target_name dependency_name component license)
-    get_property(directory GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_CACHE_DIRECTORY)
-    get_property(revision GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_REVISION)
-    sparkle_collect_missing_relative_paths("${FETCHCONTENT_BASE_DIR}/${directory}" missing ${ARGN})
-    if(missing)
-        message(FATAL_ERROR "Bundled ${component} source/license inputs are missing: ${missing}")
-    endif()
-    sparkle_add_source_package(${target_name} "${component}" "${revision}" "${license}")
-endfunction()
-
 function(sparkle_declare_git_dependency dependency_name repository revision)
-    cmake_parse_arguments(ARG "" "ID;VERSION;LICENSE_ID;PACKAGE_NAME;GIT_SUBMODULES_RECURSE" "REQUIRED_PATHS;GIT_SUBMODULES;GIT_CONFIG" ${ARGN})
-    if(ARG_UNPARSED_ARGUMENTS OR NOT ARG_VERSION OR NOT ARG_LICENSE_ID OR NOT ARG_REQUIRED_PATHS)
-        message(FATAL_ERROR "${dependency_name} requires version, license and consumed-file admission facts; unexpected arguments: ${ARG_UNPARSED_ARGUMENTS}")
+    cmake_parse_arguments(ARG "" "ID;VERSION;PACKAGE_NAME;GIT_SUBMODULES_RECURSE" "REQUIRED_PATHS;GIT_SUBMODULES;GIT_CONFIG" ${ARGN})
+    if(ARG_UNPARSED_ARGUMENTS OR NOT ARG_VERSION OR NOT ARG_REQUIRED_PATHS)
+        message(FATAL_ERROR "${dependency_name} requires version and consumed-file admission facts; unexpected arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
     if(NOT ARG_ID)
         set(ARG_ID "${dependency_name}")
@@ -184,7 +143,7 @@ function(sparkle_declare_git_dependency dependency_name repository revision)
         set(ARG_PACKAGE_NAME "${dependency_name}")
     endif()
     sparkle_record_source_dependency("${ARG_ID}"
-        VERSION "${ARG_VERSION}" REVISION "${revision}" LICENSE_ID "${ARG_LICENSE_ID}"
+        VERSION "${ARG_VERSION}" REVISION "${revision}"
         PACKAGE_NAME "${ARG_PACKAGE_NAME}"
         CACHE_DIRECTORY "${dependency_name}-src" REQUIRED_PATHS ${ARG_REQUIRED_PATHS})
     if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)

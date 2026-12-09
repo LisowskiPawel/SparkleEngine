@@ -87,7 +87,6 @@ ShaderMakeStaging::~ShaderMakeStaging()
 
 struct ShaderMakeGroup final
 {
-	std::string_view Backend;
 	ShaderTarget Target = kDefaultShaderTarget;
 	bool bEnableDebugInfo = false;
 	std::vector<ShaderMakeProducer> Producers;
@@ -98,21 +97,15 @@ static ShaderMakeProducer MakeProducer(const ShaderCompileJob& job, std::size_t 
 	const std::string name = std::format("p{:x}", index);
 	const std::string suffix = job.Request.EntryPoint == "main" ? "" : "_" + job.Request.EntryPoint;
 	const std::filesystem::path output = std::filesystem::path("out") / name;
-	const bool bDxil = IsDxilTarget(job.Request.Target);
-	const bool bSlang = job.BackendName == "slang";
-	const bool bSlangDxil = bSlang && bDxil;
-	const bool bContainer = bSlangDxil && job.Request.bEnableDebugInfo;
-	const std::string extension = bContainer ? "" : bDxil ? ".dxil" : ".spirv";
-	const std::filesystem::path code = output / (name + suffix + extension);
+	const char* extension = IsDxilTarget(job.Request.Target) ? ".dxil" : ".spirv";
 	return {
 	    .Job = job,
 	    .ResultIndex = index,
 	    .Name = name,
 	    .Input = std::filesystem::path("_generated") / (name + ".hlsl"),
-	    .Code = bContainer ? code / "children/0/0.dxil" : code,
-	    .Reflection = output / (bSlang ? "reflection.json" : "reflection.bin"),
-	    .Preprocessed = std::filesystem::path("preprocessed") / name / (name + suffix + ".hlsl"),
-	    .Symbols = bContainer ? code / "children/0/associated" : output};
+	    .Code = output / (name + suffix + extension),
+	    .Reflection = output / "reflection.bin",
+	    .Preprocessed = std::filesystem::path("preprocessed") / name / (name + suffix + ".hlsl")};
 }
 
 static std::vector<ShaderMakeGroup> GroupProducers(std::span<const ShaderCompileJob> jobs, std::span<const std::size_t> indices)
@@ -121,11 +114,11 @@ static std::vector<ShaderMakeGroup> GroupProducers(std::span<const ShaderCompile
 	for (std::size_t index = 0; index < indices.size(); ++index)
 	{
 		const ShaderCompileJob& job = jobs[indices[index]];
-		const auto key = std::tie(job.BackendName, job.Request.Target, job.Request.bEnableDebugInfo);
-		const auto group = std::ranges::find_if(groups, [&key](const ShaderMakeGroup& candidate) { return std::tie(candidate.Backend, candidate.Target, candidate.bEnableDebugInfo) == key; });
+		const auto key = std::tie(job.Request.Target, job.Request.bEnableDebugInfo);
+		const auto group = std::ranges::find_if(groups, [&key](const ShaderMakeGroup& candidate) { return std::tie(candidate.Target, candidate.bEnableDebugInfo) == key; });
 		if (group == groups.end())
 		{
-			groups.push_back({.Backend = job.BackendName, .Target = job.Request.Target, .bEnableDebugInfo = job.Request.bEnableDebugInfo});
+			groups.push_back({.Target = job.Request.Target, .bEnableDebugInfo = job.Request.bEnableDebugInfo});
 			groups.back().Producers.push_back(MakeProducer(job, index));
 		}
 		else
@@ -197,7 +190,7 @@ static std::shared_ptr<const ShaderCompileInvocation> RunShaderMake(
 	WriteCompilerText(staging.Directory / invocation->ConfigurationPath, invocation->Configuration);
 	Process::ChildProcessRequest process;
 	process.ExecutablePath = Filesystem::GetExecutableDirectory() / "ShaderMake.exe";
-	const std::filesystem::path compiler = Filesystem::GetExecutableDirectory() / (group.Backend == "dxc" ? "dxc.exe" : "slangc.exe");
+	const std::filesystem::path compiler = Filesystem::GetExecutableDirectory() / "dxc.exe";
 	const std::string compilerPath = Strings::ToNarrow(compiler.lexically_relative(staging.Directory).generic_wstring());
 	const bool bShellSafe = !compilerPath.empty()
 	    && std::ranges::all_of(
@@ -221,7 +214,7 @@ static std::shared_ptr<const ShaderCompileInvocation> RunShaderMake(
 	if (!result.Succeeded())
 	{
 		const char* action = operation == ShaderMakeOperation::Compile ? "compile" : "preprocess";
-		std::string failure = std::format("ShaderMake {} {} batch failed (exit {}).", group.Backend, action, result.ExitCode);
+		std::string failure = std::format("ShaderMake {} {} batch failed (exit {}).", kShaderCompilerName, action, result.ExitCode);
 		if (!result.FailureReason.empty())
 		{
 			failure += " " + result.FailureReason;
@@ -251,7 +244,7 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(const ShaderCookSett
 		WriteCapturedSources(staging.Directory, group);
 		const auto invocation = RunShaderMake(staging, group, index, workers, ShaderMakeOperation::Compile);
 		std::shared_ptr<const ShaderCompileInvocation> preprocessing;
-		if (group.Backend == "dxc" && group.bEnableDebugInfo)
+		if (group.bEnableDebugInfo)
 		{
 			preprocessing = RunShaderMake(staging, group, index, workers, ShaderMakeOperation::Preprocess);
 		}

@@ -9,7 +9,7 @@ set(SPARKLE_SDL_REQUIRED_FILES CMakeLists.txt LICENSE.txt
 sparkle_declare_git_dependency(sdl3
     https://github.com/libsdl-org/SDL.git
     ${SPARKLE_SDL_REVISION}
-    ID sdl3 VERSION "${SPARKLE_SDL_VERSION}" PACKAGE_NAME "SDL3" LICENSE_ID "Zlib"
+    ID sdl3 VERSION "${SPARKLE_SDL_VERSION}" PACKAGE_NAME "SDL3"
     REQUIRED_PATHS ${SPARKLE_SDL_REQUIRED_FILES})
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -30,8 +30,5 @@ function(sparkle_add_sdl3)
     # Upstream owns its compilation policy; Sparkle's CRT/profile flags remain compatible.
     sparkle_add_dependency_subdirectory(${sdl3_SOURCE_DIR} ${sdl3_BINARY_DIR} EXCLUDE_FROM_ALL)
     set_target_properties(SDL3-shared PROPERTIES FOLDER "ThirdParty/sdl3")
-
-    sparkle_add_dependency_source_package(SDL3-shared sdl3)
-    sparkle_add_source_package(SDL_uclibc "SDL3 bundled fdlibm" "${SPARKLE_SDL_REVISION}" "SunPro AND LicenseRef-Public-Domain")
 endfunction()
 sparkle_add_sdl3()

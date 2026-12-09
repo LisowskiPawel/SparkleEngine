@@ -6,13 +6,13 @@ Durable engineering principles for a small, understandable graphics portfolio. M
 
 ## Build and run
 
-Keep one documented maintainer workflow with reproducible dependencies, efficient incremental builds and useful native debugging. Build, cook and source acquisition serve the maintainer; reviewers run prepared products without development tools.
+Keep one documented maintainer workflow with reproducible dependencies, efficient incremental builds and useful native debugging. Build, cook and source acquisition serve the maintainer.
 
-Keep workspace, generated products and authored inputs distinct. Packaging and runtime discovery follow one explicit layout and dependency authority. Exact setup commands and supported tool versions belong with the workflow that uses them.
+Keep workspace, generated products and authored inputs distinct. Runtime discovery follows one explicit layout and dependency authority. Exact setup commands and supported tool versions belong with the workflow that uses them.
 
 ### Rider on Windows
 
-Open the repository [CMakeLists.txt](../CMakeLists.txt) in Rider. In CMake profiles, disable the generic `Debug` profile and enable the imported `rider - editor`, `rider - game`, and `rider - launcher` profiles. Select `ShowcaseEditor`, `ShowcaseGame`, or `SparkleLauncher` from the shared [.run configurations](../.run/) to build before running or debugging. The imported `debug-editor`, `debug-game`, `shipping-editor`, and `shipping-game` build presets select the other four configurations. The `cook-tools` preset builds the development cook pipeline.
+Open the repository [CMakeLists.txt](../CMakeLists.txt) in Rider. In CMake profiles, disable the generic `Debug` profile and enable the imported `rider - editor`, `rider - game`, and `rider - launcher` profiles. Select `ShowcaseEditor`, `ShowcaseGame`, or `SparkleLauncher` from the shared [.run configurations](../.run/) to build before running or debugging. The imported `debug-editor` and `debug-game` presets select Debug. Use `shipping-editor` or `shipping-game` for local performance builds. Launcher offers all three configurations. The `cook-tools` preset builds the development cook pipeline.
 
 Launch Rider and Launcher from an initialized x64 Windows SDK and Microsoft C++ tools environment. Set `VCToolsInstallDir`, `VCToolsRedistDir`, `WindowsSdkDir`, `WindowsSDKVersion`, `UniversalCRTSdkDir`, `UCRTVersion`, `INCLUDE` and `LIB` in that environment. Point `VCToolsRedistDir` at the versioned redistributable root with an `x64` directory. The standalone Microsoft C++ Build Tools provide the STL, CRT and x64 assembler. Put LLVM and Ninja on `PATH` and install the Qt 6 x64 MSVC ABI kit, Vulkan SDK and shader compiler SDKs. Set `SPARKLE_CLANG_CL_EXE` to select an LLVM installation explicitly or `SPARKLE_QT_ROOT` to select a Qt kit outside `C:/Qt`.
 
@@ -78,7 +78,7 @@ Required external versions, provenance and stale-handle/lifetime counters are di
 
 ## Verification
 
-Review behavior, ownership and function responsibility as well as style. Start with the smallest check that can falsify the claim; broaden to native execution, image, performance and package checks when the changed contract requires them. Compilation is not runtime or release proof.
+Review behavior, ownership and function responsibility as well as style. Start with the smallest check that can falsify the claim; broaden to native execution, image and performance checks when the changed contract requires them. Record compile and runtime results independently.
 
 Exercise relevant failure, cancellation, bounds, concurrency, publication and delayed-retirement paths through actual consumers. Shared-library changes need a real consumer; source moves need correct build membership. Keep executable checks with their invariant, not in a separate source-text policy framework.
 
@@ -99,14 +99,6 @@ Fix workload, settings, reference domain, uncertainty and acceptance bounds befo
 Report stable per-run distributions, memory and overhead. Preserve useful parallelism and compare equivalent quality and work. Account for correlated frames and equal sampling; inconclusive results stay inconclusive.
 
 Separate instrumented captures from optimized timing. Distinguish CPU time, GPU intervals and presentation latency, and distinguish logical bytes, allocator storage, device budgets and memory high-water.
-
-## Build and delivery
-
-Deliver a complete offline inspection bundle with matching source and prepared content. Reviewers can launch the selected products, explore supplied scenes and controls, and return to defaults without acquiring source, compiling or cooking.
-
-Validate the actual final package: dependency closure, relocation, standard-user/offline use, writable paths, failures, supported products and promised scenes. Verify maintainer preparation separately. Changed source, shaders, SDKs or packaged bytes invalidate affected qualification.
-
-Acquisition is not redistribution permission. Review source/content provenance, licenses, notices, required source companions, signing and downloaded identity for the actual shipped files. Review diagnostic data and symbols before sharing. Do not claim public-release readiness from an internal archive.
 
 ## Writing documentation
 

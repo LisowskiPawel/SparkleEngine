@@ -1,3 +1,14 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -38,7 +38,6 @@
+ # Include ozz cmake parameters and scripts
+ include(CheckCXXCompilerFlag)
+ include(${PROJECT_SOURCE_DIR}/build-utils/cmake/compiler_settings.cmake)
+-include(${PROJECT_SOURCE_DIR}/build-utils/cmake/package_settings.cmake)
+ include(${PROJECT_SOURCE_DIR}/build-utils/cmake/fuse_target.cmake)
+ include(${PROJECT_SOURCE_DIR}/build-utils/cmake/clang_format.cmake)
+ include(${PROJECT_SOURCE_DIR}/build-utils/cmake/shared_library.cmake)
 diff --git a/include/ozz/animation/runtime/animation.h b/include/ozz/animation/runtime/animation.h
 --- a/include/ozz/animation/runtime/animation.h
 +++ b/include/ozz/animation/runtime/animation.h

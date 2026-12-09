@@ -1,8 +1,6 @@
 #include "Gui/Models/LauncherContextUiModel.h"
 
 #include "SparkleLauncher/BuildProfileCatalog.h"
-#include "Build/Toolchains/ShaderCompilerSdkDiscovery.h"
-#include "Workspace/LauncherProductPaths.h"
 
 #include <QtCore/QStringList>
 
@@ -24,17 +22,6 @@ namespace SparkleLauncher
 		return {
 		    {"D3D12", "d3d12", "Device support is checked when the product starts.", true},
 		    {"Vulkan", "vulkan", "Device support is checked when the product starts.", true},
-		};
-	}
-
-	static QVector<LauncherSelectionOption> BuildShaderBackendOptions()
-	{
-		const auto sdk = DetectShaderCompilerSdk();
-		const QString detail = QString::fromStdString(sdk.Detail);
-
-		return {
-		    {"DXC", "dxc", detail, true},
-		    {"Slang", "slang", detail, true},
 		};
 	}
 
@@ -76,21 +63,12 @@ namespace SparkleLauncher
 		return options;
 	}
 
-	LauncherContextUiModel LauncherContextUiModel::Build(const std::filesystem::path& root)
+	LauncherContextUiModel LauncherContextUiModel::Build()
 	{
-		if (!HasBuildSources(root))
-		{
-			return {
-			    .RunModes = BuildRunModeOptions(),
-			    .GraphicsApis = BuildGraphicsApiOptions(),
-			    .ShaderBackends = {{"DXC", "dxc", "Packaged compiler runtime.", true}, {"Slang", "slang", "Packaged compiler runtime.", true}},
-			    .BuildConfigurations = {{"Shipping", "shipping", "The installed product configuration.", true}}};
-		}
 
 		return {
 		    .RunModes = BuildRunModeOptions(),
 		    .GraphicsApis = BuildGraphicsApiOptions(),
-		    .ShaderBackends = BuildShaderBackendOptions(),
 		    .BuildConfigurations = BuildConfigurationOptions(),
 		};
 	}

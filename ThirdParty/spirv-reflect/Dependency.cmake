@@ -12,7 +12,7 @@
 sparkle_declare_git_dependency(spirv_reflect
     https://github.com/KhronosGroup/SPIRV-Reflect.git
     b4dc70d8e6ac30c719a2d05b8ad05e1d277c92b4
-    ID spirv-reflect VERSION "b4dc70d8e6ac30c719a2d05b8ad05e1d277c92b4" PACKAGE_NAME "SPIRV-Reflect" LICENSE_ID "Apache-2.0"
+    ID spirv-reflect VERSION "b4dc70d8e6ac30c719a2d05b8ad05e1d277c92b4" PACKAGE_NAME "SPIRV-Reflect"
     REQUIRED_PATHS spirv_reflect.c spirv_reflect.h include/spirv/unified1/spirv.h LICENSE)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -34,7 +34,3 @@ if(MSVC)
 endif()
 
 set_target_properties(spirv_reflect PROPERTIES FOLDER "ThirdParty/spirv-reflect")
-
-sparkle_add_dependency_source_package(spirv_reflect spirv-reflect)
-sparkle_add_bundled_source_package(spirv_reflect spirv-reflect "SPIRV-Reflect bundled SPIRV-Headers" Apache-2.0
-    include/spirv/unified1/spirv.h LICENSE)

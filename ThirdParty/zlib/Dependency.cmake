@@ -12,7 +12,7 @@ set(_sparkle_zlib_revision 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf)
 sparkle_declare_git_dependency(zlib
     https://github.com/madler/zlib.git
     ${_sparkle_zlib_revision}
-    ID zlib VERSION "1.3.1" PACKAGE_NAME "zlib" LICENSE_ID "Zlib"
+    ID zlib VERSION "1.3.1" PACKAGE_NAME "zlib"
     REQUIRED_PATHS CMakeLists.txt zlib.h LICENSE)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -36,7 +36,6 @@ block(SCOPE_FOR VARIABLES)
     sparkle_add_dependency_subdirectory("${_zlib_build_source}" "${zlib_BINARY_DIR}" EXCLUDE_FROM_ALL)
 endblock()
 
-sparkle_add_dependency_source_package(zlibstatic zlib)
 
 if(TARGET zlibstatic AND NOT TARGET ZLIB::ZLIB)
     add_library(ZLIB::ZLIB ALIAS zlibstatic)

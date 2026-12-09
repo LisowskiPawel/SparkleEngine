@@ -11,6 +11,4 @@ if(NOT _d3dx12_hash STREQUAL "bc48e96fe3995e8181a5ecd1cab5840b095dba58044523abac
 endif()
 add_library(SparkleD3DX12 INTERFACE)
 target_include_directories(SparkleD3DX12 SYSTEM INTERFACE "${CMAKE_CURRENT_LIST_DIR}/Include")
-sparkle_add_source_package(SparkleD3DX12 "D3DX12" "sha256:${_d3dx12_hash}"
-    MIT)
 set_target_properties(SparkleD3DX12 PROPERTIES FOLDER "ThirdParty/D3DX12")

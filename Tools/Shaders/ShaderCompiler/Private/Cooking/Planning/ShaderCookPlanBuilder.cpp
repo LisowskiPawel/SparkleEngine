@@ -4,7 +4,7 @@
 
 #include "Cooking/Planning/ShaderCookPlanBuilder.h"
 
-#include "Backend/ShaderBackends.h"
+#include "Compiler/ShaderCompilerToolchain.h"
 #include "Contracts/ShaderContractCatalogBuilder.h"
 #include "Contracts/ShaderContractValidator.h"
 #include "Cooking/Planning/ShaderCompileJobBuilder.h"
@@ -16,7 +16,6 @@
 #include <format>
 #include <span>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -66,16 +65,6 @@ static void SelectShaders(const ShaderCookSettings& settings, const ShaderContra
 	plan.shaders = SelectShadersForCook(settings, plan.dependencyManifest, catalog);
 }
 
-static const ShaderBackendDescriptor& ResolveBackendDescriptor(std::vector<ShaderBackendDescriptor>& backends, std::string_view name)
-{
-	const auto existing = std::ranges::find(backends, name, &ShaderBackendDescriptor::Name);
-	if (existing != backends.end())
-	{
-		return *existing;
-	}
-	return backends.emplace_back(QueryShaderBackend(name));
-}
-
 static void BuildCompileJobs(const ShaderCookSettings& settings, const ShaderContractCatalog& catalog, ShaderCookPipelinePlan& plan)
 {
 	if (plan.shaders.empty())
@@ -83,16 +72,14 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, const ShaderCon
 		return;
 	}
 	const ShaderCompileJobBuilder jobBuilder(catalog);
-	std::vector<ShaderBackendDescriptor> backends;
+	const std::uint64_t compilerVersion = ReadShaderCompilerToolchain().Version;
 	plan.jobs.reserve(plan.shaders.size() * settings.targets.size());
 	for (std::size_t shaderIndex = 0; shaderIndex < plan.shaders.size(); ++shaderIndex)
 	{
 		const ShaderCookDesc& shader = plan.shaders[shaderIndex];
 		for (const ShaderTarget target : settings.targets)
 		{
-			const std::string backendName = ResolveShaderBackendName(shader.sourcePath, target, settings.backendName);
-			const ShaderBackendDescriptor& backend = ResolveBackendDescriptor(backends, backendName);
-			ShaderCompileJob job = jobBuilder.Build(settings, shader, target, backend);
+			ShaderCompileJob job = jobBuilder.Build(settings, shader, target, compilerVersion);
 			job.ShaderIndex = shaderIndex;
 			plan.jobs.push_back(std::move(job));
 		}

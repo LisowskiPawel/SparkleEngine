@@ -2,7 +2,7 @@ ShaderMake compiler contract
 Base: 4f1ffd56dac27fc3d620ad7efeee42b4dd71fa72
 License: MIT (upstream LICENSE.txt and ThirdPartyLicenses.txt)
 
-Expose explicit precision/profile/extension/define policy controls and include
+Expose explicit precision/extension/define policy controls and include
 them in the upstream signature. Preserve relative compiler/source paths when
 requested, use native filesystem cwd discovery and encode diagnostic paths as
 UTF-8; discover executable metadata with the native Windows path. Sparkle supplies contained ASCII paths to the nested shell; this option
@@ -21,19 +21,18 @@ diff --git a/ShaderMake/ShaderMake.cpp b/ShaderMake/ShaderMake.cpp
      vector<string> compilerOptions;
      vector<string> metalShaderConverterOptions;
      vector<string> compilerAliasArgs;
-@@ -148,6 +148,11 @@
+@@ -148,6 +148,10 @@
      bool stripReflection = false;
      bool matrixRowMajor = false;
      bool hlsl2021 = false;
 +    bool no16bitTypes = false;
-+    const char* slangProfile = nullptr;
 +    bool noDefaultSpirvExtensions = false;
 +    bool noImplicitDefines = false;
 +    bool relativePaths = false;
      bool verbose = false;
      bool colorize = false;
      bool slang = false;
-@@ -301,7 +306,7 @@
+@@ -301,7 +305,7 @@
  }
  
  static string PathToString(fs::path path) {
@@ -42,31 +41,29 @@ diff --git a/ShaderMake/ShaderMake.cpp b/ShaderMake/ShaderMake.cpp
  }
  
  static fs::path RemoveLeadingDotDots(const fs::path& path) {
-@@ -667,6 +672,11 @@
+@@ -667,6 +671,10 @@
      AppendBuildSignatureValue(signature, "stripReflection", to_string(g_Options.stripReflection));
      AppendBuildSignatureValue(signature, "matrixRowMajor", to_string(g_Options.matrixRowMajor));
      AppendBuildSignatureValue(signature, "hlsl2021", to_string(g_Options.hlsl2021));
 +    AppendBuildSignatureValue(signature, "no16bitTypes", to_string(g_Options.no16bitTypes));
-+    AppendBuildSignatureValue(signature, "slangProfile", g_Options.slangProfile ? g_Options.slangProfile : "");
 +    AppendBuildSignatureValue(signature, "noDefaultSpirvExtensions", to_string(g_Options.noDefaultSpirvExtensions));
 +    AppendBuildSignatureValue(signature, "noImplicitDefines", to_string(g_Options.noImplicitDefines));
 +    AppendBuildSignatureValue(signature, "relativePaths", to_string(g_Options.relativePaths));
      AppendBuildSignaturePaths(signature, "include", g_Options.includeDirs);
      AppendBuildSignaturePaths(signature, "relaxedInclude", g_Options.relaxedIncludes);
      AppendBuildSignatureValues(signature, "define", g_Options.defines);
-@@ -1272,6 +1282,11 @@
+@@ -1272,6 +1280,10 @@
          OPT_BOOLEAN(0, "stripReflection", &stripReflection, "Maps to '-Qstrip_reflect' DXC/FXC option: strip reflection information from a shader binary", nullptr, 0, 0),
          OPT_BOOLEAN(0, "matrixRowMajor", &matrixRowMajor, "Maps to '-Zpr' DXC/FXC option: pack matrices in row-major order", nullptr, 0, 0),
          OPT_BOOLEAN(0, "hlsl2021", &hlsl2021, "Maps to '-HV 2021' DXC option: enable HLSL 2021 standard", nullptr, 0, 0),
 +        OPT_BOOLEAN(0, "no16bitTypes", &no16bitTypes, "Do not automatically enable DXC native 16-bit types", nullptr, 0, 0),
-+        OPT_STRING(0, "slangProfile", &slangProfile, "Exact Slang target profile, replacing the generated profile", nullptr, 0, 0),
 +        OPT_BOOLEAN(0, "noDefaultSpirvExtensions", &noDefaultSpirvExtensions, "Use only explicitly requested SPIR-V extensions", nullptr, 0, 0),
 +        OPT_BOOLEAN(0, "noImplicitDefines", &noImplicitDefines, "Do not inject compiler or platform defines into compiler arguments", nullptr, 0, 0),
 +        OPT_BOOLEAN(0, "relativePaths", &relativePaths, "Keep relative source and compiler paths in child commands", nullptr, 0, 0),
          OPT_BOOLEAN(0, "slang", &slang, "Compiler is Slang", nullptr, 0, 0),
          OPT_BOOLEAN(0, "slangHLSL", &slangHlsl, "Use HLSL compatibility mode when compiler is Slang", nullptr, 0, 0),
          OPT_GROUP("Defines & include directories:"),
-@@ -1322,6 +1337,9 @@
+@@ -1322,6 +1334,9 @@
      argparse_describe(&argparse, nullptr, "\nMulti-threaded shader compiling & processing tool");
      argparse_parse(&argparse, argc, argv);
  
@@ -76,7 +73,7 @@ diff --git a/ShaderMake/ShaderMake.cpp b/ShaderMake/ShaderMake.cpp
      if (!config) {
          Printf(RED "ERROR: Config file not specified!\n");
          return false;
-@@ -1511,18 +1529,8 @@
+@@ -1511,18 +1526,8 @@
          return false;
      }
  
@@ -97,16 +94,7 @@ diff --git a/ShaderMake/ShaderMake.cpp b/ShaderMake/ShaderMake.cpp
  
      configFile = fs::path(cd) / fs::path(config);
  
-@@ -1792,7 +1800,7 @@
-                 }
- 
-                 // Profile
--                cmd << " -profile " << taskData.profile << "_" << taskData.shaderModel;
-+                cmd << " -profile " << (g_Options.slangProfile ? string(g_Options.slangProfile) : taskData.profile + "_" + taskData.shaderModel);
- 
-                 // Target/platform
-                 cmd << " -target " << g_PlatformSlangTargets[g_Options.platform];
-@@ -1908,7 +1916,7 @@
+@@ -1908,7 +1913,7 @@
                  cmd << optimizationLevelRemap[taskData.optimizationLevel];
  
                  uint32_t smMajor = 0, smMinor = 0;
@@ -115,7 +103,7 @@ diff --git a/ShaderMake/ShaderMake.cpp b/ShaderMake/ShaderMake.cpp
                      cmd << " -enable-16bit-types";
  
                  if (g_Options.warningsAreErrors)
-@@ -2437,14 +2445,14 @@
+@@ -2437,14 +2442,14 @@
      taskData.profile = configLine.profile;
      taskData.shaderModel = configLine.shaderModel;
      fs::path compilerPath = compilerAlias ? compilerAlias->path : fs::path(g_Options.compiler);
@@ -125,15 +113,14 @@ diff --git a/ShaderMake/ShaderMake.cpp b/ShaderMake/ShaderMake.cpp
      taskData.combinedDefines = combinedDefines;
      taskData.outputFileWithoutExt = outputFileWithoutExt;
      taskData.defines = configLine.defines;
--    if (taskData.compilerType == COMPILER_SLANG && !HasDefine(g_Options.defines, "__SLANG__"))
-+    if (!g_Options.noImplicitDefines && taskData.compilerType == COMPILER_SLANG && !HasDefine(g_Options.defines, "__SLANG__"))
+     if (taskData.compilerType == COMPILER_SLANG && !HasDefine(g_Options.defines, "__SLANG__"))
          AddImplicitDefine(taskData.defines, "__SLANG__");
 -    if (g_Options.platform == SPIRV && !HasDefine(g_Options.defines, "__spirv__"))
 +    if (!g_Options.noImplicitDefines && g_Options.platform == SPIRV && !HasDefine(g_Options.defines, "__spirv__"))
          AddImplicitDefine(taskData.defines, "__spirv__");
      taskData.compilerOptions = configLine.compilerOptions;
      taskData.compilerOptionsDXIL = configLine.compilerOptionsDXIL;
-@@ -2581,7 +2589,15 @@
+@@ -2581,7 +2586,15 @@
  
      // Parse command line
  #if DEVMODE

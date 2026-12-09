@@ -2,7 +2,7 @@
 
 [Module ownership](../Docs/Engineering.md#module-boundaries) | [Build and delivery](../Docs/Engineering.md#build-and-delivery) | [Integration precedents](../Docs/References.md#integration-precedents)
 
-Start with the dependency's `Dependency.cmake`: it owns identity, required inputs, build options, targets and package facts. Optional `Bindings/` contains Sparkle-authored compile carriers/configuration; `Patches/` contains maintained upstream corrections. Fetched vendor source remains in ignored `build/_deps`, and each configured tree owns its compiled and patched outputs. The checked-in D3DX12 header lives separately under `D3DX12/Include`, beside its license and origin record.
+Start with the dependency's `Dependency.cmake`: it owns identity, required inputs, build options and targets. Optional `Bindings/` contains Sparkle-authored compile carriers/configuration; `Patches/` contains maintained upstream corrections. Fetched vendor source remains in ignored `build/_deps`, and each configured tree owns its compiled and patched outputs. The checked-in D3DX12 header lives separately under `D3DX12/Include`, beside its license and origin record.
 
 Shared acquisition, admission and cache locking live in [CMake/Dependencies](../CMake/Dependencies); qualified GPU-crash SDK inputs belong to [Diagnostics](../CMake/Diagnostics/GpuCrashInputs.cmake). Engine/tool `Private` folders own semantic adapters and runtime lifetime; their `CMake` folders select backends/installed SDKs and stage the payload they consume. Qt/MSVC delivery and installed capture/compiler SDKs retain those owners. Slang's [patches](slang/Patches) support the installed SDK selected by [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMake/ShaderCompilerSdks.cmake); they do not introduce a second acquisition path.
 
@@ -21,4 +21,4 @@ Shared acquisition, admission and cache locking live in [CMake/Dependencies](../
 | Renderer image providers | [Streamline](nvidia-streamline/Dependency.cmake) |
 | Native capture/markers | [WinPixEventRuntime](winpixeventruntime/Dependency.cmake) |
 
-Update an integration through its recipe and actual consumers. Preserve its source/patch identity, ABI, notices and runtime closure; remove it with the last consumer. Bindings and patches remain first-party maintenance wherever placed. Pins and package facts stay in executable declarations rather than a second version catalogue.
+Update an integration through its recipe and actual consumers. Preserve its source/patch identity, ABI, notices and runtime closure; remove it with the last consumer. Bindings and patches remain first-party maintenance wherever placed. Pins stay in executable declarations rather than a second version catalogue.

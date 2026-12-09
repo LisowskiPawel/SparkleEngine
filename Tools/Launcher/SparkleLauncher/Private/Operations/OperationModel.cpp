@@ -56,8 +56,7 @@ namespace SparkleLauncher
 				    operation,
 				    OperationProblemKind::ProcessStart,
 				    std::move(summary),
-				    "Use a Sparkle tool bundle signed by a publisher trusted by this machine, or ask the policy administrator to "
-				    "authorize that publisher. Rebuilding or retrying does not change the trust decision.");
+				    "Give the executable path from the operation log to the machine's application policy administrator.");
 
 				return;
 			case Process::ChildProcessStartFailure::AccessDenied:

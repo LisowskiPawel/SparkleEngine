@@ -54,7 +54,6 @@ namespace SparkleLauncher
 			inputs.WorkspaceRoot = workspaceRoot;
 			inputs.GameProfile = settings.GameProfile().toStdString();
 			inputs.SelectedScopes = ParseSelectedScopes(settings.CookScopes(), TryParseCookWorkspaceScope);
-			inputs.ShaderBackend = settings.ShaderBackend().toStdString();
 			inputs.bShaderEnableDebugInfo = settings.ShaderSymbols();
 			return {.OperationId = operationId, .Inputs = std::move(inputs)};
 		}

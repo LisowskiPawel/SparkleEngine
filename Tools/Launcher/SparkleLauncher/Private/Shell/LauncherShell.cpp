@@ -3,7 +3,6 @@
 #include "Startup/LauncherArguments.h"
 #include "Operations/LauncherOperationExecution.h"
 #include "Workspace/LauncherRootResolver.h"
-#include "Workspace/LauncherProductPaths.h"
 
 #include <optional>
 #include <ostream>
@@ -13,18 +12,15 @@ namespace SparkleLauncher
 	static std::optional<LauncherOperationInputs> BuildLauncherShellInputs(const std::filesystem::path& workspaceRoot, const LauncherShellArguments& arguments)
 	{
 		const auto& operationId = arguments.RunOperationId;
-		const bool bSourceWorkspace = HasBuildSources(workspaceRoot);
-		const std::string editorProfile = bSourceWorkspace ? arguments.EditorProfile : "ShippingEditor";
-		const std::string gameProfile = bSourceWorkspace ? arguments.GameProfile : "ShippingGame";
 		if (FindBuildWorkspaceOperationDefinition(operationId) != nullptr)
 		{
-			return BuildWorkspaceOperationRequest{.WorkspaceRoot = workspaceRoot, .EditorProfile = editorProfile, .GameProfile = gameProfile};
+			return BuildWorkspaceOperationRequest{.WorkspaceRoot = workspaceRoot, .EditorProfile = arguments.EditorProfile, .GameProfile = arguments.GameProfile};
 		}
 		if (FindCookOperationDefinition(operationId) != nullptr)
 		{
 			CookOperationRequest request;
 			request.WorkspaceRoot = workspaceRoot;
-			request.GameProfile = gameProfile;
+			request.GameProfile = arguments.GameProfile;
 			request.Mode = arguments.RequestedCookMode;
 			request.bShaderEnableDebugInfo = arguments.bShaderSymbols;
 			request.bForceRecookConfirmed = arguments.bForceRecookConfirmed;
@@ -45,7 +41,7 @@ namespace SparkleLauncher
 			return LevelRunOperationRequest{
 			    .WorkspaceRoot = workspaceRoot,
 			    .RunMode = arguments.Product,
-			    .ProductProfile = arguments.Product == LevelRunMode::Editor ? editorProfile : gameProfile,
+			    .ProductProfile = arguments.Product == LevelRunMode::Editor ? arguments.EditorProfile : arguments.GameProfile,
 			    .LevelId = arguments.LevelId,
 			    .GraphicsApi = arguments.GraphicsApi,
 			    .GpuCrashMode = arguments.GpuCrashMode,
@@ -55,7 +51,7 @@ namespace SparkleLauncher
 		{
 			return MaintenanceOperationRequest{
 			    .WorkspaceRoot = workspaceRoot,
-			    .EditorProfile = editorProfile,
+			    .EditorProfile = arguments.EditorProfile,
 			    .RequestedCleanScopes = {arguments.RequestedCleanScope},
 			    .bDestructiveActionConfirmed = arguments.bCleanConfirmed};
 		}

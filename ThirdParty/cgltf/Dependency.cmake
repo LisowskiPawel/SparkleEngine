@@ -10,7 +10,7 @@ file(SHA256 "${_cgltf_patch}" _cgltf_patch_hash)
 sparkle_declare_git_dependency(cgltf
     https://github.com/jkuhlmann/cgltf.git
     ${_sparkle_cgltf_revision}
-    ID cgltf VERSION "1.15 + patch-sha256:${_cgltf_patch_hash}" PACKAGE_NAME "cgltf" LICENSE_ID "MIT"
+    ID cgltf VERSION "1.15 + patch-sha256:${_cgltf_patch_hash}" PACKAGE_NAME "cgltf"
     REQUIRED_PATHS cgltf.h LICENSE)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -23,7 +23,6 @@ target_include_directories(cgltf SYSTEM PUBLIC "${_cgltf_build_source}")
 target_include_directories(cgltf PUBLIC "${CMAKE_CURRENT_LIST_DIR}/Bindings")
 set_target_properties(cgltf PROPERTIES FOLDER "ThirdParty/cgltf")
 
-sparkle_add_dependency_source_package(cgltf cgltf)
 
 # Silence MSVC CRT deprecation warnings in cgltf implementation code.
 if(MSVC)

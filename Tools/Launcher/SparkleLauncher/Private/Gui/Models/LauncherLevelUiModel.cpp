@@ -99,7 +99,7 @@ namespace SparkleLauncher
 		return entry;
 	}
 
-	static QVector<LauncherLevelUiEntry> BuildRuntimeLevels(const std::filesystem::path& showcase, const std::filesystem::path& cookedRoot, const CookedContentReadiness& cooked, bool bHasSourceTools)
+	static QVector<LauncherLevelUiEntry> BuildRuntimeLevels(const std::filesystem::path& showcase, const std::filesystem::path& cookedRoot, const CookedContentReadiness& cooked)
 	{
 		std::vector<std::filesystem::path> levelIds;
 		std::error_code error;
@@ -138,8 +138,7 @@ namespace SparkleLauncher
 			level.bReady = cooked.IsReady() && HasPreparedLevelScene(cookedRoot, document);
 			if (!level.bReady)
 			{
-				level.UnavailableReason = bHasSourceTools ? "Prepared content is incomplete. Repair Levels.catalog, then use Sync and Cook to prepare the scene."
-				                                          : "Prepared content is incomplete. Extract a complete Sparkle package and open Launcher from that folder.";
+				level.UnavailableReason = "Prepared content is incomplete. Repair Levels.catalog, then use Sync and Cook to prepare the scene.";
 			}
 			levels.push_back(std::move(level));
 		}
@@ -167,11 +166,8 @@ namespace SparkleLauncher
 		}
 		catch (const Diagnostics::Error& loadError)
 		{
-			if (bHasSourceTools)
-			{
-				error = QString::fromStdString(loadError.what());
-			}
-			return BuildRuntimeLevels(showcase, cookedRoot, cooked, bHasSourceTools);
+			error = QString::fromStdString(loadError.what());
+			return BuildRuntimeLevels(showcase, cookedRoot, cooked);
 		}
 	}
 

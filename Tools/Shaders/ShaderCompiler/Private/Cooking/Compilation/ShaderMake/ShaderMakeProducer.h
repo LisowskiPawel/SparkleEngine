@@ -16,5 +16,4 @@ struct ShaderMakeProducer final
 	std::filesystem::path Code;
 	std::filesystem::path Reflection;
 	std::filesystem::path Preprocessed;
-	std::filesystem::path Symbols;
 };

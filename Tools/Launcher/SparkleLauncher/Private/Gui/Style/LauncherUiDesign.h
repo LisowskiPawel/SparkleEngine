@@ -75,8 +75,6 @@ namespace SparkleLauncher::LauncherUi
 		inline constexpr int CaptureComboWidth = 136;
 		inline constexpr int GraphicsApiComboMinWidth = 92;
 		inline constexpr int GraphicsApiComboMaxWidth = 116;
-		inline constexpr int ShaderBackendComboMinWidth = 82;
-		inline constexpr int ShaderBackendComboMaxWidth = 108;
 	}
 
 	namespace FooterContext

@@ -4,7 +4,6 @@
 #include "Cooking/Compilation/ShaderMake/ShaderMakeProducer.h"
 #include "Compiler/Dxil/DxilDebugArtifacts.h"
 #include "Compiler/Dxil/DxilReflectionExtractor.h"
-#include "Compiler/Slang/SlangReflection.h"
 #include "Compiler/SpirV/SpirVBindingNormalizer.h"
 #include "Compiler/SpirV/SpirVDisassembler.h"
 #include "Compiler/SpirV/SpirVReflectionExtractor.h"
@@ -123,8 +122,7 @@ static std::vector<std::filesystem::path> InspectShaderMakeArtifacts(const std::
 		{
 			codeFiles.push_back(file.path());
 		}
-		const bool bAssociatedPdb = extension == ".unknown" && file.path().parent_path().extension() == ".pdb";
-		if (extension == ".pdb" || bAssociatedPdb)
+		if (extension == ".pdb")
 		{
 			pdbFiles.push_back(file.path());
 		}
@@ -145,18 +143,12 @@ static ShaderReflection ReadShaderMakeReflection(const std::filesystem::path& ro
 	}
 
 	const auto metadata = ReadCompilerBytes(root / producer.Reflection);
-	if (producer.Job.BackendName == "slang")
-	{
-		const std::string_view text(reinterpret_cast<const char*>(metadata.data()), metadata.size());
-		return ReadSlangReflection(text, request.Stage, request.EntryPoint);
-	}
 	return request.UnitKind == ShaderCompileUnitKind::Library ? ExtractDxilLibraryReflection(utils, metadata, request.EntryPoint) : ExtractDxilReflection(utils, metadata, request.Stage);
 }
 
 static void ReadShaderMakePdb(
     std::span<const std::filesystem::path> pdbFiles,
     const std::filesystem::path& expectedParent,
-    bool bContainer,
     IDxcUtils& utils,
     std::span<const std::uint8_t> bytecode,
     ShaderDebugArtifactSet& debug)
@@ -167,12 +159,12 @@ static void ReadShaderMakePdb(
 	}
 	auto bytes = ReadCompilerBytes(pdbFiles.front());
 	auto name = ReadDxilSymbolName(utils, bytecode, bytes);
-	const std::filesystem::path actualParent = bContainer ? pdbFiles.front().parent_path().parent_path() : pdbFiles.front().parent_path();
+	const std::filesystem::path actualParent = pdbFiles.front().parent_path();
 	if (actualParent != expectedParent)
 	{
 		throw Diagnostics::Error("Shader PDB is outside its declared code association.");
 	}
-	const std::string nativeName = bContainer ? pdbFiles.front().parent_path().filename().string() : pdbFiles.front().filename().string();
+	const std::string nativeName = pdbFiles.front().filename().string();
 	if (nativeName != name)
 	{
 		throw Diagnostics::Error("Shader PDB path disagrees with its compiler name.");
@@ -196,22 +188,18 @@ static ShaderDebugArtifactSet ReadShaderMakeDebugArtifacts(
 		return {};
 	}
 	const bool bDxil = IsDxilTarget(request.Target);
-	const bool bSlang = producer.Job.BackendName == "slang";
 	ShaderDebugArtifactSet debug;
 	debug.Invocation = invocation;
 	debug.PreprocessingInvocation = preprocessing;
 	debug.CompilerInputPath = producer.Input;
 	debug.Disassembly = bDxil ? DisassembleDxil(bytecode) : DisassembleSpirV(bytecode);
-	if (!bSlang)
-	{
-		RejectReparsePoint(root / "preprocessed");
-		ValidateShaderMakeTree((root / producer.Preprocessed).parent_path());
-		const auto text = ReadCompilerBytes(root / producer.Preprocessed);
-		debug.PreprocessedSource.assign(text.begin(), text.end());
-	}
+	RejectReparsePoint(root / "preprocessed");
+	ValidateShaderMakeTree((root / producer.Preprocessed).parent_path());
+	const auto text = ReadCompilerBytes(root / producer.Preprocessed);
+	debug.PreprocessedSource.assign(text.begin(), text.end());
 	if (bDxil)
 	{
-		ReadShaderMakePdb(pdbFiles, root / producer.Symbols, bSlang, utils, bytecode, debug);
+		ReadShaderMakePdb(pdbFiles, (root / producer.Code).parent_path(), utils, bytecode, debug);
 	}
 	return debug;
 }

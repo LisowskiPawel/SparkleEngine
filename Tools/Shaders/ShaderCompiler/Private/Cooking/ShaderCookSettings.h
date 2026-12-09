@@ -9,7 +9,6 @@
 struct ShaderCookSettings final
 {
 	std::vector<ShaderTarget> targets = {ShaderTarget::DxilSm66, ShaderTarget::SpirV16};
-	std::string backendName = "auto";
 	std::string shaderId;
 	std::vector<std::string> changedVirtualPaths;
 	bool bEnableDebugInfo = false;

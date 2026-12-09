@@ -48,7 +48,7 @@ namespace SparkleLauncher
 		if (!toolchain.ShaderCompilerSdkRoot.empty())
 		{
 			const auto sdkRoot = Strings::ToNarrow(toolchain.ShaderCompilerSdkRoot.generic_wstring());
-			for (const auto* sdk : {"DXC_SDK_ROOT", "SLANG_SDK_ROOT", "SPIRV_TOOLS_SDK_ROOT"})
+			for (const auto* sdk : {"DXC_SDK_ROOT", "SPIRV_TOOLS_SDK_ROOT"})
 			{
 				process.Arguments.push_back(std::string("-D") + sdk + "=" + sdkRoot);
 			}

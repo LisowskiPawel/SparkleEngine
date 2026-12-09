@@ -10,7 +10,7 @@ set(SPARKLE_IMGUI_REQUIRED_FILES imgui.h imgui.cpp imgui_draw.cpp imgui_tables.c
 sparkle_declare_git_dependency(imgui
     https://github.com/ocornut/imgui.git
     ${SPARKLE_IMGUI_REVISION}
-    ID imgui VERSION "${SPARKLE_IMGUI_VERSION}" PACKAGE_NAME "Dear ImGui" LICENSE_ID "MIT"
+    ID imgui VERSION "${SPARKLE_IMGUI_VERSION}" PACKAGE_NAME "Dear ImGui"
     REQUIRED_PATHS ${SPARKLE_IMGUI_REQUIRED_FILES})
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -48,9 +48,6 @@ endif()
 
 set_target_properties(imgui PROPERTIES FOLDER "ThirdParty/imgui")
 
-sparkle_add_dependency_source_package(imgui imgui)
-sparkle_add_bundled_source_package(imgui imgui "Dear ImGui bundled stb" MIT
-    imstb_rectpack.h imstb_textedit.h imstb_truetype.h LICENSE.txt)
 
 if(TARGET SDL3::SDL3-shared)
     add_library(imgui_sdl3 STATIC ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp)

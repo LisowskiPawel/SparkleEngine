@@ -15,6 +15,5 @@ namespace SparkleLauncher
 	};
 
 	std::span<const std::string_view> GetShaderCompilerRequiredSdkFiles() noexcept;
-	bool HasShaderCompilerStandardModules(const std::filesystem::path& binaryDirectory);
 	ShaderCompilerSdkStatus DetectShaderCompilerSdk();
 }

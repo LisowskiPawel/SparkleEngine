@@ -90,8 +90,6 @@ void ConfigureShaderCookOptions(CLI::App& cook, ShaderCookSettings& settings)
 	    ->transform(CLI::Validator(TransformShaderTarget, "TARGET"))
 	    ->default_str(targetDefaults);
 
-	cook.add_option("--backend", settings.backendName, "Compiler backend name, or auto.")->capture_default_str();
-
 	cook.add_option("--parallel-compiles", settings.maximumParallelCompiles, "Bound concurrent compiler sessions; use 1 as the serial oracle.")
 	    ->check(CLI::Validator(ValidateCompileCountSyntax, "UINT"))
 	    ->check(CLI::Range(1, 8))

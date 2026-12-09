@@ -7,7 +7,7 @@ set(_sparkle_tinyexr_revision 6e8cac308cdf4d717078f3f37c4aa39bf3b356b4)
 sparkle_declare_git_dependency(tinyexr
     https://github.com/syoyo/tinyexr.git
     ${_sparkle_tinyexr_revision}
-    ID tinyexr VERSION "1.0.7" PACKAGE_NAME "tinyexr" LICENSE_ID "BSD-3-Clause"
+    ID tinyexr VERSION "1.0.7" PACKAGE_NAME "tinyexr"
     REQUIRED_PATHS tinyexr.h)
 
 if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
@@ -22,6 +22,4 @@ if(MSVC)
     target_compile_options(tinyexr PRIVATE /W0)
 endif()
 
-sparkle_add_dependency_source_package(tinyexr tinyexr)
-sparkle_add_bundled_source_package(tinyexr tinyexr "TinyEXR bundled OpenEXR code" BSD-3-Clause tinyexr.h)
 target_include_directories(tinyexr SYSTEM PUBLIC ${tinyexr_SOURCE_DIR})

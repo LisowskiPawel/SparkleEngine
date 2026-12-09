@@ -2,7 +2,10 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
+
+inline constexpr std::string_view kShaderCompilerName = "dxc";
 
 struct ShaderCompilerInputFile final
 {

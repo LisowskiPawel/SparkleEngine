@@ -24,9 +24,9 @@ MODULES = {
     "Engine/Editor": ("Editor and Launcher", "Editor"),
     "Engine/Platform": ("Foundations", "Platform"),
     "Engine/Core": ("Foundations", "Core"),
-    "Engine": ("Build and delivery", "Engine composition"),
+    "Engine": ("Build and workspace", "Engine composition"),
     "Tools/Launcher/SparkleLauncher": ("Editor and Launcher", "Launcher"),
-    "Tools/Launcher": ("Build and delivery", "Launcher composition"),
+    "Tools/Launcher": ("Build and workspace", "Launcher composition"),
     "Tools/Cooking/AssetCooker": ("Content and shader tools", "AssetCooker"),
     "Tools/Cooking/SceneCooker": ("Content and shader tools", "SceneCooker"),
     "Tools/Cooking/MeshCooker": ("Content and shader tools", "MeshCooker"),
@@ -36,11 +36,11 @@ MODULES = {
     "Tools/Import/SourceImporters": ("Content and shader tools", "SourceImporters"),
     "Tools/Shaders/ShaderCompiler": ("Content and shader tools", "ShaderCompiler"),
     "Tools/Support/ToolSupport": ("Foundations", "ToolSupport"),
-    "Tools": ("Build and delivery", "Host-tool composition"),
+    "Tools": ("Build and workspace", "Host-tool composition"),
     "Projects/Showcase": ("Showcase and content", "Showcase"),
-    "CMake": ("Build and delivery", "CMake infrastructure"),
-    "Config": ("Build and delivery", "Runtime defaults"),
-    ".github": ("Build and delivery", "GitHub workflows and templates"),
+    "CMake": ("Build and workspace", "CMake infrastructure"),
+    "Config": ("Build and workspace", "Runtime defaults"),
+    ".github": ("Build and workspace", "GitHub workflows and templates"),
     "ThirdParty": ("Third-party integrations", "Dependencies"),
     "Docs/Implementation": ("Documentation", "Implementation and delivery"),
     "Docs/Studies": ("Documentation", "Portfolio studies"),
@@ -53,7 +53,6 @@ SYSTEM_NAMES = {
     "CMake": "Build and deployment",
     "Dependencies": "Dependency acquisition",
     "Artifacts": "Build and product artifacts",
-    "Packaging": "Release packaging",
     "CodeStyle": "Style and architecture checks",
     "PortfolioReduction": "Portfolio reduction",
     "Api": "Programmatic entry points",
@@ -295,18 +294,18 @@ FEATURES = (
     ("Content production", "FBX and Assimp scene import", r"/SourceImporters/.*/(?:Fbx|Assimp)/|/assimp/"),
     ("Content production", "File-set publication and accepted output", r"/FileSet[^/]*\.|/Assets/Loaders/CookedAssetFileSet\."),
     ("Shader production", "Editor shader recompilation", r"/EditorShaderCompil[^/]*\.|^Engine/Application/.*/Editor/Shaders/"),
-    ("Shader production", "Shader reflection and debug symbols", r"/ShaderCompiler/.*/(?:Dxil|Slang|SpirV|Output)/|/ShaderDebug[^/]*\.|/ReflectionSerializer\."),
+    ("Shader production", "Shader reflection and debug symbols", r"/ShaderCompiler/.*/(?:Dxil|SpirV|Output)/|/ShaderDebug[^/]*\.|/ReflectionSerializer\."),
     ("Shader production", "Shader libraries and runtime loading", r"^Engine/RHI/.*/Shaders/(?:CookedShaderLibrary|GlobalShaderMap[^/]*|ShaderMap[^/]*|ResolvedShader)\."),
-    ("Development and release", "Build presets, discovery and workspace configure", r"^CMake/Build/|^CMakePresets\.json$|/SparkleLauncher/.*/Build/"),
-    ("Development and release", "Release packaging and runtime staging", r"^CMake/(?:Packaging|Notices)/|/LauncherDeployment\.cmake"),
-    ("Development and release", "Asset pack sync and scene launch", r"/(?:AssetPackSync|SyncAssetPack|LevelRunOperation)[^/]*\."),
-    ("Development and release", "Workspace cleanup", r"/SparkleLauncher/.*/Maintenance/|/Gui/Pages/Clean/|/LauncherCleanUiModel\."),
+    ("Development workflows", "Build presets, discovery and workspace configure", r"^CMake/Build/|^CMakePresets\.json$|/SparkleLauncher/.*/Build/"),
+    ("Development workflows", "Development runtime staging", r"^CMake/Artifacts/(?:RuntimeDeployment|StageRuntimeFiles)\.cmake$|/LauncherDeployment\.cmake$"),
+    ("Development workflows", "Asset pack sync and scene launch", r"/(?:AssetPackSync|SyncAssetPack|LevelRunOperation)[^/]*\."),
+    ("Development workflows", "Workspace cleanup", r"/SparkleLauncher/.*/Maintenance/|/Gui/Pages/Clean/|/LauncherCleanUiModel\."),
 )
 FEATURES = [(domain, name, re.compile(pattern, re.I)) for domain, name, pattern in FEATURES]
 
 SOURCE_SUFFIXES = {
     ".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".hh", ".hxx", ".ipp", ".ixx",
-    ".hlsl", ".hlsli", ".slang", ".glsl", ".vert", ".frag", ".comp",
+    ".hlsl", ".hlsli", ".glsl", ".vert", ".frag", ".comp",
     ".cmake", ".py", ".ps1", ".cmd", ".bat", ".sh", ".js", ".css", ".rc",
     ".ini", ".manifest", ".toml", ".yaml", ".yml", ".json", ".catalog", ".cfg",
 }
@@ -339,14 +338,14 @@ def words(text):
 
 def owner(path):
     if path == "Docs/Implementation/RefreshRepositoryFootprint.py":
-        return "Docs/Implementation", ("Build and delivery", "Repository footprint tool")
+        return "Docs/Implementation", ("Build and workspace", "Repository footprint tool")
     for prefix, labels in MODULES.items():
         if path.startswith(prefix + "/"):
             return prefix, labels
     if "/" in path:
         folder = path.split("/", 1)[0]
         return folder, ("Repository infrastructure", words(folder))
-    return "", ("Build and delivery", "Root configuration and license")
+    return "", ("Build and workspace", "Root configuration and license")
 
 
 def repository_path(path):
@@ -417,7 +416,7 @@ def source_kind(path):
     if suffix in SOURCE_SUFFIXES or path.name in SOURCE_NAMES or suffix == ".in":
         if path.as_posix().startswith("ThirdParty/D3DX12/Include/"):
             return "Vendored source"
-        if suffix in {".hlsl", ".hlsli", ".slang", ".glsl"}:
+        if suffix in {".hlsl", ".hlsli", ".glsl"}:
             return "Shaders"
         if suffix in {".cpp", ".c", ".cc", ".cxx", ".h", ".hpp", ".hh", ".hxx", ".ipp", ".ixx"}:
             return "Native source"
