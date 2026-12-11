@@ -128,7 +128,7 @@ void LevelSaveOperation::WriteSourceDocument()
 
 	const Files::FileSetReadScope publication(Filesystem::GetCookedAssetRootPath());
 	Assets::CookedAssetAllocationBudget budget;
-	Assets::CookedAssetFileSet files(publication, budget);
+	Assets::CookedAssetFileSet files(publication, budget, m_stop.get_token());
 	const auto manifest = Assets::SceneAssetFileReader::ReadManifest(m_description.sceneAsset, files);
 	Assets::ValidateSceneCamera(m_description.sceneCamera, manifest);
 	Assets::KeepChangedSceneObjects(m_description, manifest);

@@ -1,8 +1,6 @@
 #include "PCH.h"
 #include "RenderingSettings/EngineRenderingSettingsPersistence.h"
 
-#include "Core/Public/Console/CVar.h"
-#include "Core/Public/Console/CVarRegistry.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
@@ -10,48 +8,13 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
 
-#include <optional>
 #include <sstream>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace EngineRenderingSettingsPersistence
 {
 	constexpr std::string_view SettingsSection = "/Script/SparkleRenderer.EngineRenderingSettings";
-	using SettingsAssignment = std::pair<ConsoleVariableBase*, std::string>;
-
-	template <typename TVisitor> void VisitPersistedSettings(TVisitor&& visit)
-	{
-		visit("r.VSync", &EngineRenderingSettingsState::bVSync);
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
-		visit("r.ExternalCapture.StartupProvider", &EngineRenderingSettingsState::StartupCaptureProvider);
-#endif
-		visit("r.PreferHighPerformanceAdapter", &EngineRenderingSettingsState::bPreferHighPerformanceAdapter);
-		visit("r.ToneMapper", &EngineRenderingSettingsState::ToneMapper);
-		visit("r.Exposure.Mode", &EngineRenderingSettingsState::ExposureMode);
-		visit("r.Exposure.MeteringMethod", &EngineRenderingSettingsState::ExposureMeteringMethod);
-		visit("r.Exposure.Manual", &EngineRenderingSettingsState::ManualExposure);
-		visit("r.Exposure.Compensation", &EngineRenderingSettingsState::ExposureCompensation);
-		visit("r.Exposure.TargetLuminance", &EngineRenderingSettingsState::ExposureTargetLuminance);
-		visit("r.Exposure.Min", &EngineRenderingSettingsState::ExposureMin);
-		visit("r.Exposure.Max", &EngineRenderingSettingsState::ExposureMax);
-		visit("r.Exposure.AdaptationSpeedUp", &EngineRenderingSettingsState::ExposureAdaptationSpeedUp);
-		visit("r.Exposure.AdaptationSpeedDown", &EngineRenderingSettingsState::ExposureAdaptationSpeedDown);
-		visit("r.MeshAutoBatching", &EngineRenderingSettingsState::bMeshAutoBatching);
-		visit("r.Upscaler.Provider", &EngineRenderingSettingsState::UpscalerProvider);
-		visit("r.Upscaler.QualityMode", &EngineRenderingSettingsState::UpscalerQualityMode);
-		visit("r.RayReconstruction.Mode", &EngineRenderingSettingsState::RayReconstructionMode);
-		visit("r.GBuffer.Algorithm", &EngineRenderingSettingsState::SelectedGBufferAlgorithm);
-		visit("r.RayTracing.Tlas.Refit", &EngineRenderingSettingsState::bRefitTlas);
-	}
-
-	static bool IsPersistedName(std::string_view name)
-	{
-		bool bPersisted = false;
-		VisitPersistedSettings([&](std::string_view key, auto) { bPersisted = bPersisted || name == key; });
-		return bPersisted;
-	}
 
 	static std::filesystem::path GetUserConfigPath()
 	{
@@ -74,36 +37,20 @@ namespace EngineRenderingSettingsPersistence
 		return line.starts_with('[') && line.ends_with(']');
 	}
 
-	static std::optional<SettingsAssignment> ParseAssignment(std::string_view line, const std::filesystem::path& path)
+	static CVarControlEntry ParseAssignment(std::string_view line, const std::filesystem::path& path)
 	{
 		const std::size_t separator = line.find('=');
 		if (separator == std::string_view::npos)
 		{
 			throw Diagnostics::Error("Expected a key=value setting in " + path.string() + ": " + std::string(line));
 		}
-		const std::string key = Strings::TrimCopy(line.substr(0, separator));
-		if (!IsPersistedName(key))
-		{
-			return std::nullopt;
-		}
-		ConsoleVariableBase* variable = ConsoleVariableRegistry::Get().Find(key);
-		if (!variable)
-		{
-			return std::nullopt;
-		}
-		std::string value = Strings::TrimCopy(line.substr(separator + 1));
-		std::string failure;
-		if (!variable->ValidateValueFromString(value, failure))
-		{
-			throw Diagnostics::Error("Invalid " + key + " in " + path.string() + ": " + failure);
-		}
-		return SettingsAssignment{variable, std::move(value)};
+		return {Strings::TrimCopy(line.substr(0, separator)), Strings::TrimCopy(line.substr(separator + 1))};
 	}
 
-	static std::vector<SettingsAssignment> ParseAssignments(const std::string& text, const std::filesystem::path& path)
+	static std::vector<CVarControlEntry> ParseAssignments(const std::string& text, const std::filesystem::path& path)
 	{
 		std::istringstream input(text);
-		std::vector<SettingsAssignment> assignments;
+		std::vector<CVarControlEntry> assignments;
 		bool bInTargetSection = false;
 		for (std::string line; std::getline(input, line);)
 		{
@@ -120,51 +67,23 @@ namespace EngineRenderingSettingsPersistence
 			}
 			if (bInTargetSection)
 			{
-				if (auto assignment = ParseAssignment(trimmed, path))
-				{
-					assignments.push_back(std::move(*assignment));
-				}
+				assignments.push_back(ParseAssignment(trimmed, path));
 			}
-		}
-		if (assignments.empty())
-		{
-			throw Diagnostics::Error("No valid rendering settings in " + path.string());
 		}
 		return assignments;
-	}
-
-	static void ApplyAssignments(const std::vector<SettingsAssignment>& assignments)
-	{
-		for (const auto& [variable, value] : assignments)
-		{
-			std::string failure;
-			if (!variable->TrySetValueFromString(value, failure))
-			{
-				throw Diagnostics::Error(failure);
-			}
-		}
 	}
 
 	static void ApplyFile(const std::filesystem::path& path)
 	{
 		const std::string text = ReadConfigText(path);
-		const std::vector<SettingsAssignment> assignments = ParseAssignments(text, path);
-		ApplyAssignments(assignments);
-	}
-
-	template <typename TValue> std::string EncodeConfigValue(TValue value)
-	{
-		if constexpr (std::is_enum_v<TValue>)
+		const auto assignments = ParseAssignments(text, path);
+		try
 		{
-			return std::to_string(static_cast<std::underlying_type_t<TValue>>(value));
+			EngineRenderingConfig::Apply(assignments);
 		}
-		else if constexpr (std::is_same_v<TValue, bool>)
+		catch (const Diagnostics::Error& error)
 		{
-			return value ? "1" : "0";
-		}
-		else
-		{
-			return std::to_string(value);
+			throw Diagnostics::Error(std::string(error.what()) + " in " + path.string());
 		}
 	}
 
@@ -172,15 +91,10 @@ namespace EngineRenderingSettingsPersistence
 	{
 		std::vector<std::string> lines;
 		lines.emplace_back("[" + std::string(SettingsSection) + "]");
-
-		VisitPersistedSettings(
-		    [&](std::string_view key, auto member)
-		    {
-			    const std::string value = EncodeConfigValue(state.*member);
-			    std::string assignment = std::string(key) + "=" + value;
-			    lines.push_back(std::move(assignment));
-		    });
-
+		for (const auto& entry : EngineRenderingConfig::Encode(state))
+		{
+			lines.push_back(entry.Name + "=" + entry.Value);
+		}
 		return lines;
 	}
 

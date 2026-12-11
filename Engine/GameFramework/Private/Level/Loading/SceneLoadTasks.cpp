@@ -18,117 +18,82 @@ namespace Assets
 		}
 		for (auto& range : m_ranges)
 		{
-			if (range.ReadTask)
+			if (range.Task)
 			{
-				enkiDeletePinnedTask(m_io, range.ReadTask);
-			}
-			if (range.DecodeTask)
-			{
-				enkiDeletePinnedTask(m_cpu, range.DecodeTask);
+				enkiDeletePinnedTask(range.Scheduler, range.Task);
 			}
 		}
 	}
 
 	void SceneLoadRun::PrepareRangeTasks()
 	{
-		if (!m_io && !m_cpu)
+		if (!m_ranges.front().Scheduler && !m_ranges.back().Scheduler)
 		{
 			return;
 		}
-		if (!m_io || !m_cpu)
+		if (!m_ranges.front().Scheduler || !m_ranges.back().Scheduler)
 		{
-			throw Diagnostics::Error("Scene loading requires both native I/O and CPU resources, or neither.");
-		}
-		const auto ioConfig = enkiGetTaskSchedulerConfig(m_io);
-		const auto cpuConfig = enkiGetTaskSchedulerConfig(m_cpu);
-		if (!ioConfig.numTaskThreadsToCreate || !cpuConfig.numTaskThreadsToCreate)
-		{
-			throw Diagnostics::Error("Scene loading requires physical native I/O and CPU workers.");
+			throw Diagnostics::Error("Scene loading requires both native execution lanes or neither.");
 		}
 
-		const auto rangeCount = m_sceneAsset.empty() ? 1u : static_cast<unsigned int>(m_ranges.size());
-		for (unsigned int index = 0; index < rangeCount; ++index)
+		// Use both existing workers so the ranges can overlap even with one worker per lane.
+		const auto rangeCount = m_sceneAsset.empty() ? 1u : m_ranges.size();
+		for (std::size_t index = 0; index < rangeCount; ++index)
 		{
 			auto& range = m_ranges[index];
-			const auto cpuWorker = cpuConfig.numExternalTaskThreads + 1 + index % cpuConfig.numTaskThreadsToCreate;
-			range.DecodeTask = enkiCreatePinnedTask(
-			    m_cpu,
+			const auto config = enkiGetTaskSchedulerConfig(range.Scheduler);
+			if (!config.numTaskThreadsToCreate)
+			{
+				throw Diagnostics::Error("Scene loading requires physical native workers.");
+			}
+			range.Task = enkiCreatePinnedTask(
+			    range.Scheduler,
 			    [](void* argument) noexcept
 			    {
 				    auto& work = *static_cast<ResourceRange*>(argument);
-				    work.Owner.Decode(work);
+				    work.Owner.Load(work);
 			    },
-			    cpuWorker);
-			if (!range.DecodeTask)
+			    config.numExternalTaskThreads + 1);
+
+			if (!range.Task)
 			{
 				throw std::bad_alloc();
 			}
-			enkiSetArgsPinnedTask(range.DecodeTask, &range);
-
-			if (!m_sceneAsset.empty())
-			{
-				const auto ioWorker = ioConfig.numExternalTaskThreads + 1 + index % ioConfig.numTaskThreadsToCreate;
-				range.ReadTask = enkiCreatePinnedTask(
-				    m_io,
-				    [](void* argument) noexcept
-				    {
-					    auto& work = *static_cast<ResourceRange*>(argument);
-					    work.Owner.Read(work);
-				    },
-				    ioWorker);
-				if (!range.ReadTask)
-				{
-					throw std::bad_alloc();
-				}
-				enkiSetArgsPinnedTask(range.ReadTask, &range);
-			}
+			enkiSetArgsPinnedTask(range.Task, &range);
 		}
 	}
 
-	void SceneLoadRun::SubmitRemainingRead() noexcept
+	void SceneLoadRun::Submit(ResourceRange& range) noexcept
 	{
-		m_remainingDecodes.store(static_cast<unsigned int>(m_ranges.size()), std::memory_order_relaxed);
-		SubmitRead(m_ranges.back());
-	}
-
-	void SceneLoadRun::SubmitRead(ResourceRange& range) noexcept
-	{
-		if (m_io)
+		if (range.Task)
 		{
-			enkiAddPinnedTask(m_io, range.ReadTask);
+			enkiAddPinnedTask(range.Scheduler, range.Task);
 		}
 		else
 		{
-			Read(range);
+			Load(range);
 		}
 	}
 
-	void SceneLoadRun::SubmitDecode(ResourceRange& range) noexcept
+	void SceneLoadRun::FinishRange(ResourceRange& range) noexcept
 	{
-		if (m_cpu)
+		// The last range sees all outputs. Native settlement still guards task and input lifetime.
+		const bool bLastRange = m_remainingRanges.fetch_sub(1, std::memory_order_acq_rel) == 1;
+		if (!bLastRange || IsCancelled())
 		{
-			enkiAddPinnedTask(m_cpu, range.DecodeTask);
+			return;
 		}
-		else
+		if (FirstFailure())
 		{
-			Decode(range);
+			return;
 		}
-	}
-
-	void SceneLoadRun::FinishDecode(ResourceRange& range) noexcept
-	{
-		range.Files.Reset();
-		// The last decode sees all range outputs and failures. The owner still joins the native tasks.
-		if (m_remainingDecodes.fetch_sub(1, std::memory_order_acq_rel) == 1 && !IsCancelled() && !FirstFailure())
+		try
 		{
-			try
-			{
-				PrepareInstallation();
-			}
-			catch (...)
-			{
-				range.Failure = std::current_exception();
-			}
+			PrepareInstallation();
+		}
+		catch (...)
+		{
+			range.Failure = std::current_exception();
 		}
 	}
 
@@ -138,16 +103,10 @@ namespace Assets
 		{
 			return false;
 		}
-		// Read zero admits read one. Each read admits its decode before the native read completes.
+		// The first range admits the second before the first can settle.
 		for (const auto& range : m_ranges)
 		{
-			const bool bReadSettled = !range.ReadTask || enkiIsPinnedTaskComplete(m_io, range.ReadTask);
-			if (!bReadSettled)
-			{
-				return false;
-			}
-			const bool bDecodeSettled = !range.DecodeTask || enkiIsPinnedTaskComplete(m_cpu, range.DecodeTask);
-			if (!bDecodeSettled)
+			if (range.Task && !enkiIsPinnedTaskComplete(range.Scheduler, range.Task))
 			{
 				return false;
 			}
@@ -159,13 +118,9 @@ namespace Assets
 	{
 		for (const auto& range : m_ranges)
 		{
-			if (range.ReadTask)
+			if (range.Task)
 			{
-				enkiWaitForPinnedTask(m_io, range.ReadTask);
-			}
-			if (range.DecodeTask)
-			{
-				enkiWaitForPinnedTask(m_cpu, range.DecodeTask);
+				enkiWaitForPinnedTask(range.Scheduler, range.Task);
 			}
 		}
 	}

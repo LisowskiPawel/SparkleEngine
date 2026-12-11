@@ -23,8 +23,8 @@ namespace Assets
 		{
 			const auto& reference = references[index];
 			const auto path = Paths::CookedMeshAsset(reference.meshAssetId);
-			resources[index] = MeshAssetLoader::Decode(files.Get(path), reference.meshAssetId, reference.meshAssetKind, files.GetAllocationBudget());
-			files.Release(path);
+			const auto mapped = files.Map(path);
+			resources[index] = MeshAssetLoader::Decode(mapped.GetBytes(), reference.meshAssetId, reference.meshAssetKind, files.GetAllocationBudget());
 		}
 	}
 

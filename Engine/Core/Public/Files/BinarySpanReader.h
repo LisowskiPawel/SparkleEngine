@@ -35,7 +35,7 @@ namespace Files
 		template <typename T> bool ReadArray(std::size_t elementCount, std::vector<T>& outValues, std::string& outErrorMessage)
 		{
 			static_assert(std::is_trivially_copyable_v<T>, "BinarySpanReader requires trivially-copyable array elements");
-			if (elementCount > GetRemainingByteCount() / sizeof(T))
+			if (!CanReadArray(elementCount, sizeof(T)))
 			{
 				outErrorMessage = "Unexpected end of binary array data";
 				return false;
@@ -51,12 +51,15 @@ namespace Files
 			return true;
 		}
 
+		SPARKLE_CORE_API bool ReadArrayBytes(std::size_t count, std::size_t elementSize, std::span<const std::uint8_t>& outBytes, std::string& outErrorMessage);
 		SPARKLE_CORE_API bool ReadBytes(std::size_t byteCount, std::span<const std::uint8_t>& outBytes, std::string& outErrorMessage);
 		SPARKLE_CORE_API bool ReadString(std::size_t byteCount, std::string& outValue, std::string& outErrorMessage);
 
 		std::size_t GetRemainingByteCount() const noexcept { return m_bytes.size() - m_offset; }
 
 	private:
+		bool CanReadArray(std::size_t count, std::size_t elementSize) const noexcept { return elementSize == 0 || count <= GetRemainingByteCount() / elementSize; }
+
 		bool CanRead(std::size_t byteCount) const noexcept { return byteCount <= GetRemainingByteCount(); }
 
 		std::span<const std::uint8_t> m_bytes;

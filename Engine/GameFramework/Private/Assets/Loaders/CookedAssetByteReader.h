@@ -4,8 +4,6 @@
 #include "Assets/Loaders/CookedAssetAllocationBudget.h"
 #include "Core/Public/Files/BinarySpanReader.h"
 
-#include <limits>
-
 namespace Assets
 {
 	class CookedAssetByteReader final
@@ -42,11 +40,13 @@ namespace Assets
 
 		std::span<const std::uint8_t> ReadArrayBytes(std::size_t elementCount, std::size_t elementSize)
 		{
-			if (elementSize != 0 && elementCount > (std::numeric_limits<std::size_t>::max)() / elementSize)
+			std::span<const std::uint8_t> bytes;
+			std::string error;
+			if (!m_reader.ReadArrayBytes(elementCount, elementSize, bytes, error))
 			{
-				throw Diagnostics::Error("Cooked asset array size overflow.");
+				throw Diagnostics::Error(error);
 			}
-			return ReadBytes(elementCount * elementSize);
+			return bytes;
 		}
 
 		std::span<const std::uint8_t> ReadBytes(std::size_t byteCount)

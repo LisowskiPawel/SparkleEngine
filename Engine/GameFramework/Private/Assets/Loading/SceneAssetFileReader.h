@@ -13,7 +13,5 @@ namespace Assets
 	namespace SceneAssetFileReader
 	{
 		CookedSceneManifest ReadManifest(const std::filesystem::path& sceneAsset, CookedAssetFileSet& files);
-		void ReadMeshes(std::span<const CookedSceneMeshAssetRef> references, CookedAssetFileSet& files);
-		void ReadMetadata(const CookedSceneManifest& manifest, CookedAssetFileSet& files);
 	}
 }

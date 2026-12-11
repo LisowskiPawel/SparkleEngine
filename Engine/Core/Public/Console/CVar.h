@@ -147,6 +147,7 @@ private:
 		return result.ec == std::errc{} && result.ptr == end;
 	}
 
+public:
 	static bool ParseValue(std::string_view value, T& parsedValue, std::string& errorMessage)
 	{
 		if constexpr (std::is_same_v<T, bool>)
@@ -210,6 +211,7 @@ private:
 		}
 	}
 
+private:
 	static std::string ResolveValueTypeName()
 	{
 		if constexpr (std::is_same_v<T, bool>)

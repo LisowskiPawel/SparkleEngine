@@ -4,9 +4,8 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <map>
-#include <memory>
 #include <span>
+#include <stop_token>
 
 namespace Files
 {
@@ -18,25 +17,34 @@ namespace Assets
 	class CookedAssetFileSet final
 	{
 	public:
+		class MappedFile final
+		{
+		public:
+			~MappedFile() noexcept;
+			MappedFile(const MappedFile&) = delete;
+			MappedFile& operator=(const MappedFile&) = delete;
+
+			std::span<const std::uint8_t> GetBytes() const noexcept { return {static_cast<const std::uint8_t*>(m_data), m_size}; }
+
+		private:
+			friend class CookedAssetFileSet;
+			MappedFile(void* data, std::size_t size) noexcept;
+			void* m_data;
+			std::size_t m_size;
+		};
+
 		CookedAssetAllocationBudget& GetAllocationBudget() const noexcept { return m_budget; }
 
-		explicit CookedAssetFileSet(const Files::FileSetReadScope& publication, CookedAssetAllocationBudget& budget);
-		~CookedAssetFileSet();
+		explicit CookedAssetFileSet(const Files::FileSetReadScope& publication, CookedAssetAllocationBudget& budget, std::stop_token stop = {});
 
 		CookedAssetFileSet(const CookedAssetFileSet&) = delete;
 		CookedAssetFileSet& operator=(const CookedAssetFileSet&) = delete;
 
-		// Get spans remain valid until the matching manifest references are released or the set is reset.
-		void Read(const std::filesystem::path& path);
-		std::span<const std::uint8_t> Get(const std::filesystem::path& path) const;
-		void Release(const std::filesystem::path& path);
-		void Reset() noexcept;
+		MappedFile Map(const std::filesystem::path& path) const;
 
 	private:
-		struct File;
-		static std::unique_ptr<File> Map(const std::filesystem::path& path);
 		CookedAssetAllocationBudget& m_budget;
 		const Files::FileSetReadScope& m_publication;
-		std::map<std::filesystem::path, std::unique_ptr<File>> m_files;
+		std::stop_token m_stop;
 	};
 }

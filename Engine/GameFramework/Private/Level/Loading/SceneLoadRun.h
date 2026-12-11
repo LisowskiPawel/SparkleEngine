@@ -33,30 +33,24 @@ namespace Assets
 		struct ResourceRange final
 		{
 			SceneLoadRun& Owner;
-			CookedAssetFileSet Files;
+			enkiTaskScheduler* Scheduler;
 			std::span<const CookedSceneMeshAssetRef> MeshInputs{};
 			std::span<std::shared_ptr<const Mesh>> MeshOutputs{};
 			std::exception_ptr Failure;
-			enkiPinnedTask* ReadTask = nullptr;
-			enkiPinnedTask* DecodeTask = nullptr;
+			enkiPinnedTask* Task = nullptr;
 		};
 
 		void PrepareRangeTasks();
-		void SubmitRead(ResourceRange& range) noexcept;
-		void SubmitDecode(ResourceRange& range) noexcept;
-		void SubmitRemainingRead() noexcept;
-		void FinishDecode(ResourceRange& range) noexcept;
-		void Read(ResourceRange& range) noexcept;
-		void Decode(ResourceRange& range) noexcept;
-		void AdmitSceneManifest(CookedAssetFileSet& files);
+		void Submit(ResourceRange& range) noexcept;
+		void Load(ResourceRange& range) noexcept;
+		void FinishRange(ResourceRange& range) noexcept;
+		void AdmitSceneManifest();
 		void PrepareInstallation();
 		void SelectActiveCamera();
 		void Join() noexcept;
 		bool IsCancelled() const noexcept;
 		std::exception_ptr FirstFailure() const noexcept;
 
-		enkiTaskScheduler* m_io;
-		enkiTaskScheduler* m_cpu;
 		std::stop_token m_parentStop;
 		std::filesystem::path m_sceneAsset;
 		std::optional<std::uint32_t> m_sceneCamera;
@@ -64,11 +58,12 @@ namespace Assets
 		bool m_bImportSceneLights;
 		Files::FileSetReadScope m_publication;
 		CookedAssetAllocationBudget m_allocationBudget;
+		std::stop_source m_cancel;
+		CookedAssetFileSet m_files;
 		std::unique_ptr<SceneLoadPackage> m_package;
 		CookedSceneManifest m_manifest;
 		std::array<ResourceRange, 2> m_ranges;
-		std::atomic<unsigned int> m_remainingDecodes = 1;
-		std::atomic<bool> m_bCancelled = false;
+		std::atomic<unsigned int> m_remainingRanges = 1;
 		bool m_bStarted = false;
 	};
 }

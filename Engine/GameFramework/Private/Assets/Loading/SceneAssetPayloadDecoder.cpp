@@ -30,8 +30,8 @@ namespace Assets
 		for (const CookedSceneMaterialAssetRef& materialReference : manifest.materialAssetReferences)
 		{
 			const std::filesystem::path materialAssetPath = Paths::CookedMaterialAsset(materialReference);
-			const auto bytes = files.Get(materialAssetPath);
-			MaterialDesc material = MaterialAssetLoader::Decode(bytes, budget);
+			const auto mapped = files.Map(materialAssetPath);
+			MaterialDesc material = MaterialAssetLoader::Decode(mapped.GetBytes(), budget);
 			for (const CookedTextureReference& texture : material.textureReferences)
 			{
 				const std::filesystem::path reference(texture.texturePath);
@@ -45,7 +45,6 @@ namespace Assets
 				}
 			}
 			payload.materials.push_back(std::move(material));
-			files.Release(materialAssetPath);
 		}
 	}
 
@@ -58,10 +57,9 @@ namespace Assets
 		for (const CookedSceneSkeletonRef& skeletonRef : manifest.skeletonRefs)
 		{
 			const std::filesystem::path skeletonAssetPath = Paths::CookedSkeletonAsset(skeletonRef);
-			const auto bytes = files.Get(skeletonAssetPath);
-			SkeletonResource skeleton = SkeletonAssetLoader::Load(bytes, skeletonRef, budget);
+			const auto mapped = files.Map(skeletonAssetPath);
+			SkeletonResource skeleton = SkeletonAssetLoader::Load(mapped.GetBytes(), skeletonRef, budget);
 			payload.skeletons.push_back(std::move(skeleton));
-			files.Release(skeletonAssetPath);
 		}
 	}
 
@@ -74,11 +72,10 @@ namespace Assets
 		for (const CookedAnimationReference& animationRef : manifest.animationReferences)
 		{
 			const std::filesystem::path animationAssetPath = Paths::CookedAnimationAsset(animationRef.animationAssetId);
-			const auto bytes = files.Get(animationAssetPath);
-			AnimationClipResource animation = AnimationAssetLoader::Load(bytes, animationRef.animationAssetId, payload.skeletons, budget);
+			const auto mapped = files.Map(animationAssetPath);
+			AnimationClipResource animation = AnimationAssetLoader::Load(mapped.GetBytes(), animationRef.animationAssetId, payload.skeletons, budget);
 			animation.sourceInstanceId = animationRef.sourceInstanceId;
 			payload.animations.push_back(std::move(animation));
-			files.Release(animationAssetPath);
 		}
 	}
 

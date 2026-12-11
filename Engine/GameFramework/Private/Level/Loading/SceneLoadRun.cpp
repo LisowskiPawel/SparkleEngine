@@ -15,18 +15,17 @@
 namespace Assets
 {
 	SceneLoadRun::SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, LevelDesc level) :
-	    m_io(io),
-	    m_cpu(cpu),
 	    m_parentStop(parentStop),
 	    m_sceneAsset(std::move(level.sceneAsset)),
 	    m_sceneCamera(level.sceneCamera),
 	    m_objectOverrides(std::move(level.objects)),
 	    m_bImportSceneLights(level.bImportSceneLights),
 	    m_publication(Filesystem::GetCookedAssetRootPath()),
+	    m_files(m_publication, m_allocationBudget, m_cancel.get_token()),
 	    m_package(std::make_unique<SceneLoadPackage>()),
 	    m_ranges{{
-	        {.Owner = *this, .Files = CookedAssetFileSet(m_publication, m_allocationBudget)},
-	        {.Owner = *this, .Files = CookedAssetFileSet(m_publication, m_allocationBudget)},
+	        {.Owner = *this, .Scheduler = io},
+	        {.Owner = *this, .Scheduler = cpu},
 	    }}
 	{
 		m_package->AuthoredLightCount = level.lights.size();
@@ -40,20 +39,12 @@ namespace Assets
 		PrepareRangeTasks();
 		m_bStarted = true;
 
-		auto& first = m_ranges.front();
-		if (m_sceneAsset.empty())
-		{
-			SubmitDecode(first);
-		}
-		else
-		{
-			SubmitRead(first);
-		}
+		Submit(m_ranges.front());
 	}
 
-	void SceneLoadRun::AdmitSceneManifest(CookedAssetFileSet& files)
+	void SceneLoadRun::AdmitSceneManifest()
 	{
-		m_manifest = SceneAssetFileReader::ReadManifest(m_sceneAsset, files);
+		m_manifest = SceneAssetFileReader::ReadManifest(m_sceneAsset, m_files);
 		ValidateSceneCamera(m_sceneCamera, m_manifest);
 		const auto inputs = std::span(m_manifest.meshAssetReferences);
 		m_allocationBudget.ReserveArray<std::shared_ptr<const Mesh>>(inputs.size());
@@ -68,22 +59,24 @@ namespace Assets
 		m_ranges.back().MeshOutputs = outputs.subspan(split);
 	}
 
-	void SceneLoadRun::Read(ResourceRange& range) noexcept
+	void SceneLoadRun::Load(ResourceRange& range) noexcept
 	{
-		if (!IsCancelled())
+		if (!IsCancelled() && !m_sceneAsset.empty())
 		{
 			try
 			{
 				const bool bFirstRange = &range == &m_ranges.front();
 				if (bFirstRange)
 				{
-					AdmitSceneManifest(range.Files);
-					SubmitRemainingRead();
+					AdmitSceneManifest();
+					m_remainingRanges.store(static_cast<unsigned int>(m_ranges.size()), std::memory_order_relaxed);
+					Submit(m_ranges.back());
 				}
-				SceneAssetFileReader::ReadMeshes(range.MeshInputs, range.Files);
-				if (bFirstRange)
+
+				DecodeMeshResources(range.MeshInputs, m_files, range.MeshOutputs);
+				if (bFirstRange && !IsCancelled())
 				{
-					SceneAssetFileReader::ReadMetadata(m_manifest, range.Files);
+					SceneAssetPayloadDecoder::DecodeMetadata(m_manifest, m_files, m_bImportSceneLights, m_package->Payload);
 				}
 			}
 			catch (...)
@@ -92,28 +85,7 @@ namespace Assets
 			}
 		}
 
-		SubmitDecode(range);
-	}
-
-	void SceneLoadRun::Decode(ResourceRange& range) noexcept
-	{
-		if (!IsCancelled() && !range.Failure && !m_sceneAsset.empty())
-		{
-			try
-			{
-				DecodeMeshResources(range.MeshInputs, range.Files, range.MeshOutputs);
-				if (&range == &m_ranges.front())
-				{
-					SceneAssetPayloadDecoder::DecodeMetadata(m_manifest, range.Files, m_bImportSceneLights, m_package->Payload);
-				}
-			}
-			catch (...)
-			{
-				range.Failure = std::current_exception();
-			}
-		}
-
-		FinishDecode(range);
+		FinishRange(range);
 	}
 
 	void SceneLoadRun::SelectActiveCamera()
@@ -147,12 +119,12 @@ namespace Assets
 
 	void SceneLoadRun::Cancel() noexcept
 	{
-		m_bCancelled.store(true, std::memory_order_relaxed);
+		m_cancel.request_stop();
 	}
 
 	bool SceneLoadRun::IsCancelled() const noexcept
 	{
-		return m_bCancelled.load(std::memory_order_relaxed) || m_parentStop.stop_requested();
+		return m_cancel.stop_requested() || m_parentStop.stop_requested();
 	}
 
 	std::exception_ptr SceneLoadRun::FirstFailure() const noexcept

@@ -2,7 +2,9 @@
 
 #include "Cooking/Compilation/ShaderCompileJob.h"
 
+#include <cstddef>
 #include <span>
+#include <vector>
 
 struct ShaderCookSettings;
 

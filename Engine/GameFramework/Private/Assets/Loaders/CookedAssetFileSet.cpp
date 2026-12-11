@@ -22,41 +22,36 @@
 
 namespace Assets
 {
-	struct CookedAssetFileSet::File final
+	CookedAssetFileSet::MappedFile::MappedFile(void* data, std::size_t size) noexcept :
+	    m_data(data),
+	    m_size(size)
 	{
-		File() = default;
+	}
 
-		~File() noexcept
-		{
+	CookedAssetFileSet::MappedFile::~MappedFile() noexcept
+	{
 #if defined(_WIN32)
-			if (Data != nullptr)
-			{
-				UnmapViewOfFile(Data);
-			}
+		UnmapViewOfFile(m_data);
 #else
-			if (Data != nullptr)
-			{
-				munmap(Data, Size);
-			}
+		munmap(m_data, m_size);
 #endif
-		}
-
-		File(const File&) = delete;
-		File& operator=(const File&) = delete;
-
-		void* Data = nullptr;
-		std::size_t Size = 0;
-		std::size_t ReferenceCount = 1;
-	};
+	}
 
 	static std::string FormatSystemError(unsigned long error)
 	{
 		return std::system_category().message(static_cast<int>(error));
 	}
 
-	std::unique_ptr<CookedAssetFileSet::File> CookedAssetFileSet::Map(const std::filesystem::path& path)
+	CookedAssetFileSet::MappedFile CookedAssetFileSet::Map(const std::filesystem::path& path) const
 	{
-		auto mappedFile = std::make_unique<File>();
+		if (m_stop.stop_requested())
+		{
+			throw Diagnostics::Error("Cooked asset read cancelled.");
+		}
+		if (!m_publication.Contains(path))
+		{
+			throw Diagnostics::Error(std::format("Cooked asset '{}' escapes its pinned publication scope.", path.generic_string()));
+		}
 #if defined(_WIN32)
 		const HANDLE fileHandle = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
 		if (fileHandle == INVALID_HANDLE_VALUE)
@@ -99,9 +94,7 @@ namespace Assets
 			throw Diagnostics::Error(std::format("Could not map cooked asset '{}': {}", path.generic_string(), errorMessage));
 		}
 
-		mappedFile->Data = data;
-		mappedFile->Size = static_cast<std::size_t>(fileSize.QuadPart);
-		return mappedFile;
+		return MappedFile(data, static_cast<std::size_t>(fileSize.QuadPart));
 #else
 		const int descriptor = open(path.c_str(), O_RDONLY);
 		if (descriptor < 0)
@@ -135,60 +128,14 @@ namespace Assets
 			throw Diagnostics::Error(std::format("Could not map cooked asset '{}': {}", path.generic_string(), errorMessage));
 		}
 
-		mappedFile->Data = data;
-		mappedFile->Size = fileSize;
-		return mappedFile;
+		return MappedFile(data, fileSize);
 #endif
 	}
 
-	CookedAssetFileSet::CookedAssetFileSet(const Files::FileSetReadScope& publication, CookedAssetAllocationBudget& budget) :
+	CookedAssetFileSet::CookedAssetFileSet(const Files::FileSetReadScope& publication, CookedAssetAllocationBudget& budget, std::stop_token stop) :
 	    m_budget(budget),
-	    m_publication(publication)
+	    m_publication(publication),
+	    m_stop(stop)
 	{
-	}
-
-	CookedAssetFileSet::~CookedAssetFileSet() = default;
-
-	void CookedAssetFileSet::Read(const std::filesystem::path& path)
-	{
-		if (!m_publication.Contains(path))
-		{
-			throw Diagnostics::Error(std::format("Cooked asset '{}' escapes its pinned publication scope.", path.generic_string()));
-		}
-		const auto existing = m_files.find(path);
-		if (existing != m_files.end())
-		{
-			++existing->second->ReferenceCount;
-			return;
-		}
-		m_files.emplace(path, Map(path));
-	}
-
-	std::span<const std::uint8_t> CookedAssetFileSet::Get(const std::filesystem::path& path) const
-	{
-		const auto file = m_files.find(path);
-		if (file == m_files.end())
-		{
-			throw Diagnostics::Error(std::format("Cooked asset '{}' was not retained by the scene load.", path.generic_string()));
-		}
-		return {static_cast<const std::uint8_t*>(file->second->Data), file->second->Size};
-	}
-
-	void CookedAssetFileSet::Release(const std::filesystem::path& path)
-	{
-		const auto file = m_files.find(path);
-		if (file == m_files.end())
-		{
-			throw Diagnostics::Error(std::format("Cooked asset '{}' was released without a retained reference.", path.generic_string()));
-		}
-		if (--file->second->ReferenceCount == 0)
-		{
-			m_files.erase(file);
-		}
-	}
-
-	void CookedAssetFileSet::Reset() noexcept
-	{
-		m_files.clear();
 	}
 }

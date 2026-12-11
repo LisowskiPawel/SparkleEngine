@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
+#include "Core/Public/Console/CVarControl.h"
 
 #include "Renderer/Public/Settings/EngineRenderingDisplayTypes.h"
 #include "Renderer/Public/Settings/EngineRenderingRayReconstructionTypes.h"
@@ -9,6 +10,7 @@
 #include "RendererAPI.h"
 
 #include <cstdint>
+#include <span>
 
 struct EngineRenderingSettingsState final
 {
@@ -35,3 +37,9 @@ struct EngineRenderingSettingsState final
 	bool bCaptureToolsInstalled = false;
 #endif
 };
+
+namespace EngineRenderingConfig
+{
+	SPARKLE_RENDERER_API void Apply(std::span<const CVarControlEntry> entries);
+	SPARKLE_RENDERER_API std::vector<CVarControlEntry> Encode(const EngineRenderingSettingsState& state);
+}

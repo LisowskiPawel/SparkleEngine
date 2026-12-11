@@ -9,6 +9,16 @@ namespace Files
 	{
 	}
 
+	bool BinarySpanReader::ReadArrayBytes(std::size_t count, std::size_t elementSize, std::span<const std::uint8_t>& outBytes, std::string& outErrorMessage)
+	{
+		if (!CanReadArray(count, elementSize))
+		{
+			outErrorMessage = "Unexpected end of binary array data";
+			return false;
+		}
+		return ReadBytes(count * elementSize, outBytes, outErrorMessage);
+	}
+
 	bool BinarySpanReader::ReadBytes(std::size_t byteCount, std::span<const std::uint8_t>& outBytes, std::string& outErrorMessage)
 	{
 		if (!CanRead(byteCount))
