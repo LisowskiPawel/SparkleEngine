@@ -14,7 +14,7 @@ namespace ECS
 		delta.InstanceGroups.Values.reserve(instanceGroups.size());
 		for (const SceneMeshInstanceGroupData& group : instanceGroups)
 		{
-			delta.InstanceGroups.Values.push_back({group.meshAssetId, group.meshAssetIndex, group.materialHandle, group.firstInstance, group.instanceCount, group.groupKind, group.flags});
+			delta.InstanceGroups.Values.push_back({group.meshAssetId, group.meshAssetIndex, group.materialHandle, group.firstInstance, group.instanceCount, group.groupKind});
 		}
 	}
 

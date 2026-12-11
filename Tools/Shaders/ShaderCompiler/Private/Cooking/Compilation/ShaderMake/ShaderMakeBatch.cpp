@@ -7,7 +7,6 @@
 #include "Cooking/ShaderCookDiagnostics.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Compiler/ShaderCompilerToolchain.h"
-#include "Compiler/ShaderSourceMountTable.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
@@ -140,30 +139,27 @@ static void WriteCompilerText(const std::filesystem::path& path, std::string_vie
 
 static void WriteCapturedSources(const std::filesystem::path& root, const ShaderMakeGroup& group)
 {
-	std::map<std::string, std::string_view> sources;
-	std::map<std::string, std::string> casing;
+	std::map<std::string, const ShaderSourceFile*> sources;
 	for (const ShaderMakeProducer& producer : group.Producers)
 	{
 		WriteCompilerText(root / producer.Input, producer.Job.Request.SourceCode);
 		for (const ShaderSourceFile& file : producer.Job.Request.SourceFiles)
 		{
-			const std::string canonical = producer.Job.Request.SourceMounts.get().CanonicalizeVirtualPath(file.VirtualPath);
-			const std::string name = canonical.substr(1);
-			const auto [caseEntry, bCaseInserted] = casing.emplace(Strings::ToLowerCopy(name), name);
-			if (!bCaseInserted && caseEntry->second != name)
+			const auto [source, bInserted] = sources.try_emplace(Strings::ToLowerCopy(file.VirtualPath), &file);
+			if (!bInserted && source->second->VirtualPath != file.VirtualPath)
 			{
 				throw Diagnostics::Error("Captured shader sources collide under the virtual-path case policy.");
 			}
-			const auto [source, bInserted] = sources.emplace(name, file.Contents);
-			if (!bInserted && source->second != file.Contents)
+			if (!bInserted && source->second->Contents != file.Contents)
 			{
 				throw Diagnostics::Error("Captured shader source changed between planned producers.");
 			}
 		}
 	}
-	for (const auto& [name, contents] : sources)
+	for (const auto& entry : sources)
 	{
-		WriteCompilerText(root / std::filesystem::path(name), contents);
+		const ShaderSourceFile& file = *entry.second;
+		WriteCompilerText(root / std::filesystem::path(file.VirtualPath).relative_path(), file.Contents);
 	}
 }
 

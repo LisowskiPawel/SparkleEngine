@@ -4,12 +4,12 @@
 #include "Cooking/ShaderCookResult.h"
 
 #include <filesystem>
-#include <span>
 
 struct ShaderCookSettings;
+class ShaderCompileBatch;
 
 ShaderCookResult PublishShaderArtifacts(
     const ShaderCookPipelinePlan& plan,
-    std::span<const ShaderCompileResult> compileResults,
+    const ShaderCompileBatch& compileResults,
     const ShaderCookSettings& settings,
     const std::filesystem::path& outputDirectory);

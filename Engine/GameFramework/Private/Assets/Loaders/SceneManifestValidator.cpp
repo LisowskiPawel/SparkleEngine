@@ -189,11 +189,11 @@ namespace Assets
 		for (std::size_t cameraIndex = 0; cameraIndex < manifest.cameras.size(); ++cameraIndex)
 		{
 			const CookedSceneCameraRecord& camera = manifest.cameras[cameraIndex];
-			const bool bInvalidCameraRecordProjectionKind = !Strings::IsNullTerminated(camera.name) || camera.projectionKind != CookedSceneCameraProjectionKind::Perspective;
-			const bool bInvalidCameraRecordNodeIndex = bInvalidCameraRecordProjectionKind || (camera.sourceNodeIndex == (std::numeric_limits<std::uint32_t>::max)());
-			const bool bInvalidCameraRecord = bInvalidCameraRecordNodeIndex || (camera.flags != 0u);
+			const bool bInvalidProjection = camera.projectionKind != CookedSceneCameraProjectionKind::Perspective;
+			const bool bInvalidNode = camera.sourceNodeIndex == kInvalidCookedSceneSourceNodeIndex;
+			const bool bInvalidIdentity = bInvalidNode || !Strings::IsNullTerminated(camera.name);
 
-			if (bInvalidCameraRecord)
+			if (bInvalidProjection || bInvalidIdentity)
 			{
 				throw Diagnostics::Error(std::format("Cooked scene camera {} has an unsupported or invalid projection", cameraIndex));
 			}

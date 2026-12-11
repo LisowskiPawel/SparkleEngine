@@ -6,6 +6,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
+#include "Cooking/Compilation/ShaderCompileBatch.h"
 #include "Cooking/Planning/ShaderCookPipelinePlan.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 
@@ -84,7 +85,7 @@ static void ValidateDebugExportJob(const ShaderCompileJob& job, const ShaderComp
 
 Files::FilePublication ShaderDebugArtifactWriter::StageManifest(
     const ShaderCookPipelinePlan& plan,
-    std::span<const ShaderCompileResult> compileResults,
+    const ShaderCompileBatch& compileResults,
     const GlobalShaderMap& map,
     const CookedShaderLibrary& library,
     const std::filesystem::path& mapPath,
@@ -107,7 +108,7 @@ Files::FilePublication ShaderDebugArtifactWriter::StageManifest(
 		for (std::size_t index = 0; index < plan.jobs.size(); ++index)
 		{
 			const auto& job = plan.jobs[index];
-			const auto& result = compileResults[index];
+			const auto& result = compileResults.GetResultForJob(index);
 			ValidateDebugExportJob(job, result, toolchain.Version, map, library);
 			jobs.push_back(WriteJob(job, result));
 		}

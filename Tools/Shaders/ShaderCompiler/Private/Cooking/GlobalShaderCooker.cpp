@@ -15,6 +15,6 @@ ShaderCookResult CookGlobalShaders(const ShaderCookSettings& settings)
 		return {};
 	}
 
-	const std::vector<ShaderCompileResult> compileResults = CompileShaderBatch(settings, plan.jobs);
+	const ShaderCompileBatch compileResults = ShaderCompileBatch::Compile(settings, plan.jobs);
 	return PublishShaderArtifacts(plan, compileResults, settings, Filesystem::GetCookedShaderRootPath());
 }

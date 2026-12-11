@@ -28,7 +28,6 @@ namespace Assets
 		float nearZ = 0.1f;
 		float farZ = 1000.0f;
 		std::uint32_t sourceNodeIndex = 0;
-		std::uint32_t flags = 0;
 	};
 }
 

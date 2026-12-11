@@ -24,8 +24,6 @@ namespace SparkleLauncher
 		    Strings::ToNarrow(outputs.BuildRoot.wstring()),
 		    configurePath("CMAKE_MAKE_PROGRAM", toolchain.NinjaPath),
 		    configurePath("CMAKE_C_COMPILER", toolchain.ClangClPath),
-		    configurePath("CMAKE_CXX_COMPILER", toolchain.ClangClPath),
-		    configurePath("CMAKE_LINKER", toolchain.LldLinkPath),
 		    configurePath("CMAKE_RC_COMPILER", toolchain.ResourceCompilerPath),
 		    configurePath("CMAKE_ASM_MASM_COMPILER", toolchain.AssemblerPath),
 		    configurePath("CMAKE_PREFIX_PATH", toolchain.QtRootPath),

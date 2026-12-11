@@ -48,7 +48,7 @@ namespace SparkleLauncher
 		}
 
 		const bool bCustomCleanRequested = clean->bCleanLevelContent || !clean->RequestedCleanTargets.empty();
-		const QString workspacePath = QString::fromStdWString(plan.Request.WorkspaceRoot.wstring());
+		const QString workspacePath = QString::fromStdWString(plan.WorkspaceRoot.wstring());
 		QString message = QString("Remove the generated outputs from this workspace?\n\n%1\n\nShow Details lists the paths to remove.").arg(workspacePath);
 		if (clean->bCleanLevelContent)
 		{

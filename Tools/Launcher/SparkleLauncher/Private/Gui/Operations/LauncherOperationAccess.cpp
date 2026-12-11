@@ -21,9 +21,9 @@ namespace SparkleLauncher
 
 	static OperationAccess CleanAccess(const MaintenanceOperationPlan& plan)
 	{
-		const auto outputs = SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot);
+		const auto outputs = SparkleTools::ResolveToolOutputPaths(plan.WorkspaceRoot);
 		const auto cooked = Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot);
-		if (plan.Request.bCleanLevelContent)
+		if (plan.bClearLevelSelection)
 		{
 			return {.Writes = kLevelSources};
 		}
@@ -31,9 +31,14 @@ namespace SparkleLauncher
 		for (const auto& step : plan.Steps)
 		{
 			const auto& path = step.DestructivePath;
-			if (Paths::IsUnderRoot(path, outputs.BuildRoot))
+			const bool bBuildPath = Paths::IsUnderRoot(path, outputs.BuildRoot) || Paths::IsUnderRoot(outputs.BuildRoot, path);
+			if (bBuildPath)
 			{
 				writes |= kBuildTree;
+			}
+			else if (Paths::IsUnderRoot(outputs.ProductRoot, path))
+			{
+				writes |= kProducts | kCookTools | kCooked;
 			}
 			else if (Paths::IsUnderRoot(path, cooked))
 			{

@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,11 +57,10 @@ namespace SparkleLauncher
 
 	struct CookOperationStep
 	{
-		std::string Id;
+		std::optional<CookWorkspaceScope> Scope;
 		std::string DisplayName;
 		Process::ChildProcessRequest Request;
 		std::filesystem::path DestructivePath;
-		bool bDestructive = false;
 	};
 
 	struct CookOperationPlan

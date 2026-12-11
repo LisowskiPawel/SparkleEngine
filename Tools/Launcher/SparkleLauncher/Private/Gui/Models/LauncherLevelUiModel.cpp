@@ -22,7 +22,6 @@
 #include <string>
 #include <system_error>
 #include <utility>
-#include <vector>
 
 namespace SparkleLauncher
 {
@@ -99,52 +98,6 @@ namespace SparkleLauncher
 		return entry;
 	}
 
-	static QVector<LauncherLevelUiEntry> BuildRuntimeLevels(const std::filesystem::path& showcase, const std::filesystem::path& cookedRoot, const CookedContentReadiness& cooked)
-	{
-		std::vector<std::filesystem::path> levelIds;
-		std::error_code error;
-		std::filesystem::directory_iterator entry(showcase / "Levels", error);
-		const std::filesystem::directory_iterator end;
-		while (!error && entry != end)
-		{
-			const auto& path = entry->path();
-			if (path.extension() == ".level" && entry->is_regular_file(error) && path.stem() != "Empty")
-			{
-				levelIds.push_back(path.stem());
-			}
-			if (!error)
-			{
-				entry.increment(error);
-			}
-		}
-		std::ranges::sort(levelIds);
-		levelIds.insert(levelIds.begin(), "Empty");
-
-		QVector<LauncherLevelUiEntry> levels;
-		for (const auto& id : levelIds)
-		{
-			LauncherLevelUiEntry level;
-			level.Id = QString::fromStdWString(id.wstring());
-			level.DisplayName = level.Id;
-			auto thumbnail = showcase / "Launcher" / "Thumbnails" / id;
-			thumbnail += ".jpg";
-			level.ThumbnailPath = QString::fromStdWString(thumbnail.wstring());
-			auto document = showcase / "Levels" / id;
-			document += ".level";
-			if (id == "Empty")
-			{
-				document.clear();
-			}
-			level.bReady = cooked.IsReady() && HasPreparedLevelScene(cookedRoot, document);
-			if (!level.bReady)
-			{
-				level.UnavailableReason = "Prepared content is incomplete. Repair Levels.catalog, then use Sync and Cook to prepare the scene.";
-			}
-			levels.push_back(std::move(level));
-		}
-		return levels;
-	}
-
 	static QVector<LauncherLevelUiEntry> BuildLevels(const std::filesystem::path& workspaceRoot, std::string_view graphicsApi, QString& error)
 	{
 		const auto showcase = Filesystem::ShowcaseDirectory(workspaceRoot);
@@ -167,7 +120,7 @@ namespace SparkleLauncher
 		catch (const Diagnostics::Error& loadError)
 		{
 			error = QString::fromStdString(loadError.what());
-			return BuildRuntimeLevels(showcase, cookedRoot, cooked);
+			return {};
 		}
 	}
 

@@ -28,5 +28,4 @@ struct SceneMeshInstanceGroupData final
 	SceneMeshInstanceIndex firstInstance = kInvalidSceneMeshInstanceIndex;
 	std::uint32_t instanceCount = 0;
 	SceneMeshInstanceGroupKind groupKind = SceneMeshInstanceGroupKind::None;
-	std::uint32_t flags = 0;
 };

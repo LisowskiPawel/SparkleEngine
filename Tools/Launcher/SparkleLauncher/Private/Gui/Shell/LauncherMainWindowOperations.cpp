@@ -10,7 +10,6 @@
 #include "Gui/App/LauncherBackend.h"
 #include "Gui/Models/LauncherOperationRequestFactory.h"
 #include "Gui/App/LauncherSettings.h"
-#include "Gui/Models/LauncherWorkflowCatalog.h"
 
 #include "SparkleLauncher/CookOperations.h"
 
@@ -21,13 +20,7 @@ namespace SparkleLauncher
 	void LauncherMainWindow::RunSelectedOperation()
 	{
 		const QString operationId = SelectedOperationId();
-		if (operationId == LauncherScenesOperationId())
-		{
-			m_sceneCatalog->SyncAllLevels();
-			return;
-		}
-
-		if (operationId == "levels.sync")
+		if (operationId == SceneWorkflowId)
 		{
 			m_sceneCatalog->SyncAllLevels();
 			return;
@@ -58,7 +51,7 @@ namespace SparkleLauncher
 	void LauncherMainWindow::CleanSelectedOperation()
 	{
 		const QString operationId = SelectedOperationId();
-		if (operationId == LauncherScenesOperationId())
+		if (operationId == SceneWorkflowId)
 		{
 			m_sceneCatalog->CleanAllLevels();
 			return;
@@ -87,11 +80,6 @@ namespace SparkleLauncher
 
 	QString LauncherMainWindow::DisplayNameForOperation(const QString& operationId) const
 	{
-		QString overrideName = LauncherOperationDisplayNameOverride(operationId);
-		if (!overrideName.isEmpty())
-		{
-			return overrideName;
-		}
 		const auto displayName = FindLauncherOperationDisplayName(operationId.toStdString());
 		return displayName ? QString::fromUtf8(displayName->data(), static_cast<qsizetype>(displayName->size())) : operationId;
 	}

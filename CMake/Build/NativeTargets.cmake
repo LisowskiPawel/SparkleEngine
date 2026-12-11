@@ -19,6 +19,8 @@ set(CMAKE_JOB_POOL_LINK sparkle_link)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# The suite does not use C++ modules. Keep Ninja from spawning a separate dependency scan for each translation unit.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>")
 add_link_options("$<$<CONFIG:ShippingEditor,ShippingGame>:/PDBALTPATH:$<TARGET_PDB_FILE_NAME:$<TARGET_PROPERTY:NAME>>>")

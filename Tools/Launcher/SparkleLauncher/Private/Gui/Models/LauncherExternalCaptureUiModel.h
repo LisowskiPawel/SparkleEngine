@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Gui/Models/LauncherContextUiModel.h"
+#include "Gui/Widgets/LauncherSelectionWidgets.h"
 #include <string_view>
 
 namespace SparkleLauncher

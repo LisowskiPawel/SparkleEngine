@@ -235,9 +235,6 @@ ShaderCompileResult ReadShaderMakeOutput(
 	auto debug = ReadShaderMakeDebugArtifacts(root, producer, *utils.Get(), bytecode, pdbFiles, invocation, preprocessing);
 
 	return {
-	    .ShaderType = request.ShaderType,
-	    .Target = request.Target,
-	    .InputHash = job.InputHash,
 	    .Bytecode = std::move(bytecode),
 	    .Reflection = std::move(reflection),
 	    .DebugArtifacts = std::move(debug)};

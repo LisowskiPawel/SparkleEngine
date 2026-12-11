@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Gui/Models/LauncherContextUiModel.h"
-
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
@@ -16,6 +14,15 @@ class QVBoxLayout;
 
 namespace SparkleLauncher
 {
+	struct LauncherSelectionOption final
+	{
+		QString DisplayName;
+		QString Value;
+		QString Detail;
+		bool bAvailable = false;
+		bool bSupported = true;
+	};
+
 	QString PopulateLauncherSelectionCombo(QComboBox& combo, const QVector<LauncherSelectionOption>& options, const QString& preferredValue);
 
 	void ConnectSelectAllScopeBox(QCheckBox* selectAllBox, const QVector<QCheckBox*>& scopeBoxes, QObject* context, std::function<void(bool)> commitSelection);

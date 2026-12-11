@@ -1,28 +1,11 @@
 #include "SparkleLauncher/MaintenanceOperations.h"
 
-#include "Core/Public/Paths/FileSystemPaths.h"
-
 #include "Maintenance/MaintenanceCleanSteps.h"
 #include "Workspace/LauncherProductPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 namespace SparkleLauncher
 {
-	static bool PrepareMaintenanceRequest(MaintenanceOperationPlan& plan)
-	{
-		if (!HasBuildSources(plan.Request.WorkspaceRoot))
-		{
-			SetOperationFailure(plan.Operation, OperationProblemKind::Planning, "This operation requires the workspace CMakeLists.txt.", "Use a source checkout for this operation.");
-			plan.ReadinessMessages.push_back(plan.Operation.Failure->Summary);
-			return false;
-		}
-		if (plan.Request.bCleanLevelContent)
-		{
-			plan.Request.RequestedCleanTargets = BuildLevelCleanPaths(Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot), {});
-		}
-		return true;
-	}
-
 	MaintenanceOperationPlan PlanLauncherOperation(std::string_view operationId, const MaintenanceOperationRequest& request)
 	{
 		MaintenanceOperationPlan plan;
@@ -34,15 +17,18 @@ namespace SparkleLauncher
 			plan.ReadinessMessages.push_back(plan.Operation.Failure->Summary);
 			return plan;
 		}
-		plan.Request = request;
 		plan.Operation = MakeOperationRecord(definition->Id, definition->DisplayName);
+		plan.WorkspaceRoot = request.WorkspaceRoot;
+		plan.bClearLevelSelection = request.bCleanLevelContent;
+		if (!HasBuildSources(request.WorkspaceRoot))
+		{
+			SetOperationFailure(plan.Operation, OperationProblemKind::Planning, "This operation requires the workspace CMakeLists.txt.", "Use a source checkout for this operation.");
+			plan.ReadinessMessages.push_back(plan.Operation.Failure->Summary);
+			return plan;
+		}
 		try
 		{
-			if (!PrepareMaintenanceRequest(plan))
-			{
-				return plan;
-			}
-			plan.Steps = BuildMaintenanceCleanSteps(plan.Request);
+			plan.Steps = BuildMaintenanceCleanSteps(request);
 			plan.bCanRun = request.bDestructiveActionConfirmed;
 			if (!plan.bCanRun)
 			{

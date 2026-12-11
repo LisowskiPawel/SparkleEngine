@@ -54,9 +54,14 @@ namespace SparkleLauncher
 		m_levelModel.Refresh(m_workspaceRoot, m_settings, m_startingLevelRunId.isEmpty() ? QString() : m_startingLevelId);
 		if (m_catalogMessage != nullptr)
 		{
-			const QString message = !m_levelModel.Error().isEmpty() ? m_levelModel.Error() : m_levelModel.rowCount() == 0 ? QStringLiteral("The catalogue has no levels.") : QString();
+			QString message = m_levelModel.Error();
+			if (!message.isEmpty())
+			{
+				message += "\nRestore or repair Projects/Showcase/Levels.catalog, then reload the scene list.";
+			}
 			m_catalogMessage->setText(message);
 			m_catalogMessage->setVisible(!message.isEmpty());
+			m_reloadCatalogButton->setVisible(!message.isEmpty());
 		}
 	}
 
@@ -93,7 +98,7 @@ namespace SparkleLauncher
 		}
 	}
 
-	void LauncherSceneCatalog::UpdateActionAvailability(QPushButton& cleanButton, QPushButton& runButton, bool bHasActionCleanTargets)
+	void LauncherSceneCatalog::UpdateActionAvailability(QPushButton& cleanButton, QPushButton& runButton)
 	{
 		bool bCanSyncLevel = false;
 		bool bHasSelectedLevels = false;
@@ -108,19 +113,20 @@ namespace SparkleLauncher
 			}
 		}
 
-		if (HasBuildSources(m_workspaceRoot))
+		const bool bHasBuildSources = HasBuildSources(m_workspaceRoot);
+		if (m_levelModel.Error().isEmpty() && bHasBuildSources)
 		{
 			try
 			{
-				bHasExtractedLevelContent = !BuildLevelCleanPaths(Filesystem::ShowcaseDirectory(m_workspaceRoot), {}).empty();
+				bHasExtractedLevelContent = !BuildLevelCleanPaths(Filesystem::ShowcaseDirectory(m_workspaceRoot)).empty();
 			}
 			catch (const Diagnostics::Error&)
 			{
 				// The level model reports catalog errors.
 			}
 		}
-		const bool bCanCleanLevelContent = bHasSelectedLevels || bHasExtractedLevelContent;
-		const bool bCanClean = bCanCleanLevelContent || (bHasActionCleanTargets);
+		const bool bHasCleanTargets = bHasSelectedLevels || bHasExtractedLevelContent;
+		const bool bCanClean = bHasCleanTargets && bHasBuildSources;
 
 		ApplyActionAvailability(
 		    cleanButton,
@@ -146,6 +152,12 @@ namespace SparkleLauncher
 		m_catalogMessage->setObjectName("MutedLabel");
 		m_catalogMessage->setWordWrap(true);
 		catalogue->addWidget(m_catalogMessage);
+		m_reloadCatalogButton = new QPushButton("Reload Catalog", catalogue->parentWidget());
+		m_reloadCatalogButton->setObjectName("SecondaryButton");
+		m_reloadCatalogButton->setMinimumHeight(LauncherUi::ActionMeta::ButtonHeight);
+		connect(m_reloadCatalogButton, &QPushButton::clicked, this, &LauncherSceneCatalog::CatalogReloadRequested);
+		catalogue->addWidget(m_reloadCatalogButton, 0, Qt::AlignLeft);
+		emit FocusableWidgetCreated(m_reloadCatalogButton);
 		Refresh();
 		m_view = new LauncherSceneView(m_levelModel, catalogue->parentWidget(), [this](QWidget* widget) { emit FocusableWidgetCreated(widget); });
 		catalogue->addWidget(m_view);

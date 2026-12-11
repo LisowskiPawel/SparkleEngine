@@ -43,7 +43,6 @@ struct RenderMeshInstanceGroupData final
 	std::uint32_t FirstInstance = (std::numeric_limits<std::uint32_t>::max)();
 	std::uint32_t InstanceCount = 0;
 	SceneMeshInstanceGroupKind Kind = SceneMeshInstanceGroupKind::None;
-	std::uint32_t Flags = 0;
 };
 
 struct RenderInstanceGroupPublication final

@@ -7,16 +7,6 @@
 
 namespace SparkleLauncher
 {
-	void LauncherMainWindow::DisplayOperationStarted(const QString& runId)
-	{
-		m_activityPanel->DisplayOperationStarted(runId);
-	}
-
-	void LauncherMainWindow::AppendOperationOutput(const QString& runId, const QString& outputText)
-	{
-		m_activityPanel->AppendOperationOutput(runId, outputText);
-	}
-
 	void LauncherMainWindow::DisplayOperationFinished(const QString& runId, const OperationRecord& result)
 	{
 		const bool bSucceeded = result.Status == OperationStatus::Succeeded;

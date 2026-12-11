@@ -38,18 +38,18 @@ namespace SparkleLauncher
 		void HandleApplicationStateChanged(Qt::ApplicationState state);
 		void RunSelectedOperation();
 		void CleanSelectedOperation();
-		void DisplayOperationStarted(const QString& runId);
-		void AppendOperationOutput(const QString& runId, const QString& outputText);
 		void DisplayOperationFinished(const QString& runId, const OperationRecord& result);
 
 	private:
+		static constexpr const char* SceneWorkflowId = "levels.browse";
+
 		void InitializeWorkflowPresentation(QWidget& parent);
 		QWidget* CreateWorkflowSurface(QWidget* parent);
 		QWidget* CreateOptionsPanel(QWidget* parent);
 		QWidget* CreateOptionsPage(const QString& operationId, QWidget* parent);
 		QWidget* CreateFooterContextPanel(QWidget* parent);
 		QComboBox* CreateContextCombo(void (LauncherSettings::*setter)(const QString&));
-		void RefreshContextSelectors();
+		void RefreshCaptureSelector();
 		void AddOptionsForOperation(QVBoxLayout& layout, const QString& operationId);
 		QWidget* FindOptionsPage(const QString& operationId) const;
 		void ShowOptionsPage(const QString& operationId);
@@ -74,9 +74,6 @@ namespace SparkleLauncher
 		LauncherSceneCatalog* m_sceneCatalog = nullptr;
 		LauncherWorkspaceSetup* m_workspaceSetup = nullptr;
 		QVector<QPointer<QWidget>> m_tabOrderWidgets;
-		QComboBox* m_runModeCombo = nullptr;
-		QComboBox* m_buildConfigurationCombo = nullptr;
-		QComboBox* m_graphicsApiCombo = nullptr;
 		QComboBox* m_captureProviderCombo = nullptr;
 		QStackedWidget* m_optionsStack = nullptr;
 		QPushButton* m_cleanButton = nullptr;

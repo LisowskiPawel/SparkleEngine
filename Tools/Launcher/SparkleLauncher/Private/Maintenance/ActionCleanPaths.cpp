@@ -17,12 +17,12 @@ namespace SparkleLauncher
 		return request.OperationId == "workspace.build" && std::ranges::find(request.BuildScopes, scope) != request.BuildScopes.end();
 	}
 
-	static void AppendCleanPath(std::vector<MaintenanceCleanPathSpec>& paths, std::string displayName, std::filesystem::path path, std::string detail)
+	static void AppendCleanPath(std::vector<MaintenanceCleanStep>& paths, std::string displayName, std::filesystem::path path, std::string detail)
 	{
-		paths.push_back({std::move(displayName), std::move(path), std::move(detail)});
+		paths.push_back({"Clean " + displayName, std::move(path), std::move(detail), {}});
 	}
 
-	static void AppendTargetFiles(std::vector<MaintenanceCleanPathSpec>& paths, const SparkleTools::ToolTargetOutputPaths& outputs, const std::string& target, const std::string& detail)
+	static void AppendTargetFiles(std::vector<MaintenanceCleanStep>& paths, const SparkleTools::ToolTargetOutputPaths& outputs, const std::string& target, const std::string& detail)
 	{
 		const auto executable = outputs.BinaryDirectory / (target + ".exe");
 		AppendCleanPath(paths, target + " executable", executable, detail);
@@ -31,7 +31,7 @@ namespace SparkleLauncher
 		AppendCleanPath(paths, target + " compile database", outputs.SymbolDirectory / "obj" / (target + ".pdb"), detail);
 	}
 
-	static void AppendShowcaseCleanPaths(const SparkleTools::ToolOutputPaths& outputs, const std::string& profileName, const std::string& detail, std::vector<MaintenanceCleanPathSpec>& paths)
+	static void AppendShowcaseCleanPaths(const SparkleTools::ToolOutputPaths& outputs, const std::string& profileName, const std::string& detail, std::vector<MaintenanceCleanStep>& paths)
 	{
 		const auto profile = FindBuildProfile(profileName);
 		if (!profile)
@@ -44,7 +44,7 @@ namespace SparkleLauncher
 		AppendTargetFiles(paths, targetOutputs, targetName, detail);
 	}
 
-	static void AppendCookToolCleanPaths(const ActionCleanTargetRequest& request, const SparkleTools::ToolOutputPaths& outputs, std::vector<MaintenanceCleanPathSpec>& paths)
+	static void AppendCookToolCleanPaths(const ActionCleanTargetRequest& request, const SparkleTools::ToolOutputPaths& outputs, std::vector<MaintenanceCleanStep>& paths)
 	{
 		if (request.OperationId != "cook.tools.prepare" && !IncludesBuildScope(request, BuildWorkspaceScope::CookTools))
 		{
@@ -58,7 +58,7 @@ namespace SparkleLauncher
 		AppendTargetFiles(paths, shaderCompilerOutputs, "ShaderCompiler", "ShaderCompiler executable outputs.");
 	}
 
-	static void AppendBuildCleanPaths(const ActionCleanTargetRequest& request, const SparkleTools::ToolOutputPaths& outputs, std::vector<MaintenanceCleanPathSpec>& paths)
+	static void AppendBuildCleanPaths(const ActionCleanTargetRequest& request, const SparkleTools::ToolOutputPaths& outputs, std::vector<MaintenanceCleanStep>& paths)
 	{
 		if (request.OperationId == "workspace.build.editor" || IncludesBuildScope(request, BuildWorkspaceScope::Editor))
 		{
@@ -71,7 +71,7 @@ namespace SparkleLauncher
 		AppendCookToolCleanPaths(request, outputs, paths);
 	}
 
-	static void AppendCookedScopeCleanPaths(const std::filesystem::path& content, CookWorkspaceScope scope, std::vector<MaintenanceCleanPathSpec>& paths)
+	static void AppendCookedScopeCleanPaths(const std::filesystem::path& content, CookWorkspaceScope scope, std::vector<MaintenanceCleanStep>& paths)
 	{
 		switch (scope)
 		{
@@ -91,7 +91,7 @@ namespace SparkleLauncher
 		}
 	}
 
-	static void AppendCookedCleanPaths(const ActionCleanTargetRequest& request, const SparkleTools::ToolOutputPaths& outputs, std::vector<MaintenanceCleanPathSpec>& paths)
+	static void AppendCookedCleanPaths(const ActionCleanTargetRequest& request, const SparkleTools::ToolOutputPaths& outputs, std::vector<MaintenanceCleanStep>& paths)
 	{
 		const auto definition = FindCookOperationDefinition(request.OperationId);
 		if (!definition)
@@ -132,10 +132,10 @@ namespace SparkleLauncher
 		    || operationId == "cook.textures" || operationId == "cook.assets";
 	}
 
-	std::vector<MaintenanceCleanPathSpec> BuildActionCleanPaths(const ActionCleanTargetRequest& request)
+	std::vector<MaintenanceCleanStep> BuildActionCleanPaths(const ActionCleanTargetRequest& request)
 	{
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(request.WorkspaceRoot);
-		std::vector<MaintenanceCleanPathSpec> paths;
+		std::vector<MaintenanceCleanStep> paths;
 		AppendBuildCleanPaths(request, outputs, paths);
 		AppendCookedCleanPaths(request, outputs, paths);
 		return paths;

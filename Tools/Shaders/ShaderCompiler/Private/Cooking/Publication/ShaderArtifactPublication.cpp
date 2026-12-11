@@ -6,7 +6,6 @@
 #include "Cooking/Publication/ShaderArtifactWriter.h"
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 #include "Cooking/ShaderCookSettings.h"
-#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Files/FileSetPublication.h"
@@ -16,30 +15,12 @@
 
 #include <utility>
 
-static void ValidateCompiledJobs(std::span<const ShaderCompileJob> jobs, std::span<const ShaderCompileResult> compileResults)
-{
-	if (jobs.size() != compileResults.size())
-	{
-		throw Diagnostics::Error("Shader compile results do not cover the planned jobs.");
-	}
-	for (std::size_t jobIndex = 0; jobIndex < jobs.size(); ++jobIndex)
-	{
-		const ShaderCompileJob& job = jobs[jobIndex];
-		const ShaderCompileResult& result = compileResults[jobIndex];
-		if (result.ShaderType != job.Request.ShaderType || result.Target != job.Request.Target || result.InputHash != job.InputHash)
-		{
-			throw Diagnostics::Error("Shader compile result does not match its immutable job identity.");
-		}
-	}
-}
-
 ShaderCookResult PublishShaderArtifacts(
     const ShaderCookPipelinePlan& plan,
-    std::span<const ShaderCompileResult> compileResults,
+    const ShaderCompileBatch& compileResults,
     const ShaderCookSettings& settings,
     const std::filesystem::path& outputDirectory)
 {
-	ValidateCompiledJobs(plan.jobs, compileResults);
 	const bool bReplaceCompleteCatalog = settings.shaderId.empty() && settings.changedVirtualPaths.empty();
 
 	std::filesystem::path debugDirectory;

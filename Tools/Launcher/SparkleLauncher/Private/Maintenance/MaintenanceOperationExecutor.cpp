@@ -28,7 +28,7 @@ namespace SparkleLauncher
 
 	static bool CleanNeedsSourceCacheLock(const MaintenanceOperationPlan& plan)
 	{
-		const auto outputs = SparkleTools::ResolveToolOutputPaths(plan.Request.WorkspaceRoot, "");
+		const auto outputs = SparkleTools::ResolveToolOutputPaths(plan.WorkspaceRoot, "");
 		return std::ranges::any_of(
 		    plan.Steps,
 		    [&outputs](const MaintenanceCleanStep& step)
@@ -47,7 +47,7 @@ namespace SparkleLauncher
 				return false;
 			}
 			std::string errorMessage;
-			if (!RunCleanStep(step, plan.Request.WorkspaceRoot, errorMessage))
+			if (!RunCleanStep(step, plan.WorkspaceRoot, errorMessage))
 			{
 				SetOperationFailure(operation, OperationProblemKind::Filesystem, std::move(errorMessage), "Close processes using this scope, verify path permissions, then retry Clean.");
 				MarkOperationFinished(operation, OperationStatus::Failed);
@@ -89,7 +89,7 @@ namespace SparkleLauncher
 		std::optional<SourceDependencyCacheAccess> cacheAccess;
 		if (CleanNeedsSourceCacheLock(plan))
 		{
-			cacheAccess.emplace(plan.Request.WorkspaceRoot, SourceDependencyCacheAccessMode::Write);
+			cacheAccess.emplace(plan.WorkspaceRoot, SourceDependencyCacheAccessMode::Write);
 			if (!cacheAccess->IsAcquired())
 			{
 				SetOperationFailure(operation, OperationProblemKind::Filesystem, cacheAccess->GetErrorMessage(), "Wait for source-cache readers or writers to settle, then retry Clean.");
@@ -101,9 +101,9 @@ namespace SparkleLauncher
 		{
 			return operation;
 		}
-		if (plan.Request.bCleanLevelContent)
+		if (plan.bClearLevelSelection)
 		{
-			const auto projectRoot = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
+			const auto projectRoot = Filesystem::ShowcaseDirectory(plan.WorkspaceRoot);
 			const bool bSelectionCommitted = ClearLevelSelection(projectRoot, operation);
 			if (!bSelectionCommitted)
 			{

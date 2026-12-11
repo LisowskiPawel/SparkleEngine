@@ -31,19 +31,20 @@ namespace SparkleLauncher
 	static void AddNativeBuildOutputs(std::vector<MaintenanceCleanStep>& steps, const SparkleTools::ToolOutputPaths& outputs)
 	{
 		const auto& build = outputs.BuildRoot;
-		for (const auto* name : {"CMakeCache.txt",
-		                         "CMakeFiles",
-		                         "cmake_install.cmake",
-		                         "compile_commands.json",
-		                         ".cmake/api/v1/reply",
-		                         ".ninja_deps",
-		                         ".ninja_log",
-		                         "Engine",
-		                         "Projects",
-		                         "Tools",
-		                         "private/lib",
-		                         "private/runtime",
-		                         "private/SourceDependencyAdmission.cmake"})
+		for (const auto* name :
+		    {"CMakeCache.txt",
+		        "CMakeFiles",
+		        "cmake_install.cmake",
+		        "compile_commands.json",
+		        ".cmake/api/v1/reply",
+		        ".ninja_deps",
+		        ".ninja_log",
+		        "Engine",
+		        "Projects",
+		        "Tools",
+		        "private/lib",
+		        "private/runtime",
+		        "private/SourceDependencyAdmission.cmake"})
 		{
 			AddOutput(steps, build / name);
 		}
@@ -76,16 +77,6 @@ namespace SparkleLauncher
 			AddNinjaBuildGraphs(steps, build);
 			AddNinjaBuildGraphs(steps, outputs.LauncherBuildDirectory());
 		}
-	}
-
-	static std::vector<MaintenanceCleanStep> BuildRequestedCleanSteps(const MaintenanceOperationRequest& request)
-	{
-		std::vector<MaintenanceCleanStep> steps;
-		for (const auto& target : request.RequestedCleanTargets)
-		{
-			steps.push_back({"Clean " + target.DisplayName, target.Path, target.Detail, {}});
-		}
-		return steps;
 	}
 
 	static void AddLocalCMakeBuildDirectories(std::vector<MaintenanceCleanStep>& steps, const std::filesystem::path& workspaceRoot)
@@ -155,9 +146,13 @@ namespace SparkleLauncher
 
 	std::vector<MaintenanceCleanStep> BuildMaintenanceCleanSteps(const MaintenanceOperationRequest& request)
 	{
-		if (request.bCleanLevelContent || !request.RequestedCleanTargets.empty())
+		if (request.bCleanLevelContent)
 		{
-			return BuildRequestedCleanSteps(request);
+			return BuildLevelCleanPaths(Filesystem::ShowcaseDirectory(request.WorkspaceRoot));
+		}
+		if (!request.RequestedCleanTargets.empty())
+		{
+			return request.RequestedCleanTargets;
 		}
 
 		const auto& scopes = request.RequestedCleanScopes;

@@ -68,7 +68,6 @@ struct ImportedMeshInstanceGroup
 	ImportedMeshInstanceIndex firstInstanceIndex = kInvalidImportedMeshInstanceIndex;
 	std::uint32_t instanceCount = 0;
 	ImportedMeshInstanceGroupKind groupKind = ImportedMeshInstanceGroupKind::None;
-	std::uint32_t flags = 0;
 
 	bool HasInstanceRange() const noexcept;
 };

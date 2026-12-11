@@ -1,16 +1,15 @@
 #pragma once
 
 #include <filesystem>
-#include <span>
 
 struct ShaderCookPipelinePlan;
-struct ShaderCompileResult;
+class ShaderCompileBatch;
 
 namespace ShaderArtifactWriter
 {
 	void Write(
 	    const ShaderCookPipelinePlan& plan,
-	    std::span<const ShaderCompileResult> compileResults,
+	    const ShaderCompileBatch& compileResults,
 	    bool bReplaceCompleteCatalog,
 	    const std::filesystem::path& mapPath,
 	    const std::filesystem::path& libraryPath,

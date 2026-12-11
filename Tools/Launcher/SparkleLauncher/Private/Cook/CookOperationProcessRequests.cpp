@@ -11,7 +11,7 @@
 
 namespace SparkleLauncher
 {
-	bool IncludesCookScope(const CookOperationPlan& plan, CookWorkspaceScope scope)
+	static bool IncludesCookScope(const CookOperationPlan& plan, CookWorkspaceScope scope)
 	{
 		switch (plan.Kind)
 		{
@@ -68,10 +68,10 @@ namespace SparkleLauncher
 		return process;
 	}
 
-	static void AddStep(std::vector<CookOperationStep>& steps, std::string id, std::string displayName, Process::ChildProcessRequest request)
+	static void AddStep(std::vector<CookOperationStep>& steps, CookWorkspaceScope scope, std::string displayName, Process::ChildProcessRequest request)
 	{
 		CookOperationStep step;
-		step.Id = std::move(id);
+		step.Scope = scope;
 		step.DisplayName = std::move(displayName);
 		step.Request = std::move(request);
 		steps.push_back(std::move(step));
@@ -80,10 +80,8 @@ namespace SparkleLauncher
 	static void AddCleanStep(std::vector<CookOperationStep>& steps, const CookOperationPlan& plan)
 	{
 		CookOperationStep step;
-		step.Id = "clean-cooked-output";
 		step.DisplayName = "Clean cooked output scope";
 		step.DestructivePath = plan.CookedOutputDirectory;
-		step.bDestructive = true;
 		steps.push_back(std::move(step));
 	}
 
@@ -97,17 +95,17 @@ namespace SparkleLauncher
 
 		if (IncludesCookScope(plan, CookWorkspaceScope::Shaders))
 		{
-			AddStep(steps, "cook-shaders", "Cook shaders", MakeShaderCompilerCookAllRequest(plan));
+			AddStep(steps, CookWorkspaceScope::Shaders, "Cook shaders", MakeShaderCompilerCookAllRequest(plan));
 		}
 		if (IncludesCookScope(plan, CookWorkspaceScope::Textures))
 		{
 			auto request = MakeAssetCookerRequest(plan, "cook-textures", "CookTextures.txt");
-			AddStep(steps, "cook-textures", "Cook textures", std::move(request));
+			AddStep(steps, CookWorkspaceScope::Textures, "Cook textures", std::move(request));
 		}
 		if (IncludesCookScope(plan, CookWorkspaceScope::SceneAssets))
 		{
 			auto request = MakeAssetCookerRequest(plan, "cook-assets", "CookSceneAssets.txt");
-			AddStep(steps, "cook-scene-assets", "Cook scene assets", std::move(request));
+			AddStep(steps, CookWorkspaceScope::SceneAssets, "Cook scene assets", std::move(request));
 		}
 		return steps;
 	}

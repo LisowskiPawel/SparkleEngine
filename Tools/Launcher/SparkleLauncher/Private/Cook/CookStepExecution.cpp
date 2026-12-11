@@ -19,7 +19,7 @@ namespace SparkleLauncher
 
 		if (static_cast<unsigned int>(result.ExitCode) == kMissingRuntimeDependencyExitCode)
 		{
-			if (step.Id == "cook-shaders")
+			if (step.Scope == CookWorkspaceScope::Shaders)
 			{
 				return "ShaderCompiler could not start because its runtime support bundle is incomplete.";
 			}
@@ -31,7 +31,7 @@ namespace SparkleLauncher
 
 	static std::string CookRecoveryAction(const CookOperationStep& step)
 	{
-		if (step.Id == "cook-shaders")
+		if (step.Scope == CookWorkspaceScope::Shaders)
 		{
 			return "Correct the first ShaderCompiler error in the log, rebuild Cooking Tools if shader registration code changed, then "
 			       "retry Cook Shaders.";
@@ -64,7 +64,7 @@ namespace SparkleLauncher
 
 	static Process::ChildProcessResult RunCookProcess(const CookOperationStep& step, Process::ChildProcessRequest& request, std::stop_token cancellation)
 	{
-		if ((step.Id != "cook-textures" && step.Id != "cook-scene-assets") || !cancellation.stop_possible())
+		if ((step.Scope != CookWorkspaceScope::Textures && step.Scope != CookWorkspaceScope::SceneAssets) || !cancellation.stop_possible())
 		{
 			request.Cancellation = cancellation;
 			return Process::RunChildProcess(request);
@@ -138,7 +138,7 @@ namespace SparkleLauncher
 
 	bool ExecuteCookStep(const CookOperationStep& step, bool bRequireShaderExport, OperationRecord& operation, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation)
 	{
-		if (step.bDestructive)
+		if (!step.Scope)
 		{
 			return CleanCookedOutput(step.DestructivePath, operation);
 		}
@@ -153,6 +153,6 @@ namespace SparkleLauncher
 			FinishFailedCookTool(operation, step, result);
 			return false;
 		}
-		return step.Id != "cook-shaders" || AcceptShaderExport(operation, result, bRequireShaderExport);
+		return step.Scope != CookWorkspaceScope::Shaders || AcceptShaderExport(operation, result, bRequireShaderExport);
 	}
 }

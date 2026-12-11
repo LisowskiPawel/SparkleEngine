@@ -30,9 +30,6 @@ struct ShaderCompileJob final
 
 struct ShaderCompileResult final
 {
-	ShaderTypeId ShaderType = 0;
-	ShaderTarget Target = kDefaultShaderTarget;
-	ShaderCompileInputHash InputHash = 0;
 	std::vector<std::uint8_t> Bytecode;
 	ShaderReflection Reflection;
 	ShaderDebugArtifactSet DebugArtifacts;

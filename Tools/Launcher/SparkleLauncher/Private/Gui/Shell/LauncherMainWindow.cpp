@@ -4,7 +4,6 @@
 #include "Gui/App/LauncherSettings.h"
 #include "Gui/Models/LauncherCleanUiModel.h"
 #include "Gui/Models/LauncherOperationRequestFactory.h"
-#include "Gui/Models/LauncherWorkflowCatalog.h"
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
 #include "Gui/Pages/Workspace/LauncherWorkspaceSetup.h"
 #include "Gui/Shell/LauncherActivityPanel.h"
@@ -86,7 +85,7 @@ namespace SparkleLauncher
 
 		rootLayout->addWidget(m_activityPanel, 0);
 		rootLayout->addWidget(CreateFooterContextPanel(centralWidget), 0);
-		RefreshContextSelectors();
+		RefreshCaptureSelector();
 		setCentralWidget(centralWidget);
 		ShowSelectedWorkflow();
 
@@ -95,8 +94,8 @@ namespace SparkleLauncher
 		ApplyNativeDarkTitleBar(*this);
 
 		connect(&m_settings, &LauncherSettings::SettingsChanged, this, [this]() { ScheduleUiRefresh(false); });
-		connect(&m_backend, &LauncherBackend::OperationStarted, this, &LauncherMainWindow::DisplayOperationStarted);
-		connect(&m_backend, &LauncherBackend::OperationOutputReceived, this, &LauncherMainWindow::AppendOperationOutput);
+		connect(&m_backend, &LauncherBackend::OperationStarted, m_activityPanel, &LauncherActivityPanel::DisplayOperationStarted);
+		connect(&m_backend, &LauncherBackend::OperationOutputReceived, m_activityPanel, &LauncherActivityPanel::AppendOperationOutput);
 		connect(&m_backend, &LauncherBackend::OperationFinished, this, &LauncherMainWindow::DisplayOperationFinished);
 		connect(qApp, &QGuiApplication::applicationStateChanged, this, &LauncherMainWindow::HandleApplicationStateChanged);
 
@@ -121,6 +120,7 @@ namespace SparkleLauncher
 		    *this);
 
 		connect(m_sceneCatalog, &LauncherSceneCatalog::FocusableWidgetCreated, this, &LauncherMainWindow::RegisterFocusable);
+		connect(m_sceneCatalog, &LauncherSceneCatalog::CatalogReloadRequested, this, &LauncherMainWindow::RefreshContent);
 		connect(m_workspaceSetup, &LauncherWorkspaceSetup::FocusableWidgetCreated, this, &LauncherMainWindow::RegisterFocusable);
 	}
 
@@ -172,7 +172,7 @@ namespace SparkleLauncher
 
 		if (bRefreshContent)
 		{
-			RefreshContextSelectors();
+			RefreshCaptureSelector();
 		}
 
 		RebuildOptionsPages();
@@ -205,7 +205,7 @@ namespace SparkleLauncher
 			}
 		}
 
-		QWidget* scenesPage = FindOptionsPage(LauncherScenesOperationId());
+		QWidget* scenesPage = FindOptionsPage(SceneWorkflowId);
 		while (m_optionsStack->count() > 0)
 		{
 			QWidget* page = m_optionsStack->widget(0);
@@ -293,11 +293,17 @@ namespace SparkleLauncher
 
 		const QString operationId = SelectedOperationId();
 		m_runButton->setVisible(true);
-		const bool bIsLevelCatalog = operationId == LauncherScenesOperationId();
-		m_cleanButton->setVisible(bIsLevelCatalog || SupportsActionSpecificClean(operationId.toStdString()));
+		const bool bIsLevelCatalog = operationId == SceneWorkflowId;
+		const bool bSupportsActionClean = SupportsActionSpecificClean(operationId.toStdString());
+		m_cleanButton->setVisible(bIsLevelCatalog || bSupportsActionClean);
+		if (bIsLevelCatalog)
+		{
+			m_sceneCatalog->UpdateActionAvailability(*m_cleanButton, *m_runButton);
+			return;
+		}
 
-		std::vector<MaintenanceCleanPathSpec> cleanTargets;
-		if (SupportsActionSpecificClean(operationId.toStdString()))
+		std::vector<MaintenanceCleanStep> cleanTargets;
+		if (bSupportsActionClean)
 		{
 			const auto cleanRequest = BuildActionCleanTargetRequest(m_workspaceRoot, m_settings, operationId);
 			cleanTargets = BuildActionCleanPaths(cleanRequest);
@@ -308,11 +314,6 @@ namespace SparkleLauncher
 		if (!cleanScopeError.isEmpty())
 		{
 			ApplyActionAvailability(*m_runButton, false, cleanScopeError);
-			return;
-		}
-		if (bIsLevelCatalog)
-		{
-			m_sceneCatalog->UpdateActionAvailability(*m_cleanButton, *m_runButton, !cleanTargets.empty());
 			return;
 		}
 
@@ -354,59 +355,4 @@ namespace SparkleLauncher
 		ApplyActionAvailability(*m_runButton, true, {});
 	}
 
-	QString LauncherMainWindow::SelectedOperationId() const
-	{
-		return m_workflowButtons->checkedButton()->property("OperationId").toString();
-	}
-
-	void LauncherMainWindow::ShowSelectedWorkflow()
-	{
-		const auto operationId = SelectedOperationId();
-		if (m_runButton != nullptr)
-		{
-			const bool bDestructive = operationId == "workspace.clean";
-			LauncherIcon actionIcon = LauncherIcon::Run;
-			if (operationId == LauncherScenesOperationId() || operationId.startsWith("workspace.sync"))
-			{
-				actionIcon = LauncherIcon::Sync;
-			}
-			else if (operationId.startsWith("workspace.build"))
-			{
-				actionIcon = LauncherIcon::Build;
-			}
-			else if (operationId.startsWith("cook."))
-			{
-				actionIcon = LauncherIcon::Cook;
-			}
-			else if (bDestructive)
-			{
-				actionIcon = LauncherIcon::Clean;
-			}
-			m_runButton->setProperty("ActionTone", bDestructive ? "destructive" : "primary");
-			const QColor actionColor(bDestructive ? "#ffffff" : "#071006");
-			m_runButton->setIcon(m_icons.Icon(actionIcon, actionColor));
-			const QString actionText = operationId == LauncherScenesOperationId() ? "Sync All" : bDestructive ? "Clean" : PrimaryActionLabelForOperationId(operationId);
-			m_runButton->setText(actionText);
-
-			m_runButton->setAccessibleName(
-			    operationId == LauncherScenesOperationId() ? "Sync all available levels"
-			        : operationId == "workspace.clean"     ? "Clean generated repository state"
-			                                               : "Run selected workflow");
-
-			m_runButton->style()->unpolish(m_runButton);
-			m_runButton->style()->polish(m_runButton);
-		}
-		if (m_cleanButton != nullptr)
-		{
-			const bool bCleanAllLevels = operationId == LauncherScenesOperationId();
-			m_cleanButton->setProperty("ActionTone", "destructive");
-			m_cleanButton->setText(bCleanAllLevels ? "Clean All" : "Clean");
-			m_cleanButton->setAccessibleName(operationId == LauncherScenesOperationId() ? "Clean all selected levels" : "Clean selected workflow outputs");
-			m_cleanButton->style()->unpolish(m_cleanButton);
-			m_cleanButton->style()->polish(m_cleanButton);
-		}
-		ShowOptionsPage(operationId);
-
-		UpdateRunAvailability();
-	}
 }

@@ -17,6 +17,7 @@ struct ShaderCompileInvocation;
 struct ShaderCompileRequest;
 struct ShaderReflection;
 struct ShaderCompileResult;
+class ShaderCompileBatch;
 class GlobalShaderMap;
 class CookedShaderLibrary;
 
@@ -27,7 +28,7 @@ public:
 
 	Files::FilePublication StageManifest(
 	    const ShaderCookPipelinePlan& plan,
-	    std::span<const ShaderCompileResult> compileResults,
+	    const ShaderCompileBatch& compileResults,
 	    const GlobalShaderMap& map,
 	    const CookedShaderLibrary& library,
 	    const std::filesystem::path& mapPath,

@@ -1,7 +1,6 @@
 #include "Gui/Widgets/LauncherActionWidgets.h"
 
 #include "Gui/Style/LauncherUiDesign.h"
-#include "Gui/Models/LauncherWorkflowCatalog.h"
 
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
@@ -27,37 +26,6 @@ namespace SparkleLauncher
 		button.setProperty("ActionState", state);
 		button.style()->unpolish(&button);
 		button.style()->polish(&button);
-	}
-
-	QString PrimaryActionLabelForOperationId(const QString& operationId)
-	{
-		if (operationId == LauncherScenesOperationId())
-		{
-			return "Quick Start";
-		}
-		if (operationId == "workspace.sync-code")
-		{
-			return "Sync All";
-		}
-		if (operationId == "workspace.generate-build-files")
-		{
-			return "Generate";
-		}
-		const bool bWorkspaceBuild = operationId == "workspace.build" || operationId.startsWith("workspace.build.");
-		const bool bToolBuild = operationId == "cook.tools.prepare";
-		if (bWorkspaceBuild || bToolBuild)
-		{
-			return "Build";
-		}
-		if (operationId == "levels.sync")
-		{
-			return "Sync";
-		}
-		if (operationId == "workspace.clean")
-		{
-			return "Clean";
-		}
-		return operationId.startsWith("cook.") ? QStringLiteral("Cook") : QStringLiteral("Run");
 	}
 
 	void ApplyActionAvailability(QPushButton& button, bool bEnabled, const QString& reason)

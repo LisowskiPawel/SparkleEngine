@@ -3,7 +3,6 @@
 #include "Core/Public/Paths/CookedAssetPaths.h"
 #include "ToolOutputPaths.h"
 
-#include "Cook/CookOperationProcessRequests.h"
 #include "Build/Toolchains/ShaderCompilerSdkDiscovery.h"
 #include "SparkleLauncher/BuildProfileCatalog.h"
 #include "Workspace/LauncherProductPaths.h"
@@ -88,9 +87,7 @@ namespace SparkleLauncher
 		const auto missingSupportEntries = FindMissingCookToolSupport(toolPath);
 		if (!missingSupportEntries.empty())
 		{
-			messages.push_back(
-			    "Cook tool runtime files are missing beside " + toolPath.filename().string()
-			    + ". Rebuild cooking tools to restore: " + Strings::Join(missingSupportEntries, ", "));
+			messages.push_back("Cook tool runtime files are missing beside " + toolPath.filename().string() + ". Rebuild cooking tools to restore: " + Strings::Join(missingSupportEntries, ", "));
 			return false;
 		}
 		return true;
@@ -134,15 +131,15 @@ namespace SparkleLauncher
 		for (const auto& step : plan.Steps)
 		{
 			const auto& executable = step.Request.ExecutablePath;
-			if (!step.bDestructive && checkedTools.insert(executable).second)
+			if (step.Scope && checkedTools.insert(executable).second)
 			{
 				bToolsAvailable &= CheckCookTool(executable, plan.ReadinessMessages);
 			}
-		}
-		if (IncludesCookScope(plan, CookWorkspaceScope::Textures))
-		{
-			const auto textureCooker = ResolveToolExecutable(plan.Request.WorkspaceRoot, "TextureCooker", plan.ToolProfile);
-			bToolsAvailable &= CheckCookTool(textureCooker, plan.ReadinessMessages);
+			if (step.Scope == CookWorkspaceScope::Textures)
+			{
+				const auto textureCooker = ResolveToolExecutable(plan.Request.WorkspaceRoot, "TextureCooker", plan.ToolProfile);
+				bToolsAvailable &= CheckCookTool(textureCooker, plan.ReadinessMessages);
+			}
 		}
 		return bScopesSupported && bToolsAvailable;
 	}

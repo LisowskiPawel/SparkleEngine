@@ -95,8 +95,7 @@ namespace Assets
 			    {.meshAssetId = manifest.meshAssetReferences[group.meshAssetIndex].meshAssetId,
 			        .meshAssetIndex = assetIndices[group.meshAssetIndex],
 			        .materialHandle = material,
-			        .groupKind = DecodeGroupKind(group.groupKind),
-			        .flags = group.flags});
+			        .groupKind = DecodeGroupKind(group.groupKind)});
 		}
 	}
 

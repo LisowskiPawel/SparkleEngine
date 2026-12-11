@@ -185,6 +185,9 @@ namespace SparkleLauncher
 		addRule("#PrimaryActionButton[ActionTone=\"destructive\"]:hover", "background: #ce5e56; border-color: #ef837b;");
 		addRule("#SecondaryButton[ActionTone=\"destructive\"]", "background: transparent; color: #e6a19b; border: 1px solid #70413d;");
 		addRule("#SecondaryButton[ActionTone=\"destructive\"]:hover", "background: #30201f; border-color: #9a5650;");
+		addRule(
+		    "#PrimaryActionButton:disabled, #PrimaryActionButton[ActionTone=\"destructive\"]:disabled, #SecondaryButton[ActionTone=\"destructive\"]:disabled",
+		    "background: #252923; color: " + textMuted + "; border: 1px solid " + borderSoft + ";");
 
 		addRule(
 		    "QComboBox, QLineEdit, QTextEdit",

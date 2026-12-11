@@ -3,15 +3,14 @@
 #include "Gui/Shell/LauncherMainWindow.h"
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
 
-#include "Gui/Models/LauncherContextUiModel.h"
 #include "Gui/Models/LauncherExternalCaptureUiModel.h"
 #include "Gui/Models/LauncherOperationRequestFactory.h"
 #include "Gui/Widgets/LauncherSelectionWidgets.h"
 #include "Gui/App/LauncherSettings.h"
 #include "Gui/Style/LauncherUiDesign.h"
-#include "Gui/Models/LauncherWorkflowCatalog.h"
 
 #include "SparkleLauncher/BuildWorkspaceOperations.h"
+#include "SparkleLauncher/BuildProfileCatalog.h"
 #include "Workspace/LauncherProductPaths.h"
 
 #include <QtGui/QColor>
@@ -26,12 +25,23 @@
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSizePolicy>
 #include <QtWidgets/QStackedWidget>
+#include <QtWidgets/QStyle>
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
+
+#include <algorithm>
 
 namespace SparkleLauncher
 {
 	static constexpr int kLauncherIconSize = LauncherUi::Icon::DefaultSize;
+
+	struct WorkflowPage final
+	{
+		const char* OperationId;
+		const char* Name;
+		const char* Action;
+		LauncherIcon Icon;
+	};
 
 	static void ApplyFooterContextComboMetrics(QComboBox& combo, int minWidth, int maxWidth)
 	{
@@ -75,20 +85,29 @@ namespace SparkleLauncher
 		railLayout->setContentsMargins(0, LauncherUi::Shell::RailTopPadding, 0, LauncherUi::Shell::RailBottomPadding);
 		railLayout->setSpacing(LauncherUi::Shell::RailGroupSpacing);
 		m_workflowButtons = new QButtonGroup(rail);
-		for (const auto& workflow : CreateLauncherWorkflowCatalog())
+		const WorkflowPage workflows[] = {
+		    {SceneWorkflowId, "Quick Start", "Sync All", LauncherIcon::Start},
+		    {"workspace.sync-code", "Sync", "Sync All", LauncherIcon::Sync},
+		    {"workspace.build", "Build", "Build", LauncherIcon::Build},
+		    {"cook.workspace", "Cook", "Cook", LauncherIcon::Cook},
+		    {"workspace.clean", "Clean", "Clean", LauncherIcon::Clean},
+		};
+		for (const WorkflowPage& workflow : workflows)
 		{
 			auto* button = new QToolButton(rail);
-			button->setText(workflow.DisplayName);
+			button->setText(QString::fromLatin1(workflow.Name));
 			button->setObjectName("WorkflowGroupButton");
 			button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 			button->setFixedSize(LauncherUi::Shell::RailWidth, LauncherUi::Shell::RailItemMinHeight);
-			button->setProperty("OperationId", workflow.OperationId);
-			button->setAccessibleName(workflow.DisplayName + " workflow group");
+			button->setProperty("OperationId", QString::fromLatin1(workflow.OperationId));
+			button->setProperty("Action", QString::fromLatin1(workflow.Action));
+			button->setProperty("WorkflowIcon", static_cast<int>(workflow.Icon));
+			button->setAccessibleName(QString::fromLatin1(workflow.Name) + " workflow group");
 			button->setIcon(m_icons.Icon(workflow.Icon, QColor(LauncherUi::Color::StateQueued)));
 			button->setIconSize(QSize(LauncherUi::Shell::RailIconSize, LauncherUi::Shell::RailIconSize));
 			button->setCheckable(true);
 			m_workflowButtons->addButton(button);
-			button->setChecked(workflow.OperationId == LauncherScenesOperationId());
+			button->setChecked(QString::fromLatin1(workflow.OperationId) == SceneWorkflowId);
 			RegisterFocusable(button);
 			railLayout->addWidget(button);
 		}
@@ -142,6 +161,44 @@ namespace SparkleLauncher
 		return panel;
 	}
 
+	static QVector<LauncherSelectionOption> BuildConfigurationOptions()
+	{
+		const auto& profiles = GetBuildProfileCatalog();
+		QVector<LauncherSelectionOption> options;
+		for (const BuildProfile& profile : profiles)
+		{
+			const QString displayName = QString::fromStdString(ToString(profile.State));
+			const QString value = displayName.toLower();
+			const auto existing = std::ranges::find(options, value, &LauncherSelectionOption::Value);
+			if (existing != options.end())
+			{
+				continue;
+			}
+
+			const auto hasProfile = [&profiles, &profile](BuildProfileTarget target)
+			{
+				return std::ranges::any_of(profiles, [&profile, target](const BuildProfile& candidate) { return candidate.State == profile.State && candidate.Target == target; });
+			};
+
+			QStringList missingProfiles;
+			if (!hasProfile(BuildProfileTarget::Editor))
+			{
+				missingProfiles.push_back("editor");
+			}
+			if (!hasProfile(BuildProfileTarget::Game))
+			{
+				missingProfiles.push_back("game");
+			}
+			const bool bAvailable = missingProfiles.empty();
+			options.push_back(
+			    {displayName,
+			        value,
+			        bAvailable ? QStringLiteral("Editor and game profiles can be prepared automatically.") : QStringLiteral("Missing %1 build profile support.").arg(missingProfiles.join(" and ")),
+			        bAvailable});
+		}
+		return options;
+	}
+
 	QWidget* LauncherMainWindow::CreateFooterContextPanel(QWidget* parent)
 	{
 		QFrame* panel = new QFrame(parent);
@@ -177,14 +234,14 @@ namespace SparkleLauncher
 			rowLayout->addWidget(divider, 0, Qt::AlignVCenter);
 		};
 
-		m_runModeCombo = CreateContextCombo(&LauncherSettings::SetRunMode);
-		m_runModeCombo->setAccessibleName("Run Mode");
-		addContextItem("Run Mode", *m_runModeCombo, LauncherUi::ContextSelector::RunModeComboMinWidth, LauncherUi::ContextSelector::RunModeComboMaxWidth);
+		auto* runModeCombo = CreateContextCombo(&LauncherSettings::SetRunMode);
+		runModeCombo->setAccessibleName("Run Mode");
+		addContextItem("Run Mode", *runModeCombo, LauncherUi::ContextSelector::RunModeComboMinWidth, LauncherUi::ContextSelector::RunModeComboMaxWidth);
 		addGroupDivider();
 
-		m_graphicsApiCombo = CreateContextCombo(&LauncherSettings::SetGraphicsApi);
-		m_graphicsApiCombo->setAccessibleName("Graphics API");
-		addContextItem("Graphics API", *m_graphicsApiCombo, LauncherUi::ContextSelector::GraphicsApiComboMinWidth, LauncherUi::ContextSelector::GraphicsApiComboMaxWidth);
+		auto* graphicsApiCombo = CreateContextCombo(&LauncherSettings::SetGraphicsApi);
+		graphicsApiCombo->setAccessibleName("Graphics API");
+		addContextItem("Graphics API", *graphicsApiCombo, LauncherUi::ContextSelector::GraphicsApiComboMinWidth, LauncherUi::ContextSelector::GraphicsApiComboMaxWidth);
 
 		m_captureProviderCombo = CreateContextCombo(&LauncherSettings::SetCaptureProvider);
 		m_captureProviderCombo->setAccessibleName("GPU Capture");
@@ -200,11 +257,24 @@ namespace SparkleLauncher
 		rowLayout->addWidget(gpuCrashPanel, 0, Qt::AlignVCenter);
 		addGroupDivider();
 
-		m_buildConfigurationCombo = CreateContextCombo(&LauncherSettings::SetBuildConfiguration);
-		m_buildConfigurationCombo->setAccessibleName("Build Configuration");
-		m_buildConfigurationCombo->setToolTip("Global editor and game configuration. Only configurations backed by both product profiles are selectable.");
-		addContextItem("Configuration", *m_buildConfigurationCombo, LauncherUi::ContextSelector::ConfigurationComboMinWidth, LauncherUi::ContextSelector::ConfigurationComboMaxWidth);
+		auto* buildConfigurationCombo = CreateContextCombo(&LauncherSettings::SetBuildConfiguration);
+		buildConfigurationCombo->setAccessibleName("Build Configuration");
+		buildConfigurationCombo->setToolTip("Global editor and game configuration. Only configurations backed by both product profiles are selectable.");
+		addContextItem("Configuration", *buildConfigurationCombo, LauncherUi::ContextSelector::ConfigurationComboMinWidth, LauncherUi::ContextSelector::ConfigurationComboMaxWidth);
 
+		PopulateBoundContextCombo(
+		    runModeCombo,
+		    {{"Editor", "editor", "Open the selected map in the project editor.", true}, {"Game", "game", "Run the selected map in the standalone game.", true}},
+		    m_settings.RunMode(),
+		    m_settings,
+		    &LauncherSettings::SetRunMode);
+		PopulateBoundContextCombo(
+		    graphicsApiCombo,
+		    {{"D3D12", "d3d12", "Device support is checked when the product starts.", true}, {"Vulkan", "vulkan", "Device support is checked when the product starts.", true}},
+		    m_settings.GraphicsApi(),
+		    m_settings,
+		    &LauncherSettings::SetGraphicsApi);
+		PopulateBoundContextCombo(buildConfigurationCombo, BuildConfigurationOptions(), m_settings.BuildConfiguration(), m_settings, &LauncherSettings::SetBuildConfiguration);
 		return panel;
 	}
 
@@ -215,32 +285,31 @@ namespace SparkleLauncher
 
 		connect(
 		    combo,
-		    static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
+		    &QComboBox::currentIndexChanged,
 		    [combo, setter, this]()
 		    {
 			    const QString value = combo->currentData().toString();
 			    if (!value.isEmpty())
 			    {
 				    (m_settings.*setter)(value);
+				    if (setter != &LauncherSettings::SetCaptureProvider)
+				    {
+					    ScheduleUiRefresh(true);
+				    }
 			    }
 		    });
 
 		return combo;
 	}
 
-	void LauncherMainWindow::RefreshContextSelectors()
+	void LauncherMainWindow::RefreshCaptureSelector()
 	{
-		const LauncherContextUiModel model = LauncherContextUiModel::Build();
-		PopulateBoundContextCombo(m_runModeCombo, model.RunModes, m_settings.RunMode(), m_settings, &LauncherSettings::SetRunMode);
-		PopulateBoundContextCombo(m_graphicsApiCombo, model.GraphicsApis, m_settings.GraphicsApi(), m_settings, &LauncherSettings::SetGraphicsApi);
 		const QString profile = m_settings.RunMode() == "editor" ? m_settings.EditorProfile() : m_settings.GameProfile();
 
 		const auto captureOptions = BuildExternalCaptureOptions(m_settings.GraphicsApi().toStdString(), profile.toStdString());
 		const auto providerName = ExternalCaptureProviderToString(m_settings.CaptureProvider());
 		const QString selectedProvider = QString::fromUtf8(providerName.data());
 		PopulateBoundContextCombo(m_captureProviderCombo, captureOptions, selectedProvider, m_settings, &LauncherSettings::SetCaptureProvider);
-
-		PopulateBoundContextCombo(m_buildConfigurationCombo, model.BuildConfigurations, m_settings.BuildConfiguration(), m_settings, &LauncherSettings::SetBuildConfiguration);
 	}
 
 	QWidget* LauncherMainWindow::CreateOptionsPage(const QString& operationId, QWidget* parent)
@@ -254,7 +323,7 @@ namespace SparkleLauncher
 
 		QWidget* content = new QWidget(scrollArea);
 		content->setObjectName("OptionsContent");
-		const bool bIsSceneSelection = operationId == LauncherScenesOperationId();
+		const bool bIsSceneSelection = operationId == SceneWorkflowId;
 		scrollArea->setAlignment(bIsSceneSelection ? Qt::AlignTop : (Qt::AlignHCenter | Qt::AlignTop));
 		content->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
 		if (!bIsSceneSelection)
@@ -277,4 +346,40 @@ namespace SparkleLauncher
 		return scrollArea;
 	}
 
+	QString LauncherMainWindow::SelectedOperationId() const
+	{
+		return m_workflowButtons->checkedButton()->property("OperationId").toString();
+	}
+
+	void LauncherMainWindow::ShowSelectedWorkflow()
+	{
+		const auto* button = m_workflowButtons->checkedButton();
+		const QString operationId = button->property("OperationId").toString();
+		const bool bSceneWorkflow = operationId == SceneWorkflowId;
+		if (m_runButton != nullptr)
+		{
+			const bool bDestructive = operationId == "workspace.clean";
+			m_runButton->setProperty("ActionTone", bDestructive ? "destructive" : "primary");
+			const QColor actionColor(bDestructive ? "#ffffff" : "#071006");
+			const auto icon = bSceneWorkflow ? LauncherIcon::Sync : static_cast<LauncherIcon>(button->property("WorkflowIcon").toInt());
+			m_runButton->setIcon(m_icons.Icon(icon, actionColor));
+			m_runButton->setText(button->property("Action").toString());
+
+			m_runButton->setAccessibleName(bSceneWorkflow ? "Sync all available levels" : operationId == "workspace.clean" ? "Clean generated repository state" : "Run selected workflow");
+
+			m_runButton->style()->unpolish(m_runButton);
+			m_runButton->style()->polish(m_runButton);
+		}
+		if (m_cleanButton != nullptr)
+		{
+			m_cleanButton->setProperty("ActionTone", "destructive");
+			m_cleanButton->setText(bSceneWorkflow ? "Clean All" : "Clean");
+			m_cleanButton->setAccessibleName(bSceneWorkflow ? "Clean all selected levels" : "Clean selected workflow outputs");
+			m_cleanButton->style()->unpolish(m_cleanButton);
+			m_cleanButton->style()->polish(m_cleanButton);
+		}
+		ShowOptionsPage(operationId);
+
+		UpdateRunAvailability();
+	}
 }

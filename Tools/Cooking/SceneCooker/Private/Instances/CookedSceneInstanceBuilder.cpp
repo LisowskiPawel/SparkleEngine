@@ -100,8 +100,7 @@ namespace CookedSceneInstanceBuilder
 			        .materialAssetIndex = firstInstance.materialAssetIndex,
 			        .firstInstance = importedGroup.firstInstanceIndex,
 			        .instanceCount = importedGroup.instanceCount,
-			        .groupKind = ToCookedInstanceGroupKind(importedGroup.groupKind),
-			        .flags = importedGroup.flags});
+			        .groupKind = ToCookedInstanceGroupKind(importedGroup.groupKind)});
 		}
 	}
 }

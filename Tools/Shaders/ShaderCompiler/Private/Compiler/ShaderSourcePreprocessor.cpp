@@ -18,7 +18,6 @@
 struct ShaderPreprocessContext;
 
 static const std::string& ReadSourceFile(const std::string& path, const ShaderCompileRequest& request, ShaderPreprocessContext& context);
-static std::string ReadSourceText(std::string_view virtualPath, const ShaderCompileRequest& request);
 static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath, const ShaderCompileRequest& request);
 static bool ContainsPragmaOnce(std::string_view sourceText);
 static std::string MakeLinePath(std::string_view path);
@@ -84,17 +83,6 @@ static void VisitFile(std::string_view filePath, const ShaderCompileRequest& req
 	context.ActivePathKeys.erase(pathKey);
 }
 
-static const std::string& ReadSourceFile(const std::string& path, const ShaderCompileRequest& request, ShaderPreprocessContext& context)
-{
-	std::string contents = ReadSourceText(path, request);
-	const auto [source, bInserted] = context.Sources.try_emplace(path, std::move(contents));
-	if (!bInserted && source->second != contents)
-	{
-		throw Diagnostics::Error(std::format("Shader source '{}' changed while preprocessing.", path));
-	}
-	return source->second;
-}
-
 static std::string ReadSourceText(std::string_view virtualPath, const ShaderCompileRequest& request)
 {
 	const std::filesystem::path filePath = request.SourceMounts.get().ResolvePhysicalPath(virtualPath);
@@ -106,6 +94,16 @@ static std::string ReadSourceText(std::string_view virtualPath, const ShaderComp
 	}
 
 	return std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+}
+
+static const std::string& ReadSourceFile(const std::string& path, const ShaderCompileRequest& request, ShaderPreprocessContext& context)
+{
+	const auto [source, bInserted] = context.Sources.try_emplace(path);
+	if (bInserted)
+	{
+		source->second = ReadSourceText(path, request);
+	}
+	return source->second;
 }
 
 static bool ContainsPragmaOnce(std::string_view sourceText)

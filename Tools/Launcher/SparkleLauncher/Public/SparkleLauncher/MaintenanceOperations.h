@@ -37,14 +37,15 @@ namespace SparkleLauncher
 		std::string Description;
 	};
 
-	struct MaintenanceCleanPathSpec
+	struct MaintenanceCleanStep
 	{
 		std::string DisplayName;
-		std::filesystem::path Path;
-		std::string Detail;
+		std::filesystem::path DestructivePath;
+		std::string PreviewDetail;
+		std::vector<std::filesystem::path> PreservedPaths;
 	};
 
-	std::vector<MaintenanceCleanPathSpec> BuildLevelCleanPaths(const std::filesystem::path& contentRoot, std::string_view levelId);
+	std::vector<MaintenanceCleanStep> BuildLevelCleanPaths(const std::filesystem::path& contentRoot);
 
 	struct ActionCleanTargetRequest
 	{
@@ -57,30 +58,23 @@ namespace SparkleLauncher
 	};
 
 	bool SupportsActionSpecificClean(std::string_view operationId);
-	std::vector<MaintenanceCleanPathSpec> BuildActionCleanPaths(const ActionCleanTargetRequest& request);
+	std::vector<MaintenanceCleanStep> BuildActionCleanPaths(const ActionCleanTargetRequest& request);
 
 	struct MaintenanceOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
 		std::string EditorProfile = "DevelopmentEditor";
 		std::vector<CleanScope> RequestedCleanScopes{CleanScope::Content};
-		std::vector<MaintenanceCleanPathSpec> RequestedCleanTargets;
+		std::vector<MaintenanceCleanStep> RequestedCleanTargets;
 		bool bCleanLevelContent = false;
 		bool bDestructiveActionConfirmed = false;
-	};
-
-	struct MaintenanceCleanStep
-	{
-		std::string DisplayName;
-		std::filesystem::path DestructivePath;
-		std::string PreviewDetail;
-		std::vector<std::filesystem::path> PreservedPaths;
 	};
 
 	struct MaintenanceOperationPlan
 	{
 		OperationRecord Operation;
-		MaintenanceOperationRequest Request;
+		std::filesystem::path WorkspaceRoot;
+		bool bClearLevelSelection = false;
 		std::vector<MaintenanceCleanStep> Steps;
 		std::vector<std::string> ReadinessMessages;
 		bool bCanRun = false;

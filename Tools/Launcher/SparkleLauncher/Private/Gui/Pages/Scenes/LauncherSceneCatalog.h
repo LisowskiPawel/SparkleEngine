@@ -37,9 +37,10 @@ namespace SparkleLauncher
 		void CleanAllLevels();
 		void Refresh();
 		bool CompleteOperation(const QString& runId, const QString& operationId);
-		void UpdateActionAvailability(QPushButton& cleanButton, QPushButton& runButton, bool bHasActionCleanTargets);
+		void UpdateActionAvailability(QPushButton& cleanButton, QPushButton& runButton);
 
 	signals:
+		void CatalogReloadRequested();
 		void FocusableWidgetCreated(QWidget* widget);
 
 	private:
@@ -55,5 +56,6 @@ namespace SparkleLauncher
 		LauncherLevelUiModel m_levelModel;
 		QPointer<LauncherSceneView> m_view;
 		QPointer<QLabel> m_catalogMessage;
+		QPointer<QPushButton> m_reloadCatalogButton;
 	};
 }

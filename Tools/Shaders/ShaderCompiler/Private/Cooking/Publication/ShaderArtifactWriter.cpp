@@ -3,6 +3,7 @@
 #include "Cooking/Publication/ShaderArtifactWriter.h"
 
 #include "Compiler/ShaderCompilerToolchain.h"
+#include "Cooking/Compilation/ShaderCompileBatch.h"
 #include "Cooking/Publication/ReflectionSerializer.h"
 #include "Cooking/Planning/ShaderCookPipelinePlan.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -157,7 +158,7 @@ namespace ShaderArtifactWriter
 		std::size_t JobIndex = 0;
 	};
 
-	static ArtifactTables BuildTables(const ShaderCookPipelinePlan& plan, std::span<const ShaderCompileResult> results, const GlobalShaderMap& map, const CookedShaderLibrary& library)
+	static ArtifactTables BuildTables(const ShaderCookPipelinePlan& plan, const ShaderCompileBatch& results, const GlobalShaderMap& map, const CookedShaderLibrary& library)
 	{
 		std::map<std::pair<ShaderTypeId, ShaderTarget>, EntrySource> entries;
 		for (std::size_t index = 0; index < plan.jobs.size(); ++index)
@@ -187,7 +188,7 @@ namespace ShaderArtifactWriter
 			else
 			{
 				const ShaderCompileJob& job = plan.jobs[source.JobIndex];
-				AppendCompiledEntry(tables, plan.shaders.at(job.ShaderIndex), job, results[source.JobIndex]);
+				AppendCompiledEntry(tables, plan.shaders.at(job.ShaderIndex), job, results.GetResultForJob(source.JobIndex));
 			}
 		}
 		// Keep entry and binding strings ahead of reflection strings in the map.
@@ -199,7 +200,7 @@ namespace ShaderArtifactWriter
 			}
 			else
 			{
-				AppendShaderReflection(results[source.JobIndex].Reflection, tables.Strings, tables.Reflection);
+				AppendShaderReflection(results.GetResultForJob(source.JobIndex).Reflection, tables.Strings, tables.Reflection);
 			}
 		}
 		return tables;
@@ -266,7 +267,7 @@ namespace ShaderArtifactWriter
 
 	void Write(
 	    const ShaderCookPipelinePlan& plan,
-	    std::span<const ShaderCompileResult> compileResults,
+	    const ShaderCompileBatch& compileResults,
 	    bool bReplaceCompleteCatalog,
 	    const std::filesystem::path& mapPath,
 	    const std::filesystem::path& libraryPath,
