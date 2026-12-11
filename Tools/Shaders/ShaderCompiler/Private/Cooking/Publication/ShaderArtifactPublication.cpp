@@ -15,11 +15,7 @@
 
 #include <utility>
 
-ShaderCookResult PublishShaderArtifacts(
-    const ShaderCookPipelinePlan& plan,
-    const ShaderCompileBatch& compileResults,
-    const ShaderCookSettings& settings,
-    const std::filesystem::path& outputDirectory)
+ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, const ShaderCompileBatch& compileResults, const ShaderCookSettings& settings, const std::filesystem::path& outputDirectory)
 {
 	const bool bReplaceCompleteCatalog = settings.shaderId.empty() && settings.changedVirtualPaths.empty();
 

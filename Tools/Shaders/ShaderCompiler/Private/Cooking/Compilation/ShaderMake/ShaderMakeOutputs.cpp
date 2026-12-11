@@ -234,8 +234,5 @@ ShaderCompileResult ReadShaderMakeOutput(
 	auto reflection = ReadShaderMakeReflection(root, producer, *utils.Get(), bytecode);
 	auto debug = ReadShaderMakeDebugArtifacts(root, producer, *utils.Get(), bytecode, pdbFiles, invocation, preprocessing);
 
-	return {
-	    .Bytecode = std::move(bytecode),
-	    .Reflection = std::move(reflection),
-	    .DebugArtifacts = std::move(debug)};
+	return {.Bytecode = std::move(bytecode), .Reflection = std::move(reflection), .DebugArtifacts = std::move(debug)};
 }
