@@ -1,5 +1,6 @@
 #include "Process/Windows/ChildProcessWindows.h"
-#include "Process/Windows/ChildProcessWindowsArguments.h"
+#include "Process/CommandLineUtils.h"
+#include "Strings/StringUtils.h"
 
 #include <boost/process/v2/environment.hpp>
 #include <boost/process/v2/start_dir.hpp>
@@ -7,6 +8,7 @@
 #include <boost/process/v2/windows/default_launcher.hpp>
 #include <algorithm>
 #include <cstddef>
+#include <stdexcept>
 #include <system_error>
 #include <utility>
 
@@ -128,6 +130,21 @@ namespace Process
 			Result.ProcessId = launcher.process_information.dwProcessId;
 		}
 	};
+
+	static std::wstring BuildWindowsChildCommandLine(const ChildProcessRequest& request)
+	{
+		std::string commandLine = CommandLine::QuotePath(request.ExecutablePath);
+		for (const std::string& argument : request.Arguments)
+		{
+			commandLine.push_back(' ');
+			commandLine += CommandLine::QuoteArgument(argument);
+		}
+		if (commandLine.find('\0') != std::string::npos)
+		{
+			throw std::invalid_argument("Child process command line contains a NUL.");
+		}
+		return Strings::ToWide(commandLine);
+	}
 
 	static ChildProcess::process_environment BuildChildEnvironment(const std::vector<EnvironmentOverride>& overrides)
 	{

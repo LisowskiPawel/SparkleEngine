@@ -1,5 +1,4 @@
 #include "Process/Windows/ChildProcessWindows.h"
-#include "Process/Windows/ChildProcessWindowsPipe.h"
 
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/bind_cancellation_slot.hpp>
@@ -10,6 +9,7 @@
 #include <boost/asio/use_awaitable.hpp>
 #include <boost/asio/windows/object_handle.hpp>
 #include <array>
+#include <atomic>
 #include <exception>
 #include <fstream>
 #include <optional>
@@ -18,6 +18,32 @@
 namespace Process
 {
 	namespace Asio = boost::asio;
+
+	static bool CreateChildOutputPipe(WindowsProcessHandle& readPipe, WindowsProcessHandle& writePipe, ChildProcessResult& result)
+	{
+		static std::atomic_uint64_t nextPipeIdentity{1};
+		const DWORD processId = GetCurrentProcessId();
+		const auto pipeIdentity = nextPipeIdentity.fetch_add(1, std::memory_order_relaxed);
+		const std::wstring pipeName = L"\\\\.\\pipe\\Sparkle.ChildProcess." + std::to_wstring(processId) + L"." + std::to_wstring(pipeIdentity);
+		const HANDLE readHandle = CreateNamedPipeW(pipeName.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 64 * 1024, 64 * 1024, 0, nullptr);
+		readPipe.reset(readHandle);
+		if (!readPipe)
+		{
+			result.FailureReason = "Failed to create child output pipe: " + FormatWindowsProcessError(GetLastError());
+			return false;
+		}
+
+		SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+		// Opening the writer connects it to the newly created pipe.
+		const HANDLE writeHandle = CreateFileW(pipeName.c_str(), GENERIC_WRITE, 0, &security, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		writePipe.reset(writeHandle);
+		if (!writePipe)
+		{
+			result.FailureReason = "Failed to open child output pipe: " + FormatWindowsProcessError(GetLastError());
+			return false;
+		}
+		return true;
+	}
 
 	static bool OpenChildOutputLog(const std::filesystem::path& logPath, std::ofstream& log, ChildProcessResult& result)
 	{

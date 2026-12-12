@@ -82,7 +82,6 @@ namespace Process
 		const bool bRunning = child.Process.running(error);
 		if (error)
 		{
-			TerminateOwnedWindowsProcess(child);
 			result.FailureReason = "Child process observation failed during readiness verification: " + error.message();
 			return false;
 		}
@@ -95,38 +94,22 @@ namespace Process
 		return true;
 	}
 
-	static bool ReleaseWindowsProcessOwnership(WindowsOwnedProcess& child, ChildProcessResult& result)
-	{
-		JOBOBJECT_EXTENDED_LIMIT_INFORMATION releasedLimits{};
-		const bool bLimitsReleased = SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &releasedLimits, static_cast<DWORD>(sizeof(releasedLimits))) != FALSE;
-
-		if (!bLimitsReleased)
-		{
-			const DWORD releaseError = GetLastError();
-			TerminateOwnedWindowsProcess(child);
-			result.FailureReason = "Application became ready, but process ownership could not be transferred: " + FormatWindowsProcessError(releaseError);
-			return false;
-		}
-		JOBOBJECT_ASSOCIATE_COMPLETION_PORT releasedCompletion{};
-		const bool bCompletionReleased = SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &releasedCompletion, sizeof(releasedCompletion)) != FALSE;
-		if (!bCompletionReleased)
-		{
-			const DWORD releaseError = GetLastError();
-			TerminateOwnedWindowsProcess(child);
-			result.FailureReason = "Application ownership transfer could not release completion observation: " + FormatWindowsProcessError(releaseError);
-			return false;
-		}
-		return true;
-	}
-
 	static void ReleaseReadyChildProcess(WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		if (!VerifyChildAfterReadiness(child, result))
 		{
 			return;
 		}
-		if (!ReleaseWindowsProcessOwnership(child, result))
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION releasedLimits{};
+		if (!SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &releasedLimits, sizeof(releasedLimits)))
 		{
+			result.FailureReason = "Application became ready, but process ownership could not be transferred: " + FormatWindowsProcessError(GetLastError());
+			return;
+		}
+		JOBOBJECT_ASSOCIATE_COMPLETION_PORT releasedCompletion{};
+		if (!SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &releasedCompletion, sizeof(releasedCompletion)))
+		{
+			result.FailureReason = "Application ownership transfer could not release completion observation: " + FormatWindowsProcessError(GetLastError());
 			return;
 		}
 		child.Process.detach();
@@ -138,13 +121,11 @@ namespace Process
 
 	static void WaitForChildReadiness(const ChildProcessRequest& request, WindowsOwnedProcess& child, const WindowsProcessHandle& readinessEvent, ChildProcessResult& result)
 	{
-		const bool bCancellationRequested = request.Cancellation.stop_requested();
-		const HANDLE cancelEventHandle = CreateEventW(nullptr, TRUE, bCancellationRequested, nullptr);
+		const HANDLE cancelEventHandle = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 		WindowsProcessHandle cancelEvent(cancelEventHandle);
 		if (!cancelEvent)
 		{
 			const DWORD eventError = GetLastError();
-			TerminateOwnedWindowsProcess(child);
 			result.FailureReason = "Failed to create the child cancellation event: " + FormatWindowsProcessError(eventError);
 			return;
 		}
@@ -156,6 +137,7 @@ namespace Process
 		while (true)
 		{
 			const DWORD waitResult = WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(), FALSE, 50);
+			const DWORD waitError = waitResult == WAIT_FAILED ? GetLastError() : ERROR_SUCCESS;
 			ConsumeLogOutput(result, request, consumedLogBytes);
 			if (waitResult == WAIT_TIMEOUT)
 			{
@@ -175,12 +157,9 @@ namespace Process
 			if (waitResult == WAIT_OBJECT_0 + 2)
 			{
 				result.bCancelled = true;
-				TerminateOwnedWindowsProcess(child);
 				return;
 			}
 
-			const DWORD waitError = GetLastError();
-			TerminateOwnedWindowsProcess(child);
 			result.FailureReason = "Failed while waiting for application readiness: " + FormatWindowsProcessError(waitError);
 			return;
 		}
@@ -219,12 +198,10 @@ namespace Process
 		}
 		catch (const std::exception& error)
 		{
-			TerminateOwnedWindowsProcess(child);
 			result.FailureReason = error.what();
 		}
 		catch (...)
 		{
-			TerminateOwnedWindowsProcess(child);
 			result.FailureReason = "Child process readiness output failed.";
 		}
 		if (child.Job)
