@@ -62,7 +62,9 @@ public:
 	{
 		for (std::size_t i = 0; i < Capacity; ++i)
 		{
-			if (m_entries[i].Handle.IsValid() && m_entries[i].Callback)
+			const bool bRegistered = m_entries[i].Handle.IsValid();
+			const bool bHasCallback = static_cast<bool>(m_entries[i].Callback);
+			if (bRegistered && bHasCallback)
 			{
 				m_entries[i].Callback(args...);
 			}

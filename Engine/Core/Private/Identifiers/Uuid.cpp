@@ -25,7 +25,9 @@ namespace Identifiers
 		stream << std::hex << std::setfill('0');
 		for (std::size_t index = 0; index < bytes.size(); ++index)
 		{
-			if (index == 4u || index == 6u || index == 8u || index == 10u)
+			const bool bFirstSeparatorPair = index == 4u || index == 6u;
+			const bool bSecondSeparatorPair = index == 8u || index == 10u;
+			if (bFirstSeparatorPair || bSecondSeparatorPair)
 			{
 				stream << '-';
 			}
@@ -38,7 +40,9 @@ namespace Identifiers
 	{
 		constexpr std::string_view variantDigits = "89ab";
 		constexpr std::string_view hexadecimalDigits = "0123456789abcdef";
-		if (value.size() != 36 || value[14] != '4')
+		const bool bValidLength = value.size() == 36;
+		const bool bVersionFour = bValidLength && value[14] == '4';
+		if (!bVersionFour)
 		{
 			return false;
 		}

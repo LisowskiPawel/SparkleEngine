@@ -50,7 +50,8 @@ namespace Logging
 
 		for (char& character : configuredLevel)
 		{
-			if (character >= 'A' && character <= 'Z')
+			const bool bUppercase = character >= 'A' && character <= 'Z';
+			if (bUppercase)
 			{
 				character = static_cast<char>(character - 'A' + 'a');
 			}

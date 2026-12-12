@@ -37,7 +37,9 @@ double Timer::ToUnit(Duration d, TimeUnit u) noexcept
 
 double Timer::GetDelta(TimeDomain domain, TimeUnit unit) const noexcept
 {
-	if (domain == TimeDomain::Unscaled && m_timeInfo.frameIndex == 0)
+	const bool bUnscaled = domain == TimeDomain::Unscaled;
+	const bool bFirstFrame = m_timeInfo.frameIndex == 0;
+	if (bUnscaled && bFirstFrame)
 	{
 		return ToUnit(Duration{1.0 / 60.0}, unit);
 	}

@@ -2,17 +2,12 @@
 
 #include "Core/Public/Paths/FileSystemPaths.h"
 
-#if defined(_WIN32)
-  #define WIN32_LEAN_AND_MEAN
-  #define NOMINMAX
-  #include <Windows.h>
-#endif
+#include <Windows.h>
 
 namespace Filesystem
 {
 	std::filesystem::path GetExecutablePath()
 	{
-#if defined(_WIN32)
 		for (std::size_t capacity = 512u; capacity <= 32768u; capacity *= 2u)
 		{
 			std::wstring buffer(capacity, L'\0');
@@ -28,7 +23,6 @@ namespace Filesystem
 				return std::filesystem::path(buffer);
 			}
 		}
-#endif
 		return {};
 	}
 
@@ -37,5 +31,4 @@ namespace Filesystem
 		const std::filesystem::path executablePath = GetExecutablePath();
 		return executablePath.empty() ? std::filesystem::current_path() : executablePath.parent_path();
 	}
-
 }

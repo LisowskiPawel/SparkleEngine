@@ -8,7 +8,9 @@ namespace Json
 {
 	InputAdmission::InputAdmission(std::string_view input, std::size_t maximumBytes)
 	{
-		if (input.size() > maximumBytes || input.find('\0') != std::string_view::npos)
+		const bool bWithinLimit = input.size() <= maximumBytes;
+		const bool bContainsNul = bWithinLimit && input.find('\0') != std::string_view::npos;
+		if (!bWithinLimit || bContainsNul)
 		{
 			throw Diagnostics::Error("JSON input exceeds its byte limit or contains a raw NUL.");
 		}

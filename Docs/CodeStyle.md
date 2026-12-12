@@ -41,11 +41,11 @@ const auto captureRequest = BuildCaptureRequest(
 
 Shorten or name an expression if its head alone exceeds 200 columns. Prepare meaningful inputs/results before consuming calls. Simple member access, inexpensive `data()/size()`, casts and `std::move` may remain inline when clear.
 
-Use named predicates, handles or scalar comparisons in `if` conditions. **A condition containing a call needs named local results if it spans lines or exceeds 120 characters after whitespace normalization.** This includes accessors, constructors and macro-shaped calls; the general line limit remains 200.
+Prefer one meaningfully named `const bool` per independent check in a compound condition. Compose those booleans in the final `if`, such as `if (bHasPendingSave && bCanWrite)`. Name an intermediate decision when the composition needs more than two terms. A simple single predicate, handle check or scalar comparison can stay in the `if`.
 
 **A boolean initializer/assignment has at most two atomic checks**, including nested groups. Name intermediate facts with small `const bool` expressions and remove redundant gates. A predicate call counts as one check; a variadic fold is one typed producer.
 
-Preserve evaluation order, pointer/bounds guards, short-circuiting and temporary lifetime. Use branch-local work or named results joined by `&&/||` when later work must be skipped. Do not eagerly evaluate both sides, calculate a decision through flag-setting `if/else`, or add a wrapper merely to satisfy the rule.
+Preserve evaluation order, pointer and bounds guards, short-circuiting and temporary lifetime. Keep a dependent check guarded in its initializer or run it inside the branch that makes it safe. A condition containing a call still requires named local results if it spans lines or exceeds 120 characters after whitespace normalization. This includes accessors, constructors and macro-shaped calls. The general line limit remains 200.
 
 Separate substantial I/O, decoding, allocation, setup, submission and UI work into named steps. Keep simple access/casts/ternaries readable rather than fragmenting them. Apply these rules in changed code without unrelated whitespace churn.
 

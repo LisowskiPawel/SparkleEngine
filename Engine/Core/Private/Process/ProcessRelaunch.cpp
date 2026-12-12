@@ -18,7 +18,9 @@ namespace Process
 		const std::filesystem::path executable = Filesystem::GetExecutablePath();
 		std::error_code error;
 		const std::filesystem::path workingDirectory = std::filesystem::current_path(error);
-		if (executable.empty() || error)
+		const bool bHasExecutable = !executable.empty();
+		const bool bHasWorkingDirectory = !error;
+		if (!bHasExecutable || !bHasWorkingDirectory)
 		{
 			return false;
 		}

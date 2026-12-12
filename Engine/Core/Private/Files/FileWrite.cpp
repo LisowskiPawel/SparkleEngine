@@ -30,7 +30,8 @@ namespace Files
 			const DWORD count = static_cast<DWORD>(std::min(remainingBytes, maximumChunkBytes));
 			DWORD written = 0;
 			const bool bChunkWritten = WriteFile(file, bytes.data() + offset, count, &written, nullptr) != FALSE;
-			if (!bChunkWritten || written != count)
+			const bool bFullChunk = written == count;
+			if (!bChunkWritten || !bFullChunk)
 			{
 				bSuccess = false;
 				break;
@@ -144,7 +145,8 @@ namespace Files
 		CleanupTemporaryFile(temporaryPath);
 		const auto bytes = std::as_bytes(std::span(text));
 		const bool bWritten = TryWriteNewFileDurable(temporaryPath, bytes, outErrorMessage);
-		if (bWritten && cancellation.stop_requested())
+		const bool bCanceled = cancellation.stop_requested();
+		if (bWritten && bCanceled)
 		{
 			outErrorMessage = "Document save cancelled before publication.";
 		}

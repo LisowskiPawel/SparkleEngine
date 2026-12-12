@@ -51,7 +51,9 @@ namespace Files
 		replacements.reserve(files.size());
 		for (const FilePublication& file : files)
 		{
-			if (file.StagedPath.empty() || file.PublishedPath.empty())
+			const bool bHasStagedPath = !file.StagedPath.empty();
+			const bool bHasPublishedPath = !file.PublishedPath.empty();
+			if (!bHasStagedPath || !bHasPublishedPath)
 			{
 				throw Diagnostics::Error("Publication paths must not be empty.");
 			}
@@ -72,7 +74,9 @@ namespace Files
 					throw Diagnostics::Error(std::format("Publication path '{}' escapes its output directories.", Strings::ToNarrow(path->native())));
 				}
 				const auto key = Paths::MakePathKey(*path);
-				if (std::filesystem::path(key).filename().native().starts_with(L".publication-") || !paths.insert(key).second)
+				const bool bCoordinationFile = std::filesystem::path(key).filename().native().starts_with(L".publication-");
+				const bool bUniquePath = !bCoordinationFile && paths.insert(key).second;
+				if (!bUniquePath)
 				{
 					throw Diagnostics::Error("Publication paths overlap inputs, outputs or coordination files.");
 				}
@@ -92,12 +96,16 @@ namespace Files
 			}
 			const auto previous = std::filesystem::symlink_status(replacement.File.PublishedPath, error);
 			replacement.bHasPrevious = std::filesystem::exists(previous);
-			if (!std::filesystem::status_known(previous) || (replacement.bHasPrevious && !std::filesystem::is_regular_file(previous)))
+			const bool bDestinationKnown = std::filesystem::status_known(previous);
+			const bool bDestinationSupported = !replacement.bHasPrevious || std::filesystem::is_regular_file(previous);
+			if (!bDestinationKnown || !bDestinationSupported)
 			{
 				throw Diagnostics::Error("Publication destination is not a regular file.");
 			}
 			const auto backup = std::filesystem::symlink_status(replacement.BackupPath, error);
-			if (!std::filesystem::status_known(backup) || std::filesystem::exists(backup))
+			const bool bBackupKnown = std::filesystem::status_known(backup);
+			const bool bBackupExists = std::filesystem::exists(backup);
+			if (!bBackupKnown || bBackupExists)
 			{
 				throw Diagnostics::Error("Publication has an orphaned backup. Clean generated output and cook again.");
 			}
@@ -108,7 +116,8 @@ namespace Files
 	{
 		for (FileSetReplacement& replacement : replacements)
 		{
-			if (commit && commit->IsCanceled())
+			const bool bCanceled = commit && commit->IsCanceled();
+			if (bCanceled)
 			{
 				throw Diagnostics::Error("Cook canceled during publication.");
 			}

@@ -81,7 +81,8 @@ namespace Files
 		auto& replacements = publisher.Replacements;
 		const auto markedRoots = replacements.empty() ? std::span<const std::filesystem::path>{} : std::span<const std::filesystem::path>{publisher.Roots};
 		RequirePublicationInputs(replacements);
-		if (commit && !commit->Begin())
+		const bool bCanceledBeforeReplacement = commit && !commit->Begin();
+		if (bCanceledBeforeReplacement)
 		{
 			throw Diagnostics::Error("Cook canceled before publication.");
 		}
@@ -90,7 +91,8 @@ namespace Files
 		{
 			MarkPublicationsIncomplete(markedRoots);
 			ReplaceFileSet(replacements, commit);
-			if (commit && !commit->Accept())
+			const bool bCanceledDuringReplacement = commit && !commit->Accept();
+			if (bCanceledDuringReplacement)
 			{
 				throw Diagnostics::Error("Cook canceled during publication.");
 			}

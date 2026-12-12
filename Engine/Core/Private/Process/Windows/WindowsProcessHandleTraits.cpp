@@ -1,6 +1,5 @@
 #include "Process/Windows/ChildProcessWindows.h"
 
-#if defined(_WIN32)
 namespace Process
 {
 	HANDLE WindowsProcessHandleTraits::make_default() noexcept
@@ -18,4 +17,3 @@ namespace Process
 		CloseHandle(handle);
 	}
 }
-#endif

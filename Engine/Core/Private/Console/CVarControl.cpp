@@ -7,18 +7,10 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Strings/StringUtils.h"
 
+#include <algorithm>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogCoreCVarControl, "Core.Console.Control");
-
-static bool MatchesCVarFilter(const ConsoleVariableBase& variable, std::string_view filter)
-{
-	if (filter.empty() || Strings::ContainsIgnoreCase(variable.GetName(), filter))
-	{
-		return true;
-	}
-	return Strings::ContainsIgnoreCase(variable.GetDescription(), filter);
-}
 
 static bool CollectFilteredCVars(ConsoleVariableRegistry& registry, const CVarControlRequest& request, std::vector<ConsoleVariableBase*>& variables, std::string& outError)
 {
@@ -27,9 +19,12 @@ static bool CollectFilteredCVars(ConsoleVariableRegistry& registry, const CVarCo
 		outError = "List does not accept entries.";
 		return false;
 	}
+	const bool bUnfiltered = request.Filter.empty();
 	for (ConsoleVariableBase* variable : registry.GetVariables())
 	{
-		if (MatchesCVarFilter(*variable, request.Filter))
+		const bool bMatchesNameOrUnfiltered = bUnfiltered || Strings::ContainsIgnoreCase(variable->GetName(), request.Filter);
+		const bool bMatchesDescription = !bMatchesNameOrUnfiltered && Strings::ContainsIgnoreCase(variable->GetDescription(), request.Filter);
+		if (bMatchesNameOrUnfiltered || bMatchesDescription)
 		{
 			variables.push_back(variable);
 		}
@@ -45,12 +40,18 @@ static bool ResolveCVarControlVariables(ConsoleVariableRegistry& registry, const
 	}
 
 	constexpr std::size_t maximumBatchSize = 64;
-	if (request.Operation != CVarControlOperation::Query && request.Operation != CVarControlOperation::Set)
+	const bool bIsQuery = request.Operation == CVarControlOperation::Query;
+	const bool bIsSet = request.Operation == CVarControlOperation::Set;
+	if (!bIsQuery && !bIsSet)
 	{
 		outError = "Invalid CVar operation.";
 		return false;
 	}
-	if (request.Entries.empty() || request.Entries.size() > maximumBatchSize || !request.Filter.empty())
+	const bool bHasEntries = !request.Entries.empty();
+	const bool bWithinBatchLimit = request.Entries.size() <= maximumBatchSize;
+	const bool bValidBatchSize = bHasEntries && bWithinBatchLimit;
+	const bool bHasFilter = !request.Filter.empty();
+	if (!bValidBatchSize || bHasFilter)
 	{
 		outError = "Query/Set requires 1 through 64 entries and no filter.";
 		return false;
@@ -64,15 +65,12 @@ static bool ResolveCVarControlVariables(ConsoleVariableRegistry& registry, const
 			outError = "unknown CVar: " + entry.Name;
 			return false;
 		}
-		for (const ConsoleVariableBase* previous : variables)
+		if (std::ranges::find(variables, variable) != variables.end())
 		{
-			if (previous == variable)
-			{
-				outError = "duplicate CVar: " + entry.Name;
-				return false;
-			}
+			outError = "duplicate CVar: " + entry.Name;
+			return false;
 		}
-		if (request.Operation == CVarControlOperation::Set)
+		if (bIsSet)
 		{
 			std::string error;
 			if (!variable->ValidateValueFromString(entry.Value, error))

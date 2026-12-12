@@ -28,7 +28,9 @@ namespace Formatting
 	bool TryParseHexUInt64(std::string_view text, std::uint64_t& outValue) noexcept
 	{
 		std::string_view trimmed = Strings::TrimAsciiWhitespace(text);
-		if (trimmed.starts_with("0x") || trimmed.starts_with("0X"))
+		const bool bLowercasePrefix = trimmed.starts_with("0x");
+		const bool bUppercasePrefix = trimmed.starts_with("0X");
+		if (bLowercasePrefix || bUppercasePrefix)
 		{
 			trimmed.remove_prefix(2);
 		}

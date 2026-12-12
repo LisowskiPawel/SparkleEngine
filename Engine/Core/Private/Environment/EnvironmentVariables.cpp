@@ -16,7 +16,10 @@ namespace Environment
 
 		char* rawValue = nullptr;
 		size_t requiredLength = 0;
-		if (_dupenv_s(&rawValue, &requiredLength, name) != 0 || rawValue == nullptr || requiredLength <= 1)
+		const bool bRead = _dupenv_s(&rawValue, &requiredLength, name) == 0;
+		const bool bHasBuffer = rawValue != nullptr;
+		const bool bNonempty = bHasBuffer && requiredLength > 1;
+		if (!bRead || !bNonempty)
 		{
 			std::free(rawValue);
 			return false;

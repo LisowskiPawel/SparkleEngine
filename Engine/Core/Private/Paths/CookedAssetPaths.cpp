@@ -77,7 +77,11 @@ namespace Paths
 {
 	bool IsSceneAssetName(const std::filesystem::path& path)
 	{
-		if (!path.has_filename() || path.has_root_path() || path.has_extension())
+		const bool bHasFilename = path.has_filename();
+		const bool bHasRoot = path.has_root_path();
+		const bool bRelativeName = bHasFilename && !bHasRoot;
+		const bool bHasExtension = path.has_extension();
+		if (!bRelativeName || bHasExtension)
 		{
 			return false;
 		}
@@ -90,7 +94,9 @@ namespace Paths
 		const auto root = Filesystem::GetCookedAssetRootPath() / "SceneManifests";
 		auto path = root / sceneAsset;
 		path += ".sscn";
-		if (!IsSceneAssetName(sceneAsset) || !IsUnderRoot(path, root))
+		const bool bValidName = IsSceneAssetName(sceneAsset);
+		const bool bContained = bValidName && IsUnderRoot(path, root);
+		if (!bContained)
 		{
 			throw Diagnostics::Error("Invalid scene asset name: " + sceneAsset.generic_string());
 		}

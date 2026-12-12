@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#if defined(_WIN32)
 namespace Process
 {
 	static void ConsumeLogOutput(Process::ChildProcessResult& result, const Process::ChildProcessRequest& request, std::uint64_t& consumedBytes)
@@ -35,11 +34,7 @@ namespace Process
 			{
 				break;
 			}
-			result.CapturedOutput.append(buffer.data(), static_cast<std::size_t>(bytesRead));
-			if (request.OutputCallback)
-			{
-				request.OutputCallback(std::string_view(buffer.data(), static_cast<std::size_t>(bytesRead)));
-			}
+			CaptureChildOutput(request, result, std::string_view(buffer.data(), static_cast<std::size_t>(bytesRead)));
 			consumedBytes += static_cast<std::uint64_t>(bytesRead);
 		}
 	}
@@ -191,32 +186,31 @@ namespace Process
 		}
 	}
 
-	ChildProcessResult RunWindowsChildProcessUntilReady(const ChildProcessRequest& request)
+	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, ChildProcessResult& result)
 	{
-		ChildProcessResult result;
 		if (request.LogPath.empty())
 		{
 			result.FailureReason = "A readiness-based child process requires a durable log path.";
-			return result;
+			return;
 		}
 
 		WindowsProcessHandle readinessEvent;
 		std::wstring eventName;
 		if (!CreateChildReadinessEvent(readinessEvent, eventName, result))
 		{
-			return result;
+			return;
 		}
 		WindowsProcessHandle outputFile;
 		if (!OpenChildReadinessLog(request.LogPath, outputFile, result))
 		{
-			return result;
+			return;
 		}
 
 		const auto environmentOverrides = BuildReadinessEnvironment(request, eventName);
 		WindowsOwnedProcess child;
 		if (!LaunchOwnedWindowsProcess(request, environmentOverrides, outputFile.get(), result, child))
 		{
-			return result;
+			return;
 		}
 		outputFile.reset();
 		try
@@ -238,7 +232,5 @@ namespace Process
 			TerminateOwnedWindowsProcess(child);
 			AppendWindowsProcessTerminationFailure(child, result);
 		}
-		return result;
 	}
 }
-#endif

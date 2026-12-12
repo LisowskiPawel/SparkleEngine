@@ -23,7 +23,9 @@ namespace Files
 		std::error_code error;
 		const auto absoluteRoot = std::filesystem::absolute(root);
 		auto normalized = std::filesystem::weakly_canonical(absoluteRoot, error);
-		if (error || normalized == normalized.root_path())
+		const bool bRootResolved = !error;
+		const bool bVolumeRoot = bRootResolved && normalized == normalized.root_path();
+		if (!bRootResolved || bVolumeRoot)
 		{
 			throw Diagnostics::Error("Publication root must be a named output directory.");
 		}
@@ -97,7 +99,9 @@ namespace Files
 	static void RequireCompletePublication(const std::filesystem::path& root)
 	{
 		std::error_code error;
-		if (std::filesystem::exists(root / ".publication-incomplete", error) || error)
+		const bool bPublicationIncomplete = std::filesystem::exists(root / ".publication-incomplete", error);
+		const bool bMarkerChecked = !error;
+		if (bPublicationIncomplete || !bMarkerChecked)
 		{
 			const std::string message = std::format("Incomplete publication at '{}'. Clean this generated output and cook again.", Strings::ToNarrow(root.native()));
 			throw Diagnostics::Error(message);

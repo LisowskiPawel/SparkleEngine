@@ -102,7 +102,8 @@ namespace Hash
 		{
 			input.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
 			const std::streamsize bytesRead = input.gcount();
-			if (bytesRead > 0 && !context.Update(buffer.data(), static_cast<std::size_t>(bytesRead), outErrorMessage))
+			const bool bUpdateFailed = bytesRead > 0 && !context.Update(buffer.data(), static_cast<std::size_t>(bytesRead), outErrorMessage);
+			if (bUpdateFailed)
 			{
 				return false;
 			}
@@ -133,7 +134,8 @@ namespace Hash
 		Sha256Context context;
 		const bool bInitialized = context.Initialize(outErrorMessage);
 		const bool bUpdated = bInitialized && context.Update(bytes.data(), bytes.size(), outErrorMessage);
-		if (!bUpdated || !context.Finish(hash, outErrorMessage))
+		const bool bFinished = bUpdated && context.Finish(hash, outErrorMessage);
+		if (!bFinished)
 		{
 			outHashHex.clear();
 			return false;

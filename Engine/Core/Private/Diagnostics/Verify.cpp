@@ -7,9 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-#if defined(_WIN32)
-  #include <Windows.h>
-#endif
+#include <Windows.h>
 
 namespace Diagnostics
 {
@@ -39,7 +37,7 @@ namespace Diagnostics
 			std::fputc('\n', stderr);
 			std::fflush(stderr);
 		}
-#if defined(_WIN32) && !defined(NDEBUG)
+#if !defined(NDEBUG)
 		if (::IsDebuggerPresent())
 		{
 			::DebugBreak();
@@ -51,9 +49,7 @@ namespace Diagnostics
 	[[noreturn]] void CheckHResult(std::int32_t result, const char* expression, const char* file, std::uint32_t line) noexcept
 	{
 		std::array<char, 512> systemMessage{};
-#if defined(_WIN32)
 		::FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, static_cast<DWORD>(result), 0, systemMessage.data(), static_cast<DWORD>(systemMessage.size()), nullptr);
-#endif
 		std::string_view suffix(systemMessage.data());
 		while (!suffix.empty() && (suffix.back() == '\r' || suffix.back() == '\n'))
 		{

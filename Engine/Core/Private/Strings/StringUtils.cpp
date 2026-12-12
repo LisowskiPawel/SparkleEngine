@@ -37,7 +37,10 @@ namespace Strings
 	static std::string_view Unquote(std::string_view str) noexcept
 	{
 		constexpr std::size_t quoteCharacterCount = 2;
-		if (str.size() >= quoteCharacterCount && str.front() == '"' && str.back() == '"')
+		const bool bCanHaveQuotes = str.size() >= quoteCharacterCount;
+		const bool bStartsWithQuote = bCanHaveQuotes && str.front() == '"';
+		const bool bQuoted = bStartsWithQuote && str.back() == '"';
+		if (bQuoted)
 		{
 			return str.substr(1, str.size() - quoteCharacterCount);
 		}
@@ -65,7 +68,8 @@ namespace Strings
 			const std::size_t separatorIndex = str.find(separator, start);
 			const std::size_t end = separatorIndex == std::string_view::npos ? str.size() : separatorIndex;
 			const std::string_view field = str.substr(start, end - start);
-			if (bKeepEmptyFields || !field.empty())
+			const bool bHasField = !field.empty();
+			if (bKeepEmptyFields || bHasField)
 			{
 				fields.push_back(field);
 			}

@@ -4,7 +4,6 @@
 
 #include <stdexcept>
 
-#if defined(_WIN32)
 namespace Process
 {
 	std::wstring BuildWindowsChildCommandLine(const Process::ChildProcessRequest& request)
@@ -23,4 +22,3 @@ namespace Process
 	}
 
 }
-#endif

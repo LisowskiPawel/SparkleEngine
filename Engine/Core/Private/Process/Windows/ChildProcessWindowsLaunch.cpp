@@ -1,15 +1,14 @@
 #include "Process/Windows/ChildProcessWindows.h"
 #include "Process/Windows/ChildProcessWindowsArguments.h"
 
-#if defined(_WIN32)
-  #include <boost/process/v2/environment.hpp>
-  #include <boost/process/v2/start_dir.hpp>
-  #include <boost/process/v2/stdio.hpp>
-  #include <boost/process/v2/windows/default_launcher.hpp>
-  #include <algorithm>
-  #include <cstddef>
-  #include <system_error>
-  #include <utility>
+#include <boost/process/v2/environment.hpp>
+#include <boost/process/v2/start_dir.hpp>
+#include <boost/process/v2/stdio.hpp>
+#include <boost/process/v2/windows/default_launcher.hpp>
+#include <algorithm>
+#include <cstddef>
+#include <system_error>
+#include <utility>
 
 namespace Process
 {
@@ -51,7 +50,8 @@ namespace Process
 				return child.TerminationError = error == WAIT_TIMEOUT ? ERROR_TIMEOUT : error;
 			}
 			const bool bOwnJob = key == reinterpret_cast<ULONG_PTR>(child.Job.get());
-			if (bOwnJob && message == JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO)
+			const bool bZeroProcessNotification = message == JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO;
+			if (bOwnJob && bZeroProcessNotification)
 			{
 				JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
 				const bool bAccountingRead = QueryInformationJobObject(child.Job.get(), JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr) != FALSE;
@@ -170,7 +170,9 @@ namespace Process
 
 	void AppendWindowsProcessTerminationFailure(const WindowsOwnedProcess& process, ChildProcessResult& result)
 	{
-		if (process.TerminationError != ERROR_SUCCESS && process.TerminationError != ERROR_IO_PENDING)
+		const bool bSettled = process.TerminationError == ERROR_SUCCESS;
+		const bool bTerminationPending = process.TerminationError == ERROR_IO_PENDING;
+		if (!bSettled && !bTerminationPending)
 		{
 			if (!result.FailureReason.empty())
 			{
@@ -208,7 +210,7 @@ namespace Process
 		{
 			WindowsProcessHandle input;
 			const HANDLE parentInput = GetStdHandle(STD_INPUT_HANDLE);
-			if (parentInput && parentInput != INVALID_HANDLE_VALUE)
+			if (WindowsProcessHandleTraits::is_allocated(parentInput))
 			{
 				HANDLE inheritedInput = nullptr;
 				const bool bInputCopied = DuplicateHandle(GetCurrentProcess(), parentInput, GetCurrentProcess(), &inheritedInput, 0, TRUE, DUPLICATE_SAME_ACCESS) != FALSE;
@@ -257,4 +259,3 @@ namespace Process
 		}
 	}
 }
-#endif

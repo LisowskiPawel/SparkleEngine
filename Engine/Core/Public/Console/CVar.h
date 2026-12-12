@@ -116,11 +116,7 @@ private:
 		{
 			return std::to_string(static_cast<std::underlying_type_t<T>>(value));
 		}
-		else if constexpr (std::is_integral_v<T>)
-		{
-			return std::to_string(value);
-		}
-		else if constexpr (std::is_floating_point_v<T>)
+		else if constexpr (std::is_arithmetic_v<T>)
 		{
 			return std::to_string(value);
 		}

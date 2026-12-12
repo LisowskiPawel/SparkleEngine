@@ -2,21 +2,20 @@
 
 #include "Process/ChildProcess.h"
 
-#if defined(_WIN32)
-  #ifndef NOMINMAX
-	#define NOMINMAX
-  #endif
-  #ifndef WIN32_LEAN_AND_MEAN
-	#define WIN32_LEAN_AND_MEAN
-  #endif
-  #include <Windows.h>
+#ifndef NOMINMAX
+  #define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+#endif
+#include <Windows.h>
 
-  #include <string>
-  #include <string_view>
-  #include <vector>
-  #include <boost/asio/io_context.hpp>
-  #include <boost/process/v2/process.hpp>
-  #include <boost/scope/unique_resource.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
+#include <boost/asio/io_context.hpp>
+#include <boost/process/v2/process.hpp>
+#include <boost/scope/unique_resource.hpp>
 
 namespace Process
 {
@@ -47,8 +46,7 @@ namespace Process
 	    HANDLE outputHandle,
 	    ChildProcessResult& result,
 	    WindowsOwnedProcess& outProcess);
-	ChildProcessResult RunWindowsChildProcess(const ChildProcessRequest& request);
-	ChildProcessResult RunWindowsChildProcessUntilReady(const ChildProcessRequest& request);
-	ChildProcessResult RunWindowsChildProcessToExit(const ChildProcessRequest& request);
+	void CaptureChildOutput(const ChildProcessRequest& request, ChildProcessResult& result, std::string_view output);
+	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, ChildProcessResult& result);
+	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, ChildProcessResult& result);
 }
-#endif

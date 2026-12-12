@@ -35,7 +35,10 @@ namespace PathFormatting
 		sanitized.reserve(segment.size());
 		for (const char character : segment)
 		{
-			if (IsAsciiAlphaNumeric(character) || character == '_' || character == '-' || character == '.')
+			const bool bAlphanumeric = IsAsciiAlphaNumeric(character);
+			const bool bSeparator = character == '_' || character == '-';
+			const bool bAllowedPunctuation = bSeparator || character == '.';
+			if (bAlphanumeric || bAllowedPunctuation)
 			{
 				sanitized.push_back(character);
 			}

@@ -1,20 +1,19 @@
 #include "Process/Windows/ChildProcessWindows.h"
 #include "Process/Windows/ChildProcessWindowsPipe.h"
 
-#if defined(_WIN32)
-  #include <boost/asio/awaitable.hpp>
-  #include <boost/asio/bind_cancellation_slot.hpp>
-  #include <boost/asio/cancellation_signal.hpp>
-  #include <boost/asio/co_spawn.hpp>
-  #include <boost/asio/readable_pipe.hpp>
-  #include <boost/asio/redirect_error.hpp>
-  #include <boost/asio/use_awaitable.hpp>
-  #include <boost/asio/windows/object_handle.hpp>
-  #include <array>
-  #include <exception>
-  #include <fstream>
-  #include <optional>
-  #include <stop_token>
+#include <boost/asio/awaitable.hpp>
+#include <boost/asio/bind_cancellation_slot.hpp>
+#include <boost/asio/cancellation_signal.hpp>
+#include <boost/asio/co_spawn.hpp>
+#include <boost/asio/readable_pipe.hpp>
+#include <boost/asio/redirect_error.hpp>
+#include <boost/asio/use_awaitable.hpp>
+#include <boost/asio/windows/object_handle.hpp>
+#include <array>
+#include <exception>
+#include <fstream>
+#include <optional>
+#include <stop_token>
 
 namespace Process
 {
@@ -35,19 +34,6 @@ namespace Process
 		return true;
 	}
 
-	static void ConsumeOutput(ChildProcessResult& result, const ChildProcessOutputCallback& outputCallback, std::ofstream& log, const char* data, std::size_t size)
-	{
-		result.CapturedOutput.append(data, size);
-		if (outputCallback)
-		{
-			outputCallback(std::string_view(data, size));
-		}
-		if (log.is_open())
-		{
-			log.write(data, static_cast<std::streamsize>(size));
-		}
-	}
-
 	static Asio::awaitable<void> ReadChildOutput(const ChildProcessRequest& request, WindowsOwnedProcess& child, Asio::readable_pipe& reader, std::ofstream& log, ChildProcessResult& result)
 	{
 		std::array<char, 4096> bytes{};
@@ -57,8 +43,9 @@ namespace Process
 			const auto size = co_await reader.async_read_some(Asio::buffer(bytes), Asio::redirect_error(Asio::use_awaitable, error));
 			if (size != 0)
 			{
-				ConsumeOutput(result, request.OutputCallback, log, bytes.data(), size);
-				if (log.is_open() && !log)
+				CaptureChildOutput(request, result, std::string_view(bytes.data(), size));
+				const bool bLogWriteFailed = log.is_open() && !log.write(bytes.data(), static_cast<std::streamsize>(size));
+				if (bLogWriteFailed)
 				{
 					throw std::runtime_error("Failed to write child process log.");
 				}
@@ -172,7 +159,8 @@ namespace Process
 			catch (const boost::system::system_error& error)
 			{
 				const bool bOperationAborted = error.code() == Asio::error::operation_aborted;
-				if (!bOperationAborted || child.TerminationError == ERROR_SUCCESS)
+				const bool bChildSettled = child.TerminationError == ERROR_SUCCESS;
+				if (!bOperationAborted || bChildSettled)
 				{
 					result.FailureReason = error.what();
 				}
@@ -189,31 +177,32 @@ namespace Process
 		if (log.is_open())
 		{
 			log.flush();
-			if (!log && result.FailureReason.empty())
+			const bool bFlushFailed = !log;
+			const bool bHasFailure = !result.FailureReason.empty();
+			if (bFlushFailed && !bHasFailure)
 			{
 				result.FailureReason = "Failed to write child process log.";
 			}
 		}
 	}
 
-	ChildProcessResult RunWindowsChildProcessToExit(const ChildProcessRequest& request)
+	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, ChildProcessResult& result)
 	{
-		ChildProcessResult result;
 		WindowsProcessHandle readPipe;
 		WindowsProcessHandle writePipe;
 		if (!CreateChildOutputPipe(readPipe, writePipe, result))
 		{
-			return result;
+			return;
 		}
 		std::ofstream log;
 		if (!OpenChildOutputLog(request.LogPath, log, result))
 		{
-			return result;
+			return;
 		}
 		WindowsOwnedProcess child;
 		if (!LaunchOwnedWindowsProcess(request, request.Environment, writePipe.get(), result, child))
 		{
-			return result;
+			return;
 		}
 		writePipe.reset();
 		try
@@ -227,7 +216,5 @@ namespace Process
 		}
 		TerminateOwnedWindowsProcess(child);
 		AppendWindowsProcessTerminationFailure(child, result);
-		return result;
 	}
 }
-#endif

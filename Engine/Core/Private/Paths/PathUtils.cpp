@@ -16,36 +16,29 @@ namespace Paths
 
 	std::optional<std::filesystem::path> TryMakeRelativeUnderRoot(const std::filesystem::path& path, const std::filesystem::path& root)
 	{
-		if (path.empty() || root.empty())
+		const bool bHasPath = !path.empty();
+		const bool bHasRoot = !root.empty();
+		if (!bHasPath || !bHasRoot)
 		{
 			return std::nullopt;
 		}
 
 		std::error_code ec;
 		std::filesystem::path relativePath = std::filesystem::relative(path, root, ec);
-		if (ec || relativePath.empty())
+		const bool bRelativePathResolved = !ec;
+		const bool bHasRelativePath = !relativePath.empty();
+		if (!bRelativePathResolved || !bHasRelativePath)
 		{
 			return std::nullopt;
 		}
-		if (relativePath.is_absolute() || *relativePath.begin() == "..")
+		const bool bAbsolutePath = relativePath.is_absolute();
+		const bool bTraversesParent = *relativePath.begin() == "..";
+		if (bAbsolutePath || bTraversesParent)
 		{
 			return std::nullopt;
 		}
 
 		return relativePath;
-	}
-
-	std::string_view GetFileName(std::string_view path) noexcept
-	{
-		for (std::size_t index = path.size(); index > 0; --index)
-		{
-			if (path[index - 1] == '/' || path[index - 1] == '\\')
-			{
-				return path.substr(index);
-			}
-		}
-
-		return path;
 	}
 
 	std::filesystem::path Normalize(const std::filesystem::path& path)

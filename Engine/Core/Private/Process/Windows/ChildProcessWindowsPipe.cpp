@@ -2,7 +2,6 @@
 #include <atomic>
 #include <string>
 
-#if defined(_WIN32)
 namespace Process
 {
 	bool CreateChildOutputPipe(WindowsProcessHandle& readPipe, WindowsProcessHandle& writePipe, ChildProcessResult& result)
@@ -27,7 +26,9 @@ namespace Process
 			result.FailureReason = "Failed to open child output pipe: " + FormatWindowsProcessError(GetLastError());
 			return false;
 		}
-		if (!ConnectNamedPipe(readPipe.get(), nullptr) && GetLastError() != ERROR_PIPE_CONNECTED)
+		const bool bConnected = ConnectNamedPipe(readPipe.get(), nullptr) != FALSE;
+		const bool bConnectFailed = !bConnected && GetLastError() != ERROR_PIPE_CONNECTED;
+		if (bConnectFailed)
 		{
 			result.FailureReason = "Failed to connect child output pipe: " + FormatWindowsProcessError(GetLastError());
 			return false;
@@ -36,4 +37,3 @@ namespace Process
 		return true;
 	}
 }
-#endif

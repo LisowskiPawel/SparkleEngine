@@ -21,16 +21,18 @@ namespace Files
 		}
 
 		const std::ifstream::pos_type fileSize = input.tellg();
-		if (fileSize == 0 && !bAllowEmpty)
+		const bool bEmpty = fileSize == 0;
+		if (bEmpty && !bAllowEmpty)
 		{
 			const std::string displayPath = Strings::ToNarrow(path.wstring());
 			outErrorMessage = std::format("'{}' is empty", displayPath);
 			return false;
 		}
-		const bool bInvalidSize = fileSize < 0 || static_cast<std::uint64_t>(fileSize) > maximumBytes;
 		const auto streamSizeLimit = static_cast<std::uint64_t>((std::numeric_limits<std::streamsize>::max)());
-		const auto storageLimit = std::min<std::uint64_t>(output.max_size(), streamSizeLimit);
-		if (bInvalidSize || static_cast<std::uint64_t>(fileSize) > storageLimit)
+		const auto readLimit = std::min<std::uint64_t>({maximumBytes, output.max_size(), streamSizeLimit});
+		const bool bSizeKnown = fileSize >= 0;
+		const bool bWithinReadLimit = static_cast<std::uint64_t>(fileSize) <= readLimit;
+		if (!bSizeKnown || !bWithinReadLimit)
 		{
 			const std::string displayPath = Strings::ToNarrow(path.wstring());
 			outErrorMessage = std::format("'{}' is too large to load", displayPath);
@@ -42,7 +44,8 @@ namespace Files
 		input.read(reinterpret_cast<char*>(output.data()), static_cast<std::streamsize>(fileSize));
 		const bool bReadComplete = static_cast<bool>(input);
 		const bool bAtEnd = bReadComplete && input.peek() == std::ifstream::traits_type::eof();
-		if (!bAtEnd || input.bad())
+		const bool bReadFailed = input.bad();
+		if (!bAtEnd || bReadFailed)
 		{
 			const std::string displayPath = Strings::ToNarrow(path.wstring());
 			outErrorMessage = std::format("Failed to read '{}'", displayPath);

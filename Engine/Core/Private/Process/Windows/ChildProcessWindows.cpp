@@ -1,8 +1,7 @@
 #include "Process/Windows/ChildProcessWindows.h"
 
-#if defined(_WIN32)
-  #include <boost/system/error_code.hpp>
-  #include <system_error>
+#include <boost/system/error_code.hpp>
+#include <system_error>
 
 namespace Process
 {
@@ -11,7 +10,16 @@ namespace Process
 		return boost::system::system_category().message(static_cast<int>(code));
 	}
 
-	ChildProcessResult RunWindowsChildProcess(const ChildProcessRequest& request)
+	void CaptureChildOutput(const ChildProcessRequest& request, ChildProcessResult& result, std::string_view output)
+	{
+		result.CapturedOutput.append(output);
+		if (request.OutputCallback)
+		{
+			request.OutputCallback(output);
+		}
+	}
+
+	ChildProcessResult RunChildProcess(const ChildProcessRequest& request)
 	{
 		ChildProcessResult result;
 		if (request.ExecutablePath.empty())
@@ -35,7 +43,14 @@ namespace Process
 				return result;
 			}
 		}
-		return request.ReadinessValue.has_value() ? RunWindowsChildProcessUntilReady(request) : RunWindowsChildProcessToExit(request);
+		if (request.ReadinessValue)
+		{
+			RunWindowsChildProcessUntilReady(request, result);
+		}
+		else
+		{
+			RunWindowsChildProcessToExit(request, result);
+		}
+		return result;
 	}
 }
-#endif

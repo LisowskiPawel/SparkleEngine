@@ -20,14 +20,13 @@ ConsoleVariableRegistry& ConsoleVariableRegistry::Get() noexcept
 
 void ConsoleVariableRegistry::Register(ConsoleVariableBase& variable) noexcept
 {
-	const auto [iterator, bInserted] = m_variablesByName.emplace(variable.GetName(), &variable);
+	const bool bInserted = m_variablesByName.emplace(variable.GetName(), &variable).second;
 	if (!bInserted)
 	{
 		const std::string message = "ConsoleVariableRegistry: Duplicate cvar registration for '" + std::string(variable.GetName()) + "'";
 		Diagnostics::Fatal(LogCoreConsole, __FILE__, __LINE__, message);
 	}
 
-	(void) iterator;
 	m_variables.push_back(&variable);
 }
 

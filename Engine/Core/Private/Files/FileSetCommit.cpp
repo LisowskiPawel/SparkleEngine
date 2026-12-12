@@ -64,7 +64,9 @@ namespace Files
 	{
 		const auto name = MappingName(m_name);
 		m_mapping->handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(LONG), name.c_str());
-		if (!m_mapping->handle || GetLastError() == ERROR_ALREADY_EXISTS)
+		const bool bMappingOpened = m_mapping->handle != nullptr;
+		const bool bMappingExists = bMappingOpened && GetLastError() == ERROR_ALREADY_EXISTS;
+		if (!bMappingOpened || bMappingExists)
 		{
 			throw Diagnostics::Error("Could not create cook publication control.");
 		}
@@ -103,7 +105,9 @@ namespace Files
 	bool FileSetCommit::RequestStop() noexcept
 	{
 		const auto state = m_mapping->Change(CommitState::CanceledBeforeReplacement, CommitState::Preparing);
-		if (state == CommitState::Preparing || state == CommitState::CanceledBeforeReplacement)
+		const bool bWasPreparing = state == CommitState::Preparing;
+		const bool bAlreadyCanceled = state == CommitState::CanceledBeforeReplacement;
+		if (bWasPreparing || bAlreadyCanceled)
 		{
 			return true;
 		}
