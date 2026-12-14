@@ -22,3 +22,4 @@ namespace Filesystem
 
 	const FileSystemPathState& GetFileSystemPathState(const std::filesystem::path& normalizedWorkspaceRoot = {}, const std::filesystem::path& normalizedCookedRoot = {});
 } 
+ 
