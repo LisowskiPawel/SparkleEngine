@@ -1,54 +1,36 @@
 #pragma once
 
-#include "Operations/LauncherOperationExecution.h"
-#include "Gui/Models/LauncherLevelUiModel.h"
-#include <QtCore/QObject>
-#include <QtCore/QPointer>
 #include <QtWidgets/QWidget>
+
 #include <filesystem>
-#include <functional>
 
 class QLabel;
 class QPushButton;
 class QVBoxLayout;
-class QScrollArea;
 
 namespace SparkleLauncher
 {
-	class LauncherSettings;
-	class LauncherSceneView;
+	class SceneGrid;
 
-	class LauncherSceneCatalog final : public QObject
+	class LauncherSceneCatalog final : public QWidget
 	{
 		Q_OBJECT
 
 	public:
-		LauncherSceneCatalog(
-		    const std::filesystem::path& workspaceRoot,
-		    LauncherSettings& settings,
-		    std::function<QString(LauncherOperationInputs, const QString&)> startOperation,
-		    QWidget& dialogParent);
-		~LauncherSceneCatalog() override;
-		void AddSceneSelection(QVBoxLayout& layout, QScrollArea& scrollArea);
-		void Refresh();
-		void CompleteOperation(const QString& runId);
+		explicit LauncherSceneCatalog(const std::filesystem::path& workspace, QWidget* parent);
+		void Refresh(const std::string& graphicsApi);
+		void SetBusy(bool bBusy);
 
 	signals:
-		void CatalogReloadRequested();
-		void FocusableWidgetCreated(QWidget* widget);
+		void ReloadRequested();
+		void LevelRequested(const QString& id, bool bSync);
 
 	private:
-		void DispatchAction(const QString& levelId, LauncherLevelAction action);
-
-		const std::filesystem::path& m_workspaceRoot;
-		LauncherSettings& m_settings;
-		std::function<QString(LauncherOperationInputs, const QString&)> m_startOperation;
-		QWidget& m_dialogParent;
-		QString m_openingRunId;
-		QString m_openingLevelId;
-		LauncherLevelUiModel m_levelModel;
-		QPointer<LauncherSceneView> m_view;
-		QPointer<QLabel> m_catalogMessage;
-		QPointer<QPushButton> m_reloadCatalogButton;
+		const std::filesystem::path& m_workspace;
+		QLabel* m_error;
+		QPushButton* m_reload;
+		QVBoxLayout* m_layout;
+		SceneGrid* m_grid = nullptr;
+		bool m_bBusy = false;
 	};
 }

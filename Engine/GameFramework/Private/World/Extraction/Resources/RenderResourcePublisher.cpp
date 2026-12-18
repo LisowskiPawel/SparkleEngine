@@ -8,16 +8,6 @@
 
 namespace ECS
 {
-	static void PublishInstanceGroups(std::span<const SceneMeshInstanceGroupData> instanceGroups, RenderSceneDelta& delta)
-	{
-		delta.InstanceGroups.bPublished = true;
-		delta.InstanceGroups.Values.reserve(instanceGroups.size());
-		for (const SceneMeshInstanceGroupData& group : instanceGroups)
-		{
-			delta.InstanceGroups.Values.push_back({group.meshAssetId, group.meshAssetIndex, group.materialHandle, group.firstInstance, group.instanceCount, group.groupKind});
-		}
-	}
-
 	void RenderResourcePublisher::Publish(
 	    std::span<const SceneMeshInstanceGroupData> instanceGroups,
 	    const std::optional<SkyEnvironment>& sky,
@@ -27,7 +17,7 @@ namespace ECS
 		const auto sceneIdentity = static_cast<std::uint32_t>(delta.SceneGeneration);
 		if (delta.bResetScene)
 		{
-			PublishInstanceGroups(instanceGroups, delta);
+			delta.InstanceGroups.assign(instanceGroups.begin(), instanceGroups.end());
 			delta.Materials = resources ? resources->CaptureMaterials(sceneIdentity) : RenderMaterialTable{};
 		}
 		const std::string_view previousPath = m_sky ? std::string_view(m_sky->skyTexture.texturePath) : std::string_view{};

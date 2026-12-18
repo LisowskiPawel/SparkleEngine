@@ -1,18 +1,16 @@
 #include "PCH.h"
 #include "ExternalCapture/ExternalCaptureStartupPolicy.h"
-#include "Core/Public/Process/CommandLineUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Renderer/Public/ExternalCapture/ExternalCaptureStartup.h"
 
-#include <Windows.h>
 #include <optional>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_externalCaptureLaunchLogger, "Application.ExternalCapture");
 
 namespace ExternalCaptureStartupPolicy
 {
-	static std::optional<ExternalCaptureProvider> ParseAttachmentToken(std::string_view token, std::wstring_view commandLine, std::size_t& offset)
+	static std::optional<ExternalCaptureProvider> ParseAttachmentToken(std::string_view token, std::span<const std::string> arguments, std::size_t& next)
 	{
 		if (Strings::EqualsIgnoreCase(token, "-AttachPix"))
 		{
@@ -30,15 +28,14 @@ namespace ExternalCaptureStartupPolicy
 		constexpr std::string_view providerOption = "--capture-provider";
 		if (Strings::EqualsIgnoreCase(token, providerOption) || Strings::StartsWithIgnoreCase(token, "--capture-provider="))
 		{
-			std::string value;
-			if (Strings::EqualsIgnoreCase(token, providerOption))
+			std::string_view value = token.substr(providerOption.size());
+			if (value.starts_with('='))
 			{
-				const std::wstring_view wideValue = CommandLine::ReadToken(commandLine, offset);
-				value = Strings::ToNarrow(wideValue);
+				value.remove_prefix(1);
 			}
-			else
+			else if (next < arguments.size())
 			{
-				value = token.substr(providerOption.size() + 1);
+				value = arguments[next++];
 			}
 
 			ExternalCaptureProvider provider = ExternalCaptureProvider::None;
@@ -58,16 +55,13 @@ namespace ExternalCaptureStartupPolicy
 		return std::nullopt;
 	}
 
-	static std::optional<ExternalCaptureProvider> ParseRequestedProvider()
+	static std::optional<ExternalCaptureProvider> ParseRequestedProvider(std::span<const std::string> arguments)
 	{
-		const std::wstring_view commandLine{GetCommandLineW()};
-		std::size_t offset = 0;
 		std::optional<ExternalCaptureProvider> selected;
-		while (offset < commandLine.size())
+		for (std::size_t next = 0; next < arguments.size();)
 		{
-			const std::wstring_view wideToken = CommandLine::ReadToken(commandLine, offset);
-			const std::string token = Strings::ToNarrow(wideToken);
-			const auto requested = ParseAttachmentToken(token, commandLine, offset);
+			const std::string_view token = arguments[next++];
+			const auto requested = ParseAttachmentToken(token, arguments, next);
 			if (!requested.has_value())
 			{
 				continue;
@@ -85,9 +79,9 @@ namespace ExternalCaptureStartupPolicy
 	}
 }
 
-ExternalCaptureProvider ResolveExternalCaptureStartupProvider() noexcept
+ExternalCaptureProvider ResolveExternalCaptureStartupProvider(std::span<const std::string> arguments) noexcept
 {
-	if (const auto requested = ExternalCaptureStartupPolicy::ParseRequestedProvider())
+	if (const auto requested = ExternalCaptureStartupPolicy::ParseRequestedProvider(arguments))
 	{
 		return *requested;
 	}

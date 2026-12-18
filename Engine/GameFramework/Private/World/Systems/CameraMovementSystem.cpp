@@ -35,10 +35,6 @@ namespace ECS
 
 	bool CameraMovementSystem::Apply(Camera& camera, LocalTransform& transform) const noexcept
 	{
-		if (!camera.bActive)
-		{
-			return false;
-		}
 		bool bChanged = false;
 		if (m_intent.bHasAspectRatio && m_intent.AspectRatio > 0.0f && camera.AspectRatio != m_intent.AspectRatio)
 		{

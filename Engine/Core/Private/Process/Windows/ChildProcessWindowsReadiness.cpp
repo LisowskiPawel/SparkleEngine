@@ -50,14 +50,22 @@ namespace Process
 		return true;
 	}
 
-	static bool OpenChildReadinessLog(const std::filesystem::path& logPath, Windows::Handle& outputFile, ChildProcessResult& result)
+	static bool OpenChildReadinessOutput(const std::filesystem::path& logPath, Windows::Handle& outputFile, ChildProcessResult& result)
 	{
 		SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-		const HANDLE logHandle = CreateFileW(logPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, &security, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-		outputFile.reset(logHandle);
+		const bool bLogOutput = !logPath.empty();
+		const HANDLE output = CreateFileW(
+		    bLogOutput ? logPath.c_str() : L"NUL",
+		    GENERIC_WRITE,
+		    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+		    &security,
+		    bLogOutput ? CREATE_ALWAYS : OPEN_EXISTING,
+		    FILE_ATTRIBUTE_NORMAL,
+		    nullptr);
+		outputFile.reset(output);
 		if (!outputFile)
 		{
-			result.FailureReason = "Failed to open the child process log: " + FormatWindowsProcessError(GetLastError());
+			result.FailureReason = "Failed to redirect child process output: " + FormatWindowsProcessError(GetLastError());
 			return false;
 		}
 		return true;
@@ -130,7 +138,10 @@ namespace Process
 		{
 			const DWORD waitResult = WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(), FALSE, 50);
 			const DWORD waitError = waitResult == WAIT_FAILED ? GetLastError() : ERROR_SUCCESS;
-			ConsumeLogOutput(request, result, consumedLogBytes);
+			if (!request.LogPath.empty())
+			{
+				ConsumeLogOutput(request, result, consumedLogBytes);
+			}
 			if (waitResult == WAIT_TIMEOUT)
 			{
 				continue;
@@ -159,12 +170,6 @@ namespace Process
 
 	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
-		if (request.LogPath.empty())
-		{
-			result.FailureReason = "A readiness-based child process requires a durable log path.";
-			return;
-		}
-
 		Windows::Handle readinessEvent;
 		std::wstring eventName;
 		if (!CreateChildReadinessEvent(readinessEvent, eventName, result))
@@ -172,7 +177,7 @@ namespace Process
 			return;
 		}
 		Windows::Handle outputFile;
-		if (!OpenChildReadinessLog(request.LogPath, outputFile, result))
+		if (!OpenChildReadinessOutput(request.LogPath, outputFile, result))
 		{
 			return;
 		}

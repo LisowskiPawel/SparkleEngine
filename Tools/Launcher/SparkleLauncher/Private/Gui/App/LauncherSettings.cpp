@@ -1,6 +1,5 @@
 #include "Gui/App/LauncherSettings.h"
 
-
 namespace SparkleLauncher
 {
 	static QString NormalizeBuildConfiguration(const QString& configuration)
@@ -97,6 +96,5 @@ namespace SparkleLauncher
 		const QString normalized = graphicsApi.trimmed().toLower() == "vulkan" ? QStringLiteral("vulkan") : QStringLiteral("d3d12");
 		AssignSetting(m_graphicsApi, normalized);
 	}
-
 
 }

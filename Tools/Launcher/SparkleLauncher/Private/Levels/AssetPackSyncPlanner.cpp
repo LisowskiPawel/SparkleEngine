@@ -1,10 +1,8 @@
 #include "Levels/AssetPackSyncPlanner.h"
 
-#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "ProjectLevelCatalog.h"
 
-#include <algorithm>
 #include <system_error>
 
 namespace SparkleLauncher
@@ -32,21 +30,5 @@ namespace SparkleLauncher
 			return {.Blocker = "Scene source is missing: " + source.string()};
 		}
 		return result;
-	}
-
-	void RequireLevelSourceInputs(const ProjectLevelCatalog& catalog, std::span<const std::string> levelIds)
-	{
-		for (const auto& id : levelIds)
-		{
-			const auto level = std::ranges::find(catalog.levels, id, &ProjectLevelCatalogEntry::id);
-			if (level == catalog.levels.end())
-			{
-				throw Diagnostics::Error("Level '" + id + "' is no longer in Levels.catalog.");
-			}
-			if (const auto missing = catalog.FindMissingLevelSourceInput(*level))
-			{
-				throw Diagnostics::Error("Level '" + id + "' is missing required source input: " + missing->string());
-			}
-		}
 	}
 }

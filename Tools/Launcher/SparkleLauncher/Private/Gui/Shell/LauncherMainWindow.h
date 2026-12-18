@@ -1,57 +1,35 @@
 #pragma once
 
-#include "Gui/Style/LauncherIconLibrary.h"
-#include "Operations/LauncherOperationExecution.h"
+#include "Gui/App/LauncherSettings.h"
 
-#include <QtCore/QPointer>
-#include <QtCore/QString>
-#include <QtCore/QVector>
 #include <QtWidgets/QMainWindow>
 
 #include <filesystem>
+#include <thread>
 
 class QComboBox;
 
 namespace SparkleLauncher
 {
-	class LauncherBackend;
-	class LauncherSettings;
-	class LauncherActivityPanel;
 	class LauncherSceneCatalog;
 
 	class LauncherMainWindow final : public QMainWindow
 	{
-		Q_OBJECT
-
 	public:
-		LauncherMainWindow(std::filesystem::path workspaceRoot, LauncherSettings& settings, LauncherBackend& backend, QWidget* parent = nullptr);
-
-	private slots:
-		void RefreshContent();
-		void HandleApplicationStateChanged(Qt::ApplicationState state);
-		void DisplayOperationFinished(const QString& runId, const OperationRecord& result);
+		explicit LauncherMainWindow(std::filesystem::path workspace);
+		~LauncherMainWindow() override;
 
 	private:
-		void InitializeQuickStart(QWidget& parent);
-		QWidget* CreateQuickStart(QWidget* parent);
-		QWidget* CreateFooterContextPanel(QWidget* parent);
-		QComboBox* CreateContextCombo(void (LauncherSettings::*setter)(const QString&));
+		QWidget* CreateFooter();
 		void RefreshCaptureSelector();
-		void ScheduleUiRefresh();
-		void RegisterFocusable(QWidget* widget);
-		void ConfigureTabOrder();
-		QString StartOperation(LauncherOperationInputs request, const QString& title);
+		void RefreshCatalog();
+		void RequestLevel(const QString& id, bool bSync);
 
-		std::filesystem::path m_workspaceRoot;
-		LauncherSettings& m_settings;
-		LauncherBackend& m_backend;
-		LauncherIconLibrary m_icons;
-		LauncherSceneCatalog* m_sceneCatalog = nullptr;
-		QVector<QPointer<QWidget>> m_tabOrderWidgets;
-		QComboBox* m_captureProviderCombo = nullptr;
-		LauncherActivityPanel* m_activityPanel = nullptr;
-		bool m_bUiRefreshQueued = false;
-		qint64 m_lastActivationRefreshMs = 0;
-		int m_nextRunIndex = 0;
+		std::filesystem::path m_workspace;
+		LauncherSettings m_settings;
+		LauncherSceneCatalog* m_catalog = nullptr;
+		QComboBox* m_capture = nullptr;
+		bool m_bBusy = false;
+		std::jthread m_worker;
 	};
 }

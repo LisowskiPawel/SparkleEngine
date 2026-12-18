@@ -50,6 +50,11 @@ Reuse supported library mechanisms where appropriate. Own integration, source id
 
 Preserve distinct game and render threads, explicit immutable handoff and bounded frame lead. Keep dependency-correct parallel world, loading, cooking, compilation and recording work. Removing multithreading or serializing independent work is prohibited as a simplification strategy.
 
+GameFramework owns the mutable world and publishes immutable read snapshots for game-side readers. Renderer owns its own
+scene and applies ordered, owned frame submissions. A submission carries render values and may retain immutable assets
+through owning handles. GPU resource retirement follows completion on the queues that used the
+resource. [Scene ownership and resource lifetime precedents](References.md#integration-precedents)
+
 Respect UI/native thread affinity, game-owned mutation, per-worker recording ownership and queue-specific submission. Use explicit dependencies and fence-governed retirement across GPU queues. Composition supplies execution resources; domain owners control admission, cancellation and settlement.
 
 Published results and cancellation are not physical completion. Keep inputs, callbacks and reservations alive until all readers settle; do not invoke reentrant callbacks under locks they can reacquire. Shutdown must settle owned work and required native diagnostics safely within declared bounds.

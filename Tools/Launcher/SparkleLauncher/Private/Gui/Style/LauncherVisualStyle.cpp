@@ -15,12 +15,12 @@
 namespace SparkleLauncher
 {
 
-	void AddStyleRule(QString& style, const QString& selector, const QString& body)
+	static void AddStyleRule(QString& style, const QString& selector, const QString& body)
 	{
 		style += selector + " { " + body + " }";
 	}
 
-	QString UiColor(const char* color)
+	static QString UiColor(const char* color)
 	{
 		return QString::fromLatin1(color);
 	}
@@ -29,7 +29,6 @@ namespace SparkleLauncher
 	{
 		const QString background = UiColor(LauncherUi::Color::Background);
 		const QString shell = UiColor(LauncherUi::Color::Shell);
-		const QString panel = UiColor(LauncherUi::Color::Panel);
 		const QString panelHover = UiColor(LauncherUi::Color::PanelHover);
 		const QString field = UiColor(LauncherUi::Color::Field);
 		const QString border = UiColor(LauncherUi::Color::Border);
@@ -42,8 +41,6 @@ namespace SparkleLauncher
 		const QString& primary = accent;
 		const QString& primaryHover = accentHover;
 		const QString selection = UiColor(LauncherUi::Color::Selection);
-		const QString warning = UiColor(LauncherUi::Color::StateWarning);
-		const QString destructive = UiColor(LauncherUi::Color::StateDestructive);
 		const QString textPrimary = UiColor(LauncherUi::Color::TextPrimary);
 		const QString textBody = UiColor(LauncherUi::Color::TextBody);
 		const QString textSecondary = UiColor(LauncherUi::Color::TextSecondary);
@@ -56,39 +53,10 @@ namespace SparkleLauncher
 			AddStyleRule(style, selector, body);
 		};
 
-		const auto addStateChipRules = [&](const QString& selector, const QString& extra = QString())
-		{
-			addRule(
-			    selector,
-			    "color: " + textSecondary
-			        + "; border: 1px solid #4c5149; border-radius: 3px; background: #2b2f2a; "
-			          "padding: 2px 8px; font-size: 7.5pt; font-weight: 800;"
-			        + extra);
-			addRule(selector + "[State=\"ok\"]", "color: #dff3cf; border-color: #4d6f29; background: #2b3522;");
-			addRule(selector + "[State=\"warning\"]", "color: #ffe2a8; border-color: #7a5a23; background: #3a3123;");
-			addRule(selector + "[State=\"running\"]", "color: #d8c996; border-color: #736438; background: #3c351f;");
-			addRule(selector + "[State=\"bad\"]", "color: #ffd0cc; border-color: #79413d; background: #3a2928;");
-			addRule(selector + "[State=\"neutral\"]", "color: " + textSecondary + "; border-color: #4c5149; background: #2b2f2a;");
-		};
-
 		addRule("QMainWindow, QWidget", "background: " + background + "; color: " + textBody + "; font-family: 'Segoe UI Variable', 'Segoe UI'; font-size: 9.5pt;");
 		addRule("QLabel", "color: " + textBody + "; background: transparent;");
 		addRule("#FooterContextPanel", "background: #181b19; border: none; border-top: 1px solid " + divider + ";");
-		addRule("#ActivityBottomPanel", "background: #171917; border: none;");
-		addRule("#ActivityHeader", "background: #191c1a; border: none; border-top: 1px solid " + divider + ";");
-		addRule("#ActivityHeader #OutputPaneLabel", "color: " + textBody + "; font-size: 9pt; font-weight: 700;");
 
-		addRule(
-		    "#ActivityToggleButton",
-		    "background: transparent; color: " + textSecondary
-		        + "; border: 1px solid #414740; border-radius: 3px; padding: 0; font-size: "
-		          "8pt; font-weight: 700; min-width: 50px; max-width: 50px; min-height: 24px; max-height: 24px;");
-
-		addRule("#ActivityToggleButton:hover", "background: " + panelHover + "; color: " + textPrimary + "; border-color: " + borderStrong + ";");
-		addRule("#ActivityToggleButton:focus", "border: 1px solid " + focus + ";");
-		addRule("#OutputPaneLabel", "color: " + textSecondary + "; font-size: 8.5pt; font-weight: 700; letter-spacing: 0.2px;");
-		addRule("#ActivityRail", "background: #1b1e1c; border: none; border-top: 1px solid " + divider + "; border-right: 1px solid " + border + ";");
-		addRule("#OutputPane", "background: #181b19; border: none; border-top: 1px solid " + divider + ";");
 		addRule("#FooterContextItem", "background: transparent; border: none;");
 		addRule("#FooterContextItem QCheckBox, #FooterContextItem QToolButton", "background: transparent;");
 		addRule("#FooterContextItem QToolButton", "padding: 0; border: 1px solid transparent; border-radius: 2px;");
@@ -107,11 +75,10 @@ namespace SparkleLauncher
 		addRule("#FooterContextCombo:disabled", "background: transparent; border-color: transparent; color: " + textMuted + ";");
 		addRule("#FooterContextCombo::drop-down", "border: none; width: 18px;");
 		addRule("#FooterContextCombo::down-arrow", "image: url(:/SparkleLauncher/footer-chevron.xpm); width: 7px; height: 4px; margin-right: 4px;");
-		addRule("#OptionsScrollArea, #OptionsContent, #ActivityDetailsPanel", "background: transparent; border: none;");
+		addRule("#OptionsScrollArea, #OptionsContent", "background: transparent; border: none;");
 		addRule("#OptionsScrollArea QWidget", "background: transparent;");
 		addRule("#SceneCatalog", "background: transparent; border: none; margin-top: 4px;");
 		addRule("#CommandHeroCard", "background: transparent; border: none; border-radius: 0;");
-		addRule("#CommandHeroCard[State=\"warning\"]", "background: transparent; border: none;");
 		addRule("#CommandHeroTitle", "color: #ffffff; font-size: 24pt; font-weight: 700; letter-spacing: -0.35px;");
 		addRule("#CommandHeroText", "color: " + textBody + "; font-size: 10.25pt; line-height: 140%;");
 
@@ -123,7 +90,6 @@ namespace SparkleLauncher
 		addRule("QPushButton#CommandSecondaryButton:hover", "background: " + panelHover + "; color: " + textPrimary + ";");
 		addRule("QPushButton#CommandSecondaryButton:disabled", "background: #252923; color: " + textMuted + "; border: 1px solid #343a33;");
 		addRule("#SceneCatalogTitle", "color: " + textPrimary + "; font-size: 13.5pt; font-weight: 700; padding: 0 0 3px 0;");
-		addRule("#FieldLabel", "color: " + textSecondary + "; font-size: 9pt; font-weight: 650; padding-top: 0;");
 		addRule("#MapCardSourceButton", "background: transparent; color: " + textSecondary + "; border: 1px solid #4b524d; border-radius: 4px; padding: 2px 8px; font-size: 8.25pt; font-weight: 650;");
 		addRule("#MapCardSourceButton:hover", "background: #32373a; color: #ffffff; border-color: #707a75;");
 		addRule("#MapCardActionButton", "background: #26321f; color: #f4f7f1; border: 1px solid " + accent + "; border-radius: 4px; padding: 2px 8px; font-size: 8.25pt; font-weight: 700;");
@@ -138,11 +104,11 @@ namespace SparkleLauncher
 		addRule("#SecondaryButton", "background: #2a2d2a; color: " + textBody + "; border: 1px solid " + borderSoft + "; border-radius: 4px; padding: 0 10px; font-size: 8.5pt; font-weight: 650;");
 
 		addRule(
-		    "QComboBox, QLineEdit, QTextEdit",
+		    "QComboBox, QLineEdit",
 		    "background: " + field + "; border: 1px solid " + borderStrong + "; border-radius: 4px; padding: 5px 9px; color: " + textBody + "; selection-background-color: " + selection
 		        + "; min-height: 26px;");
 
-		addRule("QComboBox:focus, QLineEdit:focus, QTextEdit:focus", "border: 1px solid " + focus + ";");
+		addRule("QComboBox:focus, QLineEdit:focus", "border: 1px solid " + focus + ";");
 		addRule("QComboBox:disabled", "background: " + shell + "; border: 1px solid " + border + "; color: " + textMuted + ";");
 		addRule("QCheckBox", "spacing: 8px; padding: 0; color: " + textBody + "; font-size: 9pt;");
 		addRule("QCheckBox::indicator", "width: 14px; height: 14px; border-radius: 3px;");
@@ -152,21 +118,11 @@ namespace SparkleLauncher
 		addRule("QCheckBox::indicator:disabled", "background: #242724; border: 1px solid #3a3f39;");
 		addRule("QCheckBox:focus", "border: 1px solid " + focus + "; border-radius: 2px; color: " + textPrimary + ";");
 		addRule("QCheckBox:disabled", "color: " + textMuted + ";");
-		addRule("QListWidget", "background: transparent; border: none; border-radius: 0; padding: 0; outline: 0;");
-		addRule("QListWidget::item", "padding: 3px 4px; border-radius: 0; color: " + textBody + ";");
-		addRule("QListWidget::item:selected", "background: " + selection + "; color: #ffffff;");
 		addRule("QScrollBar:vertical", "background: transparent; width: 10px; margin: 2px 1px;");
 		addRule("QScrollBar::handle:vertical", "background: #434b42; border-radius: 4px; min-height: 44px;");
 		addRule("QScrollBar::handle:vertical:hover", "background: #626d5f;");
 		addRule("QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical", "height: 0; background: transparent;");
 		addRule("QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical", "background: transparent;");
-		addRule("#ActivityDetailsPanel", "background: transparent; border: none;");
-		addRule("#ActivityList", "background: transparent; border: none; border-radius: 0; padding: 0; font-size: 8.25pt;");
-
-		addRule(
-		    "#OperationOutput",
-		    "background: transparent; border: none; border-radius: 0; padding: 2px 0 0 0; font-family: 'Cascadia Mono'; font-size: "
-		    "8.5pt;");
 
 		rootWidget.setStyleSheet(style);
 	}

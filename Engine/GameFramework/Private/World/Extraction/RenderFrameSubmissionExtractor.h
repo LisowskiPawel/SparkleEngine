@@ -1,10 +1,7 @@
 #pragma once
 
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
-#include "World/Extraction/Dynamic/RenderSceneDynamicDataExtractor.h"
-#include "World/Extraction/Identity/RenderObjectIdentityMap.h"
 #include "World/Extraction/Resources/RenderResourcePublisher.h"
-#include "World/Extraction/Structural/RenderObjectDeltaExtractor.h"
 
 #include <cstdint>
 
@@ -24,10 +21,18 @@ namespace ECS
 		void BeginFrame(RenderFrameSubmission& submission, std::uint64_t sceneGeneration, std::uint64_t frameId);
 		static RenderViewCameraData BuildViewCamera(const WorldReadView& readView) noexcept;
 
-		RenderObjectIdentityMap m_identities;
-		RenderObjectDeltaExtractor m_objectExtractor;
+		void ExtractMeshes(const GameWorldState& state, const LevelResources& resources, RenderSceneUpdate& scene);
+		static void ExtractSkinning(const GameWorldState& state, RenderSceneDynamicData& dynamic);
+		static void ExtractLights(const WorldReadView& readView, std::size_t meshCount, std::uint32_t generation, RenderSceneDynamicData& dynamic);
+
+		struct PublishedMesh final
+		{
+			MaterialHandle Material;
+			RenderObjectDynamicData Dynamic;
+		};
+
 		RenderResourcePublisher m_resourcePublisher;
-		RenderSceneDynamicDataExtractor m_dynamicExtractor;
+		std::vector<PublishedMesh> m_meshes;
 		std::uint64_t m_sequence = 0;
 		std::uint64_t m_sceneGeneration = 0;
 	};

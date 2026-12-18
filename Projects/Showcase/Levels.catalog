@@ -54,7 +54,7 @@ Description = Inspect normal mapping on a compact glTF sample.
 SceneSource = Assets/Meshes/DamagedHelmet/DamagedHelmet.gltf
 Thumbnail = Launcher/Thumbnails/DamagedHelmet.jpg
 SourcePage = https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DamagedHelmet
-Selected = true
+Selected = false
 
 [Level]
 Id = LPSHead
@@ -81,7 +81,7 @@ Description = Inspect skeletal playback and skin deformation.
 SceneSource = Assets/Meshes/CesiumMan/CesiumMan.gltf
 Thumbnail = Launcher/Thumbnails/CesiumMan.jpg
 SourcePage = https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan
-Selected = true
+Selected = false
 
 [AssetPack]
 Id = Bistro

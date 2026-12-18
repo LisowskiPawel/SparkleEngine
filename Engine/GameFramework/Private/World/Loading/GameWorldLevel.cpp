@@ -44,7 +44,6 @@ bool GameWorld::AdvanceLevelInstallation()
 
 	const CameraInputIntent noCameraInput;
 	const ECS::GameWorldSystemExecutionContext initialFrame{
-	    .Resources = *m_resources,
 	    .Scheduler = m_frameScheduler,
 	    .SceneIdentity = sceneIdentity,
 	    .Camera = {.Intent = noCameraInput, .NavigationSettings = m_cameraNavigationSettings, .DeltaSeconds = 0.0f}};

@@ -5,10 +5,9 @@
 
 bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const RenderSceneDelta& delta) const
 {
-	const bool bObjectsOrdered = HasStrictlyOrderedDynamicObjects(dynamic.Objects);
-	const bool bJointMatricesOrdered = bObjectsOrdered && HasStrictlyOrderedJointMatrixRanges(dynamic.JointMatrixRanges);
-
-	if (!bJointMatricesOrdered)
+	const bool bObjectsOrdered = std::ranges::adjacent_find(dynamic.Objects, std::ranges::greater_equal{}, &RenderObjectDynamicData::Object) == dynamic.Objects.end();
+	const auto unorderedRange = std::ranges::adjacent_find(dynamic.JointMatrixRanges, std::ranges::greater_equal{}, &RenderJointMatrixRange::Object);
+	if (!bObjectsOrdered || unorderedRange != dynamic.JointMatrixRanges.end())
 	{
 		return false;
 	}
@@ -73,114 +72,18 @@ bool RenderScene::ValidateDelta(const RenderSceneDelta& delta) const
 	{
 		return false;
 	}
-	if (!HasOrderedDeltaObjects(delta))
+	if (delta.bResetScene)
+	{
+		const auto unordered = std::ranges::adjacent_find(delta.Creates, std::ranges::greater_equal{}, &RenderObjectCreate::Object);
+		const bool bValidCreateOrder = unordered == delta.Creates.end() && delta.MaterialUpdates.empty();
+		return bValidCreateOrder && std::ranges::all_of(delta.Creates, [](const auto& create) { return create.Object.IsValid() && create.Static.Mesh.IsValid(); });
+	}
+
+	const bool bHasSceneResources = delta.Materials || !delta.InstanceGroups.empty();
+	if (bHasSceneResources || !delta.Creates.empty())
 	{
 		return false;
 	}
-	if (HasConflictingDeltaObjects(delta))
-	{
-		return false;
-	}
-
-	for (RenderObjectId primitiveId : delta.Destroys)
-	{
-		if (!primitiveId.IsValid() || delta.bResetScene || Find(primitiveId) == nullptr)
-		{
-			return false;
-		}
-	}
-	for (const RenderObjectCreate& create : delta.Creates)
-	{
-		if (!create.Object.IsValid() || !create.Static.Mesh.IsValid() || (!delta.bResetScene && Find(create.Object) != nullptr))
-		{
-			return false;
-		}
-	}
-	for (const RenderObjectUpdate& update : delta.Updates)
-	{
-		if (!update.Object.IsValid() || !update.Static.Mesh.IsValid() || delta.bResetScene || Find(update.Object) == nullptr)
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
-bool RenderScene::HasOrderedDeltaObjects(const RenderSceneDelta& delta) noexcept
-{
-	const bool bCreatesOrdered = std::is_sorted(delta.Creates.begin(), delta.Creates.end(), [](const RenderObjectCreate& left, const RenderObjectCreate& right) { return left.Object < right.Object; });
-	const bool bUpdatesOrdered = std::is_sorted(delta.Updates.begin(), delta.Updates.end(), [](const RenderObjectUpdate& left, const RenderObjectUpdate& right) { return left.Object < right.Object; });
-	return bCreatesOrdered && bUpdatesOrdered && std::is_sorted(delta.Destroys.begin(), delta.Destroys.end());
-}
-
-bool RenderScene::HasConflictingDeltaObjects(const RenderSceneDelta& delta) noexcept
-{
-	const auto duplicateCreates = std::adjacent_find(
-	    delta.Creates.begin(),
-	    delta.Creates.end(),
-	    [](const RenderObjectCreate& left, const RenderObjectCreate& right) { return left.Object == right.Object; });
-
-	const auto duplicateUpdates = std::adjacent_find(
-	    delta.Updates.begin(),
-	    delta.Updates.end(),
-	    [](const RenderObjectUpdate& left, const RenderObjectUpdate& right) { return left.Object == right.Object; });
-
-	const auto duplicateDestroys = std::adjacent_find(delta.Destroys.begin(), delta.Destroys.end());
-	const bool bDuplicateObjectMutationsUpdates = duplicateCreates != delta.Creates.end() || duplicateUpdates != delta.Updates.end();
-	const bool bDuplicateObjectMutations = bDuplicateObjectMutationsUpdates || (duplicateDestroys != delta.Destroys.end());
-
-	if (bDuplicateObjectMutations)
-	{
-		return true;
-	}
-
-	for (const RenderObjectCreate& create : delta.Creates)
-	{
-		const auto update = std::lower_bound(
-		    delta.Updates.begin(),
-		    delta.Updates.end(),
-		    create.Object,
-		    [](const RenderObjectUpdate& candidate, RenderObjectId identity) { return candidate.Object < identity; });
-
-		const bool bConflictingObjectMutationObject = update != delta.Updates.end() && update->Object == create.Object;
-		const bool bConflictingObjectMutation = bConflictingObjectMutationObject || (std::binary_search(delta.Destroys.begin(), delta.Destroys.end(), create.Object));
-
-		if (bConflictingObjectMutation)
-		{
-			return true;
-		}
-	}
-
-	for (const RenderObjectUpdate& update : delta.Updates)
-	{
-		if (std::binary_search(delta.Destroys.begin(), delta.Destroys.end(), update.Object))
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
-bool RenderScene::HasStrictlyOrderedDynamicObjects(std::span<const RenderObjectDynamicData> primitives) noexcept
-{
-	for (std::size_t index = 1u; index < primitives.size(); ++index)
-	{
-		if (!(primitives[index - 1u].Object < primitives[index].Object))
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
-bool RenderScene::HasStrictlyOrderedJointMatrixRanges(std::span<const RenderJointMatrixRange> ranges) noexcept
-{
-	for (std::size_t index = 1u; index < ranges.size(); ++index)
-	{
-		if (!(ranges[index - 1u].Object < ranges[index].Object))
-		{
-			return false;
-		}
-	}
-	return true;
+	const auto unordered = std::ranges::adjacent_find(delta.MaterialUpdates, std::ranges::greater_equal{}, &RenderMaterialUpdate::Object);
+	return unordered == delta.MaterialUpdates.end() && std::ranges::all_of(delta.MaterialUpdates, [this](const auto& update) { return Find(update.Object) != nullptr; });
 }

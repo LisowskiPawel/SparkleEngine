@@ -31,8 +31,6 @@ namespace SparkleLauncher
 
 		const QString& GpuCrashInspectorPath() const { return m_gpuCrashInspectorPath; }
 
-
-
 	public slots:
 		void SetRunMode(const QString& runMode);
 		void SetBuildConfiguration(const QString& configuration);

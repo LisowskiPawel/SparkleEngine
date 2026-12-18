@@ -61,6 +61,10 @@ namespace Assets
 				else
 				{
 					mesh.InstanceGroupIndex = instance.groupIndex;
+					if (instance.groupIndex < payload.meshInstanceGroups.size())
+					{
+						++payload.meshInstanceGroups[instance.groupIndex].InstanceCount;
+					}
 				}
 			}
 		}
@@ -80,22 +84,13 @@ namespace Assets
 		}
 	}
 
-	static void AssembleMeshGroups(const CookedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	static void AssembleMeshGroups(const CookedSceneManifest& manifest, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
 	{
-		if (manifest.instanceGroups.empty())
-		{
-			return;
-		}
 		budget.ReserveArray<SceneMeshInstanceGroupData>(manifest.instanceGroups.size());
 		payload.meshInstanceGroups.reserve(manifest.instanceGroups.size());
 		for (const auto& group : manifest.instanceGroups)
 		{
-			const auto material = group.materialAssetIndex == kInvalidCookedMaterialAssetIndex ? MaterialHandle::Invalid() : MaterialHandle(group.materialAssetIndex);
-			payload.meshInstanceGroups.push_back(
-			    {.meshAssetId = manifest.meshAssetReferences[group.meshAssetIndex].meshAssetId,
-			        .meshAssetIndex = assetIndices[group.meshAssetIndex],
-			        .materialHandle = material,
-			        .groupKind = DecodeGroupKind(group.groupKind)});
+			payload.meshInstanceGroups.push_back({.Kind = DecodeGroupKind(group.groupKind)});
 		}
 	}
 
@@ -110,7 +105,7 @@ namespace Assets
 		{
 			assetIndices.push_back(reference.meshAssetKind == CookedMeshAssetKind::Skeletal ? skeletalIndex++ : staticIndex++);
 		}
+		AssembleMeshGroups(manifest, payload, budget);
 		AssembleMeshInstances(manifest, assetIndices, payload, budget);
-		AssembleMeshGroups(manifest, assetIndices, payload, budget);
 	}
 }

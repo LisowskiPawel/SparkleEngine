@@ -123,7 +123,7 @@ RendererGraphicsLaunch ResolveApplicationGraphicsLaunch()
 	}
 	RendererGraphicsLaunch launch{.BackendApi = api, .GpuCrash = ApplicationGraphicsLaunch::ParseGpuCrashOptions(options)};
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-	launch.CaptureProvider = ResolveExternalCaptureStartupProvider();
+	launch.CaptureProvider = ResolveExternalCaptureStartupProvider(options);
 #endif
 	return launch;
 }

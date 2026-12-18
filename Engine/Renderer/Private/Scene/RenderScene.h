@@ -56,7 +56,7 @@ public:
 
 	const std::optional<SceneSkyDesc>& GetSky() const noexcept { return m_sky; }
 
-	const std::vector<RenderMeshInstanceGroupData>& GetInstanceGroups() const noexcept { return m_instanceGroups; }
+	const std::vector<SceneMeshInstanceGroupData>& GetInstanceGroups() const noexcept { return m_instanceGroups; }
 
 	std::span<const RenderLightData> GetLights() const noexcept { return m_lights; }
 
@@ -78,19 +78,12 @@ private:
 	void SynchronizeRayTracingScene(const RenderSceneDelta& delta);
 	void UpdateSceneRevisions(const RenderSceneDelta& delta) noexcept;
 	void ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept;
-	void ApplyDestroys(const RenderSceneDelta& delta);
-	void ResolveGpuMeshes(const RenderSceneDelta& delta, std::vector<GpuMeshHandle>& createMeshes, std::vector<GpuMeshHandle>& updateMeshes);
-	void ApplyCreates(const RenderSceneDelta& delta, std::span<const GpuMeshHandle> meshes);
-	void ApplyUpdates(const RenderSceneDelta& delta, std::span<const GpuMeshHandle> meshes);
+	void ApplyCreates(std::span<const RenderObjectCreate> creates);
 	void PublishResources(const RenderSceneDelta& delta);
 	void RetainReferencedGpuMeshes() noexcept;
 	void CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives);
 	void CommitJointMatrixContinuity(const RenderDeformationWork& deformation);
 	bool IsObjectAvailable(RenderObjectId primitiveId, const RenderSceneDelta& delta) const noexcept;
-	static bool HasOrderedDeltaObjects(const RenderSceneDelta& delta) noexcept;
-	static bool HasConflictingDeltaObjects(const RenderSceneDelta& delta) noexcept;
-	static bool HasStrictlyOrderedDynamicObjects(std::span<const RenderObjectDynamicData> primitives) noexcept;
-	static bool HasStrictlyOrderedJointMatrixRanges(std::span<const RenderJointMatrixRange> ranges) noexcept;
 	RenderPrimitive* FindMutable(RenderObjectId primitiveId) noexcept;
 
 	struct PreviousWorldTransform final
@@ -108,7 +101,7 @@ private:
 	std::unique_ptr<MaterialCache> m_materialCache;
 	RenderMaterialTable m_materials;
 	std::optional<SceneSkyDesc> m_sky;
-	std::vector<RenderMeshInstanceGroupData> m_instanceGroups;
+	std::vector<SceneMeshInstanceGroupData> m_instanceGroups;
 	std::vector<RenderLightData> m_lights;
 	std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
 	std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;

@@ -8,9 +8,9 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "Core/Public/Process/CommandLineUtils.h"
 
-#include <Windows.h>
 #include <string>
 #include <string_view>
+#include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogApplicationCVars, "Application.CVars");
 
@@ -36,30 +36,20 @@ namespace ApplicationCommandLineCVars
 
 	void Apply()
 	{
-		std::wstring_view commandLine{GetCommandLineW()};
-		std::size_t offset = 0;
-		while (offset < commandLine.size())
+		const auto arguments = CommandLine::ReadProcessArguments();
+		constexpr std::string_view cvarEqualsPrefix = "--cvar=";
+		for (std::size_t next = 1; next < arguments.size();)
 		{
-			const std::wstring_view wideToken = CommandLine::ReadToken(commandLine, offset);
-			if (wideToken.empty())
-			{
-				continue;
-			}
-
-			const std::string token = Strings::ToNarrow(wideToken);
-			constexpr std::string_view cvarEqualsPrefix = "--cvar=";
+			const std::string_view token = arguments[next++];
 			if (Strings::StartsWithIgnoreCase(token, cvarEqualsPrefix))
 			{
-				const std::string_view assignment = std::string_view(token).substr(cvarEqualsPrefix.size());
-				ApplyAssignment(assignment);
+				ApplyAssignment(token.substr(cvarEqualsPrefix.size()));
 				continue;
 			}
-
-			if (Strings::EqualsIgnoreCase(token, "--cvar") || Strings::EqualsIgnoreCase(token, "--set-cvar"))
+			const bool bAssignmentOption = Strings::EqualsIgnoreCase(token, "--cvar") || Strings::EqualsIgnoreCase(token, "--set-cvar");
+			if (bAssignmentOption && next < arguments.size())
 			{
-				const std::wstring_view wideValue = CommandLine::ReadToken(commandLine, offset);
-				const std::string assignment = Strings::ToNarrow(wideValue);
-				ApplyAssignment(assignment);
+				ApplyAssignment(arguments[next++]);
 			}
 		}
 	}

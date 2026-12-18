@@ -9,7 +9,6 @@
 #include "GameFramework/Public/Scene/Sky/SceneSkyDesc.h"
 
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <vector>
 
@@ -29,26 +28,10 @@ struct RenderObjectCreate final
 	RenderObjectStaticData Static;
 };
 
-struct RenderObjectUpdate final
+struct RenderMaterialUpdate final
 {
 	RenderObjectId Object;
-	RenderObjectStaticData Static;
-};
-
-struct RenderMeshInstanceGroupData final
-{
-	Assets::CookedAssetId MeshAssetId = Assets::InvalidCookedAssetId;
-	SceneMeshAssetIndex MeshAssetIndex = kInvalidSceneMeshAssetIndex;
-	MaterialHandle Material = MaterialHandle::Invalid();
-	std::uint32_t FirstInstance = (std::numeric_limits<std::uint32_t>::max)();
-	std::uint32_t InstanceCount = 0;
-	SceneMeshInstanceGroupKind Kind = SceneMeshInstanceGroupKind::None;
-};
-
-struct RenderInstanceGroupPublication final
-{
-	bool bPublished = false;
-	std::vector<RenderMeshInstanceGroupData> Values;
+	MaterialHandle Material;
 };
 
 struct RenderSkyPublication final
@@ -63,12 +46,11 @@ struct RenderSceneDelta final
 	std::uint64_t SequenceNumber = 0;
 	bool bResetScene = false;
 	std::vector<RenderObjectCreate> Creates;
-	std::vector<RenderObjectUpdate> Updates;
-	std::vector<RenderObjectId> Destroys;
+	std::vector<RenderMaterialUpdate> MaterialUpdates;
 	// Immutable resource tables are structural publications. They are present on a
 	// scene reset, not recopied through every dynamic scene update.
 	std::optional<RenderMaterialTable> Materials;
 	std::optional<RenderTextureTable> Textures;
-	RenderInstanceGroupPublication InstanceGroups;
+	std::vector<SceneMeshInstanceGroupData> InstanceGroups;
 	RenderSkyPublication Sky;
 };

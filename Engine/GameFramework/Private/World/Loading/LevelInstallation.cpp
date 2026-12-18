@@ -56,7 +56,7 @@ bool LevelInstallation::Advance(ECS::GameWorldState& state, LevelResources& reso
 		}
 		else
 		{
-			Finish(state, resources, sceneIdentity);
+			Finish(state, resources);
 			return true;
 		}
 
@@ -87,16 +87,9 @@ void LevelInstallation::InstallMesh(ECS::GameWorldState& state, LevelResources& 
 	}
 }
 
-void LevelInstallation::Finish(ECS::GameWorldState& state, LevelResources& resources, std::uint32_t sceneIdentity)
+void LevelInstallation::Finish(ECS::GameWorldState& state, LevelResources& resources)
 {
 	auto& payload = m_package->Payload;
-	for (SceneMeshInstanceGroupData& group : payload.meshInstanceGroups)
-	{
-		if (group.materialHandle.IsValid())
-		{
-			group.materialHandle = resources.BindMaterial(group.materialHandle, sceneIdentity);
-		}
-	}
 	state.SetMeshInstanceGroups(std::move(payload.meshInstanceGroups));
 	resources.MaterialVariants.Set(std::move(payload.materialVariantNames), std::move(m_variantBindings));
 

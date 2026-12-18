@@ -6,89 +6,6 @@
 #include "World/ECS/Components/TransformComponents.h"
 #include "World/WorldTransformConversion.h"
 
-static ECS::Light ToLightComponent(const SceneLightDesc& desc) noexcept
-{
-	ECS::Light light;
-	light.Kind = desc.GetKind();
-	light.Color = desc.common.color;
-	if (const SceneDirectionalLightDesc* directional = desc.GetDirectional())
-	{
-		light.Direction = directional->direction;
-		light.Illuminance = directional->illuminance;
-		light.AngularSizeRadians = directional->angularSizeRadians;
-		light.bCastShadow = directional->bCastShadow;
-	}
-	else if (const PointLightDesc* point = desc.GetPoint())
-	{
-		light.LuminousIntensity = point->luminousIntensity;
-		light.Range = point->range;
-		light.Radius = point->radius;
-		light.DistanceAttenuationCoefficients = point->distanceAttenuationCoefficients;
-		light.bCastShadow = point->bCastShadow;
-	}
-	else if (const SpotLightDesc* spot = desc.GetSpot())
-	{
-		light.Direction = spot->direction;
-		light.LuminousIntensity = spot->luminousIntensity;
-		light.Range = spot->range;
-		light.Radius = spot->radius;
-		light.DistanceAttenuationCoefficients = spot->distanceAttenuationCoefficients;
-		light.InnerAngleRadians = spot->innerAngleRadians;
-		light.OuterAngleRadians = spot->outerAngleRadians;
-		light.bCastShadow = spot->bCastShadow;
-	}
-	else if (const RectLightDesc* rect = desc.GetRect())
-	{
-		light.Direction = rect->direction;
-		light.Luminance = rect->luminance;
-		light.Tangent = rect->tangent;
-		light.AreaSize = {rect->width, rect->height};
-		light.bCastShadow = rect->bCastShadow;
-	}
-	return light;
-}
-
-static SceneLightPayload ToLightPayload(const ECS::Light& light)
-{
-	switch (light.Kind)
-	{
-		case SceneLightKind::Directional:
-			return SceneDirectionalLightDesc{.direction = light.Direction, .illuminance = light.Illuminance, .angularSizeRadians = light.AngularSizeRadians, .bCastShadow = light.bCastShadow};
-
-		case SceneLightKind::Point:
-			return PointLightDesc{
-			    .luminousIntensity = light.LuminousIntensity,
-			    .range = light.Range,
-			    .radius = light.Radius,
-			    .distanceAttenuationCoefficients = light.DistanceAttenuationCoefficients,
-			    .bCastShadow = light.bCastShadow};
-
-		case SceneLightKind::Spot:
-			return SpotLightDesc{
-			    .direction = light.Direction,
-			    .luminousIntensity = light.LuminousIntensity,
-			    .range = light.Range,
-			    .radius = light.Radius,
-			    .distanceAttenuationCoefficients = light.DistanceAttenuationCoefficients,
-			    .innerAngleRadians = light.InnerAngleRadians,
-			    .outerAngleRadians = light.OuterAngleRadians,
-			    .bCastShadow = light.bCastShadow};
-
-		case SceneLightKind::Rect:
-			return RectLightDesc{
-			    .direction = light.Direction,
-			    .luminance = light.Luminance,
-			    .width = light.AreaSize.x,
-			    .tangent = light.Tangent,
-			    .height = light.AreaSize.y,
-			    .bCastShadow = light.bCastShadow};
-
-		case SceneLightKind::Unknown:
-		default:
-			return std::monostate{};
-	}
-}
-
 namespace ECS
 {
 	EntityId GameWorldState::AddLight(SceneLightDesc&& desc)
@@ -100,11 +17,11 @@ namespace ECS
 		}
 		const Transform transform(DirectX::XMLoadFloat4x4(&desc.common.worldTransform));
 		const LocalTransform local = WorldTransformConversion::ToLocal(transform);
-		const Light light = ToLightComponent(desc);
+		Light light{.Color = desc.common.color, .Payload = std::move(desc.payload)};
 
 		const bool bLocalAdded = m_registry.Add(entity, local);
 		const bool bTransformsAdded = bLocalAdded && m_registry.Add(entity, WorldTransform{});
-		const bool bLightAdded = bTransformsAdded && m_registry.Add(entity, light);
+		const bool bLightAdded = bTransformsAdded && m_registry.Add(entity, std::move(light));
 		const bool bVisibilityAdded = bLightAdded && (m_registry.Add(entity, Visibility{.bVisible = desc.common.bVisible}));
 		const bool bNameAdded = bVisibilityAdded && (m_registry.Add(entity, Name{std::move(desc.common.name)}));
 
@@ -136,7 +53,7 @@ namespace ECS
 		}
 		desc.common.color = light->Color;
 		desc.common.bVisible = ReadVisibility(entity);
-		desc.payload = ToLightPayload(*light);
+		desc.payload = light->Payload;
 		return desc;
 	}
 
@@ -151,9 +68,9 @@ namespace ECS
 		{
 			return false;
 		}
-		const Light light = ToLightComponent(desc);
+		Light light{.Color = desc.common.color, .Payload = std::move(desc.payload)};
 
-		const bool bLightWritten = m_registry.Replace(entity, light);
+		const bool bLightWritten = m_registry.Replace(entity, std::move(light));
 		const bool bNameWritten = bLightWritten && (m_registry.Replace(entity, Name{std::move(desc.common.name)}));
 		const bool bWritten = bNameWritten && (WriteVisibility(entity, desc.common.bVisible));
 

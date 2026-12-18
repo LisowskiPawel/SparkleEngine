@@ -2,7 +2,6 @@
 #include "World/Systems/GameWorldSystems.h"
 #include "World/GameWorldState.h"
 #include "World/ECS/EntityIterationScope.h"
-#include "World/Resources/LevelResources.h"
 #include "World/Systems/CameraMovementSystem.h"
 #include <TaskScheduler_c.h>
 #include <algorithm>
@@ -86,7 +85,7 @@ namespace ECS
 	GameWorldSystemExecution::GameWorldSystemExecution(GameWorldState& state, const GameWorldSystemExecutionContext& context, std::span<const EntityId> dirtyTransforms) :
 	    m_animation(state.m_animationEvaluation, context.Camera.DeltaSeconds),
 	    m_transform(state.m_registry, dirtyTransforms),
-	    m_extraction(state.m_registry, context.Resources, context.SceneIdentity, state.m_extraction.GetMeshSlots())
+	    m_extraction(state.m_registry, context.SceneIdentity, state.m_meshFrame)
 	{
 	}
 
@@ -121,7 +120,7 @@ namespace ECS
 
 	bool GameWorldState::ExecuteSystems(const GameWorldSystemExecutionContext& context)
 	{
-		m_extraction.Prepare(GetMeshEntities().size());
+		m_meshFrame.resize(GetMeshEntities().size());
 
 		EntityIterationScope iteration(m_registry);
 		if (!iteration.IsValid())
@@ -143,7 +142,7 @@ namespace ECS
 		const bool bExecuted = systems.Execute(context.Scheduler);
 		if (bExecuted)
 		{
-			CommitExtraction();
+			PublishPendingChanges();
 			m_dirtyTransforms.clear();
 			m_bEvaluateAllTransforms = false;
 		}

@@ -80,7 +80,7 @@ namespace ECS
 		if (const Camera* camera = m_registry.Get<Camera>(entity))
 		{
 			read.AspectRatio = camera->AspectRatio;
-			read.bActive = camera->bActive;
+			read.bActive = entity == m_activeCamera;
 		}
 		read.bVisible = ReadVisibility(entity);
 		return read;
@@ -128,9 +128,4 @@ namespace ECS
 		m_publishedReadView.store(std::move(next), std::memory_order_release);
 	}
 
-	void GameWorldState::CommitExtraction()
-	{
-		m_extraction.CommitMeshes(m_meshInstanceGroups);
-		PublishPendingChanges();
-	}
 }

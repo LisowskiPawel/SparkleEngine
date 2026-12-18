@@ -1,10 +1,9 @@
 #pragma once
 
 #include <filesystem>
-#include <span>
 #include <string>
 
 namespace SparkleLauncher
 {
-	bool WriteLevelSelection(const std::filesystem::path& projectRoot, std::span<const std::string> levelIds, std::string& outErrorMessage);
+	bool WriteLevelSelection(const std::filesystem::path& projectRoot, const std::string& levelId, std::string& error);
 }

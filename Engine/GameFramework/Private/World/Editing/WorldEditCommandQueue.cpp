@@ -53,7 +53,7 @@ bool WorldEditCommandQueue::IsTargetAvailable(const WorldEditPayload& payload, c
 		}
 		else if constexpr (std::is_same_v<T, SetLightDescriptionCommand>)
 		{
-			return state.ReadLight(command.Entity).has_value();
+			return state.IsLight(command.Entity);
 		}
 		else if constexpr (std::is_same_v<T, SetMaterialVariantCommand>)
 		{

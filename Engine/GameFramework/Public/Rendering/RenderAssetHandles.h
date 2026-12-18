@@ -69,8 +69,6 @@ public:
 
 	const std::shared_ptr<const Mesh>& GetResource() const noexcept { return m_resource; }
 
-	bool RefersToSameResource(const ImmutableRenderMeshHandle& other) const noexcept;
-
 private:
 	Assets::CookedAssetId m_assetId = Assets::InvalidCookedAssetId;
 

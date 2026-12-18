@@ -9,7 +9,7 @@
 #include "GameFramework/Public/World/SkyEnvironment.h"
 #include "GameFramework/Public/World/WorldReadView.h"
 #include "World/ECS/EntityRegistry.h"
-#include "World/Extraction/WorldExtractionStorage.h"
+#include "GameFramework/Public/Rendering/RenderSceneDynamicData.h"
 #include "World/SceneMeshInstanceData.h"
 #include "World/Systems/GameWorldSystems.h"
 
@@ -61,18 +61,15 @@ namespace ECS
 		bool WriteMeshMaterial(EntityId entity, MaterialHandle material) noexcept;
 		void SetMeshInstanceGroups(std::vector<SceneMeshInstanceGroupData> groups);
 
-		std::span<const WorldExtractionStorage::MeshSlot> GetExtractedMeshes() const noexcept { return m_extraction.GetExtractedMeshes(); }
-
-		std::span<const SceneMeshInstanceGroupData> GetExtractedMeshGroups() const noexcept { return m_extraction.GetMeshGroups(); }
-
 		EntityId AddLight(SceneLightDesc&& desc);
+
+		bool IsLight(EntityId entity) const noexcept { return m_registry.Get<Light>(entity) != nullptr; }
+
 		std::optional<SceneLightDesc> ReadLight(EntityId entity) const;
 		bool WriteLight(EntityId entity, SceneLightDesc&& desc);
 
 		EntityId AddAnimationClip(AnimationClipResource&& clip, AnimationClipResourceStore& resources);
 		bool ExecuteSystems(const GameWorldSystemExecutionContext& context);
-
-		std::optional<SkyEnvironment> ReadSkyEnvironment() const { return m_skyEnvironment; }
 
 		void WriteSkyEnvironment(SkyEnvironment environment) noexcept;
 		void RemoveSkyEnvironment() noexcept;
@@ -92,7 +89,6 @@ namespace ECS
 		void MarkTransformDirty(EntityId entity) noexcept;
 		bool AddMeshComponents(EntityId entity, const SceneMeshInstanceData& instance);
 		bool AddMeshSkinning(EntityId entity, const SceneMeshInstanceData& instance);
-		void CommitExtraction();
 		void RecordChange(EntityId entity) noexcept;
 		std::span<const EntityId> PrepareDirtyTransforms();
 		void PublishPendingChanges();
@@ -104,7 +100,7 @@ namespace ECS
 		EntityRegistry m_registry;
 		std::unique_ptr<LevelInstallation> m_installation;
 		AnimationEvaluationStorage m_animationEvaluation;
-		WorldExtractionStorage m_extraction;
+		std::vector<RenderObjectDynamicData> m_meshFrame;
 		std::vector<SceneMeshInstanceGroupData> m_meshInstanceGroups;
 		std::optional<SkyEnvironment> m_skyEnvironment;
 		std::vector<EntityId> m_dirtyTransforms;

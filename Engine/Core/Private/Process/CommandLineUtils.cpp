@@ -5,7 +5,6 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 
-#include <cwctype>
 #include <memory>
 
 #include <shellapi.h>
@@ -29,42 +28,6 @@ namespace CommandLine
 			values.push_back(Strings::ToNarrow(arguments.get()[index]));
 		}
 		return values;
-	}
-
-	std::wstring_view ReadToken(std::wstring_view commandLine, std::size_t& offset) noexcept
-	{
-		while (offset < commandLine.size() && std::iswspace(commandLine[offset]))
-		{
-			++offset;
-		}
-
-		if (offset >= commandLine.size())
-		{
-			return {};
-		}
-
-		const std::size_t tokenStart = offset;
-		if (commandLine[offset] == L'"')
-		{
-			++offset;
-			const std::size_t quotedStart = offset;
-			while (offset < commandLine.size() && commandLine[offset] != L'"')
-			{
-				++offset;
-			}
-			const std::size_t quotedEnd = offset;
-			if (offset < commandLine.size())
-			{
-				++offset;
-			}
-			return commandLine.substr(quotedStart, quotedEnd - quotedStart);
-		}
-
-		while (offset < commandLine.size() && !std::iswspace(commandLine[offset]))
-		{
-			++offset;
-		}
-		return commandLine.substr(tokenStart, offset - tokenStart);
 	}
 
 	std::string QuoteArgument(std::string_view text)

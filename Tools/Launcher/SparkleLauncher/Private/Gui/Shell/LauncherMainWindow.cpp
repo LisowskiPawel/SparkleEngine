@@ -1,174 +1,179 @@
 #include "Gui/Shell/LauncherMainWindow.h"
 
-#include "Gui/App/LauncherBackend.h"
-#include "Gui/App/LauncherSettings.h"
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
-#include "Gui/Shell/LauncherActivityPanel.h"
 #include "Gui/Style/LauncherUiDesign.h"
 #include "Gui/Style/LauncherVisualStyle.h"
+#include "Gui/Widgets/LauncherSceneWidgets.h"
+#include "Levels/LevelOperations.h"
+#include "Levels/LevelRunOperations.h"
 
-#include <QtCore/QDateTime>
-#include <QtCore/QPointer>
-#include <QtCore/QTimer>
-#include <QtGui/QGuiApplication>
+#include <QtGui/QIcon>
+#include <QtGui/QPainter>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QVBoxLayout>
 
+#include <algorithm>
 #include <utility>
 
 namespace SparkleLauncher
 {
-	static constexpr int kLauncherMinimumWidth = LauncherUi::Window::MinimumWidth;
-	static constexpr int kLauncherMinimumHeight = LauncherUi::Window::MinimumHeight;
-	static constexpr int kLauncherInitialWidth = LauncherUi::Window::InitialWidth;
-	static constexpr int kLauncherInitialHeight = LauncherUi::Window::InitialHeight;
-	static constexpr qint64 kActivationRefreshIntervalMs = 1500;
+	static QIcon ApplicationIcon()
+	{
+		QIcon icon;
+		for (const int size : {16, 24, 32, 48, 64})
+		{
+			QPixmap pixmap(size, size);
+			pixmap.fill(Qt::transparent);
 
-	LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspaceRoot, LauncherSettings& settings, LauncherBackend& backend, QWidget* parent) :
-	    QMainWindow(parent),
-	    m_workspaceRoot(std::move(workspaceRoot)),
-	    m_settings(settings),
-	    m_backend(backend)
+			QPainter painter(&pixmap);
+			painter.setRenderHint(QPainter::Antialiasing, true);
+			const QRectF bounds(1.0, 1.0, size - 2.0, size - 2.0);
+			const qreal radius = std::max(3.0, size * 0.18);
+			painter.setPen(QColor("#3f4d35"));
+			painter.setBrush(QColor("#151713"));
+			painter.drawRoundedRect(bounds, radius, radius);
+
+			painter.setPen(Qt::NoPen);
+			painter.setBrush(QColor("#76b900"));
+			painter.drawRoundedRect(QRectF(size * 0.18, size * 0.18, size * 0.64, size * 0.16), radius * 0.45, radius * 0.45);
+			painter.setBrush(QColor("#dff3cf"));
+			painter.drawEllipse(QRectF(size * 0.62, size * 0.62, size * 0.18, size * 0.18));
+
+			QFont font("Segoe UI");
+			font.setBold(true);
+			font.setPixelSize(std::max(10, static_cast<int>(size * 0.48)));
+			painter.setFont(font);
+			painter.setPen(QColor("#f0f3f6"));
+			painter.drawText(QRectF(0, size * 0.16, size, size * 0.72), Qt::AlignCenter, "S");
+			icon.addPixmap(pixmap);
+		}
+
+		return icon;
+	}
+
+	LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
+	    m_workspace(std::move(workspace))
 	{
 		setWindowTitle("Sparkle Launcher");
-		setMinimumSize(kLauncherMinimumWidth, kLauncherMinimumHeight);
-		resize(kLauncherInitialWidth, kLauncherInitialHeight);
-		m_icons.Load();
-		const QIcon applicationIcon = m_icons.ApplicationIcon();
-		QGuiApplication::setWindowIcon(applicationIcon);
-		setWindowIcon(applicationIcon);
+		setWindowIcon(ApplicationIcon());
+		setMinimumSize(LauncherUi::Window::MinimumWidth, LauncherUi::Window::MinimumHeight);
+		resize(LauncherUi::Window::InitialWidth, LauncherUi::Window::InitialHeight);
 
-		QWidget* centralWidget = new QWidget(this);
-		QVBoxLayout* rootLayout = new QVBoxLayout(centralWidget);
-		rootLayout->setContentsMargins(0, 0, 0, 0);
-		rootLayout->setSpacing(0);
+		auto* root = new QWidget(this);
+		auto* layout = new QVBoxLayout(root);
+		layout->setContentsMargins(0, 0, 0, 0);
+		layout->setSpacing(0);
+		auto* scroll = new QScrollArea(root);
+		scroll->setObjectName("OptionsScrollArea");
+		scroll->setFrameShape(QFrame::NoFrame);
+		scroll->setWidgetResizable(true);
+		scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		auto* content = new QWidget(scroll);
+		content->setObjectName("OptionsContent");
+		auto* page = new QVBoxLayout(content);
+		page->setContentsMargins(0, 0, 0, 32);
+		page->setSpacing(0);
+		page->addWidget(CreateSceneHeroCard(m_workspace, content));
+		m_catalog = new LauncherSceneCatalog(m_workspace, content);
+		page->addWidget(m_catalog);
+		page->addStretch();
+		scroll->setWidget(content);
+		layout->addWidget(scroll, 1);
+		layout->addWidget(CreateFooter());
+		setCentralWidget(root);
 
-		InitializeQuickStart(*centralWidget);
-		rootLayout->addWidget(CreateQuickStart(centralWidget), 1);
-
-		rootLayout->addWidget(m_activityPanel, 0);
-		rootLayout->addWidget(CreateFooterContextPanel(centralWidget), 0);
-		RefreshCaptureSelector();
-		setCentralWidget(centralWidget);
-
-		ConfigureTabOrder();
-		ApplyLauncherVisualStyle(*this);
-		ApplyNativeDarkTitleBar(*this);
-
-		connect(&m_settings, &LauncherSettings::SettingsChanged, this, &LauncherMainWindow::ScheduleUiRefresh);
-		connect(&m_backend, &LauncherBackend::OperationStarted, m_activityPanel, &LauncherActivityPanel::DisplayOperationStarted);
-		connect(&m_backend, &LauncherBackend::OperationOutputReceived, m_activityPanel, &LauncherActivityPanel::AppendOperationOutput);
-		connect(&m_backend, &LauncherBackend::OperationFinished, this, &LauncherMainWindow::DisplayOperationFinished);
-		connect(qApp, &QGuiApplication::applicationStateChanged, this, &LauncherMainWindow::HandleApplicationStateChanged);
-
-		QTimer::singleShot(0, this, &LauncherMainWindow::RefreshContent);
-	}
-
-	void LauncherMainWindow::InitializeQuickStart(QWidget& parent)
-	{
-		m_activityPanel = new LauncherActivityPanel(m_icons, [this](QWidget* widget) { RegisterFocusable(widget); }, [this](const QString& runId) { m_backend.CancelOperation(runId); }, &parent);
-
-		m_sceneCatalog = new LauncherSceneCatalog(
-		    m_workspaceRoot,
-		    m_settings,
-		    [this](LauncherOperationInputs request, const QString& title) { return StartOperation(std::move(request), title); },
-		    *this);
-
-		connect(m_sceneCatalog, &LauncherSceneCatalog::FocusableWidgetCreated, this, &LauncherMainWindow::RegisterFocusable);
-		connect(m_sceneCatalog, &LauncherSceneCatalog::CatalogReloadRequested, this, &LauncherMainWindow::RefreshContent);
-	}
-
-	void LauncherMainWindow::HandleApplicationStateChanged(Qt::ApplicationState state)
-	{
-		if (state != Qt::ApplicationActive)
-		{
-			return;
-		}
-
-		const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-		if (m_lastActivationRefreshMs != 0 && nowMs - m_lastActivationRefreshMs < kActivationRefreshIntervalMs)
-		{
-			return;
-		}
-
-		m_lastActivationRefreshMs = nowMs;
-		ScheduleUiRefresh();
-	}
-
-	void LauncherMainWindow::RefreshContent()
-	{
-		ScheduleUiRefresh();
-	}
-
-	void LauncherMainWindow::ScheduleUiRefresh()
-	{
-		if (m_bUiRefreshQueued)
-		{
-			return;
-		}
-
-		m_bUiRefreshQueued = true;
-		QTimer::singleShot(
-		    0,
+		connect(m_catalog, &LauncherSceneCatalog::ReloadRequested, this, &LauncherMainWindow::RefreshCatalog);
+		connect(m_catalog, &LauncherSceneCatalog::LevelRequested, this, &LauncherMainWindow::RequestLevel);
+		connect(
+		    &m_settings,
+		    &LauncherSettings::SettingsChanged,
 		    this,
 		    [this]()
 		    {
 			    RefreshCaptureSelector();
-			    m_sceneCatalog->Refresh();
-			    m_bUiRefreshQueued = false;
+			    RefreshCatalog();
 		    });
+		connect(
+		    qApp,
+		    &QApplication::applicationStateChanged,
+		    this,
+		    [this](Qt::ApplicationState state)
+		    {
+			    if (state == Qt::ApplicationActive && !m_bBusy)
+			    {
+				    RefreshCatalog();
+			    }
+		    });
+		ApplyLauncherVisualStyle(*this);
+		ApplyNativeDarkTitleBar(*this);
+		RefreshCaptureSelector();
+		RefreshCatalog();
 	}
 
-	void LauncherMainWindow::RegisterFocusable(QWidget* widget)
+	LauncherMainWindow::~LauncherMainWindow() = default;
+
+	void LauncherMainWindow::RefreshCatalog()
 	{
-		if (widget == nullptr)
+		m_catalog->Refresh(m_settings.GraphicsApi().toStdString());
+	}
+
+	void LauncherMainWindow::RequestLevel(const QString& id, bool bSync)
+	{
+		if (m_bBusy)
 		{
 			return;
 		}
 
-		widget->setFocusPolicy(Qt::StrongFocus);
-		m_tabOrderWidgets.removeAll(nullptr);
-		m_tabOrderWidgets.push_back(widget);
-	}
-
-	void LauncherMainWindow::ConfigureTabOrder()
-	{
-		QWidget* previousWidget = nullptr;
-		for (const QPointer<QWidget>& guardedWidget : m_tabOrderWidgets)
+		const bool bEditor = m_settings.RunMode() == "editor";
+		LevelLaunch level{
+		    .Workspace = m_workspace,
+		    .LevelId = id.toStdString(),
+		    .Profile = (bEditor ? m_settings.EditorProfile() : m_settings.GameProfile()).toStdString(),
+		    .GraphicsApi = m_settings.GraphicsApi().toStdString(),
+		    .Capture = m_settings.CaptureProvider(),
+		    .bEditor = bEditor,
+		    .bGpuCrashDebugging = m_settings.IsGpuCrashDebuggingEnabled()};
+		if (level.bGpuCrashDebugging)
 		{
-			QWidget* widget = guardedWidget.data();
-			if (widget == nullptr)
-			{
-				continue;
-			}
-
-			if (previousWidget != nullptr)
-			{
-				setTabOrder(previousWidget, widget);
-			}
-			previousWidget = widget;
+			level.ShaderExport = m_settings.ShaderExportPath().toStdWString();
 		}
-	}
 
-	QString LauncherMainWindow::StartOperation(LauncherOperationInputs request, const QString& title)
-	{
-		const auto runId = QStringLiteral("run-%1").arg(++m_nextRunIndex, 4, 10, QChar('0'));
-		m_activityPanel->RegisterRun(runId, title);
-		m_backend.RunOperation(runId, std::move(request));
-		return runId;
-	}
+		m_bBusy = true;
+		m_catalog->SetBusy(true);
+		m_worker = std::jthread(
+		    [this, level = std::move(level), bSync](std::stop_token stop)
+		    {
+			    std::string error;
+			    try
+			    {
+				    error = bSync ? SyncLevel(level.Workspace, level.LevelId, stop) : OpenLevel(level, stop);
+			    }
+			    catch (const std::exception& failure)
+			    {
+				    error = failure.what();
+			    }
+			    if (stop.stop_requested())
+			    {
+				    return;
+			    }
 
-	void LauncherMainWindow::DisplayOperationFinished(const QString& runId, const OperationRecord& result)
-	{
-		m_activityPanel->DisplayOperationFinished(runId, result);
-		m_sceneCatalog->CompleteOperation(runId);
-		ScheduleUiRefresh();
-		if (result.Id == kLevelRunOperation.Id && result.Failure && result.Status != OperationStatus::Canceled)
-		{
-			const auto& failure = *result.Failure;
-			const auto message = QString::fromStdString(failure.Summary + "\n\n" + failure.ExpectedAction);
-			QMessageBox::information(this, "Could not open level", message);
-		}
+			    QMetaObject::invokeMethod(
+			        this,
+			        [this, bSync, error = QString::fromStdString(error)]()
+			        {
+				        m_bBusy = false;
+				        m_catalog->SetBusy(false);
+				        RefreshCatalog();
+				        if (!error.isEmpty())
+				        {
+					        QMessageBox dialog(QMessageBox::Information, bSync ? "Could not sync level" : "Could not open level", error, QMessageBox::Ok, this);
+					        dialog.setTextFormat(Qt::PlainText);
+					        dialog.exec();
+				        }
+			        },
+			        Qt::QueuedConnection);
+		    });
 	}
 }

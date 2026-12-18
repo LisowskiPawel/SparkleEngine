@@ -83,7 +83,7 @@ static void ResolveInstanceGroups(const RenderScene& scene, RenderScenePreparati
 {
 	run.PreparedScene.instanceGroups.clear();
 	run.PreparedScene.instanceGroups.reserve(scene.GetInstanceGroups().size());
-	for (const RenderMeshInstanceGroupData& group : scene.GetInstanceGroups())
+	for (const SceneMeshInstanceGroupData& group : scene.GetInstanceGroups())
 	{
 		run.PreparedScene.instanceGroups.push_back(
 		    RenderMeshInstanceGroup{.groupKind = RenderMeshClassificationConversion::ToRenderMeshInstanceGroupKind(group.Kind), .instanceCount = group.InstanceCount});

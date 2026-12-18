@@ -1,134 +1,90 @@
 #include "Levels/LevelSelectionWriter.h"
-#include "Levels/AssetPackSyncPlanner.h"
 
 #include "ProjectLevelCatalog.h"
-
-#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <optional>
-#include <sstream>
 #include <string_view>
-#include <unordered_set>
-#include <utility>
-#include <vector>
 
 namespace SparkleLauncher
 {
-	static bool UpdateLevelSelection(std::vector<std::string>& lines, std::span<const std::string> levelIds, std::string& outErrorMessage)
+	static bool SelectLevel(std::string& text, std::string_view levelId)
 	{
-		std::unordered_set<std::string_view> remainingLevelIds(levelIds.begin(), levelIds.end());
-		const std::string valueLine = "Selected = true";
-		bool bInLevelSection = false;
-		std::string currentLevelId;
-		std::optional<std::size_t> selectedLine;
-
-		for (std::size_t index = 0; index < lines.size(); ++index)
+		bool bLevelSection = false;
+		bool bMatchesId = false;
+		std::optional<std::pair<std::size_t, std::size_t>> selection;
+		for (std::size_t start = 0; start < text.size();)
 		{
-			const std::string trimmed = Strings::TrimCopy(lines[index]);
-			if (trimmed.empty() || trimmed.front() == '#' || trimmed.front() == ';')
+			const std::size_t end = text.find('\n', start);
+			const std::size_t length = end == std::string::npos ? text.size() - start : end - start;
+			const std::string_view line(text.data() + start, length);
+			const auto trimmed = Strings::TrimCopy(line);
+			if (trimmed.starts_with('[') && trimmed.ends_with(']'))
 			{
-				continue;
+				bLevelSection = trimmed == "[Level]";
+				bMatchesId = false;
+				selection.reset();
 			}
-			if (trimmed.front() == '[' && trimmed.back() == ']')
+			else if (bLevelSection)
 			{
-				bInLevelSection = trimmed == "[Level]";
-				currentLevelId.clear();
-				selectedLine.reset();
-				continue;
-			}
-			if (!bInLevelSection)
-			{
-				continue;
-			}
-
-			std::string_view key;
-			std::string_view value;
-			if (!Strings::TrySplitKeyValue(trimmed, '=', key, value))
-			{
-				continue;
-			}
-			if (key == "Id")
-			{
-				currentLevelId = Strings::UnquoteCopy(value);
-			}
-			else if (key == "Selected")
-			{
-				selectedLine = index;
+				std::string_view key;
+				std::string_view value;
+				if (Strings::TrySplitKeyValue(trimmed, '=', key, value))
+				{
+					if (key == "Id")
+					{
+						bMatchesId = Strings::UnquoteCopy(value) == levelId;
+					}
+					else if (key == "Selected")
+					{
+						selection.emplace(start, length - (line.ends_with('\r') ? 1 : 0));
+					}
+				}
 			}
 
-			if (selectedLine && remainingLevelIds.erase(currentLevelId) != 0)
+			if (bMatchesId && selection)
 			{
-				lines[*selectedLine] = valueLine;
-				selectedLine.reset();
+				text.replace(selection->first, selection->second, "Selected = true");
+				return true;
 			}
+			start += length + 1;
 		}
-
-		if (remainingLevelIds.empty())
-		{
-			return true;
-		}
-
-		outErrorMessage = "Project level catalog entry was not found: " + std::string(*remainingLevelIds.begin());
 		return false;
 	}
 
-	bool WriteLevelSelection(const std::filesystem::path& projectRoot, std::span<const std::string> levelIds, std::string& outErrorMessage)
+	bool WriteLevelSelection(const std::filesystem::path& projectRoot, const std::string& levelId, std::string& error)
 	{
-		outErrorMessage.clear();
-		if (levelIds.empty())
+		const auto catalogPath = projectRoot / "Levels.catalog";
+		std::string text;
+		if (!Files::TryReadAllText(catalogPath, text, error, MaximumProjectLevelCatalogBytes))
+		{
+			return false;
+		}
+
+		const auto catalog = ParseProjectLevelCatalog(projectRoot, text);
+		const auto level = std::ranges::find(catalog.levels, levelId, &ProjectLevelCatalogEntry::id);
+		if (level == catalog.levels.end())
+		{
+			error = "The selected level is missing from Levels.catalog.";
+			return false;
+		}
+		if (const auto missing = catalog.FindMissingLevelSourceInput(*level))
+		{
+			error = "Missing required source input: " + missing->string();
+			return false;
+		}
+		if (level->bSelected)
 		{
 			return true;
 		}
-
-		const std::filesystem::path catalogPath = projectRoot / "Levels.catalog";
-		std::string catalogText;
-		if (!Files::TryReadAllText(catalogPath, catalogText, outErrorMessage, MaximumProjectLevelCatalogBytes))
+		if (!SelectLevel(text, levelId))
 		{
+			error = "The level selection field is missing from Levels.catalog.";
 			return false;
 		}
-
-		try
-		{
-			const auto catalog = ParseProjectLevelCatalog(projectRoot, catalogText);
-			const bool bSelectionChanged = std::ranges::any_of(catalog.levels, [&levelIds](const auto& level) { return !level.bSelected && std::ranges::find(levelIds, level.id) != levelIds.end(); });
-			if (!bSelectionChanged)
-			{
-				RequireLevelSourceInputs(catalog, levelIds);
-				return true;
-			}
-			std::istringstream input(catalogText);
-			std::vector<std::string> lines;
-			for (std::string line; std::getline(input, line);)
-			{
-				if (line.ends_with('\r'))
-				{
-					line.pop_back();
-				}
-				lines.push_back(std::move(line));
-			}
-			if (!UpdateLevelSelection(lines, levelIds, outErrorMessage))
-			{
-				return false;
-			}
-
-			std::string updatedText;
-			for (const std::string& line : lines)
-			{
-				updatedText += line;
-				updatedText += '\n';
-			}
-			const auto updated = ParseProjectLevelCatalog(projectRoot, updatedText);
-			RequireLevelSourceInputs(updated, levelIds);
-			return Files::TryWriteAllTextAtomic(catalogPath, updatedText, outErrorMessage);
-		}
-		catch (const Diagnostics::Error& error)
-		{
-			outErrorMessage = std::string("Project level catalog update was rejected: ") + error.what();
-			return false;
-		}
+		ParseProjectLevelCatalog(projectRoot, text);
+		return Files::TryWriteAllTextAtomic(catalogPath, text, error);
 	}
 }

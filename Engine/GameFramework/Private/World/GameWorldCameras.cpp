@@ -6,9 +6,9 @@
 #include "World/ECS/Components/TransformComponents.h"
 #include "World/WorldTransformConversion.h"
 
-static ECS::Camera ToCameraData(const CameraDesc& desc, float aspectRatio, bool bActive) noexcept
+static ECS::Camera ToCameraData(const CameraDesc& desc, float aspectRatio) noexcept
 {
-	return ECS::Camera{.FovYDegrees = desc.fovYDegrees, .NearZ = desc.nearZ, .FarZ = desc.farZ, .AspectRatio = aspectRatio, .ProjectionKind = desc.projectionKind, .bActive = bActive};
+	return ECS::Camera{.FovYDegrees = desc.fovYDegrees, .NearZ = desc.nearZ, .FarZ = desc.farZ, .AspectRatio = aspectRatio, .ProjectionKind = desc.projectionKind};
 }
 
 namespace ECS
@@ -23,7 +23,7 @@ namespace ECS
 
 		Transform transform(entry.desc.position, {entry.desc.pitchRadians, entry.desc.yawRadians, 0.0f});
 		const LocalTransform local = WorldTransformConversion::ToLocal(transform);
-		const Camera camera = ToCameraData(entry.desc, 16.0f / 9.0f, bActive);
+		const Camera camera = ToCameraData(entry.desc, 16.0f / 9.0f);
 
 		const bool bLocalAdded = m_registry.Add(entity, local);
 		const bool bTransformsAdded = bLocalAdded && m_registry.Add(entity, WorldTransform{});
@@ -88,22 +88,11 @@ namespace ECS
 		{
 			return false;
 		}
-		if (m_activeCamera.IsValid() && m_activeCamera != entity)
+		if (entity == m_activeCamera)
 		{
-			if (const Camera* previous = m_registry.Get<Camera>(m_activeCamera))
-			{
-				Camera inactive = *previous;
-				inactive.bActive = false;
-				m_registry.Replace(m_activeCamera, inactive);
-				RecordChange(m_activeCamera);
-			}
+			return true;
 		}
-		Camera active = *selected;
-		active.bActive = true;
-		if (!m_registry.Replace(entity, active))
-		{
-			return false;
-		}
+		RecordChange(m_activeCamera);
 		m_activeCamera = entity;
 		RecordChange(entity);
 		return true;
@@ -121,13 +110,8 @@ namespace ECS
 		{
 			return false;
 		}
-		const Camera camera = ToCameraData(desc, existing->AspectRatio, existing->bActive);
-		const bool bWritten = m_registry.Replace(entity, camera);
-		if (bWritten)
-		{
-			RecordChange(entity);
-		}
-		return bWritten;
+		const Camera camera = ToCameraData(desc, existing->AspectRatio);
+		return m_registry.Replace(entity, camera);
 	}
 
 }

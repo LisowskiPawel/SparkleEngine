@@ -1,6 +1,5 @@
 #pragma once
 
-#include <span>
 #include <string>
 
 struct ProjectAssetPack;
@@ -17,5 +16,4 @@ namespace SparkleLauncher
 
 	// The pack pointer borrows the validated catalog.
 	LevelAcquisition PlanLevelAcquisition(const ProjectLevelCatalog& catalog, const ProjectLevelCatalogEntry& level);
-	void RequireLevelSourceInputs(const ProjectLevelCatalog& catalog, std::span<const std::string> levelIds);
 }

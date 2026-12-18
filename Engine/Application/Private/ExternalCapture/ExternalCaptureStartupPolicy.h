@@ -2,4 +2,7 @@
 
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
 
-ExternalCaptureProvider ResolveExternalCaptureStartupProvider() noexcept;
+#include <span>
+#include <string>
+
+ExternalCaptureProvider ResolveExternalCaptureStartupProvider(std::span<const std::string> arguments) noexcept;

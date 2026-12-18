@@ -49,7 +49,6 @@ void GameWorld::Update(float deltaSeconds)
 	}
 
 	const ECS::GameWorldSystemExecutionContext executionContext{
-	    .Resources = *m_resources,
 	    .Scheduler = m_frameScheduler,
 	    .SceneIdentity = static_cast<std::uint32_t>(m_generation),
 	    .Camera =

@@ -23,7 +23,7 @@ public:
 
 private:
 	void InstallMesh(ECS::GameWorldState& state, LevelResources& resources, std::uint32_t sceneIdentity);
-	void Finish(ECS::GameWorldState& state, LevelResources& resources, std::uint32_t sceneIdentity);
+	void Finish(ECS::GameWorldState& state, LevelResources& resources);
 
 	std::unique_ptr<Assets::SceneLoadPackage> m_package;
 	std::vector<MaterialVariantBinding> m_variantBindings;

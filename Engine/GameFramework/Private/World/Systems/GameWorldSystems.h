@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <span>
 
-struct LevelResources;
 struct enkiTaskScheduler;
 
 namespace ECS
@@ -17,7 +16,6 @@ namespace ECS
 
 	struct GameWorldSystemExecutionContext final
 	{
-		LevelResources& Resources;
 		enkiTaskScheduler* Scheduler;
 		std::uint32_t SceneIdentity;
 		CameraSimulationInput Camera;

@@ -12,9 +12,6 @@ struct RenderPrimitive final
 	RenderObjectStaticData Static;
 	RenderObjectDynamicData Dynamic;
 	GpuMeshHandle GpuMesh;
-	RenderObjectStaticData PendingStatic;
-	GpuMeshHandle PendingGpuMesh;
 	std::uint32_t GpuSceneSlot = 0;
 	bool bGpuMeshResident = false;
-	bool bHasPendingStatic = false;
 };

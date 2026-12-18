@@ -1,218 +1,78 @@
-#include "Gui/GpuCrash/LauncherGpuCrashPanel.h"
 #include "Gui/Shell/LauncherMainWindow.h"
-#include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
 
 #include "ExternalCapture/ExternalCaptureDiscovery.h"
-#include "Gui/Widgets/LauncherSelectionWidgets.h"
-#include "Gui/App/LauncherSettings.h"
+#include "Gui/GpuCrash/LauncherGpuCrashPanel.h"
 #include "Gui/Style/LauncherUiDesign.h"
 
-#include "SparkleLauncher/BuildProfileCatalog.h"
-#include "Workspace/LauncherProductPaths.h"
-
-#include <QtGui/QColor>
+#include <QtCore/QSignalBlocker>
+#include <QtGui/QStandardItemModel>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
-#include <QtWidgets/QScrollArea>
-#include <QtWidgets/QSizePolicy>
 #include <QtWidgets/QVBoxLayout>
-
-#include <algorithm>
 
 namespace SparkleLauncher
 {
-	static void ApplyFooterContextComboMetrics(QComboBox& combo, int minWidth, int maxWidth)
+	QWidget* LauncherMainWindow::CreateFooter()
 	{
-		combo.setMinimumWidth(minWidth);
-		combo.setMaximumWidth(maxWidth);
-		combo.setMinimumHeight(LauncherUi::ContextSelector::ComboHeight);
-		combo.setMaximumHeight(LauncherUi::ContextSelector::ComboHeight);
-	}
-
-	static void PopulateBoundContextCombo(
-	    QComboBox* combo,
-	    const QVector<LauncherSelectionOption>& options,
-	    const QString& currentValue,
-	    LauncherSettings& settings,
-	    void (LauncherSettings::*setter)(const QString&))
-	{
-		if (combo == nullptr)
+		auto* footer = new QFrame(this);
+		footer->setObjectName("FooterContextPanel");
+		auto* row = new QHBoxLayout(footer);
+		row->setContentsMargins(LauncherUi::FooterContext::Margins);
+		row->setSpacing(10);
+		row->addStretch();
+		const auto combo = [this, footer, row](const QString& name, int minWidth, int maxWidth, void (LauncherSettings::*setter)(const QString&))
 		{
-			return;
-		}
-
-		const QString effectiveValue = PopulateLauncherSelectionCombo(*combo, options, currentValue);
-		if (!effectiveValue.isEmpty() && effectiveValue != currentValue)
-		{
-			(settings.*setter)(effectiveValue);
-		}
-	}
-
-	QWidget* LauncherMainWindow::CreateQuickStart(QWidget* parent)
-	{
-		auto* page = new QWidget(parent);
-		auto* layout = new QVBoxLayout(page);
-		layout->setContentsMargins(0, 0, 0, 0);
-		layout->setSpacing(0);
-
-		auto* scrollArea = new QScrollArea(page);
-		scrollArea->setObjectName("OptionsScrollArea");
-		scrollArea->setWidgetResizable(true);
-		scrollArea->setFrameShape(QFrame::NoFrame);
-		scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-		auto* content = new QWidget(scrollArea);
-		content->setObjectName("OptionsContent");
-		content->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
-		auto* sceneLayout = new QVBoxLayout(content);
-		sceneLayout->setContentsMargins(0, 0, 0, LauncherUi::Page::BottomMargin);
-		sceneLayout->setSpacing(0);
-		scrollArea->setWidget(content);
-		layout->addWidget(scrollArea, 1);
-
-		m_sceneCatalog->AddSceneSelection(*sceneLayout, *scrollArea);
-		sceneLayout->addStretch(1);
-		return page;
-	}
-
-	static QVector<LauncherSelectionOption> BuildConfigurationOptions()
-	{
-		const auto& profiles = GetBuildProfileCatalog();
-		QVector<LauncherSelectionOption> options;
-		for (const BuildProfile& profile : profiles)
-		{
-			const QString displayName = QString::fromStdString(ToString(profile.State));
-			const QString value = displayName.toLower();
-			const auto existing = std::ranges::find(options, value, &LauncherSelectionOption::Value);
-			if (existing != options.end())
-			{
-				continue;
-			}
-
-			const auto hasProfile = [&profiles, &profile](BuildProfileTarget target)
-			{
-				return std::ranges::any_of(profiles, [&profile, target](const BuildProfile& candidate) { return candidate.State == profile.State && candidate.Target == target; });
-			};
-
-			QStringList missingProfiles;
-			if (!hasProfile(BuildProfileTarget::Editor))
-			{
-				missingProfiles.push_back("editor");
-			}
-			if (!hasProfile(BuildProfileTarget::Game))
-			{
-				missingProfiles.push_back("game");
-			}
-			const bool bAvailable = missingProfiles.empty();
-			options.push_back(
-			    {displayName,
-			        value,
-			        bAvailable ? QStringLiteral("Use staged Editor or Game binaries for this configuration.") : QStringLiteral("Missing %1 build profile support.").arg(missingProfiles.join(" and ")),
-			        bAvailable});
-		}
-		return options;
-	}
-
-	QWidget* LauncherMainWindow::CreateFooterContextPanel(QWidget* parent)
-	{
-		QFrame* panel = new QFrame(parent);
-		panel->setObjectName("FooterContextPanel");
-		QHBoxLayout* rowLayout = new QHBoxLayout(panel);
-		rowLayout->setContentsMargins(LauncherUi::FooterContext::Margins);
-		rowLayout->setSpacing(LauncherUi::FooterContext::ItemSpacing);
-		rowLayout->addStretch(1);
-
-		const auto addContextItem = [this, panel, rowLayout](const QString& labelText, QComboBox& combo, int minWidth, int maxWidth)
-		{
-			QWidget* item = new QWidget(panel);
-			item->setObjectName("FooterContextItem");
-			QVBoxLayout* itemLayout = new QVBoxLayout(item);
-			itemLayout->setContentsMargins(LauncherUi::FooterContext::FieldMargins);
-			itemLayout->setSpacing(LauncherUi::FooterContext::FieldSpacing);
-
-			auto* label = new QLabel(labelText);
-			label->setObjectName("FieldLabel");
-			label->setAccessibleName(labelText);
+			auto* field = new QWidget(footer);
+			field->setObjectName("FooterContextItem");
+			auto* layout = new QVBoxLayout(field);
+			layout->setContentsMargins(0, 0, 0, 0);
+			layout->setSpacing(0);
+			auto* label = new QLabel(name, field);
 			label->setObjectName("FooterFieldLabel");
-			combo.setObjectName("FooterContextCombo");
-			ApplyFooterContextComboMetrics(combo, minWidth, maxWidth);
-			label->setBuddy(&combo);
-			itemLayout->addWidget(label, 0, Qt::AlignLeft | Qt::AlignBottom);
-			itemLayout->addWidget(&combo, 0);
-			rowLayout->addWidget(item, 0, Qt::AlignVCenter);
+			auto* selector = new QComboBox(field);
+			selector->setObjectName("FooterContextCombo");
+			selector->setAccessibleName(name);
+			selector->setMinimumWidth(minWidth);
+			selector->setMaximumWidth(maxWidth);
+			selector->setFixedHeight(26);
+			label->setBuddy(selector);
+			layout->addWidget(label);
+			layout->addWidget(selector);
+			row->addWidget(field, 0, Qt::AlignVCenter);
+			connect(selector, &QComboBox::activated, this, [this, selector, setter](int index) { (m_settings.*setter)(selector->itemData(index).toString()); });
+			return selector;
+		};
+		const auto divider = [row]()
+		{
+			auto* line = new QFrame();
+			line->setObjectName("FooterContextDivider");
+			line->setFixedSize(1, 32);
+			row->addWidget(line, 0, Qt::AlignVCenter);
 		};
 
-		const auto addGroupDivider = [panel, rowLayout]()
-		{
-			QFrame* divider = new QFrame(panel);
-			divider->setObjectName("FooterContextDivider");
-			divider->setFixedSize(1, LauncherUi::FooterContext::DividerHeight);
-			rowLayout->addWidget(divider, 0, Qt::AlignVCenter);
-		};
+		auto* mode = combo("Run Mode", 86, 110, &LauncherSettings::SetRunMode);
+		mode->addItem("Editor", "editor");
+		mode->addItem("Game", "game");
+		divider();
+		auto* api = combo("Graphics API", 92, 116, &LauncherSettings::SetGraphicsApi);
+		api->addItem("D3D12", "d3d12");
+		api->addItem("Vulkan", "vulkan");
+		m_capture = combo("GPU Capture", 136, 136, &LauncherSettings::SetCaptureProvider);
+		m_capture->setToolTip("Attach a capture tool when the Editor starts.");
 
-		auto* runModeCombo = CreateContextCombo(&LauncherSettings::SetRunMode);
-		runModeCombo->setAccessibleName("Run Mode");
-		addContextItem("Run Mode", *runModeCombo, LauncherUi::ContextSelector::RunModeComboMinWidth, LauncherUi::ContextSelector::RunModeComboMaxWidth);
-		addGroupDivider();
-
-		auto* graphicsApiCombo = CreateContextCombo(&LauncherSettings::SetGraphicsApi);
-		graphicsApiCombo->setAccessibleName("Graphics API");
-		addContextItem("Graphics API", *graphicsApiCombo, LauncherUi::ContextSelector::GraphicsApiComboMinWidth, LauncherUi::ContextSelector::GraphicsApiComboMaxWidth);
-
-		m_captureProviderCombo = CreateContextCombo(&LauncherSettings::SetCaptureProvider);
-		m_captureProviderCombo->setAccessibleName("GPU Capture");
-		m_captureProviderCombo->setToolTip("Attach a capture tool when the Editor starts.");
-		m_captureProviderCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-		addContextItem("GPU Capture", *m_captureProviderCombo, LauncherUi::ContextSelector::CaptureComboWidth, LauncherUi::ContextSelector::CaptureComboWidth);
-		const bool bHasBuildSources = HasBuildSources(m_workspaceRoot);
-		auto* gpuCrashPanel = new LauncherGpuCrashPanel(bHasBuildSources, m_settings, panel);
-		for (QWidget* widget : gpuCrashPanel->GetFocusableWidgets())
-		{
-			RegisterFocusable(widget);
-		}
-		rowLayout->addWidget(gpuCrashPanel, 0, Qt::AlignVCenter);
-		addGroupDivider();
-
-		auto* buildConfigurationCombo = CreateContextCombo(&LauncherSettings::SetBuildConfiguration);
-		buildConfigurationCombo->setAccessibleName("Build Configuration");
-		buildConfigurationCombo->setToolTip("Global editor and game configuration. Only configurations backed by both product profiles are selectable.");
-		addContextItem("Configuration", *buildConfigurationCombo, LauncherUi::ContextSelector::ConfigurationComboMinWidth, LauncherUi::ContextSelector::ConfigurationComboMaxWidth);
-
-		PopulateBoundContextCombo(
-		    runModeCombo,
-		    {{"Editor", "editor", "Open the selected map in the project editor.", true}, {"Game", "game", "Run the selected map in the standalone game.", true}},
-		    m_settings.RunMode(),
-		    m_settings,
-		    &LauncherSettings::SetRunMode);
-		PopulateBoundContextCombo(
-		    graphicsApiCombo,
-		    {{"D3D12", "d3d12", "Device support is checked when the product starts.", true}, {"Vulkan", "vulkan", "Device support is checked when the product starts.", true}},
-		    m_settings.GraphicsApi(),
-		    m_settings,
-		    &LauncherSettings::SetGraphicsApi);
-		PopulateBoundContextCombo(buildConfigurationCombo, BuildConfigurationOptions(), m_settings.BuildConfiguration(), m_settings, &LauncherSettings::SetBuildConfiguration);
-		return panel;
-	}
-
-	QComboBox* LauncherMainWindow::CreateContextCombo(void (LauncherSettings::*setter)(const QString&))
-	{
-		QComboBox* combo = new QComboBox(this);
-		RegisterFocusable(combo);
-
-		connect(
-		    combo,
-		    &QComboBox::currentIndexChanged,
-		    [combo, setter, this]()
-		    {
-			    const QString value = combo->currentData().toString();
-			    if (!value.isEmpty())
-			    {
-				    (m_settings.*setter)(value);
-			    }
-		    });
-
-		return combo;
+		std::error_code error;
+		const bool bHasSources = std::filesystem::is_regular_file(m_workspace / "CMakeLists.txt", error);
+		auto* crash = new LauncherGpuCrashPanel(bHasSources, m_settings, footer);
+		crash->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+		row->addWidget(crash, 0, Qt::AlignVCenter);
+		divider();
+		auto* configuration = combo("Configuration", 140, 180, &LauncherSettings::SetBuildConfiguration);
+		configuration->addItem("Development", "development");
+		configuration->addItem("Debug", "debug");
+		configuration->addItem("Shipping", "shipping");
+		return footer;
 	}
 
 	void LauncherMainWindow::RefreshCaptureSelector()
@@ -220,26 +80,28 @@ namespace SparkleLauncher
 		const auto& selectedProfile = m_settings.RunMode() == "editor" ? m_settings.EditorProfile() : m_settings.GameProfile();
 		const auto profile = selectedProfile.toStdString();
 		const auto api = m_settings.GraphicsApi().toStdString();
-		QVector<LauncherSelectionOption> options;
+
+		const QSignalBlocker blocker(m_capture);
+		m_capture->clear();
+		auto* model = static_cast<QStandardItemModel*>(m_capture->model());
 		for (auto provider : ExternalCaptureProviders)
 		{
 			const auto availability = InspectExternalCaptureProvider(provider, api, profile);
-			QString detail = QString::fromStdString(availability.Detail);
-			if (provider == ExternalCaptureProvider::NsightGraphics)
+			m_capture->addItem(QString::fromUtf8(ExternalCaptureProviderDisplayName(provider)), QString::fromUtf8(ExternalCaptureProviderToString(provider)));
+			auto* item = model->item(m_capture->count() - 1);
+			item->setEnabled(availability.Available());
+			item->setToolTip(QString::fromStdString(availability.Detail));
+			item->setAccessibleDescription(item->toolTip());
+			if (availability.Available() && provider == m_settings.CaptureProvider())
 			{
-				detail.prepend("Experimental SDK. ");
+				m_capture->setCurrentIndex(item->row());
 			}
-			options.push_back(
-			    {QString::fromUtf8(ExternalCaptureProviderDisplayName(provider).data()),
-			        QString::fromUtf8(ExternalCaptureProviderToString(provider).data()),
-			        detail,
-			        availability.Available(),
-			        availability.bSupported});
 		}
 
-		const auto providerName = ExternalCaptureProviderToString(m_settings.CaptureProvider());
-		const QString selectedProvider = QString::fromUtf8(providerName.data());
-		PopulateBoundContextCombo(m_captureProviderCombo, options, selectedProvider, m_settings, &LauncherSettings::SetCaptureProvider);
+		const auto effectiveProvider = m_capture->currentData().toString();
+		if (effectiveProvider.toStdString() != ExternalCaptureProviderToString(m_settings.CaptureProvider()))
+		{
+			m_settings.SetCaptureProvider(effectiveProvider);
+		}
 	}
-
 }
