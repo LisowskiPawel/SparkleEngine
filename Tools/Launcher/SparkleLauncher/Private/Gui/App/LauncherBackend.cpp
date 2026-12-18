@@ -1,7 +1,6 @@
 #include "Gui/App/LauncherBackend.h"
 
 #include "Gui/Operations/LauncherOperationService.h"
-#include "Operations/LauncherOperationExecution.h"
 
 #include <QtCore/QByteArrayView>
 #include <QtCore/QMetaObject>
@@ -24,20 +23,9 @@ namespace SparkleLauncher
 
 	void LauncherBackend::RunOperation(LauncherOperationRequest request)
 	{
-		const QString runId = request.RunId.isEmpty() ? request.OperationId : request.RunId;
-		const auto displayName = FindLauncherOperationDisplayName(request.OperationId.toStdString());
-		if (!displayName)
-		{
-			OperationRecord rejected = MakeOperationRecord(request.OperationId.toStdString(), request.OperationId.toStdString());
-			SetOperationFailure(rejected, OperationProblemKind::Planning, "Unknown launcher operation.", "Select an available workflow, refresh the launcher, then retry.");
-			MarkOperationFinished(rejected, OperationStatus::Failed);
-			emit OperationFinished(runId, rejected);
-			return;
-		}
-
+		const QString runId = request.RunId;
 		m_operationService->Launch(
 		    std::move(request),
-		    std::string(*displayName),
 		    [this, runId]() { QMetaObject::invokeMethod(this, [this, runId]() { emit OperationStarted(runId); }, Qt::QueuedConnection); },
 		    [this, runId](std::string_view output) { QueueOperationOutput(runId, std::string(output)); },
 		    [this, runId](OperationRecord record) { QueueOperationFinished(runId, std::move(record)); });

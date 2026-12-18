@@ -12,11 +12,11 @@ namespace SparkleLauncher
 	static std::optional<LauncherOperationInputs> BuildLauncherShellInputs(const std::filesystem::path& workspaceRoot, const LauncherShellArguments& arguments)
 	{
 		const auto& operationId = arguments.RunOperationId;
-		if (FindLevelOperationDefinition(operationId) != nullptr)
+		if (operationId == kLevelSyncOperation.Id)
 		{
 			return LevelOperationRequest{.WorkspaceRoot = workspaceRoot, .LevelId = arguments.LevelId};
 		}
-		if (FindLevelRunOperationDefinition(operationId) != nullptr)
+		if (operationId == kLevelRunOperation.Id)
 		{
 			return LevelRunOperationRequest{
 			    .WorkspaceRoot = workspaceRoot,
@@ -86,7 +86,7 @@ namespace SparkleLauncher
 		{
 			output << text << std::flush;
 		};
-		const OperationRecord result = ExecuteLauncherOperation(arguments.RunOperationId, *inputs, {}, writeOutput);
+		const OperationRecord result = ExecuteLauncherOperation(*inputs, {}, writeOutput);
 		return ReportLauncherOperationResult(result, output, error);
 	}
 }

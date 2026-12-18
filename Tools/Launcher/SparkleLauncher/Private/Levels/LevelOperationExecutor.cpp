@@ -54,22 +54,8 @@ namespace SparkleLauncher
 		}
 	}
 
-	OperationRecord RunLauncherOperationPlan(LevelOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation)
+	OperationRecord RunLauncherOperationPlan(const LevelOperationPlan& plan, OperationRecord operation, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation)
 	{
-		OperationRecord operation = plan.Operation;
-		MarkOperationStarted(operation, operation.LogPath);
-		if (!plan.bCanRun)
-		{
-			SetOperationFailure(
-			    operation,
-			    OperationProblemKind::Prerequisite,
-			    plan.ReadinessMessages.empty() ? "Level operation is not ready to run." : plan.ReadinessMessages.back(),
-			    "Resolve the reported source or content prerequisite, then retry Sync.");
-
-			MarkOperationFinished(operation, OperationStatus::Failed, std::nullopt);
-			return operation;
-		}
-
 		if (!AcquireLevelPacks(plan.Steps, outputCallback, operation, cancellation))
 		{
 			return operation;

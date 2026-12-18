@@ -5,7 +5,6 @@
 
 #include <functional>
 #include <memory>
-#include <string>
 #include <string_view>
 
 namespace SparkleLauncher
@@ -23,8 +22,8 @@ namespace SparkleLauncher
 		LauncherOperationService(const LauncherOperationService&) = delete;
 		LauncherOperationService& operator=(const LauncherOperationService&) = delete;
 
-		void Launch(LauncherOperationRequest request, std::string title, StartCallback startCallback, OutputCallback outputCallback, CompletionCallback completionCallback);
-		bool Cancel(std::string_view runId) noexcept;
+		void Launch(LauncherOperationRequest request, StartCallback startCallback, OutputCallback outputCallback, CompletionCallback completionCallback);
+		bool Cancel(std::string_view runId);
 
 	private:
 		struct Implementation;

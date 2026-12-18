@@ -9,7 +9,6 @@ namespace SparkleLauncher
 	struct LauncherOperationRequest
 	{
 		QString RunId;
-		QString OperationId;
 		LauncherOperationInputs Inputs;
 	};
 }

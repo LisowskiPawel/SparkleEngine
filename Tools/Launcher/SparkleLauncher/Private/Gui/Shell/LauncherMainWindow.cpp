@@ -71,10 +71,8 @@ namespace SparkleLauncher
 		m_sceneCatalog = new LauncherSceneCatalog(
 		    m_workspaceRoot,
 		    m_settings,
-		    *m_activityPanel,
 		    [this](LauncherOperationRequest request, const QString& title) { return StartOperation(std::move(request), title); },
 		    *this);
-
 
 		connect(m_sceneCatalog, &LauncherSceneCatalog::FocusableWidgetCreated, this, &LauncherMainWindow::RegisterFocusable);
 		connect(m_sceneCatalog, &LauncherSceneCatalog::CatalogReloadRequested, this, &LauncherMainWindow::RefreshContent);
@@ -151,6 +149,5 @@ namespace SparkleLauncher
 			previousWidget = widget;
 		}
 	}
-
 
 }

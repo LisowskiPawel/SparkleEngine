@@ -66,7 +66,7 @@ void AssimpGeometryImporter::AppendMeshInstance(
 		throw Diagnostics::Error(std::format("FBX mesh '{}' contains unsupported skinning. Use glTF for skeletal animation.", GetMeshName(mesh)));
 	}
 
-	ImportedMeshPrimitiveIndex importedPrimitiveIndex = FindImportedPrimitiveIndex(importedScene, sourceMeshIndex);
+	ImportedMeshPrimitiveIndex importedPrimitiveIndex = importedScene.FindMeshPrimitive(sourceMeshIndex, 0);
 	if (importedPrimitiveIndex == kInvalidImportedMeshPrimitiveIndex)
 	{
 		ImportedMeshGeometry meshGeometry = ExtractMeshGeometry(mesh, node);
@@ -74,7 +74,6 @@ void AssimpGeometryImporter::AppendMeshInstance(
 		ImportedMeshPrimitive primitiveEntry;
 		primitiveEntry.geometry = std::move(meshGeometry);
 		primitiveEntry.sourceMeshIndex = sourceMeshIndex;
-		primitiveEntry.sourcePrimitiveIndex = 0;
 		importedPrimitiveIndex = static_cast<ImportedMeshPrimitiveIndex>(importedScene.meshPrimitives.size());
 		importedScene.meshPrimitives.push_back(std::move(primitiveEntry));
 	}
@@ -85,20 +84,6 @@ void AssimpGeometryImporter::AppendMeshInstance(
 	instanceEntry.materialIndex = ResolveMaterialIndex(mesh, importedScene);
 	instanceEntry.sourceNodeIndex = sourceNodeIndex;
 	importedScene.meshInstances.push_back(std::move(instanceEntry));
-}
-
-ImportedMeshPrimitiveIndex AssimpGeometryImporter::FindImportedPrimitiveIndex(const ImportedScene& scene, std::uint32_t sourceMeshIndex) noexcept
-{
-	for (std::size_t primitiveIndex = 0; primitiveIndex < scene.meshPrimitives.size(); ++primitiveIndex)
-	{
-		const ImportedMeshPrimitive& primitive = scene.meshPrimitives[primitiveIndex];
-		if (primitive.sourceMeshIndex == sourceMeshIndex)
-		{
-			return static_cast<ImportedMeshPrimitiveIndex>(primitiveIndex);
-		}
-	}
-
-	return kInvalidImportedMeshPrimitiveIndex;
 }
 
 ImportedMeshGeometry AssimpGeometryImporter::ExtractMeshGeometry(const aiMesh& mesh, const aiNode& node)

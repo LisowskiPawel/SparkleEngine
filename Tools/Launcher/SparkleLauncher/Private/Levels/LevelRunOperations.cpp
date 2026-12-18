@@ -83,36 +83,10 @@ namespace SparkleLauncher
 		return "unknown";
 	}
 
-	const std::vector<LevelRunOperationDefinition>& GetLevelRunOperationDefinitions()
-	{
-		static const std::vector<LevelRunOperationDefinition> definitions = {
-		    {"levels.run", "Run Level", "Open a Showcase level in Editor or Game."},
-		};
-
-		return definitions;
-	}
-
-	const LevelRunOperationDefinition* FindLevelRunOperationDefinition(std::string_view operationId)
-	{
-		const std::vector<LevelRunOperationDefinition>& definitions = GetLevelRunOperationDefinitions();
-		const auto found = std::find_if(definitions.begin(), definitions.end(), [operationId](const LevelRunOperationDefinition& definition) { return definition.Id == operationId; });
-		return found == definitions.end() ? nullptr : &*found;
-	}
-
-	LevelRunOperationPlan PlanLauncherOperation(std::string_view operationId, const LevelRunOperationRequest& request)
+	LevelRunOperationPlan PlanLauncherOperation(const LevelRunOperationRequest& request)
 	{
 		LevelRunOperationPlan plan;
-		const LevelRunOperationDefinition* definition = FindLevelRunOperationDefinition(operationId);
-		if (definition == nullptr)
-		{
-			plan.Operation = MakeOperationRecord(std::string(operationId), "Unknown level run operation");
-			SetOperationFailure(plan.Operation, OperationProblemKind::Planning, "Unknown level run operation id.", "Choose the registered Run Level operation, then retry.");
-			plan.ReadinessMessages.push_back(plan.Operation.Failure->Summary);
-			return plan;
-		}
-
 		plan.Request = request;
-		plan.Operation = MakeOperationRecord(definition->Id, definition->DisplayName);
 
 		if (plan.Request.LevelId.empty())
 		{

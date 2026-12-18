@@ -4,68 +4,32 @@
 
 namespace SparkleLauncher
 {
-	std::optional<std::string_view> FindLauncherOperationDisplayName(std::string_view operationId)
+	OperationRecord DescribeLauncherOperation(const LauncherOperationInputs& inputs)
 	{
-		std::optional<std::string_view> name;
-		VisitLauncherOperationDefinitions(
-		    [&](const auto& definition)
-		    {
-			    if (!name && definition.Id == operationId)
-			    {
-				    name = definition.DisplayName;
-			    }
-		    });
-		return name;
+		const auto& definition = std::holds_alternative<LevelRunOperationRequest>(inputs) ? kLevelRunOperation : kLevelSyncOperation;
+		return {.Id = std::string(definition.Id), .DisplayName = std::string(definition.DisplayName)};
 	}
 
-	LauncherOperationPlan PlanLauncherOperation(std::string_view operationId, const LauncherOperationInputs& inputs)
-	{
-		return std::visit([operationId](const auto& request) -> LauncherOperationPlan { return PlanLauncherOperation(operationId, request); }, inputs);
-	}
-
-	OperationRecord RunLauncherOperationPlan(LauncherOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation)
+	OperationRecord ExecuteLauncherOperation(const LauncherOperationInputs& inputs, std::stop_token cancellation, const Process::ChildProcessOutputCallback& outputCallback)
 	{
 		return std::visit(
-		    [&outputCallback, cancellation](auto&& typedPlan) -> OperationRecord { return RunLauncherOperationPlan(std::move(typedPlan), outputCallback, cancellation); },
-		    std::move(plan));
-	}
-
-	OperationRecord ExecuteLauncherOperation(
-	    std::string_view operationId,
-	    const LauncherOperationInputs& inputs,
-	    std::stop_token cancellation,
-	    const Process::ChildProcessOutputCallback& outputCallback)
-	{
-		LauncherOperationPlan plan = PlanLauncherOperation(operationId, inputs);
-
-		auto blockedOperation = std::visit(
-		    [](auto& typedPlan) -> std::optional<OperationRecord>
+		    [&](const auto& request)
 		    {
-			    if (typedPlan.bCanRun)
+			    OperationRecord operation = DescribeLauncherOperation(inputs);
+			    const auto plan = PlanLauncherOperation(request);
+			    if (plan.bCanRun)
 			    {
-				    return std::nullopt;
+				    return RunLauncherOperationPlan(plan, std::move(operation), outputCallback, cancellation);
 			    }
 
-			    OperationRecord record = std::move(typedPlan.Operation);
-			    if (!record.Failure.has_value())
-			    {
-				    SetOperationFailure(
-				        record,
-				        OperationProblemKind::Prerequisite,
-				        typedPlan.ReadinessMessages.empty() ? "Operation readiness failed." : typedPlan.ReadinessMessages.back(),
-				        "Resolve the reported prerequisite, refresh the workflow, then retry.");
-			    }
-			    MarkOperationFinished(record, OperationStatus::Skipped, std::nullopt);
-			    return record;
+			    SetOperationFailure(
+			        operation,
+			        OperationProblemKind::Prerequisite,
+			        plan.ReadinessMessages.empty() ? "Operation readiness failed." : plan.ReadinessMessages.back(),
+			        "Resolve the reported prerequisite, refresh the workflow, then retry.");
+			    MarkOperationFinished(operation, OperationStatus::Skipped);
+			    return operation;
 		    },
-		    plan);
-
-		if (blockedOperation.has_value())
-		{
-			return std::move(*blockedOperation);
-		}
-
-		return RunLauncherOperationPlan(std::move(plan), outputCallback, cancellation);
+		    inputs);
 	}
-
 }

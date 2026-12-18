@@ -1,13 +1,11 @@
 #include "Gui/Operations/LauncherOperationService.h"
 
 #include <algorithm>
-#include <array>
 #include <condition_variable>
 #include <list>
 #include <mutex>
 #include <thread>
 #include <utility>
-#include <vector>
 
 namespace SparkleLauncher
 {
@@ -27,46 +25,26 @@ namespace SparkleLauncher
 			bool bRunning = false;
 		};
 
-		Implementation()
-		{
-			for (auto& worker : Workers)
-			{
-				worker = std::jthread([this](std::stop_token shutdown) { Work(shutdown); });
-			}
-		}
-
 		~Implementation()
 		{
-			for (auto& worker : Workers)
-			{
-				worker.request_stop();
-			}
-			std::vector<std::stop_source> stops;
+			Worker.request_stop();
+			std::stop_source stop{std::nostopstate};
 			{
 				std::lock_guard lock(Mutex);
-				for (const auto& run : Runs)
+				if (!Runs.empty() && Runs.front().bRunning)
 				{
-					stops.push_back(run.Stop);
+					stop = Runs.front().Stop;
 				}
 			}
-			for (auto& stop : stops)
-			{
-				stop.request_stop();
-			}
+			stop.request_stop();
 		}
 
 		static void Execute(Run& run)
 		{
 			try
 			{
-				if (run.Stop.stop_requested())
-				{
-					MarkOperationFinished(run.Record, OperationStatus::Canceled);
-					return;
-				}
 				run.Start();
-				const auto operationId = run.Request.OperationId.toStdString();
-				run.Record = ExecuteLauncherOperation(operationId, run.Request.Inputs, run.Stop.get_token(), run.Output);
+				run.Record = ExecuteLauncherOperation(run.Request.Inputs, run.Stop.get_token(), run.Output);
 			}
 			catch (const std::exception& error)
 			{
@@ -85,54 +63,45 @@ namespace SparkleLauncher
 			}
 		}
 
-		bool CanStart(const Run& candidate) const
+		static void Complete(Run& run)
 		{
-			// Sync writes the catalog consulted by launch. Same-kind requests also share their operation log.
-			return !candidate.bRunning && (&candidate == &Runs.front() || candidate.Stop.stop_requested());
+			try
+			{
+				run.Completion(std::move(run.Record));
+			}
+			catch (...)
+			{
+			}
 		}
 
 		void Work(std::stop_token shutdown)
 		{
 			for (;;)
 			{
-				std::list<Run>::iterator selected;
+				std::unique_lock lock(Mutex);
+				Changed.wait(lock, shutdown, [this]() { return !Runs.empty(); });
+				if (shutdown.stop_requested())
 				{
-					std::unique_lock lock(Mutex);
-					Changed.wait(
-					    lock,
-					    shutdown,
-					    [&]
-					    {
-						    selected = std::ranges::find_if(Runs, [this](const Run& run) { return CanStart(run); });
-						    return selected != Runs.end();
-					    });
-					if (shutdown.stop_requested())
-					{
-						return;
-					}
-					selected->bRunning = true;
+					return;
 				}
-				Execute(*selected);
-				std::list<Run> settled;
-				{
-					std::lock_guard lock(Mutex);
-					settled.splice(settled.begin(), Runs, selected);
-				}
-				Changed.notify_all();
-				try
-				{
-					settled.front().Completion(std::move(settled.front().Record));
-				}
-				catch (...)
-				{
-				}
+
+				// Sync writes the launch catalog. Each operation also owns its log until settlement.
+				Run& run = Runs.front();
+				run.bRunning = true;
+				lock.unlock();
+				Execute(run);
+				lock.lock();
+				Run settled = std::move(run);
+				Runs.pop_front();
+				lock.unlock();
+				Complete(settled);
 			}
 		}
 
 		std::mutex Mutex;
 		std::condition_variable_any Changed;
 		std::list<Run> Runs;
-		std::array<std::jthread, 2> Workers;
+		std::jthread Worker{[this](std::stop_token shutdown) { Work(shutdown); }};
 	};
 
 	LauncherOperationService::LauncherOperationService() :
@@ -142,12 +111,11 @@ namespace SparkleLauncher
 
 	LauncherOperationService::~LauncherOperationService() = default;
 
-	void LauncherOperationService::Launch(LauncherOperationRequest request, std::string title, StartCallback start, OutputCallback output, CompletionCallback completion)
+	void LauncherOperationService::Launch(LauncherOperationRequest request, StartCallback start, OutputCallback output, CompletionCallback completion)
 	{
 		auto& owner = *m_implementation;
-		const auto id = request.RunId.isEmpty() ? request.OperationId.toStdString() : request.RunId.toStdString();
-		const auto operationId = request.OperationId.toStdString();
-		auto record = MakeOperationRecord(operationId, std::move(title));
+		const auto id = request.RunId.toStdString();
+		auto record = DescribeLauncherOperation(request.Inputs);
 
 		std::unique_lock lock(owner.Mutex);
 		if (owner.Runs.size() == Implementation::MaximumRuns || std::ranges::find(owner.Runs, id, &Implementation::Run::Id) != owner.Runs.end())
@@ -160,27 +128,33 @@ namespace SparkleLauncher
 		}
 		owner.Runs.push_back({id, std::move(request), std::move(record), std::move(start), std::move(output), std::move(completion), {}, false});
 		lock.unlock();
-		owner.Changed.notify_all();
+		owner.Changed.notify_one();
 	}
 
-	bool LauncherOperationService::Cancel(std::string_view id) noexcept
+	bool LauncherOperationService::Cancel(std::string_view id)
 	{
 		auto& owner = *m_implementation;
-		std::stop_source stop{std::nostopstate};
-		{
-			std::lock_guard lock(owner.Mutex);
-			const auto run = std::ranges::find(owner.Runs, id, &Implementation::Run::Id);
-			if (run != owner.Runs.end())
-			{
-				stop = run->Stop;
-			}
-		}
-		if (!stop.stop_possible())
+		std::unique_lock lock(owner.Mutex);
+		const auto run = std::ranges::find(owner.Runs, id, &Implementation::Run::Id);
+		if (run == owner.Runs.end())
 		{
 			return false;
 		}
-		stop.request_stop();
-		owner.Changed.notify_all();
+		if (run->bRunning)
+		{
+			auto stop = run->Stop;
+			lock.unlock();
+			stop.request_stop();
+			return true;
+		}
+
+		// Queued work has touched no files, so it can settle while the worker is busy.
+		auto canceled = std::move(*run);
+		owner.Runs.erase(run);
+		lock.unlock();
+		SetOperationFailure(canceled.Record, OperationProblemKind::Cancellation, "The queued operation was canceled.", "Start the operation again when ready.");
+		MarkOperationFinished(canceled.Record, OperationStatus::Canceled);
+		Implementation::Complete(canceled);
 		return true;
 	}
 }

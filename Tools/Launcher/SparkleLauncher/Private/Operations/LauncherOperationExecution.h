@@ -2,40 +2,28 @@
 
 #include "SparkleLauncher/LevelOperations.h"
 #include "SparkleLauncher/LevelRunOperations.h"
-#include "SparkleLauncher/OperationModel.h"
 
 #include <string_view>
-#include <optional>
 #include <stop_token>
 #include <variant>
 
 namespace SparkleLauncher
 {
-	template <typename Visitor> void VisitLauncherOperationDefinitions(Visitor&& visit)
+	struct LauncherOperationDefinition
 	{
-		const auto visitDefinitions = [&visit](const auto& definitions)
-		{
-			for (const auto& definition : definitions)
-			{
-				visit(definition);
-			}
-		};
+		std::string_view Id;
+		std::string_view DisplayName;
+		std::string_view Description;
+	};
 
-		visitDefinitions(GetLevelOperationDefinitions());
-		visitDefinitions(GetLevelRunOperationDefinitions());
-	}
+	inline constexpr LauncherOperationDefinition kLevelSyncOperation{
+	    "levels.sync",
+	    "Sync Levels",
+	    "Acquire assets for a level and select it for cooking. Omit --level to sync the existing selection."};
+	inline constexpr LauncherOperationDefinition kLevelRunOperation{"levels.run", "Run Level", "Open a Showcase level in Editor or Game."};
 
 	using LauncherOperationInputs = std::variant<LevelOperationRequest, LevelRunOperationRequest>;
-	using LauncherOperationPlan = std::variant<LevelOperationPlan, LevelRunOperationPlan>;
 
-	std::optional<std::string_view> FindLauncherOperationDisplayName(std::string_view operationId);
-
-	OperationRecord ExecuteLauncherOperation(
-	    std::string_view operationId,
-	    const LauncherOperationInputs& inputs,
-	    std::stop_token cancellation,
-	    const Process::ChildProcessOutputCallback& outputCallback);
-
-	LauncherOperationPlan PlanLauncherOperation(std::string_view operationId, const LauncherOperationInputs& inputs);
-	OperationRecord RunLauncherOperationPlan(LauncherOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation = {});
+	OperationRecord DescribeLauncherOperation(const LauncherOperationInputs& inputs);
+	OperationRecord ExecuteLauncherOperation(const LauncherOperationInputs& inputs, std::stop_token cancellation, const Process::ChildProcessOutputCallback& outputCallback);
 }

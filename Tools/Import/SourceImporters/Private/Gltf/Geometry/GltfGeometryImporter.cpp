@@ -124,13 +124,10 @@ ImportedMeshPrimitiveIndex GltfGeometryImporter::ResolveImportedPrimitive(
 	}
 
 	const std::uint32_t sourceMeshIndex = static_cast<std::uint32_t>(cgltf_mesh_index(&context.Data, context.Node.mesh));
+	const ImportedMeshPrimitiveIndex existing = importedScene.FindMeshPrimitive(sourceMeshIndex, primitiveIndex);
+	if (existing != kInvalidImportedMeshPrimitiveIndex)
 	{
-		const ImportedMeshPrimitiveIndex existing = FindImportedPrimitiveIndex(importedScene, sourceMeshIndex, primitiveIndex);
-
-		if (existing != kInvalidImportedMeshPrimitiveIndex)
-		{
-			return existing;
-		}
+		return existing;
 	}
 
 	ImportedMeshGeometry meshGeometry;
@@ -220,18 +217,4 @@ void GltfGeometryImporter::ValidateSkinInfluences(const ImportedMeshGeometry& ge
 			}
 		}
 	}
-}
-
-ImportedMeshPrimitiveIndex GltfGeometryImporter::FindImportedPrimitiveIndex(const ImportedScene& scene, std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex) noexcept
-{
-	for (std::size_t primitiveIndex = 0; primitiveIndex < scene.meshPrimitives.size(); ++primitiveIndex)
-	{
-		const ImportedMeshPrimitive& primitive = scene.meshPrimitives[primitiveIndex];
-		if (primitive.sourceMeshIndex == sourceMeshIndex && primitive.sourcePrimitiveIndex == sourcePrimitiveIndex)
-		{
-			return static_cast<ImportedMeshPrimitiveIndex>(primitiveIndex);
-		}
-	}
-
-	return kInvalidImportedMeshPrimitiveIndex;
 }

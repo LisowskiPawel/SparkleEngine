@@ -8,29 +8,12 @@
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "ToolOutputPaths.h"
 
-#include <algorithm>
 #include <set>
 #include <sstream>
 #include <system_error>
 
 namespace SparkleLauncher
 {
-	const std::vector<LevelOperationDefinition>& GetLevelOperationDefinitions()
-	{
-		static const std::vector<LevelOperationDefinition> definitions = {
-		    {"levels.sync", "Sync Levels", "Acquire assets for a level and select it for cooking. Omit --level to sync the existing selection."},
-		};
-
-		return definitions;
-	}
-
-	const LevelOperationDefinition* FindLevelOperationDefinition(std::string_view operationId)
-	{
-		const std::vector<LevelOperationDefinition>& definitions = GetLevelOperationDefinitions();
-		const auto found = std::find_if(definitions.begin(), definitions.end(), [operationId](const LevelOperationDefinition& definition) { return definition.Id == operationId; });
-		return found == definitions.end() ? nullptr : &*found;
-	}
-
 	static std::filesystem::path FindCMakeExecutable()
 	{
 		std::string searchPath;
@@ -119,19 +102,10 @@ namespace SparkleLauncher
 		return true;
 	}
 
-	LevelOperationPlan PlanLauncherOperation(std::string_view operationId, const LevelOperationRequest& request)
+	LevelOperationPlan PlanLauncherOperation(const LevelOperationRequest& request)
 	{
 		LevelOperationPlan plan;
-		const auto definition = FindLevelOperationDefinition(operationId);
-		if (definition == nullptr)
-		{
-			plan.Operation = MakeOperationRecord(std::string(operationId), "Unknown level operation");
-			SetOperationFailure(plan.Operation, OperationProblemKind::Planning, "Unknown level operation id.", "Choose a registered level Sync operation, then retry.");
-			plan.ReadinessMessages.push_back(plan.Operation.Failure->Summary);
-			return plan;
-		}
 		plan.Request = request;
-		plan.Operation = MakeOperationRecord(definition->Id, definition->DisplayName);
 		if (!RequireLevelSyncWorkspace(plan))
 		{
 			return plan;

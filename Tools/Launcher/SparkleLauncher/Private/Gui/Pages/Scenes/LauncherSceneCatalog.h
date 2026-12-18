@@ -15,10 +15,8 @@ class QScrollArea;
 
 namespace SparkleLauncher
 {
-	class LauncherActivityPanel;
 	class LauncherSettings;
 	class LauncherSceneView;
-	struct LauncherLevelUiEntry;
 
 	class LauncherSceneCatalog final : public QObject
 	{
@@ -28,7 +26,6 @@ namespace SparkleLauncher
 		LauncherSceneCatalog(
 		    const std::filesystem::path& workspaceRoot,
 		    LauncherSettings& settings,
-		    LauncherActivityPanel& activityPanel,
 		    std::function<QString(LauncherOperationRequest, const QString&)> startOperation,
 		    QWidget& dialogParent);
 		~LauncherSceneCatalog() override;
@@ -45,11 +42,10 @@ namespace SparkleLauncher
 
 		const std::filesystem::path& m_workspaceRoot;
 		LauncherSettings& m_settings;
-		LauncherActivityPanel* m_activityPanel;
 		std::function<QString(LauncherOperationRequest, const QString&)> m_startOperation;
 		QWidget& m_dialogParent;
-		QString m_startingLevelRunId;
-		QString m_startingLevelId;
+		QString m_openingRunId;
+		QString m_openingLevelId;
 		LauncherLevelUiModel m_levelModel;
 		QPointer<LauncherSceneView> m_view;
 		QPointer<QLabel> m_catalogMessage;

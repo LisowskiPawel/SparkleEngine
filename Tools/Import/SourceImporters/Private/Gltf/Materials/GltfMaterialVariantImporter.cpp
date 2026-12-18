@@ -1,7 +1,6 @@
 #include "PCH.h"
 
 #include "Gltf/Materials/GltfMaterialVariantImporter.h"
-#include "Gltf/Geometry/GltfGeometryImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cgltf.h>
@@ -52,7 +51,7 @@ public:
 		{
 			return;
 		}
-		const auto importedPrimitive = GltfGeometryImporter::FindImportedPrimitiveIndex(importedScene, sourceMeshIndex, sourcePrimitiveIndex);
+		const auto importedPrimitive = importedScene.FindMeshPrimitive(sourceMeshIndex, sourcePrimitiveIndex);
 		for (cgltf_size mappingIndex = 0; mappingIndex < primitive.mappings_count; ++mappingIndex)
 		{
 			const cgltf_material_mapping& mapping = primitive.mappings[mappingIndex];

@@ -64,61 +64,36 @@ namespace TextureSourceLoading
 		Jpeg,
 	};
 
-	TexMetadata ReadNativeMetadata(std::span<const std::uint8_t> bytes, NativeTextureFormat format)
+	TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes, NativeTextureFormat format, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 	{
-		TexMetadata metadata{};
-		HRESULT result = E_INVALIDARG;
-		switch (format)
+		const bool bDds = format == NativeTextureFormat::Dds;
+		if (!bDds)
 		{
-			case NativeTextureFormat::Dds:
-				result = GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, metadata);
-				break;
-			case NativeTextureFormat::Jpeg:
+			constexpr std::array<std::uint8_t, 3> jpegPrefix{0xff, 0xd8, 0xff};
+			if (bytes.size() < jpegPrefix.size() || !std::ranges::equal(jpegPrefix, bytes.first(jpegPrefix.size())))
 			{
-				constexpr std::array<std::uint8_t, 3> jpegPrefix{0xff, 0xd8, 0xff};
-				if (bytes.size() < jpegPrefix.size() || !std::ranges::equal(jpegPrefix, bytes.first(jpegPrefix.size())))
-				{
-					throw Diagnostics::Error("Source texture does not have a JPEG signature.");
-				}
-				thread_local const ComApartment comApartment;
-				result = GetMetadataFromWICMemory(bytes.data(), bytes.size(), WicFlags, metadata);
-				break;
+				throw Diagnostics::Error("Source texture does not have a JPEG signature.");
 			}
+			thread_local const ComApartment comApartment;
 		}
-		CheckTextureOperation(result, "read source metadata");
-		return metadata;
-	}
 
-	ScratchImage DecodeNativeSource(std::span<const std::uint8_t> bytes, NativeTextureFormat format, const TexMetadata& admitted)
-	{
-		ScratchImage images;
-		HRESULT result = E_INVALIDARG;
-		switch (format)
-		{
-			case NativeTextureFormat::Dds:
-				result = LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, images);
-				break;
-			case NativeTextureFormat::Jpeg:
-				result = LoadFromWICMemory(bytes.data(), bytes.size(), WicFlags, nullptr, images);
-				break;
-		}
-		CheckTextureOperation(result, "decode source");
+		TexMetadata admitted{};
+		const HRESULT metadataResult = bDds ? GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted) : GetMetadataFromWICMemory(bytes.data(), bytes.size(), WicFlags, admitted);
+		CheckTextureOperation(metadataResult, "read source metadata");
 
-		const auto& loaded = images.GetMetadata();
+		TextureSource source;
+		const auto requiredMemory = MeasureTextureProcessingMemory(admitted, bytes.size(), policy);
+		source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
+
+		const HRESULT decodeResult = bDds ? LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images)
+		                                  : LoadFromWICMemory(bytes.data(), bytes.size(), WicFlags, nullptr, source.Images);
+
+		CheckTextureOperation(decodeResult, "decode source");
+		const auto& loaded = source.Images.GetMetadata();
 		if (admitted.width != loaded.width || admitted.height != loaded.height || admitted.arraySize != loaded.arraySize || admitted.mipLevels != loaded.mipLevels || admitted.format != loaded.format)
 		{
 			throw Diagnostics::Error("Native source decode disagreed with admitted metadata.");
 		}
-		return images;
-	}
-
-	TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes, NativeTextureFormat format, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
-	{
-		const auto metadata = ReadNativeMetadata(bytes, format);
-		TextureSource source;
-		const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), policy);
-		source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
-		source.Images = DecodeNativeSource(bytes, format, metadata);
 		return source;
 	}
 }

@@ -20,13 +20,6 @@ namespace SparkleLauncher
 		Game
 	};
 
-	struct LevelRunOperationDefinition
-	{
-		std::string Id;
-		std::string DisplayName;
-		std::string Description;
-	};
-
 	struct LevelRunOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
@@ -47,7 +40,6 @@ namespace SparkleLauncher
 
 	struct LevelRunOperationPlan
 	{
-		OperationRecord Operation;
 		LevelRunOperationRequest Request;
 		std::string TargetName;
 		LevelRunOperationStep Step;
@@ -56,8 +48,6 @@ namespace SparkleLauncher
 	};
 
 	std::string_view ToString(LevelRunMode mode) noexcept;
-	const std::vector<LevelRunOperationDefinition>& GetLevelRunOperationDefinitions();
-	const LevelRunOperationDefinition* FindLevelRunOperationDefinition(std::string_view operationId);
-	LevelRunOperationPlan PlanLauncherOperation(std::string_view operationId, const LevelRunOperationRequest& request);
-	OperationRecord RunLauncherOperationPlan(LevelRunOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback = {}, std::stop_token cancellation = {});
+	LevelRunOperationPlan PlanLauncherOperation(const LevelRunOperationRequest& request);
+	OperationRecord RunLauncherOperationPlan(const LevelRunOperationPlan& plan, OperationRecord operation, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation);
 }

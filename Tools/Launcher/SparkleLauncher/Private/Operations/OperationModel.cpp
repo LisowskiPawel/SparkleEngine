@@ -9,24 +9,6 @@ namespace SparkleLauncher
 		return status == OperationStatus::Failed || status == OperationStatus::Skipped || status == OperationStatus::Canceled;
 	}
 
-	OperationRecord MakeOperationRecord(std::string id, std::string displayName)
-	{
-		OperationRecord operation;
-		operation.Id = std::move(id);
-		operation.DisplayName = std::move(displayName);
-		return operation;
-	}
-
-	void MarkOperationStarted(OperationRecord& operation, std::filesystem::path logPath)
-	{
-		operation.Status = OperationStatus::Running;
-		operation.StartTime = std::chrono::system_clock::now();
-		operation.EndTime = {};
-		operation.ExitCode.reset();
-		operation.LogPath = std::move(logPath);
-		operation.Failure.reset();
-	}
-
 	void MarkOperationFinished(OperationRecord& operation, OperationStatus status, std::optional<int> exitCode)
 	{
 		if (RequiresFailure(status) && !operation.Failure.has_value())
@@ -38,7 +20,6 @@ namespace SparkleLauncher
 			    "Retry once; if the problem repeats, report this as a Launcher defect.");
 		}
 		operation.Status = status;
-		operation.EndTime = std::chrono::system_clock::now();
 		operation.ExitCode = exitCode;
 	}
 

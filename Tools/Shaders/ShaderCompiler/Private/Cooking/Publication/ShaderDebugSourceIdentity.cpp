@@ -1,7 +1,6 @@
 #include "PCH.h"
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
-#include "Compiler/ShaderCompileRequest.h"
 #include "Compiler/ShaderSourceMountTable.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/FileSystemPaths.h"

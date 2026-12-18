@@ -24,7 +24,7 @@ namespace SparkleLauncher
 		m_activityPanel->DisplayOperationFinished(runId, result);
 		m_sceneCatalog->CompleteOperation(runId);
 		ScheduleUiRefresh();
-		if (result.Id == "levels.run" && result.Failure && result.Status != OperationStatus::Canceled)
+		if (result.Id == kLevelRunOperation.Id && result.Failure && result.Status != OperationStatus::Canceled)
 		{
 			const auto& failure = *result.Failure;
 			const auto message = QString::fromStdString(failure.Summary + "\n\n" + failure.ExpectedAction);

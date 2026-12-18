@@ -23,8 +23,6 @@ public:
 	static std::size_t CountImportedMeshInstances(const cgltf_data& data);
 	static void ImportGeometry(const cgltf_data& data, ImportedScene& importedScene);
 
-	static ImportedMeshPrimitiveIndex FindImportedPrimitiveIndex(const ImportedScene& scene, std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex) noexcept;
-
 private:
 	struct NodeImportContext;
 

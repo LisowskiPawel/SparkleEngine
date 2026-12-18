@@ -25,7 +25,6 @@ namespace SparkleLauncher
 		QString Id;
 		QString DisplayName;
 		QString Description;
-		QString ThumbnailPath;
 		QString Detail;
 		QString Status;
 		QString State;
@@ -45,7 +44,7 @@ namespace SparkleLauncher
 		QVariant data(const QModelIndex& index, int role) const override;
 		const LauncherLevelUiEntry* Level(const QModelIndex& index) const;
 
-		const QVector<LauncherLevelUiEntry>& Levels() const { return m_levels; }
+		const LauncherLevelUiEntry* FindLevel(const QString& levelId) const;
 
 		const QString& Error() const { return m_error; }
 

@@ -242,6 +242,9 @@ namespace SparkleLauncher
 		ConfigureLauncherOptions(app, arguments);
 		output << app.help();
 		output << "\nOperations:\n";
-		VisitLauncherOperationDefinitions([&output](const auto& definition) { output << "  " << definition.Id << "  " << definition.Description << '\n'; });
+		for (const auto& definition : {kLevelSyncOperation, kLevelRunOperation})
+		{
+			output << "  " << definition.Id << "  " << definition.Description << '\n';
+		}
 	}
 }

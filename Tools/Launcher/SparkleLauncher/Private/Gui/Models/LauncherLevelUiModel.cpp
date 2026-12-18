@@ -9,7 +9,6 @@
 #include "ToolOutputPaths.h"
 #include "ProjectLevelCatalog.h"
 
-#include <QtCore/QFileInfo>
 #include <QtGui/QPainter>
 #include <QtGui/QLinearGradient>
 #include <QtGui/QPen>
@@ -43,8 +42,12 @@ namespace SparkleLauncher
 		    .Id = QString::fromStdString(level.id),
 		    .DisplayName = QString::fromStdString(level.displayName.empty() ? level.id : level.displayName),
 		    .Description = QString::fromStdString(level.description),
-		    .ThumbnailPath = QString::fromStdWString(level.thumbnailPath.wstring()),
 		    .SourcePageUrl = QString::fromStdString(level.sourcePageUrl.empty() && assetPack != nullptr ? assetPack->sourcePageUrl : level.sourcePageUrl)};
+
+		if (!level.thumbnailPath.empty())
+		{
+			entry.Artwork.load(QString::fromStdWString(level.thumbnailPath.wstring()));
+		}
 
 		const bool bPrepared = cooked.IsReady() && HasPreparedLevelScene(cookedRoot, level);
 		if (bPrepared)
@@ -169,26 +172,16 @@ namespace SparkleLauncher
 		return placeholder;
 	}
 
-	static QPixmap LoadMapArtwork(const LauncherLevelUiEntry& level)
-	{
-		if (!level.ThumbnailPath.isEmpty() && QFileInfo::exists(level.ThumbnailPath))
-		{
-			QPixmap artwork(level.ThumbnailPath);
-			if (!artwork.isNull())
-			{
-				return artwork;
-			}
-		}
-		return CreateMapPlaceholder(level);
-	}
-
 	void LauncherLevelUiModel::Refresh(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& openingLevelId)
 	{
 		QString error;
 		auto levels = BuildLevels(workspaceRoot, settings.GraphicsApi().toStdString(), error);
 		for (LauncherLevelUiEntry& level : levels)
 		{
-			level.Artwork = LoadMapArtwork(level);
+			if (level.Artwork.isNull())
+			{
+				level.Artwork = CreateMapPlaceholder(level);
+			}
 			if (level.Action == LauncherLevelAction::Run)
 			{
 				level.ActionText = openingLevelId == level.Id ? QStringLiteral("Opening...") : QStringLiteral("Open");
@@ -227,6 +220,12 @@ namespace SparkleLauncher
 		const int row = index.row();
 		const bool bInRange = row >= 0 && row < m_levels.size();
 		return bOwnRow && bInRange ? &m_levels[row] : nullptr;
+	}
+
+	const LauncherLevelUiEntry* LauncherLevelUiModel::FindLevel(const QString& levelId) const
+	{
+		const auto level = std::ranges::find(m_levels, levelId, &LauncherLevelUiEntry::Id);
+		return level == m_levels.end() ? nullptr : &*level;
 	}
 
 	QVariant LauncherLevelUiModel::data(const QModelIndex& index, int role) const

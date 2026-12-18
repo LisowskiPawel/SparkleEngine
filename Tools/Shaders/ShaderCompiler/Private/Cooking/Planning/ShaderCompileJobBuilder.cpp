@@ -55,7 +55,8 @@ ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(std::uint64_t sou
 	return Hash::FinalizeFnv1a64(hash);
 }
 
-ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion, ShaderSourceSnapshot& sources) const
+ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion, ShaderSourceSnapshot& sources)
+    const
 {
 	ShaderCompileRequest request = BuildRequest(settings, shader, target);
 	try

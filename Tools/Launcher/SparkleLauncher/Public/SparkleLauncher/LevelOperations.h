@@ -5,18 +5,10 @@
 
 #include <filesystem>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace SparkleLauncher
 {
-	struct LevelOperationDefinition
-	{
-		std::string Id;
-		std::string DisplayName;
-		std::string Description;
-	};
-
 	struct LevelOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
@@ -31,7 +23,6 @@ namespace SparkleLauncher
 
 	struct LevelOperationPlan
 	{
-		OperationRecord Operation;
 		LevelOperationRequest Request;
 		std::filesystem::path CMakePath;
 		std::vector<LevelOperationStep> Steps;
@@ -40,8 +31,6 @@ namespace SparkleLauncher
 		bool bCanRun = false;
 	};
 
-	const std::vector<LevelOperationDefinition>& GetLevelOperationDefinitions();
-	const LevelOperationDefinition* FindLevelOperationDefinition(std::string_view operationId);
-	LevelOperationPlan PlanLauncherOperation(std::string_view operationId, const LevelOperationRequest& request);
-	OperationRecord RunLauncherOperationPlan(LevelOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback = {}, std::stop_token cancellation = {});
+	LevelOperationPlan PlanLauncherOperation(const LevelOperationRequest& request);
+	OperationRecord RunLauncherOperationPlan(const LevelOperationPlan& plan, OperationRecord operation, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation);
 }

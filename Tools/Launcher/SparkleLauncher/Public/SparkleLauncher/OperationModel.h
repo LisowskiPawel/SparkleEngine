@@ -2,7 +2,6 @@
 
 #include "Core/Public/Process/ChildProcess.h"
 
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -46,14 +45,10 @@ namespace SparkleLauncher
 		std::string DisplayName;
 		OperationStatus Status = OperationStatus::Pending;
 		std::filesystem::path LogPath;
-		std::chrono::system_clock::time_point StartTime;
-		std::chrono::system_clock::time_point EndTime;
 		std::optional<int> ExitCode;
 		std::optional<OperationFailure> Failure;
 	};
 
-	OperationRecord MakeOperationRecord(std::string id, std::string displayName);
-	void MarkOperationStarted(OperationRecord& operation, std::filesystem::path logPath = {});
 	void MarkOperationFinished(OperationRecord& operation, OperationStatus status, std::optional<int> exitCode = std::nullopt);
 	void SetOperationFailure(OperationRecord& operation, OperationProblemKind kind, std::string summary, std::string expectedAction);
 	void SetProcessOperationFailure(OperationRecord& operation, Process::ChildProcessStartFailure startFailure, std::string summary, std::string retryAction);

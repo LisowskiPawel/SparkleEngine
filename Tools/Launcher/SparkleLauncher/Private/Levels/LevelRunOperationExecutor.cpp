@@ -1,25 +1,9 @@
 #include "SparkleLauncher/LevelRunOperations.h"
 
-#include <optional>
-
 namespace SparkleLauncher
 {
-	OperationRecord RunLauncherOperationPlan(LevelRunOperationPlan plan, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation)
+	OperationRecord RunLauncherOperationPlan(const LevelRunOperationPlan& plan, OperationRecord operation, const Process::ChildProcessOutputCallback& outputCallback, std::stop_token cancellation)
 	{
-		OperationRecord operation = plan.Operation;
-		MarkOperationStarted(operation, operation.LogPath);
-		if (!plan.bCanRun)
-		{
-			SetOperationFailure(
-			    operation,
-			    OperationProblemKind::Prerequisite,
-			    plan.ReadinessMessages.empty() ? "Level run is not ready." : plan.ReadinessMessages.front(),
-			    "Resolve the reported prerequisite, then retry the launch.");
-
-			MarkOperationFinished(operation, OperationStatus::Failed, std::nullopt);
-			return operation;
-		}
-
 		const LevelRunOperationStep& step = plan.Step;
 		Process::ChildProcessRequest request = step.Request;
 		request.Cancellation = cancellation;

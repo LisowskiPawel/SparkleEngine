@@ -75,8 +75,6 @@ namespace SparkleLauncher
 	    m_failedIcon(icons.Icon(LauncherIcon::Failed, QColor(LauncherUi::Color::StateDestructive)))
 	{
 		setObjectName("ActivityBottomPanel");
-		setMinimumHeight(LauncherUi::Activity::CollapsedHeight);
-		setMaximumHeight(LauncherUi::Activity::CollapsedHeight);
 
 		QVBoxLayout* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(0, 0, 0, 0);
@@ -108,7 +106,7 @@ namespace SparkleLauncher
 		headerLayout->addWidget(activityTitle, 0);
 		headerLayout->addStretch(1);
 
-		m_toggleOutputButton = new QPushButton(QString::fromLatin1(LauncherUi::Activity::ExpandGlyph), header);
+		m_toggleOutputButton = new QPushButton(header);
 		m_toggleOutputButton->setObjectName("ActivityToggleButton");
 		m_toggleOutputButton->setFixedSize(LauncherUi::Activity::ToggleButtonSize);
 		m_toggleOutputButton->setAccessibleName("Toggle Activity panel");
@@ -161,36 +159,15 @@ namespace SparkleLauncher
 		QVBoxLayout* outputLayout = new QVBoxLayout(outputPane);
 		outputLayout->setContentsMargins(LauncherUi::Activity::OutputMargins);
 		outputLayout->setSpacing(LauncherUi::Space::XSmall - 1);
-		outputLayout->addLayout(CreateOutputControls(*outputPane, icons, registerFocusable, std::move(cancelRun)));
-
-		m_operationOutput = new QTextEdit(outputPane);
-		m_operationOutput->setObjectName("OperationOutput");
-		m_operationOutput->setReadOnly(true);
-		m_noticeDocument = new QTextDocument(this);
-		m_noticeDocument->setUndoRedoEnabled(false);
-		m_operationOutput->setAccessibleName("Selected run output");
-		m_operationOutput->setMinimumHeight(LauncherUi::OperationOutput::MinHeight);
-		m_operationOutput->setMaximumHeight(LauncherUi::OperationOutput::MaxHeight);
-		registerFocusable(m_operationOutput);
-		outputLayout->addWidget(m_operationOutput);
-		return outputPane;
-	}
-
-	QHBoxLayout* LauncherActivityPanel::CreateOutputControls(
-	    QFrame& pane,
-	    const LauncherIconLibrary& icons,
-	    const std::function<void(QWidget*)>& registerFocusable,
-	    std::function<void(const QString&)> cancelRun)
-	{
 		QHBoxLayout* outputHeaderLayout = new QHBoxLayout();
 		outputHeaderLayout->setContentsMargins(0, 0, 0, 0);
 		outputHeaderLayout->setSpacing(LauncherUi::Space::Small - 2);
-		QLabel* outputHeader = new QLabel("Log", &pane);
+		QLabel* outputHeader = new QLabel("Log", outputPane);
 		outputHeader->setObjectName("OutputPaneLabel");
 		outputHeaderLayout->addWidget(outputHeader, 0);
 		outputHeaderLayout->addStretch(1);
 
-		m_cancelRunButton = new QPushButton("Cancel run", &pane);
+		m_cancelRunButton = new QPushButton("Cancel run", outputPane);
 		m_cancelRunButton->setObjectName("SecondaryButton");
 		m_cancelRunButton->setAccessibleName("Cancel selected run");
 		m_cancelRunButton->setVisible(false);
@@ -208,7 +185,7 @@ namespace SparkleLauncher
 		    });
 		outputHeaderLayout->addWidget(m_cancelRunButton);
 
-		m_copyOutputButton = new QPushButton("Copy output", &pane);
+		m_copyOutputButton = new QPushButton("Copy output", outputPane);
 		m_copyOutputButton->setObjectName("SecondaryButton");
 		m_copyOutputButton->setIcon(icons.Icon(LauncherIcon::Copy, QColor(LauncherUi::Color::StateQueued)));
 		m_copyOutputButton->setIconSize(QSize(LauncherUi::Icon::DefaultSize, LauncherUi::Icon::DefaultSize));
@@ -217,7 +194,15 @@ namespace SparkleLauncher
 		registerFocusable(m_copyOutputButton);
 		connect(m_copyOutputButton, &QPushButton::clicked, this, [this]() { QGuiApplication::clipboard()->setText(m_operationOutput->toPlainText()); });
 		outputHeaderLayout->addWidget(m_copyOutputButton, 0);
-		return outputHeaderLayout;
+		outputLayout->addLayout(outputHeaderLayout);
+
+		m_operationOutput = new QTextEdit(outputPane);
+		m_operationOutput->setObjectName("OperationOutput");
+		m_operationOutput->setReadOnly(true);
+		m_operationOutput->setAccessibleName("Selected run output");
+		registerFocusable(m_operationOutput);
+		outputLayout->addWidget(m_operationOutput);
+		return outputPane;
 	}
 
 	void LauncherActivityPanel::RegisterRun(const QString& runId, const QString& title)
@@ -264,7 +249,7 @@ namespace SparkleLauncher
 		if (m_operationOutput->document() == run->Output)
 		{
 			m_operationOutput->moveCursor(QTextCursor::End);
-			m_copyOutputButton->setEnabled(!m_detailsPanel->isHidden() && !run->Output->isEmpty());
+			UpdateCopyOutput();
 		}
 	}
 
@@ -358,14 +343,6 @@ namespace SparkleLauncher
 		return nullptr;
 	}
 
-	void LauncherActivityPanel::ShowRunOutput(const QString& runId)
-	{
-		if (auto* run = FindRun(runId))
-		{
-			SelectRun(*run);
-		}
-	}
-
 	void LauncherActivityPanel::SelectRun(RunItem& run)
 	{
 		if (m_runList->currentItem() == &run)
@@ -391,7 +368,7 @@ namespace SparkleLauncher
 			m_operationOutput->setDocument(run.Output);
 		}
 		m_operationOutput->moveCursor(QTextCursor::End);
-		m_copyOutputButton->setEnabled(!m_detailsPanel->isHidden() && !run.Output->isEmpty());
+		UpdateCopyOutput();
 	}
 
 	QIcon LauncherActivityPanel::IconForState(OperationStatus state) const
@@ -417,19 +394,21 @@ namespace SparkleLauncher
 
 	void LauncherActivityPanel::SetExpanded(bool bExpanded)
 	{
-		const bool bHasActivity = m_runList->count() != 0 || !m_noticeDocument->isEmpty();
+		const bool bHasActivity = m_runList->count() != 0;
 		bExpanded = bExpanded && bHasActivity;
-		setMinimumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
-		setMaximumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
+		setFixedHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
 		m_detailsPanel->setVisible(bExpanded);
 
-		m_toggleOutputButton->setEnabled(bHasActivity);
 		m_toggleOutputButton->setVisible(bHasActivity);
 		m_toggleOutputButton->setText(QString::fromLatin1(bExpanded ? LauncherUi::Activity::CollapseGlyph : LauncherUi::Activity::ExpandGlyph));
 		m_toggleOutputButton->setToolTip(bExpanded ? "Minimize operation output." : "Show operation output.");
 
-		const bool bCanCopyOutput = bExpanded && !m_operationOutput->document()->isEmpty();
-		m_copyOutputButton->setVisible(bExpanded);
+		UpdateCopyOutput();
+	}
+
+	void LauncherActivityPanel::UpdateCopyOutput()
+	{
+		const bool bCanCopyOutput = !m_detailsPanel->isHidden() && !m_operationOutput->document()->isEmpty();
 		m_copyOutputButton->setEnabled(bCanCopyOutput);
 	}
 }

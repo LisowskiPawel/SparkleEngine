@@ -40,8 +40,9 @@ namespace SparkleTools
 
 	ToolOutputPaths ResolveToolOutputPaths(const std::filesystem::path& workspaceRoot, std::string_view variant)
 	{
-		const bool bInvalidVariantCharacter =
-		    std::ranges::any_of(variant, [](unsigned char character) { return !std::isalnum(character) && character != '-' && character != '_' && character != '.'; });
+		const bool bInvalidVariantCharacter = std::ranges::any_of(
+		    variant,
+		    [](unsigned char character) { return !std::isalnum(character) && character != '-' && character != '_' && character != '.'; });
 
 		if (variant.ends_with('.') || bInvalidVariantCharacter)
 		{

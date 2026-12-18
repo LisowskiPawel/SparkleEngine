@@ -4,6 +4,19 @@
 
 #include <limits>
 
+ImportedMeshPrimitiveIndex ImportedScene::FindMeshPrimitive(std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex) const noexcept
+{
+	for (std::size_t index = 0; index < meshPrimitives.size(); ++index)
+	{
+		const ImportedMeshPrimitive& primitive = meshPrimitives[index];
+		if (primitive.sourceMeshIndex == sourceMeshIndex && primitive.sourcePrimitiveIndex == sourcePrimitiveIndex)
+		{
+			return static_cast<ImportedMeshPrimitiveIndex>(index);
+		}
+	}
+	return kInvalidImportedMeshPrimitiveIndex;
+}
+
 ImportedSkeletonIndex ImportedScene::FindSkeletonForSourceSkin(std::uint32_t sourceSkinIndex) const noexcept
 {
 	for (std::size_t skeletonIndex = 0; skeletonIndex < skeletons.size(); ++skeletonIndex)
