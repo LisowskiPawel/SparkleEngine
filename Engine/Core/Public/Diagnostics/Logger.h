@@ -24,9 +24,6 @@ namespace Logging
 		std::string_view m_name;
 	};
 
-	// Acquire a named engine-owned logger and log through SPDLOG_LOGGER_* macros.
-	// SparkleCore owns bootstrap, sink policy, and logger lifetime.
-	SPARKLE_CORE_API void Initialize() noexcept;
 }
 
 #define SPARKLE_DEFINE_LOG_CATEGORY_STATIC(category_name, logger_name) \

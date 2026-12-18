@@ -3,7 +3,7 @@
 #include "GameFramework/Public/World/EntityId.h"
 
 #include <cstdint>
-#include <vector>
+#include <span>
 
 namespace ECS
 {
@@ -12,13 +12,13 @@ namespace ECS
 	class TransformSystemExecution final
 	{
 	public:
-		TransformSystemExecution(EntityRegistry& registry, const std::vector<EntityId>& dirtyTransforms);
+		TransformSystemExecution(EntityRegistry& registry, std::span<const EntityId> dirtyTransforms);
 
 		std::uint32_t GetDirtyTransformCount() const noexcept;
 		bool RunTransforms(std::uint32_t begin, std::uint32_t end);
 
 	private:
 		EntityRegistry& m_registry;
-		const std::vector<EntityId>& m_dirtyTransforms;
+		std::span<const EntityId> m_dirtyTransforms;
 	};
 }

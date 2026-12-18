@@ -8,7 +8,7 @@
 
 namespace ECS
 {
-	TransformSystemExecution::TransformSystemExecution(EntityRegistry& registry, const std::vector<EntityId>& dirtyTransforms) :
+	TransformSystemExecution::TransformSystemExecution(EntityRegistry& registry, std::span<const EntityId> dirtyTransforms) :
 	    m_registry(registry),
 	    m_dirtyTransforms(dirtyTransforms)
 	{

@@ -4,7 +4,6 @@
 
 int wmain()
 {
-	const auto workspaceRoot = Filesystem::ResolveWorkspaceRootPath();
-	Filesystem::InitializeContentPaths(workspaceRoot);
-	return RunEditorApplication(SparkleLauncher::BindEditorShaderCompilation(workspaceRoot));
+	Filesystem::InitializeContentPaths();
+	return RunEditorApplication(SparkleLauncher::BindEditorShaderCompilation(Filesystem::GetWorkspaceRootPath()));
 }

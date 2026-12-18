@@ -5,8 +5,7 @@
 #include "World/ECS/Components/TransformComponents.h"
 #include "World/Loading/LevelInstallation.h"
 
-#include "World/Systems/CameraDerivedStateEvaluationSystem.h"
-#include "World/Systems/TransformEvaluationSystem.h"
+#include "World/Systems/Execution/TransformSystemExecution.h"
 
 #include <algorithm>
 
@@ -74,8 +73,8 @@ namespace ECS
 
 	void GameWorldState::CommitDerivedStateAndPublish()
 	{
-		const std::span<const EntityId> dirtyTransforms = PrepareDirtyTransforms();
-		CommitDirtyTransforms(dirtyTransforms);
+		TransformSystemExecution transforms(m_registry, PrepareDirtyTransforms());
+		transforms.RunTransforms(0, transforms.GetDirtyTransformCount());
 		m_dirtyTransforms.clear();
 		m_bEvaluateAllTransforms = false;
 		PublishPendingChanges();
@@ -91,29 +90,6 @@ namespace ECS
 		const auto uniqueEnd = std::unique(m_dirtyTransforms.begin(), m_dirtyTransforms.end());
 		m_dirtyTransforms.erase(uniqueEnd, m_dirtyTransforms.end());
 		return m_dirtyTransforms;
-	}
-
-	void GameWorldState::CommitDirtyTransforms(std::span<const EntityId> entities)
-	{
-		for (EntityId entity : entities)
-		{
-			if (!m_registry.IsAlive(entity))
-			{
-				continue;
-			}
-			if (const LocalTransform* local = m_registry.Get<LocalTransform>(entity))
-			{
-				WorldTransform world;
-				TransformEvaluationSystem::Evaluate(*local, world);
-				m_registry.Replace(entity, world);
-				if (m_registry.Get<Camera>(entity) != nullptr)
-				{
-					CameraDerivedState derived;
-					CameraDerivedStateEvaluationSystem::Evaluate(*local, derived);
-					m_registry.Replace(entity, derived);
-				}
-			}
-		}
 	}
 
 	void GameWorldState::PublishPendingChanges()

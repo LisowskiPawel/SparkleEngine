@@ -142,45 +142,32 @@ std::optional<ShaderDependencyManifest> ShaderDependencyManifest::ReadForUpdate(
 
 void ShaderDependencyManifest::Write(const ShaderDependencyManifest& manifest, const std::filesystem::path& path)
 {
-	const std::filesystem::path temporaryPath = Files::BuildTemporaryPath(path);
 	std::ofstream output;
 	std::string fileError;
-	if (!Files::TryOpenTextOutput(temporaryPath, output, fileError))
+	if (!Files::TryOpenBinaryOutput(path, output, fileError))
 	{
 		throw Diagnostics::Error(fileError);
 	}
 
-	output << kShaderDependencyManifestHeader << '\n';
+	output << kShaderDependencyManifestHeader << "\r\n";
 	for (const ShaderDependencyRecord& record : manifest.m_records)
 	{
-		output << "shader " << std::hex << record.ShaderType << ' ' << std::quoted(record.ShaderTypeName) << ' ' << std::quoted(record.VirtualSourcePath) << '\n';
+		output << "shader " << std::hex << record.ShaderType << ' ' << std::quoted(record.ShaderTypeName) << ' ' << std::quoted(record.VirtualSourcePath) << "\r\n";
 		for (const std::string& dependency : record.VirtualDependencies)
 		{
-			output << "dependency " << std::hex << record.ShaderType << ' ' << std::quoted(dependency) << '\n';
+			output << "dependency " << std::hex << record.ShaderType << ' ' << std::quoted(dependency) << "\r\n";
 		}
 	}
 	for (const ShaderDependencyRecord& record : manifest.m_records)
 	{
 		for (const std::string& dependency : record.VirtualDependencies)
 		{
-			output << "reverse " << std::quoted(dependency) << ' ' << std::hex << record.ShaderType << '\n';
+			output << "reverse " << std::quoted(dependency) << ' ' << std::hex << record.ShaderType << "\r\n";
 		}
 	}
 
-	if (!output.good())
+	if (!Files::TryCloseOutput(output, path, fileError))
 	{
-		output.close();
-		Files::CleanupTemporaryFile(temporaryPath);
-		throw Diagnostics::Error("Failed to write shader dependency metadata '" + path.string() + "'.");
-	}
-	if (!Files::TryCloseOutput(output, temporaryPath, fileError))
-	{
-		Files::CleanupTemporaryFile(temporaryPath);
-		throw Diagnostics::Error(fileError);
-	}
-	if (!Files::TryFinalizeTemporaryFile(temporaryPath, path, fileError))
-	{
-		Files::CleanupTemporaryFile(temporaryPath);
 		throw Diagnostics::Error(fileError);
 	}
 }

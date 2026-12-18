@@ -2,6 +2,7 @@
 
 #include "Core/Public/Console/CVar.h"
 
+#include <algorithm>
 #include <string>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogCoreConsole, "Core.Console");
@@ -20,8 +21,7 @@ ConsoleVariableRegistry& ConsoleVariableRegistry::Get() noexcept
 
 void ConsoleVariableRegistry::Register(ConsoleVariableBase& variable) noexcept
 {
-	const bool bInserted = m_variablesByName.emplace(variable.GetName(), &variable).second;
-	if (!bInserted)
+	if (Find(variable.GetName()) != nullptr)
 	{
 		const std::string message = "ConsoleVariableRegistry: Duplicate cvar registration for '" + std::string(variable.GetName()) + "'";
 		Diagnostics::Fatal(LogCoreConsole, __FILE__, __LINE__, message);
@@ -32,12 +32,6 @@ void ConsoleVariableRegistry::Register(ConsoleVariableBase& variable) noexcept
 
 ConsoleVariableBase* ConsoleVariableRegistry::Find(std::string_view name) noexcept
 {
-	const auto iterator = m_variablesByName.find(name);
-	return iterator != m_variablesByName.end() ? iterator->second : nullptr;
-}
-
-const ConsoleVariableBase* ConsoleVariableRegistry::Find(std::string_view name) const noexcept
-{
-	const auto iterator = m_variablesByName.find(name);
-	return iterator != m_variablesByName.end() ? iterator->second : nullptr;
+	const auto variable = std::ranges::find(m_variables, name, &ConsoleVariableBase::GetName);
+	return variable != m_variables.end() ? *variable : nullptr;
 }

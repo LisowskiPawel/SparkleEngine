@@ -9,7 +9,7 @@ static int RunShaderCompilerWithContentRoots(int argc, char** argv)
 	std::string cookedRoot;
 	if (Environment::TryGetVariable("SPARKLE_SHADER_COOKED_ROOT", cookedRoot) && !cookedRoot.empty())
 	{
-		Filesystem::InitializeContentPaths(Filesystem::ResolveWorkspaceRootPath(), Strings::ToWide(cookedRoot));
+		Filesystem::InitializeContentPaths({}, Strings::ToWide(cookedRoot));
 	}
 	return RunShaderCompiler(argc, argv);
 }

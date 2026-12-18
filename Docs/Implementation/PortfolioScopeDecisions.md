@@ -296,7 +296,7 @@ The baseline 1,482-line GPU-crash persistence/input area is mixed responsibility
 
 ## GameFramework and scene runtime
 
-Owner: [Engine/GameFramework](../../Engine/GameFramework). Current scope: 199 files / 10,417 lines.
+Owner: [Engine/GameFramework](../../Engine/GameFramework). The [repository footprint](RepositoryFootprint.html) measures the current GameFramework sources.
 
 Shared runtime scene ownership supports map loading, selected Editor edits and basic animated demonstrations. It is not a public gameplay SDK or a platform for other developers to add systems.
 
@@ -334,7 +334,11 @@ GF-06 removes unnecessary scheduling machinery while preserving parallel data-or
 | GF-15 | **Shared scene resource stores**<br>**Current use:** Workflow: retained map loading/render extraction use resource stores. Removal is a representation/ownership rewrite of live resources, not retirement of unused assets.<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **16 files / 651 lines**; these are not all deletable. | Remove the shared cross-scene resource-store abstraction. Let the active level own bounded mesh/material/texture resource collections and publish stable references to the render thread. Preserve reuse within that level: repeated mesh instances reference one resource rather than duplicate full geometry/material data. Unload only after CPU consumers and GPU references settle. Measure Modern Sponza/Bistro memory and loading; removing a store does not remove resource storage or render lifetime ownership. Preserve data-oriented collections, per-range access and concurrent read/prepare work. Level ownership must not become one global resource lock or serial resource creation loop. | ⚫*; level-owned resources | [performance](../Goals.md#software-and-analysis): preserve real reuse instead of inflating per-instance data. | ⚫; remove shared stores |
 | GF-16 | **Whole-storage copying during Editor read-view publication**<br>**Removal footprint:** **Net code savings: unproven (0 whole files booked).** One copy-expression line changes; the other 158 owner lines are not the saving. | Keep immutable read lifetime under GF-10; narrow whole-storage copying after measuring changed-property/camera and large-scene costs. Prefer a small immutable publication with stable resource references where proven smaller. Preserve game/render thread separation, one publication authority and reader settlement; do not replace copies with racing mutable shared state or add a speculative cache framework. Preserve worker range extraction and cache-aware read layouts while reducing copies; no mutable shared snapshot or serialized Editor/render access. | ⚫*; immutable views, narrow copying | [performance](../Goals.md#software-and-analysis): measure the full snapshot copy independently of dirty-field refresh and read safety. | ⚫*; follow recommendation |
 
-The [read-view publisher](../../Engine/GameFramework/Private/World/GameWorldPublication.cpp) constructs `WorldReadView::Storage` from the entire previous storage before refreshing changed entities. Dirty-field refresh does not establish that full-storage copying is absent; GF-16 addresses that exact mechanism. No runtime timing or memory benefit is claimed yet.
+The [read-view publisher](../../Engine/GameFramework/Private/World/GameWorldPublication.cpp) reuses the immutable row collections for unchanged entity types. It copies a changed collection before replacing rows so previous views remain valid. Measurement of changed-collection costs on heavy maps remains open under GF-16.
+
+The GameFramework footprint pass reduced the maintained source from 8,442 to 8,184 lines across the module and removed six net files, measured against `7f6e93f38`. The [level session](../../Engine/GameFramework/Private/Level/LevelSession.cpp) keeps the current target identity and reads its publication phase from GameWorld. The [lighting section](../../Engine/GameFramework/Private/Level/Parsing/LightingSection.cpp) owns the fixed fields used by both the reader and writer. [World simulation](../../Engine/GameFramework/Private/World/Systems/GameWorldSystems.cpp) borrows transform work under the entity iteration scope, with mesh extraction still dependent on transform completion.
+
+The retained scene path uses bounded parallel cooked loading, level-owned resources, immutable read views and incremental Renderer publication. Keep the existing renderer-facing contracts through release qualification. D3D12 and Vulkan image replay and heavy-map responsiveness remain product validation work.
 
 Sources: [scene loading](../../Engine/GameFramework/Private/Level/Loading/SceneLoadRun.cpp), [world publication](../../Engine/GameFramework/Private/World/GameWorldPublication.cpp), [render extraction](../../Engine/GameFramework/Private/World/Extraction/RenderFrameSubmissionExtractor.cpp), [cooked animation reader](../../Engine/GameFramework/Private/Assets/Loaders/AnimationAssetLoader.cpp), [cooked skeleton reader](../../Engine/GameFramework/Private/Assets/Loaders/SkeletonAssetLoader.cpp), [offline animation preparation](../../Tools/Cooking/SceneCooker/Private/Animations/CookedAnimationAssetBuilder.cpp).
 
@@ -418,7 +422,7 @@ Shader removals follow the recorded cuts: morph deformation GF-02, PTLAS RH-03 a
 
 The [protected concurrency/data-oriented contract](#protected-concurrency-and-data-oriented-architecture) applies to every row in this section. Removing a capability never authorizes serializing its retained neighbors or deleting their worker/context ownership, publication or retirement rules.
 
-Owner: [Engine/Core](../../Engine/Core). Current scope: 122 files / 6,410 lines.
+Owner: [Engine/Core](../../Engine/Core). The [repository footprint](RepositoryFootprint.html) measures the current Core sources.
 
 Shared foundations support your iteration and both applications. The target is clear internal contracts and useful diagnostics, with no general-purpose library distribution or third-party compatibility promise.
 
@@ -439,6 +443,8 @@ File/path/JSON/hash/math/time primitives still follow actual consumers. File-set
 | CO-06 | **Core-owned engine/project/cooked-layout discovery**<br>**Removal footprint:** **Net savings: unproven.** Measured shared/replacement scope: **23 files / 1,128 lines**; these are not all deletable. | Consider host/product-owned roots passed into actual consumers, retaining one shared layout contract. Remove duplicate discovery/authority, not merely relocate 969 lines of path implementation. This requires a concrete smaller design first. | ⚫* | [code ownership/style](../References.md#code-style): product policy should have one appropriate owner; prove a smaller design before moving it. | ⚫*; follow recommendation, prove smaller root ownership first |
 
 Do not count Core's entire Files/Process/Paths areas as removable scaffolding. Retained consumers need UTF-8/native argument conversion, bounded reads, atomic publication, child cancellation/settlement, relocatable read-only content and writable user state. LA-26 governs the readiness handoff in [ChildProcessWindowsReadiness](../../Engine/Core/Private/Process/Windows/ChildProcessWindowsReadiness.cpp); removing post-crash observation does not retire it. [File-set publication](../../Engine/Core/Public/Files/FileSetPublication.h) already explicitly excludes journal replay, so a hypothetical recovery framework is not available deletion credit.
+
+The Core cleanup keeps the accepted contracts in CO-01 through CO-04 and removes the remaining non-Windows Core logging branches under CO-05. Showcase hosts share the initialized workspace with their consumers, including the Editor shader action. Keep shared layout discovery under CO-06 until a smaller replacement accounts for Launcher, product startup, the cookers and per-user paths together.
 
 ## Platform
 

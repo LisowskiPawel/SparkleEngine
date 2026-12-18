@@ -3,6 +3,7 @@
 #include "World/GameWorldState.h"
 #include "World/ECS/EntityIterationScope.h"
 #include "World/Resources/LevelResources.h"
+#include "World/Systems/CameraMovementSystem.h"
 #include <TaskScheduler_c.h>
 #include <algorithm>
 #include <atomic>
@@ -82,36 +83,16 @@ namespace ECS
 		return dependency;
 	}
 
-	GameWorldSystemExecution::GameWorldSystemExecution(GameWorldState& state, const GameWorldSystemExecutionContext& context) :
-	    m_camera(state.m_registry, state.m_activeCamera, context.Camera),
+	GameWorldSystemExecution::GameWorldSystemExecution(GameWorldState& state, const GameWorldSystemExecutionContext& context, std::span<const EntityId> dirtyTransforms) :
 	    m_animation(state.m_animationEvaluation, context.Camera.DeltaSeconds),
-	    m_transform(state.m_registry, state.m_transformWork),
-	    m_extraction(state.m_registry, context.Resources, context.SceneIdentity, state.m_extraction.GetMeshSlots()),
-	    m_state(state)
+	    m_transform(state.m_registry, dirtyTransforms),
+	    m_extraction(state.m_registry, context.Resources, context.SceneIdentity, state.m_extraction.GetMeshSlots())
 	{
 	}
 
 	bool GameWorldSystemExecution::Execute(enkiTaskScheduler* scheduler)
 	{
-		UpdateCamera();
-		m_state.PrepareTransformWork();
-		const bool bEvaluated = scheduler ? RunParallelRanges(scheduler) : RunRangesOnCallingThread();
-		if (!bEvaluated)
-		{
-			return false;
-		}
-		m_state.CommitExtraction();
-		return true;
-	}
-
-	void GameWorldSystemExecution::UpdateCamera()
-	{
-		const EntityId changed = m_camera.Update();
-		if (changed.IsValid())
-		{
-			m_state.MarkTransformDirty(changed);
-			m_state.RecordChange(changed);
-		}
+		return scheduler ? RunParallelRanges(scheduler) : RunRangesOnCallingThread();
 	}
 
 	bool GameWorldSystemExecution::RunRangesOnCallingThread()
@@ -147,10 +128,22 @@ namespace ECS
 		{
 			return false;
 		}
-		GameWorldSystemExecution systems(*this, context);
+
+		CameraMovementSystem camera(m_registry, m_activeCamera, context.Camera);
+		const EntityId changedCamera = camera.Update();
+		if (changedCamera.IsValid())
+		{
+			MarkTransformDirty(changedCamera);
+			RecordChange(changedCamera);
+		}
+
+		// Workers borrow these IDs until the dependent mesh extraction has settled.
+		const auto dirtyTransforms = PrepareDirtyTransforms();
+		GameWorldSystemExecution systems(*this, context, dirtyTransforms);
 		const bool bExecuted = systems.Execute(context.Scheduler);
 		if (bExecuted)
 		{
+			CommitExtraction();
 			m_dirtyTransforms.clear();
 			m_bEvaluateAllTransforms = false;
 		}

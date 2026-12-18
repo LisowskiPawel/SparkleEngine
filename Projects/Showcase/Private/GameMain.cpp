@@ -3,6 +3,6 @@
 
 int main()
 {
-	Filesystem::InitializeContentPaths(Filesystem::ResolveWorkspaceRootPath());
+	Filesystem::InitializeContentPaths();
 	return RunGameApplication();
 }

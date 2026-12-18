@@ -49,7 +49,7 @@ namespace Filesystem
 		const auto root = Paths::Normalize(workspaceRoot);
 		const auto cooked = Paths::Normalize(cookedRoot);
 		const auto& state = GetFileSystemPathState(root, cooked);
-		const bool bWorkspaceChanged = state.workspacePath != root;
+		const bool bWorkspaceChanged = !root.empty() && state.workspacePath != root;
 		const bool bCookedOverrideChanged = !cooked.empty() && state.cookedAssetRootPath != cooked;
 		if (bWorkspaceChanged || bCookedOverrideChanged)
 		{

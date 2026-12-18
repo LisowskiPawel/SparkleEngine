@@ -3,10 +3,10 @@
 #include "World/Systems/CameraSimulationInput.h"
 #include "World/Systems/Execution/AnimationSystemExecution.h"
 #include "World/Systems/Execution/MeshExtractionSystemExecution.h"
-#include "World/Systems/CameraMovementSystem.h"
 #include "World/Systems/Execution/TransformSystemExecution.h"
 
 #include <cstdint>
+#include <span>
 
 struct LevelResources;
 struct enkiTaskScheduler;
@@ -26,20 +26,17 @@ namespace ECS
 	class GameWorldSystemExecution final
 	{
 	public:
-		GameWorldSystemExecution(GameWorldState& state, const GameWorldSystemExecutionContext& context);
+		GameWorldSystemExecution(GameWorldState& state, const GameWorldSystemExecutionContext& context, std::span<const EntityId> dirtyTransforms);
 		bool Execute(enkiTaskScheduler* scheduler);
 
 	private:
-		void UpdateCamera();
 		bool RunRangesOnCallingThread();
 		bool RunParallelRanges(enkiTaskScheduler* scheduler);
 
 		// Component storage stays fixed until every submitted task settles.
-		CameraMovementSystem m_camera;
 		AnimationSystemExecution m_animation;
 		TransformSystemExecution m_transform;
 		MeshExtractionSystemExecution m_extraction;
-		GameWorldState& m_state;
 	};
 
 }

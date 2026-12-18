@@ -3,12 +3,10 @@
 #include "Core/Public/Console/CVarControl.h"
 #include "Core/Public/Console/CVar.h"
 #include "Core/Public/Console/CVarRegistry.h"
-#include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <algorithm>
-#include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogCoreCVarControl, "Core.Console.Control");
 
@@ -103,21 +101,6 @@ static void CommitCVarControlValues(const CVarControlRequest& request, const std
 	}
 }
 
-static void ReadCVarControlValues(const std::vector<ConsoleVariableBase*>& variables, CVarControlResult& result)
-{
-	result.Values.reserve(variables.size());
-	for (const ConsoleVariableBase* variable : variables)
-	{
-		CVarControlValue value{
-		    .Name = std::string(variable->GetName()),
-		    .Value = variable->GetValueAsString(),
-		    .Type = variable->GetValueTypeName(),
-		    .Description = std::string(variable->GetDescription())};
-
-		result.Values.push_back(std::move(value));
-	}
-}
-
 CVarControlResult ExecuteCVarControl(ConsoleVariableRegistry& registry, CVarControlRequest request)
 {
 	CVarControlResult result;
@@ -130,6 +113,11 @@ CVarControlResult ExecuteCVarControl(ConsoleVariableRegistry& registry, CVarCont
 	{
 		CommitCVarControlValues(request, variables);
 	}
-	ReadCVarControlValues(variables, result);
+	result.Values.reserve(variables.size());
+	for (const ConsoleVariableBase* variable : variables)
+	{
+		result.Values.push_back(
+		    {.Name = std::string(variable->GetName()), .Value = variable->GetValueAsString(), .Type = variable->GetValueTypeName(), .Description = std::string(variable->GetDescription())});
+	}
 	return result;
 }

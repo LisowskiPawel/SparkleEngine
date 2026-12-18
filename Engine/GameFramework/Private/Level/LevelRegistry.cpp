@@ -3,10 +3,8 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
-#include "Level/LevelAsset.h"
 #include "Level/LevelDocumentReader.h"
 
-#include <algorithm>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_levelRegistryLogger, "GameFramework.LevelRegistry");
@@ -14,9 +12,13 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_levelRegistryLogger, "GameFramework.LevelRe
 LevelRegistry::LevelRegistry(const std::filesystem::path& projectRoot)
 {
 	DiscoverLevels(projectRoot);
+	if (!m_levels.contains("Empty"))
+	{
+		LevelDesc fallback;
+		fallback.name = "Empty";
+		m_levels.try_emplace("Empty", std::move(fallback));
+	}
 }
-
-LevelRegistry::~LevelRegistry() noexcept = default;
 
 void LevelRegistry::DiscoverLevels(const std::filesystem::path& projectRoot)
 {
@@ -41,7 +43,6 @@ void LevelRegistry::DiscoverLevels(const std::filesystem::path& projectRoot)
 	{
 		SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "LevelRegistry: could not discover level documents in '{}': {}.", projectRoot.string(), error.message());
 	}
-	EnsureDefaultLevel();
 }
 
 void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
@@ -56,7 +57,7 @@ void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
 			SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, loadedLevelName);
 			return;
 		}
-		Register(std::make_unique<LevelAsset>(std::move(description), path));
+		m_levels.try_emplace(fileLevelName, std::move(description), path);
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -64,33 +65,10 @@ void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
 	}
 }
 
-void LevelRegistry::EnsureDefaultLevel()
+LevelAsset* LevelRegistry::FindLevel(std::string_view name)
 {
-	if (FindLevel("Empty") == nullptr)
-	{
-		LevelDesc fallbackLevel;
-		fallbackLevel.name = "Empty";
-		Register(std::make_unique<LevelAsset>(std::move(fallbackLevel)));
-	}
-}
-
-void LevelRegistry::Register(std::unique_ptr<LevelAsset> level)
-{
-	auto name = level->GetName();
-	std::string nameKey(name);
-
-	m_levels.try_emplace(std::move(nameKey), std::move(level));
-}
-
-LevelAsset* LevelRegistry::FindLevel(std::string_view name) const
-{
-	if (name.empty())
-	{
-		return nullptr;
-	}
-
-	auto it = m_levels.find(std::string(name));
-	return it != m_levels.end() ? it->second.get() : nullptr;
+	const auto it = m_levels.find(name);
+	return it != m_levels.end() ? &it->second : nullptr;
 }
 
 std::vector<std::string> LevelRegistry::GetLevelNames() const
@@ -101,6 +79,5 @@ std::vector<std::string> LevelRegistry::GetLevelNames() const
 	{
 		levelNames.push_back(levelEntry.first);
 	}
-	std::sort(levelNames.begin(), levelNames.end());
 	return levelNames;
 }

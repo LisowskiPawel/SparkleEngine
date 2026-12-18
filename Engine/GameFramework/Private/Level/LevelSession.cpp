@@ -52,7 +52,17 @@ std::vector<std::string> LevelSession::GetRegisteredLevelNames() const
 
 std::string_view LevelSession::GetActiveLevelName() const noexcept
 {
-	return HasActiveLevel() ? m_activeLevel->GetName() : std::string_view{};
+	return HasActiveLevel() ? m_level->GetName() : std::string_view{};
+}
+
+bool LevelSession::HasActiveLevel() const noexcept
+{
+	return m_level && m_gameWorld.HasPublishedLevel();
+}
+
+bool LevelSession::IsLevelChangeInProgress() const noexcept
+{
+	return m_level && !m_gameWorld.HasPublishedLevel();
 }
 
 void LevelSession::RequestLevelChange(std::string_view requestedLevelName) noexcept
@@ -67,14 +77,17 @@ void LevelSession::RequestLevelChange(std::string_view requestedLevelName) noexc
 		m_lastLoadDiagnostic = std::format("Requested level '{}' has no valid level document.", requestedLevelName);
 		return;
 	}
-	if (m_activeLevel == requestedLevel)
+	if (requestedLevel == m_level)
 	{
-		m_pendingLevelChange = nullptr;
-		return;
-	}
-	if (!m_pendingLevelChange && m_loadingLevel == requestedLevel)
-	{
-		return;
+		if (HasActiveLevel())
+		{
+			m_pendingLevelChange = nullptr;
+			return;
+		}
+		if (!m_pendingLevelChange)
+		{
+			return;
+		}
 	}
 	m_pendingLevelChange = requestedLevel;
 }
@@ -83,7 +96,7 @@ void LevelSession::RequestLevelReload() noexcept
 {
 	if (!m_pendingLevelChange)
 	{
-		m_pendingLevelChange = m_loadingLevel ? m_loadingLevel : m_activeLevel;
+		m_pendingLevelChange = m_level;
 	}
 }
 
@@ -101,10 +114,10 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 		}
 		CompleteLevelSave();
 	}
-	if (m_loadingLevel)
+	if (IsLevelChangeInProgress())
 	{
 		CompleteLevelChange();
-		if (m_loadingLevel)
+		if (IsLevelChangeInProgress())
 		{
 			return;
 		}
@@ -112,7 +125,7 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 	if (m_pendingLevelChange && !m_stop.stop_requested())
 	{
 		StartLevelChange(*std::exchange(m_pendingLevelChange, nullptr));
-		if (m_loadingLevel)
+		if (IsLevelChangeInProgress())
 		{
 			CompleteLevelChange();
 		}
@@ -121,8 +134,7 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 
 void LevelSession::StartLevelChange(LevelAsset& requestedLevel) noexcept
 {
-	m_loadingLevel = &requestedLevel;
-	m_activeLevel = nullptr;
+	m_level = &requestedLevel;
 	m_lastLoadDiagnostic.clear();
 	m_gameWorld.RetireLevel();
 
@@ -142,16 +154,12 @@ void LevelSession::RejectLevelLoad(std::string diagnostic) noexcept
 {
 	m_gameWorld.RetireLevel();
 	m_lastLoadDiagnostic = std::move(diagnostic);
-	m_activeLevel = nullptr;
-	m_loadingLevel = nullptr;
+	m_level = nullptr;
 }
 
-void LevelSession::PublishLoadedLevel()
+bool LevelSession::ShouldCancelLoad() const noexcept
 {
-	m_activeLevel = std::exchange(m_loadingLevel, nullptr);
-	m_lastLoadDiagnostic.clear();
-
-	m_levelChanged.Broadcast(m_activeLevel->GetName());
+	return m_pendingLevelChange || m_stop.stop_requested();
 }
 
 void LevelSession::CompleteLevelChange() noexcept
@@ -160,7 +168,7 @@ void LevelSession::CompleteLevelChange() noexcept
 	{
 		if (m_load)
 		{
-			if (m_pendingLevelChange || m_stop.stop_requested())
+			if (ShouldCancelLoad())
 			{
 				m_load->Cancel();
 			}
@@ -168,18 +176,16 @@ void LevelSession::CompleteLevelChange() noexcept
 			{
 				return;
 			}
-			auto settled = std::move(m_load);
-			if (m_pendingLevelChange || m_stop.stop_requested())
-			{
-				RejectLevelLoad({});
-				return;
-			}
-			m_gameWorld.BeginLevelInstallation(settled->TakePackage());
+		}
+		if (ShouldCancelLoad())
+		{
+			m_load.reset();
+			RejectLevelLoad({});
 			return;
 		}
-		if (m_pendingLevelChange || m_stop.stop_requested())
+		if (auto settled = std::move(m_load))
 		{
-			RejectLevelLoad({});
+			m_gameWorld.BeginLevelInstallation(settled->TakePackage());
 			return;
 		}
 		if (m_gameWorld.AdvanceLevelInstallation())
@@ -189,7 +195,8 @@ void LevelSession::CompleteLevelChange() noexcept
 				RejectLevelLoad({});
 				return;
 			}
-			PublishLoadedLevel();
+			m_lastLoadDiagnostic.clear();
+			m_levelChanged.Broadcast(m_level->GetName());
 		}
 	}
 	catch (const std::exception& error)
@@ -204,8 +211,9 @@ void LevelSession::CompleteLevelChange() noexcept
 
 bool LevelSession::CanSaveActiveLevel() const
 {
-	const bool bHasSourceDocument = m_activeLevel && m_activeLevel->HasSourceDocument();
-	return bHasSourceDocument && !m_pendingLevelChange && !m_save && HasLevelAuthoringWorkspace();
+	const bool bHasSourceDocument = HasActiveLevel() && m_level->HasSourceDocument();
+	const bool bSessionAvailable = !m_pendingLevelChange && !m_save;
+	return bHasSourceDocument && bSessionAvailable && HasLevelAuthoringWorkspace();
 }
 
 bool LevelSession::SaveActiveLevel() noexcept
@@ -217,8 +225,8 @@ bool LevelSession::SaveActiveLevel() noexcept
 			return false;
 		}
 
-		auto description = m_gameWorld.CaptureLevelSave(m_activeLevel->GetDescription());
-		m_save = std::make_unique<LevelSaveOperation>(*m_activeLevel, std::move(description), m_io, m_stop);
+		auto description = m_gameWorld.CaptureLevelSave(m_level->GetDescription());
+		m_save = std::make_unique<LevelSaveOperation>(*m_level, std::move(description), m_io, m_stop);
 		m_save->Submit();
 		return m_io ? true : CompleteLevelSave();
 	}
@@ -234,7 +242,7 @@ bool LevelSession::CompleteLevelSave() noexcept
 	auto settled = std::move(m_save);
 	try
 	{
-		settled->Accept(*m_activeLevel);
+		settled->Accept(*m_level);
 		m_lastLoadDiagnostic.clear();
 		return true;
 	}

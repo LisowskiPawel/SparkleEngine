@@ -12,7 +12,6 @@ namespace Filesystem
 
 	// An explicit layout wins. Otherwise prefer the executable's layout to the working directory.
 	SPARKLE_CORE_API std::optional<std::filesystem::path> FindWorkspaceRoot(const std::filesystem::path& requestedRoot = {});
-	SPARKLE_CORE_API std::filesystem::path ResolveWorkspaceRootPath();
 	SPARKLE_CORE_API std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot);
 	SPARKLE_CORE_API std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot, std::string_view variant);
 	// The relative Showcase directory is the same under the workspace and the built product tree.
@@ -21,8 +20,8 @@ namespace Filesystem
 	SPARKLE_CORE_API std::filesystem::path GetExecutablePath();
 	SPARKLE_CORE_API std::filesystem::path GetExecutableDirectory();
 
-	// Hosts with overrides initialize before starting workers or reading process content paths.
-	SPARKLE_CORE_API void InitializeContentPaths(const std::filesystem::path& workspaceRoot, const std::filesystem::path& cookedRoot = {});
+	// Hosts establish the layout before worker startup. An empty root uses discovery.
+	SPARKLE_CORE_API void InitializeContentPaths(const std::filesystem::path& workspaceRoot = {}, const std::filesystem::path& cookedRoot = {});
 	SPARKLE_CORE_API const std::filesystem::path& GetWorkspaceRootPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetProjectPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetEnginePath();

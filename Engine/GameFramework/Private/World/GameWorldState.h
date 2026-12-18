@@ -92,11 +92,9 @@ namespace ECS
 		void MarkTransformDirty(EntityId entity) noexcept;
 		bool AddMeshComponents(EntityId entity, const SceneMeshInstanceData& instance);
 		bool AddMeshSkinning(EntityId entity, const SceneMeshInstanceData& instance);
-		void PrepareTransformWork();
 		void CommitExtraction();
 		void RecordChange(EntityId entity) noexcept;
 		std::span<const EntityId> PrepareDirtyTransforms();
-		void CommitDirtyTransforms(std::span<const EntityId> entities);
 		void PublishPendingChanges();
 		void PublishReadView(std::span<const EntityId> changes);
 		WorldCameraReadData BuildCameraReadData(EntityId entity) const;
@@ -107,7 +105,6 @@ namespace ECS
 		std::unique_ptr<LevelInstallation> m_installation;
 		AnimationEvaluationStorage m_animationEvaluation;
 		WorldExtractionStorage m_extraction;
-		std::vector<EntityId> m_transformWork;
 		std::vector<SceneMeshInstanceGroupData> m_meshInstanceGroups;
 		std::optional<SkyEnvironment> m_skyEnvironment;
 		std::vector<EntityId> m_dirtyTransforms;

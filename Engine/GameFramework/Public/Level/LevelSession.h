@@ -31,9 +31,9 @@ public:
 	LevelSession(LevelSession&&) = delete;
 	LevelSession& operator=(LevelSession&&) = delete;
 
-	bool HasActiveLevel() const noexcept { return m_activeLevel != nullptr; }
+	bool HasActiveLevel() const noexcept;
 
-	bool IsLevelChangeInProgress() const noexcept { return m_loadingLevel != nullptr; }
+	bool IsLevelChangeInProgress() const noexcept;
 
 	std::vector<std::string> GetRegisteredLevelNames() const;
 
@@ -54,9 +54,9 @@ private:
 	void InitializeStartupLevel() noexcept;
 	void StartLevelChange(LevelAsset& requestedLevel) noexcept;
 	void CompleteLevelChange() noexcept;
+	bool ShouldCancelLoad() const noexcept;
 	bool CompleteLevelSave() noexcept;
 	void RejectLevelLoad(std::string diagnostic) noexcept;
-	void PublishLoadedLevel();
 
 	GameWorld& m_gameWorld;
 	std::unique_ptr<LevelRegistry> m_levelRegistry;
@@ -66,8 +66,7 @@ private:
 	enkiTaskScheduler* m_cpu;
 	std::stop_token m_stop;
 	Event<void(std::string_view), 16> m_levelChanged;
-	LevelAsset* m_activeLevel = nullptr;
+	LevelAsset* m_level = nullptr;
 	LevelAsset* m_pendingLevelChange = nullptr;
-	LevelAsset* m_loadingLevel = nullptr;
 	std::string m_lastLoadDiagnostic;
 };

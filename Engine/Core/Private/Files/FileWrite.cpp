@@ -52,7 +52,7 @@ namespace Files
 		return true;
 	}
 
-	static bool TryOpenOutput(const std::filesystem::path& path, std::ios::openmode mode, std::ofstream& output, std::string& outErrorMessage)
+	bool TryOpenBinaryOutput(const std::filesystem::path& path, std::ofstream& output, std::string& outErrorMessage)
 	{
 		std::error_code errorCode;
 		const auto parentDirectory = path.parent_path();
@@ -66,7 +66,7 @@ namespace Files
 			}
 		}
 
-		output.open(path, mode | std::ios::trunc);
+		output.open(path, std::ios::binary | std::ios::trunc);
 		if (!output)
 		{
 			outErrorMessage = std::format("Failed to open '{}' for writing", Strings::ToNarrow(path.native()));
@@ -160,16 +160,6 @@ namespace Files
 		}
 		CleanupTemporaryFile(temporaryPath);
 		return false;
-	}
-
-	bool TryOpenBinaryOutput(const std::filesystem::path& path, std::ofstream& output, std::string& outErrorMessage)
-	{
-		return TryOpenOutput(path, std::ios::binary, output, outErrorMessage);
-	}
-
-	bool TryOpenTextOutput(const std::filesystem::path& path, std::ofstream& output, std::string& outErrorMessage)
-	{
-		return TryOpenOutput(path, static_cast<std::ios::openmode>(0), output, outErrorMessage);
 	}
 
 	bool TryCloseOutput(std::ofstream& output, const std::filesystem::path& path, std::string& outErrorMessage)

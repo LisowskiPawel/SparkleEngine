@@ -1,34 +1,30 @@
 #pragma once
 
+#include "Level/LevelAsset.h"
+
 #include <filesystem>
-#include <memory>
+#include <functional>
+#include <map>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
-
-class LevelAsset;
 
 class LevelRegistry final
 {
 public:
 	explicit LevelRegistry(const std::filesystem::path& projectRoot);
-	~LevelRegistry() noexcept;
 
 	LevelRegistry(const LevelRegistry&) = delete;
 	LevelRegistry& operator=(const LevelRegistry&) = delete;
 	LevelRegistry(LevelRegistry&&) = delete;
 	LevelRegistry& operator=(LevelRegistry&&) = delete;
 
-	LevelAsset* FindLevel(std::string_view name) const;
+	LevelAsset* FindLevel(std::string_view name);
 
 	std::vector<std::string> GetLevelNames() const;
 
 private:
 	void DiscoverLevels(const std::filesystem::path& projectRoot);
 	void LoadLevelFile(const std::filesystem::path& path);
-	void EnsureDefaultLevel();
-	void Register(std::unique_ptr<LevelAsset> level);
-
-	std::unordered_map<std::string, std::unique_ptr<LevelAsset>> m_levels;
+	std::map<std::string, LevelAsset, std::less<>> m_levels;
 };

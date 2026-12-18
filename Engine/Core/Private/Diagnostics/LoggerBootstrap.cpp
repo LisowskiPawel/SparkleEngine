@@ -14,10 +14,7 @@
 
 #include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_sinks.h>
-
-#if defined(_WIN32)
-  #include <spdlog/sinks/msvc_sink.h>
-#endif
+#include <spdlog/sinks/msvc_sink.h>
 
 namespace Logging
 {
@@ -69,11 +66,9 @@ namespace Logging
 		stderrSink->set_pattern("[%n] [%l] %s:%# %v");
 		sinks.push_back(stderrSink);
 
-#if defined(_WIN32)
 		auto debuggerSink = std::make_shared<spdlog::sinks::msvc_sink_mt>();
 		debuggerSink->set_pattern("[%n] [%l] %s:%# %v");
 		sinks.push_back(debuggerSink);
-#endif
 
 		try
 		{
@@ -85,7 +80,7 @@ namespace Logging
 		}
 		catch (...)
 		{
-			return sinks;
+			// A file sink is optional when per-user storage is unavailable.
 		}
 
 		return sinks;

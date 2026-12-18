@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "Core/Public/Console/CVarRegistry.h"
 #include "Core/Public/CoreAPI.h"
@@ -7,13 +7,10 @@
 #include <string>
 #include <atomic>
 #include <charconv>
-#include <mutex>
-#include <variant>
 #include <string_view>
 #include <type_traits>
-#include <utility>
 
-template <typename T> concept CVarValueType = std::is_default_constructible_v<T> && std::is_copy_constructible_v<T> && std::is_copy_assignable_v<T>;
+template <typename T> concept CVarValueType = std::is_arithmetic_v<T> || std::is_enum_v<T>;
 
 class SPARKLE_CORE_API ConsoleVariableBase
 {
@@ -45,7 +42,7 @@ template <CVarValueType T> class ConsoleVariable final : public ConsoleVariableB
 public:
 	ConsoleVariable(std::string_view name, T defaultValue, std::string_view description = {}) noexcept :
 	    ConsoleVariableBase(name, description),
-	    m_value(std::move(defaultValue))
+	    m_value(defaultValue)
 	{
 		ConsoleVariableRegistry::Get().Register(*this);
 	}
@@ -57,31 +54,9 @@ public:
 	ConsoleVariable(ConsoleVariable&&) = delete;
 	ConsoleVariable& operator=(ConsoleVariable&&) = delete;
 
-	T Get() const noexcept
-	{
-		if constexpr (std::is_trivially_copyable_v<T>)
-		{
-			return m_value.load();
-		}
-		else
-		{
-			std::lock_guard lock(m_valueMutex);
-			return m_value;
-		}
-	}
+	T Get() const noexcept { return m_value.load(); }
 
-	void Set(T value) noexcept
-	{
-		if constexpr (std::is_trivially_copyable_v<T>)
-		{
-			m_value.store(value);
-		}
-		else
-		{
-			std::lock_guard lock(m_valueMutex);
-			m_value = std::move(value);
-		}
-	}
+	void Set(T value) noexcept { m_value.store(value); }
 
 	std::string GetValueAsString() const override { return FormatValue(Get()); }
 
@@ -95,7 +70,7 @@ public:
 			return false;
 		}
 
-		Set(std::move(parsedValue));
+		Set(parsedValue);
 		return true;
 	}
 
@@ -116,17 +91,9 @@ private:
 		{
 			return std::to_string(static_cast<std::underlying_type_t<T>>(value));
 		}
-		else if constexpr (std::is_arithmetic_v<T>)
-		{
-			return std::to_string(value);
-		}
-		else if constexpr (std::is_same_v<T, std::string>)
-		{
-			return value;
-		}
 		else
 		{
-			return "<unsupported>";
+			return std::to_string(value);
 		}
 	}
 
@@ -186,7 +153,7 @@ public:
 			}
 			return true;
 		}
-		else if constexpr (std::is_floating_point_v<T>)
+		else
 		{
 			if (!ParseNumber(value, parsedValue))
 			{
@@ -194,16 +161,6 @@ public:
 				return false;
 			}
 			return true;
-		}
-		else if constexpr (std::is_same_v<T, std::string>)
-		{
-			parsedValue = std::string(value);
-			return true;
-		}
-		else
-		{
-			errorMessage = "unsupported CVar value type";
-			return false;
 		}
 	}
 
@@ -222,21 +179,12 @@ private:
 		{
 			return std::is_signed_v<T> ? "integer" : "unsigned integer";
 		}
-		else if constexpr (std::is_floating_point_v<T>)
-		{
-			return "float";
-		}
-		else if constexpr (std::is_same_v<T, std::string>)
-		{
-			return "string";
-		}
 		else
 		{
-			return "unsupported";
+			return "float";
 		}
 	}
 
 	// Value synchronization protects incidental readers; frame-consistent batches still require the execution owner.
-	std::conditional_t<std::is_trivially_copyable_v<T>, std::atomic<T>, T> m_value;
-	[[no_unique_address]] mutable std::conditional_t<std::is_trivially_copyable_v<T>, std::monostate, std::mutex> m_valueMutex;
+	std::atomic<T> m_value;
 };

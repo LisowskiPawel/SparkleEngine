@@ -2,6 +2,7 @@
 
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
+#include "FileSystemPathState.h"
 
 #include <system_error>
 #include <utility>
