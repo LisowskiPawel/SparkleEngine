@@ -2,15 +2,14 @@
 #include "Projects/ProjectLevelCatalogValidator.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <charconv>
 #include <format>
-#include <fstream>
-#include <istream>
+#include <ranges>
 #include <span>
-#include <sstream>
 #include <system_error>
 #include <utility>
 
@@ -40,21 +39,16 @@ ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& project
 {
 	const std::filesystem::path normalizedRoot = Paths::Normalize(projectRoot);
 	const std::filesystem::path catalogPath = normalizedRoot / "Levels.catalog";
-	std::ifstream input(catalogPath);
-	if (!input.is_open())
+	std::string text;
+	std::string readError;
+	if (!Files::TryReadAllText(catalogPath, text, readError, MaximumProjectLevelCatalogBytes))
 	{
-		throw Diagnostics::Error("Project level catalog was not found: " + catalogPath.string());
+		throw Diagnostics::Error("Project level catalog could not be read: " + readError);
 	}
 
 	try
 	{
-		ProjectLevelCatalog catalog = ProjectLevelCatalogReader::Parse(normalizedRoot, input);
-		if (input.bad())
-		{
-			throw Diagnostics::Error("Project level catalog could not be read.");
-		}
-
-		return catalog;
+		return ProjectLevelCatalogReader::Parse(normalizedRoot, text);
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -64,15 +58,18 @@ ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& project
 
 ProjectLevelCatalog ParseProjectLevelCatalog(const std::filesystem::path& projectRoot, std::string_view text)
 {
-	const std::filesystem::path normalizedRoot = Paths::Normalize(projectRoot);
-	std::istringstream input{std::string(text)};
-	return ProjectLevelCatalogReader::Parse(normalizedRoot, input);
+	return ProjectLevelCatalogReader::Parse(Paths::Normalize(projectRoot), text);
 }
 
-ProjectLevelCatalog ProjectLevelCatalogReader::Parse(const std::filesystem::path& projectRoot, std::istream& input)
+ProjectLevelCatalog ProjectLevelCatalogReader::Parse(const std::filesystem::path& projectRoot, std::string_view text)
 {
+	if (text.size() > MaximumProjectLevelCatalogBytes)
+	{
+		throw Diagnostics::Error("Project level catalog exceeds its size limit.");
+	}
+
 	ProjectLevelCatalogReader reader(projectRoot);
-	reader.ReadCatalog(input);
+	reader.ReadCatalog(text);
 	ValidateProjectLevelCatalog(reader.m_catalog, reader.m_projectRoot);
 	return std::move(reader.m_catalog);
 }
@@ -82,44 +79,51 @@ ProjectLevelCatalogReader::ProjectLevelCatalogReader(const std::filesystem::path
 {
 }
 
-void ProjectLevelCatalogReader::ReadCatalog(std::istream& input)
+void ProjectLevelCatalogReader::ReadCatalog(std::string_view text)
 {
-	for (std::string line; std::getline(input, line);)
+	std::size_t lineNumber = 0;
+	for (const auto line : text | std::views::split('\n'))
 	{
-		++m_lineNumber;
+		++lineNumber;
 		try
 		{
-			ParseLine(std::move(line));
+			ParseLine(std::string_view(line.begin(), line.end()));
 		}
 		catch (const Diagnostics::Error& error)
 		{
-			throw Diagnostics::Error(std::format("Line {}: {}", m_lineNumber, error.what()));
+			throw Diagnostics::Error(std::format("Line {}: {}", lineNumber, error.what()));
 		}
 	}
 	ValidateCurrentSection();
 }
 
-void ProjectLevelCatalogReader::ParseLine(std::string line)
+void ProjectLevelCatalogReader::ParseLine(std::string_view line)
 {
-	line = Strings::TrimCopy(line);
+	line = Strings::TrimAsciiWhitespace(line);
 	if (line.empty() || line.front() == '#' || line.front() == ';')
 	{
 		return;
 	}
 
-	if (line == "[Level]")
-	{
-		BeginLevel();
-		return;
-	}
-	if (line == "[AssetPack]")
-	{
-		BeginAssetPack();
-		return;
-	}
 	if (line.front() == '[' && line.back() == ']')
 	{
-		throw Diagnostics::Error(std::format("Unsupported catalog section '{}'.", line));
+		ValidateCurrentSection();
+		if (line == "[Level]")
+		{
+			m_section = Section::Level;
+			m_catalog.levels.emplace_back();
+		}
+		else if (line == "[AssetPack]")
+		{
+			m_section = Section::AssetPack;
+			m_currentPack = nullptr;
+		}
+		else
+		{
+			throw Diagnostics::Error(std::format("Unsupported catalog section '{}'.", line));
+		}
+		m_sectionFields.clear();
+		return;
 	}
 
 	std::string_view key;
@@ -137,7 +141,7 @@ void ProjectLevelCatalogReader::ParseLine(std::string line)
 		throw Diagnostics::Error(std::format("Catalog section repeats field '{}'.", key));
 	}
 
-	if (m_section == Section::Level && m_currentLevel != nullptr)
+	if (m_section == Section::Level)
 	{
 		ParseLevelField(key, value);
 		return;
@@ -150,27 +154,9 @@ void ProjectLevelCatalogReader::ParseLine(std::string line)
 	throw Diagnostics::Error("Catalog field appears outside a section.");
 }
 
-void ProjectLevelCatalogReader::BeginLevel()
-{
-	ValidateCurrentSection();
-	m_section = Section::Level;
-	m_currentLevel = &m_catalog.levels.emplace_back();
-	m_currentPack = nullptr;
-	m_sectionFields.clear();
-}
-
-void ProjectLevelCatalogReader::BeginAssetPack()
-{
-	ValidateCurrentSection();
-	m_section = Section::AssetPack;
-	m_currentLevel = nullptr;
-	m_currentPack = nullptr;
-	m_sectionFields.clear();
-}
-
 void ProjectLevelCatalogReader::ParseLevelField(std::string_view key, std::string_view value)
 {
-	auto& level = *m_currentLevel;
+	auto& level = m_catalog.levels.back();
 	const ProjectLevelCatalogParsing::TextField textFields[] = {
 	    {"Id", level.id},
 	    {"DisplayName", level.displayName},
@@ -184,11 +170,7 @@ void ProjectLevelCatalogReader::ParseLevelField(std::string_view key, std::strin
 		return;
 	}
 
-	if (key == "Source")
-	{
-		level.sourcePath = ResolveProjectPath(value);
-	}
-	else if (key == "SceneSource")
+	if (key == "SceneSource")
 	{
 		const std::filesystem::path path(Strings::UnquoteCopy(value));
 		if (path.has_root_path() || !path.has_extension())
@@ -288,7 +270,6 @@ void ProjectLevelCatalogReader::ValidateCurrentSection() const
 	if (m_section == Section::Level)
 	{
 		requireField("Id");
-		requireField("Source");
 		requireField("Selected");
 	}
 	else if (m_section == Section::AssetPack)

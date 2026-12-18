@@ -19,7 +19,7 @@ public:
 	InputFocusRouter(InputFocusRouter&&) = delete;
 	InputFocusRouter& operator=(InputFocusRouter&&) = delete;
 
-	void BeginFrame(bool bInteractionDisabled, bool bTextInputActive);
+	InputLayer BeginFrame(bool bInteractionDisabled, bool bTextInputActive);
 	void RegisterTargetRegion(float left, float top, float right, float bottom, InputLayer targetLayer);
 
 	InputLayer ResolveTargetLayer(const KeyboardEvent& event) const noexcept;

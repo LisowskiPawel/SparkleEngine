@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 namespace Assets
 {
@@ -93,7 +94,7 @@ namespace Assets
 
 	static void ValidateSkinJoints(const SkeletonResource& skeleton)
 	{
-		const auto& joints = skeleton.joints;
+		const auto joints = std::span(skeleton.joints);
 		std::array<bool, kMaxAnimationEvaluationJoints> mapped{};
 		for (std::size_t index = 0; index < joints.size(); ++index)
 		{
@@ -104,17 +105,14 @@ namespace Assets
 			{
 				throw Diagnostics::Error("Cooked skeleton has invalid skin identity or evaluation mapping");
 			}
-			if (mapped[joint.evaluationJointIndex])
+			if (std::exchange(mapped[joint.evaluationJointIndex], true))
 			{
 				throw Diagnostics::Error("Cooked skeleton maps multiple skin joints to one evaluation joint");
 			}
-			mapped[joint.evaluationJointIndex] = true;
-			for (std::size_t previous = 0; previous < index; ++previous)
+			const auto previous = joints.first(index);
+			if (std::ranges::find(previous, joint.sourceNodeIndex, &CookedSkeletonJointRecord::sourceNodeIndex) != previous.end())
 			{
-				if (joints[previous].sourceNodeIndex == joint.sourceNodeIndex)
-				{
-					throw Diagnostics::Error("Cooked skeleton repeats a source node identity");
-				}
+				throw Diagnostics::Error("Cooked skeleton repeats a source node identity");
 			}
 			const bool bFinite = SkeletonTransformContract::IsFinite(joint.inverseBindMatrix);
 			const bool bInvertible = bFinite && SkeletonTransformContract::IsInvertible(joint.inverseBindMatrix);

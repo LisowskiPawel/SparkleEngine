@@ -165,7 +165,7 @@ namespace Process
 		}
 	}
 
-	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, ChildProcessResult& result)
+	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		if (request.LogPath.empty())
 		{
@@ -186,28 +186,11 @@ namespace Process
 		}
 
 		const auto environmentOverrides = BuildReadinessEnvironment(request, eventName);
-		WindowsOwnedProcess child;
 		if (!LaunchOwnedWindowsProcess(request, environmentOverrides, outputFile.get(), result, child))
 		{
 			return;
 		}
 		outputFile.reset();
-		try
-		{
-			WaitForChildReadiness(request, child, readinessEvent, result);
-		}
-		catch (const std::exception& error)
-		{
-			result.FailureReason = error.what();
-		}
-		catch (...)
-		{
-			result.FailureReason = "Child process readiness output failed.";
-		}
-		if (child.Job)
-		{
-			TerminateOwnedWindowsProcess(child);
-			AppendWindowsProcessTerminationFailure(child, result);
-		}
+		WaitForChildReadiness(request, child, readinessEvent, result);
 	}
 }

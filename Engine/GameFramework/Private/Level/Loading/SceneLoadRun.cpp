@@ -1,7 +1,7 @@
 #include "PCH.h"
 #include "Level/Loading/SceneLoadRun.h"
 
-#include "Assets/Loading/SceneAssetFileReader.h"
+#include "Assets/Loaders/SceneManifestLoader.h"
 #include "Assets/Loading/SceneAssetPayloadDecoder.h"
 #include "Assets/Loading/SceneMeshDecoder.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -44,7 +44,7 @@ namespace Assets
 
 	void SceneLoadRun::AdmitSceneManifest()
 	{
-		m_manifest = SceneAssetFileReader::ReadManifest(m_sceneAsset, m_files);
+		m_manifest = SceneManifestLoader::Read(m_sceneAsset, m_files);
 		ValidateSceneCamera(m_sceneCamera, m_manifest);
 		const auto inputs = std::span(m_manifest.meshAssetReferences);
 		m_allocationBudget.ReserveArray<std::shared_ptr<const Mesh>>(inputs.size());

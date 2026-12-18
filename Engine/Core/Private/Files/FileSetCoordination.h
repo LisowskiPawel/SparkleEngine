@@ -24,4 +24,5 @@ namespace Files
 	void RequireCompletePublications(std::span<const std::filesystem::path> roots);
 	void MarkPublicationsIncomplete(std::span<const std::filesystem::path> roots);
 	void ClearPublicationMarkers(std::span<const std::filesystem::path> roots);
+	void RemovePublicationFile(const std::filesystem::path& path);
 }

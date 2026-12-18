@@ -212,7 +212,7 @@ namespace Process
 		}
 	}
 
-	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, ChildProcessResult& result)
+	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		WindowsProcessHandle readPipe;
 		WindowsProcessHandle writePipe;
@@ -225,22 +225,11 @@ namespace Process
 		{
 			return;
 		}
-		WindowsOwnedProcess child;
 		if (!LaunchOwnedWindowsProcess(request, request.Environment, writePipe.get(), result, child))
 		{
 			return;
 		}
 		writePipe.reset();
-		try
-		{
-			CollectChildProcessOutput(request, child, readPipe, log, result);
-		}
-		catch (const std::exception& error)
-		{
-			TerminateOwnedWindowsProcess(child);
-			result.FailureReason = error.what();
-		}
-		TerminateOwnedWindowsProcess(child);
-		AppendWindowsProcessTerminationFailure(child, result);
+		CollectChildProcessOutput(request, child, readPipe, log, result);
 	}
 }

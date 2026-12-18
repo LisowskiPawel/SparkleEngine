@@ -85,7 +85,7 @@ namespace SparkleLauncher
 
 		const std::filesystem::path catalogPath = projectRoot / "Levels.catalog";
 		std::string catalogText;
-		if (!Files::TryReadAllText(catalogPath, catalogText, outErrorMessage))
+		if (!Files::TryReadAllText(catalogPath, catalogText, outErrorMessage, MaximumProjectLevelCatalogBytes))
 		{
 			return false;
 		}

@@ -14,12 +14,8 @@ InputState& InputSystem::State::GetRoutedState(InputLayer layer) noexcept
 
 void InputSystem::BeginInputRoutingFrame(bool bInteractionDisabled, bool bTextInputActive)
 {
-	const InputLayer oldLayer = m_state->FocusRouter.GetActiveTargetLayer();
-	m_state->FocusRouter.BeginFrame(bInteractionDisabled, bTextInputActive);
-	if (oldLayer != m_state->FocusRouter.GetActiveTargetLayer())
-	{
-		m_state->CancelLayer(oldLayer);
-	}
+	const InputLayer layer = m_state->FocusRouter.BeginFrame(bInteractionDisabled, bTextInputActive);
+	m_state->SetActiveLayer(layer);
 }
 
 void InputSystem::RegisterInputTargetRegion(float left, float top, float right, float bottom, InputLayer targetLayer)

@@ -47,6 +47,6 @@ namespace Process
 	    ChildProcessResult& result,
 	    WindowsOwnedProcess& outProcess);
 	void CaptureChildOutput(const ChildProcessRequest& request, ChildProcessResult& result, std::string_view output);
-	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, ChildProcessResult& result);
-	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, ChildProcessResult& result);
+	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result);
+	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result);
 }

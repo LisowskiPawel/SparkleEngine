@@ -93,7 +93,7 @@ namespace Assets
 			}
 
 			// Sampling starts with two keys per padded track. Each later key
-			// must advance exactly one current end of a track in previous-time order.
+			// must advance one unused predecessor in previous-time order.
 			const bool bSecondKey = key < trackCount * 2;
 			if (offset == 0 || offset > key || (bSecondKey && offset != trackCount))
 			{
@@ -107,7 +107,6 @@ namespace Assets
 				InvalidTrack();
 			}
 			active[previous] = false;
-			active[key] = true;
 			latestPreviousTime = previousTime;
 			endedTracks += ratio == lastRatio;
 		}
@@ -120,11 +119,10 @@ namespace Assets
 	static std::vector<float> ReadAnimationTimepoints(CookedAssetByteReader& reader, std::size_t timepointCount, float endRatio)
 	{
 		auto timepoints = reader.ReadArray<float>(timepointCount);
-		const bool bValidTimepoints = std::all_of(timepoints.begin(), timepoints.end(), [endRatio](float ratio) { return ratio >= 0.0f && ratio <= endRatio; });
 		const bool bExpectedEndpoints = timepoints.front() == 0.0f && timepoints.back() == endRatio;
-		const bool bTimepointsInRange = bValidTimepoints && bExpectedEndpoints;
-		const bool bOrdered = bTimepointsInRange && std::is_sorted(timepoints.begin(), timepoints.end());
-		if (!bOrdered)
+		// Ordered values between the two endpoints also exclude nonfinite ratios.
+		const auto unordered = std::ranges::adjacent_find(timepoints, [](float left, float right) { return !(left <= right); });
+		if (!bExpectedEndpoints || unordered != timepoints.end())
 		{
 			InvalidTrack();
 		}
@@ -193,8 +191,8 @@ namespace Assets
 			{
 				InvalidTrack();
 			}
-			active.assign(count, false);
-			std::fill_n(active.begin(), paddedTracks, true);
+			// The link walk only consults earlier keys. Each can be used once.
+			active.assign(count, true);
 			ValidateTrackLinks(ratios, offsets, timepoints, paddedTracks, active);
 			ValidateKeyValues(values, offsets, count, bRotation);
 			budget.Reserve(count, ratioSize + sizeof(std::uint16_t) + valueSize);

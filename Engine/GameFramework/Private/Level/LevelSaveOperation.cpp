@@ -3,7 +3,7 @@
 
 #include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "Assets/Loaders/CookedAssetFileSet.h"
-#include "Assets/Loading/SceneAssetFileReader.h"
+#include "Assets/Loaders/SceneManifestLoader.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Files/FileSetPublication.h"
@@ -129,7 +129,7 @@ void LevelSaveOperation::WriteSourceDocument()
 	const Files::FileSetReadScope publication(Filesystem::GetCookedAssetRootPath());
 	Assets::CookedAssetAllocationBudget budget;
 	Assets::CookedAssetFileSet files(publication, budget, m_stop.get_token());
-	const auto manifest = Assets::SceneAssetFileReader::ReadManifest(m_description.sceneAsset, files);
+	const auto manifest = Assets::SceneManifestLoader::Read(m_description.sceneAsset, files);
 	Assets::ValidateSceneCamera(m_description.sceneCamera, manifest);
 	Assets::KeepChangedSceneObjects(m_description, manifest);
 	SerializeAndPublish();

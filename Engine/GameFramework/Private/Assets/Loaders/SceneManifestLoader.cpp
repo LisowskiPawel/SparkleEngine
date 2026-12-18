@@ -4,13 +4,16 @@
 
 #include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
 #include "Assets/Loaders/CookedAssetByteReader.h"
+#include "Assets/Loaders/CookedAssetFileSet.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Paths/CookedAssetPaths.h"
 
 #include <algorithm>
+#include <format>
 
 namespace Assets
 {
-	CookedSceneManifest SceneManifestLoader::Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
+	static CookedSceneManifest Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
 	{
 		CookedAssetByteReader reader(bytes, budget);
 		const auto header = reader.Read<CookedSceneManifestHeader>();
@@ -39,5 +42,19 @@ namespace Assets
 		budget.ReserveArray<CookedAssetId>((std::max) (header.meshAssetReferenceCount, header.materialAssetReferenceCount));
 		ValidateCookedSceneManifest(manifest);
 		return manifest;
+	}
+
+	CookedSceneManifest SceneManifestLoader::Read(const std::filesystem::path& sceneAsset, const CookedAssetFileSet& files)
+	{
+		const auto path = Paths::CookedSceneAsset(sceneAsset);
+		const auto mapped = files.Map(path);
+		try
+		{
+			return Decode(mapped.GetBytes(), files.GetAllocationBudget());
+		}
+		catch (const Diagnostics::Error& error)
+		{
+			throw Diagnostics::Error(std::format("Could not decode scene manifest '{}': {}", path.generic_string(), error.what()));
+		}
 	}
 }

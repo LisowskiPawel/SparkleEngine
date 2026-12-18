@@ -2,4 +2,4 @@
 
 #include "ProjectLevelCatalog.h"
 
-void ValidateProjectLevelCatalog(const ProjectLevelCatalog& catalog, const std::filesystem::path& projectRoot);
+void ValidateProjectLevelCatalog(ProjectLevelCatalog& catalog, const std::filesystem::path& projectRoot);

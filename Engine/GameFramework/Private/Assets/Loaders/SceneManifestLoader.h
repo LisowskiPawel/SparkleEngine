@@ -1,15 +1,14 @@
 #pragma once
 
-#include <span>
-#include <cstdint>
+#include <filesystem>
 
 namespace Assets
 {
-	class CookedAssetAllocationBudget;
+	class CookedAssetFileSet;
 	struct CookedSceneManifest;
 
 	namespace SceneManifestLoader
 	{
-		CookedSceneManifest Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget);
+		CookedSceneManifest Read(const std::filesystem::path& sceneAsset, const CookedAssetFileSet& files);
 	}
 }

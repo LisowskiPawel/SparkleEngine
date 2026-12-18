@@ -1,9 +1,8 @@
 #pragma once
 
-#include "Core/Public/Paths/ProductUserStatePaths.h"
+#include <filesystem>
 
 namespace Filesystem
 {
-	ProductUserStatePaths ResolveCurrentProductUserStatePaths();
 	std::filesystem::path ResolveSparkleUserStateRoot();
 }

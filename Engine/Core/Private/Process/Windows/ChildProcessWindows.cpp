@@ -1,6 +1,7 @@
 #include "Process/Windows/ChildProcessWindows.h"
 
 #include <boost/system/error_code.hpp>
+#include <exception>
 #include <system_error>
 
 namespace Process
@@ -58,14 +59,33 @@ namespace Process
 				return result;
 			}
 		}
-		if (request.ReadinessValue)
+		WindowsOwnedProcess child;
+		try
 		{
-			RunWindowsChildProcessUntilReady(request, result);
+			if (request.ReadinessValue)
+			{
+				RunWindowsChildProcessUntilReady(request, child, result);
+			}
+			else
+			{
+				RunWindowsChildProcessToExit(request, child, result);
+			}
 		}
-		else
+		catch (const std::exception& error)
 		{
-			RunWindowsChildProcessToExit(request, result);
+			result.FailureReason = error.what();
 		}
+		catch (...)
+		{
+			result.FailureReason = "Child process supervision failed.";
+		}
+
+		if (child.Process.is_open() && child.Job)
+		{
+			TerminateOwnedWindowsProcess(child);
+			AppendWindowsProcessTerminationFailure(child, result);
+		}
+
 		return result;
 	}
 }

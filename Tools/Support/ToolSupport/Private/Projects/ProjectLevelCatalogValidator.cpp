@@ -22,15 +22,16 @@ static bool IsSha256(std::string_view value) noexcept
 	return value.size() == 64 && std::all_of(value.begin(), value.end(), [](unsigned char character) { return (character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'); });
 }
 
-static void ValidateLevel(const ProjectLevelCatalogEntry& level, const std::filesystem::path& projectRoot)
+static void AdmitLevel(ProjectLevelCatalogEntry& level, const std::filesystem::path& projectRoot)
 {
 	if (!IsSafeCatalogIdentifier(level.id))
 	{
 		throw Diagnostics::Error(std::format("Catalog level '{}' has an unsafe identity.", level.id));
 	}
-	if (level.sourcePath != (projectRoot / "Levels" / (level.id + ".level")).lexically_normal())
+	level.sourcePath = (projectRoot / "Levels" / (level.id + ".level")).lexically_normal();
+	if (!Paths::IsUnderRoot(level.sourcePath, projectRoot))
 	{
-		throw Diagnostics::Error(std::format("Catalog level '{}' must use Levels/<id>.level.", level.id));
+		throw Diagnostics::Error(std::format("Catalog level '{}' definition escapes the project root.", level.id));
 	}
 	if (!level.sceneSourcePath.empty() && !Paths::IsUnderRoot(level.sceneSourcePath, projectRoot / "Assets" / "Meshes"))
 	{
@@ -158,7 +159,7 @@ static void ValidateExtractionOwnership(const ProjectLevelCatalog& catalog, cons
 	}
 }
 
-void ValidateProjectLevelCatalog(const ProjectLevelCatalog& catalog, const std::filesystem::path& projectRoot)
+void ValidateProjectLevelCatalog(ProjectLevelCatalog& catalog, const std::filesystem::path& projectRoot)
 {
 	if (catalog.levels.empty())
 	{
@@ -166,9 +167,9 @@ void ValidateProjectLevelCatalog(const ProjectLevelCatalog& catalog, const std::
 	}
 
 	std::unordered_set<std::string_view> levelIds;
-	for (const ProjectLevelCatalogEntry& level : catalog.levels)
+	for (ProjectLevelCatalogEntry& level : catalog.levels)
 	{
-		ValidateLevel(level, projectRoot);
+		AdmitLevel(level, projectRoot);
 		if (!levelIds.insert(level.id).second)
 		{
 			throw Diagnostics::Error(std::format("Catalog level identity '{}' is duplicated.", level.id));

@@ -1,6 +1,7 @@
 #include "PCH.h"
 
 #include "Files/FileSetReplacement.h"
+#include "Files/FileSetCoordination.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
@@ -16,17 +17,6 @@
 
 namespace Files
 {
-	static void RemovePublicationFile(const std::filesystem::path& path)
-	{
-		std::error_code error;
-		std::filesystem::remove(path, error);
-		if (error)
-		{
-			const std::string message = std::format("Could not remove publication file '{}': {}", Strings::ToNarrow(path.native()), error.message());
-			throw Diagnostics::Error(message);
-		}
-	}
-
 	static void MovePublishedFile(const std::filesystem::path& source, const std::filesystem::path& destination)
 	{
 		if (!MoveFileExW(source.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING))

@@ -20,10 +20,6 @@ namespace Filesystem
 		state.globalShaderMapPath = BuildGlobalShaderMapPath(state.cookedShaderRootPath);
 		state.cookedShaderLibraryPath = BuildCookedShaderLibraryPath(state.cookedShaderRootPath);
 		state.cookedTextureRootPath = state.cookedAssetRootPath / "Textures";
-		state.cookedMeshRootPath = state.cookedAssetRootPath / "Meshes";
-		state.cookedMaterialRootPath = state.cookedAssetRootPath / "Materials";
-		state.cookedSkeletonRootPath = state.cookedAssetRootPath / "Skeletons";
-		state.cookedAnimationRootPath = state.cookedAssetRootPath / "Animations";
 		return state;
 	}
 

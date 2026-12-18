@@ -14,6 +14,8 @@
 
 namespace Files
 {
+	static constexpr auto IncompletePublicationMarker = L".publication-incomplete";
+
 	static std::filesystem::path PublicationRoot(const std::filesystem::path& root)
 	{
 		if (root.empty())
@@ -99,7 +101,7 @@ namespace Files
 	static void RequireCompletePublication(const std::filesystem::path& root)
 	{
 		std::error_code error;
-		const bool bPublicationIncomplete = std::filesystem::exists(root / ".publication-incomplete", error);
+		const bool bPublicationIncomplete = std::filesystem::exists(root / IncompletePublicationMarker, error);
 		const bool bMarkerChecked = !error;
 		if (bPublicationIncomplete || !bMarkerChecked)
 		{
@@ -120,14 +122,18 @@ namespace Files
 	{
 		for (const auto& root : roots)
 		{
-			const auto marker = root / ".publication-incomplete";
-			std::error_code error;
-			std::filesystem::remove(marker, error);
-			if (error)
-			{
-				const std::string message = std::format("Could not remove publication file '{}': {}", Strings::ToNarrow(marker.native()), error.message());
-				throw Diagnostics::Error(message);
-			}
+			RemovePublicationFile(root / IncompletePublicationMarker);
+		}
+	}
+
+	void RemovePublicationFile(const std::filesystem::path& path)
+	{
+		std::error_code error;
+		std::filesystem::remove(path, error);
+		if (error)
+		{
+			const std::string message = std::format("Could not remove publication file '{}': {}", Strings::ToNarrow(path.native()), error.message());
+			throw Diagnostics::Error(message);
 		}
 	}
 
@@ -136,7 +142,7 @@ namespace Files
 		for (const auto& root : roots)
 		{
 			std::string error;
-			if (!TryWriteNewFileDurable(root / ".publication-incomplete", {}, error))
+			if (!TryWriteNewFileDurable(root / IncompletePublicationMarker, {}, error))
 			{
 				const std::string message = std::format("Could not mark publication at '{}': {}", Strings::ToNarrow(root.native()), error);
 				throw Diagnostics::Error(message);

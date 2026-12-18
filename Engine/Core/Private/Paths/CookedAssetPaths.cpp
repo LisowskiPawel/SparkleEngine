@@ -42,26 +42,6 @@ namespace Filesystem
 		return GetFileSystemPathState().cookedTextureRootPath;
 	}
 
-	const std::filesystem::path& GetCookedMeshRootPath()
-	{
-		return GetFileSystemPathState().cookedMeshRootPath;
-	}
-
-	const std::filesystem::path& GetCookedMaterialRootPath()
-	{
-		return GetFileSystemPathState().cookedMaterialRootPath;
-	}
-
-	const std::filesystem::path& GetCookedSkeletonRootPath()
-	{
-		return GetFileSystemPathState().cookedSkeletonRootPath;
-	}
-
-	const std::filesystem::path& GetCookedAnimationRootPath()
-	{
-		return GetFileSystemPathState().cookedAnimationRootPath;
-	}
-
 	std::filesystem::path BuildGlobalShaderMapPath(const std::filesystem::path& cookedShaderRootPath)
 	{
 		return Paths::Normalize(cookedShaderRootPath / "GlobalShaderMap.smap");
@@ -105,21 +85,21 @@ namespace Paths
 
 	std::filesystem::path CookedMeshAsset(std::uint64_t meshAssetId)
 	{
-		return Filesystem::GetCookedMeshRootPath() / (Formatting::FormatHexUInt64(meshAssetId) + ".smsh");
+		return Filesystem::GetCookedAssetRootPath() / "Meshes" / (Formatting::FormatHexUInt64(meshAssetId) + ".smsh");
 	}
 
 	std::filesystem::path CookedMaterialAsset(std::uint64_t materialAssetId)
 	{
-		return Filesystem::GetCookedMaterialRootPath() / (Formatting::FormatHexUInt64(materialAssetId) + ".smat");
+		return Filesystem::GetCookedAssetRootPath() / "Materials" / (Formatting::FormatHexUInt64(materialAssetId) + ".smat");
 	}
 
 	std::filesystem::path CookedSkeletonAsset(std::uint64_t skeletonAssetId)
 	{
-		return Filesystem::GetCookedSkeletonRootPath() / (Formatting::FormatHexUInt64(skeletonAssetId) + ".sskel");
+		return Filesystem::GetCookedAssetRootPath() / "Skeletons" / (Formatting::FormatHexUInt64(skeletonAssetId) + ".sskel");
 	}
 
 	std::filesystem::path CookedAnimationAsset(std::uint64_t animationAssetId)
 	{
-		return Filesystem::GetCookedAnimationRootPath() / (Formatting::FormatHexUInt64(animationAssetId) + ".sanim");
+		return Filesystem::GetCookedAssetRootPath() / "Animations" / (Formatting::FormatHexUInt64(animationAssetId) + ".sanim");
 	}
 }

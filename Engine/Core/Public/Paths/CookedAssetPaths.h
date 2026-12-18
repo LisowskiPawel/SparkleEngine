@@ -15,10 +15,6 @@ namespace Filesystem
 	SPARKLE_CORE_API const std::filesystem::path& GetGlobalShaderMapPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedShaderLibraryPath();
 	SPARKLE_CORE_API const std::filesystem::path& GetCookedTextureRootPath();
-	SPARKLE_CORE_API const std::filesystem::path& GetCookedMeshRootPath();
-	SPARKLE_CORE_API const std::filesystem::path& GetCookedMaterialRootPath();
-	SPARKLE_CORE_API const std::filesystem::path& GetCookedSkeletonRootPath();
-	SPARKLE_CORE_API const std::filesystem::path& GetCookedAnimationRootPath();
 	SPARKLE_CORE_API std::filesystem::path BuildGlobalShaderMapPath(const std::filesystem::path& cookedShaderRootPath);
 	SPARKLE_CORE_API std::filesystem::path BuildCookedShaderLibraryPath(const std::filesystem::path& cookedShaderRootPath);
 
