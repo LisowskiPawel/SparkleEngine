@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Compiler/ShaderSourcePreprocessor.h"
 #include "Cooking/Planning/Dependencies/ShaderDependencyManifest.h"
 #include "Cooking/Compilation/ShaderCompileJob.h"
 #include "Contracts/ShaderContractCatalog.h"
@@ -10,6 +11,7 @@
 struct ShaderCookPipelinePlan final
 {
 	ShaderContractCatalog catalog;
+	ShaderSourceSnapshot sources;
 	std::vector<ShaderCompileJob> jobs;
 	std::vector<ShaderTypeId> registeredShaderTypes;
 	ShaderDependencyManifest dependencyManifest;

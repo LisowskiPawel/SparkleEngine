@@ -9,16 +9,14 @@ endif()
 get_filename_component(SPARKLE_REPOSITORY_ROOT "${SPARKLE_REPOSITORY_ROOT}" ABSOLUTE)
 
 set(SPARKLE_ARTIFACT_VARIANT "" CACHE STRING "Artifact namespace for an isolated build/variants/<name> workspace.")
-set(_sparkle_canonical_build_root "${SPARKLE_REPOSITORY_ROOT}/build")
 get_filename_component(_sparkle_configured_build_root "${CMAKE_BINARY_DIR}" ABSOLUTE)
 
-if(NOT SPARKLE_ARTIFACT_VARIANT STREQUAL "" AND
-   (NOT SPARKLE_ARTIFACT_VARIANT MATCHES "^[A-Za-z0-9._-]+$" OR SPARKLE_ARTIFACT_VARIANT MATCHES "^[.][.]?$"))
+if (NOT SPARKLE_ARTIFACT_VARIANT STREQUAL "" AND NOT SPARKLE_ARTIFACT_VARIANT MATCHES "^[A-Za-z0-9._-]*[A-Za-z0-9_-]$")
     message(FATAL_ERROR "Invalid artifact variant: '${SPARKLE_ARTIFACT_VARIANT}'.")
 endif()
 
 set(_sparkle_active_artifact_root "${SPARKLE_REPOSITORY_ROOT}/artifacts")
-set(_sparkle_expected_build_root "${_sparkle_canonical_build_root}")
+set(_sparkle_expected_build_root "${SPARKLE_REPOSITORY_ROOT}/build")
 if(CMAKE_SOURCE_DIR STREQUAL "${SPARKLE_REPOSITORY_ROOT}/Tools/Launcher")
     if(NOT SPARKLE_ARTIFACT_VARIANT STREQUAL "")
         message(FATAL_ERROR "The standalone Launcher publishes only to the canonical artifact namespace.")

@@ -19,7 +19,7 @@ namespace Process
 {
 	namespace Asio = boost::asio;
 
-	static bool CreateChildOutputPipe(WindowsProcessHandle& readPipe, WindowsProcessHandle& writePipe, ChildProcessResult& result)
+	static bool CreateChildOutputPipe(Windows::Handle& readPipe, Windows::Handle& writePipe, ChildProcessResult& result)
 	{
 		static std::atomic_uint64_t nextPipeIdentity{1};
 		const DWORD processId = GetCurrentProcessId();
@@ -42,21 +42,6 @@ namespace Process
 			result.FailureReason = "Failed to open child output pipe: " + FormatWindowsProcessError(GetLastError());
 			return false;
 		}
-		return true;
-	}
-
-	static bool OpenChildOutputLog(const std::filesystem::path& logPath, std::ofstream& log, ChildProcessResult& result)
-	{
-		if (!logPath.empty())
-		{
-			log.open(logPath, std::ios::binary | std::ios::trunc);
-			if (!log)
-			{
-				result.FailureReason = "Failed to open the child process log.";
-				return false;
-			}
-		}
-
 		return true;
 	}
 
@@ -87,17 +72,14 @@ namespace Process
 		result.ExitCode = co_await child.Process.async_wait(Asio::use_awaitable);
 	}
 
-	static void CollectChildProcessOutput(const ChildProcessRequest& request, WindowsOwnedProcess& child, WindowsProcessHandle& readPipe, std::ofstream& log, ChildProcessResult& result)
+	static void CollectChildProcessOutput(const ChildProcessRequest& request, WindowsOwnedProcess& child, Windows::Handle& readPipe, std::ofstream& log, ChildProcessResult& result)
 	{
 		Asio::readable_pipe reader(child.Context);
 		reader.assign(readPipe.get());
 		readPipe.release();
-		WindowsProcessHandle nativeEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+		auto nativeEvent = CreateChildCancellationEvent(result);
 		if (!nativeEvent)
 		{
-			const DWORD eventError = GetLastError();
-			TerminateOwnedWindowsProcess(child);
-			result.FailureReason = "Failed to create child cancellation event: " + FormatWindowsProcessError(eventError);
 			return;
 		}
 		Asio::windows::object_handle event(child.Context, nativeEvent.get());
@@ -214,16 +196,21 @@ namespace Process
 
 	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
-		WindowsProcessHandle readPipe;
-		WindowsProcessHandle writePipe;
+		Windows::Handle readPipe;
+		Windows::Handle writePipe;
 		if (!CreateChildOutputPipe(readPipe, writePipe, result))
 		{
 			return;
 		}
 		std::ofstream log;
-		if (!OpenChildOutputLog(request.LogPath, log, result))
+		if (!request.LogPath.empty())
 		{
-			return;
+			log.open(request.LogPath, std::ios::binary | std::ios::trunc);
+			if (!log)
+			{
+				result.FailureReason = "Failed to open the child process log.";
+				return;
+			}
 		}
 		if (!LaunchOwnedWindowsProcess(request, request.Environment, writePipe.get(), result, child))
 		{

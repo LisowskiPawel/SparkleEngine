@@ -12,21 +12,16 @@
 
 namespace Process
 {
-	static void ConsumeLogOutput(Process::ChildProcessResult& result, const Process::ChildProcessRequest& request, std::uint64_t& consumedBytes)
+	static void ConsumeLogOutput(const ChildProcessRequest& request, ChildProcessResult& result, std::streamoff& consumedBytes)
 	{
-		std::ifstream input(request.LogPath, std::ios::binary);
-		if (!input)
-		{
-			return;
-		}
-		input.seekg(0, std::ios::end);
+		std::ifstream input(request.LogPath, std::ios::binary | std::ios::ate);
 		const std::streamoff observedEnd = input.tellg();
-		input.seekg(static_cast<std::streamoff>(consumedBytes));
+		input.seekg(consumedBytes);
 		std::array<char, 4096> buffer{};
 		// A growing writer must not keep this poll from reaching readiness or cancellation.
-		while (input && static_cast<std::streamoff>(consumedBytes) < observedEnd)
+		while (input && consumedBytes < observedEnd)
 		{
-			const auto pendingBytes = observedEnd - static_cast<std::streamoff>(consumedBytes);
+			const auto pendingBytes = observedEnd - consumedBytes;
 			const auto readSize = std::min(static_cast<std::streamoff>(buffer.size()), pendingBytes);
 			input.read(buffer.data(), readSize);
 			const std::streamsize bytesRead = input.gcount();
@@ -35,11 +30,11 @@ namespace Process
 				break;
 			}
 			CaptureChildOutput(request, result, std::string_view(buffer.data(), static_cast<std::size_t>(bytesRead)));
-			consumedBytes += static_cast<std::uint64_t>(bytesRead);
+			consumedBytes += bytesRead;
 		}
 	}
 
-	static bool CreateChildReadinessEvent(WindowsProcessHandle& readinessEvent, std::wstring& eventName, ChildProcessResult& result)
+	static bool CreateChildReadinessEvent(Windows::Handle& readinessEvent, std::wstring& eventName, ChildProcessResult& result)
 	{
 		static std::atomic_uint64_t nextReadinessIdentity{1};
 		const DWORD processId = GetCurrentProcessId();
@@ -55,7 +50,7 @@ namespace Process
 		return true;
 	}
 
-	static bool OpenChildReadinessLog(const std::filesystem::path& logPath, WindowsProcessHandle& outputFile, ChildProcessResult& result)
+	static bool OpenChildReadinessLog(const std::filesystem::path& logPath, Windows::Handle& outputFile, ChildProcessResult& result)
 	{
 		SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
 		const HANDLE logHandle = CreateFileW(logPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, &security, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -119,26 +114,23 @@ namespace Process
 		result.ExitCode = 0;
 	}
 
-	static void WaitForChildReadiness(const ChildProcessRequest& request, WindowsOwnedProcess& child, const WindowsProcessHandle& readinessEvent, ChildProcessResult& result)
+	static void WaitForChildReadiness(const ChildProcessRequest& request, WindowsOwnedProcess& child, const Windows::Handle& readinessEvent, ChildProcessResult& result)
 	{
-		const HANDLE cancelEventHandle = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-		WindowsProcessHandle cancelEvent(cancelEventHandle);
+		const auto cancelEvent = CreateChildCancellationEvent(result);
 		if (!cancelEvent)
 		{
-			const DWORD eventError = GetLastError();
-			result.FailureReason = "Failed to create the child cancellation event: " + FormatWindowsProcessError(eventError);
 			return;
 		}
 
 		std::stop_callback cancellationWake(request.Cancellation, [event = cancelEvent.get()] { SetEvent(event); });
 
-		std::uint64_t consumedLogBytes = 0;
+		std::streamoff consumedLogBytes = 0;
 		const std::array<HANDLE, 3> waits = {child.Process.native_handle(), readinessEvent.get(), cancelEvent.get()};
 		while (true)
 		{
 			const DWORD waitResult = WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(), FALSE, 50);
 			const DWORD waitError = waitResult == WAIT_FAILED ? GetLastError() : ERROR_SUCCESS;
-			ConsumeLogOutput(result, request, consumedLogBytes);
+			ConsumeLogOutput(request, result, consumedLogBytes);
 			if (waitResult == WAIT_TIMEOUT)
 			{
 				continue;
@@ -173,13 +165,13 @@ namespace Process
 			return;
 		}
 
-		WindowsProcessHandle readinessEvent;
+		Windows::Handle readinessEvent;
 		std::wstring eventName;
 		if (!CreateChildReadinessEvent(readinessEvent, eventName, result))
 		{
 			return;
 		}
-		WindowsProcessHandle outputFile;
+		Windows::Handle outputFile;
 		if (!OpenChildReadinessLog(request.LogPath, outputFile, result))
 		{
 			return;

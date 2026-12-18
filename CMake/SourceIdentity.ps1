@@ -15,13 +15,12 @@ function Get-SourceInputInventory
     if ($LASTEXITCODE -ne 0) { throw 'Cannot inventory source inputs.' }
     $paths = [string[]] @($paths | Select-Object -Unique)
     [Array]::Sort($paths, [StringComparer]::Ordinal)
-    $sourceInputs = @(foreach ($path in $paths)
+    foreach ($path in $paths)
     {
         $source = Join-Path $SourceRoot $path
         if ($path.StartsWith('"')) { throw 'Cannot bind an escaped Git source path; source inventory is unavailable.' }
         [ordered]@{ Path = $path; Sha256 = $(if (Test-Path -LiteralPath $source -PathType Leaf) { (Get-FileHash -LiteralPath $source).Hash.ToLowerInvariant() } else { $null }) }
-    })
-    return ConvertTo-Json -InputObject $sourceInputs -Depth 5 -Compress
+    }
 }
 
 function Get-SourcePatch
@@ -48,13 +47,16 @@ function Get-SourcePatch
 
 function Get-SourceCandidate
 {
-    param([string] $RepositoryRoot)
+    param([string] $RepositoryRoot, [switch] $IncludeFiles)
 
     $revision = & git -C $RepositoryRoot rev-parse HEAD
     if ($LASTEXITCODE -ne 0 -or $revision -cnotmatch '^[a-f0-9]{40}$') { throw 'Source revision is unavailable.' }
-    $source = Get-SourceInputInventory -SourceRoot $RepositoryRoot
+    $files = @(Get-SourceInputInventory -SourceRoot $RepositoryRoot)
+    $source = ConvertTo-Json -InputObject $files -Depth 5 -Compress
     $patch = Get-SourcePatch -RepositoryRoot $RepositoryRoot
     # Untracked bytes are independently covered by sourceInputsSha256.
-    return [ordered]@{ revision = $revision; sourceInputsSha256 = Get-TextSha256 $source
-        dirtyPatchSha256 = Get-TextSha256 $patch; sourceFiles = [object[]]($source | ConvertFrom-Json) }
+    $candidate = [ordered]@{ revision = $revision; sourceInputsSha256 = Get-TextSha256 $source
+        dirtyPatchSha256 = Get-TextSha256 $patch }
+    if ($IncludeFiles) { $candidate.sourceFiles = $files }
+    return $candidate
 }

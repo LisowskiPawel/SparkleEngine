@@ -20,7 +20,3 @@ bool HasShaderCompileFeature(ShaderCompileFeatureFlags value, ShaderCompileFeatu
 	return (static_cast<std::uint8_t>(value) & static_cast<std::uint8_t>(flag)) != 0;
 }
 
-ShaderCompileRequest::ShaderCompileRequest(const ShaderSourceMountTable& sourceMounts) noexcept :
-    SourceMounts(sourceMounts)
-{
-}

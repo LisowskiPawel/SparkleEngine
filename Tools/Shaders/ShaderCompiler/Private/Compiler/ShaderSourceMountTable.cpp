@@ -68,48 +68,15 @@ bool ShaderSourceMountTable::IsWithinRoot(const std::filesystem::path& path, con
 	return pathKey == Paths::MakePathKey(root) || pathKey.starts_with(rootKey);
 }
 
-ShaderSourceMountTable::ShaderSourceMountTable(const std::filesystem::path& engineRoot, const std::filesystem::path& projectRoot, std::span<const PluginMount> pluginMounts)
+ShaderSourceMountTable::ShaderSourceMountTable(const std::filesystem::path& engineRoot, const std::filesystem::path& projectRoot) :
+    m_mounts{Mount{"/Engine", ShaderCompilerPaths::CanonicalizeForCompiler(engineRoot)}, Mount{"/Project", ShaderCompilerPaths::CanonicalizeForCompiler(projectRoot)}}
 {
-	auto addMount = [this](std::string_view virtualRoot, const std::filesystem::path& physicalRoot)
+	const auto& engine = m_mounts[0].PhysicalRoot;
+	const auto& project = m_mounts[1].PhysicalRoot;
+	if (IsWithinRoot(engine, project) || IsWithinRoot(project, engine))
 	{
-		if (physicalRoot.empty())
-		{
-			return;
-		}
-
-		Mount mount{.VirtualRoot = CanonicalizeMountRoot(virtualRoot), .PhysicalRoot = CanonicalizePhysicalRoot(physicalRoot)};
-		for (const Mount& existing : m_mounts)
-		{
-			if (FoldAsciiCase(existing.VirtualRoot) == FoldAsciiCase(mount.VirtualRoot))
-			{
-				throw Diagnostics::Error(std::format("Shader source mounts '{}' and '{}' collide under the virtual-path case policy.", existing.VirtualRoot, mount.VirtualRoot));
-			}
-			if (IsWithinRoot(existing.PhysicalRoot, mount.PhysicalRoot) || IsWithinRoot(mount.PhysicalRoot, existing.PhysicalRoot))
-			{
-				throw Diagnostics::Error(std::format("Shader source mounts '{}' and '{}' have overlapping physical ownership.", existing.VirtualRoot, mount.VirtualRoot));
-			}
-		}
-		m_mounts.push_back(std::move(mount));
-	};
-
-	addMount("/Engine", engineRoot);
-	addMount("/Project", projectRoot);
-	for (const PluginMount& plugin : pluginMounts)
-	{
-		if (!IsPluginNameValid(plugin.Name))
-		{
-			throw Diagnostics::Error(std::format("Invalid shader plugin mount name '{}'.", plugin.Name));
-		}
-		const auto virtualRoot = std::format("/Plugin/{}", plugin.Name);
-		addMount(virtualRoot, plugin.PhysicalRoot);
+		throw Diagnostics::Error("Shader source mounts '/Engine' and '/Project' have overlapping physical ownership.");
 	}
-
-	if (std::ranges::none_of(m_mounts, [](const Mount& mount) { return mount.VirtualRoot == "/Engine"; }))
-	{
-		throw Diagnostics::Error("The /Engine shader source mount requires a physical root.");
-	}
-
-	std::ranges::sort(m_mounts, [](const Mount& lhs, const Mount& rhs) { return lhs.VirtualRoot.size() > rhs.VirtualRoot.size(); });
 }
 
 std::string ShaderSourceMountTable::CanonicalizeVirtualPath(std::string_view path) const
@@ -192,41 +159,12 @@ std::filesystem::path ShaderSourceMountTable::ResolvePhysicalPath(std::string_vi
 	return physical;
 }
 
-std::string ShaderSourceMountTable::CanonicalizeMountRoot(std::string_view root)
-{
-	const bool bInvalidVirtualRootFront = root.empty() || root.front() != '/';
-	const bool bInvalidVirtualRootBack = bInvalidVirtualRootFront || (root.back() == '/');
-	const bool bInvalidVirtualRootFind = bInvalidVirtualRootBack || (root.find('\\') != std::string_view::npos);
-	const bool bInvalidVirtualRoot = bInvalidVirtualRootFind || (root.find("//") != std::string_view::npos);
-
-	if (bInvalidVirtualRoot)
-	{
-		throw Diagnostics::Error(std::format("Shader source mount '{}' is not canonical.", root));
-	}
-	return std::string(root);
-}
-
-std::filesystem::path ShaderSourceMountTable::CanonicalizePhysicalRoot(const std::filesystem::path& root)
-{
-	return ShaderCompilerPaths::CanonicalizeForCompiler(root);
-}
-
-bool ShaderSourceMountTable::IsPluginNameValid(std::string_view name) noexcept
-{
-	return !name.empty() && std::ranges::all_of(name, [](unsigned char value) { return std::isalnum(value) != 0 || value == '_' || value == '-'; });
-}
-
 const ShaderSourceMountTable::Mount& ShaderSourceMountTable::ResolveMount(std::string_view canonicalVirtualPath) const
 {
+	const std::string_view virtualRoot = canonicalVirtualPath.substr(0, canonicalVirtualPath.find('/', 1));
 	for (const Mount& mount : m_mounts)
 	{
-		const bool bMountContainsPathVirtualRoot = canonicalVirtualPath == mount.VirtualRoot;
-		const bool bRootPrefixMatches = !bMountContainsPathVirtualRoot && (canonicalVirtualPath.starts_with(mount.VirtualRoot));
-		const bool bPathExtendsRoot = bRootPrefixMatches && (canonicalVirtualPath.size() > mount.VirtualRoot.size());
-		const bool bRootBoundaryMatches = bPathExtendsRoot && (canonicalVirtualPath[mount.VirtualRoot.size()] == '/');
-		const bool bMountContainsPath = bMountContainsPathVirtualRoot || bRootBoundaryMatches;
-
-		if (bMountContainsPath)
+		if (virtualRoot == mount.VirtualRoot)
 		{
 			return mount;
 		}

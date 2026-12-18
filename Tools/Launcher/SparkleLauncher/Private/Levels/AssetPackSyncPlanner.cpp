@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <system_error>
-#include <utility>
 
 namespace SparkleLauncher
 {
@@ -20,22 +19,9 @@ namespace SparkleLauncher
 
 		LevelAcquisition result;
 		const auto pack = catalog.assetPacks.find(level.assetPackId);
-		if (pack != catalog.assetPacks.end())
+		if (pack != catalog.assetPacks.end() && pack->second.FindMissingInput())
 		{
-			const auto& entry = pack->second;
-			if (const auto missing = entry.FindMissingInput())
-			{
-				if (entry.sourceUrl.empty())
-				{
-					std::string reason = "Obtain asset pack '" + entry.displayName + "' manually. Missing input: " + missing->string();
-					if (!entry.sourcePageUrl.empty())
-					{
-						reason += "\nSource: " + entry.sourcePageUrl;
-					}
-					return {.Blocker = std::move(reason)};
-				}
-				result.Pack = &entry;
-			}
+			result.Pack = &pack->second;
 		}
 
 		const auto& source = level.sceneSourcePath;

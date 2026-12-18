@@ -9,32 +9,34 @@
 
 #include <format>
 #include <algorithm>
-#include <map>
 #include <regex>
 #include <sstream>
 #include <unordered_set>
 #include <utility>
 
-struct ShaderPreprocessContext;
-
-static const std::string& ReadSourceFile(const std::string& path, const ShaderCompileRequest& request, ShaderPreprocessContext& context);
-static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath, const ShaderCompileRequest& request);
+static std::string ReadSourceText(std::string_view path);
+static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath);
 static bool ContainsPragmaOnce(std::string_view sourceText);
 static std::string MakeLinePath(std::string_view path);
 static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber, std::string_view linePath);
 
 struct ShaderPreprocessContext final
 {
-	std::unordered_set<std::string> OncePathKeys;
-	std::unordered_set<std::string> ActivePathKeys;
-	std::map<std::string, std::string> Sources;
+	std::map<std::string, std::string>& Files;
+	std::map<std::string_view, std::string_view> Dependencies;
+	std::unordered_set<std::string_view> OncePathKeys;
+	std::unordered_set<std::string_view> ActivePathKeys;
 };
 
-static void VisitFile(std::string_view filePath, const ShaderCompileRequest& request, ShaderPreprocessContext& context, std::string& outSource)
+static void VisitFile(std::string filePath, ShaderPreprocessContext& context, std::string& outSource)
 {
-	const std::string pathKey = request.SourceMounts.get().CanonicalizeVirtualPath(filePath);
-
-	const std::string& sourceText = ReadSourceFile(pathKey, request, context);
+	const auto [source, bInserted] = context.Files.try_emplace(std::move(filePath));
+	auto& [pathKey, sourceText] = *source;
+	if (bInserted)
+	{
+		sourceText = ReadSourceText(pathKey);
+	}
+	context.Dependencies.try_emplace(pathKey, sourceText);
 
 	if (ContainsPragmaOnce(sourceText) && !context.OncePathKeys.insert(pathKey).second)
 	{
@@ -68,7 +70,7 @@ static void VisitFile(std::string_view filePath, const ShaderCompileRequest& req
 		if (std::regex_search(line, match, includeRegex))
 		{
 			const std::string includeSpec = match[1].str();
-			VisitFile(ResolveIncludePath(pathKey, includeSpec, request), request, context, outSource);
+			VisitFile(ResolveIncludePath(pathKey, includeSpec), context, outSource);
 			AppendLineDirective(outSource, lineNumber + 1u, linePath);
 		}
 		else
@@ -83,9 +85,9 @@ static void VisitFile(std::string_view filePath, const ShaderCompileRequest& req
 	context.ActivePathKeys.erase(pathKey);
 }
 
-static std::string ReadSourceText(std::string_view virtualPath, const ShaderCompileRequest& request)
+static std::string ReadSourceText(std::string_view virtualPath)
 {
-	const std::filesystem::path filePath = request.SourceMounts.get().ResolvePhysicalPath(virtualPath);
+	const std::filesystem::path filePath = ShaderSourceMountTable::WorkspaceMounts().ResolvePhysicalPath(virtualPath);
 	std::vector<std::uint8_t> bytes;
 	std::string fileError;
 	if (!Files::TryReadAllBytes(filePath, bytes, fileError))
@@ -94,16 +96,6 @@ static std::string ReadSourceText(std::string_view virtualPath, const ShaderComp
 	}
 
 	return std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-}
-
-static const std::string& ReadSourceFile(const std::string& path, const ShaderCompileRequest& request, ShaderPreprocessContext& context)
-{
-	const auto [source, bInserted] = context.Sources.try_emplace(path);
-	if (bInserted)
-	{
-		source->second = ReadSourceText(path, request);
-	}
-	return source->second;
 }
 
 static bool ContainsPragmaOnce(std::string_view sourceText)
@@ -144,11 +136,11 @@ static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber
 	outSource += "\"\n";
 }
 
-static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath, const ShaderCompileRequest& request)
+static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath)
 {
 	try
 	{
-		return request.SourceMounts.get().ResolveInclude(includerPath, includePath);
+		return ShaderSourceMountTable::WorkspaceMounts().ResolveInclude(includerPath, includePath);
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -169,52 +161,13 @@ static bool IsShaderIdentifier(std::string_view name)
 	return std::ranges::all_of(name, [&isLetter](unsigned char value) { return isLetter(value) || (value >= '0' && value <= '9'); });
 }
 
-static std::string BuildShaderDefines(const ShaderCompileRequest& request)
+void ShaderSourceSnapshot::VerifyCurrent() const
 {
-	if (!IsShaderIdentifier(request.EntryPoint))
+	for (const auto& [path, contents] : m_files)
 	{
-		throw Diagnostics::Error("Shader entry point must be an ASCII identifier.");
-	}
-	std::string prefix;
-	for (const std::string& define : request.Defines)
-	{
-		const std::size_t separator = define.find('=');
-		const std::string_view name(define.data(), separator == std::string::npos ? define.size() : separator);
-		const std::size_t parameters = name.find('(');
-		const std::string_view identifier = name.substr(0, parameters);
-		const std::string_view suffix = parameters == std::string_view::npos ? "" : name.substr(parameters);
-		const bool bParameterList = !suffix.empty() && suffix.back() == ')';
-		const bool bParameterTokens = std::ranges::all_of(
-		    suffix,
-		    [](unsigned char character)
-		    {
-			    const bool bLetter = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
-			    const bool bDigit = character >= '0' && character <= '9';
-			    return bLetter || bDigit || std::string_view("_(),. \t").find(character) != std::string_view::npos;
-		    });
-		const bool bValidParameters = bParameterList && bParameterTokens;
-		const bool bValidSuffix = suffix.empty() || bValidParameters;
-		const bool bMacroName = IsShaderIdentifier(identifier) && bValidSuffix;
-		const std::string_view value = separator == std::string::npos ? "1" : std::string_view(define).substr(separator + 1u);
-		const bool bHasControl = std::ranges::any_of(value, [](char character) { return character == '\0' || character == '\r' || character == '\n'; });
-		const std::size_t lastToken = value.find_last_not_of(" \t");
-		const bool bContinuesLine = lastToken != std::string_view::npos && value[lastToken] == '\\';
-		if (!bMacroName || bHasControl || bContinuesLine)
+		if (ReadSourceText(path) != contents)
 		{
-			throw Diagnostics::Error("Shader define requires an identifier and a single-line replacement value.");
-		}
-		prefix += std::format("#ifdef {}\n#undef {}\n#endif\n#define {} {}\n", identifier, identifier, name, value);
-	}
-	return prefix;
-}
-
-static void VerifySourceSnapshot(const ShaderPreprocessContext& context, const ShaderCompileRequest& request)
-{
-	for (const auto& [path, contents] : context.Sources)
-	{
-		if (ReadSourceText(path, request) != contents)
-		{
-			throw Diagnostics::Error(std::format("Shader source '{}' changed while preprocessing.", path));
+			throw Diagnostics::Error(std::format("Shader source '{}' changed during the cook.", path));
 		}
 	}
 }
@@ -222,10 +175,10 @@ static void VerifySourceSnapshot(const ShaderPreprocessContext& context, const S
 static ShaderSourceDependencies DescribeSourceDependencies(const ShaderPreprocessContext& context)
 {
 	ShaderSourceDependencies dependencies;
-	dependencies.virtualPaths.reserve(context.Sources.size());
+	dependencies.virtualPaths.reserve(context.Dependencies.size());
 	std::string canonical;
-	canonical.reserve(context.Sources.size() * 64);
-	for (const auto& [path, contents] : context.Sources)
+	canonical.reserve(context.Dependencies.size() * 64);
+	for (const auto& [path, contents] : context.Dependencies)
 	{
 		const auto hash = Hash::Fnv1a64(contents);
 		canonical += std::to_string(path.size());
@@ -234,16 +187,21 @@ static ShaderSourceDependencies DescribeSourceDependencies(const ShaderPreproces
 		canonical += ';';
 		canonical += std::to_string(hash == 0 ? Hash::kFnv64OffsetBasis : hash);
 		canonical += ';';
-		dependencies.virtualPaths.push_back(path);
+		dependencies.virtualPaths.emplace_back(path);
 	}
 	const auto closureHash = Hash::Fnv1a64(canonical);
 	dependencies.closureHash = closureHash == 0 ? Hash::kFnv64OffsetBasis : closureHash;
 	return dependencies;
 }
 
-ShaderSourceDependencies PrepareShaderSource(ShaderCompileRequest& request)
+ShaderSourceDependencies ShaderSourceSnapshot::Prepare(ShaderCompileRequest& request)
 {
-	std::string sourceText = BuildShaderDefines(request);
+	if (!IsShaderIdentifier(request.EntryPoint))
+	{
+		throw Diagnostics::Error("Shader entry point must be an ASCII identifier.");
+	}
+
+	std::string sourceText;
 	if (request.ParameterStruct && !request.ParameterStruct->Values.empty())
 	{
 		const auto& descriptor = *request.ParameterStruct;
@@ -254,19 +212,8 @@ ShaderSourceDependencies PrepareShaderSource(ShaderCompileRequest& request)
 		}
 		sourceText += "};\n";
 	}
-	ShaderPreprocessContext context;
-	VisitFile(request.VirtualSourcePath, request, context, sourceText);
-	VerifySourceSnapshot(context, request);
-
-	ShaderSourceDependencies dependencies = DescribeSourceDependencies(context);
+	ShaderPreprocessContext context{.Files = m_files};
+	VisitFile(request.VirtualSourcePath, context, sourceText);
 	request.SourceCode = std::move(sourceText);
-	if (request.bEnableDebugInfo)
-	{
-		request.SourceFiles.reserve(context.Sources.size());
-		for (auto& [path, contents] : context.Sources)
-		{
-			request.SourceFiles.push_back({.VirtualPath = path, .Contents = std::move(contents)});
-		}
-	}
-	return dependencies;
+	return DescribeSourceDependencies(context);
 }

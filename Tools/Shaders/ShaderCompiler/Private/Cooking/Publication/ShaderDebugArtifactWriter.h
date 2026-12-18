@@ -14,7 +14,6 @@
 struct ShaderCookPipelinePlan;
 struct ShaderCompileJob;
 struct ShaderCompileInvocation;
-struct ShaderCompileRequest;
 struct ShaderReflection;
 struct ShaderCompileResult;
 class ShaderCompileBatch;
@@ -50,7 +49,7 @@ private:
 
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	void RecordSourceCandidate(std::string_view executableHash);
-	void VerifyCapturedSource(const ShaderCompileRequest& request, std::string_view virtualPath, std::string_view hash) const;
+	void VerifyCapturedSource(std::string_view virtualPath, std::string_view hash) const;
 #endif
 
 	std::filesystem::path m_directory;

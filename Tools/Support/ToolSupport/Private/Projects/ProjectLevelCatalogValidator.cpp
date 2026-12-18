@@ -62,13 +62,10 @@ static void ValidateAssetPackPaths(const ProjectAssetPack& pack, const std::file
 	{
 		throw Diagnostics::Error(std::format("Asset pack '{}' has an unsafe required path.", pack.id));
 	}
-	if (!pack.extractionPath.empty())
+	const auto extraction = Paths::TryMakeRelativeUnderRoot(pack.extractionPath, projectRoot);
+	if (!extraction || *extraction == "." || !Paths::IsUnderRoot(pack.rootPath, pack.extractionPath))
 	{
-		const auto extraction = Paths::TryMakeRelativeUnderRoot(pack.extractionPath, projectRoot);
-		if (!extraction || *extraction == "." || !Paths::IsUnderRoot(pack.rootPath, pack.extractionPath))
-		{
-			throw Diagnostics::Error(std::format("Asset pack '{}' needs an owned extraction directory below the project.", pack.id));
-		}
+		throw Diagnostics::Error(std::format("Asset pack '{}' needs an owned extraction directory below the project.", pack.id));
 	}
 }
 
@@ -110,20 +107,9 @@ static void ValidateLooseFilePayload(const ProjectAssetPack& pack)
 
 static void ValidateAssetPackAcquisition(const ProjectAssetPack& pack)
 {
-	if (pack.sourceUrl.empty())
+	if (!pack.sourceUrl.starts_with("https://"))
 	{
-		const bool bArchiveSpecified = !pack.archiveName.empty() || pack.archiveBytes != 0;
-		const bool bArchiveMetadata = bArchiveSpecified || !pack.archiveSha256.empty();
-		const bool bOwnsPayload = !pack.extractionPath.empty() || !pack.sourceFilesManifestPath.empty();
-		if (bArchiveMetadata || bOwnsPayload)
-		{
-			throw Diagnostics::Error(std::format("Manual asset pack '{}' may only declare its required input and source page.", pack.id));
-		}
-		return;
-	}
-	if (!pack.sourceUrl.starts_with("https://") || pack.extractionPath.empty())
-	{
-		throw Diagnostics::Error(std::format("Asset pack '{}' needs an HTTPS source URL and an extraction root.", pack.id));
+		throw Diagnostics::Error(std::format("Asset pack '{}' needs an HTTPS source URL.", pack.id));
 	}
 	if (pack.sourcePageUrl.empty() || pack.license.empty())
 	{
@@ -141,17 +127,13 @@ static void ValidateAssetPackAcquisition(const ProjectAssetPack& pack)
 
 static void ValidateExtractionOwnership(const ProjectLevelCatalog& catalog, const ProjectAssetPack& pack)
 {
-	if (pack.extractionPath.empty())
-	{
-		return;
-	}
 	for (const auto& [id, other] : catalog.assetPacks)
 	{
 		if (id == pack.id)
 		{
 			continue;
 		}
-		const auto& otherRoot = other.extractionPath.empty() ? other.rootPath : other.extractionPath;
+		const auto& otherRoot = other.extractionPath;
 		const bool bOverlappingRoots = Paths::IsUnderRoot(otherRoot, pack.extractionPath) || Paths::IsUnderRoot(pack.extractionPath, otherRoot);
 		if (bOverlappingRoots)
 		{

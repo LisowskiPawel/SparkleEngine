@@ -7,13 +7,14 @@
 #include <vector>
 
 struct ShaderCookSettings;
+class ShaderSourceSnapshot;
 
 class ShaderCompileJobBuilder final
 {
 public:
 	explicit ShaderCompileJobBuilder(const ShaderContractCatalog& catalog);
 
-	ShaderCompileJob Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion) const;
+	ShaderCompileJob Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion, ShaderSourceSnapshot& sources) const;
 
 private:
 	ShaderCompileRequest BuildRequest(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target) const;

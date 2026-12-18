@@ -41,13 +41,9 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 
 	const auto codeSha256 = WriteBytes(bundle / (bDxil ? "shader.dxil" : "shader.spv"), std::as_bytes(std::span(result.Bytecode)));
 	auto sources = nlohmann::json::array();
-	for (const ShaderSourceFile& source : request.SourceFiles)
+	for (const std::string& path : job.VirtualDependencies)
 	{
-		const auto sourcePath = "sources" / std::filesystem::path(source.VirtualPath).relative_path();
-		[[maybe_unused]] const auto sourceSha256 = WriteText(sourcePath, source.Contents);
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		VerifyCapturedSource(request, source.VirtualPath, sourceSha256);
-#endif
+		const auto sourcePath = "sources" / std::filesystem::path(path).relative_path();
 		sources.push_back(sourcePath.generic_string());
 	}
 
@@ -100,7 +96,6 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 	    {"sources", std::move(sources)}};
 	const auto requestPath = bundle / "compile-request.json";
 	WriteText(requestPath, document.dump());
-	WriteText(bundle / "defines.json", nlohmann::json(request.Defines).dump());
 	return requestPath.generic_string();
 }
 

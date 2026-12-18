@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 
 function Write-Receipt
 {
-    param([string] $Path, $Record)
+    param([string] $Path, [string] $Json)
     $Path = Resolve-LocalArtifactPath $Path
     $parent = [IO.Path]::GetDirectoryName($Path)
     $Path = ConvertTo-ArtifactIoPath $Path
@@ -26,7 +26,7 @@ function Write-Receipt
     $temporary = $Path + '.' + [Guid]::NewGuid().ToString('N') + '.pending'
     try
     {
-        [IO.File]::WriteAllText($temporary, ($Record | ConvertTo-Json -Depth 12 -Compress), [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText($temporary, $Json, [Text.UTF8Encoding]::new($false))
         if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temporary, $Path, [NullString]::Value) }
         else { [IO.File]::Move($temporary, $Path) }
     }
@@ -50,10 +50,10 @@ if ($Action -eq 'Prepare')
         [IO.File]::Delete($oldReceipt)
     }
     $candidate = Get-SourceCandidate -RepositoryRoot $RepositoryRoot
-    Write-Receipt $SnapshotPath $candidate
+    Write-Receipt $SnapshotPath ($candidate | ConvertTo-Json -Compress)
     return
 }
-$candidate = Get-SourceCandidate -RepositoryRoot $RepositoryRoot
+$candidate = Get-SourceCandidate -RepositoryRoot $RepositoryRoot -IncludeFiles
 $before = Get-Content -LiteralPath $SnapshotPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($before.revision -cne $candidate.revision -or $before.sourceInputsSha256 -cne $candidate.sourceInputsSha256 -or $before.dirtyPatchSha256 -cne $candidate.dirtyPatchSha256)
 {
@@ -92,11 +92,11 @@ $receipt = [ordered]@{
     cpuPdbPath = $retainedPdb; cpuPdbSha256 = $pdbHash; retainedReceiptPath = $retainedReceipt
     runtimeFiles = $runtime; sourceFiles = $candidate.sourceFiles
 }
+$receiptJson = $receipt | ConvertTo-Json -Depth 12 -Compress
 if ([IO.File]::Exists($retainedReceipt))
 {
     [void] (Get-LocalArtifactFile $retainedReceipt 33554432)
-    $expected = $receipt | ConvertTo-Json -Depth 12 -Compress
-    if ([IO.File]::ReadAllText($retainedReceipt) -cne $expected) { throw 'Retained product receipt changed.' }
+    if ([IO.File]::ReadAllText($retainedReceipt) -cne $receiptJson) { throw 'Retained product receipt changed.' }
 }
-else { Write-Receipt $retainedReceipt $receipt }
-Write-Receipt (Join-Path $binary.DirectoryName 'gpu-crash-product.json') $receipt
+else { Write-Receipt $retainedReceipt $receiptJson }
+Write-Receipt (Join-Path $binary.DirectoryName 'gpu-crash-product.json') $receiptJson

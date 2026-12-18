@@ -4,6 +4,7 @@
 
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "Process/ProcessReadinessEnvironment.h"
+#include "Windows/WindowsHandle.h"
 
 #include <string>
 
@@ -21,11 +22,9 @@ void Process::SignalParentReadiness(std::string_view value) noexcept
 	}
 
 	// Core's parent generates ASCII names; match the native environment reader's encoding.
-	const HANDLE eventHandle = OpenEventA(EVENT_MODIFY_STATE, FALSE, eventName.c_str());
-	if (eventHandle == nullptr)
+	const Windows::Handle event(OpenEventA(EVENT_MODIFY_STATE, FALSE, eventName.c_str()));
+	if (event)
 	{
-		return;
+		SetEvent(event.get());
 	}
-	SetEvent(eventHandle);
-	CloseHandle(eventHandle);
 }

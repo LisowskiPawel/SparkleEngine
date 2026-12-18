@@ -2,12 +2,34 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Iterable
 from dataclasses import dataclass
-
-from .ObjGeometry import normalized, polygon_normal
+from itertools import chain
 
 
 MINIMUM_NORMAL_LENGTH_SQUARED = 1.0e-16
+
+
+def normalized(value: Iterable[float], context: str) -> tuple[float, float, float]:
+    components = tuple(value)
+    length = math.sqrt(sum(component * component for component in components))
+    if not math.isfinite(length) or length <= 1.0e-8:
+        raise ValueError(f"Normal has no usable direction for {context}.")
+    return tuple(component / length for component in components)
+
+
+def polygon_normal(vertices: Iterable[tuple[float, float, float]]) -> list[float]:
+    normal = [0.0, 0.0, 0.0]
+    remaining = iter(vertices)
+    first = next(remaining)
+    current = first
+    for following in chain(remaining, (first,)):
+        normal[0] += (current[1] - following[1]) * (current[2] + following[2])
+        normal[1] += (current[2] - following[2]) * (current[0] + following[0])
+        normal[2] += (current[0] - following[0]) * (current[1] + following[1])
+        current = following
+    return normal
 
 
 @dataclass

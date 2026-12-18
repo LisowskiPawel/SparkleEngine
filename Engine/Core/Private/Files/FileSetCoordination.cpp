@@ -34,7 +34,19 @@ namespace Files
 		return normalized;
 	}
 
-	FileSetLock::FileSetLock(const std::filesystem::path& root, bool bWriting)
+	static void RequireCompletePublication(const std::filesystem::path& root)
+	{
+		std::error_code error;
+		const bool bPublicationIncomplete = std::filesystem::exists(root / IncompletePublicationMarker, error);
+		const bool bMarkerChecked = !error;
+		if (bPublicationIncomplete || !bMarkerChecked)
+		{
+			const std::string message = std::format("Incomplete publication at '{}'. Clean this generated output and cook again.", Strings::ToNarrow(root.native()));
+			throw Diagnostics::Error(message);
+		}
+	}
+
+	Windows::Handle AcquirePublicationLock(const std::filesystem::path& root, bool bWriting)
 	{
 		std::error_code error;
 		if (bWriting)
@@ -49,36 +61,26 @@ namespace Files
 
 		const auto lockPath = root / ".publication-lock";
 
-		m_file = CreateFileW(
+		Windows::Handle lock(CreateFileW(
 		    lockPath.c_str(),
 		    GENERIC_READ | (bWriting ? GENERIC_WRITE : 0),
 		    FILE_SHARE_READ | FILE_SHARE_WRITE,
 		    nullptr,
 		    bWriting ? OPEN_ALWAYS : OPEN_EXISTING,
 		    FILE_ATTRIBUTE_NORMAL,
-		    nullptr);
+		    nullptr));
 
-		if (m_file != INVALID_HANDLE_VALUE)
+		OVERLAPPED offset{};
+		const DWORD flags = LOCKFILE_FAIL_IMMEDIATELY | (bWriting ? LOCKFILE_EXCLUSIVE_LOCK : 0);
+		const bool bLocked = lock && LockFileEx(lock.get(), flags, 0, 1, 0, &offset);
+		if (!bLocked)
 		{
-			OVERLAPPED offset{};
-			const DWORD lockFlags = LOCKFILE_FAIL_IMMEDIATELY | (bWriting ? LOCKFILE_EXCLUSIVE_LOCK : 0);
-			if (LockFileEx(m_file, lockFlags, 0, 1, 0, &offset))
-			{
-				return;
-			}
-			CloseHandle(m_file);
-			m_file = INVALID_HANDLE_VALUE;
+			const std::string message = std::format("Publication directory '{}' is unavailable or in use; retry after its reader or writer settles.", Strings::ToNarrow(root.native()));
+			throw Diagnostics::Error(message);
 		}
-		const std::string message = std::format("Publication directory '{}' is unavailable or in use; retry after its reader or writer settles.", Strings::ToNarrow(root.native()));
-		throw Diagnostics::Error(message);
-	}
 
-	FileSetLock::~FileSetLock()
-	{
-		if (m_file != INVALID_HANDLE_VALUE)
-		{
-			CloseHandle(m_file);
-		}
+		RequireCompletePublication(root);
+		return lock;
 	}
 
 	std::vector<std::filesystem::path> PublicationRoots(std::span<const std::filesystem::path> roots)
@@ -96,26 +98,6 @@ namespace Files
 			}
 		}
 		return result;
-	}
-
-	static void RequireCompletePublication(const std::filesystem::path& root)
-	{
-		std::error_code error;
-		const bool bPublicationIncomplete = std::filesystem::exists(root / IncompletePublicationMarker, error);
-		const bool bMarkerChecked = !error;
-		if (bPublicationIncomplete || !bMarkerChecked)
-		{
-			const std::string message = std::format("Incomplete publication at '{}'. Clean this generated output and cook again.", Strings::ToNarrow(root.native()));
-			throw Diagnostics::Error(message);
-		}
-	}
-
-	void RequireCompletePublications(std::span<const std::filesystem::path> roots)
-	{
-		for (const auto& root : roots)
-		{
-			RequireCompletePublication(root);
-		}
 	}
 
 	void ClearPublicationMarkers(std::span<const std::filesystem::path> roots)
@@ -154,13 +136,12 @@ namespace Files
 	{
 		explicit Implementation(const std::filesystem::path& root) :
 		    Root(PublicationRoot(root)),
-		    Lock(Root, false)
+		    Lock(AcquirePublicationLock(Root, false))
 		{
-			RequireCompletePublication(Root);
 		}
 
 		std::filesystem::path Root;
-		FileSetLock Lock;
+		Windows::Handle Lock;
 	};
 
 	FileSetReadScope::FileSetReadScope(const std::filesystem::path& root) :

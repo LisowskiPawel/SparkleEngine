@@ -80,7 +80,7 @@ namespace Process
 		WindowsOwnedProcess& Owner;
 		ChildProcessResult& Result;
 		HANDLE Job = Owner.Job.get();
-		WindowsProcessHandle RawProcess;
+		Windows::Handle RawProcess;
 		std::vector<std::byte> AttributeStorage;
 		LPPROC_THREAD_ATTRIBUTE_LIST Attributes = nullptr;
 
@@ -118,7 +118,7 @@ namespace Process
 			}
 			launcher.startup_info.lpAttributeList = Attributes;
 			launcher.creation_flags |= CREATE_NO_WINDOW;
-			std::erase_if(launcher.inherited_handles, [](HANDLE handle) { return handle == nullptr || handle == INVALID_HANDLE_VALUE; });
+			std::erase_if(launcher.inherited_handles, [](HANDLE handle) { return !Windows::HandleTraits::is_allocated(handle); });
 			return {};
 		}
 
@@ -225,9 +225,9 @@ namespace Process
 		}
 		try
 		{
-			WindowsProcessHandle input;
+			Windows::Handle input;
 			const HANDLE parentInput = GetStdHandle(STD_INPUT_HANDLE);
-			if (WindowsProcessHandleTraits::is_allocated(parentInput))
+			if (Windows::HandleTraits::is_allocated(parentInput))
 			{
 				HANDLE inheritedInput = nullptr;
 				const bool bInputCopied = DuplicateHandle(GetCurrentProcess(), parentInput, GetCurrentProcess(), &inheritedInput, 0, TRUE, DUPLICATE_SAME_ACCESS) != FALSE;

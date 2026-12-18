@@ -42,11 +42,6 @@ std::uint64_t HashShaderCompileRequest(const ShaderCompileRequest& request)
 	canonical += request.bEnableOptimizations ? '1' : '0';
 	canonical += request.bTreatWarningsAsErrors ? '1' : '0';
 	canonical += request.bStripDebugInfo ? '1' : '0';
-	for (const std::string& define : request.Defines)
-	{
-		appendString(define);
-	}
-
 	for (const ShaderDescriptorBindingRemap& remap : request.DescriptorBindingRemaps)
 	{
 		appendString(remap.Name);

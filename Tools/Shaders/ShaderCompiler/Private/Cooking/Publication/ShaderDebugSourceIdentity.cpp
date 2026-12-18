@@ -143,9 +143,9 @@ catch (const nlohmann::json::exception&)
 	throw Diagnostics::Error("Compiler source receipt has invalid JSON, member types or numeric range.");
 }
 
-void ShaderDebugArtifactWriter::VerifyCapturedSource(const ShaderCompileRequest& request, std::string_view virtualPath, std::string_view hash) const
+void ShaderDebugArtifactWriter::VerifyCapturedSource(std::string_view virtualPath, std::string_view hash) const
 {
-	const auto path = request.SourceMounts.get().ResolvePhysicalPath(virtualPath);
+	const auto path = ShaderSourceMountTable::WorkspaceMounts().ResolvePhysicalPath(virtualPath);
 	const auto source = m_sourceFileHashes.find(Paths::MakePathKey(path));
 	if (source == m_sourceFileHashes.end() || source->second != hash)
 	{

@@ -2,16 +2,46 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Iterator
 from pathlib import Path
 
 from .LPSHeadMesh import HeadMesh, HeadMeshBuilder
-from .ObjGeometry import resolve_obj_index
-from .ObjSource import parse_numbers, read_records
 
 
 EXPECTED_SOURCE_POSITIONS = 8844
 EXPECTED_SOURCE_TEXCOORDS = 35368
 EXPECTED_SOURCE_FACES = 8842
+
+
+def read_records(source_path: Path) -> Iterator[tuple[int, str, list[str]]]:
+    with source_path.open(encoding="utf-8") as source:
+        for line_number, line in enumerate(source, start=1):
+            fields = line.partition("#")[0].split()
+            if fields:
+                yield line_number, fields[0], fields[1:]
+
+
+def parse_numbers(values: list[str], count: int, line_number: int) -> tuple[float, ...]:
+    if len(values) != count:
+        raise ValueError(f"Expected {count} numeric fields at line {line_number}, found {len(values)}.")
+
+    try:
+        numbers = tuple(float(value) for value in values)
+    except ValueError as error:
+        raise ValueError(f"Malformed numeric field at line {line_number}.") from error
+
+    if not all(math.isfinite(number) for number in numbers):
+        raise ValueError(f"Non-finite numeric field at line {line_number}.")
+    return numbers
+
+
+def resolve_obj_index(value: str, count: int, line_number: int) -> int:
+    index = int(value)
+    resolved = index - 1 if index > 0 else count + index
+    if resolved < 0 or resolved >= count:
+        raise ValueError(f"OBJ index {index} is out of range at line {line_number}.")
+    return resolved
 
 
 def parse_face_vertex(token: str, counts: tuple[int, int], line_number: int) -> tuple[int, int]:
@@ -67,6 +97,5 @@ def load_obj(source_path: Path) -> HeadMesh:
             source_face_count += 1
 
     validate_source_inventory(len(source_positions), len(source_texcoords), source_face_count)
-    if builder is None:
-        raise ValueError("OBJ conversion found no faces.")
+    assert builder is not None
     return builder.finish()

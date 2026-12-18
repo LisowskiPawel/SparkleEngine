@@ -98,6 +98,15 @@ Files::FilePublication ShaderDebugArtifactWriter::StageManifest(
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 		RecordSourceCandidate(executableHash);
 #endif
+		for (const auto& [path, contents] : plan.sources.GetFiles())
+		{
+			const auto sourcePath = "sources" / std::filesystem::path(path).relative_path();
+			[[maybe_unused]] const auto sha256 = WriteText(sourcePath, contents);
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+			VerifyCapturedSource(path, sha256);
+#endif
+		}
+
 		auto modules = nlohmann::json::object();
 		auto jobs = nlohmann::json::array();
 		for (const auto& input : toolchain.Files)

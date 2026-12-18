@@ -278,6 +278,7 @@ void ProjectLevelCatalogReader::ValidateCurrentSection() const
 		requireField("DisplayName");
 		requireField("Root");
 		requireField("Required");
+		requireField("ExtractRoot");
 	}
 }
 

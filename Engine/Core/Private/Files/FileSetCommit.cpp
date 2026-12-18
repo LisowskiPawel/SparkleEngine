@@ -6,8 +6,8 @@
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "Core/Public/Identifiers/Uuid.h"
 #include "Core/Public/Strings/StringUtils.h"
+#include "Windows/WindowsHandle.h"
 
-#include <Windows.h>
 #include <utility>
 
 namespace Files
@@ -23,7 +23,7 @@ namespace Files
 
 	struct FileSetCommit::Mapping final
 	{
-		HANDLE handle = nullptr;
+		Windows::Handle handle;
 		volatile LONG* state = nullptr;
 
 		~Mapping()
@@ -32,15 +32,11 @@ namespace Files
 			{
 				UnmapViewOfFile(const_cast<LONG*>(state));
 			}
-			if (handle)
-			{
-				CloseHandle(handle);
-			}
 		}
 
 		void Map()
 		{
-			state = static_cast<LONG*>(MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, sizeof(LONG)));
+			state = static_cast<LONG*>(MapViewOfFile(handle.get(), FILE_MAP_WRITE, 0, 0, sizeof(LONG)));
 			if (!state)
 			{
 				throw Diagnostics::Error("Could not map cook publication control.");
@@ -63,8 +59,8 @@ namespace Files
 	    m_mapping(std::make_unique<Mapping>())
 	{
 		const auto name = MappingName(m_name);
-		m_mapping->handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(LONG), name.c_str());
-		const bool bMappingOpened = m_mapping->handle != nullptr;
+		m_mapping->handle.reset(CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(LONG), name.c_str()));
+		const bool bMappingOpened = static_cast<bool>(m_mapping->handle);
 		const bool bMappingExists = bMappingOpened && GetLastError() == ERROR_ALREADY_EXISTS;
 		if (!bMappingOpened || bMappingExists)
 		{
@@ -82,7 +78,7 @@ namespace Files
 			throw Diagnostics::Error("Invalid cook publication control name.");
 		}
 		const auto mappingName = MappingName(m_name);
-		m_mapping->handle = OpenFileMappingW(FILE_MAP_WRITE, FALSE, mappingName.c_str());
+		m_mapping->handle.reset(OpenFileMappingW(FILE_MAP_WRITE, FALSE, mappingName.c_str()));
 		if (!m_mapping->handle)
 		{
 			throw Diagnostics::Error("Could not open cook publication control.");

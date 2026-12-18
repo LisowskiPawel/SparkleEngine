@@ -7,11 +7,12 @@
 #include <vector>
 
 struct ShaderCookSettings;
+class ShaderSourceSnapshot;
 
 class ShaderCompileBatch final
 {
 public:
-	static ShaderCompileBatch Compile(const ShaderCookSettings& settings, std::span<const ShaderCompileJob> jobs);
+	static ShaderCompileBatch Compile(const ShaderCookSettings& settings, std::span<const ShaderCompileJob> jobs, const ShaderSourceSnapshot& sources);
 
 	const ShaderCompileResult& GetResultForJob(std::size_t jobIndex) const noexcept { return m_results[m_producerForJob[jobIndex]]; }
 

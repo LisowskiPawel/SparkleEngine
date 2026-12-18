@@ -1,5 +1,5 @@
 param(
-    [ValidatePattern('^(?![.]{1,2}$)[A-Za-z0-9._-]+$')]
+    [ValidatePattern('\A[A-Za-z0-9._-]*[A-Za-z0-9_-]\z')]
     [string] $Variant = 'rider-clang',
     [switch] $Canonical
 )
@@ -43,14 +43,14 @@ function Assert-CleanPath([string] $target) {
     }
 }
 
-function Remove-CleanTarget([IO.FileSystemInfo] $item) {
+function Invoke-CleanTarget([IO.FileSystemInfo] $item, [bool] $remove) {
     if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
         throw "Clean target contains a filesystem redirect: $($item.FullName)"
     }
     if ($item.PSIsContainer) {
-        Get-ChildItem -LiteralPath $item.FullName -Force | ForEach-Object { Remove-CleanTarget $_ }
-        [IO.Directory]::Delete($item.FullName)
-    } else {
+        Get-ChildItem -LiteralPath $item.FullName -Force | ForEach-Object { Invoke-CleanTarget $_ $remove }
+        if ($remove) { [IO.Directory]::Delete($item.FullName) }
+    } elseif ($remove) {
         Remove-Item -LiteralPath $item.FullName -Force
     }
 }
@@ -100,16 +100,20 @@ if ($existing.Count -eq 0) {
 $existing | ForEach-Object { Write-Host "  $_" }
 if ((Read-Host 'Remove the listed outputs? [y/N]') -ne 'y') { exit 0 }
 
+$lockPath = Join-Path $workspace '.sparkle-source-cache.lock'
+Assert-CleanPath $lockPath
 try {
-    $lock = [IO.File]::Open((Join-Path $workspace '.sparkle-source-cache.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+    $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
 } catch [IO.IOException] {
     throw "Clean could not lock the workspace. Let active builds, configure or Sync settle and retry. $($_.Exception.Message)"
 }
 try {
-    foreach ($target in $existing) {
-        Assert-CleanPath $target
-        if (Test-Path -LiteralPath $target) {
-            Remove-CleanTarget (Get-Item -LiteralPath $target -Force)
+    foreach ($remove in $false, $true) {
+        foreach ($target in $existing) {
+            Assert-CleanPath $target
+            if (Test-Path -LiteralPath $target) {
+                Invoke-CleanTarget (Get-Item -LiteralPath $target -Force) $remove
+            }
         }
     }
     Write-Host 'Clean finished.'

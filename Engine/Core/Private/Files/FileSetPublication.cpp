@@ -20,15 +20,15 @@ namespace Files
 		explicit Implementation(std::span<const std::filesystem::path> roots) :
 		    Roots(PublicationRoots(roots))
 		{
+			Locks.reserve(Roots.size());
 			for (const auto& root : Roots)
 			{
-				Locks.push_back(std::make_unique<FileSetLock>(root, true));
+				Locks.push_back(AcquirePublicationLock(root, true));
 			}
-			RequireCompletePublications(Roots);
 		}
 
 		std::vector<std::filesystem::path> Roots;
-		std::vector<std::unique_ptr<FileSetLock>> Locks;
+		std::vector<Windows::Handle> Locks;
 		std::vector<FileSetReplacement> Replacements;
 		enum class Phase : std::uint8_t
 		{

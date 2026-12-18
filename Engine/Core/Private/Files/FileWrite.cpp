@@ -2,14 +2,12 @@
 
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
-
-#include <Windows.h>
+#include "Windows/WindowsHandle.h"
 
 #include <algorithm>
 #include <format>
 #include <fstream>
 #include <limits>
-#include <memory>
 
 namespace Files
 {
@@ -134,13 +132,12 @@ namespace Files
 	bool TryReplaceTextAtomic(const std::filesystem::path& path, std::string_view text, std::stop_token cancellation, std::string& outErrorMessage)
 	{
 		const auto lockPath = BuildTemporaryPath(path, ".save-lock");
-		const HANDLE file = CreateFileW(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-		if (file == INVALID_HANDLE_VALUE)
+		const Windows::Handle lock(CreateFileW(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr));
+		if (!lock)
 		{
 			outErrorMessage = "Could not acquire the source document for saving.";
 			return false;
 		}
-		const std::unique_ptr<void, decltype(&CloseHandle)> ownership(file, CloseHandle);
 		const auto temporaryPath = BuildTemporaryPath(path);
 		CleanupTemporaryFile(temporaryPath);
 		const auto bytes = std::as_bytes(std::span(text));

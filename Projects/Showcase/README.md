@@ -27,7 +27,12 @@ For source preparation, build the [Rider cook-tools preset](../../CMakePresets.j
 
 In Editor, **File → Shaders** offers **Recompile Shaders** and **Recompile with Symbols**. Both invoke the matching ShaderCompiler directly. The symbols run records the export path in `ShaderCompile.txt`. Enter that export in Launcher's GPU crash settings to correlate a diagnostic launch.
 
-The catalog maps each level ID to `Levels/<id>.level` and lists scene source paths, archive identities and required packs. Bistro shares one pack across both levels. Modern Sponza uses a prepared glTF with Intel's base atrium and Colorful Curtains exports. Cornell Box 2026 cooks from its tracked GLB, PNG textures and EXR sky. LPS Head uses its tracked GLB and the publisher's JPEG, with OBJ needed to regenerate the GLB. [Catalog](Levels.catalog) · [Cornell Box 2026 conversion](Assets/Meshes/CornellBox/Conversion/README.md) · [LPS Head conversion](Assets/Meshes/LPSHead/Conversion/README.md)
+The catalog maps each level ID to `Levels/<id>.level` and lists scene source paths and required packs. Each pack defines
+an HTTPS acquisition source and an owned extraction directory. Bistro shares one pinned archive across both levels, and
+Classic Sponza uses a file manifest. Modern Sponza uses a prepared glTF with Intel's base atrium and Colorful Curtains
+exports. Cornell Box 2026 cooks from its tracked GLB, PNG textures and EXR sky. LPS Head uses its tracked GLB and the
+publisher's JPEG, with OBJ needed to regenerate the
+GLB. [Catalog](Levels.catalog) · [Cornell Box 2026 conversion](Assets/Meshes/CornellBox/Conversion/README.md) · [LPS Head conversion](Assets/Meshes/LPSHead/Conversion/README.md)
 
 For Modern Sponza, extract Intel's `main_sponza.zip` into `Projects/Showcase/Assets/Meshes/ModernSponza/Base` and `pkg_a_curtains.zip` into `Projects/Showcase/Assets/Meshes/ModernSponza/AddOns/Curtains`. Run `python -m Projects.Showcase.AssetConversion.PrepareModernSponza` from the repository root before syncing the selection or cooking. The recipe checks both publisher glTF revisions and uses their existing buffers and textures. [Intel source packs](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html)
 

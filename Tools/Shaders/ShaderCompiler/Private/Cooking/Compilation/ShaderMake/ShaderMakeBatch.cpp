@@ -7,6 +7,7 @@
 #include "Cooking/ShaderCookDiagnostics.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Compiler/ShaderCompilerToolchain.h"
+#include "Compiler/ShaderSourcePreprocessor.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
@@ -19,7 +20,6 @@
 #include <chrono>
 #include <filesystem>
 #include <format>
-#include <map>
 #include <memory>
 #include <string>
 #include <thread>
@@ -138,29 +138,18 @@ static void WriteCompilerText(const std::filesystem::path& path, std::string_vie
 	}
 }
 
-static void WriteCapturedSources(const std::filesystem::path& root, const ShaderMakeGroup& group)
+static void WriteCompilerInputs(const std::filesystem::path& root, const ShaderMakeGroup& group, const ShaderSourceSnapshot& snapshot)
 {
-	std::map<std::string, const ShaderSourceFile*> sources;
 	for (const ShaderMakeProducer& producer : group.Producers)
 	{
 		WriteCompilerText(root / producer.Input, producer.Job.Request.SourceCode);
-		for (const ShaderSourceFile& file : producer.Job.Request.SourceFiles)
-		{
-			const auto [source, bInserted] = sources.try_emplace(Strings::ToLowerCopy(file.VirtualPath), &file);
-			if (!bInserted && source->second->VirtualPath != file.VirtualPath)
-			{
-				throw Diagnostics::Error("Captured shader sources collide under the virtual-path case policy.");
-			}
-			if (!bInserted && source->second->Contents != file.Contents)
-			{
-				throw Diagnostics::Error("Captured shader source changed between planned producers.");
-			}
-		}
 	}
-	for (const auto& entry : sources)
+	if (group.bEnableDebugInfo)
 	{
-		const ShaderSourceFile& file = *entry.second;
-		WriteCompilerText(root / std::filesystem::path(file.VirtualPath).relative_path(), file.Contents);
+		for (const auto& [path, contents] : snapshot.GetFiles())
+		{
+			WriteCompilerText(root / std::filesystem::path(path).relative_path(), contents);
+		}
 	}
 }
 
@@ -228,7 +217,11 @@ static std::shared_ptr<const ShaderCompileInvocation> RunShaderMake(
 	return invocation;
 }
 
-std::vector<ShaderCompileResult> CompileShaderMakeProducers(const ShaderCookSettings& settings, std::span<const ShaderCompileJob> jobs, std::span<const std::size_t> producerIndices)
+std::vector<ShaderCompileResult> CompileShaderMakeProducers(
+    const ShaderCookSettings& settings,
+    std::span<const ShaderCompileJob> jobs,
+    std::span<const std::size_t> producerIndices,
+    const ShaderSourceSnapshot& sources)
 {
 	const std::uint32_t hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
 	const std::uint32_t workers = std::clamp(settings.maximumParallelCompiles, 1u, std::min(hardwareThreads, 8u));
@@ -238,7 +231,7 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(const ShaderCookSett
 	{
 		const ShaderMakeGroup& group = groups[index];
 		ShaderMakeStaging staging;
-		WriteCapturedSources(staging.Directory, group);
+		WriteCompilerInputs(staging.Directory, group, sources);
 		const auto invocation = RunShaderMake(staging, group, index, workers, ShaderMakeOperation::Compile);
 		std::shared_ptr<const ShaderCompileInvocation> preprocessing;
 		if (group.bEnableDebugInfo)

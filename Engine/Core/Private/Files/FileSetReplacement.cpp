@@ -85,17 +85,13 @@ namespace Files
 				throw Diagnostics::Error("Publication staging input is missing or is not a regular file.");
 			}
 			const auto previous = std::filesystem::symlink_status(replacement.File.PublishedPath, error);
-			replacement.bHasPrevious = std::filesystem::exists(previous);
-			const bool bDestinationKnown = std::filesystem::status_known(previous);
-			const bool bDestinationSupported = !replacement.bHasPrevious || std::filesystem::is_regular_file(previous);
-			if (!bDestinationKnown || !bDestinationSupported)
+			replacement.bHasPrevious = std::filesystem::is_regular_file(previous);
+			if (!replacement.bHasPrevious && previous.type() != std::filesystem::file_type::not_found)
 			{
 				throw Diagnostics::Error("Publication destination is not a regular file.");
 			}
 			const auto backup = std::filesystem::symlink_status(replacement.BackupPath, error);
-			const bool bBackupKnown = std::filesystem::status_known(backup);
-			const bool bBackupExists = std::filesystem::exists(backup);
-			if (!bBackupKnown || bBackupExists)
+			if (backup.type() != std::filesystem::file_type::not_found)
 			{
 				throw Diagnostics::Error("Publication has an orphaned backup. Clean generated output and cook again.");
 			}
@@ -114,10 +110,10 @@ namespace Files
 			if (replacement.bHasPrevious)
 			{
 				MovePublishedFile(replacement.File.PublishedPath, replacement.BackupPath);
-				replacement.bPreserved = true;
+				replacement.CurrentProgress = FileSetReplacement::Progress::BackedUp;
 			}
 			MovePublishedFile(replacement.File.StagedPath, replacement.File.PublishedPath);
-			replacement.bPublished = true;
+			replacement.CurrentProgress = FileSetReplacement::Progress::Installed;
 		}
 	}
 
@@ -125,7 +121,7 @@ namespace Files
 	{
 		for (const FileSetReplacement& replacement : replacements)
 		{
-			if (replacement.bPreserved)
+			if (replacement.bHasPrevious)
 			{
 				RemovePublicationFile(replacement.BackupPath);
 			}
@@ -136,11 +132,12 @@ namespace Files
 	{
 		for (auto replacement = replacements.rbegin(); replacement != replacements.rend(); ++replacement)
 		{
-			if (replacement->bPreserved)
+			const bool bStarted = replacement->CurrentProgress != FileSetReplacement::Progress::Untouched;
+			if (bStarted && replacement->bHasPrevious)
 			{
 				MovePublishedFile(replacement->BackupPath, replacement->File.PublishedPath);
 			}
-			else if (replacement->bPublished)
+			else if (replacement->CurrentProgress == FileSetReplacement::Progress::Installed)
 			{
 				RemovePublicationFile(replacement->File.PublishedPath);
 			}

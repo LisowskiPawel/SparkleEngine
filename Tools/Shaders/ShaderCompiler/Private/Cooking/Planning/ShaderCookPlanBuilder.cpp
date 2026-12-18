@@ -69,7 +69,7 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, std::span<const
 		const ShaderContract& shader = plan.catalog[shaderIndex];
 		for (const ShaderTarget target : settings.targets)
 		{
-			ShaderCompileJob job = jobBuilder.Build(settings, shader, target, compilerVersion);
+			ShaderCompileJob job = jobBuilder.Build(settings, shader, target, compilerVersion, plan.sources);
 			job.ShaderIndex = shaderIndex;
 			plan.jobs.push_back(std::move(job));
 		}

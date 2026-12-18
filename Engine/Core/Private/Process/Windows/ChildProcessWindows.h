@@ -2,42 +2,27 @@
 
 #include "Process/ChildProcess.h"
 
-#ifndef NOMINMAX
-  #define NOMINMAX
-#endif
-#ifndef WIN32_LEAN_AND_MEAN
-  #define WIN32_LEAN_AND_MEAN
-#endif
-#include <Windows.h>
+#include "Windows/WindowsHandle.h"
 
 #include <string>
 #include <string_view>
 #include <vector>
 #include <boost/asio/io_context.hpp>
 #include <boost/process/v2/process.hpp>
-#include <boost/scope/unique_resource.hpp>
 
 namespace Process
 {
-	struct WindowsProcessHandleTraits final
-	{
-		static HANDLE make_default() noexcept;
-		static bool is_allocated(HANDLE handle) noexcept;
-		void operator()(HANDLE handle) const noexcept;
-	};
-
-	using WindowsProcessHandle = boost::scope::unique_resource<HANDLE, WindowsProcessHandleTraits, WindowsProcessHandleTraits>;
-
 	struct WindowsOwnedProcess final
 	{
 		boost::asio::io_context Context;
 		boost::process::v2::basic_process<boost::asio::io_context::executor_type> Process{Context.get_executor()};
-		WindowsProcessHandle Job;
-		WindowsProcessHandle JobCompletion;
+		Windows::Handle Job;
+		Windows::Handle JobCompletion;
 		DWORD TerminationError = ERROR_IO_PENDING;
 	};
 
 	std::string FormatWindowsProcessError(DWORD code);
+	Windows::Handle CreateChildCancellationEvent(ChildProcessResult& result);
 	void TerminateOwnedWindowsProcess(WindowsOwnedProcess& process) noexcept;
 	void AppendWindowsProcessTerminationFailure(const WindowsOwnedProcess& process, ChildProcessResult& result);
 	bool LaunchOwnedWindowsProcess(

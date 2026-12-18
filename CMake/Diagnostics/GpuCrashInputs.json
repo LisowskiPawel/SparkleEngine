@@ -20,6 +20,11 @@
     "directories": ["Include/dxc"],
     "files": [
       {"path": "Bin/dxcompiler.dll", "sha256": "6e990d20e53390cde413ce9a8016a8f43582e325a04cf72ecc706b4bea504f0c", "bytes": 21565880},
+      {
+        "path": "Bin/dxc.exe",
+        "sha256": "2f94ff0e55750801ee09a573be2c0fa90e632d12ec11c004fa0dbb5a8a9341d2",
+        "bytes": 1097144
+      },
       {"path": "Include/dxc/WinAdapter.h", "sha256": "1f56a3848e65937eaf7eeddc02fb5418d28513bd518014e2c9b58eb59764491a", "bytes": 30945},
       {"path": "Include/dxc/dxcapi.h", "sha256": "ff3ca20c5ff948d7b1050c4b96d1ee42a9ecc054724dc4dafbef50cc04fd1cde", "bytes": 54624},
       {"path": "Lib/dxcompiler.lib", "sha256": "dd837c4f45a401652e66df30fb944999b4e150c046ca41701e06429f7e2f7083", "bytes": 2002},

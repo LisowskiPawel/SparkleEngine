@@ -1,4 +1,31 @@
-include("${CMAKE_CURRENT_LIST_DIR}/ConfigureProduct.cmake")
+function(sparkle_configure_showcase_product target_name product_role product_name)
+    sparkle_configure_native_target(${target_name})
+    sparkle_set_target_artifact_directories(
+            ${target_name} "${_sparkle_product_root}/Projects/Showcase/Binaries" "projects/Showcase/${product_role}")
+    sparkle_configure_product_identity(${target_name} "${product_name}")
+    sparkle_stage_msvc_runtime(${target_name})
+    sparkle_stage_d3d12_pix_event_runtime(${target_name})
+
+    if (product_role STREQUAL "editor")
+        if (NOT DEFINED SPARKLE_FONT_AWESOME_SOLID_TTF OR NOT EXISTS "${SPARKLE_FONT_AWESOME_SOLID_TTF}")
+            message(FATAL_ERROR
+                    "Sparkle editor products require Font Awesome Free Solid. "
+                    "FetchDependencies.cmake must provide fa-solid-900.ttf before project products are configured.")
+        endif ()
+        sparkle_stage_runtime_files(${target_name} EditorFont
+                FILES "${SPARKLE_FONT_AWESOME_SOLID_TTF}|Fonts/fa-solid-900.ttf")
+    endif ()
+
+    if (WIN32)
+        target_sources(${target_name} PRIVATE
+                "${SPARKLE_REPOSITORY_ROOT}/Engine/Platform/Private/Window/SparkleApplication.manifest")
+    endif ()
+
+    sparkle_stage_linked_runtime(${target_name})
+    sparkle_stage_nvidia_streamline_runtime(${target_name})
+    sparkle_stage_aftermath_runtime(${target_name})
+    sparkle_configure_gpu_crash_artifacts(${target_name})
+endfunction()
 
 # Explicit editor and game launch targets keep the host split visible at the
 # project boundary instead of hiding it behind a single mixed executable.
@@ -27,15 +54,5 @@ target_link_libraries(ShowcaseGame PRIVATE
     SparkleGameFramework
 )
 
-sparkle_configure_showcase_product(ShowcaseEditor editor)
-sparkle_configure_showcase_product(ShowcaseGame game)
-sparkle_stage_linked_runtime(ShowcaseEditor)
-sparkle_stage_linked_runtime(ShowcaseGame)
-
-sparkle_stage_nvidia_streamline_runtime(ShowcaseEditor)
-sparkle_stage_nvidia_streamline_runtime(ShowcaseGame)
-
-sparkle_stage_aftermath_runtime(ShowcaseEditor)
-sparkle_stage_aftermath_runtime(ShowcaseGame)
-sparkle_configure_gpu_crash_artifacts(ShowcaseEditor)
-sparkle_configure_gpu_crash_artifacts(ShowcaseGame)
+sparkle_configure_showcase_product(ShowcaseEditor editor "Sparkle Editor")
+sparkle_configure_showcase_product(ShowcaseGame game "Sparkle Game")

@@ -55,7 +55,7 @@ ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(std::uint64_t sou
 	return Hash::FinalizeFnv1a64(hash);
 }
 
-ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion) const
+ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion, ShaderSourceSnapshot& sources) const
 {
 	ShaderCompileRequest request = BuildRequest(settings, shader, target);
 	try
@@ -66,7 +66,7 @@ ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settin
 			throw Diagnostics::Error("Shader cooking requires an HLSL source file.");
 		}
 
-		ShaderSourceDependencies dependencies = PrepareShaderSource(request);
+		ShaderSourceDependencies dependencies = sources.Prepare(request);
 		const std::uint64_t sourceHash = Hash::Fnv1a64(request.SourceCode);
 		const std::uint64_t requestHash = HashShaderCompileRequest(request);
 		std::string targetProfile = BuildShaderTargetProfile(request);
@@ -91,10 +91,10 @@ ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settin
 
 ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target) const
 {
-	ShaderCompileRequest request(ShaderSourceMountTable::WorkspaceMounts());
+	ShaderCompileRequest request;
 	request.ShaderType = shader.shaderTypeId;
 	request.ShaderTypeName = shader.shaderName;
-	request.VirtualSourcePath = request.SourceMounts.get().CanonicalizeVirtualPath(shader.sourcePath);
+	request.VirtualSourcePath = ShaderSourceMountTable::WorkspaceMounts().CanonicalizeVirtualPath(shader.sourcePath);
 	request.EntryPoint = shader.entryPoint;
 	request.Stage = shader.stage;
 	request.Target = target;
