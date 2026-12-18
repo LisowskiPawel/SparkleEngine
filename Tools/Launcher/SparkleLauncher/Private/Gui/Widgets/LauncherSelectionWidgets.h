@@ -8,7 +8,6 @@
 
 class QCheckBox;
 class QComboBox;
-class QObject;
 class QWidget;
 class QVBoxLayout;
 
@@ -25,8 +24,7 @@ namespace SparkleLauncher
 
 	QString PopulateLauncherSelectionCombo(QComboBox& combo, const QVector<LauncherSelectionOption>& options, const QString& preferredValue);
 
-	void ConnectSelectAllScopeBox(QCheckBox* selectAllBox, const QVector<QCheckBox*>& scopeBoxes, QObject* context, std::function<void(bool)> commitSelection);
-	QStringList CollectSelectedScopeValues(const QVector<QCheckBox*>& scopeBoxes);
+	void BindWorkflowScopeSelection(QCheckBox& selectAllBox, const QVector<QCheckBox*>& scopeBoxes, std::function<void(const QString&)> saveSelection, const QString& allValue = {});
 	QVBoxLayout& AddWorkflowScopeSelection(QVBoxLayout& layout, const QString& accessibleName = {});
 	QCheckBox* AddWorkflowScopeRow(
 	    QVBoxLayout& layout,

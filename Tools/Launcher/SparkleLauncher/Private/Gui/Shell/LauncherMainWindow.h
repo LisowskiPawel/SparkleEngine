@@ -42,6 +42,8 @@ namespace SparkleLauncher
 
 	private:
 		static constexpr const char* SceneWorkflowId = "levels.browse";
+		struct WorkflowPage;
+		static const WorkflowPage Workflows[];
 
 		void InitializeWorkflowPresentation(QWidget& parent);
 		QWidget* CreateWorkflowSurface(QWidget* parent);
@@ -50,7 +52,6 @@ namespace SparkleLauncher
 		QWidget* CreateFooterContextPanel(QWidget* parent);
 		QComboBox* CreateContextCombo(void (LauncherSettings::*setter)(const QString&));
 		void RefreshCaptureSelector();
-		void AddOptionsForOperation(QVBoxLayout& layout, const QString& operationId);
 		QWidget* FindOptionsPage(const QString& operationId) const;
 		void ShowOptionsPage(const QString& operationId);
 		void RebuildOptionsPages();
@@ -63,6 +64,7 @@ namespace SparkleLauncher
 		QString DisplayNameForOperation(const QString& operationId) const;
 		QString CreateRunId();
 		QString StartOperation(LauncherOperationRequest request, const QString& title);
+		const WorkflowPage& SelectedWorkflow() const;
 		QString SelectedOperationId() const;
 		void ShowSelectedWorkflow();
 

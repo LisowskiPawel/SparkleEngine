@@ -8,6 +8,7 @@ namespace SparkleLauncher
 	void ConfigureLevelRunStep(LevelRunOperationPlan& plan)
 	{
 		Process::ChildProcessRequest& request = plan.Step.Request;
+		request.Environment.push_back({"SPARKLE_STARTUP_LEVEL", plan.Request.LevelId});
 		request.LogPath = ResolveLauncherOperationLogPath(plan.Request.WorkspaceRoot, plan.Operation.Id, "RunLevel.txt");
 		request.Arguments = {"--graphics-api", plan.Request.GraphicsApi};
 

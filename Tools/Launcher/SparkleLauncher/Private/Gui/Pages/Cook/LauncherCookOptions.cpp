@@ -11,7 +11,7 @@
 
 namespace SparkleLauncher
 {
-	void BuildLauncherCookOptions(QVBoxLayout& layout, LauncherSettings& settings, const std::function<void(QWidget*)>& registerFocusable, const std::function<void()>& selectionChanged)
+	void BuildLauncherCookOptions(QVBoxLayout& layout, LauncherSettings& settings, const std::function<void(QWidget*)>& registerFocusable)
 	{
 		const QStringList selectedScopes = settings.CookScopes().split(QRegularExpression("[,;\\n]"), Qt::SkipEmptyParts);
 
@@ -31,14 +31,6 @@ namespace SparkleLauncher
 		cookLayout->addWidget(shaderSymbols);
 		QObject::connect(shaderSymbols, &QCheckBox::toggled, &settings, &LauncherSettings::SetShaderSymbols);
 
-		const auto commitSelection = [&settings, scopeBoxes, selectionChanged](bool)
-		{
-			const QStringList selectedValues = CollectSelectedScopeValues(scopeBoxes);
-			settings.SetCookScopes(selectedValues.join(';'));
-			selectionChanged();
-		};
-
-		ConnectSelectAllScopeBox(selectAllBox, scopeBoxes, layout.parentWidget(), commitSelection);
-		commitSelection(false);
+		BindWorkflowScopeSelection(*selectAllBox, scopeBoxes, [&settings](const QString& value) { settings.SetCookScopes(value); });
 	}
 }

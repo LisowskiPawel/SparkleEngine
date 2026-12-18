@@ -73,7 +73,6 @@ namespace SparkleLauncher
 		const bool bCanAcquire = acquisition.Blocker.empty();
 		const bool bNeedsPack = acquisition.Pack != nullptr;
 		const bool bCanPrepare = bHasSourceTools && bCanAcquire;
-		const auto document = level.id == "Empty" ? std::filesystem::path{} : level.sourcePath;
 
 		LauncherLevelUiEntry entry{
 		    .Id = QString::fromStdString(level.id),
@@ -83,7 +82,7 @@ namespace SparkleLauncher
 		    .SourcePageUrl = QString::fromStdString(level.sourcePageUrl.empty() && assetPack != nullptr ? assetPack->sourcePageUrl : level.sourcePageUrl),
 		    .bSelected = level.bSelected,
 		    .bSourceReady = bCanAcquire && !bNeedsPack,
-		    .bReady = cooked.IsReady() && HasPreparedLevelScene(cookedRoot, document),
+		    .bReady = cooked.IsReady() && HasPreparedLevelScene(cookedRoot, level),
 		    .bCanPrepare = bCanPrepare,
 		    .bCanSync = bCanPrepare && bNeedsPack};
 

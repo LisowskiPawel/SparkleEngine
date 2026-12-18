@@ -14,7 +14,7 @@ namespace SparkleLauncher
 			    operation,
 			    OperationProblemKind::Prerequisite,
 			    plan.ReadinessMessages.empty() ? "Level run is not ready." : plan.ReadinessMessages.front(),
-			    "Create the missing executable or cooked output named above, then retry Open.");
+			    "Resolve the reported prerequisite, then retry the launch.");
 
 			MarkOperationFinished(operation, OperationStatus::Failed, std::nullopt);
 			return operation;

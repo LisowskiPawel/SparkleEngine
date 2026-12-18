@@ -28,10 +28,11 @@ static void AdmitLevel(ProjectLevelCatalogEntry& level, const std::filesystem::p
 	{
 		throw Diagnostics::Error(std::format("Catalog level '{}' has an unsafe identity.", level.id));
 	}
-	level.sourcePath = (projectRoot / "Levels" / (level.id + ".level")).lexically_normal();
-	if (!Paths::IsUnderRoot(level.sourcePath, projectRoot))
+	const auto levelsRoot = projectRoot / "Levels";
+	level.sourcePath = levelsRoot / (level.id + ".level");
+	if (!Paths::IsUnderRoot(levelsRoot, projectRoot) || !Paths::IsUnderRoot(level.sourcePath, levelsRoot))
 	{
-		throw Diagnostics::Error(std::format("Catalog level '{}' definition escapes the project root.", level.id));
+		throw Diagnostics::Error(std::format("Catalog level '{}' definition escapes the project Levels directory.", level.id));
 	}
 	if (!level.sceneSourcePath.empty() && !Paths::IsUnderRoot(level.sceneSourcePath, projectRoot / "Assets" / "Meshes"))
 	{

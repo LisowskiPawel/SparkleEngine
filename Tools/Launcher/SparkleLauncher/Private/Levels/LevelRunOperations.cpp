@@ -1,6 +1,7 @@
 #include "SparkleLauncher/LevelRunOperations.h"
 
-#include "Core/Public/Strings/StringUtils.h"
+#include "Core/Public/Diagnostics/Error.h"
+#include "ProjectLevelCatalog.h"
 #include "ToolOutputPaths.h"
 #include "Core/Public/Paths/CookedAssetPaths.h"
 #include "Cook/CookedContentReadiness.h"
@@ -8,7 +9,6 @@
 #include "Levels/LevelRunOperationProcessRequests.h"
 #include "ExternalCapture/ExternalCaptureDiscovery.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
-#include "Core/Public/Paths/PathUtils.h"
 
 #include <algorithm>
 #include <optional>
@@ -16,27 +16,6 @@
 
 namespace SparkleLauncher
 {
-	static std::optional<std::filesystem::path> ResolveRequestedLevel(LevelRunOperationPlan& plan)
-	{
-		if (plan.Request.LevelId == "Empty")
-		{
-			return std::filesystem::path{};
-		}
-		const auto levelId = std::filesystem::path(Strings::ToWide(plan.Request.LevelId));
-		const auto levels = plan.Step.Request.WorkingDirectory / "Levels";
-		auto document = levels / levelId;
-		document += ".level";
-		std::error_code error;
-		const bool bSimpleLevelId = !levelId.has_root_path() && !levelId.has_parent_path();
-		const bool bDocumentPresent = Paths::IsUnderRoot(document, levels) && std::filesystem::is_regular_file(document, error);
-		if (!bSimpleLevelId || !bDocumentPresent)
-		{
-			plan.ReadinessMessages.push_back("Requested Showcase level definition was not found: " + plan.Request.LevelId);
-			return std::nullopt;
-		}
-		return document;
-	}
-
 	static bool ResolveRunProduct(LevelRunOperationPlan& plan, const SparkleTools::ToolOutputPaths& outputs)
 	{
 		const BuildProfileTarget expectedTarget = plan.Request.RunMode == LevelRunMode::Editor ? BuildProfileTarget::Editor : BuildProfileTarget::Game;
@@ -58,27 +37,21 @@ namespace SparkleLauncher
 		return true;
 	}
 
-	static bool InspectRunReadiness(LevelRunOperationPlan& plan, const std::filesystem::path& cookedRoot, const std::filesystem::path& levelDocument)
+	static bool InspectRunReadiness(LevelRunOperationPlan& plan, const std::filesystem::path& cookedRoot, const ProjectLevelCatalogEntry& level)
 	{
 		std::error_code errorCode;
 		const bool bExecutableReady = std::filesystem::is_regular_file(plan.Step.Request.ExecutablePath, errorCode);
-		errorCode.clear();
-		const bool bContentDirectoryReady = std::filesystem::is_directory(plan.Step.Request.WorkingDirectory, errorCode);
 
 		const auto cooked = InspectCookedContentReadiness(cookedRoot, plan.Request.GraphicsApi);
-		const bool bLevelSceneReady = HasPreparedLevelScene(cookedRoot, levelDocument);
+		const bool bLevelSceneReady = HasPreparedLevelScene(cookedRoot, level);
 
 		if (!bExecutableReady)
 		{
 			plan.ReadinessMessages.push_back("Selected product executable is missing; compile " + plan.TargetName + " first.");
 		}
-		if (!bContentDirectoryReady)
-		{
-			plan.ReadinessMessages.push_back("Content working directory is missing or invalid: " + Strings::ToNarrow(plan.Step.Request.WorkingDirectory.wstring()));
-		}
 		if (!bLevelSceneReady)
 		{
-			plan.ReadinessMessages.push_back("The selected level's cooked scene or mesh outputs are missing or incomplete. Cook Scenes and Meshes, then retry.");
+			plan.ReadinessMessages.push_back("The selected level definition or its cooked scene and meshes are missing or invalid. Check the level and cook Scenes and Meshes.");
 		}
 		if (!cooked.bTexturesReady)
 		{
@@ -96,9 +69,7 @@ namespace SparkleLauncher
 				break;
 		}
 
-		const bool bProductReady = bExecutableReady && bContentDirectoryReady;
-		const bool bContentReady = bLevelSceneReady && cooked.IsReady();
-		return bProductReady && bContentReady;
+		return bExecutableReady && bLevelSceneReady && cooked.IsReady();
 	}
 
 	std::string_view ToString(LevelRunMode mode) noexcept
@@ -169,16 +140,21 @@ namespace SparkleLauncher
 		{
 			return plan;
 		}
-		const auto levelDocument = ResolveRequestedLevel(plan);
-		if (!levelDocument)
+		try
 		{
-			return plan;
+			const auto catalog = LoadProjectLevelCatalog(plan.Step.Request.WorkingDirectory);
+			const auto level = std::ranges::find(catalog.levels, plan.Request.LevelId, &ProjectLevelCatalogEntry::id);
+			if (level == catalog.levels.end())
+			{
+				throw Diagnostics::Error("Requested level '" + plan.Request.LevelId + "' is not present in Levels.catalog.");
+			}
+			const auto cookedRoot = Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot);
+			plan.bCanRun = InspectRunReadiness(plan, cookedRoot, *level);
 		}
-
-		plan.Step.Request.Environment.push_back({"SPARKLE_STARTUP_LEVEL", plan.Request.LevelId});
-
-		const auto cookedRoot = Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot);
-		plan.bCanRun = InspectRunReadiness(plan, cookedRoot, *levelDocument);
+		catch (const Diagnostics::Error& error)
+		{
+			plan.ReadinessMessages.push_back(error.what());
+		}
 
 		if (plan.bCanRun)
 		{

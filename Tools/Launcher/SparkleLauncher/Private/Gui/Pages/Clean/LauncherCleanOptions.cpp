@@ -12,7 +12,7 @@
 
 namespace SparkleLauncher
 {
-	void BuildLauncherCleanOptions(QVBoxLayout& layout, LauncherSettings& settings, const std::function<void(QWidget*)>& registerFocusable, const std::function<void()>& selectionChanged)
+	void BuildLauncherCleanOptions(QVBoxLayout& layout, LauncherSettings& settings, const std::function<void(QWidget*)>& registerFocusable)
 	{
 		QStringList selected = settings.CleanScope().split(QRegularExpression("[,;\\n]"), Qt::SkipEmptyParts);
 		const auto options = CleanScopeOptions();
@@ -33,14 +33,6 @@ namespace SparkleLauncher
 		{
 			scopeBoxes.push_back(AddWorkflowScopeRow(rows, QString::fromUtf8(option.Label), QString::fromUtf8(option.Id), {}, {}, selected, registerFocusable));
 		}
-		const auto commitSelection = [&settings, scopeBoxes, allId, selectionChanged](bool bCleanAll)
-		{
-			const QStringList selected = CollectSelectedScopeValues(scopeBoxes);
-			settings.SetCleanScope(bCleanAll ? allId : selected.join(';'));
-			selectionChanged();
-		};
-
-		ConnectSelectAllScopeBox(selectAllBox, scopeBoxes, layout.parentWidget(), commitSelection);
-		commitSelection(selectAllBox->isChecked());
+		BindWorkflowScopeSelection(*selectAllBox, scopeBoxes, [&settings](const QString& value) { settings.SetCleanScope(value); }, allId);
 	}
 }

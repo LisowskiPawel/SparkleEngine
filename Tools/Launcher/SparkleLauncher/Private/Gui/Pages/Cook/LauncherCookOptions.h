@@ -9,5 +9,5 @@ class QWidget;
 namespace SparkleLauncher
 {
 	class LauncherSettings;
-	void BuildLauncherCookOptions(QVBoxLayout& layout, LauncherSettings& settings, const std::function<void(QWidget*)>& registerFocusable, const std::function<void()>& selectionChanged);
+	void BuildLauncherCookOptions(QVBoxLayout& layout, LauncherSettings& settings, const std::function<void(QWidget*)>& registerFocusable);
 }

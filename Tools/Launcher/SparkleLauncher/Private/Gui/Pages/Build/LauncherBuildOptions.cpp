@@ -9,7 +9,7 @@
 
 namespace SparkleLauncher
 {
-	void BuildLauncherBuildOptions(QVBoxLayout& layout, LauncherSettings& settings, const std::function<void(QWidget*)>& registerFocusable, const std::function<void()>& selectionChanged)
+	void BuildLauncherBuildOptions(QVBoxLayout& layout, LauncherSettings& settings, const std::function<void(QWidget*)>& registerFocusable)
 	{
 		const QStringList selectedScopes = settings.BuildScopes().split(QRegularExpression("[,;\\n]"), Qt::SkipEmptyParts);
 
@@ -22,14 +22,6 @@ namespace SparkleLauncher
 		    AddWorkflowScopeRow(rows, "Game", "game", "Standalone Game product.", settings.GameProfile(), selectedScopes, registerFocusable),
 		    AddWorkflowScopeRow(rows, "Cooking tools", "cook-tools", "Asset, texture, and shader cooking tools.", settings.EditorProfile(), selectedScopes, registerFocusable)};
 
-		const auto commitSelection = [&settings, scopeBoxes, selectionChanged](bool)
-		{
-			const QStringList selectedValues = CollectSelectedScopeValues(scopeBoxes);
-			settings.SetBuildScopes(selectedValues.join(';'));
-			selectionChanged();
-		};
-
-		ConnectSelectAllScopeBox(selectAllBox, scopeBoxes, layout.parentWidget(), commitSelection);
-		commitSelection(false);
+		BindWorkflowScopeSelection(*selectAllBox, scopeBoxes, [&settings](const QString& value) { settings.SetBuildScopes(value); });
 	}
 }

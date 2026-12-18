@@ -19,6 +19,7 @@
 #include <QtWidgets/QComboBox>
 
 #include <algorithm>
+#include <utility>
 
 namespace SparkleLauncher
 {
@@ -59,44 +60,7 @@ namespace SparkleLauncher
 		return bHasAvailableScope;
 	}
 
-	static void UpdateSelectAllBox(QCheckBox* selectAllBox, const QVector<QCheckBox*>& scopeBoxes)
-	{
-		SetScopeBoxChecked(selectAllBox, AreAllAvailableScopesChecked(scopeBoxes));
-	}
-
-	void ConnectSelectAllScopeBox(QCheckBox* selectAllBox, const QVector<QCheckBox*>& scopeBoxes, QObject* context, std::function<void(bool)> commitSelection)
-	{
-		for (QCheckBox* scopeBox : scopeBoxes)
-		{
-			QObject::connect(
-			    scopeBox,
-			    &QCheckBox::toggled,
-			    context,
-			    [scopeBoxes, selectAllBox, commitSelection]()
-			    {
-				    commitSelection(false);
-				    UpdateSelectAllBox(selectAllBox, scopeBoxes);
-			    });
-		}
-
-		QObject::connect(
-		    selectAllBox,
-		    &QCheckBox::toggled,
-		    context,
-		    [scopeBoxes, selectAllBox, commitSelection](bool bSelected)
-		    {
-			    for (QCheckBox* scopeBox : scopeBoxes)
-			    {
-				    SetScopeBoxChecked(scopeBox, bSelected);
-			    }
-			    commitSelection(bSelected);
-			    UpdateSelectAllBox(selectAllBox, scopeBoxes);
-		    });
-
-		UpdateSelectAllBox(selectAllBox, scopeBoxes);
-	}
-
-	QStringList CollectSelectedScopeValues(const QVector<QCheckBox*>& scopeBoxes)
+	static QStringList CollectSelectedScopeValues(const QVector<QCheckBox*>& scopeBoxes)
 	{
 		QStringList selectedValues;
 		for (const QCheckBox* scopeBox : scopeBoxes)
@@ -107,6 +71,32 @@ namespace SparkleLauncher
 			}
 		}
 		return selectedValues;
+	}
+
+	void BindWorkflowScopeSelection(QCheckBox& selectAllBox, const QVector<QCheckBox*>& scopeBoxes, std::function<void(const QString&)> saveSelection, const QString& allValue)
+	{
+		const auto commit = [&selectAllBox, scopeBoxes, saveSelection = std::move(saveSelection), allValue](bool bSaveAll)
+		{
+			SetScopeBoxChecked(&selectAllBox, AreAllAvailableScopesChecked(scopeBoxes));
+			saveSelection(bSaveAll && !allValue.isEmpty() ? allValue : CollectSelectedScopeValues(scopeBoxes).join(';'));
+		};
+		for (QCheckBox* scopeBox : scopeBoxes)
+		{
+			QObject::connect(scopeBox, &QCheckBox::toggled, &selectAllBox, [commit]() { commit(false); });
+		}
+		QObject::connect(
+		    &selectAllBox,
+		    &QCheckBox::toggled,
+		    &selectAllBox,
+		    [scopeBoxes, commit](bool bSelected)
+		    {
+			    for (QCheckBox* scopeBox : scopeBoxes)
+			    {
+				    SetScopeBoxChecked(scopeBox, bSelected);
+			    }
+			    commit(bSelected);
+		    });
+		commit(AreAllAvailableScopesChecked(scopeBoxes));
 	}
 
 	static QStandardItem* ComboItem(QComboBox& combo, int row)

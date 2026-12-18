@@ -1,5 +1,7 @@
 #include "Levels/CookedLevelReadiness.h"
 
+#include "ProjectLevelCatalog.h"
+
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileSetPublication.h"
 #include "Core/Public/Formatting/HexFormat.h"
@@ -130,21 +132,20 @@ namespace SparkleLauncher
 		return true;
 	}
 
-	bool HasPreparedLevelScene(const std::filesystem::path& cooked, const std::filesystem::path& levelDocument)
+	bool HasPreparedLevelScene(const std::filesystem::path& cooked, const ProjectLevelCatalogEntry& level)
 	{
-		// An empty document path represents built-in Empty.
-		if (levelDocument.empty())
+		if (level.id == "Empty")
 		{
 			return true;
 		}
 
 		std::error_code error;
-		if (!std::filesystem::is_regular_file(levelDocument, error))
+		if (!std::filesystem::is_regular_file(level.sourcePath, error))
 		{
 			return false;
 		}
 
-		const auto sceneAsset = ReadSceneAssetName(levelDocument);
+		const auto sceneAsset = ReadSceneAssetName(level.sourcePath);
 		if (!sceneAsset || sceneAsset->empty())
 		{
 			return sceneAsset.has_value();

@@ -2,8 +2,12 @@
 #include "Gui/GpuCrash/LauncherGpuCrashPanel.h"
 #include "Gui/Shell/LauncherMainWindow.h"
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
+#include "Gui/Pages/Build/LauncherBuildOptions.h"
+#include "Gui/Pages/Clean/LauncherCleanOptions.h"
+#include "Gui/Pages/Cook/LauncherCookOptions.h"
+#include "Gui/Pages/Workspace/LauncherWorkspaceSetup.h"
 
-#include "Gui/Models/LauncherExternalCaptureUiModel.h"
+#include "ExternalCapture/ExternalCaptureDiscovery.h"
 #include "Gui/Models/LauncherOperationRequestFactory.h"
 #include "Gui/Widgets/LauncherSelectionWidgets.h"
 #include "Gui/App/LauncherSettings.h"
@@ -30,17 +34,26 @@
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
+#include <iterator>
 
 namespace SparkleLauncher
 {
 	static constexpr int kLauncherIconSize = LauncherUi::Icon::DefaultSize;
 
-	struct WorkflowPage final
+	struct LauncherMainWindow::WorkflowPage final
 	{
 		const char* OperationId;
 		const char* Name;
 		const char* Action;
 		LauncherIcon Icon;
+	};
+
+	const LauncherMainWindow::WorkflowPage LauncherMainWindow::Workflows[] = {
+	    {SceneWorkflowId, "Quick Start", "Sync All", LauncherIcon::Start},
+	    {"workspace.sync-code", "Sync", "Sync All", LauncherIcon::Sync},
+	    {"workspace.build", "Build", "Build", LauncherIcon::Build},
+	    {"cook.workspace", "Cook", "Cook", LauncherIcon::Cook},
+	    {"workspace.clean", "Clean", "Clean", LauncherIcon::Clean},
 	};
 
 	static void ApplyFooterContextComboMetrics(QComboBox& combo, int minWidth, int maxWidth)
@@ -85,32 +98,23 @@ namespace SparkleLauncher
 		railLayout->setContentsMargins(0, LauncherUi::Shell::RailTopPadding, 0, LauncherUi::Shell::RailBottomPadding);
 		railLayout->setSpacing(LauncherUi::Shell::RailGroupSpacing);
 		m_workflowButtons = new QButtonGroup(rail);
-		const WorkflowPage workflows[] = {
-		    {SceneWorkflowId, "Quick Start", "Sync All", LauncherIcon::Start},
-		    {"workspace.sync-code", "Sync", "Sync All", LauncherIcon::Sync},
-		    {"workspace.build", "Build", "Build", LauncherIcon::Build},
-		    {"cook.workspace", "Cook", "Cook", LauncherIcon::Cook},
-		    {"workspace.clean", "Clean", "Clean", LauncherIcon::Clean},
-		};
-		for (const WorkflowPage& workflow : workflows)
+		for (int index = 0; index < static_cast<int>(std::size(Workflows)); ++index)
 		{
+			const WorkflowPage& workflow = Workflows[index];
 			auto* button = new QToolButton(rail);
 			button->setText(QString::fromLatin1(workflow.Name));
 			button->setObjectName("WorkflowGroupButton");
 			button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 			button->setFixedSize(LauncherUi::Shell::RailWidth, LauncherUi::Shell::RailItemMinHeight);
-			button->setProperty("OperationId", QString::fromLatin1(workflow.OperationId));
-			button->setProperty("Action", QString::fromLatin1(workflow.Action));
-			button->setProperty("WorkflowIcon", static_cast<int>(workflow.Icon));
 			button->setAccessibleName(QString::fromLatin1(workflow.Name) + " workflow group");
 			button->setIcon(m_icons.Icon(workflow.Icon, QColor(LauncherUi::Color::StateQueued)));
 			button->setIconSize(QSize(LauncherUi::Shell::RailIconSize, LauncherUi::Shell::RailIconSize));
 			button->setCheckable(true);
-			m_workflowButtons->addButton(button);
-			button->setChecked(QString::fromLatin1(workflow.OperationId) == SceneWorkflowId);
+			m_workflowButtons->addButton(button, index);
 			RegisterFocusable(button);
 			railLayout->addWidget(button);
 		}
+		m_workflowButtons->button(0)->setChecked(true);
 		railLayout->addStretch(1);
 		connect(m_workflowButtons, &QButtonGroup::buttonClicked, this, &LauncherMainWindow::ShowSelectedWorkflow);
 
@@ -304,12 +308,29 @@ namespace SparkleLauncher
 
 	void LauncherMainWindow::RefreshCaptureSelector()
 	{
-		const QString profile = m_settings.RunMode() == "editor" ? m_settings.EditorProfile() : m_settings.GameProfile();
+		const auto& selectedProfile = m_settings.RunMode() == "editor" ? m_settings.EditorProfile() : m_settings.GameProfile();
+		const auto profile = selectedProfile.toStdString();
+		const auto api = m_settings.GraphicsApi().toStdString();
+		QVector<LauncherSelectionOption> options;
+		for (auto provider : ExternalCaptureProviders)
+		{
+			const auto availability = InspectExternalCaptureProvider(provider, api, profile);
+			QString detail = QString::fromStdString(availability.Detail);
+			if (provider == ExternalCaptureProvider::NsightGraphics)
+			{
+				detail.prepend("Experimental SDK. ");
+			}
+			options.push_back(
+			    {QString::fromUtf8(ExternalCaptureProviderDisplayName(provider).data()),
+			        QString::fromUtf8(ExternalCaptureProviderToString(provider).data()),
+			        detail,
+			        availability.Available(),
+			        availability.bSupported});
+		}
 
-		const auto captureOptions = BuildExternalCaptureOptions(m_settings.GraphicsApi().toStdString(), profile.toStdString());
 		const auto providerName = ExternalCaptureProviderToString(m_settings.CaptureProvider());
 		const QString selectedProvider = QString::fromUtf8(providerName.data());
-		PopulateBoundContextCombo(m_captureProviderCombo, captureOptions, selectedProvider, m_settings, &LauncherSettings::SetCaptureProvider);
+		PopulateBoundContextCombo(m_captureProviderCombo, options, selectedProvider, m_settings, &LauncherSettings::SetCaptureProvider);
 	}
 
 	QWidget* LauncherMainWindow::CreateOptionsPage(const QString& operationId, QWidget* parent)
@@ -339,31 +360,57 @@ namespace SparkleLauncher
 		}
 		else
 		{
-			AddOptionsForOperation(*layout, operationId);
+			const auto registerFocusable = [this](QWidget* widget)
+			{
+				RegisterFocusable(widget);
+			};
+			if (operationId == "workspace.build")
+			{
+				BuildLauncherBuildOptions(*layout, m_settings, registerFocusable);
+				m_workspaceSetup->AddBuildEnvironmentStatus(*layout, operationId);
+			}
+			else if (operationId == "cook.workspace")
+			{
+				BuildLauncherCookOptions(*layout, m_settings, registerFocusable);
+				m_workspaceSetup->AddCookEnvironmentStatus(*layout);
+			}
+			else if (operationId == "workspace.sync-code")
+			{
+				m_workspaceSetup->AddBuildEnvironmentStatus(*layout, operationId);
+			}
+			else if (operationId == "workspace.clean")
+			{
+				BuildLauncherCleanOptions(*layout, m_settings, registerFocusable);
+			}
 		}
 		layout->addStretch(1);
 		scrollArea->setWidget(content);
 		return scrollArea;
 	}
 
+	const LauncherMainWindow::WorkflowPage& LauncherMainWindow::SelectedWorkflow() const
+	{
+		return Workflows[m_workflowButtons->checkedId()];
+	}
+
 	QString LauncherMainWindow::SelectedOperationId() const
 	{
-		return m_workflowButtons->checkedButton()->property("OperationId").toString();
+		return QString::fromLatin1(SelectedWorkflow().OperationId);
 	}
 
 	void LauncherMainWindow::ShowSelectedWorkflow()
 	{
-		const auto* button = m_workflowButtons->checkedButton();
-		const QString operationId = button->property("OperationId").toString();
+		const WorkflowPage& workflow = SelectedWorkflow();
+		const QString operationId = QString::fromLatin1(workflow.OperationId);
 		const bool bSceneWorkflow = operationId == SceneWorkflowId;
 		if (m_runButton != nullptr)
 		{
 			const bool bDestructive = operationId == "workspace.clean";
 			m_runButton->setProperty("ActionTone", bDestructive ? "destructive" : "primary");
 			const QColor actionColor(bDestructive ? "#ffffff" : "#071006");
-			const auto icon = bSceneWorkflow ? LauncherIcon::Sync : static_cast<LauncherIcon>(button->property("WorkflowIcon").toInt());
+			const auto icon = bSceneWorkflow ? LauncherIcon::Sync : workflow.Icon;
 			m_runButton->setIcon(m_icons.Icon(icon, actionColor));
-			m_runButton->setText(button->property("Action").toString());
+			m_runButton->setText(QString::fromLatin1(workflow.Action));
 
 			m_runButton->setAccessibleName(bSceneWorkflow ? "Sync all available levels" : operationId == "workspace.clean" ? "Clean generated repository state" : "Run selected workflow");
 

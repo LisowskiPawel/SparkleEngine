@@ -26,6 +26,22 @@ namespace SparkleLauncher
 	static constexpr int kMaxOperationOutputCharacters = 128 * 1024;
 	static constexpr int kMaxOperationOutputBlocks = 2048;
 
+	struct LauncherActivityPanel::RunItem final : QListWidgetItem
+	{
+		RunItem(const QString& id, const QString& title, QTextDocument& output) :
+		    Id(id),
+		    Title(title),
+		    Output(&output)
+		{
+		}
+
+		const QString Id;
+		const QString Title;
+		QTextDocument* const Output;
+		OperationStatus State = OperationStatus::Pending;
+		bool bOutputEndsWithCarriageReturn = false;
+	};
+
 	static bool IsActive(OperationStatus status)
 	{
 		return status == OperationStatus::Pending || status == OperationStatus::Running;
@@ -119,7 +135,21 @@ namespace SparkleLauncher
 		m_runList->setObjectName("ActivityList");
 		m_runList->setAccessibleName("Active operations and latest result");
 		registerFocusable(m_runList);
-		connect(m_runList, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* current, QListWidgetItem*) { DisplaySelectedRunOutput(current); });
+		connect(
+		    m_runList,
+		    &QListWidget::currentItemChanged,
+		    this,
+		    [this](QListWidgetItem* current)
+		    {
+			    if (auto* run = static_cast<RunItem*>(current))
+			    {
+				    DisplayRunOutput(*run);
+				    if (run->State != OperationStatus::Pending && run->State != OperationStatus::Succeeded)
+				    {
+					    SetExpanded(true);
+				    }
+			    }
+		    });
 		activityRailLayout->addWidget(m_runList, 1);
 		return activityRail;
 	}
@@ -171,10 +201,9 @@ namespace SparkleLauncher
 		    this,
 		    [this, cancelRun = std::move(cancelRun)]()
 		    {
-			    const QListWidgetItem* item = m_runList->currentItem();
-			    if (item != nullptr)
+			    if (const auto* run = static_cast<RunItem*>(m_runList->currentItem()))
 			    {
-				    cancelRun(item->data(Qt::UserRole).toString());
+				    cancelRun(run->Id);
 			    }
 		    });
 		outputHeaderLayout->addWidget(m_cancelRunButton);
@@ -203,42 +232,40 @@ namespace SparkleLauncher
 
 	void LauncherActivityPanel::RegisterRun(const QString& runId, const QString& title)
 	{
-		if (m_runs.contains(runId))
+		if (FindRun(runId) != nullptr)
 		{
 			return;
 		}
 
-		QListWidgetItem* item = new QListWidgetItem(m_runList);
-		item->setData(Qt::UserRole, runId);
-		item->setSizeHint(QSize(0, LauncherUi::Activity::RowHeight));
 		QTextDocument* output = new QTextDocument(this);
 		output->setDefaultFont(m_operationOutput->font());
 		output->setMaximumBlockCount(kMaxOperationOutputBlocks);
 
-		auto run = m_runs.insert(runId, {item, OperationStatus::Pending, title, output});
-		UpdateRunItem(*run);
-		ShowRunOutput(runId);
+		auto* run = new RunItem(runId, title, *output);
+		run->setSizeHint(QSize(0, LauncherUi::Activity::RowHeight));
+		UpdateRunItem(*run, OperationStatus::Pending);
+		m_runList->addItem(run);
+		SelectRun(*run);
 		SetExpanded(!m_detailsPanel->isHidden());
 	}
 
 	void LauncherActivityPanel::DisplayOperationStarted(const QString& runId)
 	{
-		auto run = m_runs.find(runId);
-		if (run == m_runs.end() || run->State != OperationStatus::Pending)
+		auto* run = FindRun(runId);
+		if (run == nullptr || run->State != OperationStatus::Pending)
 		{
 			return;
 		}
 
-		run->State = OperationStatus::Running;
-		UpdateRunItem(*run);
-		ShowRunOutput(runId);
+		UpdateRunItem(*run, OperationStatus::Running);
+		SelectRun(*run);
 		SetExpanded(true);
 	}
 
 	void LauncherActivityPanel::AppendOperationOutput(const QString& runId, const QString& outputText)
 	{
-		auto run = m_runs.find(runId);
-		if (run == m_runs.end() || !IsActive(run->State))
+		auto* run = FindRun(runId);
+		if (run == nullptr || !IsActive(run->State))
 		{
 			return;
 		}
@@ -274,30 +301,26 @@ namespace SparkleLauncher
 
 	void LauncherActivityPanel::DisplayOperationFinished(const QString& runId, const OperationRecord& result)
 	{
-		auto run = m_runs.find(runId);
-		if (run == m_runs.end() || !IsActive(run->State))
+		auto* run = FindRun(runId);
+		if (run == nullptr || !IsActive(run->State))
 		{
 			return;
 		}
 
-		run->State = result.Status;
 		AppendRunOutput(*run, DescribeResult(result));
-		UpdateRunItem(*run);
+		UpdateRunItem(*run, result.Status);
 
 		// Switch the edit to the new result before releasing the previous document.
-		ShowRunOutput(runId);
-		const QString previousResult = std::exchange(m_latestResultId, runId);
-		const auto previous = m_runs.find(previousResult);
-		if (previous != m_runs.end())
+		SelectRun(*run);
+		if (auto* previous = std::exchange(m_latestResult, run))
 		{
-			delete previous->Item;
 			delete previous->Output;
-			m_runs.erase(previous);
+			delete previous;
 		}
 		SetExpanded(true);
 	}
 
-	void LauncherActivityPanel::AppendRunOutput(RunRecord& run, const QString& text)
+	void LauncherActivityPanel::AppendRunOutput(RunItem& run, const QString& text)
 	{
 		if (text.isEmpty())
 		{
@@ -325,31 +348,47 @@ namespace SparkleLauncher
 		}
 	}
 
-	void LauncherActivityPanel::UpdateRunItem(const RunRecord& run)
+	void LauncherActivityPanel::UpdateRunItem(RunItem& run, OperationStatus state)
 	{
-		const QString caption = RunStateText(run.State) + ": " + run.Title;
-		run.Item->setText(caption);
-		run.Item->setIcon(IconForState(run.State));
-		run.Item->setData(Qt::AccessibleTextRole, caption);
+		run.State = state;
+		run.setText(RunStateText(state) + ": " + run.Title);
+		run.setIcon(IconForState(state));
+	}
+
+	LauncherActivityPanel::RunItem* LauncherActivityPanel::FindRun(const QString& runId) const
+	{
+		for (int index = 0; index < m_runList->count(); ++index)
+		{
+			auto* run = static_cast<RunItem*>(m_runList->item(index));
+			if (run->Id == runId)
+			{
+				return run;
+			}
+		}
+		return nullptr;
 	}
 
 	void LauncherActivityPanel::ShowRunOutput(const QString& runId)
 	{
-		const auto run = m_runs.constFind(runId);
-		if (run == m_runs.constEnd())
+		if (auto* run = FindRun(runId))
 		{
-			return;
+			SelectRun(*run);
 		}
-
-		if (m_runList->currentItem() != run->Item)
-		{
-			m_runList->setCurrentItem(run->Item);
-			return;
-		}
-		DisplayRunOutput(*run);
 	}
 
-	void LauncherActivityPanel::DisplayRunOutput(const RunRecord& run)
+	void LauncherActivityPanel::SelectRun(RunItem& run)
+	{
+		if (m_runList->currentItem() == &run)
+		{
+			DisplayRunOutput(run);
+		}
+		else
+		{
+			m_runList->setCurrentItem(&run);
+		}
+	}
+
+	void LauncherActivityPanel::DisplayRunOutput(const RunItem& run)
 	{
 		const OperationStatus state = run.State;
 		m_cancelRunButton->setVisible(IsActive(state));
@@ -386,29 +425,9 @@ namespace SparkleLauncher
 		return {};
 	}
 
-	void LauncherActivityPanel::DisplaySelectedRunOutput(QListWidgetItem* currentItem)
-	{
-		if (currentItem == nullptr)
-		{
-			return;
-		}
-
-		const auto run = m_runs.constFind(currentItem->data(Qt::UserRole).toString());
-		if (run == m_runs.constEnd())
-		{
-			return;
-		}
-		DisplayRunOutput(*run);
-		const OperationStatus state = run->State;
-		if (state == OperationStatus::Running || state == OperationStatus::Skipped || state == OperationStatus::Canceled || state == OperationStatus::Failed)
-		{
-			SetExpanded(true);
-		}
-	}
-
 	void LauncherActivityPanel::SetExpanded(bool bExpanded)
 	{
-		const bool bHasActivity = !m_runs.isEmpty() || !m_noticeDocument->isEmpty();
+		const bool bHasActivity = m_runList->count() != 0 || !m_noticeDocument->isEmpty();
 		bExpanded = bExpanded && bHasActivity;
 		setMinimumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);
 		setMaximumHeight(bExpanded ? LauncherUi::Activity::ExpandedHeight : LauncherUi::Activity::CollapsedHeight);

@@ -2,7 +2,6 @@
 
 #include "SparkleLauncher/OperationModel.h"
 
-#include <QtCore/QHash>
 #include <QtCore/QString>
 #include <QtGui/QIcon>
 #include <QtWidgets/QFrame>
@@ -11,7 +10,6 @@
 
 class QHBoxLayout;
 class QListWidget;
-class QListWidgetItem;
 class QPushButton;
 class QTextEdit;
 class QTextDocument;
@@ -34,24 +32,18 @@ namespace SparkleLauncher
 		void ShowRunOutput(const QString& runId);
 
 	private:
-		struct RunRecord
-		{
-			QListWidgetItem* Item = nullptr;
-			OperationStatus State = OperationStatus::Pending;
-			QString Title;
-			QTextDocument* Output = nullptr;
-			bool bOutputEndsWithCarriageReturn = false;
-		};
+		struct RunItem;
 
 		QIcon IconForState(OperationStatus state) const;
 		QFrame* CreateActivityHeader(const std::function<void(QWidget*)>& registerFocusable);
 		QFrame* CreateRunListPane(const std::function<void(QWidget*)>& registerFocusable);
 		QFrame* CreateOutputPane(const LauncherIconLibrary& icons, const std::function<void(QWidget*)>& registerFocusable, std::function<void(const QString&)> cancelRun);
 		QHBoxLayout* CreateOutputControls(QFrame& pane, const LauncherIconLibrary& icons, const std::function<void(QWidget*)>& registerFocusable, std::function<void(const QString&)> cancelRun);
-		void DisplaySelectedRunOutput(QListWidgetItem* currentItem);
-		void DisplayRunOutput(const RunRecord& run);
-		static void AppendRunOutput(RunRecord& run, const QString& text);
-		void UpdateRunItem(const RunRecord& run);
+		RunItem* FindRun(const QString& runId) const;
+		void SelectRun(RunItem& run);
+		void DisplayRunOutput(const RunItem& run);
+		static void AppendRunOutput(RunItem& run, const QString& text);
+		void UpdateRunItem(RunItem& run, OperationStatus state);
 		void SetExpanded(bool bExpanded);
 
 		QFrame* m_detailsPanel = nullptr;
@@ -61,8 +53,7 @@ namespace SparkleLauncher
 		QPushButton* m_toggleOutputButton = nullptr;
 		QPushButton* m_copyOutputButton = nullptr;
 		QPushButton* m_cancelRunButton = nullptr;
-		QHash<QString, RunRecord> m_runs;
-		QString m_latestResultId;
+		RunItem* m_latestResult = nullptr;
 		QIcon m_queuedIcon;
 		QIcon m_runningIcon;
 		QIcon m_doneIcon;
