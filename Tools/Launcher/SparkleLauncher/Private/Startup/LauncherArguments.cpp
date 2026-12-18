@@ -203,7 +203,7 @@ namespace SparkleLauncher
 	{
 		const std::string& operationId = arguments.RunOperationId;
 		const bool bHasLevelSelection = !arguments.LevelId.empty() && !operationId.empty();
-		const bool bLevelOperation = operationId == "levels.sync" || operationId == "levels.run";
+		const bool bLevelOperation = operationId == kLevelSyncOperation.Id || operationId == kLevelRunOperation.Id;
 		if (bHasLevelSelection && !bLevelOperation)
 		{
 			error << "SparkleLauncher: --level applies only to levels.sync and levels.run.\n";

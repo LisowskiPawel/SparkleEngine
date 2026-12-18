@@ -10,7 +10,6 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace SparkleLauncher
 {
@@ -43,8 +42,7 @@ namespace SparkleLauncher
 		LevelRunOperationRequest Request;
 		std::string TargetName;
 		LevelRunOperationStep Step;
-		std::vector<std::string> ReadinessMessages;
-		bool bCanRun = false;
+		std::string Blocker;
 	};
 
 	std::string_view ToString(LevelRunMode mode) noexcept;

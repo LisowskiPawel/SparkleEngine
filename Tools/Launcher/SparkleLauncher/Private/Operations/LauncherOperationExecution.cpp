@@ -17,16 +17,18 @@ namespace SparkleLauncher
 		    {
 			    OperationRecord operation = DescribeLauncherOperation(inputs);
 			    const auto plan = PlanLauncherOperation(request);
-			    if (plan.bCanRun)
+			    if (cancellation.stop_requested())
+			    {
+				    SetOperationFailure(operation, OperationProblemKind::Cancellation, "The operation was canceled during preparation.", "Start the operation again when ready.");
+				    MarkOperationFinished(operation, OperationStatus::Canceled);
+				    return operation;
+			    }
+			    if (plan.Blocker.empty())
 			    {
 				    return RunLauncherOperationPlan(plan, std::move(operation), outputCallback, cancellation);
 			    }
 
-			    SetOperationFailure(
-			        operation,
-			        OperationProblemKind::Prerequisite,
-			        plan.ReadinessMessages.empty() ? "Operation readiness failed." : plan.ReadinessMessages.back(),
-			        "Resolve the reported prerequisite, refresh the workflow, then retry.");
+			    SetOperationFailure(operation, OperationProblemKind::Prerequisite, plan.Blocker, "Resolve the reported prerequisite, refresh the workflow, then retry.");
 			    MarkOperationFinished(operation, OperationStatus::Skipped);
 			    return operation;
 		    },

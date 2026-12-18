@@ -27,8 +27,7 @@ namespace SparkleLauncher
 		std::filesystem::path CMakePath;
 		std::vector<LevelOperationStep> Steps;
 		std::vector<std::string> LevelIds;
-		std::vector<std::string> ReadinessMessages;
-		bool bCanRun = false;
+		std::string Blocker;
 	};
 
 	LevelOperationPlan PlanLauncherOperation(const LevelOperationRequest& request);

@@ -26,13 +26,8 @@ set(SPARKLE_LAUNCHER_CORE_LEVEL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedContentReadiness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedLevelReadiness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/AssetPackSyncPlanner.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelSelectionCommit.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelSelectionWriter.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelOperationExecutor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelOperationProcessRequests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelOperations.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelRunOperationExecutor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelRunOperationProcessRequests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelRunOperations.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/ExternalCapture/ExternalCaptureDiscovery.cpp
 )
@@ -41,10 +36,7 @@ set(SPARKLE_LAUNCHER_CORE_LEVEL_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedContentReadiness.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedLevelReadiness.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/AssetPackSyncPlanner.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelSelectionCommit.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelSelectionWriter.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelOperationProcessRequests.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelRunOperationProcessRequests.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/ExternalCapture/ExternalCaptureDiscovery.h
 )
 
