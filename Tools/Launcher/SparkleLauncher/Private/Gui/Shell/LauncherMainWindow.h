@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Gui/Style/LauncherIconLibrary.h"
-#include "Gui/Operations/LauncherOperationRequest.h"
+#include "Operations/LauncherOperationExecution.h"
 
 #include <QtCore/QPointer>
 #include <QtCore/QString>
@@ -40,7 +40,7 @@ namespace SparkleLauncher
 		void ScheduleUiRefresh();
 		void RegisterFocusable(QWidget* widget);
 		void ConfigureTabOrder();
-		QString StartOperation(LauncherOperationRequest request, const QString& title);
+		QString StartOperation(LauncherOperationInputs request, const QString& title);
 
 		std::filesystem::path m_workspaceRoot;
 		LauncherSettings& m_settings;

@@ -1,10 +1,11 @@
 #pragma once
 
-#include "Gui/Operations/LauncherOperationRequest.h"
+#include "Operations/LauncherOperationExecution.h"
 #include "SparkleLauncher/OperationModel.h"
 
 #include <functional>
 #include <memory>
+#include <string>
 #include <string_view>
 
 namespace SparkleLauncher
@@ -22,7 +23,7 @@ namespace SparkleLauncher
 		LauncherOperationService(const LauncherOperationService&) = delete;
 		LauncherOperationService& operator=(const LauncherOperationService&) = delete;
 
-		void Launch(LauncherOperationRequest request, StartCallback startCallback, OutputCallback outputCallback, CompletionCallback completionCallback);
+		void Launch(std::string runId, LauncherOperationInputs inputs, StartCallback startCallback, OutputCallback outputCallback, CompletionCallback completionCallback);
 		bool Cancel(std::string_view runId);
 
 	private:

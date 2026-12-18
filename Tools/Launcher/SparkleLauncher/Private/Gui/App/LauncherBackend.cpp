@@ -21,11 +21,11 @@ namespace SparkleLauncher
 
 	LauncherBackend::~LauncherBackend() = default;
 
-	void LauncherBackend::RunOperation(LauncherOperationRequest request)
+	void LauncherBackend::RunOperation(const QString& runId, LauncherOperationInputs inputs)
 	{
-		const QString runId = request.RunId;
 		m_operationService->Launch(
-		    std::move(request),
+		    runId.toStdString(),
+		    std::move(inputs),
 		    [this, runId]() { QMetaObject::invokeMethod(this, [this, runId]() { emit OperationStarted(runId); }, Qt::QueuedConnection); },
 		    [this, runId](std::string_view output) { QueueOperationOutput(runId, std::string(output)); },
 		    [this, runId](OperationRecord record) { QueueOperationFinished(runId, std::move(record)); });

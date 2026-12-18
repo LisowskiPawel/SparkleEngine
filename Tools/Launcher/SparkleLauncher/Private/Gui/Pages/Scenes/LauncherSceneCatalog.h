@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Gui/Operations/LauncherOperationRequest.h"
+#include "Operations/LauncherOperationExecution.h"
 #include "Gui/Models/LauncherLevelUiModel.h"
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
@@ -26,7 +26,7 @@ namespace SparkleLauncher
 		LauncherSceneCatalog(
 		    const std::filesystem::path& workspaceRoot,
 		    LauncherSettings& settings,
-		    std::function<QString(LauncherOperationRequest, const QString&)> startOperation,
+		    std::function<QString(LauncherOperationInputs, const QString&)> startOperation,
 		    QWidget& dialogParent);
 		~LauncherSceneCatalog() override;
 		void AddSceneSelection(QVBoxLayout& layout, QScrollArea& scrollArea);
@@ -42,7 +42,7 @@ namespace SparkleLauncher
 
 		const std::filesystem::path& m_workspaceRoot;
 		LauncherSettings& m_settings;
-		std::function<QString(LauncherOperationRequest, const QString&)> m_startOperation;
+		std::function<QString(LauncherOperationInputs, const QString&)> m_startOperation;
 		QWidget& m_dialogParent;
 		QString m_openingRunId;
 		QString m_openingLevelId;

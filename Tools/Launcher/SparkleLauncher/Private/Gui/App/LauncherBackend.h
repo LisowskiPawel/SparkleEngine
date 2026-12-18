@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Gui/Operations/LauncherOperationRequest.h"
+#include "Operations/LauncherOperationExecution.h"
 #include "SparkleLauncher/OperationModel.h"
 
 #include <QtCore/QMetaType>
@@ -24,7 +24,7 @@ namespace SparkleLauncher
 		explicit LauncherBackend(QObject* parent = nullptr);
 		~LauncherBackend() override;
 
-		void RunOperation(LauncherOperationRequest request);
+		void RunOperation(const QString& runId, LauncherOperationInputs inputs);
 		bool CancelOperation(const QString& runId);
 
 	signals:

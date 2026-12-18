@@ -16,7 +16,7 @@ namespace SparkleLauncher
 		struct Run
 		{
 			std::string Id;
-			LauncherOperationRequest Request;
+			LauncherOperationInputs Inputs;
 			OperationRecord Record;
 			StartCallback Start;
 			OutputCallback Output;
@@ -44,7 +44,7 @@ namespace SparkleLauncher
 			try
 			{
 				run.Start();
-				run.Record = ExecuteLauncherOperation(run.Request.Inputs, run.Stop.get_token(), run.Output);
+				run.Record = ExecuteLauncherOperation(run.Inputs, run.Stop.get_token(), run.Output);
 			}
 			catch (const std::exception& error)
 			{
@@ -111,14 +111,13 @@ namespace SparkleLauncher
 
 	LauncherOperationService::~LauncherOperationService() = default;
 
-	void LauncherOperationService::Launch(LauncherOperationRequest request, StartCallback start, OutputCallback output, CompletionCallback completion)
+	void LauncherOperationService::Launch(std::string runId, LauncherOperationInputs inputs, StartCallback start, OutputCallback output, CompletionCallback completion)
 	{
 		auto& owner = *m_implementation;
-		const auto id = request.RunId.toStdString();
-		auto record = DescribeLauncherOperation(request.Inputs);
+		auto record = DescribeLauncherOperation(inputs);
 
 		std::unique_lock lock(owner.Mutex);
-		if (owner.Runs.size() == Implementation::MaximumRuns || std::ranges::find(owner.Runs, id, &Implementation::Run::Id) != owner.Runs.end())
+		if (owner.Runs.size() == Implementation::MaximumRuns || std::ranges::find(owner.Runs, runId, &Implementation::Run::Id) != owner.Runs.end())
 		{
 			lock.unlock();
 			SetOperationFailure(record, OperationProblemKind::Prerequisite, "Launcher operation queue is full or already owns this run.", "Wait for a running operation to settle.");
@@ -126,16 +125,16 @@ namespace SparkleLauncher
 			completion(std::move(record));
 			return;
 		}
-		owner.Runs.push_back({id, std::move(request), std::move(record), std::move(start), std::move(output), std::move(completion), {}, false});
+		owner.Runs.push_back({std::move(runId), std::move(inputs), std::move(record), std::move(start), std::move(output), std::move(completion), {}, false});
 		lock.unlock();
 		owner.Changed.notify_one();
 	}
 
-	bool LauncherOperationService::Cancel(std::string_view id)
+	bool LauncherOperationService::Cancel(std::string_view runId)
 	{
 		auto& owner = *m_implementation;
 		std::unique_lock lock(owner.Mutex);
-		const auto run = std::ranges::find(owner.Runs, id, &Implementation::Run::Id);
+		const auto run = std::ranges::find(owner.Runs, runId, &Implementation::Run::Id);
 		if (run == owner.Runs.end())
 		{
 			return false;

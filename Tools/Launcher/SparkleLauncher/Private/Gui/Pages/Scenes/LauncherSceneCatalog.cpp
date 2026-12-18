@@ -23,7 +23,7 @@ namespace SparkleLauncher
 	LauncherSceneCatalog::LauncherSceneCatalog(
 	    const std::filesystem::path& workspaceRoot,
 	    LauncherSettings& settings,
-	    std::function<QString(LauncherOperationRequest, const QString&)> startOperation,
+	    std::function<QString(LauncherOperationInputs, const QString&)> startOperation,
 	    QWidget& dialogParent) :
 	    QObject(&dialogParent),
 	    m_workspaceRoot(workspaceRoot),
@@ -140,15 +140,14 @@ namespace SparkleLauncher
 			{
 				inputs.ShaderExportPath = m_settings.ShaderExportPath().toStdWString();
 			}
-			LauncherOperationRequest request{.Inputs = std::move(inputs)};
 			const QString titlePrefix = m_settings.RunMode() == QStringLiteral("game") ? QStringLiteral("Run ") : QStringLiteral("Open ");
 			m_openingLevelId = level->Id;
-			m_openingRunId = m_startOperation(std::move(request), titlePrefix + level->DisplayName);
+			m_openingRunId = m_startOperation(std::move(inputs), titlePrefix + level->DisplayName);
 			Refresh();
 		}
 		else if (action == level->Action && action == LauncherLevelAction::Sync)
 		{
-			LauncherOperationRequest request{.Inputs = LevelOperationRequest{.WorkspaceRoot = m_workspaceRoot, .LevelId = level->Id.toStdString()}};
+			LevelOperationRequest request{.WorkspaceRoot = m_workspaceRoot, .LevelId = level->Id.toStdString()};
 			m_startOperation(std::move(request), QStringLiteral("Sync %1").arg(level->DisplayName));
 		}
 		else if (action == level->Action && action == LauncherLevelAction::Details)
