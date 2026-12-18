@@ -33,11 +33,6 @@ namespace SparkleTools
 		return Paths::Normalize(cookedShaderRoot / "ShaderDependencies.sdep");
 	}
 
-	std::filesystem::path ThirdPartyBuildDirectory(const std::filesystem::path& buildDirectory)
-	{
-		return buildDirectory / SPARKLE_THIRD_PARTY_BUILD_SUBDIRECTORY;
-	}
-
 	ToolOutputPaths ResolveToolOutputPaths(const std::filesystem::path& workspaceRoot)
 	{
 		return ResolveToolOutputPaths(workspaceRoot, SPARKLE_ARTIFACT_VARIANT_NAME);
@@ -63,7 +58,6 @@ namespace SparkleTools
 
 		return ToolOutputPaths{
 		    .BuildRoot = buildRoot,
-		    .DependencyCacheRoot = normalizedRoot / SPARKLE_SOURCE_CACHE_SUBDIRECTORY,
 		    .ArtifactRoot = artifactRoot,
 		    .ProductRoot = productRoot,
 		    .DiagnosticsRoot = artifactRoot / "diagnostics",
@@ -84,11 +78,6 @@ namespace SparkleTools
 	std::filesystem::path ToolOutputPaths::ToolScratchDirectory(std::string_view toolName, std::string_view profileName) const
 	{
 		return BuildRoot / "private" / "tools" / std::string(toolName) / std::string(profileName);
-	}
-
-	std::filesystem::path ToolOutputPaths::LauncherBuildDirectory() const
-	{
-		return BuildRoot / "private" / "tools" / "SparkleLauncher";
 	}
 
 	ToolTargetOutputPaths ToolOutputPaths::ShowcaseTargetOutputs(std::string_view productRole, std::string_view profileName) const

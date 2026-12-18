@@ -12,10 +12,9 @@
 sparkle_declare_git_dependency(spirv_reflect
     https://github.com/KhronosGroup/SPIRV-Reflect.git
     b4dc70d8e6ac30c719a2d05b8ad05e1d277c92b4
-    ID spirv-reflect VERSION "b4dc70d8e6ac30c719a2d05b8ad05e1d277c92b4" PACKAGE_NAME "SPIRV-Reflect"
     REQUIRED_PATHS spirv_reflect.c spirv_reflect.h include/spirv/unified1/spirv.h LICENSE)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

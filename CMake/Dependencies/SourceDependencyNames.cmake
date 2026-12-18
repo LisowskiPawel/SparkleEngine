@@ -1,0 +1,24 @@
+set(_sparkle_source_dependencies
+    cli11
+    enkits
+    nlohmann_json
+    sdl3
+    imgui
+    cgltf
+    mikktspace
+    stb
+    tinyexr
+    spdlog
+    boost-process
+    zlib
+    assimp
+    ozz_animation
+    directxtex
+    spirv-reflect
+    shadermake
+    editor-icons
+    nvidia-streamline
+    winpixeventruntime
+    vma
+    d3d12ma
+)

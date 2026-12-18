@@ -5,19 +5,20 @@
 #include "ProjectLevelCatalog.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "SparkleLauncher/ToolResolver.h"
+#include "Core/Public/Environment/EnvironmentVariables.h"
 #include "ToolOutputPaths.h"
 
 #include <algorithm>
 #include <set>
-#include <utility>
+#include <sstream>
+#include <system_error>
 
 namespace SparkleLauncher
 {
 	const std::vector<LevelOperationDefinition>& GetLevelOperationDefinitions()
 	{
 		static const std::vector<LevelOperationDefinition> definitions = {
-		    {"levels.sync", "Sync Levels", "Select levels and acquire their asset packs without changing code, workspace, or SDK dependencies."},
+		    {"levels.sync", "Sync Levels", "Acquire assets for a level and select it for cooking. Omit --level to sync the existing selection."},
 		};
 
 		return definitions;
@@ -30,61 +31,83 @@ namespace SparkleLauncher
 		return found == definitions.end() ? nullptr : &*found;
 	}
 
+	static std::filesystem::path FindCMakeExecutable()
+	{
+		std::string searchPath;
+		Environment::TryGetVariable("PATH", searchPath);
+		std::istringstream paths(searchPath);
+		std::error_code error;
+		for (std::string directory; std::getline(paths, directory, ';');)
+		{
+			if (directory.empty())
+			{
+				continue;
+			}
+			const auto candidate = std::filesystem::path(directory) / "cmake.exe";
+			if (std::filesystem::is_regular_file(candidate, error))
+			{
+				return candidate;
+			}
+		}
+
+		std::string overridePath;
+		if (Environment::TryGetVariable("SPARKLE_CMAKE_EXE", overridePath) && std::filesystem::is_regular_file(overridePath, error))
+		{
+			return overridePath;
+		}
+
+		std::string programFiles;
+		if (Environment::TryGetVariable("ProgramFiles", programFiles))
+		{
+			const auto installed = std::filesystem::path(programFiles) / "CMake/bin/cmake.exe";
+			if (std::filesystem::is_regular_file(installed, error))
+			{
+				return installed;
+			}
+		}
+		return {};
+	}
+
 	static void PlanLevelSync(LevelOperationPlan& plan)
 	{
 		const auto root = SparkleTools::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 		const auto catalog = LoadProjectLevelCatalog(root);
-		const auto requestedIds = std::exchange(plan.Request.RequestedLevelIds, {});
 		std::set<const ProjectAssetPack*> scheduled;
-		const auto planLevel = [&](const ProjectLevelCatalogEntry& level)
+		for (const auto& level : catalog.levels)
 		{
-			auto acquisition = PlanLevelAcquisition(catalog, level);
+			const bool bInclude = plan.Request.LevelId.empty() ? level.bSelected : level.id == plan.Request.LevelId;
+			if (!bInclude)
+			{
+				continue;
+			}
+
+			const auto acquisition = PlanLevelAcquisition(catalog, level);
 			if (!acquisition.Blocker.empty())
 			{
-				if (!plan.Request.bSelectAvailableLevels)
-				{
-					throw Diagnostics::Error(acquisition.Blocker);
-				}
-				plan.ReadinessMessages.push_back(std::move(acquisition.Blocker));
-				return;
+				throw Diagnostics::Error(acquisition.Blocker);
 			}
-			plan.Request.RequestedLevelIds.push_back(level.id);
+			plan.LevelIds.push_back(level.id);
 			if (const auto* pack = acquisition.Pack; pack != nullptr && scheduled.insert(pack).second)
 			{
+				if (plan.CMakePath.empty())
+				{
+					plan.CMakePath = FindCMakeExecutable();
+					if (plan.CMakePath.empty())
+					{
+						throw Diagnostics::Error("Install CMake for asset pack downloads, add it to PATH or set SPARKLE_CMAKE_EXE.");
+					}
+				}
 				plan.Steps.push_back(MakeAssetPackSyncStep(plan, *pack));
 			}
-		};
+		}
 
-		if (plan.Request.bSelectAvailableLevels || requestedIds.empty())
+		if (!plan.Request.LevelId.empty() && plan.LevelIds.empty())
 		{
-			for (const auto& level : catalog.levels)
-			{
-				const bool bInclude = plan.Request.bSelectAvailableLevels ? level.id != "Empty" : level.bSelected;
-				if (bInclude)
-				{
-					planLevel(level);
-				}
-			}
-		}
-		else
-		{
-			for (const auto& id : requestedIds)
-			{
-				const auto level = std::ranges::find(catalog.levels, id, &ProjectLevelCatalogEntry::id);
-				if (level == catalog.levels.end())
-				{
-					throw Diagnostics::Error("Requested level '" + id + "' is not present in the level catalog.");
-				}
-				planLevel(*level);
-			}
-		}
-		if (plan.Request.bSelectAvailableLevels && plan.Request.RequestedLevelIds.empty() && plan.ReadinessMessages.empty())
-		{
-			throw Diagnostics::Error("No levels have a supported synchronization path.");
+			throw Diagnostics::Error("Requested level '" + plan.Request.LevelId + "' is not present in Levels.catalog.");
 		}
 	}
 
-	static bool InspectLevelSyncTools(LevelOperationPlan& plan)
+	static bool RequireLevelSyncWorkspace(LevelOperationPlan& plan)
 	{
 		std::error_code error;
 		const bool bScriptPresent = std::filesystem::is_regular_file(plan.Request.WorkspaceRoot / "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake", error);
@@ -93,13 +116,6 @@ namespace SparkleLauncher
 			plan.ReadinessMessages.push_back("Asset sync requires the source acquisition script. Open the matching source checkout to use this developer tool.");
 			return false;
 		}
-		const ToolResolveResult cmake = ResolveKnownTool(KnownTool::CMake);
-		if (!cmake.bFound)
-		{
-			plan.ReadinessMessages.push_back(cmake.FailureReason);
-			return false;
-		}
-		plan.CMakePath = cmake.Path;
 		return true;
 	}
 
@@ -116,14 +132,14 @@ namespace SparkleLauncher
 		}
 		plan.Request = request;
 		plan.Operation = MakeOperationRecord(definition->Id, definition->DisplayName);
-		if (!InspectLevelSyncTools(plan))
+		if (!RequireLevelSyncWorkspace(plan))
 		{
 			return plan;
 		}
 		try
 		{
 			PlanLevelSync(plan);
-			plan.bCanRun = !plan.Request.bSelectAvailableLevels || !plan.Request.RequestedLevelIds.empty();
+			plan.bCanRun = true;
 		}
 		catch (const Diagnostics::Error& error)
 		{

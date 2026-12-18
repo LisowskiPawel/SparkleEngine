@@ -2,10 +2,9 @@ set(_sparkle_spdlog_revision 27cb4c76708608465c413f6d0e6b8d99a4d84302)
 sparkle_declare_git_dependency(spdlog
     https://github.com/gabime/spdlog.git
     ${_sparkle_spdlog_revision}
-    ID spdlog VERSION "1.14.1" PACKAGE_NAME "spdlog"
     REQUIRED_PATHS CMakeLists.txt include/spdlog/spdlog.h LICENSE include/spdlog/fmt/bundled/core.h include/spdlog/fmt/bundled/fmt.license.rst)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

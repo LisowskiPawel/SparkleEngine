@@ -20,8 +20,7 @@ namespace SparkleLauncher
 	struct LevelOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
-		std::vector<std::string> RequestedLevelIds;
-		bool bSelectAvailableLevels = false;
+		std::string LevelId;
 	};
 
 	struct LevelOperationStep
@@ -36,6 +35,7 @@ namespace SparkleLauncher
 		LevelOperationRequest Request;
 		std::filesystem::path CMakePath;
 		std::vector<LevelOperationStep> Steps;
+		std::vector<std::string> LevelIds;
 		std::vector<std::string> ReadinessMessages;
 		bool bCanRun = false;
 	};

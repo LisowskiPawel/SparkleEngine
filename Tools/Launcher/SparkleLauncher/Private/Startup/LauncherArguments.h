@@ -1,6 +1,5 @@
 #pragma once
 
-#include "SparkleLauncher/MaintenanceOperations.h"
 #include "SparkleLauncher/LevelRunOperations.h"
 
 #include <filesystem>
@@ -20,8 +19,6 @@ namespace SparkleLauncher
 		std::string GraphicsApi = "d3d12";
 		bool bEnableGpuCrashDebugging = false;
 		std::filesystem::path ShaderExportPath;
-		CleanScope RequestedCleanScope = CleanScope::Content;
-		bool bCleanConfirmed = false;
 		bool bShowHelp = false;
 	};
 

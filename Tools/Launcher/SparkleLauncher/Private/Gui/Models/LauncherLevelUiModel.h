@@ -34,11 +34,6 @@ namespace SparkleLauncher
 		QString ActionText;
 		QPixmap Artwork;
 		LauncherLevelAction Action = LauncherLevelAction::None;
-		bool bSelected = false;
-		bool bSourceReady = false;
-		bool bReady = false;
-		bool bCanPrepare = false;
-		bool bCanSync = false;
 	};
 
 	class LauncherLevelUiModel final : public QAbstractListModel

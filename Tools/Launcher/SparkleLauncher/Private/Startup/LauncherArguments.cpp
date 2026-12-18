@@ -35,15 +35,6 @@ namespace SparkleLauncher
 		return names;
 	}
 
-	static void ParseCleanScope(LauncherShellArguments& arguments, const std::string& value)
-	{
-		const bool bParsed = TryParseCleanScope(value, arguments.RequestedCleanScope);
-		if (!bParsed)
-		{
-			throw CLI::ValidationError("--clean-scope", "unsupported clean scope '" + value + "'");
-		}
-	}
-
 	static std::string ValidateOperationId(const std::string& value)
 	{
 		return value.starts_with('-') ? "requires an operation id" : "";
@@ -80,7 +71,7 @@ namespace SparkleLauncher
 		app.allow_windows_style_options(false);
 		app.allow_extras()->prefix_command();
 		// These options leave GUI startup selected; the root subgroup also supports separate GUI parsing.
-		CLI::App* guiOptions = app.add_option_group("Workspace and confirmation");
+		CLI::App* guiOptions = app.add_option_group("Workspace and profiles");
 		CLI::App* rootOptions = guiOptions->add_option_group("+Workspace root");
 		rootOptions->add_option("--root", arguments.StartPath, "Workspace root.")->type_name("PATH")->group("Workspace");
 		app.add_flag("--help,-h", arguments.bShowHelp, "Show help (also /?).");
@@ -102,12 +93,6 @@ namespace SparkleLauncher
 		guiOptions->option_defaults()->group("Operations");
 
 		app.add_option("--run", arguments.RunOperationId, "Execute an operation.")->check(CLI::Validator(ValidateOperationId, ""))->type_name("ID");
-
-		guiOptions->option_defaults()->group("Cleanup");
-
-		guiOptions->add_option_function<std::string>("--clean-scope", std::bind_front(ParseCleanScope, std::ref(arguments)), "Clean scope: all, content, native or third-party.");
-
-		guiOptions->add_flag("--confirm-clean", arguments.bCleanConfirmed, "Confirm cleanup of the selected generated output.");
 
 		app.option_defaults()->group("GPU diagnostics");
 
@@ -229,7 +214,7 @@ namespace SparkleLauncher
 
 	bool ParseLauncherShellArguments(int argc, char** argv, LauncherShellArguments& outArguments, std::ostream& error)
 	{
-		CLI::App app("Sync, clean and launch Sparkle workspaces.", "SparkleLauncher");
+		CLI::App app("Sync and launch Showcase levels.", "SparkleLauncher");
 		ConfigureLauncherOptions(app, outArguments);
 		try
 		{
@@ -253,7 +238,7 @@ namespace SparkleLauncher
 	void PrintLauncherShellUsage(std::ostream& output)
 	{
 		LauncherShellArguments arguments;
-		CLI::App app("Sync, clean and launch Sparkle workspaces.", "SparkleLauncher");
+		CLI::App app("Sync and launch Showcase levels.", "SparkleLauncher");
 		ConfigureLauncherOptions(app, arguments);
 		output << app.help();
 		output << "\nOperations:\n";

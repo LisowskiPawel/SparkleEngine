@@ -76,14 +76,20 @@ namespace SparkleLauncher
 		}
 
 		const auto root = SparkleTools::ShowcaseDirectory(plan.Request.WorkspaceRoot);
-		if (plan.Request.bSelectAvailableLevels)
+		if (cancellation.stop_requested())
 		{
-			if (!CommitLevelSelection(root, plan.Request.RequestedLevelIds, true, operation))
+			MarkOperationFinished(operation, OperationStatus::Canceled);
+			return operation;
+		}
+
+		if (!plan.Request.LevelId.empty())
+		{
+			if (!CommitLevelSelection(root, plan.LevelIds, operation))
 			{
 				return operation;
 			}
 		}
-		else if (!plan.Steps.empty() && !VerifyAcquiredSources(root, plan.Request.RequestedLevelIds, operation))
+		else if (!VerifyAcquiredSources(root, plan.LevelIds, operation))
 		{
 			return operation;
 		}

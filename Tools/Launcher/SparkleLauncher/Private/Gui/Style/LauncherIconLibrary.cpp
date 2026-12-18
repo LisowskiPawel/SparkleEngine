@@ -86,14 +86,6 @@ namespace SparkleLauncher
 	{
 		switch (icon)
 		{
-			case LauncherIcon::Start:
-				return QChar(0xf135);
-			case LauncherIcon::Sync:
-				return QChar(0xf0ad);
-			case LauncherIcon::Run:
-				return QChar(0xf04b);
-			case LauncherIcon::Clean:
-				return QChar(0xf1de);
 			case LauncherIcon::Queued:
 				return QChar(0xf017);
 			case LauncherIcon::Running:

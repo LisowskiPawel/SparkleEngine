@@ -2,13 +2,6 @@ set(_sparkle_pix_root "${SPARKLE_SOURCE_CACHE_ROOT}/winpixeventruntime-src")
 set(_sparkle_pix_version "1.0.240308001")
 set(_sparkle_pix_archive "${SPARKLE_SOURCE_CACHE_ROOT}/winpixeventruntime.${_sparkle_pix_version}.nupkg")
 set(_sparkle_pix_required_paths Include/WinPixEventRuntime/pix3.h bin/x64/WinPixEventRuntime.lib bin/x64/WinPixEventRuntime.dll license.txt)
-get_filename_component(_cache_directory "${_sparkle_pix_root}" NAME)
-sparkle_record_source_dependency(winpixeventruntime VERSION "${_sparkle_pix_version}"
-    PACKAGE_NAME "WinPixEventRuntime"
-    CACHE_DIRECTORY "${_cache_directory}" REQUIRED_PATHS ${_sparkle_pix_required_paths})
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
-    return()
-endif()
 sparkle_ensure_archive_dependency(
     DISPLAY_NAME "WinPixEventRuntime"
     URL "https://api.nuget.org/v3-flatcontainer/winpixeventruntime/${_sparkle_pix_version}/winpixeventruntime.${_sparkle_pix_version}.nupkg"

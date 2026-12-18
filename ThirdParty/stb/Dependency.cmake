@@ -9,10 +9,9 @@ set(_sparkle_stb_revision 2c980bb59875b0d32144a71867fbdebb2f77cd20)
 sparkle_declare_git_dependency(stb
     https://github.com/nothings/stb.git
     ${_sparkle_stb_revision}
-    ID stb VERSION "${_sparkle_stb_revision}" PACKAGE_NAME "stb"
     REQUIRED_PATHS stb_image.h LICENSE)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

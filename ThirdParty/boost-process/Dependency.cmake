@@ -28,10 +28,9 @@ sparkle_declare_git_dependency(boost-process
     https://github.com/boostorg/boost.git ${SPARKLE_BOOST_REVISION}
     GIT_SUBMODULES ${_sparkle_boost_modules} tools/cmake
     GIT_SUBMODULES_RECURSE FALSE GIT_CONFIG submodule.fetchJobs=4
-    ID boost-process VERSION "${SPARKLE_BOOST_VERSION}" PACKAGE_NAME "Boost"
     REQUIRED_PATHS ${SPARKLE_BOOST_REQUIRED_PATHS})
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

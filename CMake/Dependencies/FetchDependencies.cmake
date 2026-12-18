@@ -1,32 +1,7 @@
 # Select source inputs; each recipe owns its pin, required files and native targets.
-set(_sparkle_source_dependencies
-    cli11
-    enkits
-    nlohmann_json
-    sdl3
-    imgui
-    cgltf
-    mikktspace
-    stb
-    tinyexr
-    spdlog
-    boost-process
-    zlib
-    assimp
-    ozz_animation
-    directxtex
-    spirv-reflect
-    shadermake
-    editor-icons
-    nvidia-streamline
-    winpixeventruntime
-    vma
-    d3d12ma
-)
+include("${CMAKE_CURRENT_LIST_DIR}/SourceDependencyNames.cmake")
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
-    # Read the same recipe declarations, without selecting or acquiring their sources.
-elseif(SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     if(NOT SPARKLE_SOURCE_DEPENDENCY_WORKER IN_LIST _sparkle_source_dependencies)
         message(FATAL_ERROR "Unknown source dependency '${SPARKLE_SOURCE_DEPENDENCY_WORKER}'.")
     endif()
@@ -58,7 +33,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/DependencySetup.cmake" NO_POLICY_SCOPE)
 
 set(SPARKLE_DEPENDENCY_RECIPES "${_sparkle_source_dependencies}")
 list(TRANSFORM SPARKLE_DEPENDENCY_RECIPES APPEND "/Dependency.cmake")
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/CMakeLists.txt")
 else()
     add_subdirectory("${SPARKLE_REPOSITORY_ROOT}/ThirdParty" "${FETCHCONTENT_BASE_DIR}/recipes")

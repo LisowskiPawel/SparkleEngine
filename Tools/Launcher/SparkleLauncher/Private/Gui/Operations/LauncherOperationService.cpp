@@ -1,7 +1,5 @@
 #include "Gui/Operations/LauncherOperationService.h"
 
-#include "Gui/Operations/LauncherOperationAccess.h"
-
 #include <algorithm>
 #include <array>
 #include <condition_variable>
@@ -25,7 +23,6 @@ namespace SparkleLauncher
 			StartCallback Start;
 			OutputCallback Output;
 			CompletionCallback Completion;
-			OperationAccess Access;
 			std::stop_source Stop;
 			bool bRunning = false;
 		};
@@ -68,15 +65,8 @@ namespace SparkleLauncher
 					return;
 				}
 				run.Start();
-				if (run.Request.ConfirmedClean)
-				{
-					run.Record = RunLauncherOperationPlan(std::move(*run.Request.ConfirmedClean), run.Output, run.Stop.get_token());
-				}
-				else
-				{
-					const auto operationId = run.Request.OperationId.toStdString();
-					run.Record = ExecuteLauncherOperation(operationId, run.Request.Inputs, run.Stop.get_token(), run.Output);
-				}
+				const auto operationId = run.Request.OperationId.toStdString();
+				run.Record = ExecuteLauncherOperation(operationId, run.Request.Inputs, run.Stop.get_token(), run.Output);
 			}
 			catch (const std::exception& error)
 			{
@@ -97,27 +87,8 @@ namespace SparkleLauncher
 
 		bool CanStart(const Run& candidate) const
 		{
-			if (candidate.bRunning)
-			{
-				return false;
-			}
-			if (candidate.Stop.stop_requested())
-			{
-				return true;
-			}
-			bool bEarlier = true;
-			for (const auto& run : Runs)
-			{
-				if (&run == &candidate)
-				{
-					bEarlier = false;
-				}
-				else if ((bEarlier || run.bRunning) && Conflicts(run.Access, candidate.Access))
-				{
-					return false;
-				}
-			}
-			return true;
+			// Sync writes the catalog consulted by launch. Same-kind requests also share their operation log.
+			return !candidate.bRunning && (&candidate == &Runs.front() || candidate.Stop.stop_requested());
 		}
 
 		void Work(std::stop_token shutdown)
@@ -176,11 +147,6 @@ namespace SparkleLauncher
 		auto& owner = *m_implementation;
 		const auto id = request.RunId.isEmpty() ? request.OperationId.toStdString() : request.RunId.toStdString();
 		const auto operationId = request.OperationId.toStdString();
-		if (const auto* clean = std::get_if<MaintenanceOperationRequest>(&request.Inputs); clean && !request.ConfirmedClean)
-		{
-			request.ConfirmedClean.emplace(PlanLauncherOperation(operationId, *clean));
-		}
-		const auto access = ResolveOperationAccess(request);
 		auto record = MakeOperationRecord(operationId, std::move(title));
 
 		std::unique_lock lock(owner.Mutex);
@@ -192,7 +158,7 @@ namespace SparkleLauncher
 			completion(std::move(record));
 			return;
 		}
-		owner.Runs.push_back({id, std::move(request), std::move(record), std::move(start), std::move(output), std::move(completion), access, {}, false});
+		owner.Runs.push_back({id, std::move(request), std::move(record), std::move(start), std::move(output), std::move(completion), {}, false});
 		lock.unlock();
 		owner.Changed.notify_all();
 	}

@@ -55,16 +55,6 @@ namespace SparkleLauncher::LauncherUi
 		inline constexpr int DefaultSize = 14;
 	}
 
-	namespace Shell
-	{
-		inline constexpr int RailWidth = 168;
-		inline constexpr int RailItemMinHeight = 48;
-		inline constexpr int RailIconSize = 16;
-		inline constexpr int RailTopPadding = 10;
-		inline constexpr int RailBottomPadding = 12;
-		inline constexpr int RailGroupSpacing = 4;
-	}
-
 	namespace ContextSelector
 	{
 		inline constexpr int ComboHeight = 26;
@@ -94,27 +84,13 @@ namespace SparkleLauncher::LauncherUi
 
 	namespace Row
 	{
-		inline constexpr int InlineStatusWidth = 88;
 		inline constexpr int StatusActionWidth = 88;
 		inline constexpr int StatusActionHeight = 28;
 	}
 
 	namespace Page
 	{
-		inline constexpr int MaxContentWidth = 1280;
-		inline constexpr int Spacing = 12;
 		inline constexpr int BottomMargin = 32;
-		inline const QMargins ContentMargins{36, 28, 36, BottomMargin};
-		inline const QMargins SceneSelectionMargins{0, 0, 0, BottomMargin};
-	}
-
-	namespace ActionMeta
-	{
-		inline constexpr int Spacing = 10;
-		inline constexpr int PrimaryButtonWidth = 136;
-		inline constexpr int SecondaryButtonWidth = 88;
-		inline constexpr int ButtonHeight = 36;
-		inline const QMargins Margins{Page::ContentMargins.left(), 8, Page::ContentMargins.right(), 8};
 	}
 
 	namespace TextEdit
@@ -129,20 +105,6 @@ namespace SparkleLauncher::LauncherUi
 		inline constexpr int CompactMaxHeight = 128;
 		inline constexpr int ProminentMinHeight = 136;
 		inline constexpr int MaxHeight = 220;
-	}
-
-	namespace ScopeSelection
-	{
-		inline constexpr int ContentMinWidth = 760;
-		inline constexpr int ContentMaxWidth = 1208;
-		inline const QMargins RowMargins{16, 11, 16, 11};
-	}
-
-	namespace Option
-	{
-		inline constexpr int GroupSpacing = 4;
-		inline constexpr int StatusDetailSpacing = 1;
-		inline const QMargins GroupMargins{0, 6, 0, 6};
 	}
 
 	namespace Activity
@@ -183,6 +145,10 @@ namespace SparkleLauncher::LauncherUi
 
 	namespace Scenes
 	{
+		inline constexpr int ReloadButtonHeight = 36;
+		inline constexpr int CatalogSpacing = 4;
+		inline const QMargins CatalogMargins{0, 6, 0, 6};
+
 		inline constexpr int BodyLeft = 36;
 		inline constexpr int BodyTop = 26;
 		inline constexpr int BodyRight = 36;

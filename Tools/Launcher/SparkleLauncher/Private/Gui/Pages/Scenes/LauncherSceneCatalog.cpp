@@ -2,7 +2,7 @@
 #include "Gui/Pages/Scenes/LauncherSceneView.h"
 #include "Gui/Widgets/LauncherSceneWidgets.h"
 #include "Gui/Style/LauncherUiDesign.h"
-#include "Gui/Widgets/LauncherOptionWidgets.h"
+#include <QtWidgets/QFrame>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QLabel>
 
@@ -45,8 +45,6 @@ namespace SparkleLauncher
 	void LauncherSceneCatalog::Refresh()
 	{
 		m_levelModel.Refresh(m_workspaceRoot, m_settings, m_startingLevelRunId.isEmpty() ? QString() : m_startingLevelId);
-		const bool bCanSync = std::ranges::any_of(m_levelModel.Levels(), [](const auto& level) { return level.Id != "Empty" && level.bCanPrepare; });
-		emit SyncAvailabilityChanged(bCanSync);
 		if (m_catalogMessage != nullptr)
 		{
 			QString message = m_levelModel.Error();
@@ -69,14 +67,6 @@ namespace SparkleLauncher
 		}
 	}
 
-	void LauncherSceneCatalog::SyncAllLevels()
-	{
-		LauncherOperationRequest request{
-		    .OperationId = "levels.sync",
-		    .Inputs = LevelOperationRequest{.WorkspaceRoot = m_workspaceRoot, .bSelectAvailableLevels = true}};
-		m_startOperation(std::move(request), QStringLiteral("Sync Available Levels"));
-	}
-
 	void LauncherSceneCatalog::AddSceneSelection(QVBoxLayout& layout, QScrollArea& scrollArea)
 	{
 		layout.addWidget(CreateSceneHeroCard(m_workspaceRoot, layout.parentWidget()));
@@ -87,20 +77,29 @@ namespace SparkleLauncher
 		bodyLayout
 		    ->setContentsMargins(LauncherUi::Scenes::BodyLeft, LauncherUi::Scenes::BodyTop, LauncherUi::Scenes::BodyRight - LauncherUi::MapCatalog::HorizontalSpacing, LauncherUi::Scenes::BodyBottom);
 		bodyLayout->setSpacing(LauncherUi::Scenes::SectionSpacing);
-		QVBoxLayout* catalogue = AddOptionGroup(*bodyLayout, "Levels", QString());
-		m_catalogMessage = new QLabel(catalogue->parentWidget());
+		auto* catalogFrame = new QFrame(body);
+		catalogFrame->setObjectName("SceneCatalog");
+		auto* catalogLayout = new QVBoxLayout(catalogFrame);
+		catalogLayout->setContentsMargins(LauncherUi::Scenes::CatalogMargins);
+		catalogLayout->setSpacing(LauncherUi::Scenes::CatalogSpacing);
+		auto* title = new QLabel("Levels", catalogFrame);
+		title->setObjectName("SceneCatalogTitle");
+		catalogLayout->addWidget(title);
+		bodyLayout->addWidget(catalogFrame);
+
+		m_catalogMessage = new QLabel(catalogFrame);
 		m_catalogMessage->setObjectName("MutedLabel");
 		m_catalogMessage->setWordWrap(true);
-		catalogue->addWidget(m_catalogMessage);
-		m_reloadCatalogButton = new QPushButton("Reload Catalog", catalogue->parentWidget());
+		catalogLayout->addWidget(m_catalogMessage);
+		m_reloadCatalogButton = new QPushButton("Reload Catalog", catalogFrame);
 		m_reloadCatalogButton->setObjectName("SecondaryButton");
-		m_reloadCatalogButton->setMinimumHeight(LauncherUi::ActionMeta::ButtonHeight);
+		m_reloadCatalogButton->setMinimumHeight(LauncherUi::Scenes::ReloadButtonHeight);
 		connect(m_reloadCatalogButton, &QPushButton::clicked, this, &LauncherSceneCatalog::CatalogReloadRequested);
-		catalogue->addWidget(m_reloadCatalogButton, 0, Qt::AlignLeft);
+		catalogLayout->addWidget(m_reloadCatalogButton, 0, Qt::AlignLeft);
 		emit FocusableWidgetCreated(m_reloadCatalogButton);
 		Refresh();
-		m_view = new LauncherSceneView(m_levelModel, catalogue->parentWidget(), [this](QWidget* widget) { emit FocusableWidgetCreated(widget); });
-		catalogue->addWidget(m_view);
+		m_view = new LauncherSceneView(m_levelModel, catalogFrame, [this](QWidget* widget) { emit FocusableWidgetCreated(widget); });
+		catalogLayout->addWidget(m_view);
 		connect(m_view, &LauncherSceneView::ActionRequested, this, &LauncherSceneCatalog::DispatchAction);
 		connect(
 		    m_view,
@@ -163,9 +162,7 @@ namespace SparkleLauncher
 		}
 		else if (action == level.Action && action == LauncherLevelAction::Sync)
 		{
-			LauncherOperationRequest request{
-			    .OperationId = "levels.sync",
-			    .Inputs = LevelOperationRequest{.WorkspaceRoot = m_workspaceRoot, .RequestedLevelIds = {level.Id.toStdString()}}};
+			LauncherOperationRequest request{.OperationId = "levels.sync", .Inputs = LevelOperationRequest{.WorkspaceRoot = m_workspaceRoot, .LevelId = level.Id.toStdString()}};
 			m_startOperation(std::move(request), QStringLiteral("Sync %1").arg(level.DisplayName));
 		}
 		else if (action == level.Action && action == LauncherLevelAction::Details)

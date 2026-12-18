@@ -7,10 +7,9 @@ set(_sparkle_tinyexr_revision 6e8cac308cdf4d717078f3f37c4aa39bf3b356b4)
 sparkle_declare_git_dependency(tinyexr
     https://github.com/syoyo/tinyexr.git
     ${_sparkle_tinyexr_revision}
-    ID tinyexr VERSION "1.0.7" PACKAGE_NAME "tinyexr"
     REQUIRED_PATHS tinyexr.h)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

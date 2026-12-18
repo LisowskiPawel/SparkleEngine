@@ -1,13 +1,11 @@
 set(_vma_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/VmaCopyMappingLifetime.patch")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_vma_patch}")
-file(SHA256 "${_vma_patch}" _vma_patch_hash)
 sparkle_declare_git_dependency(sparkle_vma
     https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git
     009ecd192c1289c7529bff248a16cfe896254816
-    ID vma VERSION "009ecd192c1289c7529bff248a16cfe896254816 + patch-sha256:${_vma_patch_hash}" PACKAGE_NAME "VulkanMemoryAllocator"
     REQUIRED_PATHS include/vk_mem_alloc.h LICENSE.txt)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

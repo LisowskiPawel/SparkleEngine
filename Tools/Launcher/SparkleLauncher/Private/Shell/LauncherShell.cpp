@@ -12,18 +12,9 @@ namespace SparkleLauncher
 	static std::optional<LauncherOperationInputs> BuildLauncherShellInputs(const std::filesystem::path& workspaceRoot, const LauncherShellArguments& arguments)
 	{
 		const auto& operationId = arguments.RunOperationId;
-		if (operationId == SourceDependencySync.Id)
-		{
-			return SourceDependencySyncRequest{.WorkspaceRoot = workspaceRoot};
-		}
 		if (FindLevelOperationDefinition(operationId) != nullptr)
 		{
-			LevelOperationRequest request{.WorkspaceRoot = workspaceRoot};
-			if (!arguments.LevelId.empty())
-			{
-				request.RequestedLevelIds = {arguments.LevelId};
-			}
-			return request;
+			return LevelOperationRequest{.WorkspaceRoot = workspaceRoot, .LevelId = arguments.LevelId};
 		}
 		if (FindLevelRunOperationDefinition(operationId) != nullptr)
 		{
@@ -35,10 +26,6 @@ namespace SparkleLauncher
 			    .GraphicsApi = arguments.GraphicsApi,
 			    .bEnableGpuCrashDebugging = arguments.bEnableGpuCrashDebugging,
 			    .ShaderExportPath = arguments.ShaderExportPath};
-		}
-		if (FindMaintenanceOperationDefinition(operationId) != nullptr)
-		{
-			return MaintenanceOperationRequest{.WorkspaceRoot = workspaceRoot, .RequestedCleanScopes = {arguments.RequestedCleanScope}, .bDestructiveActionConfirmed = arguments.bCleanConfirmed};
 		}
 		return std::nullopt;
 	}

@@ -12,10 +12,9 @@ set(_sparkle_zlib_revision 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf)
 sparkle_declare_git_dependency(zlib
     https://github.com/madler/zlib.git
     ${_sparkle_zlib_revision}
-    ID zlib VERSION "1.3.1" PACKAGE_NAME "zlib"
     REQUIRED_PATHS CMakeLists.txt zlib.h LICENSE)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

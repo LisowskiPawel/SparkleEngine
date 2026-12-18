@@ -4,6 +4,8 @@
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
 #include "Gui/Shell/LauncherActivityPanel.h"
 
+#include <QtWidgets/QMessageBox>
+
 #include <utility>
 
 namespace SparkleLauncher
@@ -22,5 +24,11 @@ namespace SparkleLauncher
 		m_activityPanel->DisplayOperationFinished(runId, result);
 		m_sceneCatalog->CompleteOperation(runId);
 		ScheduleUiRefresh();
+		if (result.Id == "levels.run" && result.Failure && result.Status != OperationStatus::Canceled)
+		{
+			const auto& failure = *result.Failure;
+			const auto message = QString::fromStdString(failure.Summary + "\n\n" + failure.ExpectedAction);
+			QMessageBox::information(this, "Could not open level", message);
+		}
 	}
 }

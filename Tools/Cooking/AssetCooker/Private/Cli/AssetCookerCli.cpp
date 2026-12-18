@@ -21,7 +21,7 @@ int RunAssetCooker(int argc, char** argv)
 	std::string workspaceRoot;
 	CLI::App app("Cook selected Showcase content.", "AssetCooker");
 	app.require_subcommand(1, 1);
-	app.footer("Use Launcher Cook All to prepare shaders, textures and scene assets.");
+	app.footer("Use Projects/Showcase/CookContent.bat to prepare shaders, textures and scene assets.");
 
 	CLI::App& assets = *app.add_subcommand("cook-assets", "Cook Showcase scenes, meshes and materials.");
 	CLI::App& textures = *app.add_subcommand("cook-textures", "Cook Showcase textures.");

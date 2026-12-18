@@ -1,6 +1,6 @@
 # Goals
 
-[Scope decisions](Implementation/PortfolioScopeDecisions.md) | [Roadmap](Roadmap.md) | [Module implementation plans](Implementation/PortfolioReduction/README.md)
+[Scope decisions](Implementation/PortfolioScopeDecisions.md) | [Roadmap](Roadmap.md)
 
 ## Target persona
 

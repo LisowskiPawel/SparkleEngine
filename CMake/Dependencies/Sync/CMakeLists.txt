@@ -1,13 +1,30 @@
 cmake_minimum_required(VERSION 3.30)
-project(SparkleSourceDependencyWorker LANGUAGES NONE)
+project(SparkleSourceDependencySync LANGUAGES NONE)
 
-# The Launcher holds the shared writer lock until every worker has settled.
-# Each recipe owns disjoint source/download paths in the shared cache.
 get_filename_component(SPARKLE_REPOSITORY_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 include("${CMAKE_CURRENT_LIST_DIR}/../DependencyCache.cmake")
-if(NOT SPARKLE_SOURCE_DEPENDENCY_WORKER MATCHES "^[a-z0-9._-]+$" OR
-   NOT CMAKE_BINARY_DIR STREQUAL "${SPARKLE_REPOSITORY_ROOT}/build/${SPARKLE_THIRD_PARTY_BUILD_SUBDIRECTORY}/Sync/${SPARKLE_SOURCE_DEPENDENCY_WORKER}")
-    message(FATAL_ERROR "Invalid Launcher dependency worker directory or recipe.")
+include("${CMAKE_CURRENT_LIST_DIR}/../SourceDependencyNames.cmake")
+set(sync_tree "${SPARKLE_REPOSITORY_ROOT}/build/${SPARKLE_THIRD_PARTY_BUILD_SUBDIRECTORY}/Sync")
+
+if(DEFINED SPARKLE_SOURCE_DEPENDENCY_WORKER)
+    if(NOT SPARKLE_SOURCE_DEPENDENCY_WORKER IN_LIST _sparkle_source_dependencies OR
+       NOT CMAKE_BINARY_DIR STREQUAL "${sync_tree}/${SPARKLE_SOURCE_DEPENDENCY_WORKER}")
+        message(FATAL_ERROR "Invalid dependency worker directory or recipe.")
+    endif()
+    include("${CMAKE_CURRENT_LIST_DIR}/../FetchDependencies.cmake" NO_POLICY_SCOPE)
+    return()
 endif()
-include("${CMAKE_CURRENT_LIST_DIR}/../FetchDependencies.cmake" NO_POLICY_SCOPE)
+
+if(NOT CMAKE_BINARY_DIR STREQUAL sync_tree)
+    message(FATAL_ERROR "Run SyncThirdParty.bat from the source checkout.")
+endif()
+
+# SyncThirdParty.cmake holds the source-cache writer lock until Ninja settles the workers.
+foreach(dependency IN LISTS _sparkle_source_dependencies)
+    add_custom_target("sync-${dependency}" ALL
+        COMMAND "${CMAKE_COMMAND}" -S "${CMAKE_CURRENT_LIST_DIR}" -B "${sync_tree}/${dependency}" -G Ninja
+            "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}" "-DSPARKLE_SOURCE_DEPENDENCY_WORKER=${dependency}"
+        COMMENT "Sync ${dependency}"
+        VERBATIM)
+endforeach()
 

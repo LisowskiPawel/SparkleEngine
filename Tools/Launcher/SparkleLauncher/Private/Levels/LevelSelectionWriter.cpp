@@ -7,6 +7,7 @@
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <sstream>
@@ -17,10 +18,10 @@
 
 namespace SparkleLauncher
 {
-	static bool UpdateLevelSelection(std::vector<std::string>& lines, std::span<const std::string> levelIds, bool bSelected, std::string& outErrorMessage)
+	static bool UpdateLevelSelection(std::vector<std::string>& lines, std::span<const std::string> levelIds, std::string& outErrorMessage)
 	{
 		std::unordered_set<std::string_view> remainingLevelIds(levelIds.begin(), levelIds.end());
-		const std::string valueLine = std::string("Selected = ") + (bSelected ? "true" : "false");
+		const std::string valueLine = "Selected = true";
 		bool bInLevelSection = false;
 		std::string currentLevelId;
 		std::optional<std::size_t> selectedLine;
@@ -75,7 +76,7 @@ namespace SparkleLauncher
 		return false;
 	}
 
-	bool WriteLevelSelection(const std::filesystem::path& projectRoot, std::span<const std::string> levelIds, bool bSelected, std::string& outErrorMessage)
+	bool WriteLevelSelection(const std::filesystem::path& projectRoot, std::span<const std::string> levelIds, std::string& outErrorMessage)
 	{
 		outErrorMessage.clear();
 		if (levelIds.empty())
@@ -92,7 +93,13 @@ namespace SparkleLauncher
 
 		try
 		{
-			(void) ParseProjectLevelCatalog(projectRoot, catalogText);
+			const auto catalog = ParseProjectLevelCatalog(projectRoot, catalogText);
+			const bool bSelectionChanged = std::ranges::any_of(catalog.levels, [&levelIds](const auto& level) { return !level.bSelected && std::ranges::find(levelIds, level.id) != levelIds.end(); });
+			if (!bSelectionChanged)
+			{
+				RequireLevelSourceInputs(catalog, levelIds);
+				return true;
+			}
 			std::istringstream input(catalogText);
 			std::vector<std::string> lines;
 			for (std::string line; std::getline(input, line);)
@@ -103,7 +110,7 @@ namespace SparkleLauncher
 				}
 				lines.push_back(std::move(line));
 			}
-			if (!UpdateLevelSelection(lines, levelIds, bSelected, outErrorMessage))
+			if (!UpdateLevelSelection(lines, levelIds, outErrorMessage))
 			{
 				return false;
 			}
@@ -115,10 +122,7 @@ namespace SparkleLauncher
 				updatedText += '\n';
 			}
 			const auto updated = ParseProjectLevelCatalog(projectRoot, updatedText);
-			if (bSelected)
-			{
-				RequireLevelSourceInputs(updated, levelIds);
-			}
+			RequireLevelSourceInputs(updated, levelIds);
 			return Files::TryWriteAllTextAtomic(catalogPath, updatedText, outErrorMessage);
 		}
 		catch (const Diagnostics::Error& error)

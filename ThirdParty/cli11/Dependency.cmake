@@ -4,10 +4,9 @@ set(_sparkle_cli11_repository "https://github.com/CLIUtils/CLI11.git")
 sparkle_declare_git_dependency(cli11
     ${_sparkle_cli11_repository}
     ${_sparkle_cli11_revision}
-    ID cli11 VERSION "${_sparkle_cli11_version}" PACKAGE_NAME "CLI11"
     REQUIRED_PATHS CMakeLists.txt include/CLI/CLI.hpp include/CLI/App.hpp include/CLI/impl/App_inl.hpp LICENSE)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

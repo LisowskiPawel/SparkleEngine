@@ -18,7 +18,7 @@ function(download_sparkle_editor_asset url output_path display_name expected_sha
     if(EXISTS "${_temporary_path}")
         file(SHA256 "${_temporary_path}" temporary_hash)
         if(NOT temporary_hash STREQUAL expected_sha256)
-            message(FATAL_ERROR "Incomplete ${display_name} download preserved at '${_temporary_path}'. Inspect it and remove the rejected download before running Sync Code.")
+            message(FATAL_ERROR "Incomplete ${display_name} download preserved at '${_temporary_path}'. Inspect it and remove the rejected download before running SyncThirdParty.bat.")
         endif()
         file(RENAME "${_temporary_path}" "${output_path}" NO_REPLACE)
         return()
@@ -70,7 +70,7 @@ endfunction()
 
 function(sparkle_validate_git_source dependency_name source_dir expected_revision)
     if(NOT IS_DIRECTORY "${source_dir}")
-        message(FATAL_ERROR "Missing prepared ${dependency_name} source at '${source_dir}'. Run Sync Code.")
+        message(FATAL_ERROR "Missing prepared ${dependency_name} source at '${source_dir}'. Run SyncThirdParty.bat.")
     endif()
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
@@ -91,28 +91,12 @@ function(sparkle_validate_git_source dependency_name source_dir expected_revisio
         NOT current_revision STREQUAL expected_revision OR NOT source_status STREQUAL "")
         message(FATAL_ERROR
             "${dependency_name} cache is dirty, incomplete or not at ${expected_revision}: '${source_dir}'. "
-        "Cache preserved. Inspect it and remove the rejected checkout before running Sync Code.")
+        "Cache preserved. Inspect it and remove the rejected checkout before running SyncThirdParty.bat.")
     endif()
     sparkle_collect_missing_relative_paths("${source_dir}" missing_paths ${ARGN})
     if(missing_paths)
         message(FATAL_ERROR "${dependency_name} cache is incomplete: ${missing_paths}. Cache preserved at '${source_dir}'.")
     endif()
-endfunction()
-
-function(sparkle_record_source_dependency dependency_name)
-    cmake_parse_arguments(ARG "" "VERSION;REVISION;CACHE_DIRECTORY;PACKAGE_NAME" "REQUIRED_PATHS" ${ARGN})
-    foreach(field IN ITEMS VERSION CACHE_DIRECTORY PACKAGE_NAME REQUIRED_PATHS)
-        if("${ARG_${field}}" STREQUAL "")
-            message(FATAL_ERROR "${dependency_name} is missing its ${field} declaration.")
-        endif()
-    endforeach()
-    get_property(dependencies GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCIES)
-    if(NOT dependency_name IN_LIST dependencies)
-        set_property(GLOBAL APPEND PROPERTY SPARKLE_SOURCE_DEPENDENCIES "${dependency_name}")
-    endif()
-    foreach(field IN ITEMS VERSION REVISION CACHE_DIRECTORY PACKAGE_NAME REQUIRED_PATHS)
-        set_property(GLOBAL PROPERTY SPARKLE_SOURCE_DEPENDENCY_${dependency_name}_${field} "${ARG_${field}}")
-    endforeach()
 endfunction()
 
 # Patch only named build inputs. The final copy preserves timestamps when the
@@ -137,25 +121,13 @@ function(sparkle_prepare_patched_dependency_files source_dir binary_dir patch_fi
 endfunction()
 
 function(sparkle_declare_git_dependency dependency_name repository revision)
-    cmake_parse_arguments(ARG "" "ID;VERSION;PACKAGE_NAME;GIT_SUBMODULES_RECURSE" "REQUIRED_PATHS;GIT_SUBMODULES;GIT_CONFIG" ${ARGN})
-    if(ARG_UNPARSED_ARGUMENTS OR NOT ARG_VERSION OR NOT ARG_REQUIRED_PATHS)
-        message(FATAL_ERROR "${dependency_name} requires version and consumed-file admission facts; unexpected arguments: ${ARG_UNPARSED_ARGUMENTS}")
-    endif()
-    if(NOT ARG_ID)
-        set(ARG_ID "${dependency_name}")
-    endif()
-    if(NOT ARG_PACKAGE_NAME)
-        set(ARG_PACKAGE_NAME "${dependency_name}")
-    endif()
-    sparkle_record_source_dependency("${ARG_ID}"
-        VERSION "${ARG_VERSION}" REVISION "${revision}"
-        PACKAGE_NAME "${ARG_PACKAGE_NAME}"
-        CACHE_DIRECTORY "${dependency_name}-src" REQUIRED_PATHS ${ARG_REQUIRED_PATHS})
-    if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
-        return()
+    cmake_parse_arguments(ARG "" "GIT_SUBMODULES_RECURSE" "REQUIRED_PATHS;GIT_SUBMODULES;GIT_CONFIG" ${ARGN})
+    if(ARG_UNPARSED_ARGUMENTS OR NOT ARG_REQUIRED_PATHS)
+        message(FATAL_ERROR "${dependency_name} requires consumed-file admission facts; unexpected arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
     set_property(GLOBAL APPEND PROPERTY SPARKLE_ADMITTED_GIT_DEPENDENCIES "${dependency_name}")
-    set_property(GLOBAL PROPERTY SPARKLE_GIT_DEPENDENCY_${dependency_name}_ID "${ARG_ID}")
+    set_property(GLOBAL PROPERTY SPARKLE_GIT_DEPENDENCY_${dependency_name}_REVISION "${revision}")
+    set_property(GLOBAL PROPERTY SPARKLE_GIT_DEPENDENCY_${dependency_name}_REQUIRED_PATHS "${ARG_REQUIRED_PATHS}")
     set(git_options)
     foreach(option IN ITEMS GIT_SUBMODULES GIT_CONFIG GIT_SUBMODULES_RECURSE)
         if(DEFINED ARG_${option})

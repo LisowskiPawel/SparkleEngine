@@ -1,4 +1,3 @@
-#include "Gui/Widgets/LauncherOptionWidgets.h"
 #include "Gui/GpuCrash/LauncherGpuCrashPanel.h"
 #include "Gui/Shell/LauncherMainWindow.h"
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
@@ -16,7 +15,6 @@
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
-#include <QtWidgets/QPushButton>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSizePolicy>
 #include <QtWidgets/QVBoxLayout>
@@ -25,8 +23,6 @@
 
 namespace SparkleLauncher
 {
-	static constexpr int kLauncherIconSize = LauncherUi::Icon::DefaultSize;
-
 	static void ApplyFooterContextComboMetrics(QComboBox& combo, int minWidth, int maxWidth)
 	{
 		combo.setMinimumWidth(minWidth);
@@ -75,25 +71,8 @@ namespace SparkleLauncher
 		scrollArea->setWidget(content);
 		layout->addWidget(scrollArea, 1);
 
-		auto* actionPanel = new QFrame(page);
-		actionPanel->setObjectName("ActionMetaPanel");
-		auto* actions = new QHBoxLayout(actionPanel);
-		actions->setContentsMargins(LauncherUi::ActionMeta::Margins);
-		actions->addStretch(1);
-		auto* sync = new QPushButton("Sync All", actionPanel);
-		sync->setObjectName("PrimaryActionButton");
-		sync->setFixedSize(LauncherUi::ActionMeta::PrimaryButtonWidth, LauncherUi::ActionMeta::ButtonHeight);
-		sync->setIcon(m_icons.Icon(LauncherIcon::Sync, QColor("#071006")));
-		sync->setIconSize(QSize(kLauncherIconSize, kLauncherIconSize));
-		sync->setAccessibleName("Sync all available levels");
-		connect(sync, &QPushButton::clicked, m_sceneCatalog, &LauncherSceneCatalog::SyncAllLevels);
-		connect(m_sceneCatalog, &LauncherSceneCatalog::SyncAvailabilityChanged, sync, &QPushButton::setEnabled);
-
 		m_sceneCatalog->AddSceneSelection(*sceneLayout, *scrollArea);
 		sceneLayout->addStretch(1);
-		RegisterFocusable(sync);
-		actions->addWidget(sync, 0, Qt::AlignRight | Qt::AlignVCenter);
-		layout->addWidget(actionPanel);
 		return page;
 	}
 
@@ -152,7 +131,9 @@ namespace SparkleLauncher
 			itemLayout->setContentsMargins(LauncherUi::FooterContext::FieldMargins);
 			itemLayout->setSpacing(LauncherUi::FooterContext::FieldSpacing);
 
-			QLabel* label = CreateFieldLabel(labelText);
+			auto* label = new QLabel(labelText);
+			label->setObjectName("FieldLabel");
+			label->setAccessibleName(labelText);
 			label->setObjectName("FooterFieldLabel");
 			combo.setObjectName("FooterContextCombo");
 			ApplyFooterContextComboMetrics(combo, minWidth, maxWidth);
@@ -260,6 +241,5 @@ namespace SparkleLauncher
 		const QString selectedProvider = QString::fromUtf8(providerName.data());
 		PopulateBoundContextCombo(m_captureProviderCombo, options, selectedProvider, m_settings, &LauncherSettings::SetCaptureProvider);
 	}
-
 
 }

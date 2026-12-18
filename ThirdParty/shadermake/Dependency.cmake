@@ -1,15 +1,13 @@
 set(SPARKLE_SHADERMAKE_REVISION 4f1ffd56dac27fc3d620ad7efeee42b4dd71fa72)
 set(_shadermake_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/ShaderMakeCompilerContract.patch")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_shadermake_patch}")
-file(SHA256 "${_shadermake_patch}" _shadermake_patch_hash)
 
 sparkle_declare_git_dependency(shadermake
     https://github.com/NVIDIA-RTX/ShaderMake.git
     ${SPARKLE_SHADERMAKE_REVISION}
-    ID shadermake VERSION "git ${SPARKLE_SHADERMAKE_REVISION} + patch-sha256:${_shadermake_patch_hash}" PACKAGE_NAME "ShaderMake"
     REQUIRED_PATHS ShaderMake/CMakeLists.txt ShaderMake/ShaderMake.cpp ShaderMake/ShaderBlob.cpp ShaderMake/ShaderBlob.h ShaderMake/argparse.c ShaderMake/argparse.h LICENSE.txt ThirdPartyLicenses.txt)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

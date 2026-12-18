@@ -30,34 +30,6 @@ namespace SparkleLauncher
 		return byteCount >= bytesPerGibibyte ? QString::number(byteCount / bytesPerGibibyte, 'f', 2) + " GiB" : QString::number(byteCount / bytesPerMebibyte, 'f', 2) + " MiB";
 	}
 
-	static QString ResolveLevelStatus(const LauncherLevelUiEntry& level)
-	{
-		if (!level.UnavailableReason.isEmpty())
-		{
-			return "Unavailable";
-		}
-		if (level.bReady)
-		{
-			return "Ready";
-		}
-		if (level.bSelected)
-		{
-			return level.bSourceReady ? QStringLiteral("Cook required") : QStringLiteral("Sync required");
-		}
-		return level.bSourceReady ? QStringLiteral("Source ready") : QStringLiteral("Available to sync");
-	}
-
-	static QString ResolveLevelState(const LauncherLevelUiEntry& level)
-	{
-		const bool bUnavailable = !level.UnavailableReason.isEmpty();
-		const bool bPreparationRequired = level.bSelected && !level.bReady;
-		if (bUnavailable || bPreparationRequired)
-		{
-			return "warning";
-		}
-		return level.bReady || level.bSourceReady ? QStringLiteral("ok") : QStringLiteral("neutral");
-	}
-
 	static LauncherLevelUiEntry BuildCatalogLevel(
 	    const ProjectLevelCatalog& catalog,
 	    const ProjectLevelCatalogEntry& level,
@@ -67,31 +39,56 @@ namespace SparkleLauncher
 	{
 		const auto pack = level.assetPackId.empty() ? catalog.assetPacks.end() : catalog.assetPacks.find(level.assetPackId);
 		const ProjectAssetPack* assetPack = pack == catalog.assetPacks.end() ? nullptr : &pack->second;
-		const auto acquisition = PlanLevelAcquisition(catalog, level);
-		const bool bCanAcquire = acquisition.Blocker.empty();
-		const bool bNeedsPack = acquisition.Pack != nullptr;
-		const bool bCanPrepare = bHasSourceTools && bCanAcquire;
-
 		LauncherLevelUiEntry entry{
 		    .Id = QString::fromStdString(level.id),
 		    .DisplayName = QString::fromStdString(level.displayName.empty() ? level.id : level.displayName),
 		    .Description = QString::fromStdString(level.description),
 		    .ThumbnailPath = QString::fromStdWString(level.thumbnailPath.wstring()),
-		    .SourcePageUrl = QString::fromStdString(level.sourcePageUrl.empty() && assetPack != nullptr ? assetPack->sourcePageUrl : level.sourcePageUrl),
-		    .bSelected = level.bSelected,
-		    .bSourceReady = bCanAcquire && !bNeedsPack,
-		    .bReady = cooked.IsReady() && HasPreparedLevelScene(cookedRoot, level),
-		    .bCanPrepare = bCanPrepare,
-		    .bCanSync = bCanPrepare && bNeedsPack};
+		    .SourcePageUrl = QString::fromStdString(level.sourcePageUrl.empty() && assetPack != nullptr ? assetPack->sourcePageUrl : level.sourcePageUrl)};
 
-		if (!entry.bReady && !entry.bCanPrepare)
+		const bool bPrepared = cooked.IsReady() && HasPreparedLevelScene(cookedRoot, level);
+		if (bPrepared)
 		{
-			entry.UnavailableReason = bCanAcquire ? QStringLiteral("Prepared content is incomplete. Use a source workspace to cook the scene.") : QString::fromStdString(acquisition.Blocker);
+			entry.Status = "Ready";
+			entry.State = "ok";
+			entry.Action = LauncherLevelAction::Run;
+			return entry;
 		}
-		if (entry.bCanSync && acquisition.Pack->archiveBytes != 0)
+
+		entry.State = "warning";
+		entry.Action = LauncherLevelAction::Details;
+		entry.ActionText = level.bSelected ? "Open" : "Details";
+		if (!bHasSourceTools)
 		{
-			entry.Detail = FormatArchiveSize(acquisition.Pack->archiveBytes) + QStringLiteral(" download");
+			entry.Status = "Unavailable";
+			entry.UnavailableReason = "This scene needs prepared content. Use a complete Showcase product or the matching source checkout.";
+			return entry;
 		}
+
+		const auto acquisition = PlanLevelAcquisition(catalog, level);
+		if (!acquisition.Blocker.empty())
+		{
+			entry.Status = "Unavailable";
+			entry.UnavailableReason = QString::fromStdString(acquisition.Blocker);
+			return entry;
+		}
+
+		const bool bNeedsPack = acquisition.Pack != nullptr;
+		const bool bNeedsSync = !level.bSelected || bNeedsPack;
+		if (level.id != "Empty" && bNeedsSync)
+		{
+			entry.Status = "Sync required";
+			entry.Action = LauncherLevelAction::Sync;
+			entry.ActionText = "Sync";
+			if (bNeedsPack && acquisition.Pack->archiveBytes != 0)
+			{
+				entry.Detail = FormatArchiveSize(acquisition.Pack->archiveBytes) + QStringLiteral(" download");
+			}
+			return entry;
+		}
+
+		entry.Status = "Cook required";
+		entry.UnavailableReason = "Run Projects/Showcase/CookContent.bat for the selected content, then return to Quick Start.";
 		return entry;
 	}
 
@@ -189,18 +186,17 @@ namespace SparkleLauncher
 	{
 		QString error;
 		auto levels = BuildLevels(workspaceRoot, settings.GraphicsApi().toStdString(), error);
-		const QString runText = settings.RunMode() == "game" ? QStringLiteral("Run") : QStringLiteral("Open");
 		for (LauncherLevelUiEntry& level : levels)
 		{
 			level.Artwork = LoadMapArtwork(level);
-			level.Status = ResolveLevelStatus(level);
-			level.State = ResolveLevelState(level);
-			const bool bPreparing = !openingLevelId.isEmpty() && openingLevelId == level.Id;
-			const bool bSourceMissing = !level.bReady && !level.bSourceReady;
-			const bool bSync = bSourceMissing && level.bCanSync;
-			const bool bDetails = !level.UnavailableReason.isEmpty();
-			level.Action = !openingLevelId.isEmpty() ? LauncherLevelAction::None : bSync ? LauncherLevelAction::Sync : bDetails ? LauncherLevelAction::Details : LauncherLevelAction::Run;
-			level.ActionText = bPreparing ? QStringLiteral("Opening...") : bSync ? QStringLiteral("Sync") : bDetails ? QStringLiteral("Details") : runText;
+			if (level.Action == LauncherLevelAction::Run)
+			{
+				level.ActionText = openingLevelId == level.Id ? QStringLiteral("Opening...") : QStringLiteral("Open");
+			}
+			if (!openingLevelId.isEmpty())
+			{
+				level.Action = LauncherLevelAction::None;
+			}
 		}
 		const bool bSameCount = levels.size() == m_levels.size();
 		const bool bSameRows = bSameCount && std::equal(levels.begin(), levels.end(), m_levels.begin(), [](const auto& left, const auto& right) { return left.Id == right.Id; });

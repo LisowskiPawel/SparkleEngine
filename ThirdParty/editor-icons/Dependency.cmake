@@ -1,12 +1,5 @@
 
 set(_sparkle_editor_icons_dir "${SPARKLE_SOURCE_CACHE_ROOT}/editor-icons/fontawesome-6.7.1")
-sparkle_record_source_dependency(editor-icons VERSION 6.7.1
-    PACKAGE_NAME "Font Awesome Free Solid"
-    CACHE_DIRECTORY editor-icons
-    REQUIRED_PATHS fontawesome-6.7.1/fa-solid-900.ttf fontawesome-6.7.1/LICENSE.txt)
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY)
-    return()
-endif()
 
 set(SPARKLE_FONT_AWESOME_SOLID_TTF "${_sparkle_editor_icons_dir}/fa-solid-900.ttf")
 download_sparkle_editor_asset(

@@ -73,9 +73,6 @@ namespace SparkleLauncher
 
 		addRule("QMainWindow, QWidget", "background: " + background + "; color: " + textBody + "; font-family: 'Segoe UI Variable', 'Segoe UI'; font-size: 9.5pt;");
 		addRule("QLabel", "color: " + textBody + "; background: transparent;");
-		addRule("#WorkflowSurface", "background: " + background + ";");
-		addRule("#ProcessPanel", "background: " + shell + "; border: none; border-right: 1px solid " + divider + "; padding: 0;");
-		addRule("#OptionsPanel", "background: " + background + "; border: none;");
 		addRule("#FooterContextPanel", "background: #181b19; border: none; border-top: 1px solid " + divider + ";");
 		addRule("#ActivityBottomPanel", "background: #171917; border: none;");
 		addRule("#ActivityHeader", "background: #191c1a; border: none; border-top: 1px solid " + divider + ";");
@@ -110,9 +107,9 @@ namespace SparkleLauncher
 		addRule("#FooterContextCombo:disabled", "background: transparent; border-color: transparent; color: " + textMuted + ";");
 		addRule("#FooterContextCombo::drop-down", "border: none; width: 18px;");
 		addRule("#FooterContextCombo::down-arrow", "image: url(:/SparkleLauncher/footer-chevron.xpm); width: 7px; height: 4px; margin-right: 4px;");
-		addRule("#OptionsScrollArea, #OptionsStack, #OptionsContent, #ActivityDetailsPanel", "background: transparent; border: none;");
+		addRule("#OptionsScrollArea, #OptionsContent, #ActivityDetailsPanel", "background: transparent; border: none;");
 		addRule("#OptionsScrollArea QWidget", "background: transparent;");
-		addRule("#OptionGroup", "background: transparent; border: none; margin-top: 4px;");
+		addRule("#SceneCatalog", "background: transparent; border: none; margin-top: 4px;");
 		addRule("#CommandHeroCard", "background: transparent; border: none; border-radius: 0;");
 		addRule("#CommandHeroCard[State=\"warning\"]", "background: transparent; border: none;");
 		addRule("#CommandHeroTitle", "color: #ffffff; font-size: 24pt; font-weight: 700; letter-spacing: -0.35px;");
@@ -125,67 +122,20 @@ namespace SparkleLauncher
 
 		addRule("QPushButton#CommandSecondaryButton:hover", "background: " + panelHover + "; color: " + textPrimary + ";");
 		addRule("QPushButton#CommandSecondaryButton:disabled", "background: #252923; color: " + textMuted + "; border: 1px solid #343a33;");
-		addRule("#SectionLabel", "color: " + textSecondary + "; font-size: 8.5pt; font-weight: 700; padding: 8px 0 3px 0; letter-spacing: 0.2px;");
-		addRule("#OptionGroupTitle", "color: " + textPrimary + "; font-size: 13.5pt; font-weight: 700; padding: 0 0 3px 0;");
+		addRule("#SceneCatalogTitle", "color: " + textPrimary + "; font-size: 13.5pt; font-weight: 700; padding: 0 0 3px 0;");
 		addRule("#FieldLabel", "color: " + textSecondary + "; font-size: 9pt; font-weight: 650; padding-top: 0;");
-		addRule("#OptionHelpText", "color: " + textSecondary + "; font-size: 9pt; line-height: 132%; padding: 0 0 9px 0;");
-		addRule("#WorkflowSelectionPanel", "background: #171917; border: 1px solid " + divider + "; border-radius: 4px;");
-		addRule("#WorkflowScopeRow", "background: transparent; border: none; border-bottom: 1px solid " + divider + ";");
-		addRule("#WorkflowScopeRow:hover", "background: #1d211e;");
-		addRule("#WorkflowScopeRow[Selected=\"true\"]", "background: #1c211a;");
-		addRule("#WorkflowScopeCheckBox", "color: " + textPrimary + "; font-size: 9.25pt; font-weight: 700;");
-		addRule("#ActionMetaPanel", "background: #181b19; border: none; border-top: 1px solid " + divider + ";");
-		addRule("#StatusRow", "background: transparent; border: none; border-top: 1px solid " + divider + "; padding: 10px 12px; margin-top: 0;");
-		addRule("#StatusLabel", "color: " + textPrimary + "; font-size: 9.25pt; font-weight: 650;");
-		addRule("#InlineStatusValue", "background: transparent; border: none; padding: 0; font-size: 8.5pt; font-weight: 700;");
-		addRule("#InlineStatusValue[State=\"ok\"]", "color: #9bcf68;");
-		addRule("#InlineStatusValue[State=\"warning\"]", "color: #e3b95f;");
-		addRule("#InlineStatusValue[State=\"running\"]", "color: #d8c996;");
-		addRule("#InlineStatusValue[State=\"neutral\"]", "color: " + textSecondary + ";");
-		addRule("#InlineStatusValue[State=\"bad\"]", "color: #ef8f86;");
-		addRule("#StatusActionCell", "background: transparent; border: none;");
-		addRule("#StatusDetail", "color: " + textMuted + "; font-size: 8.5pt;");
 		addRule("#MapCardSourceButton", "background: transparent; color: " + textSecondary + "; border: 1px solid #4b524d; border-radius: 4px; padding: 2px 8px; font-size: 8.25pt; font-weight: 650;");
 		addRule("#MapCardSourceButton:hover", "background: #32373a; color: #ffffff; border-color: #707a75;");
 		addRule("#MapCardActionButton", "background: #26321f; color: #f4f7f1; border: 1px solid " + accent + "; border-radius: 4px; padding: 2px 8px; font-size: 8.25pt; font-weight: 700;");
 		addRule("#MapCardActionButton:hover", "background: " + accent + "; color: #071006; border-color: #a8ed4f;");
 		addRule("#MapCardActionButton:disabled", "background: #2d312d; color: " + textMuted + "; border-color: #41483e;");
-		addRule("#StatusActionButton", "padding: 2px 8px; font-size: 8.25pt; font-weight: 700;");
-		addRule("#StatusActionButton[ActionState=\"warning\"]", "background: " + accent + "; color: #071006; border: 1px solid #92d83a;");
-		addRule("#StatusActionButton[ActionState=\"warning\"]:hover", "background: " + accentHover + "; border-color: #a8ed4f;");
-		addRule("#StatusActionButton[ActionState=\"neutral\"]", "background: #2b2f2a; color: " + textBody + "; border: 1px solid " + borderSoft + ";");
-		addRule("#StatusActionButton[ActionState=\"neutral\"]:hover", "background: " + panelHover + "; color: " + textPrimary + ";");
-		addRule("#StatusActionButton[ActionState=\"ok\"]", "background: transparent; color: " + textSecondary + "; border: 1px solid #515950;");
-		addRule("#StatusActionButton[ActionState=\"ok\"]:hover", "background: #30362e; color: " + textBody + "; border-color: #71806c;");
-		addRule("#StatusActionButton[ActionState=\"running\"]", "background: #3c351f; color: #d8c996; border: 1px solid #736438;");
-		addRule("#StatusActionButton:disabled", "background: #2d312d; color: " + textMuted + "; border-color: #41483e;");
 		addRule("#MutedLabel", "color: " + textMuted + "; padding: 4px 0;");
-
-		addRule(
-		    "#WorkflowGroupButton",
-		    "background: transparent; color: " + textSecondary
-		        + "; border: none; border-left: 3px solid transparent; border-radius: 4px; margin: 2px 8px; padding: 0 14px; "
-		          "text-align: left; font-size: 9.25pt; font-weight: 650;");
-
-		addRule("#WorkflowGroupButton:hover", "background: #1d211e; color: " + textPrimary + "; border-left: 3px solid #465044;");
-		addRule("#WorkflowGroupButton:checked", "background: #20251f; color: " + textPrimary + "; border-left: 3px solid " + accent + ";");
-		addRule("#WorkflowGroupButton:focus", "background: #1d211e; color: " + textPrimary + "; border: none; border-left: 3px solid #65715f;");
-		addRule("#WorkflowGroupButton:checked:focus", "background: #20251f; color: " + textPrimary + "; border: none; border-left: 3px solid " + accent + ";");
 
 		addRule("QPushButton", "background: " + primary + "; color: #071006; border: 1px solid #92d83a; border-radius: 4px; padding: 6px 15px; font-weight: 700;");
 		addRule("QPushButton:hover", "background: " + primaryHover + ";");
 		addRule("QPushButton:focus, QToolButton:focus", "border: 1px solid " + focus + ";");
 		addRule("QPushButton:disabled", "background: #2d312d; border: 1px solid " + border + "; border-top-color: #41483e; color: " + textMuted + ";");
-		addRule("#PrimaryActionButton", "background: " + primary + "; color: #071006; padding: 0; font-weight: 700;");
-		addRule("#PrimaryActionButton:hover", "background: " + primaryHover + ";");
 		addRule("#SecondaryButton", "background: #2a2d2a; color: " + textBody + "; border: 1px solid " + borderSoft + "; border-radius: 4px; padding: 0 10px; font-size: 8.5pt; font-weight: 650;");
-		addRule("#PrimaryActionButton[ActionTone=\"destructive\"]", "background: #b64f48; color: #ffffff; border: 1px solid #dc7067;");
-		addRule("#PrimaryActionButton[ActionTone=\"destructive\"]:hover", "background: #ce5e56; border-color: #ef837b;");
-		addRule("#SecondaryButton[ActionTone=\"destructive\"]", "background: transparent; color: #e6a19b; border: 1px solid #70413d;");
-		addRule("#SecondaryButton[ActionTone=\"destructive\"]:hover", "background: #30201f; border-color: #9a5650;");
-		addRule(
-		    "#PrimaryActionButton:disabled, #PrimaryActionButton[ActionTone=\"destructive\"]:disabled, #SecondaryButton[ActionTone=\"destructive\"]:disabled",
-		    "background: #252923; color: " + textMuted + "; border: 1px solid " + borderSoft + ";");
 
 		addRule(
 		    "QComboBox, QLineEdit, QTextEdit",

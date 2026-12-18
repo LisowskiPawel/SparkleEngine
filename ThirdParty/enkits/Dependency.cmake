@@ -1,7 +1,6 @@
 set(SPARKLE_ENKITS_REVISION "0289cf6ffce86697e1f46cb4eeca1c946bffec71")
 set(SPARKLE_ENKITS_PATCH "ThirdParty/enkits/Patches/enkiTS-sparkle-runtime.patch")
 set(SPARKLE_ENKITS_PATCH_SHA256 "bdb895285a2e8bfecbf7a7aa981aba91e517b6737fd0ca6cc54429df6beeda29")
-set(SPARKLE_ENKITS_VERSION "1.12+sparkle.runtime.${SPARKLE_ENKITS_PATCH_SHA256}")
 set(SPARKLE_ENKITS_REQUIRED_PATHS
     CMakeLists.txt License.txt README.md src/TaskScheduler.h src/LockLessMultiReadPipe.h
     src/TaskScheduler.cpp src/TaskScheduler_c.h src/TaskScheduler_c.cpp)
@@ -17,9 +16,8 @@ endif()
 
 sparkle_declare_git_dependency(enkits https://github.com/dougbinks/enkiTS.git
     ${SPARKLE_ENKITS_REVISION}
-    ID enkits VERSION "${SPARKLE_ENKITS_VERSION}" PACKAGE_NAME "enkiTS (Sparkle runtime fork)"
     REQUIRED_PATHS ${SPARKLE_ENKITS_REQUIRED_PATHS} GIT_CONFIG core.autocrlf=false)
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

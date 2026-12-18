@@ -2,7 +2,7 @@
 
 Open the source workspace in Sparkle Launcher. In **Quick Start**, select Editor or Game and D3D12 or Vulkan, then open a supplied scene from its card. Editor also offers **File > Open Level**. **File > Reload Level** restores the saved level, and **Window > Settings > Reset rendering defaults** restores the rendering settings.
 
-The workspace starts with **Empty** selected for preparation and as the direct Editor/Game startup level. That gives you a quick check of startup and camera input before loading a scene. Hold the right mouse button over the viewport to look. Use **WASD** or the arrow keys to move, **E/Space** to rise, **Q/C** to descend, **Shift** to move faster, and the wheel to adjust speed. **Esc** releases mouse look. **F11** or **Alt+Enter** switches between the window and borderless fullscreen.
+Use **Empty** to check startup and camera input without an imported map. Hold the right mouse button over the viewport to look. Use **WASD** or the arrow keys to move, **E/Space** to rise, **Q/C** to descend, **Shift** to move faster, and the wheel to adjust speed. **Esc** releases mouse look. **F11** or **Alt+Enter** switches between the window and borderless fullscreen.
 
 | Scene | What to look at |
 | --- | --- |
@@ -21,7 +21,9 @@ For the Bistro walkthrough in D3D12 Game, restore the Game window as it opens. T
 
 ## Preparation and notices
 
-Select and sync the desired scenes in Launcher. Build the [Rider cook-tools preset](../../CMakePresets.json), then run [CookContent.bat](CookContent.bat) from the source checkout. The default profile is `DevelopmentEditor`. For another profile, build the same tools in Rider for `DebugEditor` or `ShippingEditor`, then pass that profile as the first argument. The script runs ShaderCompiler, texture cooking and selected scene cooking in order and publishes under `artifacts/rider-clang/dev/Projects/Showcase/Cooked/`. Allow active builds and cooks to settle before using Clean.
+In Quick Start, choose **Sync** on each map you want. Sync acquires missing source content where supported and selects that map for cooking. The synced card shows **Open**. If the selected API or scene still needs preparation, **Open** shows what is missing. Maps that need manual acquisition show a source link and details.
+
+For source preparation, build the [Rider cook-tools preset](../../CMakePresets.json), then run [CookContent.bat](CookContent.bat) when Quick Start shows **Cook required**. The default profile is `DevelopmentEditor`. For another profile, build the same tools in Rider for `DebugEditor` or `ShippingEditor`, then pass that profile as the first argument. The script runs ShaderCompiler, texture cooking and selected scene cooking in order and publishes under `artifacts/rider-clang/dev/Projects/Showcase/Cooked/`. [SyncThirdParty.bat](../../SyncThirdParty.bat) handles pinned dependencies only. Allow active builds and cooks to settle and close running products before using [Clean.bat](../../Clean.bat). To exclude a previously synced scene from later cooks, set its `Selected` field to `false` in [Levels.catalog](Levels.catalog).
 
 In Editor, **File → Shaders** offers **Recompile Shaders** and **Recompile with Symbols**. Both invoke the matching ShaderCompiler directly. The symbols run records the export path in `ShaderCompile.txt`. Enter that export in Launcher's GPU crash settings to correlate a diagnostic launch.
 

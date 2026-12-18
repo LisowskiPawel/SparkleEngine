@@ -6,14 +6,12 @@
 set(_sparkle_cgltf_revision 360db1a95480fe102ae9c69b27c5d101167ff5ba)
 set(_cgltf_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/CgltfAccessorBounds.patch")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_cgltf_patch}")
-file(SHA256 "${_cgltf_patch}" _cgltf_patch_hash)
 sparkle_declare_git_dependency(cgltf
     https://github.com/jkuhlmann/cgltf.git
     ${_sparkle_cgltf_revision}
-    ID cgltf VERSION "1.15 + patch-sha256:${_cgltf_patch_hash}" PACKAGE_NAME "cgltf"
     REQUIRED_PATHS cgltf.h LICENSE)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

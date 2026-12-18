@@ -1,6 +1,6 @@
 # Developer guide
 
-[Goals](Goals.md) | [Code style](CodeStyle.md) | [Roadmap](Roadmap.md) | [Implementation plans](Implementation/PortfolioReduction/README.md)
+[Goals](Goals.md) | [Code style](CodeStyle.md) | [Roadmap](Roadmap.md) | [Scope decisions](Implementation/PortfolioScopeDecisions.md)
 
 Durable engineering principles for a small, understandable graphics portfolio. Module plans own current commands, environment requirements, implementation choices and qualification records.
 
@@ -16,13 +16,13 @@ Open the repository [CMakeLists.txt](../CMakeLists.txt) in Rider. In CMake profi
 
 Launch Rider and Launcher from an initialized x64 Windows SDK and Microsoft C++ tools environment. Set `VCToolsInstallDir`, `VCToolsRedistDir`, `WindowsSdkDir`, `WindowsSDKVersion`, `UniversalCRTSdkDir`, `UCRTVersion`, `INCLUDE` and `LIB` in that environment. Point `VCToolsRedistDir` at the versioned redistributable root with an `x64` directory. The standalone Microsoft C++ Build Tools provide the STL, CRT and x64 assembler. Put LLVM and Ninja on `PATH` and install the Qt 6 x64 MSVC ABI kit, Vulkan SDK and shader compiler SDKs. Set `SPARKLE_CLANG_CL_EXE` to select an LLVM installation explicitly or `SPARKLE_QT_ROOT` to select a Qt kit outside `C:/Qt`.
 
-[CMakePresets.json](../CMakePresets.json) owns the shared Ninja Multi-Config, clang-cl and LLD route. The `rider` preset generates into `build/variants/rider-clang/` and publishes products and symbols under `artifacts/rider-clang/`. Rider builds the suite directly. Launcher reads the staged products and cleans the generated outputs for its variant. The canonical Launcher uses `build/` and `artifacts/` for the suite, and its standalone product build uses `build/private/tools/SparkleLauncher/`. These routes share the [third-party layout and cleanup contract](../ThirdParty/README.md).
+[CMakePresets.json](../CMakePresets.json) owns the shared Ninja Multi-Config, clang-cl and LLD route. The `rider` preset generates into `build/variants/rider-clang/` and publishes products and symbols under `artifacts/rider-clang/`. Rider builds the suite directly. Launcher reads the staged products for its variant. The canonical Launcher uses `build/` and `artifacts/` for the suite, and its standalone product build uses `build/private/tools/SparkleLauncher/`. These routes share the [third-party layout and cleanup contract](../ThirdParty/README.md).
 
 Use an ignored `CMakeUserPresets.json` inheriting `rider` for machine-specific paths when needed. Enable only one configure-preset family per build directory. For an additional build tree, set `binaryDir` to `${sourceDir}/build/variants/<name>` and `SPARKLE_ARTIFACT_VARIANT` to the same name. Any local build preset can inherit its shared counterpart and select the local configure preset through `configurePreset`.
 
-Rider keeps its project settings in `.idea/`, and Ruff keeps its cache in `build/cache/ruff/`. Keep the workspace's `.sparkle-source-cache.lock` in place across cleans so configure, build and Launcher processes coordinate access to source dependencies. Use the repository root as the Git directory mapping and sign in under **Version Control → GitHub** for pull requests.
+Rider keeps its project settings in `.idea/`, and Ruff keeps its cache in `build/cache/ruff/`. Keep the workspace's `.sparkle-source-cache.lock` in place so configure, build, dependency Sync and Clean coordinate access to source dependencies. Use the repository root as the Git directory mapping and sign in under **Version Control → GitHub** for pull requests.
 
-From the initialized x64 shell, run `cmake --preset rider`, then `cmake --build --preset editor` or `cmake --build --preset game`. Use `cmake --build --list-presets` to list the other targets. Start with a fresh tree when switching generators. Launcher Native Clean clears the current variant's native build state and preserves the source cache and cooked content.
+From the initialized x64 shell, run `cmake --preset rider`, then `cmake --build --preset editor` or `cmake --build --preset game`. Use `cmake --build --list-presets` to list the other targets. Start with a fresh tree when switching generators. The [workspace maintenance commands](../ThirdParty/README.md) acquire dependencies and clean generated outputs.
 
 Build the Launcher and cook tools through Rider. Follow [Showcase preparation](../Projects/Showcase/README.md#preparation-and-notices) to cook selected content for Editor and Game.
 

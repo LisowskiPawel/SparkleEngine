@@ -33,13 +33,11 @@ namespace SparkleLauncher
 		    QWidget& dialogParent);
 		~LauncherSceneCatalog() override;
 		void AddSceneSelection(QVBoxLayout& layout, QScrollArea& scrollArea);
-		void SyncAllLevels();
 		void Refresh();
 		void CompleteOperation(const QString& runId);
 
 	signals:
 		void CatalogReloadRequested();
-		void SyncAvailabilityChanged(bool bAvailable);
 		void FocusableWidgetCreated(QWidget* widget);
 
 	private:

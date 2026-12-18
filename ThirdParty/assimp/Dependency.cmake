@@ -5,14 +5,12 @@
 set(_sparkle_assimp_revision c35200e38ea8f058812b83de2ef32c6093b0ece2)
 set(_assimp_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/AssimpMaterialKeyBounds.patch")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_assimp_patch}")
-file(SHA256 "${_assimp_patch}" _assimp_patch_hash)
 sparkle_declare_git_dependency(assimp
     https://github.com/assimp/assimp.git
     ${_sparkle_assimp_revision}
-    ID assimp VERSION "5.4.3 + patch-sha256:${_assimp_patch_hash}" PACKAGE_NAME "Assimp"
     REQUIRED_PATHS CMakeLists.txt LICENSE include/assimp/Importer.hpp contrib/utf8cpp/doc/LICENSE contrib/unzip/MiniZip64_info.txt)
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

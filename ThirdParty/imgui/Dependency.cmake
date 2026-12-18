@@ -1,4 +1,3 @@
-set(SPARKLE_IMGUI_VERSION 1.92.5)
 set(SPARKLE_IMGUI_REVISION 6d910d5487d11ca567b61c7824b0c78c569d62f0)
 set(SPARKLE_IMGUI_REQUIRED_FILES imgui.h imgui.cpp imgui_draw.cpp imgui_tables.cpp
     imgui_widgets.cpp imgui_demo.cpp imgui_internal.h imstb_rectpack.h imstb_textedit.h
@@ -10,10 +9,9 @@ set(SPARKLE_IMGUI_REQUIRED_FILES imgui.h imgui.cpp imgui_draw.cpp imgui_tables.c
 sparkle_declare_git_dependency(imgui
     https://github.com/ocornut/imgui.git
     ${SPARKLE_IMGUI_REVISION}
-    ID imgui VERSION "${SPARKLE_IMGUI_VERSION}" PACKAGE_NAME "Dear ImGui"
     REQUIRED_PATHS ${SPARKLE_IMGUI_REQUIRED_FILES})
 
-if(SPARKLE_SOURCE_DEPENDENCY_METADATA_ONLY OR SPARKLE_SOURCE_DEPENDENCY_WORKER)
+if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 

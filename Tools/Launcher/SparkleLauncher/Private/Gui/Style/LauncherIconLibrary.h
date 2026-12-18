@@ -10,10 +10,6 @@ namespace SparkleLauncher
 {
 	enum class LauncherIcon : std::uint8_t
 	{
-		Start,
-		Sync,
-		Run,
-		Clean,
 		Queued,
 		Running,
 		Done,

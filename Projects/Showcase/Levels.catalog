@@ -36,7 +36,7 @@ DisplayName = Sponza
 Description = Compare geometry and materials in the classic atrium.
 SceneSource = Assets/Meshes/Sponza/Publisher/glTF/Sponza.gltf
 AssetPack = Sponza
-Selected = true
+Selected = false
 
 [Level]
 Id = ABeautifulGame
@@ -54,7 +54,7 @@ Description = Inspect normal mapping on a compact glTF sample.
 SceneSource = Assets/Meshes/DamagedHelmet/DamagedHelmet.gltf
 Thumbnail = Launcher/Thumbnails/DamagedHelmet.jpg
 SourcePage = https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DamagedHelmet
-Selected = false
+Selected = true
 
 [Level]
 Id = LPSHead
@@ -81,7 +81,7 @@ Description = Inspect skeletal playback and skin deformation.
 SceneSource = Assets/Meshes/CesiumMan/CesiumMan.gltf
 Thumbnail = Launcher/Thumbnails/CesiumMan.jpg
 SourcePage = https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan
-Selected = false
+Selected = true
 
 [AssetPack]
 Id = Bistro

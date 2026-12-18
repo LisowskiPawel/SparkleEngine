@@ -24,7 +24,6 @@ namespace SparkleLauncher
 	public:
 		LauncherActivityPanel(const LauncherIconLibrary& icons, const std::function<void(QWidget*)>& registerFocusable, std::function<void(const QString&)> cancelRun, QWidget* parent = nullptr);
 
-		void ShowMessage(const QString& message);
 		void RegisterRun(const QString& runId, const QString& title);
 		void DisplayOperationStarted(const QString& runId);
 		void AppendOperationOutput(const QString& runId, const QString& outputText);

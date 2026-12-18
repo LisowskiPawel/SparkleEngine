@@ -1,8 +1,8 @@
 # Roadmap
 
-[Goals](Goals.md) | [Engineering](Engineering.md) | [Implementation plans](Implementation/PortfolioReduction/README.md)
+[Goals](Goals.md) | [Engineering](Engineering.md) | [Scope decisions](Implementation/PortfolioScopeDecisions.md)
 
-This roadmap sets outcome priorities and product limits. The implementation plans own module order, active blockers, qualification protocols and results; planned scope is not evidence of completion.
+This roadmap sets outcome priorities and product limits. The scope record owns module choices and their qualifications.
 
 ## Current priority
 
@@ -58,7 +58,7 @@ Use the [case framework](Goals.md#the-three-cases) to explain useful results and
 
 Reduce maintained support code before adding optional capabilities. Retain a supporting system only for a real rendering, iteration, diagnostic or reproduction need. Prefer complete removals and direct library mechanisms over replacement frameworks; account for replacement and moved code in net savings.
 
-The [accepted scope](Implementation/PortfolioScopeDecisions.md) owns exact selections and conditional cuts. Module plans own execution and outstanding qualification; this roadmap does not duplicate their stage lists or delivery histories.
+The [accepted scope](Implementation/PortfolioScopeDecisions.md) owns exact selections and conditional cuts. The same record links to workflow evidence and outstanding qualification.
 
 ## Choosing the next task
 

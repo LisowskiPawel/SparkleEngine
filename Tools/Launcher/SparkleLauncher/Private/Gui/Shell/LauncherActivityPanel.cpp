@@ -220,16 +220,6 @@ namespace SparkleLauncher
 		return outputHeaderLayout;
 	}
 
-	void LauncherActivityPanel::ShowMessage(const QString& message)
-	{
-		m_noticeDocument->setDefaultFont(m_operationOutput->font());
-		m_noticeDocument->setPlainText(message.right(kMaxOperationOutputCharacters));
-		m_runList->setCurrentItem(nullptr);
-		m_operationOutput->setDocument(m_noticeDocument);
-		m_cancelRunButton->hide();
-		SetExpanded(true);
-	}
-
 	void LauncherActivityPanel::RegisterRun(const QString& runId, const QString& title)
 	{
 		if (FindRun(runId) != nullptr)

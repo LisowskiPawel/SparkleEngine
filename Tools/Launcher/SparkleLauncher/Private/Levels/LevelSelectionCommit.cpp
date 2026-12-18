@@ -1,7 +1,6 @@
 #include "Levels/LevelSelectionCommit.h"
 #include "Levels/LevelSelectionWriter.h"
 
-#include "ProjectLevelCatalog.h"
 #include "SparkleLauncher/OperationModel.h"
 
 #include <exception>
@@ -17,7 +16,7 @@ namespace SparkleLauncher
 		return false;
 	}
 
-	bool CommitLevelSelection(const std::filesystem::path& contentRoot, const std::vector<std::string>& levelIds, bool bSelected, OperationRecord& operation)
+	bool CommitLevelSelection(const std::filesystem::path& contentRoot, const std::vector<std::string>& levelIds, OperationRecord& operation)
 	{
 		if (levelIds.empty())
 		{
@@ -27,7 +26,7 @@ namespace SparkleLauncher
 		try
 		{
 			std::string error;
-			if (!WriteLevelSelection(contentRoot, levelIds, bSelected, error))
+			if (!WriteLevelSelection(contentRoot, levelIds, error))
 			{
 				return FailLevelSelection(operation, std::move(error));
 			}
@@ -40,24 +39,4 @@ namespace SparkleLauncher
 		}
 	}
 
-	bool ClearLevelSelection(const std::filesystem::path& contentRoot, OperationRecord& operation)
-	{
-		try
-		{
-			const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(contentRoot);
-			std::vector<std::string> levelIds;
-			for (const ProjectLevelCatalogEntry& level : catalog.levels)
-			{
-				if (level.id != "Empty" && level.bSelected)
-				{
-					levelIds.push_back(level.id);
-				}
-			}
-			return CommitLevelSelection(contentRoot, levelIds, false, operation);
-		}
-		catch (const std::exception& error)
-		{
-			return FailLevelSelection(operation, error.what());
-		}
-	}
 }

@@ -1,11 +1,8 @@
 #pragma once
 
-#include "Dependencies/SourceDependencySync.h"
 #include "SparkleLauncher/LevelOperations.h"
 #include "SparkleLauncher/LevelRunOperations.h"
-#include "SparkleLauncher/MaintenanceOperations.h"
 #include "SparkleLauncher/OperationModel.h"
-#include "SparkleLauncher/LauncherProcess.h"
 
 #include <string_view>
 #include <optional>
@@ -24,14 +21,12 @@ namespace SparkleLauncher
 			}
 		};
 
-		visit(SourceDependencySync);
 		visitDefinitions(GetLevelOperationDefinitions());
 		visitDefinitions(GetLevelRunOperationDefinitions());
-		visitDefinitions(GetMaintenanceOperationDefinitions());
 	}
 
-	using LauncherOperationInputs = std::variant<SourceDependencySyncRequest, LevelOperationRequest, LevelRunOperationRequest, MaintenanceOperationRequest>;
-	using LauncherOperationPlan = std::variant<SourceDependencySyncPlan, LevelOperationPlan, LevelRunOperationPlan, MaintenanceOperationPlan>;
+	using LauncherOperationInputs = std::variant<LevelOperationRequest, LevelRunOperationRequest>;
+	using LauncherOperationPlan = std::variant<LevelOperationPlan, LevelRunOperationPlan>;
 
 	std::optional<std::string_view> FindLauncherOperationDisplayName(std::string_view operationId);
 
