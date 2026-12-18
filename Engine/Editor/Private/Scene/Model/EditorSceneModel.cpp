@@ -38,22 +38,22 @@ std::optional<bool> EditorSceneModel::ReadVisibility(const SceneObjectSelection&
 	{
 		return std::nullopt;
 	}
-	if (selection.type == SceneObjectType::Camera)
+	if (selection.Type == SceneObjectType::Camera)
 	{
-		const auto* camera = FindCamera(selection.entity);
+		const auto* camera = FindCamera(selection.Entity);
 		return camera ? std::optional(camera->bVisible) : std::nullopt;
 	}
-	if (selection.type == SceneObjectType::Light)
+	if (selection.Type == SceneObjectType::Light)
 	{
-		const auto* light = FindLight(selection.entity);
+		const auto* light = FindLight(selection.Entity);
 		return light ? std::optional(light->Description.common.bVisible) : std::nullopt;
 	}
-	if (selection.type == SceneObjectType::Mesh)
+	if (selection.Type == SceneObjectType::Mesh)
 	{
-		const auto* mesh = FindMesh(selection.entity);
+		const auto* mesh = FindMesh(selection.Entity);
 		return mesh ? std::optional(mesh->bVisible) : std::nullopt;
 	}
-	if (selection.type == SceneObjectType::Sky)
+	if (selection.Type == SceneObjectType::Sky)
 	{
 		const auto& sky = GetSkyEnvironment();
 		return !sky || sky->bEnabled;

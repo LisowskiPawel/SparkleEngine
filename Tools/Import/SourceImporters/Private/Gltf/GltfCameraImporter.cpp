@@ -72,7 +72,6 @@ namespace GltfCameraImporter
 				}
 			}
 
-			camera.projectionKind = ImportedCameraProjectionKind::Perspective;
 			camera.fovYRadians = perspective.yfov;
 			camera.nearZ = perspective.znear;
 			camera.farZ = perspective.zfar;

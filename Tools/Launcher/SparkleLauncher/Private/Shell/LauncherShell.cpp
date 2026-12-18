@@ -12,20 +12,9 @@ namespace SparkleLauncher
 	static std::optional<LauncherOperationInputs> BuildLauncherShellInputs(const std::filesystem::path& workspaceRoot, const LauncherShellArguments& arguments)
 	{
 		const auto& operationId = arguments.RunOperationId;
-		if (FindBuildWorkspaceOperationDefinition(operationId) != nullptr)
+		if (operationId == SourceDependencySync.Id)
 		{
-			return BuildWorkspaceOperationRequest{.WorkspaceRoot = workspaceRoot, .EditorProfile = arguments.EditorProfile, .GameProfile = arguments.GameProfile};
-		}
-		if (FindCookOperationDefinition(operationId) != nullptr)
-		{
-			CookOperationRequest request;
-			request.WorkspaceRoot = workspaceRoot;
-			request.GameProfile = arguments.GameProfile;
-			request.Mode = arguments.RequestedCookMode;
-			request.bShaderEnableDebugInfo = arguments.bShaderSymbols;
-			request.bForceRecookConfirmed = arguments.bForceRecookConfirmed;
-			request.SelectedScopes = {CookWorkspaceScope::Shaders, CookWorkspaceScope::Textures, CookWorkspaceScope::SceneAssets};
-			return request;
+			return SourceDependencySyncRequest{.WorkspaceRoot = workspaceRoot};
 		}
 		if (FindLevelOperationDefinition(operationId) != nullptr)
 		{
@@ -49,11 +38,7 @@ namespace SparkleLauncher
 		}
 		if (FindMaintenanceOperationDefinition(operationId) != nullptr)
 		{
-			return MaintenanceOperationRequest{
-			    .WorkspaceRoot = workspaceRoot,
-			    .EditorProfile = arguments.EditorProfile,
-			    .RequestedCleanScopes = {arguments.RequestedCleanScope},
-			    .bDestructiveActionConfirmed = arguments.bCleanConfirmed};
+			return MaintenanceOperationRequest{.WorkspaceRoot = workspaceRoot, .RequestedCleanScopes = {arguments.RequestedCleanScope}, .bDestructiveActionConfirmed = arguments.bCleanConfirmed};
 		}
 		return std::nullopt;
 	}

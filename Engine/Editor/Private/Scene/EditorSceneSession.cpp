@@ -1,9 +1,7 @@
 #include "PCH.h"
 #include "Scene/EditorSceneSession.h"
 
-#include "Scene/Commands/SceneObjectCommandFactory.h"
-
-#include <optional>
+#include <algorithm>
 #include <utility>
 
 EditorSceneSession::EditorSceneSession(EditorSceneSource source, EditorTransactionHistory::SubmitFunction submit) :
@@ -47,7 +45,7 @@ void EditorSceneSession::SynchronizeSelection(bool bWorldChanged) noexcept
 	}
 
 	const auto cameras = m_model.GetCameras();
-	m_selection = cameras.empty() ? SceneObjectSelection::None() : SceneObjectSelection::Camera(cameras.front().Entity);
+	m_selection = cameras.empty() ? SceneObjectSelection{} : SceneObjectSelection{SceneObjectType::Camera, cameras.front().Entity};
 }
 
 void EditorSceneSession::Select(const SceneObjectSelection& selection)
@@ -57,28 +55,44 @@ void EditorSceneSession::Select(const SceneObjectSelection& selection)
 		return;
 	}
 
-	if (!(m_selection == selection))
+	if (m_selection != selection)
 	{
 		m_history.FinishInteraction();
 	}
 
 	m_selection = selection;
 
-	if (selection.type == SceneObjectType::Camera)
+	if (selection.Type == SceneObjectType::Camera)
 	{
-		auto commands = SceneObjectCommandFactory::SetActiveCamera(m_model, selection.entity);
-		if (commands)
+		const auto cameras = m_model.GetCameras();
+		const auto active = std::ranges::find(cameras, true, &WorldCameraReadData::bActive);
+		if (active != cameras.end() && active->Entity != selection.Entity)
 		{
-			(void) m_history.Execute(std::move(commands->Forward), std::move(commands->Inverse), m_model.GetWorldGeneration());
+			m_history.Execute(SetActiveCameraCommand{selection.Entity}, SetActiveCameraCommand{active->Entity});
 		}
 	}
 }
 
 void EditorSceneSession::ToggleVisibility(const SceneObjectSelection& selection)
 {
-	auto commands = SceneObjectCommandFactory::ToggleVisibility(m_model, selection);
-	if (commands)
+	if (selection.Type == SceneObjectType::Light)
 	{
-		(void) m_history.Execute(std::move(commands->Forward), std::move(commands->Inverse), m_model.GetWorldGeneration());
+		if (const auto* light = m_model.FindLight(selection.Entity))
+		{
+			SceneLightDesc after = light->Description;
+			after.common.bVisible = !after.common.bVisible;
+			m_history.Execute(SetLightDescriptionCommand{selection.Entity, std::move(after)}, SetLightDescriptionCommand{selection.Entity, light->Description});
+		}
+	}
+	else if (selection.Type == SceneObjectType::Sky && m_model.HasWorld())
+	{
+		const auto& before = m_model.GetSkyEnvironment();
+		SkyEnvironment after = before.value_or(SkyEnvironment{});
+		after.bEnabled = before && !before->bEnabled;
+		m_history.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{before});
+	}
+	else if (const auto visibility = m_model.ReadVisibility(selection))
+	{
+		m_history.Execute(SetEntityVisibilityCommand{selection.Entity, !*visibility}, SetEntityVisibilityCommand{selection.Entity, *visibility});
 	}
 }

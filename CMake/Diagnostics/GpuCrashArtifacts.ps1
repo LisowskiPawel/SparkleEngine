@@ -21,7 +21,8 @@ function Write-Receipt
     param([string] $Path, $Record)
     $Path = Resolve-LocalArtifactPath $Path
     $parent = [IO.Path]::GetDirectoryName($Path)
-    [void] [IO.Directory]::CreateDirectory($parent)
+    $Path = ConvertTo-ArtifactIoPath $Path
+    [void] [IO.Directory]::CreateDirectory((ConvertTo-ArtifactIoPath $parent))
     $temporary = $Path + '.' + [Guid]::NewGuid().ToString('N') + '.pending'
     try
     {
@@ -60,8 +61,8 @@ if ($before.revision -cne $candidate.revision -or $before.sourceInputsSha256 -cn
 }
 $binary = Get-LocalArtifactFile $ExecutablePath ([long]::MaxValue)
 $symbols = Get-LocalArtifactFile $PdbPath ([long]::MaxValue)
-$peId = Get-NativeSymbolIdentity $binary.FullName
-$pdbId = Get-NativeSymbolIdentity $symbols.FullName
+$peId = Get-NativeSymbolIdentity $binary
+$pdbId = Get-NativeSymbolIdentity $symbols
 if ($peId.Guid -cne $pdbId.Guid -or $peId.Age -ne $pdbId.Age) { throw 'PE/PDB identity mismatch.' }
 $runtime = @(foreach ($path in $RuntimeFiles.Split('|', [StringSplitOptions]::RemoveEmptyEntries))
 {

@@ -28,27 +28,4 @@ namespace PathFormatting
 		const bool bIsDigit = character >= '0' && character <= '9';
 		return bIsLower || bIsUpper || bIsDigit;
 	}
-
-	std::string SanitizeLogFileStem(std::string_view segment)
-	{
-		std::string sanitized;
-		sanitized.reserve(segment.size());
-		for (const char character : segment)
-		{
-			const bool bAlphanumeric = IsAsciiAlphaNumeric(character);
-			const bool bSeparator = character == '_' || character == '-';
-			const bool bAllowedPunctuation = bSeparator || character == '.';
-			if (bAlphanumeric || bAllowedPunctuation)
-			{
-				sanitized.push_back(character);
-			}
-			else if (character == ' ')
-			{
-				sanitized.push_back('_');
-			}
-		}
-
-		return sanitized.empty() ? "Unknown" : sanitized;
-	}
-
 }

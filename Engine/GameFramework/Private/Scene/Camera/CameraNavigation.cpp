@@ -20,14 +20,15 @@ bool CameraNavigation::Apply(const CameraInputIntent& intent, const CameraNaviga
 		bChanged = true;
 	}
 
-	const float clampedDeltaSeconds = (std::max) (0.0f, deltaSeconds);
-	if (clampedDeltaSeconds <= 0.0f || (intent.ForwardAxis == 0.0f && intent.RightAxis == 0.0f && intent.UpAxis == 0.0f))
+	const bool bHorizontalMovement = intent.ForwardAxis != 0.0f || intent.RightAxis != 0.0f;
+	const bool bMovementRequested = bHorizontalMovement || intent.UpAxis != 0.0f;
+	if (deltaSeconds <= 0.0f || !bMovementRequested)
 	{
 		return bChanged;
 	}
 
 	const float speed = settings.MoveSpeedMetersPerSecond * (intent.bSprint ? settings.SprintMultiplier : 1.0f);
-	const float distance = speed * clampedDeltaSeconds;
+	const float distance = speed * deltaSeconds;
 	const DirectX::XMVECTOR orientation = DirectX::XMQuaternionRotationRollPitchYaw(state.PitchRadians, state.YawRadians, 0.0f);
 	const DirectX::XMVECTOR forwardAxis = DirectX::XMVectorSet(WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ, 0.0f);
 	const DirectX::XMVECTOR forward = DirectX::XMVector3Rotate(forwardAxis, orientation);
@@ -60,9 +61,6 @@ DirectX::XMFLOAT3 CameraNavigation::BuildDirection(const CameraNavigationState& 
 
 float CameraNavigation::ApplySpeedSteps(float speedMetersPerSecond, float stepCount, float minimumSpeed, float maximumSpeed) noexcept
 {
-	const float safeMinimum = (std::max) (minimumSpeed, 0.0001f);
-	const float safeMaximum = (std::max) (maximumSpeed, safeMinimum);
-	const float safeSpeed = std::clamp(speedMetersPerSecond, safeMinimum, safeMaximum);
 	const float speedMultiplier = std::pow(1.25f, stepCount);
-	return std::clamp(safeSpeed * speedMultiplier, safeMinimum, safeMaximum);
+	return std::clamp(speedMetersPerSecond * speedMultiplier, minimumSpeed, maximumSpeed);
 }

@@ -31,7 +31,6 @@ void FbxCameraImporter::ImportCameras(const aiScene& scene, float sourceMetersPe
 		ImportedCamera camera;
 		camera.name = sourceCamera->mName.C_Str();
 		camera.sourceNodeIndex = AssimpNodeTransformConverter::FindNodeIndex(scene, *node);
-		camera.projectionKind = ImportedCameraProjectionKind::Perspective;
 		camera.fovYRadians = ResolveFovYRadians(*sourceCamera);
 		camera.nearZ = sourceCamera->mClipPlaneNear * sourceMetersPerUnit;
 		camera.farZ = sourceCamera->mClipPlaneFar * sourceMetersPerUnit;

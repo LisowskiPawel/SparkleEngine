@@ -12,6 +12,8 @@ struct EditorViewportSettingsState final
 	CameraProjectionKind ProjectionKind = CameraProjectionKind::Perspective;
 	float OrthographicHeightMeters = 10.0f;
 	ViewportExposureOverrides Exposure;
+
+	bool operator==(const EditorViewportSettingsState&) const noexcept = default;
 };
 
 class EditorViewportSettings final
@@ -22,20 +24,9 @@ public:
 
 	const EditorViewportSettingsState& GetState() const noexcept { return m_state; }
 
-	bool SetMoveSpeed(float speedMetersPerSecond) noexcept;
-	bool SetRotationSpeed(float degreesPerPixel) noexcept;
-	bool SetInvertY(bool bInvertY) noexcept;
-	bool SetProjectionKind(CameraProjectionKind projectionKind) noexcept;
-	bool SetOrthographicHeight(float heightMeters) noexcept;
-	bool SetExposureOverrides(ViewportExposureOverrides overrides) noexcept;
+	void Apply(EditorViewportSettingsState state) noexcept;
 
 private:
-	bool Reload() noexcept;
-	static std::filesystem::path GetDefaultPath();
-	static void Sanitize(EditorViewportSettingsState& state) noexcept;
-	static void SanitizeExposure(ViewportExposureOverrides& exposure) noexcept;
-	bool Save() const noexcept;
-
 	std::filesystem::path m_path;
 	EditorViewportSettingsState m_state;
 };

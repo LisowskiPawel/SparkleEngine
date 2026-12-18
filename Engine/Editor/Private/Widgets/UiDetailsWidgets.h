@@ -5,7 +5,6 @@
 namespace EditorWidgets
 {
 	bool DrawDetailsCategory(const char* title, bool bDefaultOpen = true);
-	void DrawDetailsEmptyState(const char* text = "Select an object from the scene outliner to inspect its properties.");
 	void DrawDetailsValueRow(const char* label, const char* value);
 	bool EditDetailsFloat(const char* label, float& value, float speed, float minValue, float maxValue, const char* format, const float* resetValue = nullptr);
 	bool EditDetailsFloat3(const char* label, float values[3], float speed, float minValue, float maxValue, const char* format, const float* resetValues = nullptr);

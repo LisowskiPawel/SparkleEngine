@@ -1,8 +1,9 @@
 #include "PCH.h"
 
-#include "Scene/SceneTransformEditor.h"
+#include "Scene/Inspection/SceneObjectProperties.h"
 #include "Core/Public/Math/MathUtils.h"
 #include "GameFramework/Public/Scene/Transform.h"
+#include "Scene/Transactions/EditorTransactionHistory.h"
 #include "Widgets/UiDetailsWidgets.h"
 
 static bool EditTranslation(Transform& transform, const float (&defaultPosition)[3]) noexcept
@@ -49,10 +50,34 @@ static bool EditScale(Transform& transform) noexcept
 	return true;
 }
 
-bool EditSceneTransform(Transform& transform, const float (&defaultPosition)[3]) noexcept
+void SceneObjectProperties::DrawTransform(EntityId entity, const Transform& current, const float (&defaultPosition)[3], EditorTransactionHistory& history)
 {
+	if (!EditorWidgets::DrawDetailsCategory("Transform"))
+	{
+		return;
+	}
+
+	Transform transform = current;
 	bool bChanged = EditTranslation(transform, defaultPosition);
 	bChanged |= EditRotation(transform);
 	bChanged |= EditScale(transform);
-	return bChanged;
+	if (bChanged)
+	{
+		history.Execute(SetLocalTransformCommand{entity, transform}, SetLocalTransformCommand{entity, current}, SceneEditInteraction::Continuous);
+	}
+}
+
+void SceneObjectProperties::DrawVisibility(EntityId entity, bool bVisible, EditorTransactionHistory& history)
+{
+	if (!EditorWidgets::DrawDetailsCategory("Advanced", false))
+	{
+		return;
+	}
+
+	bool bEditedVisibility = bVisible;
+	const bool bDefaultVisible = true;
+	if (EditorWidgets::EditDetailsCheckbox("Visible", bEditedVisibility, &bDefaultVisible))
+	{
+		history.Execute(SetEntityVisibilityCommand{entity, bEditedVisibility}, SetEntityVisibilityCommand{entity, bVisible}, SceneEditInteraction::Continuous);
+	}
 }

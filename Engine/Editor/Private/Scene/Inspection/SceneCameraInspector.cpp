@@ -1,7 +1,7 @@
 #include "PCH.h"
 #include "Scene/Inspection/SceneCameraInspector.h"
 
-#include "Scene/SceneTransformEditor.h"
+#include "Scene/Inspection/SceneObjectProperties.h"
 #include "Scene/Transactions/EditorTransactionHistory.h"
 #include "Widgets/UiDetailsWidgets.h"
 #include "World/WorldReadView.h"
@@ -10,35 +10,16 @@
 
 namespace SceneCameraInspector
 {
-	static void BuildTransformCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept;
-	static void BuildCameraCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept;
-	static void BuildAdvancedParametersCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept;
+	static void BuildCameraCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory) noexcept;
 
-	void Build(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
+	void Build(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory) noexcept
 	{
-		BuildTransformCategory(camera, transactionHistory, generation);
-		BuildCameraCategory(camera, transactionHistory, generation);
-		BuildAdvancedParametersCategory(camera, transactionHistory, generation);
+		SceneObjectProperties::DrawTransform(camera.Entity, camera.LocalTransform, {0.0f, 0.0f, -4.0f}, transactionHistory);
+		BuildCameraCategory(camera, transactionHistory);
+		SceneObjectProperties::DrawVisibility(camera.Entity, camera.bVisible, transactionHistory);
 	}
 
-	static void BuildTransformCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
-	{
-		const bool bTransformOpen = EditorWidgets::DrawDetailsCategory("Transform");
-
-		if (!bTransformOpen)
-		{
-			return;
-		}
-
-		Transform after = camera.LocalTransform;
-
-		if (EditSceneTransform(after, {0.0f, 0.0f, -4.0f}))
-		{
-			(void) transactionHistory.Execute(SetLocalTransformCommand{camera.Entity, after}, SetLocalTransformCommand{camera.Entity, camera.LocalTransform}, generation, "camera-transform");
-		}
-	}
-
-	static void BuildCameraCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
+	static void BuildCameraCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory) noexcept
 	{
 		const bool bCameraOpen = EditorWidgets::DrawDetailsCategory("Camera");
 
@@ -61,24 +42,7 @@ namespace SceneCameraInspector
 
 		if (bChanged)
 		{
-			(void) transactionHistory.Execute(SetCameraDescriptionCommand{camera.Entity, after}, SetCameraDescriptionCommand{camera.Entity, camera.Description}, generation, "camera-description");
-		}
-	}
-
-	static void BuildAdvancedParametersCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
-	{
-		const bool bAdvancedOpen = EditorWidgets::DrawDetailsCategory("Advanced", false);
-
-		if (!bAdvancedOpen)
-		{
-			return;
-		}
-
-		bool bVisible = camera.bVisible;
-		const bool bDefaultVisible = true;
-		if (EditorWidgets::EditDetailsCheckbox("Visible", bVisible, &bDefaultVisible))
-		{
-			(void) transactionHistory.Execute(SetEntityVisibilityCommand{camera.Entity, bVisible}, SetEntityVisibilityCommand{camera.Entity, camera.bVisible}, generation, "camera-visibility");
+			transactionHistory.Execute(SetCameraDescriptionCommand{camera.Entity, after}, SetCameraDescriptionCommand{camera.Entity, camera.Description}, SceneEditInteraction::Continuous);
 		}
 	}
 }

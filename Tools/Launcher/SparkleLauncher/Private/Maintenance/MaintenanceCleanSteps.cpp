@@ -1,14 +1,11 @@
 #include "Maintenance/MaintenanceCleanSteps.h"
 
 #include "SparkleLauncher/BuildProfileCatalog.h"
-#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "ToolOutputPaths.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
 
 #include <algorithm>
-#include <system_error>
 #include <utility>
 
 namespace SparkleLauncher
@@ -28,7 +25,7 @@ namespace SparkleLauncher
 		}
 	}
 
-	static void AddNativeBuildOutputs(std::vector<MaintenanceCleanStep>& steps, const SparkleTools::ToolOutputPaths& outputs)
+	static void AddNativeBuildOutputs(std::vector<MaintenanceCleanStep>& steps, const SparkleTools::ToolOutputPaths& outputs, bool bThirdPartyIncluded)
 	{
 		const auto& build = outputs.BuildRoot;
 		for (const auto* name :
@@ -51,12 +48,16 @@ namespace SparkleLauncher
 		AddNinjaBuildGraphs(steps, build);
 
 		const auto launcherBuild = outputs.LauncherBuildDirectory();
-		AddOutput(steps, launcherBuild).PreservedPaths.push_back(SparkleTools::ThirdPartyBuildDirectory(launcherBuild));
+		auto& launcher = AddOutput(steps, launcherBuild);
+		if (!bThirdPartyIncluded)
+		{
+			launcher.PreservedPaths.push_back(SparkleTools::ThirdPartyBuildDirectory(launcherBuild));
+		}
 	}
 
 	static void AddNativeProducts(std::vector<MaintenanceCleanStep>& steps, const SparkleTools::ToolOutputPaths& outputs)
 	{
-		AddOutput(steps, Filesystem::ShowcaseDirectory(outputs.ProductRoot) / "Binaries");
+		AddOutput(steps, SparkleTools::ShowcaseDirectory(outputs.ProductRoot) / "Binaries");
 		AddOutput(steps, outputs.ProductRoot / "Engine/Binaries");
 		AddOutput(steps, outputs.ProductRoot / "libraries");
 		AddOutput(steps, outputs.ProductRoot / "Tools");
@@ -70,44 +71,13 @@ namespace SparkleLauncher
 	{
 		const auto& build = outputs.BuildRoot;
 		AddOutput(steps, SparkleTools::ThirdPartyBuildDirectory(build));
-		AddOutput(steps, SparkleTools::ThirdPartyBuildDirectory(outputs.LauncherBuildDirectory()));
 		if (!bNativeIncluded)
 		{
+			AddOutput(steps, SparkleTools::ThirdPartyBuildDirectory(outputs.LauncherBuildDirectory()));
 			// Reconfigure before building against regenerated dependency headers and subprojects.
 			AddNinjaBuildGraphs(steps, build);
 			AddNinjaBuildGraphs(steps, outputs.LauncherBuildDirectory());
 		}
-	}
-
-	static void AddLocalCMakeBuildDirectories(std::vector<MaintenanceCleanStep>& steps, const std::filesystem::path& workspaceRoot)
-	{
-		std::error_code error;
-		for (std::filesystem::directory_iterator entry(workspaceRoot, error), end; !error && entry != end; entry.increment(error))
-		{
-			if (entry->path().filename().wstring().starts_with(L"cmake-build-") && entry->is_directory(error))
-			{
-				AddOutput(steps, entry->path());
-			}
-			if (error)
-			{
-				break;
-			}
-		}
-		if (error)
-		{
-			throw Diagnostics::Error("Could not enumerate workspace build directories: " + error.message());
-		}
-	}
-
-	static std::vector<MaintenanceCleanStep> BuildAllWorkspaceCleanSteps(const std::filesystem::path& workspaceRoot)
-	{
-		const auto outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot, "");
-		std::vector<MaintenanceCleanStep> steps;
-		AddOutput(steps, outputs.BuildRoot);
-		AddOutput(steps, outputs.ArtifactRoot);
-		AddOutput(steps, outputs.DependencyCacheRoot);
-		AddLocalCMakeBuildDirectories(steps, workspaceRoot);
-		return steps;
 	}
 
 	static std::vector<MaintenanceCleanStep> BuildSelectedScopeCleanSteps(const MaintenanceOperationRequest& request)
@@ -115,17 +85,19 @@ namespace SparkleLauncher
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(request.WorkspaceRoot);
 		const auto& scopes = request.RequestedCleanScopes;
 		std::vector<MaintenanceCleanStep> steps;
-		if (std::ranges::find(scopes, CleanScope::Content) != scopes.end())
+		const bool bAll = std::ranges::find(scopes, CleanScope::All) != scopes.end();
+		if (bAll || std::ranges::find(scopes, CleanScope::Content) != scopes.end())
 		{
-			AddOutput(steps, Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot));
+			AddOutput(steps, SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot));
 		}
-		const bool bNative = std::ranges::find(scopes, CleanScope::NativeCompilation) != scopes.end();
+		const bool bNative = bAll || std::ranges::find(scopes, CleanScope::NativeCompilation) != scopes.end();
+		const bool bThirdParty = bAll || std::ranges::find(scopes, CleanScope::ThirdPartyCompilation) != scopes.end();
 		if (bNative)
 		{
-			AddNativeBuildOutputs(steps, outputs);
+			AddNativeBuildOutputs(steps, outputs, bThirdParty);
 			AddNativeProducts(steps, outputs);
 		}
-		if (std::ranges::find(scopes, CleanScope::ThirdPartyCompilation) != scopes.end())
+		if (bThirdParty)
 		{
 			AddThirdPartyOutputs(steps, outputs, bNative);
 		}
@@ -148,16 +120,9 @@ namespace SparkleLauncher
 	{
 		if (request.bCleanLevelContent)
 		{
-			return BuildLevelCleanPaths(Filesystem::ShowcaseDirectory(request.WorkspaceRoot));
+			return BuildLevelCleanPaths(SparkleTools::ShowcaseDirectory(request.WorkspaceRoot));
 		}
-		if (!request.RequestedCleanTargets.empty())
-		{
-			return request.RequestedCleanTargets;
-		}
-
-		const auto& scopes = request.RequestedCleanScopes;
-		const bool bCleanAll = std::ranges::find(scopes, CleanScope::All) != scopes.end();
-		auto steps = bCleanAll ? BuildAllWorkspaceCleanSteps(request.WorkspaceRoot) : BuildSelectedScopeCleanSteps(request);
+		auto steps = BuildSelectedScopeCleanSteps(request);
 		PreserveRunningLauncher(steps);
 		return steps;
 	}

@@ -55,7 +55,7 @@ ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(std::uint64_t sou
 	return Hash::FinalizeFnv1a64(hash);
 }
 
-ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderCookDesc& shader, ShaderTarget target, std::uint64_t compilerVersion) const
+ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion) const
 {
 	ShaderCompileRequest request = BuildRequest(settings, shader, target);
 	try
@@ -89,11 +89,11 @@ ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settin
 	}
 }
 
-ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSettings& settings, const ShaderCookDesc& shader, ShaderTarget target) const
+ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target) const
 {
 	ShaderCompileRequest request(ShaderSourceMountTable::WorkspaceMounts());
 	request.ShaderType = shader.shaderTypeId;
-	request.ShaderTypeName = shader.shaderTypeName;
+	request.ShaderTypeName = shader.shaderName;
 	request.VirtualSourcePath = request.SourceMounts.get().CanonicalizeVirtualPath(shader.sourcePath);
 	request.EntryPoint = shader.entryPoint;
 	request.Stage = shader.stage;
@@ -114,7 +114,7 @@ ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSetti
 	return request;
 }
 
-void ShaderCompileJobBuilder::AppendDescriptorBindingRemaps(const ShaderCookDesc& shader, ShaderCompileRequest& request) const
+void ShaderCompileJobBuilder::AppendDescriptorBindingRemaps(const ShaderContract& shader, ShaderCompileRequest& request) const
 {
 	if (shader.parameterLayout.GetParameters().empty())
 	{

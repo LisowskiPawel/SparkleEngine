@@ -8,6 +8,7 @@
 #include <array>
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <span>
 #include <utility>
 
@@ -77,7 +78,9 @@ static bool QueryShowControlIntent(const CVarControlExecutor& executor, std::arr
 	for (std::size_t index = 0; index < showControls.size(); ++index)
 	{
 		const CVarControlValue& value = result.Values[index];
-		if (value.Name != showControls[index].CVarName || value.Type != "bool" || (value.Value != "true" && value.Value != "false"))
+		const bool bMatchesControl = value.Name == showControls[index].CVarName && value.Type == "bool";
+		const bool bBooleanValue = value.Value == "true" || value.Value == "false";
+		if (!bMatchesControl || !bBooleanValue)
 		{
 			error = "Invalid show control response: " + std::string(showControls[index].CVarName);
 			return false;
@@ -126,13 +129,9 @@ static void DrawShowControlGroup(
 	{
 		return;
 	}
-	bool bAnyEnabled = false;
-	bool bAllEnabled = true;
-	for (bool bEnabled : intent)
-	{
-		bAnyEnabled |= bEnabled;
-		bAllEnabled &= bEnabled;
-	}
+	const auto enabledCount = std::ranges::count(intent, true);
+	const bool bAnyEnabled = enabledCount != 0;
+	const bool bAllEnabled = enabledCount == std::ssize(intent);
 
 	const EditorWidgets::MenuCheckState groupState = bAllEnabled ? EditorWidgets::MenuCheckState::Checked
 	    : bAnyEnabled                                            ? EditorWidgets::MenuCheckState::Mixed
@@ -142,7 +141,8 @@ static void DrawShowControlGroup(
 	{
 		SetShowControlIntent(executor, leaves, !bAnyEnabled, error);
 	}
-	if (bAnyEnabled && !bAllEnabled && ImGui::IsItemHovered())
+	const bool bMixed = bAnyEnabled && !bAllEnabled;
+	if (bMixed && ImGui::IsItemHovered())
 	{
 		ImGui::SetTooltip("Mixed selection. Toggle to disable all %s controls.", label);
 	}
@@ -173,12 +173,11 @@ static float MeasureShowMenuWidth()
 	return menuWidth;
 }
 
-static void DrawShowMenuContents(const CVarControlExecutor* executor, bool bDisableInteraction, std::string& error)
+static void DrawShowMenuContents(const CVarControlExecutor& executor, bool bDisableInteraction, std::string& error)
 {
 	std::array<bool, showControls.size()> intent{};
 	std::string queryError;
-	const bool bAvailableExecutor = executor != nullptr && *executor;
-	const bool bAvailable = bAvailableExecutor && (QueryShowControlIntent(*executor, intent, queryError));
+	const bool bAvailable = executor && QueryShowControlIntent(executor, intent, queryError);
 	if (!bAvailable)
 	{
 		ImGui::TextWrapped("Show controls unavailable: %s", queryError.empty() ? "Host control executor is missing." : queryError.c_str());
@@ -190,7 +189,7 @@ static void DrawShowMenuContents(const CVarControlExecutor* executor, bool bDisa
 
 		if (bUseDefaultsSelected)
 		{
-			SetShowControlIntent(*executor, showControls, true, error);
+			SetShowControlIntent(executor, showControls, true, error);
 		}
 		for (const ShowMenuEntry& group : showMenuEntries)
 		{
@@ -200,19 +199,19 @@ static void DrawShowMenuContents(const CVarControlExecutor* executor, bool bDisa
 			}
 			if (group.LeafCount == 1)
 			{
-				DrawShowControl(showControls[group.FirstLeaf], intent[group.FirstLeaf], *executor, error);
+				DrawShowControl(showControls[group.FirstLeaf], intent[group.FirstLeaf], executor, error);
 				continue;
 			}
 
 			const auto leaves = std::span(showControls).subspan(group.FirstLeaf, group.LeafCount);
 			const auto groupIntent = std::span(intent).subspan(group.FirstLeaf, group.LeafCount);
-			DrawShowControlGroup(group.Label, group.Icon, leaves, groupIntent, *executor, error);
+			DrawShowControlGroup(group.Label, group.Icon, leaves, groupIntent, executor, error);
 		}
 		ImGui::EndDisabled();
 	}
 }
 
-void DrawViewportShowMenu(const CVarControlExecutor* executor, bool bDisableInteraction, std::string& error)
+void DrawViewportShowMenu(const CVarControlExecutor& executor, bool bDisableInteraction, std::string& error)
 {
 	ImGui::BeginDisabled(bDisableInteraction);
 	const std::string showLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::EyeVisible, "Show");

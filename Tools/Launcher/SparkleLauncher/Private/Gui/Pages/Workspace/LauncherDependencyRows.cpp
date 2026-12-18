@@ -1,6 +1,5 @@
 #include "Gui/Pages/Workspace/LauncherWorkspaceSetup.h"
 
-#include "Gui/Models/LauncherOperationRequestFactory.h"
 #include "Gui/Widgets/LauncherActionWidgets.h"
 #include "Gui/Widgets/LauncherOptionWidgets.h"
 #include "SparkleLauncher/SourceDependencyState.h"
@@ -109,20 +108,19 @@ namespace SparkleLauncher
 		{
 			return;
 		}
-		auto request = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, "workspace.sync-code");
-		std::get<BuildWorkspaceOperationRequest>(request.Inputs).SourceDependencyId = dependency.Id;
+		LauncherOperationRequest request{.OperationId = "workspace.sync-code", .Inputs = SourceDependencySyncRequest{.WorkspaceRoot = m_workspaceRoot, .SourceDependencyId = dependency.Id}};
 		m_startOperation(std::move(request), "Sync " + QString::fromStdString(dependency.Label));
 	}
 
 	bool LauncherWorkspaceSetup::TrackDependencySync(const LauncherOperationRequest& request, const QString& runId)
 	{
-		if (request.OperationId != "workspace.sync-code")
+		const auto* inputs = std::get_if<SourceDependencySyncRequest>(&request.Inputs);
+		if (inputs == nullptr)
 		{
 			return false;
 		}
 
-		const auto& inputs = std::get<BuildWorkspaceOperationRequest>(request.Inputs);
-		m_dependencySyncs.insert(runId, QString::fromStdString(inputs.SourceDependencyId));
+		m_dependencySyncs.insert(runId, QString::fromStdString(inputs->SourceDependencyId));
 		UpdatePendingDependencyRows();
 		return true;
 	}

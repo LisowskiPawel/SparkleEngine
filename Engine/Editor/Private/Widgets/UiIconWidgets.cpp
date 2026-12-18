@@ -17,16 +17,6 @@ namespace EditorWidgets
 		drawList->AddText(textPosition, color, glyph);
 	}
 
-	bool DrawCenteredVisibilityIconButton(const char* id, bool bVisible) noexcept
-	{
-		const float availableWidth = ImGui::GetContentRegionAvail().x;
-		const float horizontalOffset = (std::max) (0.0f, (availableWidth - EditorIconSize) * 0.5f);
-		const float verticalOffset = (std::max) (0.0f, (ImGui::GetFrameHeight() - EditorIconSize) * 0.5f);
-		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + horizontalOffset);
-		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + verticalOffset);
-		return DrawVisibilityIconButton(id, bVisible);
-	}
-
 	void DrawEditorIcon(EditorIcons::EditorIcon icon, bool bDrawBadgeBackground)
 	{
 		const char* text = EditorIcons::GetEditorIconGlyph(icon);
@@ -45,8 +35,14 @@ namespace EditorWidgets
 		DrawCenteredGlyph(drawList, start, size, text, SparkleUiPalette::SceneOutlinerBadgeText());
 	}
 
-	bool DrawVisibilityIconButton(const char* id, bool bVisible)
+	bool DrawCenteredVisibilityIconButton(const char* id, bool bVisible) noexcept
 	{
+		const float availableWidth = ImGui::GetContentRegionAvail().x;
+		const float horizontalOffset = (std::max) (0.0f, (availableWidth - EditorIconSize) * 0.5f);
+		const float verticalOffset = (std::max) (0.0f, (ImGui::GetFrameHeight() - EditorIconSize) * 0.5f);
+		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + horizontalOffset);
+		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + verticalOffset);
+
 		ImGui::PushID(id);
 		const ImVec2 start = ImGui::GetCursorScreenPos();
 		const ImVec2 size(EditorIconSize, EditorIconSize);
@@ -75,5 +71,4 @@ namespace EditorWidgets
 		ImGui::PopID();
 		return bPressed;
 	}
-
 }

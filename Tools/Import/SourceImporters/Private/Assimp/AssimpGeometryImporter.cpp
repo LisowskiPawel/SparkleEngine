@@ -84,7 +84,6 @@ void AssimpGeometryImporter::AppendMeshInstance(
 	instanceEntry.worldTransform = AssimpNodeTransformConverter::ConvertAssimpTransformToEngine(worldTransform);
 	instanceEntry.materialIndex = ResolveMaterialIndex(mesh, importedScene);
 	instanceEntry.sourceNodeIndex = sourceNodeIndex;
-	instanceEntry.sourceNodeName = GetNodeName(node);
 	importedScene.meshInstances.push_back(std::move(instanceEntry));
 }
 

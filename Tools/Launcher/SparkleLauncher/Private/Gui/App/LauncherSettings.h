@@ -21,12 +21,6 @@ namespace SparkleLauncher
 		const QString& EditorProfile() const;
 		const QString& GameProfile() const;
 
-		const QString& BuildScopes() const { return m_buildScopes; }
-
-		const QString& CookScopes() const { return m_cookScopes; }
-
-		bool ShaderSymbols() const { return m_bShaderSymbols; }
-
 		const QString& GraphicsApi() const { return m_graphicsApi; }
 
 		ExternalCaptureProvider CaptureProvider() const { return m_captureProvider; }
@@ -37,20 +31,16 @@ namespace SparkleLauncher
 
 		const QString& GpuCrashInspectorPath() const { return m_gpuCrashInspectorPath; }
 
-		const QString& CleanScope() const { return m_cleanScope; }
+
 
 	public slots:
 		void SetRunMode(const QString& runMode);
 		void SetBuildConfiguration(const QString& configuration);
-		void SetBuildScopes(const QString& scopes);
-		void SetCookScopes(const QString& scopes);
-		void SetShaderSymbols(bool bEnabled);
 		void SetGraphicsApi(const QString& graphicsApi);
 		void SetCaptureProvider(const QString& provider);
 		void SetGpuCrashDebuggingEnabled(bool bEnabled);
 		void SetShaderExportPath(const QString& path);
 		void SetGpuCrashInspectorPath(const QString& path);
-		void SetCleanScope(const QString& scope);
 
 	signals:
 		void SettingsChanged();
@@ -68,14 +58,10 @@ namespace SparkleLauncher
 		QString m_runMode = "editor";
 
 		QString m_buildConfiguration = "development";
-		QString m_buildScopes;
-		QString m_cookScopes;
-		bool m_bShaderSymbols = false;
 		QString m_graphicsApi = "d3d12";
 		ExternalCaptureProvider m_captureProvider = ExternalCaptureProvider::None;
 		bool m_bGpuCrashDebuggingEnabled = false;
 		QString m_shaderExportPath;
 		QString m_gpuCrashInspectorPath;
-		QString m_cleanScope = "content";
 	};
 }

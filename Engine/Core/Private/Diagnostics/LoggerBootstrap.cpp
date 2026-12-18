@@ -6,7 +6,6 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Paths/ProductUserStatePaths.h"
-#include "Core/Public/Strings/StringUtils.h"
 #include "Paths/PathFormatting.h"
 
 #include <memory>
@@ -31,10 +30,9 @@ namespace Logging
 			}
 		}
 
-		const std::filesystem::path executablePath = Filesystem::GetExecutablePath();
-		const auto executableStem = Strings::ToNarrow(executablePath.stem().native());
-		const auto fileStem = PathFormatting::SanitizeLogFileStem(executableStem);
-		return userState.LogsRoot / (fileStem + "_" + PathFormatting::TimestampForFileName() + ".log");
+		auto filename = Filesystem::GetExecutablePath().stem();
+		filename += "_" + PathFormatting::TimestampForFileName() + ".log";
+		return userState.LogsRoot / filename;
 	}
 
 	spdlog::level::level_enum ReadConfiguredLoggerLevel() noexcept
@@ -54,8 +52,7 @@ namespace Logging
 			}
 		}
 
-		const spdlog::level::level_enum configuredSpdlogLevel = spdlog::level::from_str(configuredLevel);
-		return configuredSpdlogLevel == spdlog::level::off && configuredLevel != "off" ? spdlog::level::info : configuredSpdlogLevel;
+		return spdlog::level::from_str(configuredLevel);
 	}
 
 	std::vector<spdlog::sink_ptr> CreateLoggerSinks()

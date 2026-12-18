@@ -61,7 +61,6 @@ namespace TextureSourceLoading
 	enum class NativeTextureFormat
 	{
 		Dds,
-		RadianceHdr,
 		Jpeg,
 	};
 
@@ -73,9 +72,6 @@ namespace TextureSourceLoading
 		{
 			case NativeTextureFormat::Dds:
 				result = GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, metadata);
-				break;
-			case NativeTextureFormat::RadianceHdr:
-				result = GetMetadataFromHDRMemory(bytes.data(), bytes.size(), metadata);
 				break;
 			case NativeTextureFormat::Jpeg:
 			{
@@ -101,9 +97,6 @@ namespace TextureSourceLoading
 		{
 			case NativeTextureFormat::Dds:
 				result = LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, images);
-				break;
-			case NativeTextureFormat::RadianceHdr:
-				result = LoadFromHDRMemory(bytes.data(), bytes.size(), nullptr, images);
 				break;
 			case NativeTextureFormat::Jpeg:
 				result = LoadFromWICMemory(bytes.data(), bytes.size(), WicFlags, nullptr, images);
@@ -148,10 +141,6 @@ TextureSource LoadTextureSource(const std::filesystem::path& requestedPath, cons
 	if (extension == L".dds")
 	{
 		return LoadNativeTextureSource(bytes, NativeTextureFormat::Dds, policy, processingMemory);
-	}
-	if (extension == L".hdr" || extension == L".hdri")
-	{
-		return LoadNativeTextureSource(bytes, NativeTextureFormat::RadianceHdr, policy, processingMemory);
 	}
 	if (extension == L".jpg" || extension == L".jpeg")
 	{

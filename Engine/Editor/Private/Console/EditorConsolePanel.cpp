@@ -75,9 +75,10 @@ void EditorConsolePanel::DrawToolbar(bool bDisableInteraction)
 	ImGui::BeginDisabled(bDisableInteraction);
 	if (ImGui::BeginTable("##EditorConsoleToolbar", 4, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX))
 	{
-		ImGui::TableSetupColumn("help", ImGuiTableColumnFlags_WidthFixed, 66.0f);
-		ImGui::TableSetupColumn("clear", ImGuiTableColumnFlags_WidthFixed, 66.0f);
-		ImGui::TableSetupColumn("copy", ImGuiTableColumnFlags_WidthFixed, 66.0f);
+		const float buttonWidth = 66.0f * ImGui::GetStyle().FontScaleDpi;
+		ImGui::TableSetupColumn("help", ImGuiTableColumnFlags_WidthFixed, buttonWidth);
+		ImGui::TableSetupColumn("clear", ImGuiTableColumnFlags_WidthFixed, buttonWidth);
+		ImGui::TableSetupColumn("copy", ImGuiTableColumnFlags_WidthFixed, buttonWidth);
 		ImGui::TableSetupColumn("filter", ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableNextRow();
 

@@ -1,14 +1,5 @@
 #include "SparkleLauncher/LauncherProcess.h"
 
-#include "Core/Public/Strings/StringUtils.h"
-#include "Core/Public/Process/ChildProcess.h"
-#include "Core/Public/Json/JsonInputAdmission.h"
-
-#include <nlohmann/json.hpp>
-
-#include <filesystem>
-#include <string>
-#include <string_view>
 #include <utility>
 
 namespace SparkleLauncher
@@ -32,61 +23,6 @@ namespace SparkleLauncher
 			existingCallback(output);
 			callback(output);
 		};
-	}
-
-	static std::filesystem::path ReadCompletionPath(std::string_view text)
-	{
-		const auto first = text.find_first_not_of(" \t\r");
-		const bool bStringRoot = first != std::string_view::npos && text[first] == '"';
-		if (!bStringRoot)
-		{
-			return {};
-		}
-
-		try
-		{
-			Json::InputAdmission admission(text, 32u * 1024u * 1024u);
-			const auto value = nlohmann::json::parse(text.begin(), text.end());
-			const auto& path = value.get_ref<const std::string&>();
-			if (path.find('\0') != std::string::npos)
-			{
-				return {};
-			}
-
-			return Strings::ToWide(path);
-		}
-		catch (const std::exception&)
-		{
-			return {};
-		}
-	}
-
-	std::filesystem::path ReadProcessOutputPath(std::string_view output, std::string_view prefix)
-	{
-		std::filesystem::path manifest;
-		while (!output.empty())
-		{
-			const auto end = output.find('\n');
-			const auto line = output.substr(0, end);
-			if (line.starts_with(prefix))
-			{
-				if (!manifest.empty())
-				{
-					return {};
-				}
-				manifest = ReadCompletionPath(line.substr(prefix.size()));
-				if (manifest.empty())
-				{
-					return {};
-				}
-			}
-			if (end == std::string_view::npos)
-			{
-				break;
-			}
-			output.remove_prefix(end + 1);
-		}
-		return manifest;
 	}
 
 }

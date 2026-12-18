@@ -10,7 +10,7 @@
 
 namespace SceneMaterialVariantInspector
 {
-	void Build(const WorldMaterialVariantView& variants, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
+	void Build(const WorldMaterialVariantView& variants, EditorTransactionHistory& transactionHistory) noexcept
 	{
 		const std::size_t variantCount = variants.Names.size();
 		if (!EditorWidgets::DrawDetailsCategory("Material Variants"))
@@ -31,7 +31,7 @@ namespace SceneMaterialVariantInspector
 				if (ImGui::Selectable(variantName.c_str(), bSelected) && !bSelected)
 				{
 					const MaterialVariantIndex selected = static_cast<MaterialVariantIndex>(variantIndex);
-					(void) transactionHistory.Execute(SetMaterialVariantCommand{selected}, SetMaterialVariantCommand{activeVariantIndex}, generation);
+					transactionHistory.Execute(SetMaterialVariantCommand{selected}, SetMaterialVariantCommand{activeVariantIndex});
 				}
 
 				if (bSelected)

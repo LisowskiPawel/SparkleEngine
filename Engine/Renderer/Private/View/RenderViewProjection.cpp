@@ -34,8 +34,8 @@ void BuildRenderViewCamera(RenderView& view, RenderViewportExtent projectionExte
 	DirectX::XMMATRIX viewToClip;
 	if (view.camera.ProjectionKind == CameraProjectionKind::Orthographic)
 	{
-		const float height = (std::max) (view.camera.OrthographicHeightMeters, 0.001f);
-		const float width = height * (std::max) (view.camera.AspectRatio, 0.001f);
+		const float height = view.camera.OrthographicHeightMeters;
+		const float width = height * view.camera.AspectRatio;
 		viewToClip = DepthConvention::CreateOrthographicOffCenterLH(-width * 0.5f, width * 0.5f, -height * 0.5f, height * 0.5f, nearZ, farZ);
 	}
 	else

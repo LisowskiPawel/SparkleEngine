@@ -1,18 +1,17 @@
 #include "Levels/LevelOperationProcessRequests.h"
 #include "Core/Public/Strings/StringUtils.h"
 
-#include "Core/Public/Paths/FileSystemPaths.h"
-
 #include "ProjectLevelCatalog.h"
 #include "Workspace/LauncherStatePaths.h"
+#include "ToolOutputPaths.h"
 
 namespace SparkleLauncher
 {
 	static Process::ChildProcessRequest MakeAssetPackSyncRequest(const LevelOperationPlan& plan, const ProjectAssetPack& pack)
 	{
-		const std::filesystem::path projectRoot = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
+		const std::filesystem::path projectRoot = SparkleTools::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 		const LauncherStatePaths statePaths = ResolveLauncherStatePaths(plan.Request.WorkspaceRoot);
-		const std::filesystem::path cacheRoot = statePaths.ContentArchivesRoot / Filesystem::kShowcaseName;
+		const std::filesystem::path cacheRoot = statePaths.ContentArchivesRoot / SparkleTools::kShowcaseName;
 		const std::filesystem::path rootRelativeToExtraction = pack.rootPath.lexically_relative(pack.extractionPath);
 
 		const std::filesystem::path syncScript = plan.Request.WorkspaceRoot / "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake";

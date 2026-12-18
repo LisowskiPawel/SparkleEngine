@@ -1,6 +1,6 @@
 #include "Dependencies/SourceDependencySync.h"
 
-#include "Build/BuildWorkspaceFailure.h"
+#include "Workspace/LauncherProductPaths.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Dependencies/SourceDependencyCacheAccess.h"
 #include "SparkleLauncher/ToolResolver.h"
@@ -15,55 +15,72 @@
 
 namespace SparkleLauncher
 {
-	static BuildWorkspaceOperationStep MakeDependencyWorker(const BuildWorkspaceOperationPlan& plan, const SourceDependencyEntry& dependency)
+	static Process::ChildProcessRequest MakeDependencyWorker(
+	    const std::filesystem::path& root,
+	    const SourceDependencyEntry& dependency,
+	    const std::filesystem::path& cmake,
+	    const std::filesystem::path& git,
+	    const std::filesystem::path& ninja)
 	{
-		const auto& root = plan.Request.WorkspaceRoot;
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(root, "");
 		const auto build = SparkleTools::ThirdPartyBuildDirectory(outputs.BuildRoot) / "Sync" / dependency.Id;
 		Process::ChildProcessRequest request;
-		request.ExecutablePath = plan.Toolchain.CMakePath;
+		request.ExecutablePath = cmake;
 		request.WorkingDirectory = root;
-		request.LogPath = ResolveLauncherOperationLogPath(root, plan.Operation.Id, dependency.Id + ".txt");
+		request.LogPath = ResolveLauncherOperationLogPath(root, SourceDependencySync.Id, dependency.Id + ".txt");
 		request.Arguments = {
 		    "-G",
 		    "Ninja",
-		    "-DCMAKE_MAKE_PROGRAM=" + Strings::ToNarrow(plan.Toolchain.NinjaPath.generic_wstring()),
-		    "-DGIT_EXECUTABLE=" + Strings::ToNarrow(plan.Toolchain.GitPath.generic_wstring()),
+		    "-DCMAKE_MAKE_PROGRAM=" + Strings::ToNarrow(ninja.generic_wstring()),
+		    "-DGIT_EXECUTABLE=" + Strings::ToNarrow(git.generic_wstring()),
 		    "-DSPARKLE_SOURCE_DEPENDENCY_WORKER=" + dependency.Id,
 		    "-S",
 		    Strings::ToNarrow((root / "CMake/Dependencies/Sync").generic_wstring()),
 		    "-B",
 		    Strings::ToNarrow(build.generic_wstring())};
-		return {"sync", "Sync " + dependency.Label, std::move(request)};
+		return request;
 	}
 
-	void PrepareSourceDependencySync(BuildWorkspaceOperationPlan& plan)
+	SourceDependencySyncPlan PlanLauncherOperation(std::string_view operationId, const SourceDependencySyncRequest& request)
 	{
-		plan.Toolchain.CMakePath = ResolveKnownTool(KnownTool::CMake).Path;
-		plan.Toolchain.GitPath = ResolveKnownTool(KnownTool::Git).Path;
-		plan.Toolchain.NinjaPath = ResolveKnownTool(KnownTool::Ninja).Path;
-		if (plan.Toolchain.CMakePath.empty() || plan.Toolchain.GitPath.empty() || plan.Toolchain.NinjaPath.empty())
+		SourceDependencySyncPlan plan{.Operation = MakeOperationRecord(std::string(operationId), std::string(SourceDependencySync.DisplayName)), .WorkspaceRoot = request.WorkspaceRoot};
+		if (operationId != SourceDependencySync.Id)
+		{
+			SetOperationFailure(plan.Operation, OperationProblemKind::Planning, "Unknown dependency sync operation.", "Choose Sync Code.");
+			return plan;
+		}
+		if (!HasBuildSources(request.WorkspaceRoot))
+		{
+			SetOperationFailure(plan.Operation, OperationProblemKind::Prerequisite, "Sync Code requires the workspace CMakeLists.txt.", "Use the matching source checkout to sync dependencies.");
+			return plan;
+		}
+
+		const auto cmake = ResolveKnownTool(KnownTool::CMake).Path;
+		const auto git = ResolveKnownTool(KnownTool::Git).Path;
+		const auto ninja = ResolveKnownTool(KnownTool::Ninja).Path;
+		if (cmake.empty() || git.empty() || ninja.empty())
 		{
 			plan.ReadinessMessages.push_back("Sync Code requires CMake, Git and Ninja.");
-			return;
+			return plan;
 		}
-		const auto& selected = plan.Request.SourceDependencyId;
+		const auto& selected = request.SourceDependencyId;
 		for (const auto& dependency : GetSourceDependencies())
 		{
 			if (selected.empty() ? dependency.bEnabled : dependency.Id == selected)
 			{
-				plan.Steps.push_back(MakeDependencyWorker(plan, dependency));
+				plan.Workers.push_back(MakeDependencyWorker(request.WorkspaceRoot, dependency, cmake, git, ninja));
 			}
 		}
-		if (plan.Steps.empty())
+
+		plan.bCanRun = !plan.Workers.empty();
+		if (!plan.bCanRun)
 		{
 			plan.ReadinessMessages.push_back(selected.empty() ? "No source dependencies are enabled." : "Unknown source dependency: " + selected + ".");
-			return;
 		}
-		plan.bCanRun = true;
+		return plan;
 	}
 
-	static std::vector<Process::ChildProcessResult> SettleDependencyWorkers(const std::vector<BuildWorkspaceOperationStep>& steps, std::stop_token cancellation)
+	static std::vector<Process::ChildProcessResult> SettleDependencyWorkers(const std::vector<Process::ChildProcessRequest>& steps, std::stop_token cancellation)
 	{
 		std::vector<Process::ChildProcessResult> results(steps.size());
 		std::atomic_size_t next = 0;
@@ -76,7 +93,7 @@ namespace SparkleLauncher
 				{
 					return;
 				}
-				auto request = steps[index].Request;
+				auto request = steps[index];
 				request.Cancellation = cancellation;
 				results[index] = Process::RunChildProcess(request);
 			}
@@ -95,9 +112,11 @@ namespace SparkleLauncher
 		return results;
 	}
 
-	OperationRecord RunSourceDependencySync(const BuildWorkspaceOperationPlan& plan, OperationRecord operation, std::stop_token cancellation)
+	OperationRecord RunLauncherOperationPlan(SourceDependencySyncPlan plan, const Process::ChildProcessOutputCallback&, std::stop_token cancellation)
 	{
-		const SourceDependencyCacheAccess writer(plan.Request.WorkspaceRoot, SourceDependencyCacheAccessMode::Write);
+		auto operation = std::move(plan.Operation);
+		MarkOperationStarted(operation);
+		const SourceDependencyCacheAccess writer(plan.WorkspaceRoot, SourceDependencyCacheAccessMode::Write);
 		if (!writer.IsAcquired())
 		{
 			SetOperationFailure(operation, OperationProblemKind::Prerequisite, writer.GetErrorMessage(), "Retry Sync Code when the cache is available.");
@@ -105,7 +124,7 @@ namespace SparkleLauncher
 			return operation;
 		}
 
-		const auto results = SettleDependencyWorkers(plan.Steps, cancellation);
+		const auto results = SettleDependencyWorkers(plan.Workers, cancellation);
 		if (cancellation.stop_requested())
 		{
 			SetOperationFailure(operation, OperationProblemKind::Cancellation, "Sync Code canceled.", "Run Sync again to finish the request.");
@@ -117,15 +136,16 @@ namespace SparkleLauncher
 			const auto& result = results[index];
 			if (!result.Succeeded())
 			{
-				const auto& step = plan.Steps[index];
-				operation.LogPath = step.Request.LogPath;
-				SetProcessOperationFailure(operation, result.StartFailure, MakeBuildWorkspaceFailureSummary(step, result), "Inspect the dependency log and retry Sync.");
+				const auto& step = plan.Workers[index];
+				operation.LogPath = step.LogPath;
+				const auto summary = result.FailureReason.empty() ? "Sync failed for " + step.LogPath.stem().string() + "." : result.FailureReason;
+				SetProcessOperationFailure(operation, result.StartFailure, summary, "Inspect the dependency log and retry Sync.");
 				MarkOperationFinished(operation, OperationStatus::Failed, result.ExitCode);
 				return operation;
 			}
 		}
-		const auto& firstLog = plan.Steps.front().Request.LogPath;
-		operation.LogPath = plan.Steps.size() == 1 ? firstLog : firstLog.parent_path();
+		const auto& firstLog = plan.Workers.front().LogPath;
+		operation.LogPath = plan.Workers.size() == 1 ? firstLog : firstLog.parent_path();
 		MarkOperationFinished(operation, OperationStatus::Succeeded, 0);
 		return operation;
 	}

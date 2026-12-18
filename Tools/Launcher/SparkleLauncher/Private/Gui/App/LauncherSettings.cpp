@@ -1,5 +1,6 @@
 #include "Gui/App/LauncherSettings.h"
 
+
 namespace SparkleLauncher
 {
 	static QString NormalizeBuildConfiguration(const QString& configuration)
@@ -53,11 +54,6 @@ namespace SparkleLauncher
 		return developmentProfile;
 	}
 
-	void LauncherSettings::SetShaderSymbols(bool bEnabled)
-	{
-		AssignSetting(m_bShaderSymbols, bEnabled);
-	}
-
 	void LauncherSettings::SetCaptureProvider(const QString& value)
 	{
 		ExternalCaptureProvider provider;
@@ -96,25 +92,11 @@ namespace SparkleLauncher
 		AssignSetting(m_buildConfiguration, normalized);
 	}
 
-	void LauncherSettings::SetBuildScopes(const QString& scopes)
-	{
-		AssignSetting(m_buildScopes, scopes);
-	}
-
-	void LauncherSettings::SetCookScopes(const QString& scopes)
-	{
-		AssignSetting(m_cookScopes, scopes);
-	}
-
 	void LauncherSettings::SetGraphicsApi(const QString& graphicsApi)
 	{
 		const QString normalized = graphicsApi.trimmed().toLower() == "vulkan" ? QStringLiteral("vulkan") : QStringLiteral("d3d12");
 		AssignSetting(m_graphicsApi, normalized);
 	}
 
-	void LauncherSettings::SetCleanScope(const QString& scope)
-	{
-		AssignSetting(m_cleanScope, scope);
-	}
 
 }

@@ -10,8 +10,6 @@ struct ConsoleParsedInput final
 	std::string CommandName;
 	std::vector<std::string> Arguments;
 	std::string ErrorMessage;
-
-	bool IsEmpty() const noexcept;
 };
 
 namespace ConsoleInputParser

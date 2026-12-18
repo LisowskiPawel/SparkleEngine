@@ -1,8 +1,9 @@
 #include "Gui/Widgets/LauncherLayoutWidgets.h"
 
-#include "Gui/Widgets/LauncherArtworkWidgets.h"
 #include "Gui/Style/LauncherUiDesign.h"
+#include "Gui/Widgets/LauncherArtworkWidgets.h"
 
+#include <QtGui/QLinearGradient>
 #include <QtGui/QPainter>
 #include <QtGui/QResizeEvent>
 #include <QtWidgets/QLayout>
@@ -65,8 +66,34 @@ namespace SparkleLauncher
 		heroPainter.setRenderHint(QPainter::Antialiasing, true);
 		heroPainter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-		const QRect designRect(0, 0, LauncherUi::Hero::DesignWidth, LauncherUi::Hero::DesignHeight);
-		PaintLauncherArtwork(heroPainter, designRect, m_source, LauncherArtworkSpec::ForSceneHero());
+		const QRectF designRect(0, 0, LauncherUi::Hero::DesignWidth, LauncherUi::Hero::DesignHeight);
+		heroPainter.fillRect(designRect, LauncherUi::Color::Hex(LauncherUi::Color::HeroBackground));
+
+		DrawCoverPixmap(heroPainter, designRect, m_source);
+
+		const qreal divider = LauncherUi::Hero::CopyDividerX;
+		QLinearGradient copyShade(0, 0, divider, 0);
+		copyShade.setColorAt(0.0, QColor(0, 0, 0, 132));
+		copyShade.setColorAt(0.52, QColor(0, 0, 0, 72));
+		copyShade.setColorAt(1.0, QColor(0, 0, 0, 0));
+		heroPainter.fillRect(QRectF(0, 0, divider, designRect.height()), copyShade);
+
+		const qreal rightFade = designRect.width() * 0.80;
+		QLinearGradient rightShade(rightFade, 0, designRect.right(), 0);
+		rightShade.setColorAt(0.0, QColor(0, 0, 0, 0));
+		rightShade.setColorAt(1.0, QColor(0, 0, 0, 84));
+		heroPainter.fillRect(QRectF(rightFade, 0, designRect.width() - rightFade, designRect.height()), rightShade);
+
+		heroPainter.setPen(QPen(LauncherUi::Color::Hex(LauncherUi::Color::Accent, 105), 1.0));
+		heroPainter.drawLine(QPointF(divider, 0), QPointF(divider, designRect.height() - 1.0));
+
+		QLinearGradient bottomShade(0, 0, 0, designRect.height());
+		bottomShade.setColorAt(0.0, LauncherUi::Color::Hex(LauncherUi::Color::Background, 0));
+		bottomShade.setColorAt(0.50, LauncherUi::Color::Hex(LauncherUi::Color::Background, 0));
+		bottomShade.setColorAt(0.70, LauncherUi::Color::Hex(LauncherUi::Color::Background, 50));
+		bottomShade.setColorAt(0.86, LauncherUi::Color::Hex(LauncherUi::Color::Background, 172));
+		bottomShade.setColorAt(1.0, LauncherUi::Color::Hex(LauncherUi::Color::Background));
+		heroPainter.fillRect(designRect, bottomShade);
 
 		painter.drawImage(HeroSceneRect(), heroLayer);
 	}

@@ -89,12 +89,12 @@ namespace ShaderArtifactWriter
 		tables.Entries.push_back(entry);
 	}
 
-	static void AppendCompiledEntry(ArtifactTables& tables, const ShaderCookDesc& shader, const ShaderCompileJob& job, const ShaderCompileResult& result)
+	static void AppendCompiledEntry(ArtifactTables& tables, const ShaderContract& shader, const ShaderCompileJob& job, const ShaderCompileResult& result)
 	{
 		const ShaderCompileRequest& request = job.Request;
 		if (request.VirtualSourcePath != shader.sourcePath)
 		{
-			throw Diagnostics::Error(std::format("Compiled shader product for '{}' does not match its catalog source.", shader.shaderTypeName));
+			throw Diagnostics::Error(std::format("Compiled shader product for '{}' does not match its catalog source.", shader.shaderName));
 		}
 		GlobalShaderMapEntry entry{};
 		entry.ShaderType = shader.shaderTypeId;
@@ -111,7 +111,7 @@ namespace ShaderArtifactWriter
 		entry.ParameterSignature = BuildShaderParameterSignature(shader.parameterLayout);
 		entry.CompileInputHash = job.InputHash;
 		entry.BackendVersion = job.BackendVersion;
-		entry.ShaderName = AddString(tables, shader.shaderTypeName);
+		entry.ShaderName = AddString(tables, shader.shaderName);
 		entry.EntryPoint = AddString(tables, request.EntryPoint);
 		entry.BackendName = AddString(tables, kShaderCompilerName);
 		entry.CodegenTarget = AddString(tables, GetShaderTargetName(request.Target));
@@ -188,7 +188,7 @@ namespace ShaderArtifactWriter
 			else
 			{
 				const ShaderCompileJob& job = plan.jobs[source.JobIndex];
-				AppendCompiledEntry(tables, plan.shaders.at(job.ShaderIndex), job, results.GetResultForJob(source.JobIndex));
+				AppendCompiledEntry(tables, plan.catalog.at(job.ShaderIndex), job, results.GetResultForJob(source.JobIndex));
 			}
 		}
 		// Keep entry and binding strings ahead of reflection strings in the map.

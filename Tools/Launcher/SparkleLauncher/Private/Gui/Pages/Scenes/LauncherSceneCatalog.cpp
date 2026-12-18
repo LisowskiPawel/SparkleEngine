@@ -3,20 +3,13 @@
 #include "Gui/Widgets/LauncherSceneWidgets.h"
 #include "Gui/Style/LauncherUiDesign.h"
 #include "Gui/Widgets/LauncherOptionWidgets.h"
-#include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
-#include "Workspace/LauncherProductPaths.h"
-#include "Gui/Operations/LauncherOperationConfirmation.h"
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QLabel>
 
-#include "Gui/Widgets/LauncherActionWidgets.h"
 #include "Gui/Shell/LauncherActivityPanel.h"
 #include "Gui/Models/LauncherLevelUiModel.h"
-#include "Gui/Models/LauncherOperationRequestFactory.h"
 #include "Gui/App/LauncherSettings.h"
 
-#include "SparkleLauncher/MaintenanceOperations.h"
 #include <QtWidgets/QWidget>
 
 #include <QtWidgets/QScrollArea>
@@ -52,6 +45,8 @@ namespace SparkleLauncher
 	void LauncherSceneCatalog::Refresh()
 	{
 		m_levelModel.Refresh(m_workspaceRoot, m_settings, m_startingLevelRunId.isEmpty() ? QString() : m_startingLevelId);
+		const bool bCanSync = std::ranges::any_of(m_levelModel.Levels(), [](const auto& level) { return level.Id != "Empty" && level.bCanPrepare; });
+		emit SyncAvailabilityChanged(bCanSync);
 		if (m_catalogMessage != nullptr)
 		{
 			QString message = m_levelModel.Error();
@@ -65,81 +60,26 @@ namespace SparkleLauncher
 		}
 	}
 
-	bool LauncherSceneCatalog::CompleteOperation(const QString& runId, const QString& operationId)
+	void LauncherSceneCatalog::CompleteOperation(const QString& runId)
 	{
-		const bool bCatalogChanged = operationId == "levels.sync" || operationId == "workspace.clean";
-		const bool bLaunchSettled = !m_startingLevelRunId.isEmpty() && runId == m_startingLevelRunId;
-		if (bLaunchSettled)
+		if (runId == m_startingLevelRunId)
 		{
 			m_startingLevelRunId.clear();
 			m_startingLevelId.clear();
 		}
-		if (bCatalogChanged || bLaunchSettled)
-		{
-			Refresh();
-		}
-		return bCatalogChanged || bLaunchSettled;
 	}
 
 	void LauncherSceneCatalog::SyncAllLevels()
 	{
-		LauncherOperationRequest request = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, QStringLiteral("levels.sync"));
-		std::get<LevelOperationRequest>(request.Inputs).bSelectAvailableLevels = true;
+		LauncherOperationRequest request{
+		    .OperationId = "levels.sync",
+		    .Inputs = LevelOperationRequest{.WorkspaceRoot = m_workspaceRoot, .bSelectAvailableLevels = true}};
 		m_startOperation(std::move(request), QStringLiteral("Sync Available Levels"));
-	}
-
-	void LauncherSceneCatalog::CleanAllLevels()
-	{
-		LauncherOperationRequest request = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, QStringLiteral("workspace.clean"));
-		std::get<MaintenanceOperationRequest>(request.Inputs).bCleanLevelContent = true;
-		if (ConfirmLauncherRunRequest(m_dialogParent, request))
-		{
-			m_startOperation(std::move(request), QStringLiteral("Clean All Levels"));
-		}
-	}
-
-	void LauncherSceneCatalog::UpdateActionAvailability(QPushButton& cleanButton, QPushButton& runButton)
-	{
-		bool bCanSyncLevel = false;
-		bool bHasSelectedLevels = false;
-		bool bHasExtractedLevelContent = false;
-		for (const LauncherLevelUiEntry& level : m_levelModel.Levels())
-		{
-			const bool bSelectableLevel = level.Id != "Empty" && level.bCanPrepare;
-			bCanSyncLevel = bCanSyncLevel || bSelectableLevel;
-			if (level.Id != "Empty" && level.bSelected)
-			{
-				bHasSelectedLevels = true;
-			}
-		}
-
-		const bool bHasBuildSources = HasBuildSources(m_workspaceRoot);
-		if (m_levelModel.Error().isEmpty() && bHasBuildSources)
-		{
-			try
-			{
-				bHasExtractedLevelContent = !BuildLevelCleanPaths(Filesystem::ShowcaseDirectory(m_workspaceRoot)).empty();
-			}
-			catch (const Diagnostics::Error&)
-			{
-				// The level model reports catalog errors.
-			}
-		}
-		const bool bHasCleanTargets = bHasSelectedLevels || bHasExtractedLevelContent;
-		const bool bCanClean = bHasCleanTargets && bHasBuildSources;
-
-		ApplyActionAvailability(
-		    cleanButton,
-		    bCanClean,
-		    bCanClean ? "Disable all selected levels and clean extracted external level content. Cached archives are preserved." : "No selected levels are available to clean.");
-
-		ApplyActionAvailability(runButton, bCanSyncLevel, bCanSyncLevel ? QString{} : QStringLiteral("No catalog levels are available to sync."));
 	}
 
 	void LauncherSceneCatalog::AddSceneSelection(QVBoxLayout& layout, QScrollArea& scrollArea)
 	{
-		const QString heroDetail = QStringLiteral("Choose a scene to open in Editor or Game.");
-		layout.addWidget(CreateSceneHeroCard(m_workspaceRoot, "Explore Sparkle", heroDetail, "neutral", nullptr, nullptr, "showcase-hero.png", layout.parentWidget()));
+		layout.addWidget(CreateSceneHeroCard(m_workspaceRoot, layout.parentWidget()));
 		auto* body = new QWidget(layout.parentWidget());
 		body->setObjectName("SceneSelectionBody");
 		auto* bodyLayout = new QVBoxLayout(body);
@@ -199,9 +139,19 @@ namespace SparkleLauncher
 		}
 		else if (action == level.Action && action == LauncherLevelAction::Run)
 		{
-			LauncherOperationRequest request = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, QStringLiteral("levels.run"));
-			auto& inputs = std::get<LevelRunOperationRequest>(request.Inputs);
+			LevelRunOperationRequest inputs;
+			inputs.WorkspaceRoot = m_workspaceRoot;
 			inputs.LevelId = level.Id.toStdString();
+			inputs.RunMode = m_settings.RunMode() == "game" ? LevelRunMode::Game : LevelRunMode::Editor;
+			inputs.ProductProfile = inputs.RunMode == LevelRunMode::Game ? m_settings.GameProfile().toStdString() : m_settings.EditorProfile().toStdString();
+			inputs.GraphicsApi = m_settings.GraphicsApi().toStdString();
+			inputs.CaptureProvider = m_settings.CaptureProvider();
+			inputs.bEnableGpuCrashDebugging = m_settings.IsGpuCrashDebuggingEnabled();
+			if (inputs.bEnableGpuCrashDebugging)
+			{
+				inputs.ShaderExportPath = m_settings.ShaderExportPath().toStdWString();
+			}
+			LauncherOperationRequest request{.OperationId = "levels.run", .Inputs = std::move(inputs)};
 			const QString titlePrefix = m_settings.RunMode() == QStringLiteral("game") ? QStringLiteral("Run ") : QStringLiteral("Open ");
 			m_startingLevelId = level.Id;
 			m_startingLevelRunId = m_startOperation(std::move(request), titlePrefix + level.DisplayName);
@@ -213,8 +163,9 @@ namespace SparkleLauncher
 		}
 		else if (action == level.Action && action == LauncherLevelAction::Sync)
 		{
-			LauncherOperationRequest request = BuildLauncherOperationRequest(m_workspaceRoot, m_settings, QStringLiteral("levels.sync"));
-			std::get<LevelOperationRequest>(request.Inputs).RequestedLevelIds = {level.Id.toStdString()};
+			LauncherOperationRequest request{
+			    .OperationId = "levels.sync",
+			    .Inputs = LevelOperationRequest{.WorkspaceRoot = m_workspaceRoot, .RequestedLevelIds = {level.Id.toStdString()}}};
 			m_startOperation(std::move(request), QStringLiteral("Sync %1").arg(level.DisplayName));
 		}
 		else if (action == level.Action && action == LauncherLevelAction::Details)

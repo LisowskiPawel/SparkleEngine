@@ -1,7 +1,8 @@
 #pragma once
 
-#include <cstdint>
 #include "World/EntityId.h"
+
+#include <cstdint>
 
 enum class SceneObjectType : std::uint8_t
 {
@@ -14,14 +15,8 @@ enum class SceneObjectType : std::uint8_t
 
 struct SceneObjectSelection final
 {
-	SceneObjectType type = SceneObjectType::None;
-	EntityId entity;
+	SceneObjectType Type = SceneObjectType::None;
+	EntityId Entity;
 
-	static SceneObjectSelection None() noexcept;
-	static SceneObjectSelection Camera(EntityId entity) noexcept;
-	static SceneObjectSelection Sky() noexcept;
-	static SceneObjectSelection Light(EntityId entity) noexcept;
-	static SceneObjectSelection Mesh(EntityId entity) noexcept;
-
-	bool operator==(const SceneObjectSelection& other) const noexcept;
+	bool operator==(const SceneObjectSelection&) const noexcept = default;
 };

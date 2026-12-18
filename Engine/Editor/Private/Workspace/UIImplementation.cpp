@@ -44,6 +44,7 @@ const ViewportRenderRequest& UI::Implementation::GetViewportRenderRequest() cons
 RenderViewCameraData UI::Implementation::UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds)
 {
 	m_scene.Refresh();
+	m_viewportPanel->SetExposureOverrides(m_viewportSession->GetSettings().GetState().Exposure);
 	const EditorSceneModel& model = m_scene.GetModel();
 	if (!model.HasWorld())
 	{
@@ -52,9 +53,7 @@ RenderViewCameraData UI::Implementation::UpdateViewportCamera(const CameraInputI
 
 	const RenderViewportExtent extent = GetViewportRenderRequest().Extent;
 	m_viewportSession->SynchronizeWorld(model.GetCameras(), model.GetWorldGeneration());
-	const RenderViewCameraData camera = m_viewportSession->UpdateCamera(intent, deltaSeconds, extent);
-	m_viewportPanel->SetExposureOverrides(m_viewportSession->GetSettings().Exposure);
-	return camera;
+	return m_viewportSession->UpdateCamera(intent, deltaSeconds, extent);
 }
 
 void UI::Implementation::SetViewportOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept

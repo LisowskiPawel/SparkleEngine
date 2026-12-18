@@ -82,8 +82,7 @@ namespace SparkleLauncher
 		painter->save();
 		painter->setClipRect(geometry.Card);
 		painter->fillRect(geometry.Card, QColor(LauncherUi::Color::Panel));
-		const LauncherArtworkSpec artworkSpec{.BaseColor = QColor(LauncherUi::Color::Panel)};
-		PaintLauncherArtwork(*painter, geometry.Artwork, level->Artwork, artworkSpec);
+		DrawCoverPixmap(*painter, geometry.Artwork, level->Artwork);
 		painter->setPen(bCurrent ? accent : QColor(LauncherUi::Color::BorderSoft));
 		painter->drawRect(geometry.Card.adjusted(0, 0, -1, -1));
 		const QRect titleArea(geometry.Body.left(), geometry.Body.top(), geometry.Body.width(), 22);

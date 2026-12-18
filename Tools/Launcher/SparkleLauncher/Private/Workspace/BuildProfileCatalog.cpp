@@ -1,6 +1,6 @@
 #include "SparkleLauncher/BuildProfileCatalog.h"
 
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "ToolOutputPaths.h"
 
 #include <algorithm>
 #include <optional>
@@ -38,7 +38,7 @@ namespace SparkleLauncher
 
 	std::string ShowcaseTargetName(const BuildProfile& profile)
 	{
-		std::string targetName(Filesystem::kShowcaseName);
+		std::string targetName(SparkleTools::kShowcaseName);
 		targetName += profile.TargetSuffix;
 		return targetName;
 	}

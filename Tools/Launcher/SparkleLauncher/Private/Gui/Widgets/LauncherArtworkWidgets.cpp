@@ -1,177 +1,25 @@
 #include "Gui/Widgets/LauncherArtworkWidgets.h"
 
-#include "Gui/Style/LauncherUiDesign.h"
-
-#include <QtGui/QLinearGradient>
 #include <QtGui/QPainter>
+#include <QtGui/QPixmap>
 
 #include <algorithm>
-#include <initializer_list>
 
 namespace SparkleLauncher
 {
-	static QColor SurfaceColor()
+	void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& source)
 	{
-		return LauncherUi::Color::Hex(LauncherUi::Color::Background);
-	}
-
-	static QColor HeroColor(int alpha = 255)
-	{
-		return LauncherUi::Color::Hex(LauncherUi::Color::HeroBackground, alpha);
-	}
-
-	static QColor AccentColor(int alpha = 255)
-	{
-		return LauncherUi::Color::Hex(LauncherUi::Color::Accent, alpha);
-	}
-
-	static QColor NeutralShade(int alpha)
-	{
-		return QColor(0, 0, 0, alpha);
-	}
-
-	static QColor SurfaceShade(int alpha)
-	{
-		const QColor surface = SurfaceColor();
-		return QColor(surface.red(), surface.green(), surface.blue(), alpha);
-	}
-
-	static QRectF ResolveArea(const QRectF& targetRect, const QRectF& normalizedArea)
-	{
-		return QRectF(
-		    targetRect.left() + targetRect.width() * normalizedArea.left(),
-		    targetRect.top() + targetRect.height() * normalizedArea.top(),
-		    targetRect.width() * normalizedArea.width(),
-		    targetRect.height() * normalizedArea.height());
-	}
-
-	static QLinearGradient CreateGradient(const QRectF& area, LauncherArtworkGradientAxis axis)
-	{
-		switch (axis)
-		{
-			case LauncherArtworkGradientAxis::Vertical:
-				return QLinearGradient(area.left(), area.top(), area.left(), area.bottom());
-			case LauncherArtworkGradientAxis::DiagonalDown:
-				return QLinearGradient(area.left(), area.top(), area.right(), area.bottom());
-			case LauncherArtworkGradientAxis::Horizontal:
-			default:
-				return QLinearGradient(area.left(), area.top(), area.right(), area.top());
-		}
-	}
-
-	static void AddLayer(
-	    QVector<LauncherArtworkGradientLayer>& layers,
-	    LauncherArtworkGradientAxis axis,
-	    std::initializer_list<LauncherArtworkGradientStop> stops,
-	    QRectF normalizedArea = QRectF(0.0, 0.0, 1.0, 1.0))
-	{
-		LauncherArtworkGradientLayer layer;
-		layer.Axis = axis;
-		layer.NormalizedArea = normalizedArea;
-		layer.Stops.reserve(static_cast<int>(stops.size()));
-		for (const LauncherArtworkGradientStop& stop : stops)
-		{
-			layer.Stops.push_back(stop);
-		}
-		layers.push_back(layer);
-	}
-
-	static void DrawCoverPixmap(QPainter& painter, const QRectF& targetRect, const QPixmap& source)
-	{
-		if (source.isNull() || targetRect.isEmpty())
+		if (source.isNull() || target.isEmpty())
 		{
 			return;
 		}
 
-		const double scale = std::max(targetRect.width() / source.width(), targetRect.height() / source.height());
-		const QSizeF cropSize(targetRect.width() / scale, targetRect.height() / scale);
+		const double scale = std::max(target.width() / source.width(), target.height() / source.height());
+		const QSizeF cropSize = target.size() / scale;
 		const QPointF cropOrigin((source.width() - cropSize.width()) / 2, (source.height() - cropSize.height()) / 2);
-		painter.drawPixmap(targetRect, source, QRectF(cropOrigin, cropSize));
-	}
-
-	LauncherArtworkSpec LauncherArtworkSpec::ForSceneHero()
-	{
-		LauncherArtworkSpec spec;
-		spec.BaseColor = HeroColor();
-
-		spec.AccentLineX = static_cast<double>(LauncherUi::Hero::CopyDividerX) / static_cast<double>(LauncherUi::Hero::DesignWidth);
-		spec.AccentLineColor = AccentColor(105);
-		spec.AccentLineWidth = 1.0;
-
-		AddLayer(
-		    spec.Layers,
-		    LauncherArtworkGradientAxis::Horizontal,
-		    {
-		        {0.00, NeutralShade(132)},
-		        {0.52, NeutralShade(72)},
-		        {1.00, NeutralShade(0)},
-		    },
-		    QRectF(0.0, 0.0, spec.AccentLineX, 1.0));
-
-		AddLayer(
-		    spec.Layers,
-		    LauncherArtworkGradientAxis::Horizontal,
-		    {
-		        {0.00, NeutralShade(0)},
-		        {1.00, NeutralShade(84)},
-		    },
-		    QRectF(0.80, 0.0, 0.20, 1.0));
-
-		AddLayer(
-		    spec.TopLayers,
-		    LauncherArtworkGradientAxis::Vertical,
-		    {
-		        {0.00, SurfaceShade(0)},
-		        {0.50, SurfaceShade(0)},
-		        {0.70, SurfaceShade(50)},
-		        {0.86, SurfaceShade(172)},
-		        {1.00, SurfaceShade(255)},
-		    });
-
-		return spec;
-	}
-
-	static void PaintLayers(QPainter& painter, const QRectF& targetRect, const QVector<LauncherArtworkGradientLayer>& layers)
-	{
-		for (const LauncherArtworkGradientLayer& layer : layers)
-		{
-			const QRectF area = ResolveArea(targetRect, layer.NormalizedArea);
-			if (area.isEmpty())
-			{
-				continue;
-			}
-
-			QLinearGradient gradient = CreateGradient(area, layer.Axis);
-			for (const LauncherArtworkGradientStop& stop : layer.Stops)
-			{
-				gradient.setColorAt(std::clamp(stop.Position, 0.0, 1.0), stop.Color);
-			}
-			painter.fillRect(area, gradient);
-		}
-	}
-
-	void PaintLauncherArtwork(QPainter& painter, const QRectF& targetRect, const QPixmap& source, const LauncherArtworkSpec& spec)
-	{
-		if (targetRect.isEmpty())
-		{
-			return;
-		}
-
 		painter.save();
-		painter.setRenderHint(QPainter::Antialiasing, true);
 		painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-		painter.fillRect(targetRect, spec.BaseColor);
-		DrawCoverPixmap(painter, targetRect, source);
-		PaintLayers(painter, targetRect, spec.Layers);
-
-		if (spec.AccentLineX >= 0.0)
-		{
-			const qreal x = targetRect.left() + targetRect.width() * std::clamp(spec.AccentLineX, 0.0, 1.0);
-			painter.setPen(QPen(spec.AccentLineColor, spec.AccentLineWidth));
-			painter.drawLine(QPointF(x, targetRect.top()), QPointF(x, targetRect.bottom() - 1.0));
-		}
-		PaintLayers(painter, targetRect, spec.TopLayers);
+		painter.drawPixmap(target, source, QRectF(cropOrigin, cropSize));
 		painter.restore();
 	}
-
 }

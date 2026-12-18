@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,5 +36,4 @@ namespace SparkleLauncher
 
 	const std::vector<SourceDependencyEntry>& GetSourceDependencies();
 	std::vector<SourceDependencyObservation> ObserveSourceDependencies(const std::filesystem::path& workspaceRoot);
-	std::optional<std::string> FindUnavailableSourceDependency(const std::filesystem::path& workspaceRoot);
 }

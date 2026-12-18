@@ -69,11 +69,11 @@ void UI::Implementation::HandleTransactionShortcuts(bool bDisableInteraction)
 	EditorTransactionHistory& history = m_scene.GetHistory();
 	if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal))
 	{
-		(void) history.Undo(model.GetWorldGeneration());
+		history.Undo();
 	}
 	else if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_RouteGlobal))
 	{
-		(void) history.Redo(model.GetWorldGeneration());
+		history.Redo();
 	}
 }
 

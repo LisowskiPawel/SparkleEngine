@@ -42,7 +42,7 @@ namespace Filesystem
 	static ProductUserStatePaths ResolveCurrentProductUserStatePaths()
 	{
 		const auto workspaceState = ResolveWorkspaceUserStatePaths(GetWorkspaceRootPath());
-		const auto root = Paths::Normalize(workspaceState.DevelopmentProductsRoot / kShowcaseName);
+		const auto root = Paths::Normalize(workspaceState.DevelopmentProductsRoot / GetProjectPath().filename());
 
 		return ProductUserStatePaths{.Root = root, .SettingsRoot = root / "Settings", .LogsRoot = root / "Logs", .CapturesRoot = root / "Captures", .CrashesRoot = root / "Crashes"};
 	}

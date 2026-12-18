@@ -106,26 +106,4 @@ namespace SparkleLauncher
 		return observations;
 	}
 
-	std::optional<std::string> FindUnavailableSourceDependency(const std::filesystem::path& workspaceRoot)
-	{
-		const SourceDependencyCacheAccess reader(workspaceRoot, SourceDependencyCacheAccessMode::Read);
-		if (!reader.IsAcquired())
-		{
-			return reader.GetErrorMessage();
-		}
-		const auto outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
-		for (const SourceDependencyEntry& dependency : GetSourceDependencies())
-		{
-			if (!dependency.bEnabled)
-			{
-				continue;
-			}
-			const auto directory = outputs.DependencyCacheRoot / dependency.CacheDirectoryName;
-			if (const auto* missing = FindMissingRequiredFile(dependency, directory))
-			{
-				return dependency.Label + " source cache is missing " + *missing + ". Run Sync Code.";
-			}
-		}
-		return std::nullopt;
-	}
 }

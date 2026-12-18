@@ -19,8 +19,6 @@ public:
 	void SetRotationEuler(const DirectX::XMFLOAT3& rotationEuler) noexcept;
 	DirectX::XMFLOAT3 GetRotationEuler() const noexcept;
 
-	void SetYawPitch(float yaw, float pitch, float minPitch, float maxPitch) noexcept;
-
 	void SetScale(const DirectX::XMFLOAT3& scale) noexcept;
 	DirectX::XMFLOAT3 GetScale() const noexcept;
 

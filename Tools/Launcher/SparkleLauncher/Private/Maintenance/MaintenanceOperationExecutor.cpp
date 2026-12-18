@@ -1,7 +1,5 @@
 #include "SparkleLauncher/MaintenanceOperations.h"
 
-#include "Core/Public/Paths/FileSystemPaths.h"
-
 #include "Core/Public/Paths/PathUtils.h"
 #include "Dependencies/SourceDependencyCacheAccess.h"
 #include "Maintenance/MaintenanceCleanExecution.h"
@@ -103,7 +101,7 @@ namespace SparkleLauncher
 		}
 		if (plan.bClearLevelSelection)
 		{
-			const auto projectRoot = Filesystem::ShowcaseDirectory(plan.WorkspaceRoot);
+			const auto projectRoot = SparkleTools::ShowcaseDirectory(plan.WorkspaceRoot);
 			const bool bSelectionCommitted = ClearLevelSelection(projectRoot, operation);
 			if (!bSelectionCommitted)
 			{

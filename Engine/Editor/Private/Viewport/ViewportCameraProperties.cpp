@@ -2,13 +2,16 @@
 
 #include "Viewport/ViewportCameraProperties.h"
 
+#include "Icons/EditorIcon.h"
 #include "Settings/Rendering/ExposureSettingsEditor.h"
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
-#include "Viewport/EditorViewportSession.h"
+#include "Viewport/EditorViewportSettings.h"
 
 #include <imgui.h>
 
 #include <cfloat>
+#include <initializer_list>
+#include <string>
 
 namespace ViewportCameraProperties
 {
@@ -18,7 +21,8 @@ namespace ViewportCameraProperties
 		{
 			return false;
 		}
-		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, 175.0f);
+		const float labelWidth = 175.0f * ImGui::GetStyle().FontScaleDpi;
+		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, labelWidth);
 		ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
 		return true;
 	}
@@ -32,85 +36,55 @@ namespace ViewportCameraProperties
 		ImGui::TableSetColumnIndex(1);
 	}
 
-	bool DrawFloat(const char* id, const char* label, float& value, float speed, float minimum, float maximum, const char* format, ImGuiSliderFlags flags = ImGuiSliderFlags_None) noexcept
+	void DrawFloat(const char* id, const char* label, float& value, float speed, float minimum, float maximum, const char* format, ImGuiSliderFlags flags = ImGuiSliderFlags_None) noexcept
 	{
 		BeginPropertyRow(label);
 		ImGui::SetNextItemWidth(-FLT_MIN);
-		return ImGui::DragFloat(id, &value, speed, minimum, maximum, format, flags);
+		ImGui::DragFloat(id, &value, speed, minimum, maximum, format, flags);
 	}
 
-	void DrawProjection(EditorViewportSession& viewportSession) noexcept
+	constexpr const char* popupId = "##ViewportCameraProperties";
+
+	const char* ProjectionLabel(CameraProjectionKind projection) noexcept
 	{
-		const auto& settings = viewportSession.GetSettings();
+		return projection == CameraProjectionKind::Orthographic ? "Orthographic" : "Perspective";
+	}
+
+	void DrawProjection(CameraProjectionKind& projection) noexcept
+	{
 		BeginPropertyRow("Projection");
 		ImGui::SetNextItemWidth(-FLT_MIN);
-		const char* projectionPreview = settings.ProjectionKind == CameraProjectionKind::Orthographic ? "Orthographic" : "Perspective";
-		if (ImGui::BeginCombo("##ViewportProjection", projectionPreview))
+		if (ImGui::BeginCombo("##ViewportProjection", ProjectionLabel(projection)))
 		{
-			if (ImGui::Selectable("Perspective", settings.ProjectionKind == CameraProjectionKind::Perspective))
+			for (const CameraProjectionKind option : {CameraProjectionKind::Perspective, CameraProjectionKind::Orthographic})
 			{
-				viewportSession.SetProjectionKind(CameraProjectionKind::Perspective);
-			}
-			if (ImGui::Selectable("Orthographic", settings.ProjectionKind == CameraProjectionKind::Orthographic))
-			{
-				viewportSession.SetProjectionKind(CameraProjectionKind::Orthographic);
+				if (ImGui::Selectable(ProjectionLabel(option), projection == option))
+				{
+					projection = option;
+				}
 			}
 			ImGui::EndCombo();
 		}
 	}
 
-	void DrawNavigation(EditorViewportSession& viewportSession) noexcept
+	void DrawNavigation(CameraNavigationSettings& navigation) noexcept
 	{
-		const auto& settings = viewportSession.GetSettings();
-		float moveSpeed = settings.Navigation.MoveSpeedMetersPerSecond;
-
-		const bool bMoveSpeedEdited = DrawFloat(
+		DrawFloat(
 		    "##ViewportMoveSpeed",
 		    "Move speed (m/s)",
-		    moveSpeed,
+		    navigation.MoveSpeedMetersPerSecond,
 		    0.01f,
-		    settings.Navigation.MinimumMoveSpeedMetersPerSecond,
-		    settings.Navigation.MaximumMoveSpeedMetersPerSecond,
+		    navigation.MinimumMoveSpeedMetersPerSecond,
+		    navigation.MaximumMoveSpeedMetersPerSecond,
 		    "%.4f",
 		    ImGuiSliderFlags_Logarithmic);
 
-		if (bMoveSpeedEdited)
-		{
-			viewportSession.SetMoveSpeed(moveSpeed);
-		}
-
-		float rotationSpeed = settings.Navigation.RotationSpeedDegreesPerPixel;
-		const bool bRotationSpeedEdited = DrawFloat("##ViewportRotationSpeed", "Rotation speed (deg/px)", rotationSpeed, 0.005f, 0.001f, 10.0f, "%.4f", ImGuiSliderFlags_Logarithmic);
-
-		if (bRotationSpeedEdited)
-		{
-			viewportSession.SetRotationSpeed(rotationSpeed);
-		}
-
+		DrawFloat("##ViewportRotationSpeed", "Rotation speed (deg/px)", navigation.RotationSpeedDegreesPerPixel, 0.005f, 0.001f, 10.0f, "%.4f", ImGuiSliderFlags_Logarithmic);
 		BeginPropertyRow("Invert Y");
-		bool bInvertY = settings.Navigation.bInvertY;
-		if (ImGui::Checkbox("##ViewportInvertY", &bInvertY))
-		{
-			viewportSession.SetInvertY(bInvertY);
-		}
+		ImGui::Checkbox("##ViewportInvertY", &navigation.bInvertY);
 	}
 
-	void DrawOrthographicSettings(EditorViewportSession& viewportSession) noexcept
-	{
-		const auto& settings = viewportSession.GetSettings();
-		if (settings.ProjectionKind == CameraProjectionKind::Orthographic)
-		{
-			float orthographicHeight = settings.OrthographicHeightMeters;
-			const bool bOrthographicHeightEdited = DrawFloat("##ViewportOrthographicHeight", "Ortho height (m)", orthographicHeight, 0.1f, 0.001f, 1000000.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
-
-			if (bOrthographicHeightEdited)
-			{
-				viewportSession.SetOrthographicHeight(orthographicHeight);
-			}
-		}
-	}
-
-	void DrawCameraProperties(EditorViewportSession& viewportSession) noexcept
+	void DrawCameraProperties(EditorViewportSettingsState& settings) noexcept
 	{
 		ImGui::TextDisabled("Viewport Camera");
 		ImGui::Separator();
@@ -118,45 +92,60 @@ namespace ViewportCameraProperties
 		{
 			return;
 		}
-		DrawProjection(viewportSession);
-		DrawNavigation(viewportSession);
-		DrawOrthographicSettings(viewportSession);
+		DrawProjection(settings.ProjectionKind);
+		DrawNavigation(settings.Navigation);
+		if (settings.ProjectionKind == CameraProjectionKind::Orthographic)
+		{
+			DrawFloat("##ViewportOrthographicHeight", "Ortho height (m)", settings.OrthographicHeightMeters, 0.1f, 0.001f, 1000000.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
+		}
 		ImGui::EndTable();
 	}
 
-	void DrawExposureOverrides(EditorViewportSession& viewportSession, const EngineRenderingSettingsState& renderingDefaults) noexcept
+	static void DrawPopup(EditorViewportSettings& settings, const EngineRenderingSettingsState& renderingDefaults, bool bDisableInteraction) noexcept
 	{
+		const float dpiScale = ImGui::GetStyle().FontScaleDpi;
+		ImGui::SetNextWindowSizeConstraints(ImVec2(430.0f * dpiScale, 0.0f), ImVec2(560.0f * dpiScale, 720.0f * dpiScale));
+		if (!ImGui::BeginPopup(popupId))
+		{
+			return;
+		}
+		if (bDisableInteraction)
+		{
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return;
+		}
+
+		EditorViewportSettingsState draft = settings.GetState();
+		DrawCameraProperties(draft);
 		ImGui::Spacing();
 		ImGui::TextDisabled("Exposure");
 		ImGui::TextWrapped("Unchecked properties use the current renderer defaults.");
-		ViewportExposureOverrides exposureDraft = viewportSession.GetSettings().Exposure;
-		if (ExposureSettingsEditor::DrawOverrides(exposureDraft, renderingDefaults))
+		ExposureSettingsEditor::DrawOverrides(draft.Exposure, renderingDefaults);
+		if (draft != settings.GetState())
 		{
-			viewportSession.SetExposureOverrides(exposureDraft);
+			settings.Apply(draft);
 		}
-	}
-}
-
-void ViewportCameraProperties::OpenPopup() noexcept
-{
-	ImGui::OpenPopup("##ViewportCameraProperties");
-}
-
-void ViewportCameraProperties::BuildPopup(EditorViewportSession& viewportSession, const EngineRenderingSettingsState& renderingDefaults, bool bDisableInteraction) noexcept
-{
-	ImGui::SetNextWindowSizeConstraints(ImVec2(430.0f, 0.0f), ImVec2(560.0f, 720.0f));
-	if (!ImGui::BeginPopup("##ViewportCameraProperties"))
-	{
-		return;
-	}
-	if (bDisableInteraction)
-	{
-		ImGui::CloseCurrentPopup();
 		ImGui::EndPopup();
-		return;
 	}
+}
 
-	DrawCameraProperties(viewportSession);
-	DrawExposureOverrides(viewportSession, renderingDefaults);
-	ImGui::EndPopup();
+void ViewportCameraProperties::Draw(EditorViewportSettings& settings, const EngineRenderingSettingsState& renderingDefaults, bool bDisableInteraction, bool bCompact) noexcept
+{
+	const char* projectionLabel = ProjectionLabel(settings.GetState().ProjectionKind);
+	const auto icon = EditorIcons::EditorIcon::Camera;
+	const std::string cameraText = bCompact ? EditorIcons::GetEditorIconGlyph(icon) : EditorIcons::MakeIconLabel(icon, projectionLabel);
+	const std::string cameraLabel = cameraText + "##ViewportCameraPropertiesButton";
+
+	ImGui::BeginDisabled(bDisableInteraction);
+	if (ImGui::Button(cameraLabel.c_str()))
+	{
+		ImGui::OpenPopup(popupId);
+	}
+	if (bCompact && ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip("Camera properties (%s)", projectionLabel);
+	}
+	ImGui::EndDisabled();
+	DrawPopup(settings, renderingDefaults, bDisableInteraction);
 }

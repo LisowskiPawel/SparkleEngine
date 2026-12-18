@@ -90,10 +90,6 @@ namespace SparkleLauncher
 				return QChar(0xf135);
 			case LauncherIcon::Sync:
 				return QChar(0xf0ad);
-			case LauncherIcon::Build:
-				return QChar(0xf6e3);
-			case LauncherIcon::Cook:
-				return QChar(0xf466);
 			case LauncherIcon::Run:
 				return QChar(0xf04b);
 			case LauncherIcon::Clean:

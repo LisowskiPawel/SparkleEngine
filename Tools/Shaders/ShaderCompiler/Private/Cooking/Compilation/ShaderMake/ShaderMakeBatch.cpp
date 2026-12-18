@@ -10,6 +10,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/FileSystemPaths.h"
+#include "ToolOutputPaths.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 
@@ -39,7 +40,7 @@ public:
 
 ShaderMakeStaging::ShaderMakeStaging()
 {
-	const std::filesystem::path parent = Filesystem::ResolveArtifactRootPath(Filesystem::GetWorkspaceRootPath()) / ".shader-make";
+	const std::filesystem::path parent = SparkleTools::ResolveToolOutputPaths(Filesystem::GetWorkspaceRootPath()).ArtifactRoot / ".shader-make";
 	std::filesystem::create_directories(parent);
 	const DWORD attributes = GetFileAttributesW(parent.c_str());
 	if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)

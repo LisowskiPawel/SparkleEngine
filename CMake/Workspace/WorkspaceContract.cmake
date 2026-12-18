@@ -7,6 +7,7 @@ if(NOT CMAKE_GENERATOR STREQUAL "Ninja Multi-Config")
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../Artifacts/WorkspaceLayout.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../Dependencies/SourceCacheAccess.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../Artifacts/RuntimeDeployment.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../Diagnostics/GpuCrashArtifacts.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../Artifacts/TargetArtifacts.cmake")

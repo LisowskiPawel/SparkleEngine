@@ -9,7 +9,6 @@
 #include <QtCore/Qt>
 #include <QtGui/QPixmap>
 #include <QtWidgets/QFrame>
-#include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QVBoxLayout>
 
@@ -19,7 +18,6 @@
 
 namespace SparkleLauncher
 {
-	static constexpr int kSpaceSmall = LauncherUi::Space::Small;
 
 	static std::filesystem::path FindSceneArtwork(const std::filesystem::path& workspaceRoot, const QString& fileName)
 	{
@@ -50,18 +48,10 @@ namespace SparkleLauncher
 		return {};
 	}
 
-	QFrame* CreateSceneHeroCard(
-	    const std::filesystem::path& workspaceRoot,
-	    const QString& status,
-	    const QString& detail,
-	    const QString& state,
-	    QWidget* primaryAction,
-	    QWidget* secondaryAction,
-	    const QString& artworkFileName,
-	    QWidget* parent)
+	QFrame* CreateSceneHeroCard(const std::filesystem::path& workspaceRoot, QWidget* parent)
 	{
 		QPixmap heroPixmap;
-		const std::filesystem::path artworkPath = FindSceneArtwork(workspaceRoot, artworkFileName);
+		const std::filesystem::path artworkPath = FindSceneArtwork(workspaceRoot, "showcase-hero.png");
 		if (!artworkPath.empty())
 		{
 			heroPixmap.load(QString::fromStdWString(artworkPath.wstring()));
@@ -69,35 +59,22 @@ namespace SparkleLauncher
 
 		SceneHeroCardWidget* card = new SceneHeroCardWidget(heroPixmap, parent);
 		card->setObjectName("CommandHeroCard");
-		card->setProperty("State", state);
+		card->setProperty("State", "neutral");
 
 		auto* layout = new QVBoxLayout(card);
 		layout->setSizeConstraint(QLayout::SetNoConstraint);
 		layout->setContentsMargins(0, 0, 0, 0);
 		layout->setSpacing(LauncherUi::Hero::CopySpacing);
 
-		QLabel* title = new QLabel(status, card);
+		QLabel* title = new QLabel("Explore Sparkle", card);
 		title->setObjectName("CommandHeroTitle");
 		layout->addWidget(title);
 
-		QLabel* body = new QLabel(detail, card);
+		QLabel* body = new QLabel("Choose a scene to open in Editor or Game.", card);
 		body->setObjectName("CommandHeroText");
 		body->setWordWrap(true);
 		layout->addWidget(body);
 
-		QHBoxLayout* actionRow = new QHBoxLayout();
-		actionRow->setContentsMargins(0, LauncherUi::Hero::ActionTopMargin, 0, 0);
-		actionRow->setSpacing(kSpaceSmall);
-		if (primaryAction != nullptr)
-		{
-			actionRow->addWidget(primaryAction, 0, Qt::AlignLeft);
-		}
-		if (secondaryAction != nullptr)
-		{
-			actionRow->addWidget(secondaryAction, 0, Qt::AlignLeft);
-		}
-		actionRow->addStretch(1);
-		layout->addLayout(actionRow);
 		layout->addStretch(1);
 
 		return card;

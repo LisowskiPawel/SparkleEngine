@@ -28,11 +28,6 @@ namespace EditorWidgets
 		return color;
 	}
 
-	static ImU32 DetailsRowBackgroundColor() noexcept
-	{
-		return IM_COL32(24, 25, 28, 150);
-	}
-
 	static ImU32 AxisColor(int axisIndex) noexcept
 	{
 		switch (axisIndex)
@@ -95,7 +90,7 @@ namespace EditorWidgets
 		ImGui::TableSetupColumn("utility", ImGuiTableColumnFlags_WidthFixed, DetailsUtilityColumnWidth);
 
 		ImGui::TableNextRow();
-		ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, DetailsRowBackgroundColor());
+		ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(24, 25, 28, 150));
 		ImGui::TableSetColumnIndex(0);
 		ImGui::AlignTextToFramePadding();
 		ImGui::TextDisabled("%s", label);
@@ -187,11 +182,6 @@ namespace EditorWidgets
 		ImGui::PopStyleColor(3);
 		ImGui::PopStyleVar(2);
 		return bOpen;
-	}
-
-	void DrawDetailsEmptyState(const char* text)
-	{
-		ImGui::TextDisabled("%s", text);
 	}
 
 	void DrawDetailsValueRow(const char* label, const char* value)

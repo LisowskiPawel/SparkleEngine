@@ -12,6 +12,8 @@ struct ConsoleCommandActions final
 	const CVarControlExecutor& Variables;
 	std::function<ConsoleCommandResult(bool)> CompileShaders;
 	std::function<ConsoleCommandResult()> ReloadShaders;
+
+	ConsoleCommandResult RequestShaderCompile(bool bGenerateSymbols) const;
 };
 
 ConsoleCommandResult ExecuteConsoleLine(const ConsoleCommandActions& actions, std::string_view input);

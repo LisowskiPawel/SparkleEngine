@@ -5,7 +5,6 @@
 #include "Widgets/UiDetailsWidgets.h"
 #include "World/SkyEnvironment.h"
 
-#include <algorithm>
 #include <string>
 
 static bool EditSkyRendering(SkyEnvironment& sky)
@@ -21,16 +20,12 @@ static bool EditSkyRendering(SkyEnvironment& sky)
 	const float defaultColor[3] = {1.0f, 1.0f, 1.0f};
 	if (EditorWidgets::EditDetailsColor3("Color", color, defaultColor))
 	{
-		sky.color = {(std::max) (0.0f, color[0]), (std::max) (0.0f, color[1]), (std::max) (0.0f, color[2])};
+		sky.color = {color[0], color[1], color[2]};
 		bChanged = true;
 	}
 
 	const float defaultBrightness = 1.0f;
-	if (EditorWidgets::EditDetailsFloat("Brightness", sky.brightness, 0.01f, 0.0f, 0.0f, "%.3f", &defaultBrightness))
-	{
-		sky.brightness = (std::max) (0.0f, sky.brightness);
-		bChanged = true;
-	}
+	bChanged |= EditorWidgets::EditDetailsFloat("Brightness", sky.brightness, 0.01f, 0.0f, 0.0f, "%.3f", &defaultBrightness);
 
 	const std::string defaultTexture;
 	if (EditorWidgets::EditDetailsText("Texture", sky.skyTexture.texturePath, &defaultTexture))
@@ -41,7 +36,7 @@ static bool EditSkyRendering(SkyEnvironment& sky)
 	return bChanged;
 }
 
-void SceneSkyInspector::Build(const std::optional<SkyEnvironment>& current, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
+void SceneSkyInspector::Build(const std::optional<SkyEnvironment>& current, EditorTransactionHistory& transactionHistory) noexcept
 {
 	if (EditorWidgets::DrawDetailsCategory("Sky"))
 	{
@@ -50,7 +45,7 @@ void SceneSkyInspector::Build(const std::optional<SkyEnvironment>& current, Edit
 		if (EditorWidgets::EditDetailsCheckbox("Override Default", bHasSky, &bDefaultHasSky))
 		{
 			const auto after = bHasSky ? std::optional<SkyEnvironment>{SkyEnvironment{}} : std::nullopt;
-			(void) transactionHistory.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, generation);
+			transactionHistory.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current});
 			return;
 		}
 	}
@@ -62,6 +57,6 @@ void SceneSkyInspector::Build(const std::optional<SkyEnvironment>& current, Edit
 	SkyEnvironment after = *current;
 	if (EditSkyRendering(after))
 	{
-		(void) transactionHistory.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, generation, "sky-environment");
+		transactionHistory.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, SceneEditInteraction::Continuous);
 	}
 }

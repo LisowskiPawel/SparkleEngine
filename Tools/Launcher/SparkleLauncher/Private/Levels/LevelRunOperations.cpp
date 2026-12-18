@@ -3,12 +3,10 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "ProjectLevelCatalog.h"
 #include "ToolOutputPaths.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
-#include "Cook/CookedContentReadiness.h"
+#include "Levels/CookedContentReadiness.h"
 #include "Levels/CookedLevelReadiness.h"
 #include "Levels/LevelRunOperationProcessRequests.h"
 #include "ExternalCapture/ExternalCaptureDiscovery.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
 
 #include <algorithm>
 #include <optional>
@@ -30,7 +28,7 @@ namespace SparkleLauncher
 		const auto role = plan.Request.RunMode == LevelRunMode::Editor ? "editor" : "game";
 		const auto product = outputs.ShowcaseTargetOutputs(role, profile->Name);
 		plan.Step.Request.ExecutablePath = product.BinaryDirectory / (target + ".exe");
-		plan.Step.Request.WorkingDirectory = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
+		plan.Step.Request.WorkingDirectory = SparkleTools::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 
 		plan.TargetName = target;
 
@@ -148,7 +146,7 @@ namespace SparkleLauncher
 			{
 				throw Diagnostics::Error("Requested level '" + plan.Request.LevelId + "' is not present in Levels.catalog.");
 			}
-			const auto cookedRoot = Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot);
+			const auto cookedRoot = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
 			plan.bCanRun = InspectRunReadiness(plan, cookedRoot, *level);
 		}
 		catch (const Diagnostics::Error& error)

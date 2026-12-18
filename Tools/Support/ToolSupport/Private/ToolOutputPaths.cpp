@@ -11,6 +11,23 @@
 
 namespace SparkleTools
 {
+	std::filesystem::path ShowcaseDirectory(const std::filesystem::path& layoutRoot)
+	{
+		return layoutRoot / "Projects" / kShowcaseName;
+	}
+
+	std::filesystem::path ShowcaseCookedDirectory(const std::filesystem::path& productRoot)
+	{
+		return ShowcaseDirectory(productRoot) / "Cooked";
+	}
+
+	void InitializeShowcasePaths(const std::filesystem::path& workspaceRoot, const std::filesystem::path& cookedRoot)
+	{
+		const auto project = ShowcaseDirectory(workspaceRoot);
+		const auto cooked = cookedRoot.empty() ? ShowcaseCookedDirectory(ResolveToolOutputPaths(workspaceRoot).ProductRoot) : cookedRoot;
+		Filesystem::InitializeContentPaths(workspaceRoot, project, cooked);
+	}
+
 	std::filesystem::path ShaderDependencyManifestPath(const std::filesystem::path& cookedShaderRoot)
 	{
 		return Paths::Normalize(cookedShaderRoot / "ShaderDependencies.sdep");
@@ -40,7 +57,8 @@ namespace SparkleTools
 		const std::filesystem::path normalizedRoot = Paths::Normalize(workspaceRoot);
 		const std::filesystem::path canonicalBuildRoot = normalizedRoot / "build";
 		const auto buildRoot = variant.empty() ? canonicalBuildRoot : canonicalBuildRoot / "variants" / variant;
-		const auto artifactRoot = Filesystem::ResolveArtifactRootPath(normalizedRoot, variant);
+		const auto artifacts = normalizedRoot / "artifacts";
+		const auto artifactRoot = Paths::Normalize(variant.empty() ? artifacts : artifacts / variant);
 		const std::filesystem::path productRoot = artifactRoot / "dev";
 
 		return ToolOutputPaths{
@@ -50,16 +68,6 @@ namespace SparkleTools
 		    .ProductRoot = productRoot,
 		    .DiagnosticsRoot = artifactRoot / "diagnostics",
 		    .SymbolsRoot = artifactRoot / "symbols"};
-	}
-
-	ToolTargetOutputPaths ToolOutputPaths::LauncherTargetOutputs(std::string_view profileName) const
-	{
-		const std::string profile(profileName);
-
-		return ToolTargetOutputPaths{
-		    .BinaryDirectory = ProductRoot / "Tools" / "SparkleLauncher" / "Binaries" / profile,
-		    .LibraryDirectory = ProductRoot / "libraries" / "launcher" / profile,
-		    .SymbolDirectory = SymbolsRoot / "launcher" / profile};
 	}
 
 	ToolTargetOutputPaths ToolOutputPaths::ToolTargetOutputs(std::string_view toolName, std::string_view profileName) const
@@ -85,12 +93,12 @@ namespace SparkleTools
 
 	ToolTargetOutputPaths ToolOutputPaths::ShowcaseTargetOutputs(std::string_view productRole, std::string_view profileName) const
 	{
-		const std::string project(Filesystem::kShowcaseName);
+		const std::string project(kShowcaseName);
 		const std::string role(productRole);
 		const std::string profile(profileName);
 
 		return ToolTargetOutputPaths{
-		    .BinaryDirectory = Filesystem::ShowcaseDirectory(ProductRoot) / "Binaries" / profile,
+		    .BinaryDirectory = ShowcaseDirectory(ProductRoot) / "Binaries" / profile,
 		    .LibraryDirectory = ProductRoot / "libraries" / "projects" / project / role / profile,
 		    .SymbolDirectory = SymbolsRoot / "projects" / project / role / profile};
 	}

@@ -1,13 +1,11 @@
 #include "Gui/Models/LauncherLevelUiModel.h"
 
 #include "Gui/App/LauncherSettings.h"
-#include "Cook/CookedContentReadiness.h"
+#include "Levels/CookedContentReadiness.h"
 #include "Levels/CookedLevelReadiness.h"
 #include "Levels/AssetPackSyncPlanner.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
 #include "ToolOutputPaths.h"
 #include "ProjectLevelCatalog.h"
 
@@ -99,9 +97,9 @@ namespace SparkleLauncher
 
 	static QVector<LauncherLevelUiEntry> BuildLevels(const std::filesystem::path& workspaceRoot, std::string_view graphicsApi, QString& error)
 	{
-		const auto showcase = Filesystem::ShowcaseDirectory(workspaceRoot);
+		const auto showcase = SparkleTools::ShowcaseDirectory(workspaceRoot);
 		const auto outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
-		const auto cookedRoot = Filesystem::ShowcaseCookedDirectory(outputs.ProductRoot);
+		const auto cookedRoot = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
 		const auto cooked = InspectCookedContentReadiness(cookedRoot, graphicsApi);
 		std::error_code sourceError;
 		const bool bHasSourceTools = std::filesystem::is_regular_file(workspaceRoot / "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake", sourceError);

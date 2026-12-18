@@ -1,4 +1,4 @@
-#include "Build/Toolchains/HostGraphicsCapabilities.h"
+#include "ExternalCapture/HostGraphicsCapabilities.h"
 
 #if defined(_WIN32)
   #define WIN32_LEAN_AND_MEAN

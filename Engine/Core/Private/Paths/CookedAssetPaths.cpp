@@ -3,7 +3,6 @@
 #include "Core/Public/Paths/CookedAssetPaths.h"
 
 #include "FileSystemPathState.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -12,11 +11,6 @@
 
 namespace Filesystem
 {
-	std::filesystem::path ShowcaseCookedDirectory(const std::filesystem::path& productRoot)
-	{
-		return ShowcaseDirectory(productRoot) / "Cooked";
-	}
-
 	const std::filesystem::path& GetCookedAssetRootPath()
 	{
 		return GetFileSystemPathState().cookedAssetRootPath;

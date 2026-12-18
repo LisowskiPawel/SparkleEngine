@@ -134,8 +134,6 @@ namespace SparkleLauncher
 		addRule("#WorkflowScopeRow:hover", "background: #1d211e;");
 		addRule("#WorkflowScopeRow[Selected=\"true\"]", "background: #1c211a;");
 		addRule("#WorkflowScopeCheckBox", "color: " + textPrimary + "; font-size: 9.25pt; font-weight: 700;");
-		addRule("#WorkflowScopeDescription", "color: " + textSecondary + "; font-size: 8.5pt;");
-		addRule("#WorkflowScopeMetadata", "color: " + textMuted + "; font-size: 8.25pt; font-weight: 650; padding-left: 18px;");
 		addRule("#ActionMetaPanel", "background: #181b19; border: none; border-top: 1px solid " + divider + ";");
 		addRule("#StatusRow", "background: transparent; border: none; border-top: 1px solid " + divider + "; padding: 10px 12px; margin-top: 0;");
 		addRule("#StatusLabel", "color: " + textPrimary + "; font-size: 9.25pt; font-weight: 650;");

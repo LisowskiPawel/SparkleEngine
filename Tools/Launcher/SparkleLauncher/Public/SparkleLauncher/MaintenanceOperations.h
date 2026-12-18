@@ -12,8 +12,6 @@
 
 namespace SparkleLauncher
 {
-	enum class BuildWorkspaceScope : std::uint8_t;
-	enum class CookWorkspaceScope : std::uint8_t;
 
 	enum class CleanScope : std::uint8_t
 	{
@@ -47,25 +45,10 @@ namespace SparkleLauncher
 
 	std::vector<MaintenanceCleanStep> BuildLevelCleanPaths(const std::filesystem::path& contentRoot);
 
-	struct ActionCleanTargetRequest
-	{
-		std::filesystem::path WorkspaceRoot;
-		std::string OperationId;
-		std::string EditorProfile;
-		std::string GameProfile;
-		std::vector<BuildWorkspaceScope> BuildScopes;
-		std::vector<CookWorkspaceScope> CookScopes;
-	};
-
-	bool SupportsActionSpecificClean(std::string_view operationId);
-	std::vector<MaintenanceCleanStep> BuildActionCleanPaths(const ActionCleanTargetRequest& request);
-
 	struct MaintenanceOperationRequest
 	{
 		std::filesystem::path WorkspaceRoot;
-		std::string EditorProfile = "DevelopmentEditor";
 		std::vector<CleanScope> RequestedCleanScopes{CleanScope::Content};
-		std::vector<MaintenanceCleanStep> RequestedCleanTargets;
 		bool bCleanLevelContent = false;
 		bool bDestructiveActionConfirmed = false;
 	};

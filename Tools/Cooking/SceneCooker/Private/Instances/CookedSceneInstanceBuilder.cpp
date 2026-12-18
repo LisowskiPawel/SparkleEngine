@@ -9,20 +9,6 @@
 
 namespace CookedSceneInstanceBuilder
 {
-	static Assets::CookedSceneInstanceGroupKind ToCookedInstanceGroupKind(ImportedMeshInstanceGroupKind groupKind) noexcept
-	{
-		switch (groupKind)
-		{
-			case ImportedMeshInstanceGroupKind::SharedMeshReference:
-				return Assets::CookedSceneInstanceGroupKind::SharedMeshReference;
-			case ImportedMeshInstanceGroupKind::AuthoredInstanceGroup:
-				return Assets::CookedSceneInstanceGroupKind::AuthoredInstanceGroup;
-			case ImportedMeshInstanceGroupKind::None:
-			default:
-				return Assets::CookedSceneInstanceGroupKind::None;
-		}
-	}
-
 	static std::uint32_t ResolveMaterialAssetIndex(ImportedMaterialIndex materialIndex, std::size_t materialCount)
 	{
 		if (materialIndex == kInvalidImportedMaterialIndex)
@@ -100,7 +86,7 @@ namespace CookedSceneInstanceBuilder
 			        .materialAssetIndex = firstInstance.materialAssetIndex,
 			        .firstInstance = importedGroup.firstInstanceIndex,
 			        .instanceCount = importedGroup.instanceCount,
-			        .groupKind = ToCookedInstanceGroupKind(importedGroup.groupKind)});
+			        .groupKind = Assets::CookedSceneInstanceGroupKind::AuthoredInstanceGroup});
 		}
 	}
 }

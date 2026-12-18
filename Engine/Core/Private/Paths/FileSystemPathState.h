@@ -16,6 +16,5 @@ namespace Filesystem
 		std::filesystem::path enginePath;
 	};
 
-	const FileSystemPathState& GetFileSystemPathState(const std::filesystem::path& normalizedWorkspaceRoot = {}, const std::filesystem::path& normalizedCookedRoot = {});
-	std::filesystem::path ResolveWorkspaceRootPath();
+	const FileSystemPathState& GetFileSystemPathState(const std::filesystem::path& workspaceRoot = {}, const std::filesystem::path& projectRoot = {}, const std::filesystem::path& cookedRoot = {});
 }

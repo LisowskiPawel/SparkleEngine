@@ -73,8 +73,7 @@ static TextureColorSpace ResolveColorSpace(TextureGroup textureGroup, std::wstri
 {
 	const bool bDiffuseOrEmissive = textureGroup == TextureGroup::Diffuse || textureGroup == TextureGroup::Emissive;
 	const bool bColorTexture = bDiffuseOrEmissive || textureGroup == TextureGroup::SubsurfaceColor;
-	const bool bRadiance = extension == L".hdr" || extension == L".hdri";
-	const bool bLinearHdr = bRadiance || extension == L".exr";
+	const bool bLinearHdr = extension == L".exr";
 	return bColorTexture && !bLinearHdr ? TextureColorSpace::Srgb : TextureColorSpace::Linear;
 }
 

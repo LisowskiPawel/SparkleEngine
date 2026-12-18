@@ -4,9 +4,6 @@
 
 #include "Core/Public/Math/MathUtils.h"
 
-#include <algorithm>
-#include <cmath>
-
 Transform::Transform() noexcept = default;
 
 Transform::Transform(const DirectX::XMMATRIX& worldTransform) noexcept
@@ -60,19 +57,6 @@ void Transform::SetRotationEuler(const DirectX::XMFLOAT3& rotationEuler) noexcep
 DirectX::XMFLOAT3 Transform::GetRotationEuler() const noexcept
 {
 	return m_rotationEuler;
-}
-
-void Transform::SetYawPitch(float yaw, float pitch, float minPitch, float maxPitch) noexcept
-{
-	DirectX::XMFLOAT3 rotationEuler = m_rotationEuler;
-	rotationEuler.x = std::clamp(pitch, minPitch, maxPitch);
-	rotationEuler.y = std::fmod(yaw, DirectX::XM_2PI);
-	if (rotationEuler.y < 0.0f)
-	{
-		rotationEuler.y += DirectX::XM_2PI;
-	}
-
-	SetRotationEuler(rotationEuler);
 }
 
 void Transform::SetScale(const DirectX::XMFLOAT3& scale) noexcept

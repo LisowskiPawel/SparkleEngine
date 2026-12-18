@@ -7,13 +7,8 @@
 void ConsoleHistoryBuffer::Add(std::string_view line)
 {
 	const std::string_view trimmedLine = Strings::TrimAsciiWhitespace(line);
-	if (trimmedLine.empty())
-	{
-		ResetNavigation();
-		return;
-	}
-
-	if (!m_entries.empty() && m_entries.back() == trimmedLine)
+	const bool bMatchesLastEntry = !m_entries.empty() && m_entries.back() == trimmedLine;
+	if (trimmedLine.empty() || bMatchesLastEntry)
 	{
 		ResetNavigation();
 		return;
@@ -31,7 +26,6 @@ void ConsoleHistoryBuffer::ResetNavigation() noexcept
 {
 	m_pendingLine.clear();
 	m_navigationIndex = m_entries.size();
-	m_bIsNavigating = false;
 }
 
 std::optional<std::string> ConsoleHistoryBuffer::NavigatePrevious(std::string_view currentLine)
@@ -41,25 +35,21 @@ std::optional<std::string> ConsoleHistoryBuffer::NavigatePrevious(std::string_vi
 		return std::nullopt;
 	}
 
-	if (!m_bIsNavigating)
+	if (m_navigationIndex == m_entries.size())
 	{
 		m_pendingLine = std::string(currentLine);
-		m_navigationIndex = m_entries.size();
-		m_bIsNavigating = true;
 	}
 
-	if (m_navigationIndex == 0)
+	if (m_navigationIndex > 0)
 	{
-		return m_entries.front();
+		--m_navigationIndex;
 	}
-
-	--m_navigationIndex;
 	return m_entries[m_navigationIndex];
 }
 
 std::optional<std::string> ConsoleHistoryBuffer::NavigateNext()
 {
-	if (!m_bIsNavigating)
+	if (m_navigationIndex == m_entries.size())
 	{
 		return std::nullopt;
 	}

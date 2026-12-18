@@ -55,28 +55,18 @@ static ShaderDependencyManifest ReadDependencyManifest(const ShaderCookSettings&
 	return {};
 }
 
-static void SelectShaders(const ShaderCookSettings& settings, const ShaderContractCatalog& catalog, ShaderCookPipelinePlan& plan)
+static void BuildCompileJobs(const ShaderCookSettings& settings, std::span<const std::size_t> selectedShaders, ShaderCookPipelinePlan& plan)
 {
-	plan.registeredShaderTypes.reserve(catalog.size());
-	for (const ShaderContract& shader : catalog)
-	{
-		plan.registeredShaderTypes.push_back(shader.shaderTypeId);
-	}
-	plan.shaders = SelectShadersForCook(settings, plan.dependencyManifest, catalog);
-}
-
-static void BuildCompileJobs(const ShaderCookSettings& settings, const ShaderContractCatalog& catalog, ShaderCookPipelinePlan& plan)
-{
-	if (plan.shaders.empty())
+	if (selectedShaders.empty())
 	{
 		return;
 	}
-	const ShaderCompileJobBuilder jobBuilder(catalog);
+	const ShaderCompileJobBuilder jobBuilder(plan.catalog);
 	const std::uint64_t compilerVersion = ReadShaderCompilerToolchain().Version;
-	plan.jobs.reserve(plan.shaders.size() * settings.targets.size());
-	for (std::size_t shaderIndex = 0; shaderIndex < plan.shaders.size(); ++shaderIndex)
+	plan.jobs.reserve(selectedShaders.size() * settings.targets.size());
+	for (const std::size_t shaderIndex : selectedShaders)
 	{
-		const ShaderCookDesc& shader = plan.shaders[shaderIndex];
+		const ShaderContract& shader = plan.catalog[shaderIndex];
 		for (const ShaderTarget target : settings.targets)
 		{
 			ShaderCompileJob job = jobBuilder.Build(settings, shader, target, compilerVersion);
@@ -121,10 +111,17 @@ ShaderCookPipelinePlan BuildShaderCookPlan(const ShaderCookSettings& settings)
 	ValidateTargets(settings.targets);
 	ShaderCookPipelinePlan plan;
 	plan.dependencyManifest = ReadDependencyManifest(settings);
-	const ShaderContractCatalog catalog = BuildShaderContractCatalog();
-	ValidateShaderContracts(catalog);
-	SelectShaders(settings, catalog, plan);
-	BuildCompileJobs(settings, catalog, plan);
+	plan.catalog = BuildShaderContractCatalog();
+	ValidateShaderContracts(plan.catalog);
+	plan.registeredShaderTypes.reserve(plan.catalog.size());
+	for (const ShaderContract& shader : plan.catalog)
+	{
+		plan.registeredShaderTypes.push_back(shader.shaderTypeId);
+	}
+
+	const auto selectedShaders = SelectShadersForCook(settings, plan.dependencyManifest, plan.catalog);
+	plan.bSelectedFullCatalog = selectedShaders.size() == plan.catalog.size();
+	BuildCompileJobs(settings, selectedShaders, plan);
 	BuildDependencyManifest(plan);
 	return plan;
 }

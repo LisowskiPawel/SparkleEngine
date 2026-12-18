@@ -1,11 +1,8 @@
 Set-StrictMode -Version Latest
 
-. (Join-Path $PSScriptRoot 'ArtifactIdentity.ps1')
-
 function Get-NativeSymbolIdentity
 {
-    param([string] $Path)
-    [void] (Get-LocalArtifactFile $Path ([long]::MaxValue))
+    param([IO.FileInfo] $Artifact)
     if ($null -eq ('SparkleSymbolIdentity' -as [type]))
     {
         Add-Type -TypeDefinition @'
@@ -36,7 +33,7 @@ public static class SparkleSymbolIdentity
     }
     $info = New-Object SparkleSymbolIdentity+FileIndex
     $info.Size = [Runtime.InteropServices.Marshal]::SizeOf($info)
-    if (![SparkleSymbolIdentity]::SymSrvGetFileIndexInfoW($Path, [ref] $info, 0) -or $info.Guid -eq [Guid]::Empty)
+    if (![SparkleSymbolIdentity]::SymSrvGetFileIndexInfoW($Artifact.FullName, [ref] $info, 0) -or $info.Guid -eq [Guid]::Empty)
     {
         throw 'Native build ID is unavailable; retain a matching PE/PDB pair.'
     }

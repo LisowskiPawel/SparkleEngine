@@ -35,9 +35,8 @@ void UI::Implementation::InitializeWorkspace(std::function<void()> requestRestar
 void UI::Implementation::InitializeViewport()
 {
 	m_viewportSession = std::make_unique<EditorViewportSession>();
-	m_viewportToolbar = std::make_unique<ViewportToolbar>(*m_viewportSession, m_renderingSettings->GetState(), m_consoleVariables);
+	m_viewportToolbar = std::make_unique<ViewportToolbar>(m_viewportSession->GetSettings(), m_renderingSettings->GetState(), m_consoleVariables);
 	m_viewportPanel = std::make_unique<ViewportPanel>();
-	m_viewportPanel->SetExposureOverrides(m_viewportSession->GetSettings().Exposure);
 }
 
 void UI::Implementation::InitializeScenePanels()

@@ -1,8 +1,9 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "GameApplicationLaunch.h"
+#include "ToolOutputPaths.h"
 
 int main()
 {
-	Filesystem::InitializeContentPaths();
+	SparkleTools::InitializeShowcasePaths(Filesystem::ResolveWorkspaceRootPath());
 	return RunGameApplication();
 }

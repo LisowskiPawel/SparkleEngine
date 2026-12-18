@@ -7,5 +7,5 @@ struct WorldMaterialVariantView;
 
 namespace SceneMaterialVariantInspector
 {
-	void Build(const WorldMaterialVariantView&, EditorTransactionHistory&, std::uint64_t) noexcept;
+	void Build(const WorldMaterialVariantView&, EditorTransactionHistory&) noexcept;
 }

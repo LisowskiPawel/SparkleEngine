@@ -14,13 +14,15 @@ target_compile_features(ShowcaseEditor PRIVATE cxx_std_20)
 target_compile_features(ShowcaseGame PRIVATE cxx_std_20)
 
 # Bind shader recooking at the executable composition boundary.
+target_compile_definitions(ShowcaseEditor PRIVATE SPARKLE_EDITOR_TOOL_PROFILE="$<CONFIG>")
 target_link_libraries(ShowcaseEditor PRIVATE
-    SparkleLauncherCore
+    ToolSupport
     SparkleApplicationEditor
     SparkleGameFramework
 )
 
 target_link_libraries(ShowcaseGame PRIVATE
+    ToolSupport
     SparkleApplication
     SparkleGameFramework
 )

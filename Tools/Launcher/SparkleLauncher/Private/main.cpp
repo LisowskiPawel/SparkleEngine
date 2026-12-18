@@ -1,7 +1,9 @@
 #include "Gui/App/LauncherGuiApp.h"
 #include "Shell/LauncherShell.h"
 #include "Startup/LauncherArguments.h"
+#include "Core/Public/Paths/FileSystemPaths.h"
 #include "ToolMain.h"
+#include "ToolOutputPaths.h"
 
 #include <iostream>
 
@@ -22,5 +24,6 @@ namespace SparkleLauncher
 
 int main(int argc, char** argv)
 {
+	SparkleTools::InitializeShowcasePaths(Filesystem::ResolveWorkspaceRootPath());
 	return SparkleTools::RunToolMain(argc, argv, SparkleLauncher::RunLauncher);
 }

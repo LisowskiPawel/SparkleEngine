@@ -23,7 +23,8 @@ ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, cons
 	std::vector<std::filesystem::path> publicationRoots{outputDirectory};
 	if (settings.bEnableDebugInfo)
 	{
-		debugDirectory = Filesystem::ResolveArtifactRootPath(Filesystem::GetWorkspaceRootPath()) / "symbols" / "shaders" / Filesystem::kShowcaseName;
+		const auto outputs = SparkleTools::ResolveToolOutputPaths(Filesystem::GetWorkspaceRootPath());
+		debugDirectory = outputs.SymbolsRoot / "shaders" / SparkleTools::kShowcaseName;
 		publicationRoots.push_back(debugDirectory);
 	}
 	Files::FileSetPublisher publisher(publicationRoots);

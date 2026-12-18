@@ -1,10 +1,9 @@
 #pragma once
 
-class EditorViewportSession;
+class EditorViewportSettings;
 struct EngineRenderingSettingsState;
 
 namespace ViewportCameraProperties
 {
-	void OpenPopup() noexcept;
-	void BuildPopup(EditorViewportSession& viewportSession, const EngineRenderingSettingsState& renderingDefaults, bool bDisableInteraction) noexcept;
+	void Draw(EditorViewportSettings& settings, const EngineRenderingSettingsState& renderingDefaults, bool bDisableInteraction, bool bCompact) noexcept;
 }

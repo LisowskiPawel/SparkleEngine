@@ -9,5 +9,5 @@ class EditorTransactionHistory;
 
 namespace SceneSkyInspector
 {
-	void Build(const std::optional<SkyEnvironment>&, EditorTransactionHistory&, std::uint64_t) noexcept;
+	void Build(const std::optional<SkyEnvironment>&, EditorTransactionHistory&) noexcept;
 }

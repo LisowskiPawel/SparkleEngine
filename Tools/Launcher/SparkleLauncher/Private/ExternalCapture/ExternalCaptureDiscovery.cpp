@@ -1,5 +1,5 @@
 #include "ExternalCapture/ExternalCaptureDiscovery.h"
-#include "Build/Toolchains/HostGraphicsCapabilities.h"
+#include "ExternalCapture/HostGraphicsCapabilities.h"
 #include "Core/Public/Environment/EnvironmentVariables.h"
 
 #include <filesystem>

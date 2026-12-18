@@ -1,7 +1,5 @@
 #pragma once
 
-#include "SparkleLauncher/BuildWorkspaceOperations.h"
-#include "SparkleLauncher/CookOperations.h"
 #include "SparkleLauncher/MaintenanceOperations.h"
 #include "SparkleLauncher/LevelRunOperations.h"
 
@@ -22,12 +20,9 @@ namespace SparkleLauncher
 		std::string GraphicsApi = "d3d12";
 		bool bEnableGpuCrashDebugging = false;
 		std::filesystem::path ShaderExportPath;
-		CookMode RequestedCookMode = CookMode::Incremental;
 		CleanScope RequestedCleanScope = CleanScope::Content;
-		bool bForceRecookConfirmed = false;
 		bool bCleanConfirmed = false;
 		bool bShowHelp = false;
-		bool bShaderSymbols = false;
 	};
 
 	bool ShouldRunLauncherShell(int argc, char** argv);

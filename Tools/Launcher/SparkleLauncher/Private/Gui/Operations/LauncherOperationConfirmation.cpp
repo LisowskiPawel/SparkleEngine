@@ -3,7 +3,6 @@
 #include <QtCore/QStringList>
 #include <QtWidgets/QMessageBox>
 
-#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -47,19 +46,14 @@ namespace SparkleLauncher
 			return false;
 		}
 
-		const bool bCustomCleanRequested = clean->bCleanLevelContent || !clean->RequestedCleanTargets.empty();
 		const QString workspacePath = QString::fromStdWString(plan.WorkspaceRoot.wstring());
 		QString message = QString("Remove the generated outputs from this workspace?\n\n%1\n\nShow Details lists the paths to remove.").arg(workspacePath);
 		if (clean->bCleanLevelContent)
 		{
 			message += "\n\nThis also disables catalog selection for all levels except Empty.";
 		}
-		else if (!bCustomCleanRequested && std::ranges::find(clean->RequestedCleanScopes, CleanScope::All) != clean->RequestedCleanScopes.end())
-		{
-			message += "\n\nAll also removes downloaded third-party sources. Run Sync Code before rebuilding.";
-		}
 
-		QMessageBox confirmation(QMessageBox::Question, bCustomCleanRequested ? "Confirm Action Clean" : "Confirm Clean Workspace", message, QMessageBox::Ok | QMessageBox::Cancel, &parent);
+		QMessageBox confirmation(QMessageBox::Question, clean->bCleanLevelContent ? "Confirm Level Clean" : "Confirm Clean Workspace", message, QMessageBox::Ok | QMessageBox::Cancel, &parent);
 		confirmation.setDetailedText(DescribeCleanTargets(plan.Steps));
 		confirmation.setDefaultButton(QMessageBox::Cancel);
 		if (confirmation.exec() != QMessageBox::Ok)

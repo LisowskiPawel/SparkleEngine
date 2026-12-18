@@ -49,6 +49,8 @@ Preserve evaluation order, pointer and bounds guards, short-circuiting and tempo
 
 Separate substantial I/O, decoding, allocation, setup, submission and UI work into named steps. Keep simple access/casts/ternaries readable rather than fragmenting them. Apply these rules in changed code without unrelated whitespace churn.
 
+Use typed settings as supplied. State their units and supported ranges at the control. Avoid silent clamping, replacement defaults and repeated checks for ordinary user values. Keep validation that protects parsing, capacities, native calls, publication or lifetime. Report actionable failures once at their owner and keep routine success paths quiet.
+
 ## C++ structure
 
 Use `nullptr`, scoped enums, explicit constructors, domain values and designated initialization where clear. Use `final` for concrete classes and `noexcept` only for a real no-throw contract. Prefer direct typed code over unnecessary macros, reflection, type erasure or metaprogramming. Use a domain enum/value instead of boolean mode combinations. Classes/structs have at most one direct base.

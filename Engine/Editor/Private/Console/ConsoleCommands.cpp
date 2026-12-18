@@ -33,8 +33,8 @@ static constexpr ConsoleCommandEntry kCommands[] = {
         "Sets a console variable value.",
         "<name> <value>",
         [](const ConsoleCommandActions& actions, std::span<const std::string> arguments) { return ExecuteConsoleSetCVar(actions.Variables, arguments); }},
-    {"CompileShaders", "Recompile through Launcher, then reload on success. Optional symbols exports private debug data.", "[symbols]", ExecuteConsoleCompileShaders},
-    {"ReloadShaders", "Reloads the existing cooked shader files. Build/Cook runs in Launcher.", {}, ExecuteConsoleReloadShaders}};
+    {"CompileShaders", "Recompile shaders and reload on success. Use symbols to export private debug data.", "[symbols]", ExecuteConsoleCompileShaders},
+    {"ReloadShaders", "Reloads the existing cooked shader files.", {}, ExecuteConsoleReloadShaders}};
 
 static const ConsoleCommandEntry* FindCommand(std::string_view name)
 {
@@ -48,6 +48,11 @@ static const ConsoleCommandEntry* FindCommand(std::string_view name)
 	return nullptr;
 }
 
+ConsoleCommandResult ConsoleCommandActions::RequestShaderCompile(bool bGenerateSymbols) const
+{
+	return CompileShaders ? CompileShaders(bGenerateSymbols) : ConsoleCommandResult::Error("Shader compilation owner is unavailable.");
+}
+
 ConsoleCommandResult ExecuteConsoleLine(const ConsoleCommandActions& actions, std::string_view input)
 {
 	const ConsoleParsedInput parsed = ConsoleInputParser::Parse(input);
@@ -55,7 +60,7 @@ ConsoleCommandResult ExecuteConsoleLine(const ConsoleCommandActions& actions, st
 	{
 		return ConsoleCommandResult::Error(parsed.ErrorMessage);
 	}
-	if (parsed.IsEmpty())
+	if (parsed.CommandName.empty())
 	{
 		return ConsoleCommandResult::Success();
 	}
@@ -106,7 +111,7 @@ static ConsoleCommandResult ExecuteConsoleCompileShaders(const ConsoleCommandAct
 	{
 		return ConsoleCommandResult::Error("Usage: CompileShaders [symbols]");
 	}
-	return actions.CompileShaders ? actions.CompileShaders(!arguments.empty()) : ConsoleCommandResult::Error("Shader compilation owner is unavailable.");
+	return actions.RequestShaderCompile(!arguments.empty());
 }
 
 static ConsoleCommandResult ExecuteConsoleReloadShaders(const ConsoleCommandActions& actions, std::span<const std::string>)

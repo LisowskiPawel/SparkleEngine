@@ -6,17 +6,9 @@
 #include "World/ECS/Components/TransformComponents.h"
 #include "World/WorldTransformConversion.h"
 
-#include <algorithm>
-
 static ECS::Camera ToCameraData(const CameraDesc& desc, float aspectRatio, bool bActive) noexcept
 {
-	return ECS::Camera{
-	    .FovYDegrees = std::clamp(desc.fovYDegrees, 1.0f, 179.0f),
-	    .NearZ = desc.nearZ,
-	    .FarZ = desc.farZ,
-	    .AspectRatio = aspectRatio,
-	    .ProjectionKind = desc.projectionKind,
-	    .bActive = bActive};
+	return ECS::Camera{.FovYDegrees = desc.fovYDegrees, .NearZ = desc.nearZ, .FarZ = desc.farZ, .AspectRatio = aspectRatio, .ProjectionKind = desc.projectionKind, .bActive = bActive};
 }
 
 namespace ECS

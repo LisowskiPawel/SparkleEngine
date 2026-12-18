@@ -2,60 +2,17 @@
 
 #include "Gui/App/LauncherSettings.h"
 
-#include <QtCore/QRegularExpression>
-#include <QtCore/QStringList>
-
-#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
 namespace SparkleLauncher
 {
-	template <typename Scope> static std::vector<Scope> ParseSelectedScopes(const QString& selection, bool (*parseScope)(std::string_view, Scope&))
-	{
-		std::vector<Scope> scopes;
-		const QStringList values = selection.split(QRegularExpression("[,;\\n]"), Qt::SkipEmptyParts);
-		for (const QString& value : values)
-		{
-			Scope scope{};
-			const std::string text = value.trimmed().toStdString();
-			if (!parseScope(text, scope))
-			{
-				continue;
-			}
-			if (std::find(scopes.begin(), scopes.end(), scope) == scopes.end())
-			{
-				scopes.push_back(scope);
-			}
-		}
-		return scopes;
-	}
-
-	BuildWorkspaceOperationRequest BuildWorkspacePlanRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings)
-	{
-		BuildWorkspaceOperationRequest request;
-		request.WorkspaceRoot = workspaceRoot;
-		request.EditorProfile = settings.EditorProfile().toStdString();
-		request.GameProfile = settings.GameProfile().toStdString();
-		request.SelectedScopes = ParseSelectedScopes(settings.BuildScopes(), TryParseBuildWorkspaceScope);
-		return request;
-	}
-
 	LauncherOperationRequest BuildLauncherOperationRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& operationId)
 	{
 		const std::string id = operationId.toStdString();
-		if (FindBuildWorkspaceOperationDefinition(id) != nullptr)
+		if (id == SourceDependencySync.Id)
 		{
-			return {.OperationId = operationId, .Inputs = BuildWorkspacePlanRequest(workspaceRoot, settings)};
-		}
-		if (FindCookOperationDefinition(id) != nullptr)
-		{
-			CookOperationRequest inputs;
-			inputs.WorkspaceRoot = workspaceRoot;
-			inputs.GameProfile = settings.GameProfile().toStdString();
-			inputs.SelectedScopes = ParseSelectedScopes(settings.CookScopes(), TryParseCookWorkspaceScope);
-			inputs.bShaderEnableDebugInfo = settings.ShaderSymbols();
-			return {.OperationId = operationId, .Inputs = std::move(inputs)};
+			return {.OperationId = operationId, .Inputs = SourceDependencySyncRequest{.WorkspaceRoot = workspaceRoot}};
 		}
 		if (FindLevelOperationDefinition(id) != nullptr)
 		{
@@ -78,32 +35,10 @@ namespace SparkleLauncher
 		}
 		if (FindMaintenanceOperationDefinition(id) != nullptr)
 		{
-			MaintenanceOperationRequest inputs;
-			inputs.WorkspaceRoot = workspaceRoot;
-			inputs.EditorProfile = settings.EditorProfile().toStdString();
-			return {.OperationId = operationId, .Inputs = std::move(inputs)};
+			return {.OperationId = operationId, .Inputs = MaintenanceOperationRequest{.WorkspaceRoot = workspaceRoot}};
 		}
 
 		throw std::invalid_argument("Unknown Launcher operation: " + id);
-	}
-
-	ActionCleanTargetRequest BuildActionCleanTargetRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& operationId)
-	{
-		return ActionCleanTargetRequest{
-		    workspaceRoot,
-		    operationId.toStdString(),
-		    settings.EditorProfile().toStdString(),
-		    settings.GameProfile().toStdString(),
-		    ParseSelectedScopes(settings.BuildScopes(), TryParseBuildWorkspaceScope),
-		    ParseSelectedScopes(settings.CookScopes(), TryParseCookWorkspaceScope)};
-	}
-
-	LauncherOperationRequest BuildActionCleanOperationRequest(const std::filesystem::path& workspaceRoot, const LauncherSettings& settings, const QString& operationId)
-	{
-		LauncherOperationRequest request = BuildLauncherOperationRequest(workspaceRoot, settings, "workspace.clean");
-		const ActionCleanTargetRequest cleanRequest = BuildActionCleanTargetRequest(workspaceRoot, settings, operationId);
-		std::get<MaintenanceOperationRequest>(request.Inputs).RequestedCleanTargets = BuildActionCleanPaths(cleanRequest);
-		return request;
 	}
 
 }

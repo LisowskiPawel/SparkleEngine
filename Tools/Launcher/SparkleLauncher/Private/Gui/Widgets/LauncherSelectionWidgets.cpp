@@ -1,9 +1,4 @@
 #include "Gui/Style/LauncherUiDesign.h"
-#include <QtWidgets/QFrame>
-#include <QtWidgets/QHBoxLayout>
-#include <QtWidgets/QLabel>
-#include <QtWidgets/QVBoxLayout>
-#include <QtWidgets/QStyle>
 #include "Gui/Widgets/LauncherSelectionWidgets.h"
 
 #include <QtCore/QObject>
@@ -15,90 +10,12 @@
 #include <QtGui/QStandardItem>
 #include <QtGui/QStandardItemModel>
 #include <QtWidgets/QAbstractItemView>
-#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 
 #include <algorithm>
-#include <utility>
 
 namespace SparkleLauncher
 {
-	static void UpdateScopeRow(QCheckBox& box)
-	{
-		QWidget* row = box.parentWidget();
-		row->setProperty("Selected", box.isChecked());
-		row->style()->unpolish(row);
-		row->style()->polish(row);
-	}
-
-	static void SetScopeBoxChecked(QCheckBox* scopeBox, bool bChecked)
-	{
-		if (scopeBox->isEnabled())
-		{
-			const QSignalBlocker blocker(scopeBox);
-			scopeBox->setChecked(bChecked);
-			UpdateScopeRow(*scopeBox);
-		}
-	}
-
-	static bool AreAllAvailableScopesChecked(const QVector<QCheckBox*>& scopeBoxes)
-	{
-		bool bHasAvailableScope = false;
-		for (const QCheckBox* scopeBox : scopeBoxes)
-		{
-			if (!scopeBox->isEnabled())
-			{
-				continue;
-			}
-
-			bHasAvailableScope = true;
-			if (!scopeBox->isChecked())
-			{
-				return false;
-			}
-		}
-		return bHasAvailableScope;
-	}
-
-	static QStringList CollectSelectedScopeValues(const QVector<QCheckBox*>& scopeBoxes)
-	{
-		QStringList selectedValues;
-		for (const QCheckBox* scopeBox : scopeBoxes)
-		{
-			if (scopeBox->isEnabled() && scopeBox->isChecked())
-			{
-				selectedValues.push_back(scopeBox->property("ScopeValue").toString());
-			}
-		}
-		return selectedValues;
-	}
-
-	void BindWorkflowScopeSelection(QCheckBox& selectAllBox, const QVector<QCheckBox*>& scopeBoxes, std::function<void(const QString&)> saveSelection, const QString& allValue)
-	{
-		const auto commit = [&selectAllBox, scopeBoxes, saveSelection = std::move(saveSelection), allValue](bool bSaveAll)
-		{
-			SetScopeBoxChecked(&selectAllBox, AreAllAvailableScopesChecked(scopeBoxes));
-			saveSelection(bSaveAll && !allValue.isEmpty() ? allValue : CollectSelectedScopeValues(scopeBoxes).join(';'));
-		};
-		for (QCheckBox* scopeBox : scopeBoxes)
-		{
-			QObject::connect(scopeBox, &QCheckBox::toggled, &selectAllBox, [commit]() { commit(false); });
-		}
-		QObject::connect(
-		    &selectAllBox,
-		    &QCheckBox::toggled,
-		    &selectAllBox,
-		    [scopeBoxes, commit](bool bSelected)
-		    {
-			    for (QCheckBox* scopeBox : scopeBoxes)
-			    {
-				    SetScopeBoxChecked(scopeBox, bSelected);
-			    }
-			    commit(bSelected);
-		    });
-		commit(AreAllAvailableScopesChecked(scopeBoxes));
-	}
-
 	static QStandardItem* ComboItem(QComboBox& combo, int row)
 	{
 		QStandardItemModel* model = qobject_cast<QStandardItemModel*>(combo.model());
@@ -201,68 +118,4 @@ namespace SparkleLauncher
 		return selectedIndex < 0 ? QString() : combo.currentData().toString();
 	}
 
-	QVBoxLayout& AddWorkflowScopeSelection(QVBoxLayout& layout, const QString& accessibleName)
-	{
-		auto* panel = new QFrame(layout.parentWidget());
-		panel->setObjectName("WorkflowSelectionPanel");
-		panel->setAccessibleName(accessibleName);
-		panel->setMinimumWidth(LauncherUi::ScopeSelection::ContentMinWidth);
-		panel->setMaximumWidth(LauncherUi::ScopeSelection::ContentMaxWidth);
-		auto* rows = new QVBoxLayout(panel);
-		rows->setContentsMargins(0, 0, 0, 0);
-		rows->setSpacing(0);
-		layout.addWidget(panel);
-		return *rows;
-	}
-
-	QCheckBox* AddWorkflowScopeRow(
-	    QVBoxLayout& layout,
-	    const QString& label,
-	    const QString& value,
-	    const QString& detail,
-	    const QString& metadata,
-	    const QStringList& selectedScopes,
-	    const std::function<void(QWidget*)>& registerFocusable)
-	{
-		QFrame* scopeRow = new QFrame(layout.parentWidget());
-		scopeRow->setObjectName("WorkflowScopeRow");
-		QHBoxLayout* scopeRowLayout = new QHBoxLayout(scopeRow);
-		scopeRowLayout->setContentsMargins(LauncherUi::ScopeSelection::RowMargins);
-		scopeRowLayout->setSpacing(LauncherUi::ScopeSelection::RowSpacing);
-
-		QVBoxLayout* descriptionLayout = new QVBoxLayout();
-		descriptionLayout->setContentsMargins(0, 0, 0, 0);
-		descriptionLayout->setSpacing(2);
-		QCheckBox* scopeBox = new QCheckBox(label, scopeRow);
-		scopeBox->setObjectName("WorkflowScopeCheckBox");
-		scopeBox->setProperty("ScopeValue", value);
-		scopeBox->setAccessibleDescription(detail);
-		scopeBox->setChecked(selectedScopes.contains(value));
-		registerFocusable(scopeBox);
-		descriptionLayout->addWidget(scopeBox);
-
-		if (!detail.isEmpty())
-		{
-			auto* description = new QLabel(detail, scopeRow);
-			description->setObjectName("WorkflowScopeDescription");
-			description->setWordWrap(true);
-			descriptionLayout->addWidget(description);
-		}
-		scopeRowLayout->addLayout(descriptionLayout, 1);
-
-		if (!metadata.isEmpty())
-		{
-			auto* metadataLabel = new QLabel(metadata, scopeRow);
-			metadataLabel->setObjectName("WorkflowScopeMetadata");
-			metadataLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-			scopeRowLayout->addWidget(metadataLabel, 0);
-		}
-
-		scopeRow->setProperty("Selected", scopeBox->isChecked());
-
-		QObject::connect(scopeBox, &QCheckBox::toggled, scopeRow, [scopeBox]() { UpdateScopeRow(*scopeBox); });
-
-		layout.addWidget(scopeRow);
-		return scopeBox;
-	}
 }

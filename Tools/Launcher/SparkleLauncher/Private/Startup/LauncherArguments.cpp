@@ -103,12 +103,6 @@ namespace SparkleLauncher
 
 		app.add_option("--run", arguments.RunOperationId, "Execute an operation.")->check(CLI::Validator(ValidateOperationId, ""))->type_name("ID");
 
-		guiOptions->add_flag("--shader-symbols", arguments.bShaderSymbols, "Export symbols with cook.shaders, cook.all or cook.workspace.");
-
-		guiOptions->add_flag("--force-recook", "Request a complete recook.");
-
-		guiOptions->add_flag("--confirm-force-recook", arguments.bForceRecookConfirmed, "Confirm replacement of cooked output.");
-
 		guiOptions->option_defaults()->group("Cleanup");
 
 		guiOptions->add_option_function<std::string>("--clean-scope", std::bind_front(ParseCleanScope, std::ref(arguments)), "Clean scope: all, content, native or third-party.");
@@ -223,21 +217,11 @@ namespace SparkleLauncher
 	static bool ValidateLauncherOperationArguments(const LauncherShellArguments& arguments, std::ostream& error)
 	{
 		const std::string& operationId = arguments.RunOperationId;
-		if (arguments.bShaderSymbols)
-		{
-			const bool bShaderCook = operationId == "cook.shaders" || operationId == "cook.all";
-			const bool bSupportsShaderSymbols = bShaderCook || operationId == "cook.workspace";
-			if (!bSupportsShaderSymbols)
-			{
-				error << "SparkleLauncher: --shader-symbols requires cook.shaders, cook.all or cook.workspace.\n";
-				return false;
-			}
-		}
 		const bool bHasLevelSelection = !arguments.LevelId.empty() && !operationId.empty();
 		const bool bLevelOperation = operationId == "levels.sync" || operationId == "levels.run";
 		if (bHasLevelSelection && !bLevelOperation)
 		{
-			error << "SparkleLauncher: --level applies only to levels.sync and levels.run; it does not select cook scopes.\n";
+			error << "SparkleLauncher: --level applies only to levels.sync and levels.run.\n";
 			return false;
 		}
 		return true;
@@ -245,7 +229,7 @@ namespace SparkleLauncher
 
 	bool ParseLauncherShellArguments(int argc, char** argv, LauncherShellArguments& outArguments, std::ostream& error)
 	{
-		CLI::App app("Build, cook and run Sparkle workspaces.", "SparkleLauncher");
+		CLI::App app("Sync, clean and launch Sparkle workspaces.", "SparkleLauncher");
 		ConfigureLauncherOptions(app, outArguments);
 		try
 		{
@@ -263,18 +247,13 @@ namespace SparkleLauncher
 			error << "SparkleLauncher: unexpected argument '" << remaining.front().substr(UnrecognizedArgumentPrefix.size()) << "'.\n";
 			return false;
 		}
-		if (app.count("--force-recook") > 0)
-		{
-			outArguments.RequestedCookMode = CookMode::Force;
-		}
-
 		return ValidateLauncherOperationArguments(outArguments, error);
 	}
 
 	void PrintLauncherShellUsage(std::ostream& output)
 	{
 		LauncherShellArguments arguments;
-		CLI::App app("Build, cook and run Sparkle workspaces.", "SparkleLauncher");
+		CLI::App app("Sync, clean and launch Sparkle workspaces.", "SparkleLauncher");
 		ConfigureLauncherOptions(app, arguments);
 		output << app.help();
 		output << "\nOperations:\n";

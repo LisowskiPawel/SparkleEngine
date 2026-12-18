@@ -118,7 +118,7 @@ namespace SceneLightInspector
 		return false;
 	}
 
-	void Build(const SceneLightDesc& sceneLight, EntityId lightEntity, EditorTransactionHistory& transactionHistory, std::uint64_t worldGeneration) noexcept
+	void Build(const SceneLightDesc& sceneLight, EntityId lightEntity, EditorTransactionHistory& transactionHistory) noexcept
 	{
 		SceneLightDesc lightDesc = sceneLight;
 		bool bChanged = BuildLightCommonCategory(lightDesc);
@@ -129,7 +129,7 @@ namespace SceneLightInspector
 		{
 			return;
 		}
-		(void) transactionHistory.Execute(SetLightDescriptionCommand{lightEntity, std::move(lightDesc)}, SetLightDescriptionCommand{lightEntity, sceneLight}, worldGeneration, "light-description");
+		transactionHistory.Execute(SetLightDescriptionCommand{lightEntity, std::move(lightDesc)}, SetLightDescriptionCommand{lightEntity, sceneLight}, SceneEditInteraction::Continuous);
 	}
 
 	static bool BuildLightCommonCategory(SceneLightDesc& lightDesc) noexcept

@@ -171,7 +171,6 @@ void GltfGeometryImporter::AppendInstances(const NodeImportContext& context, Imp
 	instance.materialIndex = materialIndex;
 	instance.skeletonIndex = context.SkeletonIndex;
 	instance.sourceNodeIndex = context.NodeIndex;
-	instance.sourceNodeName = context.Node.name != nullptr ? context.Node.name : "";
 	if (context.MeshGpuInstancingTransforms == nullptr)
 	{
 		DirectX::XMStoreFloat4x4(&instance.worldTransform, context.WorldTransform);
@@ -190,11 +189,7 @@ void GltfGeometryImporter::AppendInstances(const NodeImportContext& context, Imp
 		importedScene.meshInstances.push_back(instance);
 	}
 
-	importedScene.meshInstanceGroups.push_back(
-	    ImportedMeshInstanceGroup{
-	        .firstInstanceIndex = firstInstanceIndex,
-	        .instanceCount = static_cast<std::uint32_t>(transforms.instanceCount),
-	        .groupKind = ImportedMeshInstanceGroupKind::AuthoredInstanceGroup});
+	importedScene.meshInstanceGroups.push_back(ImportedMeshInstanceGroup{.firstInstanceIndex = firstInstanceIndex, .instanceCount = static_cast<std::uint32_t>(transforms.instanceCount)});
 }
 
 ImportedMaterialIndex GltfGeometryImporter::ResolveMaterialIndex(const cgltf_data& data, const cgltf_primitive& primitive, std::string_view primitiveLabel, const ImportedScene& importedScene)

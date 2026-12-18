@@ -7,7 +7,7 @@
   "configurePresets": [
     {
       "name": "workspace",
-      "displayName": "Sparkle Launcher-managed workspace",
+      "displayName": "Sparkle canonical x64 workspace",
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build",
       "toolchainFile": "${sourceDir}/CMake/Build/WindowsToolchain.cmake"

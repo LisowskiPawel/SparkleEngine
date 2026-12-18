@@ -1,13 +1,12 @@
 #include "SparkleLauncher/LevelOperations.h"
 
-#include "Core/Public/Paths/FileSystemPaths.h"
-
 #include "Levels/LevelOperationProcessRequests.h"
 #include "Levels/AssetPackSyncPlanner.h"
 #include "ProjectLevelCatalog.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "SparkleLauncher/ToolResolver.h"
+#include "ToolOutputPaths.h"
 
 #include <algorithm>
 #include <set>
@@ -33,7 +32,7 @@ namespace SparkleLauncher
 
 	static void PlanLevelSync(LevelOperationPlan& plan)
 	{
-		const auto root = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
+		const auto root = SparkleTools::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 		const auto catalog = LoadProjectLevelCatalog(root);
 		const auto requestedIds = std::exchange(plan.Request.RequestedLevelIds, {});
 		std::set<const ProjectAssetPack*> scheduled;

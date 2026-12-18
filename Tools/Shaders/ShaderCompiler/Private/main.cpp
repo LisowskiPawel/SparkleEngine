@@ -3,14 +3,13 @@
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "ToolMain.h"
+#include "ToolOutputPaths.h"
 
 static int RunShaderCompilerWithContentRoots(int argc, char** argv)
 {
 	std::string cookedRoot;
-	if (Environment::TryGetVariable("SPARKLE_SHADER_COOKED_ROOT", cookedRoot) && !cookedRoot.empty())
-	{
-		Filesystem::InitializeContentPaths({}, Strings::ToWide(cookedRoot));
-	}
+	Environment::TryGetVariable("SPARKLE_SHADER_COOKED_ROOT", cookedRoot);
+	SparkleTools::InitializeShowcasePaths(Filesystem::ResolveWorkspaceRootPath(), Strings::ToWide(cookedRoot));
 	return RunShaderCompiler(argc, argv);
 }
 

@@ -1,11 +1,5 @@
-# First-party artwork has the same stable repair behavior as runtime support.
-file(GLOB_RECURSE _visual_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Visuals"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Visuals/*")
-set(_visual_inputs)
-foreach(file IN LISTS _visual_files)
-    list(APPEND _visual_inputs "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Visuals/${file}|Visuals/${file}")
-endforeach()
-sparkle_stage_runtime_files(SparkleLauncher Visuals FILES ${_visual_inputs})
+sparkle_stage_runtime_files(SparkleLauncher Visuals FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Visuals/showcase-hero.png|Visuals/showcase-hero.png")
 
 if(WIN32)
     get_target_property(_qmake Qt6::qmake IMPORTED_LOCATION)

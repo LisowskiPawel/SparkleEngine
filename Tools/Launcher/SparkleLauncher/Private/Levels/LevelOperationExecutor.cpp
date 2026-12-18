@@ -1,11 +1,10 @@
 #include "SparkleLauncher/LevelOperations.h"
 
-#include "Core/Public/Paths/FileSystemPaths.h"
-
 #include "Levels/LevelSelectionCommit.h"
 #include "Levels/AssetPackSyncPlanner.h"
 #include "ProjectLevelCatalog.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "ToolOutputPaths.h"
 
 namespace SparkleLauncher
 {
@@ -76,7 +75,7 @@ namespace SparkleLauncher
 			return operation;
 		}
 
-		const auto root = Filesystem::ShowcaseDirectory(plan.Request.WorkspaceRoot);
+		const auto root = SparkleTools::ShowcaseDirectory(plan.Request.WorkspaceRoot);
 		if (plan.Request.bSelectAvailableLevels)
 		{
 			if (!CommitLevelSelection(root, plan.Request.RequestedLevelIds, true, operation))

@@ -16,14 +16,7 @@ public:
 	void SynchronizeWorld(std::span<const WorldCameraReadData> cameras, std::uint64_t worldGeneration) noexcept;
 	RenderViewCameraData UpdateCamera(const CameraInputIntent& intent, float deltaSeconds, RenderViewportExtent extent) noexcept;
 
-	const EditorViewportSettingsState& GetSettings() const noexcept { return m_settings.GetState(); }
-
-	void SetMoveSpeed(float speedMetersPerSecond) noexcept;
-	void SetRotationSpeed(float degreesPerPixel) noexcept;
-	void SetInvertY(bool bInvertY) noexcept;
-	void SetProjectionKind(CameraProjectionKind projectionKind) noexcept;
-	void SetOrthographicHeight(float heightMeters) noexcept;
-	void SetExposureOverrides(ViewportExposureOverrides overrides) noexcept;
+	EditorViewportSettings& GetSettings() noexcept { return m_settings; }
 
 private:
 	EditorViewportSettings m_settings;

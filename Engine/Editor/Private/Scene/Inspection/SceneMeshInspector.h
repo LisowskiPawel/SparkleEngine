@@ -7,5 +7,5 @@ struct WorldMeshReadData;
 
 namespace SceneMeshInspector
 {
-	void Build(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory, std::uint64_t worldGeneration) noexcept;
+	void Build(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory) noexcept;
 }

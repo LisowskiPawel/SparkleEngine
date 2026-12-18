@@ -43,54 +43,26 @@ RenderViewCameraData EditorViewportSession::UpdateCamera(const CameraInputIntent
 {
 	if (intent.SpeedStepCount != 0.0f)
 	{
-		const CameraNavigationSettings& navigation = m_settings.GetState().Navigation;
-		const float moveSpeed = CameraNavigation::ApplySpeedSteps(
+		EditorViewportSettingsState draft = m_settings.GetState();
+		CameraNavigationSettings& navigation = draft.Navigation;
+		navigation.MoveSpeedMetersPerSecond = CameraNavigation::ApplySpeedSteps(
 		    navigation.MoveSpeedMetersPerSecond,
 		    intent.SpeedStepCount,
 		    navigation.MinimumMoveSpeedMetersPerSecond,
 		    navigation.MaximumMoveSpeedMetersPerSecond);
 
-		(void) m_settings.SetMoveSpeed(moveSpeed);
+		m_settings.Apply(draft);
 	}
 
-	(void) CameraNavigation::Apply(intent, m_settings.GetState().Navigation, deltaSeconds, m_navigationState);
+	const auto& settings = m_settings.GetState();
+	(void) CameraNavigation::Apply(intent, settings.Navigation, deltaSeconds, m_navigationState);
 	m_camera.Position = m_navigationState.Position;
 	m_camera.Direction = CameraNavigation::BuildDirection(m_navigationState);
 	if (extent.IsValid())
 	{
 		m_camera.AspectRatio = static_cast<float>(extent.Width) / static_cast<float>(extent.Height);
 	}
-	m_camera.ProjectionKind = m_settings.GetState().ProjectionKind;
-	m_camera.OrthographicHeightMeters = m_settings.GetState().OrthographicHeightMeters;
+	m_camera.ProjectionKind = settings.ProjectionKind;
+	m_camera.OrthographicHeightMeters = settings.OrthographicHeightMeters;
 	return m_camera;
-}
-
-void EditorViewportSession::SetMoveSpeed(float speedMetersPerSecond) noexcept
-{
-	(void) m_settings.SetMoveSpeed(speedMetersPerSecond);
-}
-
-void EditorViewportSession::SetRotationSpeed(float degreesPerPixel) noexcept
-{
-	(void) m_settings.SetRotationSpeed(degreesPerPixel);
-}
-
-void EditorViewportSession::SetInvertY(bool bInvertY) noexcept
-{
-	(void) m_settings.SetInvertY(bInvertY);
-}
-
-void EditorViewportSession::SetProjectionKind(CameraProjectionKind projectionKind) noexcept
-{
-	(void) m_settings.SetProjectionKind(projectionKind);
-}
-
-void EditorViewportSession::SetOrthographicHeight(float heightMeters) noexcept
-{
-	(void) m_settings.SetOrthographicHeight(heightMeters);
-}
-
-void EditorViewportSession::SetExposureOverrides(ViewportExposureOverrides overrides) noexcept
-{
-	(void) m_settings.SetExposureOverrides(overrides);
 }

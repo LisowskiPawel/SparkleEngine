@@ -119,7 +119,7 @@ Files::FilePublication ShaderDebugArtifactWriter::StageManifest(
 			files.push_back({{"path", path}, {"sha256", receipt.Sha256}, {"bytes", receipt.Bytes}});
 		}
 		const nlohmann::json document{
-		    {"scope", plan.shaders.size() == plan.registeredShaderTypes.size() ? "registered-catalog" : "compiled-selection"},
+		    {"scope", plan.bSelectedFullCatalog ? "registered-catalog" : "compiled-selection"},
 		    {"globalShaderMapSha256", HashFile(mapPath)},
 		    {"cookedShaderLibrarySha256", HashFile(libraryPath)},
 		    {"shaderCompilerExecutableSha256", executableHash},

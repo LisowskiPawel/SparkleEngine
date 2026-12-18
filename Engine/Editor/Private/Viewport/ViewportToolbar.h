@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-class EditorViewportSession;
+class EditorViewportSettings;
 struct EngineRenderingSettingsState;
 
 struct ViewportToolbarFrame final
@@ -17,12 +17,12 @@ struct ViewportToolbarFrame final
 };
 
 // Owns viewport controls and toolbar layout.
-// UI owns the borrowed session, rendering defaults and console executor; all
+// UI owns the borrowed preferences, rendering defaults and console executor; all
 // three outlive this widget. Level names are borrowed only during Draw.
 class ViewportToolbar final
 {
 public:
-	ViewportToolbar(EditorViewportSession& viewportSession, const EngineRenderingSettingsState& renderingDefaults, const CVarControlExecutor& consoleVariables) noexcept;
+	ViewportToolbar(EditorViewportSettings& viewportSettings, const EngineRenderingSettingsState& renderingDefaults, const CVarControlExecutor& consoleVariables) noexcept;
 
 	ViewportToolbar(const ViewportToolbar&) = delete;
 	ViewportToolbar(ViewportToolbar&&) = delete;
@@ -33,9 +33,8 @@ public:
 
 private:
 	std::optional<RenderViewMode> DrawToolbarContents(float width, std::string_view levelName, RenderViewMode viewMode, bool bDisableInteraction) noexcept;
-	void DrawCameraControls(bool bDisableInteraction, bool bCompact) noexcept;
 
-	EditorViewportSession& m_viewportSession;
+	EditorViewportSettings& m_viewportSettings;
 	const EngineRenderingSettingsState& m_renderingDefaults;
 	const CVarControlExecutor& m_consoleVariables;
 	std::string m_showControlError;

@@ -4,7 +4,7 @@
 #include "Style/SparkleUiPalette.h"
 #include "Icons/EditorIcon.h"
 #include "Viewport/ViewportCameraProperties.h"
-#include "Viewport/EditorViewportSession.h"
+#include "Viewport/EditorViewportSettings.h"
 #include "Viewport/ViewportShowMenu.h"
 #include "Viewport/ViewportViewModeMenu.h"
 
@@ -14,8 +14,8 @@
 #include <string>
 #include <string_view>
 
-ViewportToolbar::ViewportToolbar(EditorViewportSession& viewportSession, const EngineRenderingSettingsState& renderingDefaults, const CVarControlExecutor& consoleVariables) noexcept :
-    m_viewportSession(viewportSession),
+ViewportToolbar::ViewportToolbar(EditorViewportSettings& viewportSettings, const EngineRenderingSettingsState& renderingDefaults, const CVarControlExecutor& consoleVariables) noexcept :
+    m_viewportSettings(viewportSettings),
     m_renderingDefaults(renderingDefaults),
     m_consoleVariables(consoleVariables)
 {
@@ -38,26 +38,6 @@ static void DrawLevelName(std::string_view levelName, bool bCompact) noexcept
 	ImGui::SameLine();
 	ImGui::AlignTextToFramePadding();
 	ImGui::TextUnformatted(activeLevelName.c_str());
-}
-
-void ViewportToolbar::DrawCameraControls(bool bDisableInteraction, bool bCompact) noexcept
-{
-	const CameraProjectionKind projectionKind = m_viewportSession.GetSettings().ProjectionKind;
-	const char* projectionLabel = projectionKind == CameraProjectionKind::Orthographic ? "Orthographic" : "Perspective";
-	const std::string cameraText = bCompact ? EditorIcons::GetEditorIconGlyph(EditorIcons::EditorIcon::Camera) : EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Camera, projectionLabel);
-	const std::string cameraLabel = cameraText + "##ViewportCameraPropertiesButton";
-
-	ImGui::BeginDisabled(bDisableInteraction);
-	if (ImGui::Button(cameraLabel.c_str()))
-	{
-		ViewportCameraProperties::OpenPopup();
-	}
-	if (bCompact && ImGui::IsItemHovered())
-	{
-		ImGui::SetTooltip("Camera properties (%s)", projectionLabel);
-	}
-	ImGui::EndDisabled();
-	ViewportCameraProperties::BuildPopup(m_viewportSession, m_renderingDefaults, bDisableInteraction);
 }
 
 static void DrawFrameStats() noexcept
@@ -115,11 +95,11 @@ std::optional<RenderViewMode> ViewportToolbar::DrawToolbarContents(float width, 
 		ImGui::TextDisabled("|");
 		ImGui::SameLine(0.0f, bCompactToolbar ? 8.0f : 14.0f);
 	}
-	DrawCameraControls(bDisableInteraction, bCompactToolbar);
+	ViewportCameraProperties::Draw(m_viewportSettings, m_renderingDefaults, bDisableInteraction, bCompactToolbar);
 	ImGui::SameLine();
 	const auto selection = DrawViewportViewModeMenu(viewMode, bDisableInteraction, bCompactToolbar);
 	ImGui::SameLine();
-	DrawViewportShowMenu(&m_consoleVariables, bDisableInteraction, m_showControlError);
+	DrawViewportShowMenu(m_consoleVariables, bDisableInteraction, m_showControlError);
 	if (!bCompactToolbar)
 	{
 		DrawFrameStats();

@@ -5,18 +5,12 @@
 
 #include <QtCore/QPointer>
 #include <QtCore/QString>
-#include <QtCore/QStringList>
 #include <QtCore/QVector>
 #include <QtWidgets/QMainWindow>
 
-#include <cstdint>
 #include <filesystem>
 
-class QButtonGroup;
 class QComboBox;
-class QPushButton;
-class QStackedWidget;
-class QVBoxLayout;
 
 namespace SparkleLauncher
 {
@@ -24,7 +18,6 @@ namespace SparkleLauncher
 	class LauncherSettings;
 	class LauncherActivityPanel;
 	class LauncherSceneCatalog;
-	class LauncherWorkspaceSetup;
 
 	class LauncherMainWindow final : public QMainWindow
 	{
@@ -36,54 +29,28 @@ namespace SparkleLauncher
 	private slots:
 		void RefreshContent();
 		void HandleApplicationStateChanged(Qt::ApplicationState state);
-		void RunSelectedOperation();
-		void CleanSelectedOperation();
 		void DisplayOperationFinished(const QString& runId, const OperationRecord& result);
 
 	private:
-		static constexpr const char* SceneWorkflowId = "levels.browse";
-		struct WorkflowPage;
-		static const WorkflowPage Workflows[];
-
-		void InitializeWorkflowPresentation(QWidget& parent);
-		QWidget* CreateWorkflowSurface(QWidget* parent);
-		QWidget* CreateOptionsPanel(QWidget* parent);
-		QWidget* CreateOptionsPage(const QString& operationId, QWidget* parent);
+		void InitializeQuickStart(QWidget& parent);
+		QWidget* CreateQuickStart(QWidget* parent);
 		QWidget* CreateFooterContextPanel(QWidget* parent);
 		QComboBox* CreateContextCombo(void (LauncherSettings::*setter)(const QString&));
 		void RefreshCaptureSelector();
-		QWidget* FindOptionsPage(const QString& operationId) const;
-		void ShowOptionsPage(const QString& operationId);
-		void RebuildOptionsPages();
-		void ScheduleUiRefresh(bool bRefreshContent);
-		void ApplyScheduledUiRefresh();
+		void ScheduleUiRefresh();
 		void RegisterFocusable(QWidget* widget);
 		void ConfigureTabOrder();
-		void UpdateRunAvailability();
-		void UpdateWorkflowRunAvailability(const QString& operationId);
-		QString DisplayNameForOperation(const QString& operationId) const;
-		QString CreateRunId();
 		QString StartOperation(LauncherOperationRequest request, const QString& title);
-		const WorkflowPage& SelectedWorkflow() const;
-		QString SelectedOperationId() const;
-		void ShowSelectedWorkflow();
 
 		std::filesystem::path m_workspaceRoot;
 		LauncherSettings& m_settings;
 		LauncherBackend& m_backend;
 		LauncherIconLibrary m_icons;
-		QButtonGroup* m_workflowButtons = nullptr;
 		LauncherSceneCatalog* m_sceneCatalog = nullptr;
-		LauncherWorkspaceSetup* m_workspaceSetup = nullptr;
 		QVector<QPointer<QWidget>> m_tabOrderWidgets;
 		QComboBox* m_captureProviderCombo = nullptr;
-		QStackedWidget* m_optionsStack = nullptr;
-		QPushButton* m_cleanButton = nullptr;
-		QPushButton* m_runButton = nullptr;
 		LauncherActivityPanel* m_activityPanel = nullptr;
-		bool m_bIsApplyingUiRefresh = false;
 		bool m_bUiRefreshQueued = false;
-		bool m_bRefreshContentRequested = false;
 		qint64 m_lastActivationRefreshMs = 0;
 		int m_nextRunIndex = 0;
 	};

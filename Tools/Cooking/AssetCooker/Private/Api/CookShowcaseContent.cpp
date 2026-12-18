@@ -23,7 +23,7 @@ AssetCookerResult CookShowcaseContent(const AssetCookerRequest& request)
 			throw Diagnostics::Error("Sparkle workspace marker was not found from '" + request.workspaceRoot.string() + "'. Pass --root with a Sparkle workspace.");
 		}
 
-		Filesystem::InitializeContentPaths(*workspaceRoot);
+		SparkleTools::InitializeShowcasePaths(*workspaceRoot);
 		const auto plan = BuildShowcaseCookPlan(Filesystem::GetProjectPath(), CookObservationTime());
 		const auto tools = SparkleTools::ResolveToolOutputPaths(*workspaceRoot);
 		const auto scratch = tools.ToolScratchDirectory("AssetCooker", request.toolProfile);

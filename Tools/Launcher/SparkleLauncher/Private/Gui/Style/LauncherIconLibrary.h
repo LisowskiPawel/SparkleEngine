@@ -12,8 +12,6 @@ namespace SparkleLauncher
 	{
 		Start,
 		Sync,
-		Build,
-		Cook,
 		Run,
 		Clean,
 		Queued,

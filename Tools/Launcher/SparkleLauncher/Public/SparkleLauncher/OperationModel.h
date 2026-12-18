@@ -50,7 +50,6 @@ namespace SparkleLauncher
 		std::chrono::system_clock::time_point EndTime;
 		std::optional<int> ExitCode;
 		std::optional<OperationFailure> Failure;
-		std::filesystem::path ShaderExportPath;
 	};
 
 	OperationRecord MakeOperationRecord(std::string id, std::string displayName);

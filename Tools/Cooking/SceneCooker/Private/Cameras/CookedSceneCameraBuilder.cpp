@@ -18,9 +18,7 @@ namespace CookedSceneCameraBuilder
 		for (std::size_t cameraIndex = 0; cameraIndex < cameras.size(); ++cameraIndex)
 		{
 			const ImportedCamera& importedCamera = cameras[cameraIndex];
-			const bool bInvalidCameraDescription = importedCamera.name.size() >= Assets::kCookedSceneCameraNameCapacity || importedCamera.projectionKind != ImportedCameraProjectionKind::Perspective;
-
-			if (bInvalidCameraDescription)
+			if (importedCamera.name.size() >= Assets::kCookedSceneCameraNameCapacity)
 			{
 				throw Diagnostics::Error(std::format("Imported camera {} exceeds the cooked camera contract.", cameraIndex));
 			}

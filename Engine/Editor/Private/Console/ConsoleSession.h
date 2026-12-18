@@ -37,6 +37,7 @@ public:
 
 private:
 	void AddOutput(ConsoleCommandSeverity severity, std::string text);
+	void AppendResult(ConsoleCommandResult result);
 
 	static constexpr std::size_t kMaxOutputRecords = 512;
 

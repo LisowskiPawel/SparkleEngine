@@ -10,7 +10,7 @@
 #include <format>
 #include <unordered_set>
 
-std::vector<ShaderCookDesc> SelectShadersForCook(const ShaderCookSettings& settings, const ShaderDependencyManifest& dependencyManifest, const ShaderContractCatalog& catalog)
+std::vector<std::size_t> SelectShadersForCook(const ShaderCookSettings& settings, const ShaderDependencyManifest& dependencyManifest, const ShaderContractCatalog& catalog)
 {
 	const std::uint32_t selectionCount = static_cast<std::uint32_t>(!settings.shaderId.empty()) + static_cast<std::uint32_t>(!settings.changedVirtualPaths.empty());
 	if (selectionCount > 1)
@@ -33,9 +33,10 @@ std::vector<ShaderCookDesc> SelectShadersForCook(const ShaderCookSettings& setti
 		affectedShaderTypes = dependencyManifest.SelectAffectedShaderTypes(canonicalChangedPaths);
 	}
 
-	std::vector<ShaderCookDesc> shaders;
-	for (const ShaderContract& contract : catalog)
+	std::vector<std::size_t> selectedShaders;
+	for (std::size_t index = 0; index < catalog.size(); ++index)
 	{
+		const ShaderContract& contract = catalog[index];
 		if (!settings.shaderId.empty() && contract.shaderName != settings.shaderId)
 		{
 			continue;
@@ -45,21 +46,11 @@ std::vector<ShaderCookDesc> SelectShadersForCook(const ShaderCookSettings& setti
 			continue;
 		}
 
-		shaders.push_back(
-		    ShaderCookDesc{
-		        .shaderTypeId = contract.shaderTypeId,
-		        .shaderTypeName = contract.shaderName,
-		        .stage = contract.stage,
-		        .sourcePath = contract.sourcePath,
-		        .entryPoint = contract.entryPoint,
-		        .features = contract.features,
-		        .rayTracing = contract.rayTracing,
-		        .parameterLayout = contract.parameterLayout,
-		        .parameterStruct = contract.parameterStruct});
+		selectedShaders.push_back(index);
 	}
-	if (!settings.shaderId.empty() && shaders.empty())
+	if (!settings.shaderId.empty() && selectedShaders.empty())
 	{
 		throw Diagnostics::Error(std::format("Unknown registered shader '{}'.", settings.shaderId));
 	}
-	return shaders;
+	return selectedShaders;
 }

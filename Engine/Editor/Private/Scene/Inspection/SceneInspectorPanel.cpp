@@ -10,7 +10,6 @@
 #include "Scene/SceneObjectPresentation.h"
 #include "Style/SparkleUiPalette.h"
 #include "Icons/EditorIcon.h"
-#include "Widgets/UiDetailsWidgets.h"
 
 #include <algorithm>
 #include <optional>
@@ -69,32 +68,32 @@ void SceneInspectorPanel::BuildSelectionInspector() noexcept
 	const SceneObjectSelection& selection = m_scene.GetSelection();
 	EditorTransactionHistory& history = m_scene.GetHistory();
 	DrawSelectionHeader();
-	switch (selection.type)
+	switch (selection.Type)
 	{
 		case SceneObjectType::Camera:
-			if (const WorldCameraReadData* camera = model.FindCamera(selection.entity))
+			if (const WorldCameraReadData* camera = model.FindCamera(selection.Entity))
 			{
-				SceneCameraInspector::Build(*camera, history, model.GetWorldGeneration());
+				SceneCameraInspector::Build(*camera, history);
 			}
 			break;
 		case SceneObjectType::Light:
-			if (const WorldLightReadData* light = model.FindLight(selection.entity))
+			if (const WorldLightReadData* light = model.FindLight(selection.Entity))
 			{
-				SceneLightInspector::Build(light->Description, light->Entity, history, model.GetWorldGeneration());
+				SceneLightInspector::Build(light->Description, light->Entity, history);
 			}
 			break;
 		case SceneObjectType::Sky:
-			SceneSkyInspector::Build(model.GetSkyEnvironment(), history, model.GetWorldGeneration());
+			SceneSkyInspector::Build(model.GetSkyEnvironment(), history);
 			break;
 		case SceneObjectType::Mesh:
-			if (const WorldMeshReadData* mesh = model.FindMesh(selection.entity))
+			if (const WorldMeshReadData* mesh = model.FindMesh(selection.Entity))
 			{
-				SceneMeshInspector::Build(*mesh, history, model.GetWorldGeneration());
+				SceneMeshInspector::Build(*mesh, history);
 			}
 			break;
 		case SceneObjectType::None:
 		default:
-			EditorWidgets::DrawDetailsEmptyState();
+			ImGui::TextDisabled("Select an object from the scene outliner to inspect its properties.");
 			break;
 	}
 }
@@ -152,7 +151,7 @@ void SceneInspectorPanel::BuildInspectorTabs() noexcept
 		if (!model.GetMaterialVariants().Names.empty() && ImGui::BeginTabItem("Variants"))
 		{
 			ImGui::Spacing();
-			SceneMaterialVariantInspector::Build(model.GetMaterialVariants(), m_scene.GetHistory(), model.GetWorldGeneration());
+			SceneMaterialVariantInspector::Build(model.GetMaterialVariants(), m_scene.GetHistory());
 			ImGui::EndTabItem();
 		}
 

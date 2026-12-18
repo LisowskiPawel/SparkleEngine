@@ -6,8 +6,13 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
-#include <string>
 #include <vector>
+
+enum class SceneEditInteraction : std::uint8_t
+{
+	Discrete,
+	Continuous
+};
 
 class EditorTransactionHistory final
 {
@@ -16,9 +21,9 @@ public:
 
 	explicit EditorTransactionHistory(SubmitFunction submit);
 
-	WorldEditResult Execute(WorldEditPayload forward, WorldEditPayload inverse, std::uint64_t worldGeneration, std::string coalescingKey = {});
-	WorldEditResult Undo(std::uint64_t worldGeneration);
-	WorldEditResult Redo(std::uint64_t worldGeneration);
+	void Execute(WorldEditPayload forward, WorldEditPayload inverse, SceneEditInteraction interaction = SceneEditInteraction::Discrete);
+	void Undo();
+	void Redo();
 	void InvalidateForWorldGeneration(std::uint64_t worldGeneration) noexcept;
 
 	void FinishInteraction() noexcept;
@@ -32,10 +37,9 @@ private:
 	{
 		WorldEditPayload Forward;
 		WorldEditPayload Inverse;
-		std::string CoalescingKey;
 	};
 
-	WorldEditResult Submit(WorldEditPayload payload, std::uint64_t worldGeneration);
+	const WorldEditResult& Submit(WorldEditPayload payload);
 	SubmitFunction m_submit;
 	std::vector<Transaction> m_transactions;
 	std::size_t m_position = 0;

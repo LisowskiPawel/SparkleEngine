@@ -8,5 +8,5 @@ struct SceneLightDesc;
 
 namespace SceneLightInspector
 {
-	void Build(const SceneLightDesc& sceneLight, EntityId lightEntity, EditorTransactionHistory& transactionHistory, std::uint64_t worldGeneration) noexcept;
+	void Build(const SceneLightDesc& sceneLight, EntityId lightEntity, EditorTransactionHistory& transactionHistory) noexcept;
 }

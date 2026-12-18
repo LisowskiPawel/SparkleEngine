@@ -2,7 +2,6 @@
 
 #include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
-#include "FileSystemPathState.h"
 
 #include <system_error>
 #include <utility>
@@ -58,21 +57,5 @@ namespace Filesystem
 		std::error_code error;
 		auto workingDirectory = std::filesystem::current_path(error);
 		return error ? GetExecutableDirectory() : Paths::Normalize(workingDirectory);
-	}
-
-	std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot, std::string_view variant)
-	{
-		const auto root = workspaceRoot / "artifacts";
-		return Paths::Normalize(variant.empty() ? root : root / variant);
-	}
-
-	std::filesystem::path ResolveArtifactRootPath(const std::filesystem::path& workspaceRoot)
-	{
-		return ResolveArtifactRootPath(workspaceRoot, SPARKLE_ARTIFACT_VARIANT_NAME);
-	}
-
-	std::filesystem::path ShowcaseDirectory(const std::filesystem::path& layoutRoot)
-	{
-		return layoutRoot / "Projects" / kShowcaseName;
 	}
 }

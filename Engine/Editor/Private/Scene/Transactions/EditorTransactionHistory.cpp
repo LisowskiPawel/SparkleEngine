@@ -41,13 +41,10 @@ void EditorTransactionHistory::DismissLastResult() noexcept
 	m_lastResult.reset();
 }
 
-WorldEditResult EditorTransactionHistory::Submit(WorldEditPayload payload, std::uint64_t worldGeneration)
+const WorldEditResult& EditorTransactionHistory::Submit(WorldEditPayload payload)
 {
-	if (!m_submit)
-	{
-		return {.Message = "The editor command boundary is unavailable."};
-	}
-	return m_submit(std::move(payload), worldGeneration);
+	m_lastResult = m_submit ? m_submit(std::move(payload), m_worldGeneration) : WorldEditResult{.Message = "The editor command boundary is unavailable."};
+	return *m_lastResult;
 }
 
 void EditorTransactionHistory::InvalidateForWorldGeneration(std::uint64_t worldGeneration) noexcept
@@ -66,20 +63,17 @@ void EditorTransactionHistory::InvalidateForWorldGeneration(std::uint64_t worldG
 	}
 }
 
-WorldEditResult EditorTransactionHistory::Execute(WorldEditPayload forward, WorldEditPayload inverse, std::uint64_t worldGeneration, std::string coalescingKey)
+void EditorTransactionHistory::Execute(WorldEditPayload forward, WorldEditPayload inverse, SceneEditInteraction interaction)
 {
-	InvalidateForWorldGeneration(worldGeneration);
-	WorldEditResult result = Submit(forward, worldGeneration);
-	m_lastResult = result;
-	if (!result.IsAccepted())
+	if (!Submit(forward).IsAccepted())
 	{
-		return result;
+		return;
 	}
 
-	const bool bInteractionContinues = m_bCoalescing && !coalescingKey.empty();
+	const bool bContinuous = interaction == SceneEditInteraction::Continuous;
+	const bool bInteractionContinues = m_bCoalescing && bContinuous;
 	const bool bHasPreviousInteraction = bInteractionContinues && m_position != 0;
-	const bool bMatchesPreviousKey = bHasPreviousInteraction && m_transactions[m_position - 1].CoalescingKey == coalescingKey;
-	const bool bCanCoalesce = bMatchesPreviousKey && AffectsSameTarget(m_transactions[m_position - 1].Forward, forward);
+	const bool bCanCoalesce = bHasPreviousInteraction && AffectsSameTarget(m_transactions[m_position - 1].Forward, forward);
 	m_transactions.erase(m_transactions.begin() + m_position, m_transactions.end());
 
 	if (bCanCoalesce)
@@ -92,45 +86,36 @@ WorldEditResult EditorTransactionHistory::Execute(WorldEditPayload forward, Worl
 		{
 			m_transactions.erase(m_transactions.begin());
 		}
-		m_transactions.push_back({std::move(forward), std::move(inverse), std::move(coalescingKey)});
+		m_transactions.push_back({std::move(forward), std::move(inverse)});
 	}
 	m_position = m_transactions.size();
-	m_bCoalescing = !m_transactions.back().CoalescingKey.empty();
-	return result;
+	m_bCoalescing = bContinuous;
 }
 
-WorldEditResult EditorTransactionHistory::Undo(std::uint64_t worldGeneration)
+void EditorTransactionHistory::Undo()
 {
 	FinishInteraction();
-	InvalidateForWorldGeneration(worldGeneration);
 	if (m_position == 0)
 	{
 		m_lastResult = WorldEditResult{.Message = "There is no editor transaction to undo."};
-		return *m_lastResult;
+		return;
 	}
-	WorldEditResult result = Submit(m_transactions[m_position - 1].Inverse, worldGeneration);
-	m_lastResult = result;
-	if (result.IsAccepted())
+	if (Submit(m_transactions[m_position - 1].Inverse).IsAccepted())
 	{
 		--m_position;
 	}
-	return result;
 }
 
-WorldEditResult EditorTransactionHistory::Redo(std::uint64_t worldGeneration)
+void EditorTransactionHistory::Redo()
 {
 	FinishInteraction();
-	InvalidateForWorldGeneration(worldGeneration);
 	if (m_position == m_transactions.size())
 	{
 		m_lastResult = WorldEditResult{.Message = "There is no editor transaction to redo."};
-		return *m_lastResult;
+		return;
 	}
-	WorldEditResult result = Submit(m_transactions[m_position].Forward, worldGeneration);
-	m_lastResult = result;
-	if (result.IsAccepted())
+	if (Submit(m_transactions[m_position].Forward).IsAccepted())
 	{
 		++m_position;
 	}
-	return result;
 }

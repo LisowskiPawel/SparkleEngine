@@ -1,7 +1,7 @@
 #include "PCH.h"
 #include "Scene/Inspection/SceneMeshInspector.h"
 
-#include "Scene/SceneTransformEditor.h"
+#include "Scene/Inspection/SceneObjectProperties.h"
 #include "Scene/Transactions/EditorTransactionHistory.h"
 #include "Widgets/UiDetailsWidgets.h"
 #include "World/WorldReadView.h"
@@ -10,33 +10,15 @@
 
 namespace SceneMeshInspector
 {
-	static void BuildTransformCategory(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept;
 	static void BuildMeshCategory(const WorldMeshReadData& mesh) noexcept;
-	static void BuildAdvancedParametersCategory(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept;
 	static void BuildMaterialsCategory(const WorldMeshReadData& mesh) noexcept;
 
-	void Build(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
+	void Build(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory) noexcept
 	{
-		BuildTransformCategory(mesh, transactionHistory, generation);
+		SceneObjectProperties::DrawTransform(mesh.Entity, mesh.LocalTransform, {0.0f, 0.0f, 0.0f}, transactionHistory);
 		BuildMeshCategory(mesh);
-		BuildAdvancedParametersCategory(mesh, transactionHistory, generation);
+		SceneObjectProperties::DrawVisibility(mesh.Entity, mesh.bVisible, transactionHistory);
 		BuildMaterialsCategory(mesh);
-	}
-
-	static void BuildTransformCategory(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
-	{
-		const bool bTransformOpen = EditorWidgets::DrawDetailsCategory("Transform");
-
-		if (!bTransformOpen)
-		{
-			return;
-		}
-		Transform after = mesh.LocalTransform;
-
-		if (EditSceneTransform(after, {0.0f, 0.0f, 0.0f}))
-		{
-			(void) transactionHistory.Execute(SetLocalTransformCommand{mesh.Entity, after}, SetLocalTransformCommand{mesh.Entity, mesh.LocalTransform}, generation, "mesh-transform");
-		}
 	}
 
 	static void BuildMeshCategory(const WorldMeshReadData& mesh) noexcept
@@ -51,23 +33,6 @@ namespace SceneMeshInspector
 		char value[64] = {};
 		std::snprintf(value, sizeof(value), "%llu", static_cast<unsigned long long>(mesh.MeshAssetId));
 		EditorWidgets::DrawDetailsValueRow("Asset Id", value);
-	}
-
-	static void BuildAdvancedParametersCategory(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory, std::uint64_t generation) noexcept
-	{
-		const bool bAdvancedOpen = EditorWidgets::DrawDetailsCategory("Advanced", false);
-
-		if (!bAdvancedOpen)
-		{
-			return;
-		}
-
-		bool bVisible = mesh.bVisible;
-		const bool bDefaultVisible = true;
-		if (EditorWidgets::EditDetailsCheckbox("Visible", bVisible, &bDefaultVisible))
-		{
-			(void) transactionHistory.Execute(SetEntityVisibilityCommand{mesh.Entity, bVisible}, SetEntityVisibilityCommand{mesh.Entity, mesh.bVisible}, generation, "mesh-visibility");
-		}
 	}
 
 	static void BuildMaterialsCategory(const WorldMeshReadData& mesh) noexcept

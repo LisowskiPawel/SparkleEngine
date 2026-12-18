@@ -5,7 +5,8 @@ set(SPARKLE_WINDOWS_APPLICATION_MANIFEST
 
 function(sparkle_configure_showcase_product target_name product_role)
     sparkle_configure_native_target(${target_name})
-    sparkle_configure_showcase_artifacts("${target_name}" "${product_role}")
+    sparkle_set_target_artifact_directories(
+        ${target_name} "${_sparkle_product_root}/Projects/Showcase/Binaries" "projects/Showcase/${product_role}")
     sparkle_stage_msvc_runtime(${target_name})
     sparkle_stage_d3d12_pix_event_runtime(${target_name})
 

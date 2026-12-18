@@ -1,8 +1,5 @@
 set(SPARKLE_LAUNCHER_CORE_PUBLIC_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/BuildWorkspaceOperations.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/BuildProfileCatalog.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/EditorShaderCompilation.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/CookOperations.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/LevelOperations.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/LevelRunOperations.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/SparkleLauncher/MaintenanceOperations.h
@@ -17,8 +14,7 @@ set(SPARKLE_LAUNCHER_CORE_FOUNDATION_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencyCacheAccess.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Operations/LauncherOperationExecution.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Operations/LauncherOperationExecution.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildProfileCatalog.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Editor/EditorShaderCompilation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/BuildProfileCatalog.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherRootResolver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherRootResolver.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherStatePaths.h
@@ -29,38 +25,14 @@ set(SPARKLE_LAUNCHER_CORE_FOUNDATION_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Workspace/LauncherProductPaths.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencySync.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencySync.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/ExternalCapture/HostGraphicsCapabilities.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/SourceDependencyState.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/HostGraphicsCapabilities.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/ToolResolver.cpp
-)
-
-set(SPARKLE_LAUNCHER_CORE_BUILD_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/BuildToolchainDetection.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/QtToolchainDiscovery.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/ShaderCompilerSdkDiscovery.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/WindowsToolchainDiscovery.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/VulkanSdkDiscovery.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceExecutor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/CMakeBuildTree.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceFailure.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceOperations.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspacePlanner.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceProcessRequests.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/CMakeWorkflowProcessRequests.cpp
-)
-
-set(SPARKLE_LAUNCHER_CORE_BUILD_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceProcessRequests.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/CMakeBuildTree.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/BuildWorkspaceFailure.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/CMakeWorkflowProcessRequests.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/QtToolchainDiscovery.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/ShaderCompilerSdkDiscovery.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/WindowsToolchainDiscovery.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Build/Toolchains/VulkanSdkDiscovery.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/ExternalCapture/HostGraphicsCapabilities.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Dependencies/ToolResolver.cpp
 )
 
 set(SPARKLE_LAUNCHER_CORE_LEVEL_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedContentReadiness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedLevelReadiness.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/AssetPackSyncPlanner.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelCleanPaths.cpp
@@ -76,6 +48,7 @@ set(SPARKLE_LAUNCHER_CORE_LEVEL_SOURCES
 )
 
 set(SPARKLE_LAUNCHER_CORE_LEVEL_HEADERS
+    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedContentReadiness.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/CookedLevelReadiness.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/AssetPackSyncPlanner.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Levels/LevelSelectionCommit.h
@@ -85,30 +58,12 @@ set(SPARKLE_LAUNCHER_CORE_LEVEL_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/ExternalCapture/ExternalCaptureDiscovery.h
 )
 
-set(SPARKLE_LAUNCHER_CORE_COOK_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookedContentReadiness.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperationExecutor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookStepExecution.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperationProcessRequests.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperations.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperationPlanner.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookPlanReadiness.cpp
-)
-
-set(SPARKLE_LAUNCHER_CORE_COOK_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookPlanReadiness.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookedContentReadiness.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookOperationProcessRequests.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cook/CookStepExecution.h
-)
-
 set(SPARKLE_LAUNCHER_CORE_MAINTENANCE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceOperationExecutor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceCleanSteps.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceOperations.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceOperationPlanner.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/MaintenanceCleanExecution.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Maintenance/ActionCleanPaths.cpp
 )
 
 set(SPARKLE_LAUNCHER_CORE_MAINTENANCE_HEADERS
@@ -119,12 +74,8 @@ set(SPARKLE_LAUNCHER_CORE_MAINTENANCE_HEADERS
 add_library(SparkleLauncherCore STATIC
     ${SPARKLE_LAUNCHER_CORE_PUBLIC_HEADERS}
     ${SPARKLE_LAUNCHER_CORE_FOUNDATION_SOURCES}
-    ${SPARKLE_LAUNCHER_CORE_BUILD_SOURCES}
-    ${SPARKLE_LAUNCHER_CORE_BUILD_HEADERS}
     ${SPARKLE_LAUNCHER_CORE_LEVEL_SOURCES}
     ${SPARKLE_LAUNCHER_CORE_LEVEL_HEADERS}
-    ${SPARKLE_LAUNCHER_CORE_COOK_SOURCES}
-    ${SPARKLE_LAUNCHER_CORE_COOK_HEADERS}
     ${SPARKLE_LAUNCHER_CORE_MAINTENANCE_SOURCES}
     ${SPARKLE_LAUNCHER_CORE_MAINTENANCE_HEADERS}
 )
@@ -153,13 +104,11 @@ include("${CMAKE_CURRENT_LIST_DIR}/SourceDependencyFacts.cmake")
 
 target_link_libraries(SparkleLauncherCore
     PUBLIC SparkleCore SparkleRHIContracts
-    PRIVATE ToolSupport nlohmann_json::nlohmann_json
+    PRIVATE ToolSupport
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${SPARKLE_LAUNCHER_CORE_PUBLIC_HEADERS})
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private PREFIX "Private" FILES
     ${SPARKLE_LAUNCHER_CORE_FOUNDATION_SOURCES}
-    ${SPARKLE_LAUNCHER_CORE_BUILD_SOURCES} ${SPARKLE_LAUNCHER_CORE_BUILD_HEADERS}
     ${SPARKLE_LAUNCHER_CORE_LEVEL_SOURCES} ${SPARKLE_LAUNCHER_CORE_LEVEL_HEADERS}
-    ${SPARKLE_LAUNCHER_CORE_COOK_SOURCES} ${SPARKLE_LAUNCHER_CORE_COOK_HEADERS}
     ${SPARKLE_LAUNCHER_CORE_MAINTENANCE_SOURCES} ${SPARKLE_LAUNCHER_CORE_MAINTENANCE_HEADERS})

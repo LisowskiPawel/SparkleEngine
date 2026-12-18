@@ -9,16 +9,8 @@ function(sparkle_set_build_output_defaults runtime_root archive_root)
 endfunction()
 
 # Assign artifact locations; target composition owns runtime staging.
-function(_sparkle_set_target_artifact_directories target_name runtime_root symbol_owner)
-    set_target_properties(${target_name} PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY "${runtime_root}/$<CONFIG>"
-        LIBRARY_OUTPUT_DIRECTORY "${runtime_root}/$<CONFIG>"
-        ARCHIVE_OUTPUT_DIRECTORY "${_sparkle_library_artifact_root}/${symbol_owner}/$<CONFIG>"
-        PDB_OUTPUT_DIRECTORY "${_sparkle_symbol_artifact_root}/${symbol_owner}/$<CONFIG>"
-        COMPILE_PDB_NAME "${target_name}"
-        COMPILE_PDB_OUTPUT_DIRECTORY "${_sparkle_symbol_artifact_root}/${symbol_owner}/$<CONFIG>/obj"
-    )
-
+function(sparkle_set_target_artifact_directories target_name runtime_root symbol_owner)
+    set_target_properties(${target_name} PROPERTIES COMPILE_PDB_NAME "${target_name}")
     foreach(config_type IN LISTS SPARKLE_BUILD_CONFIGURATIONS)
         string(TOUPPER "${config_type}" config_upper)
         set_target_properties(${target_name} PROPERTIES
@@ -32,23 +24,16 @@ function(_sparkle_set_target_artifact_directories target_name runtime_root symbo
 endfunction()
 
 function(sparkle_configure_launcher_artifacts target_name)
-    _sparkle_set_target_artifact_directories(${target_name} "${_sparkle_tool_artifact_root}/SparkleLauncher/Binaries" "launcher")
+    sparkle_set_target_artifact_directories(${target_name} "${_sparkle_tool_artifact_root}/SparkleLauncher/Binaries" "launcher")
 endfunction()
 
 function(sparkle_configure_development_tool_artifacts target_name)
-    _sparkle_set_target_artifact_directories(${target_name} "${_sparkle_tool_artifact_root}/${target_name}/Binaries" "tools/${target_name}")
+    sparkle_set_target_artifact_directories(${target_name} "${_sparkle_tool_artifact_root}/${target_name}/Binaries" "tools/${target_name}")
 endfunction()
 
 function(sparkle_configure_runtime_support_artifacts target_name)
-    _sparkle_set_target_artifact_directories(
+    sparkle_set_target_artifact_directories(
         ${target_name}
         "${_sparkle_runtime_support_artifact_root}/${target_name}"
         "runtime-support/${target_name}")
-endfunction()
-
-function(sparkle_configure_showcase_artifacts target_name product_role)
-    _sparkle_set_target_artifact_directories(
-        ${target_name}
-        "${_sparkle_product_root}/Projects/Showcase/Binaries"
-        "projects/Showcase/${product_role}")
 endfunction()

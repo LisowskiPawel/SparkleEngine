@@ -8,16 +8,8 @@
 
 #include <cstdint>
 #include <limits>
-#include <string>
 #include <type_traits>
 #include <vector>
-
-enum class ImportedMeshInstanceGroupKind : std::uint8_t
-{
-	None = 0,
-	SharedMeshReference = 1,
-	AuthoredInstanceGroup = 2,
-};
 
 struct ImportedVertex
 {
@@ -54,11 +46,8 @@ struct ImportedMeshInstance
 	ImportedSkeletonIndex skeletonIndex = kInvalidImportedSkeletonIndex;
 	DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
 	std::uint32_t sourceNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
-	std::string sourceNodeName;
 
 	bool HasPrimitiveBinding() const noexcept { return primitiveIndex != kInvalidImportedMeshPrimitiveIndex; }
-
-	bool HasMaterialBinding() const noexcept { return materialIndex != kInvalidImportedMaterialIndex; }
 
 	bool HasSkeletonBinding() const noexcept { return skeletonIndex != kInvalidImportedSkeletonIndex; }
 };
@@ -67,7 +56,6 @@ struct ImportedMeshInstanceGroup
 {
 	ImportedMeshInstanceIndex firstInstanceIndex = kInvalidImportedMeshInstanceIndex;
 	std::uint32_t instanceCount = 0;
-	ImportedMeshInstanceGroupKind groupKind = ImportedMeshInstanceGroupKind::None;
 
 	bool HasInstanceRange() const noexcept;
 };

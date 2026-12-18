@@ -16,11 +16,7 @@ void ConsoleSession::SetShaderCompileHandler(std::function<ConsoleCommandResult(
 
 void ConsoleSession::CompileShaders(bool bGenerateSymbols)
 {
-	ConsoleCommandResult result = m_actions.CompileShaders(bGenerateSymbols);
-	if (!result.Message.empty())
-	{
-		AddOutput(result.Severity, std::move(result.Message));
-	}
+	AppendResult(m_actions.RequestShaderCompile(bGenerateSymbols));
 }
 
 void ConsoleSession::SubmitLine(std::string_view line)
@@ -34,10 +30,14 @@ void ConsoleSession::SubmitLine(std::string_view line)
 	m_history.Add(trimmedLine);
 	AddOutput(ConsoleCommandSeverity::Info, "> " + std::string(trimmedLine));
 
-	const ConsoleCommandResult result = ExecuteConsoleLine(m_actions, trimmedLine);
+	AppendResult(ExecuteConsoleLine(m_actions, trimmedLine));
+}
+
+void ConsoleSession::AppendResult(ConsoleCommandResult result)
+{
 	if (!result.Message.empty())
 	{
-		AddOutput(result.Severity, result.Message);
+		AddOutput(result.Severity, std::move(result.Message));
 	}
 	else if (!result.bSucceeded)
 	{

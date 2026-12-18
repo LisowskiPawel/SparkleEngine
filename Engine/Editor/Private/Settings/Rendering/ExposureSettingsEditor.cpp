@@ -143,8 +143,9 @@ namespace ExposureSettingsEditor
 		{
 			return false;
 		}
-		ImGui::TableSetupColumn("Override", ImGuiTableColumnFlags_WidthFixed, 28.0f);
-		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, 175.0f);
+		const float dpiScale = ImGui::GetStyle().FontScaleDpi;
+		ImGui::TableSetupColumn("Override", ImGuiTableColumnFlags_WidthFixed, 28.0f * dpiScale);
+		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, 175.0f * dpiScale);
 		ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
 		return true;
 	}

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Cooking/Compilation/ShaderCompileJob.h"
-#include "Cooking/ShaderCookTypes.h"
 #include "Contracts/ShaderContractCatalog.h"
 
 #include <cstdint>
@@ -14,11 +13,11 @@ class ShaderCompileJobBuilder final
 public:
 	explicit ShaderCompileJobBuilder(const ShaderContractCatalog& catalog);
 
-	ShaderCompileJob Build(const ShaderCookSettings& settings, const ShaderCookDesc& shader, ShaderTarget target, std::uint64_t compilerVersion) const;
+	ShaderCompileJob Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion) const;
 
 private:
-	ShaderCompileRequest BuildRequest(const ShaderCookSettings& settings, const ShaderCookDesc& shader, ShaderTarget target) const;
-	void AppendDescriptorBindingRemaps(const ShaderCookDesc& shader, ShaderCompileRequest& request) const;
+	ShaderCompileRequest BuildRequest(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target) const;
+	void AppendDescriptorBindingRemaps(const ShaderContract& shader, ShaderCompileRequest& request) const;
 	static ShaderCompileFeatureFlags BuildRequiredFeatures(ShaderFeatureFlags features) noexcept;
 	static ShaderCompileInputHash BuildInputHash(std::uint64_t sourceContentHash, std::uint64_t dependencyClosureHash, std::uint64_t requestHash, std::uint64_t compilerVersion);
 

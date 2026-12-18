@@ -135,7 +135,6 @@ namespace SparkleLauncher::LauncherUi
 	{
 		inline constexpr int ContentMinWidth = 760;
 		inline constexpr int ContentMaxWidth = 1208;
-		inline constexpr int RowSpacing = 14;
 		inline const QMargins RowMargins{16, 11, 16, 11};
 	}
 
@@ -178,7 +177,6 @@ namespace SparkleLauncher::LauncherUi
 		inline constexpr int CopyBottom = 36;
 		inline constexpr int CopyWidth = 450;
 		inline constexpr int CopySpacing = 14;
-		inline constexpr int ActionTopMargin = 2;
 		inline constexpr double MinimumCopyScale = 0.74;
 		inline constexpr double MaximumCopyScale = 1.12;
 	}
