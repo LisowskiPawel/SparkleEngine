@@ -9,6 +9,9 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <Windows.h>
+#include <dxcapi.h>
+#include <d3d12shader.h>
 #include <wrl/client.h>
 
 static CookedShaderResourceKind MapDxilResourceKind(D3D_SHADER_INPUT_TYPE type, D3D_SRV_DIMENSION dim)
@@ -215,7 +218,7 @@ static ID3D12FunctionReflection* FindLibraryExport(ID3D12LibraryReflection& libr
 	if (function == nullptr)
 	{
 		throw Diagnostics::Error(
-		    std::format("DXIL library reflection did not contain requested export '{}'; reflected functions: {}.", entryPoint, reflectedFunctionNames.empty() ? "<none>" : reflectedFunctionNames));
+			std::format("DXIL library reflection did not contain requested export '{}'; reflected functions: {}.", entryPoint, reflectedFunctionNames.empty() ? "<none>" : reflectedFunctionNames));
 	}
 	return function;
 }

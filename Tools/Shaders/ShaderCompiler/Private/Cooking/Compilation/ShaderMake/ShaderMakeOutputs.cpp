@@ -11,6 +11,7 @@
 #include "Core/Public/Files/FileUtils.h"
 
 #include <Windows.h>
+#include <dxcapi.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <span>
@@ -93,13 +94,19 @@ static void ValidateTarget(IDxcUtils& utils, const ShaderCompileRequest& request
 	std::uint32_t version = 0;
 	std::memcpy(&version, program, sizeof(version));
 	const auto targetMinor = static_cast<std::uint32_t>(std::string_view(GetShaderTargetName(request.Target)).back() - '0');
-	const std::uint32_t kind = request.UnitKind == ShaderCompileUnitKind::Library ? 6u
-	    : request.Stage == ShaderStage::Vertex                                    ? 1u
-	    : request.Stage == ShaderStage::Pixel                                     ? 0u
-	    : request.Stage == ShaderStage::Geometry                                  ? 2u
-	    : request.Stage == ShaderStage::Hull                                      ? 3u
-	    : request.Stage == ShaderStage::Domain                                    ? 4u
-	                                                                              : 5u;
+	const std::uint32_t kind = request.UnitKind == ShaderCompileUnitKind::Library
+		? 6u
+		: request.Stage == ShaderStage::Vertex
+		? 1u
+		: request.Stage == ShaderStage::Pixel
+		? 0u
+		: request.Stage == ShaderStage::Geometry
+		? 2u
+		: request.Stage == ShaderStage::Hull
+		? 3u
+		: request.Stage == ShaderStage::Domain
+		? 4u
+		: 5u;
 	if (version != ((kind << 16u) | 0x60u | targetMinor))
 	{
 		throw Diagnostics::Error("ShaderMake emitted the wrong DXIL stage or shader model.");
@@ -146,11 +153,11 @@ static ShaderReflection ReadShaderMakeReflection(const std::filesystem::path& ro
 }
 
 static void ReadShaderMakePdb(
-    std::span<const std::filesystem::path> pdbFiles,
-    const std::filesystem::path& expectedParent,
-    IDxcUtils& utils,
-    std::span<const std::uint8_t> bytecode,
-    ShaderDebugArtifactSet& debug)
+	std::span<const std::filesystem::path> pdbFiles,
+	const std::filesystem::path& expectedParent,
+	IDxcUtils& utils,
+	std::span<const std::uint8_t> bytecode,
+	ShaderDebugArtifactSet& debug)
 {
 	if (pdbFiles.size() != 1u)
 	{
@@ -173,13 +180,13 @@ static void ReadShaderMakePdb(
 }
 
 static ShaderDebugArtifactSet ReadShaderMakeDebugArtifacts(
-    const std::filesystem::path& root,
-    const ShaderMakeProducer& producer,
-    IDxcUtils& utils,
-    std::span<const std::uint8_t> bytecode,
-    std::span<const std::filesystem::path> pdbFiles,
-    const std::shared_ptr<const ShaderCompileInvocation>& invocation,
-    const std::shared_ptr<const ShaderCompileInvocation>& preprocessing)
+	const std::filesystem::path& root,
+	const ShaderMakeProducer& producer,
+	IDxcUtils& utils,
+	std::span<const std::uint8_t> bytecode,
+	std::span<const std::filesystem::path> pdbFiles,
+	const std::shared_ptr<const ShaderCompileInvocation>& invocation,
+	const std::shared_ptr<const ShaderCompileInvocation>& preprocessing)
 {
 	const auto& request = producer.Job.Request;
 	if (!request.bEnableDebugInfo)
@@ -204,10 +211,10 @@ static ShaderDebugArtifactSet ReadShaderMakeDebugArtifacts(
 }
 
 ShaderCompileResult ReadShaderMakeOutput(
-    const std::filesystem::path& root,
-    const ShaderMakeProducer& producer,
-    const std::shared_ptr<const ShaderCompileInvocation>& invocation,
-    const std::shared_ptr<const ShaderCompileInvocation>& preprocessing)
+	const std::filesystem::path& root,
+	const ShaderMakeProducer& producer,
+	const std::shared_ptr<const ShaderCompileInvocation>& invocation,
+	const std::shared_ptr<const ShaderCompileInvocation>& preprocessing)
 {
 	const ShaderCompileJob& job = producer.Job;
 	const ShaderCompileRequest& request = job.Request;

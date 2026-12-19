@@ -183,9 +183,9 @@ namespace GltfSkinImporter
 			inverseBindMatrix = GltfCoordinateConverter::ConvertMatrix(inverseBindMatrix);
 			DirectX::XMStoreFloat4x4(&joint.inverseBindMatrix, inverseBindMatrix);
 			const auto& bind = joint.inverseBindMatrix;
-			const bool bPreservesXYW = bind._14 == 0.0f && bind._24 == 0.0f;
-			const bool bPreservesZW = bind._34 == 0.0f && bind._44 == 1.0f;
-			if (!bPreservesXYW || !bPreservesZW)
+			const bool bXyPerspective = bind._14 != 0.0f || bind._24 != 0.0f;
+			const bool bPerspective = bXyPerspective || bind._34 != 0.0f;
+			if (bPerspective || bind._44 != 1.0f)
 			{
 				throw Diagnostics::Error(std::format("glTF skin {} joint {} has a non-affine inverse-bind matrix.", sourceSkinIndex, jointIndex));
 			}

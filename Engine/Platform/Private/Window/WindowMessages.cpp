@@ -1,4 +1,4 @@
-﻿#include "Window/WindowNativeState.h"
+#include "Window/WindowNativeState.h"
 #include <CommCtrl.h>
 #include <utility>
 

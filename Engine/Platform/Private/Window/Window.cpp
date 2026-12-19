@@ -1,4 +1,4 @@
-﻿#include "Window/WindowNativeState.h"
+#include "Window/WindowNativeState.h"
 #include "Diagnostics/Logger.h"
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL_main.h>
