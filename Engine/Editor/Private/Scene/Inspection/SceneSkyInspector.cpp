@@ -1,21 +1,15 @@
-#include "PCH.h"
 #include "Scene/Inspection/SceneSkyInspector.h"
 
 #include "Scene/Transactions/EditorTransactionHistory.h"
 #include "Widgets/UiDetailsWidgets.h"
 #include "World/SkyEnvironment.h"
 
-#include <string>
+#include <imgui.h>
 
 static bool EditSkyRendering(SkyEnvironment& sky)
 {
-	if (!EditorWidgets::DrawDetailsCategory("Rendering"))
-	{
-		return false;
-	}
-
-	const bool bDefaultEnabled = true;
-	bool bChanged = EditorWidgets::EditDetailsCheckbox("Enabled", sky.bEnabled, &bDefaultEnabled);
+	const SkyEnvironment defaults;
+	bool bChanged = EditorWidgets::EditDetailsCheckbox("Enabled", sky.bEnabled, &defaults.bEnabled);
 	float color[3] = {sky.color.x, sky.color.y, sky.color.z};
 	const float defaultColor[3] = {1.0f, 1.0f, 1.0f};
 	if (EditorWidgets::EditDetailsColor3("Color", color, defaultColor))
@@ -24,11 +18,8 @@ static bool EditSkyRendering(SkyEnvironment& sky)
 		bChanged = true;
 	}
 
-	const float defaultBrightness = 1.0f;
-	bChanged |= EditorWidgets::EditDetailsFloat("Brightness", sky.brightness, 0.01f, 0.0f, 0.0f, "%.3f", &defaultBrightness);
-
-	const std::string defaultTexture;
-	if (EditorWidgets::EditDetailsText("Texture", sky.skyTexture.texturePath, &defaultTexture))
+	bChanged |= EditorWidgets::EditDetailsFloat("Brightness", sky.brightness, 0.01f, 0.0f, 0.0f, "%.3f", &defaults.brightness);
+	if (EditorWidgets::EditDetailsText("Texture", sky.skyTexture.texturePath, &defaults.skyTexture.texturePath))
 	{
 		sky.skyTexture.textureGroup = TextureGroup::HdrColor;
 		bChanged = true;
@@ -36,18 +27,19 @@ static bool EditSkyRendering(SkyEnvironment& sky)
 	return bChanged;
 }
 
-void SceneSkyInspector::Build(const std::optional<SkyEnvironment>& current, EditorTransactionHistory& transactionHistory) noexcept
+void SceneSkyInspector::Build(const std::optional<SkyEnvironment>& current, EditorTransactionHistory& transactionHistory)
 {
-	if (EditorWidgets::DrawDetailsCategory("Sky"))
+	if (!ImGui::CollapsingHeader("Sky", ImGuiTreeNodeFlags_DefaultOpen))
 	{
-		bool bHasSky = current.has_value();
-		const bool bDefaultHasSky = false;
-		if (EditorWidgets::EditDetailsCheckbox("Override Default", bHasSky, &bDefaultHasSky))
-		{
-			const auto after = bHasSky ? std::optional<SkyEnvironment>{SkyEnvironment{}} : std::nullopt;
-			transactionHistory.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current});
-			return;
-		}
+		return;
+	}
+
+	bool bOverride = current.has_value();
+	if (ImGui::Checkbox("Override Default", &bOverride))
+	{
+		const auto edited = bOverride ? std::optional(SkyEnvironment{}) : std::nullopt;
+		transactionHistory.Execute(SetSkyEnvironmentCommand{edited}, SetSkyEnvironmentCommand{current});
+		return;
 	}
 	if (!current)
 	{

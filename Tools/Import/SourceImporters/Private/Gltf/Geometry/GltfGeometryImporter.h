@@ -4,12 +4,9 @@
 
 #include <DirectXMath.h>
 
-#include <cstddef>
-#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
-#include <vector>
 
 struct cgltf_data;
 struct cgltf_node;
@@ -20,7 +17,6 @@ struct GltfMeshGpuInstancingTransforms;
 class GltfGeometryImporter final
 {
 public:
-	static std::size_t CountImportedMeshInstances(const cgltf_data& data);
 	static void ImportGeometry(const cgltf_data& data, ImportedScene& importedScene);
 
 private:

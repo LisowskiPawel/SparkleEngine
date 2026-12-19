@@ -1,332 +1,184 @@
-#include "PCH.h"
 #include "Scene/Inspection/SceneLightInspector.h"
 
-#include "Core/Public/Math/MathUtils.h"
 #include "Scene/Transactions/EditorTransactionHistory.h"
-#include "Scene/Lighting/PointLightDesc.h"
-#include "Scene/Lighting/RectLightDesc.h"
-#include "Scene/Lighting/SceneDirectionalLightDesc.h"
-#include "Scene/Lighting/SceneLightDesc.h"
-#include "Scene/Lighting/SpotLightDesc.h"
+#include "Assets/Public/Scene/Lighting/PointLightDesc.h"
+#include "Assets/Public/Scene/Lighting/RectLightDesc.h"
+#include "Assets/Public/Scene/Lighting/SceneDirectionalLightDesc.h"
+#include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
+#include "Assets/Public/Scene/Lighting/SpotLightDesc.h"
 #include "Widgets/UiDetailsWidgets.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace SceneLightInspector
 {
-	static constexpr float kAngularSizeDragSpeedDegrees = 0.1f;
-	static constexpr float kAngularSizeSliderMaxDegrees = 30.0f;
-	static constexpr float kRadiusSliderMax = 25.0f;
-	static constexpr float kAreaLightSizeSliderMax = 100.0f;
-	static constexpr float kDirectionSliderMin = -1.0f;
-	static constexpr float kDirectionSliderMax = 1.0f;
-	static constexpr float kRangeSliderMax = 500.0f;
+	using namespace EditorWidgets;
 
-	static bool BuildLightCommonCategory(SceneLightDesc& lightDesc) noexcept;
-	static bool BuildDirectionalLightTransformCategory(SceneDirectionalLightDesc& lightDesc) noexcept;
-	static bool BuildDirectionalLightCategory(SceneDirectionalLightDesc& lightDesc) noexcept;
-	static bool BuildPointLightCategory(PointLightDesc& lightDesc) noexcept;
-	static bool BuildSpotLightCategory(SpotLightDesc& lightDesc) noexcept;
-	static bool BuildRectLightCategory(RectLightDesc& lightDesc) noexcept;
-
-	static bool EditLuminousIntensity(float& value) noexcept
+	static DirectX::XMFLOAT3 DirectionToRotationDegrees(const DirectX::XMFLOAT3& direction) noexcept
 	{
-		float luminousIntensity = value;
-		constexpr float kDefaultLuminousIntensity = 1.0f;
-		const bool bLuminousIntensityEdited = EditorWidgets::EditDetailsFloat("Luminous Intensity (candela)", luminousIntensity, 10.0f, 0.0f, 0.0f, "%.3f", &kDefaultLuminousIntensity);
-
-		if (bLuminousIntensityEdited)
-		{
-			value = luminousIntensity;
-			return true;
-		}
-		return false;
+		const float upperClampedY = (std::min) (1.0f, direction.y);
+		const float clampedY = (std::max) (-1.0f, upperClampedY);
+		const float pitch = std::asin(clampedY);
+		const float yaw = std::atan2(direction.x, direction.z);
+		return {DirectX::XMConvertToDegrees(pitch), DirectX::XMConvertToDegrees(yaw), 0.0f};
 	}
 
-	static bool EditLightDirection(DirectX::XMFLOAT3& value) noexcept
+	static DirectX::XMFLOAT3 RotationDegreesToDirection(const DirectX::XMFLOAT3& rotationDegrees) noexcept
 	{
-		float directionValues[3] = {value.x, value.y, value.z};
-		const float defaultDirection[3] = {0.0f, -1.0f, 0.0f};
-		const bool bLightDirectionEdited = EditorWidgets::EditDetailsFloat3("Direction", directionValues, 0.01f, kDirectionSliderMin, kDirectionSliderMax, "%.3f", defaultDirection);
-
-		if (bLightDirectionEdited)
-		{
-			value = {directionValues[0], directionValues[1], directionValues[2]};
-			return true;
-		}
-		return false;
+		const float pitch = DirectX::XMConvertToRadians(rotationDegrees.x);
+		const float yaw = DirectX::XMConvertToRadians(rotationDegrees.y);
+		const float cosinePitch = std::cos(pitch);
+		return {std::sin(yaw) * cosinePitch, std::sin(pitch), std::cos(yaw) * cosinePitch};
 	}
 
-	static bool EditLightRange(float& value) noexcept
+	static bool EditDirection(const char* label, DirectX::XMFLOAT3& direction, const DirectX::XMFLOAT3& reset)
 	{
-		float range = value;
-		constexpr float kDefaultRange = 0.0f;
-		if (EditorWidgets::EditDetailsFloat("Range", range, 0.05f, 0.0f, kRangeSliderMax, "%.3f", &kDefaultRange))
+		float values[] = {direction.x, direction.y, direction.z};
+		const float defaults[] = {reset.x, reset.y, reset.z};
+		if (!EditDetailsFloat3(label, values, 0.01f, -1.0f, 1.0f, "%.3f", defaults))
 		{
-			value = range;
-			return true;
+			return false;
 		}
-		return false;
+		direction = {values[0], values[1], values[2]};
+		return true;
 	}
 
-	static bool EditLightRadius(float& value) noexcept
+	static bool EditAngle(const char* label, float& radians, float maxDegrees, float defaultRadians, const char* format)
 	{
-		float radius = value;
-		constexpr float kDefaultRadius = 0.05f;
-		if (EditorWidgets::EditDetailsFloat("Radius", radius, 0.01f, 0.0f, kRadiusSliderMax, "%.3f", &kDefaultRadius))
+		float degrees = DirectX::XMConvertToDegrees(radians);
+		const float defaultDegrees = DirectX::XMConvertToDegrees(defaultRadians);
+		if (!EditDetailsFloat(label, degrees, 0.1f, 0.0f, maxDegrees, format, &defaultDegrees))
 		{
-			value = radius;
-			return true;
+			return false;
 		}
-		return false;
+		radians = DirectX::XMConvertToRadians(degrees);
+		return true;
 	}
 
-	static bool EditLightCastShadow(bool& bValue) noexcept
+	static bool DrawCommon(SceneLightCommonDesc& light)
 	{
-		bool bCastShadow = bValue;
-		constexpr bool bKDefaultCastShadow = true;
-		if (EditorWidgets::EditDetailsCheckbox("Cast Shadow", bCastShadow, &bKDefaultCastShadow))
-		{
-			bValue = bCastShadow;
-			return true;
-		}
-		return false;
-	}
-
-	static bool BuildLightTypeCategories(SceneLightDesc& lightDesc) noexcept
-	{
-		if (SceneDirectionalLightDesc* directional = lightDesc.GetDirectional())
-		{
-			bool bChanged = BuildDirectionalLightTransformCategory(*directional);
-			bChanged |= BuildDirectionalLightCategory(*directional);
-			return bChanged;
-		}
-		else if (PointLightDesc* point = lightDesc.GetPoint())
-		{
-			return BuildPointLightCategory(*point);
-		}
-		else if (SpotLightDesc* spot = lightDesc.GetSpot())
-		{
-			return BuildSpotLightCategory(*spot);
-		}
-		else if (RectLightDesc* rect = lightDesc.GetRect())
-		{
-			return BuildRectLightCategory(*rect);
-		}
-
-		return false;
-	}
-
-	void Build(const SceneLightDesc& sceneLight, EntityId lightEntity, EditorTransactionHistory& transactionHistory) noexcept
-	{
-		SceneLightDesc lightDesc = sceneLight;
-		bool bChanged = BuildLightCommonCategory(lightDesc);
-
-		bChanged |= BuildLightTypeCategories(lightDesc);
-
-		if (!bChanged)
-		{
-			return;
-		}
-		transactionHistory.Execute(SetLightDescriptionCommand{lightEntity, std::move(lightDesc)}, SetLightDescriptionCommand{lightEntity, sceneLight}, SceneEditInteraction::Continuous);
-	}
-
-	static bool BuildLightCommonCategory(SceneLightDesc& lightDesc) noexcept
-	{
-		bool bChanged = false;
-		const bool bLightOpen = EditorWidgets::DrawDetailsCategory("Light");
-
-		if (!bLightOpen)
+		if (!DrawDetailsCategory("Light"))
 		{
 			return false;
 		}
 
-		float colorValues[3] = {lightDesc.common.color.x, lightDesc.common.color.y, lightDesc.common.color.z};
-		const float defaultColor[3] = {1.0f, 1.0f, 1.0f};
-		if (EditorWidgets::EditDetailsColor3("Color", colorValues, defaultColor))
+		const SceneLightCommonDesc defaults;
+		float color[] = {light.color.x, light.color.y, light.color.z};
+		const float defaultColor[] = {defaults.color.x, defaults.color.y, defaults.color.z};
+		const bool bColorEdited = EditDetailsColor3("Color", color, defaultColor);
+		if (bColorEdited)
 		{
-			lightDesc.common.color = {colorValues[0], colorValues[1], colorValues[2]};
-			bChanged = true;
+			light.color = {color[0], color[1], color[2]};
+		}
+		const bool bVisibilityEdited = EditDetailsCheckbox("Visible", light.bVisible, &defaults.bVisible);
+		return bColorEdited || bVisibilityEdited;
+	}
+
+	static bool DrawDirectionalRotation(SceneDirectionalLightDesc& light)
+	{
+		if (!DrawDetailsCategory("Transform"))
+		{
+			return false;
 		}
 
-		constexpr bool bKDefaultVisible = true;
-		bool bVisible = lightDesc.common.bVisible;
-		if (EditorWidgets::EditDetailsCheckbox("Visible", bVisible, &bKDefaultVisible))
+		const auto rotation = DirectionToRotationDegrees(light.direction);
+		const auto reset = DirectionToRotationDegrees(SceneDirectionalLightDesc{}.direction);
+		float values[] = {rotation.x, rotation.y, rotation.z};
+		const float defaults[] = {reset.x, reset.y, reset.z};
+		if (!EditDetailsFloat3("Rotation (deg)", values, 0.1f, -360.0f, 360.0f, "%.2f", defaults))
 		{
-			lightDesc.common.bVisible = bVisible;
-			bChanged = true;
+			return false;
+		}
+		light.direction = RotationDegreesToDirection({values[0], values[1], values[2]});
+		return true;
+	}
+
+	static bool DrawDirectional(SceneDirectionalLightDesc& light)
+	{
+		bool bChanged = DrawDirectionalRotation(light);
+		if (DrawDetailsCategory("Directional Light"))
+		{
+			const SceneDirectionalLightDesc defaults;
+			bChanged |= EditDetailsFloat("Illuminance (lux)", light.illuminance, 100.0f, 0.0f, 0.0f, "%.3f", &defaults.illuminance);
+			bChanged |= EditDirection("Direction", light.direction, defaults.direction);
+			bChanged |= EditDetailsCheckbox("Cast Shadow", light.bCastShadow, &defaults.bCastShadow);
+			bChanged |= EditAngle("Angular Size (deg)", light.angularSizeRadians, 30.0f, defaults.angularSizeRadians, "%.3f");
 		}
 		return bChanged;
 	}
 
-	static bool BuildDirectionalLightTransformCategory(SceneDirectionalLightDesc& lightDesc) noexcept
+	static bool DrawLocalFalloff(float& intensity, float& range, float& radius)
 	{
-		const bool bTransformOpen = EditorWidgets::DrawDetailsCategory("Transform");
+		const PointLightDesc defaults;
+		bool bChanged = EditDetailsFloat("Luminous Intensity (cd)", intensity, 10.0f, 0.0f, 0.0f, "%.3f", &defaults.luminousIntensity);
+		bChanged |= EditDetailsFloat("Range (m)", range, 0.05f, 0.0f, 500.0f, "%.3f", &defaults.range);
+		bChanged |= EditDetailsFloat("Radius (m)", radius, 0.01f, 0.0f, 25.0f, "%.3f", &defaults.radius);
+		return bChanged;
+	}
 
-		if (!bTransformOpen)
+	static bool DrawSpot(SpotLightDesc& light)
+	{
+		if (!DrawDetailsCategory("Spot Light"))
 		{
 			return false;
 		}
 
-		DirectX::XMFLOAT3 rotationDegrees = MathUtils::DirectionToRotationDegrees(lightDesc.direction);
-		float rotationValues[3] = {rotationDegrees.x, rotationDegrees.y, rotationDegrees.z};
-		const DirectX::XMFLOAT3 defaultRotation = MathUtils::DirectionToRotationDegrees(DirectX::XMFLOAT3{0.0f, -1.0f, 0.0f});
-		const float defaultRotationValues[3] = {defaultRotation.x, defaultRotation.y, defaultRotation.z};
-		if (EditorWidgets::EditDetailsFloat3("Rotation", rotationValues, 0.1f, -360.0f, 360.0f, "%.2f", defaultRotationValues))
+		const SpotLightDesc defaults;
+		bool bChanged = DrawLocalFalloff(light.luminousIntensity, light.range, light.radius);
+		bChanged |= EditDirection("Direction", light.direction, defaults.direction);
+		bChanged |= EditAngle("Inner Angle (deg)", light.innerAngleRadians, 180.0f, defaults.innerAngleRadians, "%.2f");
+		bChanged |= EditAngle("Outer Angle (deg)", light.outerAngleRadians, 180.0f, defaults.outerAngleRadians, "%.2f");
+		return bChanged;
+	}
+
+	static bool DrawRect(RectLightDesc& light)
+	{
+		if (!DrawDetailsCategory("Rect Light"))
 		{
-			lightDesc.direction = MathUtils::RotationDegreesToDirection(DirectX::XMFLOAT3{rotationValues[0], rotationValues[1], rotationValues[2]});
-			return true;
+			return false;
+		}
+
+		const RectLightDesc defaults;
+		bool bChanged = EditDetailsFloat("Luminance (cd/m^2)", light.luminance, 10.0f, 0.0f, 0.0f, "%.3f", &defaults.luminance);
+		bChanged |= EditDirection("Direction", light.direction, defaults.direction);
+		bChanged |= EditDirection("Tangent", light.tangent, defaults.tangent);
+		bChanged |= EditDetailsFloat("Width (m)", light.width, 0.05f, 0.0f, 100.0f, "%.3f", &defaults.width);
+		bChanged |= EditDetailsFloat("Height (m)", light.height, 0.05f, 0.0f, 100.0f, "%.3f", &defaults.height);
+		bChanged |= EditDetailsCheckbox("Cast Shadow", light.bCastShadow, &defaults.bCastShadow);
+		return bChanged;
+	}
+
+	static bool DrawTypeProperties(SceneLightDesc& light)
+	{
+		if (auto* directional = light.GetDirectional())
+		{
+			return DrawDirectional(*directional);
+		}
+		if (auto* point = light.GetPoint())
+		{
+			return DrawDetailsCategory("Point Light") && DrawLocalFalloff(point->luminousIntensity, point->range, point->radius);
+		}
+		if (auto* spot = light.GetSpot())
+		{
+			return DrawSpot(*spot);
+		}
+		if (auto* rect = light.GetRect())
+		{
+			return DrawRect(*rect);
 		}
 		return false;
 	}
 
-	static bool BuildDirectionalLightCategory(SceneDirectionalLightDesc& lightDesc) noexcept
+	void Build(const SceneLightDesc& current, EntityId entity, EditorTransactionHistory& history)
 	{
-		bool bChanged = false;
-		const bool bDirectionalLightOpen = EditorWidgets::DrawDetailsCategory("Directional Light");
-
-		if (!bDirectionalLightOpen)
+		SceneLightDesc draft = current;
+		const bool bCommonEdited = DrawCommon(draft.common);
+		const bool bTypeEdited = DrawTypeProperties(draft);
+		if (bCommonEdited || bTypeEdited)
 		{
-			return false;
+			history.Execute(SetLightDescriptionCommand{entity, std::move(draft)}, SetLightDescriptionCommand{entity, current}, SceneEditInteraction::Continuous);
 		}
-
-		float illuminance = lightDesc.illuminance;
-		constexpr float kDefaultIlluminance = 1.0f;
-		if (EditorWidgets::EditDetailsFloat("Illuminance (lux)", illuminance, 100.0f, 0.0f, 0.0f, "%.3f", &kDefaultIlluminance))
-		{
-			lightDesc.illuminance = illuminance;
-			bChanged = true;
-		}
-
-		bChanged |= EditLightDirection(lightDesc.direction);
-
-		bChanged |= EditLightCastShadow(lightDesc.bCastShadow);
-
-		float angularSizeDegrees = MathUtils::RadiansToDegrees(lightDesc.angularSizeRadians);
-		constexpr float kDefaultAngularSizeDegrees = 0.533f;
-
-		const bool bAngularSizeEdited = EditorWidgets::EditDetailsFloat(
-		    "Angular Size",
-		    angularSizeDegrees,
-		    kAngularSizeDragSpeedDegrees,
-		    0.0f,
-		    kAngularSizeSliderMaxDegrees,
-		    "%.3f",
-		    &kDefaultAngularSizeDegrees);
-
-		if (bAngularSizeEdited)
-		{
-			lightDesc.angularSizeRadians = MathUtils::DegreesToRadians(angularSizeDegrees);
-			bChanged = true;
-		}
-		return bChanged;
-	}
-
-	static bool BuildPointLightCategory(PointLightDesc& lightDesc) noexcept
-	{
-		bool bChanged = false;
-		const bool bPointLightOpen = EditorWidgets::DrawDetailsCategory("Point Light");
-
-		if (!bPointLightOpen)
-		{
-			return false;
-		}
-
-		bChanged |= EditLuminousIntensity(lightDesc.luminousIntensity);
-
-		bChanged |= EditLightRange(lightDesc.range);
-
-		bChanged |= EditLightRadius(lightDesc.radius);
-		return bChanged;
-	}
-
-	static bool BuildSpotLightCategory(SpotLightDesc& lightDesc) noexcept
-	{
-		bool bChanged = false;
-		const bool bSpotLightOpen = EditorWidgets::DrawDetailsCategory("Spot Light");
-
-		if (!bSpotLightOpen)
-		{
-			return false;
-		}
-
-		bChanged |= EditLuminousIntensity(lightDesc.luminousIntensity);
-
-		bChanged |= EditLightDirection(lightDesc.direction);
-
-		bChanged |= EditLightRange(lightDesc.range);
-
-		bChanged |= EditLightRadius(lightDesc.radius);
-
-		float innerAngleDegrees = MathUtils::RadiansToDegrees(lightDesc.innerAngleRadians);
-		constexpr float kDefaultInnerAngleDegrees = 0.0f;
-		const bool bInnerAngleEdited = EditorWidgets::EditDetailsFloat("Inner Angle", innerAngleDegrees, 0.1f, 0.0f, 180.0f, "%.2f", &kDefaultInnerAngleDegrees);
-
-		if (bInnerAngleEdited)
-		{
-			lightDesc.innerAngleRadians = MathUtils::DegreesToRadians(innerAngleDegrees);
-			bChanged = true;
-		}
-
-		float outerAngleDegrees = MathUtils::RadiansToDegrees(lightDesc.outerAngleRadians);
-		constexpr float kDefaultOuterAngleDegrees = 45.0f;
-		const bool bOuterAngleEdited = EditorWidgets::EditDetailsFloat("Outer Angle", outerAngleDegrees, 0.1f, 0.0f, 180.0f, "%.2f", &kDefaultOuterAngleDegrees);
-
-		if (bOuterAngleEdited)
-		{
-			lightDesc.outerAngleRadians = MathUtils::DegreesToRadians(outerAngleDegrees);
-			bChanged = true;
-		}
-		return bChanged;
-	}
-
-	static bool BuildRectLightCategory(RectLightDesc& lightDesc) noexcept
-	{
-		bool bChanged = false;
-		const bool bRectLightOpen = EditorWidgets::DrawDetailsCategory("Rect Light");
-
-		if (!bRectLightOpen)
-		{
-			return false;
-		}
-
-		float luminance = lightDesc.luminance;
-		constexpr float kDefaultLuminance = 1.0f;
-		if (EditorWidgets::EditDetailsFloat("Luminance (cd/m^2)", luminance, 10.0f, 0.0f, 0.0f, "%.3f", &kDefaultLuminance))
-		{
-			lightDesc.luminance = luminance;
-			bChanged = true;
-		}
-
-		bChanged |= EditLightDirection(lightDesc.direction);
-
-		float tangentValues[3] = {lightDesc.tangent.x, lightDesc.tangent.y, lightDesc.tangent.z};
-		const float defaultTangent[3] = {1.0f, 0.0f, 0.0f};
-		const bool bLightTangentEdited = EditorWidgets::EditDetailsFloat3("Tangent", tangentValues, 0.01f, kDirectionSliderMin, kDirectionSliderMax, "%.3f", defaultTangent);
-
-		if (bLightTangentEdited)
-		{
-			lightDesc.tangent = {tangentValues[0], tangentValues[1], tangentValues[2]};
-			bChanged = true;
-		}
-
-		float width = lightDesc.width;
-		constexpr float kDefaultSize = 1.0f;
-		if (EditorWidgets::EditDetailsFloat("Width", width, 0.05f, 0.0f, kAreaLightSizeSliderMax, "%.3f", &kDefaultSize))
-		{
-			lightDesc.width = width;
-			bChanged = true;
-		}
-
-		float height = lightDesc.height;
-		if (EditorWidgets::EditDetailsFloat("Height", height, 0.05f, 0.0f, kAreaLightSizeSliderMax, "%.3f", &kDefaultSize))
-		{
-			lightDesc.height = height;
-			bChanged = true;
-		}
-
-		bChanged |= EditLightCastShadow(lightDesc.bCastShadow);
-		return bChanged;
 	}
 }

@@ -2,16 +2,13 @@
 
 #include "Textures/TextureCache.h"
 
-#include "Assets/Cooked/CookedTextureReference.h"
+#include "Assets/Public/Cooked/CookedTextureReference.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
-#include "RHI/Public/Resources/RhiUploadService.h"
 
 #include <algorithm>
 #include <array>

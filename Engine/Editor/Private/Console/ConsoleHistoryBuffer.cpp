@@ -1,23 +1,15 @@
-#include "PCH.h"
-
 #include "Console/ConsoleHistoryBuffer.h"
-
-#include "Core/Public/Strings/StringUtils.h"
 
 void ConsoleHistoryBuffer::Add(std::string_view line)
 {
-	const std::string_view trimmedLine = Strings::TrimAsciiWhitespace(line);
-	const bool bMatchesLastEntry = !m_entries.empty() && m_entries.back() == trimmedLine;
-	if (trimmedLine.empty() || bMatchesLastEntry)
+	const bool bRepeated = !m_entries.empty() && m_entries.back() == line;
+	if (!bRepeated)
 	{
-		ResetNavigation();
-		return;
-	}
-
-	m_entries.emplace_back(trimmedLine);
-	while (m_entries.size() > kMaxEntries)
-	{
-		m_entries.erase(m_entries.begin());
+		if (m_entries.size() == kMaxEntries)
+		{
+			m_entries.erase(m_entries.begin());
+		}
+		m_entries.emplace_back(line);
 	}
 	ResetNavigation();
 }
@@ -54,13 +46,12 @@ std::optional<std::string> ConsoleHistoryBuffer::NavigateNext()
 		return std::nullopt;
 	}
 
-	if (m_navigationIndex + 1 >= m_entries.size())
+	if (++m_navigationIndex == m_entries.size())
 	{
 		std::string pendingLine = std::move(m_pendingLine);
 		ResetNavigation();
 		return pendingLine;
 	}
 
-	++m_navigationIndex;
 	return m_entries[m_navigationIndex];
 }

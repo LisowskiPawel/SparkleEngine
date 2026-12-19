@@ -1,10 +1,8 @@
-#include "PCH.h"
-
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
-#include <cstddef>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,52 +32,26 @@ namespace Strings
 		return str.substr(start, end - start + 1);
 	}
 
-	static std::string_view Unquote(std::string_view str) noexcept
-	{
-		constexpr std::size_t quoteCharacterCount = 2;
-		const bool bCanHaveQuotes = str.size() >= quoteCharacterCount;
-		const bool bStartsWithQuote = bCanHaveQuotes && str.front() == '"';
-		const bool bQuoted = bStartsWithQuote && str.back() == '"';
-		if (bQuoted)
-		{
-			return str.substr(1, str.size() - quoteCharacterCount);
-		}
-		return str;
-	}
-
-	std::string TrimCopy(std::string_view str)
-	{
-		return std::string(TrimAsciiWhitespace(str));
-	}
-
 	std::string UnquoteCopy(std::string_view str)
 	{
-		const std::string_view trimmed = TrimAsciiWhitespace(str);
-		const std::string_view unquoted = Unquote(trimmed);
-		return std::string(unquoted);
+		str = TrimAsciiWhitespace(str);
+		const bool bStartsWithQuote = str.size() >= 2 && str.front() == '"';
+		if (bStartsWithQuote && str.back() == '"')
+		{
+			str = str.substr(1, str.size() - 2);
+		}
+		return std::string(str);
 	}
 
-	std::vector<std::string_view> Split(std::string_view str, char separator, bool bKeepEmptyFields)
+	std::vector<std::string_view> Split(std::string_view str, char separator)
 	{
 		std::vector<std::string_view> fields;
-		std::size_t start = 0;
-		while (start <= str.size())
+		for (auto end = str.find(separator); end != std::string_view::npos; end = str.find(separator))
 		{
-			const std::size_t separatorIndex = str.find(separator, start);
-			const std::size_t end = separatorIndex == std::string_view::npos ? str.size() : separatorIndex;
-			const std::string_view field = str.substr(start, end - start);
-			const bool bHasField = !field.empty();
-			if (bKeepEmptyFields || bHasField)
-			{
-				fields.push_back(field);
-			}
-
-			if (separatorIndex == std::string_view::npos)
-			{
-				break;
-			}
-			start = separatorIndex + 1;
+			fields.push_back(str.substr(0, end));
+			str.remove_prefix(end + 1);
 		}
+		fields.push_back(str);
 		return fields;
 	}
 
@@ -119,27 +91,19 @@ namespace Strings
 
 	bool TryParseBool(std::string_view str, bool& bOutValue)
 	{
-		const std::string_view trimmed = TrimAsciiWhitespace(str);
-		const bool bIsTrueTokenTrimmed = EqualsIgnoreCase(trimmed, "true") || trimmed == "1";
-		const bool bIsTrueTokenIgnoreCase = bIsTrueTokenTrimmed || (EqualsIgnoreCase(trimmed, "yes"));
-		const bool bIsTrueToken = bIsTrueTokenIgnoreCase || (EqualsIgnoreCase(trimmed, "on"));
-
-		if (bIsTrueToken)
+		constexpr std::array<std::string_view, 4> enabled{"true", "1", "yes", "on"};
+		constexpr std::array<std::string_view, 4> disabled{"false", "0", "no", "off"};
+		const auto token = TrimAsciiWhitespace(str);
+		const auto matches = [token](std::string_view choice)
 		{
-			bOutValue = true;
+			return EqualsIgnoreCase(token, choice);
+		};
+		const bool bEnabled = std::ranges::any_of(enabled, matches);
+		if (bEnabled || std::ranges::any_of(disabled, matches))
+		{
+			bOutValue = bEnabled;
 			return true;
 		}
-
-		const bool bIsFalseTokenTrimmed = EqualsIgnoreCase(trimmed, "false") || trimmed == "0";
-		const bool bIsFalseTokenIgnoreCase = bIsFalseTokenTrimmed || (EqualsIgnoreCase(trimmed, "no"));
-		const bool bIsFalseToken = bIsFalseTokenIgnoreCase || (EqualsIgnoreCase(trimmed, "off"));
-
-		if (bIsFalseToken)
-		{
-			bOutValue = false;
-			return true;
-		}
-
 		return false;
 	}
 
@@ -179,5 +143,4 @@ namespace Strings
 	{
 		return JoinStrings(values, separator, firstValueIndex);
 	}
-
 }

@@ -1,7 +1,6 @@
-#include "PCH.h"
 #include "ImGui/EditorImGuiContext.h"
 
-#include "Core/Public/Paths/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/ProductUserStatePaths.h"
 #include "Style/SparkleUiTheme.h"
 #include "Window/Window.h"
 #include "Window/SdlWindowInterop.h"
@@ -63,9 +62,9 @@ void EditorImGuiContext::ApplyDpiScale(float dpiScale) noexcept
 	style.ScaleAllSizes(dpiScale);
 }
 
-void EditorImGuiContext::SubscribeToWindowEvents(ShortcutHandler shortcutHandler)
+void EditorImGuiContext::SubscribeToWindowEvents(std::function<void()> toggleConsole)
 {
-	m_shortcutHandler = std::move(shortcutHandler);
+	m_toggleConsole = std::move(toggleConsole);
 	auto& events = GetSdlWindowEvents(m_window);
 	const auto eventHandle = events.Add([this](const SdlWindowEvent& event) { HandleWindowEvent(event); });
 	m_windowEventHandle = ScopedEventHandle(events, eventHandle);
@@ -80,7 +79,7 @@ void EditorImGuiContext::UnsubscribeFromWindowEvents() noexcept
 	m_windowCancellationHandle.Reset();
 	m_windowDpiScaleHandle.Reset();
 	m_windowEventHandle.Reset();
-	m_shortcutHandler = {};
+	m_toggleConsole = {};
 }
 
 void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
@@ -122,14 +121,12 @@ void EditorImGuiContext::HandleWindowEvent(const SdlWindowEvent& message)
 	{
 		m_bSuppressShortcutText = false;
 		const bool bShortcutKey = event.key.scancode == SDL_SCANCODE_GRAVE && !event.key.repeat;
-		const bool bAcceptShortcut = !ImGui::GetIO().WantTextInput && static_cast<bool>(m_shortcutHandler);
+		const bool bAcceptShortcut = !ImGui::GetIO().WantTextInput && static_cast<bool>(m_toggleConsole);
 		if (bShortcutKey && bAcceptShortcut)
 		{
-			m_bSuppressShortcutText = m_shortcutHandler(Key::Grave);
-			if (m_bSuppressShortcutText)
-			{
-				return;
-			}
+			m_toggleConsole();
+			m_bSuppressShortcutText = true;
+			return;
 		}
 	}
 	if (event.type == SDL_EVENT_TEXT_INPUT && m_bSuppressShortcutText)

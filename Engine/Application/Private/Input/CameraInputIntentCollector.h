@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ApplicationAPI.h"
 #include "Events/EventHandle.h"
 #include "Scene/Camera/CameraInputIntent.h"
 
@@ -19,21 +20,18 @@ public:
 	CameraInputIntentCollector(const CameraInputIntentCollector&) = delete;
 	CameraInputIntentCollector& operator=(const CameraInputIntentCollector&) = delete;
 	CameraInputIntent Collect() noexcept;
-	CameraInputIntent Collect(float aspectRatio) noexcept;
+	SPARKLE_APPLICATION_API CameraInputIntent Collect(float aspectRatio) noexcept;
 	void EndMouseLook() noexcept;
 
 private:
-	void OnMouseButton(const MouseButtonEvent& event) noexcept;
-	void OnKeyboard(const KeyboardEvent& event) noexcept;
-	void OnMouseMove(const MouseMoveEvent& event) noexcept;
-	void OnMouseWheel(const MouseWheelEvent& event) noexcept;
+	void OnInput(const MouseButtonEvent& event) noexcept;
+	void OnInput(const KeyboardEvent& event) noexcept;
+	void OnInput(const MouseMoveEvent& event) noexcept;
+	void OnInput(const MouseWheelEvent& event) noexcept;
 
 	InputSystem& m_inputSystem;
 	Window& m_window;
-	EventHandle m_mouseButtonHandle;
-	EventHandle m_mouseMoveHandle;
-	EventHandle m_keyboardHandle;
-	EventHandle m_mouseWheelHandle;
+	EventHandle m_inputHandle;
 	float m_lookDeltaX = 0.0f;
 	float m_lookDeltaY = 0.0f;
 	float m_speedStepCount = 0.0f;

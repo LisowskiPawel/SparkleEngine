@@ -10,7 +10,6 @@ set(TOOL_SUPPORT_PRIVATE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/ToolMain.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Projects/ProjectLevelCatalog.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Projects/ProjectLevelCatalogReader.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Projects/ProjectLevelCatalogReader.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Projects/ProjectLevelCatalogValidator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Projects/ProjectLevelCatalogValidator.h
 
@@ -31,7 +30,7 @@ target_include_directories(ToolSupport
 )
 
 target_compile_features(ToolSupport PUBLIC cxx_std_20)
-target_link_libraries(ToolSupport PUBLIC SparkleCore)
+target_link_libraries(ToolSupport PUBLIC SparkleCore PRIVATE SparkleAssets)
 target_precompile_headers(ToolSupport PRIVATE
     <filesystem>
     <string>

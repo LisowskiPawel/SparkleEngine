@@ -3,12 +3,10 @@
 # Dependencies: SparkleCore, SparklePlatform
 # Renderer shader payload layouts stay in Renderer; RHI owns device/resource/pipeline contracts only.
 
-include(FetchContent)
-
 include(${CMAKE_CURRENT_SOURCE_DIR}/CMake/Contracts.cmake)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/BackendOptions.cmake")
-add_subdirectory("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/RHI" "${FETCHCONTENT_BASE_DIR}/rhi")
+add_subdirectory("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/RHI" "${SPARKLE_DEPENDENCY_BUILD_ROOT}/rhi")
 
 file(GLOB_RECURSE SPARKLE_RHI_PUBLIC_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Public/*.h
@@ -122,6 +120,7 @@ sparkle_configure_rhi_implementation_target(SparkleRHIDiagnostics)
 target_link_libraries(SparkleRHIDiagnostics
     PRIVATE
         SparkleCore
+        SparkleAssets
 )
 
 target_precompile_headers(SparkleRHIDiagnostics PRIVATE

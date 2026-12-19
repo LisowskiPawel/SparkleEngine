@@ -1,7 +1,6 @@
-#include "PCH.h"
 #include "View/RenderViewVisibility.h"
 
-#include "Core/Public/Math/Frustum.h"
+#include "View/Frustum.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "View/RenderView.h"
 
@@ -61,17 +60,18 @@ void EvaluateRenderViewVisibility(RenderViewVisibilityRun& run, std::uint32_t be
 		const bool bVisible = classification != RenderMaterialClassification::Rejected && Intersects(run.View->frustum, primitive.WorldBounds);
 
 		run.Items[primitiveIndex] = bVisible
-		    ? MeshRenderItem{
-		          .Object = primitive.Object,
-		          .DrawIndex = static_cast<std::uint32_t>(primitiveIndex),
-		          .Material = primitive.Material,
-		          .InstanceGroupIndex = primitive.InstanceGroupIndex,
-		          .Classification = classification,
-		          .CameraDistanceSquared = ComputeCameraDistanceSquared(
-		              run.View->cameraUniform.Position,
-		              primitive.WorldBounds,
-		              primitive.Draw.Transform.WorldMatrix)}
-		    : MeshRenderItem{};
+			? MeshRenderItem{
+				.Object = primitive.Object,
+				.DrawIndex = static_cast<std::uint32_t>(primitiveIndex),
+				.Material = primitive.Material,
+				.InstanceGroupIndex = primitive.InstanceGroupIndex,
+				.Classification = classification,
+				.CameraDistanceSquared = ComputeCameraDistanceSquared(
+					run.View->cameraUniform.Position,
+					primitive.WorldBounds,
+					primitive.Draw.Transform.WorldMatrix)
+			}
+			: MeshRenderItem{};
 	}
 }
 

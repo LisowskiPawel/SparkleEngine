@@ -1,8 +1,6 @@
-#include "PCH.h"
-
 #include "World/Resources/LevelResources.h"
 
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 
 #include <algorithm>
 #include <utility>
@@ -57,4 +55,10 @@ RenderTextureTable LevelResources::CaptureTextures(std::string_view skyPath, std
 		}
 	}
 	return table;
+}
+
+const SkeletonResource* LevelResources::FindSkeleton(Assets::CookedAssetId assetId) const noexcept
+{
+	const auto found = std::ranges::find(Skeletons, assetId, &SkeletonResource::assetId);
+	return found == Skeletons.end() ? nullptr : &*found;
 }

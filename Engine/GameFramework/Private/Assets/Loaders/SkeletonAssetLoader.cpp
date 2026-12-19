@@ -3,8 +3,8 @@
 #include "Assets/Loaders/SkeletonAssetLoader.h"
 #include "Assets/Loaders/OzzArchiveInput.h"
 #include "Animation/SkeletonResource.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSkeletonAsset.h"
-#include "GameFramework/Public/Scene/Animations/SkeletonTransformContract.h"
+#include "Assets/Public/Cooked/CookedSkeletonAsset.h"
+#include "Assets/Public/Scene/Animations/SkeletonTransformContract.h"
 
 #include <ozz/animation/runtime/skeleton_utils.h>
 #include <ozz/base/maths/soa_transform.h>
@@ -22,7 +22,9 @@ namespace Assets
 		CheckOzzArchiveHeader<ozz::animation::Skeleton, 2>(reader);
 		const auto jointCount = reader.Read<std::uint32_t>();
 		const auto nameBytes = reader.Read<std::uint32_t>();
-		if (jointCount < skinJointCount || jointCount > kMaxAnimationEvaluationJoints || nameBytes > jointCount * 64)
+		const bool bJointCountSupported = jointCount >= skinJointCount && jointCount <= kMaxAnimationEvaluationJoints;
+		const bool bNamesFit = bJointCountSupported && nameBytes <= jointCount * 64;
+		if (!bNamesFit)
 		{
 			throw Diagnostics::Error("Cooked Ozz skeleton has invalid joint or name capacity.");
 		}

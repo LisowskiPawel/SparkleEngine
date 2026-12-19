@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Public/Files/FileSetPublication.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
 
 #include <array>
 #include <cstdint>

@@ -2,11 +2,11 @@
 
 #include "Assets/Loaders/SceneManifestLoader.h"
 
-#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
-#include "Assets/Loaders/CookedAssetByteReader.h"
-#include "Assets/Loaders/CookedAssetFileSet.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/Cooked/CookedAssetByteReader.h"
+#include "Assets/Public/Publication/CookedAssetFileSet.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 
 #include <algorithm>
 #include <format>
@@ -17,9 +17,9 @@ namespace Assets
 	{
 		CookedAssetByteReader reader(bytes, budget);
 		const auto header = reader.Read<CookedSceneManifestHeader>();
-		if (!header.fileHeader.HasMagic(kCookedSceneManifestMagic))
+		if (MeasureCookedSceneManifest(header) != bytes.size())
 		{
-			throw Diagnostics::Error("Invalid cooked scene manifest magic");
+			throw Diagnostics::Error("Cooked scene manifest layout or length is invalid; recook the asset.");
 		}
 
 		CookedSceneManifest manifest{
@@ -33,11 +33,6 @@ namespace Assets
 		    .animationReferences = reader.ReadArray<CookedAnimationReference>(header.animationRefCount),
 		    .materialVariants = reader.ReadArray<CookedSceneMaterialVariantRecord>(header.materialVariantCount),
 		    .materialVariantMappings = reader.ReadArray<CookedSceneMaterialVariantMappingRecord>(header.materialVariantMappingCount)};
-
-		if (reader.GetRemainingByteCount() != 0)
-		{
-			throw Diagnostics::Error("Cooked scene manifest contains unexpected trailing bytes");
-		}
 
 		budget.ReserveArray<CookedAssetId>((std::max) (header.meshAssetReferenceCount, header.materialAssetReferenceCount));
 		ValidateCookedSceneManifest(manifest);

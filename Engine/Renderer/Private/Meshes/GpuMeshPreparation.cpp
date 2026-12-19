@@ -1,10 +1,8 @@
-#include "PCH.h"
 #include "Meshes/GpuMeshPreparation.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Scene/Meshes/Mesh.h"
-#include "Scene/Meshes/MeshData.h"
-#include "Scene/Meshes/SkeletalCookedMesh.h"
+#include "Assets/Public/Scene/Meshes/Mesh.h"
+#include "Assets/Public/Scene/Meshes/MeshData.h"
 
 #include <algorithm>
 #include <limits>
@@ -18,7 +16,7 @@ std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& s
 	{
 		throw Diagnostics::Error("GPU mesh preparation received an invalid source handle.");
 	}
-	const MeshData& mesh = source.GetResource()->GetMeshData();
+	const MeshData& mesh = source.GetResource()->Geometry;
 	std::uint64_t bytes = 0;
 
 	const auto add = [&bytes](std::size_t count, std::size_t elementSize)
@@ -33,13 +31,13 @@ std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& s
 	add(mesh.vertices.size(), sizeof(RayTracingHitVertex));
 	add(mesh.indices.size(), sizeof(std::uint32_t));
 	add(mesh.vertices.size(), sizeof(VertexSkinInfluenceData));
-	if (const auto* skeletal = dynamic_cast<const SkeletalCookedMesh*>(source.GetResource().get()))
+	if (source.GetResource()->Kind == SceneMeshKind::Skeletal)
 	{
-		if (skeletal->GetSkeletalMeshData().skinInfluences.size() != mesh.vertices.size())
+		if (source.GetResource()->SkinInfluences.size() != mesh.vertices.size())
 		{
 			throw Diagnostics::Error("Skeletal mesh skin influence count does not match its vertex count.");
 		}
-		add(skeletal->GetSkeletalMeshData().skinInfluences.size(), sizeof(VertexSkinInfluence));
+		add(source.GetResource()->SkinInfluences.size(), sizeof(VertexSkinInfluence));
 	}
 	return bytes;
 }
@@ -52,7 +50,7 @@ std::uint64_t GpuMeshPreparedData::GetDecodedByteSize() const noexcept
 
 std::uint64_t GpuMeshPreparedData::GetResidentByteSize() const noexcept
 {
-	const MeshData& meshData = Source.GetResource()->GetMeshData();
+	const MeshData& meshData = Source.GetResource()->Geometry;
 	return GetDecodedByteSize() + meshData.GetVertexBufferSize() + meshData.GetIndexBufferSize();
 }
 
@@ -65,7 +63,7 @@ GpuMeshPreparedData PrepareGpuMesh(const ImmutableRenderMeshHandle& source)
 
 	GpuMeshPreparedData output;
 	output.Source = source;
-	const MeshData& meshData = source.GetResource()->GetMeshData();
+	const MeshData& meshData = source.GetResource()->Geometry;
 	if (!meshData.IsValid())
 	{
 		throw Diagnostics::Error("GPU mesh preparation received invalid mesh geometry.");
@@ -85,7 +83,7 @@ GpuMeshPreparedData PrepareGpuMesh(const ImmutableRenderMeshHandle& source)
 
 static void BuildBoundsAndRayTracing(GpuMeshPreparedData& output)
 {
-	const MeshData& meshData = output.Source.GetResource()->GetMeshData();
+	const MeshData& meshData = output.Source.GetResource()->Geometry;
 	output.RayTracingVertices.reserve(meshData.vertices.size());
 	for (const VertexData& vertex : meshData.vertices)
 	{
@@ -116,13 +114,13 @@ static void BuildSkinInfluences(GpuMeshPreparedData& output)
 	const std::size_t vertexCount = output.RayTracingVertices.size();
 	output.GpuSkinInfluences.resize(vertexCount);
 
-	const auto* skeletalMesh = dynamic_cast<const SkeletalCookedMesh*>(output.Source.GetResource().get());
-	if (skeletalMesh == nullptr)
+	const auto& mesh = *output.Source.GetResource();
+	if (mesh.Kind != SceneMeshKind::Skeletal)
 	{
 		return;
 	}
 
-	const std::vector<VertexSkinInfluence>& influences = skeletalMesh->GetSkeletalMeshData().skinInfluences;
+	const std::vector<VertexSkinInfluence>& influences = mesh.SkinInfluences;
 	if (influences.size() != vertexCount)
 	{
 		throw Diagnostics::Error("Skeletal mesh skin influence count does not match its vertex count.");

@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "D3D12/Diagnostics/D3D12Verify.h"
 #include "D3D12/Resources/D3D12UploadBuffer.h"
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
@@ -35,11 +36,13 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12UploadBuffer::Upload(D3D12Rhi& rh
 
 	void* mappedData = nullptr;
 	D3D12_RANGE readRange = {0, 0};
-	CHECK(uploadBuffer->Resource->Map(0, &readRange, &mappedData));
+	CHECK_D3D12(uploadBuffer->Resource->Map(0, &readRange, &mappedData));
 	uploadBuffer->bIsMapped = true;
 	uploadBuffer->CpuMappedAddress = mappedData;
 
-	if (dataSize > 0 && data != nullptr && mappedData != nullptr)
+	const bool bHasSource = dataSize > 0 && data != nullptr;
+	const bool bCanUpload = bHasSource && mappedData != nullptr;
+	if (bCanUpload)
 	{
 		std::memcpy(mappedData, data, dataSize);
 	}

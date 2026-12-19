@@ -1,11 +1,10 @@
-#include "PCH.h"
 #include "World/GameWorldState.h"
 
 #include "World/ECS/Components/RenderingComponents.h"
 #include "World/ECS/Components/TransformComponents.h"
 #include "World/Loading/LevelInstallation.h"
 
-#include "World/Systems/Execution/TransformSystemExecution.h"
+#include "World/WorldTransformConversion.h"
 
 #include <algorithm>
 
@@ -37,7 +36,7 @@ namespace ECS
 
 	void GameWorldState::RecordChange(EntityId entity) noexcept
 	{
-		if (m_bForceFullPublication)
+		if (!entity.IsValid())
 		{
 			return;
 		}
@@ -51,33 +50,29 @@ namespace ECS
 		m_bRebuildMeshRows |= m_registry.Get<MeshInstance>(entity) != nullptr;
 	}
 
-	void GameWorldState::WriteSkyEnvironment(SkyEnvironment environment) noexcept
+	void GameWorldState::WriteSkyEnvironment(std::optional<SkyEnvironment> environment) noexcept
 	{
 		m_skyEnvironment = std::move(environment);
-		RecordChange(EntityId::Invalid());
-	}
-
-	void GameWorldState::RemoveSkyEnvironment() noexcept
-	{
-		if (m_skyEnvironment.has_value())
-		{
-			m_skyEnvironment.reset();
-			RecordChange(EntityId::Invalid());
-		}
-	}
-
-	void GameWorldState::NotifyResourceChanged() noexcept
-	{
-		RecordChange(EntityId::Invalid());
+		m_bSkyChanged = true;
 	}
 
 	void GameWorldState::CommitDerivedStateAndPublish()
 	{
-		TransformSystemExecution transforms(m_registry, PrepareDirtyTransforms());
-		transforms.RunTransforms(0, transforms.GetDirtyTransformCount());
+		EvaluateTransforms(PrepareDirtyTransforms());
 		m_dirtyTransforms.clear();
 		m_bEvaluateAllTransforms = false;
 		PublishPendingChanges();
+	}
+
+	void GameWorldState::EvaluateTransforms(std::span<const EntityId> entities) noexcept
+	{
+		for (EntityId entity : entities)
+		{
+			if (auto* world = m_registry.GetMutable<WorldTransform>(entity))
+			{
+				*world = WorldTransformConversion::BuildWorld(*m_registry.Get<LocalTransform>(entity));
+			}
+		}
 	}
 
 	std::span<const EntityId> GameWorldState::PrepareDirtyTransforms()
@@ -94,11 +89,11 @@ namespace ECS
 
 	void GameWorldState::PublishPendingChanges()
 	{
-		if (m_pendingChanges.empty() && !m_bForceFullPublication)
+		const bool bHasChanges = !m_pendingChanges.empty() || m_bSkyChanged;
+		if (!bHasChanges && m_publishedReadView.load(std::memory_order_relaxed))
 		{
 			return;
 		}
-		std::erase(m_pendingChanges, EntityId::Invalid());
 		std::sort(m_pendingChanges.begin(), m_pendingChanges.end());
 		const auto uniqueEnd = std::unique(m_pendingChanges.begin(), m_pendingChanges.end());
 		m_pendingChanges.erase(uniqueEnd, m_pendingChanges.end());
@@ -107,12 +102,11 @@ namespace ECS
 		m_bRebuildCameraRows = false;
 		m_bRebuildLightRows = false;
 		m_bRebuildMeshRows = false;
-		m_bForceFullPublication = false;
+		m_bSkyChanged = false;
 	}
 
 	WorldReadView GameWorldState::AcquireReadView(std::uint64_t generation) const noexcept
 	{
 		return WorldReadView(m_publishedReadView.load(std::memory_order_acquire), generation);
 	}
-
 }

@@ -2,12 +2,11 @@
 
 #include "GameFramework/Public/Rendering/RenderAssetHandles.h"
 #include "GameFramework/Public/Rendering/RenderObjectId.h"
-#include "GameFramework/Public/Scene/Lighting/SceneLightDesc.h"
+#include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
 
 #include <DirectXMath.h>
 
 #include <cstdint>
-#include <limits>
 #include <vector>
 
 struct RenderObjectDynamicData final

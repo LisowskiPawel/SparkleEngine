@@ -35,9 +35,10 @@ target_precompile_headers(MeshCooker PRIVATE
 target_link_libraries(MeshCooker
     PUBLIC
         SparkleCore
-        SparkleGameFramework
+        SparkleAssets
     PRIVATE
         SourceImporters
+        ToolSupport
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${MESH_COOKER_PUBLIC_HEADERS})

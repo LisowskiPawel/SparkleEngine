@@ -1,8 +1,5 @@
-#include "PCH.h"
-
 #include "Scene/Inspection/SceneObjectProperties.h"
-#include "Core/Public/Math/MathUtils.h"
-#include "GameFramework/Public/Scene/Transform.h"
+#include "Assets/Public/Scene/Transform.h"
 #include "Scene/Transactions/EditorTransactionHistory.h"
 #include "Widgets/UiDetailsWidgets.h"
 
@@ -22,16 +19,14 @@ static bool EditTranslation(Transform& transform, const float (&defaultPosition)
 static bool EditRotation(Transform& transform) noexcept
 {
 	const auto rotation = transform.GetRotationEuler();
-	const auto degrees = MathUtils::RadiansToDegrees(rotation);
-	float values[3] = {degrees.x, degrees.y, degrees.z};
+	float values[3] = {DirectX::XMConvertToDegrees(rotation.x), DirectX::XMConvertToDegrees(rotation.y), DirectX::XMConvertToDegrees(rotation.z)};
 	const float defaultRotation[3] = {};
 	if (!EditorWidgets::EditDetailsFloat3("Rotation", values, 0.1f, -360.0f, 360.0f, "%.2f", defaultRotation))
 	{
 		return false;
 	}
 
-	const DirectX::XMFLOAT3 editedDegrees{values[0], values[1], values[2]};
-	const auto editedRadians = MathUtils::DegreesToRadians(editedDegrees);
+	const DirectX::XMFLOAT3 editedRadians{DirectX::XMConvertToRadians(values[0]), DirectX::XMConvertToRadians(values[1]), DirectX::XMConvertToRadians(values[2])};
 	transform.SetRotationEuler(editedRadians);
 	return true;
 }

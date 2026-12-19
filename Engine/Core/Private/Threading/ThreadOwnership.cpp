@@ -9,20 +9,11 @@
 
 namespace Threading
 {
-
 	SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogThreadOwnership, "Threading.Ownership");
 
-	void SetCurrentThreadRole(std::string_view role) noexcept
+	void SetCurrentThreadRole(const wchar_t* role) noexcept
 	{
-		try
-		{
-			const std::wstring wideRole(role.begin(), role.end());
-			(void) ::SetThreadDescription(::GetCurrentThread(), wideRole.c_str());
-		}
-		catch (...)
-		{
-			// A diagnostic label must never alter program control flow.
-		}
+		SetThreadDescription(GetCurrentThread(), role);
 	}
 
 	OwnerThread::OwnerThread(std::string ownerDescription) noexcept :

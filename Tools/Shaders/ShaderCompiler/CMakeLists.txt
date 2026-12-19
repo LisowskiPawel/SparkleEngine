@@ -59,6 +59,7 @@ target_link_libraries(ShaderCompiler
         nlohmann_json::nlohmann_json
         ToolSupport
         SparkleCore
+        SparkleAssets
         SparkleRHI
         SparkleRendererShaderCookRegistrationObjects
         Dxc::Dxc

@@ -25,7 +25,14 @@ In Quick Start, choose **Sync** on each map you want. Sync acquires missing sour
 
 For source preparation, build the [Rider cook-tools preset](../../CMakePresets.json), then run [CookContent.bat](CookContent.bat) when Quick Start shows **Cook required**. The default profile is `DevelopmentEditor`. For another profile, build the same tools in Rider for `DebugEditor` or `ShippingEditor`, then pass that profile as the first argument. The script runs ShaderCompiler, texture cooking and selected scene cooking in order and publishes under `artifacts/rider-clang/dev/Projects/Showcase/Cooked/`. [SyncThirdParty.bat](../../SyncThirdParty.bat) handles pinned dependencies only. Allow active builds and cooks to settle and close running products before using [Clean.bat](../../Clean.bat). To exclude a previously synced scene from later cooks, set its `Selected` field to `false` in [Levels.catalog](Levels.catalog).
 
-In Editor, **File → Shaders** offers **Recompile Shaders** and **Recompile with Symbols**. Both invoke the matching ShaderCompiler directly. The symbols run records the export path in `ShaderCompile.txt`. Enter that export in Launcher's GPU crash settings to correlate a diagnostic launch.
+In Editor, **File → Shaders** offers **Recompile Shaders** and **Recompile with Symbols**. Both invoke the matching
+ShaderCompiler directly. Symbol exports go into `Cooked/ShaderSymbols` alongside the runtime shader directory. The
+engine matches those exports to the cooked shaders during a diagnostic launch.
+
+For GPU crash debugging, build the selected product and `SparkleCookTools` in the `gpu-crash` variant. Run
+`CookContent.bat DevelopmentEditor gpu-crash` to prepare its cooked content and shader symbols. Enable the Launcher
+checkbox or pass `-gpucrashdebugging` to the diagnostic executable. Open engine-written dumps directly in Nsight
+Graphics.
 
 The catalog maps each level ID to `Levels/<id>.level` and lists scene source paths and required packs. Each pack defines
 an HTTPS acquisition source and an owned extraction directory. Bistro shares one pinned archive across both levels, and

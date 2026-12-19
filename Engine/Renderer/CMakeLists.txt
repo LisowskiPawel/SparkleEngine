@@ -53,6 +53,7 @@ target_link_libraries(SparkleRenderer
         SparkleCore
         SparkleRHI
     PRIVATE
+        SparkleAssets
         SparklePlatform
         SparkleGameFramework
         enkiTS

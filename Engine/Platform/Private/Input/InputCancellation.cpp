@@ -1,114 +1,52 @@
-#include "PCH.h"
-#include "Input/InputSystemState.h"
-#include <utility>
+﻿#include "Input/InputSystemState.h"
+#include "Window/Window.h"
 
-InputSystem::State::PointerAction::PointerAction(PointerAction*& active) noexcept :
-    Slot(active),
-    Previous(std::exchange(active, this))
+void InputSystem::State::Cancel(InputCancellation scope)
 {
-}
-
-InputSystem::State::PointerAction::~PointerAction()
-{
-	Slot = Previous;
-}
-
-void InputSystem::State::CancelPointerActions() noexcept
-{
-	for (auto* action = ActivePointerAction; action; action = action->Previous)
+	++PointerEpoch;
+	const auto canceled = Layers;
+	if (scope == InputCancellation::All)
 	{
-		action->bCanceled = true;
-	}
-}
-
-void InputSystem::State::CancelInput()
-{
-	CancelPointerActions();
-
-	// These snapshots outlive publication of empty state while cancellation callbacks run.
-	InputState canceledGlobal = std::move(GlobalState);
-	auto canceledLayers = std::move(LayerStates);
-
-	GlobalState = InputState{};
-	LayerStates = {};
-	FocusRouter.ResetFocus();
-	Dispatcher.CancelAllEvents();
-	ReleaseRelativeMode();
-
-	for (std::size_t index = 0; index < RoutedLayerCount; ++index)
-	{
-		const auto layer = static_cast<InputLayer>(index + 1);
-		ReleaseStateKeys(canceledLayers[index], layer);
-		ReleaseStateMouseButtons(canceledLayers[index], layer);
-	}
-
-	ReleaseStateKeys(canceledGlobal, InputLayer::System);
-	ReleaseStateMouseButtons(canceledGlobal, InputLayer::System);
-}
-
-void InputSystem::State::CancelPointerInput()
-{
-	CancelPointerActions();
-	InputState canceledGlobal = GlobalState.ExtractPointerState();
-	std::array<InputState, RoutedLayerCount> canceledLayers;
-	for (std::size_t index = 0; index < RoutedLayerCount; ++index)
-	{
-		canceledLayers[index] = LayerStates[index].ExtractPointerState();
-	}
-
-	Dispatcher.CancelPointerEvents();
-	ReleaseRelativeMode();
-
-	for (std::size_t index = 0; index < RoutedLayerCount; ++index)
-	{
-		ReleaseStateMouseButtons(canceledLayers[index], static_cast<InputLayer>(index + 1));
-	}
-
-	ReleaseStateMouseButtons(canceledGlobal, InputLayer::System);
-}
-
-void InputSystem::State::CancelLayer(InputLayer layer)
-{
-	InputState& state = GetRoutedState(layer);
-	InputState canceled = std::move(state);
-	state = InputState{};
-	Dispatcher.CancelLayerEvents(layer);
-	if (MouseCaptureLayer == layer)
-	{
-		ReleaseRelativeMode();
-	}
-
-	ReleaseStateKeys(canceled, layer);
-	ReleaseStateMouseButtons(canceled, layer);
-}
-
-void InputSystem::State::ReleaseStateKeys(const InputState& state, InputLayer layer)
-{
-	for (std::size_t index = 0; index < static_cast<std::size_t>(Key::Count); ++index)
-	{
-		const auto key = static_cast<Key>(index);
-		if (state.IsKeyDown(key))
+		Layers = {};
+		FocusedLayer = bEditorRouting ? InputLayer::UI : InputLayer::Gameplay;
+		for (auto& epoch : LayerEpochs)
 		{
-			KeyboardEvent event{};
-			event.KeyCode = key;
-			event.Modifiers = state.GetModifiers();
-			Dispatcher.DispatchCancellation(event, layer);
+			++epoch;
+		}
+		Deferred.clear();
+	}
+	else
+	{
+		for (auto& state : Layers)
+		{
+			state.m_buttons.reset();
+		}
+		std::erase_if(Deferred, [](const auto& routed) { return !std::holds_alternative<KeyboardEvent>(routed.Event); });
+	}
+	ReleaseRelativeMode();
+	for (const auto layer : {InputLayer::UI, InputLayer::Gameplay, InputLayer::System})
+	{
+		Release(canceled[static_cast<std::size_t>(layer)], layer, scope);
+	}
+}
+
+void InputSystem::State::Release(const InputState& state, InputLayer layer, InputCancellation scope)
+{
+	if (scope == InputCancellation::All)
+	{
+		for (std::size_t index = 0; index < state.m_keys.size(); ++index)
+		{
+			if (state.m_keys[index])
+			{
+				Dispatch(KeyboardEvent{static_cast<Key>(index)}, layer, std::nullopt);
+			}
 		}
 	}
-}
-
-void InputSystem::State::ReleaseStateMouseButtons(const InputState& state, InputLayer layer)
-{
-	for (std::size_t index = 0; index < static_cast<std::size_t>(MouseButton::Count); ++index)
+	for (std::size_t index = 0; index < state.m_buttons.size(); ++index)
 	{
-		const auto button = static_cast<MouseButton>(index);
-		if (state.IsMouseButtonDown(button))
+		if (state.m_buttons[index])
 		{
-			MouseButtonEvent event{};
-			event.Button = button;
-			event.Position = state.GetMousePosition();
-			event.Modifiers = state.GetModifiers();
-			Dispatcher.DispatchCancellation(event, layer);
+			Dispatch(MouseButtonEvent{static_cast<MouseButton>(index), state.m_position}, layer, std::nullopt);
 		}
 	}
 }

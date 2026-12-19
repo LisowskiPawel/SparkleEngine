@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Gltf/Animation/GltfSkinImporter.h"
 
 #include "Gltf/GltfAccessorReader.h"
@@ -9,7 +7,6 @@
 #include <cgltf.h>
 
 #include <algorithm>
-#include <cstdint>
 #include <cmath>
 #include <format>
 #include <limits>
@@ -20,11 +17,6 @@ namespace GltfSkinImporter
 {
 	static std::uint32_t FindJointParentIndex(const cgltf_skin* skin, const cgltf_node* jointNode) noexcept
 	{
-		if (skin == nullptr || jointNode == nullptr)
-		{
-			return (std::numeric_limits<std::uint32_t>::max)();
-		}
-
 		for (const cgltf_node* ancestor = jointNode->parent; ancestor != nullptr; ancestor = ancestor->parent)
 		{
 			for (cgltf_size jointIndex = 0; jointIndex < skin->joints_count; ++jointIndex)
@@ -51,39 +43,17 @@ namespace GltfSkinImporter
 		return inverse;
 	}
 
-	ImportedSkinInfluence ReadSkinInfluence(const cgltf_accessor* joints0, const cgltf_accessor* weights0, const cgltf_accessor* joints1, const cgltf_accessor* weights1, std::size_t vertexIndex)
+	ImportedSkinInfluence ReadSkinInfluence(const cgltf_accessor& joints0, const cgltf_accessor& weights0, const cgltf_accessor* joints1, const cgltf_accessor* weights1, std::size_t vertexIndex)
 	{
-		constexpr const char* invalidAccessors = "glTF skin influence accessors are incomplete or have inconsistent counts.";
-		const bool bPrimaryPresent = joints0 != nullptr && weights0 != nullptr;
-		if (!bPrimaryPresent)
-		{
-			throw Diagnostics::Error(invalidAccessors);
-		}
-		const bool bPrimaryRange = vertexIndex < joints0->count && vertexIndex < weights0->count;
-		const bool bSecondaryPaired = (joints1 == nullptr) == (weights1 == nullptr);
-		const bool bBaseReady = bPrimaryRange && bSecondaryPaired;
-		if (!bBaseReady)
-		{
-			throw Diagnostics::Error(invalidAccessors);
-		}
-		const cgltf_size secondaryCount = joints1 != nullptr ? std::min(joints1->count, weights1->count) : 0;
-		const bool bSecondaryRange = joints1 == nullptr || vertexIndex < secondaryCount;
-		if (!bSecondaryRange)
-		{
-			throw Diagnostics::Error(invalidAccessors);
-		}
-
-		cgltf_uint jointValues[8] = {};
-		cgltf_float weightValues[8] = {};
-		const bool bPrimaryJointsRead = cgltf_accessor_read_uint(joints0, vertexIndex, jointValues, 4);
-		const bool bPrimaryWeightsRead = bPrimaryJointsRead && cgltf_accessor_read_float(weights0, vertexIndex, weightValues, 4);
-		const bool bReadSecondary = bPrimaryWeightsRead && joints1 != nullptr;
-		const bool bSecondaryJointsRead = bReadSecondary && cgltf_accessor_read_uint(joints1, vertexIndex, jointValues + 4, 4);
-		const bool bSecondaryWeightsRead = bSecondaryJointsRead && cgltf_accessor_read_float(weights1, vertexIndex, weightValues + 4, 4);
-		const bool bSecondaryReady = !bReadSecondary || bSecondaryWeightsRead;
-		const bool bWeightsReady = bPrimaryWeightsRead && bSecondaryReady;
-
-		if (!bWeightsReady)
+		cgltf_uint jointValues[8]{};
+		cgltf_float weightValues[8]{};
+		const bool bPrimaryJointsRead = cgltf_accessor_read_uint(&joints0, vertexIndex, jointValues, 4);
+		const bool bPrimaryWeightsRead = cgltf_accessor_read_float(&weights0, vertexIndex, weightValues, 4);
+		const bool bPrimaryReady = bPrimaryJointsRead && bPrimaryWeightsRead;
+		const bool bSecondaryJointsRead = joints1 == nullptr || cgltf_accessor_read_uint(joints1, vertexIndex, jointValues + 4, 4);
+		const bool bSecondaryWeightsRead = weights1 == nullptr || cgltf_accessor_read_float(weights1, vertexIndex, weightValues + 4, 4);
+		const bool bSecondaryReady = bSecondaryJointsRead && bSecondaryWeightsRead;
+		if (!bPrimaryReady || !bSecondaryReady)
 		{
 			throw Diagnostics::Error(std::format("Cannot decode glTF skin influence at vertex {}.", vertexIndex));
 		}
@@ -119,7 +89,10 @@ namespace GltfSkinImporter
 
 	DirectX::XMMATRIX ComputeSkinReferenceToWorldTransform(const cgltf_skin* skin)
 	{
-		if (skin == nullptr || skin->joints_count == 0u || skin->joints == nullptr || skin->joints[0] == nullptr)
+		const bool bHasJoints = skin != nullptr && skin->joints_count != 0u;
+		const bool bJointArrayPresent = bHasJoints && skin->joints != nullptr;
+		const bool bFirstJointPresent = bJointArrayPresent && skin->joints[0] != nullptr;
+		if (!bFirstJointPresent)
 		{
 			throw Diagnostics::Error("glTF skin has no joint from which to define SkinReferenceSpace.");
 		}
@@ -190,7 +163,9 @@ namespace GltfSkinImporter
 		{
 			const cgltf_node* jointNode = skin->joints[jointIndex];
 			const cgltf_size sourceNodeIndex = jointNode != nullptr ? cgltf_node_index(data, jointNode) : data->nodes_count;
-			if (jointNode == nullptr || sourceNodeIndex >= data->nodes_count || !uniqueJointNodes.emplace(jointNode).second)
+			const bool bValidNode = jointNode != nullptr && sourceNodeIndex < data->nodes_count;
+			const bool bUniqueNode = bValidNode && uniqueJointNodes.emplace(jointNode).second;
+			if (!bUniqueNode)
 			{
 				throw Diagnostics::Error(std::format("glTF skin {} has an invalid or duplicate joint {}.", sourceSkinIndex, jointIndex));
 			}
@@ -208,7 +183,9 @@ namespace GltfSkinImporter
 			inverseBindMatrix = GltfCoordinateConverter::ConvertMatrix(inverseBindMatrix);
 			DirectX::XMStoreFloat4x4(&joint.inverseBindMatrix, inverseBindMatrix);
 			const auto& bind = joint.inverseBindMatrix;
-			if (bind._14 != 0.0f || bind._24 != 0.0f || bind._34 != 0.0f || bind._44 != 1.0f)
+			const bool bPreservesXYW = bind._14 == 0.0f && bind._24 == 0.0f;
+			const bool bPreservesZW = bind._34 == 0.0f && bind._44 == 1.0f;
+			if (!bPreservesXYW || !bPreservesZW)
 			{
 				throw Diagnostics::Error(std::format("glTF skin {} joint {} has a non-affine inverse-bind matrix.", sourceSkinIndex, jointIndex));
 			}

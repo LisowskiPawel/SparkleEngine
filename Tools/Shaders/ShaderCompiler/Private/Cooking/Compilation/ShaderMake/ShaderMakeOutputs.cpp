@@ -13,7 +13,6 @@
 #include <Windows.h>
 #include <wrl/client.h>
 #include <algorithm>
-#include <cstring>
 #include <span>
 #include <string>
 #include <utility>
@@ -139,11 +138,11 @@ static ShaderReflection ReadShaderMakeReflection(const std::filesystem::path& ro
 	const auto& request = producer.Job.Request;
 	if (!IsDxilTarget(request.Target))
 	{
-		return ExtractSpirVReflection(bytecode, request.Stage);
+		return ExtractSpirVReflection(bytecode);
 	}
 
 	const auto metadata = ReadCompilerBytes(root / producer.Reflection);
-	return request.UnitKind == ShaderCompileUnitKind::Library ? ExtractDxilLibraryReflection(utils, metadata, request.EntryPoint) : ExtractDxilReflection(utils, metadata, request.Stage);
+	return request.UnitKind == ShaderCompileUnitKind::Library ? ExtractDxilLibraryReflection(utils, metadata, request.EntryPoint) : ExtractDxilReflection(utils, metadata);
 }
 
 static void ReadShaderMakePdb(

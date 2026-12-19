@@ -1,97 +1,54 @@
-#include "PCH.h"
 #include "Icons/EditorIcon.h"
+
+#include <iterator>
 
 namespace EditorIcons
 {
-	// Semantic icons map directly to the Font Awesome Free Solid 6.7.1 font asset.
+	// Font Awesome Free Solid 6.7.1, in EditorIcon order.
+	constexpr const char* glyphs[] = {
+	    "\xef\x81\xbc", // FolderOpen
+	    "\xef\x80\xb0", // Camera
+	    "\xef\x83\xa7", // Light
+	    "\xef\x86\x85", // DirectionalLight
+	    "\xef\x86\x92", // PointLight
+	    "\xef\x85\x80", // SpotLight
+	    "\xef\x83\x88", // RectLight
+	    "\xef\x83\x82", // Sky
+	    "\xef\x86\xb2", // StaticMesh
+	    "\xef\x86\x83", // SkinnedMesh
+	    "\xef\x81\xae", // EyeVisible
+	    "\xef\x81\xb0", // EyeHidden
+	    "\xef\x83\xa2", // Reset
+	    "\xef\x80\x93", // Settings
+	    "\xef\x83\x87", // Save
+	    "\xef\x8b\x9b", // Shader
+	    "\xef\x87\x80", // Reload
+	    "\xef\x80\x82", // Search
+	    "\xef\x89\xb9", // Level
+	    "\xef\x97\xbd", // ViewMode
+	    "\xef\x86\x85", // ViewLit
+	    "\xef\x94\xbf", // ViewDiffuse
+	    "\xef\x81\x87", // ViewNormal
+	    "\xef\x9b\xbc", // ViewRoughness
+	    "\xef\x81\xb6", // ViewMetallic
+	    "\xef\x81\xad", // ViewEmissive
+	    "\xef\x81\x82", // ViewAmbientOcclusion
+	    "\xef\x81\x83", // ViewSubsurfaceColor
+	    "\xef\x9d\xb3", // ViewSubsurfaceStrength
+	    "\xef\x83\xa7", // ViewDirectDiffuse
+	    "\xef\x8e\xa5", // ViewDirectSpecular
+	    "\xef\x97\x92", // ViewDirectSubsurface
+	    "\xef\x81\x99", // Help
+	    "\xef\x87\xb8", // Clear
+	    "\xef\x83\x85", // Copy
+	    "\xef\x84\xa0", // Console
+	};
+	static_assert(std::size(glyphs) == static_cast<std::size_t>(EditorIcon::Count));
+
 	const char* GetEditorIconGlyph(EditorIcon icon) noexcept
 	{
-		switch (icon)
-		{
-			case EditorIcon::Folder:
-				return "\xef\x81\xbb";
-			case EditorIcon::FolderOpen:
-				return "\xef\x81\xbc";
-			case EditorIcon::Camera:
-				return "\xef\x80\xb0";
-			case EditorIcon::Light:
-				return "\xef\x83\xa7";
-			case EditorIcon::DirectionalLight:
-				return "\xef\x86\x85";
-			case EditorIcon::PointLight:
-				return "\xef\x86\x92";
-			case EditorIcon::SpotLight:
-				return "\xef\x85\x80";
-			case EditorIcon::RectLight:
-				return "\xef\x83\x88";
-			case EditorIcon::Sky:
-				return "\xef\x83\x82";
-			case EditorIcon::StaticMesh:
-				return "\xef\x86\xb2";
-			case EditorIcon::SkinnedMesh:
-				return "\xef\x86\x83";
-			case EditorIcon::EyeVisible:
-				return "\xef\x81\xae";
-			case EditorIcon::EyeHidden:
-				return "\xef\x81\xb0";
-			case EditorIcon::Reset:
-				return "\xef\x83\xa2";
-			case EditorIcon::Settings:
-				return "\xef\x80\x93";
-			case EditorIcon::Save:
-				return "\xef\x83\x87";
-			case EditorIcon::Shader:
-				return "\xef\x8b\x9b";
-			case EditorIcon::Reload:
-				return "\xef\x87\x80";
-			case EditorIcon::Search:
-				return "\xef\x80\x82";
-			case EditorIcon::Level:
-				return "\xef\x89\xb9";
-			case EditorIcon::ViewMode:
-				return "\xef\x97\xbd";
-			case EditorIcon::ViewLit:
-				return "\xef\x86\x85";
-			case EditorIcon::ViewDiffuse:
-				return "\xef\x94\xbf";
-			case EditorIcon::ViewNormal:
-				return "\xef\x81\x87";
-			case EditorIcon::ViewRoughness:
-				return "\xef\x9b\xbc";
-			case EditorIcon::ViewMetallic:
-				return "\xef\x81\xb6";
-			case EditorIcon::ViewEmissive:
-				return "\xef\x81\xad";
-			case EditorIcon::ViewAmbientOcclusion:
-				return "\xef\x81\x82";
-			case EditorIcon::ViewSubsurfaceColor:
-				return "\xef\x81\x83";
-			case EditorIcon::ViewSubsurfaceStrength:
-				return "\xef\x9d\xb3";
-			case EditorIcon::ViewDirectDiffuse:
-				return "\xef\x83\xa7";
-			case EditorIcon::ViewDirectSpecular:
-				return "\xef\x8e\xa5";
-			case EditorIcon::ViewDirectSubsurface:
-				return "\xef\x97\x92";
-			case EditorIcon::Cpu:
-				return "\xef\x8b\x9b";
-			case EditorIcon::Gpu:
-				return "\xef\x84\x88";
-			case EditorIcon::Help:
-				return "\xef\x81\x99";
-			case EditorIcon::Clear:
-				return "\xef\x87\xb8";
-			case EditorIcon::Copy:
-				return "\xef\x83\x85";
-			case EditorIcon::Console:
-				return "\xef\x84\xa0";
-			case EditorIcon::Sort:
-				return "\xef\x85\xa0";
-			case EditorIcon::None:
-			default:
-				return "\xef\x81\x99";
-		}
+		const auto index = static_cast<std::size_t>(icon);
+		return index < std::size(glyphs) ? glyphs[index] : "";
 	}
 
 	std::string MakeIconLabel(EditorIcon icon, const char* label)

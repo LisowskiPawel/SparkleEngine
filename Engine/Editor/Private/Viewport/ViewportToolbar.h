@@ -10,15 +10,7 @@
 class EditorViewportSettings;
 struct EngineRenderingSettingsState;
 
-struct ViewportToolbarFrame final
-{
-	float Height = 0.0f;
-	std::optional<RenderViewMode> SelectedViewMode;
-};
-
-// Owns viewport controls and toolbar layout.
-// UI owns the borrowed preferences, rendering defaults and console executor; all
-// three outlive this widget. Level names are borrowed only during Draw.
+// Draws viewport controls using workspace-owned settings and the ordered CVar executor.
 class ViewportToolbar final
 {
 public:
@@ -29,11 +21,9 @@ public:
 	ViewportToolbar& operator=(const ViewportToolbar&) = delete;
 	ViewportToolbar& operator=(ViewportToolbar&&) = delete;
 
-	ViewportToolbarFrame Draw(float left, float top, float width, std::string_view levelName, RenderViewMode viewMode, bool bDisableInteraction) noexcept;
+	std::optional<RenderViewMode> Draw(float width, std::string_view levelName, RenderViewMode viewMode, bool bDisableInteraction);
 
 private:
-	std::optional<RenderViewMode> DrawToolbarContents(float width, std::string_view levelName, RenderViewMode viewMode, bool bDisableInteraction) noexcept;
-
 	EditorViewportSettings& m_viewportSettings;
 	const EngineRenderingSettingsState& m_renderingDefaults;
 	const CVarControlExecutor& m_consoleVariables;

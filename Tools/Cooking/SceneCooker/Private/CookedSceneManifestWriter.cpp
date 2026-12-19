@@ -1,8 +1,6 @@
-#include "PCH.h"
-
 #include "CookedSceneManifestWriter.h"
 
-#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
 

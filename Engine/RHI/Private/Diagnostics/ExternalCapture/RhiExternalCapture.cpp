@@ -1,7 +1,6 @@
-#include "PCH.h"
 #include "Diagnostics/RhiExternalCapture.h"
 #include "Diagnostics/ExternalCapture/ExternalCaptureAdapter.h"
-#include "Core/Public/Paths/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/ProductUserStatePaths.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
@@ -135,7 +134,8 @@ void RhiExternalCapture::Bind(void* root, void* window) noexcept
 {
 	std::lock_guard lock(m_state->Mutex);
 	m_state->Target = {root, window};
-	if (m_state->Adapter != nullptr && root != nullptr && window != nullptr)
+	const bool bCanCapture = m_state->Adapter != nullptr && root != nullptr;
+	if (bCanCapture && window != nullptr)
 	{
 		m_state->Snapshot.State = ExternalCaptureState::Ready;
 		m_state->Snapshot.Message = "Capture the next host frame containing this viewport.";

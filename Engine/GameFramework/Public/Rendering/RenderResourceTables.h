@@ -1,7 +1,7 @@
 #pragma once
 
 #include "GameFramework/Public/Rendering/RenderAssetHandles.h"
-#include "GameFramework/Public/Scene/Materials/MaterialDesc.h"
+#include "Assets/Public/Scene/Materials/MaterialDesc.h"
 
 #include <cstdint>
 #include <filesystem>

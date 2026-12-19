@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Public/Console/ConsoleOutput.h"
+#include "Editor/Public/Console/ConsoleOutput.h"
 
 #include <functional>
 #include <stop_token>

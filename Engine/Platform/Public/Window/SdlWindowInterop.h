@@ -2,18 +2,18 @@
 
 #include "Platform/Public/PlatformAPI.h"
 #include "Events/Event.h"
+#include <cstdint>
 
 class Window;
 struct SDL_Window;
 union SDL_Event;
 
-// Borrowed only during synchronous delivery; SDL owns any text storage.
-// Cancellation invalidates the remaining delivery of an interrupted input event.
+// The SDL payload is borrowed during synchronous delivery.
 struct SdlWindowEvent final
 {
 	const SDL_Event& Value;
 
-	bool IsCanceled() const noexcept { return m_bCanceled; }
+	bool IsCanceled() const noexcept { return m_epoch != m_currentEpoch; }
 
 	SdlWindowEvent(const SdlWindowEvent&) = delete;
 	SdlWindowEvent& operator=(const SdlWindowEvent&) = delete;
@@ -21,14 +21,9 @@ struct SdlWindowEvent final
 private:
 	friend class Window;
 
-	SdlWindowEvent(const SDL_Event& value, SdlWindowEvent* previous) noexcept :
-	    Value(value),
-	    m_previous(previous)
-	{
-	}
-
-	SdlWindowEvent* m_previous;
-	bool m_bCanceled = false;
+	SdlWindowEvent(const SDL_Event& value, const std::uint64_t& epoch) noexcept;
+	const std::uint64_t& m_currentEpoch;
+	std::uint64_t m_epoch;
 };
 
 SPARKLE_PLATFORM_API SDL_Window* GetSdlWindow(const Window& window) noexcept;

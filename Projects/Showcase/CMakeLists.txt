@@ -10,7 +10,7 @@ function(sparkle_configure_showcase_product target_name product_role product_nam
         if (NOT DEFINED SPARKLE_FONT_AWESOME_SOLID_TTF OR NOT EXISTS "${SPARKLE_FONT_AWESOME_SOLID_TTF}")
             message(FATAL_ERROR
                     "Sparkle editor products require Font Awesome Free Solid. "
-                    "FetchDependencies.cmake must provide fa-solid-900.ttf before project products are configured.")
+                    "Run SyncThirdParty.bat to prepare fa-solid-900.ttf before configuring.")
         endif ()
         sparkle_stage_runtime_files(${target_name} EditorFont
                 FILES "${SPARKLE_FONT_AWESOME_SOLID_TTF}|Fonts/fa-solid-900.ttf")
@@ -44,12 +44,14 @@ target_compile_features(ShowcaseGame PRIVATE cxx_std_20)
 target_compile_definitions(ShowcaseEditor PRIVATE SPARKLE_EDITOR_TOOL_PROFILE="$<CONFIG>")
 target_link_libraries(ShowcaseEditor PRIVATE
     ToolSupport
+        SparkleAssets
     SparkleApplicationEditor
     SparkleGameFramework
 )
 
 target_link_libraries(ShowcaseGame PRIVATE
     ToolSupport
+        SparkleAssets
     SparkleApplication
     SparkleGameFramework
 )

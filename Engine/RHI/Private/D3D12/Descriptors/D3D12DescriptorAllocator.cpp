@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "D3D12/Diagnostics/D3D12Verify.h"
 #include "D3D12/Descriptors/D3D12DescriptorAllocator.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogD3D12DescriptorAllocator, "RHI.D3D12.Descriptors");
@@ -8,7 +9,7 @@ D3D12DescriptorAllocator::D3D12DescriptorAllocator(D3D12DescriptorHeap* heap) no
 {
 	D3D12MA::VIRTUAL_BLOCK_DESC blockDesc{};
 	blockDesc.Size = m_heap->GetNumDescriptors();
-	CHECK(D3D12MA::CreateVirtualBlock(&blockDesc, m_block.ReleaseAndGetAddressOf()));
+	CHECK_D3D12(D3D12MA::CreateVirtualBlock(&blockDesc, m_block.ReleaseAndGetAddressOf()));
 }
 
 D3D12DescriptorAllocator::~D3D12DescriptorAllocator() noexcept

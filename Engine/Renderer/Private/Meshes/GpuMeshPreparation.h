@@ -2,7 +2,7 @@
 
 #include "GameFramework/Public/Rendering/RenderAssetHandles.h"
 #include "RayTracing/RayTracingHitData.h"
-#include "Scene/Meshes/MeshSkinningData.h"
+#include "Assets/Public/Scene/Meshes/MeshSkinningData.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 
 #include <DirectXMath.h>

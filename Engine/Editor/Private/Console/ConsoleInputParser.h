@@ -6,9 +6,7 @@
 
 struct ConsoleParsedInput final
 {
-	bool bSucceeded = true;
-	std::string CommandName;
-	std::vector<std::string> Arguments;
+	std::vector<std::string> Tokens;
 	std::string ErrorMessage;
 };
 

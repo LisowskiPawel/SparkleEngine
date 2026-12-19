@@ -3,7 +3,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Level/LevelDocumentReader.h"
+#include "Assets/Public/Level/LevelDocument.h"
 #include "ProjectLevelCatalog.h"
 
 #include <format>

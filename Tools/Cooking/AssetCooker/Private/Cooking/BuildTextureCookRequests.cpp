@@ -1,8 +1,7 @@
 #include "BuildTextureCookRequests.h"
-#include "Cooking/CookImportedScene.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "CookTaskRange.h"
 #include "MaterialCooker.h"
@@ -16,35 +15,7 @@ struct SceneTextureRequests final
 {
 	std::vector<TextureCookRequest> requests;
 	CookFiles inputs;
-	std::exception_ptr failure;
 };
-
-struct TextureRequestBuild final
-{
-	std::span<const AssetCookerSceneEntry> scenes;
-	std::span<SceneTextureRequests> results;
-	std::uint64_t observedBefore;
-};
-
-static void CollectSceneRequestRange(std::uint32_t begin, std::uint32_t end, std::uint32_t, void* context) noexcept
-{
-	auto& build = *static_cast<TextureRequestBuild*>(context);
-	for (auto index = begin; index < end; ++index)
-	{
-		auto& result = build.results[index];
-		try
-		{
-			const auto& entry = build.scenes[index];
-			const ImportedScene scene = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
-			result.requests = MaterialCooker::CollectTextureCookRequests(scene.materials);
-			result.inputs = ObserveSceneInputs(scene, build.observedBefore);
-		}
-		catch (...)
-		{
-			result.failure = std::current_exception();
-		}
-	}
-}
 
 static void AppendProjectTextureCookRequests(const std::filesystem::path& projectRoot, TextureCookRequestSet& requests)
 {
@@ -71,18 +42,24 @@ ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan)
 {
 	TextureCookRequestSet requestSet;
 	std::vector<SceneTextureRequests> scenes(plan.sceneEntries.size());
-	TextureRequestBuild build{plan.sceneEntries, scenes, plan.observedBefore};
 	auto inputs = plan.inputs;
 	const std::filesystem::path requestPath[]{plan.projectRoot / "TextureCookRequests.txt"};
 	inputs.merge(ObserveCookFiles(requestPath, plan.observedBefore));
-	Cooking::RunCookRange(scenes.size(), Cooking::CookWorkerCount(), CollectSceneRequestRange, &build);
-	for (std::size_t index = 0; index < scenes.size(); ++index)
+	Cooking::RunCookRange(
+	    "Scenes scanned for textures",
+	    scenes.size(),
+	    Cooking::CookWorkerCount(),
+	    [&](std::size_t index)
+	    {
+		    const auto& entry = plan.sceneEntries[index];
+		    const auto scene = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
+		    scenes[index].requests = MaterialCooker::CollectTextureCookRequests(scene.materials);
+		    scenes[index].inputs = ObserveSceneInputs(scene, plan.observedBefore);
+	    },
+	    [&](std::size_t index) -> const std::filesystem::path& { return plan.sceneEntries[index].sourcePath; });
+
+	for (auto& scene : scenes)
 	{
-		auto& scene = scenes[index];
-		if (scene.failure)
-		{
-			RethrowScenePreparationFailure(scene.failure, plan.sceneEntries[index].sourcePath);
-		}
 		for (const auto& request : scene.requests)
 		{
 			requestSet.Add(request);

@@ -9,7 +9,6 @@ if(WIN32)
 endif()
 
 include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/Profiles.cmake)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/QtDiscovery.cmake)
 include(${SPARKLE_REPOSITORY_ROOT}/CMake/Workspace/Features.cmake)
 include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/NativeTargets.cmake)
 include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/HostTools.cmake)
@@ -26,6 +25,7 @@ include(${SPARKLE_REPOSITORY_ROOT}/CMake/Dependencies/FetchDependencies.cmake NO
 
 include("${SPARKLE_REPOSITORY_ROOT}/Engine/CMake/EngineModule.cmake")
 add_subdirectory(${SPARKLE_REPOSITORY_ROOT}/Engine/Core ${CMAKE_BINARY_DIR}/Engine/Core)
+add_subdirectory(${SPARKLE_REPOSITORY_ROOT}/Engine/Assets ${CMAKE_BINARY_DIR}/Engine/Assets)
 include(${SPARKLE_REPOSITORY_ROOT}/Engine/RHI/CMake/Contracts.cmake)
 add_subdirectory(${SPARKLE_REPOSITORY_ROOT}/Tools/Support/ToolSupport ${CMAKE_BINARY_DIR}/Tools/Support/ToolSupport)
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/SparkleLauncher ${CMAKE_BINARY_DIR}/SparkleLauncher)

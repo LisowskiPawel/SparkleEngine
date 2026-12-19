@@ -2,7 +2,6 @@
 #include "RHI/Public/Diagnostics/RhiDiagnostics.h"
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Device/RenderHardwareInterface.h"
 
   #include <deque>
   #include <wrl/client.h>
@@ -17,7 +16,7 @@ using Microsoft::WRL::ComPtr;
 class D3D12DebugLayer final
 {
 public:
-	explicit D3D12DebugLayer(bool bEnableValidation = true);
+	D3D12DebugLayer(bool bEnableValidation, bool bEnableDred);
 
 	~D3D12DebugLayer() noexcept;
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GameFramework/Public/Scene/Camera/CameraDesc.h"
+#include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "Renderer/Public/Viewport/RenderViewMode.h"
 #include "ShaderData/ViewCameraUniformData.h"

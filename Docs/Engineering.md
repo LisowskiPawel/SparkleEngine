@@ -22,7 +22,11 @@ Use an ignored `CMakeUserPresets.json` inheriting `rider` for machine-specific p
 
 Rider keeps its project settings in `.idea/`, and Ruff keeps its cache in `build/cache/ruff/`. Keep the workspace's `.sparkle-source-cache.lock` in place so configure, build, dependency Sync and Clean coordinate access to source dependencies. Use the repository root as the Git directory mapping and sign in under **Version Control → GitHub** for pull requests.
 
-From the initialized x64 shell, run `cmake --preset rider`, then `cmake --build --preset editor` or `cmake --build --preset game`. Use `cmake --build --list-presets` to list the other targets. Start with a fresh tree when switching generators. The [workspace maintenance commands](../ThirdParty/README.md) acquire dependencies and clean generated outputs.
+From the initialized x64 shell, run [SyncThirdParty.bat](../SyncThirdParty.bat) for a fresh checkout or after dependency
+pins change. Configure with `cmake --preset rider`, then build with `cmake --build --preset editor` or
+`cmake --build --preset game`. Use `cmake --build --list-presets` to list the other targets. Start with a fresh tree
+when switching generators. See the [workspace maintenance commands](../ThirdParty/README.md) for the cache and cleanup
+layout.
 
 Build the Launcher and cook tools through Rider. Follow [Showcase preparation](../Projects/Showcase/README.md#preparation-and-notices) to cook selected content for Editor and Game.
 

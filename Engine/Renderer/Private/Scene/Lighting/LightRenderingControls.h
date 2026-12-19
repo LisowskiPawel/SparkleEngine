@@ -1,5 +1,5 @@
 #pragma once
 
-#include "GameFramework/Public/Scene/Lighting/SceneLightKind.h"
+#include "Assets/Public/Scene/Lighting/SceneLightKind.h"
 
 bool IsLightRenderingEnabled(SceneLightKind kind) noexcept;

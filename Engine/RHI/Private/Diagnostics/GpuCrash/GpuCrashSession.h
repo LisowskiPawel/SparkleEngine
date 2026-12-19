@@ -23,7 +23,7 @@ class GpuCrashIncidentSink;
 class GpuCrashSession final
 {
 public:
-	explicit GpuCrashSession(ERhiBackendApi api, const RhiGpuCrashLaunch& launch);
+	explicit GpuCrashSession(ERhiBackendApi api);
 	~GpuCrashSession();
 	static GpuCrashSession* Current() noexcept;
 

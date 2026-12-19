@@ -1,6 +1,5 @@
-#include "PCH.h"
 #include "Scene/Materials/MaterialData.h"
-#include "Scene/Materials/MaterialDesc.h"
+#include "Assets/Public/Scene/Materials/MaterialDesc.h"
 
 #include <cmath>
 

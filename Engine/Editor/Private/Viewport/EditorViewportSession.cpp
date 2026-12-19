@@ -1,8 +1,4 @@
-#include "PCH.h"
-
 #include "Viewport/EditorViewportSession.h"
-
-EditorViewportSession::EditorViewportSession() = default;
 
 void EditorViewportSession::SynchronizeWorld(std::span<const WorldCameraReadData> cameras, std::uint64_t worldGeneration) noexcept
 {

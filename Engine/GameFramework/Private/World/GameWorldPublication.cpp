@@ -1,5 +1,6 @@
-#include "PCH.h"
 #include "World/GameWorldState.h"
+
+#include "Core/Public/Math/WorldCoordinateSystem.h"
 
 #include "World/ECS/Components/EditorComponents.h"
 #include "World/ECS/Components/RenderingComponents.h"
@@ -28,7 +29,6 @@ template <typename Row> static std::shared_ptr<const std::vector<Row>> PublishRo
 		{
 			rows->push_back((world.*read)(entity));
 		}
-		std::ranges::sort(*rows, {}, &Row::Entity);
 		return rows;
 	}
 
@@ -65,58 +65,53 @@ namespace ECS
 
 	WorldCameraReadData GameWorldState::BuildCameraReadData(EntityId entity) const
 	{
-		WorldCameraReadData read;
-		read.Entity = entity;
-		if (const std::optional<SceneCameraEntry> entry = ReadCamera(entity))
-		{
-			read.Name = entry->name;
-			read.Description = entry->desc;
-		}
-		read.LocalTransform = ReadTransform(entity);
-		if (const CameraDerivedState* derived = m_registry.Get<CameraDerivedState>(entity))
-		{
-			read.Direction = derived->Direction;
-		}
-		if (const Camera* camera = m_registry.Get<Camera>(entity))
-		{
-			read.AspectRatio = camera->AspectRatio;
-			read.bActive = entity == m_activeCamera;
-		}
-		read.bVisible = ReadVisibility(entity);
+		const auto& camera = *m_registry.Get<Camera>(entity);
+		const Transform transform = ReadTransform(entity);
+		const auto rotation = transform.GetRotationEuler();
+		const auto quaternion = DirectX::XMLoadFloat4(&m_registry.Get<LocalTransform>(entity)->Rotation);
+		const auto forward = DirectX::XMVectorSet(WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ, 0.0f);
+		const auto direction = DirectX::XMVector3Normalize(DirectX::XMVector3Rotate(forward, quaternion));
+
+		WorldCameraReadData read{
+		    .Entity = entity,
+		    .Name = m_registry.Get<Name>(entity)->Value,
+		    .Description =
+		        {.position = transform.GetTranslation(),
+		            .yawRadians = rotation.y,
+		            .pitchRadians = rotation.x,
+		            .fovYDegrees = camera.FovYDegrees,
+		            .nearZ = camera.NearZ,
+		            .farZ = camera.FarZ,
+		            .projectionKind = camera.ProjectionKind},
+		    .LocalTransform = transform,
+		    .AspectRatio = camera.AspectRatio,
+		    .bVisible = ReadVisibility(entity),
+		    .bActive = entity == m_activeCamera};
+		DirectX::XMStoreFloat3(&read.Direction, direction);
 		return read;
 	}
 
 	WorldLightReadData GameWorldState::BuildLightReadData(EntityId entity) const
 	{
-		WorldLightReadData read;
-		read.Entity = entity;
-		if (std::optional<SceneLightDesc> light = ReadLight(entity))
-		{
-			read.Description = std::move(*light);
-		}
-		return read;
+		const auto& light = *m_registry.Get<Light>(entity);
+		return {
+		    .Entity = entity,
+		    .Description = {
+		        .common = {.name = m_registry.Get<Name>(entity)->Value, .worldTransform = m_registry.Get<WorldTransform>(entity)->Matrix, .color = light.Color, .bVisible = ReadVisibility(entity)},
+		        .payload = light.Payload}};
 	}
 
 	WorldMeshReadData GameWorldState::BuildMeshReadData(EntityId entity) const
 	{
-		WorldMeshReadData read;
-		read.Entity = entity;
-		read.LocalTransform = ReadTransform(entity);
-		if (const MeshInstance* mesh = m_registry.Get<MeshInstance>(entity))
-		{
-			read.Material = mesh->Material;
-			read.MeshAssetId = mesh->MeshAssetId;
-			read.Kind = mesh->Kind;
-		}
-		read.bVisible = ReadVisibility(entity);
-		return read;
+		const auto& mesh = *m_registry.Get<MeshInstance>(entity);
+		return {.Entity = entity, .LocalTransform = ReadTransform(entity), .Material = mesh.Material, .MeshAssetId = mesh.MeshAssetId, .Kind = mesh.Kind, .bVisible = ReadVisibility(entity)};
 	}
 
 	void GameWorldState::PublishReadView(std::span<const EntityId> changes)
 	{
 		const auto previous = m_publishedReadView.load(std::memory_order_acquire);
 		const WorldReadView::Storage empty;
-		const auto& baseline = previous && !m_bForceFullPublication ? *previous : empty;
+		const auto& baseline = previous ? *previous : empty;
 		const auto& cameras = m_bRebuildCameraRows ? empty.Cameras : baseline.Cameras;
 		const auto& lights = m_bRebuildLightRows ? empty.Lights : baseline.Lights;
 		const auto& meshes = m_bRebuildMeshRows ? empty.Meshes : baseline.Meshes;
@@ -127,5 +122,4 @@ namespace ECS
 		next->Sky = m_skyEnvironment;
 		m_publishedReadView.store(std::move(next), std::memory_order_release);
 	}
-
 }

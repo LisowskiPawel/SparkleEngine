@@ -1,32 +1,21 @@
-#include "PCH.h"
-
 #include "Input/CameraInputIntentCollector.h"
 
-#include "Input/Dispatch/InputLayer.h"
-#include "Input/Events/MouseMoveEvent.h"
-#include "Input/Events/MouseWheelEvent.h"
+#include "Input/InputEvent.h"
 #include "Input/InputState.h"
 #include "Input/InputSystem.h"
-#include "Input/Keyboard/Key.h"
-#include "Input/Mouse/MouseButton.h"
 #include "Window/Window.h"
+#include <variant>
 
 CameraInputIntentCollector::CameraInputIntentCollector(InputSystem& inputSystem, Window& window) noexcept :
     m_inputSystem(inputSystem),
     m_window(window)
 {
-	m_mouseButtonHandle = m_inputSystem.SubscribeMouseButton([this](const MouseButtonEvent& event) { OnMouseButton(event); }, InputLayer::Gameplay);
-	m_mouseMoveHandle = m_inputSystem.SubscribeMouseMove([this](const MouseMoveEvent& event) { OnMouseMove(event); }, InputLayer::Gameplay);
-	m_keyboardHandle = m_inputSystem.SubscribeKeyboard([this](const KeyboardEvent& event) { OnKeyboard(event); }, InputLayer::Gameplay);
-	m_mouseWheelHandle = m_inputSystem.SubscribeMouseWheel([this](const MouseWheelEvent& event) { OnMouseWheel(event); }, InputLayer::Gameplay);
+	m_inputHandle = m_inputSystem.Subscribe([this](const InputEvent& event) { std::visit([this](const auto& value) { OnInput(value); }, event); }, InputLayer::Gameplay);
 }
 
 CameraInputIntentCollector::~CameraInputIntentCollector() noexcept
 {
-	m_inputSystem.Unsubscribe(m_mouseButtonHandle);
-	m_inputSystem.Unsubscribe(m_mouseMoveHandle);
-	m_inputSystem.Unsubscribe(m_keyboardHandle);
-	m_inputSystem.Unsubscribe(m_mouseWheelHandle);
+	m_inputSystem.Unsubscribe(m_inputHandle);
 	EndMouseLook();
 }
 
@@ -70,31 +59,31 @@ CameraInputIntent CameraInputIntentCollector::Collect(float aspectRatio) noexcep
 	return intent;
 }
 
-void CameraInputIntentCollector::OnMouseButton(const MouseButtonEvent& event) noexcept
+void CameraInputIntentCollector::OnInput(const MouseButtonEvent& event) noexcept
 {
 	if (event.Button != MouseButton::Right)
 	{
 		return;
 	}
-	if (event.IsPressed())
+	if (event.bPressed)
 	{
 		m_inputSystem.SetRelativeMouseMode(true);
 	}
-	else if (event.IsReleased())
+	else
 	{
 		EndMouseLook();
 	}
 }
 
-void CameraInputIntentCollector::OnKeyboard(const KeyboardEvent& event) noexcept
+void CameraInputIntentCollector::OnInput(const KeyboardEvent& event) noexcept
 {
-	if (event.KeyCode == Key::Escape && event.IsPressed())
+	if (event.KeyCode == Key::Escape && event.bPressed)
 	{
 		EndMouseLook();
 	}
 }
 
-void CameraInputIntentCollector::OnMouseMove(const MouseMoveEvent& event) noexcept
+void CameraInputIntentCollector::OnInput(const MouseMoveEvent& event) noexcept
 {
 	if (!m_inputSystem.IsMouseCaptured())
 	{
@@ -105,9 +94,9 @@ void CameraInputIntentCollector::OnMouseMove(const MouseMoveEvent& event) noexce
 	m_lookDeltaY += event.Delta.Y;
 }
 
-void CameraInputIntentCollector::OnMouseWheel(const MouseWheelEvent& event) noexcept
+void CameraInputIntentCollector::OnInput(const MouseWheelEvent& event) noexcept
 {
-	if (event.IsVertical())
+	if (!event.bHorizontal)
 	{
 		m_speedStepCount += event.Delta;
 	}

@@ -1,9 +1,8 @@
-#include "PCH.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneCameraRecord.h"
+#include "Assets/Public/Cooked/CookedSceneCameraRecord.h"
 
 #include "SceneAssetCameraTranslator.h"
 
-#include "Scene/Transform.h"
+#include "Assets/Public/Scene/Transform.h"
 
 #include <DirectXMath.h>
 

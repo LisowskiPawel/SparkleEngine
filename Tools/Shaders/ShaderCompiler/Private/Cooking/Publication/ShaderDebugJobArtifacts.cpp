@@ -1,11 +1,8 @@
-#include "PCH.h"
-
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
 #include "Compiler/ShaderCompilerToolchain.h"
 #include "Cooking/Planning/ShaderCookPipelinePlan.h"
 #include "Core/Public/Formatting/HexFormat.h"
-#include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <format>
@@ -23,23 +20,16 @@ std::filesystem::path ShaderDebugArtifactWriter::WriteInvocation(const std::file
 	return outputPath;
 }
 
-std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, const ShaderCompileResult& result)
+static nlohmann::json BuildReplayManifest(
+    const ShaderCompileJob& job,
+    const ShaderDebugArtifactSet& debug,
+    const std::string& codeSha256,
+    const std::string& compilerInputSha256,
+    const std::filesystem::path& outputPath)
 {
 	const ShaderCompileRequest& request = job.Request;
-	const auto& debug = result.DebugArtifacts;
 	const bool bDxil = IsDxilTarget(request.Target);
-	const auto target = GetShaderTargetName(request.Target);
-	const auto shaderType = Formatting::FormatHexUInt64(request.ShaderType);
-	const auto inputHash = Formatting::FormatHexUInt64(job.InputHash);
-	const std::filesystem::path bundle = std::format(
-	    "{}__{}__{}__{}__{}",
-	    Paths::MakeSafePathComponent(request.ShaderTypeName),
-	    shaderType,
-	    Paths::MakeSafePathComponent(kShaderCompilerName),
-	    Paths::MakeSafePathComponent(target),
-	    inputHash);
-
-	const auto codeSha256 = WriteBytes(bundle / (bDxil ? "shader.dxil" : "shader.spv"), std::as_bytes(std::span(result.Bytecode)));
+	const auto compilerInputPath = "sources" / debug.CompilerInputPath;
 	auto sources = nlohmann::json::array();
 	for (const std::string& path : job.VirtualDependencies)
 	{
@@ -47,39 +37,20 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 		sources.push_back(sourcePath.generic_string());
 	}
 
-	const auto compilerInputPath = "sources" / debug.CompilerInputPath;
-	const auto compilerInputSha256 = WriteText(compilerInputPath, request.SourceCode);
-	const std::string_view preprocessed = debug.PreprocessedSource.empty() ? request.SourceCode : debug.PreprocessedSource;
-	WriteText(bundle / "preprocessed-source.hlsl", preprocessed);
-	WriteText(bundle / "reflection.json", BuildReflectionJson(result.Reflection));
-	if (!debug.Disassembly.empty())
-	{
-		WriteText(bundle / "disassembly.txt", debug.Disassembly);
-	}
-	const auto outputPath = WriteInvocation(bundle / "compile-args.json", *debug.Invocation);
-	if (debug.PreprocessingInvocation)
-	{
-		WriteInvocation(bundle / "preprocess-args.json", *debug.PreprocessingInvocation);
-	}
-	if (bDxil)
-	{
-		WriteBytes(bundle / debug.SymbolName, std::as_bytes(std::span(debug.Symbols)));
-	}
-
-	const nlohmann::json document{
-	    {"shaderTypeId", shaderType},
+	return {
+	    {"shaderTypeId", Formatting::FormatHexUInt64(request.ShaderType)},
 	    {"shaderType", request.ShaderTypeName},
 	    {"sourcePath", request.VirtualSourcePath},
 	    {"entryPoint", request.EntryPoint},
 	    {"stage", GetShaderStagePrefix(request.Stage)},
-	    {"target", target},
+	    {"target", GetShaderTargetName(request.Target)},
 	    {"backend", kShaderCompilerName},
 	    {"backendVersion", job.BackendVersion},
 	    {"format", bDxil ? "Dxil" : "SpirV"},
 	    {"sourceHash", Formatting::FormatHexUInt64(job.SourceContentHash)},
 	    {"includeClosureHash", Formatting::FormatHexUInt64(job.DependencyClosureHash)},
 	    {"requestHash", Formatting::FormatHexUInt64(job.RequestHash)},
-	    {"compileInputHash", inputHash},
+	    {"compileInputHash", Formatting::FormatHexUInt64(job.InputHash)},
 	    {"codeSha256", codeSha256},
 	    {"compilerInputSha256", compilerInputSha256},
 	    {"compilerInputPath", compilerInputPath.generic_string()},
@@ -94,49 +65,39 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 	    {"debugInformation", bDxil ? "full-pdb" : "embedded-spirv"},
 	    {"sourceMapping", "unqualified"},
 	    {"sources", std::move(sources)}};
+}
+
+std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, const ShaderCompileResult& result)
+{
+	const ShaderCompileRequest& request = job.Request;
+	const auto& debug = result.DebugArtifacts;
+	const bool bDxil = IsDxilTarget(request.Target);
+	const auto target = GetShaderTargetName(request.Target);
+	const auto shaderType = Formatting::FormatHexUInt64(request.ShaderType);
+	const std::filesystem::path bundle = std::format("{}-{}", shaderType, target);
+
+	const auto codeSha256 = WriteBytes(bundle / (bDxil ? "shader.dxil" : "shader.spv"), std::as_bytes(std::span(result.Bytecode)));
+
+	const auto compilerInputPath = "sources" / debug.CompilerInputPath;
+	const auto compilerInputSha256 = WriteText(compilerInputPath, request.SourceCode);
+	const std::string_view preprocessed = debug.PreprocessedSource.empty() ? request.SourceCode : debug.PreprocessedSource;
+	WriteText(bundle / "preprocessed-source.hlsl", preprocessed);
+	if (!debug.Disassembly.empty())
+	{
+		WriteText(bundle / "disassembly.txt", debug.Disassembly);
+	}
+	const auto outputPath = WriteInvocation(bundle / "compile-args.json", *debug.Invocation);
+	if (debug.PreprocessingInvocation)
+	{
+		WriteInvocation(bundle / "preprocess-args.json", *debug.PreprocessingInvocation);
+	}
+	if (bDxil)
+	{
+		WriteBytes(bundle / debug.SymbolName, std::as_bytes(std::span(debug.Symbols)));
+	}
+
+	const auto document = BuildReplayManifest(job, debug, codeSha256, compilerInputSha256, outputPath);
 	const auto requestPath = bundle / "compile-request.json";
 	WriteText(requestPath, document.dump());
 	return requestPath.generic_string();
-}
-
-std::string ShaderDebugArtifactWriter::BuildReflectionJson(const ShaderReflection& reflection)
-{
-	nlohmann::json document{
-	    {"threadGroupSize", reflection.ThreadGroupSize},
-	    {"entryFlags", reflection.EntryFlags},
-	    {"waveSize", reflection.WaveSize},
-	    {"bindings", nlohmann::json::array()},
-	    {"constantBuffers", nlohmann::json::array()},
-	    {"inputElements", nlohmann::json::array()},
-	    {"pushConstants", nlohmann::json::array()},
-	    {"specializationConstants", nlohmann::json::array()}};
-
-	for (const ShaderReflectionResourceBinding& binding : reflection.Bindings)
-	{
-		document["bindings"].push_back(
-		    {{"name", binding.Name},
-		        {"set", binding.Set},
-		        {"slot", binding.Slot},
-		        {"arrayCount", binding.ArrayCount},
-		        {"sizeInBytes", binding.SizeInBytes},
-		        {"readOnly", binding.bIsReadOnly},
-		        {"constantBufferIndex", binding.ConstantBufferIndex}});
-	}
-	for (const ShaderReflectionConstantBuffer& buffer : reflection.ConstantBuffers)
-	{
-		document["constantBuffers"].push_back({{"name", buffer.Name}, {"sizeInBytes", buffer.SizeInBytes}, {"memberCount", buffer.Members.size()}});
-	}
-	for (const ShaderReflectionInputElement& input : reflection.InputElements)
-	{
-		document["inputElements"].push_back({{"semantic", input.Semantic}, {"semanticIndex", input.SemanticIndex}, {"location", input.Location}, {"componentCount", input.ComponentCount}});
-	}
-	for (const ShaderReflectionPushConstantRange& range : reflection.PushConstants)
-	{
-		document["pushConstants"].push_back({{"offsetInBytes", range.OffsetInBytes}, {"sizeInBytes", range.SizeInBytes}, {"visibilityMask", static_cast<unsigned>(range.VisibilityMask)}});
-	}
-	for (const ShaderReflectionSpecializationConstant& constant : reflection.SpecializationConstants)
-	{
-		document["specializationConstants"].push_back({{"name", constant.Name}, {"constantId", constant.ConstantId}, {"defaultValueBits", constant.DefaultValueBits}});
-	}
-	return document.dump();
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Assets/Loaders/CookedAssetByteReader.h"
+#include "Assets/Public/Cooked/CookedAssetByteReader.h"
 
 #include <ozz/base/io/archive.h>
 #include <ozz/base/io/stream.h>
@@ -63,7 +63,9 @@ namespace Assets
 		const auto endian = reader.Read<std::uint8_t>();
 		const auto tag = reader.ReadBytes(Tag::kTagLength);
 		const auto sdkVersion = reader.Read<std::uint32_t>();
-		if (endian != ozz::kLittleEndian || std::memcmp(tag.data(), Tag::Get(), tag.size()) != 0 || sdkVersion != Schema)
+		const bool bLittleEndian = endian == ozz::kLittleEndian;
+		const bool bMatchesTag = bLittleEndian && std::memcmp(tag.data(), Tag::Get(), tag.size()) == 0;
+		if (!bMatchesTag || sdkVersion != Schema)
 		{
 			throw Diagnostics::Error("Invalid cooked Ozz archive header; recook the asset.");
 		}

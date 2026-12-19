@@ -1,28 +1,38 @@
-#include "PCH.h"
 #include "RenderingSettings/EngineRenderingSettingsPersistence.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
-#include "Core/Public/Paths/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
+#include "Assets/Public/Workspace/ProductUserStatePaths.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
 
+#include <optional>
 #include <sstream>
 #include <utility>
 #include <vector>
 
 namespace EngineRenderingSettingsPersistence
 {
-	constexpr std::string_view SettingsSection = "/Script/SparkleRenderer.EngineRenderingSettings";
+	static constexpr std::string_view Section = "[/Script/SparkleRenderer.EngineRenderingSettings]";
 
 	static std::filesystem::path GetUserConfigPath()
 	{
 		return Filesystem::GetProductUserStatePaths().SettingsRoot / "EngineRendering.ini";
 	}
 
-	static std::string ReadConfigText(const std::filesystem::path& path)
+	static std::optional<std::string> ReadConfig(const std::filesystem::path& path, bool bRequired)
 	{
+		if (!bRequired)
+		{
+			std::error_code error;
+			const bool bExists = std::filesystem::exists(path, error);
+			if (!bExists && !error)
+			{
+				return std::nullopt;
+			}
+		}
+
 		std::string text;
 		std::string failure;
 		if (!Files::TryReadAllText(path, text, failure))
@@ -32,51 +42,53 @@ namespace EngineRenderingSettingsPersistence
 		return text;
 	}
 
-	static bool IsSectionHeader(std::string_view line)
+	static bool IsSection(std::string_view line)
 	{
 		return line.starts_with('[') && line.ends_with(']');
 	}
 
-	static CVarControlEntry ParseAssignment(std::string_view line, const std::filesystem::path& path)
+	static std::vector<CVarControlEntry> ReadAssignments(std::string text, const std::filesystem::path& path)
 	{
-		const std::size_t separator = line.find('=');
-		if (separator == std::string_view::npos)
-		{
-			throw Diagnostics::Error("Expected a key=value setting in " + path.string() + ": " + std::string(line));
-		}
-		return {Strings::TrimCopy(line.substr(0, separator)), Strings::TrimCopy(line.substr(separator + 1))};
-	}
-
-	static std::vector<CVarControlEntry> ParseAssignments(const std::string& text, const std::filesystem::path& path)
-	{
-		std::istringstream input(text);
 		std::vector<CVarControlEntry> assignments;
-		bool bInTargetSection = false;
+		std::istringstream input(std::move(text));
+		bool bInSection = false;
 		for (std::string line; std::getline(input, line);)
 		{
-			const std::string trimmed = Strings::TrimCopy(line);
+			const auto trimmed = Strings::TrimAsciiWhitespace(line);
+			if (IsSection(trimmed))
+			{
+				bInSection = trimmed == Section;
+				continue;
+			}
 			const bool bComment = trimmed.starts_with(';') || trimmed.starts_with('#');
-			if (trimmed.empty() || bComment)
+			const bool bIgnored = trimmed.empty() || bComment;
+			if (!bInSection || bIgnored)
 			{
 				continue;
 			}
-			if (IsSectionHeader(trimmed))
+
+			const auto separator = trimmed.find('=');
+			if (separator == std::string::npos)
 			{
-				bInTargetSection = trimmed.substr(1, trimmed.size() - 2) == SettingsSection;
-				continue;
+				throw Diagnostics::Error("Expected key=value in " + path.string() + ": " + std::string(trimmed));
 			}
-			if (bInTargetSection)
-			{
-				assignments.push_back(ParseAssignment(trimmed, path));
-			}
+			const std::string_view assignment = trimmed;
+			const auto name = Strings::TrimAsciiWhitespace(assignment.substr(0, separator));
+			const auto value = Strings::TrimAsciiWhitespace(assignment.substr(separator + 1));
+			assignments.push_back({std::string(name), std::string(value)});
 		}
 		return assignments;
 	}
 
-	static void ApplyFile(const std::filesystem::path& path)
+	static void ApplyConfig(const std::filesystem::path& path, bool bRequired)
 	{
-		const std::string text = ReadConfigText(path);
-		const auto assignments = ParseAssignments(text, path);
+		auto text = ReadConfig(path, bRequired);
+		if (!text)
+		{
+			return;
+		}
+
+		const auto assignments = ReadAssignments(std::move(*text), path);
 		try
 		{
 			EngineRenderingConfig::Apply(assignments);
@@ -87,109 +99,47 @@ namespace EngineRenderingSettingsPersistence
 		}
 	}
 
-	static std::vector<std::string> SerializeSettingsSection(const EngineRenderingSettingsState& state)
+	static std::string PreserveOtherSections(std::string text)
 	{
-		std::vector<std::string> lines;
-		lines.emplace_back("[" + std::string(SettingsSection) + "]");
-		for (const auto& entry : EngineRenderingConfig::Encode(state))
-		{
-			lines.push_back(entry.Name + "=" + entry.Value);
-		}
-		return lines;
-	}
-
-	static std::vector<std::string> ReadConfigLines(const std::filesystem::path& path)
-	{
-		std::vector<std::string> lines;
-		std::error_code error;
-		if (!std::filesystem::exists(path, error) && !error)
-		{
-			return lines;
-		}
-		std::string text = ReadConfigText(path);
 		std::istringstream input(std::move(text));
+		std::string output;
+		bool bRenderingSection = false;
 		for (std::string line; std::getline(input, line);)
 		{
-			lines.push_back(std::move(line));
-		}
-		return lines;
-	}
-
-	static std::pair<std::size_t, std::size_t> FindSettingsSection(const std::vector<std::string>& lines)
-	{
-		const std::string sectionHeader = "[" + std::string(SettingsSection) + "]";
-		for (std::size_t begin = 0; begin < lines.size(); ++begin)
-		{
-			const std::string trimmed = Strings::TrimCopy(lines[begin]);
-			if (trimmed != sectionHeader)
+			const auto trimmed = Strings::TrimAsciiWhitespace(line);
+			if (IsSection(trimmed))
 			{
-				continue;
+				bRenderingSection = trimmed == Section;
 			}
-			std::size_t end = begin + 1;
-			while (end < lines.size())
+			if (!bRenderingSection)
 			{
-				const std::string nextLine = Strings::TrimCopy(lines[end]);
-				if (IsSectionHeader(nextLine))
-				{
-					break;
-				}
-				++end;
+				output += line + '\n';
 			}
-			return {begin, end};
 		}
-		return {lines.size(), lines.size()};
-	}
-
-	static void ReplaceSettingsSection(std::vector<std::string>& lines, const std::vector<std::string>& section)
-	{
-		const auto [begin, end] = FindSettingsSection(lines);
-		if (begin < lines.size())
-		{
-			const auto firstLine = lines.begin() + static_cast<std::ptrdiff_t>(begin);
-			const auto lastLine = lines.begin() + static_cast<std::ptrdiff_t>(end);
-			const auto insertion = lines.erase(firstLine, lastLine);
-			lines.insert(insertion, section.begin(), section.end());
-			return;
-		}
-		if (!lines.empty() && !Strings::TrimCopy(lines.back()).empty())
-		{
-			lines.emplace_back();
-		}
-		lines.insert(lines.end(), section.begin(), section.end());
-	}
-
-	static void PublishConfigLines(const std::filesystem::path& path, const std::vector<std::string>& lines)
-	{
-		std::string output;
-		for (const std::string& line : lines)
-		{
-			output += line;
-			output += '\n';
-		}
-		std::string failure;
-		if (!Files::TryWriteAllTextAtomic(path, output, failure))
-		{
-			throw Diagnostics::Error(failure);
-		}
+		return output;
 	}
 }
 
 void EngineRenderingSettingsPersistence::Apply()
 {
-	ApplyFile(Filesystem::GetEnginePath() / "Config" / "DefaultEngine.ini");
-	const auto userPath = GetUserConfigPath();
-	std::error_code error;
-	if (std::filesystem::exists(userPath, error) || error)
-	{
-		ApplyFile(userPath);
-	}
+	ApplyConfig(Filesystem::GetEnginePath() / "Config" / "DefaultEngine.ini", true);
+	ApplyConfig(GetUserConfigPath(), false);
 }
 
 void EngineRenderingSettingsPersistence::Write(const EngineRenderingSettingsState& state)
 {
-	const std::filesystem::path path = GetUserConfigPath();
-	std::vector<std::string> lines = ReadConfigLines(path);
-	const std::vector<std::string> section = SerializeSettingsSection(state);
-	ReplaceSettingsSection(lines, section);
-	PublishConfigLines(path, lines);
+	const auto path = GetUserConfigPath();
+	std::string output = PreserveOtherSections(ReadConfig(path, false).value_or(""));
+	output += Section;
+	output += '\n';
+	for (const auto& entry : EngineRenderingConfig::Encode(state))
+	{
+		output += entry.Name + "=" + entry.Value + "\n";
+	}
+
+	std::string failure;
+	if (!Files::TryWriteAllTextAtomic(path, output, failure))
+	{
+		throw Diagnostics::Error(failure);
+	}
 }

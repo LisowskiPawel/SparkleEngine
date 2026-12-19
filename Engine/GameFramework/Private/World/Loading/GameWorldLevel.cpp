@@ -1,11 +1,9 @@
-#include "PCH.h"
 #include "World/GameWorld.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "World/Editing/WorldEditCommandQueue.h"
 #include "World/GameWorldState.h"
 #include "World/Loading/LevelInstallation.h"
-#include "World/Resources/LevelResources.h"
 
 #include <limits>
 #include <utility>
@@ -18,7 +16,6 @@ void GameWorld::RetireLevel() noexcept
 	}
 	m_editCommands->Clear();
 	m_state.reset();
-	m_resources.reset();
 }
 
 void GameWorld::BeginLevelInstallation(std::unique_ptr<Assets::SceneLoadPackage> package)
@@ -27,29 +24,22 @@ void GameWorld::BeginLevelInstallation(std::unique_ptr<Assets::SceneLoadPackage>
 	{
 		throw Diagnostics::Error("Level identity exceeds the render handle range.");
 	}
-	auto resources = std::make_unique<LevelResources>();
 	auto state = std::make_unique<ECS::GameWorldState>();
-	state->m_installation = std::make_unique<LevelInstallation>(std::move(package), *resources);
+	state->m_installation = std::make_unique<LevelInstallation>(std::move(package), state->m_resources);
 	m_state = std::move(state);
-	m_resources = std::move(resources);
 }
 
 bool GameWorld::AdvanceLevelInstallation()
 {
 	const auto sceneIdentity = static_cast<std::uint32_t>(m_generation + 1);
-	if (!m_state->m_installation->Advance(*m_state, *m_resources, sceneIdentity))
+	if (!m_state->m_installation->Advance(*m_state, sceneIdentity))
 	{
 		return false;
 	}
 
 	const CameraInputIntent noCameraInput;
-	const ECS::GameWorldSystemExecutionContext initialFrame{
-	    .Scheduler = m_frameScheduler,
-	    .SceneIdentity = sceneIdentity,
-	    .Camera = {.Intent = noCameraInput, .NavigationSettings = m_cameraNavigationSettings, .DeltaSeconds = 0.0f}};
-	m_resources->AnimationClips.ResolveTargets(m_resources->Skeletons);
-	m_state->m_animationEvaluation.Prepare(m_state->m_registry, m_resources->AnimationClips);
-	if (!m_state->ExecuteSystems(initialFrame))
+	const ECS::CameraSimulationInput input{.Intent = noCameraInput, .NavigationSettings = m_cameraNavigationSettings};
+	if (!m_state->ExecuteSystems(m_frameScheduler, sceneIdentity, input))
 	{
 		throw Diagnostics::Error("The world could not prepare the level for simulation.");
 	}

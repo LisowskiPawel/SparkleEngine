@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Core/Public/Formatting/HexFormat.h"
 
 #include "Core/Public/Strings/StringUtils.h"
@@ -18,11 +16,6 @@ namespace Formatting
 	std::string FormatHexUInt64(std::uint64_t value)
 	{
 		return std::format("{:016X}", value);
-	}
-
-	std::string FormatPrefixedHexUInt64(std::uint64_t value)
-	{
-		return "0x" + FormatHexUInt64(value);
 	}
 
 	bool TryParseHexUInt64(std::string_view text, std::uint64_t& outValue) noexcept

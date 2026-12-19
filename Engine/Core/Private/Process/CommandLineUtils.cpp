@@ -29,33 +29,4 @@ namespace CommandLine
 		}
 		return values;
 	}
-
-	std::string QuoteArgument(std::string_view text)
-	{
-		std::string quoted;
-		quoted.reserve(text.size() + 2);
-		quoted.push_back('"');
-		std::size_t backslashes = 0;
-		for (const char character : text)
-		{
-			if (character == '\\')
-			{
-				++backslashes;
-				continue;
-			}
-
-			quoted.append(character == '"' ? backslashes * 2 + 1 : backslashes, '\\');
-			backslashes = 0;
-			quoted.push_back(character);
-		}
-		quoted.append(backslashes * 2, '\\');
-		quoted.push_back('"');
-		return quoted;
-	}
-
-	std::string QuotePath(const std::filesystem::path& path)
-	{
-		const std::string pathText = Strings::ToNarrow(path.wstring());
-		return QuoteArgument(pathText);
-	}
 }

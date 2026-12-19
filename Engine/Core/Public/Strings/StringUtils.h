@@ -2,8 +2,6 @@
 
 #include "Core/Public/CoreAPI.h"
 
-#include <cstddef>
-#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,9 +12,8 @@ namespace Strings
 	SPARKLE_CORE_API bool IsAsciiWhitespace(char character) noexcept;
 	SPARKLE_CORE_API bool IsNullTerminated(std::span<const char> buffer) noexcept;
 	SPARKLE_CORE_API std::string_view TrimAsciiWhitespace(std::string_view str) noexcept;
-	SPARKLE_CORE_API std::string TrimCopy(std::string_view str);
 	SPARKLE_CORE_API std::string UnquoteCopy(std::string_view str);
-	SPARKLE_CORE_API std::vector<std::string_view> Split(std::string_view str, char separator, bool bKeepEmptyFields = true);
+	SPARKLE_CORE_API std::vector<std::string_view> Split(std::string_view str, char separator);
 	SPARKLE_CORE_API std::string ToLowerCopy(std::string_view str);
 	SPARKLE_CORE_API bool EqualsIgnoreCase(std::string_view lhs, std::string_view rhs) noexcept;
 	SPARKLE_CORE_API bool StartsWithIgnoreCase(std::string_view value, std::string_view prefix) noexcept;

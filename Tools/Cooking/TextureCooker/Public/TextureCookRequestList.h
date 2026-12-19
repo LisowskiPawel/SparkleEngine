@@ -1,13 +1,12 @@
 #pragma once
 
-#include "Core/Public/Assets/TextureGroup.h"
-#include "Core/Public/Assets/TextureProperties.h"
+#include "Assets/Public/Cooked/TextureGroup.h"
+#include "Assets/Public/Cooked/TextureProperties.h"
 
-#include <cstdint>
-#include <cstddef>
 #include <filesystem>
 #include <map>
 #include <span>
+#include <string>
 #include <vector>
 
 typedef std::uint64_t TextureAssetId;
@@ -70,13 +69,7 @@ private:
 	std::map<TextureAssetId, TextureCookRequest> m_requests;
 };
 
-const char* GetTextureColorSpaceName(TextureColorSpace colorSpace);
-const char* GetTextureMipPolicyName(TextureMipPolicy mipPolicy);
-const char* GetTextureColorProcessingPolicyName(TextureColorProcessingPolicy colorProcessingPolicy);
-const char* GetTextureGroupName(TextureGroup textureGroup);
-const char* GetTextureDimensionName(TextureDimension dimension);
-const char* GetTextureChannelMaskName(TextureChannelMask channelMask);
-const char* GetTextureHdrEncodingName(TextureHdrEncoding hdrEncoding);
+std::string FormatTextureCookPolicy(const TextureCookPolicy& policy, char separator);
 
 void WriteTextureCookRequestList(const std::filesystem::path& outputPath, std::span<const TextureCookRequest> requests);
 

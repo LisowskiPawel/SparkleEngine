@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "World/Resources/MaterialVariantResourceStore.h"
 #include "World/GameWorldState.h"
 
@@ -32,16 +30,15 @@ void MaterialVariantResourceStore::Select(MaterialVariantIndex index, ECS::GameW
 	{
 		if (binding.Variant == m_active)
 		{
-			(void) state.WriteMeshMaterial(binding.Entity, binding.BaseMaterial);
+			state.WriteMeshMaterial(binding.Entity, binding.BaseMaterial);
 		}
 	}
 	for (const MaterialVariantBinding& binding : m_bindings)
 	{
 		if (binding.Variant == index)
 		{
-			(void) state.WriteMeshMaterial(binding.Entity, binding.Material);
+			state.WriteMeshMaterial(binding.Entity, binding.Material);
 		}
 	}
 	m_active = index;
-	state.NotifyResourceChanged();
 }

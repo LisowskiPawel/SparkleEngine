@@ -1,11 +1,9 @@
 #pragma once
 
-#include <cstdint>
-
 class EditorTransactionHistory;
 struct WorldMeshReadData;
 
 namespace SceneMeshInspector
 {
-	void Build(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory) noexcept;
+	void Build(const WorldMeshReadData& mesh, EditorTransactionHistory& transactionHistory);
 }

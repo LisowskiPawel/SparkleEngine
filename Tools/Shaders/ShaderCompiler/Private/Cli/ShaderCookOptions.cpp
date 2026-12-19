@@ -95,7 +95,7 @@ void ConfigureShaderCookOptions(CLI::App& cook, ShaderCookSettings& settings)
 	    ->check(CLI::Range(1, 8))
 	    ->capture_default_str();
 
-	cook.add_flag("--debug-info", settings.bEnableDebugInfo, "Export exact runtime code, full debug data, and private source to a fresh workspace shader symbols directory.");
+	cook.add_flag("--debug-info", settings.bEnableDebugInfo, "Export exact runtime code, full debug data, and private source to Cooked/ShaderSymbols next to the runtime shaders.");
 	cook.add_flag("!--disable-optimizations", settings.bEnableOptimizations, "Build shaders without backend optimization passes.");
 
 	cook.add_option("--warnings-as-errors", settings.bTreatWarningsAsErrors, "Treat shader warnings as hard errors; on/true or off/false.")

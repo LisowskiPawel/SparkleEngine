@@ -6,8 +6,8 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMeshPreparation.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "Scene/Meshes/Mesh.h"
-#include "Scene/Meshes/MeshData.h"
+#include "Assets/Public/Scene/Meshes/Mesh.h"
+#include "Assets/Public/Scene/Meshes/MeshData.h"
 
 #include <cstddef>
 #include <span>
@@ -25,7 +25,7 @@ GpuMesh::~GpuMesh() noexcept = default;
 void GpuMesh::Upload(RenderHardwareInterface& renderHardwareInterface, RenderCommandList& commandList, GpuMeshPreparedData preparedData)
 {
 	m_renderHardwareInterface = &renderHardwareInterface;
-	const MeshData& meshData = preparedData.Source.GetResource()->GetMeshData();
+	const MeshData& meshData = preparedData.Source.GetResource()->Geometry;
 	CreateGeometryBuffers(commandList, meshData);
 	CreateSkinInfluenceBuffer(commandList, preparedData);
 

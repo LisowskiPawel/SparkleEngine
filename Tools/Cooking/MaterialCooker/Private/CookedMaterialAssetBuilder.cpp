@@ -1,5 +1,4 @@
-#include "PCH.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 
 #include "MaterialCooker.h"
 #include "CookedMaterialAssetBuild.h"

@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "D3D12/Diagnostics/D3D12Verify.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
   #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
 #endif
@@ -215,7 +216,7 @@ private:
 		    .Count = kQueriesPerQueuePerFrame,
 		    .NodeMask = 0};
 
-		CHECK(m_rhi.GetDevice()->CreateQueryHeap(&queryHeapDesc, IID_PPV_ARGS(poolState.QueryHeap.ReleaseAndGetAddressOf())));
+		CHECK_D3D12(m_rhi.GetDevice()->CreateQueryHeap(&queryHeapDesc, IID_PPV_ARGS(poolState.QueryHeap.ReleaseAndGetAddressOf())));
 
 		const RhiBufferResourceDesc readbackBufferDesc{
 		    .SizeInBytes = static_cast<std::uint64_t>(kQueriesPerQueuePerFrame) * sizeof(std::uint64_t),

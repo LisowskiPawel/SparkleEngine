@@ -2,11 +2,8 @@
 
 #include "Console/ConsoleCommands.h"
 #include "Console/ConsoleHistoryBuffer.h"
-#include "Core/Public/Console/ConsoleOutput.h"
+#include "Editor/Public/Console/ConsoleOutput.h"
 
-#include <cstddef>
-#include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -30,13 +27,11 @@ public:
 	void Append(ConsoleOutputRecord record);
 	void ClearOutput() noexcept;
 
-	std::optional<std::string> NavigateHistoryPrevious(std::string_view currentLine);
-	std::optional<std::string> NavigateHistoryNext();
+	ConsoleHistoryBuffer& GetHistory() noexcept { return m_history; }
 
 	const std::vector<ConsoleOutputRecord>& GetOutputRecords() const noexcept { return m_outputRecords; }
 
 private:
-	void AddOutput(ConsoleCommandSeverity severity, std::string text);
 	void AppendResult(ConsoleCommandResult result);
 
 	static constexpr std::size_t kMaxOutputRecords = 512;

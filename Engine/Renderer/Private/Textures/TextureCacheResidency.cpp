@@ -1,5 +1,5 @@
 #include "PCH.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Textures/TextureCache.h"
 
 #include "Core/Public/Diagnostics/Verify.h"

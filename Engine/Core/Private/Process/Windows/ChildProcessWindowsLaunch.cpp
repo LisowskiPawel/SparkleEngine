@@ -1,46 +1,37 @@
 #include "Process/Windows/ChildProcessWindows.h"
-#include "Process/CommandLineUtils.h"
 #include "Strings/StringUtils.h"
 
 #include <boost/process/v2/environment.hpp>
-#include <boost/process/v2/start_dir.hpp>
-#include <boost/process/v2/stdio.hpp>
-#include <boost/process/v2/windows/default_launcher.hpp>
+#include <boost/scope/scope_exit.hpp>
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
-#include <system_error>
-#include <utility>
 
 namespace Process
 {
 	namespace ChildProcess = boost::process::v2;
 	static constexpr DWORD ProcessTerminationTimeoutMilliseconds = 5'000;
 
-	static DWORD TerminateWindowsProcessTree(WindowsOwnedProcess& child, HANDLE root) noexcept
+	static DWORD SettleWindowsProcessTree(const WindowsOwnedProcess& child) noexcept
 	{
-		if (child.TerminationError != ERROR_IO_PENDING)
-		{
-			return child.TerminationError;
-		}
 		const ULONGLONG deadline = GetTickCount64() + ProcessTerminationTimeoutMilliseconds;
 		if (!TerminateJobObject(child.Job.get(), 1))
 		{
-			return child.TerminationError = GetLastError();
+			return GetLastError();
 		}
 		const ULONGLONG beforeRootWait = GetTickCount64();
 		const DWORD rootBudget = beforeRootWait < deadline ? static_cast<DWORD>(deadline - beforeRootWait) : 0;
-		const DWORD rootWait = WaitForSingleObject(root, rootBudget);
+		const DWORD rootWait = WaitForSingleObject(child.Process.get(), rootBudget);
 		if (rootWait != WAIT_OBJECT_0)
 		{
-			return child.TerminationError = rootWait == WAIT_FAILED ? GetLastError() : ERROR_TIMEOUT;
+			return rootWait == WAIT_FAILED ? GetLastError() : ERROR_TIMEOUT;
 		}
 		while (true)
 		{
 			const ULONGLONG now = GetTickCount64();
 			if (now >= deadline)
 			{
-				return child.TerminationError = ERROR_TIMEOUT;
+				return ERROR_TIMEOUT;
 			}
 			DWORD message = 0;
 			ULONG_PTR key = 0;
@@ -49,101 +40,67 @@ namespace Process
 			if (!GetQueuedCompletionStatus(child.JobCompletion.get(), &message, &key, &data, remaining))
 			{
 				const DWORD error = GetLastError();
-				return child.TerminationError = error == WAIT_TIMEOUT ? ERROR_TIMEOUT : error;
+				return error == WAIT_TIMEOUT ? ERROR_TIMEOUT : error;
 			}
-			const bool bOwnJob = key == reinterpret_cast<ULONG_PTR>(child.Job.get());
-			const bool bZeroProcessNotification = message == JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO;
-			if (bOwnJob && bZeroProcessNotification)
+			if (message == JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO)
 			{
 				JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
 				const bool bAccountingRead = QueryInformationJobObject(child.Job.get(), JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr) != FALSE;
 				if (!bAccountingRead)
 				{
-					return child.TerminationError = GetLastError();
+					return GetLastError();
 				}
 				if (accounting.ActiveProcesses == 0)
 				{
-					return child.TerminationError = ERROR_SUCCESS;
+					return ERROR_SUCCESS;
 				}
 			}
 		}
 	}
 
-	static boost::system::error_code LastProcessError() noexcept
+	bool TerminateOwnedWindowsProcess(WindowsOwnedProcess& child) noexcept
 	{
-		const DWORD error = GetLastError();
-		return {static_cast<int>(error), boost::system::system_category()};
+		if (child.TerminationError == ERROR_IO_PENDING)
+		{
+			child.TerminationError = SettleWindowsProcessTree(child);
+		}
+		return child.TerminationError == ERROR_SUCCESS;
 	}
 
-	struct WindowsChildLaunch final
+	static void AppendQuotedArgument(std::wstring& commandLine, std::wstring_view text)
 	{
-		WindowsOwnedProcess& Owner;
-		ChildProcessResult& Result;
-		HANDLE Job = Owner.Job.get();
-		Windows::Handle RawProcess;
-		std::vector<std::byte> AttributeStorage;
-		LPPROC_THREAD_ATTRIBUTE_LIST Attributes = nullptr;
-
-		~WindowsChildLaunch()
+		commandLine.push_back(L'"');
+		std::size_t backslashes = 0;
+		for (const wchar_t character : text)
 		{
-			if (RawProcess)
+			if (character == L'\\')
 			{
-				TerminateWindowsProcessTree(Owner, RawProcess.get());
+				++backslashes;
+				continue;
 			}
-			if (Attributes)
-			{
-				DeleteProcThreadAttributeList(Attributes);
-			}
-		}
 
-		boost::system::error_code on_setup(ChildProcess::windows::default_launcher& launcher, const std::filesystem::path&, std::wstring&)
-		{
-			SIZE_T size = 0;
-			InitializeProcThreadAttributeList(nullptr, 2, 0, &size);
-			if (size == 0)
-			{
-				return LastProcessError();
-			}
-			AttributeStorage.resize(size);
-			auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(AttributeStorage.data());
-			if (!InitializeProcThreadAttributeList(attributes, 2, 0, &size))
-			{
-				return LastProcessError();
-			}
-			Attributes = attributes;
-			const bool bJobAdded = UpdateProcThreadAttribute(Attributes, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, &Job, sizeof(Job), nullptr, nullptr) != FALSE;
-			if (!bJobAdded)
-			{
-				return LastProcessError();
-			}
-			launcher.startup_info.lpAttributeList = Attributes;
-			launcher.creation_flags |= CREATE_NO_WINDOW;
-			std::erase_if(launcher.inherited_handles, [](HANDLE handle) { return !Windows::HandleTraits::is_allocated(handle); });
-			return {};
+			commandLine.append(character == L'"' ? backslashes * 2 + 1 : backslashes, L'\\');
+			backslashes = 0;
+			commandLine.push_back(character);
 		}
-
-		void on_success(ChildProcess::windows::default_launcher& launcher, const std::filesystem::path&, std::wstring&) noexcept
-		{
-			// Guard native creation until the launcher's managed handle construction returns.
-			RawProcess.reset(launcher.process_information.hProcess);
-			Result.bLaunched = true;
-			Result.ProcessId = launcher.process_information.dwProcessId;
-		}
-	};
+		commandLine.append(backslashes * 2, L'\\');
+		commandLine.push_back(L'"');
+	}
 
 	static std::wstring BuildWindowsChildCommandLine(const ChildProcessRequest& request)
 	{
-		std::string commandLine = CommandLine::QuotePath(request.ExecutablePath);
-		for (const std::string& argument : request.Arguments)
+		std::wstring commandLine;
+		AppendQuotedArgument(commandLine, request.ExecutablePath.native());
+		for (const auto& argument : request.Arguments)
 		{
-			commandLine.push_back(' ');
-			commandLine += CommandLine::QuoteArgument(argument);
+			commandLine += L' ';
+			AppendQuotedArgument(commandLine, Strings::ToWide(argument));
 		}
-		if (commandLine.find('\0') != std::string::npos)
+		if (commandLine.find(L'\0') != std::wstring::npos)
 		{
 			throw std::invalid_argument("Child process command line contains a NUL.");
 		}
-		return Strings::ToWide(commandLine);
+		return commandLine;
 	}
 
 	static ChildProcess::process_environment BuildChildEnvironment(const std::vector<EnvironmentOverride>& overrides)
@@ -180,31 +137,7 @@ namespace Process
 		}
 	}
 
-	void TerminateOwnedWindowsProcess(WindowsOwnedProcess& process) noexcept
-	{
-		TerminateWindowsProcessTree(process, process.Process.native_handle());
-	}
-
-	void AppendWindowsProcessTerminationFailure(const WindowsOwnedProcess& process, ChildProcessResult& result)
-	{
-		const bool bSettled = process.TerminationError == ERROR_SUCCESS;
-		const bool bTerminationPending = process.TerminationError == ERROR_IO_PENDING;
-		if (!bSettled && !bTerminationPending)
-		{
-			if (!result.FailureReason.empty())
-			{
-				result.FailureReason += " ";
-			}
-			result.FailureReason += "Failed to settle the child process tree: " + FormatWindowsProcessError(process.TerminationError);
-		}
-	}
-
-	bool LaunchOwnedWindowsProcess(
-	    const ChildProcessRequest& request,
-	    const std::vector<EnvironmentOverride>& environmentOverrides,
-	    HANDLE outputHandle,
-	    ChildProcessResult& result,
-	    WindowsOwnedProcess& child)
+	static void InitializeChildJob(WindowsOwnedProcess& child)
 	{
 		child.Job.reset(CreateJobObjectW(nullptr, nullptr));
 		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
@@ -212,67 +145,87 @@ namespace Process
 		const bool bJobConfigured = child.Job && SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits));
 		if (!bJobConfigured)
 		{
-			result.FailureReason = "Failed to establish child process tree ownership: " + FormatWindowsProcessError(GetLastError());
-			return false;
+			ThrowWindowsProcessError("Failed to establish child process tree ownership");
 		}
 		child.JobCompletion.reset(CreateIoCompletionPort(INVALID_HANDLE_VALUE, nullptr, 0, 1));
-		JOBOBJECT_ASSOCIATE_COMPLETION_PORT completion{child.Job.get(), child.JobCompletion.get()};
-		const bool bCompletionAssociated = child.JobCompletion && SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &completion, sizeof(completion));
+		JOBOBJECT_ASSOCIATE_COMPLETION_PORT port{child.Job.get(), child.JobCompletion.get()};
+		const bool bCompletionAssociated = child.JobCompletion && SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &port, sizeof(port));
 		if (!bCompletionAssociated)
 		{
-			result.FailureReason = "Failed to observe child process tree completion: " + FormatWindowsProcessError(GetLastError());
-			return false;
+			ThrowWindowsProcessError("Failed to observe child process tree completion");
 		}
-		try
+	}
+
+	static Windows::Handle InheritChildInput()
+	{
+		const HANDLE parentInput = GetStdHandle(STD_INPUT_HANDLE);
+		HANDLE childInput = nullptr;
+		if (Windows::HandleTraits::is_allocated(parentInput))
 		{
-			Windows::Handle input;
-			const HANDLE parentInput = GetStdHandle(STD_INPUT_HANDLE);
-			if (Windows::HandleTraits::is_allocated(parentInput))
+			if (!DuplicateHandle(GetCurrentProcess(), parentInput, GetCurrentProcess(), &childInput, 0, TRUE, DUPLICATE_SAME_ACCESS))
 			{
-				HANDLE inheritedInput = nullptr;
-				const bool bInputCopied = DuplicateHandle(GetCurrentProcess(), parentInput, GetCurrentProcess(), &inheritedInput, 0, TRUE, DUPLICATE_SAME_ACCESS) != FALSE;
-				if (!bInputCopied)
-				{
-					result.FailureReason = "Failed to inherit child input: " + FormatWindowsProcessError(GetLastError());
-					return false;
-				}
-				input.reset(inheritedInput);
+				ThrowWindowsProcessError("Failed to inherit child input");
 			}
-			auto commandLine = BuildWindowsChildCommandLine(request);
-			auto environment = BuildChildEnvironment(environmentOverrides);
-			ChildProcess::process_stdio stdio{{}, outputHandle, outputHandle};
-			if (input)
-			{
-				stdio.in = ChildProcess::process_stdio{input.get(), outputHandle, outputHandle}.in;
-			}
-			WindowsChildLaunch launch{child, result};
-			ChildProcess::windows::default_launcher launcher;
-			boost::system::error_code error;
-			// An empty application path preserves CreateProcess command-line executable lookup.
-			auto process = launcher(
-			    child.Context.get_executor(),
-			    error,
-			    std::filesystem::path{},
-			    commandLine.c_str(),
-			    stdio,
-			    environment,
-			    ChildProcess::process_start_dir(request.WorkingDirectory),
-			    launch);
-			launch.RawProcess.release();
-			if (error)
-			{
-				result.StartFailure = ClassifyStartFailure(error.value());
-				result.FailureReason = "Failed to launch child process: " + error.message();
-				return false;
-			}
-			child.Process = std::move(process);
-			return true;
+			return Windows::Handle(childInput);
 		}
-		catch (const std::exception& error)
+		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+		Windows::Handle input(CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+		if (!input)
 		{
-			result.FailureReason = "Failed to prepare child process: " + std::string(error.what());
-			AppendWindowsProcessTerminationFailure(child, result);
-			return false;
+			ThrowWindowsProcessError("Failed to open child input");
 		}
+		return input;
+	}
+
+	void LaunchOwnedWindowsProcess(const ChildProcessRequest& request, const std::vector<EnvironmentOverride>& overrides, HANDLE output, WindowsOwnedProcess& child, ChildProcessResult& result)
+	{
+		auto commandLine = BuildWindowsChildCommandLine(request);
+		auto environment = BuildChildEnvironment(overrides);
+		const auto input = InheritChildInput();
+		InitializeChildJob(child);
+
+		SIZE_T bytes = 0;
+		InitializeProcThreadAttributeList(nullptr, 2, 0, &bytes);
+		if (bytes == 0)
+		{
+			ThrowWindowsProcessError("Failed to size child process attributes");
+		}
+		std::vector<std::byte> storage(bytes);
+		auto attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+		if (!InitializeProcThreadAttributeList(attributes, 2, 0, &bytes))
+		{
+			ThrowWindowsProcessError("Failed to initialize child process attributes");
+		}
+		const boost::scope::scope_exit clearAttributes([attributes] { DeleteProcThreadAttributeList(attributes); });
+		HANDLE handles[]{input.get(), output};
+		HANDLE job = child.Job.get();
+		const bool bHandlesAdded = UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, sizeof(handles), nullptr, nullptr) != FALSE;
+		const bool bJobAdded = bHandlesAdded && UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, &job, sizeof(job), nullptr, nullptr) != FALSE;
+		if (!bJobAdded)
+		{
+			ThrowWindowsProcessError("Failed to configure child process attributes");
+		}
+		STARTUPINFOEXW startup{};
+		startup.StartupInfo.cb = sizeof(startup);
+		startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+		startup.StartupInfo.hStdInput = input.get();
+		startup.StartupInfo.hStdOutput = output;
+		startup.StartupInfo.hStdError = output;
+		startup.lpAttributeList = attributes;
+
+		PROCESS_INFORMATION native{};
+		const DWORD flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
+		const wchar_t* directory = request.WorkingDirectory.empty() ? nullptr : request.WorkingDirectory.c_str();
+		const bool bLaunched = CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, TRUE, flags, environment.unicode_env.data(), directory, &startup.StartupInfo, &native) != FALSE;
+		if (!bLaunched)
+		{
+			const DWORD error = GetLastError();
+			result.StartFailure = ClassifyStartFailure(error);
+			ThrowWindowsProcessError("Failed to launch child process", error);
+		}
+		child.Process.reset(native.hProcess);
+		CloseHandle(native.hThread);
+		result.bLaunched = true;
+		result.ProcessId = native.dwProcessId;
 	}
 }

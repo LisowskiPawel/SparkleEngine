@@ -40,6 +40,7 @@ target_precompile_headers(SparkleGameFramework PRIVATE
 target_link_libraries(SparkleGameFramework
     PUBLIC
         SparkleCore
+        SparkleAssets
     PRIVATE
         enkiTS
         ozz_animation

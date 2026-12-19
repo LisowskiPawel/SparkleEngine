@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Level/LevelDesc.h"
+#include "Assets/Public/Level/LevelDesc.h"
 
 class WorldReadView;
 struct LevelResources;

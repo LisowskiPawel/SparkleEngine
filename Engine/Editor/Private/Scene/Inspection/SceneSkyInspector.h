@@ -2,12 +2,11 @@
 
 #include "GameFramework/Public/World/SkyEnvironment.h"
 
-#include <cstdint>
 #include <optional>
 
 class EditorTransactionHistory;
 
 namespace SceneSkyInspector
 {
-	void Build(const std::optional<SkyEnvironment>&, EditorTransactionHistory&) noexcept;
+	void Build(const std::optional<SkyEnvironment>&, EditorTransactionHistory&);
 }

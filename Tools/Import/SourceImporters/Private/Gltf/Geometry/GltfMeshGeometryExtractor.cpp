@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Gltf/Geometry/GltfMeshGeometryExtractor.h"
 
 #include "Gltf/GltfAccessorReader.h"
@@ -7,13 +5,12 @@
 #include "Gltf/Geometry/GltfTangentVertexRemapper.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Gltf/Animation/GltfSkinImporter.h"
-#include "Gltf/Geometry/GltfTangentFrameValidator.h"
 #include "Gltf/Geometry/GltfVertexFrameBuilder.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cgltf.h>
 
-#include <cstdint>
+#include <algorithm>
 #include <limits>
 #include <span>
 
@@ -63,15 +60,7 @@ namespace GltfMeshGeometryExtractor
 
 	static bool HasValidTangentFrame(std::span<const ImportedVertex> vertices) noexcept
 	{
-		try
-		{
-			GltfTangentFrameValidator::Validate(vertices);
-			return true;
-		}
-		catch (const Diagnostics::Error&)
-		{
-			return false;
-		}
+		return std::ranges::all_of(vertices, [](const ImportedVertex& vertex) { return GltfVertexFrameBuilder::IsTangentFrame(vertex.normal, vertex.tangent); });
 	}
 
 	static bool SupportsAttribute(const cgltf_attribute& attribute) noexcept
@@ -170,7 +159,7 @@ namespace GltfMeshGeometryExtractor
 
 			if (attributes.HasSkinInfluences())
 			{
-				geometry.skinInfluences[vertexIndex] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints0, attributes.Weights0, attributes.Joints1, attributes.Weights1, vertexIndex);
+				geometry.skinInfluences[vertexIndex] = GltfSkinImporter::ReadSkinInfluence(*attributes.Joints0, *attributes.Weights0, attributes.Joints1, attributes.Weights1, vertexIndex);
 			}
 		}
 	}
@@ -239,7 +228,10 @@ namespace GltfMeshGeometryExtractor
 
 			const auto cornerTangents = GltfMikkTangentContext(geometry.vertices, geometry.indices).Generate();
 			GltfTangentVertexRemapper::Apply(geometry, cornerTangents);
-			GltfTangentFrameValidator::Validate(geometry.vertices);
+			if (!HasValidTangentFrame(geometry.vertices))
+			{
+				throw Diagnostics::Error("glTF tangent generation did not produce orthonormal vertex frames.");
+			}
 		}
 		return geometry;
 	}

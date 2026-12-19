@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "UI.h"
 #include "UIImplementation.h"
 
@@ -13,7 +12,7 @@ UI::~UI() noexcept = default;
 
 const ViewportRenderRequest& UI::GetViewportRenderRequest() const noexcept
 {
-	return m_implementation->GetViewportRenderRequest();
+	return m_implementation->m_viewportPanel.GetRenderRequest();
 }
 
 RenderViewCameraData UI::UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds)
@@ -23,17 +22,17 @@ RenderViewCameraData UI::UpdateViewportCamera(const CameraInputIntent& intent, f
 
 void UI::SetViewportOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept
 {
-	m_implementation->SetViewportOverlay(std::move(overlay));
+	m_implementation->m_viewportPanel.SetOverlay(std::move(overlay));
 }
 
 void UI::SetViewportPresentation(const ViewportPresentationSnapshot& presentation) noexcept
 {
-	m_implementation->SetViewportPresentation(presentation);
+	m_implementation->m_viewportPanel.SetPresentation(presentation);
 }
 
 void UI::SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler)
 {
-	m_implementation->SetShaderCompileHandler(std::move(handler));
+	m_implementation->m_console.SetShaderCompileHandler(std::move(handler));
 }
 
 void UI::AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole)
@@ -43,17 +42,17 @@ void UI::AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole)
 
 bool UI::ConsumeShaderReloadRequest() noexcept
 {
-	return m_implementation->ConsumeShaderReloadRequest();
+	return std::exchange(m_implementation->m_bShaderReloadRequested, false);
 }
 
 bool UI::ConsumeViewportCaptureRequest() noexcept
 {
-	return m_implementation->ConsumeViewportCaptureRequest();
+	return std::exchange(m_implementation->m_bViewportCaptureRequested, false);
 }
 
 UiRenderPacket UI::ConsumeRenderPacket()
 {
-	return m_implementation->ConsumeRenderPacket();
+	return std::move(m_implementation->m_renderPacket);
 }
 
 void UI::Update()

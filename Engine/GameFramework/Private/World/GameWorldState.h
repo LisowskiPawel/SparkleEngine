@@ -1,19 +1,18 @@
 #pragma once
 
 #include "Animation/AnimationEvaluationStorage.h"
-#include "Animation/AnimationClipResource.h"
-#include "GameFramework/Public/Scene/Camera/CameraDesc.h"
-#include "GameFramework/Public/Scene/Camera/SceneCameraEntry.h"
-#include "GameFramework/Public/Scene/Lighting/SceneLightDesc.h"
-#include "GameFramework/Public/Scene/Transform.h"
+#include "Assets/Public/Scene/Camera/CameraDesc.h"
+#include "Assets/Public/Scene/Camera/SceneCameraEntry.h"
+#include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
+#include "Assets/Public/Scene/Transform.h"
 #include "GameFramework/Public/World/SkyEnvironment.h"
 #include "GameFramework/Public/World/WorldReadView.h"
 #include "World/ECS/EntityRegistry.h"
 #include "GameFramework/Public/Rendering/RenderSceneDynamicData.h"
 #include "World/SceneMeshInstanceData.h"
-#include "World/Systems/GameWorldSystems.h"
+#include "World/Resources/LevelResources.h"
+#include "World/Systems/CameraSimulationInput.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -21,16 +20,13 @@
 #include <memory>
 #include <optional>
 
-class SkeletonResourceStore;
 class GameWorld;
 class LevelInstallation;
-struct LevelResources;
+struct enkiTaskScheduler;
 
 namespace ECS
 {
 	class RenderFrameSubmissionExtractor;
-	class GameWorldSystemExecution;
-	struct GameWorldSystemExecutionContext;
 
 	class GameWorldState final
 	{
@@ -42,38 +38,30 @@ namespace ECS
 
 		const MeshSourceIdentity& GetMeshSourceIdentity(EntityId entity) const noexcept;
 
-		EntityId AddCamera(SceneCameraEntry&& entry, bool bActive = false);
-		std::span<const EntityId> GetCameraEntities() const noexcept;
+		void AddCamera(SceneCameraEntry&& entry, bool bActive);
 		bool IsCamera(EntityId entity) const noexcept;
-		std::optional<SceneCameraEntry> ReadCamera(EntityId entity) const;
 		bool SetActiveCamera(EntityId entity) noexcept;
 
-		EntityId GetActiveCamera() const noexcept { return m_activeCamera; }
-
-		bool WriteCameraDesc(EntityId entity, const CameraDesc& desc) noexcept;
-		bool WriteTransform(EntityId entity, const Transform& transform) noexcept;
+		void WriteCameraDesc(EntityId entity, const CameraDesc& desc) noexcept;
+		void WriteTransform(EntityId entity, const Transform& transform) noexcept;
 		Transform ReadTransform(EntityId entity) const noexcept;
-		bool WriteVisibility(EntityId entity, bool bVisible) noexcept;
+		void WriteVisibility(EntityId entity, bool bVisible) noexcept;
 		bool ReadVisibility(EntityId entity) const noexcept;
 
 		EntityId AddMesh(const SceneMeshInstanceData& instance);
 		std::span<const EntityId> GetMeshEntities() const noexcept;
-		bool WriteMeshMaterial(EntityId entity, MaterialHandle material) noexcept;
+		void WriteMeshMaterial(EntityId entity, MaterialHandle material) noexcept;
 		void SetMeshInstanceGroups(std::vector<SceneMeshInstanceGroupData> groups);
 
-		EntityId AddLight(SceneLightDesc&& desc);
+		void AddLight(SceneLightDesc&& desc);
 
 		bool IsLight(EntityId entity) const noexcept { return m_registry.Get<Light>(entity) != nullptr; }
 
-		std::optional<SceneLightDesc> ReadLight(EntityId entity) const;
-		bool WriteLight(EntityId entity, SceneLightDesc&& desc);
+		void WriteLight(EntityId entity, SceneLightDesc&& desc);
 
-		EntityId AddAnimationClip(AnimationClipResource&& clip, AnimationClipResourceStore& resources);
-		bool ExecuteSystems(const GameWorldSystemExecutionContext& context);
+		bool ExecuteSystems(enkiTaskScheduler* scheduler, std::uint32_t sceneIdentity, const CameraSimulationInput& input);
 
-		void WriteSkyEnvironment(SkyEnvironment environment) noexcept;
-		void RemoveSkyEnvironment() noexcept;
-		void NotifyResourceChanged() noexcept;
+		void WriteSkyEnvironment(std::optional<SkyEnvironment> environment) noexcept;
 
 		void CommitDerivedStateAndPublish();
 		WorldReadView AcquireReadView(std::uint64_t generation) const noexcept;
@@ -83,20 +71,22 @@ namespace ECS
 		static constexpr std::size_t MaximumPendingChanges = 4096;
 
 		friend class RenderFrameSubmissionExtractor;
-		friend class GameWorldSystemExecution;
 		friend class ::GameWorld;
+		friend class ::LevelInstallation;
 
 		void MarkTransformDirty(EntityId entity) noexcept;
-		bool AddMeshComponents(EntityId entity, const SceneMeshInstanceData& instance);
-		bool AddMeshSkinning(EntityId entity, const SceneMeshInstanceData& instance);
 		void RecordChange(EntityId entity) noexcept;
 		std::span<const EntityId> PrepareDirtyTransforms();
+		bool RunFrameRanges(enkiTaskScheduler* scheduler, std::uint32_t sceneIdentity, float deltaSeconds, std::span<const EntityId> dirtyTransforms);
+		void EvaluateTransforms(std::span<const EntityId> entities) noexcept;
+		void ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept;
 		void PublishPendingChanges();
 		void PublishReadView(std::span<const EntityId> changes);
 		WorldCameraReadData BuildCameraReadData(EntityId entity) const;
 		WorldLightReadData BuildLightReadData(EntityId entity) const;
 		WorldMeshReadData BuildMeshReadData(EntityId entity) const;
 
+		LevelResources m_resources;
 		EntityRegistry m_registry;
 		std::unique_ptr<LevelInstallation> m_installation;
 		AnimationEvaluationStorage m_animationEvaluation;
@@ -109,8 +99,8 @@ namespace ECS
 		bool m_bRebuildCameraRows = false;
 		bool m_bRebuildLightRows = false;
 		bool m_bRebuildMeshRows = false;
-		bool m_bForceFullPublication = true;
-		bool m_bEvaluateAllTransforms = false;
+		bool m_bSkyChanged = false;
+		bool m_bEvaluateAllTransforms = true;
 		EntityId m_activeCamera;
 	};
 }

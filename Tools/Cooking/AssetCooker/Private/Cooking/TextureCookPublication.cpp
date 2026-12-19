@@ -1,15 +1,13 @@
 #include "Cooking/TextureCookPublication.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Files/FileSetCommit.h"
-#include "Core/Public/Files/FileSetPublication.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Planning/CookDependencies.h"
 #include "Planning/ShowcaseCookPlan.h"
 #include "ToolConsole.h"
 
-#include <algorithm>
 #include <chrono>
 #include <iostream>
 #include <ranges>
@@ -146,12 +144,12 @@ bool PrepareAndPublishTextures(
 		}
 	}
 
+	ToolConsole::Progress("Finalizing textures...");
 	RequireTextureDependenciesCurrent(dependencies, previousDependencies, executable, plan.observedBefore);
 	WriteTextureCookRequestList(stagedRequests, requests);
 	RecordCookOutputs(dependencies, std::span(publication).first(publication.size() - 1));
 	WriteCookDependencies(stagedDependencies, dependencies);
 
-	const auto commit = Files::FileSetCommit::OpenFromEnvironment();
-	publisher.Publish(commit.get());
+	publisher.Publish();
 	return true;
 }

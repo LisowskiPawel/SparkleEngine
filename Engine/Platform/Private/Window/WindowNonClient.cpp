@@ -1,9 +1,8 @@
-#include "PCH.h"
 #include "Window/WindowNativeState.h"
+#include <algorithm>
 
 void Window::SetTitleBarDragRegion(float left, float top, float right, float bottom) noexcept
 {
-	m_native->Thread.AssertAccess();
 	m_native->TitleBar = SDL_FRect{left, top, std::max(right - left, 0.0f), std::max(bottom - top, 0.0f)};
 }
 
@@ -23,13 +22,12 @@ SDL_HitTestResult SDLCALL Window::NativeState::HitTest(SDL_Window*, const SDL_Po
 		const bool bRight = point->x >= static_cast<int>(owner.GetWidth()) - border;
 		const bool bTop = point->y < border;
 		const bool bBottom = point->y >= static_cast<int>(owner.GetHeight()) - border;
-		if (bTop)
+		if (bTop || bBottom)
 		{
-			return bLeft ? SDL_HITTEST_RESIZE_TOPLEFT : bRight ? SDL_HITTEST_RESIZE_TOPRIGHT : SDL_HITTEST_RESIZE_TOP;
-		}
-		if (bBottom)
-		{
-			return bLeft ? SDL_HITTEST_RESIZE_BOTTOMLEFT : bRight ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
+			const auto left = bTop ? SDL_HITTEST_RESIZE_TOPLEFT : SDL_HITTEST_RESIZE_BOTTOMLEFT;
+			const auto right = bTop ? SDL_HITTEST_RESIZE_TOPRIGHT : SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+			const auto edge = bTop ? SDL_HITTEST_RESIZE_TOP : SDL_HITTEST_RESIZE_BOTTOM;
+			return bLeft ? left : bRight ? right : edge;
 		}
 		if (bLeft || bRight)
 		{

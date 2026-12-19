@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Gltf/GltfImporter.h"
 
 #include "Gltf/GltfCameraImporter.h"
@@ -27,9 +25,8 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, std::option
 	importedScene.materials.reserve(data.materials_count);
 	GltfMaterialImporter::ImportMaterials(data, sourceDirectory, importedScene);
 
-	const std::size_t importedMeshInstanceCount = GltfGeometryImporter::CountImportedMeshInstances(data);
 	importedScene.meshPrimitives.reserve(data.meshes_count);
-	importedScene.meshInstances.reserve(importedMeshInstanceCount);
+	importedScene.meshInstances.reserve(data.nodes_count);
 	importedScene.meshInstanceGroups.reserve(data.nodes_count);
 	GltfGeometryImporter::ImportGeometry(data, importedScene);
 	GltfMaterialVariantImporter::ImportMaterialVariants(data, importedScene);

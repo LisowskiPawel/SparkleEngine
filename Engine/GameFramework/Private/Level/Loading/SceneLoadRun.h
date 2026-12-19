@@ -1,16 +1,15 @@
 #pragma once
 
-#include "Assets/Loaders/CookedAssetFileSet.h"
-#include "Core/Public/Files/FileSetPublication.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
-#include "Level/LevelDesc.h"
+#include "Assets/Public/Publication/CookedAssetFileSet.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/Level/LevelDesc.h"
 #include "Level/Loading/SceneLoadPackage.h"
 
 #include <array>
 #include <atomic>
 #include <exception>
 #include <memory>
-#include <span>
 #include <stop_token>
 
 struct enkiTaskScheduler;
@@ -34,8 +33,6 @@ namespace Assets
 		{
 			SceneLoadRun& Owner;
 			enkiTaskScheduler* Scheduler;
-			std::span<const CookedSceneMeshAssetRef> MeshInputs{};
-			std::span<std::shared_ptr<const Mesh>> MeshOutputs{};
 			std::exception_ptr Failure;
 			enkiPinnedTask* Task = nullptr;
 		};
@@ -47,7 +44,6 @@ namespace Assets
 		void AdmitSceneManifest();
 		void PrepareInstallation();
 		void SelectActiveCamera();
-		void Join() noexcept;
 		bool IsCancelled() const noexcept;
 		std::exception_ptr FirstFailure() const noexcept;
 

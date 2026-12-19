@@ -1,13 +1,20 @@
-#include "PCH.h"
 #include "Viewport/ExternalCapture/ExternalCaptureSettingsSection.h"
 #include "Settings/Rendering/RenderingSettingsUi.h"
 #include "Settings/EngineRenderingSettingsController.h"
 
 #include <imgui.h>
 
-static void DrawStartupCaptureSelection(EngineRenderingSettingsController& settings)
+void DrawExternalCaptureSettingsSection(EngineRenderingSettingsController& settings, const char* filterText)
 {
-	const auto provider = settings.GetState().StartupCaptureProvider;
+	const auto& state = settings.GetState();
+	const auto provider = state.StartupCaptureProvider;
+	const bool bCaptureAvailable = state.bCaptureToolsInstalled || provider != ExternalCaptureProvider::None;
+	constexpr const char* keywords = "pix nsight renderdoc capture attach startup";
+	if (!bCaptureAvailable || !RenderingSettingsUi::BeginSettingsCategory(filterText, "GPU Capture", keywords))
+	{
+		return;
+	}
+
 	const auto label = ExternalCaptureProviderDisplayName(provider);
 	if (ImGui::BeginCombo("Capture tool on startup", label.data()))
 	{
@@ -20,19 +27,4 @@ static void DrawStartupCaptureSelection(EngineRenderingSettingsController& setti
 		}
 		ImGui::EndCombo();
 	}
-}
-
-void DrawExternalCaptureSettingsSection(EngineRenderingSettingsController& settings, const char* filterText)
-{
-	const auto& state = settings.GetState();
-	const bool bCaptureAvailable = state.bCaptureToolsInstalled || state.StartupCaptureProvider != ExternalCaptureProvider::None;
-	const bool bGpuCaptureOpen = bCaptureAvailable && RenderingSettingsUi::BeginSettingsCategory(filterText, "GPU Capture", "pix nsight renderdoc capture attach startup");
-
-	if (!bGpuCaptureOpen)
-	{
-		return;
-	}
-
-	DrawStartupCaptureSelection(settings);
-	ImGui::Dummy(ImVec2(0.0f, 4.0f));
 }

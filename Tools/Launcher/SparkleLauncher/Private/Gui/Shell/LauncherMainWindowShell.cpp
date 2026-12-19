@@ -1,14 +1,12 @@
 #include "Gui/Shell/LauncherMainWindow.h"
 
-#include "ExternalCapture/ExternalCaptureDiscovery.h"
-#include "Gui/GpuCrash/LauncherGpuCrashPanel.h"
 #include "Gui/Style/LauncherUiDesign.h"
 
-#include <QtCore/QSignalBlocker>
+#include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
 #include <QtGui/QStandardItemModel>
+#include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFrame>
-#include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QVBoxLayout>
 
@@ -22,7 +20,7 @@ namespace SparkleLauncher
 		row->setContentsMargins(LauncherUi::FooterContext::Margins);
 		row->setSpacing(10);
 		row->addStretch();
-		const auto combo = [this, footer, row](const QString& name, int minWidth, int maxWidth, void (LauncherSettings::*setter)(const QString&))
+		const auto combo = [footer, row](const QString& name, int minWidth, int maxWidth)
 		{
 			auto* field = new QWidget(footer);
 			field->setObjectName("FooterContextItem");
@@ -41,7 +39,6 @@ namespace SparkleLauncher
 			layout->addWidget(label);
 			layout->addWidget(selector);
 			row->addWidget(field, 0, Qt::AlignVCenter);
-			connect(selector, &QComboBox::activated, this, [this, selector, setter](int index) { (m_settings.*setter)(selector->itemData(index).toString()); });
 			return selector;
 		};
 		const auto divider = [row]()
@@ -52,56 +49,68 @@ namespace SparkleLauncher
 			row->addWidget(line, 0, Qt::AlignVCenter);
 		};
 
-		auto* mode = combo("Run Mode", 86, 110, &LauncherSettings::SetRunMode);
-		mode->addItem("Editor", "editor");
-		mode->addItem("Game", "game");
+		m_mode = combo("Run Mode", 86, 110);
+		m_mode->addItem("Editor", true);
+		m_mode->addItem("Game", false);
 		divider();
-		auto* api = combo("Graphics API", 92, 116, &LauncherSettings::SetGraphicsApi);
-		api->addItem("D3D12", "d3d12");
-		api->addItem("Vulkan", "vulkan");
-		m_capture = combo("GPU Capture", 136, 136, &LauncherSettings::SetCaptureProvider);
-		m_capture->setToolTip("Attach a capture tool when the Editor starts.");
+		m_graphicsApi = combo("Graphics API", 92, 116);
+		m_graphicsApi->addItem("D3D12", "d3d12");
+		m_graphicsApi->addItem("Vulkan", "vulkan");
+		m_capture = combo("GPU Capture", 136, 136);
+		m_capture->setToolTip("Attach an installed GPU capture tool when the Editor starts.");
+		for (auto provider : ExternalCaptureProviders)
+		{
+			m_capture->addItem(QString::fromUtf8(ExternalCaptureProviderDisplayName(provider)), static_cast<int>(provider));
+		}
 
-		std::error_code error;
-		const bool bHasSources = std::filesystem::is_regular_file(m_workspace / "CMakeLists.txt", error);
-		auto* crash = new LauncherGpuCrashPanel(bHasSources, m_settings, footer);
-		crash->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+		auto* crash = new QWidget(footer);
+		crash->setObjectName("FooterContextItem");
+		auto* crashLayout = new QVBoxLayout(crash);
+		crashLayout->setContentsMargins(0, 0, 0, 0);
+		crashLayout->setSpacing(0);
+		auto* crashLabel = new QLabel("GPU Crash Debugging", crash);
+		crashLabel->setObjectName("FooterFieldLabel");
+		m_gpuCrashDebugging = new QCheckBox("Enabled", crash);
+		m_gpuCrashDebugging->setFixedHeight(26);
+		m_gpuCrashDebugging->setAccessibleName(crashLabel->text());
+		m_gpuCrashDebugging->setToolTip("Launch the diagnostic build with Aftermath and GPU breadcrumbs enabled.");
+		crashLabel->setBuddy(m_gpuCrashDebugging);
+		crashLayout->addWidget(crashLabel);
+		crashLayout->addWidget(m_gpuCrashDebugging);
 		row->addWidget(crash, 0, Qt::AlignVCenter);
 		divider();
-		auto* configuration = combo("Configuration", 140, 180, &LauncherSettings::SetBuildConfiguration);
-		configuration->addItem("Development", "development");
-		configuration->addItem("Debug", "debug");
-		configuration->addItem("Shipping", "shipping");
+		m_configuration = combo("Configuration", 140, 180);
+		m_configuration->addItem("Development", "Development");
+		m_configuration->addItem("Debug", "Debug");
+		m_configuration->addItem("Shipping", "Shipping");
+
+		connect(m_mode, &QComboBox::activated, this, &LauncherMainWindow::RefreshCaptureSelector);
+		connect(m_configuration, &QComboBox::activated, this, &LauncherMainWindow::RefreshCaptureSelector);
+		connect(m_graphicsApi, &QComboBox::activated, this, &LauncherMainWindow::RefreshCaptureSelector);
+		connect(m_graphicsApi, &QComboBox::activated, this, &LauncherMainWindow::RefreshCatalog);
+		connect(m_gpuCrashDebugging, &QCheckBox::toggled, this, &LauncherMainWindow::RefreshCaptureSelector);
+		connect(m_gpuCrashDebugging, &QCheckBox::toggled, this, &LauncherMainWindow::RefreshCatalog);
 		return footer;
 	}
 
 	void LauncherMainWindow::RefreshCaptureSelector()
 	{
-		const auto& selectedProfile = m_settings.RunMode() == "editor" ? m_settings.EditorProfile() : m_settings.GameProfile();
-		const auto profile = selectedProfile.toStdString();
-		const auto api = m_settings.GraphicsApi().toStdString();
-
-		const QSignalBlocker blocker(m_capture);
-		m_capture->clear();
+		const bool bEditor = m_mode->currentData().toBool();
+		const bool bDevelopmentEditor = bEditor && m_configuration->currentData().toString() != "Shipping";
+		const bool bCaptureAvailable = bDevelopmentEditor && !m_gpuCrashDebugging->isChecked();
+		const bool bD3d12 = m_graphicsApi->currentData().toString() == "d3d12";
 		auto* model = static_cast<QStandardItemModel*>(m_capture->model());
-		for (auto provider : ExternalCaptureProviders)
+		for (int index = 0; index < m_capture->count(); ++index)
 		{
-			const auto availability = InspectExternalCaptureProvider(provider, api, profile);
-			m_capture->addItem(QString::fromUtf8(ExternalCaptureProviderDisplayName(provider)), QString::fromUtf8(ExternalCaptureProviderToString(provider)));
-			auto* item = model->item(m_capture->count() - 1);
-			item->setEnabled(availability.Available());
-			item->setToolTip(QString::fromStdString(availability.Detail));
-			item->setAccessibleDescription(item->toolTip());
-			if (availability.Available() && provider == m_settings.CaptureProvider())
-			{
-				m_capture->setCurrentIndex(item->row());
-			}
+			const auto provider = static_cast<ExternalCaptureProvider>(m_capture->itemData(index).toInt());
+			const bool bApiSupported = bD3d12 || provider == ExternalCaptureProvider::RenderDoc;
+			const bool bCaptureSupported = bCaptureAvailable && bApiSupported;
+			model->item(index)->setEnabled(provider == ExternalCaptureProvider::None || bCaptureSupported);
 		}
 
-		const auto effectiveProvider = m_capture->currentData().toString();
-		if (effectiveProvider.toStdString() != ExternalCaptureProviderToString(m_settings.CaptureProvider()))
+		if (!model->item(m_capture->currentIndex())->isEnabled())
 		{
-			m_settings.SetCaptureProvider(effectiveProvider);
+			m_capture->setCurrentIndex(0);
 		}
 	}
 }

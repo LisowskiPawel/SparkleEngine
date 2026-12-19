@@ -1,12 +1,12 @@
 #pragma once
 
-#include "Level/LevelDesc.h"
+#include "Assets/Public/Level/LevelDesc.h"
 
 #include <exception>
 #include <filesystem>
 #include <stop_token>
 
-class LevelAsset;
+struct LevelAsset;
 struct enkiTaskScheduler;
 struct enkiPinnedTask;
 
@@ -24,7 +24,6 @@ public:
 	void Submit() noexcept;
 	bool IsSettled() const noexcept;
 	void Cancel() noexcept;
-	void Wait() noexcept;
 	void Accept(LevelAsset& level);
 
 private:

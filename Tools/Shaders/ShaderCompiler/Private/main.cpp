@@ -1,6 +1,6 @@
 #include "Cli/ShaderCompilerCli.h"
 #include "Core/Public/Environment/EnvironmentVariables.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "ToolMain.h"
 #include "ToolOutputPaths.h"

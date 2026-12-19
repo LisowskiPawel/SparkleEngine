@@ -1,9 +1,7 @@
-#include "PCH.h"
-
 #include "Viewport/EditorViewportSettings.h"
 #include "Viewport/EditorViewportSettingsSerialization.h"
 
-#include "Core/Public/Paths/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/ProductUserStatePaths.h"
 
 #include <fstream>
 #include <system_error>

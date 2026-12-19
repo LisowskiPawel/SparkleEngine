@@ -1,32 +1,20 @@
 #include "Levels/CookedContentReadiness.h"
-#include "Core/Public/Assets/DefaultTexture.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/DefaultTexture.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "RHI/Public/Shaders/ShaderMap.h"
 #include "RHI/Public/Textures/CookedTextureAsset.h"
 
 #include <algorithm>
-#include <array>
 #include <fstream>
-#include <system_error>
 
 namespace SparkleLauncher
 {
-	bool CookedContentReadiness::IsReady() const noexcept
-	{
-		return bTexturesReady && Shaders == CookedShaderPublicationState::Ready;
-	}
-
 	static bool CookedTexturesArePresent(const std::filesystem::path& cooked)
 	{
 		const auto textures = cooked / "Textures";
-		std::error_code error;
-		for (const auto* marker : {".publication-incomplete", "Defaults/.publication-incomplete"})
-		{
-			if (std::filesystem::exists(textures / marker, error) || error)
-			{
-				return false;
-			}
-		}
+		const Files::FileSetReadScope publication(textures / "Defaults");
 		return std::ranges::all_of(
 		    DefaultTextureDescs,
 		    [&textures](const DefaultTextureDesc& texture)
@@ -34,18 +22,25 @@ namespace SparkleLauncher
 			    std::ifstream stream(textures / texture.path, std::ios::binary);
 			    CookedTextureAssetHeader header;
 			    CookedTextureMipHeader firstMip;
-			    return stream.read(reinterpret_cast<char*>(&header), sizeof(header)) && header.HasExpectedMagic() && header.mipCount != 0
-			        && stream.read(reinterpret_cast<char*>(&firstMip), sizeof(firstMip)) && firstMip.dataSize != 0
-			        && stream.seekg(firstMip.dataSize - 1, std::ios::cur).get() != std::char_traits<char>::eof();
+			    const bool bReadHeader = static_cast<bool>(stream.read(reinterpret_cast<char*>(&header), sizeof(header)));
+			    const bool bHasMips = header.HasExpectedMagic() && header.mipCount != 0;
+			    if (!bReadHeader || !bHasMips)
+			    {
+				    return false;
+			    }
+			    const bool bReadMip = static_cast<bool>(stream.read(reinterpret_cast<char*>(&firstMip), sizeof(firstMip)));
+			    const bool bHasData = bReadMip && firstMip.dataSize != 0;
+			    return bHasData && stream.seekg(firstMip.dataSize - 1, std::ios::cur).get() != std::char_traits<char>::eof();
 		    });
 	}
 
-	static bool MatchesShaderPublication(const std::filesystem::path& mapPath, const std::filesystem::path& libraryPath, ShaderTarget target)
+	static bool CookedShadersArePresent(const std::filesystem::path& shaders, ShaderTarget target)
 	{
-		std::ifstream map(mapPath, std::ios::binary | std::ios::ate);
-		std::ifstream library(libraryPath, std::ios::binary | std::ios::ate);
-		const auto mapBytes = map.tellg();
-		const auto libraryBytes = library.tellg();
+		const Files::FileSetReadScope publication(shaders);
+		std::ifstream map(Filesystem::BuildGlobalShaderMapPath(shaders), std::ios::binary | std::ios::ate);
+		std::ifstream library(Filesystem::BuildCookedShaderLibraryPath(shaders), std::ios::binary | std::ios::ate);
+		const std::streamoff mapBytes = map.tellg();
+		const std::streamoff libraryBytes = library.tellg();
 		GlobalShaderMapHeader mapHeader;
 		CookedShaderLibraryHeader libraryHeader;
 		const bool bReadMap = static_cast<bool>(map.seekg(0).read(reinterpret_cast<char*>(&mapHeader), sizeof(mapHeader)));
@@ -59,9 +54,12 @@ namespace SparkleLauncher
 		const bool bExpectedMagic = mapHeader.Magic == kGlobalShaderMapMagic && libraryHeader.Magic == kCookedShaderLibraryMagic;
 		const bool bSamePublication = mapHeader.PublicationHash != 0 && mapHeader.PublicationHash == libraryHeader.PublicationHash;
 		const bool bHasCode = libraryHeader.RecordCount != 0 && libraryHeader.CodeBlobSizeInBytes != 0;
-		const bool bMapComplete = static_cast<std::uintmax_t>(static_cast<std::streamoff>(mapBytes)) >= mapEntriesEnd;
-		const bool bLibraryComplete = static_cast<std::uintmax_t>(static_cast<std::streamoff>(libraryBytes)) == libraryEnd;
-		if (!bExpectedMagic || !bSamePublication || !bHasCode || !bMapComplete || !bLibraryComplete)
+		const bool bMapComplete = static_cast<std::uintmax_t>(mapBytes) >= mapEntriesEnd;
+		const bool bLibraryComplete = static_cast<std::uintmax_t>(libraryBytes) == libraryEnd;
+		const bool bMatchingHeaders = bExpectedMagic && bSamePublication;
+		const bool bCompleteFiles = bMapComplete && bLibraryComplete;
+		const bool bValidPublication = bMatchingHeaders && bCompleteFiles;
+		if (!bValidPublication || !bHasCode)
 		{
 			return false;
 		}
@@ -80,29 +78,16 @@ namespace SparkleLauncher
 		return false;
 	}
 
-	static CookedShaderPublicationState InspectCookedShaderPublication(const std::filesystem::path& cookedShaderDirectory, ShaderTarget target)
-	{
-		std::error_code errorCode;
-		if (std::filesystem::exists(cookedShaderDirectory / ".publication-incomplete", errorCode) || errorCode)
-		{
-			return CookedShaderPublicationState::Invalid;
-		}
-
-		const std::array requiredArtifacts = {Filesystem::BuildGlobalShaderMapPath(cookedShaderDirectory), Filesystem::BuildCookedShaderLibraryPath(cookedShaderDirectory)};
-
-		for (const auto& artifact : requiredArtifacts)
-		{
-			if (!std::filesystem::is_regular_file(artifact, errorCode) || std::filesystem::file_size(artifact, errorCode) == 0 || errorCode)
-			{
-				return CookedShaderPublicationState::Missing;
-			}
-		}
-		return MatchesShaderPublication(requiredArtifacts[0], requiredArtifacts[1], target) ? CookedShaderPublicationState::Ready : CookedShaderPublicationState::Invalid;
-	}
-
-	CookedContentReadiness InspectCookedContentReadiness(const std::filesystem::path& cooked, std::string_view graphicsApi)
+	bool HasPreparedSharedContent(const std::filesystem::path& cooked, std::string_view graphicsApi)
 	{
 		const auto target = GetRuntimeShaderTarget(graphicsApi == "vulkan" ? ShaderBinaryFormat::SpirV : ShaderBinaryFormat::Dxil);
-		return CookedContentReadiness{.bTexturesReady = CookedTexturesArePresent(cooked), .Shaders = InspectCookedShaderPublication(cooked / "Shaders", target)};
+		try
+		{
+			return CookedTexturesArePresent(cooked) && CookedShadersArePresent(cooked / "Shaders", target);
+		}
+		catch (const Diagnostics::Error&)
+		{
+			return false;
+		}
 	}
 }

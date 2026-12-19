@@ -11,8 +11,6 @@
 class EditorViewportSession final
 {
 public:
-	EditorViewportSession();
-
 	void SynchronizeWorld(std::span<const WorldCameraReadData> cameras, std::uint64_t worldGeneration) noexcept;
 	RenderViewCameraData UpdateCamera(const CameraInputIntent& intent, float deltaSeconds, RenderViewportExtent extent) noexcept;
 

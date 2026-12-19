@@ -1,61 +1,67 @@
-#pragma once
+﻿#pragma once
 
 #include "Input/InputSystem.h"
 #include "Input/InputState.h"
-#include "Input/Dispatch/InputEventDispatcher.h"
-#include "Input/Routing/InputFocusRouter.h"
 #include "Events/ScopedEventHandle.h"
-
+#include <SDL3/SDL_rect.h>
 #include <array>
-#include <cstddef>
+#include <deque>
 #include <optional>
+#include <vector>
 
-struct SDL_MouseButtonEvent;
+enum class InputCancellation : std::uint8_t;
 struct SdlWindowEvent;
+struct SDL_KeyboardEvent;
+struct SDL_MouseButtonEvent;
+struct SDL_MouseMotionEvent;
 
 struct InputSystem::State final
 {
-	static constexpr std::size_t RoutedLayerCount = static_cast<std::size_t>(InputLayer::Count) - 1;
-
-	struct PointerAction final
+	struct Subscription final
 	{
-		explicit PointerAction(PointerAction*& active) noexcept;
-		~PointerAction();
+		InputCallback Callback;
+		EventHandle Handle;
+		InputLayer Layer;
+		DispatchMode Mode;
 
-		PointerAction*& Slot;
-		PointerAction* Previous;
-		bool bCanceled = false;
+		bool Matches(InputLayer layer, DispatchMode mode) const noexcept;
 	};
 
-	void HandleWindowEvent(const SdlWindowEvent& event);
-	void RouteMouseButton(const SDL_MouseButtonEvent& event);
-	InputState& GetRoutedState(InputLayer layer) noexcept;
-	void SetActiveLayer(InputLayer layer);
+	struct RoutedEvent final
+	{
+		InputEvent Event;
+		InputLayer Layer;
+		std::uint64_t Epoch;
+	};
 
+	void HandleWindowEvent(const SdlWindowEvent& message);
+	void RouteKeyboardEvent(const SDL_KeyboardEvent& event);
+	void RouteMouseButtonEvent(const SDL_MouseButtonEvent& event);
+	void RouteMouseMotionEvent(const SDL_MouseMotionEvent& event);
+	void RouteMouseWheelEvent(const SdlWindowEvent& message);
+	InputLayer ResolveKeyboardLayer() const noexcept;
+
+	void TrackEvent(InputState& state, const InputEvent& event) noexcept;
+	void Publish(const InputEvent& event, InputLayer layer);
+	void Dispatch(const InputEvent& event, InputLayer layer, std::optional<DispatchMode> mode);
+	InputLayer ResolvePointLayer(MousePosition position) const noexcept;
+	void Focus(InputLayer layer);
+	void Cancel(InputCancellation scope);
+	void Release(const InputState& state, InputLayer layer, InputCancellation scope);
 	bool ReleaseRelativeMode();
-	static bool DisableNativeRelativeMode(Window& window);
 
-	void CancelInput();
-	void CancelPointerInput();
-	void CancelLayer(InputLayer layer);
-	void CancelPointerActions() noexcept;
-
-	void ReleaseStateKeys(const InputState& state, InputLayer layer);
-	void ReleaseStateMouseButtons(const InputState& state, InputLayer layer);
-
-	template <typename TEvent> void ProcessEvent(const TEvent& event);
-
-	static void UpdateStateFromEvent(InputState& state, const KeyboardEvent& event);
-	static void UpdateStateFromEvent(InputState& state, const MouseButtonEvent& event);
-	static void UpdateStateFromEvent(InputState& state, const MouseMoveEvent& event);
-	static void UpdateStateFromEvent(InputState& state, const MouseWheelEvent& event);
-
-	InputEventDispatcher Dispatcher;
-	InputFocusRouter FocusRouter;
-	InputState GlobalState;
-	std::array<InputState, RoutedLayerCount> LayerStates;
-	std::optional<InputLayer> MouseCaptureLayer;
-	PointerAction* ActivePointerAction = nullptr;
+	std::vector<std::shared_ptr<Subscription>> Subscriptions;
+	std::deque<RoutedEvent> Deferred;
+	std::uint32_t NextSubscriptionId = 0;
+	bool bDraining = false;
+	std::array<InputState, static_cast<std::size_t>(InputLayer::Count)> Layers;
+	std::array<std::uint64_t, static_cast<std::size_t>(InputLayer::Count)> LayerEpochs{};
+	std::uint64_t PointerEpoch = 0;
+	InputLayer FocusedLayer = InputLayer::Gameplay;
+	SDL_FRect Viewport{};
+	bool bEditorRouting = false;
+	bool bInteractionDisabled = false;
+	bool bCaptured = false;
 	Window* BoundWindow = nullptr;
 	ScopedEventHandle WindowEventHandle;
 	ScopedEventHandle WindowCancellationHandle;

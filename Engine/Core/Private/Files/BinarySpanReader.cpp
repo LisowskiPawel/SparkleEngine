@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Core/Public/Files/BinarySpanReader.h"
 
 namespace Files
@@ -34,21 +32,13 @@ namespace Files
 
 	bool BinarySpanReader::ReadString(std::size_t byteCount, std::string& outValue, std::string& outErrorMessage)
 	{
-		if (!CanRead(byteCount))
+		std::span<const std::uint8_t> bytes;
+		if (!ReadBytes(byteCount, bytes, outErrorMessage))
 		{
-			outErrorMessage = "Unexpected end of binary byte payload";
 			return false;
 		}
-		if (byteCount == 0)
-		{
-			outValue.clear();
-		}
-		else
-		{
-			outValue.assign(reinterpret_cast<const char*>(m_bytes.data() + m_offset), byteCount);
-		}
-		m_offset += byteCount;
+		const char* text = bytes.empty() ? "" : reinterpret_cast<const char*>(bytes.data());
+		outValue.assign(text, byteCount);
 		return true;
 	}
-
 }

@@ -1,5 +1,6 @@
 #include "Gui/Shell/LauncherMainWindow.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
+#include "Core/Public/Strings/StringUtils.h"
 #include "ToolMain.h"
 #include "ToolOutputPaths.h"
 
@@ -10,17 +11,19 @@ namespace SparkleLauncher
 {
 	static int RunLauncher(int argc, char** argv)
 	{
+		std::filesystem::path requested;
+		for (int index = 1; index + 1 < argc; ++index)
+		{
+			if (std::string_view(argv[index]) == "--root")
+			{
+				requested = Strings::ToWide(argv[index + 1]);
+				break;
+			}
+		}
+
 		QApplication application(argc, argv);
 		application.setApplicationName("Sparkle Launcher");
 		application.setOrganizationName("Sparkle Engine");
-
-		std::filesystem::path requested;
-		const auto arguments = application.arguments();
-		const int rootOption = arguments.indexOf("--root");
-		if (rootOption >= 0 && rootOption + 1 < arguments.size())
-		{
-			requested = arguments[rootOption + 1].toStdWString();
-		}
 		const auto workspace = Filesystem::FindWorkspaceRoot(requested);
 		if (!workspace)
 		{

@@ -34,6 +34,7 @@ target_precompile_headers(SourceImporters PRIVATE
 target_link_libraries(SourceImporters
     PUBLIC
         SparkleCore
+        SparkleAssets
     PRIVATE
         cgltf
         mikktspace

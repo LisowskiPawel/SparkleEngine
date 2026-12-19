@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Public/Strings/StringTableBuilder.h"
+#include "Cooking/Publication/StringTableBuilder.h"
 #include "RHI/Public/Shaders/ShaderReflection.h"
 #include "Compiler/Output/ShaderReflection.h"
 
@@ -15,11 +15,6 @@ struct ShaderReflectionTables
 {
 	std::vector<CookedShaderReflectionRecord> reflectionRecords;
 	std::vector<CookedShaderResourceBindingRecord> resourceBindings;
-	std::vector<CookedShaderConstantBufferRecord> constantBuffers;
-	std::vector<CookedShaderConstantBufferMemberRecord> constantBufferMembers;
-	std::vector<CookedShaderInputElementRecord> inputElements;
-	std::vector<CookedShaderPushConstantRangeRecord> pushConstantRanges;
-	std::vector<CookedShaderSpecializationConstantRecord> specializationConstants;
 };
 
 void AppendShaderReflection(const ShaderReflection& reflection, Strings::StringTableBuilder& strings, ShaderReflectionTables& tables);

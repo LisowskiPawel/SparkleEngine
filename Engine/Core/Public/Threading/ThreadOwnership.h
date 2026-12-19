@@ -4,13 +4,12 @@
 
 #include <source_location>
 #include <string>
-#include <string_view>
 #include <thread>
 
 namespace Threading
 {
 	// Sets the native thread name used by debuggers and profilers.
-	SPARKLE_CORE_API void SetCurrentThreadRole(std::string_view role) noexcept;
+	SPARKLE_CORE_API void SetCurrentThreadRole(const wchar_t* role) noexcept;
 
 	class SPARKLE_CORE_API OwnerThread final
 	{

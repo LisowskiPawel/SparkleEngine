@@ -13,20 +13,15 @@ namespace Environment
 		{
 			return false;
 		}
-
-		char* rawValue = nullptr;
-		size_t requiredLength = 0;
-		const bool bRead = _dupenv_s(&rawValue, &requiredLength, name) == 0;
-		const bool bHasBuffer = rawValue != nullptr;
-		const bool bNonempty = bHasBuffer && requiredLength > 1;
-		if (!bRead || !bNonempty)
+		char* raw = nullptr;
+		std::size_t bytes = 0;
+		const auto status = _dupenv_s(&raw, &bytes, name);
+		const std::unique_ptr<char, decltype(&std::free)> value(raw, &std::free);
+		if (status != 0 || bytes <= 1)
 		{
-			std::free(rawValue);
 			return false;
 		}
-
-		outValue.assign(rawValue, requiredLength - 1);
-		std::free(rawValue);
+		outValue.assign(value.get(), bytes - 1);
 		return true;
 	}
 

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedMaterialAsset.h"
-#include "GameFramework/Public/Assets/Cooked/CookedTextureReference.h"
+#include "Assets/Public/Cooked/CookedMaterialAsset.h"
+#include "Assets/Public/Cooked/CookedTextureReference.h"
 
 #include <vector>
 

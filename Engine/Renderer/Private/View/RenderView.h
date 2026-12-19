@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Public/Math/Frustum.h"
+#include "View/Frustum.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"

@@ -1,8 +1,6 @@
-#include "PCH.h"
-
 #include "WorldEditCommandQueue.h"
 
-#include "Level/Parsing/SkySectionParser.h"
+#include "Assets/Public/Level/LevelDocument.h"
 #include "World/GameWorldState.h"
 #include "World/Resources/MaterialVariantResourceStore.h"
 
@@ -79,30 +77,23 @@ void WorldEditCommandQueue::ApplyPayload(WorldEditPayload& payload, ECS::GameWor
 		}
 		else if constexpr (std::is_same_v<T, SetLocalTransformCommand>)
 		{
-			(void) state.WriteTransform(command.Entity, command.Value);
+			state.WriteTransform(command.Entity, command.Value);
 		}
 		else if constexpr (std::is_same_v<T, SetCameraDescriptionCommand>)
 		{
-			(void) state.WriteCameraDesc(command.Entity, command.Value);
+			state.WriteCameraDesc(command.Entity, command.Value);
 		}
 		else if constexpr (std::is_same_v<T, SetEntityVisibilityCommand>)
 		{
-			(void) state.WriteVisibility(command.Entity, command.bValue);
+			state.WriteVisibility(command.Entity, command.bValue);
 		}
 		else if constexpr (std::is_same_v<T, SetLightDescriptionCommand>)
 		{
-			(void) state.WriteLight(command.Entity, std::move(command.Value));
+			state.WriteLight(command.Entity, std::move(command.Value));
 		}
 		else if constexpr (std::is_same_v<T, SetSkyEnvironmentCommand>)
 		{
-			if (command.Value)
-			{
-				state.WriteSkyEnvironment(std::move(*command.Value));
-			}
-			else
-			{
-				state.RemoveSkyEnvironment();
-			}
+			state.WriteSkyEnvironment(std::move(command.Value));
 		}
 		else if constexpr (std::is_same_v<T, SetMaterialVariantCommand>)
 		{

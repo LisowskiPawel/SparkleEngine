@@ -1,12 +1,11 @@
-#include "PCH.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 
 #include "Textures/CookedTextureLoader.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Files/FileSetPublication.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
 #include "RHI/Public/Textures/CookedTextureAsset.h"
 
 #include <format>
@@ -27,7 +26,9 @@ static PixelFormat ValidateHeader(const CookedTextureAssetHeader& header, const 
 	const bool bWidthInRange = header.width > 0 && header.width <= kMaximumCookedTextureDimension;
 	const bool bHeightInRange = header.height > 0 && header.height <= kMaximumCookedTextureDimension;
 	const auto format = PixelFormatFromSerializedTextureFormat(header.format);
-	if (!bWidthInRange || !bHeightInRange || !PixelFormatHasColorAspect(format))
+	const bool bExtentInRange = bWidthInRange && bHeightInRange;
+	const bool bColorTexture = bExtentInRange && PixelFormatHasColorAspect(format);
+	if (!bColorTexture)
 	{
 		throw Diagnostics::Error("Cooked texture asset header has invalid dimensions or format for '" + resolvedPath.string() + "'");
 	}
@@ -71,7 +72,8 @@ static void ValidateMipHeader(
 	const auto mipIndex = subresourceIndex % header.mipCount;
 	const auto width = std::max(1u, header.width >> mipIndex);
 	const auto height = std::max(1u, header.height >> mipIndex);
-	if (mipHeader.width != width || mipHeader.height != height || mipHeader.reserved != 0)
+	const bool bExtentMatches = mipHeader.width == width && mipHeader.height == height;
+	if (!bExtentMatches || mipHeader.reserved != 0)
 	{
 		throw Diagnostics::Error(std::format("Cooked texture asset '{}' has an invalid mip header at index {}", resolvedPath.string(), mipIndex));
 	}

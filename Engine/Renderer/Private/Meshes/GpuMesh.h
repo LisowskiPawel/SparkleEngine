@@ -7,7 +7,7 @@
 #include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
-#include "Scene/Meshes/MeshSkinningData.h"
+#include "Assets/Public/Scene/Meshes/MeshSkinningData.h"
 
 #include <DirectXMath.h>
 

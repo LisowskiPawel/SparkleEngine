@@ -3,59 +3,31 @@
 #include "Gui/Widgets/LauncherLayoutWidgets.h"
 #include "Gui/Style/LauncherUiDesign.h"
 
-#include "ToolOutputPaths.h"
-
 #include <QtCore/QCoreApplication>
-#include <QtCore/Qt>
 #include <QtGui/QPixmap>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QVBoxLayout>
 
-#include <array>
-#include <string>
 #include <system_error>
 
 namespace SparkleLauncher
 {
-
-	static std::filesystem::path FindSceneArtwork(const std::filesystem::path& workspaceRoot, const QString& fileName)
+	static std::filesystem::path ResolveHeroArtwork(const std::filesystem::path& workspaceRoot)
 	{
-		if (fileName.isEmpty())
+		const auto source = workspaceRoot / "Tools/Launcher/SparkleLauncher/Assets/Visuals/showcase-hero.png";
+		std::error_code error;
+		if (std::filesystem::is_regular_file(source, error))
 		{
-			return {};
+			return source;
 		}
-
-		const std::string assetName = fileName.toStdString();
-		const std::filesystem::path applicationVisualPath = std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString()) / "Visuals" / assetName;
-		const SparkleTools::ToolOutputPaths outputs = SparkleTools::ResolveToolOutputPaths(workspaceRoot);
-
-		const std::array<std::filesystem::path, 4> candidates = {
-		    workspaceRoot / "Tools" / "Launcher" / "SparkleLauncher" / "Assets" / "Visuals" / assetName,
-		    applicationVisualPath,
-		    outputs.DiagnosticsRoot / "launcher-visual-assets" / assetName,
-		    outputs.DiagnosticsRoot / "launcher-visual-assets" / (std::filesystem::path(assetName).stem().string() + ".png")};
-
-		for (const std::filesystem::path& candidate : candidates)
-		{
-			std::error_code errorCode;
-			if (std::filesystem::is_regular_file(candidate, errorCode) && !errorCode)
-			{
-				return candidate;
-			}
-		}
-
-		return {};
+		return std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString()) / "Visuals/showcase-hero.png";
 	}
 
 	QFrame* CreateSceneHeroCard(const std::filesystem::path& workspaceRoot, QWidget* parent)
 	{
-		QPixmap heroPixmap;
-		const std::filesystem::path artworkPath = FindSceneArtwork(workspaceRoot, "showcase-hero.png");
-		if (!artworkPath.empty())
-		{
-			heroPixmap.load(QString::fromStdWString(artworkPath.wstring()));
-		}
+		const auto artwork = ResolveHeroArtwork(workspaceRoot);
+		const QPixmap heroPixmap(QString::fromStdWString(artwork.wstring()));
 
 		SceneHeroCardWidget* card = new SceneHeroCardWidget(heroPixmap, parent);
 		card->setObjectName("CommandHeroCard");
@@ -79,5 +51,4 @@ namespace SparkleLauncher
 
 		return card;
 	}
-
 }

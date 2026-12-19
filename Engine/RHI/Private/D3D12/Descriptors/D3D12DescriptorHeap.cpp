@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "D3D12/Diagnostics/D3D12Verify.h"
 #include "D3D12/Descriptors/D3D12DescriptorHeap.h"
 
 #include <format>
@@ -15,7 +16,7 @@ D3D12DescriptorHeap::D3D12DescriptorHeap(D3D12Rhi& rhi, D3D12_DESCRIPTOR_HEAP_TY
 	m_desc.Flags = flags;
 	m_desc.NumDescriptors = descriptorCount != 0 ? descriptorCount : GetNumDescriptors();
 
-	CHECK(m_rhi->GetDevice()->CreateDescriptorHeap(&m_desc, IID_PPV_ARGS(m_heap.ReleaseAndGetAddressOf())));
+	CHECK_D3D12(m_rhi->GetDevice()->CreateDescriptorHeap(&m_desc, IID_PPV_ARGS(m_heap.ReleaseAndGetAddressOf())));
 	m_heap->SetName(name);
 }
 

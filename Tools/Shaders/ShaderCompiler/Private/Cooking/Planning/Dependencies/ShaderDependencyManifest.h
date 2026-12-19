@@ -2,7 +2,6 @@
 
 #include "RHI/Public/Shaders/ShaderMap.h"
 
-#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -21,7 +20,7 @@ struct ShaderDependencyRecord final
 class ShaderDependencyManifest final
 {
 public:
-	static ShaderDependencyManifest ReadRequired(const std::filesystem::path& path);
+	static ShaderDependencyManifest Read(const std::filesystem::path& path);
 	static std::optional<ShaderDependencyManifest> ReadForUpdate(const std::filesystem::path& path);
 	static void Write(const ShaderDependencyManifest& manifest, const std::filesystem::path& path);
 
@@ -32,7 +31,5 @@ public:
 	bool MatchesShaderTypes(std::span<const ShaderTypeId> shaderTypes) const noexcept;
 
 private:
-	static ShaderDependencyManifest Read(const std::filesystem::path& path);
-
 	std::vector<ShaderDependencyRecord> m_records;
 };

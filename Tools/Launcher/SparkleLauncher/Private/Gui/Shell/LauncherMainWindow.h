@@ -1,12 +1,11 @@
 #pragma once
 
-#include "Gui/App/LauncherSettings.h"
-
 #include <QtWidgets/QMainWindow>
 
 #include <filesystem>
 #include <thread>
 
+class QCheckBox;
 class QComboBox;
 
 namespace SparkleLauncher
@@ -26,9 +25,12 @@ namespace SparkleLauncher
 		void RequestLevel(const QString& id, bool bSync);
 
 		std::filesystem::path m_workspace;
-		LauncherSettings m_settings;
 		LauncherSceneCatalog* m_catalog = nullptr;
+		QComboBox* m_mode = nullptr;
+		QComboBox* m_graphicsApi = nullptr;
 		QComboBox* m_capture = nullptr;
+		QComboBox* m_configuration = nullptr;
+		QCheckBox* m_gpuCrashDebugging = nullptr;
 		bool m_bBusy = false;
 		std::jthread m_worker;
 	};

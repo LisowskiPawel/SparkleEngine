@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Gltf/Geometry/GltfGeometryImporter.h"
 
 #include "Gltf/Geometry/GltfMeshGeometryExtractor.h"
@@ -10,7 +8,6 @@
 
 #include <cgltf.h>
 
-#include <cstdint>
 #include <format>
 
 struct GltfGeometryImporter::NodeImportContext final
@@ -22,32 +19,6 @@ struct GltfGeometryImporter::NodeImportContext final
 	ImportedSkeletonIndex SkeletonIndex = kInvalidImportedSkeletonIndex;
 	std::uint32_t NodeIndex = 0;
 };
-
-std::size_t GltfGeometryImporter::CountImportedMeshInstances(const cgltf_data& data)
-{
-	std::size_t totalPrimitives = 0;
-	for (cgltf_size nodeIndex = 0; nodeIndex < data.nodes_count; ++nodeIndex)
-	{
-		const cgltf_node& node = data.nodes[nodeIndex];
-		if (node.mesh)
-		{
-			std::size_t meshInstanceCount = 1;
-			if (node.has_mesh_gpu_instancing && node.mesh_gpu_instancing.attributes_count > 0)
-			{
-				const cgltf_accessor* firstAccessor = node.mesh_gpu_instancing.attributes[0].data;
-				if (firstAccessor == nullptr)
-				{
-					throw Diagnostics::Error("glTF mesh GPU instancing has no transform accessor.");
-				}
-				meshInstanceCount = firstAccessor->count;
-			}
-
-			totalPrimitives += node.mesh->primitives_count * meshInstanceCount;
-		}
-	}
-
-	return totalPrimitives;
-}
 
 std::string GltfGeometryImporter::BuildPrimitiveLabel(const cgltf_node& node, std::size_t primitiveIndex)
 {
@@ -144,6 +115,10 @@ ImportedMeshPrimitiveIndex GltfGeometryImporter::ResolveImportedPrimitive(
 	primitiveEntry.geometry = std::move(meshGeometry);
 	primitiveEntry.sourceMeshIndex = sourceMeshIndex;
 	primitiveEntry.sourcePrimitiveIndex = primitiveIndex;
+	if (const char* name = context.Node.mesh->name)
+	{
+		primitiveEntry.sourceMeshName = name;
+	}
 	const ImportedMeshPrimitiveIndex importedPrimitiveIndex = static_cast<ImportedMeshPrimitiveIndex>(importedScene.meshPrimitives.size());
 	importedScene.meshPrimitives.push_back(std::move(primitiveEntry));
 	return importedPrimitiveIndex;

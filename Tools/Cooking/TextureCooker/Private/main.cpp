@@ -1,6 +1,6 @@
 #include "App/TextureCookerApplication.h"
 
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "ToolMain.h"
 #include "ToolOutputPaths.h"
 

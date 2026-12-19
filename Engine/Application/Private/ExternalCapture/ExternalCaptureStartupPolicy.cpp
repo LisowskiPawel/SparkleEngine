@@ -1,12 +1,9 @@
-#include "PCH.h"
 #include "ExternalCapture/ExternalCaptureStartupPolicy.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Core/Public/Diagnostics/Verify.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "Renderer/Public/ExternalCapture/ExternalCaptureStartup.h"
 
 #include <optional>
-
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_externalCaptureLaunchLogger, "Application.ExternalCapture");
 
 namespace ExternalCaptureStartupPolicy
 {
@@ -41,7 +38,7 @@ namespace ExternalCaptureStartupPolicy
 			ExternalCaptureProvider provider = ExternalCaptureProvider::None;
 			if (!TryParseExternalCaptureProvider(value, provider))
 			{
-				Diagnostics::Fatal(g_externalCaptureLaunchLogger, __FILE__, __LINE__, "Invalid capture provider. Use none, nsight-graphics, pix or renderdoc.");
+				throw Diagnostics::Error("Invalid capture provider. Use none, nsight-graphics, pix or renderdoc.");
 			}
 
 			return provider;
@@ -49,7 +46,7 @@ namespace ExternalCaptureStartupPolicy
 
 		if (Strings::StartsWithIgnoreCase(token, "-Attach"))
 		{
-			Diagnostics::Fatal(g_externalCaptureLaunchLogger, __FILE__, __LINE__, "Unknown capture attachment request. Use -AttachPix, -AttachNSight or -AttachRenderDoc.");
+			throw Diagnostics::Error("Unknown capture attachment request. Use -AttachPix, -AttachNSight or -AttachRenderDoc.");
 		}
 
 		return std::nullopt;
@@ -69,7 +66,7 @@ namespace ExternalCaptureStartupPolicy
 
 			if (selected.has_value())
 			{
-				Diagnostics::Fatal(g_externalCaptureLaunchLogger, __FILE__, __LINE__, "Select exactly one capture provider; duplicates and injected combinations are unverified.");
+				throw Diagnostics::Error("Select exactly one capture provider; duplicates and injected combinations are unverified.");
 			}
 
 			selected = requested;
@@ -79,22 +76,18 @@ namespace ExternalCaptureStartupPolicy
 	}
 }
 
-ExternalCaptureProvider ResolveExternalCaptureStartupProvider(std::span<const std::string> arguments) noexcept
+ExternalCaptureProvider ResolveExternalCaptureStartupProvider(std::span<const std::string> arguments)
 {
 	if (const auto requested = ExternalCaptureStartupPolicy::ParseRequestedProvider(arguments))
 	{
 		return *requested;
 	}
 
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const auto provider = CVarExternalCaptureStartupProvider.Get();
 	if (ExternalCaptureProviderToString(provider).empty())
 	{
-		Diagnostics::Fatal(g_externalCaptureLaunchLogger, __FILE__, __LINE__, "Invalid startup capture provider.");
+		throw Diagnostics::Error("Invalid startup capture provider.");
 	}
 
 	return provider;
-#else
-	return ExternalCaptureProvider::None;
-#endif
 }

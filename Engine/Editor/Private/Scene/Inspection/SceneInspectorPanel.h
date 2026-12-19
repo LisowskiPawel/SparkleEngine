@@ -13,9 +13,7 @@ public:
 
 private:
 	void BeginWindow(float topInsetPixels) noexcept;
-	void BuildInspectorTabs() noexcept;
-	void DrawSelectionHeader() noexcept;
-	void BuildSelectionInspector() noexcept;
+	void BuildSelectionInspector();
 	void BuildEditStatus() noexcept;
 
 	EditorSceneSession& m_scene;

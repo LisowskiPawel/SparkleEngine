@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Window/Window.h"
 #include "Window/SdlWindowInterop.h"
@@ -8,19 +8,16 @@
 
 struct Window::NativeState final
 {
-	enum class ShowCommand : std::uint8_t
-	{
-		None,
-		Restore,
-		Minimize,
-		Maximize
-	};
-
-	explicit NativeState(Window& owner) noexcept;
 	~NativeState();
+
 	void Initialize(std::string_view title);
-	static SDL_HitTestResult SDLCALL HitTest(SDL_Window* window, const SDL_Point* point, void* userData) noexcept;
-	static LRESULT CALLBACK ObserveCancellation(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR subclassId, DWORD_PTR userData) noexcept;
+
+	void ApplyWindowEvent(const SDL_Event& event) noexcept;
+	void PublishWindowEvent(const SDL_Event& event);
+	void ToggleFullscreen() noexcept;
+
+	static SDL_HitTestResult SDLCALL HitTest(SDL_Window*, const SDL_Point*, void*) noexcept;
+	static LRESULT CALLBACK ObserveCancellation(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR) noexcept;
 	static void ReportSdlFailure(const char* operation) noexcept;
 
 	Window& Owner;
@@ -28,11 +25,12 @@ struct Window::NativeState final
 	SDL_Window* Handle = nullptr;
 	HWND NativeHandle = nullptr;
 	Event<void(const SdlWindowEvent&), 16> Events;
-	SdlWindowEvent* ActiveEvent = nullptr;
+	decltype(&SDL_MinimizeWindow) PendingShow = nullptr;
 	SDL_FRect TitleBar{};
-	bool bPublishedMinimized = false;
 	float DpiScale = 0.0f;
-	ShowCommand PendingShow = ShowCommand::None;
+	std::uint64_t PointerEpoch = 0;
+	std::uint64_t OtherEventEpoch = 0;
+	bool bPublishedMinimized = false;
 	bool bVideoInitialized = false;
 	bool bChangingRelativeMode = false;
 	bool bObservingCancellation = false;

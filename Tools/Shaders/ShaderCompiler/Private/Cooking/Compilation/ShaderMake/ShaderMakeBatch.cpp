@@ -8,10 +8,12 @@
 #include "Cooking/ShaderCookSettings.h"
 #include "Compiler/ShaderCompilerToolchain.h"
 #include "Compiler/ShaderSourcePreprocessor.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/ExecutablePaths.h"
 #include "ToolOutputPaths.h"
+#include "ToolConsole.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 
@@ -226,10 +228,15 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 	const std::uint32_t hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
 	const std::uint32_t workers = std::clamp(settings.maximumParallelCompiles, 1u, std::min(hardwareThreads, 8u));
 	const std::vector<ShaderMakeGroup> groups = GroupProducers(jobs, producerIndices);
-	std::vector<ShaderCompileResult> results(producerIndices.size());
+	const auto total = producerIndices.size();
+	std::vector<ShaderCompileResult> results(total);
+	const auto reportEvery = (total + 9) / 10;
+	std::size_t compiled = 0;
 	for (std::size_t index = 0; index < groups.size(); ++index)
 	{
 		const ShaderMakeGroup& group = groups[index];
+		const auto groupSize = group.Producers.size();
+		ToolConsole::Progress(std::format("Shader variants compiled {}/{} | compiling {} for {}", compiled, total, groupSize, GetShaderTargetName(group.Target)));
 		ShaderMakeStaging staging;
 		WriteCompilerInputs(staging.Directory, group, sources);
 		const auto invocation = RunShaderMake(staging, group, index, workers, ShaderMakeOperation::Compile);
@@ -247,6 +254,14 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 			catch (const std::exception& error)
 			{
 				throw Diagnostics::Error(std::format("Failed to ingest {} - {}", FormatShaderCompileJob(producer.Job), error.what()));
+			}
+			++compiled;
+			if (compiled % reportEvery == 0 || compiled == total)
+			{
+				const auto& request = producer.Job.Request;
+				const std::string_view source = request.VirtualSourcePath;
+				const auto filename = source.substr(source.find_last_of('/') + 1);
+				ToolConsole::Progress(std::format("Shader variants compiled {}/{} | {} ({})", compiled, total, request.ShaderTypeName, filename));
 			}
 		}
 	}

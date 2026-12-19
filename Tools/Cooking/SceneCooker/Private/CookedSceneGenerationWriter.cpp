@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "CookedSceneGenerationWriter.h"
 
 #include "CookedSceneBuild.h"
@@ -8,8 +6,8 @@
 #include "Skeletons/CookedSkeletonAssetWriter.h"
 #include "CookedSceneManifestWriter.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Files/FileSetPublication.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "MaterialCooker.h"
 
 #include <vector>

@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Gltf/Geometry/GltfMeshInstancingImporter.h"
 
 #include "Gltf/GltfAccessorReader.h"
@@ -8,29 +6,24 @@
 
 #include <cgltf.h>
 
-#include <cstdint>
 #include <format>
 #include <limits>
 
-class GltfMeshInstancingContract final
+static void ValidateAccessor(const cgltf_accessor* accessor, cgltf_size expectedCount, cgltf_type expectedType, std::string_view nodeLabel, std::string_view attributeName)
 {
-public:
-	static void ValidateAccessor(const cgltf_accessor* accessor, cgltf_size expectedCount, cgltf_type expectedType, std::string_view nodeLabel, std::string_view attributeName)
+	if (accessor == nullptr)
 	{
-		if (accessor == nullptr)
-		{
-			return;
-		}
-		if (accessor->component_type != cgltf_component_type_r_32f || accessor->type != expectedType)
-		{
-			throw Diagnostics::Error(std::format("glTF node '{}' has an EXT_mesh_gpu_instancing {} accessor with an unsupported component or type.", nodeLabel, attributeName));
-		}
-		if (accessor->count != expectedCount)
-		{
-			throw Diagnostics::Error(std::format("glTF node '{}' has an EXT_mesh_gpu_instancing {} accessor count that differs from its group.", nodeLabel, attributeName));
-		}
+		return;
 	}
-};
+	if (accessor->component_type != cgltf_component_type_r_32f || accessor->type != expectedType)
+	{
+		throw Diagnostics::Error(std::format("glTF node '{}' has an EXT_mesh_gpu_instancing {} accessor with an unsupported component or type.", nodeLabel, attributeName));
+	}
+	if (accessor->count != expectedCount)
+	{
+		throw Diagnostics::Error(std::format("glTF node '{}' has an EXT_mesh_gpu_instancing {} accessor count that differs from its group.", nodeLabel, attributeName));
+	}
+}
 
 const cgltf_accessor* GltfMeshInstancingImporter::FindMeshGpuInstancingAttribute(const cgltf_node& node, std::string_view attributeName)
 {
@@ -68,10 +61,10 @@ GltfMeshGpuInstancingTransforms GltfMeshInstancingImporter::ReadMeshGpuInstancin
 		throw Diagnostics::Error(std::format("glTF node '{}' has EXT_mesh_gpu_instancing data without a supported transform attribute.", nodeLabel));
 	}
 
-	GltfMeshInstancingContract::ValidateAccessor(transforms.translations, countSource->count, cgltf_type_vec3, nodeLabel, "TRANSLATION");
-	GltfMeshInstancingContract::ValidateAccessor(transforms.rotations, countSource->count, cgltf_type_vec4, nodeLabel, "ROTATION");
-	GltfMeshInstancingContract::ValidateAccessor(transforms.scales, countSource->count, cgltf_type_vec3, nodeLabel, "SCALE");
-	GltfMeshInstancingContract::ValidateAccessor(transforms.matrices, countSource->count, cgltf_type_mat4, nodeLabel, "MATRIX");
+	ValidateAccessor(transforms.translations, countSource->count, cgltf_type_vec3, nodeLabel, "TRANSLATION");
+	ValidateAccessor(transforms.rotations, countSource->count, cgltf_type_vec4, nodeLabel, "ROTATION");
+	ValidateAccessor(transforms.scales, countSource->count, cgltf_type_vec3, nodeLabel, "SCALE");
+	ValidateAccessor(transforms.matrices, countSource->count, cgltf_type_mat4, nodeLabel, "MATRIX");
 
 	if (countSource->count == 0 || countSource->count > (std::numeric_limits<std::uint32_t>::max)())
 	{

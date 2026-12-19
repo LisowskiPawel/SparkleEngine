@@ -1,7 +1,8 @@
-﻿#pragma once
+#pragma once
 
 #include "Core/Public/CoreAPI.h"
 
+#include <filesystem>
 #include <memory>
 #include <string_view>
 
@@ -9,6 +10,8 @@
 
 namespace Logging
 {
+	SPARKLE_CORE_API void ConfigureFileLogging(const std::filesystem::path& directory) noexcept;
+
 	class LogCategory final
 	{
 	public:
@@ -23,7 +26,6 @@ namespace Logging
 	private:
 		std::string_view m_name;
 	};
-
 }
 
 #define SPARKLE_DEFINE_LOG_CATEGORY_STATIC(category_name, logger_name) \

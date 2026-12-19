@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Scene/Inspection/SceneCameraInspector.h"
 
 #include "Scene/Inspection/SceneObjectProperties.h"
@@ -6,43 +5,31 @@
 #include "Widgets/UiDetailsWidgets.h"
 #include "World/WorldReadView.h"
 
-#include <cstdio>
+#include <imgui.h>
 
-namespace SceneCameraInspector
+static void DrawCameraLens(const WorldCameraReadData& camera, EditorTransactionHistory& history)
 {
-	static void BuildCameraCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory) noexcept;
-
-	void Build(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory) noexcept
+	using EditorWidgets::EditDetailsFloat;
+	if (!ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
 	{
-		SceneObjectProperties::DrawTransform(camera.Entity, camera.LocalTransform, {0.0f, 0.0f, -4.0f}, transactionHistory);
-		BuildCameraCategory(camera, transactionHistory);
-		SceneObjectProperties::DrawVisibility(camera.Entity, camera.bVisible, transactionHistory);
+		return;
 	}
 
-	static void BuildCameraCategory(const WorldCameraReadData& camera, EditorTransactionHistory& transactionHistory) noexcept
+	const CameraDesc defaults;
+	CameraDesc draft = camera.Description;
+	bool bChanged = EditDetailsFloat("Field of View (deg)", draft.fovYDegrees, 0.1f, 1.0f, 179.0f, "%.1f", &defaults.fovYDegrees);
+	bChanged |= EditDetailsFloat("Near Clip (m)", draft.nearZ, 0.01f, 0.001f, draft.farZ, "%.3f", &defaults.nearZ);
+	bChanged |= EditDetailsFloat("Far Clip (m)", draft.farZ, 1.0f, draft.nearZ, 100000.0f, "%.3f", &defaults.farZ);
+	ImGui::Text("Aspect Ratio: %.3f", camera.AspectRatio);
+	if (bChanged)
 	{
-		const bool bCameraOpen = EditorWidgets::DrawDetailsCategory("Camera");
-
-		if (!bCameraOpen)
-		{
-			return;
-		}
-
-		CameraDesc after = camera.Description;
-		bool bChanged = false;
-		const float defaultFov = 60.0f, defaultNear = 0.1f, defaultFar = 1000.0f;
-
-		bChanged |= EditorWidgets::EditDetailsFloat("Field Of View", after.fovYDegrees, 0.1f, 1.0f, 179.0f, "%.1f", &defaultFov);
-		bChanged |= EditorWidgets::EditDetailsFloat("Near Clip", after.nearZ, 0.01f, 0.001f, after.farZ, "%.3f", &defaultNear);
-		bChanged |= EditorWidgets::EditDetailsFloat("Far Clip", after.farZ, 1.0f, after.nearZ, 100000.0f, "%.3f", &defaultFar);
-
-		char buffer[64] = {};
-		std::snprintf(buffer, sizeof(buffer), "%.3f", camera.AspectRatio);
-		EditorWidgets::DrawDetailsValueRow("Aspect Ratio", buffer);
-
-		if (bChanged)
-		{
-			transactionHistory.Execute(SetCameraDescriptionCommand{camera.Entity, after}, SetCameraDescriptionCommand{camera.Entity, camera.Description}, SceneEditInteraction::Continuous);
-		}
+		history.Execute(SetCameraDescriptionCommand{camera.Entity, draft}, SetCameraDescriptionCommand{camera.Entity, camera.Description}, SceneEditInteraction::Continuous);
 	}
+}
+
+void SceneCameraInspector::Build(const WorldCameraReadData& camera, EditorTransactionHistory& history)
+{
+	SceneObjectProperties::DrawTransform(camera.Entity, camera.LocalTransform, {0.0f, 0.0f, -4.0f}, history);
+	DrawCameraLens(camera, history);
+	SceneObjectProperties::DrawVisibility(camera.Entity, camera.bVisible, history);
 }

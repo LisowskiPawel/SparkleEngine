@@ -1,11 +1,10 @@
 #include "PCH.h"
 
 #include "Gltf/Geometry/GltfMikkTangentContext.h"
+#include "Gltf/Geometry/GltfVertexFrameBuilder.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <cmath>
-#include <cstdint>
 #include <limits>
 #include <utility>
 
@@ -33,7 +32,7 @@ std::vector<DirectX::XMFLOAT4> GltfMikkTangentContext::Generate()
 	}
 	for (std::size_t cornerIndex = 0; cornerIndex < m_cornerTangents.size(); ++cornerIndex)
 	{
-		if (!IsUsableTangent(m_cornerTangents[cornerIndex], m_vertices[m_indices[cornerIndex]].normal))
+		if (!GltfVertexFrameBuilder::IsTangentFrame(m_vertices[m_indices[cornerIndex]].normal, m_cornerTangents[cornerIndex]))
 		{
 			// A collapsed UV triangle has no source-defined tangent direction. MikkTSpace
 			// deliberately leaves some such corners unset; use a stable orthogonal frame
@@ -43,17 +42,6 @@ std::vector<DirectX::XMFLOAT4> GltfMikkTangentContext::Generate()
 	}
 
 	return std::move(m_cornerTangents);
-}
-
-bool GltfMikkTangentContext::IsUsableTangent(const DirectX::XMFLOAT4& tangent, const DirectX::XMFLOAT3& normal) noexcept
-{
-	const float tangentLengthSquared = tangent.x * tangent.x + tangent.y * tangent.y + tangent.z * tangent.z;
-	const float normalLengthSquared = normal.x * normal.x + normal.y * normal.y + normal.z * normal.z;
-	const float tangentNormalDot = tangent.x * normal.x + tangent.y * normal.y + tangent.z * normal.z;
-
-	return std::isfinite(tangent.x) && std::isfinite(tangent.y) && std::isfinite(tangent.z) && std::isfinite(tangent.w) && tangentLengthSquared > kMinimumVectorLengthSquared
-	    && std::abs(tangentLengthSquared - 1.0f) <= kFrameTolerance && std::abs(normalLengthSquared - 1.0f) <= kFrameTolerance && std::abs(tangentNormalDot) <= kFrameTolerance
-	    && (tangent.w == -1.0f || tangent.w == 1.0f);
 }
 
 DirectX::XMFLOAT4 GltfMikkTangentContext::BuildFallbackTangent(const DirectX::XMFLOAT3& normal) noexcept

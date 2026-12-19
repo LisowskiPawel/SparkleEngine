@@ -1,11 +1,11 @@
 #include "../PCH.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 
 #include "RenderPassRuntimeCache.h"
 
 #include "Core/Public/Diagnostics/Logger.h"
-#include "Core/Public/Files/FileSetPublication.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Shaders/ShaderParameterLayoutBuilder.h"

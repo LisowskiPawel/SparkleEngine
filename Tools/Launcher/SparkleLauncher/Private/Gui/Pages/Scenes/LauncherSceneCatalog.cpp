@@ -16,7 +16,6 @@
 #include <QtGui/QPainter>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLabel>
-#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QVBoxLayout>
 
@@ -213,7 +212,7 @@ namespace SparkleLauncher
 		connect(m_reload, &QPushButton::clicked, this, &LauncherSceneCatalog::ReloadRequested);
 	}
 
-	void LauncherSceneCatalog::Refresh(const std::string& graphicsApi)
+	void LauncherSceneCatalog::Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi)
 	{
 		const auto* focus = QApplication::focusWidget();
 		const QString focusedId = focus == nullptr ? QString() : focus->property("levelId").toString();
@@ -227,15 +226,13 @@ namespace SparkleLauncher
 		try
 		{
 			const auto showcase = SparkleTools::ShowcaseDirectory(m_workspace);
-			const auto outputs = SparkleTools::ResolveToolOutputPaths(m_workspace);
-			const auto cooked = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
 			const auto catalog = LoadProjectLevelCatalog(showcase);
-			const bool bCommonReady = InspectCookedContentReadiness(cooked, graphicsApi).IsReady();
+			const bool bSharedContentReady = HasPreparedSharedContent(cooked, graphicsApi);
 			std::error_code fileError;
 			const bool bCanSync = std::filesystem::is_regular_file(m_workspace / kAssetSyncScript, fileError);
 			for (const auto& level : catalog.levels)
 			{
-				const bool bReady = bCommonReady && HasPreparedLevelScene(cooked, level);
+				const bool bReady = bSharedContentReady && HasPreparedLevelScene(cooked, level);
 				const auto acquisition = PlanLevelAcquisition(catalog, level);
 				const bool bNeedsAssets = !level.bSelected || acquisition.Pack != nullptr;
 				const bool bCanAcquire = bCanSync && acquisition.Blocker.empty();

@@ -1,9 +1,9 @@
 #include "PCH.h"
 #include "Level/Loading/SceneObjectOverrides.h"
 
-#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Level/LevelDesc.h"
+#include "Assets/Public/Level/LevelDesc.h"
 #include "World/SceneMeshInstanceData.h"
 
 #include <algorithm>

@@ -1,46 +1,35 @@
 #pragma once
 
-#include "Host/Application.h"
-#include "EditorShaderCompileAction.h"
+#include "Editor/Capture/EditorViewportCaptureCoordinator.h"
+#include "Editor/Shaders/EditorShaderCompileOperation.h"
+#include "Game/GameApplication.h"
 
 #include <memory>
+#include <optional>
 #include <stop_token>
 
-class Renderer;
-class GameApplication;
 class UI;
-class EditorShaderCompileOperation;
-class EditorViewportCaptureCoordinator;
-struct RenderViewCameraData;
 
-class EditorApplication final : public Application
+class EditorApplication final
 {
 public:
-	explicit EditorApplication(EditorShaderCompileAction compileShaders = {}) noexcept;
+	EditorApplication();
 	~EditorApplication();
-
-	EditorApplication(const EditorApplication&) = delete;
-	EditorApplication& operator=(const EditorApplication&) = delete;
-	EditorApplication(EditorApplication&&) = delete;
-	EditorApplication& operator=(EditorApplication&&) = delete;
+	void Run(EditorShaderCompileAction compileShaders);
 
 private:
-	void Initialize() override;
-	bool Tick() override;
-	void Shutdown() override;
-
-	void InitializeEditorOperations();
 	void InitializeUi();
 	void Restart();
 	RenderViewCameraData UpdateViewportCamera();
-	void ReloadShaders(Renderer& renderer);
-	void UpdateEditorOperations(Renderer& renderer);
+	void UpdateViewportCapture(Renderer& renderer);
+	void RequestViewportCapture(Renderer& renderer);
+	void UpdateShaderCompilation(Renderer& renderer);
+	void ReloadShadersOnRequest(Renderer& renderer);
 	void RenderEditorFrame(Renderer& renderer);
 
-	EditorShaderCompileAction m_compileShaders;
-	std::unique_ptr<GameApplication> m_game;
-	std::stop_source m_operationStop{std::nostopstate};
-	std::unique_ptr<EditorViewportCaptureCoordinator> m_viewportCapture;
-	std::unique_ptr<EditorShaderCompileOperation> m_shaderCompileOperation;
+	GameApplication m_game;
 	std::unique_ptr<UI> m_ui;
+	std::stop_source m_operationStop;
+	EditorViewportCaptureCoordinator m_viewportCapture;
+	std::optional<EditorShaderCompileOperation> m_shaderCompile;
 };

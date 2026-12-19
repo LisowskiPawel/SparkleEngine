@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Settings/SettingsPanel.h"
 
 #include "Settings/Rendering/RenderingSettingsPanel.h"
@@ -31,76 +29,40 @@ void SettingsPanel::Open() noexcept
 
 void SettingsPanel::BuildUI(bool bDisableInteraction)
 {
-	if (!m_bIsOpen || !BeginWindow())
+	if (!m_bIsOpen)
 	{
 		return;
 	}
 
-	const bool bShowRestartBar = m_renderingSettings.HasPendingRestart();
-	const float restartBarHeight = bShowRestartBar ? 34.0f : 0.0f;
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f, 10.0f));
-	ImGui::BeginChild("##SettingsContent", ImVec2(0.0f, -restartBarHeight));
-	DrawToolbar(bDisableInteraction);
-	ImGui::Dummy(ImVec2(0.0f, 4.0f));
-	DrawRenderingSettings(m_renderingSettings, bDisableInteraction, m_filterText.c_str());
-	ImGui::EndChild();
-
-	if (bShowRestartBar)
-	{
-		DrawRestartBar(restartBarHeight);
-	}
-
-	ImGui::PopStyleVar();
-
-	ImGui::End();
-}
-
-bool SettingsPanel::BeginWindow()
-{
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
-	ImGui::SetNextWindowSize(ImVec2(1120.0f, 780.0f), ImGuiCond_FirstUseEver);
-	ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), viewport->WorkSize);
-	const std::string windowTitle = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Settings, "Settings") + "##EditorSettings";
-	if (!ImGui::Begin(windowTitle.c_str(), &m_bIsOpen))
+	const float dpiScale = ImGui::GetStyle().FontScaleDpi;
+	const ImVec2 minimumSize((std::min) (480.0f * dpiScale, viewport->WorkSize.x), 0.0f);
+	ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+	ImGui::SetNextWindowSize(ImVec2(700.0f * dpiScale, 640.0f * dpiScale), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSizeConstraints(minimumSize, viewport->WorkSize);
+	const std::string title = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Settings, "Settings") + "###EditorSettings";
+	if (ImGui::Begin(title.c_str(), &m_bIsOpen))
 	{
-		ImGui::End();
-		return false;
-	}
+		DrawToolbar(bDisableInteraction);
+		const bool bPendingRestart = m_renderingSettings.HasPendingRestart();
+		const float footerHeight = bPendingRestart ? ImGui::GetFrameHeightWithSpacing() : 0.0f;
+		if (ImGui::BeginChild("SettingsContent", ImVec2(0.0f, -footerHeight)))
+		{
+			DrawRenderingSettings(m_renderingSettings, bDisableInteraction, m_filterText.c_str());
+		}
+		ImGui::EndChild();
 
-	const ImVec2 windowSize = ImGui::GetWindowSize();
-	const ImVec2 windowPosition = ImGui::GetWindowPos();
-	const float rightAlignedX = viewport->WorkPos.x + viewport->WorkSize.x - windowSize.x;
-	const float bottomAlignedY = viewport->WorkPos.y + viewport->WorkSize.y - windowSize.y;
-	const float maximumX = (std::max) (viewport->WorkPos.x, rightAlignedX);
-	const float maximumY = (std::max) (viewport->WorkPos.y, bottomAlignedY);
-	const float constrainedX = std::clamp(windowPosition.x, viewport->WorkPos.x, maximumX);
-	const float constrainedY = std::clamp(windowPosition.y, viewport->WorkPos.y, maximumY);
-	const ImVec2 constrainedPosition(constrainedX, constrainedY);
-	if (constrainedPosition.x != windowPosition.x || constrainedPosition.y != windowPosition.y)
-	{
-		ImGui::SetWindowPos(constrainedPosition);
+		if (bPendingRestart)
+		{
+			ImGui::BeginDisabled(!m_restartHandler || bDisableInteraction);
+			if (ImGui::Button("Restart to apply"))
+			{
+				m_restartHandler();
+			}
+			ImGui::EndDisabled();
+		}
 	}
-
-	return true;
-}
-
-void SettingsPanel::DrawRestartBar(float restartBarHeight)
-{
-	ImGui::Separator();
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 4.0f));
-	ImGui::BeginChild("##SettingsFooter", ImVec2(0.0f, restartBarHeight - 6.0f));
-	ImGui::BeginDisabled(!m_restartHandler);
-	const float buttonWidth = 132.0f;
-	const float availableWidth = ImGui::GetContentRegionAvail().x;
-	const float buttonX = (std::max) (0.0f, availableWidth - buttonWidth);
-	ImGui::SetCursorPosX(buttonX);
-	if (ImGui::Button("Restart to apply###Restart", ImVec2(buttonWidth, 0.0f)))
-	{
-		m_restartHandler();
-	}
-	ImGui::EndDisabled();
-	ImGui::EndChild();
-	ImGui::PopStyleVar();
+	ImGui::End();
 }
 
 void SettingsPanel::DrawToolbar(bool bDisableInteraction)
@@ -112,11 +74,8 @@ void SettingsPanel::DrawToolbar(bool bDisableInteraction)
 		m_renderingSettings.ResetDefaults();
 	}
 	ImGui::EndDisabled();
-	ImGui::Dummy(ImVec2(0.0f, 4.0f));
 
-	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 12.0f);
 	ImGui::SetNextItemWidth(-FLT_MIN);
 	const std::string searchHint = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Search, "Search");
 	ImGui::InputTextWithHint("##SettingsSearch", searchHint.c_str(), &m_filterText);
-	ImGui::PopStyleVar();
 }

@@ -4,52 +4,21 @@
 
 #include <imgui.h>
 
-#include <cstddef>
-#include <cfloat>
-#include <cstdint>
-
 namespace RenderingSettingsUi
 {
-	inline constexpr float kLabelColumnWidth = 340.0f;
-
 	template <typename ValueType> struct ComboOption final
 	{
 		const char* Label = "";
 		ValueType Value{};
 	};
 
-	bool BeginSettingsCategory(const char* filterText, const char* label, const char* keywords);
-	bool BeginSettingsTable(const char* id);
-	void BeginSettingsRow(const char* label);
+	bool BeginSettingsCategory(const char* filter, const char* label, const char* keywords);
+	void DrawBoolean(const char* label, EngineRenderingSettingsController& controller, bool EngineRenderingSettingsState::* field);
+	void DrawFloat(const char* label, EngineRenderingSettingsController& controller, float EngineRenderingSettingsState::* field, float step, float stepFast, const char* format);
 
-	void DrawBooleanRow(const char* id, const char* label, EngineRenderingSettingsController& controller, bool EngineRenderingSettingsState::* field);
-	void DrawUnsignedIntSliderRow(
-	    const char* id,
-	    const char* label,
-	    EngineRenderingSettingsController& controller,
-	    std::uint32_t EngineRenderingSettingsState::* field,
-	    std::uint32_t minValue,
-	    std::uint32_t maxValue);
-	void DrawFloatInputRow(
-	    const char* id,
-	    const char* label,
-	    EngineRenderingSettingsController& controller,
-	    float EngineRenderingSettingsState::* field,
-	    float step = 1.0f,
-	    float stepFast = 10.0f,
-	    const char* format = "%.3f");
-
-	template <typename ValueType, std::size_t OptionCount> void DrawComboOptionRow(
-	    const char* id,
-	    const char* label,
-	    EngineRenderingSettingsController& controller,
-	    ValueType EngineRenderingSettingsState::* field,
-	    const ComboOption<ValueType> (&options)[OptionCount])
+	template <typename ValueType, std::size_t OptionCount> bool SelectOption(const char* label, ValueType& value, const ComboOption<ValueType> (&options)[OptionCount])
 	{
-		BeginSettingsRow(label);
-		const ValueType value = controller.GetState().*field;
-
-		const char* previewLabel = OptionCount > 0 ? options[0].Label : "";
+		const char* previewLabel = "Unknown";
 		for (const ComboOption<ValueType>& option : options)
 		{
 			if (option.Value == value)
@@ -59,16 +28,16 @@ namespace RenderingSettingsUi
 			}
 		}
 
-		ImGui::TableSetColumnIndex(1);
-		ImGui::SetNextItemWidth(-FLT_MIN);
-		if (ImGui::BeginCombo(id, previewLabel))
+		bool bEdited = false;
+		if (ImGui::BeginCombo(label, previewLabel))
 		{
 			for (const ComboOption<ValueType>& option : options)
 			{
 				const bool bSelected = option.Value == value;
 				if (ImGui::Selectable(option.Label, bSelected))
 				{
-					controller.Set(field, option.Value);
+					value = option.Value;
+					bEdited = true;
 				}
 				if (bSelected)
 				{
@@ -76,6 +45,17 @@ namespace RenderingSettingsUi
 				}
 			}
 			ImGui::EndCombo();
+		}
+		return bEdited;
+	}
+
+	template <typename ValueType, std::size_t OptionCount>
+	void DrawOption(const char* label, EngineRenderingSettingsController& controller, ValueType EngineRenderingSettingsState::* field, const ComboOption<ValueType> (&options)[OptionCount])
+	{
+		ValueType value = controller.GetState().*field;
+		if (SelectOption(label, value, options))
+		{
+			controller.Set(field, value);
 		}
 	}
 }

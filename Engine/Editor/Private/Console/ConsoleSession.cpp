@@ -28,7 +28,7 @@ void ConsoleSession::SubmitLine(std::string_view line)
 	}
 
 	m_history.Add(trimmedLine);
-	AddOutput(ConsoleCommandSeverity::Info, "> " + std::string(trimmedLine));
+	Append({.Severity = ConsoleCommandSeverity::Info, .Text = "> " + std::string(trimmedLine)});
 
 	AppendResult(ExecuteConsoleLine(m_actions, trimmedLine));
 }
@@ -37,11 +37,11 @@ void ConsoleSession::AppendResult(ConsoleCommandResult result)
 {
 	if (!result.Message.empty())
 	{
-		AddOutput(result.Severity, std::move(result.Message));
+		Append({.Severity = result.Severity, .Text = std::move(result.Message)});
 	}
 	else if (!result.bSucceeded)
 	{
-		AddOutput(ConsoleCommandSeverity::Error, "command failed");
+		Append({.Severity = ConsoleCommandSeverity::Error, .Text = "command failed"});
 	}
 }
 
@@ -54,22 +54,7 @@ void ConsoleSession::Append(ConsoleOutputRecord record)
 	}
 }
 
-void ConsoleSession::AddOutput(ConsoleCommandSeverity severity, std::string text)
-{
-	Append(ConsoleOutputRecord{.Severity = severity, .Text = std::move(text)});
-}
-
 void ConsoleSession::ClearOutput() noexcept
 {
 	m_outputRecords.clear();
-}
-
-std::optional<std::string> ConsoleSession::NavigateHistoryPrevious(std::string_view currentLine)
-{
-	return m_history.NavigatePrevious(currentLine);
-}
-
-std::optional<std::string> ConsoleSession::NavigateHistoryNext()
-{
-	return m_history.NavigateNext();
 }

@@ -1,16 +1,14 @@
 #pragma once
 
-#include "World/Resources/AnimationClipResourceStore.h"
+#include "Animation/SkeletonResource.h"
 #include "GameFramework/Public/Rendering/RenderResourceTables.h"
 #include "World/Resources/MaterialVariantResourceStore.h"
-#include "World/Resources/SkeletonResourceStore.h"
 
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
 
-class Mesh;
+struct Mesh;
 
 struct LevelResources final
 {
@@ -21,9 +19,9 @@ struct LevelResources final
 	RenderTextureTable CaptureTextures(std::string_view skyPath, std::uint32_t sceneIdentity) const;
 
 	std::vector<std::shared_ptr<const Mesh>> Meshes;
-	ECS::AnimationClipResourceStore AnimationClips;
 	MaterialVariantResourceStore MaterialVariants;
-	SkeletonResourceStore Skeletons;
+	std::vector<SkeletonResource> Skeletons;
+	const SkeletonResource* FindSkeleton(Assets::CookedAssetId assetId) const noexcept;
 
 private:
 	std::vector<MaterialDesc> m_materials;

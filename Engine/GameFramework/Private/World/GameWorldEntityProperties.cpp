@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "World/GameWorldState.h"
 #include "World/ECS/Components/RenderingComponents.h"
 #include "World/ECS/Components/TransformComponents.h"
@@ -6,45 +5,26 @@
 
 namespace ECS
 {
-	bool GameWorldState::WriteTransform(EntityId entity, const Transform& transform) noexcept
+	void GameWorldState::WriteTransform(EntityId entity, const Transform& transform) noexcept
 	{
-		const LocalTransform local = WorldTransformConversion::ToLocal(transform);
-		const bool bWritten = m_registry.Replace(entity, local);
-		if (bWritten)
-		{
-			MarkTransformDirty(entity);
-			RecordChange(entity);
-		}
-		return bWritten;
+		*m_registry.GetMutable<LocalTransform>(entity) = WorldTransformConversion::ToLocal(transform);
+		MarkTransformDirty(entity);
+		RecordChange(entity);
 	}
 
 	Transform GameWorldState::ReadTransform(EntityId entity) const noexcept
 	{
-		const LocalTransform* local = m_registry.Get<LocalTransform>(entity);
-		return local == nullptr ? Transform{} : WorldTransformConversion::ToPublic(*local);
+		return WorldTransformConversion::ToPublic(*m_registry.Get<LocalTransform>(entity));
 	}
 
-	bool GameWorldState::WriteVisibility(EntityId entity, bool bVisible) noexcept
+	void GameWorldState::WriteVisibility(EntityId entity, bool bVisible) noexcept
 	{
-		const Visibility* visibility = m_registry.Get<Visibility>(entity);
-		if (visibility == nullptr)
-		{
-			return false;
-		}
-		Visibility updated = *visibility;
-		updated.bVisible = bVisible;
-		const bool bWritten = m_registry.Replace(entity, updated);
-		if (bWritten)
-		{
-			RecordChange(entity);
-		}
-		return bWritten;
+		m_registry.GetMutable<Visibility>(entity)->bVisible = bVisible;
+		RecordChange(entity);
 	}
 
 	bool GameWorldState::ReadVisibility(EntityId entity) const noexcept
 	{
-		const Visibility* visibility = m_registry.Get<Visibility>(entity);
-		return visibility != nullptr && visibility->bVisible;
+		return m_registry.Get<Visibility>(entity)->bVisible;
 	}
-
 }

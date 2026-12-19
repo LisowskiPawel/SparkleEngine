@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Scene/EditorSceneSession.h"
 
 #include <algorithm>
@@ -24,14 +23,14 @@ void EditorSceneSession::Refresh()
 		return;
 	}
 
-	if (m_model.SharesSnapshotWith(view))
+	if (m_model.GetWorld().SharesSnapshotWith(view))
 	{
 		return;
 	}
 
 	const std::uint64_t worldGeneration = view.GetGeneration();
 	WorldMaterialVariantView materialVariants = m_source.MaterialVariants ? m_source.MaterialVariants() : WorldMaterialVariantView{};
-	const bool bWorldChanged = m_model.HasWorld() && m_model.GetWorldGeneration() != worldGeneration;
+	const bool bWorldChanged = m_model.GetWorld().IsValid() && m_model.GetWorld().GetGeneration() != worldGeneration;
 	m_model = EditorSceneModel(std::move(view), std::move(materialVariants));
 	m_history.InvalidateForWorldGeneration(worldGeneration);
 	SynchronizeSelection(bWorldChanged);
@@ -44,7 +43,7 @@ void EditorSceneSession::SynchronizeSelection(bool bWorldChanged) noexcept
 		return;
 	}
 
-	const auto cameras = m_model.GetCameras();
+	const auto cameras = m_model.GetWorld().GetCameras();
 	m_selection = cameras.empty() ? SceneObjectSelection{} : SceneObjectSelection{SceneObjectType::Camera, cameras.front().Entity};
 }
 
@@ -64,7 +63,7 @@ void EditorSceneSession::Select(const SceneObjectSelection& selection)
 
 	if (selection.Type == SceneObjectType::Camera)
 	{
-		const auto cameras = m_model.GetCameras();
+		const auto cameras = m_model.GetWorld().GetCameras();
 		const auto active = std::ranges::find(cameras, true, &WorldCameraReadData::bActive);
 		if (active != cameras.end() && active->Entity != selection.Entity)
 		{
@@ -84,9 +83,9 @@ void EditorSceneSession::ToggleVisibility(const SceneObjectSelection& selection)
 			m_history.Execute(SetLightDescriptionCommand{selection.Entity, std::move(after)}, SetLightDescriptionCommand{selection.Entity, light->Description});
 		}
 	}
-	else if (selection.Type == SceneObjectType::Sky && m_model.HasWorld())
+	else if (selection.Type == SceneObjectType::Sky && m_model.GetWorld().IsValid())
 	{
-		const auto& before = m_model.GetSkyEnvironment();
+		const auto& before = m_model.GetWorld().GetSkyEnvironment();
 		SkyEnvironment after = before.value_or(SkyEnvironment{});
 		after.bEnabled = before && !before->bEnabled;
 		m_history.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{before});

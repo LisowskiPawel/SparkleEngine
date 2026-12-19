@@ -1,5 +1,5 @@
-#include "Core/Public/Paths/FileSystemPaths.h"
-#include "Core/Public/Paths/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
+#include "Assets/Public/Workspace/ProductUserStatePaths.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "EditorApplicationLaunch.h"

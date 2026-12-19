@@ -1,6 +1,6 @@
 #include "PCH.h"
 #include "Diagnostics/ExternalCapture/ExternalCaptureAdapter.h"
-#include "Core/Public/Paths/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/ProductUserStatePaths.h"
 #include "NsightCaptureViewer.h"
 
 #include <Windows.h>

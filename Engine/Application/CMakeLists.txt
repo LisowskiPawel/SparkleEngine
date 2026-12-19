@@ -1,138 +1,43 @@
-# SparkleApplication Module
-# Game/editor host layer built around GameApplication and EditorApplication.
-# Game host code must stay cooked-only. Source import, conversion, and authoring
-# workflows belong to tool-side modules and validation should fail if they leak here.
-#
-# This module owns host orchestration above the runtime world and renderer while
-# keeping editor policy isolated to EditorApplication.
+set(external_capture "$<AND:$<BOOL:${SPARKLE_RHI_WITH_EXTERNAL_CAPTURE}>,$<CONFIG:DebugEditor,DevelopmentEditor>>")
+set(developer_cvars "$<NOT:$<CONFIG:ShippingEditor,ShippingGame>>")
 
-set(SPARKLE_APPLICATION_PUBLIC_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/ApplicationAPI.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/GameApplicationLaunch.h
-)
-set(SPARKLE_APPLICATION_EDITOR_PUBLIC_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/EditorApplicationLaunch.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Public/EditorShaderCompileAction.h
-)
-
-file(GLOB_RECURSE SPARKLE_APPLICATION_PRIVATE_SOURCES CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/*.cpp
-)
-
-file(GLOB_RECURSE SPARKLE_APPLICATION_PRIVATE_HEADERS CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/*.h
-)
-
-set(SPARKLE_APPLICATION_GAME_PRIVATE_SOURCES ${SPARKLE_APPLICATION_PRIVATE_SOURCES})
-set(SPARKLE_APPLICATION_CONSOLE_SOURCES ${SPARKLE_APPLICATION_GAME_PRIVATE_SOURCES})
-list(FILTER SPARKLE_APPLICATION_CONSOLE_SOURCES INCLUDE REGEX "/Private/Startup/ApplicationCommandLineCVars\\.cpp$")
-list(FILTER SPARKLE_APPLICATION_GAME_PRIVATE_SOURCES EXCLUDE REGEX "/Private/Startup/ApplicationCommandLineCVars\\.cpp$")
-set(SPARKLE_APPLICATION_CAPTURE_SOURCES ${SPARKLE_APPLICATION_GAME_PRIVATE_SOURCES})
-list(FILTER SPARKLE_APPLICATION_CAPTURE_SOURCES INCLUDE REGEX "/Private/ExternalCapture/")
-list(FILTER SPARKLE_APPLICATION_GAME_PRIVATE_SOURCES EXCLUDE REGEX "/Private/ExternalCapture/")
-list(FILTER SPARKLE_APPLICATION_GAME_PRIVATE_SOURCES EXCLUDE REGEX "/Private/Editor/")
-
-set(SPARKLE_APPLICATION_GAME_PRIVATE_HEADERS ${SPARKLE_APPLICATION_PRIVATE_HEADERS})
-list(FILTER SPARKLE_APPLICATION_GAME_PRIVATE_HEADERS EXCLUDE REGEX "/Private/Editor/")
-
-file(GLOB_RECURSE SPARKLE_APPLICATION_EDITOR_PRIVATE_SOURCES CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Editor/*.cpp
-)
-set(SPARKLE_APPLICATION_CAPTURE_UI_SOURCES ${SPARKLE_APPLICATION_EDITOR_PRIVATE_SOURCES})
-list(FILTER SPARKLE_APPLICATION_CAPTURE_UI_SOURCES INCLUDE REGEX "/Private/Editor/ExternalCapture/")
-list(FILTER SPARKLE_APPLICATION_EDITOR_PRIVATE_SOURCES EXCLUDE REGEX "/Private/Editor/ExternalCapture/")
-
-file(GLOB_RECURSE SPARKLE_APPLICATION_EDITOR_PRIVATE_HEADERS CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Editor/*.h
-)
+file(GLOB_RECURSE application_headers CONFIGURE_DEPENDS Private/*.h)
+set(editor_headers ${application_headers})
+list(FILTER editor_headers INCLUDE REGEX "/Private/Editor/")
+list(FILTER application_headers EXCLUDE REGEX "/Private/Editor/")
 
 sparkle_add_engine_module(SparkleApplication SPARKLE_APPLICATION_EXPORTS
-        ${SPARKLE_APPLICATION_PUBLIC_HEADERS}
-        ${SPARKLE_APPLICATION_GAME_PRIVATE_SOURCES}
-        ${SPARKLE_APPLICATION_GAME_PRIVATE_HEADERS}
-    )
-
-target_include_directories(SparkleApplication
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/Public
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/Private
-        # Engine root for module-prefixed includes
-        ${CMAKE_CURRENT_SOURCE_DIR}/..
-)
-
-target_compile_features(SparkleApplication PUBLIC cxx_std_20)
-
-# Precompiled header (per-module PCH)
-target_precompile_headers(SparkleApplication PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
-)
-
-# Public game headers expose only the launch function and export macros.
-target_link_libraries(SparkleApplication
-    PRIVATE
-        SparkleRenderer
-        SparkleCore
-        SparklePlatform
-        SparkleGameFramework
-        enkiTS
+        Public/ApplicationAPI.h
+        Public/GameApplicationLaunch.h
+        ${application_headers}
+        Private/Game/GameApplication.cpp
+        Private/Game/GameApplicationExecution.cpp
+        Private/Host/Application.cpp
+        Private/Input/CameraInputIntentCollector.cpp
+        Private/RenderingSettings/EngineRenderingSettingsPersistence.cpp
+        Private/Startup/ApplicationGraphicsLaunch.cpp
+        "$<${developer_cvars}:Private/Startup/ApplicationCommandLineCVars.cpp>"
+        "$<${external_capture}:Private/ExternalCapture/ExternalCaptureStartupPolicy.cpp>"
 )
 
 sparkle_add_engine_module(SparkleApplicationEditor SPARKLE_APPLICATION_EDITOR_EXPORTS
-        ${SPARKLE_APPLICATION_EDITOR_PUBLIC_HEADERS}
-        ${SPARKLE_APPLICATION_EDITOR_PRIVATE_SOURCES}
-        ${SPARKLE_APPLICATION_EDITOR_PRIVATE_HEADERS}
-    )
-
-target_include_directories(SparkleApplicationEditor
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/Public
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/Private
-        ${CMAKE_CURRENT_SOURCE_DIR}/..
+        Public/EditorApplicationLaunch.h
+        Public/EditorShaderCompileAction.h
+        ${editor_headers}
+        Private/Editor/Capture/EditorViewportCaptureCoordinator.cpp
+        Private/Editor/Capture/ViewportCaptureWriter.cpp
+        Private/Editor/Host/EditorApplication.cpp
+        Private/Editor/Shaders/EditorShaderCompileOperation.cpp
+        "$<${external_capture}:Private/Editor/ExternalCapture/ExternalCaptureUiComposition.cpp>"
 )
 
-target_compile_features(SparkleApplicationEditor PUBLIC cxx_std_20)
-target_compile_definitions(SparkleApplicationEditor PRIVATE
-    SPARKLE_APPLICATION_WITH_EXTERNAL_CAPTURE_UI=$<AND:$<BOOL:${SPARKLE_RHI_WITH_EXTERNAL_CAPTURE}>,$<CONFIG:DebugEditor,DevelopmentEditor>>
-)
+foreach (application IN ITEMS SparkleApplication SparkleApplicationEditor)
+    target_include_directories(${application} PUBLIC Public PRIVATE Private ..)
+    target_compile_features(${application} PUBLIC cxx_std_20)
+    target_precompile_headers(${application} PRIVATE <cstdint> <memory> <string> <utility>)
+    target_compile_definitions(${application} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN SPARKLE_WITH_EXTERNAL_CAPTURE=${external_capture})
+    target_link_libraries(${application} PRIVATE SparkleRenderer SparklePlatform SparkleGameFramework)
+endforeach ()
 
-target_precompile_headers(SparkleApplicationEditor PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/PCH.h
-)
-
-target_link_libraries(SparkleApplicationEditor
-    PUBLIC
-        SparkleCore
-    PRIVATE
-        SparkleApplication
-        SparkleRenderer
-        SparklePlatform
-        SparkleGameFramework
-        SparkleEditor
-        enkiTS
-        imgui
-)
-
-source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${SPARKLE_APPLICATION_PUBLIC_HEADERS})
-source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Public PREFIX "Public" FILES ${SPARKLE_APPLICATION_EDITOR_PUBLIC_HEADERS})
-source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private PREFIX "Private" FILES ${SPARKLE_APPLICATION_PRIVATE_SOURCES} ${SPARKLE_APPLICATION_PRIVATE_HEADERS})
-source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Private PREFIX "Private" FILES
-    ${SPARKLE_APPLICATION_EDITOR_PRIVATE_SOURCES}
-    ${SPARKLE_APPLICATION_EDITOR_PRIVATE_HEADERS})
-
-target_compile_definitions(SparkleApplication PRIVATE SPARKLE_WITH_EXTERNAL_CAPTURE=$<AND:$<BOOL:${SPARKLE_RHI_WITH_EXTERNAL_CAPTURE}>,$<CONFIG:DebugEditor,DevelopmentEditor>>)
-
-if(SPARKLE_RHI_WITH_EXTERNAL_CAPTURE)
-    foreach(capture_source IN LISTS SPARKLE_APPLICATION_CAPTURE_UI_SOURCES)
-        target_sources(SparkleApplicationEditor PRIVATE
-            "$<$<CONFIG:DebugEditor,DevelopmentEditor>:${capture_source}>")
-    endforeach()
-    foreach(capture_source IN LISTS SPARKLE_APPLICATION_CAPTURE_SOURCES)
-        target_sources(SparkleApplication PRIVATE "$<$<CONFIG:DebugEditor,DevelopmentEditor>:${capture_source}>")
-    endforeach()
-endif()
-
-foreach(console_source IN LISTS SPARKLE_APPLICATION_CONSOLE_SOURCES)
-    target_sources(SparkleApplication PRIVATE "$<$<NOT:$<CONFIG:ShippingEditor,ShippingGame>>:${console_source}>")
-endforeach()
+target_link_libraries(SparkleApplication PRIVATE SparkleCore SparkleAssets enkiTS)
+target_link_libraries(SparkleApplicationEditor PUBLIC SparkleCore SparkleEditor PRIVATE SparkleApplication SparkleAssets SDL3::SDL3-shared)

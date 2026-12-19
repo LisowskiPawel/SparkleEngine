@@ -1,49 +1,45 @@
 #include "PCH.h"
 
 #include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Files/BinaryFileWriter.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Windows/WindowsHandle.h"
 
 #include <algorithm>
 #include <format>
 #include <fstream>
-#include <limits>
 
 namespace Files
 {
 	bool TryWriteNewFileDurable(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage)
 	{
 		constexpr std::size_t maximumChunkBytes = 16u * 1024u * 1024u;
-		const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
-		if (file == INVALID_HANDLE_VALUE)
+		Windows::Handle file(CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr));
+		if (!file)
 		{
 			outErrorMessage = "Cannot create durable output file.";
 			return false;
 		}
-		std::size_t offset = 0;
-		bool bSuccess = true;
-		while (offset < bytes.size())
+		while (!bytes.empty())
 		{
-			const std::size_t remainingBytes = bytes.size() - offset;
-			const DWORD count = static_cast<DWORD>(std::min(remainingBytes, maximumChunkBytes));
+			const DWORD count = static_cast<DWORD>(std::min(bytes.size(), maximumChunkBytes));
 			DWORD written = 0;
-			const bool bChunkWritten = WriteFile(file, bytes.data() + offset, count, &written, nullptr) != FALSE;
-			const bool bFullChunk = written == count;
-			if (!bChunkWritten || !bFullChunk)
+			const bool bWritten = WriteFile(file.get(), bytes.data(), count, &written, nullptr) != FALSE;
+			if (!bWritten || written != count)
 			{
-				bSuccess = false;
-				break;
+				outErrorMessage = "Could not write durable output.";
+				return false;
 			}
-			offset += written;
+			bytes = bytes.subspan(count);
 		}
-		if (bSuccess)
+		const bool bFlushed = FlushFileBuffers(file.get()) != FALSE;
+		const HANDLE output = file.get();
+		file.release();
+		const bool bClosed = CloseHandle(output) != FALSE;
+		if (!bFlushed || !bClosed)
 		{
-			bSuccess = FlushFileBuffers(file) != FALSE;
-		}
-		const bool bClosed = CloseHandle(file) != FALSE;
-		if (!bSuccess || !bClosed)
-		{
-			outErrorMessage = "Durable output did not finish writing, flushing and closing.";
+			outErrorMessage = "Could not finalize durable output.";
 			return false;
 		}
 		outErrorMessage.clear();
@@ -77,29 +73,19 @@ namespace Files
 
 	bool TryWriteAllBytes(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage)
 	{
-		if (bytes.size() > static_cast<std::size_t>((std::numeric_limits<std::streamsize>::max)()))
+		try
 		{
-			outErrorMessage = "Binary payload exceeds the output stream size limit.";
+			BinaryFileWriter writer(path);
+			writer.WriteBytes(bytes.data(), bytes.size(), "Failed to write binary output.");
+			writer.Close();
+			outErrorMessage.clear();
+			return true;
+		}
+		catch (const Diagnostics::Error& error)
+		{
+			outErrorMessage = error.what();
 			return false;
 		}
-		std::ofstream output;
-		if (!TryOpenBinaryOutput(path, output, outErrorMessage))
-		{
-			return false;
-		}
-		if (!bytes.empty())
-		{
-			const auto* contents = reinterpret_cast<const char*>(bytes.data());
-			const auto byteCount = static_cast<std::streamsize>(bytes.size());
-			output.write(contents, byteCount);
-			if (!output)
-			{
-				outErrorMessage = std::format("Failed to write '{}'", Strings::ToNarrow(path.native()));
-				return false;
-			}
-		}
-
-		return TryCloseOutput(output, path, outErrorMessage);
 	}
 
 	bool TryWriteAllBytesAtomic(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage)
@@ -127,36 +113,6 @@ namespace Files
 	{
 		const auto bytes = std::as_bytes(std::span(text));
 		return TryWriteAllBytesAtomic(path, bytes, outErrorMessage);
-	}
-
-	bool TryReplaceTextAtomic(const std::filesystem::path& path, std::string_view text, std::stop_token cancellation, std::string& outErrorMessage)
-	{
-		const auto lockPath = BuildTemporaryPath(path, ".save-lock");
-		const Windows::Handle lock(CreateFileW(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr));
-		if (!lock)
-		{
-			outErrorMessage = "Could not acquire the source document for saving.";
-			return false;
-		}
-		const auto temporaryPath = BuildTemporaryPath(path);
-		CleanupTemporaryFile(temporaryPath);
-		const auto bytes = std::as_bytes(std::span(text));
-		const bool bWritten = TryWriteNewFileDurable(temporaryPath, bytes, outErrorMessage);
-		const bool bCanceled = cancellation.stop_requested();
-		if (bWritten && bCanceled)
-		{
-			outErrorMessage = "Document save cancelled before publication.";
-		}
-		else if (bWritten)
-		{
-			if (ReplaceFileW(path.c_str(), temporaryPath.c_str(), nullptr, 0, nullptr, nullptr))
-			{
-				return true;
-			}
-			outErrorMessage = "Could not replace the source document.";
-		}
-		CleanupTemporaryFile(temporaryPath);
-		return false;
 	}
 
 	bool TryCloseOutput(std::ofstream& output, const std::filesystem::path& path, std::string& outErrorMessage)

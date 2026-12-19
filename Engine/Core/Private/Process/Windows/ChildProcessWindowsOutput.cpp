@@ -1,222 +1,148 @@
 #include "Process/Windows/ChildProcessWindows.h"
 
-#include <boost/asio/awaitable.hpp>
-#include <boost/asio/bind_cancellation_slot.hpp>
-#include <boost/asio/cancellation_signal.hpp>
-#include <boost/asio/co_spawn.hpp>
-#include <boost/asio/readable_pipe.hpp>
-#include <boost/asio/redirect_error.hpp>
-#include <boost/asio/use_awaitable.hpp>
-#include <boost/asio/windows/object_handle.hpp>
+#include "Core/Public/Diagnostics/Error.h"
+
 #include <array>
 #include <atomic>
-#include <exception>
 #include <fstream>
 #include <optional>
-#include <stop_token>
+#include <span>
 
 namespace Process
 {
-	namespace Asio = boost::asio;
-
-	static bool CreateChildOutputPipe(Windows::Handle& readPipe, Windows::Handle& writePipe, ChildProcessResult& result)
+	static void CreateChildOutputPipe(Windows::Handle& reader, Windows::Handle& writer)
 	{
 		static std::atomic_uint64_t nextPipeIdentity{1};
-		const DWORD processId = GetCurrentProcessId();
-		const auto pipeIdentity = nextPipeIdentity.fetch_add(1, std::memory_order_relaxed);
-		const std::wstring pipeName = L"\\\\.\\pipe\\Sparkle.ChildProcess." + std::to_wstring(processId) + L"." + std::to_wstring(pipeIdentity);
-		const HANDLE readHandle = CreateNamedPipeW(pipeName.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 64 * 1024, 64 * 1024, 0, nullptr);
-		readPipe.reset(readHandle);
-		if (!readPipe)
+		const auto identity = nextPipeIdentity.fetch_add(1, std::memory_order_relaxed);
+		const std::wstring name = L"\\\\.\\pipe\\Sparkle.ChildProcess." + std::to_wstring(GetCurrentProcessId()) + L"." + std::to_wstring(identity);
+		reader.reset(CreateNamedPipeW(name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, PIPE_REJECT_REMOTE_CLIENTS, 1, 64 * 1024, 64 * 1024, 0, nullptr));
+		if (!reader)
 		{
-			result.FailureReason = "Failed to create child output pipe: " + FormatWindowsProcessError(GetLastError());
-			return false;
+			ThrowWindowsProcessError("Failed to create the child output pipe");
 		}
-
-		SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-		// Opening the writer connects it to the newly created pipe.
-		const HANDLE writeHandle = CreateFileW(pipeName.c_str(), GENERIC_WRITE, 0, &security, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-		writePipe.reset(writeHandle);
-		if (!writePipe)
+		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+		writer.reset(CreateFileW(name.c_str(), GENERIC_WRITE, 0, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+		if (!writer)
 		{
-			result.FailureReason = "Failed to open child output pipe: " + FormatWindowsProcessError(GetLastError());
-			return false;
+			ThrowWindowsProcessError("Failed to open the child output pipe");
 		}
-		return true;
 	}
 
-	static Asio::awaitable<void> ReadChildOutput(const ChildProcessRequest& request, WindowsOwnedProcess& child, Asio::readable_pipe& reader, std::ofstream& log, ChildProcessResult& result)
+	static std::optional<DWORD> ReadChildPipe(HANDLE pipe, HANDLE event, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result, std::span<char> buffer)
 	{
-		std::array<char, 4096> bytes{};
-		boost::system::error_code error;
-		do
+		OVERLAPPED read{};
+		read.hEvent = event;
+		DWORD count = 0;
+		if (ReadFile(pipe, buffer.data(), static_cast<DWORD>(buffer.size()), &count, &read))
 		{
-			const auto size = co_await reader.async_read_some(Asio::buffer(bytes), Asio::redirect_error(Asio::use_awaitable, error));
-			if (size != 0)
+			return count;
+		}
+		DWORD error = GetLastError();
+		if (error == ERROR_IO_PENDING)
+		{
+			if (!result.bCancelled)
 			{
-				CaptureChildOutput(request, result, std::string_view(bytes.data(), size));
-				const bool bLogWriteFailed = log.is_open() && !log.write(bytes.data(), static_cast<std::streamsize>(size));
-				if (bLogWriteFailed)
+				const HANDLE waits[]{cancel, event};
+				const DWORD status = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+				if (status == WAIT_OBJECT_0)
 				{
-					throw std::runtime_error("Failed to write child process log.");
+					result.bCancelled = true;
+					if (!TerminateOwnedWindowsProcess(child))
+					{
+						CancelIoEx(pipe, &read);
+						GetOverlappedResult(pipe, &read, &count, TRUE);
+						return {};
+					}
+				}
+				else if (status != WAIT_OBJECT_0 + 1)
+				{
+					const DWORD waitError = GetLastError();
+					CancelIoEx(pipe, &read);
+					GetOverlappedResult(pipe, &read, &count, TRUE);
+					ThrowWindowsProcessError("Failed while waiting for child output", waitError);
 				}
 			}
-		} while (!error);
-		const boost::system::error_code brokenPipe(ERROR_BROKEN_PIPE, boost::system::system_category());
-		const bool bPipeClosed = error == Asio::error::eof || error == brokenPipe;
-		if (!bPipeClosed)
-		{
-			throw boost::system::system_error(error, "Failed to read child process output");
+			if (GetOverlappedResult(pipe, &read, &count, TRUE))
+			{
+				return count;
+			}
+			error = GetLastError();
 		}
-		// A descendant can retain the writer after root exit; settle both before returning.
-		result.ExitCode = co_await child.Process.async_wait(Asio::use_awaitable);
+		if (error != ERROR_BROKEN_PIPE)
+		{
+			ThrowWindowsProcessError("Failed to read child output", error);
+		}
+		return {};
 	}
 
-	static void CollectChildProcessOutput(const ChildProcessRequest& request, WindowsOwnedProcess& child, Windows::Handle& readPipe, std::ofstream& log, ChildProcessResult& result)
+	static void DrainChildOutput(const ChildProcessRequest& request, HANDLE pipe, HANDLE cancel, WindowsOwnedProcess& child, std::ofstream& log, ChildProcessResult& result)
 	{
-		Asio::readable_pipe reader(child.Context);
-		reader.assign(readPipe.get());
-		readPipe.release();
-		auto nativeEvent = CreateChildCancellationEvent(result);
-		if (!nativeEvent)
+		const Windows::Handle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+		if (!event)
 		{
-			return;
+			ThrowWindowsProcessError("Failed to create the child output event");
 		}
-		Asio::windows::object_handle event(child.Context, nativeEvent.get());
-		nativeEvent.release();
-		const auto signal = [handle = event.native_handle()]() noexcept
+		std::array<char, 4096> buffer{};
+		for (;;)
 		{
-			SetEvent(handle);
-		};
-		std::optional<std::stop_callback<decltype(signal)>> cancellation;
-		cancellation.emplace(request.Cancellation, signal);
-		std::exception_ptr failure;
-		Asio::cancellation_signal settlementFailure;
-		boost::system::error_code eventFailure;
-		try
-		{
-			event.async_wait(
-			    [&](boost::system::error_code error) noexcept
-			    {
-				    // Registration presence is the terminal boundary, including an already queued stop.
-				    if (!cancellation)
-				    {
-					    return;
-				    }
-				    if (!error)
-				    {
-					    result.bCancelled = true;
-					    TerminateOwnedWindowsProcess(child);
-					    if (child.TerminationError != ERROR_SUCCESS)
-					    {
-						    settlementFailure.emit(Asio::cancellation_type::all);
-					    }
-				    }
-				    else if (error != Asio::error::operation_aborted)
-				    {
-					    eventFailure = error;
-					    TerminateOwnedWindowsProcess(child);
-					    settlementFailure.emit(Asio::cancellation_type::all);
-					    boost::system::error_code ignored;
-					    reader.cancel(ignored);
-				    }
-			    });
-			Asio::co_spawn(
-			    child.Context,
-			    ReadChildOutput(request, child, reader, log, result),
-			    Asio::bind_cancellation_slot(
-			        settlementFailure.slot(),
-			        [&](std::exception_ptr error) noexcept
-			        {
-				        if (error)
-				        {
-					        if (!failure)
-					        {
-						        failure = error;
-					        }
-					        TerminateOwnedWindowsProcess(child);
-				        }
-				        cancellation.reset();
-				        boost::system::error_code ignored;
-				        event.cancel(ignored);
-			        }));
-			child.Context.run();
-		}
-		catch (...)
-		{
-			failure = std::current_exception();
-			cancellation.reset();
-			TerminateOwnedWindowsProcess(child);
-			settlementFailure.emit(Asio::cancellation_type::all);
-			boost::system::error_code ignored;
-			reader.cancel(ignored);
-			event.cancel(ignored);
-			child.Context.restart();
-			child.Context.run();
-		}
-		if (eventFailure)
-		{
-			result.FailureReason = "Failed to observe child cancellation: " + eventFailure.message();
-		}
-		else if (failure)
-		{
-			try
+			const bool bStopRequested = !result.bCancelled && request.Cancellation.stop_requested();
+			if (bStopRequested)
 			{
-				std::rethrow_exception(failure);
-			}
-			catch (const boost::system::system_error& error)
-			{
-				const bool bOperationAborted = error.code() == Asio::error::operation_aborted;
-				const bool bChildSettled = child.TerminationError == ERROR_SUCCESS;
-				if (!bOperationAborted || bChildSettled)
+				result.bCancelled = true;
+				if (!TerminateOwnedWindowsProcess(child))
 				{
-					result.FailureReason = error.what();
+					return;
 				}
 			}
-			catch (const std::exception& error)
+			const auto count = ReadChildPipe(pipe, event.get(), cancel, child, result, buffer);
+			if (!count)
 			{
-				result.FailureReason = error.what();
+				return;
 			}
-			catch (...)
+			CaptureChildOutput(request, result, std::string_view(buffer.data(), *count));
+			if (log.is_open() && !log.write(buffer.data(), *count))
 			{
-				result.FailureReason = "Child process output failed.";
-			}
-		}
-		if (log.is_open())
-		{
-			log.flush();
-			const bool bFlushFailed = !log;
-			const bool bHasFailure = !result.FailureReason.empty();
-			if (bFlushFailed && !bHasFailure)
-			{
-				result.FailureReason = "Failed to write child process log.";
+				throw Diagnostics::Error("Failed to write child process log.");
 			}
 		}
 	}
 
-	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
+	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
-		Windows::Handle readPipe;
-		Windows::Handle writePipe;
-		if (!CreateChildOutputPipe(readPipe, writePipe, result))
-		{
-			return;
-		}
+		Windows::Handle reader;
+		Windows::Handle writer;
+		CreateChildOutputPipe(reader, writer);
 		std::ofstream log;
 		if (!request.LogPath.empty())
 		{
+			log.exceptions(std::ios::failbit | std::ios::badbit);
 			log.open(request.LogPath, std::ios::binary | std::ios::trunc);
-			if (!log)
+		}
+		LaunchOwnedWindowsProcess(request, request.Environment, writer.get(), child, result);
+		writer.reset();
+		DrainChildOutput(request, reader.get(), cancel, child, log, result);
+		if (log.is_open())
+		{
+			log.close();
+		}
+		if (!result.bCancelled)
+		{
+			const HANDLE waits[]{child.Process.get(), cancel};
+			const DWORD status = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+			if (status == WAIT_OBJECT_0 + 1)
 			{
-				result.FailureReason = "Failed to open the child process log.";
-				return;
+				result.bCancelled = true;
+				TerminateOwnedWindowsProcess(child);
+			}
+			else if (status != WAIT_OBJECT_0)
+			{
+				ThrowWindowsProcessError("Failed while waiting for the child to exit");
 			}
 		}
-		if (!LaunchOwnedWindowsProcess(request, request.Environment, writePipe.get(), result, child))
+		const bool bExitObserved = !result.bCancelled || child.TerminationError == ERROR_SUCCESS;
+		if (bExitObserved)
 		{
-			return;
+			result.ExitCode = ReadChildExitCode(child.Process.get());
 		}
-		writePipe.reset();
-		CollectChildProcessOutput(request, child, readPipe, log, result);
 	}
 }

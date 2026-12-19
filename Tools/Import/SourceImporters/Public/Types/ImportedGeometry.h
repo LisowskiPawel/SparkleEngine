@@ -6,8 +6,8 @@
 
 #include <DirectXMath.h>
 
-#include <cstdint>
 #include <limits>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -36,6 +36,7 @@ struct ImportedMeshPrimitive
 	ImportedMeshGeometry geometry;
 	std::uint32_t sourceMeshIndex = 0;
 	std::uint32_t sourcePrimitiveIndex = 0;
+	std::string sourceMeshName;
 };
 
 struct ImportedMeshInstance

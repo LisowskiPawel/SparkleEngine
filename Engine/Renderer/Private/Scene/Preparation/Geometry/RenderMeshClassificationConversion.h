@@ -2,7 +2,7 @@
 
 #include "Scene/Geometry/RenderMeshClassification.h"
 #include "Scene/Meshes/MeshInstanceGroup.h"
-#include "Scene/Meshes/SceneMeshKind.h"
+#include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
 
 namespace RenderMeshClassificationConversion
 {

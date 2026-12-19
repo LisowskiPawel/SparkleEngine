@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <concepts>
-#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <span>
@@ -22,46 +21,14 @@ namespace ECS
 	template <ComponentStorageCompatible T> class ComponentStorage final
 	{
 	public:
-		ComponentStorage() = default;
-		ComponentStorage(const ComponentStorage&) = delete;
-		ComponentStorage& operator=(const ComponentStorage&) = delete;
-		ComponentStorage(ComponentStorage&&) = delete;
-		ComponentStorage& operator=(ComponentStorage&&) = delete;
-
-		bool Add(EntityId entity, T component)
+		// Each entity receives each component at most once during level installation.
+		void Add(EntityId entity, T component)
 		{
-			if (!entity.IsValid() || IsSlotOccupied(entity.GetSlot()) || m_entities.size() >= InvalidDenseIndex)
-			{
-				return false;
-			}
-
 			PrepareCapacity(m_entities.size() + 1, entity.GetSlot());
 			const std::uint32_t denseIndex = static_cast<std::uint32_t>(m_entities.size());
 			m_entities.push_back(entity);
 			m_components.push_back(std::move(component));
 			m_sparse[entity.GetSlot()] = denseIndex;
-			return true;
-		}
-
-		void Remove(EntityId entity)
-		{
-			const std::uint32_t denseIndex = FindDenseIndex(entity);
-			if (denseIndex == InvalidDenseIndex)
-			{
-				return;
-			}
-
-			const std::uint32_t lastIndex = static_cast<std::uint32_t>(m_entities.size() - 1);
-			if (denseIndex != lastIndex)
-			{
-				m_entities[denseIndex] = m_entities[lastIndex];
-				m_components[denseIndex] = std::move(m_components[lastIndex]);
-				m_sparse[m_entities[denseIndex].GetSlot()] = denseIndex;
-			}
-
-			m_sparse[entity.GetSlot()] = InvalidDenseIndex;
-			m_entities.pop_back();
-			m_components.pop_back();
 		}
 
 		bool Replace(EntityId entity, T component)
@@ -107,8 +74,6 @@ namespace ECS
 			const std::uint32_t denseIndex = FindDenseIndex(entity);
 			return denseIndex == InvalidDenseIndex ? nullptr : &m_components[denseIndex];
 		}
-
-		bool IsSlotOccupied(EntityId::Slot slot) const noexcept { return slot < m_sparse.size() && m_sparse[slot] < m_entities.size(); }
 
 		void PrepareCapacity(std::size_t denseCapacity, EntityId::Slot maximumSlot)
 		{

@@ -8,6 +8,7 @@ void ImGuiRenderPacketBuilder::ConfigureProducerContext() noexcept
 	ImGuiIO& io = ImGui::GetIO();
 	io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
 	io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+	io.Fonts->TexDesiredFormat = ImTextureFormat_RGBA32;
 	io.BackendRendererName = "Sparkle.UiRenderPacket";
 }
 
@@ -74,40 +75,23 @@ void ImGuiRenderPacketBuilder::AppendTextureUpdates(const ImDrawData& drawData)
 
 bool ImGuiRenderPacketBuilder::AppendTextureUpload(ImTextureData& texture, UiTextureHandle handle)
 {
-	if (texture.Pixels == nullptr || texture.Width <= 0 || texture.Height <= 0 || texture.BytesPerPixel <= 0)
+	const bool bHasExtent = texture.Width > 0 && texture.Height > 0;
+	const bool bRgbaPixels = texture.Pixels != nullptr && texture.Format == ImTextureFormat_RGBA32;
+	if (!bHasExtent || !bRgbaPixels)
 	{
 		return false;
 	}
 
-	const std::size_t pixelCount = static_cast<std::size_t>(texture.Width) * static_cast<std::size_t>(texture.Height);
-	const std::size_t pixelOffset = m_packet.TexturePixels.size();
-	if (texture.Format == ImTextureFormat_Alpha8)
-	{
-		m_packet.TexturePixels.reserve(pixelOffset + (pixelCount * 4));
-		for (std::size_t pixelIndex = 0; pixelIndex < pixelCount; ++pixelIndex)
-		{
-			m_packet.TexturePixels.push_back(std::byte{0xff});
-			m_packet.TexturePixels.push_back(std::byte{0xff});
-			m_packet.TexturePixels.push_back(std::byte{0xff});
-			m_packet.TexturePixels.push_back(static_cast<std::byte>(texture.Pixels[pixelIndex]));
-		}
-	}
-	else
-	{
-		const std::byte* pixels = reinterpret_cast<const std::byte*>(texture.Pixels);
-		m_packet.TexturePixels.insert(m_packet.TexturePixels.end(), pixels, pixels + (pixelCount * 4));
-	}
-
-	const std::size_t uploadPixelCount = m_packet.TexturePixels.size() - pixelOffset;
-
+	const std::size_t byteCount = static_cast<std::size_t>(texture.Width) * texture.Height * 4;
+	const std::size_t offset = m_packet.TexturePixels.size();
+	const auto* pixels = reinterpret_cast<const std::byte*>(texture.Pixels);
+	m_packet.TexturePixels.insert(m_packet.TexturePixels.end(), pixels, pixels + byteCount);
 	m_packet.TextureUploads.push_back(
-	    UiTextureUpload{
-	        .Texture = handle,
+	    {.Texture = handle,
 	        .Width = static_cast<std::uint32_t>(texture.Width),
 	        .Height = static_cast<std::uint32_t>(texture.Height),
-	        .PixelOffset = static_cast<std::uint32_t>(pixelOffset),
-	        .PixelCount = static_cast<std::uint32_t>(uploadPixelCount)});
-
+	        .PixelOffset = static_cast<std::uint32_t>(offset),
+	        .PixelCount = static_cast<std::uint32_t>(byteCount)});
 	return true;
 }
 

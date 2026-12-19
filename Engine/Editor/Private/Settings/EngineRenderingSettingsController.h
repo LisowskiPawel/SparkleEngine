@@ -26,21 +26,16 @@ public:
 
 	template <typename TValue> void Set(TValue EngineRenderingSettingsState::* field, TValue value)
 	{
-		TValue& destination = m_state.*field;
-		if (destination == value)
+		if (m_state.*field != value)
 		{
-			return;
-		}
-		const TValue previous = destination;
-		destination = value;
-		if (!CommitState())
-		{
-			destination = previous;
+			EngineRenderingSettingsState draft = m_state;
+			draft.*field = value;
+			Commit(draft);
 		}
 	}
 
 private:
-	bool CommitState();
+	void Commit(EngineRenderingSettingsState draft);
 
 	EngineRenderingSettingsState m_state{};
 	std::string m_lastError;

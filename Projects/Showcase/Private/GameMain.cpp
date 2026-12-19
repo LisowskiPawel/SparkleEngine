@@ -1,4 +1,4 @@
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "GameApplicationLaunch.h"
 #include "ToolOutputPaths.h"
 

@@ -3,49 +3,23 @@
 #include "GameFramework/Public/World/EntityId.h"
 #include "World/ECS/WorldComponentStores.h"
 
-#include <cstdint>
-#include <cstddef>
 #include <span>
 #include <utility>
-#include <vector>
 
 namespace ECS
 {
 	class CameraMovementSystem;
-	class EntityIterationScope;
-	class TransformSystemExecution;
 
 	class EntityRegistry final
 	{
 	public:
-		EntityRegistry() = default;
-		EntityRegistry(const EntityRegistry&) = delete;
-		EntityRegistry& operator=(const EntityRegistry&) = delete;
-		EntityRegistry(EntityRegistry&&) = delete;
-		EntityRegistry& operator=(EntityRegistry&&) = delete;
-
 		EntityId Create();
-		bool Destroy(EntityId entity);
 		bool IsAlive(EntityId entity) const noexcept;
 
-		template <ComponentStorageCompatible T> bool Add(EntityId entity, T component)
-		{
-			if (!CanMutateStructure() || !IsAlive(entity))
-			{
-				return false;
-			}
-
-			ComponentStorage<T>& storage = std::get<ComponentStorage<T>>(m_components);
-			return storage.Add(entity, std::move(component));
-		}
+		template <ComponentStorageCompatible T> void Add(EntityId entity, T component) { std::get<ComponentStorage<T>>(m_components).Add(entity, std::move(component)); }
 
 		template <ComponentStorageCompatible T> bool Replace(EntityId entity, T component)
 		{
-			if (!CanMutateStructure())
-			{
-				return false;
-			}
-
 			ComponentStorage<T>& storage = std::get<ComponentStorage<T>>(m_components);
 			return storage.Replace(entity, std::move(component));
 		}
@@ -54,26 +28,13 @@ namespace ECS
 
 		template <ComponentStorageCompatible T> const ComponentStorage<T>& GetStorage() const noexcept { return std::get<ComponentStorage<T>>(m_components); }
 
-		std::span<AnimationState> EditAnimationStates() noexcept { return std::get<ComponentStorage<AnimationState>>(m_components).EditComponents(); }
-
 	private:
 		friend class CameraMovementSystem;
-		friend class EntityIterationScope;
-		friend class TransformSystemExecution;
-
-		struct EntitySlot final
-		{
-			EntityId::Generation Generation = 1;
-			bool bAlive = false;
-		};
-
-		bool CanMutateStructure() const noexcept { return !m_bStructureFrozen; }
+		friend class GameWorldState;
 
 		template <ComponentStorageCompatible T> T* GetMutable(EntityId entity) noexcept { return std::get<ComponentStorage<T>>(m_components).GetMutable(entity); }
 
-		std::vector<EntitySlot> m_slots;
-		std::vector<EntityId::Slot> m_freeSlots;
+		EntityId::Slot m_entityCount = 0;
 		WorldComponentStores m_components;
-		bool m_bStructureFrozen = false;
 	};
 }

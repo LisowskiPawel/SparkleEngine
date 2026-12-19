@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
+#include "Assets/Public/Cooked/CookedAssetCommon.h"
 
 #include <ozz/animation/runtime/animation.h>
 

@@ -3,6 +3,7 @@
 #include <QtWidgets/QWidget>
 
 #include <filesystem>
+#include <string>
 
 class QLabel;
 class QPushButton;
@@ -18,7 +19,7 @@ namespace SparkleLauncher
 
 	public:
 		explicit LauncherSceneCatalog(const std::filesystem::path& workspace, QWidget* parent);
-		void Refresh(const std::string& graphicsApi);
+		void Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi);
 		void SetBusy(bool bBusy);
 
 	signals:

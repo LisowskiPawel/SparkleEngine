@@ -1,24 +1,26 @@
 #include "PCH.h"
 #include "Level/LevelSaveOperation.h"
 
-#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
-#include "Assets/Loaders/CookedAssetFileSet.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/Publication/CookedAssetFileSet.h"
 #include "Assets/Loaders/SceneManifestLoader.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Files/FileSetPublication.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Level/LevelAsset.h"
 #include "Level/Loading/SceneObjectOverrides.h"
-#include "Level/Parsing/LevelDocumentFormat.h"
-#include "Level/Parsing/SkySectionParser.h"
+#include "Assets/Public/Level/LevelDocument.h"
 
 #include <TaskScheduler_c.h>
 #include <locale>
 #include <new>
 #include <sstream>
+#include <memory>
+
+#include <Windows.h>
 #include <system_error>
 #include <utility>
 
@@ -36,7 +38,7 @@ bool HasLevelAuthoringWorkspace()
 
 LevelSaveOperation::LevelSaveOperation(const LevelAsset& level, LevelDesc description, enkiTaskScheduler* io, std::stop_token parentStop) :
     m_description(std::move(description)),
-    m_path(level.GetSourcePath()),
+    m_path(level.SourcePath),
     m_io(io),
     m_parentStop(parentStop)
 {
@@ -60,6 +62,8 @@ LevelSaveOperation::~LevelSaveOperation() noexcept
 {
 	if (m_task)
 	{
+		Cancel();
+		enkiWaitForPinnedTask(m_io, m_task);
 		enkiDeletePinnedTask(m_io, m_task);
 	}
 }
@@ -86,14 +90,6 @@ void LevelSaveOperation::Cancel() noexcept
 	m_stop.request_stop();
 }
 
-void LevelSaveOperation::Wait() noexcept
-{
-	if (m_task)
-	{
-		enkiWaitForPinnedTask(m_io, m_task);
-	}
-}
-
 void LevelSaveOperation::Run(void* argument) noexcept
 {
 	auto& save = *static_cast<LevelSaveOperation*>(argument);
@@ -115,7 +111,10 @@ void LevelSaveOperation::WriteSourceDocument()
 		throw Diagnostics::Error("Level save cancelled before publication.");
 	}
 	const auto& project = Filesystem::GetProjectPath();
-	if (!HasLevelAuthoringWorkspace() || !Paths::IsUnderRoot(m_path, project) || !Paths::IsUnderRoot(m_path, project / "Levels"))
+	const bool bAuthoringWorkspace = HasLevelAuthoringWorkspace();
+	const bool bProjectPath = bAuthoringWorkspace && Paths::IsUnderRoot(m_path, project);
+	const bool bLevelPath = bProjectPath && Paths::IsUnderRoot(m_path, project / "Levels");
+	if (!bLevelPath)
 	{
 		throw Diagnostics::Error("Level saving requires a source project document.");
 	}
@@ -135,6 +134,37 @@ void LevelSaveOperation::WriteSourceDocument()
 	SerializeAndPublish();
 }
 
+static bool TryPublishLevelDocument(const std::filesystem::path& path, std::string_view text, std::stop_token cancellation, std::string& outErrorMessage)
+{
+	const auto lockPath = Files::BuildTemporaryPath(path, ".save-lock");
+	const HANDLE file = CreateFileW(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+	if (file == INVALID_HANDLE_VALUE)
+	{
+		outErrorMessage = "Could not acquire the source document for saving.";
+		return false;
+	}
+	const std::unique_ptr<void, decltype(&CloseHandle)> lock(file, &CloseHandle);
+	const auto temporaryPath = Files::BuildTemporaryPath(path);
+	Files::CleanupTemporaryFile(temporaryPath);
+	const auto bytes = std::as_bytes(std::span(text));
+	const bool bWritten = Files::TryWriteNewFileDurable(temporaryPath, bytes, outErrorMessage);
+	const bool bCanceled = cancellation.stop_requested();
+	if (bWritten && bCanceled)
+	{
+		outErrorMessage = "Document save cancelled before publication.";
+	}
+	else if (bWritten)
+	{
+		if (ReplaceFileW(path.c_str(), temporaryPath.c_str(), nullptr, 0, nullptr, nullptr))
+		{
+			return true;
+		}
+		outErrorMessage = "Could not replace the source document.";
+	}
+	Files::CleanupTemporaryFile(temporaryPath);
+	return false;
+}
+
 void LevelSaveOperation::SerializeAndPublish()
 {
 	std::ostringstream output;
@@ -144,11 +174,11 @@ void LevelSaveOperation::SerializeAndPublish()
 	{
 		throw Diagnostics::Error("Could not serialize the level document.");
 	}
-	std::istringstream input(std::move(output).str());
-	LevelDesc accepted = LevelParsing::ReadLevelDescription(input, m_path);
+	const auto text = output.view();
+	LevelDesc accepted = LevelParsing::ReadLevelDescription(text, m_path);
 
 	std::string error;
-	if (!Files::TryReplaceTextAtomic(m_path, input.view(), m_stop.get_token(), error))
+	if (!TryPublishLevelDocument(m_path, text, m_stop.get_token(), error))
 	{
 		throw Diagnostics::Error(error);
 	}
@@ -161,5 +191,5 @@ void LevelSaveOperation::Accept(LevelAsset& level)
 	{
 		std::rethrow_exception(m_failure);
 	}
-	level.AcceptSavedDocument(std::move(m_description));
+	level.Description = std::move(m_description);
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
+#include "Assets/Public/Cooked/CookedAssetCommon.h"
 #include "GameFramework/Public/GameFrameworkAPI.h"
 
 #include <compare>
@@ -8,7 +8,7 @@
 #include <limits>
 #include <memory>
 
-class Mesh;
+struct Mesh;
 
 class RenderSkeletonAssetHandle final
 {

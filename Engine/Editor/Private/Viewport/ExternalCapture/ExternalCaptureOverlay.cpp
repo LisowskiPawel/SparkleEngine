@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Editor/Public/ExternalCapture/ExternalCaptureOverlay.h"
 #include "Editor/Public/Icons/EditorIconService.h"
 #include "EditorIconAssets.h"
@@ -6,27 +5,19 @@
 #include <imgui.h>
 #include <utility>
 
-struct CaptureButtonPresentation final
+static const EditorIconAsset* GetCaptureIcon(ExternalCaptureProvider provider) noexcept
 {
-	const EditorIconAsset* Icon = nullptr;
-	const char* Label = nullptr;
-};
-
-static CaptureButtonPresentation GetCaptureButtonPresentation(ExternalCaptureProvider provider) noexcept
-{
+	using namespace EditorIconAssets::ExternalTools;
 	switch (provider)
 	{
 		case ExternalCaptureProvider::Pix:
-			return {&EditorIconAssets::ExternalTools::Pix, "PIX"};
-
+			return &Pix;
 		case ExternalCaptureProvider::NsightGraphics:
-			return {&EditorIconAssets::ExternalTools::NsightGraphics, "Nsight Graphics (Experimental SDK)"};
-
+			return &NsightGraphics;
 		case ExternalCaptureProvider::RenderDoc:
-			return {&EditorIconAssets::ExternalTools::RenderDoc, "RenderDoc"};
-
+			return &RenderDoc;
 		default:
-			return {};
+			return nullptr;
 	}
 }
 
@@ -43,7 +34,7 @@ static void DrawCaptureTooltip(const ExternalCaptureSnapshot& snapshot, const ch
 	{
 		ImGui::TextUnformatted("Capturing...");
 	}
-	else if (snapshot.State == ExternalCaptureState::Unavailable || snapshot.State == ExternalCaptureState::Failed || snapshot.State == ExternalCaptureState::Quarantined)
+	else if (!snapshot.Message.empty())
 	{
 		ImGui::TextUnformatted(snapshot.Message.c_str());
 	}
@@ -54,7 +45,6 @@ class ExternalCaptureOverlay final : public ViewportOverlay
 {
 public:
 	explicit ExternalCaptureOverlay(std::unique_ptr<EditorExternalCaptureCommands> commands) noexcept :
-
 	    m_commands(std::move(commands))
 	{
 	}
@@ -70,20 +60,21 @@ private:
 void ExternalCaptureOverlay::Draw(EditorIconService& icons, bool bDisableInteraction) noexcept
 {
 	const auto snapshot = m_commands->Observe();
-	const auto presentation = GetCaptureButtonPresentation(snapshot.Provider);
-	if (presentation.Icon == nullptr)
+	const auto* icon = GetCaptureIcon(snapshot.Provider);
+	if (icon == nullptr)
 	{
 		return;
 	}
 
+	const char* label = ExternalCaptureProviderDisplayName(snapshot.Provider).data();
 	ImGui::BeginDisabled(bDisableInteraction || !CanRequestExternalCapture(snapshot.State));
-	if (icons.DrawButton(*presentation.Icon, presentation.Label, ImGui::GetFontSize() * 2.0f))
+	if (icons.DrawButton(*icon, label, ImGui::GetFontSize() * 2.0f))
 	{
 		(void) m_commands->Request();
 	}
 	ImGui::EndDisabled();
 
-	DrawCaptureTooltip(snapshot, presentation.Label);
+	DrawCaptureTooltip(snapshot, label);
 }
 
 std::unique_ptr<ViewportOverlay> CreateExternalCaptureOverlay(std::unique_ptr<EditorExternalCaptureCommands> commands)

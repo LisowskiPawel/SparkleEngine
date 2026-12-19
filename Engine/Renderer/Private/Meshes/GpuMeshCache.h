@@ -6,16 +6,14 @@
 #include <exception>
 #include <stop_token>
 
-#include <cstddef>
 #include <utility>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <span>
 #include <unordered_map>
-#include <vector>
 
-class Mesh;
+struct Mesh;
 class RenderCommandList;
 class RenderHardwareInterface;
 class RhiCommandSubmissionService;

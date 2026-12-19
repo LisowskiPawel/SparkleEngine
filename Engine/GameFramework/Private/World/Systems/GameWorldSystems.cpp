@@ -1,7 +1,4 @@
-#include "PCH.h"
-#include "World/Systems/GameWorldSystems.h"
 #include "World/GameWorldState.h"
-#include "World/ECS/EntityIterationScope.h"
 #include "World/Systems/CameraMovementSystem.h"
 #include <TaskScheduler_c.h>
 #include <algorithm>
@@ -11,10 +8,9 @@
 
 namespace ECS
 {
-	template <class System> struct WorldSystemRange final
+	template <class Kernel> struct WorldSystemRange final
 	{
-		System& Work;
-		bool (System::*Kernel)(std::uint32_t, std::uint32_t);
+		Kernel Work;
 		std::uint32_t Count;
 		std::atomic<bool>& bSucceeded;
 		std::uint32_t Grain = 1;
@@ -31,7 +27,7 @@ namespace ECS
 
 			try
 			{
-				if (!(range.Work.*range.Kernel)(begin, end))
+				if (!range.Work(begin, end))
 				{
 					range.bSucceeded = false;
 				}
@@ -43,21 +39,21 @@ namespace ECS
 		}
 	};
 
-	template <class System>
-	static auto CreateSystemRange(enkiTaskScheduler* scheduler, WorldSystemRange<System>& range, std::uint32_t grain, std::uint32_t serialThreshold, std::uint32_t maximumPartitions = 16)
+	template <class Kernel> static auto CreateSystemRange(enkiTaskScheduler* scheduler, WorldSystemRange<Kernel>& range, std::uint32_t grain, std::uint32_t serialThreshold)
 	{
 		auto destroy = [scheduler](enkiTaskSet* task)
 		{
 			enkiDeleteTaskSet(scheduler, task);
 		};
-		auto task = std::unique_ptr<enkiTaskSet, decltype(destroy)>(enkiCreateTaskSet(scheduler, &WorldSystemRange<System>::Run), destroy);
+		auto task = std::unique_ptr<enkiTaskSet, decltype(destroy)>(enkiCreateTaskSet(scheduler, &WorldSystemRange<Kernel>::Run), destroy);
 		if (!task)
 		{
 			throw std::bad_alloc();
 		}
 
 		const auto count = (std::max) (range.Count, 1u);
-		const auto boundedGrain = (std::max) (grain, 1u + (count - 1) / maximumPartitions);
+		constexpr std::uint32_t MaximumPartitions = 16;
+		const auto boundedGrain = (std::max) (grain, 1u + (count - 1) / MaximumPartitions);
 		const auto minRange = count <= serialThreshold ? count : boundedGrain;
 		range.Grain = minRange;
 		const auto partitions = 1u + (count - 1) / minRange;
@@ -82,29 +78,41 @@ namespace ECS
 		return dependency;
 	}
 
-	GameWorldSystemExecution::GameWorldSystemExecution(GameWorldState& state, const GameWorldSystemExecutionContext& context, std::span<const EntityId> dirtyTransforms) :
-	    m_animation(state.m_animationEvaluation, context.Camera.DeltaSeconds),
-	    m_transform(state.m_registry, dirtyTransforms),
-	    m_extraction(state.m_registry, context.SceneIdentity, state.m_meshFrame)
+	bool GameWorldState::RunFrameRanges(enkiTaskScheduler* scheduler, std::uint32_t sceneIdentity, float deltaSeconds, std::span<const EntityId> dirtyTransforms)
 	{
-	}
+		const float elapsed = (std::max) (0.0f, deltaSeconds);
+		const auto poseCount = static_cast<std::uint32_t>(m_animationEvaluation.GetPoseWork().size());
+		const auto meshCount = static_cast<std::uint32_t>(m_meshFrame.size());
+		if (!scheduler)
+		{
+			if (!m_animationEvaluation.Evaluate(0, poseCount, elapsed))
+			{
+				return false;
+			}
+			EvaluateTransforms(dirtyTransforms);
+			ExtractMeshRange(0, meshCount, sceneIdentity);
+			return true;
+		}
 
-	bool GameWorldSystemExecution::Execute(enkiTaskScheduler* scheduler)
-	{
-		return scheduler ? RunParallelRanges(scheduler) : RunRangesOnCallingThread();
-	}
+		const auto evaluateAnimation = [this, elapsed](std::uint32_t begin, std::uint32_t end)
+		{
+			return m_animationEvaluation.Evaluate(begin, end, elapsed);
+		};
+		const auto evaluateTransforms = [this, dirtyTransforms](std::uint32_t begin, std::uint32_t end)
+		{
+			EvaluateTransforms(dirtyTransforms.subspan(begin, end - begin));
+			return true;
+		};
+		const auto extractMeshes = [this, sceneIdentity](std::uint32_t begin, std::uint32_t end)
+		{
+			ExtractMeshRange(begin, end, sceneIdentity);
+			return true;
+		};
 
-	bool GameWorldSystemExecution::RunRangesOnCallingThread()
-	{
-		return m_animation.Run(0, m_animation.GetAnimationCount()) && m_transform.RunTransforms(0, m_transform.GetDirtyTransformCount()) && m_extraction.Run(0, m_extraction.GetMeshCount());
-	}
-
-	bool GameWorldSystemExecution::RunParallelRanges(enkiTaskScheduler* scheduler)
-	{
 		std::atomic<bool> bSucceeded{true};
-		WorldSystemRange animation{m_animation, &AnimationSystemExecution::Run, m_animation.GetAnimationCount(), bSucceeded};
-		WorldSystemRange transforms{m_transform, &TransformSystemExecution::RunTransforms, m_transform.GetDirtyTransformCount(), bSucceeded};
-		WorldSystemRange meshes{m_extraction, &MeshExtractionSystemExecution::Run, m_extraction.GetMeshCount(), bSucceeded};
+		WorldSystemRange animation{evaluateAnimation, poseCount, bSucceeded};
+		WorldSystemRange transforms{evaluateTransforms, static_cast<std::uint32_t>(dirtyTransforms.size()), bSucceeded};
+		WorldSystemRange meshes{extractMeshes, meshCount, bSucceeded};
 
 		auto animationTask = CreateSystemRange(scheduler, animation, 2, 4);
 		auto transformTask = CreateSystemRange(scheduler, transforms, 64, 128);
@@ -118,28 +126,20 @@ namespace ECS
 		return bSucceeded.load();
 	}
 
-	bool GameWorldState::ExecuteSystems(const GameWorldSystemExecutionContext& context)
+	bool GameWorldState::ExecuteSystems(enkiTaskScheduler* scheduler, std::uint32_t sceneIdentity, const CameraSimulationInput& input)
 	{
 		m_meshFrame.resize(GetMeshEntities().size());
 
-		EntityIterationScope iteration(m_registry);
-		if (!iteration.IsValid())
-		{
-			return false;
-		}
-
-		CameraMovementSystem camera(m_registry, m_activeCamera, context.Camera);
+		CameraMovementSystem camera(m_registry, m_activeCamera, input);
 		const EntityId changedCamera = camera.Update();
 		if (changedCamera.IsValid())
 		{
-			MarkTransformDirty(changedCamera);
 			RecordChange(changedCamera);
 		}
 
 		// Workers borrow these IDs until the dependent mesh extraction has settled.
 		const auto dirtyTransforms = PrepareDirtyTransforms();
-		GameWorldSystemExecution systems(*this, context, dirtyTransforms);
-		const bool bExecuted = systems.Execute(context.Scheduler);
+		const bool bExecuted = RunFrameRanges(scheduler, sceneIdentity, input.DeltaSeconds, dirtyTransforms);
 		if (bExecuted)
 		{
 			PublishPendingChanges();

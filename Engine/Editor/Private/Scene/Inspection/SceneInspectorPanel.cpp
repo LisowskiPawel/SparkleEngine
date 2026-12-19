@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Scene/Inspection/SceneInspectorPanel.h"
 
 #include "Scene/Inspection/SceneCameraInspector.h"
@@ -8,7 +7,6 @@
 #include "Scene/Inspection/SceneSkyInspector.h"
 #include "Scene/EditorSceneSession.h"
 #include "Scene/SceneObjectPresentation.h"
-#include "Style/SparkleUiPalette.h"
 #include "Icons/EditorIcon.h"
 
 #include <algorithm>
@@ -22,72 +20,48 @@ SceneInspectorPanel::SceneInspectorPanel(EditorSceneSession& scene, float widthP
 {
 }
 
-void SceneInspectorPanel::DrawSelectionHeader() noexcept
+static void DrawSelectionHeader(const SceneObjectPresentation::Entry& entry)
 {
-	const SceneObjectSelection& selection = m_scene.GetSelection();
-	const auto entry = SceneObjectPresentation::BuildEntry(m_scene.GetModel(), selection);
-	const char* title = entry ? entry->GetLabel().data() : "No Selection";
-	const char* subtitle = entry ? entry->TypeLabel : "Object";
-	const EditorIcons::EditorIcon icon = SceneObjectPresentation::BuildSelectionIcon(selection, entry ? entry->LightKind : SceneLightKind::Unknown);
-
-	constexpr float kHeaderHeight = 30.0f;
-	constexpr float kHeaderPaddingX = 8.0f;
-	const float width = ImGui::GetContentRegionAvail().x;
-	const ImVec2 start = ImGui::GetCursorScreenPos();
-	const ImVec2 end(start.x + width, start.y + kHeaderHeight);
-	ImDrawList* drawList = ImGui::GetWindowDrawList();
-
-	const ImU32 backgroundColor = ImGui::ColorConvertFloat4ToU32(SparkleUiPalette::HeaderBackgroundActive());
-	drawList->AddRectFilled(start, end, backgroundColor);
-	const ImVec2 accentEnd(start.x + 3.0f, end.y);
-	const ImU32 accentColor = ImGui::ColorConvertFloat4ToU32(SparkleUiPalette::Accent());
-	drawList->AddRectFilled(start, accentEnd, accentColor);
-	const ImVec2 topBorderEnd(end.x, start.y);
-	const ImU32 topBorderColor = SparkleUiPalette::WithAlphaU32(SparkleUiPalette::Border(), 0.52f);
-	drawList->AddLine(start, topBorderEnd, topBorderColor);
-	const ImVec2 bottomBorderStart(start.x, end.y - 1.0f);
-	const ImVec2 bottomBorderEnd(end.x, end.y - 1.0f);
-	const ImU32 bottomBorderColor = SparkleUiPalette::WithAlphaU32(SparkleUiPalette::Border(), 0.58f);
-	drawList->AddLine(bottomBorderStart, bottomBorderEnd, bottomBorderColor);
-
-	ImGui::InvisibleButton("##DetailsSelectionHeader", ImVec2(width, kHeaderHeight));
-
-	ImGui::SetCursorScreenPos(ImVec2(start.x + kHeaderPaddingX + 10.0f, start.y + 7.0f));
-	ImGui::TextUnformatted(EditorIcons::GetEditorIconGlyph(icon));
-	ImGui::SameLine(0.0f, 8.0f);
-	ImGui::TextUnformatted(title);
+	ImGui::TextUnformatted(EditorIcons::GetEditorIconGlyph(entry.Icon));
 	ImGui::SameLine();
-	ImGui::TextDisabled("%s", subtitle);
-
-	ImGui::SetCursorScreenPos(ImVec2(start.x, end.y));
+	const std::string_view label = entry.GetLabel();
+	ImGui::TextUnformatted(label.data(), label.data() + label.size());
+	ImGui::TextDisabled("%s", entry.TypeLabel);
 }
 
-void SceneInspectorPanel::BuildSelectionInspector() noexcept
+void SceneInspectorPanel::BuildSelectionInspector()
 {
 	const EditorSceneModel& model = m_scene.GetModel();
+	const WorldReadView& world = model.GetWorld();
 	const SceneObjectSelection& selection = m_scene.GetSelection();
 	EditorTransactionHistory& history = m_scene.GetHistory();
-	DrawSelectionHeader();
 	switch (selection.Type)
 	{
 		case SceneObjectType::Camera:
 			if (const WorldCameraReadData* camera = model.FindCamera(selection.Entity))
 			{
+				const auto index = static_cast<std::size_t>(camera - world.GetCameras().data());
+				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*camera, index));
 				SceneCameraInspector::Build(*camera, history);
 			}
 			break;
 		case SceneObjectType::Light:
 			if (const WorldLightReadData* light = model.FindLight(selection.Entity))
 			{
+				const auto index = static_cast<std::size_t>(light - world.GetLights().data());
+				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*light, index));
 				SceneLightInspector::Build(light->Description, light->Entity, history);
 			}
 			break;
 		case SceneObjectType::Sky:
-			SceneSkyInspector::Build(model.GetSkyEnvironment(), history);
+			DrawSelectionHeader(SceneObjectPresentation::BuildEntry(world.GetSkyEnvironment(), 0));
+			SceneSkyInspector::Build(world.GetSkyEnvironment(), history);
 			break;
 		case SceneObjectType::Mesh:
 			if (const WorldMeshReadData* mesh = model.FindMesh(selection.Entity))
 			{
+				const auto index = static_cast<std::size_t>(mesh - world.GetMeshes().data());
+				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*mesh, index));
 				SceneMeshInspector::Build(*mesh, history);
 			}
 			break;
@@ -112,7 +86,6 @@ void SceneInspectorPanel::BuildEditStatus() noexcept
 	{
 		history.DismissLastResult();
 	}
-	ImGui::Separator();
 }
 
 void SceneInspectorPanel::BeginWindow(float topInsetPixels) noexcept
@@ -128,42 +101,16 @@ void SceneInspectorPanel::BeginWindow(float topInsetPixels) noexcept
 	ImGui::SetNextWindowSize(ImVec2(m_widthPixels, panelHeight), ImGuiCond_Once);
 	ImGui::SetNextWindowSizeConstraints(ImVec2(kMinWidth, panelHeight), ImVec2(kMaxWidth, panelHeight));
 
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 	ImGui::Begin("Inspector", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings);
-	ImGui::PopStyleVar();
 
 	m_widthPixels = ImGui::GetWindowWidth();
-}
-
-void SceneInspectorPanel::BuildInspectorTabs() noexcept
-{
-	const EditorSceneModel& model = m_scene.GetModel();
-	constexpr ImGuiTabBarFlags kTabBarFlags = ImGuiTabBarFlags_NoCloseWithMiddleMouseButton | ImGuiTabBarFlags_FittingPolicyResizeDown;
-	if (ImGui::BeginTabBar("##InspectorTabs", kTabBarFlags))
-	{
-		if (ImGui::BeginTabItem("Details"))
-		{
-			ImGui::Spacing();
-			BuildSelectionInspector();
-			ImGui::EndTabItem();
-		}
-
-		if (!model.GetMaterialVariants().Names.empty() && ImGui::BeginTabItem("Variants"))
-		{
-			ImGui::Spacing();
-			SceneMaterialVariantInspector::Build(model.GetMaterialVariants(), m_scene.GetHistory());
-			ImGui::EndTabItem();
-		}
-
-		ImGui::EndTabBar();
-	}
 }
 
 void SceneInspectorPanel::BuildUI(float topInsetPixels, bool bDisableInteraction)
 {
 	BeginWindow(topInsetPixels);
 
-	if (!m_scene.GetModel().HasWorld())
+	if (!m_scene.GetModel().GetWorld().IsValid())
 	{
 		ImGui::TextDisabled("Scene inspector unavailable");
 		ImGui::End();
@@ -171,13 +118,16 @@ void SceneInspectorPanel::BuildUI(float topInsetPixels, bool bDisableInteraction
 	}
 
 	ImGui::BeginDisabled(bDisableInteraction);
-
-	constexpr float kContentPad = 8.0f;
-	ImGui::Indent(kContentPad);
 	BuildEditStatus();
-	BuildInspectorTabs();
+	ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.45f);
+	BuildSelectionInspector();
+	ImGui::PopItemWidth();
 
-	ImGui::Unindent(kContentPad);
+	const auto& variants = m_scene.GetModel().GetMaterialVariants();
+	if (!variants.Names.empty())
+	{
+		SceneMaterialVariantInspector::Build(variants, m_scene.GetHistory());
+	}
 
 	ImGui::EndDisabled();
 

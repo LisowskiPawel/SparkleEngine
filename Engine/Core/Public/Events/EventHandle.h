@@ -8,7 +8,5 @@ struct EventHandle
 
 	bool IsValid() const noexcept { return Id != 0; }
 
-	void Invalidate() noexcept { Id = 0; }
-
 	bool operator==(const EventHandle&) const noexcept = default;
 };

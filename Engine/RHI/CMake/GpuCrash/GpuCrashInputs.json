@@ -1,0 +1,142 @@
+{
+  "Aftermath": {
+    "version": "2026.3.26197.2318",
+    "directories": [
+      "include",
+      "lib/x64"
+    ],
+    "files": [
+      {
+        "path": "LICENSE",
+        "sha256": "606b69fb994b63e2122711694cde23a656bf861a8a27c2bab42acf5897230d4b",
+        "bytes": 35954
+      },
+      {
+        "path": "Readme.md",
+        "sha256": "7ac1eadebc81278cd68bcc84c7f0dfbe655fcd6dde6a0d935b5d6c255c89e6d0",
+        "bytes": 59830
+      },
+      {
+        "path": "include/GFSDK_Aftermath.h",
+        "sha256": "4b7f7e663530035766d469333134294482d6c2bf19ed495097024f89c2b80144",
+        "bytes": 29299
+      },
+      {
+        "path": "include/GFSDK_Aftermath_Defines.h",
+        "sha256": "92856303e2869fa2d68f3f7725bf95053868311e005eae1df902fdf5fc493c15",
+        "bytes": 12375
+      },
+      {
+        "path": "include/GFSDK_Aftermath_GpuCrashDump.h",
+        "sha256": "16737033694d6ea60e2f6bbbec243a79e21b21c66accabf87b8e38b4bb6e1140",
+        "bytes": 25243
+      },
+      {
+        "path": "include/GFSDK_Aftermath_GpuCrashDumpDecoding.h",
+        "sha256": "871cba8c9fb92e1f58a4eb77e9edf873581d91768686470e50b4bb05514d8dcf",
+        "bytes": 57938
+      },
+      {
+        "path": "include/GFSDK_Aftermath_GpuCrashDumpEditing.h",
+        "sha256": "56639e1db6a5fc0135a5660eac8890f59620009ea7e9538a39de775ac81a2aeb",
+        "bytes": 10721
+      },
+      {
+        "path": "lib/x64/GFSDK_Aftermath_Lib.x64.dll",
+        "sha256": "e119d214ecbc8abbbe9f3dc4990a77b999e4fd268071e0a1145c25e487cc0dd7",
+        "bytes": 9240728
+      },
+      {
+        "path": "lib/x64/GFSDK_Aftermath_Lib.x64.lib",
+        "sha256": "19f1fbcccb541be65af54a26e518780819db7836734e58a1ad12da395091f0f8",
+        "bytes": 18938
+      },
+      {
+        "path": "nsight-aftermath-usage-guidelines.txt",
+        "sha256": "5c29ffda156eb7e25cb15183254822d4a3b2de8ac73470082c45647be47fd792",
+        "bytes": 1072
+      }
+    ]
+  },
+  "Dxc": {
+    "version": "LunarG Vulkan SDK 1.4.350.0",
+    "directories": [
+      "Include/dxc"
+    ],
+    "files": [
+      {
+        "path": "Bin/dxcompiler.dll",
+        "sha256": "6e990d20e53390cde413ce9a8016a8f43582e325a04cf72ecc706b4bea504f0c",
+        "bytes": 21565880
+      },
+      {
+        "path": "Bin/dxc.exe",
+        "sha256": "2f94ff0e55750801ee09a573be2c0fa90e632d12ec11c004fa0dbb5a8a9341d2",
+        "bytes": 1097144
+      },
+      {
+        "path": "Include/dxc/WinAdapter.h",
+        "sha256": "1f56a3848e65937eaf7eeddc02fb5418d28513bd518014e2c9b58eb59764491a",
+        "bytes": 30945
+      },
+      {
+        "path": "Include/dxc/dxcapi.h",
+        "sha256": "ff3ca20c5ff948d7b1050c4b96d1ee42a9ecc054724dc4dafbef50cc04fd1cde",
+        "bytes": 54624
+      },
+      {
+        "path": "Lib/dxcompiler.lib",
+        "sha256": "dd837c4f45a401652e66df30fb944999b4e150c046ca41701e06429f7e2f7083",
+        "bytes": 2002
+      },
+      {
+        "path": "Licenses/LICENSE.txt",
+        "sha256": "03b9dd9957f288bc26ef39d188672d5a761f2f35c972d959b65c0f32cd4d576f",
+        "bytes": 944
+      }
+    ]
+  },
+  "SpirvTools": {
+    "version": "LunarG Vulkan SDK 1.4.350.0",
+    "directories": [
+      "Include/spirv-tools"
+    ],
+    "files": [
+      {
+        "path": "Bin/SPIRV-Tools-shared.dll",
+        "sha256": "06c7cae210d28d1de2a6eb0f9357b4337429dd8f7f49b32f60194b51983241db",
+        "bytes": 1689528
+      },
+      {
+        "path": "Include/spirv-tools/libspirv.h",
+        "sha256": "f4b0a2300806acf1efc9cfb79708b892891352f4d719de1f76848cc89b95acac",
+        "bytes": 48870
+      },
+      {
+        "path": "Include/spirv-tools/libspirv.hpp",
+        "sha256": "6b6bcb9f5ab28642c51013433e75e5f9a4138577fcbce1e6204bcda47bbd1710",
+        "bytes": 16430
+      },
+      {
+        "path": "Include/spirv-tools/linker.hpp",
+        "sha256": "cd3fc7d085f29437b4dc304a8d2496784e20703d7c9ca057a26f8226f038d8b0",
+        "bytes": 4818
+      },
+      {
+        "path": "Include/spirv-tools/optimizer.hpp",
+        "sha256": "85f5247437234e42c2fee6ddda387f097cd1de454f0ddb3a6d827bb8d53b95db",
+        "bytes": 52249
+      },
+      {
+        "path": "Lib/SPIRV-Tools-shared.lib",
+        "sha256": "494143ec027327298aab27ede26368cd165efcdc075386bfe6f4d5b19f5b4abc",
+        "bytes": 45224
+      },
+      {
+        "path": "Licenses/LICENSE.txt",
+        "sha256": "03b9dd9957f288bc26ef39d188672d5a761f2f35c972d959b65c0f32cd4d576f",
+        "bytes": 944
+      }
+    ]
+  }
+}

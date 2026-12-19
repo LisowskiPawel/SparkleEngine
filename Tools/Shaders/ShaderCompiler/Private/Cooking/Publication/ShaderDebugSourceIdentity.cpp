@@ -2,8 +2,9 @@
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
 #include "Compiler/ShaderSourceMountTable.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/ExecutablePaths.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Json/JsonInputAdmission.h"
 #include "Core/Public/Paths/PathUtils.h"
@@ -38,19 +39,27 @@ static nlohmann::json ParseSourceReceipt(std::string_view receipt)
 				    bScalarField = std::ranges::find(SourceReceiptIdentityKeys, key) != SourceReceiptIdentityKeys.end();
 				    return (bSourceFiles || bScalarField) && admission.ReadKey(depth, key);
 			    }
-			    bScalarField = bSourceFiles && depth == 3 && (key == "Path" || key == "Sha256");
+			    const bool bMemberField = key == "Path" || key == "Sha256";
+			    const bool bInSourceMember = bSourceFiles && depth == 3;
+			    bScalarField = bInSourceMember && bMemberField;
 			    return bScalarField && admission.ReadKey(depth, key);
 		    }
 		    const bool bContainer = event == Event::object_start || event == Event::array_start;
-		    if (bContainer && bScalarField && (depth == 1 || (bSourceFiles && depth == 3)))
+		    const bool bInSourceMember = bSourceFiles && depth == 3;
+		    const bool bIdentityField = depth == 1 || bInSourceMember;
+		    const bool bInvalidContainer = bContainer && bScalarField;
+		    if (bInvalidContainer && bIdentityField)
 		    {
 			    throw Diagnostics::Error("Source receipt identity and file fields require scalar values.");
 		    }
-		    if (bSourceFiles && depth == 1 && event == Event::object_start)
+		    const bool bSourceFilesField = bSourceFiles && depth == 1;
+		    if (bSourceFilesField && event == Event::object_start)
 		    {
 			    throw Diagnostics::Error("Source receipt membership must be an array.");
 		    }
-		    if (bSourceFiles && depth == 2 && (bContainer || event == Event::value))
+		    const bool bSourceFilesEntry = bSourceFiles && depth == 2;
+		    const bool bNewEntry = bContainer || event == Event::value;
+		    if (bSourceFilesEntry && bNewEntry)
 		    {
 			    if (event != Event::object_start || ++memberCount > 65'536)
 			    {

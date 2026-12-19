@@ -23,7 +23,7 @@ void RenderCoordinator::StartRenderThread(RendererExecutionConfig config)
 
 void RenderCoordinator::RenderThreadMain(const RendererExecutionConfig& config)
 {
-	Threading::SetCurrentThreadRole("Sparkle.RenderThread");
+	Threading::SetCurrentThreadRole(L"Sparkle.RenderThread");
 	// Keep the context alive through cancellation of queued work, including on failure.
 	std::optional<RendererExecutionContext> context;
 	try

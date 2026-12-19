@@ -1,147 +1,115 @@
 #include "PCH.h"
-#include "Core/Public/Hash/FileHash.h"
+#include "Hash/FileHash.h"
+#include "Hash/HashUtils.h"
+#include "Strings/StringUtils.h"
 
-#include "Core/Public/Hash/HashUtils.h"
-
-#include <algorithm>
 #include <array>
 #include <fstream>
-#include <iomanip>
+#include <format>
+#include <iterator>
 #include <limits>
-#include <sstream>
+#include <memory>
 
 #include <bcrypt.h>
 
 namespace Hash
 {
-	static constexpr std::size_t kHashBufferSize = 64 * 1024;
+	using Sha256Hash = std::unique_ptr<void, decltype(&BCryptDestroyHash)>;
 
-	class Sha256Context final
+	static Sha256Hash CreateSha256(std::string& error)
 	{
-	public:
-		~Sha256Context()
+		BCRYPT_HASH_HANDLE hash = nullptr;
+		if (BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE, &hash, nullptr, 0, nullptr, 0, 0) != 0)
 		{
-			if (m_hash != nullptr)
-			{
-				BCryptDestroyHash(m_hash);
-			}
-			if (m_algorithm != nullptr)
-			{
-				BCryptCloseAlgorithmProvider(m_algorithm, 0);
-			}
+			error = "Failed to create a SHA-256 hash.";
 		}
+		return Sha256Hash(hash, &BCryptDestroyHash);
+	}
 
-		bool Initialize(std::string& errorMessage) noexcept
+	static bool HashBytes(BCRYPT_HASH_HANDLE hash, std::span<const std::byte> bytes, std::string& error)
+	{
+		constexpr auto maximumChunk = static_cast<std::size_t>((std::numeric_limits<ULONG>::max)());
+		while (!bytes.empty())
 		{
-			if (BCryptOpenAlgorithmProvider(&m_algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0)
+			const auto count = static_cast<ULONG>(std::min(bytes.size(), maximumChunk));
+			auto data = reinterpret_cast<PUCHAR>(const_cast<std::byte*>(bytes.data()));
+			if (BCryptHashData(hash, data, count, 0) != 0)
 			{
-				errorMessage = "Failed to open SHA-256 provider.";
+				error = "Failed to update SHA-256 hash.";
 				return false;
 			}
-			if (BCryptCreateHash(m_algorithm, &m_hash, nullptr, 0, nullptr, 0, 0) != 0)
-			{
-				errorMessage = "Failed to create SHA-256 hash.";
-				return false;
-			}
-			return true;
+			bytes = bytes.subspan(count);
 		}
+		return true;
+	}
 
-		bool Update(const void* data, std::size_t size, std::string& errorMessage) noexcept
+	static bool FinishHash(BCRYPT_HASH_HANDLE hash, Sha256Digest& digest, std::string& error)
+	{
+		if (BCryptFinishHash(hash, reinterpret_cast<PUCHAR>(digest.data()), static_cast<ULONG>(digest.size()), 0) == 0)
 		{
-			const auto* bytes = static_cast<const unsigned char*>(data);
-			const auto maximumChunkSize = static_cast<std::size_t>((std::numeric_limits<unsigned long>::max)());
-			while (size > 0)
-			{
-				const std::size_t chunk = (std::min) (size, maximumChunkSize);
-				if (BCryptHashData(m_hash, const_cast<unsigned char*>(bytes), static_cast<unsigned long>(chunk), 0) != 0)
-				{
-					errorMessage = "Failed to update SHA-256 hash.";
-					return false;
-				}
-				bytes += chunk;
-				size -= chunk;
-			}
 			return true;
 		}
-
-		bool Finish(Sha256Digest& hash, std::string& errorMessage) noexcept
-		{
-			const auto finishStatus = BCryptFinishHash(m_hash, reinterpret_cast<unsigned char*>(hash.data()), static_cast<unsigned long>(hash.size()), 0);
-			if (finishStatus != 0)
-			{
-				errorMessage = "Failed to finish SHA-256 hash.";
-				return false;
-			}
-			return true;
-		}
-
-	private:
-		BCRYPT_ALG_HANDLE m_algorithm = nullptr;
-
-		BCRYPT_HASH_HANDLE m_hash = nullptr;
-	};
+		error = "Failed to finish SHA-256 hash.";
+		return false;
+	}
 
 	bool TrySha256File(const std::filesystem::path& path, Sha256Digest& outHash, std::string& outErrorMessage)
 	{
 		outHash = {};
 		outErrorMessage.clear();
 		std::ifstream input(path, std::ios::binary);
-		if (!input.is_open())
+		if (!input)
 		{
-			outErrorMessage = "Failed to open file for hashing: '" + path.string() + "'";
+			outErrorMessage = std::format("Failed to open file for hashing: '{}'", Strings::ToNarrow(path.native()));
 			return false;
 		}
 
-		Sha256Context context;
-		if (!context.Initialize(outErrorMessage))
+		const auto hash = CreateSha256(outErrorMessage);
+		if (!hash)
 		{
 			return false;
 		}
-		std::array<char, kHashBufferSize> buffer{};
-		while (input.good())
+		std::array<char, 64 * 1024> buffer{};
+		while (input)
 		{
-			input.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
-			const std::streamsize bytesRead = input.gcount();
-			const bool bUpdateFailed = bytesRead > 0 && !context.Update(buffer.data(), static_cast<std::size_t>(bytesRead), outErrorMessage);
-			if (bUpdateFailed)
+			input.read(buffer.data(), buffer.size());
+			const auto bytes = std::as_bytes(std::span(buffer.data(), static_cast<std::size_t>(input.gcount())));
+			if (!HashBytes(hash.get(), bytes, outErrorMessage))
 			{
 				return false;
 			}
 		}
-		if (!input.eof())
+		if (!input.eof() || input.bad())
 		{
-			outErrorMessage = "Failed to read file for hashing: '" + path.string() + "'";
+			outErrorMessage = std::format("Failed to read file for hashing: '{}'", Strings::ToNarrow(path.native()));
 			return false;
 		}
-		return context.Finish(outHash, outErrorMessage);
+		return FinishHash(hash.get(), outHash, outErrorMessage);
 	}
 
-	std::string Sha256ToHex(const Sha256Digest& hash)
+	std::string Sha256ToHex(const Sha256Digest& digest)
 	{
-		std::ostringstream stream;
-		stream << std::hex << std::setfill('0');
-		for (const auto byte : hash)
+		std::string text;
+		text.reserve(digest.size() * 2);
+		for (const auto byte : digest)
 		{
-			stream << std::setw(2) << static_cast<unsigned int>(byte);
+			std::format_to(std::back_inserter(text), "{:02x}", std::to_integer<unsigned int>(byte));
 		}
-		return stream.str();
+		return text;
 	}
 
 	bool TrySha256Hex(std::span<const std::byte> bytes, std::string& outHashHex, std::string& outErrorMessage)
 	{
 		outErrorMessage.clear();
-		Sha256Digest hash{};
-		Sha256Context context;
-		const bool bInitialized = context.Initialize(outErrorMessage);
-		const bool bUpdated = bInitialized && context.Update(bytes.data(), bytes.size(), outErrorMessage);
-		const bool bFinished = bUpdated && context.Finish(hash, outErrorMessage);
-		if (!bFinished)
+		outHashHex.clear();
+		Sha256Digest digest{};
+		const auto hash = CreateSha256(outErrorMessage);
+		const bool bHashed = hash && HashBytes(hash.get(), bytes, outErrorMessage);
+		if (!bHashed || !FinishHash(hash.get(), digest, outErrorMessage))
 		{
-			outHashHex.clear();
 			return false;
 		}
-		outHashHex = Sha256ToHex(hash);
+		outHashHex = Sha256ToHex(digest);
 		return true;
 	}
-
 }

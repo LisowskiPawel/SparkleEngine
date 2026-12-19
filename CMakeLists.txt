@@ -7,7 +7,6 @@ if(WIN32)
 endif()
 
 include(${CMAKE_SOURCE_DIR}/CMake/Build/Profiles.cmake)
-include(${CMAKE_SOURCE_DIR}/CMake/Build/QtDiscovery.cmake)
 include(${CMAKE_SOURCE_DIR}/CMake/Workspace/Features.cmake)
 include(${CMAKE_SOURCE_DIR}/CMake/Build/NativeTargets.cmake)
 
@@ -18,4 +17,3 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/Engine/CMake/EngineModule.cmake")
 add_subdirectory(Engine)
 add_subdirectory(Tools)
 add_subdirectory(Projects/Showcase)
-include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/Workspace/Checks.cmake")

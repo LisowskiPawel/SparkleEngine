@@ -1,4 +1,5 @@
 include(${CMAKE_SOURCE_DIR}/CMake/Build/HostTools.cmake)
+add_subdirectory(Support/CodeStyle)
 add_subdirectory(Support/ToolSupport)
 add_subdirectory(Launcher/SparkleLauncher)
 
@@ -12,5 +13,8 @@ add_subdirectory(Cooking/AssetCooker)
 add_subdirectory(Shaders/ShaderCompiler)
 
 add_custom_target(SparkleCookTools DEPENDS AssetCooker TextureCooker ShaderCompiler)
+if (SPARKLE_WITH_GPU_CRASH_DEBUGGING)
+    add_dependencies(SparkleCookTools ShaderCompilerGpuCrashReceipt)
+endif ()
 
 sparkle_configure_host_tool_target(SparkleCookTools)

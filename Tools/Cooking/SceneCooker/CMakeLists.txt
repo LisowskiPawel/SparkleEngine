@@ -37,7 +37,7 @@ target_link_libraries(SceneCooker
         MeshCooker
         MaterialCooker
         SparkleCore
-        SparkleGameFramework
+        SparkleAssets
         ozz_animation
     PRIVATE
         ozz_animation_offline

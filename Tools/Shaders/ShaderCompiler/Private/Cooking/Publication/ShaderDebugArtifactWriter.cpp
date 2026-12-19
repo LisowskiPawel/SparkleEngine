@@ -1,11 +1,10 @@
-#include "PCH.h"
 #include "Core/Public/Hash/FileHash.h"
 
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/ExecutablePaths.h"
 #include "Cooking/Compilation/ShaderCompileBatch.h"
 #include "Cooking/Planning/ShaderCookPipelinePlan.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
@@ -49,7 +48,8 @@ std::string ShaderDebugArtifactWriter::WriteBytes(const std::filesystem::path& r
 	}
 	const std::string relativeName = relativePath.generic_string();
 	const auto [entry, bInserted] = m_files.try_emplace(relativeName, hash, contents.size());
-	if (!bInserted && (entry->second.Sha256 != hash || entry->second.Bytes != contents.size()))
+	const bool bMatchingArtifact = entry->second.Sha256 == hash && entry->second.Bytes == contents.size();
+	if (!bInserted && !bMatchingArtifact)
 	{
 		throw Diagnostics::Error("Shader debug export contains conflicting bytes for the same source or artifact.");
 	}

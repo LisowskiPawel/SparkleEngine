@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Startup/ApplicationCommandLineCVars.h"
 
 #include "Core/Public/Console/CVarControl.h"
@@ -16,11 +14,12 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogApplicationCVars, "Application.CVars");
 
 namespace ApplicationCommandLineCVars
 {
-
 	static void ApplyAssignment(std::string_view assignment)
 	{
 		const std::size_t separator = assignment.find('=');
-		if (separator == std::string_view::npos || separator == 0 || separator + 1 >= assignment.size())
+		const bool bHasName = separator != std::string_view::npos && separator != 0;
+		const bool bHasValue = bHasName && separator + 1 < assignment.size();
+		if (!bHasValue)
 		{
 			return;
 		}

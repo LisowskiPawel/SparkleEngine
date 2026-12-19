@@ -1,32 +1,74 @@
 #include "Process/Windows/ChildProcessWindows.h"
 
+#include "Core/Public/Diagnostics/Error.h"
+
 #include <boost/system/error_code.hpp>
 #include <exception>
-#include <system_error>
 
 namespace Process
 {
-	std::string FormatWindowsProcessError(DWORD code)
+	[[noreturn]] void ThrowWindowsProcessError(const char* operation, DWORD error)
 	{
-		return boost::system::system_category().message(static_cast<int>(code));
+		throw Diagnostics::Error(std::string(operation) + ": " + boost::system::system_category().message(static_cast<int>(error)));
 	}
 
-	Windows::Handle CreateChildCancellationEvent(ChildProcessResult& result)
+	int ReadChildExitCode(HANDLE child)
 	{
-		Windows::Handle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-		if (!event)
+		DWORD code = 0;
+		if (!GetExitCodeProcess(child, &code))
 		{
-			result.FailureReason = "Failed to create the child cancellation event: " + FormatWindowsProcessError(GetLastError());
+			ThrowWindowsProcessError("Failed to read the child exit code");
 		}
-		return event;
+		return static_cast<int>(code);
 	}
 
 	void CaptureChildOutput(const ChildProcessRequest& request, ChildProcessResult& result, std::string_view output)
 	{
+		if (output.empty())
+		{
+			return;
+		}
 		result.CapturedOutput.append(output);
 		if (request.OutputCallback)
 		{
 			request.OutputCallback(output);
+		}
+	}
+
+	static void SuperviseChildProcess(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
+	{
+		const auto logDirectory = request.LogPath.parent_path();
+		if (!logDirectory.empty())
+		{
+			std::filesystem::create_directories(logDirectory);
+		}
+
+		const Windows::Handle cancel(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+		if (!cancel)
+		{
+			ThrowWindowsProcessError("Failed to create the child cancellation event");
+		}
+		const std::stop_callback wake(request.Cancellation, [event = cancel.get()]() noexcept { SetEvent(event); });
+		if (request.ReadinessValue)
+		{
+			RunWindowsChildProcessUntilReady(request, cancel.get(), child, result);
+		}
+		else
+		{
+			RunWindowsChildProcessToExit(request, cancel.get(), child, result);
+		}
+	}
+
+	static void SettleChildProcess(WindowsOwnedProcess& child, ChildProcessResult& result)
+	{
+		const bool bChildOwned = child.Process && child.Job;
+		if (bChildOwned && !TerminateOwnedWindowsProcess(child))
+		{
+			if (!result.FailureReason.empty())
+			{
+				result.FailureReason += " ";
+			}
+			result.FailureReason += "Failed to settle the child process tree: " + boost::system::system_category().message(static_cast<int>(child.TerminationError));
 		}
 	}
 
@@ -43,28 +85,11 @@ namespace Process
 			result.bCancelled = true;
 			return result;
 		}
-		const auto logDirectory = request.LogPath.parent_path();
-		if (!logDirectory.empty())
-		{
-			std::error_code error;
-			std::filesystem::create_directories(logDirectory, error);
-			if (error)
-			{
-				result.FailureReason = "Failed to create the child process log directory: " + error.message();
-				return result;
-			}
-		}
+
 		WindowsOwnedProcess child;
 		try
 		{
-			if (request.ReadinessValue)
-			{
-				RunWindowsChildProcessUntilReady(request, child, result);
-			}
-			else
-			{
-				RunWindowsChildProcessToExit(request, child, result);
-			}
+			SuperviseChildProcess(request, child, result);
 		}
 		catch (const std::exception& error)
 		{
@@ -75,12 +100,15 @@ namespace Process
 			result.FailureReason = "Child process supervision failed.";
 		}
 
-		if (child.Process.is_open() && child.Job)
-		{
-			TerminateOwnedWindowsProcess(child);
-			AppendWindowsProcessTerminationFailure(child, result);
-		}
-
+		SettleChildProcess(child, result);
 		return result;
+	}
+
+	bool ChildProcessResult::Succeeded() const noexcept
+	{
+		const bool bCompleted = bReady || ExitCode == 0;
+		const bool bAccepted = bLaunched && !bCancelled;
+		const bool bSucceeded = bCompleted && FailureReason.empty();
+		return bAccepted && bSucceeded;
 	}
 }

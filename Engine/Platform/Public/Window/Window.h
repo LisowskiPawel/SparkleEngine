@@ -25,8 +25,6 @@ public:
 	~Window();
 	Window(const Window&) = delete;
 	Window& operator=(const Window&) = delete;
-	Window(Window&&) = delete;
-	Window& operator=(Window&&) = delete;
 
 	Event<void()> OnResized;
 	Event<void(float)> OnDpiScaleChanged;
@@ -35,9 +33,9 @@ public:
 	void PollEvents() noexcept;
 	void WaitForEvent() noexcept;
 
-	uint32_t GetWidth() const noexcept { return m_clientWidth.load(std::memory_order_acquire); }
+	std::uint32_t GetWidth() const noexcept { return m_clientWidth.load(std::memory_order_acquire); }
 
-	uint32_t GetHeight() const noexcept { return m_clientHeight.load(std::memory_order_acquire); }
+	std::uint32_t GetHeight() const noexcept { return m_clientHeight.load(std::memory_order_acquire); }
 
 	float GetDpiScale() const noexcept;
 	bool HasValidSize() const noexcept;
@@ -64,10 +62,9 @@ private:
 	void RefreshNativeState() noexcept;
 	void CancelInput(InputCancellation cancellation) noexcept;
 	void ApplyPendingShowCommand() noexcept;
-	void ToggleFullScreen() noexcept;
 
-	std::atomic<uint32_t> m_clientWidth{0};
-	std::atomic<uint32_t> m_clientHeight{0};
+	std::atomic<std::uint32_t> m_clientWidth{0};
+	std::atomic<std::uint32_t> m_clientHeight{0};
 	bool m_bShouldClose = false;
 	// Tear down the native callbacks before the published Window state.
 	std::unique_ptr<NativeState> m_native;

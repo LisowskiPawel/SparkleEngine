@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ImportedTextureSource.h"
-#include "Core/Public/Assets/AlphaMode.h"
+#include "Assets/Public/Cooked/AlphaMode.h"
 
 #include <DirectXMath.h>
 

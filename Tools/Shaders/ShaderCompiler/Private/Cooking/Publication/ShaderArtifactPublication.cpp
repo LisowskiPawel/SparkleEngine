@@ -1,15 +1,12 @@
-#include "PCH.h"
-
 #include "Cooking/Publication/ShaderArtifactPublication.h"
 
 #include "Cooking/Planning/Dependencies/ShaderDependencyManifest.h"
 #include "Cooking/Publication/ShaderArtifactWriter.h"
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 #include "Cooking/ShaderCookSettings.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Files/FileSetPublication.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "ToolOutputPaths.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 
@@ -23,8 +20,7 @@ ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, cons
 	std::vector<std::filesystem::path> publicationRoots{outputDirectory};
 	if (settings.bEnableDebugInfo)
 	{
-		const auto outputs = SparkleTools::ResolveToolOutputPaths(Filesystem::GetWorkspaceRootPath());
-		debugDirectory = outputs.SymbolsRoot / "shaders" / SparkleTools::kShowcaseName;
+		debugDirectory = Filesystem::GetCookedShaderSymbolsRootPath();
 		publicationRoots.push_back(debugDirectory);
 	}
 	Files::FileSetPublisher publisher(publicationRoots);

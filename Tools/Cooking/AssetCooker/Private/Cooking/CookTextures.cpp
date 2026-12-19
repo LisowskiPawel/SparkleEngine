@@ -3,7 +3,9 @@
 #include "Cooking/BuildTextureCookRequests.h"
 #include "Cooking/TextureCookPublication.h"
 #include "Planning/TextureCookReuse.h"
+#include "ToolConsole.h"
 
+#include <format>
 #include <utility>
 
 bool CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& scratch, const std::filesystem::path& worker)
@@ -17,6 +19,7 @@ bool CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& scr
 	dependencies.inputs = bReuseRequests ? reusable->dependencies.inputs : std::move(discovered.inputs);
 	const auto& requests = bReuseRequests ? reusable->requests : discovered.requests;
 	auto stale = FindStaleTextures(requests, reusable, plan.observedBefore, dependencies);
+	ToolConsole::Progress(std::format("Textures to cook: {} of {} requested.", stale.size(), requests.size()));
 	if (bReuseRequests && stale.empty())
 	{
 		return true;

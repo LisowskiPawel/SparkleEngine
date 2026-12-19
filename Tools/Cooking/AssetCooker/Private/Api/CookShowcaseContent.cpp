@@ -5,7 +5,7 @@
 #include "ToolOutputPaths.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 
 #include <exception>
 

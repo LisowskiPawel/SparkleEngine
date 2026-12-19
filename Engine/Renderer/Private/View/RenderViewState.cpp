@@ -5,10 +5,21 @@
 #include "View/RenderViewBuilder.h"
 
 #include "Core/Public/Math/WorldCoordinateSystem.h"
-#include "Math/MathUtils.h"
 #include "Temporal/TemporalJitterPatterns.h"
 
 #include <cmath>
+
+static DirectX::XMFLOAT3 NormalizeViewDirection(const DirectX::XMFLOAT3& value)
+{
+	const float lengthSquared = value.x * value.x + value.y * value.y + value.z * value.z;
+	if (lengthSquared < 1e-8f)
+	{
+		return {WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ};
+	}
+
+	const float inverseLength = 1.0f / std::sqrt(lengthSquared);
+	return {value.x * inverseLength, value.y * inverseLength, value.z * inverseLength};
+}
 
 class RenderViewStatePolicy final
 {
@@ -68,7 +79,7 @@ RenderViewState::CameraPose RenderViewState::CapturePose(const RenderViewStateBu
 	    .ViewToClipMatrix = input.CameraUniform.ProjectionMTX,
 	    .WorldToClipMatrix = input.CameraUniform.ViewProjMTX,
 	    .Position = input.Camera.Position,
-	    .Direction = MathUtils::Normalize3(input.Camera.Direction, {WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ}),
+	    .Direction = NormalizeViewDirection(input.Camera.Direction),
 	    .ProjectionKind = input.Camera.ProjectionKind,
 	    .FovYDegrees = input.Camera.FovYDegrees,
 	    .NearZ = input.Camera.NearZ,

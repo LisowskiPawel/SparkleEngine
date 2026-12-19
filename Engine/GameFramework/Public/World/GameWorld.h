@@ -22,7 +22,6 @@ namespace Assets
 	struct SceneLoadPackage;
 }
 
-struct LevelResources;
 struct LevelDesc;
 class WorldEditCommandQueue;
 struct enkiTaskScheduler;
@@ -58,7 +57,6 @@ private:
 	bool HasPublishedLevel() const noexcept;
 
 	std::unique_ptr<ECS::GameWorldState> m_state;
-	std::unique_ptr<LevelResources> m_resources;
 	enkiTaskScheduler* m_frameScheduler = nullptr;
 	CameraInputIntent m_cameraInputIntent;
 	CameraNavigationSettings m_cameraNavigationSettings;

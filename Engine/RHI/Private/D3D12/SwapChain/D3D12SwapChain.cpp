@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "D3D12/Diagnostics/D3D12Verify.h"
 #include "Platform/Public/Window/Win32WindowInterop.h"
 #include "D3D12/SwapChain/D3D12SwapChain.h"
 #include "CVars/RHICVars.h"
@@ -24,7 +25,7 @@ D3D12SwapChain::D3D12SwapChain(D3D12Rhi& rhi, Window& window, D3D12DescriptorHea
 	AllocateHandles();
 	Create();
 
-	CHECK(GetPresentationInterface()->SetMaximumFrameLatency(m_maximumFramesInFlight));
+	CHECK_D3D12(GetPresentationInterface()->SetMaximumFrameLatency(m_maximumFramesInFlight));
 	m_waitableObject = GetPresentationInterface()->GetFrameLatencyWaitableObject();
 	if (m_waitableObject == nullptr)
 	{
@@ -119,14 +120,14 @@ void D3D12SwapChain::Create()
 	}
 
 	ComPtr<IDXGISwapChain1> swapChain;
-	CHECK(m_rhi.GetDxgiFactory()->CreateSwapChainForHwnd(
+	CHECK_D3D12(m_rhi.GetDxgiFactory()->CreateSwapChainForHwnd(
 	    m_rhi.GetCommandQueue().Get(),
 	    static_cast<HWND>(GetWin32WindowHandle(*m_window)),
 	    &swapChainDesc,
 	    &swapChainFullsceenDesc,
 	    nullptr,
 	    swapChain.ReleaseAndGetAddressOf()));
-	CHECK(swapChain.As(&m_swapChain));
+	CHECK_D3D12(swapChain.As(&m_swapChain));
 	m_rhi.NotifyInterposerPresentationReady(false);
 }
 
@@ -151,7 +152,7 @@ void D3D12SwapChain::ResizeBuffersToWindow()
 	const UINT height = GetWindowHeight();
 	const DXGI_FORMAT format = D3D12TypeConversions::ToDxgiFormat(RhiPresentationDefaults::SdrColorFormat);
 	const UINT flags = ComputeSwapChainFlags();
-	CHECK(swapChain->ResizeBuffers(m_backBufferCount, width, height, format, flags));
+	CHECK_D3D12(swapChain->ResizeBuffers(m_backBufferCount, width, height, format, flags));
 }
 
 void D3D12SwapChain::AllocateHandles()
@@ -166,7 +167,7 @@ void D3D12SwapChain::CreateRenderTargetViews()
 {
 	for (UINT i = 0; i < m_backBufferCount; i++)
 	{
-		CHECK(GetPresentationInterface()->GetBuffer(i, IID_PPV_ARGS(m_buffers[i].ReleaseAndGetAddressOf())));
+		CHECK_D3D12(GetPresentationInterface()->GetBuffer(i, IID_PPV_ARGS(m_buffers[i].ReleaseAndGetAddressOf())));
 		m_buffers[i]->SetName(L"RHI_BackBuffer");
 
 		D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
@@ -229,7 +230,7 @@ void D3D12SwapChain::Present()
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	m_rhi.ObserveGpuCrash(result);
 #endif
-	CHECK(result);
+	CHECK_D3D12(result);
 }
 
 void D3D12SwapChain::WaitForPresentationSlot() const noexcept

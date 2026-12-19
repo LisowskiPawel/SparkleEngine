@@ -1,78 +1,50 @@
-#include "PCH.h"
-
 #include "Console/ConsoleInputParser.h"
 #include "Core/Public/Strings/StringUtils.h"
 
-namespace ConsoleInputParser
-{
-	static bool ReadNextToken(std::string_view input, std::size_t& cursor, std::string& token, std::string& error)
-	{
-		token.clear();
-		bool bTokenActive = false;
-		char quoteCharacter = '\0';
-		while (cursor < input.size())
-		{
-			const char character = input[cursor++];
-			if (character == '\\' && cursor < input.size())
-			{
-				bTokenActive = true;
-				token.push_back(input[cursor++]);
-				continue;
-			}
-			if (quoteCharacter != '\0')
-			{
-				if (character == quoteCharacter)
-				{
-					quoteCharacter = '\0';
-				}
-				else
-				{
-					token.push_back(character);
-				}
-				continue;
-			}
-			if (character == '"' || character == '\'')
-			{
-				bTokenActive = true;
-				quoteCharacter = character;
-				continue;
-			}
-			if (Strings::IsAsciiWhitespace(character))
-			{
-				if (bTokenActive)
-				{
-					return true;
-				}
-				continue;
-			}
-			bTokenActive = true;
-			token.push_back(character);
-		}
-		if (quoteCharacter != '\0')
-		{
-			error = "unterminated quoted string";
-			return false;
-		}
-		return bTokenActive;
-	}
+#include <utility>
 
-	ConsoleParsedInput Parse(std::string_view input)
+ConsoleParsedInput ConsoleInputParser::Parse(std::string_view input)
+{
+	std::vector<std::string> tokens;
+	char quote = '\0';
+	bool bInToken = false;
+	for (std::size_t cursor = 0; cursor < input.size(); ++cursor)
 	{
-		ConsoleParsedInput result;
-		std::size_t cursor = 0;
-		std::string error;
-		if (ReadNextToken(input, cursor, result.CommandName, error))
+		const char character = input[cursor];
+		if (!quote && Strings::IsAsciiWhitespace(character))
 		{
-			std::string argument;
-			while (ReadNextToken(input, cursor, argument, error))
-			{
-				result.Arguments.push_back(std::move(argument));
-			}
+			bInToken = false;
+			continue;
 		}
-		if (!error.empty())
+		if (!bInToken)
 		{
-			return {.bSucceeded = false, .ErrorMessage = std::move(error)};
+			tokens.emplace_back();
+			bInToken = true;
 		}
-		return result;
+
+		const bool bEscaped = character == '\\' && cursor + 1 < input.size();
+		const bool bQuoteDelimiter = character == '"' || character == '\'';
+		const bool bOpeningQuote = !quote && bQuoteDelimiter;
+		if (bEscaped)
+		{
+			tokens.back() += input[++cursor];
+		}
+		else if (bOpeningQuote)
+		{
+			quote = character;
+		}
+		else if (quote == character && quote != '\0')
+		{
+			quote = '\0';
+		}
+		else
+		{
+			tokens.back() += character;
+		}
 	}
+	if (quote != '\0')
+	{
+		return {.ErrorMessage = "unterminated quoted string"};
+	}
+	return {.Tokens = std::move(tokens)};
 }

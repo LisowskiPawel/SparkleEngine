@@ -1,6 +1,6 @@
 #include "PCH.h"
 
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/ExecutablePaths.h"
 
 #include <Windows.h>
 

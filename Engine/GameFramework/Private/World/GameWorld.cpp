@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "World/GameWorld.h"
 
 #include "Core/Public/Diagnostics/Logger.h"
@@ -12,9 +11,7 @@
 #include "World/Editing/WorldEditCommandQueue.h"
 #include "Level/LevelWorldProjection.h"
 #include "World/Resources/LevelResources.h"
-#include "World/Systems/GameWorldSystems.h"
 
-#include <cstdint>
 #include <memory>
 #include <utility>
 
@@ -27,10 +24,7 @@ GameWorld::GameWorld(enkiTaskScheduler* frameScheduler) :
 {
 }
 
-GameWorld::~GameWorld() noexcept
-{
-	m_state.reset();
-}
+GameWorld::~GameWorld() noexcept = default;
 
 void GameWorld::Update(float deltaSeconds)
 {
@@ -38,7 +32,7 @@ void GameWorld::Update(float deltaSeconds)
 	{
 		return;
 	}
-	m_editCommands->Apply(*m_state, m_resources->MaterialVariants);
+	m_editCommands->Apply(*m_state, m_state->m_resources.MaterialVariants);
 	if (m_cameraInputIntent.SpeedStepCount != 0.0f)
 	{
 		m_cameraNavigationSettings.MoveSpeedMetersPerSecond = CameraNavigation::ApplySpeedSteps(
@@ -48,18 +42,8 @@ void GameWorld::Update(float deltaSeconds)
 		    m_cameraNavigationSettings.MaximumMoveSpeedMetersPerSecond);
 	}
 
-	const ECS::GameWorldSystemExecutionContext executionContext{
-	    .Scheduler = m_frameScheduler,
-	    .SceneIdentity = static_cast<std::uint32_t>(m_generation),
-	    .Camera =
-	        {
-	            .Intent = m_cameraInputIntent,
-	            .NavigationSettings = m_cameraNavigationSettings,
-	            .DeltaSeconds = deltaSeconds,
-	        },
-	};
-
-	if (!m_state->ExecuteSystems(executionContext))
+	const ECS::CameraSimulationInput input{.Intent = m_cameraInputIntent, .NavigationSettings = m_cameraNavigationSettings, .DeltaSeconds = deltaSeconds};
+	if (!m_state->ExecuteSystems(m_frameScheduler, static_cast<std::uint32_t>(m_generation), input))
 	{
 		Diagnostics::Fatal(g_gameWorldLogger, __FILE__, __LINE__, "World update failed.");
 	}
@@ -78,7 +62,7 @@ WorldEditResult GameWorld::SubmitEdit(WorldEditPayload payload, std::uint64_t ex
 	{
 		return {};
 	}
-	return m_editCommands->Submit(std::move(payload), *m_state, m_resources->MaterialVariants);
+	return m_editCommands->Submit(std::move(payload), *m_state, m_state->m_resources.MaterialVariants);
 }
 
 void GameWorld::PublishCameraInputIntent(const CameraInputIntent& intent) noexcept
@@ -90,17 +74,17 @@ LevelDesc GameWorld::CaptureLevelSave(const LevelDesc& document)
 {
 	if (!m_editCommands->IsEmpty())
 	{
-		m_editCommands->Apply(*m_state, m_resources->MaterialVariants);
+		m_editCommands->Apply(*m_state, m_state->m_resources.MaterialVariants);
 		m_state->CommitDerivedStateAndPublish();
 	}
-	return CaptureLevelWorldState(document, AcquireReadView(), *m_state, *m_resources);
+	return CaptureLevelWorldState(document, AcquireReadView(), *m_state, m_state->m_resources);
 }
 
 RenderFrameSubmission GameWorld::ExtractRenderFrameSubmission(std::uint64_t frameId)
 {
 	const bool bPublished = HasPublishedLevel();
 	const WorldReadView readView = AcquireReadView();
-	return m_renderFrameSubmissionExtractor->Extract(bPublished ? m_state.get() : nullptr, bPublished ? m_resources.get() : nullptr, readView, m_generation, frameId);
+	return m_renderFrameSubmissionExtractor->Extract(bPublished ? m_state.get() : nullptr, readView, m_generation, frameId);
 }
 
 WorldReadView GameWorld::AcquireReadView() const noexcept
@@ -110,5 +94,5 @@ WorldReadView GameWorld::AcquireReadView() const noexcept
 
 WorldMaterialVariantView GameWorld::CaptureMaterialVariants() const
 {
-	return HasPublishedLevel() ? m_resources->MaterialVariants.CaptureView() : WorldMaterialVariantView{};
+	return HasPublishedLevel() ? m_state->m_resources.MaterialVariants.CaptureView() : WorldMaterialVariantView{};
 }

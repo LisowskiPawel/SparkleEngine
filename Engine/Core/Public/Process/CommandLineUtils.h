@@ -2,15 +2,10 @@
 
 #include "Core/Public/CoreAPI.h"
 
-#include <cstddef>
-#include <filesystem>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace CommandLine
 {
 	SPARKLE_CORE_API std::vector<std::string> ReadProcessArguments();
-	SPARKLE_CORE_API std::string QuoteArgument(std::string_view text);
-	SPARKLE_CORE_API std::string QuotePath(const std::filesystem::path& path);
 }

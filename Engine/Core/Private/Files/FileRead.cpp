@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
@@ -7,26 +5,28 @@
 #include <format>
 #include <fstream>
 #include <limits>
+#include <string_view>
 
 namespace Files
 {
 	template <typename Buffer> static bool TryReadFile(const std::filesystem::path& path, Buffer& output, std::string& outErrorMessage, std::size_t maximumBytes, bool bAllowEmpty)
 	{
+		const auto fail = [&](std::string_view reason)
+		{
+			outErrorMessage = std::format("{} '{}'", reason, Strings::ToNarrow(path.native()));
+			return false;
+		};
 		std::ifstream input(path, std::ios::binary | std::ios::ate);
 		if (!input)
 		{
-			const std::string displayPath = Strings::ToNarrow(path.wstring());
-			outErrorMessage = std::format("Failed to open '{}'", displayPath);
-			return false;
+			return fail("Failed to open");
 		}
 
 		const std::ifstream::pos_type fileSize = input.tellg();
 		const bool bEmpty = fileSize == 0;
 		if (bEmpty && !bAllowEmpty)
 		{
-			const std::string displayPath = Strings::ToNarrow(path.wstring());
-			outErrorMessage = std::format("'{}' is empty", displayPath);
-			return false;
+			return fail("Cannot read empty file");
 		}
 		const auto streamSizeLimit = static_cast<std::uint64_t>((std::numeric_limits<std::streamsize>::max)());
 		const auto readLimit = std::min<std::uint64_t>({maximumBytes, output.max_size(), streamSizeLimit});
@@ -34,9 +34,7 @@ namespace Files
 		const bool bWithinReadLimit = static_cast<std::uint64_t>(fileSize) <= readLimit;
 		if (!bSizeKnown || !bWithinReadLimit)
 		{
-			const std::string displayPath = Strings::ToNarrow(path.wstring());
-			outErrorMessage = std::format("'{}' is too large to load", displayPath);
-			return false;
+			return fail("File size unavailable or exceeds read limit for");
 		}
 
 		output.resize(static_cast<std::size_t>(fileSize));
@@ -47,10 +45,8 @@ namespace Files
 		const bool bReadFailed = input.bad();
 		if (!bAtEnd || bReadFailed)
 		{
-			const std::string displayPath = Strings::ToNarrow(path.wstring());
-			outErrorMessage = std::format("Failed to read '{}'", displayPath);
 			output.clear();
-			return false;
+			return fail("Failed to read");
 		}
 
 		outErrorMessage.clear();

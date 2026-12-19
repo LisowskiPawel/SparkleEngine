@@ -1,10 +1,8 @@
-#include "PCH.h"
-
 #include "Compiler/ShaderSourceMountTable.h"
 
 #include "Compiler/ShaderCompilerPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 
 #include <algorithm>
@@ -106,7 +104,8 @@ std::string ShaderSourceMountTable::CanonicalizeVirtualPath(std::string_view pat
 		const std::size_t segmentEnd = canonical.find('/', segmentStart);
 		const std::size_t segmentLength = (segmentEnd == std::string::npos ? canonical.size() : segmentEnd) - segmentStart;
 		const std::string_view segment(canonical.data() + segmentStart, segmentLength);
-		if (segment.empty() || segment == "." || segment == "..")
+		const bool bRelativeSegment = segment == "." || segment == "..";
+		if (segment.empty() || bRelativeSegment)
 		{
 			throw Diagnostics::Error(std::format("Shader source path '{}' contains a forbidden traversal segment.", path));
 		}

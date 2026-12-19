@@ -7,14 +7,13 @@
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "Scene/Materials/MaterialData.h"
-#include "Scene/Materials/MaterialDesc.h"
+#include "Assets/Public/Scene/Materials/MaterialDesc.h"
 #include "Scene/Materials/RenderMaterialGeneration.h"
 #include "Textures/DefaultTextures.h"
 #include "Textures/RendererTexture.h"
 #include "Textures/TextureCache.h"
 
 #include <array>
-#include <cstddef>
 #include <format>
 #include <span>
 #include <utility>

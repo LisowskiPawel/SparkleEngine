@@ -35,7 +35,7 @@ target_precompile_headers(MaterialCooker PRIVATE
 target_link_libraries(MaterialCooker
     PUBLIC
         SparkleCore
-        SparkleGameFramework
+        SparkleAssets
     PRIVATE
         SourceImporters
         TextureCookShared

@@ -1,17 +1,14 @@
-#include "PCH.h"
 #include "Console/EditorConsolePanel.h"
 
-#include "Core/Public/Console/ConsoleOutput.h"
+#include "Editor/Public/Console/ConsoleOutput.h"
 #include "Console/ConsoleSession.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Style/SparkleUiPalette.h"
-#include "Style/SparkleUiTheme.h"
 #include "Icons/EditorIcon.h"
 
 #include <imgui.h>
 
 #include <algorithm>
-#include <cstddef>
+#include <cfloat>
 #include <optional>
 
 EditorConsolePanel::EditorConsolePanel(ConsoleSession& session) noexcept :
@@ -25,19 +22,48 @@ void EditorConsolePanel::RequestFocus() noexcept
 	m_bFocusInput = true;
 }
 
-void EditorConsolePanel::BuildContent(bool bDisableInteraction)
+void EditorConsolePanel::ToggleOpen() noexcept
 {
-	DrawToolbar(bDisableInteraction);
-	ImGui::Separator();
-	DrawScrollback();
-	ImGui::Separator();
-	DrawInputLine(bDisableInteraction);
+	if (m_bIsOpen)
+	{
+		m_bIsOpen = false;
+	}
+	else
+	{
+		RequestFocus();
+	}
 }
 
-void EditorConsolePanel::ReplaceInputText(ImGuiInputTextCallbackData& data, const std::string& text)
+float EditorConsolePanel::GetDockHeight(float availableHeight) const noexcept
 {
-	data.DeleteChars(0, data.BufTextLen);
-	data.InsertChars(0, text.c_str());
+	const float preferred = 280.0f * ImGui::GetStyle().FontScaleDpi;
+	return m_bIsOpen ? (std::min) (preferred, availableHeight * 0.45f) : 0.0f;
+}
+
+void EditorConsolePanel::BuildUI(ImVec2 position, ImVec2 size, bool bDisableInteraction)
+{
+	if (!m_bIsOpen || size.y <= 0.0f)
+	{
+		return;
+	}
+
+	ImGui::SetNextWindowPos(position);
+	ImGui::SetNextWindowSize(size);
+	constexpr auto flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
+	if (ImGui::Begin("Console", &m_bIsOpen, flags))
+	{
+		DrawToolbar(bDisableInteraction);
+		DrawScrollback();
+		DrawInputLine(bDisableInteraction);
+
+		const bool bFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+		const bool bClose = bFocused && ImGui::IsKeyPressed(ImGuiKey_Escape);
+		if (bClose && !bDisableInteraction)
+		{
+			m_bIsOpen = false;
+		}
+	}
+	ImGui::End();
 }
 
 int EditorConsolePanel::HandleInputHistory(ImGuiInputTextCallbackData* callbackData)
@@ -48,16 +74,17 @@ int EditorConsolePanel::HandleInputHistory(ImGuiInputTextCallbackData* callbackD
 	if (data.EventKey == ImGuiKey_UpArrow)
 	{
 		const std::string_view currentLine(data.Buf, static_cast<std::size_t>(data.BufTextLen));
-		replacement = session.NavigateHistoryPrevious(currentLine);
+		replacement = session.GetHistory().NavigatePrevious(currentLine);
 	}
 	else if (data.EventKey == ImGuiKey_DownArrow)
 	{
-		replacement = session.NavigateHistoryNext();
+		replacement = session.GetHistory().NavigateNext();
 	}
 
 	if (replacement)
 	{
-		ReplaceInputText(data, *replacement);
+		data.DeleteChars(0, data.BufTextLen);
+		data.InsertChars(0, replacement->c_str());
 	}
 	return 0;
 }
@@ -73,71 +100,36 @@ void EditorConsolePanel::SubmitInput()
 void EditorConsolePanel::DrawToolbar(bool bDisableInteraction)
 {
 	ImGui::BeginDisabled(bDisableInteraction);
-	if (ImGui::BeginTable("##EditorConsoleToolbar", 4, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX))
+	using EditorIcons::EditorIcon;
+	if (ImGui::Button(EditorIcons::MakeIconLabel(EditorIcon::Help, "Help").c_str()))
 	{
-		const float buttonWidth = 66.0f * ImGui::GetStyle().FontScaleDpi;
-		ImGui::TableSetupColumn("help", ImGuiTableColumnFlags_WidthFixed, buttonWidth);
-		ImGui::TableSetupColumn("clear", ImGuiTableColumnFlags_WidthFixed, buttonWidth);
-		ImGui::TableSetupColumn("copy", ImGuiTableColumnFlags_WidthFixed, buttonWidth);
-		ImGui::TableSetupColumn("filter", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableNextRow();
-
-		ImGui::TableSetColumnIndex(0);
-		const std::string helpLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Help, "Help");
-		if (ImGui::Button(helpLabel.c_str(), ImVec2(-1.0f, 0.0f)))
-		{
-			m_session.SubmitLine("Help");
-		}
-
-		ImGui::TableSetColumnIndex(1);
-		const std::string clearLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Clear, "Clear");
-		if (ImGui::Button(clearLabel.c_str(), ImVec2(-1.0f, 0.0f)))
-		{
-			m_session.ClearOutput();
-		}
-
-		ImGui::TableSetColumnIndex(2);
-		const std::string copyLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Copy, "Copy");
-		if (ImGui::Button(copyLabel.c_str(), ImVec2(-1.0f, 0.0f)))
-		{
-			BuildOutputTextBuffer(std::string_view(m_filterBuffer.data()));
-			ImGui::SetClipboardText(m_outputTextBuffer.c_str());
-		}
-
-		ImGui::TableSetColumnIndex(3);
-		ImGui::SetNextItemWidth(-1.0f);
-		ImGui::InputTextWithHint("##EditorConsoleFilter", "Filter output", m_filterBuffer.data(), m_filterBuffer.size());
-
-		ImGui::EndTable();
+		m_session.SubmitLine("Help");
 	}
+	ImGui::SameLine();
+	if (ImGui::Button(EditorIcons::MakeIconLabel(EditorIcon::Clear, "Clear").c_str()))
+	{
+		m_session.ClearOutput();
+	}
+	ImGui::SameLine();
+	if (ImGui::Button(EditorIcons::MakeIconLabel(EditorIcon::Copy, "Copy").c_str()))
+	{
+		BuildOutputTextBuffer();
+		ImGui::SetClipboardText(m_outputTextBuffer.c_str());
+	}
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	ImGui::InputTextWithHint("##EditorConsoleFilter", "Filter output", m_filterBuffer.data(), m_filterBuffer.size());
 	ImGui::EndDisabled();
 }
 
 void EditorConsolePanel::DrawScrollback()
 {
-	const std::string_view filter(m_filterBuffer.data());
-	BuildOutputTextBuffer(filter);
-
-	ImFont* monoFont = SparkleUiTheme::GetMonoFont();
-	if (monoFont != nullptr)
-	{
-		ImGui::PushFont(monoFont);
-	}
-	ImGui::PushStyleColor(ImGuiCol_FrameBg, SparkleUiPalette::ConsoleScrollbackBackground());
-	ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, SparkleUiPalette::ConsoleScrollbackBackground());
-	ImGui::PushStyleColor(ImGuiCol_FrameBgActive, SparkleUiPalette::ConsoleScrollbackBackground());
-	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 6.0f));
+	BuildOutputTextBuffer();
 	const ImGuiInputTextFlags flags = ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoUndoRedo;
 	const ImVec2 available = ImGui::GetContentRegionAvail();
-	const float scrollbackHeight = (std::max) (32.0f, available.y - 34.0f);
+	const float scrollbackHeight = (std::max) (32.0f, available.y - ImGui::GetFrameHeightWithSpacing());
 	const ImVec2 scrollbackSize(available.x, scrollbackHeight);
 	ImGui::InputTextMultiline("##EditorConsoleScrollback", m_outputTextBuffer.data(), m_outputTextBuffer.size(), scrollbackSize, flags);
-	ImGui::PopStyleVar();
-	ImGui::PopStyleColor(3);
-	if (monoFont != nullptr)
-	{
-		ImGui::PopFont();
-	}
 }
 
 void EditorConsolePanel::DrawInputLine(bool bDisableInteraction)
@@ -150,7 +142,6 @@ void EditorConsolePanel::DrawInputLine(bool bDisableInteraction)
 	}
 
 	ImGui::SetNextItemWidth(-1.0f);
-	ImGui::PushStyleColor(ImGuiCol_FrameBg, SparkleUiPalette::ConsoleInputBackground());
 	const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory;
 	const bool bConsoleCommandSubmitted = ImGui::InputTextWithHint("##EditorConsoleCommandInput", "Enter command", m_inputBuffer.data(), m_inputBuffer.size(), flags, &HandleInputHistory, this);
 
@@ -158,12 +149,12 @@ void EditorConsolePanel::DrawInputLine(bool bDisableInteraction)
 	{
 		SubmitInput();
 	}
-	ImGui::PopStyleColor();
 	ImGui::EndDisabled();
 }
 
-void EditorConsolePanel::BuildOutputTextBuffer(std::string_view filter)
+void EditorConsolePanel::BuildOutputTextBuffer()
 {
+	const std::string_view filter(m_filterBuffer.data());
 	m_outputTextBuffer.clear();
 	for (const ConsoleOutputRecord& record : m_session.GetOutputRecords())
 	{

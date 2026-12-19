@@ -1,214 +1,145 @@
-#include "PCH.h"
 #include "Editor/Host/EditorApplication.h"
-#include "Renderer/Public/Viewport/ViewportPresentationSnapshot.h"
 
-#if SPARKLE_APPLICATION_WITH_EXTERNAL_CAPTURE_UI
+#include "EditorApplicationLaunch.h"
+#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Paths/ExecutablePaths.h"
+#include "GameFramework/Public/Rendering/RenderViewCameraData.h"
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
   #include "Editor/ExternalCapture/ExternalCaptureUiComposition.h"
 #endif
-#include "Editor/Public/UI.h"
-#include "Editor/Capture/EditorViewportCaptureCoordinator.h"
-#include "Editor/Shaders/EditorShaderCompileOperation.h"
-#include "Game/GameApplication.h"
-#include "GameFramework/Public/Rendering/RenderViewCameraData.h"
-#include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
-#include "RenderingSettings/EngineRenderingSettingsPersistence.h"
-#include "Core/Public/Process/ChildProcess.h"
-#include "Core/Public/Diagnostics/Error.h"
+#include "Host/Application.h"
+#include "Input/CameraInputIntentCollector.h"
 #include "Input/InputSystem.h"
+#include "Level/LevelSession.h"
 #include "Renderer.h"
+#include "Renderer/Public/Viewport/ViewportPresentationSnapshot.h"
+#include "RenderingSettings/EngineRenderingSettingsPersistence.h"
 #include "Time/Timer.h"
+#include "Editor/Public/UI.h"
 #include "Window/Window.h"
 #include "World/GameWorld.h"
 
 #include <utility>
 
-EditorApplication::EditorApplication(EditorShaderCompileAction compileShaders) noexcept :
-    m_compileShaders(std::move(compileShaders))
+#include <Windows.h>
+
+static bool RelaunchEditorProcess()
 {
+	const auto executable = Filesystem::GetExecutablePath();
+	if (executable.empty())
+	{
+		return false;
+	}
+	std::wstring commandLine(GetCommandLineW());
+	STARTUPINFOW startup{};
+	startup.cb = sizeof(startup);
+	PROCESS_INFORMATION child{};
+	const bool bLaunched = CreateProcessW(executable.c_str(), commandLine.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &child) != FALSE;
+	if (!bLaunched)
+	{
+		return false;
+	}
+	CloseHandle(child.hThread);
+	CloseHandle(child.hProcess);
+	return true;
 }
+
+EditorApplication::EditorApplication() = default;
 
 EditorApplication::~EditorApplication()
 {
-	Shutdown();
+	m_operationStop.request_stop();
+	// Settle the renderer and native diagnostics before releasing the UI and joining editor work.
+	m_game.m_renderer.reset();
 }
 
-void EditorApplication::Initialize()
+void EditorApplication::Run(EditorShaderCompileAction compileShaders)
 {
-	m_game = std::make_unique<GameApplication>(GameApplicationOptions{.WindowTitle = "Sparkle Editor", .bEnableUiRenderPackets = true});
-	m_game->Initialize();
-	if (!m_game->m_renderer || m_game->GetWindow().ShouldClose())
+	m_game.Initialize("Sparkle Editor", true);
+	if (!m_game.m_renderer || m_game.m_window->ShouldClose())
 	{
 		return;
 	}
 
-	InitializeEditorOperations();
+	if (compileShaders)
+	{
+		m_shaderCompile.emplace(std::move(compileShaders), m_operationStop.get_token());
+	}
+
 	InitializeUi();
-#if SPARKLE_APPLICATION_WITH_EXTERNAL_CAPTURE_UI
-	auto overlay = CreateEditorExternalCaptureOverlay(m_game->GetRenderer());
-	m_ui->SetViewportOverlay(std::move(overlay));
-#endif
-}
-
-bool EditorApplication::Tick()
-{
-	if (!m_ui)
+	Renderer& renderer = *m_game.m_renderer;
+	while (m_game.BeginFrame())
 	{
-		return false;
-	}
+		UpdateViewportCapture(renderer);
+		UpdateShaderCompilation(renderer);
+		ReloadShadersOnRequest(renderer);
 
-	switch (m_game->BeginFrame())
-	{
-		case GameApplicationFrameResult::Exit:
-			return false;
-		case GameApplicationFrameResult::SkipRender:
-			return true;
-		case GameApplicationFrameResult::Ready:
-		default:
-			break;
-	}
-
-	Renderer& renderer = m_game->GetRenderer();
-	UpdateEditorOperations(renderer);
-	const RenderViewCameraData camera = UpdateViewportCamera();
-	m_game->UpdateEditorGame(camera);
-	RenderEditorFrame(renderer);
-	return true;
-}
-
-void EditorApplication::UpdateEditorOperations(Renderer& renderer)
-{
-	if (auto status = m_viewportCapture->Update(renderer))
-	{
-		m_ui->AppendConsoleOutput(std::move(*status), true);
-	}
-
-	if (m_shaderCompileOperation)
-	{
-		if (auto result = m_shaderCompileOperation->Update(renderer))
-		{
-			m_ui->AppendConsoleOutput({result->Severity, std::move(result->Message)}, !result->bSucceeded);
-		}
-	}
-
-	if (m_ui->ConsumeShaderReloadRequest())
-	{
-		ReloadShaders(renderer);
-	}
-}
-
-void EditorApplication::RenderEditorFrame(Renderer& renderer)
-{
-	m_ui->SetViewportPresentation(renderer.GetViewportPresentation());
-	m_ui->Update();
-
-	auto renderPacket = m_ui->ConsumeRenderPacket();
-	renderer.SubmitUiRenderPacket(std::move(renderPacket));
-	renderer.OnRender();
-
-	const std::uint64_t frameId = m_game->GetTimer().GetFrameCount();
-	if (m_ui->ConsumeViewportCaptureRequest())
-	{
-		if (auto status = m_viewportCapture->Request(renderer, frameId))
-		{
-			m_ui->AppendConsoleOutput(std::move(*status), true);
-		}
-	}
-	renderer.SubmitViewportRenderRequest(m_ui->GetViewportRenderRequest());
-}
-
-void EditorApplication::Shutdown()
-{
-	m_operationStop.request_stop();
-	if (m_game)
-	{
-		// GPU diagnostics must settle before operation joins share their I/O worker.
-		m_game->m_renderer.reset();
-	}
-	if (m_viewportCapture)
-	{
-		m_viewportCapture->Shutdown();
-	}
-	if (m_shaderCompileOperation)
-	{
-		m_shaderCompileOperation->Shutdown();
-	}
-	m_ui.reset();
-	m_viewportCapture.reset();
-	m_shaderCompileOperation.reset();
-	m_game.reset();
-}
-
-static void SaveAndSubmitRenderingSettings(Renderer& renderer, EngineRenderingSettingsState settings)
-{
-	EngineRenderingSettingsPersistence::Write(settings);
-	renderer.SubmitRenderingSettings(std::move(settings));
-}
-
-void EditorApplication::InitializeEditorOperations()
-{
-	m_operationStop = std::stop_source{};
-	const std::stop_token stop = m_operationStop.get_token();
-	m_viewportCapture = std::make_unique<EditorViewportCaptureCoordinator>(m_game->m_ioScheduler, stop);
-
-	if (m_compileShaders)
-	{
-		m_shaderCompileOperation = std::make_unique<EditorShaderCompileOperation>(m_game->m_ioScheduler, stop, std::move(m_compileShaders));
+		const auto camera = UpdateViewportCamera();
+		m_game.UpdateFrame({}, &camera);
+		RenderEditorFrame(renderer);
 	}
 }
 
 void EditorApplication::InitializeUi()
 {
-	m_game->GetInputSystem().BeginInputRoutingFrame(false, false);
-	Renderer& renderer = m_game->GetRenderer();
-	GameWorld& world = m_game->GetWorldForEditor();
+	m_game.m_inputSystem->BeginInputRoutingFrame(false, false);
+	Renderer& renderer = *m_game.m_renderer;
+	GameWorld& world = *m_game.m_gameWorld;
 
 	EditorHostServices hostServices{
-	    .GameTimer = m_game->GetTimer(),
-	    .Levels = m_game->GetLevelSession(),
-	    .AcquireWorldReadView = [&world]() { return world.AcquireReadView(); },
-	    .MaterialVariants = [&world]() { return world.CaptureMaterialVariants(); },
+	    .GameTimer = *m_game.m_timer,
+	    .Levels = m_game.m_levelSession.get(),
+	    .AcquireWorldReadView = [&world] { return world.AcquireReadView(); },
+	    .MaterialVariants = [&world] { return world.CaptureMaterialVariants(); },
 	    .SubmitWorldEdit = [&world](WorldEditPayload payload, std::uint64_t generation) { return world.SubmitEdit(std::move(payload), generation); },
-	    .SubmitRenderingSettings = [&renderer](EngineRenderingSettingsState settings) { SaveAndSubmitRenderingSettings(renderer, std::move(settings)); },
-	    .CaptureRenderingSettings = [&renderer]() { return renderer.CaptureRenderingSettings(); },
+	    .SubmitRenderingSettings =
+	        [&renderer](EngineRenderingSettingsState settings)
+	    {
+		    EngineRenderingSettingsPersistence::Write(settings);
+		    renderer.SubmitRenderingSettings(std::move(settings));
+	    },
+	    .CaptureRenderingSettings = [&renderer] { return renderer.CaptureRenderingSettings(); },
 	    .ConsoleVariables = [&renderer](CVarControlRequest request) { return renderer.ExecuteConsoleVariables(std::move(request)); },
-	    .RequestRestart = [this]() { Restart(); },
-	    .HostWindow = m_game->GetWindow(),
-	    .Input = m_game->GetInputSystem()};
+	    .RequestRestart = [this] { Restart(); },
+	    .HostWindow = *m_game.m_window,
+	    .Input = *m_game.m_inputSystem};
 
 	m_ui = std::make_unique<UI>(std::move(hostServices));
-
-	if (m_shaderCompileOperation)
+	if (m_shaderCompile)
 	{
-		m_ui->SetShaderCompileHandler([this](bool bGenerateSymbols) { return m_shaderCompileOperation->Request(bGenerateSymbols); });
+		m_ui->SetShaderCompileHandler([this](bool bGenerateSymbols) { return m_shaderCompile->Request(bGenerateSymbols); });
+	}
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	m_ui->SetViewportOverlay(CreateEditorExternalCaptureOverlay(renderer));
+#endif
+}
+
+void EditorApplication::UpdateViewportCapture(Renderer& renderer)
+{
+	if (auto status = m_viewportCapture.Update(renderer, m_operationStop.get_token()))
+	{
+		m_ui->AppendConsoleOutput(std::move(*status), true);
 	}
 }
 
-void EditorApplication::Restart()
+void EditorApplication::UpdateShaderCompilation(Renderer& renderer)
 {
-	if (Process::RelaunchCurrentProcess())
+	if (!m_shaderCompile)
 	{
-		m_game->GetWindow().RequestClose();
+		return;
 	}
-	else
+	if (auto result = m_shaderCompile->Update(renderer))
 	{
-		m_ui->AppendConsoleOutput({ConsoleCommandSeverity::Error, "Editor restart could not launch a new process."}, true);
+		m_ui->AppendConsoleOutput({result->Severity, std::move(result->Message)}, !result->bSucceeded);
 	}
 }
 
-RenderViewCameraData EditorApplication::UpdateViewportCamera()
+void EditorApplication::ReloadShadersOnRequest(Renderer& renderer)
 {
-	const ViewportRenderRequest& viewportRequest = m_ui->GetViewportRenderRequest();
-	const RenderViewportExtent& extent = viewportRequest.Extent;
-	const float aspectRatio = extent.IsValid() ? static_cast<float>(extent.Width) / static_cast<float>(extent.Height) : 1.0f;
-	const CameraInputIntent cameraIntent = m_game->CollectCameraInputIntent(aspectRatio);
-	const Timer& timer = m_game->GetTimer();
-	const float deltaSeconds = static_cast<float>(timer.GetDelta(TimeDomain::Scaled, TimeUnit::Seconds));
-	const RenderViewCameraData renderCamera = m_ui->UpdateViewportCamera(cameraIntent, deltaSeconds);
-	return renderCamera;
-}
-
-void EditorApplication::ReloadShaders(Renderer& renderer)
-{
+	if (!m_ui->ConsumeShaderReloadRequest())
+	{
+		return;
+	}
 	try
 	{
 		renderer.ReloadShaders();
@@ -217,4 +148,54 @@ void EditorApplication::ReloadShaders(Renderer& renderer)
 	{
 		m_ui->AppendConsoleOutput({ConsoleCommandSeverity::Error, error.what()}, true);
 	}
+}
+
+RenderViewCameraData EditorApplication::UpdateViewportCamera()
+{
+	const auto& extent = m_ui->GetViewportRenderRequest().Extent;
+	const float aspectRatio = extent.IsValid() ? static_cast<float>(extent.Width) / static_cast<float>(extent.Height) : 1.0f;
+	const auto intent = m_game.m_cameraInput->Collect(aspectRatio);
+	const float deltaSeconds = static_cast<float>(m_game.m_timer->GetDelta().count());
+	return m_ui->UpdateViewportCamera(intent, deltaSeconds);
+}
+
+void EditorApplication::RenderEditorFrame(Renderer& renderer)
+{
+	m_ui->SetViewportPresentation(renderer.GetViewportPresentation());
+	m_ui->Update();
+	renderer.SubmitUiRenderPacket(m_ui->ConsumeRenderPacket());
+	renderer.OnRender();
+
+	RequestViewportCapture(renderer);
+	renderer.SubmitViewportRenderRequest(m_ui->GetViewportRenderRequest());
+}
+
+void EditorApplication::RequestViewportCapture(Renderer& renderer)
+{
+	if (!m_ui->ConsumeViewportCaptureRequest())
+	{
+		return;
+	}
+	const auto frameId = m_game.m_timer->GetFrameCount();
+	if (auto status = m_viewportCapture.Request(renderer, frameId))
+	{
+		m_ui->AppendConsoleOutput(std::move(*status), true);
+	}
+}
+
+void EditorApplication::Restart()
+{
+	if (RelaunchEditorProcess())
+	{
+		m_game.m_window->RequestClose();
+	}
+	else
+	{
+		m_ui->AppendConsoleOutput({ConsoleCommandSeverity::Error, "Editor restart could not launch a new process."}, true);
+	}
+}
+
+int RunEditorApplication(EditorShaderCompileAction compileShaders)
+{
+	return Application::Launch(L"Sparkle.EditorThread", "Sparkle Editor could not complete the operation", [&] { EditorApplication{}.Run(std::move(compileShaders)); });
 }

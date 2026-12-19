@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedSkeletonAsset.h"
+#include "Assets/Public/Cooked/CookedSkeletonAsset.h"
 
 #include <ozz/animation/runtime/skeleton.h>
 

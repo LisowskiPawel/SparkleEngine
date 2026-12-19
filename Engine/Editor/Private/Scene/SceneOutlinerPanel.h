@@ -1,12 +1,10 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
 
 class EditorSceneSession;
-struct SceneObjectSelection;
 
 namespace SceneObjectPresentation
 {
@@ -32,16 +30,14 @@ public:
 
 private:
 	void BeginWindow(float topInsetPixels) noexcept;
-	void BuildToolbar() noexcept;
-	void BuildSceneTable() noexcept;
-	template <typename T> void DrawEntrySection(SceneOutlinerFilter filter, const char* id, const char* label, const char* emptyText, std::span<const T> entries) noexcept;
+	void BuildToolbar();
+	void BuildSceneRows();
+	template <typename T> void DrawEntrySection(SceneOutlinerFilter filter, const char* label, std::span<const T> entries);
 	bool MatchesFilter(const SceneObjectPresentation::Entry& entry) const noexcept;
-	bool DrawSectionRow(const char* id, const char* label, std::size_t count) noexcept;
-	void DrawSelectionCell(const char* label, const SceneObjectSelection& selection, bool bIsSelected, int flags) noexcept;
-	void DrawSelectionEntry(const SceneObjectPresentation::Entry& entry) noexcept;
+	void DrawSelectionEntry(const SceneObjectPresentation::Entry& entry);
 
 	EditorSceneSession& m_scene;
 	float m_widthPixels = 320.0f;
-	SceneOutlinerFilter m_activeFilter = SceneOutlinerFilter::All;
+	int m_activeFilter = 0;
 	std::string m_filterText;
 };

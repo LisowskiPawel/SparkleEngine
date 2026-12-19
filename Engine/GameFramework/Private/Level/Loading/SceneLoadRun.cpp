@@ -5,11 +5,12 @@
 #include "Assets/Loading/SceneAssetPayloadDecoder.h"
 #include "Assets/Loading/SceneMeshDecoder.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Level/Loading/SceneObjectOverrides.h"
-#include "Level/Parsing/SkySectionParser.h"
+#include "Assets/Public/Level/LevelDocument.h"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 namespace Assets
@@ -28,10 +29,10 @@ namespace Assets
 	        {.Owner = *this, .Scheduler = cpu},
 	    }}
 	{
-		m_package->AuthoredLightCount = level.lights.size();
-		m_package->Payload.lights = std::move(level.lights);
-		m_package->Payload.cameras.push_back({.name = "Scene Camera", .desc = level.cameraDesc});
-		m_package->Sky = std::move(level.sky);
+		m_package->authoredLightCount = level.lights.size();
+		m_package->lights = std::move(level.lights);
+		m_package->cameras.push_back({.name = "Scene Camera", .desc = level.cameraDesc});
+		m_package->sky = std::move(level.sky);
 	}
 
 	void SceneLoadRun::Start()
@@ -46,17 +47,9 @@ namespace Assets
 	{
 		m_manifest = SceneManifestLoader::Read(m_sceneAsset, m_files);
 		ValidateSceneCamera(m_sceneCamera, m_manifest);
-		const auto inputs = std::span(m_manifest.meshAssetReferences);
-		m_allocationBudget.ReserveArray<std::shared_ptr<const Mesh>>(inputs.size());
-		auto& resources = m_package->Payload.meshResources;
-		resources.resize(inputs.size());
-
-		const auto outputs = std::span(resources);
-		const auto split = inputs.size() / m_ranges.size();
-		m_ranges.front().MeshInputs = inputs.first(split);
-		m_ranges.front().MeshOutputs = outputs.first(split);
-		m_ranges.back().MeshInputs = inputs.subspan(split);
-		m_ranges.back().MeshOutputs = outputs.subspan(split);
+		const auto count = m_manifest.meshAssetReferences.size();
+		m_allocationBudget.ReserveArray<std::shared_ptr<const Mesh>>(count);
+		m_package->meshResources.resize(count);
 	}
 
 	void SceneLoadRun::Load(ResourceRange& range) noexcept
@@ -73,10 +66,15 @@ namespace Assets
 					Submit(m_ranges.back());
 				}
 
-				DecodeMeshResources(range.MeshInputs, m_files, range.MeshOutputs);
+				const auto inputs = std::span(m_manifest.meshAssetReferences);
+				const auto outputs = std::span(m_package->meshResources);
+				const auto split = inputs.size() / m_ranges.size();
+				const auto rangeInputs = bFirstRange ? inputs.first(split) : inputs.subspan(split);
+				const auto rangeOutputs = bFirstRange ? outputs.first(split) : outputs.subspan(split);
+				DecodeMeshResources(rangeInputs, m_files, rangeOutputs);
 				if (bFirstRange && !IsCancelled())
 				{
-					SceneAssetPayloadDecoder::DecodeMetadata(m_manifest, m_files, m_bImportSceneLights, m_package->Payload);
+					SceneAssetPayloadDecoder::DecodeMetadata(m_manifest, m_files, m_bImportSceneLights, *m_package);
 				}
 			}
 			catch (...)
@@ -94,27 +92,27 @@ namespace Assets
 		{
 			return;
 		}
-		auto cameras = std::span(m_package->Payload.cameras).subspan(1);
+		auto cameras = std::span(m_package->cameras).subspan(1);
 		if (m_sceneCamera)
 		{
-			cameras[*m_sceneCamera].desc = m_package->Payload.cameras.front().desc;
-			m_package->ActiveCamera = static_cast<std::size_t>(*m_sceneCamera) + 1;
+			cameras[*m_sceneCamera].desc = m_package->cameras.front().desc;
+			m_package->activeCamera = static_cast<std::size_t>(*m_sceneCamera) + 1;
 		}
 		else if (!cameras.empty())
 		{
-			m_package->ActiveCamera = 1;
+			m_package->activeCamera = 1;
 		}
 	}
 
 	void SceneLoadRun::PrepareInstallation()
 	{
-		LevelParsing::ValidateSkyTexture(m_package->Sky);
+		LevelParsing::ValidateSkyTexture(m_package->sky);
 		SelectActiveCamera();
-		AssembleSceneMeshes(m_manifest, m_package->Payload, m_allocationBudget);
-		ApplySceneObjectOverrides(m_objectOverrides, m_manifest, m_package->Payload.meshes);
+		AssembleSceneMeshes(m_manifest, *m_package, m_allocationBudget);
+		ApplySceneObjectOverrides(m_objectOverrides, m_manifest, m_package->meshes);
 		std::ranges::sort(m_manifest.materialVariantMappings, {}, &CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
-		m_package->Payload.materialSources = std::move(m_manifest.materialAssetReferences);
-		m_package->Payload.materialVariantMappings = std::move(m_manifest.materialVariantMappings);
+		m_package->materialSources = std::move(m_manifest.materialAssetReferences);
+		m_package->materialVariantMappings = std::move(m_manifest.materialVariantMappings);
 	}
 
 	void SceneLoadRun::Cancel() noexcept

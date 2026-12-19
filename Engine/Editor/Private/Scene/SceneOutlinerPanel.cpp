@@ -1,16 +1,12 @@
-#include "PCH.h"
 #include "Scene/SceneOutlinerPanel.h"
 
 #include "Core/Public/Strings/StringUtils.h"
 #include "Scene/EditorSceneSession.h"
 #include "Scene/SceneObjectPresentation.h"
-#include "Style/SparkleUiPalette.h"
-#include "Style/SparkleUiTheme.h"
 #include "Icons/EditorIcon.h"
-#include "Widgets/UiIconWidgets.h"
-#include "Widgets/UiPanelWidgets.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <string>
 
 #include <imgui.h>
@@ -28,77 +24,27 @@ SceneOutlinerPanel::SceneOutlinerPanel(EditorSceneSession& scene, float widthPix
 {
 }
 
-static void DrawOutlinerHeader()
+void SceneOutlinerPanel::BuildToolbar()
 {
-	constexpr const char* subtitle = "Outliner";
-	const ImVec2 start = ImGui::GetCursorScreenPos();
-	const float width = ImGui::GetContentRegionAvail().x;
-	const ImVec2 end(start.x + width, start.y + 24.0f);
-	ImDrawList* drawList = ImGui::GetWindowDrawList();
-	drawList->AddRectFilled(start, end, SparkleUiPalette::PanelHeaderBackground());
-	drawList->AddLine(ImVec2(start.x, end.y - 1.0f), ImVec2(end.x, end.y - 1.0f), SparkleUiPalette::PanelHeaderBorder());
-
-	ImGui::InvisibleButton("##header_bar", ImVec2(width, 24.0f));
-	const float textY = start.y + 3.0f;
-	ImGui::SetCursorScreenPos(ImVec2(start.x + 8.0f, textY));
-	ImGui::PushFont(SparkleUiTheme::GetHeadingFont());
-	ImGui::TextUnformatted("Scene");
-	ImGui::PopFont();
-
-	const float subtitleWidth = ImGui::CalcTextSize(subtitle).x;
-	const float subtitlePadding = 8.0f + ImGui::GetStyle().ScrollbarSize;
-	ImGui::SetCursorScreenPos(ImVec2(end.x - subtitlePadding - subtitleWidth, textY));
-	ImGui::PushFont(SparkleUiTheme::GetMonoFont());
-	ImGui::TextDisabled("%s", subtitle);
-	ImGui::PopFont();
-	ImGui::SetCursorScreenPos(ImVec2(start.x, end.y + 4.0f));
-}
-
-void SceneOutlinerPanel::BuildToolbar() noexcept
-{
-	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 3.0f));
-	ImGui::SetNextItemWidth(-1.0f);
-	const std::string searchHint = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Search, "Search actors, lights, meshes...");
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	const std::string searchHint = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Search, "Search scene");
 	ImGui::InputTextWithHint("##SceneFilter", searchHint.c_str(), &m_filterText);
 
-	ImGui::Spacing();
-	static constexpr OutlinerFilterOption filters[] = {
-	    {"All", SceneOutlinerFilter::All},
-	    {"Camera", SceneOutlinerFilter::Cameras},
-	    {"Light", SceneOutlinerFilter::Lights},
-	    {"Mesh", SceneOutlinerFilter::Meshes}};
-
-	for (const auto& option : filters)
-	{
-		if (&option != filters)
-		{
-			ImGui::SameLine(0.0f, 4.0f);
-		}
-		if (EditorWidgets::DrawFilterChip(option.Label, m_activeFilter == option.Filter))
-		{
-			m_activeFilter = option.Filter;
-		}
-	}
-	ImGui::PopStyleVar();
+	constexpr const char* filters[] = {"All", "Cameras", "Lights", "Meshes"};
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	ImGui::Combo("##ObjectTypes", &m_activeFilter, filters, IM_ARRAYSIZE(filters));
 }
 
-template <typename T> void SceneOutlinerPanel::DrawEntrySection(SceneOutlinerFilter filter, const char* id, const char* label, const char* emptyText, std::span<const T> entries) noexcept
+template <typename T> void SceneOutlinerPanel::DrawEntrySection(SceneOutlinerFilter filter, const char* label, std::span<const T> entries)
 {
-	if (m_activeFilter != SceneOutlinerFilter::All && m_activeFilter != filter)
+	if (m_activeFilter != static_cast<int>(SceneOutlinerFilter::All) && m_activeFilter != static_cast<int>(filter))
 	{
 		return;
 	}
 
-	if (!DrawSectionRow(id, label, entries.size()))
+	if (!ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		return;
-	}
-
-	if (entries.empty())
-	{
-		ImGui::TableNextRow();
-		ImGui::TableSetColumnIndex(1);
-		ImGui::TextDisabled("%s", emptyText);
 	}
 
 	for (std::size_t index = 0; index < entries.size(); ++index)
@@ -113,106 +59,39 @@ template <typename T> void SceneOutlinerPanel::DrawEntrySection(SceneOutlinerFil
 
 bool SceneOutlinerPanel::MatchesFilter(const SceneObjectPresentation::Entry& entry) const noexcept
 {
-	if (m_filterText.empty())
-	{
-		return true;
-	}
-	const bool bLabelMatches = Strings::ContainsIgnoreCase(entry.GetLabel().data(), m_filterText);
+	const bool bLabelMatches = Strings::ContainsIgnoreCase(entry.GetLabel(), m_filterText);
 	return bLabelMatches || Strings::ContainsIgnoreCase(entry.TypeLabel, m_filterText);
 }
 
-bool SceneOutlinerPanel::DrawSectionRow(const char* id, const char* label, std::size_t count) noexcept
+void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry& entry)
 {
-	ImGui::TableNextRow();
-	ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, SparkleUiPalette::SectionHeaderBackground());
-	ImGui::TableSetColumnIndex(1);
-	ImGui::PushID(id);
-	const ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-	const std::string sectionLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::FolderOpen, label);
-	const bool bOpen = ImGui::TreeNodeEx("##section", flags, "%s (%zu)", sectionLabel.c_str(), count);
-	ImGui::PopID();
-	ImGui::TableSetColumnIndex(2);
-	const std::string typeLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::Folder, "Folder");
-	ImVec4 folderColor = SparkleUiPalette::TextMuted();
-	folderColor.w *= 0.58f;
-	ImGui::PushStyleColor(ImGuiCol_Text, folderColor);
-	ImGui::TextUnformatted(typeLabel.c_str());
-	ImGui::PopStyleColor();
-	return bOpen;
-}
-
-void SceneOutlinerPanel::DrawSelectionCell(const char* label, const SceneObjectSelection& selection, bool bIsSelected, int flags) noexcept
-{
-	if (bIsSelected)
-	{
-		ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-		ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-	}
-	const ImVec2 selectionSize(ImGui::GetContentRegionAvail().x, 0.0f);
-	if (ImGui::Selectable(label, false, flags, selectionSize))
-	{
-		m_scene.Select(selection);
-	}
-	if (bIsSelected)
-	{
-		ImGui::PopStyleColor(2);
-	}
-}
-
-void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry& entry) noexcept
-{
-	const char* label = entry.GetLabel().data();
-	const char* typeLabel = entry.TypeLabel;
-	const SceneObjectSelection& selection = entry.Selection;
-	const bool bIsSelected = m_scene.GetSelection() == selection;
-	const bool bIsVisible = entry.bVisible;
-	ImGui::TableNextRow();
-	if (bIsSelected)
-	{
-		const ImU32 selectionColor = ImGui::ColorConvertFloat4ToU32(SparkleUiPalette::SelectionOverlay());
-		ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, selectionColor);
-		ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, selectionColor);
-	}
+	using EditorIcons::EditorIcon;
+	const auto& selection = entry.Selection;
 	ImGui::PushID(static_cast<int>(selection.Type));
 	ImGui::PushID(static_cast<int>(selection.Entity.GetSlot()));
 	ImGui::PushID(static_cast<int>(selection.Entity.GetGeneration()));
-	ImGui::TableSetColumnIndex(0);
-	if (EditorWidgets::DrawCenteredVisibilityIconButton("visibility", bIsVisible))
+
+	const auto visibility = entry.bVisible ? EditorIcon::EyeVisible : EditorIcon::EyeHidden;
+	if (ImGui::SmallButton(EditorIcons::GetEditorIconGlyph(visibility)))
 	{
 		m_scene.ToggleVisibility(selection);
 	}
+	ImGui::SetItemTooltip("%s", entry.bVisible ? "Hide object" : "Show object");
+	ImGui::SameLine();
 
-	ImGui::TableSetColumnIndex(1);
-	ImGui::Indent(16.0f);
-	const EditorIcons::EditorIcon icon = SceneObjectPresentation::BuildSelectionIcon(selection, entry.LightKind);
-	EditorWidgets::DrawEditorIcon(icon, !bIsSelected);
-	if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+	ImGui::TextUnformatted(EditorIcons::GetEditorIconGlyph(entry.Icon));
+	ImGui::SameLine();
+	const std::string_view label = entry.GetLabel();
+	const ImVec2 rowSize(0.0f, ImGui::GetTextLineHeight());
+	if (ImGui::Selectable("##Object", m_scene.GetSelection() == selection, ImGuiSelectableFlags_None, rowSize))
 	{
 		m_scene.Select(selection);
 	}
-	ImGui::SameLine(0.0f, 6.0f);
-	if (!bIsVisible)
-	{
-		ImGui::PushStyleColor(ImGuiCol_Text, SparkleUiPalette::TextMuted());
-	}
-	else if (bIsSelected)
-	{
-		ImGui::PushStyleColor(ImGuiCol_Text, SparkleUiPalette::TextPrimary());
-	}
-	DrawSelectionCell(label, selection, bIsSelected, ImGuiSelectableFlags_SpanAllColumns);
-	if (!bIsVisible || bIsSelected)
-	{
-		ImGui::PopStyleColor();
-	}
-	ImGui::Unindent(16.0f);
-	ImGui::TableSetColumnIndex(2);
-	ImVec4 mutedTypeColor = SparkleUiPalette::TextMuted();
-	mutedTypeColor.w *= 0.62f;
-	ImGui::PushStyleColor(ImGuiCol_Text, mutedTypeColor);
-	ImGui::PushID("Type");
-	DrawSelectionCell(typeLabel, selection, bIsSelected, 0);
-	ImGui::PopID();
-	ImGui::PopStyleColor();
+	const ImVec2 textPosition = ImGui::GetItemRectMin();
+	const ImU32 textColor = ImGui::GetColorU32(entry.bVisible ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+	ImGui::GetWindowDrawList()->AddText(textPosition, textColor, label.data(), label.data() + label.size());
+	ImGui::SetItemTooltip("%.*s (%s)", static_cast<int>(label.size()), label.data(), entry.TypeLabel);
+
 	ImGui::PopID();
 	ImGui::PopID();
 	ImGui::PopID();
@@ -231,43 +110,30 @@ void SceneOutlinerPanel::BeginWindow(float topInsetPixels) noexcept
 	ImGui::SetNextWindowSize(ImVec2(m_widthPixels, panelHeight), ImGuiCond_Once);
 	ImGui::SetNextWindowSizeConstraints(ImVec2(kMinWidth, panelHeight), ImVec2(kMaxWidth, panelHeight));
 
-	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 	ImGui::Begin("Scene Outliner", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings);
-	ImGui::PopStyleVar();
 
 	m_widthPixels = ImGui::GetWindowWidth();
 }
 
-void SceneOutlinerPanel::BuildSceneTable() noexcept
+void SceneOutlinerPanel::BuildSceneRows()
 {
 	const EditorSceneModel& model = m_scene.GetModel();
-	ImGui::Spacing();
-	ImGui::Separator();
-	ImGui::Spacing();
-	ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(4.0f, 2.0f));
-	constexpr ImGuiTableFlags tableFlags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY | ImGuiTableFlags_NoPadOuterX;
-	if (ImGui::BeginTable("##OutlinerTable", 3, tableFlags, ImGui::GetContentRegionAvail()))
+	if (ImGui::BeginChild("Objects"))
 	{
-		ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 20.0f);
-		ImGui::TableSetupColumn("Item Label", ImGuiTableColumnFlags_WidthStretch);
-		ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 88.0f);
-		ImGui::TableHeadersRow();
-
-		DrawEntrySection(SceneOutlinerFilter::Cameras, "Camera", "Camera", "No cameras", model.GetCameras());
-		DrawEntrySection(SceneOutlinerFilter::All, "Sky", "Sky", "", std::span(&model.GetSkyEnvironment(), 1));
-		DrawEntrySection(SceneOutlinerFilter::Lights, "Lights", "Lights", "No lights", model.GetLights());
-		DrawEntrySection(SceneOutlinerFilter::Meshes, "Meshes", "Meshes", "No meshes", model.GetMeshes());
-		ImGui::EndTable();
+		DrawEntrySection(SceneOutlinerFilter::Cameras, "Cameras", model.GetWorld().GetCameras());
+		DrawEntrySection(SceneOutlinerFilter::All, "Sky", std::span(&model.GetWorld().GetSkyEnvironment(), 1));
+		DrawEntrySection(SceneOutlinerFilter::Lights, "Lights", model.GetWorld().GetLights());
+		DrawEntrySection(SceneOutlinerFilter::Meshes, "Meshes", model.GetWorld().GetMeshes());
 	}
-	ImGui::PopStyleVar();
+	ImGui::EndChild();
 }
 
 void SceneOutlinerPanel::BuildUI(float topInsetPixels, bool bDisableInteraction)
 {
 	BeginWindow(topInsetPixels);
-	DrawOutlinerHeader();
+	ImGui::SeparatorText("Scene Outliner");
 
-	if (!m_scene.GetModel().HasWorld())
+	if (!m_scene.GetModel().GetWorld().IsValid())
 	{
 		ImGui::TextDisabled("Scene outliner unavailable");
 		ImGui::End();
@@ -276,7 +142,7 @@ void SceneOutlinerPanel::BuildUI(float topInsetPixels, bool bDisableInteraction)
 
 	ImGui::BeginDisabled(bDisableInteraction);
 	BuildToolbar();
-	BuildSceneTable();
+	BuildSceneRows();
 	ImGui::EndDisabled();
 
 	ImGui::End();

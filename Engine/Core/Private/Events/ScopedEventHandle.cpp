@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Core/Public/Events/ScopedEventHandle.h"
 
 #include <utility>
@@ -12,9 +10,9 @@ ScopedEventHandle::~ScopedEventHandle()
 }
 
 ScopedEventHandle::ScopedEventHandle(ScopedEventHandle&& other) noexcept :
-    m_event(std::exchange(other.m_event, nullptr)),
-    m_handle(std::exchange(other.m_handle, EventHandle{})),
-    m_remove(std::exchange(other.m_remove, nullptr))
+    m_event(other.m_event),
+    m_handle(std::exchange(other.m_handle, {})),
+    m_remove(other.m_remove)
 {
 }
 
@@ -23,20 +21,18 @@ ScopedEventHandle& ScopedEventHandle::operator=(ScopedEventHandle&& other) noexc
 	if (this != &other)
 	{
 		Reset();
-		m_event = std::exchange(other.m_event, nullptr);
-		m_handle = std::exchange(other.m_handle, EventHandle{});
-		m_remove = std::exchange(other.m_remove, nullptr);
+		m_event = other.m_event;
+		m_handle = std::exchange(other.m_handle, {});
+		m_remove = other.m_remove;
 	}
 	return *this;
 }
 
 void ScopedEventHandle::Reset() noexcept
 {
-	const EventHandle handle = std::exchange(m_handle, EventHandle{});
-	void* event = std::exchange(m_event, nullptr);
-	const auto remove = std::exchange(m_remove, nullptr);
+	const EventHandle handle = std::exchange(m_handle, {});
 	if (handle.IsValid())
 	{
-		remove(event, handle);
+		m_remove(m_event, handle);
 	}
 }

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Core/Public/Assets/TextureGroup.h"
-#include "Core/Public/Assets/TextureProperties.h"
+#include "Assets/Public/Cooked/TextureGroup.h"
+#include "Assets/Public/Cooked/TextureProperties.h"
 
 #include <filesystem>
 

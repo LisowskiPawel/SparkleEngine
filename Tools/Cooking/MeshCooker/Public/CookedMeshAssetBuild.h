@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedMeshAsset.h"
+#include "Assets/Public/Cooked/CookedMeshAsset.h"
 
 #include <cstdint>
 #include <vector>

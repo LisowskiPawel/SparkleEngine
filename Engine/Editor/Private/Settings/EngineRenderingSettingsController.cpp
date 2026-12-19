@@ -24,34 +24,29 @@ void EngineRenderingSettingsController::RefreshFromRuntimeState() noexcept
 	m_state = m_refreshHandler();
 }
 
-bool EngineRenderingSettingsController::CommitState()
+void EngineRenderingSettingsController::Commit(EngineRenderingSettingsState draft)
 {
+	if (!m_commitHandler)
+	{
+		m_lastError = "Settings persistence is unavailable.";
+		return;
+	}
+
 	try
 	{
-		if (!m_commitHandler)
-		{
-			m_lastError = "Settings persistence is unavailable.";
-			return false;
-		}
-		m_commitHandler(m_state);
+		m_commitHandler(draft);
+		m_state = draft;
 		m_lastError.clear();
-		return true;
 	}
 	catch (const std::exception& error)
 	{
 		m_lastError = error.what();
-		return false;
 	}
 }
 
 void EngineRenderingSettingsController::ResetDefaults()
 {
-	const auto previous = m_state;
-	m_state = EngineRenderingSettingsState{};
-	if (!CommitState())
-	{
-		m_state = previous;
-	}
+	Commit(EngineRenderingSettingsState{});
 }
 
 bool EngineRenderingSettingsController::HasPendingRestart() const noexcept

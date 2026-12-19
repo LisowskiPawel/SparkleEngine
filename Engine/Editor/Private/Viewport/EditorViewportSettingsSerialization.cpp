@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Viewport/EditorViewportSettingsSerialization.h"
 
 #include "Core/Public/Strings/StringUtils.h"
@@ -7,15 +5,10 @@
 
 #include <charconv>
 #include <cmath>
-#include <cstdint>
-#include <istream>
 #include <ostream>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <type_traits>
-#include <utility>
 
 namespace EditorViewportSettingsSerialization
 {
@@ -46,89 +39,29 @@ namespace EditorViewportSettingsSerialization
 		visit("ExposureAdaptationSpeedDown", state.Exposure.AdaptationSpeedDown);
 	}
 
-	static void ParseValue(std::string_view text, float& value) noexcept
+	template <typename TValue> static void ParseSetting(std::string_view text, TValue& value) noexcept
 	{
-		float parsed{};
-		const char* end = text.data() + text.size();
-		const auto result = std::from_chars(text.data(), end, parsed);
-		const bool bComplete = result.ec == std::errc{} && result.ptr == end;
-		if (bComplete && std::isfinite(parsed))
-		{
-			value = parsed;
-		}
-	}
-
-	static std::optional<int> ReadSettingInteger(std::string_view text) noexcept
-	{
-		int parsed{};
+		using Scalar = std::conditional_t<std::is_same_v<TValue, float>, float, int>;
+		Scalar parsed{};
 		const char* end = text.data() + text.size();
 		const auto result = std::from_chars(text.data(), end, parsed);
 		if (result.ec != std::errc{} || result.ptr != end)
 		{
-			return std::nullopt;
-		}
-		return parsed;
-	}
-
-	static void ParseValue(std::string_view text, bool& bValue) noexcept
-	{
-		const auto parsed = ReadSettingInteger(text);
-		if (parsed == 0 || parsed == 1)
-		{
-			bValue = *parsed == 1;
-		}
-	}
-
-	static std::optional<std::uint8_t> ReadSettingEnum(std::string_view text) noexcept
-	{
-		const auto parsed = ReadSettingInteger(text);
-		if (!parsed || !std::in_range<std::uint8_t>(*parsed))
-		{
-			return std::nullopt;
-		}
-		return static_cast<std::uint8_t>(*parsed);
-	}
-
-	static void ParseValue(std::string_view text, CameraProjectionKind& value) noexcept
-	{
-		if (const auto parsed = ReadSettingEnum(text))
-		{
-			value = static_cast<CameraProjectionKind>(*parsed);
-		}
-	}
-
-	static void ParseValue(std::string_view text, EngineExposureMode& value) noexcept
-	{
-		if (const auto parsed = ReadSettingEnum(text))
-		{
-			value = static_cast<EngineExposureMode>(*parsed);
-		}
-	}
-
-	static void ParseValue(std::string_view text, EngineExposureMeteringMethod& value) noexcept
-	{
-		if (const auto parsed = ReadSettingEnum(text))
-		{
-			value = static_cast<EngineExposureMeteringMethod>(*parsed);
-		}
-	}
-
-	static void ApplySetting(std::string_view key, std::string_view value, EditorViewportSettingsState& state) noexcept
-	{
-		const auto trimmed = Strings::TrimAsciiWhitespace(value);
-		if (trimmed.empty())
-		{
 			return;
 		}
-		VisitSettings(
-		    state,
-		    [key, trimmed](std::string_view fieldKey, auto& field)
-		    {
-			    if (key == fieldKey)
-			    {
-				    ParseValue(trimmed, field);
-			    }
-		    });
+
+		if constexpr (std::is_same_v<TValue, float>)
+		{
+			if (std::isfinite(parsed))
+			{
+				value = parsed;
+			}
+		}
+		else if (parsed == 0 || parsed == 1)
+		{
+			// The persisted bool, projection and exposure choices all have two values.
+			value = static_cast<TValue>(parsed);
+		}
 	}
 }
 
@@ -137,27 +70,28 @@ void EditorViewportSettingsSerialization::Read(std::istream& input, EditorViewpo
 	bool bInSettingsSection = false;
 	for (std::string line; std::getline(input, line);)
 	{
-		const std::string trimmed = Strings::TrimCopy(line);
-		if (trimmed.empty() || trimmed.starts_with(';') || trimmed.starts_with('#'))
-		{
-			continue;
-		}
+		const std::string_view trimmed = Strings::TrimAsciiWhitespace(line);
 		if (trimmed.starts_with('[') && trimmed.ends_with(']'))
 		{
 			bInSettingsSection = trimmed == "[EditorViewport]";
 			continue;
 		}
-		if (!bInSettingsSection)
+
+		const bool bComment = trimmed.starts_with(';') || trimmed.starts_with('#');
+		std::string_view key;
+		std::string_view value;
+		const bool bSetting = bInSettingsSection && !bComment;
+		if (bSetting && Strings::TrySplitKeyValue(trimmed, '=', key, value))
 		{
-			continue;
-		}
-		const std::size_t separator = trimmed.find('=');
-		if (separator != std::string::npos)
-		{
-			const std::string_view setting(trimmed);
-			const std::string_view key = setting.substr(0, separator);
-			const std::string_view value = setting.substr(separator + 1);
-			ApplySetting(key, value, state);
+			VisitSettings(
+			    state,
+			    [key, value](std::string_view fieldKey, auto& field)
+			    {
+				    if (key == fieldKey)
+				    {
+					    ParseSetting(value, field);
+				    }
+			    });
 		}
 	}
 }

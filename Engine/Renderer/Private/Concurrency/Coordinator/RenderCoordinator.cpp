@@ -67,13 +67,12 @@ void RenderCoordinator::RenderFrame()
 
 RenderExecutionRequest RenderCoordinator::TakePendingExecutionRequest()
 {
-	const TimeInfo timing = m_timer->GetTimeInfo();
-	if (timing.frameIndex != m_pendingSubmission->FrameId)
+	if (m_timer->GetFrameCount() != m_pendingSubmission->FrameId)
 	{
 		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Render frame submission identity does not match the application timer frame.");
 	}
 
-	RenderExecutionRequest request{.Submission = std::move(*m_pendingSubmission), .UnscaledDelta = timing.unscaledDelta, .Ui = m_pendingUi ? std::move(*m_pendingUi) : UiRenderPacket{}};
+	RenderExecutionRequest request{.Submission = std::move(*m_pendingSubmission), .UnscaledDelta = m_timer->GetDelta(), .Ui = m_pendingUi ? std::move(*m_pendingUi) : UiRenderPacket{}};
 
 	m_pendingSubmission.reset();
 	m_pendingUi.reset();

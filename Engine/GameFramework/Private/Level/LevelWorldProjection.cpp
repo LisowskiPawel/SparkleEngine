@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Level/LevelWorldProjection.h"
 #include "World/ECS/Components/EditorComponents.h"
 #include "World/GameWorldState.h"
@@ -7,21 +6,19 @@
 
 #include <algorithm>
 
-static void CaptureActiveCamera(LevelDesc& description, const ECS::GameWorldState& state)
+static void CaptureActiveCamera(LevelDesc& description, const WorldReadView& view)
 {
-	const EntityId entity = state.GetActiveCamera();
-	const auto camera = state.ReadCamera(entity);
-	if (!camera)
+	const auto cameras = view.GetCameras();
+	const auto active = std::ranges::find(cameras, true, &WorldCameraReadData::bActive);
+	if (active == cameras.end())
 	{
 		return;
 	}
 
-	description.cameraDesc = camera->desc;
-	const auto importedCameras = state.GetCameraEntities().subspan(1);
-	const auto imported = std::ranges::find(importedCameras, entity);
-	if (imported != importedCameras.end())
+	description.cameraDesc = active->Description;
+	if (active != cameras.begin())
 	{
-		description.sceneCamera = static_cast<std::uint32_t>(imported - importedCameras.begin());
+		description.sceneCamera = static_cast<std::uint32_t>(active - cameras.begin() - 1);
 	}
 }
 
@@ -33,7 +30,7 @@ LevelDesc CaptureLevelWorldState(const LevelDesc& document, const WorldReadView&
 		description.sceneCamera = kUseLevelCamera;
 		description.bImportSceneLights = false;
 	}
-	CaptureActiveCamera(description, state);
+	CaptureActiveCamera(description, view);
 	description.lights.reserve(view.GetLights().size());
 	for (const WorldLightReadData& light : view.GetLights())
 	{

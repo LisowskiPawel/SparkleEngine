@@ -23,7 +23,7 @@ void D3D12Rhi::InitializeDebugLayer() noexcept
   #endif
 	if (bEnableValidation || bRequireDred)
 	{
-		m_debugLayer = std::make_unique<D3D12DebugLayer>(bEnableValidation);
+		m_debugLayer = std::make_unique<D3D12DebugLayer>(bEnableValidation, bRequireDred);
   #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 		if (bRequireDred && !m_debugLayer->SupportsCrashDiagnostics())
 		{

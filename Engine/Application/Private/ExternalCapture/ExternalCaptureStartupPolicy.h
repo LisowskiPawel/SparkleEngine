@@ -5,4 +5,4 @@
 #include <span>
 #include <string>
 
-ExternalCaptureProvider ResolveExternalCaptureStartupProvider(std::span<const std::string> arguments) noexcept;
+ExternalCaptureProvider ResolveExternalCaptureStartupProvider(std::span<const std::string> arguments);

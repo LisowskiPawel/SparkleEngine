@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -50,6 +49,4 @@ struct ProjectLevelCatalog final
 };
 
 ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& projectRoot);
-ProjectLevelCatalog ParseProjectLevelCatalog(const std::filesystem::path& projectRoot, std::string_view text);
-
-inline constexpr std::size_t MaximumProjectLevelCatalogBytes = 1024 * 1024;
+bool SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std::string_view levelId, std::string& error);

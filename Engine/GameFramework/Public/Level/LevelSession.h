@@ -9,7 +9,7 @@
 #include <stop_token>
 #include <vector>
 
-class LevelAsset;
+struct LevelAsset;
 class LevelRegistry;
 class LevelSaveOperation;
 class GameWorld;
@@ -18,6 +18,7 @@ namespace Assets
 {
 	class SceneLoadRun;
 }
+
 struct enkiTaskScheduler;
 
 class SPARKLE_ENGINE_API LevelSession final

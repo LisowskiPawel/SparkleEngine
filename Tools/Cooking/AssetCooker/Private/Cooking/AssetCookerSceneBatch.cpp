@@ -5,29 +5,21 @@
 #include "CookedSceneBuild.h"
 #include "CookedSceneGenerationWriter.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Files/FileSetCommit.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Planning/CookDependencies.h"
 #include "SourceSceneImporter.h"
+#include "ToolConsole.h"
 
 #include <algorithm>
-#include <exception>
+#include <format>
 
 struct SceneCookItem final
 {
 	CookedSceneBuild build;
 	CookFiles inputs;
-	std::exception_ptr failure;
 	bool bCurrent = false;
-};
-
-struct SceneCookRun final
-{
-	const ShowcaseCookPlan& plan;
-	std::span<const std::size_t> sources;
-	std::span<SceneCookItem> items;
 };
 
 static std::filesystem::path SceneDependencyPath(const AssetCookerSceneEntry& entry, const std::filesystem::path& cache)
@@ -41,7 +33,9 @@ static std::filesystem::path SceneDependencyPath(const AssetCookerSceneEntry& en
 static bool SceneCurrent(const AssetCookerSceneEntry& entry, const CookFiles& tools, const std::filesystem::path& cache)
 {
 	const auto dependencies = ReadCookDependencies(SceneDependencyPath(entry, cache));
-	if (!dependencies || dependencies->tools != tools || !CookInputsCurrent(dependencies->inputs))
+	const bool bMatchingTools = dependencies && dependencies->tools == tools;
+	const bool bCurrentInputs = bMatchingTools && CookInputsCurrent(dependencies->inputs);
+	if (!bCurrentInputs)
 	{
 		return false;
 	}
@@ -67,42 +61,28 @@ static void ObserveAcceptedScenes(std::span<SceneCookItem> items, const Showcase
 	}
 }
 
-static void CookSceneRange(std::uint32_t begin, std::uint32_t end, std::uint32_t, void* context) noexcept
+static void PrepareScene(const AssetCookerSceneEntry& entry, std::uint64_t observedBefore, SceneCookItem& item)
 {
-	auto& run = *static_cast<SceneCookRun*>(context);
-	for (auto index = begin; index < end; ++index)
+	auto imported = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
+	item.inputs = ObserveSceneInputs(imported, observedBefore);
+	for (const auto& material : imported.materials)
 	{
-		const auto sourceIndex = run.sources[index];
-		auto& item = run.items[sourceIndex];
-		try
+		for (const auto& texture : material.textureSources)
 		{
-			const auto& entry = run.plan.sceneEntries[sourceIndex];
-			auto imported = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
-			item.inputs = ObserveSceneInputs(imported, run.plan.observedBefore);
-			for (const auto& material : imported.materials)
+			const auto path = CookDependencyPath(texture.sourcePath);
+			const auto [position, bInserted] = item.inputs.try_emplace(path);
+			if (bInserted)
 			{
-				for (const auto& texture : material.textureSources)
-				{
-					const auto path = CookDependencyPath(texture.sourcePath);
-					const auto [position, bInserted] = item.inputs.try_emplace(path);
-					if (bInserted)
-					{
-						position->second = ObserveCookFile(path);
-					}
-					const auto changeTime = position->second.changed;
-					if (changeTime == 0 || changeTime > run.plan.observedBefore)
-					{
-						throw Diagnostics::Error("Scene texture is missing or changed during preparation: " + path.string());
-					}
-				}
+				position->second = ObserveCookFile(path);
 			}
-			item.build = CookImportedScene(imported, entry.sourceId);
-		}
-		catch (...)
-		{
-			item.failure = std::current_exception();
+			const auto changeTime = position->second.changed;
+			if (changeTime == 0 || changeTime > observedBefore)
+			{
+				throw Diagnostics::Error("Scene texture is missing or changed during preparation: " + path.string());
+			}
 		}
 	}
+	item.build = CookImportedScene(imported, entry.sourceId);
 }
 
 static CookDependencies StageScene(const ShowcaseCookPlan& plan, const AssetCookerSceneEntry& entry, SceneCookItem& item, std::vector<Files::FilePublication>& publication)
@@ -156,8 +136,7 @@ static void PublishScenes(const ShowcaseCookPlan& plan, std::span<SceneCookItem>
 			throw Diagnostics::Error("Scene cook dependencies changed before publication.");
 		}
 		publisher.Admit(publication);
-		const auto commit = Files::FileSetCommit::OpenFromEnvironment();
-		publisher.Publish(commit.get());
+		publisher.Publish();
 	}
 	catch (...)
 	{
@@ -190,20 +169,24 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 		{
 			const std::filesystem::path roots[]{Filesystem::GetCookedAssetRootPath()};
 			const Files::FileSetPublisher empty(roots);
+			ToolConsole::Progress("No scene assets selected.");
+			return;
 		}
+		ToolConsole::Progress(std::format("Scene assets up to date ({} selected).", items.size()));
 		return;
 	}
 
-	SceneCookRun run{plan, sources, items};
-	Cooking::RunCookRange(sources.size(), Cooking::CookWorkerCount(), CookSceneRange, &run);
+	Cooking::RunCookRange(
+	    "Scenes prepared",
+	    sources.size(),
+	    Cooking::CookWorkerCount(),
+	    [&](std::size_t index)
+	    {
+		    const auto source = sources[index];
+		    PrepareScene(plan.sceneEntries[source], plan.observedBefore, items[source]);
+	    },
+	    [&](std::size_t index) -> const std::filesystem::path& { return plan.sceneEntries[sources[index]].sourcePath; });
 
-	for (const auto index : sources)
-	{
-		if (items[index].failure)
-		{
-			RethrowScenePreparationFailure(items[index].failure, plan.sceneEntries[index].sourcePath);
-		}
-	}
-
+	ToolConsole::Progress("Finalizing scene assets...");
 	PublishScenes(plan, items, tools, cache);
 }

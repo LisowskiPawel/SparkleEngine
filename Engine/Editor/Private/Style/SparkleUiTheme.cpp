@@ -1,10 +1,7 @@
-#include "PCH.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/ExecutablePaths.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Style/SparkleUiPalette.h"
 #include "Style/SparkleUiTheme.h"
 
-#include <array>
 #include <filesystem>
 #include <string>
 
@@ -12,61 +9,6 @@
 
 namespace SparkleUiTheme
 {
-	ImFont* g_headingFont = nullptr;
-	ImFont* g_monoFont = nullptr;
-
-	static std::filesystem::path GetFontAwesomeSolidPath()
-	{
-		return Filesystem::GetExecutableDirectory() / "Fonts" / "fa-solid-900.ttf";
-	}
-
-	ImFont* LoadFirstAvailableFont(const std::array<const char*, 4>& fontPaths, float sizePixels)
-	{
-		ImGuiIO& io = ImGui::GetIO();
-		for (const char* fontPath : fontPaths)
-		{
-			if (fontPath == nullptr)
-			{
-				continue;
-			}
-
-			std::error_code errorCode;
-			if (!std::filesystem::exists(fontPath, errorCode) || errorCode)
-			{
-				continue;
-			}
-
-			ImFont* font = io.Fonts->AddFontFromFileTTF(fontPath, sizePixels);
-			if (font != nullptr)
-			{
-				return font;
-			}
-		}
-
-		return nullptr;
-	}
-
-	void MergeEditorIconsIntoLastFont(float baseSizePixels)
-	{
-		const std::filesystem::path fontPath = GetFontAwesomeSolidPath();
-		std::error_code errorCode;
-		if (!std::filesystem::exists(fontPath, errorCode) || errorCode)
-		{
-			return;
-		}
-
-		ImGuiIO& io = ImGui::GetIO();
-		static constexpr ImWchar kFontAwesomeRanges[] = {0xf000, 0xf8ff, 0};
-		ImFontConfig iconConfig;
-		iconConfig.MergeMode = true;
-		iconConfig.PixelSnapH = true;
-		iconConfig.GlyphMinAdvanceX = baseSizePixels;
-
-		const float iconSize = baseSizePixels * 0.86f;
-		const std::string fontPathString = Strings::ToNarrow(fontPath.wstring());
-		io.Fonts->AddFontFromFileTTF(fontPathString.c_str(), iconSize, &iconConfig, kFontAwesomeRanges);
-	}
-
 	void ApplyEditorialDarkTheme()
 	{
 		ImGuiStyle& style = ImGui::GetStyle();
@@ -89,81 +31,59 @@ namespace SparkleUiTheme
 		style.ScrollbarSize = 10.0f;
 
 		ImVec4* colors = style.Colors;
-		colors[ImGuiCol_Text] = SparkleUiPalette::TextPrimary();
-		colors[ImGuiCol_TextDisabled] = SparkleUiPalette::TextMuted();
-		colors[ImGuiCol_WindowBg] = SparkleUiPalette::WindowBackground();
-		colors[ImGuiCol_ChildBg] = SparkleUiPalette::SurfaceBackground();
-		colors[ImGuiCol_PopupBg] = SparkleUiPalette::PopupBackground();
-		colors[ImGuiCol_Border] = SparkleUiPalette::Border();
-		colors[ImGuiCol_FrameBg] = SparkleUiPalette::FrameBackground();
-		colors[ImGuiCol_FrameBgHovered] = SparkleUiPalette::FrameBackgroundHovered();
-		colors[ImGuiCol_FrameBgActive] = SparkleUiPalette::FrameBackgroundActive();
-		colors[ImGuiCol_TitleBg] = SparkleUiPalette::TitleBarBackground();
-		colors[ImGuiCol_TitleBgActive] = SparkleUiPalette::TitleBarBackground();
-		colors[ImGuiCol_Header] = SparkleUiPalette::HeaderBackground();
-		colors[ImGuiCol_HeaderHovered] = SparkleUiPalette::HeaderBackgroundHovered();
-		colors[ImGuiCol_HeaderActive] = SparkleUiPalette::HeaderBackgroundActive();
-		colors[ImGuiCol_Button] = SparkleUiPalette::ButtonBackground();
-		colors[ImGuiCol_ButtonHovered] = SparkleUiPalette::ButtonBackgroundHovered();
-		colors[ImGuiCol_ButtonActive] = SparkleUiPalette::ButtonBackgroundActive();
-		colors[ImGuiCol_Separator] = SparkleUiPalette::Separator();
-		colors[ImGuiCol_Tab] = SparkleUiPalette::TabBackground();
-		colors[ImGuiCol_TabHovered] = SparkleUiPalette::TabBackgroundHovered();
-		colors[ImGuiCol_TabActive] = SparkleUiPalette::TabBackgroundActive();
-		colors[ImGuiCol_CheckMark] = SparkleUiPalette::Accent();
-		colors[ImGuiCol_SliderGrab] = SparkleUiPalette::Accent();
-		colors[ImGuiCol_SliderGrabActive] = SparkleUiPalette::AccentStrong();
-		colors[ImGuiCol_TextSelectedBg] = SparkleUiPalette::SelectionOverlay();
+		colors[ImGuiCol_MenuBarBg] = ImVec4(0.09f, 0.09f, 0.10f, 1.0f);
+		colors[ImGuiCol_Text] = ImVec4(0.86f, 0.88f, 0.91f, 1.0f);
+		colors[ImGuiCol_TextDisabled] = ImVec4(0.56f, 0.59f, 0.64f, 1.0f);
+		colors[ImGuiCol_WindowBg] = ImVec4(0.11f, 0.11f, 0.12f, 1.0f);
+		colors[ImGuiCol_ChildBg] = ImVec4(0.14f, 0.14f, 0.15f, 1.0f);
+		colors[ImGuiCol_PopupBg] = ImVec4(0.13f, 0.13f, 0.14f, 1.0f);
+		colors[ImGuiCol_Border] = ImVec4(0.23f, 0.24f, 0.27f, 1.0f);
+		colors[ImGuiCol_FrameBg] = ImVec4(0.19f, 0.20f, 0.22f, 1.0f);
+		colors[ImGuiCol_FrameBgHovered] = ImVec4(0.23f, 0.25f, 0.28f, 1.0f);
+		colors[ImGuiCol_FrameBgActive] = ImVec4(0.19f, 0.30f, 0.46f, 1.0f);
+		colors[ImGuiCol_TitleBg] = ImVec4(0.09f, 0.09f, 0.10f, 1.0f);
+		colors[ImGuiCol_TitleBgActive] = ImVec4(0.09f, 0.09f, 0.10f, 1.0f);
+		colors[ImGuiCol_Header] = ImVec4(0.17f, 0.18f, 0.20f, 1.0f);
+		colors[ImGuiCol_HeaderHovered] = ImVec4(0.21f, 0.23f, 0.27f, 1.0f);
+		colors[ImGuiCol_HeaderActive] = ImVec4(0.23f, 0.32f, 0.46f, 1.0f);
+		colors[ImGuiCol_Button] = ImVec4(0.21f, 0.22f, 0.24f, 1.0f);
+		colors[ImGuiCol_ButtonHovered] = ImVec4(0.25f, 0.27f, 0.30f, 1.0f);
+		colors[ImGuiCol_ButtonActive] = ImVec4(0.16f, 0.32f, 0.52f, 1.0f);
+		colors[ImGuiCol_Separator] = ImVec4(0.25f, 0.26f, 0.29f, 1.0f);
+		colors[ImGuiCol_Tab] = ImVec4(0.14f, 0.14f, 0.16f, 1.0f);
+		colors[ImGuiCol_TabHovered] = ImVec4(0.20f, 0.21f, 0.24f, 1.0f);
+		colors[ImGuiCol_TabActive] = ImVec4(0.20f, 0.28f, 0.41f, 1.0f);
+		colors[ImGuiCol_CheckMark] = ImVec4(0.33f, 0.60f, 0.95f, 1.0f);
+		colors[ImGuiCol_SliderGrab] = ImVec4(0.33f, 0.60f, 0.95f, 1.0f);
+		colors[ImGuiCol_SliderGrabActive] = ImVec4(0.46f, 0.71f, 1.0f, 1.0f);
+		colors[ImGuiCol_TextSelectedBg] = ImVec4(0.18f, 0.36f, 0.60f, 0.35f);
 	}
 
 	void ConfigureTypography()
 	{
 		ImGuiIO& io = ImGui::GetIO();
-		io.Fonts->Clear();
-
 		constexpr float bodySize = 14.0f;
-		constexpr float headingSize = 15.0f;
-		constexpr float monoSize = 13.0f;
-
-		ImFont* bodyFont = LoadFirstAvailableFont({"C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/Inter-Regular.ttf", nullptr, nullptr}, bodySize);
-		if (bodyFont == nullptr)
+		constexpr const char* bodyPath = "C:/Windows/Fonts/segoeui.ttf";
+		std::error_code error;
+		if (std::filesystem::is_regular_file(bodyPath, error))
 		{
-			bodyFont = io.Fonts->AddFontDefault();
+			io.FontDefault = io.Fonts->AddFontFromFileTTF(bodyPath, bodySize);
 		}
-		MergeEditorIconsIntoLastFont(bodySize);
-
-		g_headingFont = LoadFirstAvailableFont({"C:/Windows/Fonts/seguisb.ttf", "C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/Inter-SemiBold.ttf", nullptr}, headingSize);
-		if (g_headingFont != nullptr && g_headingFont != bodyFont)
+		if (!io.FontDefault)
 		{
-			MergeEditorIconsIntoLastFont(headingSize);
+			io.FontDefault = io.Fonts->AddFontDefault();
 		}
 
-		if (g_headingFont == nullptr)
+		const auto icons = Filesystem::GetExecutableDirectory() / "Fonts" / "fa-solid-900.ttf";
+		if (std::filesystem::is_regular_file(icons, error))
 		{
-			g_headingFont = bodyFont;
+			static constexpr ImWchar iconRange[] = {0xf000, 0xf8ff, 0};
+			ImFontConfig config;
+			config.MergeMode = true;
+			config.PixelSnapH = true;
+			config.GlyphMinAdvanceX = bodySize;
+			const std::string path = Strings::ToNarrow(icons.wstring());
+			io.Fonts->AddFontFromFileTTF(path.c_str(), bodySize * 0.86f, &config, iconRange);
 		}
-
-		g_monoFont = LoadFirstAvailableFont({"C:/Windows/Fonts/JetBrainsMono-Regular.ttf", "C:/Windows/Fonts/JetBrainsMonoNL-Regular.ttf", "C:/Windows/Fonts/consola.ttf", nullptr}, monoSize);
-		if (g_monoFont != nullptr && g_monoFont != bodyFont)
-		{
-			MergeEditorIconsIntoLastFont(monoSize);
-		}
-
-		if (g_monoFont == nullptr)
-		{
-			g_monoFont = bodyFont;
-		}
-
-		io.FontDefault = bodyFont;
-	}
-
-	ImFont* GetHeadingFont()
-	{
-		return g_headingFont;
-	}
-
-	ImFont* GetMonoFont()
-	{
-		return g_monoFont;
 	}
 }

@@ -2,9 +2,8 @@
 
 #include "CookedMaterialAssetBuild.h"
 #include "CookedMeshAssetBuild.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
-#include "GameFramework/Public/Assets/Cooked/CookedAnimationAsset.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSkeletonAsset.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/Cooked/CookedSkeletonAsset.h"
 
 #include <ozz/animation/runtime/animation.h>
 #include <ozz/animation/runtime/skeleton.h>

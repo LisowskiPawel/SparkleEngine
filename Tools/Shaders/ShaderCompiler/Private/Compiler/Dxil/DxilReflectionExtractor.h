@@ -11,12 +11,9 @@
 #include <string_view>
 #include <span>
 #include <cstdint>
-#include <ObjIdl.h>
-#include <Unknwn.h>
 
-#include <d3d12shader.h>
 #include <dxcapi.h>
 
 // Reads the compiler's reflection payload independently of how compilation ran.
-ShaderReflection ExtractDxilReflection(IDxcUtils& utils, std::span<const std::uint8_t> reflectionBytes, ShaderStage stage);
+ShaderReflection ExtractDxilReflection(IDxcUtils& utils, std::span<const std::uint8_t> reflectionBytes);
 ShaderReflection ExtractDxilLibraryReflection(IDxcUtils& utils, std::span<const std::uint8_t> reflectionBytes, std::string_view entryPoint);

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GameFramework/Public/Scene/Camera/CameraDesc.h"
+#include "Assets/Public/Scene/Camera/CameraDesc.h"
 
 #include <DirectXMath.h>
 

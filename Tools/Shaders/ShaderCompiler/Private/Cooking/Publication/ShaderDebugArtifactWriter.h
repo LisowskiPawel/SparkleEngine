@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Public/Files/FileSetPublication.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
 
 #include <string_view>
 #include <cstddef>
@@ -44,7 +44,6 @@ private:
 	std::filesystem::path WriteInvocation(const std::filesystem::path& argsPath, const ShaderCompileInvocation& invocation);
 	std::string WriteBytes(const std::filesystem::path& relativePath, std::span<const std::byte> contents);
 	std::string WriteText(const std::filesystem::path& relativePath, std::string_view contents);
-	static std::string BuildReflectionJson(const ShaderReflection& reflection);
 	static std::string HashFile(const std::filesystem::path& path);
 
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING

@@ -5,8 +5,8 @@
 #include "GameFramework/Public/Rendering/RenderResourceTables.h"
 #include "GameFramework/Public/Scene/Materials/MaterialHandle.h"
 #include "GameFramework/Public/Scene/Meshes/MeshInstanceGroup.h"
-#include "GameFramework/Public/Scene/Meshes/SceneMeshKind.h"
-#include "GameFramework/Public/Scene/Sky/SceneSkyDesc.h"
+#include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
+#include "Assets/Public/Scene/Sky/SceneSkyDesc.h"
 
 #include <cstdint>
 #include <optional>

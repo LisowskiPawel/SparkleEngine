@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Scene/Camera/SceneCameraEntry.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneCameraRecord.h"
+#include "Assets/Public/Scene/Camera/SceneCameraEntry.h"
+#include "Assets/Public/Cooked/CookedSceneCameraRecord.h"
 
 namespace Assets
 {

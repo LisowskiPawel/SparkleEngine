@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #include "Integrations/RendererExternalRuntime.h"
 
@@ -9,7 +8,7 @@ RendererExternalRuntime::RendererExternalRuntime(const RendererGraphicsLaunch& g
 {
 	m_deviceLaunch.BackendApi = graphicsLaunch.BackendApi;
 
-	if (graphicsLaunch.GpuCrash.Mode != RhiGpuCrashMode::Off)
+	if (graphicsLaunch.bGpuCrashDebugging)
 	{
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
   #if SPARKLE_WITH_EXTERNAL_CAPTURE
@@ -18,7 +17,7 @@ RendererExternalRuntime::RendererExternalRuntime(const RendererGraphicsLaunch& g
 			throw Diagnostics::Error("Aftermath and active frame capture require separate launches.");
 		}
   #endif
-		m_gpuCrash = std::make_unique<RhiGpuCrash>(graphicsLaunch.BackendApi, graphicsLaunch.GpuCrash);
+		m_gpuCrash = std::make_unique<RhiGpuCrash>(graphicsLaunch.BackendApi);
 #else
 		throw Diagnostics::Error("GPU crash debugging requires the diagnostic product variant.");
 #endif

@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "D3D12/Diagnostics/D3D12Verify.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
   #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
 #endif
@@ -41,7 +42,7 @@ D3D12GpuMemoryAllocator::D3D12GpuMemoryAllocator(IDXGIAdapter* adapter, ID3D12De
 	allocatorDesc.pAdapter = adapter;
 	allocatorDesc.pDevice = device;
 
-	CHECK(D3D12MA::CreateAllocator(&allocatorDesc, m_impl->allocator.ReleaseAndGetAddressOf()));
+	CHECK_D3D12(D3D12MA::CreateAllocator(&allocatorDesc, m_impl->allocator.ReleaseAndGetAddressOf()));
 }
 
 D3D12GpuMemoryAllocator::~D3D12GpuMemoryAllocator() noexcept = default;
@@ -113,7 +114,9 @@ std::unique_ptr<D3D12GpuHeapRecord> D3D12GpuMemoryAllocator::CreateTransientHeap
 
 	Microsoft::WRL::ComPtr<D3D12MA::Allocation> allocation;
 	const HRESULT hr = m_impl->allocator->AllocateMemory(&allocationDesc, &allocationInfo, allocation.ReleaseAndGetAddressOf());
-	if (FAILED(hr) || allocation == nullptr || allocation->GetHeap() == nullptr)
+	const bool bAllocated = SUCCEEDED(hr) && allocation != nullptr;
+	const bool bHasHeap = bAllocated && allocation->GetHeap() != nullptr;
+	if (!bHasHeap)
 	{
 		return {};
 	}
@@ -170,7 +173,9 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 	Microsoft::WRL::ComPtr<ID3D12Resource> resource;
 	const HRESULT hr = m_impl->allocator
 	                       ->CreateResource(&allocationDesc, &resourceDesc, initialState, optimizedClearValue, allocation.ReleaseAndGetAddressOf(), IID_PPV_ARGS(resource.ReleaseAndGetAddressOf()));
-	if (FAILED(hr) || allocation == nullptr || resource == nullptr)
+	const bool bAllocated = SUCCEEDED(hr) && allocation != nullptr;
+	const bool bHasResource = bAllocated && resource != nullptr;
+	if (!bHasResource)
 	{
 		std::size_t liveAllocationCount = 0;
 		std::size_t liveHeapCount = 0;

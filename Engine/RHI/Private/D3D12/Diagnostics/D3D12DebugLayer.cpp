@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "D3D12/Diagnostics/D3D12Verify.h"
 #include "D3D12/Diagnostics/D3D12DebugLayer.h"
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
@@ -93,9 +94,12 @@ namespace D3D12DebugLayerDiagnostics
 
 using namespace D3D12DebugLayerDiagnostics;
 
-D3D12DebugLayer::D3D12DebugLayer(bool bEnableValidation)
+D3D12DebugLayer::D3D12DebugLayer(bool bEnableValidation, bool bEnableDred)
 {
-	InitDredSettings();
+	if (bEnableDred)
+	{
+		InitDredSettings();
+	}
 	if (bEnableValidation)
 	{
 		InitD3D12Debug();
@@ -201,7 +205,7 @@ void D3D12DebugLayer::InitDredSettings() noexcept
 
 void D3D12DebugLayer::InitD3D12Debug()
 {
-	CHECK(D3D12GetDebugInterface(IID_PPV_ARGS(m_d3d12Debug.ReleaseAndGetAddressOf())));
+	CHECK_D3D12(D3D12GetDebugInterface(IID_PPV_ARGS(m_d3d12Debug.ReleaseAndGetAddressOf())));
 	m_d3d12Debug->EnableDebugLayer();
 }
 

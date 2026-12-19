@@ -1,12 +1,12 @@
-#include "PCH.h"
-
 #include "CookedMeshAssetBuilder.h"
 
 #include "Core/Public/Hash/HashUtils.h"
+#include "ToolConsole.h"
 #include "Types/ImportedGeometry.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <format>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -42,13 +42,29 @@ static CookedMeshAssetBuild ConvertMeshGeometry(ImportedMeshGeometry& geometry, 
 
 std::vector<CookedMeshAssetBuild> CookedMeshAssetBuilder::BuildMeshAssets(std::span<ImportedMeshPrimitive> primitives, std::string_view sceneAssetId)
 {
+	const auto total = primitives.size();
 	std::vector<CookedMeshAssetBuild> assets;
-	assets.reserve(primitives.size());
+	assets.reserve(total);
 
-	for (std::size_t primitiveIndex = 0; primitiveIndex < primitives.size(); ++primitiveIndex)
+	const auto reportEvery = (total + 9) / 10;
+	for (std::size_t primitiveIndex = 0; primitiveIndex < total; ++primitiveIndex)
 	{
+		auto& primitive = primitives[primitiveIndex];
 		const std::string sourceKey = std::string(sceneAssetId) + "#mesh#" + std::to_string(primitiveIndex);
-		assets.push_back(ConvertMeshGeometry(primitives[primitiveIndex].geometry, Hash::Fnv1a64(sourceKey)));
+		assets.push_back(ConvertMeshGeometry(primitive.geometry, Hash::Fnv1a64(sourceKey)));
+
+		const auto prepared = assets.size();
+		if (prepared % reportEvery == 0 || prepared == total)
+		{
+			auto name = primitive.sourceMeshName;
+			std::ranges::replace_if(name, [](unsigned char character) { return character < ' ' || character == 127; }, ' ');
+			auto message = std::format("Meshes prepared {}/{} | {} mesh {}.{}", prepared, total, sceneAssetId, primitive.sourceMeshIndex, primitive.sourcePrimitiveIndex);
+			if (!name.empty())
+			{
+				message += " " + name;
+			}
+			ToolConsole::Progress(message);
+		}
 	}
 
 	return assets;

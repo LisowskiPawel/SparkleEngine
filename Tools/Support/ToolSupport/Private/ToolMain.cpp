@@ -9,7 +9,7 @@ namespace SparkleTools
 {
 	int RunToolMain(int argc, char** argv, ToolMain& runTool)
 	{
-		Threading::SetCurrentThreadRole("Sparkle.ToolMain");
+		Threading::SetCurrentThreadRole(L"Sparkle.ToolMain");
 #if defined(_WIN32)
 		auto arguments = CommandLine::ReadProcessArguments();
 		std::vector<char*> argumentPointers;

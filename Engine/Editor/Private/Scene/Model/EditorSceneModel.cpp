@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Scene/Model/EditorSceneModel.h"
 
 #include <algorithm>
@@ -19,22 +17,22 @@ template <typename T> static const T* FindByEntity(std::span<const T> values, En
 
 const WorldCameraReadData* EditorSceneModel::FindCamera(EntityId entity) const noexcept
 {
-	return FindByEntity(GetCameras(), entity);
+	return FindByEntity(m_readView.GetCameras(), entity);
 }
 
 const WorldLightReadData* EditorSceneModel::FindLight(EntityId entity) const noexcept
 {
-	return FindByEntity(GetLights(), entity);
+	return FindByEntity(m_readView.GetLights(), entity);
 }
 
 const WorldMeshReadData* EditorSceneModel::FindMesh(EntityId entity) const noexcept
 {
-	return FindByEntity(GetMeshes(), entity);
+	return FindByEntity(m_readView.GetMeshes(), entity);
 }
 
 std::optional<bool> EditorSceneModel::ReadVisibility(const SceneObjectSelection& selection) const noexcept
 {
-	if (!HasWorld())
+	if (!m_readView.IsValid())
 	{
 		return std::nullopt;
 	}
@@ -55,13 +53,8 @@ std::optional<bool> EditorSceneModel::ReadVisibility(const SceneObjectSelection&
 	}
 	if (selection.Type == SceneObjectType::Sky)
 	{
-		const auto& sky = GetSkyEnvironment();
+		const auto& sky = m_readView.GetSkyEnvironment();
 		return !sky || sky->bEnabled;
 	}
 	return std::nullopt;
-}
-
-bool EditorSceneModel::Contains(const SceneObjectSelection& selection) const noexcept
-{
-	return ReadVisibility(selection).has_value();
 }

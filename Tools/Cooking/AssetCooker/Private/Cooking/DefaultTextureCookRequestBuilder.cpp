@@ -1,8 +1,8 @@
 #include "Cooking/DefaultTextureCookRequestBuilder.h"
 
-#include "Core/Public/Assets/DefaultTexture.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Cooked/DefaultTexture.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Hash/HashUtils.h"
 #include "TextureCookRequestList.h"
 

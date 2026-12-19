@@ -1,10 +1,11 @@
-#include "PCH.h"
 #include "Game/GameApplication.h"
 
 #include "Core/Public/Console/CVar.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
+
 #include <TaskScheduler_c.h>
+#include <initializer_list>
 #include <new>
 
 namespace TaskRuntimeCVars
@@ -54,9 +55,9 @@ void GameApplication::InitializeExecution()
 	{
 		throw Diagnostics::Error("Native task capacities require all zero or positive frame/background/I/O counts, with at most 256 workers in total.");
 	}
-	m_frameScheduler = CreateExecutionScheduler(frameWorkers, [](std::uint32_t) { Threading::SetCurrentThreadRole("Sparkle.Task.FrameCritical"); });
-	m_backgroundScheduler = CreateExecutionScheduler(backgroundWorkers, [](std::uint32_t) { Threading::SetCurrentThreadRole("Sparkle.Task.Background"); });
-	m_ioScheduler = CreateExecutionScheduler(ioWorkers, [](std::uint32_t) { Threading::SetCurrentThreadRole("Sparkle.Task.BlockingIo"); });
+	m_frameScheduler = CreateExecutionScheduler(frameWorkers, [](std::uint32_t) { Threading::SetCurrentThreadRole(L"Sparkle.Task.FrameCritical"); });
+	m_backgroundScheduler = CreateExecutionScheduler(backgroundWorkers, [](std::uint32_t) { Threading::SetCurrentThreadRole(L"Sparkle.Task.Background"); });
+	m_ioScheduler = CreateExecutionScheduler(ioWorkers, [](std::uint32_t) { Threading::SetCurrentThreadRole(L"Sparkle.Task.BlockingIo"); });
 }
 
 void GameApplication::ShutdownExecution() noexcept

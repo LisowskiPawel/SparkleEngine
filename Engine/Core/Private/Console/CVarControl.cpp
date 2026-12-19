@@ -1,123 +1,107 @@
-#include "PCH.h"
-
-#include "Core/Public/Console/CVarControl.h"
-#include "Core/Public/Console/CVar.h"
-#include "Core/Public/Console/CVarRegistry.h"
-#include "Core/Public/Diagnostics/Verify.h"
-#include "Core/Public/Strings/StringUtils.h"
+#include "Console/CVarControl.h"
+#include "Console/CVar.h"
+#include "Console/CVarRegistry.h"
+#include "Strings/StringUtils.h"
 
 #include <algorithm>
+#include <functional>
+#include <string>
+#include <utility>
+#include <vector>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogCoreCVarControl, "Core.Console.Control");
+static CVarControlValue ReadCVar(const ConsoleVariableBase& variable)
+{
+	return {.Name = std::string(variable.GetName()), .Value = variable.GetValueAsString(), .Type = variable.GetValueTypeName(), .Description = std::string(variable.GetDescription())};
+}
 
-static bool CollectFilteredCVars(ConsoleVariableRegistry& registry, const CVarControlRequest& request, std::vector<ConsoleVariableBase*>& variables, std::string& outError)
+static CVarControlResult ListCVars(ConsoleVariableRegistry& registry, const CVarControlRequest& request)
 {
 	if (!request.Entries.empty())
 	{
-		outError = "List does not accept entries.";
-		return false;
+		return {.Error = "List does not accept entries."};
 	}
-	const bool bUnfiltered = request.Filter.empty();
-	for (ConsoleVariableBase* variable : registry.GetVariables())
+	CVarControlResult result;
+	for (const ConsoleVariableBase* variable : registry.GetVariables())
 	{
-		const bool bMatchesNameOrUnfiltered = bUnfiltered || Strings::ContainsIgnoreCase(variable->GetName(), request.Filter);
-		const bool bMatchesDescription = !bMatchesNameOrUnfiltered && Strings::ContainsIgnoreCase(variable->GetDescription(), request.Filter);
-		if (bMatchesNameOrUnfiltered || bMatchesDescription)
+		const bool bNameMatches = Strings::ContainsIgnoreCase(variable->GetName(), request.Filter);
+		if (bNameMatches || Strings::ContainsIgnoreCase(variable->GetDescription(), request.Filter))
 		{
-			variables.push_back(variable);
+			result.Values.push_back(ReadCVar(*variable));
 		}
 	}
-	return true;
+	return result;
 }
 
-static bool ResolveCVarControlVariables(ConsoleVariableRegistry& registry, const CVarControlRequest& request, std::vector<ConsoleVariableBase*>& variables, std::string& outError)
+static std::string PrepareCVarBatch(
+    ConsoleVariableRegistry& registry,
+    const CVarControlRequest& request,
+    std::vector<const ConsoleVariableBase*>& variables,
+    std::vector<std::function<void()>>& writes)
 {
-	if (request.Operation == CVarControlOperation::List)
+	for (const auto& entry : request.Entries)
 	{
-		return CollectFilteredCVars(registry, request, variables, outError);
-	}
-
-	constexpr std::size_t maximumBatchSize = 64;
-	const bool bIsQuery = request.Operation == CVarControlOperation::Query;
-	const bool bIsSet = request.Operation == CVarControlOperation::Set;
-	if (!bIsQuery && !bIsSet)
-	{
-		outError = "Invalid CVar operation.";
-		return false;
-	}
-	const bool bHasEntries = !request.Entries.empty();
-	const bool bWithinBatchLimit = request.Entries.size() <= maximumBatchSize;
-	const bool bValidBatchSize = bHasEntries && bWithinBatchLimit;
-	const bool bHasFilter = !request.Filter.empty();
-	if (!bValidBatchSize || bHasFilter)
-	{
-		outError = "Query/Set requires 1 through 64 entries and no filter.";
-		return false;
-	}
-	variables.reserve(request.Entries.size());
-	for (const CVarControlEntry& entry : request.Entries)
-	{
-		ConsoleVariableBase* variable = registry.Find(entry.Name);
+		auto* variable = registry.Find(entry.Name);
 		if (variable == nullptr)
 		{
-			outError = "unknown CVar: " + entry.Name;
-			return false;
+			return "unknown CVar: " + entry.Name;
 		}
 		if (std::ranges::find(variables, variable) != variables.end())
 		{
-			outError = "duplicate CVar: " + entry.Name;
-			return false;
+			return "duplicate CVar: " + entry.Name;
 		}
-		if (bIsSet)
+		if (request.Operation == CVarControlOperation::Set)
 		{
 			std::string error;
-			if (!variable->ValidateValueFromString(entry.Value, error))
+			auto write = variable->PrepareWrite(entry.Value, error);
+			if (!write)
 			{
-				outError = "failed to set " + entry.Name + ": " + error;
-				return false;
+				return "failed to set " + entry.Name + ": " + error;
 			}
+			writes.push_back(std::move(write));
 		}
 		else if (!entry.Value.empty())
 		{
-			outError = "Query does not accept values.";
-			return false;
+			return "Query does not accept values.";
 		}
 		variables.push_back(variable);
 	}
-	return true;
-}
-
-static void CommitCVarControlValues(const CVarControlRequest& request, const std::vector<ConsoleVariableBase*>& variables)
-{
-	// Validation and assignment use the same pure parser and immutable text.
-	// The host executes this entire operation between frames.
-	for (std::size_t index = 0; index < variables.size(); ++index)
-	{
-		std::string error;
-		if (!variables[index]->TrySetValueFromString(request.Entries[index].Value, error))
-		{
-			Diagnostics::Fatal(LogCoreCVarControl, __FILE__, __LINE__, "Previously validated CVar input failed during commit: " + error);
-		}
-	}
+	return {};
 }
 
 CVarControlResult ExecuteCVarControl(ConsoleVariableRegistry& registry, CVarControlRequest request)
 {
+	if (request.Operation == CVarControlOperation::List)
+	{
+		return ListCVars(registry, request);
+	}
+	const bool bQuery = request.Operation == CVarControlOperation::Query;
+	const bool bSet = request.Operation == CVarControlOperation::Set;
+	if (!bQuery && !bSet)
+	{
+		return {.Error = "Invalid CVar operation."};
+	}
+	const bool bValidBatchSize = !request.Entries.empty() && request.Entries.size() <= 64;
+	if (!bValidBatchSize || !request.Filter.empty())
+	{
+		return {.Error = "Query/Set requires 1 through 64 entries and no filter."};
+	}
+
+	std::vector<const ConsoleVariableBase*> variables;
+	std::vector<std::function<void()>> writes;
+	if (auto failure = PrepareCVarBatch(registry, request, variables, writes); !failure.empty())
+	{
+		return {.Error = std::move(failure)};
+	}
+
+	for (const auto& write : writes)
+	{
+		write();
+	}
 	CVarControlResult result;
-	std::vector<ConsoleVariableBase*> variables;
-	if (!ResolveCVarControlVariables(registry, request, variables, result.Error))
-	{
-		return result;
-	}
-	if (request.Operation == CVarControlOperation::Set)
-	{
-		CommitCVarControlValues(request, variables);
-	}
 	result.Values.reserve(variables.size());
-	for (const ConsoleVariableBase* variable : variables)
+	for (const auto* variable : variables)
 	{
-		result.Values.push_back(
-		    {.Name = std::string(variable->GetName()), .Value = variable->GetValueAsString(), .Type = variable->GetValueTypeName(), .Description = std::string(variable->GetDescription())});
+		result.Values.push_back(ReadCVar(*variable));
 	}
 	return result;
 }

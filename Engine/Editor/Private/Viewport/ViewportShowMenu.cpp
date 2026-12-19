@@ -1,16 +1,11 @@
-#include "PCH.h"
 #include "Viewport/ViewportShowMenu.h"
 #include "Icons/EditorIcon.h"
-#include "Widgets/UiMenuWidgets.h"
 
 #include <imgui.h>
 
 #include <array>
 #include <algorithm>
-#include <cstddef>
-#include <iterator>
 #include <span>
-#include <utility>
 
 struct ShowControl final
 {
@@ -20,195 +15,146 @@ struct ShowControl final
 };
 
 static constexpr std::array<ShowControl, 15> showControls = {
-    {{"Sky", "r.Sky.Enabled", EditorIcons::EditorIcon::Sky},
-        {"Static Meshes", "r.Meshes.Static", EditorIcons::EditorIcon::StaticMesh},
-        {"Skinned Meshes", "r.Meshes.Skinned", EditorIcons::EditorIcon::SkinnedMesh},
-        {"Emissive", "r.Lighting.Emissive", EditorIcons::EditorIcon::ViewEmissive},
-        {"Directional Lights", "r.Lighting.Lights.Directional", EditorIcons::EditorIcon::DirectionalLight},
-        {"Point Lights", "r.Lighting.Lights.Point", EditorIcons::EditorIcon::PointLight},
-        {"Spot Lights", "r.Lighting.Lights.Spot", EditorIcons::EditorIcon::SpotLight},
-        {"Rect Lights", "r.Lighting.Lights.Rect", EditorIcons::EditorIcon::RectLight},
-        {"Diffuse", "r.Lighting.Direct.Diffuse", EditorIcons::EditorIcon::ViewDirectDiffuse},
-        {"Specular", "r.Lighting.Direct.Specular", EditorIcons::EditorIcon::ViewDirectSpecular},
-        {"Subsurface", "r.Lighting.Direct.Subsurface", EditorIcons::EditorIcon::ViewDirectSubsurface},
-        {"Diffuse", "r.Lighting.Indirect.Diffuse", EditorIcons::EditorIcon::ViewDirectDiffuse},
-        {"Specular", "r.Lighting.Indirect.Specular", EditorIcons::EditorIcon::ViewDirectSpecular},
-        {"Direct Shadows", "r.Lighting.Shadows.Direct", EditorIcons::EditorIcon::ViewAmbientOcclusion},
-        {"Indirect Shadows", "r.Lighting.Shadows.Indirect", EditorIcons::EditorIcon::ViewAmbientOcclusion}}};
-
-struct ShowMenuEntry final
-{
-	const char* Label;
-	EditorIcons::EditorIcon Icon;
-	std::size_t FirstLeaf;
-	std::size_t LeafCount;
-	const char* Section;
+	{
+		{"Sky", "r.Sky.Enabled", EditorIcons::EditorIcon::Sky},
+		{"Static Meshes", "r.Meshes.Static", EditorIcons::EditorIcon::StaticMesh},
+		{"Skinned Meshes", "r.Meshes.Skinned", EditorIcons::EditorIcon::SkinnedMesh},
+		{"Emissive", "r.Lighting.Emissive", EditorIcons::EditorIcon::ViewEmissive},
+		{"Directional Lights", "r.Lighting.Lights.Directional", EditorIcons::EditorIcon::DirectionalLight},
+		{"Point Lights", "r.Lighting.Lights.Point", EditorIcons::EditorIcon::PointLight},
+		{"Spot Lights", "r.Lighting.Lights.Spot", EditorIcons::EditorIcon::SpotLight},
+		{"Rect Lights", "r.Lighting.Lights.Rect", EditorIcons::EditorIcon::RectLight},
+		{"Diffuse", "r.Lighting.Direct.Diffuse", EditorIcons::EditorIcon::ViewDirectDiffuse},
+		{"Specular", "r.Lighting.Direct.Specular", EditorIcons::EditorIcon::ViewDirectSpecular},
+		{"Subsurface", "r.Lighting.Direct.Subsurface", EditorIcons::EditorIcon::ViewDirectSubsurface},
+		{"Diffuse", "r.Lighting.Indirect.Diffuse", EditorIcons::EditorIcon::ViewDirectDiffuse},
+		{"Specular", "r.Lighting.Indirect.Specular", EditorIcons::EditorIcon::ViewDirectSpecular},
+		{"Direct Shadows", "r.Lighting.Shadows.Direct", EditorIcons::EditorIcon::ViewAmbientOcclusion},
+		{"Indirect Shadows", "r.Lighting.Shadows.Indirect", EditorIcons::EditorIcon::ViewAmbientOcclusion}
+	}
 };
 
-static constexpr auto showMenuEntries = std::to_array<ShowMenuEntry>(
-    {{nullptr, EditorIcons::EditorIcon::None, 0, 1, "COMMON SHOW FLAGS"},
-        {nullptr, EditorIcons::EditorIcon::None, 1, 1, nullptr},
-        {nullptr, EditorIcons::EditorIcon::None, 2, 1, nullptr},
-        {nullptr, EditorIcons::EditorIcon::None, 3, 1, nullptr},
-        {nullptr, EditorIcons::EditorIcon::None, 4, 1, "LIGHT TYPES"},
-        {"Local Lights", EditorIcons::EditorIcon::PointLight, 5, 3, nullptr},
-        {"Direct Lighting", EditorIcons::EditorIcon::DirectionalLight, 8, 3, "LIGHTING COMPONENTS"},
-        {"Indirect Lighting", EditorIcons::EditorIcon::Light, 11, 2, nullptr},
-        {"Shadows", EditorIcons::EditorIcon::ViewAmbientOcclusion, 13, 2, "LIGHTING FEATURES"}});
+struct ShowGroup final
+{
+	const char* Label;
+	std::span<const ShowControl> Controls;
+	bool bSubmenu;
+};
 
-static bool QueryShowControlIntent(const CVarControlExecutor& executor, std::array<bool, showControls.size()>& intent, std::string& error)
+static constexpr std::span controls(showControls);
+static constexpr ShowGroup groups[] = {
+	{"Common Show Flags", controls.first<4>(), false},
+	{"Light Types", controls.subspan<4, 1>(), false},
+	{"Local Lights", controls.subspan<5, 3>(), true},
+	{"Direct Lighting", controls.subspan<8, 3>(), true},
+	{"Indirect Lighting", controls.subspan<11, 2>(), true},
+	{"Shadows", controls.last<2>(), true}
+};
+
+static CVarControlRequest BuildShowRequest(std::span<const ShowControl> selection, const char* value = nullptr)
 {
 	CVarControlRequest request;
-	request.Entries.reserve(showControls.size());
-	for (const ShowControl& leaf : showControls)
+	request.Operation = value ? CVarControlOperation::Set : CVarControlOperation::Query;
+	request.Entries.reserve(selection.size());
+	for (const ShowControl& control : selection)
 	{
-		request.Entries.push_back({leaf.CVarName, {}});
+		request.Entries.push_back({control.CVarName, value ? value : ""});
 	}
-	const CVarControlResult result = executor(std::move(request));
-	if (!result.Error.empty())
-	{
-		error = result.Error;
-		return false;
-	}
-	if (result.Values.size() != showControls.size())
-	{
-		error = "Show control query returned an incomplete response.";
-		return false;
-	}
-	for (std::size_t index = 0; index < showControls.size(); ++index)
-	{
-		const CVarControlValue& value = result.Values[index];
-		const bool bMatchesControl = value.Name == showControls[index].CVarName && value.Type == "bool";
-		const bool bBooleanValue = value.Value == "true" || value.Value == "false";
-		if (!bMatchesControl || !bBooleanValue)
-		{
-			error = "Invalid show control response: " + std::string(showControls[index].CVarName);
-			return false;
-		}
-		intent[index] = value.Value == "true";
-	}
-	return true;
+	return request;
 }
 
-static void SetShowControlIntent(const CVarControlExecutor& executor, std::span<const ShowControl> leaves, bool bEnabled, std::string& error)
+static std::string CheckShowResponse(const CVarControlResult& result)
 {
-	CVarControlRequest request;
-	request.Operation = CVarControlOperation::Set;
-	request.Entries.reserve(leaves.size());
-	for (const ShowControl& leaf : leaves)
+	if (!result.Error.empty())
 	{
-		request.Entries.push_back({leaf.CVarName, bEnabled ? "true" : "false"});
+		return result.Error;
 	}
-	error = executor(std::move(request)).Error;
+	if (result.Values.size() != controls.size())
+	{
+		return "Show control query returned an incomplete response.";
+	}
+	for (std::size_t index = 0; index < controls.size(); ++index)
+	{
+		const auto& value = result.Values[index];
+		const bool bMatches = value.Name == controls[index].CVarName && value.Type == "bool";
+		const bool bBoolean = value.Value == "true" || value.Value == "false";
+		if (!bMatches || !bBoolean)
+		{
+			return "Invalid show control response: " + value.Name;
+		}
+	}
+	return {};
+}
+
+static void SetShowControls(const CVarControlExecutor& executor, std::span<const ShowControl> selection, bool bEnabled, std::string& error)
+{
+	error = executor(BuildShowRequest(selection, bEnabled ? "true" : "false")).Error;
 }
 
 static void DrawShowControl(const ShowControl& control, bool bEnabled, const CVarControlExecutor& executor, std::string& error)
 {
-	const EditorWidgets::MenuCheckState state = bEnabled ? EditorWidgets::MenuCheckState::Checked : EditorWidgets::MenuCheckState::Unchecked;
-	if (EditorWidgets::DrawMenuItem(control.Label, control.Icon, state, ImGuiSelectableFlags_NoAutoClosePopups))
+	const std::string label = EditorIcons::MakeIconLabel(control.Icon, control.Label);
+	if (ImGui::Selectable(label.c_str(), bEnabled, ImGuiSelectableFlags_NoAutoClosePopups))
 	{
-		SetShowControlIntent(executor, std::span(&control, 1), !bEnabled, error);
+		SetShowControls(executor, std::span(&control, 1), !bEnabled, error);
 	}
 }
 
-static void DrawShowControlGroup(
-    const char* label,
-    EditorIcons::EditorIcon icon,
-    std::span<const ShowControl> leaves,
-    std::span<const bool> intent,
-    const CVarControlExecutor& executor,
-    std::string& error)
+static void DrawShowGroup(const ShowGroup& group, std::span<const CVarControlValue> values, const CVarControlExecutor& executor, std::string& error)
 {
-	float menuWidth = EditorWidgets::MeasureMenuRow("All", EditorWidgets::MenuRowKind::Toggle);
-	for (const ShowControl& leaf : leaves)
+	if (group.bSubmenu)
 	{
-		const float rowWidth = EditorWidgets::MeasureMenuRow(leaf.Label, EditorWidgets::MenuRowKind::Toggle);
-		menuWidth = (std::max) (menuWidth, rowWidth);
-	}
-	if (!EditorWidgets::BeginMenu(label, icon, menuWidth))
-	{
-		return;
-	}
-	const auto enabledCount = std::ranges::count(intent, true);
-	const bool bAnyEnabled = enabledCount != 0;
-	const bool bAllEnabled = enabledCount == std::ssize(intent);
-
-	const EditorWidgets::MenuCheckState groupState = bAllEnabled ? EditorWidgets::MenuCheckState::Checked
-	    : bAnyEnabled                                            ? EditorWidgets::MenuCheckState::Mixed
-	                                                             : EditorWidgets::MenuCheckState::Unchecked;
-
-	if (EditorWidgets::DrawMenuItem("All", EditorIcons::EditorIcon::None, groupState, ImGuiSelectableFlags_NoAutoClosePopups))
-	{
-		SetShowControlIntent(executor, leaves, !bAnyEnabled, error);
-	}
-	const bool bMixed = bAnyEnabled && !bAllEnabled;
-	if (bMixed && ImGui::IsItemHovered())
-	{
-		ImGui::SetTooltip("Mixed selection. Toggle to disable all %s controls.", label);
-	}
-	ImGui::Separator();
-	for (std::size_t index = 0; index < leaves.size(); ++index)
-	{
-		DrawShowControl(leaves[index], intent[index], executor, error);
-	}
-	ImGui::EndMenu();
-}
-
-static float MeasureShowMenuWidth()
-{
-	float menuWidth = EditorWidgets::MeasureMenuRow("Use Defaults", EditorWidgets::MenuRowKind::Action);
-	for (const ShowMenuEntry& group : showMenuEntries)
-	{
-		const bool bIsSubmenu = group.LeafCount > 1;
-		const char* label = bIsSubmenu ? group.Label : showControls[group.FirstLeaf].Label;
-		const auto kind = bIsSubmenu ? EditorWidgets::MenuRowKind::Submenu : EditorWidgets::MenuRowKind::Toggle;
-		const float rowWidth = EditorWidgets::MeasureMenuRow(label, kind);
-		menuWidth = (std::max) (menuWidth, rowWidth);
-		if (group.Section != nullptr)
+		if (!ImGui::BeginMenu(group.Label))
 		{
-			const float sectionWidth = EditorWidgets::MeasureMenuSection(group.Section);
-			menuWidth = (std::max) (menuWidth, sectionWidth);
+			return;
 		}
+		const auto enabledCount = std::ranges::count_if(values, [](const CVarControlValue& value) { return value.Value == "true"; });
+		const bool bAnyEnabled = enabledCount != 0;
+		const bool bAllEnabled = enabledCount == std::ssize(values);
+		const bool bMixed = bAnyEnabled && !bAllEnabled;
+		if (ImGui::Selectable(bMixed ? "All (mixed)" : "All", bAllEnabled, ImGuiSelectableFlags_NoAutoClosePopups))
+		{
+			SetShowControls(executor, group.Controls, !bAnyEnabled, error);
+		}
+		ImGui::Separator();
 	}
-	return menuWidth;
+	else
+	{
+		ImGui::SeparatorText(group.Label);
+	}
+
+	for (std::size_t index = 0; index < values.size(); ++index)
+	{
+		DrawShowControl(group.Controls[index], values[index].Value == "true", executor, error);
+	}
+	if (group.bSubmenu)
+	{
+		ImGui::EndMenu();
+	}
 }
 
 static void DrawShowMenuContents(const CVarControlExecutor& executor, bool bDisableInteraction, std::string& error)
 {
-	std::array<bool, showControls.size()> intent{};
-	std::string queryError;
-	const bool bAvailable = executor && QueryShowControlIntent(executor, intent, queryError);
-	if (!bAvailable)
+	const CVarControlResult result = executor ? executor(BuildShowRequest(controls)) : CVarControlResult{.Error = "Host control executor is missing."};
+	const std::string queryError = CheckShowResponse(result);
+	if (!queryError.empty())
 	{
-		ImGui::TextWrapped("Show controls unavailable: %s", queryError.empty() ? "Host control executor is missing." : queryError.c_str());
+		ImGui::TextWrapped("Show controls unavailable: %s", queryError.c_str());
+		return;
 	}
-	else
+
+	ImGui::BeginDisabled(bDisableInteraction);
+	if (ImGui::Selectable("Use Defaults", false, ImGuiSelectableFlags_NoAutoClosePopups))
 	{
-		ImGui::BeginDisabled(bDisableInteraction);
-		const bool bUseDefaultsSelected = EditorWidgets::DrawMenuItem("Use Defaults", EditorIcons::EditorIcon::None, EditorWidgets::MenuCheckState::Hidden, ImGuiSelectableFlags_NoAutoClosePopups);
-
-		if (bUseDefaultsSelected)
-		{
-			SetShowControlIntent(executor, showControls, true, error);
-		}
-		for (const ShowMenuEntry& group : showMenuEntries)
-		{
-			if (group.Section != nullptr)
-			{
-				EditorWidgets::DrawMenuSection(group.Section);
-			}
-			if (group.LeafCount == 1)
-			{
-				DrawShowControl(showControls[group.FirstLeaf], intent[group.FirstLeaf], executor, error);
-				continue;
-			}
-
-			const auto leaves = std::span(showControls).subspan(group.FirstLeaf, group.LeafCount);
-			const auto groupIntent = std::span(intent).subspan(group.FirstLeaf, group.LeafCount);
-			DrawShowControlGroup(group.Label, group.Icon, leaves, groupIntent, executor, error);
-		}
-		ImGui::EndDisabled();
+		SetShowControls(executor, controls, true, error);
 	}
+	std::span<const CVarControlValue> remaining = result.Values;
+	for (const ShowGroup& group : groups)
+	{
+		DrawShowGroup(group, remaining.first(group.Controls.size()), executor, error);
+		remaining = remaining.subspan(group.Controls.size());
+	}
+	ImGui::EndDisabled();
 }
 
 void DrawViewportShowMenu(const CVarControlExecutor& executor, bool bDisableInteraction, std::string& error)
@@ -220,18 +166,8 @@ void DrawViewportShowMenu(const CVarControlExecutor& executor, bool bDisableInte
 		ImGui::OpenPopup("ViewportShowMenu");
 	}
 	ImGui::EndDisabled();
-	const ImVec2 popupPosition(ImGui::GetItemRectMin().x, ImGui::GetWindowPos().y + ImGui::GetWindowHeight());
-	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-	{
-		ImGui::SetTooltip("Shared rendering controls for all viewports.");
-	}
-	if (!ImGui::IsPopupOpen("ViewportShowMenu"))
-	{
-		return;
-	}
-	const EditorWidgets::MenuStyleScope menuStyle;
-	const float menuWidth = MeasureShowMenuWidth();
-	if (!EditorWidgets::BeginMenuPopup("ViewportShowMenu", popupPosition, menuWidth))
+	ImGui::SetItemTooltip("Shared rendering controls for all viewports.");
+	if (!ImGui::BeginPopup("ViewportShowMenu"))
 	{
 		return;
 	}

@@ -3,10 +3,9 @@
 #include "Diagnostics/GpuCrash/GpuCrashIdentity.h"
 #include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"
 
-#include "Core/Public/Files/FileSetPublication.h"
-#include "Core/Public/Identifiers/Uuid.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
-#include "Core/Public/Paths/ProductUserStatePaths.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
+#include "Assets/Public/Workspace/ProductUserStatePaths.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
@@ -14,6 +13,10 @@
 #include "Diagnostics/ExternalToolActivity.h"
 
 #include <algorithm>
+#include <array>
+#include <format>
+#include <iterator>
+#include <random>
 #include <nlohmann/json.hpp>
 #include <utility>
 
@@ -22,19 +25,41 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogGpuCrash, "RHI.GpuCrash");
 static std::atomic<GpuCrashSession*> g_gpuCrashSession{nullptr};
 static std::atomic_flag g_gpuCrashSessionClaimed;
 
-RhiGpuCrash::RhiGpuCrash(ERhiBackendApi api, const RhiGpuCrashLaunch& launch)
+static std::string CreateIncidentId()
 {
-	if (launch.Mode == RhiGpuCrashMode::Off)
+	std::array<std::uint8_t, 16> bytes{};
+	std::random_device random;
+	for (std::uint8_t& byte : bytes)
 	{
-		return;
+		byte = static_cast<std::uint8_t>(random());
 	}
+	bytes[6] = static_cast<std::uint8_t>((bytes[6] & 0x0fu) | 0x40u);
+	bytes[8] = static_cast<std::uint8_t>((bytes[8] & 0x3fu) | 0x80u);
+
+	std::string value;
+	value.reserve(36);
+	for (std::size_t index = 0; index < bytes.size(); ++index)
+	{
+		const bool bFirstSeparatorPair = index == 4 || index == 6;
+		const bool bSecondSeparatorPair = index == 8 || index == 10;
+		if (bFirstSeparatorPair || bSecondSeparatorPair)
+		{
+			value += '-';
+		}
+		std::format_to(std::back_inserter(value), "{:02x}", bytes[index]);
+	}
+	return value;
+}
+
+RhiGpuCrash::RhiGpuCrash(ERhiBackendApi api)
+{
 	if (g_gpuCrashSessionClaimed.test_and_set())
 	{
 		throw Diagnostics::Error("GPU crash collection permits one session per process.");
 	}
 
 	// Callbacks and their DLL have no documented join barrier. Retain the anchor.
-	m_session = new GpuCrashSession(api, launch);
+	m_session = new GpuCrashSession(api);
 	g_gpuCrashSession.store(m_session, std::memory_order_release);
 }
 
@@ -46,7 +71,7 @@ RhiGpuCrash::~RhiGpuCrash()
 	}
 }
 
-GpuCrashSession::GpuCrashSession(ERhiBackendApi api, const RhiGpuCrashLaunch& launch)
+GpuCrashSession::GpuCrashSession(ERhiBackendApi api)
 {
 	if (api != ERhiBackendApi::D3D12 && api != ERhiBackendApi::Vulkan)
 	{
@@ -57,14 +82,27 @@ GpuCrashSession::GpuCrashSession(ERhiBackendApi api, const RhiGpuCrashLaunch& la
 		throw Diagnostics::Error("Aftermath and injected capture/trace tools require separate launches.");
 	}
 
-	auto incidentId = Identifiers::CreateUuidV4String();
+	auto incidentId = CreateIncidentId();
 	std::copy(incidentId.begin(), incidentId.end(), m_incidentId.begin());
 
-	if (!launch.ShaderExport.empty())
+	std::error_code symbolError;
+	if (std::filesystem::is_directory(Filesystem::GetCookedShaderSymbolsRootPath(), symbolError))
 	{
-		m_shaderPublication = std::make_unique<Files::FileSetReadScope>(Filesystem::GetCookedShaderRootPath());
+		try
+		{
+			m_shaderPublication = std::make_unique<Files::FileSetReadScope>(Filesystem::GetCookedShaderRootPath());
+		}
+		catch (const std::exception& failure)
+		{
+			SPDLOG_LOGGER_WARN(LogGpuCrash.GetLogger(), "Could not read shader publication for GPU crash symbols: {}", failure.what());
+		}
 	}
-	auto identity = ResolveGpuCrashLaunchIdentity(api, launch.ShaderExport);
+
+	auto identity = ResolveGpuCrashLaunchIdentity(api, m_shaderPublication != nullptr);
+	if (!identity.contains("shaderExportPath"))
+	{
+		m_shaderPublication.reset();
+	}
 
 	m_aftermath.LoadStagedRuntime();
 

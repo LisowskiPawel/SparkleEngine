@@ -1,10 +1,10 @@
 #pragma once
 
 #include "GameFramework/Public/GameFrameworkAPI.h"
-#include "GameFramework/Public/Scene/Camera/CameraDesc.h"
-#include "GameFramework/Public/Scene/Lighting/SceneLightDesc.h"
+#include "Assets/Public/Scene/Camera/CameraDesc.h"
+#include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
 #include "GameFramework/Public/Scene/Materials/MaterialVariant.h"
-#include "GameFramework/Public/Scene/Transform.h"
+#include "Assets/Public/Scene/Transform.h"
 #include "GameFramework/Public/World/EntityId.h"
 #include "GameFramework/Public/World/SkyEnvironment.h"
 
@@ -53,7 +53,7 @@ struct SetMaterialVariantCommand final
 };
 
 using WorldEditPayload = std::
-    variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand, SetMaterialVariantCommand>;
+variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand, SetMaterialVariantCommand>;
 
 enum class WorldEditResultStatus : std::uint8_t
 {

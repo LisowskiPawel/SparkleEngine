@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Assimp/AssimpMaterialImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -9,6 +7,7 @@
 #include <assimp/material.h>
 #include <assimp/scene.h>
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <optional>
@@ -71,7 +70,9 @@ static std::optional<std::string> ReadTextureReference(const aiMaterial& materia
 	{
 		throw Diagnostics::Error(std::format("Cannot read the {} texture reference for Assimp material {}.", slotName, materialIndex));
 	}
-	if (mapping != aiTextureMapping_UV || uvIndex != 0 || blend != 1.0f || operation != aiTextureOp_Multiply)
+	const bool bPrimaryUvMapping = mapping == aiTextureMapping_UV && uvIndex == 0;
+	const bool bMultiplicativeBlend = blend == 1.0f && operation == aiTextureOp_Multiply;
+	if (!bPrimaryUvMapping || !bMultiplicativeBlend)
 	{
 		throw Diagnostics::Error(std::format("Assimp material {} uses an unsupported {} texture mapping.", materialIndex, slotName));
 	}
@@ -93,14 +94,18 @@ static void ValidateShadingModel(const aiMaterial& material, ImportedMaterialInd
 		return;
 	}
 
-	const aiShadingMode shadingMode = static_cast<aiShadingMode>(shadingModel);
-	if (shadingMode == aiShadingMode_NoShading || shadingMode == aiShadingMode_Flat || shadingMode == aiShadingMode_Gouraud || shadingMode == aiShadingMode_Phong || shadingMode == aiShadingMode_Blinn
-	    || shadingMode == aiShadingMode_Unlit || shadingMode == aiShadingMode_PBR_BRDF)
+	switch (static_cast<aiShadingMode>(shadingModel))
 	{
-		return;
+		case aiShadingMode_NoShading:
+		case aiShadingMode_Flat:
+		case aiShadingMode_Gouraud:
+		case aiShadingMode_Phong:
+		case aiShadingMode_Blinn:
+		case aiShadingMode_PBR_BRDF:
+			return;
+		default:
+			throw Diagnostics::Error(std::format("Assimp material {} uses unsupported shading model {}.", materialIndex, shadingModel));
 	}
-
-	throw Diagnostics::Error(std::format("Assimp material {} uses unsupported shading model {}.", materialIndex, shadingModel));
 }
 
 static void ApplyMaterialColors(const aiMaterial& material, ImportedMaterial& importedMaterial)
@@ -182,7 +187,9 @@ static std::optional<std::filesystem::path> ResolvePreferredTexturePath(
 	const auto preferredPath = ResolveExternalTexturePath(material, materialIndex, sourceDirectory, mapping.PreferredType, mapping.PreferredName);
 	const auto alternatePath = mapping.AlternateType != aiTextureType_NONE ? ResolveExternalTexturePath(material, materialIndex, sourceDirectory, mapping.AlternateType, mapping.AlternateName)
 	                                                                       : std::nullopt;
-	if (preferredPath && alternatePath && *preferredPath != *alternatePath)
+	const bool bBothTexturesPresent = preferredPath && alternatePath;
+	const bool bConflictingTextures = bBothTexturesPresent && *preferredPath != *alternatePath;
+	if (bConflictingTextures)
 	{
 		throw Diagnostics::Error(std::format("Assimp material {} assigns conflicting {} and {} textures.", materialIndex, mapping.PreferredName, mapping.AlternateName));
 	}
@@ -195,31 +202,14 @@ static void ValidateTextureMappings(const aiMaterial& material, ImportedMaterial
 	for (int textureTypeValue = static_cast<int>(aiTextureType_DIFFUSE); textureTypeValue <= static_cast<int>(AI_TEXTURE_TYPE_MAX); ++textureTypeValue)
 	{
 		const aiTextureType textureType = static_cast<aiTextureType>(textureTypeValue);
-		switch (textureType)
-		{
-			case aiTextureType_DIFFUSE:
-			// Legacy Phong FBX assets commonly author a specular-color texture. Sparkle's
-			// metallic-roughness material has no lossless destination for it, so retain
-			// the material's scalar F0/roughness fallback and ignore only this known slot.
-			case aiTextureType_SPECULAR:
-			// Separate legacy opacity maps require channel packing that the material cooker
-			// does not own yet. Scalar opacity and diffuse alpha remain imported.
-			case aiTextureType_OPACITY:
-			case aiTextureType_EMISSIVE:
-			case aiTextureType_HEIGHT:
-			case aiTextureType_NORMALS:
-			case aiTextureType_LIGHTMAP:
-			case aiTextureType_BASE_COLOR:
-			case aiTextureType_EMISSION_COLOR:
-			case aiTextureType_METALNESS:
-			case aiTextureType_DIFFUSE_ROUGHNESS:
-			case aiTextureType_AMBIENT_OCCLUSION:
-				continue;
-			default:
-				break;
-		}
+		// Sparkle keeps scalar F0, scalar opacity and diffuse alpha for legacy FBX materials.
+		const bool bLegacySlot = textureType == aiTextureType_SPECULAR || textureType == aiTextureType_OPACITY;
+		const bool bMappedSlot = std::ranges::any_of(
+		    g_assimpMaterialTextureMappings,
+		    [textureType](const AssimpMaterialTextureMapping& mapping) { return textureType == mapping.PreferredType || textureType == mapping.AlternateType; });
 
-		if (material.GetTextureCount(textureType) > 0)
+		const bool bSupported = bLegacySlot || bMappedSlot;
+		if (!bSupported && material.GetTextureCount(textureType) > 0)
 		{
 			throw Diagnostics::Error(std::format("Assimp material {} uses unsupported texture resource type {}.", materialIndex, aiTextureTypeToString(textureType)));
 		}

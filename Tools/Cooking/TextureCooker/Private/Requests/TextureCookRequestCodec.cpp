@@ -5,7 +5,7 @@
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <span>
-#include <sstream>
+#include <format>
 
 namespace TextureCookRequestEncoding
 {
@@ -92,45 +92,23 @@ TextureCookRequest TextureCookRequestCodec::ParseLine(std::string_view line)
 
 std::string TextureCookRequestCodec::FormatLine(const TextureCookRequest& request)
 {
-	std::ostringstream output;
-	output << Formatting::FormatHexUInt64(request.assetId) << '|' << GetTextureColorSpaceName(request.policy.colorSpace) << '|' << GetTextureMipPolicyName(request.policy.mipPolicy) << '|'
-	       << GetTextureColorProcessingPolicyName(request.policy.colorProcessingPolicy) << '|' << GetTextureGroupName(request.policy.textureGroup) << '|'
-	       << GetTextureDimensionName(request.policy.dimension) << '|' << GetTextureChannelMaskName(request.policy.channelMask) << '|' << GetTextureHdrEncodingName(request.policy.hdrEncoding) << '|'
-	       << FormatPath(request.outputPath) << '|' << FormatPath(request.sourcePath);
-	return output.str();
+	const auto id = Formatting::FormatHexUInt64(request.assetId);
+	const auto policy = FormatTextureCookPolicy(request.policy, '|');
+	const auto output = FormatPath(request.outputPath);
+	const auto source = FormatPath(request.sourcePath);
+	return std::format("{}|{}|{}|{}", id, policy, output, source);
 }
 
-const char* GetTextureColorSpaceName(TextureColorSpace value)
+std::string FormatTextureCookPolicy(const TextureCookPolicy& policy, char separator)
 {
-	return GetPolicyName(static_cast<std::size_t>(value), ColorSpaces);
-}
-
-const char* GetTextureMipPolicyName(TextureMipPolicy value)
-{
-	return GetPolicyName(static_cast<std::size_t>(value), MipPolicies);
-}
-
-const char* GetTextureColorProcessingPolicyName(TextureColorProcessingPolicy value)
-{
-	return GetPolicyName(static_cast<std::size_t>(value), ColorProcessingPolicies);
-}
-
-const char* GetTextureGroupName(TextureGroup value)
-{
-	return GetPolicyName(static_cast<std::size_t>(value), Groups);
-}
-
-const char* GetTextureDimensionName(TextureDimension value)
-{
-	return GetPolicyName(static_cast<std::size_t>(value), Dimensions);
-}
-
-const char* GetTextureChannelMaskName(TextureChannelMask value)
-{
-	return GetPolicyName(static_cast<std::size_t>(value), Channels);
-}
-
-const char* GetTextureHdrEncodingName(TextureHdrEncoding value)
-{
-	return GetPolicyName(static_cast<std::size_t>(value), HdrEncodings);
+	const std::string_view fields[] = {
+	    GetPolicyName(static_cast<std::size_t>(policy.colorSpace), ColorSpaces),
+	    GetPolicyName(static_cast<std::size_t>(policy.mipPolicy), MipPolicies),
+	    GetPolicyName(static_cast<std::size_t>(policy.colorProcessingPolicy), ColorProcessingPolicies),
+	    GetPolicyName(static_cast<std::size_t>(policy.textureGroup), Groups),
+	    GetPolicyName(static_cast<std::size_t>(policy.dimension), Dimensions),
+	    GetPolicyName(static_cast<std::size_t>(policy.channelMask), Channels),
+	    GetPolicyName(static_cast<std::size_t>(policy.hdrEncoding), HdrEncodings),
+	};
+	return Strings::Join(fields, std::string_view(&separator, 1));
 }

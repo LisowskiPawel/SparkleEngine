@@ -7,8 +7,6 @@ namespace EditorIcons
 {
 	enum class EditorIcon : std::uint8_t
 	{
-		None,
-		Folder,
 		FolderOpen,
 		Camera,
 		Light,
@@ -41,15 +39,13 @@ namespace EditorIcons
 		ViewDirectDiffuse,
 		ViewDirectSpecular,
 		ViewDirectSubsurface,
-		Cpu,
-		Gpu,
 		Help,
 		Clear,
 		Copy,
 		Console,
-
-		Sort
+		Count
 	};
+
 	const char* GetEditorIconGlyph(EditorIcon icon) noexcept;
 	std::string MakeIconLabel(EditorIcon icon, const char* label);
 }

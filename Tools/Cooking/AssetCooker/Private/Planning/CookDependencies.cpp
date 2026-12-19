@@ -3,7 +3,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Json/JsonInputAdmission.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/ExecutablePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Types/ImportedScene.h"
@@ -189,7 +189,9 @@ std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path
 		std::string contents;
 		std::string error;
 		constexpr std::size_t maximumBytes = 32u * 1024u * 1024u;
-		if (!accepted.changed || !Files::TryReadAllText(path, contents, error, maximumBytes) || ObserveCookFile(path) != accepted)
+		const bool bReadAcceptedFile = accepted.changed && Files::TryReadAllText(path, contents, error, maximumBytes);
+		const bool bUnchangedDuringRead = bReadAcceptedFile && ObserveCookFile(path) == accepted;
+		if (!bUnchangedDuringRead)
 		{
 			return std::nullopt;
 		}

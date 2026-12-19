@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Settings/Rendering/ExposureSettingsEditor.h"
 
 #include "Settings/Rendering/RenderingSettingsUi.h"
@@ -9,17 +7,13 @@
 
 #include <imgui.h>
 
-#include <cfloat>
 #include <optional>
 
 namespace ExposureSettingsEditor
 {
-	template <typename TValue> struct ExposureOverrideBinding final
-	{
-		bool& bEnabled;
-		TValue& Value;
-		TValue DefaultValue;
-	};
+	using Overrides = ViewportExposureOverrides;
+	using Defaults = EngineRenderingSettingsState;
+	using Mode = EngineExposureMode;
 
 	constexpr RenderingSettingsUi::ComboOption<EngineExposureMode> ExposureModeOptions[] = {
 	    {"Manual", EngineExposureMode::Manual},
@@ -33,245 +27,93 @@ namespace ExposureSettingsEditor
 
 	struct ExposureFloatOverride final
 	{
-		const char* Id;
 		const char* Label;
-		bool ViewportExposureOverrides::* Enabled;
-		float ViewportExposureOverrides::* Value;
-		float EngineRenderingSettingsState::* DefaultValue;
+		bool Overrides::* Enabled;
+		float Overrides::* Value;
+		float Defaults::* DefaultValue;
 		float Speed;
 		float Minimum;
 		float Maximum;
 		const char* Format;
-		std::optional<EngineExposureMode> RequiredMode;
+		std::optional<Mode> RequiredMode;
 	};
 
 	constexpr ExposureFloatOverride FloatOverrides[] = {
-	    {"Manual",
-	        "Manual exposure",
-	        &ViewportExposureOverrides::bOverrideManualExposure,
-	        &ViewportExposureOverrides::ManualExposure,
-	        &EngineRenderingSettingsState::ManualExposure,
-	        0.05f,
-	        0.0f,
-	        65536.0f,
-	        "%.4f",
-	        EngineExposureMode::Manual},
-	    {"Compensation",
-	        "Compensation (EV)",
-	        &ViewportExposureOverrides::bOverrideCompensation,
-	        &ViewportExposureOverrides::Compensation,
-	        &EngineRenderingSettingsState::ExposureCompensation,
-	        0.1f,
-	        -16.0f,
-	        16.0f,
-	        "%.2f",
-	        std::nullopt},
-	    {"Target",
-	        "Target luminance",
-	        &ViewportExposureOverrides::bOverrideTargetLuminance,
-	        &ViewportExposureOverrides::TargetLuminance,
-	        &EngineRenderingSettingsState::ExposureTargetLuminance,
-	        0.01f,
-	        0.0001f,
-	        16.0f,
-	        "%.4f",
-	        EngineExposureMode::Automatic},
-	    {"Minimum",
-	        "Minimum exposure",
-	        &ViewportExposureOverrides::bOverrideMinimum,
-	        &ViewportExposureOverrides::Minimum,
-	        &EngineRenderingSettingsState::ExposureMin,
-	        0.001f,
-	        0.0f,
-	        65536.0f,
-	        "%.6f",
-	        EngineExposureMode::Automatic},
-	    {"Maximum",
-	        "Maximum exposure",
-	        &ViewportExposureOverrides::bOverrideMaximum,
-	        &ViewportExposureOverrides::Maximum,
-	        &EngineRenderingSettingsState::ExposureMax,
-	        1.0f,
-	        0.0f,
-	        65536.0f,
-	        "%.3f",
-	        EngineExposureMode::Automatic},
-	    {"AdaptUp",
-	        "Adapt rate up (1/s)",
-	        &ViewportExposureOverrides::bOverrideAdaptationSpeedUp,
-	        &ViewportExposureOverrides::AdaptationSpeedUp,
-	        &EngineRenderingSettingsState::ExposureAdaptationSpeedUp,
-	        0.1f,
-	        0.0f,
-	        100.0f,
-	        "%.3f",
-	        EngineExposureMode::Automatic},
-	    {"AdaptDown",
-	        "Adapt rate down (1/s)",
-	        &ViewportExposureOverrides::bOverrideAdaptationSpeedDown,
-	        &ViewportExposureOverrides::AdaptationSpeedDown,
-	        &EngineRenderingSettingsState::ExposureAdaptationSpeedDown,
-	        0.1f,
-	        0.0f,
-	        100.0f,
-	        "%.3f",
-	        EngineExposureMode::Automatic},
+	    {"Manual exposure", &Overrides::bOverrideManualExposure, &Overrides::ManualExposure, &Defaults::ManualExposure, 0.05f, 0.0f, 65536.0f, "%.4f", Mode::Manual},
+	    {"Compensation (EV)", &Overrides::bOverrideCompensation, &Overrides::Compensation, &Defaults::ExposureCompensation, 0.1f, -16.0f, 16.0f, "%.2f", std::nullopt},
+	    {"Target luminance", &Overrides::bOverrideTargetLuminance, &Overrides::TargetLuminance, &Defaults::ExposureTargetLuminance, 0.01f, 0.0001f, 16.0f, "%.4f", Mode::Automatic},
+	    {"Minimum exposure", &Overrides::bOverrideMinimum, &Overrides::Minimum, &Defaults::ExposureMin, 0.001f, 0.0f, 65536.0f, "%.6f", Mode::Automatic},
+	    {"Maximum exposure", &Overrides::bOverrideMaximum, &Overrides::Maximum, &Defaults::ExposureMax, 1.0f, 0.0f, 65536.0f, "%.3f", Mode::Automatic},
+	    {"Adapt rate up (1/s)", &Overrides::bOverrideAdaptationSpeedUp, &Overrides::AdaptationSpeedUp, &Defaults::ExposureAdaptationSpeedUp, 0.1f, 0.0f, 100.0f, "%.3f", Mode::Automatic},
+	    {"Adapt rate down (1/s)", &Overrides::bOverrideAdaptationSpeedDown, &Overrides::AdaptationSpeedDown, &Defaults::ExposureAdaptationSpeedDown, 0.1f, 0.0f, 100.0f, "%.3f", Mode::Automatic},
 	};
 
-	template <typename TValue> void BeginOverrideRow(const char* label, ExposureOverrideBinding<TValue> binding, bool& bChanged) noexcept
+	bool DrawOverrideToggle(const char* label, bool& bEnabled)
 	{
-		ImGui::TableNextRow();
-		ImGui::TableSetColumnIndex(0);
-		if (ImGui::Checkbox("##Override", &binding.bEnabled))
-		{
-			if (binding.bEnabled)
-			{
-				binding.Value = binding.DefaultValue;
-			}
-			bChanged = true;
-		}
-		ImGui::TableSetColumnIndex(1);
-		ImGui::AlignTextToFramePadding();
-		ImGui::TextUnformatted(label);
-		ImGui::TableSetColumnIndex(2);
-		ImGui::SetNextItemWidth(-FLT_MIN);
+		const bool bChanged = ImGui::Checkbox("##Override", &bEnabled);
+		ImGui::SetItemTooltip("Override renderer default for %s", label);
+		ImGui::SameLine();
+		return bChanged && bEnabled;
 	}
 
-	bool BeginOverrideTable() noexcept
+	template <typename TEnum, std::size_t N> void DrawEnumOverride(const char* label, const RenderingSettingsUi::ComboOption<TEnum> (&options)[N], bool& bOverride, TEnum& value, TEnum rendererDefault)
 	{
-		if (!ImGui::BeginTable("##ViewportExposure", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerH))
+		ImGui::PushID(label);
+		if (DrawOverrideToggle(label, bOverride))
 		{
-			return false;
+			value = rendererDefault;
 		}
-		const float dpiScale = ImGui::GetStyle().FontScaleDpi;
-		ImGui::TableSetupColumn("Override", ImGuiTableColumnFlags_WidthFixed, 28.0f * dpiScale);
-		ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, 175.0f * dpiScale);
-		ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
-		return true;
-	}
-
-	template <typename TEnum, std::size_t N>
-	bool DrawEnumOverride(const char* id, const char* label, const RenderingSettingsUi::ComboOption<TEnum> (&options)[N], ExposureOverrideBinding<TEnum> binding) noexcept
-	{
-		bool bChanged = false;
-		ImGui::PushID(id);
-		BeginOverrideRow(label, binding, bChanged);
-		ImGui::BeginDisabled(!binding.bEnabled);
-		const char* preview = "Unknown";
-		for (const RenderingSettingsUi::ComboOption<TEnum>& option : options)
-		{
-			if (binding.Value == option.Value)
-			{
-				preview = option.Label;
-				break;
-			}
-		}
-		if (ImGui::BeginCombo("##Value", preview))
-		{
-			for (const RenderingSettingsUi::ComboOption<TEnum>& option : options)
-			{
-				if (ImGui::Selectable(option.Label, binding.Value == option.Value))
-				{
-					binding.Value = option.Value;
-					bChanged = true;
-				}
-			}
-			ImGui::EndCombo();
-		}
+		ImGui::BeginDisabled(!bOverride);
+		RenderingSettingsUi::SelectOption(label, value, options);
 		ImGui::EndDisabled();
 		ImGui::PopID();
-		return bChanged;
 	}
 
-	bool DrawFloatOverride(const ExposureFloatOverride& property, ViewportExposureOverrides& exposure, const EngineRenderingSettingsState& defaults, EngineExposureMode effectiveMode) noexcept
+	void DrawFloatOverride(const ExposureFloatOverride& property, ViewportExposureOverrides& exposure, const EngineRenderingSettingsState& defaults, EngineExposureMode mode)
 	{
-		ExposureOverrideBinding<float> binding{exposure.*property.Enabled, exposure.*property.Value, defaults.*property.DefaultValue};
-		bool bChanged = false;
-		ImGui::PushID(property.Id);
-		BeginOverrideRow(property.Label, binding, bChanged);
-		const bool bValueEnabled = !property.RequiredMode || effectiveMode == *property.RequiredMode;
-		ImGui::BeginDisabled(!binding.bEnabled || !bValueEnabled);
-		bChanged |= ImGui::DragFloat("##Value", &binding.Value, property.Speed, property.Minimum, property.Maximum, property.Format);
+		bool& bOverride = exposure.*property.Enabled;
+		float& value = exposure.*property.Value;
+		ImGui::PushID(property.Label);
+		if (DrawOverrideToggle(property.Label, bOverride))
+		{
+			value = defaults.*property.DefaultValue;
+		}
+
+		const bool bModeApplies = !property.RequiredMode || mode == *property.RequiredMode;
+		ImGui::BeginDisabled(!bOverride || !bModeApplies);
+		ImGui::DragFloat(property.Label, &value, property.Speed, property.Minimum, property.Maximum, property.Format);
 		ImGui::EndDisabled();
 		ImGui::PopID();
-		return bChanged;
-	}
-
-	void DrawDefaultExposureModes(EngineRenderingSettingsController& settingsController)
-	{
-		RenderingSettingsUi::DrawComboOptionRow("##ExposureMode", "Exposure mode", settingsController, &EngineRenderingSettingsState::ExposureMode, ExposureModeOptions);
-
-		RenderingSettingsUi::DrawComboOptionRow("##ExposureMeteringMethod", "Exposure metering", settingsController, &EngineRenderingSettingsState::ExposureMeteringMethod, ExposureMeteringOptions);
-	}
-
-	void DrawDefaultExposureValues(EngineRenderingSettingsController& settingsController)
-	{
-		const auto& settings = settingsController.GetState();
-		ImGui::BeginDisabled(settings.ExposureMode != EngineExposureMode::Manual);
-
-		RenderingSettingsUi::DrawFloatInputRow("##ManualExposure", "Manual exposure", settingsController, &EngineRenderingSettingsState::ManualExposure, 0.1f, 1.0f, "%.4f");
-
-		ImGui::EndDisabled();
-
-		RenderingSettingsUi::DrawFloatInputRow("##ExposureCompensation", "Exposure compensation EV", settingsController, &EngineRenderingSettingsState::ExposureCompensation, 0.1f, 1.0f, "%.2f");
-
-		RenderingSettingsUi::DrawFloatInputRow("##ExposureTargetLuminance", "Target luminance", settingsController, &EngineRenderingSettingsState::ExposureTargetLuminance, 0.01f, 0.1f, "%.4f");
-
-		RenderingSettingsUi::DrawFloatInputRow("##ExposureMin", "Min exposure", settingsController, &EngineRenderingSettingsState::ExposureMin, 0.0001f, 0.01f, "%.6f");
-
-		RenderingSettingsUi::DrawFloatInputRow("##ExposureMax", "Max exposure", settingsController, &EngineRenderingSettingsState::ExposureMax, 1.0f, 64.0f, "%.3f");
-
-		RenderingSettingsUi::DrawFloatInputRow("##ExposureAdaptationSpeedUp", "Adapt rate up (1/s)", settingsController, &EngineRenderingSettingsState::ExposureAdaptationSpeedUp, 0.1f, 1.0f, "%.3f");
-
-		RenderingSettingsUi::DrawFloatInputRow(
-		    "##ExposureAdaptationSpeedDown",
-		    "Adapt rate down (1/s)",
-		    settingsController,
-		    &EngineRenderingSettingsState::ExposureAdaptationSpeedDown,
-		    0.1f,
-		    1.0f,
-		    "%.3f");
-	}
-
-	bool DrawOverrideModes(ViewportExposureOverrides& exposure, const EngineRenderingSettingsState& defaults) noexcept
-	{
-		bool bChanged = DrawEnumOverride("Mode", "Mode", ExposureModeOptions, ExposureOverrideBinding<EngineExposureMode>{exposure.bOverrideMode, exposure.Mode, defaults.ExposureMode});
-
-		bChanged |= DrawEnumOverride(
-		    "Metering",
-		    "Metering",
-		    ExposureMeteringOptions,
-		    ExposureOverrideBinding<EngineExposureMeteringMethod>{exposure.bOverrideMeteringMethod, exposure.MeteringMethod, defaults.ExposureMeteringMethod});
-
-		return bChanged;
-	}
-
-	bool DrawOverrideValues(ViewportExposureOverrides& exposure, const EngineRenderingSettingsState& defaults) noexcept
-	{
-		const EngineExposureMode effectiveMode = exposure.bOverrideMode ? exposure.Mode : defaults.ExposureMode;
-		bool bChanged = false;
-		for (const ExposureFloatOverride& property : FloatOverrides)
-		{
-			bChanged |= DrawFloatOverride(property, exposure, defaults, effectiveMode);
-		}
-		return bChanged;
 	}
 }
 
-void ExposureSettingsEditor::DrawSettings(EngineRenderingSettingsController& settingsController)
+void ExposureSettingsEditor::DrawSettings(EngineRenderingSettingsController& settings)
 {
-	DrawDefaultExposureModes(settingsController);
-	DrawDefaultExposureValues(settingsController);
+	using State = EngineRenderingSettingsState;
+	using namespace RenderingSettingsUi;
+	DrawOption("Exposure mode", settings, &State::ExposureMode, ExposureModeOptions);
+	DrawOption("Exposure metering", settings, &State::ExposureMeteringMethod, ExposureMeteringOptions);
+
+	ImGui::BeginDisabled(settings.GetState().ExposureMode != EngineExposureMode::Manual);
+	DrawFloat("Manual exposure", settings, &State::ManualExposure, 0.1f, 1.0f, "%.4f");
+	ImGui::EndDisabled();
+
+	DrawFloat("Exposure compensation (EV)", settings, &State::ExposureCompensation, 0.1f, 1.0f, "%.2f");
+	DrawFloat("Exposure target luminance", settings, &State::ExposureTargetLuminance, 0.01f, 0.1f, "%.4f");
+	DrawFloat("Minimum exposure", settings, &State::ExposureMin, 0.0001f, 0.01f, "%.6f");
+	DrawFloat("Maximum exposure", settings, &State::ExposureMax, 1.0f, 64.0f, "%.3f");
+	DrawFloat("Adaptation up (1/s)", settings, &State::ExposureAdaptationSpeedUp, 0.1f, 1.0f, "%.3f");
+	DrawFloat("Adaptation down (1/s)", settings, &State::ExposureAdaptationSpeedDown, 0.1f, 1.0f, "%.3f");
 }
 
-bool ExposureSettingsEditor::DrawOverrides(ViewportExposureOverrides& exposure, const EngineRenderingSettingsState& defaults) noexcept
+void ExposureSettingsEditor::DrawOverrides(ViewportExposureOverrides& exposure, const EngineRenderingSettingsState& defaults)
 {
-	if (!BeginOverrideTable())
+	DrawEnumOverride("Mode", ExposureModeOptions, exposure.bOverrideMode, exposure.Mode, defaults.ExposureMode);
+	DrawEnumOverride("Metering", ExposureMeteringOptions, exposure.bOverrideMeteringMethod, exposure.MeteringMethod, defaults.ExposureMeteringMethod);
+
+	const EngineExposureMode mode = exposure.bOverrideMode ? exposure.Mode : defaults.ExposureMode;
+	for (const ExposureFloatOverride& property : FloatOverrides)
 	{
-		return false;
+		DrawFloatOverride(property, exposure, defaults, mode);
 	}
-	bool bChanged = DrawOverrideModes(exposure, defaults);
-	bChanged |= DrawOverrideValues(exposure, defaults);
-	ImGui::EndTable();
-	return bChanged;
 }

@@ -20,7 +20,6 @@ set(TEXTURE_COOKER_PRIVATE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/SourceLoading/TextureSource.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/App/TextureCookerApplication.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookTextureRequestFile.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureCookBatchExecutor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureCookMemoryLimiter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureAssetCooker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookedTextureAssetWriter.cpp
@@ -32,7 +31,6 @@ set(TEXTURE_COOKER_PRIVATE_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/App/TextureCookerApplication.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Constants/TextureCookerConstants.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookTextureRequestFile.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureCookBatchExecutor.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureCookMemoryLimiter.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/TextureAssetCooker.h
     ${CMAKE_CURRENT_SOURCE_DIR}/Private/Cooking/CookedTextureAssetWriter.h
@@ -57,6 +55,7 @@ target_compile_features(TextureCookShared PUBLIC cxx_std_20)
 target_link_libraries(TextureCookShared
     PUBLIC
         SparkleCore
+        SparkleAssets
 )
 
 add_executable(TextureCooker

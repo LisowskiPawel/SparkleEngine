@@ -14,7 +14,6 @@
 
 namespace SparkleLauncher
 {
-
 	static void AddStyleRule(QString& style, const QString& selector, const QString& body)
 	{
 		style += selector + " { " + body + " }";
@@ -58,10 +57,7 @@ namespace SparkleLauncher
 		addRule("#FooterContextPanel", "background: #181b19; border: none; border-top: 1px solid " + divider + ";");
 
 		addRule("#FooterContextItem", "background: transparent; border: none;");
-		addRule("#FooterContextItem QCheckBox, #FooterContextItem QToolButton", "background: transparent;");
-		addRule("#FooterContextItem QToolButton", "padding: 0; border: 1px solid transparent; border-radius: 2px;");
-		addRule("#FooterContextItem QToolButton:hover", "background: " + panelHover + ";");
-		addRule("#FooterContextItem QToolButton:focus", "border-color: " + focus + ";");
+		addRule("#FooterContextItem QCheckBox", "background: transparent;");
 		addRule("#FooterContextDivider", "background: #363b37; border: none;");
 		addRule("#FooterFieldLabel", "color: " + textMuted + "; font-size: 8pt; font-weight: 650; padding: 0 4px;");
 
@@ -82,13 +78,6 @@ namespace SparkleLauncher
 		addRule("#CommandHeroTitle", "color: #ffffff; font-size: 24pt; font-weight: 700; letter-spacing: -0.35px;");
 		addRule("#CommandHeroText", "color: " + textBody + "; font-size: 10.25pt; line-height: 140%;");
 
-		addRule(
-		    "QPushButton#CommandSecondaryButton",
-		    "background: #2b2f2a; color: " + textBody + "; border: 1px solid " + borderSoft
-		        + "; border-top-color: #42493f; border-radius: 3px; padding: 6px 13px; font-weight: 750; min-width: 142px;");
-
-		addRule("QPushButton#CommandSecondaryButton:hover", "background: " + panelHover + "; color: " + textPrimary + ";");
-		addRule("QPushButton#CommandSecondaryButton:disabled", "background: #252923; color: " + textMuted + "; border: 1px solid #343a33;");
 		addRule("#SceneCatalogTitle", "color: " + textPrimary + "; font-size: 13.5pt; font-weight: 700; padding: 0 0 3px 0;");
 		addRule("#MapCardSourceButton", "background: transparent; color: " + textSecondary + "; border: 1px solid #4b524d; border-radius: 4px; padding: 2px 8px; font-size: 8.25pt; font-weight: 650;");
 		addRule("#MapCardSourceButton:hover", "background: #32373a; color: #ffffff; border-color: #707a75;");
@@ -99,16 +88,16 @@ namespace SparkleLauncher
 
 		addRule("QPushButton", "background: " + primary + "; color: #071006; border: 1px solid #92d83a; border-radius: 4px; padding: 6px 15px; font-weight: 700;");
 		addRule("QPushButton:hover", "background: " + primaryHover + ";");
-		addRule("QPushButton:focus, QToolButton:focus", "border: 1px solid " + focus + ";");
+		addRule("QPushButton:focus", "border: 1px solid " + focus + ";");
 		addRule("QPushButton:disabled", "background: #2d312d; border: 1px solid " + border + "; border-top-color: #41483e; color: " + textMuted + ";");
 		addRule("#SecondaryButton", "background: #2a2d2a; color: " + textBody + "; border: 1px solid " + borderSoft + "; border-radius: 4px; padding: 0 10px; font-size: 8.5pt; font-weight: 650;");
 
 		addRule(
-		    "QComboBox, QLineEdit",
+		    "QComboBox",
 		    "background: " + field + "; border: 1px solid " + borderStrong + "; border-radius: 4px; padding: 5px 9px; color: " + textBody + "; selection-background-color: " + selection
 		        + "; min-height: 26px;");
 
-		addRule("QComboBox:focus, QLineEdit:focus", "border: 1px solid " + focus + ";");
+		addRule("QComboBox:focus", "border: 1px solid " + focus + ";");
 		addRule("QComboBox:disabled", "background: " + shell + "; border: 1px solid " + border + "; color: " + textMuted + ";");
 		addRule("QCheckBox", "spacing: 8px; padding: 0; color: " + textBody + "; font-size: 9pt;");
 		addRule("QCheckBox::indicator", "width: 14px; height: 14px; border-radius: 3px;");

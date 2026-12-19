@@ -1,5 +1,4 @@
-#include "PCH.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneCameraRecord.h"
+#include "Assets/Public/Cooked/CookedSceneCameraRecord.h"
 
 #include "CookedSceneCameraBuilder.h"
 

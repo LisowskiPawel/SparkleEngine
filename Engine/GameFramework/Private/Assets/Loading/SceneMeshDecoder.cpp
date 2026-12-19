@@ -1,18 +1,15 @@
-#include "PCH.h"
-
 #include "Assets/Loading/SceneMeshDecoder.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
-#include "Assets/Loaders/CookedAssetFileSet.h"
-#include "Assets/Loaders/MeshAssetLoader.h"
-#include "Assets/SceneAssetPayload.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
-#include "Scene/Transform.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/Publication/CookedAssetFileSet.h"
+#include "Assets/Public/Cooked/MeshAssetLoader.h"
+#include "Level/Loading/SceneLoadPackage.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
+#include "Assets/Public/Scene/Transform.h"
 
 #include <DirectXMath.h>
 
 #include <memory>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace Assets
@@ -28,7 +25,7 @@ namespace Assets
 		}
 	}
 
-	static void AssembleMeshInstances(const CookedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	static void AssembleMeshInstances(const CookedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
 	{
 		budget.ReserveArray<ECS::SceneMeshInstanceData>(manifest.instances.size());
 		payload.meshes.reserve(manifest.instances.size());
@@ -84,7 +81,7 @@ namespace Assets
 		}
 	}
 
-	static void AssembleMeshGroups(const CookedSceneManifest& manifest, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	static void AssembleMeshGroups(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
 	{
 		budget.ReserveArray<SceneMeshInstanceGroupData>(manifest.instanceGroups.size());
 		payload.meshInstanceGroups.reserve(manifest.instanceGroups.size());
@@ -94,7 +91,7 @@ namespace Assets
 		}
 	}
 
-	void AssembleSceneMeshes(const CookedSceneManifest& manifest, SceneAssetPayload& payload, CookedAssetAllocationBudget& budget)
+	void AssembleSceneMeshes(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
 	{
 		budget.ReserveArray<SceneMeshAssetIndex>(manifest.meshAssetReferences.size());
 		std::vector<SceneMeshAssetIndex> assetIndices;

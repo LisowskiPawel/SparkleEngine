@@ -29,11 +29,6 @@ namespace SparkleLauncher::LauncherUi
 		QColor Hex(const char* value, int alpha = 255);
 	}
 
-	namespace Space
-	{
-		inline constexpr int XSmall = 4;
-	}
-
 	namespace Window
 	{
 		inline constexpr int MinimumWidth = 1280;
@@ -42,16 +37,9 @@ namespace SparkleLauncher::LauncherUi
 		inline constexpr int InitialHeight = 860;
 	}
 
-	namespace ContextSelector
-	{
-		inline constexpr int ComboHeight = 26;
-	}
-
 	namespace FooterContext
 	{
-		inline constexpr int FieldSpacing = 0;
 		inline const QMargins Margins{18, 6, 18, 7};
-		inline const QMargins FieldMargins{0, 0, 0, 0};
 	}
 
 	namespace Hero

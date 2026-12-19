@@ -1,9 +1,8 @@
 #include "Levels/LevelOperations.h"
 
 #include "Levels/AssetPackSyncPlanner.h"
-#include "Levels/LevelSelectionWriter.h"
 
-#include "Core/Public/Paths/WorkspaceUserStatePaths.h"
+#include "Assets/Public/Workspace/WorkspaceUserStatePaths.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "ProjectLevelCatalog.h"
@@ -108,7 +107,7 @@ namespace SparkleLauncher
 		}
 
 		std::string error;
-		if (!WriteLevelSelection(showcase, levelId, error))
+		if (!SelectProjectLevelForCooking(showcase, levelId, error))
 		{
 			return "Could not select the level for cooking. " + error;
 		}

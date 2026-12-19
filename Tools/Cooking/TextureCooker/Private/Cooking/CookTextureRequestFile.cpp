@@ -1,28 +1,28 @@
-#include "PCH.h"
-
 #include "Cooking/CookTextureRequestFile.h"
 
 #include "Constants/TextureCookerConstants.h"
-#include "Cooking/TextureCookBatchExecutor.h"
+#include "Cooking/TextureAssetCooker.h"
+#include "Cooking/TextureCookMemoryLimiter.h"
+#include "CookTaskRange.h"
+#include "SourceLoading/TextureSource.h"
 #include "TextureCookRequestList.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Files/FileSetPublication.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "ToolConsole.h"
 
 #include <exception>
-#include <initializer_list>
 #include <optional>
 #include <span>
 #include <system_error>
 #include <utility>
 #include <vector>
 
-static std::vector<Files::FilePublication> BuildPublication(const std::vector<TextureCookRequest>& requests)
+static std::vector<Files::FilePublication> BuildPublication(std::span<const TextureCookRequest> requests)
 {
 	std::vector<Files::FilePublication> publication;
 	publication.reserve(requests.size());
@@ -53,9 +53,10 @@ static std::optional<std::filesystem::path> ResolveSourceTexture(const std::file
 	{
 		return FindTextureFile(path);
 	}
-	for (const auto* root : {&Filesystem::GetProjectPath(), &Filesystem::GetEnginePath()})
+	const std::filesystem::path roots[]{Filesystem::GetProjectPath(), Filesystem::GetEnginePath()};
+	for (const auto& root : roots)
 	{
-		const auto assets = *root / "Assets";
+		const auto assets = root / "Assets";
 		if (auto texture = FindTextureFile(assets / "Textures" / path))
 		{
 			return texture;
@@ -68,7 +69,7 @@ static std::optional<std::filesystem::path> ResolveSourceTexture(const std::file
 	return std::nullopt;
 }
 
-static std::vector<std::filesystem::path> CollectProtectedInputs(const std::vector<TextureCookRequest>& requests, const std::filesystem::path& requestFilePath)
+static std::vector<std::filesystem::path> CollectProtectedInputs(std::span<const TextureCookRequest> requests, const std::filesystem::path& requestFilePath)
 {
 	std::vector<std::filesystem::path> inputs{requestFilePath};
 	inputs.reserve(requests.size() + 1);
@@ -84,6 +85,48 @@ static std::vector<std::filesystem::path> CollectProtectedInputs(const std::vect
 	return inputs;
 }
 
+static void CookTextureProducts(std::span<const TextureCookRequest> requests, const std::filesystem::path& requestFilePath)
+{
+	const auto publication = BuildPublication(requests);
+	const auto inputs = CollectProtectedInputs(requests, requestFilePath);
+	std::vector<std::filesystem::path> roots;
+	for (const auto& file : publication)
+	{
+		roots.push_back(std::filesystem::absolute(file.PublishedPath).parent_path());
+	}
+
+	Files::FileSetPublisher publisher(roots);
+	publisher.Admit(publication, inputs);
+	constexpr std::size_t processingMemoryBudget = 1024ull * 1024ull * 1024ull;
+	const auto workers = Cooking::CookWorkerCount();
+	TextureCookMemoryLimiter processingMemory(processingMemoryBudget);
+	TextureCookMemoryLimiter sourceMemory(2 * MaximumTextureSourceBytes * workers);
+	const auto sources = std::span(inputs).subspan(1);
+	try
+	{
+		Cooking::RunCookRange(
+		    "Textures prepared",
+		    requests.size(),
+		    workers,
+		    [&](std::size_t index)
+		    {
+			    const auto& stagedPath = publication[index].StagedPath;
+			    Files::CleanupTemporaryFile(stagedPath);
+			    CookTextureAsset(requests[index], sources[index], stagedPath, processingMemory, sourceMemory);
+		    },
+		    [&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
+		publisher.Publish();
+	}
+	catch (...)
+	{
+		for (const auto& file : publication)
+		{
+			Files::CleanupTemporaryFile(file.StagedPath);
+		}
+		throw;
+	}
+}
+
 int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 {
 	std::vector<TextureCookRequest> requests;
@@ -97,29 +140,9 @@ int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 		return TextureCookerConstants::ExitLoadRequestFileFailed;
 	}
 
-	constexpr std::size_t textureCookMemoryBudget = 1024ull * 1024ull * 1024ull;
-
 	try
 	{
-		const auto publication = BuildPublication(requests);
-		const auto inputs = CollectProtectedInputs(requests, requestFilePath);
-		std::vector<std::filesystem::path> roots;
-		for (const auto& request : requests)
-		{
-			const auto root = std::filesystem::absolute(request.outputPath).parent_path();
-			roots.push_back(root);
-		}
-		Files::FileSetPublisher publisher(roots);
-		publisher.Admit(publication, inputs);
-
-		const auto sources = std::span(inputs).subspan(1);
-		TextureCookBatchExecutor executor(requests, sources, publication, textureCookMemoryBudget);
-		if (!executor.Execute())
-		{
-			return TextureCookerConstants::ExitCookFailed;
-		}
-
-		publisher.Publish();
+		CookTextureProducts(requests, requestFilePath);
 	}
 	catch (const std::exception& error)
 	{

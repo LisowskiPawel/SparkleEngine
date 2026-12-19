@@ -7,6 +7,7 @@
 #include <string>
 #include <atomic>
 #include <charconv>
+#include <functional>
 #include <string_view>
 #include <type_traits>
 
@@ -20,8 +21,6 @@ public:
 
 	ConsoleVariableBase(const ConsoleVariableBase&) = delete;
 	ConsoleVariableBase& operator=(const ConsoleVariableBase&) = delete;
-	ConsoleVariableBase(ConsoleVariableBase&&) = delete;
-	ConsoleVariableBase& operator=(ConsoleVariableBase&&) = delete;
 
 	std::string_view GetName() const noexcept { return m_name; }
 
@@ -29,8 +28,7 @@ public:
 
 	virtual std::string GetValueAsString() const = 0;
 	virtual std::string GetValueTypeName() const = 0;
-	virtual bool TrySetValueFromString(std::string_view value, std::string& errorMessage) = 0;
-	virtual bool ValidateValueFromString(std::string_view value, std::string& errorMessage) const = 0;
+	virtual std::function<void()> PrepareWrite(std::string_view value, std::string& errorMessage) = 0;
 
 private:
 	std::string_view m_name;
@@ -47,13 +45,6 @@ public:
 		ConsoleVariableRegistry::Get().Register(*this);
 	}
 
-	~ConsoleVariable() override = default;
-
-	ConsoleVariable(const ConsoleVariable&) = delete;
-	ConsoleVariable& operator=(const ConsoleVariable&) = delete;
-	ConsoleVariable(ConsoleVariable&&) = delete;
-	ConsoleVariable& operator=(ConsoleVariable&&) = delete;
-
 	T Get() const noexcept { return m_value.load(); }
 
 	void Set(T value) noexcept { m_value.store(value); }
@@ -62,22 +53,17 @@ public:
 
 	std::string GetValueTypeName() const override { return ResolveValueTypeName(); }
 
-	bool TrySetValueFromString(std::string_view value, std::string& errorMessage) override
+	std::function<void()> PrepareWrite(std::string_view value, std::string& errorMessage) override
 	{
 		T parsedValue{};
 		if (!ParseValue(value, parsedValue, errorMessage))
 		{
-			return false;
+			return {};
 		}
-
-		Set(parsedValue);
-		return true;
-	}
-
-	bool ValidateValueFromString(std::string_view value, std::string& errorMessage) const override
-	{
-		T typedValue{};
-		return ParseValue(value, typedValue, errorMessage);
+		return [this, parsedValue]() noexcept
+		{
+			Set(parsedValue);
+		};
 	}
 
 private:
@@ -144,23 +130,14 @@ public:
 			}
 			return true;
 		}
-		else if constexpr (std::is_integral_v<T>)
-		{
-			if (!ParseNumber(value, parsedValue))
-			{
-				errorMessage = "expected integer value";
-				return false;
-			}
-			return true;
-		}
 		else
 		{
-			if (!ParseNumber(value, parsedValue))
+			if (ParseNumber(value, parsedValue))
 			{
-				errorMessage = "expected floating-point value";
-				return false;
+				return true;
 			}
-			return true;
+			errorMessage = std::is_integral_v<T> ? "expected integer value" : "expected floating-point value";
+			return false;
 		}
 	}
 

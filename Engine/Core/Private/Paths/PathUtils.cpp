@@ -1,7 +1,4 @@
-#include "PCH.h"
-
 #include "Core/Public/Paths/PathUtils.h"
-#include "Paths/PathFormatting.h"
 
 #include <algorithm>
 #include <cwctype>
@@ -61,15 +58,9 @@ namespace Paths
 
 	std::string MakeSafePathComponent(std::string_view value)
 	{
-		constexpr std::string_view allowedPunctuation = "_-.";
-		std::string result;
-		result.reserve(value.size());
-		for (const char character : value)
-		{
-			const bool bAlphanumeric = PathFormatting::IsAsciiAlphaNumeric(character);
-			const bool bAllowed = bAlphanumeric || allowedPunctuation.find(character) != std::string_view::npos;
-			result.push_back(bAllowed ? character : '_');
-		}
+		constexpr std::string_view allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.";
+		std::string result(value);
+		std::ranges::transform(value, result.begin(), [allowed](char character) { return allowed.find(character) == std::string_view::npos ? '_' : character; });
 		return result;
 	}
 

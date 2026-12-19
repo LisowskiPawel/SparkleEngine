@@ -1,11 +1,9 @@
-#include "PCH.h"
-
 #include "Compiler/ShaderCompilerToolchain.h"
 #include "ShaderCompilerInputs.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/FileHash.h"
 #include "Core/Public/Hash/HashUtils.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/ExecutablePaths.h"
 
 #include <filesystem>
 #include <format>

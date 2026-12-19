@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Core/Public/Console/CVarControl.h"
-#include "Core/Public/Console/ConsoleOutput.h"
+#include "Editor/Public/Console/ConsoleOutput.h"
 
 #include "EditorAPI.h"
 #include "Renderer/Public/UI/UiRenderPacket.h"

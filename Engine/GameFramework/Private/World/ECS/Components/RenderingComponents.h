@@ -1,11 +1,11 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedAssetCommon.h"
-#include "GameFramework/Public/Scene/Lighting/SceneLightDesc.h"
-#include "GameFramework/Public/Scene/Camera/CameraDesc.h"
+#include "Assets/Public/Cooked/CookedAssetCommon.h"
+#include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
+#include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "GameFramework/Public/Scene/Materials/MaterialHandle.h"
 #include "GameFramework/Public/Scene/Meshes/MeshInstanceGroup.h"
-#include "GameFramework/Public/Scene/Meshes/SceneMeshKind.h"
+#include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
 
 #include <DirectXMath.h>
 #include <cstdint>

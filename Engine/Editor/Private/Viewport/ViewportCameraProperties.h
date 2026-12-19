@@ -5,5 +5,5 @@ struct EngineRenderingSettingsState;
 
 namespace ViewportCameraProperties
 {
-	void Draw(EditorViewportSettings& settings, const EngineRenderingSettingsState& renderingDefaults, bool bDisableInteraction, bool bCompact) noexcept;
+	void Draw(EditorViewportSettings& settings, const EngineRenderingSettingsState& renderingDefaults, bool bDisableInteraction);
 }

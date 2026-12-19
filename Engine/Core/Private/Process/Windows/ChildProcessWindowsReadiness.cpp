@@ -1,14 +1,10 @@
 #include "Process/Windows/ChildProcessWindows.h"
 #include "Process/ProcessReadinessEnvironment.h"
-#include "Strings/StringUtils.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <fstream>
-#include <stop_token>
-#include <string>
-#include <vector>
 
 namespace Process
 {
@@ -34,160 +30,104 @@ namespace Process
 		}
 	}
 
-	static bool CreateChildReadinessEvent(Windows::Handle& readinessEvent, std::wstring& eventName, ChildProcessResult& result)
+	static Windows::Handle OpenChildLog(const std::filesystem::path& path)
 	{
-		static std::atomic_uint64_t nextReadinessIdentity{1};
-		const DWORD processId = GetCurrentProcessId();
-		const auto readinessIdentity = nextReadinessIdentity.fetch_add(1, std::memory_order_relaxed);
-		eventName = L"Local\\Sparkle.ProcessReadiness." + std::to_wstring(processId) + L"." + std::to_wstring(readinessIdentity);
-		const HANDLE eventHandle = CreateEventW(nullptr, TRUE, FALSE, eventName.c_str());
-		readinessEvent.reset(eventHandle);
-		if (!readinessEvent)
-		{
-			result.FailureReason = "Failed to create the child readiness event: " + FormatWindowsProcessError(GetLastError());
-			return false;
-		}
-		return true;
-	}
-
-	static bool OpenChildReadinessOutput(const std::filesystem::path& logPath, Windows::Handle& outputFile, ChildProcessResult& result)
-	{
-		SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-		const bool bLogOutput = !logPath.empty();
-		const HANDLE output = CreateFileW(
-		    bLogOutput ? logPath.c_str() : L"NUL",
+		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+		const bool bHasLog = !path.empty();
+		Windows::Handle file(CreateFileW(
+		    bHasLog ? path.c_str() : L"NUL",
 		    GENERIC_WRITE,
 		    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-		    &security,
-		    bLogOutput ? CREATE_ALWAYS : OPEN_EXISTING,
+		    &inheritable,
+		    bHasLog ? CREATE_ALWAYS : OPEN_EXISTING,
 		    FILE_ATTRIBUTE_NORMAL,
-		    nullptr);
-		outputFile.reset(output);
-		if (!outputFile)
+		    nullptr));
+
+		if (!file)
 		{
-			result.FailureReason = "Failed to redirect child process output: " + FormatWindowsProcessError(GetLastError());
-			return false;
+			ThrowWindowsProcessError("Failed to redirect child process output");
 		}
-		return true;
+		return file;
 	}
 
-	static std::vector<EnvironmentOverride> BuildReadinessEnvironment(const ChildProcessRequest& request, std::wstring_view eventName)
+	static void ReleaseReadyChild(WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
-		std::vector<Process::EnvironmentOverride> environmentOverrides = request.Environment;
-		environmentOverrides.push_back({ReadinessEventEnvironmentVariable, Strings::ToNarrow(eventName)});
-		environmentOverrides.push_back({ReadinessValueEnvironmentVariable, *request.ReadinessValue});
-		return environmentOverrides;
-	}
-
-	static bool VerifyChildAfterReadiness(WindowsOwnedProcess& child, ChildProcessResult& result)
-	{
-		boost::system::error_code error;
-		const bool bRunning = child.Process.running(error);
-		if (error)
+		const DWORD state = WaitForSingleObject(child.Process.get(), 0);
+		if (state == WAIT_OBJECT_0)
 		{
-			result.FailureReason = "Child process observation failed during readiness verification: " + error.message();
-			return false;
-		}
-		if (!bRunning)
-		{
-			result.ExitCode = child.Process.exit_code();
+			result.ExitCode = ReadChildExitCode(child.Process.get());
 			result.FailureReason = "Child exited during readiness verification.";
-			return false;
-		}
-		return true;
-	}
-
-	static void ReleaseReadyChildProcess(WindowsOwnedProcess& child, ChildProcessResult& result)
-	{
-		if (!VerifyChildAfterReadiness(child, result))
-		{
 			return;
 		}
-		JOBOBJECT_EXTENDED_LIMIT_INFORMATION releasedLimits{};
-		if (!SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &releasedLimits, sizeof(releasedLimits)))
+		if (state != WAIT_TIMEOUT)
 		{
-			result.FailureReason = "Application became ready, but process ownership could not be transferred: " + FormatWindowsProcessError(GetLastError());
-			return;
+			ThrowWindowsProcessError("Failed to verify child readiness");
 		}
-		JOBOBJECT_ASSOCIATE_COMPLETION_PORT releasedCompletion{};
-		if (!SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &releasedCompletion, sizeof(releasedCompletion)))
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+		JOBOBJECT_ASSOCIATE_COMPLETION_PORT port{};
+		const bool bReleasedJob = SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != FALSE;
+		const bool bReleasedPort = bReleasedJob && SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &port, sizeof(port)) != FALSE;
+		if (!bReleasedPort)
 		{
-			result.FailureReason = "Application ownership transfer could not release completion observation: " + FormatWindowsProcessError(GetLastError());
-			return;
+			ThrowWindowsProcessError("Failed to transfer ready child ownership");
 		}
-		child.Process.detach();
 		child.Job.reset();
-		child.JobCompletion.reset();
 		result.bReady = true;
 		result.ExitCode = 0;
 	}
 
-	static void WaitForChildReadiness(const ChildProcessRequest& request, WindowsOwnedProcess& child, const Windows::Handle& readinessEvent, ChildProcessResult& result)
+	static void WaitForChildReadiness(const ChildProcessRequest& request, HANDLE ready, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
-		const auto cancelEvent = CreateChildCancellationEvent(result);
-		if (!cancelEvent)
+		const HANDLE waits[]{cancel, child.Process.get(), ready};
+		std::streamoff consumedBytes = 0;
+		const DWORD interval = request.LogPath.empty() ? INFINITE : 50;
+		DWORD state;
+		do
 		{
-			return;
-		}
-
-		std::stop_callback cancellationWake(request.Cancellation, [event = cancelEvent.get()] { SetEvent(event); });
-
-		std::streamoff consumedLogBytes = 0;
-		const std::array<HANDLE, 3> waits = {child.Process.native_handle(), readinessEvent.get(), cancelEvent.get()};
-		while (true)
-		{
-			const DWORD waitResult = WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(), FALSE, 50);
-			const DWORD waitError = waitResult == WAIT_FAILED ? GetLastError() : ERROR_SUCCESS;
+			state = WaitForMultipleObjects(3, waits, FALSE, interval);
+			if (state == WAIT_FAILED)
+			{
+				ThrowWindowsProcessError("Failed while waiting for child readiness");
+			}
 			if (!request.LogPath.empty())
 			{
-				ConsumeLogOutput(request, result, consumedLogBytes);
+				ConsumeLogOutput(request, result, consumedBytes);
 			}
-			if (waitResult == WAIT_TIMEOUT)
-			{
-				continue;
-			}
-			if (waitResult == WAIT_OBJECT_0)
-			{
-				result.ExitCode = child.Process.wait();
-				result.FailureReason = "Child process exited before reporting application readiness.";
-				return;
-			}
-			if (waitResult == WAIT_OBJECT_0 + 1)
-			{
-				ReleaseReadyChildProcess(child, result);
-				return;
-			}
-			if (waitResult == WAIT_OBJECT_0 + 2)
-			{
-				result.bCancelled = true;
-				return;
-			}
+		} while (state == WAIT_TIMEOUT);
 
-			result.FailureReason = "Failed while waiting for application readiness: " + FormatWindowsProcessError(waitError);
-			return;
+		const bool bCancelled = state == WAIT_OBJECT_0 || request.Cancellation.stop_requested();
+		if (bCancelled)
+		{
+			result.bCancelled = true;
+		}
+		else if (state == WAIT_OBJECT_0 + 1)
+		{
+			result.ExitCode = ReadChildExitCode(child.Process.get());
+			result.FailureReason = "Child process exited before reporting application readiness.";
+		}
+		else
+		{
+			ReleaseReadyChild(child, result);
 		}
 	}
 
-	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
+	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
-		Windows::Handle readinessEvent;
-		std::wstring eventName;
-		if (!CreateChildReadinessEvent(readinessEvent, eventName, result))
+		static std::atomic_uint64_t nextReadinessIdentity{1};
+		const auto identity = nextReadinessIdentity.fetch_add(1, std::memory_order_relaxed);
+		const std::string name = "Local\\Sparkle.ProcessReadiness." + std::to_string(GetCurrentProcessId()) + "." + std::to_string(identity);
+		const Windows::Handle ready(CreateEventA(nullptr, TRUE, FALSE, name.c_str()));
+		if (!ready)
 		{
-			return;
-		}
-		Windows::Handle outputFile;
-		if (!OpenChildReadinessOutput(request.LogPath, outputFile, result))
-		{
-			return;
+			ThrowWindowsProcessError("Failed to create the child readiness event");
 		}
 
-		const auto environmentOverrides = BuildReadinessEnvironment(request, eventName);
-		if (!LaunchOwnedWindowsProcess(request, environmentOverrides, outputFile.get(), result, child))
-		{
-			return;
-		}
-		outputFile.reset();
-		WaitForChildReadiness(request, child, readinessEvent, result);
+		auto environment = request.Environment;
+		environment.push_back({ReadinessEventEnvironmentVariable, name});
+		environment.push_back({ReadinessValueEnvironmentVariable, *request.ReadinessValue});
+		auto output = OpenChildLog(request.LogPath);
+		LaunchOwnedWindowsProcess(request, environment, output.get(), child, result);
+		output.reset();
+		WaitForChildReadiness(request, ready.get(), cancel, child, result);
 	}
 }

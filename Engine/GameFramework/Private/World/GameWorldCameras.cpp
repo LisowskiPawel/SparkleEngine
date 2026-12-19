@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "World/GameWorldState.h"
 
 #include "World/ECS/Components/EditorComponents.h"
@@ -13,72 +12,27 @@ static ECS::Camera ToCameraData(const CameraDesc& desc, float aspectRatio) noexc
 
 namespace ECS
 {
-	EntityId GameWorldState::AddCamera(SceneCameraEntry&& entry, bool bActive)
+	void GameWorldState::AddCamera(SceneCameraEntry&& entry, bool bActive)
 	{
 		const EntityId entity = m_registry.Create();
-		if (!entity.IsValid())
-		{
-			return entity;
-		}
 
 		Transform transform(entry.desc.position, {entry.desc.pitchRadians, entry.desc.yawRadians, 0.0f});
 		const LocalTransform local = WorldTransformConversion::ToLocal(transform);
 		const Camera camera = ToCameraData(entry.desc, 16.0f / 9.0f);
 
-		const bool bLocalAdded = m_registry.Add(entity, local);
-		const bool bTransformsAdded = bLocalAdded && m_registry.Add(entity, WorldTransform{});
-		const bool bCameraAdded = bTransformsAdded && m_registry.Add(entity, camera);
-		const bool bDerivedStateAdded = bCameraAdded && (m_registry.Add(entity, CameraDerivedState{}));
-		const bool bVisibilityAdded = bDerivedStateAdded && (m_registry.Add(entity, Visibility{}));
-		const bool bNameAdded = bVisibilityAdded && (m_registry.Add(entity, Name{std::move(entry.name)}));
-
-		if (!bNameAdded)
-		{
-			m_registry.Destroy(entity);
-			return EntityId::Invalid();
-		}
-		MarkTransformDirty(entity);
-		RecordChange(entity);
+		m_registry.Add(entity, local);
+		m_registry.Add(entity, camera);
+		m_registry.Add(entity, Visibility{});
+		m_registry.Add(entity, Name{std::move(entry.name)});
 		if (bActive || !m_activeCamera.IsValid())
 		{
 			SetActiveCamera(entity);
 		}
-		return entity;
-	}
-
-	std::span<const EntityId> GameWorldState::GetCameraEntities() const noexcept
-	{
-		return m_registry.GetStorage<Camera>().GetEntities();
 	}
 
 	bool GameWorldState::IsCamera(EntityId entity) const noexcept
 	{
 		return m_registry.Get<Camera>(entity) != nullptr;
-	}
-
-	std::optional<SceneCameraEntry> GameWorldState::ReadCamera(EntityId entity) const
-	{
-		const Camera* camera = m_registry.Get<Camera>(entity);
-		const LocalTransform* local = m_registry.Get<LocalTransform>(entity);
-		if (camera == nullptr || local == nullptr)
-		{
-			return std::nullopt;
-		}
-		SceneCameraEntry entry;
-		if (const Name* name = m_registry.Get<Name>(entity))
-		{
-			entry.name = name->Value;
-		}
-		const Transform transform = WorldTransformConversion::ToPublic(*local);
-		const DirectX::XMFLOAT3 rotation = transform.GetRotationEuler();
-		entry.desc.position = transform.GetTranslation();
-		entry.desc.pitchRadians = rotation.x;
-		entry.desc.yawRadians = rotation.y;
-		entry.desc.fovYDegrees = camera->FovYDegrees;
-		entry.desc.nearZ = camera->NearZ;
-		entry.desc.farZ = camera->FarZ;
-		entry.desc.projectionKind = camera->ProjectionKind;
-		return entry;
 	}
 
 	bool GameWorldState::SetActiveCamera(EntityId entity) noexcept
@@ -98,20 +52,11 @@ namespace ECS
 		return true;
 	}
 
-	bool GameWorldState::WriteCameraDesc(EntityId entity, const CameraDesc& desc) noexcept
+	void GameWorldState::WriteCameraDesc(EntityId entity, const CameraDesc& desc) noexcept
 	{
-		const Camera* existing = m_registry.Get<Camera>(entity);
-		if (existing == nullptr)
-		{
-			return false;
-		}
-		Transform transform(desc.position, {desc.pitchRadians, desc.yawRadians, 0.0f});
-		if (!WriteTransform(entity, transform))
-		{
-			return false;
-		}
-		const Camera camera = ToCameraData(desc, existing->AspectRatio);
-		return m_registry.Replace(entity, camera);
+		auto& camera = *m_registry.GetMutable<Camera>(entity);
+		camera = ToCameraData(desc, camera.AspectRatio);
+		const Transform transform(desc.position, {desc.pitchRadians, desc.yawRadians, 0.0f});
+		WriteTransform(entity, transform);
 	}
-
 }

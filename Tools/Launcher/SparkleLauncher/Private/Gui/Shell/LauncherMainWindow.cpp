@@ -10,6 +10,8 @@
 #include <QtGui/QIcon>
 #include <QtGui/QPainter>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QVBoxLayout>
@@ -87,15 +89,6 @@ namespace SparkleLauncher
 		connect(m_catalog, &LauncherSceneCatalog::ReloadRequested, this, &LauncherMainWindow::RefreshCatalog);
 		connect(m_catalog, &LauncherSceneCatalog::LevelRequested, this, &LauncherMainWindow::RequestLevel);
 		connect(
-		    &m_settings,
-		    &LauncherSettings::SettingsChanged,
-		    this,
-		    [this]()
-		    {
-			    RefreshCaptureSelector();
-			    RefreshCatalog();
-		    });
-		connect(
 		    qApp,
 		    &QApplication::applicationStateChanged,
 		    this,
@@ -116,7 +109,9 @@ namespace SparkleLauncher
 
 	void LauncherMainWindow::RefreshCatalog()
 	{
-		m_catalog->Refresh(m_settings.GraphicsApi().toStdString());
+		const auto outputs = ResolveLevelOutputs(m_workspace, m_gpuCrashDebugging->isChecked());
+		const auto cooked = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
+		m_catalog->Refresh(cooked, m_graphicsApi->currentData().toString().toStdString());
 	}
 
 	void LauncherMainWindow::RequestLevel(const QString& id, bool bSync)
@@ -126,19 +121,18 @@ namespace SparkleLauncher
 			return;
 		}
 
-		const bool bEditor = m_settings.RunMode() == "editor";
+		const bool bEditor = m_mode->currentData().toBool();
+		const QString role = bEditor ? "Editor" : "Game";
+		const auto profile = m_configuration->currentData().toString() + role;
+
 		LevelLaunch level{
 		    .Workspace = m_workspace,
 		    .LevelId = id.toStdString(),
-		    .Profile = (bEditor ? m_settings.EditorProfile() : m_settings.GameProfile()).toStdString(),
-		    .GraphicsApi = m_settings.GraphicsApi().toStdString(),
-		    .Capture = m_settings.CaptureProvider(),
+		    .Profile = profile.toStdString(),
+		    .GraphicsApi = m_graphicsApi->currentData().toString().toStdString(),
+		    .Capture = static_cast<ExternalCaptureProvider>(m_capture->currentData().toInt()),
 		    .bEditor = bEditor,
-		    .bGpuCrashDebugging = m_settings.IsGpuCrashDebuggingEnabled()};
-		if (level.bGpuCrashDebugging)
-		{
-			level.ShaderExport = m_settings.ShaderExportPath().toStdWString();
-		}
+		    .bGpuCrashDebugging = m_gpuCrashDebugging->isChecked()};
 
 		m_bBusy = true;
 		m_catalog->SetBusy(true);

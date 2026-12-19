@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Gltf/Geometry/GltfVertexFrameBuilder.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -28,7 +26,9 @@ DirectX::XMFLOAT3 GltfVertexFrameBuilder::BuildNormal(const DirectX::XMFLOAT3& n
 DirectX::XMFLOAT4 GltfVertexFrameBuilder::BuildAuthoredTangent(const DirectX::XMFLOAT4& tangent, const DirectX::XMFLOAT3& normalizedNormal)
 {
 	const DirectX::XMFLOAT3 tangentDirection{tangent.x, tangent.y, tangent.z};
-	if (!IsFinite(tangentDirection) || !std::isfinite(tangent.w) || (tangent.w != -1.0f && tangent.w != 1.0f))
+	const bool bFiniteTangent = IsFinite(tangentDirection) && std::isfinite(tangent.w);
+	const bool bValidHandedness = tangent.w == -1.0f || tangent.w == 1.0f;
+	if (!bFiniteTangent || !bValidHandedness)
 	{
 		throw Diagnostics::Error("glTF primitive contains a non-finite tangent or invalid tangent handedness.");
 	}
@@ -57,4 +57,15 @@ DirectX::XMFLOAT4 GltfVertexFrameBuilder::BuildAuthoredTangent(const DirectX::XM
 bool GltfVertexFrameBuilder::IsFinite(const DirectX::XMFLOAT3& value) noexcept
 {
 	return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+}
+
+bool GltfVertexFrameBuilder::IsTangentFrame(const DirectX::XMFLOAT3& normal, const DirectX::XMFLOAT4& tangent) noexcept
+{
+	const bool bHandednessValid = tangent.w == -1.0f || tangent.w == 1.0f;
+	const float normalLengthSquared = normal.x * normal.x + normal.y * normal.y + normal.z * normal.z;
+	const float tangentLengthSquared = tangent.x * tangent.x + tangent.y * tangent.y + tangent.z * tangent.z;
+	const float alignment = tangent.x * normal.x + tangent.y * normal.y + tangent.z * normal.z;
+	const bool bUnitFrame = std::abs(normalLengthSquared - 1.0f) <= kUnitFrameTolerance && std::abs(tangentLengthSquared - 1.0f) <= kUnitFrameTolerance;
+	const bool bOrthogonal = std::abs(alignment) <= kUnitFrameTolerance;
+	return bHandednessValid && bUnitFrame && bOrthogonal;
 }

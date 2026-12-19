@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Assets/Cooked/CookedSceneLightRecord.h"
-#include "Scene/Lighting/SceneLightDesc.h"
+#include "Assets/Public/Cooked/CookedSceneLightRecord.h"
+#include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
 
 namespace Assets
 {

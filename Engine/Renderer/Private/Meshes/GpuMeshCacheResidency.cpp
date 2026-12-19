@@ -4,7 +4,6 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMeshPreparation.h"
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
-#include "Scene/Meshes/Mesh.h"
 #include <TaskScheduler_c.h>
 #include <new>
 

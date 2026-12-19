@@ -1,4 +1,3 @@
-#include "Projects/ProjectLevelCatalogReader.h"
 #include "Projects/ProjectLevelCatalogValidator.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -6,319 +5,273 @@
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
+#include <algorithm>
 #include <charconv>
 #include <format>
 #include <ranges>
-#include <span>
-#include <system_error>
+#include <unordered_map>
 #include <utility>
 
-namespace ProjectLevelCatalogParsing
+namespace ProjectCatalogReading
 {
-	struct TextField final
+	static constexpr std::size_t MaximumCatalogBytes = 1024 * 1024;
+
+	using SectionFields = std::unordered_map<std::string_view, std::string_view>;
+
+	struct CatalogRead final
 	{
-		std::string_view Key;
-		std::string& Value;
+		ProjectLevelCatalog Catalog;
+		std::vector<std::string_view> SelectionValues;
 	};
 
-	static bool AssignTextField(std::span<const TextField> fields, std::string_view key, std::string_view value)
+	static std::string_view TakeField(SectionFields& fields, std::string_view key)
 	{
-		for (const TextField& field : fields)
+		const auto field = fields.extract(key);
+		return field.empty() ? std::string_view{} : field.mapped();
+	}
+
+	static std::string_view TakeRequiredField(SectionFields& fields, std::string_view key)
+	{
+		const auto field = fields.extract(key);
+		if (field.empty())
 		{
-			if (key == field.Key)
+			throw Diagnostics::Error(std::format("Catalog section is missing required field '{}'.", key));
+		}
+		return field.mapped();
+	}
+
+	static std::filesystem::path ReadProjectPath(const std::filesystem::path& projectRoot, std::string_view value)
+	{
+		const std::filesystem::path path(Strings::UnquoteCopy(value));
+		if (path.empty())
+		{
+			return {};
+		}
+		const auto resolved = (projectRoot / path).lexically_normal();
+		if (!Paths::IsUnderRoot(resolved, projectRoot))
+		{
+			throw Diagnostics::Error(std::format("Catalog path must remain below the project root: '{}'.", resolved.string()));
+		}
+		return resolved;
+	}
+
+	static std::uintmax_t ReadArchiveBytes(std::string_view value)
+	{
+		const auto text = Strings::UnquoteCopy(value);
+		std::uintmax_t bytes = 0;
+		const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), bytes);
+		if (error != std::errc() || end != text.data() + text.size())
+		{
+			throw Diagnostics::Error(std::format("Invalid catalog byte count '{}'.", value));
+		}
+		return bytes;
+	}
+
+	static ProjectLevelCatalogEntry ReadLevel(SectionFields& fields, const std::filesystem::path& projectRoot, std::string_view selected)
+	{
+		ProjectLevelCatalogEntry level{
+		    .id = Strings::UnquoteCopy(TakeRequiredField(fields, "Id")),
+		    .displayName = Strings::UnquoteCopy(TakeField(fields, "DisplayName")),
+		    .description = Strings::UnquoteCopy(TakeField(fields, "Description")),
+		    .thumbnailPath = ReadProjectPath(projectRoot, TakeField(fields, "Thumbnail")),
+		    .sourcePageUrl = Strings::UnquoteCopy(TakeField(fields, "SourcePage")),
+		    .assetPackId = Strings::UnquoteCopy(TakeField(fields, "AssetPack"))};
+
+		if (fields.contains("SceneSource"))
+		{
+			const std::filesystem::path path(Strings::UnquoteCopy(TakeField(fields, "SceneSource")));
+			if (path.has_root_path() || !path.has_extension())
 			{
-				field.Value = Strings::UnquoteCopy(value);
-				return true;
+				throw Diagnostics::Error("SceneSource requires a project-relative file path with an extension.");
+			}
+			level.sceneSourcePath = (projectRoot / path).lexically_normal();
+		}
+		if (!Strings::TryParseBool(selected, level.bSelected))
+		{
+			throw Diagnostics::Error(std::format("Invalid catalog boolean value '{}'.", selected));
+		}
+		return level;
+	}
+
+	static ProjectAssetPack ReadAssetPack(SectionFields& fields, const std::filesystem::path& root)
+	{
+		ProjectAssetPack pack{
+		    .id = Strings::UnquoteCopy(TakeRequiredField(fields, "Id")),
+		    .displayName = Strings::UnquoteCopy(TakeRequiredField(fields, "DisplayName")),
+		    .rootPath = ReadProjectPath(root, TakeRequiredField(fields, "Root")),
+		    .extractionPath = ReadProjectPath(root, TakeRequiredField(fields, "ExtractRoot")),
+		    .requiredRelativePath = std::filesystem::path(Strings::UnquoteCopy(TakeRequiredField(fields, "Required"))).lexically_normal(),
+		    .sourceUrl = Strings::UnquoteCopy(TakeField(fields, "SourceUrl")),
+		    .sourcePageUrl = Strings::UnquoteCopy(TakeField(fields, "SourcePage")),
+		    .sourceFilesManifestPath = ReadProjectPath(root, TakeField(fields, "SourceFiles")),
+		    .archiveName = Strings::UnquoteCopy(TakeField(fields, "Archive")),
+		    .archiveSha256 = Strings::UnquoteCopy(TakeField(fields, "ArchiveSha256")),
+		    .license = Strings::UnquoteCopy(TakeField(fields, "License"))};
+
+		if (fields.contains("ArchiveBytes"))
+		{
+			pack.archiveBytes = ReadArchiveBytes(TakeField(fields, "ArchiveBytes"));
+		}
+		return pack;
+	}
+
+	static void FinishSection(std::string_view section, SectionFields& fields, const std::filesystem::path& root, CatalogRead& read)
+	{
+		if (section == "[Level]")
+		{
+			const auto selected = TakeRequiredField(fields, "Selected");
+			read.Catalog.levels.push_back(ReadLevel(fields, root, selected));
+			read.SelectionValues.push_back(selected);
+		}
+		else if (section == "[AssetPack]")
+		{
+			auto pack = ReadAssetPack(fields, root);
+			const std::string id = pack.id;
+			if (!read.Catalog.assetPacks.try_emplace(id, std::move(pack)).second)
+			{
+				throw Diagnostics::Error(std::format("Asset pack identity '{}' is duplicated.", id));
 			}
 		}
-		return false;
-	}
-}
 
-ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& projectRoot)
-{
-	const std::filesystem::path normalizedRoot = Paths::Normalize(projectRoot);
-	const std::filesystem::path catalogPath = normalizedRoot / "Levels.catalog";
-	std::string text;
-	std::string readError;
-	if (!Files::TryReadAllText(catalogPath, text, readError, MaximumProjectLevelCatalogBytes))
-	{
-		throw Diagnostics::Error("Project level catalog could not be read: " + readError);
+		if (!fields.empty())
+		{
+			throw Diagnostics::Error(std::format("Unsupported catalog field '{}'.", fields.begin()->first));
+		}
 	}
 
-	try
+	static void ReadCatalogField(std::string_view line, std::string_view section, SectionFields& fields)
 	{
-		return ProjectLevelCatalogReader::Parse(normalizedRoot, text);
-	}
-	catch (const Diagnostics::Error& error)
-	{
-		throw Diagnostics::Error(std::format("Project level catalog '{}': {}", catalogPath.string(), error.what()));
-	}
-}
-
-ProjectLevelCatalog ParseProjectLevelCatalog(const std::filesystem::path& projectRoot, std::string_view text)
-{
-	return ProjectLevelCatalogReader::Parse(Paths::Normalize(projectRoot), text);
-}
-
-ProjectLevelCatalog ProjectLevelCatalogReader::Parse(const std::filesystem::path& projectRoot, std::string_view text)
-{
-	if (text.size() > MaximumProjectLevelCatalogBytes)
-	{
-		throw Diagnostics::Error("Project level catalog exceeds its size limit.");
+		std::string_view key;
+		std::string_view value;
+		const bool bSplitField = Strings::TrySplitKeyValue(line, '=', key, value);
+		const bool bHasField = bSplitField && !key.empty();
+		if (!bHasField || section.empty())
+		{
+			throw Diagnostics::Error("Expected a catalog field inside a section.");
+		}
+		const bool bInserted = fields.try_emplace(key, value).second;
+		if (!bInserted)
+		{
+			throw Diagnostics::Error(std::format("Catalog section repeats field '{}'.", key));
+		}
 	}
 
-	ProjectLevelCatalogReader reader(projectRoot);
-	reader.ReadCatalog(text);
-	ValidateProjectLevelCatalog(reader.m_catalog, reader.m_projectRoot);
-	return std::move(reader.m_catalog);
-}
-
-ProjectLevelCatalogReader::ProjectLevelCatalogReader(const std::filesystem::path& projectRoot) noexcept :
-    m_projectRoot(projectRoot)
-{
-}
-
-void ProjectLevelCatalogReader::ReadCatalog(std::string_view text)
-{
-	std::size_t lineNumber = 0;
-	for (const auto line : text | std::views::split('\n'))
+	static void ReadCatalogLine(std::string_view line, std::string_view& section, SectionFields& fields, const std::filesystem::path& root, CatalogRead& result)
 	{
-		++lineNumber;
+		if (line.empty())
+		{
+			return;
+		}
+		const bool bComment = line.front() == '#' || line.front() == ';';
+		if (bComment)
+		{
+			return;
+		}
+		const bool bSection = line.starts_with('[') && line.ends_with(']');
+		if (!bSection)
+		{
+			ReadCatalogField(line, section, fields);
+			return;
+		}
+
+		FinishSection(section, fields, root, result);
+		const bool bKnownSection = line == "[Level]" || line == "[AssetPack]";
+		if (!bKnownSection)
+		{
+			throw Diagnostics::Error(std::format("Unsupported catalog section '{}'.", line));
+		}
+		section = line;
+	}
+
+	static CatalogRead ReadCatalog(const std::filesystem::path& root, std::string_view text)
+	{
+		CatalogRead result;
+		std::string_view section;
+		SectionFields fields;
+		std::size_t lineNumber = 0;
 		try
 		{
-			ParseLine(std::string_view(line.begin(), line.end()));
+			for (const auto raw : text | std::views::split('\n'))
+			{
+				++lineNumber;
+				const auto line = Strings::TrimAsciiWhitespace(std::string_view(raw.begin(), raw.end()));
+				ReadCatalogLine(line, section, fields, root, result);
+			}
+			FinishSection(section, fields, root, result);
 		}
 		catch (const Diagnostics::Error& error)
 		{
 			throw Diagnostics::Error(std::format("Line {}: {}", lineNumber, error.what()));
 		}
-	}
-	ValidateCurrentSection();
-}
 
-void ProjectLevelCatalogReader::ParseLine(std::string_view line)
-{
-	line = Strings::TrimAsciiWhitespace(line);
-	if (line.empty() || line.front() == '#' || line.front() == ';')
-	{
-		return;
+		ValidateProjectLevelCatalog(result.Catalog, root);
+		return result;
 	}
 
-	if (line.front() == '[' && line.back() == ']')
+	static bool WriteSelectedLevel(const std::filesystem::path& path, std::string& text, std::string_view selected, std::string& error)
 	{
-		ValidateCurrentSection();
-		if (line == "[Level]")
+		const auto offset = static_cast<std::size_t>(selected.data() - text.data());
+		constexpr std::string_view selectedValue = "true";
+		if (text.size() - selected.size() + selectedValue.size() > MaximumCatalogBytes)
 		{
-			m_section = Section::Level;
-			m_catalog.levels.emplace_back();
+			error = "Project level catalog exceeds its size limit.";
+			return false;
 		}
-		else if (line == "[AssetPack]")
-		{
-			m_section = Section::AssetPack;
-			m_currentPack = nullptr;
-		}
-		else
-		{
-			throw Diagnostics::Error(std::format("Unsupported catalog section '{}'.", line));
-		}
-		m_sectionFields.clear();
-		return;
-	}
-
-	std::string_view key;
-	std::string_view value;
-	if (!Strings::TrySplitKeyValue(line, '=', key, value))
-	{
-		throw Diagnostics::Error("Malformed catalog field.");
-	}
-	if (key.empty())
-	{
-		throw Diagnostics::Error("Catalog field name is empty.");
-	}
-	if (!m_sectionFields.emplace(key).second)
-	{
-		throw Diagnostics::Error(std::format("Catalog section repeats field '{}'.", key));
-	}
-
-	if (m_section == Section::Level)
-	{
-		ParseLevelField(key, value);
-		return;
-	}
-	if (m_section == Section::AssetPack)
-	{
-		ParseAssetPackField(key, value);
-		return;
-	}
-	throw Diagnostics::Error("Catalog field appears outside a section.");
-}
-
-void ProjectLevelCatalogReader::ParseLevelField(std::string_view key, std::string_view value)
-{
-	auto& level = m_catalog.levels.back();
-	const ProjectLevelCatalogParsing::TextField textFields[] = {
-	    {"Id", level.id},
-	    {"DisplayName", level.displayName},
-	    {"Description", level.description},
-	    {"SourcePage", level.sourcePageUrl},
-	    {"AssetPack", level.assetPackId},
-	};
-
-	if (ProjectLevelCatalogParsing::AssignTextField(textFields, key, value))
-	{
-		return;
-	}
-
-	if (key == "SceneSource")
-	{
-		const std::filesystem::path path(Strings::UnquoteCopy(value));
-		if (path.has_root_path() || !path.has_extension())
-		{
-			throw Diagnostics::Error("SceneSource requires a project-relative file path with an extension.");
-		}
-		level.sceneSourcePath = (m_projectRoot / path).lexically_normal();
-	}
-	else if (key == "Thumbnail")
-	{
-		level.thumbnailPath = ResolveProjectPath(value);
-	}
-	else if (key == "Selected")
-	{
-		level.bSelected = ParseBool(value);
-	}
-	else
-	{
-		throw Diagnostics::Error(std::format("Unsupported level catalog field '{}'.", key));
+		text.replace(offset, selected.size(), selectedValue);
+		return Files::TryWriteAllTextAtomic(path, text, error);
 	}
 }
 
-void ProjectLevelCatalogReader::ParseAssetPackField(std::string_view key, std::string_view value)
+using namespace ProjectCatalogReading;
+
+ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& projectRoot)
 {
-	if (key == "Id")
+	const auto root = Paths::Normalize(projectRoot);
+	const auto path = root / "Levels.catalog";
+	std::string text;
+	std::string error;
+	if (!Files::TryReadAllText(path, text, error, MaximumCatalogBytes))
 	{
-		const std::string id = Strings::UnquoteCopy(value);
-		if (id.empty())
-		{
-			throw Diagnostics::Error("Asset pack identity is empty.");
-		}
-		if (m_catalog.assetPacks.contains(id))
-		{
-			throw Diagnostics::Error(std::format("Asset pack identity '{}' is duplicated.", id));
-		}
-		m_currentPack = &m_catalog.assetPacks.emplace(id, ProjectAssetPack{}).first->second;
-		m_currentPack->id = id;
-		return;
+		throw Diagnostics::Error("Project level catalog could not be read: " + error);
 	}
-	if (m_currentPack == nullptr)
+	try
 	{
-		throw Diagnostics::Error("Asset pack field appears before its identity.");
+		return ReadCatalog(root, text).Catalog;
 	}
-
-	auto& pack = *m_currentPack;
-	const ProjectLevelCatalogParsing::TextField textFields[] = {
-	    {"DisplayName", pack.displayName},
-	    {"SourceUrl", pack.sourceUrl},
-	    {"SourcePage", pack.sourcePageUrl},
-	    {"Archive", pack.archiveName},
-	    {"ArchiveSha256", pack.archiveSha256},
-	    {"License", pack.license},
-	};
-
-	if (ProjectLevelCatalogParsing::AssignTextField(textFields, key, value))
+	catch (const Diagnostics::Error& failure)
 	{
-		return;
-	}
-
-	if (key == "Root")
-	{
-		pack.rootPath = ResolveProjectPath(value);
-	}
-	else if (key == "ExtractRoot")
-	{
-		pack.extractionPath = ResolveProjectPath(value);
-	}
-	else if (key == "Required")
-	{
-		const std::filesystem::path requiredPath(Strings::UnquoteCopy(value));
-		pack.requiredRelativePath = requiredPath.lexically_normal();
-	}
-	else if (key == "SourceFiles")
-	{
-		pack.sourceFilesManifestPath = ResolveProjectPath(value);
-	}
-	else if (key == "ArchiveBytes")
-	{
-		pack.archiveBytes = ParseByteCount(value);
-	}
-	else
-	{
-		throw Diagnostics::Error(std::format("Unsupported asset pack field '{}'.", key));
+		throw Diagnostics::Error(std::format("Project level catalog '{}': {}", path.string(), failure.what()));
 	}
 }
 
-void ProjectLevelCatalogReader::ValidateCurrentSection() const
+bool SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std::string_view levelId, std::string& error)
 {
-	const auto requireField = [this](std::string_view field)
+	const auto root = Paths::Normalize(projectRoot);
+	const auto path = root / "Levels.catalog";
+	std::string text;
+	if (!Files::TryReadAllText(path, text, error, MaximumCatalogBytes))
 	{
-		if (!m_sectionFields.contains(std::string(field)))
-		{
-			throw Diagnostics::Error(std::format("Catalog section is missing required field '{}'.", field));
-		}
-	};
+		return false;
+	}
 
-	if (m_section == Section::Level)
+	const auto result = ReadCatalog(root, text);
+	const auto& catalog = result.Catalog;
+	const auto level = std::ranges::find(catalog.levels, levelId, &ProjectLevelCatalogEntry::id);
+	if (level == catalog.levels.end())
 	{
-		requireField("Id");
-		requireField("Selected");
+		error = "The selected level is missing from Levels.catalog.";
+		return false;
 	}
-	else if (m_section == Section::AssetPack)
+	if (const auto missing = catalog.FindMissingLevelSourceInput(*level))
 	{
-		requireField("Id");
-		requireField("DisplayName");
-		requireField("Root");
-		requireField("Required");
-		requireField("ExtractRoot");
+		error = "Missing required source input: " + missing->string();
+		return false;
 	}
-}
+	if (level->bSelected)
+	{
+		return true;
+	}
 
-bool ProjectLevelCatalogReader::ParseBool(std::string_view value) const
-{
-	bool bParsed = false;
-	if (!Strings::TryParseBool(value, bParsed))
-	{
-		throw Diagnostics::Error(std::format("Invalid catalog boolean value '{}'.", value));
-	}
-	return bParsed;
-}
-
-std::uintmax_t ProjectLevelCatalogReader::ParseByteCount(std::string_view value) const
-{
-	const std::string text = Strings::UnquoteCopy(value);
-	std::uintmax_t parsed = 0;
-	const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), parsed);
-	if (error != std::errc() || end != text.data() + text.size())
-	{
-		throw Diagnostics::Error(std::format("Invalid catalog byte count '{}'.", value));
-	}
-	return parsed;
-}
-
-std::filesystem::path ProjectLevelCatalogReader::ResolveProjectPath(std::string_view value) const
-{
-	std::filesystem::path path(Strings::UnquoteCopy(value));
-	if (path.empty())
-	{
-		return {};
-	}
-	if (path.is_relative())
-	{
-		path = m_projectRoot / path;
-	}
-	path = path.lexically_normal();
-	if (!Paths::IsUnderRoot(path, m_projectRoot))
-	{
-		throw Diagnostics::Error(std::format("Catalog path must remain below the project root: '{}'.", path.string()));
-	}
-	return path;
+	const auto index = static_cast<std::size_t>(level - catalog.levels.begin());
+	return WriteSelectedLevel(path, text, result.SelectionValues[index], error);
 }

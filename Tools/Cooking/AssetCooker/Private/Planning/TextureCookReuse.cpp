@@ -2,8 +2,8 @@
 
 #include "Cooking/TextureCookPublication.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Files/FileSetPublication.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Planning/ShowcaseCookPlan.h"
 

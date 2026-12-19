@@ -1,25 +1,10 @@
-#include "PCH.h"
-
 #include "UIImplementation.h"
-#include "ImGui/EditorImGuiContext.h"
-#include "Editor/Public/Icons/EditorIconService.h"
-
-#include "GameFramework/Public/Rendering/RenderViewCameraData.h"
-#include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
-#include "Workspace/MainMenuBarPanel.h"
-#include "Scene/Inspection/SceneInspectorPanel.h"
-#include "Scene/SceneOutlinerPanel.h"
-#include "Settings/SettingsPanel.h"
-#include "Settings/EngineRenderingSettingsController.h"
-#include "Viewport/ViewportPanel.h"
-#include "Viewport/ViewportToolbar.h"
-#include "Renderer/Public/UI/UiTextureHandle.h"
-#include "Renderer/Public/Settings/EngineRenderingSettings.h"
 #include "ImGui/ImGuiRenderPacketBuilder.h"
-#include "Renderer/Public/UI/UiRenderPacket.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
-#include "Viewport/EditorViewportSession.h"
+#include "Editor/Public/Icons/EditorIconService.h"
+#include "Style/SparkleUiTheme.h"
+#include "Timer.h"
 #include "Window/Window.h"
+#include "Workspace/EditorWorkspaceLayout.h"
 
 #include <imgui.h>
 
@@ -36,57 +21,29 @@ void UI::Implementation::AppendConsoleOutput(ConsoleOutputRecord record, bool bS
 	}
 }
 
-const ViewportRenderRequest& UI::Implementation::GetViewportRenderRequest() const noexcept
-{
-	return m_viewportPanel->GetRenderRequest();
-}
-
 RenderViewCameraData UI::Implementation::UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds)
 {
 	m_scene.Refresh();
-	m_viewportPanel->SetExposureOverrides(m_viewportSession->GetSettings().GetState().Exposure);
+	m_viewportPanel.SetExposureOverrides(m_viewportSession.GetSettings().GetState().Exposure);
 	const EditorSceneModel& model = m_scene.GetModel();
-	if (!model.HasWorld())
+	if (!model.GetWorld().IsValid())
 	{
 		return {};
 	}
 
-	const RenderViewportExtent extent = GetViewportRenderRequest().Extent;
-	m_viewportSession->SynchronizeWorld(model.GetCameras(), model.GetWorldGeneration());
-	return m_viewportSession->UpdateCamera(intent, deltaSeconds, extent);
+	const RenderViewportExtent extent = m_viewportPanel.GetRenderRequest().Extent;
+	m_viewportSession.SynchronizeWorld(model.GetWorld().GetCameras(), model.GetWorld().GetGeneration());
+	return m_viewportSession.UpdateCamera(intent, deltaSeconds, extent);
 }
 
-void UI::Implementation::SetViewportOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept
+static EngineRenderingSettingsController MakeRenderingSettings(EditorHostServices& host)
 {
-	m_viewportPanel->SetOverlay(std::move(overlay));
-}
-
-void UI::Implementation::SetViewportPresentation(const ViewportPresentationSnapshot& presentation) noexcept
-{
-	m_viewportPanel->SetPresentation(presentation);
-}
-
-bool UI::Implementation::ConsumeShaderReloadRequest() noexcept
-{
-	return std::exchange(m_bShaderReloadRequested, false);
-}
-
-void UI::Implementation::SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler)
-{
-	m_console.SetShaderCompileHandler(std::move(handler));
-}
-
-bool UI::Implementation::ConsumeViewportCaptureRequest() noexcept
-{
-	return std::exchange(m_bViewportCaptureRequested, false);
-}
-
-UiRenderPacket UI::Implementation::ConsumeRenderPacket()
-{
-	return std::move(m_renderPacket);
+	auto initial = host.CaptureRenderingSettings ? host.CaptureRenderingSettings() : EngineRenderingSettingsState{};
+	return EngineRenderingSettingsController(std::move(initial), std::move(host.SubmitRenderingSettings), std::move(host.CaptureRenderingSettings));
 }
 
 UI::Implementation::Implementation(EditorHostServices hostServices) :
+    m_imguiContext(hostServices.HostWindow, hostServices.Input),
     m_consoleVariables(std::move(hostServices.ConsoleVariables)),
     m_console(
         ConsoleCommandActions{
@@ -99,33 +56,38 @@ UI::Implementation::Implementation(EditorHostServices hostServices) :
             }}),
     m_consolePanel(m_console),
     m_scene(EditorSceneSource{.AcquireReadView = std::move(hostServices.AcquireWorldReadView), .MaterialVariants = std::move(hostServices.MaterialVariants)}, std::move(hostServices.SubmitWorldEdit)),
+    m_renderingSettings(MakeRenderingSettings(hostServices)),
+    m_sceneOutlinerPanel(m_scene, EditorWorkspaceLayout::SceneOutlinerWidth),
+    m_sceneInspectorPanel(m_scene, EditorWorkspaceLayout::SceneInspectorWidth),
+    m_viewportToolbar(m_viewportSession.GetSettings(), m_renderingSettings.GetState(), m_consoleVariables),
+    m_settingsPanel(m_renderingSettings, std::move(hostServices.RequestRestart)),
     m_timer(hostServices.GameTimer),
     m_levelSession(hostServices.Levels),
     m_window(hostServices.HostWindow),
     m_inputSystem(hostServices.Input)
 {
-	m_renderPacketBuilder = std::make_unique<ImGuiRenderPacketBuilder>();
-
-	InitializeRenderingSettings(hostServices);
-	InitializeImGuiContext();
-	m_imguiContext->ApplyDpiScale(m_window.GetDpiScale());
-	if (!m_imguiContext->InitializePlatformBackend())
+	m_imguiContext.Initialize();
+	ImGuiRenderPacketBuilder::ConfigureProducerContext();
+	SparkleUiTheme::ConfigureTypography();
+	m_icons = std::make_unique<EditorIconService>();
+	m_imguiContext.ApplyDpiScale(m_window.GetDpiScale());
+	if (!m_imguiContext.InitializePlatformBackend())
 	{
 		throw std::runtime_error("Editor platform backend initialization failed.");
 	}
 
-	InitializeWorkspace(std::move(hostServices.RequestRestart));
-	SubscribeToWindowEvents();
+	m_imguiContext.SubscribeToWindowEvents([this] { m_consolePanel.ToggleOpen(); });
 }
 
 UI::Implementation::~Implementation() noexcept
 {
-	m_imguiContext->UnsubscribeFromWindowEvents();
+	m_imguiContext.UnsubscribeFromWindowEvents();
 }
 
 void UI::Implementation::Update()
 {
-	NewFrame();
+	const float deltaSeconds = m_timer.GetFrameCount() == 0 ? 1.0f / 60.0f : static_cast<float>(m_timer.GetDelta().count());
+	m_imguiContext.BeginFrame(deltaSeconds);
 	Build();
-	m_renderPacket = m_renderPacketBuilder->Build(*ImGui::GetDrawData(), UiPresentationMode::Viewport, m_viewportPanel->GetDisplayedGeneration());
+	m_renderPacket = ImGuiRenderPacketBuilder{}.Build(*ImGui::GetDrawData(), UiPresentationMode::Viewport, m_viewportPanel.GetDisplayedGeneration());
 }

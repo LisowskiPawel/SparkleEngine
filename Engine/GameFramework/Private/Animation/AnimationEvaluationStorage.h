@@ -1,8 +1,7 @@
 #pragma once
 
-#include "World/ECS/Components/AnimationComponents.h"
+#include "Animation/AnimationClipResource.h"
 
-#include <cstdint>
 #include <span>
 #include <vector>
 #include <memory>
@@ -11,33 +10,35 @@
 #include <ozz/base/maths/soa_transform.h>
 #include <ozz/base/maths/simd_math.h>
 
+struct LevelResources;
+struct SkeletonResource;
+
 namespace ECS
 {
-	class AnimationClipResourceStore;
 	class EntityRegistry;
-	struct BoundAnimationClip;
 
 	class AnimationEvaluationStorage final
 	{
 	public:
 		struct PoseWorkSlot final
 		{
-			AnimationState& Playback;
-			const BoundAnimationClip& Clip;
+			AnimationClipResource Clip;
+			const SkeletonResource* Skeleton = nullptr;
+			float TimeSeconds = 0.0f;
 			std::unique_ptr<ozz::animation::SamplingJob::Context> Context;
 			std::vector<ozz::math::SoaTransform> LocalTransforms;
 			std::vector<ozz::math::Float4x4> ModelSpaceTransforms;
 			std::vector<DirectX::XMFLOAT4X4> JointMatrices;
 		};
 
-		void Prepare(EntityRegistry& registry, const AnimationClipResourceStore& clips);
+		void Prepare(EntityRegistry& registry, std::vector<AnimationClipResource> clips, const LevelResources& resources);
 
-		std::span<PoseWorkSlot> GetPoseWork() noexcept { return m_poseWork; }
+		bool Evaluate(std::uint32_t begin, std::uint32_t end, float deltaSeconds);
 
 		std::span<const PoseWorkSlot> GetPoseWork() const noexcept { return m_poseWork; }
 
 	private:
-		void BuildPoseWork(std::span<AnimationState> playbacks, const AnimationClipResourceStore& clips);
+		void BindClips(std::vector<AnimationClipResource> clips, const LevelResources& resources);
 		void BindSkinningOutputs(EntityRegistry& registry);
 
 		std::vector<PoseWorkSlot> m_poseWork;

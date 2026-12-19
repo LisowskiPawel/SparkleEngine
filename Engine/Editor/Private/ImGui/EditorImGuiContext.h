@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Core/Public/Events/ScopedEventHandle.h"
-#include "Core/Public/Input/Keyboard/Key.h"
 
+#include <cstdint>
 #include <functional>
 #include <string>
 
@@ -15,8 +15,6 @@ struct ImGuiContext;
 class EditorImGuiContext final
 {
 public:
-	using ShortcutHandler = std::function<bool(Key)>;
-
 	explicit EditorImGuiContext(Window& window, InputSystem& inputSystem) noexcept;
 	~EditorImGuiContext() noexcept;
 	EditorImGuiContext(const EditorImGuiContext&) = delete;
@@ -27,7 +25,7 @@ public:
 	void Initialize();
 	bool InitializePlatformBackend();
 	void ApplyDpiScale(float dpiScale) noexcept;
-	void SubscribeToWindowEvents(ShortcutHandler shortcutHandler);
+	void SubscribeToWindowEvents(std::function<void()> toggleConsole);
 	void UnsubscribeFromWindowEvents() noexcept;
 	void BeginFrame(float deltaSeconds);
 
@@ -41,7 +39,7 @@ private:
 	bool m_bPlatformInitialized = false;
 	bool m_bSuppressShortcutText = false;
 	std::string m_iniPath;
-	ShortcutHandler m_shortcutHandler;
+	std::function<void()> m_toggleConsole;
 	ScopedEventHandle m_windowEventHandle;
 	ScopedEventHandle m_windowDpiScaleHandle;
 	ScopedEventHandle m_windowCancellationHandle;

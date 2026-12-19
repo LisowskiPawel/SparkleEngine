@@ -1,5 +1,4 @@
-#include "PCH.h"
-#include "GameFramework/Public/Assets/Cooked/CookedSceneMetadataRecords.h"
+#include "Assets/Public/Cooked/CookedSceneMetadataRecords.h"
 
 #include "MaterialVariants/CookedSceneMaterialVariantBuilder.h"
 

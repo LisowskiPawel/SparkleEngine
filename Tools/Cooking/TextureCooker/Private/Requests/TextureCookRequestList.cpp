@@ -45,7 +45,7 @@ std::vector<TextureCookRequest> LoadTextureCookRequestList(const std::filesystem
 	for (std::string line; std::getline(input, line);)
 	{
 		++lineNumber;
-		const std::string trimmedLine = Strings::TrimCopy(line);
+		const auto trimmedLine = Strings::TrimAsciiWhitespace(line);
 		if (trimmedLine.empty())
 		{
 			continue;

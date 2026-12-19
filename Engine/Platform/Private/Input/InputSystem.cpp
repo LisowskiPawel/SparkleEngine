@@ -1,12 +1,6 @@
-#include "PCH.h"
-#include "Input/InputSystem.h"
-#include "Input/InputSystemState.h"
-#include "Input/SdlKeyboardInput.h"
-#include <SDL3/SDL_keyboard.h>
-#include "Window/Window.h"
+﻿#include "Input/InputSystemState.h"
 #include "Window/SdlWindowInterop.h"
-
-#include <memory>
+#include "Window/Window.h"
 #include <utility>
 
 InputSystem::InputSystem() :
@@ -21,67 +15,59 @@ InputSystem::~InputSystem()
 	m_state->ReleaseRelativeMode();
 }
 
-void InputSystem::BeginFrame()
-{
-	m_state->GlobalState.BeginFrame();
-	for (InputState& state : m_state->LayerStates)
-	{
-		state.BeginFrame();
-	}
-	m_state->Dispatcher.ClearDeferredEvents();
-}
-
-void InputSystem::ProcessDeferredEvents()
-{
-	m_state->Dispatcher.ProcessDeferredEvents();
-}
-
 void InputSystem::SubscribeToWindow(Window& window)
 {
-	m_state->CancelInput();
+	m_state->Cancel(InputCancellation::All);
 	m_state->WindowEventHandle.Reset();
 	m_state->WindowCancellationHandle.Reset();
 	m_state->BoundWindow = &window;
-	m_state->GlobalState.SetModifiers(TranslateSdlModifiers(SDL_GetModState()));
 	auto& events = GetSdlWindowEvents(window);
-	const auto eventHandle = events.Add([this](const SdlWindowEvent& event) { m_state->HandleWindowEvent(event); });
-	m_state->WindowEventHandle = ScopedEventHandle(events, eventHandle);
-	const auto cancelHandle = window.OnInputCanceled.Add(
-	    [this](InputCancellation cancellation)
-	    {
-		    if (cancellation == InputCancellation::All)
-		    {
-			    m_state->CancelInput();
-		    }
-		    else
-		    {
-			    m_state->CancelPointerInput();
-		    }
-	    });
-	m_state->WindowCancellationHandle = ScopedEventHandle(window.OnInputCanceled, cancelHandle);
+	m_state->WindowEventHandle = ScopedEventHandle(events, events.Add([this](const SdlWindowEvent& event) { m_state->HandleWindowEvent(event); }));
+	auto& canceled = window.OnInputCanceled;
+	m_state->WindowCancellationHandle = ScopedEventHandle(canceled, canceled.Add([this](InputCancellation scope) { m_state->Cancel(scope); }));
 }
 
-EventHandle InputSystem::SubscribeKeyboard(KeyboardCallback callback, InputLayer layer, DispatchMode mode)
+const InputState& InputSystem::GetState(InputLayer layer) const noexcept
 {
-	return m_state->Dispatcher.Subscribe<KeyboardEvent>(std::move(callback), layer, mode);
+	const auto index = static_cast<std::size_t>(layer);
+	return index < m_state->Layers.size() ? m_state->Layers[index] : m_state->Layers.front();
 }
 
-EventHandle InputSystem::SubscribeMouseButton(MouseButtonCallback callback, InputLayer layer, DispatchMode mode)
+bool InputSystem::SetRelativeMouseMode(bool bEnabled)
 {
-	return m_state->Dispatcher.Subscribe<MouseButtonEvent>(std::move(callback), layer, mode);
+	if (!bEnabled)
+	{
+		return m_state->ReleaseRelativeMode();
+	}
+	if (m_state->bCaptured)
+	{
+		return true;
+	}
+	Window* window = m_state->BoundWindow;
+	if (window == nullptr || window->ShouldClose())
+	{
+		return false;
+	}
+	const auto epoch = m_state->PointerEpoch;
+	if (!SetSdlWindowRelativeMode(*window, true))
+	{
+		return false;
+	}
+	if (epoch != m_state->PointerEpoch)
+	{
+		SetSdlWindowRelativeMode(*window, false);
+		return false;
+	}
+	m_state->bCaptured = true;
+	return true;
 }
 
-EventHandle InputSystem::SubscribeMouseMove(MouseMoveCallback callback, InputLayer layer, DispatchMode mode)
+bool InputSystem::State::ReleaseRelativeMode()
 {
-	return m_state->Dispatcher.Subscribe<MouseMoveEvent>(std::move(callback), layer, mode);
+	return !std::exchange(bCaptured, false) || SetSdlWindowRelativeMode(*BoundWindow, false);
 }
 
-EventHandle InputSystem::SubscribeMouseWheel(MouseWheelCallback callback, InputLayer layer, DispatchMode mode)
+bool InputSystem::IsMouseCaptured() const noexcept
 {
-	return m_state->Dispatcher.Subscribe<MouseWheelEvent>(std::move(callback), layer, mode);
-}
-
-void InputSystem::Unsubscribe(EventHandle handle)
-{
-	m_state->Dispatcher.Unsubscribe(handle);
+	return m_state->bCaptured;
 }

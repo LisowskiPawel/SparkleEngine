@@ -11,15 +11,13 @@
 namespace ECS
 {
 	using WorldComponentStores = std::tuple<
-	    ComponentStorage<LocalTransform>,
-	    ComponentStorage<WorldTransform>,
-	    ComponentStorage<CameraDerivedState>,
-	    ComponentStorage<MeshInstance>,
-	    ComponentStorage<Visibility>,
-	    ComponentStorage<Camera>,
-	    ComponentStorage<Light>,
-	    ComponentStorage<AnimationState>,
-	    ComponentStorage<SkinningState>,
-	    ComponentStorage<Name>,
-	    ComponentStorage<MeshSourceIdentity>>;
+		ComponentStorage<LocalTransform>,
+		ComponentStorage<WorldTransform>,
+		ComponentStorage<MeshInstance>,
+		ComponentStorage<Visibility>,
+		ComponentStorage<Camera>,
+		ComponentStorage<Light>,
+		ComponentStorage<SkinningState>,
+		ComponentStorage<Name>,
+		ComponentStorage<MeshSourceIdentity>>;
 }

@@ -1,5 +1,4 @@
-#include "PCH.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "ToolOutputPaths.h"
 
 #include "Cooking/Planning/ShaderCookPlanBuilder.h"
@@ -43,7 +42,7 @@ static ShaderDependencyManifest ReadDependencyManifest(const ShaderCookSettings&
 	const auto dependencyPath = SparkleTools::ShaderDependencyManifestPath(Filesystem::GetCookedShaderRootPath());
 	if (!settings.changedVirtualPaths.empty())
 	{
-		return ShaderDependencyManifest::ReadRequired(dependencyPath);
+		return ShaderDependencyManifest::Read(dependencyPath);
 	}
 	if (!settings.shaderId.empty())
 	{
@@ -85,7 +84,8 @@ static void BuildDependencyManifest(ShaderCookPipelinePlan& plan)
 		    job.Request.ShaderType,
 		    ShaderDependencyRecord{.ShaderType = job.Request.ShaderType, .ShaderTypeName = job.Request.ShaderTypeName, .VirtualSourcePath = job.Request.VirtualSourcePath});
 
-		if (!bInserted && (record->second.ShaderTypeName != job.Request.ShaderTypeName || record->second.VirtualSourcePath != job.Request.VirtualSourcePath))
+		const bool bMatchingRecord = record->second.ShaderTypeName == job.Request.ShaderTypeName && record->second.VirtualSourcePath == job.Request.VirtualSourcePath;
+		if (!bInserted && !bMatchingRecord)
 		{
 			throw Diagnostics::Error(std::format("Shader type '{}' produced conflicting dependency identities.", job.Request.ShaderTypeName));
 		}
@@ -100,9 +100,7 @@ static void BuildDependencyManifest(ShaderCookPipelinePlan& plan)
 	plan.dependencyManifest.SortAndValidate();
 	if (!plan.dependencyManifest.MatchesShaderTypes(plan.registeredShaderTypes))
 	{
-		throw Diagnostics::Error(
-		    "Shader dependency metadata does not cover the current registered catalog. Use Launcher Cook shaders (full) to rebuild all "
-		    "shaders.");
+		throw Diagnostics::Error("Shader dependency metadata does not cover the current registered catalog. Run ShaderCompiler cook to rebuild all shaders.");
 	}
 }
 

@@ -7,7 +7,6 @@
 
   #include <format>
   #include <cstring>
-  #include <cwchar>
 
 namespace D3D12DredDiagnostics
 {
@@ -244,7 +243,7 @@ static void AppendBreadcrumbMessages(std::deque<RhiDiagnosticMessage>& messages,
 
 template <typename TPageFaultOutput> static void AppendPageFaultMessages(std::deque<RhiDiagnosticMessage>& messages, const TPageFaultOutput& pageFaultOutput)
 {
-	std::string message = std::format("DRED page fault at GPU VA {}", Formatting::FormatPrefixedHexUInt64(pageFaultOutput.PageFaultVA));
+	std::string message = std::format("DRED page fault at GPU VA 0x{:016X}", pageFaultOutput.PageFaultVA);
 	AppendDiagnosticMessage(messages, ERhiDiagnosticMessageSeverity::Fatal, ERhiDiagnosticMessageCategory::Driver, std::move(message));
 
 	AppendAllocationMessages(messages, pageFaultOutput.pHeadExistingAllocationNode, "existing");

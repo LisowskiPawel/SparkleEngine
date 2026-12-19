@@ -6,7 +6,7 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Hash/FileHash.h"
 #include "Core/Public/Hash/HashUtils.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Core/Public/Paths/ExecutablePaths.h"
 
 #include <array>
 #include <filesystem>

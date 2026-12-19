@@ -54,7 +54,7 @@ target_link_libraries(AssetCookerCore
         SceneCooker
         TextureCookShared
         ToolSupport
-        SparkleGameFramework
+        SparkleAssets
         nlohmann_json::nlohmann_json
 )
 

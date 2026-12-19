@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Assimp/AssimpGeometryImporter.h"
 #include "Assimp/AssimpNodeTransformConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -74,6 +72,7 @@ void AssimpGeometryImporter::AppendMeshInstance(
 		ImportedMeshPrimitive primitiveEntry;
 		primitiveEntry.geometry = std::move(meshGeometry);
 		primitiveEntry.sourceMeshIndex = sourceMeshIndex;
+		primitiveEntry.sourceMeshName = mesh.mName.C_Str();
 		importedPrimitiveIndex = static_cast<ImportedMeshPrimitiveIndex>(importedScene.meshPrimitives.size());
 		importedScene.meshPrimitives.push_back(std::move(primitiveEntry));
 	}

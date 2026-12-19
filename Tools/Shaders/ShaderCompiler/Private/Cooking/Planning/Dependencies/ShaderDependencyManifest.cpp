@@ -1,9 +1,7 @@
-#include "PCH.h"
-
 #include "Cooking/Planning/Dependencies/ShaderDependencyManifest.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Files/FileSetPublication.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Files/FileUtils.h"
 
 #include <algorithm>
@@ -23,7 +21,7 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 	std::string fileError;
 	if (!Files::TryReadAllBytes(path, bytes, fileError))
 	{
-		throw Diagnostics::Error("Changed shader cooking requires valid dependency metadata. Use Launcher Cook shaders (full) to rebuild all shaders. " + fileError);
+		throw Diagnostics::Error("Changed shader cooking requires valid dependency metadata. Run ShaderCompiler cook to rebuild all shaders. " + fileError);
 	}
 
 	std::istringstream input{std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size())};
@@ -35,12 +33,11 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 	}
 	if (header != kShaderDependencyManifestHeader)
 	{
-		throw Diagnostics::Error("Shader dependency metadata is invalid. Use Launcher Cook shaders (full) to rebuild all shaders.");
+		throw Diagnostics::Error("Shader dependency metadata is invalid. Run ShaderCompiler cook to rebuild all shaders.");
 	}
 
 	ShaderDependencyManifest manifest;
 	std::unordered_map<ShaderTypeId, std::size_t> recordIndices;
-	std::vector<std::pair<std::string, ShaderTypeId>> persistedReverseDependencies;
 	std::string line;
 	while (std::getline(input, line))
 	{
@@ -63,7 +60,7 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 
 			if (!bRecordInserted)
 			{
-				throw Diagnostics::Error("Shader dependency metadata contains an invalid or duplicate shader record. Use Launcher Cook shaders (full).");
+				throw Diagnostics::Error("Shader dependency metadata contains an invalid or duplicate shader record. Run ShaderCompiler cook.");
 			}
 			manifest.m_records.push_back(std::move(record));
 			continue;
@@ -76,53 +73,27 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 			lineInput >> std::hex >> shaderType >> std::quoted(virtualPath);
 			lineInput >> std::ws;
 			const auto record = recordIndices.find(shaderType);
-			if (!lineInput || !lineInput.eof() || record == recordIndices.end())
+			const bool bCompleteLine = lineInput && lineInput.eof();
+			const bool bKnownRecord = record != recordIndices.end();
+			if (!bCompleteLine || !bKnownRecord)
 			{
-				throw Diagnostics::Error("Shader dependency metadata contains an orphan dependency. Use Launcher Cook shaders (full).");
+				throw Diagnostics::Error("Shader dependency metadata contains an orphan dependency. Run ShaderCompiler cook.");
 			}
 			manifest.m_records[record->second].VirtualDependencies.push_back(std::move(virtualPath));
 			continue;
 		}
 
+		// Older manifests also stored a reverse index derived from the forward dependencies.
 		if (kind == "reverse")
 		{
-			std::string virtualPath;
-			ShaderTypeId shaderType = 0;
-			lineInput >> std::quoted(virtualPath) >> std::hex >> shaderType;
-			lineInput >> std::ws;
-			if (!lineInput || !lineInput.eof())
-			{
-				throw Diagnostics::Error("Shader dependency metadata contains an invalid reverse dependency. Use Launcher Cook shaders (full).");
-			}
-			persistedReverseDependencies.emplace_back(std::move(virtualPath), shaderType);
 			continue;
 		}
 
-		throw Diagnostics::Error("Shader dependency metadata contains an unknown record. Use Launcher Cook shaders (full).");
+		throw Diagnostics::Error("Shader dependency metadata contains an unknown record. Run ShaderCompiler cook.");
 	}
 
 	manifest.SortAndValidate();
-	std::vector<std::pair<std::string, ShaderTypeId>> expectedReverseDependencies;
-	for (const ShaderDependencyRecord& record : manifest.m_records)
-	{
-		for (const std::string& dependency : record.VirtualDependencies)
-		{
-			expectedReverseDependencies.emplace_back(dependency, record.ShaderType);
-		}
-	}
-
-	std::ranges::sort(expectedReverseDependencies);
-	std::ranges::sort(persistedReverseDependencies);
-	if (persistedReverseDependencies != expectedReverseDependencies)
-	{
-		throw Diagnostics::Error("Shader dependency metadata forward and reverse records disagree. Use Launcher Cook shaders (full).");
-	}
 	return manifest;
-}
-
-ShaderDependencyManifest ShaderDependencyManifest::ReadRequired(const std::filesystem::path& path)
-{
-	return Read(path);
 }
 
 std::optional<ShaderDependencyManifest> ShaderDependencyManifest::ReadForUpdate(const std::filesystem::path& path)
@@ -158,14 +129,6 @@ void ShaderDependencyManifest::Write(const ShaderDependencyManifest& manifest, c
 			output << "dependency " << std::hex << record.ShaderType << ' ' << std::quoted(dependency) << "\r\n";
 		}
 	}
-	for (const ShaderDependencyRecord& record : manifest.m_records)
-	{
-		for (const std::string& dependency : record.VirtualDependencies)
-		{
-			output << "reverse " << std::quoted(dependency) << ' ' << std::hex << record.ShaderType << "\r\n";
-		}
-	}
-
 	if (!Files::TryCloseOutput(output, path, fileError))
 	{
 		throw Diagnostics::Error(fileError);
@@ -178,7 +141,8 @@ std::unordered_set<ShaderTypeId> ShaderDependencyManifest::SelectAffectedShaderT
 	std::unordered_set<ShaderTypeId> affected;
 	for (const ShaderDependencyRecord& record : m_records)
 	{
-		if (std::ranges::any_of(record.VirtualDependencies, [&changed](const std::string& path) { return changed.contains(path); }))
+		const bool bDependencyChanged = std::ranges::any_of(record.VirtualDependencies, [&changed](const std::string& path) { return changed.contains(path); });
+		if (bDependencyChanged)
 		{
 			affected.insert(record.ShaderType);
 		}
@@ -224,7 +188,8 @@ void ShaderDependencyManifest::SortAndValidate()
 {
 	for (ShaderDependencyRecord& record : m_records)
 	{
-		if (record.ShaderType == 0 || record.ShaderTypeName.empty() || record.VirtualSourcePath.empty())
+		const bool bHasSourceIdentity = !record.ShaderTypeName.empty() && !record.VirtualSourcePath.empty();
+		if (record.ShaderType == 0 || !bHasSourceIdentity)
 		{
 			throw Diagnostics::Error("Shader dependency metadata contains an incomplete shader record.");
 		}

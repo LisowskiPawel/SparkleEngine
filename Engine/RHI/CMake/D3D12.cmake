@@ -29,6 +29,7 @@ sparkle_configure_rhi_implementation_target(SparkleRHI_D3D12)
 target_link_libraries(SparkleRHI_D3D12
     PRIVATE
         SparkleCore
+        SparkleAssets
         imgui
         imgui_d3d12
         SparkleD3D12MA

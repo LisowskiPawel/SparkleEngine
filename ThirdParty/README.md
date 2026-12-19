@@ -1,6 +1,6 @@
 # Third-party integrations
 
-[Module ownership](../Docs/Engineering.md#module-boundaries) | [Build and delivery](../Docs/Engineering.md#build-and-delivery) | [Integration precedents](../Docs/References.md#integration-precedents)
+[Module ownership](../Docs/Engineering.md#module-boundaries) | [Build and run](../Docs/Engineering.md#build-and-run) | [Integration precedents](../Docs/References.md#integration-precedents)
 
 Start with the dependency's `Dependency.cmake` for its pin, required inputs, options, and targets. Optional `Bindings/` holds Sparkle-authored adapters, and `Patches/` holds maintained upstream corrections. The checked-in D3DX12 header lives under `D3DX12/Include` beside its license and origin record.
 
@@ -10,11 +10,19 @@ Start with the dependency's `Dependency.cmake` for its pin, required inputs, opt
 | `<build tree>/ThirdParty/` | Per-tree dependency generation, patched sources, objects, and linked libraries |
 | `<product>/Binaries/` | Runtime files staged by the executable that consumes them |
 
-Run [SyncThirdParty.bat](../SyncThirdParty.bat) to acquire or verify all pinned source recipes. Run it from a shell with CMake, Git and Ninja available. Ninja schedules the recipes in parallel under the shared cache lock and finishes independent recipes if one fails. When updating an old checkout, stop active builds before moving cached source checkouts and verified downloads from `build/_deps/` to `ThirdParty/.source-cache/`, then regenerate the build files.
+Run [SyncThirdParty.bat](../SyncThirdParty.bat) before the first configure and when source pins change. Run it from a
+shell with CMake, Git and Ninja available. Ninja schedules the recipes in parallel under the shared cache lock and
+finishes independent recipes if one fails. Configure and build verify the prepared inputs. When updating an old
+checkout, stop active builds before moving cached source checkouts and verified downloads from `build/_deps/` to
+`ThirdParty/.source-cache/`, then regenerate the build files.
 
 [Clean.bat](../Clean.bat) prompts for a scope, lists the existing targets and asks for confirmation. **All** combines Content, Native compilation artifacts and Third-party compilation artifacts. The default is the Rider variant. Pass `-Variant <name>` for another variant or `-Canonical` for the canonical build and standalone Launcher. Native clean covers published binaries and staged DLLs. Third-party clean clears dependency build products and invalidates their Ninja graphs. All scopes preserve authored content, the shared source cache, captures and user state.
 
-Shared acquisition, admission and cache locking live in [CMake/Dependencies](../CMake/Dependencies); qualified GPU-crash SDK inputs belong to [Diagnostics](../CMake/Diagnostics/GpuCrashInputs.cmake). Engine/tool `Private` folders own semantic adapters and runtime lifetime; their `CMake` folders select backends/installed SDKs and stage the payload they consume. Qt/MSVC delivery and installed capture/compiler SDKs retain those owners. Slang's [patches](slang/Patches) support the installed SDK selected by [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMake/ShaderCompilerSdks.cmake); they do not introduce a second acquisition path.
+Shared acquisition, admission and cache locking live in [CMake/Dependencies](../CMake/Dependencies).
+The [RHI GPU crash tooling](../Engine/RHI/CMake/GpuCrash/) owns qualified diagnostic SDK inputs and product receipts.
+Engine/tool `Private` folders own semantic adapters and runtime lifetime. Their `CMake` folders select backends and
+installed SDKs and stage the payload they consume. Slang's [patches](slang/Patches) support the installed SDK selected
+by [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMake/ShaderCompilerSdks.cmake).
 
 | Consumer or capability | Dependency recipes |
 | --- | --- |

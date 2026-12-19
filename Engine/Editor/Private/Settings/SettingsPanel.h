@@ -13,8 +13,6 @@ public:
 	void BuildUI(bool bDisableInteraction);
 
 private:
-	bool BeginWindow();
-	void DrawRestartBar(float restartBarHeight);
 	void DrawToolbar(bool bDisableInteraction);
 	EngineRenderingSettingsController& m_renderingSettings;
 	std::function<void()> m_restartHandler;

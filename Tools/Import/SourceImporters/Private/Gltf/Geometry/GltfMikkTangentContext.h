@@ -4,8 +4,6 @@
 
 #include <mikktspace.h>
 
-#include <cstddef>
-#include <cstdint>
 #include <span>
 #include <vector>
 
@@ -20,10 +18,6 @@ public:
 private:
 	static constexpr std::size_t kVerticesPerTriangle = 3u;
 
-	static constexpr float kMinimumVectorLengthSquared = 1.0e-12f;
-	static constexpr float kFrameTolerance = 1.0e-3f;
-
-	static bool IsUsableTangent(const DirectX::XMFLOAT4& tangent, const DirectX::XMFLOAT3& normal) noexcept;
 	static DirectX::XMFLOAT4 BuildFallbackTangent(const DirectX::XMFLOAT3& normal) noexcept;
 
 	const ImportedVertex& GetVertex(int faceIndex, int faceVertexIndex) const noexcept;

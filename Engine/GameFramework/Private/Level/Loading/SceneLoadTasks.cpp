@@ -11,15 +11,16 @@ namespace Assets
 {
 	SceneLoadRun::~SceneLoadRun() noexcept
 	{
-		if (m_bStarted && !IsSettled())
-		{
-			Cancel();
-			Join();
-		}
+		Cancel();
+		// Waiting in submission order also settles a second task submitted by the first.
 		for (auto& range : m_ranges)
 		{
 			if (range.Task)
 			{
+				if (!enkiIsPinnedTaskComplete(range.Scheduler, range.Task))
+				{
+					enkiWaitForPinnedTask(range.Scheduler, range.Task);
+				}
 				enkiDeletePinnedTask(range.Scheduler, range.Task);
 			}
 		}
@@ -79,11 +80,8 @@ namespace Assets
 	{
 		// The last range sees all outputs. Native settlement still guards task and input lifetime.
 		const bool bLastRange = m_remainingRanges.fetch_sub(1, std::memory_order_acq_rel) == 1;
-		if (!bLastRange || IsCancelled())
-		{
-			return;
-		}
-		if (FirstFailure())
+		const bool bCanPrepare = bLastRange && !IsCancelled();
+		if (!bCanPrepare || FirstFailure())
 		{
 			return;
 		}
@@ -112,16 +110,5 @@ namespace Assets
 			}
 		}
 		return true;
-	}
-
-	void SceneLoadRun::Join() noexcept
-	{
-		for (const auto& range : m_ranges)
-		{
-			if (range.Task)
-			{
-				enkiWaitForPinnedTask(range.Scheduler, range.Task);
-			}
-		}
 	}
 }

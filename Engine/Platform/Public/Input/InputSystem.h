@@ -1,63 +1,50 @@
-#pragma once
+﻿#pragma once
 
 #include "Platform/Public/PlatformAPI.h"
-
 #include "Events/EventHandle.h"
-#include "Input/Dispatch/InputLayer.h"
-#include "Input/Dispatch/DispatchMode.h"
-#include "Input/Events/KeyboardEvent.h"
-#include "Input/Events/MouseButtonEvent.h"
-#include "Input/Events/MouseMoveEvent.h"
-#include "Input/Events/MouseWheelEvent.h"
+#include "Input/InputEvent.h"
+#include <cstdint>
 #include <functional>
 #include <memory>
 
 class Window;
 class InputState;
 
-using KeyboardCallback = std::function<void(const KeyboardEvent&)>;
-using MouseButtonCallback = std::function<void(const MouseButtonEvent&)>;
-using MouseMoveCallback = std::function<void(const MouseMoveEvent&)>;
-using MouseWheelCallback = std::function<void(const MouseWheelEvent&)>;
+enum class InputLayer : std::uint8_t
+{
+	System,
+	UI,
+	Gameplay,
+	Count
+};
 
-// Operations and callbacks run on the creating thread. State is published before callbacks.
-// Cancellation delivers releases synchronously to both delivery modes on each affected layer.
+enum class DispatchMode : std::uint8_t
+{
+	Immediate,
+	Deferred
+};
+
+using InputCallback = std::function<void(const InputEvent&)>;
+
+// The creating thread owns input. Cancellation publishes cleared state before synchronous releases.
 class SPARKLE_PLATFORM_API InputSystem final
 {
 public:
 	InputSystem();
-
 	~InputSystem();
-
 	InputSystem(const InputSystem&) = delete;
 	InputSystem& operator=(const InputSystem&) = delete;
 
-	InputSystem(InputSystem&&) = delete;
-	InputSystem& operator=(InputSystem&&) = delete;
-
-	void BeginFrame();
-
 	void ProcessDeferredEvents();
-
-	// Observes input without consuming messages. The Window outlives this binding.
-	void SubscribeToWindow(Window& window);
-
+	void SubscribeToWindow(Window& window); // The window outlives this binding.
 	const InputState& GetState(InputLayer layer = InputLayer::System) const noexcept;
 
 	void BeginInputRoutingFrame(bool bInteractionDisabled, bool bTextInputActive);
-	void RegisterInputTargetRegion(float left, float top, float right, float bottom, InputLayer targetLayer);
+	void SetViewportInputRegion(float left, float top, float right, float bottom);
 
-	EventHandle SubscribeKeyboard(KeyboardCallback callback, InputLayer layer = InputLayer::Gameplay, DispatchMode mode = DispatchMode::Immediate);
-
-	EventHandle SubscribeMouseButton(MouseButtonCallback callback, InputLayer layer = InputLayer::Gameplay, DispatchMode mode = DispatchMode::Immediate);
-
-	EventHandle SubscribeMouseMove(MouseMoveCallback callback, InputLayer layer = InputLayer::Gameplay, DispatchMode mode = DispatchMode::Immediate);
-
-	EventHandle SubscribeMouseWheel(MouseWheelCallback callback, InputLayer layer = InputLayer::Gameplay, DispatchMode mode = DispatchMode::Immediate);
-
+	EventHandle Subscribe(InputCallback callback, InputLayer layer = InputLayer::Gameplay, DispatchMode mode = DispatchMode::Immediate);
 	void Unsubscribe(EventHandle handle);
 
-	// Successful relative mode owns camera routing and cursor hiding together.
 	bool SetRelativeMouseMode(bool bEnabled);
 	bool IsMouseCaptured() const noexcept;
 

@@ -3,7 +3,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
-#include "Level/LevelDocumentReader.h"
+#include "Assets/Public/Level/LevelDocument.h"
 
 #include <utility>
 
@@ -16,7 +16,7 @@ LevelRegistry::LevelRegistry(const std::filesystem::path& projectRoot)
 	{
 		LevelDesc fallback;
 		fallback.name = "Empty";
-		m_levels.try_emplace("Empty", std::move(fallback));
+		m_levels.try_emplace("Empty", LevelAsset{.Description = std::move(fallback)});
 	}
 }
 
@@ -57,7 +57,7 @@ void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
 			SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, loadedLevelName);
 			return;
 		}
-		m_levels.try_emplace(fileLevelName, std::move(description), path);
+		m_levels.try_emplace(fileLevelName, LevelAsset{.Description = std::move(description), .SourcePath = path});
 	}
 	catch (const Diagnostics::Error& error)
 	{

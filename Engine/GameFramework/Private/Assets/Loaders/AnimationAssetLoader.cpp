@@ -4,7 +4,7 @@
 #include "Assets/Loaders/OzzArchiveInput.h"
 #include "Animation/AnimationClipResource.h"
 #include "Animation/SkeletonResource.h"
-#include "GameFramework/Public/Assets/Cooked/CookedAnimationAsset.h"
+#include "Assets/Public/Cooked/CookedAnimationAsset.h"
 
 #include <algorithm>
 #include <array>
@@ -95,14 +95,18 @@ namespace Assets
 			// Sampling starts with two keys per padded track. Each later key
 			// must advance one unused predecessor in previous-time order.
 			const bool bSecondKey = key < trackCount * 2;
-			if (offset == 0 || offset > key || (bSecondKey && offset != trackCount))
+			const bool bOffsetInRange = offset != 0 && offset <= key;
+			const bool bWrongSecondKeyOffset = bSecondKey && offset != trackCount;
+			if (!bOffsetInRange || bWrongSecondKeyOffset)
 			{
 				InvalidTrack();
 			}
 			const auto previous = key - offset;
 			const auto previousRatio = ratioIndex(previous);
 			const float previousTime = timepoints[previousRatio];
-			if (!active[previous] || previousTime < latestPreviousTime || timepoints[ratio] <= previousTime)
+			const bool bActivePreviousKey = active[previous] && !(previousTime < latestPreviousTime);
+			const bool bTimeAdvances = bActivePreviousKey && !(timepoints[ratio] <= previousTime);
+			if (!bTimeAdvances)
 			{
 				InvalidTrack();
 			}
@@ -143,7 +147,10 @@ namespace Assets
 		const std::array keyCounts{reader.Read<std::uint32_t>(), reader.Read<std::uint32_t>(), reader.Read<std::uint32_t>()};
 		const bool bDurationMatches = archivedDuration == runtimeDuration && std::isfinite(inverseDuration);
 		const bool bTimepointCountValid = timepointCount >= 2 && timepointCount <= (std::numeric_limits<std::uint16_t>::max)();
-		if (!bDurationMatches || tracks != static_cast<std::uint32_t>(jointCount) || nameBytes >= 64 || !bTimepointCountValid)
+		const bool bMatchesSkeleton = tracks == static_cast<std::uint32_t>(jointCount);
+		const bool bValidPlayback = bDurationMatches && bTimepointCountValid;
+		const bool bValidTrackHeader = bMatchesSkeleton && nameBytes < 64;
+		if (!bValidPlayback || !bValidTrackHeader)
 		{
 			throw Diagnostics::Error("Cooked Ozz animation does not match the clip duration or skeleton.");
 		}

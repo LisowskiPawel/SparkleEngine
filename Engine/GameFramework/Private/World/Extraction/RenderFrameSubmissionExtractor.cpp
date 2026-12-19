@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "World/Extraction/RenderFrameSubmissionExtractor.h"
 
 #include "World/GameWorldState.h"
@@ -9,12 +8,7 @@
 
 namespace ECS
 {
-	RenderFrameSubmission RenderFrameSubmissionExtractor::Extract(
-	    const GameWorldState* state,
-	    const LevelResources* resources,
-	    const WorldReadView& readView,
-	    std::uint64_t sceneGeneration,
-	    std::uint64_t frameId)
+	RenderFrameSubmission RenderFrameSubmissionExtractor::Extract(const GameWorldState* state, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId)
 	{
 		RenderFrameSubmission submission;
 		BeginFrame(submission, sceneGeneration, frameId);
@@ -25,8 +19,8 @@ namespace ECS
 		}
 		submission.Camera = BuildViewCamera(readView);
 
-		m_resourcePublisher.Publish(state->m_meshInstanceGroups, readView.GetSkyEnvironment(), resources, submission.Scene.Structural);
-		ExtractMeshes(*state, *resources, submission.Scene);
+		m_resourcePublisher.Publish(state->m_meshInstanceGroups, readView.GetSkyEnvironment(), &state->m_resources, submission.Scene.Structural);
+		ExtractMeshes(*state, state->m_resources, submission.Scene);
 		ExtractSkinning(*state, submission.Scene.Dynamic);
 		ExtractLights(readView, state->m_meshFrame.size(), static_cast<std::uint32_t>(sceneGeneration), submission.Scene.Dynamic);
 		return submission;
@@ -70,11 +64,10 @@ namespace ECS
 
 	static RenderObjectStaticData BuildStaticMesh(const MeshInstance& mesh, const LevelResources& resources, std::uint32_t generation)
 	{
-		const auto skeleton = resources.Skeletons.Find(mesh.SkeletonAssetId);
 		return {
 		    .Mesh = ImmutableRenderMeshHandle(mesh.MeshAssetId, generation, resources.Meshes[mesh.MeshResourceIndex]),
 		    .Material = mesh.Material,
-		    .Skeleton = skeleton ? RenderSkeletonAssetHandle(mesh.SkeletonAssetId) : RenderSkeletonAssetHandle{},
+		    .Skeleton = RenderSkeletonAssetHandle(mesh.SkeletonAssetId),
 		    .MeshKind = mesh.Kind,
 		    .MeshAssetIndex = mesh.MeshAssetIndex,
 		    .InstanceGroupIndex = mesh.InstanceGroupIndex};
@@ -133,7 +126,7 @@ namespace ECS
 		const auto meshes = state.GetMeshEntities();
 		for (std::size_t index = 0; index < states.size(); ++index)
 		{
-			const auto slot = states[index].Pose.Slot;
+			const auto slot = states[index].PoseSlot;
 			if (slot >= poses.size())
 			{
 				continue;
@@ -141,7 +134,7 @@ namespace ECS
 			const auto mesh = std::ranges::lower_bound(meshes, entities[index]);
 			const auto& object = state.m_meshFrame[mesh - meshes.begin()];
 			const auto& pose = poses[slot];
-			const auto& clip = pose.Clip.Resource;
+			const auto& clip = pose.Clip;
 			const auto offset = static_cast<std::uint32_t>(dynamic.JointMatrices.size());
 			dynamic.JointMatrices.insert(dynamic.JointMatrices.end(), pose.JointMatrices.begin(), pose.JointMatrices.end());
 
@@ -162,6 +155,22 @@ namespace ECS
 		{
 			const auto object = RenderObjectId::FromParts(static_cast<std::uint32_t>(meshCount + index), generation);
 			dynamic.Lights.push_back({object, lights[index].Description});
+		}
+	}
+
+	void GameWorldState::ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept
+	{
+		const auto entities = m_registry.GetStorage<MeshInstance>().GetEntities();
+		for (std::uint32_t index = begin; index < end; ++index)
+		{
+			const auto entity = entities[index];
+			const auto& transform = *m_registry.Get<WorldTransform>(entity);
+			const auto& visibility = *m_registry.Get<Visibility>(entity);
+			auto& slot = m_meshFrame[index];
+			slot.Object = RenderObjectId::FromParts(index, sceneIdentity);
+			slot.WorldMatrix = transform.Matrix;
+			DirectX::XMStoreFloat3x4(&slot.WorldInverseTranspose, DirectX::XMLoadFloat4x4(&transform.InverseTranspose));
+			slot.bVisible = visibility.bVisible;
 		}
 	}
 }

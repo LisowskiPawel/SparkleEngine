@@ -9,7 +9,6 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include <vector>
 
 namespace Hash
 {
@@ -25,16 +24,6 @@ namespace Hash
 	{
 		static_assert(std::is_trivially_copyable_v<TValue>, "FNV value hashing requires trivially-copyable values");
 		return ContinueFnv1a64(hash, &value, sizeof(TValue));
-	}
-
-	template <typename TValue> uint64_t ContinueFnv1a64Vector(uint64_t hash, const std::vector<TValue>& values) noexcept
-	{
-		static_assert(std::is_trivially_copyable_v<TValue>, "FNV vector hashing requires trivially-copyable values");
-		if (values.empty())
-		{
-			return hash;
-		}
-		return ContinueFnv1a64(hash, values.data(), sizeof(TValue) * values.size());
 	}
 
 	SPARKLE_CORE_API uint64_t Fnv1a64(std::string_view str) noexcept;

@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "D3D12/Diagnostics/D3D12Verify.h"
 
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/Device/D3D12ExternalFeatureInteropCapabilities.h"
@@ -82,7 +83,7 @@ void D3D12Rhi::CreateFactory()
 	UINT dxgiFactoryFlags = 0;
 #endif
 	ComPtr<IDXGIFactory7> createdFactory;
-	CHECK(CreateDXGIFactory2(dxgiFactoryFlags, IID_PPV_ARGS(createdFactory.ReleaseAndGetAddressOf())));
+	CHECK_D3D12(CreateDXGIFactory2(dxgiFactoryFlags, IID_PPV_ARGS(createdFactory.ReleaseAndGetAddressOf())));
 	if (m_interposerHooks.ResolveNativeInterface != nullptr)
 	{
 		ComPtr<IDXGIFactory7> nativeFactory;
@@ -106,7 +107,7 @@ void D3D12Rhi::CreateDevice()
 	}
 
 	ComPtr<ID3D12Device10> createdDevice;
-	CHECK(D3D12CreateDevice(m_adapter.Get(), m_desiredD3DFeatureLevel, IID_PPV_ARGS(createdDevice.ReleaseAndGetAddressOf())));
+	CHECK_D3D12(D3D12CreateDevice(m_adapter.Get(), m_desiredD3DFeatureLevel, IID_PPV_ARGS(createdDevice.ReleaseAndGetAddressOf())));
 	if (m_interposerHooks.ResolveNativeInterface != nullptr)
 	{
 		ComPtr<ID3D12Device10> nativeDevice;

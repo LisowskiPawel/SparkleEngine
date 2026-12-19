@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GameFramework/Public/Assets/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
 
 #include <cstdint>
 #include <string>

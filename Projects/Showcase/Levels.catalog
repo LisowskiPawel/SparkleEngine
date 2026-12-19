@@ -36,7 +36,7 @@ DisplayName = Sponza
 Description = Compare geometry and materials in the classic atrium.
 SceneSource = Assets/Meshes/Sponza/Publisher/glTF/Sponza.gltf
 AssetPack = Sponza
-Selected = false
+Selected = true
 
 [Level]
 Id = ABeautifulGame

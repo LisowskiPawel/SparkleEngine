@@ -1,5 +1,4 @@
-#include "PCH.h"
-#include "Core/Public/Paths/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 
 #include "TextureCookRequestBuilder.h"
 #include "MaterialCooker.h"
@@ -7,11 +6,12 @@
 #include "Types/ImportedMaterial.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Paths/FileSystemPaths.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Hash/HashUtils.h"
 #include "Core/Public/Paths/PathUtils.h"
 
+#include <format>
 #include <string>
 #include <string_view>
 
@@ -27,9 +27,8 @@ static TextureSourceLocation ResolveSourceLocation(const std::filesystem::path& 
 
 static std::string BuildTextureSourceKey(const TextureCookPolicy& policy, const TextureSourceLocation& location)
 {
-	return std::string(location.rootName) + ":" + GetTextureColorSpaceName(policy.colorSpace) + ":" + GetTextureMipPolicyName(policy.mipPolicy) + ":"
-	    + GetTextureColorProcessingPolicyName(policy.colorProcessingPolicy) + ":" + GetTextureGroupName(policy.textureGroup) + ":" + GetTextureDimensionName(policy.dimension) + ":"
-	    + GetTextureChannelMaskName(policy.channelMask) + ":" + GetTextureHdrEncodingName(policy.hdrEncoding) + ":" + location.relativePath.generic_string();
+	const auto policyFields = FormatTextureCookPolicy(policy, ':');
+	return std::format("{}:{}:{}", location.rootName, policyFields, location.relativePath.generic_string());
 }
 
 static std::filesystem::path BuildTextureOutputPath(TextureAssetId assetId, const TextureSourceLocation& location)

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Public/Assets/DefaultTexture.h"
+#include "Assets/Public/Cooked/DefaultTexture.h"
 
 #include <filesystem>
 
