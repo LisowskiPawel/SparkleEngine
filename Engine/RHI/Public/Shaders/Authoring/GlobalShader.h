@@ -117,27 +117,6 @@ public:
 	}
 };
 
-template <typename TShader> class ShaderRef final
-{
-public:
-	ShaderRef() = default;
-
-	static ShaderRef Resolve(const GlobalShaderMap& map, const CookedShaderLibrary& library, ShaderTarget target) noexcept
-	{
-		const ShaderRegistrationDesc& registration = GlobalShader<TShader>::GetRegistration();
-		ShaderRef ref;
-		ref.m_shader = ResolvedShader::Resolve(map, library, registration.TypeId, target);
-		return ref;
-	}
-
-	const ResolvedShader& GetResolvedShader() const noexcept { return m_shader; }
-
-	explicit operator bool() const noexcept { return m_shader.IsValid(); }
-
-private:
-	ResolvedShader m_shader;
-};
-
 #define IMPLEMENT_GLOBAL_SHADER(Class, Path, Entry, StageName)                             \
 	template <> struct ShaderSourceMetadata<Class>                                         \
 	{                                                                                      \

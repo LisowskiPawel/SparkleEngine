@@ -88,8 +88,7 @@ public:
 		const ComputeDispatchDesc& groupCount,
 		EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics)
 	{
-		m_renderPassRuntimeCache.MaterializeComputeShaderRuntime<TShader>();
-		const ComputePassPipelineRuntime* const runtime = &m_renderPassRuntimeCache.GetComputeShaderRuntime<TShader>();
+		const auto runtime = m_renderPassRuntimeCache.MaterializeComputeShaderRuntime(GlobalShader<TShader>::GetRegistration());
 		const std::string diagnosticLabel(label);
 
 		m_frameGraph.AddPass(
@@ -103,8 +102,8 @@ public:
 				{
 					passParameters.GetPassParameterSet().ReportInvalidBindings(diagnosticLabel.c_str());
 				}
-				BindComputeShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime->BindingLayout, runtime->Pipeline, passParameters.GetPassParameterSet());
-				DispatchComputeShaderPass(context.Commands, groupCount);
+			    BindComputeShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime.BindingLayout, runtime.Pipeline, passParameters.GetPassParameterSet());
+			    DispatchComputeShaderPass(context.Commands, groupCount);
 			},
 			FrameGraphPassExecutionModel::TypedShader);
 	}
@@ -117,13 +116,13 @@ public:
 		const RayTracingDispatchDimensions& dimensions,
 		TResolveHitGroups&& resolveHitGroups)
 	{
-		m_renderPassRuntimeCache.MaterializeRayTracingRuntime<TRayGenerationShader>(composition);
-		const RayTracingPassPipelineRuntime runtime = m_renderPassRuntimeCache.GetRayTracingRuntime<TRayGenerationShader>(composition);
+		const auto& pipeline = m_renderPassRuntimeCache.MaterializeRayTracingRuntime(GlobalShader<TRayGenerationShader>::GetRegistration().TypeId, composition);
+		const RayTracingPassPipelineRuntime runtime{.BindingLayout = pipeline.GetBindingLayout(), .Pipeline = pipeline.GetPipeline(), .Generation = pipeline.GetGeneration()};
 		const std::string tableKey = BuildRayTracingShaderTableKey(label, runtime, recordLayoutGeneration);
 		auto& shaderTable = m_frameGraph.m_rayTracingShaderTables[tableKey];
 		if (shaderTable == nullptr)
 		{
-			shaderTable = m_renderPassRuntimeCache.CreateRayTracingShaderTable<TRayGenerationShader>(composition, std::forward<TResolveHitGroups>(resolveHitGroups));
+			shaderTable = m_renderPassRuntimeCache.CreateRayTracingShaderTable(pipeline, composition, std::forward<TResolveHitGroups>(resolveHitGroups));
 		}
 
 		AddRayTracingPass<TRayGenerationShader>(label, tableKey, runtime, shaderTable, parameters, dimensions);

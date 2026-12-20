@@ -1,15 +1,21 @@
 #pragma once
 
-#include "Pipeline/RenderPassRuntimeStorage.h"
+#include "Core/Public/Diagnostics/Error.h"
+#include "Pipeline/RayTracingPipelineRuntime.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 
-#include <cassert>
 #include <memory>
 #include <string_view>
 #include <vector>
 
+struct GraphicsPipelineRequest;
 class RenderDeviceServices;
 class RenderHardwareInterface;
+
+namespace RenderPassRuntimeStorage
+{
+	struct ShaderGeneration;
+}
 
 class RenderPassRuntimeCache final
 {
@@ -27,74 +33,15 @@ public:
 	void ReloadShaders();
 	void PollRetiredGenerations() noexcept;
 
-	template <typename TShader> void MaterializeComputeShaderRuntime() const noexcept
+	ComputePassPipelineRuntime MaterializeComputeShaderRuntime(const ShaderRegistrationDesc& registration) const noexcept;
+	RasterPassRuntime MaterializeGraphicsShaderRuntime(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const GraphicsPipelineRequest& request) const noexcept;
+	const RayTracingPipelineRuntime& MaterializeRayTracingRuntime(ShaderTypeId rayGeneration, const RayTracingPipelineComposition& composition) const noexcept;
+
+	template <typename TResolveHitGroups> std::unique_ptr<RayTracingShaderTable> CreateRayTracingShaderTable(
+	    const RayTracingPipelineRuntime& runtime,
+	    const RayTracingPipelineComposition& composition,
+	    TResolveHitGroups&& resolveHitGroups) const noexcept
 	{
-		auto& holder = GetOrCreateRuntimeStorageHolder<RenderPassRuntimeStorage::Compute<TShader>>();
-		try
-		{
-			holder.Materialize(m_renderHardwareInterface, *m_activeGeneration);
-		}
-		catch (const Diagnostics::Error& error)
-		{
-			HandleRuntimeCreationFailure(error.what());
-		}
-	}
-
-	template <typename TShader> const ComputePassPipelineRuntime& GetComputeShaderRuntime() const noexcept
-	{
-		const auto* holder = FindRuntimeStorageHolder<RenderPassRuntimeStorage::Compute<TShader>>();
-		const ComputePassPipelineRuntime* const runtime = holder != nullptr ? holder->Find() : nullptr;
-		assert(runtime != nullptr && "Shader runtime must be materialized before recording.");
-		return *runtime;
-	}
-
-	template <typename TVertexShader, typename TPixelShader> RasterPassRuntime MaterializeGraphicsShaderRuntime(const GraphicsPipelineRequest& request) const noexcept
-	{
-		auto& holder = GetOrCreateRuntimeStorageHolder<RenderPassRuntimeStorage::Graphics<TVertexShader, TPixelShader>>();
-		try
-		{
-			return holder.Materialize(m_renderHardwareInterface, *m_activeGeneration, request);
-		}
-		catch (const Diagnostics::Error& error)
-		{
-			HandleRuntimeCreationFailure(error.what());
-		}
-	}
-
-	template <typename TRayGenerationShader> void MaterializeRayTracingRuntime(const RayTracingPipelineComposition& composition) const noexcept
-	{
-		auto& holder = GetOrCreateRuntimeStorageHolder<RenderPassRuntimeStorage::RayTracing<TRayGenerationShader>>();
-		if (holder.Find(composition) == nullptr)
-		{
-			try
-			{
-				holder.Materialize(m_renderHardwareInterface, *m_activeGeneration, composition);
-			}
-			catch (const Diagnostics::Error& error)
-			{
-				HandleRuntimeCreationFailure(error.what());
-			}
-		}
-	}
-
-	template <typename TRayGenerationShader> RayTracingPassPipelineRuntime GetRayTracingRuntime(const RayTracingPipelineComposition& composition) const noexcept
-	{
-		const auto& runtime = RequireRayTracingRuntime<TRayGenerationShader>(
-		    composition,
-		    "Ray-tracing runtime lookup preceded materialization.",
-		    "Ray-tracing composition lookup preceded exact materialization.");
-
-		return RayTracingPassPipelineRuntime{.BindingLayout = runtime.GetBindingLayout(), .Pipeline = runtime.GetPipeline(), .Generation = runtime.GetGeneration()};
-	}
-
-	template <typename TRayGenerationShader, typename TResolveHitGroups>
-	std::unique_ptr<RayTracingShaderTable> CreateRayTracingShaderTable(const RayTracingPipelineComposition& composition, TResolveHitGroups&& resolveHitGroups) const noexcept
-	{
-		const auto& runtime = RequireRayTracingRuntime<TRayGenerationShader>(
-		    composition,
-		    "Ray-tracing shader-table creation preceded pipeline materialization.",
-		    "Ray-tracing shader-table creation has no exact pipeline composition.");
-
 		try
 		{
 			return runtime.CreateShaderTable(m_renderHardwareInterface, composition, resolveHitGroups());
@@ -111,43 +58,6 @@ private:
 		RhiSubmissionState LastUse;
 		std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> Runtime;
 	};
-
-	template <typename TStorage> TStorage& GetOrCreateRuntimeStorageHolder() const noexcept
-	{
-		const std::type_index storageType = typeid(TStorage);
-		auto& holders = m_activeGeneration->RuntimeStorageByType;
-		auto runtime = holders.find(storageType);
-		if (runtime == holders.end())
-		{
-			runtime = holders.emplace(storageType, std::make_unique<TStorage>()).first;
-		}
-		auto* holder = static_cast<TStorage*>(runtime->second.get());
-		assert(holder != nullptr);
-		return *holder;
-	}
-
-	template <typename TStorage> const TStorage* FindRuntimeStorageHolder() const noexcept
-	{
-		const auto& holders = m_activeGeneration->RuntimeStorageByType;
-		const auto runtime = holders.find(typeid(TStorage));
-		return runtime != holders.end() ? static_cast<const TStorage*>(runtime->second.get()) : nullptr;
-	}
-
-	template <typename TRayGenerationShader>
-	const RayTracingPipelineRuntime& RequireRayTracingRuntime(const RayTracingPipelineComposition& composition, std::string_view missingHolder, std::string_view missingComposition) const noexcept
-	{
-		const auto* holder = FindRuntimeStorageHolder<RenderPassRuntimeStorage::RayTracing<TRayGenerationShader>>();
-		if (holder == nullptr)
-		{
-			HandleRuntimeCreationFailure(missingHolder);
-		}
-		const auto* runtime = holder->Find(composition);
-		if (runtime == nullptr)
-		{
-			HandleRuntimeCreationFailure(missingComposition);
-		}
-		return *runtime;
-	}
 
 	std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> OpenGeneration(std::uint64_t generation) const;
 	std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> CreateReplacementGeneration(std::uint64_t generation) const;
