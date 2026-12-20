@@ -2,7 +2,6 @@
 
 #include "Core/Public/Threading/ThreadOwnership.h"
 #include "D3D12/Memory/D3D12GpuAllocation.h"
-#include "D3D12/Memory/D3D12RecordingResourceUseToken.h"
 #include "Memory/RhiMemoryDiagnostics.h"
 #include "Memory/RhiMemoryTypes.h"
 #include "Resources/RhiResourceDesc.h"
@@ -16,6 +15,8 @@
 
 struct ID3D12Device;
 struct IDXGIAdapter;
+
+class RhiRecordingResourceLifetime;
 
 class D3D12GpuMemoryAllocator final
 {
@@ -93,9 +94,8 @@ private:
 	D3D12GpuAllocationRecord* FindAllocationRecord(ID3D12Resource* resource) const noexcept;
 	void PublishRecordingReadView() noexcept;
 	void ClearRecordingReadView() noexcept;
-	D3D12RecordingResourceUseToken RetainRecordingResource(RhiResourceHandle resource) const noexcept;
-	D3D12RecordingResourceUseToken RetainCoordinatorRecordingResource(RhiResourceHandle resource) const noexcept;
-	void ReleaseRecordingResource(D3D12RecordingResourceUseToken use, RhiSubmissionToken submissionToken) const noexcept;
+	RhiRecordingResourceLifetime* RetainRecordingResource(RhiResourceHandle resource) const noexcept;
+	RhiRecordingResourceLifetime* RetainCoordinatorRecordingResource(RhiResourceHandle resource) const noexcept;
 
 	friend struct D3D12GpuAllocationRecord;
 	friend struct D3D12GpuHeapRecord;

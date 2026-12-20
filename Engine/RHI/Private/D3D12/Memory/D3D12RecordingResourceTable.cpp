@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "D3D12/Memory/D3D12RecordingResourceTable.h"
 
 #include "D3D12/Memory/D3D12GpuAllocation.h"
@@ -27,7 +25,7 @@ D3D12RecordingResourceTable::ReadView::~ReadView() noexcept
 	{
 		if (entry.Record != nullptr)
 		{
-			D3D12RecordingResourceTable::ReleaseReference(*entry.Record);
+			entry.Record->RecordingLifetime.Release();
 		}
 	}
 }
@@ -41,7 +39,7 @@ void D3D12RecordingResourceTable::Publish(std::span<D3D12GpuAllocationRecord* co
 	m_readView.store(std::shared_ptr<const ReadView>(std::move(readView)), std::memory_order_release);
 }
 
-D3D12RecordingResourceUseToken D3D12RecordingResourceTable::Retain(RhiResourceHandle resource) const noexcept
+RhiRecordingResourceLifetime* D3D12RecordingResourceTable::Retain(RhiResourceHandle resource) const noexcept
 {
 	const std::shared_ptr<const ReadView> readView = m_readView.load(std::memory_order_acquire);
 	if (readView == nullptr)
@@ -50,27 +48,7 @@ D3D12RecordingResourceUseToken D3D12RecordingResourceTable::Retain(RhiResourceHa
 	}
 
 	const ResourceEntry* const entry = FindResourceEntry(*readView, resource);
-	return entry != nullptr && entry->Record != nullptr ? Retain(*entry->Record) : D3D12RecordingResourceUseToken{};
-}
-
-D3D12RecordingResourceUseToken D3D12RecordingResourceTable::Retain(D3D12GpuAllocationRecord& record) const noexcept
-{
-	RetainReference(record);
-
-	D3D12RecordingResourceUseToken use;
-	use.m_value = reinterpret_cast<std::uintptr_t>(&record);
-	return use;
-}
-
-void D3D12RecordingResourceTable::Release(D3D12RecordingResourceUseToken use, RhiSubmissionToken submissionToken) const noexcept
-{
-	if (!use)
-	{
-		return;
-	}
-
-	auto* const record = reinterpret_cast<D3D12GpuAllocationRecord*>(use.m_value);
-	ReleaseReference(*record, submissionToken);
+	return entry != nullptr ? entry->Record->RecordingLifetime.Retain() : nullptr;
 }
 
 std::shared_ptr<D3D12RecordingResourceTable::ReadView> D3D12RecordingResourceTable::BuildReadView(std::span<D3D12GpuAllocationRecord* const> records)
@@ -85,7 +63,7 @@ std::shared_ptr<D3D12RecordingResourceTable::ReadView> D3D12RecordingResourceTab
 			continue;
 		}
 
-		RetainReference(*record);
+		record->RecordingLifetime.Retain();
 		readView->Resources.push_back(ResourceEntry{.ResourceValue = reinterpret_cast<std::uintptr_t>(record->Resource.Get()), .Record = record});
 	}
 
@@ -103,36 +81,4 @@ const D3D12RecordingResourceTable::ResourceEntry* D3D12RecordingResourceTable::F
 	const std::uintptr_t resourceValue = reinterpret_cast<std::uintptr_t>(resource.Value);
 	const auto found = std::ranges::lower_bound(readView.Resources, resourceValue, {}, &ResourceEntry::ResourceValue);
 	return found != readView.Resources.end() && found->ResourceValue == resourceValue ? &*found : nullptr;
-}
-
-void D3D12RecordingResourceTable::RetainReference(D3D12GpuAllocationRecord& record) noexcept
-{
-	record.RecordingReferenceCount.fetch_add(1, std::memory_order_relaxed);
-	if (record.ParentHeap != nullptr)
-	{
-		record.ParentHeap->RecordingReferenceCount.fetch_add(1, std::memory_order_relaxed);
-	}
-}
-
-void D3D12RecordingResourceTable::ReleaseReference(D3D12GpuAllocationRecord& record) noexcept
-{
-	if (record.ParentHeap != nullptr)
-	{
-		const std::uint32_t previousHeapReferences = record.ParentHeap->RecordingReferenceCount.fetch_sub(1, std::memory_order_relaxed);
-		assert(previousHeapReferences != 0);
-	}
-
-	const std::uint32_t previousReferences = record.RecordingReferenceCount.fetch_sub(1, std::memory_order_relaxed);
-	assert(previousReferences != 0);
-}
-
-void D3D12RecordingResourceTable::ReleaseReference(D3D12GpuAllocationRecord& record, RhiSubmissionToken submissionToken) noexcept
-{
-	record.LastUse.MarkUsed(submissionToken);
-	if (record.ParentHeap != nullptr)
-	{
-		record.ParentHeap->LastUse.MarkUsed(submissionToken);
-	}
-
-	ReleaseReference(record);
 }

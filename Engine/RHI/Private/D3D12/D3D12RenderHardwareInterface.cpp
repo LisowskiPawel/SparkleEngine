@@ -52,14 +52,9 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 
 D3D12RenderHardwareInterface::~D3D12RenderHardwareInterface() noexcept = default;
 
-D3D12RecordingResourceUseToken D3D12RenderHardwareInterface::BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept
+RhiRecordingResourceLifetime* D3D12RenderHardwareInterface::BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept
 {
 	return m_resourceService->BeginResourceTracking(resource, bCoordinatorRecording);
-}
-
-void D3D12RenderHardwareInterface::EndResourceTracking(D3D12RecordingResourceUseToken use, RhiSubmissionToken submissionToken) noexcept
-{
-	m_resourceService->EndResourceTracking(use, submissionToken);
 }
 
 std::uint32_t D3D12RenderHardwareInterface::GetCurrentFrameIndex() const noexcept

@@ -25,9 +25,7 @@ private:
 	void Publish(std::span<VulkanGpuAllocationRecord* const> records) noexcept;
 	bool Resolve(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
 	bool Resolve(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept;
-	VulkanRecordingResourceUseToken Retain(RhiResourceHandle resource) const noexcept;
-	VulkanRecordingResourceUseToken Retain(VulkanGpuAllocationRecord& record) const noexcept;
-	void Release(VulkanRecordingResourceUseToken use, RhiSubmissionToken submissionToken) const noexcept;
+	RhiRecordingResourceLifetime* Retain(RhiResourceHandle resource) const noexcept;
 
 	struct ResourceEntry;
 	struct AddressEntry;
@@ -41,9 +39,6 @@ private:
 	static const ResourceEntry* FindBufferAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept;
 	static bool AddressEntryPrecedes(const AddressEntry& left, const AddressEntry& right) noexcept;
 	static VulkanRecordingResource BuildResource(const VulkanGpuAllocationRecord& record) noexcept;
-	static void RetainReference(VulkanGpuAllocationRecord& record) noexcept;
-	static void ReleaseReference(VulkanGpuAllocationRecord& record) noexcept;
-	static void ReleaseReference(VulkanGpuAllocationRecord& record, RhiSubmissionToken submissionToken) noexcept;
 
 	std::atomic<std::shared_ptr<const ReadView>> m_readView;
 };

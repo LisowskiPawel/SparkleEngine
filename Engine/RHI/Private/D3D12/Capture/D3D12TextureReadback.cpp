@@ -114,15 +114,18 @@ bool D3D12TextureReadback::RecordReadbackCopy(PendingReadback& pending, const Rh
 
 bool D3D12TextureReadback::SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept
 {
-	D3D12RecordingResourceUseToken sourceUse = m_memoryAllocator.RetainRecordingResource(source);
-	if (!sourceUse)
+	auto* sourceLifetime = m_memoryAllocator.RetainRecordingResource(source);
+	if (sourceLifetime == nullptr)
 	{
-		sourceUse = m_memoryAllocator.RetainCoordinatorRecordingResource(source);
+		sourceLifetime = m_memoryAllocator.RetainCoordinatorRecordingResource(source);
 	}
 
 	ID3D12CommandList* const commandLists[] = {pending.CommandList.Get()};
 	pending.Submission = m_rhi.SubmitCommandLists(ERhiQueueType::Graphics, commandLists);
-	m_memoryAllocator.ReleaseRecordingResource(sourceUse, pending.Submission);
+	if (sourceLifetime != nullptr)
+	{
+		sourceLifetime->Release(pending.Submission);
+	}
 	return pending.Submission.IsValid();
 }
 

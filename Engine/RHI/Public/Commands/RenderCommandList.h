@@ -13,10 +13,10 @@
 #include "../RHIAPI.h"
 
 #include <cstdint>
-#include <span>
 #include <string_view>
 #include <vector>
 
+class RhiRecordingResourceLifetime;
 class RenderBindingLayout;
 class RenderPipeline;
 class RayTracingPipeline;
@@ -42,7 +42,7 @@ public:
 	virtual ERhiQueueType GetQueueType() const noexcept = 0;
 	void TrackResource(RhiResourceHandle resource);
 
-	std::span<const RhiResourceHandle> GetTrackedResources() const noexcept { return m_trackedResources; }
+	bool TracksResource(RhiResourceHandle resource) const noexcept;
 
 	void ResolveTrackedResources(RhiSubmissionToken submissionToken) noexcept;
 	void ResetTrackedResources() noexcept;
@@ -100,9 +100,14 @@ public:
 protected:
 	RenderCommandList() noexcept = default;
 
-	virtual void OnResourceTrackingStarted(RhiResourceHandle resource) noexcept = 0;
-	virtual void OnResourceTrackingFinished(RhiResourceHandle resource, RhiSubmissionToken submissionToken) noexcept = 0;
+	virtual RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept = 0;
 
 private:
-	std::vector<RhiResourceHandle> m_trackedResources;
+	struct ResourceUse final
+	{
+		RhiResourceHandle Resource;
+		RhiRecordingResourceLifetime* Lifetime = nullptr;
+	};
+
+	std::vector<ResourceUse> m_trackedResources;
 };

@@ -2,10 +2,9 @@
 
 #include "Resources/RhiResourceHandles.h"
 #include "Memory/RhiMemoryTypes.h"
-#include "Commands/RhiQueue.h"
+#include "Memory/RhiRecordingResourceLifetime.h"
 #include "Vulkan/VulkanIncludes.h"
 
-#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -48,8 +47,7 @@ struct VulkanGpuAllocationRecord final
 	VulkanGpuMemoryAllocator* Owner = nullptr;
 	void* CpuMappedAddress = nullptr;
 	bool bPendingRelease = false;
-	RhiSubmissionState LastUse;
-	std::atomic<std::uint32_t> RecordingReferenceCount = 0;
+	RhiRecordingResourceLifetime RecordingLifetime;
 
 	VulkanGpuAllocationRecord() noexcept = default;
 	~VulkanGpuAllocationRecord() noexcept;
@@ -72,8 +70,7 @@ struct VulkanGpuMemoryBlockRecord final
 	std::wstring DebugName;
 	VulkanGpuMemoryAllocator* Owner = nullptr;
 	std::uint32_t AliasingResourceCount = 0;
-	RhiSubmissionState LastUse;
-	std::atomic<std::uint32_t> RecordingReferenceCount = 0;
+	RhiRecordingResourceLifetime RecordingLifetime;
 
 	VulkanGpuMemoryBlockRecord() noexcept = default;
 	~VulkanGpuMemoryBlockRecord() noexcept;

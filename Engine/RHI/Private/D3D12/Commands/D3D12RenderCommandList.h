@@ -2,12 +2,10 @@
 
 #include "Commands/RenderCommandList.h"
 #include "Commands/RhiCommandRecordingLease.h"
-#include "D3D12/Memory/D3D12RecordingResourceUseToken.h"
 
 #include <string_view>
 #include <d3d12.h>
 #include <cstdint>
-#include <vector>
 
 class D3D12RenderHardwareInterface;
 class D3D12RecordingUploadPage;
@@ -84,18 +82,11 @@ public:
 private:
 	friend class D3D12CommandRecordingContext;
 
-	struct RecordingResourceUse final
-	{
-		RhiResourceHandle Resource;
-		D3D12RecordingResourceUseToken Token;
-	};
-
 	void SetRecordingOwner(RhiCommandRecordingOwner owner) noexcept { m_recordingOwner = owner; }
 
 	static D3D12_GPU_VIRTUAL_ADDRESS ResolveRayTracingBufferAddress(const RhiRayTracingBufferBinding& binding) noexcept;
 	D3D12_RESOURCE_STATES ResolveResourceState(ResourceState state) const noexcept;
-	void OnResourceTrackingStarted(RhiResourceHandle resource) noexcept override;
-	void OnResourceTrackingFinished(RhiResourceHandle resource, RhiSubmissionToken submissionToken) noexcept override;
+	RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept override;
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	void BeginDiagnosticRecording() noexcept;
 	#endif
@@ -105,8 +96,6 @@ private:
 	D3D12RecordingUploadPage* m_recordingUploadPage = nullptr;
 	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
 	RhiCommandRecordingOwner m_recordingOwner = {};
-	std::vector<RecordingResourceUse> m_recordingResourceUses;
-	std::size_t m_recordingResourceReleaseIndex = 0;
 	const RayTracingPipeline* m_boundRayTracingPipeline = nullptr;
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<D3D12GpuCrashContext> m_gpuCrash;

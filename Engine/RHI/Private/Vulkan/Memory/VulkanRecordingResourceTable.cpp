@@ -1,5 +1,3 @@
-#include "Vulkan/VulkanPCH.h"
-
 #include "Vulkan/Memory/VulkanRecordingResourceTable.h"
 
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
@@ -38,7 +36,7 @@ VulkanRecordingResourceTable::ReadView::~ReadView() noexcept
 	{
 		if (entry.Record != nullptr)
 		{
-			VulkanRecordingResourceTable::ReleaseReference(*entry.Record);
+			entry.Record->RecordingLifetime.Release();
 		}
 	}
 }
@@ -101,7 +99,7 @@ bool VulkanRecordingResourceTable::Resolve(RhiGpuVirtualAddress address, VulkanR
 	return true;
 }
 
-VulkanRecordingResourceUseToken VulkanRecordingResourceTable::Retain(RhiResourceHandle resource) const noexcept
+RhiRecordingResourceLifetime* VulkanRecordingResourceTable::Retain(RhiResourceHandle resource) const noexcept
 {
 	const std::shared_ptr<const ReadView> readView = m_readView.load(std::memory_order_acquire);
 	if (readView == nullptr)
@@ -110,27 +108,7 @@ VulkanRecordingResourceUseToken VulkanRecordingResourceTable::Retain(RhiResource
 	}
 
 	const ResourceEntry* const entry = FindResourceEntry(*readView, resource);
-	return entry != nullptr && entry->Record != nullptr ? Retain(*entry->Record) : VulkanRecordingResourceUseToken{};
-}
-
-VulkanRecordingResourceUseToken VulkanRecordingResourceTable::Retain(VulkanGpuAllocationRecord& record) const noexcept
-{
-	RetainReference(record);
-
-	VulkanRecordingResourceUseToken use;
-	use.m_value = reinterpret_cast<std::uintptr_t>(&record);
-	return use;
-}
-
-void VulkanRecordingResourceTable::Release(VulkanRecordingResourceUseToken use, RhiSubmissionToken submissionToken) const noexcept
-{
-	if (!use)
-	{
-		return;
-	}
-
-	auto* const record = reinterpret_cast<VulkanGpuAllocationRecord*>(use.m_value);
-	ReleaseReference(*record, submissionToken);
+	return entry != nullptr ? entry->Record->RecordingLifetime.Retain() : nullptr;
 }
 
 std::shared_ptr<VulkanRecordingResourceTable::ReadView> VulkanRecordingResourceTable::BuildReadView(std::span<VulkanGpuAllocationRecord* const> records)
@@ -159,7 +137,7 @@ void VulkanRecordingResourceTable::CollectPublishedResources(std::span<VulkanGpu
 			continue;
 		}
 
-		RetainReference(*record);
+		record->RecordingLifetime.Retain();
 		readView.ResourcesByHandle.push_back(ResourceEntry{.Resource = BuildResource(*record), .Record = record, .PublicationOrder = publicationOrder++});
 	}
 }
@@ -173,7 +151,7 @@ void VulkanRecordingResourceTable::BuildAddressProjections(ReadView& readView)
 		if (resource.BufferDeviceAddress != 0)
 		{
 			readView.ResourcesByBufferAddress.push_back(
-			    AddressEntry{.LookupAddress = resource.BufferDeviceAddress, .ResourceIndex = resourceIndex, .PublicationOrder = resourceEntry.PublicationOrder});
+				AddressEntry{.LookupAddress = resource.BufferDeviceAddress, .ResourceIndex = resourceIndex, .PublicationOrder = resourceEntry.PublicationOrder});
 		}
 		if (resource.DeviceAddress != 0)
 		{
@@ -242,49 +220,18 @@ bool VulkanRecordingResourceTable::AddressEntryPrecedes(const AddressEntry& left
 VulkanRecordingResource VulkanRecordingResourceTable::BuildResource(const VulkanGpuAllocationRecord& record) noexcept
 {
 	return VulkanRecordingResource{
-	    .Buffer = record.Buffer,
-	    .Image = record.Image,
-	    .AccelerationStructure = record.AccelerationStructure,
-	    .DeviceAddress = record.DeviceAddress,
-	    .BufferDeviceAddress = record.BufferDeviceAddress,
-	    .ResourceHandleValue = reinterpret_cast<std::uintptr_t>(GetVulkanResourceHandle(record).Value),
-	    .ResourceSizeInBytes = record.ResourceSizeInBytes,
-	    .Format = record.Format,
-	    .Extent = record.Extent,
-	    .AspectMask = record.AspectMask,
-	    .Usage = record.Usage,
-	    .AccelerationStructureType = record.AccelerationStructureType,
-	    .ResourceKind = record.ResourceKind};
-}
-
-void VulkanRecordingResourceTable::RetainReference(VulkanGpuAllocationRecord& record) noexcept
-{
-	record.RecordingReferenceCount.fetch_add(1, std::memory_order_relaxed);
-	if (record.ParentMemoryBlock != nullptr)
-	{
-		record.ParentMemoryBlock->RecordingReferenceCount.fetch_add(1, std::memory_order_relaxed);
-	}
-}
-
-void VulkanRecordingResourceTable::ReleaseReference(VulkanGpuAllocationRecord& record) noexcept
-{
-	if (record.ParentMemoryBlock != nullptr)
-	{
-		const std::uint32_t previousBlockReferences = record.ParentMemoryBlock->RecordingReferenceCount.fetch_sub(1, std::memory_order_relaxed);
-		assert(previousBlockReferences != 0);
-	}
-
-	const std::uint32_t previousReferences = record.RecordingReferenceCount.fetch_sub(1, std::memory_order_relaxed);
-	assert(previousReferences != 0);
-}
-
-void VulkanRecordingResourceTable::ReleaseReference(VulkanGpuAllocationRecord& record, RhiSubmissionToken submissionToken) noexcept
-{
-	record.LastUse.MarkUsed(submissionToken);
-	if (record.ParentMemoryBlock != nullptr)
-	{
-		record.ParentMemoryBlock->LastUse.MarkUsed(submissionToken);
-	}
-
-	ReleaseReference(record);
+		.Buffer = record.Buffer,
+		.Image = record.Image,
+		.AccelerationStructure = record.AccelerationStructure,
+		.DeviceAddress = record.DeviceAddress,
+		.BufferDeviceAddress = record.BufferDeviceAddress,
+		.ResourceHandleValue = reinterpret_cast<std::uintptr_t>(GetVulkanResourceHandle(record).Value),
+		.ResourceSizeInBytes = record.ResourceSizeInBytes,
+		.Format = record.Format,
+		.Extent = record.Extent,
+		.AspectMask = record.AspectMask,
+		.Usage = record.Usage,
+		.AccelerationStructureType = record.AccelerationStructureType,
+		.ResourceKind = record.ResourceKind
+	};
 }

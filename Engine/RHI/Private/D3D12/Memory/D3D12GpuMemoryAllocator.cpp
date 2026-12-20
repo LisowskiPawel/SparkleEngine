@@ -279,6 +279,7 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAliasin
 	record->Resource = std::move(resource);
 	record->Allocation = heap.Allocation;
 	record->ParentHeap = &heap;
+	record->RecordingLifetime.SetParent(heap.RecordingLifetime);
 	record->Owner = this;
 	record->Category = RhiMemoryCategory::TransientResource;
 	record->ResidencyClass = RhiMemoryResidencyClass::Transient;
@@ -353,20 +354,15 @@ void D3D12GpuMemoryAllocator::ClearRecordingReadView() noexcept
 	m_recordingResources->Publish(std::span<D3D12GpuAllocationRecord* const>{});
 }
 
-D3D12RecordingResourceUseToken D3D12GpuMemoryAllocator::RetainRecordingResource(RhiResourceHandle resource) const noexcept
+RhiRecordingResourceLifetime* D3D12GpuMemoryAllocator::RetainRecordingResource(RhiResourceHandle resource) const noexcept
 {
 	return m_recordingResources->Retain(resource);
 }
 
-D3D12RecordingResourceUseToken D3D12GpuMemoryAllocator::RetainCoordinatorRecordingResource(RhiResourceHandle resource) const noexcept
+RhiRecordingResourceLifetime* D3D12GpuMemoryAllocator::RetainCoordinatorRecordingResource(RhiResourceHandle resource) const noexcept
 {
 	D3D12GpuAllocationRecord* const record = FindAllocationRecord(static_cast<ID3D12Resource*>(resource.Value));
-	return record != nullptr ? m_recordingResources->Retain(*record) : D3D12RecordingResourceUseToken{};
-}
-
-void D3D12GpuMemoryAllocator::ReleaseRecordingResource(D3D12RecordingResourceUseToken use, RhiSubmissionToken submissionToken) const noexcept
-{
-	m_recordingResources->Release(use, submissionToken);
+	return record != nullptr ? record->RecordingLifetime.Retain() : nullptr;
 }
 
 void D3D12GpuMemoryAllocator::RegisterAllocationRecord(D3D12GpuAllocationRecord& record) noexcept

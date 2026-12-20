@@ -256,8 +256,7 @@ void D3D12UploadService::DrainCompletedUploads() noexcept
 				return true;
 			}
 
-			const bool bNoRecordingReferences = stagingResource->RecordingReferenceCount.load(std::memory_order_relaxed) == 0;
-			return bNoRecordingReferences && stagingResource->LastUse.IsComplete(completedValues);
+			return stagingResource->RecordingLifetime.CanRetire(completedValues);
 		});
 
 	m_pendingUploads.erase(firstPending, m_pendingUploads.end());

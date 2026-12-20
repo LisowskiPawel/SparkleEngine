@@ -2,7 +2,6 @@
 
 #include "D3D12/Descriptors/D3D12DescriptorHandle.h"
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
-#include "D3D12/Memory/D3D12RecordingResourceUseToken.h"
 #include "Device/RenderHardwareInterface.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
@@ -13,6 +12,7 @@
 #include <cstdint>
 #include <memory>
 
+class RhiRecordingResourceLifetime;
 class D3D12DescriptorHeapManager;
 class D3D12UploadService;
 class D3D12BackBufferPresentation;
@@ -79,8 +79,7 @@ private:
 
 	D3D12_CPU_DESCRIPTOR_HANDLE ResolveDescriptorTableCpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
 	D3D12_GPU_DESCRIPTOR_HANDLE ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
-	D3D12RecordingResourceUseToken BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept;
-	void EndResourceTracking(D3D12RecordingResourceUseToken use, RhiSubmissionToken submissionToken) noexcept;
+	RhiRecordingResourceLifetime* BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept;
 
 	std::unique_ptr<D3D12InteropService> m_interopService;
 	std::unique_ptr<RhiPresentationServiceAdapter<D3D12BackBufferPresentation>> m_presentationService;

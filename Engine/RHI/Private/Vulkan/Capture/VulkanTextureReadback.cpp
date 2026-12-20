@@ -122,15 +122,18 @@ bool VulkanTextureReadback::RecordReadbackCopy(PendingReadback& pending, const R
 
 bool VulkanTextureReadback::SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept
 {
-	VulkanRecordingResourceUseToken sourceUse = m_memoryAllocator.RetainRecordingResource(source);
-	if (!sourceUse)
+	auto* sourceLifetime = m_memoryAllocator.RetainRecordingResource(source);
+	if (sourceLifetime == nullptr)
 	{
-		sourceUse = m_memoryAllocator.RetainCoordinatorRecordingResource(source);
+		sourceLifetime = m_memoryAllocator.RetainCoordinatorRecordingResource(source);
 	}
 
 	const VulkanQueueSubmission submission{.CommandBuffers = std::span<const VkCommandBuffer>(&pending.CommandBuffer, 1)};
 	pending.Submission = m_rhi.GetCommandQueue(ERhiQueueType::Graphics).Submit(submission);
-	m_memoryAllocator.ReleaseRecordingResource(sourceUse, pending.Submission);
+	if (sourceLifetime != nullptr)
+	{
+		sourceLifetime->Release(pending.Submission);
+	}
 	return pending.Submission.IsValid();
 }
 

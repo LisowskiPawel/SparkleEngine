@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Resources/RhiResourceDesc.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/VulkanIncludes.h"
 
@@ -21,15 +20,4 @@ struct VulkanRecordingResource final
 	VkFlags Usage = 0;
 	VkAccelerationStructureTypeKHR AccelerationStructureType = VK_ACCELERATION_STRUCTURE_TYPE_MAX_ENUM_KHR;
 	VulkanGpuAllocationResourceKind ResourceKind = VulkanGpuAllocationResourceKind::Unknown;
-};
-
-class VulkanRecordingResourceUseToken final
-{
-public:
-	constexpr explicit operator bool() const noexcept { return m_value != 0; }
-
-private:
-	friend class VulkanRecordingResourceTable;
-
-	std::uintptr_t m_value = 0;
 };

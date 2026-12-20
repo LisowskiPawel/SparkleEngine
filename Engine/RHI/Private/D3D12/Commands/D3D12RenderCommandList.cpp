@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "D3D12/Commands/D3D12RenderCommandList.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
@@ -11,7 +9,6 @@
 #endif
 #include "D3D12/Pipeline/D3D12BindingLayout.h"
 #include "D3D12/Pipeline/D3D12Pipeline.h"
-#include "Core/Public/Diagnostics/Verify.h"
 #include "Interop/RhiInteropService.h"
 
 #include <algorithm>
@@ -19,15 +16,12 @@
 #include <cassert>
 #include <string>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RenderCommandListLogger, "RHI.D3D12.CommandList");
-
 D3D12RenderCommandList::D3D12RenderCommandList(D3D12RenderHardwareInterface& owner, ID3D12GraphicsCommandList7* commandList, ERhiQueueType queueType) noexcept :
 	m_owner(owner),
 	m_commandList(commandList),
 	m_queueType(queueType)
 {
 	assert(commandList != nullptr);
-	m_recordingResourceUses.reserve(32);
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	m_gpuCrash = D3D12GpuCrashContext::CreateIfEnabled(commandList, queueType);
 	#endif
@@ -40,30 +34,9 @@ ERhiBackendApi D3D12RenderCommandList::GetBackendApi() const noexcept
 	return ERhiBackendApi::D3D12;
 }
 
-void D3D12RenderCommandList::OnResourceTrackingStarted(RhiResourceHandle resource) noexcept
+RhiRecordingResourceLifetime* D3D12RenderCommandList::RetainResource(RhiResourceHandle resource) noexcept
 {
-	const D3D12RecordingResourceUseToken use = m_owner.BeginResourceTracking(resource, m_recordingOwner.IsCoordinator());
-	m_recordingResourceUses.push_back(RecordingResourceUse{.Resource = resource, .Token = use});
-}
-
-void D3D12RenderCommandList::OnResourceTrackingFinished(RhiResourceHandle resource, RhiSubmissionToken submissionToken) noexcept
-{
-	if (m_recordingResourceReleaseIndex >= m_recordingResourceUses.size())
-	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 command-list resource tracking finished without a matching retained resource.");
-	}
-	const RecordingResourceUse& use = m_recordingResourceUses[m_recordingResourceReleaseIndex++];
-	if (use.Resource.Value != resource.Value)
-	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 command-list resource tracking release order does not match its recording order.");
-	}
-	m_owner.EndResourceTracking(use.Token, submissionToken);
-
-	if (m_recordingResourceReleaseIndex == m_recordingResourceUses.size())
-	{
-		m_recordingResourceUses.clear();
-		m_recordingResourceReleaseIndex = 0;
-	}
+	return m_owner.BeginResourceTracking(resource, m_recordingOwner.IsCoordinator());
 }
 
 NativeGraphicsCommandListHandle D3D12RenderCommandList::GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept

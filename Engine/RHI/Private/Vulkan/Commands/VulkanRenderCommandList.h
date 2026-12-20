@@ -100,12 +100,6 @@ private:
 		VkDeviceSize Range = VK_WHOLE_SIZE;
 	};
 
-	struct RecordingResourceUse final
-	{
-		RhiResourceHandle Resource;
-		VulkanRecordingResourceUseToken Token;
-	};
-
 	struct ShaderBindingState final
 	{
 		const VulkanBindingLayout* Layout = nullptr;
@@ -135,8 +129,7 @@ private:
 
 	void CloseOpenRendering() noexcept;
 	void SetNativeCommandBuffer(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& debugEvents) noexcept;
-	void OnResourceTrackingStarted(RhiResourceHandle resource) noexcept override;
-	void OnResourceTrackingFinished(RhiResourceHandle resource, RhiSubmissionToken submissionToken) noexcept override;
+	RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept override;
 
 	static const CompiledBinding* FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept;
 	VulkanResourceStateMapping ResolveResourceState(ResourceState state) const noexcept;
@@ -197,8 +190,6 @@ private:
 	std::vector<RhiDescriptorTableBinding> m_retainedDescriptorTables;
 	std::vector<RhiGpuDescriptorHandle> m_retainedDescriptorHandles;
 	std::vector<VkBuffer> m_retainedDescriptorBuffers;
-	std::vector<RecordingResourceUse> m_recordingResourceUses;
-	std::size_t m_recordingResourceReleaseIndex = 0;
 	VulkanDebugEventFunctions m_debugEvents = {};
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	GpuCrashScopes m_gpuCrashScopes;

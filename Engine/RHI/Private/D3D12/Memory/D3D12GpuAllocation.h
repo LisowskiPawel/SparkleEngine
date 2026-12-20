@@ -2,13 +2,12 @@
 
 #include "Resources/RhiResourceHandles.h"
 #include "Memory/RhiMemoryTypes.h"
-#include "Commands/RhiQueue.h"
+#include "Memory/RhiRecordingResourceLifetime.h"
 
 #include <cstdint>
 #include <d3d12.h>
 #include <wrl/client.h>
 
-#include <atomic>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -33,8 +32,7 @@ struct D3D12GpuAllocationRecord final
 	bool bIsMapped = false;
 	bool bPendingRelease = false;
 	void* CpuMappedAddress = nullptr;
-	RhiSubmissionState LastUse;
-	std::atomic<std::uint32_t> RecordingReferenceCount = 0;
+	RhiRecordingResourceLifetime RecordingLifetime;
 
 	D3D12GpuAllocationRecord() noexcept = default;
 	~D3D12GpuAllocationRecord() noexcept;
@@ -53,8 +51,7 @@ struct D3D12GpuHeapRecord final
 	std::wstring DebugName;
 	D3D12GpuMemoryAllocator* Owner = nullptr;
 	std::uint32_t AliasingResourceCount = 0;
-	RhiSubmissionState LastUse;
-	std::atomic<std::uint32_t> RecordingReferenceCount = 0;
+	RhiRecordingResourceLifetime RecordingLifetime;
 
 	D3D12GpuHeapRecord() noexcept = default;
 	~D3D12GpuHeapRecord() noexcept;
