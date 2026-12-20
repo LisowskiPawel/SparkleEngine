@@ -3,7 +3,6 @@
 #include "CookedSceneBuild.h"
 #include "CookedMeshAssetWriter.h"
 #include "WriteOzzArchive.h"
-#include "CookedSceneManifestWriter.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "MaterialCooker.h"
@@ -18,27 +17,17 @@ std::vector<Files::FilePublication> CookedSceneGenerationWriter::Stage(const Coo
 	{
 		return products.emplace_back(publisher.StageFile(output)).StagedPath;
 	};
-	for (const auto& asset : build.outputs.meshAssets)
+	const auto stageAssets = [&](const auto& assets, Paths::CookedResourceKind kind, auto write)
 	{
-		const auto& stagedPath = stage(Paths::CookedResource(Paths::CookedResourceKind::Mesh, asset.assetId));
-		CookedMeshAssetWriter::Write(asset, stagedPath);
-	}
-	for (const auto& asset : build.outputs.materialAssets)
-	{
-		const auto& stagedPath = stage(Paths::CookedResource(Paths::CookedResourceKind::Material, asset.assetId));
-		MaterialCooker::WriteMaterialAsset(asset, stagedPath);
-	}
-	for (const auto& asset : build.outputs.skeletonAssets)
-	{
-		const auto& stagedPath = stage(Paths::CookedResource(Paths::CookedResourceKind::Skeleton, asset.assetId));
-		WriteCookedSkeleton(asset, stagedPath);
-	}
-	for (const auto& asset : build.outputs.animationAssets)
-	{
-		const auto& stagedPath = stage(Paths::CookedResource(Paths::CookedResourceKind::Animation, asset.assetId));
-		WriteCookedAnimation(asset, stagedPath);
-	}
-	const auto& stagedPath = stage(Paths::CookedSceneAsset(sceneAsset));
-	CookedSceneManifestWriter::Write(build.manifest, stagedPath);
+		for (const auto& asset : assets)
+		{
+			write(asset, stage(Paths::CookedResource(kind, asset.assetId)));
+		}
+	};
+	stageAssets(build.outputs.meshAssets, Paths::CookedResourceKind::Mesh, CookedMeshAssetWriter::Write);
+	stageAssets(build.outputs.materialAssets, Paths::CookedResourceKind::Material, MaterialCooker::WriteMaterialAsset);
+	stageAssets(build.outputs.skeletonAssets, Paths::CookedResourceKind::Skeleton, WriteCookedSkeleton);
+	stageAssets(build.outputs.animationAssets, Paths::CookedResourceKind::Animation, WriteCookedAnimation);
+	Assets::WriteCookedSceneManifest(stage(Paths::CookedSceneAsset(sceneAsset)), build.manifest);
 	return products;
 }

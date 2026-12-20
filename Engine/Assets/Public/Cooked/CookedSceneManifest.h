@@ -8,12 +8,16 @@
 
 #include <DirectXMath.h>
 
+#include <filesystem>
 #include <limits>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace Assets
 {
+	class CookedAssetAllocationBudget;
+
 	inline constexpr std::uint32_t kCookedSceneManifestMagic = 0x454E4353u; // SCNE
 	inline constexpr std::uint32_t kInvalidCookedMaterialAssetIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kInvalidCookedSceneInstanceGroupIndex = (std::numeric_limits<std::uint32_t>::max)();
@@ -149,6 +153,8 @@ namespace Assets
 	};
 
 	SPARKLE_ASSETS_API std::optional<std::uint64_t> MeasureCookedSceneManifest(const CookedSceneManifestHeader& header) noexcept;
+	SPARKLE_ASSETS_API CookedSceneManifest ReadCookedSceneManifest(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget);
+	SPARKLE_ASSETS_API void WriteCookedSceneManifest(const std::filesystem::path& path, const CookedSceneManifest& manifest);
 	SPARKLE_ASSETS_API void ValidateCookedSceneManifest(const CookedSceneManifest& manifest);
 }
 
