@@ -1,6 +1,8 @@
 #include "../PCH.h"
 #include "Streamline/StreamlineDlssOptions.h"
 
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineDlssOptionsLogger, "Renderer.Streamline.DLSS");
+
 sl::DLSSMode ToStreamlineDlssMode(EUpscalerQualityMode mode) noexcept
 {
 	switch (mode)
@@ -35,5 +37,10 @@ sl::DLSSOptions BuildStreamlineDlssOptions(EUpscalerQualityMode qualityMode, Ren
 bool ConfigureStreamlineDlss(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent) noexcept
 {
 	const auto options = BuildStreamlineDlssOptions(qualityMode, outputExtent);
-	return slDLSSSetOptions(viewport, options) == sl::Result::eOk;
+	const sl::Result result = slDLSSSetOptions(viewport, options);
+	if (result != sl::Result::eOk)
+	{
+		SPDLOG_LOGGER_ERROR(g_streamlineDlssOptionsLogger, "DLSS rejected the output extent {}x{}. SDK result {}.", outputExtent.Width, outputExtent.Height, static_cast<int>(result));
+	}
+	return result == sl::Result::eOk;
 }

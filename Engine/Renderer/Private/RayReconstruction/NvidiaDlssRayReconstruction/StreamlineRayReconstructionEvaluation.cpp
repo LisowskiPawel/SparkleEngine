@@ -1,11 +1,14 @@
 #include "RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionEvaluation.h"
 
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Streamline/StreamlineDlssOptions.h"
 #include "Streamline/StreamlineFrameEvaluation.h"
 #include "Streamline/StreamlineResourceInterop.h"
 #include "Streamline/StreamlineViewConstants.h"
 
 #include <sl_dlss_d.h>
+
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineRayReconstructionLogger, "Renderer.Streamline.DLSS_RR");
 
 static bool ConfigureRayReconstruction(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent, const ViewCameraUniformData& camera) noexcept
 {
@@ -24,7 +27,17 @@ static bool ConfigureRayReconstruction(sl::ViewportHandle viewport, EUpscalerQua
 	options.ultraQualityPreset = sl::DLSSDPreset::ePresetD;
 	options.worldToCameraView = ToStreamlineMatrix(camera.ViewMTX);
 	options.cameraViewToWorld = ToStreamlineMatrix(camera.InvViewMTX);
-	return slDLSSDSetOptions(viewport, options) == sl::Result::eOk;
+	const sl::Result result = slDLSSDSetOptions(viewport, options);
+	if (result != sl::Result::eOk)
+	{
+		SPDLOG_LOGGER_ERROR(
+			g_streamlineRayReconstructionLogger,
+			"Ray Reconstruction rejected the output extent {}x{}. SDK result {}.",
+			outputExtent.Width,
+			outputExtent.Height,
+			static_cast<int>(result));
+	}
+	return result == sl::Result::eOk;
 }
 
 bool EvaluateStreamlineRayReconstructionFrame(
@@ -34,7 +47,7 @@ bool EvaluateStreamlineRayReconstructionFrame(
 	const StreamlineFrameResources& resources,
 	RenderViewportExtent outputExtent)
 {
-	StreamlineFrameEvaluation frameEvaluation(viewport, resources.GetCommandList());
+	StreamlineFrameEvaluation frameEvaluation(viewport, resources);
 	if (!frameEvaluation.AcquireFrameToken(frameInput.FrameId))
 	{
 		return false;
@@ -45,16 +58,10 @@ bool EvaluateStreamlineRayReconstructionFrame(
 		return false;
 	}
 
-	const bool bConfigured = ConfigureRayReconstruction(viewport, qualityMode, outputExtent, frameInput.Camera);
-	if (!bConfigured || !frameEvaluation.SetViewConstants(frameInput))
+	if (!ConfigureRayReconstruction(viewport, qualityMode, outputExtent, frameInput.Camera))
 	{
 		return false;
 	}
 
-	if (resources.TagForFrame(frameEvaluation.GetFrameToken(), viewport) != sl::Result::eOk)
-	{
-		return false;
-	}
-
-	return frameEvaluation.Evaluate(sl::kFeatureDLSS_RR);
+	return frameEvaluation.Evaluate(sl::kFeatureDLSS_RR, frameInput);
 }

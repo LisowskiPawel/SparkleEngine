@@ -4,36 +4,28 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "ToolConsole.h"
 
-#include <TaskScheduler_c.h>
+#include <TaskScheduler.h>
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <exception>
 #include <format>
 #include <limits>
-#include <memory>
 #include <mutex>
-#include <new>
 #include <optional>
 #include <thread>
 #include <vector>
 
 namespace Cooking
 {
-	std::uint32_t CookWorkerCount() noexcept
-	{
-		const auto hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
-		return std::clamp(hardwareThreads - 1, 1u, 4u);
-	}
-
 	class CookProgress final
 	{
 	public:
 		CookProgress(std::string_view label, std::size_t total, std::uint32_t workers, const std::function<const std::filesystem::path&(std::size_t)>& source) :
-		    m_label(label),
-		    m_total(total),
-		    m_reportEvery(1 + (total - 1) / 10),
-		    m_source(source)
+			m_label(label),
+			m_total(total),
+			m_reportEvery(1 + (total - 1) / 10),
+			m_source(source)
 		{
 			m_active.reserve(std::min<std::size_t>(workers, total));
 		}
@@ -153,9 +145,8 @@ namespace Cooking
 		CookProgress& Progress;
 	};
 
-	static void PrepareRange(std::uint32_t begin, std::uint32_t end, std::uint32_t, void* context) noexcept
+	static void PrepareRange(CookWork& work, std::uint32_t begin, std::uint32_t end) noexcept
 	{
-		auto& work = *static_cast<CookWork*>(context);
 		for (auto index = begin; index < end; ++index)
 		{
 			work.Progress.Start(index);
@@ -173,41 +164,21 @@ namespace Cooking
 
 	static void PrepareParallel(std::uint32_t taskCount, std::uint32_t workers, CookWork& work)
 	{
-		auto scheduler = std::unique_ptr<enkiTaskScheduler, decltype(&enkiDeleteTaskScheduler)>(enkiNewTaskScheduler(), enkiDeleteTaskScheduler);
-		if (!scheduler)
-		{
-			throw std::bad_alloc();
-		}
-		auto config = enkiGetTaskSchedulerConfig(scheduler.get());
-		config.numTaskThreadsToCreate = std::min(workers, taskCount) - 1;
-		config.numExternalTaskThreads = 0;
-		char error[256]{};
-		if (!enkiTryInitTaskSchedulerWithConfig(scheduler.get(), config, error, sizeof(error)))
-		{
-			throw Diagnostics::Error(error);
-		}
-
-		const auto deleteRange = [&scheduler](enkiTaskSet* task)
-		{
-			enkiDeleteTaskSet(scheduler.get(), task);
-		};
-		std::unique_ptr<enkiTaskSet, decltype(deleteRange)> range(enkiCreateTaskSet(scheduler.get(), PrepareRange), deleteRange);
-		if (!range)
-		{
-			throw std::bad_alloc();
-		}
-		enkiSetParamsTaskSet(range.get(), {&work, taskCount, 1, 0});
-		enkiAddTaskSet(scheduler.get(), range.get());
-		enkiWaitForTaskSet(scheduler.get(), range.get());
+		enki::TaskScheduler scheduler;
+		auto config = scheduler.GetConfig();
+		config.numTaskThreadsToCreate = workers - 1;
+		scheduler.Initialize(config);
+		enki::TaskSet range(taskCount, [&work](enki::TaskSetPartition partition, std::uint32_t) { PrepareRange(work, partition.start, partition.end); });
+		scheduler.AddTaskSetToPipe(&range);
+		scheduler.WaitforTask(&range);
 	}
 
 	static void PrepareCookItems(std::uint32_t count, std::uint32_t workers, CookWork& work)
 	{
 		const std::jthread watch([&progress = work.Progress](std::stop_token stop) { progress.Watch(stop); });
-		const bool bSerial = workers == 1 || count == 1;
-		if (bSerial)
+		if (workers == 1)
 		{
-			PrepareRange(0, count, 0, &work);
+			PrepareRange(work, 0, count);
 		}
 		else
 		{
@@ -239,11 +210,10 @@ namespace Cooking
 	}
 
 	void RunCookRange(
-	    std::string_view label,
-	    std::size_t count,
-	    std::uint32_t workers,
-	    const std::function<void(std::size_t)>& prepare,
-	    const std::function<const std::filesystem::path&(std::size_t)>& source)
+		std::string_view label,
+		std::size_t count,
+		const std::function<void(std::size_t)>& prepare,
+		const std::function<const std::filesystem::path&(std::size_t)>& source)
 	{
 		if (count > (std::numeric_limits<std::uint32_t>::max)())
 		{
@@ -254,6 +224,9 @@ namespace Cooking
 			return;
 		}
 
+		const auto hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
+		const auto workerLimit = std::clamp(hardwareThreads - 1, 1u, 4u);
+		const auto workers = (std::min)(workerLimit, static_cast<std::uint32_t>(count));
 		CookProgress progress(label, count, workers, source);
 		CookWork work{prepare, std::vector<std::exception_ptr>(count), progress};
 		PrepareCookItems(static_cast<std::uint32_t>(count), workers, work);

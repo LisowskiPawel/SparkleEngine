@@ -163,7 +163,6 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 	Cooking::RunCookRange(
 		"Scenes prepared",
 		sources.size(),
-		Cooking::CookWorkerCount(),
 		[&](std::size_t index)
 		{
 			const auto source = sources[index];

@@ -1,29 +1,25 @@
 #pragma once
 
-#include "RHI/Public/Interop/RhiNativeHandles.h"
-
 #include <cstdint>
-
-struct ImageProviderFrameInput;
 
 #include <sl.h>
 
-// Owns the common Streamline evaluation sequence shared by image providers:
-// frame-token acquisition, view constants, and feature dispatch.
+class StreamlineFrameResources;
+struct ImageProviderFrameInput;
+
 class StreamlineFrameEvaluation final
 {
 public:
-	StreamlineFrameEvaluation(sl::ViewportHandle viewport, NativeGraphicsCommandListHandle commandList) noexcept;
+	StreamlineFrameEvaluation(sl::ViewportHandle viewport, const StreamlineFrameResources& resources) noexcept;
 
 	bool AcquireFrameToken(std::uint64_t frameId) noexcept;
-	bool SetViewConstants(const ImageProviderFrameInput& frameInput) noexcept;
-	bool Evaluate(sl::Feature feature) noexcept;
-
-	const sl::FrameToken& GetFrameToken() const noexcept { return *m_frameToken; }
+	bool Evaluate(sl::Feature feature, const ImageProviderFrameInput& frameInput) noexcept;
 
 private:
-	sl::FrameToken* m_frameToken = nullptr;
+	sl::Result SetViewConstants(const ImageProviderFrameInput& frameInput) const noexcept;
 
-	sl::ViewportHandle m_viewport = {};
-	sl::CommandBuffer* m_commandBuffer = nullptr;
+	const StreamlineFrameResources& m_resources;
+	sl::ViewportHandle m_viewport;
+	sl::CommandBuffer* m_commandBuffer;
+	sl::FrameToken* m_frameToken = nullptr;
 };

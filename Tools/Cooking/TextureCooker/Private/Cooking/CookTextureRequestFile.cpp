@@ -96,7 +96,6 @@ static void CookTextureProducts(std::span<const TextureCookRequest> requests, co
 	Cooking::RunCookRange(
 		"Textures prepared",
 		requests.size(),
-		Cooking::CookWorkerCount(),
 		[&](std::size_t index) { CookTextureAsset(requests[index], sources[index], stagedPaths[index], processingMemory); },
 		[&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
 	publisher.Publish();

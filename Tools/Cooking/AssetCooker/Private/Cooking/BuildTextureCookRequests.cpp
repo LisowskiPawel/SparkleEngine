@@ -46,17 +46,16 @@ ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan)
 	const std::filesystem::path requestPath[]{plan.projectRoot / "TextureCookRequests.txt"};
 	inputs.merge(ObserveCookFiles(requestPath, plan.observedBefore));
 	Cooking::RunCookRange(
-	    "Scenes scanned for textures",
-	    scenes.size(),
-	    Cooking::CookWorkerCount(),
-	    [&](std::size_t index)
-	    {
-		    const auto& entry = plan.sceneEntries[index];
-		    const auto scene = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
-		    scenes[index].requests = MaterialCooker::CollectTextureCookRequests(scene.materials);
-		    scenes[index].inputs = ObserveSceneInputs(scene, plan.observedBefore);
-	    },
-	    [&](std::size_t index) -> const std::filesystem::path& { return plan.sceneEntries[index].sourcePath; });
+		"Scenes scanned for textures",
+		scenes.size(),
+		[&](std::size_t index)
+		{
+			const auto& entry = plan.sceneEntries[index];
+			const auto scene = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
+			scenes[index].requests = MaterialCooker::CollectTextureCookRequests(scene.materials);
+			scenes[index].inputs = ObserveSceneInputs(scene, plan.observedBefore);
+		},
+		[&](std::size_t index) -> const std::filesystem::path& { return plan.sceneEntries[index].sourcePath; });
 
 	for (auto& scene : scenes)
 	{

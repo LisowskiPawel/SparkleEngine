@@ -238,9 +238,11 @@ scheduler are outside this pass. A second compatibility world or generic adapter
 | **Renderer render scene and RHI** | Render-thread-owned RenderScene applies admitted updates and owns its render representation. Renderer retains its separate owners for cache/residency, GPU scene preparation and history. RHI owns native contexts, resource/descriptor lifetime and submission on both APIs. Preserve independent render preparation and recording, explicit waits and all-queue retirement. Changing ECS storage must not require changes to native backend interfaces or synchronize every frame at the GPU.                                            |
 
 Start
-from [EntityRegistry and its typed rows](../../Engine/GameFramework/Private/World/ECS/EntityRegistry.h), [ComponentStorage](../../Engine/GameFramework/Private/World/ECS/ComponentStorage.h), [frame ranges](../../Engine/GameFramework/Private/World/Systems/GameWorldSystems.cpp), [read-view publication](../../Engine/GameFramework/Private/World/GameWorldPublication.cpp)
-and [frame extraction](../../Engine/GameFramework/Private/World/Extraction/RenderFrameSubmissionExtractor.cpp). The
-current registry appends level-local slots and stores camera, light and mesh rows. The published rows use copy-on-write.
+from [GameWorldState](../../Engine/GameFramework/Private/World/GameWorldState.h), [ComponentStorage](../../Engine/GameFramework/Private/World/ECS/ComponentStorage.h), [frame ranges](../../Engine/GameFramework/Private/World/Systems/GameWorldSystems.cpp), [read-view publication](../../Engine/GameFramework/Private/World/GameWorldPublication.cpp)
+and [frame extraction](../../Engine/GameFramework/Private/World/Extraction/RenderFrameSubmissionExtractor.cpp).
+GameWorldState
+allocates level-local slots and owns the camera, light and mesh rows. ComponentStorage copies a row array on the first
+edit while a published view still holds it.
 Mesh rows, bindings and worker outputs already rely on the same dense order. Investigate duplicate data,
 lookup/forwarding steps and avoidable whole-row copies before changing that representation. Prefer concrete scene
 storage. Review the existing ComponentStorage template against its actual callers and copy-on-write invariant. Keep it

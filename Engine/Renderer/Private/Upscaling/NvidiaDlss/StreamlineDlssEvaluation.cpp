@@ -3,7 +3,6 @@
 
 #include "Streamline/StreamlineDlssOptions.h"
 #include "Streamline/StreamlineFrameEvaluation.h"
-#include "Streamline/StreamlineResourceInterop.h"
 
 #include <sl_dlss.h>
 
@@ -27,35 +26,16 @@ bool EvaluateStreamlineDlssFrame(
 	const StreamlineFrameResources& resources,
 	RenderViewportExtent outputExtent)
 {
-	StreamlineFrameEvaluation frameEvaluation(viewport, resources.GetCommandList());
+	StreamlineFrameEvaluation frameEvaluation(viewport, resources);
 	if (!frameEvaluation.AcquireFrameToken(frameInput.FrameId))
 	{
-		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "DLSS could not acquire the frame token for frame {}.", frameInput.FrameId);
 		return false;
 	}
 
 	if (!ConfigureStreamlineDlss(viewport, qualityMode, outputExtent))
 	{
-		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "DLSS rejected the output extent {}x{}.", outputExtent.Width, outputExtent.Height);
-		return false;
-	}
-	if (!frameEvaluation.SetViewConstants(frameInput))
-	{
-		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "DLSS rejected the view constants for frame {}.", frameInput.FrameId);
 		return false;
 	}
 
-	const sl::Result tagResult = resources.TagForFrame(frameEvaluation.GetFrameToken(), viewport);
-	if (tagResult != sl::Result::eOk)
-	{
-		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "DLSS resource tagging failed with SDK result {}.", static_cast<int>(tagResult));
-		return false;
-	}
-
-	const bool bEvaluated = frameEvaluation.Evaluate(sl::kFeatureDLSS);
-	if (!bEvaluated)
-	{
-		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "Streamline rejected DLSS evaluation for frame {}.", frameInput.FrameId);
-	}
-	return bEvaluated;
+	return frameEvaluation.Evaluate(sl::kFeatureDLSS, frameInput);
 }
