@@ -5,6 +5,7 @@
 #include "Streamline/StreamlineResourceInterop.h"
 #include "Streamline/StreamlineViewConstants.h"
 
+#include <atomic>
 #include <cassert>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineFrameEvaluationLogger, "Renderer.Streamline.Evaluation");
@@ -69,6 +70,16 @@ bool StreamlineFrameEvaluation::Evaluate(sl::Feature feature, const ImageProvide
 
 	const sl::BaseStructure* inputs[] = {&m_viewport};
 	const sl::Result evaluated = slEvaluateFeature(feature, *m_frameToken, inputs, static_cast<std::uint32_t>(std::size(inputs)), m_commandBuffer);
+	// Streamline reports budget pressure after successful feature evaluation.
+	if (evaluated == sl::Result::eWarnOutOfVRAM)
+	{
+		static std::atomic_bool bReportedBudgetWarning{false};
+		if (!bReportedBudgetWarning.exchange(true, std::memory_order_relaxed))
+		{
+			SPDLOG_LOGGER_WARN(g_streamlineFrameEvaluationLogger, "Streamline recorded feature {} for frame {} while over the GPU memory budget.", feature, frameInput.FrameId);
+		}
+		return true;
+	}
 	if (evaluated != sl::Result::eOk)
 	{
 		SPDLOG_LOGGER_ERROR(g_streamlineFrameEvaluationLogger, "Streamline rejected feature {} for frame {}. SDK result {}.", feature, frameInput.FrameId, static_cast<int>(evaluated));
