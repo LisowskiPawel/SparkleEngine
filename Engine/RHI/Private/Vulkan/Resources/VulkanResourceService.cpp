@@ -112,17 +112,8 @@ RhiResourceAllocationInfo VulkanResourceService::GetTextureAllocationInfo(const 
 	}
 
 	const VkImageCreateInfo imageCreateInfo = VulkanTypeConversions::BuildTextureCreateInfo(desc);
-
-	const VkDeviceImageMemoryRequirements requirementsInfo{
-		.sType = VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS,
-		.pNext = nullptr,
-		.pCreateInfo = &imageCreateInfo,
-		.planeAspect = static_cast<VkImageAspectFlagBits>(0)
-	};
-
-	VkMemoryRequirements2 memoryRequirements{.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
-	vkGetDeviceImageMemoryRequirements(m_rhi.GetDevice(), &requirementsInfo, &memoryRequirements);
-	return RhiResourceAllocationInfo{.SizeInBytes = memoryRequirements.memoryRequirements.size, .Alignment = memoryRequirements.memoryRequirements.alignment};
+	const auto requirements = m_memoryAllocator.GetMemoryRequirements(imageCreateInfo);
+	return {.SizeInBytes = requirements.size, .Alignment = requirements.alignment};
 }
 
 RhiResourceAllocationInfo VulkanResourceService::GetBufferAllocationInfo(const RhiBufferResourceDesc& desc) const noexcept
@@ -133,10 +124,8 @@ RhiResourceAllocationInfo VulkanResourceService::GetBufferAllocationInfo(const R
 	}
 
 	const VkBufferCreateInfo bufferCreateInfo = VulkanTypeConversions::BuildBufferCreateInfo(desc);
-	const VkDeviceBufferMemoryRequirements requirementsInfo{.sType = VK_STRUCTURE_TYPE_DEVICE_BUFFER_MEMORY_REQUIREMENTS, .pNext = nullptr, .pCreateInfo = &bufferCreateInfo};
-	VkMemoryRequirements2 memoryRequirements{.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
-	vkGetDeviceBufferMemoryRequirements(m_rhi.GetDevice(), &requirementsInfo, &memoryRequirements);
-	return RhiResourceAllocationInfo{.SizeInBytes = memoryRequirements.memoryRequirements.size, .Alignment = memoryRequirements.memoryRequirements.alignment};
+	const auto requirements = m_memoryAllocator.GetMemoryRequirements(bufferCreateInfo);
+	return {.SizeInBytes = requirements.size, .Alignment = requirements.alignment};
 }
 
 RhiOwnedMemoryBlockHandle VulkanResourceService::CreateTransientMemoryBlock(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName)

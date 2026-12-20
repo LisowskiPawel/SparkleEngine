@@ -24,7 +24,6 @@ struct VulkanGpuAllocationRecord final
 	RhiMemoryResidencyClass ResidencyClass = RhiMemoryResidencyClass::DeviceLocal;
 	std::uint64_t UsedBytes = 0;
 	std::uint64_t AllocatedBytes = 0;
-	std::uint64_t ResourceSizeInBytes = 0;
 	VkImageCreateFlags ImageFlags = 0;
 	std::wstring DebugName;
 	VulkanGpuMemoryAllocator* Owner = nullptr;

@@ -30,6 +30,9 @@ public:
 	void SetCurrentFrameIndex(std::uint32_t frameIndex) noexcept;
 	RhiMemoryUsageSnapshot GetLatestMemorySnapshot() const override;
 
+	VkMemoryRequirements GetMemoryRequirements(const VkImageCreateInfo& createInfo) const noexcept;
+	VkMemoryRequirements GetMemoryRequirements(const VkBufferCreateInfo& createInfo) const noexcept;
+
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateBuffer(
 		const VkBufferCreateInfo& bufferCreateInfo,
 		RhiMemoryCategory category,
@@ -88,25 +91,16 @@ private:
 	void UnregisterAllocationRecord(VulkanGpuAllocationRecord& record) noexcept;
 	void RegisterMemoryBlockRecord(VulkanGpuMemoryBlockRecord& record) noexcept;
 	void UnregisterMemoryBlockRecord(VulkanGpuMemoryBlockRecord& record) noexcept;
-	VkResult AllocateMemoryBlock(VulkanGpuMemoryBlockRecord& memoryBlock, VkMemoryRequirements& memoryRequirements) noexcept;
-	bool CompleteMemoryBlockAllocation(VulkanGpuMemoryBlockRecord& memoryBlock, VkResult allocationResult) noexcept;
-	bool EnsureMemoryBlockAllocationForImage(VulkanGpuMemoryBlockRecord& memoryBlock, const VkImageCreateInfo& imageCreateInfo) noexcept;
-	bool EnsureMemoryBlockAllocationForBuffer(VulkanGpuMemoryBlockRecord& memoryBlock, const VkBufferCreateInfo& bufferCreateInfo) noexcept;
+	bool AllocateMemoryBlock(VulkanGpuMemoryBlockRecord& memoryBlock, VkMemoryRequirements requirements) noexcept;
 
-	std::unique_ptr<VulkanGpuAllocationRecord> CreateAllocationRecord(
-		VulkanGpuAllocationResourceKind resourceKind,
-		VkBuffer buffer,
-		VkImage image,
-		VmaAllocation_T* allocation,
-		RhiMemoryCategory category,
-		RhiMemoryResidencyClass residencyClass,
-		std::wstring_view debugName) noexcept;
-	std::unique_ptr<VulkanGpuAllocationRecord> CreateAliasingAllocationRecord(
-		VulkanGpuAllocationResourceKind resourceKind,
-		VkBuffer buffer,
-		VkImage image,
-		VulkanGpuMemoryBlockRecord& memoryBlock,
-		std::wstring_view debugName) noexcept;
+	std::unique_ptr<VulkanGpuAllocationRecord> RegisterResource(
+	    VulkanRecordingResource native,
+	    VmaAllocation_T* allocation,
+	    RhiMemoryCategory category,
+	    RhiMemoryResidencyClass residencyClass,
+	    std::wstring_view debugName,
+	    VulkanGpuMemoryBlockRecord* memoryBlock = nullptr) noexcept;
+	static VulkanRecordingResource DescribeImage(VkImage image, const VkImageCreateInfo& info) noexcept;
 	static VkImageAspectFlags ResolveImageAspectMask(VkFormat format) noexcept;
 
 	friend struct VulkanGpuAllocationRecord;
