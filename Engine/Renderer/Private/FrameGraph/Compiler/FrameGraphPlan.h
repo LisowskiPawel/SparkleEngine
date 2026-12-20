@@ -94,7 +94,6 @@ struct FrameGraphResourceNode
 	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
 	FrameGraphResourceKind kind = FrameGraphResourceKind::BackBuffer;
 	FrameGraphResourceOwnership ownership = FrameGraphResourceOwnership::Transient;
-	ResourceState planningStartState = ResourceState::Common;
 	ResourceState finalState = ResourceState::Common;
 	ResourceState currentState = ResourceState::Common;
 	bool bPendingAccelerationStructureBarrier = false;

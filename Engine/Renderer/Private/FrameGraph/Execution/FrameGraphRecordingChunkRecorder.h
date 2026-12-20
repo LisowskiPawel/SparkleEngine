@@ -20,7 +20,6 @@ public:
 
 private:
 	ScopedGpuScope BeginChunkScope(const RecordingChunk& chunk, RenderCommandList& commands) const;
-	void RecordGroup(const RecordingGroup& group, RenderCommandList& commandList, RenderCommandContext& commands, FrameGraphExecutionDiagnostics& graphDiagnostics) const;
 	void RecordPass(FrameGraphPassIndex passIndex, RenderCommandList& commandList, RenderCommandContext& commands, FrameGraphExecutionDiagnostics& graphDiagnostics) const;
 	void PreparePassResources(const FrameGraphPassNode& pass, RenderCommandList& commandList, FrameGraphExecutionDiagnostics& diagnostics) const;
 	void ExecutePass(FrameGraphPassIndex passIndex, RenderCommandList& commandList, RenderCommandContext& commands, PassExecutionDiagnostics& diagnostics) const;

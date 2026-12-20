@@ -10,6 +10,7 @@
 #include "Debug/RendererCVars.h"
 
 #include <format>
+#include <span>
 
 FrameGraphRecordingChunkRecorder::FrameGraphRecordingChunkRecorder(const FrameGraph& frameGraph, const FrameGraphPlan& plan) noexcept :
 	m_frameGraph(frameGraph),
@@ -27,10 +28,11 @@ void FrameGraphRecordingChunkRecorder::Record(const RecordingChunk& chunk, Rende
 	}
 
 	auto chunkScope = BeginChunkScope(chunk, commandList);
-	for (std::uint32_t groupOffset = 0; groupOffset < chunk.GroupCount; ++groupOffset)
+	const auto& batch = m_plan.submissionBatches[chunk.SubmissionOrder.Batch];
+	const auto passes = std::span(batch.passes).subspan(chunk.SubmissionOrder.Position, chunk.PassCount);
+	for (const FrameGraphPassIndex pass : passes)
 	{
-		const RecordingGroupIndex groupIndex = chunk.FirstGroup + groupOffset;
-		RecordGroup(m_plan.recording.Groups[groupIndex], commandList, commands, graphDiagnostics);
+		RecordPass(pass, commandList, commands, graphDiagnostics);
 	}
 }
 
@@ -45,14 +47,6 @@ ScopedGpuScope FrameGraphRecordingChunkRecorder::BeginChunkScope(const Recording
 	const std::string chunkLabel = std::format("GPU Frame/{}/Batch {}/RecordingChunk {}", RhiQueueTypeToString(chunk.Queue), chunk.SubmissionOrder.Batch, chunk.Index);
 	const RhiDiagnosticLabelColor color{.Red = 180, .Green = 200, .Blue = 220, .Alpha = 255};
 	return ScopedGpuScope(commands, chunkLabel, color);
-}
-
-void FrameGraphRecordingChunkRecorder::RecordGroup(const RecordingGroup& group, RenderCommandList& commandList, RenderCommandContext& commands, FrameGraphExecutionDiagnostics& graphDiagnostics) const
-{
-	for (std::uint32_t passOffset = 0; passOffset < group.PassCount; ++passOffset)
-	{
-		RecordPass(m_plan.recording.Passes[group.PassOffset + passOffset], commandList, commands, graphDiagnostics);
-	}
 }
 
 void FrameGraphRecordingChunkRecorder::RecordPass(FrameGraphPassIndex passIndex, RenderCommandList& commandList, RenderCommandContext& commands, FrameGraphExecutionDiagnostics& graphDiagnostics) const

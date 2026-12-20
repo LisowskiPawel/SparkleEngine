@@ -72,7 +72,6 @@ void FrameGraphCompiler::ResetCompiledResourceStatesForBarrierPlanning() noexcep
 	for (FrameGraphResourceNode& compiledResource : m_plan.resources)
 	{
 		compiledResource.currentState = m_resourceRegistry.GetResource(compiledResource.handle).runtimeState;
-		compiledResource.planningStartState = compiledResource.currentState;
 		compiledResource.bPendingAccelerationStructureBarrier = false;
 	}
 }
