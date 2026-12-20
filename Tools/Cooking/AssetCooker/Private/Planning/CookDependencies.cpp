@@ -62,14 +62,28 @@ CookFileState ObserveCookFile(const std::filesystem::path& path)
 	return state;
 }
 
-const CookFiles::value_type& RecordCookInput(CookFiles& files, const std::filesystem::path& source)
+const CookFiles::value_type& RecordCookInput(CookFiles& files, const std::filesystem::path& source, std::uint64_t observedBefore)
 {
 	const auto [file, bInserted] = files.try_emplace(CookDependencyPath(source));
 	if (bInserted)
 	{
 		file->second = ObserveCookFile(file->first);
 	}
+	if (file->second.changed > observedBefore)
+	{
+		throw Diagnostics::Error("Cook dependency changed during preparation: " + Strings::ToNarrow(file->first.wstring()));
+	}
 	return *file;
+}
+
+const CookFiles::value_type& RecordTextureSource(CookFiles& files, const std::filesystem::path& source, std::uint64_t observedBefore)
+{
+	const auto& entry = RecordCookInput(files, source, observedBefore);
+	if (!entry.second.changed)
+	{
+		throw Diagnostics::Error("Texture source does not exist: " + Strings::ToNarrow(entry.first.wstring()));
+	}
+	return entry;
 }
 
 CookFiles ObserveCookFiles(std::span<const std::filesystem::path> paths, std::uint64_t observedBefore)
@@ -77,11 +91,7 @@ CookFiles ObserveCookFiles(std::span<const std::filesystem::path> paths, std::ui
 	CookFiles files;
 	for (const auto& source : paths)
 	{
-		const auto& [path, state] = RecordCookInput(files, source);
-		if (state.changed > observedBefore)
-		{
-			throw Diagnostics::Error("Cook dependency changed during preparation: " + Strings::ToNarrow(path.wstring()));
-		}
+		RecordCookInput(files, source, observedBefore);
 	}
 	return files;
 }
@@ -91,8 +101,8 @@ CookFiles ObserveSceneInputs(const ImportedScene& scene, std::uint64_t observedB
 	CookFiles files;
 	for (const auto& source : scene.sourceFiles)
 	{
-		const auto& [path, state] = RecordCookInput(files, source.path);
-		if ((state.changed != 0) != source.bAvailable || state.changed > observedBefore)
+		const auto& [path, state] = RecordCookInput(files, source.path, observedBefore);
+		if ((state.changed != 0) != source.bAvailable)
 		{
 			throw Diagnostics::Error("Scene input changed during import: " + Strings::ToNarrow(path.wstring()));
 		}
@@ -146,12 +156,14 @@ bool CookProductCurrent(const std::filesystem::path& path, const CookDependencie
 	return installed == expected->second;
 }
 
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(CookFileState, id, volume, size, written, changed)
+
 static nlohmann::json EncodeFiles(const CookFiles& files)
 {
 	auto result = nlohmann::json::object();
 	for (const auto& [path, state] : files)
 	{
-		result[Strings::ToNarrow(path.wstring())] = {{"id", state.id}, {"volume", state.volume}, {"size", state.size}, {"written", state.written}, {"changed", state.changed}};
+		result[Strings::ToNarrow(path.wstring())] = state;
 	}
 	return result;
 }
@@ -170,15 +182,7 @@ static CookFiles DecodeFiles(const nlohmann::json& object)
 		{
 			throw Diagnostics::Error("Cook dependency paths must be absolute.");
 		}
-		const auto& state = entry.value();
-		files.emplace(
-		    path,
-		    CookFileState{
-		        .id = state.at("id").get<decltype(CookFileState::id)>(),
-		        .volume = state.at("volume").get<std::uint64_t>(),
-		        .size = state.at("size").get<std::uint64_t>(),
-		        .written = state.at("written").get<std::uint64_t>(),
-		        .changed = state.at("changed").get<std::uint64_t>()});
+		files.emplace(path, entry.value().get<CookFileState>());
 	}
 	return files;
 }

@@ -88,15 +88,7 @@ std::vector<TextureCookRequest> FindStaleTextures(std::span<const TextureCookReq
 			throw Diagnostics::Error("Texture requests must have distinct destinations under the cooked texture root.");
 		}
 
-		const auto& [source, state] = RecordCookInput(dependencies.textureSources, request.sourcePath);
-		if (state.changed > observedBefore)
-		{
-			throw Diagnostics::Error("Cook dependency changed during preparation: " + source.string());
-		}
-		if (!state.changed)
-		{
-			throw Diagnostics::Error("Texture source does not exist: " + source.string());
-		}
+		const auto& [source, state] = RecordTextureSource(dependencies.textureSources, request.sourcePath, observedBefore);
 		if (!accepted || !ReuseTextureProduct(*accepted, request, output, source, state, dependencies.products))
 		{
 			stale.push_back(request);

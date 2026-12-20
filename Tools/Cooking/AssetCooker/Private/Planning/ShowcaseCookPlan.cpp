@@ -15,8 +15,7 @@ ShowcaseCookPlan BuildShowcaseCookPlan(const std::filesystem::path& projectRoot,
 	const auto meshRoot = Paths::Normalize(projectRoot / "Assets" / "Meshes");
 	std::unordered_set<std::wstring> sourceIds;
 	std::unordered_set<std::wstring> sceneAssets;
-	const std::filesystem::path catalogPath[]{projectRoot / "Levels.catalog"};
-	plan.inputs = ObserveCookFiles(catalogPath, observedBefore);
+	RecordCookInput(plan.inputs, projectRoot / "Levels.catalog", observedBefore);
 	const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(projectRoot);
 	for (const ProjectLevelCatalogEntry& level : catalog.levels)
 	{
@@ -28,8 +27,7 @@ ShowcaseCookPlan BuildShowcaseCookPlan(const std::filesystem::path& projectRoot,
 		{
 			throw Diagnostics::Error(std::format("Level '{}' is missing required source input '{}'.", level.id, missing->string()));
 		}
-		const std::filesystem::path levelPath[]{level.sourcePath};
-		plan.inputs.merge(ObserveCookFiles(levelPath, observedBefore));
+		RecordCookInput(plan.inputs, level.sourcePath, observedBefore);
 		auto description = LevelParsing::ReadLevelDescription(level.sourcePath);
 		if (description.sceneAsset.empty() != level.sceneSourcePath.empty())
 		{

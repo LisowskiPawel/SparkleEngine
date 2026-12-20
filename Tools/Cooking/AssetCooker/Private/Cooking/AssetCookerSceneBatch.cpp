@@ -69,11 +69,7 @@ static void PrepareScene(const AssetCookerSceneEntry& entry, std::uint64_t obser
 	{
 		for (const auto& texture : material.textureSources)
 		{
-			const auto& [path, state] = RecordCookInput(item.inputs, texture.sourcePath);
-			if (state.changed == 0 || state.changed > observedBefore)
-			{
-				throw Diagnostics::Error("Scene texture is missing or changed during preparation: " + path.string());
-			}
+			RecordTextureSource(item.inputs, texture.sourcePath, observedBefore);
 		}
 	}
 	item.build = SceneCooker::Build(std::move(imported), entry.sourceId);

@@ -43,8 +43,7 @@ ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan)
 	TextureCookRequestSet requestSet;
 	std::vector<SceneTextureRequests> scenes(plan.sceneEntries.size());
 	auto inputs = plan.inputs;
-	const std::filesystem::path requestPath[]{plan.projectRoot / "TextureCookRequests.txt"};
-	inputs.merge(ObserveCookFiles(requestPath, plan.observedBefore));
+	RecordCookInput(inputs, plan.projectRoot / "TextureCookRequests.txt", plan.observedBefore);
 	Cooking::RunCookRange(
 		"Scenes scanned for textures",
 		scenes.size(),
