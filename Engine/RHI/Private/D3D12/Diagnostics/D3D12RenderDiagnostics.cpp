@@ -261,5 +261,5 @@ std::unique_ptr<RenderDiagnostics> CreateD3D12RenderDiagnostics(D3D12Rhi& rhi, s
 	auto objectDiagnostics = std::make_unique<D3D12RenderObjectDiagnostics>();
 	auto timingDiagnostics = std::make_unique<D3D12RenderTimingDiagnostics>(rhi, maximumFramesInFlight);
 
-	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), rhi.GetMessageDiagnostics(), rhi.GetMemoryAllocator());
+	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), rhi.GetMemoryAllocator());
 }

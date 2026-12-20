@@ -5,10 +5,6 @@
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Shaders/ShaderTarget.h"
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
-#endif
-
 static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) noexcept
 {
 	RhiFormatSupport support{.Format = format};
@@ -36,27 +32,7 @@ static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) n
 	return support;
 }
 
-static RhiDiagnosticsCapabilities DescribeDiagnostics(const VulkanRhi& rhi, const RenderDiagnostics& diagnostics) noexcept
-{
-	const RenderMemoryDiagnostics* const memory = diagnostics.GetMemoryDiagnostics();
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	const bool bSupportsCrashDiagnostics = VulkanGpuCrash::SupportsCheckpoints();
-	#else
-	constexpr bool bSupportsCrashDiagnostics = false;
-	#endif
-	return RhiDiagnosticsCapabilities{
-		.bValidationEnabled = rhi.IsValidationEnabled(),
-		.bSupportsObjectNames = rhi.GetSetDebugUtilsObjectName() != nullptr,
-		.bSupportsGpuEvents = rhi.GetDebugEventFunctions().SupportsScopes(),
-		.bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
-		.bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
-		.bSupportsCrashDiagnostics = bSupportsCrashDiagnostics,
-		.bSupportsMemoryDiagnostics = memory != nullptr,
-		.bSupportsMemoryBudgetQueries = memory != nullptr
-	};
-}
-
-RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain, const RenderDiagnostics& diagnostics, bool bHasCommandRecordingContext) noexcept
+RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain, bool bHasCommandRecordingContext) noexcept
 {
 	VkPhysicalDeviceProperties properties{};
 	vkGetPhysicalDeviceProperties(rhi.GetPhysicalDevice(), &properties);
@@ -66,12 +42,10 @@ RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapCha
 	capabilities.RuntimeShaderBinaryFormat = ShaderBinaryFormat::SpirV;
 
 	capabilities.BindingLimits = RhiBindingLimits{
-		.MaxDescriptorSets = properties.limits.maxBoundDescriptorSets,
-		.MaxShaderResourceDescriptors = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages + properties.limits.maxDescriptorSetUniformBuffers
-		+ properties.limits.maxDescriptorSetStorageBuffers,
-		.MaxSamplerDescriptors = properties.limits.maxDescriptorSetSamplers,
-		.MaxDescriptorTableEntries = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages,
-		.MaxPushConstantBytes = properties.limits.maxPushConstantsSize
+	    .MaxShaderResourceDescriptors = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages + properties.limits.maxDescriptorSetUniformBuffers
+	        + properties.limits.maxDescriptorSetStorageBuffers,
+	    .MaxSamplerDescriptors = properties.limits.maxDescriptorSetSamplers,
+	    .MaxDescriptorTableEntries = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages,
 	};
 
 	capabilities.DescriptorIndexing = RhiDescriptorIndexingCapabilities{
@@ -79,23 +53,14 @@ RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapCha
 		.bSupportsPartiallyBoundDescriptorArrays = rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays
 	};
 
-	capabilities.UploadReadback = RhiUploadReadbackCapabilities{.bSupportsBufferUpload = true, .bSupportsTextureUpload = true, .bSupportsReadback = true};
-
-	capabilities.Presentation = RhiPresentationCapabilities{
-		.BackBufferCount = swapChain.GetBackBufferCount(),
-		.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight(),
-		.Throttle = ERhiPresentationThrottle::SwapChainImageAcquisition
-	};
+	capabilities.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight();
 
 	for (std::size_t index = 0; index < capabilities.FormatSupport.size(); ++index)
 	{
 		capabilities.FormatSupport[index] = QueryFormatSupport(rhi, kRhiCapabilityPixelFormats[index]);
 	}
-	capabilities.Diagnostics = DescribeDiagnostics(rhi, diagnostics);
 	capabilities.RayTracing = rhi.GetRayTracingCapabilities();
 	capabilities.bSupportsShaderFloat64 = rhi.GetFeatureStatus().bEnabledShaderFloat64;
-	capabilities.bSupportsMeshShaders = false;
-	capabilities.bSupportsTaskShaders = false;
 	const bool bHasComputeQueue = rhi.GetQueue(ERhiQueueType::Compute) != VK_NULL_HANDLE;
 	const bool bHasCopyQueue = rhi.GetQueue(ERhiQueueType::Copy) != VK_NULL_HANDLE;
 	capabilities.Queues.Set(ERhiQueueType::Graphics, true, true);

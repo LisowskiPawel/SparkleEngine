@@ -44,7 +44,7 @@ VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, Vul
 	m_imguiBackend = std::make_unique<VulkanImGuiBackend>(rhi, swapChain, *m_descriptorService);
 	m_diagnostics = CreateVulkanRenderDiagnostics(rhi, memoryAllocator);
 	RebuildSwapChainBackBufferViews();
-	m_capabilities = BuildVulkanCapabilities(*m_rhi, *m_swapChain, *m_diagnostics, m_commandRecordingContext != nullptr);
+	m_capabilities = BuildVulkanCapabilities(*m_rhi, *m_swapChain, m_commandRecordingContext != nullptr);
 }
 
 VulkanRenderHardwareInterface::~VulkanRenderHardwareInterface() noexcept
@@ -181,7 +181,7 @@ void VulkanRenderHardwareInterface::SetCommandRecordingContext(VulkanCommandReco
 {
 	m_commandRecordingContext = &commandRecordingContext;
 	m_presentationService->GetImplementation().SetCommandRecordingContext(commandRecordingContext);
-	m_capabilities = BuildVulkanCapabilities(*m_rhi, *m_swapChain, *m_diagnostics, m_commandRecordingContext != nullptr);
+	m_capabilities = BuildVulkanCapabilities(*m_rhi, *m_swapChain, m_commandRecordingContext != nullptr);
 }
 
 void VulkanRenderHardwareInterface::ResetTransientFrameResources() noexcept

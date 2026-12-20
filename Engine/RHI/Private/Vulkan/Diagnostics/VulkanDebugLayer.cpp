@@ -4,8 +4,6 @@
 
 #include "Vulkan/Core/VulkanResult.h"
 
-#include <utility>
-
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDebugLayerLogger, "RHI.Vulkan.DebugLayer");
 
 VulkanDebugLayer::~VulkanDebugLayer() noexcept
@@ -31,14 +29,13 @@ void VulkanDebugLayer::Initialize(VkInstance instance) noexcept
 
 	#if ENGINE_GPU_VALIDATION
 	const VkDebugUtilsMessengerCreateInfoEXT createInfo{
-		.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT,
-		.pNext = nullptr,
-		.flags = 0,
-		.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
-		.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT,
-		.pfnUserCallback = &DebugUtilsCallback,
-		.pUserData = this
-	};
+	    .sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT,
+	    .pNext = nullptr,
+	    .flags = 0,
+	    .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
+	    .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT,
+	    .pfnUserCallback = &DebugUtilsCallback,
+	    .pUserData = nullptr};
 
 	const VkResult result = createMessenger(m_instance, &createInfo, nullptr, &m_messenger);
 	if (!VulkanResult::Succeeded(result))
@@ -59,67 +56,20 @@ void VulkanDebugLayer::Shutdown() noexcept
 	m_instance = VK_NULL_HANDLE;
 }
 
-bool VulkanDebugLayer::TryPopMessage(RhiDiagnosticMessage& outMessage) noexcept
+VkBool32 VKAPI_PTR
+VulkanDebugLayer::DebugUtilsCallback(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT* callbackData, void*) noexcept
 {
-	std::lock_guard lock(m_mutex);
-	if (m_messages.empty())
-	{
-		return false;
-	}
-
-	outMessage = std::move(m_messages.front());
-	m_messages.pop_front();
-	return true;
-}
-
-void VulkanDebugLayer::ClearMessages() noexcept
-{
-	std::lock_guard lock(m_mutex);
-	m_messages.clear();
-}
-
-VkBool32 VKAPI_PTR VulkanDebugLayer::DebugUtilsCallback(
-	VkDebugUtilsMessageSeverityFlagBitsEXT severity,
-	VkDebugUtilsMessageTypeFlagsEXT messageTypes,
-	const VkDebugUtilsMessengerCallbackDataEXT* callbackData,
-	void* userData) noexcept
-{
-	auto* layer = static_cast<VulkanDebugLayer*>(userData);
-	if (layer == nullptr || callbackData == nullptr)
+	if (callbackData == nullptr || callbackData->pMessage == nullptr)
 	{
 		return VK_FALSE;
 	}
-
-	ERhiDiagnosticMessageSeverity sparkleSeverity = ERhiDiagnosticMessageSeverity::Info;
 	if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0)
 	{
-		sparkleSeverity = ERhiDiagnosticMessageSeverity::Error;
+		SPDLOG_LOGGER_ERROR(g_vulkanDebugLayerLogger, "{}", callbackData->pMessage);
 	}
-	else if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) != 0)
+	else
 	{
-		sparkleSeverity = ERhiDiagnosticMessageSeverity::Warning;
+		SPDLOG_LOGGER_WARN(g_vulkanDebugLayerLogger, "{}", callbackData->pMessage);
 	}
-	else if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT) != 0)
-	{
-		sparkleSeverity = ERhiDiagnosticMessageSeverity::Verbose;
-	}
-
-	ERhiDiagnosticMessageCategory sparkleCategory = ERhiDiagnosticMessageCategory::General;
-	if ((messageTypes & VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT) != 0)
-	{
-		sparkleCategory = ERhiDiagnosticMessageCategory::Validation;
-	}
-	else if ((messageTypes & VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT) != 0)
-	{
-		sparkleCategory = ERhiDiagnosticMessageCategory::Performance;
-	}
-
-	const char* const message = callbackData->pMessage != nullptr ? callbackData->pMessage : "";
-	std::lock_guard lock(layer->m_mutex);
-	if (layer->m_messages.size() >= MaximumMessages)
-	{
-		layer->m_messages.pop_front();
-	}
-	layer->m_messages.push_back({.Severity = sparkleSeverity, .Category = sparkleCategory, .Text = message});
 	return VK_FALSE;
 }

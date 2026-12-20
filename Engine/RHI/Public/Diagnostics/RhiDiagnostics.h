@@ -94,24 +94,6 @@ protected:
 	RenderTimingDiagnostics() noexcept = default;
 };
 
-class SPARKLE_RHI_API RenderMessageDiagnostics
-{
-public:
-	virtual ~RenderMessageDiagnostics() noexcept = default;
-
-	RenderMessageDiagnostics(const RenderMessageDiagnostics&) = delete;
-	RenderMessageDiagnostics& operator=(const RenderMessageDiagnostics&) = delete;
-	RenderMessageDiagnostics(RenderMessageDiagnostics&&) = delete;
-	RenderMessageDiagnostics& operator=(RenderMessageDiagnostics&&) = delete;
-
-	virtual bool SupportsDebugMessages() const noexcept = 0;
-	virtual bool TryPopMessage(RhiDiagnosticMessage& outMessage) noexcept = 0;
-	virtual void ClearMessages() noexcept = 0;
-
-protected:
-	RenderMessageDiagnostics() noexcept = default;
-};
-
 class SPARKLE_RHI_API RenderDiagnostics
 {
 public:
@@ -127,8 +109,6 @@ public:
 	virtual const RenderObjectDiagnostics& GetObjectDiagnostics() const noexcept = 0;
 	virtual RenderTimingDiagnostics* GetTimingDiagnostics() noexcept = 0;
 	virtual const RenderTimingDiagnostics* GetTimingDiagnostics() const noexcept = 0;
-	virtual RenderMessageDiagnostics* GetMessageDiagnostics() noexcept = 0;
-	virtual const RenderMessageDiagnostics* GetMessageDiagnostics() const noexcept = 0;
 	virtual RenderMemoryDiagnostics* GetMemoryDiagnostics() noexcept = 0;
 	virtual const RenderMemoryDiagnostics* GetMemoryDiagnostics() const noexcept = 0;
 

@@ -18,34 +18,11 @@ enum class ERhiMemoryAllocatorBackend : std::uint8_t
 	VulkanManaged,
 };
 
-enum class ERhiPresentationThrottle : std::uint8_t
-{
-	None = 0,
-	FrameLatencyWaitableObject,
-	SwapChainImageAcquisition,
-};
-
 struct RhiBindingLimits
 {
-	std::uint32_t MaxDescriptorSets = 0;
 	std::uint32_t MaxShaderResourceDescriptors = 0;
 	std::uint32_t MaxSamplerDescriptors = 0;
 	std::uint32_t MaxDescriptorTableEntries = 0;
-	std::uint32_t MaxPushConstantBytes = 0;
-};
-
-struct RhiUploadReadbackCapabilities
-{
-	bool bSupportsBufferUpload = false;
-	bool bSupportsTextureUpload = false;
-	bool bSupportsReadback = false;
-};
-
-struct RhiPresentationCapabilities
-{
-	std::uint32_t BackBufferCount = 0;
-	std::uint32_t MaximumFramesInFlight = 0;
-	ERhiPresentationThrottle Throttle = ERhiPresentationThrottle::None;
 };
 
 struct RhiDescriptorIndexingCapabilities
@@ -121,33 +98,16 @@ inline constexpr std::array<PixelFormat, 24> kRhiCapabilityPixelFormats = {
 	PixelFormat::BC7_UNorm_Srgb,
 };
 
-struct RhiDiagnosticsCapabilities
-{
-	bool bValidationEnabled = false;
-	bool bSupportsObjectNames = false;
-	bool bSupportsGpuEvents = false;
-	bool bSupportsTimestampQueries = false;
-	bool bSupportsDebugMessages = false;
-	bool bSupportsLiveObjectReports = false;
-	bool bSupportsCrashDiagnostics = false;
-	bool bSupportsMemoryDiagnostics = false;
-	bool bSupportsMemoryBudgetQueries = false;
-};
-
 struct RhiCapabilities
 {
 	ERhiBackendApi BackendApi = ERhiBackendApi::Unknown;
 	ShaderBinaryFormat RuntimeShaderBinaryFormat = ShaderBinaryFormat::Dxil;
 	RhiBindingLimits BindingLimits;
 	RhiDescriptorIndexingCapabilities DescriptorIndexing;
-	RhiUploadReadbackCapabilities UploadReadback;
-	RhiPresentationCapabilities Presentation;
+	std::uint32_t MaximumFramesInFlight = 0;
 	std::array<RhiFormatSupport, kRhiCapabilityPixelFormats.size()> FormatSupport = {};
-	RhiDiagnosticsCapabilities Diagnostics;
 	RhiRayTracingCapabilities RayTracing;
 	bool bSupportsShaderFloat64 = false;
-	bool bSupportsMeshShaders = false;
-	bool bSupportsTaskShaders = false;
 	RhiQueueCapabilities Queues;
 	RhiExternalFeatureInteropCapabilities ExternalFeatureInterop;
 

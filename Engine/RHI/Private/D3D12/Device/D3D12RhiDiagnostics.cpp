@@ -52,25 +52,13 @@ void D3D12Rhi::InitializeDeviceDiagnostics() noexcept
 	#endif
 }
 
-bool D3D12Rhi::IsValidationEnabled() const noexcept
-{
-	// Validation builds require the debug layer to be enabled before creating the device.
-	return ENGINE_GPU_VALIDATION != 0;
-}
-
-RenderMessageDiagnostics* D3D12Rhi::GetMessageDiagnostics() noexcept
-{
-	#if ENGINE_GPU_VALIDATION
-	return m_debugLayer.get();
-	#else
-	return nullptr;
-	#endif
-}
-
 bool D3D12Rhi::TryPopDebugMessage(RhiDiagnosticMessage& outMessage) noexcept
 {
-	auto* diagnostics = GetMessageDiagnostics();
-	return diagnostics != nullptr && diagnostics->TryPopMessage(outMessage);
+#if ENGINE_GPU_VALIDATION
+	return m_debugLayer != nullptr && m_debugLayer->TryPopMessage(outMessage);
+#else
+	return false;
+#endif
 }
 
 bool D3D12Rhi::SupportsCrashDiagnostics() const noexcept

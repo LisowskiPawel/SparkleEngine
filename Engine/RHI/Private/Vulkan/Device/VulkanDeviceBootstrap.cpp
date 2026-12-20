@@ -40,7 +40,6 @@ void VulkanRhi::CreateInstance() noexcept
 	if (IsLayerAvailable("VK_LAYER_KHRONOS_validation"))
 	{
 		m_enabledLayers.emplace_back("VK_LAYER_KHRONOS_validation");
-		m_bValidationEnabled = true;
 	}
 	else
 	{

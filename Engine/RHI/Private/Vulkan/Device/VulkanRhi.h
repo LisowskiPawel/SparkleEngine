@@ -66,7 +66,6 @@ public:
 	VulkanRhi& operator=(VulkanRhi&&) = delete;
 
 	void WaitForIdle() noexcept;
-	RenderMessageDiagnostics* GetMessageDiagnostics() noexcept { return &m_debugLayer; }
 
 	VkInstance GetInstance() const noexcept;
 	VkPhysicalDevice GetPhysicalDevice() const noexcept;
@@ -86,7 +85,6 @@ public:
 	const VulkanAdapterInfo& GetAdapterInfo() const noexcept;
 	const VulkanFeatureStatus& GetFeatureStatus() const noexcept;
 	const std::vector<std::string>& GetEnabledDeviceExtensions() const noexcept;
-	bool IsValidationEnabled() const noexcept;
 	RhiRayTracingCapabilities GetRayTracingCapabilities() const noexcept;
 	PFN_vkGetBufferDeviceAddress GetGetBufferDeviceAddress() const noexcept;
 	PFN_vkCreateAccelerationStructureKHR GetCreateAccelerationStructure() const noexcept;
@@ -137,6 +135,5 @@ private:
 	PFN_vkCmdTraceRaysKHR m_cmdTraceRays = nullptr;
 	std::vector<std::string> m_enabledDeviceExtensions;
 	std::vector<std::string> m_enabledLayers;
-	bool m_bValidationEnabled = false;
 	bool m_bDebugUtilsEnabled = false;
 };

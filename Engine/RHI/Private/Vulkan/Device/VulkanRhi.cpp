@@ -95,8 +95,3 @@ const std::vector<std::string>& VulkanRhi::GetEnabledDeviceExtensions() const no
 {
 	return m_enabledDeviceExtensions;
 }
-
-bool VulkanRhi::IsValidationEnabled() const noexcept
-{
-	return m_bValidationEnabled;
-}

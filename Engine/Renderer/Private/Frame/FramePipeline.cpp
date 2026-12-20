@@ -63,7 +63,7 @@ FramePipeline::FramePipeline(
 void FramePipeline::InitializeRenderFrames()
 {
 	m_renderFrames.clear();
-	m_renderFrames.resize(m_deviceServices.GetRenderHardwareInterface().GetCapabilities().Presentation.MaximumFramesInFlight);
+	m_renderFrames.resize(m_deviceServices.GetRenderHardwareInterface().GetCapabilities().MaximumFramesInFlight);
 	for (std::unique_ptr<RenderFrame>& renderFrame : m_renderFrames)
 	{
 		renderFrame = std::make_unique<RenderFrame>();

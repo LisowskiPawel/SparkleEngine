@@ -50,8 +50,6 @@ public:
 
 	UINT GetCurrentBackBufferIndex() const noexcept { return m_currentBackBufferIndex; }
 
-	UINT GetBackBufferCount() const noexcept { return m_backBufferCount; }
-
 	UINT GetMaximumFramesInFlight() const noexcept { return m_maximumFramesInFlight; }
 
 	void UpdateCurrentBackBufferIndex() { m_currentBackBufferIndex = GetPresentationInterface()->GetCurrentBackBufferIndex(); }

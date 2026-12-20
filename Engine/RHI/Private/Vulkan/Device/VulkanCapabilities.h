@@ -4,6 +4,5 @@
 
 class VulkanRhi;
 class VulkanSwapChain;
-class RenderDiagnostics;
 
-RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain, const RenderDiagnostics& diagnostics, bool bHasCommandRecordingContext) noexcept;
+RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain, bool bHasCommandRecordingContext) noexcept;

@@ -14,7 +14,6 @@
 
 using Microsoft::WRL::ComPtr;
 
-class RenderMessageDiagnostics;
 struct RhiDiagnosticMessage;
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
@@ -49,8 +48,6 @@ public:
 	std::uint64_t GetCompletedSubmissionValue(ERhiQueueType queueType) const noexcept;
 
 	void WaitForIdle() noexcept;
-	bool IsValidationEnabled() const noexcept;
-	RenderMessageDiagnostics* GetMessageDiagnostics() noexcept;
 	bool TryPopDebugMessage(RhiDiagnosticMessage& outMessage) noexcept;
 	bool SupportsCrashDiagnostics() const noexcept;
 

@@ -5,7 +5,6 @@
 #include "D3D12/Device/D3D12ExternalFeatureInteropCapabilities.h"
 #include "D3D12/SwapChain/D3D12SwapChain.h"
 #include "D3D12/D3D12TypeConversions.h"
-#include "Diagnostics/RhiDiagnostics.h"
 #include "Shaders/ShaderTarget.h"
 
 static RhiFormatSupport QueryFormatSupport(D3D12Rhi& rhi, PixelFormat format) noexcept
@@ -32,55 +31,29 @@ static RhiFormatSupport QueryFormatSupport(D3D12Rhi& rhi, PixelFormat format) no
 	return support;
 }
 
-static RhiDiagnosticsCapabilities DescribeDiagnostics(const D3D12Rhi& rhi, const RenderDiagnostics& diagnostics) noexcept
-{
-	const RenderMemoryDiagnostics* const memory = diagnostics.GetMemoryDiagnostics();
-	return RhiDiagnosticsCapabilities{
-		.bValidationEnabled = rhi.IsValidationEnabled(),
-		.bSupportsObjectNames = true,
-		.bSupportsGpuEvents = SPARKLE_RHI_WITH_D3D12_PIX_EVENTS != 0,
-		.bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
-		.bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
-		.bSupportsLiveObjectReports = rhi.IsValidationEnabled(),
-		.bSupportsCrashDiagnostics = rhi.SupportsCrashDiagnostics(),
-		.bSupportsMemoryDiagnostics = memory != nullptr,
-		.bSupportsMemoryBudgetQueries = memory != nullptr
-	};
-}
-
-RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain, const RenderDiagnostics& diagnostics) noexcept
+RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain) noexcept
 {
 	RhiCapabilities capabilities{};
 	capabilities.BackendApi = ERhiBackendApi::D3D12;
 	capabilities.RuntimeShaderBinaryFormat = ShaderBinaryFormat::Dxil;
 
 	capabilities.BindingLimits = RhiBindingLimits{
-		.MaxDescriptorSets = 1,
-		.MaxShaderResourceDescriptors = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
-		.MaxSamplerDescriptors = D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE,
-		.MaxDescriptorTableEntries = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
-		.MaxPushConstantBytes = 256
+	    .MaxShaderResourceDescriptors = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
+	    .MaxSamplerDescriptors = D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE,
+	    .MaxDescriptorTableEntries = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
 	};
 
 	capabilities.DescriptorIndexing = RhiDescriptorIndexingCapabilities{.bNonUniformSampledImages = true, .bSupportsPartiallyBoundDescriptorArrays = true};
-	capabilities.UploadReadback = RhiUploadReadbackCapabilities{.bSupportsBufferUpload = true, .bSupportsTextureUpload = true, .bSupportsReadback = true};
 
-	capabilities.Presentation = RhiPresentationCapabilities{
-		.BackBufferCount = swapChain.GetBackBufferCount(),
-		.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight(),
-		.Throttle = ERhiPresentationThrottle::FrameLatencyWaitableObject
-	};
+	capabilities.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight();
 
 	for (std::size_t index = 0; index < capabilities.FormatSupport.size(); ++index)
 	{
 		capabilities.FormatSupport[index] = QueryFormatSupport(rhi, kRhiCapabilityPixelFormats[index]);
 	}
-	capabilities.Diagnostics = DescribeDiagnostics(rhi, diagnostics);
 	capabilities.RayTracing = rhi.GetRayTracingCapabilities();
 	D3D12_FEATURE_DATA_D3D12_OPTIONS options{};
 	capabilities.bSupportsShaderFloat64 = SUCCEEDED(rhi.GetDevice()->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options))) && options.DoublePrecisionFloatShaderOps != FALSE;
-	capabilities.bSupportsMeshShaders = false;
-	capabilities.bSupportsTaskShaders = false;
 	capabilities.Queues.Set(ERhiQueueType::Graphics, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Compute, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Copy, true, true);

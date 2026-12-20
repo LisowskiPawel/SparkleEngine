@@ -256,5 +256,5 @@ std::unique_ptr<RenderDiagnostics> CreateVulkanRenderDiagnostics(VulkanRhi& rhi,
 	auto objectDiagnostics = std::make_unique<VulkanRenderObjectDiagnostics>(rhi);
 	auto timingDiagnostics = std::make_unique<VulkanRenderTimingDiagnostics>(rhi);
 
-	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), rhi.GetMessageDiagnostics(), memoryAllocator);
+	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), memoryAllocator);
 }

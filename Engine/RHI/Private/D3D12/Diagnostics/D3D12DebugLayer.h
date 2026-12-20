@@ -13,12 +13,12 @@
 
 using Microsoft::WRL::ComPtr;
 
-class D3D12DebugLayer final : public RenderMessageDiagnostics
+class D3D12DebugLayer final
 {
 public:
 	D3D12DebugLayer(bool bEnableValidation, bool bEnableDred);
 
-	~D3D12DebugLayer() noexcept override;
+	~D3D12DebugLayer() noexcept;
 
 	D3D12DebugLayer(const D3D12DebugLayer&) = delete;
 	D3D12DebugLayer& operator=(const D3D12DebugLayer&) = delete;
@@ -26,9 +26,7 @@ public:
 	D3D12DebugLayer& operator=(D3D12DebugLayer&&) = delete;
 
 	void InitializeInfoQueue(ID3D12Device& device);
-	bool SupportsDebugMessages() const noexcept override;
-	bool TryPopMessage(RhiDiagnosticMessage& outMessage) noexcept override;
-	void ClearMessages() noexcept override;
+	bool TryPopMessage(RhiDiagnosticMessage& outMessage) noexcept;
 	bool SupportsCrashDiagnostics() const noexcept;
 	void CollectCrashDiagnostics(ID3D12Device* device);
 
@@ -39,6 +37,8 @@ public:
 	#endif
 
 private:
+	bool SupportsDebugMessages() const noexcept;
+	void ClearMessages() noexcept;
 	void DrainStoredMessages();
 	void InitDredSettings() noexcept;
 	void InitD3D12Debug();

@@ -11,11 +11,9 @@ public:
 	RhiDiagnosticsComposition(
 		std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
 		std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
-		RenderMessageDiagnostics* messageDiagnostics,
 		RenderMemoryDiagnostics& memoryDiagnostics) noexcept :
 		m_objectDiagnostics(std::move(objectDiagnostics)),
 		m_timingDiagnostics(std::move(timingDiagnostics)),
-		m_messageDiagnostics(messageDiagnostics),
 		m_memoryDiagnostics(memoryDiagnostics)
 	{
 	}
@@ -43,16 +41,6 @@ public:
 		return m_timingDiagnostics != nullptr && m_timingDiagnostics->SupportsTimestampQueries() ? m_timingDiagnostics.get() : nullptr;
 	}
 
-	RenderMessageDiagnostics* GetMessageDiagnostics() noexcept override
-	{
-		return m_messageDiagnostics != nullptr && m_messageDiagnostics->SupportsDebugMessages() ? m_messageDiagnostics : nullptr;
-	}
-
-	const RenderMessageDiagnostics* GetMessageDiagnostics() const noexcept override
-	{
-		return m_messageDiagnostics != nullptr && m_messageDiagnostics->SupportsDebugMessages() ? m_messageDiagnostics : nullptr;
-	}
-
 	RenderMemoryDiagnostics* GetMemoryDiagnostics() noexcept override { return &m_memoryDiagnostics; }
 
 	const RenderMemoryDiagnostics* GetMemoryDiagnostics() const noexcept override { return &m_memoryDiagnostics; }
@@ -60,15 +48,13 @@ public:
 private:
 	std::unique_ptr<RenderObjectDiagnostics> m_objectDiagnostics;
 	std::unique_ptr<RenderTimingDiagnostics> m_timingDiagnostics;
-	RenderMessageDiagnostics* m_messageDiagnostics;
 	RenderMemoryDiagnostics& m_memoryDiagnostics;
 };
 
 std::unique_ptr<RenderDiagnostics> CreateRhiDiagnosticsComposition(
 	std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
 	std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
-	RenderMessageDiagnostics* messageDiagnostics,
 	RenderMemoryDiagnostics& memoryDiagnostics)
 {
-	return std::make_unique<RhiDiagnosticsComposition>(std::move(objectDiagnostics), std::move(timingDiagnostics), messageDiagnostics, memoryDiagnostics);
+	return std::make_unique<RhiDiagnosticsComposition>(std::move(objectDiagnostics), std::move(timingDiagnostics), memoryDiagnostics);
 }
