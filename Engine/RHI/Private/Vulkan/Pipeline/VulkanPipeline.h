@@ -4,13 +4,12 @@
 #include <string>
 
 #include "Pipeline/RhiPipelineDesc.h"
+#include "Vulkan/Pipeline/VulkanPipelineLayout.h"
 #include "Vulkan/VulkanIncludes.h"
 
-#include <memory>
-#include <string>
+#include <optional>
 
 class VulkanRhi;
-class VulkanPipelineLayout;
 
 class VulkanPipeline final : public RenderPipeline
 {
@@ -33,10 +32,8 @@ public:
 private:
 	void CreateGraphicsPipeline(VulkanRhi& rhi, const GraphicsPipelineDesc& desc, std::span<const VkPipelineShaderStageCreateInfo> shaderStages, const std::string& debugName);
 
-	void Reset() noexcept;
-
 	VkDevice m_device = VK_NULL_HANDLE;
 	VkPipeline m_pipeline = VK_NULL_HANDLE;
-	std::unique_ptr<VulkanPipelineLayout> m_pipelineLayout;
+	std::optional<VulkanPipelineLayout> m_pipelineLayout;
 	VkPipelineBindPoint m_bindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 };

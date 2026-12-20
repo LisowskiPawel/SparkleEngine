@@ -20,25 +20,42 @@ RenderViewportExtent QueryStreamlineDlssOptimalRenderExtent(RenderViewportExtent
 	return RenderViewportExtent{settings.optimalRenderWidth, settings.optimalRenderHeight};
 }
 
-bool EvaluateStreamlineDlssFrame(const ImageProviderFrameInput& frameInput, EUpscalerQualityMode qualityMode, sl::ViewportHandle viewport, const StreamlineFrameResources& resources,
-                                 RenderViewportExtent outputExtent)
+bool EvaluateStreamlineDlssFrame(
+	const ImageProviderFrameInput& frameInput,
+	EUpscalerQualityMode qualityMode,
+	sl::ViewportHandle viewport,
+	const StreamlineFrameResources& resources,
+	RenderViewportExtent outputExtent)
 {
 	StreamlineFrameEvaluation frameEvaluation(viewport, resources.GetCommandList());
 	if (!frameEvaluation.AcquireFrameToken(frameInput.FrameId))
 	{
+		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "DLSS could not acquire the frame token for frame {}.", frameInput.FrameId);
 		return false;
 	}
 
-	const bool bConfigured = ConfigureStreamlineDlss(viewport, qualityMode, outputExtent);
-	if (!bConfigured || !frameEvaluation.SetViewConstants(frameInput))
+	if (!ConfigureStreamlineDlss(viewport, qualityMode, outputExtent))
 	{
+		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "DLSS rejected the output extent {}x{}.", outputExtent.Width, outputExtent.Height);
 		return false;
 	}
-
-	if (resources.TagForFrame(frameEvaluation.GetFrameToken(), viewport) != sl::Result::eOk)
+	if (!frameEvaluation.SetViewConstants(frameInput))
 	{
+		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "DLSS rejected the view constants for frame {}.", frameInput.FrameId);
 		return false;
 	}
 
-	return frameEvaluation.Evaluate(sl::kFeatureDLSS);
+	const sl::Result tagResult = resources.TagForFrame(frameEvaluation.GetFrameToken(), viewport);
+	if (tagResult != sl::Result::eOk)
+	{
+		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "DLSS resource tagging failed with SDK result {}.", static_cast<int>(tagResult));
+		return false;
+	}
+
+	const bool bEvaluated = frameEvaluation.Evaluate(sl::kFeatureDLSS);
+	if (!bEvaluated)
+	{
+		SPDLOG_LOGGER_ERROR(g_streamlineDlssEvaluationLogger, "Streamline rejected DLSS evaluation for frame {}.", frameInput.FrameId);
+	}
+	return bEvaluated;
 }

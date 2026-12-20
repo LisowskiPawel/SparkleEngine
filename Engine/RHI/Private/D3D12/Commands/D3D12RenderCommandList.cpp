@@ -153,7 +153,7 @@ void D3D12RenderCommandList::SetPipeline(const RenderPipeline& pipeline) noexcep
 void D3D12RenderCommandList::SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept
 {
 	const auto& nativeLayout = static_cast<const D3D12BindingLayout&>(bindingLayout);
-	ID3D12RootSignature* const signature = nativeLayout.GetRootSignature().GetRaw();
+	ID3D12RootSignature* const signature = nativeLayout.GetRootSignature();
 	if (bindPoint == ERhiBindPoint::Graphics)
 	{
 		m_commandList->SetGraphicsRootSignature(signature);

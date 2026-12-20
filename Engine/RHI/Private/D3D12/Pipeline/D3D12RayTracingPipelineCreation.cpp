@@ -98,7 +98,7 @@ private:
 		{
 			throw Diagnostics::Error("D3D12 ray-tracing pipeline received a foreign global binding layout.");
 		}
-		m_globalRootSignature = bindingLayout->GetRootSignature().GetRaw();
+		m_globalRootSignature = bindingLayout->GetRootSignature();
 		m_subobjects.push_back(D3D12_STATE_SUBOBJECT{.Type = D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_ROOT_SIGNATURE, .pDesc = &m_globalRootSignature});
 		m_pipelineConfig = D3D12_RAYTRACING_PIPELINE_CONFIG{.MaxTraceRecursionDepth = desc.MaxRecursionDepth};
 		m_subobjects.push_back(D3D12_STATE_SUBOBJECT{.Type = D3D12_STATE_SUBOBJECT_TYPE_RAYTRACING_PIPELINE_CONFIG, .pDesc = &m_pipelineConfig});

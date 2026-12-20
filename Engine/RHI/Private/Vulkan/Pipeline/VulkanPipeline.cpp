@@ -8,7 +8,6 @@
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Diagnostics/VulkanDebugNames.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
-#include "Vulkan/Pipeline/VulkanPipelineLayoutBuilder.h"
 #include "Vulkan/Pipeline/VulkanShaderModule.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
@@ -27,13 +26,14 @@ static std::string ToDebugName(const wchar_t* debugName)
 static VkStencilOpState BuildStencilFaceState(CompareOp compareOp, RhiStencilOp failOp, RhiStencilOp depthFailOp, RhiStencilOp passOp, const RhiStencilState& desc) noexcept
 {
 	return VkStencilOpState{
-	    .failOp = VulkanTypeConversions::ToVkStencilOp(failOp),
-	    .passOp = VulkanTypeConversions::ToVkStencilOp(passOp),
-	    .depthFailOp = VulkanTypeConversions::ToVkStencilOp(depthFailOp),
-	    .compareOp = VulkanTypeConversions::ToVkCompareOp(compareOp),
-	    .compareMask = desc.StencilReadMask,
-	    .writeMask = desc.StencilWriteMask,
-	    .reference = 0};
+		.failOp = VulkanTypeConversions::ToVkStencilOp(failOp),
+		.passOp = VulkanTypeConversions::ToVkStencilOp(passOp),
+		.depthFailOp = VulkanTypeConversions::ToVkStencilOp(depthFailOp),
+		.compareOp = VulkanTypeConversions::ToVkCompareOp(compareOp),
+		.compareMask = desc.StencilReadMask,
+		.writeMask = desc.StencilWriteMask,
+		.reference = 0
+	};
 }
 
 static void HandlePipelineCreateFailure(std::string_view debugName, const char* functionName, VkResult result)
@@ -108,38 +108,41 @@ static VkBlendOp ToVkBlendOperation(RhiBlendOperation operation) noexcept
 }
 
 static VkPipelineVertexInputStateCreateInfo BuildVertexInputState(
-    const RhiVertexInputDeclaration& input,
-    std::array<VkVertexInputBindingDescription, 4>& vertexBindings,
-    std::array<VkVertexInputAttributeDescription, 16>& vertexAttributes)
+	const RhiVertexInputDeclaration& input,
+	std::array<VkVertexInputBindingDescription, 4>& vertexBindings,
+	std::array<VkVertexInputAttributeDescription, 16>& vertexAttributes)
 {
 	for (std::uint32_t index = 0; index < input.BindingCount; ++index)
 	{
 		const RhiVertexInputBinding& binding = input.Bindings[index];
 
 		vertexBindings[index] = VkVertexInputBindingDescription{
-		    .binding = binding.Binding,
-		    .stride = binding.StrideInBytes,
-		    .inputRate = binding.bPerInstance ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX};
+			.binding = binding.Binding,
+			.stride = binding.StrideInBytes,
+			.inputRate = binding.bPerInstance ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX
+		};
 	}
 	for (std::uint32_t index = 0; index < input.ElementCount; ++index)
 	{
 		const RhiVertexInputElement& element = input.Elements[index];
 
 		vertexAttributes[index] = VkVertexInputAttributeDescription{
-		    .location = element.Location,
-		    .binding = element.Binding,
-		    .format = ToVkVertexFormat(element.Format),
-		    .offset = element.OffsetInBytes};
+			.location = element.Location,
+			.binding = element.Binding,
+			.format = ToVkVertexFormat(element.Format),
+			.offset = element.OffsetInBytes
+		};
 	}
 
 	const VkPipelineVertexInputStateCreateInfo vertexInputState{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .vertexBindingDescriptionCount = input.BindingCount,
-	    .pVertexBindingDescriptions = input.BindingCount != 0 ? vertexBindings.data() : nullptr,
-	    .vertexAttributeDescriptionCount = input.ElementCount,
-	    .pVertexAttributeDescriptions = input.ElementCount != 0 ? vertexAttributes.data() : nullptr};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.vertexBindingDescriptionCount = input.BindingCount,
+		.pVertexBindingDescriptions = input.BindingCount != 0 ? vertexBindings.data() : nullptr,
+		.vertexAttributeDescriptionCount = input.ElementCount,
+		.pVertexAttributeDescriptions = input.ElementCount != 0 ? vertexAttributes.data() : nullptr
+	};
 
 	return vertexInputState;
 }
@@ -147,19 +150,20 @@ static VkPipelineVertexInputStateCreateInfo BuildVertexInputState(
 static VkPipelineRasterizationStateCreateInfo BuildRasterizationState(const RhiRasterizerState& rasterizer)
 {
 	const VkPipelineRasterizationStateCreateInfo rasterizationState{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .depthClampEnable = rasterizer.bDepthClipEnable ? VK_FALSE : VK_TRUE,
-	    .rasterizerDiscardEnable = VK_FALSE,
-	    .polygonMode = ToVkPolygonMode(rasterizer.FillMode),
-	    .cullMode = VulkanTypeConversions::ToVkCullModeFlags(rasterizer.CullMode),
-	    .frontFace = ToVkFrontFace(rasterizer.FrontFaceWinding),
-	    .depthBiasEnable = VK_FALSE,
-	    .depthBiasConstantFactor = 0.0f,
-	    .depthBiasClamp = 0.0f,
-	    .depthBiasSlopeFactor = 0.0f,
-	    .lineWidth = 1.0f};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.depthClampEnable = rasterizer.bDepthClipEnable ? VK_FALSE : VK_TRUE,
+		.rasterizerDiscardEnable = VK_FALSE,
+		.polygonMode = ToVkPolygonMode(rasterizer.FillMode),
+		.cullMode = VulkanTypeConversions::ToVkCullModeFlags(rasterizer.CullMode),
+		.frontFace = ToVkFrontFace(rasterizer.FrontFaceWinding),
+		.depthBiasEnable = VK_FALSE,
+		.depthBiasConstantFactor = 0.0f,
+		.depthBiasClamp = 0.0f,
+		.depthBiasSlopeFactor = 0.0f,
+		.lineWidth = 1.0f
+	};
 
 	return rasterizationState;
 }
@@ -167,15 +171,16 @@ static VkPipelineRasterizationStateCreateInfo BuildRasterizationState(const RhiR
 static VkPipelineMultisampleStateCreateInfo BuildMultisampleState(std::uint32_t sampleCount, bool bAlphaToCoverage)
 {
 	const VkPipelineMultisampleStateCreateInfo multisampleState{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .rasterizationSamples = static_cast<VkSampleCountFlagBits>(sampleCount),
-	    .sampleShadingEnable = VK_FALSE,
-	    .minSampleShading = 0.0f,
-	    .pSampleMask = nullptr,
-	    .alphaToCoverageEnable = bAlphaToCoverage ? VK_TRUE : VK_FALSE,
-	    .alphaToOneEnable = VK_FALSE};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.rasterizationSamples = static_cast<VkSampleCountFlagBits>(sampleCount),
+		.sampleShadingEnable = VK_FALSE,
+		.minSampleShading = 0.0f,
+		.pSampleMask = nullptr,
+		.alphaToCoverageEnable = bAlphaToCoverage ? VK_TRUE : VK_FALSE,
+		.alphaToOneEnable = VK_FALSE
+	};
 
 	return multisampleState;
 }
@@ -188,14 +193,15 @@ static std::array<VkPipelineColorBlendAttachmentState, 8> BuildBlendAttachments(
 		const RhiBlendTargetState& blend = desc.Blend.Targets[desc.Blend.bIndependentBlendEnable ? renderTargetIndex : 0];
 
 		blendAttachments[renderTargetIndex] = VkPipelineColorBlendAttachmentState{
-		    .blendEnable = blend.bBlendEnable ? VK_TRUE : VK_FALSE,
-		    .srcColorBlendFactor = ToVkBlendFactor(blend.SourceColor),
-		    .dstColorBlendFactor = ToVkBlendFactor(blend.DestinationColor),
-		    .colorBlendOp = ToVkBlendOperation(blend.ColorOperation),
-		    .srcAlphaBlendFactor = ToVkBlendFactor(blend.SourceAlpha),
-		    .dstAlphaBlendFactor = ToVkBlendFactor(blend.DestinationAlpha),
-		    .alphaBlendOp = ToVkBlendOperation(blend.AlphaOperation),
-		    .colorWriteMask = blend.ColorWriteMask};
+			.blendEnable = blend.bBlendEnable ? VK_TRUE : VK_FALSE,
+			.srcColorBlendFactor = ToVkBlendFactor(blend.SourceColor),
+			.dstColorBlendFactor = ToVkBlendFactor(blend.DestinationColor),
+			.colorBlendOp = ToVkBlendOperation(blend.ColorOperation),
+			.srcAlphaBlendFactor = ToVkBlendFactor(blend.SourceAlpha),
+			.dstAlphaBlendFactor = ToVkBlendFactor(blend.DestinationAlpha),
+			.alphaBlendOp = ToVkBlendOperation(blend.AlphaOperation),
+			.colorWriteMask = blend.ColorWriteMask
+		};
 	}
 	return blendAttachments;
 }
@@ -203,23 +209,24 @@ static std::array<VkPipelineColorBlendAttachmentState, 8> BuildBlendAttachments(
 static VkPipelineDepthStencilStateCreateInfo BuildDepthStencilState(const GraphicsPipelineDesc& desc, bool bHasDepthStencilFormat, bool bHasStencilFormat)
 {
 	const VkPipelineDepthStencilStateCreateInfo depthStencilState{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .depthTestEnable = bHasDepthStencilFormat && desc.Depth.bDepthEnable ? VK_TRUE : VK_FALSE,
-	    .depthWriteEnable = bHasDepthStencilFormat && desc.Depth.bDepthWriteEnable ? VK_TRUE : VK_FALSE,
-	    .depthCompareOp = VulkanTypeConversions::ToVkCompareOp(desc.Depth.DepthFunc),
-	    .depthBoundsTestEnable = VK_FALSE,
-	    .stencilTestEnable = bHasStencilFormat && desc.Stencil.bStencilEnable ? VK_TRUE : VK_FALSE,
-	    .front = BuildStencilFaceState(
-	        desc.Stencil.FrontFaceStencilFunc,
-	        desc.Stencil.FrontFaceStencilFailOp,
-	        desc.Stencil.FrontFaceStencilDepthFailOp,
-	        desc.Stencil.FrontFaceStencilPassOp,
-	        desc.Stencil),
-	    .back = BuildStencilFaceState(desc.Stencil.BackFaceStencilFunc, desc.Stencil.BackFaceStencilFailOp, desc.Stencil.BackFaceStencilDepthFailOp, desc.Stencil.BackFaceStencilPassOp, desc.Stencil),
-	    .minDepthBounds = 0.0f,
-	    .maxDepthBounds = 1.0f};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.depthTestEnable = bHasDepthStencilFormat && desc.Depth.bDepthEnable ? VK_TRUE : VK_FALSE,
+		.depthWriteEnable = bHasDepthStencilFormat && desc.Depth.bDepthWriteEnable ? VK_TRUE : VK_FALSE,
+		.depthCompareOp = VulkanTypeConversions::ToVkCompareOp(desc.Depth.DepthFunc),
+		.depthBoundsTestEnable = VK_FALSE,
+		.stencilTestEnable = bHasStencilFormat && desc.Stencil.bStencilEnable ? VK_TRUE : VK_FALSE,
+		.front = BuildStencilFaceState(
+			desc.Stencil.FrontFaceStencilFunc,
+			desc.Stencil.FrontFaceStencilFailOp,
+			desc.Stencil.FrontFaceStencilDepthFailOp,
+			desc.Stencil.FrontFaceStencilPassOp,
+			desc.Stencil),
+		.back = BuildStencilFaceState(desc.Stencil.BackFaceStencilFunc, desc.Stencil.BackFaceStencilFailOp, desc.Stencil.BackFaceStencilDepthFailOp, desc.Stencil.BackFaceStencilPassOp, desc.Stencil),
+		.minDepthBounds = 0.0f,
+		.maxDepthBounds = 1.0f
+	};
 
 	return depthStencilState;
 }
@@ -235,15 +242,13 @@ static std::array<VkFormat, 8> BuildColorFormats(const GraphicsPipelineDesc& des
 }
 
 VulkanPipeline::VulkanPipeline(VulkanRhi& rhi, const GraphicsPipelineDesc& desc) :
-    m_device(rhi.GetDevice()),
-    m_bindPoint(VK_PIPELINE_BIND_POINT_GRAPHICS)
+	m_device(rhi.GetDevice()),
+	m_bindPoint(VK_PIPELINE_BIND_POINT_GRAPHICS)
 {
 	RhiContract::ValidateGraphicsPipelineDesc(desc);
 
 	const std::string debugName = ToDebugName(desc.DebugName);
-	VulkanPipelineLayoutBuilder layoutBuilder;
-	layoutBuilder.SetBindingLayout(desc.BindingLayout);
-	m_pipelineLayout = layoutBuilder.Build(rhi, debugName);
+	m_pipelineLayout.emplace(rhi, desc.BindingLayout, debugName);
 
 	VulkanShaderModule vertexShader(rhi, desc.VertexShader, debugName);
 	VulkanShaderModule pixelShader(rhi, desc.PixelShader, debugName);
@@ -267,14 +272,15 @@ void VulkanPipeline::CreateGraphicsPipeline(VulkanRhi& rhi, const GraphicsPipeli
 	const auto vertexInputState = BuildVertexInputState(desc.VertexInput, vertexBindings, vertexAttributes);
 
 	const VkPipelineInputAssemblyStateCreateInfo inputAssemblyState{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .topology = VulkanTypeConversions::ToVkPrimitiveTopology(desc.PrimitiveTopology),
-	    .primitiveRestartEnable = VK_FALSE};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.topology = VulkanTypeConversions::ToVkPrimitiveTopology(desc.PrimitiveTopology),
+		.primitiveRestartEnable = VK_FALSE
+	};
 
 	const VkPipelineViewportStateCreateInfo
-	    viewportState{.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .viewportCount = 1, .pViewports = nullptr, .scissorCount = 1, .pScissors = nullptr};
+		viewportState{.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, .pNext = nullptr, .flags = 0, .viewportCount = 1, .pViewports = nullptr, .scissorCount = 1, .pScissors = nullptr};
 
 	const auto rasterizationState = BuildRasterizationState(desc.Rasterizer);
 
@@ -283,57 +289,61 @@ void VulkanPipeline::CreateGraphicsPipeline(VulkanRhi& rhi, const GraphicsPipeli
 	const auto blendAttachments = BuildBlendAttachments(desc);
 
 	const VkPipelineColorBlendStateCreateInfo colorBlendState{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .logicOpEnable = VK_FALSE,
-	    .logicOp = VK_LOGIC_OP_COPY,
-	    .attachmentCount = desc.ColorAttachmentCount,
-	    .pAttachments = blendAttachments.data(),
-	    .blendConstants = {0.0f, 0.0f, 0.0f, 0.0f}};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.logicOpEnable = VK_FALSE,
+		.logicOp = VK_LOGIC_OP_COPY,
+		.attachmentCount = desc.ColorAttachmentCount,
+		.pAttachments = blendAttachments.data(),
+		.blendConstants = {0.0f, 0.0f, 0.0f, 0.0f}
+	};
 
 	const auto depthStencilState = BuildDepthStencilState(desc, bHasDepthStencilFormat, bHasStencilFormat);
 
 	const std::array<VkDynamicState, 2> dynamicStates = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
 
 	const VkPipelineDynamicStateCreateInfo dynamicState{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .dynamicStateCount = static_cast<std::uint32_t>(dynamicStates.size()),
-	    .pDynamicStates = dynamicStates.data()};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.dynamicStateCount = static_cast<std::uint32_t>(dynamicStates.size()),
+		.pDynamicStates = dynamicStates.data()
+	};
 
 	const auto renderTargetFormats = BuildColorFormats(desc);
 
 	const VkPipelineRenderingCreateInfo renderingCreateInfo{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
-	    .pNext = nullptr,
-	    .viewMask = 0,
-	    .colorAttachmentCount = desc.ColorAttachmentCount,
-	    .pColorAttachmentFormats = renderTargetFormats.data(),
-	    .depthAttachmentFormat = VulkanTypeConversions::ToVkFormat(desc.DepthStencilAttachmentFormat),
-	    .stencilAttachmentFormat = bHasStencilFormat ? VulkanTypeConversions::ToVkFormat(desc.DepthStencilAttachmentFormat) : VK_FORMAT_UNDEFINED};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
+		.pNext = nullptr,
+		.viewMask = 0,
+		.colorAttachmentCount = desc.ColorAttachmentCount,
+		.pColorAttachmentFormats = renderTargetFormats.data(),
+		.depthAttachmentFormat = VulkanTypeConversions::ToVkFormat(desc.DepthStencilAttachmentFormat),
+		.stencilAttachmentFormat = bHasStencilFormat ? VulkanTypeConversions::ToVkFormat(desc.DepthStencilAttachmentFormat) : VK_FORMAT_UNDEFINED
+	};
 
 	const VkGraphicsPipelineCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-	    .pNext = &renderingCreateInfo,
-	    .flags = 0,
-	    .stageCount = static_cast<std::uint32_t>(shaderStages.size()),
-	    .pStages = shaderStages.data(),
-	    .pVertexInputState = &vertexInputState,
-	    .pInputAssemblyState = &inputAssemblyState,
-	    .pTessellationState = nullptr,
-	    .pViewportState = &viewportState,
-	    .pRasterizationState = &rasterizationState,
-	    .pMultisampleState = &multisampleState,
-	    .pDepthStencilState = &depthStencilState,
-	    .pColorBlendState = &colorBlendState,
-	    .pDynamicState = &dynamicState,
-	    .layout = GetPipelineLayout(),
-	    .renderPass = VK_NULL_HANDLE,
-	    .subpass = 0,
-	    .basePipelineHandle = VK_NULL_HANDLE,
-	    .basePipelineIndex = -1};
+		.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+		.pNext = &renderingCreateInfo,
+		.flags = 0,
+		.stageCount = static_cast<std::uint32_t>(shaderStages.size()),
+		.pStages = shaderStages.data(),
+		.pVertexInputState = &vertexInputState,
+		.pInputAssemblyState = &inputAssemblyState,
+		.pTessellationState = nullptr,
+		.pViewportState = &viewportState,
+		.pRasterizationState = &rasterizationState,
+		.pMultisampleState = &multisampleState,
+		.pDepthStencilState = &depthStencilState,
+		.pColorBlendState = &colorBlendState,
+		.pDynamicState = &dynamicState,
+		.layout = GetPipelineLayout(),
+		.renderPass = VK_NULL_HANDLE,
+		.subpass = 0,
+		.basePipelineHandle = VK_NULL_HANDLE,
+		.basePipelineIndex = -1
+	};
 
 	const VkResult result = vkCreateGraphicsPipelines(m_device, VK_NULL_HANDLE, 1, &createInfo, nullptr, &m_pipeline);
 	if (!VulkanResult::Succeeded(result))
@@ -345,26 +355,25 @@ void VulkanPipeline::CreateGraphicsPipeline(VulkanRhi& rhi, const GraphicsPipeli
 }
 
 VulkanPipeline::VulkanPipeline(VulkanRhi& rhi, const ComputePipelineDesc& desc) :
-    m_device(rhi.GetDevice()),
-    m_bindPoint(VK_PIPELINE_BIND_POINT_COMPUTE)
+	m_device(rhi.GetDevice()),
+	m_bindPoint(VK_PIPELINE_BIND_POINT_COMPUTE)
 {
 	RhiContract::ValidateComputePipelineDesc(desc);
 	const std::string debugName = ToDebugName(desc.DebugName);
-	VulkanPipelineLayoutBuilder layoutBuilder;
-	layoutBuilder.SetBindingLayout(desc.BindingLayout);
-	m_pipelineLayout = layoutBuilder.Build(rhi, debugName);
+	m_pipelineLayout.emplace(rhi, desc.BindingLayout, debugName);
 
 	VulkanShaderModule computeShader(rhi, desc.ComputeShader, debugName);
 	const VkPipelineShaderStageCreateInfo shaderStage = computeShader.BuildStageCreateInfo();
 
 	const VkComputePipelineCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .stage = shaderStage,
-	    .layout = GetPipelineLayout(),
-	    .basePipelineHandle = VK_NULL_HANDLE,
-	    .basePipelineIndex = -1};
+		.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.stage = shaderStage,
+		.layout = GetPipelineLayout(),
+		.basePipelineHandle = VK_NULL_HANDLE,
+		.basePipelineIndex = -1
+	};
 
 	const VkResult result = vkCreateComputePipelines(m_device, VK_NULL_HANDLE, 1, &createInfo, nullptr, &m_pipeline);
 	if (!VulkanResult::Succeeded(result))
@@ -377,26 +386,13 @@ VulkanPipeline::VulkanPipeline(VulkanRhi& rhi, const ComputePipelineDesc& desc) 
 
 VulkanPipeline::~VulkanPipeline() noexcept
 {
-	Reset();
+	if (m_pipeline != VK_NULL_HANDLE)
+	{
+		vkDestroyPipeline(m_device, m_pipeline, nullptr);
+	}
 }
 
 VkPipelineLayout VulkanPipeline::GetPipelineLayout() const noexcept
 {
-	return m_pipelineLayout != nullptr ? m_pipelineLayout->Get() : VK_NULL_HANDLE;
-}
-
-void VulkanPipeline::Reset() noexcept
-{
-	if (m_device == VK_NULL_HANDLE)
-	{
-		return;
-	}
-
-	if (m_pipeline != VK_NULL_HANDLE)
-	{
-		vkDestroyPipeline(m_device, m_pipeline, nullptr);
-		m_pipeline = VK_NULL_HANDLE;
-	}
-
-	m_pipelineLayout.reset();
+	return m_pipelineLayout->Get();
 }

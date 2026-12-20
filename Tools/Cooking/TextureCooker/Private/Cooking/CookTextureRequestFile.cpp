@@ -8,7 +8,6 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Core/Public/Files/FileUtils.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
@@ -20,17 +19,6 @@
 #include <system_error>
 #include <utility>
 #include <vector>
-
-static std::vector<Files::FilePublication> BuildPublication(std::span<const TextureCookRequest> requests)
-{
-	std::vector<Files::FilePublication> publication;
-	publication.reserve(requests.size());
-	for (const auto& request : requests)
-	{
-		publication.push_back({Files::BuildTemporaryPath(request.outputPath, ".cook-generation"), request.outputPath});
-	}
-	return publication;
-}
 
 static std::optional<std::filesystem::path> FindTextureFile(const std::filesystem::path& path)
 {
@@ -86,43 +74,32 @@ static std::vector<std::filesystem::path> CollectProtectedInputs(std::span<const
 
 static void CookTextureProducts(std::span<const TextureCookRequest> requests, const std::filesystem::path& requestFilePath)
 {
-	const auto publication = BuildPublication(requests);
 	const auto inputs = CollectProtectedInputs(requests, requestFilePath);
 	std::vector<std::filesystem::path> roots;
-	for (const auto& file : publication)
+	roots.reserve(requests.size());
+	for (const auto& request : requests)
 	{
-		roots.push_back(std::filesystem::absolute(file.PublishedPath).parent_path());
+		roots.push_back(std::filesystem::absolute(request.outputPath).parent_path());
 	}
 
 	Files::FileSetPublisher publisher(roots, inputs);
-	publisher.ReservePreparedFiles(publication);
+	std::vector<std::filesystem::path> stagedPaths;
+	stagedPaths.reserve(requests.size());
+	for (const auto& request : requests)
+	{
+		stagedPaths.push_back(publisher.StageFile(request.outputPath).StagedPath);
+	}
+
 	constexpr std::size_t processingMemoryBudget = 1024ull * 1024ull * 1024ull;
-	const auto workers = Cooking::CookWorkerCount();
 	TextureCookMemoryLimiter processingMemory(processingMemoryBudget);
 	const auto sources = std::span(inputs).subspan(1);
-	try
-	{
-		Cooking::RunCookRange(
-			"Textures prepared",
-			requests.size(),
-			workers,
-			[&](std::size_t index)
-			{
-				const auto& stagedPath = publication[index].StagedPath;
-				Files::CleanupTemporaryFile(stagedPath);
-				CookTextureAsset(requests[index], sources[index], stagedPath, processingMemory);
-			},
-			[&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
-		publisher.Publish();
-	}
-	catch (...)
-	{
-		for (const auto& file : publication)
-		{
-			Files::CleanupTemporaryFile(file.StagedPath);
-		}
-		throw;
-	}
+	Cooking::RunCookRange(
+		"Textures prepared",
+		requests.size(),
+		Cooking::CookWorkerCount(),
+		[&](std::size_t index) { CookTextureAsset(requests[index], sources[index], stagedPaths[index], processingMemory); },
+		[&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
+	publisher.Publish();
 }
 
 int CookTextureRequestFile(const std::filesystem::path& requestFilePath)

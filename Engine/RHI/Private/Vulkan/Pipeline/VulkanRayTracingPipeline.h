@@ -1,15 +1,15 @@
 #pragma once
 
 #include "RayTracing/RhiRayTracingPipelineDesc.h"
+#include "Vulkan/Pipeline/VulkanPipelineLayout.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <cstdint>
-#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
-class VulkanPipelineLayout;
 class VulkanRhi;
 
 class VulkanRayTracingPipeline final : public RayTracingPipeline
@@ -29,6 +29,6 @@ private:
 	VkDevice m_device = VK_NULL_HANDLE;
 
 	VkPipeline m_pipeline = VK_NULL_HANDLE;
-	std::unique_ptr<VulkanPipelineLayout> m_pipelineLayout;
+	std::optional<VulkanPipelineLayout> m_pipelineLayout;
 	std::vector<std::string> m_groupNames;
 };

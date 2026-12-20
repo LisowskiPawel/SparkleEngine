@@ -2,9 +2,12 @@
 
 #include "Upscaling/NvidiaDlss/StreamlineDlssEvaluation.h"
 
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Streamline/StreamlineFeatureSupport.h"
 
 #include <sl.h>
+
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_dlssProviderLogger, "Renderer.Streamline.DLSS");
 
 class NvidiaDlssUpscalerProviderConstants final
 {
@@ -37,6 +40,7 @@ bool NvidiaDlssUpscalerProvider::Evaluate(const StreamlineFrameResources& resour
 {
 	if (!m_bInitialized || !m_frameState.IsValid())
 	{
+		SPDLOG_LOGGER_ERROR(g_dlssProviderLogger, "DLSS frame setup is unavailable or does not match the configured render and output extents.");
 		return false;
 	}
 

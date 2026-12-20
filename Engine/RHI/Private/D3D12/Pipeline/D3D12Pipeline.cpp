@@ -293,7 +293,7 @@ D3D12_GRAPHICS_PIPELINE_STATE_DESC D3D12Pipeline::BuildGraphicsState(
 	psoDesc.IBStripCutValue = D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_DISABLED;
 
 	const auto* bindingLayout = static_cast<const D3D12BindingLayout*>(desc.BindingLayout);
-	psoDesc.pRootSignature = bindingLayout != nullptr ? bindingLayout->GetRootSignature().GetRaw() : nullptr;
+	psoDesc.pRootSignature = bindingLayout != nullptr ? bindingLayout->GetRootSignature() : nullptr;
 
 	psoDesc.VS = vertexShader;
 	psoDesc.PS = pixelShader;
@@ -351,7 +351,7 @@ void D3D12Pipeline::Create(const ComputePipelineDesc& desc)
 	const std::string pipelineName = desc.DebugName != nullptr ? Strings::ToNarrow(desc.DebugName) : "RHI_ComputePipeline";
 	const D3D12_SHADER_BYTECODE computeShader = ResolveD3D12ShaderStage(desc.ComputeShader, pipelineName);
 	const auto* bindingLayout = static_cast<const D3D12BindingLayout*>(desc.BindingLayout);
-	psoDesc.pRootSignature = bindingLayout != nullptr ? bindingLayout->GetRootSignature().GetRaw() : nullptr;
+	psoDesc.pRootSignature = bindingLayout != nullptr ? bindingLayout->GetRootSignature() : nullptr;
 	psoDesc.CS = computeShader;
 	psoDesc.NodeMask = 0;
 	psoDesc.CachedPSO = {};

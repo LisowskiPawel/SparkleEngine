@@ -1,9 +1,12 @@
 ﻿#include "Streamline/StreamlineResourceInterop.h"
 
 #include "Commands/RenderCommandContext.h"
+#include "Core/Public/Diagnostics/Logger.h"
 #include "FrameGraph/Builder/PassResourceBuilder.h"
 #include "FrameGraph/Execution/PassCommandContext.h"
 #include "RHI/Public/Interop/RhiInteropService.h"
+
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineInteropLogger, "Renderer.Streamline.ResourceInterop");
 
 static void SetStreamlineResource(sl::Resource& resource, sl::SubresourceRange& range, ERhiBackendApi backendApi, const NativeTextureViewInfo& view) noexcept
 {
@@ -41,6 +44,7 @@ bool StreamlineFrameResources::Resolve(PassCommandContext& context, const char* 
 	m_textureCount = 0;
 	if (textures.size() > m_tags.size())
 	{
+		SPDLOG_LOGGER_ERROR(g_streamlineInteropLogger, "{} needs {} resource tags, but the frame can carry {}.", reason, textures.size(), m_tags.size());
 		return false;
 	}
 
@@ -50,6 +54,7 @@ bool StreamlineFrameResources::Resolve(PassCommandContext& context, const char* 
 	m_commandList = commandList.GetNativeHandle(request);
 	if (!m_commandList)
 	{
+		SPDLOG_LOGGER_ERROR(g_streamlineInteropLogger, "{} could not obtain a native command list.", reason);
 		return false;
 	}
 
@@ -61,6 +66,7 @@ bool StreamlineFrameResources::Resolve(PassCommandContext& context, const char* 
 		const bool bValidView = backendApi == ERhiBackendApi::Vulkan ? static_cast<bool>(view) : static_cast<bool>(view.Resource);
 		if (!bValidView)
 		{
+			SPDLOG_LOGGER_ERROR(g_streamlineInteropLogger, "{} could not resolve the native texture for {}.", reason, texture.Name);
 			return false;
 		}
 
