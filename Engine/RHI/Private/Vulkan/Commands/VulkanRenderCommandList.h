@@ -121,19 +121,14 @@ private:
 	RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept override;
 
 	static const CompiledBinding* FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept;
-	VulkanResourceStateMapping ResolveResourceState(ResourceState state) const noexcept;
 	VkBuffer ResolveBuffer(RhiGpuVirtualAddress gpuAddress) const noexcept;
 	bool ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
 	void RecordBufferTransition(
 		const VulkanRecordingResource& resource,
-		ResourceState before,
-		ResourceState after,
 		const VulkanResourceStateMapping& sourceState,
 		const VulkanResourceStateMapping& destinationState) noexcept;
 	void RecordImageTransition(
 		const VulkanRecordingResource& resource,
-		ResourceState before,
-		ResourceState after,
 		const VulkanResourceStateMapping& sourceState,
 		const VulkanResourceStateMapping& destinationState) noexcept;
 	VkDeviceAddress ResolveRayTracingBufferAddress(const RhiRayTracingBufferBinding& binding) const noexcept;

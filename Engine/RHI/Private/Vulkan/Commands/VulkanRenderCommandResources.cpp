@@ -108,8 +108,8 @@ void VulkanRenderCommandList::TransitionResource(RhiResourceHandle resource, Res
 	TrackResource(resource);
 	EndDynamicRenderingIfNeeded();
 
-	VulkanResourceStateMapping sourceState = ResolveResourceState(before);
-	const VulkanResourceStateMapping destinationState = ResolveResourceState(after);
+	const auto sourceState = VulkanTypeConversions::ToResourceStateMapping(before, m_queueType);
+	const auto destinationState = VulkanTypeConversions::ToResourceStateMapping(after, m_queueType);
 
 	VulkanRecordingResource recordingResource;
 	if (!ResolveResource(resource, recordingResource))
@@ -120,10 +120,10 @@ void VulkanRenderCommandList::TransitionResource(RhiResourceHandle resource, Res
 	switch (recordingResource.ResourceKind)
 	{
 		case VulkanGpuAllocationResourceKind::Buffer:
-			RecordBufferTransition(recordingResource, before, after, sourceState, destinationState);
+			RecordBufferTransition(recordingResource, sourceState, destinationState);
 			return;
 		case VulkanGpuAllocationResourceKind::Image:
-			RecordImageTransition(recordingResource, before, after, sourceState, destinationState);
+			RecordImageTransition(recordingResource, sourceState, destinationState);
 			return;
 	}
 
@@ -132,8 +132,6 @@ void VulkanRenderCommandList::TransitionResource(RhiResourceHandle resource, Res
 
 void VulkanRenderCommandList::RecordBufferTransition(
 	const VulkanRecordingResource& resource,
-	ResourceState before,
-	ResourceState after,
 	const VulkanResourceStateMapping& sourceState,
 	const VulkanResourceStateMapping& destinationState) noexcept
 {
@@ -141,7 +139,7 @@ void VulkanRenderCommandList::RecordBufferTransition(
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan buffer transition references incomplete recording metadata.");
 	}
-	const bool bUnsupportedBufferTransition = !VulkanTypeConversions::IsBufferResourceStateSupported(before) || !VulkanTypeConversions::IsBufferResourceStateSupported(after);
+	const bool bUnsupportedBufferTransition = sourceState.Targets == VulkanTransitionTargets::ImageOnly || destinationState.Targets == VulkanTransitionTargets::ImageOnly;
 
 	if (bUnsupportedBufferTransition)
 	{
@@ -180,8 +178,6 @@ void VulkanRenderCommandList::RecordBufferTransition(
 
 void VulkanRenderCommandList::RecordImageTransition(
 	const VulkanRecordingResource& resource,
-	ResourceState before,
-	ResourceState after,
 	const VulkanResourceStateMapping& sourceState,
 	const VulkanResourceStateMapping& destinationState) noexcept
 {
@@ -189,7 +185,7 @@ void VulkanRenderCommandList::RecordImageTransition(
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan image transition references incomplete recording metadata.");
 	}
-	const bool bUnsupportedImageTransition = !VulkanTypeConversions::IsImageResourceStateSupported(before) || !VulkanTypeConversions::IsImageResourceStateSupported(after);
+	const bool bUnsupportedImageTransition = sourceState.Targets == VulkanTransitionTargets::BufferOnly || destinationState.Targets == VulkanTransitionTargets::BufferOnly;
 
 	if (bUnsupportedImageTransition)
 	{
@@ -288,25 +284,6 @@ void VulkanRenderCommandList::UnorderedAccessBarrier(RhiResourceHandle resource)
 	};
 
 	vkCmdPipelineBarrier2(m_commandBuffer, &dependencyInfo);
-}
-
-VulkanResourceStateMapping VulkanRenderCommandList::ResolveResourceState(ResourceState state) const noexcept
-{
-	VulkanResourceStateMapping mapping = VulkanTypeConversions::ToResourceStateMapping(state);
-	if (m_queueType != ERhiQueueType::Compute)
-	{
-		return mapping;
-	}
-
-	if (state == ResourceState::ShaderResource || state == ResourceState::UnorderedAccess)
-	{
-		mapping.StageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-	}
-	else if (state == ResourceState::RayTracingAccelerationStructure)
-	{
-		mapping.StageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-	}
-	return mapping;
 }
 
 bool VulkanRenderCommandList::ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept

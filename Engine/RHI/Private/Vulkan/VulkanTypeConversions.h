@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Commands/RhiQueue.h"
 #include "Formats/PixelFormat.h"
 #include "Interop/ResourceState.h"
 #include "Pipeline/RhiPipelineDesc.h"
@@ -8,11 +9,19 @@
 #include "Shaders/ShaderStage.h"
 #include "Vulkan/VulkanIncludes.h"
 
+enum class VulkanTransitionTargets : std::uint8_t
+{
+	ImageOnly,
+	BufferOnly,
+	ImageAndBuffer
+};
+
 struct VulkanResourceStateMapping final
 {
 	VkPipelineStageFlags2 StageMask = VK_PIPELINE_STAGE_2_NONE;
 	VkAccessFlags2 AccessMask = VK_ACCESS_2_NONE;
 	VkImageLayout ImageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+	VulkanTransitionTargets Targets = VulkanTransitionTargets::ImageOnly;
 };
 
 class VulkanTypeConversions final
@@ -39,9 +48,7 @@ public:
 	static VkPrimitiveTopology ToVkPrimitiveTopology(RhiPrimitiveTopology topology) noexcept;
 	static VkShaderStageFlagBits ToVkShaderStage(ShaderStage stage) noexcept;
 	static VkShaderStageFlags ToVkShaderStages(ShaderStageMask visibilityMask) noexcept;
-	static bool IsBufferResourceStateSupported(ResourceState state) noexcept;
-	static bool IsImageResourceStateSupported(ResourceState state) noexcept;
-	static VulkanResourceStateMapping ToResourceStateMapping(ResourceState state) noexcept;
+	static VulkanResourceStateMapping ToResourceStateMapping(ResourceState state, ERhiQueueType queue = ERhiQueueType::Graphics) noexcept;
 	static VkBufferCreateInfo BuildBufferCreateInfo(const RhiBufferResourceDesc& desc, VkBufferUsageFlags extraUsage = 0) noexcept;
 	static VkImageCreateInfo BuildTextureCreateInfo(const RhiTextureResourceDesc& desc, VkImageUsageFlags extraUsage = 0) noexcept;
 	static VkImageAspectFlags ResolveAspectMask(PixelFormat format) noexcept;
