@@ -38,8 +38,7 @@ void TextureCache::LoadDefaultTextures(RenderCommandList& commandList, std::vect
 			try
 			{
 				const auto limit = m_residency.GetBudget().MaximumDecodedBytes;
-				const auto payload = ReadCookedTexturePayload(source->Path, limit);
-				const auto decoded = DecodeCookedTexture(payload, limit);
+				const auto decoded = DecodeCookedTexture(source->Path, ReadCookedTexturePayload(source->Path, limit), limit);
 				auto texture = m_textureFactory.Create(source->Path, decoded, commandList);
 				uploadedResources.push_back(m_resourceService.GetResourceHandle(texture.Resource));
 				existing = m_defaultTextures.emplace(source->CacheKey, texture).first;
@@ -234,7 +233,7 @@ void TextureCache::ConsumeCompletedRequests() noexcept
 		}
 		request.Load.reset();
 
-		const std::uint64_t decodedBytes = RendererTextureFactory::CalculatePayloadBytes(texture);
+		const std::uint64_t decodedBytes = texture.GetPayload().size();
 		if (!m_residency.PublishReadyForUpload(request.Generation, decodedBytes, decodedBytes))
 		{
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "Texture generation exceeded reserved residency capacity.");

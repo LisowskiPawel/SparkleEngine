@@ -4,15 +4,8 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <limits>
 #include <vector>
 
-struct CookedTextureFilePayload final
-{
-	std::filesystem::path ResolvedPath;
-	std::vector<std::uint8_t> Bytes;
-};
-
-CookedTextureFilePayload ReadCookedTexturePayload(const std::filesystem::path& texturePath, std::uint64_t maximumDecodedBytes);
+std::vector<std::uint8_t> ReadCookedTexturePayload(const std::filesystem::path& resolvedPath, std::uint64_t maximumDecodedBytes);
 std::uint64_t GetCookedTextureDecodeReservation(const std::filesystem::path& texturePath, std::uint64_t maximumDecodedBytes);
-RhiTextureUploadDesc DecodeCookedTexture(const CookedTextureFilePayload& payload, std::uint64_t maximumDecodedBytes = (std::numeric_limits<std::uint64_t>::max)());
+RhiTextureUploadDesc DecodeCookedTexture(const std::filesystem::path& resolvedPath, std::vector<std::uint8_t> bytes, std::uint64_t maximumDecodedBytes);

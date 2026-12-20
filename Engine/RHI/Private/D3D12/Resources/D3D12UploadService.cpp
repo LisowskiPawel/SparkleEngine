@@ -199,13 +199,11 @@ bool D3D12UploadService::RecordTextureUpload(
 
 	std::vector<D3D12_SUBRESOURCE_DATA> subresources;
 	subresources.reserve(subresourceCount);
-	for (const RhiTextureArraySliceUploadData& arraySlice : textureUpload.ArraySlices)
+	auto bytes = textureUpload.GetPayload();
+	for (const auto& mip : textureUpload.Subresources)
 	{
-		for (const RhiTextureMipUploadData& mipLevel : arraySlice)
-		{
-			subresources.push_back(
-				D3D12_SUBRESOURCE_DATA{.pData = mipLevel.Data.data(), .RowPitch = static_cast<LONG_PTR>(mipLevel.RowPitch), .SlicePitch = static_cast<LONG_PTR>(mipLevel.SlicePitch)});
-		}
+		subresources.push_back({.pData = bytes.data(), .RowPitch = static_cast<LONG_PTR>(mip.RowPitch), .SlicePitch = static_cast<LONG_PTR>(mip.SlicePitch)});
+		bytes = bytes.subspan(mip.SlicePitch);
 	}
 
 	const UINT64 uploadedBytes = UpdateSubresources(nativeCommandList, destination.Resource.Get(), stagingResource.Resource.Get(), 0, 0, subresourceCount, subresources.data());

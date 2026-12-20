@@ -28,8 +28,8 @@ RendererTexture RendererTextureFactory::Create(const std::filesystem::path& text
 		.Width = textureUpload.Width,
 		.Height = textureUpload.Height,
 		.Format = textureUpload.Format,
-		.MipLevels = textureUpload.GetMipCount(),
-		.ArraySize = textureUpload.GetArraySize(),
+		.MipLevels = textureUpload.MipCount,
+		.ArraySize = textureUpload.ArraySize,
 		.Dimension = textureUpload.Dimension
 	};
 
@@ -52,7 +52,7 @@ RendererTexture RendererTextureFactory::Create(const std::filesystem::path& text
 
 	const RhiResourceHandle nativeResource = m_resourceService.GetResourceHandle(resource);
 
-	const RhiTextureViewRange viewRange{.MostDetailedMip = 0, .MipCount = textureUpload.GetMipCount(), .FirstArraySlice = 0, .ArraySize = textureUpload.GetArraySize()};
+	const RhiTextureViewRange viewRange{.MostDetailedMip = 0, .MipCount = textureUpload.MipCount, .FirstArraySlice = 0, .ArraySize = textureUpload.ArraySize};
 
 	const RhiResourceViewDesc viewDesc = RhiResourceViewDesc::TextureShaderResource(nativeResource, textureUpload.Format, viewRange, textureUpload.Dimension);
 	RhiResourceViewHandle shaderResourceView = m_descriptorService.CreateResourceView(viewDesc);
@@ -73,8 +73,8 @@ RendererTexture RendererTextureFactory::Create(const std::filesystem::path& text
 		.ArraySize = textureUpload.ArraySize,
 		.Dimension = textureUpload.Dimension,
 		.Format = textureUpload.Format,
-		.MipCount = textureUpload.GetMipCount(),
-		.EstimatedByteSize = CalculatePayloadBytes(textureUpload)
+		.MipCount = textureUpload.MipCount,
+		.EstimatedByteSize = textureUpload.GetPayload().size()
 	};
 }
 
@@ -89,17 +89,4 @@ void RendererTextureFactory::Release(RendererTexture& texture) const noexcept
 		m_resourceService.ReleaseOwnedResource(texture.Resource);
 	}
 	texture = {};
-}
-
-std::uint64_t RendererTextureFactory::CalculatePayloadBytes(const RhiTextureUploadDesc& textureUpload) noexcept
-{
-	std::uint64_t byteCount = 0;
-	for (const RhiTextureArraySliceUploadData& arraySlice : textureUpload.ArraySlices)
-	{
-		for (const RhiTextureMipUploadData& mipLevel : arraySlice)
-		{
-			byteCount += mipLevel.Data.size();
-		}
-	}
-	return byteCount;
 }

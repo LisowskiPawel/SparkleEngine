@@ -35,7 +35,7 @@ private:
 	std::filesystem::path m_path;
 	std::uint64_t m_maximumDecodedBytes;
 	std::stop_source m_stop;
-	CookedTextureFilePayload m_file;
+	std::vector<std::uint8_t> m_file;
 	RhiTextureUploadDesc m_texture;
 	std::exception_ptr m_failure;
 	enkiPinnedTask* m_read = nullptr;

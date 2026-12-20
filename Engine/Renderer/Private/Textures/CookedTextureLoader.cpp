@@ -1,5 +1,3 @@
-#include "Assets/Public/Cooked/CookedAssetPaths.h"
-
 #include "Textures/CookedTextureLoader.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -13,8 +11,8 @@
 #include <bit>
 #include <limits>
 #include <string>
-#include <span>
 #include <system_error>
+#include <utility>
 
 static PixelFormat AdmitHeader(const CookedTextureAssetHeader& header, const std::filesystem::path& path)
 {
@@ -59,88 +57,54 @@ std::uint64_t GetCookedTextureDecodeReservation(const std::filesystem::path& tex
 	return std::min<std::uint64_t>(fileBytes, maximumDecodedBytes);
 }
 
-CookedTextureFilePayload ReadCookedTexturePayload(const std::filesystem::path& texturePath, std::uint64_t maximumDecodedBytes)
+std::vector<std::uint8_t> ReadCookedTexturePayload(const std::filesystem::path& resolvedPath, std::uint64_t maximumDecodedBytes)
 {
-	CookedTextureFilePayload payload;
-	const auto resolvedPath = Filesystem::ResolveCookedTexturePath(texturePath);
-	if (!resolvedPath)
+	const Files::FileSetReadScope publication(resolvedPath.parent_path());
+	std::vector<std::uint8_t> bytes;
+	std::string error;
+	if (!Files::TryReadAllBytes(resolvedPath, bytes, error, CalculateMaximumCookedTextureFileBytes(maximumDecodedBytes)))
 	{
-		throw Diagnostics::Error("Cooked texture not found or not a .stex product: '" + texturePath.string() + "'.");
+		throw Diagnostics::Error(std::format("Could not read cooked texture '{}': {}", resolvedPath.string(), error));
 	}
-	payload.ResolvedPath = *resolvedPath;
-	const Files::FileSetReadScope publication(payload.ResolvedPath.parent_path());
-	const auto maximumFileBytes = CalculateMaximumCookedTextureFileBytes(maximumDecodedBytes);
-	std::string errorMessage;
-	if (!Files::TryReadAllBytes(payload.ResolvedPath, payload.Bytes, errorMessage, maximumFileBytes))
-	{
-		throw Diagnostics::Error(std::format("Could not read cooked texture '{}': {}", payload.ResolvedPath.string(), errorMessage));
-	}
-	return payload;
+	return bytes;
 }
 
-RhiTextureUploadDesc DecodeCookedTexture(const CookedTextureFilePayload& payload, std::uint64_t maximumDecodedBytes)
+RhiTextureUploadDesc DecodeCookedTexture(const std::filesystem::path& resolvedPath, std::vector<std::uint8_t> bytes, std::uint64_t maximumDecodedBytes)
 {
-	if (payload.ResolvedPath.empty() || payload.Bytes.empty())
+	Files::BinarySpanReader reader(bytes);
+	const auto header = reader.Read<CookedTextureAssetHeader>();
+	const auto format = AdmitHeader(header, resolvedPath);
+	const std::size_t subresourceCount = static_cast<std::size_t>(header.mipCount) * header.GetArraySize();
+	Files::BinarySpanReader mips(reader.ReadArrayBytes(subresourceCount, sizeof(CookedTextureMipHeader)));
+	const auto payloadBytes = reader.GetRemainingByteCount();
+	if (payloadBytes > maximumDecodedBytes)
 	{
-		throw Diagnostics::Error("Cooked texture decode received an empty file payload.");
+		throw Diagnostics::Error(std::format("Cooked texture asset '{}' exceeds its decoded-byte reservation.", resolvedPath.string()));
 	}
 
-	Files::BinarySpanReader reader(payload.Bytes);
-	const auto header = reader.Read<CookedTextureAssetHeader>();
-	const auto format = AdmitHeader(header, payload.ResolvedPath);
-	const std::size_t subresourceCount = static_cast<std::size_t>(header.mipCount) * header.GetArraySize();
-	const auto mipHeaders = reader.ReadArray<CookedTextureMipHeader>(subresourceCount);
-
-	std::uint64_t decodedBytes = 0;
-	for (const auto& mip : mipHeaders)
+	RhiTextureUploadDesc upload{
+		.Width = header.width,
+		.Height = header.height,
+		.ArraySize = header.GetArraySize(),
+		.MipCount = static_cast<std::uint16_t>(header.mipCount),
+		.Dimension = header.GetDimension(),
+		.Format = format,
+		.PayloadOffset = bytes.size() - payloadBytes
+	};
+	upload.Subresources.reserve(subresourceCount);
+	for (std::size_t index = 0; index < subresourceCount; ++index)
 	{
+		const auto mip = mips.Read<CookedTextureMipHeader>();
 		if (mip.reserved != 0 || mip.dataSize != mip.slicePitch)
 		{
-			throw Diagnostics::Error(std::format("Cooked texture '{}' has an invalid subresource header.", payload.ResolvedPath.string()));
+			throw Diagnostics::Error(std::format("Cooked texture '{}' has an invalid subresource header.", resolvedPath.string()));
 		}
-		if (mip.dataSize > maximumDecodedBytes - decodedBytes)
-		{
-			throw Diagnostics::Error(std::format("Cooked texture asset '{}' exceeds its decoded-byte reservation.", payload.ResolvedPath.string()));
-		}
-		decodedBytes += mip.dataSize;
+		upload.Subresources.push_back({mip.width, mip.height, mip.rowPitch, mip.slicePitch});
 	}
-	if (decodedBytes != reader.GetRemainingByteCount())
+	upload.Bytes = std::move(bytes);
+	if (!upload.IsValid())
 	{
-		throw Diagnostics::Error(std::format("Cooked texture asset '{}' payload length does not match its subresources.", payload.ResolvedPath.string()));
+		throw Diagnostics::Error(std::format("Cooked texture '{}' has an invalid upload layout or payload length.", resolvedPath.string()));
 	}
-
-	RhiTextureUploadDesc textureUpload;
-	textureUpload.Width = header.width;
-	textureUpload.Height = header.height;
-	textureUpload.ArraySize = header.GetArraySize();
-	textureUpload.Dimension = header.GetDimension();
-	textureUpload.Format = format;
-	textureUpload.ArraySlices.resize(textureUpload.ArraySize);
-	for (auto& slice : textureUpload.ArraySlices)
-	{
-		slice.reserve(header.mipCount);
-	}
-
-	const std::uint32_t mipCount = header.mipCount;
-	for (std::uint32_t subresourceIndex = 0; subresourceIndex < static_cast<std::uint32_t>(mipHeaders.size()); ++subresourceIndex)
-	{
-		const CookedTextureMipHeader& mipHeader = mipHeaders[subresourceIndex];
-		RhiTextureMipUploadData mipLevel;
-		mipLevel.Width = mipHeader.width;
-		mipLevel.Height = mipHeader.height;
-		mipLevel.RowPitch = mipHeader.rowPitch;
-		mipLevel.SlicePitch = mipHeader.slicePitch;
-
-		const auto mipPayload = reader.ReadBytes(mipHeader.dataSize);
-		mipLevel.Data.assign(mipPayload.begin(), mipPayload.end());
-
-		const std::uint32_t arraySliceIndex = subresourceIndex / mipCount;
-		textureUpload.ArraySlices[arraySliceIndex].push_back(std::move(mipLevel));
-	}
-
-	if (!textureUpload.IsValid())
-	{
-		throw Diagnostics::Error(std::format("Cooked texture '{}' has an invalid upload layout.", payload.ResolvedPath.string()));
-	}
-	return textureUpload;
+	return upload;
 }

@@ -110,19 +110,18 @@ void CookedTextureLoad::AdmitDecode(void* argument, std::uint32_t) noexcept
 void CookedTextureLoad::Decode(void* argument) noexcept
 {
 	auto& load = *static_cast<CookedTextureLoad*>(argument);
+	auto bytes = std::move(load.m_file);
 	if (!load.m_stop.stop_requested() && !load.m_failure)
 	{
 		try
 		{
-			load.m_texture = DecodeCookedTexture(load.m_file, load.m_maximumDecodedBytes);
+			load.m_texture = DecodeCookedTexture(load.m_path, std::move(bytes), load.m_maximumDecodedBytes);
 		}
 		catch (...)
 		{
 			load.m_failure = std::current_exception();
 		}
 	}
-	// Cleanup also runs after a failed read or cancelled/skipped decode.
-	load.m_file = {};
 }
 
 bool CookedTextureLoad::IsSettled() const noexcept

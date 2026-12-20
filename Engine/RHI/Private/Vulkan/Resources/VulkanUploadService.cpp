@@ -18,13 +18,9 @@ VkDeviceSize VulkanUploadService::AlignTextureUploadOffset(VkDeviceSize offset) 
 std::uint64_t VulkanUploadService::CalculateTextureUploadBytes(const RhiTextureUploadDesc& textureUpload) noexcept
 {
 	VkDeviceSize offset = 0;
-	for (const RhiTextureArraySliceUploadData& arraySlice : textureUpload.ArraySlices)
+	for (const auto& mip : textureUpload.Subresources)
 	{
-		for (const RhiTextureMipUploadData& mipLevel : arraySlice)
-		{
-			offset = AlignTextureUploadOffset(offset);
-			offset += mipLevel.Data.size();
-		}
+		offset = AlignTextureUploadOffset(offset) + mip.SlicePitch;
 	}
 	return offset;
 }
@@ -32,32 +28,28 @@ std::uint64_t VulkanUploadService::CalculateTextureUploadBytes(const RhiTextureU
 bool VulkanUploadService::CopyTextureUploadData(const RhiTextureUploadDesc& textureUpload, std::span<std::uint8_t> destination, std::vector<VkBufferImageCopy>& regions) noexcept
 {
 	VkDeviceSize offset = 0;
-	for (std::uint32_t arrayLayer = 0; arrayLayer < textureUpload.ArraySlices.size(); ++arrayLayer)
+	auto bytes = textureUpload.GetPayload();
+	for (std::uint32_t index = 0; index < textureUpload.GetSubresourceCount(); ++index)
 	{
-		const RhiTextureArraySliceUploadData& arraySlice = textureUpload.ArraySlices[arrayLayer];
-		for (std::uint32_t mipIndex = 0; mipIndex < arraySlice.size(); ++mipIndex)
+		const auto& mip = textureUpload.Subresources[index];
+		offset = AlignTextureUploadOffset(offset);
+		if (offset > destination.size() || mip.SlicePitch > destination.size() - offset)
 		{
-			const RhiTextureMipUploadData& mipLevel = arraySlice[mipIndex];
-			offset = AlignTextureUploadOffset(offset);
-			if (offset + mipLevel.Data.size() > destination.size())
-			{
-				return false;
-			}
-
-			std::memcpy(destination.data() + offset, mipLevel.Data.data(), mipLevel.Data.size());
-
-			regions.push_back(
-				VkBufferImageCopy{
-					.bufferOffset = offset,
-					.bufferRowLength = 0,
-					.bufferImageHeight = 0,
-					.imageSubresource = VkImageSubresourceLayers{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = mipIndex, .baseArrayLayer = arrayLayer, .layerCount = 1},
-					.imageOffset = {},
-					.imageExtent = VkExtent3D{.width = mipLevel.Width, .height = mipLevel.Height, .depth = 1}
-				});
-
-			offset += mipLevel.Data.size();
+			return false;
 		}
+
+		std::memcpy(destination.data() + offset, bytes.data(), mip.SlicePitch);
+		bytes = bytes.subspan(mip.SlicePitch);
+
+		const auto mipIndex = index % textureUpload.MipCount;
+		const auto layer = index / textureUpload.MipCount;
+		regions.push_back(
+			VkBufferImageCopy{
+				.bufferOffset = offset,
+				.imageSubresource = VkImageSubresourceLayers{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = mipIndex, .baseArrayLayer = layer, .layerCount = 1},
+				.imageExtent = VkExtent3D{.width = mip.Width, .height = mip.Height, .depth = 1}
+			});
+		offset += mip.SlicePitch;
 	}
 	return regions.size() == textureUpload.GetSubresourceCount();
 }
@@ -276,9 +268,9 @@ void VulkanUploadService::RecordTextureUpload(
 	const VkImageSubresourceRange subresourceRange{
 		.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
 		.baseMipLevel = 0,
-		.levelCount = textureUpload.GetMipCount(),
+		.levelCount = textureUpload.MipCount,
 		.baseArrayLayer = 0,
-		.layerCount = textureUpload.GetArraySize()
+		.layerCount = textureUpload.ArraySize
 	};
 
 	const VkImageMemoryBarrier2 toTransfer{

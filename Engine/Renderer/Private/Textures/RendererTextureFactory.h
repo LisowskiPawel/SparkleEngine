@@ -19,7 +19,6 @@ public:
 	RendererTexture Create(const std::filesystem::path& texturePath, const RhiTextureUploadDesc& textureUpload, RenderCommandList& commandList) const;
 	void Release(RendererTexture& texture) const noexcept;
 
-	static std::uint64_t CalculatePayloadBytes(const RhiTextureUploadDesc& textureUpload) noexcept;
 
 private:
 	RhiResourceService& m_resourceService;
