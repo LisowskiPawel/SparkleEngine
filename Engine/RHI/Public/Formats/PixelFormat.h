@@ -4,6 +4,7 @@
 
 #include <cstdint>
 
+// Cooked texture interoperability uses the DXGI format identifiers.
 enum class PixelFormat : std::uint16_t
 {
 	Unknown = 0,
@@ -43,4 +44,3 @@ SPARKLE_RHI_API PixelFormat PixelFormatToLinear(PixelFormat format) noexcept;
 SPARKLE_RHI_API std::uint32_t PixelFormatBytesPerTexel(PixelFormat format) noexcept;
 SPARKLE_RHI_API std::uint64_t PixelFormatRowBytes(PixelFormat format, std::uint32_t width) noexcept;
 SPARKLE_RHI_API PixelFormat PixelFormatFromSerializedTextureFormat(std::uint32_t value) noexcept;
-SPARKLE_RHI_API std::uint32_t PixelFormatToSerializedTextureFormat(PixelFormat format) noexcept;

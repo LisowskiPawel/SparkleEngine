@@ -2,232 +2,129 @@
 
 #include "Formats/PixelFormat.h"
 
+namespace PixelFormatLayout
+{
+	enum class PixelAspect : std::uint8_t
+	{
+		None,
+		Color,
+		Depth,
+		DepthStencil,
+	};
+
+	struct PixelFormatInfo final
+	{
+		PixelFormat Format = PixelFormat::Unknown;
+		const char* Name = "Unknown";
+		std::uint8_t BytesPerBlock = 0;
+		std::uint8_t BlockExtent = 1;
+		PixelAspect Aspect = PixelAspect::Color;
+		PixelFormat Linear = PixelFormat::Unknown;
+	};
+
+	static constexpr std::uint8_t BlockCompressedExtent = 4;
+
+	static constexpr auto PixelFormats = []
+	{
+		using enum PixelFormat;
+		constexpr PixelFormatInfo formats[]{
+		    {R32G32B32A32_Float, "R32G32B32A32_Float", 16},
+		    {R16G16B16A16_Float, "R16G16B16A16_Float", 8},
+		    {R8G8B8A8_UNorm, "R8G8B8A8_UNorm", 4},
+		    {R8G8B8A8_UNorm_Srgb, "R8G8B8A8_UNorm_Srgb", 4, 1, PixelAspect::Color, R8G8B8A8_UNorm},
+		    {R16G16_Float, "R16G16_Float", 4},
+		    {D32_Float, "D32_Float", 4, 1, PixelAspect::Depth},
+		    {R32_Float, "R32_Float", 4},
+		    {R32_UInt, "R32_UInt", 4},
+		    {D24_UNorm_S8_UInt, "D24_UNorm_S8_UInt", 4, 1, PixelAspect::DepthStencil},
+		    {BC1_UNorm, "BC1_UNorm", 8, BlockCompressedExtent},
+		    {BC1_UNorm_Srgb, "BC1_UNorm_Srgb", 8, BlockCompressedExtent, PixelAspect::Color, BC1_UNorm},
+		    {BC2_UNorm, "BC2_UNorm", 16, BlockCompressedExtent},
+		    {BC2_UNorm_Srgb, "BC2_UNorm_Srgb", 16, BlockCompressedExtent, PixelAspect::Color, BC2_UNorm},
+		    {BC3_UNorm, "BC3_UNorm", 16, BlockCompressedExtent},
+		    {BC3_UNorm_Srgb, "BC3_UNorm_Srgb", 16, BlockCompressedExtent, PixelAspect::Color, BC3_UNorm},
+		    {BC4_UNorm, "BC4_UNorm", 8, BlockCompressedExtent},
+		    {BC4_SNorm, "BC4_SNorm", 8, BlockCompressedExtent},
+		    {BC5_UNorm, "BC5_UNorm", 16, BlockCompressedExtent},
+		    {BC5_SNorm, "BC5_SNorm", 16, BlockCompressedExtent},
+		    {B8G8R8A8_UNorm, "B8G8R8A8_UNorm", 4},
+		    {B8G8R8A8_UNorm_Srgb, "B8G8R8A8_UNorm_Srgb", 4, 1, PixelAspect::Color, B8G8R8A8_UNorm},
+		    {BC6H_UF16, "BC6H_UF16", 16, BlockCompressedExtent},
+		    {BC7_UNorm, "BC7_UNorm", 16, BlockCompressedExtent},
+		    {BC7_UNorm_Srgb, "BC7_UNorm_Srgb", 16, BlockCompressedExtent, PixelAspect::Color, BC7_UNorm},
+		};
+
+		constexpr auto last = std::ranges::max(formats, {}, &PixelFormatInfo::Format);
+		std::array<PixelFormatInfo, static_cast<std::size_t>(last.Format) + 1> table;
+		table.fill({.Aspect = PixelAspect::None});
+		for (const auto& format : formats)
+		{
+			table[static_cast<std::size_t>(format.Format)] = format;
+		}
+		return table;
+	}();
+
+	static constexpr const PixelFormatInfo& DescribePixelFormat(std::uint32_t value) noexcept
+	{
+		return value < PixelFormats.size() ? PixelFormats[value] : PixelFormats.front();
+	}
+}
+
+using namespace PixelFormatLayout;
+
 const char* PixelFormatName(PixelFormat format) noexcept
 {
-	switch (format)
-	{
-		case PixelFormat::R8G8B8A8_UNorm:
-			return "R8G8B8A8_UNorm";
-		case PixelFormat::R8G8B8A8_UNorm_Srgb:
-			return "R8G8B8A8_UNorm_Srgb";
-		case PixelFormat::B8G8R8A8_UNorm:
-			return "B8G8R8A8_UNorm";
-		case PixelFormat::B8G8R8A8_UNorm_Srgb:
-			return "B8G8R8A8_UNorm_Srgb";
-		case PixelFormat::R16G16B16A16_Float:
-			return "R16G16B16A16_Float";
-		case PixelFormat::R16G16_Float:
-			return "R16G16_Float";
-		case PixelFormat::R32G32B32A32_Float:
-			return "R32G32B32A32_Float";
-		case PixelFormat::D32_Float:
-			return "D32_Float";
-		case PixelFormat::R32_Float:
-			return "R32_Float";
-		case PixelFormat::R32_UInt:
-			return "R32_UInt";
-		case PixelFormat::D24_UNorm_S8_UInt:
-			return "D24_UNorm_S8_UInt";
-		case PixelFormat::BC1_UNorm:
-			return "BC1_UNorm";
-		case PixelFormat::BC1_UNorm_Srgb:
-			return "BC1_UNorm_Srgb";
-		case PixelFormat::BC2_UNorm:
-			return "BC2_UNorm";
-		case PixelFormat::BC2_UNorm_Srgb:
-			return "BC2_UNorm_Srgb";
-		case PixelFormat::BC3_UNorm:
-			return "BC3_UNorm";
-		case PixelFormat::BC3_UNorm_Srgb:
-			return "BC3_UNorm_Srgb";
-		case PixelFormat::BC4_UNorm:
-			return "BC4_UNorm";
-		case PixelFormat::BC4_SNorm:
-			return "BC4_SNorm";
-		case PixelFormat::BC5_UNorm:
-			return "BC5_UNorm";
-		case PixelFormat::BC5_SNorm:
-			return "BC5_SNorm";
-		case PixelFormat::BC6H_UF16:
-			return "BC6H_UF16";
-		case PixelFormat::BC7_UNorm:
-			return "BC7_UNorm";
-		case PixelFormat::BC7_UNorm_Srgb:
-			return "BC7_UNorm_Srgb";
-		case PixelFormat::Unknown:
-		default:
-			return "Unknown";
-	}
+	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Name;
 }
 
 bool IsColorAttachmentPixelFormat(PixelFormat format) noexcept
 {
-	switch (format)
-	{
-		case PixelFormat::R32G32B32A32_Float:
-		case PixelFormat::R16G16B16A16_Float:
-		case PixelFormat::R8G8B8A8_UNorm:
-		case PixelFormat::R8G8B8A8_UNorm_Srgb:
-		case PixelFormat::R16G16_Float:
-		case PixelFormat::R32_Float:
-		case PixelFormat::R32_UInt:
-		case PixelFormat::B8G8R8A8_UNorm:
-		case PixelFormat::B8G8R8A8_UNorm_Srgb:
-			return true;
-		default:
-			return false;
-	}
+	const auto& info = DescribePixelFormat(static_cast<std::uint32_t>(format));
+	return info.Aspect == PixelAspect::Color && info.BlockExtent == 1;
 }
 
 bool PixelFormatHasColorAspect(PixelFormat format) noexcept
 {
-	return format != PixelFormat::Unknown && !IsDepthStencilPixelFormat(format);
+	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect == PixelAspect::Color;
 }
 
 bool IsDepthStencilPixelFormat(PixelFormat format) noexcept
 {
-	return format == PixelFormat::D32_Float || format == PixelFormat::D24_UNorm_S8_UInt;
+	const auto aspect = DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect;
+	return aspect == PixelAspect::Depth || aspect == PixelAspect::DepthStencil;
 }
 
 bool PixelFormatHasStencilAspect(PixelFormat format) noexcept
 {
-	return format == PixelFormat::D24_UNorm_S8_UInt;
+	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect == PixelAspect::DepthStencil;
 }
 
 bool IsSrgbPixelFormat(PixelFormat format) noexcept
 {
-	return PixelFormatToLinear(format) != format;
+	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Linear != PixelFormat::Unknown;
 }
 
 PixelFormat PixelFormatToLinear(PixelFormat format) noexcept
 {
-	switch (format)
-	{
-		case PixelFormat::R8G8B8A8_UNorm_Srgb:
-			return PixelFormat::R8G8B8A8_UNorm;
-		case PixelFormat::BC1_UNorm_Srgb:
-			return PixelFormat::BC1_UNorm;
-		case PixelFormat::BC2_UNorm_Srgb:
-			return PixelFormat::BC2_UNorm;
-		case PixelFormat::BC3_UNorm_Srgb:
-			return PixelFormat::BC3_UNorm;
-		case PixelFormat::B8G8R8A8_UNorm_Srgb:
-			return PixelFormat::B8G8R8A8_UNorm;
-		case PixelFormat::BC7_UNorm_Srgb:
-			return PixelFormat::BC7_UNorm;
-		default:
-			return format;
-	}
+	const auto linear = DescribePixelFormat(static_cast<std::uint32_t>(format)).Linear;
+	return linear == PixelFormat::Unknown ? format : linear;
 }
 
 std::uint32_t PixelFormatBytesPerTexel(PixelFormat format) noexcept
 {
-	switch (format)
-	{
-		case PixelFormat::R32G32B32A32_Float:
-			return 16u;
-		case PixelFormat::R16G16B16A16_Float:
-			return 8u;
-		case PixelFormat::R8G8B8A8_UNorm:
-		case PixelFormat::R8G8B8A8_UNorm_Srgb:
-		case PixelFormat::R16G16_Float:
-		case PixelFormat::D32_Float:
-		case PixelFormat::R32_Float:
-		case PixelFormat::R32_UInt:
-		case PixelFormat::D24_UNorm_S8_UInt:
-		case PixelFormat::B8G8R8A8_UNorm:
-		case PixelFormat::B8G8R8A8_UNorm_Srgb:
-			return 4u;
-		default:
-			return 0u;
-	}
+	const auto& info = DescribePixelFormat(static_cast<std::uint32_t>(format));
+	return info.BlockExtent == 1 ? info.BytesPerBlock : 0;
 }
 
 std::uint64_t PixelFormatRowBytes(PixelFormat format, std::uint32_t width) noexcept
 {
-	const std::uint32_t texelBytes = PixelFormatBytesPerTexel(format);
-	if (texelBytes != 0)
-	{
-		return static_cast<std::uint64_t>(width) * texelBytes;
-	}
-
-	const std::uint64_t blocks = (static_cast<std::uint64_t>(width) + 3) / 4;
-	switch (PixelFormatToLinear(format))
-	{
-		case PixelFormat::BC1_UNorm:
-		case PixelFormat::BC4_UNorm:
-		case PixelFormat::BC4_SNorm:
-			return blocks * 8;
-		case PixelFormat::BC2_UNorm:
-		case PixelFormat::BC3_UNorm:
-		case PixelFormat::BC5_UNorm:
-		case PixelFormat::BC5_SNorm:
-		case PixelFormat::BC6H_UF16:
-		case PixelFormat::BC7_UNorm:
-			return blocks * 16;
-		default:
-			return 0;
-	}
+	const auto& info = DescribePixelFormat(static_cast<std::uint32_t>(format));
+	const std::uint64_t texels = width;
+	const auto blocks = info.BlockExtent == 1 ? texels : (texels + BlockCompressedExtent - 1) / BlockCompressedExtent;
+	return blocks * info.BytesPerBlock;
 }
 
 PixelFormat PixelFormatFromSerializedTextureFormat(std::uint32_t value) noexcept
 {
-	switch (value)
-	{
-		case 2u:
-			return PixelFormat::R32G32B32A32_Float;
-		case 10u:
-			return PixelFormat::R16G16B16A16_Float;
-		case 28u:
-			return PixelFormat::R8G8B8A8_UNorm;
-		case 29u:
-			return PixelFormat::R8G8B8A8_UNorm_Srgb;
-		case 34u:
-			return PixelFormat::R16G16_Float;
-		case 40u:
-			return PixelFormat::D32_Float;
-		case 41u:
-			return PixelFormat::R32_Float;
-		case 42u:
-			return PixelFormat::R32_UInt;
-		case 45u:
-			return PixelFormat::D24_UNorm_S8_UInt;
-		case 71u:
-			return PixelFormat::BC1_UNorm;
-		case 72u:
-			return PixelFormat::BC1_UNorm_Srgb;
-		case 74u:
-			return PixelFormat::BC2_UNorm;
-		case 75u:
-			return PixelFormat::BC2_UNorm_Srgb;
-		case 77u:
-			return PixelFormat::BC3_UNorm;
-		case 78u:
-			return PixelFormat::BC3_UNorm_Srgb;
-		case 80u:
-			return PixelFormat::BC4_UNorm;
-		case 81u:
-			return PixelFormat::BC4_SNorm;
-		case 83u:
-			return PixelFormat::BC5_UNorm;
-		case 84u:
-			return PixelFormat::BC5_SNorm;
-		case 87u:
-			return PixelFormat::B8G8R8A8_UNorm;
-		case 91u:
-			return PixelFormat::B8G8R8A8_UNorm_Srgb;
-		case 95u:
-			return PixelFormat::BC6H_UF16;
-		case 98u:
-			return PixelFormat::BC7_UNorm;
-		case 99u:
-			return PixelFormat::BC7_UNorm_Srgb;
-		default:
-			return PixelFormat::Unknown;
-	}
-}
-
-std::uint32_t PixelFormatToSerializedTextureFormat(PixelFormat format) noexcept
-{
-	return static_cast<std::uint32_t>(format);
+	return DescribePixelFormat(value).Format;
 }
