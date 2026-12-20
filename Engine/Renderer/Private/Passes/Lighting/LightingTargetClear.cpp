@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "Passes/Lighting/LightingTargetClear.h"
 
 #include "Frame/Graph/RenderFrameGraphResources.h"
@@ -15,27 +14,27 @@ void AddLightingTargetClearPass(FrameGraphBuilder& builder, std::string_view nam
 	const std::vector<FrameGraphTextureHandle> ownedTargets(targets.begin(), targets.end());
 
 	builder.AddPass(
-	    name,
-	    EFrameGraphPassKind::Raster,
-	    [ownedTargets](PassResourceBuilder& resources)
-	    {
-		    for (const auto target : ownedTargets)
-		    {
-			    resources.Write(target, ResourceUsage::RenderTarget, "LightingTarget");
-		    }
-	    },
-	    [ownedTargets, extent](PassCommandContext& context)
-	    {
-		    RenderCommandList& commandList = context.Commands.GetRenderCommandList();
-		    const RhiRect scissorRect{.Left = 0, .Top = 0, .Right = static_cast<std::int32_t>(extent.Width), .Bottom = static_cast<std::int32_t>(extent.Height)};
-		    commandList.SetScissorRect(scissorRect);
-		    context.Resources.BindRenderTargets(commandList, ownedTargets);
-		    for (const auto target : ownedTargets)
-		    {
-			    context.Resources.ClearRenderTarget(commandList, target);
-		    }
-		    context.Resources.EndRasterPass(commandList);
-	    });
+		name,
+		EFrameGraphPassKind::Raster,
+		[ownedTargets](PassResourceBuilder& resources)
+		{
+			for (const auto target : ownedTargets)
+			{
+				resources.DeclareUsage(target.GetResourceHandle(), ResourceUsage::RenderTarget, "LightingTarget");
+			}
+		},
+		[ownedTargets, extent](PassCommandContext& context)
+		{
+			RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+			const RhiRect scissorRect{.Left = 0, .Top = 0, .Right = static_cast<std::int32_t>(extent.Width), .Bottom = static_cast<std::int32_t>(extent.Height)};
+			commandList.SetScissorRect(scissorRect);
+			context.Resources.BindRenderTargets(commandList, ownedTargets);
+			for (const auto target : ownedTargets)
+			{
+				context.Resources.ClearRenderTarget(commandList, target);
+			}
+			context.Resources.EndRasterPass(commandList);
+		});
 }
 
 void AddSceneColorClearPass(FrameGraphBuilder& builder, RenderViewportExtent extent, const RenderFrameGraphResources& resources)

@@ -135,7 +135,21 @@ void RenderScene::PublishResources(const RenderSceneDelta& delta)
 	const bool bSceneTexturesChanged = delta.Materials.has_value() || bSkyTextureChanged;
 	if (bSceneTexturesChanged && m_materials.Generation != 0)
 	{
-		m_textureCache->SynchronizeSceneTextures(m_materials.Values, SkyTexturePath(m_sky), m_materials.Generation);
+		std::vector<std::string_view> textureReferences;
+		for (const MaterialDesc& material : m_materials.Values)
+		{
+			for (const auto& texture : material.textureReferences)
+			{
+				textureReferences.push_back(texture.texturePath);
+			}
+		}
+
+		const std::string_view skyTexture = SkyTexturePath(m_sky);
+		if (!skyTexture.empty())
+		{
+			textureReferences.push_back(skyTexture);
+		}
+		m_textureCache->SynchronizeSceneTextures(textureReferences, m_materials.Generation);
 	}
 	if (delta.bResetScene)
 	{

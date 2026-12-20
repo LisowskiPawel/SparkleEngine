@@ -1,11 +1,9 @@
 #pragma once
 
-#include "FrameGraph/Builder/PassResourceBuilder.h"
 #include "Pipeline/PassBindingOverrides.h"
 #include "ShaderParameters/PassParameterSet.h"
 
 #include <cstdint>
-#include <type_traits>
 
 class RenderCommandContext;
 class RenderCommandList;
@@ -30,35 +28,23 @@ struct RayTracingDispatchDimensions final
 
 void DispatchComputeShaderPass(RenderCommandContext& commandContext, const ComputeDispatchDesc& dispatch) noexcept;
 void BindComputeShaderPass(
-    RenderCommandList& commandList,
-    const FrameGraphResourceCommands& resources,
-    const RenderBindingLayout& bindingLayout,
-    const RenderPipeline& pipeline,
-    const PassParameterSet& parameterSet,
-    const PassBindingOverrides* overrides = nullptr) noexcept;
+	RenderCommandList& commandList,
+	const FrameGraphResourceCommands& resources,
+	const RenderBindingLayout& bindingLayout,
+	const RenderPipeline& pipeline,
+	const PassParameterSet& parameterSet,
+	const PassBindingOverrides* overrides = nullptr) noexcept;
 
 void BindRasterShaderPass(
-    RenderCommandList& commandList,
-    const FrameGraphResourceCommands& resources,
-    const RenderBindingLayout& bindingLayout,
-    const RenderPipeline& pipeline,
-    const PassParameterSet& parameterSet,
-    const PassBindingOverrides* overrides = nullptr) noexcept;
+	RenderCommandList& commandList,
+	const FrameGraphResourceCommands& resources,
+	const RenderBindingLayout& bindingLayout,
+	const RenderPipeline& pipeline,
+	const PassParameterSet& parameterSet,
+	const PassBindingOverrides* overrides = nullptr) noexcept;
 void BindRayTracingShaderPass(
-    RenderCommandList& commandList,
-    const FrameGraphResourceCommands& resources,
-    const RenderBindingLayout& bindingLayout,
-    const RayTracingPipeline& pipeline,
-    const PassParameterSet& parameterSet) noexcept;
-
-template <typename TParameterBindings> void SetupShaderParameters(PassResourceBuilder& builder, const TParameterBindings& parameters) noexcept
-{
-	if constexpr (std::is_same_v<std::remove_cvref_t<TParameterBindings>, PassParameterSet>)
-	{
-		builder.DeclareParameterUsages(parameters);
-	}
-	else
-	{
-		builder.DeclareParameterUsages(parameters.GetPassParameterSet());
-	}
-}
+	RenderCommandList& commandList,
+	const FrameGraphResourceCommands& resources,
+	const RenderBindingLayout& bindingLayout,
+	const RayTracingPipeline& pipeline,
+	const PassParameterSet& parameterSet) noexcept;

@@ -3,7 +3,6 @@
 #include "FrameGraph/FrameGraphPassKind.h"
 #include "FrameGraph/FrameGraphQueuePreference.h"
 #include "FrameGraph/FrameGraphBufferDesc.h"
-#include "FrameGraph/PassResourceDeclaration.h"
 #include "FrameGraph/Builder/PassResourceBuilder.h"
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
 #include "FrameGraph/FrameGraphResourceRegistry.h"
@@ -17,7 +16,6 @@
 #include "FrameGraph/FrameGraphResourceHandle.h"
 #include "FrameGraph/FrameGraphTextureHandle.h"
 #include "FrameGraph/FrameGraphTextureHistory.h"
-#include "Passes/Core/ShaderPass.h"
 #include "ShaderParameters/TypedPassParameterInstance.h"
 
 #include "RHI/Public/Frame/RhiFrameConstants.h"
@@ -27,7 +25,6 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -68,8 +65,8 @@ private:
 	template <typename TParameters> struct AllocatedParameterInstance final : AllocatedParameterInstanceBase
 	{
 		explicit AllocatedParameterInstance(const char* debugName, ShaderStageVisibility visibility) :
-		    Metadata(ShaderParameterStructBuilder<TParameters>::BuildMetadata(debugName, visibility)),
-		    Instance(Metadata)
+			Metadata(ShaderParameterStructBuilder<TParameters>::BuildMetadata(debugName, visibility)),
+			Instance(Metadata)
 		{
 		}
 
@@ -89,47 +86,13 @@ public:
 	FrameGraph(FrameGraph&&) = delete;
 	FrameGraph& operator=(FrameGraph&&) = delete;
 
-	void AddPass(std::string_view name, EFrameGraphPassKind kind, EFrameGraphQueuePreference queuePreference, SetupCallback setup, ExecuteCallback execute);
-
-	template <typename TParameterBindings, typename ExecuteFn> requires std::is_invocable_v<std::decay_t<ExecuteFn>&, PassCommandContext&, TParameterBindings&>
-	void AddRasterPass(std::string_view name, TParameterBindings& parameters, ExecuteFn&& executeFn)
-	{
-		AddTypedShaderPass(
-		    name,
-		    EFrameGraphPassKind::Raster,
-		    EFrameGraphQueuePreference::Graphics,
-		    parameters,
-		    [](PassResourceBuilder& builder, const TParameterBindings& typedParameters) { SetupShaderParameters(builder, typedParameters); },
-		    std::forward<ExecuteFn>(executeFn));
-	}
-
-	template <typename TParameterBindings, typename ExecuteFn> requires std::is_invocable_v<std::decay_t<ExecuteFn>&, PassCommandContext&, TParameterBindings&>
-	void AddComputePass(std::string_view name, EFrameGraphQueuePreference queuePreference, TParameterBindings& parameters, ExecuteFn&& executeFn)
-	{
-		AddTypedShaderPass(
-		    name,
-		    EFrameGraphPassKind::Compute,
-		    queuePreference,
-		    parameters,
-		    [](PassResourceBuilder& builder, const TParameterBindings& typedParameters) { SetupShaderParameters(builder, typedParameters); },
-		    std::forward<ExecuteFn>(executeFn));
-	}
-
-	template <typename TParameterBindings, typename ExecuteFn> requires std::is_invocable_v<std::decay_t<ExecuteFn>&, PassCommandContext&, TParameterBindings&>
-	void AddRayTracingPass(std::string_view name, TParameterBindings& parameters, FrameGraphBufferHandle shaderTable, ExecuteFn&& executeFn)
-	{
-		AddTypedShaderPass(
-		    name,
-		    EFrameGraphPassKind::RayTracing,
-		    EFrameGraphQueuePreference::Graphics,
-		    parameters,
-		    [shaderTable](PassResourceBuilder& builder, const TParameterBindings& typedParameters)
-		    {
-			    SetupShaderParameters(builder, typedParameters);
-			    builder.Read(shaderTable, ResourceUsage::RayTracingShaderTableRead, "ShaderTable");
-		    },
-		    std::forward<ExecuteFn>(executeFn));
-	}
+	void AddPass(
+		std::string_view name,
+		EFrameGraphPassKind kind,
+		EFrameGraphQueuePreference queuePreference,
+		SetupCallback setup,
+		ExecuteCallback execute,
+		FrameGraphPassExecutionModel executionModel = FrameGraphPassExecutionModel::Callback);
 
 	void Setup();
 	void BeginFrame();
@@ -157,21 +120,21 @@ public:
 	FrameGraphBufferHandle CreateBuffer(const FrameGraphBufferDesc& desc) noexcept;
 	FrameGraphAccelerationStructureHandle ReservePersistentAccelerationStructure(std::string_view name, ResourceState initialState = ResourceState::RayTracingAccelerationStructure) noexcept;
 	void BindPersistentAccelerationStructure(
-	    FrameGraphAccelerationStructureHandle handle,
-	    RhiResourceHandle resource,
-	    ResourceState currentState = ResourceState::RayTracingAccelerationStructure) noexcept;
+		FrameGraphAccelerationStructureHandle handle,
+		RhiResourceHandle resource,
+		ResourceState currentState = ResourceState::RayTracingAccelerationStructure) noexcept;
 	void BindPersistentAccelerationStructure(
-	    FrameGraphAccelerationStructureHandle handle,
-	    RhiOwnedResourceHandle resource,
-	    ResourceState currentState = ResourceState::RayTracingAccelerationStructure) noexcept;
+		FrameGraphAccelerationStructureHandle handle,
+		RhiOwnedResourceHandle resource,
+		ResourceState currentState = ResourceState::RayTracingAccelerationStructure) noexcept;
 	void BindPersistentTexture(FrameGraphTextureHandle handle, RhiResourceHandle resource, ResourceState currentState = ResourceState::Common) noexcept;
 	void BindPersistentTexture(FrameGraphTextureHandle handle, RhiOwnedResourceHandle resource, ResourceState currentState = ResourceState::Common) noexcept;
 	void BindPersistentTexture(
-	    FrameGraphTextureHandle handle,
-	    RhiOwnedResourceHandle resource,
-	    RhiResourceViewHandle shaderResourceView,
-	    const FrameGraphTextureDesc& desc,
-	    ResourceState currentState = ResourceState::Common) noexcept;
+		FrameGraphTextureHandle handle,
+		RhiOwnedResourceHandle resource,
+		RhiResourceViewHandle shaderResourceView,
+		const FrameGraphTextureDesc& desc,
+		ResourceState currentState = ResourceState::Common) noexcept;
 	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiResourceHandle resource, ResourceState currentState = ResourceState::Common) noexcept;
 	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, ResourceState currentState = ResourceState::Common) noexcept;
 	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, const FrameGraphBufferDesc& desc, ResourceState currentState = ResourceState::Common) noexcept;
@@ -218,35 +181,6 @@ private:
 	using PassPreparationCallback = std::function<void()>;
 	using PassPreparation = std::pair<FrameGraphPassIndex, PassPreparationCallback>;
 
-	template <typename TParameterBindings, typename ExecuteFn> static ExecuteCallback MakeParameterizedExecuteCallback(TParameterBindings* parameters, ExecuteFn&& executeFn)
-	{
-		using ExecuteFnType = std::decay_t<ExecuteFn>;
-		static_assert(std::is_invocable_v<ExecuteFnType&, PassCommandContext&, TParameterBindings&>, "Typed pass execute lambda must accept (PassCommandContext&, Parameters&). ");
-
-		ExecuteFnType callback(std::forward<ExecuteFn>(executeFn));
-
-		return [parameters, callback = std::move(callback)](PassCommandContext& context) mutable
-		{
-			callback(context, *parameters);
-		};
-	}
-
-	template <typename TParameterBindings, typename SetupFn, typename ExecuteFn>
-	void AddTypedShaderPass(std::string_view name, EFrameGraphPassKind kind, EFrameGraphQueuePreference queuePreference, TParameterBindings& parameters, SetupFn&& setupFn, ExecuteFn&& executeFn)
-	{
-		auto* parameterBindings = &parameters;
-
-		RegisteredPass pass{
-		    .name = std::string(name),
-		    .kind = kind,
-		    .queuePreference = queuePreference,
-		    .executionModel = FrameGraphPassExecutionModel::TypedShader,
-		    .setupCallback = [parameterBindings, setupFn = std::forward<SetupFn>(setupFn)](PassResourceBuilder& builder) mutable { setupFn(builder, *parameterBindings); }};
-
-		pass.executeCallback = MakeParameterizedExecuteCallback(parameterBindings, std::forward<ExecuteFn>(executeFn));
-		m_passes.push_back(std::move(pass));
-	}
-
 	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept;
 	RhiResourceHandle ResolveResource(FrameGraphResourceHandle handle) const noexcept;
 
@@ -256,9 +190,9 @@ private:
 	void PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept;
 	void BuildTransientMaterializationPlan(FrameGraphPlan& plan) const noexcept;
 	FrameGraphTransientResourcePlan BuildTransientResourcePlan(
-	    const VirtualTransientResource& transientResource,
-	    const FrameGraphResourceMetadata& resourceMetadata,
-	    const FrameGraphPlan& plan) const noexcept;
+		const VirtualTransientResource& transientResource,
+		const FrameGraphResourceMetadata& resourceMetadata,
+		const FrameGraphPlan& plan) const noexcept;
 	void EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept;
 	void SyncImportedColorViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept;
 	void SyncImportedDepthViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept;

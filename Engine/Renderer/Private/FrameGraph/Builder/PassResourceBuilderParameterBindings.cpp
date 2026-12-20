@@ -90,9 +90,9 @@ void PassResourceBuilder::DeclareTextureBinding(const PassParameterDesc& paramet
 	assert(textureData != nullptr);
 
 	const ResourceUsage usage = parameter.Kind == ShaderParameterSemanticKind::DepthTarget && textureData->IsAttachment()
-	        && textureData->Attachment.DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly
-	    ? ResourceUsage::DepthRead
-	    : GetFrameGraphUsage(parameter);
+		&& textureData->Attachment.DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly
+		? ResourceUsage::DepthRead
+		: GetFrameGraphUsage(parameter);
 
 	if (textureData->IsAttachment())
 	{
@@ -127,17 +127,5 @@ void PassResourceBuilder::DeclareResourceHandle(FrameGraphResourceHandle handle,
 		label += "]";
 	}
 
-	if (IsReadOnlyUsage(usage))
-	{
-		Read(handle, usage, label);
-		return;
-	}
-
-	if (IsWriteOnlyUsage(usage))
-	{
-		Write(handle, usage, label);
-		return;
-	}
-
-	Use(handle, usage, label);
+	DeclareUsage(handle, usage, label);
 }

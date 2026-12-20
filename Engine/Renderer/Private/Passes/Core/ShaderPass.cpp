@@ -1,12 +1,8 @@
-#include "../../PCH.h"
 #include "Passes/Core/ShaderPass.h"
 
-#include "FrameGraph/Builder/PassResourceBuilder.h"
 #include "FrameGraph/Execution/FrameGraphResourceCommands.h"
 #include "Commands/RenderCommandContext.h"
 #include "ShaderParameters/PassParameterSet.h"
-
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
 
 #include "Pipeline/PassBinder.h"
 
@@ -21,12 +17,12 @@ void DispatchComputeShaderPass(RenderCommandContext& commandContext, const Compu
 }
 
 void BindComputeShaderPass(
-    RenderCommandList& commandList,
-    const FrameGraphResourceCommands& resources,
-    const RenderBindingLayout& bindingLayout,
-    const RenderPipeline& pipeline,
-    const PassParameterSet& parameterSet,
-    const PassBindingOverrides* overrides) noexcept
+	RenderCommandList& commandList,
+	const FrameGraphResourceCommands& resources,
+	const RenderBindingLayout& bindingLayout,
+	const RenderPipeline& pipeline,
+	const PassParameterSet& parameterSet,
+	const PassBindingOverrides* overrides) noexcept
 {
 	resources.BindGlobalDescriptorState(commandList);
 
@@ -36,12 +32,12 @@ void BindComputeShaderPass(
 }
 
 void BindRasterShaderPass(
-    RenderCommandList& commandList,
-    const FrameGraphResourceCommands& resources,
-    const RenderBindingLayout& bindingLayout,
-    const RenderPipeline& pipeline,
-    const PassParameterSet& parameterSet,
-    const PassBindingOverrides* overrides) noexcept
+	RenderCommandList& commandList,
+	const FrameGraphResourceCommands& resources,
+	const RenderBindingLayout& bindingLayout,
+	const RenderPipeline& pipeline,
+	const PassParameterSet& parameterSet,
+	const PassBindingOverrides* overrides) noexcept
 {
 	resources.BindGlobalDescriptorState(commandList);
 
@@ -51,11 +47,11 @@ void BindRasterShaderPass(
 }
 
 void BindRayTracingShaderPass(
-    RenderCommandList& commandList,
-    const FrameGraphResourceCommands& resources,
-    const RenderBindingLayout& bindingLayout,
-    const RayTracingPipeline& pipeline,
-    const PassParameterSet& parameterSet) noexcept
+	RenderCommandList& commandList,
+	const FrameGraphResourceCommands& resources,
+	const RenderBindingLayout& bindingLayout,
+	const RayTracingPipeline& pipeline,
+	const PassParameterSet& parameterSet) noexcept
 {
 	resources.BindGlobalDescriptorState(commandList);
 	commandList.SetRayTracingPipeline(pipeline);

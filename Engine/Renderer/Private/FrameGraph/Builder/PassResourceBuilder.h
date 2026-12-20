@@ -1,9 +1,6 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphAccelerationStructureHandle.h"
-#include "FrameGraph/FrameGraphBufferHandle.h"
 #include "FrameGraph/FrameGraphResourceHandle.h"
-#include "FrameGraph/FrameGraphTextureHandle.h"
 #include "FrameGraph/PassResourceDeclaration.h"
 #include "FrameGraph/ResourceUsage.h"
 #include "ShaderParameters/PassParameterSet.h"
@@ -23,22 +20,10 @@ public:
 	PassResourceBuilder(PassResourceBuilder&&) = delete;
 	PassResourceBuilder& operator=(PassResourceBuilder&&) = delete;
 
-	FrameGraphResourceHandle Read(FrameGraphResourceHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphResourceHandle Write(FrameGraphResourceHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphResourceHandle Use(FrameGraphResourceHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphTextureHandle Read(FrameGraphTextureHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphTextureHandle Write(FrameGraphTextureHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphTextureHandle Use(FrameGraphTextureHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphBufferHandle Read(FrameGraphBufferHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphBufferHandle Write(FrameGraphBufferHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphBufferHandle Use(FrameGraphBufferHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphAccelerationStructureHandle Read(FrameGraphAccelerationStructureHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphAccelerationStructureHandle Write(FrameGraphAccelerationStructureHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	FrameGraphAccelerationStructureHandle Use(FrameGraphAccelerationStructureHandle handle, ResourceUsage usage, std::string_view label) noexcept;
+	void DeclareUsage(FrameGraphResourceHandle handle, ResourceUsage usage, std::string_view label) noexcept;
 	void DeclareParameterUsages(const PassParameterSet& parameterSet) noexcept;
 
 private:
-	void Record(FrameGraphResourceHandle handle, ResourceUsage usage, std::string_view label) noexcept;
 	static ResourceUsage GetFrameGraphUsage(const PassParameterDesc& parameter) noexcept;
 	void DeclareGraphBinding(const PassParameterLayout& layout, const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;
 	void DeclareTextureBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;

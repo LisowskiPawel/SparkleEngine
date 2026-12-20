@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraph.h"
 
 #include <algorithm>
@@ -17,9 +16,23 @@ static std::string FormatPassEventScopeLabel(FrameGraphPassIndex passIndex, std:
 	return label;
 }
 
-void FrameGraph::AddPass(std::string_view name, EFrameGraphPassKind kind, EFrameGraphQueuePreference queuePreference, SetupCallback setup, ExecuteCallback execute)
+void FrameGraph::AddPass(
+	std::string_view name,
+	EFrameGraphPassKind kind,
+	EFrameGraphQueuePreference queuePreference,
+	SetupCallback setup,
+	ExecuteCallback execute,
+	FrameGraphPassExecutionModel executionModel)
 {
-	m_passes.push_back(RegisteredPass{.name = std::string(name), .kind = kind, .queuePreference = queuePreference, .setupCallback = std::move(setup), .executeCallback = std::move(execute)});
+	m_passes.push_back(
+		RegisteredPass{
+			.name = std::string(name),
+			.kind = kind,
+			.queuePreference = queuePreference,
+			.executionModel = executionModel,
+			.setupCallback = std::move(setup),
+			.executeCallback = std::move(execute)
+		});
 }
 
 void FrameGraph::BeginFrame()
@@ -57,13 +70,14 @@ void FrameGraph::Setup()
 		assert(IsQueuePreferenceCompatible(pass.kind, pass.queuePreference));
 
 		m_compiledPlan.passes.push_back(
-		    FrameGraphPassNode{
-		        .index = static_cast<FrameGraphPassIndex>(passIndex),
-		        .passName = pass.name,
-		        .kind = pass.kind,
-		        .queuePreference = pass.queuePreference,
-		        .eventScopeLabel = FormatPassEventScopeLabel(static_cast<FrameGraphPassIndex>(passIndex), pass.name, pass.kind),
-		        .declarations = std::move(declarations),
-		        .executionModel = pass.executionModel});
+			FrameGraphPassNode{
+				.index = static_cast<FrameGraphPassIndex>(passIndex),
+				.passName = pass.name,
+				.kind = pass.kind,
+				.queuePreference = pass.queuePreference,
+				.eventScopeLabel = FormatPassEventScopeLabel(static_cast<FrameGraphPassIndex>(passIndex), pass.name, pass.kind),
+				.declarations = std::move(declarations),
+				.executionModel = pass.executionModel
+			});
 	}
 }

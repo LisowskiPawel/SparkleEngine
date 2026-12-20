@@ -1,7 +1,6 @@
 #include "PCH.h"
 #include "Textures/TextureCache.h"
 
-#include "Assets/Public/Scene/Materials/MaterialDesc.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
@@ -18,7 +17,7 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_textureCacheLogger, "Renderer.TextureCache"
 
 void TextureCache::LoadDefaultTextures(RenderCommandList& commandList, std::vector<RhiResourceHandle>& uploadedResources)
 {
-	if (ResolveDefaultSkyTexture())
+	if (m_semanticDefaults.back() != nullptr)
 	{
 		return;
 	}
@@ -94,15 +93,15 @@ void TextureCache::CancelRequest(TextureRequest& request) noexcept
 	request.Decoded.reset();
 }
 
-void TextureCache::SynchronizeSceneTextures(std::span<const MaterialDesc> materials, std::string_view skyTexture, std::uint32_t generation)
+void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> references, std::uint32_t generation)
 {
 	std::unordered_set<std::string_view> visitedReferences;
 	std::unordered_set<TextureKey> wantedKeys;
-	const auto admitTexture = [&](std::string_view reference)
+	for (const std::string_view reference : references)
 	{
 		if (!visitedReferences.insert(reference).second)
 		{
-			return;
+			continue;
 		}
 
 		const std::filesystem::path path(reference);
@@ -116,18 +115,6 @@ void TextureCache::SynchronizeSceneTextures(std::span<const MaterialDesc> materi
 		{
 			QueueSceneTexture(*source, generation);
 		}
-	};
-
-	for (const MaterialDesc& material : materials)
-	{
-		for (const auto& texture : material.textureReferences)
-		{
-			admitTexture(texture.texturePath);
-		}
-	}
-	if (!skyTexture.empty())
-	{
-		admitTexture(skyTexture);
 	}
 
 	for (TextureRequest& request : m_requests)

@@ -34,11 +34,11 @@ public:
 	}
 
 	void AddPass(
-	    std::string_view name,
-	    EFrameGraphPassKind kind,
-	    FrameGraph::SetupCallback setup,
-	    FrameGraph::ExecuteCallback execute,
-	    EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics);
+		std::string_view name,
+		EFrameGraphPassKind kind,
+		FrameGraph::SetupCallback setup,
+		FrameGraph::ExecuteCallback execute,
+		EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics);
 
 	template <typename TVertexShader, typename TPixelShader, typename TParameters, typename TDrawCollaborator>
 	void Draw(std::string_view label, TypedPassParameterInstance<TParameters>& parameters, const RasterPassRenderState& renderState, TDrawCollaborator drawCollaborator)
@@ -50,67 +50,72 @@ public:
 		const FrameGraphPassIndex passIndex = static_cast<FrameGraphPassIndex>(m_frameGraph.m_passes.size());
 
 		m_frameGraph.m_passPreparations.emplace_back(
-		    passIndex,
-		    [parameterInstance, frameGraph, runtimeCache, renderState, passState]()
-		    {
-			    passState->Pass = frameGraph->BuildRasterPass(parameterInstance->GetPassParameterSet(), renderState);
-			    passState->Draw.MaterializePipelines(*runtimeCache, renderState, passState->Pass.Compatibility);
-		    });
+			passIndex,
+			[parameterInstance, frameGraph, runtimeCache, renderState, passState]()
+			{
+				passState->Pass = frameGraph->BuildRasterPass(parameterInstance->GetPassParameterSet(), renderState);
+				passState->Draw.MaterializePipelines(*runtimeCache, renderState, passState->Pass.Compatibility);
+			});
 
-		m_frameGraph.AddRasterPass(
-		    label,
-		    parameters,
-		    [passState](PassCommandContext& context, TypedPassParameterInstance<TParameters>& passParameters) mutable
-		    {
-			    RenderCommandList& commandList = context.Commands.GetRenderCommandList();
-			    passState->Draw.PrepareRasterPass(commandList);
-			    context.Resources.BeginRasterPass(commandList, passState->Pass);
-			    passState->Draw.Draw(context, passParameters);
-			    context.Resources.EndRasterPass(commandList);
-		    });
+		m_frameGraph.AddPass(
+			label,
+			EFrameGraphPassKind::Raster,
+			EFrameGraphQueuePreference::Graphics,
+			[parameterInstance](PassResourceBuilder& builder) { builder.DeclareParameterUsages(parameterInstance->GetPassParameterSet()); },
+			[passState, parameterInstance](PassCommandContext& context)
+			{
+				RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+				passState->Draw.PrepareRasterPass(commandList);
+				context.Resources.BeginRasterPass(commandList, passState->Pass);
+				passState->Draw.Draw(context, *parameterInstance);
+				context.Resources.EndRasterPass(commandList);
+			},
+			FrameGraphPassExecutionModel::TypedShader);
 	}
 
 	template <typename TShader> void Dispatch(
-	    TypedPassParameterInstance<typename TShader::Parameters>& parameters,
-	    const ComputeDispatchDesc& groupCount,
-	    EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics)
+		TypedPassParameterInstance<typename TShader::Parameters>& parameters,
+		const ComputeDispatchDesc& groupCount,
+		EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics)
 	{
 		const ShaderRegistrationDesc& shader = GlobalShader<TShader>::GetRegistration();
 		Dispatch<TShader>(shader.ShaderName, parameters, groupCount, queuePreference);
 	}
 
 	template <typename TShader> void Dispatch(
-	    std::string_view label,
-	    TypedPassParameterInstance<typename TShader::Parameters>& parameters,
-	    const ComputeDispatchDesc& groupCount,
-	    EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics)
+		std::string_view label,
+		TypedPassParameterInstance<typename TShader::Parameters>& parameters,
+		const ComputeDispatchDesc& groupCount,
+		EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics)
 	{
 		m_renderPassRuntimeCache.MaterializeComputeShaderRuntime<TShader>();
 		const ComputePassPipelineRuntime* const runtime = &m_renderPassRuntimeCache.GetComputeShaderRuntime<TShader>();
 		const std::string diagnosticLabel(label);
 
-		m_frameGraph.AddComputePass(
-		    diagnosticLabel,
-		    queuePreference,
-		    parameters,
-		    [runtime, groupCount, diagnosticLabel](PassCommandContext& context, TypedPassParameterInstance<typename TShader::Parameters>& passParameters)
-		    {
-			    if (!passParameters.Sync())
-			    {
-				    passParameters.GetPassParameterSet().ReportInvalidBindings(diagnosticLabel.c_str());
-			    }
-			    BindComputeShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime->BindingLayout, runtime->Pipeline, passParameters.GetPassParameterSet());
-			    DispatchComputeShaderPass(context.Commands, groupCount);
-		    });
+		m_frameGraph.AddPass(
+			diagnosticLabel,
+			EFrameGraphPassKind::Compute,
+			queuePreference,
+			[&parameters](PassResourceBuilder& builder) { builder.DeclareParameterUsages(parameters.GetPassParameterSet()); },
+			[runtime, groupCount, diagnosticLabel, &passParameters = parameters](PassCommandContext& context)
+			{
+				if (!passParameters.Sync())
+				{
+					passParameters.GetPassParameterSet().ReportInvalidBindings(diagnosticLabel.c_str());
+				}
+				BindComputeShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime->BindingLayout, runtime->Pipeline, passParameters.GetPassParameterSet());
+				DispatchComputeShaderPass(context.Commands, groupCount);
+			},
+			FrameGraphPassExecutionModel::TypedShader);
 	}
 
 	template <typename TRayGenerationShader, typename TResolveHitGroups> void TraceRays(
-	    std::string_view label,
-	    const RayTracingPipelineComposition& composition,
-	    std::uint64_t recordLayoutGeneration,
-	    TypedPassParameterInstance<typename TRayGenerationShader::Parameters>& parameters,
-	    const RayTracingDispatchDimensions& dimensions,
-	    TResolveHitGroups&& resolveHitGroups)
+		std::string_view label,
+		const RayTracingPipelineComposition& composition,
+		std::uint64_t recordLayoutGeneration,
+		TypedPassParameterInstance<typename TRayGenerationShader::Parameters>& parameters,
+		const RayTracingDispatchDimensions& dimensions,
+		TResolveHitGroups&& resolveHitGroups)
 	{
 		m_renderPassRuntimeCache.MaterializeRayTracingRuntime<TRayGenerationShader>(composition);
 		const RayTracingPassPipelineRuntime runtime = m_renderPassRuntimeCache.GetRayTracingRuntime<TRayGenerationShader>(composition);
@@ -136,7 +141,6 @@ public:
 
 	bool IsTextureHistoryValid(FrameGraphTextureHistory history) const noexcept { return m_frameGraph.IsTextureHistoryValid(history); }
 
-	void BindPersistentTexture(FrameGraphTextureHandle handle, RhiOwnedResourceHandle resource, ResourceState state) noexcept { m_frameGraph.BindPersistentTexture(handle, resource, state); }
 
 	FrameGraphTextureHandle ImportBackBuffer(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept;
 	FrameGraphTextureHandle ReservePersistentTexture(const FrameGraphTextureDesc& desc, ResourceState initialState = ResourceState::Common) noexcept;
@@ -172,12 +176,12 @@ private:
 	static std::uint64_t GetRayTracingShaderTableSize(const RayTracingShaderTable& shaderTable);
 
 	template <typename TRayGenerationShader> void AddRayTracingPass(
-	    std::string_view label,
-	    std::string_view tableKey,
-	    const RayTracingPassPipelineRuntime& runtime,
-	    std::shared_ptr<RayTracingShaderTable> shaderTable,
-	    TypedPassParameterInstance<typename TRayGenerationShader::Parameters>& parameters,
-	    const RayTracingDispatchDimensions& dimensions)
+		std::string_view label,
+		std::string_view tableKey,
+		const RayTracingPassPipelineRuntime& runtime,
+		std::shared_ptr<RayTracingShaderTable> shaderTable,
+		TypedPassParameterInstance<typename TRayGenerationShader::Parameters>& parameters,
+		const RayTracingDispatchDimensions& dimensions)
 	{
 		const std::uint64_t tableSize = GetRayTracingShaderTableSize(*shaderTable);
 		const std::string bufferName = std::string(tableKey) + ".ShaderTable";
@@ -188,30 +192,37 @@ private:
 		m_frameGraph.BindPersistentBuffer(shaderTableBuffer, shaderTable->GetResource(), ResourceState::RayTracingShaderTable);
 		const std::string diagnosticLabel(label);
 
-		m_frameGraph.AddRayTracingPass(
-		    diagnosticLabel,
-		    parameters,
-		    shaderTableBuffer,
-		    [runtime, shaderTable, dimensions, diagnosticLabel](PassCommandContext& context, TypedPassParameterInstance<typename TRayGenerationShader::Parameters>& passParameters)
-		    {
-			    if (!passParameters.Sync())
-			    {
-				    passParameters.GetPassParameterSet().ReportInvalidBindings(diagnosticLabel.c_str());
-			    }
+		m_frameGraph.AddPass(
+			diagnosticLabel,
+			EFrameGraphPassKind::RayTracing,
+			EFrameGraphQueuePreference::Graphics,
+			[&parameters, shaderTableBuffer](PassResourceBuilder& builder)
+			{
+				builder.DeclareParameterUsages(parameters.GetPassParameterSet());
+				builder.DeclareUsage(shaderTableBuffer.GetResourceHandle(), ResourceUsage::RayTracingShaderTableRead, "ShaderTable");
+			},
+			[runtime, shaderTable, dimensions, diagnosticLabel, &passParameters = parameters](PassCommandContext& context)
+			{
+				if (!passParameters.Sync())
+				{
+					passParameters.GetPassParameterSet().ReportInvalidBindings(diagnosticLabel.c_str());
+				}
 
-			    BindRayTracingShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime.BindingLayout, runtime.Pipeline, passParameters.GetPassParameterSet());
-			    context.Commands.TraceRays(
-			        TraceRaysDesc{
-			            .Pipeline = &runtime.Pipeline,
-			            .ShaderTable = shaderTable.get(),
-			            .RayGeneration = shaderTable->GetRayGenerationRegion(),
-			            .Miss = shaderTable->GetMissRegion(),
-			            .HitGroup = shaderTable->GetHitGroupRegion(),
-			            .Callable = shaderTable->GetCallableRegion(),
-			            .Width = dimensions.Width,
-			            .Height = dimensions.Height,
-			            .Depth = dimensions.Depth});
-		    });
+				BindRayTracingShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime.BindingLayout, runtime.Pipeline, passParameters.GetPassParameterSet());
+				context.Commands.TraceRays(
+					TraceRaysDesc{
+						.Pipeline = &runtime.Pipeline,
+						.ShaderTable = shaderTable.get(),
+						.RayGeneration = shaderTable->GetRayGenerationRegion(),
+						.Miss = shaderTable->GetMissRegion(),
+						.HitGroup = shaderTable->GetHitGroupRegion(),
+						.Callable = shaderTable->GetCallableRegion(),
+						.Width = dimensions.Width,
+						.Height = dimensions.Height,
+						.Depth = dimensions.Depth
+					});
+			},
+			FrameGraphPassExecutionModel::TypedShader);
 	}
 
 	FrameGraph& m_frameGraph;

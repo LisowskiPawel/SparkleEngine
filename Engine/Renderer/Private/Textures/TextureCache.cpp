@@ -188,8 +188,3 @@ const RendererTexture* TextureCache::ResolveTextureReferenceOrSemanticDefault(co
 
 	return m_semanticDefaults.at(static_cast<std::size_t>(defaultType));
 }
-
-const RendererTexture* TextureCache::ResolveDefaultSkyTexture() const noexcept
-{
-	return m_semanticDefaults[static_cast<std::size_t>(DefaultTexture::Sky)];
-}

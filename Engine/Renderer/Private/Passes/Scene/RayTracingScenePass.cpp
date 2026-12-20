@@ -6,7 +6,6 @@
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "FrameGraph/Execution/PassCommandContext.h"
 #include "Scene/RayTracing/RenderRayTracingScene.h"
-#include "View/RenderView.h"
 
 static constexpr std::string_view RayTracingSceneBuildPassName = "RayTracingSceneBuild";
 
@@ -18,16 +17,16 @@ void AddRayTracingScenePass(FrameGraphBuilder& builder, const RenderFrame& frame
 	const FrameGraphAccelerationStructureHandle sceneTlas = resources.SceneTlas;
 
 	builder.AddPass(
-	    RayTracingSceneBuildPassName,
-	    EFrameGraphPassKind::Compute,
-	    [sceneTlas](PassResourceBuilder& resourceBuilder)
-	    {
-		    if (!sceneTlas.IsValid())
-		    {
-			    Diagnostics::Fatal(g_rayTracingSceneFrameGraphLogger, __FILE__, __LINE__, "Ray-tracing scene build received an invalid persistent SceneTlas handle.");
-		    }
+		RayTracingSceneBuildPassName,
+		EFrameGraphPassKind::Compute,
+		[sceneTlas](PassResourceBuilder& resourceBuilder)
+		{
+			if (!sceneTlas.IsValid())
+			{
+				Diagnostics::Fatal(g_rayTracingSceneFrameGraphLogger, __FILE__, __LINE__, "Ray-tracing scene build received an invalid persistent SceneTlas handle.");
+			}
 
-		    resourceBuilder.Use(sceneTlas, ResourceUsage::AccelerationStructureBuild, "SceneTlas");
-	    },
-	    [&rayTracingScene, &frame](PassCommandContext& context) { rayTracingScene.Build(context.Commands.GetRenderCommandList(), frame.PreparedScene, &context.Diagnostics); });
+			resourceBuilder.DeclareUsage(sceneTlas.GetResourceHandle(), ResourceUsage::AccelerationStructureBuild, "SceneTlas");
+		},
+		[&rayTracingScene, &frame](PassCommandContext& context) { rayTracingScene.Build(context.Commands.GetRenderCommandList(), frame.PreparedScene, &context.Diagnostics); });
 }

@@ -18,7 +18,6 @@
 #include <unordered_map>
 #include <vector>
 
-struct MaterialDesc;
 class RenderCommandList;
 class RenderDeviceServices;
 class RhiCommandSubmissionService;
@@ -49,7 +48,7 @@ public:
 	TextureCache(TextureCache&&) = delete;
 	TextureCache& operator=(TextureCache&&) = delete;
 
-	void SynchronizeSceneTextures(std::span<const MaterialDesc> materials, std::string_view skyTexture, std::uint32_t generation);
+	void SynchronizeSceneTextures(std::span<const std::string_view> references, std::uint32_t generation);
 	void UpdateSceneTextures(RenderDeviceServices& deviceServices);
 	void RecordUploadSubmission(RhiSubmissionToken token) noexcept;
 	void PollResidency() noexcept;
@@ -57,7 +56,6 @@ public:
 
 	void UnloadSceneTextures() noexcept;
 
-	const RendererTexture* ResolveDefaultSkyTexture() const noexcept;
 	const RendererTexture* ResolveTextureReferenceOrSemanticDefault(const Assets::CookedTextureReference* textureReference, DefaultTexture defaultType) const;
 
 	std::uint64_t GetBindingRevision() const noexcept { return m_bindingRevision; }
