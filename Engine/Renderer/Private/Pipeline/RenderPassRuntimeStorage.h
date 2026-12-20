@@ -82,43 +82,27 @@ namespace RenderPassRuntimeStorage
 
 	template <typename TVertexShader, typename TPixelShader> struct Graphics final : Holder
 	{
-		void Materialize(RenderHardwareInterface& renderHardwareInterface, const ShaderGeneration& generation, const GraphicsPipelineRequest& request)
+		RasterPassRuntime Materialize(RenderHardwareInterface& renderHardwareInterface, const ShaderGeneration& generation, const GraphicsPipelineRequest& request)
 		{
 			if (m_storage.BindingLayout == nullptr)
 			{
 				Create(renderHardwareInterface, generation);
 			}
-			const GraphicsPipelineKey key = BuildKey(request);
-			if (m_pipelines.contains(key))
+			const auto pipeline = std::ranges::find(m_pipelines, request, &PipelineEntry::Request);
+			if (pipeline != m_pipelines.end())
 			{
-				return;
+				return {*m_storage.BindingLayout, *pipeline->Pipeline};
 			}
-			MaterializePipeline(renderHardwareInterface, key);
-		}
-
-		const RenderBindingLayout* GetBindingLayout() const noexcept { return m_storage.BindingLayout.get(); }
-
-		const RenderPipeline* FindPipeline(const GraphicsPipelineRequest& request) const noexcept
-		{
-			const auto pipeline = m_pipelines.find(BuildKey(request));
-			return pipeline != m_pipelines.end() ? pipeline->second.get() : nullptr;
+			return {*m_storage.BindingLayout, AddPipeline(renderHardwareInterface, request)};
 		}
 
 		std::unique_ptr<Holder> CreateReplacement(RenderHardwareInterface& renderHardwareInterface, const ShaderGeneration& generation) const override
 		{
 			auto replacement = std::make_unique<Graphics<TVertexShader, TPixelShader>>();
 			replacement->Create(renderHardwareInterface, generation);
-			std::vector<const GraphicsPipelineKey*> requestedKeys;
-			requestedKeys.reserve(m_pipelines.size());
 			for (const auto& entry : m_pipelines)
 			{
-				requestedKeys.push_back(&entry.first);
-			}
-			std::ranges::sort(requestedKeys, [](const GraphicsPipelineKey* left, const GraphicsPipelineKey* right) { return GraphicsPipelineKeyHash{}(*left) < GraphicsPipelineKeyHash{}(*right); });
-			for (const GraphicsPipelineKey* key : requestedKeys)
-			{
-				const GraphicsPipelineKey replacementKey = replacement->BuildKey(key->Request);
-				replacement->MaterializePipeline(renderHardwareInterface, replacementKey);
+				replacement->AddPipeline(renderHardwareInterface, entry.Request);
 			}
 			return replacement;
 		}
@@ -126,7 +110,6 @@ namespace RenderPassRuntimeStorage
 	private:
 		void Create(RenderHardwareInterface& renderHardwareInterface, const ShaderGeneration& generation)
 		{
-			m_generation = generation.Generation;
 			const ShaderRegistrationDesc& vertexShader = GlobalShader<TVertexShader>::GetRegistration();
 			const ShaderRegistrationDesc& pixelShader = GlobalShader<TPixelShader>::GetRegistration();
 			const ShaderRef<TVertexShader> vertexRef = ShaderRef<TVertexShader>::Resolve(generation.Map, generation.Library, generation.Target);
@@ -134,39 +117,24 @@ namespace RenderPassRuntimeStorage
 			RenderPassShaderRuntime::CreateGraphicsRuntime(renderHardwareInterface, vertexShader, vertexRef, pixelShader, pixelRef, m_storage);
 		}
 
-		GraphicsPipelineKey BuildKey(const GraphicsPipelineRequest& request) const noexcept
+		const RenderPipeline& AddPipeline(RenderHardwareInterface& renderHardwareInterface, const GraphicsPipelineRequest& request)
 		{
-			assert(m_storage.Shaders.size() == 2 && m_storage.Shaders[0].Entry != nullptr && m_storage.Shaders[1].Entry != nullptr);
-			return GraphicsPipelineKey{
-			    .ShaderGeneration = m_generation,
-			    .VertexShaderCode = m_storage.Shaders[0].Entry->CodeHash,
-			    .PixelShaderCode = m_storage.Shaders[1].Entry->CodeHash,
-			    .BindingLayout = BuildShaderParameterSignature(m_storage.ParameterLayout),
-			    .Request = request};
+			std::wstring debugName = Strings::ToWide(GlobalShader<TVertexShader>::GetRegistration().ShaderName);
+			debugName += L"_GraphicsVariant_";
+			debugName += std::to_wstring(m_pipelines.size());
+			const auto desc = BuildGraphicsPipelineDesc(request, *m_storage.BindingLayout, m_storage.Shaders[0], m_storage.Shaders[1], debugName.c_str());
+			auto pipeline = PipelineMaterialization::CreateGraphicsPipeline(renderHardwareInterface, desc);
+			return *m_pipelines.emplace_back(request, std::move(pipeline)).Pipeline;
 		}
 
-		void MaterializePipeline(RenderHardwareInterface& renderHardwareInterface, const GraphicsPipelineKey& key)
+		struct PipelineEntry final
 		{
-			const std::size_t keyHash = GraphicsPipelineKeyHash{}(key);
-			const std::size_t bucket = m_pipelines.bucket(key);
-			for (auto existing = m_pipelines.begin(bucket); existing != m_pipelines.end(bucket); ++existing)
-			{
-				if (GraphicsPipelineKeyHash{}(existing->first) == keyHash && existing->first != key)
-				{
-					throw Diagnostics::Error("Distinct graphics pipeline keys produced the same hash.");
-				}
-			}
-			std::wstring debugName = Strings::ToWide(GlobalShader<TVertexShader>::GetRegistration().ShaderName);
-			debugName += L"_GraphicsKey_";
-			debugName += std::to_wstring(keyHash);
-			const GraphicsPipelineDesc desc = BuildGraphicsPipelineDesc(key.Request, *m_storage.BindingLayout, m_storage.Shaders[0], m_storage.Shaders[1], debugName.c_str());
-			auto pipeline = PipelineMaterialization::CreateGraphicsPipeline(renderHardwareInterface, desc);
-			m_pipelines.emplace(key, std::move(pipeline));
-		}
+			GraphicsPipelineRequest Request;
+			std::unique_ptr<RenderPipeline> Pipeline;
+		};
 
 		RenderPassShaderRuntimeStorage m_storage;
-		std::uint64_t m_generation = 0;
-		std::unordered_map<GraphicsPipelineKey, std::unique_ptr<RenderPipeline>, GraphicsPipelineKeyHash> m_pipelines;
+		std::vector<PipelineEntry> m_pipelines;
 	};
 
 	template <typename TRayGenerationShader> struct RayTracing final : Holder

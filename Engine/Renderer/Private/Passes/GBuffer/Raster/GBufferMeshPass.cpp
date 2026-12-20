@@ -191,8 +191,7 @@ GBufferMeshPass::PreparedDraw GBufferMeshPass::PrepareBatchDraw(
 
 	const GraphicsPipelineRequest pipelineRequest = BuildGraphicsPipelineRequest(renderState, rasterizerState, mesh.GetPrimitiveTopology(), mesh.GetVertexInputDeclaration(), attachments);
 
-	runtimeCache.MaterializeGraphicsShaderRuntime<GBufferVS, GBufferPS>(pipelineRequest);
-	const RasterPassRuntime pipeline = runtimeCache.GetGraphicsShaderRuntime<GBufferVS, GBufferPS>(pipelineRequest);
+	const RasterPassRuntime pipeline = runtimeCache.MaterializeGraphicsShaderRuntime<GBufferVS, GBufferPS>(pipelineRequest);
 
 	return PreparedDraw{
 		.Mesh = std::cref(mesh),

@@ -2,10 +2,7 @@
 
 #include "Pipeline/RasterPassRenderState.h"
 
-#include "RHI/Public/Shaders/ShaderMap.h"
-
 #include <array>
-#include <cstddef>
 #include <cstdint>
 
 struct GraphicsAttachmentSignature final
@@ -29,22 +26,6 @@ struct GraphicsPipelineRequest final
 	GraphicsAttachmentSignature Attachments = {};
 
 	bool operator==(const GraphicsPipelineRequest&) const noexcept = default;
-};
-
-struct GraphicsPipelineKey final
-{
-	std::uint64_t ShaderGeneration = 0;
-	ShaderCodeHash VertexShaderCode = 0;
-	ShaderCodeHash PixelShaderCode = 0;
-	ShaderParameterSignature BindingLayout = 0;
-	GraphicsPipelineRequest Request = {};
-
-	bool operator==(const GraphicsPipelineKey&) const noexcept = default;
-};
-
-struct GraphicsPipelineKeyHash final
-{
-	std::size_t operator()(const GraphicsPipelineKey& key) const noexcept;
 };
 
 GraphicsPipelineRequest BuildGraphicsPipelineRequest(

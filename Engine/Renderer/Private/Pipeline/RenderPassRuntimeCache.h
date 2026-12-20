@@ -48,33 +48,17 @@ public:
 		return *runtime;
 	}
 
-	template <typename TVertexShader, typename TPixelShader> void MaterializeGraphicsShaderRuntime(const GraphicsPipelineRequest& request) const noexcept
+	template <typename TVertexShader, typename TPixelShader> RasterPassRuntime MaterializeGraphicsShaderRuntime(const GraphicsPipelineRequest& request) const noexcept
 	{
 		auto& holder = GetOrCreateRuntimeStorageHolder<RenderPassRuntimeStorage::Graphics<TVertexShader, TPixelShader>>();
 		try
 		{
-			holder.Materialize(m_renderHardwareInterface, *m_activeGeneration, request);
+			return holder.Materialize(m_renderHardwareInterface, *m_activeGeneration, request);
 		}
 		catch (const Diagnostics::Error& error)
 		{
 			HandleRuntimeCreationFailure(error.what());
 		}
-	}
-
-	template <typename TVertexShader, typename TPixelShader> RasterPassRuntime GetGraphicsShaderRuntime(const GraphicsPipelineRequest& request) const noexcept
-	{
-		const auto* holder = FindRuntimeStorageHolder<RenderPassRuntimeStorage::Graphics<TVertexShader, TPixelShader>>();
-		if (holder == nullptr)
-		{
-			HandleRuntimeCreationFailure("Graphics shader runtime lookup preceded materialization.");
-		}
-		const RenderBindingLayout* const bindingLayout = holder->GetBindingLayout();
-		const RenderPipeline* const pipeline = holder->FindPipeline(request);
-		if (bindingLayout == nullptr || pipeline == nullptr)
-		{
-			HandleRuntimeCreationFailure("Graphics pipeline materialization did not publish the requested key.");
-		}
-		return RasterPassRuntime{*bindingLayout, *pipeline};
 	}
 
 	template <typename TRayGenerationShader> void MaterializeRayTracingRuntime(const RayTracingPipelineComposition& composition) const noexcept
