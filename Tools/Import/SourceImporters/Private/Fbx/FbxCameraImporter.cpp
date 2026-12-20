@@ -1,5 +1,6 @@
 #include "Fbx/FbxCameraImporter.h"
 
+#include "Assimp/AssimpGeometryImporter.h"
 #include "Assimp/AssimpNodeTransformConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Types/ImportedSceneName.h"
@@ -15,7 +16,7 @@ float FbxCameraImporter::ResolveFovYRadians(const aiCamera& camera) noexcept
 	return 2.0f * std::atan(std::tan(camera.mHorizontalFOV) / camera.mAspect);
 }
 
-void FbxCameraImporter::ImportCameras(const aiScene& scene, float sourceMetersPerUnit, ImportedScene& importedScene)
+void FbxCameraImporter::ImportCameras(const aiScene& scene, std::span<const aiNode* const> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
 {
 	importedScene.cameras.reserve(scene.mNumCameras);
 	for (unsigned int cameraIndex = 0; cameraIndex < scene.mNumCameras; ++cameraIndex)
@@ -29,7 +30,7 @@ void FbxCameraImporter::ImportCameras(const aiScene& scene, float sourceMetersPe
 
 		Assets::CookedSceneCameraRecord camera;
 		camera.projectionKind = Assets::CookedSceneCameraProjectionKind::Perspective;
-		camera.sourceNodeIndex = AssimpNodeTransformConverter::FindNodeIndex(scene, *node);
+		camera.sourceNodeIndex = AssimpGeometryImporter::FindSourceNodeIndex(nodes, *node);
 		camera.fovYRadians = ResolveFovYRadians(*sourceCamera);
 		camera.nearZ = sourceCamera->mClipPlaneNear * sourceMetersPerUnit;
 		camera.farZ = sourceCamera->mClipPlaneFar * sourceMetersPerUnit;

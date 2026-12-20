@@ -41,15 +41,14 @@ ImportedScene ImportFbxScene(const std::filesystem::path& filePath)
 
 	const float sourceMetersPerUnit = ReadSourceMetersPerUnit(importer);
 	importedScene.materials.reserve(scene.mNumMaterials);
-	const std::size_t importedMeshInstanceCount = AssimpGeometryImporter::CountImportedMeshInstances(*scene.mRootNode);
 	importedScene.meshPrimitives.reserve(scene.mNumMeshes);
-	importedScene.meshInstances.reserve(importedMeshInstanceCount);
+	importedScene.meshInstances.reserve(scene.mNumMeshes);
 
 	AssimpMaterialImporter::ImportMaterials(scene, filePath.parent_path(), importedScene);
 
-	AssimpGeometryImporter::ImportGeometry(scene, importedScene);
-	FbxCameraImporter::ImportCameras(scene, sourceMetersPerUnit, importedScene);
-	FbxLightImporter::ImportLights(scene, sourceMetersPerUnit, importedScene);
+	const auto nodes = AssimpGeometryImporter::ImportGeometry(scene, importedScene);
+	FbxCameraImporter::ImportCameras(scene, nodes, sourceMetersPerUnit, importedScene);
+	FbxLightImporter::ImportLights(scene, nodes, sourceMetersPerUnit, importedScene);
 
 	return importedScene;
 }

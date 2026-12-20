@@ -2,29 +2,29 @@
 #include "Assimp/AssimpNodeTransformConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
 
+#include <algorithm>
 #include <format>
+#include <limits>
 #include <span>
 
-std::size_t AssimpGeometryImporter::CountImportedMeshInstances(const aiNode& node) noexcept
+std::vector<const aiNode*> AssimpGeometryImporter::ImportGeometry(const aiScene& scene, ImportedScene& importedScene)
 {
-	std::size_t meshInstanceCount = node.mNumMeshes;
-	for (unsigned int childIndex = 0; childIndex < node.mNumChildren; ++childIndex)
-	{
-		meshInstanceCount += CountImportedMeshInstances(*node.mChildren[childIndex]);
-	}
-
-	return meshInstanceCount;
+	std::vector<const aiNode*> nodes;
+	nodes.reserve(scene.mNumMeshes);
+	ExtractNodeMeshes(scene, *scene.mRootNode, aiMatrix4x4(), nodes, importedScene);
+	return nodes;
 }
 
-void AssimpGeometryImporter::ImportGeometry(const aiScene& scene, ImportedScene& importedScene)
+std::uint32_t AssimpGeometryImporter::FindSourceNodeIndex(std::span<const aiNode* const> nodes, const aiNode& node) noexcept
 {
-	std::uint32_t nextNodeIndex = 0;
-	ExtractNodeMeshes(scene, *scene.mRootNode, aiMatrix4x4(), nextNodeIndex, importedScene);
+	const auto found = std::ranges::find(nodes, &node);
+	return found == nodes.end() ? (std::numeric_limits<std::uint32_t>::max)() : static_cast<std::uint32_t>(found - nodes.begin());
 }
 
-void AssimpGeometryImporter::ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::uint32_t& nextNodeIndex, ImportedScene& importedScene)
+void AssimpGeometryImporter::ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<const aiNode*>& nodes, ImportedScene& importedScene)
 {
-	const std::uint32_t sourceNodeIndex = nextNodeIndex++;
+	const auto sourceNodeIndex = static_cast<std::uint32_t>(nodes.size());
+	nodes.push_back(&node);
 	const aiMatrix4x4 worldTransform = parentTransform * node.mTransformation;
 
 	// Assimp's ValidateDataStructure checks mesh references, positions and face indices at admission.
@@ -35,7 +35,7 @@ void AssimpGeometryImporter::ExtractNodeMeshes(const aiScene& scene, const aiNod
 
 	for (unsigned int childIndex = 0; childIndex < node.mNumChildren; ++childIndex)
 	{
-		ExtractNodeMeshes(scene, *node.mChildren[childIndex], worldTransform, nextNodeIndex, importedScene);
+		ExtractNodeMeshes(scene, *node.mChildren[childIndex], worldTransform, nodes, importedScene);
 	}
 }
 

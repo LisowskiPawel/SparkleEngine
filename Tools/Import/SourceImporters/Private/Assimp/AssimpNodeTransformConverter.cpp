@@ -5,20 +5,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cmath>
-#include <limits>
 #include <vector>
-
-std::uint32_t AssimpNodeTransformConverter::FindNodeIndex(const aiScene& scene, const aiNode& target) noexcept
-{
-	if (scene.mRootNode == nullptr)
-	{
-		return (std::numeric_limits<std::uint32_t>::max)();
-	}
-
-	std::uint32_t nextIndex = 0;
-	std::uint32_t index = 0;
-	return FindNodeIndex(*scene.mRootNode, target, nextIndex, index) ? index : (std::numeric_limits<std::uint32_t>::max)();
-}
 
 static aiMatrix4x4 ComputeNodeWorldTransform(const aiNode& node)
 {
@@ -103,23 +90,4 @@ DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedOrientation(
 	DirectX::XMFLOAT4X4 result;
 	DirectX::XMStoreFloat4x4(&result, worldTransform);
 	return result;
-}
-
-bool AssimpNodeTransformConverter::FindNodeIndex(const aiNode& node, const aiNode& target, std::uint32_t& nextIndex, std::uint32_t& outIndex) noexcept
-{
-	const std::uint32_t nodeIndex = nextIndex++;
-	if (&node == &target)
-	{
-		outIndex = nodeIndex;
-		return true;
-	}
-
-	for (unsigned int childIndex = 0; childIndex < node.mNumChildren; ++childIndex)
-	{
-		if (FindNodeIndex(*node.mChildren[childIndex], target, nextIndex, outIndex))
-		{
-			return true;
-		}
-	}
-	return false;
 }

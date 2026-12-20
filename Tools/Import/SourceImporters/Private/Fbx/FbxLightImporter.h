@@ -4,8 +4,10 @@
 
 #include <assimp/scene.h>
 
+#include <span>
+
 class FbxLightImporter final
 {
 public:
-	static void ImportLights(const aiScene& scene, float sourceMetersPerUnit, ImportedScene& importedScene);
+	static void ImportLights(const aiScene& scene, std::span<const aiNode* const> nodes, float sourceMetersPerUnit, ImportedScene& importedScene);
 };

@@ -1,5 +1,6 @@
 #include "Fbx/FbxLightImporter.h"
 
+#include "Assimp/AssimpGeometryImporter.h"
 #include "Assimp/AssimpNodeTransformConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Math/WorldCoordinateSystem.h"
@@ -74,7 +75,7 @@ static void ApplyWorldPose(const aiLight& source, const aiNode& node, float mete
 	XMStoreFloat3(&light.tangent, XMVector3Normalize(tangent));
 }
 
-void FbxLightImporter::ImportLights(const aiScene& scene, float sourceMetersPerUnit, ImportedScene& importedScene)
+void FbxLightImporter::ImportLights(const aiScene& scene, std::span<const aiNode* const> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
 {
 	importedScene.lights.reserve(scene.mNumLights);
 	for (unsigned int lightIndex = 0; lightIndex < scene.mNumLights; ++lightIndex)
@@ -91,7 +92,7 @@ void FbxLightImporter::ImportLights(const aiScene& scene, float sourceMetersPerU
 
 		Assets::CookedSceneLightRecord light;
 		light.kind = kind;
-		light.sourceNodeIndex = AssimpNodeTransformConverter::FindNodeIndex(scene, *node);
+		light.sourceNodeIndex = AssimpGeometryImporter::FindSourceNodeIndex(nodes, *node);
 		light.innerAngleRadians = sourceLight->mAngleInnerCone;
 		light.outerAngleRadians = sourceLight->mAngleOuterCone;
 		light.width = sourceLight->mSize.x * sourceMetersPerUnit;

@@ -4,14 +4,16 @@
 
 #include <assimp/scene.h>
 
+#include <span>
+
 class AssimpGeometryImporter final
 {
 public:
-	static std::size_t CountImportedMeshInstances(const aiNode& node) noexcept;
-	static void ImportGeometry(const aiScene& scene, ImportedScene& importedScene);
+	static std::vector<const aiNode*> ImportGeometry(const aiScene& scene, ImportedScene& importedScene);
+	static std::uint32_t FindSourceNodeIndex(std::span<const aiNode* const> nodes, const aiNode& node) noexcept;
 
 private:
-	static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::uint32_t& nextNodeIndex, ImportedScene& importedScene);
+	static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<const aiNode*>& nodes, ImportedScene& importedScene);
 	static void AppendMeshInstance(const aiMesh& mesh, std::uint32_t sourceMeshIndex, std::uint32_t sourceNodeIndex, const aiMatrix4x4& worldTransform, ImportedScene& importedScene);
 	static ImportedMeshGeometry ExtractMeshGeometry(const aiMesh& mesh);
 	static void PopulateVertices(const aiMesh& mesh, ImportedMeshGeometry& meshGeometry);
