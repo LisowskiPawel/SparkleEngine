@@ -20,19 +20,9 @@ bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const R
 		}
 	}
 
-	for (const RenderObjectCreate& create : delta.Creates)
+	if (delta.bResetScene && dynamic.Objects.size() != delta.Creates.size())
 	{
-		const auto dynamicObject = std::lower_bound(
-		    dynamic.Objects.begin(),
-		    dynamic.Objects.end(),
-		    create.Object,
-		    [](const RenderObjectDynamicData& primitive, RenderObjectId identity) { return primitive.Object < identity; });
-
-		const bool bHasDynamicData = dynamicObject != dynamic.Objects.end() && dynamicObject->Object == create.Object;
-		if (!bHasDynamicData)
-		{
-			return false;
-		}
+		return false;
 	}
 
 	for (const RenderJointMatrixRange& range : dynamic.JointMatrixRanges)
@@ -68,15 +58,24 @@ bool RenderScene::ValidateDelta(const RenderSceneDelta& delta) const
 	{
 		return false;
 	}
-	if (delta.SceneGeneration > m_sceneGeneration && !delta.bResetScene)
+	if (delta.bResetScene != (delta.SceneGeneration > m_sceneGeneration))
 	{
 		return false;
 	}
 	if (delta.bResetScene)
 	{
-		const auto unordered = std::ranges::adjacent_find(delta.Creates, std::ranges::greater_equal{}, &RenderObjectCreate::Object);
-		const bool bValidCreateOrder = unordered == delta.Creates.end() && delta.MaterialUpdates.empty();
-		return bValidCreateOrder && std::ranges::all_of(delta.Creates, [](const auto& create) { return create.Object.IsValid() && create.Static.Mesh.IsValid(); });
+		const auto generation = static_cast<std::uint32_t>(delta.SceneGeneration);
+		for (std::size_t index = 0; index < delta.Creates.size(); ++index)
+		{
+			const RenderObjectCreate& create = delta.Creates[index];
+			const bool bDenseIdentity = create.Object.GetValue() == index && create.Object.GetGeneration() == generation;
+			const bool bCurrentMesh = create.Static.Mesh.IsValid() && create.Static.Mesh.GetGeneration() == generation;
+			if (!bDenseIdentity || !bCurrentMesh)
+			{
+				return false;
+			}
+		}
+		return delta.MaterialUpdates.empty();
 	}
 
 	const bool bHasSceneResources = delta.Materials || !delta.InstanceGroups.empty();

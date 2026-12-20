@@ -10,7 +10,6 @@
 #include <cstdint>
 #include <map>
 #include <memory>
-#include <span>
 #include <unordered_map>
 
 class RenderCommandList;
@@ -35,7 +34,7 @@ public:
 	void UploadReadyMeshes(RenderCommandList& commandList);
 	void RecordUploadSubmission(RhiSubmissionToken token) noexcept;
 	void PollResidency() noexcept;
-	void RetainOnly(std::span<const GpuMeshHandle> handles) noexcept;
+	void RetireSceneMeshes() noexcept;
 
 	const GpuMesh* Resolve(GpuMeshHandle handle) const noexcept;
 

@@ -6,7 +6,6 @@
 #include "Scene/GpuScene/RenderGpuScene.h"
 #include "Scene/RayTracing/RenderRayTracingScene.h"
 
-#include <algorithm>
 #include <utility>
 
 void RenderScene::PromoteResidentGpuMeshes() noexcept
@@ -31,8 +30,6 @@ void RenderScene::PromoteResidentGpuMeshes() noexcept
 		++m_structuralRevision;
 		m_renderRayTracingScene->SynchronizeShaderTablePlan(m_primitives, m_materials);
 	}
-
-	RetainReferencedGpuMeshes();
 }
 
 void RenderScene::ApplyValidatedDelta(const RenderSceneDelta& delta)
@@ -48,7 +45,6 @@ void RenderScene::ApplyValidatedDelta(const RenderSceneDelta& delta)
 		FindMutable(update.Object)->Static.Material = update.Material;
 	}
 	PublishResources(delta);
-	RetainReferencedGpuMeshes();
 	SynchronizeRayTracingScene(delta);
 
 	m_sceneGeneration = delta.SceneGeneration;
@@ -73,6 +69,7 @@ void RenderScene::ResetSceneStorage()
 		m_gpuSceneSlots->Retire(primitive.GpuSceneSlot);
 	}
 	m_primitives.clear();
+	m_gpuMeshCache->RetireSceneMeshes();
 	ResetContinuity();
 }
 
@@ -157,39 +154,24 @@ void RenderScene::PublishResources(const RenderSceneDelta& delta)
 	}
 }
 
-void RenderScene::RetainReferencedGpuMeshes() noexcept
-{
-	std::vector<GpuMeshHandle> handles;
-	handles.reserve(m_primitives.size());
-	for (const RenderPrimitive& primitive : m_primitives)
-	{
-		if (primitive.GpuMesh)
-		{
-			handles.push_back(primitive.GpuMesh);
-		}
-	}
-
-	m_gpuMeshCache->RetainOnly(handles);
-}
-
 bool RenderScene::IsObjectAvailable(RenderObjectId primitiveId, const RenderSceneDelta& delta) const noexcept
 {
 	if (!delta.bResetScene)
 	{
 		return Find(primitiveId) != nullptr;
 	}
-	return std::ranges::binary_search(delta.Creates, primitiveId, {}, &RenderObjectCreate::Object);
+	const std::size_t index = primitiveId.GetValue();
+	return index < delta.Creates.size() && delta.Creates[index].Object == primitiveId;
 }
 
 const RenderPrimitive* RenderScene::Find(RenderObjectId primitiveId) const noexcept
 {
-	const auto primitive = std::lower_bound(
-		m_primitives.begin(),
-		m_primitives.end(),
-		primitiveId,
-		[](const RenderPrimitive& candidate, RenderObjectId identity) { return candidate.Object < identity; });
-
-	return primitive == m_primitives.end() || primitive->Object != primitiveId ? nullptr : &*primitive;
+	const std::size_t index = primitiveId.GetValue();
+	if (index >= m_primitives.size() || m_primitives[index].Object != primitiveId)
+	{
+		return nullptr;
+	}
+	return &m_primitives[index];
 }
 
 RenderPrimitive* RenderScene::FindMutable(RenderObjectId primitiveId) noexcept

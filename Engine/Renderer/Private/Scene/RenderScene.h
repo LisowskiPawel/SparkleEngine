@@ -79,7 +79,6 @@ private:
 	void ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept;
 	void ApplyCreates(std::span<const RenderObjectCreate> creates);
 	void PublishResources(const RenderSceneDelta& delta);
-	void RetainReferencedGpuMeshes() noexcept;
 	void CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives);
 	void CommitJointMatrixContinuity(const RenderDeformationWork& deformation);
 	bool IsObjectAvailable(RenderObjectId primitiveId, const RenderSceneDelta& delta) const noexcept;

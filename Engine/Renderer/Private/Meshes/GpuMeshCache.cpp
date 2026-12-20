@@ -7,7 +7,6 @@
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include <TaskScheduler_c.h>
 
-#include <algorithm>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshCacheLogger, "Renderer.GpuMeshCache");
@@ -169,56 +168,26 @@ void GpuMeshCache::PollResidency() noexcept
 	RemoveTerminalRequests();
 }
 
-void GpuMeshCache::RetainOnly(std::span<const GpuMeshHandle> handles) noexcept
+void GpuMeshCache::RetireSceneMeshes() noexcept
 {
-	std::vector<std::uint64_t> wantedHandles;
-	wantedHandles.reserve(handles.size());
-	for (GpuMeshHandle handle : handles)
+	for (auto& [key, request] : m_requests)
 	{
-		if (handle)
-		{
-			wantedHandles.push_back(handle.Value);
-		}
-	}
-
-	std::sort(wantedHandles.begin(), wantedHandles.end());
-	wantedHandles.erase(std::unique(wantedHandles.begin(), wantedHandles.end()), wantedHandles.end());
-
-	const auto isWanted = [&wantedHandles](GpuMeshHandle handle) noexcept
-	{
-		return std::binary_search(wantedHandles.begin(), wantedHandles.end(), handle.Value);
-	};
-
-	for (auto& entry : m_requests)
-	{
-		MeshRequest& request = entry.second;
-		request.bWanted = isWanted(request.Handle);
 		if (!request.bWanted)
 		{
-			const bool bPreparing = m_residency.GetState(request.Generation) == AssetResidencyState::Decoding;
-			if (bPreparing)
-			{
-				continue;
-			}
-			(void) m_residency.Cancel(request.Generation);
-			if (request.Uploaded == nullptr)
-			{
-				request.Prepared.reset();
-			}
-		}
-	}
-
-	for (auto mesh = m_cache.begin(); mesh != m_cache.end();)
-	{
-		const GpuMeshHandle handle = mesh->second.Mesh->GetHandle();
-		if (isWanted(handle))
-		{
-			++mesh;
 			continue;
 		}
-
-		m_handles.erase(handle.Value);
-		RetireActiveMesh(mesh->second);
-		mesh = m_cache.erase(mesh);
+		request.bWanted = false;
+		if (m_residency.GetState(request.Generation) != AssetResidencyState::Decoding)
+		{
+			(void) m_residency.Cancel(request.Generation);
+			request.Prepared.reset();
+		}
 	}
+
+	m_handles.clear();
+	for (auto& [key, mesh] : m_cache)
+	{
+		RetireActiveMesh(mesh);
+	}
+	m_cache.clear();
 }
