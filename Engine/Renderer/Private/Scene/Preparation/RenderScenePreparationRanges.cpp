@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Scene/Preparation/RenderScenePreparationRanges.h"
 
 #include "Scene/Preparation/RenderScenePreparationRun.h"
@@ -30,15 +29,15 @@ struct ScenePreparationRange final
 	static void Execute(std::uint32_t begin, std::uint32_t end, std::uint32_t, void* argument) noexcept
 	{
 		auto& range = *static_cast<ScenePreparationRange*>(argument);
-		begin = static_cast<std::uint32_t>((std::min) (std::uint64_t{begin} * range.Grain, std::uint64_t{range.Count}));
-		end = static_cast<std::uint32_t>((std::min) (std::uint64_t{end} * range.Grain, std::uint64_t{range.Count}));
+		begin = static_cast<std::uint32_t>((std::min)(std::uint64_t{begin} * range.Grain, std::uint64_t{range.Count}));
+		end = static_cast<std::uint32_t>((std::min)(std::uint64_t{end} * range.Grain, std::uint64_t{range.Count}));
 		auto& run = range.Run;
 		switch (range.Branch)
 		{
 			case ScenePreparationBranch::Primitives:
 			{
 				const auto inputs = std::span<const ResolvedRenderPrimitive>(run.ResolvedPrimitives).subspan(begin, end - begin);
-				const auto outputs = std::span<PreparedRenderPrimitive>(run.PreparedPrimitives).subspan(begin, end - begin);
+				const auto outputs = std::span<PreparedRenderPrimitive>(run.PreparedScene.primitives).subspan(begin, end - begin);
 				PrepareRenderPrimitives(inputs, outputs);
 				break;
 			}
@@ -62,9 +61,10 @@ struct ScenePreparationRange final
 void PrepareRenderSceneRanges(enkiTaskScheduler* scheduler, RenderScenePreparationRun& run)
 {
 	std::array ranges{
-	    ScenePreparationRange{run, ScenePreparationBranch::Primitives},
-	    ScenePreparationRange{run, ScenePreparationBranch::Joints},
-	    ScenePreparationRange{run, ScenePreparationBranch::Lights}};
+		ScenePreparationRange{run, ScenePreparationBranch::Primitives},
+		ScenePreparationRange{run, ScenePreparationBranch::Joints},
+		ScenePreparationRange{run, ScenePreparationBranch::Lights}
+	};
 	const std::array counts{run.ResolvedPrimitives.size(), run.Deformation.JointMatrixCopyRanges.size(), run.PreparedLights.size()};
 	const std::array thresholds{128u, 64u, 32u};
 	const std::array grains{64u, 16u, 16u};
@@ -93,7 +93,7 @@ void PrepareRenderSceneRanges(enkiTaskScheduler* scheduler, RenderScenePreparati
 		{
 			throw std::bad_alloc();
 		}
-		const auto grain = (std::max) (grains[branch], 1u + (count - 1) / maximumPartitions[branch]);
+		const auto grain = (std::max)(grains[branch], 1u + (count - 1) / maximumPartitions[branch]);
 		ranges[branch].Grain = grain;
 		const auto partitions = 1u + (count - 1) / grain;
 		enkiSetParamsTaskSet(tasks[branch].get(), {&ranges[branch], partitions, 1, 0});

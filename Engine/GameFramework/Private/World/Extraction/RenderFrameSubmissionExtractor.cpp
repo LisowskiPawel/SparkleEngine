@@ -6,6 +6,21 @@
 
 namespace ECS
 {
+	static bool HasSameSky(const std::optional<SceneSkyDesc>& left, const std::optional<SceneSkyDesc>& right) noexcept
+	{
+		if (left.has_value() != right.has_value())
+		{
+			return false;
+		}
+		if (!left)
+		{
+			return true;
+		}
+
+		return left->bEnabled == right->bEnabled && left->color.x == right->color.x && left->color.y == right->color.y && left->color.z == right->color.z && left->brightness == right->brightness
+			&& left->skyTexture.texturePath == right->skyTexture.texturePath && left->skyTexture.textureGroup == right->skyTexture.textureGroup;
+	}
+
 	RenderFrameSubmission RenderFrameSubmissionExtractor::Extract(GameWorldState* state, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId)
 	{
 		RenderFrameSubmission submission;
@@ -20,16 +35,38 @@ namespace ECS
 			state->m_animationEvaluation.BuildSkinningSubmission(static_cast<std::uint32_t>(sceneGeneration), submission.Scene.Dynamic);
 			ExtractLights(readView, state->m_meshFrame.size(), static_cast<std::uint32_t>(sceneGeneration), submission.Scene.Dynamic);
 			ExtractMeshes(*state, submission.Scene);
-			m_resourcePublisher.Publish(state->m_meshInstanceGroups, readView.GetSkyEnvironment(), &state->m_resources, delta);
+			PublishSceneResources(state->m_meshInstanceGroups, readView.GetSkyEnvironment(), &state->m_resources, delta);
 			CommitMeshPublication(*state, submission.Scene);
 		}
 		else
 		{
-			m_resourcePublisher.Publish({}, {}, nullptr, delta);
+			PublishSceneResources({}, {}, nullptr, delta);
 		}
 		m_sequence = delta.SequenceNumber;
 		m_sceneGeneration = sceneGeneration;
 		return submission;
+	}
+
+	void RenderFrameSubmissionExtractor::PublishSceneResources(
+		std::span<const SceneMeshInstanceGroupKind> instanceGroups,
+		const std::optional<SceneSkyDesc>& sky,
+		const LevelResources* resources,
+		RenderSceneDelta& delta)
+	{
+		const auto sceneIdentity = static_cast<std::uint32_t>(delta.SceneGeneration);
+		if (delta.bResetScene)
+		{
+			delta.InstanceGroups.assign(instanceGroups.begin(), instanceGroups.end());
+			delta.Materials = resources ? resources->CaptureMaterials(sceneIdentity) : RenderMaterialTable{};
+		}
+
+		if (!delta.bResetScene && HasSameSky(sky, m_publishedSky))
+		{
+			return;
+		}
+		delta.Sky.bPublished = true;
+		delta.Sky.Value = sky;
+		m_publishedSky = sky;
 	}
 
 	RenderViewCameraData RenderFrameSubmissionExtractor::BuildViewCamera(const WorldReadView& readView) noexcept

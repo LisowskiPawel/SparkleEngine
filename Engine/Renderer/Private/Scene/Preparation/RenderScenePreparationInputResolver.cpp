@@ -109,7 +109,7 @@ static void CaptureSceneInputs(RenderScene& scene, RenderScenePreparationRun& ru
 
 static void SizePreparationOutputs(const RenderScene& scene, RenderScenePreparationRun& run)
 {
-	run.PreparedPrimitives.resize(run.ResolvedPrimitives.size());
+	run.PreparedScene.primitives.resize(run.ResolvedPrimitives.size());
 	run.PreparedLights.resize(scene.GetLights().size());
 }
 

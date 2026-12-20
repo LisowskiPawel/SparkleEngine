@@ -13,7 +13,6 @@ struct RenderScenePreparationRun final
 	std::span<const RenderLightData> Lights;
 	PreparedRenderScene PreparedScene;
 	std::vector<ResolvedRenderPrimitive> ResolvedPrimitives;
-	std::vector<PreparedRenderPrimitive> PreparedPrimitives;
 	std::vector<PreparedRenderLight> PreparedLights;
 	RenderDeformationWork Deformation;
 };

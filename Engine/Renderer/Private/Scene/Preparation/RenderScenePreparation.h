@@ -1,6 +1,6 @@
 #pragma once
 
-#include <memory>
+#include "Scene/Preparation/RenderScenePreparationRun.h"
 
 class GpuMeshCache;
 class RenderScene;
@@ -11,8 +11,7 @@ struct PreparedRenderScene;
 class RenderScenePreparation final
 {
 public:
-	RenderScenePreparation(enkiTaskScheduler* scheduler, GpuMeshCache& gpuMeshCache, TextureCache& textureCache);
-	~RenderScenePreparation() noexcept;
+	RenderScenePreparation(enkiTaskScheduler* scheduler, GpuMeshCache& gpuMeshCache, TextureCache& textureCache) noexcept;
 
 	RenderScenePreparation(const RenderScenePreparation&) = delete;
 	RenderScenePreparation& operator=(const RenderScenePreparation&) = delete;
@@ -22,6 +21,10 @@ public:
 	void Execute(RenderScene& scene, PreparedRenderScene& output);
 
 private:
-	struct Impl;
-	std::unique_ptr<Impl> m_impl;
+	void FinishRun(PreparedRenderScene& output) noexcept;
+
+	enkiTaskScheduler* m_scheduler;
+	const GpuMeshCache& m_gpuMeshCache;
+	const TextureCache& m_textureCache;
+	RenderScenePreparationRun m_run;
 };

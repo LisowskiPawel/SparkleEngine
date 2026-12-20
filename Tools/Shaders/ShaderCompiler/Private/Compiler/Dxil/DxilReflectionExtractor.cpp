@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 #include <Windows.h>
+#include <ObjIdl.h> // IWYU pragma: keep
 #include <dxcapi.h>
 #include <d3d12shader.h>
 #include <wrl/client.h>
