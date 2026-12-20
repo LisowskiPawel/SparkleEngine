@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "UI/UiFrameRenderer.h"
 
 #include "FrameGraph/FrameGraph.h"
@@ -12,9 +11,9 @@
 #include "Viewport/ViewportFrameProducts.h"
 
 UiFrameRenderer::UiFrameRenderer(RenderDeviceServices& deviceServices, bool bOwnsBackend) :
-    m_deviceServices(deviceServices),
-    m_packetPlayer(std::make_unique<UiRenderPacketPlayer>()),
-    m_bOwnsBackend(bOwnsBackend)
+	m_deviceServices(deviceServices),
+	m_packetPlayer(std::make_unique<UiRenderPacketPlayer>()),
+	m_bOwnsBackend(bOwnsBackend)
 {
 	if (m_bOwnsBackend)
 	{
@@ -142,8 +141,7 @@ void UiFrameRenderer::TransitionViewportProduct(FrameGraph& frameGraph, FrameGra
 		return;
 	}
 
-	RenderHardwareInterface& rhi = m_deviceServices.GetRenderHardwareInterface();
-	RenderCommandList& commandList = m_deviceServices.GetGraphicsCommandList(rhi.GetCurrentFrameIndex());
+	RenderCommandList& commandList = m_deviceServices.GetCurrentGraphicsCommandList();
 	commandList.TransitionResource(resource, before, after);
 	frameGraph.UpdateTrackedResourceState(resourceHandle, after);
 }

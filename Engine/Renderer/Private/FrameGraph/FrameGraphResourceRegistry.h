@@ -36,13 +36,12 @@ public:
 private:
 	void EnsureStorage(FrameGraphResourceHandle handle) noexcept;
 	FrameGraphResourceMetadata& RegisterMetadata(
-	    FrameGraphResourceHandle handle,
-	    FrameGraphResourceClass resourceClass,
-	    FrameGraphResourceKind kind,
-	    FrameGraphResourceOwnership ownership,
-	    std::string_view debugName,
-	    ResourceState initialState,
-	    ResourceState finalState) noexcept;
+		FrameGraphResourceHandle handle,
+		FrameGraphResourceKind kind,
+		FrameGraphResourceOwnership ownership,
+		std::string_view debugName,
+		ResourceState initialState,
+		ResourceState finalState) noexcept;
 
 	std::vector<FrameGraphResourceMetadata> m_metadataEntries;
 	std::vector<FrameGraphResourceHandle> m_registeredHandles;

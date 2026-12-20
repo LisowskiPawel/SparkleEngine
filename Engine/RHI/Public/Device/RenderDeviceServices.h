@@ -1,6 +1,5 @@
 #pragma once
 
-#include "../Core/RhiBackendApi.h"
 #include "../Commands/RhiCommandSubmissionService.h"
 #include "../RHIAPI.h"
 
@@ -38,7 +37,6 @@ public:
 	[[nodiscard]] bool BeginFrame(std::uint64_t frameId) noexcept;
 	void PrepareCommandRecording() noexcept override;
 	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
-	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept override;
 	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner = {}) noexcept override;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept override;
@@ -59,7 +57,7 @@ private:
 	const RenderDeviceBackendServices& GetBackendServices(std::source_location location = std::source_location::current()) const noexcept;
 
 	std::unique_ptr<State> m_state;
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	RhiExternalCapture* m_externalCapture = nullptr;
-#endif
+	#endif
 };

@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraph/Execution/FrameGraphResourceCommands.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
@@ -13,7 +12,7 @@
 #include <cassert>
 
 FrameGraphResourceCommands::FrameGraphResourceCommands(const FrameGraph& frameGraph) noexcept :
-    m_frameGraph(frameGraph)
+	m_frameGraph(frameGraph)
 {
 }
 
@@ -26,9 +25,9 @@ void FrameGraphResourceCommands::BeginRasterPass(RenderCommandList& commandList,
 	}
 
 	BindRenderTargets(
-	    commandList,
-	    std::span<const FrameGraphTextureHandle>(colorHandles.data(), rasterPass.ColorCount),
-	    rasterPass.bHasDepthStencil ? rasterPass.DepthStencil.Handle : FrameGraphTextureHandle::Invalid());
+		commandList,
+		std::span<const FrameGraphTextureHandle>(colorHandles.data(), rasterPass.ColorCount),
+		rasterPass.bHasDepthStencil ? rasterPass.DepthStencil.Handle : FrameGraphTextureHandle::Invalid());
 
 	for (std::uint32_t index = 0; index < rasterPass.ColorCount; ++index)
 	{
@@ -49,9 +48,9 @@ void FrameGraphResourceCommands::EndRasterPass(RenderCommandList& commandList) c
 }
 
 void FrameGraphResourceCommands::BindRenderTargets(
-    RenderCommandList& commandList,
-    std::span<const FrameGraphTextureHandle> renderTargetHandles,
-    FrameGraphTextureHandle depthStencilHandle) const noexcept
+	RenderCommandList& commandList,
+	std::span<const FrameGraphTextureHandle> renderTargetHandles,
+	FrameGraphTextureHandle depthStencilHandle) const noexcept
 {
 	assert(!renderTargetHandles.empty());
 	assert(renderTargetHandles.size() <= 8u);
@@ -224,7 +223,9 @@ void FrameGraphResourceCommands::CopyResource(RenderCommandList& commandList, Fr
 {
 	const FrameGraphResourceMetadata& destinationMetadata = m_frameGraph.m_resourceRegistry.GetMetadata(destinationHandle);
 	const FrameGraphResourceMetadata& sourceMetadata = m_frameGraph.m_resourceRegistry.GetMetadata(sourceHandle);
-	assert(destinationMetadata.resourceClass == sourceMetadata.resourceClass);
+	const bool bMatchingKinds = destinationMetadata.kind == sourceMetadata.kind;
+	const bool bTextures = IsFrameGraphTexture(destinationMetadata.kind) && IsFrameGraphTexture(sourceMetadata.kind);
+	assert(bMatchingKinds || bTextures);
 
 	const RhiResourceHandle destinationResource = m_frameGraph.ResolveResource(destinationHandle);
 	const RhiResourceHandle sourceResource = m_frameGraph.ResolveResource(sourceHandle);

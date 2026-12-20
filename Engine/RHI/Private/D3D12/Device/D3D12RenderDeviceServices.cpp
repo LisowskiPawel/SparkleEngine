@@ -40,7 +40,6 @@ public:
 	bool BeginFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
 	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
-	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept override;
 	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept override;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept override;
@@ -205,11 +204,6 @@ void D3D12RenderDeviceServices::PrepareCommandRecording() noexcept
 RenderCommandList& D3D12RenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
 {
 	return m_renderHardwareInterface->GetGraphicsCommandList(m_rhi->GetCurrentFrameIndex());
-}
-
-RenderCommandList& D3D12RenderDeviceServices::GetGraphicsCommandList(std::uint32_t frameIndex) noexcept
-{
-	return m_renderHardwareInterface->GetGraphicsCommandList(frameIndex);
 }
 
 RenderCommandList& D3D12RenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept

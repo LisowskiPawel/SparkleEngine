@@ -12,8 +12,6 @@
 #include "Device/RenderDeviceBackendFactory.h"
 #include "Device/RenderDeviceBackendServices.h"
 
-#include "Window/Window.h"
-
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
 #include <utility>
@@ -162,11 +160,6 @@ void RenderDeviceServices::PrepareCommandRecording() noexcept
 RenderCommandList& RenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
 {
 	return GetBackendServices().GetCurrentGraphicsCommandList();
-}
-
-RenderCommandList& RenderDeviceServices::GetGraphicsCommandList(std::uint32_t frameIndex) noexcept
-{
-	return GetBackendServices().GetGraphicsCommandList(frameIndex);
 }
 
 RenderCommandList& RenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept

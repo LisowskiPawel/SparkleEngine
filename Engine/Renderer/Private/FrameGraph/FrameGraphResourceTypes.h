@@ -8,13 +8,6 @@
 #include <cstdint>
 #include <string>
 
-enum class FrameGraphResourceClass : std::uint8_t
-{
-	Texture,
-	Buffer,
-	AccelerationStructure
-};
-
 enum class FrameGraphResourceKind : std::uint8_t
 {
 	BackBuffer,
@@ -23,6 +16,12 @@ enum class FrameGraphResourceKind : std::uint8_t
 	Buffer,
 	AccelerationStructure
 };
+
+constexpr bool IsFrameGraphTexture(FrameGraphResourceKind kind) noexcept
+{
+	const bool bColor = kind == FrameGraphResourceKind::BackBuffer || kind == FrameGraphResourceKind::ColorRenderTarget;
+	return bColor || kind == FrameGraphResourceKind::DepthStencil;
+}
 
 enum class FrameGraphResourceOwnership : std::uint8_t
 {
@@ -39,7 +38,6 @@ constexpr bool IsExternalFrameGraphResource(FrameGraphResourceOwnership ownershi
 struct FrameGraphResourceMetadata
 {
 	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
-	FrameGraphResourceClass resourceClass = FrameGraphResourceClass::Texture;
 	FrameGraphResourceKind kind = FrameGraphResourceKind::BackBuffer;
 	FrameGraphResourceOwnership ownership = FrameGraphResourceOwnership::Transient;
 	ResourceState initialState = ResourceState::Common;

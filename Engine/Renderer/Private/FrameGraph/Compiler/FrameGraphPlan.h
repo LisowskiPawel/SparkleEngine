@@ -96,7 +96,6 @@ struct FrameGraphResourceNode
 {
 	FrameGraphResourceIndex index = INVALID_FRAME_GRAPH_RESOURCE_INDEX;
 	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
-	FrameGraphResourceClass resourceClass = FrameGraphResourceClass::Texture;
 	FrameGraphResourceKind kind = FrameGraphResourceKind::BackBuffer;
 	FrameGraphResourceOwnership ownership = FrameGraphResourceOwnership::Transient;
 	ResourceState initialState = ResourceState::Common;
@@ -139,7 +138,6 @@ struct FrameGraphTransientResourcePlan
 	};
 
 	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
-	FrameGraphResourceClass resourceClass = FrameGraphResourceClass::Texture;
 	FrameGraphTextureDesc textureDesc{};
 	FrameGraphBufferDesc bufferDesc{};
 	FrameGraphResourceKind kind = FrameGraphResourceKind::ColorRenderTarget;

@@ -23,14 +23,13 @@ public:
 	virtual const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept = 0;
 	virtual RhiImGuiRenderer& GetImGuiRenderer() noexcept = 0;
 	virtual void SettleForShutdown() noexcept = 0;
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	virtual void BindExternalCapture(RhiExternalCapture& capture) noexcept = 0;
-#endif
+	#endif
 	virtual void ResizeSwapChain() noexcept = 0;
 	virtual bool BeginFrame(std::uint64_t frameId) noexcept = 0;
 	virtual void PrepareCommandRecording() noexcept;
 	virtual RenderCommandList& GetCurrentGraphicsCommandList() noexcept = 0;
-	virtual RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept = 0;
 	virtual RenderCommandList& BeginCurrentGraphicsCommandList() noexcept = 0;
 	virtual RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept = 0;
 	virtual RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept = 0;

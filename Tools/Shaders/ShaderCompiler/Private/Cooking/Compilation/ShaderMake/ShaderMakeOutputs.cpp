@@ -10,6 +10,7 @@
 #include "Core/Public/Files/FileUtils.h"
 
 #include <Windows.h>
+#include <ObjIdl.h> // IWYU pragma: keep
 #include <dxcapi.h>
 #include <wrl/client.h>
 #include <algorithm>

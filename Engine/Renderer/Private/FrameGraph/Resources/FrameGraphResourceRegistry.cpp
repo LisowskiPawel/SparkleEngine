@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraphResourceRegistry.h"
 
 #include <cassert>
@@ -12,7 +11,7 @@ void FrameGraphResourceRegistry::Clear() noexcept
 void FrameGraphResourceRegistry::RegisterBackBuffer(FrameGraphResourceHandle handle, const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept
 {
 	FrameGraphResourceMetadata&
-	    metadata = RegisterMetadata(handle, FrameGraphResourceClass::Texture, FrameGraphResourceKind::BackBuffer, FrameGraphResourceOwnership::Imported, desc.name, initialState, initialState);
+		metadata = RegisterMetadata(handle, FrameGraphResourceKind::BackBuffer, FrameGraphResourceOwnership::Imported, desc.name, initialState, initialState);
 
 	metadata.textureDesc = desc;
 	metadata.bufferDesc = {};
@@ -20,7 +19,7 @@ void FrameGraphResourceRegistry::RegisterBackBuffer(FrameGraphResourceHandle han
 
 void FrameGraphResourceRegistry::RegisterTransientTexture(FrameGraphResourceHandle handle, const FrameGraphTextureDesc& desc, FrameGraphResourceKind kind, ResourceState initialState) noexcept
 {
-	FrameGraphResourceMetadata& metadata = RegisterMetadata(handle, FrameGraphResourceClass::Texture, kind, FrameGraphResourceOwnership::Transient, desc.name, initialState, initialState);
+	FrameGraphResourceMetadata& metadata = RegisterMetadata(handle, kind, FrameGraphResourceOwnership::Transient, desc.name, initialState, initialState);
 	metadata.textureDesc = desc;
 	metadata.bufferDesc = {};
 }
@@ -28,7 +27,7 @@ void FrameGraphResourceRegistry::RegisterTransientTexture(FrameGraphResourceHand
 void FrameGraphResourceRegistry::RegisterTransientBuffer(FrameGraphResourceHandle handle, const FrameGraphBufferDesc& desc, ResourceState initialState) noexcept
 {
 	FrameGraphResourceMetadata&
-	    metadata = RegisterMetadata(handle, FrameGraphResourceClass::Buffer, FrameGraphResourceKind::Buffer, FrameGraphResourceOwnership::Transient, desc.name, initialState, initialState);
+		metadata = RegisterMetadata(handle, FrameGraphResourceKind::Buffer, FrameGraphResourceOwnership::Transient, desc.name, initialState, initialState);
 
 	metadata.textureDesc = {};
 	metadata.bufferDesc = desc;
@@ -36,7 +35,7 @@ void FrameGraphResourceRegistry::RegisterTransientBuffer(FrameGraphResourceHandl
 
 void FrameGraphResourceRegistry::RegisterPersistentTexture(FrameGraphResourceHandle handle, const FrameGraphTextureDesc& desc, FrameGraphResourceKind kind, ResourceState initialState) noexcept
 {
-	FrameGraphResourceMetadata& metadata = RegisterMetadata(handle, FrameGraphResourceClass::Texture, kind, FrameGraphResourceOwnership::ExternalPersistent, desc.name, initialState, initialState);
+	FrameGraphResourceMetadata& metadata = RegisterMetadata(handle, kind, FrameGraphResourceOwnership::ExternalPersistent, desc.name, initialState, initialState);
 	metadata.textureDesc = desc;
 	metadata.bufferDesc = {};
 }
@@ -44,7 +43,7 @@ void FrameGraphResourceRegistry::RegisterPersistentTexture(FrameGraphResourceHan
 void FrameGraphResourceRegistry::RegisterPersistentBuffer(FrameGraphResourceHandle handle, const FrameGraphBufferDesc& desc, ResourceState initialState) noexcept
 {
 	FrameGraphResourceMetadata&
-	    metadata = RegisterMetadata(handle, FrameGraphResourceClass::Buffer, FrameGraphResourceKind::Buffer, FrameGraphResourceOwnership::ExternalPersistent, desc.name, initialState, initialState);
+		metadata = RegisterMetadata(handle, FrameGraphResourceKind::Buffer, FrameGraphResourceOwnership::ExternalPersistent, desc.name, initialState, initialState);
 
 	metadata.textureDesc = {};
 	metadata.bufferDesc = desc;
@@ -53,13 +52,12 @@ void FrameGraphResourceRegistry::RegisterPersistentBuffer(FrameGraphResourceHand
 void FrameGraphResourceRegistry::RegisterPersistentAccelerationStructure(FrameGraphResourceHandle handle, std::string_view name, ResourceState initialState) noexcept
 {
 	FrameGraphResourceMetadata& metadata = RegisterMetadata(
-	    handle,
-	    FrameGraphResourceClass::AccelerationStructure,
-	    FrameGraphResourceKind::AccelerationStructure,
-	    FrameGraphResourceOwnership::ExternalPersistent,
-	    name,
-	    initialState,
-	    initialState);
+		handle,
+		FrameGraphResourceKind::AccelerationStructure,
+		FrameGraphResourceOwnership::ExternalPersistent,
+		name,
+		initialState,
+		initialState);
 
 	metadata.textureDesc = {};
 	metadata.bufferDesc = {};
@@ -105,19 +103,17 @@ void FrameGraphResourceRegistry::EnsureStorage(FrameGraphResourceHandle handle) 
 }
 
 FrameGraphResourceMetadata& FrameGraphResourceRegistry::RegisterMetadata(
-    FrameGraphResourceHandle handle,
-    FrameGraphResourceClass resourceClass,
-    FrameGraphResourceKind kind,
-    FrameGraphResourceOwnership ownership,
-    std::string_view debugName,
-    ResourceState initialState,
-    ResourceState finalState) noexcept
+	FrameGraphResourceHandle handle,
+	FrameGraphResourceKind kind,
+	FrameGraphResourceOwnership ownership,
+	std::string_view debugName,
+	ResourceState initialState,
+	ResourceState finalState) noexcept
 {
 	const bool bAlreadyRegistered = IsRegistered(handle);
 	EnsureStorage(handle);
 	FrameGraphResourceMetadata& entry = m_metadataEntries[handle.index];
 	entry.handle = handle;
-	entry.resourceClass = resourceClass;
 	entry.kind = kind;
 	entry.ownership = ownership;
 	entry.initialState = initialState;

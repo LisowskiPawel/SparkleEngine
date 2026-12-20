@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraphCompiler.h"
 
 #include "FrameGraph/Compiler/FrameGraphCompilerRayTracing.h"
@@ -10,14 +9,14 @@
 #include <cassert>
 
 FrameGraphCompiler::FrameGraphCompiler(
-    FrameGraphPlan& plan,
-    FrameGraphResourceRegistry& resourceRegistry,
-    FrameGraphResourceStateTracker& resourceStateTracker,
-    const RhiQueueCapabilities& queueCapabilities) noexcept :
-    m_plan(plan),
-    m_resourceRegistry(resourceRegistry),
-    m_resourceStateTracker(resourceStateTracker),
-    m_queueCapabilities(queueCapabilities)
+	FrameGraphPlan& plan,
+	FrameGraphResourceRegistry& resourceRegistry,
+	FrameGraphResourceStateTracker& resourceStateTracker,
+	const RhiQueueCapabilities& queueCapabilities) noexcept :
+	m_plan(plan),
+	m_resourceRegistry(resourceRegistry),
+	m_resourceStateTracker(resourceStateTracker),
+	m_queueCapabilities(queueCapabilities)
 {
 }
 
@@ -70,20 +69,17 @@ void FrameGraphCompiler::BuildCompiledPlanResources() noexcept
 		const FrameGraphResourceHandle handle = registeredHandles[resourceIndex];
 		assert(handle.index == resourceIndex && "FrameGraph resources must be registered in monotonically increasing handle order.");
 		const FrameGraphResourceMetadata& entry = m_resourceRegistry.GetMetadata(handle);
-		const ResourceState runtimeState = m_resourceStateTracker.GetRuntimeState(handle);
 
 		m_plan.resources.push_back(
-		    FrameGraphResourceNode{
-		        .index = static_cast<FrameGraphResourceIndex>(resourceIndex),
-		        .handle = entry.handle,
-		        .resourceClass = entry.resourceClass,
-		        .kind = entry.kind,
-		        .ownership = entry.ownership,
-		        .initialState = entry.initialState,
-		        .planningStartState = runtimeState,
-		        .finalState = entry.finalState,
-		        .currentState = runtimeState,
-		        .debugName = entry.debugName});
+			FrameGraphResourceNode{
+				.index = static_cast<FrameGraphResourceIndex>(resourceIndex),
+				.handle = entry.handle,
+				.kind = entry.kind,
+				.ownership = entry.ownership,
+				.initialState = entry.initialState,
+				.finalState = entry.finalState,
+				.debugName = entry.debugName
+			});
 	}
 }
 
@@ -94,7 +90,6 @@ void FrameGraphCompiler::ResetCompiledResourceStatesForBarrierPlanning() noexcep
 		compiledResource.currentState = m_resourceStateTracker.GetRuntimeState(compiledResource.handle);
 		compiledResource.planningStartState = compiledResource.currentState;
 		compiledResource.bPendingAccelerationStructureBarrier = false;
-		m_resourceStateTracker.UpdateCurrentState(compiledResource.handle, compiledResource.currentState);
 	}
 }
 
@@ -182,9 +177,9 @@ const FrameGraphResourceNode& FrameGraphCompiler::GetCompiledResourceEntry(Frame
 FrameGraphTransientResourcePlan* FrameGraphCompiler::FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept
 {
 	const auto it = std::find_if(
-	    m_plan.transients.resources.begin(),
-	    m_plan.transients.resources.end(),
-	    [handle](const FrameGraphTransientResourcePlan& transientPlan) { return transientPlan.handle == handle; });
+		m_plan.transients.resources.begin(),
+		m_plan.transients.resources.end(),
+		[handle](const FrameGraphTransientResourcePlan& transientPlan) { return transientPlan.handle == handle; });
 
 	return it != m_plan.transients.resources.end() ? &(*it) : nullptr;
 }
@@ -192,9 +187,9 @@ FrameGraphTransientResourcePlan* FrameGraphCompiler::FindTransientResourcePlan(F
 const FrameGraphTransientResourcePlan* FrameGraphCompiler::FindTransientResourcePlan(FrameGraphResourceHandle handle) const noexcept
 {
 	const auto it = std::find_if(
-	    m_plan.transients.resources.begin(),
-	    m_plan.transients.resources.end(),
-	    [handle](const FrameGraphTransientResourcePlan& transientPlan) { return transientPlan.handle == handle; });
+		m_plan.transients.resources.begin(),
+		m_plan.transients.resources.end(),
+		[handle](const FrameGraphTransientResourcePlan& transientPlan) { return transientPlan.handle == handle; });
 
 	return it != m_plan.transients.resources.end() ? &(*it) : nullptr;
 }

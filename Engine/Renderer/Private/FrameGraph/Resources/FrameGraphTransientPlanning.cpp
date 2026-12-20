@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
@@ -7,7 +6,6 @@
 #include "Config/DepthConvention.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 
-#include <cassert>
 #include <utility>
 
 static bool RequiresUnorderedAccess(const FrameGraphPlan& plan, FrameGraphResourceHandle handle) noexcept
@@ -97,59 +95,59 @@ static RhiTransientAllocationPool ResolveTransientAllocationPool(FrameGraphResou
 void FrameGraph::BuildTransientMaterializationPlan(FrameGraphPlan& plan) const noexcept
 {
 	plan.transients.resources.clear();
-	plan.transients.resources.reserve(m_virtualTransientResources.size());
 
-	for (const VirtualTransientResource& transientResource : m_virtualTransientResources)
+	for (const FrameGraphResourceHandle handle : m_resourceRegistry.GetRegisteredHandles())
 	{
-		const FrameGraphResourceMetadata& resourceMetadata = m_resourceRegistry.GetMetadata(transientResource.handle);
+		const FrameGraphResourceMetadata& resourceMetadata = m_resourceRegistry.GetMetadata(handle);
 		if (resourceMetadata.ownership != FrameGraphResourceOwnership::Transient)
 		{
 			continue;
 		}
 
-		FrameGraphTransientResourcePlan resourcePlan = BuildTransientResourcePlan(transientResource, resourceMetadata, plan);
+		FrameGraphTransientResourcePlan resourcePlan = BuildTransientResourcePlan(resourceMetadata, plan);
 		plan.transients.resources.push_back(std::move(resourcePlan));
 	}
 }
 
 FrameGraphTransientResourcePlan FrameGraph::BuildTransientResourcePlan(
-    const VirtualTransientResource& transientResource,
-    const FrameGraphResourceMetadata& resourceMetadata,
-    const FrameGraphPlan& plan) const noexcept
+	const FrameGraphResourceMetadata& resourceMetadata,
+	const FrameGraphPlan& plan) const noexcept
 {
-	const bool bRequiresUnorderedAccess = RequiresUnorderedAccess(plan, transientResource.handle);
-	const bool bRequiresRenderTarget = RequiresRenderTarget(plan, transientResource.handle);
-	const bool bIsBuffer = resourceMetadata.resourceClass == FrameGraphResourceClass::Buffer;
+	const bool bRequiresUnorderedAccess = RequiresUnorderedAccess(plan, resourceMetadata.handle);
+	const bool bRequiresRenderTarget = RequiresRenderTarget(plan, resourceMetadata.handle);
+	const bool bIsBuffer = resourceMetadata.kind == FrameGraphResourceKind::Buffer;
 	const bool bHasClearValueRenderTarget = resourceMetadata.kind == FrameGraphResourceKind::DepthStencil || bRequiresRenderTarget;
 	const bool bHasOptimizedClearValue = !bIsBuffer && bHasClearValueRenderTarget;
 
-	const RhiBufferResourceDesc bufferResourceDesc = bIsBuffer ? BuildTransientBufferDesc(transientResource.bufferDesc, bRequiresUnorderedAccess) : RhiBufferResourceDesc{};
+	const RhiBufferResourceDesc bufferResourceDesc = bIsBuffer ? BuildTransientBufferDesc(resourceMetadata.bufferDesc, bRequiresUnorderedAccess) : RhiBufferResourceDesc{};
 
-	const RhiTextureResourceDesc textureResourceDesc = bIsBuffer ? RhiTextureResourceDesc{}
-	                                                             : BuildTransientResourceDesc(transientResource.textureDesc, resourceMetadata.kind, bRequiresRenderTarget, bRequiresUnorderedAccess);
+	const RhiTextureResourceDesc textureResourceDesc = bIsBuffer
+		? RhiTextureResourceDesc{}
+		: BuildTransientResourceDesc(resourceMetadata.textureDesc, resourceMetadata.kind, bRequiresRenderTarget, bRequiresUnorderedAccess);
 
 	RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
 	const RhiResourceAllocationInfo allocationInfo = bIsBuffer ? resources.GetBufferAllocationInfo(bufferResourceDesc) : resources.GetTextureAllocationInfo(textureResourceDesc);
 
-	const RhiOptimizedClearValue clearValue = bHasOptimizedClearValue ? BuildTransientOptimizedClearValue(transientResource.textureDesc, resourceMetadata.kind) : RhiOptimizedClearValue{};
+	const RhiOptimizedClearValue clearValue = bHasOptimizedClearValue ? BuildTransientOptimizedClearValue(resourceMetadata.textureDesc, resourceMetadata.kind) : RhiOptimizedClearValue{};
 
 	return FrameGraphTransientResourcePlan{
-	    .handle = transientResource.handle,
-	    .resourceClass = resourceMetadata.resourceClass,
-	    .textureDesc = transientResource.textureDesc,
-	    .bufferDesc = transientResource.bufferDesc,
-	    .kind = resourceMetadata.kind,
-	    .physicalAllocation = FrameGraphTransientResourcePlan::PhysicalAllocationPlan{
-	        .physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX,
-	        .pool = ResolveTransientAllocationPool(resourceMetadata.kind, bRequiresRenderTarget),
-	        .sizeInBytes = allocationInfo.SizeInBytes,
-	        .alignment = allocationInfo.Alignment,
-	        .memoryBlockOffset = 0,
-	        .textureResourceDesc = textureResourceDesc,
-	        .bufferResourceDesc = bufferResourceDesc,
-	        .optimizedClearValue = clearValue,
-	        .bHasOptimizedClearValue = bHasOptimizedClearValue,
-	        .initialState = resourceMetadata.initialState}};
+		.handle = resourceMetadata.handle,
+		.textureDesc = resourceMetadata.textureDesc,
+		.bufferDesc = resourceMetadata.bufferDesc,
+		.kind = resourceMetadata.kind,
+		.physicalAllocation = FrameGraphTransientResourcePlan::PhysicalAllocationPlan{
+			.physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX,
+			.pool = ResolveTransientAllocationPool(resourceMetadata.kind, bRequiresRenderTarget),
+			.sizeInBytes = allocationInfo.SizeInBytes,
+			.alignment = allocationInfo.Alignment,
+			.memoryBlockOffset = 0,
+			.textureResourceDesc = textureResourceDesc,
+			.bufferResourceDesc = bufferResourceDesc,
+			.optimizedClearValue = clearValue,
+			.bHasOptimizedClearValue = bHasOptimizedClearValue,
+			.initialState = resourceMetadata.initialState
+		}
+	};
 }
 
 void FrameGraph::PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept

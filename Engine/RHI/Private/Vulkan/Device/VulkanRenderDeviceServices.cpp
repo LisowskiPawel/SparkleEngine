@@ -40,7 +40,6 @@ public:
 	bool BeginFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
 	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
-	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept override;
 	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept override;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept override;
@@ -198,11 +197,6 @@ bool VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 RenderCommandList& VulkanRenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
 {
 	return m_renderHardwareInterface->GetGraphicsCommandList(m_currentFrameIndex);
-}
-
-RenderCommandList& VulkanRenderDeviceServices::GetGraphicsCommandList(std::uint32_t frameIndex) noexcept
-{
-	return m_renderHardwareInterface->GetGraphicsCommandList(frameIndex);
 }
 
 RenderCommandList& VulkanRenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept

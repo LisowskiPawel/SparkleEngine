@@ -48,8 +48,6 @@ class FrameGraph
 	friend class FrameGraphBuilder;
 
 private:
-	struct VirtualTransientResource;
-
 	struct AllocatedParameterInstanceBase
 	{
 		virtual ~AllocatedParameterInstanceBase() noexcept;
@@ -190,7 +188,6 @@ private:
 	void PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept;
 	void BuildTransientMaterializationPlan(FrameGraphPlan& plan) const noexcept;
 	FrameGraphTransientResourcePlan BuildTransientResourcePlan(
-		const VirtualTransientResource& transientResource,
 		const FrameGraphResourceMetadata& resourceMetadata,
 		const FrameGraphPlan& plan) const noexcept;
 	void EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept;
@@ -233,14 +230,6 @@ private:
 
 	mutable std::uint64_t m_historyFrameIndex = 0;
 
-	struct VirtualTransientResource
-	{
-		FrameGraphResourceHandle handle;
-		FrameGraphResourceClass resourceClass = FrameGraphResourceClass::Texture;
-		FrameGraphTextureDesc textureDesc{};
-		FrameGraphBufferDesc bufferDesc{};
-	};
-
 	struct RegisteredPass
 	{
 		std::string name;
@@ -263,7 +252,6 @@ private:
 	mutable std::vector<RhiSubmissionToken> m_submissionBatchTokens;
 	std::vector<FrameGraphProductRoot> m_productRoots;
 	std::uint32_t m_nextDynamicResourceIndex = 0;
-	std::vector<VirtualTransientResource> m_virtualTransientResources;
 	mutable std::vector<TextureHistoryRecord> m_textureHistories;
 	mutable std::unique_ptr<FrameGraphTransientAllocator> m_transientAllocator;
 	std::vector<std::unique_ptr<AllocatedParameterInstanceBase>> m_allocatedParameterInstances;
