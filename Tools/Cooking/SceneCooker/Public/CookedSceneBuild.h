@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CookedMaterialAssetBuild.h"
-#include "CookedMeshAssetBuild.h"
+#include "Types/ImportedGeometry.h"
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Assets/Public/Cooked/CookedSkeletonAsset.h"
 
@@ -28,7 +28,7 @@ struct CookedAnimationAssetBuild final
 
 struct CookedSceneAssetOutputs final
 {
-	std::vector<CookedMeshAssetBuild> meshAssets;
+	std::vector<ImportedMeshPrimitive> meshPrimitives;
 	std::vector<CookedMaterialAssetBuild> materialAssets;
 	std::vector<CookedSkeletonAssetBuild> skeletonAssets;
 	std::vector<CookedAnimationAssetBuild> animationAssets;

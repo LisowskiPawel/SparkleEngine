@@ -1,6 +1,5 @@
 #include "Cooking/AssetCookStages.h"
 
-#include "CookImportedScene.h"
 #include "CookTaskRange.h"
 #include "CookedSceneBuild.h"
 #include "CookedSceneGenerationWriter.h"
@@ -8,11 +7,13 @@
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Planning/CookDependencies.h"
+#include "SceneCooker.h"
 #include "SourceSceneImporter.h"
 #include "ToolConsole.h"
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 struct SceneCookItem final
 {
@@ -81,7 +82,7 @@ static void PrepareScene(const AssetCookerSceneEntry& entry, std::uint64_t obser
 			}
 		}
 	}
-	item.build = CookImportedScene(imported, entry.sourceId);
+	item.build = SceneCooker::Build(std::move(imported), entry.sourceId);
 }
 
 static CookDependencies StageScene(const ShowcaseCookPlan& plan, const AssetCookerSceneEntry& entry, SceneCookItem& item, Files::FileSetPublisher& publisher)

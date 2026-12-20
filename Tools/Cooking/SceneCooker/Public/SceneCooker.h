@@ -7,6 +7,5 @@ struct ImportedScene;
 
 namespace SceneCooker
 {
-	// Complete a fresh source build after its mesh and material outputs have been prepared.
-	void BuildManifest(ImportedScene&& importedScene, std::string_view sourceId, CookedSceneBuild& outBuild);
+	CookedSceneBuild Build(ImportedScene&& importedScene, std::string_view sourceId);
 }

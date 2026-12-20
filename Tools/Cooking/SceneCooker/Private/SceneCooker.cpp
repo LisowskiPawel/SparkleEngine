@@ -2,36 +2,67 @@
 #include "CookedSceneBuild.h"
 #include "Animations/CookedAnimationAssetBuilder.h"
 #include "Instances/CookedSceneInstanceBuilder.h"
+#include "MaterialCooker.h"
 #include "Skeletons/CookedSceneSkeletonBuilder.h"
+#include "ToolConsole.h"
 #include "Types/ImportedScene.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/HashUtils.h"
 
+#include <algorithm>
+#include <format>
 #include <utility>
 
-void SceneCooker::BuildManifest(ImportedScene&& importedScene, std::string_view sourceId, CookedSceneBuild& outBuild)
+static void AppendMeshReferences(std::span<const ImportedMeshPrimitive> primitives, std::string_view sourceId, Assets::CookedSceneManifest& manifest)
 {
-	outBuild.sourceInstanceId = Hash::Fnv1a64(sourceId);
-	if (outBuild.sourceInstanceId == 0)
+	const auto total = primitives.size();
+	manifest.meshAssetReferences.reserve(total);
+	const auto reportEvery = (total + 9) / 10;
+	for (std::size_t index = 0; index < total; ++index)
+	{
+		const auto& primitive = primitives[index];
+		const auto key = std::string(sourceId) + "#mesh#" + std::to_string(index);
+		const auto kind = primitive.geometry.HasSkinInfluences() ? SceneMeshKind::Skeletal : SceneMeshKind::Static;
+		manifest.meshAssetReferences.push_back({Hash::Fnv1a64(key), kind});
+
+		const auto prepared = manifest.meshAssetReferences.size();
+		if (prepared % reportEvery == 0 || prepared == total)
+		{
+			auto name = primitive.sourceMeshName;
+			std::ranges::replace_if(name, [](unsigned char character) { return character < ' ' || character == 127; }, ' ');
+			auto message = std::format("Meshes prepared {}/{} | {} mesh {}.{}", prepared, total, sourceId, primitive.sourceMeshIndex, primitive.sourcePrimitiveIndex);
+			if (!name.empty())
+			{
+				message += " " + name;
+			}
+			ToolConsole::Progress(message);
+		}
+	}
+}
+
+CookedSceneBuild SceneCooker::Build(ImportedScene&& importedScene, std::string_view sourceId)
+{
+	CookedSceneBuild build;
+	build.sourceInstanceId = Hash::Fnv1a64(sourceId);
+	if (build.sourceInstanceId == 0)
 	{
 		throw Diagnostics::Error("Scene source hashes to the reserved null instance identity.");
 	}
-	outBuild.manifest.meshAssetReferences.reserve(outBuild.outputs.meshAssets.size());
-	for (const CookedMeshAssetBuild& meshAsset : outBuild.outputs.meshAssets)
+	AppendMeshReferences(importedScene.meshPrimitives, sourceId, build.manifest);
+	build.outputs.materialAssets = MaterialCooker::BuildMaterialAssets(importedScene.materials, sourceId);
+	build.manifest.materialAssetReferences.reserve(build.outputs.materialAssets.size());
+	for (const CookedMaterialAssetBuild& materialAsset : build.outputs.materialAssets)
 	{
-		outBuild.manifest.meshAssetReferences.push_back({meshAsset.assetId, meshAsset.GetAssetKind()});
-	}
-	outBuild.manifest.materialAssetReferences.reserve(outBuild.outputs.materialAssets.size());
-	for (const CookedMaterialAssetBuild& materialAsset : outBuild.outputs.materialAssets)
-	{
-		outBuild.manifest.materialAssetReferences.push_back(materialAsset.assetId);
+		build.manifest.materialAssetReferences.push_back(materialAsset.assetId);
 	}
 
-	CookedSceneSkeletonBuilder::BuildSkeletons(importedScene, sourceId, outBuild);
-	CookedAnimationAssetBuilder::Build(importedScene, sourceId, outBuild);
-	CookedSceneInstanceBuilder::BuildInstances(importedScene, outBuild);
-	outBuild.manifest.materialVariants = std::move(importedScene.materialVariants);
-	outBuild.manifest.materialVariantMappings = std::move(importedScene.materialVariantMappings);
-	outBuild.manifest.cameras = std::move(importedScene.cameras);
-	outBuild.manifest.lights = std::move(importedScene.lights);
+	CookedSceneSkeletonBuilder::BuildSkeletons(importedScene, sourceId, build);
+	CookedAnimationAssetBuilder::Build(importedScene, sourceId, build);
+	CookedSceneInstanceBuilder::BuildInstances(importedScene, build);
+	build.outputs.meshPrimitives = std::move(importedScene.meshPrimitives);
+	build.manifest.materialVariants = std::move(importedScene.materialVariants);
+	build.manifest.materialVariantMappings = std::move(importedScene.materialVariantMappings);
+	build.manifest.cameras = std::move(importedScene.cameras);
+	build.manifest.lights = std::move(importedScene.lights);
+	return build;
 }
