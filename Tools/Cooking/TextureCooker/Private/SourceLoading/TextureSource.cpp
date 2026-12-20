@@ -6,87 +6,25 @@
 #include "Core/Public/Files/MappedFile.h"
 #include "Core/Public/Paths/PathUtils.h"
 
-#include <algorithm>
-#include <array>
-#include <Windows.h>
-#include <objbase.h>
-
 using namespace DirectX;
 
-namespace TextureSourceLoading
+static TextureSource LoadDdsSource(std::span<const std::uint8_t> bytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
-	class ComApartment final
-	{
-	public:
-		ComApartment();
-		~ComApartment();
-		ComApartment(const ComApartment&) = delete;
-		ComApartment& operator=(const ComApartment&) = delete;
+	TexMetadata admitted{};
+	const auto metadataResult = GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted);
+	CheckTextureOperation(metadataResult, "read DDS metadata");
+	const auto requiredMemory = MeasureTextureProcessingMemory(admitted, bytes.size(), policy);
+	TextureSource source{.ProcessingMemory = processingMemory.Acquire(requiredMemory)};
 
-	private:
-		HRESULT m_result;
-	};
-
-	ComApartment::ComApartment() :
-		m_result(CoInitializeEx(nullptr, COINIT_MULTITHREADED))
+	const auto decodeResult = LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images);
+	CheckTextureOperation(decodeResult, "decode DDS source");
+	const auto& loaded = source.Images.GetMetadata();
+	if (admitted.width != loaded.width || admitted.height != loaded.height || admitted.arraySize != loaded.arraySize || admitted.mipLevels != loaded.mipLevels || admitted.format != loaded.format)
 	{
-		if (FAILED(m_result) && m_result != RPC_E_CHANGED_MODE)
-		{
-			throw Diagnostics::Error("Failed to initialize COM for source texture loading.");
-		}
+		throw Diagnostics::Error("DDS source decode disagreed with admitted metadata.");
 	}
-
-	ComApartment::~ComApartment()
-	{
-		if (SUCCEEDED(m_result))
-		{
-			CoUninitialize();
-		}
-	}
-
-	constexpr auto WicFlags = static_cast<WIC_FLAGS>(WIC_FLAGS_FORCE_RGB | WIC_FLAGS_NO_16BPP | WIC_FLAGS_IGNORE_SRGB);
-
-	enum class NativeTextureFormat
-	{
-		Dds,
-		Jpeg,
-	};
-
-	TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes, NativeTextureFormat format, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
-	{
-		const bool bDds = format == NativeTextureFormat::Dds;
-		if (!bDds)
-		{
-			constexpr std::array<std::uint8_t, 3> jpegPrefix{0xff, 0xd8, 0xff};
-			if (bytes.size() < jpegPrefix.size() || !std::ranges::equal(jpegPrefix, bytes.first(jpegPrefix.size())))
-			{
-				throw Diagnostics::Error("Source texture does not have a JPEG signature.");
-			}
-			thread_local const ComApartment comApartment;
-		}
-
-		TexMetadata admitted{};
-		const HRESULT metadataResult = bDds ? GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted) : GetMetadataFromWICMemory(bytes.data(), bytes.size(), WicFlags, admitted);
-		CheckTextureOperation(metadataResult, "read source metadata");
-
-		const auto requiredMemory = MeasureTextureProcessingMemory(admitted, bytes.size(), policy);
-		TextureSource source{.ProcessingMemory = processingMemory.Acquire(requiredMemory)};
-
-		const HRESULT decodeResult = bDds
-			? LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images)
-			: LoadFromWICMemory(bytes.data(), bytes.size(), WicFlags, nullptr, source.Images);
-
-		CheckTextureOperation(decodeResult, "decode source");
-		const auto& loaded = source.Images.GetMetadata();
-		if (admitted.width != loaded.width || admitted.height != loaded.height || admitted.arraySize != loaded.arraySize || admitted.mipLevels != loaded.mipLevels || admitted.format != loaded.format)
-		{
-			throw Diagnostics::Error("Native source decode disagreed with admitted metadata.");
-		}
-		return source;
-	}
+	return source;
 }
-
-using namespace TextureSourceLoading;
 
 TextureSource LoadTextureSource(const std::filesystem::path& requestedPath, const std::filesystem::path& resolvedPath, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
@@ -98,17 +36,19 @@ TextureSource LoadTextureSource(const std::filesystem::path& requestedPath, cons
 	{
 		return LoadExrTextureSource(bytes, policy, processingMemory);
 	}
-	if (extension == L".png" || extension == L".tga")
-	{
-		return LoadRasterTextureSource(bytes, policy, processingMemory);
-	}
 	if (extension == L".dds")
 	{
-		return LoadNativeTextureSource(bytes, NativeTextureFormat::Dds, policy, processingMemory);
+		return LoadDdsSource(bytes, policy, processingMemory);
 	}
-	if (extension == L".jpg" || extension == L".jpeg")
+	const bool bJpeg = extension == L".jpg" || extension == L".jpeg";
+	if (bJpeg || extension == L".png" || extension == L".tga")
 	{
-		return LoadNativeTextureSource(bytes, NativeTextureFormat::Jpeg, policy, processingMemory);
+		const bool bJpegSignature = bytes.size() >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff;
+		if (bJpeg != bJpegSignature)
+		{
+			throw Diagnostics::Error("Source texture JPEG signature and extension disagree.");
+		}
+		return LoadRasterTextureSource(bytes, policy, processingMemory);
 	}
 	throw Diagnostics::Error("Unsupported source texture extension.");
 }
