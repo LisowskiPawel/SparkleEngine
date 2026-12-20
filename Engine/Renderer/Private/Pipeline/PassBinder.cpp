@@ -1,7 +1,6 @@
 #include "../PCH.h"
 #include "Pipeline/PassBinder.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
-#include "RHI/Public/Resources/RhiUploadService.h"
 
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "FrameGraph/Execution/FrameGraphResourceCommands.h"
@@ -96,11 +95,8 @@ static void BindConstantBuffer(const BindingRequest& request)
 	const PassParameterUniformBindingData* uniformData = request.Parameters->AsUniformData();
 	Require(uniformData != nullptr, "Constant-buffer binding has incompatible parameter data.");
 
-	const RhiGpuVirtualAddress gpuAddress = request.HardwareInterface.GetUploadService().AllocateUniformConstantBuffer(request.CommandList, uniformData->Data, uniformData->SizeInBytes);
-
-	Require(gpuAddress != 0, "Pass constant-buffer binding resolved to a null GPU address.");
-	const std::uint32_t bindingIndex = request.Binding.BindingIndex;
-	request.CommandList.BindConstantBuffer(request.BindPoint, bindingIndex, gpuAddress);
+	const bool bBound = request.CommandList.BindConstantBuffer(request.BindPoint, request.Binding.BindingIndex, uniformData->Data, uniformData->SizeInBytes);
+	Require(bBound, "Could not upload and bind pass constant data.");
 }
 
 static void BindAccelerationStructure(const BindingRequest& request)

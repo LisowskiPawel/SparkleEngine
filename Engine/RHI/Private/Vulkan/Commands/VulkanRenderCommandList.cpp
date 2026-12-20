@@ -5,7 +5,6 @@
 
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Pipeline/VulkanPipeline.h"
-#include "Vulkan/Resources/VulkanRecordingUploadPage.h"
 #include "Interop/RhiInteropService.h"
 
 #include <cassert>
@@ -15,10 +14,6 @@ VulkanRenderCommandList::VulkanRenderCommandList()
 	ReserveShaderBindingState(m_graphicsBindings, 8);
 	ReserveShaderBindingState(m_computeBindings, 8);
 	ReserveShaderBindingState(m_rayTracingBindings, 8);
-
-	m_retainedDescriptorTables.reserve(32);
-	m_retainedDescriptorHandles.reserve(32);
-	m_retainedDescriptorBuffers.reserve(32);
 }
 
 VulkanRenderCommandList::~VulkanRenderCommandList() noexcept
@@ -29,11 +24,6 @@ VulkanRenderCommandList::~VulkanRenderCommandList() noexcept
 void VulkanRenderCommandList::CloseOpenRendering() noexcept
 {
 	EndDynamicRenderingIfNeeded();
-}
-
-RhiGpuVirtualAddress VulkanRenderCommandList::AllocateUniformConstantBuffer(const void* data, std::uint32_t sizeInBytes) noexcept
-{
-	return m_bIsRecording && m_recordingUploadPage != nullptr ? m_recordingUploadPage->AllocateAndCopy(data, sizeInBytes) : RhiGpuVirtualAddress{};
 }
 
 void VulkanRenderCommandList::SetNativeCommandBuffer(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& debugEvents) noexcept
@@ -53,9 +43,6 @@ void VulkanRenderCommandList::SetNativeCommandBuffer(VkCommandBuffer commandBuff
 	ClearShaderBindingDescriptors(m_graphicsBindings);
 	ClearShaderBindingDescriptors(m_computeBindings);
 	ClearShaderBindingDescriptors(m_rayTracingBindings);
-	m_retainedDescriptorTables.clear();
-	m_retainedDescriptorHandles.clear();
-	m_retainedDescriptorBuffers.clear();
 	m_debugEvents = debugEvents;
 }
 

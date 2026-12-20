@@ -11,9 +11,9 @@
 #include "D3D12/SwapChain/D3D12SwapChain.h"
 #include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
-#include "D3D12/Resources/D3D12UploadService.h"
 #include "D3D12/Samplers/D3D12SamplerLibrary.h"
 
+#include "Resources/RhiResourceService.h"
 #include "Window/Window.h"
 
 #include <span>
@@ -68,7 +68,6 @@ private:
 	std::unique_ptr<D3D12Rhi> m_rhi;
 	std::unique_ptr<D3D12DescriptorHeapManager> m_descriptorHeapManager;
 	std::unique_ptr<D3D12SwapChain> m_swapChain;
-	std::unique_ptr<D3D12UploadService> m_uploadService;
 	std::unique_ptr<D3D12RenderHardwareInterface> m_renderHardwareInterface;
 	std::unique_ptr<D3D12CommandRecordingContext> m_commandRecordingContext;
 	std::unique_ptr<D3D12SamplerLibrary> m_samplerLibrary;
@@ -109,8 +108,7 @@ void D3D12RenderDeviceServices::InitializePresentation(Window& window, const Rhi
 
 void D3D12RenderDeviceServices::InitializeHardwareInterface()
 {
-	m_uploadService = std::make_unique<D3D12UploadService>(*m_rhi, m_rhi->GetMemoryAllocator());
-	m_renderHardwareInterface = std::make_unique<D3D12RenderHardwareInterface>(*m_rhi, m_rhi->GetMemoryAllocator(), *m_descriptorHeapManager, *m_swapChain, *m_uploadService);
+	m_renderHardwareInterface = std::make_unique<D3D12RenderHardwareInterface>(*m_rhi, m_rhi->GetMemoryAllocator(), *m_descriptorHeapManager, *m_swapChain);
 }
 
 void D3D12RenderDeviceServices::InitializeCommandRecording()
@@ -136,7 +134,6 @@ D3D12RenderDeviceServices::~D3D12RenderDeviceServices() noexcept
 	m_samplerLibrary.reset();
 	m_commandRecordingContext.reset();
 	m_renderHardwareInterface.reset();
-	m_uploadService.reset();
 	m_swapChain.reset();
 	m_descriptorHeapManager.reset();
 
@@ -191,7 +188,7 @@ void D3D12RenderDeviceServices::BeginFrameRecording() noexcept
 {
 	m_rhi->SetCurrentFrameIndex(m_currentFrameIndex);
 	m_commandRecordingContext->BeginFrame(m_currentFrameIndex);
-	m_uploadService->BeginFrame();
+	m_renderHardwareInterface->GetResourceService().FlushDeferredResourceReleases();
 	(void) BeginCurrentGraphicsCommandList();
 }
 

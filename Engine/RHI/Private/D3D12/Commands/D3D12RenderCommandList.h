@@ -27,8 +27,6 @@ public:
 
 	bool IsCoordinatorRecording() const noexcept { return m_recordingOwner.IsCoordinator(); }
 
-	D3D12RecordingUploadPage* GetRecordingUploadPage() const noexcept { return m_recordingUploadPage; }
-
 	void SetRecordingUploadPage(D3D12RecordingUploadPage& uploadPage) noexcept { m_recordingUploadPage = &uploadPage; }
 
 	NativeGraphicsCommandListHandle GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept override;
@@ -41,9 +39,7 @@ public:
 	void SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept override;
 	void SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept override;
 	void ResetBoundState() noexcept override;
-	void BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindShaderResource(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindUnorderedAccess(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
+	bool BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) override;
 	void BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
 	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept override;
 	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;

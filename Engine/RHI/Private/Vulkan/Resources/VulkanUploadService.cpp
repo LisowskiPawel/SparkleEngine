@@ -61,16 +61,6 @@ VulkanUploadService::VulkanUploadService(VulkanGpuMemoryAllocator& memoryAllocat
 
 VulkanUploadService::~VulkanUploadService() noexcept = default;
 
-RhiGpuVirtualAddress VulkanUploadService::AllocateUniformConstantBuffer(RenderCommandList& commandList, const void* data, std::uint32_t sizeInBytes)
-{
-	if (commandList.GetBackendApi() != ERhiBackendApi::Vulkan)
-	{
-		return {};
-	}
-
-	return static_cast<VulkanRenderCommandList&>(commandList).AllocateUniformConstantBuffer(data, sizeInBytes);
-}
-
 bool VulkanUploadService::UploadBuffer(RenderCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, ResourceState finalState, std::wstring_view debugName)
 {
 	VulkanGpuAllocationRecord* const destinationRecord = GetVulkanGpuAllocationRecord(destination);

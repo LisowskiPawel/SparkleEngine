@@ -1,10 +1,20 @@
 #include "D3D12/Commands/D3D12RenderCommandList.h"
 
+#include "D3D12/Commands/D3D12RecordingUploadPage.h"
 #include "D3D12/D3D12RenderHardwareInterface.h"
 #include "D3D12/D3D12TypeConversions.h"
 
-void D3D12RenderCommandList::BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
+bool D3D12RenderCommandList::BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes)
 {
+	if (!m_commandList || !m_recordingUploadPage || !data || sizeInBytes == 0)
+	{
+		return false;
+	}
+	const auto gpuAddress = m_recordingUploadPage->AllocateAndCopy(data, sizeInBytes);
+	if (gpuAddress == 0)
+	{
+		return false;
+	}
 	if (bindPoint == ERhiBindPoint::Graphics)
 	{
 		m_commandList->SetGraphicsRootConstantBufferView(bindingIndex, gpuAddress);
@@ -13,30 +23,7 @@ void D3D12RenderCommandList::BindConstantBuffer(ERhiBindPoint bindPoint, std::ui
 	{
 		m_commandList->SetComputeRootConstantBufferView(bindingIndex, gpuAddress);
 	}
-}
-
-void D3D12RenderCommandList::BindShaderResource(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
-{
-	if (bindPoint == ERhiBindPoint::Graphics)
-	{
-		m_commandList->SetGraphicsRootShaderResourceView(bindingIndex, gpuAddress);
-	}
-	else
-	{
-		m_commandList->SetComputeRootShaderResourceView(bindingIndex, gpuAddress);
-	}
-}
-
-void D3D12RenderCommandList::BindUnorderedAccess(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
-{
-	if (bindPoint == ERhiBindPoint::Graphics)
-	{
-		m_commandList->SetGraphicsRootUnorderedAccessView(bindingIndex, gpuAddress);
-	}
-	else
-	{
-		m_commandList->SetComputeRootUnorderedAccessView(bindingIndex, gpuAddress);
-	}
+	return true;
 }
 
 void D3D12RenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
@@ -67,9 +54,18 @@ void D3D12RenderCommandList::SetPushConstants(ERhiBindPoint bindPoint, std::uint
 void D3D12RenderCommandList::BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
 {
 	ID3D12Resource* const nativeResource = D3D12TypeConversions::ToResource(resource);
-	if (nativeResource != nullptr)
+	if (nativeResource == nullptr)
 	{
-		BindShaderResource(bindPoint, bindingIndex, nativeResource->GetGPUVirtualAddress());
+		return;
+	}
+	const auto gpuAddress = nativeResource->GetGPUVirtualAddress();
+	if (bindPoint == ERhiBindPoint::Graphics)
+	{
+		m_commandList->SetGraphicsRootShaderResourceView(bindingIndex, gpuAddress);
+	}
+	else
+	{
+		m_commandList->SetComputeRootShaderResourceView(bindingIndex, gpuAddress);
 	}
 }
 

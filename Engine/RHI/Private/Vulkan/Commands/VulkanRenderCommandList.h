@@ -32,8 +32,6 @@ public:
 	VulkanRenderCommandList();
 	~VulkanRenderCommandList() noexcept override;
 
-	RhiGpuVirtualAddress AllocateUniformConstantBuffer(const void* data, std::uint32_t sizeInBytes) noexcept;
-
 	ERhiBackendApi GetBackendApi() const noexcept override;
 
 	ERhiQueueType GetQueueType() const noexcept override { return m_queueType; }
@@ -52,9 +50,7 @@ public:
 	void SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept override;
 	void SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept override;
 	void ResetBoundState() noexcept override;
-	void BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindShaderResource(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindUnorderedAccess(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
+	bool BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) noexcept override;
 	void BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
 	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept override;
 	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;
@@ -93,13 +89,6 @@ public:
 private:
 	friend class VulkanCommandRecordingContext;
 
-	struct BufferBinding final
-	{
-		VkBuffer Buffer = VK_NULL_HANDLE;
-		VkDeviceSize Offset = 0;
-		VkDeviceSize Range = VK_WHOLE_SIZE;
-	};
-
 	struct ShaderBindingState final
 	{
 		const VulkanBindingLayout* Layout = nullptr;
@@ -134,7 +123,6 @@ private:
 	static const CompiledBinding* FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept;
 	VulkanResourceStateMapping ResolveResourceState(ResourceState state) const noexcept;
 	VkBuffer ResolveBuffer(RhiGpuVirtualAddress gpuAddress) const noexcept;
-	BufferBinding ResolveBufferBinding(RhiGpuVirtualAddress gpuAddress) const noexcept;
 	bool ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
 	void RecordBufferTransition(
 		const VulkanRecordingResource& resource,
@@ -162,7 +150,6 @@ private:
 	static void ReserveShaderBindingState(ShaderBindingState& state, std::size_t descriptorSetCount);
 	static void ClearShaderBindingDescriptors(ShaderBindingState& state) noexcept;
 	static void ResetShaderBindingState(ShaderBindingState& state) noexcept;
-	void BindShaderBuffer(ShaderBindingState& state, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept;
 	void BindShaderAccelerationStructure(ShaderBindingState& state, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept;
 	void BindShaderDescriptorTable(ShaderBindingState& state, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept;
 	void BindShaderDescriptorTable(ShaderBindingState& state, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept;
@@ -187,9 +174,6 @@ private:
 	ShaderBindingState m_computeBindings;
 	ShaderBindingState m_rayTracingBindings;
 	const RayTracingPipeline* m_boundRayTracingPipeline = nullptr;
-	std::vector<RhiDescriptorTableBinding> m_retainedDescriptorTables;
-	std::vector<RhiGpuDescriptorHandle> m_retainedDescriptorHandles;
-	std::vector<VkBuffer> m_retainedDescriptorBuffers;
 	VulkanDebugEventFunctions m_debugEvents = {};
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	GpuCrashScopes m_gpuCrashScopes;

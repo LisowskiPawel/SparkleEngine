@@ -36,8 +36,7 @@ public:
 		D3D12Rhi& rhi,
 		D3D12GpuMemoryAllocator& memoryAllocator,
 		D3D12DescriptorHeapManager& descriptorHeapManager,
-		D3D12SwapChain& swapChain,
-		D3D12UploadService& uploadService) noexcept;
+		D3D12SwapChain& swapChain) noexcept;
 	~D3D12RenderHardwareInterface() noexcept override;
 
 	D3D12RenderHardwareInterface(const D3D12RenderHardwareInterface&) = delete;
@@ -85,12 +84,12 @@ private:
 	std::unique_ptr<RhiPresentationServiceAdapter<D3D12BackBufferPresentation>> m_presentationService;
 	std::unique_ptr<RhiPipelineService> m_pipelineService;
 	std::unique_ptr<D3D12ResourceService> m_resourceService;
+	std::unique_ptr<D3D12UploadService> m_uploadService;
 	std::unique_ptr<RhiCaptureService> m_captureService;
 	std::unique_ptr<D3D12RayTracingServices> m_rayTracingServices;
 	D3D12Rhi* m_rhi = nullptr;
 	D3D12DescriptorHeapManager* m_descriptorHeapManager = nullptr;
 	D3D12SwapChain* m_swapChain = nullptr;
-	D3D12UploadService* m_uploadService = nullptr;
 	D3D12CommandRecordingContext* m_commandRecordingContext = nullptr;
 	std::unique_ptr<D3D12DescriptorService> m_descriptorService;
 	std::unique_ptr<D3D12ImGuiBackend> m_imguiBackend;

@@ -29,17 +29,16 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 	D3D12Rhi& rhi,
 	D3D12GpuMemoryAllocator& memoryAllocator,
 	D3D12DescriptorHeapManager& descriptorHeapManager,
-	D3D12SwapChain& swapChain,
-	D3D12UploadService& uploadService) noexcept :
+	D3D12SwapChain& swapChain) noexcept :
 	m_rhi(&rhi),
 	m_descriptorHeapManager(&descriptorHeapManager),
-	m_swapChain(&swapChain),
-	m_uploadService(&uploadService)
+	m_swapChain(&swapChain)
 {
 	m_interopService = std::make_unique<D3D12InteropService>(*this);
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<D3D12Rhi, D3D12Pipeline, D3D12RayTracingPipeline, CompileD3D12BindingLayout>>(rhi);
 	m_descriptorService = std::make_unique<D3D12DescriptorService>(rhi, descriptorHeapManager, m_capabilities);
 	m_resourceService = std::make_unique<D3D12ResourceService>(rhi, memoryAllocator, m_capabilities);
+	m_uploadService = std::make_unique<D3D12UploadService>(memoryAllocator, *m_resourceService);
 	m_captureService = std::make_unique<RhiCaptureServiceAdapter<D3D12TextureReadback>>(rhi, memoryAllocator, *m_resourceService);
 	m_presentationService = std::make_unique<RhiPresentationServiceAdapter<D3D12BackBufferPresentation>>(rhi, swapChain, *m_descriptorService, *m_resourceService);
 

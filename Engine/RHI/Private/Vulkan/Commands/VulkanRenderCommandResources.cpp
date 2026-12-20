@@ -5,7 +5,6 @@
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
-#include "Vulkan/Resources/VulkanRecordingUploadPage.h"
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
@@ -47,7 +46,7 @@ void VulkanRenderCommandList::CopyResource(RhiResourceHandle destinationResource
 	if (destination.ResourceKind == VulkanGpuAllocationResourceKind::Image && destination.Image != VK_NULL_HANDLE && source.Image != VK_NULL_HANDLE)
 	{
 		if (destination.Extent.width == 0 || destination.Extent.height == 0 || destination.Extent.depth == 0 || destination.Extent.width != source.Extent.width
-		    || destination.Extent.height != source.Extent.height || destination.Extent.depth != source.Extent.depth || destination.AspectMask != source.AspectMask)
+			|| destination.Extent.height != source.Extent.height || destination.Extent.depth != source.Extent.depth || destination.AspectMask != source.AspectMask)
 		{
 			Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan CopyResource requires equal non-empty image extents and aspect masks.");
 		}
@@ -73,23 +72,25 @@ void VulkanRenderCommandList::AliasResource(RhiResourceHandle beforeResource, Rh
 	EndDynamicRenderingIfNeeded();
 
 	const VkMemoryBarrier2 memoryBarrier{
-	    .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
-	    .pNext = nullptr,
-	    .srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-	    .srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT,
-	    .dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-	    .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT};
+		.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+		.pNext = nullptr,
+		.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+		.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT,
+		.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+		.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT
+	};
 
 	const VkDependencyInfo dependencyInfo{
-	    .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-	    .pNext = nullptr,
-	    .dependencyFlags = 0,
-	    .memoryBarrierCount = 1,
-	    .pMemoryBarriers = &memoryBarrier,
-	    .bufferMemoryBarrierCount = 0,
-	    .pBufferMemoryBarriers = nullptr,
-	    .imageMemoryBarrierCount = 0,
-	    .pImageMemoryBarriers = nullptr};
+		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+		.pNext = nullptr,
+		.dependencyFlags = 0,
+		.memoryBarrierCount = 1,
+		.pMemoryBarriers = &memoryBarrier,
+		.bufferMemoryBarrierCount = 0,
+		.pBufferMemoryBarriers = nullptr,
+		.imageMemoryBarrierCount = 0,
+		.pImageMemoryBarriers = nullptr
+	};
 
 	vkCmdPipelineBarrier2(m_commandBuffer, &dependencyInfo);
 }
@@ -130,11 +131,11 @@ void VulkanRenderCommandList::TransitionResource(RhiResourceHandle resource, Res
 }
 
 void VulkanRenderCommandList::RecordBufferTransition(
-    const VulkanRecordingResource& resource,
-    ResourceState before,
-    ResourceState after,
-    const VulkanResourceStateMapping& sourceState,
-    const VulkanResourceStateMapping& destinationState) noexcept
+	const VulkanRecordingResource& resource,
+	ResourceState before,
+	ResourceState after,
+	const VulkanResourceStateMapping& sourceState,
+	const VulkanResourceStateMapping& destinationState) noexcept
 {
 	if (resource.Buffer == VK_NULL_HANDLE || resource.ResourceSizeInBytes == 0)
 	{
@@ -148,39 +149,41 @@ void VulkanRenderCommandList::RecordBufferTransition(
 	}
 
 	const VkBufferMemoryBarrier2 bufferBarrier{
-	    .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
-	    .pNext = nullptr,
-	    .srcStageMask = sourceState.StageMask,
-	    .srcAccessMask = sourceState.AccessMask,
-	    .dstStageMask = destinationState.StageMask,
-	    .dstAccessMask = destinationState.AccessMask,
-	    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-	    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-	    .buffer = resource.Buffer,
-	    .offset = 0,
-	    .size = resource.ResourceSizeInBytes};
+		.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
+		.pNext = nullptr,
+		.srcStageMask = sourceState.StageMask,
+		.srcAccessMask = sourceState.AccessMask,
+		.dstStageMask = destinationState.StageMask,
+		.dstAccessMask = destinationState.AccessMask,
+		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+		.buffer = resource.Buffer,
+		.offset = 0,
+		.size = resource.ResourceSizeInBytes
+	};
 
 	const VkDependencyInfo dependencyInfo{
-	    .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
 
-	    .pNext = nullptr,
-	    .dependencyFlags = 0,
-	    .memoryBarrierCount = 0,
-	    .pMemoryBarriers = nullptr,
-	    .bufferMemoryBarrierCount = 1,
-	    .pBufferMemoryBarriers = &bufferBarrier,
-	    .imageMemoryBarrierCount = 0,
-	    .pImageMemoryBarriers = nullptr};
+		.pNext = nullptr,
+		.dependencyFlags = 0,
+		.memoryBarrierCount = 0,
+		.pMemoryBarriers = nullptr,
+		.bufferMemoryBarrierCount = 1,
+		.pBufferMemoryBarriers = &bufferBarrier,
+		.imageMemoryBarrierCount = 0,
+		.pImageMemoryBarriers = nullptr
+	};
 
 	vkCmdPipelineBarrier2(m_commandBuffer, &dependencyInfo);
 }
 
 void VulkanRenderCommandList::RecordImageTransition(
-    const VulkanRecordingResource& resource,
-    ResourceState before,
-    ResourceState after,
-    const VulkanResourceStateMapping& sourceState,
-    const VulkanResourceStateMapping& destinationState) noexcept
+	const VulkanRecordingResource& resource,
+	ResourceState before,
+	ResourceState after,
+	const VulkanResourceStateMapping& sourceState,
+	const VulkanResourceStateMapping& destinationState) noexcept
 {
 	if (resource.Image == VK_NULL_HANDLE || resource.AspectMask == 0)
 	{
@@ -194,34 +197,37 @@ void VulkanRenderCommandList::RecordImageTransition(
 	}
 
 	const VkImageMemoryBarrier2 imageBarrier{
-	    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-	    .pNext = nullptr,
-	    .srcStageMask = sourceState.StageMask,
-	    .srcAccessMask = sourceState.AccessMask,
-	    .dstStageMask = destinationState.StageMask,
-	    .dstAccessMask = destinationState.AccessMask,
-	    .oldLayout = sourceState.ImageLayout,
-	    .newLayout = destinationState.ImageLayout,
-	    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-	    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-	    .image = resource.Image,
-	    .subresourceRange = VkImageSubresourceRange{
-	        .aspectMask = resource.AspectMask,
-	        .baseMipLevel = 0,
-	        .levelCount = VK_REMAINING_MIP_LEVELS,
-	        .baseArrayLayer = 0,
-	        .layerCount = VK_REMAINING_ARRAY_LAYERS}};
+		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+		.pNext = nullptr,
+		.srcStageMask = sourceState.StageMask,
+		.srcAccessMask = sourceState.AccessMask,
+		.dstStageMask = destinationState.StageMask,
+		.dstAccessMask = destinationState.AccessMask,
+		.oldLayout = sourceState.ImageLayout,
+		.newLayout = destinationState.ImageLayout,
+		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+		.image = resource.Image,
+		.subresourceRange = VkImageSubresourceRange{
+			.aspectMask = resource.AspectMask,
+			.baseMipLevel = 0,
+			.levelCount = VK_REMAINING_MIP_LEVELS,
+			.baseArrayLayer = 0,
+			.layerCount = VK_REMAINING_ARRAY_LAYERS
+		}
+	};
 
 	const VkDependencyInfo dependencyInfo{
-	    .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-	    .pNext = nullptr,
-	    .dependencyFlags = 0,
-	    .memoryBarrierCount = 0,
-	    .pMemoryBarriers = nullptr,
-	    .bufferMemoryBarrierCount = 0,
-	    .pBufferMemoryBarriers = nullptr,
-	    .imageMemoryBarrierCount = 1,
-	    .pImageMemoryBarriers = &imageBarrier};
+		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+		.pNext = nullptr,
+		.dependencyFlags = 0,
+		.memoryBarrierCount = 0,
+		.pMemoryBarriers = nullptr,
+		.bufferMemoryBarrierCount = 0,
+		.pBufferMemoryBarriers = nullptr,
+		.imageMemoryBarrierCount = 1,
+		.pImageMemoryBarriers = &imageBarrier
+	};
 
 	vkCmdPipelineBarrier2(m_commandBuffer, &dependencyInfo);
 }
@@ -261,23 +267,25 @@ void VulkanRenderCommandList::UnorderedAccessBarrier(RhiResourceHandle resource)
 	}
 
 	const VkMemoryBarrier2 memoryBarrier{
-	    .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
-	    .pNext = nullptr,
-	    .srcStageMask = srcStageMask,
-	    .srcAccessMask = srcAccessMask,
-	    .dstStageMask = dstStageMask,
-	    .dstAccessMask = dstAccessMask};
+		.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+		.pNext = nullptr,
+		.srcStageMask = srcStageMask,
+		.srcAccessMask = srcAccessMask,
+		.dstStageMask = dstStageMask,
+		.dstAccessMask = dstAccessMask
+	};
 
 	const VkDependencyInfo dependencyInfo{
-	    .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-	    .pNext = nullptr,
-	    .dependencyFlags = 0,
-	    .memoryBarrierCount = 1,
-	    .pMemoryBarriers = &memoryBarrier,
-	    .bufferMemoryBarrierCount = 0,
-	    .pBufferMemoryBarriers = nullptr,
-	    .imageMemoryBarrierCount = 0,
-	    .pImageMemoryBarriers = nullptr};
+		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+		.pNext = nullptr,
+		.dependencyFlags = 0,
+		.memoryBarrierCount = 1,
+		.pMemoryBarriers = &memoryBarrier,
+		.bufferMemoryBarrierCount = 0,
+		.pBufferMemoryBarriers = nullptr,
+		.imageMemoryBarrierCount = 0,
+		.pImageMemoryBarriers = nullptr
+	};
 
 	vkCmdPipelineBarrier2(m_commandBuffer, &dependencyInfo);
 }
@@ -299,11 +307,6 @@ VulkanResourceStateMapping VulkanRenderCommandList::ResolveResourceState(Resourc
 		mapping.StageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
 	}
 	return mapping;
-}
-
-VkBuffer VulkanRenderCommandList::ResolveBuffer(RhiGpuVirtualAddress gpuAddress) const noexcept
-{
-	return ResolveBufferBinding(gpuAddress).Buffer;
 }
 
 bool VulkanRenderCommandList::ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept
@@ -330,19 +333,11 @@ bool VulkanRenderCommandList::ResolveAddress(RhiGpuVirtualAddress address, Vulka
 	return m_memoryAllocator->ResolveRecordingAddress(address, outResource) || (IsCoordinatorRecording() && m_memoryAllocator->ResolveCoordinatorRecordingAddress(address, outResource));
 }
 
-VulkanRenderCommandList::BufferBinding VulkanRenderCommandList::ResolveBufferBinding(RhiGpuVirtualAddress gpuAddress) const noexcept
+VkBuffer VulkanRenderCommandList::ResolveBuffer(RhiGpuVirtualAddress gpuAddress) const noexcept
 {
 	if (gpuAddress == 0)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan buffer binding requires a non-zero GPU address.");
-	}
-
-	BufferBinding binding;
-	const bool bUploadAddressResolved = m_recordingUploadPage != nullptr && m_recordingUploadPage->Resolve(gpuAddress, binding.Buffer, binding.Offset, binding.Range);
-
-	if (bUploadAddressResolved)
-	{
-		return binding;
 	}
 
 	VulkanRecordingResource resource;
@@ -358,10 +353,7 @@ VulkanRenderCommandList::BufferBinding VulkanRenderCommandList::ResolveBufferBin
 		{
 			Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan buffer binding address lies outside the resolved resource.");
 		}
-		binding.Buffer = resource.Buffer;
-		binding.Offset = offset;
-		binding.Range = resource.ResourceSizeInBytes - offset;
-		return binding;
+		return resource.Buffer;
 	}
 
 	Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan buffer binding references a GPU address that is not registered for command recording.");

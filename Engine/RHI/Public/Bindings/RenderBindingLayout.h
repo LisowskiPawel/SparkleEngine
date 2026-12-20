@@ -4,7 +4,6 @@
 #include "../ShaderParameters/ShaderParameterSemantics.h"
 #include "../Shaders/ShaderStage.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -16,8 +15,6 @@ struct ResolvedShader;
 enum class CompiledBindingType : std::uint8_t
 {
 	ConstantBuffer,
-	ReadOnlyAddress,
-	ReadWriteAddress,
 	AccelerationStructure,
 	ReadOnlyResourceTable,
 	ReadWriteResourceTable,
