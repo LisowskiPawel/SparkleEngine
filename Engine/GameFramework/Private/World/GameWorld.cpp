@@ -28,14 +28,7 @@ void GameWorld::Update(float deltaSeconds, const CameraInputIntent& cameraIntent
 	{
 		return;
 	}
-	if (cameraIntent.SpeedStepCount != 0.0f)
-	{
-		m_cameraNavigationSettings.MoveSpeedMetersPerSecond = CameraNavigation::ApplySpeedSteps(
-			m_cameraNavigationSettings.MoveSpeedMetersPerSecond,
-			cameraIntent.SpeedStepCount,
-			m_cameraNavigationSettings.MinimumMoveSpeedMetersPerSecond,
-			m_cameraNavigationSettings.MaximumMoveSpeedMetersPerSecond);
-	}
+	CameraNavigation::ApplySpeedSteps(m_cameraNavigationSettings, cameraIntent.SpeedStepCount);
 
 	if (!m_state->ExecuteSystems(m_frameScheduler, static_cast<std::uint32_t>(m_generation), cameraIntent, m_cameraNavigationSettings, deltaSeconds))
 	{

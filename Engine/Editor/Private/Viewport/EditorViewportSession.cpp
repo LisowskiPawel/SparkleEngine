@@ -26,13 +26,7 @@ RenderViewCameraData EditorViewportSession::UpdateCamera(const CameraInputIntent
 	if (intent.SpeedStepCount != 0.0f)
 	{
 		EditorViewportSettingsState draft = m_settings.GetState();
-		CameraNavigationSettings& navigation = draft.Navigation;
-		navigation.MoveSpeedMetersPerSecond = CameraNavigation::ApplySpeedSteps(
-			navigation.MoveSpeedMetersPerSecond,
-			intent.SpeedStepCount,
-			navigation.MinimumMoveSpeedMetersPerSecond,
-			navigation.MaximumMoveSpeedMetersPerSecond);
-
+		CameraNavigation::ApplySpeedSteps(draft.Navigation, intent.SpeedStepCount);
 		m_settings.Apply(draft);
 	}
 

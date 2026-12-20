@@ -19,5 +19,5 @@ public:
 	static bool Apply(const CameraInputIntent& intent, const CameraNavigationSettings& settings, float deltaSeconds, CameraNavigationState& state) noexcept;
 
 	static DirectX::XMFLOAT3 BuildDirection(const CameraNavigationState& state) noexcept;
-	static float ApplySpeedSteps(float speedMetersPerSecond, float stepCount, float minimumSpeed, float maximumSpeed) noexcept;
+	static void ApplySpeedSteps(CameraNavigationSettings& settings, float stepCount) noexcept;
 };

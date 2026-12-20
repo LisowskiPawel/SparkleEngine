@@ -7,6 +7,13 @@
 #include <algorithm>
 #include <cmath>
 
+static DirectX::XMVECTOR ForwardDirection(const CameraNavigationState& state) noexcept
+{
+	const auto orientation = DirectX::XMQuaternionRotationRollPitchYaw(state.PitchRadians, state.YawRadians, 0.0f);
+	const auto forward = DirectX::XMVectorSet(WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ, 0.0f);
+	return DirectX::XMVector3Rotate(forward, orientation);
+}
+
 bool CameraNavigation::Apply(const CameraInputIntent& intent, const CameraNavigationSettings& settings, float deltaSeconds, CameraNavigationState& state) noexcept
 {
 	bool bChanged = false;
@@ -29,19 +36,17 @@ bool CameraNavigation::Apply(const CameraInputIntent& intent, const CameraNaviga
 
 	const float speed = settings.MoveSpeedMetersPerSecond * (intent.bSprint ? settings.SprintMultiplier : 1.0f);
 	const float distance = speed * deltaSeconds;
-	const DirectX::XMVECTOR orientation = DirectX::XMQuaternionRotationRollPitchYaw(state.PitchRadians, state.YawRadians, 0.0f);
-	const DirectX::XMVECTOR forwardAxis = DirectX::XMVectorSet(WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ, 0.0f);
-	const DirectX::XMVECTOR forward = DirectX::XMVector3Rotate(forwardAxis, orientation);
+	const auto forward = ForwardDirection(state);
 	const DirectX::XMVECTOR right = DirectX::XMVectorSet(std::cos(state.YawRadians), 0.0f, -std::sin(state.YawRadians), 0.0f);
 	DirectX::XMVECTOR translation = DirectX::XMLoadFloat3(&state.Position);
 	translation = DirectX::XMVectorMultiplyAdd(forward, DirectX::XMVectorReplicate(distance * intent.ForwardAxis), translation);
 	translation = DirectX::XMVectorMultiplyAdd(right, DirectX::XMVectorReplicate(distance * intent.RightAxis), translation);
 
 	const DirectX::XMVECTOR upTranslation = DirectX::XMVectorSet(
-	    WorldCoordinates::kUpX * distance * intent.UpAxis,
-	    WorldCoordinates::kUpY * distance * intent.UpAxis,
-	    WorldCoordinates::kUpZ * distance * intent.UpAxis,
-	    0.0f);
+		WorldCoordinates::kUpX * distance * intent.UpAxis,
+		WorldCoordinates::kUpY * distance * intent.UpAxis,
+		WorldCoordinates::kUpZ * distance * intent.UpAxis,
+		0.0f);
 
 	translation = DirectX::XMVectorAdd(translation, upTranslation);
 
@@ -51,16 +56,16 @@ bool CameraNavigation::Apply(const CameraInputIntent& intent, const CameraNaviga
 
 DirectX::XMFLOAT3 CameraNavigation::BuildDirection(const CameraNavigationState& state) noexcept
 {
-	const DirectX::XMVECTOR orientation = DirectX::XMQuaternionRotationRollPitchYaw(state.PitchRadians, state.YawRadians, 0.0f);
-	const DirectX::XMVECTOR forwardAxis = DirectX::XMVectorSet(WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ, 0.0f);
-	const DirectX::XMVECTOR direction = DirectX::XMVector3Rotate(forwardAxis, orientation);
 	DirectX::XMFLOAT3 result;
-	DirectX::XMStoreFloat3(&result, direction);
+	DirectX::XMStoreFloat3(&result, ForwardDirection(state));
 	return result;
 }
 
-float CameraNavigation::ApplySpeedSteps(float speedMetersPerSecond, float stepCount, float minimumSpeed, float maximumSpeed) noexcept
+void CameraNavigation::ApplySpeedSteps(CameraNavigationSettings& settings, float stepCount) noexcept
 {
-	const float speedMultiplier = std::pow(1.25f, stepCount);
-	return std::clamp(speedMetersPerSecond * speedMultiplier, minimumSpeed, maximumSpeed);
+	if (stepCount != 0.0f)
+	{
+		const float speed = settings.MoveSpeedMetersPerSecond * std::pow(1.25f, stepCount);
+		settings.MoveSpeedMetersPerSecond = std::clamp(speed, settings.MinimumMoveSpeedMetersPerSecond, settings.MaximumMoveSpeedMetersPerSecond);
+	}
 }
