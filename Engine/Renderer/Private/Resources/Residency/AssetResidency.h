@@ -16,6 +16,7 @@ enum class AssetResidencyState : std::uint8_t
 	Decoding,
 	ReadyForUpload,
 	Uploading,
+	DiscardingUpload,
 	Resident,
 	Evicting,
 	Retired,
@@ -56,9 +57,6 @@ struct AssetGenerationStatus final
 	std::uint64_t UploadBytes = 0;
 	std::uint64_t ResidentBytes = 0;
 	RhiSubmissionState Completion;
-	bool bBacklogAccounted = false;
-	bool bPendingUploadAccounted = false;
-	bool bResidentAccounted = false;
 };
 
 class AssetResidency final
@@ -86,9 +84,7 @@ public:
 
 private:
 	AssetGenerationStatus* FindMutable(AssetGenerationHandle handle) noexcept;
-	void ReleaseCpuBudget(AssetGenerationStatus& generation) noexcept;
-	void ReleaseBacklog(AssetGenerationStatus& generation) noexcept;
-	void Retire(AssetGenerationStatus& generation) noexcept;
+	void ReleaseRequestBudget(AssetGenerationStatus& generation) noexcept;
 	void PruneTerminalGenerations() noexcept;
 
 	AssetResidencyBudget m_budget;

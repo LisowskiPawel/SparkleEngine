@@ -12,10 +12,9 @@
 #include <cstdint>
 
 class FrameGraph;
-class PassBindingOverrides;
-struct CompiledBinding;
-struct PassParameterBinding;
-enum class BindingDomain : std::uint8_t;
+class RenderBindingLayout;
+class PassParameterSet;
+enum class ERhiBindPoint : std::uint8_t;
 class RenderCommandList;
 class RenderHardwareInterface;
 struct NativeTextureViewInfo;
@@ -29,9 +28,9 @@ public:
 	void EndRasterPass(RenderCommandList& commandList) const noexcept;
 
 	void BindRenderTargets(
-	    RenderCommandList& commandList,
-	    std::span<const FrameGraphTextureHandle> renderTargetHandles,
-	    FrameGraphTextureHandle depthStencilHandle = FrameGraphTextureHandle::Invalid()) const noexcept;
+		RenderCommandList& commandList,
+		std::span<const FrameGraphTextureHandle> renderTargetHandles,
+		FrameGraphTextureHandle depthStencilHandle = FrameGraphTextureHandle::Invalid()) const noexcept;
 	void CopyTexture(RenderCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept;
 	void CopyBuffer(RenderCommandList& commandList, FrameGraphBufferHandle destinationHandle, FrameGraphBufferHandle sourceHandle) const noexcept;
 	void ClearRenderTarget(RenderCommandList& commandList, FrameGraphTextureHandle handle) const noexcept;
@@ -46,13 +45,12 @@ public:
 	void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept;
 
 private:
-	friend void BindCompiledPassParameter(
-	    RenderCommandList& commandList,
-	    const FrameGraphResourceCommands& resources,
-	    const CompiledBinding& compiledBinding,
-	    const PassParameterBinding* parameterBinding,
-	    const PassBindingOverrides* overrides,
-	    BindingDomain domain);
+	friend void BindPassParameters(
+		RenderCommandList& commandList,
+		const FrameGraphResourceCommands& resources,
+		const RenderBindingLayout& layout,
+		const PassParameterSet& parameterSet,
+		ERhiBindPoint domain);
 	RenderHardwareInterface& GetRenderHardwareInterface() const noexcept;
 	RhiCpuDescriptorHandle ResolveRenderTargetView(FrameGraphResourceHandle handle) const noexcept;
 	RhiCpuDescriptorHandle ResolveDepthStencilView(FrameGraphResourceHandle handle) const noexcept;

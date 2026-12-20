@@ -279,26 +279,26 @@ void FrameGraph::BindPersistentTexture(
 	}
 }
 
-void FrameGraph::BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, const FrameGraphBufferDesc& desc, ResourceState currentState) noexcept
+void FrameGraph::BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, std::uint64_t sizeInBytes, std::uint32_t strideInBytes, ResourceState currentState) noexcept
 {
 	if (!handle.IsValid())
 	{
 		return;
 	}
 
-	FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(handle.GetResourceHandle());
-	const std::string resourceName = metadata.bufferDesc.name;
-	const FrameGraphBufferDesc resolvedDesc = ResolveBufferDesc(desc, resourceName);
-	if (metadata.bufferDesc.sizeInBytes != resolvedDesc.sizeInBytes || metadata.bufferDesc.strideInBytes != resolvedDesc.strideInBytes)
+	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
+	FrameGraphBufferDesc& desc = m_resourceRegistry.GetMetadata(resourceHandle).bufferDesc;
+	if (desc.sizeInBytes != sizeInBytes || desc.strideInBytes != strideInBytes)
 	{
-		ReleaseExternalResourceViews(handle.GetResourceHandle());
+		ReleaseExternalResourceViews(resourceHandle);
+		desc.sizeInBytes = sizeInBytes;
+		desc.strideInBytes = strideInBytes;
 	}
-	metadata.bufferDesc = resolvedDesc;
-	BindPersistentResource(handle.GetResourceHandle(), PersistentResourceType::Buffer, resource, currentState);
+	BindPersistentResource(resourceHandle, PersistentResourceType::Buffer, resource, currentState);
 }
 
 void FrameGraph::TrackNewResource(FrameGraphResourceHandle handle, ResourceState initialState) noexcept
 {
 	m_resourceStateTracker.RegisterResource(handle, initialState);
-	m_resourceResolver.ClearResolvedAccess(handle);
+	m_resourceResolver.RegisterResource(handle);
 }

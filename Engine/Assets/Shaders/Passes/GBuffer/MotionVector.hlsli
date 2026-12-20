@@ -57,6 +57,14 @@ namespace MotionVectors
 		return (float2(pixelCoord) + 0.5f) - motionPixels + jitterDeltaPixels;
 	}
 
+	bool TryReprojectHistoryPixel(uint2 pixelCoord, uint2 extent, Texture2D motionVectors, out int2 historyCoord)
+	{
+		const float2 motionPixels = motionVectors.Load(int3(pixelCoord, 0)).xy;
+		const float2 historyPixel = ReprojectToPreviousPixelCenter(pixelCoord, motionPixels, float2(extent));
+		historyCoord = int2(floor(historyPixel));
+		return IsPixelInBounds(historyCoord, extent);
+	}
+
 	float2 ComputeCameraRotation(const uint2 pixelCoord, const float3 currentDirectionWorld, const float2 viewportSize)
 	{
 		const float2 currentNdc = PixelCenterToUnjitteredNdc(pixelCoord);

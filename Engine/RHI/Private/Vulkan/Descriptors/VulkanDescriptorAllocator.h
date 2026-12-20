@@ -3,7 +3,6 @@
 #include "Descriptors/RhiDescriptorHandles.h"
 #include "Frame/RhiFrameConstants.h"
 #include "Resources/RhiResourceView.h"
-#include "Samplers/RhiSamplerDesc.h"
 #include "Vulkan/Descriptors/VulkanDescriptorWrites.h"
 
 #include <atomic>
@@ -28,18 +27,15 @@ public:
 	VulkanDescriptorAllocator(VulkanDescriptorAllocator&&) = delete;
 	VulkanDescriptorAllocator& operator=(VulkanDescriptorAllocator&&) = delete;
 
-	RhiDescriptorAllocation AllocateDescriptor(ERhiDescriptorAllocatorType descriptorType);
 	void BeginFrame(std::uint32_t frameIndex) noexcept;
-	void ReleaseDescriptor(ERhiDescriptorAllocatorType descriptorType, const RhiDescriptorAllocation& allocation) noexcept;
-	RhiDescriptorTableHandle AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount);
-	RhiCpuDescriptorHandle GetDescriptorTableCpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
+	RhiDescriptorTableHandle AllocateDescriptorTable(std::uint32_t descriptorCount);
 	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept;
 
 	RhiGpuDescriptorHandle RegisterImageDescriptor(ERhiResourceViewKind viewKind, VkImageView imageView);
 	RhiGpuDescriptorHandle RegisterBufferDescriptor(ERhiResourceViewKind viewKind, VkBuffer buffer, std::uint64_t offsetInBytes, std::uint64_t sizeInBytes);
 	void ReleaseRegisteredDescriptor(RhiGpuDescriptorHandle handle) noexcept;
-	void WriteSamplerDescriptor(RhiCpuDescriptorHandle destination, VkSampler sampler) noexcept;
-	bool WriteRegisteredDescriptor(RhiCpuDescriptorHandle destination, RhiGpuDescriptorHandle source) noexcept;
+	void WriteSamplerDescriptor(RhiDescriptorTableHandle table, VkSampler sampler) noexcept;
+	bool WriteRegisteredDescriptor(RhiDescriptorTableHandle table, std::uint32_t descriptorIndex, RhiGpuDescriptorHandle source) noexcept;
 
 	void WriteDescriptorTable(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiDescriptorTableBinding tableBinding) noexcept;
 	void WriteDescriptorHandle(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiGpuDescriptorHandle handle) noexcept;
@@ -51,7 +47,6 @@ private:
 
 	struct DescriptorTableRecord final
 	{
-		ERhiDescriptorAllocatorType Type = ERhiDescriptorAllocatorType::ShaderResource;
 		std::shared_ptr<std::vector<VulkanDescriptorEntry>> Entries;
 		bool bAllocated = false;
 		std::uint16_t Generation = 0;
@@ -73,13 +68,13 @@ private:
 	static VulkanDescriptorEntryKind ToImageEntryKind(ERhiResourceViewKind viewKind) noexcept;
 	static VulkanDescriptorEntryKind ToBufferEntryKind(ERhiResourceViewKind viewKind) noexcept;
 
+	RhiGpuDescriptorHandle RegisterDescriptor(const VulkanDescriptorEntry& entry);
 	DescriptorTableRecord* FindTableRecord(RhiDescriptorTableHandle tableHandle) noexcept;
 	const DescriptorTableRecord* FindTableRecord(RhiDescriptorTableHandle tableHandle) const noexcept;
 	std::vector<VulkanDescriptorEntry>& EditTableEntries(DescriptorTableRecord& record);
 	std::vector<VulkanDescriptorEntry>& EditRegisteredDescriptors();
 	void PublishRecordingReadView() noexcept;
 	void RecycleTableRecord(std::uint32_t tableIndex) noexcept;
-	VulkanDescriptorEntry* FindRegisteredEntry(RhiGpuDescriptorHandle handle) noexcept;
 	const VulkanDescriptorEntry* FindRegisteredEntry(RhiGpuDescriptorHandle handle) const noexcept;
 	std::shared_ptr<const RecordingReadView> GetRecordingReadView() const noexcept;
 

@@ -1,23 +1,19 @@
 #pragma once
 
 #include "D3D12/Descriptors/D3D12DescriptorHandle.h"
+#include "D3D12/Descriptors/D3D12DescriptorService.h"
 #include "D3D12/Memory/D3D12RecordingResourceUseToken.h"
 #include "Device/RenderHardwareInterface.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
-#include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
-#include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
-#include "RHI/Public/RayTracing/RhiTlasDesc.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <cstdint>
 #include <memory>
-#include <string>
 
 class D3D12DescriptorHeapManager;
-class D3D12DescriptorService;
 class D3D12UploadService;
 class D3D12BackBufferPresentation;
 template <typename Implementation> class RhiPresentationServiceAdapter;
@@ -37,11 +33,11 @@ class D3D12RenderHardwareInterface final : public RenderHardwareInterface
 {
 public:
 	D3D12RenderHardwareInterface(
-	    D3D12Rhi& rhi,
-	    D3D12GpuMemoryAllocator& memoryAllocator,
-	    D3D12DescriptorHeapManager& descriptorHeapManager,
-	    D3D12SwapChain& swapChain,
-	    D3D12UploadService& uploadService) noexcept;
+		D3D12Rhi& rhi,
+		D3D12GpuMemoryAllocator& memoryAllocator,
+		D3D12DescriptorHeapManager& descriptorHeapManager,
+		D3D12SwapChain& swapChain,
+		D3D12UploadService& uploadService) noexcept;
 	~D3D12RenderHardwareInterface() noexcept override;
 
 	D3D12RenderHardwareInterface(const D3D12RenderHardwareInterface&) = delete;
@@ -54,8 +50,8 @@ public:
 	std::uint32_t GetCurrentFrameIndex() const noexcept override;
 	RhiResourceService& GetResourceService() noexcept override;
 	const RhiResourceService& GetResourceService() const noexcept override;
-	RhiDescriptorService& GetDescriptorService() noexcept override;
-	const RhiDescriptorService& GetDescriptorService() const noexcept override;
+	D3D12DescriptorService& GetDescriptorService() noexcept override;
+	const D3D12DescriptorService& GetDescriptorService() const noexcept override;
 	RhiPipelineService& GetPipelineService() noexcept override;
 	RhiUploadService& GetUploadService() noexcept override;
 	const RhiUploadService& GetUploadService() const noexcept override;

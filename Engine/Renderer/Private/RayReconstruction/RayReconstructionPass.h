@@ -4,7 +4,7 @@
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 class FrameGraphBuilder;
-class IRayReconstructionProvider;
+class NvidiaDlssRayReconstructionProvider;
 
 struct RayReconstructionPassResources final
 {
@@ -21,9 +21,9 @@ struct RayReconstructionPassResources final
 };
 
 void AddRayReconstructionPass(
-    FrameGraphBuilder& builder,
-    IRayReconstructionProvider& provider,
-    const char* passName,
-    RenderViewportExtent renderExtent,
-    RenderViewportExtent outputExtent,
-    const RayReconstructionPassResources& inputs);
+	FrameGraphBuilder& builder,
+	NvidiaDlssRayReconstructionProvider& provider,
+	const char* passName,
+	RenderViewportExtent renderExtent,
+	RenderViewportExtent outputExtent,
+	const RayReconstructionPassResources& inputs);

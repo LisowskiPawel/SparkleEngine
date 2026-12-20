@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Passes/GBuffer/Raster/GBufferShaders.h"
-#include "Pipeline/PassBindingOverrides.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 #include "ShaderParameters/ShaderParameterStructBuilder.h"
@@ -81,18 +80,17 @@ private:
 		std::uint32_t InstanceCount;
 		std::uint32_t MaterialSlot;
 		RhiDescriptorTableHandle MaterialTextures;
-		PassBindingOverrides BindingOverrides;
 		std::reference_wrapper<const RenderBindingLayout> BindingLayout;
 		std::reference_wrapper<const RenderPipeline> Pipeline;
 	};
 
 	const GpuMesh* ResolveDrawableMesh(const MeshInstanceBatch& batch) const noexcept;
 	PreparedDraw PrepareBatchDraw(
-	    const MeshInstanceBatch& batch,
-	    const GpuMesh& mesh,
-	    const RenderPassRuntimeCache& runtimeCache,
-	    const RasterPassRenderState& renderState,
-	    const GraphicsAttachmentSignature& attachments) const;
+		const MeshInstanceBatch& batch,
+		const GpuMesh& mesh,
+		const RenderPassRuntimeCache& runtimeCache,
+		const RasterPassRenderState& renderState,
+		const GraphicsAttachmentSignature& attachments) const;
 
 	static void BindMaterial(DrawParameterInstance& drawParameters, const PreparedDraw& draw);
 	static const GpuMesh* ResolveBatch(const RenderView& view, const MeshInstanceBatch& batch, const GpuMeshCache& meshes) noexcept;
@@ -100,11 +98,11 @@ private:
 	static void ConfigureDrawParameters(const Parameters& passParameters, std::uint32_t firstInstance, DrawParameterInstance& drawParameters);
 	static RhiRasterizerState ResolveRasterizerState(const MaterialData& material, const GpuMesh& gpuMesh, bool bWireframe) noexcept;
 	static void DrawBatch(
-	    const FrameGraphResourceCommands& resources,
-	    RenderCommandContext& commandContext,
-	    const Parameters& passParameters,
-	    const DrawParameterMetadata& drawParameterMetadata,
-	    const PreparedDraw& draw);
+		const FrameGraphResourceCommands& resources,
+		RenderCommandContext& commandContext,
+		const Parameters& passParameters,
+		const DrawParameterMetadata& drawParameterMetadata,
+		const PreparedDraw& draw);
 
 	const GpuMeshCache& m_gpuMeshCache;
 	const PreparedRenderScene& m_scene;

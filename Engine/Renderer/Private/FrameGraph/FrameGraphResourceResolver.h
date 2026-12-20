@@ -30,16 +30,12 @@ public:
 	FrameGraphResourceResolver(FrameGraphResourceResolver&&) = delete;
 	FrameGraphResourceResolver& operator=(FrameGraphResourceResolver&&) = delete;
 
-	void Clear() noexcept;
-	void ClearResolvedAccess(FrameGraphResourceHandle handle) noexcept;
-	void RegisterResource(FrameGraphResourceHandle handle, RhiResourceHandle resource) noexcept;
+	void RegisterResource(FrameGraphResourceHandle handle) noexcept;
 	void SetResolvedAccess(FrameGraphResourceHandle handle, const FrameGraphResourceAccess& access) noexcept;
 
 	FrameGraphResourceAccess& GetResolvedAccess(FrameGraphResourceHandle handle) noexcept;
 	const FrameGraphResourceAccess& GetResolvedAccess(FrameGraphResourceHandle handle) const noexcept;
 
 private:
-	void EnsureStorage(FrameGraphResourceHandle handle) noexcept;
-
 	std::vector<FrameGraphResourceAccess> m_resolvedAccessEntries;
 };

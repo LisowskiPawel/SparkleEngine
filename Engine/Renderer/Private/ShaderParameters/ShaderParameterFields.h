@@ -205,6 +205,25 @@ public:
 	using Base::Base;
 };
 
+class ShaderBufferDescriptorSRV final
+{
+public:
+	using Semantic = ReadBuffer;
+	static constexpr std::uint32_t FieldArrayCount = 1;
+	static constexpr bool bUsesGraphResource = false;
+
+	ShaderBufferDescriptorSRV& operator=(RhiGpuDescriptorHandle view) noexcept
+	{
+		m_view = view;
+		return *this;
+	}
+
+	RhiGpuDescriptorHandle GetView() const noexcept { return m_view; }
+
+private:
+	RhiGpuDescriptorHandle m_view{};
+};
+
 template <typename TValue = void, std::size_t ArrayCount = 1> class ShaderRWBuffer final : public ShaderParameterFields::ResourceArrayField<FrameGraphBufferHandle, ArrayCount>
 {
 public:
@@ -290,6 +309,7 @@ template <std::size_t ArrayCount> bool BindParameterField(PassParameterSet& para
 }
 
 SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderTexture2DSRV& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderBufferDescriptorSRV& field);
 
 template <std::size_t ArrayCount> inline bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderTexture2DTableSRV<ArrayCount>& field)
 {

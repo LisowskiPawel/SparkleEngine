@@ -6,8 +6,13 @@
 
 #include <algorithm>
 
+static bool HasUploadReservation(AssetResidencyState state) noexcept
+{
+	return state == AssetResidencyState::Uploading || state == AssetResidencyState::DiscardingUpload;
+}
+
 AssetResidency::AssetResidency(AssetResidencyBudget budget) noexcept :
-    m_budget(budget)
+	m_budget(budget)
 {
 }
 
@@ -30,9 +35,9 @@ std::optional<AssetGenerationHandle> AssetResidency::BeginGeneration(std::uint64
 	}
 
 	const auto newerGeneration = std::find_if(
-	    m_generations.begin(),
-	    m_generations.end(),
-	    [handle](const AssetGenerationStatus& candidate) noexcept { return candidate.Handle.AssetKey == handle.AssetKey && candidate.Handle.Generation > handle.Generation; });
+		m_generations.begin(),
+		m_generations.end(),
+		[handle](const AssetGenerationStatus& candidate) noexcept { return candidate.Handle.AssetKey == handle.AssetKey && candidate.Handle.Generation > handle.Generation; });
 
 	if (newerGeneration != m_generations.end())
 	{
@@ -44,7 +49,7 @@ std::optional<AssetGenerationHandle> AssetResidency::BeginGeneration(std::uint64
 	}
 
 	PruneTerminalGenerations();
-	m_generations.push_back(AssetGenerationStatus{.Handle = handle, .State = AssetResidencyState::Reading, .bBacklogAccounted = true});
+	m_generations.push_back(AssetGenerationStatus{.Handle = handle, .State = AssetResidencyState::Reading});
 	++m_counters.RequestBacklog;
 	return handle;
 }
@@ -86,17 +91,15 @@ bool AssetResidency::BeginUpload(AssetGenerationHandle handle) noexcept
 {
 	AssetGenerationStatus* generation = FindMutable(handle);
 	if (generation == nullptr || generation->State != AssetResidencyState::ReadyForUpload || generation->UploadBytes > m_budget.MaximumPendingUploadBytes - m_counters.PendingUploadBytes
-	    || generation->UploadBytes > m_budget.MaximumResidentBytes - m_counters.ResidentBytes)
+		|| generation->UploadBytes > m_budget.MaximumResidentBytes - m_counters.ResidentBytes)
 	{
 		return false;
 	}
 
 	generation->State = AssetResidencyState::Uploading;
 	generation->ResidentBytes = generation->UploadBytes;
-	generation->bResidentAccounted = true;
 	m_counters.ResidentBytes += generation->ResidentBytes;
 	m_counters.PendingUploadBytes += generation->UploadBytes;
-	generation->bPendingUploadAccounted = true;
 	return true;
 }
 
@@ -107,9 +110,7 @@ bool AssetResidency::RecordUploadSubmission(AssetGenerationHandle handle, RhiSub
 	{
 		return false;
 	}
-	const bool bPendingSubmission = generation->State == AssetResidencyState::Uploading || generation->State == AssetResidencyState::Evicting;
-	const bool bHasReservation = completionToken.IsValid() && generation->bResidentAccounted;
-	if (!bPendingSubmission || !bHasReservation)
+	if (!HasUploadReservation(generation->State) || !completionToken.IsValid())
 	{
 		return false;
 	}
@@ -132,28 +133,29 @@ bool AssetResidency::Cancel(AssetGenerationHandle handle) noexcept
 		return false;
 	}
 
-	if (generation->State == AssetResidencyState::Uploading)
+	switch (generation->State)
 	{
-		generation->State = AssetResidencyState::Evicting;
-		return true;
+		case AssetResidencyState::Uploading:
+			generation->State = AssetResidencyState::DiscardingUpload;
+			return true;
+		case AssetResidencyState::Resident:
+			generation->State = AssetResidencyState::Evicting;
+			return true;
+		case AssetResidencyState::Reading:
+		case AssetResidencyState::Decoding:
+		case AssetResidencyState::ReadyForUpload:
+			ReleaseRequestBudget(*generation);
+			generation->State = AssetResidencyState::Retired;
+			return true;
+		default:
+			return false;
 	}
-	if (generation->State == AssetResidencyState::Resident)
-	{
-		return BeginEviction(handle, generation->Completion);
-	}
-	if (generation->State == AssetResidencyState::Evicting || generation->State == AssetResidencyState::Retired)
-	{
-		return false;
-	}
-
-	Retire(*generation);
-	return true;
 }
 
 bool AssetResidency::BeginEviction(AssetGenerationHandle handle, const RhiSubmissionState& lastUse) noexcept
 {
 	AssetGenerationStatus* generation = FindMutable(handle);
-	if (generation == nullptr || (generation->State != AssetResidencyState::Resident && generation->State != AssetResidencyState::Uploading))
+	if (generation == nullptr || generation->State != AssetResidencyState::Resident)
 	{
 		return false;
 	}
@@ -167,26 +169,33 @@ void AssetResidency::Poll(RhiCommandSubmissionService& submissions) noexcept
 {
 	for (AssetGenerationStatus& generation : m_generations)
 	{
-		const bool bUploadSubmitted = generation.State == AssetResidencyState::Uploading
-		    && std::any_of(generation.Completion.Values.begin(), generation.Completion.Values.end(), [](std::uint64_t value) { return value != 0; });
-
-		const bool bUploadCompleted = bUploadSubmitted && submissions.IsSubmissionStateComplete(generation.Completion);
-
-		if (bUploadCompleted)
+		const bool bHasUpload = HasUploadReservation(generation.State);
+		const bool bEvicting = generation.State == AssetResidencyState::Evicting;
+		if (!bHasUpload && !bEvicting)
 		{
-			if (generation.bPendingUploadAccounted && generation.UploadBytes <= m_counters.PendingUploadBytes)
+			continue;
+		}
+
+		// An upload can be discarded before recording has returned its submission token.
+		const bool bHasCompletion = bEvicting || generation.Completion.Values != RhiSubmissionState{}.Values;
+		if (!bHasCompletion || !submissions.IsSubmissionStateComplete(generation.Completion))
+		{
+			continue;
+		}
+
+		if (bHasUpload)
+		{
+			m_counters.PendingUploadBytes -= generation.UploadBytes;
+			ReleaseRequestBudget(generation);
+			if (generation.State == AssetResidencyState::Uploading)
 			{
-				m_counters.PendingUploadBytes -= generation.UploadBytes;
-				generation.bPendingUploadAccounted = false;
+				generation.State = AssetResidencyState::Resident;
+				continue;
 			}
-			ReleaseCpuBudget(generation);
-			generation.State = AssetResidencyState::Resident;
-			ReleaseBacklog(generation);
 		}
-		else if (generation.State == AssetResidencyState::Evicting && submissions.IsSubmissionStateComplete(generation.Completion))
-		{
-			Retire(generation);
-		}
+
+		m_counters.ResidentBytes -= generation.ResidentBytes;
+		generation.State = AssetResidencyState::Retired;
 	}
 }
 
@@ -207,39 +216,11 @@ AssetGenerationStatus* AssetResidency::FindMutable(AssetGenerationHandle handle)
 	return const_cast<AssetGenerationStatus*>(std::as_const(*this).Find(handle));
 }
 
-void AssetResidency::ReleaseCpuBudget(AssetGenerationStatus& generation) noexcept
+void AssetResidency::ReleaseRequestBudget(AssetGenerationStatus& generation) noexcept
 {
-	if (generation.DecodedBytes <= m_counters.DecodedBytes)
-	{
-		m_counters.DecodedBytes -= generation.DecodedBytes;
-	}
+	m_counters.DecodedBytes -= generation.DecodedBytes;
 	generation.DecodedBytes = 0;
-}
-
-void AssetResidency::ReleaseBacklog(AssetGenerationStatus& generation) noexcept
-{
-	if (generation.bBacklogAccounted && m_counters.RequestBacklog != 0)
-	{
-		--m_counters.RequestBacklog;
-		generation.bBacklogAccounted = false;
-	}
-}
-
-void AssetResidency::Retire(AssetGenerationStatus& generation) noexcept
-{
-	if (generation.bPendingUploadAccounted && generation.UploadBytes <= m_counters.PendingUploadBytes)
-	{
-		m_counters.PendingUploadBytes -= generation.UploadBytes;
-		generation.bPendingUploadAccounted = false;
-	}
-	if (generation.bResidentAccounted && generation.ResidentBytes <= m_counters.ResidentBytes)
-	{
-		m_counters.ResidentBytes -= generation.ResidentBytes;
-		generation.bResidentAccounted = false;
-	}
-	ReleaseCpuBudget(generation);
-	generation.State = AssetResidencyState::Retired;
-	ReleaseBacklog(generation);
+	--m_counters.RequestBacklog;
 }
 
 void AssetResidency::PruneTerminalGenerations() noexcept
@@ -250,6 +231,6 @@ void AssetResidency::PruneTerminalGenerations() noexcept
 	}
 
 	m_generations.erase(
-	    std::remove_if(m_generations.begin(), m_generations.end(), [](const AssetGenerationStatus& generation) noexcept { return generation.State == AssetResidencyState::Retired; }),
-	    m_generations.end());
+		std::remove_if(m_generations.begin(), m_generations.end(), [](const AssetGenerationStatus& generation) noexcept { return generation.State == AssetResidencyState::Retired; }),
+		m_generations.end());
 }

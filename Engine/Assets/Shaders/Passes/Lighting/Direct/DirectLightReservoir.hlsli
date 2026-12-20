@@ -123,37 +123,33 @@ namespace DirectReservoir
 
 	bool StreamWeightedSample(inout Reservoir reservoir, DirectLightSampling::LightCandidate candidate, float2 shapeSample, float targetPdf, float sourcePdf, float random)
 	{
-		reservoir.M += 1.0f;
+		reservoir.Weights.SampleCount += 1.0f;
 		if (targetPdf <= MinPdf || sourcePdf <= MinPdf)
 		{
 			return false;
 		}
 
 		const float sampleWeight = targetPdf / sourcePdf;
-		const float newWeightSum = reservoir.WeightSum + sampleWeight;
-		const bool bSelected = random * newWeightSum <= sampleWeight;
-		reservoir.WeightSum = newWeightSum;
+		const bool bSelected = RestirReservoirCommon::SelectWeightedCandidate(reservoir.Weights, sampleWeight, targetPdf, random);
 		if (bSelected)
 		{
 			reservoir.Candidate = candidate;
 			reservoir.Candidate.SelectionPdf = 1.0f;
 			reservoir.ShapeSample = shapeSample;
-			reservoir.TargetPdf = targetPdf;
-			reservoir.Valid = 1.0f;
 		}
 		return bSelected;
 	}
 
 	bool CombineReservoir(inout Reservoir reservoir, Reservoir candidateReservoir, Surface surface, float maxM, float random)
 	{
-		if (candidateReservoir.M <= 0.0f)
+		if (candidateReservoir.Weights.SampleCount <= 0.0f)
 		{
 			return false;
 		}
 
-		const float candidateM = candidateReservoir.M;
+		const float candidateM = candidateReservoir.Weights.SampleCount;
 		const float acceptedM = min(candidateM, maxM);
-		reservoir.M += acceptedM;
+		reservoir.Weights.SampleCount += acceptedM;
 		if (!IsValid(candidateReservoir))
 		{
 			return false;
@@ -166,21 +162,17 @@ namespace DirectReservoir
 		}
 
 		const float historyScale = acceptedM / candidateM;
-		const float sampleWeight = candidateReservoir.WeightSum * historyScale * targetPdf / max(candidateReservoir.TargetPdf, MinPdf);
+		const float sampleWeight = candidateReservoir.Weights.Sum * historyScale * targetPdf / max(candidateReservoir.Weights.Target, MinPdf);
 		if (sampleWeight <= MinPdf)
 		{
 			return false;
 		}
 
-		const float newWeightSum = reservoir.WeightSum + sampleWeight;
-		const bool bSelected = random * newWeightSum <= sampleWeight;
-		reservoir.WeightSum = newWeightSum;
+		const bool bSelected = RestirReservoirCommon::SelectWeightedCandidate(reservoir.Weights, sampleWeight, targetPdf, random);
 		if (bSelected)
 		{
 			reservoir.Candidate = candidateReservoir.Candidate;
 			reservoir.ShapeSample = candidateReservoir.ShapeSample;
-			reservoir.TargetPdf = targetPdf;
-			reservoir.Valid = 1.0f;
 		}
 		return bSelected;
 	}
@@ -188,6 +180,11 @@ namespace DirectReservoir
 	Reservoir BuildInitialReservoir(Surface surface, uint2 pixelCoord)
 	{
 		Reservoir reservoir = EmptyReservoir();
+		if (!surface.bValid)
+		{
+			return reservoir;
+		}
+
 		uint rng = RestirReservoirCommon::BuildSeed(pixelCoord, 0xC0FFEEu);
 		[unroll]
 		for (uint candidateIndex = 0u; candidateIndex < RestirReservoirCommon::InitialCandidateCount; ++candidateIndex)

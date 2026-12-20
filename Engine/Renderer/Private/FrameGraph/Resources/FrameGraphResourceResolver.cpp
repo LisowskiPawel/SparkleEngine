@@ -1,29 +1,16 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraphResourceResolver.h"
 
 #include <cassert>
 
-void FrameGraphResourceResolver::Clear() noexcept
+void FrameGraphResourceResolver::RegisterResource(FrameGraphResourceHandle handle) noexcept
 {
-	m_resolvedAccessEntries.clear();
-}
-
-void FrameGraphResourceResolver::ClearResolvedAccess(FrameGraphResourceHandle handle) noexcept
-{
-	SetResolvedAccess(handle, FrameGraphResourceAccess{});
-}
-
-void FrameGraphResourceResolver::RegisterResource(FrameGraphResourceHandle handle, RhiResourceHandle resource) noexcept
-{
-	FrameGraphResourceAccess access{};
-	access.resource = resource;
-	SetResolvedAccess(handle, access);
+	assert(handle.IsValid() && handle.index == m_resolvedAccessEntries.size() && "Register frame graph resource access in handle order.");
+	m_resolvedAccessEntries.emplace_back();
 }
 
 void FrameGraphResourceResolver::SetResolvedAccess(FrameGraphResourceHandle handle, const FrameGraphResourceAccess& access) noexcept
 {
-	EnsureStorage(handle);
-	m_resolvedAccessEntries[handle.index] = access;
+	GetResolvedAccess(handle) = access;
 }
 
 FrameGraphResourceAccess& FrameGraphResourceResolver::GetResolvedAccess(FrameGraphResourceHandle handle) noexcept
@@ -36,14 +23,4 @@ const FrameGraphResourceAccess& FrameGraphResourceResolver::GetResolvedAccess(Fr
 {
 	assert(handle.index < m_resolvedAccessEntries.size() && "FrameGraph resource access is not resolved.");
 	return m_resolvedAccessEntries[handle.index];
-}
-
-void FrameGraphResourceResolver::EnsureStorage(FrameGraphResourceHandle handle) noexcept
-{
-	assert(handle.IsValid());
-	const std::size_t requiredSize = static_cast<std::size_t>(handle.index) + 1;
-	if (m_resolvedAccessEntries.size() < requiredSize)
-	{
-		m_resolvedAccessEntries.resize(requiredSize);
-	}
 }

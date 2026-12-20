@@ -4,13 +4,10 @@
 #include "Cooking/Publication/ShaderArtifactWriter.h"
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 #include "Cooking/ShaderCookSettings.h"
-#include "Core/Public/Files/FileUtils.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "ToolOutputPaths.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
-
-#include <utility>
 
 ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, const ShaderCompileBatch& compileResults, const ShaderCookSettings& settings, const std::filesystem::path& outputDirectory)
 {
@@ -26,42 +23,21 @@ ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, cons
 	Files::FileSetPublisher publisher(publicationRoots);
 	const std::filesystem::path& mapPath = Filesystem::GetGlobalShaderMapPath();
 	const std::filesystem::path& libraryPath = Filesystem::GetCookedShaderLibraryPath();
-	const std::filesystem::path stagedMapPath = Files::BuildTemporaryPath(mapPath, ".cook-generation");
-	const std::filesystem::path stagedLibraryPath = Files::BuildTemporaryPath(libraryPath, ".cook-generation");
 	const auto dependencyPath = SparkleTools::ShaderDependencyManifestPath(outputDirectory);
-	const std::filesystem::path stagedDependencyPath = Files::BuildTemporaryPath(dependencyPath, ".cook-generation");
+	const auto mapOutput = publisher.StageFile(mapPath);
+	const auto libraryOutput = publisher.StageFile(libraryPath);
+	const auto dependencyOutput = publisher.StageFile(dependencyPath);
 
-	const auto cleanupStagedFiles = [&]() noexcept
+	ShaderArtifactWriter::Write(plan, compileResults, bReplaceCompleteCatalog, mapPath, libraryPath, mapOutput.StagedPath, libraryOutput.StagedPath);
+	const CookedShaderLibrary stagedLibrary = CookedShaderLibrary::Open(libraryOutput.StagedPath);
+	const GlobalShaderMap stagedMap = GlobalShaderMap::Open(mapOutput.StagedPath, stagedLibrary);
+	ShaderCookResult result{.bHasCookedShaders = !stagedMap.GetEntries().empty()};
+	ShaderDependencyManifest::Write(plan.dependencyManifest, dependencyOutput.StagedPath);
+	if (settings.bEnableDebugInfo)
 	{
-		Files::CleanupTemporaryFile(stagedMapPath);
-		Files::CleanupTemporaryFile(stagedLibraryPath);
-		Files::CleanupTemporaryFile(stagedDependencyPath);
-	};
-
-	cleanupStagedFiles();
-
-	try
-	{
-		ShaderArtifactWriter::Write(plan, compileResults, bReplaceCompleteCatalog, mapPath, libraryPath, stagedMapPath, stagedLibraryPath);
-		const CookedShaderLibrary stagedLibrary = CookedShaderLibrary::Open(stagedLibraryPath);
-		const GlobalShaderMap stagedMap = GlobalShaderMap::Open(stagedMapPath, stagedLibrary);
-		ShaderCookResult result{.bHasCookedShaders = !stagedMap.GetEntries().empty()};
-		ShaderDependencyManifest::Write(plan.dependencyManifest, stagedDependencyPath);
-		std::vector<Files::FilePublication> files = {{stagedMapPath, mapPath}, {stagedLibraryPath, libraryPath}, {stagedDependencyPath, dependencyPath}};
-		if (settings.bEnableDebugInfo)
-		{
-			ShaderDebugArtifactWriter debugWriter(debugDirectory);
-			Files::FilePublication debugPublication = debugWriter.StageManifest(plan, compileResults, stagedMap, stagedLibrary, stagedMapPath, stagedLibraryPath);
-			files.push_back(std::move(debugPublication));
-			result.debugManifestPath = files.back().PublishedPath;
-		}
-		publisher.Admit(files);
-		publisher.Publish();
-		return result;
+		ShaderDebugArtifactWriter debugWriter(debugDirectory);
+		result.debugManifestPath = debugWriter.StageManifest(plan, compileResults, stagedMap, stagedLibrary, mapOutput.StagedPath, libraryOutput.StagedPath, publisher);
 	}
-	catch (...)
-	{
-		cleanupStagedFiles();
-		throw;
-	}
+	publisher.Publish();
+	return result;
 }

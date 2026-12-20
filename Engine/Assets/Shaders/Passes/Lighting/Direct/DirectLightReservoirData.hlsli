@@ -2,6 +2,7 @@
 #define SPARKLE_DIRECT_LIGHT_RESERVOIR_DATA_HLSLI
 
 #include "/Engine/Lighting/DirectLightSampling.hlsli"
+#include "/Engine/Passes/Lighting/Restir/RestirReservoirCommon.hlsli"
 
 namespace DirectReservoir
 {
@@ -11,10 +12,7 @@ namespace DirectReservoir
 	{
 		DirectLightSampling::LightCandidate Candidate;
 		float2 ShapeSample;
-		float WeightSum;
-		float TargetPdf;
-		float M;
-		float Valid;
+		RestirReservoirCommon::ReservoirWeights Weights;
 	};
 
 	Reservoir EmptyReservoir()
@@ -22,29 +20,21 @@ namespace DirectReservoir
 		Reservoir reservoir;
 		reservoir.Candidate = DirectLightSampling::InvalidLightCandidate();
 		reservoir.ShapeSample = 0.0f.xx;
-		reservoir.WeightSum = 0.0f;
-		reservoir.TargetPdf = 0.0f;
-		reservoir.M = 0.0f;
-		reservoir.Valid = 0.0f;
+		reservoir.Weights = (RestirReservoirCommon::ReservoirWeights)0;
 		return reservoir;
 	}
 
 	bool IsValid(Reservoir reservoir)
 	{
-		const bool bCandidateValid = reservoir.Valid > 0.5f && DirectLightSampling::IsValid(reservoir.Candidate);
-		const bool bPositiveWeights = reservoir.WeightSum > 0.0f && reservoir.TargetPdf > 0.0f;
-		const bool bWeightedSamples = bPositiveWeights && reservoir.M > 0.0f;
+		const bool bCandidateValid = reservoir.Weights.Valid > 0.5f && DirectLightSampling::IsValid(reservoir.Candidate);
+		const bool bPositiveWeights = reservoir.Weights.Sum > 0.0f && reservoir.Weights.Target > 0.0f;
+		const bool bWeightedSamples = bPositiveWeights && reservoir.Weights.SampleCount > 0.0f;
 		return bCandidateValid && bWeightedSamples;
 	}
 
 	float4 PackReservoirSample(Reservoir reservoir)
 	{
 		return IsValid(reservoir) ? float4((float)reservoir.Candidate.Light.Type, (float)reservoir.Candidate.Light.Index, reservoir.ShapeSample.x, reservoir.ShapeSample.y) : 0.0f.xxxx;
-	}
-
-	float4 PackReservoirWeight(Reservoir reservoir)
-	{
-		return reservoir.M > 0.0f ? float4(reservoir.WeightSum, reservoir.TargetPdf, reservoir.M, reservoir.Valid) : 0.0f.xxxx;
 	}
 
 	Reservoir UnpackReservoir(float4 samplePayload, float4 weightPayload)
@@ -54,12 +44,9 @@ namespace DirectReservoir
 		reservoir.Candidate.Light.Index = (uint)(samplePayload.y + 0.5f);
 		reservoir.Candidate.SelectionPdf = 1.0f;
 		reservoir.ShapeSample = saturate(samplePayload.zw);
-		reservoir.WeightSum = weightPayload.x;
-		reservoir.TargetPdf = weightPayload.y;
-		reservoir.M = weightPayload.z;
-		reservoir.Valid = weightPayload.w;
+		reservoir.Weights = RestirReservoirCommon::UnpackWeights(weightPayload);
 
-		if (reservoir.M <= 0.0f)
+		if (reservoir.Weights.SampleCount <= 0.0f)
 		{
 			return EmptyReservoir();
 		}
@@ -67,9 +54,7 @@ namespace DirectReservoir
 		{
 			reservoir.Candidate = DirectLightSampling::InvalidLightCandidate();
 			reservoir.ShapeSample = 0.0f.xx;
-			reservoir.WeightSum = 0.0f;
-			reservoir.TargetPdf = 0.0f;
-			reservoir.Valid = 0.0f;
+			RestirReservoirCommon::ClearSelectedWeight(reservoir.Weights);
 		}
 
 		return reservoir;
@@ -84,7 +69,7 @@ namespace DirectReservoir
 
 	float GetFinalWeight(Reservoir reservoir)
 	{
-		return IsValid(reservoir) ? reservoir.WeightSum / max(reservoir.M * reservoir.TargetPdf, MinPdf) : 0.0f;
+		return IsValid(reservoir) ? RestirReservoirCommon::NormalizeWeight(reservoir.Weights, MinPdf) : 0.0f;
 	}
 }
 

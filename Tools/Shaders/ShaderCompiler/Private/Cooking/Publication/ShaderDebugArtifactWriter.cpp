@@ -83,28 +83,29 @@ static void ValidateDebugExportJob(const ShaderCompileJob& job, const ShaderComp
 	}
 }
 
-Files::FilePublication ShaderDebugArtifactWriter::StageManifest(
-    const ShaderCookPipelinePlan& plan,
-    const ShaderCompileBatch& compileResults,
-    const GlobalShaderMap& map,
-    const CookedShaderLibrary& library,
-    const std::filesystem::path& mapPath,
-    const std::filesystem::path& libraryPath)
+std::filesystem::path ShaderDebugArtifactWriter::StageManifest(
+	const ShaderCookPipelinePlan& plan,
+	const ShaderCompileBatch& compileResults,
+	const GlobalShaderMap& map,
+	const CookedShaderLibrary& library,
+	const std::filesystem::path& mapPath,
+	const std::filesystem::path& libraryPath,
+	Files::FileSetPublisher& publisher)
 {
 	try
 	{
 		const auto toolchain = plan.jobs.empty() ? ShaderCompilerToolchain{} : ReadShaderCompilerToolchain();
 		const auto executableHash = toolchain.Files.empty() ? HashFile(Filesystem::GetExecutablePath()) : toolchain.Files.front().Sha256;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 		RecordSourceCandidate(executableHash);
-#endif
+		#endif
 		for (const auto& [path, contents] : plan.sources.GetFiles())
 		{
 			const auto sourcePath = "sources" / std::filesystem::path(path).relative_path();
 			[[maybe_unused]] const auto sha256 = WriteText(sourcePath, contents);
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+			#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 			VerifyCapturedSource(path, sha256);
-#endif
+			#endif
 		}
 
 		auto modules = nlohmann::json::object();
@@ -128,24 +129,24 @@ Files::FilePublication ShaderDebugArtifactWriter::StageManifest(
 			files.push_back({{"path", path}, {"sha256", receipt.Sha256}, {"bytes", receipt.Bytes}});
 		}
 		const nlohmann::json document{
-		    {"scope", plan.bSelectedFullCatalog ? "registered-catalog" : "compiled-selection"},
-		    {"globalShaderMapSha256", HashFile(mapPath)},
-		    {"cookedShaderLibrarySha256", HashFile(libraryPath)},
-		    {"shaderCompilerExecutableSha256", executableHash},
-		    {"compilerModules", std::move(modules)},
-		    {"jobs", std::move(jobs)},
-		    {"files", std::move(files)},
-		    {"nativeShaderIdentifiers", nullptr},
-		    {"nvidiaDebugInfoIdentifiers", nullptr},
-		    {"cpuPdbIdentity", nullptr}};
-		const auto manifest = m_directory / "shader-export.json";
-		const auto staged = Files::BuildTemporaryPath(manifest, ".pending");
+			{"scope", plan.bSelectedFullCatalog ? "registered-catalog" : "compiled-selection"},
+			{"globalShaderMapSha256", HashFile(mapPath)},
+			{"cookedShaderLibrarySha256", HashFile(libraryPath)},
+			{"shaderCompilerExecutableSha256", executableHash},
+			{"compilerModules", std::move(modules)},
+			{"jobs", std::move(jobs)},
+			{"files", std::move(files)},
+			{"nativeShaderIdentifiers", nullptr},
+			{"nvidiaDebugInfoIdentifiers", nullptr},
+			{"cpuPdbIdentity", nullptr}
+		};
+		const auto manifest = publisher.StageFile(m_directory / "shader-export.json");
 		std::string error;
-		if (!Files::TryWriteAllText(staged, document.dump(), error))
+		if (!Files::TryWriteAllText(manifest.StagedPath, document.dump(), error))
 		{
 			throw Diagnostics::Error(error);
 		}
-		return {.StagedPath = staged, .PublishedPath = manifest};
+		return manifest.PublishedPath;
 	}
 	catch (const nlohmann::json::exception&)
 	{

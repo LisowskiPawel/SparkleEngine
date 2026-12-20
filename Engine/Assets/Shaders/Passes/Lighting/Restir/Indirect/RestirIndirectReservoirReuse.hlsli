@@ -18,12 +18,8 @@ namespace IndirectReservoir
 	                   SamplerState skySampler,
 	                   inout Reservoir reservoir)
 	{
-		const float2 motionPixels = motionVectors.Load(int3(pixelCoord, 0)).xy;
-		const float2 previousPixel = MotionVectors::ReprojectToPreviousPixelCenter(pixelCoord, motionPixels, float2(extent.x, extent.y));
-		const int2 previousPixelCoord = int2(floor(previousPixel));
-		const bool bPreviousXInBounds = previousPixelCoord.x >= 0 && previousPixelCoord.x < int(extent.x);
-		const bool bPreviousYInBounds = previousPixelCoord.y >= 0 && previousPixelCoord.y < int(extent.y);
-		if (!bPreviousXInBounds || !bPreviousYInBounds)
+		int2 previousPixelCoord;
+		if (!MotionVectors::TryReprojectHistoryPixel(pixelCoord, extent, motionVectors, previousPixelCoord))
 		{
 			return;
 		}
@@ -58,9 +54,7 @@ namespace IndirectReservoir
 		for (uint sampleIndex = 0u; sampleIndex < RestirReservoirCommon::SpatialNeighborCount; ++sampleIndex)
 		{
 			const int2 neighborCoord = int2(pixelCoord) + RestirReservoirCommon::SpatialOffsets[(offsetStart + sampleIndex * 2u) & 7u];
-			const bool bNeighborXInBounds = neighborCoord.x >= 0 && neighborCoord.x < int(extent.x);
-			const bool bNeighborYInBounds = neighborCoord.y >= 0 && neighborCoord.y < int(extent.y);
-			if (!bNeighborXInBounds || !bNeighborYInBounds)
+			if (!IsPixelInBounds(neighborCoord, extent))
 			{
 				continue;
 			}

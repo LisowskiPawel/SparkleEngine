@@ -1,17 +1,16 @@
-#include "../PCH.h"
-#include "Streamline/StreamlineResourceInterop.h"
+﻿#include "Streamline/StreamlineResourceInterop.h"
 
-class StreamlineResourceTranslation final
+#include "Commands/RenderCommandContext.h"
+#include "FrameGraph/Builder/PassResourceBuilder.h"
+#include "FrameGraph/Execution/PassCommandContext.h"
+#include "RHI/Public/Interop/RhiInteropService.h"
+
+static void SetStreamlineResource(sl::Resource& resource, sl::SubresourceRange& range, ERhiBackendApi backendApi, const NativeTextureViewInfo& view) noexcept
 {
-public:
-	static sl::Resource BuildStreamlineTextureResource(ERhiBackendApi backendApi, const NativeTextureViewInfo& view) noexcept
+	resource = sl::Resource{sl::ResourceType::eTex2d, view.Resource.Value, view.NativeState};
+	if (backendApi == ERhiBackendApi::Vulkan)
 	{
-		if (backendApi != ERhiBackendApi::Vulkan)
-		{
-			return sl::Resource{sl::ResourceType::eTex2d, view.Resource.Value, view.NativeState};
-		}
-
-		sl::Resource resource{sl::ResourceType::eTex2d, view.Resource.Value, nullptr, view.View.Value, view.NativeState};
+		resource.view = view.View.Value;
 		resource.width = view.Width;
 		resource.height = view.Height;
 		resource.nativeFormat = view.NativeFormat;
@@ -19,37 +18,63 @@ public:
 		resource.arrayLayers = view.ArrayLayers;
 		resource.flags = view.NativeFlags;
 		resource.usage = view.NativeUsage;
-		return resource;
-	}
-
-	static sl::SubresourceRange BuildStreamlineSubresourceRange(const NativeTextureViewInfo& view) noexcept
-	{
-		sl::SubresourceRange range{};
 		range.aspectMask = view.SubresourceAspectMask;
 		range.baseMipLevel = view.SubresourceBaseMipLevel;
 		range.levelCount = view.SubresourceLevelCount;
 		range.baseArrayLayer = view.SubresourceBaseArrayLayer;
 		range.layerCount = view.SubresourceLayerCount;
-		return range;
+		resource.next = &range;
 	}
-};
+}
 
-StreamlineTaggedTextureResource::StreamlineTaggedTextureResource(ERhiBackendApi backendApi, const NativeTextureViewInfo& view) noexcept :
-    m_resource(StreamlineResourceTranslation::BuildStreamlineTextureResource(backendApi, view)),
-    m_subresourceRange(StreamlineResourceTranslation::BuildStreamlineSubresourceRange(view))
+void DeclareStreamlineTextures(PassResourceBuilder& builder, std::span<const StreamlineTextureBinding> textures) noexcept
 {
-	if (backendApi == ERhiBackendApi::Vulkan)
+	for (const StreamlineTextureBinding& texture : textures)
 	{
-		m_resource.next = &m_subresourceRange;
+		const ResourceUsage usage = texture.IsOutput() ? ResourceUsage::UnorderedAccess : ResourceUsage::ShaderRead;
+		builder.DeclareUsage(texture.Texture.GetResourceHandle(), usage, texture.Name);
 	}
 }
 
-sl::Extent BuildStreamlineExtent(RenderViewportExtent extent) noexcept
+bool StreamlineFrameResources::Resolve(PassCommandContext& context, const char* reason, std::span<const StreamlineTextureBinding> textures) noexcept
 {
-	return sl::Extent{.top = 0, .left = 0, .width = extent.Width, .height = extent.Height};
+	m_textureCount = 0;
+	if (textures.size() > m_tags.size())
+	{
+		return false;
+	}
+
+	RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+	const RhiNativeInteropRequest request{.Consumer = ERhiNativeInteropConsumer::ExternalProvider, .Reason = reason};
+	const ERhiBackendApi backendApi = commandList.GetBackendApi();
+	m_commandList = commandList.GetNativeHandle(request);
+	if (!m_commandList)
+	{
+		return false;
+	}
+
+	for (std::size_t index = 0; index < textures.size(); ++index)
+	{
+		const StreamlineTextureBinding& texture = textures[index];
+		const ResourceState state = texture.IsOutput() ? ResourceState::UnorderedAccess : ResourceState::ShaderResource;
+		const NativeTextureViewInfo view = context.Resources.ResolveNativeTextureView(texture.Texture, state, request);
+		const bool bValidView = backendApi == ERhiBackendApi::Vulkan ? static_cast<bool>(view) : static_cast<bool>(view.Resource);
+		if (!bValidView)
+		{
+			return false;
+		}
+
+		SetStreamlineResource(m_resources[index], m_ranges[index], backendApi, view);
+		const sl::Extent extent{.top = 0, .left = 0, .width = texture.Extent.Width, .height = texture.Extent.Height};
+		m_tags[index] = sl::ResourceTag{&m_resources[index], texture.Tag, sl::ResourceLifecycle::eValidUntilEvaluate, &extent};
+	}
+
+	m_textureCount = static_cast<std::uint32_t>(textures.size());
+	return true;
 }
 
-bool IsStreamlineTextureViewValid(ERhiBackendApi backendApi, const NativeTextureViewInfo& view) noexcept
+sl::Result StreamlineFrameResources::TagForFrame(const sl::FrameToken& token, sl::ViewportHandle viewport) const noexcept
 {
-	return backendApi == ERhiBackendApi::Vulkan ? static_cast<bool>(view) : static_cast<bool>(view.Resource);
+	auto* commandBuffer = static_cast<sl::CommandBuffer*>(m_commandList.Value);
+	return slSetTagForFrame(token, viewport, m_tags.data(), m_textureCount, commandBuffer);
 }

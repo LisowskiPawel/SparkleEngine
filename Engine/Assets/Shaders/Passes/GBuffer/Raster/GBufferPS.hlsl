@@ -21,15 +21,17 @@ void main(in PS::Input input, out GBufferOutput output)
 {
 	PS::PrepareInput(input);
 
-	const RasterMaterial::Properties material = RasterMaterial::Sample(input);
+	const MaterialShaderData material = SceneMaterials[MaterialSlot];
+	const MaterialSurfaceSample surface = RasterMaterial::Sample(material, input.TexCoord);
+	const float3 normalWorld = RasterMaterial::ComputeWorldNormal(input, surface.NormalTangent);
 
-	output.BaseColor = GBufferPacking::PackBaseColor(material.BaseColor, material.Alpha, material.AlphaMode);
-	output.WorldNormal = GBufferPacking::PackWorldNormal(material.NormalWorld);
+	output.BaseColor = GBufferPacking::PackBaseColor(surface.BaseColor.rgb, surface.BaseColor.a, material.AlphaMode);
+	output.WorldNormal = GBufferPacking::PackWorldNormal(normalWorld);
 	const float3 worldTangent = OrthonormalizeTangent(input.TangentWorld.xyz, input.NormalWorld);
 	output.WorldTangent = GBufferPacking::PackWorldTangent(input.bIsFrontFace ? worldTangent : -worldTangent);
-	output.Material = GBufferPacking::PackMaterial(material.Metallic, material.Roughness, material.AmbientOcclusion, material.DielectricF0);
-	output.Emissive = GBufferPacking::PackEmissive(material.Emissive);
-	output.Subsurface = GBufferPacking::PackSubsurface(material.SubsurfaceColor, material.SubsurfaceStrength);
+	output.Material = GBufferPacking::PackMaterial(surface.Metallic, surface.Roughness, surface.AmbientOcclusion, saturate(material.F0));
+	output.Emissive = GBufferPacking::PackEmissive(surface.Emissive);
+	output.Subsurface = GBufferPacking::PackSubsurface(surface.SubsurfaceColor, surface.SubsurfaceStrength);
 
 	output.InstanceIdentity = GBufferWriteInstanceIdentity != 0u ? input.GpuSceneSlot + 1u : 0u;
 	output.MotionVector = MotionVectors::ComputeRaster(input.Position.xy, input.PrevClipPosition, ViewportSize);

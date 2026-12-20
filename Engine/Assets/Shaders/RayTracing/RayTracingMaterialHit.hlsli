@@ -33,7 +33,7 @@ RayTracingHitSurfaceData ReconstructRayTracingHitSurface(RayTracingTraceResult t
 
 	const float2 texCoord0 = InterpolateRayTracingTexCoord0(evaluatedTriangle);
 	const float4 vertexColor = InterpolateRayTracingColor(evaluatedTriangle);
-	const RayTracingMaterialSample material = SampleRayTracingMaterial(evaluatedTriangle.Material, texCoord0, vertexColor, EmissiveEnabled != 0u);
+	const MaterialSurfaceSample material = SampleRayTracingMaterial(evaluatedTriangle.Material, texCoord0, vertexColor, EmissiveEnabled != 0u);
 
 	float3 shadingNormal = TransformTangentNormalToWorld(material.NormalTangent, vertexNormal, tangentWorld, bitangentWorld);
 	shadingNormal *= faceSign;

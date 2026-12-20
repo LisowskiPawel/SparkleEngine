@@ -7,9 +7,11 @@
 #include "Memory/RhiMemoryTypes.h"
 #include "Resources/RhiResourceDesc.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <d3d12.h>
 #include <memory>
+#include <span>
 #include <string_view>
 
 struct ID3D12Device;
@@ -29,32 +31,38 @@ public:
 	void SetCurrentFrameIndex(std::uint32_t frameIndex) noexcept;
 	RhiMemoryUsageSnapshot CreateMemoryUsageSnapshot() const;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateTexture(
-	    const D3D12_RESOURCE_DESC& resourceDesc,
-	    D3D12_RESOURCE_STATES initialState,
-	    const D3D12_CLEAR_VALUE* optimizedClearValue,
-	    RhiMemoryCategory category,
-	    RhiMemoryResidencyClass residencyClass,
-	    std::wstring_view debugName) noexcept;
+		const D3D12_RESOURCE_DESC& resourceDesc,
+		D3D12_RESOURCE_STATES initialState,
+		const D3D12_CLEAR_VALUE* optimizedClearValue,
+		RhiMemoryCategory category,
+		RhiMemoryResidencyClass residencyClass,
+		std::wstring_view debugName) noexcept;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateBuffer(
-	    const D3D12_RESOURCE_DESC& resourceDesc,
-	    D3D12_RESOURCE_STATES initialState,
-	    RhiMemoryCategory category,
-	    RhiMemoryResidencyClass residencyClass,
-	    std::wstring_view debugName) noexcept;
+		const D3D12_RESOURCE_DESC& resourceDesc,
+		D3D12_RESOURCE_STATES initialState,
+		RhiMemoryCategory category,
+		RhiMemoryResidencyClass residencyClass,
+		std::wstring_view debugName) noexcept;
+	std::unique_ptr<D3D12GpuAllocationRecord> CreateInitializedUploadBuffer(
+		std::span<const std::byte> bytes,
+		RhiMemoryCategory category,
+		std::wstring_view debugName,
+		std::uint64_t alignment = 0,
+		HRESULT* mapStatus = nullptr) noexcept;
 	std::unique_ptr<D3D12GpuHeapRecord> CreateTransientHeap(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName) noexcept;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateAliasingTexture(
-	    D3D12GpuHeapRecord& heap,
-	    std::uint64_t heapOffset,
-	    const D3D12_RESOURCE_DESC& resourceDesc,
-	    D3D12_RESOURCE_STATES initialState,
-	    const D3D12_CLEAR_VALUE* optimizedClearValue,
-	    std::wstring_view debugName) noexcept;
+		D3D12GpuHeapRecord& heap,
+		std::uint64_t heapOffset,
+		const D3D12_RESOURCE_DESC& resourceDesc,
+		D3D12_RESOURCE_STATES initialState,
+		const D3D12_CLEAR_VALUE* optimizedClearValue,
+		std::wstring_view debugName) noexcept;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateAliasingBuffer(
-	    D3D12GpuHeapRecord& heap,
-	    std::uint64_t heapOffset,
-	    const D3D12_RESOURCE_DESC& resourceDesc,
-	    D3D12_RESOURCE_STATES initialState,
-	    std::wstring_view debugName) noexcept;
+		D3D12GpuHeapRecord& heap,
+		std::uint64_t heapOffset,
+		const D3D12_RESOURCE_DESC& resourceDesc,
+		D3D12_RESOURCE_STATES initialState,
+		std::wstring_view debugName) noexcept;
 
 private:
 	friend class D3D12RenderDeviceServices;
@@ -63,19 +71,19 @@ private:
 
 	struct Impl;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateResource(
-	    const D3D12_RESOURCE_DESC& resourceDesc,
-	    D3D12_RESOURCE_STATES initialState,
-	    const D3D12_CLEAR_VALUE* optimizedClearValue,
-	    RhiMemoryCategory category,
-	    RhiMemoryResidencyClass residencyClass,
-	    std::wstring_view debugName) noexcept;
+		const D3D12_RESOURCE_DESC& resourceDesc,
+		D3D12_RESOURCE_STATES initialState,
+		const D3D12_CLEAR_VALUE* optimizedClearValue,
+		RhiMemoryCategory category,
+		RhiMemoryResidencyClass residencyClass,
+		std::wstring_view debugName) noexcept;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateAliasingResource(
-	    D3D12GpuHeapRecord& heap,
-	    std::uint64_t heapOffset,
-	    const D3D12_RESOURCE_DESC& resourceDesc,
-	    D3D12_RESOURCE_STATES initialState,
-	    const D3D12_CLEAR_VALUE* optimizedClearValue,
-	    std::wstring_view debugName) noexcept;
+		D3D12GpuHeapRecord& heap,
+		std::uint64_t heapOffset,
+		const D3D12_RESOURCE_DESC& resourceDesc,
+		D3D12_RESOURCE_STATES initialState,
+		const D3D12_CLEAR_VALUE* optimizedClearValue,
+		std::wstring_view debugName) noexcept;
 	static D3D12_HEAP_TYPE ToHeapType(RhiMemoryResidencyClass residencyClass) noexcept;
 	static D3D12_HEAP_FLAGS ToTransientHeapFlags(RhiTransientAllocationPool pool) noexcept;
 	void RegisterAllocationRecord(D3D12GpuAllocationRecord& record) noexcept;

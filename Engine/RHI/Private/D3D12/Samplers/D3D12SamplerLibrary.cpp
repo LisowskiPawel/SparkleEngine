@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "D3D12/Samplers/D3D12SamplerLibrary.h"
+#include "D3D12/Descriptors/D3D12DescriptorService.h"
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/D3D12TypeConversions.h"
 
@@ -29,9 +30,10 @@ static const std::array<RhiSamplerDesc, SharedSamplerCount>& GetSharedSamplerDes
 		}
 
 		descriptions[index++] = {
-		    .MinMagFilter = RhiSamplerMinMagFilter::Linear,
-		    .MipFilter = RhiSamplerMipFilter::None,
-		    .Address = {.U = RhiSamplerAddressMode::Wrap, .V = RhiSamplerAddressMode::Clamp, .W = RhiSamplerAddressMode::Clamp}};
+			.MinMagFilter = RhiSamplerMinMagFilter::Linear,
+			.MipFilter = RhiSamplerMipFilter::None,
+			.Address = {.U = RhiSamplerAddressMode::Wrap, .V = RhiSamplerAddressMode::Clamp, .W = RhiSamplerAddressMode::Clamp}
+		};
 
 		for (const auto anisotropy : {RhiSamplerAnisotropy::X2, RhiSamplerAnisotropy::X4, RhiSamplerAnisotropy::X8, RhiSamplerAnisotropy::X16})
 		{
@@ -76,9 +78,9 @@ bool D3D12SamplerLibrary::TryGetSlot(const RhiSamplerDesc& samplerDesc, std::uin
 	return true;
 }
 
-D3D12SamplerLibrary::D3D12SamplerLibrary(D3D12Rhi& rhi, RhiDescriptorService& descriptorService) :
-    m_rhi(&rhi),
-    m_descriptorService(&descriptorService)
+D3D12SamplerLibrary::D3D12SamplerLibrary(D3D12Rhi& rhi, D3D12DescriptorService& descriptorService) :
+	m_rhi(&rhi),
+	m_descriptorService(&descriptorService)
 {
 	const auto& samplers = GetSharedSamplerDescs();
 	const auto samplerCount = static_cast<std::uint32_t>(samplers.size());

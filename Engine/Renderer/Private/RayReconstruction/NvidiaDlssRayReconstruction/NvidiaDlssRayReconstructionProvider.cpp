@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "RayReconstruction/NvidiaDlssRayReconstruction/NvidiaDlssRayReconstructionProvider.h"
 
 #include "RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionEvaluation.h"
@@ -6,8 +5,6 @@
 #include "Streamline/StreamlineFeatureSupport.h"
 
 #include <sl.h>
-#include <sl_dlss.h>
-#include <sl_dlss_d.h>
 
 class NvidiaDlssRayReconstructionProviderConstants final
 {
@@ -31,7 +28,7 @@ void NvidiaDlssRayReconstructionProvider::SetupFrame(const ImageProviderFrameInp
 	m_frameState.SetupFrame(frameInput);
 }
 
-bool NvidiaDlssRayReconstructionProvider::Evaluate(const RayReconstructionEvaluationDesc& evaluation)
+bool NvidiaDlssRayReconstructionProvider::Evaluate(const StreamlineFrameResources& resources, RenderViewportExtent outputExtent)
 {
 	if (!m_bInitialized || !m_frameState.IsValid())
 	{
@@ -39,10 +36,11 @@ bool NvidiaDlssRayReconstructionProvider::Evaluate(const RayReconstructionEvalua
 	}
 
 	return EvaluateStreamlineRayReconstructionFrame(
-	    m_frameState.GetFrameInput(),
-	    EUpscalerQualityMode::NativeAA,
-	    sl::ViewportHandle{NvidiaDlssRayReconstructionProviderConstants::kRayReconstructionViewportId},
-	    evaluation);
+		m_frameState.GetFrameInput(),
+		EUpscalerQualityMode::NativeAA,
+		sl::ViewportHandle{NvidiaDlssRayReconstructionProviderConstants::kRayReconstructionViewportId},
+		resources,
+		outputExtent);
 }
 
 void NvidiaDlssRayReconstructionProvider::Shutdown() noexcept

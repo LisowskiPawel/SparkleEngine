@@ -119,6 +119,7 @@ namespace Files
 		{
 			DiscardFileSetBackups(replacements);
 			ClearPublicationMarkers(markedRoots);
+			replacements.clear();
 		}
 		catch (const std::exception& error)
 		{

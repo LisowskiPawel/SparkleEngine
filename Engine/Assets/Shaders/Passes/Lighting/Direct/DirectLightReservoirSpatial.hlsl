@@ -20,22 +20,16 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	}
 
 	const DirectReservoir::Surface surface = DirectReservoir::LoadSurface(pixelCoord);
-	if (!surface.bValid)
+	DirectReservoir::Reservoir reservoir = DirectReservoir::EmptyReservoir();
+	if (surface.bValid)
 	{
-		const DirectReservoir::Reservoir emptyReservoir = DirectReservoir::EmptyReservoir();
-		CurrentReservoirSample[pixelCoord] = DirectReservoir::PackReservoirSample(emptyReservoir);
-		CurrentReservoirWeight[pixelCoord] = DirectReservoir::PackReservoirWeight(emptyReservoir);
-		CurrentReservoirSurface[pixelCoord] = 0.0f.xxxx;
-		return;
+		const float4 samplePayload = TemporalReservoirSample.Load(int3(pixelCoord, 0));
+		const float4 weightPayload = TemporalReservoirWeight.Load(int3(pixelCoord, 0));
+		reservoir = DirectReservoir::UnpackReservoir(samplePayload, weightPayload);
+		DirectReservoir::ReuseSpatial(pixelCoord, uint2(width, height), surface, TemporalReservoirSample, TemporalReservoirWeight, reservoir);
 	}
 
-	const float4 samplePayload = TemporalReservoirSample.Load(int3(pixelCoord, 0));
-	const float4 weightPayload = TemporalReservoirWeight.Load(int3(pixelCoord, 0));
-	DirectReservoir::Reservoir reservoir = DirectReservoir::UnpackReservoir(samplePayload, weightPayload);
-
-	DirectReservoir::ReuseSpatial(pixelCoord, uint2(width, height), surface, TemporalReservoirSample, TemporalReservoirWeight, reservoir);
-
 	CurrentReservoirSample[pixelCoord] = DirectReservoir::PackReservoirSample(reservoir);
-	CurrentReservoirWeight[pixelCoord] = DirectReservoir::PackReservoirWeight(reservoir);
+	CurrentReservoirWeight[pixelCoord] = RestirReservoirCommon::PackWeights(reservoir.Weights);
 	CurrentReservoirSurface[pixelCoord] = DirectReservoir::PackSurface(surface);
 }

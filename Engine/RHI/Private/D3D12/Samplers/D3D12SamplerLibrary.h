@@ -1,16 +1,18 @@
 #pragma once
 
-#include "Descriptors/RhiDescriptorService.h"
+#include "Descriptors/RhiDescriptorHandles.h"
+#include "Samplers/RhiSamplerDesc.h"
 #include <d3d12.h>
 
 #include <cstdint>
 
+class D3D12DescriptorService;
 class D3D12Rhi;
 
 class D3D12SamplerLibrary
 {
 public:
-	D3D12SamplerLibrary(D3D12Rhi& rhi, RhiDescriptorService& descriptorService);
+	D3D12SamplerLibrary(D3D12Rhi& rhi, D3D12DescriptorService& descriptorService);
 	~D3D12SamplerLibrary() noexcept;
 
 	D3D12SamplerLibrary(const D3D12SamplerLibrary&) = delete;
@@ -28,6 +30,6 @@ private:
 	static D3D12_TEXTURE_ADDRESS_MODE ToD3D12Address(RhiSamplerAddressMode address);
 
 	D3D12Rhi* m_rhi = nullptr;
-	RhiDescriptorService* m_descriptorService = nullptr;
+	D3D12DescriptorService* m_descriptorService = nullptr;
 	RhiDescriptorTableHandle m_tableHandle = {};
 };

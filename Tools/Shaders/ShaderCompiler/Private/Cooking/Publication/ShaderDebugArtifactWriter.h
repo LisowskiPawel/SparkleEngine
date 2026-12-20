@@ -25,13 +25,14 @@ class ShaderDebugArtifactWriter final
 public:
 	explicit ShaderDebugArtifactWriter(const std::filesystem::path& rootDirectory);
 
-	Files::FilePublication StageManifest(
-	    const ShaderCookPipelinePlan& plan,
-	    const ShaderCompileBatch& compileResults,
-	    const GlobalShaderMap& map,
-	    const CookedShaderLibrary& library,
-	    const std::filesystem::path& mapPath,
-	    const std::filesystem::path& libraryPath);
+	std::filesystem::path StageManifest(
+		const ShaderCookPipelinePlan& plan,
+		const ShaderCompileBatch& compileResults,
+		const GlobalShaderMap& map,
+		const CookedShaderLibrary& library,
+		const std::filesystem::path& mapPath,
+		const std::filesystem::path& libraryPath,
+		Files::FileSetPublisher& publisher);
 
 private:
 	struct FileReceipt
@@ -46,14 +47,14 @@ private:
 	std::string WriteText(const std::filesystem::path& relativePath, std::string_view contents);
 	static std::string HashFile(const std::filesystem::path& path);
 
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	void RecordSourceCandidate(std::string_view executableHash);
 	void VerifyCapturedSource(std::string_view virtualPath, std::string_view hash) const;
-#endif
+	#endif
 
 	std::filesystem::path m_directory;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::map<std::wstring, std::optional<std::string>> m_sourceFileHashes;
-#endif
+	#endif
 	std::map<std::string, FileReceipt> m_files;
 };

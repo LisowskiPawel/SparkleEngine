@@ -1,36 +1,48 @@
-#pragma once
+﻿#pragma once
 
-#include "RHI/Public/Core/RhiBackendApi.h"
+#include "FrameGraph/FrameGraphTextureHandle.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "Viewport/ViewportContracts.h"
 
+#include <array>
+#include <span>
 #include <sl.h>
 
-// Keeps a Streamline resource and its optional Vulkan subresource range in one
-// stable object so feature-specific tag builders do not duplicate backend rules.
-class StreamlineTaggedTextureResource final
+class PassResourceBuilder;
+struct PassCommandContext;
+
+struct StreamlineTextureBinding final
 {
-public:
-	StreamlineTaggedTextureResource(ERhiBackendApi backendApi, const NativeTextureViewInfo& view) noexcept;
+	FrameGraphTextureHandle Texture;
+	sl::BufferType Tag;
+	RenderViewportExtent Extent;
+	const char* Name;
 
-	StreamlineTaggedTextureResource(const StreamlineTaggedTextureResource&) = delete;
-	StreamlineTaggedTextureResource& operator=(const StreamlineTaggedTextureResource&) = delete;
-	StreamlineTaggedTextureResource(StreamlineTaggedTextureResource&&) = delete;
-	StreamlineTaggedTextureResource& operator=(StreamlineTaggedTextureResource&&) = delete;
-
-	sl::Resource* Get() noexcept { return &m_resource; }
-
-private:
-	sl::Resource m_resource = {};
-
-	sl::SubresourceRange m_subresourceRange = {};
+	bool IsOutput() const noexcept { return Tag == sl::kBufferTypeScalingOutputColor; }
 };
 
-bool IsStreamlineTextureViewValid(ERhiBackendApi backendApi, const NativeTextureViewInfo& view) noexcept;
+void DeclareStreamlineTextures(PassResourceBuilder& builder, std::span<const StreamlineTextureBinding> textures) noexcept;
 
-template <typename... TViews> bool AreStreamlineTextureViewsValid(ERhiBackendApi backendApi, const TViews&... views) noexcept
+class StreamlineFrameResources final
 {
-	return (IsStreamlineTextureViewValid(backendApi, views) && ...);
-}
+public:
+	StreamlineFrameResources() noexcept = default;
+	StreamlineFrameResources(const StreamlineFrameResources&) = delete;
+	StreamlineFrameResources& operator=(const StreamlineFrameResources&) = delete;
 
-sl::Extent BuildStreamlineExtent(RenderViewportExtent extent) noexcept;
+	bool Resolve(PassCommandContext& context, const char* reason, std::span<const StreamlineTextureBinding> textures) noexcept;
+	sl::Result TagForFrame(const sl::FrameToken& token, sl::ViewportHandle viewport) const noexcept;
+
+	NativeGraphicsCommandListHandle GetCommandList() const noexcept { return m_commandList; }
+
+private:
+	// Ray Reconstruction has the largest set of textures. Keep SDK tag pointers
+	// stable through evaluation without allocating during command recording.
+	static constexpr std::size_t MaximumTextureCount = 10;
+
+	std::array<sl::Resource, MaximumTextureCount> m_resources;
+	std::array<sl::SubresourceRange, MaximumTextureCount> m_ranges;
+	std::array<sl::ResourceTag, MaximumTextureCount> m_tags;
+	NativeGraphicsCommandListHandle m_commandList = {};
+	std::uint32_t m_textureCount = 0;
+};

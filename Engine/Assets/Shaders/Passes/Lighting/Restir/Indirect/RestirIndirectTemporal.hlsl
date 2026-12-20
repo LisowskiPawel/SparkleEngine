@@ -50,5 +50,5 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	}
 
 	TemporalReservoirSampleTexture[pixelCoord] = IndirectReservoir::PackSample(reservoir);
-	TemporalReservoirWeightTexture[pixelCoord] = IndirectReservoir::PackWeight(reservoir);
+	TemporalReservoirWeightTexture[pixelCoord] = RestirReservoirCommon::PackWeights(reservoir.Weights);
 }

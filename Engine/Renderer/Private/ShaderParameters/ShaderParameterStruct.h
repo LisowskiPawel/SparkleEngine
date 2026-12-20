@@ -1,9 +1,9 @@
 #pragma once
 
 #if defined(SPARKLE_SHADER_CONTRACTS_ONLY)
-  #include "ShaderParameterFields.h"
+#include "ShaderParameterFields.h"
 #else
-  #include "ShaderParameterStructBuilder.h"
+#include "ShaderParameterStructBuilder.h"
 #endif
 #include "RHI/Public/Shaders/Authoring/ShaderParameterStruct.h"
 
@@ -19,12 +19,12 @@ struct SceneLightingUniformData;
 struct SkyUniformData;
 
 template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::disjunction_v<
-    std::is_same<T, FrameUniformData>,
-    std::is_same<T, ViewUniformData>,
-    std::is_same<T, ViewCameraUniformData>,
-    std::is_same<T, ViewTemporalUniformData>,
-    std::is_same<T, SceneLightingUniformData>,
-    std::is_same<T, SkyUniformData>>;
+	std::is_same<T, FrameUniformData>,
+	std::is_same<T, ViewUniformData>,
+	std::is_same<T, ViewCameraUniformData>,
+	std::is_same<T, ViewTemporalUniformData>,
+	std::is_same<T, SceneLightingUniformData>,
+	std::is_same<T, SkyUniformData>>;
 
 template <typename TResource, std::size_t ArrayCount = 1> struct ShaderTextureSRVField;
 
@@ -74,20 +74,20 @@ template <typename TValue> struct ShaderBufferUAVField<RWStructuredBuffer<TValue
 		}
 
 #if defined(SPARKLE_SHADER_CONTRACTS_ONLY)
-  #define SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, Visibility)
-  #define SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, Visibility)
+#define SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, Visibility)
+#define SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, Visibility)
 #else
-  #define SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, Visibility) \
+#define SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, Visibility) \
 	  inline static const ::ShaderParameterFieldAutoRegister<ThisShaderParameterStruct, decltype(Name)> AutoRegisterGraphParameter_##Name { #Name, &ThisShaderParameterStruct::Name, Visibility }
 
-  #define SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, Visibility) \
+#define SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, Visibility) \
 	  inline static const ::ShaderParameterFieldAutoRegister<ThisShaderParameterStruct, decltype(Name)> AutoRegisterGraphParameter_##Name { #Name, &ThisShaderParameterStruct::Name, Visibility, false }
 #endif
 
 #if defined(SPARKLE_SHADER_CONTRACTS_ONLY)
-  #define SPARKLE_REGISTER_SHADER_VALUE(Name)
+#define SPARKLE_REGISTER_SHADER_VALUE(Name)
 #else
-  #define SPARKLE_REGISTER_SHADER_VALUE(Name) \
+#define SPARKLE_REGISTER_SHADER_VALUE(Name) \
 	  inline static const ::ShaderParameterValueAutoRegister<ThisShaderParameterStruct, decltype(Name)> AutoRegisterValueField_##Name{#Name, &ThisShaderParameterStruct::Name};
 #endif
 
@@ -177,8 +177,8 @@ template <typename TValue> struct ShaderBufferUAVField<RWStructuredBuffer<TValue
 	    AutoRegisterParameter_##Name{#Name, ::CookedShaderResourceKind::StructuredBuffer, ::CookedShaderResourceDimension::Buffer, 1u, 0u, 0u}; \
 	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
 
-#define SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(ValueType, Name)                                                                                   \
-	typename ::ShaderBufferSRVField<::StructuredBuffer<ValueType>>::Type Name{};                                                                \
+#define SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(Name)                                                                                              \
+	::ShaderBufferDescriptorSRV Name{};                                                                                                         \
 	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct>                                                      \
 	    AutoRegisterParameter_##Name{#Name, ::CookedShaderResourceKind::StructuredBuffer, ::CookedShaderResourceDimension::Buffer, 1u, 0u, 0u}; \
 	SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);

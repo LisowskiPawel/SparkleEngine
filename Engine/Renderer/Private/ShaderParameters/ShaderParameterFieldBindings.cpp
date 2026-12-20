@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "ShaderParameters/ShaderParameterFields.h"
 
 ShaderTexture2DSRV::ShaderTexture2DSRV() = default;
@@ -9,6 +7,11 @@ ShaderSamplerSet::ShaderSamplerSet() = default;
 bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderTexture2DSRV& field)
 {
 	return parameterSet.SetShaderResourceView(name, field.GetDescriptorTable());
+}
+
+bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderBufferDescriptorSRV& field)
+{
+	return parameterSet.SetShaderResourceView(name, field.GetView());
 }
 
 bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderAccelerationStructure& field)

@@ -21,14 +21,13 @@ void BindComputeShaderPass(
 	const FrameGraphResourceCommands& resources,
 	const RenderBindingLayout& bindingLayout,
 	const RenderPipeline& pipeline,
-	const PassParameterSet& parameterSet,
-	const PassBindingOverrides* overrides) noexcept
+	const PassParameterSet& parameterSet) noexcept
 {
 	resources.BindGlobalDescriptorState(commandList);
 
 	commandList.SetPipeline(pipeline);
 
-	BindPassParameters(commandList, resources, bindingLayout, parameterSet, BindingDomain::Compute, overrides);
+	BindPassParameters(commandList, resources, bindingLayout, parameterSet, ERhiBindPoint::Compute);
 }
 
 void BindRasterShaderPass(
@@ -36,14 +35,13 @@ void BindRasterShaderPass(
 	const FrameGraphResourceCommands& resources,
 	const RenderBindingLayout& bindingLayout,
 	const RenderPipeline& pipeline,
-	const PassParameterSet& parameterSet,
-	const PassBindingOverrides* overrides) noexcept
+	const PassParameterSet& parameterSet) noexcept
 {
 	resources.BindGlobalDescriptorState(commandList);
 
 	commandList.SetPipeline(pipeline);
 
-	BindPassParameters(commandList, resources, bindingLayout, parameterSet, BindingDomain::Graphics, overrides);
+	BindPassParameters(commandList, resources, bindingLayout, parameterSet, ERhiBindPoint::Graphics);
 }
 
 void BindRayTracingShaderPass(
@@ -55,5 +53,5 @@ void BindRayTracingShaderPass(
 {
 	resources.BindGlobalDescriptorState(commandList);
 	commandList.SetRayTracingPipeline(pipeline);
-	BindPassParameters(commandList, resources, bindingLayout, parameterSet, BindingDomain::RayTracing);
+	BindPassParameters(commandList, resources, bindingLayout, parameterSet, ERhiBindPoint::RayTracing);
 }

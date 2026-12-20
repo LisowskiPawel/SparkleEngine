@@ -122,13 +122,6 @@ RhiRasterizerState GBufferMeshPass::ResolveRasterizerState(const MaterialData& m
 	};
 }
 
-static PassBindingOverrides PrepareDrawBindings(const GpuMesh& mesh)
-{
-	PassBindingOverrides overrides;
-	overrides.SetDescriptorTable("SkinInfluences", mesh.GetSkinInfluencesShaderResourceView());
-	return overrides;
-}
-
 void GBufferMeshPass::DrawBatch(
 	const FrameGraphResourceCommands& resources,
 	RenderCommandContext& commandContext,
@@ -142,9 +135,10 @@ void GBufferMeshPass::DrawBatch(
 
 	DrawParameterInstance drawParameters(drawParameterMetadata);
 	ConfigureDrawParameters(passParameters, draw.FirstInstance, drawParameters);
+	drawParameters->Vertex.SkinInfluences = mesh.GetSkinInfluencesShaderResourceView();
 	BindMaterial(drawParameters, draw);
 
-	BindRasterShaderPass(commandList, resources, draw.BindingLayout.get(), draw.Pipeline.get(), drawParameters.GetPassParameterSet(), &draw.BindingOverrides);
+	BindRasterShaderPass(commandList, resources, draw.BindingLayout.get(), draw.Pipeline.get(), drawParameters.GetPassParameterSet());
 
 	commandContext.DrawIndexedInstanced(mesh.GetIndexCount(), draw.InstanceCount, 0, 0, 0);
 }
@@ -213,7 +207,6 @@ GBufferMeshPass::PreparedDraw GBufferMeshPass::PrepareBatchDraw(
 		.InstanceCount = batch.instanceCount,
 		.MaterialSlot = batch.materialSlot,
 		.MaterialTextures = material.rasterTextureTable.Table,
-		.BindingOverrides = PrepareDrawBindings(mesh),
 		.BindingLayout = std::ref(pipeline.BindingLayout),
 		.Pipeline = std::ref(pipeline.Pipeline)
 	};

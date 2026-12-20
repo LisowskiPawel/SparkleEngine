@@ -1,7 +1,8 @@
 #include "PCH.h"
+#include "D3D12/D3DX12Includes.h"
 #include "D3D12/Diagnostics/D3D12Verify.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
+#include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
 #endif
 
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
@@ -14,6 +15,7 @@
 #include <D3D12MemAlloc.h>
 
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -30,8 +32,8 @@ struct D3D12GpuMemoryAllocator::Impl
 };
 
 D3D12GpuMemoryAllocator::D3D12GpuMemoryAllocator(IDXGIAdapter* adapter, ID3D12Device* device) noexcept :
-    m_impl(std::make_unique<Impl>()),
-    m_recordingResources(std::make_unique<D3D12RecordingResourceTable>())
+	m_impl(std::make_unique<Impl>()),
+	m_recordingResources(std::make_unique<D3D12RecordingResourceTable>())
 {
 	if (adapter == nullptr || device == nullptr)
 	{
@@ -73,31 +75,68 @@ RhiMemoryUsageSnapshot D3D12GpuMemoryAllocator::CreateMemoryUsageSnapshot() cons
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateTexture(
-    const D3D12_RESOURCE_DESC& resourceDesc,
-    D3D12_RESOURCE_STATES initialState,
-    const D3D12_CLEAR_VALUE* optimizedClearValue,
-    RhiMemoryCategory category,
-    RhiMemoryResidencyClass residencyClass,
-    std::wstring_view debugName) noexcept
+	const D3D12_RESOURCE_DESC& resourceDesc,
+	D3D12_RESOURCE_STATES initialState,
+	const D3D12_CLEAR_VALUE* optimizedClearValue,
+	RhiMemoryCategory category,
+	RhiMemoryResidencyClass residencyClass,
+	std::wstring_view debugName) noexcept
 {
 	return CreateResource(resourceDesc, initialState, optimizedClearValue, category, residencyClass, debugName);
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateBuffer(
-    const D3D12_RESOURCE_DESC& resourceDesc,
-    D3D12_RESOURCE_STATES initialState,
-    RhiMemoryCategory category,
-    RhiMemoryResidencyClass residencyClass,
-    std::wstring_view debugName) noexcept
+	const D3D12_RESOURCE_DESC& resourceDesc,
+	D3D12_RESOURCE_STATES initialState,
+	RhiMemoryCategory category,
+	RhiMemoryResidencyClass residencyClass,
+	std::wstring_view debugName) noexcept
 {
 	return CreateResource(resourceDesc, initialState, nullptr, category, residencyClass, debugName);
 }
 
+std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateInitializedUploadBuffer(
+	std::span<const std::byte> bytes,
+	RhiMemoryCategory category,
+	std::wstring_view debugName,
+	std::uint64_t alignment,
+	HRESULT* mapStatus) noexcept
+{
+	if (bytes.empty())
+	{
+		return {};
+	}
+
+	const auto desc = CD3DX12_RESOURCE_DESC::Buffer(bytes.size(), D3D12_RESOURCE_FLAG_NONE, alignment);
+	auto allocation = CreateBuffer(desc, D3D12_RESOURCE_STATE_GENERIC_READ, category, RhiMemoryResidencyClass::HostUpload, debugName);
+	if (!allocation || !allocation->Resource)
+	{
+		return {};
+	}
+
+	void* mapping = nullptr;
+	const D3D12_RANGE readRange{0, 0};
+	const auto result = allocation->Resource->Map(0, &readRange, &mapping);
+	const HRESULT status = SUCCEEDED(result) && !mapping ? E_POINTER : result;
+	if (mapStatus)
+	{
+		*mapStatus = status;
+	}
+	if (FAILED(status))
+	{
+		return {};
+	}
+	std::memcpy(mapping, bytes.data(), bytes.size());
+	const D3D12_RANGE writtenRange{0, bytes.size()};
+	allocation->Resource->Unmap(0, &writtenRange);
+	return allocation;
+}
+
 std::unique_ptr<D3D12GpuHeapRecord> D3D12GpuMemoryAllocator::CreateTransientHeap(
-    RhiTransientAllocationPool pool,
-    std::uint64_t sizeInBytes,
-    std::uint64_t alignment,
-    std::wstring_view debugName) noexcept
+	RhiTransientAllocationPool pool,
+	std::uint64_t sizeInBytes,
+	std::uint64_t alignment,
+	std::wstring_view debugName) noexcept
 {
 	if (sizeInBytes == 0)
 	{
@@ -138,33 +177,33 @@ std::unique_ptr<D3D12GpuHeapRecord> D3D12GpuMemoryAllocator::CreateTransientHeap
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAliasingTexture(
-    D3D12GpuHeapRecord& heap,
-    std::uint64_t heapOffset,
-    const D3D12_RESOURCE_DESC& resourceDesc,
-    D3D12_RESOURCE_STATES initialState,
-    const D3D12_CLEAR_VALUE* optimizedClearValue,
-    std::wstring_view debugName) noexcept
+	D3D12GpuHeapRecord& heap,
+	std::uint64_t heapOffset,
+	const D3D12_RESOURCE_DESC& resourceDesc,
+	D3D12_RESOURCE_STATES initialState,
+	const D3D12_CLEAR_VALUE* optimizedClearValue,
+	std::wstring_view debugName) noexcept
 {
 	return CreateAliasingResource(heap, heapOffset, resourceDesc, initialState, optimizedClearValue, debugName);
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAliasingBuffer(
-    D3D12GpuHeapRecord& heap,
-    std::uint64_t heapOffset,
-    const D3D12_RESOURCE_DESC& resourceDesc,
-    D3D12_RESOURCE_STATES initialState,
-    std::wstring_view debugName) noexcept
+	D3D12GpuHeapRecord& heap,
+	std::uint64_t heapOffset,
+	const D3D12_RESOURCE_DESC& resourceDesc,
+	D3D12_RESOURCE_STATES initialState,
+	std::wstring_view debugName) noexcept
 {
 	return CreateAliasingResource(heap, heapOffset, resourceDesc, initialState, nullptr, debugName);
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResource(
-    const D3D12_RESOURCE_DESC& resourceDesc,
-    D3D12_RESOURCE_STATES initialState,
-    const D3D12_CLEAR_VALUE* optimizedClearValue,
-    RhiMemoryCategory category,
-    RhiMemoryResidencyClass residencyClass,
-    std::wstring_view debugName) noexcept
+	const D3D12_RESOURCE_DESC& resourceDesc,
+	D3D12_RESOURCE_STATES initialState,
+	const D3D12_CLEAR_VALUE* optimizedClearValue,
+	RhiMemoryCategory category,
+	RhiMemoryResidencyClass residencyClass,
+	std::wstring_view debugName) noexcept
 {
 	D3D12MA::ALLOCATION_DESC allocationDesc = {};
 	allocationDesc.HeapType = ToHeapType(residencyClass);
@@ -172,7 +211,7 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 	Microsoft::WRL::ComPtr<D3D12MA::Allocation> allocation;
 	Microsoft::WRL::ComPtr<ID3D12Resource> resource;
 	const HRESULT hr = m_impl->allocator
-	                       ->CreateResource(&allocationDesc, &resourceDesc, initialState, optimizedClearValue, allocation.ReleaseAndGetAddressOf(), IID_PPV_ARGS(resource.ReleaseAndGetAddressOf()));
+	                         ->CreateResource(&allocationDesc, &resourceDesc, initialState, optimizedClearValue, allocation.ReleaseAndGetAddressOf(), IID_PPV_ARGS(resource.ReleaseAndGetAddressOf()));
 	const bool bAllocated = SUCCEEDED(hr) && allocation != nullptr;
 	const bool bHasResource = bAllocated && resource != nullptr;
 	if (!bHasResource)
@@ -186,15 +225,15 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 		}
 
 		SPDLOG_LOGGER_WARN(
-		    g_d3d12MemoryLogger,
-		    "D3D12 allocation failed: hr={} bytes={} category={} residency={} liveAllocations={} liveHeaps={} name='{}'",
-		    Formatting::FormatPrefixedHexUInt32(static_cast<std::uint32_t>(hr)),
-		    static_cast<std::uint64_t>(resourceDesc.Width),
-		    RhiMemoryCategoryName(category),
-		    RhiMemoryResidencyClassName(residencyClass),
-		    liveAllocationCount,
-		    liveHeapCount,
-		    Strings::ToNarrow(debugName));
+			g_d3d12MemoryLogger,
+			"D3D12 allocation failed: hr={} bytes={} category={} residency={} liveAllocations={} liveHeaps={} name='{}'",
+			Formatting::FormatPrefixedHexUInt32(static_cast<std::uint32_t>(hr)),
+			static_cast<std::uint64_t>(resourceDesc.Width),
+			RhiMemoryCategoryName(category),
+			RhiMemoryResidencyClassName(residencyClass),
+			liveAllocationCount,
+			liveHeapCount,
+			Strings::ToNarrow(debugName));
 
 		return {};
 	}
@@ -217,12 +256,12 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAliasingResource(
-    D3D12GpuHeapRecord& heap,
-    std::uint64_t heapOffset,
-    const D3D12_RESOURCE_DESC& resourceDesc,
-    D3D12_RESOURCE_STATES initialState,
-    const D3D12_CLEAR_VALUE* optimizedClearValue,
-    std::wstring_view debugName) noexcept
+	D3D12GpuHeapRecord& heap,
+	std::uint64_t heapOffset,
+	const D3D12_RESOURCE_DESC& resourceDesc,
+	D3D12_RESOURCE_STATES initialState,
+	const D3D12_CLEAR_VALUE* optimizedClearValue,
+	std::wstring_view debugName) noexcept
 {
 	if (heap.Allocation == nullptr)
 	{
@@ -295,9 +334,9 @@ D3D12GpuAllocationRecord* D3D12GpuMemoryAllocator::FindAllocationRecord(ID3D12Re
 	std::scoped_lock lock(m_impl->recordsMutex);
 
 	const auto record = std::find_if(
-	    m_impl->liveRecords.begin(),
-	    m_impl->liveRecords.end(),
-	    [resource](const D3D12GpuAllocationRecord* candidate) noexcept { return candidate != nullptr && !candidate->bPendingRelease && candidate->Resource.Get() == resource; });
+		m_impl->liveRecords.begin(),
+		m_impl->liveRecords.end(),
+		[resource](const D3D12GpuAllocationRecord* candidate) noexcept { return candidate != nullptr && !candidate->bPendingRelease && candidate->Resource.Get() == resource; });
 
 	return record != m_impl->liveRecords.end() ? *record : nullptr;
 }
@@ -333,9 +372,9 @@ void D3D12GpuMemoryAllocator::ReleaseRecordingResource(D3D12RecordingResourceUse
 void D3D12GpuMemoryAllocator::RegisterAllocationRecord(D3D12GpuAllocationRecord& record) noexcept
 {
 	m_owner.AssertAccess();
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	D3D12GpuCrash::Resource(record.Resource.Get());
-#endif
+	#endif
 	std::scoped_lock lock(m_impl->recordsMutex);
 	if (std::find(m_impl->liveRecords.begin(), m_impl->liveRecords.end(), &record) == m_impl->liveRecords.end())
 	{

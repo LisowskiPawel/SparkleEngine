@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "Upscaling/NvidiaDlss/NvidiaDlssUpscalerProvider.h"
 
 #include "Upscaling/NvidiaDlss/StreamlineDlssEvaluation.h"
@@ -6,7 +5,6 @@
 #include "Streamline/StreamlineFeatureSupport.h"
 
 #include <sl.h>
-#include <sl_dlss.h>
 
 class NvidiaDlssUpscalerProviderConstants final
 {
@@ -35,14 +33,14 @@ void NvidiaDlssUpscalerProvider::SetupFrame(const ImageProviderFrameInput& frame
 	m_frameState.SetupFrame(frameInput);
 }
 
-bool NvidiaDlssUpscalerProvider::Evaluate(const UpscalerEvaluationDesc& evaluation)
+bool NvidiaDlssUpscalerProvider::Evaluate(const StreamlineFrameResources& resources, RenderViewportExtent outputExtent)
 {
 	if (!m_bInitialized || !m_frameState.IsValid())
 	{
 		return false;
 	}
 
-	return EvaluateStreamlineDlssFrame(m_frameState.GetFrameInput(), m_frameState.GetQualityMode(), sl::ViewportHandle{NvidiaDlssUpscalerProviderConstants::kDlssViewportId}, evaluation);
+	return EvaluateStreamlineDlssFrame(m_frameState.GetFrameInput(), m_frameState.GetQualityMode(), sl::ViewportHandle{NvidiaDlssUpscalerProviderConstants::kDlssViewportId}, resources, outputExtent);
 }
 
 void NvidiaDlssUpscalerProvider::Shutdown() noexcept

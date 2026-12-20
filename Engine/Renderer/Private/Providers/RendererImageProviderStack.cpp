@@ -4,14 +4,13 @@
 #include "Providers/ImageProviderFrameInput.h"
 #include "Frame/RenderFrameIdentity.h"
 #include "View/RenderView.h"
-#include "RayReconstruction/RayReconstructionProvider.h"
-#include "RayReconstruction/RayReconstructionProviderFactory.h"
+#include "RayReconstruction/NvidiaDlssRayReconstruction/NvidiaDlssRayReconstructionProvider.h"
 #include "RayReconstruction/RayReconstructionSettings.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "Upscaling/UpscalerProvider.h"
-#include "Upscaling/UpscalerProviderFactory.h"
+#include "Upscaling/NvidiaDlss/NvidiaDlssUpscalerProvider.h"
 #include "Upscaling/UpscalerSettings.h"
 
 #include <algorithm>
@@ -20,8 +19,8 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rendererImageProviderStackLogger, "Renderer.ImageProviders");
 
 RendererImageProviderStack::RendererImageProviderStack(RenderHardwareInterface& renderHardwareInterface, RenderDeviceServices& deviceServices) :
-    m_renderHardwareInterface(renderHardwareInterface),
-    m_deviceServices(deviceServices)
+	m_renderHardwareInterface(renderHardwareInterface),
+	m_deviceServices(deviceServices)
 {
 	Initialize();
 }
@@ -33,8 +32,27 @@ RendererImageProviderStack::~RendererImageProviderStack() noexcept
 
 void RendererImageProviderStack::Initialize()
 {
-	m_upscaler = CreateConfiguredUpscalerProvider();
-	m_rayReconstruction = CreateConfiguredRayReconstructionProvider();
+	switch (CVarUpscalerProvider.Get())
+	{
+		case EUpscalerProviderKind::NvidiaDlss:
+			m_upscaler = std::make_unique<NvidiaDlssUpscalerProvider>();
+			break;
+		case EUpscalerProviderKind::Linear:
+			break;
+		default:
+			throw Diagnostics::Error("Invalid r.Upscaler.Provider. Use 0 (Linear) or 1 (NVIDIA DLSS) in the shared rendering settings.");
+	}
+
+	switch (CVarRayReconstructionMode.Get())
+	{
+		case EngineRayReconstructionMode::NvidiaDlssRayReconstruction:
+			m_rayReconstruction = std::make_unique<NvidiaDlssRayReconstructionProvider>();
+			break;
+		case EngineRayReconstructionMode::Off:
+			break;
+		default:
+			throw Diagnostics::Error("Invalid r.RayReconstruction.Mode. Use 0 (Off) or 1 (NVIDIA DLSS Ray Reconstruction) in the shared rendering settings.");
+	}
 	InitializeUpscaler();
 	InitializeRayReconstruction();
 	m_bResetHistoryPending = true;
@@ -53,11 +71,11 @@ void RendererImageProviderStack::InitializeUpscaler()
 		if (!bInitialized)
 		{
 			Diagnostics::Fatal(
-			    g_rendererImageProviderStackLogger,
-			    __FILE__,
-			    __LINE__,
-			    "The selected renderer upscaler failed initialization on the selected backend and adapter. Selection is unchanged; choose a "
-			    "supported provider or repair its prerequisites.");
+				g_rendererImageProviderStackLogger,
+				__FILE__,
+				__LINE__,
+				"The selected renderer upscaler failed initialization on the selected backend and adapter. Selection is unchanged; choose a "
+				"supported provider or repair its prerequisites.");
 		}
 	}
 }
@@ -75,11 +93,11 @@ void RendererImageProviderStack::InitializeRayReconstruction()
 		if (!bInitialized)
 		{
 			Diagnostics::Fatal(
-			    g_rendererImageProviderStackLogger,
-			    __FILE__,
-			    __LINE__,
-			    "The selected ray-reconstruction provider failed initialization on the selected backend and adapter. Selection is unchanged; "
-			    "choose a supported provider or repair its prerequisites.");
+				g_rendererImageProviderStackLogger,
+				__FILE__,
+				__LINE__,
+				"The selected ray-reconstruction provider failed initialization on the selected backend and adapter. Selection is unchanged; "
+				"choose a supported provider or repair its prerequisites.");
 		}
 	}
 }
@@ -94,7 +112,7 @@ void RendererImageProviderStack::Shutdown() noexcept
 	m_retiredGenerations.clear();
 }
 
-void RendererImageProviderStack::ShutdownProviders(std::unique_ptr<IUpscalerProvider>& upscaler, std::unique_ptr<IRayReconstructionProvider>& rayReconstruction) noexcept
+void RendererImageProviderStack::ShutdownProviders(std::unique_ptr<NvidiaDlssUpscalerProvider>& upscaler, std::unique_ptr<NvidiaDlssRayReconstructionProvider>& rayReconstruction) noexcept
 {
 	if (upscaler != nullptr)
 	{
@@ -126,19 +144,19 @@ void RendererImageProviderStack::Refresh() noexcept
 void RendererImageProviderStack::PollRetiredGenerations() noexcept
 {
 	m_retiredGenerations.erase(
-	    std::remove_if(
-	        m_retiredGenerations.begin(),
-	        m_retiredGenerations.end(),
-	        [this](RetiredGeneration& generation) noexcept
-	        {
-		        if (!m_deviceServices.IsSubmissionStateComplete(generation.LastUse))
-		        {
-			        return false;
-		        }
-		        ShutdownProviders(generation.Upscaler, generation.RayReconstruction);
-		        return true;
-	        }),
-	    m_retiredGenerations.end());
+		std::remove_if(
+			m_retiredGenerations.begin(),
+			m_retiredGenerations.end(),
+			[this](RetiredGeneration& generation) noexcept
+			{
+				if (!m_deviceServices.IsSubmissionStateComplete(generation.LastUse))
+				{
+					return false;
+				}
+				ShutdownProviders(generation.Upscaler, generation.RayReconstruction);
+				return true;
+			}),
+		m_retiredGenerations.end());
 }
 
 void RendererImageProviderStack::ResetHistory() noexcept
@@ -149,13 +167,14 @@ void RendererImageProviderStack::ResetHistory() noexcept
 static ImageProviderFrameInput BuildImageProviderFrameInput(const RenderView& view, const RenderFrameIdentity& identity, bool bResetHistoryPending) noexcept
 {
 	return ImageProviderFrameInput{
-	    .RenderExtent = view.renderExtent,
-	    .OutputExtent = view.outputExtent,
-	    .FrameId = identity.FrameId,
-	    .ProviderGeneration = identity.ImageProviderGeneration,
-	    .Camera = view.cameraUniform,
-	    .Temporal = view.temporalUniform,
-	    .bResetHistory = view.temporalUniform.HistoryValid == 0u || bResetHistoryPending};
+		.RenderExtent = view.renderExtent,
+		.OutputExtent = view.outputExtent,
+		.FrameId = identity.FrameId,
+		.ProviderGeneration = identity.ImageProviderGeneration,
+		.Camera = view.cameraUniform,
+		.Temporal = view.temporalUniform,
+		.bResetHistory = view.temporalUniform.HistoryValid == 0u || bResetHistoryPending
+	};
 }
 
 void RendererImageProviderStack::SetupFrame(const RenderView& view, const RenderFrameIdentity& identity)

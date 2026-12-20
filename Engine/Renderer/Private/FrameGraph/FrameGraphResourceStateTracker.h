@@ -16,15 +16,11 @@ public:
 	FrameGraphResourceStateTracker(FrameGraphResourceStateTracker&&) = delete;
 	FrameGraphResourceStateTracker& operator=(FrameGraphResourceStateTracker&&) = delete;
 
-	void Clear() noexcept;
 	void RegisterResource(FrameGraphResourceHandle handle, ResourceState initialState) noexcept;
 	void UpdateCurrentState(FrameGraphResourceHandle handle, ResourceState currentState) noexcept;
 
 	ResourceState GetRuntimeState(FrameGraphResourceHandle handle) const noexcept;
 
 private:
-	void EnsureStorage(FrameGraphResourceHandle handle) noexcept;
-
 	std::vector<ResourceState> m_runtimeStates;
-	std::vector<bool> m_trackedResources;
 };

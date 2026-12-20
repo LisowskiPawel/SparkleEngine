@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Pipeline/PassBindingOverrides.h"
 #include "ShaderParameters/PassParameterSet.h"
 
 #include <cstdint>
@@ -32,16 +31,14 @@ void BindComputeShaderPass(
 	const FrameGraphResourceCommands& resources,
 	const RenderBindingLayout& bindingLayout,
 	const RenderPipeline& pipeline,
-	const PassParameterSet& parameterSet,
-	const PassBindingOverrides* overrides = nullptr) noexcept;
+	const PassParameterSet& parameterSet) noexcept;
 
 void BindRasterShaderPass(
 	RenderCommandList& commandList,
 	const FrameGraphResourceCommands& resources,
 	const RenderBindingLayout& bindingLayout,
 	const RenderPipeline& pipeline,
-	const PassParameterSet& parameterSet,
-	const PassBindingOverrides* overrides = nullptr) noexcept;
+	const PassParameterSet& parameterSet) noexcept;
 void BindRayTracingShaderPass(
 	RenderCommandList& commandList,
 	const FrameGraphResourceCommands& resources,

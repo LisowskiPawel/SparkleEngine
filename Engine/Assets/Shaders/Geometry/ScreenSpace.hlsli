@@ -5,6 +5,11 @@
 #include "/Engine/Resources/ViewCameraUniformData.hlsli"
 #include "/Engine/Resources/ViewTemporalUniformData.hlsli"
 
+bool IsPixelInBounds(int2 pixelCoord, uint2 extent)
+{
+	return all(pixelCoord >= 0) && all(pixelCoord < int2(extent));
+}
+
 float2 PixelCenterToNdc(uint2 pixelCoord)
 {
 	const float2 uv = (float2(pixelCoord) + 0.5f) * ViewportSizeInv;

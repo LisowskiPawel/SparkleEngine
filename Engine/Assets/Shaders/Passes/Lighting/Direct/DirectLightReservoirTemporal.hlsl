@@ -23,21 +23,13 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	}
 
 	const DirectReservoir::Surface surface = DirectReservoir::LoadSurface(pixelCoord);
-	if (!surface.bValid)
-	{
-		const DirectReservoir::Reservoir emptyReservoir = DirectReservoir::EmptyReservoir();
-		TemporalReservoirSample[pixelCoord] = DirectReservoir::PackReservoirSample(emptyReservoir);
-		TemporalReservoirWeight[pixelCoord] = DirectReservoir::PackReservoirWeight(emptyReservoir);
-		return;
-	}
-
 	DirectReservoir::Reservoir reservoir = DirectReservoir::BuildInitialReservoir(surface, pixelCoord);
 
-	if (HistoryValid != 0u)
+	if (surface.bValid && HistoryValid != 0u)
 	{
 		DirectReservoir::ReuseTemporal(pixelCoord, uint2(width, height), surface, GBufferMotionVector, PreviousReservoirSample, PreviousReservoirWeight, PreviousReservoirSurface, reservoir);
 	}
 
 	TemporalReservoirSample[pixelCoord] = DirectReservoir::PackReservoirSample(reservoir);
-	TemporalReservoirWeight[pixelCoord] = DirectReservoir::PackReservoirWeight(reservoir);
+	TemporalReservoirWeight[pixelCoord] = RestirReservoirCommon::PackWeights(reservoir.Weights);
 }

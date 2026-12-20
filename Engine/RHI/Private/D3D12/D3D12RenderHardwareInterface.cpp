@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "D3D12/D3D12RenderHardwareInterface.h"
 
 #include "Commands/RenderCommandList.h"
@@ -10,7 +8,6 @@
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/SwapChain/D3D12SwapChain.h"
 #include "D3D12/Diagnostics/D3D12RenderDiagnostics.h"
-#include "D3D12/Descriptors/D3D12DescriptorHeap.h"
 #include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
 #include "D3D12/Interop/D3D12InteropService.h"
@@ -21,7 +18,6 @@
 #include "D3D12/RayTracing/D3D12RayTracingServices.h"
 #include "D3D12/Resources/D3D12ResourceService.h"
 #include "D3D12/Resources/D3D12UploadService.h"
-#include "D3D12/Samplers/D3D12SamplerLibrary.h"
 #include "D3D12/UI/D3D12ImGuiBackend.h"
 #include "Presentation/RhiPresentationServiceAdapter.h"
 #include "D3D12/SwapChain/D3D12BackBufferPresentation.h"
@@ -30,15 +26,15 @@
 #include <d3d12.h>
 
 D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
-    D3D12Rhi& rhi,
-    D3D12GpuMemoryAllocator& memoryAllocator,
-    D3D12DescriptorHeapManager& descriptorHeapManager,
-    D3D12SwapChain& swapChain,
-    D3D12UploadService& uploadService) noexcept :
-    m_rhi(&rhi),
-    m_descriptorHeapManager(&descriptorHeapManager),
-    m_swapChain(&swapChain),
-    m_uploadService(&uploadService)
+	D3D12Rhi& rhi,
+	D3D12GpuMemoryAllocator& memoryAllocator,
+	D3D12DescriptorHeapManager& descriptorHeapManager,
+	D3D12SwapChain& swapChain,
+	D3D12UploadService& uploadService) noexcept :
+	m_rhi(&rhi),
+	m_descriptorHeapManager(&descriptorHeapManager),
+	m_swapChain(&swapChain),
+	m_uploadService(&uploadService)
 {
 	m_interopService = std::make_unique<D3D12InteropService>(*this);
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<D3D12Rhi, D3D12Pipeline, D3D12RayTracingPipeline, CompileD3D12BindingLayout>>(rhi);
@@ -81,12 +77,12 @@ const RhiResourceService& D3D12RenderHardwareInterface::GetResourceService() con
 	return *m_resourceService;
 }
 
-RhiDescriptorService& D3D12RenderHardwareInterface::GetDescriptorService() noexcept
+D3D12DescriptorService& D3D12RenderHardwareInterface::GetDescriptorService() noexcept
 {
 	return *m_descriptorService;
 }
 
-const RhiDescriptorService& D3D12RenderHardwareInterface::GetDescriptorService() const noexcept
+const D3D12DescriptorService& D3D12RenderHardwareInterface::GetDescriptorService() const noexcept
 {
 	return *m_descriptorService;
 }

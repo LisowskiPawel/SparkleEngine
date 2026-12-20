@@ -13,12 +13,11 @@
 
 #include <algorithm>
 #include <array>
-#include <cstring>
 #include <vector>
 
 D3D12UploadService::D3D12UploadService(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator) noexcept :
-    m_rhi(&rhi),
-    m_memoryAllocator(&memoryAllocator)
+	m_rhi(&rhi),
+	m_memoryAllocator(&memoryAllocator)
 {
 }
 
@@ -48,7 +47,8 @@ bool D3D12UploadService::UploadBuffer(RenderCommandList& commandList, RhiOwnedRe
 		return false;
 	}
 
-	auto stagingResource = CreateBufferStagingResource(data, debugName);
+	const auto stagingName = debugName.empty() ? L"BufferUpload" : debugName;
+	auto stagingResource = m_memoryAllocator->CreateInitializedUploadBuffer(data, RhiMemoryCategory::Upload, stagingName);
 	if (stagingResource == nullptr)
 	{
 		return false;
@@ -66,11 +66,11 @@ bool D3D12UploadService::UploadBuffer(RenderCommandList& commandList, RhiOwnedRe
 }
 
 bool D3D12UploadService::UploadTexture(
-    RenderCommandList& commandList,
-    RhiOwnedResourceHandle destination,
-    const RhiTextureUploadDesc& textureUpload,
-    ResourceState finalState,
-    std::wstring_view debugName)
+	RenderCommandList& commandList,
+	RhiOwnedResourceHandle destination,
+	const RhiTextureUploadDesc& textureUpload,
+	ResourceState finalState,
+	std::wstring_view debugName)
 {
 	D3D12GpuAllocationRecord* const destinationRecord = GetD3D12GpuAllocationRecord(destination);
 	if (!ValidateTextureUploadRequest(commandList, destinationRecord, textureUpload))
@@ -127,41 +127,12 @@ bool D3D12UploadService::ValidateBufferUploadRequest(const RenderCommandList& co
 	return bCommandListAvailable && d3dCommandList->IsCoordinatorRecording();
 }
 
-std::unique_ptr<D3D12GpuAllocationRecord> D3D12UploadService::CreateBufferStagingResource(std::span<const std::byte> data, std::wstring_view debugName)
-{
-	const D3D12_RESOURCE_DESC resourceDesc = CD3DX12_RESOURCE_DESC::Buffer(data.size());
-
-	auto stagingResource = m_memoryAllocator->CreateBuffer(
-	    resourceDesc,
-	    D3D12_RESOURCE_STATE_GENERIC_READ,
-	    RhiMemoryCategory::Upload,
-	    RhiMemoryResidencyClass::HostUpload,
-	    debugName.empty() ? L"BufferUpload" : debugName);
-
-	if (stagingResource == nullptr || stagingResource->Resource == nullptr)
-	{
-		return {};
-	}
-
-	void* mappedData = nullptr;
-	const D3D12_RANGE readRange{0, 0};
-	if (FAILED(stagingResource->Resource->Map(0, &readRange, &mappedData)))
-	{
-		return {};
-	}
-
-	std::memcpy(mappedData, data.data(), data.size());
-	const D3D12_RANGE writtenRange{0, data.size()};
-	stagingResource->Resource->Unmap(0, &writtenRange);
-	return stagingResource;
-}
-
 void D3D12UploadService::RecordBufferUpload(
-    D3D12RenderCommandList& commandList,
-    D3D12GpuAllocationRecord& destination,
-    D3D12GpuAllocationRecord& stagingResource,
-    std::uint64_t sizeInBytes,
-    ResourceState finalState) noexcept
+	D3D12RenderCommandList& commandList,
+	D3D12GpuAllocationRecord& destination,
+	D3D12GpuAllocationRecord& stagingResource,
+	std::uint64_t sizeInBytes,
+	ResourceState finalState) noexcept
 {
 	ID3D12GraphicsCommandList4* const nativeCommandList = commandList.GetD3D12CommandList();
 	nativeCommandList->CopyBufferRegion(destination.Resource.Get(), 0, stagingResource.Resource.Get(), 0, sizeInBytes);
@@ -169,9 +140,9 @@ void D3D12UploadService::RecordBufferUpload(
 	const ResourceState submittedFinalState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : finalState;
 
 	const D3D12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(
-	    destination.Resource.Get(),
-	    D3D12_RESOURCE_STATE_COPY_DEST,
-	    D3D12TypeConversions::ToResourceStates(submittedFinalState));
+		destination.Resource.Get(),
+		D3D12_RESOURCE_STATE_COPY_DEST,
+		D3D12TypeConversions::ToResourceStates(submittedFinalState));
 
 	nativeCommandList->ResourceBarrier(1, &barrier);
 }
@@ -202,11 +173,11 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12UploadService::CreateTextureStagi
 	const D3D12_RESOURCE_DESC resourceDesc = CD3DX12_RESOURCE_DESC::Buffer(uploadBufferSize);
 
 	std::unique_ptr<D3D12GpuAllocationRecord> stagingResource = m_memoryAllocator->CreateBuffer(
-	    resourceDesc,
-	    D3D12_RESOURCE_STATE_GENERIC_READ,
-	    RhiMemoryCategory::Upload,
-	    RhiMemoryResidencyClass::HostUpload,
-	    debugName.empty() ? L"TextureUpload" : debugName);
+		resourceDesc,
+		D3D12_RESOURCE_STATE_GENERIC_READ,
+		RhiMemoryCategory::Upload,
+		RhiMemoryResidencyClass::HostUpload,
+		debugName.empty() ? L"TextureUpload" : debugName);
 
 	if (stagingResource == nullptr || stagingResource->Resource == nullptr)
 	{
@@ -217,11 +188,11 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12UploadService::CreateTextureStagi
 }
 
 bool D3D12UploadService::RecordTextureUpload(
-    D3D12RenderCommandList& commandList,
-    D3D12GpuAllocationRecord& destination,
-    D3D12GpuAllocationRecord& stagingResource,
-    const RhiTextureUploadDesc& textureUpload,
-    ResourceState finalState)
+	D3D12RenderCommandList& commandList,
+	D3D12GpuAllocationRecord& destination,
+	D3D12GpuAllocationRecord& stagingResource,
+	const RhiTextureUploadDesc& textureUpload,
+	ResourceState finalState)
 {
 	ID3D12GraphicsCommandList4* const nativeCommandList = commandList.GetD3D12CommandList();
 	const UINT subresourceCount = textureUpload.GetSubresourceCount();
@@ -233,7 +204,7 @@ bool D3D12UploadService::RecordTextureUpload(
 		for (const RhiTextureMipUploadData& mipLevel : arraySlice)
 		{
 			subresources.push_back(
-			    D3D12_SUBRESOURCE_DATA{.pData = mipLevel.Data.data(), .RowPitch = static_cast<LONG_PTR>(mipLevel.RowPitch), .SlicePitch = static_cast<LONG_PTR>(mipLevel.SlicePitch)});
+				D3D12_SUBRESOURCE_DATA{.pData = mipLevel.Data.data(), .RowPitch = static_cast<LONG_PTR>(mipLevel.RowPitch), .SlicePitch = static_cast<LONG_PTR>(mipLevel.SlicePitch)});
 		}
 	}
 
@@ -247,9 +218,9 @@ bool D3D12UploadService::RecordTextureUpload(
 	const ResourceState submittedFinalState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : finalState;
 
 	const D3D12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(
-	    destination.Resource.Get(),
-	    D3D12_RESOURCE_STATE_COPY_DEST,
-	    D3D12TypeConversions::ToResourceStates(submittedFinalState));
+		destination.Resource.Get(),
+		D3D12_RESOURCE_STATE_COPY_DEST,
+		D3D12TypeConversions::ToResourceStates(submittedFinalState));
 
 	nativeCommandList->ResourceBarrier(1, &barrier);
 	return true;
@@ -276,18 +247,18 @@ void D3D12UploadService::DrainCompletedUploads() noexcept
 	}
 
 	const auto firstPending = std::remove_if(
-	    m_pendingUploads.begin(),
-	    m_pendingUploads.end(),
-	    [&completedValues](const std::unique_ptr<D3D12GpuAllocationRecord>& stagingResource)
-	    {
-		    if (stagingResource == nullptr)
-		    {
-			    return true;
-		    }
+		m_pendingUploads.begin(),
+		m_pendingUploads.end(),
+		[&completedValues](const std::unique_ptr<D3D12GpuAllocationRecord>& stagingResource)
+		{
+			if (stagingResource == nullptr)
+			{
+				return true;
+			}
 
-		    const bool bNoRecordingReferences = stagingResource->RecordingReferenceCount.load(std::memory_order_relaxed) == 0;
-		    return bNoRecordingReferences && stagingResource->LastUse.IsComplete(completedValues);
-	    });
+			const bool bNoRecordingReferences = stagingResource->RecordingReferenceCount.load(std::memory_order_relaxed) == 0;
+			return bNoRecordingReferences && stagingResource->LastUse.IsComplete(completedValues);
+		});
 
 	m_pendingUploads.erase(firstPending, m_pendingUploads.end());
 }

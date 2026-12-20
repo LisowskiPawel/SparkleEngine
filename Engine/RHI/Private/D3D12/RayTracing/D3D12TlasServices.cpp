@@ -1,24 +1,18 @@
-#include "PCH.h"
-
 #include "D3D12/RayTracing/D3D12TlasServices.h"
 
-#include "D3D12/D3D12TypeConversions.h"
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/Memory/D3D12GpuAllocation.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 #include "Validation/RhiContract.h"
 
 #include <algorithm>
-#include <cstring>
 #include <memory>
-#include <string>
+#include <span>
 #include <vector>
 
 class D3D12TlasTranslation final
 {
 public:
-	static std::wstring MakeDebugName(std::wstring_view debugName, std::wstring_view defaultDebugName) { return debugName.empty() ? std::wstring(defaultDebugName) : std::wstring(debugName); }
-
 	static D3D12_RAYTRACING_INSTANCE_FLAGS ToNativeInstanceFlags(RhiRayTracingInstanceFlags flags) noexcept
 	{
 		D3D12_RAYTRACING_INSTANCE_FLAGS nativeFlags = D3D12_RAYTRACING_INSTANCE_FLAG_NONE;
@@ -39,8 +33,8 @@ public:
 };
 
 D3D12TlasServices::D3D12TlasServices(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator) noexcept :
-    m_rhi(&rhi),
-    m_memoryAllocator(&memoryAllocator)
+	m_rhi(&rhi),
+	m_memoryAllocator(&memoryAllocator)
 {
 }
 
@@ -59,15 +53,16 @@ RhiRayTracingAccelerationStructurePrebuildInfo D3D12TlasServices::GetTlasPrebuil
 	{
 		inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE;
 	}
-	inputs.NumDescs = (std::max) (instanceCount, 1u);
+	inputs.NumDescs = (std::max)(instanceCount, 1u);
 
 	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO nativeInfo{};
 	m_rhi->GetDevice()->GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &nativeInfo);
 
 	RhiRayTracingAccelerationStructurePrebuildInfo prebuildInfo{
-	    .ResultDataMaxSizeInBytes = nativeInfo.ResultDataMaxSizeInBytes,
-	    .ScratchDataSizeInBytes = nativeInfo.ScratchDataSizeInBytes,
-	    .UpdateScratchDataSizeInBytes = nativeInfo.UpdateScratchDataSizeInBytes};
+		.ResultDataMaxSizeInBytes = nativeInfo.ResultDataMaxSizeInBytes,
+		.ScratchDataSizeInBytes = nativeInfo.ScratchDataSizeInBytes,
+		.UpdateScratchDataSizeInBytes = nativeInfo.UpdateScratchDataSizeInBytes
+	};
 
 	return prebuildInfo;
 }
@@ -82,7 +77,7 @@ RhiOwnedResourceHandle D3D12TlasServices::CreateTlasInstanceBuffer(const RhiRayT
 		return {};
 	}
 
-	std::vector<D3D12_RAYTRACING_INSTANCE_DESC> nativeInstances((std::max) (instanceCount, 1u));
+	std::vector<D3D12_RAYTRACING_INSTANCE_DESC> nativeInstances((std::max)(instanceCount, 1u));
 	for (std::uint32_t instanceIndex = 0; instanceIndex < instanceCount; ++instanceIndex)
 	{
 		D3D12_RAYTRACING_INSTANCE_DESC& nativeInstance = nativeInstances[instanceIndex];
@@ -98,36 +93,8 @@ RhiOwnedResourceHandle D3D12TlasServices::CreateTlasInstanceBuffer(const RhiRayT
 		nativeInstance.AccelerationStructure = source.AccelerationStructure;
 	}
 
-	const std::uint64_t sizeInBytes = sizeof(D3D12_RAYTRACING_INSTANCE_DESC) * static_cast<std::uint64_t>(nativeInstances.size());
-	const D3D12_RESOURCE_DESC resourceDesc = D3D12TypeConversions::BuildBufferResourceDesc(RhiBufferResourceDesc{.SizeInBytes = sizeInBytes});
-
-	const std::wstring ownedDebugName = D3D12TlasTranslation::MakeDebugName(debugName, L"RayTracingTlasInstanceBuffer");
-
-	std::unique_ptr<D3D12GpuAllocationRecord> ownedRecord = m_memoryAllocator->CreateBuffer(
-	    resourceDesc,
-	    D3D12_RESOURCE_STATE_GENERIC_READ,
-	    RhiMemoryCategory::RayTracing,
-	    RhiMemoryResidencyClass::HostUpload,
-	    ownedDebugName);
-
-	if (ownedRecord == nullptr || ownedRecord->Resource == nullptr)
-	{
-		return {};
-	}
-
-	ID3D12Resource* const ownedResource = ownedRecord->Resource.Get();
-	void* mappedData = nullptr;
-	const D3D12_RANGE readRange{0, 0};
-	if (FAILED(ownedResource->Map(0, &readRange, &mappedData)))
-	{
-		return {};
-	}
-
-	ownedRecord->bIsMapped = true;
-	ownedRecord->CpuMappedAddress = mappedData;
-	std::memcpy(mappedData, nativeInstances.data(), static_cast<std::size_t>(sizeInBytes));
-	ownedResource->Unmap(0, nullptr);
-	ownedRecord->bIsMapped = false;
-	ownedRecord->CpuMappedAddress = nullptr;
+	const auto bytes = std::as_bytes(std::span(nativeInstances));
+	const auto bufferName = debugName.empty() ? L"RayTracingTlasInstanceBuffer" : debugName;
+	auto ownedRecord = m_memoryAllocator->CreateInitializedUploadBuffer(bytes, RhiMemoryCategory::RayTracing, bufferName);
 	return MakeD3D12OwnedResourceHandle(std::move(ownedRecord));
 }

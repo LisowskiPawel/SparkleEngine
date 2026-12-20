@@ -31,21 +31,20 @@ public:
 
 private:
 	bool ValidateBufferUploadRequest(const RenderCommandList& commandList, const D3D12GpuAllocationRecord* destination, std::span<const std::byte> data) const noexcept;
-	std::unique_ptr<D3D12GpuAllocationRecord> CreateBufferStagingResource(std::span<const std::byte> data, std::wstring_view debugName);
 	static void RecordBufferUpload(
-	    D3D12RenderCommandList& commandList,
-	    D3D12GpuAllocationRecord& destination,
-	    D3D12GpuAllocationRecord& stagingResource,
-	    std::uint64_t sizeInBytes,
-	    ResourceState finalState) noexcept;
+		D3D12RenderCommandList& commandList,
+		D3D12GpuAllocationRecord& destination,
+		D3D12GpuAllocationRecord& stagingResource,
+		std::uint64_t sizeInBytes,
+		ResourceState finalState) noexcept;
 	bool ValidateTextureUploadRequest(const RenderCommandList& commandList, const D3D12GpuAllocationRecord* destination, const RhiTextureUploadDesc& textureUpload) const noexcept;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateTextureStagingResource(const D3D12GpuAllocationRecord& destination, std::uint32_t subresourceCount, std::wstring_view debugName);
 	bool RecordTextureUpload(
-	    D3D12RenderCommandList& commandList,
-	    D3D12GpuAllocationRecord& destination,
-	    D3D12GpuAllocationRecord& stagingResource,
-	    const RhiTextureUploadDesc& textureUpload,
-	    ResourceState finalState);
+		D3D12RenderCommandList& commandList,
+		D3D12GpuAllocationRecord& destination,
+		D3D12GpuAllocationRecord& stagingResource,
+		const RhiTextureUploadDesc& textureUpload,
+		ResourceState finalState);
 	void DrainCompletedUploads() noexcept;
 
 	D3D12Rhi* m_rhi = nullptr;

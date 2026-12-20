@@ -8,10 +8,10 @@
 #include <memory>
 #include <vector>
 
-class IRayReconstructionProvider;
+class NvidiaDlssRayReconstructionProvider;
 class RenderDeviceServices;
 class RenderHardwareInterface;
-class IUpscalerProvider;
+class NvidiaDlssUpscalerProvider;
 struct RenderFrameIdentity;
 struct RenderView;
 struct ImageProviderFrameInput;
@@ -37,9 +37,9 @@ public:
 
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
-	IUpscalerProvider* GetUpscalerProvider() noexcept { return m_upscaler.get(); }
+	NvidiaDlssUpscalerProvider* GetUpscalerProvider() noexcept { return m_upscaler.get(); }
 
-	IRayReconstructionProvider* GetRayReconstructionProvider() noexcept { return m_rayReconstruction.get(); }
+	NvidiaDlssRayReconstructionProvider* GetRayReconstructionProvider() noexcept { return m_rayReconstruction.get(); }
 
 private:
 	void Initialize();
@@ -47,19 +47,19 @@ private:
 	void InitializeRayReconstruction();
 	void SetupRayReconstructionFrame(ImageProviderFrameInput& input);
 	void Shutdown() noexcept;
-	static void ShutdownProviders(std::unique_ptr<IUpscalerProvider>& upscaler, std::unique_ptr<IRayReconstructionProvider>& rayReconstruction) noexcept;
+	static void ShutdownProviders(std::unique_ptr<NvidiaDlssUpscalerProvider>& upscaler, std::unique_ptr<NvidiaDlssRayReconstructionProvider>& rayReconstruction) noexcept;
 
 	struct RetiredGeneration final
 	{
 		RhiSubmissionState LastUse;
-		std::unique_ptr<IUpscalerProvider> Upscaler;
-		std::unique_ptr<IRayReconstructionProvider> RayReconstruction;
+		std::unique_ptr<NvidiaDlssUpscalerProvider> Upscaler;
+		std::unique_ptr<NvidiaDlssRayReconstructionProvider> RayReconstruction;
 	};
 
 	RenderHardwareInterface& m_renderHardwareInterface;
 	RenderDeviceServices& m_deviceServices;
-	std::unique_ptr<IUpscalerProvider> m_upscaler;
-	std::unique_ptr<IRayReconstructionProvider> m_rayReconstruction;
+	std::unique_ptr<NvidiaDlssUpscalerProvider> m_upscaler;
+	std::unique_ptr<NvidiaDlssRayReconstructionProvider> m_rayReconstruction;
 	std::vector<RetiredGeneration> m_retiredGenerations;
 	std::uint64_t m_generation = 1;
 	bool m_bResetHistoryPending = true;

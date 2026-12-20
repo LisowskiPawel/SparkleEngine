@@ -94,8 +94,8 @@ static void CookTextureProducts(std::span<const TextureCookRequest> requests, co
 		roots.push_back(std::filesystem::absolute(file.PublishedPath).parent_path());
 	}
 
-	Files::FileSetPublisher publisher(roots);
-	publisher.Admit(publication, inputs);
+	Files::FileSetPublisher publisher(roots, inputs);
+	publisher.ReservePreparedFiles(publication);
 	constexpr std::size_t processingMemoryBudget = 1024ull * 1024ull * 1024ull;
 	const auto workers = Cooking::CookWorkerCount();
 	TextureCookMemoryLimiter processingMemory(processingMemoryBudget);

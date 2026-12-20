@@ -23,10 +23,7 @@ namespace IndirectReservoir
 	struct Reservoir
 	{
 		Candidate Selected;
-		float WeightSum;
-		float Target;
-		float M;
-		float Valid;
+		RestirReservoirCommon::ReservoirWeights Weights;
 	};
 
 	float4 PackSurface(GBufferPathSurface surface)
@@ -47,7 +44,7 @@ namespace IndirectReservoir
 
 	bool IsValid(Reservoir reservoir)
 	{
-		return reservoir.Valid > 0.5f && reservoir.WeightSum > 0.0f && reservoir.Target > MinTarget && reservoir.M > 0.0f;
+		return reservoir.Weights.Valid > 0.5f && reservoir.Weights.Sum > 0.0f && reservoir.Weights.Target > MinTarget && reservoir.Weights.SampleCount > 0.0f;
 	}
 
 	float4 PackSample(Reservoir reservoir)
@@ -59,11 +56,6 @@ namespace IndirectReservoir
 		return IsValid(reservoir) ? float4(float(pixelAndSample), float(reservoir.Selected.RandomPixel.y), float(frameLow), float(frameHigh)) : 0.0f.xxxx;
 	}
 
-	float4 PackWeight(Reservoir reservoir)
-	{
-		return reservoir.M > 0.0f ? float4(reservoir.WeightSum, reservoir.Target, reservoir.M, reservoir.Valid) : 0.0f.xxxx;
-	}
-
 	Reservoir UnpackReservoir(float4 samplePayload, float4 weightPayload)
 	{
 		Reservoir reservoir;
@@ -71,19 +63,14 @@ namespace IndirectReservoir
 		reservoir.Selected.RandomPixel = uint2(pixelAndSample / RestirReservoirCommon::InitialCandidateCount, uint(samplePayload.y));
 		reservoir.Selected.SampleIndex = pixelAndSample % RestirReservoirCommon::InitialCandidateCount;
 		reservoir.Selected.RandomFrameIndex = uint(samplePayload.z) | (uint(samplePayload.w) << 16u);
-		reservoir.WeightSum = weightPayload.x;
-		reservoir.Target = weightPayload.y;
-		reservoir.M = weightPayload.z;
-		reservoir.Valid = weightPayload.w;
-		if (reservoir.M <= 0.0f)
+		reservoir.Weights = RestirReservoirCommon::UnpackWeights(weightPayload);
+		if (reservoir.Weights.SampleCount <= 0.0f)
 		{
 			return EmptyReservoir();
 		}
 		if (!IsValid(reservoir))
 		{
-			reservoir.WeightSum = 0.0f;
-			reservoir.Target = 0.0f;
-			reservoir.Valid = 0.0f;
+			RestirReservoirCommon::ClearSelectedWeight(reservoir.Weights);
 		}
 		return reservoir;
 	}
@@ -112,20 +99,16 @@ namespace IndirectReservoir
 
 	bool StreamCandidate(inout Reservoir reservoir, Candidate candidate, float target, float random)
 	{
-		reservoir.M += 1.0f;
+		reservoir.Weights.SampleCount += 1.0f;
 		if (target <= MinTarget)
 		{
 			return false;
 		}
 
-		const float newWeightSum = reservoir.WeightSum + target;
-		const bool bSelected = random * newWeightSum <= target;
-		reservoir.WeightSum = newWeightSum;
+		const bool bSelected = RestirReservoirCommon::SelectWeightedCandidate(reservoir.Weights, target, target, random);
 		if (bSelected)
 		{
 			reservoir.Selected = candidate;
-			reservoir.Target = target;
-			reservoir.Valid = 1.0f;
 		}
 		return bSelected;
 	}
@@ -139,14 +122,14 @@ namespace IndirectReservoir
 	                      float maxM,
 	                      float random)
 	{
-		if (candidateReservoir.M <= 0.0f)
+		if (candidateReservoir.Weights.SampleCount <= 0.0f)
 		{
 			return false;
 		}
 
-		const float candidateM = candidateReservoir.M;
+		const float candidateM = candidateReservoir.Weights.SampleCount;
 		const float acceptedM = min(candidateM, maxM);
-		reservoir.M += acceptedM;
+		reservoir.Weights.SampleCount += acceptedM;
 		if (!IsValid(candidateReservoir))
 		{
 			return false;
@@ -159,15 +142,11 @@ namespace IndirectReservoir
 			return false;
 		}
 
-		const float sampleWeight = candidateReservoir.WeightSum * (acceptedM / candidateM) * target / max(candidateReservoir.Target, MinTarget);
-		const float newWeightSum = reservoir.WeightSum + sampleWeight;
-		const bool bSelected = random * newWeightSum <= sampleWeight;
-		reservoir.WeightSum = newWeightSum;
+		const float sampleWeight = candidateReservoir.Weights.Sum * (acceptedM / candidateM) * target / max(candidateReservoir.Weights.Target, MinTarget);
+		const bool bSelected = RestirReservoirCommon::SelectWeightedCandidate(reservoir.Weights, sampleWeight, target, random);
 		if (bSelected)
 		{
 			reservoir.Selected = candidateReservoir.Selected;
-			reservoir.Target = target;
-			reservoir.Valid = 1.0f;
 		}
 		return bSelected;
 	}
@@ -198,7 +177,7 @@ namespace IndirectReservoir
 
 	float GetFinalWeight(Reservoir reservoir)
 	{
-		return IsValid(reservoir) ? reservoir.WeightSum / max(reservoir.M * reservoir.Target, MinTarget) : 0.0f;
+		return IsValid(reservoir) ? RestirReservoirCommon::NormalizeWeight(reservoir.Weights, MinTarget) : 0.0f;
 	}
 }
 

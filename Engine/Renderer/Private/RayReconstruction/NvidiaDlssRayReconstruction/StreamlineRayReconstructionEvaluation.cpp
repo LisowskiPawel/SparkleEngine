@@ -1,13 +1,10 @@
-#include "../../PCH.h"
 #include "RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionEvaluation.h"
 
-#include "RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionResourceTags.h"
 #include "Streamline/StreamlineDlssOptions.h"
 #include "Streamline/StreamlineFrameEvaluation.h"
 #include "Streamline/StreamlineResourceInterop.h"
 #include "Streamline/StreamlineViewConstants.h"
 
-#include <sl_dlss.h>
 #include <sl_dlss_d.h>
 
 static bool ConfigureRayReconstruction(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent, const ViewCameraUniformData& camera) noexcept
@@ -30,52 +27,31 @@ static bool ConfigureRayReconstruction(sl::ViewportHandle viewport, EUpscalerQua
 	return slDLSSDSetOptions(viewport, options) == sl::Result::eOk;
 }
 
-static bool HasValidRayReconstructionInputs(const RayReconstructionEvaluationDesc& evaluation) noexcept
-{
-	return evaluation.NativeCommandList
-	    && AreStreamlineTextureViewsValid(
-	        evaluation.BackendApi,
-	        evaluation.NativeNoisyInputColorView,
-	        evaluation.NativeOutputColorView,
-	        evaluation.NativeDepthView,
-	        evaluation.NativeMotionVectorsView,
-	        evaluation.NativeNormalsView,
-	        evaluation.NativeRoughnessView,
-	        evaluation.NativeDiffuseAlbedoView,
-	        evaluation.NativeSpecularAlbedoView,
-	        evaluation.NativeSpecularHitDistanceView,
-	        evaluation.NativeExposureView);
-}
-
 bool EvaluateStreamlineRayReconstructionFrame(
-    const ImageProviderFrameInput& frameInput,
-    EUpscalerQualityMode qualityMode,
-    sl::ViewportHandle viewport,
-    const RayReconstructionEvaluationDesc& evaluation)
+	const ImageProviderFrameInput& frameInput,
+	EUpscalerQualityMode qualityMode,
+	sl::ViewportHandle viewport,
+	const StreamlineFrameResources& resources,
+	RenderViewportExtent outputExtent)
 {
-	if (!HasValidRayReconstructionInputs(evaluation))
-	{
-		return false;
-	}
-
-	StreamlineFrameEvaluation frameEvaluation(viewport, evaluation.NativeCommandList);
+	StreamlineFrameEvaluation frameEvaluation(viewport, resources.GetCommandList());
 	if (!frameEvaluation.AcquireFrameToken(frameInput.FrameId))
 	{
 		return false;
 	}
 
-	if (!ConfigureStreamlineDlss(viewport, qualityMode, evaluation.OutputExtent))
+	if (!ConfigureStreamlineDlss(viewport, qualityMode, outputExtent))
 	{
 		return false;
 	}
 
-	const bool bConfigured = ConfigureRayReconstruction(viewport, qualityMode, evaluation.OutputExtent, frameInput.Camera);
+	const bool bConfigured = ConfigureRayReconstruction(viewport, qualityMode, outputExtent, frameInput.Camera);
 	if (!bConfigured || !frameEvaluation.SetViewConstants(frameInput))
 	{
 		return false;
 	}
 
-	if (TagRayReconstructionResourcesForFrame(frameEvaluation.GetFrameToken(), viewport, evaluation) != sl::Result::eOk)
+	if (resources.TagForFrame(frameEvaluation.GetFrameToken(), viewport) != sl::Result::eOk)
 	{
 		return false;
 	}

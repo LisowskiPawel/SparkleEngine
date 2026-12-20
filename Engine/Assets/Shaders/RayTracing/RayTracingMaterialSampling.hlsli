@@ -1,7 +1,7 @@
 #pragma once
 
 #include "/Engine/Material/MaterialTextureTable.hlsli"
-#include "/Engine/Material/MaterialNormal.hlsli"
+#include "/Engine/Material/MaterialSurface.hlsli"
 #include "/Engine/Material/MaterialAlpha.hlsli"
 #include "/Engine/RayTracing/RayTracingHitData.hlsli"
 
@@ -43,82 +43,23 @@ bool ResolveRayTracingCandidateAlpha(uint instanceId, uint primitiveIndex, float
 	return PassesRayTracingMaterialAlpha(hitTriangle.Material, texCoord0, vertexColor);
 }
 
-struct RayTracingMaterialSample
+float4 SampleRayTracingMaterialTexel(MaterialShaderData material, uint slot, float2 uv)
 {
-	float4 BaseColor;
-	float3 Emissive;
-	float3 NormalTangent;
-	float3 SubsurfaceColor;
-	float Roughness;
-	float Metallic;
-	float AmbientOcclusion;
-	float SubsurfaceStrength;
-};
-
-void ModulateRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv, float4 factor, inout float4 result, bool bEnabled = true)
-{
-	if (bEnabled && MaterialTextures::HasTexture(material.TextureFlags, textureSlot))
-	{
-		result = SampleRayTracingMaterialTexture(material, textureSlot, uv) * factor;
-	}
+	return MaterialTextures::HasTexture(material.TextureFlags, slot) ? SampleRayTracingMaterialTexture(material, slot, uv) : 1.0f.xxxx;
 }
 
-void ModulateRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv, float factor, inout float result, bool bEnabled = true)
+MaterialSurfaceSample SampleRayTracingMaterial(MaterialShaderData material, float2 uv, float4 vertexColor, bool bEvaluateEmissive)
 {
-	if (bEnabled && MaterialTextures::HasTexture(material.TextureFlags, textureSlot))
-	{
-		result = SampleRayTracingMaterialTexture(material, textureSlot, uv).r * factor;
-	}
-}
-
-void ModulateRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv, float3 factor, inout float3 result, bool bEnabled = true)
-{
-	if (bEnabled && MaterialTextures::HasTexture(material.TextureFlags, textureSlot))
-	{
-		result = SampleRayTracingMaterialTexture(material, textureSlot, uv).rgb * factor;
-	}
-}
-
-void ApplyRayTracingMaterialNormal(MaterialShaderData material, float2 uv, inout float3 normalTangent)
-{
-	if (MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotNormal))
-	{
-		const MaterialTextureMappingData mapping = material.TextureMappings[MaterialTextures::TextureSlotNormal];
-		const float3 sampledNormal = SampleRayTracingMaterialTexture(material, MaterialTextures::TextureSlotNormal, uv).rgb;
-		normalTangent = DecodeTangentNormal(sampledNormal, mapping.Strength, material.TextureFlags);
-	}
-}
-
-void ApplyRayTracingMaterialOcclusion(MaterialShaderData material, float2 uv, inout float occlusion)
-{
-	if (MaterialTextures::HasTexture(material.TextureFlags, MaterialTextures::TextureSlotOcclusion))
-	{
-		const MaterialTextureMappingData mapping = material.TextureMappings[MaterialTextures::TextureSlotOcclusion];
-		const float sampledOcclusion = SampleRayTracingMaterialTexture(material, MaterialTextures::TextureSlotOcclusion, uv).r;
-		occlusion = lerp(1.0f, sampledOcclusion, mapping.Strength);
-	}
-}
-
-RayTracingMaterialSample SampleRayTracingMaterial(MaterialShaderData material, float2 uv, float4 vertexColor, bool bEvaluateEmissive)
-{
-	RayTracingMaterialSample result;
-	result.BaseColor = material.BaseColor;
-	result.Emissive = bEvaluateEmissive ? material.EmissiveColor : 0.0f.xxx;
-	result.NormalTangent = float3(0.0f, 0.0f, 1.0f);
-	result.SubsurfaceColor = material.SubsurfaceColor;
-	result.Roughness = material.Roughness;
-	result.Metallic = material.Metallic;
-	result.AmbientOcclusion = 1.0f;
-	result.SubsurfaceStrength = material.SubsurfaceStrength;
-
-	ApplyRayTracingMaterialNormal(material, uv, result.NormalTangent);
-	ModulateRayTracingMaterialTexture(material, MaterialTextures::TextureSlotBaseColor, uv, material.BaseColor, result.BaseColor);
-	ModulateRayTracingMaterialTexture(material, MaterialTextures::TextureSlotRoughness, uv, material.Roughness, result.Roughness);
-	ModulateRayTracingMaterialTexture(material, MaterialTextures::TextureSlotMetallic, uv, material.Metallic, result.Metallic);
-	ModulateRayTracingMaterialTexture(material, MaterialTextures::TextureSlotEmissive, uv, material.EmissiveColor, result.Emissive, bEvaluateEmissive);
-	ApplyRayTracingMaterialOcclusion(material, uv, result.AmbientOcclusion);
-	ModulateRayTracingMaterialTexture(material, MaterialTextures::TextureSlotSubsurfaceColor, uv, material.SubsurfaceColor, result.SubsurfaceColor);
-	ModulateRayTracingMaterialTexture(material, MaterialTextures::TextureSlotSubsurfaceStrength, uv, material.SubsurfaceStrength, result.SubsurfaceStrength);
-	result.BaseColor *= vertexColor;
-	return result;
+	using namespace MaterialTextures;
+	float4 texels[TextureSlotCount];
+	texels[TextureSlotBaseColor] = SampleRayTracingMaterialTexel(material, TextureSlotBaseColor, uv);
+	texels[TextureSlotNormal] = SampleRayTracingMaterialTexel(material, TextureSlotNormal, uv);
+	texels[TextureSlotRoughness] = SampleRayTracingMaterialTexel(material, TextureSlotRoughness, uv);
+	texels[TextureSlotMetallic] = SampleRayTracingMaterialTexel(material, TextureSlotMetallic, uv);
+	texels[TextureSlotOcclusion] = SampleRayTracingMaterialTexel(material, TextureSlotOcclusion, uv);
+	texels[TextureSlotEmissive] = bEvaluateEmissive ? SampleRayTracingMaterialTexel(material, TextureSlotEmissive, uv) : 1.0f.xxxx;
+	texels[TextureSlotSubsurfaceColor] = SampleRayTracingMaterialTexel(material, TextureSlotSubsurfaceColor, uv);
+	texels[TextureSlotSubsurfaceStrength] = SampleRayTracingMaterialTexel(material, TextureSlotSubsurfaceStrength, uv);
+	const float4 baseColor = texels[TextureSlotBaseColor] * material.BaseColor;
+	return EvaluateSurface(material, baseColor * vertexColor, texels, bEvaluateEmissive);
 }

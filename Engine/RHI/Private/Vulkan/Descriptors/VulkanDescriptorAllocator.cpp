@@ -15,16 +15,10 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDescriptorAllocatorLogger, "RHI.Vulkan.DescriptorAllocator");
 
 VulkanDescriptorAllocator::VulkanDescriptorAllocator(VulkanRhi& rhi) noexcept :
-    m_rhi(rhi),
-    m_registeredDescriptors(std::make_shared<std::vector<VulkanDescriptorEntry>>())
+	m_rhi(rhi),
+	m_registeredDescriptors(std::make_shared<std::vector<VulkanDescriptorEntry>>())
 {
 	PublishRecordingReadView();
-}
-
-RhiDescriptorAllocation VulkanDescriptorAllocator::AllocateDescriptor(ERhiDescriptorAllocatorType descriptorType)
-{
-	const RhiDescriptorTableHandle table = AllocateDescriptorTable(descriptorType, 1);
-	return RhiDescriptorAllocation{.CpuHandle = GetDescriptorTableCpuHandle(table), .GpuHandle = {}};
 }
 
 void VulkanDescriptorAllocator::BeginFrame(std::uint32_t frameIndex) noexcept
@@ -62,23 +56,10 @@ void VulkanDescriptorAllocator::PublishRecordingReadView() noexcept
 	m_recordingReadView.store(std::move(publishedReadView), std::memory_order_release);
 }
 
-void VulkanDescriptorAllocator::ReleaseDescriptor(ERhiDescriptorAllocatorType, const RhiDescriptorAllocation& allocation) noexcept
+RhiDescriptorTableHandle VulkanDescriptorAllocator::AllocateDescriptorTable(std::uint32_t descriptorCount)
 {
-	RhiDescriptorTableHandle tableHandle{};
-	std::uint32_t descriptorIndex = 0;
-	const bool bAllocationDecoded = VulkanDescriptorHandles::DecodeCpuDescriptorHandle(allocation.CpuHandle, tableHandle, descriptorIndex);
-	const bool bAllocationStartsAtZero = bAllocationDecoded && descriptorIndex == 0;
-
-	if (!bAllocationStartsAtZero)
-	{
-		return;
-	}
-	ReleaseDescriptorTable(tableHandle);
-}
-
-RhiDescriptorTableHandle VulkanDescriptorAllocator::AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount)
-{
-	if (descriptorCount == 0 || descriptorCount > VulkanDescriptorHandles::MaximumCpuDescriptorCount)
+	constexpr std::uint32_t maximumDescriptorsPerTable = 0xFFFFu;
+	if (descriptorCount == 0 || descriptorCount > maximumDescriptorsPerTable)
 	{
 		return {};
 	}
@@ -90,7 +71,6 @@ RhiDescriptorTableHandle VulkanDescriptorAllocator::AllocateDescriptorTable(ERhi
 	}
 
 	DescriptorTableRecord record{};
-	record.Type = descriptorType;
 	record.Entries = std::make_shared<std::vector<VulkanDescriptorEntry>>(descriptorCount, VulkanDescriptorEntry{});
 	record.bAllocated = true;
 
@@ -100,22 +80,11 @@ RhiDescriptorTableHandle VulkanDescriptorAllocator::AllocateDescriptorTable(ERhi
 		m_freeTableIndices.pop_back();
 		record.Generation = m_tables[index].Generation;
 		m_tables[index] = std::move(record);
-		return VulkanDescriptorHandles::MakeTableHandle(index, m_tables[index].Generation);
+		return RhiDescriptorTableHandle::Make(index, m_tables[index].Generation);
 	}
 
 	m_tables.push_back(std::move(record));
-	return VulkanDescriptorHandles::MakeTableHandle(static_cast<std::uint32_t>(m_tables.size() - 1), 0u);
-}
-
-RhiCpuDescriptorHandle VulkanDescriptorAllocator::GetDescriptorTableCpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex) const noexcept
-{
-	std::scoped_lock lock(m_registryMutex);
-	const DescriptorTableRecord* const record = FindTableRecord(tableHandle);
-	if (record == nullptr || record->Entries == nullptr || descriptorIndex >= record->Entries->size())
-	{
-		return {};
-	}
-	return VulkanDescriptorHandles::MakeCpuDescriptorHandle(tableHandle, descriptorIndex);
+	return RhiDescriptorTableHandle::Make(static_cast<std::uint32_t>(m_tables.size() - 1), 0u);
 }
 
 void VulkanDescriptorAllocator::ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept
@@ -149,19 +118,7 @@ RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterImageDescriptor(ERhiRe
 	VulkanDescriptorEntry entry{};
 	entry.Kind = ToImageEntryKind(viewKind);
 	entry.Image = VkDescriptorImageInfo{.sampler = VK_NULL_HANDLE, .imageView = imageView, .imageLayout = VulkanDescriptorWrites::ToImageLayout(entry.Kind)};
-
-	std::scoped_lock lock(m_registryMutex);
-	std::vector<VulkanDescriptorEntry>& descriptors = EditRegisteredDescriptors();
-	if (!m_freeRegisteredDescriptorIndices.empty())
-	{
-		const std::uint32_t index = m_freeRegisteredDescriptorIndices.back();
-		m_freeRegisteredDescriptorIndices.pop_back();
-		descriptors[index] = entry;
-		return VulkanDescriptorHandles::MakeGpuDescriptorHandle(index);
-	}
-
-	descriptors.push_back(entry);
-	return VulkanDescriptorHandles::MakeGpuDescriptorHandle(static_cast<std::uint32_t>(descriptors.size() - 1));
+	return RegisterDescriptor(entry);
 }
 
 RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterBufferDescriptor(ERhiResourceViewKind viewKind, VkBuffer buffer, std::uint64_t offsetInBytes, std::uint64_t sizeInBytes)
@@ -174,7 +131,11 @@ RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterBufferDescriptor(ERhiR
 	VulkanDescriptorEntry entry{};
 	entry.Kind = ToBufferEntryKind(viewKind);
 	entry.Buffer = VkDescriptorBufferInfo{.buffer = buffer, .offset = offsetInBytes, .range = sizeInBytes};
+	return RegisterDescriptor(entry);
+}
 
+RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterDescriptor(const VulkanDescriptorEntry& entry)
+{
 	std::scoped_lock lock(m_registryMutex);
 	std::vector<VulkanDescriptorEntry>& descriptors = EditRegisteredDescriptors();
 	if (!m_freeRegisteredDescriptorIndices.empty())
@@ -211,48 +172,34 @@ void VulkanDescriptorAllocator::ReleaseRegisteredDescriptor(RhiGpuDescriptorHand
 	m_freeRegisteredDescriptorIndices.push_back(index);
 }
 
-void VulkanDescriptorAllocator::WriteSamplerDescriptor(RhiCpuDescriptorHandle destination, VkSampler sampler) noexcept
+void VulkanDescriptorAllocator::WriteSamplerDescriptor(RhiDescriptorTableHandle table, VkSampler sampler) noexcept
 {
-	RhiDescriptorTableHandle tableHandle{};
-	std::uint32_t descriptorIndex = 0;
-	const bool bDestinationDecoded = VulkanDescriptorHandles::DecodeCpuDescriptorHandle(destination, tableHandle, descriptorIndex);
-	const bool bSamplerAvailable = bDestinationDecoded && sampler != VK_NULL_HANDLE;
-
-	if (!bSamplerAvailable)
+	if (sampler == VK_NULL_HANDLE)
 	{
 		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, "Vulkan sampler write requires a valid destination descriptor and sampler.");
 	}
 
 	std::scoped_lock lock(m_registryMutex);
-	DescriptorTableRecord* const record = FindTableRecord(tableHandle);
-	if (record == nullptr || record->Entries == nullptr || descriptorIndex >= record->Entries->size())
+	DescriptorTableRecord* const record = FindTableRecord(table);
+	if (record == nullptr)
 	{
 		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, "Vulkan sampler write references an unavailable descriptor table entry.");
 	}
 	std::vector<VulkanDescriptorEntry>& entries = EditTableEntries(*record);
-	VulkanDescriptorEntry& entry = entries[descriptorIndex];
+	VulkanDescriptorEntry& entry = entries.front();
 	entry.Kind = VulkanDescriptorEntryKind::Sampler;
 	entry.Image = VkDescriptorImageInfo{.sampler = sampler, .imageView = VK_NULL_HANDLE, .imageLayout = VK_IMAGE_LAYOUT_UNDEFINED};
 }
 
-bool VulkanDescriptorAllocator::WriteRegisteredDescriptor(RhiCpuDescriptorHandle destination, RhiGpuDescriptorHandle source) noexcept
+bool VulkanDescriptorAllocator::WriteRegisteredDescriptor(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiGpuDescriptorHandle source) noexcept
 {
-	RhiDescriptorTableHandle tableHandle{};
-	std::uint32_t descriptorIndex = 0;
-	if (!VulkanDescriptorHandles::DecodeCpuDescriptorHandle(destination, tableHandle, descriptorIndex))
-	{
-		return false;
-	}
-
 	std::scoped_lock lock(m_registryMutex);
 	DescriptorTableRecord* const table = FindTableRecord(tableHandle);
 	const VulkanDescriptorEntry* const sourceEntry = FindRegisteredEntry(source);
-	const bool bInvalidDescriptorCopyEntries = table == nullptr || table->Entries == nullptr;
-	const bool bInvalidDescriptorCopySourceEntry = bInvalidDescriptorCopyEntries || (sourceEntry == nullptr);
-	const bool bInvalidDescriptorCopyKind = bInvalidDescriptorCopySourceEntry || (sourceEntry->Kind == VulkanDescriptorEntryKind::Empty);
-	const bool bInvalidDescriptorCopy = bInvalidDescriptorCopyKind || (descriptorIndex >= table->Entries->size());
+	const bool bDestinationAvailable = table != nullptr && descriptorIndex < table->Entries->size();
+	const bool bSourceAvailable = sourceEntry != nullptr && sourceEntry->Kind != VulkanDescriptorEntryKind::Empty;
 
-	if (bInvalidDescriptorCopy)
+	if (!bDestinationAvailable || !bSourceAvailable)
 	{
 		return false;
 	}
@@ -279,15 +226,15 @@ void VulkanDescriptorAllocator::WriteDescriptorTable(VkDescriptorSet descriptorS
 	if (bInvalidDescriptorTable)
 	{
 		const auto failureMessage = std::format(
-		    "Vulkan descriptor-table binding '{}' references stale or unavailable table {} generation {} "
-		    "(snapshot allocated={}, generation={}, descriptor count={}, first descriptor={}).",
-		    binding.Name != nullptr ? binding.Name : "<unnamed>",
-		    tableIndex,
-		    generation,
-		    table.bAllocated,
-		    table.Generation,
-		    table.Entries != nullptr ? table.Entries->size() : 0u,
-		    tableBinding.DescriptorIndex);
+			"Vulkan descriptor-table binding '{}' references stale or unavailable table {} generation {} "
+			"(snapshot allocated={}, generation={}, descriptor count={}, first descriptor={}).",
+			binding.Name != nullptr ? binding.Name : "<unnamed>",
+			tableIndex,
+			generation,
+			table.bAllocated,
+			table.Generation,
+			table.Entries != nullptr ? table.Entries->size() : 0u,
+			tableBinding.DescriptorIndex);
 
 		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, failureMessage);
 	}
@@ -427,11 +374,6 @@ void VulkanDescriptorAllocator::RecycleTableRecord(std::uint32_t tableIndex) noe
 
 	++record.Generation;
 	m_freeTableIndices.push_back(tableIndex);
-}
-
-VulkanDescriptorEntry* VulkanDescriptorAllocator::FindRegisteredEntry(RhiGpuDescriptorHandle handle) noexcept
-{
-	return const_cast<VulkanDescriptorEntry*>(std::as_const(*this).FindRegisteredEntry(handle));
 }
 
 const VulkanDescriptorEntry* VulkanDescriptorAllocator::FindRegisteredEntry(RhiGpuDescriptorHandle handle) const noexcept

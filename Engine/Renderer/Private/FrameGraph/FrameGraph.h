@@ -129,7 +129,7 @@ public:
 		const FrameGraphTextureDesc& desc,
 		ResourceState currentState = ResourceState::Common) noexcept;
 	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiResourceHandle resource, ResourceState currentState) noexcept;
-	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, const FrameGraphBufferDesc& desc, ResourceState currentState = ResourceState::Common) noexcept;
+	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, std::uint64_t sizeInBytes, std::uint32_t strideInBytes, ResourceState currentState) noexcept;
 	void ExportTexture(FrameGraphTextureHandle handle, std::string_view name) noexcept;
 	PixelFormat GetTextureFormat(FrameGraphTextureHandle handle) const noexcept;
 	ResourceState GetTrackedResourceState(FrameGraphResourceHandle handle) const noexcept;

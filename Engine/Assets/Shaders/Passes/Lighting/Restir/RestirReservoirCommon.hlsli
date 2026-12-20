@@ -16,6 +16,49 @@ namespace RestirReservoirCommon
 	static const float RelativeDepthThreshold = 0.05f;
 	static const float MinimumDepthThreshold = 0.10f;
 
+	struct ReservoirWeights
+	{
+		float Sum;
+		float Target;
+		float SampleCount;
+		float Valid;
+	};
+
+	float4 PackWeights(ReservoirWeights weights)
+	{
+		return weights.SampleCount > 0.0f ? float4(weights.Sum, weights.Target, weights.SampleCount, weights.Valid) : 0.0f.xxxx;
+	}
+
+	ReservoirWeights UnpackWeights(float4 payload)
+	{
+		const ReservoirWeights weights = {payload.x, payload.y, payload.z, payload.w};
+		return weights;
+	}
+
+	void ClearSelectedWeight(inout ReservoirWeights weights)
+	{
+		weights.Sum = 0.0f;
+		weights.Target = 0.0f;
+		weights.Valid = 0.0f;
+	}
+
+	bool SelectWeightedCandidate(inout ReservoirWeights weights, float sampleWeight, float target, float random)
+	{
+		weights.Sum += sampleWeight;
+		const bool bSelected = random * weights.Sum <= sampleWeight;
+		if (bSelected)
+		{
+			weights.Target = target;
+			weights.Valid = 1.0f;
+		}
+		return bSelected;
+	}
+
+	float NormalizeWeight(ReservoirWeights weights, float minimumTarget)
+	{
+		return weights.Sum / max(weights.SampleCount * weights.Target, minimumTarget);
+	}
+
 	uint BuildSeed(uint2 pixelCoord, uint tag)
 	{
 		uint seed = pixelCoord.x * 1973u;

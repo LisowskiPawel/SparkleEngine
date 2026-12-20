@@ -1,15 +1,12 @@
-#include "PCH.h"
-
 #include "RHI/Public/Bindings/RenderBindingSet.h"
 
-#include "RHI/Public/Core/RhiCapabilities.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "Validation/RhiContract.h"
 
 #include <utility>
 
 RenderBindingSet::RenderBindingSet(const RhiCapabilities& capabilities, RhiDescriptorService& descriptorService, const RenderBindingSetDesc& desc) noexcept :
-    m_descriptorService(&descriptorService)
+	m_descriptorService(&descriptorService)
 {
 	if (!RhiContract::IsBindingSetDescUsable(capabilities, desc))
 	{
@@ -27,9 +24,9 @@ RenderBindingSet::~RenderBindingSet() noexcept
 }
 
 RenderBindingSet::RenderBindingSet(RenderBindingSet&& other) noexcept :
-    m_descriptorService(std::exchange(other.m_descriptorService, nullptr)),
-    m_tableHandle(std::exchange(other.m_tableHandle, RhiDescriptorTableHandle{})),
-    m_descriptorCount(std::exchange(other.m_descriptorCount, 0))
+	m_descriptorService(std::exchange(other.m_descriptorService, nullptr)),
+	m_tableHandle(std::exchange(other.m_tableHandle, RhiDescriptorTableHandle{})),
+	m_descriptorCount(std::exchange(other.m_descriptorCount, 0))
 {
 }
 
@@ -44,16 +41,6 @@ RenderBindingSet& RenderBindingSet::operator=(RenderBindingSet&& other) noexcept
 	}
 
 	return *this;
-}
-
-RhiCpuDescriptorHandle RenderBindingSet::GetCpuDescriptorHandle(std::uint32_t descriptorIndex) const noexcept
-{
-	if (descriptorIndex >= m_descriptorCount)
-	{
-		return {};
-	}
-
-	return m_descriptorService != nullptr ? m_descriptorService->GetDescriptorTableCpuHandle(m_tableHandle, descriptorIndex) : RhiCpuDescriptorHandle{};
 }
 
 RhiDescriptorTableBinding RenderBindingSet::GetTableBinding(std::uint32_t descriptorIndex) const noexcept

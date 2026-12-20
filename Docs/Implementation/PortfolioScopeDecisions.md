@@ -463,6 +463,11 @@ fall short, review the allocation against the evidence.
   inputs. A generic provider surface needs a second real consumer with the same contract and a net benefit across both
   call paths.
 
+  SparkleEngine currently initializes its Streamline runtime on D3D12. Exercise SR and RR on that setup, verify
+  initialization rejects those selections on Vulkan, and run Vulkan with the ordinary renderer settings. Keep the
+  device capability check and the independent renderer startup
+  path. [Streamline runtime](../../Engine/Renderer/Private/Streamline/StreamlineRuntimeSupport.cpp)
+
 ### Shared textures and sky lighting
 
 **Decision SH-03.** Treat a sky image as an ordinary texture asset. Scene/view composition chooses the environment image

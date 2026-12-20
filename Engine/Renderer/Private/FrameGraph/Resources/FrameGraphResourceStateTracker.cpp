@@ -1,43 +1,21 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraphResourceStateTracker.h"
 
 #include <cassert>
 
-void FrameGraphResourceStateTracker::Clear() noexcept
-{
-	m_runtimeStates.clear();
-	m_trackedResources.clear();
-}
-
 void FrameGraphResourceStateTracker::RegisterResource(FrameGraphResourceHandle handle, ResourceState initialState) noexcept
 {
-	EnsureStorage(handle);
-	if (!m_trackedResources[handle.index])
-	{
-		m_runtimeStates[handle.index] = initialState;
-		m_trackedResources[handle.index] = true;
-	}
+	assert(handle.IsValid() && handle.index == m_runtimeStates.size() && "Register frame graph resource states in handle order.");
+	m_runtimeStates.push_back(initialState);
 }
 
 void FrameGraphResourceStateTracker::UpdateCurrentState(FrameGraphResourceHandle handle, ResourceState currentState) noexcept
 {
-	assert(handle.index < m_trackedResources.size() && m_trackedResources[handle.index] && "FrameGraph resource state is not tracked.");
+	assert(handle.index < m_runtimeStates.size() && "FrameGraph resource state is not tracked.");
 	m_runtimeStates[handle.index] = currentState;
 }
 
 ResourceState FrameGraphResourceStateTracker::GetRuntimeState(FrameGraphResourceHandle handle) const noexcept
 {
-	assert(handle.index < m_trackedResources.size() && m_trackedResources[handle.index] && "FrameGraph resource state is not tracked.");
+	assert(handle.index < m_runtimeStates.size() && "FrameGraph resource state is not tracked.");
 	return m_runtimeStates[handle.index];
-}
-
-void FrameGraphResourceStateTracker::EnsureStorage(FrameGraphResourceHandle handle) noexcept
-{
-	assert(handle.IsValid());
-	const std::size_t requiredSize = static_cast<std::size_t>(handle.index) + 1;
-	if (m_runtimeStates.size() < requiredSize)
-	{
-		m_runtimeStates.resize(requiredSize);
-		m_trackedResources.resize(requiredSize, false);
-	}
 }

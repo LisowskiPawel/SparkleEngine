@@ -4,7 +4,6 @@
 #include "Streamline/StreamlineDlssOptions.h"
 #include "Streamline/StreamlineFrameEvaluation.h"
 #include "Streamline/StreamlineResourceInterop.h"
-#include "Upscaling/NvidiaDlss/StreamlineDlssResourceTags.h"
 
 #include <sl_dlss.h>
 
@@ -21,38 +20,22 @@ RenderViewportExtent QueryStreamlineDlssOptimalRenderExtent(RenderViewportExtent
 	return RenderViewportExtent{settings.optimalRenderWidth, settings.optimalRenderHeight};
 }
 
-static bool HasValidDlssInputs(const UpscalerEvaluationDesc& evaluation) noexcept
+bool EvaluateStreamlineDlssFrame(const ImageProviderFrameInput& frameInput, EUpscalerQualityMode qualityMode, sl::ViewportHandle viewport, const StreamlineFrameResources& resources,
+                                 RenderViewportExtent outputExtent)
 {
-	return evaluation.NativeCommandList
-	    && AreStreamlineTextureViewsValid(
-	        evaluation.BackendApi,
-	        evaluation.NativeScalingInputColorView,
-	        evaluation.NativeDepthView,
-	        evaluation.NativeMotionVectorsView,
-	        evaluation.NativeExposureView,
-	        evaluation.NativeScalingOutputColorView);
-}
-
-bool EvaluateStreamlineDlssFrame(const ImageProviderFrameInput& frameInput, EUpscalerQualityMode qualityMode, sl::ViewportHandle viewport, const UpscalerEvaluationDesc& evaluation)
-{
-	if (!HasValidDlssInputs(evaluation))
-	{
-		return false;
-	}
-
-	StreamlineFrameEvaluation frameEvaluation(viewport, evaluation.NativeCommandList);
+	StreamlineFrameEvaluation frameEvaluation(viewport, resources.GetCommandList());
 	if (!frameEvaluation.AcquireFrameToken(frameInput.FrameId))
 	{
 		return false;
 	}
 
-	const bool bConfigured = ConfigureStreamlineDlss(viewport, qualityMode, evaluation.OutputExtent);
+	const bool bConfigured = ConfigureStreamlineDlss(viewport, qualityMode, outputExtent);
 	if (!bConfigured || !frameEvaluation.SetViewConstants(frameInput))
 	{
 		return false;
 	}
 
-	if (TagDlssResourcesForFrame(frameEvaluation.GetFrameToken(), viewport, evaluation) != sl::Result::eOk)
+	if (resources.TagForFrame(frameEvaluation.GetFrameToken(), viewport) != sl::Result::eOk)
 	{
 		return false;
 	}
