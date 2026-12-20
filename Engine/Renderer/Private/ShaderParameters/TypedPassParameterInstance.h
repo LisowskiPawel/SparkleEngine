@@ -12,7 +12,7 @@ public:
 
 	explicit TypedPassParameterInstance(const Metadata& metadata) :
 	    m_metadata(metadata),
-	    m_parameterSet(metadata.GetLayout(), metadata.GetGraphResourceParameters())
+	    m_parameterSet(metadata.GetLayout())
 	{
 	}
 

@@ -4,47 +4,47 @@ ShaderTexture2DSRV::ShaderTexture2DSRV() = default;
 ShaderAccelerationStructure::ShaderAccelerationStructure() = default;
 ShaderSamplerSet::ShaderSamplerSet() = default;
 
-bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field)
 {
-	return parameterSet.SetResource(name, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::Texture);
+	return parameterSet.SetResource(index, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::Texture);
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>& field)
 {
-	return parameterSet.SetResource(name, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::Buffer);
+	return parameterSet.SetResource(index, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::Buffer);
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderTexture2DSRV& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderTexture2DSRV& field)
 {
-	return parameterSet.SetShaderResourceView(name, field.GetDescriptorTable());
+	return parameterSet.SetShaderResourceView(index, field.GetDescriptorTable());
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderBufferDescriptorSRV& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderBufferDescriptorSRV& field)
 {
-	return parameterSet.SetShaderResourceView(name, field.GetView());
+	return parameterSet.SetShaderResourceView(index, field.GetView());
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderAccelerationStructure& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderAccelerationStructure& field)
 {
-	return parameterSet.SetAccelerationStructure(name, field.GetHandle());
+	return parameterSet.SetAccelerationStructure(index, field.GetHandle());
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderRenderTarget& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderRenderTarget& field)
 {
-	return parameterSet.SetAttachment(name, field.GetBinding());
+	return parameterSet.SetAttachment(index, field.GetBinding());
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderDepthTarget& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderDepthTarget& field)
 {
-	return parameterSet.SetAttachment(name, field.GetBinding());
+	return parameterSet.SetAttachment(index, field.GetBinding());
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderSamplerSet& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderSamplerSet& field)
 {
 	if (!field.IsBound())
 	{
 		return false;
 	}
 
-	return parameterSet.SetSampler(name, field.GetSampler());
+	return parameterSet.SetSampler(index, field.GetSampler());
 }

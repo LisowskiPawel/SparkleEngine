@@ -13,7 +13,6 @@ namespace ShaderParameterFields
 	{
 	public:
 		static constexpr std::uint32_t FieldArrayCount = 1;
-		static constexpr bool bUsesGraphResource = true;
 
 		GraphResourceField& operator=(THandle handle) noexcept
 		{
@@ -60,7 +59,6 @@ class SPARKLE_RENDERER_API ShaderTexture2DSRV final
 public:
 	using Semantic = ReadTexture;
 	static constexpr std::uint32_t FieldArrayCount = 1;
-	static constexpr bool bUsesGraphResource = false;
 
 	ShaderTexture2DSRV();
 
@@ -85,7 +83,6 @@ public:
 
 	using Semantic = ReadTexture;
 	static constexpr std::uint32_t FieldArrayCount = static_cast<std::uint32_t>(ArrayCount);
-	static constexpr bool bUsesGraphResource = false;
 
 	ShaderTexture2DTableSRV() = default;
 
@@ -108,7 +105,6 @@ class SPARKLE_RENDERER_API ShaderAccelerationStructure final
 public:
 	using Semantic = AccelerationStructure;
 	static constexpr std::uint32_t FieldArrayCount = 1;
-	static constexpr bool bUsesGraphResource = true;
 
 	ShaderAccelerationStructure();
 
@@ -140,7 +136,6 @@ class ShaderRenderTarget final
 public:
 	using Semantic = RenderTarget;
 	static constexpr std::uint32_t FieldArrayCount = 1;
-	static constexpr bool bUsesGraphResource = true;
 
 	ShaderRenderTarget& operator=(FrameGraphAttachmentBinding binding) noexcept
 	{
@@ -161,7 +156,6 @@ class ShaderDepthTarget final
 public:
 	using Semantic = DepthTarget;
 	static constexpr std::uint32_t FieldArrayCount = 1;
-	static constexpr bool bUsesGraphResource = true;
 
 	ShaderDepthTarget& operator=(FrameGraphAttachmentBinding binding) noexcept
 	{
@@ -191,7 +185,6 @@ class ShaderBufferDescriptorSRV final
 public:
 	using Semantic = ReadBuffer;
 	static constexpr std::uint32_t FieldArrayCount = 1;
-	static constexpr bool bUsesGraphResource = false;
 
 	ShaderBufferDescriptorSRV& operator=(RhiGpuDescriptorHandle view) noexcept
 	{
@@ -220,7 +213,6 @@ public:
 	using Semantic = UniformData<TValue>;
 	using ValueType = TValue;
 	static constexpr std::uint32_t FieldArrayCount = 1;
-	static constexpr bool bUsesGraphResource = false;
 
 	ShaderUniform() = default;
 
@@ -251,7 +243,6 @@ class SPARKLE_RENDERER_API ShaderSamplerSet final
 public:
 	using Semantic = SamplerSet;
 	static constexpr std::uint32_t FieldArrayCount = 1;
-	static constexpr bool bUsesGraphResource = false;
 
 	ShaderSamplerSet();
 
@@ -278,30 +269,30 @@ private:
 	bool m_bIsBound = false;
 };
 
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field);
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>& field);
 
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderTexture2DSRV& field);
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderBufferDescriptorSRV& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderTexture2DSRV& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderBufferDescriptorSRV& field);
 
-template <std::size_t ArrayCount> inline bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderTexture2DTableSRV<ArrayCount>& field)
+template <std::size_t ArrayCount> inline bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderTexture2DTableSRV<ArrayCount>& field)
 {
-	return parameterSet.SetShaderResourceView(name, field.GetDescriptorTable());
+	return parameterSet.SetShaderResourceView(index, field.GetDescriptorTable());
 }
 
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderAccelerationStructure& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderAccelerationStructure& field);
 
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderRenderTarget& field);
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderDepthTarget& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderRenderTarget& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderDepthTarget& field);
 
-template <typename TValue> bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderUniform<TValue>& field)
+template <typename TValue> bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderUniform<TValue>& field)
 {
 	if (!field.IsBound())
 	{
 		return false;
 	}
 
-	return parameterSet.SetUniformDataReference(name, *field.GetValue());
+	return parameterSet.SetUniformDataReference(index, *field.GetValue());
 }
 
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderSamplerSet& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderSamplerSet& field);

@@ -27,18 +27,25 @@ struct PassParameterUniformBindingData
 	std::uint32_t SizeInBytes = 0;
 };
 
+struct UnboundGraphParameter final
+{
+};
+
 using PassParameterBindingValue = std::variant<
-	std::monostate,
-	FrameGraphResourceHandle,
-	FrameGraphAttachmentBinding,
-	PassParameterDescriptorTableBindingData,
-	FrameGraphAccelerationStructureHandle,
-	PassParameterUniformBindingData,
-	RhiSamplerDesc>;
+    std::monostate,
+    UnboundGraphParameter,
+    FrameGraphResourceHandle,
+    FrameGraphAttachmentBinding,
+    PassParameterDescriptorTableBindingData,
+    FrameGraphAccelerationStructureHandle,
+    PassParameterUniformBindingData,
+    RhiSamplerDesc>;
 
 struct SPARKLE_RENDERER_API PassParameterBinding
 {
-	bool IsBound() const noexcept { return !std::holds_alternative<std::monostate>(m_value); }
+	bool IsBound() const noexcept { return !std::holds_alternative<std::monostate>(m_value) && !IsUnboundGraphParameter(); }
+
+	bool IsUnboundGraphParameter() const noexcept { return std::holds_alternative<UnboundGraphParameter>(m_value); }
 
 	const FrameGraphResourceHandle* AsResource() const noexcept { return std::get_if<FrameGraphResourceHandle>(&m_value); }
 
@@ -61,8 +68,8 @@ private:
 class SPARKLE_RENDERER_API PassParameterSet final
 {
 public:
-	PassParameterSet(const PassParameterLayout& layout, std::vector<bool> graphResourceParameters);
-	PassParameterSet(const PassParameterLayout&& layout, std::vector<bool> graphResourceParameters) = delete;
+	explicit PassParameterSet(const PassParameterLayout& layout);
+	PassParameterSet(const PassParameterLayout&& layout) = delete;
 
 	void ClearBindings() noexcept;
 
@@ -73,30 +80,28 @@ public:
 	const PassParameterBinding* FindBinding(const char* name) const noexcept;
 	const PassParameterBinding* GetBinding(std::uint32_t index) const noexcept;
 
-	bool SetResource(const char* name, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain);
-	bool SetAttachment(const char* name, FrameGraphAttachmentBinding binding);
-	bool SetShaderResourceView(const char* name, RhiDescriptorTableBinding descriptorTable);
-	bool SetShaderResourceView(const char* name, RhiGpuDescriptorHandle descriptorTable);
-	bool UsesGraphResource(std::uint32_t index) const noexcept;
-	bool SetAccelerationStructure(const char* name, FrameGraphAccelerationStructureHandle handle);
+	bool SetResource(std::uint32_t index, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain);
+	bool SetAttachment(std::uint32_t index, FrameGraphAttachmentBinding binding);
+	bool SetShaderResourceView(std::uint32_t index, RhiDescriptorTableBinding descriptorTable);
+	bool SetShaderResourceView(std::uint32_t index, RhiGpuDescriptorHandle descriptorTable);
+	bool SetAccelerationStructure(std::uint32_t index, FrameGraphAccelerationStructureHandle handle);
 
-	template <typename T> bool SetUniformDataReference(const char* name, const T& value)
+	template <typename T> bool SetUniformDataReference(std::uint32_t index, const T& value)
 	{
 		static_assert(std::is_trivially_copyable_v<T>, "Uniform data must be trivially copyable.");
 		static_assert(std::is_standard_layout_v<T>, "Uniform data must be standard layout.");
 
-		return SetUniformDataBytes(name, &value, static_cast<std::uint32_t>(sizeof(T)));
+		return SetUniformDataBytes(index, &value, static_cast<std::uint32_t>(sizeof(T)));
 	}
 
-	bool SetUniformDataBytes(const char* name, const void* data, std::uint32_t sizeInBytes);
-	bool SetSampler(const char* name, RhiSamplerDesc sampler);
+	bool SetUniformDataBytes(std::uint32_t index, const void* data, std::uint32_t sizeInBytes);
+	bool SetSampler(std::uint32_t index, RhiSamplerDesc sampler);
 	bool HasAllRequiredBindings() const noexcept;
 	[[noreturn]] void ReportInvalidBindings(const char* passName) const noexcept;
 
 private:
-	const PassParameterDesc* FindParameter(const char* name, std::uint32_t& outIndex) const noexcept;
-	bool SetReadOnlyDescriptorTable(const char* name, PassParameterDescriptorTableBindingData binding);
+	const PassParameterDesc* GetParameter(std::uint32_t index) const noexcept;
+	bool SetReadOnlyDescriptorTable(std::uint32_t index, PassParameterDescriptorTableBindingData binding);
 	const PassParameterLayout& m_layout;
 	std::vector<PassParameterBinding> m_bindings;
-	std::vector<bool> m_graphResourceParameters;
 };

@@ -4,17 +4,12 @@
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
-#include <cassert>
-#include <utility>
-
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_passParameterSetLogger, "Renderer.PassParameters");
 
-PassParameterSet::PassParameterSet(const PassParameterLayout& layout, std::vector<bool> graphResourceParameters) :
-	m_layout(layout),
-	m_bindings(layout.GetParameterCount()),
-	m_graphResourceParameters(std::move(graphResourceParameters))
+PassParameterSet::PassParameterSet(const PassParameterLayout& layout) :
+    m_layout(layout),
+    m_bindings(layout.GetParameterCount())
 {
-	assert(m_graphResourceParameters.size() == layout.GetParameterCount());
 }
 
 void PassParameterSet::ClearBindings() noexcept
@@ -27,9 +22,8 @@ void PassParameterSet::ClearBindings() noexcept
 
 const PassParameterBinding* PassParameterSet::FindBinding(const char* name) const noexcept
 {
-	std::uint32_t index = 0;
-	const PassParameterDesc* parameter = FindParameter(name, index);
-	return parameter != nullptr ? GetBinding(index) : nullptr;
+	const auto* parameter = name ? m_layout.FindParameter(name) : nullptr;
+	return parameter ? GetBinding(static_cast<std::uint32_t>(parameter - m_layout.GetParameters().data())) : nullptr;
 }
 
 const PassParameterBinding* PassParameterSet::GetBinding(std::uint32_t index) const noexcept
@@ -37,10 +31,9 @@ const PassParameterBinding* PassParameterSet::GetBinding(std::uint32_t index) co
 	return index < m_bindings.size() ? &m_bindings[index] : nullptr;
 }
 
-bool PassParameterSet::SetResource(const char* name, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain)
+bool PassParameterSet::SetResource(std::uint32_t index, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain)
 {
-	std::uint32_t index = 0;
-	const PassParameterDesc* parameter = FindParameter(name, index);
+	const PassParameterDesc* parameter = GetParameter(index);
 	if (parameter == nullptr || parameter->ResourceDomain != domain)
 	{
 		return false;
@@ -48,6 +41,7 @@ bool PassParameterSet::SetResource(const char* name, FrameGraphResourceHandle ha
 
 	if (parameter->ArrayCount != 1u || !handle.IsValid())
 	{
+		m_bindings[index].m_value.emplace<UnboundGraphParameter>();
 		return false;
 	}
 
@@ -55,10 +49,9 @@ bool PassParameterSet::SetResource(const char* name, FrameGraphResourceHandle ha
 	return true;
 }
 
-bool PassParameterSet::SetAttachment(const char* name, FrameGraphAttachmentBinding binding)
+bool PassParameterSet::SetAttachment(std::uint32_t index, FrameGraphAttachmentBinding binding)
 {
-	std::uint32_t index = 0;
-	const PassParameterDesc* parameter = FindParameter(name, index);
+	const PassParameterDesc* parameter = GetParameter(index);
 	if (parameter == nullptr || parameter->ResourceDomain != ShaderParameterResourceDomain::Texture)
 	{
 		return false;
@@ -67,6 +60,7 @@ bool PassParameterSet::SetAttachment(const char* name, FrameGraphAttachmentBindi
 	const bool bAttachment = parameter->Kind == ShaderParameterSemanticKind::RenderTarget || parameter->Kind == ShaderParameterSemanticKind::DepthTarget;
 	if (!bAttachment || !binding.Handle.IsValid())
 	{
+		m_bindings[index].m_value.emplace<UnboundGraphParameter>();
 		return false;
 	}
 
@@ -74,25 +68,19 @@ bool PassParameterSet::SetAttachment(const char* name, FrameGraphAttachmentBindi
 	return true;
 }
 
-bool PassParameterSet::SetShaderResourceView(const char* name, RhiDescriptorTableBinding descriptorTable)
+bool PassParameterSet::SetShaderResourceView(std::uint32_t index, RhiDescriptorTableBinding descriptorTable)
 {
-	return SetReadOnlyDescriptorTable(name, {.Table = descriptorTable});
+	return SetReadOnlyDescriptorTable(index, {.Table = descriptorTable});
 }
 
-bool PassParameterSet::SetShaderResourceView(const char* name, RhiGpuDescriptorHandle descriptorTable)
+bool PassParameterSet::SetShaderResourceView(std::uint32_t index, RhiGpuDescriptorHandle descriptorTable)
 {
-	return SetReadOnlyDescriptorTable(name, {.GpuHandle = descriptorTable});
+	return SetReadOnlyDescriptorTable(index, {.GpuHandle = descriptorTable});
 }
 
-bool PassParameterSet::UsesGraphResource(std::uint32_t index) const noexcept
+bool PassParameterSet::SetAccelerationStructure(std::uint32_t index, FrameGraphAccelerationStructureHandle handle)
 {
-	return index < m_graphResourceParameters.size() && m_graphResourceParameters[index];
-}
-
-bool PassParameterSet::SetAccelerationStructure(const char* name, FrameGraphAccelerationStructureHandle handle)
-{
-	std::uint32_t index = 0;
-	const PassParameterDesc* parameter = FindParameter(name, index);
+	const PassParameterDesc* parameter = GetParameter(index);
 	if (parameter == nullptr || parameter->Kind != ShaderParameterSemanticKind::AccelerationStructure)
 	{
 		return false;
@@ -100,6 +88,7 @@ bool PassParameterSet::SetAccelerationStructure(const char* name, FrameGraphAcce
 
 	if (parameter->ArrayCount != 1u || !handle.IsValid())
 	{
+		m_bindings[index].m_value.emplace<UnboundGraphParameter>();
 		return false;
 	}
 
@@ -107,10 +96,9 @@ bool PassParameterSet::SetAccelerationStructure(const char* name, FrameGraphAcce
 	return true;
 }
 
-bool PassParameterSet::SetUniformDataBytes(const char* name, const void* data, std::uint32_t sizeInBytes)
+bool PassParameterSet::SetUniformDataBytes(std::uint32_t index, const void* data, std::uint32_t sizeInBytes)
 {
-	std::uint32_t index = 0;
-	const PassParameterDesc* parameter = FindParameter(name, index);
+	const PassParameterDesc* parameter = GetParameter(index);
 	if (parameter == nullptr || parameter->ResourceDomain != ShaderParameterResourceDomain::Uniform)
 	{
 		return false;
@@ -125,10 +113,9 @@ bool PassParameterSet::SetUniformDataBytes(const char* name, const void* data, s
 	return true;
 }
 
-bool PassParameterSet::SetSampler(const char* name, RhiSamplerDesc sampler)
+bool PassParameterSet::SetSampler(std::uint32_t index, RhiSamplerDesc sampler)
 {
-	std::uint32_t index = 0;
-	const PassParameterDesc* parameter = FindParameter(name, index);
+	const PassParameterDesc* parameter = GetParameter(index);
 	if (parameter == nullptr || parameter->ResourceDomain != ShaderParameterResourceDomain::Sampler)
 	{
 		return false;
@@ -180,31 +167,15 @@ bool PassParameterSet::HasAllRequiredBindings() const noexcept
 	Diagnostics::Fatal(g_passParameterSetLogger, __FILE__, __LINE__, message);
 }
 
-const PassParameterDesc* PassParameterSet::FindParameter(const char* name, std::uint32_t& outIndex) const noexcept
+const PassParameterDesc* PassParameterSet::GetParameter(std::uint32_t index) const noexcept
 {
-	outIndex = 0;
-	if (name == nullptr)
-	{
-		return nullptr;
-	}
-
-	const std::vector<PassParameterDesc>& parameters = m_layout.GetParameters();
-	for (std::size_t index = 0; index < parameters.size(); ++index)
-	{
-		if (parameters[index].Name == name)
-		{
-			outIndex = static_cast<std::uint32_t>(index);
-			return &parameters[index];
-		}
-	}
-
-	return nullptr;
+	const auto& parameters = m_layout.GetParameters();
+	return index < parameters.size() ? &parameters[index] : nullptr;
 }
 
-bool PassParameterSet::SetReadOnlyDescriptorTable(const char* name, PassParameterDescriptorTableBindingData binding)
+bool PassParameterSet::SetReadOnlyDescriptorTable(std::uint32_t index, PassParameterDescriptorTableBindingData binding)
 {
-	std::uint32_t index = 0;
-	const PassParameterDesc* parameter = FindParameter(name, index);
+	const PassParameterDesc* parameter = GetParameter(index);
 	if (parameter == nullptr || !binding.IsBound())
 	{
 		return false;

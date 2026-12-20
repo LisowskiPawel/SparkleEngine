@@ -23,8 +23,6 @@ public:
 	void DeclareParameterUsages(const PassParameterSet& parameterSet) noexcept;
 
 private:
-	static ResourceUsage GetFrameGraphUsage(const PassParameterDesc& parameter) noexcept;
-	void DeclareGraphBinding(const PassParameterLayout& layout, const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;
 
 	std::vector<PassResourceDeclaration>& m_declarations;
 };
