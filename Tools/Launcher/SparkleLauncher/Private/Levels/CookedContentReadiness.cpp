@@ -3,11 +3,11 @@
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Files/BinarySpanReader.h"
 #include "RHI/Public/Shaders/ShaderMap.h"
 #include "RHI/Public/Textures/CookedTextureAsset.h"
 
 #include <algorithm>
-#include <fstream>
 
 namespace SparkleLauncher
 {
@@ -17,59 +17,42 @@ namespace SparkleLauncher
 		const Files::FileSetReadScope publication(textures / "Defaults");
 		return std::ranges::all_of(
 			DefaultTexturePaths,
-			[&textures](const char* texture)
+			[&textures, &publication](const char* texture)
 			{
-				std::ifstream stream(textures / texture, std::ios::binary);
-				CookedTextureAssetHeader header;
-				CookedTextureMipHeader firstMip;
-				const bool bReadHeader = static_cast<bool>(stream.read(reinterpret_cast<char*>(&header), sizeof(header)));
-				const bool bHasMips = header.HasExpectedMagic() && header.mipCount != 0;
-				if (!bReadHeader || !bHasMips)
+				const auto file = publication.Map(textures / texture);
+				Files::BinarySpanReader reader(file.GetBytes());
+				const auto header = reader.Read<CookedTextureAssetHeader>();
+				if (!header.HasExpectedMagic() || header.mipCount == 0)
 				{
 					return false;
 				}
-				const bool bReadMip = static_cast<bool>(stream.read(reinterpret_cast<char*>(&firstMip), sizeof(firstMip)));
-				const bool bHasData = bReadMip && firstMip.dataSize != 0;
-				return bHasData && stream.seekg(firstMip.dataSize - 1, std::ios::cur).get() != std::char_traits<char>::eof();
+				const auto firstMip = reader.Read<CookedTextureMipHeader>();
+				return firstMip.dataSize != 0 && firstMip.dataSize <= reader.GetRemainingByteCount();
 			});
 	}
 
 	static bool CookedShadersArePresent(const std::filesystem::path& shaders, ShaderTarget target)
 	{
 		const Files::FileSetReadScope publication(shaders);
-		std::ifstream map(Filesystem::GetGlobalShaderMapPath(shaders), std::ios::binary | std::ios::ate);
-		std::ifstream library(Filesystem::GetCookedShaderLibraryPath(shaders), std::ios::binary | std::ios::ate);
-		const std::streamoff mapBytes = map.tellg();
-		const std::streamoff libraryBytes = library.tellg();
-		GlobalShaderMapHeader mapHeader;
-		CookedShaderLibraryHeader libraryHeader;
-		const bool bReadMap = static_cast<bool>(map.seekg(0).read(reinterpret_cast<char*>(&mapHeader), sizeof(mapHeader)));
-		const bool bReadLibrary = bReadMap && static_cast<bool>(library.seekg(0).read(reinterpret_cast<char*>(&libraryHeader), sizeof(libraryHeader)));
-		if (!bReadLibrary)
-		{
-			return false;
-		}
-		const auto mapEntriesEnd = sizeof(mapHeader) + sizeof(GlobalShaderMapEntry) * static_cast<std::uintmax_t>(mapHeader.EntryCount);
-		const auto libraryEnd = sizeof(libraryHeader) + sizeof(CookedShaderCodeRecord) * static_cast<std::uintmax_t>(libraryHeader.RecordCount) + libraryHeader.CodeBlobSizeInBytes;
+		const auto map = publication.Map(Filesystem::GetGlobalShaderMapPath(shaders));
+		const auto library = publication.Map(Filesystem::GetCookedShaderLibraryPath(shaders));
+		Files::BinarySpanReader entries(map.GetBytes());
+		Files::BinarySpanReader code(library.GetBytes());
+		const auto mapHeader = entries.Read<GlobalShaderMapHeader>();
+		const auto libraryHeader = code.Read<CookedShaderLibraryHeader>();
+		const auto mapEntryBytes = sizeof(GlobalShaderMapEntry) * static_cast<std::uintmax_t>(mapHeader.EntryCount);
+		const auto libraryBytes = sizeof(CookedShaderCodeRecord) * static_cast<std::uintmax_t>(libraryHeader.RecordCount) + libraryHeader.CodeBlobSizeInBytes;
 		const bool bExpectedHeaders = mapHeader.HasExpectedLayout() && libraryHeader.Magic == kCookedShaderLibraryMagic;
 		const bool bSamePublication = mapHeader.PublicationHash != 0 && mapHeader.PublicationHash == libraryHeader.PublicationHash;
 		const bool bHasCode = libraryHeader.RecordCount != 0 && libraryHeader.CodeBlobSizeInBytes != 0;
-		const bool bMapComplete = static_cast<std::uintmax_t>(mapBytes) >= mapEntriesEnd;
-		const bool bLibraryComplete = static_cast<std::uintmax_t>(libraryBytes) == libraryEnd;
-		const bool bMatchingHeaders = bExpectedHeaders && bSamePublication;
-		const bool bCompleteFiles = bMapComplete && bLibraryComplete;
-		const bool bValidPublication = bMatchingHeaders && bCompleteFiles;
-		if (!bValidPublication || !bHasCode)
+		const bool bComplete = entries.GetRemainingByteCount() >= mapEntryBytes && code.GetRemainingByteCount() == libraryBytes;
+		if (!bExpectedHeaders || !bSamePublication || !bHasCode || !bComplete)
 		{
 			return false;
 		}
 		for (std::uint32_t index = 0; index < mapHeader.EntryCount; ++index)
 		{
-			GlobalShaderMapEntry entry;
-			if (!map.read(reinterpret_cast<char*>(&entry), sizeof(entry)))
-			{
-				return false;
-			}
+			const auto entry = entries.Read<GlobalShaderMapEntry>();
 			if (entry.Target == target && entry.BinaryFormat == GetShaderBinaryFormat(target))
 			{
 				return true;

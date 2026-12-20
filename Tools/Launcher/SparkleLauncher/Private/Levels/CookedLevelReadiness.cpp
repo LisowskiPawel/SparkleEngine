@@ -3,6 +3,7 @@
 #include "ProjectLevelCatalog.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Files/BinarySpanReader.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
@@ -27,19 +28,17 @@ namespace SparkleLauncher
 
 	static bool HasPreparedSceneArtifacts(const std::filesystem::path& cooked, const std::filesystem::path& sceneAsset)
 	{
-		std::ifstream manifest(Paths::CookedSceneAsset(sceneAsset, cooked), std::ios::binary | std::ios::ate);
-		const std::streamoff actualBytes = manifest.tellg();
-		Assets::CookedSceneManifestHeader header{};
-		const bool bReadHeader = static_cast<bool>(manifest.seekg(0).read(reinterpret_cast<char*>(&header), sizeof(header)));
-		const bool bMeasured = actualBytes >= 0 && Assets::MeasureCookedSceneManifest(header) == static_cast<std::uint64_t>(actualBytes);
-		if (!bReadHeader || !bMeasured)
+		const Files::FileSetReadScope publication(cooked);
+		const auto manifest = publication.Map(Paths::CookedSceneAsset(sceneAsset, cooked));
+		Files::BinarySpanReader reader(manifest.GetBytes());
+		const auto header = reader.Read<Assets::CookedSceneManifestHeader>();
+		if (Assets::MeasureCookedSceneManifest(header) != manifest.GetBytes().size())
 		{
 			return false;
 		}
 		for (std::uint32_t index = 0; index < header.meshAssetReferenceCount; ++index)
 		{
-			Assets::CookedSceneMeshAssetRef reference{};
-			if (!manifest.read(reinterpret_cast<char*>(&reference), sizeof(reference)) || !HasPreparedMesh(cooked, reference))
+			if (!HasPreparedMesh(cooked, reader.Read<Assets::CookedSceneMeshAssetRef>()))
 			{
 				return false;
 			}
@@ -61,7 +60,6 @@ namespace SparkleLauncher
 			{
 				return true;
 			}
-			const Files::FileSetReadScope publication(cooked);
 			return HasPreparedSceneArtifacts(cooked, description.sceneAsset);
 		}
 		catch (const Diagnostics::Error&)
