@@ -10,9 +10,9 @@
 #include <format>
 #include <string>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_frameGraphTextureLogger, "Renderer.FrameGraph");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_frameGraphResourceLogger, "Renderer.FrameGraph");
 
-namespace FrameGraphTextureRegistration
+namespace
 {
 	FrameGraphTextureDesc ResolveTextureDesc(const FrameGraphTextureDesc& desc, const Window& window, std::string_view defaultName)
 	{
@@ -43,40 +43,11 @@ namespace FrameGraphTextureRegistration
 		return handle.IsValid() ? std::format("{}", handle.index) : "invalid";
 	}
 
-	void FailInvalidPersistentBufferBinding(std::string_view operation, std::string_view resourceName, FrameGraphResourceHandle handle, ResourceState state, bool bHasResource) noexcept
-	{
-		const std::string message = std::format(
-			"FrameGraph persistent-buffer validation failed: operation='{}' resource='{}' handle={} state={} hasResource={} "
-			"remediation='bind persistent buffers through a valid frame-graph buffer handle with a native backing resource before "
-			"declaring the pass resource use'",
-			operation,
-			resourceName.empty() ? "<unnamed>" : resourceName,
-			FormatResourceHandle(handle),
-			ResourceStateToString(state),
-			bHasResource);
-
-		Diagnostics::Fatal(g_frameGraphTextureLogger, __FILE__, __LINE__, message);
-	}
-
-	void FailInvalidPersistentTextureBinding(std::string_view operation, std::string_view resourceName, FrameGraphResourceHandle handle, ResourceState state, bool bHasResource) noexcept
-	{
-		const std::string message = std::format(
-			"FrameGraph persistent-texture validation failed: operation='{}' resource='{}' handle={} state={} hasResource={} "
-			"remediation='bind persistent textures through a valid frame-graph texture handle with a native backing resource before "
-			"declaring the pass resource use'",
-			operation,
-			resourceName.empty() ? "<unnamed>" : resourceName,
-			FormatResourceHandle(handle),
-			ResourceStateToString(state),
-			bHasResource);
-
-		Diagnostics::Fatal(g_frameGraphTextureLogger, __FILE__, __LINE__, message);
-	}
 }
 
 FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept
 {
-	const FrameGraphTextureDesc resolvedDesc = FrameGraphTextureRegistration::ResolveTextureDesc(desc, m_window, "BackBuffer");
+	const FrameGraphTextureDesc resolvedDesc = ResolveTextureDesc(desc, m_window, "BackBuffer");
 	const auto existing = FindResourceByName(resolvedDesc.name, FrameGraphResourceKind::BackBuffer, FrameGraphResourceOwnership::Imported);
 	if (existing.IsValid())
 	{
@@ -92,14 +63,14 @@ FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc
 
 FrameGraphTextureHandle FrameGraph::ReservePersistentTexture(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept
 {
-	const FrameGraphTextureDesc resolvedDesc = FrameGraphTextureRegistration::ResolveTextureDesc(desc, m_window, "PersistentTexture");
-	const auto existing = FindResourceByName(resolvedDesc.name, FrameGraphTextureRegistration::ResolveTextureResourceKind(desc.kind), FrameGraphResourceOwnership::ExternalPersistent);
+	const FrameGraphTextureDesc resolvedDesc = ResolveTextureDesc(desc, m_window, "PersistentTexture");
+	const auto existing = FindResourceByName(resolvedDesc.name, ResolveTextureResourceKind(desc.kind), FrameGraphResourceOwnership::ExternalPersistent);
 	if (existing.IsValid())
 	{
 		return FrameGraphTextureHandle{existing};
 	}
 	const FrameGraphResourceHandle handle = AllocateDynamicResourceHandle();
-	m_resourceRegistry.RegisterPersistentTexture(handle, resolvedDesc, FrameGraphTextureRegistration::ResolveTextureResourceKind(desc.kind), initialState);
+	m_resourceRegistry.RegisterPersistentTexture(handle, resolvedDesc, ResolveTextureResourceKind(desc.kind), initialState);
 	m_resourceStateTracker.RegisterResource(handle, initialState);
 	m_resourceStateTracker.UpdateCurrentState(handle, initialState);
 	m_resourceResolver.ClearResolvedAccess(handle);
@@ -108,16 +79,16 @@ FrameGraphTextureHandle FrameGraph::ReservePersistentTexture(const FrameGraphTex
 
 FrameGraphTextureHandle FrameGraph::CreateTexture(const FrameGraphTextureDesc& desc) noexcept
 {
-	const FrameGraphTextureDesc resolvedDesc = FrameGraphTextureRegistration::ResolveTextureDesc(desc, m_window, "Texture");
-	const FrameGraphResourceKind kind = FrameGraphTextureRegistration::ResolveTextureResourceKind(desc.kind);
+	const FrameGraphTextureDesc resolvedDesc = ResolveTextureDesc(desc, m_window, "Texture");
+	const FrameGraphResourceKind kind = ResolveTextureResourceKind(desc.kind);
 	const auto existing = FindResourceByName(resolvedDesc.name, kind, FrameGraphResourceOwnership::Transient);
 	if (existing.IsValid())
 	{
 		const auto& stored = m_resourceRegistry.GetMetadata(existing).textureDesc;
 
 		assert(
-			stored.width == resolvedDesc.width && stored.height == resolvedDesc.height && stored.format == resolvedDesc.format && stored.sampleCount == resolvedDesc.sampleCount
-			&& stored.clearColor == resolvedDesc.clearColor);
+		    stored.width == resolvedDesc.width && stored.height == resolvedDesc.height && stored.format == resolvedDesc.format && stored.sampleCount == resolvedDesc.sampleCount
+		    && stored.clearColor == resolvedDesc.clearColor);
 
 		return FrameGraphTextureHandle{existing};
 	}
@@ -130,7 +101,7 @@ FrameGraphTextureHandle FrameGraph::CreateTexture(const FrameGraphTextureDesc& d
 
 FrameGraphBufferHandle FrameGraph::CreateBuffer(const FrameGraphBufferDesc& desc) noexcept
 {
-	const FrameGraphBufferDesc resolvedDesc = FrameGraphTextureRegistration::ResolveBufferDesc(desc, "Buffer");
+	const FrameGraphBufferDesc resolvedDesc = ResolveBufferDesc(desc, "Buffer");
 	const auto existing = FindResourceByName(resolvedDesc.name, FrameGraphResourceKind::Buffer, FrameGraphResourceOwnership::Transient);
 	if (existing.IsValid())
 	{
@@ -147,7 +118,7 @@ FrameGraphBufferHandle FrameGraph::CreateBuffer(const FrameGraphBufferDesc& desc
 
 FrameGraphBufferHandle FrameGraph::ReservePersistentBuffer(const FrameGraphBufferDesc& desc, ResourceState initialState) noexcept
 {
-	const FrameGraphBufferDesc resolvedDesc = FrameGraphTextureRegistration::ResolveBufferDesc(desc, "PersistentBuffer");
+	const FrameGraphBufferDesc resolvedDesc = ResolveBufferDesc(desc, "PersistentBuffer");
 	const auto existing = FindResourceByName(resolvedDesc.name, FrameGraphResourceKind::Buffer, FrameGraphResourceOwnership::ExternalPersistent);
 	if (existing.IsValid())
 	{
@@ -161,90 +132,122 @@ FrameGraphBufferHandle FrameGraph::ReservePersistentBuffer(const FrameGraphBuffe
 	return FrameGraphBufferHandle{handle};
 }
 
-void FrameGraph::BindPersistentBuffer(FrameGraphBufferHandle handle, RhiResourceHandle resource, ResourceState currentState) noexcept
+FrameGraphAccelerationStructureHandle FrameGraph::ReservePersistentAccelerationStructure(std::string_view name, ResourceState initialState) noexcept
 {
-	if (!handle.IsValid())
+	const std::string resolvedName = std::string(name.empty() ? "PersistentAccelerationStructure" : name);
+	const auto existing = FindResourceByName(resolvedName, FrameGraphResourceKind::AccelerationStructure, FrameGraphResourceOwnership::ExternalPersistent);
+	if (existing.IsValid())
 	{
-		return;
+		return FrameGraphAccelerationStructureHandle{existing};
 	}
-
-	if (!resource)
-	{
-		FrameGraphTextureRegistration::FailInvalidPersistentBufferBinding("BindPersistentBuffer", {}, handle.GetResourceHandle(), currentState, false);
-	}
-
-	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
-	if (!m_resourceRegistry.IsRegistered(resourceHandle))
-	{
-		FrameGraphTextureRegistration::FailInvalidPersistentBufferBinding("BindPersistentBuffer", {}, resourceHandle, currentState, static_cast<bool>(resource));
-	}
-
-	const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(resourceHandle);
-	if (metadata.kind != FrameGraphResourceKind::Buffer || metadata.ownership != FrameGraphResourceOwnership::ExternalPersistent)
-	{
-		FrameGraphTextureRegistration::FailInvalidPersistentBufferBinding("BindPersistentBuffer", metadata.debugName, resourceHandle, currentState, static_cast<bool>(resource));
-	}
-
-	FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(resourceHandle);
-	if (access.resource.Value != resource.Value)
-	{
-		ReleaseExternalResourceViews(resourceHandle);
-		access.resource = resource;
-	}
-	m_resourceRegistry.SetExternalContentsProduced(resourceHandle, true);
-	m_resourceStateTracker.UpdateCurrentState(resourceHandle, currentState);
+	const FrameGraphResourceHandle handle = AllocateDynamicResourceHandle();
+	m_resourceRegistry.RegisterPersistentAccelerationStructure(handle, resolvedName, initialState);
+	m_resourceStateTracker.RegisterResource(handle, initialState);
+	m_resourceStateTracker.UpdateCurrentState(handle, initialState);
+	m_resourceResolver.ClearResolvedAccess(handle);
+	return FrameGraphAccelerationStructureHandle{handle};
 }
 
-void FrameGraph::BindPersistentTexture(FrameGraphTextureHandle handle, RhiResourceHandle resource, ResourceState currentState) noexcept
+void FrameGraph::FailPersistentBinding(FrameGraphResourceHandle handle, PersistentResourceType type, std::string_view name, ResourceState state, bool bHasResource) noexcept
 {
+	std::string_view resourceType;
+	std::string_view operation;
+	switch (type)
+	{
+		case PersistentResourceType::Buffer:
+			resourceType = "persistent-buffer";
+			operation = "BindPersistentBuffer";
+			break;
+		case PersistentResourceType::Texture:
+			resourceType = "persistent-texture";
+			operation = "BindPersistentTexture";
+			break;
+		case PersistentResourceType::AccelerationStructure:
+			resourceType = "acceleration-structure";
+			operation = "BindPersistentAccelerationStructure";
+			break;
+	}
+
+	const std::string message = std::format(
+	    "FrameGraph {} validation failed: operation='{}' resource='{}' handle={} state={} hasResource={} "
+	    "remediation='bind a persistent resource through a registered frame-graph handle of the matching type with a native backing resource'",
+	    resourceType,
+	    operation,
+	    name.empty() ? "<unnamed>" : name,
+	    FormatResourceHandle(handle),
+	    ResourceStateToString(state),
+	    bHasResource);
+	Diagnostics::Fatal(g_frameGraphResourceLogger, __FILE__, __LINE__, message);
+}
+
+void FrameGraph::BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiOwnedResourceHandle ownedResource, ResourceState currentState) noexcept
+{
+	if (!ownedResource)
+	{
+		FailPersistentBinding(handle, type, {}, currentState, false);
+	}
 	if (!handle.IsValid())
 	{
 		return;
 	}
-
-	if (!resource)
+	const RhiResourceHandle resource = m_renderHardwareInterface.GetResourceService().GetResourceHandle(ownedResource);
+	if (!resource || !m_resourceRegistry.IsRegistered(handle))
 	{
-		FrameGraphTextureRegistration::FailInvalidPersistentTextureBinding("BindPersistentTexture", {}, handle.GetResourceHandle(), currentState, false);
+		FailPersistentBinding(handle, type, {}, currentState, static_cast<bool>(resource));
 	}
 
-	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
-	if (!m_resourceRegistry.IsRegistered(resourceHandle))
+	const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(handle);
+	bool bMatchingType = false;
+	switch (type)
 	{
-		FrameGraphTextureRegistration::FailInvalidPersistentTextureBinding("BindPersistentTexture", {}, resourceHandle, currentState, static_cast<bool>(resource));
+		case PersistentResourceType::Buffer:
+			bMatchingType = metadata.kind == FrameGraphResourceKind::Buffer;
+			break;
+		case PersistentResourceType::Texture:
+			bMatchingType = IsFrameGraphTexture(metadata.kind);
+			break;
+		case PersistentResourceType::AccelerationStructure:
+			bMatchingType = metadata.kind == FrameGraphResourceKind::AccelerationStructure;
+			break;
+	}
+	if (!bMatchingType || metadata.ownership != FrameGraphResourceOwnership::ExternalPersistent)
+	{
+		FailPersistentBinding(handle, type, metadata.debugName, currentState, true);
 	}
 
-	const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(resourceHandle);
-	if (!IsFrameGraphTexture(metadata.kind) || metadata.ownership != FrameGraphResourceOwnership::ExternalPersistent)
+	if (type == PersistentResourceType::AccelerationStructure)
 	{
-		FrameGraphTextureRegistration::FailInvalidPersistentTextureBinding("BindPersistentTexture", metadata.debugName, resourceHandle, currentState, static_cast<bool>(resource));
+		m_resourceResolver.SetResolvedAccess(handle, FrameGraphResourceAccess{.resource = resource});
 	}
-
-	FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(resourceHandle);
-	if (access.resource.Value != resource.Value)
+	else
 	{
-		ReleaseExternalResourceViews(resourceHandle);
-		access.resource = resource;
+		FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(handle);
+		if (access.resource.Value != resource.Value)
+		{
+			ReleaseExternalResourceViews(handle);
+			access.resource = resource;
+		}
 	}
-	m_resourceRegistry.SetExternalContentsProduced(resourceHandle, true);
-	m_resourceStateTracker.UpdateCurrentState(resourceHandle, currentState);
+	m_resourceRegistry.SetExternalContentsProduced(handle, true);
+	m_resourceStateTracker.UpdateCurrentState(handle, currentState);
 }
 
 void FrameGraph::BindPersistentTexture(FrameGraphTextureHandle handle, RhiOwnedResourceHandle resource, ResourceState currentState) noexcept
 {
-	if (!resource)
-	{
-		FrameGraphTextureRegistration::FailInvalidPersistentTextureBinding("BindPersistentTexture", {}, handle.GetResourceHandle(), currentState, false);
-	}
+	BindPersistentResource(handle.GetResourceHandle(), PersistentResourceType::Texture, resource, currentState);
+}
 
-	BindPersistentTexture(handle, m_renderHardwareInterface.GetResourceService().GetResourceHandle(resource), currentState);
+void FrameGraph::BindPersistentAccelerationStructure(FrameGraphAccelerationStructureHandle handle, RhiOwnedResourceHandle resource, ResourceState currentState) noexcept
+{
+	BindPersistentResource(handle.GetResourceHandle(), PersistentResourceType::AccelerationStructure, resource, currentState);
 }
 
 void FrameGraph::BindPersistentTexture(
-	FrameGraphTextureHandle handle,
-	RhiOwnedResourceHandle resource,
-	RhiResourceViewHandle shaderResourceView,
-	const FrameGraphTextureDesc& desc,
-	ResourceState currentState) noexcept
+    FrameGraphTextureHandle handle,
+    RhiOwnedResourceHandle resource,
+    RhiResourceViewHandle shaderResourceView,
+    const FrameGraphTextureDesc& desc,
+    ResourceState currentState) noexcept
 {
 	if (!handle.IsValid() || !resource || !shaderResourceView)
 	{
@@ -262,9 +265,9 @@ void FrameGraph::BindPersistentTexture(
 	{
 		return;
 	}
-	const FrameGraphTextureDesc resolvedDesc = FrameGraphTextureRegistration::ResolveTextureDesc(desc, m_window, metadata.debugName);
+	const FrameGraphTextureDesc resolvedDesc = ResolveTextureDesc(desc, m_window, metadata.debugName);
 	if (metadata.textureDesc.width != resolvedDesc.width || metadata.textureDesc.height != resolvedDesc.height || metadata.textureDesc.format != resolvedDesc.format
-		|| metadata.textureDesc.sampleCount != resolvedDesc.sampleCount)
+	    || metadata.textureDesc.sampleCount != resolvedDesc.sampleCount)
 	{
 		ReleaseExternalResourceViews(resourceHandle);
 	}
@@ -282,16 +285,6 @@ void FrameGraph::BindPersistentTexture(
 	}
 }
 
-void FrameGraph::BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, ResourceState currentState) noexcept
-{
-	if (!resource)
-	{
-		FrameGraphTextureRegistration::FailInvalidPersistentBufferBinding("BindPersistentBuffer", {}, handle.GetResourceHandle(), currentState, false);
-	}
-
-	BindPersistentBuffer(handle, m_renderHardwareInterface.GetResourceService().GetResourceHandle(resource), currentState);
-}
-
 void FrameGraph::BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, const FrameGraphBufferDesc& desc, ResourceState currentState) noexcept
 {
 	if (!handle.IsValid())
@@ -301,13 +294,13 @@ void FrameGraph::BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedRes
 
 	FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(handle.GetResourceHandle());
 	const std::string resourceName = metadata.bufferDesc.name;
-	const FrameGraphBufferDesc resolvedDesc = FrameGraphTextureRegistration::ResolveBufferDesc(desc, resourceName);
+	const FrameGraphBufferDesc resolvedDesc = ResolveBufferDesc(desc, resourceName);
 	if (metadata.bufferDesc.sizeInBytes != resolvedDesc.sizeInBytes || metadata.bufferDesc.strideInBytes != resolvedDesc.strideInBytes)
 	{
 		ReleaseExternalResourceViews(handle.GetResourceHandle());
 	}
 	metadata.bufferDesc = resolvedDesc;
-	BindPersistentBuffer(handle, resource, currentState);
+	BindPersistentResource(handle.GetResourceHandle(), PersistentResourceType::Buffer, resource, currentState);
 }
 
 FrameGraphResourceHandle FrameGraph::AllocateDynamicResourceHandle() noexcept

@@ -119,13 +119,8 @@ public:
 	FrameGraphAccelerationStructureHandle ReservePersistentAccelerationStructure(std::string_view name, ResourceState initialState = ResourceState::RayTracingAccelerationStructure) noexcept;
 	void BindPersistentAccelerationStructure(
 		FrameGraphAccelerationStructureHandle handle,
-		RhiResourceHandle resource,
-		ResourceState currentState = ResourceState::RayTracingAccelerationStructure) noexcept;
-	void BindPersistentAccelerationStructure(
-		FrameGraphAccelerationStructureHandle handle,
 		RhiOwnedResourceHandle resource,
 		ResourceState currentState = ResourceState::RayTracingAccelerationStructure) noexcept;
-	void BindPersistentTexture(FrameGraphTextureHandle handle, RhiResourceHandle resource, ResourceState currentState = ResourceState::Common) noexcept;
 	void BindPersistentTexture(FrameGraphTextureHandle handle, RhiOwnedResourceHandle resource, ResourceState currentState = ResourceState::Common) noexcept;
 	void BindPersistentTexture(
 		FrameGraphTextureHandle handle,
@@ -133,8 +128,6 @@ public:
 		RhiResourceViewHandle shaderResourceView,
 		const FrameGraphTextureDesc& desc,
 		ResourceState currentState = ResourceState::Common) noexcept;
-	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiResourceHandle resource, ResourceState currentState = ResourceState::Common) noexcept;
-	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, ResourceState currentState = ResourceState::Common) noexcept;
 	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, const FrameGraphBufferDesc& desc, ResourceState currentState = ResourceState::Common) noexcept;
 	void ExportTexture(FrameGraphTextureHandle handle, std::string_view name) noexcept;
 	PixelFormat GetTextureFormat(FrameGraphTextureHandle handle) const noexcept;
@@ -187,9 +180,7 @@ private:
 
 	void PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept;
 	void BuildTransientMaterializationPlan(FrameGraphPlan& plan) const noexcept;
-	FrameGraphTransientResourcePlan BuildTransientResourcePlan(
-		const FrameGraphResourceMetadata& resourceMetadata,
-		const FrameGraphPlan& plan) const noexcept;
+	FrameGraphTransientResourcePlan BuildTransientResourcePlan(const FrameGraphResourceMetadata& resourceMetadata, const FrameGraphPlan& plan) const noexcept;
 	void EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept;
 	void SyncImportedColorViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept;
 	void SyncImportedDepthViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept;
@@ -203,6 +194,17 @@ private:
 	void PrepareTextureHistories(const FrameGraphPlan& plan);
 	void CommitTextureHistories() const noexcept;
 	void ReleaseTextureHistories() noexcept;
+
+	enum class PersistentResourceType
+	{
+		Buffer,
+		Texture,
+		AccelerationStructure
+	};
+
+	void BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiOwnedResourceHandle resource, ResourceState currentState) noexcept;
+	static void FailPersistentBinding(FrameGraphResourceHandle handle, PersistentResourceType type, std::string_view name, ResourceState state, bool bHasResource) noexcept;
+
 	FrameGraphResourceHandle AllocateDynamicResourceHandle() noexcept;
 	FrameGraphResourceHandle FindResourceByName(std::string_view name, FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership) const noexcept;
 
