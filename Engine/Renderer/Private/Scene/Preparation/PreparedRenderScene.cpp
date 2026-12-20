@@ -17,7 +17,6 @@ void PreparedRenderScene::ResetForReuse() noexcept
 	primitives.clear();
 	jointMatrices.clear();
 	previousJointMatrices.clear();
-	rayTracingInstances.clear();
 	materialGeneration.reset();
 	materials = {};
 	materialTextureTable = {};

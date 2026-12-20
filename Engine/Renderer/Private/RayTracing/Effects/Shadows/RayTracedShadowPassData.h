@@ -5,7 +5,7 @@
 
 template <typename TParameterInstance> void BindRayTracedShadowParameters(const PreparedRenderScene& scene, TParameterInstance& parameters)
 {
-	const bool bHasInstances = !scene.rayTracingInstances.empty();
+	const bool bHasInstances = !scene.primitives.empty();
 	parameters->RayTracedDirectionalShadowsEnabled = bHasInstances ? 1u : 0u;
 	parameters->RayTracedLocalLightShadowsEnabled = bHasInstances ? 1u : 0u;
 	parameters->RayTracedShadowNormalBias = bHasInstances ? CVarRayTracedShadowNormalBias.Get() : 0.0f;

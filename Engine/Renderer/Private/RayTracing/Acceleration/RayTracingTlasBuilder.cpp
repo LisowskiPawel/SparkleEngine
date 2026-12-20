@@ -8,7 +8,6 @@
 
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "Core/Public/Math/MathUtils.h"
-#include "Meshes/GpuMesh.h"
 #include "Debug/RendererCVars.h"
 #include "Diagnostics/PassExecutionDiagnostics.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
@@ -105,9 +104,8 @@ void RayTracingTlasBuilder::Build(
 	const RayTracingShaderTablePlan& shaderTablePlan,
 	PassExecutionDiagnostics* diagnostics) noexcept
 {
-	const auto& instances = preparedScene.rayTracingInstances;
 	BuildState state;
-	state.Instances.reserve(instances.size());
+	state.Instances.reserve(preparedScene.primitives.size());
 	CollectInstances(commandList, preparedScene, blasCache, shaderTablePlan, diagnostics, state);
 	PrepareBuild(state);
 
@@ -124,20 +122,12 @@ void RayTracingTlasBuilder::CollectInstances(
 	PassExecutionDiagnostics* diagnostics,
 	BuildState& state) noexcept
 {
-	const auto& instances = preparedScene.rayTracingInstances;
-	for (const RenderRayTracingInstance& input : instances)
+	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
 	{
-		if (input.PrimitiveIndex >= preparedScene.primitives.size())
-		{
-			Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS work references a mesh instance outside the render scene.");
-		}
-		const MeshDraw& draw = preparedScene.primitives[input.PrimitiveIndex].Draw;
-		if (!draw.Geometry.Mesh)
-		{
-			Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS work references a mesh instance with no GPU mesh handle.");
-		}
+		const MeshDraw& draw = primitive.Draw;
+		const auto slot = draw.Source.GpuSceneSlot;
 
-		const RayTracingBlasCache::BlasHandle blas = blasCache.EnsureBlas(commandList, preparedScene, draw, input.GpuSceneSlot, diagnostics);
+		const RayTracingBlasCache::BlasHandle blas = blasCache.EnsureBlas(commandList, preparedScene, draw, slot, diagnostics);
 
 		commandList.TrackResource(blas.resource);
 		if (blas.bBuiltThisFrame)
@@ -145,7 +135,7 @@ void RayTracingTlasBuilder::CollectInstances(
 			state.BuiltBlasResources.insert(blas.resource.Value);
 		}
 		std::uint32_t instanceContribution = 0u;
-		if (!shaderTablePlan.ResolveInstanceContribution(input.GpuSceneSlot, instanceContribution))
+		if (!shaderTablePlan.ResolveInstanceContribution(slot, instanceContribution))
 		{
 			Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS instance has no authoritative scene shader-table contribution.");
 		}
@@ -153,7 +143,7 @@ void RayTracingTlasBuilder::CollectInstances(
 		state.Instances.push_back(
 			RhiRayTracingInstanceDesc{
 				.Transform = RhiRayTracingTransformPacking::PackCanonicalObjectToWorld(draw.Transform.WorldMatrix),
-				.InstanceID = input.GpuSceneSlot,
+				.InstanceID = slot,
 				.InstanceMask = 0xFFu,
 				.InstanceContributionToHitGroupIndex = instanceContribution,
 				.Flags = ResolveInstanceFlags(preparedScene, draw),

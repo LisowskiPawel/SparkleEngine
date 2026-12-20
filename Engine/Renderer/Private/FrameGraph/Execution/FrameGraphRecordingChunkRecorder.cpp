@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "FrameGraph/Execution/FrameGraphRecordingChunkRecorder.h"
 
 #include "Commands/RenderCommandContext.h"
@@ -14,8 +12,8 @@
 #include <format>
 
 FrameGraphRecordingChunkRecorder::FrameGraphRecordingChunkRecorder(const FrameGraph& frameGraph, const FrameGraphPlan& plan) noexcept :
-    m_frameGraph(frameGraph),
-    m_plan(plan)
+	m_frameGraph(frameGraph),
+	m_plan(plan)
 {
 }
 
@@ -93,7 +91,7 @@ void FrameGraphRecordingChunkRecorder::TrackPassResources(const FrameGraphPassNo
 	{
 		if (declaration.handle.IsValid())
 		{
-			commandList.TrackResource(m_frameGraph.m_resourceResolver.GetResolvedAccess(declaration.handle).resource);
+			commandList.TrackResource(m_frameGraph.m_resourceRegistry.GetResource(declaration.handle).access.resource);
 		}
 	}
 }

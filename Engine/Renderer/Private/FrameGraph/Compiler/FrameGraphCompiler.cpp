@@ -3,7 +3,6 @@
 #include "FrameGraph/Compiler/FrameGraphCompilerRayTracing.h"
 #include "FrameGraph/Compiler/FrameGraphRecordingPlanCompiler.h"
 #include "FrameGraph/FrameGraphResourceRegistry.h"
-#include "FrameGraph/FrameGraphResourceStateTracker.h"
 
 #include <algorithm>
 #include <cassert>
@@ -11,11 +10,9 @@
 FrameGraphCompiler::FrameGraphCompiler(
 	FrameGraphPlan& plan,
 	FrameGraphResourceRegistry& resourceRegistry,
-	FrameGraphResourceStateTracker& resourceStateTracker,
 	const RhiQueueCapabilities& queueCapabilities) noexcept :
 	m_plan(plan),
 	m_resourceRegistry(resourceRegistry),
-	m_resourceStateTracker(resourceStateTracker),
 	m_queueCapabilities(queueCapabilities)
 {
 }
@@ -63,9 +60,10 @@ void FrameGraphCompiler::BuildCompiledPlanResources() noexcept
 	m_plan.resources.clear();
 	m_plan.resources.reserve(m_resourceRegistry.GetResources().size());
 
-	for (const FrameGraphResourceMetadata& entry : m_resourceRegistry.GetResources())
+	for (const FrameGraphResourceRegistry::Entry& entry : m_resourceRegistry.GetResources())
 	{
-		m_plan.resources.push_back(FrameGraphResourceNode{.handle = entry.handle, .kind = entry.kind, .ownership = entry.ownership, .finalState = entry.finalState});
+		const FrameGraphResourceMetadata& metadata = entry.metadata;
+		m_plan.resources.push_back(FrameGraphResourceNode{.handle = metadata.handle, .kind = metadata.kind, .ownership = metadata.ownership, .finalState = metadata.finalState});
 	}
 }
 
@@ -73,7 +71,7 @@ void FrameGraphCompiler::ResetCompiledResourceStatesForBarrierPlanning() noexcep
 {
 	for (FrameGraphResourceNode& compiledResource : m_plan.resources)
 	{
-		compiledResource.currentState = m_resourceStateTracker.GetRuntimeState(compiledResource.handle);
+		compiledResource.currentState = m_resourceRegistry.GetResource(compiledResource.handle).runtimeState;
 		compiledResource.planningStartState = compiledResource.currentState;
 		compiledResource.bPendingAccelerationStructureBarrier = false;
 	}

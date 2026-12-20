@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FrameGraph/FrameGraphResourceAccess.h"
 #include "FrameGraph/FrameGraphResourceTypes.h"
 
 #include <string_view>
@@ -8,6 +9,14 @@
 class FrameGraphResourceRegistry final
 {
 public:
+	struct Entry final
+	{
+		FrameGraphResourceMetadata metadata;
+		// Materialization and execution update these without editing resource declarations.
+		mutable FrameGraphResourceAccess access;
+		mutable ResourceState runtimeState;
+	};
+
 	FrameGraphResourceRegistry() = default;
 
 	~FrameGraphResourceRegistry() = default;
@@ -27,10 +36,11 @@ public:
 	FrameGraphResourceMetadata& GetMetadata(FrameGraphResourceHandle handle) noexcept;
 	const FrameGraphResourceMetadata& GetMetadata(FrameGraphResourceHandle handle) const noexcept;
 
-	const std::vector<FrameGraphResourceMetadata>& GetResources() const noexcept { return m_metadataEntries; }
+	const Entry& GetResource(FrameGraphResourceHandle handle) const noexcept;
+	const std::vector<Entry>& GetResources() const noexcept { return m_resources; }
 
 private:
 	FrameGraphResourceMetadata& RegisterMetadata(FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership, std::string_view debugName, ResourceState initialState) noexcept;
 
-	std::vector<FrameGraphResourceMetadata> m_metadataEntries;
+	std::vector<Entry> m_resources;
 };

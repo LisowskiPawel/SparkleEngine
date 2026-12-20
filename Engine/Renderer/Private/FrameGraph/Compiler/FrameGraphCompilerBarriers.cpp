@@ -2,7 +2,6 @@
 
 #include "FrameGraph/Compiler/FrameGraphCompilerRayTracing.h"
 #include "FrameGraph/FrameGraphResourceRegistry.h"
-#include "FrameGraph/FrameGraphResourceStateTracker.h"
 
 #include <algorithm>
 
@@ -119,7 +118,7 @@ void FrameGraphCompiler::BuildRequiredResourceBarriers(FrameGraphPassNode& passR
 				});
 
 			compiledResource.currentState = requiredState;
-			m_resourceStateTracker.UpdateCurrentState(declaration.handle, requiredState);
+			m_resourceRegistry.GetResource(declaration.handle).runtimeState = requiredState;
 		}
 
 		const bool bAccelerationBarrierMissing = compiledResource.bPendingAccelerationStructureBarrier
@@ -141,7 +140,7 @@ void FrameGraphCompiler::BuildRequiredResourceBarriers(FrameGraphPassNode& passR
 			FrameGraphBarrier{.handle = declaration.handle, .type = FrameGraphBarrier::Type::Transition, .before = compiledResource.currentState, .after = requiredState, .label = declaration.label});
 
 		compiledResource.currentState = requiredState;
-		m_resourceStateTracker.UpdateCurrentState(declaration.handle, requiredState);
+		m_resourceRegistry.GetResource(declaration.handle).runtimeState = requiredState;
 		return;
 	}
 
@@ -173,7 +172,7 @@ void FrameGraphCompiler::BuildFinalResourceBarriers(const LastResourceAccessTabl
 					.label = "FinalQueueRelease"
 				});
 			compiledResource.currentState = ResourceState::Common;
-			m_resourceStateTracker.UpdateCurrentState(compiledResource.handle, ResourceState::Common);
+			m_resourceRegistry.GetResource(compiledResource.handle).runtimeState = ResourceState::Common;
 		}
 
 		// Cached transient resources also cross the frame boundary. Release their
@@ -198,7 +197,7 @@ void FrameGraphCompiler::BuildFinalResourceBarriers(const LastResourceAccessTabl
 			});
 
 		compiledResource.currentState = compiledResource.finalState;
-		m_resourceStateTracker.UpdateCurrentState(compiledResource.handle, entry.finalState);
+		m_resourceRegistry.GetResource(compiledResource.handle).runtimeState = entry.finalState;
 	}
 }
 

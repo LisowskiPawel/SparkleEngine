@@ -54,7 +54,7 @@ RenderRayTracingFrameBindings RenderRayTracingScene::Prepare(const PreparedRende
 	{
 		Diagnostics::Fatal(g_renderRayTracingSceneLogger, __FILE__, __LINE__, "Ray-tracing scene has no TLAS builder.");
 	}
-	const auto instanceCount = static_cast<std::uint32_t>(preparedScene.rayTracingInstances.size());
+	const auto instanceCount = static_cast<std::uint32_t>(preparedScene.primitives.size());
 	m_tlasBuilder->Prepare(instanceCount);
 	return {.TlasResource = m_tlasBuilder->GetResource(), .EstimatedInstanceCount = instanceCount};
 }

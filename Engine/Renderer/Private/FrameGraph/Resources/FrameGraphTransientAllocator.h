@@ -1,7 +1,7 @@
 #pragma once
 
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
-#include "FrameGraph/FrameGraphResourceResolver.h"
+#include "FrameGraph/FrameGraphResourceAccess.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <cstdint>

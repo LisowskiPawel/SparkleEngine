@@ -100,7 +100,7 @@ NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(Frame
 {
 	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
 	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(resourceHandle);
-	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceResolver.GetResolvedAccess(resourceHandle);
+	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceRegistry.GetResource(resourceHandle).access;
 	RhiResourceViewHandle view = {};
 	switch (state)
 	{
@@ -171,7 +171,7 @@ RenderHardwareInterface& FrameGraphResourceCommands::GetRenderHardwareInterface(
 RhiCpuDescriptorHandle FrameGraphResourceCommands::ResolveRenderTargetView(FrameGraphResourceHandle handle) const noexcept
 {
 	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceResolver.GetResolvedAccess(handle);
+	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceRegistry.GetResource(handle).access;
 	assert(metadata.kind == FrameGraphResourceKind::BackBuffer || metadata.kind == FrameGraphResourceKind::ColorRenderTarget);
 
 	if (metadata.kind == FrameGraphResourceKind::BackBuffer)
@@ -186,7 +186,7 @@ RhiCpuDescriptorHandle FrameGraphResourceCommands::ResolveRenderTargetView(Frame
 RhiCpuDescriptorHandle FrameGraphResourceCommands::ResolveDepthStencilView(FrameGraphResourceHandle handle) const noexcept
 {
 	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceResolver.GetResolvedAccess(handle);
+	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceRegistry.GetResource(handle).access;
 	assert(metadata.kind == FrameGraphResourceKind::DepthStencil);
 
 	assert(access.depthStencilView);
@@ -196,7 +196,7 @@ RhiCpuDescriptorHandle FrameGraphResourceCommands::ResolveDepthStencilView(Frame
 RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveUnorderedAccessView(FrameGraphResourceHandle handle) const noexcept
 {
 	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceResolver.GetResolvedAccess(handle);
+	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceRegistry.GetResource(handle).access;
 	assert(metadata.kind != FrameGraphResourceKind::BackBuffer);
 	assert(metadata.kind != FrameGraphResourceKind::DepthStencil);
 

@@ -3,6 +3,7 @@
 #include "Compiler/ShaderCompilerToolchain.h"
 #include "Compiler/ShaderSourceMountTable.h"
 #include "Compiler/ShaderSourcePreprocessor.h"
+#include "Cooking/Planning/Dependencies/ShaderDependencyManifest.h"
 #include "Cooking/Planning/Identity/ShaderCompileRequestHasher.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Cooking/ShaderCookDiagnostics.h"
@@ -41,21 +42,26 @@ ShaderCompileJobBuilder::ShaderCompileJobBuilder(const ShaderContractCatalog& ca
 	m_descriptorBindings.erase(duplicates.begin(), duplicates.end());
 }
 
-ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(std::uint64_t sourceContentHash, std::uint64_t dependencyClosureHash, std::uint64_t requestHash, std::uint64_t compilerVersion)
+ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(const PreparedShaderSource& source, std::uint64_t requestHash, std::uint64_t compilerVersion)
 {
 	std::uint64_t hash = Hash::kFnv64OffsetBasis;
-	hash = Hash::ContinueFnv1a64Value(hash, sourceContentHash);
-	hash = Hash::ContinueFnv1a64Value(hash, dependencyClosureHash);
+	hash = Hash::ContinueFnv1a64Value(hash, source.ContentHash);
+	hash = Hash::ContinueFnv1a64Value(hash, source.DependencyClosureHash);
 	hash = Hash::ContinueFnv1a64Value(hash, requestHash);
 	hash = Hash::ContinueFnv1a64(hash, kShaderCompilerName.data(), kShaderCompilerName.size());
 	hash = Hash::ContinueFnv1a64Value(hash, compilerVersion);
 	return Hash::FinalizeFnv1a64(hash);
 }
 
-ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion, ShaderSourceSnapshot& sources)
-const
+ShaderDependencyRecord ShaderCompileJobBuilder::AppendJobs(
+	const ShaderCookSettings& settings,
+	const ShaderContract& shader,
+	std::size_t shaderIndex,
+	std::uint64_t compilerVersion,
+	ShaderSourceSnapshot& sources,
+	std::vector<ShaderCompileJob>& jobs) const
 {
-	ShaderCompileRequest request = BuildRequest(settings, shader, target);
+	auto request = BuildRequest(settings, shader);
 	try
 	{
 		const std::string sourcePath = Strings::ToLowerCopy(request.VirtualSourcePath);
@@ -64,19 +70,25 @@ const
 			throw Diagnostics::Error("Shader cooking requires an HLSL source file.");
 		}
 
-		ShaderSourceDependencies dependencies = sources.Prepare(request);
-		const std::uint64_t sourceHash = Hash::Fnv1a64(request.SourceCode);
-		const std::uint64_t requestHash = HashShaderCompileRequest(request);
-		const ShaderCompileInputHash inputHash = BuildInputHash(sourceHash, dependencies.closureHash, requestHash, compilerVersion);
+		const auto& source = sources.Prepare(request);
+		for (const ShaderTarget target : settings.targets)
+		{
+			request.Target = target;
+			const auto requestHash = HashShaderCompileRequest(request);
+			jobs.push_back({
+				.Request = request,
+				.Source = source,
+				.BackendVersion = compilerVersion,
+				.RequestHash = requestHash,
+				.InputHash = BuildInputHash(source, requestHash, compilerVersion),
+				.ShaderIndex = shaderIndex
+			});
+		}
 
-		return ShaderCompileJob{
-			.Request = std::move(request),
-			.BackendVersion = compilerVersion,
-			.SourceContentHash = sourceHash,
-			.DependencyClosureHash = dependencies.closureHash,
-			.RequestHash = requestHash,
-			.InputHash = inputHash,
-			.VirtualDependencies = std::move(dependencies.virtualPaths)
+		return {
+			.ShaderTypeName = request.ShaderTypeName,
+			.VirtualSourcePath = request.VirtualSourcePath,
+			.VirtualDependencies = source.VirtualDependencies
 		};
 	}
 	catch (const Diagnostics::Error& error)
@@ -86,7 +98,7 @@ const
 	}
 }
 
-ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target) const
+ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSettings& settings, const ShaderContract& shader) const
 {
 	ShaderCompileRequest request;
 	request.ShaderType = shader.shaderTypeId;
@@ -94,7 +106,7 @@ ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSetti
 	request.VirtualSourcePath = ShaderSourceMountTable::WorkspaceMounts().CanonicalizeVirtualPath(shader.sourcePath);
 	request.EntryPoint = shader.entryPoint;
 	request.Stage = shader.stage;
-	request.Target = target;
+	request.Target = settings.targets.front();
 	constexpr auto compilerFeatures = static_cast<std::uint32_t>(ShaderFeatureFlags::UsesInlineRayQuery) | static_cast<std::uint32_t>(ShaderFeatureFlags::UsesAccelerationStructure)
 		| static_cast<std::uint32_t>(ShaderFeatureFlags::UsesDescriptorIndexing);
 	request.CompilerFeatures = static_cast<ShaderFeatureFlags>(static_cast<std::uint32_t>(shader.features) & compilerFeatures);

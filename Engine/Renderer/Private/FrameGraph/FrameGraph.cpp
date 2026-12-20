@@ -43,7 +43,7 @@ const FrameGraphPlan& FrameGraph::Compile()
 void FrameGraph::CompileFramePlan()
 {
 	const RhiQueueCapabilities queueCapabilities = m_renderHardwareInterface.GetCapabilities().Queues;
-	FrameGraphCompiler compiler(m_compiledPlan, m_resourceRegistry, m_resourceStateTracker, queueCapabilities);
+	FrameGraphCompiler compiler(m_compiledPlan, m_resourceRegistry, queueCapabilities);
 
 	compiler.CompileResourcePlan();
 	PrepareTransientAllocations(m_compiledPlan.transients);
@@ -81,7 +81,7 @@ ResourceState FrameGraph::GetTrackedResourceState(FrameGraphResourceHandle handl
 		return ResourceState::Common;
 	}
 
-	return m_resourceStateTracker.GetRuntimeState(handle);
+	return m_resourceRegistry.GetResource(handle).runtimeState;
 }
 
 void FrameGraph::UpdateTrackedResourceState(FrameGraphResourceHandle handle, ResourceState currentState) const noexcept
@@ -91,13 +91,14 @@ void FrameGraph::UpdateTrackedResourceState(FrameGraphResourceHandle handle, Res
 		return;
 	}
 
-	m_resourceStateTracker.UpdateCurrentState(handle, currentState);
+	m_resourceRegistry.GetResource(handle).runtimeState = currentState;
 }
 
 FrameGraphResourceHandle FrameGraph::FindResourceByName(std::string_view name, FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership) const noexcept
 {
-	for (const FrameGraphResourceMetadata& metadata : m_resourceRegistry.GetResources())
+	for (const FrameGraphResourceRegistry::Entry& entry : m_resourceRegistry.GetResources())
 	{
+		const FrameGraphResourceMetadata& metadata = entry.metadata;
 		if (metadata.debugName == name && metadata.kind == kind && metadata.ownership == ownership)
 		{
 			return metadata.handle;

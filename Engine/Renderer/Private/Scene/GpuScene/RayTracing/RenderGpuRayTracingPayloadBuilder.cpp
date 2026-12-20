@@ -80,28 +80,22 @@ static void Clear(RenderGpuRayTracingPayloads& payloads) noexcept
 static void PrepareInstances(const PreparedRenderScene& preparedScene, RenderGpuRayTracingPayloads& payloads, MeshHitDataOffsets& meshOffsets)
 {
 	std::uint32_t instanceCapacity = 1;
-	for (const RenderRayTracingInstance& input : preparedScene.rayTracingInstances)
+	for (const auto& primitive : preparedScene.primitives)
 	{
-		instanceCapacity = std::max(instanceCapacity, input.GpuSceneSlot + 1u);
+		instanceCapacity = std::max(instanceCapacity, primitive.Draw.Source.GpuSceneSlot + 1u);
 	}
 
 	payloads.Instances.resize(instanceCapacity);
-	meshOffsets.reserve(preparedScene.rayTracingInstances.size());
+	meshOffsets.reserve(preparedScene.primitives.size());
 }
 
 static void AppendInstance(
-	const RenderRayTracingInstance& input,
+	const MeshDraw& draw,
 	const PreparedRenderScene& preparedScene,
 	const GpuMeshCache& meshes,
 	RenderGpuRayTracingPayloads& payloads,
 	MeshHitDataOffsets& meshOffsets)
 {
-	if (input.PrimitiveIndex >= preparedScene.primitives.size())
-	{
-		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work references a mesh instance outside the render scene.");
-	}
-
-	const MeshDraw& draw = preparedScene.primitives[input.PrimitiveIndex].Draw;
 	if (draw.MaterialSlot >= preparedScene.materials.size())
 	{
 		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work references a material outside the render scene.");
@@ -126,7 +120,7 @@ static void AppendInstance(
 	const MaterialData& material = preparedScene.materials[draw.MaterialSlot];
 	const RenderGpuMeshHitDataOffsets offsets = ResolveMeshOffsets(meshOffsets, *gpuMesh, payloads);
 
-	payloads.Instances[input.GpuSceneSlot] = RayTracingHitInstance{
+	payloads.Instances[draw.Source.GpuSceneSlot] = RayTracingHitInstance{
 		.FirstVertex = offsets.FirstVertex,
 		.FirstIndex = offsets.FirstIndex,
 		.MaterialSlot = draw.MaterialSlot,
@@ -138,8 +132,8 @@ void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, 
 {
 	Clear(payloads);
 
-	const auto& instances = preparedScene.rayTracingInstances;
-	if (instances.empty())
+	const auto& primitives = preparedScene.primitives;
+	if (primitives.empty())
 	{
 		return;
 	}
@@ -150,9 +144,9 @@ void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, 
 
 	MeshHitDataOffsets meshOffsets;
 	PrepareInstances(preparedScene, payloads, meshOffsets);
-	for (const RenderRayTracingInstance& input : instances)
+	for (const auto& primitive : primitives)
 	{
-		AppendInstance(input, preparedScene, meshes, payloads, meshOffsets);
+		AppendInstance(primitive.Draw, preparedScene, meshes, payloads, meshOffsets);
 	}
 
 	if (payloads.Vertices.empty() || payloads.Indices.empty())

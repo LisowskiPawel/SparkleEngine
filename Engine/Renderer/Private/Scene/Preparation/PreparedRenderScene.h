@@ -7,7 +7,6 @@
 #include "Scene/Materials/MaterialData.h"
 #include "Scene/Preparation/Lighting/RenderLightCollection.h"
 #include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
-#include "Scene/Preparation/Geometry/RenderRayTracingInstance.h"
 #include "Scene/Preparation/Lighting/RenderSkyData.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 
@@ -42,7 +41,6 @@ struct PreparedRenderScene final
 	std::vector<PreparedRenderPrimitive> primitives;
 	std::vector<DirectX::XMFLOAT4X4> jointMatrices;
 	std::vector<DirectX::XMFLOAT4X4> previousJointMatrices;
-	std::vector<RenderRayTracingInstance> rayTracingInstances;
 	std::shared_ptr<const RenderMaterialGeneration> materialGeneration;
 	std::span<const MaterialData> materials;
 	ResolvedMaterialTextureTable materialTextureTable = {};

@@ -18,13 +18,12 @@ struct ShaderDescriptorBindingRemap final
 	std::uint32_t Binding = 0;
 };
 
-// Complete immutable input for one shader type and target compilation.
+// Native compilation options for one shader type and target.
 struct ShaderCompileRequest final
 {
 	ShaderTypeId ShaderType = 0;
 	std::string ShaderTypeName;
 	std::string VirtualSourcePath;
-	std::string SourceCode;
 	std::string EntryPoint;
 	ShaderStage Stage = ShaderStage::Count;
 	ShaderTarget Target = kDefaultShaderTarget;

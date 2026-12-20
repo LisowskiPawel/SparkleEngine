@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
@@ -10,7 +9,7 @@
 RhiGpuDescriptorHandle FrameGraph::ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept
 {
 	const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(handle);
+	const FrameGraphResourceAccess& access = m_resourceRegistry.GetResource(handle).access;
 	assert(metadata.kind != FrameGraphResourceKind::BackBuffer);
 
 	assert(access.shaderResourceView);
@@ -20,7 +19,7 @@ RhiGpuDescriptorHandle FrameGraph::ResolveShaderResourceView(FrameGraphResourceH
 RhiResourceHandle FrameGraph::ResolveResource(FrameGraphResourceHandle handle) const noexcept
 {
 	const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(handle);
+	const FrameGraphResourceAccess& access = m_resourceRegistry.GetResource(handle).access;
 
 	if (access.resource)
 	{

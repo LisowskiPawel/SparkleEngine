@@ -1,6 +1,7 @@
 #include "FrameGraph/FrameGraphResourceRegistry.h"
 
 #include <cassert>
+#include <utility>
 
 FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterTexture(
 	const FrameGraphTextureDesc& desc,
@@ -39,19 +40,24 @@ void FrameGraphResourceRegistry::SetExternalContentsProduced(FrameGraphResourceH
 
 bool FrameGraphResourceRegistry::IsRegistered(FrameGraphResourceHandle handle) const noexcept
 {
-	return handle.IsValid() && handle.index < m_metadataEntries.size();
+	return handle.IsValid() && handle.index < m_resources.size();
 }
 
 FrameGraphResourceMetadata& FrameGraphResourceRegistry::GetMetadata(FrameGraphResourceHandle handle) noexcept
 {
 	assert(IsRegistered(handle) && "FrameGraph resource handle is not registered.");
-	return m_metadataEntries[handle.index];
+	return m_resources[handle.index].metadata;
 }
 
 const FrameGraphResourceMetadata& FrameGraphResourceRegistry::GetMetadata(FrameGraphResourceHandle handle) const noexcept
 {
+	return GetResource(handle).metadata;
+}
+
+const FrameGraphResourceRegistry::Entry& FrameGraphResourceRegistry::GetResource(FrameGraphResourceHandle handle) const noexcept
+{
 	assert(IsRegistered(handle) && "FrameGraph resource handle is not registered.");
-	return m_metadataEntries[handle.index];
+	return m_resources[handle.index];
 }
 
 FrameGraphResourceMetadata& FrameGraphResourceRegistry::RegisterMetadata(
@@ -60,8 +66,15 @@ FrameGraphResourceMetadata& FrameGraphResourceRegistry::RegisterMetadata(
 	std::string_view debugName,
 	ResourceState initialState) noexcept
 {
-	const FrameGraphResourceHandle handle{static_cast<std::uint32_t>(m_metadataEntries.size())};
+	const FrameGraphResourceHandle handle{static_cast<std::uint32_t>(m_resources.size())};
 	assert(handle.IsValid());
-	return m_metadataEntries.emplace_back(
-		FrameGraphResourceMetadata{.handle = handle, .kind = kind, .ownership = ownership, .initialState = initialState, .finalState = initialState, .debugName = std::string(debugName)});
+	FrameGraphResourceMetadata metadata{
+		.handle = handle,
+		.kind = kind,
+		.ownership = ownership,
+		.initialState = initialState,
+		.finalState = initialState,
+		.debugName = std::string(debugName)
+	};
+	return m_resources.emplace_back(Entry{.metadata = std::move(metadata), .access = {}, .runtimeState = initialState}).metadata;
 }

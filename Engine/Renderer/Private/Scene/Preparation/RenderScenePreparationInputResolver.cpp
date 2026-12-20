@@ -47,7 +47,7 @@ static ResolvedRenderPrimitive ResolvePrimitive(
 	draw.Skinning.SkeletonAssetId = primitive.Static.SkeletonAssetId;
 	draw.Skinning.JointMatrixOffset = kInvalidMeshInstanceJointMatrixOffset;
 	draw.Geometry.MeshKind = primitive.Static.MeshKind;
-	draw.Geometry.Mesh = gpuMesh->GetHandle();
+	draw.Geometry.Mesh = primitive.GpuMesh;
 	draw.Geometry.LocalBoundsMin = gpuMesh->GetLocalBounds().Min;
 	draw.Geometry.LocalBoundsMax = gpuMesh->GetLocalBounds().Max;
 	draw.Geometry.bHasLocalBounds = gpuMesh->GetLocalBounds().bValid;

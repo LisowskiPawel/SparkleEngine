@@ -27,14 +27,15 @@ static void FailMissingUnorderedAccessSupport(const FrameGraphResourceMetadata& 
 	Diagnostics::Fatal(g_frameGraphExternalLogger, __FILE__, __LINE__, message);
 }
 
-void FrameGraph::SyncImportedResourceViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements) const noexcept
+void FrameGraph::SyncImportedResourceViews(const FrameGraphResourceRegistry::Entry& entry, FrameGraphResourceViewRequirements requirements) const noexcept
 {
+	const FrameGraphResourceMetadata& metadata = entry.metadata;
 	if (metadata.kind == FrameGraphResourceKind::BackBuffer || metadata.kind == FrameGraphResourceKind::AccelerationStructure)
 	{
 		return;
 	}
 
-	FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(metadata.handle);
+	FrameGraphResourceAccess& access = entry.access;
 	if (!access.IsResolved())
 	{
 		return;
@@ -53,15 +54,15 @@ void FrameGraph::SyncImportedResourceViews(const FrameGraphResourceMetadata& met
 
 void FrameGraph::ReleaseExternalResourceViews() noexcept
 {
-	for (const FrameGraphResourceMetadata& metadata : m_resourceRegistry.GetResources())
+	for (const FrameGraphResourceRegistry::Entry& entry : m_resourceRegistry.GetResources())
 	{
-		const FrameGraphResourceHandle handle = metadata.handle;
+		const FrameGraphResourceMetadata& metadata = entry.metadata;
 		if (!IsExternalFrameGraphResource(metadata.ownership) || metadata.kind == FrameGraphResourceKind::BackBuffer)
 		{
 			continue;
 		}
 
-		ReleaseExternalResourceViews(handle);
+		entry.access.ReleaseViews(m_renderHardwareInterface.GetDescriptorService());
 	}
 }
 
@@ -72,5 +73,5 @@ void FrameGraph::ReleaseExternalResourceViews(FrameGraphResourceHandle handle) n
 		return;
 	}
 
-	m_resourceResolver.GetResolvedAccess(handle).ReleaseViews(m_renderHardwareInterface.GetDescriptorService());
+	m_resourceRegistry.GetResource(handle).access.ReleaseViews(m_renderHardwareInterface.GetDescriptorService());
 }

@@ -170,10 +170,11 @@ void ShaderSourceSnapshot::VerifyCurrent() const
 	}
 }
 
-static ShaderSourceDependencies DescribeSourceDependencies(const ShaderPreprocessContext& context)
+static PreparedShaderSource DescribeSource(std::string text, const ShaderPreprocessContext& context)
 {
-	ShaderSourceDependencies dependencies;
-	dependencies.virtualPaths.reserve(context.Dependencies.size());
+	const auto contentHash = Hash::Fnv1a64(text);
+	PreparedShaderSource source{.Text = std::move(text), .ContentHash = contentHash};
+	source.VirtualDependencies.reserve(context.Dependencies.size());
 	std::string canonical;
 	canonical.reserve(context.Dependencies.size() * 64);
 	for (const auto& [path, contents] : context.Dependencies)
@@ -185,14 +186,14 @@ static ShaderSourceDependencies DescribeSourceDependencies(const ShaderPreproces
 		canonical += ';';
 		canonical += std::to_string(hash == 0 ? Hash::kFnv64OffsetBasis : hash);
 		canonical += ';';
-		dependencies.virtualPaths.emplace_back(path);
+		source.VirtualDependencies.emplace_back(path);
 	}
 	const auto closureHash = Hash::Fnv1a64(canonical);
-	dependencies.closureHash = closureHash == 0 ? Hash::kFnv64OffsetBasis : closureHash;
-	return dependencies;
+	source.DependencyClosureHash = closureHash == 0 ? Hash::kFnv64OffsetBasis : closureHash;
+	return source;
 }
 
-ShaderSourceDependencies ShaderSourceSnapshot::Prepare(ShaderCompileRequest& request)
+const PreparedShaderSource& ShaderSourceSnapshot::Prepare(const ShaderCompileRequest& request)
 {
 	if (!IsShaderIdentifier(request.EntryPoint))
 	{
@@ -212,6 +213,5 @@ ShaderSourceDependencies ShaderSourceSnapshot::Prepare(ShaderCompileRequest& req
 	}
 	ShaderPreprocessContext context{.Files = m_files};
 	VisitFile(request.VirtualSourcePath, context, sourceText);
-	request.SourceCode = std::move(sourceText);
-	return DescribeSourceDependencies(context);
+	return m_preparedSources.emplace_back(DescribeSource(std::move(sourceText), context));
 }

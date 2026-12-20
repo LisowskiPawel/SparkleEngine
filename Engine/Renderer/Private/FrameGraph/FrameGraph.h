@@ -6,8 +6,6 @@
 #include "FrameGraph/Builder/PassResourceBuilder.h"
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
 #include "FrameGraph/FrameGraphResourceRegistry.h"
-#include "FrameGraph/FrameGraphResourceResolver.h"
-#include "FrameGraph/FrameGraphResourceStateTracker.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "FrameGraph/FrameGraphRasterPass.h"
 #include "FrameGraph/FrameGraphBufferHandle.h"
@@ -186,7 +184,7 @@ private:
 	void PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept;
 	void BuildResourceMaterializationPlan(FrameGraphPlan& plan) const noexcept;
 	void EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept;
-	void SyncImportedResourceViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements) const noexcept;
+	void SyncImportedResourceViews(const FrameGraphResourceRegistry::Entry& entry, FrameGraphResourceViewRequirements requirements) const noexcept;
 	void ReleaseExternalResourceViews() noexcept;
 	void ReleaseExternalResourceViews(FrameGraphResourceHandle handle) noexcept;
 	void EmitTransientAliasingBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphAliasingBarrier>& barriers) const noexcept;
@@ -208,7 +206,6 @@ private:
 	void BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiResourceHandle resource, ResourceState currentState) noexcept;
 	static void FailPersistentBinding(FrameGraphResourceHandle handle, PersistentResourceType type, std::string_view name, ResourceState state, bool bHasResource) noexcept;
 
-	void TrackNewResource(FrameGraphResourceHandle handle, ResourceState initialState) noexcept;
 	FrameGraphResourceHandle FindResourceByName(std::string_view name, FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership) const noexcept;
 
 	struct TextureHistoryRecord
@@ -251,8 +248,6 @@ private:
 	RenderHardwareInterface& m_renderHardwareInterface;
 	Window& m_window;
 	FrameGraphResourceRegistry m_resourceRegistry;
-	mutable FrameGraphResourceStateTracker m_resourceStateTracker;
-	mutable FrameGraphResourceResolver m_resourceResolver;
 	FrameGraphPlan m_compiledPlan;
 	mutable std::vector<RhiSubmissionToken> m_submissionBatchTokens;
 	std::vector<FrameGraphProductRoot> m_productRoots;

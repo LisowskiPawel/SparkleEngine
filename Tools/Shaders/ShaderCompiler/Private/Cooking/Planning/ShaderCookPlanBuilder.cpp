@@ -4,15 +4,18 @@
 #include "Cooking/Planning/ShaderCookPlanBuilder.h"
 
 #include "Compiler/ShaderCompilerToolchain.h"
+#include "Compiler/ShaderSourceMountTable.h"
 #include "Contracts/ShaderContractCatalogBuilder.h"
 #include "Contracts/ShaderContractValidator.h"
 #include "Cooking/Planning/ShaderCompileJobBuilder.h"
-#include "Cooking/Planning/ShaderCookPlanner.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <algorithm>
+#include <format>
+#include <ranges>
 #include <span>
+#include <unordered_set>
 #include <utility>
 
 static void ValidateTargets(std::span<const ShaderTarget> targets)
@@ -24,7 +27,7 @@ static void ValidateTargets(std::span<const ShaderTarget> targets)
 	for (std::size_t targetIndex = 0; targetIndex < targets.size(); ++targetIndex)
 	{
 		const bool bInvalidOrDuplicateTarget = !IsShaderTarget(targets[targetIndex])
-		    || std::find(targets.begin(), targets.begin() + targetIndex, targets[targetIndex]) != targets.begin() + targetIndex;
+			|| std::find(targets.begin(), targets.begin() + targetIndex, targets[targetIndex]) != targets.begin() + targetIndex;
 
 		if (bInvalidOrDuplicateTarget)
 		{
@@ -50,29 +53,52 @@ static ShaderDependencyManifest ReadDependencyManifest(const ShaderCookSettings&
 	return {};
 }
 
-static void BuildCompileJobs(const ShaderCookSettings& settings, std::span<const std::size_t> selectedShaders, ShaderCookPipelinePlan& plan)
+static std::unordered_set<ShaderTypeId> FindAffectedShaders(const ShaderCookSettings& settings, const ShaderDependencyManifest& dependencies)
 {
-	if (selectedShaders.empty())
+	const auto& mounts = ShaderSourceMountTable::WorkspaceMounts();
+	std::vector<std::string> paths;
+	for (const auto& path : settings.changedVirtualPaths)
 	{
+		paths.push_back(mounts.CanonicalizeVirtualPath(path));
+	}
+	return dependencies.SelectAffectedShaderTypes(paths);
+}
+
+static void BuildCompileJobs(const ShaderCookSettings& settings, ShaderCookPipelinePlan& plan)
+{
+	const bool bNamedSelection = !settings.shaderId.empty();
+	const bool bChangedSelection = !settings.changedVirtualPaths.empty();
+	if (bNamedSelection && bChangedSelection)
+	{
+		throw Diagnostics::Error("Use one shader cook selection: shader id or changed virtual paths.");
+	}
+
+	const auto affected = bChangedSelection ? FindAffectedShaders(settings, plan.dependencyManifest) : std::unordered_set<ShaderTypeId>{};
+	const auto selected = [&](std::size_t index)
+	{
+		const auto& shader = plan.catalog[index];
+		const bool bNameMatches = !bNamedSelection || shader.shaderName == settings.shaderId;
+		const bool bChangeMatches = !bChangedSelection || affected.contains(shader.shaderTypeId);
+		return bNameMatches && bChangeMatches;
+	};
+	auto selectedShaders = std::views::iota(std::size_t{0}, plan.catalog.size()) | std::views::filter(selected);
+	const auto selectedCount = static_cast<std::size_t>(std::ranges::distance(selectedShaders));
+	plan.bSelectedFullCatalog = selectedCount == plan.catalog.size();
+	if (selectedCount == 0)
+	{
+		if (bNamedSelection)
+		{
+			throw Diagnostics::Error(std::format("Unknown registered shader '{}'.", settings.shaderId));
+		}
 		return;
 	}
 	const ShaderCompileJobBuilder jobBuilder(plan.catalog);
 	const std::uint64_t compilerVersion = ReadShaderCompilerToolchain().Version;
-	plan.jobs.reserve(selectedShaders.size() * settings.targets.size());
+	plan.jobs.reserve(selectedCount * settings.targets.size());
 	for (const std::size_t shaderIndex : selectedShaders)
 	{
 		const ShaderContract& shader = plan.catalog[shaderIndex];
-		const std::size_t firstJob = plan.jobs.size();
-		ShaderDependencyRecord record{.ShaderTypeName = shader.shaderName};
-		for (const ShaderTarget target : settings.targets)
-		{
-			ShaderCompileJob job = jobBuilder.Build(settings, shader, target, compilerVersion, plan.sources);
-			job.ShaderIndex = shaderIndex;
-			auto& paths = record.VirtualDependencies;
-			paths.insert(paths.end(), job.VirtualDependencies.begin(), job.VirtualDependencies.end());
-			plan.jobs.push_back(std::move(job));
-		}
-		record.VirtualSourcePath = plan.jobs[firstJob].Request.VirtualSourcePath;
+		auto record = jobBuilder.AppendJobs(settings, shader, shaderIndex, compilerVersion, plan.sources, plan.jobs);
 		plan.dependencyManifest.Replace(shader.shaderTypeId, std::move(record));
 	}
 }
@@ -85,9 +111,7 @@ ShaderCookPipelinePlan BuildShaderCookPlan(const ShaderCookSettings& settings)
 	plan.catalog = BuildShaderContractCatalog();
 	ValidateShaderContracts(plan.catalog);
 
-	const auto selectedShaders = SelectShadersForCook(settings, plan.dependencyManifest, plan.catalog);
-	plan.bSelectedFullCatalog = selectedShaders.size() == plan.catalog.size();
-	BuildCompileJobs(settings, selectedShaders, plan);
+	BuildCompileJobs(settings, plan);
 	plan.removedShaderTypeCount = plan.dependencyManifest.ReconcileCatalog(plan.catalog);
 	return plan;
 }

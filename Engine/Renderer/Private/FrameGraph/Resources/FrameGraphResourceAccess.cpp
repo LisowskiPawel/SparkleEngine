@@ -1,8 +1,7 @@
-#include "FrameGraph/FrameGraphResourceResolver.h"
+#include "FrameGraph/FrameGraphResourceAccess.h"
 #include "FrameGraph/FrameGraphResourceTypes.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 
-#include <cassert>
 #include <utility>
 
 void FrameGraphResourceAccess::EnsureViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors)
@@ -46,27 +45,4 @@ void FrameGraphResourceAccess::ReleaseViews(RhiDescriptorService& descriptors) n
 	shaderResourceView = {};
 	bOwnsShaderResourceView = false;
 	descriptors.ReleaseResourceView(std::exchange(unorderedAccessView, {}));
-}
-
-void FrameGraphResourceResolver::RegisterResource(FrameGraphResourceHandle handle) noexcept
-{
-	assert(handle.IsValid() && handle.index == m_resolvedAccessEntries.size() && "Register frame graph resource access in handle order.");
-	m_resolvedAccessEntries.emplace_back();
-}
-
-void FrameGraphResourceResolver::SetResolvedAccess(FrameGraphResourceHandle handle, const FrameGraphResourceAccess& access) noexcept
-{
-	GetResolvedAccess(handle) = access;
-}
-
-FrameGraphResourceAccess& FrameGraphResourceResolver::GetResolvedAccess(FrameGraphResourceHandle handle) noexcept
-{
-	assert(handle.index < m_resolvedAccessEntries.size() && "FrameGraph resource access is not resolved.");
-	return m_resolvedAccessEntries[handle.index];
-}
-
-const FrameGraphResourceAccess& FrameGraphResourceResolver::GetResolvedAccess(FrameGraphResourceHandle handle) const noexcept
-{
-	assert(handle.index < m_resolvedAccessEntries.size() && "FrameGraph resource access is not resolved.");
-	return m_resolvedAccessEntries[handle.index];
 }

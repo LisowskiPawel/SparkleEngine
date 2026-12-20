@@ -1,6 +1,7 @@
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
 #include "Compiler/ShaderCompilerToolchain.h"
+#include "Compiler/ShaderSourcePreprocessor.h"
 #include "Cooking/Planning/ShaderCookPipelinePlan.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -21,50 +22,51 @@ std::filesystem::path ShaderDebugArtifactWriter::WriteInvocation(const std::file
 }
 
 static nlohmann::json BuildReplayManifest(
-    const ShaderCompileJob& job,
-    const ShaderDebugArtifactSet& debug,
-    const std::string& codeSha256,
-    const std::string& compilerInputSha256,
-    const std::filesystem::path& outputPath)
+	const ShaderCompileJob& job,
+	const ShaderDebugArtifactSet& debug,
+	const std::string& codeSha256,
+	const std::string& compilerInputSha256,
+	const std::filesystem::path& outputPath)
 {
 	const ShaderCompileRequest& request = job.Request;
 	const bool bDxil = IsDxilTarget(request.Target);
 	const auto compilerInputPath = "sources" / debug.CompilerInputPath;
 	auto sources = nlohmann::json::array();
-	for (const std::string& path : job.VirtualDependencies)
+	for (const std::string& path : job.Source.VirtualDependencies)
 	{
 		const auto sourcePath = "sources" / std::filesystem::path(path).relative_path();
 		sources.push_back(sourcePath.generic_string());
 	}
 
 	return {
-	    {"shaderTypeId", Formatting::FormatHexUInt64(request.ShaderType)},
-	    {"shaderType", request.ShaderTypeName},
-	    {"sourcePath", request.VirtualSourcePath},
-	    {"entryPoint", request.EntryPoint},
-	    {"stage", GetShaderStagePrefix(request.Stage)},
-	    {"target", GetShaderTargetName(request.Target)},
-	    {"backend", kShaderCompilerName},
-	    {"backendVersion", job.BackendVersion},
-	    {"format", bDxil ? "Dxil" : "SpirV"},
-	    {"sourceHash", Formatting::FormatHexUInt64(job.SourceContentHash)},
-	    {"includeClosureHash", Formatting::FormatHexUInt64(job.DependencyClosureHash)},
-	    {"requestHash", Formatting::FormatHexUInt64(job.RequestHash)},
-	    {"compileInputHash", Formatting::FormatHexUInt64(job.InputHash)},
-	    {"codeSha256", codeSha256},
-	    {"compilerInputSha256", compilerInputSha256},
-	    {"compilerInputPath", compilerInputPath.generic_string()},
-	    {"configurationPath", ("sources" / debug.Invocation->ConfigurationPath).generic_string()},
-	    {"compilerOutputPath", outputPath.generic_string()},
-	    {"executionWorkingDirectory", Strings::ToNarrow(debug.Invocation->WorkingDirectory.generic_wstring())},
-	    {"replayWorkingDirectory", "sources"},
-	    {"replayCompilerOverrideRequired", true},
-	    {"optimized", request.bEnableOptimizations},
-	    {"symbolName", debug.SymbolName},
-	    {"compilerLookupKeyKind", nullptr},
-	    {"debugInformation", bDxil ? "full-pdb" : "embedded-spirv"},
-	    {"sourceMapping", "unqualified"},
-	    {"sources", std::move(sources)}};
+		{"shaderTypeId", Formatting::FormatHexUInt64(request.ShaderType)},
+		{"shaderType", request.ShaderTypeName},
+		{"sourcePath", request.VirtualSourcePath},
+		{"entryPoint", request.EntryPoint},
+		{"stage", GetShaderStagePrefix(request.Stage)},
+		{"target", GetShaderTargetName(request.Target)},
+		{"backend", kShaderCompilerName},
+		{"backendVersion", job.BackendVersion},
+		{"format", bDxil ? "Dxil" : "SpirV"},
+		{"sourceHash", Formatting::FormatHexUInt64(job.Source.ContentHash)},
+		{"includeClosureHash", Formatting::FormatHexUInt64(job.Source.DependencyClosureHash)},
+		{"requestHash", Formatting::FormatHexUInt64(job.RequestHash)},
+		{"compileInputHash", Formatting::FormatHexUInt64(job.InputHash)},
+		{"codeSha256", codeSha256},
+		{"compilerInputSha256", compilerInputSha256},
+		{"compilerInputPath", compilerInputPath.generic_string()},
+		{"configurationPath", ("sources" / debug.Invocation->ConfigurationPath).generic_string()},
+		{"compilerOutputPath", outputPath.generic_string()},
+		{"executionWorkingDirectory", Strings::ToNarrow(debug.Invocation->WorkingDirectory.generic_wstring())},
+		{"replayWorkingDirectory", "sources"},
+		{"replayCompilerOverrideRequired", true},
+		{"optimized", request.bEnableOptimizations},
+		{"symbolName", debug.SymbolName},
+		{"compilerLookupKeyKind", nullptr},
+		{"debugInformation", bDxil ? "full-pdb" : "embedded-spirv"},
+		{"sourceMapping", "unqualified"},
+		{"sources", std::move(sources)}
+	};
 }
 
 std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, const ShaderCompileResult& result)
@@ -79,8 +81,8 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 	const auto codeSha256 = WriteBytes(bundle / (bDxil ? "shader.dxil" : "shader.spv"), std::as_bytes(std::span(result.Bytecode)));
 
 	const auto compilerInputPath = "sources" / debug.CompilerInputPath;
-	const auto compilerInputSha256 = WriteText(compilerInputPath, request.SourceCode);
-	const std::string_view preprocessed = debug.PreprocessedSource.empty() ? request.SourceCode : debug.PreprocessedSource;
+	const auto compilerInputSha256 = WriteText(compilerInputPath, job.Source.Text);
+	const std::string_view preprocessed = debug.PreprocessedSource.empty() ? job.Source.Text : debug.PreprocessedSource;
 	WriteText(bundle / "preprocessed-source.hlsl", preprocessed);
 	if (!debug.Disassembly.empty())
 	{

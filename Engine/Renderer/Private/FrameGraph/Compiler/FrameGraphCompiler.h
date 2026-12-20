@@ -6,16 +6,14 @@
 #include <vector>
 
 class FrameGraphResourceRegistry;
-class FrameGraphResourceStateTracker;
 
 class FrameGraphCompiler final
 {
 public:
 	FrameGraphCompiler(
-	    FrameGraphPlan& plan,
-	    FrameGraphResourceRegistry& resourceRegistry,
-	    FrameGraphResourceStateTracker& resourceStateTracker,
-	    const RhiQueueCapabilities& queueCapabilities) noexcept;
+		FrameGraphPlan& plan,
+		FrameGraphResourceRegistry& resourceRegistry,
+		const RhiQueueCapabilities& queueCapabilities) noexcept;
 
 	void CompileResourcePlan() noexcept;
 	void CompileExecutionPlan() noexcept;
@@ -51,17 +49,17 @@ private:
 	void InitializeBarrierDependencies() noexcept;
 	void BuildPassResourceBarriers(FrameGraphPassIndex passIndex, LastResourceAccessTable& lastResourceAccesses) noexcept;
 	void BuildResourceBarrier(
-	    FrameGraphPassIndex passIndex,
-	    FrameGraphPassNode& passRecord,
-	    const PassResourceDeclaration& declaration,
-	    FrameGraphResourceNode& compiledResource,
-	    LastResourceAccess& lastAccess) noexcept;
+		FrameGraphPassIndex passIndex,
+		FrameGraphPassNode& passRecord,
+		const PassResourceDeclaration& declaration,
+		FrameGraphResourceNode& compiledResource,
+		LastResourceAccess& lastAccess) noexcept;
 	void BuildQueueOwnershipBarriers(
-	    FrameGraphPassIndex passIndex,
-	    FrameGraphPassNode& passRecord,
-	    const PassResourceDeclaration& declaration,
-	    FrameGraphResourceNode& compiledResource,
-	    const LastResourceAccess& lastAccess) noexcept;
+		FrameGraphPassIndex passIndex,
+		FrameGraphPassNode& passRecord,
+		const PassResourceDeclaration& declaration,
+		FrameGraphResourceNode& compiledResource,
+		const LastResourceAccess& lastAccess) noexcept;
 	void BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration, FrameGraphResourceNode& compiledResource) noexcept;
 	void BuildFinalResourceBarriers(const LastResourceAccessTable& lastResourceAccesses) noexcept;
 	static bool HasCompiledBarrier(const FrameGraphPassNode& passRecord, FrameGraphResourceHandle handle, FrameGraphBarrier::Type type) noexcept;
@@ -78,6 +76,5 @@ private:
 
 	FrameGraphPlan& m_plan;
 	FrameGraphResourceRegistry& m_resourceRegistry;
-	FrameGraphResourceStateTracker& m_resourceStateTracker;
 	RhiQueueCapabilities m_queueCapabilities;
 };

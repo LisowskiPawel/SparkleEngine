@@ -83,7 +83,7 @@ static void WriteCompilerInputs(const std::filesystem::path& root, const ShaderM
 {
 	for (const ShaderMakeProducer& producer : group.Producers)
 	{
-		WriteCompilerText(root / producer.Input, producer.Job.Request.SourceCode);
+		WriteCompilerText(root / producer.Input, producer.Job.Source.Text);
 	}
 	if (group.bEnableDebugInfo)
 	{

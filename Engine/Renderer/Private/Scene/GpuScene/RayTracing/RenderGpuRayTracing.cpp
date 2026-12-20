@@ -5,8 +5,8 @@
 #include "Scene/Preparation/PreparedRenderScene.h"
 
 RenderGpuRayTracing::RenderGpuRayTracing(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept :
-    m_resourceService(resources),
-    m_meshes(meshes)
+	m_resourceService(resources),
+	m_meshes(meshes)
 {
 }
 
@@ -20,10 +20,10 @@ RenderSceneGpuRayTracingBindings RenderGpuRayTracing::Update(const PreparedRende
 
 void RenderGpuRayTracing::RefreshPayloads(const PreparedRenderScene& preparedScene)
 {
-	std::uint64_t topologyHash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, preparedScene.rayTracingInstances.size());
-	for (const RenderRayTracingInstance& input : preparedScene.rayTracingInstances)
+	std::uint64_t topologyHash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, preparedScene.primitives.size());
+	for (const auto& primitive : preparedScene.primitives)
 	{
-		topologyHash = Hash::ContinueFnv1a64Value(topologyHash, input.GpuSceneSlot);
+		topologyHash = Hash::ContinueFnv1a64Value(topologyHash, primitive.Draw.Source.GpuSceneSlot);
 	}
 	topologyHash = Hash::FinalizeFnv1a64(topologyHash);
 	const bool bTopologyChanged = preparedScene.structuralRevision != m_structuralRevision || topologyHash != m_workTopologyHash;
@@ -57,11 +57,12 @@ void RenderGpuRayTracing::UploadFrame(FrameStorage& storage)
 RenderSceneGpuRayTracingBindings RenderGpuRayTracing::BuildBindings(const FrameStorage& storage) const noexcept
 {
 	return RenderSceneGpuRayTracingBindings{
-	    .Vertices = m_topology.Vertices.GetBinding(),
-	    .SkinInfluences = m_topology.SkinInfluences.GetBinding(),
-	    .Indices = m_topology.Indices.GetBinding(),
-	    .Instances = storage.RayTracingInstances.GetBinding(),
-	    .bHasHitInstances = !m_payloads.Instances.empty()};
+		.Vertices = m_topology.Vertices.GetBinding(),
+		.SkinInfluences = m_topology.SkinInfluences.GetBinding(),
+		.Indices = m_topology.Indices.GetBinding(),
+		.Instances = storage.RayTracingInstances.GetBinding(),
+		.bHasHitInstances = !m_payloads.Instances.empty()
+	};
 }
 
 void RenderGpuRayTracing::UpdateTopology()
