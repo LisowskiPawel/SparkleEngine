@@ -1,6 +1,6 @@
 #include "World/GameWorld.h"
 
-#include "Assets/Public/Level/LevelDocument.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "World/GameWorldState.h"
 
 #include <utility>
@@ -14,7 +14,7 @@ namespace ECS
 
 	bool GameWorldState::ApplyCommand(SetSkyEnvironmentCommand&& command)
 	{
-		if (command.Value && !LevelParsing::CanUseSkyTexture(command.Value->skyTexture.texturePath))
+		if (command.Value && command.Value->skyTexture.IsValid() && !Filesystem::ResolveCookedTexturePath(command.Value->skyTexture.texturePath))
 		{
 			return false;
 		}

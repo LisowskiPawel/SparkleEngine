@@ -164,22 +164,23 @@ void TextureCache::UnloadSceneTextures() noexcept
 		m_pathTextures.clear();
 	}
 	m_sceneTextureGeneration = 0;
+	m_sceneTextureKeys.clear();
 }
 
 const RendererTexture* TextureCache::ResolveTextureReferenceOrSemanticDefault(const Assets::CookedTextureReference* textureReference, DefaultTexture defaultType) const
 {
 	if (textureReference != nullptr && textureReference->IsValid())
 	{
-		const auto source = ResolveTexturePath(textureReference->texturePath);
-		if (!source)
+		const auto key = m_sceneTextureKeys.find(textureReference->texturePath);
+		if (key == m_sceneTextureKeys.end())
 		{
 			return nullptr;
 		}
-		if (const RendererTexture* texture = FindPathTexture(source->CacheKey))
+		if (const RendererTexture* texture = FindPathTexture(key->second))
 		{
 			return texture;
 		}
-		const auto* request = FindRequest(source->CacheKey, m_sceneTextureGeneration);
+		const auto* request = FindRequest(key->second, m_sceneTextureGeneration);
 		if (!request || !request->bWanted)
 		{
 			return nullptr;

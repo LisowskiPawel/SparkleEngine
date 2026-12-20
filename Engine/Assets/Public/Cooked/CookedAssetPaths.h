@@ -16,8 +16,8 @@ namespace Filesystem
 	SPARKLE_ASSETS_API std::filesystem::path GetCookedShaderLibraryPath(const std::filesystem::path& shaderRoot = GetCookedShaderRootPath());
 	SPARKLE_ASSETS_API std::filesystem::path GetCookedTextureRootPath();
 
-	// Runtime texture lookup accepts .stex products only and never searches source assets.
-	SPARKLE_ASSETS_API std::optional<std::filesystem::path> ResolveCookedTexturePath(const std::filesystem::path& inputPath);
+	SPARKLE_ASSETS_API bool IsCookedTextureReference(const std::filesystem::path& reference);
+	SPARKLE_ASSETS_API std::optional<std::filesystem::path> ResolveCookedTexturePath(const std::filesystem::path& reference);
 }
 
 namespace Paths

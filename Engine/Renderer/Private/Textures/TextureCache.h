@@ -120,6 +120,7 @@ private:
 	AssetResidency m_residency;
 	std::unordered_map<TextureKey, RendererTexture> m_defaultTextures;
 	std::array<const RendererTexture*, static_cast<std::size_t>(DefaultTexture::Count)> m_semanticDefaults{};
+	std::unordered_map<std::string, TextureKey> m_sceneTextureKeys;
 	std::unordered_map<TextureKey, ActiveTexture> m_pathTextures;
 	std::vector<RetiredTexture> m_retiredTextures;
 	std::vector<TextureRequest> m_requests;

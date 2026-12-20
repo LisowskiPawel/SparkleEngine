@@ -4,34 +4,14 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
-#include "Core/Public/Paths/PathUtils.h"
 
-#include <algorithm>
 #include <ostream>
 
 namespace LevelParsing
 {
-	static bool IsRelativeSkyTexture(const std::filesystem::path& path)
-	{
-		const bool bCookedReference = path.has_filename() && Paths::GetLowercaseExtension(path) == L".stex";
-		const bool bRelative = !path.has_root_path() && std::ranges::none_of(path, [](const auto& part) { return part == L"." || part == L".."; });
-		return bCookedReference && bRelative;
-	}
-
-	bool CanUseSkyTexture(std::string_view texture)
-	{
-		if (texture.empty())
-		{
-			return true;
-		}
-		const std::filesystem::path reference(texture);
-		const auto resolved = IsRelativeSkyTexture(reference) ? Filesystem::ResolveCookedTexturePath(reference) : std::nullopt;
-		return resolved && Paths::IsUnderRoot(*resolved, Filesystem::GetCookedTextureRootPath());
-	}
-
 	void ValidateSkyTexture(const std::optional<SceneSkyDesc>& sky)
 	{
-		if (sky && !CanUseSkyTexture(sky->skyTexture.texturePath))
+		if (sky && sky->skyTexture.IsValid() && !Filesystem::ResolveCookedTexturePath(sky->skyTexture.texturePath))
 		{
 			throw Diagnostics::Error("Cooked level sky texture is unavailable: " + sky->skyTexture.texturePath);
 		}
@@ -56,7 +36,7 @@ namespace LevelParsing
 		}
 		const auto& texture = sky.skyTexture.texturePath;
 		const bool bHasTextureField = key == "Texture" && !texture.empty();
-		if (bHasTextureField && !IsRelativeSkyTexture(texture))
+		if (bHasTextureField && !Filesystem::IsCookedTextureReference(texture))
 		{
 			throw Diagnostics::Error("Sky texture must be a relative cooked texture reference.");
 		}

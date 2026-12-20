@@ -94,17 +94,18 @@ void TextureCache::CancelRequest(TextureRequest& request) noexcept
 
 void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> references, std::uint32_t generation)
 {
-	std::unordered_set<std::string_view> visitedReferences;
+	decltype(m_sceneTextureKeys) sceneKeys;
 	std::unordered_set<TextureKey> wantedKeys;
 	for (const std::string_view reference : references)
 	{
-		if (!visitedReferences.insert(reference).second)
+		const auto [item, bInserted] = sceneKeys.try_emplace(std::string(reference));
+		if (!bInserted)
 		{
 			continue;
 		}
 
 		const std::filesystem::path path(reference);
-		const auto source = ResolveTexturePath(path);
+		auto source = ResolveTexturePath(path);
 		if (!source)
 		{
 			const auto message = std::format("Cooked scene texture '{}' could not be resolved.", path.string());
@@ -114,6 +115,7 @@ void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> re
 		{
 			QueueSceneTexture(*source, generation);
 		}
+		item->second = std::move(source->CacheKey);
 	}
 
 	for (TextureRequest& request : m_requests)
@@ -146,6 +148,7 @@ void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> re
 		m_bindingRevision = nextBindingRevision;
 	}
 	m_sceneTextureGeneration = generation;
+	m_sceneTextureKeys = std::move(sceneKeys);
 }
 
 void TextureCache::LaunchPendingRequests()
