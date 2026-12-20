@@ -176,15 +176,12 @@ private:
 	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept;
 	RhiResourceHandle ResolveResource(FrameGraphResourceHandle handle) const noexcept;
 
-	void SyncImportedResourceAccesses() const noexcept;
 	void CompileFramePlan();
 
 	void PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept;
-	void BuildTransientMaterializationPlan(FrameGraphPlan& plan) const noexcept;
+	void BuildResourceMaterializationPlan(FrameGraphPlan& plan) const noexcept;
 	void EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept;
-	void SyncImportedColorViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept;
-	void SyncImportedDepthViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept;
-	void SyncImportedBufferViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept;
+	void SyncImportedResourceViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements) const noexcept;
 	void ReleaseExternalResourceViews() noexcept;
 	void ReleaseExternalResourceViews(FrameGraphResourceHandle handle) noexcept;
 	void EmitTransientAliasingBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphAliasingBarrier>& barriers) const noexcept;

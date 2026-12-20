@@ -104,15 +104,12 @@ struct FrameGraphResourceNode
 
 struct FrameGraphTransientLifetime
 {
-	FrameGraphPassIndex firstUserPass = INVALID_FRAME_GRAPH_PASS_INDEX;
-	FrameGraphPassIndex lastUserPass = INVALID_FRAME_GRAPH_PASS_INDEX;
 	FrameGraphPassIndex firstExecutionIndex = INVALID_FRAME_GRAPH_PASS_INDEX;
 	FrameGraphPassIndex lastExecutionIndex = INVALID_FRAME_GRAPH_PASS_INDEX;
-	bool bReadUsed = false;
-	bool bWriteUsed = false;
-	std::vector<ResourceState> requiredStates;
+	bool bRequiresShaderResourceView = false;
+	bool bRequiresUnorderedAccessView = false;
 
-	void Clear() noexcept;
+	void RequireViewsForState(ResourceState state) noexcept;
 };
 
 struct FrameGraphTransientResourcePlan

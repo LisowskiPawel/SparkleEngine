@@ -23,7 +23,7 @@ public:
 	void Reset() noexcept;
 	// Returns true when replacing backing allocations; their native states restart.
 	bool Prepare(const FrameGraphTransientPlan& plan) noexcept;
-	const FrameGraphResourceAccess& Materialize(const FrameGraphTransientResourcePlan& transientPlan);
+	const FrameGraphResourceAccess& Materialize(const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata);
 
 private:
 	struct AllocationRecord
@@ -52,13 +52,11 @@ private:
 		RhiOwnedMemoryBlockHandle memoryBlock = {};
 	};
 
-	static bool RequiresShaderResourceView(const FrameGraphTransientResourcePlan& transientPlan) noexcept;
 	static bool RequiresUnorderedAccessView(const FrameGraphTransientResourcePlan& transientPlan) noexcept;
 	void CreateTextureAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock);
 	void CreateBufferAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock);
 
-	void ReleaseAllocations() noexcept;
-	AllocationRecord CreateAllocationRecord(const FrameGraphTransientResourcePlan& transientPlan);
+	AllocationRecord CreateAllocationRecord(const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata);
 	RhiOwnedMemoryBlockHandle GetOrCreateMemoryBlock(const FrameGraphTransientResourcePlan& transientPlan);
 
 	RenderHardwareInterface& m_renderHardwareInterface;

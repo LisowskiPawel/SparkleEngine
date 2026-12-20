@@ -176,8 +176,9 @@ easier to study and verify.
   including the authored cases and conversion needed for reproduction. Assets owns workspace layout and admitted content
   contracts. Keep glTF/GLB via cgltf, static FBX via Assimp for Bistro, imported camera/light data, supported tangent
   generation and basic Ozz playback. Keep bounded incremental cooking, checked scene/mesh/material writers, the
-  supervised TextureCooker, GPU block compression and HDR/EXR inputs. Keep RGBA32F as the default HDR output and BC6H as
-  an option.
+  supervised TextureCooker, CPU block compression and HDR/EXR inputs. Keep native GPU sampling of the cooked formats on
+  D3D12 and Vulkan. Keep RGBA32F as the default HDR output and BC6H as an option.
+  [Texture compression and quality checks](../../Tools/Cooking/TextureCooker/Private/Processing/TextureProcessor.cpp)
 - **ShaderCompiler.** Keep DXC for DXIL and SPIR-V, one mounted-source and include-invalidation path, single-shader and
   changed-source selection, bounded compiler work, runtime reflection and ABI checks, and matched debugging artifacts
   through the public symbol export. Preserve accepted shader outputs across failed compile and reload.

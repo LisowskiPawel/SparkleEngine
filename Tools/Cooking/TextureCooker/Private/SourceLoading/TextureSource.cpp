@@ -3,12 +3,11 @@
 #include "SourceLoading/TextureSource.h"
 #include "Processing/TextureProcessor.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Files/MappedFile.h"
 #include "Core/Public/Paths/PathUtils.h"
 
 #include <algorithm>
 #include <array>
-#include <vector>
 #include <Windows.h>
 #include <objbase.h>
 
@@ -43,17 +42,6 @@ namespace TextureSourceLoading
 		{
 			CoUninitialize();
 		}
-	}
-
-	std::vector<std::uint8_t> ReadSource(const std::filesystem::path& path)
-	{
-		std::vector<std::uint8_t> bytes;
-		std::string error;
-		if (!Files::TryReadAllBytes(path, bytes, error, MaximumTextureSourceBytes))
-		{
-			throw Diagnostics::Error(error);
-		}
-		return bytes;
 	}
 
 	constexpr auto WicFlags = static_cast<WIC_FLAGS>(WIC_FLAGS_FORCE_RGB | WIC_FLAGS_NO_16BPP | WIC_FLAGS_IGNORE_SRGB);
@@ -102,7 +90,8 @@ using namespace TextureSourceLoading;
 
 TextureSource LoadTextureSource(const std::filesystem::path& requestedPath, const std::filesystem::path& resolvedPath, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
-	const auto bytes = ReadSource(resolvedPath);
+	const Files::MappedFile source(resolvedPath, MaximumTextureSourceBytes);
+	const auto bytes = source.GetBytes();
 	const auto extension = Paths::GetLowercaseExtension(requestedPath);
 
 	if (extension == L".exr")

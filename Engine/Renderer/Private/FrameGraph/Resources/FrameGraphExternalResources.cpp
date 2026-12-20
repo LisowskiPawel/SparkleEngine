@@ -1,6 +1,5 @@
 #include "PCH.h"
 #include "FrameGraph/FrameGraph.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
@@ -28,134 +27,28 @@ static void FailMissingUnorderedAccessSupport(const FrameGraphResourceMetadata& 
 	Diagnostics::Fatal(g_frameGraphExternalLogger, __FILE__, __LINE__, message);
 }
 
-static bool RequiresUsage(const FrameGraphPlan& plan, FrameGraphResourceHandle handle, ResourceUsage usage) noexcept
+void FrameGraph::SyncImportedResourceViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements) const noexcept
 {
-	for (const FrameGraphPassNode& passRecord : plan.passes)
+	if (metadata.kind == FrameGraphResourceKind::BackBuffer || metadata.kind == FrameGraphResourceKind::AccelerationStructure)
 	{
-		for (const PassResourceDeclaration& declaration : passRecord.declarations)
-		{
-			if (declaration.handle == handle && declaration.usage == usage)
-			{
-				return true;
-			}
-		}
+		return;
 	}
 
-	return false;
-}
-
-static bool RequiresUnorderedAccessView(const FrameGraphPlan& plan, FrameGraphResourceHandle handle) noexcept
-{
-	return RequiresUsage(plan, handle, ResourceUsage::UnorderedAccess);
-}
-
-void FrameGraph::SyncImportedResourceAccesses() const noexcept
-{
-	for (const FrameGraphResourceMetadata& metadata : m_resourceRegistry.GetResources())
+	FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(metadata.handle);
+	if (!access.IsResolved())
 	{
-		const FrameGraphResourceHandle handle = metadata.handle;
-		FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(handle);
-		if (!IsExternalFrameGraphResource(metadata.ownership) || metadata.kind == FrameGraphResourceKind::BackBuffer)
-		{
-			continue;
-		}
-
-		if (!access.resource)
-		{
-			continue;
-		}
-
-		if (metadata.kind == FrameGraphResourceKind::AccelerationStructure)
-		{
-			continue;
-		}
-
-		if (metadata.kind == FrameGraphResourceKind::ColorRenderTarget)
-		{
-			SyncImportedColorViews(handle, metadata, access);
-		}
-		else if (metadata.kind == FrameGraphResourceKind::DepthStencil)
-		{
-			SyncImportedDepthViews(handle, metadata, access);
-		}
-		else if (metadata.kind == FrameGraphResourceKind::Buffer)
-		{
-			SyncImportedBufferViews(handle, metadata, access);
-		}
-	}
-}
-
-void FrameGraph::SyncImportedColorViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept
-{
-	if (RequiresUsage(m_compiledPlan, handle, ResourceUsage::RenderTarget) && !access.renderTargetView)
-	{
-		const RhiResourceViewDesc renderTargetViewDesc = RhiResourceViewDesc::RenderTarget(access.resource, metadata.textureDesc.format);
-		access.renderTargetView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(renderTargetViewDesc);
+		return;
 	}
 
-	if (RequiresUsage(m_compiledPlan, handle, ResourceUsage::ShaderRead) && !access.shaderResourceView)
+	requirements.bRenderTarget &= metadata.kind == FrameGraphResourceKind::ColorRenderTarget;
+	requirements.bUnorderedAccess &= metadata.kind != FrameGraphResourceKind::DepthStencil;
+	const auto& resources = m_renderHardwareInterface.GetResourceService();
+	if (requirements.bUnorderedAccess && !resources.SupportsUnorderedAccess(access.resource))
 	{
-		const RhiResourceViewDesc shaderResourceViewDesc = RhiResourceViewDesc::TextureShaderResource(access.resource, metadata.textureDesc.format);
-		access.shaderResourceView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(shaderResourceViewDesc);
-
-		access.bOwnsShaderResourceView = static_cast<bool>(access.shaderResourceView);
+		FailMissingUnorderedAccessSupport(metadata);
 	}
 
-	if (RequiresUnorderedAccessView(m_compiledPlan, handle))
-	{
-		if (!m_renderHardwareInterface.GetResourceService().SupportsUnorderedAccess(access.resource))
-		{
-			FailMissingUnorderedAccessSupport(metadata);
-		}
-
-		if (!access.unorderedAccessView)
-		{
-			const RhiResourceViewDesc unorderedAccessViewDesc = RhiResourceViewDesc::TextureUnorderedAccess(access.resource, metadata.textureDesc.format);
-			access.unorderedAccessView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(unorderedAccessViewDesc);
-		}
-	}
-}
-
-void FrameGraph::SyncImportedDepthViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept
-{
-	if (!access.depthStencilView)
-	{
-		const RhiResourceViewDesc depthStencilViewDesc = RhiResourceViewDesc::DepthStencil(access.resource, metadata.textureDesc.format);
-		access.depthStencilView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(depthStencilViewDesc);
-	}
-
-	if (RequiresUsage(m_compiledPlan, handle, ResourceUsage::ShaderRead) && !access.shaderResourceView)
-	{
-		const RhiResourceViewDesc shaderResourceViewDesc = RhiResourceViewDesc::TextureShaderResource(access.resource, metadata.textureDesc.format);
-		access.shaderResourceView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(shaderResourceViewDesc);
-
-		access.bOwnsShaderResourceView = static_cast<bool>(access.shaderResourceView);
-	}
-}
-
-void FrameGraph::SyncImportedBufferViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept
-{
-	if (RequiresUsage(m_compiledPlan, handle, ResourceUsage::ShaderRead) && !access.shaderResourceView)
-	{
-		const RhiResourceViewDesc shaderResourceViewDesc = RhiResourceViewDesc::BufferShaderResource(access.resource, metadata.bufferDesc.sizeInBytes, metadata.bufferDesc.strideInBytes);
-		access.shaderResourceView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(shaderResourceViewDesc);
-
-		access.bOwnsShaderResourceView = static_cast<bool>(access.shaderResourceView);
-	}
-
-	if (RequiresUnorderedAccessView(m_compiledPlan, handle))
-	{
-		if (!m_renderHardwareInterface.GetResourceService().SupportsUnorderedAccess(access.resource))
-		{
-			FailMissingUnorderedAccessSupport(metadata);
-		}
-
-		if (!access.unorderedAccessView)
-		{
-			const RhiResourceViewDesc unorderedAccessViewDesc = RhiResourceViewDesc::BufferUnorderedAccess(access.resource, metadata.bufferDesc.sizeInBytes, metadata.bufferDesc.strideInBytes);
-			access.unorderedAccessView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(unorderedAccessViewDesc);
-		}
-	}
+	access.EnsureViews(metadata, requirements, m_renderHardwareInterface.GetDescriptorService());
 }
 
 void FrameGraph::ReleaseExternalResourceViews() noexcept
@@ -179,32 +72,5 @@ void FrameGraph::ReleaseExternalResourceViews(FrameGraphResourceHandle handle) n
 		return;
 	}
 
-	FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(handle);
-	if (access.renderTargetView)
-	{
-		m_renderHardwareInterface.GetDescriptorService().ReleaseResourceView(access.renderTargetView);
-		access.renderTargetView = {};
-	}
-
-	if (access.depthStencilView)
-	{
-		m_renderHardwareInterface.GetDescriptorService().ReleaseResourceView(access.depthStencilView);
-		access.depthStencilView = {};
-	}
-
-	if (access.shaderResourceView)
-	{
-		if (access.bOwnsShaderResourceView)
-		{
-			m_renderHardwareInterface.GetDescriptorService().ReleaseResourceView(access.shaderResourceView);
-		}
-		access.shaderResourceView = {};
-		access.bOwnsShaderResourceView = false;
-	}
-
-	if (access.unorderedAccessView)
-	{
-		m_renderHardwareInterface.GetDescriptorService().ReleaseResourceView(access.unorderedAccessView);
-		access.unorderedAccessView = {};
-	}
+	m_resourceResolver.GetResolvedAccess(handle).ReleaseViews(m_renderHardwareInterface.GetDescriptorService());
 }

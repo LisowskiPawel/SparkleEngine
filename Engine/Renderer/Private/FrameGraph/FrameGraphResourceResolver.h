@@ -6,6 +6,16 @@
 
 #include <vector>
 
+class RhiDescriptorService;
+struct FrameGraphResourceMetadata;
+
+struct FrameGraphResourceViewRequirements
+{
+	bool bRenderTarget = false;
+	bool bShaderRead = false;
+	bool bUnorderedAccess = false;
+};
+
 struct FrameGraphResourceAccess
 {
 	RhiResourceHandle resource = {};
@@ -16,6 +26,9 @@ struct FrameGraphResourceAccess
 	bool bOwnsShaderResourceView = false;
 
 	bool IsResolved() const noexcept { return static_cast<bool>(resource); }
+
+	void EnsureViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors);
+	void ReleaseViews(RhiDescriptorService& descriptors) noexcept;
 };
 
 class FrameGraphResourceResolver final

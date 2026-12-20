@@ -8,31 +8,23 @@
 
 #include <vector>
 
-namespace
+static std::vector<FrameGraphResourceViewRequirements> CollectDeclaredViewRequirements(const FrameGraphPlan& plan, std::size_t resourceCount)
 {
-	struct TransientUsage
-	{
-		bool bNeedsUnorderedAccess = false;
-		bool bNeedsRenderTarget = false;
-	};
-}
-
-static std::vector<TransientUsage> CollectTransientUsages(const FrameGraphPlan& plan, std::size_t resourceCount)
-{
-	std::vector<TransientUsage> usages(resourceCount);
+	std::vector<FrameGraphResourceViewRequirements> requirements(resourceCount);
 	for (const FrameGraphPassNode& passRecord : plan.passes)
 	{
 		for (const PassResourceDeclaration& declaration : passRecord.declarations)
 		{
-			if (declaration.handle.index < usages.size())
+			if (declaration.handle.index < requirements.size())
 			{
-				TransientUsage& usage = usages[declaration.handle.index];
-				usage.bNeedsUnorderedAccess |= UsesUnorderedAccess(declaration.usage);
-				usage.bNeedsRenderTarget |= declaration.usage == ResourceUsage::RenderTarget;
+				FrameGraphResourceViewRequirements& views = requirements[declaration.handle.index];
+				views.bRenderTarget |= declaration.usage == ResourceUsage::RenderTarget;
+				views.bShaderRead |= declaration.usage == ResourceUsage::ShaderRead;
+				views.bUnorderedAccess |= UsesUnorderedAccess(declaration.usage);
 			}
 		}
 	}
-	return usages;
+	return requirements;
 }
 
 static RhiBufferResourceDesc BuildTransientBufferDesc(const FrameGraphBufferDesc& desc, bool bRequiresUnorderedAccess) noexcept
@@ -87,53 +79,58 @@ static RhiTransientAllocationPool ResolveTransientAllocationPool(FrameGraphResou
 	return bRequiresRenderTarget ? RhiTransientAllocationPool::RenderTargetTexture : RhiTransientAllocationPool::Texture;
 }
 
-static FrameGraphTransientResourcePlan BuildTransientResourcePlan(const FrameGraphResourceMetadata& resourceMetadata, const TransientUsage& usage, const RhiResourceService& resources) noexcept
+static FrameGraphTransientResourcePlan BuildTransientResourcePlan(
+    const FrameGraphResourceMetadata& resourceMetadata,
+    FrameGraphResourceViewRequirements views,
+    const RhiResourceService& resources) noexcept
 {
 	const bool bIsBuffer = resourceMetadata.kind == FrameGraphResourceKind::Buffer;
-	const bool bHasClearValueRenderTarget = resourceMetadata.kind == FrameGraphResourceKind::DepthStencil || usage.bNeedsRenderTarget;
+	const bool bHasClearValueRenderTarget = resourceMetadata.kind == FrameGraphResourceKind::DepthStencil || views.bRenderTarget;
 	const bool bHasOptimizedClearValue = !bIsBuffer && bHasClearValueRenderTarget;
 
-	const RhiBufferResourceDesc bufferResourceDesc = bIsBuffer ? BuildTransientBufferDesc(resourceMetadata.bufferDesc, usage.bNeedsUnorderedAccess) : RhiBufferResourceDesc{};
+	const RhiBufferResourceDesc bufferResourceDesc = bIsBuffer ? BuildTransientBufferDesc(resourceMetadata.bufferDesc, views.bUnorderedAccess) : RhiBufferResourceDesc{};
 
-	const RhiTextureResourceDesc textureResourceDesc = bIsBuffer
-		? RhiTextureResourceDesc{}
-		: BuildTransientResourceDesc(resourceMetadata.textureDesc, resourceMetadata.kind, usage.bNeedsRenderTarget, usage.bNeedsUnorderedAccess);
+	const RhiTextureResourceDesc textureResourceDesc = bIsBuffer ? RhiTextureResourceDesc{}
+	                                                             : BuildTransientResourceDesc(resourceMetadata.textureDesc, resourceMetadata.kind, views.bRenderTarget, views.bUnorderedAccess);
 
 	const RhiResourceAllocationInfo allocationInfo = bIsBuffer ? resources.GetBufferAllocationInfo(bufferResourceDesc) : resources.GetTextureAllocationInfo(textureResourceDesc);
 
 	const RhiOptimizedClearValue clearValue = bHasOptimizedClearValue ? BuildTransientOptimizedClearValue(resourceMetadata.textureDesc, resourceMetadata.kind) : RhiOptimizedClearValue{};
 
 	return FrameGraphTransientResourcePlan{
-		.handle = resourceMetadata.handle,
-		.debugName = resourceMetadata.debugName,
-		.kind = resourceMetadata.kind,
-		.physicalAllocation = FrameGraphTransientResourcePlan::PhysicalAllocationPlan{
-			.physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX,
-			.pool = ResolveTransientAllocationPool(resourceMetadata.kind, usage.bNeedsRenderTarget),
-			.sizeInBytes = allocationInfo.SizeInBytes,
-			.alignment = allocationInfo.Alignment,
-			.memoryBlockOffset = 0,
-			.textureResourceDesc = textureResourceDesc,
-			.bufferResourceDesc = bufferResourceDesc,
-			.optimizedClearValue = clearValue,
-			.bHasOptimizedClearValue = bHasOptimizedClearValue,
-			.initialState = resourceMetadata.initialState
-		}
-	};
+	    .handle = resourceMetadata.handle,
+	    .debugName = resourceMetadata.debugName,
+	    .kind = resourceMetadata.kind,
+	    .physicalAllocation = FrameGraphTransientResourcePlan::PhysicalAllocationPlan{
+	        .physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX,
+	        .pool = ResolveTransientAllocationPool(resourceMetadata.kind, views.bRenderTarget),
+	        .sizeInBytes = allocationInfo.SizeInBytes,
+	        .alignment = allocationInfo.Alignment,
+	        .memoryBlockOffset = 0,
+	        .textureResourceDesc = textureResourceDesc,
+	        .bufferResourceDesc = bufferResourceDesc,
+	        .optimizedClearValue = clearValue,
+	        .bHasOptimizedClearValue = bHasOptimizedClearValue,
+	        .initialState = resourceMetadata.initialState}};
 }
 
-void FrameGraph::BuildTransientMaterializationPlan(FrameGraphPlan& plan) const noexcept
+void FrameGraph::BuildResourceMaterializationPlan(FrameGraphPlan& plan) const noexcept
 {
 	plan.transients.resources.clear();
 	const auto& registered = m_resourceRegistry.GetResources();
-	const std::vector<TransientUsage> usages = CollectTransientUsages(plan, registered.size());
+	const std::vector<FrameGraphResourceViewRequirements> requirements = CollectDeclaredViewRequirements(plan, registered.size());
 	const RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
 
 	for (const FrameGraphResourceMetadata& metadata : registered)
 	{
+		const FrameGraphResourceViewRequirements views = requirements[metadata.handle.index];
 		if (metadata.ownership == FrameGraphResourceOwnership::Transient)
 		{
-			plan.transients.resources.push_back(BuildTransientResourcePlan(metadata, usages[metadata.handle.index], resources));
+			plan.transients.resources.push_back(BuildTransientResourcePlan(metadata, views, resources));
+		}
+		else if (IsExternalFrameGraphResource(metadata.ownership))
+		{
+			SyncImportedResourceViews(metadata, views);
 		}
 	}
 }
@@ -156,7 +153,8 @@ void FrameGraph::EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan
 {
 	for (const FrameGraphTransientResourcePlan& transientPlan : plan.transients.resources)
 	{
-		const FrameGraphResourceAccess& access = m_transientAllocator->Materialize(transientPlan);
+		const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(transientPlan.handle);
+		const FrameGraphResourceAccess& access = m_transientAllocator->Materialize(transientPlan, metadata);
 		m_resourceResolver.SetResolvedAccess(transientPlan.handle, access);
 	}
 }

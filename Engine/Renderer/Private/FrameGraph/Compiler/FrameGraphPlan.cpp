@@ -1,16 +1,9 @@
-#include "PCH.h"
-
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
 
-void FrameGraphTransientLifetime::Clear() noexcept
+void FrameGraphTransientLifetime::RequireViewsForState(ResourceState state) noexcept
 {
-	firstUserPass = INVALID_FRAME_GRAPH_PASS_INDEX;
-	lastUserPass = INVALID_FRAME_GRAPH_PASS_INDEX;
-	firstExecutionIndex = INVALID_FRAME_GRAPH_PASS_INDEX;
-	lastExecutionIndex = INVALID_FRAME_GRAPH_PASS_INDEX;
-	bReadUsed = false;
-	bWriteUsed = false;
-	requiredStates.clear();
+	bRequiresShaderResourceView |= state == ResourceState::ShaderResource;
+	bRequiresUnorderedAccessView |= state == ResourceState::UnorderedAccess;
 }
 
 void FrameGraphTransientPlan::Clear() noexcept

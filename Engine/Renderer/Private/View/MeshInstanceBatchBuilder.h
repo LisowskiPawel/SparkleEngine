@@ -7,6 +7,7 @@
 #include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
 #include "View/MeshInstanceBatch.h"
 
+#include <compare>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -50,18 +51,20 @@ private:
 
 	struct BatchKey final
 	{
+		RenderMaterialClassification Classification;
+		std::uint32_t RenderStateKey;
+		std::uint64_t MaterialGeneration;
+		std::uint32_t MaterialIndex;
 		GpuMeshHandle Mesh;
-		MaterialGpuHandle Material;
-		std::uint32_t MaterialSlot = 0u;
-		std::uint64_t SkeletonAssetId = 0u;
-		SceneMeshKind MeshKind = SceneMeshKind::Static;
-		RenderMaterialClassification Classification = RenderMaterialClassification::Rejected;
-		std::uint32_t RenderStateKey = 0u;
+		std::uint32_t MaterialSlot;
+		std::uint64_t SkeletonAssetId;
+		SceneMeshKind MeshKind;
+
+		auto operator<=>(const BatchKey&) const noexcept = default;
 	};
 
 	static void ResetBuild(BuildScratch& scratch, MeshInstanceBatchBuildResult& result);
-	static void CollectValidItems(std::span<const MeshRenderItem> renderItems, std::span<const PreparedRenderPrimitive> primitives, std::size_t instanceGroupCount, BuildScratch& scratch);
-	static void CollectPreservedGroupItems(std::span<const MeshRenderItem> renderItems, std::size_t instanceGroupCount, BuildScratch& scratch);
+	static void CollectItems(std::span<const MeshRenderItem> renderItems, std::span<const PreparedRenderPrimitive> primitives, std::size_t instanceGroupCount, BuildScratch& scratch);
 	static void AppendPreservedGroups(
 		std::span<const MeshRenderItem> renderItems,
 		std::span<const PreparedRenderPrimitive> primitives,
@@ -78,7 +81,6 @@ private:
 	static void AppendTransparentBatches(std::span<const MeshRenderItem> renderItems, std::span<const PreparedRenderPrimitive> primitives, BuildScratch& scratch, MeshInstanceBatchBuildResult& result);
 	static bool IsValidCandidate(const MeshRenderItem& item, std::span<const PreparedRenderPrimitive> primitives, std::size_t instanceGroupCount) noexcept;
 	static BatchKey MakeBatchKey(const MeshRenderItem& item, std::span<const PreparedRenderPrimitive> primitives) noexcept;
-	static bool BatchKeyLess(const BatchKey& lhs, const BatchKey& rhs) noexcept;
 	static bool CanShareBatch(const MeshRenderItem& lhs, const MeshRenderItem& rhs, std::span<const PreparedRenderPrimitive> primitives) noexcept;
 	static bool OpaqueItemLess(const MeshRenderItem& lhs, const MeshRenderItem& rhs, std::span<const PreparedRenderPrimitive> primitives) noexcept;
 	static bool TransparentItemLess(const MeshRenderItem& lhs, const MeshRenderItem& rhs) noexcept;

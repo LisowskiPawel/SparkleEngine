@@ -18,10 +18,19 @@ FrameGraphTransientAllocator::FrameGraphTransientAllocator(RenderHardwareInterfa
 
 void FrameGraphTransientAllocator::Reset() noexcept
 {
-	ReleaseAllocations();
+	RhiDescriptorService& descriptors = m_renderHardwareInterface.GetDescriptorService();
+	RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
+	for (AllocationRecord& allocation : m_allocations)
+	{
+		allocation.Access.ReleaseViews(descriptors);
+		if (allocation.ownedResource)
+		{
+			resources.ReleaseOwnedResource(allocation.ownedResource);
+		}
+	}
 	for (MemoryBlockRecord& block : m_memoryBlocks)
 	{
-		m_renderHardwareInterface.GetResourceService().ReleaseTransientMemoryBlock(block.memoryBlock);
+		resources.ReleaseTransientMemoryBlock(block.memoryBlock);
 	}
 	m_allocations.clear();
 	m_memoryBlocks.clear();
@@ -40,7 +49,7 @@ bool FrameGraphTransientAllocator::Prepare(const FrameGraphTransientPlan& plan) 
 				.physicalBlockIndex = resource.physicalAllocation.physicalBlockIndex,
 				.textureDesc = resource.physicalAllocation.textureResourceDesc,
 				.bufferDesc = resource.physicalAllocation.bufferResourceDesc,
-				.bRequiresShaderResourceView = RequiresShaderResourceView(resource),
+				.bRequiresShaderResourceView = resource.lifetime.bRequiresShaderResourceView,
 				.bRequiresUnorderedAccessView = RequiresUnorderedAccessView(resource)
 			});
 	}
@@ -55,51 +64,14 @@ bool FrameGraphTransientAllocator::Prepare(const FrameGraphTransientPlan& plan) 
 	return true;
 }
 
-void FrameGraphTransientAllocator::ReleaseAllocations() noexcept
+const FrameGraphResourceAccess& FrameGraphTransientAllocator::Materialize(const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata)
 {
-	for (AllocationRecord& allocation : m_allocations)
-	{
-		if (allocation.Access.renderTargetView)
-		{
-			m_renderHardwareInterface.GetDescriptorService().ReleaseResourceView(allocation.Access.renderTargetView);
-			allocation.Access.renderTargetView = {};
-		}
-
-		if (allocation.Access.depthStencilView)
-		{
-			m_renderHardwareInterface.GetDescriptorService().ReleaseResourceView(allocation.Access.depthStencilView);
-			allocation.Access.depthStencilView = {};
-		}
-
-		if (allocation.Access.shaderResourceView)
-		{
-			m_renderHardwareInterface.GetDescriptorService().ReleaseResourceView(allocation.Access.shaderResourceView);
-			allocation.Access.shaderResourceView = {};
-		}
-
-		if (allocation.Access.unorderedAccessView)
-		{
-			m_renderHardwareInterface.GetDescriptorService().ReleaseResourceView(allocation.Access.unorderedAccessView);
-			allocation.Access.unorderedAccessView = {};
-		}
-
-		if (allocation.ownedResource)
-		{
-			m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(allocation.ownedResource);
-			allocation.ownedResource = {};
-		}
-		allocation.Access.resource = {};
-	}
-}
-
-const FrameGraphResourceAccess& FrameGraphTransientAllocator::Materialize(const FrameGraphTransientResourcePlan& transientPlan)
-{
-	if (AllocationRecord* existingAllocation = const_cast<AllocationRecord*>(FindAllocation(transientPlan.handle)))
+	if (const AllocationRecord* existingAllocation = FindAllocation(transientPlan.handle))
 	{
 		return existingAllocation->Access;
 	}
 
-	m_allocations.push_back(CreateAllocationRecord(transientPlan));
+	m_allocations.push_back(CreateAllocationRecord(transientPlan, metadata));
 	return m_allocations.back().Access;
 }
 
@@ -131,7 +103,7 @@ RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(c
 	return memoryBlock;
 }
 
-FrameGraphTransientAllocator::AllocationRecord FrameGraphTransientAllocator::CreateAllocationRecord(const FrameGraphTransientResourcePlan& transientPlan)
+FrameGraphTransientAllocator::AllocationRecord FrameGraphTransientAllocator::CreateAllocationRecord(const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata)
 {
 	assert(transientPlan.handle.IsValid());
 	assert(transientPlan.physicalAllocation.sizeInBytes > 0);
@@ -155,5 +127,12 @@ FrameGraphTransientAllocator::AllocationRecord FrameGraphTransientAllocator::Cre
 			break;
 	}
 
+	allocation.Access.resource = m_renderHardwareInterface.GetResourceService().GetResourceHandle(allocation.ownedResource);
+	const FrameGraphResourceViewRequirements requirements{
+		.bRenderTarget = transientPlan.physicalAllocation.textureResourceDesc.bAllowRenderTarget,
+		.bShaderRead = transientPlan.lifetime.bRequiresShaderResourceView,
+		.bUnorderedAccess = RequiresUnorderedAccessView(transientPlan)
+	};
+	allocation.Access.EnsureViews(metadata, requirements, m_renderHardwareInterface.GetDescriptorService());
 	return allocation;
 }

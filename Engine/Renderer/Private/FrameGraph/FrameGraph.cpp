@@ -33,8 +33,7 @@ ShaderAccelerationStructure FrameGraph::CreateAccelerationStructureBinding(Frame
 const FrameGraphPlan& FrameGraph::Compile()
 {
 	PrepareTextureHistories(m_compiledPlan);
-	SyncImportedResourceAccesses();
-	BuildTransientMaterializationPlan(m_compiledPlan);
+	BuildResourceMaterializationPlan(m_compiledPlan);
 
 	CompileFramePlan();
 

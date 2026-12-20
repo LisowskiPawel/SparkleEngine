@@ -74,7 +74,7 @@ static bool CanSharePhysicalBlock(const FrameGraphTransientResourcePlan& current
 	}
 
 	const bool bOptimizedClearValueMismatch = ownerPhysicalPlan.bHasOptimizedClearValue
-	    && !AreClearValuesEqual(ownerPhysicalPlan.optimizedClearValue, physicalPlan.optimizedClearValue, transientPlan.kind);
+		&& !AreClearValuesEqual(ownerPhysicalPlan.optimizedClearValue, physicalPlan.optimizedClearValue, transientPlan.kind);
 
 	if (bOptimizedClearValueMismatch)
 	{
@@ -88,7 +88,7 @@ void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept
 {
 	for (FrameGraphTransientResourcePlan& transientPlan : m_plan.transients.resources)
 	{
-		transientPlan.lifetime.Clear();
+		transientPlan.lifetime = {};
 	}
 
 	for (std::size_t executionIndex = 0; executionIndex < m_plan.executionOrder.size(); ++executionIndex)
@@ -112,32 +112,14 @@ void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept
 			const FrameGraphResourceNode& compiledResource = GetCompiledResourceEntry(declaration.handle);
 			assert(compiledResource.ownership == FrameGraphResourceOwnership::Transient);
 
-			const FrameGraphPassIndex executionIndexValue = static_cast<FrameGraphPassIndex>(executionIndex);
-			if (transientPlan->lifetime.firstExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX)
+			FrameGraphTransientLifetime& lifetime = transientPlan->lifetime;
+			const FrameGraphPassIndex passPosition = static_cast<FrameGraphPassIndex>(executionIndex);
+			if (lifetime.firstExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX)
 			{
-				transientPlan->lifetime.firstExecutionIndex = executionIndexValue;
-				transientPlan->lifetime.firstUserPass = passIndex;
+				lifetime.firstExecutionIndex = passPosition;
 			}
-
-			transientPlan->lifetime.lastExecutionIndex = executionIndexValue;
-			transientPlan->lifetime.lastUserPass = passIndex;
-
-			if (ReadsFromUsage(declaration.usage))
-			{
-				transientPlan->lifetime.bReadUsed = true;
-			}
-
-			if (WritesToUsage(declaration.usage))
-			{
-				transientPlan->lifetime.bWriteUsed = true;
-			}
-
-			const ResourceState requiredState = InferRequiredResourceState(declaration, compiledResource);
-			const auto stateIt = std::find(transientPlan->lifetime.requiredStates.begin(), transientPlan->lifetime.requiredStates.end(), requiredState);
-			if (stateIt == transientPlan->lifetime.requiredStates.end())
-			{
-				transientPlan->lifetime.requiredStates.push_back(requiredState);
-			}
+			lifetime.lastExecutionIndex = passPosition;
+			lifetime.RequireViewsForState(InferRequiredResourceState(declaration, compiledResource));
 		}
 	}
 
@@ -149,23 +131,14 @@ void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept
 			continue;
 		}
 
-		const auto stateIt = std::find(transientPlan->lifetime.requiredStates.begin(), transientPlan->lifetime.requiredStates.end(), productRoot.requiredState);
-		if (stateIt == transientPlan->lifetime.requiredStates.end())
-		{
-			transientPlan->lifetime.requiredStates.push_back(productRoot.requiredState);
-		}
-		transientPlan->lifetime.bReadUsed = true;
-		if (!m_plan.executionOrder.empty())
-		{
-			transientPlan->lifetime.lastExecutionIndex = static_cast<FrameGraphPassIndex>(m_plan.executionOrder.size() - 1);
-			transientPlan->lifetime.lastUserPass = m_plan.executionOrder.back();
-		}
+		transientPlan->lifetime.RequireViewsForState(productRoot.requiredState);
+		transientPlan->lifetime.lastExecutionIndex = static_cast<FrameGraphPassIndex>(m_plan.executionOrder.size() - 1);
 	}
 
 	const auto unusedIt = std::remove_if(
-	    m_plan.transients.resources.begin(),
-	    m_plan.transients.resources.end(),
-	    [](const FrameGraphTransientResourcePlan& transientPlan) noexcept { return transientPlan.lifetime.firstExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX; });
+		m_plan.transients.resources.begin(),
+		m_plan.transients.resources.end(),
+		[](const FrameGraphTransientResourcePlan& transientPlan) noexcept { return transientPlan.lifetime.firstExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX; });
 
 	m_plan.transients.resources.erase(unusedIt, m_plan.transients.resources.end());
 
@@ -175,9 +148,7 @@ void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept
 		assert(transientPlan.lifetime.firstExecutionIndex != INVALID_FRAME_GRAPH_PASS_INDEX);
 		assert(transientPlan.lifetime.lastExecutionIndex != INVALID_FRAME_GRAPH_PASS_INDEX);
 		assert(transientPlan.lifetime.firstExecutionIndex <= transientPlan.lifetime.lastExecutionIndex);
-		assert(transientPlan.lifetime.firstUserPass != INVALID_FRAME_GRAPH_PASS_INDEX);
-		assert(transientPlan.lifetime.lastUserPass != INVALID_FRAME_GRAPH_PASS_INDEX);
-		assert(!transientPlan.lifetime.requiredStates.empty());
+		assert(transientPlan.lifetime.lastExecutionIndex < m_plan.executionOrder.size());
 	}
 }
 
@@ -194,22 +165,22 @@ void FrameGraphCompiler::BuildTransientPhysicalBlockAssignments() noexcept
 	}
 
 	std::sort(
-	    assignmentOrder.begin(),
-	    assignmentOrder.end(),
-	    [](const FrameGraphTransientResourcePlan* lhs, const FrameGraphTransientResourcePlan* rhs)
-	    {
-		    if (lhs->physicalAllocation.pool != rhs->physicalAllocation.pool)
-		    {
-			    return lhs->physicalAllocation.pool < rhs->physicalAllocation.pool;
-		    }
+		assignmentOrder.begin(),
+		assignmentOrder.end(),
+		[](const FrameGraphTransientResourcePlan* lhs, const FrameGraphTransientResourcePlan* rhs)
+		{
+			if (lhs->physicalAllocation.pool != rhs->physicalAllocation.pool)
+			{
+				return lhs->physicalAllocation.pool < rhs->physicalAllocation.pool;
+			}
 
-		    if (lhs->lifetime.firstExecutionIndex != rhs->lifetime.firstExecutionIndex)
-		    {
-			    return lhs->lifetime.firstExecutionIndex < rhs->lifetime.firstExecutionIndex;
-		    }
+			if (lhs->lifetime.firstExecutionIndex != rhs->lifetime.firstExecutionIndex)
+			{
+				return lhs->lifetime.firstExecutionIndex < rhs->lifetime.firstExecutionIndex;
+			}
 
-		    return lhs->handle.index < rhs->handle.index;
-	    });
+			return lhs->handle.index < rhs->handle.index;
+		});
 
 	for (FrameGraphTransientResourcePlan* transientPlan : assignmentOrder)
 	{
@@ -276,11 +247,12 @@ void FrameGraphCompiler::BuildTransientAliasingBarriers() noexcept
 			assert(previousOwner->lifetime.lastExecutionIndex < nextOwner->lifetime.firstExecutionIndex);
 
 			FrameGraphAliasingBarrier barrier{
-			    .physicalBlockIndex = block.physicalBlockIndex,
-			    .beforeHandle = previousOwner->handle,
-			    .afterHandle = nextOwner->handle,
-			    .executeBeforePass = previousOwner->lifetime.lastUserPass,
-			    .executeAfterPass = nextOwner->lifetime.firstUserPass};
+				.physicalBlockIndex = block.physicalBlockIndex,
+				.beforeHandle = previousOwner->handle,
+				.afterHandle = nextOwner->handle,
+				.executeBeforePass = m_plan.executionOrder[previousOwner->lifetime.lastExecutionIndex],
+				.executeAfterPass = m_plan.executionOrder[nextOwner->lifetime.firstExecutionIndex]
+			};
 
 			assert(barrier.executeAfterPass != INVALID_FRAME_GRAPH_PASS_INDEX);
 			assert(barrier.executeAfterPass < m_plan.passes.size());
@@ -289,11 +261,12 @@ void FrameGraphCompiler::BuildTransientAliasingBarriers() noexcept
 		}
 
 		m_plan.initialTransientAliasingBarriers.push_back(
-		    FrameGraphAliasingBarrier{
-		        .physicalBlockIndex = block.physicalBlockIndex,
-		        .beforeHandle = previousOwner->handle,
-		        .afterHandle = firstOwner->handle,
-		        .executeBeforePass = previousOwner->lifetime.lastUserPass,
-		        .executeAfterPass = firstOwner->lifetime.firstUserPass});
+			FrameGraphAliasingBarrier{
+				.physicalBlockIndex = block.physicalBlockIndex,
+				.beforeHandle = previousOwner->handle,
+				.afterHandle = firstOwner->handle,
+				.executeBeforePass = m_plan.executionOrder[previousOwner->lifetime.lastExecutionIndex],
+				.executeAfterPass = m_plan.executionOrder[firstOwner->lifetime.firstExecutionIndex]
+			});
 	}
 }

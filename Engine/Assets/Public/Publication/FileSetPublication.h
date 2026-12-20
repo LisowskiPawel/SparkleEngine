@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Assets/Public/AssetsAPI.h"
+#include "Core/Public/Files/MappedFile.h"
 
-#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <span>
@@ -19,22 +19,6 @@ namespace Files
 	class SPARKLE_ASSETS_API FileSetReadScope final
 	{
 	public:
-		class SPARKLE_ASSETS_API MappedFile final
-		{
-		public:
-			~MappedFile() noexcept;
-			MappedFile(const MappedFile&) = delete;
-			MappedFile& operator=(const MappedFile&) = delete;
-
-			std::span<const std::uint8_t> GetBytes() const noexcept { return {static_cast<const std::uint8_t*>(m_data), m_size}; }
-
-		private:
-			friend class FileSetReadScope;
-			MappedFile(void* data, std::size_t size) noexcept;
-			void* m_data;
-			std::size_t m_size;
-		};
-
 		explicit FileSetReadScope(const std::filesystem::path& root, std::stop_token stop = {});
 		~FileSetReadScope();
 
