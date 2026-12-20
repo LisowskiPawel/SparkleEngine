@@ -46,7 +46,9 @@ NRC and other roadmap extensions are outside this refactoring pass.
    unaffected checks.
 5. **Close only on the measured result.** The current snapshot must show **at most 66,000 maintained lines** and
    **65–69% Graphics**. Verify the retained Editor/Game walkthrough on both native APIs and the affected architecture,
-   behavior, lifetime, image and performance gates against the final source and products. Report measured totals,
+   behavior, lifetime, image and performance gates against the final source and products. Pass the
+   [Launcher and Editor visual gate](#launcher-and-editor-visual-acceptance) before closing the refactor. Report
+   measured totals,
    relevant evidence and any open gate. A matching line count with an unverified protected path is still in progress. If
    every authorized route is exhausted, state the remaining gap, blocked gates and the specific scope decision or
    prerequisite needed to proceed.
@@ -339,6 +341,35 @@ After a move, trace the normal caller again. Verify headers, namespaces, exports
 registrations and CMake target membership as applicable, and build the real consumers on affected configurations. Check
 that the old path has no live callers or duplicate implementation. Review neighboring files for coherence and record
 moved lines separately from true net savings.
+
+### Launcher and Editor visual acceptance
+
+The current Launcher and Editor presentation is protected. Keep visible hierarchy, layout, styling and interaction
+states
+for retained workflows. Authorizing an internal reduction leaves any deliberate visual redesign or removal of a visible
+control, surface or asset as a separate scope decision.
+
+- **Freeze the baseline before the first affected edit.** Capture the current accepted Launcher and Editor from the
+  actual products. Record source and binary identity, font/icon and artwork inputs, theme, window size, DPI and UI
+  state. For the Editor viewport, also pin the scene, camera, rendering settings and API. Reuse an existing capture
+  only when its inputs and presentation match. Keep the original baseline for the final comparison.
+- **Launcher.** Preserve Quick Start's hero, scene cards and thumbnails, title/application icon, dark palette,
+  typography, spacing, scroll behavior and pinned footer. Compare scene states and selection, resize and narrow
+  layout, profile/API dropdowns, diagnostic controls, keyboard focus, and status or failure feedback. Ensure assets
+  still stage and load from the prepared delivery layout.
+- **Editor.** Preserve the title bar, icons and glyphs, palette, toolbar and viewport controls, panel layout, Outliner
+  and Inspector hierarchy, menus, selected/toggled states and tooltips. Compare an actual scene with matching framing
+  and panel state. Check viewport sizing, legibility, nested View and Show menus, and layout after resize. Apply the
+  rendering image checks separately to changes that affect viewport content.
+- **Compare and inspect.** Capture the affected views before and after at matched conditions. Exercise the supported
+  100%, 150% and 200% DPI in the final acceptance and cover the relevant DPI and window sizes for each batch.
+  Use app-native or offscreen captures or an isolated GUI session. Inspect side by side and use an image diff where
+  the region is stable. Account for expected dynamic content and rendering noise. Missing glyphs or artwork,
+  changed hierarchy, clipping, overlap, wrong selection or focus feedback, displaced controls and unintended
+  viewport changes fail the comparison.
+- **Keep the result.** Record the captures, affected paths and observations with the batch evidence. Repair regressions
+  within the batch or keep it open and continue independent work. If the required native capture is unavailable,
+  record the missing case and keep the visual gate open. A code cut or passing build alone cannot qualify it.
 
 ### Conditional changes
 
