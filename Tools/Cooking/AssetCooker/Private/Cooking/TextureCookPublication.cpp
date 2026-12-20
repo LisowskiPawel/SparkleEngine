@@ -107,8 +107,8 @@ bool PrepareAndPublishTextures(
 	publication.push_back({stagedRequests, cache / kTextureCookRequestsFile});
 	publication.push_back({stagedDependencies, cache / kTextureCookDependenciesFile});
 
-	Files::FileSetPublisher publisher(roots);
-	publisher.Admit(publication, inputs);
+	Files::FileSetPublisher publisher(roots, inputs);
+	publisher.ReservePreparedFiles(publication);
 	if (!stale.empty())
 	{
 		WriteTextureCookRequestList(requestFile, stale);

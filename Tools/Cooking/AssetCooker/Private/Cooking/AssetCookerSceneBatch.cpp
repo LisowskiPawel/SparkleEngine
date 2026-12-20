@@ -5,7 +5,6 @@
 #include "CookedSceneBuild.h"
 #include "CookedSceneGenerationWriter.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Files/FileUtils.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Planning/CookDependencies.h"
@@ -40,8 +39,8 @@ static bool SceneCurrent(const AssetCookerSceneEntry& entry, const CookFiles& to
 		return false;
 	}
 	return dependencies->inputs.contains(CookDependencyPath(entry.levelPath)) && dependencies->inputs.contains(CookDependencyPath(entry.sourcePath))
-	    && dependencies->products.contains(Paths::Normalize(Paths::CookedSceneAsset(entry.sceneAsset)))
-	    && std::ranges::all_of(dependencies->products, [&](const auto& product) { return CookProductCurrent(product.first, *dependencies); });
+		&& dependencies->products.contains(Paths::Normalize(Paths::CookedSceneAsset(entry.sceneAsset)))
+		&& std::ranges::all_of(dependencies->products, [&](const auto& product) { return CookProductCurrent(product.first, *dependencies); });
 }
 
 static void ObserveAcceptedScenes(std::span<SceneCookItem> items, const ShowcaseCookPlan& plan, const CookFiles& tools, const std::filesystem::path& cache)
@@ -85,7 +84,7 @@ static void PrepareScene(const AssetCookerSceneEntry& entry, std::uint64_t obser
 	item.build = CookImportedScene(imported, entry.sourceId);
 }
 
-static CookDependencies StageScene(const ShowcaseCookPlan& plan, const AssetCookerSceneEntry& entry, SceneCookItem& item, std::vector<Files::FilePublication>& publication)
+static CookDependencies StageScene(const ShowcaseCookPlan& plan, const AssetCookerSceneEntry& entry, SceneCookItem& item, Files::FileSetPublisher& publisher)
 {
 	CookDependencies dependencies;
 	const auto catalog = CookDependencyPath(plan.projectRoot / "Levels.catalog");
@@ -93,9 +92,8 @@ static CookDependencies StageScene(const ShowcaseCookPlan& plan, const AssetCook
 	const auto level = CookDependencyPath(entry.levelPath);
 	dependencies.inputs.emplace(level, plan.inputs.at(level));
 	dependencies.inputs.merge(item.inputs);
-	const auto firstOutput = publication.size();
-	CookedSceneGenerationWriter::Stage(item.build, entry.sceneAsset, publication);
-	RecordCookOutputs(dependencies, std::span(publication).subspan(firstOutput));
+	const auto products = CookedSceneGenerationWriter::Stage(item.build, entry.sceneAsset, publisher);
+	RecordCookOutputs(dependencies, products);
 	return dependencies;
 }
 
@@ -103,49 +101,34 @@ static void PublishScenes(const ShowcaseCookPlan& plan, std::span<SceneCookItem>
 {
 	const std::filesystem::path roots[]{Filesystem::GetCookedAssetRootPath(), cache};
 	Files::FileSetPublisher publisher(roots);
-	std::vector<Files::FilePublication> publication;
 	auto inputs = plan.inputs;
-	try
+	for (std::size_t index = 0; index < items.size(); ++index)
 	{
-		for (std::size_t index = 0; index < items.size(); ++index)
+		auto& item = items[index];
+		const auto& entry = plan.sceneEntries[index];
+		if (item.bCurrent)
 		{
-			auto& item = items[index];
-			const auto& entry = plan.sceneEntries[index];
-			if (item.bCurrent)
-			{
-				continue;
-			}
-			auto dependencies = StageScene(plan, entry, item, publication);
-			dependencies.tools = tools;
-			const auto accepted = SceneDependencyPath(entry, cache);
-			const auto staged = Files::BuildTemporaryPath(accepted, ".cook-dependencies");
-			publication.push_back({staged, accepted});
-			WriteCookDependencies(staged, dependencies);
-			inputs.merge(dependencies.inputs);
+			continue;
 		}
+		auto dependencies = StageScene(plan, entry, item, publisher);
+		dependencies.tools = tools;
+		const auto output = publisher.StageFile(SceneDependencyPath(entry, cache));
+		WriteCookDependencies(output.StagedPath, dependencies);
+		inputs.merge(dependencies.inputs);
+	}
 
-		for (std::size_t index = 0; index < items.size(); ++index)
-		{
-			if (items[index].bCurrent && !SceneCurrent(plan.sceneEntries[index], tools, cache))
-			{
-				throw Diagnostics::Error("A retained scene changed before publication.");
-			}
-		}
-		if (!CookInputsCurrent(inputs) || ObserveCookTools({}, plan.observedBefore) != tools)
-		{
-			throw Diagnostics::Error("Scene cook dependencies changed before publication.");
-		}
-		publisher.Admit(publication);
-		publisher.Publish();
-	}
-	catch (...)
+	for (std::size_t index = 0; index < items.size(); ++index)
 	{
-		for (const auto& file : publication)
+		if (items[index].bCurrent && !SceneCurrent(plan.sceneEntries[index], tools, cache))
 		{
-			Files::CleanupTemporaryFile(file.StagedPath);
+			throw Diagnostics::Error("A retained scene changed before publication.");
 		}
-		throw;
 	}
+	if (!CookInputsCurrent(inputs) || ObserveCookTools({}, plan.observedBefore) != tools)
+	{
+		throw Diagnostics::Error("Scene cook dependencies changed before publication.");
+	}
+	publisher.Publish();
 }
 
 void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& scratch)
@@ -177,15 +160,15 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 	}
 
 	Cooking::RunCookRange(
-	    "Scenes prepared",
-	    sources.size(),
-	    Cooking::CookWorkerCount(),
-	    [&](std::size_t index)
-	    {
-		    const auto source = sources[index];
-		    PrepareScene(plan.sceneEntries[source], plan.observedBefore, items[source]);
-	    },
-	    [&](std::size_t index) -> const std::filesystem::path& { return plan.sceneEntries[sources[index]].sourcePath; });
+		"Scenes prepared",
+		sources.size(),
+		Cooking::CookWorkerCount(),
+		[&](std::size_t index)
+		{
+			const auto source = sources[index];
+			PrepareScene(plan.sceneEntries[source], plan.observedBefore, items[source]);
+		},
+		[&](std::size_t index) -> const std::filesystem::path& { return plan.sceneEntries[sources[index]].sourcePath; });
 
 	ToolConsole::Progress("Finalizing scene assets...");
 	PublishScenes(plan, items, tools, cache);
