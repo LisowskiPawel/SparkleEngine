@@ -36,6 +36,7 @@ struct CookDependencies final
 std::uint64_t CookObservationTime() noexcept;
 std::filesystem::path CookDependencyPath(const std::filesystem::path& path);
 CookFileState ObserveCookFile(const std::filesystem::path& path);
+const CookFiles::value_type& RecordCookInput(CookFiles& files, const std::filesystem::path& source);
 CookFiles ObserveCookFiles(std::span<const std::filesystem::path> paths, std::uint64_t observedBefore);
 CookFiles ObserveSceneInputs(const ImportedScene& scene, std::uint64_t observedBefore);
 CookFiles ObserveCookTools(const std::filesystem::path& worker, std::uint64_t observedBefore);

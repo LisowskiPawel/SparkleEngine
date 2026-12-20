@@ -69,14 +69,8 @@ static void PrepareScene(const AssetCookerSceneEntry& entry, std::uint64_t obser
 	{
 		for (const auto& texture : material.textureSources)
 		{
-			const auto path = CookDependencyPath(texture.sourcePath);
-			const auto [position, bInserted] = item.inputs.try_emplace(path);
-			if (bInserted)
-			{
-				position->second = ObserveCookFile(path);
-			}
-			const auto changeTime = position->second.changed;
-			if (changeTime == 0 || changeTime > observedBefore)
+			const auto& [path, state] = RecordCookInput(item.inputs, texture.sourcePath);
+			if (state.changed == 0 || state.changed > observedBefore)
 			{
 				throw Diagnostics::Error("Scene texture is missing or changed during preparation: " + path.string());
 			}

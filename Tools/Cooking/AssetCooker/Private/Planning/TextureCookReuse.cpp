@@ -75,14 +75,6 @@ static bool ReuseTextureProduct(
 
 std::vector<TextureCookRequest> FindStaleTextures(std::span<const TextureCookRequest> requests, const AcceptedTextureRequests* accepted, std::uint64_t observedBefore, CookDependencies& dependencies)
 {
-	std::vector<std::filesystem::path> sources;
-	sources.reserve(requests.size());
-	for (const auto& request : requests)
-	{
-		sources.push_back(request.sourcePath);
-	}
-	dependencies.textureSources = ObserveCookFiles(sources, observedBefore);
-
 	const auto& textureRoot = Filesystem::GetCookedTextureRootPath();
 	std::set<std::wstring> outputs;
 	std::vector<TextureCookRequest> stale;
@@ -96,8 +88,11 @@ std::vector<TextureCookRequest> FindStaleTextures(std::span<const TextureCookReq
 			throw Diagnostics::Error("Texture requests must have distinct destinations under the cooked texture root.");
 		}
 
-		const auto source = CookDependencyPath(request.sourcePath);
-		const auto& state = dependencies.textureSources.at(source);
+		const auto& [source, state] = RecordCookInput(dependencies.textureSources, request.sourcePath);
+		if (state.changed > observedBefore)
+		{
+			throw Diagnostics::Error("Cook dependency changed during preparation: " + source.string());
+		}
 		if (!state.changed)
 		{
 			throw Diagnostics::Error("Texture source does not exist: " + source.string());

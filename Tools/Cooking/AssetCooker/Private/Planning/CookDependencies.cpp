@@ -62,21 +62,25 @@ CookFileState ObserveCookFile(const std::filesystem::path& path)
 	return state;
 }
 
+const CookFiles::value_type& RecordCookInput(CookFiles& files, const std::filesystem::path& source)
+{
+	const auto [file, bInserted] = files.try_emplace(CookDependencyPath(source));
+	if (bInserted)
+	{
+		file->second = ObserveCookFile(file->first);
+	}
+	return *file;
+}
+
 CookFiles ObserveCookFiles(std::span<const std::filesystem::path> paths, std::uint64_t observedBefore)
 {
 	CookFiles files;
-	for (const auto& path : paths)
+	for (const auto& source : paths)
 	{
-		const auto normalized = CookDependencyPath(path);
-		const auto [file, bInserted] = files.try_emplace(normalized);
-		if (!bInserted)
+		const auto& [path, state] = RecordCookInput(files, source);
+		if (state.changed > observedBefore)
 		{
-			continue;
-		}
-		file->second = ObserveCookFile(normalized);
-		if (file->second.changed > observedBefore)
-		{
-			throw Diagnostics::Error("Cook dependency changed during preparation: " + Strings::ToNarrow(normalized.wstring()));
+			throw Diagnostics::Error("Cook dependency changed during preparation: " + Strings::ToNarrow(path.wstring()));
 		}
 	}
 	return files;
@@ -87,13 +91,11 @@ CookFiles ObserveSceneInputs(const ImportedScene& scene, std::uint64_t observedB
 	CookFiles files;
 	for (const auto& source : scene.sourceFiles)
 	{
-		const auto normalized = CookDependencyPath(source.path);
-		const auto state = ObserveCookFile(normalized);
+		const auto& [path, state] = RecordCookInput(files, source.path);
 		if ((state.changed != 0) != source.bAvailable || state.changed > observedBefore)
 		{
-			throw Diagnostics::Error("Scene input changed during import: " + Strings::ToNarrow(normalized.wstring()));
+			throw Diagnostics::Error("Scene input changed during import: " + Strings::ToNarrow(path.wstring()));
 		}
-		files.emplace(normalized, state);
 	}
 	return files;
 }
