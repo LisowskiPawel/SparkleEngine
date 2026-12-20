@@ -9,26 +9,29 @@
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
-#include "Vulkan/Resources/VulkanRecordingUploadPage.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
 #include <array>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRenderCommandListLogger, "RHI.Vulkan.CommandList");
 
-void VulkanRenderCommandList::SetGraphicsBindingLayout(const RenderBindingLayout& bindingLayout) noexcept
+VulkanRenderCommandList::ShaderBindingState& VulkanRenderCommandList::GetShaderBindingState(ERhiBindPoint bindPoint) noexcept
 {
-	InitializeShaderBindingState(static_cast<const VulkanBindingLayout&>(bindingLayout), m_graphicsBindings);
+	switch (bindPoint)
+	{
+		case ERhiBindPoint::Graphics:
+			return m_graphicsBindings;
+		case ERhiBindPoint::Compute:
+			return m_computeBindings;
+		case ERhiBindPoint::RayTracing:
+			return m_rayTracingBindings;
+	}
+	Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Unknown shader bind point.");
 }
 
-void VulkanRenderCommandList::SetComputeBindingLayout(const RenderBindingLayout& bindingLayout) noexcept
+void VulkanRenderCommandList::SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept
 {
-	InitializeShaderBindingState(static_cast<const VulkanBindingLayout&>(bindingLayout), m_computeBindings);
-}
-
-void VulkanRenderCommandList::SetRayTracingBindingLayout(const RenderBindingLayout& bindingLayout) noexcept
-{
-	InitializeShaderBindingState(static_cast<const VulkanBindingLayout&>(bindingLayout), m_rayTracingBindings);
+	InitializeShaderBindingState(static_cast<const VulkanBindingLayout&>(bindingLayout), GetShaderBindingState(bindPoint));
 }
 
 void VulkanRenderCommandList::ResetBoundState() noexcept
@@ -43,109 +46,39 @@ void VulkanRenderCommandList::ResetBoundState() noexcept
 	m_retainedDescriptorBuffers.clear();
 }
 
-void VulkanRenderCommandList::BindGraphicsConstantBuffer(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
+void VulkanRenderCommandList::BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
 {
-	BindShaderBuffer(m_graphicsBindings, bindingIndex, gpuAddress);
+	BindShaderBuffer(GetShaderBindingState(bindPoint), bindingIndex, gpuAddress);
 }
 
-void VulkanRenderCommandList::BindGraphicsShaderResource(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
+void VulkanRenderCommandList::BindShaderResource(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
 {
-	BindShaderBuffer(m_graphicsBindings, bindingIndex, gpuAddress);
+	BindShaderBuffer(GetShaderBindingState(bindPoint), bindingIndex, gpuAddress);
 }
 
-void VulkanRenderCommandList::BindGraphicsUnorderedAccess(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
+void VulkanRenderCommandList::BindUnorderedAccess(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
 {
-	BindShaderBuffer(m_graphicsBindings, bindingIndex, gpuAddress);
+	BindShaderBuffer(GetShaderBindingState(bindPoint), bindingIndex, gpuAddress);
 }
 
-void VulkanRenderCommandList::BindGraphicsAccelerationStructure(std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
+void VulkanRenderCommandList::BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
 {
-	BindShaderAccelerationStructure(m_graphicsBindings, bindingIndex, resource);
+	BindShaderAccelerationStructure(GetShaderBindingState(bindPoint), bindingIndex, resource);
 }
 
-void VulkanRenderCommandList::BindGraphicsDescriptorTable(std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept
+void VulkanRenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept
 {
-	BindShaderDescriptorTable(m_graphicsBindings, bindingIndex, tableBinding);
+	BindShaderDescriptorTable(GetShaderBindingState(bindPoint), bindingIndex, tableBinding);
 }
 
-void VulkanRenderCommandList::BindGraphicsDescriptorTable(std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
+void VulkanRenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
 {
-	BindShaderDescriptorTable(m_graphicsBindings, bindingIndex, baseDescriptor);
+	BindShaderDescriptorTable(GetShaderBindingState(bindPoint), bindingIndex, baseDescriptor);
 }
 
-void VulkanRenderCommandList::SetGraphicsPushConstants(std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept
+void VulkanRenderCommandList::SetPushConstants(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept
 {
-	SetShaderPushConstants(m_graphicsBindings, bindingIndex, num32BitValues, data, destOffsetIn32BitValues);
-}
-
-void VulkanRenderCommandList::BindComputeConstantBuffer(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
-{
-	BindShaderBuffer(m_computeBindings, bindingIndex, gpuAddress);
-}
-
-void VulkanRenderCommandList::BindComputeShaderResource(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
-{
-	BindShaderBuffer(m_computeBindings, bindingIndex, gpuAddress);
-}
-
-void VulkanRenderCommandList::BindComputeUnorderedAccess(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
-{
-	BindShaderBuffer(m_computeBindings, bindingIndex, gpuAddress);
-}
-
-void VulkanRenderCommandList::BindComputeAccelerationStructure(std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
-{
-	BindShaderAccelerationStructure(m_computeBindings, bindingIndex, resource);
-}
-
-void VulkanRenderCommandList::BindComputeDescriptorTable(std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept
-{
-	BindShaderDescriptorTable(m_computeBindings, bindingIndex, tableBinding);
-}
-
-void VulkanRenderCommandList::BindComputeDescriptorTable(std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
-{
-	BindShaderDescriptorTable(m_computeBindings, bindingIndex, baseDescriptor);
-}
-
-void VulkanRenderCommandList::SetComputePushConstants(std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept
-{
-	SetShaderPushConstants(m_computeBindings, bindingIndex, num32BitValues, data, destOffsetIn32BitValues);
-}
-
-void VulkanRenderCommandList::BindRayTracingConstantBuffer(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
-{
-	BindShaderBuffer(m_rayTracingBindings, bindingIndex, gpuAddress);
-}
-
-void VulkanRenderCommandList::BindRayTracingShaderResource(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
-{
-	BindShaderBuffer(m_rayTracingBindings, bindingIndex, gpuAddress);
-}
-
-void VulkanRenderCommandList::BindRayTracingUnorderedAccess(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept
-{
-	BindShaderBuffer(m_rayTracingBindings, bindingIndex, gpuAddress);
-}
-
-void VulkanRenderCommandList::BindRayTracingAccelerationStructure(std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
-{
-	BindShaderAccelerationStructure(m_rayTracingBindings, bindingIndex, resource);
-}
-
-void VulkanRenderCommandList::BindRayTracingDescriptorTable(std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept
-{
-	BindShaderDescriptorTable(m_rayTracingBindings, bindingIndex, tableBinding);
-}
-
-void VulkanRenderCommandList::BindRayTracingDescriptorTable(std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
-{
-	BindShaderDescriptorTable(m_rayTracingBindings, bindingIndex, baseDescriptor);
-}
-
-void VulkanRenderCommandList::SetRayTracingPushConstants(std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept
-{
-	SetShaderPushConstants(m_rayTracingBindings, bindingIndex, num32BitValues, data, destOffsetIn32BitValues);
+	SetShaderPushConstants(GetShaderBindingState(bindPoint), bindingIndex, num32BitValues, data, destOffsetIn32BitValues);
 }
 
 const CompiledBinding* VulkanRenderCommandList::FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept
@@ -178,10 +111,10 @@ void VulkanRenderCommandList::WriteAccelerationStructureBinding(VkDescriptorSet 
 }
 
 VkDescriptorSet VulkanRenderCommandList::EnsureDescriptorSet(
-    const VulkanBindingLayout* layout,
-    std::uint32_t setIndex,
-    std::vector<VkDescriptorSet>& descriptorSets,
-    std::vector<bool>& boundSets) noexcept
+	const VulkanBindingLayout* layout,
+	std::uint32_t setIndex,
+	std::vector<VkDescriptorSet>& descriptorSets,
+	std::vector<bool>& boundSets) noexcept
 {
 	const bool bSetBindingDescriptorAllocator = layout == nullptr || m_descriptorAllocator == nullptr;
 	const bool bInvalidSetBindingDescriptorPool = bSetBindingDescriptorAllocator || (m_recordingDescriptorPool == nullptr);
@@ -244,15 +177,16 @@ void VulkanRenderCommandList::CopyDescriptorSet(const VulkanBindingLayout* layou
 		}
 
 		copies[copyCount++] = VkCopyDescriptorSet{
-		    .sType = VK_STRUCTURE_TYPE_COPY_DESCRIPTOR_SET,
-		    .pNext = nullptr,
-		    .srcSet = sourceSet,
-		    .srcBinding = binding.BindingPoint.Binding,
-		    .srcArrayElement = 0,
-		    .dstSet = destinationSet,
-		    .dstBinding = binding.BindingPoint.Binding,
-		    .dstArrayElement = 0,
-		    .descriptorCount = binding.DescriptorCount};
+			.sType = VK_STRUCTURE_TYPE_COPY_DESCRIPTOR_SET,
+			.pNext = nullptr,
+			.srcSet = sourceSet,
+			.srcBinding = binding.BindingPoint.Binding,
+			.srcArrayElement = 0,
+			.dstSet = destinationSet,
+			.dstBinding = binding.BindingPoint.Binding,
+			.dstArrayElement = 0,
+			.descriptorCount = binding.DescriptorCount
+		};
 
 		if (copyCount == copies.size())
 		{
@@ -361,11 +295,11 @@ void VulkanRenderCommandList::BindShaderDescriptorTable(ShaderBindingState& stat
 }
 
 void VulkanRenderCommandList::SetShaderPushConstants(
-    const ShaderBindingState& state,
-    std::uint32_t bindingIndex,
-    std::uint32_t num32BitValues,
-    const void* data,
-    std::uint32_t destOffsetIn32BitValues) noexcept
+	const ShaderBindingState& state,
+	std::uint32_t bindingIndex,
+	std::uint32_t num32BitValues,
+	const void* data,
+	std::uint32_t destOffsetIn32BitValues) noexcept
 {
 	const CompiledBinding* const binding = FindBindingByIndex(state.Layout, bindingIndex);
 	if (state.PipelineLayout == VK_NULL_HANDLE || binding == nullptr || data == nullptr || num32BitValues == 0)

@@ -2,12 +2,12 @@
 
 #include "D3D12/Commands/D3D12RenderCommandList.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
+#include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
 #endif
 
 #include "D3D12/D3D12RenderHardwareInterface.h"
 #if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
-  #include "D3D12/Diagnostics/D3D12PixEvents.h"
+#include "D3D12/Diagnostics/D3D12PixEvents.h"
 #endif
 #include "D3D12/Pipeline/D3D12BindingLayout.h"
 #include "D3D12/Pipeline/D3D12Pipeline.h"
@@ -22,15 +22,15 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RenderCommandListLogger, "RHI.D3D12.CommandList");
 
 D3D12RenderCommandList::D3D12RenderCommandList(D3D12RenderHardwareInterface& owner, ID3D12GraphicsCommandList7* commandList, ERhiQueueType queueType) noexcept :
-    m_owner(owner),
-    m_commandList(commandList),
-    m_queueType(queueType)
+	m_owner(owner),
+	m_commandList(commandList),
+	m_queueType(queueType)
 {
 	assert(commandList != nullptr);
 	m_recordingResourceUses.reserve(32);
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	m_gpuCrash = D3D12GpuCrashContext::CreateIfEnabled(commandList, queueType);
-#endif
+	#endif
 }
 
 D3D12RenderCommandList::~D3D12RenderCommandList() noexcept = default;
@@ -73,55 +73,55 @@ NativeGraphicsCommandListHandle D3D12RenderCommandList::GetNativeHandle(const Rh
 
 bool D3D12RenderCommandList::SupportsDiagnosticScopes() const noexcept
 {
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (m_gpuCrash != nullptr)
 	{
 		return true;
 	}
-#endif
-#if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
+	#endif
+	#if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
 	return true;
-#else
+	#else
 	return false;
-#endif
+	#endif
 }
 
 void D3D12RenderCommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (m_gpuCrash != nullptr)
 	{
 		m_gpuCrash->Begin(label);
 	}
-#endif
-#if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
+	#endif
+	#if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
 	const std::string ownedLabel(label);
 	D3D12PixEvents::BeginEvent(m_commandList, D3D12PixEvents::ToColor(color), ownedLabel.c_str());
-#endif
+	#endif
 }
 
 void D3D12RenderCommandList::EndDiagnosticScope() noexcept
 {
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (m_gpuCrash != nullptr)
 	{
 		m_gpuCrash->End();
 	}
-#endif
-#if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
+	#endif
+	#if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
 	D3D12PixEvents::EndEvent(m_commandList);
-#endif
+	#endif
 }
 
 void D3D12RenderCommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (m_gpuCrash != nullptr)
 	{
 		m_gpuCrash->Insert(label);
 	}
-#endif
-#if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
+	#endif
+	#if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
 	if (label.empty())
 	{
 		return;
@@ -129,7 +129,7 @@ void D3D12RenderCommandList::InsertDiagnosticMarker(std::string_view label, RhiD
 
 	const std::string ownedLabel(label);
 	D3D12PixEvents::SetMarker(m_commandList, D3D12PixEvents::ToColor(color), ownedLabel.c_str());
-#endif
+	#endif
 }
 
 void D3D12RenderCommandList::SetShaderVisibleDescriptorHeaps(std::uint32_t heapCount, ID3D12DescriptorHeap* const* heaps) noexcept
@@ -150,22 +150,18 @@ void D3D12RenderCommandList::SetPipeline(const RenderPipeline& pipeline) noexcep
 	m_commandList->SetPipelineState(d3d12Pipeline.Get().Get());
 }
 
-void D3D12RenderCommandList::SetGraphicsBindingLayout(const RenderBindingLayout& bindingLayout) noexcept
+void D3D12RenderCommandList::SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept
 {
-	const auto& nativeBindingLayout = static_cast<const D3D12BindingLayout&>(bindingLayout);
-	m_commandList->SetGraphicsRootSignature(nativeBindingLayout.GetRootSignature().GetRaw());
-}
-
-void D3D12RenderCommandList::SetComputeBindingLayout(const RenderBindingLayout& bindingLayout) noexcept
-{
-	const auto& nativeBindingLayout = static_cast<const D3D12BindingLayout&>(bindingLayout);
-	m_commandList->SetComputeRootSignature(nativeBindingLayout.GetRootSignature().GetRaw());
-}
-
-void D3D12RenderCommandList::SetRayTracingBindingLayout(const RenderBindingLayout& bindingLayout) noexcept
-{
-	const auto& nativeBindingLayout = static_cast<const D3D12BindingLayout&>(bindingLayout);
-	m_commandList->SetComputeRootSignature(nativeBindingLayout.GetRootSignature().GetRaw());
+	const auto& nativeLayout = static_cast<const D3D12BindingLayout&>(bindingLayout);
+	ID3D12RootSignature* const signature = nativeLayout.GetRootSignature().GetRaw();
+	if (bindPoint == ERhiBindPoint::Graphics)
+	{
+		m_commandList->SetGraphicsRootSignature(signature);
+	}
+	else
+	{
+		m_commandList->SetComputeRootSignature(signature);
+	}
 }
 
 void D3D12RenderCommandList::ResetBoundState() noexcept

@@ -4,7 +4,6 @@
 #include "Commands/RhiCommandRecordingLease.h"
 #include "D3D12/Memory/D3D12RecordingResourceUseToken.h"
 
-#include <cstddef>
 #include <string_view>
 #include <d3d12.h>
 #include <cstdint>
@@ -41,32 +40,16 @@ public:
 	void InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept override;
 	void SetShaderVisibleDescriptorHeaps(std::uint32_t heapCount, ID3D12DescriptorHeap* const* heaps) noexcept;
 	void SetPipeline(const RenderPipeline& pipeline) noexcept override;
-	void SetGraphicsBindingLayout(const RenderBindingLayout& bindingLayout) noexcept override;
-	void SetComputeBindingLayout(const RenderBindingLayout& bindingLayout) noexcept override;
-	void SetRayTracingBindingLayout(const RenderBindingLayout& bindingLayout) noexcept override;
+	void SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept override;
 	void SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept override;
 	void ResetBoundState() noexcept override;
-	void BindGraphicsConstantBuffer(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindGraphicsShaderResource(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindGraphicsUnorderedAccess(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindGraphicsAccelerationStructure(std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
-	void BindGraphicsDescriptorTable(std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept override;
-	void BindGraphicsDescriptorTable(std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;
-	void SetGraphicsPushConstants(std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept override;
-	void BindComputeConstantBuffer(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindComputeShaderResource(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindComputeUnorderedAccess(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindComputeAccelerationStructure(std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
-	void BindComputeDescriptorTable(std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept override;
-	void BindComputeDescriptorTable(std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;
-	void SetComputePushConstants(std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept override;
-	void BindRayTracingConstantBuffer(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindRayTracingShaderResource(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindRayTracingUnorderedAccess(std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
-	void BindRayTracingAccelerationStructure(std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
-	void BindRayTracingDescriptorTable(std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept override;
-	void BindRayTracingDescriptorTable(std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;
-	void SetRayTracingPushConstants(std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept override;
+	void BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
+	void BindShaderResource(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
+	void BindUnorderedAccess(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuVirtualAddress gpuAddress) noexcept override;
+	void BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
+	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept override;
+	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;
+	void SetPushConstants(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept override;
 	void SetPrimitiveTopology(RhiPrimitiveTopology topology) noexcept override;
 	void BindVertexBuffer(const RhiVertexBufferView& view) noexcept override;
 	void BindIndexBuffer(const RhiIndexBufferView& view) noexcept override;
@@ -78,21 +61,21 @@ public:
 	void SetViewport(const RhiViewport& viewport) noexcept override;
 	void SetScissorRect(const RhiRect& rect) noexcept override;
 	void DrawIndexedInstanced(
-	    std::uint32_t indexCountPerInstance,
-	    std::uint32_t instanceCount,
-	    std::uint32_t startIndexLocation,
-	    std::int32_t baseVertexLocation,
-	    std::uint32_t startInstanceLocation) noexcept override;
+		std::uint32_t indexCountPerInstance,
+		std::uint32_t instanceCount,
+		std::uint32_t startIndexLocation,
+		std::int32_t baseVertexLocation,
+		std::uint32_t startInstanceLocation) noexcept override;
 	void DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept override;
 	void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept override;
 	void TraceRays(const TraceRaysDesc& desc) noexcept override;
 	void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiGpuVirtualAddress scratchGpuAddress, RhiGpuVirtualAddress resultGpuAddress) noexcept override;
 	void BuildTlas(
-	    RhiGpuVirtualAddress instanceDescsGpuAddress,
-	    std::uint32_t instanceCount,
-	    RhiGpuVirtualAddress scratchGpuAddress,
-	    RhiGpuVirtualAddress resultGpuAddress,
-	    ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept override;
+		RhiGpuVirtualAddress instanceDescsGpuAddress,
+		std::uint32_t instanceCount,
+		RhiGpuVirtualAddress scratchGpuAddress,
+		RhiGpuVirtualAddress resultGpuAddress,
+		ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept override;
 	void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept override;
 	void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept override;
 	void TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept override;
@@ -113,9 +96,9 @@ private:
 	D3D12_RESOURCE_STATES ResolveResourceState(ResourceState state) const noexcept;
 	void OnResourceTrackingStarted(RhiResourceHandle resource) noexcept override;
 	void OnResourceTrackingFinished(RhiResourceHandle resource, RhiSubmissionToken submissionToken) noexcept override;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	void BeginDiagnosticRecording() noexcept;
-#endif
+	#endif
 
 	D3D12RenderHardwareInterface& m_owner;
 	ID3D12GraphicsCommandList7* const m_commandList;
@@ -125,7 +108,7 @@ private:
 	std::vector<RecordingResourceUse> m_recordingResourceUses;
 	std::size_t m_recordingResourceReleaseIndex = 0;
 	const RayTracingPipeline* m_boundRayTracingPipeline = nullptr;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<D3D12GpuCrashContext> m_gpuCrash;
-#endif
+	#endif
 };

@@ -4,8 +4,6 @@
 #include "Commands/RenderCommandContext.h"
 #include "ShaderParameters/PassParameterSet.h"
 
-#include "Pipeline/PassBinder.h"
-
 #include <cassert>
 
 void DispatchComputeShaderPass(RenderCommandContext& commandContext, const ComputeDispatchDesc& dispatch) noexcept
