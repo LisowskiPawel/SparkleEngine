@@ -125,7 +125,7 @@ static void ValidateShadingModel(const aiMaterial& material, ImportedMaterialInd
 	}
 }
 
-static void ApplyMaterialColors(const aiMaterial& material, ImportedMaterial& importedMaterial)
+static void ApplyMaterialColors(const aiMaterial& material, Assets::CookedMaterialAssetHeader& header)
 {
 	aiColor4D baseColor;
 	const bool bBaseColorRead = aiGetMaterialColor(&material, AI_MATKEY_BASE_COLOR, &baseColor) == AI_SUCCESS;
@@ -133,44 +133,44 @@ static void ApplyMaterialColors(const aiMaterial& material, ImportedMaterial& im
 
 	if (bBaseColorRead || bDiffuseColorRead)
 	{
-		importedMaterial.baseColor = DirectX::XMFLOAT4(baseColor.r, baseColor.g, baseColor.b, baseColor.a);
+		header.baseColor = DirectX::XMFLOAT4(baseColor.r, baseColor.g, baseColor.b, baseColor.a);
 	}
 
 	aiColor4D emissiveColor;
 	if (aiGetMaterialColor(&material, AI_MATKEY_COLOR_EMISSIVE, &emissiveColor) == AI_SUCCESS)
 	{
-		importedMaterial.emissiveColor = DirectX::XMFLOAT3(emissiveColor.r, emissiveColor.g, emissiveColor.b);
+		header.emissiveColor = DirectX::XMFLOAT3(emissiveColor.r, emissiveColor.g, emissiveColor.b);
 	}
 }
 
-static void ApplyMaterialFactors(const aiMaterial& material, ImportedMaterial& importedMaterial)
+static void ApplyMaterialFactors(const aiMaterial& material, Assets::CookedMaterialAssetHeader& header)
 {
 	ai_real opacity = 1.0f;
 	if (material.Get(AI_MATKEY_OPACITY, opacity) == AI_SUCCESS)
 	{
-		importedMaterial.baseColor.w = static_cast<float>(opacity);
-		if (importedMaterial.baseColor.w < 1.0f)
+		header.baseColor.w = static_cast<float>(opacity);
+		if (header.baseColor.w < 1.0f)
 		{
-			importedMaterial.alphaMode = AlphaMode::Blend;
+			header.alphaMode = AlphaMode::Blend;
 		}
 	}
 
 	ai_real metallic = 0.0f;
 	if (material.Get(AI_MATKEY_METALLIC_FACTOR, metallic) == AI_SUCCESS)
 	{
-		importedMaterial.metallic = static_cast<float>(metallic);
+		header.metallic = static_cast<float>(metallic);
 	}
 
 	ai_real roughness = 0.5f;
 	if (material.Get(AI_MATKEY_ROUGHNESS_FACTOR, roughness) == AI_SUCCESS)
 	{
-		importedMaterial.roughness = static_cast<float>(roughness);
+		header.roughness = static_cast<float>(roughness);
 	}
 
 	int twoSided = 0;
 	if (material.Get(AI_MATKEY_TWOSIDED, twoSided) == AI_SUCCESS)
 	{
-		importedMaterial.bDoubleSided = twoSided != 0;
+		header.doubleSided = twoSided != 0 ? 1u : 0u;
 	}
 }
 
@@ -226,11 +226,11 @@ static void ApplyTextureMappings(const aiMaterial& material, ImportedMaterialInd
 		importedMaterial.textureSources.push_back({mapping.Group, std::move(*texturePath), mapping.ChannelMask});
 		if (mapping.Group == TextureGroup::Roughness)
 		{
-			importedMaterial.roughness = 1.0f;
+			importedMaterial.header.roughness = 1.0f;
 		}
 		if (mapping.Group == TextureGroup::Metallic)
 		{
-			importedMaterial.metallic = 1.0f;
+			importedMaterial.header.metallic = 1.0f;
 		}
 	}
 }
@@ -239,8 +239,8 @@ static ImportedMaterial ExtractMaterial(const aiMaterial& material, ImportedMate
 {
 	ImportedMaterial importedMaterial;
 	ValidateShadingModel(material, materialIndex);
-	ApplyMaterialColors(material, importedMaterial);
-	ApplyMaterialFactors(material, importedMaterial);
+	ApplyMaterialColors(material, importedMaterial.header);
+	ApplyMaterialFactors(material, importedMaterial.header);
 	ApplyTextureMappings(material, materialIndex, sourceDirectory, importedMaterial);
 	return importedMaterial;
 }

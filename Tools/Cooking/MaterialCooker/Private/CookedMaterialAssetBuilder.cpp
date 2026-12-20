@@ -30,16 +30,7 @@ static CookedMaterialAssetBuild BuildMaterialAsset(const ImportedMaterial& impor
 {
 	CookedMaterialAssetBuild materialAsset;
 	materialAsset.assetId = BuildMaterialAssetId(sceneAssetId, materialIndex);
-	materialAsset.header.alphaMode = importedMaterial.alphaMode;
-	materialAsset.header.baseColor = importedMaterial.baseColor;
-	materialAsset.header.metallic = importedMaterial.metallic;
-	materialAsset.header.roughness = importedMaterial.roughness;
-	materialAsset.header.f0 = importedMaterial.f0;
-	materialAsset.header.subsurfaceColor = importedMaterial.subsurfaceColor;
-	materialAsset.header.subsurfaceStrength = importedMaterial.subsurfaceStrength;
-	materialAsset.header.alphaCutoff = importedMaterial.alphaCutoff;
-	materialAsset.header.emissiveColor = importedMaterial.emissiveColor;
-	materialAsset.header.doubleSided = importedMaterial.bDoubleSided ? 1u : 0u;
+	materialAsset.header = importedMaterial.header;
 
 	for (const ImportedTextureSource& textureSource : importedMaterial.textureSources)
 	{
