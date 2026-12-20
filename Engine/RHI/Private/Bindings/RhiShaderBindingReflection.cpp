@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Bindings/RhiShaderBindingReflection.h"
 #include "Shaders/GlobalShaderMap.h"
 #include "Shaders/ResolvedShader.h"
@@ -42,14 +40,10 @@ static bool ResourceKindMatches(CookedShaderResourceKind kind, ShaderParameterSe
 
 static void CollectBindingLocations(const ResolvedShader& shader, std::string_view bindingName, ShaderParameterSemanticKind semanticKind, std::vector<RhiReflectedBindingLocation>& locations)
 {
-	const CookedShaderReflectionRecord& reflection = shader.Map->GetReflection(*shader.Entry);
-	const auto resources = shader.Map->GetResourceBindings();
-	for (std::uint32_t index = 0; index < reflection.ResourceBindingCount; ++index)
+	for (const CookedShaderResourceBindingRecord& resource : shader.Map->GetResourceBindings(*shader.Entry))
 	{
-		const CookedShaderResourceBindingRecord& resource = resources[reflection.ResourceBindingOffset + index];
-
 		const bool bReflectedBindingMismatch = !ResourceKindMatches(resource.Kind, semanticKind)
-		    || shader.Map->ResolveString(ShaderMapStringRef{resource.NameOffsetInBytes, resource.NameSizeInBytes}) != bindingName;
+			|| shader.Map->ResolveString(ShaderMapStringRef{resource.NameOffsetInBytes, resource.NameSizeInBytes}) != bindingName;
 
 		if (bReflectedBindingMismatch)
 		{
@@ -59,8 +53,8 @@ static void CollectBindingLocations(const ResolvedShader& shader, std::string_vi
 		const RhiBindingPoint point{.Set = resource.Set, .Binding = resource.Slot};
 
 		const auto existing = std::ranges::find_if(
-		    locations,
-		    [point](const RhiReflectedBindingLocation& value) { return value.BindingPoint.Set == point.Set && value.BindingPoint.Binding == point.Binding; });
+			locations,
+			[point](const RhiReflectedBindingLocation& value) { return value.BindingPoint.Set == point.Set && value.BindingPoint.Binding == point.Binding; });
 
 		if (existing == locations.end())
 		{
@@ -74,10 +68,10 @@ static void CollectBindingLocations(const ResolvedShader& shader, std::string_vi
 }
 
 std::vector<RhiReflectedBindingLocation> ResolveShaderBindingLocations(
-    std::span<const ResolvedShader> shaders,
-    const PassParameterLayout& parameterLayout,
-    std::string_view bindingName,
-    ShaderParameterSemanticKind semanticKind)
+	std::span<const ResolvedShader> shaders,
+	const PassParameterLayout& parameterLayout,
+	std::string_view bindingName,
+	ShaderParameterSemanticKind semanticKind)
 {
 	if (!parameterLayout.HasParameter(bindingName))
 	{

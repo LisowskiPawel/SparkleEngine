@@ -6,26 +6,13 @@
 #include "../FrameGraph/FrameGraphAccelerationStructureHandle.h"
 #include "../FrameGraph/FrameGraphAttachment.h"
 #include "../FrameGraph/FrameGraphBufferHandle.h"
-#include "../FrameGraph/FrameGraphTextureHandle.h"
 #include "Renderer/Public/RendererAPI.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
-#include <string>
 #include <type_traits>
 #include <variant>
 #include <vector>
-
-struct PassParameterTextureBindingData
-{
-	std::vector<FrameGraphTextureHandle> Handles;
-	FrameGraphAttachmentBinding Attachment = {};
-
-	bool IsAttachment() const noexcept { return Attachment.Handle.IsValid(); }
-
-	bool IsBound() const noexcept { return IsAttachment() || !Handles.empty(); }
-};
 
 struct PassParameterDescriptorTableBindingData
 {
@@ -44,21 +31,21 @@ struct PassParameterUniformBindingData
 };
 
 using PassParameterBindingValue = std::variant<
-    std::monostate,
-    PassParameterTextureBindingData,
-    std::vector<FrameGraphBufferHandle>,
-    PassParameterDescriptorTableBindingData,
-    FrameGraphAccelerationStructureHandle,
-    PassParameterUniformBindingData,
-    RhiSamplerDesc>;
+	std::monostate,
+	FrameGraphResourceHandle,
+	FrameGraphAttachmentBinding,
+	PassParameterDescriptorTableBindingData,
+	FrameGraphAccelerationStructureHandle,
+	PassParameterUniformBindingData,
+	RhiSamplerDesc>;
 
 struct SPARKLE_RENDERER_API PassParameterBinding
 {
-	bool IsBound() const noexcept;
+	bool IsBound() const noexcept { return !std::holds_alternative<std::monostate>(m_value); }
 
-	const PassParameterTextureBindingData* AsTextureData() const noexcept { return std::get_if<PassParameterTextureBindingData>(&m_value); }
+	const FrameGraphResourceHandle* AsResource() const noexcept { return std::get_if<FrameGraphResourceHandle>(&m_value); }
 
-	const std::vector<FrameGraphBufferHandle>* AsBufferHandles() const noexcept { return std::get_if<std::vector<FrameGraphBufferHandle>>(&m_value); }
+	const FrameGraphAttachmentBinding* AsAttachment() const noexcept { return std::get_if<FrameGraphAttachmentBinding>(&m_value); }
 
 	const PassParameterDescriptorTableBindingData* AsDescriptorTableData() const noexcept { return std::get_if<PassParameterDescriptorTableBindingData>(&m_value); }
 
@@ -89,16 +76,11 @@ public:
 	const PassParameterBinding* FindBinding(const char* name) const noexcept;
 	const PassParameterBinding* GetBinding(std::uint32_t index) const noexcept;
 
-	bool SetTexture(const char* name, FrameGraphTextureHandle handle);
-	bool SetTextureArray(const char* name, std::span<const FrameGraphTextureHandle> handles);
+	bool SetResource(const char* name, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain);
 	bool SetAttachment(const char* name, FrameGraphAttachmentBinding binding);
-	bool SetBuffer(const char* name, FrameGraphBufferHandle handle);
-	bool SetBufferArray(const char* name, std::span<const FrameGraphBufferHandle> handles);
 	bool SetShaderResourceView(const char* name, RhiDescriptorTableBinding descriptorTable);
 	bool SetShaderResourceView(const char* name, RhiGpuDescriptorHandle descriptorTable);
 	bool UsesGraphResource(std::uint32_t index) const noexcept;
-	bool SetUnorderedAccessView(const char* name, RhiDescriptorTableBinding descriptorTable);
-	bool SetUnorderedAccessView(const char* name, RhiGpuDescriptorHandle descriptorTable);
 	bool SetAccelerationStructure(const char* name, FrameGraphAccelerationStructureHandle handle);
 
 	template <typename T> bool SetUniformDataReference(const char* name, const T& value)
@@ -112,12 +94,11 @@ public:
 	bool SetUniformDataBytes(const char* name, const void* data, std::uint32_t sizeInBytes);
 	bool SetSampler(const char* name, RhiSamplerDesc sampler);
 	bool HasAllRequiredBindings() const noexcept;
-	std::vector<std::string> GetMissingBindings() const;
 	[[noreturn]] void ReportInvalidBindings(const char* passName) const noexcept;
 
 private:
 	const PassParameterDesc* FindParameter(const char* name, std::uint32_t& outIndex) const noexcept;
-	bool SetDescriptorTable(const char* name, PassParameterDescriptorTableBindingData binding, ShaderParameterSemanticKind textureKind, ShaderParameterSemanticKind bufferKind);
+	bool SetReadOnlyDescriptorTable(const char* name, PassParameterDescriptorTableBindingData binding);
 	const PassParameterLayout& m_layout;
 	std::vector<PassParameterBinding> m_bindings;
 	std::vector<bool> m_graphResourceParameters;

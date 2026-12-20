@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../RHIAPI.h"
-#include "../ShaderParameters/ShaderParameterSemantics.h"
 #include "ShaderStage.h"
 #include "ShaderTarget.h"
 
@@ -52,9 +51,10 @@ template <typename TPayload, typename TAttributes> consteval RayTracingShaderMet
 	static_assert(std::is_standard_layout_v<TAttributes> && std::is_trivially_copyable_v<TAttributes>);
 
 	return RayTracingShaderMetadata{
-	    .PayloadSizeInBytes = static_cast<std::uint32_t>(sizeof(TPayload)),
-	    .AttributeSizeInBytes = static_cast<std::uint32_t>(sizeof(TAttributes)),
-	    .MinimumRecursionDepth = minimumRecursionDepth};
+		.PayloadSizeInBytes = static_cast<std::uint32_t>(sizeof(TPayload)),
+		.AttributeSizeInBytes = static_cast<std::uint32_t>(sizeof(TAttributes)),
+		.MinimumRecursionDepth = minimumRecursionDepth
+	};
 }
 
 SPARKLE_RHI_API ShaderFeatureFlags operator|(ShaderFeatureFlags lhs, ShaderFeatureFlags rhs) noexcept;
@@ -82,16 +82,24 @@ struct GlobalShaderMapHeader
 	std::uint32_t Magic = kGlobalShaderMapMagic;
 	std::uint32_t EntryCount = 0;
 	std::uint64_t PublicationHash = 0;
-	std::uint32_t BindingRecordCount = 0;
+	std::uint32_t ReservedBindingCount = 0;
 	std::uint32_t ReflectionRecordCount = 0;
 	std::uint32_t ResourceBindingRecordCount = 0;
-	std::uint32_t ConstantBufferRecordCount = 0;
-	std::uint32_t ConstantBufferMemberRecordCount = 0;
-	std::uint32_t InputElementRecordCount = 0;
-	std::uint32_t PushConstantRangeRecordCount = 0;
-	std::uint32_t SpecializationConstantRecordCount = 0;
+	std::uint32_t ReservedReflectionCounts[5] = {};
 	std::uint32_t StringTableSizeInBytes = 0;
 	std::uint32_t Reserved = 0;
+
+	constexpr bool HasExpectedLayout() const noexcept
+	{
+		for (const std::uint32_t count : ReservedReflectionCounts)
+		{
+			if (count != 0)
+			{
+				return false;
+			}
+		}
+		return Magic == kGlobalShaderMapMagic && ReservedBindingCount == 0;
+	}
 };
 
 struct GlobalShaderMapEntry
@@ -109,8 +117,7 @@ struct GlobalShaderMapEntry
 	ShaderMapStringRef EntryPoint = {};
 	ShaderMapStringRef BackendName = {};
 	ShaderMapStringRef CodegenTarget = {};
-	std::uint32_t BindingRecordOffset = 0;
-	std::uint32_t BindingRecordCount = 0;
+	std::uint32_t ReservedBindings[2] = {};
 	std::uint32_t ReflectionRecordIndex = 0;
 	std::uint32_t RayPayloadSizeInBytes = 0;
 	std::uint32_t RayAttributeSizeInBytes = 0;
@@ -118,20 +125,6 @@ struct GlobalShaderMapEntry
 	std::uint32_t LocalRecordSizeInBytes = 0;
 	std::uint32_t Reserved = 0;
 	ShaderParameterSignature LocalRecordSignature = 0;
-};
-
-struct ShaderMapBindingRecord
-{
-	ShaderMapStringRef Name = {};
-	ShaderParameterSemanticKind SemanticKind = ShaderParameterSemanticKind::ReadTexture;
-	ShaderParameterResourceDomain ResourceDomain = ShaderParameterResourceDomain::None;
-	ShaderParameterAccess Access = ShaderParameterAccess::None;
-	std::uint8_t Reserved0 = 0;
-	ShaderStageMask VisibilityMask = ShaderStageMask::None;
-	std::uint16_t Reserved1 = 0;
-	std::uint32_t LogicalBindingIndex = 0;
-	std::uint32_t ArrayCount = 1;
-	std::uint32_t ValueSizeInBytes = 0;
 };
 
 struct CookedShaderLibraryHeader
@@ -153,7 +146,5 @@ static_assert(std::is_trivially_copyable_v<GlobalShaderMapHeader>);
 static_assert(sizeof(GlobalShaderMapHeader) == 56 && std::has_unique_object_representations_v<GlobalShaderMapHeader>, "serialized map headers must have no hidden padding.");
 static_assert(std::is_trivially_copyable_v<GlobalShaderMapEntry>);
 static_assert(sizeof(GlobalShaderMapEntry) == 120 && std::has_unique_object_representations_v<GlobalShaderMapEntry>, "serialized map entries must have no hidden padding.");
-static_assert(std::is_trivially_copyable_v<ShaderMapBindingRecord>);
-static_assert(sizeof(ShaderMapBindingRecord) == 28, "serialized binding records must have no hidden padding.");
 static_assert(std::is_trivially_copyable_v<CookedShaderLibraryHeader>);
 static_assert(std::is_trivially_copyable_v<CookedShaderCodeRecord>);

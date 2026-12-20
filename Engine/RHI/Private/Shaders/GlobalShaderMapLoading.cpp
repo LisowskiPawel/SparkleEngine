@@ -25,7 +25,7 @@ void GlobalShaderMap::ReadRecords(std::span<const std::uint8_t> fileBytes, const
 {
 	Files::BinarySpanReader reader(fileBytes);
 	m_header = reader.Read<decltype(m_header)>();
-	if (m_header.Magic != kGlobalShaderMapMagic)
+	if (!m_header.HasExpectedLayout())
 	{
 		throw Diagnostics::Error(std::format("Invalid global shader map header in '{}'.", path.string()));
 	}
@@ -35,14 +35,8 @@ void GlobalShaderMap::ReadRecords(std::span<const std::uint8_t> fileBytes, const
 	}
 
 	m_entries = reader.ReadArray<decltype(m_entries)::value_type>(m_header.EntryCount);
-	m_bindingRecords = reader.ReadArray<decltype(m_bindingRecords)::value_type>(m_header.BindingRecordCount);
 	m_reflectionRecords = reader.ReadArray<decltype(m_reflectionRecords)::value_type>(m_header.ReflectionRecordCount);
 	m_resourceBindings = reader.ReadArray<decltype(m_resourceBindings)::value_type>(m_header.ResourceBindingRecordCount);
-	m_constantBuffers = reader.ReadArray<decltype(m_constantBuffers)::value_type>(m_header.ConstantBufferRecordCount);
-	m_constantBufferMembers = reader.ReadArray<decltype(m_constantBufferMembers)::value_type>(m_header.ConstantBufferMemberRecordCount);
-	m_inputElements = reader.ReadArray<decltype(m_inputElements)::value_type>(m_header.InputElementRecordCount);
-	m_pushConstantRanges = reader.ReadArray<decltype(m_pushConstantRanges)::value_type>(m_header.PushConstantRangeRecordCount);
-	m_specializationConstants = reader.ReadArray<decltype(m_specializationConstants)::value_type>(m_header.SpecializationConstantRecordCount);
 	m_stringTable = reader.ReadArray<decltype(m_stringTable)::value_type>(m_header.StringTableSizeInBytes);
 	if (reader.GetRemainingByteCount() != 0)
 	{

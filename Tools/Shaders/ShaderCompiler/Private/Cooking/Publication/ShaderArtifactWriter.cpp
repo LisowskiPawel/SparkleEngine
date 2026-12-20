@@ -87,8 +87,6 @@ namespace ShaderArtifactWriter
 		entry.EntryPoint = AddString(tables, map.ResolveString(entry.EntryPoint));
 		entry.BackendName = AddString(tables, map.ResolveString(entry.BackendName));
 		entry.CodegenTarget = AddString(tables, map.ResolveString(entry.CodegenTarget));
-		entry.BindingRecordOffset = 0;
-		entry.BindingRecordCount = 0;
 		// GlobalShaderMap::Open admits every code reference against this library.
 		const ShaderBytecode code = library.GetBytecode(*library.Find(entry.CodeHash));
 		AppendEntry(tables, entry, code);
@@ -153,11 +151,11 @@ namespace ShaderArtifactWriter
 	}
 
 	static void WriteArtifacts(
-	    const std::filesystem::path& mapPath,
-	    const std::filesystem::path& libraryPath,
-	    const ArtifactTables& tables,
-	    const std::vector<CookedShaderCodeRecord>& codeRecords,
-	    const std::vector<std::uint8_t>& codeBlob)
+		const std::filesystem::path& mapPath,
+		const std::filesystem::path& libraryPath,
+		const ArtifactTables& tables,
+		const std::vector<CookedShaderCodeRecord>& codeRecords,
+		const std::vector<std::uint8_t>& codeBlob)
 	{
 		const auto& reflection = tables.Reflection;
 		const auto mapArrays = std::tie(tables.Entries, reflection.reflectionRecords, reflection.resourceBindings, tables.Strings.GetBytes());
@@ -188,13 +186,13 @@ namespace ShaderArtifactWriter
 	}
 
 	void Write(
-	    const ShaderCookPipelinePlan& plan,
-	    const ShaderCompileBatch& compileResults,
-	    bool bReplaceCompleteCatalog,
-	    const std::filesystem::path& mapPath,
-	    const std::filesystem::path& libraryPath,
-	    const std::filesystem::path& stagedMapPath,
-	    const std::filesystem::path& stagedLibraryPath)
+		const ShaderCookPipelinePlan& plan,
+		const ShaderCompileBatch& compileResults,
+		bool bReplaceCompleteCatalog,
+		const std::filesystem::path& mapPath,
+		const std::filesystem::path& libraryPath,
+		const std::filesystem::path& stagedMapPath,
+		const std::filesystem::path& stagedLibraryPath)
 	{
 		// Retained code is borrowed from this library through both map and library encoding.
 		CookedShaderLibrary existingLibrary;

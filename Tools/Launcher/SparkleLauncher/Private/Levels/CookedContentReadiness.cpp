@@ -51,12 +51,12 @@ namespace SparkleLauncher
 		}
 		const auto mapEntriesEnd = sizeof(mapHeader) + sizeof(GlobalShaderMapEntry) * static_cast<std::uintmax_t>(mapHeader.EntryCount);
 		const auto libraryEnd = sizeof(libraryHeader) + sizeof(CookedShaderCodeRecord) * static_cast<std::uintmax_t>(libraryHeader.RecordCount) + libraryHeader.CodeBlobSizeInBytes;
-		const bool bExpectedMagic = mapHeader.Magic == kGlobalShaderMapMagic && libraryHeader.Magic == kCookedShaderLibraryMagic;
+		const bool bExpectedHeaders = mapHeader.HasExpectedLayout() && libraryHeader.Magic == kCookedShaderLibraryMagic;
 		const bool bSamePublication = mapHeader.PublicationHash != 0 && mapHeader.PublicationHash == libraryHeader.PublicationHash;
 		const bool bHasCode = libraryHeader.RecordCount != 0 && libraryHeader.CodeBlobSizeInBytes != 0;
 		const bool bMapComplete = static_cast<std::uintmax_t>(mapBytes) >= mapEntriesEnd;
 		const bool bLibraryComplete = static_cast<std::uintmax_t>(libraryBytes) == libraryEnd;
-		const bool bMatchingHeaders = bExpectedMagic && bSamePublication;
+		const bool bMatchingHeaders = bExpectedHeaders && bSamePublication;
 		const bool bCompleteFiles = bMapComplete && bLibraryComplete;
 		const bool bValidPublication = bMatchingHeaders && bCompleteFiles;
 		if (!bValidPublication || !bHasCode)
