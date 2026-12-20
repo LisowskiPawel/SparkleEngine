@@ -2,7 +2,6 @@
 
 #include "Commands/RhiCommandRecordingLease.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
-#include "Frame/RhiFrameConstants.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <array>
@@ -38,26 +37,20 @@ public:
 
 	void BeginFrame(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept;
-	RhiSubmissionToken Submit(
-	    RhiCommandRecordingLease&& lease,
-	    std::span<const RhiSubmissionToken> waitTokens = {},
-	    VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
-	    VkPipelineStageFlags binaryWaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-	    VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
 	RhiSubmissionToken SubmitBatch(
-	    std::span<RhiCommandRecordingLease> leases,
-	    std::span<const RhiSubmissionToken> waitTokens = {},
-	    VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
-	    VkPipelineStageFlags binaryWaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-	    VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
+		std::span<RhiCommandRecordingLease> leases,
+		std::span<const RhiSubmissionToken> waitTokens = {},
+		VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
+		VkPipelineStageFlags binaryWaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+		VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
 	RenderCommandList& BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease(std::uint32_t frameIndex) noexcept;
 	RhiSubmissionToken SubmitCurrentGraphicsCommandList(
-	    std::uint32_t frameIndex,
-	    std::span<const RhiSubmissionToken> waitTokens = {},
-	    VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
-	    VkPipelineStageFlags binaryWaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-	    VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
+		std::uint32_t frameIndex,
+		std::span<const RhiSubmissionToken> waitTokens = {},
+		VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
+		VkPipelineStageFlags binaryWaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+		VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
 	void CancelFrame(std::uint32_t frameIndex) noexcept;
 
 	RenderCommandList& GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;

@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "SourceSceneImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -10,7 +8,7 @@
 
 #include <format>
 
-ImportedScene ImportSourceScene(const std::filesystem::path& filePath, std::optional<RequiredSourceAnimation> requiredAnimation)
+ImportedScene ImportSourceScene(const std::filesystem::path& filePath, const std::optional<RequiredSourceAnimation>& requiredAnimation)
 {
 	const std::wstring extension = Paths::GetLowercaseExtension(filePath);
 	const bool bGltf = extension == L".gltf" || extension == L".glb";
@@ -18,7 +16,7 @@ ImportedScene ImportSourceScene(const std::filesystem::path& filePath, std::opti
 	if (!bGltf && !bFbx)
 	{
 		throw Diagnostics::Error(
-		    std::format("No source scene importer supports extension '{}' for '{}'.", extension.empty() ? std::string("<none>") : Strings::ToNarrow(extension), filePath.string()));
+			std::format("No source scene importer supports extension '{}' for '{}'.", extension.empty() ? std::string("<none>") : Strings::ToNarrow(extension), filePath.string()));
 	}
 	if (bFbx && requiredAnimation)
 	{

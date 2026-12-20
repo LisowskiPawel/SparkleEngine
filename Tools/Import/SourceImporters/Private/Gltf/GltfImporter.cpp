@@ -12,7 +12,7 @@
 
 #include <cgltf.h>
 
-ImportedScene ImportGltfScene(const std::filesystem::path& filePath, std::optional<RequiredSourceAnimation> requiredAnimation)
+ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::optional<RequiredSourceAnimation>& requiredAnimation)
 {
 	ImportedScene importedScene;
 	const GltfScene scene(filePath, importedScene.sourceFiles);

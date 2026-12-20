@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Commands/RhiCommandRecordingLease.h"
-#include "Frame/RhiFrameConstants.h"
 #include "D3D12/Commands/D3D12RecordingUploadPage.h"
 
 #include <array>
@@ -35,7 +34,6 @@ public:
 
 	void BeginFrame(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept;
-	RhiSubmissionToken Submit(RhiCommandRecordingLease&& lease, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept;
 	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept;
 	RenderCommandList& BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease(std::uint32_t frameIndex) noexcept;

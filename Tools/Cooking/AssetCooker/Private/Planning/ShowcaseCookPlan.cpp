@@ -2,7 +2,6 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
-#include "Core/Public/Strings/StringUtils.h"
 #include "Assets/Public/Level/LevelDocument.h"
 #include "ProjectLevelCatalog.h"
 
@@ -49,17 +48,12 @@ ShowcaseCookPlan BuildShowcaseCookPlan(const std::filesystem::path& projectRoot,
 		{
 			throw Diagnostics::Error(std::format("Scene source must remain under Assets/Meshes: '{}'.", level.sceneSourcePath.string()));
 		}
-		const bool bCesiumMan = Strings::EqualsIgnoreCase(sourceIdPath->generic_string(), "CesiumMan/CesiumMan.gltf");
 		sourceIdPath->replace_extension();
 		if (!sourceIds.insert(Paths::MakePathKey(meshRoot / *sourceIdPath)).second)
 		{
 			throw Diagnostics::Error(std::format("Scene sources share cooked identity '{}'.", sourceIdPath->generic_string()));
 		}
-		auto& entry = plan.sceneEntries.emplace_back(sourceIdPath->generic_string(), level.sceneSourcePath, std::move(description.sceneAsset), level.sourcePath);
-		if (bCesiumMan)
-		{
-			entry.requiredAnimation = RequiredSourceAnimation{.sourceIndex = 0, .name = {}, .channelCount = 57};
-		}
+		plan.sceneEntries.emplace_back(sourceIdPath->generic_string(), level.sceneSourcePath, std::move(description.sceneAsset), level.sourcePath, level.requiredAnimation);
 	}
 	if (!CookInputsCurrent(plan.inputs))
 	{

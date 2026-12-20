@@ -4,7 +4,6 @@
 #include "Vulkan/VulkanIncludes.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -35,7 +34,6 @@ public:
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept;
-	RhiSubmissionToken Submit(RhiCommandRecordingLease&& lease, std::span<const RhiSubmissionToken> waitTokens) noexcept;
 	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept;
 	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept;
 	// Returns whether presentation requested swapchain recreation.

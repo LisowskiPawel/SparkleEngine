@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Assets/Public/Scene/Animation/RequiredSourceAnimation.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -18,6 +20,7 @@ struct ProjectLevelCatalogEntry final
 	std::filesystem::path thumbnailPath;
 	std::string sourcePageUrl;
 	std::string assetPackId;
+	std::optional<RequiredSourceAnimation> requiredAnimation;
 	bool bSelected = false;
 };
 

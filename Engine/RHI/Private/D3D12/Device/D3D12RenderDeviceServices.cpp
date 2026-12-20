@@ -43,7 +43,6 @@ public:
 	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept override;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept override;
-	RhiSubmissionToken SubmitCommandRecordingLease(RhiCommandRecordingLease&& lease, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
@@ -219,11 +218,6 @@ RhiCommandRecordingLease D3D12RenderDeviceServices::AcquireCommandRecordingLease
 RhiCommandRecordingLease D3D12RenderDeviceServices::TakeCurrentGraphicsCommandRecordingLease() noexcept
 {
 	return m_commandRecordingContext->TakeCurrentGraphicsCommandRecordingLease(m_rhi->GetCurrentFrameIndex());
-}
-
-RhiSubmissionToken D3D12RenderDeviceServices::SubmitCommandRecordingLease(RhiCommandRecordingLease&& lease, std::span<const RhiSubmissionToken> waitTokens) noexcept
-{
-	return m_commandRecordingContext->Submit(std::move(lease), waitTokens);
 }
 
 RhiSubmissionToken D3D12RenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept

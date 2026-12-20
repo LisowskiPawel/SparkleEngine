@@ -84,7 +84,7 @@ void TextureCache::UpdateSceneTextures(RenderDeviceServices& deviceServices)
 		return;
 	}
 
-	const RhiSubmissionToken uploadToken = deviceServices.SubmitCommandRecordingLease(std::move(uploadLease));
+	const RhiSubmissionToken uploadToken = deviceServices.SubmitCommandRecordingBatch(std::span(&uploadLease, 1));
 	RecordUploadSubmission(uploadToken);
 	deviceServices.QueueWait(ERhiQueueType::Graphics, uploadToken);
 	for (const RhiResourceHandle resource : uploadedResources)

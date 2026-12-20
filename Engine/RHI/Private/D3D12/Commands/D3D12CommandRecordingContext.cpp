@@ -14,9 +14,9 @@
 #include <format>
 
 D3D12CommandRecordingContext::D3D12CommandRecordingContext(D3D12Rhi& rhi, D3D12RenderHardwareInterface& hardwareInterface, std::uint32_t maximumFramesInFlight) noexcept :
-    m_rhi(&rhi),
-    m_hardwareInterface(&hardwareInterface),
-    m_frames(maximumFramesInFlight)
+	m_rhi(&rhi),
+	m_hardwareInterface(&hardwareInterface),
+	m_frames(maximumFramesInFlight)
 {
 	InitializeSlots();
 }
@@ -58,24 +58,18 @@ RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType que
 	slot.State = SlotState::Recording;
 
 	const RhiCommandRecordingLeaseInitialization initialization{
-	    .BackendState = &slot,
-	    .CommandList = slot.CommandList.get(),
-	    .QueueType = queueType,
-	    .FrameSlot = slot.FrameSlot,
-	    .ContextIndex = slot.ContextIndex,
-	    .Owner = owner,
-	    .Begin = &BeginLease,
-	    .Close = &CloseLease,
-	    .Release = &ReleaseLease};
+		.BackendState = &slot,
+		.CommandList = slot.CommandList.get(),
+		.QueueType = queueType,
+		.FrameSlot = slot.FrameSlot,
+		.ContextIndex = slot.ContextIndex,
+		.Owner = owner,
+		.Begin = &BeginLease,
+		.Close = &CloseLease,
+		.Release = &ReleaseLease
+	};
 
 	return RhiCommandRecordingLeaseAccess::Create(initialization);
-}
-
-RhiSubmissionToken D3D12CommandRecordingContext::Submit(RhiCommandRecordingLease&& lease, std::span<const RhiSubmissionToken> waitTokens) noexcept
-{
-	std::array<RhiCommandRecordingLease, 1> leases;
-	leases.front() = std::move(lease);
-	return SubmitBatch(leases, waitTokens);
 }
 
 RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
@@ -144,7 +138,7 @@ RhiSubmissionToken D3D12CommandRecordingContext::SubmitCurrentGraphicsCommandLis
 		return {};
 	}
 
-	return Submit(std::move(lease), waitTokens);
+	return SubmitBatch(std::span(&lease, 1), waitTokens);
 }
 
 RenderCommandList& D3D12CommandRecordingContext::GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
@@ -275,9 +269,9 @@ void D3D12CommandRecordingContext::BeginSlot(CommandSlot& slot) noexcept
 	assert(slot.RecordingThread == std::thread::id{});
 	CHECK_D3D12(slot.Allocator->Reset());
 	CHECK_D3D12(slot.NativeCommandList->Reset(slot.Allocator.Get(), nullptr));
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	slot.CommandList->BeginDiagnosticRecording();
-#endif
+	#endif
 
 	slot.CommandList->ResetTrackedResources();
 	slot.CommandList->ResetBoundState();
@@ -370,11 +364,11 @@ const wchar_t* D3D12CommandRecordingContext::QueueTypeName(ERhiQueueType queueTy
 	}
 
 	const auto failureMessage = std::format(
-	    "Failed to close {} command list for frame {} context {} (HRESULT=0x{:08X})",
-	    RhiQueueTypeToString(slot.QueueType),
-	    slot.FrameSlot,
-	    slot.ContextIndex,
-	    static_cast<std::uint32_t>(result));
+		"Failed to close {} command list for frame {} context {} (HRESULT=0x{:08X})",
+		RhiQueueTypeToString(slot.QueueType),
+		slot.FrameSlot,
+		slot.ContextIndex,
+		static_cast<std::uint32_t>(result));
 
 	Diagnostics::Fatal(logger, __FILE__, __LINE__, failureMessage);
 

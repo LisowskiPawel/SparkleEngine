@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <limits>
 #include <ranges>
 #include <unordered_map>
 #include <utility>
@@ -49,14 +50,14 @@ namespace ProjectCatalogReading
 		return resolved;
 	}
 
-	static std::uintmax_t ReadArchiveBytes(std::string_view value)
+	static std::uintmax_t ReadCatalogCount(std::string_view value, std::string_view field)
 	{
 		const auto text = Strings::UnquoteCopy(value);
 		std::uintmax_t bytes = 0;
 		const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), bytes);
 		if (error != std::errc() || end != text.data() + text.size())
 		{
-			throw Diagnostics::Error(std::format("Invalid catalog byte count '{}'.", value));
+			throw Diagnostics::Error(std::format("Invalid catalog count '{}' for '{}'.", value, field));
 		}
 		return bytes;
 	}
@@ -80,6 +81,22 @@ namespace ProjectCatalogReading
 				throw Diagnostics::Error("SceneSource requires a project-relative file path with an extension.");
 			}
 			level.sceneSourcePath = (projectRoot / path).lexically_normal();
+		}
+		if (fields.contains("AnimationIndex"))
+		{
+			const auto index = ReadCatalogCount(TakeField(fields, "AnimationIndex", true), "AnimationIndex");
+			const auto count = ReadCatalogCount(TakeField(fields, "AnimationChannelCount", true), "AnimationChannelCount");
+			const bool bIndexTooLarge = index > (std::numeric_limits<std::uint32_t>::max)();
+			const bool bCountInvalid = count == 0 || count > (std::numeric_limits<std::size_t>::max)();
+			if (bIndexTooLarge || bCountInvalid || level.sceneSourcePath.empty())
+			{
+				throw Diagnostics::Error("Animation selection requires a scene source, valid source index and positive channel count.");
+			}
+			level.requiredAnimation = RequiredSourceAnimation{
+				.sourceIndex = static_cast<std::uint32_t>(index),
+				.name = Strings::UnquoteCopy(TakeField(fields, "AnimationName")),
+				.channelCount = static_cast<std::size_t>(count)
+			};
 		}
 		if (!Strings::TryParseBool(selected, level.bSelected))
 		{
@@ -106,7 +123,7 @@ namespace ProjectCatalogReading
 
 		if (const auto archiveBytes = fields.extract("ArchiveBytes"); !archiveBytes.empty())
 		{
-			pack.archiveBytes = ReadArchiveBytes(archiveBytes.mapped());
+			pack.archiveBytes = ReadCatalogCount(archiveBytes.mapped(), "ArchiveBytes");
 		}
 		return pack;
 	}

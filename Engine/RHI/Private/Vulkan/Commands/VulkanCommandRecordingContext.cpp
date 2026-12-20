@@ -21,14 +21,14 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanCommandRecordingLogger, "RHI.Vulkan.Commands");
 
 VulkanCommandRecordingContext::VulkanCommandRecordingContext(
-    VulkanRhi& rhi,
-    VulkanGpuMemoryAllocator& memoryAllocator,
-    VulkanDescriptorService& descriptorService,
-    std::uint32_t maximumFramesInFlight) noexcept :
-    m_rhi(&rhi),
-    m_memoryAllocator(&memoryAllocator),
-    m_descriptorService(&descriptorService),
-    m_frames(maximumFramesInFlight)
+	VulkanRhi& rhi,
+	VulkanGpuMemoryAllocator& memoryAllocator,
+	VulkanDescriptorService& descriptorService,
+	std::uint32_t maximumFramesInFlight) noexcept :
+	m_rhi(&rhi),
+	m_memoryAllocator(&memoryAllocator),
+	m_descriptorService(&descriptorService),
+	m_frames(maximumFramesInFlight)
 {
 	InitializeSlots();
 }
@@ -76,37 +76,26 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::Acquire(ERhiQueueType qu
 	slot.CommandList->SetRecordingOwner(owner);
 
 	const RhiCommandRecordingLeaseInitialization initialization{
-	    .BackendState = &slot,
-	    .CommandList = slot.CommandList.get(),
-	    .QueueType = queueType,
-	    .FrameSlot = slot.FrameSlot,
-	    .ContextIndex = slot.ContextIndex,
-	    .Owner = owner,
-	    .Begin = &BeginLease,
-	    .Close = &CloseLease,
-	    .Release = &ReleaseLease};
+		.BackendState = &slot,
+		.CommandList = slot.CommandList.get(),
+		.QueueType = queueType,
+		.FrameSlot = slot.FrameSlot,
+		.ContextIndex = slot.ContextIndex,
+		.Owner = owner,
+		.Begin = &BeginLease,
+		.Close = &CloseLease,
+		.Release = &ReleaseLease
+	};
 
 	return RhiCommandRecordingLeaseAccess::Create(initialization);
 }
 
-RhiSubmissionToken VulkanCommandRecordingContext::Submit(
-    RhiCommandRecordingLease&& lease,
-    std::span<const RhiSubmissionToken> waitTokens,
-    VkSemaphore binaryWaitSemaphore,
-    VkPipelineStageFlags binaryWaitStage,
-    VkSemaphore binarySignalSemaphore) noexcept
-{
-	std::array<RhiCommandRecordingLease, 1> leases;
-	leases.front() = std::move(lease);
-	return SubmitBatch(leases, waitTokens, binaryWaitSemaphore, binaryWaitStage, binarySignalSemaphore);
-}
-
 RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
-    std::span<RhiCommandRecordingLease> leases,
-    std::span<const RhiSubmissionToken> waitTokens,
-    VkSemaphore binaryWaitSemaphore,
-    VkPipelineStageFlags binaryWaitStage,
-    VkSemaphore binarySignalSemaphore) noexcept
+	std::span<RhiCommandRecordingLease> leases,
+	std::span<const RhiSubmissionToken> waitTokens,
+	VkSemaphore binaryWaitSemaphore,
+	VkPipelineStageFlags binaryWaitStage,
+	VkSemaphore binarySignalSemaphore) noexcept
 {
 	m_owner.AssertAccess();
 	if (leases.empty() || leases.size() > MaximumContextsPerFrameQueue)
@@ -136,12 +125,13 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 	}
 
 	const RhiSubmissionToken token = m_rhi->GetCommandQueue(queueType).Submit(
-	    VulkanQueueSubmission{
-	        .CommandBuffers = std::span<const VkCommandBuffer>(commandBuffers.data(), leases.size()),
-	        .WaitTokens = waitTokens,
-	        .BinaryWaitSemaphore = binaryWaitSemaphore,
-	        .BinaryWaitStage = binaryWaitStage,
-	        .BinarySignalSemaphore = binarySignalSemaphore});
+		VulkanQueueSubmission{
+			.CommandBuffers = std::span<const VkCommandBuffer>(commandBuffers.data(), leases.size()),
+			.WaitTokens = waitTokens,
+			.BinaryWaitSemaphore = binaryWaitSemaphore,
+			.BinaryWaitStage = binaryWaitStage,
+			.BinarySignalSemaphore = binarySignalSemaphore
+		});
 
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
@@ -173,11 +163,11 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::TakeCurrentGraphicsComma
 }
 
 RhiSubmissionToken VulkanCommandRecordingContext::SubmitCurrentGraphicsCommandList(
-    std::uint32_t frameIndex,
-    std::span<const RhiSubmissionToken> waitTokens,
-    VkSemaphore binaryWaitSemaphore,
-    VkPipelineStageFlags binaryWaitStage,
-    VkSemaphore binarySignalSemaphore) noexcept
+	std::uint32_t frameIndex,
+	std::span<const RhiSubmissionToken> waitTokens,
+	VkSemaphore binaryWaitSemaphore,
+	VkPipelineStageFlags binaryWaitStage,
+	VkSemaphore binarySignalSemaphore) noexcept
 {
 	RhiCommandRecordingLease lease = TakeCurrentGraphicsCommandRecordingLease(frameIndex);
 	if (!lease.IsValid())
@@ -185,7 +175,7 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitCurrentGraphicsCommandLi
 		return {};
 	}
 
-	return Submit(std::move(lease), waitTokens, binaryWaitSemaphore, binaryWaitStage, binarySignalSemaphore);
+	return SubmitBatch(std::span(&lease, 1), waitTokens, binaryWaitSemaphore, binaryWaitStage, binarySignalSemaphore);
 }
 
 void VulkanCommandRecordingContext::CancelFrame(std::uint32_t frameIndex) noexcept
@@ -271,10 +261,11 @@ VulkanCommandRecordingContext::CommandSlot& VulkanCommandRecordingContext::Creat
 void VulkanCommandRecordingContext::CreateCommandPool(CommandSlot& slot)
 {
 	const VkCommandPoolCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT,
-	    .queueFamilyIndex = m_rhi->GetQueueFamilyIndex(slot.QueueType)};
+		.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT,
+		.queueFamilyIndex = m_rhi->GetQueueFamilyIndex(slot.QueueType)
+	};
 
 	const VkResult result = vkCreateCommandPool(m_rhi->GetDevice(), &createInfo, nullptr, &slot.CommandPool);
 	if (!VulkanResult::Succeeded(result))
@@ -287,11 +278,12 @@ void VulkanCommandRecordingContext::CreateCommandPool(CommandSlot& slot)
 void VulkanCommandRecordingContext::AllocateCommandBuffer(CommandSlot& slot)
 {
 	const VkCommandBufferAllocateInfo allocateInfo{
-	    .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-	    .pNext = nullptr,
-	    .commandPool = slot.CommandPool,
-	    .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-	    .commandBufferCount = 1};
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+		.pNext = nullptr,
+		.commandPool = slot.CommandPool,
+		.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+		.commandBufferCount = 1
+	};
 
 	const VkResult result = vkAllocateCommandBuffers(m_rhi->GetDevice(), &allocateInfo, &slot.CommandBuffer);
 	if (!VulkanResult::Succeeded(result))
@@ -333,7 +325,7 @@ void VulkanCommandRecordingContext::NameSlotObjects(const CommandSlot& slot) con
 
 	const std::string descriptorPoolName = std::format("Sparkle Vulkan {} Recording Descriptor Pool Frame {} Context {}", RhiQueueTypeToString(slot.QueueType), slot.FrameSlot, slot.ContextIndex);
 	(void)
-	    VulkanDebugNames::SetObjectName(setObjectName, m_rhi->GetDevice(), VK_OBJECT_TYPE_DESCRIPTOR_POOL, reinterpret_cast<std::uint64_t>(slot.DescriptorPool->GetNativePool()), descriptorPoolName);
+		VulkanDebugNames::SetObjectName(setObjectName, m_rhi->GetDevice(), VK_OBJECT_TYPE_DESCRIPTOR_POOL, reinterpret_cast<std::uint64_t>(slot.DescriptorPool->GetNativePool()), descriptorPoolName);
 }
 
 void VulkanCommandRecordingContext::WaitForFrameStateRetirement(const QueueFrameState& frameState) noexcept
@@ -529,10 +521,10 @@ void VulkanCommandRecordingContext::ReleaseLease(void* state) noexcept
 [[noreturn]] void VulkanCommandRecordingContext::FailExhausted(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
 {
 	SPDLOG_LOGGER_CRITICAL(
-	    g_vulkanCommandRecordingLogger,
-	    "Vulkan {} recording contexts exhausted for frame slot {}.",
-	    RhiQueueTypeToString(queueType),
-	    frameIndex % static_cast<std::uint32_t>(m_frames.size()));
+		g_vulkanCommandRecordingLogger,
+		"Vulkan {} recording contexts exhausted for frame slot {}.",
+		RhiQueueTypeToString(queueType),
+		frameIndex % static_cast<std::uint32_t>(m_frames.size()));
 
 	std::terminate();
 }
@@ -540,12 +532,12 @@ void VulkanCommandRecordingContext::ReleaseLease(void* state) noexcept
 [[noreturn]] void VulkanCommandRecordingContext::FailOwnershipViolation(const CommandSlot& slot, const char* operation) noexcept
 {
 	SPDLOG_LOGGER_CRITICAL(
-	    g_vulkanCommandRecordingLogger,
-	    "Vulkan {} command context {} for frame slot {} cannot {}.",
-	    RhiQueueTypeToString(slot.QueueType),
-	    slot.ContextIndex,
-	    slot.FrameSlot,
-	    operation != nullptr ? operation : "perform the requested operation");
+		g_vulkanCommandRecordingLogger,
+		"Vulkan {} command context {} for frame slot {} cannot {}.",
+		RhiQueueTypeToString(slot.QueueType),
+		slot.ContextIndex,
+		slot.FrameSlot,
+		operation != nullptr ? operation : "perform the requested operation");
 
 	std::terminate();
 }

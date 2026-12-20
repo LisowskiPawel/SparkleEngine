@@ -82,7 +82,7 @@ namespace GltfAnimationImporter
 		clip.channels.push_back({.targetJointIndex = targetJointIndex, .samplerIndex = static_cast<std::uint32_t>(samplerIndex)});
 	}
 
-	ImportedAnimationClip ImportRequiredAnimation(const cgltf_data& data, RequiredSourceAnimation required, const ImportedScene& importedScene)
+	ImportedAnimationClip ImportRequiredAnimation(const cgltf_data& data, const RequiredSourceAnimation& required, const ImportedScene& importedScene)
 	{
 		const auto requiredName = required.name.empty() ? std::string_view("<unnamed>") : required.name;
 		const cgltf_animation* selected = required.sourceIndex < data.animations_count ? &data.animations[required.sourceIndex] : nullptr;

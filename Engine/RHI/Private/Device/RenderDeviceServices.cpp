@@ -14,7 +14,6 @@
 
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
-#include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderDeviceServicesLogger, "RHI.Services");
 
@@ -175,11 +174,6 @@ RhiCommandRecordingLease RenderDeviceServices::AcquireCommandRecordingLease(ERhi
 RhiCommandRecordingLease RenderDeviceServices::TakeCurrentGraphicsCommandRecordingLease() noexcept
 {
 	return GetBackendServices().TakeCurrentGraphicsCommandRecordingLease();
-}
-
-RhiSubmissionToken RenderDeviceServices::SubmitCommandRecordingLease(RhiCommandRecordingLease&& lease, std::span<const RhiSubmissionToken> waitTokens) noexcept
-{
-	return GetBackendServices().SubmitCommandRecordingLease(std::move(lease), waitTokens);
 }
 
 RhiSubmissionToken RenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept

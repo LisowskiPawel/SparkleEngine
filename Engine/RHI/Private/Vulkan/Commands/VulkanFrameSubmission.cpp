@@ -1,5 +1,3 @@
-#include "Vulkan/VulkanPCH.h"
-
 #include "Vulkan/Commands/VulkanFrameSubmission.h"
 
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
@@ -10,10 +8,10 @@
 #include <utility>
 
 VulkanFrameSubmission::VulkanFrameSubmission(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanCommandRecordingContext& commandContext, const std::uint32_t& frameIndex) noexcept :
-    m_rhi(rhi),
-    m_swapChain(swapChain),
-    m_commandContext(commandContext),
-    m_currentFrameIndex(frameIndex)
+	m_rhi(rhi),
+	m_swapChain(swapChain),
+	m_commandContext(commandContext),
+	m_currentFrameIndex(frameIndex)
 {
 }
 
@@ -36,13 +34,6 @@ void VulkanFrameSubmission::ResetPresentation() noexcept
 {
 	m_bHasAcquiredBackBuffer = false;
 	m_bHasConsumedAcquireSemaphore = false;
-}
-
-RhiSubmissionToken VulkanFrameSubmission::Submit(RhiCommandRecordingLease&& lease, std::span<const RhiSubmissionToken> waitTokens) noexcept
-{
-	const ERhiQueueType queueType = lease.GetQueueType();
-	const auto waits = ResolveSubmissionWaits(queueType, ConsumeQueueWaits(queueType, waitTokens));
-	return m_commandContext.Submit(std::move(lease), waits.GetTokens(), waits.AcquireSemaphore, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
 }
 
 RhiSubmissionToken VulkanFrameSubmission::SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
@@ -144,11 +135,11 @@ bool VulkanFrameSubmission::SubmitAndPresent() noexcept
 	const auto waits = ResolveSubmissionWaits(ERhiQueueType::Graphics, ConsumePresentationWaits());
 
 	const RhiSubmissionToken frameToken = m_commandContext.SubmitCurrentGraphicsCommandList(
-	    m_currentFrameIndex,
-	    waits.GetTokens(),
-	    waits.AcquireSemaphore,
-	    VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-	    renderFinishedSemaphore);
+		m_currentFrameIndex,
+		waits.GetTokens(),
+		waits.AcquireSemaphore,
+		VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+		renderFinishedSemaphore);
 
 	return CompletePresentation(frameToken, renderFinishedSemaphore);
 }
