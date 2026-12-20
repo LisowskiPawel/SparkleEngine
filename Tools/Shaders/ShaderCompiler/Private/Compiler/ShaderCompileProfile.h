@@ -8,5 +8,12 @@
 inline constexpr bool bSpirVUseDirectXBufferLayout = true;
 inline constexpr bool bSpirVUseUnknownStorageImageFormat = true;
 
-const char* GetShaderModelProfileName(ShaderTarget target);
+struct ShaderNativeTarget final
+{
+	const char* ShaderModel;
+	const char* VulkanEnvironment;
+	std::uint32_t ModuleVersion;
+};
+
+const ShaderNativeTarget& GetShaderNativeTarget(ShaderTarget target) noexcept;
 std::string BuildShaderTargetProfile(const ShaderCompileRequest& request);

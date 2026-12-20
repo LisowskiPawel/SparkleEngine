@@ -7,19 +7,6 @@
 
 #include <format>
 
-static const char* GetVulkanVersion(ShaderTarget target)
-{
-	switch (target)
-	{
-		case ShaderTarget::SpirV14:
-			return "1.1spirv1.4";
-		case ShaderTarget::SpirV15:
-			return "1.2";
-		default:
-			return "1.3";
-	}
-}
-
 static std::string BuildDxcOptions(const ShaderMakeProducer& producer, ShaderMakeOperation operation)
 {
 	const ShaderCompileRequest& request = producer.Job.Request;
@@ -97,7 +84,7 @@ std::string BuildShaderMakeConfiguration(std::span<const ShaderMakeProducer> pro
 		const ShaderCompileRequest& request = job.Request;
 		const std::string profile = request.UnitKind == ShaderCompileUnitKind::Library ? "lib" : GetShaderStagePrefix(request.Stage);
 		const std::string options = BuildDxcOptions(producer, operation);
-		const std::string shaderModel = std::string(GetShaderModelProfileName(request.Target)).substr(3);
+		const char* shaderModel = GetShaderNativeTarget(request.Target).ShaderModel;
 		configuration += std::format(
 		    "{} -T {} -E {} -m {} -O{} -o {} -X \"{}\"\n",
 		    producer.Input.generic_string(),
@@ -139,7 +126,7 @@ std::vector<std::string> BuildShaderMakeArguments(const ShaderCompileJob& job, s
 	    "--jobs",
 	    std::to_string(workers),
 	    "--vulkanVersion",
-	    GetVulkanVersion(request.Target)};
+	    GetShaderNativeTarget(request.Target).VulkanEnvironment};
 	if (operation == ShaderMakeOperation::Preprocess)
 	{
 		arguments.insert(arguments.end(), {"--outputExt", ".hlsl"});

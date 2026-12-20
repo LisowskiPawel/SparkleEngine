@@ -4,6 +4,7 @@
 #include "Cooking/Compilation/ShaderMake/ShaderMakeProducer.h"
 #include "Compiler/Dxil/DxilDebugArtifacts.h"
 #include "Compiler/Dxil/DxilReflectionExtractor.h"
+#include "Compiler/ShaderCompileProfile.h"
 #include "Compiler/SpirV/SpirVDisassembler.h"
 #include "Compiler/SpirV/SpirVReflectionExtractor.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -14,6 +15,7 @@
 #include <dxcapi.h>
 #include <wrl/client.h>
 #include <algorithm>
+#include <iterator>
 #include <span>
 #include <string>
 #include <utility>
@@ -95,6 +97,7 @@ static std::vector<std::uint8_t> ReadCompilerBytes(const std::filesystem::path& 
 
 static void ValidateTarget(IDxcUtils& utils, const ShaderCompileRequest& request, std::span<const std::uint8_t> code)
 {
+	const auto expectedVersion = GetShaderNativeTarget(request.Target).ModuleVersion;
 	if (IsSpirVTarget(request.Target))
 	{
 		std::uint32_t header[2]{};
@@ -103,8 +106,7 @@ static void ValidateTarget(IDxcUtils& utils, const ShaderCompileRequest& request
 			throw Diagnostics::Error("ShaderMake emitted a truncated SPIR-V header.");
 		}
 		std::memcpy(header, code.data(), sizeof(header));
-		const std::uint32_t minor = request.Target == ShaderTarget::SpirV14 ? 4u : request.Target == ShaderTarget::SpirV15 ? 5u : 6u;
-		if (header[0] != 0x07230203u || header[1] != (0x10000u | (minor << 8u)))
+		if (header[0] != 0x07230203u || header[1] != expectedVersion)
 		{
 			throw Diagnostics::Error("ShaderMake emitted the wrong SPIR-V target version.");
 		}
@@ -121,21 +123,11 @@ static void ValidateTarget(IDxcUtils& utils, const ShaderCompileRequest& request
 	}
 	std::uint32_t version = 0;
 	std::memcpy(&version, program, sizeof(version));
-	const auto targetMinor = static_cast<std::uint32_t>(std::string_view(GetShaderTargetName(request.Target)).back() - '0');
-	const std::uint32_t kind = request.UnitKind == ShaderCompileUnitKind::Library
-		? 6u
-		: request.Stage == ShaderStage::Vertex
-		? 1u
-		: request.Stage == ShaderStage::Pixel
-		? 0u
-		: request.Stage == ShaderStage::Geometry
-		? 2u
-		: request.Stage == ShaderStage::Hull
-		? 3u
-		: request.Stage == ShaderStage::Domain
-		? 4u
-		: 5u;
-	if (version != ((kind << 16u) | 0x60u | targetMinor))
+	constexpr std::uint32_t stageKinds[] = {1, 0, 2, 3, 4, 5};
+	const auto stageIndex = static_cast<std::uint32_t>(request.Stage);
+	const bool bLibrary = request.UnitKind == ShaderCompileUnitKind::Library;
+	const auto kind = bLibrary ? 6u : stageIndex < std::size(stageKinds) ? stageKinds[stageIndex] : 5u;
+	if (version != ((kind << 16u) | expectedVersion))
 	{
 		throw Diagnostics::Error("ShaderMake emitted the wrong DXIL stage or shader model.");
 	}

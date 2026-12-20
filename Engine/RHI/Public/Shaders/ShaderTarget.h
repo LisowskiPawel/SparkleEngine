@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <iterator>
 
 enum class ShaderBinaryFormat : std::uint8_t
 {
@@ -42,32 +43,10 @@ constexpr bool IsShaderTarget(ShaderTarget target) noexcept
 
 constexpr const char* GetShaderTargetName(ShaderTarget target) noexcept
 {
-	switch (target)
-	{
-		case ShaderTarget::DxilSm60:
-			return "DxilSm60";
-		case ShaderTarget::DxilSm61:
-			return "DxilSm61";
-		case ShaderTarget::DxilSm62:
-			return "DxilSm62";
-		case ShaderTarget::DxilSm63:
-			return "DxilSm63";
-		case ShaderTarget::DxilSm64:
-			return "DxilSm64";
-		case ShaderTarget::DxilSm65:
-			return "DxilSm65";
-		case ShaderTarget::DxilSm66:
-			return "DxilSm66";
-		case ShaderTarget::DxilSm67:
-			return "DxilSm67";
-		case ShaderTarget::SpirV14:
-			return "SpirV14";
-		case ShaderTarget::SpirV15:
-			return "SpirV15";
-		case ShaderTarget::SpirV16:
-			return "SpirV16";
-	}
-	return "Unknown";
+	constexpr const char* names[] = {"DxilSm60", "DxilSm61", "DxilSm62", "DxilSm63", "DxilSm64", "DxilSm65", "DxilSm66", "DxilSm67", "SpirV14", "SpirV15", "SpirV16"};
+	static_assert(std::size(names) == static_cast<std::uint16_t>(ShaderTarget::SpirV16) + 1);
+	const auto index = static_cast<std::uint16_t>(target);
+	return index < std::size(names) ? names[index] : "Unknown";
 }
 
 constexpr ShaderBinaryFormat GetShaderBinaryFormat(ShaderTarget target) noexcept

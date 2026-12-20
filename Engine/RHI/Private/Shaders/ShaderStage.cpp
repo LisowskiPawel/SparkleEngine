@@ -2,33 +2,33 @@
 
 #include "Shaders/ShaderStage.h"
 
-#include <array>
+#include <iterator>
 #include <cstddef>
 
 namespace ShaderStageFormatting
 {
-	struct ShaderStageLabel final
+	struct ShaderStageDescription final
 	{
 		ShaderStageMask Mask;
+		const char* Prefix;
 		const char* Label;
 	};
 
-	constexpr std::array<const char*, 12> Prefixes = {"vs", "ps", "gs", "hs", "ds", "cs", "rgs", "miss", "chs", "ahs", "is", "callable"};
-
-	constexpr std::array<ShaderStageLabel, 12> Labels = {{
-	    {ShaderStageMask::Vertex, "Vertex"},
-	    {ShaderStageMask::Pixel, "Pixel"},
-	    {ShaderStageMask::Geometry, "Geometry"},
-	    {ShaderStageMask::Hull, "Hull"},
-	    {ShaderStageMask::Domain, "Domain"},
-	    {ShaderStageMask::Compute, "Compute"},
-	    {ShaderStageMask::RayGeneration, "RayGeneration"},
-	    {ShaderStageMask::Miss, "Miss"},
-	    {ShaderStageMask::ClosestHit, "ClosestHit"},
-	    {ShaderStageMask::AnyHit, "AnyHit"},
-	    {ShaderStageMask::Intersection, "Intersection"},
-	    {ShaderStageMask::Callable, "Callable"},
-	}};
+	constexpr ShaderStageDescription Stages[] = {
+	    {ShaderStageMask::Vertex, "vs", "Vertex"},
+	    {ShaderStageMask::Pixel, "ps", "Pixel"},
+	    {ShaderStageMask::Geometry, "gs", "Geometry"},
+	    {ShaderStageMask::Hull, "hs", "Hull"},
+	    {ShaderStageMask::Domain, "ds", "Domain"},
+	    {ShaderStageMask::Compute, "cs", "Compute"},
+	    {ShaderStageMask::RayGeneration, "rgs", "RayGeneration"},
+	    {ShaderStageMask::Miss, "miss", "Miss"},
+	    {ShaderStageMask::ClosestHit, "chs", "ClosestHit"},
+	    {ShaderStageMask::AnyHit, "ahs", "AnyHit"},
+	    {ShaderStageMask::Intersection, "is", "Intersection"},
+	    {ShaderStageMask::Callable, "callable", "Callable"},
+	};
+	static_assert(std::size(Stages) == static_cast<std::size_t>(ShaderStage::Count));
 }
 
 ShaderStageMask operator|(ShaderStageMask lhs, ShaderStageMask rhs) noexcept
@@ -54,36 +54,8 @@ bool HasAnyShaderStageMask(ShaderStageMask value, ShaderStageMask flags) noexcep
 
 ShaderStageMask ToShaderStageMask(ShaderStage stage) noexcept
 {
-	switch (stage)
-	{
-		case ShaderStage::Vertex:
-			return ShaderStageMask::Vertex;
-		case ShaderStage::Pixel:
-			return ShaderStageMask::Pixel;
-		case ShaderStage::Geometry:
-			return ShaderStageMask::Geometry;
-		case ShaderStage::Hull:
-			return ShaderStageMask::Hull;
-		case ShaderStage::Domain:
-			return ShaderStageMask::Domain;
-		case ShaderStage::Compute:
-			return ShaderStageMask::Compute;
-		case ShaderStage::RayGeneration:
-			return ShaderStageMask::RayGeneration;
-		case ShaderStage::Miss:
-			return ShaderStageMask::Miss;
-		case ShaderStage::ClosestHit:
-			return ShaderStageMask::ClosestHit;
-		case ShaderStage::AnyHit:
-			return ShaderStageMask::AnyHit;
-		case ShaderStage::Intersection:
-			return ShaderStageMask::Intersection;
-		case ShaderStage::Callable:
-			return ShaderStageMask::Callable;
-		case ShaderStage::Count:
-		default:
-			return ShaderStageMask::None;
-	}
+	const auto index = static_cast<std::size_t>(stage);
+	return index < std::size(ShaderStageFormatting::Stages) ? ShaderStageFormatting::Stages[index].Mask : ShaderStageMask::None;
 }
 
 bool IsRayTracingShaderStage(ShaderStage stage) noexcept
@@ -93,11 +65,8 @@ bool IsRayTracingShaderStage(ShaderStage stage) noexcept
 
 const char* GetShaderStagePrefix(ShaderStage stage) noexcept
 {
-	if (stage == ShaderStage::Count)
-	{
-		return "lib";
-	}
-	return ShaderStageFormatting::Prefixes[static_cast<std::size_t>(stage)];
+	const auto index = static_cast<std::size_t>(stage);
+	return index < std::size(ShaderStageFormatting::Stages) ? ShaderStageFormatting::Stages[index].Prefix : "lib";
 }
 
 std::string FormatShaderStageMask(ShaderStageMask mask)
@@ -108,9 +77,9 @@ std::string FormatShaderStageMask(ShaderStageMask mask)
 	}
 
 	std::string result;
-	for (const ShaderStageFormatting::ShaderStageLabel& stageLabel : ShaderStageFormatting::Labels)
+	for (const auto& stage : ShaderStageFormatting::Stages)
 	{
-		if (!HasAnyShaderStageMask(mask, stageLabel.Mask))
+		if (!HasAnyShaderStageMask(mask, stage.Mask))
 		{
 			continue;
 		}
@@ -118,7 +87,7 @@ std::string FormatShaderStageMask(ShaderStageMask mask)
 		{
 			result += '|';
 		}
-		result += stageLabel.Label;
+		result += stage.Label;
 	}
 	return result.empty() ? "None" : result;
 }

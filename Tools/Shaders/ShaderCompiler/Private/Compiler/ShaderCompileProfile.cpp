@@ -5,31 +5,25 @@
 #include "RHI/Public/Shaders/ShaderStage.h"
 
 #include <string>
-#include <string_view>
+#include <iterator>
 
-const char* GetShaderModelProfileName(ShaderTarget target)
+const ShaderNativeTarget& GetShaderNativeTarget(ShaderTarget target) noexcept
 {
-	switch (target)
-	{
-		case ShaderTarget::DxilSm60:
-			return "sm_6_0";
-		case ShaderTarget::DxilSm61:
-			return "sm_6_1";
-		case ShaderTarget::DxilSm62:
-			return "sm_6_2";
-		case ShaderTarget::DxilSm63:
-			return "sm_6_3";
-		case ShaderTarget::DxilSm64:
-			return "sm_6_4";
-		case ShaderTarget::DxilSm65:
-			return "sm_6_5";
-		case ShaderTarget::DxilSm66:
-			return "sm_6_6";
-		case ShaderTarget::DxilSm67:
-			return "sm_6_7";
-		default:
-			return "sm_6_6";
-	}
+	static constexpr ShaderNativeTarget targets[] = {
+	    {"6_0", "1.3", 0x60u},
+	    {"6_1", "1.3", 0x61u},
+	    {"6_2", "1.3", 0x62u},
+	    {"6_3", "1.3", 0x63u},
+	    {"6_4", "1.3", 0x64u},
+	    {"6_5", "1.3", 0x65u},
+	    {"6_6", "1.3", 0x66u},
+	    {"6_7", "1.3", 0x67u},
+	    {"6_6", "1.1spirv1.4", 0x10400u},
+	    {"6_6", "1.2", 0x10500u},
+	    {"6_6", "1.3", 0x10600u}};
+	static_assert(std::size(targets) == static_cast<std::uint16_t>(ShaderTarget::SpirV16) + 1);
+	const auto index = static_cast<std::uint16_t>(IsShaderTarget(target) ? target : kDefaultShaderTarget);
+	return targets[index];
 }
 
 std::string BuildShaderTargetProfile(const ShaderCompileRequest& request)
@@ -38,7 +32,6 @@ std::string BuildShaderTargetProfile(const ShaderCompileRequest& request)
 	profile.reserve(8);
 	profile += request.UnitKind == ShaderCompileUnitKind::Library ? "lib" : GetShaderStagePrefix(request.Stage);
 	profile += '_';
-	const std::string_view shaderModel = GetShaderModelProfileName(request.Target);
-	profile += shaderModel.substr(3);
+	profile += GetShaderNativeTarget(request.Target).ShaderModel;
 	return profile;
 }

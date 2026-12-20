@@ -5,37 +5,14 @@
 
 bool ShaderCompileJob::HasSameCompilerInput(const ShaderCompileJob& other) const noexcept
 {
-	const auto sourceIdentity = std::tie(SourceContentHash, DependencyClosureHash, RequestHash, VirtualDependencies);
-	const auto otherSourceIdentity = std::tie(other.SourceContentHash, other.DependencyClosureHash, other.RequestHash, other.VirtualDependencies);
-	if (sourceIdentity != otherSourceIdentity)
+	const auto identity = [](const ShaderCompileJob& job)
 	{
-		return false;
-	}
-
-	const auto backendIdentity = std::tie(BackendVersion, TargetProfile);
-	const auto otherBackendIdentity = std::tie(other.BackendVersion, other.TargetProfile);
-	if (backendIdentity != otherBackendIdentity)
-	{
-		return false;
-	}
-
-	const auto programIdentity = std::tie(Request.VirtualSourcePath, Request.SourceCode, Request.EntryPoint, Request.Stage, Request.Target, Request.UnitKind, Request.RequiredFeatures);
-
-	const auto otherProgramIdentity = std::tie(
-	    other.Request.VirtualSourcePath,
-	    other.Request.SourceCode,
-	    other.Request.EntryPoint,
-	    other.Request.Stage,
-	    other.Request.Target,
-	    other.Request.UnitKind,
-	    other.Request.RequiredFeatures);
-
-	if (programIdentity != otherProgramIdentity)
-	{
-		return false;
-	}
-
-	const auto options = std::tie(Request.bEnableDebugInfo, Request.bEnableOptimizations, Request.bTreatWarningsAsErrors, Request.bStripDebugInfo);
-	const auto otherOptions = std::tie(other.Request.bEnableDebugInfo, other.Request.bEnableOptimizations, other.Request.bTreatWarningsAsErrors, other.Request.bStripDebugInfo);
-	return options == otherOptions && Request.DescriptorBindingRemaps == other.Request.DescriptorBindingRemaps;
+		const auto& request = job.Request;
+		return std::tuple{
+		    std::tie(job.SourceContentHash, job.DependencyClosureHash, job.RequestHash, job.VirtualDependencies),
+		    std::tie(job.BackendVersion, job.TargetProfile),
+		    std::tie(request.VirtualSourcePath, request.SourceCode, request.EntryPoint, request.Stage, request.Target, request.UnitKind, request.RequiredFeatures),
+		    std::tie(request.bEnableDebugInfo, request.bEnableOptimizations, request.bTreatWarningsAsErrors, request.bStripDebugInfo, request.DescriptorBindingRemaps)};
+	};
+	return identity(*this) == identity(other);
 }
