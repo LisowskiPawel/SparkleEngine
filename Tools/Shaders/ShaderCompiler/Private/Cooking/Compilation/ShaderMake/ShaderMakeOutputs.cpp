@@ -31,10 +31,12 @@ static void RejectReparsePoint(const std::filesystem::path& path)
 	}
 }
 
-static void ValidateShaderMakeTree(const std::filesystem::path& root)
+static std::vector<std::filesystem::path> InspectShaderMakeTree(const std::filesystem::path& root, const std::filesystem::path& expectedCode = {})
 {
 	RejectReparsePoint(root);
 	std::size_t members = 0;
+	bool bFoundCode = false;
+	std::vector<std::filesystem::path> pdbFiles;
 	for (std::filesystem::recursive_directory_iterator entry(root), end; entry != end; ++entry)
 	{
 		RejectReparsePoint(entry->path());
@@ -42,11 +44,37 @@ static void ValidateShaderMakeTree(const std::filesystem::path& root)
 		{
 			throw Diagnostics::Error("ShaderMake producer output exceeds its member/depth limit.");
 		}
-		if (entry->is_regular_file() && entry->file_size() > kMaximumCompilerArtifactBytes)
+		if (!entry->is_regular_file())
+		{
+			continue;
+		}
+		if (entry->file_size() > kMaximumCompilerArtifactBytes)
 		{
 			throw Diagnostics::Error("ShaderMake producer output exceeds its byte limit.");
 		}
+		if (expectedCode.empty())
+		{
+			continue;
+		}
+		const auto extension = entry->path().extension();
+		if (extension == ".dxil" || extension == ".spirv")
+		{
+			if (entry->path() != expectedCode)
+			{
+				throw Diagnostics::Error("ShaderMake emitted code outside its declared producer artifact.");
+			}
+			bFoundCode = true;
+		}
+		else if (extension == ".pdb")
+		{
+			pdbFiles.push_back(entry->path());
+		}
 	}
+	if (!expectedCode.empty() && !bFoundCode)
+	{
+		throw Diagnostics::Error("ShaderMake did not emit the declared producer code artifact.");
+	}
+	return pdbFiles;
 }
 
 static std::vector<std::uint8_t> ReadCompilerBytes(const std::filesystem::path& path)
@@ -113,33 +141,6 @@ static void ValidateTarget(IDxcUtils& utils, const ShaderCompileRequest& request
 	}
 }
 
-static std::vector<std::filesystem::path> InspectShaderMakeArtifacts(const std::filesystem::path& outputDirectory, const std::filesystem::path& expectedCodePath)
-{
-	std::vector<std::filesystem::path> codeFiles;
-	std::vector<std::filesystem::path> pdbFiles;
-	for (const auto& file : std::filesystem::recursive_directory_iterator(outputDirectory))
-	{
-		if (!file.is_regular_file())
-		{
-			continue;
-		}
-		const std::filesystem::path extension = file.path().extension();
-		if (extension == ".dxil" || extension == ".spirv")
-		{
-			codeFiles.push_back(file.path());
-		}
-		if (extension == ".pdb")
-		{
-			pdbFiles.push_back(file.path());
-		}
-	}
-	if (codeFiles.size() != 1u || codeFiles.front() != expectedCodePath)
-	{
-		throw Diagnostics::Error("ShaderMake did not emit exactly the declared producer code artifact.");
-	}
-	return pdbFiles;
-}
-
 static ShaderReflection ReadShaderMakeReflection(const std::filesystem::path& root, const ShaderMakeProducer& producer, IDxcUtils& utils, std::vector<std::uint8_t>& bytecode)
 {
 	const auto& request = producer.Job.Request;
@@ -200,7 +201,7 @@ static ShaderDebugArtifactSet ReadShaderMakeDebugArtifacts(
 	debug.CompilerInputPath = producer.Input;
 	debug.Disassembly = bDxil ? DisassembleDxil(bytecode) : DisassembleSpirV(bytecode);
 	RejectReparsePoint(root / "preprocessed");
-	ValidateShaderMakeTree((root / producer.Preprocessed).parent_path());
+	InspectShaderMakeTree((root / producer.Preprocessed).parent_path());
 	const auto text = ReadCompilerBytes(root / producer.Preprocessed);
 	debug.PreprocessedSource.assign(text.begin(), text.end());
 	if (bDxil)
@@ -221,9 +222,8 @@ ShaderCompileResult ReadShaderMakeOutput(
 	const std::filesystem::path outputDirectory = root / "out" / producer.Name;
 	RejectReparsePoint(root);
 	RejectReparsePoint(root / "out");
-	ValidateShaderMakeTree(outputDirectory);
 	const std::filesystem::path codePath = root / producer.Code;
-	const auto pdbFiles = InspectShaderMakeArtifacts(outputDirectory, codePath);
+	const auto pdbFiles = InspectShaderMakeTree(outputDirectory, codePath);
 	std::vector<std::uint8_t> bytecode = ReadCompilerBytes(codePath);
 	Microsoft::WRL::ComPtr<IDxcUtils> utils;
 	const HRESULT createStatus = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(utils.ReleaseAndGetAddressOf()));

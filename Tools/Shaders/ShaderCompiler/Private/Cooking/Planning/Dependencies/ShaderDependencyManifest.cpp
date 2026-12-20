@@ -1,18 +1,35 @@
 #include "Cooking/Planning/Dependencies/ShaderDependencyManifest.h"
 
+#include "Contracts/ShaderContractCatalog.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Files/FileUtils.h"
 
 #include <algorithm>
 #include <format>
-#include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <string_view>
-#include <unordered_map>
+#include <utility>
 
 static constexpr std::string_view kShaderDependencyManifestHeader = "SparkleShaderDependencies";
+
+static void NormalizeDependencies(ShaderTypeId shaderType, ShaderDependencyRecord& record)
+{
+	if (shaderType == 0 || record.ShaderTypeName.empty() || record.VirtualSourcePath.empty())
+	{
+		throw Diagnostics::Error("Shader dependency metadata contains an incomplete shader record.");
+	}
+
+	auto& paths = record.VirtualDependencies;
+	std::ranges::sort(paths);
+	const auto duplicates = std::ranges::unique(paths);
+	paths.erase(duplicates.begin(), duplicates.end());
+	if (!std::ranges::binary_search(paths, record.VirtualSourcePath))
+	{
+		throw Diagnostics::Error(std::format("Shader dependency metadata for '{}' omits its root virtual source '{}'.", record.ShaderTypeName, record.VirtualSourcePath));
+	}
+}
 
 ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::path& path)
 {
@@ -37,7 +54,6 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 	}
 
 	ShaderDependencyManifest manifest;
-	std::unordered_map<ShaderTypeId, std::size_t> recordIndices;
 	std::string line;
 	while (std::getline(input, line))
 	{
@@ -51,18 +67,14 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 		lineInput >> kind;
 		if (kind == "shader")
 		{
+			ShaderTypeId shaderType = 0;
 			ShaderDependencyRecord record;
-			lineInput >> std::hex >> record.ShaderType >> std::quoted(record.ShaderTypeName) >> std::quoted(record.VirtualSourcePath);
+			lineInput >> std::hex >> shaderType >> std::quoted(record.ShaderTypeName) >> std::quoted(record.VirtualSourcePath);
 			lineInput >> std::ws;
-			const bool bRecordParsedEof = static_cast<bool>(lineInput) && lineInput.eof();
-			const bool bRecordParsed = bRecordParsedEof && (record.ShaderType != 0);
-			const bool bRecordInserted = bRecordParsed && recordIndices.emplace(record.ShaderType, manifest.m_records.size()).second;
-
-			if (!bRecordInserted)
+			if (!lineInput || !lineInput.eof() || shaderType == 0 || !manifest.m_records.try_emplace(shaderType, std::move(record)).second)
 			{
 				throw Diagnostics::Error("Shader dependency metadata contains an invalid or duplicate shader record. Run ShaderCompiler cook.");
 			}
-			manifest.m_records.push_back(std::move(record));
 			continue;
 		}
 
@@ -72,14 +84,12 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 			std::string virtualPath;
 			lineInput >> std::hex >> shaderType >> std::quoted(virtualPath);
 			lineInput >> std::ws;
-			const auto record = recordIndices.find(shaderType);
-			const bool bCompleteLine = lineInput && lineInput.eof();
-			const bool bKnownRecord = record != recordIndices.end();
-			if (!bCompleteLine || !bKnownRecord)
+			const auto record = manifest.m_records.find(shaderType);
+			if (!lineInput || !lineInput.eof() || record == manifest.m_records.end())
 			{
 				throw Diagnostics::Error("Shader dependency metadata contains an orphan dependency. Run ShaderCompiler cook.");
 			}
-			manifest.m_records[record->second].VirtualDependencies.push_back(std::move(virtualPath));
+			record->second.VirtualDependencies.push_back(std::move(virtualPath));
 			continue;
 		}
 
@@ -92,7 +102,10 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 		throw Diagnostics::Error("Shader dependency metadata contains an unknown record. Run ShaderCompiler cook.");
 	}
 
-	manifest.SortAndValidate();
+	for (auto& [shaderType, record] : manifest.m_records)
+	{
+		NormalizeDependencies(shaderType, record);
+	}
 	return manifest;
 }
 
@@ -116,12 +129,12 @@ void ShaderDependencyManifest::Write(const ShaderDependencyManifest& manifest, c
 	auto output = Files::OpenBinaryOutput(path);
 
 	output << kShaderDependencyManifestHeader << "\r\n";
-	for (const ShaderDependencyRecord& record : manifest.m_records)
+	for (const auto& [shaderType, record] : manifest.m_records)
 	{
-		output << "shader " << std::hex << record.ShaderType << ' ' << std::quoted(record.ShaderTypeName) << ' ' << std::quoted(record.VirtualSourcePath) << "\r\n";
+		output << "shader " << std::hex << shaderType << ' ' << std::quoted(record.ShaderTypeName) << ' ' << std::quoted(record.VirtualSourcePath) << "\r\n";
 		for (const std::string& dependency : record.VirtualDependencies)
 		{
-			output << "dependency " << std::hex << record.ShaderType << ' ' << std::quoted(dependency) << "\r\n";
+			output << "dependency " << std::hex << shaderType << ' ' << std::quoted(dependency) << "\r\n";
 		}
 	}
 	Files::CloseBinaryOutput(output, path);
@@ -131,78 +144,29 @@ std::unordered_set<ShaderTypeId> ShaderDependencyManifest::SelectAffectedShaderT
 {
 	std::unordered_set<std::string> changed(changedVirtualPaths.begin(), changedVirtualPaths.end());
 	std::unordered_set<ShaderTypeId> affected;
-	for (const ShaderDependencyRecord& record : m_records)
+	for (const auto& [shaderType, record] : m_records)
 	{
 		const bool bDependencyChanged = std::ranges::any_of(record.VirtualDependencies, [&changed](const std::string& path) { return changed.contains(path); });
 		if (bDependencyChanged)
 		{
-			affected.insert(record.ShaderType);
+			affected.insert(shaderType);
 		}
 	}
 	return affected;
 }
 
-void ShaderDependencyManifest::Replace(ShaderDependencyRecord record)
+void ShaderDependencyManifest::Replace(ShaderTypeId shaderType, ShaderDependencyRecord record)
 {
-	const auto existing = std::ranges::find_if(m_records, [shaderType = record.ShaderType](const ShaderDependencyRecord& candidate) { return candidate.ShaderType == shaderType; });
-	if (existing == m_records.end())
-	{
-		m_records.push_back(std::move(record));
-	}
-	else
-	{
-		*existing = std::move(record);
-	}
+	NormalizeDependencies(shaderType, record);
+	m_records.insert_or_assign(shaderType, std::move(record));
 }
 
-std::size_t ShaderDependencyManifest::RemoveUnregisteredShaderTypes(std::span<const ShaderTypeId> registeredShaderTypes)
+std::size_t ShaderDependencyManifest::ReconcileCatalog(std::span<const ShaderContract> catalog)
 {
-	const bool bTypesSorted = std::ranges::is_sorted(registeredShaderTypes);
-	const bool bTypesUnique = bTypesSorted && std::adjacent_find(registeredShaderTypes.begin(), registeredShaderTypes.end()) == registeredShaderTypes.end();
-
-	if (!bTypesUnique)
+	const std::size_t removed = std::erase_if(m_records, [&catalog](const auto& row) { return !std::ranges::binary_search(catalog, row.first, {}, &ShaderContract::shaderTypeId); });
+	if (m_records.size() != catalog.size())
 	{
-		throw Diagnostics::Error("Current shader catalog identities must be sorted and unique before dependency reconciliation.");
+		throw Diagnostics::Error("Shader dependency metadata does not cover the current registered catalog. Run ShaderCompiler cook to rebuild all shaders.");
 	}
-
-	const std::size_t previousCount = m_records.size();
-	std::erase_if(m_records, [registeredShaderTypes](const ShaderDependencyRecord& record) { return !std::ranges::binary_search(registeredShaderTypes, record.ShaderType); });
-	return previousCount - m_records.size();
-}
-
-bool ShaderDependencyManifest::MatchesShaderTypes(std::span<const ShaderTypeId> shaderTypes) const noexcept
-{
-	return shaderTypes.size() == m_records.size()
-		&& std::equal(shaderTypes.begin(), shaderTypes.end(), m_records.begin(), [](ShaderTypeId shaderType, const ShaderDependencyRecord& record) { return shaderType == record.ShaderType; });
-}
-
-void ShaderDependencyManifest::SortAndValidate()
-{
-	for (ShaderDependencyRecord& record : m_records)
-	{
-		const bool bHasSourceIdentity = !record.ShaderTypeName.empty() && !record.VirtualSourcePath.empty();
-		if (record.ShaderType == 0 || !bHasSourceIdentity)
-		{
-			throw Diagnostics::Error("Shader dependency metadata contains an incomplete shader record.");
-		}
-
-		std::ranges::sort(record.VirtualDependencies);
-		record.VirtualDependencies.erase(std::unique(record.VirtualDependencies.begin(), record.VirtualDependencies.end()), record.VirtualDependencies.end());
-		if (record.VirtualDependencies.empty() || !std::ranges::binary_search(record.VirtualDependencies, record.VirtualSourcePath))
-		{
-			throw Diagnostics::Error(std::format("Shader dependency metadata for '{}' omits its root virtual source '{}'.", record.ShaderTypeName, record.VirtualSourcePath));
-		}
-	}
-
-	std::ranges::sort(m_records, [](const ShaderDependencyRecord& lhs, const ShaderDependencyRecord& rhs) { return lhs.ShaderType < rhs.ShaderType; });
-
-	const auto duplicate = std::adjacent_find(
-		m_records.begin(),
-		m_records.end(),
-		[](const ShaderDependencyRecord& lhs, const ShaderDependencyRecord& rhs) { return lhs.ShaderType == rhs.ShaderType; });
-
-	if (duplicate != m_records.end())
-	{
-		throw Diagnostics::Error("Shader dependency metadata contains duplicate shader type ids.");
-	}
+	return removed;
 }

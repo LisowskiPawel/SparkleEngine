@@ -112,7 +112,7 @@ namespace ShaderArtifactWriter
 		}
 		for (const GlobalShaderMapEntry& entry : map.GetEntries())
 		{
-			if (std::ranges::binary_search(plan.registeredShaderTypes, entry.ShaderType))
+			if (std::ranges::binary_search(plan.catalog, entry.ShaderType, {}, &ShaderContract::shaderTypeId))
 			{
 				entries.try_emplace(std::pair{entry.ShaderType, entry.Target}, EntrySource{.Accepted = &entry});
 			}

@@ -12,12 +12,8 @@
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <algorithm>
-#include <format>
 #include <span>
-#include <string>
-#include <unordered_map>
 #include <utility>
-#include <vector>
 
 static void ValidateTargets(std::span<const ShaderTarget> targets)
 {
@@ -66,41 +62,18 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, std::span<const
 	for (const std::size_t shaderIndex : selectedShaders)
 	{
 		const ShaderContract& shader = plan.catalog[shaderIndex];
+		const std::size_t firstJob = plan.jobs.size();
+		ShaderDependencyRecord record{.ShaderTypeName = shader.shaderName};
 		for (const ShaderTarget target : settings.targets)
 		{
 			ShaderCompileJob job = jobBuilder.Build(settings, shader, target, compilerVersion, plan.sources);
 			job.ShaderIndex = shaderIndex;
+			auto& paths = record.VirtualDependencies;
+			paths.insert(paths.end(), job.VirtualDependencies.begin(), job.VirtualDependencies.end());
 			plan.jobs.push_back(std::move(job));
 		}
-	}
-}
-
-static void BuildDependencyManifest(ShaderCookPipelinePlan& plan)
-{
-	std::unordered_map<ShaderTypeId, ShaderDependencyRecord> records;
-	for (const ShaderCompileJob& job : plan.jobs)
-	{
-		auto [record, bInserted] = records.try_emplace(
-		    job.Request.ShaderType,
-		    ShaderDependencyRecord{.ShaderType = job.Request.ShaderType, .ShaderTypeName = job.Request.ShaderTypeName, .VirtualSourcePath = job.Request.VirtualSourcePath});
-
-		const bool bMatchingRecord = record->second.ShaderTypeName == job.Request.ShaderTypeName && record->second.VirtualSourcePath == job.Request.VirtualSourcePath;
-		if (!bInserted && !bMatchingRecord)
-		{
-			throw Diagnostics::Error(std::format("Shader type '{}' produced conflicting dependency identities.", job.Request.ShaderTypeName));
-		}
-		record->second.VirtualDependencies.insert(record->second.VirtualDependencies.end(), job.VirtualDependencies.begin(), job.VirtualDependencies.end());
-	}
-	for (auto& [shaderType, record] : records)
-	{
-		(void) shaderType;
-		plan.dependencyManifest.Replace(std::move(record));
-	}
-	plan.removedShaderTypeCount = plan.dependencyManifest.RemoveUnregisteredShaderTypes(plan.registeredShaderTypes);
-	plan.dependencyManifest.SortAndValidate();
-	if (!plan.dependencyManifest.MatchesShaderTypes(plan.registeredShaderTypes))
-	{
-		throw Diagnostics::Error("Shader dependency metadata does not cover the current registered catalog. Run ShaderCompiler cook to rebuild all shaders.");
+		record.VirtualSourcePath = plan.jobs[firstJob].Request.VirtualSourcePath;
+		plan.dependencyManifest.Replace(shader.shaderTypeId, std::move(record));
 	}
 }
 
@@ -111,15 +84,10 @@ ShaderCookPipelinePlan BuildShaderCookPlan(const ShaderCookSettings& settings)
 	plan.dependencyManifest = ReadDependencyManifest(settings);
 	plan.catalog = BuildShaderContractCatalog();
 	ValidateShaderContracts(plan.catalog);
-	plan.registeredShaderTypes.reserve(plan.catalog.size());
-	for (const ShaderContract& shader : plan.catalog)
-	{
-		plan.registeredShaderTypes.push_back(shader.shaderTypeId);
-	}
 
 	const auto selectedShaders = SelectShadersForCook(settings, plan.dependencyManifest, plan.catalog);
 	plan.bSelectedFullCatalog = selectedShaders.size() == plan.catalog.size();
 	BuildCompileJobs(settings, selectedShaders, plan);
-	BuildDependencyManifest(plan);
+	plan.removedShaderTypeCount = plan.dependencyManifest.ReconcileCatalog(plan.catalog);
 	return plan;
 }

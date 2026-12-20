@@ -13,7 +13,6 @@ struct ShaderCookPipelinePlan final
 	ShaderContractCatalog catalog;
 	ShaderSourceSnapshot sources;
 	std::vector<ShaderCompileJob> jobs;
-	std::vector<ShaderTypeId> registeredShaderTypes;
 	ShaderDependencyManifest dependencyManifest;
 	std::size_t removedShaderTypeCount = 0;
 	bool bSelectedFullCatalog = false;
