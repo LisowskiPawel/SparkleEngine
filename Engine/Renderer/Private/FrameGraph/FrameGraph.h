@@ -181,7 +181,6 @@ private:
 
 	void PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept;
 	void BuildTransientMaterializationPlan(FrameGraphPlan& plan) const noexcept;
-	FrameGraphTransientResourcePlan BuildTransientResourcePlan(const FrameGraphResourceMetadata& resourceMetadata, const FrameGraphPlan& plan) const noexcept;
 	void EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept;
 	void SyncImportedColorViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept;
 	void SyncImportedDepthViews(FrameGraphResourceHandle handle, const FrameGraphResourceMetadata& metadata, FrameGraphResourceAccess& access) const noexcept;
@@ -207,7 +206,7 @@ private:
 	void BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiResourceHandle resource, ResourceState currentState) noexcept;
 	static void FailPersistentBinding(FrameGraphResourceHandle handle, PersistentResourceType type, std::string_view name, ResourceState state, bool bHasResource) noexcept;
 
-	FrameGraphResourceHandle AllocateDynamicResourceHandle() noexcept;
+	void TrackNewResource(FrameGraphResourceHandle handle, ResourceState initialState) noexcept;
 	FrameGraphResourceHandle FindResourceByName(std::string_view name, FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership) const noexcept;
 
 	struct TextureHistoryRecord
@@ -255,7 +254,6 @@ private:
 	FrameGraphPlan m_compiledPlan;
 	mutable std::vector<RhiSubmissionToken> m_submissionBatchTokens;
 	std::vector<FrameGraphProductRoot> m_productRoots;
-	std::uint32_t m_nextDynamicResourceIndex = 0;
 	mutable std::vector<TextureHistoryRecord> m_textureHistories;
 	mutable std::unique_ptr<FrameGraphTransientAllocator> m_transientAllocator;
 	std::vector<std::unique_ptr<AllocatedParameterInstanceBase>> m_allocatedParameterInstances;

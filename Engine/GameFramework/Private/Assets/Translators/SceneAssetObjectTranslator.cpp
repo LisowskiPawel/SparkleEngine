@@ -37,7 +37,8 @@ namespace Assets
 
 	SceneLightDesc BuildSceneAssetLight(const CookedSceneLightRecord& light)
 	{
-		return {.common = {.name = light.name, .worldTransform = light.worldTransform, .color = light.color, .bVisible = (light.flags & 1u) != 0u}, .payload = BuildPayload(light)};
+		const bool bVisible = (light.flags & kCookedSceneLightVisible) != 0u;
+		return {.common = {.name = light.name, .worldTransform = light.worldTransform, .color = light.color, .bVisible = bVisible}, .payload = BuildPayload(light)};
 	}
 
 	SceneCameraEntry BuildSceneAssetCamera(const CookedSceneCameraRecord& cameraRecord)

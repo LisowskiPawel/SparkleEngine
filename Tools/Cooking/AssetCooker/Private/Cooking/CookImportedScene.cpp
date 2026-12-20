@@ -6,11 +6,13 @@
 #include "SceneCooker.h"
 #include "SourceSceneImporter.h"
 
+#include <utility>
+
 CookedSceneBuild CookImportedScene(ImportedScene& importedScene, std::string_view sourceId)
 {
 	CookedSceneBuild build;
 	build.outputs.meshAssets = CookedMeshAssetBuilder::BuildMeshAssets(importedScene.meshPrimitives, sourceId);
 	build.outputs.materialAssets = MaterialCooker::BuildMaterialAssets(importedScene.materials, sourceId);
-	SceneCooker::BuildManifest(importedScene, sourceId, build);
+	SceneCooker::BuildManifest(std::move(importedScene), sourceId, build);
 	return build;
 }

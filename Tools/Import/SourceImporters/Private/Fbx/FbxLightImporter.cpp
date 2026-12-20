@@ -3,6 +3,7 @@
 #include "Assimp/AssimpNodeTransformConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Math/WorldCoordinateSystem.h"
+#include "Types/ImportedSceneName.h"
 
 #include <DirectXMath.h>
 
@@ -10,26 +11,24 @@
 #include <format>
 #include <limits>
 
-static ImportedLightKind ToImportedLightKind(aiLightSourceType type) noexcept
+static SceneLightKind ReadLightKind(aiLightSourceType type) noexcept
 {
 	switch (type)
 	{
 		case aiLightSource_DIRECTIONAL:
-			return ImportedLightKind::Directional;
+			return SceneLightKind::Directional;
 		case aiLightSource_POINT:
-			return ImportedLightKind::Point;
+			return SceneLightKind::Point;
 		case aiLightSource_SPOT:
-			return ImportedLightKind::Spot;
+			return SceneLightKind::Spot;
 		case aiLightSource_AREA:
-			return ImportedLightKind::Rect;
-		case aiLightSource_AMBIENT:
-		case aiLightSource_UNDEFINED:
+			return SceneLightKind::Rect;
 		default:
-			return ImportedLightKind::Unknown;
+			return SceneLightKind::Unknown;
 	}
 }
 
-static void ApplyPhotometry(const aiLight& source, float metersPerUnit, ImportedLight& light)
+static void ApplyPhotometry(const aiLight& source, float metersPerUnit, Assets::CookedSceneLightRecord& light)
 {
 	const float peak = std::max({source.mColorDiffuse.r, source.mColorDiffuse.g, source.mColorDiffuse.b});
 	if (peak > 0.0f)
@@ -46,26 +45,26 @@ static void ApplyPhotometry(const aiLight& source, float metersPerUnit, Imported
 	light.distanceAttenuationCoefficients = {};
 	switch (light.kind)
 	{
-		case ImportedLightKind::Directional:
+		case SceneLightKind::Directional:
 			light.illuminance = peak;
 			break;
-		case ImportedLightKind::Point:
-		case ImportedLightKind::Spot:
+		case SceneLightKind::Point:
+		case SceneLightKind::Spot:
 			light.luminousIntensity = peak;
 			light.distanceAttenuationCoefficients = {source.mAttenuationConstant, source.mAttenuationLinear / metersPerUnit, source.mAttenuationQuadratic / (metersPerUnit * metersPerUnit)};
 			break;
-		case ImportedLightKind::Rect:
+		case SceneLightKind::Rect:
 			light.luminance = peak;
 			break;
-		case ImportedLightKind::Unknown:
+		case SceneLightKind::Unknown:
 			break;
 	}
 }
 
-static void ApplyWorldPose(const aiLight& source, const aiNode& node, float metersPerUnit, ImportedLight& light)
+static void ApplyWorldPose(const aiLight& source, const aiNode& node, float metersPerUnit, Assets::CookedSceneLightRecord& light)
 {
 	using namespace DirectX;
-	light.worldTransform = light.kind == ImportedLightKind::Point
+	light.worldTransform = light.kind == SceneLightKind::Point
 		? AssimpNodeTransformConverter::BuildNodeAttachedTranslation(node, source.mPosition, metersPerUnit)
 		: AssimpNodeTransformConverter::BuildNodeAttachedOrientation(node, source.mPosition, source.mDirection, source.mUp, metersPerUnit);
 	const XMMATRIX world = XMLoadFloat4x4(&light.worldTransform);
@@ -82,14 +81,15 @@ void FbxLightImporter::ImportLights(const aiScene& scene, float sourceMetersPerU
 	{
 		const aiLight* sourceLight = scene.mLights[lightIndex];
 		const aiNode* node = sourceLight != nullptr ? scene.mRootNode->FindNode(sourceLight->mName) : nullptr;
-		const ImportedLightKind kind = sourceLight != nullptr ? ToImportedLightKind(sourceLight->mType) : ImportedLightKind::Unknown;
-		if (sourceLight == nullptr || sourceLight->mName.length == 0 || node == nullptr || kind == ImportedLightKind::Unknown)
+		const SceneLightKind kind = sourceLight ? ReadLightKind(sourceLight->mType) : SceneLightKind::Unknown;
+		const bool bHasName = sourceLight && sourceLight->mName.length != 0;
+		const bool bValidAttachment = bHasName && node;
+		if (!bValidAttachment || kind == SceneLightKind::Unknown)
 		{
 			throw Diagnostics::Error(std::format("FBX light {} has incomplete source data or an unsupported kind.", lightIndex));
 		}
 
-		ImportedLight light;
-		light.name = sourceLight->mName.C_Str();
+		Assets::CookedSceneLightRecord light;
 		light.kind = kind;
 		light.sourceNodeIndex = AssimpNodeTransformConverter::FindNodeIndex(scene, *node);
 		light.innerAngleRadians = sourceLight->mAngleInnerCone;
@@ -98,10 +98,12 @@ void FbxLightImporter::ImportLights(const aiScene& scene, float sourceMetersPerU
 		light.height = sourceLight->mSize.y * sourceMetersPerUnit;
 		if (light.sourceNodeIndex == (std::numeric_limits<std::uint32_t>::max)())
 		{
-			throw Diagnostics::Error(std::format("FBX light '{}' has no source node index.", light.name));
+			throw Diagnostics::Error(std::format("FBX light '{}' has no source node index.", sourceLight->mName.C_Str()));
 		}
 		ApplyPhotometry(*sourceLight, sourceMetersPerUnit, light);
 		ApplyWorldPose(*sourceLight, *node, sourceMetersPerUnit, light);
-		importedScene.lights.push_back(std::move(light));
+		WriteImportedSceneName(light.name, sourceLight->mName.C_Str(), "FBX light", lightIndex);
+		light.flags = Assets::kCookedSceneLightVisible;
+		importedScene.lights.push_back(light);
 	}
 }

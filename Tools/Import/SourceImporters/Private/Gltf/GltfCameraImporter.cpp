@@ -1,8 +1,7 @@
-#include "PCH.h"
-
 #include "Gltf/GltfCameraImporter.h"
 
 #include "Gltf/GltfCoordinateConverter.h"
+#include "Types/ImportedSceneName.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cgltf.h>
@@ -14,21 +13,6 @@
 
 namespace GltfCameraImporter
 {
-	static std::string ResolveCameraName(const cgltf_node& node)
-	{
-		if (node.name != nullptr && node.name[0] != '\0')
-		{
-			return node.name;
-		}
-
-		if (node.camera != nullptr && node.camera->name != nullptr && node.camera->name[0] != '\0')
-		{
-			return node.camera->name;
-		}
-
-		return {};
-	}
-
 	void ImportCameras(const cgltf_data& data, ImportedScene& importedScene)
 	{
 		importedScene.cameras.reserve(data.cameras_count);
@@ -40,8 +24,8 @@ namespace GltfCameraImporter
 				continue;
 			}
 
-			ImportedCamera camera;
-			camera.name = ResolveCameraName(node);
+			Assets::CookedSceneCameraRecord camera;
+			camera.projectionKind = Assets::CookedSceneCameraProjectionKind::Perspective;
 			camera.sourceNodeIndex = static_cast<std::uint32_t>(nodeIndex);
 			DirectX::XMStoreFloat4x4(&camera.worldTransform, GltfCoordinateConverter::ComputeCameraOrLightWorldTransform(node));
 
@@ -75,7 +59,9 @@ namespace GltfCameraImporter
 			camera.fovYRadians = perspective.yfov;
 			camera.nearZ = perspective.znear;
 			camera.farZ = perspective.zfar;
-			importedScene.cameras.push_back(std::move(camera));
+			const auto name = ResolveImportedSceneName(node.name, sourceCamera.name);
+			WriteImportedSceneName(camera.name, name, "glTF camera", nodeIndex);
+			importedScene.cameras.push_back(camera);
 		}
 	}
 }

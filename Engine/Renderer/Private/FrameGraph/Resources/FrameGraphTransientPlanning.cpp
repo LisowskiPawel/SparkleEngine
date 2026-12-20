@@ -96,9 +96,8 @@ void FrameGraph::BuildTransientMaterializationPlan(FrameGraphPlan& plan) const n
 {
 	plan.transients.resources.clear();
 
-	for (const FrameGraphResourceHandle handle : m_resourceRegistry.GetRegisteredHandles())
+	for (const FrameGraphResourceMetadata& resourceMetadata : m_resourceRegistry.GetResources())
 	{
-		const FrameGraphResourceMetadata& resourceMetadata = m_resourceRegistry.GetMetadata(handle);
 		if (resourceMetadata.ownership != FrameGraphResourceOwnership::Transient)
 		{
 			continue;

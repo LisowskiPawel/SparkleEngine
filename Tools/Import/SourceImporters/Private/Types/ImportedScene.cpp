@@ -1,8 +1,29 @@
-#include "PCH.h"
-
 #include "Types/ImportedScene.h"
+#include "Types/ImportedSceneName.h"
+#include "Core/Public/Diagnostics/Error.h"
 
+#include <algorithm>
+#include <format>
 #include <limits>
+
+std::string_view ResolveImportedSceneName(const char* preferred, const char* fallback)
+{
+	if (preferred && *preferred)
+	{
+		return preferred;
+	}
+	return fallback ? std::string_view(fallback) : std::string_view{};
+}
+
+void WriteImportedSceneName(std::span<char> destination, std::string_view name, std::string_view kind, std::size_t index)
+{
+	if (name.size() >= destination.size())
+	{
+		throw Diagnostics::Error(std::format("Imported {} {} name exceeds the cooked limit of {} bytes.", kind, index, destination.size() - 1));
+	}
+	std::ranges::copy(name, destination.begin());
+	destination[name.size()] = '\0';
+}
 
 ImportedMeshPrimitiveIndex ImportedScene::FindMeshPrimitive(std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex) const noexcept
 {

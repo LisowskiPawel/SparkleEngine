@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 
@@ -6,14 +5,13 @@
 #include "Renderer/Private/FrameGraph/Resources/FrameGraphTransientAllocator.h"
 
 #include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "Window/Window.h"
 
 FrameGraph::AllocatedParameterInstanceBase::~AllocatedParameterInstanceBase() noexcept = default;
 
 FrameGraph::FrameGraph(RenderHardwareInterface& renderHardwareInterface, Window& window) :
-    m_renderHardwareInterface(renderHardwareInterface),
-    m_window(window),
-    m_transientAllocator(std::make_unique<FrameGraphTransientAllocator>(renderHardwareInterface))
+	m_renderHardwareInterface(renderHardwareInterface),
+	m_window(window),
+	m_transientAllocator(std::make_unique<FrameGraphTransientAllocator>(renderHardwareInterface))
 {
 }
 
@@ -99,12 +97,11 @@ void FrameGraph::UpdateTrackedResourceState(FrameGraphResourceHandle handle, Res
 
 FrameGraphResourceHandle FrameGraph::FindResourceByName(std::string_view name, FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership) const noexcept
 {
-	for (FrameGraphResourceHandle handle : m_resourceRegistry.GetRegisteredHandles())
+	for (const FrameGraphResourceMetadata& metadata : m_resourceRegistry.GetResources())
 	{
-		const auto& metadata = m_resourceRegistry.GetMetadata(handle);
 		if (metadata.debugName == name && metadata.kind == kind && metadata.ownership == ownership)
 		{
-			return handle;
+			return metadata.handle;
 		}
 	}
 	return FrameGraphResourceHandle::Invalid();

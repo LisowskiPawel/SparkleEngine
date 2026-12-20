@@ -1,11 +1,10 @@
 #include "Gltf/Materials/GltfMaterialVariantImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Types/ImportedSceneName.h"
 
 #include <cgltf.h>
 
-#include <cstdint>
 #include <format>
-#include <utility>
 
 static void ImportVariantSet(const cgltf_data& data, ImportedScene& importedScene)
 {
@@ -17,9 +16,8 @@ static void ImportVariantSet(const cgltf_data& data, ImportedScene& importedScen
 			throw Diagnostics::Error(std::format("glTF material variant {} has no name.", variantIndex));
 		}
 
-		ImportedMaterialVariant importedVariant;
-		importedVariant.name = data.variants[variantIndex].name;
-		importedScene.materialVariants.push_back(std::move(importedVariant));
+		auto& variant = importedScene.materialVariants.emplace_back();
+		WriteImportedSceneName(variant.name, data.variants[variantIndex].name, "glTF material variant", variantIndex);
 	}
 }
 
@@ -30,6 +28,10 @@ static void ImportPrimitiveMappings(const cgltf_data& data, const cgltf_primitiv
 		return;
 	}
 	const auto importedPrimitive = importedScene.FindMeshPrimitive(sourceMeshIndex, sourcePrimitiveIndex);
+	if (importedPrimitive == kInvalidImportedMeshPrimitiveIndex)
+	{
+		throw Diagnostics::Error(std::format("glTF mesh {} primitive {} has material variants but no imported geometry.", sourceMeshIndex, sourcePrimitiveIndex));
+	}
 	for (cgltf_size mappingIndex = 0; mappingIndex < primitive.mappings_count; ++mappingIndex)
 	{
 		const cgltf_material_mapping& mapping = primitive.mappings[mappingIndex];
@@ -45,11 +47,8 @@ static void ImportPrimitiveMappings(const cgltf_data& data, const cgltf_primitiv
 			throw Diagnostics::Error(std::format("glTF mesh {} primitive {} material-variant mapping {} references an unknown variant.", sourceMeshIndex, sourcePrimitiveIndex, mappingIndex));
 		}
 
-		ImportedMaterialVariantMapping importedMapping;
-		importedMapping.primitiveIndex = importedPrimitive;
-		importedMapping.variantIndex = static_cast<ImportedMaterialVariantIndex>(sourceVariantIndex);
-		importedMapping.materialIndex = static_cast<ImportedMaterialIndex>(materialIndex);
-		importedScene.materialVariantMappings.push_back(importedMapping);
+		importedScene.materialVariantMappings.push_back(
+			{.meshAssetIndex = importedPrimitive, .variantIndex = static_cast<std::uint32_t>(sourceVariantIndex), .materialAssetIndex = static_cast<ImportedMaterialIndex>(materialIndex)});
 	}
 }
 

@@ -1,15 +1,12 @@
 #pragma once
 
-#include "ImportedCamera.h"
 #include "ImportedAnimation.h"
 #include "ImportedGeometry.h"
-#include "ImportedLight.h"
 #include "ImportedMaterial.h"
-#include "ImportedMaterialVariant.h"
 #include "ImportedSkin.h"
 #include "SourceFileDependency.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
 
-#include <filesystem>
 #include <optional>
 #include <vector>
 #include <utility>
@@ -19,12 +16,12 @@ struct ImportedScene
 	std::vector<ImportedMeshPrimitive> meshPrimitives;
 	std::vector<ImportedMeshInstance> meshInstances;
 	std::vector<ImportedMeshInstanceGroup> meshInstanceGroups;
-	std::vector<ImportedCamera> cameras;
-	std::vector<ImportedLight> lights;
+	std::vector<Assets::CookedSceneCameraRecord> cameras;
+	std::vector<Assets::CookedSceneLightRecord> lights;
 	std::optional<ImportedAnimationClip> animation;
 	std::vector<ImportedMaterial> materials;
-	std::vector<ImportedMaterialVariant> materialVariants;
-	std::vector<ImportedMaterialVariantMapping> materialVariantMappings;
+	std::vector<Assets::CookedSceneMaterialVariantRecord> materialVariants;
+	std::vector<Assets::CookedSceneMaterialVariantMappingRecord> materialVariantMappings;
 	std::vector<ImportedSkeleton> skeletons;
 	std::vector<SourceFileDependency> sourceFiles;
 

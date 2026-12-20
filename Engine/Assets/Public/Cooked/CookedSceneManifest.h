@@ -72,6 +72,7 @@ namespace Assets
 
 	inline constexpr std::uint32_t kCookedSceneLightNameCapacity = 64;
 	inline constexpr std::uint32_t kInvalidCookedSceneLightSourceNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
+	inline constexpr std::uint32_t kCookedSceneLightVisible = 1u;
 
 	struct CookedSceneLightRecord
 	{

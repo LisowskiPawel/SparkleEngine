@@ -61,25 +61,11 @@ void FrameGraphCompiler::InitializeCompilation() noexcept
 void FrameGraphCompiler::BuildCompiledPlanResources() noexcept
 {
 	m_plan.resources.clear();
-	m_plan.resources.reserve(m_resourceRegistry.GetRegisteredHandles().size());
+	m_plan.resources.reserve(m_resourceRegistry.GetResources().size());
 
-	const std::vector<FrameGraphResourceHandle>& registeredHandles = m_resourceRegistry.GetRegisteredHandles();
-	for (std::size_t resourceIndex = 0; resourceIndex < registeredHandles.size(); ++resourceIndex)
+	for (const FrameGraphResourceMetadata& entry : m_resourceRegistry.GetResources())
 	{
-		const FrameGraphResourceHandle handle = registeredHandles[resourceIndex];
-		assert(handle.index == resourceIndex && "FrameGraph resources must be registered in monotonically increasing handle order.");
-		const FrameGraphResourceMetadata& entry = m_resourceRegistry.GetMetadata(handle);
-
-		m_plan.resources.push_back(
-			FrameGraphResourceNode{
-				.index = static_cast<FrameGraphResourceIndex>(resourceIndex),
-				.handle = entry.handle,
-				.kind = entry.kind,
-				.ownership = entry.ownership,
-				.initialState = entry.initialState,
-				.finalState = entry.finalState,
-				.debugName = entry.debugName
-			});
+		m_plan.resources.push_back(FrameGraphResourceNode{.handle = entry.handle, .kind = entry.kind, .ownership = entry.ownership, .finalState = entry.finalState});
 	}
 }
 

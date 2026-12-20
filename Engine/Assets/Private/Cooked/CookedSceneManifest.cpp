@@ -114,7 +114,7 @@ namespace Assets
 	static bool IsValidLight(const CookedSceneLightRecord& light)
 	{
 		const bool bValidIdentity = light.sourceNodeIndex != kInvalidCookedSceneLightSourceNodeIndex && Strings::IsNullTerminated(light.name);
-		const bool bValidProperties = (light.flags & ~1u) == 0u && light.kind < SceneLightKind::Unknown;
+		const bool bValidProperties = (light.flags & ~kCookedSceneLightVisible) == 0u && light.kind < SceneLightKind::Unknown;
 		return bValidIdentity && bValidProperties;
 	}
 

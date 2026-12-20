@@ -1,17 +1,15 @@
-#include "PCH.h"
 #include "SceneCooker.h"
 #include "CookedSceneBuild.h"
 #include "Animations/CookedAnimationAssetBuilder.h"
-#include "Cameras/CookedSceneCameraBuilder.h"
 #include "Instances/CookedSceneInstanceBuilder.h"
-#include "Lights/CookedSceneLightBuilder.h"
-#include "MaterialVariants/CookedSceneMaterialVariantBuilder.h"
 #include "Skeletons/CookedSceneSkeletonBuilder.h"
 #include "Types/ImportedScene.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/HashUtils.h"
 
-void SceneCooker::BuildManifest(const ImportedScene& importedScene, std::string_view sourceId, CookedSceneBuild& outBuild)
+#include <utility>
+
+void SceneCooker::BuildManifest(ImportedScene&& importedScene, std::string_view sourceId, CookedSceneBuild& outBuild)
 {
 	outBuild.sourceInstanceId = Hash::Fnv1a64(sourceId);
 	if (outBuild.sourceInstanceId == 0)
@@ -32,7 +30,8 @@ void SceneCooker::BuildManifest(const ImportedScene& importedScene, std::string_
 	CookedSceneSkeletonBuilder::BuildSkeletons(importedScene, sourceId, outBuild);
 	CookedAnimationAssetBuilder::Build(importedScene, sourceId, outBuild);
 	CookedSceneInstanceBuilder::BuildInstances(importedScene, outBuild);
-	CookedSceneMaterialVariantBuilder::BuildMaterialVariants(importedScene, outBuild);
-	CookedSceneCameraBuilder::BuildCameras(importedScene.cameras, outBuild.manifest.cameras);
-	CookedSceneLightBuilder::BuildLights(importedScene.lights, outBuild.manifest.lights);
+	outBuild.manifest.materialVariants = std::move(importedScene.materialVariants);
+	outBuild.manifest.materialVariantMappings = std::move(importedScene.materialVariantMappings);
+	outBuild.manifest.cameras = std::move(importedScene.cameras);
+	outBuild.manifest.lights = std::move(importedScene.lights);
 }

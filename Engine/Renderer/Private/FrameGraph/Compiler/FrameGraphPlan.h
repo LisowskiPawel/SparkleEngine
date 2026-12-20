@@ -15,10 +15,9 @@
 #include <vector>
 
 using FrameGraphPassIndex = std::uint32_t;
-using FrameGraphResourceIndex = std::uint32_t;
 
 static constexpr FrameGraphPassIndex INVALID_FRAME_GRAPH_PASS_INDEX = static_cast<FrameGraphPassIndex>(-1);
-static constexpr FrameGraphResourceIndex INVALID_FRAME_GRAPH_RESOURCE_INDEX = static_cast<FrameGraphResourceIndex>(-1);
+static constexpr std::uint32_t INVALID_FRAME_GRAPH_RESOURCE_INDEX = FrameGraphResourceHandle::INVALID_INDEX;
 
 enum class FrameGraphPassExecutionModel : std::uint8_t
 {
@@ -92,15 +91,12 @@ struct FrameGraphSubmissionBatch final
 
 struct FrameGraphResourceNode
 {
-	FrameGraphResourceIndex index = INVALID_FRAME_GRAPH_RESOURCE_INDEX;
 	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
 	FrameGraphResourceKind kind = FrameGraphResourceKind::BackBuffer;
 	FrameGraphResourceOwnership ownership = FrameGraphResourceOwnership::Transient;
-	ResourceState initialState = ResourceState::Common;
 	ResourceState planningStartState = ResourceState::Common;
 	ResourceState finalState = ResourceState::Common;
 	ResourceState currentState = ResourceState::Common;
-	std::string debugName;
 	bool bPendingAccelerationStructureBarrier = false;
 	FrameGraphPassIndex lastWriterPass = INVALID_FRAME_GRAPH_PASS_INDEX;
 	std::vector<FrameGraphPassIndex> readersSinceLastWrite;

@@ -53,11 +53,8 @@ FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc
 	{
 		return FrameGraphTextureHandle{existing};
 	}
-	const FrameGraphResourceHandle handle = AllocateDynamicResourceHandle();
-	m_resourceRegistry.RegisterBackBuffer(handle, resolvedDesc, initialState);
-	m_resourceStateTracker.RegisterResource(handle, initialState);
-	m_resourceStateTracker.UpdateCurrentState(handle, initialState);
-	m_resourceResolver.ClearResolvedAccess(handle);
+	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterTexture(resolvedDesc, FrameGraphResourceKind::BackBuffer, FrameGraphResourceOwnership::Imported, initialState);
+	TrackNewResource(handle, initialState);
 	return FrameGraphTextureHandle{handle};
 }
 
@@ -69,11 +66,8 @@ FrameGraphTextureHandle FrameGraph::ReservePersistentTexture(const FrameGraphTex
 	{
 		return FrameGraphTextureHandle{existing};
 	}
-	const FrameGraphResourceHandle handle = AllocateDynamicResourceHandle();
-	m_resourceRegistry.RegisterPersistentTexture(handle, resolvedDesc, ResolveTextureResourceKind(desc.kind), initialState);
-	m_resourceStateTracker.RegisterResource(handle, initialState);
-	m_resourceStateTracker.UpdateCurrentState(handle, initialState);
-	m_resourceResolver.ClearResolvedAccess(handle);
+	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterTexture(resolvedDesc, ResolveTextureResourceKind(desc.kind), FrameGraphResourceOwnership::ExternalPersistent, initialState);
+	TrackNewResource(handle, initialState);
 	return FrameGraphTextureHandle{handle};
 }
 
@@ -92,10 +86,8 @@ FrameGraphTextureHandle FrameGraph::CreateTexture(const FrameGraphTextureDesc& d
 
 		return FrameGraphTextureHandle{existing};
 	}
-	const FrameGraphResourceHandle handle = AllocateDynamicResourceHandle();
-	m_resourceRegistry.RegisterTransientTexture(handle, resolvedDesc, kind, ResourceState::Undefined);
-	m_resourceStateTracker.RegisterResource(handle, ResourceState::Undefined);
-	m_resourceResolver.ClearResolvedAccess(handle);
+	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterTexture(resolvedDesc, kind, FrameGraphResourceOwnership::Transient, ResourceState::Undefined);
+	TrackNewResource(handle, ResourceState::Undefined);
 	return FrameGraphTextureHandle{handle};
 }
 
@@ -109,10 +101,8 @@ FrameGraphBufferHandle FrameGraph::CreateBuffer(const FrameGraphBufferDesc& desc
 		assert(stored.sizeInBytes == resolvedDesc.sizeInBytes && stored.strideInBytes == resolvedDesc.strideInBytes);
 		return FrameGraphBufferHandle{existing};
 	}
-	const FrameGraphResourceHandle handle = AllocateDynamicResourceHandle();
-	m_resourceRegistry.RegisterTransientBuffer(handle, resolvedDesc, ResourceState::Common);
-	m_resourceStateTracker.RegisterResource(handle, ResourceState::Common);
-	m_resourceResolver.ClearResolvedAccess(handle);
+	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterBuffer(resolvedDesc, FrameGraphResourceOwnership::Transient, ResourceState::Common);
+	TrackNewResource(handle, ResourceState::Common);
 	return FrameGraphBufferHandle{handle};
 }
 
@@ -124,11 +114,8 @@ FrameGraphBufferHandle FrameGraph::ReservePersistentBuffer(const FrameGraphBuffe
 	{
 		return FrameGraphBufferHandle{existing};
 	}
-	const FrameGraphResourceHandle handle = AllocateDynamicResourceHandle();
-	m_resourceRegistry.RegisterPersistentBuffer(handle, resolvedDesc, initialState);
-	m_resourceStateTracker.RegisterResource(handle, initialState);
-	m_resourceStateTracker.UpdateCurrentState(handle, initialState);
-	m_resourceResolver.ClearResolvedAccess(handle);
+	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterBuffer(resolvedDesc, FrameGraphResourceOwnership::ExternalPersistent, initialState);
+	TrackNewResource(handle, initialState);
 	return FrameGraphBufferHandle{handle};
 }
 
@@ -140,11 +127,8 @@ FrameGraphAccelerationStructureHandle FrameGraph::ReservePersistentAccelerationS
 	{
 		return FrameGraphAccelerationStructureHandle{existing};
 	}
-	const FrameGraphResourceHandle handle = AllocateDynamicResourceHandle();
-	m_resourceRegistry.RegisterPersistentAccelerationStructure(handle, resolvedName, initialState);
-	m_resourceStateTracker.RegisterResource(handle, initialState);
-	m_resourceStateTracker.UpdateCurrentState(handle, initialState);
-	m_resourceResolver.ClearResolvedAccess(handle);
+	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterPersistentAccelerationStructure(resolvedName, initialState);
+	TrackNewResource(handle, initialState);
 	return FrameGraphAccelerationStructureHandle{handle};
 }
 
@@ -313,9 +297,8 @@ void FrameGraph::BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedRes
 	BindPersistentResource(handle.GetResourceHandle(), PersistentResourceType::Buffer, resource, currentState);
 }
 
-FrameGraphResourceHandle FrameGraph::AllocateDynamicResourceHandle() noexcept
+void FrameGraph::TrackNewResource(FrameGraphResourceHandle handle, ResourceState initialState) noexcept
 {
-	const FrameGraphResourceHandle handle{m_nextDynamicResourceIndex};
-	++m_nextDynamicResourceIndex;
-	return handle;
+	m_resourceStateTracker.RegisterResource(handle, initialState);
+	m_resourceResolver.ClearResolvedAccess(handle);
 }

@@ -6,7 +6,6 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 
-#include <cassert>
 #include <format>
 #include <string>
 
@@ -20,11 +19,11 @@ static std::string FormatResourceName(const FrameGraphResourceMetadata& metadata
 static void FailMissingUnorderedAccessSupport(const FrameGraphResourceMetadata& metadata) noexcept
 {
 	const std::string message = std::format(
-	    "FrameGraph external resource validation failed: resource='{}' handle={} ownership={} requiredUsage=UnorderedAccess "
-	    "remediation='create/import the resource with unordered-access support or remove UAV declarations for this pass path'",
-	    FormatResourceName(metadata),
-	    metadata.handle.index,
-	    IsExternalFrameGraphResource(metadata.ownership) ? "External" : "Internal");
+		"FrameGraph external resource validation failed: resource='{}' handle={} ownership={} requiredUsage=UnorderedAccess "
+		"remediation='create/import the resource with unordered-access support or remove UAV declarations for this pass path'",
+		FormatResourceName(metadata),
+		metadata.handle.index,
+		IsExternalFrameGraphResource(metadata.ownership) ? "External" : "Internal");
 
 	Diagnostics::Fatal(g_frameGraphExternalLogger, __FILE__, __LINE__, message);
 }
@@ -52,9 +51,9 @@ static bool RequiresUnorderedAccessView(const FrameGraphPlan& plan, FrameGraphRe
 
 void FrameGraph::SyncImportedResourceAccesses() const noexcept
 {
-	for (const FrameGraphResourceHandle handle : m_resourceRegistry.GetRegisteredHandles())
+	for (const FrameGraphResourceMetadata& metadata : m_resourceRegistry.GetResources())
 	{
-		const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(handle);
+		const FrameGraphResourceHandle handle = metadata.handle;
 		FrameGraphResourceAccess& access = m_resourceResolver.GetResolvedAccess(handle);
 		if (!IsExternalFrameGraphResource(metadata.ownership) || metadata.kind == FrameGraphResourceKind::BackBuffer)
 		{
@@ -161,9 +160,9 @@ void FrameGraph::SyncImportedBufferViews(FrameGraphResourceHandle handle, const 
 
 void FrameGraph::ReleaseExternalResourceViews() noexcept
 {
-	for (const FrameGraphResourceHandle handle : m_resourceRegistry.GetRegisteredHandles())
+	for (const FrameGraphResourceMetadata& metadata : m_resourceRegistry.GetResources())
 	{
-		const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(handle);
+		const FrameGraphResourceHandle handle = metadata.handle;
 		if (!IsExternalFrameGraphResource(metadata.ownership) || metadata.kind == FrameGraphResourceKind::BackBuffer)
 		{
 			continue;
