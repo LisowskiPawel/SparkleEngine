@@ -4,6 +4,8 @@
 #include "World/GameWorldState.h"
 #include "World/Resources/LevelResources.h"
 
+#include <utility>
+
 namespace ECS
 {
 	static bool HasSameSky(const std::optional<SceneSkyDesc>& left, const std::optional<SceneSkyDesc>& right) noexcept
@@ -29,37 +31,34 @@ namespace ECS
 		delta.SceneGeneration = sceneGeneration;
 		delta.SequenceNumber = m_sequence + 1;
 		delta.bResetScene = m_sceneGeneration != sceneGeneration;
+		const auto sceneIdentity = static_cast<std::uint32_t>(sceneGeneration);
 		if (state)
 		{
 			submission.Camera = BuildViewCamera(readView);
 			state->m_animationEvaluation.PublishSkinning(submission.Scene);
-			ExtractLights(readView, state->m_meshFrame.size(), static_cast<std::uint32_t>(sceneGeneration), submission.Scene.Dynamic);
+			ExtractLights(readView, state->m_meshFrame.size(), sceneIdentity, submission.Scene.Dynamic);
 			ExtractMeshes(*state, submission.Scene);
-			PublishSceneResources(state->m_meshInstanceGroups, readView.GetSkyEnvironment(), &state->m_resources, delta);
-			CommitMeshPublication(*state, submission.Scene);
 		}
-		else
+		PublishSky(readView.GetSkyEnvironment(), delta);
+		if (delta.bResetScene)
 		{
-			PublishSceneResources({}, {}, nullptr, delta);
+			delta.Materials = state ? state->m_resources.TakeRenderMaterials(sceneIdentity) : RenderMaterialTable{};
+			if (state)
+			{
+				delta.InstanceGroups = std::move(state->m_meshInstanceGroups);
+			}
+		}
+		if (state)
+		{
+			CommitMeshPublication(*state, submission.Scene);
 		}
 		m_sequence = delta.SequenceNumber;
 		m_sceneGeneration = sceneGeneration;
 		return submission;
 	}
 
-	void RenderFrameSubmissionExtractor::PublishSceneResources(
-		std::span<const SceneMeshInstanceGroupKind> instanceGroups,
-		const std::optional<SceneSkyDesc>& sky,
-		const LevelResources* resources,
-		RenderSceneDelta& delta)
+	void RenderFrameSubmissionExtractor::PublishSky(const std::optional<SceneSkyDesc>& sky, RenderSceneDelta& delta)
 	{
-		const auto sceneIdentity = static_cast<std::uint32_t>(delta.SceneGeneration);
-		if (delta.bResetScene)
-		{
-			delta.InstanceGroups.assign(instanceGroups.begin(), instanceGroups.end());
-			delta.Materials = resources ? resources->CaptureMaterials(sceneIdentity) : RenderMaterialTable{};
-		}
-
 		if (!delta.bResetScene && HasSameSky(sky, m_publishedSky))
 		{
 			return;

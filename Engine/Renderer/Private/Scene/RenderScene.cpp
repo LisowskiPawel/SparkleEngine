@@ -25,19 +25,14 @@ const RenderSceneGpuBindings& RenderScene::UpdateGpuScene(const PreparedRenderSc
 	return m_renderGpuScene->Update(preparedScene, view, frameIndex);
 }
 
-bool RenderScene::Apply(RenderSceneDelta&& delta, RenderSceneDynamicData&& dynamic)
+bool RenderScene::Apply(RenderSceneUpdate&& scene)
 {
-	if (!ValidateDelta(delta))
+	if (!ValidateDelta(scene.Structural) || !ValidateDynamic(scene.Dynamic, scene.Structural))
 	{
 		return false;
 	}
-	if (!ValidateDynamic(dynamic, delta))
-	{
-		return false;
-	}
-
-	ApplyValidatedDelta(delta);
-	ApplyDynamic(std::move(dynamic));
+	ApplyValidatedDelta(scene.Structural);
+	ApplyDynamic(std::move(scene.Dynamic));
 	return true;
 }
 

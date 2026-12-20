@@ -5,10 +5,8 @@
 
 #include <cstdint>
 #include <optional>
-#include <span>
 
 class WorldReadView;
-struct LevelResources;
 
 namespace ECS
 {
@@ -26,7 +24,7 @@ namespace ECS
 		static void CommitMeshPublication(GameWorldState& state, const RenderSceneUpdate& scene) noexcept;
 		static void ExtractLights(const WorldReadView& readView, std::size_t meshCount, std::uint32_t generation, RenderSceneDynamicData& dynamic);
 
-		void PublishSceneResources(std::span<const SceneMeshInstanceGroupKind> instanceGroups, const std::optional<SceneSkyDesc>& sky, const LevelResources* resources, RenderSceneDelta& delta);
+		void PublishSky(const std::optional<SceneSkyDesc>& sky, RenderSceneDelta& delta);
 
 		std::optional<SceneSkyDesc> m_publishedSky;
 		std::uint64_t m_sequence = 0;

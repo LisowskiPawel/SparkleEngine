@@ -13,7 +13,7 @@ struct LevelResources final
 	void LoadMaterials(std::vector<MaterialDesc> materials, std::vector<Assets::CookedAssetId> sources);
 	MaterialHandle BindMaterial(MaterialHandle localMaterial, std::uint32_t sceneIdentity);
 	Assets::CookedAssetId GetMaterialSource(MaterialHandle handle) const noexcept;
-	RenderMaterialTable CaptureMaterials(std::uint32_t sceneIdentity) const;
+	RenderMaterialTable TakeRenderMaterials(std::uint32_t sceneIdentity) noexcept;
 
 	std::vector<std::shared_ptr<const Mesh>> Meshes;
 	std::vector<SkeletonResource> Skeletons;

@@ -30,9 +30,9 @@ Assets::CookedAssetId LevelResources::GetMaterialSource(MaterialHandle handle) c
 	return index < m_materialSources.size() ? m_materialSources[index] : Assets::InvalidCookedAssetId;
 }
 
-RenderMaterialTable LevelResources::CaptureMaterials(std::uint32_t sceneIdentity) const
+RenderMaterialTable LevelResources::TakeRenderMaterials(std::uint32_t sceneIdentity) noexcept
 {
-	return {.Values = m_materials, .Generation = sceneIdentity};
+	return {.Values = std::move(m_materials), .Generation = sceneIdentity};
 }
 
 const SkeletonResource* LevelResources::FindSkeleton(Assets::CookedAssetId assetId) const noexcept

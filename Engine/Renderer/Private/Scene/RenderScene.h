@@ -1,8 +1,7 @@
 #pragma once
 
 #include "Scene/RenderPrimitive.h"
-#include "Rendering/RenderSceneDelta.h"
-#include "Rendering/RenderSceneDynamicData.h"
+#include "Rendering/RenderSceneUpdate.h"
 
 #include <DirectXMath.h>
 
@@ -31,7 +30,7 @@ public:
 	RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface);
 	~RenderScene() noexcept;
 
-	bool Apply(RenderSceneDelta&& delta, RenderSceneDynamicData&& dynamic);
+	bool Apply(RenderSceneUpdate&& scene);
 	void PromoteResidentGpuMeshes() noexcept;
 	void BuildMaterials(PreparedRenderScene& preparedScene);
 	const RenderSceneGpuBindings& UpdateGpuScene(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex);
@@ -74,8 +73,8 @@ private:
 	void SynchronizeRayTracingScene(const RenderSceneDelta& delta);
 	void UpdateSceneRevisions(const RenderSceneDelta& delta) noexcept;
 	void ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept;
-	void ApplyCreates(std::span<const RenderObjectCreate> creates);
-	void PublishResources(const RenderSceneDelta& delta);
+	void ApplyCreates(std::span<RenderObjectCreate> creates);
+	void PublishResources(RenderSceneDelta& delta);
 	void CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives);
 	void CommitJointMatrixContinuity(const RenderDeformationWork& deformation);
 	bool IsObjectAvailable(RenderObjectId primitiveId, const RenderSceneDelta& delta) const noexcept;

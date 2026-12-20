@@ -93,13 +93,13 @@ void RenderScene::ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept
 	m_jointMatrices = std::move(dynamic.JointMatrices);
 }
 
-void RenderScene::ApplyCreates(std::span<const RenderObjectCreate> creates)
+void RenderScene::ApplyCreates(std::span<RenderObjectCreate> creates)
 {
 	m_primitives.reserve(creates.size());
-	for (const auto& create : creates)
+	for (auto& create : creates)
 	{
 		const auto mesh = m_gpuMeshCache->Request(create.Static.Mesh);
-		m_primitives.push_back({.Object = create.Object, .Static = create.Static, .GpuMesh = mesh, .bGpuMeshResident = m_gpuMeshCache->Resolve(mesh) != nullptr});
+		m_primitives.push_back({.Object = create.Object, .Static = std::move(create.Static), .GpuMesh = mesh, .bGpuMeshResident = m_gpuMeshCache->Resolve(mesh) != nullptr});
 	}
 }
 
@@ -108,16 +108,16 @@ static std::string_view SkyTexturePath(const std::optional<SceneSkyDesc>& sky) n
 	return sky ? std::string_view(sky->skyTexture.texturePath) : std::string_view{};
 }
 
-void RenderScene::PublishResources(const RenderSceneDelta& delta)
+void RenderScene::PublishResources(RenderSceneDelta& delta)
 {
 	if (delta.Materials)
 	{
-		m_materials = *delta.Materials;
+		m_materials = std::move(*delta.Materials);
 	}
 	const bool bSkyTextureChanged = delta.Sky.bPublished && SkyTexturePath(m_sky) != SkyTexturePath(delta.Sky.Value);
 	if (delta.Sky.bPublished)
 	{
-		m_sky = delta.Sky.Value;
+		m_sky = std::move(delta.Sky.Value);
 	}
 
 	const bool bSceneTexturesChanged = delta.Materials.has_value() || bSkyTextureChanged;
@@ -141,7 +141,7 @@ void RenderScene::PublishResources(const RenderSceneDelta& delta)
 	}
 	if (delta.bResetScene)
 	{
-		m_instanceGroups = delta.InstanceGroups;
+		m_instanceGroups = std::move(delta.InstanceGroups);
 	}
 }
 
