@@ -24,22 +24,24 @@ std::vector<Files::FilePublication> CookedSceneGenerationWriter::Stage(const Coo
 	{
 		return products.emplace_back(publisher.StageFile(output)).StagedPath;
 	};
-	const auto stageAssets = [&](const auto& assets, Paths::CookedResourceKind kind, auto write)
-	{
-		for (const auto& asset : assets)
-		{
-			write(asset, stage(Paths::CookedResource(kind, asset.assetId)));
-		}
-	};
 	for (std::size_t index = 0; index < meshes.size(); ++index)
 	{
 		const auto& reference = references[index];
 		const auto& output = stage(Paths::CookedResource(Paths::CookedResourceKind::Mesh, reference.meshAssetId));
 		CookedMeshAssetWriter::Write(meshes[index].geometry, reference.meshAssetKind, output);
 	}
-	stageAssets(build.outputs.materialAssets, Paths::CookedResourceKind::Material, MaterialCooker::WriteMaterialAsset);
-	stageAssets(build.outputs.skeletonAssets, Paths::CookedResourceKind::Skeleton, WriteCookedSkeleton);
-	stageAssets(build.outputs.animationAssets, Paths::CookedResourceKind::Animation, WriteCookedAnimation);
+	for (const auto& asset : build.outputs.materialAssets)
+	{
+		MaterialCooker::WriteMaterialAsset(asset, stage(Paths::CookedResource(Paths::CookedResourceKind::Material, asset.assetId)));
+	}
+	for (const auto& asset : build.outputs.skeletonAssets)
+	{
+		WriteCookedSkeleton(asset, stage(Paths::CookedResource(Paths::CookedResourceKind::Skeleton, asset.assetId)));
+	}
+	for (const auto& asset : build.outputs.animationAssets)
+	{
+		WriteCookedAnimation(asset, stage(Paths::CookedResource(Paths::CookedResourceKind::Animation, asset.assetId)));
+	}
 	Assets::WriteCookedSceneManifest(stage(Paths::CookedSceneAsset(sceneAsset)), build.manifest);
 	return products;
 }

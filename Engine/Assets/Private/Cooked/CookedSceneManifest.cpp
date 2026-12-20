@@ -9,30 +9,9 @@
 #include <format>
 #include <span>
 #include <string_view>
-#include <tuple>
 
 namespace Assets
 {
-	template <typename Record> struct CookedSceneSection final
-	{
-		std::vector<Record> CookedSceneManifest::* Records;
-		std::uint32_t CookedSceneManifestHeader::* Count;
-	};
-
-	// Keep the encoder, decoder and size check in the same on-disk section order.
-	static constexpr auto kSceneSections = std::tuple{
-		CookedSceneSection{&CookedSceneManifest::meshAssetReferences, &CookedSceneManifestHeader::meshAssetReferenceCount},
-		CookedSceneSection{&CookedSceneManifest::materialAssetReferences, &CookedSceneManifestHeader::materialAssetReferenceCount},
-		CookedSceneSection{&CookedSceneManifest::instances, &CookedSceneManifestHeader::instanceCount},
-		CookedSceneSection{&CookedSceneManifest::instanceGroups, &CookedSceneManifestHeader::instanceGroupCount},
-		CookedSceneSection{&CookedSceneManifest::cameras, &CookedSceneManifestHeader::cameraCount},
-		CookedSceneSection{&CookedSceneManifest::lights, &CookedSceneManifestHeader::lightCount},
-		CookedSceneSection{&CookedSceneManifest::skeletonRefs, &CookedSceneManifestHeader::skeletonRefCount},
-		CookedSceneSection{&CookedSceneManifest::animationReferences, &CookedSceneManifestHeader::animationRefCount},
-		CookedSceneSection{&CookedSceneManifest::materialVariants, &CookedSceneManifestHeader::materialVariantCount},
-		CookedSceneSection{&CookedSceneManifest::materialVariantMappings, &CookedSceneManifestHeader::materialVariantMappingCount}
-	};
-
 	std::optional<std::uint64_t> MeasureCookedSceneManifest(const CookedSceneManifestHeader& header) noexcept
 	{
 		if (!header.fileHeader.HasMagic(kCookedSceneManifestMagic))
@@ -40,11 +19,13 @@ namespace Assets
 			return std::nullopt;
 		}
 
-		const auto sectionBytes = [&header]<typename Record>(CookedSceneSection<Record> section)
-		{
-			return static_cast<std::uint64_t>(header.*section.Count) * sizeof(Record);
-		};
-		return std::apply([&](auto... section) { return (sizeof(header) + ... + sectionBytes(section)); }, kSceneSections);
+		const auto referenceBytes = sizeof(CookedSceneMeshAssetRef) * header.meshAssetReferenceCount + sizeof(CookedSceneMaterialAssetRef) * header.materialAssetReferenceCount
+		    + sizeof(CookedSceneSkeletonRef) * header.skeletonRefCount;
+		const auto instanceBytes = sizeof(CookedSceneInstanceRecord) * header.instanceCount + sizeof(CookedSceneInstanceGroupRecord) * header.instanceGroupCount;
+		const auto scenePropertyBytes = sizeof(CookedSceneCameraRecord) * header.cameraCount + sizeof(CookedSceneLightRecord) * header.lightCount;
+		const auto animationBytes = sizeof(CookedAnimationReference) * header.animationRefCount;
+		const auto variantBytes = sizeof(CookedSceneMaterialVariantRecord) * header.materialVariantCount + sizeof(CookedSceneMaterialVariantMappingRecord) * header.materialVariantMappingCount;
+		return sizeof(header) + referenceBytes + instanceBytes + scenePropertyBytes + animationBytes + variantBytes;
 	}
 
 	CookedSceneManifest ReadCookedSceneManifest(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
@@ -58,35 +39,58 @@ namespace Assets
 
 		budget.Reserve(reader.GetRemainingByteCount());
 		budget.ReserveArray<CookedAssetId>((std::max)(header.meshAssetReferenceCount, header.materialAssetReferenceCount));
-		CookedSceneManifest manifest;
-		const auto read = [&]<typename Record>(CookedSceneSection<Record> section)
-		{
-			manifest.*section.Records = reader.ReadArray<Record>(header.*section.Count);
-		};
-		std::apply([&](auto... section) { (read(section), ...); }, kSceneSections);
+		CookedSceneManifest manifest{
+		    .meshAssetReferences = reader.ReadArray<CookedSceneMeshAssetRef>(header.meshAssetReferenceCount),
+		    .materialAssetReferences = reader.ReadArray<CookedSceneMaterialAssetRef>(header.materialAssetReferenceCount),
+		    .instances = reader.ReadArray<CookedSceneInstanceRecord>(header.instanceCount),
+		    .instanceGroups = reader.ReadArray<CookedSceneInstanceGroupRecord>(header.instanceGroupCount),
+		    .cameras = reader.ReadArray<CookedSceneCameraRecord>(header.cameraCount),
+		    .lights = reader.ReadArray<CookedSceneLightRecord>(header.lightCount),
+		    .skeletonRefs = reader.ReadArray<CookedSceneSkeletonRef>(header.skeletonRefCount),
+		    .animationReferences = reader.ReadArray<CookedAnimationReference>(header.animationRefCount),
+		    .materialVariants = reader.ReadArray<CookedSceneMaterialVariantRecord>(header.materialVariantCount),
+		    .materialVariantMappings = reader.ReadArray<CookedSceneMaterialVariantMappingRecord>(header.materialVariantMappingCount)};
 		ValidateCookedSceneManifest(manifest);
 		return manifest;
 	}
 
+	static std::uint32_t GetRecordCount(std::size_t count)
+	{
+		if (count > (std::numeric_limits<std::uint32_t>::max)())
+		{
+			throw Diagnostics::Error("Cooked scene manifest record count exceeds the cooked format.");
+		}
+
+		return static_cast<std::uint32_t>(count);
+	}
+
 	void WriteCookedSceneManifest(const std::filesystem::path& path, const CookedSceneManifest& manifest)
 	{
-		CookedSceneManifestHeader header;
-		const auto setCount = [&](auto section)
-		{
-			const std::size_t count = (manifest.*section.Records).size();
-			if (count > (std::numeric_limits<std::uint32_t>::max)())
-			{
-				throw Diagnostics::Error("Cooked scene manifest record count exceeds the cooked format.");
-			}
-			header.*section.Count = static_cast<std::uint32_t>(count);
-		};
-		std::apply(
-			[&](auto... section)
-			{
-				(setCount(section), ...);
-				Files::WriteBinaryFile(path, header, (manifest.*section.Records)...);
-			},
-			kSceneSections);
+		const CookedSceneManifestHeader header{
+		    .meshAssetReferenceCount = GetRecordCount(manifest.meshAssetReferences.size()),
+		    .materialAssetReferenceCount = GetRecordCount(manifest.materialAssetReferences.size()),
+		    .instanceCount = GetRecordCount(manifest.instances.size()),
+		    .instanceGroupCount = GetRecordCount(manifest.instanceGroups.size()),
+		    .cameraCount = GetRecordCount(manifest.cameras.size()),
+		    .lightCount = GetRecordCount(manifest.lights.size()),
+		    .skeletonRefCount = GetRecordCount(manifest.skeletonRefs.size()),
+		    .animationRefCount = GetRecordCount(manifest.animationReferences.size()),
+		    .materialVariantCount = GetRecordCount(manifest.materialVariants.size()),
+		    .materialVariantMappingCount = GetRecordCount(manifest.materialVariantMappings.size())};
+
+		Files::WriteBinaryFile(
+		    path,
+		    header,
+		    manifest.meshAssetReferences,
+		    manifest.materialAssetReferences,
+		    manifest.instances,
+		    manifest.instanceGroups,
+		    manifest.cameras,
+		    manifest.lights,
+		    manifest.skeletonRefs,
+		    manifest.animationReferences,
+		    manifest.materialVariants,
+		    manifest.materialVariantMappings);
 	}
 
 	static void RequireUniqueAssetIds(std::span<CookedAssetId> ids)

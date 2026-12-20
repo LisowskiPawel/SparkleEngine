@@ -163,7 +163,9 @@ void ShaderDependencyManifest::Replace(ShaderTypeId shaderType, ShaderDependency
 
 std::size_t ShaderDependencyManifest::ReconcileCatalog(std::span<const ShaderContract> catalog)
 {
-	const std::size_t removed = std::erase_if(m_records, [&catalog](const auto& row) { return !std::ranges::binary_search(catalog, row.first, {}, &ShaderContract::shaderTypeId); });
+	const auto removed = std::erase_if(
+	    m_records,
+	    [catalog](const std::pair<const ShaderTypeId, ShaderDependencyRecord>& row) { return !std::ranges::binary_search(catalog, row.first, {}, &ShaderContract::shaderTypeId); });
 	if (m_records.size() != catalog.size())
 	{
 		throw Diagnostics::Error("Shader dependency metadata does not cover the current registered catalog. Run ShaderCompiler cook to rebuild all shaders.");
