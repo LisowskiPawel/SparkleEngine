@@ -48,7 +48,7 @@ RenderSceneGpuResources DeclareRenderSceneGpuResources(FrameGraphBuilder& builde
 		},
 		.Materials = DeclareRenderSceneGpuBuffer(builder, "SceneMaterials", sizeof(MaterialShaderData)),
 		.RayTracing = RenderSceneGpuRayTracingResources{
-			.Vertices = DeclareRenderSceneGpuBuffer(builder, "RayTracingHitVertices", sizeof(RayTracingHitVertex)),
+			.Vertices = DeclareRenderSceneGpuBuffer(builder, "RayTracingHitVertices", sizeof(VertexData)),
 			.SkinInfluences = DeclareRenderSceneGpuBuffer(builder, "RayTracingHitSkinInfluences", sizeof(VertexSkinInfluenceData)),
 			.Indices = DeclareRenderSceneGpuBuffer(builder, "RayTracingHitIndices", sizeof(std::uint32_t)),
 			.Instances = DeclareRenderSceneGpuBuffer(builder, "RayTracingHitInstances", sizeof(RayTracingHitInstance))

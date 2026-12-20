@@ -3,7 +3,7 @@
 #include "GameFramework/Public/Rendering/RenderAssetHandles.h"
 #include "Meshes/GpuMeshBuffer.h"
 #include "Meshes/GpuMeshHandle.h"
-#include "RayTracing/RayTracingHitData.h"
+#include "Assets/Public/Scene/Meshes/MeshData.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
@@ -14,12 +14,10 @@
 
 #include <cstdint>
 #include <span>
-#include <vector>
 
 class RenderCommandList;
 class RenderHardwareInterface;
 struct GpuMeshPreparedData;
-struct MeshData;
 
 struct GpuMeshBounds final
 {
@@ -68,9 +66,7 @@ public:
 
 	const GpuMeshBounds& GetLocalBounds() const noexcept { return m_localBounds; }
 
-	bool HasRayTracingHitData() const noexcept { return !m_rayTracingHitVertices.empty(); }
-
-	std::span<const RayTracingHitVertex> GetRayTracingHitVertices() const noexcept { return m_rayTracingHitVertices; }
+	std::span<const VertexData> GetVertices() const noexcept;
 
 	std::span<const std::uint32_t> GetRayTracingHitIndices() const noexcept;
 
@@ -95,5 +91,4 @@ private:
 	std::uint32_t m_vertexCount = 0;
 	std::uint32_t m_indexCount = 0;
 	GpuMeshBounds m_localBounds = {};
-	std::vector<RayTracingHitVertex> m_rayTracingHitVertices;
 };

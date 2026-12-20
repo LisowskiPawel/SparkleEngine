@@ -8,13 +8,14 @@ namespace RayTracingHitData
 	static const uint InstanceFlagTwoSided = 1u << 2u;
 }
 
+// Matches the byte layout of VertexData used by cooked meshes and raster input.
 struct RayTracingHitVertex
 {
 	float3 Position;
-	float3 Normal;
-	float4 Tangent;
 	float2 TexCoord0;
 	float4 Color;
+	float3 Normal;
+	float4 Tangent;
 };
 
 struct RayTracingHitInstance

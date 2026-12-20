@@ -28,11 +28,11 @@ static RenderGpuMeshHitDataOffsets ResolveMeshOffsets(MeshHitDataOffsets& meshOf
 		return existing->second;
 	}
 
-	const std::span<const RayTracingHitVertex> meshVertices = mesh.GetRayTracingHitVertices();
+	const std::span<const VertexData> meshVertices = mesh.GetVertices();
 	const std::span<const std::uint32_t> meshIndices = mesh.GetRayTracingHitIndices();
 	const std::span<const VertexSkinInfluence> skinInfluences = mesh.GetSkinInfluences();
 	constexpr std::size_t maximumPayloadElementCount = (std::numeric_limits<std::uint32_t>::max)();
-	const bool bHitVerticesReady = mesh.HasRayTracingHitData() && !meshVertices.empty();
+	const bool bHitVerticesReady = !meshVertices.empty();
 	const bool bTriangleDataReady = bHitVerticesReady && (meshIndices.size() >= 3u);
 	const bool bHitDataReady = bTriangleDataReady && (meshIndices.size() % 3u == 0u);
 	const bool bCheckSkinInfluences = bHitDataReady && (mesh.HasSkinInfluences());

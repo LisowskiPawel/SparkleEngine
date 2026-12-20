@@ -37,7 +37,7 @@ public:
 	SHADER_PARAMETER(std::uint32_t, RayTracedLocalLightShadowsEnabled)
 	SHADER_PARAMETER(float, RayTracedShadowNormalBias)
 	SHADER_PARAMETER(float, RayTracedShadowMaxDistance)
-	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitVertex, RayTracingHitVertices)
+	SHADER_PARAMETER_BUFFER_SRV(VertexData, RayTracingHitVertices)
 	SHADER_PARAMETER_BUFFER_SRV(uint32_t, RayTracingHitIndices)
 	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitInstance, RayTracingHitInstances)
 	SHADER_PARAMETER_BUFFER_SRV(MaterialShaderData, SceneMaterials)

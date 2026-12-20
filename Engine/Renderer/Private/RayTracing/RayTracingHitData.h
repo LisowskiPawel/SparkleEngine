@@ -1,6 +1,6 @@
 #pragma once
 
-#include <DirectXMath.h>
+#include "Assets/Public/Scene/Meshes/MeshData.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -11,18 +11,14 @@ namespace RayTracingHitData
 	inline constexpr std::uint32_t InstanceFlagTwoSided = 1u << 2u;
 }
 
-struct RayTracingHitVertex
-{
-	DirectX::XMFLOAT3 Position = {};
-	DirectX::XMFLOAT3 Normal = {};
-	DirectX::XMFLOAT4 Tangent = {1.0f, 0.0f, 0.0f, 1.0f};
-	DirectX::XMFLOAT2 TexCoord0 = {};
-	DirectX::XMFLOAT4 Color = {1.0f, 1.0f, 1.0f, 1.0f};
-};
-
-static_assert(std::is_standard_layout_v<RayTracingHitVertex>, "RayTracingHitVertex must be standard-layout");
-static_assert(std::is_trivially_copyable_v<RayTracingHitVertex>, "RayTracingHitVertex must be trivially copyable");
-static_assert(sizeof(RayTracingHitVertex) == 64, "RayTracingHitVertex must match the shader layout");
+// The structured buffer in RayTracingHitData.hlsli reads cooked mesh vertices directly.
+static_assert(std::is_standard_layout_v<VertexData>);
+static_assert(sizeof(VertexData) == 64);
+static_assert(offsetof(VertexData, position) == 0);
+static_assert(offsetof(VertexData, uv) == 12);
+static_assert(offsetof(VertexData, color) == 20);
+static_assert(offsetof(VertexData, normal) == 36);
+static_assert(offsetof(VertexData, tangent) == 48);
 
 struct RayTracingHitInstance
 {

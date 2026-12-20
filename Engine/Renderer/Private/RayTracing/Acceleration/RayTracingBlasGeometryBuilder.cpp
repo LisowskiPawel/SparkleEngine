@@ -35,9 +35,9 @@ bool IsSkinnedRayTracingDraw(const MeshDraw& draw) noexcept
 
 void ComputeRayTracingSkinnedPositions(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh, std::vector<DirectX::XMFLOAT3>& outPositions) noexcept
 {
-	const bool bHitDataPresent = mesh.HasRayTracingHitData();
-	const bool bSkinInfluencesPresent = bHitDataPresent && mesh.HasSkinInfluences();
-	const bool bSkinInfluencesAligned = bSkinInfluencesPresent && mesh.GetRayTracingHitVertices().size() == mesh.GetSkinInfluences().size();
+	const std::span<const VertexData> vertices = mesh.GetVertices();
+	const std::span<const VertexSkinInfluence> skinInfluences = mesh.GetSkinInfluences();
+	const bool bSkinInfluencesAligned = !vertices.empty() && vertices.size() == skinInfluences.size();
 	const bool bJointMatricesPresent = bSkinInfluencesAligned && !preparedScene.jointMatrices.empty();
 
 	if (!bJointMatricesPresent)
@@ -45,14 +45,11 @@ void ComputeRayTracingSkinnedPositions(const PreparedRenderScene& preparedScene,
 		Diagnostics::Fatal(g_rayTracingBlasGeometryBuilderLogger, __FILE__, __LINE__, "Skinned BLAS input has incomplete hit, skin-influence, or joint-matrix data.");
 	}
 
-	const std::span<const RayTracingHitVertex> vertices = mesh.GetRayTracingHitVertices();
-	const std::span<const VertexSkinInfluence> skinInfluences = mesh.GetSkinInfluences();
-
 	outPositions.clear();
 	outPositions.reserve(vertices.size());
 	for (std::size_t vertexIndex = 0; vertexIndex < vertices.size(); ++vertexIndex)
 	{
-		const DirectX::XMFLOAT3 skinnedPosition = TransformSkinnedPosition(vertices[vertexIndex].Position, skinInfluences[vertexIndex], draw.Skinning.JointMatrixOffset, preparedScene.jointMatrices);
+		const DirectX::XMFLOAT3 skinnedPosition = TransformSkinnedPosition(vertices[vertexIndex].position, skinInfluences[vertexIndex], draw.Skinning.JointMatrixOffset, preparedScene.jointMatrices);
 		outPositions.push_back(skinnedPosition);
 	}
 }

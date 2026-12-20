@@ -1,7 +1,6 @@
 #pragma once
 
 #include "GameFramework/Public/Rendering/RenderAssetHandles.h"
-#include "RayTracing/RayTracingHitData.h"
 #include "Assets/Public/Scene/Meshes/MeshSkinningData.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 
@@ -15,9 +14,7 @@ struct GpuMeshPreparedData final
 	ImmutableRenderMeshHandle Source;
 	DirectX::XMFLOAT3 LocalBoundsMin = {};
 	DirectX::XMFLOAT3 LocalBoundsMax = {};
-	std::vector<RayTracingHitVertex> RayTracingVertices;
 	std::vector<VertexSkinInfluenceData> GpuSkinInfluences;
-	bool bHasLocalBounds = false;
 
 	std::uint64_t GetDecodedByteSize() const noexcept;
 	std::uint64_t GetResidentByteSize() const noexcept;

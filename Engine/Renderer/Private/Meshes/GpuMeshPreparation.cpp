@@ -6,8 +6,9 @@
 
 #include <algorithm>
 #include <limits>
+#include <span>
 
-static void BuildBoundsAndRayTracing(GpuMeshPreparedData& output);
+static void BuildLocalBounds(GpuMeshPreparedData& output);
 static void BuildSkinInfluences(GpuMeshPreparedData& output);
 
 std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& source)
@@ -17,19 +18,12 @@ std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& s
 		throw Diagnostics::Error("GPU mesh preparation received an invalid source handle.");
 	}
 	const MeshData& mesh = source.GetResource()->Geometry;
-	std::uint64_t bytes = 0;
-
-	const auto add = [&bytes](std::size_t count, std::size_t elementSize)
+	const auto vertexCount = mesh.vertices.size();
+	if (vertexCount > (std::numeric_limits<std::uint64_t>::max)() / sizeof(VertexSkinInfluenceData))
 	{
-		if (count > ((std::numeric_limits<std::uint64_t>::max)() - bytes) / elementSize)
-		{
-			throw Diagnostics::Error("GPU mesh preparation exceeds the host byte range.");
-		}
-		bytes += count * elementSize;
-	};
+		throw Diagnostics::Error("GPU mesh preparation exceeds the host byte range.");
+	}
 
-	add(mesh.vertices.size(), sizeof(RayTracingHitVertex));
-	add(mesh.vertices.size(), sizeof(VertexSkinInfluenceData));
 	if (source.GetResource()->Kind == SceneMeshKind::Skeletal)
 	{
 		if (source.GetResource()->SkinInfluences.size() != mesh.vertices.size())
@@ -37,12 +31,12 @@ std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& s
 			throw Diagnostics::Error("Skeletal mesh skin influence count does not match its vertex count.");
 		}
 	}
-	return bytes;
+	return vertexCount * sizeof(VertexSkinInfluenceData);
 }
 
 std::uint64_t GpuMeshPreparedData::GetDecodedByteSize() const noexcept
 {
-	return RayTracingVertices.size() * sizeof(RayTracingHitVertex) + GpuSkinInfluences.size() * sizeof(VertexSkinInfluenceData);
+	return GpuSkinInfluences.size() * sizeof(VertexSkinInfluenceData);
 }
 
 std::uint64_t GpuMeshPreparedData::GetResidentByteSize() const noexcept
@@ -66,43 +60,33 @@ GpuMeshPreparedData PrepareGpuMesh(const ImmutableRenderMeshHandle& source)
 		throw Diagnostics::Error("GPU mesh preparation received invalid mesh geometry.");
 	}
 
-	BuildBoundsAndRayTracing(output);
+	BuildLocalBounds(output);
 	BuildSkinInfluences(output);
 	return output;
 }
 
-static void BuildBoundsAndRayTracing(GpuMeshPreparedData& output)
+static void BuildLocalBounds(GpuMeshPreparedData& output)
 {
 	const MeshData& meshData = output.Source.GetResource()->Geometry;
-	output.RayTracingVertices.reserve(meshData.vertices.size());
-	for (const VertexData& vertex : meshData.vertices)
+	output.LocalBoundsMin = meshData.vertices.front().position;
+	output.LocalBoundsMax = output.LocalBoundsMin;
+	for (const VertexData& vertex : std::span(meshData.vertices).subspan(1))
 	{
-		if (!output.bHasLocalBounds)
-		{
-			output.LocalBoundsMin = vertex.position;
-			output.LocalBoundsMax = vertex.position;
-			output.bHasLocalBounds = true;
-		}
-		else
-		{
-			output.LocalBoundsMin.x = (std::min)(output.LocalBoundsMin.x, vertex.position.x);
-			output.LocalBoundsMin.y = (std::min)(output.LocalBoundsMin.y, vertex.position.y);
-			output.LocalBoundsMin.z = (std::min)(output.LocalBoundsMin.z, vertex.position.z);
-			output.LocalBoundsMax.x = (std::max)(output.LocalBoundsMax.x, vertex.position.x);
-			output.LocalBoundsMax.y = (std::max)(output.LocalBoundsMax.y, vertex.position.y);
-			output.LocalBoundsMax.z = (std::max)(output.LocalBoundsMax.z, vertex.position.z);
-		}
-
-		output.RayTracingVertices.push_back(RayTracingHitVertex{.Position = vertex.position, .Normal = vertex.normal, .Tangent = vertex.tangent, .TexCoord0 = vertex.uv, .Color = vertex.color});
+		output.LocalBoundsMin.x = (std::min)(output.LocalBoundsMin.x, vertex.position.x);
+		output.LocalBoundsMin.y = (std::min)(output.LocalBoundsMin.y, vertex.position.y);
+		output.LocalBoundsMin.z = (std::min)(output.LocalBoundsMin.z, vertex.position.z);
+		output.LocalBoundsMax.x = (std::max)(output.LocalBoundsMax.x, vertex.position.x);
+		output.LocalBoundsMax.y = (std::max)(output.LocalBoundsMax.y, vertex.position.y);
+		output.LocalBoundsMax.z = (std::max)(output.LocalBoundsMax.z, vertex.position.z);
 	}
 }
 
 static void BuildSkinInfluences(GpuMeshPreparedData& output)
 {
-	const std::size_t vertexCount = output.RayTracingVertices.size();
+	const auto& mesh = *output.Source.GetResource();
+	const std::size_t vertexCount = mesh.Geometry.vertices.size();
 	output.GpuSkinInfluences.resize(vertexCount);
 
-	const auto& mesh = *output.Source.GetResource();
 	if (mesh.Kind != SceneMeshKind::Skeletal)
 	{
 		return;

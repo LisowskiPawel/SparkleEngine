@@ -27,7 +27,7 @@ struct RenderGpuGeometryPayloads final
 
 struct RenderGpuRayTracingPayloads final
 {
-	std::vector<RayTracingHitVertex> Vertices;
+	std::vector<VertexData> Vertices;
 	std::vector<VertexSkinInfluenceData> SkinInfluences;
 	std::vector<std::uint32_t> Indices;
 	std::vector<RayTracingHitInstance> Instances;

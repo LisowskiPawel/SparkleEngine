@@ -44,7 +44,7 @@ public:
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SkyTexture)
 	SHADER_PARAMETER_SHARED_SAMPLER(SamplerLinearNoMipWrapClampClamp)
-	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitVertex, RayTracingHitVertices)
+	SHADER_PARAMETER_BUFFER_SRV(VertexData, RayTracingHitVertices)
 	SHADER_PARAMETER_BUFFER_SRV(uint32_t, RayTracingHitIndices)
 	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitInstance, RayTracingHitInstances)
 	SHADER_PARAMETER(std::uint32_t, EmissiveEnabled)

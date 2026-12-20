@@ -19,8 +19,7 @@ GpuMesh::GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RenderComma
 	m_rhi(rhi),
 	m_source(std::move(preparedData.Source)),
 	m_handle(handle),
-	m_localBounds{.Min = preparedData.LocalBoundsMin, .Max = preparedData.LocalBoundsMax, .bValid = preparedData.bHasLocalBounds},
-	m_rayTracingHitVertices(std::move(preparedData.RayTracingVertices))
+	m_localBounds{.Min = preparedData.LocalBoundsMin, .Max = preparedData.LocalBoundsMax, .bValid = true}
 {
 	const MeshData& geometry = m_source.GetResource()->Geometry;
 	m_vertexCount = geometry.GetVertexCount();
@@ -32,6 +31,11 @@ GpuMesh::GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RenderComma
 }
 
 GpuMesh::~GpuMesh() noexcept = default;
+
+std::span<const VertexData> GpuMesh::GetVertices() const noexcept
+{
+	return m_source.GetResource()->Geometry.vertices;
+}
 
 std::span<const std::uint32_t> GpuMesh::GetRayTracingHitIndices() const noexcept
 {
