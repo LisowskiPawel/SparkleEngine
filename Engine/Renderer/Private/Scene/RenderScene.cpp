@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Scene/RenderScene.h"
 
 #include "Meshes/GpuMeshCache.h"
@@ -6,18 +5,16 @@
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "Scene/GpuScene/RenderGpuScene.h"
 #include "Scene/Materials/MaterialCache.h"
-#include "Scene/GpuScene/GpuSceneSlotAllocator.h"
 #include "Scene/RayTracing/RenderRayTracingScene.h"
 
 #include <utility>
 
-RenderScene::RenderScene(RhiCommandSubmissionService* submissionService, GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface) :
-    m_gpuSceneSlots(std::make_unique<GpuSceneSlotAllocator>(submissionService)),
-    m_renderGpuScene(std::make_unique<RenderGpuScene>(renderHardwareInterface.GetResourceService(), gpuMeshCache)),
-    m_renderRayTracingScene(std::make_unique<RenderRayTracingScene>(renderHardwareInterface, gpuMeshCache)),
-    m_gpuMeshCache(&gpuMeshCache),
-    m_textureCache(&textureCache),
-    m_materialCache(std::make_unique<MaterialCache>(textureCache, renderHardwareInterface))
+RenderScene::RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface) :
+	m_renderGpuScene(std::make_unique<RenderGpuScene>(renderHardwareInterface.GetResourceService(), gpuMeshCache)),
+	m_renderRayTracingScene(std::make_unique<RenderRayTracingScene>(renderHardwareInterface, gpuMeshCache)),
+	m_gpuMeshCache(&gpuMeshCache),
+	m_textureCache(&textureCache),
+	m_materialCache(std::make_unique<MaterialCache>(textureCache, renderHardwareInterface))
 {
 }
 

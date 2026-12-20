@@ -22,9 +22,7 @@ namespace ECS
 			if (frame.bTransformDirty)
 			{
 				const auto matrix = mesh.LocalTransform.GetWorldMatrix();
-				const auto inverseTranspose = DirectX::XMMatrixTranspose(DirectX::XMMatrixInverse(nullptr, matrix));
 				DirectX::XMStoreFloat4x4(&frame.Object.WorldMatrix, matrix);
-				DirectX::XMStoreFloat3x4(&frame.Object.WorldInverseTranspose, inverseTranspose);
 				frame.Object.Object = RenderObjectId::FromParts(index, sceneIdentity);
 				frame.bTransformDirty = false;
 				frame.bPendingUpdate = true;

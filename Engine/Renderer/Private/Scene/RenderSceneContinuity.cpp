@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Scene/RenderScene.h"
 
 #include "Scene/Preparation/Deformation/RenderDeformationPreparation.h"
@@ -8,9 +7,10 @@
 
 DirectX::XMFLOAT4X4 RenderScene::ResolvePreviousWorldMatrix(const RenderPrimitive& primitive) const noexcept
 {
-	if (primitive.GpuSceneSlot < m_previousWorldTransforms.size())
+	const std::uint32_t slot = primitive.Object.GetValue();
+	if (slot < m_previousWorldTransforms.size())
 	{
-		const PreviousWorldTransform& previous = m_previousWorldTransforms[primitive.GpuSceneSlot];
+		const PreviousWorldTransform& previous = m_previousWorldTransforms[slot];
 		if (previous.Object == primitive.Object)
 		{
 			return previous.WorldMatrix;
@@ -38,7 +38,7 @@ void RenderScene::CommitPreviousWorldTransforms(std::span<const PreparedRenderPr
 	std::uint32_t requiredSlotCount = 0u;
 	for (const PreparedRenderPrimitive& primitive : primitives)
 	{
-		requiredSlotCount = (std::max) (requiredSlotCount, primitive.Draw.Source.GpuSceneSlot + 1u);
+		requiredSlotCount = (std::max)(requiredSlotCount, primitive.Draw.Source.GpuSceneSlot + 1u);
 	}
 	m_previousWorldTransforms.resize(requiredSlotCount);
 

@@ -13,14 +13,12 @@
 #include <span>
 #include <vector>
 
-class GpuSceneSlotAllocator;
 class GpuMeshCache;
 class MaterialCache;
 class PassExecutionDiagnostics;
 class RenderGpuScene;
 class RenderHardwareInterface;
 class RenderRayTracingScene;
-class RhiCommandSubmissionService;
 class TextureCache;
 struct PreparedRenderPrimitive;
 struct RenderDeformationWork;
@@ -31,7 +29,7 @@ struct RenderView;
 class RenderScene final
 {
 public:
-	RenderScene(RhiCommandSubmissionService* submissionService, GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface);
+	RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface);
 	~RenderScene() noexcept;
 
 	bool Apply(const RenderSceneDelta& delta, RenderSceneDynamicData dynamic);
@@ -91,7 +89,6 @@ private:
 	};
 
 	std::vector<RenderPrimitive> m_primitives;
-	std::unique_ptr<GpuSceneSlotAllocator> m_gpuSceneSlots;
 	std::unique_ptr<RenderGpuScene> m_renderGpuScene;
 	std::unique_ptr<RenderRayTracingScene> m_renderRayTracingScene;
 	GpuMeshCache* m_gpuMeshCache = nullptr;

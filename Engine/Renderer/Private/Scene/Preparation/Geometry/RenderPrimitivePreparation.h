@@ -18,7 +18,6 @@ struct ResolvedRenderPrimitive final
 	MeshDraw Draw;
 	DirectX::XMFLOAT4X4 WorldMatrix = {};
 	DirectX::XMFLOAT4X4 PreviousWorldMatrix = {};
-	DirectX::XMFLOAT3X4 WorldInverseTranspose = {};
 	MaterialGpuHandle Material;
 	SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
 	std::uint32_t MaterialAlphaMode = 0u;

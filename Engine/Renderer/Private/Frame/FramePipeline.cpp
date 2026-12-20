@@ -48,7 +48,7 @@ FramePipeline::FramePipeline(
 	m_renderViewPreparation = std::make_unique<RenderViewPreparation>(m_frameScheduler);
 	m_renderViewState = std::make_unique<RenderViewState>();
 
-	m_renderScene = std::make_unique<RenderScene>(&m_deviceServices, *m_gpuMeshCache, *m_textureCache, renderHardwareInterface);
+	m_renderScene = std::make_unique<RenderScene>(*m_gpuMeshCache, *m_textureCache, renderHardwareInterface);
 
 	m_imageProviders = std::make_unique<RendererImageProviderStack>(renderHardwareInterface, m_deviceServices);
 

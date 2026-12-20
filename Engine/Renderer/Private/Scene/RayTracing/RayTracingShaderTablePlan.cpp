@@ -39,12 +39,12 @@ static std::vector<RayTracingShaderTableInstancePlan> CollectShaderTableInstance
 
 		const std::uint32_t materialIndex = primitive.Static.Material.GetIndex();
 
-		const RayTracingShaderTableHitGroup hitGroup = materials.Values[materialIndex].alphaMode == AlphaMode::Mask ? RayTracingShaderTableHitGroup::AlphaTested
-		                                                                                                            : RayTracingShaderTableHitGroup::Opaque;
+		const RayTracingShaderTableHitGroup hitGroup = materials.Values[materialIndex].alphaMode == AlphaMode::Mask
+			? RayTracingShaderTableHitGroup::AlphaTested
+			: RayTracingShaderTableHitGroup::Opaque;
 
-		instances.push_back(RayTracingShaderTableInstancePlan{.GpuSceneSlot = primitive.GpuSceneSlot, .GeometryCount = 1u, .GeometryIdentity = primitive.GpuMesh.Value, .HitGroup = hitGroup});
+		instances.push_back(RayTracingShaderTableInstancePlan{.GpuSceneSlot = primitive.Object.GetValue(), .GeometryCount = 1u, .GeometryIdentity = primitive.GpuMesh.Value, .HitGroup = hitGroup});
 	}
-	std::ranges::sort(instances, {}, &RayTracingShaderTableInstancePlan::GpuSceneSlot);
 
 	return instances;
 }

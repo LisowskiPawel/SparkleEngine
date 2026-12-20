@@ -12,7 +12,6 @@ struct RenderObjectDynamicData final
 {
 	RenderObjectId Object;
 	DirectX::XMFLOAT4X4 WorldMatrix{};
-	DirectX::XMFLOAT3X4 WorldInverseTranspose{};
 	bool bVisible = true;
 };
 

@@ -11,7 +11,6 @@ struct MeshDrawTransform final
 {
 	DirectX::XMFLOAT4X4 WorldMatrix = {};
 	DirectX::XMFLOAT4X4 PreviousWorldMatrix = {};
-	DirectX::XMFLOAT3X4 WorldInvTranspose = {};
 };
 
 struct MeshDrawSkinning final

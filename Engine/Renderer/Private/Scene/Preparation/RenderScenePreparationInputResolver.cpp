@@ -41,7 +41,7 @@ static ResolvedRenderPrimitive ResolvePrimitive(
 
 	MeshDraw draw;
 	draw.MaterialSlot = materialSlot;
-	draw.Source.GpuSceneSlot = primitive.GpuSceneSlot;
+	draw.Source.GpuSceneSlot = primitive.Object.GetValue();
 	draw.Source.MeshAssetId = primitive.Static.Mesh.GetAssetId();
 	draw.Source.MeshGeneration = primitive.Static.Mesh.GetGeneration();
 	draw.Skinning.SkeletonAssetId = primitive.Static.SkeletonAssetId;
@@ -57,7 +57,6 @@ static ResolvedRenderPrimitive ResolvePrimitive(
 		.Draw = draw,
 		.WorldMatrix = primitive.Dynamic.WorldMatrix,
 		.PreviousWorldMatrix = scene.ResolvePreviousWorldMatrix(primitive),
-		.WorldInverseTranspose = primitive.Dynamic.WorldInverseTranspose,
 		.Material = material.gpuHandle,
 		.InstanceGroupIndex = primitive.Static.InstanceGroupIndex,
 		.MaterialAlphaMode = material.shaderData.AlphaMode

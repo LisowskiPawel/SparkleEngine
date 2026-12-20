@@ -2,7 +2,6 @@
 
 #include "Meshes/GpuMeshCache.h"
 #include "Textures/TextureCache.h"
-#include "Scene/GpuScene/GpuSceneSlotAllocator.h"
 #include "Scene/GpuScene/RenderGpuScene.h"
 #include "Scene/RayTracing/RenderRayTracingScene.h"
 
@@ -62,12 +61,9 @@ void RenderScene::SynchronizeRayTracingScene(const RenderSceneDelta& delta)
 void RenderScene::ResetSceneStorage()
 {
 	m_textureCache->UnloadSceneTextures();
+	// In-flight frames keep the retired GPU resources that contain their scene-local indices.
 	m_renderGpuScene->Reset();
 	m_renderRayTracingScene->Clear();
-	for (const RenderPrimitive& primitive : m_primitives)
-	{
-		m_gpuSceneSlots->Retire(primitive.GpuSceneSlot);
-	}
 	m_primitives.clear();
 	m_gpuMeshCache->RetireSceneMeshes();
 	ResetContinuity();
@@ -107,8 +103,7 @@ void RenderScene::ApplyCreates(std::span<const RenderObjectCreate> creates)
 	for (const auto& create : creates)
 	{
 		const auto mesh = m_gpuMeshCache->Request(create.Static.Mesh);
-		m_primitives.push_back(
-			{.Object = create.Object, .Static = create.Static, .GpuMesh = mesh, .GpuSceneSlot = m_gpuSceneSlots->Allocate(), .bGpuMeshResident = m_gpuMeshCache->Resolve(mesh) != nullptr});
+		m_primitives.push_back({.Object = create.Object, .Static = create.Static, .GpuMesh = mesh, .bGpuMeshResident = m_gpuMeshCache->Resolve(mesh) != nullptr});
 	}
 }
 
