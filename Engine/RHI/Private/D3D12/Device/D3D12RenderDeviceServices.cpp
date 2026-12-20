@@ -13,7 +13,6 @@
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 #include "D3D12/Samplers/D3D12SamplerLibrary.h"
 
-#include "Resources/RhiResourceService.h"
 #include "Window/Window.h"
 
 #include <span>
@@ -188,7 +187,7 @@ void D3D12RenderDeviceServices::BeginFrameRecording() noexcept
 {
 	m_rhi->SetCurrentFrameIndex(m_currentFrameIndex);
 	m_commandRecordingContext->BeginFrame(m_currentFrameIndex);
-	m_renderHardwareInterface->GetResourceService().FlushDeferredResourceReleases();
+	m_renderHardwareInterface->GetResourceService().DrainCompletedResourceReleases();
 	(void) BeginCurrentGraphicsCommandList();
 }
 

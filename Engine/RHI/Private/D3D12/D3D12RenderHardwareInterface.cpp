@@ -61,12 +61,12 @@ std::uint32_t D3D12RenderHardwareInterface::GetCurrentFrameIndex() const noexcep
 	return m_rhi->GetCurrentFrameIndex();
 }
 
-RhiResourceService& D3D12RenderHardwareInterface::GetResourceService() noexcept
+D3D12ResourceService& D3D12RenderHardwareInterface::GetResourceService() noexcept
 {
 	return *m_resourceService;
 }
 
-const RhiResourceService& D3D12RenderHardwareInterface::GetResourceService() const noexcept
+const D3D12ResourceService& D3D12RenderHardwareInterface::GetResourceService() const noexcept
 {
 	return *m_resourceService;
 }
@@ -109,7 +109,7 @@ const RhiRayTracingService& D3D12RenderHardwareInterface::GetRayTracingService()
 void D3D12RenderHardwareInterface::WaitForIdle() noexcept
 {
 	m_rhi->WaitForIdle();
-	m_resourceService->FlushDeferredResourceReleases();
+	m_resourceService->DrainCompletedResourceReleases();
 }
 
 RhiInteropService& D3D12RenderHardwareInterface::GetInteropService() noexcept

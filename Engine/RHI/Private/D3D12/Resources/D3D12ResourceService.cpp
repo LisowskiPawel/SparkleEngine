@@ -156,11 +156,6 @@ void D3D12ResourceService::DrainCompletedResourceReleases() noexcept
 	m_pendingOwnedMemoryBlockReleases.erase(heapEraseBegin, m_pendingOwnedMemoryBlockReleases.end());
 }
 
-void D3D12ResourceService::FlushDeferredResourceReleases() noexcept
-{
-	DrainCompletedResourceReleases();
-}
-
 RhiResourceHandle D3D12ResourceService::GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept
 {
 	return RhiResourceHandle{GetD3D12Resource(resource)};

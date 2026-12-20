@@ -2,6 +2,7 @@
 
 #include "D3D12/Descriptors/D3D12DescriptorHandle.h"
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
+#include "D3D12/Resources/D3D12ResourceService.h"
 #include "Device/RenderHardwareInterface.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
@@ -22,7 +23,6 @@ class D3D12ImGuiBackend;
 class D3D12InteropService;
 class D3D12GpuMemoryAllocator;
 class D3D12RenderCommandList;
-class D3D12ResourceService;
 class D3D12Rhi;
 class D3D12RayTracingServices;
 class D3D12SamplerLibrary;
@@ -47,8 +47,8 @@ public:
 	const RhiCapabilities& GetCapabilities() const noexcept override { return m_capabilities; }
 
 	std::uint32_t GetCurrentFrameIndex() const noexcept override;
-	RhiResourceService& GetResourceService() noexcept override;
-	const RhiResourceService& GetResourceService() const noexcept override;
+	D3D12ResourceService& GetResourceService() noexcept override;
+	const D3D12ResourceService& GetResourceService() const noexcept override;
 	D3D12DescriptorService& GetDescriptorService() noexcept override;
 	const D3D12DescriptorService& GetDescriptorService() const noexcept override;
 	RhiPipelineService& GetPipelineService() noexcept override;
