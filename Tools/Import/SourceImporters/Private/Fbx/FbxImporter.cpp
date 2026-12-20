@@ -5,8 +5,7 @@
 #include "Assimp/AssimpGeometryImporter.h"
 #include "Assimp/AssimpMaterialImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Fbx/FbxCameraImporter.h"
-#include "Fbx/FbxLightImporter.h"
+#include "Fbx/FbxSceneAttachments.h"
 
 #include <assimp/Importer.hpp>
 #include <assimp/config.h>
@@ -55,8 +54,7 @@ ImportedScene ImportFbxScene(const std::filesystem::path& filePath)
 	AssimpMaterialImporter::ImportMaterials(*scene, filePath.parent_path(), importedScene);
 
 	const auto nodes = AssimpGeometryImporter::ImportGeometry(*scene, importedScene);
-	FbxCameraImporter::ImportCameras(*scene, nodes, sourceMetersPerUnit, importedScene);
-	FbxLightImporter::ImportLights(*scene, nodes, sourceMetersPerUnit, importedScene);
+	ImportFbxSceneAttachments(*scene, nodes, sourceMetersPerUnit, importedScene);
 
 	return importedScene;
 }

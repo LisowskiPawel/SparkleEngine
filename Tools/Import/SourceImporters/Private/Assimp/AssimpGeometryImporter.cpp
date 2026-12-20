@@ -6,26 +6,29 @@
 #include <format>
 #include <limits>
 #include <span>
+#include <string_view>
 
-std::vector<const aiNode*> AssimpGeometryImporter::ImportGeometry(const aiScene& scene, ImportedScene& importedScene)
+std::vector<AssimpSceneNode> AssimpGeometryImporter::ImportGeometry(const aiScene& scene, ImportedScene& importedScene)
 {
-	std::vector<const aiNode*> nodes;
+	std::vector<AssimpSceneNode> nodes;
 	nodes.reserve(scene.mNumMeshes);
 	ExtractNodeMeshes(scene, *scene.mRootNode, aiMatrix4x4(), nodes, importedScene);
 	return nodes;
 }
 
-std::uint32_t AssimpGeometryImporter::FindSourceNodeIndex(std::span<const aiNode* const> nodes, const aiNode& node) noexcept
+std::uint32_t AssimpGeometryImporter::FindSourceNodeIndex(std::span<const AssimpSceneNode> nodes, const aiString& name) noexcept
 {
-	const auto found = std::ranges::find(nodes, &node);
+	// The preorder matches Assimp's first-match lookup for duplicate node names.
+	const std::string_view sourceName(name.C_Str());
+	const auto found = std::ranges::find_if(nodes, [sourceName](const AssimpSceneNode& node) { return node.Node->mName.C_Str() == sourceName; });
 	return found == nodes.end() ? (std::numeric_limits<std::uint32_t>::max)() : static_cast<std::uint32_t>(found - nodes.begin());
 }
 
-void AssimpGeometryImporter::ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<const aiNode*>& nodes, ImportedScene& importedScene)
+void AssimpGeometryImporter::ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<AssimpSceneNode>& nodes, ImportedScene& importedScene)
 {
 	const auto sourceNodeIndex = static_cast<std::uint32_t>(nodes.size());
-	nodes.push_back(&node);
 	const aiMatrix4x4 worldTransform = parentTransform * node.mTransformation;
+	nodes.push_back({&node, worldTransform});
 
 	// Assimp's ValidateDataStructure checks mesh references, positions and face indices at admission.
 	for (const unsigned int sceneMeshIndex : std::span(node.mMeshes, node.mNumMeshes))

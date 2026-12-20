@@ -5,23 +5,6 @@
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cmath>
-#include <vector>
-
-static aiMatrix4x4 ComputeNodeWorldTransform(const aiNode& node)
-{
-	std::vector<const aiNode*> hierarchy;
-	for (const aiNode* current = &node; current != nullptr; current = current->mParent)
-	{
-		hierarchy.push_back(current);
-	}
-
-	aiMatrix4x4 worldTransform;
-	for (auto current = hierarchy.rbegin(); current != hierarchy.rend(); ++current)
-	{
-		worldTransform *= (*current)->mTransformation;
-	}
-	return worldTransform;
-}
 
 static DirectX::XMMATRIX ConvertAssimpMatrixToEngine(const aiMatrix4x4& matrix) noexcept
 {
@@ -41,10 +24,10 @@ static aiVector3D ReflectAttachmentVector(const aiVector3D& source) noexcept
 	return {source.x, source.y, -source.z};
 }
 
-DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedTranslation(const aiNode& node, const aiVector3D& sourcePosition, float sourceMetersPerUnit)
+DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedTranslation(const aiMatrix4x4& nodeWorldTransform, const aiVector3D& sourcePosition, float sourceMetersPerUnit)
 {
 	const aiVector3D position = ReflectAttachmentVector(sourcePosition) * sourceMetersPerUnit;
-	const DirectX::XMMATRIX nodeWorld = ConvertAssimpMatrixToEngine(ComputeNodeWorldTransform(node));
+	const DirectX::XMMATRIX nodeWorld = ConvertAssimpMatrixToEngine(nodeWorldTransform);
 	const DirectX::XMMATRIX worldTransform = DirectX::XMMatrixTranslation(position.x, position.y, position.z) * nodeWorld;
 
 	DirectX::XMFLOAT4X4 result;
@@ -53,7 +36,7 @@ DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedTranslation(c
 }
 
 DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedOrientation(
-    const aiNode& node,
+    const aiMatrix4x4& nodeWorldTransform,
     const aiVector3D& sourcePosition,
     const aiVector3D& sourceDirection,
     const aiVector3D& sourceUp,
@@ -84,8 +67,7 @@ DirectX::XMFLOAT4X4 AssimpNodeTransformConverter::BuildNodeAttachedOrientation(
 		throw Diagnostics::Error("FBX node attachment orientation is singular.");
 	}
 
-	const auto assimpNodeWorld = ComputeNodeWorldTransform(node);
-	const auto nodeWorld = ConvertAssimpMatrixToEngine(assimpNodeWorld);
+	const auto nodeWorld = ConvertAssimpMatrixToEngine(nodeWorldTransform);
 	const DirectX::XMMATRIX worldTransform = localWorld * nodeWorld;
 	DirectX::XMFLOAT4X4 result;
 	DirectX::XMStoreFloat4x4(&result, worldTransform);

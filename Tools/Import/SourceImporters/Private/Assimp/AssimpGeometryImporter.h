@@ -6,14 +6,20 @@
 
 #include <span>
 
+struct AssimpSceneNode final
+{
+	const aiNode* Node;
+	aiMatrix4x4 WorldTransform;
+};
+
 class AssimpGeometryImporter final
 {
 public:
-	static std::vector<const aiNode*> ImportGeometry(const aiScene& scene, ImportedScene& importedScene);
-	static std::uint32_t FindSourceNodeIndex(std::span<const aiNode* const> nodes, const aiNode& node) noexcept;
+	static std::vector<AssimpSceneNode> ImportGeometry(const aiScene& scene, ImportedScene& importedScene);
+	static std::uint32_t FindSourceNodeIndex(std::span<const AssimpSceneNode> nodes, const aiString& name) noexcept;
 
 private:
-	static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<const aiNode*>& nodes, ImportedScene& importedScene);
+	static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<AssimpSceneNode>& nodes, ImportedScene& importedScene);
 	static void AppendMeshInstance(const aiMesh& mesh, std::uint32_t sourceMeshIndex, std::uint32_t sourceNodeIndex, const aiMatrix4x4& worldTransform, ImportedScene& importedScene);
 	static ImportedMeshGeometry ExtractMeshGeometry(const aiMesh& mesh);
 	static void PopulateVertices(const aiMesh& mesh, ImportedMeshGeometry& meshGeometry);

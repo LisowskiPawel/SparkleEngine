@@ -1,10 +1,9 @@
 #include "Gltf/GltfImporter.h"
 
-#include "Gltf/GltfCameraImporter.h"
 #include "Gltf/Animation/GltfAnimationImporter.h"
 #include "Gltf/GltfScene.h"
 #include "Gltf/Geometry/GltfGeometryImporter.h"
-#include "Gltf/GltfLightImporter.h"
+#include "Gltf/GltfSceneAttachments.h"
 #include "Gltf/Materials/GltfMaterialImporter.h"
 #include "Gltf/Materials/GltfMaterialVariantImporter.h"
 
@@ -18,8 +17,7 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::
 	const GltfScene scene(filePath, importedScene.sourceFiles);
 	const cgltf_data& data = scene.GetData();
 
-	GltfCameraImporter::ImportCameras(data, importedScene);
-	GltfLightImporter::ImportLights(data, importedScene);
+	ImportGltfSceneAttachments(data, importedScene);
 
 	const std::filesystem::path sourceDirectory = filePath.parent_path();
 	importedScene.materials.reserve(data.materials_count);
