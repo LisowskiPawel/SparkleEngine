@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Concurrency/Control/RenderControlCompletion.h"
-#include "Diagnostics/ExternalCapture/ExternalCaptureControl.h"
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
@@ -52,17 +51,24 @@ struct RenderSettingsCaptureCommand final
 	std::shared_ptr<RenderControlCompletion> Completion;
 };
 
-using RendererExecutionControl = std::variant<
-    RenderResizeCommand,
-    RenderViewportCommand,
-    RenderReloadShadersCommand,
-    RenderMemoryDiagnosticsCommand,
-    RenderCaptureCommand,
-    RenderSettingsChangedCommand,
-    RenderCVarCommand,
-    RenderSettingsCaptureCommand
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-    ,
-    RenderExternalCaptureCommand
+struct RenderExternalCaptureCommand final
+{
+	std::uint64_t RequestId = 0;
+};
 #endif
-    >;
+
+using RendererExecutionControl = std::variant<
+	RenderResizeCommand,
+	RenderViewportCommand,
+	RenderReloadShadersCommand,
+	RenderMemoryDiagnosticsCommand,
+	RenderCaptureCommand,
+	RenderSettingsChangedCommand,
+	RenderCVarCommand,
+	RenderSettingsCaptureCommand
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	,
+	RenderExternalCaptureCommand
+	#endif
+>;

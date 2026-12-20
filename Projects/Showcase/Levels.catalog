@@ -45,7 +45,7 @@ Description = Inspect layered materials on a chessboard scene.
 SceneSource = Assets/Meshes/ABeautifulGame/ABeautifulGame.gltf
 Thumbnail = Launcher/Thumbnails/ABeautifulGame.jpg
 SourcePage = https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame
-Selected = false
+Selected = true
 
 [Level]
 Id = DamagedHelmet

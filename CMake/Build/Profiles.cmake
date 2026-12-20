@@ -1,59 +1,27 @@
-# Sparkle build profiles
-#
-# This is the canonical, inspectable list of supported build configurations.
-# Each profile combines a build state with a target shape:
-#
-#   Debug      - no optimization, full debug information, highest diagnostics.
-#   Development - optimized build with debug information and developer diagnostics.
-#   Shipping   - optimized for runtime performance with shipping diagnostics policy.
-#
-#   Editor     - builds editor-capable launch targets.
-#   Game       - builds editorless game launch targets.
-
-set(SPARKLE_BUILD_CONFIGURATIONS
-    DevelopmentEditor
-    DevelopmentGame
-    DebugEditor
-    DebugGame
-    ShippingEditor
-    ShippingGame
-)
-
-set(SPARKLE_DEBUG_CONFIGURATIONS DebugEditor DebugGame)
-set(SPARKLE_DEVELOPMENT_CONFIGURATIONS DevelopmentEditor DevelopmentGame)
-set(SPARKLE_SHIPPING_CONFIGURATIONS ShippingEditor ShippingGame)
-set(SPARKLE_GAME_CONFIGURATIONS DevelopmentGame DebugGame ShippingGame)
-
-set(CMAKE_CONFIGURATION_TYPES "${SPARKLE_BUILD_CONFIGURATIONS}" CACHE STRING "Sparkle build profiles" FORCE)
-
-# clang-cl emits CodeView for the Windows ABI. Keep full linker PDBs for every profile.
-set(_sparkle_DEBUG_compile_flags "/Od /Ob0 /Zi /RTC1")
-set(_sparkle_DEVELOPMENT_compile_flags "/O2 /Ob2 /Zi /DNDEBUG")
-set(_sparkle_SHIPPING_compile_flags "${_sparkle_DEVELOPMENT_compile_flags}")
-set(_sparkle_DEBUG_link_flags "/DEBUG:FULL")
-set(_sparkle_DEVELOPMENT_link_flags "/DEBUG:FULL /INCREMENTAL:NO /OPT:REF /OPT:ICF")
-set(_sparkle_SHIPPING_link_flags "${_sparkle_DEVELOPMENT_link_flags}")
-
-# SDKs use standard configuration names; the empty entry also admits a generic import.
-set(_sparkle_DEBUG_imported_configs "Debug;Release;")
-set(_sparkle_DEVELOPMENT_imported_configs "RelWithDebInfo;Release;")
-set(_sparkle_SHIPPING_imported_configs "Release;")
+set(CMAKE_CONFIGURATION_TYPES DevelopmentEditor DevelopmentGame DebugEditor DebugGame ShippingEditor ShippingGame
+        CACHE STRING "Sparkle build profiles" FORCE)
 
 # Editor and Game share compiler, linker and SDK policy for their build state.
-foreach(_sparkle_state IN ITEMS DEBUG DEVELOPMENT SHIPPING)
-    foreach(_sparkle_profile IN LISTS SPARKLE_${_sparkle_state}_CONFIGURATIONS)
-        string(TOUPPER "${_sparkle_profile}" _sparkle_profile_upper)
-        set(CMAKE_MAP_IMPORTED_CONFIG_${_sparkle_profile_upper} "${_sparkle_${_sparkle_state}_imported_configs}")
-        foreach(_sparkle_language IN ITEMS C CXX)
-            set(CMAKE_${_sparkle_language}_FLAGS_${_sparkle_profile_upper}
-                "${_sparkle_${_sparkle_state}_compile_flags}" CACHE STRING "${_sparkle_profile} ${_sparkle_language} flags" FORCE)
-        endforeach()
-        foreach(_sparkle_link_kind IN ITEMS EXE SHARED MODULE)
-            set(CMAKE_${_sparkle_link_kind}_LINKER_FLAGS_${_sparkle_profile_upper}
-                "${_sparkle_${_sparkle_state}_link_flags}" CACHE STRING "${_sparkle_profile} ${_sparkle_link_kind} linker flags" FORCE)
-        endforeach()
-        set(CMAKE_STATIC_LINKER_FLAGS_${_sparkle_profile_upper} "" CACHE STRING "${_sparkle_profile} static linker flags" FORCE)
-    endforeach()
+foreach (config IN LISTS CMAKE_CONFIGURATION_TYPES)
+    set(compile "/O2 /Ob2 /Zi /DNDEBUG")
+    set(link "/DEBUG:FULL /INCREMENTAL:NO /OPT:REF /OPT:ICF")
+    set(imports "Release;")
+    if (config MATCHES "^Debug")
+        set(compile "/Od /Ob0 /Zi /RTC1")
+        set(link "/DEBUG:FULL")
+        set(imports "Debug;Release;")
+    elseif (config MATCHES "^Development")
+        set(imports "RelWithDebInfo;Release;")
+    endif ()
+    string(TOUPPER "${config}" upper)
+    set(CMAKE_MAP_IMPORTED_CONFIG_${upper} "${imports}")
+    foreach (language IN ITEMS C CXX)
+        set(CMAKE_${language}_FLAGS_${upper} "${compile}" CACHE STRING "${config} compiler flags" FORCE)
+    endforeach ()
+    foreach (kind IN ITEMS EXE SHARED MODULE)
+        set(CMAKE_${kind}_LINKER_FLAGS_${upper} "${link}" CACHE STRING "${config} linker flags" FORCE)
+    endforeach ()
+    set(CMAKE_STATIC_LINKER_FLAGS_${upper} "" CACHE STRING "${config} static linker flags" FORCE)
 endforeach()
 
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:DebugEditor,DebugGame>:Debug>DLL")

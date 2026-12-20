@@ -14,24 +14,24 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rendererTextureFactoryLogger, "Renderer.RendererTextureFactory");
 
 RendererTextureFactory::RendererTextureFactory(RhiResourceService& resourceService, RhiDescriptorService& descriptorService, RhiUploadService& uploadService) noexcept :
-    m_resourceService(resourceService),
-    m_descriptorService(descriptorService),
-    m_uploadService(uploadService)
+	m_resourceService(resourceService),
+	m_descriptorService(descriptorService),
+	m_uploadService(uploadService)
 {
 }
 
-RendererTexture RendererTextureFactory::Create(const std::filesystem::path& texturePath, LoadedTextureData& loadedTexture, RenderCommandList& commandList) const
+RendererTexture RendererTextureFactory::Create(const std::filesystem::path& texturePath, const RhiTextureUploadDesc& textureUpload, RenderCommandList& commandList) const
 {
-	const RhiTextureUploadDesc& textureUpload = loadedTexture.Upload;
 	const std::wstring debugName = texturePath.filename().wstring();
 
 	const RhiTextureResourceDesc resourceDesc{
-	    .Width = textureUpload.Width,
-	    .Height = textureUpload.Height,
-	    .Format = textureUpload.Format,
-	    .MipLevels = textureUpload.GetMipCount(),
-	    .ArraySize = textureUpload.GetArraySize(),
-	    .Dimension = textureUpload.Dimension};
+		.Width = textureUpload.Width,
+		.Height = textureUpload.Height,
+		.Format = textureUpload.Format,
+		.MipLevels = textureUpload.GetMipCount(),
+		.ArraySize = textureUpload.GetArraySize(),
+		.Dimension = textureUpload.Dimension
+	};
 
 	const ResourceState initialState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : ResourceState::CopyDest;
 	RhiOwnedResourceHandle resource = m_resourceService.CreateTextureResource(resourceDesc, initialState, RhiMemoryCategory::Texture, RhiMemoryResidencyClass::DeviceLocal, debugName);
@@ -66,16 +66,16 @@ RendererTexture RendererTextureFactory::Create(const std::filesystem::path& text
 	}
 
 	return RendererTexture{
-	    .Resource = resource,
-	    .ShaderResourceView = shaderResourceView,
-	    .Width = textureUpload.Width,
-	    .Height = textureUpload.Height,
-	    .ArraySize = textureUpload.ArraySize,
-	    .Dimension = textureUpload.Dimension,
-	    .Format = textureUpload.Format,
-	    .FormatIntent = loadedTexture.FormatIntent,
-	    .MipCount = textureUpload.GetMipCount(),
-	    .EstimatedByteSize = CalculatePayloadBytes(textureUpload)};
+		.Resource = resource,
+		.ShaderResourceView = shaderResourceView,
+		.Width = textureUpload.Width,
+		.Height = textureUpload.Height,
+		.ArraySize = textureUpload.ArraySize,
+		.Dimension = textureUpload.Dimension,
+		.Format = textureUpload.Format,
+		.MipCount = textureUpload.GetMipCount(),
+		.EstimatedByteSize = CalculatePayloadBytes(textureUpload)
+	};
 }
 
 void RendererTextureFactory::Release(RendererTexture& texture) const noexcept

@@ -3,291 +3,89 @@
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 
-  #include "Core/Public/Formatting/HexFormat.h"
+#include "Core/Public/Strings/StringUtils.h"
 
-  #include <format>
-  #include <cstring>
+#include <algorithm>
+#include <cstring>
+#include <format>
 
-namespace D3D12DredDiagnostics
+static std::string ReadDredName(const char* narrow, const wchar_t* wide)
 {
-	constexpr std::size_t kMaxBreadcrumbNodes = 16;
-	constexpr std::size_t kMaxAllocationNodes = 8;
-
-	std::string NarrowString(const wchar_t* text)
+	constexpr auto limit = 256;
+	if (wide != nullptr && *wide != L'\0')
 	{
-		if (text == nullptr || text[0] == L'\0')
-		{
-			return {};
-		}
-
-		const int length = static_cast<int>(wcsnlen(text, 256));
-		const int requiredSize = WideCharToMultiByte(CP_UTF8, 0, text, length, nullptr, 0, nullptr, nullptr);
-		if (requiredSize == 0)
-		{
-			return {};
-		}
-
-		std::string result(static_cast<std::size_t>(requiredSize), '\0');
-		WideCharToMultiByte(CP_UTF8, 0, text, length, result.data(), requiredSize, nullptr, nullptr);
-		if (length == 256)
-		{
-			result += " [truncated]";
-		}
-		return result;
+		const auto length = wcsnlen(wide, limit);
+		return Strings::ToNarrow(std::wstring_view(wide, length)) + (length == limit ? " [truncated]" : "");
 	}
-
-	std::string ResolveDebugName(const char* narrowName, const wchar_t* wideName, std::string_view fallback)
+	if (narrow != nullptr && *narrow != '\0')
 	{
-		if (narrowName != nullptr && narrowName[0] != '\0')
-		{
-			const auto length = strnlen(narrowName, 256);
-			return std::string(narrowName, length) + (length == 256 ? " [truncated]" : "");
-		}
-
-		std::string convertedWideName = NarrowString(wideName);
-		if (!convertedWideName.empty())
-		{
-			return convertedWideName;
-		}
-
-		return std::string(fallback);
+		const auto length = strnlen(narrow, limit);
+		return std::string(narrow, length) + (length == limit ? " [truncated]" : "");
 	}
+	return "(unnamed)";
+}
 
-	void AppendDiagnosticMessage(std::deque<RhiDiagnosticMessage>& messages, ERhiDiagnosticMessageSeverity severity, ERhiDiagnosticMessageCategory category, std::string text)
-	{
-		messages.push_back(RhiDiagnosticMessage{.Severity = severity, .Category = category, .Text = std::move(text)});
-	}
+static void AppendDredMessage(std::deque<RhiDiagnosticMessage>& messages, ERhiDiagnosticMessageSeverity severity, std::string text)
+{
+	messages.push_back({.Severity = severity, .Category = ERhiDiagnosticMessageCategory::Driver, .Text = std::move(text)});
+}
 
-	std::string_view GetBreadcrumbOperationName(D3D12_AUTO_BREADCRUMB_OP op) noexcept
+static std::string ReadBreadcrumbContext(const D3D12_AUTO_BREADCRUMB_NODE1& node, UINT completed)
+{
+	const UINT count = (std::min)(node.BreadcrumbContextsCount, 128u);
+	if (node.pBreadcrumbContexts != nullptr)
 	{
-		switch (op)
+		for (UINT index = count; index > 0; --index)
 		{
-			case D3D12_AUTO_BREADCRUMB_OP_SETMARKER:
-				return "SetMarker";
-			case D3D12_AUTO_BREADCRUMB_OP_BEGINEVENT:
-				return "BeginEvent";
-			case D3D12_AUTO_BREADCRUMB_OP_ENDEVENT:
-				return "EndEvent";
-			case D3D12_AUTO_BREADCRUMB_OP_DRAWINSTANCED:
-				return "DrawInstanced";
-			case D3D12_AUTO_BREADCRUMB_OP_DRAWINDEXEDINSTANCED:
-				return "DrawIndexedInstanced";
-			case D3D12_AUTO_BREADCRUMB_OP_DISPATCH:
-				return "Dispatch";
-			case D3D12_AUTO_BREADCRUMB_OP_COPYBUFFERREGION:
-				return "CopyBufferRegion";
-			case D3D12_AUTO_BREADCRUMB_OP_COPYTEXTUREREGION:
-				return "CopyTextureRegion";
-			case D3D12_AUTO_BREADCRUMB_OP_COPYRESOURCE:
-				return "CopyResource";
-			case D3D12_AUTO_BREADCRUMB_OP_CLEARRENDERTARGETVIEW:
-				return "ClearRenderTargetView";
-			case D3D12_AUTO_BREADCRUMB_OP_CLEARDEPTHSTENCILVIEW:
-				return "ClearDepthStencilView";
-			case D3D12_AUTO_BREADCRUMB_OP_RESOURCEBARRIER:
-				return "ResourceBarrier";
-			case D3D12_AUTO_BREADCRUMB_OP_BARRIER:
-				return "Barrier";
-			case D3D12_AUTO_BREADCRUMB_OP_RESOLVEQUERYDATA:
-				return "ResolveQueryData";
-			case D3D12_AUTO_BREADCRUMB_OP_BEGINSUBMISSION:
-				return "BeginSubmission";
-			case D3D12_AUTO_BREADCRUMB_OP_ENDSUBMISSION:
-				return "EndSubmission";
-			default:
-				return "Other";
-		}
-	}
-
-	std::string_view GetAllocationTypeName(D3D12_DRED_ALLOCATION_TYPE allocationType) noexcept
-	{
-		switch (allocationType)
-		{
-			case D3D12_DRED_ALLOCATION_TYPE_COMMAND_QUEUE:
-				return "CommandQueue";
-			case D3D12_DRED_ALLOCATION_TYPE_COMMAND_ALLOCATOR:
-				return "CommandAllocator";
-			case D3D12_DRED_ALLOCATION_TYPE_PIPELINE_STATE:
-				return "PipelineState";
-			case D3D12_DRED_ALLOCATION_TYPE_COMMAND_LIST:
-				return "CommandList";
-			case D3D12_DRED_ALLOCATION_TYPE_FENCE:
-				return "Fence";
-			case D3D12_DRED_ALLOCATION_TYPE_DESCRIPTOR_HEAP:
-				return "DescriptorHeap";
-			case D3D12_DRED_ALLOCATION_TYPE_HEAP:
-				return "Heap";
-			case D3D12_DRED_ALLOCATION_TYPE_RESOURCE:
-				return "Resource";
-			case D3D12_DRED_ALLOCATION_TYPE_QUERY_HEAP:
-				return "QueryHeap";
-			default:
-				return "Other";
-		}
-	}
-
-	std::string ResolveBreadcrumbContext(const D3D12_AUTO_BREADCRUMB_NODE1& node, UINT completedOperations)
-	{
-		std::string activeContext;
-		for (UINT contextIndex = 0; node.pBreadcrumbContexts != nullptr && contextIndex < (std::min) (node.BreadcrumbContextsCount, 128u); ++contextIndex)
-		{
-			const D3D12_DRED_BREADCRUMB_CONTEXT& context = node.pBreadcrumbContexts[contextIndex];
-			if (context.BreadcrumbIndex > completedOperations)
+			const auto& context = node.pBreadcrumbContexts[index - 1];
+			if (context.BreadcrumbIndex <= completed && context.pContextString != nullptr)
 			{
-				break;
-			}
-
-			std::string convertedContext = NarrowString(context.pContextString);
-			if (!convertedContext.empty())
-			{
-				activeContext = std::move(convertedContext);
+				return ReadDredName(nullptr, context.pContextString) + (count < node.BreadcrumbContextsCount ? " [contexts truncated]" : "");
 			}
 		}
-
-		if (node.BreadcrumbContextsCount > 128)
-		{
-			activeContext += " [contexts truncated]";
-		}
-		return activeContext;
 	}
+	return count < node.BreadcrumbContextsCount ? "(unavailable; contexts truncated)" : "(unavailable)";
+}
 
-	void AppendBreadcrumbMessages(std::deque<RhiDiagnosticMessage>& messages, const D3D12_AUTO_BREADCRUMB_NODE1* node)
+static void AppendBreadcrumbs(std::deque<RhiDiagnosticMessage>& messages, const D3D12_AUTO_BREADCRUMB_NODE1* node)
+{
+	for (unsigned count = 0; node != nullptr && count < 16; ++count, node = node->pNext)
 	{
-		std::size_t reportedNodes = 0;
-		const D3D12_AUTO_BREADCRUMB_NODE1* currentNode = node;
-		for (; currentNode != nullptr && reportedNodes < kMaxBreadcrumbNodes; currentNode = currentNode->pNext, ++reportedNodes)
-		{
-			const UINT completedOperations = currentNode->pLastBreadcrumbValue != nullptr ? *currentNode->pLastBreadcrumbValue : 0u;
-			const UINT historyIndex = completedOperations > 0 && currentNode->BreadcrumbCount > 0 ? (std::min) (completedOperations, currentNode->BreadcrumbCount) - 1 : 0u;
+		const UINT completed = node->pLastBreadcrumbValue ? *node->pLastBreadcrumbValue : 0u;
+		const UINT historyIndex = (std::min)(completed, node->BreadcrumbCount);
+		const bool bHasLastOperation = node->pCommandHistory != nullptr && historyIndex != 0;
+		const auto operation = bHasLastOperation ? std::to_string(static_cast<unsigned>(node->pCommandHistory[historyIndex - 1])) : "unavailable";
+		const auto list = ReadDredName(node->pCommandListDebugNameA, node->pCommandListDebugNameW);
+		const auto queue = ReadDredName(node->pCommandQueueDebugNameA, node->pCommandQueueDebugNameW);
+		const auto context = ReadBreadcrumbContext(*node, completed);
 
-			const D3D12_AUTO_BREADCRUMB_OP lastOperation = currentNode->pCommandHistory != nullptr && currentNode->BreadcrumbCount > 0 ? currentNode->pCommandHistory[historyIndex]
-			                                                                                                                           : D3D12_AUTO_BREADCRUMB_OP_BEGINSUBMISSION;
-
-			const std::string commandListName = ResolveDebugName(currentNode->pCommandListDebugNameA, currentNode->pCommandListDebugNameW, "UnnamedCommandList");
-			const std::string commandQueueName = ResolveDebugName(currentNode->pCommandQueueDebugNameA, currentNode->pCommandQueueDebugNameW, "UnnamedCommandQueue");
-			const std::string breadcrumbContext = ResolveBreadcrumbContext(*currentNode, completedOperations);
-
-			std::string message = std::format(
-			    "DRED breadcrumb queue='{}' commandList='{}' completedOps={}/{} lastOp='{}'",
-			    commandQueueName,
-			    commandListName,
-			    completedOperations,
-			    currentNode->BreadcrumbCount,
-			    GetBreadcrumbOperationName(lastOperation));
-
-			if (!breadcrumbContext.empty())
-			{
-				message += std::format(" context='{}'", breadcrumbContext);
-			}
-
-			AppendDiagnosticMessage(messages, ERhiDiagnosticMessageSeverity::Error, ERhiDiagnosticMessageCategory::Driver, std::move(message));
-		}
-
-		if (currentNode != nullptr)
-		{
-			AppendDiagnosticMessage(
-			    messages,
-			    ERhiDiagnosticMessageSeverity::Warning,
-			    ERhiDiagnosticMessageCategory::Driver,
-			    "DRED breadcrumb list truncated after 16 nodes; remaining count unavailable.");
-		}
+		auto message = std::format(
+			"DRED queue='{}' commandList='{}' completed={}/{} lastOp={} (D3D12_AUTO_BREADCRUMB_OP) context='{}'",
+			queue,
+			list,
+			completed,
+			node->BreadcrumbCount,
+			operation,
+			context);
+		AppendDredMessage(messages, ERhiDiagnosticMessageSeverity::Error, std::move(message));
 	}
-
-	template <typename TAllocationNode> void AppendAllocationMessages(std::deque<RhiDiagnosticMessage>& messages, const TAllocationNode* node, std::string_view allocationListName)
+	if (node != nullptr)
 	{
-		std::size_t reportedAllocations = 0;
-		const TAllocationNode* currentNode = node;
-		for (; currentNode != nullptr && reportedAllocations < kMaxAllocationNodes; currentNode = currentNode->pNext, ++reportedAllocations)
-		{
-			const std::string objectName = ResolveDebugName(currentNode->ObjectNameA, currentNode->ObjectNameW, "UnnamedObject");
-			std::string message = std::format("DRED {} allocation type='{}' name='{}'", allocationListName, GetAllocationTypeName(currentNode->AllocationType), objectName);
-			AppendDiagnosticMessage(messages, ERhiDiagnosticMessageSeverity::Error, ERhiDiagnosticMessageCategory::Driver, std::move(message));
-		}
-
-		if (currentNode != nullptr)
-		{
-			std::string message = std::format("DRED {} allocation list truncated after 8 nodes; remaining count unavailable.", allocationListName);
-			AppendDiagnosticMessage(messages, ERhiDiagnosticMessageSeverity::Warning, ERhiDiagnosticMessageCategory::Driver, std::move(message));
-		}
+		AppendDredMessage(messages, ERhiDiagnosticMessageSeverity::Warning, "DRED breadcrumb list truncated after 16 nodes.");
 	}
 }
 
-using namespace D3D12DredDiagnostics;
-
-static void AppendBreadcrumbMessages(std::deque<RhiDiagnosticMessage>& messages, const D3D12_AUTO_BREADCRUMB_NODE* node)
+static void AppendAllocations(std::deque<RhiDiagnosticMessage>& messages, const D3D12_DRED_ALLOCATION_NODE1* node, std::string_view disposition)
 {
-	const D3D12_AUTO_BREADCRUMB_NODE* currentNode = node;
-	std::size_t reportedNodes = 0;
-	for (; currentNode != nullptr && reportedNodes < kMaxBreadcrumbNodes; currentNode = currentNode->pNext, ++reportedNodes)
+	for (unsigned count = 0; node != nullptr && count < 8; ++count, node = node->pNext)
 	{
-		const UINT completedOperations = currentNode->pLastBreadcrumbValue != nullptr ? *currentNode->pLastBreadcrumbValue : 0u;
-		const UINT historyIndex = completedOperations > 0 && currentNode->BreadcrumbCount > 0 ? (std::min) (completedOperations, currentNode->BreadcrumbCount) - 1 : 0u;
-
-		const D3D12_AUTO_BREADCRUMB_OP lastOperation = currentNode->pCommandHistory != nullptr && currentNode->BreadcrumbCount > 0 ? currentNode->pCommandHistory[historyIndex]
-		                                                                                                                           : D3D12_AUTO_BREADCRUMB_OP_BEGINSUBMISSION;
-
-		const std::string commandQueueName = ResolveDebugName(currentNode->pCommandQueueDebugNameA, currentNode->pCommandQueueDebugNameW, "UnnamedCommandQueue");
-		const std::string commandListName = ResolveDebugName(currentNode->pCommandListDebugNameA, currentNode->pCommandListDebugNameW, "UnnamedCommandList");
-
-		std::string message = std::format(
-		    "DRED breadcrumb queue='{}' commandList='{}' completedOps={}/{} lastOp='{}'",
-		    commandQueueName,
-		    commandListName,
-		    completedOperations,
-		    currentNode->BreadcrumbCount,
-		    GetBreadcrumbOperationName(lastOperation));
-
-		AppendDiagnosticMessage(messages, ERhiDiagnosticMessageSeverity::Error, ERhiDiagnosticMessageCategory::Driver, std::move(message));
+		const auto name = ReadDredName(node->ObjectNameA, node->ObjectNameW);
+		auto message = std::format("DRED {} allocation type={} (D3D12_DRED_ALLOCATION_TYPE) name='{}'", disposition, static_cast<unsigned>(node->AllocationType), name);
+		AppendDredMessage(messages, ERhiDiagnosticMessageSeverity::Error, std::move(message));
 	}
-}
-
-template <typename TPageFaultOutput> static void AppendPageFaultMessages(std::deque<RhiDiagnosticMessage>& messages, const TPageFaultOutput& pageFaultOutput)
-{
-	std::string message = std::format("DRED page fault at GPU VA 0x{:016X}", pageFaultOutput.PageFaultVA);
-	AppendDiagnosticMessage(messages, ERhiDiagnosticMessageSeverity::Fatal, ERhiDiagnosticMessageCategory::Driver, std::move(message));
-
-	AppendAllocationMessages(messages, pageFaultOutput.pHeadExistingAllocationNode, "existing");
-	AppendAllocationMessages(messages, pageFaultOutput.pHeadRecentFreedAllocationNode, "recent-freed");
-}
-
-static bool CollectDred1Messages(ID3D12Device* device, std::deque<RhiDiagnosticMessage>& messages)
-{
-	ComPtr<ID3D12DeviceRemovedExtendedData1> dred1;
-	if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(dred1.ReleaseAndGetAddressOf()))))
+	if (node != nullptr)
 	{
-		D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT1 autoBreadcrumbs{};
-		if (SUCCEEDED(dred1->GetAutoBreadcrumbsOutput1(&autoBreadcrumbs)))
-		{
-			AppendBreadcrumbMessages(messages, autoBreadcrumbs.pHeadAutoBreadcrumbNode);
-		}
-
-		D3D12_DRED_PAGE_FAULT_OUTPUT1 pageFaultOutput{};
-		if (SUCCEEDED(dred1->GetPageFaultAllocationOutput1(&pageFaultOutput)) && pageFaultOutput.PageFaultVA != 0)
-		{
-			AppendPageFaultMessages(messages, pageFaultOutput);
-		}
-		return true;
-	}
-
-	return false;
-}
-
-static void CollectDredMessages(ID3D12Device* device, std::deque<RhiDiagnosticMessage>& messages)
-{
-	ComPtr<ID3D12DeviceRemovedExtendedData> dred;
-	if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(dred.ReleaseAndGetAddressOf()))))
-	{
-		D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT autoBreadcrumbs{};
-		if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput(&autoBreadcrumbs)) && autoBreadcrumbs.pHeadAutoBreadcrumbNode != nullptr)
-		{
-			AppendBreadcrumbMessages(messages, autoBreadcrumbs.pHeadAutoBreadcrumbNode);
-		}
-
-		D3D12_DRED_PAGE_FAULT_OUTPUT pageFaultOutput{};
-		if (SUCCEEDED(dred->GetPageFaultAllocationOutput(&pageFaultOutput)) && pageFaultOutput.PageFaultVA != 0)
-		{
-			AppendPageFaultMessages(messages, pageFaultOutput);
-		}
+		AppendDredMessage(messages, ERhiDiagnosticMessageSeverity::Warning, std::format("DRED {} allocations truncated after 8 nodes.", disposition));
 	}
 }
 
@@ -297,22 +95,35 @@ void D3D12DebugLayer::CollectCrashDiagnostics(ID3D12Device* device)
 	{
 		return;
 	}
-
-	const HRESULT deviceRemovedReason = device->GetDeviceRemovedReason();
-	if (SUCCEEDED(deviceRemovedReason))
+	const HRESULT reason = device->GetDeviceRemovedReason();
+	if (SUCCEEDED(reason))
 	{
 		return;
 	}
 
 	DrainStoredMessages();
+	AppendDredMessage(m_messages, ERhiDiagnosticMessageSeverity::Fatal, std::format("D3D12 device removed with HRESULT {:#010x}", static_cast<unsigned>(reason)));
 
-	const std::string reason = Formatting::FormatPrefixedHexUInt32(static_cast<std::uint32_t>(deviceRemovedReason));
-	std::string message = std::format("D3D12 device removal detected with HRESULT {}", reason);
-	AppendDiagnosticMessage(m_messages, ERhiDiagnosticMessageSeverity::Fatal, ERhiDiagnosticMessageCategory::Driver, std::move(message));
-
-	if (!CollectDred1Messages(device, m_messages))
+	ComPtr<ID3D12DeviceRemovedExtendedData1> dred;
+	if (FAILED(device->QueryInterface(IID_PPV_ARGS(dred.GetAddressOf()))))
 	{
-		CollectDredMessages(device, m_messages);
+		AppendDredMessage(m_messages, ERhiDiagnosticMessageSeverity::Warning, "DRED breadcrumb and allocation data unavailable.");
+		return;
+	}
+
+	D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT1 breadcrumbs{};
+	if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput1(&breadcrumbs)))
+	{
+		AppendBreadcrumbs(m_messages, breadcrumbs.pHeadAutoBreadcrumbNode);
+	}
+
+	D3D12_DRED_PAGE_FAULT_OUTPUT1 fault{};
+	const bool bFaultAvailable = SUCCEEDED(dred->GetPageFaultAllocationOutput1(&fault));
+	if (bFaultAvailable && fault.PageFaultVA != 0)
+	{
+		AppendDredMessage(m_messages, ERhiDiagnosticMessageSeverity::Fatal, std::format("DRED page fault at GPU VA {:#018x}", fault.PageFaultVA));
+		AppendAllocations(m_messages, fault.pHeadExistingAllocationNode, "existing");
+		AppendAllocations(m_messages, fault.pHeadRecentFreedAllocationNode, "recent-freed");
 	}
 }
 

@@ -5,45 +5,27 @@
 #include <utility>
 
 TextureCookMemoryLimiter::Lease::Lease(TextureCookMemoryLimiter& owner, std::size_t bytes) noexcept :
-    m_owner(&owner),
-    m_bytes(bytes)
+	m_owner(&owner),
+	m_bytes(bytes)
 {
 }
 
 TextureCookMemoryLimiter::Lease::~Lease()
 {
-	Release();
+	if (m_owner)
+	{
+		m_owner->Release(m_bytes);
+	}
 }
 
 TextureCookMemoryLimiter::Lease::Lease(Lease&& other) noexcept :
-    m_owner(std::exchange(other.m_owner, nullptr)),
-    m_bytes(std::exchange(other.m_bytes, 0))
+	m_owner(std::exchange(other.m_owner, nullptr)),
+	m_bytes(other.m_bytes)
 {
-}
-
-TextureCookMemoryLimiter::Lease& TextureCookMemoryLimiter::Lease::operator=(Lease&& other) noexcept
-{
-	if (this != &other)
-	{
-		Release();
-		m_owner = std::exchange(other.m_owner, nullptr);
-		m_bytes = std::exchange(other.m_bytes, 0);
-	}
-	return *this;
-}
-
-void TextureCookMemoryLimiter::Lease::Release() noexcept
-{
-	if (m_owner != nullptr)
-	{
-		m_owner->Release(m_bytes);
-		m_owner = nullptr;
-		m_bytes = 0;
-	}
 }
 
 TextureCookMemoryLimiter::TextureCookMemoryLimiter(std::size_t capacityBytes) :
-    m_capacityBytes(capacityBytes)
+	m_capacityBytes(capacityBytes)
 {
 }
 

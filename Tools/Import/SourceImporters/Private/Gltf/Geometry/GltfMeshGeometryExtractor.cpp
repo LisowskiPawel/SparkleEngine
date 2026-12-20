@@ -19,9 +19,9 @@ namespace GltfMeshGeometryExtractor
 	static bool RequiresTextureCoordinates(const cgltf_material* material) noexcept
 	{
 		return material != nullptr
-		    && ((material->has_pbr_metallic_roughness
-		            && (material->pbr_metallic_roughness.base_color_texture.texture != nullptr || material->pbr_metallic_roughness.metallic_roughness_texture.texture != nullptr))
-		        || material->normal_texture.texture != nullptr || material->occlusion_texture.texture != nullptr || material->emissive_texture.texture != nullptr);
+			&& ((material->has_pbr_metallic_roughness
+					&& (material->pbr_metallic_roughness.base_color_texture.texture != nullptr || material->pbr_metallic_roughness.metallic_roughness_texture.texture != nullptr))
+				|| material->normal_texture.texture != nullptr || material->occlusion_texture.texture != nullptr || material->emissive_texture.texture != nullptr);
 	}
 
 	static bool RequiresTangents(const cgltf_material* material) noexcept
@@ -47,20 +47,21 @@ namespace GltfMeshGeometryExtractor
 	static Attributes CollectAttributes(const cgltf_primitive& primitive) noexcept
 	{
 		return Attributes{
-		    .Positions = cgltf_find_accessor(&primitive, cgltf_attribute_type_position, 0),
-		    .Normals = cgltf_find_accessor(&primitive, cgltf_attribute_type_normal, 0),
-		    .TextureCoordinates = cgltf_find_accessor(&primitive, cgltf_attribute_type_texcoord, 0),
-		    .Tangents = cgltf_find_accessor(&primitive, cgltf_attribute_type_tangent, 0),
-		    .Colors = cgltf_find_accessor(&primitive, cgltf_attribute_type_color, 0),
-		    .Joints0 = cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 0),
-		    .Weights0 = cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 0),
-		    .Joints1 = cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 1),
-		    .Weights1 = cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 1)};
+			.Positions = cgltf_find_accessor(&primitive, cgltf_attribute_type_position, 0),
+			.Normals = cgltf_find_accessor(&primitive, cgltf_attribute_type_normal, 0),
+			.TextureCoordinates = cgltf_find_accessor(&primitive, cgltf_attribute_type_texcoord, 0),
+			.Tangents = cgltf_find_accessor(&primitive, cgltf_attribute_type_tangent, 0),
+			.Colors = cgltf_find_accessor(&primitive, cgltf_attribute_type_color, 0),
+			.Joints0 = cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 0),
+			.Weights0 = cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 0),
+			.Joints1 = cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 1),
+			.Weights1 = cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 1)
+		};
 	}
 
-	static bool HasValidTangentFrame(std::span<const ImportedVertex> vertices) noexcept
+	static bool HasValidTangentFrame(std::span<const VertexData> vertices) noexcept
 	{
-		return std::ranges::all_of(vertices, [](const ImportedVertex& vertex) { return GltfVertexFrameBuilder::IsTangentFrame(vertex.normal, vertex.tangent); });
+		return std::ranges::all_of(vertices, [](const VertexData& vertex) { return GltfVertexFrameBuilder::IsTangentFrame(vertex.normal, vertex.tangent); });
 	}
 
 	static bool SupportsAttribute(const cgltf_attribute& attribute) noexcept
@@ -132,7 +133,7 @@ namespace GltfMeshGeometryExtractor
 	{
 		for (std::uint32_t vertexIndex = 0; vertexIndex < vertexCount; ++vertexIndex)
 		{
-			ImportedVertex& vertex = geometry.vertices[vertexIndex];
+			VertexData& vertex = geometry.vertices[vertexIndex];
 			const DirectX::XMFLOAT3 sourcePosition = GltfAccessorReader::ReadFloat3(attributes.Positions, vertexIndex);
 			vertex.position = GltfCoordinateConverter::ConvertSpatialVector(sourcePosition);
 
@@ -164,13 +165,13 @@ namespace GltfMeshGeometryExtractor
 		}
 	}
 
-	static bool TryPopulateAuthoredTangents(const cgltf_accessor& tangents, std::span<ImportedVertex> vertices)
+	static bool TryPopulateAuthoredTangents(const cgltf_accessor& tangents, std::span<VertexData> vertices)
 	{
 		try
 		{
 			for (std::size_t vertexIndex = 0; vertexIndex < vertices.size(); ++vertexIndex)
 			{
-				ImportedVertex& vertex = vertices[vertexIndex];
+				VertexData& vertex = vertices[vertexIndex];
 				const DirectX::XMFLOAT4 sourceTangent = GltfAccessorReader::ReadFloat4(&tangents, vertexIndex);
 				vertex.tangent = GltfVertexFrameBuilder::BuildAuthoredTangent(GltfCoordinateConverter::ConvertTangentFrame(sourceTangent), vertex.normal);
 			}
@@ -178,9 +179,9 @@ namespace GltfMeshGeometryExtractor
 		}
 		catch (const Diagnostics::Error&)
 		{
-			for (ImportedVertex& vertex : vertices)
+			for (VertexData& vertex : vertices)
 			{
-				vertex.tangent = ImportedVertex{}.tangent;
+				vertex.tangent = VertexData{}.tangent;
 			}
 			return false;
 		}

@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "Textures/TextureCache.h"
 
+#include "Assets/Public/Scene/Materials/MaterialDesc.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
@@ -10,62 +11,48 @@
 #include <algorithm>
 #include <format>
 #include <string>
+#include <unordered_set>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_textureCacheLogger, "Renderer.TextureCache");
 
 void TextureCache::LoadDefaultTextures(RenderCommandList& commandList, std::vector<RhiResourceHandle>& uploadedResources)
 {
-	if (m_bDefaultsLoaded)
+	if (ResolveDefaultSkyTexture())
 	{
 		return;
 	}
 
-	for (std::uint8_t index = 0; index < static_cast<std::uint8_t>(DefaultTexture::Count); ++index)
+	for (std::size_t index = 0; index < m_semanticDefaults.size(); ++index)
 	{
-		const DefaultTexture type = static_cast<DefaultTexture>(index);
-		const std::filesystem::path& texturePath = DefaultTextures::GetPath(type);
-		const std::optional<ResolvedTexturePath> source = ResolveTexturePath(texturePath);
+		const std::filesystem::path texturePath = DefaultTexturePaths[index];
+		const auto source = ResolveTexturePath(texturePath);
 		if (!source)
 		{
-			const std::string message = std::format("Default texture '{}' could not be resolved.", texturePath.string());
-
+			const auto message = std::format("Default texture '{}' could not be resolved.", texturePath.string());
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 		}
 
-		if (m_defaultTextures.contains(source->CacheKey))
+		auto existing = m_defaultTextures.find(source->CacheKey);
+		if (existing == m_defaultTextures.end())
 		{
-			continue;
+			try
+			{
+				const auto limit = m_residency.GetBudget().MaximumDecodedBytes;
+				const auto payload = ReadCookedTexturePayload(source->Path, limit);
+				const auto decoded = DecodeCookedTexture(payload, limit);
+				auto texture = m_textureFactory.Create(source->Path, decoded, commandList);
+				uploadedResources.push_back(m_resourceService.GetResourceHandle(texture.Resource));
+				existing = m_defaultTextures.emplace(source->CacheKey, texture).first;
+			}
+			catch (const Diagnostics::Error& error)
+			{
+				const auto message = std::format("Default texture '{}' failed to load: {}", source->Path.string(), error.what());
+				Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
+			}
 		}
-
-		LoadedTextureData decodedTexture;
-		try
-		{
-			const auto maximumDecodedBytes = m_residency.GetBudget().MaximumDecodedBytes;
-			const CookedTextureFilePayload payload = ReadCookedTexturePayload(source->Path, maximumDecodedBytes);
-			decodedTexture = DecodeCookedTexture(payload, maximumDecodedBytes);
-		}
-		catch (const Diagnostics::Error& error)
-		{
-			const std::string message = std::format("Default texture '{}' failed to load: {}", source->Path.string(), error.what());
-
-			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
-		}
-
-		RendererTexture texture = m_textureFactory.Create(source->Path, decodedTexture, commandList);
-		uploadedResources.push_back(m_resourceService.GetResourceHandle(texture.Resource));
-		m_defaultTextures.emplace(source->CacheKey, texture);
+		m_semanticDefaults[index] = &existing->second;
 	}
-
-	const std::optional<ResolvedTexturePath> checker = ResolveTexturePath(DefaultTextures::GetPath(DefaultTexture::Checkerboard));
-	const std::optional<ResolvedTexturePath> sky = ResolveTexturePath(DefaultTextures::GetPath(DefaultTexture::Sky));
-	if (!checker || !sky)
-	{
-		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "Checker or sky texture slot could not be resolved.");
-	}
-	m_textureSlotKeys[static_cast<std::size_t>(TextureId::Checker)] = checker->CacheKey;
-	m_textureSlotKeys[static_cast<std::size_t>(TextureId::DefaultSky)] = sky->CacheKey;
-	m_bDefaultsLoaded = true;
 	++m_bindingRevision;
 }
 
@@ -80,7 +67,7 @@ void TextureCache::QueueSceneTexture(const ResolvedTexturePath& source, std::uin
 	{
 		return;
 	}
-	if (FindRequest(source.CacheKey, generation) != nullptr)
+	if (FindRequest(source.CacheKey, generation))
 	{
 		return;
 	}
@@ -105,34 +92,47 @@ void TextureCache::CancelRequest(TextureRequest& request) noexcept
 	}
 	(void) m_residency.Cancel(request.Generation);
 	request.Decoded.reset();
-	request.Load.reset();
 }
 
-void TextureCache::SynchronizeSceneTextures(const RenderTextureTable& textures)
+void TextureCache::SynchronizeSceneTextures(std::span<const MaterialDesc> materials, std::string_view skyTexture, std::uint32_t generation)
 {
-	if (textures.Generation == 0)
+	std::unordered_set<std::string_view> visitedReferences;
+	std::unordered_set<TextureKey> wantedKeys;
+	const auto admitTexture = [&](std::string_view reference)
 	{
-		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "Scene texture table has no generation identity.");
-	}
-	const std::uint32_t generation = textures.Generation;
-	m_wantedPathTextureKeys.clear();
-	for (const RenderTextureAsset& texture : textures.Assets)
-	{
-		const std::optional<ResolvedTexturePath> source = ResolveTexturePath(texture.Path);
-		if (!source)
+		if (!visitedReferences.insert(reference).second)
 		{
-			const std::string message = std::format("Cooked scene texture '{}' could not be resolved.", texture.Path.string());
-
-			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
+			return;
 		}
 
-		m_wantedPathTextureKeys.insert(source->CacheKey);
-		QueueSceneTexture(*source, generation);
+		const std::filesystem::path path(reference);
+		const auto source = ResolveTexturePath(path);
+		if (!source)
+		{
+			const auto message = std::format("Cooked scene texture '{}' could not be resolved.", path.string());
+			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
+		}
+		if (wantedKeys.insert(source->CacheKey).second)
+		{
+			QueueSceneTexture(*source, generation);
+		}
+	};
+
+	for (const MaterialDesc& material : materials)
+	{
+		for (const auto& texture : material.textureReferences)
+		{
+			admitTexture(texture.texturePath);
+		}
+	}
+	if (!skyTexture.empty())
+	{
+		admitTexture(skyTexture);
 	}
 
 	for (TextureRequest& request : m_requests)
 	{
-		request.bWanted = request.Generation.Generation == generation && m_wantedPathTextureKeys.contains(request.Source.CacheKey);
+		request.bWanted = request.Generation.Generation == generation && wantedKeys.contains(request.Source.CacheKey);
 		if (!request.bWanted)
 		{
 			CancelRequest(request);
@@ -144,7 +144,7 @@ void TextureCache::SynchronizeSceneTextures(const RenderTextureTable& textures)
 	for (auto texture = m_pathTextures.begin(); texture != m_pathTextures.end();)
 	{
 		const bool bCurrentGeneration = texture->second.Generation.Generation == generation;
-		if (bCurrentGeneration && m_wantedPathTextureKeys.contains(texture->first))
+		if (bCurrentGeneration && wantedKeys.contains(texture->first))
 		{
 			++texture;
 			continue;
@@ -231,7 +231,7 @@ void TextureCache::ConsumeCompletedRequests() noexcept
 			request.Load.reset();
 			continue;
 		}
-		LoadedTextureData texture;
+		RhiTextureUploadDesc texture;
 		try
 		{
 			texture = request.Load->TakeTexture();
@@ -247,7 +247,7 @@ void TextureCache::ConsumeCompletedRequests() noexcept
 		}
 		request.Load.reset();
 
-		const std::uint64_t decodedBytes = RendererTextureFactory::CalculatePayloadBytes(texture.Upload);
+		const std::uint64_t decodedBytes = RendererTextureFactory::CalculatePayloadBytes(texture);
 		if (!m_residency.PublishReadyForUpload(request.Generation, decodedBytes, decodedBytes))
 		{
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "Texture generation exceeded reserved residency capacity.");
@@ -261,30 +261,22 @@ void TextureCache::ConsumeCompletedRequests() noexcept
 		ValidateSceneTextureCapacity();
 	}
 
-	m_requests.erase(
-	    std::remove_if(
-	        m_requests.begin(),
-	        m_requests.end(),
-	        [this](const TextureRequest& request) noexcept
-	        {
-		        const AssetResidencyState state = m_residency.GetState(request.Generation);
-		        const bool bHasCpuWork = request.Load || request.Decoded.has_value();
-		        const bool bHasWork = bHasCpuWork || request.Uploaded.has_value();
-		        const bool bSettled = !request.bWanted || state == AssetResidencyState::Retired;
-		        return !bHasWork && bSettled;
-	        }),
-	    m_requests.end());
+	std::erase_if(
+		m_requests,
+		[this](const TextureRequest& request) noexcept
+		{
+			const auto state = m_residency.GetState(request.Generation);
+			const bool bTerminal = !request.bWanted || state == AssetResidencyState::Retired;
+			return bTerminal && !request.Load && !request.Decoded && !request.Uploaded;
+		});
 }
 
 void TextureCache::ValidateSceneTextureCapacity() const noexcept
 {
 	std::uint64_t wantedBytes = 0;
-	for (const auto& [key, texture] : m_pathTextures)
+	for (const auto& entry : m_pathTextures)
 	{
-		if (texture.Generation.Generation == m_sceneTextureGeneration && m_wantedPathTextureKeys.contains(key))
-		{
-			wantedBytes += texture.Texture.EstimatedByteSize;
-		}
+		wantedBytes += entry.second.Texture.EstimatedByteSize;
 	}
 	for (const TextureRequest& request : m_requests)
 	{
@@ -300,10 +292,10 @@ void TextureCache::ValidateSceneTextureCapacity() const noexcept
 	if (wantedBytes > capacity)
 	{
 		const auto message = std::format(
-		    "Scene texture generation {} requires at least {} bytes, exceeding its {}-byte residency budget. Reduce texture storage or resolution.",
-		    m_sceneTextureGeneration,
-		    wantedBytes,
-		    capacity);
+			"Scene texture generation {} requires at least {} bytes, exceeding its {}-byte residency budget. Reduce texture storage or resolution.",
+			m_sceneTextureGeneration,
+			wantedBytes,
+			capacity);
 		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 	}
 }

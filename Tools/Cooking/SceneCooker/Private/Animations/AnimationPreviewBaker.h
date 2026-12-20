@@ -6,5 +6,5 @@
 
 namespace AnimationPreviewBaker
 {
-	std::size_t BakeTrack(const ImportedAnimationSampler& sampler, ImportedAnimationTargetPath path, float durationSeconds, ozz::animation::offline::RawAnimation::JointTrack& track);
+	std::size_t BakeTrack(const ImportedAnimationSampler& sampler, float durationSeconds, ozz::animation::offline::RawAnimation::JointTrack& track);
 }

@@ -21,9 +21,8 @@ struct RendererMemoryDiagnosticsSnapshot;
 struct ViewportCaptureAdmission;
 struct ViewportCaptureRequest;
 struct ViewportCaptureId;
-struct ViewportCaptureReadback;
+struct RhiCaptureReadback;
 struct ExternalCaptureSnapshot;
-struct ExternalCaptureAdmission;
 
 class SPARKLE_RENDERER_API Renderer final
 {
@@ -52,11 +51,11 @@ public:
 	std::uint64_t GetShaderGeneration() const noexcept;
 	RendererMemoryDiagnosticsSnapshot CaptureMemoryDiagnostics() const;
 	ViewportCaptureAdmission RequestViewportCapture(ViewportCaptureRequest request) noexcept;
-	bool TryTakeViewportCapture(ViewportCaptureId id, ViewportCaptureReadback& readback) noexcept;
+	bool TryTakeViewportCapture(ViewportCaptureId id, RhiCaptureReadback& readback) noexcept;
 
 	void OnRender() noexcept;
 	ExternalCaptureSnapshot ObserveExternalCapture() const;
-	ExternalCaptureAdmission RequestExternalCapture(std::uint64_t viewportGeneration) noexcept;
+	void RequestExternalCapture(std::uint64_t viewportGeneration) noexcept;
 
 private:
 	explicit Renderer(std::unique_ptr<RendererFacadeState> state) noexcept;

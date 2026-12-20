@@ -8,16 +8,3 @@ using SceneMeshInstanceGroupIndex = std::uint32_t;
 
 inline constexpr SceneMeshAssetIndex kInvalidSceneMeshAssetIndex = (std::numeric_limits<SceneMeshAssetIndex>::max)();
 inline constexpr SceneMeshInstanceGroupIndex kInvalidSceneMeshInstanceGroupIndex = (std::numeric_limits<SceneMeshInstanceGroupIndex>::max)();
-
-enum class SceneMeshInstanceGroupKind : std::uint32_t
-{
-	None = 0,
-	SharedMeshReference = 1,
-	AuthoredInstanceGroup = 2,
-};
-
-struct SceneMeshInstanceGroupData final
-{
-	std::uint32_t InstanceCount = 0;
-	SceneMeshInstanceGroupKind Kind = SceneMeshInstanceGroupKind::None;
-};

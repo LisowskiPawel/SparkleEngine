@@ -36,21 +36,6 @@ void TextureCache::UploadReadyTextures(RenderCommandList& commandList, std::vect
 	}
 }
 
-TextureCache::TextureRequest* TextureCache::FindRequest(const TextureKey& cacheKey, std::uint32_t generation) noexcept
-{
-	return const_cast<TextureRequest*>(std::as_const(*this).FindRequest(cacheKey, generation));
-}
-
-const TextureCache::TextureRequest* TextureCache::FindRequest(const TextureKey& cacheKey, std::uint32_t generation) const noexcept
-{
-	const auto request = std::find_if(
-	    m_requests.begin(),
-	    m_requests.end(),
-	    [&cacheKey, generation](const TextureRequest& candidate) noexcept { return candidate.Source.CacheKey == cacheKey && candidate.Generation.Generation == generation; });
-
-	return request != m_requests.end() ? &*request : nullptr;
-}
-
 void TextureCache::ActivateResidentRequests() noexcept
 {
 	for (TextureRequest& request : m_requests)
@@ -72,41 +57,23 @@ void TextureCache::ActivateResidentRequests() noexcept
 			continue;
 		}
 
-		auto active = m_pathTextures.find(request.Source.CacheKey);
-		if (active != m_pathTextures.end() && active->second.Generation.Generation > request.Generation.Generation)
+		const ActiveTexture active{.Generation = request.Generation, .Texture = *request.Uploaded};
+		if (!m_pathTextures.try_emplace(request.Source.CacheKey, active).second)
 		{
-			ActiveTexture staleTexture{.Generation = request.Generation, .Texture = *request.Uploaded};
-			ReleaseActiveTexture(staleTexture);
-			request.Uploaded.reset();
-			continue;
+			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "A scene texture path was activated twice.");
 		}
-		if (active != m_pathTextures.end())
-		{
-			const std::uint64_t nextBindingRevision = m_bindingRevision + 1u;
-			QueueTextureRetirement(active->second, nextBindingRevision);
-			active->second = ActiveTexture{.Generation = request.Generation, .Texture = *request.Uploaded};
-			m_bindingRevision = nextBindingRevision;
-		}
-		else
-		{
-			m_pathTextures.emplace(request.Source.CacheKey, ActiveTexture{.Generation = request.Generation, .Texture = *request.Uploaded});
-			++m_bindingRevision;
-		}
+		++m_bindingRevision;
 		request.Uploaded.reset();
 	}
 
-	m_requests.erase(
-	    std::remove_if(
-	        m_requests.begin(),
-	        m_requests.end(),
-	        [this](const TextureRequest& request) noexcept
-	        {
-		        const auto state = m_residency.GetState(request.Generation);
-		        const bool bTerminal = state == AssetResidencyState::Resident || state == AssetResidencyState::Retired;
-		        const bool bNoCpuPayload = !request.Load && !request.Decoded;
-		        return bTerminal && bNoCpuPayload && !request.Uploaded;
-	        }),
-	    m_requests.end());
+	std::erase_if(
+		m_requests,
+		[this](const TextureRequest& request) noexcept
+		{
+			const auto state = m_residency.GetState(request.Generation);
+			const bool bTerminal = state == AssetResidencyState::Resident || state == AssetResidencyState::Retired;
+			return bTerminal && !request.Load && !request.Decoded && !request.Uploaded;
+		});
 }
 
 void TextureCache::QueueTextureRetirement(ActiveTexture texture, std::uint64_t bindingRevision)
@@ -124,34 +91,22 @@ void TextureCache::ReleaseActiveTexture(ActiveTexture& texture) noexcept
 	m_textureFactory.Release(texture.Texture);
 }
 
-const RendererTexture* TextureCache::FindPathTexture(const std::filesystem::path& texturePath) const noexcept
+const RendererTexture* TextureCache::FindPathTexture(const TextureKey& key) const noexcept
 {
-	const std::optional<ResolvedTexturePath> resolved = ResolveTexturePath(texturePath);
-	if (!resolved)
-	{
-		return nullptr;
-	}
-
-	const auto defaultTexture = m_defaultTextures.find(resolved->CacheKey);
+	const auto defaultTexture = m_defaultTextures.find(key);
 	if (defaultTexture != m_defaultTextures.end())
 	{
 		return &defaultTexture->second;
 	}
 
-	const auto texture = m_pathTextures.find(resolved->CacheKey);
-	return texture != m_pathTextures.end() && texture->second.Generation.Generation == m_sceneTextureGeneration ? &texture->second.Texture : nullptr;
+	const auto texture = m_pathTextures.find(key);
+	return texture != m_pathTextures.end() ? &texture->second.Texture : nullptr;
 }
 
-bool TextureCache::HasPendingRequest(const std::filesystem::path& texturePath) const noexcept
+const TextureCache::TextureRequest* TextureCache::FindRequest(const TextureKey& key, std::uint32_t generation) const noexcept
 {
-	const std::optional<ResolvedTexturePath> resolved = ResolveTexturePath(texturePath);
-
-	return resolved.has_value()
-	    && std::any_of(
-	        m_requests.begin(),
-	        m_requests.end(),
-	        [this, &resolved](const TextureRequest& request) noexcept
-	        { return request.bWanted && request.Source.CacheKey == resolved->CacheKey && request.Generation.Generation == m_sceneTextureGeneration; });
+	const auto match = std::ranges::find_if(m_requests, [&key, generation](const TextureRequest& request) { return request.Source.CacheKey == key && request.Generation.Generation == generation; });
+	return match != m_requests.end() ? &*match : nullptr;
 }
 
 std::optional<TextureCache::ResolvedTexturePath> TextureCache::ResolveTexturePath(const std::filesystem::path& texturePath) const noexcept

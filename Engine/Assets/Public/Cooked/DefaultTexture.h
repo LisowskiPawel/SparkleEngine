@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 enum class DefaultTexture : std::uint8_t
@@ -16,20 +17,15 @@ enum class DefaultTexture : std::uint8_t
 	Count
 };
 
-struct DefaultTextureDesc
-{
-	const char* name = "Unknown";
-	const char* path = "";
+inline constexpr std::array DefaultTexturePaths{
+	"Defaults/default_checkerboard.stex",
+	"Defaults/default_white.stex",
+	"Defaults/default_black.stex",
+	"Defaults/default_red.stex",
+	"Defaults/default_green.stex",
+	"Defaults/default_blue.stex",
+	"Defaults/default_normal.stex",
+	"Defaults/default_cubemap.stex",
 };
 
-inline constexpr DefaultTextureDesc DefaultTextureDescs[] = {
-    {"Checkerboard", "Defaults/default_checkerboard.stex"},
-    {"White", "Defaults/default_white.stex"},
-    {"Black", "Defaults/default_black.stex"},
-    {"Red", "Defaults/default_red.stex"},
-    {"Green", "Defaults/default_green.stex"},
-    {"Blue", "Defaults/default_blue.stex"},
-    {"Normal", "Defaults/default_normal.stex"},
-    {"Sky", "Defaults/default_cubemap.stex"}};
-
-static_assert(sizeof(DefaultTextureDescs) / sizeof(DefaultTextureDescs[0]) == static_cast<std::uint8_t>(DefaultTexture::Count));
+static_assert(DefaultTexturePaths.size() == static_cast<std::uint8_t>(DefaultTexture::Count));

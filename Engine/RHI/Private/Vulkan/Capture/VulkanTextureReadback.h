@@ -17,24 +17,20 @@ class VulkanTextureReadback final
 {
 public:
 	explicit VulkanTextureReadback(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator) noexcept;
-	~VulkanTextureReadback() noexcept;
 
 private:
 	template <typename Implementation> friend class RhiCaptureServiceAdapter;
 	struct PendingReadback;
 
-	std::unique_ptr<PendingReadback> PrepareReadback(const RhiTextureCaptureRequest& request) noexcept;
-	bool AllocateReadbackBuffer(PendingReadback& pending) noexcept;
-	bool BeginReadbackCommands(PendingReadback& pending) noexcept;
-	bool RecordReadbackCopy(PendingReadback& pending) noexcept;
-	bool SubmitReadback(PendingReadback& pending) noexcept;
-	void ReadPixels(PendingReadback& pending, RhiCaptureReadback& readback) noexcept;
+	std::unique_ptr<PendingReadback> BeginReadback(const RhiTextureCaptureRequest& request) noexcept;
+	bool RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept;
+	bool SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept;
+	RhiCaptureReadback TakeReadback(PendingReadback& pending) noexcept;
 	bool IsReadbackComplete(const PendingReadback& pending) const noexcept;
 	void WaitForReadback(const PendingReadback& pending) noexcept;
 
 	VulkanRhi& m_rhi;
 	VulkanGpuMemoryAllocator& m_memoryAllocator;
-	std::uint64_t m_nextTicket = 1;
 };
 
 struct VulkanTextureReadback::PendingReadback final
@@ -48,13 +44,9 @@ struct VulkanTextureReadback::PendingReadback final
 
 	VulkanGpuMemoryAllocator* MemoryAllocator = nullptr;
 	VkDevice Device = VK_NULL_HANDLE;
-	RhiCaptureTicket Ticket;
-	RhiTextureCaptureRequest Request;
+	RhiCaptureReadback Output;
 	RhiSubmissionToken Submission;
 	std::unique_ptr<VulkanGpuAllocationRecord> Buffer;
 	VkCommandPool CommandPool = VK_NULL_HANDLE;
 	VkCommandBuffer CommandBuffer = VK_NULL_HANDLE;
-	std::uint64_t ByteCount = 0;
-	std::uint32_t RowPitch = 0;
-	bool bCancelled = false;
 };

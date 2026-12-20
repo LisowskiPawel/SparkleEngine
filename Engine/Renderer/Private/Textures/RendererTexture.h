@@ -16,7 +16,6 @@ struct RendererTexture final
 	std::uint32_t ArraySize = 0;
 	TextureResourceDimension Dimension = TextureResourceDimension::Texture2D;
 	PixelFormat Format = PixelFormat::Unknown;
-	TextureFormatIntent FormatIntent = TextureFormatIntent::Unknown;
 	std::uint16_t MipCount = 0;
 	std::uint64_t EstimatedByteSize = 0;
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Meshes/GpuMeshHandle.h"
-#include "Scene/Geometry/RenderMeshClassification.h"
+#include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
 
 #include <DirectXMath.h>
 #include <cstdint>
@@ -29,7 +29,7 @@ struct MeshDrawSourceIdentity final
 
 struct MeshDrawGeometry final
 {
-	RenderMeshKind MeshKind = RenderMeshKind::Static;
+	SceneMeshKind MeshKind = SceneMeshKind::Static;
 	GpuMeshHandle Mesh;
 	DirectX::XMFLOAT3 LocalBoundsMin = {};
 	DirectX::XMFLOAT3 LocalBoundsMax = {};

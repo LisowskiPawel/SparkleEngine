@@ -4,7 +4,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
-#include "Core/Public/Formatting/HexFormat.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
@@ -12,9 +12,9 @@
 
 namespace SparkleLauncher
 {
-	static bool HasPreparedMesh(const std::filesystem::path& meshes, const Assets::CookedSceneMeshAssetRef& reference)
+	static bool HasPreparedMesh(const std::filesystem::path& cooked, const Assets::CookedSceneMeshAssetRef& reference)
 	{
-		std::ifstream mesh(meshes / (Formatting::FormatHexUInt64(reference.meshAssetId) + ".smsh"), std::ios::binary | std::ios::ate);
+		std::ifstream mesh(Paths::CookedResource(Paths::CookedResourceKind::Mesh, reference.meshAssetId, cooked), std::ios::binary | std::ios::ate);
 		const std::streamoff actualBytes = mesh.tellg();
 		Assets::CookedMeshAssetHeader header{};
 		const bool bReadHeader = static_cast<bool>(mesh.seekg(0).read(reinterpret_cast<char*>(&header), sizeof(header)));
@@ -27,9 +27,7 @@ namespace SparkleLauncher
 
 	static bool HasPreparedSceneArtifacts(const std::filesystem::path& cooked, const std::filesystem::path& sceneAsset)
 	{
-		auto manifestPath = cooked / "SceneManifests" / sceneAsset;
-		manifestPath += ".sscn";
-		std::ifstream manifest(manifestPath, std::ios::binary | std::ios::ate);
+		std::ifstream manifest(Paths::CookedSceneAsset(sceneAsset, cooked), std::ios::binary | std::ios::ate);
 		const std::streamoff actualBytes = manifest.tellg();
 		Assets::CookedSceneManifestHeader header{};
 		const bool bReadHeader = static_cast<bool>(manifest.seekg(0).read(reinterpret_cast<char*>(&header), sizeof(header)));
@@ -38,11 +36,10 @@ namespace SparkleLauncher
 		{
 			return false;
 		}
-		const auto meshes = cooked / "Meshes";
 		for (std::uint32_t index = 0; index < header.meshAssetReferenceCount; ++index)
 		{
 			Assets::CookedSceneMeshAssetRef reference{};
-			if (!manifest.read(reinterpret_cast<char*>(&reference), sizeof(reference)) || !HasPreparedMesh(meshes, reference))
+			if (!manifest.read(reinterpret_cast<char*>(&reference), sizeof(reference)) || !HasPreparedMesh(cooked, reference))
 			{
 				return false;
 			}

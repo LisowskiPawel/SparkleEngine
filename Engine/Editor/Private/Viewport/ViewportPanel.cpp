@@ -1,17 +1,33 @@
 #include "Viewport/ViewportPanel.h"
-#include "Viewport/ViewportToolbar.h"
+#include "Viewport/ViewportCameraProperties.h"
+#include "Viewport/ViewportShowMenu.h"
+#include "Viewport/ViewportViewModeMenu.h"
+#include "Icons/EditorGlyphs.h"
 
 #include "Workspace/EditorWorkspaceLayout.h"
-#include "Editor/Public/Viewport/ViewportOverlay.h"
 
 #include <algorithm>
 #include <utility>
 
 #include <imgui.h>
+#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+#include "EditorIconAssets.h"
+#endif
 
-ViewportPanel::ViewportPanel() noexcept = default;
-
-ViewportPanel::~ViewportPanel() noexcept = default;
+ViewportPanel::ViewportPanel(
+	EditorViewportSettings& settings,
+	const EngineRenderingSettingsState& defaults,
+	const CVarControlExecutor& variables,
+	[[maybe_unused]] EditorExternalCaptureCommands capture) noexcept :
+	m_settings(settings),
+	m_defaults(defaults),
+	m_variables(variables)
+	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+	,
+	m_externalCapture(std::move(capture))
+#endif
+{
+}
 
 void ViewportPanel::SetViewMode(RenderViewMode viewMode) noexcept
 {
@@ -20,11 +36,6 @@ void ViewportPanel::SetViewMode(RenderViewMode viewMode) noexcept
 		m_renderRequest.ViewMode = viewMode;
 		++m_renderRequest.Generation;
 	}
-}
-
-void ViewportPanel::SetPresentation(const ViewportPresentationSnapshot& presentation) noexcept
-{
-	m_presentation = presentation;
 }
 
 void ViewportPanel::SetExposureOverrides(const ViewportExposureOverrides& overrides) noexcept
@@ -48,44 +59,69 @@ void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableH
 	}
 }
 
-void ViewportPanel::SetOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept
+#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+static void DrawGpuCapture(const EditorExternalCaptureCommands& commands, EditorIconService& icon, bool bDisableInteraction)
 {
-	m_overlay = std::move(overlay);
-}
-
-bool ViewportPanel::DrawOverlay(EditorIconService& icons, float top, bool bDisableInteraction) noexcept
-{
-	if (!m_overlay)
+	if (!commands.Observe || !commands.Request)
 	{
-		return false;
+		return;
 	}
-	const float margin = ImGui::GetFontSize() * 0.75f;
-	const ImVec2 origin = ImGui::GetWindowPos();
-	const float width = m_overlay->MeasureWidth();
-	const float rightAlignedOffset = ImGui::GetWindowWidth() - width - margin;
-	const float horizontalOffset = (std::max)(margin, rightAlignedOffset);
-	const ImVec2 overlayPosition(origin.x + horizontalOffset, top + margin);
-	ImGui::SetCursorScreenPos(overlayPosition);
-	m_overlay->Draw(icons, bDisableInteraction);
-	return ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
-}
 
-void ViewportPanel::DrawToolbar(ViewportToolbar& toolbar, float width, std::string_view levelName, bool bDisableInteraction)
-{
-	const float toolbarHeight = ImGui::GetFrameHeightWithSpacing();
-	constexpr auto toolbarFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-	if (ImGui::BeginChild("Viewport Tools", ImVec2(0.0f, toolbarHeight), ImGuiChildFlags_None, toolbarFlags))
+	const auto snapshot = commands.Observe();
+	if (snapshot.Provider == ExternalCaptureProvider::None)
 	{
-		const auto mode = toolbar.Draw(width, levelName, m_renderRequest.ViewMode, bDisableInteraction);
-		if (mode)
-		{
-			SetViewMode(*mode);
-		}
+		return;
 	}
-	ImGui::EndChild();
+
+	ImGui::SameLine();
+	ImGui::BeginDisabled(bDisableInteraction || !CanRequestExternalCapture(snapshot.State));
+	const auto& pixels = snapshot.Provider == ExternalCaptureProvider::Pix ? EditorIconAssets::pix : EditorIconAssets::renderdoc;
+	const char* label = DescribeExternalCaptureTool(snapshot.Provider).Label.data();
+	if (icon.DrawButton(label, pixels))
+	{
+		commands.Request();
+	}
+	ImGui::EndDisabled();
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+	{
+		const char* separator = snapshot.ArtifactPath.empty() ? "" : "\n";
+		ImGui::SetTooltip("GPU capture with %s\n%s%s%s", label, snapshot.Message.c_str(), separator, snapshot.ArtifactPath.c_str());
+	}
+}
+#endif
+
+void ViewportPanel::DrawToolbar(float width, std::string_view levelName, bool bDisableInteraction)
+{
+	const float dpiScale = ImGui::GetStyle().FontScaleDpi;
+	if (width >= 480.0f * dpiScale)
+	{
+		const std::string level = EditorGlyphs::Label(EditorGlyphs::Level, levelName.empty() ? "No level" : levelName);
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextDisabled("%s", level.c_str());
+		ImGui::SameLine();
+	}
+	ViewportCameraProperties::Draw(m_settings, m_defaults, m_renderRequest.Extent, bDisableInteraction);
+	ImGui::SameLine();
+	if (const auto mode = DrawViewportViewModeMenu(m_renderRequest.ViewMode, bDisableInteraction, width < 760.0f * dpiScale))
+	{
+		SetViewMode(*mode);
+	}
+	ImGui::SameLine();
+	DrawViewportShowMenu(m_variables, bDisableInteraction, m_showError);
+	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+	DrawGpuCapture(m_externalCapture, m_captureIcon, bDisableInteraction);
+	#endif
+
+	if (width >= 760.0f * dpiScale)
+	{
+		const auto& io = ImGui::GetIO();
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextDisabled("%.1f FPS  %.2f ms", io.Framerate, io.DeltaTime * 1000.0f);
+	}
 }
 
-std::optional<ViewportInputBounds> ViewportPanel::DrawViewportSurface(EditorIconService& icons, bool bDisableInteraction)
+std::optional<ViewportInputBounds> ViewportPanel::DrawViewportSurface(bool bDisableInteraction)
 {
 	const ImVec2 origin = ImGui::GetCursorScreenPos();
 	const ImVec2 surface = ImGui::GetContentRegionAvail();
@@ -93,23 +129,16 @@ std::optional<ViewportInputBounds> ViewportPanel::DrawViewportSurface(EditorIcon
 
 	ImGui::BeginDisabled(bDisableInteraction);
 	BuildViewportImage(origin, surface);
-	const bool bOverlayHovered = DrawOverlay(icons, origin.y, bDisableInteraction);
 	ImGui::EndDisabled();
 	const bool bDrawable = surface.x > 0.0f && surface.y > 0.0f;
-	if (!bDrawable || bOverlayHovered)
+	if (!bDrawable)
 	{
 		return std::nullopt;
 	}
 	return ViewportInputBounds{.Left = origin.x, .Top = origin.y, .Right = origin.x + surface.x, .Bottom = origin.y + surface.y};
 }
 
-std::optional<ViewportInputBounds> ViewportPanel::Draw(
-	const ImVec2& position,
-	const ImVec2& size,
-	ViewportToolbar& toolbar,
-	EditorIconService& icons,
-	std::string_view levelName,
-	bool bDisableInteraction)
+std::optional<ViewportInputBounds> ViewportPanel::Draw(const ImVec2& position, const ImVec2& size, std::string_view levelName, bool bDisableInteraction)
 {
 	ImGui::SetNextWindowPos(position);
 	ImGui::SetNextWindowSize(size);
@@ -119,8 +148,8 @@ std::optional<ViewportInputBounds> ViewportPanel::Draw(
 	std::optional<ViewportInputBounds> bounds;
 	if (ImGui::Begin("Viewport", nullptr, flags))
 	{
-		DrawToolbar(toolbar, size.x, levelName, bDisableInteraction);
-		bounds = DrawViewportSurface(icons, bDisableInteraction);
+		DrawToolbar(size.x, levelName, bDisableInteraction);
+		bounds = DrawViewportSurface(bDisableInteraction);
 	}
 	ImGui::End();
 	ImGui::PopStyleVar();

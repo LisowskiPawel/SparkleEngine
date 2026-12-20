@@ -13,9 +13,8 @@ public:
 	void BuildUI(bool bDisableInteraction);
 
 private:
-	void DrawToolbar(bool bDisableInteraction);
 	EngineRenderingSettingsController& m_renderingSettings;
 	std::function<void()> m_restartHandler;
-	std::string m_filterText;
+	std::string m_sectionFilter;
 	bool m_bIsOpen = false;
 };

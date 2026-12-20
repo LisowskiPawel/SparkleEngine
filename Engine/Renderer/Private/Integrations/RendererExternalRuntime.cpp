@@ -1,5 +1,8 @@
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #include "Integrations/RendererExternalRuntime.h"
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#include "RHI/Public/Diagnostics/RhiGpuCrash.h"
+#endif
 
 #include "Streamline/StreamlineRuntimeSupport.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -10,26 +13,26 @@ RendererExternalRuntime::RendererExternalRuntime(const RendererGraphicsLaunch& g
 
 	if (graphicsLaunch.bGpuCrashDebugging)
 	{
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #if SPARKLE_WITH_EXTERNAL_CAPTURE
+		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		#if SPARKLE_WITH_EXTERNAL_CAPTURE
 		if (graphicsLaunch.CaptureProvider != ExternalCaptureProvider::None)
 		{
 			throw Diagnostics::Error("Aftermath and active frame capture require separate launches.");
 		}
-  #endif
+		#endif
 		m_gpuCrash = std::make_unique<RhiGpuCrash>(graphicsLaunch.BackendApi);
-#else
+		#else
 		throw Diagnostics::Error("GPU crash debugging requires the diagnostic product variant.");
-#endif
+		#endif
 	}
 
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (graphicsLaunch.CaptureProvider != ExternalCaptureProvider::None)
 	{
 		m_externalCapture = std::make_unique<RhiExternalCapture>(graphicsLaunch.BackendApi, graphicsLaunch.CaptureProvider);
 		m_deviceLaunch.ExternalCapture = m_externalCapture.get();
 	}
-#endif
+	#endif
 
 	m_deviceLaunch.InterposerHooks = InitializeSharedStreamlineRuntime(m_deviceLaunch.BackendApi);
 }
@@ -38,9 +41,9 @@ RendererExternalRuntime::~RendererExternalRuntime() noexcept
 {
 	m_owner.AssertAccess();
 	ShutdownSharedStreamlineRuntime();
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	m_gpuCrash.reset();
-#endif
+	#endif
 }
 
 const RhiDeviceLaunch& RendererExternalRuntime::GetDeviceLaunch() const noexcept

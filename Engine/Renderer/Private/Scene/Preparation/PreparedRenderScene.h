@@ -6,7 +6,6 @@
 #include "Scene/Lighting/SpotLight.h"
 #include "Scene/Materials/MaterialData.h"
 #include "Scene/Preparation/Lighting/RenderLightCollection.h"
-#include "Scene/Preparation/Geometry/RenderMeshWorldBounds.h"
 #include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
 #include "Scene/Preparation/Geometry/RenderRayTracingInstance.h"
 #include "Scene/Preparation/Lighting/RenderSkyData.h"
@@ -41,7 +40,6 @@ struct PreparedRenderScene final
 	RenderLightCollection<RectLight> rectLights;
 	RenderSkyData sky;
 	std::vector<PreparedRenderPrimitive> primitives;
-	std::vector<RenderMeshInstanceGroup> instanceGroups;
 	std::vector<DirectX::XMFLOAT4X4> jointMatrices;
 	std::vector<DirectX::XMFLOAT4X4> previousJointMatrices;
 	std::vector<RenderRayTracingInstance> rayTracingInstances;

@@ -7,7 +7,6 @@
 #include "RHI/Public/Device/RhiDeviceLaunch.h"
 #include "Renderer/Public/Concurrency/RendererExecutionConfig.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
-#include "Renderer/Public/UI/UiTextureHandle.h"
 #include "Viewport/ViewportCaptureCompletion.h"
 #include "Core/Public/Events/ScopedEventHandle.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
@@ -15,7 +14,6 @@
 #include <array>
 #include <atomic>
 #include <condition_variable>
-#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <mutex>
@@ -49,9 +47,9 @@ public:
 	std::uint64_t GetShaderGeneration() const noexcept;
 	RendererMemoryDiagnosticsSnapshot CaptureMemoryDiagnostics();
 	ViewportCaptureAdmission RequestViewportCapture(ViewportCaptureRequest request);
-	bool TryTakeViewportCapture(ViewportCaptureId id, ViewportCaptureReadback& readback);
+	bool TryTakeViewportCapture(ViewportCaptureId id, RhiCaptureReadback& readback);
 
-	ExternalCaptureAdmission RequestExternalCapture(std::uint64_t viewportGeneration) noexcept;
+	void RequestExternalCapture(std::uint64_t viewportGeneration) noexcept;
 
 private:
 	static constexpr std::size_t RenderThreadCommandCapacity = 64;

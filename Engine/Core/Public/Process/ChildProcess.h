@@ -13,15 +13,6 @@
 
 namespace Process
 {
-	enum class ChildProcessStartFailure : std::uint8_t
-	{
-		None,
-		ExecutableNotFound,
-		AccessDenied,
-		BlockedByPolicy,
-		OperatingSystemError
-	};
-
 	struct EnvironmentOverride final
 	{
 		std::string Name;
@@ -45,11 +36,12 @@ namespace Process
 	struct ChildProcessResult final
 	{
 		std::uint32_t ProcessId = 0;
-		bool bLaunched = false;
 		bool bReady = false;
 		bool bCancelled = false;
+		bool bExecutableNotFound = false;
+		// Scratch storage is safe to remove when no launched child still owns it.
+		bool bTreeSettled = true;
 		int ExitCode = -1;
-		ChildProcessStartFailure StartFailure = ChildProcessStartFailure::None;
 		std::string CapturedOutput;
 		std::string FailureReason;
 

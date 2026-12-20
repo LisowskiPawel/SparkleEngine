@@ -3,6 +3,9 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Concurrency/Coordinator/RendererExecutionContext.h"
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#include "RHI/Public/Diagnostics/RhiExternalCapture.h"
+#endif
 
 #include <limits>
 #include <memory>
@@ -59,23 +62,23 @@ void RenderCoordinator::CancelPendingControls() noexcept
 		}
 
 		std::visit(
-		    [this](auto& pending)
-		    {
-			    if constexpr (requires { pending.Completion; })
-			    {
-				    pending.Completion->Cancel();
-			    }
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
-			    else if constexpr (std::is_same_v<std::decay_t<decltype(pending)>, RenderExternalCaptureCommand>)
-			    {
-				    if (m_deviceLaunch.ExternalCapture)
-				    {
-					    m_deviceLaunch.ExternalCapture->Reject(pending.RequestId, "Render owner stopped before capture began.");
-				    }
-			    }
-#endif
-		    },
-		    *control);
+			[this](auto& pending)
+			{
+				if constexpr (requires { pending.Completion; })
+				{
+					pending.Completion->Cancel();
+				}
+				#if SPARKLE_WITH_EXTERNAL_CAPTURE
+				else if constexpr (std::is_same_v<std::decay_t<decltype(pending)>, RenderExternalCaptureCommand>)
+				{
+					if (m_deviceLaunch.ExternalCapture)
+					{
+						m_deviceLaunch.ExternalCapture->Reject(pending.RequestId, "Render owner stopped before capture began.");
+					}
+				}
+				#endif
+			},
+			*control);
 	}
 }
 
@@ -144,30 +147,17 @@ std::uint64_t RenderCoordinator::IssueThreadCommandSequence() noexcept
 	return sequenceNumber;
 }
 
-ExternalCaptureAdmission RenderCoordinator::RequestExternalCapture(std::uint64_t viewportGeneration) noexcept
+void RenderCoordinator::RequestExternalCapture(std::uint64_t viewportGeneration) noexcept
 {
 	m_producerOwner.AssertAccess();
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
-	RhiExternalCapture* capture = m_deviceLaunch.ExternalCapture;
-	if (!capture)
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	auto* capture = m_deviceLaunch.ExternalCapture;
+	const auto id = capture ? capture->Reserve(viewportGeneration) : 0;
+	if (id != 0 && TrySubmitControl(RenderExternalCaptureCommand{id}) != RenderThreadCommandAdmission::Accepted)
 	{
-		return {};
+		capture->Reject(id, "Render command queue rejected capture admission.");
 	}
-	const auto admission = capture->Reserve(viewportGeneration);
-	if (admission.Status != ExternalCaptureAdmissionStatus::Accepted)
-	{
-		return admission;
-	}
-	const RenderThreadCommandAdmission result = TrySubmitControl(RenderExternalCaptureCommand{admission.RequestId});
-
-	if (result != RenderThreadCommandAdmission::Accepted)
-	{
-		capture->Reject(admission.RequestId, "Render command queue rejected capture admission.");
-		return {.Status = result == RenderThreadCommandAdmission::Full ? ExternalCaptureAdmissionStatus::Full : ExternalCaptureAdmissionStatus::Closed};
-	}
-	return admission;
-#else
+	#else
 	(void) viewportGeneration;
-	return {};
-#endif
+	#endif
 }

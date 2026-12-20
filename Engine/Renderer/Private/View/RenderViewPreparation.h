@@ -3,7 +3,6 @@
 #include "View/RenderViewVisibility.h"
 #include "View/MeshInstanceBatchBuilder.h"
 
-#include <cstddef>
 #include <cstdint>
 
 struct enkiTaskScheduler;
@@ -14,12 +13,12 @@ class RenderViewPreparation final
 {
 public:
 	explicit RenderViewPreparation(enkiTaskScheduler* scheduler) noexcept;
-	void Prepare(const PreparedRenderScene& preparedScene, RenderView& view);
+	void Prepare(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view);
 
 private:
 	void BeginPreparation(const PreparedRenderScene& preparedScene, RenderView& view);
 	void ExecuteVisibility();
-	void BuildMeshBatches(const PreparedRenderScene& preparedScene, RenderView& view);
+	void BuildMeshBatches(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view);
 	void ReleaseInputViews() noexcept;
 
 	enkiTaskScheduler* m_scheduler = nullptr;

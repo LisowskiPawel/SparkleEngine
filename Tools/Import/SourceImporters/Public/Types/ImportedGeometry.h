@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Core/Public/Math/MathUtils.h"
+#include "Assets/Public/Scene/Meshes/MeshData.h"
+#include "Assets/Public/Scene/Meshes/MeshSkinningData.h"
 #include "ImportedSkin.h"
 #include "ImportedSceneIndices.h"
 
@@ -8,25 +10,13 @@
 
 #include <limits>
 #include <string>
-#include <type_traits>
 #include <vector>
-
-struct ImportedVertex
-{
-	DirectX::XMFLOAT3 position = {0.0f, 0.0f, 0.0f};
-	DirectX::XMFLOAT2 uv = {0.0f, 0.0f};
-	DirectX::XMFLOAT4 color = {1.0f, 1.0f, 1.0f, 1.0f};
-	DirectX::XMFLOAT3 normal = {0.0f, 1.0f, 0.0f};
-	DirectX::XMFLOAT4 tangent = {1.0f, 0.0f, 0.0f, 1.0f};
-};
-
-static_assert(std::is_trivially_copyable_v<ImportedVertex>, "ImportedVertex must be trivially copyable for mesh cooking");
 
 struct ImportedMeshGeometry
 {
-	std::vector<ImportedVertex> vertices;
+	std::vector<VertexData> vertices;
 	std::vector<std::uint32_t> indices;
-	std::vector<ImportedSkinInfluence> skinInfluences;
+	std::vector<VertexSkinInfluence> skinInfluences;
 
 	bool HasSkinInfluences() const noexcept { return !skinInfluences.empty(); }
 };

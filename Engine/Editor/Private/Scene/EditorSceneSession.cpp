@@ -4,8 +4,8 @@
 #include <utility>
 
 EditorSceneSession::EditorSceneSession(EditorSceneSource source, EditorTransactionHistory::SubmitFunction submit) :
-    m_source(std::move(source)),
-    m_history(std::move(submit))
+	m_source(std::move(source)),
+	m_history(std::move(submit))
 {
 	Refresh();
 }
@@ -18,38 +18,63 @@ void EditorSceneSession::Refresh()
 	}
 
 	WorldReadView view = m_source.AcquireReadView();
-	if (!view.IsValid())
+	if (!view.IsValid() || m_world.SharesSnapshotWith(view))
 	{
 		return;
 	}
 
-	if (m_model.GetWorld().SharesSnapshotWith(view))
+	const bool bWorldChanged = m_world.GetGeneration() != view.GetGeneration();
+	m_materialVariants = m_source.MaterialVariants ? m_source.MaterialVariants() : WorldMaterialVariantView{};
+	m_world = std::move(view);
+	m_history.InvalidateForWorldGeneration(m_world.GetGeneration());
+	if (bWorldChanged || !Contains(m_selection))
 	{
-		return;
+		const auto cameras = m_world.GetCameras();
+		m_selection = cameras.empty() ? SceneObjectSelection{} : SceneObjectSelection{SceneObjectType::Camera, cameras.front().Entity};
 	}
-
-	const std::uint64_t worldGeneration = view.GetGeneration();
-	WorldMaterialVariantView materialVariants = m_source.MaterialVariants ? m_source.MaterialVariants() : WorldMaterialVariantView{};
-	const bool bWorldChanged = m_model.GetWorld().IsValid() && m_model.GetWorld().GetGeneration() != worldGeneration;
-	m_model = EditorSceneModel(std::move(view), std::move(materialVariants));
-	m_history.InvalidateForWorldGeneration(worldGeneration);
-	SynchronizeSelection(bWorldChanged);
 }
 
-void EditorSceneSession::SynchronizeSelection(bool bWorldChanged) noexcept
+template <typename T> static const T* FindByEntity(std::span<const T> values, EntityId entity) noexcept
 {
-	if (!bWorldChanged && m_model.Contains(m_selection))
-	{
-		return;
-	}
+	const auto iterator = std::ranges::lower_bound(values, entity, {}, &T::Entity);
+	return iterator != values.end() && iterator->Entity == entity ? &*iterator : nullptr;
+}
 
-	const auto cameras = m_model.GetWorld().GetCameras();
-	m_selection = cameras.empty() ? SceneObjectSelection{} : SceneObjectSelection{SceneObjectType::Camera, cameras.front().Entity};
+const WorldCameraReadData* EditorSceneSession::FindCamera(EntityId entity) const noexcept
+{
+	return FindByEntity(m_world.GetCameras(), entity);
+}
+
+const WorldLightReadData* EditorSceneSession::FindLight(EntityId entity) const noexcept
+{
+	return FindByEntity(m_world.GetLights(), entity);
+}
+
+const WorldMeshReadData* EditorSceneSession::FindMesh(EntityId entity) const noexcept
+{
+	return FindByEntity(m_world.GetMeshes(), entity);
+}
+
+bool EditorSceneSession::Contains(const SceneObjectSelection& selection) const noexcept
+{
+	switch (selection.Type)
+	{
+		case SceneObjectType::Camera:
+			return FindCamera(selection.Entity) != nullptr;
+		case SceneObjectType::Light:
+			return FindLight(selection.Entity) != nullptr;
+		case SceneObjectType::Mesh:
+			return FindMesh(selection.Entity) != nullptr;
+		case SceneObjectType::Sky:
+			return m_world.IsValid();
+		default:
+			return false;
+	}
 }
 
 void EditorSceneSession::Select(const SceneObjectSelection& selection)
 {
-	if (!m_model.Contains(selection))
+	if (!Contains(selection))
 	{
 		return;
 	}
@@ -63,35 +88,25 @@ void EditorSceneSession::Select(const SceneObjectSelection& selection)
 
 	if (selection.Type == SceneObjectType::Camera)
 	{
-		const auto cameras = m_model.GetWorld().GetCameras();
-		const auto active = std::ranges::find(cameras, true, &WorldCameraReadData::bActive);
-		if (active != cameras.end() && active->Entity != selection.Entity)
+		const auto* active = m_world.GetActiveCamera();
+		if (active && active->Entity != selection.Entity)
 		{
 			m_history.Execute(SetActiveCameraCommand{selection.Entity}, SetActiveCameraCommand{active->Entity});
 		}
 	}
 }
 
-void EditorSceneSession::ToggleVisibility(const SceneObjectSelection& selection)
+void EditorSceneSession::ToggleVisibility(const SceneObjectSelection& selection, bool bWasVisible)
 {
-	if (selection.Type == SceneObjectType::Light)
+	if (selection.Type == SceneObjectType::Sky && m_world.IsValid())
 	{
-		if (const auto* light = m_model.FindLight(selection.Entity))
-		{
-			SceneLightDesc after = light->Description;
-			after.common.bVisible = !after.common.bVisible;
-			m_history.Execute(SetLightDescriptionCommand{selection.Entity, std::move(after)}, SetLightDescriptionCommand{selection.Entity, light->Description});
-		}
-	}
-	else if (selection.Type == SceneObjectType::Sky && m_model.GetWorld().IsValid())
-	{
-		const auto& before = m_model.GetWorld().GetSkyEnvironment();
+		const auto& before = m_world.GetSkyEnvironment();
 		SkyEnvironment after = before.value_or(SkyEnvironment{});
 		after.bEnabled = before && !before->bEnabled;
 		m_history.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{before});
 	}
-	else if (const auto visibility = m_model.ReadVisibility(selection))
+	else if (Contains(selection))
 	{
-		m_history.Execute(SetEntityVisibilityCommand{selection.Entity, !*visibility}, SetEntityVisibilityCommand{selection.Entity, *visibility});
+		m_history.Execute(SetEntityVisibilityCommand{selection.Entity, !bWasVisible}, SetEntityVisibilityCommand{selection.Entity, bWasVisible});
 	}
 }

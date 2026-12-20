@@ -39,9 +39,7 @@ struct InputSystem::State final
 	void RouteMouseButtonEvent(const SDL_MouseButtonEvent& event);
 	void RouteMouseMotionEvent(const SDL_MouseMotionEvent& event);
 	void RouteMouseWheelEvent(const SdlWindowEvent& message);
-	InputLayer ResolveKeyboardLayer() const noexcept;
-
-	void TrackEvent(InputState& state, const InputEvent& event) noexcept;
+	void TrackEvent(const InputEvent& event, InputState& routedState) noexcept;
 	void Publish(const InputEvent& event, InputLayer layer);
 	void Dispatch(const InputEvent& event, InputLayer layer, std::optional<DispatchMode> mode);
 	InputLayer ResolvePointLayer(MousePosition position) const noexcept;

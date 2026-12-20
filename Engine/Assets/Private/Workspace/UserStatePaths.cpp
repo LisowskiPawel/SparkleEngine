@@ -1,7 +1,6 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "Core/Public/Hash/HashUtils.h"
 #include "Assets/Public/Workspace/ProductUserStatePaths.h"
-#include "Assets/Public/Workspace/WorkspaceUserStatePaths.h"
 
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
@@ -44,24 +43,19 @@ namespace Filesystem
 		return std::format("{}-{:016x}", workspaceName, hash);
 	}
 
-	static ProductUserStatePaths ResolveCurrentProductUserStatePaths()
+	std::filesystem::path ResolveLauncherStateRoot(const std::filesystem::path& workspaceRoot)
 	{
-		const auto workspaceState = ResolveWorkspaceUserStatePaths(GetWorkspaceRootPath());
-		const auto root = Paths::Normalize(workspaceState.DevelopmentProductsRoot / GetProjectPath().filename());
-
-		return ProductUserStatePaths{.Root = root, .SettingsRoot = root / "Settings", .LogsRoot = root / "Logs", .CapturesRoot = root / "Captures", .CrashesRoot = root / "Crashes"};
-	}
-
-	WorkspaceUserStatePaths ResolveWorkspaceUserStatePaths(const std::filesystem::path& workspaceRoot)
-	{
-		const std::filesystem::path root = ResolveSparkleUserStateRoot();
-		const std::string workspaceKey = MakeWorkspaceStateKey(workspaceRoot);
-		return WorkspaceUserStatePaths{.DevelopmentProductsRoot = root / "Development" / workspaceKey, .LauncherRoot = root / "LauncherState" / workspaceKey};
+		return ResolveSparkleUserStateRoot() / "LauncherState" / MakeWorkspaceStateKey(workspaceRoot);
 	}
 
 	const ProductUserStatePaths& GetProductUserStatePaths()
 	{
-		static const ProductUserStatePaths paths = ResolveCurrentProductUserStatePaths();
+		static const ProductUserStatePaths paths = []
+		{
+			const auto directory = ResolveSparkleUserStateRoot() / "Development" / MakeWorkspaceStateKey(GetWorkspaceRootPath());
+			const auto root = Paths::Normalize(directory / GetProjectPath().filename());
+			return ProductUserStatePaths{.SettingsRoot = root / "Settings", .LogsRoot = root / "Logs", .CapturesRoot = root / "Captures", .CrashesRoot = root / "Crashes"};
+		}();
 		return paths;
 	}
 }

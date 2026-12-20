@@ -2,10 +2,8 @@
 
 #include "Core/Public/CoreAPI.h"
 
-#include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -31,7 +29,7 @@ namespace Files
 			WriteBytes(values.data(), sizeof(T) * values.size());
 		}
 
-		void WriteBytes(const void* bytes, std::size_t byteCount, std::string_view failureMessage = {});
+		void WriteBytes(const void* bytes, std::size_t byteCount);
 		void Close();
 
 	private:

@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Shaders/GlobalShaderMap.h"
 #include "Shaders/ShaderMapRanges.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -31,25 +29,20 @@ CookedShaderLibrary CookedShaderLibrary::Open(const std::filesystem::path& path)
 
 void CookedShaderLibrary::ReadRecords(std::span<const std::uint8_t> fileBytes, const std::filesystem::path& path)
 {
-	std::string error;
 	Files::BinarySpanReader reader(fileBytes);
-	if (!reader.ReadValue(m_header, error) || m_header.Magic != kCookedShaderLibraryMagic)
+	m_header = reader.Read<decltype(m_header)>();
+	if (m_header.Magic != kCookedShaderLibraryMagic)
 	{
 		throw Diagnostics::Error(std::format("Invalid cooked shader library header in '{}'.", path.string()));
 	}
 
-	const bool bPublicationIdentified = m_header.PublicationHash != 0;
-	const bool bRecordsRead = bPublicationIdentified && reader.ReadArray(m_header.RecordCount, m_records, error);
-	const bool bCodeRead = bRecordsRead && reader.ReadArray(m_header.CodeBlobSizeInBytes, m_codeBlob, error);
-
-	if (!bCodeRead)
+	if (m_header.PublicationHash == 0)
 	{
-		if (error.empty())
-		{
-			throw Diagnostics::Error("Cooked shader library has no publication identity.");
-		}
-		throw Diagnostics::Error(error);
+		throw Diagnostics::Error("Cooked shader library has no publication identity.");
 	}
+
+	m_records = reader.ReadArray<decltype(m_records)::value_type>(m_header.RecordCount);
+	m_codeBlob = reader.ReadArray<decltype(m_codeBlob)::value_type>(m_header.CodeBlobSizeInBytes);
 	if (reader.GetRemainingByteCount() != 0)
 	{
 		throw Diagnostics::Error(std::format("Cooked shader library '{}' contains trailing bytes.", path.string()));

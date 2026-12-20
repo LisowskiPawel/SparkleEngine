@@ -35,21 +35,11 @@ namespace SkeletonTransformContract
 		const float* rhsElements = &rhsValues._11;
 		for (std::uint32_t element = 0; element < 16u; ++element)
 		{
-			if (std::abs(lhsElements[element] - rhsElements[element]) > epsilon)
+			if (!(std::abs(lhsElements[element] - rhsElements[element]) <= epsilon))
 			{
 				return false;
 			}
 		}
 		return true;
-	}
-
-	bool SatisfiesBindInvariant(const DirectX::XMFLOAT4X4& bindLocal, const DirectX::XMFLOAT4X4& parentSpace, const DirectX::XMFLOAT4X4* parentBindModel, const DirectX::XMFLOAT4X4& bindModel) noexcept
-	{
-		DirectX::XMMATRIX reconstructed = DirectX::XMLoadFloat4x4(&bindLocal) * DirectX::XMLoadFloat4x4(&parentSpace);
-		if (parentBindModel != nullptr)
-		{
-			reconstructed *= DirectX::XMLoadFloat4x4(parentBindModel);
-		}
-		return MatricesNear(reconstructed, DirectX::XMLoadFloat4x4(&bindModel));
 	}
 }

@@ -7,11 +7,11 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderCoordinatorLogger, "Renderer.Coordinator");
 
 RenderCoordinator::RenderCoordinator(Timer& timer, Window& window, RendererExecutionConfig config, RhiDeviceLaunch deviceLaunch) :
-    m_timer(&timer),
-    m_window(&window),
-    m_deviceLaunch(deviceLaunch)
+	m_timer(&timer),
+	m_window(&window),
+	m_deviceLaunch(deviceLaunch)
 {
-	m_resizeHandle = ScopedEventHandle(window.OnResized, window.OnResized.Add([this] { SubmitResize(); }));
+	m_resizeHandle = window.OnResized.Subscribe([this] { SubmitResize(); });
 	SubmitResize();
 	StartRenderThread(config);
 }
@@ -19,7 +19,7 @@ RenderCoordinator::RenderCoordinator(Timer& timer, Window& window, RendererExecu
 RenderCoordinator::~RenderCoordinator() noexcept
 {
 	m_producerOwner.AssertAccess();
-	m_resizeHandle.Reset();
+	m_resizeHandle.reset();
 	m_threadCommandQueue.Close();
 	m_frameQueue.Close();
 	m_renderThread.join();

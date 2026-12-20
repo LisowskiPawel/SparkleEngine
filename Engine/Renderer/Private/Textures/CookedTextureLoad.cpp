@@ -10,10 +10,10 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_cookedTextureLoadLogger, "Renderer.CookedTextureLoad");
 
 CookedTextureLoad::CookedTextureLoad(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::filesystem::path path, std::uint64_t maximumDecodedBytes) :
-    m_io(io),
-    m_cpu(cpu),
-    m_path(std::move(path)),
-    m_maximumDecodedBytes(maximumDecodedBytes)
+	m_io(io),
+	m_cpu(cpu),
+	m_path(std::move(path)),
+	m_maximumDecodedBytes(maximumDecodedBytes)
 {
 }
 
@@ -142,47 +142,37 @@ bool CookedTextureLoad::IsSettled() const noexcept
 	return enkiIsPinnedTaskComplete(m_cpu, m_decode) != 0;
 }
 
-void CookedTextureLoad::Join() noexcept
+static void WaitForTextureWork(enkiTaskScheduler* scheduler, enkiPinnedTask* work, enkiCompletionAction* completion = nullptr) noexcept
 {
-	if (!m_bSubmitted || !m_io || IsSettled())
+	// enkiTS shares one registration index across schedulers on the calling thread.
+	const auto thread = enkiGetThreadNum(scheduler);
+	const bool bRegister = thread == ENKI_NO_THREAD_NUM;
+	if ((bRegister && !enkiRegisterExternalTaskThread(scheduler)) || (!bRegister && thread != 0))
 	{
-		return;
-	}
-	// Renderer releases its frame registration before asset-owner destruction.
-	// Register one resource at a time: enkiTS uses one thread-local native index.
-	const bool bRegisterIo = enkiGetThreadNum(m_io) == ENKI_NO_THREAD_NUM;
-	if (bRegisterIo && !enkiRegisterExternalTaskThread(m_io))
-	{
-		Diagnostics::Fatal(g_cookedTextureLoadLogger, __FILE__, __LINE__, "Texture teardown could not acquire its reserved native I/O registration.");
-	}
-	if (!bRegisterIo && enkiGetThreadNum(m_io) != 0)
-	{
-		Diagnostics::Fatal(g_cookedTextureLoadLogger, __FILE__, __LINE__, "Texture I/O teardown requires its creator or the detached render owner.");
-	}
-	enkiWaitForPinnedTask(m_io, m_read);
-	enkiWaitForCompletable(m_io, enkiGetCompletableFromCompletionAction(m_readComplete));
-	if (bRegisterIo)
-	{
-		enkiDeRegisterExternalTaskThread(m_io);
+		Diagnostics::Fatal(g_cookedTextureLoadLogger, __FILE__, __LINE__, "Texture teardown requires the scheduler creator or a reserved external registration.");
 	}
 
-	const bool bRegisterCpu = enkiGetThreadNum(m_cpu) == ENKI_NO_THREAD_NUM;
-	if (bRegisterCpu && !enkiRegisterExternalTaskThread(m_cpu))
+	enkiWaitForPinnedTask(scheduler, work);
+	if (completion)
 	{
-		Diagnostics::Fatal(g_cookedTextureLoadLogger, __FILE__, __LINE__, "Texture teardown could not acquire its reserved native CPU registration.");
+		enkiWaitForCompletable(scheduler, enkiGetCompletableFromCompletionAction(completion));
 	}
-	if (!bRegisterCpu && enkiGetThreadNum(m_cpu) != 0)
+	if (bRegister)
 	{
-		Diagnostics::Fatal(g_cookedTextureLoadLogger, __FILE__, __LINE__, "Texture CPU teardown requires its creator or the detached render owner.");
-	}
-	enkiWaitForPinnedTask(m_cpu, m_decode);
-	if (bRegisterCpu)
-	{
-		enkiDeRegisterExternalTaskThread(m_cpu);
+		enkiDeRegisterExternalTaskThread(scheduler);
 	}
 }
 
-LoadedTextureData CookedTextureLoad::TakeTexture()
+void CookedTextureLoad::Join() noexcept
+{
+	if (m_bSubmitted && m_io && !IsSettled())
+	{
+		WaitForTextureWork(m_io, m_read, m_readComplete);
+		WaitForTextureWork(m_cpu, m_decode);
+	}
+}
+
+RhiTextureUploadDesc CookedTextureLoad::TakeTexture()
 {
 	if (!IsSettled())
 	{

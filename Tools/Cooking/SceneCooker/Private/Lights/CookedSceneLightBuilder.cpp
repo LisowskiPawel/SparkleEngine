@@ -1,4 +1,4 @@
-#include "Assets/Public/Cooked/CookedSceneLightRecord.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
 
 #include "CookedSceneLightBuilder.h"
 
@@ -10,21 +10,21 @@
 
 namespace CookedSceneLightBuilder
 {
-	static Assets::CookedSceneLightKind ToCookedLightKind(ImportedLightKind lightKind) noexcept
+	static SceneLightKind ToCookedLightKind(ImportedLightKind lightKind) noexcept
 	{
 		switch (lightKind)
 		{
 			case ImportedLightKind::Directional:
-				return Assets::CookedSceneLightKind::Directional;
+				return SceneLightKind::Directional;
 			case ImportedLightKind::Point:
-				return Assets::CookedSceneLightKind::Point;
+				return SceneLightKind::Point;
 			case ImportedLightKind::Spot:
-				return Assets::CookedSceneLightKind::Spot;
+				return SceneLightKind::Spot;
 			case ImportedLightKind::Rect:
-				return Assets::CookedSceneLightKind::Rect;
+				return SceneLightKind::Rect;
 			case ImportedLightKind::Unknown:
 			default:
-				return Assets::CookedSceneLightKind::Unknown;
+				return SceneLightKind::Unknown;
 		}
 	}
 
@@ -35,9 +35,9 @@ namespace CookedSceneLightBuilder
 		for (std::size_t lightIndex = 0; lightIndex < lights.size(); ++lightIndex)
 		{
 			const ImportedLight& importedLight = lights[lightIndex];
-			const Assets::CookedSceneLightKind kind = ToCookedLightKind(importedLight.kind);
+			const SceneLightKind kind = ToCookedLightKind(importedLight.kind);
 
-			const bool bInvalidLightDescription = importedLight.name.size() >= Assets::kCookedSceneLightNameCapacity || kind == Assets::CookedSceneLightKind::Unknown;
+			const bool bInvalidLightDescription = importedLight.name.size() >= Assets::kCookedSceneLightNameCapacity || kind == SceneLightKind::Unknown;
 
 			if (bInvalidLightDescription)
 			{

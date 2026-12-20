@@ -29,7 +29,6 @@ public:
 	void BuildUI(float topInsetPixels, bool bDisableInteraction);
 
 private:
-	void BeginWindow(float topInsetPixels) noexcept;
 	void BuildToolbar();
 	void BuildSceneRows();
 	template <typename T> void DrawEntrySection(SceneOutlinerFilter filter, const char* label, std::span<const T> entries);

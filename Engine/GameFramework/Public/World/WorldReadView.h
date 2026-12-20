@@ -27,11 +27,11 @@ struct WorldCameraReadData final
 	EntityId Entity;
 	std::string Name;
 	CameraDesc Description;
-	Transform LocalTransform;
-	DirectX::XMFLOAT3 Direction{0.0f, 0.0f, 1.0f};
-	float AspectRatio = 1.0f;
+	DirectX::XMFLOAT3 LocalScale{1.0f, 1.0f, 1.0f};
+	float RollRadians = 0.0f;
 	bool bVisible = true;
-	bool bActive = false;
+
+	SPARKLE_ENGINE_API Transform GetLocalTransform() const noexcept;
 };
 
 struct WorldLightReadData final
@@ -61,6 +61,7 @@ public:
 
 	bool SharesSnapshotWith(const WorldReadView& other) const noexcept { return m_storage == other.m_storage && m_generation == other.m_generation; }
 
+	const WorldCameraReadData* GetActiveCamera() const noexcept;
 	std::span<const WorldCameraReadData> GetCameras() const noexcept;
 	std::span<const WorldLightReadData> GetLights() const noexcept;
 	std::span<const WorldMeshReadData> GetMeshes() const noexcept;

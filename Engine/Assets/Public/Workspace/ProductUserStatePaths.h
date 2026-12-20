@@ -8,7 +8,6 @@ namespace Filesystem
 {
 	struct ProductUserStatePaths final
 	{
-		std::filesystem::path Root;
 		std::filesystem::path SettingsRoot;
 		std::filesystem::path LogsRoot;
 		std::filesystem::path CapturesRoot;
@@ -18,5 +17,5 @@ namespace Filesystem
 	// Returns process-lifetime paths for the current product.
 	SPARKLE_ASSETS_API const ProductUserStatePaths& GetProductUserStatePaths();
 
-	// Resolves another development product's state for Launcher inspection/cleanup.
+	SPARKLE_ASSETS_API std::filesystem::path ResolveLauncherStateRoot(const std::filesystem::path& workspaceRoot);
 }

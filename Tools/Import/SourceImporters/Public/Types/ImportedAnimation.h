@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+inline constexpr std::size_t kMaxAnimationChannelSamples = 1'000'000;
+
 enum class ImportedAnimationTargetPath : std::uint8_t
 {
 	Translation = 0,
@@ -23,15 +25,12 @@ struct ImportedAnimationKeyframe
 
 struct ImportedAnimationSampler
 {
+	ImportedAnimationTargetPath targetPath = ImportedAnimationTargetPath::Unknown;
 	std::vector<ImportedAnimationKeyframe> keyframes;
-
-	bool IsValid() const noexcept;
 };
 
 struct ImportedAnimationChannel
 {
-	ImportedAnimationTargetPath targetPath = ImportedAnimationTargetPath::Unknown;
-	std::uint32_t targetNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
 	std::uint32_t targetJointIndex = (std::numeric_limits<std::uint32_t>::max)();
 	std::uint32_t samplerIndex = (std::numeric_limits<std::uint32_t>::max)();
 };
@@ -44,6 +43,4 @@ struct ImportedAnimationClip
 	float durationSeconds = 0.0f;
 	std::vector<ImportedAnimationSampler> samplers;
 	std::vector<ImportedAnimationChannel> channels;
-
-	bool IsValid() const noexcept;
 };

@@ -1,52 +1,19 @@
-
-set(_sparkle_streamline_version "2.11.1")
-set(_sparkle_streamline_url "https://github.com/NVIDIA-RTX/Streamline/releases/download/v${_sparkle_streamline_version}/streamline-sdk-v${_sparkle_streamline_version}.zip")
-set(_sparkle_streamline_zip "${SPARKLE_SOURCE_CACHE_ROOT}/streamline-sdk-v${_sparkle_streamline_version}.zip")
-set(_sparkle_streamline_root "${SPARKLE_SOURCE_CACHE_ROOT}/streamline-sdk-src")
-set(_sparkle_streamline_runtime_files
-    "bin/x64/sl.interposer.dll"
-    "bin/x64/sl.common.dll"
-    "bin/x64/sl.dlss.dll"
-    "bin/x64/sl.dlss_d.dll"
-    "bin/x64/sl.pcl.dll"
-    "bin/x64/sl.reflex.dll"
-    "bin/x64/NvLowLatencyVk.dll"
-    "bin/x64/nvngx_dlss.dll"
-    "bin/x64/nvngx_dlssd.dll"
-)
-# Runtime plugins carry notices beyond the SDK's top-level MIT license.
-set(_sparkle_streamline_notice_files
-    "license.txt"
-    "3rd-party-licenses.md"
-    "bin/x64/nis.license.txt"
-    "bin/x64/nvngx_dlss.license.txt"
-    "bin/x64/reflex.license.txt"
-)
-
-set(_sparkle_streamline_required_paths "include/sl.h" "lib/x64/sl.interposer.lib"
-    ${_sparkle_streamline_runtime_files} ${_sparkle_streamline_notice_files})
-
-sparkle_ensure_archive_dependency(
-    DISPLAY_NAME "NVIDIA Streamline SDK"
-    URL "${_sparkle_streamline_url}"
-    ARCHIVE_PATH "${_sparkle_streamline_zip}"
-    ROOT_PATH "${_sparkle_streamline_root}"
-    EXPECTED_HASH "SHA256=0C1D562E59557434CABFB8997157CB8C04FC7D23F077C8BDF5260975B73DFB89"
-    REQUIRED_PATHS ${_sparkle_streamline_required_paths}
-)
-
+set(version "2.11.1")
+set(archive "streamline-sdk-v${version}.zip")
+set(root "${SPARKLE_SOURCE_CACHE_ROOT}/streamline-sdk-src")
+set(runtime_files sl.interposer.dll sl.common.dll sl.dlss.dll sl.dlss_d.dll sl.pcl.dll sl.reflex.dll
+        NvLowLatencyVk.dll nvngx_dlss.dll nvngx_dlssd.dll)
+list(TRANSFORM runtime_files PREPEND "bin/x64/")
+sparkle_ensure_archive_dependency("https://github.com/NVIDIA-RTX/Streamline/releases/download/v${version}/${archive}"
+        "${archive}" streamline-sdk-src 0c1d562e59557434cabfb8997157cb8c04fc7d23f077c8bdf5260975b73dfb89
+        include/sl.h lib/x64/sl.interposer.lib ${runtime_files}
+        license.txt 3rd-party-licenses.md bin/x64/nis.license.txt bin/x64/nvngx_dlss.license.txt bin/x64/reflex.license.txt)
 if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
-
-if(NOT TARGET NVIDIA::Streamline)
-    add_library(NVIDIA::Streamline INTERFACE IMPORTED GLOBAL)
-    set_target_properties(NVIDIA::Streamline PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${_sparkle_streamline_root}/include"
-        INTERFACE_LINK_LIBRARIES "${_sparkle_streamline_root}/lib/x64/sl.interposer.lib"
-    )
-endif()
-
-list(TRANSFORM _sparkle_streamline_runtime_files PREPEND "${_sparkle_streamline_root}/")
+list(TRANSFORM runtime_files PREPEND "${root}/")
+add_library(NVIDIA::Streamline INTERFACE IMPORTED GLOBAL)
 set_target_properties(NVIDIA::Streamline PROPERTIES
-    SPARKLE_STREAMLINE_RUNTIME_FILES "${_sparkle_streamline_runtime_files}")
+        INTERFACE_INCLUDE_DIRECTORIES "${root}/include"
+        INTERFACE_LINK_LIBRARIES "${root}/lib/x64/sl.interposer.lib"
+        SPARKLE_STREAMLINE_RUNTIME_FILES "${runtime_files}")

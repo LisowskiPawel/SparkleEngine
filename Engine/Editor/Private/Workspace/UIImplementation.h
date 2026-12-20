@@ -11,9 +11,6 @@
 #include "Settings/SettingsPanel.h"
 #include "Viewport/EditorViewportSession.h"
 #include "Viewport/ViewportPanel.h"
-#include "Viewport/ViewportToolbar.h"
-
-class EditorIconService;
 
 class UI::Implementation final
 {
@@ -34,7 +31,6 @@ private:
 	void BeginInputRouting(bool bDisableInteraction);
 	float DrawMenuBar();
 	void DrawShaderMenu();
-	void DrawHelpWindow() noexcept;
 	void BuildCenterWorkspace(bool bDisableInteraction, float mainMenuBarHeight);
 	void DrawLevelStatus(bool bLoading) noexcept;
 
@@ -44,13 +40,11 @@ private:
 	CVarControlExecutor m_consoleVariables;
 	ConsoleSession m_console;
 	EditorConsolePanel m_consolePanel;
-	std::unique_ptr<EditorIconService> m_icons;
 	EditorSceneSession m_scene;
 	EngineRenderingSettingsController m_renderingSettings;
 	EditorViewportSession m_viewportSession;
 	SceneOutlinerPanel m_sceneOutlinerPanel;
 	SceneInspectorPanel m_sceneInspectorPanel;
-	ViewportToolbar m_viewportToolbar;
 	ViewportPanel m_viewportPanel;
 	SettingsPanel m_settingsPanel;
 	Timer& m_timer;
@@ -58,7 +52,6 @@ private:
 	Window& m_window;
 	InputSystem& m_inputSystem;
 	UiRenderPacket m_renderPacket;
-	bool m_bHelpOpen = false;
 	bool m_bShaderReloadRequested = false;
 	bool m_bViewportCaptureRequested = false;
 };

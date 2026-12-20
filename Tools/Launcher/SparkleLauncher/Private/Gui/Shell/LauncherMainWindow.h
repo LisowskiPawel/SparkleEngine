@@ -1,6 +1,6 @@
 #pragma once
 
-#include <QtWidgets/QMainWindow>
+#include <QtWidgets/QWidget>
 
 #include <filesystem>
 #include <thread>
@@ -12,11 +12,10 @@ namespace SparkleLauncher
 {
 	class LauncherSceneCatalog;
 
-	class LauncherMainWindow final : public QMainWindow
+	class LauncherMainWindow final : public QWidget
 	{
 	public:
 		explicit LauncherMainWindow(std::filesystem::path workspace);
-		~LauncherMainWindow() override;
 
 	private:
 		QWidget* CreateFooter();
@@ -31,7 +30,6 @@ namespace SparkleLauncher
 		QComboBox* m_capture = nullptr;
 		QComboBox* m_configuration = nullptr;
 		QCheckBox* m_gpuCrashDebugging = nullptr;
-		bool m_bBusy = false;
 		std::jthread m_worker;
 	};
 }

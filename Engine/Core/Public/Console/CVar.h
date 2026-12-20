@@ -39,8 +39,8 @@ template <CVarValueType T> class ConsoleVariable final : public ConsoleVariableB
 {
 public:
 	ConsoleVariable(std::string_view name, T defaultValue, std::string_view description = {}) noexcept :
-	    ConsoleVariableBase(name, description),
-	    m_value(defaultValue)
+		ConsoleVariableBase(name, description),
+		m_value(defaultValue)
 	{
 		ConsoleVariableRegistry::Get().Register(*this);
 	}
@@ -49,9 +49,16 @@ public:
 
 	void Set(T value) noexcept { m_value.store(value); }
 
-	std::string GetValueAsString() const override { return FormatValue(Get()); }
+	std::string GetValueAsString() const override
+	{
+		if constexpr (std::is_same_v<T, bool>)
+		{
+			return Get() ? "true" : "false";
+		}
+		return std::to_string(static_cast<Scalar>(Get()));
+	}
 
-	std::string GetValueTypeName() const override { return ResolveValueTypeName(); }
+	std::string GetValueTypeName() const override { return DescribeValue().Name; }
 
 	std::function<void()> PrepareWrite(std::string_view value, std::string& errorMessage) override
 	{
@@ -66,102 +73,76 @@ public:
 		};
 	}
 
-private:
-	static std::string FormatValue(const T& value)
-	{
-		if constexpr (std::is_same_v<T, bool>)
-		{
-			return value ? "true" : "false";
-		}
-		else if constexpr (std::is_enum_v<T>)
-		{
-			return std::to_string(static_cast<std::underlying_type_t<T>>(value));
-		}
-		else
-		{
-			return std::to_string(value);
-		}
-	}
-
-	template <typename Number> static bool ParseNumber(std::string_view text, Number& value)
-	{
-		const auto trimmed = Strings::TrimAsciiWhitespace(text);
-		if (trimmed.empty())
-		{
-			return false;
-		}
-
-		const char* end = trimmed.data() + trimmed.size();
-		const auto result = std::from_chars(trimmed.data(), end, value);
-		return result.ec == std::errc{} && result.ptr == end;
-	}
-
-public:
 	static bool ParseValue(std::string_view value, T& parsedValue, std::string& errorMessage)
 	{
-		if constexpr (std::is_same_v<T, bool>)
+		if (!TryParse(value, parsedValue))
 		{
-			if (Strings::TryParseBool(value, parsedValue))
-			{
-				return true;
-			}
-
-			errorMessage = "expected bool value: true/false, 1/0, on/off, or yes/no";
+			errorMessage = DescribeValue().ParseError;
 			return false;
 		}
-		else if constexpr (std::is_enum_v<T>)
+		if constexpr (bEnum && requires { IsValidConsoleVariableValue(parsedValue); })
 		{
-			std::underlying_type_t<T> underlyingValue{};
-			if (!ParseNumber(value, underlyingValue))
+			if (!IsValidConsoleVariableValue(parsedValue))
 			{
-				errorMessage = "expected numeric enum value";
+				errorMessage = "numeric enum value is outside the supported domain";
 				return false;
 			}
-
-			parsedValue = static_cast<T>(underlyingValue);
-			// Enum owners may supply an ADL validator; validation and commit use this same parser.
-			if constexpr (requires { IsValidConsoleVariableValue(parsedValue); })
-			{
-				if (!IsValidConsoleVariableValue(parsedValue))
-				{
-					errorMessage = "numeric enum value is outside the supported domain";
-					return false;
-				}
-			}
-			return true;
 		}
-		else
-		{
-			if (ParseNumber(value, parsedValue))
-			{
-				return true;
-			}
-			errorMessage = std::is_integral_v<T> ? "expected integer value" : "expected floating-point value";
-			return false;
-		}
+		return true;
 	}
 
 private:
-	static std::string ResolveValueTypeName()
+	static constexpr bool bEnum = std::is_enum_v<T>;
+	using Scalar = typename std::conditional_t<bEnum, std::underlying_type<T>, std::type_identity<T>>::type;
+
+	struct ValueText final
+	{
+		const char* Name;
+		const char* ParseError;
+	};
+
+	static consteval ValueText DescribeValue()
 	{
 		if constexpr (std::is_same_v<T, bool>)
 		{
-			return "bool";
+			return {"bool", "expected bool value: true/false, 1/0, on/off, or yes/no"};
 		}
-		else if constexpr (std::is_enum_v<T>)
+		if constexpr (bEnum)
 		{
-			return "enum";
+			return {"enum", "expected numeric enum value"};
 		}
-		else if constexpr (std::is_integral_v<T>)
+		if constexpr (std::is_integral_v<T>)
 		{
-			return std::is_signed_v<T> ? "integer" : "unsigned integer";
+			return {std::is_signed_v<T> ? "integer" : "unsigned integer", "expected integer value"};
+		}
+		return {"float", "expected floating-point value"};
+	}
+
+	static bool TryParse(std::string_view text, T& value)
+	{
+		if constexpr (std::is_same_v<T, bool>)
+		{
+			return Strings::TryParseBool(text, value);
 		}
 		else
 		{
-			return "float";
+			const auto trimmed = Strings::TrimAsciiWhitespace(text);
+			if (trimmed.empty())
+			{
+				return false;
+			}
+			Scalar scalar{};
+			const auto end = trimmed.data() + trimmed.size();
+			const auto parsed = std::from_chars(trimmed.data(), end, scalar);
+			if (parsed.ec != std::errc{} || parsed.ptr != end)
+			{
+				return false;
+			}
+			value = static_cast<T>(scalar);
+			return true;
 		}
 	}
 
-	// Value synchronization protects incidental readers; frame-consistent batches still require the execution owner.
+	// Atomic values protect incidental readers; batches still require the execution owner.
 	std::atomic<T> m_value;
 };

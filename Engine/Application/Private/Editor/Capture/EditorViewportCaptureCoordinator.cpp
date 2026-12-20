@@ -3,20 +3,19 @@
 #include "Assets/Public/Workspace/ProductUserStatePaths.h"
 #include "Editor/Capture/ViewportCaptureWriter.h"
 #include "Renderer.h"
+#include "RHI/Public/Capture/RhiCaptureService.h"
 
 #include <chrono>
 #include <exception>
 #include <utility>
 
-std::optional<ConsoleOutputRecord> EditorViewportCaptureCoordinator::Request(Renderer& renderer, std::uint64_t frameId)
+std::optional<ConsoleOutputRecord> EditorViewportCaptureCoordinator::Request(Renderer& renderer)
 {
 	if (m_capture || m_write.valid())
 	{
 		return ConsoleOutputRecord{ConsoleCommandSeverity::Error, "Viewport capture is already in progress."};
 	}
 
-	const auto& userState = Filesystem::GetProductUserStatePaths();
-	m_path = userState.CapturesRoot / ("Viewport_" + std::to_string(frameId) + ".bmp");
 	const auto admission = renderer.RequestViewportCapture({});
 	if (admission.Status != ViewportCaptureAdmissionStatus::Accepted)
 	{
@@ -34,7 +33,7 @@ std::optional<ConsoleOutputRecord> EditorViewportCaptureCoordinator::Update(Rend
 	{
 		if (m_capture)
 		{
-			ViewportCaptureReadback readback;
+			RhiCaptureReadback readback;
 			if (renderer.TryTakeViewportCapture(m_capture, readback))
 			{
 				m_capture = {};
@@ -43,7 +42,10 @@ std::optional<ConsoleOutputRecord> EditorViewportCaptureCoordinator::Update(Rend
 					return ConsoleOutputRecord{ConsoleCommandSeverity::Error, std::move(readback.Result.FailureReason)};
 				}
 
-				m_write = std::async(std::launch::async, ViewportCaptureWriter::Write, std::move(readback), std::move(m_path), stop);
+				const auto& root = Filesystem::GetProductUserStatePaths().CapturesRoot;
+				const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+				auto path = root / ("Viewport_" + std::to_string(stamp) + ".bmp");
+				m_write = std::async(std::launch::async, ViewportCaptureWriter::Write, std::move(readback), std::move(path), stop);
 			}
 		}
 

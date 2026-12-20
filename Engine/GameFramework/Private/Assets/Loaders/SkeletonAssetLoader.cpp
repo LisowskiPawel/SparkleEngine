@@ -2,6 +2,7 @@
 
 #include "Assets/Loaders/SkeletonAssetLoader.h"
 #include "Assets/Loaders/OzzArchiveInput.h"
+#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
 #include "Animation/SkeletonResource.h"
 #include "Assets/Public/Cooked/CookedSkeletonAsset.h"
 #include "Assets/Public/Scene/Animations/SkeletonTransformContract.h"
@@ -17,7 +18,7 @@
 
 namespace Assets
 {
-	static void ValidateSkeletonArchiveSize(CookedAssetByteReader& reader, std::uint32_t skinJointCount, CookedAssetAllocationBudget& budget)
+	static void ValidateSkeletonArchiveSize(Files::BinarySpanReader& reader, std::uint32_t skinJointCount, CookedAssetAllocationBudget& budget)
 	{
 		CheckOzzArchiveHeader<ozz::animation::Skeleton, 2>(reader);
 		const auto jointCount = reader.Read<std::uint32_t>();
@@ -127,7 +128,7 @@ namespace Assets
 
 	SkeletonResource SkeletonAssetLoader::Load(std::span<const std::uint8_t> bytes, CookedAssetId skeletonAssetId, CookedAssetAllocationBudget& budget)
 	{
-		CookedAssetByteReader reader(bytes, budget);
+		Files::BinarySpanReader reader(bytes);
 		const auto header = reader.Read<CookedSkeletonAssetHeader>();
 		const bool bValidJointCount = header.jointCount != 0 && header.jointCount <= kMaxAnimationEvaluationJoints;
 		if (!header.fileHeader.HasMagic(kCookedSkeletonAssetMagic) || !bValidJointCount)
@@ -136,9 +137,10 @@ namespace Assets
 		}
 		SkeletonResource skeleton;
 		skeleton.assetId = skeletonAssetId;
+		budget.ReserveArray<CookedSkeletonJointRecord>(header.jointCount);
 		skeleton.joints = reader.ReadArray<CookedSkeletonJointRecord>(header.jointCount);
 		const auto archiveBytes = reader.ReadBytes(reader.GetRemainingByteCount());
-		CookedAssetByteReader preflight(archiveBytes, budget);
+		Files::BinarySpanReader preflight(archiveBytes);
 		ValidateSkeletonArchiveSize(preflight, header.jointCount, budget);
 
 		OzzArchiveInput input(archiveBytes);

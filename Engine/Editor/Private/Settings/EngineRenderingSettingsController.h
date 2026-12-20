@@ -12,7 +12,7 @@ public:
 
 	using RefreshHandler = std::function<EngineRenderingSettingsState()>;
 
-	EngineRenderingSettingsController(EngineRenderingSettingsState state, CommitHandler commitHandler, RefreshHandler refreshHandler);
+	EngineRenderingSettingsController(CommitHandler commitHandler, RefreshHandler refreshHandler);
 
 	const EngineRenderingSettingsState& GetState() const noexcept { return m_state; }
 
@@ -24,25 +24,12 @@ public:
 
 	void ResetDefaults();
 
-	template <typename TValue> void Set(TValue EngineRenderingSettingsState::* field, TValue value)
-	{
-		if (m_state.*field != value)
-		{
-			EngineRenderingSettingsState draft = m_state;
-			draft.*field = value;
-			Commit(draft);
-		}
-	}
-
-private:
 	void Commit(EngineRenderingSettingsState draft);
 
+private:
 	EngineRenderingSettingsState m_state{};
 	std::string m_lastError;
 	bool m_bSessionPreferHighPerformanceAdapter = true;
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	ExternalCaptureProvider m_sessionStartupCaptureProvider = ExternalCaptureProvider::None;
-#endif
 	CommitHandler m_commitHandler;
 	RefreshHandler m_refreshHandler;
 };

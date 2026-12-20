@@ -1,6 +1,5 @@
 #pragma once
 
-#include "../Core/RhiBackendApi.h"
 #include "../Formats/PixelFormat.h"
 #include "../Interop/ResourceState.h"
 #include "../Resources/RhiResourceHandles.h"
@@ -10,13 +9,6 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-
-enum class ERhiCaptureStatus : std::uint8_t
-{
-	Unsupported = 0,
-	Failed = 1,
-	Succeeded = 2
-};
 
 struct RhiCaptureTicket final
 {
@@ -37,10 +29,11 @@ struct RhiTextureCaptureRequest final
 
 struct RhiCaptureResult final
 {
-	ERhiCaptureStatus Status = ERhiCaptureStatus::Failed;
-	ERhiBackendApi BackendApi = ERhiBackendApi::Unknown;
+	bool bSucceeded = false;
 	std::uint64_t FrameId = 0;
 	std::string FailureReason;
+
+	explicit operator bool() const noexcept { return bSucceeded; }
 };
 
 struct RhiCaptureReadback final
@@ -56,7 +49,7 @@ struct RhiCaptureReadback final
 class SPARKLE_RHI_API RhiCaptureService
 {
 public:
-	virtual ~RhiCaptureService() noexcept;
+	virtual ~RhiCaptureService() noexcept = default;
 	RhiCaptureService(const RhiCaptureService&) = delete;
 	RhiCaptureService& operator=(const RhiCaptureService&) = delete;
 	RhiCaptureService(RhiCaptureService&&) = delete;
@@ -64,7 +57,6 @@ public:
 
 	virtual RhiCaptureTicket BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept = 0;
 	virtual bool TryTakeTextureReadback(RhiCaptureTicket ticket, RhiCaptureReadback& readback) noexcept = 0;
-	virtual void CancelTextureReadback(RhiCaptureTicket ticket) noexcept = 0;
 
 protected:
 	RhiCaptureService() noexcept = default;

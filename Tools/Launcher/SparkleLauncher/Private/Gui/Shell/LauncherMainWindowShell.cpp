@@ -1,7 +1,5 @@
 #include "Gui/Shell/LauncherMainWindow.h"
 
-#include "Gui/Style/LauncherUiDesign.h"
-
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
 #include <QtGui/QStandardItemModel>
 #include <QtWidgets/QCheckBox>
@@ -17,7 +15,7 @@ namespace SparkleLauncher
 		auto* footer = new QFrame(this);
 		footer->setObjectName("FooterContextPanel");
 		auto* row = new QHBoxLayout(footer);
-		row->setContentsMargins(LauncherUi::FooterContext::Margins);
+		row->setContentsMargins(18, 6, 18, 7);
 		row->setSpacing(10);
 		row->addStretch();
 		const auto combo = [footer, row](const QString& name, int minWidth, int maxWidth)
@@ -58,9 +56,9 @@ namespace SparkleLauncher
 		m_graphicsApi->addItem("Vulkan", "vulkan");
 		m_capture = combo("GPU Capture", 136, 136);
 		m_capture->setToolTip("Attach an installed GPU capture tool when the Editor starts.");
-		for (auto provider : ExternalCaptureProviders)
+		for (const auto& tool : ExternalCaptureTools)
 		{
-			m_capture->addItem(QString::fromUtf8(ExternalCaptureProviderDisplayName(provider)), static_cast<int>(provider));
+			m_capture->addItem(QString::fromUtf8(tool.Label), static_cast<int>(tool.Provider));
 		}
 
 		auto* crash = new QWidget(footer);

@@ -5,7 +5,7 @@
 #include "Editor/Public/Console/ConsoleOutput.h"
 
 #include <string_view>
-#include <vector>
+#include <deque>
 
 class ConsoleSession final
 {
@@ -19,8 +19,6 @@ public:
 
 	ConsoleSession(const ConsoleSession&) = delete;
 	ConsoleSession& operator=(const ConsoleSession&) = delete;
-	ConsoleSession(ConsoleSession&&) = delete;
-	ConsoleSession& operator=(ConsoleSession&&) = delete;
 
 	void SubmitLine(std::string_view line);
 
@@ -29,7 +27,7 @@ public:
 
 	ConsoleHistoryBuffer& GetHistory() noexcept { return m_history; }
 
-	const std::vector<ConsoleOutputRecord>& GetOutputRecords() const noexcept { return m_outputRecords; }
+	const std::deque<ConsoleOutputRecord>& GetOutputRecords() const noexcept { return m_outputRecords; }
 
 private:
 	void AppendResult(ConsoleCommandResult result);
@@ -38,5 +36,5 @@ private:
 
 	ConsoleCommandActions m_actions;
 	ConsoleHistoryBuffer m_history;
-	std::vector<ConsoleOutputRecord> m_outputRecords;
+	std::deque<ConsoleOutputRecord> m_outputRecords;
 };

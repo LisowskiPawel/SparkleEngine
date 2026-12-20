@@ -4,27 +4,26 @@
 #include <utility>
 
 InputSystem::InputSystem() :
-    m_state(std::make_unique<State>())
+	m_state(std::make_unique<State>())
 {
 }
 
 InputSystem::~InputSystem()
 {
-	m_state->WindowEventHandle.Reset();
-	m_state->WindowCancellationHandle.Reset();
+	m_state->WindowEventHandle.reset();
+	m_state->WindowCancellationHandle.reset();
 	m_state->ReleaseRelativeMode();
 }
 
 void InputSystem::SubscribeToWindow(Window& window)
 {
 	m_state->Cancel(InputCancellation::All);
-	m_state->WindowEventHandle.Reset();
-	m_state->WindowCancellationHandle.Reset();
+	m_state->WindowEventHandle.reset();
+	m_state->WindowCancellationHandle.reset();
 	m_state->BoundWindow = &window;
 	auto& events = GetSdlWindowEvents(window);
-	m_state->WindowEventHandle = ScopedEventHandle(events, events.Add([this](const SdlWindowEvent& event) { m_state->HandleWindowEvent(event); }));
-	auto& canceled = window.OnInputCanceled;
-	m_state->WindowCancellationHandle = ScopedEventHandle(canceled, canceled.Add([this](InputCancellation scope) { m_state->Cancel(scope); }));
+	m_state->WindowEventHandle = events.Subscribe([this](const SdlWindowEvent& event) { m_state->HandleWindowEvent(event); });
+	m_state->WindowCancellationHandle = window.OnInputCanceled.Subscribe([this](InputCancellation scope) { m_state->Cancel(scope); });
 }
 
 const InputState& InputSystem::GetState(InputLayer layer) const noexcept
@@ -35,13 +34,13 @@ const InputState& InputSystem::GetState(InputLayer layer) const noexcept
 
 bool InputSystem::SetRelativeMouseMode(bool bEnabled)
 {
+	if (bEnabled == m_state->bCaptured)
+	{
+		return true;
+	}
 	if (!bEnabled)
 	{
 		return m_state->ReleaseRelativeMode();
-	}
-	if (m_state->bCaptured)
-	{
-		return true;
 	}
 	Window* window = m_state->BoundWindow;
 	if (window == nullptr || window->ShouldClose())

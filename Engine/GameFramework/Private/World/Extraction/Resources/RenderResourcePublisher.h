@@ -7,14 +7,13 @@
 #include <span>
 
 struct LevelResources;
-struct SceneMeshInstanceGroupData;
 
 namespace ECS
 {
 	class RenderResourcePublisher final
 	{
 	public:
-		void Publish(std::span<const SceneMeshInstanceGroupData> instanceGroups, const std::optional<SkyEnvironment>& sky, const LevelResources* resources, RenderSceneDelta& delta);
+		void Publish(std::span<const SceneMeshInstanceGroupKind> instanceGroups, const std::optional<SkyEnvironment>& sky, const LevelResources* resources, RenderSceneDelta& delta);
 
 	private:
 		void PublishSky(const std::optional<SceneSkyDesc>& sky, RenderSceneDelta& delta);

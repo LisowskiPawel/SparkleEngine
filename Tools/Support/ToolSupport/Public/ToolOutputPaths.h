@@ -11,24 +11,15 @@ namespace SparkleTools
 	std::filesystem::path ShowcaseCookedDirectory(const std::filesystem::path& productRoot);
 	void InitializeShowcasePaths(const std::filesystem::path& workspaceRoot, const std::filesystem::path& cookedRoot = {});
 
-	struct ToolTargetOutputPaths final
-	{
-		std::filesystem::path BinaryDirectory;
-		std::filesystem::path LibraryDirectory;
-		std::filesystem::path SymbolDirectory;
-	};
-
 	struct ToolOutputPaths final
 	{
 		std::filesystem::path BuildRoot;
 		std::filesystem::path ArtifactRoot;
 		std::filesystem::path ProductRoot;
-		std::filesystem::path DiagnosticsRoot;
-		std::filesystem::path SymbolsRoot;
 
-		ToolTargetOutputPaths ToolTargetOutputs(std::string_view toolName, std::string_view profileName) const;
+		std::filesystem::path ToolBinaryDirectory(std::string_view toolName, std::string_view profileName) const;
 		std::filesystem::path ToolScratchDirectory(std::string_view toolName, std::string_view profileName) const;
-		ToolTargetOutputPaths ShowcaseTargetOutputs(std::string_view productRole, std::string_view profileName) const;
+		std::filesystem::path ShowcaseBinaryDirectory(std::string_view profileName) const;
 	};
 
 	ToolOutputPaths ResolveToolOutputPaths(const std::filesystem::path& workspaceRoot);

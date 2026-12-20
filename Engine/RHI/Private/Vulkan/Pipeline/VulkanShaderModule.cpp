@@ -5,10 +5,6 @@
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Shaders/GlobalShaderMap.h"
 #include "Shaders/ResolvedShader.h"
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
-#endif
-
 #include "Vulkan/Core/VulkanResult.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Diagnostics/VulkanDebugNames.h"
@@ -18,7 +14,7 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanShaderModuleLogger, "RHI.Vulkan.ShaderModule");
 
 VulkanShaderModule::VulkanShaderModule(VulkanRhi& rhi, const ResolvedShader* resolvedShader, std::string_view pipelineName) :
-    m_device(rhi.GetDevice())
+	m_device(rhi.GetDevice())
 {
 	if (resolvedShader == nullptr || !resolvedShader->IsValid())
 	{
@@ -46,15 +42,13 @@ VulkanShaderModule::VulkanShaderModule(VulkanRhi& rhi, const ResolvedShader* res
 	}
 
 	const VkShaderModuleCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .codeSize = bytecode.Size,
-	    .pCode = static_cast<const std::uint32_t*>(bytecode.Data)};
+		.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.codeSize = bytecode.Size,
+		.pCode = static_cast<const std::uint32_t*>(bytecode.Data)
+	};
 
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::Shader({static_cast<const std::byte*>(bytecode.Data), bytecode.Size});
-#endif
 	const VkResult result = vkCreateShaderModule(m_device, &createInfo, nullptr, &m_module);
 	if (!VulkanResult::Succeeded(result))
 	{
@@ -97,13 +91,14 @@ VulkanShaderModule& VulkanShaderModule::operator=(VulkanShaderModule&& other) no
 VkPipelineShaderStageCreateInfo VulkanShaderModule::BuildStageCreateInfo() const noexcept
 {
 	return VkPipelineShaderStageCreateInfo{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .stage = VulkanTypeConversions::ToVkShaderStage(m_stage),
-	    .module = m_module,
-	    .pName = m_entryPoint.c_str(),
-	    .pSpecializationInfo = nullptr};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.stage = VulkanTypeConversions::ToVkShaderStage(m_stage),
+		.module = m_module,
+		.pName = m_entryPoint.c_str(),
+		.pSpecializationInfo = nullptr
+	};
 }
 
 void VulkanShaderModule::Reset() noexcept

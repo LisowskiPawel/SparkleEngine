@@ -1,7 +1,7 @@
 #include "ImGui/EditorImGuiContext.h"
 
 #include "Assets/Public/Workspace/ProductUserStatePaths.h"
-#include "Style/SparkleUiTheme.h"
+#include "Icons/EditorGlyphs.h"
 #include "Window/Window.h"
 #include "Window/SdlWindowInterop.h"
 #include "Input/InputSystem.h"
@@ -10,11 +10,13 @@
 #include <SDL3/SDL.h>
 #include <imgui.h>
 
+#include <filesystem>
+#include <stdexcept>
 #include <utility>
 
 EditorImGuiContext::EditorImGuiContext(Window& window, InputSystem& inputSystem) noexcept :
-    m_window(window),
-    m_inputSystem(inputSystem)
+	m_window(window),
+	m_inputSystem(inputSystem)
 {
 }
 
@@ -31,7 +33,7 @@ EditorImGuiContext::~EditorImGuiContext() noexcept
 	}
 }
 
-void EditorImGuiContext::Initialize()
+void EditorImGuiContext::Initialize(std::function<void()> toggleConsole)
 {
 	IMGUI_CHECKVERSION();
 	m_context = ImGui::CreateContext();
@@ -40,45 +42,97 @@ void EditorImGuiContext::Initialize()
 	const Filesystem::ProductUserStatePaths& userState = Filesystem::GetProductUserStatePaths();
 	m_iniPath = (userState.SettingsRoot / "EditorLayout.ini").string();
 	io.IniFilename = m_iniPath.c_str();
-}
-
-bool EditorImGuiContext::InitializePlatformBackend()
-{
-	m_bPlatformInitialized = ImGui_ImplSDL3_InitForOther(GetSdlWindow(m_window));
-	if (m_bPlatformInitialized)
+	io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures;
+	io.Fonts->TexDesiredFormat = ImTextureFormat_RGBA32;
+	io.BackendRendererName = "Sparkle.UiRenderPacket";
+	constexpr float bodySizePixels = 14.0f;
+	constexpr const char* font = "C:/Windows/Fonts/segoeui.ttf";
+	std::error_code fileError;
+	if (std::filesystem::is_regular_file(font, fileError))
 	{
-		ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, nullptr, 0);
+		io.FontDefault = io.Fonts->AddFontFromFileTTF(font, bodySizePixels);
 	}
-	return m_bPlatformInitialized;
+	if (!io.FontDefault)
+	{
+		ImFontConfig bodyConfig;
+		bodyConfig.SizePixels = bodySizePixels;
+		io.FontDefault = io.Fonts->AddFontDefault(&bodyConfig);
+	}
+
+	EditorGlyphs::MergeIntoDefaultFont(bodySizePixels);
+	ApplyDpiScale(m_window.GetDpiScale());
+	m_bPlatformInitialized = ImGui_ImplSDL3_InitForOther(GetSdlWindow(m_window));
+	if (!m_bPlatformInitialized)
+	{
+		throw std::runtime_error("Editor platform backend initialization failed.");
+	}
+	ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, nullptr, 0);
+
+	m_toggleConsole = std::move(toggleConsole);
+	auto& events = GetSdlWindowEvents(m_window);
+	m_windowEventHandle = events.Subscribe([this](const SdlWindowEvent& event) { HandleWindowEvent(event); });
+	m_windowDpiScaleHandle = m_window.OnDpiScaleChanged.Subscribe([this](float scale) { ApplyDpiScale(scale); });
+	m_windowCancellationHandle = m_window.OnInputCanceled.Subscribe([this](InputCancellation cancellation) { CancelInput(cancellation); });
 }
 
 void EditorImGuiContext::ApplyDpiScale(float dpiScale) noexcept
 {
 	ImGuiStyle& style = ImGui::GetStyle();
 	style = ImGuiStyle{};
-	ImGui::StyleColorsDark(&style);
-	SparkleUiTheme::ApplyEditorialDarkTheme();
+	style.WindowPadding = ImVec2(8.0f, 8.0f);
+	style.FramePadding = ImVec2(6.0f, 3.0f);
+	style.CellPadding = ImVec2(4.0f, 3.0f);
+	style.ItemSpacing = ImVec2(6.0f, 4.0f);
+	style.ItemInnerSpacing = ImVec2(4.0f, 4.0f);
+	style.WindowRounding = 0.0f;
+	style.ChildRounding = 0.0f;
+	style.FrameRounding = 2.0f;
+	style.PopupRounding = 2.0f;
+	style.ScrollbarRounding = 2.0f;
+	style.GrabRounding = 2.0f;
+	style.TabRounding = 2.0f;
+	style.WindowBorderSize = 0.0f;
+	style.ChildBorderSize = 0.0f;
+	style.FrameBorderSize = 0.0f;
+	style.IndentSpacing = 12.0f;
+	style.ScrollbarSize = 10.0f;
+
+	ImVec4* colors = style.Colors;
+	colors[ImGuiCol_MenuBarBg] = ImVec4(0.09f, 0.09f, 0.10f, 1.0f);
+	colors[ImGuiCol_Text] = ImVec4(0.86f, 0.88f, 0.91f, 1.0f);
+	colors[ImGuiCol_TextDisabled] = ImVec4(0.56f, 0.59f, 0.64f, 1.0f);
+	colors[ImGuiCol_WindowBg] = ImVec4(0.11f, 0.11f, 0.12f, 1.0f);
+	colors[ImGuiCol_ChildBg] = ImVec4(0.14f, 0.14f, 0.15f, 1.0f);
+	colors[ImGuiCol_PopupBg] = ImVec4(0.13f, 0.13f, 0.14f, 1.0f);
+	colors[ImGuiCol_Border] = ImVec4(0.23f, 0.24f, 0.27f, 1.0f);
+	colors[ImGuiCol_FrameBg] = ImVec4(0.19f, 0.20f, 0.22f, 1.0f);
+	colors[ImGuiCol_FrameBgHovered] = ImVec4(0.23f, 0.25f, 0.28f, 1.0f);
+	colors[ImGuiCol_FrameBgActive] = ImVec4(0.19f, 0.30f, 0.46f, 1.0f);
+	colors[ImGuiCol_TitleBg] = ImVec4(0.09f, 0.09f, 0.10f, 1.0f);
+	colors[ImGuiCol_TitleBgActive] = ImVec4(0.09f, 0.09f, 0.10f, 1.0f);
+	colors[ImGuiCol_Header] = ImVec4(0.17f, 0.18f, 0.20f, 1.0f);
+	colors[ImGuiCol_HeaderHovered] = ImVec4(0.21f, 0.23f, 0.27f, 1.0f);
+	colors[ImGuiCol_HeaderActive] = ImVec4(0.23f, 0.32f, 0.46f, 1.0f);
+	colors[ImGuiCol_Button] = ImVec4(0.21f, 0.22f, 0.24f, 1.0f);
+	colors[ImGuiCol_ButtonHovered] = ImVec4(0.25f, 0.27f, 0.30f, 1.0f);
+	colors[ImGuiCol_ButtonActive] = ImVec4(0.16f, 0.32f, 0.52f, 1.0f);
+	colors[ImGuiCol_Separator] = ImVec4(0.25f, 0.26f, 0.29f, 1.0f);
+	colors[ImGuiCol_Tab] = ImVec4(0.14f, 0.14f, 0.16f, 1.0f);
+	colors[ImGuiCol_TabHovered] = ImVec4(0.20f, 0.21f, 0.24f, 1.0f);
+	colors[ImGuiCol_TabActive] = ImVec4(0.20f, 0.28f, 0.41f, 1.0f);
+	colors[ImGuiCol_CheckMark] = ImVec4(0.33f, 0.60f, 0.95f, 1.0f);
+	colors[ImGuiCol_SliderGrab] = ImVec4(0.33f, 0.60f, 0.95f, 1.0f);
+	colors[ImGuiCol_SliderGrabActive] = ImVec4(0.46f, 0.71f, 1.0f, 1.0f);
+	colors[ImGuiCol_TextSelectedBg] = ImVec4(0.18f, 0.36f, 0.60f, 0.35f);
 	style.FontScaleDpi = dpiScale;
 	style.ScaleAllSizes(dpiScale);
 }
 
-void EditorImGuiContext::SubscribeToWindowEvents(std::function<void()> toggleConsole)
-{
-	m_toggleConsole = std::move(toggleConsole);
-	auto& events = GetSdlWindowEvents(m_window);
-	const auto eventHandle = events.Add([this](const SdlWindowEvent& event) { HandleWindowEvent(event); });
-	m_windowEventHandle = ScopedEventHandle(events, eventHandle);
-	const auto dpiHandle = m_window.OnDpiScaleChanged.Add([this](float scale) { ApplyDpiScale(scale); });
-	m_windowDpiScaleHandle = ScopedEventHandle(m_window.OnDpiScaleChanged, dpiHandle);
-	const auto cancelHandle = m_window.OnInputCanceled.Add([this](InputCancellation cancellation) { CancelInput(cancellation); });
-	m_windowCancellationHandle = ScopedEventHandle(m_window.OnInputCanceled, cancelHandle);
-}
-
 void EditorImGuiContext::UnsubscribeFromWindowEvents() noexcept
 {
-	m_windowCancellationHandle.Reset();
-	m_windowDpiScaleHandle.Reset();
-	m_windowEventHandle.Reset();
+	m_windowCancellationHandle.reset();
+	m_windowDpiScaleHandle.reset();
+	m_windowEventHandle.reset();
 	m_toggleConsole = {};
 }
 

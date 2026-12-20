@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <format>
 #include <span>
 #include <vector>
@@ -108,28 +107,28 @@ namespace TextureProcessing
 		ScratchImage extracted;
 
 		const auto transformResult = TransformImage(
-		    images.data(),
-		    images.size(),
-		    metadata,
-		    [channel, bDecodeSrgb, bExtractChannel, bNormalBc5, bSignedBc5](XMVECTOR* output, const XMVECTOR* input, std::size_t width, std::size_t)
-		    {
-			    for (std::size_t x = 0; x < width; ++x)
-			    {
-				    auto pixel = bDecodeSrgb ? XMColorSRGBToRGB(input[x]) : input[x];
-				    if (bNormalBc5)
-				    {
-					    pixel = DecodeBc5Normal(pixel, bSignedBc5);
-				    }
-				    if (bExtractChannel)
-				    {
-					    const auto selectedChannel = XMVectorGetByIndex(pixel, channel);
-					    const auto grayscale = XMVectorReplicate(selectedChannel);
-					    pixel = XMVectorSetW(grayscale, 1.0f);
-				    }
-				    output[x] = pixel;
-			    }
-		    },
-		    extracted);
+			images.data(),
+			images.size(),
+			metadata,
+			[channel, bDecodeSrgb, bExtractChannel, bNormalBc5, bSignedBc5](XMVECTOR* output, const XMVECTOR* input, std::size_t width, std::size_t)
+			{
+				for (std::size_t x = 0; x < width; ++x)
+				{
+					auto pixel = bDecodeSrgb ? XMColorSRGBToRGB(input[x]) : input[x];
+					if (bNormalBc5)
+					{
+						pixel = DecodeBc5Normal(pixel, bSignedBc5);
+					}
+					if (bExtractChannel)
+					{
+						const auto selectedChannel = XMVectorGetByIndex(pixel, channel);
+						const auto grayscale = XMVectorReplicate(selectedChannel);
+						pixel = XMVectorSetW(grayscale, 1.0f);
+					}
+					output[x] = pixel;
+				}
+			},
+			extracted);
 
 		CheckTextureOperation(transformResult, "apply source pixel semantics");
 		pixels = std::move(extracted);
@@ -137,34 +136,26 @@ namespace TextureProcessing
 
 	void NormalizeNormals(ScratchImage& pixels, const TexMetadata& metadata)
 	{
-		for (std::size_t item = 0; item < metadata.arraySize; ++item)
-		{
-			for (std::size_t mip = 0; mip < metadata.mipLevels; ++mip)
+		const auto images = SelectImages(pixels, metadata);
+		ScratchImage normalized;
+		const auto result = TransformImage(
+			images.data(),
+			images.size(),
+			metadata,
+			[](XMVECTOR* output, const XMVECTOR* input, std::size_t width, std::size_t)
 			{
-				const Image& image = *pixels.GetImage(mip, item, 0);
-				ScratchImage normalized;
-
-				const auto normalizeResult = TransformImage(
-				    image,
-				    [](XMVECTOR* output, const XMVECTOR* input, std::size_t width, std::size_t)
-				    {
-					    for (std::size_t x = 0; x < width; ++x)
-					    {
-						    const auto scaled = XMVectorScale(input[x], 2.0f);
-						    auto normal = XMVectorSubtract(scaled, XMVectorReplicate(1.0f));
-						    normal = XMVector3Normalize(normal);
-						    const auto biased = XMVectorAdd(normal, XMVectorReplicate(1.0f));
-						    const auto encoded = XMVectorScale(biased, 0.5f);
-						    const auto alphaMask = XMVectorSelectControl(0, 0, 0, 1);
-						    output[x] = XMVectorSelect(encoded, input[x], alphaMask);
-					    }
-				    },
-				    normalized);
-
-				CheckTextureOperation(normalizeResult, "normalize tangent-space normals");
-				std::memcpy(image.pixels, normalized.GetPixels(), image.slicePitch);
-			}
-		}
+				const auto alphaMask = XMVectorSelectControl(0, 0, 0, 1);
+				for (std::size_t x = 0; x < width; ++x)
+				{
+					const auto scaled = XMVectorScale(input[x], 2.0f);
+					const auto normal = XMVector3Normalize(XMVectorSubtract(scaled, g_XMOne));
+					const auto encoded = XMVectorScale(XMVectorAdd(normal, g_XMOne), 0.5f);
+					output[x] = XMVectorSelect(encoded, input[x], alphaMask);
+				}
+			},
+			normalized);
+		CheckTextureOperation(result, "normalize tangent-space normals");
+		pixels = std::move(normalized);
 	}
 
 	void GenerateMips(ScratchImage& pixels, const TextureCookPolicy& policy)
@@ -217,24 +208,24 @@ namespace TextureProcessing
 		PixelProperties properties;
 
 		const auto inspectionResult = EvaluateImage(
-		    images.data(),
-		    images.size(),
-		    metadata,
-		    [&properties](const XMVECTOR* input, std::size_t width, std::size_t)
-		    {
-			    for (std::size_t x = 0; x < width; ++x)
-			    {
-				    RequireFinitePixel(input[x]);
+			images.data(),
+			images.size(),
+			metadata,
+			[&properties](const XMVECTOR* input, std::size_t width, std::size_t)
+			{
+				for (std::size_t x = 0; x < width; ++x)
+				{
+					RequireFinitePixel(input[x]);
 
-				    const float red = XMVectorGetX(input[x]);
-				    const float green = XMVectorGetY(input[x]);
-				    const float blue = XMVectorGetZ(input[x]);
-				    properties.bHasAlpha |= XMVectorGetW(input[x]) != 1.0f;
-				    properties.bIsGray &= std::fabs(red - green) <= 1e-4f && std::fabs(red - blue) <= 1e-4f;
-				    properties.bFitsUnsignedHalf &= std::max({red, green, blue}) <= 65504.0f;
-				    properties.bHasNegativeNormalZ |= blue < 0.5f;
-			    }
-		    });
+					const float red = XMVectorGetX(input[x]);
+					const float green = XMVectorGetY(input[x]);
+					const float blue = XMVectorGetZ(input[x]);
+					properties.bHasAlpha |= XMVectorGetW(input[x]) != 1.0f;
+					properties.bIsGray &= std::fabs(red - green) <= 1e-4f && std::fabs(red - blue) <= 1e-4f;
+					properties.bFitsUnsignedHalf &= std::max({red, green, blue}) <= 65504.0f;
+					properties.bHasNegativeNormalZ |= blue < 0.5f;
+				}
+			});
 
 		CheckTextureOperation(inspectionResult, "inspect effective texture pixels");
 		return properties;
@@ -286,25 +277,25 @@ namespace TextureProcessing
 			double squaredError = 0;
 			bool bExceedsLimit = false;
 			const auto evaluationResult = EvaluateImage(
-			    decoded.GetImages()[index],
-			    [&image, &squaredError, &bExceedsLimit](const XMVECTOR* pixels, std::size_t width, std::size_t y)
-			    {
-				    const auto* row = reinterpret_cast<const XMFLOAT4*>(image.pixels + y * image.rowPitch);
-				    for (std::size_t x = 0; x < width; ++x)
-				    {
-					    const auto expected = XMVectorMax(XMLoadFloat4(&row[x]), g_XMZero);
-					    for (std::size_t channel = 0; channel < 3; ++channel)
-					    {
-						    const double value = XMVectorGetByIndex(expected, channel);
-						    const double decodedValue = XMVectorGetByIndex(pixels[x], channel);
-						    const double error = std::fabs(decodedValue - value);
-						    const double limit = value > 1.0 ? value * 0.15 : 0.08;
-						    bExceedsLimit |= !(error <= limit);
-						    const double relative = error / std::max(value, 1.0);
-						    squaredError += relative * relative;
-					    }
-				    }
-			    });
+				decoded.GetImages()[index],
+				[&image, &squaredError, &bExceedsLimit](const XMVECTOR* pixels, std::size_t width, std::size_t y)
+				{
+					const auto* row = reinterpret_cast<const XMFLOAT4*>(image.pixels + y * image.rowPitch);
+					for (std::size_t x = 0; x < width; ++x)
+					{
+						const auto expected = XMVectorMax(XMLoadFloat4(&row[x]), g_XMZero);
+						for (std::size_t channel = 0; channel < 3; ++channel)
+						{
+							const double value = XMVectorGetByIndex(expected, channel);
+							const double decodedValue = XMVectorGetByIndex(pixels[x], channel);
+							const double error = std::fabs(decodedValue - value);
+							const double limit = value > 1.0 ? value * 0.15 : 0.08;
+							bExceedsLimit |= !(error <= limit);
+							const double relative = error / std::max(value, 1.0);
+							squaredError += relative * relative;
+						}
+					}
+				});
 
 			CheckTextureOperation(evaluationResult, "evaluate BC6H quality");
 			const double maximumSquaredError = 0.04 * 0.04 * image.width * image.height * 3;

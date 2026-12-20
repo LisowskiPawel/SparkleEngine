@@ -55,14 +55,14 @@ private:
 	friend class RendererHost;
 
 	FramePipeline(
-	    Window& window,
-	    RenderDeviceServices& deviceServices,
-	    RenderPassRuntimeCache& renderPassRuntimeCache,
-	    RendererMemoryMonitor& memoryMonitor,
-	    enkiTaskScheduler* io,
-	    enkiTaskScheduler* cpu,
-	    enkiTaskScheduler* frameScheduler,
-	    bool bEnableUiRenderPackets);
+		Window& window,
+		RenderDeviceServices& deviceServices,
+		RenderPassRuntimeCache& renderPassRuntimeCache,
+		RendererMemoryMonitor& memoryMonitor,
+		enkiTaskScheduler* io,
+		enkiTaskScheduler* cpu,
+		enkiTaskScheduler* frameScheduler,
+		bool bEnableUiRenderPackets);
 
 	void SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept { m_viewportRenderRequest = std::move(request); }
 
@@ -76,7 +76,7 @@ private:
 
 	void OnRender(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept;
 
-	bool BeginViewportCapture(ViewportCaptureId id, const ViewportCaptureRequest& request) noexcept;
+	void BeginViewportCapture(ViewportCaptureId id, const ViewportCaptureRequest& request) noexcept;
 	std::vector<ViewportCaptureCompletion> TakeCompletedViewportCaptures();
 	void InitializeRenderFrames();
 	ViewportFrameProducts PrepareFrameGraph(const RenderFrame& frame);

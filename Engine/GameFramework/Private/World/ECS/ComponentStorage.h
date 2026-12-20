@@ -3,98 +3,55 @@
 #include "GameFramework/Public/World/EntityId.h"
 
 #include <algorithm>
-#include <concepts>
-#include <cstdint>
-#include <limits>
+#include <memory>
 #include <span>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace ECS
 {
-	class EntityRegistry;
-
-	template <typename T> concept ComponentStorageCompatible = std::copy_constructible<T> && std::is_copy_assignable_v<T> && std::is_nothrow_move_constructible_v<T>
-	    && std::is_nothrow_move_assignable_v<T>;
-
-	template <ComponentStorageCompatible T> class ComponentStorage final
+	// Entities are appended in slot order and never removed during a level. The game thread clones a row array before editing a published version.
+	template <typename Row> class ComponentStorage final
 	{
 	public:
-		// Each entity receives each component at most once during level installation.
-		void Add(EntityId entity, T component)
+		void Add(Row row) { WritableRows().push_back(std::move(row)); }
+
+		const Row* Get(EntityId entity) const noexcept
 		{
-			PrepareCapacity(m_entities.size() + 1, entity.GetSlot());
-			const std::uint32_t denseIndex = static_cast<std::uint32_t>(m_entities.size());
-			m_entities.push_back(entity);
-			m_components.push_back(std::move(component));
-			m_sparse[entity.GetSlot()] = denseIndex;
+			const auto index = Find(entity);
+			return index == EntityId::InvalidSlot ? nullptr : &(*m_rows)[index];
 		}
 
-		bool Replace(EntityId entity, T component)
+		Row* Edit(EntityId entity)
 		{
-			const std::uint32_t denseIndex = FindDenseIndex(entity);
-			if (denseIndex == InvalidDenseIndex)
-			{
-				return false;
-			}
-			m_components[denseIndex] = std::move(component);
-			return true;
+			const auto index = Find(entity);
+			return index == EntityId::InvalidSlot ? nullptr : &WritableRows()[index];
 		}
 
-		const T* Get(EntityId entity) const noexcept
-		{
-			const std::uint32_t denseIndex = FindDenseIndex(entity);
-			return denseIndex == InvalidDenseIndex ? nullptr : &m_components[denseIndex];
-		}
+		std::span<const Row> GetComponents() const noexcept { return *m_rows; }
 
-		std::span<const EntityId> GetEntities() const noexcept { return m_entities; }
-
-		std::span<const T> GetComponents() const noexcept { return m_components; }
+		std::shared_ptr<const std::vector<Row>> Share() const noexcept { return m_rows; }
 
 	private:
-		friend class EntityRegistry;
-
-		std::span<T> EditComponents() noexcept { return m_components; }
-
-		static constexpr std::uint32_t InvalidDenseIndex = (std::numeric_limits<std::uint32_t>::max)();
-
-		std::uint32_t FindDenseIndex(EntityId entity) const noexcept
+		EntityId::Slot Find(EntityId entity) const noexcept
 		{
-			if (!entity.IsValid() || entity.GetSlot() >= m_sparse.size())
+			const auto found = std::ranges::lower_bound(*m_rows, entity, {}, &Row::Entity);
+			if (found != m_rows->end() && found->Entity == entity)
 			{
-				return InvalidDenseIndex;
+				return static_cast<EntityId::Slot>(found - m_rows->begin());
 			}
-			const std::uint32_t denseIndex = m_sparse[entity.GetSlot()];
-			return denseIndex < m_entities.size() && m_entities[denseIndex] == entity ? denseIndex : InvalidDenseIndex;
+			return EntityId::InvalidSlot;
 		}
 
-		T* GetMutable(EntityId entity) noexcept
+		std::vector<Row>& WritableRows()
 		{
-			const std::uint32_t denseIndex = FindDenseIndex(entity);
-			return denseIndex == InvalidDenseIndex ? nullptr : &m_components[denseIndex];
+			if (m_rows.use_count() != 1)
+			{
+				m_rows = std::make_shared<std::vector<Row>>(*m_rows);
+			}
+			return *m_rows;
 		}
 
-		void PrepareCapacity(std::size_t denseCapacity, EntityId::Slot maximumSlot)
-		{
-			const std::size_t capacity = (std::min) (m_entities.capacity(), m_components.capacity());
-			if (denseCapacity > capacity)
-			{
-				const std::size_t growth = (std::max) (std::size_t{1}, capacity / 2);
-				const std::size_t available = InvalidDenseIndex - capacity;
-				const std::size_t boundedGrowth = (std::min) (growth, available);
-				const std::size_t nextCapacity = (std::max) (denseCapacity, capacity + boundedGrowth);
-				m_entities.reserve(nextCapacity);
-				m_components.reserve(nextCapacity);
-			}
-			if (maximumSlot >= m_sparse.size())
-			{
-				m_sparse.resize(static_cast<std::size_t>(maximumSlot) + 1, InvalidDenseIndex);
-			}
-		}
-
-		std::vector<std::uint32_t> m_sparse;
-		std::vector<EntityId> m_entities;
-		std::vector<T> m_components;
+		std::shared_ptr<std::vector<Row>> m_rows = std::make_shared<std::vector<Row>>();
 	};
 }

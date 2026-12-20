@@ -34,18 +34,6 @@ static bool MatchesPinnedAftermathRuntime(const std::filesystem::path& path)
 	return Hash::TrySha256File(path, hash, error) && Hash::Sha256ToHex(hash) == SPARKLE_AFTERMATH_RUNTIME_SHA256;
 }
 
-static void VerifyLoadedAftermathRuntime(HMODULE library, const std::filesystem::path& stagedPath)
-{
-	std::array<wchar_t, 32'768> loadedPath{};
-	const DWORD count = GetModuleFileNameW(library, loadedPath.data(), static_cast<DWORD>(loadedPath.size()));
-	const bool bLoadedPathValid = count != 0 && count < loadedPath.size();
-	const bool bMatchesStagedPath = bLoadedPathValid && std::filesystem::equivalent(stagedPath, loadedPath.data());
-	if (!bMatchesStagedPath || !MatchesPinnedAftermathRuntime(loadedPath.data()))
-	{
-		throw Diagnostics::Error("Loaded Aftermath DLL identity changed or resolved to another file.");
-	}
-}
-
 AftermathCrashDumps::~AftermathCrashDumps()
 {
 	if (m_library != nullptr)
@@ -63,14 +51,15 @@ void AftermathCrashDumps::LoadStagedRuntime()
 	}
 
 	m_library = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-	if (m_library == nullptr)
+	std::array<wchar_t, 32'768> loadedPath{};
+	const DWORD count = m_library ? GetModuleFileNameW(m_library, loadedPath.data(), static_cast<DWORD>(loadedPath.size())) : 0;
+	const bool bLoadedPathValid = count != 0 && count < loadedPath.size();
+	const bool bMatchesStagedPath = bLoadedPathValid && std::filesystem::equivalent(path, loadedPath.data());
+	if (!bMatchesStagedPath || !MatchesPinnedAftermathRuntime(loadedPath.data()))
 	{
-		throw Diagnostics::Error("Cannot load the admitted Aftermath DLL and its dependencies.");
+		throw Diagnostics::Error("Cannot load Aftermath from the admitted staged DLL.");
 	}
 
-	VerifyLoadedAftermathRuntime(m_library, path);
-
-	m_enable = reinterpret_cast<PFN_GFSDK_Aftermath_EnableGpuCrashDumps>(RequireExport("GFSDK_Aftermath_EnableGpuCrashDumps"));
 	m_disable = reinterpret_cast<PFN_GFSDK_Aftermath_DisableGpuCrashDumps>(RequireExport("GFSDK_Aftermath_DisableGpuCrashDumps"));
 	m_status = reinterpret_cast<PFN_GFSDK_Aftermath_GetCrashDumpStatus>(RequireExport("GFSDK_Aftermath_GetCrashDumpStatus"));
 	m_debugIdentifier = reinterpret_cast<PFN_GFSDK_Aftermath_GetShaderDebugInfoIdentifier>(RequireExport("GFSDK_Aftermath_GetShaderDebugInfoIdentifier"));
@@ -86,12 +75,18 @@ void AftermathCrashDumps::Enable(ERhiBackendApi api, const AftermathCrashCallbac
 		throw Diagnostics::Error("Cannot retain GPU crash callback code for the process lifetime.");
 	}
 
-	const auto watched = api == ERhiBackendApi::D3D12 ? GFSDK_Aftermath_GpuCrashDumpWatchedApiFlags_DX : GFSDK_Aftermath_GpuCrashDumpWatchedApiFlags_Vulkan;
+	const bool bD3D12 = api == ERhiBackendApi::D3D12;
+	if (!bD3D12 && api != ERhiBackendApi::Vulkan)
+	{
+		throw Diagnostics::Error("Aftermath requires the D3D12 or Vulkan backend.");
+	}
+	const auto watched = bD3D12 ? GFSDK_Aftermath_GpuCrashDumpWatchedApiFlags_DX : GFSDK_Aftermath_GpuCrashDumpWatchedApiFlags_Vulkan;
 
-	const auto result = m_enable(
+	const auto enable = reinterpret_cast<PFN_GFSDK_Aftermath_EnableGpuCrashDumps>(RequireExport("GFSDK_Aftermath_EnableGpuCrashDumps"));
+	const auto result = enable(
 	    GFSDK_Aftermath_Version_API,
 	    watched,
-	    GFSDK_Aftermath_GpuCrashDumpFeatureFlags_Default,
+	    GFSDK_Aftermath_GpuCrashDumpFeatureFlags_DeferDebugInfoCallbacks,
 	    callbacks.Dump,
 	    callbacks.ShaderDebug,
 	    callbacks.Describe,

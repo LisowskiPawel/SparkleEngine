@@ -1,9 +1,12 @@
 #include "Compiler/SpirV/SpirVReflectionExtractor.h"
+#include "Compiler/ShaderCompileRequest.h"
 #include <spirv_reflect.h>
 
 #include "Core/Public/Diagnostics/Error.h"
 
+#include <algorithm>
 #include <span>
+#include <tuple>
 #include <vector>
 #include <utility>
 
@@ -68,12 +71,12 @@ static void ReadBlockMembers(const SpvReflectBlockVariable& block, std::uint32_t
 	}
 }
 
-static void ReflectDescriptorBindings(const SpvReflectShaderModule& module, ShaderReflection& reflection)
+static void ReflectDescriptorBindings(std::span<const SpvReflectDescriptorBinding* const> bindings, ShaderReflection& reflection)
 {
-	const std::span bindings(module.descriptor_bindings, module.descriptor_binding_count);
 	reflection.Bindings.reserve(bindings.size());
-	for (const auto& descriptor : bindings)
+	for (const auto* native : bindings)
 	{
+		const auto& descriptor = *native;
 		ShaderReflectionResourceBinding binding;
 		const bool bNamedBinding = descriptor.name && descriptor.name[0] != '\0';
 		const bool bHasTypeName = !bNamedBinding && descriptor.type_description;
@@ -123,25 +126,46 @@ static void ReflectPushConstants(const SpvReflectShaderModule& module, ShaderRef
 	}
 }
 
-ShaderReflection ExtractSpirVReflection(std::span<const std::uint8_t> bytecode)
+ShaderReflection NormalizeAndReflectSpirV(std::vector<std::uint8_t>& bytecode, std::span<const ShaderDescriptorBindingRemap> remaps)
 {
-	ShaderReflection reflection;
-
-	if (bytecode.empty())
-	{
-		throw Diagnostics::Error("SPIR-V reflection: empty bytecode");
-	}
-
 	spv_reflect::ShaderModule owner(bytecode.size(), bytecode.data());
 	if (owner.GetResult() != SPV_REFLECT_RESULT_SUCCESS)
 	{
-		throw Diagnostics::Error("SPIR-V reflection: spvReflectCreateShaderModule failed");
+		throw Diagnostics::Error("SPIR-V reflection could not read the compiler output.");
 	}
 
-	const SpvReflectShaderModule& module = owner.GetShaderModule();
-	ReflectDescriptorBindings(module, reflection);
-
+	const auto& module = owner.GetShaderModule();
+	std::vector<const SpvReflectDescriptorBinding*> bindings;
+	bindings.reserve(module.descriptor_binding_count);
+	for (const auto& binding : std::span(module.descriptor_bindings, module.descriptor_binding_count))
+	{
+		if (!binding.name)
+		{
+			throw Diagnostics::Error("SPIR-V descriptor has no canonical binding name.");
+		}
+		const auto remap = std::ranges::find(remaps, binding.name, &ShaderDescriptorBindingRemap::Name);
+		if (remap == remaps.end())
+		{
+			throw Diagnostics::Error(std::string("SPIR-V descriptor has no unambiguous canonical binding: '") + binding.name + "'.");
+		}
+		if (owner.ChangeDescriptorBindingNumbers(&binding, remap->Binding, remap->Set) != SPV_REFLECT_RESULT_SUCCESS)
+		{
+			throw Diagnostics::Error("Could not normalize SPIR-V descriptor binding '" + remap->Name + "'.");
+		}
+		bindings.push_back(&binding);
+	}
+	// Match descriptor order after parsing the normalized binary without parsing it again.
+	std::ranges::sort(bindings, {}, [](const auto* binding) { return std::tie(binding->binding, binding->spirv_id); });
+	ShaderReflection reflection;
+	ReflectDescriptorBindings(bindings, reflection);
 	ReflectPushConstants(module, reflection);
 
+	const auto size = owner.GetCodeSize();
+	const auto* code = owner.GetCode();
+	if (!code || size != bytecode.size())
+	{
+		throw Diagnostics::Error("SPIR-V binding normalization returned an invalid code payload.");
+	}
+	std::memcpy(bytecode.data(), code, size);
 	return reflection;
 }

@@ -35,18 +35,15 @@ namespace Process
 		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
 		const bool bHasLog = !path.empty();
 		Windows::Handle file(CreateFileW(
-		    bHasLog ? path.c_str() : L"NUL",
-		    GENERIC_WRITE,
-		    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-		    &inheritable,
-		    bHasLog ? CREATE_ALWAYS : OPEN_EXISTING,
-		    FILE_ATTRIBUTE_NORMAL,
-		    nullptr));
+			bHasLog ? path.c_str() : L"NUL",
+			GENERIC_WRITE,
+			FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+			&inheritable,
+			bHasLog ? CREATE_ALWAYS : OPEN_EXISTING,
+			FILE_ATTRIBUTE_NORMAL,
+			nullptr));
 
-		if (!file)
-		{
-			ThrowWindowsProcessError("Failed to redirect child process output");
-		}
+		RequireWindowsProcessOperation(static_cast<bool>(file), "Failed to redirect child process output");
 		return file;
 	}
 
@@ -67,12 +64,10 @@ namespace Process
 		JOBOBJECT_ASSOCIATE_COMPLETION_PORT port{};
 		const bool bReleasedJob = SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != FALSE;
 		const bool bReleasedPort = bReleasedJob && SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &port, sizeof(port)) != FALSE;
-		if (!bReleasedPort)
-		{
-			ThrowWindowsProcessError("Failed to transfer ready child ownership");
-		}
+		RequireWindowsProcessOperation(bReleasedPort, "Failed to transfer ready child ownership");
 		child.Job.reset();
 		result.bReady = true;
+		result.bTreeSettled = false;
 		result.ExitCode = 0;
 	}
 
@@ -117,10 +112,7 @@ namespace Process
 		const auto identity = nextReadinessIdentity.fetch_add(1, std::memory_order_relaxed);
 		const std::string name = "Local\\Sparkle.ProcessReadiness." + std::to_string(GetCurrentProcessId()) + "." + std::to_string(identity);
 		const Windows::Handle ready(CreateEventA(nullptr, TRUE, FALSE, name.c_str()));
-		if (!ready)
-		{
-			ThrowWindowsProcessError("Failed to create the child readiness event");
-		}
+		RequireWindowsProcessOperation(static_cast<bool>(ready), "Failed to create the child readiness event");
 
 		auto environment = request.Environment;
 		environment.push_back({ReadinessEventEnvironmentVariable, name});

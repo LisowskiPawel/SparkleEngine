@@ -16,96 +16,24 @@
 #include <span>
 #include <system_error>
 
-static PixelFormat ValidateHeader(const CookedTextureAssetHeader& header, const std::filesystem::path& resolvedPath)
+static PixelFormat AdmitHeader(const CookedTextureAssetHeader& header, const std::filesystem::path& path)
 {
-	if (!header.HasExpectedMagic())
+	const bool bExtentInRange = header.width != 0 && header.height != 0 && header.width <= kMaximumCookedTextureDimension && header.height <= kMaximumCookedTextureDimension;
+	const auto layers = header.GetArraySize();
+	const auto dimension = header.GetDimension();
+	const bool bLayerLayout = layers != 0 && layers <= kMaximumCookedTextureArraySize && header.packedLayout == PackCookedTextureLayout(dimension, layers);
+	const bool bValidMipCount = header.mipCount != 0 && header.mipCount <= std::bit_width(std::max(header.width, header.height));
+	if (!header.HasExpectedMagic() || !bExtentInRange || !bLayerLayout || !bValidMipCount)
 	{
-		throw Diagnostics::Error("Invalid cooked texture asset header for '" + resolvedPath.string() + "'");
+		throw Diagnostics::Error(std::format("Cooked texture '{}' has an invalid header.", path.string()));
 	}
-
-	const bool bWidthInRange = header.width > 0 && header.width <= kMaximumCookedTextureDimension;
-	const bool bHeightInRange = header.height > 0 && header.height <= kMaximumCookedTextureDimension;
 	const auto format = PixelFormatFromSerializedTextureFormat(header.format);
-	const bool bExtentInRange = bWidthInRange && bHeightInRange;
-	const bool bColorTexture = bExtentInRange && PixelFormatHasColorAspect(format);
-	if (!bColorTexture)
+	const auto intent = IsSrgbPixelFormat(format) ? TextureFormatIntent::ColorSrgb : TextureFormatIntent::DataLinear;
+	if (header.formatIntent != static_cast<std::uint32_t>(intent))
 	{
-		throw Diagnostics::Error("Cooked texture asset header has invalid dimensions or format for '" + resolvedPath.string() + "'");
-	}
-
-	if (header.mipCount == 0 || header.mipCount > std::bit_width(std::max(header.width, header.height)))
-	{
-		throw Diagnostics::Error("Cooked texture asset has an invalid mip count for '" + resolvedPath.string() + "'.");
-	}
-	if (header.GetArraySize() == 0 || header.GetArraySize() > kMaximumCookedTextureArraySize)
-	{
-		throw Diagnostics::Error("Cooked texture asset header has an invalid array size for '" + resolvedPath.string() + "'");
-	}
-
-	const bool bUnsupportedTextureDimension = header.GetDimension() != TextureResourceDimension::Texture2D && header.GetDimension() != TextureResourceDimension::TextureCube;
-
-	if (bUnsupportedTextureDimension)
-	{
-		throw Diagnostics::Error("Cooked texture asset header has an invalid texture dimension for '" + resolvedPath.string() + "'");
-	}
-
-	if (header.packedLayout != PackCookedTextureLayout(header.GetDimension(), header.GetArraySize()))
-	{
-		throw Diagnostics::Error("Cooked texture asset has reserved layout bits for '" + resolvedPath.string() + "'.");
-	}
-	const bool bInvalidCubeShape = header.GetArraySize() != 6 || header.width != header.height;
-	const bool bInvalidCube = header.GetDimension() == TextureResourceDimension::TextureCube && bInvalidCubeShape;
-	if (bInvalidCube)
-	{
-		throw Diagnostics::Error("Cooked texture asset header has an invalid cubemap face count for '" + resolvedPath.string() + "'");
+		throw Diagnostics::Error(std::format("Cooked texture '{}' has a format intent that contradicts its pixel format.", path.string()));
 	}
 	return format;
-}
-
-static void ValidateMipHeader(
-    const CookedTextureMipHeader& mipHeader,
-    const CookedTextureAssetHeader& header,
-    PixelFormat format,
-    std::uint32_t subresourceIndex,
-    const std::filesystem::path& resolvedPath)
-{
-	const auto mipIndex = subresourceIndex % header.mipCount;
-	const auto width = std::max(1u, header.width >> mipIndex);
-	const auto height = std::max(1u, header.height >> mipIndex);
-	const bool bExtentMatches = mipHeader.width == width && mipHeader.height == height;
-	if (!bExtentMatches || mipHeader.reserved != 0)
-	{
-		throw Diagnostics::Error(std::format("Cooked texture asset '{}' has an invalid mip header at index {}", resolvedPath.string(), mipIndex));
-	}
-	const auto rowBytes = PixelFormatRowBytes(format, width);
-	if (rowBytes == 0 || mipHeader.rowPitch != rowBytes)
-	{
-		throw Diagnostics::Error(std::format("Cooked texture asset '{}' has a noncanonical row pitch at mip {}.", resolvedPath.string(), mipIndex));
-	}
-
-	const auto rows = PixelFormatBytesPerTexel(format) == 0 ? (height + 3u) / 4u : height;
-	if (mipHeader.slicePitch != rowBytes * rows || mipHeader.dataSize != mipHeader.slicePitch)
-	{
-		const std::string message = std::format(
-		    "Cooked texture asset '{}' stores mip {} with {} payload bytes and slice pitch {}; expected {} bytes.",
-		    resolvedPath.string(),
-		    mipIndex,
-		    mipHeader.dataSize,
-		    mipHeader.slicePitch,
-		    rowBytes * rows);
-
-		throw Diagnostics::Error(message);
-	}
-}
-
-static TextureFormatIntent ResolveFormatIntent(std::uint32_t storedValue, PixelFormat format)
-{
-	const auto intent = IsSrgbPixelFormat(format) ? TextureFormatIntent::ColorSrgb : TextureFormatIntent::DataLinear;
-	if (storedValue != static_cast<std::uint32_t>(intent))
-	{
-		throw Diagnostics::Error(std::format("Cooked texture format intent {} contradicts its pixel format.", storedValue));
-	}
-	return intent;
 }
 
 static std::size_t CalculateMaximumCookedTextureFileBytes(std::uint64_t maximumDecodedBytes) noexcept
@@ -150,7 +78,7 @@ CookedTextureFilePayload ReadCookedTexturePayload(const std::filesystem::path& t
 	return payload;
 }
 
-LoadedTextureData DecodeCookedTexture(const CookedTextureFilePayload& payload, std::uint64_t maximumDecodedBytes)
+RhiTextureUploadDesc DecodeCookedTexture(const CookedTextureFilePayload& payload, std::uint64_t maximumDecodedBytes)
 {
 	if (payload.ResolvedPath.empty() || payload.Bytes.empty())
 	{
@@ -158,32 +86,23 @@ LoadedTextureData DecodeCookedTexture(const CookedTextureFilePayload& payload, s
 	}
 
 	Files::BinarySpanReader reader(payload.Bytes);
-	CookedTextureAssetHeader header;
-	std::string errorMessage;
-	if (!reader.ReadValue(header, errorMessage))
-	{
-		throw Diagnostics::Error(errorMessage);
-	}
-	const auto format = ValidateHeader(header, payload.ResolvedPath);
-
-	const TextureFormatIntent formatIntent = ResolveFormatIntent(header.formatIntent, format);
-
-	std::vector<CookedTextureMipHeader> mipHeaders;
+	const auto header = reader.Read<CookedTextureAssetHeader>();
+	const auto format = AdmitHeader(header, payload.ResolvedPath);
 	const std::size_t subresourceCount = static_cast<std::size_t>(header.mipCount) * header.GetArraySize();
-	if (!reader.ReadArray(subresourceCount, mipHeaders, errorMessage))
-	{
-		throw Diagnostics::Error(errorMessage);
-	}
+	const auto mipHeaders = reader.ReadArray<CookedTextureMipHeader>(subresourceCount);
 
 	std::uint64_t decodedBytes = 0;
-	for (std::uint32_t mipIndex = 0; mipIndex < static_cast<std::uint32_t>(mipHeaders.size()); ++mipIndex)
+	for (const auto& mip : mipHeaders)
 	{
-		ValidateMipHeader(mipHeaders[mipIndex], header, format, mipIndex, payload.ResolvedPath);
-		if (mipHeaders[mipIndex].dataSize > maximumDecodedBytes - decodedBytes)
+		if (mip.reserved != 0 || mip.dataSize != mip.slicePitch)
+		{
+			throw Diagnostics::Error(std::format("Cooked texture '{}' has an invalid subresource header.", payload.ResolvedPath.string()));
+		}
+		if (mip.dataSize > maximumDecodedBytes - decodedBytes)
 		{
 			throw Diagnostics::Error(std::format("Cooked texture asset '{}' exceeds its decoded-byte reservation.", payload.ResolvedPath.string()));
 		}
-		decodedBytes += mipHeaders[mipIndex].dataSize;
+		decodedBytes += mip.dataSize;
 	}
 	if (decodedBytes != reader.GetRemainingByteCount())
 	{
@@ -212,16 +131,16 @@ LoadedTextureData DecodeCookedTexture(const CookedTextureFilePayload& payload, s
 		mipLevel.RowPitch = mipHeader.rowPitch;
 		mipLevel.SlicePitch = mipHeader.slicePitch;
 
-		std::span<const std::uint8_t> mipPayload;
-		if (!reader.ReadBytes(mipHeader.dataSize, mipPayload, errorMessage))
-		{
-			throw Diagnostics::Error(std::format("Cooked texture asset '{}' ended before mip payload data could be read.", payload.ResolvedPath.string()));
-		}
+		const auto mipPayload = reader.ReadBytes(mipHeader.dataSize);
 		mipLevel.Data.assign(mipPayload.begin(), mipPayload.end());
 
 		const std::uint32_t arraySliceIndex = subresourceIndex / mipCount;
 		textureUpload.ArraySlices[arraySliceIndex].push_back(std::move(mipLevel));
 	}
 
-	return LoadedTextureData{.Upload = std::move(textureUpload), .FormatIntent = formatIntent};
+	if (!textureUpload.IsValid())
+	{
+		throw Diagnostics::Error(std::format("Cooked texture '{}' has an invalid upload layout.", payload.ResolvedPath.string()));
+	}
+	return textureUpload;
 }

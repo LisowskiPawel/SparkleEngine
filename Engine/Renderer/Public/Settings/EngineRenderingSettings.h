@@ -1,6 +1,5 @@
 #pragma once
 
-#include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
 #include "Core/Public/Console/CVarControl.h"
 
 #include "Renderer/Public/Settings/EngineRenderingDisplayTypes.h"
@@ -9,7 +8,6 @@
 #include "Renderer/Public/Settings/EngineRenderingUpscalingTypes.h"
 #include "RendererAPI.h"
 
-#include <cstdint>
 #include <span>
 
 struct EngineRenderingSettingsState final
@@ -32,10 +30,6 @@ struct EngineRenderingSettingsState final
 	GBufferAlgorithm SelectedGBufferAlgorithm = GBufferAlgorithm::Rasterized;
 	bool bMeshAutoBatching = true;
 	bool bRefitTlas = true;
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	ExternalCaptureProvider StartupCaptureProvider = ExternalCaptureProvider::None;
-	bool bCaptureToolsInstalled = false;
-#endif
 };
 
 namespace EngineRenderingConfig

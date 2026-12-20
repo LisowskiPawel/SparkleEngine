@@ -1,12 +1,8 @@
 #include "Scene/Inspection/SceneLightInspector.h"
 
 #include "Scene/Transactions/EditorTransactionHistory.h"
-#include "Assets/Public/Scene/Lighting/PointLightDesc.h"
-#include "Assets/Public/Scene/Lighting/RectLightDesc.h"
-#include "Assets/Public/Scene/Lighting/SceneDirectionalLightDesc.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
-#include "Assets/Public/Scene/Lighting/SpotLightDesc.h"
-#include "Widgets/UiDetailsWidgets.h"
+#include <imgui.h>
 
 #include <algorithm>
 #include <cmath>
@@ -14,30 +10,27 @@
 
 namespace SceneLightInspector
 {
-	using namespace EditorWidgets;
-
-	static DirectX::XMFLOAT3 DirectionToRotationDegrees(const DirectX::XMFLOAT3& direction) noexcept
+	static DirectX::XMFLOAT2 DirectionToPitchYawDegrees(const DirectX::XMFLOAT3& direction) noexcept
 	{
-		const float upperClampedY = (std::min) (1.0f, direction.y);
-		const float clampedY = (std::max) (-1.0f, upperClampedY);
+		const float clampedY = std::clamp(direction.y, -1.0f, 1.0f);
 		const float pitch = std::asin(clampedY);
 		const float yaw = std::atan2(direction.x, direction.z);
-		return {DirectX::XMConvertToDegrees(pitch), DirectX::XMConvertToDegrees(yaw), 0.0f};
+		return {DirectX::XMConvertToDegrees(pitch), DirectX::XMConvertToDegrees(yaw)};
 	}
 
-	static DirectX::XMFLOAT3 RotationDegreesToDirection(const DirectX::XMFLOAT3& rotationDegrees) noexcept
+	static DirectX::XMFLOAT3 PitchYawDegreesToDirection(const DirectX::XMFLOAT2& pitchYawDegrees) noexcept
 	{
-		const float pitch = DirectX::XMConvertToRadians(rotationDegrees.x);
-		const float yaw = DirectX::XMConvertToRadians(rotationDegrees.y);
+		const float pitch = DirectX::XMConvertToRadians(pitchYawDegrees.x);
+		const float yaw = DirectX::XMConvertToRadians(pitchYawDegrees.y);
 		const float cosinePitch = std::cos(pitch);
 		return {std::sin(yaw) * cosinePitch, std::sin(pitch), std::cos(yaw) * cosinePitch};
 	}
 
-	static bool EditDirection(const char* label, DirectX::XMFLOAT3& direction, const DirectX::XMFLOAT3& reset)
+	static bool EditDirection(const char* label, DirectX::XMFLOAT3& direction)
 	{
 		float values[] = {direction.x, direction.y, direction.z};
-		const float defaults[] = {reset.x, reset.y, reset.z};
-		if (!EditDetailsFloat3(label, values, 0.01f, -1.0f, 1.0f, "%.3f", defaults))
+
+		if (!ImGui::DragFloat3(label, values, 0.01f, -1.0f, 1.0f, "%.3f"))
 		{
 			return false;
 		}
@@ -45,11 +38,11 @@ namespace SceneLightInspector
 		return true;
 	}
 
-	static bool EditAngle(const char* label, float& radians, float maxDegrees, float defaultRadians, const char* format)
+	static bool EditAngle(const char* label, float& radians, float maxDegrees, const char* format)
 	{
 		float degrees = DirectX::XMConvertToDegrees(radians);
-		const float defaultDegrees = DirectX::XMConvertToDegrees(defaultRadians);
-		if (!EditDetailsFloat(label, degrees, 0.1f, 0.0f, maxDegrees, format, &defaultDegrees))
+
+		if (!ImGui::DragFloat(label, &degrees, 0.1f, 0.0f, maxDegrees, format))
 		{
 			return false;
 		}
@@ -59,94 +52,87 @@ namespace SceneLightInspector
 
 	static bool DrawCommon(SceneLightCommonDesc& light)
 	{
-		if (!DrawDetailsCategory("Light"))
+		if (!ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			return false;
 		}
 
-		const SceneLightCommonDesc defaults;
 		float color[] = {light.color.x, light.color.y, light.color.z};
-		const float defaultColor[] = {defaults.color.x, defaults.color.y, defaults.color.z};
-		const bool bColorEdited = EditDetailsColor3("Color", color, defaultColor);
+
+		const bool bColorEdited = ImGui::ColorEdit3("Color", color, ImGuiColorEditFlags_Float);
 		if (bColorEdited)
 		{
 			light.color = {color[0], color[1], color[2]};
 		}
-		const bool bVisibilityEdited = EditDetailsCheckbox("Visible", light.bVisible, &defaults.bVisible);
-		return bColorEdited || bVisibilityEdited;
+		return bColorEdited;
 	}
 
 	static bool DrawDirectionalRotation(SceneDirectionalLightDesc& light)
 	{
-		if (!DrawDetailsCategory("Transform"))
+		if (!ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			return false;
 		}
 
-		const auto rotation = DirectionToRotationDegrees(light.direction);
-		const auto reset = DirectionToRotationDegrees(SceneDirectionalLightDesc{}.direction);
-		float values[] = {rotation.x, rotation.y, rotation.z};
-		const float defaults[] = {reset.x, reset.y, reset.z};
-		if (!EditDetailsFloat3("Rotation (deg)", values, 0.1f, -360.0f, 360.0f, "%.2f", defaults))
+		const auto pitchYaw = DirectionToPitchYawDegrees(light.direction);
+		float values[] = {pitchYaw.x, pitchYaw.y};
+
+		if (!ImGui::DragFloat2("Pitch / Yaw (deg)", values, 0.1f, -360.0f, 360.0f, "%.2f"))
 		{
 			return false;
 		}
-		light.direction = RotationDegreesToDirection({values[0], values[1], values[2]});
+		light.direction = PitchYawDegreesToDirection({values[0], values[1]});
 		return true;
 	}
 
 	static bool DrawDirectional(SceneDirectionalLightDesc& light)
 	{
 		bool bChanged = DrawDirectionalRotation(light);
-		if (DrawDetailsCategory("Directional Light"))
+		if (ImGui::CollapsingHeader("Directional Light", ImGuiTreeNodeFlags_DefaultOpen))
 		{
-			const SceneDirectionalLightDesc defaults;
-			bChanged |= EditDetailsFloat("Illuminance (lux)", light.illuminance, 100.0f, 0.0f, 0.0f, "%.3f", &defaults.illuminance);
-			bChanged |= EditDirection("Direction", light.direction, defaults.direction);
-			bChanged |= EditDetailsCheckbox("Cast Shadow", light.bCastShadow, &defaults.bCastShadow);
-			bChanged |= EditAngle("Angular Size (deg)", light.angularSizeRadians, 30.0f, defaults.angularSizeRadians, "%.3f");
+			bChanged |= ImGui::DragFloat("Illuminance (lux)", &light.illuminance, 100.0f, 0.0f, 0.0f, "%.3f");
+			bChanged |= EditDirection("Direction", light.direction);
+			bChanged |= ImGui::Checkbox("Cast Shadow", &light.bCastShadow);
+			bChanged |= EditAngle("Angular Size (deg)", light.angularSizeRadians, 30.0f, "%.3f");
 		}
 		return bChanged;
 	}
 
 	static bool DrawLocalFalloff(float& intensity, float& range, float& radius)
 	{
-		const PointLightDesc defaults;
-		bool bChanged = EditDetailsFloat("Luminous Intensity (cd)", intensity, 10.0f, 0.0f, 0.0f, "%.3f", &defaults.luminousIntensity);
-		bChanged |= EditDetailsFloat("Range (m)", range, 0.05f, 0.0f, 500.0f, "%.3f", &defaults.range);
-		bChanged |= EditDetailsFloat("Radius (m)", radius, 0.01f, 0.0f, 25.0f, "%.3f", &defaults.radius);
+		bool bChanged = ImGui::DragFloat("Luminous Intensity (cd)", &intensity, 10.0f, 0.0f, 0.0f, "%.3f");
+		bChanged |= ImGui::DragFloat("Range (m)", &range, 0.05f, 0.0f, 500.0f, "%.3f");
+		bChanged |= ImGui::DragFloat("Radius (m)", &radius, 0.01f, 0.0f, 25.0f, "%.3f");
 		return bChanged;
 	}
 
 	static bool DrawSpot(SpotLightDesc& light)
 	{
-		if (!DrawDetailsCategory("Spot Light"))
+		if (!ImGui::CollapsingHeader("Spot Light", ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			return false;
 		}
 
-		const SpotLightDesc defaults;
 		bool bChanged = DrawLocalFalloff(light.luminousIntensity, light.range, light.radius);
-		bChanged |= EditDirection("Direction", light.direction, defaults.direction);
-		bChanged |= EditAngle("Inner Angle (deg)", light.innerAngleRadians, 180.0f, defaults.innerAngleRadians, "%.2f");
-		bChanged |= EditAngle("Outer Angle (deg)", light.outerAngleRadians, 180.0f, defaults.outerAngleRadians, "%.2f");
+		bChanged |= EditDirection("Direction", light.direction);
+		bChanged |= EditAngle("Inner Angle (deg)", light.innerAngleRadians, 180.0f, "%.2f");
+		bChanged |= EditAngle("Outer Angle (deg)", light.outerAngleRadians, 180.0f, "%.2f");
 		return bChanged;
 	}
 
 	static bool DrawRect(RectLightDesc& light)
 	{
-		if (!DrawDetailsCategory("Rect Light"))
+		if (!ImGui::CollapsingHeader("Rect Light", ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			return false;
 		}
 
-		const RectLightDesc defaults;
-		bool bChanged = EditDetailsFloat("Luminance (cd/m^2)", light.luminance, 10.0f, 0.0f, 0.0f, "%.3f", &defaults.luminance);
-		bChanged |= EditDirection("Direction", light.direction, defaults.direction);
-		bChanged |= EditDirection("Tangent", light.tangent, defaults.tangent);
-		bChanged |= EditDetailsFloat("Width (m)", light.width, 0.05f, 0.0f, 100.0f, "%.3f", &defaults.width);
-		bChanged |= EditDetailsFloat("Height (m)", light.height, 0.05f, 0.0f, 100.0f, "%.3f", &defaults.height);
-		bChanged |= EditDetailsCheckbox("Cast Shadow", light.bCastShadow, &defaults.bCastShadow);
+		bool bChanged = ImGui::DragFloat("Luminance (cd/m^2)", &light.luminance, 10.0f, 0.0f, 0.0f, "%.3f");
+		bChanged |= EditDirection("Direction", light.direction);
+		bChanged |= EditDirection("Tangent", light.tangent);
+		bChanged |= ImGui::DragFloat("Width (m)", &light.width, 0.05f, 0.0f, 100.0f, "%.3f");
+		bChanged |= ImGui::DragFloat("Height (m)", &light.height, 0.05f, 0.0f, 100.0f, "%.3f");
+		bChanged |= ImGui::Checkbox("Cast Shadow", &light.bCastShadow);
 		return bChanged;
 	}
 
@@ -158,7 +144,7 @@ namespace SceneLightInspector
 		}
 		if (auto* point = light.GetPoint())
 		{
-			return DrawDetailsCategory("Point Light") && DrawLocalFalloff(point->luminousIntensity, point->range, point->radius);
+			return ImGui::CollapsingHeader("Point Light", ImGuiTreeNodeFlags_DefaultOpen) && DrawLocalFalloff(point->luminousIntensity, point->range, point->radius);
 		}
 		if (auto* spot = light.GetSpot())
 		{

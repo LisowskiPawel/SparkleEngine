@@ -3,12 +3,11 @@
 #include "Input/InputEvent.h"
 #include "Input/InputState.h"
 #include "Input/InputSystem.h"
-#include "Window/Window.h"
+#include <utility>
 #include <variant>
 
-CameraInputIntentCollector::CameraInputIntentCollector(InputSystem& inputSystem, Window& window) noexcept :
-    m_inputSystem(inputSystem),
-    m_window(window)
+CameraInputIntentCollector::CameraInputIntentCollector(InputSystem& inputSystem) noexcept :
+	m_inputSystem(inputSystem)
 {
 	m_inputHandle = m_inputSystem.Subscribe([this](const InputEvent& event) { std::visit([this](const auto& value) { OnInput(value); }, event); }, InputLayer::Gameplay);
 }
@@ -21,17 +20,8 @@ CameraInputIntentCollector::~CameraInputIntentCollector() noexcept
 
 CameraInputIntent CameraInputIntentCollector::Collect() noexcept
 {
-	const float width = static_cast<float>(m_window.GetWidth());
-	const float height = static_cast<float>(m_window.GetHeight());
-	return Collect(height > 0.0f ? width / height : 1.0f);
-}
-
-CameraInputIntent CameraInputIntentCollector::Collect(float aspectRatio) noexcept
-{
 	const InputState& inputState = m_inputSystem.GetState(InputLayer::Gameplay);
-	const bool bCameraInputBlocked = !inputState.IsMouseButtonDown(MouseButton::Right);
-
-	if (bCameraInputBlocked)
+	if (!inputState.IsMouseButtonDown(MouseButton::Right))
 	{
 		EndMouseLook();
 	}
@@ -43,41 +33,33 @@ CameraInputIntent CameraInputIntentCollector::Collect(float aspectRatio) noexcep
 	const bool bUpHeld = inputState.IsKeyDown(Key::E) || inputState.IsKeyDown(Key::Space);
 	const bool bDownHeld = inputState.IsKeyDown(Key::Q) || inputState.IsKeyDown(Key::C);
 
-	CameraInputIntent intent;
+	auto intent = std::exchange(m_pending, {});
 	intent.ForwardAxis = (bForwardHeld ? 1.0f : 0.0f) - (bBackwardHeld ? 1.0f : 0.0f);
 	intent.RightAxis = (bRightHeld ? 1.0f : 0.0f) - (bLeftHeld ? 1.0f : 0.0f);
 	intent.UpAxis = (bUpHeld ? 1.0f : 0.0f) - (bDownHeld ? 1.0f : 0.0f);
-	intent.LookDeltaX = m_lookDeltaX;
-	intent.LookDeltaY = m_lookDeltaY;
-	intent.SpeedStepCount = m_speedStepCount;
 	intent.bSprint = inputState.IsKeyDown(Key::LeftShift) || inputState.IsKeyDown(Key::RightShift);
-	intent.bHasAspectRatio = aspectRatio > 0.0f;
-	intent.AspectRatio = intent.bHasAspectRatio ? aspectRatio : 1.0f;
-	m_lookDeltaX = 0.0f;
-	m_lookDeltaY = 0.0f;
-	m_speedStepCount = 0.0f;
 	return intent;
 }
 
 void CameraInputIntentCollector::OnInput(const MouseButtonEvent& event) noexcept
 {
-	if (event.Button != MouseButton::Right)
+	if (event.Button == MouseButton::Right)
 	{
-		return;
-	}
-	if (event.bPressed)
-	{
-		m_inputSystem.SetRelativeMouseMode(true);
-	}
-	else
-	{
-		EndMouseLook();
+		if (event.bPressed)
+		{
+			m_inputSystem.SetRelativeMouseMode(true);
+		}
+		else
+		{
+			EndMouseLook();
+		}
 	}
 }
 
 void CameraInputIntentCollector::OnInput(const KeyboardEvent& event) noexcept
 {
-	if (event.KeyCode == Key::Escape && event.bPressed)
+	const bool bEscapePressed = event.KeyCode == Key::Escape && event.bPressed;
+	if (bEscapePressed)
 	{
 		EndMouseLook();
 	}
@@ -85,26 +67,24 @@ void CameraInputIntentCollector::OnInput(const KeyboardEvent& event) noexcept
 
 void CameraInputIntentCollector::OnInput(const MouseMoveEvent& event) noexcept
 {
-	if (!m_inputSystem.IsMouseCaptured())
+	if (m_inputSystem.IsMouseCaptured())
 	{
-		return;
+		m_pending.LookDeltaX += event.Delta.X;
+		m_pending.LookDeltaY += event.Delta.Y;
 	}
-
-	m_lookDeltaX += event.Delta.X;
-	m_lookDeltaY += event.Delta.Y;
 }
 
 void CameraInputIntentCollector::OnInput(const MouseWheelEvent& event) noexcept
 {
 	if (!event.bHorizontal)
 	{
-		m_speedStepCount += event.Delta;
+		m_pending.SpeedStepCount += event.Delta;
 	}
 }
 
 void CameraInputIntentCollector::EndMouseLook() noexcept
 {
-	m_lookDeltaX = 0.0f;
-	m_lookDeltaY = 0.0f;
+	m_pending.LookDeltaX = 0.0f;
+	m_pending.LookDeltaY = 0.0f;
 	m_inputSystem.SetRelativeMouseMode(false);
 }

@@ -1,7 +1,5 @@
 #include "Process/Windows/ChildProcessWindows.h"
 
-#include "Core/Public/Diagnostics/Error.h"
-
 #include <array>
 #include <atomic>
 #include <fstream>
@@ -16,22 +14,16 @@ namespace Process
 		const auto identity = nextPipeIdentity.fetch_add(1, std::memory_order_relaxed);
 		const std::wstring name = L"\\\\.\\pipe\\Sparkle.ChildProcess." + std::to_wstring(GetCurrentProcessId()) + L"." + std::to_wstring(identity);
 		reader.reset(CreateNamedPipeW(name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, PIPE_REJECT_REMOTE_CLIENTS, 1, 64 * 1024, 64 * 1024, 0, nullptr));
-		if (!reader)
-		{
-			ThrowWindowsProcessError("Failed to create the child output pipe");
-		}
+		RequireWindowsProcessOperation(static_cast<bool>(reader), "Failed to create the child output pipe");
 		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
 		writer.reset(CreateFileW(name.c_str(), GENERIC_WRITE, 0, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
-		if (!writer)
-		{
-			ThrowWindowsProcessError("Failed to open the child output pipe");
-		}
+		RequireWindowsProcessOperation(static_cast<bool>(writer), "Failed to open the child output pipe");
 	}
 
-	static std::optional<DWORD> ReadChildPipe(HANDLE pipe, HANDLE event, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result, std::span<char> buffer)
+	static std::optional<DWORD> ReadChildPipe(HANDLE pipe, std::stop_token stop, std::span<char> buffer)
 	{
+		// This reader owns the only outstanding operation on the pipe handle.
 		OVERLAPPED read{};
-		read.hEvent = event;
 		DWORD count = 0;
 		if (ReadFile(pipe, buffer.data(), static_cast<DWORD>(buffer.size()), &count, &read))
 		{
@@ -40,69 +32,49 @@ namespace Process
 		DWORD error = GetLastError();
 		if (error == ERROR_IO_PENDING)
 		{
-			if (!result.bCancelled)
-			{
-				const HANDLE waits[]{cancel, event};
-				const DWORD status = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
-				if (status == WAIT_OBJECT_0)
-				{
-					result.bCancelled = true;
-					if (!TerminateOwnedWindowsProcess(child))
-					{
-						CancelIoEx(pipe, &read);
-						GetOverlappedResult(pipe, &read, &count, TRUE);
-						return {};
-					}
-				}
-				else if (status != WAIT_OBJECT_0 + 1)
-				{
-					const DWORD waitError = GetLastError();
-					CancelIoEx(pipe, &read);
-					GetOverlappedResult(pipe, &read, &count, TRUE);
-					ThrowWindowsProcessError("Failed while waiting for child output", waitError);
-				}
-			}
+			const std::stop_callback interrupt(stop, [&]() noexcept { CancelIoEx(pipe, &read); });
 			if (GetOverlappedResult(pipe, &read, &count, TRUE))
 			{
 				return count;
 			}
 			error = GetLastError();
 		}
-		if (error != ERROR_BROKEN_PIPE)
+		const bool bReadInterrupted = error == ERROR_OPERATION_ABORTED && stop.stop_requested();
+		if (error != ERROR_BROKEN_PIPE && !bReadInterrupted)
 		{
 			ThrowWindowsProcessError("Failed to read child output", error);
 		}
 		return {};
 	}
 
-	static void DrainChildOutput(const ChildProcessRequest& request, HANDLE pipe, HANDLE cancel, WindowsOwnedProcess& child, std::ofstream& log, ChildProcessResult& result)
+	static void DrainChildOutput(const ChildProcessRequest& request, HANDLE pipe, WindowsOwnedProcess& child, std::ofstream& log, ChildProcessResult& result)
 	{
-		const Windows::Handle event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-		if (!event)
-		{
-			ThrowWindowsProcessError("Failed to create the child output event");
-		}
+		auto stop = request.Cancellation;
 		std::array<char, 4096> buffer{};
 		for (;;)
 		{
-			const bool bStopRequested = !result.bCancelled && request.Cancellation.stop_requested();
-			if (bStopRequested)
+			if (stop.stop_requested())
 			{
 				result.bCancelled = true;
+				stop = {};
 				if (!TerminateOwnedWindowsProcess(child))
 				{
 					return;
 				}
 			}
-			const auto count = ReadChildPipe(pipe, event.get(), cancel, child, result, buffer);
+			const auto count = ReadChildPipe(pipe, stop, buffer);
 			if (!count)
 			{
+				if (stop.stop_requested())
+				{
+					continue;
+				}
 				return;
 			}
 			CaptureChildOutput(request, result, std::string_view(buffer.data(), *count));
-			if (log.is_open() && !log.write(buffer.data(), *count))
+			if (log.is_open())
 			{
-				throw Diagnostics::Error("Failed to write child process log.");
+				log.write(buffer.data(), *count);
 			}
 		}
 	}
@@ -120,7 +92,7 @@ namespace Process
 		}
 		LaunchOwnedWindowsProcess(request, request.Environment, writer.get(), child, result);
 		writer.reset();
-		DrainChildOutput(request, reader.get(), cancel, child, log, result);
+		DrainChildOutput(request, reader.get(), child, log, result);
 		if (log.is_open())
 		{
 			log.close();

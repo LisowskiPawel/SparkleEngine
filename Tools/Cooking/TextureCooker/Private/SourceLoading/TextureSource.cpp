@@ -29,7 +29,7 @@ namespace TextureSourceLoading
 	};
 
 	ComApartment::ComApartment() :
-	    m_result(CoInitializeEx(nullptr, COINIT_MULTITHREADED))
+		m_result(CoInitializeEx(nullptr, COINIT_MULTITHREADED))
 	{
 		if (FAILED(m_result) && m_result != RPC_E_CHANGED_MODE)
 		{
@@ -81,12 +81,12 @@ namespace TextureSourceLoading
 		const HRESULT metadataResult = bDds ? GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted) : GetMetadataFromWICMemory(bytes.data(), bytes.size(), WicFlags, admitted);
 		CheckTextureOperation(metadataResult, "read source metadata");
 
-		TextureSource source;
 		const auto requiredMemory = MeasureTextureProcessingMemory(admitted, bytes.size(), policy);
-		source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
+		TextureSource source{.ProcessingMemory = processingMemory.Acquire(requiredMemory)};
 
-		const HRESULT decodeResult = bDds ? LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images)
-		                                  : LoadFromWICMemory(bytes.data(), bytes.size(), WicFlags, nullptr, source.Images);
+		const HRESULT decodeResult = bDds
+			? LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images)
+			: LoadFromWICMemory(bytes.data(), bytes.size(), WicFlags, nullptr, source.Images);
 
 		CheckTextureOperation(decodeResult, "decode source");
 		const auto& loaded = source.Images.GetMetadata();

@@ -1,5 +1,3 @@
-include(${CMAKE_SOURCE_DIR}/CMake/Build/HostTools.cmake)
-add_subdirectory(Support/CodeStyle)
 add_subdirectory(Support/ToolSupport)
 add_subdirectory(Launcher/SparkleLauncher)
 
@@ -17,4 +15,4 @@ if (SPARKLE_WITH_GPU_CRASH_DEBUGGING)
     add_dependencies(SparkleCookTools ShaderCompilerGpuCrashReceipt)
 endif ()
 
-sparkle_configure_host_tool_target(SparkleCookTools)
+set_property(TARGET SparkleCookTools PROPERTY EXCLUDE_FROM_ALL "$<CONFIG:DevelopmentGame,DebugGame,ShippingGame>")

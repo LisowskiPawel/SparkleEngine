@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Assets/Public/Publication/CookedAssetFileSet.h"
+#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Assets/Public/Level/LevelDesc.h"
@@ -10,6 +10,7 @@
 #include <atomic>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <stop_token>
 
 struct enkiTaskScheduler;
@@ -48,14 +49,10 @@ namespace Assets
 		std::exception_ptr FirstFailure() const noexcept;
 
 		std::stop_token m_parentStop;
-		std::filesystem::path m_sceneAsset;
-		std::optional<std::uint32_t> m_sceneCamera;
-		std::vector<LevelObjectOverride> m_objectOverrides;
-		bool m_bImportSceneLights;
-		Files::FileSetReadScope m_publication;
-		CookedAssetAllocationBudget m_allocationBudget;
+		LevelDesc m_level;
 		std::stop_source m_cancel;
-		CookedAssetFileSet m_files;
+		std::optional<Files::FileSetReadScope> m_publication;
+		CookedAssetAllocationBudget m_allocationBudget;
 		std::unique_ptr<SceneLoadPackage> m_package;
 		CookedSceneManifest m_manifest;
 		std::array<ResourceRange, 2> m_ranges;

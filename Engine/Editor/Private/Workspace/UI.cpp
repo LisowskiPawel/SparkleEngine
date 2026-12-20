@@ -4,7 +4,7 @@
 #include <utility>
 
 UI::UI(EditorHostServices hostServices) :
-    m_implementation(std::make_unique<Implementation>(std::move(hostServices)))
+	m_implementation(std::make_unique<Implementation>(std::move(hostServices)))
 {
 }
 
@@ -18,11 +18,6 @@ const ViewportRenderRequest& UI::GetViewportRenderRequest() const noexcept
 RenderViewCameraData UI::UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds)
 {
 	return m_implementation->UpdateViewportCamera(intent, deltaSeconds);
-}
-
-void UI::SetViewportOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept
-{
-	m_implementation->m_viewportPanel.SetOverlay(std::move(overlay));
 }
 
 void UI::SetViewportPresentation(const ViewportPresentationSnapshot& presentation) noexcept

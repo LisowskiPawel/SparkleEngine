@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Meshes/MeshInstanceGroup.h"
+
 #include "Scene/Geometry/MeshDraw.h"
 #include "Rendering/RenderObjectId.h"
 #include "Scene/Materials/MaterialData.h"
@@ -18,7 +20,7 @@ struct ResolvedRenderPrimitive final
 	DirectX::XMFLOAT4X4 PreviousWorldMatrix = {};
 	DirectX::XMFLOAT3X4 WorldInverseTranspose = {};
 	MaterialGpuHandle Material;
-	RenderMeshInstanceGroupIndex InstanceGroupIndex = kInvalidRenderMeshInstanceGroupIndex;
+	SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
 	std::uint32_t MaterialAlphaMode = 0u;
 };
 
@@ -28,7 +30,7 @@ struct PreparedRenderPrimitive final
 	MeshDraw Draw;
 	RenderMeshWorldBounds WorldBounds;
 	MaterialGpuHandle Material;
-	RenderMeshInstanceGroupIndex InstanceGroupIndex = kInvalidRenderMeshInstanceGroupIndex;
+	SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
 	std::uint32_t MaterialAlphaMode = 0u;
 };
 

@@ -3,7 +3,7 @@
 
 #include "Device/RenderDeviceBackendFactory.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-  #include "Diagnostics/ExternalCapture/ExternalCaptureAdapter.h"
+#include "Diagnostics/RhiExternalCapture.h"
 #endif
 
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
@@ -33,9 +33,9 @@ public:
 	const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept override;
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept override;
 	void SettleForShutdown() noexcept override;
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
-#endif
+	#endif
 	void ResizeSwapChain() noexcept override;
 	bool BeginFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
@@ -276,6 +276,6 @@ void VulkanRenderDeviceServices::BindExternalCapture(RhiExternalCapture& capture
 {
 	// Vulkan uses the dispatch-table root inside VkInstance, as specified by
 	// RenderDoc's RENDERDOC_DEVICEPOINTER_FROM_VKINSTANCE, never VkDevice.
-	RhiExternalCaptureBinding::Bind(capture, *reinterpret_cast<void**>(m_rhi->GetInstance()), GetWin32WindowHandle(m_swapChain->GetHostWindow()));
+	capture.Bind(*reinterpret_cast<void**>(m_rhi->GetInstance()), GetWin32WindowHandle(m_swapChain->GetHostWindow()));
 }
 #endif

@@ -8,6 +8,5 @@ endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../Artifacts/WorkspaceLayout.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../Dependencies/SourceCacheAccess.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/../Artifacts/RuntimeDeployment.cmake")
 include("${SPARKLE_REPOSITORY_ROOT}/Engine/RHI/CMake/GpuCrash/GpuCrashArtifacts.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../Artifacts/TargetArtifacts.cmake")

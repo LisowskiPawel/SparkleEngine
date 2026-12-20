@@ -4,24 +4,20 @@
 
 #include <utility>
 
-EngineRenderingSettingsController::EngineRenderingSettingsController(EngineRenderingSettingsState state, CommitHandler commitHandler, RefreshHandler refreshHandler) :
-    m_state(std::move(state)),
-    m_bSessionPreferHighPerformanceAdapter(m_state.bPreferHighPerformanceAdapter),
-    m_commitHandler(std::move(commitHandler)),
-    m_refreshHandler(std::move(refreshHandler))
+EngineRenderingSettingsController::EngineRenderingSettingsController(CommitHandler commitHandler, RefreshHandler refreshHandler) :
+	m_state(refreshHandler ? refreshHandler() : EngineRenderingSettingsState{}),
+	m_bSessionPreferHighPerformanceAdapter(m_state.bPreferHighPerformanceAdapter),
+	m_commitHandler(std::move(commitHandler)),
+	m_refreshHandler(std::move(refreshHandler))
 {
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	m_sessionStartupCaptureProvider = m_state.StartupCaptureProvider;
-#endif
 }
 
 void EngineRenderingSettingsController::RefreshFromRuntimeState() noexcept
 {
-	if (!m_refreshHandler)
+	if (m_refreshHandler)
 	{
-		return;
+		m_state = m_refreshHandler();
 	}
-	m_state = m_refreshHandler();
 }
 
 void EngineRenderingSettingsController::Commit(EngineRenderingSettingsState draft)
@@ -51,11 +47,5 @@ void EngineRenderingSettingsController::ResetDefaults()
 
 bool EngineRenderingSettingsController::HasPendingRestart() const noexcept
 {
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	if (m_sessionStartupCaptureProvider != m_state.StartupCaptureProvider)
-	{
-		return true;
-	}
-#endif
 	return m_bSessionPreferHighPerformanceAdapter != m_state.bPreferHighPerformanceAdapter;
 }

@@ -1,19 +1,16 @@
 #include "Gui/Shell/LauncherMainWindow.h"
 
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
-#include "Gui/Style/LauncherUiDesign.h"
-#include "Gui/Style/LauncherVisualStyle.h"
-#include "Gui/Widgets/LauncherSceneWidgets.h"
 #include "Levels/LevelOperations.h"
 #include "Levels/LevelRunOperations.h"
 
+#include <QtCore/QFile>
 #include <QtGui/QIcon>
 #include <QtGui/QPainter>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QMessageBox>
-#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
@@ -56,59 +53,51 @@ namespace SparkleLauncher
 	}
 
 	LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
-	    m_workspace(std::move(workspace))
+		m_workspace(std::move(workspace))
 	{
 		setWindowTitle("Sparkle Launcher");
+		setObjectName("Launcher");
 		setWindowIcon(ApplicationIcon());
-		setMinimumSize(LauncherUi::Window::MinimumWidth, LauncherUi::Window::MinimumHeight);
-		resize(LauncherUi::Window::InitialWidth, LauncherUi::Window::InitialHeight);
+		setMinimumSize(1280, 720);
+		resize(1480, 860);
 
-		auto* root = new QWidget(this);
-		auto* layout = new QVBoxLayout(root);
+		auto* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(0, 0, 0, 0);
 		layout->setSpacing(0);
-		auto* scroll = new QScrollArea(root);
-		scroll->setObjectName("OptionsScrollArea");
-		scroll->setFrameShape(QFrame::NoFrame);
-		scroll->setWidgetResizable(true);
-		scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-		auto* content = new QWidget(scroll);
-		content->setObjectName("OptionsContent");
-		auto* page = new QVBoxLayout(content);
-		page->setContentsMargins(0, 0, 0, 32);
-		page->setSpacing(0);
-		page->addWidget(CreateSceneHeroCard(m_workspace, content));
-		m_catalog = new LauncherSceneCatalog(m_workspace, content);
-		page->addWidget(m_catalog);
-		page->addStretch();
-		scroll->setWidget(content);
-		layout->addWidget(scroll, 1);
+		m_catalog = new LauncherSceneCatalog(m_workspace, this);
+		layout->addWidget(m_catalog, 1);
 		layout->addWidget(CreateFooter());
-		setCentralWidget(root);
 
 		connect(m_catalog, &LauncherSceneCatalog::ReloadRequested, this, &LauncherMainWindow::RefreshCatalog);
 		connect(m_catalog, &LauncherSceneCatalog::LevelRequested, this, &LauncherMainWindow::RequestLevel);
 		connect(
-		    qApp,
-		    &QApplication::applicationStateChanged,
-		    this,
-		    [this](Qt::ApplicationState state)
-		    {
-			    if (state == Qt::ApplicationActive && !m_bBusy)
-			    {
-				    RefreshCatalog();
-			    }
-		    });
-		ApplyLauncherVisualStyle(*this);
-		ApplyNativeDarkTitleBar(*this);
+			qApp,
+			&QApplication::applicationStateChanged,
+			this,
+			[this](Qt::ApplicationState state)
+			{
+				if (state == Qt::ApplicationActive)
+				{
+					RefreshCatalog();
+				}
+			});
+		QFile style(":/SparkleLauncher/Launcher.qss");
+		if (style.open(QIODevice::ReadOnly))
+		{
+			setStyleSheet(QString::fromUtf8(style.readAll()));
+		}
+
 		RefreshCaptureSelector();
 		RefreshCatalog();
 	}
 
-	LauncherMainWindow::~LauncherMainWindow() = default;
-
 	void LauncherMainWindow::RefreshCatalog()
 	{
+		if (m_catalog->IsBusy())
+		{
+			return;
+		}
+
 		const auto outputs = ResolveLevelOutputs(m_workspace, m_gpuCrashDebugging->isChecked());
 		const auto cooked = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
 		m_catalog->Refresh(cooked, m_graphicsApi->currentData().toString().toStdString());
@@ -116,7 +105,7 @@ namespace SparkleLauncher
 
 	void LauncherMainWindow::RequestLevel(const QString& id, bool bSync)
 	{
-		if (m_bBusy)
+		if (m_catalog->IsBusy())
 		{
 			return;
 		}
@@ -126,48 +115,46 @@ namespace SparkleLauncher
 		const auto profile = m_configuration->currentData().toString() + role;
 
 		LevelLaunch level{
-		    .Workspace = m_workspace,
-		    .LevelId = id.toStdString(),
-		    .Profile = profile.toStdString(),
-		    .GraphicsApi = m_graphicsApi->currentData().toString().toStdString(),
-		    .Capture = static_cast<ExternalCaptureProvider>(m_capture->currentData().toInt()),
-		    .bEditor = bEditor,
-		    .bGpuCrashDebugging = m_gpuCrashDebugging->isChecked()};
+			.Workspace = m_workspace,
+			.LevelId = id.toStdString(),
+			.Profile = profile.toStdString(),
+			.GraphicsApi = m_graphicsApi->currentData().toString().toStdString(),
+			.Capture = static_cast<ExternalCaptureProvider>(m_capture->currentData().toInt()),
+			.bGpuCrashDebugging = m_gpuCrashDebugging->isChecked()
+		};
 
-		m_bBusy = true;
 		m_catalog->SetBusy(true);
 		m_worker = std::jthread(
-		    [this, level = std::move(level), bSync](std::stop_token stop)
-		    {
-			    std::string error;
-			    try
-			    {
-				    error = bSync ? SyncLevel(level.Workspace, level.LevelId, stop) : OpenLevel(level, stop);
-			    }
-			    catch (const std::exception& failure)
-			    {
-				    error = failure.what();
-			    }
-			    if (stop.stop_requested())
-			    {
-				    return;
-			    }
+			[this, level = std::move(level), bSync](std::stop_token stop)
+			{
+				std::string error;
+				try
+				{
+					error = bSync ? SyncLevel(level.Workspace, level.LevelId, stop) : OpenLevel(level, stop);
+				}
+				catch (const std::exception& failure)
+				{
+					error = failure.what();
+				}
+				if (stop.stop_requested())
+				{
+					return;
+				}
 
-			    QMetaObject::invokeMethod(
-			        this,
-			        [this, bSync, error = QString::fromStdString(error)]()
-			        {
-				        m_bBusy = false;
-				        m_catalog->SetBusy(false);
-				        RefreshCatalog();
-				        if (!error.isEmpty())
-				        {
-					        QMessageBox dialog(QMessageBox::Information, bSync ? "Could not sync level" : "Could not open level", error, QMessageBox::Ok, this);
-					        dialog.setTextFormat(Qt::PlainText);
-					        dialog.exec();
-				        }
-			        },
-			        Qt::QueuedConnection);
-		    });
+				QMetaObject::invokeMethod(
+					this,
+					[this, bSync, error = QString::fromStdString(error)]()
+					{
+						m_catalog->SetBusy(false);
+						RefreshCatalog();
+						if (!error.isEmpty())
+						{
+							QMessageBox dialog(QMessageBox::Information, bSync ? "Could not sync level" : "Could not open level", error, QMessageBox::Ok, this);
+							dialog.setTextFormat(Qt::PlainText);
+							dialog.exec();
+						}
+					},
+					Qt::QueuedConnection);
+			});
 	}
 }

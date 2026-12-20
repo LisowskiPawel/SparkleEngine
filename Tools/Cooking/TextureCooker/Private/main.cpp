@@ -4,8 +4,8 @@
 #include "ToolMain.h"
 #include "ToolOutputPaths.h"
 
-int main(int argc, char** argv)
+int main()
 {
 	SparkleTools::InitializeShowcasePaths(Filesystem::ResolveWorkspaceRootPath());
-	return SparkleTools::RunToolMain(argc, argv, RunTextureCooker);
+	return SparkleTools::RunToolMain(RunTextureCooker);
 }

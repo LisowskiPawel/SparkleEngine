@@ -2,7 +2,6 @@
 
 #include "Settings/Rendering/RenderingSettingsUi.h"
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
-#include "Settings/EngineRenderingSettingsController.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #include <imgui.h>
@@ -16,13 +15,13 @@ namespace ExposureSettingsEditor
 	using Mode = EngineExposureMode;
 
 	constexpr RenderingSettingsUi::ComboOption<EngineExposureMode> ExposureModeOptions[] = {
-	    {"Manual", EngineExposureMode::Manual},
-	    {"Automatic", EngineExposureMode::Automatic},
+		{"Manual", EngineExposureMode::Manual},
+		{"Automatic", EngineExposureMode::Automatic},
 	};
 
 	constexpr RenderingSettingsUi::ComboOption<EngineExposureMeteringMethod> ExposureMeteringOptions[] = {
-	    {"Histogram", EngineExposureMeteringMethod::Histogram},
-	    {"Downsample pyramid", EngineExposureMeteringMethod::DownsamplePyramid},
+		{"Histogram", EngineExposureMeteringMethod::Histogram},
+		{"Downsample pyramid", EngineExposureMeteringMethod::DownsamplePyramid},
 	};
 
 	struct ExposureFloatOverride final
@@ -39,13 +38,13 @@ namespace ExposureSettingsEditor
 	};
 
 	constexpr ExposureFloatOverride FloatOverrides[] = {
-	    {"Manual exposure", &Overrides::bOverrideManualExposure, &Overrides::ManualExposure, &Defaults::ManualExposure, 0.05f, 0.0f, 65536.0f, "%.4f", Mode::Manual},
-	    {"Compensation (EV)", &Overrides::bOverrideCompensation, &Overrides::Compensation, &Defaults::ExposureCompensation, 0.1f, -16.0f, 16.0f, "%.2f", std::nullopt},
-	    {"Target luminance", &Overrides::bOverrideTargetLuminance, &Overrides::TargetLuminance, &Defaults::ExposureTargetLuminance, 0.01f, 0.0001f, 16.0f, "%.4f", Mode::Automatic},
-	    {"Minimum exposure", &Overrides::bOverrideMinimum, &Overrides::Minimum, &Defaults::ExposureMin, 0.001f, 0.0f, 65536.0f, "%.6f", Mode::Automatic},
-	    {"Maximum exposure", &Overrides::bOverrideMaximum, &Overrides::Maximum, &Defaults::ExposureMax, 1.0f, 0.0f, 65536.0f, "%.3f", Mode::Automatic},
-	    {"Adapt rate up (1/s)", &Overrides::bOverrideAdaptationSpeedUp, &Overrides::AdaptationSpeedUp, &Defaults::ExposureAdaptationSpeedUp, 0.1f, 0.0f, 100.0f, "%.3f", Mode::Automatic},
-	    {"Adapt rate down (1/s)", &Overrides::bOverrideAdaptationSpeedDown, &Overrides::AdaptationSpeedDown, &Defaults::ExposureAdaptationSpeedDown, 0.1f, 0.0f, 100.0f, "%.3f", Mode::Automatic},
+		{"Manual exposure", &Overrides::bOverrideManualExposure, &Overrides::ManualExposure, &Defaults::ManualExposure, 0.05f, 0.0f, 65536.0f, "%.4f", Mode::Manual},
+		{"Compensation (EV)", &Overrides::bOverrideCompensation, &Overrides::Compensation, &Defaults::ExposureCompensation, 0.1f, -16.0f, 16.0f, "%.2f", std::nullopt},
+		{"Target luminance", &Overrides::bOverrideTargetLuminance, &Overrides::TargetLuminance, &Defaults::ExposureTargetLuminance, 0.01f, 0.0001f, 16.0f, "%.4f", Mode::Automatic},
+		{"Minimum exposure", &Overrides::bOverrideMinimum, &Overrides::Minimum, &Defaults::ExposureMin, 0.001f, 0.0f, 65536.0f, "%.6f", Mode::Automatic},
+		{"Maximum exposure", &Overrides::bOverrideMaximum, &Overrides::Maximum, &Defaults::ExposureMax, 1.0f, 0.0f, 65536.0f, "%.3f", Mode::Automatic},
+		{"Adapt rate up (1/s)", &Overrides::bOverrideAdaptationSpeedUp, &Overrides::AdaptationSpeedUp, &Defaults::ExposureAdaptationSpeedUp, 0.1f, 0.0f, 100.0f, "%.3f", Mode::Automatic},
+		{"Adapt rate down (1/s)", &Overrides::bOverrideAdaptationSpeedDown, &Overrides::AdaptationSpeedDown, &Defaults::ExposureAdaptationSpeedDown, 0.1f, 0.0f, 100.0f, "%.3f", Mode::Automatic},
 	};
 
 	bool DrawOverrideToggle(const char* label, bool& bEnabled)
@@ -87,23 +86,23 @@ namespace ExposureSettingsEditor
 	}
 }
 
-void ExposureSettingsEditor::DrawSettings(EngineRenderingSettingsController& settings)
+bool ExposureSettingsEditor::DrawSettings(EngineRenderingSettingsState& draft)
 {
-	using State = EngineRenderingSettingsState;
 	using namespace RenderingSettingsUi;
-	DrawOption("Exposure mode", settings, &State::ExposureMode, ExposureModeOptions);
-	DrawOption("Exposure metering", settings, &State::ExposureMeteringMethod, ExposureMeteringOptions);
+	bool bEdited = SelectOption("Exposure mode", draft.ExposureMode, ExposureModeOptions);
+	bEdited |= SelectOption("Exposure metering", draft.ExposureMeteringMethod, ExposureMeteringOptions);
 
-	ImGui::BeginDisabled(settings.GetState().ExposureMode != EngineExposureMode::Manual);
-	DrawFloat("Manual exposure", settings, &State::ManualExposure, 0.1f, 1.0f, "%.4f");
+	ImGui::BeginDisabled(draft.ExposureMode != EngineExposureMode::Manual);
+	bEdited |= ImGui::InputFloat("Manual exposure", &draft.ManualExposure, 0.1f, 1.0f, "%.4f");
 	ImGui::EndDisabled();
 
-	DrawFloat("Exposure compensation (EV)", settings, &State::ExposureCompensation, 0.1f, 1.0f, "%.2f");
-	DrawFloat("Exposure target luminance", settings, &State::ExposureTargetLuminance, 0.01f, 0.1f, "%.4f");
-	DrawFloat("Minimum exposure", settings, &State::ExposureMin, 0.0001f, 0.01f, "%.6f");
-	DrawFloat("Maximum exposure", settings, &State::ExposureMax, 1.0f, 64.0f, "%.3f");
-	DrawFloat("Adaptation up (1/s)", settings, &State::ExposureAdaptationSpeedUp, 0.1f, 1.0f, "%.3f");
-	DrawFloat("Adaptation down (1/s)", settings, &State::ExposureAdaptationSpeedDown, 0.1f, 1.0f, "%.3f");
+	bEdited |= ImGui::InputFloat("Exposure compensation (EV)", &draft.ExposureCompensation, 0.1f, 1.0f, "%.2f");
+	bEdited |= ImGui::InputFloat("Exposure target luminance", &draft.ExposureTargetLuminance, 0.01f, 0.1f, "%.4f");
+	bEdited |= ImGui::InputFloat("Minimum exposure", &draft.ExposureMin, 0.0001f, 0.01f, "%.6f");
+	bEdited |= ImGui::InputFloat("Maximum exposure", &draft.ExposureMax, 1.0f, 64.0f, "%.3f");
+	bEdited |= ImGui::InputFloat("Adaptation up (1/s)", &draft.ExposureAdaptationSpeedUp, 0.1f, 1.0f, "%.3f");
+	bEdited |= ImGui::InputFloat("Adaptation down (1/s)", &draft.ExposureAdaptationSpeedDown, 0.1f, 1.0f, "%.3f");
+	return bEdited;
 }
 
 void ExposureSettingsEditor::DrawOverrides(ViewportExposureOverrides& exposure, const EngineRenderingSettingsState& defaults)

@@ -5,53 +5,30 @@ void ConsoleHistoryBuffer::Add(std::string_view line)
 	const bool bRepeated = !m_entries.empty() && m_entries.back() == line;
 	if (!bRepeated)
 	{
-		if (m_entries.size() == kMaxEntries)
-		{
-			m_entries.erase(m_entries.begin());
-		}
 		m_entries.emplace_back(line);
+		if (m_entries.size() > kMaxEntries)
+		{
+			m_entries.pop_front();
+		}
 	}
-	ResetNavigation();
-}
-
-void ConsoleHistoryBuffer::ResetNavigation() noexcept
-{
-	m_pendingLine.clear();
 	m_navigationIndex = m_entries.size();
 }
 
-std::optional<std::string> ConsoleHistoryBuffer::NavigatePrevious(std::string_view currentLine)
+std::optional<std::string_view> ConsoleHistoryBuffer::Navigate(bool bPrevious, std::string_view currentLine)
 {
-	if (m_entries.empty())
+	const auto end = m_entries.size();
+	if (bPrevious && m_navigationIndex > 0)
 	{
-		return std::nullopt;
+		if (m_navigationIndex == end)
+		{
+			m_pendingLine = currentLine;
+		}
+		return m_entries[--m_navigationIndex];
 	}
-
-	if (m_navigationIndex == m_entries.size())
+	if (!bPrevious && m_navigationIndex < end)
 	{
-		m_pendingLine = std::string(currentLine);
+		++m_navigationIndex;
+		return m_navigationIndex == end ? m_pendingLine : m_entries[m_navigationIndex];
 	}
-
-	if (m_navigationIndex > 0)
-	{
-		--m_navigationIndex;
-	}
-	return m_entries[m_navigationIndex];
-}
-
-std::optional<std::string> ConsoleHistoryBuffer::NavigateNext()
-{
-	if (m_navigationIndex == m_entries.size())
-	{
-		return std::nullopt;
-	}
-
-	if (++m_navigationIndex == m_entries.size())
-	{
-		std::string pendingLine = std::move(m_pendingLine);
-		ResetNavigation();
-		return pendingLine;
-	}
-
-	return m_entries[m_navigationIndex];
+	return std::nullopt;
 }

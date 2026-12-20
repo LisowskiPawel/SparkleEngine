@@ -13,7 +13,6 @@
 #include <span>
 #include <unordered_map>
 
-struct Mesh;
 class RenderCommandList;
 class RenderHardwareInterface;
 class RhiCommandSubmissionService;
@@ -40,9 +39,6 @@ public:
 
 	const GpuMesh* Resolve(GpuMeshHandle handle) const noexcept;
 
-	bool Contains(const Mesh& cpuMesh) const noexcept;
-	const GpuMesh* Find(const Mesh& cpuMesh) const noexcept;
-
 private:
 	void SettlePreparations() noexcept;
 	using CacheKey = std::pair<std::uint64_t, std::uint32_t>;
@@ -50,13 +46,11 @@ private:
 	struct ActiveMesh final
 	{
 		AssetGenerationHandle Generation;
-		const Mesh* Source = nullptr;
 		std::unique_ptr<GpuMesh> Mesh;
 	};
 
 	struct MeshRequest final
 	{
-		CacheKey Key;
 		std::stop_token Stop;
 		ImmutableRenderMeshHandle Source;
 		GpuMeshHandle Handle;
@@ -73,7 +67,6 @@ private:
 	static constexpr std::size_t kMaximumConcurrentPreparations = 16;
 
 	GpuMeshHandle AllocateHandle();
-	MeshRequest* FindRequest(const CacheKey& key) noexcept;
 	void LaunchPendingPreparations();
 	void LaunchPreparation(MeshRequest& request);
 	static void PrepareMesh(void* argument) noexcept;
@@ -90,6 +83,5 @@ private:
 	std::uint64_t m_nextGpuMeshHandle = 1u;
 	std::map<CacheKey, ActiveMesh> m_cache;
 	std::unordered_map<std::uint64_t, const GpuMesh*> m_handles;
-	std::unordered_map<const Mesh*, GpuMeshHandle> m_sourceHandles;
 	std::map<CacheKey, MeshRequest> m_requests;
 };

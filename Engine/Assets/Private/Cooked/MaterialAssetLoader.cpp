@@ -1,6 +1,7 @@
 #include "Assets/Public/Cooked/MaterialAssetLoader.h"
 
-#include "Assets/Public/Cooked/CookedAssetByteReader.h"
+#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
+#include "Core/Public/Files/BinarySpanReader.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Cooked/CookedMaterialAsset.h"
 #include "Assets/Public/Scene/Materials/MaterialDesc.h"
@@ -13,7 +14,7 @@ namespace Assets
 {
 	MaterialDesc MaterialAssetLoader::Decode(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
 	{
-		CookedAssetByteReader reader(bytes, budget);
+		Files::BinarySpanReader reader(bytes);
 		const auto header = reader.Read<CookedMaterialAssetHeader>();
 		if (!header.fileHeader.HasMagic(kCookedMaterialAssetMagic))
 		{
@@ -26,21 +27,24 @@ namespace Assets
 		}
 
 		MaterialDesc material{
-		    .baseColor = header.baseColor,
-		    .metallic = header.metallic,
-		    .roughness = header.roughness,
-		    .f0 = header.f0,
-		    .subsurfaceColor = header.subsurfaceColor,
-		    .subsurfaceStrength = header.subsurfaceStrength,
-		    .emissiveColor = header.emissiveColor,
-		    .alphaMode = header.alphaMode,
-		    .alphaCutoff = header.alphaCutoff,
-		    .bDoubleSided = header.doubleSided != 0};
+			.baseColor = header.baseColor,
+			.metallic = header.metallic,
+			.roughness = header.roughness,
+			.f0 = header.f0,
+			.subsurfaceColor = header.subsurfaceColor,
+			.subsurfaceStrength = header.subsurfaceStrength,
+			.emissiveColor = header.emissiveColor,
+			.alphaMode = header.alphaMode,
+			.alphaCutoff = header.alphaCutoff,
+			.bDoubleSided = header.doubleSided != 0
+		};
+		budget.ReserveArray<CookedTextureReferenceRecord>(header.textureReferenceCount);
 		const auto records = reader.ReadArray<CookedTextureReferenceRecord>(header.textureReferenceCount);
 		budget.ReserveArray<CookedTextureReference>(records.size());
 		material.textureReferences.reserve(records.size());
 		for (const CookedTextureReferenceRecord& record : records)
 		{
+			budget.Reserve(record.texturePathByteCount);
 			CookedTextureReference reference{.texturePath = reader.ReadString(record.texturePathByteCount), .textureGroup = record.textureGroup, .mapping = record.mapping};
 			if (!reference.IsValid())
 			{

@@ -52,10 +52,8 @@ public:
 	bool SaveActiveLevel() noexcept;
 
 private:
-	void InitializeStartupLevel() noexcept;
 	void StartLevelChange(LevelAsset& requestedLevel) noexcept;
 	void CompleteLevelChange() noexcept;
-	bool ShouldCancelLoad() const noexcept;
 	bool CompleteLevelSave() noexcept;
 	void RejectLevelLoad(std::string diagnostic) noexcept;
 

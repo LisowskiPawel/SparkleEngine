@@ -6,25 +6,20 @@
 #include "Core/Public/Files/FileUtils.h"
 
 #include <limits>
-#include <string>
 
 Files::BinaryFileWriter::BinaryFileWriter(const std::filesystem::path& path) :
-    m_path(path)
+	m_path(path),
+	m_output(OpenBinaryOutput(m_path))
 {
-	std::string error;
-	if (!TryOpenBinaryOutput(m_path, m_output, error))
-	{
-		throw Diagnostics::Error(error);
-	}
 }
 
 Files::BinaryFileWriter::~BinaryFileWriter() = default;
 
-void Files::BinaryFileWriter::WriteBytes(const void* bytes, std::size_t byteCount, std::string_view failureMessage)
+void Files::BinaryFileWriter::WriteBytes(const void* bytes, std::size_t byteCount)
 {
 	if (byteCount > static_cast<std::size_t>((std::numeric_limits<std::streamsize>::max)()))
 	{
-		throw Diagnostics::Error(std::string(failureMessage.empty() ? "Binary payload exceeds the output stream size limit" : failureMessage));
+		throw Diagnostics::Error("Binary payload exceeds the output stream size limit.");
 	}
 	if (byteCount == 0)
 	{
@@ -34,15 +29,11 @@ void Files::BinaryFileWriter::WriteBytes(const void* bytes, std::size_t byteCoun
 	m_output.write(reinterpret_cast<const char*>(bytes), static_cast<std::streamsize>(byteCount));
 	if (!m_output.good())
 	{
-		throw Diagnostics::Error(std::string(failureMessage.empty() ? "Failed to write binary bytes to output stream" : failureMessage));
+		throw Diagnostics::Error("Failed to write binary output.");
 	}
 }
 
 void Files::BinaryFileWriter::Close()
 {
-	std::string error;
-	if (!TryCloseOutput(m_output, m_path, error))
-	{
-		throw Diagnostics::Error(error);
-	}
+	CloseBinaryOutput(m_output, m_path);
 }

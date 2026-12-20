@@ -1,5 +1,4 @@
 add_library(CookTaskRange STATIC Private/CookTaskRange.cpp Public/CookTaskRange.h)
 sparkle_configure_host_tool_target(CookTaskRange)
 target_include_directories(CookTaskRange PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Public)
-target_compile_features(CookTaskRange PRIVATE cxx_std_20)
 target_link_libraries(CookTaskRange PRIVATE SparkleCore ToolSupport enkiTS)

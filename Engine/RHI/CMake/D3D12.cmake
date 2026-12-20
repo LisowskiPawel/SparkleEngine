@@ -1,65 +1,18 @@
 include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/D3DX12/Dependency.cmake")
+set(d3d12_capture_sources ${D3D12_sources})
+list(FILTER d3d12_capture_sources INCLUDE REGEX "/Diagnostics/ExternalCapture/.*[.]cpp$")
+list(REMOVE_ITEM D3D12_sources ${d3d12_capture_sources})
+list(FILTER D3D12_sources EXCLUDE REGEX "/D3D12PixEvents[.]cpp$")
+sparkle_add_rhi_implementation(SparkleRHI_D3D12 STATIC Private/D3D12/D3D12PCH.h ${D3D12_sources})
+target_link_libraries(SparkleRHI_D3D12 PRIVATE SparkleCore SparkleAssets imgui imgui_d3d12 SparkleD3D12MA
+        SparkleD3DX12 d3d12 dxgi d3dcompiler dxguid SparklePlatform SparkleRHIDiagnostics)
 
-
-file(GLOB_RECURSE SPARKLE_RHI_D3D12_SOURCES CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12/*.cpp
-)
-
-file(GLOB_RECURSE SPARKLE_RHI_D3D12_HEADERS CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12/*.h
-)
-
-if(NOT SPARKLE_WITH_GPU_CRASH_DEBUGGING)
-    list(FILTER SPARKLE_RHI_D3D12_SOURCES EXCLUDE REGEX "/Diagnostics/GpuCrash/")
-    list(FILTER SPARKLE_RHI_D3D12_HEADERS EXCLUDE REGEX "/Diagnostics/GpuCrash/")
-endif()
-
-list(FILTER SPARKLE_RHI_D3D12_SOURCES EXCLUDE REGEX "/D3D12PixEvents\\.cpp$")
-
-set(_sparkle_d3d12_capture_sources ${SPARKLE_RHI_D3D12_SOURCES})
-list(FILTER _sparkle_d3d12_capture_sources INCLUDE REGEX "/Diagnostics/ExternalCapture/")
-list(FILTER SPARKLE_RHI_D3D12_SOURCES EXCLUDE REGEX "/Diagnostics/ExternalCapture/")
-add_library(SparkleRHI_D3D12 STATIC
-    ${SPARKLE_RHI_D3D12_SOURCES}
-    ${SPARKLE_RHI_D3D12_HEADERS}
-)
-
-sparkle_configure_rhi_implementation_target(SparkleRHI_D3D12)
-
-target_link_libraries(SparkleRHI_D3D12
-    PRIVATE
-        SparkleCore
-        SparkleAssets
-        imgui
-        imgui_d3d12
-        SparkleD3D12MA
-        SparkleD3DX12
-        d3d12
-        dxgi
-        d3dcompiler
-        dxguid
-    PRIVATE
-        SparklePlatform
-        SparkleRHIDiagnostics
-)
-
-set(_sparkle_pix_enabled "0")
+set(pix_enabled 0)
 if(SPARKLE_RHI_WITH_D3D12_PIX_EVENTS)
-    if(NOT TARGET Microsoft::WinPixEventRuntime)
-        message(FATAL_ERROR "Official WinPixEventRuntime is required when D3D12 PIX events are selected.")
-    endif()
-    string(JOIN "," _sparkle_pix_configurations ${SPARKLE_DEBUG_CONFIGURATIONS} ${SPARKLE_DEVELOPMENT_CONFIGURATIONS})
-    set(_sparkle_pix_enabled "$<CONFIG:${_sparkle_pix_configurations}>")
-    target_sources(SparkleRHI_D3D12 PRIVATE
-        "$<${_sparkle_pix_enabled}:${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12/Diagnostics/D3D12PixEvents.cpp>")
-    target_link_libraries(SparkleRHI_D3D12 PRIVATE "$<${_sparkle_pix_enabled}:Microsoft::WinPixEventRuntime>")
-    target_compile_definitions(SparkleRHI_D3D12 PRIVATE "$<${_sparkle_pix_enabled}:USE_PIX>")
-endif()
-set_property(TARGET SparkleRHI_D3D12 PROPERTY SPARKLE_PIX_EVENTS_ENABLED "${_sparkle_pix_enabled}")
-target_compile_definitions(SparkleRHI_D3D12 PRIVATE SPARKLE_RHI_WITH_D3D12_PIX_EVENTS=${_sparkle_pix_enabled})
-
-target_precompile_headers(SparkleRHI_D3D12 PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/Private/D3D12/D3D12PCH.h
-)
-
-list(APPEND SPARKLE_RHI_BACKEND_TARGETS SparkleRHI_D3D12)
+    set(pix_enabled "$<NOT:$<CONFIG:ShippingEditor,ShippingGame>>")
+    target_sources(SparkleRHI_D3D12 PRIVATE "$<${pix_enabled}:Private/D3D12/Diagnostics/D3D12PixEvents.cpp>")
+    target_link_libraries(SparkleRHI_D3D12 PRIVATE "$<${pix_enabled}:Microsoft::WinPixEventRuntime>")
+    target_compile_definitions(SparkleRHI_D3D12 PRIVATE "$<${pix_enabled}:USE_PIX>")
+endif ()
+set_property(TARGET SparkleRHI_D3D12 PROPERTY SPARKLE_PIX_EVENTS_ENABLED "${pix_enabled}")
+target_compile_definitions(SparkleRHI_D3D12 PRIVATE SPARKLE_RHI_WITH_D3D12_PIX_EVENTS=${pix_enabled})

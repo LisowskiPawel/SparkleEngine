@@ -1,38 +1,9 @@
 #pragma once
 
-#include "Types/ImportedScene.h"
-
-#include <DirectXMath.h>
-
-#include <span>
-#include <string>
-#include <string_view>
-
 struct cgltf_data;
-struct cgltf_node;
-struct cgltf_primitive;
+struct ImportedScene;
 
-struct GltfMeshGpuInstancingTransforms;
-
-class GltfGeometryImporter final
+namespace GltfGeometryImporter
 {
-public:
-	static void ImportGeometry(const cgltf_data& data, ImportedScene& importedScene);
-
-private:
-	struct NodeImportContext;
-
-	static void ImportNode(const cgltf_data& data, const cgltf_node& node, std::uint32_t nodeIndex, ImportedScene& importedScene);
-	static void ImportPrimitive(const NodeImportContext& context, const cgltf_primitive& primitive, std::uint32_t primitiveIndex, ImportedScene& importedScene);
-	static ImportedMeshPrimitiveIndex ResolveImportedPrimitive(
-	    const NodeImportContext& context,
-	    const cgltf_primitive& primitive,
-	    std::uint32_t primitiveIndex,
-	    std::string_view primitiveLabel,
-	    ImportedScene& importedScene);
-	static void ValidateDeformation(const ImportedMeshGeometry& geometry, ImportedSkeletonIndex skeletonIndex, std::string_view primitiveLabel, const ImportedScene& scene);
-	static void AppendInstances(const NodeImportContext& context, ImportedMeshPrimitiveIndex primitiveIndex, ImportedMaterialIndex materialIndex, ImportedScene& importedScene);
-	static ImportedMaterialIndex ResolveMaterialIndex(const cgltf_data& data, const cgltf_primitive& primitive, std::string_view primitiveLabel, const ImportedScene& importedScene);
-	static void ValidateSkinInfluences(const ImportedMeshGeometry& geometry, const ImportedSkeleton& skeleton, std::string_view primitiveLabel);
-	static std::string BuildPrimitiveLabel(const cgltf_node& node, std::size_t primitiveIndex);
-};
+	void ImportGeometry(const cgltf_data& data, ImportedScene& importedScene);
+}

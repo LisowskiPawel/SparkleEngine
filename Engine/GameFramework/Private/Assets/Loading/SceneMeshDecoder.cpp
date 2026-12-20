@@ -1,6 +1,6 @@
 #include "Assets/Loading/SceneMeshDecoder.h"
-#include "Assets/Public/Cooked/CookedSceneManifest.h"
-#include "Assets/Public/Publication/CookedAssetFileSet.h"
+#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
 #include "Assets/Public/Cooked/MeshAssetLoader.h"
 #include "Level/Loading/SceneLoadPackage.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
@@ -14,14 +14,18 @@
 
 namespace Assets
 {
-	void DecodeMeshResources(std::span<const CookedSceneMeshAssetRef> references, CookedAssetFileSet& files, std::span<std::shared_ptr<const Mesh>> resources)
+	void DecodeMeshResources(
+		std::span<const CookedSceneMeshAssetRef> references,
+		const Files::FileSetReadScope& files,
+		CookedAssetAllocationBudget& budget,
+		std::span<std::shared_ptr<const Mesh>> resources)
 	{
 		for (std::size_t index = 0; index < references.size(); ++index)
 		{
 			const auto& reference = references[index];
-			const auto path = Paths::CookedMeshAsset(reference.meshAssetId);
+			const auto path = Paths::CookedResource(Paths::CookedResourceKind::Mesh, reference.meshAssetId);
 			const auto mapped = files.Map(path);
-			resources[index] = MeshAssetLoader::Decode(mapped.GetBytes(), reference.meshAssetId, reference.meshAssetKind, files.GetAllocationBudget());
+			resources[index] = MeshAssetLoader::Decode(mapped.GetBytes(), reference.meshAssetId, reference.meshAssetKind, budget);
 		}
 	}
 
@@ -30,7 +34,7 @@ namespace Assets
 		budget.ReserveArray<ECS::SceneMeshInstanceData>(manifest.instances.size());
 		payload.meshes.reserve(manifest.instances.size());
 		// Keep the existing world/entity order: static instances, then skeletal instances.
-		for (const auto kind : {CookedMeshAssetKind::Static, CookedMeshAssetKind::Skeletal})
+		for (const auto kind : {SceneMeshKind::Static, SceneMeshKind::Skeletal})
 		{
 			for (std::uint32_t record = 0; record < manifest.instances.size(); ++record)
 			{
@@ -43,51 +47,31 @@ namespace Assets
 
 				const Transform transform(DirectX::XMLoadFloat4x4(&instance.worldTransform));
 				const auto material = instance.materialAssetIndex == kInvalidCookedMaterialAssetIndex ? MaterialHandle::Invalid() : MaterialHandle(instance.materialAssetIndex);
-				auto& mesh = payload.meshes.emplace_back();
-				mesh.MeshResourceIndex = instance.meshAssetIndex;
-				mesh.LocalTransform = transform;
-				mesh.Material = material;
-				mesh.MeshAssetId = reference.meshAssetId;
-				mesh.MeshAssetIndex = assetIndices[instance.meshAssetIndex];
-				mesh.Source = {.SourceInstanceId = instance.sourceInstanceId, .SourceNodeIndex = instance.sourceNodeIndex, .SourceRecord = record};
-				if (kind == CookedMeshAssetKind::Skeletal)
-				{
-					mesh.Kind = SceneMeshKind::Skeletal;
-					mesh.SkeletonAssetId = manifest.skeletonRefs[instance.skeletonRefIndex];
-				}
-				else
-				{
-					mesh.InstanceGroupIndex = instance.groupIndex;
-					if (instance.groupIndex < payload.meshInstanceGroups.size())
+				const bool bSkeletal = kind == SceneMeshKind::Skeletal;
+				const auto skeleton = bSkeletal ? manifest.skeletonRefs[instance.skeletonRefIndex] : InvalidCookedAssetId;
+				const auto group = bSkeletal ? kInvalidSceneMeshInstanceGroupIndex : instance.groupIndex;
+				payload.meshes.push_back(
 					{
-						++payload.meshInstanceGroups[instance.groupIndex].InstanceCount;
-					}
-				}
+						.View = {.LocalTransform = transform, .Material = material, .MeshAssetId = reference.meshAssetId, .Kind = kind},
+						.Binding = {
+							.Source = {.SourceInstanceId = instance.sourceInstanceId, .SourceNodeIndex = instance.sourceNodeIndex, .SourceRecord = record},
+							.SkeletonAssetId = skeleton,
+							.MeshResourceIndex = instance.meshAssetIndex,
+							.MeshAssetIndex = assetIndices[instance.meshAssetIndex],
+							.InstanceGroupIndex = group
+						}
+					});
 			}
-		}
-	}
-
-	static SceneMeshInstanceGroupKind DecodeGroupKind(CookedSceneInstanceGroupKind kind) noexcept
-	{
-		switch (kind)
-		{
-			case CookedSceneInstanceGroupKind::SharedMeshReference:
-				return SceneMeshInstanceGroupKind::SharedMeshReference;
-			case CookedSceneInstanceGroupKind::AuthoredInstanceGroup:
-				return SceneMeshInstanceGroupKind::AuthoredInstanceGroup;
-			case CookedSceneInstanceGroupKind::None:
-			default:
-				return SceneMeshInstanceGroupKind::None;
 		}
 	}
 
 	static void AssembleMeshGroups(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
 	{
-		budget.ReserveArray<SceneMeshInstanceGroupData>(manifest.instanceGroups.size());
+		budget.ReserveArray<SceneMeshInstanceGroupKind>(manifest.instanceGroups.size());
 		payload.meshInstanceGroups.reserve(manifest.instanceGroups.size());
 		for (const auto& group : manifest.instanceGroups)
 		{
-			payload.meshInstanceGroups.push_back({.Kind = DecodeGroupKind(group.groupKind)});
+			payload.meshInstanceGroups.push_back(group.groupKind);
 		}
 	}
 
@@ -100,7 +84,7 @@ namespace Assets
 		SceneMeshAssetIndex skeletalIndex = 0;
 		for (const auto& reference : manifest.meshAssetReferences)
 		{
-			assetIndices.push_back(reference.meshAssetKind == CookedMeshAssetKind::Skeletal ? skeletalIndex++ : staticIndex++);
+			assetIndices.push_back(reference.meshAssetKind == SceneMeshKind::Skeletal ? skeletalIndex++ : staticIndex++);
 		}
 		AssembleMeshGroups(manifest, payload, budget);
 		AssembleMeshInstances(manifest, assetIndices, payload, budget);

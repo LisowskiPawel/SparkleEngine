@@ -4,7 +4,6 @@
 #include "Cooking/TextureAssetCooker.h"
 #include "Cooking/TextureCookMemoryLimiter.h"
 #include "CookTaskRange.h"
-#include "SourceLoading/TextureSource.h"
 #include "TextureCookRequestList.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -100,21 +99,20 @@ static void CookTextureProducts(std::span<const TextureCookRequest> requests, co
 	constexpr std::size_t processingMemoryBudget = 1024ull * 1024ull * 1024ull;
 	const auto workers = Cooking::CookWorkerCount();
 	TextureCookMemoryLimiter processingMemory(processingMemoryBudget);
-	TextureCookMemoryLimiter sourceMemory(2 * MaximumTextureSourceBytes * workers);
 	const auto sources = std::span(inputs).subspan(1);
 	try
 	{
 		Cooking::RunCookRange(
-		    "Textures prepared",
-		    requests.size(),
-		    workers,
-		    [&](std::size_t index)
-		    {
-			    const auto& stagedPath = publication[index].StagedPath;
-			    Files::CleanupTemporaryFile(stagedPath);
-			    CookTextureAsset(requests[index], sources[index], stagedPath, processingMemory, sourceMemory);
-		    },
-		    [&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
+			"Textures prepared",
+			requests.size(),
+			workers,
+			[&](std::size_t index)
+			{
+				const auto& stagedPath = publication[index].StagedPath;
+				Files::CleanupTemporaryFile(stagedPath);
+				CookTextureAsset(requests[index], sources[index], stagedPath, processingMemory);
+			},
+			[&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
 		publisher.Publish();
 	}
 	catch (...)

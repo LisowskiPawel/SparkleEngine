@@ -3,14 +3,11 @@
 #include "Diagnostics/GpuCrash/GpuCrashMarkers.h"
 #include "Diagnostics/GpuCrash/GpuCrashSession.h"
 
-#include <algorithm>
 #include <format>
 
 GpuCrashMarkers::GpuCrashMarkers() :
     m_markers(std::make_unique<MarkerEntry[]>(MaximumMarkers))
 {
-	constexpr std::string_view unknownMarker = "unknown: marker capacity, nesting or label limit; frame/recording unavailable";
-	std::copy(unknownMarker.begin(), unknownMarker.end(), m_unknown.Text.begin());
 }
 
 const void* GpuCrashMarkers::Record(std::string_view label, std::uint32_t parent, char operation, std::uint32_t& id) noexcept
@@ -18,15 +15,17 @@ const void* GpuCrashMarkers::Record(std::string_view label, std::uint32_t parent
 	id = 0;
 	try
 	{
-		if (label.size() >= m_unknown.Label.size() || label.empty())
+		if (label.empty() || label.size() > MaximumLabelLength)
 		{
-			return &m_unknown;
+			return UnknownToken();
 		}
 		std::lock_guard lock(m_mutex);
 		for (std::size_t index = 0; index < m_count; ++index)
 		{
 			const auto& entry = m_markers[index];
-			if (entry.Parent == parent && entry.Operation == operation && label == entry.Label.data())
+			// The operation and label are already part of the stable diagnostic text.
+			const std::string_view text(entry.Text.data(), entry.TextLength);
+			if (entry.Parent == parent && text.front() == operation && text.substr(entry.LabelOffset) == label)
 			{
 				id = static_cast<std::uint32_t>(index + 1);
 				return &entry;
@@ -34,27 +33,25 @@ const void* GpuCrashMarkers::Record(std::string_view label, std::uint32_t parent
 		}
 		if (m_count == MaximumMarkers)
 		{
-			return &m_unknown;
+			return UnknownToken();
 		}
 		auto& entry = m_markers[m_count];
-		entry = {};
-		entry.Parent = parent;
-		entry.Operation = operation;
-		std::copy(label.begin(), label.end(), entry.Label.begin());
 		const auto markerId = static_cast<std::uint32_t>(m_count + 1);
-		const auto text = std::format("{} id={} parent={} {}", operation, markerId, parent, label);
-		if (text.size() >= entry.Text.size())
+		const auto result = std::format_to_n(entry.Text.data(), entry.Text.size(), "{} id={} parent={} {}", operation, markerId, parent, label);
+		if (result.size > static_cast<std::ptrdiff_t>(entry.Text.size()))
 		{
-			return &m_unknown;
+			return UnknownToken();
 		}
-		std::copy(text.begin(), text.end(), entry.Text.begin());
+		entry.Parent = parent;
+		entry.TextLength = static_cast<std::uint8_t>(result.size);
+		entry.LabelOffset = static_cast<std::uint8_t>(entry.TextLength - label.size());
 		++m_count;
 		id = markerId;
 		return &entry;
 	}
 	catch (...)
 	{
-		return &m_unknown;
+		return UnknownToken();
 	}
 }
 
@@ -65,9 +62,10 @@ std::string_view GpuCrashMarkers::Resolve(const void* token) const noexcept
 	const auto first = reinterpret_cast<std::uintptr_t>(m_markers.get());
 	if (address >= first && address - first < m_count * sizeof(MarkerEntry) && (address - first) % sizeof(MarkerEntry) == 0)
 	{
-		return static_cast<const MarkerEntry*>(token)->Text.data();
+		const auto& entry = *static_cast<const MarkerEntry*>(token);
+		return {entry.Text.data(), entry.TextLength};
 	}
-	return m_unknown.Text.data();
+	return "unknown: marker capacity, nesting or label limit; frame/recording unavailable";
 }
 
 const void* GpuCrashScopes::Record(std::string_view label, char operation) noexcept
@@ -98,9 +96,8 @@ const void* GpuCrashScopes::Begin(std::string_view label) noexcept
 		if (auto* session = GpuCrashSession::Current())
 		{
 			session->Incomplete();
-			return session->Markers().UnknownToken();
 		}
-		return nullptr;
+		return GpuCrashMarkers::UnknownToken();
 	}
 	return Record(label, 'B');
 }

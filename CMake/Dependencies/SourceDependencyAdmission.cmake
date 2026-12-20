@@ -1,36 +1,8 @@
-# This build prerequisite verifies existing inputs. It cannot acquire or repair them.
 function(sparkle_configure_source_dependency_admission)
-    set(script "cmake_minimum_required(VERSION 3.30)\nset(GIT_EXECUTABLE [==[${GIT_EXECUTABLE}]==])\ninclude([==[${CMAKE_CURRENT_FUNCTION_LIST_DIR}/DependencyCache.cmake]==])\n")
-    get_property(dependencies GLOBAL PROPERTY SPARKLE_ADMITTED_GIT_DEPENDENCIES)
-    list(REMOVE_DUPLICATES dependencies)
-    foreach(dependency IN LISTS dependencies)
-        get_property(revision GLOBAL PROPERTY SPARKLE_GIT_DEPENDENCY_${dependency}_REVISION)
-        get_property(required GLOBAL PROPERTY SPARKLE_GIT_DEPENDENCY_${dependency}_REQUIRED_PATHS)
-        string(APPEND script
-            "sparkle_validate_git_source(${dependency} \"\${SPARKLE_SOURCE_CACHE_ROOT}/${dependency}-src\" ${revision} [==[${required}]==])\n")
-    endforeach()
-    get_property(files GLOBAL PROPERTY SPARKLE_ADMITTED_SOURCE_FILES)
-    list(REMOVE_DUPLICATES files)
-    foreach(entry IN LISTS files)
-        string(REPLACE "|" ";" fields "${entry}")
-        list(GET fields 0 hash)
-        list(GET fields 1 path)
-        string(APPEND script "sparkle_verify_pinned_file([==[${path}]==] ${hash})\n")
-    endforeach()
-    get_property(archives GLOBAL PROPERTY SPARKLE_ADMITTED_ARCHIVES)
-    list(REMOVE_DUPLICATES archives)
-    foreach(entry IN LISTS archives)
-        string(REPLACE "|" ";" fields "${entry}")
-        list(GET fields 0 root)
-        list(GET fields 1 hash)
-        string(APPEND script "sparkle_verify_archive([==[${root}]==] ${hash})\n")
-    endforeach()
+    get_property(checks GLOBAL PROPERTY SPARKLE_SOURCE_ADMISSION)
     set(path "${CMAKE_BINARY_DIR}/private/SourceDependencyAdmission.cmake")
-    file(CONFIGURE OUTPUT "${path}" CONTENT "${script}" @ONLY)
+    file(CONFIGURE OUTPUT "${path}" CONTENT
+            "cmake_minimum_required(VERSION 3.30)\nset(GIT_EXECUTABLE [==[${GIT_EXECUTABLE}]==])\ninclude([==[${CMAKE_CURRENT_FUNCTION_LIST_DIR}/DependencyCache.cmake]==])\n${checks}" @ONLY)
     add_custom_target(SparkleSourceDependenciesReady
-        COMMAND "${SPARKLE_POWERSHELL_EXECUTABLE}" -NoProfile -ExecutionPolicy Bypass
-            -File "${SPARKLE_REPOSITORY_ROOT}/CMake/Dependencies/SourceCacheRead.ps1"
-            "${SPARKLE_SOURCE_CACHE_LOCK_FILE}" "${CMAKE_COMMAND}" -P "${path}"
-        VERBATIM)
-    set_target_properties(SparkleSourceDependenciesReady PROPERTIES FOLDER "ThirdParty")
+            COMMAND ${SPARKLE_SOURCE_CACHE_READ_COMMAND} "${CMAKE_COMMAND}" -P "${path}" VERBATIM)
 endfunction()

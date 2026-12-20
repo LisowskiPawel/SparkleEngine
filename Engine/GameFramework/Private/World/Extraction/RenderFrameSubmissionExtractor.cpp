@@ -1,149 +1,117 @@
 #include "World/Extraction/RenderFrameSubmissionExtractor.h"
 
+#include "GameFramework/Public/Scene/Camera/CameraNavigation.h"
 #include "World/GameWorldState.h"
 #include "World/Resources/LevelResources.h"
 
-#include <algorithm>
-#include <cstring>
-
 namespace ECS
 {
-	RenderFrameSubmission RenderFrameSubmissionExtractor::Extract(const GameWorldState* state, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId)
+	RenderFrameSubmission RenderFrameSubmissionExtractor::Extract(GameWorldState* state, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId)
 	{
 		RenderFrameSubmission submission;
-		BeginFrame(submission, sceneGeneration, frameId);
-		if (!state)
-		{
-			m_resourcePublisher.Publish({}, {}, nullptr, submission.Scene.Structural);
-			return submission;
-		}
-		submission.Camera = BuildViewCamera(readView);
-
-		m_resourcePublisher.Publish(state->m_meshInstanceGroups, readView.GetSkyEnvironment(), &state->m_resources, submission.Scene.Structural);
-		ExtractMeshes(*state, state->m_resources, submission.Scene);
-		ExtractSkinning(*state, submission.Scene.Dynamic);
-		ExtractLights(readView, state->m_meshFrame.size(), static_cast<std::uint32_t>(sceneGeneration), submission.Scene.Dynamic);
-		return submission;
-	}
-
-	void RenderFrameSubmissionExtractor::BeginFrame(RenderFrameSubmission& submission, std::uint64_t sceneGeneration, std::uint64_t frameId)
-	{
+		auto& delta = submission.Scene.Structural;
 		submission.FrameId = frameId;
-		submission.Scene.Structural.SceneGeneration = sceneGeneration;
-		submission.Scene.Structural.SequenceNumber = ++m_sequence;
-		submission.Scene.Structural.bResetScene = m_sceneGeneration != sceneGeneration;
-		if (!submission.Scene.Structural.bResetScene)
+		delta.SceneGeneration = sceneGeneration;
+		delta.SequenceNumber = m_sequence + 1;
+		delta.bResetScene = m_sceneGeneration != sceneGeneration;
+		if (state)
 		{
-			return;
+			submission.Camera = BuildViewCamera(readView);
+			state->m_animationEvaluation.BuildSkinningSubmission(static_cast<std::uint32_t>(sceneGeneration), submission.Scene.Dynamic);
+			ExtractLights(readView, state->m_meshFrame.size(), static_cast<std::uint32_t>(sceneGeneration), submission.Scene.Dynamic);
+			ExtractMeshes(*state, submission.Scene);
+			m_resourcePublisher.Publish(state->m_meshInstanceGroups, readView.GetSkyEnvironment(), &state->m_resources, delta);
+			CommitMeshPublication(*state, submission.Scene);
 		}
-
-		m_meshes.clear();
+		else
+		{
+			m_resourcePublisher.Publish({}, {}, nullptr, delta);
+		}
+		m_sequence = delta.SequenceNumber;
 		m_sceneGeneration = sceneGeneration;
+		return submission;
 	}
 
 	RenderViewCameraData RenderFrameSubmissionExtractor::BuildViewCamera(const WorldReadView& readView) noexcept
 	{
-		for (const WorldCameraReadData& camera : readView.GetCameras())
+		const auto* camera = readView.GetActiveCamera();
+		if (!camera)
 		{
-			if (!camera.bActive)
-			{
-				continue;
-			}
-
-			return {
-			    .Position = camera.LocalTransform.GetTranslation(),
-			    .Direction = camera.Direction,
-			    .FovYDegrees = camera.Description.fovYDegrees,
-			    .AspectRatio = camera.AspectRatio,
-			    .NearZ = camera.Description.nearZ,
-			    .FarZ = camera.Description.farZ,
-			    .ProjectionKind = camera.Description.projectionKind};
+			return {};
 		}
-		return {};
+
+		const auto& description = camera->Description;
+		const CameraNavigationState pose{description.position, description.yawRadians, description.pitchRadians};
+		return {
+			.Position = pose.Position,
+			.Direction = CameraNavigation::BuildDirection(pose),
+			.FovYDegrees = description.fovYDegrees,
+			.NearZ = description.nearZ,
+			.FarZ = description.farZ,
+			.ProjectionKind = description.projectionKind
+		};
 	}
 
-	static RenderObjectStaticData BuildStaticMesh(const MeshInstance& mesh, const LevelResources& resources, std::uint32_t generation)
+	static RenderObjectStaticData BuildStaticMesh(const WorldMeshReadData& mesh, const MeshInstance& binding, const LevelResources& resources, std::uint32_t generation)
 	{
 		return {
-		    .Mesh = ImmutableRenderMeshHandle(mesh.MeshAssetId, generation, resources.Meshes[mesh.MeshResourceIndex]),
-		    .Material = mesh.Material,
-		    .Skeleton = RenderSkeletonAssetHandle(mesh.SkeletonAssetId),
-		    .MeshKind = mesh.Kind,
-		    .MeshAssetIndex = mesh.MeshAssetIndex,
-		    .InstanceGroupIndex = mesh.InstanceGroupIndex};
+			.Mesh = ImmutableRenderMeshHandle(mesh.MeshAssetId, generation, resources.Meshes[binding.MeshResourceIndex]),
+			.Material = mesh.Material,
+			.SkeletonAssetId = binding.SkeletonAssetId,
+			.MeshKind = mesh.Kind,
+			.MeshAssetIndex = binding.MeshAssetIndex,
+			.InstanceGroupIndex = binding.InstanceGroupIndex
+		};
 	}
 
-	static bool HasSameMeshState(const RenderObjectDynamicData& left, const RenderObjectDynamicData& right) noexcept
+	void RenderFrameSubmissionExtractor::ExtractMeshes(const GameWorldState& state, RenderSceneUpdate& scene)
 	{
-		const bool bSameTransform = std::memcmp(&left.WorldMatrix, &right.WorldMatrix, sizeof(left.WorldMatrix)) == 0
-		    && std::memcmp(&left.WorldInverseTranspose, &right.WorldInverseTranspose, sizeof(left.WorldInverseTranspose)) == 0;
-		return bSameTransform && left.bVisible == right.bVisible;
-	}
-
-	void RenderFrameSubmissionExtractor::ExtractMeshes(const GameWorldState& state, const LevelResources& resources, RenderSceneUpdate& scene)
-	{
-		// Mesh components are installed in order and keep their dense indices for the published level.
-		const auto meshes = state.m_registry.GetStorage<MeshInstance>().GetComponents();
+		// The installed meshes, bindings and worker outputs share the same dense order.
+		const auto meshes = state.m_registry.Meshes.GetComponents();
+		const auto bindings = state.GetMeshBindings();
+		auto& delta = scene.Structural;
 		const auto& frame = state.m_meshFrame;
-		if (scene.Structural.bResetScene)
+		if (delta.bResetScene)
 		{
-			scene.Structural.Creates.reserve(meshes.size());
-			m_meshes.reserve(meshes.size());
-			const auto generation = static_cast<std::uint32_t>(scene.Structural.SceneGeneration);
-			for (std::size_t index = 0; index < meshes.size(); ++index)
-			{
-				const auto& object = frame[index];
-				scene.Structural.Creates.push_back({object.Object, BuildStaticMesh(meshes[index], resources, generation)});
-				m_meshes.push_back({meshes[index].Material, object});
-			}
-			scene.Dynamic.Objects.assign(frame.begin(), frame.end());
-			return;
+			delta.Creates.reserve(meshes.size());
+			scene.Dynamic.Objects.reserve(meshes.size());
 		}
-
+		const auto generation = static_cast<std::uint32_t>(delta.SceneGeneration);
 		for (std::size_t index = 0; index < meshes.size(); ++index)
 		{
-			const auto& object = frame[index];
-			auto& published = m_meshes[index];
-			if (published.Material != meshes[index].Material)
+			const auto& mesh = meshes[index];
+			const auto& entry = frame[index];
+			if (delta.bResetScene)
 			{
-				published.Material = meshes[index].Material;
-				scene.Structural.MaterialUpdates.push_back({object.Object, published.Material});
+				const auto data = BuildStaticMesh(mesh, bindings[index], state.m_resources, generation);
+				delta.Creates.push_back({entry.Object.Object, data});
 			}
-			if (!HasSameMeshState(published.Dynamic, object))
+			else if (entry.PublishedMaterial != mesh.Material)
 			{
-				published.Dynamic = object;
-				scene.Dynamic.Objects.push_back(object);
+				delta.MaterialUpdates.push_back({entry.Object.Object, mesh.Material});
+			}
+			if (delta.bResetScene || entry.bPendingUpdate)
+			{
+				scene.Dynamic.Objects.push_back(entry.Object);
 			}
 		}
 	}
 
-	void RenderFrameSubmissionExtractor::ExtractSkinning(const GameWorldState& state, RenderSceneDynamicData& dynamic)
+	void RenderFrameSubmissionExtractor::CommitMeshPublication(GameWorldState& state, const RenderSceneUpdate& scene) noexcept
 	{
-		const auto poses = state.m_animationEvaluation.GetPoseWork();
-		const auto& skinning = state.m_registry.GetStorage<SkinningState>();
-		const auto entities = skinning.GetEntities();
-		const auto states = skinning.GetComponents();
-		const auto meshes = state.GetMeshEntities();
-		for (std::size_t index = 0; index < states.size(); ++index)
+		auto& frame = state.m_meshFrame;
+		const auto& delta = scene.Structural;
+		for (const auto& create : delta.Creates)
 		{
-			const auto slot = states[index].PoseSlot;
-			if (slot >= poses.size())
-			{
-				continue;
-			}
-			const auto mesh = std::ranges::lower_bound(meshes, entities[index]);
-			const auto& object = state.m_meshFrame[mesh - meshes.begin()];
-			const auto& pose = poses[slot];
-			const auto& clip = pose.Clip;
-			const auto offset = static_cast<std::uint32_t>(dynamic.JointMatrices.size());
-			dynamic.JointMatrices.insert(dynamic.JointMatrices.end(), pose.JointMatrices.begin(), pose.JointMatrices.end());
-
-			dynamic.JointMatrixRanges.push_back(
-			    {.Object = object.Object,
-			        .Skeleton = RenderSkeletonAssetHandle(clip.targetSkeletonAssetId),
-			        .Animation = RenderAnimationAssetHandle(clip.animationAssetId),
-			        .JointMatrixOffset = offset,
-			        .JointMatrixCount = static_cast<std::uint32_t>(pose.JointMatrices.size())});
+			frame[create.Object.GetValue()].PublishedMaterial = create.Static.Material;
+		}
+		for (const auto& update : delta.MaterialUpdates)
+		{
+			frame[update.Object.GetValue()].PublishedMaterial = update.Material;
+		}
+		for (const auto& update : scene.Dynamic.Objects)
+		{
+			frame[update.Object.GetValue()].bPendingUpdate = false;
 		}
 	}
 
@@ -155,22 +123,6 @@ namespace ECS
 		{
 			const auto object = RenderObjectId::FromParts(static_cast<std::uint32_t>(meshCount + index), generation);
 			dynamic.Lights.push_back({object, lights[index].Description});
-		}
-	}
-
-	void GameWorldState::ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept
-	{
-		const auto entities = m_registry.GetStorage<MeshInstance>().GetEntities();
-		for (std::uint32_t index = begin; index < end; ++index)
-		{
-			const auto entity = entities[index];
-			const auto& transform = *m_registry.Get<WorldTransform>(entity);
-			const auto& visibility = *m_registry.Get<Visibility>(entity);
-			auto& slot = m_meshFrame[index];
-			slot.Object = RenderObjectId::FromParts(index, sceneIdentity);
-			slot.WorldMatrix = transform.Matrix;
-			DirectX::XMStoreFloat3x4(&slot.WorldInverseTranspose, DirectX::XMLoadFloat4x4(&transform.InverseTranspose));
-			slot.bVisible = visibility.bVisible;
 		}
 	}
 }

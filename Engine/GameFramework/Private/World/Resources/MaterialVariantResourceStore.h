@@ -28,8 +28,7 @@ public:
 	WorldMaterialVariantView CaptureView() const;
 	void Set(std::vector<std::string> names, std::vector<MaterialVariantBinding> bindings);
 
-	bool CanSelect(MaterialVariantIndex index) const noexcept;
-	void Select(MaterialVariantIndex index, ECS::GameWorldState& state) noexcept;
+	bool Select(MaterialVariantIndex index, ECS::GameWorldState& state);
 
 private:
 	std::vector<std::string> m_names;

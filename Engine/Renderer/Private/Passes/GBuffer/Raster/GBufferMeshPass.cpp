@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Scene/GpuScene/RenderSceneGpuBindings.h"
 
 #include "Passes/GBuffer/Raster/GBufferMeshPass.h"
@@ -12,7 +10,6 @@
 #include "RHI/Public/Bindings/RenderBindingLayout.h"
 #include "Pipeline/PassPipelineRuntime.h"
 #include "Pipeline/GraphicsPipelineMaterialization.h"
-#include "Pipeline/RasterPassRenderState.h"
 #include "Pipeline/RenderPassRuntimeCache.h"
 #include "Passes/GBuffer/Raster/GBufferShaders.h"
 #include "Scene/Materials/MaterialData.h"
@@ -40,9 +37,9 @@ void GBufferGraphParameters::Describe(ShaderParameterStructBuilder<GBufferGraphP
 }
 
 GBufferMeshPass::GBufferMeshPass(GpuMeshCache& gpuMeshCache, const PreparedRenderScene& scene, const RenderView& view) noexcept :
-    m_gpuMeshCache(gpuMeshCache),
-    m_scene(scene),
-    m_view(view)
+	m_gpuMeshCache(gpuMeshCache),
+	m_scene(scene),
+	m_view(view)
 {
 }
 
@@ -97,7 +94,7 @@ bool GBufferMeshPass::HasValidSkinning(const PreparedRenderScene& preparedScene,
 		}
 
 		const MeshDraw& draw = preparedScene.primitives[drawIndex].Draw;
-		const bool bSkeletal = draw.Geometry.MeshKind == RenderMeshKind::Skeletal;
+		const bool bSkeletal = draw.Geometry.MeshKind == SceneMeshKind::Skeletal;
 		const bool bJointOffsetValid = draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
 		const bool bSkinningReady = bSkeletal && bJointOffsetValid;
 		if (!bSkinningReady)
@@ -118,10 +115,11 @@ void GBufferMeshPass::ConfigureDrawParameters(const Parameters& passParameters, 
 RhiRasterizerState GBufferMeshPass::ResolveRasterizerState(const MaterialData& material, const GpuMesh& gpuMesh, bool bWireframe) noexcept
 {
 	return RhiRasterizerState{
-	    .FillMode = bWireframe ? RhiFillMode::Wireframe : RhiFillMode::Solid,
-	    .CullMode = material.bDoubleSided || bWireframe ? ERhiCullMode::None : ERhiCullMode::Back,
-	    .FrontFaceWinding = gpuMesh.GetFrontFaceWinding(),
-	    .bDepthClipEnable = gpuMesh.UsesDepthClipping()};
+		.FillMode = bWireframe ? RhiFillMode::Wireframe : RhiFillMode::Solid,
+		.CullMode = material.bDoubleSided || bWireframe ? ERhiCullMode::None : ERhiCullMode::Back,
+		.FrontFaceWinding = gpuMesh.GetFrontFaceWinding(),
+		.bDepthClipEnable = gpuMesh.UsesDepthClipping()
+	};
 }
 
 static PassBindingOverrides PrepareDrawBindings(const GpuMesh& mesh)
@@ -132,11 +130,11 @@ static PassBindingOverrides PrepareDrawBindings(const GpuMesh& mesh)
 }
 
 void GBufferMeshPass::DrawBatch(
-    const FrameGraphResourceCommands& resources,
-    RenderCommandContext& commandContext,
-    const Parameters& passParameters,
-    const DrawParameterMetadata& drawParameterMetadata,
-    const PreparedDraw& draw)
+	const FrameGraphResourceCommands& resources,
+	RenderCommandContext& commandContext,
+	const Parameters& passParameters,
+	const DrawParameterMetadata& drawParameterMetadata,
+	const PreparedDraw& draw)
 {
 	const GpuMesh& mesh = draw.Mesh.get();
 	RenderCommandList& commandList = commandContext.GetRenderCommandList();
@@ -182,7 +180,7 @@ const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& bat
 	{
 		return nullptr;
 	}
-	if (batch.meshKind == RenderMeshKind::Skeletal)
+	if (batch.meshKind == SceneMeshKind::Skeletal)
 	{
 		const bool bHasSkinningBuffers = m_scene.gpuBindings->Geometry.HasSkinningBuffers();
 		if (!bHasSkinningBuffers || !HasValidSkinning(m_scene, m_view, batch))
@@ -194,11 +192,11 @@ const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& bat
 }
 
 GBufferMeshPass::PreparedDraw GBufferMeshPass::PrepareBatchDraw(
-    const MeshInstanceBatch& batch,
-    const GpuMesh& mesh,
-    const RenderPassRuntimeCache& runtimeCache,
-    const RasterPassRenderState& renderState,
-    const GraphicsAttachmentSignature& attachments) const
+	const MeshInstanceBatch& batch,
+	const GpuMesh& mesh,
+	const RenderPassRuntimeCache& runtimeCache,
+	const RasterPassRenderState& renderState,
+	const GraphicsAttachmentSignature& attachments) const
 {
 	const MaterialData& material = m_scene.materials[batch.materialSlot];
 	const bool bWireframe = m_view.viewMode == RenderViewMode::Wireframe;
@@ -210,14 +208,15 @@ GBufferMeshPass::PreparedDraw GBufferMeshPass::PrepareBatchDraw(
 	const RasterPassRuntime pipeline = runtimeCache.GetGraphicsShaderRuntime<GBufferVS, GBufferPS>(pipelineRequest);
 
 	return PreparedDraw{
-	    .Mesh = std::cref(mesh),
-	    .FirstInstance = batch.firstInstance,
-	    .InstanceCount = batch.instanceCount,
-	    .MaterialSlot = batch.materialSlot,
-	    .MaterialTextures = material.rasterTextureTable.Table,
-	    .BindingOverrides = PrepareDrawBindings(mesh),
-	    .BindingLayout = std::ref(pipeline.BindingLayout),
-	    .Pipeline = std::ref(pipeline.Pipeline)};
+		.Mesh = std::cref(mesh),
+		.FirstInstance = batch.firstInstance,
+		.InstanceCount = batch.instanceCount,
+		.MaterialSlot = batch.materialSlot,
+		.MaterialTextures = material.rasterTextureTable.Table,
+		.BindingOverrides = PrepareDrawBindings(mesh),
+		.BindingLayout = std::ref(pipeline.BindingLayout),
+		.Pipeline = std::ref(pipeline.Pipeline)
+	};
 }
 
 void GBufferMeshPass::MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const RasterPassRenderState& renderState, const GraphicsAttachmentSignature& attachments)

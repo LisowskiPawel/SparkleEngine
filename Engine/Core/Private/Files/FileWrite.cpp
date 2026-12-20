@@ -7,6 +7,7 @@
 #include "Windows/WindowsHandle.h"
 
 #include <algorithm>
+#include <atomic>
 #include <format>
 #include <fstream>
 
@@ -46,7 +47,7 @@ namespace Files
 		return true;
 	}
 
-	bool TryOpenBinaryOutput(const std::filesystem::path& path, std::ofstream& output, std::string& outErrorMessage)
+	std::ofstream OpenBinaryOutput(const std::filesystem::path& path)
 	{
 		std::error_code errorCode;
 		const auto parentDirectory = path.parent_path();
@@ -55,20 +56,26 @@ namespace Files
 			std::filesystem::create_directories(parentDirectory, errorCode);
 			if (errorCode)
 			{
-				outErrorMessage = std::format("Failed to create directories for '{}': {}", Strings::ToNarrow(path.native()), errorCode.message());
-				return false;
+				throw Diagnostics::Error(std::format("Failed to create directories for '{}': {}", Strings::ToNarrow(path.native()), errorCode.message()));
 			}
 		}
 
-		output.open(path, std::ios::binary | std::ios::trunc);
+		std::ofstream output(path, std::ios::binary | std::ios::trunc);
 		if (!output)
 		{
-			outErrorMessage = std::format("Failed to open '{}' for writing", Strings::ToNarrow(path.native()));
-			return false;
+			throw Diagnostics::Error(std::format("Failed to open '{}' for writing", Strings::ToNarrow(path.native())));
 		}
 
-		outErrorMessage.clear();
-		return true;
+		return output;
+	}
+
+	void CloseBinaryOutput(std::ofstream& output, const std::filesystem::path& path)
+	{
+		output.close();
+		if (output.fail())
+		{
+			throw Diagnostics::Error(std::format("Failed to finalize output '{}'", Strings::ToNarrow(path.native())));
+		}
 	}
 
 	bool TryWriteAllBytes(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage)
@@ -76,7 +83,7 @@ namespace Files
 		try
 		{
 			BinaryFileWriter writer(path);
-			writer.WriteBytes(bytes.data(), bytes.size(), "Failed to write binary output.");
+			writer.WriteBytes(bytes.data(), bytes.size());
 			writer.Close();
 			outErrorMessage.clear();
 			return true;
@@ -90,17 +97,18 @@ namespace Files
 
 	bool TryWriteAllBytesAtomic(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage)
 	{
-		const std::filesystem::path temporaryPath = BuildTemporaryPath(path);
-		CleanupTemporaryFile(temporaryPath);
+		static std::atomic_uint64_t nextWrite{};
+		const auto serial = nextWrite.fetch_add(1, std::memory_order_relaxed);
+		const auto suffix = std::format(".{}.{}.{}.tmp", GetCurrentProcessId(), GetTickCount64(), serial);
+		const auto temporaryPath = BuildTemporaryPath(path, suffix);
 		const bool bTemporaryFileWritten = TryWriteAllBytes(temporaryPath, bytes, outErrorMessage);
 		const bool bFilePublished = bTemporaryFileWritten && TryFinalizeTemporaryFile(temporaryPath, path, outErrorMessage);
 
 		if (!bFilePublished)
 		{
 			CleanupTemporaryFile(temporaryPath);
-			return false;
 		}
-		return true;
+		return bFilePublished;
 	}
 
 	bool TryWriteAllText(const std::filesystem::path& path, std::string_view text, std::string& outErrorMessage)
@@ -113,18 +121,5 @@ namespace Files
 	{
 		const auto bytes = std::as_bytes(std::span(text));
 		return TryWriteAllBytesAtomic(path, bytes, outErrorMessage);
-	}
-
-	bool TryCloseOutput(std::ofstream& output, const std::filesystem::path& path, std::string& outErrorMessage)
-	{
-		output.close();
-		if (!output.fail())
-		{
-			outErrorMessage.clear();
-			return true;
-		}
-
-		outErrorMessage = std::format("Failed to finalize output '{}'", Strings::ToNarrow(path.native()));
-		return false;
 	}
 }

@@ -16,29 +16,29 @@ namespace SparkleLauncher
 		const auto textures = cooked / "Textures";
 		const Files::FileSetReadScope publication(textures / "Defaults");
 		return std::ranges::all_of(
-		    DefaultTextureDescs,
-		    [&textures](const DefaultTextureDesc& texture)
-		    {
-			    std::ifstream stream(textures / texture.path, std::ios::binary);
-			    CookedTextureAssetHeader header;
-			    CookedTextureMipHeader firstMip;
-			    const bool bReadHeader = static_cast<bool>(stream.read(reinterpret_cast<char*>(&header), sizeof(header)));
-			    const bool bHasMips = header.HasExpectedMagic() && header.mipCount != 0;
-			    if (!bReadHeader || !bHasMips)
-			    {
-				    return false;
-			    }
-			    const bool bReadMip = static_cast<bool>(stream.read(reinterpret_cast<char*>(&firstMip), sizeof(firstMip)));
-			    const bool bHasData = bReadMip && firstMip.dataSize != 0;
-			    return bHasData && stream.seekg(firstMip.dataSize - 1, std::ios::cur).get() != std::char_traits<char>::eof();
-		    });
+			DefaultTexturePaths,
+			[&textures](const char* texture)
+			{
+				std::ifstream stream(textures / texture, std::ios::binary);
+				CookedTextureAssetHeader header;
+				CookedTextureMipHeader firstMip;
+				const bool bReadHeader = static_cast<bool>(stream.read(reinterpret_cast<char*>(&header), sizeof(header)));
+				const bool bHasMips = header.HasExpectedMagic() && header.mipCount != 0;
+				if (!bReadHeader || !bHasMips)
+				{
+					return false;
+				}
+				const bool bReadMip = static_cast<bool>(stream.read(reinterpret_cast<char*>(&firstMip), sizeof(firstMip)));
+				const bool bHasData = bReadMip && firstMip.dataSize != 0;
+				return bHasData && stream.seekg(firstMip.dataSize - 1, std::ios::cur).get() != std::char_traits<char>::eof();
+			});
 	}
 
 	static bool CookedShadersArePresent(const std::filesystem::path& shaders, ShaderTarget target)
 	{
 		const Files::FileSetReadScope publication(shaders);
-		std::ifstream map(Filesystem::BuildGlobalShaderMapPath(shaders), std::ios::binary | std::ios::ate);
-		std::ifstream library(Filesystem::BuildCookedShaderLibraryPath(shaders), std::ios::binary | std::ios::ate);
+		std::ifstream map(Filesystem::GetGlobalShaderMapPath(shaders), std::ios::binary | std::ios::ate);
+		std::ifstream library(Filesystem::GetCookedShaderLibraryPath(shaders), std::ios::binary | std::ios::ate);
 		const std::streamoff mapBytes = map.tellg();
 		const std::streamoff libraryBytes = library.tellg();
 		GlobalShaderMapHeader mapHeader;

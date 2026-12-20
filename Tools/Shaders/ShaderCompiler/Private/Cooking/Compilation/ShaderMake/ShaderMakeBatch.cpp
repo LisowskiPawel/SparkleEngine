@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Cooking/Compilation/ShaderMake/ShaderMakeBatch.h"
 #include "Cooking/Compilation/ShaderMake/ShaderMakeConfig.h"
 #include "Cooking/Compilation/ShaderMake/ShaderMakeOutputs.h"
@@ -14,12 +12,11 @@
 #include "Core/Public/Paths/ExecutablePaths.h"
 #include "ToolOutputPaths.h"
 #include "ToolConsole.h"
+#include "ScratchDirectory.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 
-#include <Windows.h>
 #include <algorithm>
-#include <chrono>
 #include <filesystem>
 #include <format>
 #include <memory>
@@ -27,65 +24,6 @@
 #include <thread>
 #include <tuple>
 #include <utility>
-
-class ShaderMakeStaging final
-{
-public:
-	ShaderMakeStaging();
-	~ShaderMakeStaging();
-	ShaderMakeStaging(const ShaderMakeStaging&) = delete;
-	ShaderMakeStaging& operator=(const ShaderMakeStaging&) = delete;
-
-	std::filesystem::path Directory;
-	bool bCanRemove = true;
-};
-
-ShaderMakeStaging::ShaderMakeStaging()
-{
-	const std::filesystem::path parent = SparkleTools::ResolveToolOutputPaths(Filesystem::GetWorkspaceRootPath()).ArtifactRoot / ".shader-make";
-	std::filesystem::create_directories(parent);
-	const DWORD attributes = GetFileAttributesW(parent.c_str());
-	if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
-	{
-		throw Diagnostics::Error("ShaderMake staging requires an owned directory without a reparse point.");
-	}
-	const auto clock = std::chrono::steady_clock::now().time_since_epoch().count();
-	Directory = parent / std::format("{:x}-{:x}", GetCurrentProcessId(), clock);
-	if (!std::filesystem::create_directory(Directory))
-	{
-		throw Diagnostics::Error("ShaderMake requires a fresh invocation directory.");
-	}
-}
-
-ShaderMakeStaging::~ShaderMakeStaging()
-{
-	if (!bCanRemove)
-	{
-		return;
-	}
-	try
-	{
-		const DWORD rootAttributes = GetFileAttributesW(Directory.c_str());
-		if (rootAttributes == INVALID_FILE_ATTRIBUTES || (rootAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
-		{
-			return;
-		}
-		for (const auto& entry : std::filesystem::recursive_directory_iterator(Directory))
-		{
-			const DWORD attributes = GetFileAttributesW(entry.path().c_str());
-			if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
-			{
-				return;
-			}
-		}
-		std::error_code ignored;
-		std::filesystem::remove_all(Directory, ignored);
-	}
-	catch (...)
-	{
-		// Preserve inaccessible staging rather than masking the compilation result.
-	}
-}
 
 struct ShaderMakeGroup final
 {
@@ -101,13 +39,14 @@ static ShaderMakeProducer MakeProducer(const ShaderCompileJob& job, std::size_t 
 	const std::filesystem::path output = std::filesystem::path("out") / name;
 	const char* extension = IsDxilTarget(job.Request.Target) ? ".dxil" : ".spirv";
 	return {
-	    .Job = job,
-	    .ResultIndex = index,
-	    .Name = name,
-	    .Input = std::filesystem::path("_generated") / (name + ".hlsl"),
-	    .Code = output / (name + suffix + extension),
-	    .Reflection = output / "reflection.bin",
-	    .Preprocessed = std::filesystem::path("preprocessed") / name / (name + suffix + ".hlsl")};
+		.Job = job,
+		.ResultIndex = index,
+		.Name = name,
+		.Input = std::filesystem::path("_generated") / (name + ".hlsl"),
+		.Code = output / (name + suffix + extension),
+		.Reflection = output / "reflection.bin",
+		.Preprocessed = std::filesystem::path("preprocessed") / name / (name + suffix + ".hlsl")
+	};
 }
 
 static std::vector<ShaderMakeGroup> GroupProducers(std::span<const ShaderCompileJob> jobs, std::span<const std::size_t> indices)
@@ -164,41 +103,41 @@ static void VerifyToolchain(std::uint64_t expected)
 }
 
 static std::shared_ptr<const ShaderCompileInvocation> RunShaderMake(
-    ShaderMakeStaging& staging,
-    const ShaderMakeGroup& group,
-    std::size_t groupIndex,
-    std::uint32_t workers,
-    ShaderMakeOperation operation)
+	SparkleTools::ScratchDirectory& staging,
+	const ShaderMakeGroup& group,
+	std::size_t groupIndex,
+	std::uint32_t workers,
+	ShaderMakeOperation operation)
 {
 	const ShaderCompileJob& job = group.Producers.front().Job;
 	VerifyToolchain(job.BackendVersion);
 	auto invocation = std::make_shared<ShaderCompileInvocation>();
 	invocation->ConfigurationPath = std::filesystem::path("_requests") / std::format("group-{}{}.cfg", groupIndex, operation == ShaderMakeOperation::Preprocess ? "-preprocess" : "");
 	invocation->Configuration = BuildShaderMakeConfiguration(group.Producers, operation);
-	WriteCompilerText(staging.Directory / invocation->ConfigurationPath, invocation->Configuration);
+	WriteCompilerText(staging.GetPath() / invocation->ConfigurationPath, invocation->Configuration);
 	Process::ChildProcessRequest process;
 	process.ExecutablePath = Filesystem::GetExecutableDirectory() / "ShaderMake.exe";
 	const std::filesystem::path compiler = Filesystem::GetExecutableDirectory() / "dxc.exe";
-	const std::string compilerPath = Strings::ToNarrow(compiler.lexically_relative(staging.Directory).generic_wstring());
+	const std::string compilerPath = Strings::ToNarrow(compiler.lexically_relative(staging.GetPath()).generic_wstring());
 	const bool bShellSafe = !compilerPath.empty()
-	    && std::ranges::all_of(
-	        compilerPath,
-	        [](unsigned char character)
-	        {
-		        return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9') || character == '/' || character == '.'
-		            || character == '_' || character == '-';
-	        });
+		&& std::ranges::all_of(
+			compilerPath,
+			[](unsigned char character)
+			{
+				return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9') || character == '/' || character == '.'
+					|| character == '_' || character == '-';
+			});
 	if (!bShellSafe)
 	{
 		throw Diagnostics::Error("ShaderMake requires a same-volume compiler path with ASCII artifact components.");
 	}
 	process.Arguments = BuildShaderMakeArguments(job, invocation->ConfigurationPath.generic_string(), compilerPath, workers, operation);
-	process.WorkingDirectory = staging.Directory;
+	process.WorkingDirectory = staging.GetPath();
 	invocation->Arguments.push_back(Strings::ToNarrow(process.ExecutablePath.generic_wstring()));
 	invocation->Arguments.insert(invocation->Arguments.end(), process.Arguments.begin(), process.Arguments.end());
-	staging.bCanRemove = false;
+	staging.Settle(false);
 	Process::ChildProcessResult result = Process::RunChildProcess(process);
-	staging.bCanRemove = !result.bLaunched || result.FailureReason.empty();
+	staging.Settle(result.bTreeSettled);
 	if (!result.Succeeded())
 	{
 		const char* action = operation == ShaderMakeOperation::Compile ? "compile" : "preprocess";
@@ -207,9 +146,9 @@ static std::shared_ptr<const ShaderCompileInvocation> RunShaderMake(
 		{
 			failure += " " + result.FailureReason;
 		}
-		if (!staging.bCanRemove)
+		if (!result.bTreeSettled)
 		{
-			failure += "\nRetained invocation: " + Strings::ToNarrow(staging.Directory.native());
+			failure += "\nRetained invocation: " + Strings::ToNarrow(staging.GetPath().native());
 		}
 		throw Diagnostics::Error(failure + "\n" + result.CapturedOutput);
 	}
@@ -220,10 +159,10 @@ static std::shared_ptr<const ShaderCompileInvocation> RunShaderMake(
 }
 
 std::vector<ShaderCompileResult> CompileShaderMakeProducers(
-    const ShaderCookSettings& settings,
-    std::span<const ShaderCompileJob> jobs,
-    std::span<const std::size_t> producerIndices,
-    const ShaderSourceSnapshot& sources)
+	const ShaderCookSettings& settings,
+	std::span<const ShaderCompileJob> jobs,
+	std::span<const std::size_t> producerIndices,
+	const ShaderSourceSnapshot& sources)
 {
 	const std::uint32_t hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
 	const std::uint32_t workers = std::clamp(settings.maximumParallelCompiles, 1u, std::min(hardwareThreads, 8u));
@@ -237,8 +176,9 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 		const ShaderMakeGroup& group = groups[index];
 		const auto groupSize = group.Producers.size();
 		ToolConsole::Progress(std::format("Shader variants compiled {}/{} | compiling {} for {}", compiled, total, groupSize, GetShaderTargetName(group.Target)));
-		ShaderMakeStaging staging;
-		WriteCompilerInputs(staging.Directory, group, sources);
+		const auto artifacts = SparkleTools::ResolveToolOutputPaths(Filesystem::GetWorkspaceRootPath()).ArtifactRoot;
+		SparkleTools::ScratchDirectory staging(artifacts / ".shader-make");
+		WriteCompilerInputs(staging.GetPath(), group, sources);
 		const auto invocation = RunShaderMake(staging, group, index, workers, ShaderMakeOperation::Compile);
 		std::shared_ptr<const ShaderCompileInvocation> preprocessing;
 		if (group.bEnableDebugInfo)
@@ -249,7 +189,7 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 		{
 			try
 			{
-				results[producer.ResultIndex] = ReadShaderMakeOutput(staging.Directory, producer, invocation, preprocessing);
+				results[producer.ResultIndex] = ReadShaderMakeOutput(staging.GetPath(), producer, invocation, preprocessing);
 			}
 			catch (const std::exception& error)
 			{

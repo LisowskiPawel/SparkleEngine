@@ -3,12 +3,8 @@
 #include "../RendererAPI.h"
 #include "../Settings/EngineRenderingDisplayTypes.h"
 #include "RenderViewMode.h"
-#include "RHI/Public/Formats/PixelFormat.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <string>
-#include <vector>
 
 enum class RenderViewKind : std::uint8_t
 {
@@ -78,22 +74,6 @@ struct SPARKLE_RENDERER_API ViewportCaptureRequest
 	std::uint64_t ExpectedFrameId = 0;
 };
 
-enum class ViewportCaptureStatus : std::uint8_t
-{
-	Unavailable = 0,
-	Failed = 1,
-	Succeeded = 2,
-};
-
-struct SPARKLE_RENDERER_API ViewportCaptureResult
-{
-	ViewportCaptureStatus Status = ViewportCaptureStatus::Failed;
-	std::uint64_t FrameId = 0;
-	std::string FailureReason;
-
-	explicit operator bool() const noexcept;
-};
-
 struct SPARKLE_RENDERER_API ViewportCaptureId
 {
 	std::uint64_t Value = 0;
@@ -112,16 +92,6 @@ struct SPARKLE_RENDERER_API ViewportCaptureAdmission
 {
 	ViewportCaptureAdmissionStatus Status = ViewportCaptureAdmissionStatus::Closed;
 	ViewportCaptureId Id;
-};
-
-struct SPARKLE_RENDERER_API ViewportCaptureReadback
-{
-	ViewportCaptureResult Result;
-	std::vector<std::byte> Pixels;
-	std::uint32_t Width = 0;
-	std::uint32_t Height = 0;
-	std::uint32_t RowPitch = 0;
-	PixelFormat Format = PixelFormat::Unknown;
 };
 
 struct SPARKLE_RENDERER_API ViewportRenderRequest

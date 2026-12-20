@@ -48,7 +48,7 @@ ViewportCaptureAdmission RenderCoordinator::RequestViewportCapture(ViewportCaptu
 	return {.Status = ViewportCaptureAdmissionStatus::Accepted, .Id = id};
 }
 
-bool RenderCoordinator::TryTakeViewportCapture(ViewportCaptureId id, ViewportCaptureReadback& readback)
+bool RenderCoordinator::TryTakeViewportCapture(ViewportCaptureId id, RhiCaptureReadback& readback)
 {
 	m_producerOwner.AssertAccess();
 	if (!id)
@@ -58,9 +58,9 @@ bool RenderCoordinator::TryTakeViewportCapture(ViewportCaptureId id, ViewportCap
 	std::lock_guard lock(m_readStateMutex);
 
 	const auto completion = std::find_if(
-	    m_publishedViewportCaptures.begin(),
-	    m_publishedViewportCaptures.end(),
-	    [id](const ViewportCaptureCompletion& candidate) { return candidate.Id.Value == id.Value; });
+		m_publishedViewportCaptures.begin(),
+		m_publishedViewportCaptures.end(),
+		[id](const ViewportCaptureCompletion& candidate) { return candidate.Id.Value == id.Value; });
 
 	if (completion == m_publishedViewportCaptures.end())
 	{
@@ -85,7 +85,7 @@ void RenderCoordinator::FailOutstandingViewportCaptures() noexcept
 	for (ViewportCaptureId id : m_outstandingViewportCaptures)
 	{
 		const bool bDuplicateCaptureCompletion = !id
-		    || std::any_of(m_publishedViewportCaptures.begin(), m_publishedViewportCaptures.end(), [id](const ViewportCaptureCompletion& completion) { return completion.Id.Value == id.Value; });
+			|| std::any_of(m_publishedViewportCaptures.begin(), m_publishedViewportCaptures.end(), [id](const ViewportCaptureCompletion& completion) { return completion.Id.Value == id.Value; });
 
 		if (bDuplicateCaptureCompletion)
 		{
@@ -93,7 +93,7 @@ void RenderCoordinator::FailOutstandingViewportCaptures() noexcept
 		}
 
 		m_publishedViewportCaptures.push_back(
-		    ViewportCaptureCompletion{.Id = id, .Readback = {.Result = {.Status = ViewportCaptureStatus::Failed, .FailureReason = "Render owner stopped before viewport readback completed"}}});
+			ViewportCaptureCompletion{.Id = id, .Readback = {.Result = {.FailureReason = "Render owner stopped before viewport readback completed"}}});
 	}
 }
 
@@ -103,9 +103,10 @@ void RenderCoordinator::PublishReadState(RendererExecutionContext& context)
 		std::lock_guard lock(m_readStateMutex);
 		const ViewportFrameProducts& products = context.GetViewportFrameProducts();
 		m_publishedViewportPresentation = ViewportPresentationSnapshot{
-		    .Generation = products.Generation,
-		    .Extent = products.FinalColorLdr.IsValid() ? products.OutputExtent : RenderViewportExtent{},
-		    .Texture = context.GetViewportPresentationTexture()};
+			.Generation = products.Generation,
+			.Extent = products.FinalColorLdr.IsValid() ? products.OutputExtent : RenderViewportExtent{},
+			.Texture = context.GetViewportPresentationTexture()
+		};
 
 		std::vector<ViewportCaptureCompletion> captures = context.TakeCompletedViewportCaptures();
 		for (ViewportCaptureCompletion& capture : captures)

@@ -37,38 +37,32 @@
     },
     {
       "name": "debug-editor",
-      "configurePreset": "rider",
-      "configuration": "DebugEditor",
-      "targets": ["ShowcaseEditor"]
+      "inherits": "editor",
+      "configuration": "DebugEditor"
     },
     {
       "name": "debug-game",
-      "configurePreset": "rider",
-      "configuration": "DebugGame",
-      "targets": ["ShowcaseGame"]
+      "inherits": "game",
+      "configuration": "DebugGame"
     },
     {
       "name": "shipping-editor",
-      "configurePreset": "rider",
-      "configuration": "ShippingEditor",
-      "targets": ["ShowcaseEditor"]
+      "inherits": "editor",
+      "configuration": "ShippingEditor"
     },
     {
       "name": "shipping-game",
-      "configurePreset": "rider",
-      "configuration": "ShippingGame",
-      "targets": ["ShowcaseGame"]
+      "inherits": "game",
+      "configuration": "ShippingGame"
     },
     {
       "name": "launcher",
-      "configurePreset": "rider",
-      "configuration": "DevelopmentEditor",
+      "inherits": "editor",
       "targets": ["SparkleLauncher"]
     },
     {
       "name": "cook-tools",
-      "configurePreset": "rider",
-      "configuration": "DevelopmentEditor",
+      "inherits": "editor",
       "targets": ["SparkleCookTools"]
     }
   ]

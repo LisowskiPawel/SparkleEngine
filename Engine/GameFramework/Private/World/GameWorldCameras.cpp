@@ -1,62 +1,63 @@
 #include "World/GameWorldState.h"
 
-#include "World/ECS/Components/EditorComponents.h"
-#include "World/ECS/Components/RenderingComponents.h"
-#include "World/ECS/Components/TransformComponents.h"
-#include "World/WorldTransformConversion.h"
+#include "Assets/Public/Scene/Camera/SceneCameraEntry.h"
+#include "GameFramework/Public/Scene/Camera/CameraNavigation.h"
 
-static ECS::Camera ToCameraData(const CameraDesc& desc, float aspectRatio) noexcept
-{
-	return ECS::Camera{.FovYDegrees = desc.fovYDegrees, .NearZ = desc.nearZ, .FarZ = desc.farZ, .AspectRatio = aspectRatio, .ProjectionKind = desc.projectionKind};
-}
+#include <cmath>
 
 namespace ECS
 {
 	void GameWorldState::AddCamera(SceneCameraEntry&& entry, bool bActive)
 	{
-		const EntityId entity = m_registry.Create();
-
-		Transform transform(entry.desc.position, {entry.desc.pitchRadians, entry.desc.yawRadians, 0.0f});
-		const LocalTransform local = WorldTransformConversion::ToLocal(transform);
-		const Camera camera = ToCameraData(entry.desc, 16.0f / 9.0f);
-
-		m_registry.Add(entity, local);
-		m_registry.Add(entity, camera);
-		m_registry.Add(entity, Visibility{});
-		m_registry.Add(entity, Name{std::move(entry.name)});
+		const auto entity = m_registry.Create();
+		m_registry.Cameras.Add({.Entity = entity, .Name = std::move(entry.name), .Description = entry.desc});
 		if (bActive || !m_activeCamera.IsValid())
 		{
-			SetActiveCamera(entity);
+			ApplyCommand(SetActiveCameraCommand{entity});
 		}
 	}
 
-	bool GameWorldState::IsCamera(EntityId entity) const noexcept
+	bool GameWorldState::ApplyCommand(SetActiveCameraCommand command)
 	{
-		return m_registry.Get<Camera>(entity) != nullptr;
-	}
-
-	bool GameWorldState::SetActiveCamera(EntityId entity) noexcept
-	{
-		const Camera* selected = m_registry.Get<Camera>(entity);
-		if (selected == nullptr || selected->ProjectionKind != CameraProjectionKind::Perspective)
+		const auto* camera = m_registry.Cameras.Get(command.Entity);
+		if (!camera || camera->Description.projectionKind != CameraProjectionKind::Perspective)
 		{
 			return false;
 		}
-		if (entity == m_activeCamera)
-		{
-			return true;
-		}
-		RecordChange(m_activeCamera);
-		m_activeCamera = entity;
-		RecordChange(entity);
+		m_activeCamera = command.Entity;
 		return true;
 	}
 
-	void GameWorldState::WriteCameraDesc(EntityId entity, const CameraDesc& desc) noexcept
+	bool GameWorldState::ApplyCommand(const SetCameraDescriptionCommand& command)
 	{
-		auto& camera = *m_registry.GetMutable<Camera>(entity);
-		camera = ToCameraData(desc, camera.AspectRatio);
-		const Transform transform(desc.position, {desc.pitchRadians, desc.yawRadians, 0.0f});
-		WriteTransform(entity, transform);
+		auto* camera = m_registry.Cameras.Edit(command.Entity);
+		if (!camera)
+		{
+			return false;
+		}
+		camera->Description = command.Value;
+		camera->RollRadians = 0.0f;
+		camera->LocalScale = {1.0f, 1.0f, 1.0f};
+		return true;
+	}
+
+	void GameWorldState::UpdateCamera(const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds)
+	{
+		const auto* current = m_registry.Cameras.Get(m_activeCamera);
+		if (!current)
+		{
+			return;
+		}
+
+		const auto& description = current->Description;
+		CameraNavigationState pose{description.position, description.yawRadians, description.pitchRadians};
+		if (CameraNavigation::Apply(intent, navigation, deltaSeconds, pose))
+		{
+			auto& camera = *m_registry.Cameras.Edit(m_activeCamera);
+			camera.Description.position = pose.Position;
+			camera.Description.yawRadians = std::remainder(pose.YawRadians, DirectX::XM_2PI);
+			camera.Description.pitchRadians = pose.PitchRadians;
+			camera.RollRadians = 0.0f;
+		}
 	}
 }

@@ -14,16 +14,15 @@ WorldMaterialVariantView MaterialVariantResourceStore::CaptureView() const
 	return {.Names = m_names, .Active = m_active};
 }
 
-bool MaterialVariantResourceStore::CanSelect(MaterialVariantIndex index) const noexcept
-{
-	return index == kInvalidMaterialVariantIndex || index < m_names.size();
-}
-
-void MaterialVariantResourceStore::Select(MaterialVariantIndex index, ECS::GameWorldState& state) noexcept
+bool MaterialVariantResourceStore::Select(MaterialVariantIndex index, ECS::GameWorldState& state)
 {
 	if (index == m_active)
 	{
-		return;
+		return true;
+	}
+	if (index != kInvalidMaterialVariantIndex && index >= m_names.size())
+	{
+		return false;
 	}
 
 	for (const MaterialVariantBinding& binding : m_bindings)
@@ -41,4 +40,5 @@ void MaterialVariantResourceStore::Select(MaterialVariantIndex index, ECS::GameW
 		}
 	}
 	m_active = index;
+	return true;
 }

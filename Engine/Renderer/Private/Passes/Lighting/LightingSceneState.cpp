@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "Passes/Lighting/LightingSceneState.h"
 
 #include "Core/Public/Hash/HashUtils.h"
@@ -87,29 +86,8 @@ static std::uint64_t AppendMeshState(std::uint64_t hash, const MeshDraw& draw) n
 
 static std::uint64_t AppendMaterialState(std::uint64_t hash, const MaterialData& material) noexcept
 {
-	hash = LightingStateHash::AppendFloat4(hash, material.baseColor);
-	hash = Hash::ContinueFnv1a64Value(hash, material.metallic);
-	hash = Hash::ContinueFnv1a64Value(hash, material.roughness);
-	hash = Hash::ContinueFnv1a64Value(hash, material.f0);
-	hash = LightingStateHash::AppendFloat3(hash, material.subsurfaceColor);
-	hash = Hash::ContinueFnv1a64Value(hash, material.subsurfaceStrength);
-	hash = LightingStateHash::AppendFloat3(hash, material.emissiveColor);
-	hash = Hash::ContinueFnv1a64Value(hash, material.alphaMode);
-	hash = Hash::ContinueFnv1a64Value(hash, material.alphaCutoff);
-	hash = Hash::ContinueFnv1a64Value(hash, material.textureFlags);
+	hash = Hash::ContinueFnv1a64Value(hash, material.shaderData);
 	hash = LightingStateHash::AppendBool(hash, material.bDoubleSided);
-	for (const std::uint32_t textureIndex : material.materialTextureIndices)
-	{
-		hash = Hash::ContinueFnv1a64Value(hash, textureIndex);
-	}
-	for (const MaterialTextureMappingData& mapping : material.materialTextureMappings)
-	{
-		hash = LightingStateHash::AppendFloat4(hash, mapping.UvLinear);
-		hash = Hash::ContinueFnv1a64Value(hash, mapping.UvOffset.x);
-		hash = Hash::ContinueFnv1a64Value(hash, mapping.UvOffset.y);
-		hash = Hash::ContinueFnv1a64Value(hash, mapping.Strength);
-		hash = Hash::ContinueFnv1a64Value(hash, mapping.AddressModes);
-	}
 	hash = Hash::ContinueFnv1a64Value(hash, material.gpuHandle.Index);
 	return Hash::ContinueFnv1a64Value(hash, material.gpuHandle.Generation);
 }

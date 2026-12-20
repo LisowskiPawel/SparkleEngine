@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GameFramework/Public/Rendering/RenderAssetHandles.h"
 #include "Meshes/GpuMeshBuffer.h"
 #include "Meshes/GpuMeshHandle.h"
 #include "RayTracing/RayTracingHitData.h"
@@ -30,15 +31,13 @@ struct GpuMeshBounds final
 class GpuMesh final
 {
 public:
-	explicit GpuMesh(GpuMeshHandle handle = {}) noexcept;
+	GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RenderCommandList& commandList, GpuMeshPreparedData preparedData);
 	~GpuMesh() noexcept;
 
 	GpuMesh(const GpuMesh&) = delete;
 	GpuMesh& operator=(const GpuMesh&) = delete;
 	GpuMesh(GpuMesh&&) = delete;
 	GpuMesh& operator=(GpuMesh&&) = delete;
-
-	void Upload(RenderHardwareInterface& renderHardwareInterface, RenderCommandList& commandList, GpuMeshPreparedData preparedData);
 
 	void Bind(RenderCommandList& commandList) const noexcept;
 
@@ -50,7 +49,6 @@ public:
 
 	GpuMeshHandle GetHandle() const noexcept { return m_handle; }
 
-	RhiVertexBufferView GetVertexBufferView() const noexcept;
 	RhiIndexBufferView GetIndexBufferView() const noexcept;
 	const RhiVertexInputDeclaration& GetVertexInputDeclaration() const noexcept;
 
@@ -70,24 +68,23 @@ public:
 
 	const GpuMeshBounds& GetLocalBounds() const noexcept { return m_localBounds; }
 
-	bool HasRayTracingHitData() const noexcept { return !m_rayTracingHitVertices.empty() && !m_rayTracingHitIndices.empty(); }
+	bool HasRayTracingHitData() const noexcept { return !m_rayTracingHitVertices.empty(); }
 
 	std::span<const RayTracingHitVertex> GetRayTracingHitVertices() const noexcept { return m_rayTracingHitVertices; }
 
-	std::span<const std::uint32_t> GetRayTracingHitIndices() const noexcept { return m_rayTracingHitIndices; }
+	std::span<const std::uint32_t> GetRayTracingHitIndices() const noexcept;
 
-	bool HasSkinInfluences() const noexcept { return m_cpuSkinInfluences.size() == m_vertexCount; }
+	bool HasSkinInfluences() const noexcept { return !GetSkinInfluences().empty(); }
 
-	std::span<const VertexSkinInfluence> GetSkinInfluences() const noexcept { return m_cpuSkinInfluences; }
+	std::span<const VertexSkinInfluence> GetSkinInfluences() const noexcept;
 
 private:
-	void CreateGeometryBuffers(RenderCommandList& commandList, const MeshData& meshData);
 	void CreateVertexBuffer(RenderCommandList& commandList, const MeshData& meshData);
 	void CreateIndexBuffer(RenderCommandList& commandList, const MeshData& meshData);
 	void CreateSkinInfluenceBuffer(RenderCommandList& commandList, GpuMeshPreparedData& preparedData);
-	void CommitPreparedData(GpuMeshPreparedData&& preparedData);
 
-	RenderHardwareInterface* m_renderHardwareInterface = nullptr;
+	RenderHardwareInterface& m_rhi;
+	ImmutableRenderMeshHandle m_source;
 	GpuMeshHandle m_handle = {};
 	GpuMeshBuffer m_vertexBuffer;
 	GpuMeshBuffer m_indexBuffer;
@@ -99,6 +96,4 @@ private:
 	std::uint32_t m_indexCount = 0;
 	GpuMeshBounds m_localBounds = {};
 	std::vector<RayTracingHitVertex> m_rayTracingHitVertices;
-	std::vector<std::uint32_t> m_rayTracingHitIndices;
-	std::vector<VertexSkinInfluence> m_cpuSkinInfluences;
 };

@@ -35,11 +35,15 @@ function Resolve-LocalArtifactPath
 
 function Get-LocalArtifactFile
 {
-    param([string] $Path, [long] $MaximumBytes)
-    $resolved = Resolve-LocalArtifactPath $Path
-    $item = Get-Item -LiteralPath $resolved -Force -ErrorAction Stop
-    if ($item.PSIsContainer -or $item.Length -gt $MaximumBytes) { throw 'Artifact input is absent, not a file, or exceeds its byte limit.' }
-    return $item
+    param([string] $Path)
+    $file = Get-Item -LiteralPath (Resolve-LocalArtifactPath $Path) -Force -ErrorAction Stop
+    if ($file.PSIsContainer) { throw 'Expected a GPU crash artifact file.' }
+    return $file
+}
+
+function Get-ArtifactHash([string] $Path)
+{
+    (Get-FileHash -LiteralPath $Path).Hash.ToLowerInvariant()
 }
 
 function Get-TextSha256

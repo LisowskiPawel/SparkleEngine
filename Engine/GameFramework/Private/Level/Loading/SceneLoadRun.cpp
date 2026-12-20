@@ -16,23 +16,20 @@
 namespace Assets
 {
 	SceneLoadRun::SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, LevelDesc level) :
-	    m_parentStop(parentStop),
-	    m_sceneAsset(std::move(level.sceneAsset)),
-	    m_sceneCamera(level.sceneCamera),
-	    m_objectOverrides(std::move(level.objects)),
-	    m_bImportSceneLights(level.bImportSceneLights),
-	    m_publication(Filesystem::GetCookedAssetRootPath()),
-	    m_files(m_publication, m_allocationBudget, m_cancel.get_token()),
-	    m_package(std::make_unique<SceneLoadPackage>()),
-	    m_ranges{{
-	        {.Owner = *this, .Scheduler = io},
-	        {.Owner = *this, .Scheduler = cpu},
-	    }}
+		m_parentStop(parentStop),
+		m_level(std::move(level)),
+		m_package(std::make_unique<SceneLoadPackage>()),
+		m_ranges{
+			{
+				{.Owner = *this, .Scheduler = io},
+				{.Owner = *this, .Scheduler = cpu},
+			}
+		}
 	{
-		m_package->authoredLightCount = level.lights.size();
-		m_package->lights = std::move(level.lights);
-		m_package->cameras.push_back({.name = "Scene Camera", .desc = level.cameraDesc});
-		m_package->sky = std::move(level.sky);
+		m_package->authoredLightCount = m_level.lights.size();
+		m_package->lights = std::move(m_level.lights);
+		m_package->cameras.push_back({.name = "Scene Camera", .desc = m_level.cameraDesc});
+		m_package->sky = std::move(m_level.sky);
 	}
 
 	void SceneLoadRun::Start()
@@ -45,8 +42,10 @@ namespace Assets
 
 	void SceneLoadRun::AdmitSceneManifest()
 	{
-		m_manifest = SceneManifestLoader::Read(m_sceneAsset, m_files);
-		ValidateSceneCamera(m_sceneCamera, m_manifest);
+		const auto& cookedRoot = Filesystem::GetCookedAssetRootPath();
+		m_publication.emplace(cookedRoot, m_cancel.get_token());
+		m_manifest = SceneManifestLoader::Read(m_level.sceneAsset, *m_publication, m_allocationBudget);
+		ValidateSceneCamera(m_level.sceneCamera, m_manifest);
 		const auto count = m_manifest.meshAssetReferences.size();
 		m_allocationBudget.ReserveArray<std::shared_ptr<const Mesh>>(count);
 		m_package->meshResources.resize(count);
@@ -54,7 +53,7 @@ namespace Assets
 
 	void SceneLoadRun::Load(ResourceRange& range) noexcept
 	{
-		if (!IsCancelled() && !m_sceneAsset.empty())
+		if (!IsCancelled() && !m_level.sceneAsset.empty())
 		{
 			try
 			{
@@ -71,10 +70,10 @@ namespace Assets
 				const auto split = inputs.size() / m_ranges.size();
 				const auto rangeInputs = bFirstRange ? inputs.first(split) : inputs.subspan(split);
 				const auto rangeOutputs = bFirstRange ? outputs.first(split) : outputs.subspan(split);
-				DecodeMeshResources(rangeInputs, m_files, rangeOutputs);
+				DecodeMeshResources(rangeInputs, *m_publication, m_allocationBudget, rangeOutputs);
 				if (bFirstRange && !IsCancelled())
 				{
-					SceneAssetPayloadDecoder::DecodeMetadata(m_manifest, m_files, m_bImportSceneLights, *m_package);
+					DecodeSceneMetadata(m_manifest, *m_publication, m_allocationBudget, m_level.bImportSceneLights, *m_package);
 				}
 			}
 			catch (...)
@@ -88,15 +87,15 @@ namespace Assets
 
 	void SceneLoadRun::SelectActiveCamera()
 	{
-		if (m_sceneCamera == kUseLevelCamera)
+		if (m_level.sceneCamera == kUseLevelCamera)
 		{
 			return;
 		}
 		auto cameras = std::span(m_package->cameras).subspan(1);
-		if (m_sceneCamera)
+		if (m_level.sceneCamera)
 		{
-			cameras[*m_sceneCamera].desc = m_package->cameras.front().desc;
-			m_package->activeCamera = static_cast<std::size_t>(*m_sceneCamera) + 1;
+			cameras[*m_level.sceneCamera].desc = m_package->cameras.front().desc;
+			m_package->activeCamera = static_cast<std::size_t>(*m_level.sceneCamera) + 1;
 		}
 		else if (!cameras.empty())
 		{
@@ -109,7 +108,7 @@ namespace Assets
 		LevelParsing::ValidateSkyTexture(m_package->sky);
 		SelectActiveCamera();
 		AssembleSceneMeshes(m_manifest, *m_package, m_allocationBudget);
-		ApplySceneObjectOverrides(m_objectOverrides, m_manifest, m_package->meshes);
+		ApplySceneObjectOverrides(m_level.objects, m_manifest, m_package->meshes);
 		std::ranges::sort(m_manifest.materialVariantMappings, {}, &CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
 		m_package->materialSources = std::move(m_manifest.materialAssetReferences);
 		m_package->materialVariantMappings = std::move(m_manifest.materialVariantMappings);

@@ -1,26 +1,13 @@
-#include "PCH.h"
 #include "Diagnostics/ExternalToolActivity.h"
 
 #include <Windows.h>
 
-bool ExternalToolActivity::IsCaptureProviderLoaded(ExternalCaptureProvider provider) noexcept
+bool ExternalToolActivity::HasGraphicsCapture(ExternalCaptureProvider allowedProvider) noexcept
 {
-	switch (provider)
-	{
-		case ExternalCaptureProvider::Pix:
-			return GetModuleHandleW(L"WinPixGpuCapturer.dll") != nullptr;
-		case ExternalCaptureProvider::RenderDoc:
-			return GetModuleHandleW(L"renderdoc.dll") != nullptr;
-		case ExternalCaptureProvider::NsightGraphics:
-			return GetModuleHandleW(L"ngfx-capture-injection.dll") != nullptr || GetModuleHandleW(L"ngfx-capture-interception.dll") != nullptr;
-		default:
-			return false;
-	}
-}
-
-bool ExternalToolActivity::HasGraphicsCapture() noexcept
-{
-	return IsCaptureProviderLoaded(ExternalCaptureProvider::Pix) || IsCaptureProviderLoaded(ExternalCaptureProvider::RenderDoc) || IsCaptureProviderLoaded(ExternalCaptureProvider::NsightGraphics);
+	const bool bPix = allowedProvider != ExternalCaptureProvider::Pix && GetModuleHandleW(L"WinPixGpuCapturer.dll") != nullptr;
+	const bool bRenderDoc = allowedProvider != ExternalCaptureProvider::RenderDoc && GetModuleHandleW(L"renderdoc.dll") != nullptr;
+	const bool bNsight = GetModuleHandleW(L"ngfx-capture-injection.dll") != nullptr || GetModuleHandleW(L"ngfx-capture-interception.dll") != nullptr;
+	return bPix || bRenderDoc || bNsight;
 }
 
 bool ExternalToolActivity::HasTrace() noexcept

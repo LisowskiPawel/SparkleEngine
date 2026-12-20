@@ -17,6 +17,7 @@ class Window;
 struct RhiDeviceLaunch;
 struct RendererExecutionConfig;
 struct RenderExecutionRequest;
+class RhiExternalCapture;
 struct ViewportFrameProducts;
 
 class RendererExecutionContext final
@@ -42,7 +43,7 @@ private:
 	std::unique_ptr<RendererHost> m_rendererHost;
 	std::unique_ptr<FramePipeline> m_pipeline;
 	enkiTaskScheduler* m_externalFrameScheduler = nullptr;
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	RhiExternalCapture* m_externalCapture = nullptr;
-#endif
+	#endif
 };

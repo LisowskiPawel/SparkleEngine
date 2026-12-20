@@ -5,6 +5,8 @@
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <algorithm>
+#include <array>
+#include <utility>
 
 namespace Filesystem
 {
@@ -18,27 +20,17 @@ namespace Filesystem
 		return GetCookedAssetRootPath() / "ShaderSymbols";
 	}
 
-	std::filesystem::path GetGlobalShaderMapPath()
-	{
-		return BuildGlobalShaderMapPath(GetCookedShaderRootPath());
-	}
-
-	std::filesystem::path GetCookedShaderLibraryPath()
-	{
-		return BuildCookedShaderLibraryPath(GetCookedShaderRootPath());
-	}
-
 	std::filesystem::path GetCookedTextureRootPath()
 	{
 		return GetCookedAssetRootPath() / "Textures";
 	}
 
-	std::filesystem::path BuildGlobalShaderMapPath(const std::filesystem::path& cookedShaderRootPath)
+	std::filesystem::path GetGlobalShaderMapPath(const std::filesystem::path& cookedShaderRootPath)
 	{
 		return Paths::Normalize(cookedShaderRootPath / "GlobalShaderMap.smap");
 	}
 
-	std::filesystem::path BuildCookedShaderLibraryPath(const std::filesystem::path& cookedShaderRootPath)
+	std::filesystem::path GetCookedShaderLibraryPath(const std::filesystem::path& cookedShaderRootPath)
 	{
 		return Paths::Normalize(cookedShaderRootPath / "CookedShaderLibrary.slib");
 	}
@@ -60,9 +52,9 @@ namespace Paths
 		return !bContainsFieldDelimiter && std::ranges::none_of(path, [](const auto& part) { return part == L"." || part == L".."; });
 	}
 
-	std::filesystem::path CookedSceneAsset(const std::filesystem::path& sceneAsset)
+	std::filesystem::path CookedSceneAsset(const std::filesystem::path& sceneAsset, const std::filesystem::path& cookedRoot)
 	{
-		const auto root = Filesystem::GetCookedAssetRootPath() / "SceneManifests";
+		const auto root = cookedRoot / "SceneManifests";
 		auto path = root / sceneAsset;
 		path += ".sscn";
 		const bool bValidName = IsSceneAssetName(sceneAsset);
@@ -74,23 +66,20 @@ namespace Paths
 		return path;
 	}
 
-	std::filesystem::path CookedMeshAsset(std::uint64_t meshAssetId)
+	std::filesystem::path CookedResource(CookedResourceKind kind, std::uint64_t id, const std::filesystem::path& cookedRoot)
 	{
-		return Filesystem::GetCookedAssetRootPath() / "Meshes" / (Formatting::FormatHexUInt64(meshAssetId) + ".smsh");
-	}
-
-	std::filesystem::path CookedMaterialAsset(std::uint64_t materialAssetId)
-	{
-		return Filesystem::GetCookedAssetRootPath() / "Materials" / (Formatting::FormatHexUInt64(materialAssetId) + ".smat");
-	}
-
-	std::filesystem::path CookedSkeletonAsset(std::uint64_t skeletonAssetId)
-	{
-		return Filesystem::GetCookedAssetRootPath() / "Skeletons" / (Formatting::FormatHexUInt64(skeletonAssetId) + ".sskel");
-	}
-
-	std::filesystem::path CookedAnimationAsset(std::uint64_t animationAssetId)
-	{
-		return Filesystem::GetCookedAssetRootPath() / "Animations" / (Formatting::FormatHexUInt64(animationAssetId) + ".sanim");
+		static constexpr std::array layouts{
+			std::pair{"Meshes", ".smsh"},
+			std::pair{"Materials", ".smat"},
+			std::pair{"Skeletons", ".sskel"},
+			std::pair{"Animations", ".sanim"},
+		};
+		const auto index = static_cast<std::size_t>(kind);
+		if (index >= layouts.size())
+		{
+			throw Diagnostics::Error("Invalid cooked resource kind.");
+		}
+		const auto [directory, extension] = layouts[index];
+		return cookedRoot / directory / (Formatting::FormatHexUInt64(id) + extension);
 	}
 }

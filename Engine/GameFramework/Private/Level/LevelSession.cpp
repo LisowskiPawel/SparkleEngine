@@ -13,13 +13,15 @@
 #include <exception>
 
 LevelSession::LevelSession(GameWorld& world, enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop) :
-    m_gameWorld(world),
-    m_levelRegistry(std::make_unique<LevelRegistry>(Filesystem::GetProjectPath())),
-    m_io(io),
-    m_cpu(cpu),
-    m_stop(parentStop)
+	m_gameWorld(world),
+	m_levelRegistry(std::make_unique<LevelRegistry>(Filesystem::GetProjectPath())),
+	m_io(io),
+	m_cpu(cpu),
+	m_stop(parentStop)
 {
-	InitializeStartupLevel();
+	std::string startupLevel;
+	Environment::TryGetVariable("SPARKLE_STARTUP_LEVEL", startupLevel);
+	RequestLevelChange(startupLevel.empty() ? std::string_view("Empty") : std::string_view(startupLevel));
 }
 
 LevelSession::~LevelSession() noexcept
@@ -29,13 +31,6 @@ LevelSession::~LevelSession() noexcept
 	{
 		m_gameWorld.RetireLevel();
 	}
-}
-
-void LevelSession::InitializeStartupLevel() noexcept
-{
-	std::string requestedName;
-	Environment::TryGetVariable("SPARKLE_STARTUP_LEVEL", requestedName);
-	RequestLevelChange(requestedName.empty() ? std::string_view("Empty") : std::string_view(requestedName));
 }
 
 std::vector<std::string> LevelSession::GetRegisteredLevelNames() const
@@ -55,7 +50,7 @@ bool LevelSession::HasActiveLevel() const noexcept
 
 bool LevelSession::IsLevelChangeInProgress() const noexcept
 {
-	return m_level && !m_gameWorld.HasPublishedLevel();
+	return m_load || m_gameWorld.IsInstallingLevel();
 }
 
 void LevelSession::RequestLevelChange(std::string_view requestedLevelName) noexcept
@@ -136,6 +131,10 @@ void LevelSession::StartLevelChange(LevelAsset& requestedLevel) noexcept
 	{
 		RejectLevelLoad(error.what());
 	}
+	catch (...)
+	{
+		RejectLevelLoad("Unknown scene load failure.");
+	}
 }
 
 void LevelSession::RejectLevelLoad(std::string diagnostic) noexcept
@@ -145,27 +144,20 @@ void LevelSession::RejectLevelLoad(std::string diagnostic) noexcept
 	m_level = nullptr;
 }
 
-bool LevelSession::ShouldCancelLoad() const noexcept
-{
-	return m_pendingLevelChange || m_stop.stop_requested();
-}
-
 void LevelSession::CompleteLevelChange() noexcept
 {
 	try
 	{
-		if (m_load)
+		const bool bCancel = m_pendingLevelChange || m_stop.stop_requested();
+		if (m_load && bCancel)
 		{
-			if (ShouldCancelLoad())
-			{
-				m_load->Cancel();
-			}
-			if (!m_load->IsSettled())
-			{
-				return;
-			}
+			m_load->Cancel();
 		}
-		if (ShouldCancelLoad())
+		if (m_load && !m_load->IsSettled())
+		{
+			return;
+		}
+		if (bCancel)
 		{
 			m_load.reset();
 			RejectLevelLoad({});
@@ -201,8 +193,7 @@ bool LevelSession::CanSaveActiveLevel() const
 {
 	const bool bHasSourceDocument = HasActiveLevel() && !m_level->SourcePath.empty();
 	const bool bSessionAvailable = !m_pendingLevelChange && !m_save;
-	const bool bCanSave = bHasSourceDocument && bSessionAvailable;
-	return bCanSave && HasLevelAuthoringWorkspace();
+	return bHasSourceDocument && bSessionAvailable && HasLevelAuthoringWorkspace();
 }
 
 bool LevelSession::SaveActiveLevel() noexcept

@@ -23,7 +23,6 @@ namespace Assets
 }
 
 struct LevelDesc;
-class WorldEditCommandQueue;
 struct enkiTaskScheduler;
 
 class SPARKLE_ENGINE_API GameWorld final
@@ -37,14 +36,14 @@ public:
 	GameWorld(GameWorld&&) = delete;
 	GameWorld& operator=(GameWorld&&) = delete;
 
-	void Update(float deltaSeconds);
+	void Update(float deltaSeconds, const CameraInputIntent& cameraIntent = {});
 	RenderFrameSubmission ExtractRenderFrameSubmission(std::uint64_t frameId);
 	WorldReadView AcquireReadView() const noexcept;
 
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
-	void PublishCameraInputIntent(const CameraInputIntent& intent) noexcept;
 	WorldMaterialVariantView CaptureMaterialVariants() const;
+	// Called by the game-thread Editor. Read snapshots publish at update or save.
 	WorldEditResult SubmitEdit(WorldEditPayload payload, std::uint64_t expectedGeneration);
 
 private:
@@ -58,9 +57,7 @@ private:
 
 	std::unique_ptr<ECS::GameWorldState> m_state;
 	enkiTaskScheduler* m_frameScheduler = nullptr;
-	CameraInputIntent m_cameraInputIntent;
 	CameraNavigationSettings m_cameraNavigationSettings;
 	std::uint64_t m_generation = 1;
-	std::unique_ptr<WorldEditCommandQueue> m_editCommands;
 	std::unique_ptr<ECS::RenderFrameSubmissionExtractor> m_renderFrameSubmissionExtractor;
 };

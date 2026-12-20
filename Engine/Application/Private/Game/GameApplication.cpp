@@ -34,7 +34,7 @@ void GameApplication::Initialize(const char* windowTitle, bool bUiRenderPackets)
 	m_window = std::make_unique<Window>(windowTitle);
 	m_inputSystem = std::make_unique<InputSystem>();
 	m_inputSystem->SubscribeToWindow(*m_window);
-	m_cameraInput = std::make_unique<CameraInputIntentCollector>(*m_inputSystem, *m_window);
+	m_cameraInput = std::make_unique<CameraInputIntentCollector>(*m_inputSystem);
 
 	m_gameWorld = std::make_unique<GameWorld>(m_frameScheduler);
 	m_levelSession = std::make_unique<LevelSession>(*m_gameWorld, m_ioScheduler, m_backgroundScheduler, m_stop.get_token());
@@ -73,9 +73,8 @@ void GameApplication::UpdateFrame(const CameraInputIntent& cameraIntent, const R
 {
 	const std::uint64_t frameId = m_timer->GetFrameCount();
 	m_renderer->BeginSimulationFrame(frameId);
-	m_gameWorld->PublishCameraInputIntent(cameraIntent);
 	const float deltaSeconds = static_cast<float>(m_timer->GetDelta().count());
-	m_gameWorld->Update(deltaSeconds);
+	m_gameWorld->Update(deltaSeconds, cameraIntent);
 	m_renderer->EndSimulationFrame(frameId);
 
 	auto submission = m_gameWorld->ExtractRenderFrameSubmission(frameId);

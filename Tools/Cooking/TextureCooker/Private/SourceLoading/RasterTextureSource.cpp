@@ -1,19 +1,15 @@
-#include "PCH.h"
-
 #include "SourceLoading/TextureSource.h"
 #include "Processing/TextureProcessor.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <stb_image.h>
 
-#include <cstring>
 #include <memory>
 
 using namespace DirectX;
 
 TextureSource LoadRasterTextureSource(std::span<const std::uint8_t> bytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
-	TextureSource source;
 	int width = 0;
 	int height = 0;
 	int channels = 0;
@@ -27,7 +23,7 @@ TextureSource LoadRasterTextureSource(std::span<const std::uint8_t> bytes, const
 	const auto format = bSixteenBit ? DXGI_FORMAT_R16G16B16A16_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
 	const auto metadata = MakeFlatTextureMetadata(width, height, format);
 	const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), policy);
-	source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
+	TextureSource source{.ProcessingMemory = processingMemory.Acquire(requiredMemory)};
 
 	void* decodedPixels = nullptr;
 	if (bSixteenBit)

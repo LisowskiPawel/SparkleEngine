@@ -15,6 +15,6 @@ namespace Assets
 
 	namespace MeshAssetLoader
 	{
-		SPARKLE_ASSETS_API std::shared_ptr<const Mesh> Decode(std::span<const std::uint8_t> bytes, CookedAssetId assetId, CookedMeshAssetKind expectedKind, CookedAssetAllocationBudget& budget);
+		SPARKLE_ASSETS_API std::shared_ptr<const Mesh> Decode(std::span<const std::uint8_t> bytes, CookedAssetId assetId, SceneMeshKind expectedKind, CookedAssetAllocationBudget& budget);
 	}
 }

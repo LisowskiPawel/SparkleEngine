@@ -12,13 +12,18 @@ namespace Process
 		throw Diagnostics::Error(std::string(operation) + ": " + boost::system::system_category().message(static_cast<int>(error)));
 	}
 
+	void RequireWindowsProcessOperation(bool bSucceeded, const char* operation)
+	{
+		if (!bSucceeded)
+		{
+			ThrowWindowsProcessError(operation);
+		}
+	}
+
 	int ReadChildExitCode(HANDLE child)
 	{
 		DWORD code = 0;
-		if (!GetExitCodeProcess(child, &code))
-		{
-			ThrowWindowsProcessError("Failed to read the child exit code");
-		}
+		RequireWindowsProcessOperation(GetExitCodeProcess(child, &code) != FALSE, "Failed to read the child exit code");
 		return static_cast<int>(code);
 	}
 
@@ -44,10 +49,7 @@ namespace Process
 		}
 
 		const Windows::Handle cancel(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-		if (!cancel)
-		{
-			ThrowWindowsProcessError("Failed to create the child cancellation event");
-		}
+		RequireWindowsProcessOperation(static_cast<bool>(cancel), "Failed to create the child cancellation event");
 		const std::stop_callback wake(request.Cancellation, [event = cancel.get()]() noexcept { SetEvent(event); });
 		if (request.ReadinessValue)
 		{
@@ -64,6 +66,7 @@ namespace Process
 		const bool bChildOwned = child.Process && child.Job;
 		if (bChildOwned && !TerminateOwnedWindowsProcess(child))
 		{
+			result.bTreeSettled = false;
 			if (!result.FailureReason.empty())
 			{
 				result.FailureReason += " ";
@@ -107,7 +110,7 @@ namespace Process
 	bool ChildProcessResult::Succeeded() const noexcept
 	{
 		const bool bCompleted = bReady || ExitCode == 0;
-		const bool bAccepted = bLaunched && !bCancelled;
+		const bool bAccepted = ProcessId != 0 && !bCancelled;
 		const bool bSucceeded = bCompleted && FailureReason.empty();
 		return bAccepted && bSucceeded;
 	}

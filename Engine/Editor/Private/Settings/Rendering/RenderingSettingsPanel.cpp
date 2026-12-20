@@ -1,74 +1,97 @@
 #include "Settings/Rendering/RenderingSettingsPanel.h"
 
+#include "Core/Public/Strings/StringUtils.h"
 #include "Settings/Rendering/ExposureSettingsEditor.h"
 #include "Settings/Rendering/RenderingSettingsUi.h"
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-  #include "Viewport/ExternalCapture/ExternalCaptureSettingsSection.h"
-#endif
 
 #include <imgui.h>
 
 using State = EngineRenderingSettingsState;
 using namespace RenderingSettingsUi;
 
-static void DrawPresentationSettings(EngineRenderingSettingsController& settings, const char* filter)
+static bool BeginRenderingSection(std::string_view filter, const char* heading, std::string_view keywords, bool& bFoundSection)
 {
+	const bool bMatches = Strings::ContainsIgnoreCase(heading, filter) || Strings::ContainsIgnoreCase(keywords, filter);
+	if (!bMatches)
+	{
+		return false;
+	}
+	bFoundSection = true;
+	constexpr auto flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_SpanAvailWidth;
+	return ImGui::TreeNodeEx(heading, flags);
+}
+
+static bool DrawPresentationSettings(State& draft, std::string_view filter, bool& bFoundSection)
+{
+	bool bEdited = false;
 	constexpr ComboOption<EngineToneMapper> toneMappers[] = {
-	    {"Reinhard", EngineToneMapper::Reinhard},
-	    {"ACES approximate", EngineToneMapper::AcesApprox},
-	    {"ACES fitted filmic", EngineToneMapper::AcesFilmic}};
+		{"Reinhard", EngineToneMapper::Reinhard},
+		{"ACES approximate", EngineToneMapper::AcesApprox},
+		{"ACES fitted filmic", EngineToneMapper::AcesFilmic}
+	};
 	constexpr ComboOption<EUpscalerProviderKind> providers[] = {{"Linear", EUpscalerProviderKind::Linear}, {"NVIDIA DLSS", EUpscalerProviderKind::NvidiaDlss}};
 	constexpr ComboOption<EUpscalerQualityMode> qualityModes[] = {
-	    {"Native AA", EUpscalerQualityMode::NativeAA},
-	    {"Quality", EUpscalerQualityMode::Quality},
-	    {"Balanced", EUpscalerQualityMode::Balanced},
-	    {"Performance", EUpscalerQualityMode::Performance},
-	    {"Ultra performance", EUpscalerQualityMode::UltraPerformance}};
+		{"Native AA", EUpscalerQualityMode::NativeAA},
+		{"Quality", EUpscalerQualityMode::Quality},
+		{"Balanced", EUpscalerQualityMode::Balanced},
+		{"Performance", EUpscalerQualityMode::Performance},
+		{"Ultra performance", EUpscalerQualityMode::UltraPerformance}
+	};
 
-	if (BeginSettingsCategory(filter, "Display", "vsync high-performance adapter gpu"))
+	if (BeginRenderingSection(filter, "Display", "vsync high-performance adapter gpu", bFoundSection))
 	{
-		DrawBoolean("VSync", settings, &State::bVSync);
-		DrawBoolean("Prefer high-performance adapter", settings, &State::bPreferHighPerformanceAdapter);
+		bEdited |= ImGui::Checkbox("VSync", &draft.bVSync);
+		bEdited |= ImGui::Checkbox("Prefer high-performance adapter", &draft.bPreferHighPerformanceAdapter);
+		ImGui::TreePop();
 	}
-	const bool bExposureOpen = BeginSettingsCategory(filter, "Exposure", "automatic manual metering downsample pyramid compensation ev luminance min max adapt speed");
-	if (bExposureOpen)
+	if (BeginRenderingSection(filter, "Exposure", "exposure mode manual automatic metering histogram downsample pyramid compensation ev luminance minimum maximum adaptation", bFoundSection))
 	{
-		ExposureSettingsEditor::DrawSettings(settings);
+		bEdited |= ExposureSettingsEditor::DrawSettings(draft);
+		ImGui::TreePop();
 	}
-	if (BeginSettingsCategory(filter, "Tone Mapping", "aces reinhard filmic"))
+	if (BeginRenderingSection(filter, "Tone Mapping", "tone mapper aces reinhard filmic", bFoundSection))
 	{
-		DrawOption("Tone mapper", settings, &State::ToneMapper, toneMappers);
+		bEdited |= SelectOption("Tone mapper", draft.ToneMapper, toneMappers);
+		ImGui::TreePop();
 	}
-	if (BeginSettingsCategory(filter, "Upscaling", "bilinear dlss quality native aa balanced performance"))
+	if (BeginRenderingSection(filter, "Upscaling", "provider linear dlss quality native aa balanced performance", bFoundSection))
 	{
-		DrawOption("Provider", settings, &State::UpscalerProvider, providers);
-		DrawOption("Quality mode", settings, &State::UpscalerQualityMode, qualityModes);
+		bEdited |= SelectOption("Provider", draft.UpscalerProvider, providers);
+		bEdited |= SelectOption("Quality mode", draft.UpscalerQualityMode, qualityModes);
+		ImGui::TreePop();
 	}
+	return bEdited;
 }
 
-static void DrawSceneRenderingSettings(EngineRenderingSettingsController& settings, const char* filter)
+static bool DrawSceneRenderingSettings(State& draft, std::string_view filter, bool& bFoundSection)
 {
+	bool bEdited = false;
 	constexpr ComboOption<GBufferAlgorithm> algorithms[] = {{"Rasterized", GBufferAlgorithm::Rasterized}, {"Ray tracing", GBufferAlgorithm::RayTracing}};
 	constexpr ComboOption<EngineRayReconstructionMode> reconstructionModes[] = {
-	    {"Off", EngineRayReconstructionMode::Off},
-	    {"NVIDIA DLSS Ray Reconstruction", EngineRayReconstructionMode::NvidiaDlssRayReconstruction}};
+		{"Off", EngineRayReconstructionMode::Off},
+		{"NVIDIA DLSS Ray Reconstruction", EngineRayReconstructionMode::NvidiaDlssRayReconstruction}
+	};
 
-	if (BeginSettingsCategory(filter, "Geometry", "gbuffer ray tracing mesh auto batching"))
+	if (BeginRenderingSection(filter, "Geometry", "gbuffer rasterized ray tracing mesh auto batching", bFoundSection))
 	{
-		DrawOption("GBuffer algorithm", settings, &State::SelectedGBufferAlgorithm, algorithms);
-		DrawBoolean("Mesh auto batching", settings, &State::bMeshAutoBatching);
+		bEdited |= SelectOption("GBuffer algorithm", draft.SelectedGBufferAlgorithm, algorithms);
+		bEdited |= ImGui::Checkbox("Mesh auto batching", &draft.bMeshAutoBatching);
+		ImGui::TreePop();
 	}
-	if (BeginSettingsCategory(filter, "Ray Reconstruction", "dlss indirect specular diffuse"))
+	if (BeginRenderingSection(filter, "Ray Reconstruction", "mode dlss", bFoundSection))
 	{
-		DrawOption("Mode", settings, &State::RayReconstructionMode, reconstructionModes);
+		bEdited |= SelectOption("Mode", draft.RayReconstructionMode, reconstructionModes);
+		ImGui::TreePop();
 	}
-	if (BeginSettingsCategory(filter, "Ray Tracing Scene", "tlas refit acceleration structure"))
+	if (BeginRenderingSection(filter, "Ray Tracing Scene", "tlas refit acceleration structure", bFoundSection))
 	{
-		DrawBoolean("Refit TLAS", settings, &State::bRefitTlas);
+		bEdited |= ImGui::Checkbox("Refit TLAS", &draft.bRefitTlas);
+		ImGui::TreePop();
 	}
+	return bEdited;
 }
 
-void DrawRenderingSettings(EngineRenderingSettingsController& settings, bool bDisableInteraction, const char* filterText)
+void DrawRenderingSettings(EngineRenderingSettingsController& settings, bool bDisableInteraction, std::string_view filter)
 {
 	if (!settings.GetLastError().empty())
 	{
@@ -76,11 +99,21 @@ void DrawRenderingSettings(EngineRenderingSettingsController& settings, bool bDi
 		ImGui::Dummy(ImVec2(0.0f, 4.0f));
 	}
 	ImGui::BeginDisabled(bDisableInteraction);
-	DrawPresentationSettings(settings, filterText);
-	DrawSceneRenderingSettings(settings, filterText);
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	DrawExternalCaptureSettingsSection(settings, filterText);
-#endif
+	State draft = settings.GetState();
+	bool bFoundSection = false;
+	ImGui::PushID(filter.empty() ? "AllSettings" : "FilteredSettings");
+	bool bEdited = DrawPresentationSettings(draft, filter, bFoundSection);
+	bEdited |= DrawSceneRenderingSettings(draft, filter, bFoundSection);
+	ImGui::PopID();
+
+	if (!bFoundSection)
+	{
+		ImGui::TextDisabled("No matching rendering settings.");
+	}
 
 	ImGui::EndDisabled();
+	if (bEdited)
+	{
+		settings.Commit(draft);
+	}
 }

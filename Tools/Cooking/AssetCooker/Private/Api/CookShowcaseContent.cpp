@@ -29,7 +29,7 @@ AssetCookerResult CookShowcaseContent(const AssetCookerRequest& request)
 		const auto scratch = tools.ToolScratchDirectory("AssetCooker", request.toolProfile);
 		if (request.scope == AssetCookScope::Textures)
 		{
-			const auto worker = tools.ToolTargetOutputs("TextureCooker", request.toolProfile).BinaryDirectory / "TextureCooker.exe";
+			const auto worker = tools.ToolBinaryDirectory("TextureCooker", request.toolProfile) / "TextureCooker.exe";
 			return {.exitCode = CookTextures(plan, scratch, worker) ? 0 : 1};
 		}
 		CookSceneAssets(plan, scratch);

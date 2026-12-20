@@ -7,10 +7,9 @@
 
 namespace SparkleTools
 {
-	int RunToolMain(int argc, char** argv, ToolMain& runTool)
+	int RunToolMain(ToolMain& runTool)
 	{
 		Threading::SetCurrentThreadRole(L"Sparkle.ToolMain");
-#if defined(_WIN32)
 		auto arguments = CommandLine::ReadProcessArguments();
 		std::vector<char*> argumentPointers;
 		argumentPointers.reserve(arguments.size() + 1);
@@ -19,9 +18,6 @@ namespace SparkleTools
 			argumentPointers.push_back(argument.data());
 		}
 		argumentPointers.push_back(nullptr);
-		argc = static_cast<int>(arguments.size());
-		argv = argumentPointers.data();
-#endif
-		return runTool(argc, argv);
+		return runTool(static_cast<int>(arguments.size()), argumentPointers.data());
 	}
 }

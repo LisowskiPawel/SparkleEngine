@@ -1,13 +1,9 @@
-#include "PCH.h"
-
 #include "SourceLoading/TextureSource.h"
 #include "Processing/TextureProcessor.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <tinyexr.h>
 
-#include <cstdlib>
-#include <cstring>
 #include <memory>
 
 using namespace DirectX;
@@ -41,9 +37,8 @@ namespace ExrSourceLoading
 TextureSource LoadExrTextureSource(std::span<const std::uint8_t> bytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
 	const auto metadata = ExrSourceLoading::ReadMetadata(bytes);
-	TextureSource source;
 	const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), policy);
-	source.ProcessingMemory = processingMemory.Acquire(requiredMemory);
+	TextureSource source{.ProcessingMemory = processingMemory.Acquire(requiredMemory)};
 
 	int width = 0;
 	int height = 0;

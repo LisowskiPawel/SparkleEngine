@@ -1,39 +1,30 @@
-#include "Level/CameraSectionParser.h"
+#include "Level/LevelSections.h"
+#include "Level/LevelTextFields.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <algorithm>
-#include <array>
 #include <ostream>
 
 namespace LevelParsing
 {
-	struct CameraField final
+	template <typename Camera, typename Field> static void CameraFields(Camera& camera, Field&& field)
 	{
-		std::string_view Key;
-		float CameraDesc::* Value;
-	};
+		field("Position", camera.position);
+		field("YawRadians", camera.yawRadians);
+		field("PitchRadians", camera.pitchRadians);
+		field("FovYDegrees", camera.fovYDegrees);
+		field("NearZ", camera.nearZ);
+		field("FarZ", camera.farZ);
+	}
 
-	static constexpr std::array kCameraFields{
-	    CameraField{"YawRadians", &CameraDesc::yawRadians},
-	    CameraField{"PitchRadians", &CameraDesc::pitchRadians},
-	    CameraField{"FovYDegrees", &CameraDesc::fovYDegrees},
-	    CameraField{"NearZ", &CameraDesc::nearZ},
-	    CameraField{"FarZ", &CameraDesc::farZ}};
-
-	void ParseCameraSectionField(std::string_view key, std::string_view value, LevelDesc& levelDesc)
+	void ParseCameraSectionField(std::string_view key, std::string_view value, LevelDesc& description)
 	{
-		if (key == "Position")
-		{
-			levelDesc.cameraDesc.position = ParseFloat3(value, key);
-			return;
-		}
-		const auto field = std::ranges::find(kCameraFields, key, &CameraField::Key);
-		if (field == kCameraFields.end())
+		LevelFieldReader read{key, value};
+		CameraFields(description.cameraDesc, read);
+		if (!read.bRead)
 		{
 			throw Diagnostics::Error("Unsupported camera field: " + std::string(key));
 		}
-		levelDesc.cameraDesc.*field->Value = ParseFloat(value, key);
 	}
 
 	void ValidateCameraSection(const LevelDesc& levelDesc)
@@ -51,13 +42,8 @@ namespace LevelParsing
 
 	void WriteCameraSection(std::ostream& output, const LevelDesc& levelDesc)
 	{
-		const auto& camera = levelDesc.cameraDesc;
-		const auto& position = camera.position;
-		output << "[Camera]\nPosition = " << position.x << ", " << position.y << ", " << position.z << '\n';
-		for (const auto& field : kCameraFields)
-		{
-			output << field.Key << " = " << camera.*field.Value << '\n';
-		}
+		output << "[Camera]\n";
+		CameraFields(levelDesc.cameraDesc, LevelFieldWriter{output});
 		output << '\n';
 	}
 }

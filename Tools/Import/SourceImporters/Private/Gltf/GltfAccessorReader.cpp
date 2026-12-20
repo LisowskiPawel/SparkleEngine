@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Gltf/GltfAccessorReader.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -49,6 +47,11 @@ namespace GltfAccessorReader
 			throw Diagnostics::Error("Cannot decode glTF index accessor data.");
 		}
 		return indices;
+	}
+
+	float ReadFloat(const cgltf_accessor* accessor, std::size_t index)
+	{
+		return ReadFloatElement<1>(accessor, index)[0];
 	}
 
 	DirectX::XMFLOAT2 ReadFloat2(const cgltf_accessor* accessor, std::size_t index)

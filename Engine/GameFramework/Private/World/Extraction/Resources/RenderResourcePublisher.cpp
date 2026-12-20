@@ -1,30 +1,21 @@
-#include "PCH.h"
 #include "World/Extraction/Resources/RenderResourcePublisher.h"
 
 #include "GameFramework/Public/World/SkyEnvironment.h"
 #include "World/Resources/LevelResources.h"
 
-#include <string_view>
-
 namespace ECS
 {
 	void RenderResourcePublisher::Publish(
-	    std::span<const SceneMeshInstanceGroupData> instanceGroups,
-	    const std::optional<SkyEnvironment>& sky,
-	    const LevelResources* resources,
-	    RenderSceneDelta& delta)
+		std::span<const SceneMeshInstanceGroupKind> instanceGroups,
+		const std::optional<SkyEnvironment>& sky,
+		const LevelResources* resources,
+		RenderSceneDelta& delta)
 	{
 		const auto sceneIdentity = static_cast<std::uint32_t>(delta.SceneGeneration);
 		if (delta.bResetScene)
 		{
 			delta.InstanceGroups.assign(instanceGroups.begin(), instanceGroups.end());
 			delta.Materials = resources ? resources->CaptureMaterials(sceneIdentity) : RenderMaterialTable{};
-		}
-		const std::string_view previousPath = m_sky ? std::string_view(m_sky->skyTexture.texturePath) : std::string_view{};
-		const std::string_view currentPath = sky ? std::string_view(sky->skyTexture.texturePath) : std::string_view{};
-		if (resources && (delta.bResetScene || currentPath != previousPath))
-		{
-			delta.Textures = resources->CaptureTextures(currentPath, sceneIdentity);
 		}
 		PublishSky(sky, delta);
 	}
@@ -52,6 +43,6 @@ namespace ECS
 		}
 
 		return left->bEnabled == right->bEnabled && left->color.x == right->color.x && left->color.y == right->color.y && left->color.z == right->color.z && left->brightness == right->brightness
-		    && left->skyTexture.texturePath == right->skyTexture.texturePath && left->skyTexture.textureGroup == right->skyTexture.textureGroup;
+			&& left->skyTexture.texturePath == right->skyTexture.texturePath && left->skyTexture.textureGroup == right->skyTexture.textureGroup;
 	}
 }

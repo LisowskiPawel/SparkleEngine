@@ -16,8 +16,6 @@ struct GpuMeshPreparedData final
 	DirectX::XMFLOAT3 LocalBoundsMin = {};
 	DirectX::XMFLOAT3 LocalBoundsMax = {};
 	std::vector<RayTracingHitVertex> RayTracingVertices;
-	std::vector<std::uint32_t> RayTracingIndices;
-	std::vector<VertexSkinInfluence> SkinInfluences;
 	std::vector<VertexSkinInfluenceData> GpuSkinInfluences;
 	bool bHasLocalBounds = false;
 

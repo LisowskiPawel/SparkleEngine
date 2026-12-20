@@ -11,9 +11,8 @@ static ConsoleCommandResult RecompileShaders(bool bGenerateSymbols, std::stop_to
 {
 	const auto& workspace = Filesystem::GetWorkspaceRootPath();
 	const auto outputs = SparkleTools::ResolveToolOutputPaths(workspace);
-	const auto shaderCompiler = outputs.ToolTargetOutputs("ShaderCompiler", SPARKLE_EDITOR_TOOL_PROFILE);
 	Process::ChildProcessRequest request;
-	request.ExecutablePath = shaderCompiler.BinaryDirectory / "ShaderCompiler.exe";
+	request.ExecutablePath = outputs.ToolBinaryDirectory("ShaderCompiler", SPARKLE_EDITOR_TOOL_PROFILE) / "ShaderCompiler.exe";
 	request.WorkingDirectory = SparkleTools::ShowcaseDirectory(workspace);
 	request.LogPath = Filesystem::GetProductUserStatePaths().LogsRoot / "ShaderCompile.txt";
 	request.Cancellation = cancellation;
@@ -28,7 +27,7 @@ static ConsoleCommandResult RecompileShaders(bool bGenerateSymbols, std::stop_to
 	{
 		return ConsoleCommandResult::Success(bGenerateSymbols ? "Shaders recompiled with private symbols. See ShaderCompile.txt for the export path." : "Shaders recompiled.");
 	}
-	if (result.StartFailure == Process::ChildProcessStartFailure::ExecutableNotFound)
+	if (result.bExecutableNotFound)
 	{
 		return ConsoleCommandResult::Error("Build ShaderCompiler for " SPARKLE_EDITOR_TOOL_PROFILE " before recompiling from Editor. " + result.FailureReason);
 	}

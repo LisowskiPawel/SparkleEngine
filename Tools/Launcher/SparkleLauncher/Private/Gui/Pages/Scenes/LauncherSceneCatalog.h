@@ -1,19 +1,18 @@
 #pragma once
 
-#include <QtWidgets/QWidget>
+#include <QtWidgets/QScrollArea>
 
 #include <filesystem>
 #include <string>
 
 class QLabel;
 class QPushButton;
-class QVBoxLayout;
 
 namespace SparkleLauncher
 {
 	class SceneGrid;
 
-	class LauncherSceneCatalog final : public QWidget
+	class LauncherSceneCatalog final : public QScrollArea
 	{
 		Q_OBJECT
 
@@ -22,15 +21,16 @@ namespace SparkleLauncher
 		void Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi);
 		void SetBusy(bool bBusy);
 
+		bool IsBusy() const noexcept { return m_bBusy; }
+
 	signals:
 		void ReloadRequested();
 		void LevelRequested(const QString& id, bool bSync);
 
 	private:
 		const std::filesystem::path& m_workspace;
-		QLabel* m_error;
-		QPushButton* m_reload;
-		QVBoxLayout* m_layout;
+		QLabel* m_error = nullptr;
+		QPushButton* m_reload = nullptr;
 		SceneGrid* m_grid = nullptr;
 		bool m_bBusy = false;
 	};

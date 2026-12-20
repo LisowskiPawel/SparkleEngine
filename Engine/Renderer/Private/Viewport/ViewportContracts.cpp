@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 RenderOutputFlags operator|(RenderOutputFlags lhs, RenderOutputFlags rhs) noexcept
@@ -35,11 +34,6 @@ bool RenderViewportExtent::operator==(const RenderViewportExtent& other) const n
 RenderViewSelectionToken::operator bool() const noexcept
 {
 	return Value != 0;
-}
-
-ViewportCaptureResult::operator bool() const noexcept
-{
-	return Status == ViewportCaptureStatus::Succeeded;
 }
 
 ViewportCaptureId::operator bool() const noexcept

@@ -1,95 +1,77 @@
-"""Build the LPS Head's UV-seamed mesh with source-position smooth normals."""
+"""Reconstruct the pinned head's position-smoothed, UV-split triangle mesh."""
 
-from __future__ import annotations
-
-import math
-from collections.abc import Iterable
 from dataclasses import dataclass
-from itertools import chain
+from hashlib import sha256
+from itertools import pairwise
+from math import sqrt
+from pathlib import Path
 
-
-MINIMUM_NORMAL_LENGTH_SQUARED = 1.0e-16
-
-
-def normalized(value: Iterable[float], context: str) -> tuple[float, float, float]:
-    components = tuple(value)
-    length = math.sqrt(sum(component * component for component in components))
-    if not math.isfinite(length) or length <= 1.0e-8:
-        raise ValueError(f"Normal has no usable direction for {context}.")
-    return tuple(component / length for component in components)
-
-
-def polygon_normal(vertices: Iterable[tuple[float, float, float]]) -> list[float]:
-    normal = [0.0, 0.0, 0.0]
-    remaining = iter(vertices)
-    first = next(remaining)
-    current = first
-    for following in chain(remaining, (first,)):
-        normal[0] += (current[1] - following[1]) * (current[2] + following[2])
-        normal[1] += (current[2] - following[2]) * (current[0] + following[0])
-        normal[2] += (current[0] - following[0]) * (current[1] + following[1])
-        current = following
-    return normal
+SOURCE_SHA256 = "762544f36d38048ac1ea6ff3f2438171d516d32c44d126756664d0fccbbe1553"
 
 
 @dataclass
 class HeadMesh:
-    positions: list[tuple[float, float, float]]
-    normals: list[tuple[float, float, float]]
+    positions: list[tuple[float, ...]]
+    normals: list[tuple[float, ...]]
     texcoords: list[tuple[float, float]]
     indices: list[int]
 
 
-class HeadMeshBuilder:
-    """Borrow complete source streams and own interning and normal accumulation."""
+def read_publisher_obj(source: Path) -> tuple[list[tuple[float, ...]], list[tuple[float, float]], list[list[tuple[int, int]]]]:
+    payload = source.read_bytes()
+    if sha256(payload).hexdigest() != SOURCE_SHA256:
+        raise ValueError(f"Unexpected LPS Head publisher file: {source}")
 
-    def __init__(
-        self,
-        source_positions: list[tuple[float, float, float]],
-        source_texcoords: list[tuple[float, float]],
-    ) -> None:
-        self._source_positions = source_positions
-        self._source_texcoords = source_texcoords
-        self._positions: list[tuple[float, float, float]] = []
-        self._texcoords: list[tuple[float, float]] = []
-        self._indices: list[int] = []
-        self._expanded_source_positions: list[int] = []
-        self._vertex_indices: dict[tuple[int, float, float], int] = {}
-        self._accumulated_normals = [[0.0, 0.0, 0.0] for _ in source_positions]
+    positions = []
+    texcoords = []
+    quads = []
+    for line in payload.decode("utf-8").splitlines():
+        keyword, _, fields = line.partition(" ")
+        if keyword == "v":
+            positions.append(tuple(map(float, fields.split())))
+        elif keyword == "vt":
+            u, v = map(float, fields.split())
+            texcoords.append((u, 1.0 - v))
+        elif keyword == "f":
+            quad = []
+            for corner in fields.split():
+                position, texcoord = map(int, corner.split("/"))
+                quad.append((position - 1, texcoord - 1))
+            quads.append(quad)
+    return positions, texcoords, quads
 
-    def _expand_face(self, source_indices: list[tuple[int, int]]) -> list[int]:
-        face: list[int] = []
-        for position_index, texcoord_index in source_indices:
-            texcoord = self._source_texcoords[texcoord_index]
-            vertex_key = (position_index, texcoord[0], texcoord[1])
-            vertex_index = self._vertex_indices.get(vertex_key)
-            if vertex_index is None:
-                vertex_index = len(self._positions)
-                self._vertex_indices[vertex_key] = vertex_index
-                self._positions.append(self._source_positions[position_index])
-                self._texcoords.append(texcoord)
-                self._expanded_source_positions.append(position_index)
-            face.append(vertex_index)
-        return face
 
-    def append_face(self, source_indices: list[tuple[int, int]]) -> None:
-        position_indices = [source_index[0] for source_index in source_indices]
-        normal = polygon_normal(self._source_positions[index] for index in position_indices)
-        if sum(component * component for component in normal) <= MINIMUM_NORMAL_LENGTH_SQUARED:
-            return
+def polygon_normal(vertices: list[tuple[float, ...]]) -> list[float]:
+    normal = [0.0, 0.0, 0.0]
+    for current, following in pairwise([*vertices, vertices[0]]):
+        normal[0] += (current[1] - following[1]) * (current[2] + following[2])
+        normal[1] += (current[2] - following[2]) * (current[0] + following[0])
+        normal[2] += (current[0] - following[0]) * (current[1] + following[1])
+    return normal
 
-        face = self._expand_face(source_indices)
-        for position_index in position_indices:
-            accumulator = self._accumulated_normals[position_index]
-            for component in range(3):
-                accumulator[component] += normal[component]
 
-        for offset in range(1, len(face) - 1):
-            self._indices.extend((face[0], face[offset], face[offset + 1]))
+def load_mesh(source: Path) -> HeadMesh:
+    positions, texcoords, quads = read_publisher_obj(source)
+    accumulated = [[0.0, 0.0, 0.0] for _ in positions]
+    vertices = {}
+    indices = []
+    for quad in quads:
+        normal = polygon_normal([positions[position] for position, _ in quad])
+        if sum(component * component for component in normal) <= 1.0e-16:
+            continue
+        face = []
+        for position, texcoord in quad:
+            for component, value in enumerate(normal):
+                accumulated[position][component] += value
+            face.append(vertices.setdefault((position, *texcoords[texcoord]), len(vertices)))
+        a, b, c, d = face
+        indices.extend((a, b, c, a, c, d))
 
-    def finish(self) -> HeadMesh:
-        if not self._indices:
-            raise ValueError("OBJ conversion produced no triangles.")
-
-        normals = [normalized(self._accumulated_normals[position_index], f"source position {position_index + 1}") for position_index in self._expanded_source_positions]
-        return HeadMesh(self._positions, normals, self._texcoords, self._indices)
+    mesh = HeadMesh([], [], [], indices)
+    for position, u, v in vertices:
+        normal = accumulated[position]
+        length = sqrt(sum(component * component for component in normal))
+        mesh.positions.append(positions[position])
+        mesh.normals.append(tuple(component / length for component in normal))
+        mesh.texcoords.append((u, v))
+    return mesh

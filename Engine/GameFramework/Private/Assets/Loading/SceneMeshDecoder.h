@@ -7,12 +7,20 @@
 
 struct Mesh;
 
+namespace Files
+{
+	class FileSetReadScope;
+}
+
 namespace Assets
 {
 	struct SceneLoadPackage;
-	class CookedAssetFileSet;
 	class CookedAssetAllocationBudget;
 
-	void DecodeMeshResources(std::span<const CookedSceneMeshAssetRef> references, CookedAssetFileSet& files, std::span<std::shared_ptr<const Mesh>> resources);
+	void DecodeMeshResources(
+		std::span<const CookedSceneMeshAssetRef> references,
+		const Files::FileSetReadScope& files,
+		CookedAssetAllocationBudget& budget,
+		std::span<std::shared_ptr<const Mesh>> resources);
 	void AssembleSceneMeshes(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget);
 }

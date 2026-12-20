@@ -1,26 +1,14 @@
 function(sparkle_materialize_enkits_source source)
-    file(RELATIVE_PATH relative_source "${SPARKLE_REPOSITORY_ROOT}" "${source}")
-    if(IS_ABSOLUTE "${relative_source}" OR relative_source MATCHES "^\\.\\.([/\\\\]|$)")
-        message(FATAL_ERROR "enkiTS derived source escapes the workspace: '${source}'.")
-    endif()
-    foreach(file IN LISTS SPARKLE_ENKITS_REQUIRED_PATHS)
-        file(READ "${enkits_SOURCE_DIR}/${file}" contents)
+    foreach (path IN LISTS SPARKLE_ENKITS_REQUIRED_PATHS)
+        file(READ "${enkits_SOURCE_DIR}/${path}" contents)
         string(REPLACE "\r\n" "\n" contents "${contents}")
-        get_filename_component(directory "${source}/${file}" DIRECTORY)
+        get_filename_component(directory "${source}/${path}" DIRECTORY)
         file(MAKE_DIRECTORY "${directory}")
-        file(WRITE "${source}/${file}" "${contents}")
+        file(WRITE "${source}/${path}" "${contents}")
     endforeach()
-
-    execute_process(COMMAND "${GIT_EXECUTABLE}" apply --check "--directory=${relative_source}" "${_sparkle_enkits_patch}"
-        WORKING_DIRECTORY "${SPARKLE_REPOSITORY_ROOT}" RESULT_VARIABLE patch_check ERROR_VARIABLE patch_error)
-    if(NOT patch_check EQUAL 0)
-        message(FATAL_ERROR "enkiTS patch cannot apply to derived sources: ${patch_error}. Sources preserved.")
-    endif()
-    execute_process(COMMAND "${GIT_EXECUTABLE}" apply "--directory=${relative_source}" "${_sparkle_enkits_patch}"
-        WORKING_DIRECTORY "${SPARKLE_REPOSITORY_ROOT}" RESULT_VARIABLE patch_result ERROR_VARIABLE patch_error)
-    if(NOT patch_result EQUAL 0)
-        message(FATAL_ERROR "enkiTS patch failed: ${patch_error}. Sources preserved.")
-    endif()
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -c core.autocrlf=true
+            "--git-dir=${enkits_SOURCE_DIR}/.git" "--work-tree=${source}" apply --whitespace=nowarn "${_sparkle_enkits_patch}"
+            WORKING_DIRECTORY "${source}" COMMAND_ERROR_IS_FATAL ANY)
 endfunction()
 
 function(sparkle_validate_enkits_source source)

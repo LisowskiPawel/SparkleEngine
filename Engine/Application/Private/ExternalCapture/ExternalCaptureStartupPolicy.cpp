@@ -1,93 +1,47 @@
 #include "ExternalCapture/ExternalCaptureStartupPolicy.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Renderer/Public/ExternalCapture/ExternalCaptureStartup.h"
+#include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
 
+#include <algorithm>
 #include <optional>
-
-namespace ExternalCaptureStartupPolicy
-{
-	static std::optional<ExternalCaptureProvider> ParseAttachmentToken(std::string_view token, std::span<const std::string> arguments, std::size_t& next)
-	{
-		if (Strings::EqualsIgnoreCase(token, "-AttachPix"))
-		{
-			return ExternalCaptureProvider::Pix;
-		}
-		if (Strings::EqualsIgnoreCase(token, "-AttachNSight"))
-		{
-			return ExternalCaptureProvider::NsightGraphics;
-		}
-		if (Strings::EqualsIgnoreCase(token, "-AttachRenderDoc"))
-		{
-			return ExternalCaptureProvider::RenderDoc;
-		}
-
-		constexpr std::string_view providerOption = "--capture-provider";
-		if (Strings::EqualsIgnoreCase(token, providerOption) || Strings::StartsWithIgnoreCase(token, "--capture-provider="))
-		{
-			std::string_view value = token.substr(providerOption.size());
-			if (value.starts_with('='))
-			{
-				value.remove_prefix(1);
-			}
-			else if (next < arguments.size())
-			{
-				value = arguments[next++];
-			}
-
-			ExternalCaptureProvider provider = ExternalCaptureProvider::None;
-			if (!TryParseExternalCaptureProvider(value, provider))
-			{
-				throw Diagnostics::Error("Invalid capture provider. Use none, nsight-graphics, pix or renderdoc.");
-			}
-
-			return provider;
-		}
-
-		if (Strings::StartsWithIgnoreCase(token, "-Attach"))
-		{
-			throw Diagnostics::Error("Unknown capture attachment request. Use -AttachPix, -AttachNSight or -AttachRenderDoc.");
-		}
-
-		return std::nullopt;
-	}
-
-	static std::optional<ExternalCaptureProvider> ParseRequestedProvider(std::span<const std::string> arguments)
-	{
-		std::optional<ExternalCaptureProvider> selected;
-		for (std::size_t next = 0; next < arguments.size();)
-		{
-			const std::string_view token = arguments[next++];
-			const auto requested = ParseAttachmentToken(token, arguments, next);
-			if (!requested.has_value())
-			{
-				continue;
-			}
-
-			if (selected.has_value())
-			{
-				throw Diagnostics::Error("Select exactly one capture provider; duplicates and injected combinations are unverified.");
-			}
-
-			selected = requested;
-		}
-
-		return selected;
-	}
-}
 
 ExternalCaptureProvider ResolveExternalCaptureStartupProvider(std::span<const std::string> arguments)
 {
-	if (const auto requested = ExternalCaptureStartupPolicy::ParseRequestedProvider(arguments))
+	constexpr std::string_view option = "--capture-provider";
+	constexpr std::string_view attachPrefix = "-Attach";
+	std::optional<ExternalCaptureProvider> selected;
+	for (std::size_t next = 0; next < arguments.size();)
 	{
-		return *requested;
+		std::string_view value = arguments[next++];
+		const bool bAttachment = Strings::StartsWithIgnoreCase(value, attachPrefix);
+		const bool bInlineValue = Strings::StartsWithIgnoreCase(value, "--capture-provider=");
+		if (bAttachment || bInlineValue)
+		{
+			value.remove_prefix(bAttachment ? attachPrefix.size() : option.size() + 1);
+		}
+		else if (Strings::EqualsIgnoreCase(value, option))
+		{
+			value = next < arguments.size() ? std::string_view(arguments[next++]) : std::string_view{};
+		}
+		else
+		{
+			continue;
+		}
+
+		if (selected)
+		{
+			throw Diagnostics::Error("Select exactly one capture provider.");
+		}
+		const auto* tool = std::ranges::find_if(ExternalCaptureTools, [value](const ExternalCaptureTool& entry) { return Strings::EqualsIgnoreCase(value, entry.Argument); });
+		const bool bValidProvider = tool != std::end(ExternalCaptureTools);
+		const bool bAttachesTool = bValidProvider && tool->Provider != ExternalCaptureProvider::None;
+		if (!bValidProvider || (bAttachment && !bAttachesTool))
+		{
+			throw Diagnostics::Error("Use -AttachPix, -AttachRenderDoc or --capture-provider with none, pix or renderdoc. Start the Editor from Nsight Graphics for Nsight capture.");
+		}
+		selected = tool->Provider;
 	}
 
-	const auto provider = CVarExternalCaptureStartupProvider.Get();
-	if (ExternalCaptureProviderToString(provider).empty())
-	{
-		throw Diagnostics::Error("Invalid startup capture provider.");
-	}
-
-	return provider;
+	return selected.value_or(ExternalCaptureProvider::None);
 }

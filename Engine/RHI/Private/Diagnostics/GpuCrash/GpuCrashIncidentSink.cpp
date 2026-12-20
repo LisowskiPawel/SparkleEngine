@@ -10,7 +10,7 @@ GpuCrashIncidentSink::GpuCrashIncidentSink(const std::filesystem::path& outputRo
 	try
 	{
 		ReserveSlot(outputRoot);
-		m_writer = std::thread([this] { RunWriter(); });
+		m_writer = std::async(std::launch::async, [this] { RunWriter(); });
 	}
 	catch (...)
 	{
@@ -21,154 +21,96 @@ GpuCrashIncidentSink::GpuCrashIncidentSink(const std::filesystem::path& outputRo
 
 GpuCrashIncidentSink::~GpuCrashIncidentSink()
 {
-	Finalize(false, false, 0);
-	m_writer.join();
-}
-
-void GpuCrashIncidentSink::Enqueue(RhiGpuCrashArtifactId id, std::span<const std::byte> bytes) noexcept
-{
-	bool bReserved = false;
-	try
+	if (m_writer.valid())
 	{
-		{
-			std::lock_guard lock(m_mutex);
-			const bool bWriterUnavailable = m_bFinalizing || m_bWriteFailed.load(std::memory_order_relaxed);
-			const bool bPayloadRejected = bWriterUnavailable || bytes.empty();
-			const bool bQueueFull = m_outstandingCount == MaximumPayloads || bytes.size() > MaximumQueuedBytes - m_outstandingBytes;
-
-			if (bPayloadRejected || bQueueFull)
-			{
-				MarkIncomplete();
-				return;
-			}
-
-			++m_outstandingCount;
-			m_outstandingBytes += bytes.size();
-			bReserved = true;
-		}
-
-		Payload payload;
-		payload.Id = id;
-		payload.Bytes.assign(bytes.begin(), bytes.end());
-
-		{
-			std::lock_guard lock(m_mutex);
-			m_queue[(m_head + m_count) % MaximumPayloads] = std::move(payload);
-			++m_count;
-			bReserved = false;
-		}
-
-		m_workChanged.notify_all();
-	}
-	catch (...)
-	{
-		if (bReserved)
-		{
-			std::lock_guard lock(m_mutex);
-			--m_outstandingCount;
-			m_outstandingBytes -= bytes.size();
-		}
-		MarkIncomplete();
+		Finish(0, false, false, std::chrono::steady_clock::time_point::max());
 	}
 }
 
-void GpuCrashIncidentSink::MarkIncomplete() noexcept
+void GpuCrashIncidentSink::Enqueue(std::string name, std::span<const std::byte> bytes) noexcept
 {
-	m_bIncomplete.store(true, std::memory_order_relaxed);
-}
-
-void GpuCrashIncidentSink::BeginCollection(std::int64_t nativeFailure) noexcept
-{
+	constexpr auto maximumPayloads = 256;
+	constexpr auto maximumBytes = 256u * 1024u * 1024u;
 	{
 		std::lock_guard lock(m_mutex);
-		m_nativeFailure = nativeFailure;
-		m_bPublishCollection = true;
-	}
-
-	m_workChanged.notify_all();
-}
-
-void GpuCrashIncidentSink::Finalize(bool bSdkFinished, bool bTimedOut, std::int64_t nativeFailure) noexcept
-{
-	{
-		std::lock_guard lock(m_mutex);
-		if (m_bFinalizing)
+		if (m_result)
 		{
 			return;
 		}
-		m_bFinalizing = true;
-		m_bSdkFinished = bSdkFinished;
-		m_bTimedOut = bTimedOut;
-		m_nativeFailure = nativeFailure;
+
+		const bool bQueueFull = m_outstandingCount == maximumPayloads || bytes.size() > maximumBytes - m_outstandingBytes;
+		if (bQueueFull || bytes.empty())
+		{
+			MarkIncomplete();
+			return;
+		}
+
+		++m_outstandingCount;
+		m_outstandingBytes += bytes.size();
 	}
 
+	try
+	{
+		// Copy callback-owned bytes while other callbacks can reserve their own space.
+		Payload payload{std::move(name), {bytes.begin(), bytes.end()}};
+		std::lock_guard lock(m_mutex);
+		m_pending.push_back(std::move(payload));
+	}
+	catch (...)
+	{
+		std::lock_guard lock(m_mutex);
+		--m_outstandingCount;
+		m_outstandingBytes -= bytes.size();
+		MarkIncomplete();
+	}
 	m_workChanged.notify_all();
 }
 
-bool GpuCrashIncidentSink::WaitUntilSettled(std::chrono::steady_clock::time_point deadline) noexcept
+bool GpuCrashIncidentSink::Finish(std::int64_t nativeFailure, bool bSdkFinished, bool bTimedOut, std::chrono::steady_clock::time_point deadline) noexcept
 {
-	std::unique_lock lock(m_mutex);
-	return m_workChanged.wait_until(lock, deadline, [this] { return m_bSettled; });
+	{
+		std::lock_guard lock(m_mutex);
+		if (!m_result)
+		{
+			m_result = CollectionResult{nativeFailure, bSdkFinished, bTimedOut};
+		}
+	}
+	m_workChanged.notify_all();
+	return m_writer.wait_until(deadline) == std::future_status::ready;
 }
 
 void GpuCrashIncidentSink::RunWriter() noexcept
 {
-	for (;;)
+	std::unique_lock lock(m_mutex);
+	while (true)
 	{
-		Payload payload;
-		bool bPublishCollection;
+		m_workChanged.wait(lock, [this] { return !m_pending.empty() || (m_result && m_outstandingCount == 0); });
+		if (m_pending.empty())
 		{
-			std::unique_lock lock(m_mutex);
-			m_workChanged.wait(lock, [this] { return m_count != 0 || m_bPublishCollection || m_bFinalizing; });
-			bPublishCollection = std::exchange(m_bPublishCollection, false);
-			if (!bPublishCollection)
-			{
-				if (m_count == 0)
-				{
-					break;
-				}
-				payload = std::move(m_queue[m_head]);
-				m_head = (m_head + 1) % MaximumPayloads;
-				--m_count;
-			}
+			break;
 		}
 
-		try
-		{
-			if (bPublishCollection)
-			{
-				WriteManifest("Collecting");
-			}
-			else if (!m_bWriteFailed.load(std::memory_order_relaxed))
-			{
-				WritePayload(payload);
-			}
-		}
-		catch (...)
-		{
-			MarkIncomplete();
-			if (!bPublishCollection)
-			{
-				m_bWriteFailed.store(true, std::memory_order_relaxed);
-			}
-		}
+		auto payload = std::move(m_pending.front());
+		m_pending.pop_front();
+		lock.unlock();
+		WritePayload(payload);
 
-		if (!bPublishCollection)
-		{
-			const std::size_t size = payload.Bytes.size();
-			std::vector<std::byte>{}.swap(payload.Bytes);
-			std::lock_guard lock(m_mutex);
-			--m_outstandingCount;
-			m_outstandingBytes -= size;
-		}
+		const auto size = payload.Bytes.size();
+		std::vector<std::byte>{}.swap(payload.Bytes);
+		lock.lock();
+		--m_outstandingCount;
+		m_outstandingBytes -= size;
 	}
 
-	PublishFinalIncident();
-
+	const auto result = *m_result;
+	lock.unlock();
+	if (result.NativeFailure != 0 || m_fileCount != 0)
 	{
-		std::lock_guard lock(m_mutex);
-		m_bSettled = true;
+		PublishIncident(result);
 	}
-
-	m_workChanged.notify_all();
+	else
+	{
+		RemoveUnusedSlot();
+	}
+	m_candidate.clear();
 }

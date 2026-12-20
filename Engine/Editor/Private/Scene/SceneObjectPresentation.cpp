@@ -1,5 +1,6 @@
 #include "Scene/SceneObjectPresentation.h"
 
+#include "Icons/EditorGlyphs.h"
 #include "World/WorldReadView.h"
 
 namespace SceneObjectPresentation
@@ -7,24 +8,23 @@ namespace SceneObjectPresentation
 	struct LightPresentation final
 	{
 		const char* Label;
-		EditorIcons::EditorIcon Icon;
+		const char* Icon;
 	};
 
 	static LightPresentation DescribeLight(SceneLightKind kind) noexcept
 	{
-		using EditorIcons::EditorIcon;
 		switch (kind)
 		{
 			case SceneLightKind::Directional:
-				return {"Directional Light", EditorIcon::DirectionalLight};
+				return {"Directional Light", EditorGlyphs::DirectionalLight};
 			case SceneLightKind::Point:
-				return {"Point Light", EditorIcon::PointLight};
+				return {"Point Light", EditorGlyphs::PointLight};
 			case SceneLightKind::Spot:
-				return {"Spot Light", EditorIcon::SpotLight};
+				return {"Spot Light", EditorGlyphs::SpotLight};
 			case SceneLightKind::Rect:
-				return {"Rect Light", EditorIcon::RectLight};
+				return {"Rect Light", EditorGlyphs::RectLight};
 			default:
-				return {"Light", EditorIcon::Light};
+				return {"Light", EditorGlyphs::Light};
 		}
 	}
 
@@ -35,7 +35,7 @@ namespace SceneObjectPresentation
 
 	Entry BuildEntry(const WorldCameraReadData& camera, std::size_t index)
 	{
-		Entry entry{std::string_view(camera.Name), "Camera", {SceneObjectType::Camera, camera.Entity}, camera.bVisible, EditorIcons::EditorIcon::Camera};
+		Entry entry{std::string_view(camera.Name), "Camera", {SceneObjectType::Camera, camera.Entity}, camera.bVisible, EditorGlyphs::Camera};
 		if (camera.Name.empty())
 		{
 			entry.Label = "Camera " + std::to_string(index + 1);
@@ -57,12 +57,12 @@ namespace SceneObjectPresentation
 	Entry BuildEntry(const WorldMeshReadData& mesh, std::size_t index)
 	{
 		const char* typeLabel = mesh.Kind == SceneMeshKind::Skeletal ? "Skeletal Mesh" : "Static Mesh";
-		const auto icon = mesh.Kind == SceneMeshKind::Skeletal ? EditorIcons::EditorIcon::SkinnedMesh : EditorIcons::EditorIcon::StaticMesh;
+		const auto icon = mesh.Kind == SceneMeshKind::Skeletal ? EditorGlyphs::SkinnedMesh : EditorGlyphs::StaticMesh;
 		return {"Mesh " + std::to_string(index + 1), typeLabel, {SceneObjectType::Mesh, mesh.Entity}, mesh.bVisible, icon};
 	}
 
 	Entry BuildEntry(const std::optional<SkyEnvironment>& sky, std::size_t)
 	{
-		return {std::string_view(sky ? "Sky" : "Sky (Engine Default)"), "Sky", {SceneObjectType::Sky, EntityId::Invalid()}, !sky || sky->bEnabled, EditorIcons::EditorIcon::Sky};
+		return {std::string_view(sky ? "Sky" : "Sky (Engine Default)"), "Sky", {SceneObjectType::Sky, EntityId::Invalid()}, !sky || sky->bEnabled, EditorGlyphs::Sky};
 	}
 }

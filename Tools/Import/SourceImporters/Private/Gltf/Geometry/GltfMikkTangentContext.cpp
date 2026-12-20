@@ -8,9 +8,9 @@
 #include <limits>
 #include <utility>
 
-GltfMikkTangentContext::GltfMikkTangentContext(std::span<const ImportedVertex> vertices, std::span<const std::uint32_t> indices) :
-    m_vertices(vertices),
-    m_indices(indices)
+GltfMikkTangentContext::GltfMikkTangentContext(std::span<const VertexData> vertices, std::span<const std::uint32_t> indices) :
+	m_vertices(vertices),
+	m_indices(indices)
 {
 }
 
@@ -55,7 +55,7 @@ DirectX::XMFLOAT4 GltfMikkTangentContext::BuildFallbackTangent(const DirectX::XM
 	return {tangent.x, tangent.y, tangent.z, 1.0f};
 }
 
-const ImportedVertex& GltfMikkTangentContext::GetVertex(int faceIndex, int faceVertexIndex) const noexcept
+const VertexData& GltfMikkTangentContext::GetVertex(int faceIndex, int faceVertexIndex) const noexcept
 {
 	const std::size_t cornerIndex = static_cast<std::size_t>(faceIndex) * kVerticesPerTriangle + static_cast<std::size_t>(faceVertexIndex);
 	return m_vertices[m_indices[cornerIndex]];
@@ -109,11 +109,12 @@ void GltfMikkTangentContext::SetTangent(const SMikkTSpaceContext* context, const
 SMikkTSpaceInterface GltfMikkTangentContext::BuildInterface() noexcept
 {
 	return SMikkTSpaceInterface{
-	    .m_getNumFaces = &GetFaceCount,
-	    .m_getNumVerticesOfFace = &GetFaceVertexCount,
-	    .m_getPosition = &GetPosition,
-	    .m_getNormal = &GetNormal,
-	    .m_getTexCoord = &GetTextureCoordinate,
-	    .m_setTSpaceBasic = &SetTangent,
-	    .m_setTSpace = nullptr};
+		.m_getNumFaces = &GetFaceCount,
+		.m_getNumVerticesOfFace = &GetFaceVertexCount,
+		.m_getPosition = &GetPosition,
+		.m_getNormal = &GetNormal,
+		.m_getTexCoord = &GetTextureCoordinate,
+		.m_setTSpaceBasic = &SetTangent,
+		.m_setTSpace = nullptr
+	};
 }

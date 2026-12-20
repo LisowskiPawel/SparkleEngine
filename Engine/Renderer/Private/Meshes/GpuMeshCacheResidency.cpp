@@ -23,17 +23,6 @@ const GpuMesh* GpuMeshCache::Resolve(GpuMeshHandle handle) const noexcept
 	return mesh != m_handles.end() ? mesh->second : nullptr;
 }
 
-bool GpuMeshCache::Contains(const Mesh& cpuMesh) const noexcept
-{
-	return m_sourceHandles.contains(&cpuMesh);
-}
-
-const GpuMesh* GpuMeshCache::Find(const Mesh& cpuMesh) const noexcept
-{
-	const auto source = m_sourceHandles.find(&cpuMesh);
-	return source != m_sourceHandles.end() ? Resolve(source->second) : nullptr;
-}
-
 GpuMeshHandle GpuMeshCache::AllocateHandle()
 {
 	const GpuMeshHandle handle{m_nextGpuMeshHandle++};
@@ -45,22 +34,16 @@ GpuMeshHandle GpuMeshCache::AllocateHandle()
 	return handle;
 }
 
-GpuMeshCache::MeshRequest* GpuMeshCache::FindRequest(const CacheKey& key) noexcept
-{
-	const auto request = m_requests.find(key);
-	return request != m_requests.end() ? &request->second : nullptr;
-}
-
 void GpuMeshCache::LaunchPendingPreparations()
 {
 	const std::size_t activePreparationCount = static_cast<std::size_t>(std::count_if(
-	    m_requests.begin(),
-	    m_requests.end(),
-	    [this](const auto& entry) noexcept
-	    {
-		    const MeshRequest& request = entry.second;
-		    return m_residency.GetState(request.Generation) == AssetResidencyState::Decoding;
-	    }));
+		m_requests.begin(),
+		m_requests.end(),
+		[this](const auto& entry) noexcept
+		{
+			const MeshRequest& request = entry.second;
+			return m_residency.GetState(request.Generation) == AssetResidencyState::Decoding;
+		}));
 
 	std::size_t availableSlots = activePreparationCount < kMaximumConcurrentPreparations ? kMaximumConcurrentPreparations - activePreparationCount : 0;
 	for (auto& entry : m_requests)
@@ -185,9 +168,8 @@ void GpuMeshCache::ConsumeCompletedPreparations() noexcept
 
 void GpuMeshCache::ActivateResidentMeshes() noexcept
 {
-	for (auto& entry : m_requests)
+	for (auto& [key, request] : m_requests)
 	{
-		MeshRequest& request = entry.second;
 		if (request.Uploaded == nullptr)
 		{
 			continue;
@@ -205,38 +187,27 @@ void GpuMeshCache::ActivateResidentMeshes() noexcept
 			continue;
 		}
 
-		const Mesh* const source = request.Source.GetResource().get();
-		const auto [active, bInserted] = m_cache.emplace(request.Key, ActiveMesh{.Generation = request.Generation, .Source = source, .Mesh = std::move(request.Uploaded)});
+		const auto [active, bInserted] = m_cache.emplace(key, ActiveMesh{.Generation = request.Generation, .Mesh = std::move(request.Uploaded)});
 		if (!bInserted)
 		{
 			Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh generation was activated twice.");
 		}
 
 		m_handles[request.Handle.Value] = active->second.Mesh.get();
-		m_sourceHandles[source] = request.Handle;
 	}
 }
 
 void GpuMeshCache::RemoveTerminalRequests() noexcept
 {
-	for (auto request = m_requests.begin(); request != m_requests.end();)
-	{
-		const AssetResidencyState state = m_residency.GetState(request->second.Generation);
-
-		const bool bTerminalSecond = request->second.Preparation == nullptr && request->second.Prepared == nullptr;
-		const bool bUploadMissing = bTerminalSecond && (request->second.Uploaded == nullptr);
-		const bool bTerminalState = state == AssetResidencyState::Resident || state == AssetResidencyState::Retired;
-		const bool bTerminal = bUploadMissing && bTerminalState;
-
-		if (bTerminal)
+	std::erase_if(
+		m_requests,
+		[this](const auto& entry) noexcept
 		{
-			request = m_requests.erase(request);
-		}
-		else
-		{
-			++request;
-		}
-	}
+			const MeshRequest& request = entry.second;
+			const auto state = m_residency.GetState(request.Generation);
+			const bool bTerminal = state == AssetResidencyState::Resident || state == AssetResidencyState::Retired;
+			return bTerminal && !request.Preparation && !request.Prepared && !request.Uploaded;
+		});
 }
 
 void GpuMeshCache::RetireActiveMesh(ActiveMesh& mesh) noexcept

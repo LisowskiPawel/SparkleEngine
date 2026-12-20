@@ -3,18 +3,16 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "RHI/Public/Capture/RhiCaptureService.h"
 
 #include <SDL3/SDL_error.h>
-#include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_surface.h>
 #include <memory>
-#include <span>
 #include <utility>
 
 namespace ViewportCaptureWriter
 {
-	static SDL_Surface* CreateCaptureSurface(ViewportCaptureReadback& readback)
+	static SDL_Surface* CreateCaptureSurface(RhiCaptureReadback& readback)
 	{
 		const auto storageBytes = std::uint64_t{readback.RowPitch} * readback.Height;
 		const bool bNonempty = readback.Width != 0 && readback.Height != 0;
@@ -29,33 +27,7 @@ namespace ViewportCaptureWriter
 		return SDL_CreateSurfaceFrom(static_cast<int>(readback.Width), static_cast<int>(readback.Height), SDL_PIXELFORMAT_RGBA32, readback.Pixels.data(), static_cast<int>(readback.RowPitch));
 	}
 
-	using CaptureStream = std::unique_ptr<SDL_IOStream, decltype(&SDL_CloseIO)>;
-
-	static CaptureStream EncodeCapture(ViewportCaptureReadback& readback)
-	{
-		std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(CreateCaptureSurface(readback), SDL_DestroySurface);
-		CaptureStream bmp(SDL_IOFromDynamicMem(), SDL_CloseIO);
-		const bool bCanEncode = surface && bmp;
-		if (!bCanEncode || !SDL_SaveBMP_IO(surface.get(), bmp.get(), false))
-		{
-			throw Diagnostics::Error(SDL_GetError());
-		}
-		return bmp;
-	}
-
-	static std::span<const std::byte> ReadEncodedCapture(SDL_IOStream* bmp)
-	{
-		const auto properties = SDL_GetIOProperties(bmp);
-		const auto* pixels = static_cast<const std::byte*>(SDL_GetPointerProperty(properties, SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER, nullptr));
-		const auto bytes = SDL_GetIOSize(bmp);
-		if (!pixels || bytes <= 0)
-		{
-			throw Diagnostics::Error("Could not read the encoded viewport BMP.");
-		}
-		return {pixels, static_cast<std::size_t>(bytes)};
-	}
-
-	ConsoleOutputRecord Write(ViewportCaptureReadback readback, std::filesystem::path path, std::stop_token stop)
+	ConsoleOutputRecord Write(RhiCaptureReadback readback, std::filesystem::path path, std::stop_token stop)
 	{
 		const ConsoleOutputRecord cancelled{ConsoleCommandSeverity::Error, "Viewport capture cancelled."};
 		if (stop.stop_requested())
@@ -63,18 +35,27 @@ namespace ViewportCaptureWriter
 			return cancelled;
 		}
 
-		const auto bmp = EncodeCapture(readback);
-		const auto pixels = ReadEncodedCapture(bmp.get());
-		if (stop.stop_requested())
+		std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(CreateCaptureSurface(readback), SDL_DestroySurface);
+		if (!surface)
 		{
-			return cancelled;
+			throw Diagnostics::Error(SDL_GetError());
 		}
 
+		std::filesystem::create_directories(path.parent_path().empty() ? std::filesystem::path(".") : path.parent_path());
+		const auto temporary = Files::BuildTemporaryPath(path, ".capture.pending");
+		const auto filename = Strings::ToNarrow(temporary.native());
+		const bool bEncoded = SDL_SaveBMP(surface.get(), filename.c_str());
 		std::string failure;
-		if (!Files::TryWriteAllBytesAtomic(path, pixels, failure))
+		if (!bEncoded)
 		{
-			return {ConsoleCommandSeverity::Error, std::move(failure)};
+			failure = SDL_GetError();
 		}
-		return {ConsoleCommandSeverity::Info, "Viewport captured: " + Strings::ToNarrow(path.wstring())};
+		else if (!stop.stop_requested() && Files::TryFinalizeTemporaryFile(temporary, path, failure))
+		{
+			return {ConsoleCommandSeverity::Info, "Viewport captured: " + Strings::ToNarrow(path.native())};
+		}
+
+		Files::CleanupTemporaryFile(temporary);
+		return failure.empty() ? cancelled : ConsoleOutputRecord{ConsoleCommandSeverity::Error, std::move(failure)};
 	}
 }

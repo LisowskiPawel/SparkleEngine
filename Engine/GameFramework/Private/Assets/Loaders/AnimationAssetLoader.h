@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Assets/Public/Cooked/CookedAssetCommon.h"
-
 #include <cstdint>
 #include <span>
 
@@ -14,6 +12,6 @@ namespace Assets
 
 	namespace AnimationAssetLoader
 	{
-		AnimationClipResource Load(std::span<const std::uint8_t> bytes, CookedAssetId animationAssetId, std::span<const SkeletonResource> skeletons, CookedAssetAllocationBudget& budget);
+		AnimationClipResource Load(std::span<const std::uint8_t> bytes, std::span<const SkeletonResource> skeletons, CookedAssetAllocationBudget& budget);
 	}
 }

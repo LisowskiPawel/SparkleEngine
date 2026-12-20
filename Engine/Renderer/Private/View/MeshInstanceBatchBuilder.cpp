@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "View/MeshInstanceBatchBuilder.h"
 #include "Debug/RendererCVars.h"
 
@@ -16,17 +14,17 @@ struct MeshInstanceBatchBuilder::BuildScratch final
 };
 
 MeshInstanceBatchBuilder::MeshInstanceBatchBuilder() :
-    m_scratch(std::make_unique<BuildScratch>())
+	m_scratch(std::make_unique<BuildScratch>())
 {
 }
 
 MeshInstanceBatchBuilder::~MeshInstanceBatchBuilder() noexcept = default;
 
 void MeshInstanceBatchBuilder::Build(
-    std::span<const MeshRenderItem> renderItems,
-    std::span<const PreparedRenderPrimitive> primitives,
-    std::span<const RenderMeshInstanceGroup> instanceGroups,
-    MeshInstanceBatchBuildResult& result)
+	std::span<const MeshRenderItem> renderItems,
+	std::span<const PreparedRenderPrimitive> primitives,
+	std::span<const SceneMeshInstanceGroupKind> instanceGroups,
+	MeshInstanceBatchBuildResult& result)
 {
 	BuildScratch& scratch = *m_scratch;
 
@@ -56,10 +54,10 @@ void MeshInstanceBatchBuilder::ResetBuild(BuildScratch& scratch, MeshInstanceBat
 }
 
 void MeshInstanceBatchBuilder::CollectValidItems(
-    std::span<const MeshRenderItem> renderItems,
-    std::span<const PreparedRenderPrimitive> primitives,
-    std::size_t instanceGroupCount,
-    BuildScratch& scratch)
+	std::span<const MeshRenderItem> renderItems,
+	std::span<const PreparedRenderPrimitive> primitives,
+	std::size_t instanceGroupCount,
+	BuildScratch& scratch)
 {
 	scratch.ValidItemIndices.reserve(renderItems.size());
 	for (std::size_t itemIndex = 0u; itemIndex < renderItems.size(); ++itemIndex)
@@ -79,7 +77,7 @@ void MeshInstanceBatchBuilder::CollectPreservedGroupItems(std::span<const MeshRe
 	for (const std::size_t itemIndex : scratch.ValidItemIndices)
 	{
 		const MeshRenderItem& item = renderItems[itemIndex];
-		const bool bHasGroup = item.InstanceGroupIndex != kInvalidRenderMeshInstanceGroupIndex && item.InstanceGroupIndex < scratch.GroupItems.size();
+		const bool bHasGroup = item.InstanceGroupIndex != kInvalidSceneMeshInstanceGroupIndex && item.InstanceGroupIndex < scratch.GroupItems.size();
 		if (bHasGroup && item.Classification != RenderMaterialClassification::Transparent)
 		{
 			scratch.GroupItems[item.InstanceGroupIndex].push_back(itemIndex);
@@ -88,25 +86,25 @@ void MeshInstanceBatchBuilder::CollectPreservedGroupItems(std::span<const MeshRe
 }
 
 void MeshInstanceBatchBuilder::AppendPreservedGroups(
-    std::span<const MeshRenderItem> renderItems,
-    std::span<const PreparedRenderPrimitive> primitives,
-    std::span<const RenderMeshInstanceGroup> instanceGroups,
-    BuildScratch& scratch,
-    MeshInstanceBatchBuildResult& result)
+	std::span<const MeshRenderItem> renderItems,
+	std::span<const PreparedRenderPrimitive> primitives,
+	std::span<const SceneMeshInstanceGroupKind> instanceGroups,
+	BuildScratch& scratch,
+	MeshInstanceBatchBuildResult& result)
 {
 	for (std::size_t groupIndex = 0u; groupIndex < instanceGroups.size(); ++groupIndex)
 	{
-		const RenderMeshInstanceGroup& group = instanceGroups[groupIndex];
+		const auto kind = instanceGroups[groupIndex];
 		std::vector<std::size_t>& items = scratch.GroupItems[groupIndex];
-		if (group.groupKind == RenderMeshInstanceGroupKind::None || items.size() < 2u)
+		if (kind == SceneMeshInstanceGroupKind::None || items.size() < 2u)
 		{
 			continue;
 		}
 
 		const bool bCompatible = std::all_of(
-		    items.begin() + 1u,
-		    items.end(),
-		    [&renderItems, &primitives, &items](std::size_t itemIndex) { return CanShareBatch(renderItems[items.front()], renderItems[itemIndex], primitives); });
+			items.begin() + 1u,
+			items.end(),
+			[&renderItems, &primitives, &items](std::size_t itemIndex) { return CanShareBatch(renderItems[items.front()], renderItems[itemIndex], primitives); });
 
 		if (!bCompatible)
 		{
@@ -140,15 +138,15 @@ void MeshInstanceBatchBuilder::PartitionRemainingItems(std::span<const MeshRende
 }
 
 void MeshInstanceBatchBuilder::AppendOpaqueBatches(
-    std::span<const MeshRenderItem> renderItems,
-    std::span<const PreparedRenderPrimitive> primitives,
-    BuildScratch& scratch,
-    MeshInstanceBatchBuildResult& result)
+	std::span<const MeshRenderItem> renderItems,
+	std::span<const PreparedRenderPrimitive> primitives,
+	BuildScratch& scratch,
+	MeshInstanceBatchBuildResult& result)
 {
 	std::stable_sort(
-	    scratch.OpaqueItems.begin(),
-	    scratch.OpaqueItems.end(),
-	    [&renderItems, &primitives](std::size_t lhs, std::size_t rhs) { return OpaqueItemLess(renderItems[lhs], renderItems[rhs], primitives); });
+		scratch.OpaqueItems.begin(),
+		scratch.OpaqueItems.end(),
+		[&renderItems, &primitives](std::size_t lhs, std::size_t rhs) { return OpaqueItemLess(renderItems[lhs], renderItems[rhs], primitives); });
 
 	const bool bEnableAutoBatching = CVarRendererMeshAutoBatching.Get();
 	for (std::size_t begin = 0u; begin < scratch.OpaqueItems.size();)
@@ -169,15 +167,15 @@ void MeshInstanceBatchBuilder::AppendOpaqueBatches(
 }
 
 void MeshInstanceBatchBuilder::AppendTransparentBatches(
-    std::span<const MeshRenderItem> renderItems,
-    std::span<const PreparedRenderPrimitive> primitives,
-    BuildScratch& scratch,
-    MeshInstanceBatchBuildResult& result)
+	std::span<const MeshRenderItem> renderItems,
+	std::span<const PreparedRenderPrimitive> primitives,
+	BuildScratch& scratch,
+	MeshInstanceBatchBuildResult& result)
 {
 	std::stable_sort(
-	    scratch.TransparentItems.begin(),
-	    scratch.TransparentItems.end(),
-	    [&renderItems](std::size_t lhs, std::size_t rhs) { return TransparentItemLess(renderItems[lhs], renderItems[rhs]); });
+		scratch.TransparentItems.begin(),
+		scratch.TransparentItems.end(),
+		[&renderItems](std::size_t lhs, std::size_t rhs) { return TransparentItemLess(renderItems[lhs], renderItems[rhs]); });
 
 	for (const std::size_t itemIndex : scratch.TransparentItems)
 	{
@@ -197,7 +195,7 @@ bool MeshInstanceBatchBuilder::IsValidCandidate(const MeshRenderItem& item, std:
 	{
 		return false;
 	}
-	if (item.InstanceGroupIndex != kInvalidRenderMeshInstanceGroupIndex && item.InstanceGroupIndex >= instanceGroupCount)
+	if (item.InstanceGroupIndex != kInvalidSceneMeshInstanceGroupIndex && item.InstanceGroupIndex >= instanceGroupCount)
 	{
 		return false;
 	}
@@ -213,13 +211,14 @@ MeshInstanceBatchBuilder::BatchKey MeshInstanceBatchBuilder::MakeBatchKey(const 
 	const MeshDraw& draw = primitives[item.DrawIndex].Draw;
 
 	return BatchKey{
-	    .Mesh = draw.Geometry.Mesh,
-	    .Material = item.Material,
-	    .MaterialSlot = draw.MaterialSlot,
-	    .SkeletonAssetId = draw.Skinning.SkeletonAssetId,
-	    .MeshKind = draw.Geometry.MeshKind,
-	    .Classification = item.Classification,
-	    .RenderStateKey = item.RenderStateKey};
+		.Mesh = draw.Geometry.Mesh,
+		.Material = item.Material,
+		.MaterialSlot = draw.MaterialSlot,
+		.SkeletonAssetId = draw.Skinning.SkeletonAssetId,
+		.MeshKind = draw.Geometry.MeshKind,
+		.Classification = item.Classification,
+		.RenderStateKey = item.RenderStateKey
+	};
 }
 
 bool MeshInstanceBatchBuilder::BatchKeyLess(const BatchKey& lhs, const BatchKey& rhs) noexcept
@@ -291,10 +290,10 @@ bool MeshInstanceBatchBuilder::TransparentItemLess(const MeshRenderItem& lhs, co
 }
 
 void MeshInstanceBatchBuilder::AppendBatch(
-    std::span<const MeshRenderItem> renderItems,
-    std::span<const PreparedRenderPrimitive> primitives,
-    std::span<const std::size_t> itemIndices,
-    MeshInstanceBatchBuildResult& result)
+	std::span<const MeshRenderItem> renderItems,
+	std::span<const PreparedRenderPrimitive> primitives,
+	std::span<const std::size_t> itemIndices,
+	MeshInstanceBatchBuildResult& result)
 {
 	if (itemIndices.empty())
 	{
@@ -310,11 +309,12 @@ void MeshInstanceBatchBuilder::AppendBatch(
 	const MeshDraw& firstDraw = primitives[renderItems[itemIndices.front()].DrawIndex].Draw;
 
 	result.Batches.push_back(
-	    MeshInstanceBatch{
-	        .Mesh = firstDraw.Geometry.Mesh,
-	        .materialSlot = firstDraw.MaterialSlot,
-	        .firstInstance = firstInstance,
-	        .instanceCount = static_cast<std::uint32_t>(itemIndices.size()),
-	        .meshKind = firstDraw.Geometry.MeshKind,
-	        .materialClassification = renderItems[itemIndices.front()].Classification});
+		MeshInstanceBatch{
+			.Mesh = firstDraw.Geometry.Mesh,
+			.materialSlot = firstDraw.MaterialSlot,
+			.firstInstance = firstInstance,
+			.instanceCount = static_cast<std::uint32_t>(itemIndices.size()),
+			.meshKind = firstDraw.Geometry.MeshKind,
+			.materialClassification = renderItems[itemIndices.front()].Classification
+		});
 }

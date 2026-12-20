@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "View/RenderViewProjection.h"
 
 #include "Config/DepthConvention.h"
@@ -19,9 +18,9 @@ static RhiRect BuildScissorRect(RenderViewportExtent extent) noexcept
 
 void BuildRenderViewCamera(RenderView& view, RenderViewportExtent projectionExtent) noexcept
 {
-	const float projectionWidth = static_cast<float>((std::max) (projectionExtent.Width, 1u));
-	const float projectionHeight = static_cast<float>((std::max) (projectionExtent.Height, 1u));
-	view.camera.AspectRatio = projectionWidth / projectionHeight;
+	const float projectionWidth = static_cast<float>((std::max)(projectionExtent.Width, 1u));
+	const float projectionHeight = static_cast<float>((std::max)(projectionExtent.Height, 1u));
+	const float aspectRatio = projectionWidth / projectionHeight;
 
 	const DirectX::XMVECTOR position = DirectX::XMLoadFloat3(&view.camera.Position);
 	const DirectX::XMVECTOR direction = DirectX::XMLoadFloat3(&view.camera.Direction);
@@ -35,12 +34,12 @@ void BuildRenderViewCamera(RenderView& view, RenderViewportExtent projectionExte
 	if (view.camera.ProjectionKind == CameraProjectionKind::Orthographic)
 	{
 		const float height = view.camera.OrthographicHeightMeters;
-		const float width = height * view.camera.AspectRatio;
+		const float width = height * aspectRatio;
 		viewToClip = DepthConvention::CreateOrthographicOffCenterLH(-width * 0.5f, width * 0.5f, -height * 0.5f, height * 0.5f, nearZ, farZ);
 	}
 	else
 	{
-		viewToClip = DepthConvention::CreatePerspectiveFovLH(DirectX::XMConvertToRadians(view.camera.FovYDegrees), view.camera.AspectRatio, nearZ, farZ);
+		viewToClip = DepthConvention::CreatePerspectiveFovLH(DirectX::XMConvertToRadians(view.camera.FovYDegrees), aspectRatio, nearZ, farZ);
 	}
 
 	const DirectX::XMMATRIX worldToClip = DirectX::XMMatrixMultiply(worldToView, viewToClip);
@@ -62,8 +61,8 @@ void BuildRenderViewRasterState(RenderView& view, RenderViewportExtent extent) n
 {
 	view.viewport = BuildViewport(extent);
 	view.scissorRect = BuildScissorRect(extent);
-	const float renderWidth = static_cast<float>((std::max) (extent.Width, 1u));
-	const float renderHeight = static_cast<float>((std::max) (extent.Height, 1u));
+	const float renderWidth = static_cast<float>((std::max)(extent.Width, 1u));
+	const float renderHeight = static_cast<float>((std::max)(extent.Height, 1u));
 	view.uniform.ViewportSize = {renderWidth, renderHeight};
 	view.uniform.ViewportSizeInv = {1.0f / renderWidth, 1.0f / renderHeight};
 	view.uniform.RenderViewModeIndex = static_cast<std::uint32_t>(view.viewMode);

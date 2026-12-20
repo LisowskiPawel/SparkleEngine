@@ -38,7 +38,7 @@ namespace Assets
 		}
 
 		// Use both existing workers so the ranges can overlap even with one worker per lane.
-		const auto rangeCount = m_sceneAsset.empty() ? 1u : m_ranges.size();
+		const auto rangeCount = m_level.sceneAsset.empty() ? 1u : m_ranges.size();
 		for (std::size_t index = 0; index < rangeCount; ++index)
 		{
 			auto& range = m_ranges[index];
@@ -48,13 +48,13 @@ namespace Assets
 				throw Diagnostics::Error("Scene loading requires physical native workers.");
 			}
 			range.Task = enkiCreatePinnedTask(
-			    range.Scheduler,
-			    [](void* argument) noexcept
-			    {
-				    auto& work = *static_cast<ResourceRange*>(argument);
-				    work.Owner.Load(work);
-			    },
-			    config.numExternalTaskThreads + 1);
+				range.Scheduler,
+				[](void* argument) noexcept
+				{
+					auto& work = *static_cast<ResourceRange*>(argument);
+					work.Owner.Load(work);
+				},
+				config.numExternalTaskThreads + 1);
 
 			if (!range.Task)
 			{

@@ -2,7 +2,7 @@
 
 #include "Levels/AssetPackSyncPlanner.h"
 
-#include "Assets/Public/Workspace/WorkspaceUserStatePaths.h"
+#include "Assets/Public/Workspace/ProductUserStatePaths.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "ProjectLevelCatalog.h"
@@ -26,8 +26,7 @@ namespace SparkleLauncher
 			}
 		}
 
-		const auto state = Filesystem::ResolveWorkspaceUserStatePaths(workspace);
-		const auto cacheRoot = state.LauncherRoot / "ContentArchives" / SparkleTools::kShowcaseName;
+		const auto cacheRoot = Filesystem::ResolveLauncherStateRoot(workspace) / "ContentArchives" / SparkleTools::kShowcaseName;
 		const auto syncScript = workspace / kAssetSyncScript;
 		const auto rootRelativeToExtraction = pack.rootPath.lexically_relative(pack.extractionPath);
 
@@ -36,20 +35,20 @@ namespace SparkleLauncher
 		process.ExecutablePath = cmake.toStdWString();
 		process.Cancellation = stop;
 		process.Arguments = {
-		    "-DSPARKLE_PACK_ID=" + pack.id,
-		    "-DSPARKLE_PACK_URL=" + pack.sourceUrl,
-		    "-DSPARKLE_PACK_ARCHIVE_NAME=" + pack.archiveName,
-		    "-DSPARKLE_PACK_ARCHIVE_BYTES=" + std::to_string(pack.archiveBytes),
-		    "-DSPARKLE_PACK_ARCHIVE_SHA256=" + pack.archiveSha256,
-		    "-DSPARKLE_PACK_SOURCE_PAGE=" + pack.sourcePageUrl,
-		    "-DSPARKLE_PACK_LICENSE=" + pack.license,
-		    "-DSPARKLE_PACK_PROJECT_ROOT=" + Strings::ToNarrow(showcase.generic_wstring()),
-		    "-DSPARKLE_PACK_CACHE_ROOT=" + Strings::ToNarrow(cacheRoot.generic_wstring()),
-		    "-DSPARKLE_PACK_EXTRACT_ROOT=" + Strings::ToNarrow(pack.extractionPath.generic_wstring()),
-		    "-DSPARKLE_PACK_ROOT_RELATIVE=" + Strings::ToNarrow(rootRelativeToExtraction.generic_wstring()),
-		    "-DSPARKLE_PACK_REQUIRED_RELATIVE=" + Strings::ToNarrow(pack.requiredRelativePath.generic_wstring()),
-		    "-P",
-		    Strings::ToNarrow(syncScript.generic_wstring()),
+			"-DSPARKLE_PACK_ID=" + pack.id,
+			"-DSPARKLE_PACK_URL=" + pack.sourceUrl,
+			"-DSPARKLE_PACK_ARCHIVE_NAME=" + pack.archiveName,
+			"-DSPARKLE_PACK_ARCHIVE_BYTES=" + std::to_string(pack.archiveBytes),
+			"-DSPARKLE_PACK_ARCHIVE_SHA256=" + pack.archiveSha256,
+			"-DSPARKLE_PACK_SOURCE_PAGE=" + pack.sourcePageUrl,
+			"-DSPARKLE_PACK_LICENSE=" + pack.license,
+			"-DSPARKLE_PACK_PROJECT_ROOT=" + Strings::ToNarrow(showcase.generic_wstring()),
+			"-DSPARKLE_PACK_CACHE_ROOT=" + Strings::ToNarrow(cacheRoot.generic_wstring()),
+			"-DSPARKLE_PACK_EXTRACT_ROOT=" + Strings::ToNarrow(pack.extractionPath.generic_wstring()),
+			"-DSPARKLE_PACK_ROOT_RELATIVE=" + Strings::ToNarrow(rootRelativeToExtraction.generic_wstring()),
+			"-DSPARKLE_PACK_REQUIRED_RELATIVE=" + Strings::ToNarrow(pack.requiredRelativePath.generic_wstring()),
+			"-P",
+			Strings::ToNarrow(syncScript.generic_wstring()),
 		};
 
 		if (!pack.sourceFilesManifestPath.empty())
@@ -62,7 +61,7 @@ namespace SparkleLauncher
 		{
 			return {};
 		}
-		if (result.StartFailure == Process::ChildProcessStartFailure::ExecutableNotFound)
+		if (result.bExecutableNotFound)
 		{
 			return "Install CMake for asset pack downloads or set SPARKLE_CMAKE_EXE.";
 		}

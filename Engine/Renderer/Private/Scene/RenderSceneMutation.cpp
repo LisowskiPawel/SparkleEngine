@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Scene/RenderScene.h"
 
 #include "Meshes/GpuMeshCache.h"
@@ -112,8 +111,13 @@ void RenderScene::ApplyCreates(std::span<const RenderObjectCreate> creates)
 	{
 		const auto mesh = m_gpuMeshCache->Request(create.Static.Mesh);
 		m_primitives.push_back(
-		    {.Object = create.Object, .Static = create.Static, .GpuMesh = mesh, .GpuSceneSlot = m_gpuSceneSlots->Allocate(), .bGpuMeshResident = m_gpuMeshCache->Resolve(mesh) != nullptr});
+			{.Object = create.Object, .Static = create.Static, .GpuMesh = mesh, .GpuSceneSlot = m_gpuSceneSlots->Allocate(), .bGpuMeshResident = m_gpuMeshCache->Resolve(mesh) != nullptr});
 	}
+}
+
+static std::string_view SkyTexturePath(const std::optional<SceneSkyDesc>& sky) noexcept
+{
+	return sky ? std::string_view(sky->skyTexture.texturePath) : std::string_view{};
 }
 
 void RenderScene::PublishResources(const RenderSceneDelta& delta)
@@ -122,13 +126,16 @@ void RenderScene::PublishResources(const RenderSceneDelta& delta)
 	{
 		m_materials = *delta.Materials;
 	}
-	if (delta.Textures)
-	{
-		m_textureCache->SynchronizeSceneTextures(*delta.Textures);
-	}
+	const bool bSkyTextureChanged = delta.Sky.bPublished && SkyTexturePath(m_sky) != SkyTexturePath(delta.Sky.Value);
 	if (delta.Sky.bPublished)
 	{
 		m_sky = delta.Sky.Value;
+	}
+
+	const bool bSceneTexturesChanged = delta.Materials.has_value() || bSkyTextureChanged;
+	if (bSceneTexturesChanged && m_materials.Generation != 0)
+	{
+		m_textureCache->SynchronizeSceneTextures(m_materials.Values, SkyTexturePath(m_sky), m_materials.Generation);
 	}
 	if (delta.bResetScene)
 	{
@@ -163,10 +170,10 @@ bool RenderScene::IsObjectAvailable(RenderObjectId primitiveId, const RenderScen
 const RenderPrimitive* RenderScene::Find(RenderObjectId primitiveId) const noexcept
 {
 	const auto primitive = std::lower_bound(
-	    m_primitives.begin(),
-	    m_primitives.end(),
-	    primitiveId,
-	    [](const RenderPrimitive& candidate, RenderObjectId identity) { return candidate.Object < identity; });
+		m_primitives.begin(),
+		m_primitives.end(),
+		primitiveId,
+		[](const RenderPrimitive& candidate, RenderObjectId identity) { return candidate.Object < identity; });
 
 	return primitive == m_primitives.end() || primitive->Object != primitiveId ? nullptr : &*primitive;
 }

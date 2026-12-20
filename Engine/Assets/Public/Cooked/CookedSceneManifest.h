@@ -4,15 +4,12 @@
 #include "Assets/Public/AssetsAPI.h"
 #include "Assets/Public/Cooked/CookedAssetCommon.h"
 #include "Assets/Public/Cooked/CookedMeshAsset.h"
-#include "Assets/Public/Cooked/CookedSceneCameraRecord.h"
-#include "Assets/Public/Cooked/CookedSceneLightRecord.h"
-#include "Assets/Public/Cooked/CookedSceneMetadataRecords.h"
+#include "Assets/Public/Scene/Lighting/SceneLightKind.h"
 
 #include <DirectXMath.h>
 
 #include <limits>
 #include <optional>
-#include <type_traits>
 #include <vector>
 
 namespace Assets
@@ -23,17 +20,10 @@ namespace Assets
 	inline constexpr std::uint32_t kInvalidCookedSceneSkeletonRefIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kInvalidCookedSceneSourceNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
 
-	enum class CookedSceneInstanceGroupKind : std::uint32_t
-	{
-		None = 0,
-		SharedMeshReference = 1,
-		AuthoredInstanceGroup = 2,
-	};
-
 	struct CookedSceneMeshAssetRef
 	{
 		CookedAssetId meshAssetId = InvalidCookedAssetId;
-		CookedMeshAssetKind meshAssetKind = CookedMeshAssetKind::Static;
+		SceneMeshKind meshAssetKind = SceneMeshKind::Static;
 		std::uint32_t reserved = 0;
 	};
 
@@ -57,7 +47,75 @@ namespace Assets
 		std::uint32_t materialAssetIndex = 0;
 		std::uint32_t firstInstance = 0;
 		std::uint32_t instanceCount = 0;
-		CookedSceneInstanceGroupKind groupKind = CookedSceneInstanceGroupKind::None;
+		SceneMeshInstanceGroupKind groupKind = SceneMeshInstanceGroupKind::None;
+	};
+
+	inline constexpr std::uint32_t kCookedSceneCameraNameCapacity = 64;
+
+	enum class CookedSceneCameraProjectionKind : std::uint32_t
+	{
+		Perspective = 0,
+		Orthographic = 1,
+		Unknown = 2,
+	};
+
+	struct CookedSceneCameraRecord
+	{
+		char name[kCookedSceneCameraNameCapacity] = {};
+		DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
+		CookedSceneCameraProjectionKind projectionKind = CookedSceneCameraProjectionKind::Unknown;
+		float fovYRadians = 0.0f;
+		float nearZ = 0.1f;
+		float farZ = 1000.0f;
+		std::uint32_t sourceNodeIndex = 0;
+	};
+
+	inline constexpr std::uint32_t kCookedSceneLightNameCapacity = 64;
+	inline constexpr std::uint32_t kInvalidCookedSceneLightSourceNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
+
+	struct CookedSceneLightRecord
+	{
+		char name[kCookedSceneLightNameCapacity] = {};
+		SceneLightKind kind = SceneLightKind::Unknown;
+		DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
+		DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
+		DirectX::XMFLOAT3 color = {1.0f, 1.0f, 1.0f};
+		float illuminance = 1.0f;
+		float luminousIntensity = 1.0f;
+		float luminance = 1.0f;
+		float range = 0.0f;
+		DirectX::XMFLOAT3 distanceAttenuationCoefficients = {0.0f, 0.0f, 1.0f};
+		float radius = 0.05f;
+		float innerAngleRadians = 0.0f;
+		float outerAngleRadians = DirectX::XM_PIDIV4;
+		float angularSizeRadians = 0.009308f;
+		DirectX::XMFLOAT3 tangent = {1.0f, 0.0f, 0.0f};
+		float width = 1.0f;
+		float height = 1.0f;
+		std::uint32_t sourceNodeIndex = kInvalidCookedSceneLightSourceNodeIndex;
+		std::uint32_t flags = 0;
+	};
+
+	using CookedSceneSkeletonRef = CookedAssetId;
+
+	struct CookedAnimationReference
+	{
+		CookedAssetId animationAssetId = InvalidCookedAssetId;
+		std::uint64_t sourceInstanceId = 0;
+	};
+
+	inline constexpr std::size_t kCookedSceneMaterialVariantNameCapacity = 64;
+
+	struct CookedSceneMaterialVariantRecord
+	{
+		char name[kCookedSceneMaterialVariantNameCapacity] = {};
+	};
+
+	struct CookedSceneMaterialVariantMappingRecord
+	{
+		std::uint32_t meshAssetIndex = 0;
+		std::uint32_t variantIndex = 0;
+		std::uint32_t materialAssetIndex = 0;
 	};
 
 	struct CookedSceneManifestHeader
@@ -93,9 +151,4 @@ namespace Assets
 	SPARKLE_ASSETS_API void ValidateCookedSceneManifest(const CookedSceneManifest& manifest);
 }
 
-static_assert(std::is_trivially_copyable_v<Assets::CookedSceneMeshAssetRef>, "CookedSceneMeshAssetRef must stay trivially copyable.");
-static_assert(std::is_trivially_copyable_v<Assets::CookedSceneMaterialAssetRef>, "CookedSceneMaterialAssetRef must stay trivially copyable.");
-static_assert(std::is_trivially_copyable_v<Assets::CookedSceneInstanceRecord>, "CookedSceneInstanceRecord must stay trivially copyable.");
 static_assert(sizeof(Assets::CookedSceneInstanceRecord) == 96);
-static_assert(std::is_trivially_copyable_v<Assets::CookedSceneInstanceGroupRecord>, "CookedSceneInstanceGroupRecord must stay trivially copyable.");
-static_assert(std::is_trivially_copyable_v<Assets::CookedSceneManifestHeader>, "CookedSceneManifestHeader must stay trivially copyable.");

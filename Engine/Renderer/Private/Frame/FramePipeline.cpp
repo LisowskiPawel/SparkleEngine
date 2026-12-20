@@ -1,10 +1,8 @@
-#include "PCH.h"
 #include "Frame/FramePipeline.h"
 
 #include "UI/UiFrameRenderer.h"
 #include "Frame/RenderFrame.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Resources/History/FrameHistory.h"
 #include "Diagnostics/RendererMemoryMonitor.h"
 #include "Pipeline/RenderPassRuntimeCache.h"
 #include "Providers/RendererImageProviderStack.h"
@@ -21,30 +19,30 @@
 #include "Window/Window.h"
 
 FramePipeline::FramePipeline(
-    Window& window,
-    RenderDeviceServices& deviceServices,
-    RenderPassRuntimeCache& renderPassRuntimeCache,
-    RendererMemoryMonitor& memoryMonitor,
-    enkiTaskScheduler* io,
-    enkiTaskScheduler* cpu,
-    enkiTaskScheduler* frameScheduler,
-    bool bEnableUiRenderPackets) :
-    m_window(window),
-    m_deviceServices(deviceServices),
-    m_renderPassRuntimeCache(renderPassRuntimeCache),
-    m_memoryMonitor(memoryMonitor),
-    m_frameScheduler(frameScheduler)
+	Window& window,
+	RenderDeviceServices& deviceServices,
+	RenderPassRuntimeCache& renderPassRuntimeCache,
+	RendererMemoryMonitor& memoryMonitor,
+	enkiTaskScheduler* io,
+	enkiTaskScheduler* cpu,
+	enkiTaskScheduler* frameScheduler,
+	bool bEnableUiRenderPackets) :
+	m_window(window),
+	m_deviceServices(deviceServices),
+	m_renderPassRuntimeCache(renderPassRuntimeCache),
+	m_memoryMonitor(memoryMonitor),
+	m_frameScheduler(frameScheduler)
 {
 	RenderHardwareInterface& renderHardwareInterface = m_deviceServices.GetRenderHardwareInterface();
 	m_gpuMeshCache = std::make_unique<GpuMeshCache>(renderHardwareInterface, m_deviceServices, cpu);
 
 	m_textureCache = std::make_unique<TextureCache>(
-	    renderHardwareInterface.GetResourceService(),
-	    renderHardwareInterface.GetDescriptorService(),
-	    renderHardwareInterface.GetUploadService(),
-	    m_deviceServices,
-	    io,
-	    cpu);
+		renderHardwareInterface.GetResourceService(),
+		renderHardwareInterface.GetDescriptorService(),
+		renderHardwareInterface.GetUploadService(),
+		m_deviceServices,
+		io,
+		cpu);
 
 	m_renderScenePreparation = std::make_unique<RenderScenePreparation>(m_frameScheduler, *m_gpuMeshCache, *m_textureCache);
 	m_renderViewPreparation = std::make_unique<RenderViewPreparation>(m_frameScheduler);
@@ -79,9 +77,9 @@ UiTextureHandle FramePipeline::GetViewportPresentationTexture() const noexcept
 	return m_viewportRenderProducts.FinalColorLdr.IsValid() ? m_uiFrameRenderer->GetViewportTexture() : UiTextureHandle{};
 }
 
-bool FramePipeline::BeginViewportCapture(ViewportCaptureId id, const ViewportCaptureRequest& request) noexcept
+void FramePipeline::BeginViewportCapture(ViewportCaptureId id, const ViewportCaptureRequest& request) noexcept
 {
-	return m_viewportCaptureService->BeginCapture(id, request, m_viewportRenderProducts, *m_frameGraph, m_frameId);
+	m_viewportCaptureService->BeginCapture(id, request, m_viewportRenderProducts, *m_frameGraph, m_frameId);
 }
 
 std::vector<ViewportCaptureCompletion> FramePipeline::TakeCompletedViewportCaptures()
@@ -128,7 +126,6 @@ bool FramePipeline::BeginFrame(RenderFrameSubmission& submission) noexcept
 
 void FramePipeline::PollFrameServices() noexcept
 {
-	m_viewportCaptureService->Poll();
 	m_frameExecutionRetirementQueue.Poll(m_deviceServices);
 	m_imageProviders->PollRetiredGenerations();
 	m_renderPassRuntimeCache.PollRetiredGenerations();

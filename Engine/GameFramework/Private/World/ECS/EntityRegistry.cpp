@@ -12,9 +12,4 @@ namespace ECS
 		}
 		return EntityId(m_entityCount++, 1);
 	}
-
-	bool EntityRegistry::IsAlive(EntityId entity) const noexcept
-	{
-		return entity.GetGeneration() == 1 && entity.GetSlot() < m_entityCount;
-	}
 }

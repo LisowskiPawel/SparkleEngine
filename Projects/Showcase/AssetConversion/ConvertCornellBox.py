@@ -1,15 +1,14 @@
 """Prepare the pinned Cornell Box 2026 glTF for Showcase."""
 
 import base64
-from hashlib import sha256
 import json
-from pathlib import Path
 import struct
+from hashlib import sha256
+from pathlib import Path
 
 from .CommandLine import parse_paths
 from .Glb import encode_glb
 from .Publication import publish_conversion
-
 
 SOURCE_NAME = "Cornell_Box_2026_Slatted_Pendant.gltf"
 SOURCE_SHA256 = "4d0a0df4b5eb2ded72187094167c5b505e23e16a7d04bf03dc9bc0dc7f81d13b"

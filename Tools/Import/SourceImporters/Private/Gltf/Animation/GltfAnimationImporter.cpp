@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Gltf/Animation/GltfAnimationImporter.h"
 #include "Gltf/Animation/GltfAnimationSampler.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -30,13 +28,12 @@ namespace GltfAnimationImporter
 	}
 
 	static void ImportChannel(
-	    const cgltf_data& data,
-	    const cgltf_animation& animation,
-	    const cgltf_animation_channel& channel,
-	    std::size_t channelIndex,
-	    const ImportedScene& importedScene,
-	    std::vector<ImportedAnimationTargetPath>& samplerTargetPaths,
-	    ImportedAnimationClip& clip)
+		const cgltf_data& data,
+		const cgltf_animation& animation,
+		const cgltf_animation_channel& channel,
+		std::size_t channelIndex,
+		const ImportedScene& importedScene,
+		ImportedAnimationClip& clip)
 	{
 		const ImportedAnimationTargetPath targetPath = ToImportedTargetPath(channel.target_path);
 		const cgltf_size samplerIndex = channel.sampler != nullptr ? cgltf_animation_sampler_index(&animation, channel.sampler) : animation.samplers_count;
@@ -47,15 +44,14 @@ namespace GltfAnimationImporter
 		{
 			throw Diagnostics::Error(std::format("glTF animation channel {} has an invalid target or sampler.", channelIndex));
 		}
-		if (samplerTargetPaths[samplerIndex] != ImportedAnimationTargetPath::Unknown && samplerTargetPaths[samplerIndex] != targetPath)
+		auto& sampler = clip.samplers[samplerIndex];
+		if (sampler.keyframes.empty())
+		{
+			sampler = GltfAnimationSampler::Import(*channel.sampler, targetPath, clip.durationSeconds);
+		}
+		if (sampler.targetPath != targetPath)
 		{
 			throw Diagnostics::Error(std::format("glTF animation channel {} reuses a sampler for another target path.", channelIndex));
-		}
-		samplerTargetPaths[samplerIndex] = targetPath;
-
-		if (clip.samplers[samplerIndex].keyframes.empty())
-		{
-			clip.samplers[samplerIndex] = GltfAnimationSampler::Import(*channel.sampler, targetPath, clip.durationSeconds);
 		}
 
 		const std::uint32_t targetNodeIndex = static_cast<std::uint32_t>(cgltf_node_index(&data, channel.target_node));
@@ -71,17 +67,19 @@ namespace GltfAnimationImporter
 		clip.targetSkeletonIndex = targetSkeletonIndex;
 
 		const bool bDuplicateAnimationChannel = std::any_of(
-		    clip.channels.begin(),
-		    clip.channels.end(),
-		    [targetPath, targetNodeIndex](const ImportedAnimationChannel& importedChannel) { return importedChannel.targetPath == targetPath && importedChannel.targetNodeIndex == targetNodeIndex; });
+			clip.channels.begin(),
+			clip.channels.end(),
+			[&](const ImportedAnimationChannel& importedChannel)
+			{
+				return importedChannel.targetJointIndex == targetJointIndex && clip.samplers[importedChannel.samplerIndex].targetPath == targetPath;
+			});
 
 		if (bDuplicateAnimationChannel)
 		{
 			throw Diagnostics::Error(std::format("glTF animation channel {} duplicates an existing target path.", channelIndex));
 		}
 
-		clip.channels.push_back(
-		    ImportedAnimationChannel{.targetPath = targetPath, .targetNodeIndex = targetNodeIndex, .targetJointIndex = targetJointIndex, .samplerIndex = static_cast<std::uint32_t>(samplerIndex)});
+		clip.channels.push_back({.targetJointIndex = targetJointIndex, .samplerIndex = static_cast<std::uint32_t>(samplerIndex)});
 	}
 
 	ImportedAnimationClip ImportRequiredAnimation(const cgltf_data& data, RequiredSourceAnimation required, const ImportedScene& importedScene)
@@ -100,7 +98,7 @@ namespace GltfAnimationImporter
 		if (animation.channels_count != required.channelCount || animation.channels_count == 0)
 		{
 			throw Diagnostics::Error(
-			    std::format("glTF animation '{}' at source index {} requires {} channels but has {}.", requiredName, required.sourceIndex, required.channelCount, animation.channels_count));
+				std::format("glTF animation '{}' at source index {} requires {} channels but has {}.", requiredName, required.sourceIndex, required.channelCount, animation.channels_count));
 		}
 
 		ImportedAnimationClip clip;
@@ -108,11 +106,10 @@ namespace GltfAnimationImporter
 		clip.sourceAnimationIndex = required.sourceIndex;
 		clip.samplers.resize(animation.samplers_count);
 		clip.channels.reserve(animation.channels_count);
-		std::vector<ImportedAnimationTargetPath> samplerTargetPaths(animation.samplers_count, ImportedAnimationTargetPath::Unknown);
 
 		for (cgltf_size channelIndex = 0; channelIndex < animation.channels_count; ++channelIndex)
 		{
-			ImportChannel(data, animation, animation.channels[channelIndex], channelIndex, importedScene, samplerTargetPaths, clip);
+			ImportChannel(data, animation, animation.channels[channelIndex], channelIndex, importedScene, clip);
 		}
 
 		return clip;

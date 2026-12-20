@@ -1,14 +1,14 @@
 """Deterministically convert the publisher's LPS Head OBJ geometry to glTF 2.0."""
 
 from .CommandLine import parse_paths
-from .LPSHeadObj import load_obj
 from .LPSHeadGltf import build_glb
+from .LPSHeadMesh import load_mesh
 from .Publication import publish_conversion
 
 
 def main() -> None:
     source, output = parse_paths("LPSHead", "head.OBJ", __doc__)
-    mesh = load_obj(source)
+    mesh = load_mesh(source)
     glb = build_glb(mesh)
     publish_conversion(output, glb)
 

@@ -29,7 +29,6 @@ std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& s
 	};
 
 	add(mesh.vertices.size(), sizeof(RayTracingHitVertex));
-	add(mesh.indices.size(), sizeof(std::uint32_t));
 	add(mesh.vertices.size(), sizeof(VertexSkinInfluenceData));
 	if (source.GetResource()->Kind == SceneMeshKind::Skeletal)
 	{
@@ -37,15 +36,13 @@ std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& s
 		{
 			throw Diagnostics::Error("Skeletal mesh skin influence count does not match its vertex count.");
 		}
-		add(source.GetResource()->SkinInfluences.size(), sizeof(VertexSkinInfluence));
 	}
 	return bytes;
 }
 
 std::uint64_t GpuMeshPreparedData::GetDecodedByteSize() const noexcept
 {
-	return RayTracingVertices.size() * sizeof(RayTracingHitVertex) + RayTracingIndices.size() * sizeof(std::uint32_t) + SkinInfluences.size() * sizeof(VertexSkinInfluence)
-	    + GpuSkinInfluences.size() * sizeof(VertexSkinInfluenceData);
+	return RayTracingVertices.size() * sizeof(RayTracingHitVertex) + GpuSkinInfluences.size() * sizeof(VertexSkinInfluenceData);
 }
 
 std::uint64_t GpuMeshPreparedData::GetResidentByteSize() const noexcept
@@ -64,20 +61,13 @@ GpuMeshPreparedData PrepareGpuMesh(const ImmutableRenderMeshHandle& source)
 	GpuMeshPreparedData output;
 	output.Source = source;
 	const MeshData& meshData = source.GetResource()->Geometry;
-	if (!meshData.IsValid())
+	if (!meshData.IsValid() || meshData.indices.size() < 3)
 	{
 		throw Diagnostics::Error("GPU mesh preparation received invalid mesh geometry.");
 	}
 
 	BuildBoundsAndRayTracing(output);
 	BuildSkinInfluences(output);
-	const bool bPreparedSkinningTracingIndices = output.RayTracingVertices.empty() || output.RayTracingIndices.size() < 3u;
-	const bool bInvalidPreparedSkinning = bPreparedSkinningTracingIndices || (output.GpuSkinInfluences.size() != output.RayTracingVertices.size());
-
-	if (bInvalidPreparedSkinning)
-	{
-		throw Diagnostics::Error("GPU mesh preparation produced incomplete geometry.");
-	}
 	return output;
 }
 
@@ -95,18 +85,16 @@ static void BuildBoundsAndRayTracing(GpuMeshPreparedData& output)
 		}
 		else
 		{
-			output.LocalBoundsMin.x = (std::min) (output.LocalBoundsMin.x, vertex.position.x);
-			output.LocalBoundsMin.y = (std::min) (output.LocalBoundsMin.y, vertex.position.y);
-			output.LocalBoundsMin.z = (std::min) (output.LocalBoundsMin.z, vertex.position.z);
-			output.LocalBoundsMax.x = (std::max) (output.LocalBoundsMax.x, vertex.position.x);
-			output.LocalBoundsMax.y = (std::max) (output.LocalBoundsMax.y, vertex.position.y);
-			output.LocalBoundsMax.z = (std::max) (output.LocalBoundsMax.z, vertex.position.z);
+			output.LocalBoundsMin.x = (std::min)(output.LocalBoundsMin.x, vertex.position.x);
+			output.LocalBoundsMin.y = (std::min)(output.LocalBoundsMin.y, vertex.position.y);
+			output.LocalBoundsMin.z = (std::min)(output.LocalBoundsMin.z, vertex.position.z);
+			output.LocalBoundsMax.x = (std::max)(output.LocalBoundsMax.x, vertex.position.x);
+			output.LocalBoundsMax.y = (std::max)(output.LocalBoundsMax.y, vertex.position.y);
+			output.LocalBoundsMax.z = (std::max)(output.LocalBoundsMax.z, vertex.position.z);
 		}
 
 		output.RayTracingVertices.push_back(RayTracingHitVertex{.Position = vertex.position, .Normal = vertex.normal, .Tangent = vertex.tangent, .TexCoord0 = vertex.uv, .Color = vertex.color});
 	}
-
-	output.RayTracingIndices.assign(meshData.indices.begin(), meshData.indices.end());
 }
 
 static void BuildSkinInfluences(GpuMeshPreparedData& output)
@@ -126,7 +114,6 @@ static void BuildSkinInfluences(GpuMeshPreparedData& output)
 		throw Diagnostics::Error("Skeletal mesh skin influence count does not match its vertex count.");
 	}
 
-	output.SkinInfluences = influences;
 	for (std::size_t index = 0u; index < influences.size(); ++index)
 	{
 		output.GpuSkinInfluences[index] = ConvertGpuMeshSkinInfluence(influences[index]);
@@ -136,8 +123,9 @@ static void BuildSkinInfluences(GpuMeshPreparedData& output)
 VertexSkinInfluenceData ConvertGpuMeshSkinInfluence(const VertexSkinInfluence& influence) noexcept
 {
 	return VertexSkinInfluenceData{
-	    .JointIndices0 = {influence.jointIndices[0], influence.jointIndices[1], influence.jointIndices[2], influence.jointIndices[3]},
-	    .JointIndices1 = {influence.jointIndices[4], influence.jointIndices[5], influence.jointIndices[6], influence.jointIndices[7]},
-	    .JointWeights0 = {influence.jointWeights[0], influence.jointWeights[1], influence.jointWeights[2], influence.jointWeights[3]},
-	    .JointWeights1 = {influence.jointWeights[4], influence.jointWeights[5], influence.jointWeights[6], influence.jointWeights[7]}};
+		.JointIndices0 = {influence.jointIndices[0], influence.jointIndices[1], influence.jointIndices[2], influence.jointIndices[3]},
+		.JointIndices1 = {influence.jointIndices[4], influence.jointIndices[5], influence.jointIndices[6], influence.jointIndices[7]},
+		.JointWeights0 = {influence.jointWeights[0], influence.jointWeights[1], influence.jointWeights[2], influence.jointWeights[3]},
+		.JointWeights1 = {influence.jointWeights[4], influence.jointWeights[5], influence.jointWeights[6], influence.jointWeights[7]}
+	};
 }

@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Assets/Public/Cooked/CookedAssetByteReader.h"
+#include "Core/Public/Files/BinarySpanReader.h"
+#include "Core/Public/Diagnostics/Error.h"
 
 #include <ozz/base/io/archive.h>
 #include <ozz/base/io/stream.h>
@@ -16,7 +17,7 @@ namespace Assets
 	{
 	public:
 		explicit OzzArchiveInput(std::span<const std::uint8_t> bytes) :
-		    m_bytes(bytes)
+			m_bytes(bytes)
 		{
 		}
 
@@ -30,7 +31,7 @@ namespace Assets
 
 		std::size_t Read(void* buffer, std::size_t size) override
 		{
-			const auto available = (std::min) (size, m_bytes.size() - m_offset);
+			const auto available = (std::min)(size, m_bytes.size() - m_offset);
 			if (available > 0)
 			{
 				std::memcpy(buffer, m_bytes.data() + m_offset, available);
@@ -56,7 +57,7 @@ namespace Assets
 		std::size_t m_offset = 0;
 	};
 
-	template <typename T, std::uint32_t Schema> void CheckOzzArchiveHeader(CookedAssetByteReader& reader)
+	template <typename T, std::uint32_t Schema> void CheckOzzArchiveHeader(Files::BinarySpanReader& reader)
 	{
 		using Tag = ozz::io::internal::Tag<const T>;
 		static_assert(ozz::io::internal::Version<const T>::kValue == Schema, "Update cooked Ozz archive admission for the SDK schema.");

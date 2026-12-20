@@ -1,9 +1,9 @@
-#include "PCH.h"
 #include "Renderer.h"
 
 #include "Concurrency/Coordinator/RenderCoordinator.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
 #include "Integrations/RendererExternalRuntime.h"
+#include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #include "Window/Window.h"
 
 #include <optional>
@@ -12,7 +12,7 @@ class RendererFacadeState final
 {
 public:
 	explicit RendererFacadeState(const RendererGraphicsLaunch& graphicsLaunch) :
-	    ExternalRuntime(graphicsLaunch)
+		ExternalRuntime(graphicsLaunch)
 	{
 	}
 
@@ -35,7 +35,7 @@ std::unique_ptr<Renderer> Renderer::Create(Timer& timer, Window& window, Rendere
 }
 
 Renderer::Renderer(std::unique_ptr<RendererFacadeState> state) noexcept :
-    m_state(std::move(state))
+	m_state(std::move(state))
 {
 }
 
@@ -106,7 +106,7 @@ ViewportCaptureAdmission Renderer::RequestViewportCapture(ViewportCaptureRequest
 	return m_state->Coordinator->RequestViewportCapture(std::move(request));
 }
 
-bool Renderer::TryTakeViewportCapture(ViewportCaptureId id, ViewportCaptureReadback& readback) noexcept
+bool Renderer::TryTakeViewportCapture(ViewportCaptureId id, RhiCaptureReadback& readback) noexcept
 {
 	return m_state->Coordinator->TryTakeViewportCapture(id, readback);
 }
@@ -118,15 +118,15 @@ void Renderer::OnRender() noexcept
 
 ExternalCaptureSnapshot Renderer::ObserveExternalCapture() const
 {
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const RhiExternalCapture* capture = m_state->ExternalRuntime.GetDeviceLaunch().ExternalCapture;
 	return capture ? capture->Observe() : ExternalCaptureSnapshot{};
-#else
+	#else
 	return {};
-#endif
+	#endif
 }
 
-ExternalCaptureAdmission Renderer::RequestExternalCapture(std::uint64_t viewportGeneration) noexcept
+void Renderer::RequestExternalCapture(std::uint64_t viewportGeneration) noexcept
 {
-	return m_state->Coordinator->RequestExternalCapture(viewportGeneration);
+	m_state->Coordinator->RequestExternalCapture(viewportGeneration);
 }

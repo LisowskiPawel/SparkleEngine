@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "View/RenderViewPreparation.h"
 
 #include "Scene/Preparation/PreparedRenderScene.h"
@@ -22,24 +20,24 @@ struct VisibilityRange final
 	{
 		auto& range = *static_cast<VisibilityRange*>(argument);
 		const auto count = range.Run.Items.size();
-		begin = static_cast<std::uint32_t>((std::min) (std::uint64_t{begin} * range.Grain, std::uint64_t{count}));
-		end = static_cast<std::uint32_t>((std::min) (std::uint64_t{end} * range.Grain, std::uint64_t{count}));
+		begin = static_cast<std::uint32_t>((std::min)(std::uint64_t{begin} * range.Grain, std::uint64_t{count}));
+		end = static_cast<std::uint32_t>((std::min)(std::uint64_t{end} * range.Grain, std::uint64_t{count}));
 		EvaluateRenderViewVisibility(range.Run, begin, end);
 	}
 };
 
 RenderViewPreparation::RenderViewPreparation(enkiTaskScheduler* scheduler) noexcept :
-    m_scheduler(scheduler)
+	m_scheduler(scheduler)
 {
 }
 
-void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, RenderView& view)
+void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view)
 {
 	try
 	{
 		BeginPreparation(preparedScene, view);
 		ExecuteVisibility();
-		BuildMeshBatches(preparedScene, view);
+		BuildMeshBatches(preparedScene, instanceGroupKinds, view);
 		BuildRenderViewWorkload(preparedScene, view);
 	}
 	catch (...)
@@ -79,19 +77,19 @@ void RenderViewPreparation::ExecuteVisibility()
 	{
 		throw std::bad_alloc();
 	}
-	const auto grain = (std::max) (64u, 1u + (count - 1) / 8u);
+	const auto grain = (std::max)(64u, 1u + (count - 1) / 8u);
 	const auto partitions = 1u + (count - 1) / grain;
 	VisibilityRange range{m_run, grain};
 	enkiAddTaskSetMinRange(m_scheduler, task.get(), &range, partitions, 1);
 	enkiWaitForTaskSet(m_scheduler, task.get());
 }
 
-void RenderViewPreparation::BuildMeshBatches(const PreparedRenderScene& preparedScene, RenderView& view)
+void RenderViewPreparation::BuildMeshBatches(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view)
 {
 	m_batchResult.RasterInstanceIndices = std::move(view.rasterPrimitiveIndices);
 	m_batchResult.Batches = std::move(view.meshInstanceBatches);
 
-	m_batchBuilder.Build(m_run.Items, preparedScene.primitives, preparedScene.instanceGroups, m_batchResult);
+	m_batchBuilder.Build(m_run.Items, preparedScene.primitives, instanceGroupKinds, m_batchResult);
 
 	view.rasterPrimitiveIndices = std::move(m_batchResult.RasterInstanceIndices);
 	view.meshInstanceBatches = std::move(m_batchResult.Batches);

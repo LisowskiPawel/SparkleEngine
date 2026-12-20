@@ -1,6 +1,8 @@
 # Showcase walkthrough
 
-Open the source workspace in Sparkle Launcher. In **Quick Start**, select Editor or Game and D3D12 or Vulkan, then open a supplied scene from its card. Editor also offers **File > Open Level**. **File > Reload Level** restores the saved level, and **Window > Settings > Reset rendering defaults** restores the rendering settings.
+Open the source workspace in Sparkle Launcher. In **Quick Start**, select Editor or Game and D3D12 or Vulkan, then
+select a supplied scene and choose **Open**. Editor also offers **File > Open Level**. **File > Reload Level** restores
+the saved level, and **Window > Settings > Reset rendering defaults** restores the rendering settings.
 
 Use **Empty** to check startup and camera input without an imported map. Hold the right mouse button over the viewport to look. Use **WASD** or the arrow keys to move, **E/Space** to rise, **Q/C** to descend, **Shift** to move faster, and the wheel to adjust speed. **Esc** releases mouse look. **F11** or **Alt+Enter** switches between the window and borderless fullscreen.
 
@@ -21,7 +23,9 @@ For the Bistro walkthrough in D3D12 Game, restore the Game window as it opens. T
 
 ## Preparation and notices
 
-In Quick Start, choose **Sync** on each map you want. Sync acquires missing source content where supported and selects that map for cooking. The synced card shows **Open**. If the selected API or scene still needs preparation, **Open** shows what is missing. Maps that need manual acquisition show a source link and details.
+In Quick Start, select a map and choose **Sync** when the action is available. Sync acquires missing source content
+where supported and selects that map for cooking. After Sync, the action changes to **Open**. Quick Start shows what
+still needs preparation for the selected API or scene. Use **Source** for maps with publisher links.
 
 For source preparation, build the [Rider cook-tools preset](../../CMakePresets.json), then run [CookContent.bat](CookContent.bat) when Quick Start shows **Cook required**. The default profile is `DevelopmentEditor`. For another profile, build the same tools in Rider for `DebugEditor` or `ShippingEditor`, then pass that profile as the first argument. The script runs ShaderCompiler, texture cooking and selected scene cooking in order and publishes under `artifacts/rider-clang/dev/Projects/Showcase/Cooked/`. [SyncThirdParty.bat](../../SyncThirdParty.bat) handles pinned dependencies only. Allow active builds and cooks to settle and close running products before using [Clean.bat](../../Clean.bat). To exclude a previously synced scene from later cooks, set its `Selected` field to `false` in [Levels.catalog](Levels.catalog).
 

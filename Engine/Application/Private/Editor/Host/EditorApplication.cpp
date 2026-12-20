@@ -4,9 +4,6 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/ExecutablePaths.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
-  #include "Editor/ExternalCapture/ExternalCaptureUiComposition.h"
-#endif
 #include "Host/Application.h"
 #include "Input/CameraInputIntentCollector.h"
 #include "Input/InputSystem.h"
@@ -87,31 +84,40 @@ void EditorApplication::InitializeUi()
 	GameWorld& world = *m_game.m_gameWorld;
 
 	EditorHostServices hostServices{
-	    .GameTimer = *m_game.m_timer,
-	    .Levels = m_game.m_levelSession.get(),
-	    .AcquireWorldReadView = [&world] { return world.AcquireReadView(); },
-	    .MaterialVariants = [&world] { return world.CaptureMaterialVariants(); },
-	    .SubmitWorldEdit = [&world](WorldEditPayload payload, std::uint64_t generation) { return world.SubmitEdit(std::move(payload), generation); },
-	    .SubmitRenderingSettings =
-	        [&renderer](EngineRenderingSettingsState settings)
-	    {
-		    EngineRenderingSettingsPersistence::Write(settings);
-		    renderer.SubmitRenderingSettings(std::move(settings));
-	    },
-	    .CaptureRenderingSettings = [&renderer] { return renderer.CaptureRenderingSettings(); },
-	    .ConsoleVariables = [&renderer](CVarControlRequest request) { return renderer.ExecuteConsoleVariables(std::move(request)); },
-	    .RequestRestart = [this] { Restart(); },
-	    .HostWindow = *m_game.m_window,
-	    .Input = *m_game.m_inputSystem};
+		.GameTimer = *m_game.m_timer,
+		.Levels = m_game.m_levelSession.get(),
+		.AcquireWorldReadView = [&world] { return world.AcquireReadView(); },
+		.MaterialVariants = [&world] { return world.CaptureMaterialVariants(); },
+		.SubmitWorldEdit = [&world](WorldEditPayload payload, std::uint64_t generation) { return world.SubmitEdit(std::move(payload), generation); },
+		.SubmitRenderingSettings =
+		[&renderer](EngineRenderingSettingsState settings)
+		{
+			EngineRenderingSettingsPersistence::Write(settings);
+			renderer.SubmitRenderingSettings(std::move(settings));
+		},
+		.CaptureRenderingSettings = [&renderer] { return renderer.CaptureRenderingSettings(); },
+		.ConsoleVariables = [&renderer](CVarControlRequest request) { return renderer.ExecuteConsoleVariables(std::move(request)); },
+		.RequestRestart = [this] { Restart(); },
+		#if SPARKLE_WITH_EXTERNAL_CAPTURE
+		.ExternalCapture{
+			.Observe = [&renderer] { return renderer.ObserveExternalCapture(); },
+			.Request =
+			[&renderer]
+			{
+				const auto presentation = renderer.GetViewportPresentation();
+				renderer.RequestExternalCapture(presentation.Generation);
+			}
+		},
+		#endif
+		.HostWindow = *m_game.m_window,
+		.Input = *m_game.m_inputSystem
+	};
 
 	m_ui = std::make_unique<UI>(std::move(hostServices));
 	if (m_shaderCompile)
 	{
 		m_ui->SetShaderCompileHandler([this](bool bGenerateSymbols) { return m_shaderCompile->Request(bGenerateSymbols); });
 	}
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
-	m_ui->SetViewportOverlay(CreateEditorExternalCaptureOverlay(renderer));
-#endif
 }
 
 void EditorApplication::UpdateViewportCapture(Renderer& renderer)
@@ -152,9 +158,7 @@ void EditorApplication::ReloadShadersOnRequest(Renderer& renderer)
 
 RenderViewCameraData EditorApplication::UpdateViewportCamera()
 {
-	const auto& extent = m_ui->GetViewportRenderRequest().Extent;
-	const float aspectRatio = extent.IsValid() ? static_cast<float>(extent.Width) / static_cast<float>(extent.Height) : 1.0f;
-	const auto intent = m_game.m_cameraInput->Collect(aspectRatio);
+	const auto intent = m_game.m_cameraInput->Collect();
 	const float deltaSeconds = static_cast<float>(m_game.m_timer->GetDelta().count());
 	return m_ui->UpdateViewportCamera(intent, deltaSeconds);
 }
@@ -176,8 +180,7 @@ void EditorApplication::RequestViewportCapture(Renderer& renderer)
 	{
 		return;
 	}
-	const auto frameId = m_game.m_timer->GetFrameCount();
-	if (auto status = m_viewportCapture.Request(renderer, frameId))
+	if (auto status = m_viewportCapture.Request(renderer))
 	{
 		m_ui->AppendConsoleOutput(std::move(*status), true);
 	}

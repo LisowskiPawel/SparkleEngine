@@ -1,10 +1,5 @@
-# Assimp - Open Asset Import Library
-# https://github.com/assimp/assimp
-#
-# SourceImporters owns FBX import; runtime modules remain cooked-only.
 set(_sparkle_assimp_revision c35200e38ea8f058812b83de2ef32c6093b0ece2)
 set(_assimp_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/AssimpMaterialKeyBounds.patch")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_assimp_patch}")
 sparkle_declare_git_dependency(assimp
     https://github.com/assimp/assimp.git
     ${_sparkle_assimp_revision}
@@ -14,56 +9,34 @@ if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 
-function(sparkle_add_assimp)
-    # Preserve the admitted DLL contract without publishing a generic cache option.
-    set(BUILD_SHARED_LIBS ON)
-    if(NOT TARGET ZLIB::ZLIB)
-        message(FATAL_ERROR "Assimp requires Sparkle's admitted external zlib target.")
-    endif()
-    set(ASSIMP_BUILD_TESTS OFF)
-    set(ASSIMP_BUILD_ASSIMP_TOOLS OFF)
-    set(ASSIMP_INSTALL OFF)
-    set(ASSIMP_WARNINGS_AS_ERRORS OFF)
-    set(ASSIMP_NO_EXPORT ON)
-    set(ASSIMP_BUILD_ALL_IMPORTERS_BY_DEFAULT OFF)
-    set(ASSIMP_BUILD_FBX_IMPORTER ON)
-    set(ASSIMP_BUILD_PLY_IMPORTER OFF)
-    foreach(importer IN ITEMS BLEND GLTF IFC OPENGEX)
-        set(ASSIMP_BUILD_${importer}_IMPORTER OFF)
-    endforeach()
-    set(ASSIMP_BUILD_DRACO OFF)
-    set(ASSIMP_BUILD_DRACO_STATIC OFF)
-    # Pinned Assimp uses the legacy POST_BUILD default; make that supported policy explicit.
-    set(_sparkle_previous_cmp0175_default "${CMAKE_POLICY_DEFAULT_CMP0175}")
-    set(CMAKE_POLICY_DEFAULT_CMP0175 OLD)
-    sparkle_add_dependency_subdirectory(${assimp_SOURCE_DIR} ${assimp_BINARY_DIR})
-    set(CMAKE_POLICY_DEFAULT_CMP0175 "${_sparkle_previous_cmp0175_default}")
+# Preserve the admitted DLL contract without publishing a generic cache option.
+set(BUILD_SHARED_LIBS ON)
+set(ZLIB_FOUND TRUE)
+set(ZLIB_LIBRARIES ZLIB::ZLIB)
+set(ASSIMP_NO_EXPORT ON)
+set(ASSIMP_BUILD_FBX_IMPORTER ON)
+foreach (importer IN ITEMS BLEND GLTF IFC OPENGEX)
+    set(ASSIMP_BUILD_${importer}_IMPORTER OFF)
+endforeach ()
+# Pinned Assimp uses the legacy POST_BUILD default; make that supported policy explicit.
+set(CMAKE_POLICY_DEFAULT_CMP0175 OLD)
+sparkle_add_dependency_subdirectory(${assimp_SOURCE_DIR} ${assimp_BINARY_DIR} OFF
+        ASSIMP_BUILD_TESTS ASSIMP_BUILD_ASSIMP_TOOLS ASSIMP_INSTALL ASSIMP_WARNINGS_AS_ERRORS
+        ASSIMP_BUILD_ALL_IMPORTERS_BY_DEFAULT ASSIMP_BUILD_PLY_IMPORTER ASSIMP_BUILD_DRACO ASSIMP_BUILD_DRACO_STATIC)
 
-    if(TARGET assimp AND NOT TARGET assimp::assimp)
-        add_library(assimp::assimp ALIAS assimp)
-    endif()
-endfunction()
-sparkle_add_assimp()
-
-if(TARGET assimp)
-    sparkle_prepare_patched_dependency_files("${assimp_SOURCE_DIR}" "${assimp_BINARY_DIR}" "${_assimp_patch}"
-        _assimp_build_source code/Material/MaterialSystem.cpp)
-    get_target_property(_assimp_sources assimp SOURCES)
-    set(_material_source_count 0)
-    foreach(source IN LISTS _assimp_sources)
-        if(source MATCHES "(^|/)Material/MaterialSystem[.]cpp$")
-            list(REMOVE_ITEM _assimp_sources "${source}")
-            math(EXPR _material_source_count "${_material_source_count} + 1")
-        endif()
-    endforeach()
-    if(NOT _material_source_count EQUAL 1)
-        message(FATAL_ERROR "Assimp's material source membership changed; review the bounds patch before building.")
-    endif()
-    list(APPEND _assimp_sources "${_assimp_build_source}/code/Material/MaterialSystem.cpp")
-    # Upstream lists these helpers even with their format readers disabled.
-    list(FILTER _assimp_sources EXCLUDE REGEX "(^|/)contrib/(clipper|Open3DGC|openddlparser|poly2tri)/")
-    set_property(TARGET assimp PROPERTY SOURCES "${_assimp_sources}")
-    set_property(SOURCE "${_assimp_build_source}/code/Material/MaterialSystem.cpp" TARGET_DIRECTORY assimp
+sparkle_prepare_patched_dependency_files("${assimp_SOURCE_DIR}" "${assimp_BINARY_DIR}" "${_assimp_patch}"
+        patched_source code/Material/MaterialSystem.cpp)
+get_target_property(sources assimp SOURCES)
+set(material_sources ${sources})
+list(FILTER material_sources INCLUDE REGEX "(^|/)Material/MaterialSystem[.]cpp$")
+list(LENGTH material_sources count)
+if (NOT count EQUAL 1)
+    message(FATAL_ERROR "Assimp's material source membership changed; review the bounds patch before building.")
+endif ()
+list(REMOVE_ITEM sources ${material_sources})
+list(APPEND sources "${patched_source}/code/Material/MaterialSystem.cpp")
+# Upstream lists these helpers even with their format readers disabled.
+list(FILTER sources EXCLUDE REGEX "(^|/)contrib/(clipper|Open3DGC|openddlparser|poly2tri)/")
+set_property(TARGET assimp PROPERTY SOURCES "${sources}")
+set_property(SOURCE "${patched_source}/code/Material/MaterialSystem.cpp" TARGET_DIRECTORY assimp
         APPEND PROPERTY INCLUDE_DIRECTORIES "${assimp_SOURCE_DIR}/code/Material")
-    set_target_properties(assimp PROPERTIES FOLDER "ThirdParty/assimp")
-endif()

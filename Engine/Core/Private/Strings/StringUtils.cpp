@@ -120,6 +120,27 @@ namespace Strings
 		return true;
 	}
 
+	SectionedTextLine ReadSectionedTextLine(std::string_view text) noexcept
+	{
+		text = TrimAsciiWhitespace(text);
+		const bool bComment = text.starts_with('#') || text.starts_with(';');
+		if (text.empty() || bComment)
+		{
+			return {SectionedTextLineKind::Ignored, {}, {}};
+		}
+		if (text.starts_with('[') && text.ends_with(']'))
+		{
+			return {SectionedTextLineKind::Section, text, {}};
+		}
+
+		SectionedTextLine line{SectionedTextLineKind::Field, {}, {}};
+		if (!TrySplitKeyValue(text, '=', line.Key, line.Value))
+		{
+			line.Kind = SectionedTextLineKind::Malformed;
+		}
+		return line;
+	}
+
 	template <typename TText> static std::string JoinStrings(std::span<const TText> values, std::string_view separator, std::size_t firstValueIndex)
 	{
 		std::string output;

@@ -26,7 +26,6 @@ void UI::Implementation::Build()
 	m_sceneInspectorPanel.BuildUI(menuHeight, bDisableInteraction);
 	m_settingsPanel.BuildUI(bDisableInteraction);
 
-	DrawHelpWindow();
 	DrawLevelStatus(bDisableInteraction);
 
 	if (!ImGui::IsAnyItemActive())
@@ -38,9 +37,9 @@ void UI::Implementation::Build()
 
 void UI::Implementation::HandleTransactionShortcuts(bool bDisableInteraction)
 {
-	const EditorSceneModel& model = m_scene.GetModel();
+	const WorldReadView& world = m_scene.GetWorld();
 	const bool bUiCapturesInput = bDisableInteraction || ImGui::GetIO().WantTextInput;
-	if (bUiCapturesInput || !model.GetWorld().IsValid())
+	if (bUiCapturesInput || !world.IsValid())
 	{
 		return;
 	}
@@ -72,14 +71,14 @@ void UI::Implementation::BuildCenterWorkspace(bool bDisableInteraction, float ma
 	const ImGuiIO& io = ImGui::GetIO();
 	const float outlinerWidth = m_sceneOutlinerPanel.GetWidth();
 	const float inspectorWidth = m_sceneInspectorPanel.GetWidth();
-	const float availableCenterHeight = (std::max) (0.0f, io.DisplaySize.y - mainMenuBarHeight);
-	const float viewportWidth = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, io.DisplaySize.x - outlinerWidth - inspectorWidth);
+	const float availableCenterHeight = (std::max)(0.0f, io.DisplaySize.y - mainMenuBarHeight);
+	const float viewportWidth = (std::max)(EditorWorkspaceLayout::MinimumViewportExtent, io.DisplaySize.x - outlinerWidth - inspectorWidth);
 
 	const std::string_view activeLevelName = m_levelSession != nullptr ? m_levelSession->GetActiveLevelName() : std::string_view{};
 	const ImVec2 position(outlinerWidth, mainMenuBarHeight);
 	const float consoleHeight = m_consolePanel.GetDockHeight(availableCenterHeight);
 	const ImVec2 size(viewportWidth, availableCenterHeight - consoleHeight);
-	const auto input = m_viewportPanel.Draw(position, size, m_viewportToolbar, *m_icons, activeLevelName, bDisableInteraction);
+	const auto input = m_viewportPanel.Draw(position, size, activeLevelName, bDisableInteraction);
 	if (input)
 	{
 		m_inputSystem.SetViewportInputRegion(input->Left, input->Top, input->Right, input->Bottom);

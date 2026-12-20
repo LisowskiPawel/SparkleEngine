@@ -1,15 +1,13 @@
-#include "PCH.h"
-
 #include "Animations/CookedAnimationAssetBuilder.h"
 #include "Animations/AnimationPreviewBaker.h"
 
+#include "Assets/Public/Cooked/CookedAnimationAsset.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/HashUtils.h"
 
 #include <ozz/animation/offline/animation_builder.h>
 #include <ozz/animation/runtime/skeleton_utils.h>
 
-#include <cmath>
 #include <format>
 #include <string>
 #include <utility>
@@ -52,20 +50,9 @@ namespace CookedAnimationAssetBuilder
 		std::size_t keyCount = 0;
 		for (const auto& channel : clip.channels)
 		{
-			if (channel.samplerIndex >= clip.samplers.size() || channel.targetJointIndex >= skeleton.joints.size())
-			{
-				throw Diagnostics::Error("Imported animation references an invalid sampler or skin joint.");
-			}
 			const auto& joint = skeleton.joints[channel.targetJointIndex];
 			auto& track = raw.tracks[joint.evaluationJointIndex];
-			const bool bUnboundTranslation = channel.targetPath == ImportedAnimationTargetPath::Translation && track.translations.empty();
-			const bool bUnboundRotation = channel.targetPath == ImportedAnimationTargetPath::Rotation && track.rotations.empty();
-			const bool bUnboundScale = channel.targetPath == ImportedAnimationTargetPath::Scale && track.scales.empty();
-			if (channel.targetNodeIndex != joint.sourceNodeIndex || !(bUnboundTranslation || bUnboundRotation || bUnboundScale))
-			{
-				throw Diagnostics::Error("Imported animation has an invalid or duplicate joint channel.");
-			}
-			keyCount += AnimationPreviewBaker::BakeTrack(clip.samplers[channel.samplerIndex], channel.targetPath, clip.durationSeconds, track);
+			keyCount += AnimationPreviewBaker::BakeTrack(clip.samplers[channel.samplerIndex], clip.durationSeconds, track);
 			if (keyCount > Assets::kMaxCookedAnimationKeys)
 			{
 				throw Diagnostics::Error("Animation preview exceeds the supported key capacity.");
@@ -85,23 +72,17 @@ namespace CookedAnimationAssetBuilder
 	static CookedAnimationAssetBuild BuildAsset(std::string_view sceneAssetId, const ImportedAnimationClip& importedClip, const CookedSceneBuild& build)
 	{
 		const bool bValidName = importedClip.name.size() < 64 && importedClip.name.find('\0') == std::string::npos;
-		const bool bValidClip = importedClip.IsValid() && std::isfinite(importedClip.durationSeconds);
-		const bool bTargetSkeletonPresent = importedClip.targetSkeletonIndex < build.outputs.skeletonAssets.size();
-		if (!bValidClip || !bValidName || !bTargetSkeletonPresent)
+		if (!bValidName)
 		{
-			throw Diagnostics::Error(std::format("Imported animation clip {} is invalid.", importedClip.sourceAnimationIndex));
+			throw Diagnostics::Error(std::format("Imported animation clip {} exceeds the cooked name limit.", importedClip.sourceAnimationIndex));
 		}
-
 		const auto& skeleton = build.outputs.skeletonAssets[importedClip.targetSkeletonIndex];
-		if (skeleton.assetId == Assets::InvalidCookedAssetId)
-		{
-			throw Diagnostics::Error(std::format("Imported animation clip {} has no target skeleton.", importedClip.sourceAnimationIndex));
-		}
 		return {
-		    .assetId = BuildAnimationAssetId(sceneAssetId, importedClip.sourceAnimationIndex),
-		    .targetSkeletonAssetId = skeleton.assetId,
-		    .durationSeconds = importedClip.durationSeconds,
-		    .animation = PrepareAnimation(importedClip, skeleton)};
+			.assetId = BuildAnimationAssetId(sceneAssetId, importedClip.sourceAnimationIndex),
+			.targetSkeletonAssetId = skeleton.assetId,
+			.durationSeconds = importedClip.durationSeconds,
+			.animation = PrepareAnimation(importedClip, skeleton)
+		};
 	}
 
 	void Build(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild)

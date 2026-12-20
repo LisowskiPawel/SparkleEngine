@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Level/Loading/SceneObjectOverrides.h"
 
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
@@ -51,9 +50,11 @@ namespace Assets
 			return instance.materialAssetIndex == kInvalidCookedMaterialAssetIndex ? MaterialHandle::Invalid() : MaterialHandle(instance.materialAssetIndex);
 		}
 		const auto mapping = std::ranges::find_if(
-		    manifest.materialVariantMappings,
-		    [&](const CookedSceneMaterialVariantMappingRecord& candidate)
-		    { return candidate.meshAssetIndex == instance.meshAssetIndex && manifest.materialAssetReferences[candidate.materialAssetIndex] == material; });
+			manifest.materialVariantMappings,
+			[&](const CookedSceneMaterialVariantMappingRecord& candidate)
+			{
+				return candidate.meshAssetIndex == instance.meshAssetIndex && manifest.materialAssetReferences[candidate.materialAssetIndex] == material;
+			});
 		if (mapping == manifest.materialVariantMappings.end())
 		{
 			throw Diagnostics::Error("Saved material is unavailable for its cooked scene object.");
@@ -67,22 +68,25 @@ namespace Assets
 		{
 			return;
 		}
+		// Assembly preserves source-record order within the static and skeletal partitions.
+		const auto skeletalBegin = std::ranges::partition_point(meshes, [](const auto& mesh) { return mesh.View.Kind == SceneMeshKind::Static; });
+		const auto sourceRecord = [](const ECS::SceneMeshInstanceData& mesh)
+		{
+			return mesh.Binding.Source.SourceRecord;
+		};
 		for (const auto& object : objects)
 		{
-			ResolveSourceObject(manifest, object);
-		}
-		for (auto& mesh : meshes)
-		{
-			const auto record = mesh.Source.SourceRecord;
-			const auto found = std::ranges::lower_bound(objects, record, {}, &LevelObjectOverride::SourceRecord);
-			if (found == objects.end() || found->SourceRecord != record)
+			const auto& instance = ResolveSourceObject(manifest, object);
+			const bool bSkeletal = manifest.meshAssetReferences[instance.meshAssetIndex].meshAssetKind == SceneMeshKind::Skeletal;
+			const auto candidates = bSkeletal ? std::span(skeletalBegin, meshes.end()) : std::span(meshes.begin(), skeletalBegin);
+			const auto mesh = std::ranges::lower_bound(candidates, object.SourceRecord, {}, sourceRecord);
+			if (mesh == candidates.end() || sourceRecord(*mesh) != object.SourceRecord)
 			{
-				continue;
+				throw Diagnostics::Error("Saved scene object is missing from the installed mesh records.");
 			}
-			const auto& instance = manifest.instances[record];
-			mesh.Material = ResolveSavedMaterial(manifest, instance, found->Material);
-			mesh.LocalTransform = found->LocalTransform;
-			mesh.bVisible = found->bVisible;
+			mesh->View.Material = ResolveSavedMaterial(manifest, instance, object.Material);
+			mesh->View.LocalTransform = object.LocalTransform;
+			mesh->View.bVisible = object.bVisible;
 		}
 	}
 
@@ -95,16 +99,17 @@ namespace Assets
 	void KeepChangedSceneObjects(LevelDesc& description, const CookedSceneManifest& manifest)
 	{
 		std::erase_if(
-		    description.objects,
-		    [&](const LevelObjectOverride& object)
-		    {
-			    const auto& instance = ResolveSourceObject(manifest, object);
-			    (void) ResolveSavedMaterial(manifest, instance, object.Material);
-			    const Transform baked(DirectX::XMLoadFloat4x4(&instance.worldTransform));
-			    const auto& local = object.LocalTransform;
-			    return object.bVisible && object.Material == BaseMaterial(manifest, instance) && SameVector(local.GetTranslation(), baked.GetTranslation())
-			        && SameVector(local.GetRotationEuler(), baked.GetRotationEuler()) && SameVector(local.GetScale(), baked.GetScale());
-		    });
+			description.objects,
+			[&](const LevelObjectOverride& object)
+			{
+				const auto& instance = ResolveSourceObject(manifest, object);
+				const auto material = ResolveSavedMaterial(manifest, instance, object.Material);
+				const bool bKeepsSourceMaterial = material.GetIndex() == instance.materialAssetIndex;
+				const Transform baked(DirectX::XMLoadFloat4x4(&instance.worldTransform));
+				const auto& local = object.LocalTransform;
+				return object.bVisible && bKeepsSourceMaterial && SameVector(local.GetTranslation(), baked.GetTranslation()) && SameVector(local.GetRotationEuler(), baked.GetRotationEuler())
+					&& SameVector(local.GetScale(), baked.GetScale());
+			});
 		std::ranges::sort(description.objects, {}, &LevelObjectOverride::SourceRecord);
 	}
 }

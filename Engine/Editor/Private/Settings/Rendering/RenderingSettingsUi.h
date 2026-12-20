@@ -1,7 +1,6 @@
 #pragma once
 
-#include "Settings/EngineRenderingSettingsController.h"
-
+#include <algorithm>
 #include <imgui.h>
 
 namespace RenderingSettingsUi
@@ -12,50 +11,21 @@ namespace RenderingSettingsUi
 		ValueType Value{};
 	};
 
-	bool BeginSettingsCategory(const char* filter, const char* label, const char* keywords);
-	void DrawBoolean(const char* label, EngineRenderingSettingsController& controller, bool EngineRenderingSettingsState::* field);
-	void DrawFloat(const char* label, EngineRenderingSettingsController& controller, float EngineRenderingSettingsState::* field, float step, float stepFast, const char* format);
-
 	template <typename ValueType, std::size_t OptionCount> bool SelectOption(const char* label, ValueType& value, const ComboOption<ValueType> (&options)[OptionCount])
 	{
-		const char* previewLabel = "Unknown";
-		for (const ComboOption<ValueType>& option : options)
-		{
-			if (option.Value == value)
-			{
-				previewLabel = option.Label;
-				break;
-			}
-		}
+		const auto* current = std::ranges::find(options, value, &ComboOption<ValueType>::Value);
+		int selected = current == options + OptionCount ? -1 : static_cast<int>(current - options);
 
-		bool bEdited = false;
-		if (ImGui::BeginCombo(label, previewLabel))
+		const auto readLabel = [](void* data, int index)
 		{
-			for (const ComboOption<ValueType>& option : options)
-			{
-				const bool bSelected = option.Value == value;
-				if (ImGui::Selectable(option.Label, bSelected))
-				{
-					value = option.Value;
-					bEdited = true;
-				}
-				if (bSelected)
-				{
-					ImGui::SetItemDefaultFocus();
-				}
-			}
-			ImGui::EndCombo();
-		}
-		return bEdited;
-	}
-
-	template <typename ValueType, std::size_t OptionCount>
-	void DrawOption(const char* label, EngineRenderingSettingsController& controller, ValueType EngineRenderingSettingsState::* field, const ComboOption<ValueType> (&options)[OptionCount])
-	{
-		ValueType value = controller.GetState().*field;
-		if (SelectOption(label, value, options))
+			return static_cast<const ComboOption<ValueType>*>(data)[index].Label;
+		};
+		auto* items = const_cast<ComboOption<ValueType>*>(options);
+		if (!ImGui::Combo(label, &selected, readLabel, items, static_cast<int>(OptionCount)))
 		{
-			controller.Set(field, value);
+			return false;
 		}
+		value = options[selected].Value;
+		return true;
 	}
 }

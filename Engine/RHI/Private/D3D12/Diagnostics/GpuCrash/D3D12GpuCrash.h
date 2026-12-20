@@ -13,7 +13,6 @@ class GpuCrashSession;
 namespace D3D12GpuCrash
 {
 	void Initialize(ID3D12Device* device);
-	void Shader(const D3D12_SHADER_BYTECODE& code) noexcept;
 	void Resource(ID3D12Resource* resource) noexcept;
 	void ObserveLoss(ID3D12Device* device, HRESULT result, D3D12DebugLayer* diagnostics) noexcept;
 	void ObserveLoss(ID3D12DeviceChild* source, HRESULT result, D3D12DebugLayer* diagnostics) noexcept;
@@ -36,8 +35,6 @@ private:
 	void Emit(const void* token) noexcept;
 	GpuCrashSession& m_session;
 	GFSDK_Aftermath_ContextHandle m_context = nullptr;
-	PFN_GFSDK_Aftermath_ReleaseContextHandle m_release = nullptr;
-	PFN_GFSDK_Aftermath_SetEventMarker m_marker = nullptr;
 	GpuCrashScopes m_scopes;
 	std::uint64_t m_contextId = 0;
 	std::uint64_t m_recordingId = 0;

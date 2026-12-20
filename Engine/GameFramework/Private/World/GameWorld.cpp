@@ -8,75 +8,45 @@
 #include "GameFramework/Public/World/WorldMaterialVariantView.h"
 #include "World/GameWorldState.h"
 #include "World/Extraction/RenderFrameSubmissionExtractor.h"
-#include "World/Editing/WorldEditCommandQueue.h"
 #include "Level/LevelWorldProjection.h"
 #include "World/Resources/LevelResources.h"
 
 #include <memory>
-#include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gameWorldLogger, "GameFramework.GameWorld");
 
 GameWorld::GameWorld(enkiTaskScheduler* frameScheduler) :
-    m_frameScheduler(frameScheduler),
-    m_editCommands(std::make_unique<WorldEditCommandQueue>()),
-    m_renderFrameSubmissionExtractor(std::make_unique<ECS::RenderFrameSubmissionExtractor>())
+	m_frameScheduler(frameScheduler),
+	m_renderFrameSubmissionExtractor(std::make_unique<ECS::RenderFrameSubmissionExtractor>())
 {
 }
 
 GameWorld::~GameWorld() noexcept = default;
 
-void GameWorld::Update(float deltaSeconds)
+void GameWorld::Update(float deltaSeconds, const CameraInputIntent& cameraIntent)
 {
 	if (!HasPublishedLevel())
 	{
 		return;
 	}
-	m_editCommands->Apply(*m_state, m_state->m_resources.MaterialVariants);
-	if (m_cameraInputIntent.SpeedStepCount != 0.0f)
+	if (cameraIntent.SpeedStepCount != 0.0f)
 	{
 		m_cameraNavigationSettings.MoveSpeedMetersPerSecond = CameraNavigation::ApplySpeedSteps(
-		    m_cameraNavigationSettings.MoveSpeedMetersPerSecond,
-		    m_cameraInputIntent.SpeedStepCount,
-		    m_cameraNavigationSettings.MinimumMoveSpeedMetersPerSecond,
-		    m_cameraNavigationSettings.MaximumMoveSpeedMetersPerSecond);
+			m_cameraNavigationSettings.MoveSpeedMetersPerSecond,
+			cameraIntent.SpeedStepCount,
+			m_cameraNavigationSettings.MinimumMoveSpeedMetersPerSecond,
+			m_cameraNavigationSettings.MaximumMoveSpeedMetersPerSecond);
 	}
 
-	const ECS::CameraSimulationInput input{.Intent = m_cameraInputIntent, .NavigationSettings = m_cameraNavigationSettings, .DeltaSeconds = deltaSeconds};
-	if (!m_state->ExecuteSystems(m_frameScheduler, static_cast<std::uint32_t>(m_generation), input))
+	if (!m_state->ExecuteSystems(m_frameScheduler, static_cast<std::uint32_t>(m_generation), cameraIntent, m_cameraNavigationSettings, deltaSeconds))
 	{
 		Diagnostics::Fatal(g_gameWorldLogger, __FILE__, __LINE__, "World update failed.");
 	}
-	m_cameraInputIntent.LookDeltaX = 0.0f;
-	m_cameraInputIntent.LookDeltaY = 0.0f;
-	m_cameraInputIntent.SpeedStepCount = 0.0f;
-}
-
-WorldEditResult GameWorld::SubmitEdit(WorldEditPayload payload, std::uint64_t expectedGeneration)
-{
-	if (expectedGeneration != m_generation)
-	{
-		return {.Status = WorldEditResultStatus::Stale, .Message = "The editor model belongs to an older level."};
-	}
-	if (!HasPublishedLevel())
-	{
-		return {};
-	}
-	return m_editCommands->Submit(std::move(payload), *m_state, m_state->m_resources.MaterialVariants);
-}
-
-void GameWorld::PublishCameraInputIntent(const CameraInputIntent& intent) noexcept
-{
-	m_cameraInputIntent = intent;
 }
 
 LevelDesc GameWorld::CaptureLevelSave(const LevelDesc& document)
 {
-	if (!m_editCommands->IsEmpty())
-	{
-		m_editCommands->Apply(*m_state, m_state->m_resources.MaterialVariants);
-		m_state->CommitDerivedStateAndPublish();
-	}
+	m_state->PublishReadView();
 	return CaptureLevelWorldState(document, AcquireReadView(), *m_state, m_state->m_resources);
 }
 

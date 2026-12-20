@@ -2,13 +2,18 @@
 
 #include <filesystem>
 
+namespace Files
+{
+	class FileSetReadScope;
+}
+
 namespace Assets
 {
-	class CookedAssetFileSet;
+	class CookedAssetAllocationBudget;
 	struct CookedSceneManifest;
 
 	namespace SceneManifestLoader
 	{
-		CookedSceneManifest Read(const std::filesystem::path& sceneAsset, const CookedAssetFileSet& files);
+		CookedSceneManifest Read(const std::filesystem::path& sceneAsset, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget);
 	}
 }

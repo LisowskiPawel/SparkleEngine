@@ -36,7 +36,6 @@ public:
 
 private:
 	HMODULE m_library = nullptr;
-	PFN_GFSDK_Aftermath_EnableGpuCrashDumps m_enable = nullptr;
 	PFN_GFSDK_Aftermath_DisableGpuCrashDumps m_disable = nullptr;
 	PFN_GFSDK_Aftermath_GetCrashDumpStatus m_status = nullptr;
 	PFN_GFSDK_Aftermath_GetShaderDebugInfoIdentifier m_debugIdentifier = nullptr;

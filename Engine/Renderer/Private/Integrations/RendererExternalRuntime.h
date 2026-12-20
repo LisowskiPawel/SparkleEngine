@@ -7,6 +7,8 @@
 
 #include <cstdint>
 
+class RhiGpuCrash;
+
 // Owns process-facing renderer integration initialization on the application
 // thread. RenderCoordinator receives only the immutable device bootstrap value.
 class RendererExternalRuntime final
@@ -26,10 +28,10 @@ private:
 	Threading::OwnerThread m_owner{"Renderer external runtime"};
 
 	RhiDeviceLaunch m_deviceLaunch;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<RhiGpuCrash> m_gpuCrash;
-#endif
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#endif
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	std::unique_ptr<RhiExternalCapture> m_externalCapture;
-#endif
+	#endif
 };

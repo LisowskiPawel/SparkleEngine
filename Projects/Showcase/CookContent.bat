@@ -2,9 +2,7 @@
 setlocal
 set "profile=%~1"
 if not defined profile set "profile=DevelopmentEditor"
-if "%profile%"=="DebugEditor" goto cook
-if "%profile%"=="DevelopmentEditor" goto cook
-if "%profile%"=="ShippingEditor" goto cook
+for %%P in (DebugEditor DevelopmentEditor ShippingEditor) do if "%profile%"=="%%P" goto cook
 goto usage
 
 :usage
@@ -38,20 +36,17 @@ if "%variant%"=="gpu-crash" if not exist "%tools%\ShaderCompiler\Binaries\%profi
 pushd "%~dp0" || exit /b 1
 set "stage=Shader compilation"
 echo [1/3] Compiling shaders...
-"%tools%\ShaderCompiler\Binaries\%profile%\ShaderCompiler.exe" cook %shaderOptions%
-if not "%errorlevel%"=="0" goto failed
+"%tools%\ShaderCompiler\Binaries\%profile%\ShaderCompiler.exe" cook %shaderOptions% || goto failed
 
 set "stage=Texture cooking"
 echo.
 echo [2/3] Cooking textures...
-"%tools%\AssetCooker\Binaries\%profile%\AssetCooker.exe" cook-textures --profile "%profile%" --root "%workspace%"
-if not "%errorlevel%"=="0" goto failed
+"%tools%\AssetCooker\Binaries\%profile%\AssetCooker.exe" cook-textures --profile "%profile%" --root "%workspace%" || goto failed
 
 set "stage=Scene asset cooking"
 echo.
 echo [3/3] Cooking selected scene assets...
-"%tools%\AssetCooker\Binaries\%profile%\AssetCooker.exe" cook-assets --profile "%profile%" --root "%workspace%"
-if not "%errorlevel%"=="0" goto failed
+"%tools%\AssetCooker\Binaries\%profile%\AssetCooker.exe" cook-assets --profile "%profile%" --root "%workspace%" || goto failed
 
 popd
 echo.

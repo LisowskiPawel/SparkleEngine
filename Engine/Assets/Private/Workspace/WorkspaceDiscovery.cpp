@@ -15,8 +15,7 @@ namespace Filesystem
 
 	static std::optional<std::filesystem::path> FindWorkspaceAncestor(const std::filesystem::path& start)
 	{
-		auto root = Paths::Normalize(start);
-		while (!root.empty())
+		for (auto root = Paths::Normalize(start); !root.empty();)
 		{
 			if (HasWorkspaceMarker(root))
 			{

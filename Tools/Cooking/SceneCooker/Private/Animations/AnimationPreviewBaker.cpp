@@ -72,42 +72,24 @@ namespace AnimationPreviewBaker
 		}
 	};
 
-	std::size_t BakeTrack(const ImportedAnimationSampler& sampler, ImportedAnimationTargetPath path, float durationSeconds, ozz::animation::offline::RawAnimation::JointTrack& track)
+	std::size_t BakeTrack(const ImportedAnimationSampler& sampler, float durationSeconds, ozz::animation::offline::RawAnimation::JointTrack& track)
 	{
-		constexpr std::size_t maxSamplesPerChannel = 1'000'000;
-		if (!sampler.IsValid())
-		{
-			throw Diagnostics::Error("Animation preview has no source samples.");
-		}
-		if (sampler.keyframes.size() > maxSamplesPerChannel)
-		{
-			throw Diagnostics::Error("Animation preview exceeds one million source samples per channel; shorten or bake the source clip.");
-		}
 		const float runtimeDuration = durationSeconds > 0.0f ? durationSeconds : 1.0f;
 		const float inverseDuration = 1.0f / runtimeDuration;
 		if (!std::isfinite(inverseDuration))
 		{
 			throw Diagnostics::Error("Animation preview duration is too small for normalized sampling; rebake the clip.");
 		}
-		float previousTime = -1.0f;
-		for (const auto& key : sampler.keyframes)
-		{
-			const bool bInvalidTime = !std::isfinite(key.timeSeconds) || key.timeSeconds <= previousTime;
-			if (bInvalidTime || key.timeSeconds < 0.0f || key.timeSeconds > durationSeconds)
-			{
-				throw Diagnostics::Error("Animation preview source times must increase within the clip duration.");
-			}
-			previousTime = key.timeSeconds;
-		}
 
-		KeyWriter output{track, path, durationSeconds, inverseDuration};
+		// Imported samplers already own checked source times. Validate the generated Ozz ratios as keys are written.
+		KeyWriter output{track, sampler.targetPath, durationSeconds, inverseDuration};
 		const auto& first = sampler.keyframes.front();
 		output.Append(first.timeSeconds, DirectX::XMLoadFloat4(&first.value));
 		for (std::size_t index = 1; index < sampler.keyframes.size(); ++index)
 		{
 			const auto& left = sampler.keyframes[index - 1];
 			const auto& right = sampler.keyframes[index];
-			if (path != ImportedAnimationTargetPath::Rotation)
+			if (sampler.targetPath != ImportedAnimationTargetPath::Rotation)
 			{
 				output.Append(right.timeSeconds, DirectX::XMLoadFloat4(&right.value));
 				continue;
@@ -121,8 +103,8 @@ namespace AnimationPreviewBaker
 			const double timeSteps = std::ceil(double(right.timeSeconds - left.timeSeconds) * 60.0);
 			const double angularSteps = std::ceil(double(2.0f * std::acos(dot)) / (DirectX::XM_PI / 18.0));
 			// Ozz samples rotations with normalized lerp. Subdivide the authored spherical arc to bound that approximation.
-			const double steps = (std::max) ({timeSteps, angularSteps, 1.0});
-			if (steps > double(maxSamplesPerChannel - output.sampleCount))
+			const double steps = (std::max)({timeSteps, angularSteps, 1.0});
+			if (steps > double(kMaxAnimationChannelSamples - output.sampleCount))
 			{
 				throw Diagnostics::Error("Animation preview exceeds one million samples per channel; shorten or bake the source clip.");
 			}

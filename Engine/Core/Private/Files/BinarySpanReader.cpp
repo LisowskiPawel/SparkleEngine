@@ -1,44 +1,34 @@
 #include "Core/Public/Files/BinarySpanReader.h"
 
+#include "Core/Public/Diagnostics/Error.h"
+
 namespace Files
 {
 	BinarySpanReader::BinarySpanReader(std::span<const std::uint8_t> bytes) noexcept :
-	    m_bytes(bytes)
+		m_bytes(bytes)
 	{
 	}
 
-	bool BinarySpanReader::ReadArrayBytes(std::size_t count, std::size_t elementSize, std::span<const std::uint8_t>& outBytes, std::string& outErrorMessage)
+	std::span<const std::uint8_t> BinarySpanReader::ReadArrayBytes(std::size_t count, std::size_t elementSize)
 	{
-		if (!CanReadArray(count, elementSize))
+		if (elementSize != 0 && count > m_bytes.size() / elementSize)
 		{
-			outErrorMessage = "Unexpected end of binary array data";
-			return false;
+			throw Diagnostics::Error("Unexpected end of binary data.");
 		}
-		return ReadBytes(count * elementSize, outBytes, outErrorMessage);
+		const auto byteCount = count * elementSize;
+		const auto bytes = m_bytes.first(byteCount);
+		m_bytes = m_bytes.subspan(byteCount);
+		return bytes;
 	}
 
-	bool BinarySpanReader::ReadBytes(std::size_t byteCount, std::span<const std::uint8_t>& outBytes, std::string& outErrorMessage)
+	std::span<const std::uint8_t> BinarySpanReader::ReadBytes(std::size_t byteCount)
 	{
-		if (!CanRead(byteCount))
-		{
-			outErrorMessage = "Unexpected end of binary byte payload";
-			return false;
-		}
-
-		outBytes = m_bytes.subspan(m_offset, byteCount);
-		m_offset += byteCount;
-		return true;
+		return ReadArrayBytes(byteCount, 1);
 	}
 
-	bool BinarySpanReader::ReadString(std::size_t byteCount, std::string& outValue, std::string& outErrorMessage)
+	std::string BinarySpanReader::ReadString(std::size_t byteCount)
 	{
-		std::span<const std::uint8_t> bytes;
-		if (!ReadBytes(byteCount, bytes, outErrorMessage))
-		{
-			return false;
-		}
-		const char* text = bytes.empty() ? "" : reinterpret_cast<const char*>(bytes.data());
-		outValue.assign(text, byteCount);
-		return true;
+		const auto bytes = ReadBytes(byteCount);
+		return bytes.empty() ? std::string{} : std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 	}
 }

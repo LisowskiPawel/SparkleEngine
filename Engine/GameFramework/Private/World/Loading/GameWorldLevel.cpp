@@ -1,7 +1,6 @@
 #include "World/GameWorld.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "World/Editing/WorldEditCommandQueue.h"
 #include "World/GameWorldState.h"
 #include "World/Loading/LevelInstallation.h"
 
@@ -14,7 +13,6 @@ void GameWorld::RetireLevel() noexcept
 	{
 		++m_generation;
 	}
-	m_editCommands->Clear();
 	m_state.reset();
 }
 
@@ -37,9 +35,7 @@ bool GameWorld::AdvanceLevelInstallation()
 		return false;
 	}
 
-	const CameraInputIntent noCameraInput;
-	const ECS::CameraSimulationInput input{.Intent = noCameraInput, .NavigationSettings = m_cameraNavigationSettings};
-	if (!m_state->ExecuteSystems(m_frameScheduler, sceneIdentity, input))
+	if (!m_state->ExecuteSystems(m_frameScheduler, sceneIdentity, {}, m_cameraNavigationSettings, 0.0f))
 	{
 		throw Diagnostics::Error("The world could not prepare the level for simulation.");
 	}

@@ -1,5 +1,6 @@
 #include "Assets/Public/Cooked/MeshAssetLoader.h"
-#include "Assets/Public/Cooked/CookedAssetByteReader.h"
+#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
+#include "Core/Public/Files/BinarySpanReader.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Assets/Public/Scene/Meshes/Mesh.h"
@@ -13,23 +14,23 @@ namespace Assets
 {
 	std::optional<std::uint64_t> MeasureCookedMesh(const CookedMeshAssetHeader& header) noexcept
 	{
-		const bool bSkeletal = header.assetKind == CookedMeshAssetKind::Skeletal;
-		const bool bKnownKind = bSkeletal || header.assetKind == CookedMeshAssetKind::Static;
+		const bool bSkeletal = header.assetKind == SceneMeshKind::Skeletal;
+		const bool bKnownKind = bSkeletal || header.assetKind == SceneMeshKind::Static;
 		const bool bMeshHeader = bKnownKind && header.fileHeader.HasMagic(kCookedMeshAssetMagic);
-		const bool bGeometryLayout = header.vertexStride == sizeof(CookedMeshVertex) && header.indexStride == sizeof(std::uint32_t);
+		const bool bGeometryLayout = header.vertexStride == sizeof(VertexData) && header.indexStride == sizeof(std::uint32_t);
 		const auto skinCount = bSkeletal ? header.vertexCount : 0u;
-		const bool bSkinLayout = header.skinInfluenceCount == skinCount && header.skinInfluenceStride == sizeof(CookedMeshSkinInfluence);
+		const bool bSkinLayout = header.skinInfluenceCount == skinCount && header.skinInfluenceStride == sizeof(VertexSkinInfluence);
 		const bool bValidLayout = bGeometryLayout && bSkinLayout;
 		if (!bMeshHeader || !bValidLayout)
 		{
 			return std::nullopt;
 		}
-		return sizeof(header) + sizeof(CookedMeshVertex) * header.vertexCount + sizeof(std::uint32_t) * header.indexCount + sizeof(CookedMeshSkinInfluence) * skinCount;
+		return sizeof(header) + sizeof(VertexData) * header.vertexCount + sizeof(std::uint32_t) * header.indexCount + sizeof(VertexSkinInfluence) * skinCount;
 	}
 
-	std::shared_ptr<const Mesh> MeshAssetLoader::Decode(std::span<const std::uint8_t> bytes, CookedAssetId assetId, CookedMeshAssetKind expectedKind, CookedAssetAllocationBudget& budget)
+	std::shared_ptr<const Mesh> MeshAssetLoader::Decode(std::span<const std::uint8_t> bytes, CookedAssetId assetId, SceneMeshKind expectedKind, CookedAssetAllocationBudget& budget)
 	{
-		CookedAssetByteReader reader(bytes, budget);
+		Files::BinarySpanReader reader(bytes);
 		const auto header = reader.Read<CookedMeshAssetHeader>();
 		if (MeasureCookedMesh(header) != bytes.size())
 		{
@@ -40,13 +41,13 @@ namespace Assets
 			throw Diagnostics::Error(std::format("Cooked scene mesh asset kind does not match manifest for asset {}", Formatting::FormatHexUInt64(assetId)));
 		}
 
+		budget.Reserve(reader.GetRemainingByteCount());
 		MeshData geometry;
-		geometry.vertices = reader.ReadArray<CookedMeshVertex>(header.vertexCount);
+		geometry.vertices = reader.ReadArray<VertexData>(header.vertexCount);
 		geometry.indices = reader.ReadArray<std::uint32_t>(header.indexCount);
-		auto skin = reader.ReadArray<CookedMeshSkinInfluence>(header.skinInfluenceCount);
+		auto skin = reader.ReadArray<VertexSkinInfluence>(header.skinInfluenceCount);
 		constexpr std::size_t sharedOwnershipAllowance = 64;
 		budget.Reserve(sizeof(Mesh) + sharedOwnershipAllowance);
-		const auto kind = expectedKind == CookedMeshAssetKind::Skeletal ? SceneMeshKind::Skeletal : SceneMeshKind::Static;
-		return std::make_shared<const Mesh>(Mesh{.Geometry = std::move(geometry), .SkinInfluences = std::move(skin), .Kind = kind});
+		return std::make_shared<const Mesh>(Mesh{.Geometry = std::move(geometry), .SkinInfluences = std::move(skin), .Kind = expectedKind});
 	}
 }

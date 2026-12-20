@@ -42,40 +42,29 @@ namespace EngineRenderingSettingsPersistence
 		return text;
 	}
 
-	static bool IsSection(std::string_view line)
-	{
-		return line.starts_with('[') && line.ends_with(']');
-	}
-
-	static std::vector<CVarControlEntry> ReadAssignments(std::string text, const std::filesystem::path& path)
+	static std::vector<CVarControlEntry> ReadAssignments(std::string text)
 	{
 		std::vector<CVarControlEntry> assignments;
 		std::istringstream input(std::move(text));
 		bool bInSection = false;
 		for (std::string line; std::getline(input, line);)
 		{
-			const auto trimmed = Strings::TrimAsciiWhitespace(line);
-			if (IsSection(trimmed))
+			const auto parsed = Strings::ReadSectionedTextLine(line);
+			if (parsed.Kind == Strings::SectionedTextLineKind::Section)
 			{
-				bInSection = trimmed == Section;
+				bInSection = parsed.Key == Section;
 				continue;
 			}
-			const bool bComment = trimmed.starts_with(';') || trimmed.starts_with('#');
-			const bool bIgnored = trimmed.empty() || bComment;
-			if (!bInSection || bIgnored)
+			if (!bInSection || parsed.Kind == Strings::SectionedTextLineKind::Ignored)
 			{
 				continue;
 			}
 
-			const auto separator = trimmed.find('=');
-			if (separator == std::string::npos)
+			if (parsed.Kind == Strings::SectionedTextLineKind::Malformed)
 			{
-				throw Diagnostics::Error("Expected key=value in " + path.string() + ": " + std::string(trimmed));
+				throw Diagnostics::Error("Expected key=value: " + std::string(Strings::TrimAsciiWhitespace(line)));
 			}
-			const std::string_view assignment = trimmed;
-			const auto name = Strings::TrimAsciiWhitespace(assignment.substr(0, separator));
-			const auto value = Strings::TrimAsciiWhitespace(assignment.substr(separator + 1));
-			assignments.push_back({std::string(name), std::string(value)});
+			assignments.push_back({std::string(parsed.Key), std::string(parsed.Value)});
 		}
 		return assignments;
 	}
@@ -88,9 +77,9 @@ namespace EngineRenderingSettingsPersistence
 			return;
 		}
 
-		const auto assignments = ReadAssignments(std::move(*text), path);
 		try
 		{
+			const auto assignments = ReadAssignments(std::move(*text));
 			EngineRenderingConfig::Apply(assignments);
 		}
 		catch (const Diagnostics::Error& error)
@@ -106,10 +95,10 @@ namespace EngineRenderingSettingsPersistence
 		bool bRenderingSection = false;
 		for (std::string line; std::getline(input, line);)
 		{
-			const auto trimmed = Strings::TrimAsciiWhitespace(line);
-			if (IsSection(trimmed))
+			const auto parsed = Strings::ReadSectionedTextLine(line);
+			if (parsed.Kind == Strings::SectionedTextLineKind::Section)
 			{
-				bRenderingSection = trimmed == Section;
+				bRenderingSection = parsed.Key == Section;
 			}
 			if (!bRenderingSection)
 			{

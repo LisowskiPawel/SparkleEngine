@@ -6,6 +6,8 @@
 #include "Assets/Public/Workspace/ProductUserStatePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 
+#include <utility>
+
 namespace Filesystem
 {
 	struct ContentPaths final
@@ -13,21 +15,21 @@ namespace Filesystem
 		std::filesystem::path Workspace;
 		std::filesystem::path Project;
 		std::filesystem::path Cooked;
+
+		bool operator==(const ContentPaths&) const = default;
 	};
 
-	static ContentPaths CreateContentPaths(const std::filesystem::path& workspaceRoot, const std::filesystem::path& projectRoot, const std::filesystem::path& cookedRoot)
+	static const ContentPaths& GetContentPaths(ContentPaths requested = {})
 	{
-		const bool bHasProjectLayout = !workspaceRoot.empty() && !projectRoot.empty();
-		if (!bHasProjectLayout || cookedRoot.empty())
+		static const ContentPaths state = [&requested]
 		{
-			throw Diagnostics::Error("Initialize content paths before accessing the product layout.");
-		}
-		return {workspaceRoot, projectRoot, cookedRoot};
-	}
-
-	static const ContentPaths& GetContentPaths(const std::filesystem::path& workspaceRoot = {}, const std::filesystem::path& projectRoot = {}, const std::filesystem::path& cookedRoot = {})
-	{
-		static const ContentPaths state = CreateContentPaths(workspaceRoot, projectRoot, cookedRoot);
+			const bool bHasProjectLayout = !requested.Workspace.empty() && !requested.Project.empty();
+			if (!bHasProjectLayout || requested.Cooked.empty())
+			{
+				throw Diagnostics::Error("Initialize content paths before accessing the product layout.");
+			}
+			return std::move(requested);
+		}();
 		return state;
 	}
 
@@ -53,12 +55,8 @@ namespace Filesystem
 
 	void InitializeContentPaths(const std::filesystem::path& workspaceRoot, const std::filesystem::path& projectRoot, const std::filesystem::path& cookedRoot)
 	{
-		const auto root = Paths::Normalize(workspaceRoot);
-		const auto cooked = Paths::Normalize(cookedRoot);
-		const auto project = projectRoot.lexically_normal();
-		const auto& state = GetContentPaths(root, project, cooked);
-		const bool bSameWorkspaceAndProject = state.Workspace == root && state.Project == project;
-		if (!bSameWorkspaceAndProject || state.Cooked != cooked)
+		const ContentPaths requested{Paths::Normalize(workspaceRoot), projectRoot.lexically_normal(), Paths::Normalize(cookedRoot)};
+		if (GetContentPaths(requested) != requested)
 		{
 			throw Diagnostics::Error("Content paths were already initialized for a different layout.");
 		}

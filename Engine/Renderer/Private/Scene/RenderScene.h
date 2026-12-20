@@ -3,7 +3,6 @@
 #include "Scene/RenderPrimitive.h"
 #include "Rendering/RenderSceneDelta.h"
 #include "Rendering/RenderSceneDynamicData.h"
-#include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <DirectXMath.h>
 
@@ -56,7 +55,7 @@ public:
 
 	const std::optional<SceneSkyDesc>& GetSky() const noexcept { return m_sky; }
 
-	const std::vector<SceneMeshInstanceGroupData>& GetInstanceGroups() const noexcept { return m_instanceGroups; }
+	std::span<const SceneMeshInstanceGroupKind> GetInstanceGroupKinds() const noexcept { return m_instanceGroups; }
 
 	std::span<const RenderLightData> GetLights() const noexcept { return m_lights; }
 
@@ -101,7 +100,7 @@ private:
 	std::unique_ptr<MaterialCache> m_materialCache;
 	RenderMaterialTable m_materials;
 	std::optional<SceneSkyDesc> m_sky;
-	std::vector<SceneMeshInstanceGroupData> m_instanceGroups;
+	std::vector<SceneMeshInstanceGroupKind> m_instanceGroups;
 	std::vector<RenderLightData> m_lights;
 	std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
 	std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;

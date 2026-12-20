@@ -1,29 +1,12 @@
-set(_sparkle_cli11_revision "cbd58a3696887b34c70949aef21a71735a0c2ad5")
-set(_sparkle_cli11_version "2.7.2")
-set(_sparkle_cli11_repository "https://github.com/CLIUtils/CLI11.git")
-sparkle_declare_git_dependency(cli11
-    ${_sparkle_cli11_repository}
-    ${_sparkle_cli11_revision}
+sparkle_declare_git_dependency(cli11 https://github.com/CLIUtils/CLI11.git cbd58a3696887b34c70949aef21a71735a0c2ad5
     REQUIRED_PATHS CMakeLists.txt include/CLI/CLI.hpp include/CLI/App.hpp include/CLI/impl/App_inl.hpp LICENSE)
-
 if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
-
-block(SCOPE_FOR VARIABLES)
-    set(CLI11_BUILD_TESTS OFF)
-    set(CLI11_BUILD_EXAMPLES OFF)
-    set(CLI11_BUILD_DOCS OFF)
-    set(CLI11_INSTALL OFF)
-    set(CLI11_PRECOMPILED OFF)
-    set(CLI11_MODULES OFF)
-    set(CLI11_SINGLE_FILE OFF)
-    set(CLI11_SANITIZERS OFF)
-    sparkle_add_dependency_subdirectory(${cli11_SOURCE_DIR} ${cli11_BINARY_DIR})
-endblock()
-get_directory_property(_sparkle_cli11_actual_version DIRECTORY "${cli11_SOURCE_DIR}" DEFINITION PROJECT_VERSION)
-if(NOT _sparkle_cli11_actual_version STREQUAL _sparkle_cli11_version)
-    message(FATAL_ERROR "CLI11 source version '${_sparkle_cli11_actual_version}' differs from its declared identity '${_sparkle_cli11_version}'.")
+sparkle_add_dependency_subdirectory("${cli11_SOURCE_DIR}" "${cli11_BINARY_DIR}" OFF
+        CLI11_BUILD_TESTS CLI11_BUILD_EXAMPLES CLI11_BUILD_DOCS CLI11_INSTALL CLI11_PRECOMPILED CLI11_MODULES CLI11_SINGLE_FILE CLI11_SANITIZERS)
+get_directory_property(version DIRECTORY "${cli11_SOURCE_DIR}" DEFINITION PROJECT_VERSION)
+if (NOT version STREQUAL "2.7.2")
+    message(FATAL_ERROR "CLI11 source version '${version}' differs from its declared identity '2.7.2'.")
 endif()
-set_target_properties(CLI11 PROPERTIES FOLDER "ThirdParty/cli11")
 target_compile_definitions(CLI11 INTERFACE CLI11_ENABLE_EXTRA_VALIDATORS=0)

@@ -113,12 +113,7 @@ std::optional<ShaderDependencyManifest> ShaderDependencyManifest::ReadForUpdate(
 
 void ShaderDependencyManifest::Write(const ShaderDependencyManifest& manifest, const std::filesystem::path& path)
 {
-	std::ofstream output;
-	std::string fileError;
-	if (!Files::TryOpenBinaryOutput(path, output, fileError))
-	{
-		throw Diagnostics::Error(fileError);
-	}
+	auto output = Files::OpenBinaryOutput(path);
 
 	output << kShaderDependencyManifestHeader << "\r\n";
 	for (const ShaderDependencyRecord& record : manifest.m_records)
@@ -129,10 +124,7 @@ void ShaderDependencyManifest::Write(const ShaderDependencyManifest& manifest, c
 			output << "dependency " << std::hex << record.ShaderType << ' ' << std::quoted(dependency) << "\r\n";
 		}
 	}
-	if (!Files::TryCloseOutput(output, path, fileError))
-	{
-		throw Diagnostics::Error(fileError);
-	}
+	Files::CloseBinaryOutput(output, path);
 }
 
 std::unordered_set<ShaderTypeId> ShaderDependencyManifest::SelectAffectedShaderTypes(std::span<const std::string> changedVirtualPaths) const
@@ -181,7 +173,7 @@ std::size_t ShaderDependencyManifest::RemoveUnregisteredShaderTypes(std::span<co
 bool ShaderDependencyManifest::MatchesShaderTypes(std::span<const ShaderTypeId> shaderTypes) const noexcept
 {
 	return shaderTypes.size() == m_records.size()
-	    && std::equal(shaderTypes.begin(), shaderTypes.end(), m_records.begin(), [](ShaderTypeId shaderType, const ShaderDependencyRecord& record) { return shaderType == record.ShaderType; });
+		&& std::equal(shaderTypes.begin(), shaderTypes.end(), m_records.begin(), [](ShaderTypeId shaderType, const ShaderDependencyRecord& record) { return shaderType == record.ShaderType; });
 }
 
 void ShaderDependencyManifest::SortAndValidate()
@@ -205,9 +197,9 @@ void ShaderDependencyManifest::SortAndValidate()
 	std::ranges::sort(m_records, [](const ShaderDependencyRecord& lhs, const ShaderDependencyRecord& rhs) { return lhs.ShaderType < rhs.ShaderType; });
 
 	const auto duplicate = std::adjacent_find(
-	    m_records.begin(),
-	    m_records.end(),
-	    [](const ShaderDependencyRecord& lhs, const ShaderDependencyRecord& rhs) { return lhs.ShaderType == rhs.ShaderType; });
+		m_records.begin(),
+		m_records.end(),
+		[](const ShaderDependencyRecord& lhs, const ShaderDependencyRecord& rhs) { return lhs.ShaderType == rhs.ShaderType; });
 
 	if (duplicate != m_records.end())
 	{

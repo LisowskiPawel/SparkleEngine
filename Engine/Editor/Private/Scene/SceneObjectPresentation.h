@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Icons/EditorIcon.h"
 #include "Scene/SceneObjectSelection.h"
 #include "World/SkyEnvironment.h"
 
@@ -22,7 +21,7 @@ namespace SceneObjectPresentation
 		const char* TypeLabel;
 		SceneObjectSelection Selection;
 		bool bVisible;
-		EditorIcons::EditorIcon Icon;
+		const char* Glyph;
 
 		std::string_view GetLabel() const noexcept;
 	};

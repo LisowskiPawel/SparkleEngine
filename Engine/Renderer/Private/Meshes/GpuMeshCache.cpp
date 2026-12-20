@@ -13,20 +13,15 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshCacheLogger, "Renderer.GpuMeshCache");
 
 GpuMeshCache::GpuMeshCache(RenderHardwareInterface& renderHardwareInterface, RhiCommandSubmissionService& submissions, enkiTaskScheduler* cpu) :
-    m_renderHardwareInterface(renderHardwareInterface),
-    m_submissions(submissions),
-    m_cpu(cpu)
+	m_renderHardwareInterface(renderHardwareInterface),
+	m_submissions(submissions),
+	m_cpu(cpu)
 {
 }
 
 GpuMeshCache::~GpuMeshCache() noexcept
 {
 	SettlePreparations();
-
-	m_requests.clear();
-	m_sourceHandles.clear();
-	m_handles.clear();
-	m_cache.clear();
 }
 
 void GpuMeshCache::SettlePreparations() noexcept
@@ -77,15 +72,10 @@ GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
 		return active->second.Mesh->GetHandle();
 	}
 
-	MeshRequest* const existingRequest = FindRequest(key);
-	if (existingRequest != nullptr)
+	const auto existing = m_requests.find(key);
+	if (existing != m_requests.end())
 	{
-		if (!existingRequest->bWanted)
-		{
-			return {};
-		}
-		existingRequest->bWanted = true;
-		return existingRequest->Handle;
+		return existing->second.bWanted ? existing->second.Handle : GpuMeshHandle{};
 	}
 
 	const std::size_t maximumRequestCount = m_residency.GetBudget().MaximumRequestBacklog;
@@ -108,7 +98,6 @@ GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
 	const GpuMeshHandle handle = AllocateHandle();
 
 	MeshRequest request;
-	request.Key = key;
 	request.Source = mesh;
 	request.Handle = handle;
 	request.Generation = *generation;
@@ -149,8 +138,7 @@ void GpuMeshCache::UploadReadyMeshes(RenderCommandList& commandList)
 		}
 
 		request.ResidentBytes = request.Prepared->GetResidentByteSize();
-		auto gpuMesh = std::make_unique<GpuMesh>(request.Handle);
-		gpuMesh->Upload(m_renderHardwareInterface, commandList, std::move(*request.Prepared));
+		auto gpuMesh = std::make_unique<GpuMesh>(request.Handle, m_renderHardwareInterface, commandList, std::move(*request.Prepared));
 
 		request.Prepared.reset();
 		request.Uploaded = std::move(gpuMesh);
@@ -159,25 +147,12 @@ void GpuMeshCache::UploadReadyMeshes(RenderCommandList& commandList)
 
 void GpuMeshCache::RecordUploadSubmission(RhiSubmissionToken token) noexcept
 {
-	if (!token.IsValid())
-	{
-		for (const auto& entry : m_requests)
-		{
-			const MeshRequest& request = entry.second;
-			if (request.Uploaded != nullptr && !request.bUploadSubmitted)
-			{
-				Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh upload completed without a submission token.");
-			}
-		}
-		return;
-	}
-
 	for (auto& entry : m_requests)
 	{
 		MeshRequest& request = entry.second;
 		if (request.Uploaded != nullptr && !request.bUploadSubmitted)
 		{
-			if (!m_residency.RecordUploadSubmission(request.Generation, token, request.ResidentBytes))
+			if (!token.IsValid() || !m_residency.RecordUploadSubmission(request.Generation, token, request.ResidentBytes))
 			{
 				Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh upload submission could not enter residency.");
 			}
@@ -240,12 +215,6 @@ void GpuMeshCache::RetainOnly(std::span<const GpuMeshHandle> handles) noexcept
 		{
 			++mesh;
 			continue;
-		}
-
-		const auto sourceHandle = m_sourceHandles.find(mesh->second.Source);
-		if (sourceHandle != m_sourceHandles.end() && sourceHandle->second == handle)
-		{
-			m_sourceHandles.erase(sourceHandle);
 		}
 
 		m_handles.erase(handle.Value);

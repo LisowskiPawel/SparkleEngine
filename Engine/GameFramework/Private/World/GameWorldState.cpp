@@ -1,54 +1,11 @@
 #include "World/GameWorldState.h"
 
-#include "World/ECS/Components/RenderingComponents.h"
-#include "World/ECS/Components/TransformComponents.h"
 #include "World/Loading/LevelInstallation.h"
-
-#include "World/WorldTransformConversion.h"
-
-#include <algorithm>
 
 namespace ECS
 {
-	GameWorldState::GameWorldState()
-	{
-		m_dirtyTransforms.reserve(MaximumPendingChanges);
-		m_pendingChanges.reserve(MaximumPendingChanges);
-	}
-
+	GameWorldState::GameWorldState() = default;
 	GameWorldState::~GameWorldState() noexcept = default;
-
-	void GameWorldState::MarkTransformDirty(EntityId entity) noexcept
-	{
-		if (!entity.IsValid())
-		{
-			return;
-		}
-		if (m_dirtyTransforms.size() < m_dirtyTransforms.capacity())
-		{
-			m_dirtyTransforms.push_back(entity);
-		}
-		else
-		{
-			m_bEvaluateAllTransforms = true;
-		}
-	}
-
-	void GameWorldState::RecordChange(EntityId entity) noexcept
-	{
-		if (!entity.IsValid())
-		{
-			return;
-		}
-		if (m_pendingChanges.size() < MaximumPendingChanges)
-		{
-			m_pendingChanges.push_back(entity);
-			return;
-		}
-		m_bRebuildCameraRows |= m_registry.Get<Camera>(entity) != nullptr;
-		m_bRebuildLightRows |= m_registry.Get<Light>(entity) != nullptr;
-		m_bRebuildMeshRows |= m_registry.Get<MeshInstance>(entity) != nullptr;
-	}
 
 	void GameWorldState::WriteSkyEnvironment(std::optional<SkyEnvironment> environment) noexcept
 	{
@@ -56,57 +13,76 @@ namespace ECS
 		m_bSkyChanged = true;
 	}
 
-	void GameWorldState::CommitDerivedStateAndPublish()
+	static void NormalizeLightTransform(SceneLightDesc& desc) noexcept
 	{
-		EvaluateTransforms(PrepareDirtyTransforms());
-		m_dirtyTransforms.clear();
-		m_bEvaluateAllTransforms = false;
-		PublishPendingChanges();
+		const Transform local(DirectX::XMLoadFloat4x4(&desc.common.worldTransform));
+		DirectX::XMStoreFloat4x4(&desc.common.worldTransform, local.GetWorldMatrix());
 	}
 
-	void GameWorldState::EvaluateTransforms(std::span<const EntityId> entities) noexcept
+	void GameWorldState::AddLight(SceneLightDesc&& desc)
 	{
-		for (EntityId entity : entities)
+		NormalizeLightTransform(desc);
+		m_registry.Lights.Add({m_registry.Create(), std::move(desc)});
+	}
+
+	bool GameWorldState::ApplyCommand(SetLightDescriptionCommand&& command)
+	{
+		auto* light = m_registry.Lights.Edit(command.Entity);
+		if (!light)
 		{
-			if (auto* world = m_registry.GetMutable<WorldTransform>(entity))
-			{
-				*world = WorldTransformConversion::BuildWorld(*m_registry.Get<LocalTransform>(entity));
-			}
+			return false;
 		}
+		NormalizeLightTransform(command.Value);
+		light->Description = std::move(command.Value);
+		return true;
 	}
 
-	std::span<const EntityId> GameWorldState::PrepareDirtyTransforms()
+	bool GameWorldState::ApplyCommand(const SetLocalTransformCommand& command)
 	{
-		if (m_bEvaluateAllTransforms)
+		if (auto* mesh = m_registry.Meshes.Edit(command.Entity))
 		{
-			return m_registry.GetStorage<LocalTransform>().GetEntities();
+			mesh->LocalTransform = command.Value;
+			const auto meshIndex = mesh - m_registry.Meshes.GetComponents().data();
+			m_meshFrame[meshIndex].bTransformDirty = true;
 		}
-		std::sort(m_dirtyTransforms.begin(), m_dirtyTransforms.end());
-		const auto uniqueEnd = std::unique(m_dirtyTransforms.begin(), m_dirtyTransforms.end());
-		m_dirtyTransforms.erase(uniqueEnd, m_dirtyTransforms.end());
-		return m_dirtyTransforms;
-	}
-
-	void GameWorldState::PublishPendingChanges()
-	{
-		const bool bHasChanges = !m_pendingChanges.empty() || m_bSkyChanged;
-		if (!bHasChanges && m_publishedReadView.load(std::memory_order_relaxed))
+		else if (auto* light = m_registry.Lights.Edit(command.Entity))
 		{
-			return;
+			DirectX::XMStoreFloat4x4(&light->Description.common.worldTransform, command.Value.GetWorldMatrix());
 		}
-		std::sort(m_pendingChanges.begin(), m_pendingChanges.end());
-		const auto uniqueEnd = std::unique(m_pendingChanges.begin(), m_pendingChanges.end());
-		m_pendingChanges.erase(uniqueEnd, m_pendingChanges.end());
-		PublishReadView(m_pendingChanges);
-		m_pendingChanges.clear();
-		m_bRebuildCameraRows = false;
-		m_bRebuildLightRows = false;
-		m_bRebuildMeshRows = false;
-		m_bSkyChanged = false;
+		else if (auto* camera = m_registry.Cameras.Edit(command.Entity))
+		{
+			const auto rotation = command.Value.GetRotationEuler();
+			camera->Description.position = command.Value.GetTranslation();
+			camera->Description.pitchRadians = rotation.x;
+			camera->Description.yawRadians = rotation.y;
+			camera->RollRadians = rotation.z;
+			camera->LocalScale = command.Value.GetScale();
+		}
+		else
+		{
+			return false;
+		}
+		return true;
 	}
 
-	WorldReadView GameWorldState::AcquireReadView(std::uint64_t generation) const noexcept
+	bool GameWorldState::ApplyCommand(SetEntityVisibilityCommand command)
 	{
-		return WorldReadView(m_publishedReadView.load(std::memory_order_acquire), generation);
+		if (auto* mesh = m_registry.Meshes.Edit(command.Entity))
+		{
+			mesh->bVisible = command.bValue;
+		}
+		else if (auto* light = m_registry.Lights.Edit(command.Entity))
+		{
+			light->Description.common.bVisible = command.bValue;
+		}
+		else if (auto* camera = m_registry.Cameras.Edit(command.Entity))
+		{
+			camera->bVisible = command.bValue;
+		}
+		else
+		{
+			return false;
+		}
+		return true;
 	}
 }

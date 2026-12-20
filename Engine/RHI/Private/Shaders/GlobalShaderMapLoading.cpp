@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Shaders/GlobalShaderMap.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
@@ -25,9 +23,9 @@ GlobalShaderMap GlobalShaderMap::Open(const std::filesystem::path& path, const C
 
 void GlobalShaderMap::ReadRecords(std::span<const std::uint8_t> fileBytes, const std::filesystem::path& path, const CookedShaderLibrary& library)
 {
-	std::string error;
 	Files::BinarySpanReader reader(fileBytes);
-	if (!reader.ReadValue(m_header, error) || m_header.Magic != kGlobalShaderMapMagic)
+	m_header = reader.Read<decltype(m_header)>();
+	if (m_header.Magic != kGlobalShaderMapMagic)
 	{
 		throw Diagnostics::Error(std::format("Invalid global shader map header in '{}'.", path.string()));
 	}
@@ -36,21 +34,16 @@ void GlobalShaderMap::ReadRecords(std::span<const std::uint8_t> fileBytes, const
 		throw Diagnostics::Error("Global shader map and cooked shader library do not belong to the same publication.");
 	}
 
-	const bool bEntriesRead = reader.ReadArray(m_header.EntryCount, m_entries, error);
-	const bool bBindingsRead = bEntriesRead && reader.ReadArray(m_header.BindingRecordCount, m_bindingRecords, error);
-	const bool bReflectionRead = bBindingsRead && reader.ReadArray(m_header.ReflectionRecordCount, m_reflectionRecords, error);
-	const bool bResourcesRead = bReflectionRead && reader.ReadArray(m_header.ResourceBindingRecordCount, m_resourceBindings, error);
-	const bool bConstantBuffersRead = bResourcesRead && reader.ReadArray(m_header.ConstantBufferRecordCount, m_constantBuffers, error);
-	const bool bConstantMembersRead = bConstantBuffersRead && reader.ReadArray(m_header.ConstantBufferMemberRecordCount, m_constantBufferMembers, error);
-	const bool bInputElementsRead = bConstantMembersRead && reader.ReadArray(m_header.InputElementRecordCount, m_inputElements, error);
-	const bool bPushConstantsRead = bInputElementsRead && reader.ReadArray(m_header.PushConstantRangeRecordCount, m_pushConstantRanges, error);
-	const bool bSpecializationConstantsRead = bPushConstantsRead && reader.ReadArray(m_header.SpecializationConstantRecordCount, m_specializationConstants, error);
-	const bool bStringsRead = bSpecializationConstantsRead && reader.ReadArray(m_header.StringTableSizeInBytes, m_stringTable, error);
-
-	if (!bStringsRead)
-	{
-		throw Diagnostics::Error(error);
-	}
+	m_entries = reader.ReadArray<decltype(m_entries)::value_type>(m_header.EntryCount);
+	m_bindingRecords = reader.ReadArray<decltype(m_bindingRecords)::value_type>(m_header.BindingRecordCount);
+	m_reflectionRecords = reader.ReadArray<decltype(m_reflectionRecords)::value_type>(m_header.ReflectionRecordCount);
+	m_resourceBindings = reader.ReadArray<decltype(m_resourceBindings)::value_type>(m_header.ResourceBindingRecordCount);
+	m_constantBuffers = reader.ReadArray<decltype(m_constantBuffers)::value_type>(m_header.ConstantBufferRecordCount);
+	m_constantBufferMembers = reader.ReadArray<decltype(m_constantBufferMembers)::value_type>(m_header.ConstantBufferMemberRecordCount);
+	m_inputElements = reader.ReadArray<decltype(m_inputElements)::value_type>(m_header.InputElementRecordCount);
+	m_pushConstantRanges = reader.ReadArray<decltype(m_pushConstantRanges)::value_type>(m_header.PushConstantRangeRecordCount);
+	m_specializationConstants = reader.ReadArray<decltype(m_specializationConstants)::value_type>(m_header.SpecializationConstantRecordCount);
+	m_stringTable = reader.ReadArray<decltype(m_stringTable)::value_type>(m_header.StringTableSizeInBytes);
 	if (reader.GetRemainingByteCount() != 0)
 	{
 		throw Diagnostics::Error(std::format("Global shader map '{}' contains trailing bytes.", path.string()));

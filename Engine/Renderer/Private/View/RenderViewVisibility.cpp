@@ -51,8 +51,8 @@ static float ComputeCameraDistanceSquared(const DirectX::XMFLOAT3& cameraPositio
 
 void EvaluateRenderViewVisibility(RenderViewVisibilityRun& run, std::uint32_t begin, std::uint32_t end) noexcept
 {
-	const std::size_t rangeBegin = (std::min<std::size_t>) (begin, run.Scene->primitives.size());
-	const std::size_t rangeEnd = (std::min<std::size_t>) (end, run.Scene->primitives.size());
+	const std::size_t rangeBegin = (std::min<std::size_t>)(begin, run.Scene->primitives.size());
+	const std::size_t rangeEnd = (std::min<std::size_t>)(end, run.Scene->primitives.size());
 	for (std::size_t primitiveIndex = rangeBegin; primitiveIndex < rangeEnd; ++primitiveIndex)
 	{
 		const PreparedRenderPrimitive& primitive = run.Scene->primitives[primitiveIndex];
@@ -85,10 +85,10 @@ void BuildRenderViewWorkload(const PreparedRenderScene& scene, RenderView& view)
 		{
 			continue;
 		}
-		scene.primitives[primitiveIndex].Draw.Geometry.MeshKind == RenderMeshKind::Skeletal ? ++view.workload.skinnedInstanceCount : ++view.workload.staticInstanceCount;
+		scene.primitives[primitiveIndex].Draw.Geometry.MeshKind == SceneMeshKind::Skeletal ? ++view.workload.skinnedInstanceCount : ++view.workload.staticInstanceCount;
 	}
 	for (const MeshInstanceBatch& batch : view.meshInstanceBatches)
 	{
-		batch.meshKind == RenderMeshKind::Skeletal ? ++view.workload.skinnedBatchCount : ++view.workload.staticBatchCount;
+		batch.meshKind == SceneMeshKind::Skeletal ? ++view.workload.skinnedBatchCount : ++view.workload.staticBatchCount;
 	}
 }

@@ -26,31 +26,44 @@ struct AssimpMaterialTextureMapping final
 };
 
 static constexpr std::array<AssimpMaterialTextureMapping, 6> g_assimpMaterialTextureMappings = {
-    AssimpMaterialTextureMapping{
-        .Group = TextureGroup::Diffuse,
-        .PreferredType = aiTextureType_BASE_COLOR,
-        .PreferredName = "base-color",
-        .AlternateType = aiTextureType_DIFFUSE,
-        .AlternateName = "diffuse"},
-    AssimpMaterialTextureMapping{.Group = TextureGroup::NormalMap, .PreferredType = aiTextureType_NORMALS, .PreferredName = "normal", .AlternateType = aiTextureType_HEIGHT, .AlternateName = "height"},
-    AssimpMaterialTextureMapping{.Group = TextureGroup::Roughness, .PreferredType = aiTextureType_DIFFUSE_ROUGHNESS, .PreferredName = "roughness", .ChannelMask = TextureChannelMask::Red},
-    AssimpMaterialTextureMapping{.Group = TextureGroup::Metallic, .PreferredType = aiTextureType_METALNESS, .PreferredName = "metallic", .ChannelMask = TextureChannelMask::Red},
-    AssimpMaterialTextureMapping{
-        .Group = TextureGroup::AmbientOcclusion,
-        .PreferredType = aiTextureType_AMBIENT_OCCLUSION,
-        .PreferredName = "occlusion",
-        .AlternateType = aiTextureType_LIGHTMAP,
-        .AlternateName = "light-map",
-        .ChannelMask = TextureChannelMask::Red},
-    AssimpMaterialTextureMapping{
-        .Group = TextureGroup::Emissive,
-        .PreferredType = aiTextureType_EMISSION_COLOR,
-        .PreferredName = "emission-color",
-        .AlternateType = aiTextureType_EMISSIVE,
-        .AlternateName = "emissive"}};
+	AssimpMaterialTextureMapping{
+		.Group = TextureGroup::Diffuse,
+		.PreferredType = aiTextureType_BASE_COLOR,
+		.PreferredName = "base-color",
+		.AlternateType = aiTextureType_DIFFUSE,
+		.AlternateName = "diffuse"
+	},
+	AssimpMaterialTextureMapping{.Group = TextureGroup::NormalMap, .PreferredType = aiTextureType_NORMALS, .PreferredName = "normal", .AlternateType = aiTextureType_HEIGHT, .AlternateName = "height"},
+	AssimpMaterialTextureMapping{.Group = TextureGroup::Roughness, .PreferredType = aiTextureType_DIFFUSE_ROUGHNESS, .PreferredName = "roughness", .ChannelMask = TextureChannelMask::Red},
+	AssimpMaterialTextureMapping{.Group = TextureGroup::Metallic, .PreferredType = aiTextureType_METALNESS, .PreferredName = "metallic", .ChannelMask = TextureChannelMask::Red},
+	AssimpMaterialTextureMapping{
+		.Group = TextureGroup::AmbientOcclusion,
+		.PreferredType = aiTextureType_AMBIENT_OCCLUSION,
+		.PreferredName = "occlusion",
+		.AlternateType = aiTextureType_LIGHTMAP,
+		.AlternateName = "light-map",
+		.ChannelMask = TextureChannelMask::Red
+	},
+	AssimpMaterialTextureMapping{
+		.Group = TextureGroup::Emissive,
+		.PreferredType = aiTextureType_EMISSION_COLOR,
+		.PreferredName = "emission-color",
+		.AlternateType = aiTextureType_EMISSIVE,
+		.AlternateName = "emissive"
+	}
+};
 
-static std::optional<std::string> ReadTextureReference(const aiMaterial& material, ImportedMaterialIndex materialIndex, aiTextureType textureType, std::string_view slotName)
+static std::optional<std::filesystem::path> ResolveExternalTexturePath(
+	const aiMaterial& material,
+	ImportedMaterialIndex materialIndex,
+	const std::filesystem::path& sourceDirectory,
+	aiTextureType textureType,
+	std::string_view slotName)
 {
+	if (textureType == aiTextureType_NONE)
+	{
+		return std::nullopt;
+	}
 	const unsigned int textureCount = material.GetTextureCount(textureType);
 	if (textureCount == 0)
 	{
@@ -77,13 +90,17 @@ static std::optional<std::string> ReadTextureReference(const aiMaterial& materia
 		throw Diagnostics::Error(std::format("Assimp material {} uses an unsupported {} texture mapping.", materialIndex, slotName));
 	}
 
-	std::string authoredPath = texturePath.C_Str();
+	const std::string_view authoredPath = texturePath.C_Str();
 	if (authoredPath.empty())
 	{
 		throw Diagnostics::Error(std::format("Assimp material {} has an empty {} texture path.", materialIndex, slotName));
 	}
 
-	return authoredPath;
+	if (authoredPath.front() == '*')
+	{
+		throw Diagnostics::Error(std::format("Assimp material {} uses embedded {} texture '{}'. Reference an external texture file instead.", materialIndex, slotName, authoredPath));
+	}
+	return SourceTexturePathResolver::ResolveExistingFile(sourceDirectory, authoredPath);
 }
 
 static void ValidateShadingModel(const aiMaterial& material, ImportedMaterialIndex materialIndex)
@@ -157,38 +174,15 @@ static void ApplyMaterialFactors(const aiMaterial& material, ImportedMaterial& i
 	}
 }
 
-static std::optional<std::filesystem::path> ResolveExternalTexturePath(
-    const aiMaterial& material,
-    ImportedMaterialIndex materialIndex,
-    const std::filesystem::path& sourceDirectory,
-    aiTextureType textureType,
-    std::string_view slotName)
-{
-	const std::optional<std::string> texturePath = ReadTextureReference(material, materialIndex, textureType, slotName);
-	if (!texturePath)
-	{
-		return std::nullopt;
-	}
-
-	if (texturePath->front() == '*')
-	{
-		throw Diagnostics::Error(std::format("Assimp material {} uses embedded {} texture '{}'. Reference an external texture file instead.", materialIndex, slotName, *texturePath));
-	}
-
-	return SourceTexturePathResolver::ResolveExistingFile(sourceDirectory, *texturePath);
-}
-
 static std::optional<std::filesystem::path> ResolvePreferredTexturePath(
-    const aiMaterial& material,
-    ImportedMaterialIndex materialIndex,
-    const std::filesystem::path& sourceDirectory,
-    const AssimpMaterialTextureMapping& mapping)
+	const aiMaterial& material,
+	ImportedMaterialIndex materialIndex,
+	const std::filesystem::path& sourceDirectory,
+	const AssimpMaterialTextureMapping& mapping)
 {
 	const auto preferredPath = ResolveExternalTexturePath(material, materialIndex, sourceDirectory, mapping.PreferredType, mapping.PreferredName);
-	const auto alternatePath = mapping.AlternateType != aiTextureType_NONE ? ResolveExternalTexturePath(material, materialIndex, sourceDirectory, mapping.AlternateType, mapping.AlternateName)
-	                                                                       : std::nullopt;
-	const bool bBothTexturesPresent = preferredPath && alternatePath;
-	const bool bConflictingTextures = bBothTexturesPresent && *preferredPath != *alternatePath;
+	const auto alternatePath = ResolveExternalTexturePath(material, materialIndex, sourceDirectory, mapping.AlternateType, mapping.AlternateName);
+	const bool bConflictingTextures = preferredPath && alternatePath && *preferredPath != *alternatePath;
 	if (bConflictingTextures)
 	{
 		throw Diagnostics::Error(std::format("Assimp material {} assigns conflicting {} and {} textures.", materialIndex, mapping.PreferredName, mapping.AlternateName));
@@ -205,8 +199,8 @@ static void ValidateTextureMappings(const aiMaterial& material, ImportedMaterial
 		// Sparkle keeps scalar F0, scalar opacity and diffuse alpha for legacy FBX materials.
 		const bool bLegacySlot = textureType == aiTextureType_SPECULAR || textureType == aiTextureType_OPACITY;
 		const bool bMappedSlot = std::ranges::any_of(
-		    g_assimpMaterialTextureMappings,
-		    [textureType](const AssimpMaterialTextureMapping& mapping) { return textureType == mapping.PreferredType || textureType == mapping.AlternateType; });
+			g_assimpMaterialTextureMappings,
+			[textureType](const AssimpMaterialTextureMapping& mapping) { return textureType == mapping.PreferredType || textureType == mapping.AlternateType; });
 
 		const bool bSupported = bLegacySlot || bMappedSlot;
 		if (!bSupported && material.GetTextureCount(textureType) > 0)
@@ -255,12 +249,6 @@ void AssimpMaterialImporter::ImportMaterials(const aiScene& scene, const std::fi
 {
 	for (unsigned int materialIndex = 0; materialIndex < scene.mNumMaterials; ++materialIndex)
 	{
-		if (scene.mMaterials[materialIndex] == nullptr)
-		{
-			throw Diagnostics::Error(std::format("Assimp material {} is null.", materialIndex));
-		}
-
-		ImportedMaterial importedMaterial = ExtractMaterial(*scene.mMaterials[materialIndex], materialIndex, sourceDirectory);
-		importedScene.materials.push_back(std::move(importedMaterial));
+		importedScene.materials.push_back(ExtractMaterial(*scene.mMaterials[materialIndex], materialIndex, sourceDirectory));
 	}
 }

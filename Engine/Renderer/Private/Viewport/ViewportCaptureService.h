@@ -4,7 +4,6 @@
 #include "Viewport/ViewportCaptureCompletion.h"
 
 #include <cstdint>
-#include <string>
 #include <vector>
 
 class FrameGraph;
@@ -16,18 +15,10 @@ class ViewportCaptureService final
 public:
 	explicit ViewportCaptureService(RenderDeviceServices& deviceServices) noexcept;
 
-	bool BeginCapture(
-	    ViewportCaptureId id,
-	    const ViewportCaptureRequest& request,
-	    const ViewportFrameProducts& products,
-	    FrameGraph& frameGraph,
-	    std::uint64_t frameId) noexcept;
-	void Poll() noexcept;
+	void BeginCapture(ViewportCaptureId id, const ViewportCaptureRequest& request, const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId) noexcept;
 	std::vector<ViewportCaptureCompletion> TakeCompletedCaptures();
 
 private:
-	static bool ResolveSource(const ViewportFrameProducts& products, FrameGraph& frameGraph, RenderOutputFlags output, RhiTextureCaptureRequest& source, std::string& failureReason);
-
 	struct PendingCapture final
 	{
 		ViewportCaptureId Id;

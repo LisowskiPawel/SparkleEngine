@@ -1,182 +1,214 @@
 #include "Viewport/ViewportShowMenu.h"
-#include "Icons/EditorIcon.h"
+
+#include "Icons/EditorGlyphs.h"
 
 #include <imgui.h>
 
-#include <array>
-#include <algorithm>
 #include <span>
+#include <utility>
 
 struct ShowControl final
 {
 	const char* Label;
-	const char* CVarName;
-	EditorIcons::EditorIcon Icon;
+	const char* Name;
+	const char* Glyph;
 };
 
-static constexpr std::array<ShowControl, 15> showControls = {
-	{
-		{"Sky", "r.Sky.Enabled", EditorIcons::EditorIcon::Sky},
-		{"Static Meshes", "r.Meshes.Static", EditorIcons::EditorIcon::StaticMesh},
-		{"Skinned Meshes", "r.Meshes.Skinned", EditorIcons::EditorIcon::SkinnedMesh},
-		{"Emissive", "r.Lighting.Emissive", EditorIcons::EditorIcon::ViewEmissive},
-		{"Directional Lights", "r.Lighting.Lights.Directional", EditorIcons::EditorIcon::DirectionalLight},
-		{"Point Lights", "r.Lighting.Lights.Point", EditorIcons::EditorIcon::PointLight},
-		{"Spot Lights", "r.Lighting.Lights.Spot", EditorIcons::EditorIcon::SpotLight},
-		{"Rect Lights", "r.Lighting.Lights.Rect", EditorIcons::EditorIcon::RectLight},
-		{"Diffuse", "r.Lighting.Direct.Diffuse", EditorIcons::EditorIcon::ViewDirectDiffuse},
-		{"Specular", "r.Lighting.Direct.Specular", EditorIcons::EditorIcon::ViewDirectSpecular},
-		{"Subsurface", "r.Lighting.Direct.Subsurface", EditorIcons::EditorIcon::ViewDirectSubsurface},
-		{"Diffuse", "r.Lighting.Indirect.Diffuse", EditorIcons::EditorIcon::ViewDirectDiffuse},
-		{"Specular", "r.Lighting.Indirect.Specular", EditorIcons::EditorIcon::ViewDirectSpecular},
-		{"Direct Shadows", "r.Lighting.Shadows.Direct", EditorIcons::EditorIcon::ViewAmbientOcclusion},
-		{"Indirect Shadows", "r.Lighting.Shadows.Indirect", EditorIcons::EditorIcon::ViewAmbientOcclusion}
-	}
+static constexpr ShowControl commonControls[] = {
+	{"Sky", "r.Sky.Enabled", EditorGlyphs::Sky},
+	{"Static Meshes", "r.Meshes.Static", EditorGlyphs::StaticMesh},
+	{"Skinned Meshes", "r.Meshes.Skinned", EditorGlyphs::SkinnedMesh},
+	{"Emissive", "r.Lighting.Emissive", EditorGlyphs::ViewEmissive}
 };
 
-struct ShowGroup final
+static constexpr ShowControl directionalLightControl[] = {{"Directional Lights", "r.Lighting.Lights.Directional", EditorGlyphs::DirectionalLight}};
+
+static constexpr ShowControl localLightControls[] = {
+	{"Point Lights", "r.Lighting.Lights.Point", EditorGlyphs::PointLight},
+	{"Spot Lights", "r.Lighting.Lights.Spot", EditorGlyphs::SpotLight},
+	{"Rect Lights", "r.Lighting.Lights.Rect", EditorGlyphs::RectLight}
+};
+
+static constexpr ShowControl directLightingControls[] = {
+	{"Diffuse", "r.Lighting.Direct.Diffuse", EditorGlyphs::ViewDirectDiffuse},
+	{"Specular", "r.Lighting.Direct.Specular", EditorGlyphs::ViewDirectSpecular},
+	{"Subsurface", "r.Lighting.Direct.Subsurface", EditorGlyphs::ViewDirectSubsurface}
+};
+
+static constexpr ShowControl indirectLightingControls[] = {
+	{"Diffuse", "r.Lighting.Indirect.Diffuse", EditorGlyphs::ViewDirectDiffuse},
+	{"Specular", "r.Lighting.Indirect.Specular", EditorGlyphs::ViewDirectSpecular}
+};
+
+static constexpr ShowControl shadowControls[] = {
+	{"Direct Shadows", "r.Lighting.Shadows.Direct", EditorGlyphs::ViewAmbientOcclusion},
+	{"Indirect Shadows", "r.Lighting.Shadows.Indirect", EditorGlyphs::ViewAmbientOcclusion}
+};
+
+struct ShowMenuGroup final
 {
-	const char* Label;
+	const char* Section;
+	const char* Submenu;
+	const char* Glyph;
 	std::span<const ShowControl> Controls;
-	bool bSubmenu;
 };
 
-static constexpr std::span controls(showControls);
-static constexpr ShowGroup groups[] = {
-	{"Common Show Flags", controls.first<4>(), false},
-	{"Light Types", controls.subspan<4, 1>(), false},
-	{"Local Lights", controls.subspan<5, 3>(), true},
-	{"Direct Lighting", controls.subspan<8, 3>(), true},
-	{"Indirect Lighting", controls.subspan<11, 2>(), true},
-	{"Shadows", controls.last<2>(), true}
+static constexpr ShowMenuGroup showGroups[] = {
+	{"Common Show Flags", nullptr, nullptr, commonControls},
+	{"Light Types", nullptr, nullptr, directionalLightControl},
+	{nullptr, "Local Lights", EditorGlyphs::PointLight, localLightControls},
+	{"Lighting Components", "Direct Lighting", EditorGlyphs::DirectionalLight, directLightingControls},
+	{nullptr, "Indirect Lighting", EditorGlyphs::Light, indirectLightingControls},
+	{"Lighting Features", "Shadows", EditorGlyphs::ViewAmbientOcclusion, shadowControls}
 };
 
-static CVarControlRequest BuildShowRequest(std::span<const ShowControl> selection, const char* value = nullptr)
+static void AppendShowEntries(CVarControlRequest& request, std::span<const ShowControl> controls, const char* value)
 {
-	CVarControlRequest request;
-	request.Operation = value ? CVarControlOperation::Set : CVarControlOperation::Query;
-	request.Entries.reserve(selection.size());
-	for (const ShowControl& control : selection)
+	for (const ShowControl& control : controls)
 	{
-		request.Entries.push_back({control.CVarName, value ? value : ""});
+		request.Entries.push_back({control.Name, value});
 	}
-	return request;
 }
 
-static std::string CheckShowResponse(const CVarControlResult& result)
+static bool IsAvailable(const ShowControl& control, const CVarControlValue& value)
 {
-	if (!result.Error.empty())
-	{
-		return result.Error;
-	}
-	if (result.Values.size() != controls.size())
-	{
-		return "Show control query returned an incomplete response.";
-	}
+	const bool bMatches = value.Name == control.Name && value.Type == "bool";
+	const bool bBoolean = value.Value == "true" || value.Value == "false";
+	return bMatches && bBoolean;
+}
+
+static void DrawShowOptions(std::span<const ShowControl> controls, std::span<const CVarControlValue> values, CVarControlRequest& changes)
+{
 	for (std::size_t index = 0; index < controls.size(); ++index)
 	{
-		const auto& value = result.Values[index];
-		const bool bMatches = value.Name == controls[index].CVarName && value.Type == "bool";
-		const bool bBoolean = value.Value == "true" || value.Value == "false";
-		if (!bMatches || !bBoolean)
+		const auto& control = controls[index];
+		if (!IsAvailable(control, values[index]))
 		{
-			return "Invalid show control response: " + value.Name;
+			ImGui::TextDisabled("%s unavailable", control.Label);
+			continue;
+		}
+
+		const std::string label = EditorGlyphs::Label(control.Glyph, control.Label);
+		bool bEnabled = values[index].Value == "true";
+		if (ImGui::Checkbox(label.c_str(), &bEnabled))
+		{
+			changes.Entries.push_back({control.Name, bEnabled ? "true" : "false"});
 		}
 	}
-	return {};
 }
 
-static void SetShowControls(const CVarControlExecutor& executor, std::span<const ShowControl> selection, bool bEnabled, std::string& error)
+static void DrawShowGroup(const ShowMenuGroup& group, std::span<const CVarControlValue> values, CVarControlRequest& changes)
 {
-	error = executor(BuildShowRequest(selection, bEnabled ? "true" : "false")).Error;
-}
-
-static void DrawShowControl(const ShowControl& control, bool bEnabled, const CVarControlExecutor& executor, std::string& error)
-{
-	const std::string label = EditorIcons::MakeIconLabel(control.Icon, control.Label);
-	if (ImGui::Selectable(label.c_str(), bEnabled, ImGuiSelectableFlags_NoAutoClosePopups))
+	if (group.Section)
 	{
-		SetShowControls(executor, std::span(&control, 1), !bEnabled, error);
+		ImGui::SeparatorText(group.Section);
 	}
-}
-
-static void DrawShowGroup(const ShowGroup& group, std::span<const CVarControlValue> values, const CVarControlExecutor& executor, std::string& error)
-{
-	if (group.bSubmenu)
+	if (!group.Submenu)
 	{
-		if (!ImGui::BeginMenu(group.Label))
-		{
-			return;
-		}
-		const auto enabledCount = std::ranges::count_if(values, [](const CVarControlValue& value) { return value.Value == "true"; });
-		const bool bAnyEnabled = enabledCount != 0;
-		const bool bAllEnabled = enabledCount == std::ssize(values);
-		const bool bMixed = bAnyEnabled && !bAllEnabled;
-		if (ImGui::Selectable(bMixed ? "All (mixed)" : "All", bAllEnabled, ImGuiSelectableFlags_NoAutoClosePopups))
-		{
-			SetShowControls(executor, group.Controls, !bAnyEnabled, error);
-		}
-		ImGui::Separator();
-	}
-	else
-	{
-		ImGui::SeparatorText(group.Label);
-	}
-
-	for (std::size_t index = 0; index < values.size(); ++index)
-	{
-		DrawShowControl(group.Controls[index], values[index].Value == "true", executor, error);
-	}
-	if (group.bSubmenu)
-	{
-		ImGui::EndMenu();
-	}
-}
-
-static void DrawShowMenuContents(const CVarControlExecutor& executor, bool bDisableInteraction, std::string& error)
-{
-	const CVarControlResult result = executor ? executor(BuildShowRequest(controls)) : CVarControlResult{.Error = "Host control executor is missing."};
-	const std::string queryError = CheckShowResponse(result);
-	if (!queryError.empty())
-	{
-		ImGui::TextWrapped("Show controls unavailable: %s", queryError.c_str());
+		DrawShowOptions(group.Controls, values, changes);
 		return;
 	}
 
-	ImGui::BeginDisabled(bDisableInteraction);
-	if (ImGui::Selectable("Use Defaults", false, ImGuiSelectableFlags_NoAutoClosePopups))
+	const std::string label = EditorGlyphs::Label(group.Glyph, group.Submenu);
+	if (!ImGui::BeginMenu(label.c_str()))
 	{
-		SetShowControls(executor, controls, true, error);
+		return;
 	}
-	std::span<const CVarControlValue> remaining = result.Values;
-	for (const ShowGroup& group : groups)
+
+	unsigned int enabledOptions = 0;
+	unsigned int allOptions = 0;
+	bool bComplete = true;
+	for (std::size_t index = 0; index < values.size(); ++index)
 	{
-		DrawShowGroup(group, remaining.first(group.Controls.size()), executor, error);
-		remaining = remaining.subspan(group.Controls.size());
+		const auto& value = values[index];
+		enabledOptions = (enabledOptions << 1) | (value.Value == "true" ? 1u : 0u);
+		allOptions = (allOptions << 1) | 1u;
+		bComplete &= IsAvailable(group.Controls[index], value);
+	}
+	const bool bAnyEnabled = enabledOptions != 0;
+	ImGui::BeginDisabled(!bComplete);
+	if (ImGui::CheckboxFlags("All", &enabledOptions, allOptions))
+	{
+		AppendShowEntries(changes, group.Controls, bAnyEnabled ? "false" : "true");
 	}
 	ImGui::EndDisabled();
+	ImGui::Separator();
+	DrawShowOptions(group.Controls, values, changes);
+	ImGui::EndMenu();
+}
+
+static CVarControlResult QueryShowControls(const CVarControlExecutor& executor)
+{
+	CVarControlRequest query{.Operation = CVarControlOperation::Query};
+	for (const ShowMenuGroup& group : showGroups)
+	{
+		AppendShowEntries(query, group.Controls, "");
+	}
+
+	const auto expectedCount = query.Entries.size();
+	CVarControlResult response = executor(std::move(query));
+	if (response.Error.empty() && response.Values.size() != expectedCount)
+	{
+		response.Error = "Incomplete response";
+	}
+	return response;
+}
+
+static void DrawShowControls(const CVarControlExecutor& executor, std::string& error)
+{
+	const CVarControlResult response = QueryShowControls(executor);
+	if (!response.Error.empty())
+	{
+		ImGui::TextWrapped("Show controls unavailable: %s", response.Error.c_str());
+		return;
+	}
+
+	CVarControlRequest changes{.Operation = CVarControlOperation::Set};
+	static const std::string resetLabel = EditorGlyphs::Label(EditorGlyphs::Reset, "Use Defaults");
+	const bool bReset = ImGui::Button(resetLabel.c_str());
+	std::span<const CVarControlValue> remaining(response.Values);
+	for (const ShowMenuGroup& group : showGroups)
+	{
+		if (bReset)
+		{
+			AppendShowEntries(changes, group.Controls, "true");
+		}
+		DrawShowGroup(group, remaining.first(group.Controls.size()), changes);
+		remaining = remaining.subspan(group.Controls.size());
+	}
+	if (!changes.Entries.empty())
+	{
+		error = executor(std::move(changes)).Error;
+	}
+	if (!error.empty())
+	{
+		ImGui::Separator();
+		ImGui::TextWrapped("Show edit rejected: %s", error.c_str());
+	}
 }
 
 void DrawViewportShowMenu(const CVarControlExecutor& executor, bool bDisableInteraction, std::string& error)
 {
-	ImGui::BeginDisabled(bDisableInteraction);
-	const std::string showLabel = EditorIcons::MakeIconLabel(EditorIcons::EditorIcon::EyeVisible, "Show");
+	const bool bDisabled = bDisableInteraction || !executor;
+	static const std::string showLabel = EditorGlyphs::Label(EditorGlyphs::EyeVisible, "Show");
+	ImGui::BeginDisabled(bDisabled);
 	if (ImGui::Button(showLabel.c_str()))
 	{
 		ImGui::OpenPopup("ViewportShowMenu");
 	}
 	ImGui::EndDisabled();
 	ImGui::SetItemTooltip("Shared rendering controls for all viewports.");
-	if (!ImGui::BeginPopup("ViewportShowMenu"))
-	{
-		return;
-	}
-	DrawShowMenuContents(executor, bDisableInteraction, error);
 
-	if (!error.empty())
+	if (ImGui::BeginPopup("ViewportShowMenu"))
 	{
-		ImGui::Separator();
-		ImGui::TextWrapped("Show edit rejected: %s", error.c_str());
+		if (bDisabled)
+		{
+			ImGui::CloseCurrentPopup();
+		}
+		else
+		{
+			DrawShowControls(executor, error);
+		}
+		ImGui::EndPopup();
 	}
-	ImGui::EndPopup();
 }

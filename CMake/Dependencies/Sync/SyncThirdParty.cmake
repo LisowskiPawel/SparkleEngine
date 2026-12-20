@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.30)
 include("${CMAKE_CURRENT_LIST_DIR}/../DependencyCache.cmake")
 get_filename_component(workspace "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
-set(sync_tree "${workspace}/build/${SPARKLE_THIRD_PARTY_BUILD_SUBDIRECTORY}/Sync")
+set(sync_tree "${workspace}/build/ThirdParty/Sync")
 
 file(LOCK "${workspace}/.sparkle-source-cache.lock" GUARD PROCESS TIMEOUT 0 RESULT_VARIABLE cache_lock)
 if(NOT cache_lock STREQUAL "0")

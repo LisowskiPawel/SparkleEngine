@@ -1,14 +1,61 @@
 #pragma once
 
 #include "Assets/Public/AssetsAPI.h"
-#include "Assets/Public/Scene/Lighting/PointLightDesc.h"
-#include "Assets/Public/Scene/Lighting/RectLightDesc.h"
-#include "Assets/Public/Scene/Lighting/SceneDirectionalLightDesc.h"
-#include "Assets/Public/Scene/Lighting/SceneLightCommonDesc.h"
 #include "Assets/Public/Scene/Lighting/SceneLightKind.h"
-#include "Assets/Public/Scene/Lighting/SpotLightDesc.h"
 
+#include "Core/Public/Math/MathUtils.h"
+
+#include <DirectXMath.h>
+
+#include <string>
 #include <variant>
+
+struct SceneLightCommonDesc
+{
+	std::string name;
+	DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
+	DirectX::XMFLOAT3 color = {1.0f, 1.0f, 1.0f};
+	bool bVisible = true;
+};
+
+struct SceneDirectionalLightDesc
+{
+	DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
+	float illuminance = 1.0f;
+	float angularSizeRadians = 0.009308f;
+	bool bCastShadow = true;
+};
+
+struct PointLightDesc
+{
+	float luminousIntensity = 1.0f;
+	float range = 0.0f;
+	float radius = 0.05f;
+	DirectX::XMFLOAT3 distanceAttenuationCoefficients = {0.0f, 0.0f, 1.0f};
+	bool bCastShadow = true;
+};
+
+struct SpotLightDesc
+{
+	DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
+	float luminousIntensity = 1.0f;
+	float range = 0.0f;
+	float radius = 0.05f;
+	DirectX::XMFLOAT3 distanceAttenuationCoefficients = {0.0f, 0.0f, 1.0f};
+	float innerAngleRadians = 0.0f;
+	float outerAngleRadians = DirectX::XM_PIDIV4;
+	bool bCastShadow = true;
+};
+
+struct RectLightDesc
+{
+	DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
+	float luminance = 1.0f;
+	float width = 1.0f;
+	DirectX::XMFLOAT3 tangent = {1.0f, 0.0f, 0.0f};
+	float height = 1.0f;
+	bool bCastShadow = true;
+};
 
 using SceneLightPayload = std::variant<std::monostate, SceneDirectionalLightDesc, PointLightDesc, SpotLightDesc, RectLightDesc>;
 
@@ -34,6 +81,4 @@ struct SceneLightDesc
 	const RectLightDesc* GetRect() const noexcept { return std::get_if<RectLightDesc>(&payload); }
 
 	RectLightDesc* GetRect() noexcept { return std::get_if<RectLightDesc>(&payload); }
-
-	bool IsDirectional() const noexcept { return GetDirectional() != nullptr; }
 };

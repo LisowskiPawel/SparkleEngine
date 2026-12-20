@@ -9,18 +9,7 @@ if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 # Keep upstream's generic options local to this dependency composition.
-function(sparkle_add_directxtex)
-    set(BUILD_SHARED_LIBS OFF)
-    set(BUILD_TOOLS OFF)
-    set(BUILD_SAMPLE OFF)
-    set(BUILD_DX11 OFF)
-    set(BUILD_DX12 OFF)
-    set(BC_USE_OPENMP OFF)
-    set(ENABLE_OPENEXR_SUPPORT OFF)
-    set(ENABLE_LIBJPEG_SUPPORT OFF)
-    set(ENABLE_LIBPNG_SUPPORT OFF)
-    sparkle_add_dependency_subdirectory(${directxtex_SOURCE_DIR} ${directxtex_BINARY_DIR} EXCLUDE_FROM_ALL)
-    set_target_properties(DirectXTex PROPERTIES FOLDER "ThirdParty/directxtex")
-
-endfunction()
-sparkle_add_directxtex()
+set(BUILD_SHARED_LIBS OFF)
+sparkle_add_dependency_subdirectory(${directxtex_SOURCE_DIR} ${directxtex_BINARY_DIR} EXCLUDE_FROM_ALL OFF
+        BUILD_TOOLS BUILD_SAMPLE BUILD_DX11 BUILD_DX12
+        BC_USE_OPENMP ENABLE_OPENEXR_SUPPORT ENABLE_LIBJPEG_SUPPORT ENABLE_LIBPNG_SUPPORT)

@@ -16,7 +16,6 @@ namespace SparkleLauncher
 		std::string Profile;
 		std::string GraphicsApi;
 		ExternalCaptureProvider Capture = ExternalCaptureProvider::None;
-		bool bEditor = true;
 		bool bGpuCrashDebugging = false;
 	};
 

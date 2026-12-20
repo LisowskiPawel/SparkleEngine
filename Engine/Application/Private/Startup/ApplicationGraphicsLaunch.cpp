@@ -6,65 +6,55 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "RHI/Public/Core/RhiBackendSelection.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-  #include "ExternalCapture/ExternalCaptureStartupPolicy.h"
+#include "ExternalCapture/ExternalCaptureStartupPolicy.h"
 #endif
 
 #include <algorithm>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 
-namespace ApplicationGraphicsLaunch
+static std::optional<std::string_view> FindBackendOption(std::span<const std::string> arguments) noexcept
 {
-	ERhiBackendApi ParseSelection(std::string_view value) noexcept
+	for (std::size_t index = 0; index < arguments.size(); ++index)
 	{
-		ERhiBackendApi api = ERhiBackendApi::Unknown;
-		TryParseRhiBackendApi(value, api);
-		return api;
-	}
-
-	bool TryResolveCommandLineSelection(std::span<const std::string> arguments, ERhiBackendApi& api) noexcept
-	{
-		for (std::size_t index = 0; index < arguments.size(); ++index)
+		const std::string_view argument = arguments[index];
+		const auto separator = argument.find('=');
+		const auto name = argument.substr(0, separator);
+		const bool bAlias = Strings::EqualsIgnoreCase(name, "--renderer") || Strings::EqualsIgnoreCase(name, "--rhi");
+		if (bAlias || Strings::EqualsIgnoreCase(name, "--graphics-api"))
 		{
-			const std::string_view argument = arguments[index];
-			const auto separator = argument.find('=');
-			const auto name = argument.substr(0, separator);
-
-			const bool bLegacyApiOption = Strings::EqualsIgnoreCase(name, "--renderer") || Strings::EqualsIgnoreCase(name, "--rhi");
-			const bool bGraphicsApiOption = bLegacyApiOption || Strings::EqualsIgnoreCase(name, "--graphics-api");
-			if (bGraphicsApiOption)
+			if (separator != std::string_view::npos)
 			{
-				const std::string_view nextArgument = index + 1 < arguments.size() ? std::string_view(arguments[index + 1]) : std::string_view{};
-				const auto value = separator == std::string_view::npos ? nextArgument : argument.substr(separator + 1);
-				api = ParseSelection(value);
-				return true;
+				return argument.substr(separator + 1);
 			}
+			return index + 1 < arguments.size() ? std::string_view(arguments[index + 1]) : std::string_view{};
 		}
-		return false;
 	}
+	return std::nullopt;
 }
 
 RendererGraphicsLaunch ResolveApplicationGraphicsLaunch()
 {
-	ERhiBackendApi api = ResolveBuildDefaultRhiBackendApi();
-	std::string configuredBackend;
-	if (Environment::TryGetVariable("SPARKLE_RHI_BACKEND", configuredBackend))
-	{
-		api = ApplicationGraphicsLaunch::ParseSelection(configuredBackend);
-	}
-
 	const auto processArguments = CommandLine::ReadProcessArguments();
 	const auto options = std::span(processArguments).subspan(1);
-	ApplicationGraphicsLaunch::TryResolveCommandLineSelection(options, api);
-	if (api == ERhiBackendApi::Unknown)
+	std::string environmentBackend;
+	auto selection = FindBackendOption(options);
+	if (!selection && Environment::TryGetVariable("SPARKLE_RHI_BACKEND", environmentBackend))
+	{
+		selection = environmentBackend;
+	}
+
+	auto api = ResolveBuildDefaultRhiBackendApi();
+	if (selection && !TryParseRhiBackendApi(*selection, api))
 	{
 		throw Diagnostics::Error("Invalid graphics backend selection. Use D3D12 or Vulkan with SPARKLE_RHI_BACKEND or --graphics-api.");
 	}
 	const bool bGpuCrashDebugging = std::ranges::find(options, "-gpucrashdebugging") != options.end();
 	RendererGraphicsLaunch launch{.BackendApi = api, .bGpuCrashDebugging = bGpuCrashDebugging};
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	launch.CaptureProvider = ResolveExternalCaptureStartupProvider(options);
-#endif
+	#endif
 	return launch;
 }

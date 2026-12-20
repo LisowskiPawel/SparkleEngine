@@ -13,7 +13,7 @@ static int RunShaderCompilerWithContentRoots(int argc, char** argv)
 	return RunShaderCompiler(argc, argv);
 }
 
-int main(int argc, char** argv)
+int main()
 {
-	return SparkleTools::RunToolMain(argc, argv, RunShaderCompilerWithContentRoots);
+	return SparkleTools::RunToolMain(RunShaderCompilerWithContentRoots);
 }

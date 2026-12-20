@@ -7,58 +7,32 @@
 #include "Planning/CookDependencies.h"
 #include "Planning/ShowcaseCookPlan.h"
 #include "ToolConsole.h"
+#include "ScratchDirectory.h"
 
-#include <chrono>
 #include <iostream>
 #include <ranges>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
-class TextureCookScratch final
+static bool RunTextureCookWorker(const std::filesystem::path& executable, const std::filesystem::path& requestFile, const std::filesystem::path& projectRoot, SparkleTools::ScratchDirectory& scratch)
 {
-public:
-	explicit TextureCookScratch(const std::filesystem::path& parent);
-	~TextureCookScratch();
-
-	TextureCookScratch(const TextureCookScratch&) = delete;
-	TextureCookScratch& operator=(const TextureCookScratch&) = delete;
-
-	std::filesystem::path root;
-};
-
-TextureCookScratch::TextureCookScratch(const std::filesystem::path& parent)
-{
-	std::filesystem::create_directories(parent);
-	const auto timestamp = std::chrono::steady_clock::now().time_since_epoch().count();
-	root = parent / ("textures-" + std::to_string(timestamp));
-	if (!std::filesystem::create_directory(root))
-	{
-		throw Diagnostics::Error("Texture cook scratch directory already exists.");
-	}
-}
-
-TextureCookScratch::~TextureCookScratch()
-{
-	std::error_code error;
-	std::filesystem::remove_all(root, error);
-}
-
-static bool RunTextureCookWorker(const std::filesystem::path& executable, const std::filesystem::path& requestFile, const std::filesystem::path& projectRoot)
-{
+	scratch.Settle(false);
 	const auto result = Process::RunChildProcess(
-	    {.ExecutablePath = executable,
-	        .Arguments = {"cook-request-file", Strings::ToNarrow(requestFile.wstring())},
-	        .WorkingDirectory = projectRoot,
-	        .OutputCallback = [](std::string_view output)
-	        {
-		        // The Windows text stream supplies line endings when forwarding the worker's text.
-		        std::string text(output);
-		        std::erase(text, '\r');
-		        std::cout << text << std::flush;
-	        }});
+		{
+			.ExecutablePath = executable,
+			.Arguments = {"cook-request-file", Strings::ToNarrow(requestFile.wstring())},
+			.WorkingDirectory = projectRoot,
+			.OutputCallback = [](std::string_view output)
+			{
+				// The Windows text stream supplies line endings when forwarding the worker's text.
+				std::string text(output);
+				std::erase(text, '\r');
+				std::cout << text << std::flush;
+			}
+		});
+	scratch.Settle(result.bTreeSettled);
 	if (result.Succeeded())
 	{
 		return true;
@@ -110,26 +84,26 @@ static void RequireTextureDependenciesCurrent(const CookDependencies& dependenci
 }
 
 bool PrepareAndPublishTextures(
-    const ShowcaseCookPlan& plan,
-    const std::filesystem::path& cache,
-    const std::filesystem::path& executable,
-    const CookDependencies* previousDependencies,
-    std::span<const TextureCookRequest> requests,
-    std::span<TextureCookRequest> stale,
-    CookDependencies& dependencies)
+	const ShowcaseCookPlan& plan,
+	const std::filesystem::path& cache,
+	const std::filesystem::path& executable,
+	const CookDependencies* previousDependencies,
+	std::span<const TextureCookRequest> requests,
+	std::span<TextureCookRequest> stale,
+	CookDependencies& dependencies)
 {
-	const TextureCookScratch scratch(cache.parent_path());
-	const auto requestFile = scratch.root / "WorkerRequests.txt";
-	std::vector<std::filesystem::path> roots{scratch.root, cache};
+	SparkleTools::ScratchDirectory scratch(cache.parent_path(), "textures-");
+	const auto requestFile = scratch.GetPath() / "WorkerRequests.txt";
+	std::vector<std::filesystem::path> roots{scratch.GetPath(), cache};
 	std::vector<std::filesystem::path> inputs{requestFile};
 	for (const auto& request : requests)
 	{
 		roots.push_back(request.outputPath.parent_path());
 		inputs.push_back(request.sourcePath);
 	}
-	const auto stagedRequests = scratch.root / kTextureCookRequestsFile;
-	const auto stagedDependencies = scratch.root / kTextureCookDependenciesFile;
-	auto publication = PlanTextureReplacements(stale, scratch.root / "Prepared");
+	const auto stagedRequests = scratch.GetPath() / kTextureCookRequestsFile;
+	const auto stagedDependencies = scratch.GetPath() / kTextureCookDependenciesFile;
+	auto publication = PlanTextureReplacements(stale, scratch.GetPath() / "Prepared");
 	publication.push_back({stagedRequests, cache / kTextureCookRequestsFile});
 	publication.push_back({stagedDependencies, cache / kTextureCookDependenciesFile});
 
@@ -138,7 +112,7 @@ bool PrepareAndPublishTextures(
 	if (!stale.empty())
 	{
 		WriteTextureCookRequestList(requestFile, stale);
-		if (!RunTextureCookWorker(executable, requestFile, plan.projectRoot))
+		if (!RunTextureCookWorker(executable, requestFile, plan.projectRoot, scratch))
 		{
 			return false;
 		}

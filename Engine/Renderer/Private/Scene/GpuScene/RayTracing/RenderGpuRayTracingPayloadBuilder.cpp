@@ -90,11 +90,11 @@ static void PrepareInstances(const PreparedRenderScene& preparedScene, RenderGpu
 }
 
 static void AppendInstance(
-    const RenderRayTracingInstance& input,
-    const PreparedRenderScene& preparedScene,
-    const GpuMeshCache& meshes,
-    RenderGpuRayTracingPayloads& payloads,
-    MeshHitDataOffsets& meshOffsets)
+	const RenderRayTracingInstance& input,
+	const PreparedRenderScene& preparedScene,
+	const GpuMeshCache& meshes,
+	RenderGpuRayTracingPayloads& payloads,
+	MeshHitDataOffsets& meshOffsets)
 {
 	if (input.PrimitiveIndex >= preparedScene.primitives.size())
 	{
@@ -109,7 +109,7 @@ static void AppendInstance(
 
 	const GpuMesh* gpuMesh = meshes.Resolve(draw.Geometry.Mesh);
 
-	const bool bSkeletal = draw.Geometry.MeshKind == RenderMeshKind::Skeletal;
+	const bool bSkeletal = draw.Geometry.MeshKind == SceneMeshKind::Skeletal;
 	const bool bJointOffsetMissing = bSkeletal && draw.Skinning.JointMatrixOffset == kInvalidMeshInstanceJointMatrixOffset;
 	const bool bCheckMesh = bSkeletal && !bJointOffsetMissing;
 	const bool bMeshMissing = bCheckMesh && gpuMesh == nullptr;
@@ -127,10 +127,11 @@ static void AppendInstance(
 	const RenderGpuMeshHitDataOffsets offsets = ResolveMeshOffsets(meshOffsets, *gpuMesh, payloads);
 
 	payloads.Instances[input.GpuSceneSlot] = RayTracingHitInstance{
-	    .FirstVertex = offsets.FirstVertex,
-	    .FirstIndex = offsets.FirstIndex,
-	    .MaterialSlot = draw.MaterialSlot,
-	    .Flags = material.bDoubleSided ? RayTracingHitData::InstanceFlagTwoSided : 0u};
+		.FirstVertex = offsets.FirstVertex,
+		.FirstIndex = offsets.FirstIndex,
+		.MaterialSlot = draw.MaterialSlot,
+		.Flags = material.bDoubleSided ? RayTracingHitData::InstanceFlagTwoSided : 0u
+	};
 }
 
 void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, const GpuMeshCache& meshes, RenderGpuRayTracingPayloads& payloads)

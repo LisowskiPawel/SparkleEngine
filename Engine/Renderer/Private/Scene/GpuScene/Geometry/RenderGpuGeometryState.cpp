@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Scene/GpuScene/Geometry/RenderGpuGeometryState.h"
 
 #include "Core/Public/Math/MathUtils.h"
@@ -57,7 +56,7 @@ void RenderGpuGeometryState::UpdateMeshInstances(const PreparedRenderScene& prep
 	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
 	{
 		const MeshDraw& draw = primitive.Draw;
-		requiredCapacity = (std::max) (requiredCapacity, static_cast<std::size_t>(draw.Source.GpuSceneSlot) + 1u);
+		requiredCapacity = (std::max)(requiredCapacity, static_cast<std::size_t>(draw.Source.GpuSceneSlot) + 1u);
 	}
 
 	const std::uint64_t nextRevision = m_meshInstanceRevision + 1u;
@@ -95,7 +94,7 @@ void RenderGpuGeometryState::UpdateMeshInstances(const PreparedRenderScene& prep
 void RenderGpuGeometryState::UpdateMeshInstanceSlots(const PreparedRenderScene& preparedScene, const RenderView& view)
 {
 	m_meshInstanceSlotScratch.clear();
-	m_meshInstanceSlotScratch.reserve((std::max<std::size_t>) (view.rasterPrimitiveIndices.size(), 1u));
+	m_meshInstanceSlotScratch.reserve((std::max<std::size_t>)(view.rasterPrimitiveIndices.size(), 1u));
 	for (const std::uint32_t drawIndex : view.rasterPrimitiveIndices)
 	{
 		if (drawIndex >= preparedScene.primitives.size())
@@ -123,8 +122,8 @@ void RenderGpuGeometryState::UpdateDeformation(const PreparedRenderScene& prepar
 {
 	m_payloads.JointMatrices.clear();
 	m_payloads.PreviousJointMatrices.clear();
-	m_payloads.JointMatrices.reserve((std::max<std::size_t>) (preparedScene.jointMatrices.size(), 1u));
-	m_payloads.PreviousJointMatrices.reserve((std::max<std::size_t>) (preparedScene.previousJointMatrices.size(), 1u));
+	m_payloads.JointMatrices.reserve((std::max<std::size_t>)(preparedScene.jointMatrices.size(), 1u));
+	m_payloads.PreviousJointMatrices.reserve((std::max<std::size_t>)(preparedScene.previousJointMatrices.size(), 1u));
 
 	if (preparedScene.jointMatrices.empty())
 	{
@@ -139,8 +138,9 @@ void RenderGpuGeometryState::UpdateDeformation(const PreparedRenderScene& prepar
 			m_payloads.JointMatrices.push_back(JointMatrixData{.Matrix = matrix});
 		}
 
-		const std::vector<DirectX::XMFLOAT4X4>& previousMatrices = preparedScene.previousJointMatrices.size() == preparedScene.jointMatrices.size() ? preparedScene.previousJointMatrices
-		                                                                                                                                            : preparedScene.jointMatrices;
+		const std::vector<DirectX::XMFLOAT4X4>& previousMatrices = preparedScene.previousJointMatrices.size() == preparedScene.jointMatrices.size()
+			? preparedScene.previousJointMatrices
+			: preparedScene.jointMatrices;
 
 		for (const DirectX::XMFLOAT4X4& matrix : previousMatrices)
 		{
@@ -159,25 +159,26 @@ MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const MeshDraw& draw)
 	DirectX::XMFLOAT3X4 worldInverseTranspose;
 	DirectX::XMStoreFloat3x4(&worldInverseTranspose, inverseTranspose);
 
-	const bool bSkinned = draw.Geometry.MeshKind == RenderMeshKind::Skeletal && draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
+	const bool bSkinned = draw.Geometry.MeshKind == SceneMeshKind::Skeletal && draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
 	const std::uint32_t flags = bSkinned ? MeshInstanceFlag_Skinned : 0u;
 
 	return MeshInstanceData{
-	    .WorldMatrix = draw.Transform.WorldMatrix,
-	    .PreviousWorldMatrix = draw.Transform.PreviousWorldMatrix,
-	    .WorldInverseMatrix = worldInverse,
-	    .WorldInverseTranspose = worldInverseTranspose,
-	    .MaterialSlot = draw.MaterialSlot,
-	    .Flags = flags,
-	    .JointMatrixOffset = draw.Skinning.JointMatrixOffset,
-	    .GpuSceneSlot = draw.Source.GpuSceneSlot};
+		.WorldMatrix = draw.Transform.WorldMatrix,
+		.PreviousWorldMatrix = draw.Transform.PreviousWorldMatrix,
+		.WorldInverseMatrix = worldInverse,
+		.WorldInverseTranspose = worldInverseTranspose,
+		.MaterialSlot = draw.MaterialSlot,
+		.Flags = flags,
+		.JointMatrixOffset = draw.Skinning.JointMatrixOffset,
+		.GpuSceneSlot = draw.Source.GpuSceneSlot
+	};
 }
 
 bool RenderGpuGeometryState::HasSameMeshInstance(const MeshInstanceData& left, const MeshInstanceData& right) noexcept
 {
 	return std::memcmp(&left.WorldMatrix, &right.WorldMatrix, sizeof(left.WorldMatrix)) == 0
-	    && std::memcmp(&left.PreviousWorldMatrix, &right.PreviousWorldMatrix, sizeof(left.PreviousWorldMatrix)) == 0
-	    && std::memcmp(&left.WorldInverseMatrix, &right.WorldInverseMatrix, sizeof(left.WorldInverseMatrix)) == 0
-	    && std::memcmp(&left.WorldInverseTranspose, &right.WorldInverseTranspose, sizeof(left.WorldInverseTranspose)) == 0 && left.MaterialSlot == right.MaterialSlot && left.Flags == right.Flags
-	    && left.JointMatrixOffset == right.JointMatrixOffset && left.GpuSceneSlot == right.GpuSceneSlot;
+		&& std::memcmp(&left.PreviousWorldMatrix, &right.PreviousWorldMatrix, sizeof(left.PreviousWorldMatrix)) == 0
+		&& std::memcmp(&left.WorldInverseMatrix, &right.WorldInverseMatrix, sizeof(left.WorldInverseMatrix)) == 0
+		&& std::memcmp(&left.WorldInverseTranspose, &right.WorldInverseTranspose, sizeof(left.WorldInverseTranspose)) == 0 && left.MaterialSlot == right.MaterialSlot && left.Flags == right.Flags
+		&& left.JointMatrixOffset == right.JointMatrixOffset && left.GpuSceneSlot == right.GpuSceneSlot;
 }

@@ -18,10 +18,8 @@ namespace SparkleLauncher
 
 	static Process::ChildProcessRequest BuildLevelLaunchRequest(const LevelLaunch& level, const SparkleTools::ToolOutputPaths& outputs, const char* target, std::stop_token stop)
 	{
-		const char* role = level.bEditor ? "editor" : "game";
-		const auto product = outputs.ShowcaseTargetOutputs(role, level.Profile);
 		Process::ChildProcessRequest request;
-		request.ExecutablePath = product.BinaryDirectory / (std::string(target) + ".exe");
+		request.ExecutablePath = outputs.ShowcaseBinaryDirectory(level.Profile) / (std::string(target) + ".exe");
 		request.WorkingDirectory = SparkleTools::ShowcaseDirectory(level.Workspace);
 		request.Environment.push_back({"SPARKLE_STARTUP_LEVEL", level.LevelId});
 		request.Arguments = {"--graphics-api", level.GraphicsApi};
@@ -29,7 +27,7 @@ namespace SparkleLauncher
 		if (bSupportsCapture)
 		{
 			request.Arguments.emplace_back("--capture-provider");
-			request.Arguments.emplace_back(ExternalCaptureProviderToString(level.Capture));
+			request.Arguments.emplace_back(DescribeExternalCaptureTool(level.Capture).Argument);
 		}
 		if (level.bGpuCrashDebugging)
 		{
@@ -54,8 +52,9 @@ namespace SparkleLauncher
 		{
 			std::error_code sourceError;
 			const bool bHasSourceTools = std::filesystem::is_regular_file(level.Workspace / kAssetSyncScript, sourceError);
-			return bHasSourceTools ? "Run " + std::string(cookCommand) + " for this level, then open it again."
-			                       : "Use a prepared Showcase installation or the matching source checkout to cook this level.";
+			return bHasSourceTools
+				? "Run " + std::string(cookCommand) + " for this level, then open it again."
+				: "Use a prepared Showcase installation or the matching source checkout to cook this level.";
 		}
 		if (!HasPreparedSharedContent(cooked, level.GraphicsApi))
 		{
@@ -82,7 +81,7 @@ namespace SparkleLauncher
 			return "Set GPU Capture to None before opening with GPU crash debugging.";
 		}
 		const auto outputs = ResolveLevelOutputs(level.Workspace, level.bGpuCrashDebugging);
-		const char* target = level.bEditor ? "ShowcaseEditor" : "ShowcaseGame";
+		const char* target = level.Profile.ends_with("Editor") ? "ShowcaseEditor" : "ShowcaseGame";
 		const auto request = BuildLevelLaunchRequest(level, outputs, target, stop);
 		if (auto failure = CheckLevelContent(level, request.WorkingDirectory, outputs.ProductRoot); !failure.empty())
 		{

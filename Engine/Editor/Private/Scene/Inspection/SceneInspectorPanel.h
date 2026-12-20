@@ -12,7 +12,6 @@ public:
 	void BuildUI(float topInsetPixels, bool bDisableInteraction);
 
 private:
-	void BeginWindow(float topInsetPixels) noexcept;
 	void BuildSelectionInspector();
 	void BuildEditStatus() noexcept;
 

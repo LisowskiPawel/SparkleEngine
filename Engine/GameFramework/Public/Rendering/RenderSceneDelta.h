@@ -16,7 +16,7 @@ struct RenderObjectStaticData final
 {
 	ImmutableRenderMeshHandle Mesh;
 	MaterialHandle Material = MaterialHandle::Invalid();
-	RenderSkeletonAssetHandle Skeleton;
+	Assets::CookedAssetId SkeletonAssetId = Assets::InvalidCookedAssetId;
 	SceneMeshKind MeshKind = SceneMeshKind::Static;
 	SceneMeshAssetIndex MeshAssetIndex = kInvalidSceneMeshAssetIndex;
 	SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
@@ -50,7 +50,6 @@ struct RenderSceneDelta final
 	// Immutable resource tables are structural publications. They are present on a
 	// scene reset, not recopied through every dynamic scene update.
 	std::optional<RenderMaterialTable> Materials;
-	std::optional<RenderTextureTable> Textures;
-	std::vector<SceneMeshInstanceGroupData> InstanceGroups;
+	std::vector<SceneMeshInstanceGroupKind> InstanceGroups;
 	RenderSkyPublication Sky;
 };

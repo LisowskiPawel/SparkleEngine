@@ -1,4 +1,4 @@
-#include "Assets/Public/Cooked/CookedSceneMetadataRecords.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
 
 #include "MaterialVariants/CookedSceneMaterialVariantBuilder.h"
 

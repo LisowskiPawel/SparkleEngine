@@ -1,6 +1,5 @@
-file(GLOB_RECURSE core_headers CONFIGURE_DEPENDS Public/*.h Private/*.h)
-file(GLOB_RECURSE core_sources CONFIGURE_DEPENDS Private/*.cpp)
-sparkle_add_engine_module(SparkleCore SPARKLE_CORE_EXPORTS ${core_headers} ${core_sources})
+sparkle_collect_module_sources(sources)
+sparkle_add_engine_module(SparkleCore SPARKLE_CORE_EXPORTS ${sources})
 
 target_include_directories(SparkleCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. Public PRIVATE Private)
 target_compile_features(SparkleCore PUBLIC cxx_std_20)
@@ -15,5 +14,3 @@ target_compile_definitions(SparkleCore PUBLIC
     $<$<CONFIG:DebugEditor,DebugGame>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE>
     $<$<CONFIG:DevelopmentEditor,DevelopmentGame>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_INFO>
         $<$<CONFIG:ShippingEditor,ShippingGame>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_WARN>)
-
-source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${core_headers} ${core_sources})

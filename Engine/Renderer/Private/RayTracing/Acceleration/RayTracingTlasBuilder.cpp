@@ -48,7 +48,7 @@ std::uint64_t RayTracingTlasBuilder::ResolveScratchSize(const RhiRayTracingAccel
 	{
 		return prebuildInfo.ScratchDataSizeInBytes;
 	}
-	return (std::max) (prebuildInfo.ScratchDataSizeInBytes, prebuildInfo.UpdateScratchDataSizeInBytes);
+	return (std::max)(prebuildInfo.ScratchDataSizeInBytes, prebuildInfo.UpdateScratchDataSizeInBytes);
 }
 
 RhiRayTracingInstanceFlags RayTracingTlasBuilder::ResolveInstanceFlags(const PreparedRenderScene& preparedScene, const MeshDraw& draw) noexcept
@@ -63,7 +63,7 @@ RhiRayTracingInstanceFlags RayTracingTlasBuilder::ResolveInstanceFlags(const Pre
 	{
 		flags = flags | RhiRayTracingInstanceFlags::TriangleFacingCullDisable;
 	}
-	if (material.alphaMode == 1u)
+	if (material.shaderData.AlphaMode == 1u)
 	{
 		flags = flags | RhiRayTracingInstanceFlags::ForceNonOpaque;
 	}
@@ -71,7 +71,7 @@ RhiRayTracingInstanceFlags RayTracingTlasBuilder::ResolveInstanceFlags(const Pre
 }
 
 RayTracingTlasBuilder::RayTracingTlasBuilder(RenderHardwareInterface& renderHardwareInterface) noexcept :
-    m_renderHardwareInterface(renderHardwareInterface)
+	m_renderHardwareInterface(renderHardwareInterface)
 {
 }
 
@@ -99,11 +99,11 @@ void RayTracingTlasBuilder::Prepare(std::uint32_t instanceCapacity) noexcept
 }
 
 void RayTracingTlasBuilder::Build(
-    RenderCommandList& commandList,
-    const PreparedRenderScene& preparedScene,
-    RayTracingBlasCache& blasCache,
-    const RayTracingShaderTablePlan& shaderTablePlan,
-    PassExecutionDiagnostics* diagnostics) noexcept
+	RenderCommandList& commandList,
+	const PreparedRenderScene& preparedScene,
+	RayTracingBlasCache& blasCache,
+	const RayTracingShaderTablePlan& shaderTablePlan,
+	PassExecutionDiagnostics* diagnostics) noexcept
 {
 	const auto& instances = preparedScene.rayTracingInstances;
 	BuildState state;
@@ -117,12 +117,12 @@ void RayTracingTlasBuilder::Build(
 }
 
 void RayTracingTlasBuilder::CollectInstances(
-    RenderCommandList& commandList,
-    const PreparedRenderScene& preparedScene,
-    RayTracingBlasCache& blasCache,
-    const RayTracingShaderTablePlan& shaderTablePlan,
-    PassExecutionDiagnostics* diagnostics,
-    BuildState& state) noexcept
+	RenderCommandList& commandList,
+	const PreparedRenderScene& preparedScene,
+	RayTracingBlasCache& blasCache,
+	const RayTracingShaderTablePlan& shaderTablePlan,
+	PassExecutionDiagnostics* diagnostics,
+	BuildState& state) noexcept
 {
 	const auto& instances = preparedScene.rayTracingInstances;
 	for (const RenderRayTracingInstance& input : instances)
@@ -151,13 +151,14 @@ void RayTracingTlasBuilder::CollectInstances(
 		}
 
 		state.Instances.push_back(
-		    RhiRayTracingInstanceDesc{
-		        .Transform = RhiRayTracingTransformPacking::PackCanonicalObjectToWorld(draw.Transform.WorldMatrix),
-		        .InstanceID = input.GpuSceneSlot,
-		        .InstanceMask = 0xFFu,
-		        .InstanceContributionToHitGroupIndex = instanceContribution,
-		        .Flags = ResolveInstanceFlags(preparedScene, draw),
-		        .AccelerationStructure = blas.gpuAddress});
+			RhiRayTracingInstanceDesc{
+				.Transform = RhiRayTracingTransformPacking::PackCanonicalObjectToWorld(draw.Transform.WorldMatrix),
+				.InstanceID = input.GpuSceneSlot,
+				.InstanceMask = 0xFFu,
+				.InstanceContributionToHitGroupIndex = instanceContribution,
+				.Flags = ResolveInstanceFlags(preparedScene, draw),
+				.AccelerationStructure = blas.gpuAddress
+			});
 	}
 }
 
@@ -210,11 +211,11 @@ void RayTracingTlasBuilder::RecordBuild(RenderCommandList& commandList, const Bu
 	RhiResourceService& resourceService = m_renderHardwareInterface.GetResourceService();
 
 	commandList.BuildTlas(
-	    resourceService.GetResourceGpuVirtualAddress(m_instanceBuffer),
-	    static_cast<std::uint32_t>(state.Instances.size()),
-	    resourceService.GetResourceGpuVirtualAddress(m_scratchBuffer),
-	    resourceService.GetResourceGpuVirtualAddress(m_accelerationStructureBuffer),
-	    state.Mode);
+		resourceService.GetResourceGpuVirtualAddress(m_instanceBuffer),
+		static_cast<std::uint32_t>(state.Instances.size()),
+		resourceService.GetResourceGpuVirtualAddress(m_scratchBuffer),
+		resourceService.GetResourceGpuVirtualAddress(m_accelerationStructureBuffer),
+		state.Mode);
 }
 
 void RayTracingTlasBuilder::TrackBuildResources(RenderCommandList& commandList) const noexcept
@@ -300,13 +301,13 @@ void RayTracingTlasBuilder::EnsureResources(const RhiRayTracingAccelerationStruc
 	if (!m_accelerationStructureBuffer)
 	{
 		const std::uint64_t alignedAccelerationStructureSize = AlignRayTracingBufferSize(
-		    prebuildInfo.ResultDataMaxSizeInBytes,
-		    m_renderHardwareInterface.GetCapabilities().RayTracing.AccelerationStructureByteAlignment);
+			prebuildInfo.ResultDataMaxSizeInBytes,
+			m_renderHardwareInterface.GetCapabilities().RayTracing.AccelerationStructureByteAlignment);
 
 		m_accelerationStructureBuffer = m_renderHardwareInterface.GetRayTracingService().CreateRayTracingAccelerationStructureBuffer(
-		    alignedAccelerationStructureSize,
-		    ERhiRayTracingAccelerationStructureType::TopLevel,
-		    L"RayTracingTlas");
+			alignedAccelerationStructureSize,
+			ERhiRayTracingAccelerationStructureType::TopLevel,
+			L"RayTracingTlas");
 
 		m_accelerationStructureSizeInBytes = alignedAccelerationStructureSize;
 	}

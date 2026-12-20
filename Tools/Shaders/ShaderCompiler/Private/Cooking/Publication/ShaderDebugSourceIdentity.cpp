@@ -16,7 +16,7 @@
 #include <optional>
 
 static constexpr std::size_t MaximumSourceReceiptBytes = 32u * 1024u * 1024u;
-static constexpr std::array<std::string_view, 7> SourceReceiptIdentityKeys{"product", "profile", "variant", "revision", "sourceInputsSha256", "dirtyPatchSha256", "executableSha256"};
+static constexpr std::array<std::string_view, 6> SourceReceiptIdentityKeys{"product", "profile", "variant", "revision", "sourceInputsSha256", "executableSha256"};
 
 static nlohmann::json ParseSourceReceipt(std::string_view receipt)
 {

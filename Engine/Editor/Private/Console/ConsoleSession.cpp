@@ -1,11 +1,9 @@
-#include "PCH.h"
-
 #include "Console/ConsoleSession.h"
 
 #include "Core/Public/Strings/StringUtils.h"
 
 ConsoleSession::ConsoleSession(ConsoleCommandActions actions) :
-    m_actions(std::move(actions))
+	m_actions(std::move(actions))
 {
 }
 
@@ -48,9 +46,9 @@ void ConsoleSession::AppendResult(ConsoleCommandResult result)
 void ConsoleSession::Append(ConsoleOutputRecord record)
 {
 	m_outputRecords.push_back(std::move(record));
-	while (m_outputRecords.size() > kMaxOutputRecords)
+	if (m_outputRecords.size() > kMaxOutputRecords)
 	{
-		m_outputRecords.erase(m_outputRecords.begin());
+		m_outputRecords.pop_front();
 	}
 }
 

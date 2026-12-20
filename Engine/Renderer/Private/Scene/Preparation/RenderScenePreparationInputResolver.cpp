@@ -9,7 +9,6 @@
 #include "Scene/Materials/MaterialHandleResolver.h"
 #include "Scene/Geometry/MeshRenderingControls.h"
 #include "Scene/Preparation/RenderScenePreparationRun.h"
-#include "Scene/Preparation/Geometry/RenderMeshClassificationConversion.h"
 #include "Scene/RenderScene.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 #include "Textures/RendererTexture.h"
@@ -20,11 +19,11 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderPreparationInputResolverLogger, "Renderer.RenderScenePreparationInputResolver");
 
 static ResolvedRenderPrimitive ResolvePrimitive(
-    const RenderScene& scene,
-    const GpuMeshCache& gpuMeshCache,
-    const RenderPrimitive& primitive,
-    std::uint32_t materialGeneration,
-    PreparedRenderScene& preparedScene)
+	const RenderScene& scene,
+	const GpuMeshCache& gpuMeshCache,
+	const RenderPrimitive& primitive,
+	std::uint32_t materialGeneration,
+	PreparedRenderScene& preparedScene)
 {
 	if (!primitive.Dynamic.Object.IsValid() || !primitive.Static.Mesh.IsValid())
 	{
@@ -45,23 +44,24 @@ static ResolvedRenderPrimitive ResolvePrimitive(
 	draw.Source.GpuSceneSlot = primitive.GpuSceneSlot;
 	draw.Source.MeshAssetId = primitive.Static.Mesh.GetAssetId();
 	draw.Source.MeshGeneration = primitive.Static.Mesh.GetGeneration();
-	draw.Skinning.SkeletonAssetId = primitive.Static.Skeleton.GetAssetId();
+	draw.Skinning.SkeletonAssetId = primitive.Static.SkeletonAssetId;
 	draw.Skinning.JointMatrixOffset = kInvalidMeshInstanceJointMatrixOffset;
-	draw.Geometry.MeshKind = RenderMeshClassificationConversion::ToRenderMeshKind(primitive.Static.MeshKind);
+	draw.Geometry.MeshKind = primitive.Static.MeshKind;
 	draw.Geometry.Mesh = gpuMesh->GetHandle();
 	draw.Geometry.LocalBoundsMin = gpuMesh->GetLocalBounds().Min;
 	draw.Geometry.LocalBoundsMax = gpuMesh->GetLocalBounds().Max;
 	draw.Geometry.bHasLocalBounds = gpuMesh->GetLocalBounds().bValid;
 
 	return ResolvedRenderPrimitive{
-	    .Object = primitive.Object,
-	    .Draw = draw,
-	    .WorldMatrix = primitive.Dynamic.WorldMatrix,
-	    .PreviousWorldMatrix = scene.ResolvePreviousWorldMatrix(primitive),
-	    .WorldInverseTranspose = primitive.Dynamic.WorldInverseTranspose,
-	    .Material = material.gpuHandle,
-	    .InstanceGroupIndex = RenderMeshClassificationConversion::ToRenderMeshInstanceGroupIndex(primitive.Static.InstanceGroupIndex),
-	    .MaterialAlphaMode = material.alphaMode};
+		.Object = primitive.Object,
+		.Draw = draw,
+		.WorldMatrix = primitive.Dynamic.WorldMatrix,
+		.PreviousWorldMatrix = scene.ResolvePreviousWorldMatrix(primitive),
+		.WorldInverseTranspose = primitive.Dynamic.WorldInverseTranspose,
+		.Material = material.gpuHandle,
+		.InstanceGroupIndex = primitive.Static.InstanceGroupIndex,
+		.MaterialAlphaMode = material.shaderData.AlphaMode
+	};
 }
 
 static void ResolvePrimitives(const RenderScene& scene, const GpuMeshCache& gpuMeshCache, RenderScenePreparationRun& run)
@@ -76,17 +76,6 @@ static void ResolvePrimitives(const RenderScene& scene, const GpuMeshCache& gpuM
 		}
 		const ResolvedRenderPrimitive resolved = ResolvePrimitive(scene, gpuMeshCache, primitive, scene.GetMaterials().Generation, run.PreparedScene);
 		run.ResolvedPrimitives.push_back(resolved);
-	}
-}
-
-static void ResolveInstanceGroups(const RenderScene& scene, RenderScenePreparationRun& run)
-{
-	run.PreparedScene.instanceGroups.clear();
-	run.PreparedScene.instanceGroups.reserve(scene.GetInstanceGroups().size());
-	for (const SceneMeshInstanceGroupData& group : scene.GetInstanceGroups())
-	{
-		run.PreparedScene.instanceGroups.push_back(
-		    RenderMeshInstanceGroup{.groupKind = RenderMeshClassificationConversion::ToRenderMeshInstanceGroupKind(group.Kind), .instanceCount = group.InstanceCount});
 	}
 }
 
@@ -132,6 +121,5 @@ void ResolveRenderScenePreparationInputs(RenderScene& scene, const GpuMeshCache&
 	CaptureSceneInputs(scene, run);
 	ResolveSky(scene, textureCache, run.PreparedScene);
 	ResolvePrimitives(scene, gpuMeshCache, run);
-	ResolveInstanceGroups(scene, run);
 	SizePreparationOutputs(scene, run);
 }

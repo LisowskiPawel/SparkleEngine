@@ -1,10 +1,7 @@
-#include "PCH.h"
-
 #include "Instances/CookedSceneInstanceBuilder.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <cstddef>
 #include <cstdint>
 
 namespace CookedSceneInstanceBuilder
@@ -60,14 +57,15 @@ namespace CookedSceneInstanceBuilder
 			}
 
 			build.manifest.instances.push_back(
-			    Assets::CookedSceneInstanceRecord{
-			        .sourceInstanceId = build.sourceInstanceId,
-			        .meshAssetIndex = importedInstance.primitiveIndex,
-			        .materialAssetIndex = materialAssetIndex,
-			        .groupIndex = groupIndex,
-			        .skeletonRefIndex = skeletonRefIndex,
-			        .sourceNodeIndex = importedInstance.sourceNodeIndex,
-			        .worldTransform = importedInstance.worldTransform});
+				Assets::CookedSceneInstanceRecord{
+					.sourceInstanceId = build.sourceInstanceId,
+					.meshAssetIndex = importedInstance.primitiveIndex,
+					.materialAssetIndex = materialAssetIndex,
+					.groupIndex = groupIndex,
+					.skeletonRefIndex = skeletonRefIndex,
+					.sourceNodeIndex = importedInstance.sourceNodeIndex,
+					.worldTransform = importedInstance.worldTransform
+				});
 		}
 
 		for (const auto& importedGroup : importedScene.meshInstanceGroups)
@@ -81,12 +79,13 @@ namespace CookedSceneInstanceBuilder
 
 			const Assets::CookedSceneInstanceRecord& firstInstance = build.manifest.instances[importedGroup.firstInstanceIndex];
 			build.manifest.instanceGroups.push_back(
-			    Assets::CookedSceneInstanceGroupRecord{
-			        .meshAssetIndex = firstInstance.meshAssetIndex,
-			        .materialAssetIndex = firstInstance.materialAssetIndex,
-			        .firstInstance = importedGroup.firstInstanceIndex,
-			        .instanceCount = importedGroup.instanceCount,
-			        .groupKind = Assets::CookedSceneInstanceGroupKind::AuthoredInstanceGroup});
+				Assets::CookedSceneInstanceGroupRecord{
+					.meshAssetIndex = firstInstance.meshAssetIndex,
+					.materialAssetIndex = firstInstance.materialAssetIndex,
+					.firstInstance = importedGroup.firstInstanceIndex,
+					.instanceCount = importedGroup.instanceCount,
+					.groupKind = SceneMeshInstanceGroupKind::AuthoredInstanceGroup
+				});
 		}
 	}
 }

@@ -1,12 +1,8 @@
 sparkle_set_build_output_defaults("${CMAKE_CURRENT_BINARY_DIR}/bin" "${CMAKE_CURRENT_BINARY_DIR}/lib")
-
 foreach(recipe IN LISTS SPARKLE_DEPENDENCY_RECIPES)
-    include("${CMAKE_CURRENT_LIST_DIR}/${recipe}")
+    get_filename_component(owner "${recipe}" DIRECTORY)
+    block()
+        set(CMAKE_FOLDER "ThirdParty/${owner}")
+        include("${CMAKE_CURRENT_LIST_DIR}/${recipe}")
+    endblock()
 endforeach()
-
-if(DEFINED SPARKLE_FONT_AWESOME_SOLID_TTF)
-    set(SPARKLE_FONT_AWESOME_SOLID_TTF "${SPARKLE_FONT_AWESOME_SOLID_TTF}" PARENT_SCOPE)
-endif()
-if(DEFINED imgui_SOURCE_DIR)
-    set(imgui_SOURCE_DIR "${imgui_SOURCE_DIR}" PARENT_SCOPE)
-endif()

@@ -4,7 +4,10 @@
 
 #include <cstdint>
 #include <span>
+#include <vector>
 
 // SPIR-V -> ShaderReflection extractor backed by SPIRV-Reflect.
 // SPIRV-Reflect symbols stay confined to the compiler's SPIR-V implementation.
-ShaderReflection ExtractSpirVReflection(std::span<const std::uint8_t> bytecode);
+struct ShaderDescriptorBindingRemap;
+
+ShaderReflection NormalizeAndReflectSpirV(std::vector<std::uint8_t>& bytecode, std::span<const ShaderDescriptorBindingRemap> remaps);

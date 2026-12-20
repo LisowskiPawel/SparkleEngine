@@ -4,7 +4,6 @@
 #include "Cooking/Compilation/ShaderMake/ShaderMakeProducer.h"
 #include "Compiler/Dxil/DxilDebugArtifacts.h"
 #include "Compiler/Dxil/DxilReflectionExtractor.h"
-#include "Compiler/SpirV/SpirVBindingNormalizer.h"
 #include "Compiler/SpirV/SpirVDisassembler.h"
 #include "Compiler/SpirV/SpirVReflectionExtractor.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -140,12 +139,12 @@ static std::vector<std::filesystem::path> InspectShaderMakeArtifacts(const std::
 	return pdbFiles;
 }
 
-static ShaderReflection ReadShaderMakeReflection(const std::filesystem::path& root, const ShaderMakeProducer& producer, IDxcUtils& utils, std::span<const std::uint8_t> bytecode)
+static ShaderReflection ReadShaderMakeReflection(const std::filesystem::path& root, const ShaderMakeProducer& producer, IDxcUtils& utils, std::vector<std::uint8_t>& bytecode)
 {
 	const auto& request = producer.Job.Request;
 	if (!IsDxilTarget(request.Target))
 	{
-		return ExtractSpirVReflection(bytecode);
+		return NormalizeAndReflectSpirV(bytecode, request.DescriptorBindingRemaps);
 	}
 
 	const auto metadata = ReadCompilerBytes(root / producer.Reflection);
@@ -232,10 +231,6 @@ ShaderCompileResult ReadShaderMakeOutput(
 		throw Diagnostics::Error("DXIL artifact reader is unavailable.");
 	}
 	ValidateTarget(*utils.Get(), request, bytecode);
-	if (!IsDxilTarget(request.Target))
-	{
-		NormalizeSpirVBindings(bytecode, request.DescriptorBindingRemaps);
-	}
 
 	auto reflection = ReadShaderMakeReflection(root, producer, *utils.Get(), bytecode);
 	auto debug = ReadShaderMakeDebugArtifacts(root, producer, *utils.Get(), bytecode, pdbFiles, invocation, preprocessing);

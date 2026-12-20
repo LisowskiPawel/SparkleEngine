@@ -8,9 +8,9 @@
 struct CookedMeshAssetBuild
 {
 	Assets::CookedAssetId assetId = Assets::InvalidCookedAssetId;
-	std::vector<Assets::CookedMeshVertex> vertices;
+	std::vector<VertexData> vertices;
 	std::vector<std::uint32_t> indices;
-	std::vector<Assets::CookedMeshSkinInfluence> skinInfluences;
+	std::vector<VertexSkinInfluence> skinInfluences;
 
-	Assets::CookedMeshAssetKind GetAssetKind() const noexcept { return skinInfluences.empty() ? Assets::CookedMeshAssetKind::Static : Assets::CookedMeshAssetKind::Skeletal; }
+	SceneMeshKind GetAssetKind() const noexcept { return skinInfluences.empty() ? SceneMeshKind::Static : SceneMeshKind::Skeletal; }
 };

@@ -4,7 +4,6 @@
 #include "D3D12/Diagnostics/D3D12DebugLayer.h"
 #include "Diagnostics/GpuCrash/GpuCrashSession.h"
 
-#include <nlohmann/json.hpp>
 #include <wrl/client.h>
 
 static void CollectDredReport(ID3D12Device* device, D3D12DebugLayer& diagnostics, GpuCrashSession& session) noexcept
@@ -13,15 +12,13 @@ static void CollectDredReport(ID3D12Device* device, D3D12DebugLayer& diagnostics
 	{
 		diagnostics.CollectCrashDiagnostics(device);
 
-		nlohmann::json report{{"resourceAliases", "ambiguous; native allocation candidates only"}, {"dred", nlohmann::json::array()}};
+		std::string report;
 		RhiDiagnosticMessage message;
 		while (diagnostics.TryPopMessage(message))
 		{
-			report["dred"].push_back(message.Text);
+			report += message.Text + '\n';
 		}
-
-		const auto text = report.dump();
-		session.Enqueue({RhiGpuCrashArtifactKind::NativeDiagnostics, 0, 0}, std::as_bytes(std::span(text)));
+		session.Enqueue("dred.txt", std::as_bytes(std::span(report)));
 	}
 	catch (...)
 	{
@@ -35,7 +32,7 @@ void D3D12GpuCrash::ObserveLoss(ID3D12Device* device, HRESULT result, D3D12Debug
 	const bool bActiveDevice = session != nullptr && device != nullptr;
 	const bool bLossCandidate = bActiveDevice && FAILED(result);
 	const bool bDeviceRemoved = bLossCandidate && FAILED(device->GetDeviceRemovedReason());
-	if (!bDeviceRemoved || !session->BeginLoss(result))
+	if (!bDeviceRemoved || !session->BeginLoss())
 	{
 		return;
 	}
@@ -49,7 +46,7 @@ void D3D12GpuCrash::ObserveLoss(ID3D12Device* device, HRESULT result, D3D12Debug
 		session->Incomplete();
 	}
 
-	session->FinishLoss(result);
+	session->Finish(result);
 }
 
 void D3D12GpuCrash::ObserveLoss(ID3D12DeviceChild* source, HRESULT result, D3D12DebugLayer* diagnostics) noexcept

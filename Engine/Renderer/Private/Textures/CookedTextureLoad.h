@@ -22,7 +22,7 @@ public:
 	void Cancel() noexcept;
 	void Join() noexcept;
 	bool IsSettled() const noexcept;
-	LoadedTextureData TakeTexture();
+	RhiTextureUploadDesc TakeTexture();
 
 private:
 	void PrepareNativeWork(std::uint32_t admissionIndex);
@@ -36,7 +36,7 @@ private:
 	std::uint64_t m_maximumDecodedBytes;
 	std::stop_source m_stop;
 	CookedTextureFilePayload m_file;
-	LoadedTextureData m_texture;
+	RhiTextureUploadDesc m_texture;
 	std::exception_ptr m_failure;
 	enkiPinnedTask* m_read = nullptr;
 	enkiPinnedTask* m_decode = nullptr;

@@ -1,53 +1,44 @@
 #include "World/GameWorldState.h"
 
-#include <utility>
-
-#include "World/ECS/Components/EditorComponents.h"
-#include "World/ECS/Components/RenderingComponents.h"
-#include "World/ECS/Components/TransformComponents.h"
-#include "World/WorldTransformConversion.h"
-
 namespace ECS
 {
-	EntityId GameWorldState::AddMesh(const SceneMeshInstanceData& instance)
+	EntityId GameWorldState::AddMesh(SceneMeshInstanceData instance)
 	{
-		const EntityId entity = m_registry.Create();
-		const LocalTransform local = WorldTransformConversion::ToLocal(instance.LocalTransform);
-
-		const MeshInstance mesh{
-		    .MeshResourceIndex = instance.MeshResourceIndex,
-		    .MeshAssetId = instance.MeshAssetId,
-		    .SkeletonAssetId = instance.SkeletonAssetId,
-		    .Material = instance.Material,
-		    .Kind = instance.Kind,
-		    .MeshAssetIndex = instance.MeshAssetIndex,
-		    .InstanceGroupIndex = instance.InstanceGroupIndex};
-
-		m_registry.Add(entity, local);
-		m_registry.Add(entity, WorldTransform{});
-		m_registry.Add(entity, mesh);
-		m_registry.Add(entity, Visibility{.bVisible = instance.bVisible});
-		m_registry.Add(entity, instance.Source);
-		if (instance.Kind == SceneMeshKind::Skeletal)
-		{
-			m_registry.Add(entity, SkinningState{});
-		}
+		const auto entity = m_registry.Create();
+		instance.View.Entity = entity;
+		m_registry.Meshes.Add(std::move(instance.View));
+		m_meshBindings.push_back(instance.Binding);
+		m_meshFrame.emplace_back();
 		return entity;
 	}
 
-	std::span<const EntityId> GameWorldState::GetMeshEntities() const noexcept
+	void GameWorldState::WriteMeshMaterial(EntityId entity, MaterialHandle material)
 	{
-		return m_registry.GetStorage<MeshInstance>().GetEntities();
+		m_registry.Meshes.Edit(entity)->Material = material;
 	}
 
-	void GameWorldState::WriteMeshMaterial(EntityId entity, MaterialHandle material) noexcept
+	void GameWorldState::ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept
 	{
-		m_registry.GetMutable<MeshInstance>(entity)->Material = material;
-		RecordChange(entity);
-	}
-
-	void GameWorldState::SetMeshInstanceGroups(std::vector<SceneMeshInstanceGroupData> groups)
-	{
-		m_meshInstanceGroups = std::move(groups);
+		const auto meshes = m_registry.Meshes.GetComponents();
+		for (auto index = begin; index < end; ++index)
+		{
+			const auto& mesh = meshes[index];
+			auto& frame = m_meshFrame[index];
+			if (frame.bTransformDirty)
+			{
+				const auto matrix = mesh.LocalTransform.GetWorldMatrix();
+				const auto inverseTranspose = DirectX::XMMatrixTranspose(DirectX::XMMatrixInverse(nullptr, matrix));
+				DirectX::XMStoreFloat4x4(&frame.Object.WorldMatrix, matrix);
+				DirectX::XMStoreFloat3x4(&frame.Object.WorldInverseTranspose, inverseTranspose);
+				frame.Object.Object = RenderObjectId::FromParts(index, sceneIdentity);
+				frame.bTransformDirty = false;
+				frame.bPendingUpdate = true;
+			}
+			if (frame.Object.bVisible != mesh.bVisible)
+			{
+				frame.Object.bVisible = mesh.bVisible;
+				frame.bPendingUpdate = true;
+			}
+		}
 	}
 }

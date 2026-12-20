@@ -2,7 +2,7 @@
 
 #include "ToolMain.h"
 
-int main(int argc, char** argv)
+int main()
 {
-	return SparkleTools::RunToolMain(argc, argv, RunAssetCooker);
+	return SparkleTools::RunToolMain(RunAssetCooker);
 }

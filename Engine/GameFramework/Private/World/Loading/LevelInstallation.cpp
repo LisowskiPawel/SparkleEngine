@@ -8,12 +8,12 @@
 #include <utility>
 
 LevelInstallation::LevelInstallation(std::unique_ptr<Assets::SceneLoadPackage> package, LevelResources& resources) :
-    m_package(std::move(package))
+	m_package(std::move(package))
 {
 	auto& payload = *m_package;
 	resources.Meshes = std::move(payload.meshResources);
 	resources.Skeletons = std::move(payload.skeletons);
-	resources.LoadMaterials(std::move(payload.materials), std::move(payload.materialSources), std::move(payload.texturePaths));
+	resources.LoadMaterials(std::move(payload.materials), std::move(payload.materialSources));
 }
 
 bool LevelInstallation::Advance(ECS::GameWorldState& state, std::uint32_t sceneIdentity)
@@ -60,14 +60,14 @@ void LevelInstallation::InstallMesh(ECS::GameWorldState& state, std::uint32_t sc
 	auto& payload = *m_package;
 	auto& mesh = payload.meshes[m_nextMesh++];
 	auto& resources = state.m_resources;
-	mesh.Material = resources.BindMaterial(mesh.Material, sceneIdentity);
+	mesh.View.Material = resources.BindMaterial(mesh.View.Material, sceneIdentity);
 	const EntityId entity = state.AddMesh(mesh);
 
-	const auto mappings = std::ranges::equal_range(payload.materialVariantMappings, mesh.MeshResourceIndex, {}, &Assets::CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
+	const auto mappings = std::ranges::equal_range(payload.materialVariantMappings, mesh.Binding.MeshResourceIndex, {}, &Assets::CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
 	for (const auto& mapping : mappings)
 	{
 		const auto material = resources.BindMaterial(MaterialHandle(mapping.materialAssetIndex), sceneIdentity);
-		m_variantBindings.push_back({.Variant = mapping.variantIndex, .Entity = entity, .Material = material, .BaseMaterial = mesh.Material});
+		m_variantBindings.push_back({.Variant = mapping.variantIndex, .Entity = entity, .Material = material, .BaseMaterial = mesh.View.Material});
 	}
 }
 
@@ -75,8 +75,8 @@ void LevelInstallation::Finish(ECS::GameWorldState& state)
 {
 	auto& payload = *m_package;
 	auto& resources = state.m_resources;
-	state.m_animationEvaluation.Prepare(state.m_registry, std::move(payload.animations), resources);
-	state.SetMeshInstanceGroups(std::move(payload.meshInstanceGroups));
+	state.m_animationEvaluation.Prepare(state.m_registry.Meshes.GetComponents(), state.GetMeshBindings(), std::move(payload.animations), resources);
+	state.m_meshInstanceGroups = std::move(payload.meshInstanceGroups);
 	resources.MaterialVariants.Set(std::move(payload.materialVariantNames), std::move(m_variantBindings));
 
 	state.WriteSkyEnvironment(std::move(payload.sky));

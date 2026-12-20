@@ -4,20 +4,16 @@ function(sparkle_configure_gpu_crash_artifacts target_name)
     if (NOT SPARKLE_WITH_GPU_CRASH_DEBUGGING)
         return()
     endif ()
-    set(_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/GpuCrashArtifacts.ps1")
     set(_snapshot "${CMAKE_BINARY_DIR}/private/gpu-crash/${target_name}/$<CONFIG>/source.json")
+    set(_receipt_command "${SPARKLE_POWERSHELL_EXECUTABLE}" -NoProfile -ExecutionPolicy Bypass
+            -File "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/GpuCrashArtifacts.ps1"
+            -RepositoryRoot "${SPARKLE_REPOSITORY_ROOT}" -SnapshotPath "${_snapshot}" -Profile "$<CONFIG>")
     add_custom_target(${target_name}GpuCrashSource
-            COMMAND "${SPARKLE_POWERSHELL_EXECUTABLE}" -NoProfile -ExecutionPolicy Bypass -File "${_script}"
-            -Action Prepare -RepositoryRoot "${SPARKLE_REPOSITORY_ROOT}"
-            -SnapshotPath "${_snapshot}" -Profile "$<CONFIG>" -ReceiptPath "$<TARGET_FILE_DIR:${target_name}>/gpu-crash-product.json"
+            COMMAND ${_receipt_command} -Action Prepare -ReceiptPath "$<TARGET_FILE_DIR:${target_name}>/gpu-crash-product.json"
             VERBATIM)
     add_dependencies(${target_name} ${target_name}GpuCrashSource)
     add_custom_target(${target_name}GpuCrashReceipt
-            COMMAND "${SPARKLE_POWERSHELL_EXECUTABLE}" -NoProfile -ExecutionPolicy Bypass -File "${_script}"
-            -Action Publish -RepositoryRoot "${SPARKLE_REPOSITORY_ROOT}"
-            -SnapshotPath "${_snapshot}" -Profile "$<CONFIG>"
-            -ExecutablePath "$<TARGET_FILE:${target_name}>" -PdbPath "$<TARGET_PDB_FILE:${target_name}>"
-            -SymbolRoot "$<TARGET_PDB_FILE_DIR:${target_name}>/retained"
+            COMMAND ${_receipt_command} -Action Publish -ExecutablePath "$<TARGET_FILE:${target_name}>" -PdbPath "$<TARGET_PDB_FILE:${target_name}>"
             -RuntimeFiles "$<JOIN:$<TARGET_RUNTIME_DLLS:${target_name}>,|>"
             VERBATIM)
     add_dependencies(${target_name}GpuCrashReceipt ${target_name})

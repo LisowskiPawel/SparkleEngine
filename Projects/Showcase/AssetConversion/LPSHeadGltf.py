@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import math
 import struct
+from itertools import chain
 
 from .Glb import encode_glb
 from .LPSHeadMesh import HeadMesh
-
 
 ASSET_METADATA = {
     "copyright": "Infinite Realities / Lee Perry-Smith, CC BY 3.0",
@@ -39,37 +39,15 @@ def build_scene(primitive: dict[str, object]) -> dict[str, object]:
 
 
 def vector_bounds(vectors: list[tuple[float, ...]]) -> tuple[list[float], list[float]]:
-    component_count = len(vectors[0])
-    minimum = [min(vector[component] for vector in vectors) for component in range(component_count)]
-    maximum = [max(vector[component] for vector in vectors) for component in range(component_count)]
-    return minimum, maximum
-
-
-def _pack_vectors(vectors: list[tuple[float, ...]], component_count: int, vertex_count: int) -> bytes:
-    if len(vectors) != vertex_count or any(len(vector) != component_count for vector in vectors):
-        raise ValueError(f"Vertex stream must contain {vertex_count} vectors of {component_count} components.")
-    if any(not math.isfinite(component) for vector in vectors for component in vector):
-        raise ValueError("Vertex stream contains non-finite components.")
-
-    flat_values = (component for vector in vectors for component in vector)
-    try:
-        return struct.pack(f"<{vertex_count * component_count}f", *flat_values)
-    except OverflowError as error:
-        raise ValueError("Vertex stream exceeds the float32 range.") from error
+    axes = list(zip(*vectors, strict=True))
+    return [min(axis) for axis in axes], [max(axis) for axis in axes]
 
 
 def build_glb(mesh: HeadMesh) -> bytes:
     vertex_count = len(mesh.positions)
-    if not vertex_count:
-        raise ValueError("Primitive has no vertices.")
-    if not mesh.indices or len(mesh.indices) % 3:
-        raise ValueError("Primitive must contain complete triangles.")
-    if any(index < 0 or index >= vertex_count for index in mesh.indices):
-        raise ValueError("Primitive index is outside its vertex streams.")
-
-    positions = _pack_vectors(mesh.positions, 3, vertex_count)
-    normals = _pack_vectors(mesh.normals, 3, vertex_count)
-    texcoords = _pack_vectors(mesh.texcoords, 2, vertex_count)
+    positions = struct.pack(f"<{vertex_count * 3}f", *chain.from_iterable(mesh.positions))
+    normals = struct.pack(f"<{vertex_count * 3}f", *chain.from_iterable(mesh.normals))
+    texcoords = struct.pack(f"<{vertex_count * 2}f", *chain.from_iterable(mesh.texcoords))
     index_count = len(mesh.indices)
     indices = struct.pack(f"<{index_count}I", *mesh.indices)
     position_min, position_max = vector_bounds(mesh.positions)

@@ -1,8 +1,5 @@
 #include "PCH.h"
 #include "RHI/Public/Diagnostics/RhiDiagnostics.h"
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
-#endif
 #include "D3D12/Pipeline/D3D12Pipeline.h"
 #include "Shaders/ResolvedShader.h"
 #include "D3D12/Device/D3D12Rhi.h"
@@ -170,14 +167,15 @@ static std::vector<D3D12_INPUT_ELEMENT_DESC> BuildVertexInput(const RhiVertexInp
 		assert(binding != nullptr && "Neutral graphics pipeline validation must reject missing vertex bindings.");
 
 		result.push_back(
-		    D3D12_INPUT_ELEMENT_DESC{
-		        ToD3D12Semantic(element.Semantic),
-		        element.SemanticIndex,
-		        ToD3D12VertexFormat(element.Format),
-		        element.Binding,
-		        element.OffsetInBytes,
-		        binding->bPerInstance ? D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA : D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
-		        binding->bPerInstance ? 1u : 0u});
+			D3D12_INPUT_ELEMENT_DESC{
+				ToD3D12Semantic(element.Semantic),
+				element.SemanticIndex,
+				ToD3D12VertexFormat(element.Format),
+				element.Binding,
+				element.OffsetInBytes,
+				binding->bPerInstance ? D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA : D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+				binding->bPerInstance ? 1u : 0u
+			});
 	}
 	return result;
 }
@@ -204,9 +202,6 @@ static D3D12_SHADER_BYTECODE ResolveD3D12ShaderStage(const ResolvedShader* resol
 	}
 
 	const D3D12_SHADER_BYTECODE nativeCode{.pShaderBytecode = bytecode.Data, .BytecodeLength = bytecode.Size};
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	D3D12GpuCrash::Shader(nativeCode);
-#endif
 	return nativeCode;
 }
 
@@ -275,22 +270,22 @@ void D3D12Pipeline::SetStencilTestState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoD
 }
 
 D3D12Pipeline::D3D12Pipeline(D3D12Rhi& rhi, const GraphicsPipelineDesc& desc) :
-    m_rhi(rhi)
+	m_rhi(rhi)
 {
 	Create(desc);
 }
 
 D3D12Pipeline::D3D12Pipeline(D3D12Rhi& rhi, const ComputePipelineDesc& desc) :
-    m_rhi(rhi)
+	m_rhi(rhi)
 {
 	Create(desc);
 }
 
 D3D12_GRAPHICS_PIPELINE_STATE_DESC D3D12Pipeline::BuildGraphicsState(
-    const GraphicsPipelineDesc& desc,
-    std::span<const D3D12_INPUT_ELEMENT_DESC> vertexLayout,
-    D3D12_SHADER_BYTECODE vertexShader,
-    D3D12_SHADER_BYTECODE pixelShader)
+	const GraphicsPipelineDesc& desc,
+	std::span<const D3D12_INPUT_ELEMENT_DESC> vertexLayout,
+	D3D12_SHADER_BYTECODE vertexShader,
+	D3D12_SHADER_BYTECODE pixelShader)
 {
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = {};
 	psoDesc.InputLayout.NumElements = static_cast<UINT>(vertexLayout.size());

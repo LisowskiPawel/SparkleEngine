@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Scene/Preparation/PreparedRenderScene.h"
 
 ResolvedMaterialTextureTable::operator bool() const noexcept
@@ -17,7 +15,6 @@ void PreparedRenderScene::ResetForReuse() noexcept
 	rectLights.Clear();
 	sky = {};
 	primitives.clear();
-	instanceGroups.clear();
 	jointMatrices.clear();
 	previousJointMatrices.clear();
 	rayTracingInstances.clear();

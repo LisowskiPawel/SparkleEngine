@@ -7,6 +7,5 @@ class EditorTransactionHistory;
 
 namespace SceneObjectProperties
 {
-	void DrawTransform(EntityId entity, const Transform& current, const float (&defaultPosition)[3], EditorTransactionHistory& history);
-	void DrawVisibility(EntityId entity, bool bVisible, EditorTransactionHistory& history);
+	void DrawTransform(EntityId entity, const Transform& current, EditorTransactionHistory& history);
 }

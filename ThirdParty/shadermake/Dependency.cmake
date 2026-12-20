@@ -1,6 +1,5 @@
 set(SPARKLE_SHADERMAKE_REVISION 4f1ffd56dac27fc3d620ad7efeee42b4dd71fa72)
 set(_shadermake_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/ShaderMakeCompilerContract.patch")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_shadermake_patch}")
 
 sparkle_declare_git_dependency(shadermake
     https://github.com/NVIDIA-RTX/ShaderMake.git

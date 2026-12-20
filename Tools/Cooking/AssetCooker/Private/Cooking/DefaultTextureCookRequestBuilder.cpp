@@ -20,23 +20,24 @@ struct DefaultTextureCookDesc final
 };
 
 static constexpr std::array DefaultTextures = {
-    DefaultTextureCookDesc{"Assets/Textures/Defaults/default_checkerboard.png", DefaultTexture::Checkerboard},
-    DefaultTextureCookDesc{"Assets/Textures/Defaults/default_white.png", DefaultTexture::White},
-    DefaultTextureCookDesc{"Assets/Textures/Defaults/default_black.png", DefaultTexture::Black},
-    DefaultTextureCookDesc{"Assets/Textures/Defaults/default_red.png", DefaultTexture::Red},
-    DefaultTextureCookDesc{"Assets/Textures/Defaults/default_green.png", DefaultTexture::Green},
-    DefaultTextureCookDesc{"Assets/Textures/Defaults/default_blue.png", DefaultTexture::Blue},
-    DefaultTextureCookDesc{"Assets/Textures/Defaults/default_normal.png", DefaultTexture::Normal, TextureColorSpace::Linear, TextureColorProcessingPolicy::Linear, TextureGroup::NormalMap},
-    DefaultTextureCookDesc{"Assets/Textures/Sky/evening_road_01_puresky_4k.exr", DefaultTexture::Sky, TextureColorSpace::Linear, TextureColorProcessingPolicy::Linear, TextureGroup::HdrColor}};
+	DefaultTextureCookDesc{"Assets/Textures/Defaults/default_checkerboard.png", DefaultTexture::Checkerboard},
+	DefaultTextureCookDesc{"Assets/Textures/Defaults/default_white.png", DefaultTexture::White},
+	DefaultTextureCookDesc{"Assets/Textures/Defaults/default_black.png", DefaultTexture::Black},
+	DefaultTextureCookDesc{"Assets/Textures/Defaults/default_red.png", DefaultTexture::Red},
+	DefaultTextureCookDesc{"Assets/Textures/Defaults/default_green.png", DefaultTexture::Green},
+	DefaultTextureCookDesc{"Assets/Textures/Defaults/default_blue.png", DefaultTexture::Blue},
+	DefaultTextureCookDesc{"Assets/Textures/Defaults/default_normal.png", DefaultTexture::Normal, TextureColorSpace::Linear, TextureColorProcessingPolicy::Linear, TextureGroup::NormalMap},
+	DefaultTextureCookDesc{"Assets/Textures/Sky/evening_road_01_puresky_4k.exr", DefaultTexture::Sky, TextureColorSpace::Linear, TextureColorProcessingPolicy::Linear, TextureGroup::HdrColor}
+};
 
 static TextureCookRequest BuildRequest(const DefaultTextureCookDesc& description)
 {
 	const std::filesystem::path sourcePath = (Filesystem::GetEnginePath() / std::filesystem::path(description.SourceRelativePath)).lexically_normal();
-	const DefaultTextureDesc& product = DefaultTextureDescs[static_cast<std::size_t>(description.Product)];
+	const auto productPath = DefaultTexturePaths[static_cast<std::size_t>(description.Product)];
 	TextureCookRequest request;
-	request.assetId = Hash::Fnv1a64(std::string("engine-default-texture:") + std::string(product.path));
+	request.assetId = Hash::Fnv1a64(std::string("engine-default-texture:") + std::string(productPath));
 	request.sourcePath = sourcePath;
-	request.outputPath = (Filesystem::GetCookedTextureRootPath() / std::filesystem::path(product.path)).lexically_normal();
+	request.outputPath = (Filesystem::GetCookedTextureRootPath() / std::filesystem::path(productPath)).lexically_normal();
 	request.policy.colorSpace = description.ColorSpace;
 	request.policy.mipPolicy = TextureMipPolicy::Generate;
 	request.policy.colorProcessingPolicy = description.ColorProcessingPolicy;

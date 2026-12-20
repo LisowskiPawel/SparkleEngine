@@ -72,9 +72,43 @@ Extract by responsibility and shared lifetime, not by arbitrary line count. Keep
 
 Review every changed function manually for purpose, abstraction level, ownership, naming, data flow and failure behavior before running mechanical checks. Formatting success does not establish single responsibility or correct separation of orchestration and mechanisms.
 
+### Generalization and content
+
+Own a mechanism once for consumers that share its invariants, validation and lifetime. Use concrete domain types and
+direct calls. Pass the properties the operation actually needs, such as format, color space, extent, buffer usage,
+capacity or required device features. Keep the caller's role with the caller. A texture selected for sky lighting uses
+the same cooking and residency mechanisms as another compatible texture.
+
+Put authored values and selections in the existing content or settings owner. Derive counts from the admitted collection
+and name actual algorithm, capacity, platform or ABI limits beside their owner. Avoid special cases keyed by individual
+assets, scene names, passes or current callers in shared mechanisms. Prefer one existing typed descriptor or checked
+mapping over repeated flags, hardcoded cases or duplicated policy. Keep small closed domains explicit.
+
+Verify generalization through real consumers. Adding another compatible asset, property value or usage should normally
+change its declaration or composition only. If a new value needs a different invariant, validation rule or lifetime,
+give that behavior an explicit owner. Use concrete implementations and existing contracts to grow the system without a
+speculative extension framework.
+
 ### Templates
 
-Default to concrete domain types, named operations and ordinary overloads. Avoid new Sparkle-owned templates, including template dispatch and policies that hide the real call path. Simplify existing templates with known consumers to concrete code as the owner is refactored. Retain a narrow template only when its callers need compile-time type or layout guarantees, an external API requires it, or concrete replacements would duplicate a substantial shared invariant. Keep the compile-time boundary small and place ordinary mechanics in the owning `.cpp`. Use existing standard-library and dependency APIs directly.
+Use concrete domain types, named operations and ordinary overloads. New Sparkle code uses direct calls and concrete
+implementations. Do not introduce project-owned template dispatch, policy types, generic storage or other templated
+abstractions. Use standard-library and dependency templates through their supported APIs.
+
+When refactoring an existing owner, replace its templates with concrete code wherever the same contract can be expressed
+once and kept readable. Keep an existing compile-time boundary only while a concrete replacement would lose a required
+type or layout guarantee, break an external contract or duplicate a substantial invariant. Name the affected caller and
+invariant in the review. Put ordinary mechanics in the owning source file.
+
+### Comments
+
+Express routine intent with names, domain types, function boundaries and control flow. Omit comments that restate the
+code, label obvious steps or compensate for unclear orchestration. Improve the code when an ordinary operation needs a
+prose explanation.
+
+Reserve comments for critical constraints the code cannot fully express, such as a queue or thread lifetime, a required
+API ordering, a host/shader ABI assumption, or units and numerical assumptions that affect correctness. Explain the
+constraint beside the operation it governs. Preserve required license and attribution notices.
 
 ### Enums
 

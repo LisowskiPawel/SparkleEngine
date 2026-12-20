@@ -5,9 +5,9 @@
 #include <filesystem>
 #include <stop_token>
 
-struct ViewportCaptureReadback;
+struct RhiCaptureReadback;
 
 namespace ViewportCaptureWriter
 {
-	ConsoleOutputRecord Write(ViewportCaptureReadback readback, std::filesystem::path path, std::stop_token stop);
+	ConsoleOutputRecord Write(RhiCaptureReadback readback, std::filesystem::path path, std::stop_token stop);
 }

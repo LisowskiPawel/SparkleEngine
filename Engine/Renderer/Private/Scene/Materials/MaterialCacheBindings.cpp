@@ -9,7 +9,6 @@
 #include "Scene/Materials/MaterialData.h"
 #include "Assets/Public/Scene/Materials/MaterialDesc.h"
 #include "Scene/Materials/RenderMaterialGeneration.h"
-#include "Textures/DefaultTextures.h"
 #include "Textures/RendererTexture.h"
 #include "Textures/TextureCache.h"
 
@@ -26,14 +25,15 @@ using MaterialTextures = std::array<const RendererTexture*, MaterialTextureSlots
 static MaterialTextures ResolveMaterialTextures(TextureCache& textureCache, const MaterialDesc& desc)
 {
 	return {
-	    textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Diffuse), DefaultTexture::White),
-	    textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::NormalMap), DefaultTexture::Normal),
-	    textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Roughness), DefaultTexture::White),
-	    textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Metallic), DefaultTexture::Black),
-	    textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::AmbientOcclusion), DefaultTexture::White),
-	    textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Emissive), DefaultTexture::Black),
-	    textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::SubsurfaceColor), DefaultTexture::Black),
-	    textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::SubsurfaceStrength), DefaultTexture::Black)};
+		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Diffuse), DefaultTexture::White),
+		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::NormalMap), DefaultTexture::Normal),
+		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Roughness), DefaultTexture::White),
+		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Metallic), DefaultTexture::Black),
+		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::AmbientOcclusion), DefaultTexture::White),
+		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Emissive), DefaultTexture::Black),
+		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::SubsurfaceColor), DefaultTexture::Black),
+		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::SubsurfaceStrength), DefaultTexture::Black)
+	};
 }
 
 static void ValidateMaterialTextures(const MaterialTextures& textures, std::uint32_t materialIndex)
@@ -49,12 +49,12 @@ static void ValidateMaterialTextures(const MaterialTextures& textures, std::uint
 		if (!bSingle2DImage || texture->Format == PixelFormat::R32_UInt)
 		{
 			const auto message = std::format(
-			    "Material {} texture slot {} binds {} layers with dimension {} and format {}. Material shaders require one 2D image sampled as floating-point values.",
-			    materialIndex,
-			    slot,
-			    texture->ArraySize,
-			    static_cast<std::uint32_t>(texture->Dimension),
-			    PixelFormatName(texture->Format));
+				"Material {} texture slot {} binds {} layers with dimension {} and format {}. Material shaders require one 2D image sampled as floating-point values.",
+				materialIndex,
+				slot,
+				texture->ArraySize,
+				static_cast<std::uint32_t>(texture->Dimension),
+				PixelFormatName(texture->Format));
 			Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, message);
 		}
 	}
@@ -86,10 +86,10 @@ static std::uint32_t ResolveNormalTextureFlags(const RendererTexture* texture)
 }
 
 static std::unique_ptr<RenderBindingSet> BuildMaterialTextureBindings(
-    RhiDescriptorService& descriptors,
-    const MaterialTextures& textures,
-    MaterialTextureTable& materialTextureTable,
-    MaterialData& material)
+	RhiDescriptorService& descriptors,
+	const MaterialTextures& textures,
+	MaterialTextureTable& materialTextureTable,
+	MaterialData& material)
 {
 	auto textureBindingSet = descriptors.CreateBindingSet(RenderBindingSetDesc{.DescriptorType = ERhiDescriptorAllocatorType::ShaderResource, .DescriptorCount = MaterialTextureSlots::Count});
 
@@ -98,6 +98,7 @@ static std::unique_ptr<RenderBindingSet> BuildMaterialTextureBindings(
 		Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, "Raster material texture-table allocation failed.");
 	}
 
+	std::array<std::uint32_t, MaterialTextureSlots::Count> indices{};
 	for (std::uint32_t slot = 0u; slot < textures.size(); ++slot)
 	{
 		const RendererTexture* texture = textures[slot];
@@ -111,9 +112,11 @@ static std::unique_ptr<RenderBindingSet> BuildMaterialTextureBindings(
 		{
 			Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, "Raster material texture descriptor write failed.");
 		}
-		material.materialTextureIndices[slot] = materialTextureTable.GetOrAddTextureIndex(textureView);
+		indices[slot] = materialTextureTable.GetOrAddTextureIndex(textureView);
 	}
 
+	material.shaderData.TextureIndices0 = DirectX::XMUINT4(indices.data() + MaterialTextureSlots::BaseColor);
+	material.shaderData.TextureIndices1 = DirectX::XMUINT4(indices.data() + MaterialTextureSlots::Occlusion);
 	material.rasterTextureTable = textureBindingSet->GetTableBinding(0u);
 	if (!material.rasterTextureTable)
 	{
@@ -130,7 +133,7 @@ void MaterialCache::BuildMaterial(const MaterialDesc& desc, std::uint32_t materi
 
 	const auto textures = ResolveMaterialTextures(m_textureCache, desc);
 	ValidateMaterialTextures(textures, materialIndex);
-	material.textureFlags |= ResolveNormalTextureFlags(textures[MaterialTextureSlots::Normal]);
+	material.shaderData.TextureFlags |= ResolveNormalTextureFlags(textures[MaterialTextureSlots::Normal]);
 
 	auto textureBindingSet = BuildMaterialTextureBindings(m_renderHardwareInterface.GetDescriptorService(), textures, output.m_textureTable, material);
 	output.m_rasterTextureTables.push_back(std::move(textureBindingSet));
@@ -164,7 +167,7 @@ void MaterialCache::UploadMaterialBuffer(RenderMaterialGeneration& output)
 	records.reserve(output.m_materials.size());
 	for (const MaterialData& material : output.m_materials)
 	{
-		records.push_back(material.ToShaderData());
+		records.push_back(material.shaderData);
 	}
 	if (records.empty())
 	{

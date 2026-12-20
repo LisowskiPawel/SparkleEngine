@@ -22,14 +22,12 @@ public:
 	EditorImGuiContext(EditorImGuiContext&&) = delete;
 	EditorImGuiContext& operator=(EditorImGuiContext&&) = delete;
 
-	void Initialize();
-	bool InitializePlatformBackend();
-	void ApplyDpiScale(float dpiScale) noexcept;
-	void SubscribeToWindowEvents(std::function<void()> toggleConsole);
+	void Initialize(std::function<void()> toggleConsole);
 	void UnsubscribeFromWindowEvents() noexcept;
 	void BeginFrame(float deltaSeconds);
 
 private:
+	void ApplyDpiScale(float dpiScale) noexcept;
 	void HandleWindowEvent(const SdlWindowEvent& event);
 	void CancelInput(InputCancellation cancellation) noexcept;
 

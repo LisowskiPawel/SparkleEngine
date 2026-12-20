@@ -1,11 +1,8 @@
-#include "PCH.h"
-
 #include "Scene/Preparation/Deformation/RenderDeformationPreparation.h"
 
 #include "Scene/RenderScene.h"
 #include "Rendering/RenderSceneDynamicData.h"
 #include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
-#include "ShaderData/MeshInstanceShaderData.h"
 
 #include <algorithm>
 
@@ -21,7 +18,9 @@ void PrepareRenderDeformation(const RenderScene& scene, std::span<ResolvedRender
 			++primitiveIndex;
 		}
 
-		if (primitiveIndex == primitives.size() || primitives[primitiveIndex].Object != range.Object || !range.Skeleton.IsValid() || !range.Animation.IsValid() || range.JointMatrixCount == 0)
+		const bool bHasPrimitive = primitiveIndex < primitives.size() && primitives[primitiveIndex].Object == range.Object;
+		const bool bHasSkin = bHasPrimitive && primitives[primitiveIndex].Draw.Skinning.SkeletonAssetId != Assets::InvalidCookedAssetId;
+		if (!bHasSkin || range.JointMatrixCount == 0)
 		{
 			continue;
 		}
@@ -34,7 +33,7 @@ void PrepareRenderDeformation(const RenderScene& scene, std::span<ResolvedRender
 		target.Draw.Skinning.JointMatrixOffset = static_cast<std::uint32_t>(jointMatrixCount);
 
 		work.JointMatrixCopyRanges.push_back(
-		    RenderJointMatrixCopyRange{.Object = range.Object, .OutputOffset = static_cast<std::uint32_t>(jointMatrixCount), .Current = currentMatrices, .Previous = previousMatrices});
+			RenderJointMatrixCopyRange{.Object = range.Object, .OutputOffset = static_cast<std::uint32_t>(jointMatrixCount), .Current = currentMatrices, .Previous = previousMatrices});
 
 		jointMatrixCount += currentMatrices.size();
 	}

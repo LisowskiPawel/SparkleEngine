@@ -2,6 +2,7 @@
 
 #include "Assets/Loaders/AnimationAssetLoader.h"
 #include "Assets/Loaders/OzzArchiveInput.h"
+#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
 #include "Animation/AnimationClipResource.h"
 #include "Animation/SkeletonResource.h"
 #include "Assets/Public/Cooked/CookedAnimationAsset.h"
@@ -28,58 +29,51 @@ namespace Assets
 		throw Diagnostics::Error("Cooked Ozz animation contains an invalid sampling track.");
 	}
 
-	static void ValidateKeyValues(std::span<const std::uint8_t> values, std::span<const std::uint8_t> offsets, std::size_t keyCount, bool bRotation)
+	static void ValidateRotationKey(std::span<const std::uint8_t> values, std::size_t key, std::uint16_t offset)
 	{
-		if (bRotation)
+		const auto rotation = ArchiveElement<DirectX::XMFLOAT4>(values, key);
+		const auto quaternion = DirectX::XMLoadFloat4(&rotation);
+		const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(quaternion));
+		if (!(std::abs(lengthSquared - 1.0f) <= 1.0e-5f))
 		{
-			for (std::size_t key = 0; key < keyCount; ++key)
-			{
-				const auto rotation = ArchiveElement<DirectX::XMFLOAT4>(values, key);
-				const auto q = DirectX::XMLoadFloat4(&rotation);
-				const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(q));
-				if (!std::isfinite(lengthSquared) || std::abs(lengthSquared - 1.0f) > 1.0e-5f)
-				{
-					InvalidTrack();
-				}
-
-				const auto offset = ArchiveElement<std::uint16_t>(offsets, key);
-				if (offset != 0)
-				{
-					const auto previous = ArchiveElement<DirectX::XMFLOAT4>(values, key - offset);
-					const auto dot = DirectX::XMVector4Dot(q, DirectX::XMLoadFloat4(&previous));
-					if (DirectX::XMVectorGetX(dot) < -0.01f)
-					{
-						InvalidTrack();
-					}
-				}
-			}
-			return;
+			InvalidTrack();
 		}
-
-		for (std::size_t component = 0; component < keyCount * 3; ++component)
+		if (offset != 0)
 		{
-			if (!std::isfinite(ArchiveElement<float>(values, component)))
+			const auto previous = ArchiveElement<DirectX::XMFLOAT4>(values, key - offset);
+			const auto alignment = DirectX::XMVector4Dot(quaternion, DirectX::XMLoadFloat4(&previous));
+			if (DirectX::XMVectorGetX(alignment) < -0.01f)
 			{
 				InvalidTrack();
 			}
 		}
 	}
 
-	static void ValidateTrackLinks(std::span<const std::uint8_t> ratios, std::span<const std::uint8_t> offsets, std::span<const float> timepoints, std::size_t trackCount, std::vector<bool>& active)
+	static void ValidateTrack(Files::BinarySpanReader& reader, std::span<const std::uint8_t> timepoints, std::size_t trackCount, std::vector<bool>& active, bool bRotation)
 	{
-		const bool bWideRatio = timepoints.size() > (std::numeric_limits<std::uint8_t>::max)();
+		const auto timepointCount = timepoints.size() / sizeof(float);
+		const bool bWideRatio = timepointCount > (std::numeric_limits<std::uint8_t>::max)();
+		const auto keyCount = active.size();
+		const auto ratios = reader.ReadArrayBytes(keyCount, bWideRatio ? 2 : 1);
+		const auto offsets = reader.ReadArrayBytes(keyCount, sizeof(std::uint16_t));
+		if (reader.Read<float>() != 1.0f)
+		{
+			InvalidTrack();
+		}
+		const std::size_t components = bRotation ? 4 : 3;
+		const auto values = reader.ReadArrayBytes(keyCount, components * sizeof(float));
 		const auto ratioIndex = [&](std::size_t key) -> std::size_t
 		{
 			return bWideRatio ? ArchiveElement<std::uint16_t>(ratios, key) : ratios[key];
 		};
+
 		std::size_t endedTracks = 0;
 		float latestPreviousTime = 0.0f;
-		const auto lastRatio = timepoints.size() - 1;
-		for (std::size_t key = 0; key < active.size(); ++key)
+		for (std::size_t key = 0; key < keyCount; ++key)
 		{
 			const auto ratio = ratioIndex(key);
 			const auto offset = ArchiveElement<std::uint16_t>(offsets, key);
-			if (ratio >= timepoints.size())
+			if (ratio >= timepointCount)
 			{
 				InvalidTrack();
 			}
@@ -89,52 +83,70 @@ namespace Assets
 				{
 					InvalidTrack();
 				}
-				continue;
 			}
-
-			// Sampling starts with two keys per padded track. Each later key
-			// must advance one unused predecessor in previous-time order.
-			const bool bSecondKey = key < trackCount * 2;
-			const bool bOffsetInRange = offset != 0 && offset <= key;
-			const bool bWrongSecondKeyOffset = bSecondKey && offset != trackCount;
-			if (!bOffsetInRange || bWrongSecondKeyOffset)
+			else
 			{
-				InvalidTrack();
+				// The initial pair is in track order. Every later link advances one live predecessor.
+				const bool bSecondKey = key < trackCount * 2;
+				const bool bOffsetValid = offset != 0 && offset <= key;
+				if (!bOffsetValid || (bSecondKey && offset != trackCount))
+				{
+					InvalidTrack();
+				}
+				const auto previous = key - offset;
+				const float previousTime = ArchiveElement<float>(timepoints, ratioIndex(previous));
+				const float time = ArchiveElement<float>(timepoints, ratio);
+				const bool bLivePredecessor = active[previous] && previousTime >= latestPreviousTime;
+				if (!bLivePredecessor || time <= previousTime)
+				{
+					InvalidTrack();
+				}
+				active[previous] = false;
+				latestPreviousTime = previousTime;
+				endedTracks += ratio == timepointCount - 1;
 			}
-			const auto previous = key - offset;
-			const auto previousRatio = ratioIndex(previous);
-			const float previousTime = timepoints[previousRatio];
-			const bool bActivePreviousKey = active[previous] && !(previousTime < latestPreviousTime);
-			const bool bTimeAdvances = bActivePreviousKey && !(timepoints[ratio] <= previousTime);
-			if (!bTimeAdvances)
+			if (bRotation)
 			{
-				InvalidTrack();
+				ValidateRotationKey(values, key, offset);
 			}
-			active[previous] = false;
-			latestPreviousTime = previousTime;
-			endedTracks += ratio == lastRatio;
 		}
 		if (endedTracks != trackCount)
 		{
 			InvalidTrack();
 		}
+		if (!bRotation)
+		{
+			for (std::size_t component = 0; component < keyCount * components; ++component)
+			{
+				if (!std::isfinite(ArchiveElement<float>(values, component)))
+				{
+					InvalidTrack();
+				}
+			}
+		}
 	}
 
-	static std::vector<float> ReadAnimationTimepoints(CookedAssetByteReader& reader, std::size_t timepointCount, float endRatio)
+	static std::span<const std::uint8_t> ReadAnimationTimepoints(Files::BinarySpanReader& reader, std::size_t count, float endRatio)
 	{
-		auto timepoints = reader.ReadArray<float>(timepointCount);
-		const bool bExpectedEndpoints = timepoints.front() == 0.0f && timepoints.back() == endRatio;
-		// Ordered values between the two endpoints also exclude nonfinite ratios.
-		const auto unordered = std::ranges::adjacent_find(timepoints, [](float left, float right) { return !(left <= right); });
-		if (!bExpectedEndpoints || unordered != timepoints.end())
+		const auto timepoints = reader.ReadArrayBytes(count, sizeof(float));
+		float previous = ArchiveElement<float>(timepoints, 0);
+		if (previous != 0.0f || ArchiveElement<float>(timepoints, count - 1) != endRatio)
 		{
 			InvalidTrack();
 		}
-
+		for (std::size_t index = 1; index < count; ++index)
+		{
+			const float time = ArchiveElement<float>(timepoints, index);
+			if (!(previous <= time))
+			{
+				InvalidTrack();
+			}
+			previous = time;
+		}
 		return timepoints;
 	}
 
-	static void ValidateAnimationArchive(CookedAssetByteReader& reader, CookedAssetAllocationBudget& budget, int jointCount, float duration)
+	static void ValidateAnimationArchive(Files::BinarySpanReader& reader, CookedAssetAllocationBudget& budget, int jointCount, float duration)
 	{
 		// Sparkle's Ozz patch stores three float components for each vector key and four for each rotation.
 		CheckOzzArchiveHeader<ozz::animation::Animation, 8>(reader);
@@ -168,6 +180,7 @@ namespace Assets
 		}
 
 		const float endRatio = runtimeDuration * inverseDuration;
+		budget.ReserveArray<float>(timepointCount);
 		const auto timepoints = ReadAnimationTimepoints(reader, timepointCount, endRatio);
 
 		const auto paddedTracks = ((tracks + 3) / 4) * 4;
@@ -179,7 +192,7 @@ namespace Assets
 		}
 
 		std::vector<bool> active;
-		budget.Reserve((maxKeys + 7) / 8);
+		budget.Reserve((maxKeys + 63) / 64, sizeof(std::uint64_t));
 		active.reserve(maxKeys);
 		for (std::size_t component = 0; component < keyCounts.size(); ++component)
 		{
@@ -188,20 +201,10 @@ namespace Assets
 			{
 				InvalidTrack();
 			}
-			const auto ratios = reader.ReadArrayBytes(count, ratioSize);
-			const auto offsets = reader.ReadArrayBytes(count, sizeof(std::uint16_t));
-			const float seekInterval = reader.Read<float>();
 			const bool bRotation = component == 1;
 			const std::size_t valueSize = (bRotation ? 4 : 3) * sizeof(float);
-			const auto values = reader.ReadArrayBytes(count, valueSize);
-			if (seekInterval != 1.0f)
-			{
-				InvalidTrack();
-			}
-			// The link walk only consults earlier keys. Each can be used once.
 			active.assign(count, true);
-			ValidateTrackLinks(ratios, offsets, timepoints, paddedTracks, active);
-			ValidateKeyValues(values, offsets, count, bRotation);
+			ValidateTrack(reader, timepoints, paddedTracks, active, bRotation);
 			budget.Reserve(count, ratioSize + sizeof(std::uint16_t) + valueSize);
 		}
 		if (reader.GetRemainingByteCount() != 0)
@@ -211,13 +214,9 @@ namespace Assets
 		budget.Reserve(nameBytes + 1 + timepointCount * sizeof(float));
 	}
 
-	AnimationClipResource AnimationAssetLoader::Load(
-	    std::span<const std::uint8_t> bytes,
-	    CookedAssetId animationAssetId,
-	    std::span<const SkeletonResource> skeletons,
-	    CookedAssetAllocationBudget& budget)
+	AnimationClipResource AnimationAssetLoader::Load(std::span<const std::uint8_t> bytes, std::span<const SkeletonResource> skeletons, CookedAssetAllocationBudget& budget)
 	{
-		CookedAssetByteReader reader(bytes, budget);
+		Files::BinarySpanReader reader(bytes);
 		const auto header = reader.Read<CookedAnimationAssetHeader>();
 		const bool bValidDuration = std::isfinite(header.durationSeconds) && header.durationSeconds >= 0.0f;
 		if (!header.fileHeader.HasMagic(kCookedAnimationAssetMagic) || !bValidDuration)
@@ -231,10 +230,10 @@ namespace Assets
 		}
 
 		const auto archiveBytes = reader.ReadBytes(reader.GetRemainingByteCount());
-		CookedAssetByteReader preflight(archiveBytes, budget);
+		Files::BinarySpanReader preflight(archiveBytes);
 		ValidateAnimationArchive(preflight, budget, skeleton->evaluation.num_joints(), header.durationSeconds);
 
-		AnimationClipResource clip{.animationAssetId = animationAssetId, .targetSkeletonAssetId = header.targetSkeletonAssetId, .durationSeconds = header.durationSeconds};
+		AnimationClipResource clip{.targetSkeletonAssetId = header.targetSkeletonAssetId, .durationSeconds = header.durationSeconds};
 		OzzArchiveInput input(archiveBytes);
 		ozz::io::IArchive archive(&input);
 		archive >> clip.animation;

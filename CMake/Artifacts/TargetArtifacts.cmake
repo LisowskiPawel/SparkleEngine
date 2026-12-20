@@ -8,32 +8,20 @@ function(sparkle_set_build_output_defaults runtime_root archive_root)
     endforeach()
 endfunction()
 
-# Assign artifact locations; target composition owns runtime staging.
-function(sparkle_set_target_artifact_directories target_name runtime_root symbol_owner)
-    set_target_properties(${target_name} PROPERTIES COMPILE_PDB_NAME "${target_name}")
-    foreach(config_type IN LISTS SPARKLE_BUILD_CONFIGURATIONS)
-        string(TOUPPER "${config_type}" config_upper)
-        set_target_properties(${target_name} PROPERTIES
-            RUNTIME_OUTPUT_DIRECTORY_${config_upper} "${runtime_root}/${config_type}"
-            LIBRARY_OUTPUT_DIRECTORY_${config_upper} "${runtime_root}/${config_type}"
-            ARCHIVE_OUTPUT_DIRECTORY_${config_upper} "${_sparkle_library_artifact_root}/${symbol_owner}/${config_type}"
-            PDB_OUTPUT_DIRECTORY_${config_upper} "${_sparkle_symbol_artifact_root}/${symbol_owner}/${config_type}"
-            COMPILE_PDB_OUTPUT_DIRECTORY_${config_upper} "${_sparkle_symbol_artifact_root}/${symbol_owner}/${config_type}/obj"
-        )
-    endforeach()
-endfunction()
-
-function(sparkle_configure_launcher_artifacts target_name)
-    sparkle_set_target_artifact_directories(${target_name} "${_sparkle_tool_artifact_root}/SparkleLauncher/Binaries" "launcher")
-endfunction()
-
-function(sparkle_configure_development_tool_artifacts target_name)
-    sparkle_set_target_artifact_directories(${target_name} "${_sparkle_tool_artifact_root}/${target_name}/Binaries" "tools/${target_name}")
-endfunction()
-
-function(sparkle_configure_runtime_support_artifacts target_name)
-    sparkle_set_target_artifact_directories(
-        ${target_name}
-        "${_sparkle_runtime_support_artifact_root}/${target_name}"
-        "runtime-support/${target_name}")
+function(sparkle_set_target_artifact_directories target runtime_root symbol_owner)
+    set(symbols "${_sparkle_symbol_artifact_root}/${symbol_owner}/$<CONFIG>")
+    set_target_properties(${target} PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${runtime_root}/$<CONFIG>"
+            LIBRARY_OUTPUT_DIRECTORY "${runtime_root}/$<CONFIG>"
+            ARCHIVE_OUTPUT_DIRECTORY "${_sparkle_library_artifact_root}/${symbol_owner}/$<CONFIG>"
+            PDB_OUTPUT_DIRECTORY "${symbols}"
+            COMPILE_PDB_NAME "${target}"
+            COMPILE_PDB_OUTPUT_DIRECTORY "${symbols}/obj")
+    # These defaults are for private targets. Product targets own their layout.
+    foreach (config IN LISTS CMAKE_CONFIGURATION_TYPES)
+        string(TOUPPER "${config}" upper)
+        foreach (kind IN ITEMS RUNTIME LIBRARY ARCHIVE PDB COMPILE_PDB)
+            set_property(TARGET ${target} PROPERTY ${kind}_OUTPUT_DIRECTORY_${upper})
+        endforeach ()
+    endforeach ()
 endfunction()

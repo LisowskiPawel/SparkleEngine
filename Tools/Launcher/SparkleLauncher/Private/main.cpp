@@ -4,6 +4,7 @@
 #include "ToolMain.h"
 #include "ToolOutputPaths.h"
 
+#include <QtGui/QStyleHints>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMessageBox>
 
@@ -22,6 +23,8 @@ namespace SparkleLauncher
 		}
 
 		QApplication application(argc, argv);
+		application.setStyle("Fusion");
+		application.styleHints()->setColorScheme(Qt::ColorScheme::Dark);
 		application.setApplicationName("Sparkle Launcher");
 		application.setOrganizationName("Sparkle Engine");
 		const auto workspace = Filesystem::FindWorkspaceRoot(requested);
@@ -38,7 +41,7 @@ namespace SparkleLauncher
 	}
 }
 
-int main(int argc, char** argv)
+int main()
 {
-	return SparkleTools::RunToolMain(argc, argv, SparkleLauncher::RunLauncher);
+	return SparkleTools::RunToolMain(SparkleLauncher::RunLauncher);
 }

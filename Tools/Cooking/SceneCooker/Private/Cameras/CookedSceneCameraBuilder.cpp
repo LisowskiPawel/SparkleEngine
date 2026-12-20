@@ -1,4 +1,4 @@
-#include "Assets/Public/Cooked/CookedSceneCameraRecord.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
 
 #include "CookedSceneCameraBuilder.h"
 

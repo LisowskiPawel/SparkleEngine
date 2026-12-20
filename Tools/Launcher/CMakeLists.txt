@@ -3,27 +3,9 @@ cmake_minimum_required(VERSION 3.30)
 get_filename_component(SPARKLE_REPOSITORY_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 include(${SPARKLE_REPOSITORY_ROOT}/CMake/Workspace/WorkspaceContract.cmake)
 include(${SPARKLE_REPOSITORY_ROOT}/CMake/SparkleProductIdentity.cmake)
-project(SparkleLauncherProduct VERSION ${SPARKLE_VERSION} LANGUAGES C CXX)
-if(WIN32)
-    enable_language(RC)
-endif()
+project(SparkleLauncherProduct VERSION ${SPARKLE_VERSION} LANGUAGES C CXX RC)
 
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/Profiles.cmake)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/Workspace/Features.cmake)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/NativeTargets.cmake)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/Build/HostTools.cmake)
-
-# This entry point owns the complete source dependency closure needed to build
-# and run SparkleLauncher. Optional workspace capabilities are detected by the
-# Launcher at runtime and are not prerequisites of the Launcher product itself.
-set(SPARKLE_SOURCE_DEPENDENCY_ALLOWLIST
-    nlohmann_json
-    spdlog
-    boost-process
-)
-include(${SPARKLE_REPOSITORY_ROOT}/CMake/Dependencies/FetchDependencies.cmake NO_POLICY_SCOPE)
-
-include("${SPARKLE_REPOSITORY_ROOT}/Engine/CMake/EngineModule.cmake")
+include("${SPARKLE_REPOSITORY_ROOT}/CMake/Workspace/NativeWorkspace.cmake")
 add_subdirectory(${SPARKLE_REPOSITORY_ROOT}/Engine/Core ${CMAKE_BINARY_DIR}/Engine/Core)
 add_subdirectory(${SPARKLE_REPOSITORY_ROOT}/Engine/Assets ${CMAKE_BINARY_DIR}/Engine/Assets)
 include(${SPARKLE_REPOSITORY_ROOT}/Engine/RHI/CMake/Contracts.cmake)

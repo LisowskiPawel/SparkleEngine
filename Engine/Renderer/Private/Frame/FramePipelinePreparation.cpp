@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Frame/FramePipeline.h"
 
 #include "Frame/RenderFrame.h"
@@ -15,7 +13,6 @@
 #include "Textures/TextureCache.h"
 #include "View/RenderViewBuilder.h"
 #include "View/RenderViewPreparation.h"
-#include "View/RenderViewState.h"
 
 void FramePipeline::UploadSceneAssets()
 {
@@ -48,11 +45,12 @@ RenderFrame& FramePipeline::InitializeRenderFrame(std::chrono::duration<double> 
 	RenderFrame& frame = *m_renderFrames[frameIndex];
 
 	frame.Identity = RenderFrameIdentity{
-	    .FrameId = m_frameId,
-	    .SceneGeneration = m_renderScene->GetSceneGeneration(),
-	    .ShaderGeneration = m_renderPassRuntimeCache.GetShaderGeneration(),
-	    .ShaderPublicationHash = m_renderPassRuntimeCache.GetShaderPublicationHash(),
-	    .ImageProviderGeneration = m_imageProviders->GetGeneration()};
+		.FrameId = m_frameId,
+		.SceneGeneration = m_renderScene->GetSceneGeneration(),
+		.ShaderGeneration = m_renderPassRuntimeCache.GetShaderGeneration(),
+		.ShaderPublicationHash = m_renderPassRuntimeCache.GetShaderPublicationHash(),
+		.ImageProviderGeneration = m_imageProviders->GetGeneration()
+	};
 
 	frame.UnscaledDelta = unscaledDelta;
 	frame.FrameInFlightIndex = frameIndex;
@@ -62,18 +60,19 @@ RenderFrame& FramePipeline::InitializeRenderFrame(std::chrono::duration<double> 
 void FramePipeline::PrepareRenderView(RenderFrame& frame, const RenderViewCameraData& camera)
 {
 	BuildRenderView(
-	    frame.View,
-	    *m_renderViewState,
-	    RenderViewBuildRequest{
-	        .Camera = camera,
-	        .ViewportRequest = m_viewportRenderRequest,
-	        .RenderExtent = m_frameGraphSettings.RenderExtent,
-	        .OutputExtent = m_frameGraphSettings.OutputExtent,
-	        .FrameId = frame.Identity.FrameId,
-	        .SceneGeneration = frame.Identity.SceneGeneration,
-	        .ShaderGeneration = frame.Identity.ShaderGeneration,
-	        .ImageProviderGeneration = frame.Identity.ImageProviderGeneration,
-	        .GraphTopologyGeneration = m_graphTopologyGeneration});
+		frame.View,
+		*m_renderViewState,
+		RenderViewBuildRequest{
+			.Camera = camera,
+			.ViewportRequest = m_viewportRenderRequest,
+			.RenderExtent = m_frameGraphSettings.RenderExtent,
+			.OutputExtent = m_frameGraphSettings.OutputExtent,
+			.FrameId = frame.Identity.FrameId,
+			.SceneGeneration = frame.Identity.SceneGeneration,
+			.ShaderGeneration = frame.Identity.ShaderGeneration,
+			.ImageProviderGeneration = frame.Identity.ImageProviderGeneration,
+			.GraphTopologyGeneration = m_graphTopologyGeneration
+		});
 
-	m_renderViewPreparation->Prepare(frame.PreparedScene, frame.View);
+	m_renderViewPreparation->Prepare(frame.PreparedScene, m_renderScene->GetInstanceGroupKinds(), frame.View);
 }

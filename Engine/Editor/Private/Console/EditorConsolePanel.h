@@ -20,16 +20,12 @@ public:
 private:
 	static int HandleInputHistory(ImGuiInputTextCallbackData* data);
 
-	void SubmitInput();
-	void DrawToolbar(bool bDisableInteraction);
 	void DrawScrollback();
 	void DrawInputLine(bool bDisableInteraction);
-	void BuildOutputTextBuffer();
 
 	ConsoleSession& m_session;
 	std::string m_outputTextBuffer;
 	std::array<char, 512> m_inputBuffer{};
-	std::array<char, 128> m_filterBuffer{};
 	bool m_bIsOpen = false;
 	bool m_bFocusInput = false;
 };

@@ -1,45 +1,23 @@
 #pragma once
 
-#include "Assets/Public/Cooked/CookedAssetCommon.h"
-#include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
-#include "Assets/Public/Scene/Camera/CameraDesc.h"
-#include "GameFramework/Public/Scene/Materials/MaterialHandle.h"
 #include "GameFramework/Public/Scene/Meshes/MeshInstanceGroup.h"
-#include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
-
-#include <DirectXMath.h>
-#include <cstdint>
+#include "GameFramework/Public/World/WorldReadView.h"
 
 namespace ECS
 {
+	struct MeshSourceIdentity final
+	{
+		std::uint64_t SourceInstanceId = 0;
+		std::uint32_t SourceNodeIndex = EntityId::InvalidSlot;
+		std::uint32_t SourceRecord = 0;
+	};
+
 	struct MeshInstance final
 	{
-		std::uint32_t MeshResourceIndex = 0;
-		Assets::CookedAssetId MeshAssetId = Assets::InvalidCookedAssetId;
+		MeshSourceIdentity Source;
 		Assets::CookedAssetId SkeletonAssetId = Assets::InvalidCookedAssetId;
-		MaterialHandle Material = MaterialHandle::Invalid();
-		SceneMeshKind Kind = SceneMeshKind::Static;
+		std::uint32_t MeshResourceIndex = 0;
 		SceneMeshAssetIndex MeshAssetIndex = kInvalidSceneMeshAssetIndex;
 		SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
-	};
-
-	struct Visibility final
-	{
-		bool bVisible = true;
-	};
-
-	struct Camera final
-	{
-		float FovYDegrees = 60.0f;
-		float NearZ = 0.1f;
-		float FarZ = 1000.0f;
-		float AspectRatio = 1.0f;
-		CameraProjectionKind ProjectionKind = CameraProjectionKind::Perspective;
-	};
-
-	struct Light final
-	{
-		DirectX::XMFLOAT3 Color{1.0f, 1.0f, 1.0f};
-		SceneLightPayload Payload;
 	};
 }

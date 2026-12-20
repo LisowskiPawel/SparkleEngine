@@ -14,41 +14,15 @@ sparkle_declare_git_dependency(imgui
 if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
-
-add_library(imgui STATIC
-    ${CMAKE_CURRENT_LIST_DIR}/Bindings/SparkleImGuiConfig.h
-    ${CMAKE_CURRENT_LIST_DIR}/Bindings/SparkleImGuiContext.cpp
-    ${imgui_SOURCE_DIR}/imgui.cpp
-    ${imgui_SOURCE_DIR}/imgui_demo.cpp
-    ${imgui_SOURCE_DIR}/imgui_draw.cpp
-    ${imgui_SOURCE_DIR}/imgui_tables.cpp
-    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-    ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
-)
-
-target_include_directories(imgui PUBLIC
-    ${CMAKE_CURRENT_LIST_DIR}/Bindings
-)
-target_include_directories(imgui SYSTEM PUBLIC
-    ${imgui_SOURCE_DIR}
-    ${imgui_SOURCE_DIR}/backends
-)
-
+set(imgui_sources imgui.cpp imgui_demo.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp misc/cpp/imgui_stdlib.cpp)
+list(TRANSFORM imgui_sources PREPEND "${imgui_SOURCE_DIR}/")
+sparkle_add_vendor_library(imgui "${imgui_SOURCE_DIR}" ${imgui_sources}
+        "${CMAKE_CURRENT_LIST_DIR}/Bindings/SparkleImGuiContext.cpp")
+set_property(TARGET imgui PROPERTY SPARKLE_IMGUI_SOURCE_DIR "${imgui_SOURCE_DIR}")
+target_include_directories(imgui PUBLIC "${CMAKE_CURRENT_LIST_DIR}/Bindings")
+target_include_directories(imgui SYSTEM PUBLIC "${imgui_SOURCE_DIR}/backends")
 target_compile_features(imgui PUBLIC cxx_std_20)
+target_compile_definitions(imgui PUBLIC IMGUI_USER_CONFIG="SparkleImGuiConfig.h")
 
-target_compile_definitions(imgui PUBLIC
-    IMGUI_USER_CONFIG="SparkleImGuiConfig.h"
-)
-
-if(MSVC)
-    target_compile_options(imgui PRIVATE /W0)
-endif()
-
-set_target_properties(imgui PROPERTIES FOLDER "ThirdParty/imgui")
-
-
-if(TARGET SDL3::SDL3-shared)
-    add_library(imgui_sdl3 STATIC ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp)
-    target_link_libraries(imgui_sdl3 PUBLIC imgui SDL3::SDL3-shared)
-    set_target_properties(imgui_sdl3 PROPERTIES FOLDER "ThirdParty/imgui")
-endif()
+add_library(imgui_sdl3 STATIC "${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp")
+target_link_libraries(imgui_sdl3 PUBLIC imgui SDL3::SDL3-shared)

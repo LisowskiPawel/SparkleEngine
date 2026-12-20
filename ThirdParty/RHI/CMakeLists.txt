@@ -1,2 +1,4 @@
-set(SPARKLE_DEPENDENCY_RECIPES imgui/Backends.cmake d3d12ma/Dependency.cmake vma/Dependency.cmake)
+set(SPARKLE_DEPENDENCY_RECIPES ${SPARKLE_RHI_ALLOCATORS})
+list(TRANSFORM SPARKLE_DEPENDENCY_RECIPES APPEND "/Dependency.cmake")
+list(PREPEND SPARKLE_DEPENDENCY_RECIPES imgui/Backends.cmake)
 include("${CMAKE_CURRENT_LIST_DIR}/../CMakeLists.txt")

@@ -14,19 +14,15 @@ if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 
-function(sparkle_add_sdl3)
-    set(SDL_SHARED ON)
-    set(SDL_STATIC OFF)
-    set(SDL_VIDEO ON)
-    set(SDL_VENDOR_INFO "${SPARKLE_SDL_REVISION}")
-    foreach(subsystem IN ITEMS AUDIO GPU RENDER CAMERA JOYSTICK HAPTIC HIDAPI POWER
-            SENSOR DIALOG TRAY OPENGL OPENGLES VULKAN DUMMYVIDEO OFFSCREEN
-            TEST_LIBRARY TESTS EXAMPLES INSTALL INSTALL_DOCS UNINSTALL)
-        set(SDL_${subsystem} OFF)
-    endforeach()
+set(SDL_SHARED ON)
+set(SDL_STATIC OFF)
+set(SDL_VIDEO ON)
+set(SDL_VENDOR_INFO "${SPARKLE_SDL_REVISION}")
+foreach (subsystem IN ITEMS AUDIO GPU RENDER CAMERA JOYSTICK HAPTIC HIDAPI POWER
+        SENSOR DIALOG TRAY OPENGL OPENGLES VULKAN DUMMYVIDEO OFFSCREEN
+        TEST_LIBRARY TESTS EXAMPLES INSTALL INSTALL_DOCS UNINSTALL)
+    set(SDL_${subsystem} OFF)
+endforeach ()
 
-    # Upstream owns its compilation policy; Sparkle's CRT/profile flags remain compatible.
-    sparkle_add_dependency_subdirectory(${sdl3_SOURCE_DIR} ${sdl3_BINARY_DIR} EXCLUDE_FROM_ALL)
-    set_target_properties(SDL3-shared PROPERTIES FOLDER "ThirdParty/sdl3")
-endfunction()
-sparkle_add_sdl3()
+# Upstream owns its compilation policy; Sparkle's CRT/profile flags remain compatible.
+sparkle_add_dependency_subdirectory(${sdl3_SOURCE_DIR} ${sdl3_BINARY_DIR} EXCLUDE_FROM_ALL)

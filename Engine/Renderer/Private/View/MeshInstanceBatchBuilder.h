@@ -1,11 +1,12 @@
 #pragma once
 
+#include "Scene/Meshes/MeshInstanceGroup.h"
+
 #include "Rendering/RenderObjectId.h"
 #include "Scene/Materials/MaterialData.h"
 #include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
 #include "View/MeshInstanceBatch.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -16,7 +17,7 @@ struct MeshRenderItem final
 	RenderObjectId Object;
 	std::uint32_t DrawIndex = 0u;
 	MaterialGpuHandle Material;
-	RenderMeshInstanceGroupIndex InstanceGroupIndex = kInvalidRenderMeshInstanceGroupIndex;
+	SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
 	RenderMaterialClassification Classification = RenderMaterialClassification::Rejected;
 	std::uint32_t RenderStateKey = 0u;
 	float CameraDistanceSquared = 0.0f;
@@ -38,11 +39,11 @@ public:
 	MeshInstanceBatchBuilder& operator=(const MeshInstanceBatchBuilder&) = delete;
 
 	void Build(
-	    std::span<const MeshRenderItem> renderItems,
-	    std::span<const PreparedRenderPrimitive> primitives,
-	    std::span<const RenderMeshInstanceGroup> instanceGroups,
+		std::span<const MeshRenderItem> renderItems,
+		std::span<const PreparedRenderPrimitive> primitives,
+		std::span<const SceneMeshInstanceGroupKind> instanceGroups,
 
-	    MeshInstanceBatchBuildResult& result);
+		MeshInstanceBatchBuildResult& result);
 
 private:
 	struct BuildScratch;
@@ -53,7 +54,7 @@ private:
 		MaterialGpuHandle Material;
 		std::uint32_t MaterialSlot = 0u;
 		std::uint64_t SkeletonAssetId = 0u;
-		RenderMeshKind MeshKind = RenderMeshKind::Static;
+		SceneMeshKind MeshKind = SceneMeshKind::Static;
 		RenderMaterialClassification Classification = RenderMaterialClassification::Rejected;
 		std::uint32_t RenderStateKey = 0u;
 	};
@@ -62,18 +63,18 @@ private:
 	static void CollectValidItems(std::span<const MeshRenderItem> renderItems, std::span<const PreparedRenderPrimitive> primitives, std::size_t instanceGroupCount, BuildScratch& scratch);
 	static void CollectPreservedGroupItems(std::span<const MeshRenderItem> renderItems, std::size_t instanceGroupCount, BuildScratch& scratch);
 	static void AppendPreservedGroups(
-	    std::span<const MeshRenderItem> renderItems,
-	    std::span<const PreparedRenderPrimitive> primitives,
-	    std::span<const RenderMeshInstanceGroup> instanceGroups,
-	    BuildScratch& scratch,
-	    MeshInstanceBatchBuildResult& result);
+		std::span<const MeshRenderItem> renderItems,
+		std::span<const PreparedRenderPrimitive> primitives,
+		std::span<const SceneMeshInstanceGroupKind> instanceGroups,
+		BuildScratch& scratch,
+		MeshInstanceBatchBuildResult& result);
 	static void PartitionRemainingItems(std::span<const MeshRenderItem> renderItems, BuildScratch& scratch);
 	static void AppendOpaqueBatches(
-	    std::span<const MeshRenderItem> renderItems,
-	    std::span<const PreparedRenderPrimitive> primitives,
+		std::span<const MeshRenderItem> renderItems,
+		std::span<const PreparedRenderPrimitive> primitives,
 
-	    BuildScratch& scratch,
-	    MeshInstanceBatchBuildResult& result);
+		BuildScratch& scratch,
+		MeshInstanceBatchBuildResult& result);
 	static void AppendTransparentBatches(std::span<const MeshRenderItem> renderItems, std::span<const PreparedRenderPrimitive> primitives, BuildScratch& scratch, MeshInstanceBatchBuildResult& result);
 	static bool IsValidCandidate(const MeshRenderItem& item, std::span<const PreparedRenderPrimitive> primitives, std::size_t instanceGroupCount) noexcept;
 	static BatchKey MakeBatchKey(const MeshRenderItem& item, std::span<const PreparedRenderPrimitive> primitives) noexcept;
@@ -82,10 +83,10 @@ private:
 	static bool OpaqueItemLess(const MeshRenderItem& lhs, const MeshRenderItem& rhs, std::span<const PreparedRenderPrimitive> primitives) noexcept;
 	static bool TransparentItemLess(const MeshRenderItem& lhs, const MeshRenderItem& rhs) noexcept;
 	static void AppendBatch(
-	    std::span<const MeshRenderItem> renderItems,
-	    std::span<const PreparedRenderPrimitive> primitives,
-	    std::span<const std::size_t> itemIndices,
-	    MeshInstanceBatchBuildResult& result);
+		std::span<const MeshRenderItem> renderItems,
+		std::span<const PreparedRenderPrimitive> primitives,
+		std::span<const std::size_t> itemIndices,
+		MeshInstanceBatchBuildResult& result);
 
 	std::unique_ptr<BuildScratch> m_scratch;
 };

@@ -1,22 +1,18 @@
 #include "PCH.h"
 #include "Diagnostics/GpuCrash/GpuCrashIdentity.h"
-#include "Diagnostics/GpuCrash/GpuCrashSession.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Hash/FileHash.h"
 #include "Core/Public/Hash/HashUtils.h"
 #include "Core/Public/Json/JsonInputAdmission.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
-#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/ExecutablePaths.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Core/RhiBackendSelection.h"
 
 #include <algorithm>
-#include <cstring>
 #include <initializer_list>
 #include <nlohmann/json.hpp>
 #include <span>
@@ -25,23 +21,54 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogGpuCrashIdentity, "RHI.GpuCrash.Inputs");
 
 static constexpr std::size_t MaximumReceiptBytes = 32u * 1024u * 1024u;
 
-static nlohmann::json ReadIdentityFields(std::string_view text, std::initializer_list<std::string_view> fields)
+static nlohmann::json ReadMatchingReceipt(
+    const std::filesystem::path& path,
+    std::initializer_list<std::string_view> fields,
+    std::initializer_list<std::pair<std::string_view, std::string_view>> expected)
 {
-	Json::InputAdmission admission(text, MaximumReceiptBytes);
-	using Event = nlohmann::json::parse_event_t;
-	return nlohmann::json::parse(
-	    text,
-	    [&](int depth, Event event, nlohmann::json& value)
-	    {
-		    admission.ReadEvent(depth, event);
-		    if (event != Event::key)
+	std::string text, error;
+	if (!Files::TryReadAllText(path, text, error, MaximumReceiptBytes))
+	{
+		return {};
+	}
+
+	try
+	{
+		Json::InputAdmission admission(text, MaximumReceiptBytes);
+		using Event = nlohmann::json::parse_event_t;
+		auto receipt = nlohmann::json::parse(
+		    text,
+		    [&](int depth, Event event, nlohmann::json& value)
 		    {
+			    admission.ReadEvent(depth, event);
+			    if (event == Event::key)
+			    {
+				    const auto& key = value.get_ref<const std::string&>();
+				    const bool bRequested = depth == 1 && std::ranges::find(fields, key) != fields.end();
+				    return bRequested && admission.ReadKey(depth, key);
+			    }
 			    return true;
-		    }
-		    const auto& key = value.get_ref<const std::string&>();
-		    const bool bRequestedField = depth == 1 && std::ranges::find(fields, key) != fields.end();
-		    return bRequestedField && admission.ReadKey(depth, key);
-	    });
+		    });
+		for (const auto& [key, hash] : expected)
+		{
+			if (receipt.at(std::string(key)) != hash)
+			{
+				return {};
+			}
+		}
+
+		std::string receiptHash;
+		if (Hash::TrySha256Hex(std::as_bytes(std::span(text)), receiptHash, error))
+		{
+			receipt["receiptSha256"] = std::move(receiptHash);
+			return receipt;
+		}
+	}
+	catch (const std::exception& failure)
+	{
+		SPDLOG_LOGGER_WARN(LogGpuCrashIdentity.GetLogger(), "Cannot read diagnostic provenance: {}", failure.what());
+	}
+	return {};
 }
 
 static std::string HashInputFile(const std::filesystem::path& path)
@@ -55,137 +82,64 @@ static std::string HashInputFile(const std::filesystem::path& path)
 	return Hash::Sha256ToHex(digest);
 }
 
-static std::string HashReceipt(std::string_view text)
+static bool AddMatchingShaderExport(nlohmann::json& identity)
 {
-	std::string hash;
-	std::string error;
-	if (!Hash::TrySha256Hex(std::as_bytes(std::span(text)), hash, error))
-	{
-		throw Diagnostics::Error(error);
-	}
-	return hash;
-}
-
-static nlohmann::json ReadProductIdentity(const std::filesystem::path& executable, const std::string& executableHash)
-{
-	const auto path = executable.parent_path() / "gpu-crash-product.json";
-	std::string text;
-	std::string error;
-	if (Files::TryReadAllText(path, text, error, MaximumReceiptBytes))
-	{
-		try
-		{
-			auto receipt = ReadIdentityFields(
-			    text,
-			    {"product", "profile", "revision", "sourceInputsSha256", "dirtyPatchSha256", "executableSha256", "cpuPdbPath", "cpuPdbSha256", "cpuPdbGuid", "cpuPdbAge"});
-			const bool bHasExecutableHash = receipt.is_object() && receipt.contains("executableSha256");
-			const bool bMatchesExecutable = bHasExecutableHash && receipt.at("executableSha256") == executableHash;
-			if (bMatchesExecutable)
-			{
-				receipt["productReceiptPath"] = Strings::ToNarrow(path.native());
-				receipt["productReceiptSha256"] = HashReceipt(text);
-				return receipt;
-			}
-		}
-		catch (const std::exception&)
-		{
-			// A diagnostic build can capture without optional symbol provenance.
-		}
-
-		SPDLOG_LOGGER_WARN(LogGpuCrashIdentity.GetLogger(), "Ignoring GPU crash product receipt that could not be matched to this executable.");
-	}
-
-	return {{"executableSha256", executableHash}, {"product", Strings::ToNarrow(executable.stem().native())}};
-}
-
-static void AddMatchingShaderExport(nlohmann::json& identity)
-{
-	const auto symbols = Filesystem::GetCookedShaderSymbolsRootPath();
-	const Files::FileSetReadScope publication(symbols);
 	const auto mapHash = HashInputFile(Filesystem::GetGlobalShaderMapPath());
 	const auto libraryHash = HashInputFile(Filesystem::GetCookedShaderLibraryPath());
+	const auto symbols = Filesystem::GetCookedShaderSymbolsRootPath();
+	const Files::FileSetReadScope publication(symbols);
 	for (const auto& cook : std::filesystem::directory_iterator(symbols))
 	{
-		const auto manifest = cook.path() / "shader-export.json";
-		std::string text;
-		std::string error;
-		if (!publication.Contains(manifest) || !Files::TryReadAllText(manifest, text, error, MaximumReceiptBytes))
+		const auto path = cook.path() / "shader-export.json";
+		if (!publication.Contains(path))
 		{
 			continue;
 		}
 
-		try
+		const auto receipt = ReadMatchingReceipt(path, {"globalShaderMapSha256", "cookedShaderLibrarySha256"}, {{"globalShaderMapSha256", mapHash}, {"cookedShaderLibrarySha256", libraryHash}});
+		if (!receipt.is_null())
 		{
-			const auto bundle = ReadIdentityFields(text, {"globalShaderMapSha256", "cookedShaderLibrarySha256"});
-			const bool bMatchesMap = bundle.contains("globalShaderMapSha256") && bundle.at("globalShaderMapSha256") == mapHash;
-			const bool bMatchesLibrary = bundle.contains("cookedShaderLibrarySha256") && bundle.at("cookedShaderLibrarySha256") == libraryHash;
-			if (bMatchesMap && bMatchesLibrary)
-			{
-				const auto manifestHash = HashReceipt(text);
-				identity["shaderExportPath"] = Strings::ToNarrow(manifest.native());
-				identity["shaderExportSha256"] = manifestHash;
-				identity["globalShaderMapSha256"] = mapHash;
-				identity["cookedShaderLibrarySha256"] = libraryHash;
-				return;
-			}
-		}
-		catch (const std::exception&)
-		{
-			continue;
+			identity["shaderExportPath"] = Strings::ToNarrow(path.native());
+			identity["shaderExportSha256"] = receipt.at("receiptSha256");
+			identity["globalShaderMapSha256"] = mapHash;
+			identity["cookedShaderLibrarySha256"] = libraryHash;
+			return true;
 		}
 	}
+	return false;
 }
 
-nlohmann::json ResolveGpuCrashLaunchIdentity(ERhiBackendApi api, bool bCheckShaderSymbols)
+nlohmann::json ResolveGpuCrashLaunchIdentity(ERhiBackendApi api, std::unique_ptr<Files::FileSetReadScope>& shaderPublication)
 {
 	const auto executable = Filesystem::GetExecutablePath();
-	auto identity = ReadProductIdentity(executable, HashInputFile(executable));
+	const auto executableHash = HashInputFile(executable);
+	const auto path = executable.parent_path() / "gpu-crash-product.json";
+	auto identity = ReadMatchingReceipt(
+	    path,
+	    {"product", "profile", "revision", "sourceInputsSha256", "executableSha256", "cpuPdbPath", "cpuPdbSha256", "cpuPdbGuid", "cpuPdbAge"},
+	    {{"executableSha256", executableHash}});
+	if (identity.is_null())
+	{
+		identity = {{"executableSha256", executableHash}, {"product", Strings::ToNarrow(executable.stem().native())}};
+	}
+
 	identity["graphicsApi"] = RhiBackendApiToString(api);
 	identity["aftermathRuntimeSha256"] = SPARKLE_AFTERMATH_RUNTIME_SHA256;
 
-	if (bCheckShaderSymbols)
-	{
-		try
-		{
-			AddMatchingShaderExport(identity);
-		}
-		catch (const std::exception& failure)
-		{
-			SPDLOG_LOGGER_WARN(LogGpuCrashIdentity.GetLogger(), "Could not associate shader symbols with this crash session: {}", failure.what());
-		}
-	}
-	return identity;
-}
-
-void GpuCrashSession::RecordShaderIdentity(std::span<const std::byte> code, std::uint64_t nativeHash, bool bHashAvailable, const GFSDK_Aftermath_ShaderDebugName* debugName) noexcept
-{
 	try
 	{
-		std::string sha256, error;
-		if (!Hash::TrySha256Hex(code, sha256, error))
+		if (std::filesystem::is_directory(Filesystem::GetCookedShaderSymbolsRootPath()))
 		{
-			Incomplete();
-			return;
+			auto publication = std::make_unique<Files::FileSetReadScope>(Filesystem::GetCookedShaderRootPath());
+			if (AddMatchingShaderExport(identity))
+			{
+				shaderPublication = std::move(publication);
+			}
 		}
-
-		nlohmann::json json{
-		    {"codeSha256", sha256},
-		    {"nativeShaderHash", bHashAvailable ? nlohmann::json(Formatting::FormatHexUInt64(nativeHash)) : nlohmann::json(nullptr)},
-		    {"nativeDebugName", nullptr}};
-
-		if (debugName != nullptr)
-		{
-			const std::size_t debugNameLength = strnlen(debugName->name, sizeof(debugName->name));
-			json["nativeDebugName"] = std::string_view(debugName->name, debugNameLength);
-		}
-
-		const auto text = json.dump();
-		const RhiGpuCrashArtifactId artifact{RhiGpuCrashArtifactKind::ShaderIdentity, m_shaderSequence.fetch_add(1), 0};
-		const auto payload = std::as_bytes(std::span(text));
-		Enqueue(artifact, payload);
 	}
-	catch (...)
+	catch (const std::exception& failure)
 	{
-		Incomplete();
+		SPDLOG_LOGGER_WARN(LogGpuCrashIdentity.GetLogger(), "Could not associate shader symbols with this crash session: {}", failure.what());
 	}
+	return identity;
 }

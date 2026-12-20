@@ -1,10 +1,10 @@
-#include "Level/SkySectionParser.h"
+#include "Level/LevelSections.h"
+#include "Level/LevelTextFields.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
-#include "Core/Public/Strings/StringUtils.h"
 
 #include <algorithm>
 #include <ostream>
@@ -25,11 +25,7 @@ namespace LevelParsing
 			return true;
 		}
 		const std::filesystem::path reference(texture);
-		if (!IsRelativeSkyTexture(reference))
-		{
-			return false;
-		}
-		const auto resolved = Filesystem::ResolveCookedTexturePath(reference);
+		const auto resolved = IsRelativeSkyTexture(reference) ? Filesystem::ResolveCookedTexturePath(reference) : std::nullopt;
 		return resolved && Paths::IsUnderRoot(*resolved, Filesystem::GetCookedTextureRootPath());
 	}
 
@@ -41,54 +37,38 @@ namespace LevelParsing
 		}
 	}
 
-	void ParseSkySectionField(std::string_view key, std::string_view value, LevelDesc& levelDesc)
+	template <typename Sky, typename Field> static void SkyFields(Sky& sky, Field&& field)
 	{
-		if (!levelDesc.sky)
-		{
-			levelDesc.sky.emplace();
-		}
+		field("Enabled", sky.bEnabled);
+		field("Color", sky.color);
+		field("Brightness", sky.brightness);
+		field("Texture", sky.skyTexture.texturePath);
+	}
 
-		SceneSkyDesc& sky = *levelDesc.sky;
-		if (key == "Enabled")
-		{
-			sky.bEnabled = ParseBool(value, "sky enabled value");
-		}
-		else if (key == "Color")
-		{
-			sky.color = ParseFloat3(value, "sky color");
-		}
-		else if (key == "Brightness")
-		{
-			sky.brightness = ParseFloat(value, "sky brightness");
-		}
-		else if (key == "Texture")
-		{
-			sky.skyTexture.texturePath = Strings::UnquoteCopy(value);
-			const bool bHasTexture = !sky.skyTexture.texturePath.empty();
-			if (bHasTexture && !IsRelativeSkyTexture(sky.skyTexture.texturePath))
-			{
-				throw Diagnostics::Error("Sky texture must be a relative cooked texture reference.");
-			}
-			sky.skyTexture.textureGroup = TextureGroup::HdrColor;
-		}
-		else
+	void ParseSkySectionField(std::string_view key, std::string_view value, LevelDesc& description)
+	{
+		auto& sky = description.sky ? *description.sky : description.sky.emplace();
+		LevelFieldReader read{key, value};
+		SkyFields(sky, read);
+		if (!read.bRead)
 		{
 			throw Diagnostics::Error("Unsupported sky field: " + std::string(key));
 		}
+		const auto& texture = sky.skyTexture.texturePath;
+		const bool bHasTextureField = key == "Texture" && !texture.empty();
+		if (bHasTextureField && !IsRelativeSkyTexture(texture))
+		{
+			throw Diagnostics::Error("Sky texture must be a relative cooked texture reference.");
+		}
 	}
 
-	void WriteSkySection(std::ostream& output, const LevelDesc& levelDesc)
+	void WriteSkySection(std::ostream& output, const LevelDesc& description)
 	{
-		if (!levelDesc.sky)
+		if (description.sky)
 		{
-			return;
+			output << "[Sky]\n";
+			SkyFields(*description.sky, LevelFieldWriter{output});
+			output << '\n';
 		}
-
-		const SceneSkyDesc& sky = *levelDesc.sky;
-		output << "[Sky]\n";
-		output << "Enabled = " << (sky.bEnabled ? "true" : "false") << "\n";
-		output << "Color = " << sky.color.x << ", " << sky.color.y << ", " << sky.color.z << "\n";
-		output << "Brightness = " << sky.brightness << "\n";
-		output << "Texture = " << sky.skyTexture.texturePath << "\n\n";
 	}
 }

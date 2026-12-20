@@ -1,15 +1,13 @@
-#include "PCH.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Device/RhiDeviceLaunch.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 
 #include "Device/RenderDeviceServices.h"
-#include "Device/RhiDeviceLaunch.h"
 #include "Core/RhiBackendSelection.h"
 #include "Core/RhiCapabilities.h"
 #include "Diagnostics/RhiExternalCapture.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Diagnostics/GpuCrash/GpuCrashSession.h"
+#include "Diagnostics/GpuCrash/GpuCrashSession.h"
 #endif
 #include "Device/RenderDeviceBackendFactory.h"
 #include "Device/RenderDeviceBackendServices.h"
@@ -29,7 +27,7 @@ struct RenderDeviceServices::State final
 };
 
 RenderDeviceServices::RenderDeviceServices() noexcept :
-    m_state(std::make_unique<State>())
+	m_state(std::make_unique<State>())
 {
 }
 
@@ -55,12 +53,12 @@ static void LogCreatedDevice(ERhiBackendApi backendApi, const RhiCapabilities& c
 	const RhiAdapterIdentity& adapter = capabilities.ExternalFeatureInterop.Adapter;
 
 	SPDLOG_LOGGER_INFO(
-	    g_renderDeviceServicesLogger,
-	    "Device created: backend={} adapter='{}' vendor={:#06x} device={:#06x}",
-	    RhiBackendApiToString(backendApi),
-	    adapter.Name,
-	    adapter.VendorId,
-	    adapter.DeviceId);
+		g_renderDeviceServicesLogger,
+		"Device created: backend={} adapter='{}' vendor={:#06x} device={:#06x}",
+		RhiBackendApiToString(backendApi),
+		adapter.Name,
+		adapter.VendorId,
+		adapter.DeviceId);
 }
 
 std::unique_ptr<RenderDeviceServices> RenderDeviceServices::Create(Window& window, const RhiDeviceLaunch& launch) noexcept
@@ -68,13 +66,13 @@ std::unique_ptr<RenderDeviceServices> RenderDeviceServices::Create(Window& windo
 	auto services = std::unique_ptr<RenderDeviceServices>(new RenderDeviceServices());
 	services->m_state->Backend = CreateRenderDeviceBackend(window, launch);
 
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	services->m_externalCapture = launch.ExternalCapture;
 	if (launch.ExternalCapture)
 	{
 		services->GetBackendServices().BindExternalCapture(*launch.ExternalCapture);
 	}
-#endif
+	#endif
 	LogCreatedDevice(launch.BackendApi, services->GetCapabilities());
 	return services;
 }
@@ -103,51 +101,51 @@ RhiImGuiRenderer& RenderDeviceServices::GetImGuiRenderer() noexcept
 
 void RenderDeviceServices::SettleForShutdown() noexcept
 {
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (m_externalCapture)
 	{
 		m_externalCapture->Shutdown();
 	}
-#endif
+	#endif
 	GetBackendServices().SettleForShutdown();
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	// Settle the crash session while the native device is still alive.
 	if (auto* session = GpuCrashSession::Current())
 	{
-		session->Shutdown();
+		session->Finish();
 	}
-#endif
+	#endif
 }
 
 void RenderDeviceServices::ResizeSwapChain() noexcept
 {
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (m_externalCapture)
 	{
 		m_externalCapture->InvalidateTarget();
 	}
-#endif
+	#endif
 	GetBackendServices().ResizeSwapChain();
 }
 
 bool RenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
 {
 	RenderDeviceBackendServices& backendServices = GetBackendServices();
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (m_externalCapture)
 	{
-		m_externalCapture->BeginFrame(frameId);
+		m_externalCapture->BeginFrame();
 	}
-#endif
+	#endif
 	if (!backendServices.BeginFrame(frameId))
 	{
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+		#if SPARKLE_WITH_EXTERNAL_CAPTURE
 		if (m_externalCapture)
 		{
 			m_externalCapture->InvalidateTarget();
 			m_externalCapture->EndFrame();
 		}
-#endif
+		#endif
 		return false;
 	}
 
@@ -219,12 +217,12 @@ RhiSubmissionToken RenderDeviceServices::GetLastSubmittedToken(ERhiQueueType que
 void RenderDeviceServices::SubmitFrame(std::uint64_t frameId) noexcept
 {
 	GetBackendServices().SubmitFrame(frameId);
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (m_externalCapture)
 	{
 		m_externalCapture->EndFrame();
 	}
-#endif
+	#endif
 }
 
 void RenderDeviceServices::AdvanceFrameInFlight() noexcept

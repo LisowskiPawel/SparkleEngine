@@ -11,16 +11,16 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingBlasGeometryBuilderLogger, "Renderer.RayTracing.BlasGeometryBuilder");
 
 static DirectX::XMFLOAT3 TransformSkinnedPosition(
-    const DirectX::XMFLOAT3& position,
-    const VertexSkinInfluence& influence,
-    std::uint32_t jointMatrixOffset,
-    const std::vector<DirectX::XMFLOAT4X4>& jointMatrices) noexcept;
+	const DirectX::XMFLOAT3& position,
+	const VertexSkinInfluence& influence,
+	std::uint32_t jointMatrixOffset,
+	const std::vector<DirectX::XMFLOAT4X4>& jointMatrices) noexcept;
 
 bool AreRayTracingBlasGeometriesEqual(const RhiRayTracingGeometryDesc& left, const RhiRayTracingGeometryDesc& right) noexcept
 {
 	return left.VertexBuffer.Resource.Value == right.VertexBuffer.Resource.Value && left.VertexBuffer.OffsetInBytes == right.VertexBuffer.OffsetInBytes
-	    && left.VertexStrideInBytes == right.VertexStrideInBytes && left.VertexCount == right.VertexCount && left.IndexBuffer.Resource.Value == right.IndexBuffer.Resource.Value
-	    && left.IndexBuffer.OffsetInBytes == right.IndexBuffer.OffsetInBytes && left.IndexCount == right.IndexCount && left.IndexFormat == right.IndexFormat && left.bOpaque == right.bOpaque;
+		&& left.VertexStrideInBytes == right.VertexStrideInBytes && left.VertexCount == right.VertexCount && left.IndexBuffer.Resource.Value == right.IndexBuffer.Resource.Value
+		&& left.IndexBuffer.OffsetInBytes == right.IndexBuffer.OffsetInBytes && left.IndexCount == right.IndexCount && left.IndexFormat == right.IndexFormat && left.bOpaque == right.bOpaque;
 }
 
 std::uint64_t AlignRayTracingBlasBufferSize(std::uint64_t sizeInBytes, std::uint64_t alignment) noexcept
@@ -30,7 +30,7 @@ std::uint64_t AlignRayTracingBlasBufferSize(std::uint64_t sizeInBytes, std::uint
 
 bool IsSkinnedRayTracingDraw(const MeshDraw& draw) noexcept
 {
-	return draw.Geometry.MeshKind == RenderMeshKind::Skeletal;
+	return draw.Geometry.MeshKind == SceneMeshKind::Skeletal;
 }
 
 void ComputeRayTracingSkinnedPositions(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh, std::vector<DirectX::XMFLOAT3>& outPositions) noexcept
@@ -58,10 +58,10 @@ void ComputeRayTracingSkinnedPositions(const PreparedRenderScene& preparedScene,
 }
 
 static DirectX::XMFLOAT3 TransformSkinnedPosition(
-    const DirectX::XMFLOAT3& position,
-    const VertexSkinInfluence& influence,
-    std::uint32_t jointMatrixOffset,
-    const std::vector<DirectX::XMFLOAT4X4>& jointMatrices) noexcept
+	const DirectX::XMFLOAT3& position,
+	const VertexSkinInfluence& influence,
+	std::uint32_t jointMatrixOffset,
+	const std::vector<DirectX::XMFLOAT4X4>& jointMatrices) noexcept
 {
 	const DirectX::XMVECTOR sourcePosition = DirectX::XMLoadFloat3(&position);
 	DirectX::XMVECTOR skinnedPosition = DirectX::XMVectorZero();

@@ -1,9 +1,5 @@
 #include "PCH.h"
 #include "Shaders/ResolvedShader.h"
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
-#endif
-
 #include "D3D12/Pipeline/D3D12RayTracingPipelineCreation.h"
 #include "RayTracing/RhiRayTracingPipelineDesc.h"
 
@@ -64,12 +60,9 @@ private:
 			m_exportDescs.push_back(D3D12_EXPORT_DESC{.Name = m_exportNames.back().c_str(), .ExportToRename = nullptr, .Flags = D3D12_EXPORT_FLAG_NONE});
 
 			m_libraryDescs.push_back(
-			    D3D12_DXIL_LIBRARY_DESC{.DXILLibrary = D3D12_SHADER_BYTECODE{.pShaderBytecode = bytecode.Data, .BytecodeLength = bytecode.Size}, .NumExports = 1, .pExports = &m_exportDescs.back()});
+				D3D12_DXIL_LIBRARY_DESC{.DXILLibrary = D3D12_SHADER_BYTECODE{.pShaderBytecode = bytecode.Data, .BytecodeLength = bytecode.Size}, .NumExports = 1, .pExports = &m_exportDescs.back()});
 
 			m_subobjects.push_back(D3D12_STATE_SUBOBJECT{.Type = D3D12_STATE_SUBOBJECT_TYPE_DXIL_LIBRARY, .pDesc = &m_libraryDescs.back()});
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-			D3D12GpuCrash::Shader(m_libraryDescs.back().DXILLibrary);
-#endif
 		}
 	}
 
@@ -84,12 +77,13 @@ private:
 			const D3D12_HIT_GROUP_TYPE groupType = hitGroup.Kind == ERhiRayTracingHitGroupKind::Triangles ? D3D12_HIT_GROUP_TYPE_TRIANGLES : D3D12_HIT_GROUP_TYPE_PROCEDURAL_PRIMITIVE;
 
 			m_hitGroupDescs.push_back(
-			    D3D12_HIT_GROUP_DESC{
-			        .HitGroupExport = m_hitGroupNames.back().c_str(),
-			        .Type = groupType,
-			        .AnyHitShaderImport = hitGroup.AnyHitExport.empty() ? nullptr : m_anyHitNames.back().c_str(),
-			        .ClosestHitShaderImport = hitGroup.ClosestHitExport.empty() ? nullptr : m_closestHitNames.back().c_str(),
-			        .IntersectionShaderImport = hitGroup.IntersectionExport.empty() ? nullptr : m_intersectionNames.back().c_str()});
+				D3D12_HIT_GROUP_DESC{
+					.HitGroupExport = m_hitGroupNames.back().c_str(),
+					.Type = groupType,
+					.AnyHitShaderImport = hitGroup.AnyHitExport.empty() ? nullptr : m_anyHitNames.back().c_str(),
+					.ClosestHitShaderImport = hitGroup.ClosestHitExport.empty() ? nullptr : m_closestHitNames.back().c_str(),
+					.IntersectionShaderImport = hitGroup.IntersectionExport.empty() ? nullptr : m_intersectionNames.back().c_str()
+				});
 
 			m_subobjects.push_back(D3D12_STATE_SUBOBJECT{.Type = D3D12_STATE_SUBOBJECT_TYPE_HIT_GROUP, .pDesc = &m_hitGroupDescs.back()});
 		}
@@ -125,10 +119,10 @@ private:
 };
 
 void CreateD3D12RayTracingPipeline(
-    D3D12Rhi& rhi,
-    const RayTracingPipelineDesc& desc,
-    Microsoft::WRL::ComPtr<ID3D12StateObject>& stateObject,
-    Microsoft::WRL::ComPtr<ID3D12StateObjectProperties>& properties)
+	D3D12Rhi& rhi,
+	const RayTracingPipelineDesc& desc,
+	Microsoft::WRL::ComPtr<ID3D12StateObject>& stateObject,
+	Microsoft::WRL::ComPtr<ID3D12StateObjectProperties>& properties)
 {
 	D3D12RayTracingPipelineAssembly assembly(desc);
 	const D3D12_STATE_OBJECT_DESC stateObjectDesc = assembly.BuildDesc();

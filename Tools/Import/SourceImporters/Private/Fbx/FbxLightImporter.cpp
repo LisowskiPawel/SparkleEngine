@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Fbx/FbxLightImporter.h"
 
 #include "Assimp/AssimpNodeTransformConverter.h"
@@ -12,95 +10,70 @@
 #include <format>
 #include <limits>
 
-class FbxLightTranslation final
+static ImportedLightKind ToImportedLightKind(aiLightSourceType type) noexcept
 {
-public:
-	struct PhotometricProperties final
+	switch (type)
 	{
-		DirectX::XMFLOAT3 Color = {};
-		float Illuminance = 0.0f;
-		float LuminousIntensity = 0.0f;
-		float Luminance = 0.0f;
-		DirectX::XMFLOAT3 DistanceAttenuationCoefficients = {};
-	};
-
-	struct WorldPose final
-	{
-		DirectX::XMFLOAT4X4 Transform = {};
-		DirectX::XMFLOAT3 Direction = {};
-		DirectX::XMFLOAT3 Tangent = {};
-	};
-
-	static ImportedLightKind ToImportedLightKind(aiLightSourceType type) noexcept
-	{
-		switch (type)
-		{
-			case aiLightSource_DIRECTIONAL:
-				return ImportedLightKind::Directional;
-			case aiLightSource_POINT:
-				return ImportedLightKind::Point;
-			case aiLightSource_SPOT:
-				return ImportedLightKind::Spot;
-			case aiLightSource_AREA:
-				return ImportedLightKind::Rect;
-			case aiLightSource_AMBIENT:
-			case aiLightSource_UNDEFINED:
-			default:
-				return ImportedLightKind::Unknown;
-		}
+		case aiLightSource_DIRECTIONAL:
+			return ImportedLightKind::Directional;
+		case aiLightSource_POINT:
+			return ImportedLightKind::Point;
+		case aiLightSource_SPOT:
+			return ImportedLightKind::Spot;
+		case aiLightSource_AREA:
+			return ImportedLightKind::Rect;
+		case aiLightSource_AMBIENT:
+		case aiLightSource_UNDEFINED:
+		default:
+			return ImportedLightKind::Unknown;
 	}
+}
 
-	static PhotometricProperties ComputePhotometricProperties(const aiLight& source, ImportedLightKind kind) noexcept
+static void ApplyPhotometry(const aiLight& source, float metersPerUnit, ImportedLight& light)
+{
+	const float peak = std::max({source.mColorDiffuse.r, source.mColorDiffuse.g, source.mColorDiffuse.b});
+	if (peak > 0.0f)
 	{
-		const float peak = (std::max) ({source.mColorDiffuse.r, source.mColorDiffuse.g, source.mColorDiffuse.b});
-		PhotometricProperties properties;
-		properties.Color = peak > 0.0f ? DirectX::XMFLOAT3(source.mColorDiffuse.r / peak, source.mColorDiffuse.g / peak, source.mColorDiffuse.b / peak) : DirectX::XMFLOAT3{};
-
-		switch (kind)
-		{
-			case ImportedLightKind::Directional:
-				properties.Illuminance = peak;
-				break;
-
-			case ImportedLightKind::Point:
-			case ImportedLightKind::Spot:
-				properties.LuminousIntensity = peak;
-
-				properties.DistanceAttenuationCoefficients = {source.mAttenuationConstant, source.mAttenuationLinear, source.mAttenuationQuadratic};
-				break;
-
-			case ImportedLightKind::Rect:
-				properties.Luminance = peak;
-				break;
-			case ImportedLightKind::Unknown:
-				break;
-		}
-		return properties;
+		light.color = {source.mColorDiffuse.r / peak, source.mColorDiffuse.g / peak, source.mColorDiffuse.b / peak};
 	}
-
-	static WorldPose ComputeWorldPose(const aiLight& source, ImportedLightKind kind, const aiNode& node, float sourceMetersPerUnit)
+	else
 	{
-		WorldPose pose;
-
-		if (kind == ImportedLightKind::Point)
-		{
-			pose.Transform = AssimpNodeTransformConverter::BuildNodeAttachedTranslation(node, source.mPosition, sourceMetersPerUnit);
-		}
-		else
-		{
-			pose.Transform = AssimpNodeTransformConverter::BuildNodeAttachedOrientation(node, source.mPosition, source.mDirection, source.mUp, sourceMetersPerUnit);
-		}
-		const DirectX::XMMATRIX lightWorld = DirectX::XMLoadFloat4x4(&pose.Transform);
-
-		const auto forwardAxis = DirectX::XMVectorSet(WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ, 0.0f);
-		const auto rightAxis = DirectX::XMVectorSet(WorldCoordinates::kRightX, WorldCoordinates::kRightY, WorldCoordinates::kRightZ, 0.0f);
-		const DirectX::XMVECTOR direction = DirectX::XMVector3TransformNormal(forwardAxis, lightWorld);
-		const DirectX::XMVECTOR tangent = DirectX::XMVector3TransformNormal(rightAxis, lightWorld);
-		DirectX::XMStoreFloat3(&pose.Direction, DirectX::XMVector3Normalize(direction));
-		DirectX::XMStoreFloat3(&pose.Tangent, DirectX::XMVector3Normalize(tangent));
-		return pose;
+		light.color = {};
 	}
-};
+	light.illuminance = 0.0f;
+	light.luminousIntensity = 0.0f;
+	light.luminance = 0.0f;
+	light.distanceAttenuationCoefficients = {};
+	switch (light.kind)
+	{
+		case ImportedLightKind::Directional:
+			light.illuminance = peak;
+			break;
+		case ImportedLightKind::Point:
+		case ImportedLightKind::Spot:
+			light.luminousIntensity = peak;
+			light.distanceAttenuationCoefficients = {source.mAttenuationConstant, source.mAttenuationLinear / metersPerUnit, source.mAttenuationQuadratic / (metersPerUnit * metersPerUnit)};
+			break;
+		case ImportedLightKind::Rect:
+			light.luminance = peak;
+			break;
+		case ImportedLightKind::Unknown:
+			break;
+	}
+}
+
+static void ApplyWorldPose(const aiLight& source, const aiNode& node, float metersPerUnit, ImportedLight& light)
+{
+	using namespace DirectX;
+	light.worldTransform = light.kind == ImportedLightKind::Point
+		? AssimpNodeTransformConverter::BuildNodeAttachedTranslation(node, source.mPosition, metersPerUnit)
+		: AssimpNodeTransformConverter::BuildNodeAttachedOrientation(node, source.mPosition, source.mDirection, source.mUp, metersPerUnit);
+	const XMMATRIX world = XMLoadFloat4x4(&light.worldTransform);
+	const auto direction = XMVector3TransformNormal(XMVectorSet(WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ, 0.0f), world);
+	const auto tangent = XMVector3TransformNormal(XMVectorSet(WorldCoordinates::kRightX, WorldCoordinates::kRightY, WorldCoordinates::kRightZ, 0.0f), world);
+	XMStoreFloat3(&light.direction, XMVector3Normalize(direction));
+	XMStoreFloat3(&light.tangent, XMVector3Normalize(tangent));
+}
 
 void FbxLightImporter::ImportLights(const aiScene& scene, float sourceMetersPerUnit, ImportedScene& importedScene)
 {
@@ -109,7 +82,7 @@ void FbxLightImporter::ImportLights(const aiScene& scene, float sourceMetersPerU
 	{
 		const aiLight* sourceLight = scene.mLights[lightIndex];
 		const aiNode* node = sourceLight != nullptr ? scene.mRootNode->FindNode(sourceLight->mName) : nullptr;
-		const ImportedLightKind kind = sourceLight != nullptr ? FbxLightTranslation::ToImportedLightKind(sourceLight->mType) : ImportedLightKind::Unknown;
+		const ImportedLightKind kind = sourceLight != nullptr ? ToImportedLightKind(sourceLight->mType) : ImportedLightKind::Unknown;
 		if (sourceLight == nullptr || sourceLight->mName.length == 0 || node == nullptr || kind == ImportedLightKind::Unknown)
 		{
 			throw Diagnostics::Error(std::format("FBX light {} has incomplete source data or an unsupported kind.", lightIndex));
@@ -127,19 +100,8 @@ void FbxLightImporter::ImportLights(const aiScene& scene, float sourceMetersPerU
 		{
 			throw Diagnostics::Error(std::format("FBX light '{}' has no source node index.", light.name));
 		}
-		const FbxLightTranslation::PhotometricProperties photometry = FbxLightTranslation::ComputePhotometricProperties(*sourceLight, light.kind);
-		light.color = photometry.Color;
-		light.illuminance = photometry.Illuminance;
-		light.luminousIntensity = photometry.LuminousIntensity;
-		light.luminance = photometry.Luminance;
-		light.distanceAttenuationCoefficients = photometry.DistanceAttenuationCoefficients;
-		light.distanceAttenuationCoefficients.y /= sourceMetersPerUnit;
-		light.distanceAttenuationCoefficients.z /= sourceMetersPerUnit * sourceMetersPerUnit;
-
-		const FbxLightTranslation::WorldPose worldPose = FbxLightTranslation::ComputeWorldPose(*sourceLight, light.kind, *node, sourceMetersPerUnit);
-		light.worldTransform = worldPose.Transform;
-		light.direction = worldPose.Direction;
-		light.tangent = worldPose.Tangent;
+		ApplyPhotometry(*sourceLight, sourceMetersPerUnit, light);
+		ApplyWorldPose(*sourceLight, *node, sourceMetersPerUnit, light);
 		importedScene.lights.push_back(std::move(light));
 	}
 }

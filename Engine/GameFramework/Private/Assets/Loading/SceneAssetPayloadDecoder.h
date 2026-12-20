@@ -1,13 +1,15 @@
 #pragma once
 
+namespace Files
+{
+	class FileSetReadScope;
+}
+
 namespace Assets
 {
 	struct SceneLoadPackage;
 	struct CookedSceneManifest;
-	class CookedAssetFileSet;
+	class CookedAssetAllocationBudget;
 
-	namespace SceneAssetPayloadDecoder
-	{
-		void DecodeMetadata(const CookedSceneManifest& manifest, CookedAssetFileSet& files, bool bImportLights, SceneLoadPackage& payload);
-	}
+	void DecodeSceneMetadata(const CookedSceneManifest& manifest, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget, bool bImportLights, SceneLoadPackage& payload);
 }

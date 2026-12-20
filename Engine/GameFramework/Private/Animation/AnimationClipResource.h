@@ -8,7 +8,6 @@
 
 struct AnimationClipResource final
 {
-	Assets::CookedAssetId animationAssetId = Assets::InvalidCookedAssetId;
 	Assets::CookedAssetId targetSkeletonAssetId = Assets::InvalidCookedAssetId;
 	std::uint64_t sourceInstanceId = 0;
 	float durationSeconds = 0.0f;

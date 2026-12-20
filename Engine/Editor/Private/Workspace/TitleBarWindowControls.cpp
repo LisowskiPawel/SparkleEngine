@@ -1,5 +1,6 @@
 #include "Workspace/TitleBarWindowControls.h"
 
+#include "Icons/EditorGlyphs.h"
 #include "Window/Window.h"
 
 #include <imgui.h>
@@ -17,7 +18,7 @@ void DrawTitleBarWindowControls(Window& window) noexcept
 	const float gap = ImGui::GetStyle().ItemSpacing.x;
 	const float controlsWidth = 3.0f * (buttonWidth + gap);
 	ImGui::SameLine();
-	const float dragRegionWidth = (std::max) (1.0f, ImGui::GetContentRegionAvail().x - controlsWidth);
+	const float dragRegionWidth = (std::max)(1.0f, ImGui::GetContentRegionAvail().x - controlsWidth);
 
 	const ImVec2 dragStart = ImGui::GetCursorScreenPos();
 	window.SetTitleBarDragRegion(dragStart.x, dragStart.y, dragStart.x + dragRegionWidth, dragStart.y + buttonHeight);
@@ -33,8 +34,10 @@ void DrawTitleBarWindowControls(Window& window) noexcept
 
 	ImGui::SameLine();
 	const bool bMaximized = window.IsMaximized();
-	const char* maximizeLabel = bMaximized ? "\xe2\x9d\x90###Maximize" : "\xe2\x96\xa1###Maximize";
-	if (ImGui::Button(maximizeLabel, buttonSize))
+	static const std::string restore = EditorGlyphs::Label(EditorGlyphs::WindowRestore, "###Maximize");
+	static const std::string maximize = EditorGlyphs::Label(EditorGlyphs::WindowMaximize, "###Maximize");
+	const std::string& maximizeLabel = bMaximized ? restore : maximize;
+	if (ImGui::Button(maximizeLabel.c_str(), buttonSize))
 	{
 		window.ToggleMaximizeRestore();
 	}

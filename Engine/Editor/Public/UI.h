@@ -8,7 +8,7 @@
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "Renderer/Public/Viewport/ViewportPresentationSnapshot.h"
-#include "Viewport/ViewportOverlay.h"
+#include "ExternalCapture/EditorExternalCaptureCommands.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
 #include "GameFramework/Public/World/WorldEditCommand.h"
@@ -35,6 +35,7 @@ struct EditorHostServices final
 	std::function<EngineRenderingSettingsState()> CaptureRenderingSettings;
 	CVarControlExecutor ConsoleVariables;
 	std::function<void()> RequestRestart;
+	EditorExternalCaptureCommands ExternalCapture;
 	Window& HostWindow;
 	InputSystem& Input;
 };
@@ -53,8 +54,6 @@ public:
 
 	const ViewportRenderRequest& GetViewportRenderRequest() const noexcept;
 	RenderViewCameraData UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds);
-	// Install, replace or clear the viewport overlay after UI construction on the Editor thread.
-	void SetViewportOverlay(std::unique_ptr<ViewportOverlay> overlay) noexcept;
 	void SetViewportPresentation(const ViewportPresentationSnapshot& presentation) noexcept;
 	void SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler);
 	void AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole = false);

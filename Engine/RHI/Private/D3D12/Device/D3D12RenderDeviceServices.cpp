@@ -1,9 +1,8 @@
-#include "PCH.h"
 #include "Platform/Public/Window/Win32WindowInterop.h"
 
 #include "Device/RenderDeviceBackendFactory.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-  #include "Diagnostics/ExternalCapture/ExternalCaptureAdapter.h"
+#include "Diagnostics/RhiExternalCapture.h"
 #endif
 
 #include "D3D12/D3D12RenderHardwareInterface.h"
@@ -34,9 +33,9 @@ public:
 	const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept override;
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept override;
 	void SettleForShutdown() noexcept override;
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
-#endif
+	#endif
 	void ResizeSwapChain() noexcept override;
 	bool BeginFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
@@ -291,6 +290,6 @@ void D3D12RenderDeviceServices::AdvanceFrameInFlight() noexcept
 void D3D12RenderDeviceServices::BindExternalCapture(RhiExternalCapture& capture) noexcept
 {
 	// Bind the native device and the window owned by its presentation swapchain.
-	RhiExternalCaptureBinding::Bind(capture, m_rhi->GetDevice().Get(), GetWin32WindowHandle(m_swapChain->GetHostWindow()));
+	capture.Bind(m_rhi->GetDevice().Get(), GetWin32WindowHandle(m_swapChain->GetHostWindow()));
 }
 #endif

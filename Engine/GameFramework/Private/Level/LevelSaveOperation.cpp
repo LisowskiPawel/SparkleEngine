@@ -2,7 +2,7 @@
 #include "Level/LevelSaveOperation.h"
 
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
-#include "Assets/Public/Publication/CookedAssetFileSet.h"
+#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
 #include "Assets/Loaders/SceneManifestLoader.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
@@ -17,6 +17,7 @@
 #include <TaskScheduler_c.h>
 #include <locale>
 #include <new>
+#include <optional>
 #include <sstream>
 #include <memory>
 
@@ -37,10 +38,10 @@ bool HasLevelAuthoringWorkspace()
 }
 
 LevelSaveOperation::LevelSaveOperation(const LevelAsset& level, LevelDesc description, enkiTaskScheduler* io, std::stop_token parentStop) :
-    m_description(std::move(description)),
-    m_path(level.SourcePath),
-    m_io(io),
-    m_parentStop(parentStop)
+	m_description(std::move(description)),
+	m_path(level.SourcePath),
+	m_io(io),
+	m_parentStop(parentStop)
 {
 	if (m_io)
 	{
@@ -119,50 +120,44 @@ void LevelSaveOperation::WriteSourceDocument()
 		throw Diagnostics::Error("Level saving requires a source project document.");
 	}
 	LevelParsing::ValidateSkyTexture(m_description.sky);
-	if (m_description.sceneAsset.empty())
+	std::optional<Files::FileSetReadScope> publication;
+	if (!m_description.sceneAsset.empty())
 	{
-		SerializeAndPublish();
-		return;
+		publication.emplace(Filesystem::GetCookedAssetRootPath(), m_stop.get_token());
+		Assets::CookedAssetAllocationBudget budget;
+		const auto manifest = Assets::SceneManifestLoader::Read(m_description.sceneAsset, *publication, budget);
+		Assets::ValidateSceneCamera(m_description.sceneCamera, manifest);
+		Assets::KeepChangedSceneObjects(m_description, manifest);
 	}
-
-	const Files::FileSetReadScope publication(Filesystem::GetCookedAssetRootPath());
-	Assets::CookedAssetAllocationBudget budget;
-	Assets::CookedAssetFileSet files(publication, budget, m_stop.get_token());
-	const auto manifest = Assets::SceneManifestLoader::Read(m_description.sceneAsset, files);
-	Assets::ValidateSceneCamera(m_description.sceneCamera, manifest);
-	Assets::KeepChangedSceneObjects(m_description, manifest);
 	SerializeAndPublish();
 }
 
-static bool TryPublishLevelDocument(const std::filesystem::path& path, std::string_view text, std::stop_token cancellation, std::string& outErrorMessage)
+static void PublishLevelDocument(const std::filesystem::path& path, std::string_view text, std::stop_token cancellation)
 {
 	const auto lockPath = Files::BuildTemporaryPath(path, ".save-lock");
 	const HANDLE file = CreateFileW(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
 	if (file == INVALID_HANDLE_VALUE)
 	{
-		outErrorMessage = "Could not acquire the source document for saving.";
-		return false;
+		throw Diagnostics::Error("Could not acquire the source document for saving.");
 	}
 	const std::unique_ptr<void, decltype(&CloseHandle)> lock(file, &CloseHandle);
 	const auto temporaryPath = Files::BuildTemporaryPath(path);
 	Files::CleanupTemporaryFile(temporaryPath);
+
+	std::string error;
 	const auto bytes = std::as_bytes(std::span(text));
-	const bool bWritten = Files::TryWriteNewFileDurable(temporaryPath, bytes, outErrorMessage);
-	const bool bCanceled = cancellation.stop_requested();
-	if (bWritten && bCanceled)
+	const bool bWritten = Files::TryWriteNewFileDurable(temporaryPath, bytes, error);
+	const bool bCanPublish = bWritten && !cancellation.stop_requested();
+	if (bCanPublish && ReplaceFileW(path.c_str(), temporaryPath.c_str(), nullptr, 0, nullptr, nullptr))
 	{
-		outErrorMessage = "Document save cancelled before publication.";
-	}
-	else if (bWritten)
-	{
-		if (ReplaceFileW(path.c_str(), temporaryPath.c_str(), nullptr, 0, nullptr, nullptr))
-		{
-			return true;
-		}
-		outErrorMessage = "Could not replace the source document.";
+		return;
 	}
 	Files::CleanupTemporaryFile(temporaryPath);
-	return false;
+	if (bWritten)
+	{
+		error = bCanPublish ? "Could not replace the source document." : "Document save cancelled before publication.";
+	}
+	throw Diagnostics::Error(error);
 }
 
 void LevelSaveOperation::SerializeAndPublish()
@@ -177,11 +172,7 @@ void LevelSaveOperation::SerializeAndPublish()
 	const auto text = output.view();
 	LevelDesc accepted = LevelParsing::ReadLevelDescription(text, m_path);
 
-	std::string error;
-	if (!TryPublishLevelDocument(m_path, text, m_stop.get_token(), error))
-	{
-		throw Diagnostics::Error(error);
-	}
+	PublishLevelDocument(m_path, text, m_stop.get_token());
 	m_description = std::move(accepted);
 }
 

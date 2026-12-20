@@ -6,72 +6,54 @@
 #include "Assets/Loaders/AnimationAssetLoader.h"
 #include "Assets/Loaders/SkeletonAssetLoader.h"
 #include "Assets/Public/Cooked/MaterialAssetLoader.h"
-#include "Assets/Public/Publication/CookedAssetFileSet.h"
-#include "Assets/Translators/SceneAssetCameraTranslator.h"
-#include "Assets/Translators/SceneAssetLightTranslator.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Assets/Translators/SceneAssetObjectTranslator.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
-#include "Core/Public/Paths/PathUtils.h"
 
+#include <algorithm>
 #include <filesystem>
-#include <unordered_set>
+#include <iterator>
 #include <utility>
 
 namespace Assets
 {
-	static void DecodeMaterials(const CookedSceneManifest& manifest, CookedAssetFileSet& files, SceneLoadPackage& payload)
+	static void DecodeMaterials(const CookedSceneManifest& manifest, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget, SceneLoadPackage& payload)
 	{
-		CookedAssetAllocationBudget& budget = files.GetAllocationBudget();
 		budget.ReserveArray<MaterialDesc>(manifest.materialAssetReferences.size());
 		payload.materials.reserve(manifest.materialAssetReferences.size());
-		std::unordered_set<std::wstring> textureKeys;
 
 		for (const CookedSceneMaterialAssetRef& materialReference : manifest.materialAssetReferences)
 		{
-			const std::filesystem::path materialAssetPath = Paths::CookedMaterialAsset(materialReference);
+			const std::filesystem::path materialAssetPath = Paths::CookedResource(Paths::CookedResourceKind::Material, materialReference);
 			const auto mapped = files.Map(materialAssetPath);
-			MaterialDesc material = MaterialAssetLoader::Decode(mapped.GetBytes(), budget);
-			for (const CookedTextureReference& texture : material.textureReferences)
-			{
-				const std::filesystem::path reference(texture.texturePath);
-				auto path = Filesystem::ResolveCookedTexturePath(reference).value_or(reference.lexically_normal());
-				const auto key = Paths::MakePathKey(path);
-				if (textureKeys.emplace(key).second)
-				{
-					budget.Reserve(sizeof(std::filesystem::path) + sizeof(std::wstring), 1);
-					budget.Reserve(path.native().size() + key.size(), sizeof(wchar_t));
-					payload.texturePaths.push_back(std::move(path));
-				}
-			}
-			payload.materials.push_back(std::move(material));
+			payload.materials.push_back(MaterialAssetLoader::Decode(mapped.GetBytes(), budget));
 		}
 	}
 
-	static void DecodeSkeletons(const CookedSceneManifest& manifest, CookedAssetFileSet& files, SceneLoadPackage& payload)
+	static void DecodeSkeletons(const CookedSceneManifest& manifest, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget, SceneLoadPackage& payload)
 	{
-		CookedAssetAllocationBudget& budget = files.GetAllocationBudget();
 		budget.ReserveArray<SkeletonResource>(manifest.skeletonRefs.size());
 		payload.skeletons.reserve(payload.skeletons.size() + manifest.skeletonRefs.size());
 
 		for (const CookedSceneSkeletonRef& skeletonRef : manifest.skeletonRefs)
 		{
-			const std::filesystem::path skeletonAssetPath = Paths::CookedSkeletonAsset(skeletonRef);
+			const std::filesystem::path skeletonAssetPath = Paths::CookedResource(Paths::CookedResourceKind::Skeleton, skeletonRef);
 			const auto mapped = files.Map(skeletonAssetPath);
 			SkeletonResource skeleton = SkeletonAssetLoader::Load(mapped.GetBytes(), skeletonRef, budget);
 			payload.skeletons.push_back(std::move(skeleton));
 		}
 	}
 
-	static void DecodeAnimations(const CookedSceneManifest& manifest, CookedAssetFileSet& files, SceneLoadPackage& payload)
+	static void DecodeAnimations(const CookedSceneManifest& manifest, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget, SceneLoadPackage& payload)
 	{
-		CookedAssetAllocationBudget& budget = files.GetAllocationBudget();
 		budget.ReserveArray<AnimationClipResource>(manifest.animationReferences.size());
 		payload.animations.reserve(payload.animations.size() + manifest.animationReferences.size());
 
 		for (const CookedAnimationReference& animationRef : manifest.animationReferences)
 		{
-			const std::filesystem::path animationAssetPath = Paths::CookedAnimationAsset(animationRef.animationAssetId);
+			const std::filesystem::path animationAssetPath = Paths::CookedResource(Paths::CookedResourceKind::Animation, animationRef.animationAssetId);
 			const auto mapped = files.Map(animationAssetPath);
-			AnimationClipResource animation = AnimationAssetLoader::Load(mapped.GetBytes(), animationRef.animationAssetId, payload.skeletons, budget);
+			AnimationClipResource animation = AnimationAssetLoader::Load(mapped.GetBytes(), payload.skeletons, budget);
 			animation.sourceInstanceId = animationRef.sourceInstanceId;
 			payload.animations.push_back(std::move(animation));
 		}
@@ -79,24 +61,16 @@ namespace Assets
 
 	static void DecodeCameras(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
 	{
-		budget.ReserveArray<SceneCameraEntry>(manifest.cameras.size());
-		budget.Reserve(manifest.cameras.size(), sizeof(CookedSceneCameraRecord));
+		budget.Reserve(manifest.cameras.size(), sizeof(SceneCameraEntry) + sizeof(CookedSceneCameraRecord));
 		payload.cameras.reserve(payload.cameras.size() + manifest.cameras.size());
-		for (const auto& camera : manifest.cameras)
-		{
-			payload.cameras.push_back(BuildSceneAssetCamera(camera));
-		}
+		std::ranges::transform(manifest.cameras, std::back_inserter(payload.cameras), BuildSceneAssetCamera);
 	}
 
 	static void DecodeLights(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
 	{
-		budget.ReserveArray<SceneLightDesc>(manifest.lights.size());
-		budget.Reserve(manifest.lights.size(), sizeof(CookedSceneLightRecord));
+		budget.Reserve(manifest.lights.size(), sizeof(SceneLightDesc) + sizeof(CookedSceneLightRecord));
 		payload.lights.reserve(payload.lights.size() + manifest.lights.size());
-		for (const auto& light : manifest.lights)
-		{
-			payload.lights.push_back(BuildSceneAssetLight(light));
-		}
+		std::ranges::transform(manifest.lights, std::back_inserter(payload.lights), BuildSceneAssetLight);
 	}
 
 	static void DecodeVariantNames(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
@@ -109,12 +83,11 @@ namespace Assets
 		}
 	}
 
-	void SceneAssetPayloadDecoder::DecodeMetadata(const CookedSceneManifest& manifest, CookedAssetFileSet& files, bool bImportLights, SceneLoadPackage& payload)
+	void DecodeSceneMetadata(const CookedSceneManifest& manifest, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget, bool bImportLights, SceneLoadPackage& payload)
 	{
-		CookedAssetAllocationBudget& budget = files.GetAllocationBudget();
-		DecodeMaterials(manifest, files, payload);
-		DecodeSkeletons(manifest, files, payload);
-		DecodeAnimations(manifest, files, payload);
+		DecodeMaterials(manifest, files, budget, payload);
+		DecodeSkeletons(manifest, files, budget, payload);
+		DecodeAnimations(manifest, files, budget, payload);
 		DecodeCameras(manifest, payload, budget);
 		DecodeVariantNames(manifest, payload, budget);
 		if (bImportLights)

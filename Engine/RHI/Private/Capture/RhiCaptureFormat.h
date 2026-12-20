@@ -1,5 +1,5 @@
 #pragma once
 
-#include "RHI/Public/Formats/PixelFormat.h"
+#include "Formats/PixelFormat.h"
 
 bool IsRhiCaptureFormatSupported(PixelFormat format) noexcept;

@@ -3,6 +3,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <format>
+#include <span>
 
 std::size_t AssimpGeometryImporter::CountImportedMeshInstances(const aiNode& node) noexcept
 {
@@ -26,15 +27,10 @@ void AssimpGeometryImporter::ExtractNodeMeshes(const aiScene& scene, const aiNod
 	const std::uint32_t sourceNodeIndex = nextNodeIndex++;
 	const aiMatrix4x4 worldTransform = parentTransform * node.mTransformation;
 
-	for (unsigned int meshReferenceIndex = 0; meshReferenceIndex < node.mNumMeshes; ++meshReferenceIndex)
+	// Assimp's ValidateDataStructure checks mesh references, positions and face indices at admission.
+	for (const unsigned int sceneMeshIndex : std::span(node.mMeshes, node.mNumMeshes))
 	{
-		const unsigned int sceneMeshIndex = node.mMeshes[meshReferenceIndex];
-		if (sceneMeshIndex >= scene.mNumMeshes)
-		{
-			throw Diagnostics::Error(std::format("Assimp node '{}' references unknown mesh index {}.", GetNodeName(node), sceneMeshIndex));
-		}
-
-		AppendMeshInstance(node, *scene.mMeshes[sceneMeshIndex], sceneMeshIndex, sourceNodeIndex, worldTransform, importedScene);
+		AppendMeshInstance(*scene.mMeshes[sceneMeshIndex], sceneMeshIndex, sourceNodeIndex, worldTransform, importedScene);
 	}
 
 	for (unsigned int childIndex = 0; childIndex < node.mNumChildren; ++childIndex)
@@ -43,13 +39,7 @@ void AssimpGeometryImporter::ExtractNodeMeshes(const aiScene& scene, const aiNod
 	}
 }
 
-void AssimpGeometryImporter::AppendMeshInstance(
-    const aiNode& node,
-    const aiMesh& mesh,
-    std::uint32_t sourceMeshIndex,
-    std::uint32_t sourceNodeIndex,
-    const aiMatrix4x4& worldTransform,
-    ImportedScene& importedScene)
+void AssimpGeometryImporter::AppendMeshInstance(const aiMesh& mesh, std::uint32_t sourceMeshIndex, std::uint32_t sourceNodeIndex, const aiMatrix4x4& worldTransform, ImportedScene& importedScene)
 {
 	// aiProcess_SortByPType separates publisher-authored helper curves and points
 	// from renderable geometry. They carry no triangles for Sparkle to rasterize,
@@ -67,7 +57,7 @@ void AssimpGeometryImporter::AppendMeshInstance(
 	ImportedMeshPrimitiveIndex importedPrimitiveIndex = importedScene.FindMeshPrimitive(sourceMeshIndex, 0);
 	if (importedPrimitiveIndex == kInvalidImportedMeshPrimitiveIndex)
 	{
-		ImportedMeshGeometry meshGeometry = ExtractMeshGeometry(mesh, node);
+		ImportedMeshGeometry meshGeometry = ExtractMeshGeometry(mesh);
 
 		ImportedMeshPrimitive primitiveEntry;
 		primitiveEntry.geometry = std::move(meshGeometry);
@@ -85,20 +75,11 @@ void AssimpGeometryImporter::AppendMeshInstance(
 	importedScene.meshInstances.push_back(std::move(instanceEntry));
 }
 
-ImportedMeshGeometry AssimpGeometryImporter::ExtractMeshGeometry(const aiMesh& mesh, const aiNode& node)
+ImportedMeshGeometry AssimpGeometryImporter::ExtractMeshGeometry(const aiMesh& mesh)
 {
-	if (!mesh.HasPositions())
-	{
-		throw Diagnostics::Error(std::format("Assimp mesh '{}' on node '{}' has no vertex positions.", GetMeshName(mesh), GetNodeName(node)));
-	}
-
 	if (mesh.mNumAnimMeshes > 0)
 	{
 		throw Diagnostics::Error(std::format("Assimp mesh '{}' contains unsupported morph targets.", GetMeshName(mesh)));
-	}
-	if (!mesh.HasFaces())
-	{
-		throw Diagnostics::Error(std::format("Assimp mesh '{}' has no triangle faces.", GetMeshName(mesh)));
 	}
 
 	ImportedMeshGeometry meshGeometry;
@@ -114,7 +95,7 @@ void AssimpGeometryImporter::PopulateVertices(const aiMesh& mesh, ImportedMeshGe
 {
 	for (unsigned int vertexIndex = 0; vertexIndex < mesh.mNumVertices; ++vertexIndex)
 	{
-		ImportedVertex& vertex = meshGeometry.vertices[vertexIndex];
+		VertexData& vertex = meshGeometry.vertices[vertexIndex];
 		vertex.position = DirectX::XMFLOAT3(mesh.mVertices[vertexIndex].x, mesh.mVertices[vertexIndex].y, mesh.mVertices[vertexIndex].z);
 
 		if (mesh.HasNormals())
@@ -152,17 +133,7 @@ void AssimpGeometryImporter::AppendTriangleIndices(const aiMesh& mesh, ImportedM
 		{
 			throw Diagnostics::Error(std::format("Assimp face {} in mesh '{}' is not a triangle.", faceIndex, GetMeshName(mesh)));
 		}
-		for (unsigned int faceIndexOffset = 0; faceIndexOffset < face.mNumIndices; ++faceIndexOffset)
-		{
-			if (face.mIndices[faceIndexOffset] >= mesh.mNumVertices)
-			{
-				throw Diagnostics::Error(std::format("Assimp face {} in mesh '{}' references unknown vertex {}.", faceIndex, GetMeshName(mesh), face.mIndices[faceIndexOffset]));
-			}
-		}
-
-		meshGeometry.indices.push_back(face.mIndices[0]);
-		meshGeometry.indices.push_back(face.mIndices[1]);
-		meshGeometry.indices.push_back(face.mIndices[2]);
+		meshGeometry.indices.insert(meshGeometry.indices.end(), face.mIndices, face.mIndices + face.mNumIndices);
 	}
 }
 
@@ -181,22 +152,7 @@ ImportedMaterialIndex AssimpGeometryImporter::ResolveMaterialIndex(const aiMesh&
 	throw Diagnostics::Error(std::format("Assimp mesh '{}' references unknown material index {}.", GetMeshName(mesh), mesh.mMaterialIndex));
 }
 
-std::string AssimpGeometryImporter::GetNodeName(const aiNode& node)
+const char* AssimpGeometryImporter::GetMeshName(const aiMesh& mesh) noexcept
 {
-	if (node.mName.length > 0)
-	{
-		return node.mName.C_Str();
-	}
-
-	return std::string("<unnamed-node>");
-}
-
-std::string AssimpGeometryImporter::GetMeshName(const aiMesh& mesh)
-{
-	if (mesh.mName.length > 0)
-	{
-		return mesh.mName.C_Str();
-	}
-
-	return std::string("<unnamed-mesh>");
+	return mesh.mName.length > 0 ? mesh.mName.C_Str() : "<unnamed-mesh>";
 }

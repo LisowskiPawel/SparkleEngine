@@ -1,6 +1,5 @@
 #pragma once
 
-#include "GameFramework/Public/Rendering/RenderAssetHandles.h"
 #include "GameFramework/Public/Rendering/RenderObjectId.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
 
@@ -20,8 +19,6 @@ struct RenderObjectDynamicData final
 struct RenderJointMatrixRange final
 {
 	RenderObjectId Object;
-	RenderSkeletonAssetHandle Skeleton;
-	RenderAnimationAssetHandle Animation;
 	std::uint32_t JointMatrixOffset = 0;
 	std::uint32_t JointMatrixCount = 0;
 };

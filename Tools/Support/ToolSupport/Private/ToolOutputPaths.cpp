@@ -5,7 +5,6 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <string>
 #include <algorithm>
 #include <cctype>
 
@@ -41,8 +40,8 @@ namespace SparkleTools
 	ToolOutputPaths ResolveToolOutputPaths(const std::filesystem::path& workspaceRoot, std::string_view variant)
 	{
 		const bool bInvalidVariantCharacter = std::ranges::any_of(
-		    variant,
-		    [](unsigned char character) { return !std::isalnum(character) && character != '-' && character != '_' && character != '.'; });
+			variant,
+			[](unsigned char character) { return !std::isalnum(character) && character != '-' && character != '_' && character != '.'; });
 
 		if (variant.ends_with('.') || bInvalidVariantCharacter)
 		{
@@ -53,41 +52,21 @@ namespace SparkleTools
 		const auto buildRoot = variant.empty() ? canonicalBuildRoot : canonicalBuildRoot / "variants" / variant;
 		const auto artifacts = normalizedRoot / "artifacts";
 		const auto artifactRoot = Paths::Normalize(variant.empty() ? artifacts : artifacts / variant);
-		const std::filesystem::path productRoot = artifactRoot / "dev";
-
-		return ToolOutputPaths{
-		    .BuildRoot = buildRoot,
-		    .ArtifactRoot = artifactRoot,
-		    .ProductRoot = productRoot,
-		    .DiagnosticsRoot = artifactRoot / "diagnostics",
-		    .SymbolsRoot = artifactRoot / "symbols"};
+		return {.BuildRoot = buildRoot, .ArtifactRoot = artifactRoot, .ProductRoot = artifactRoot / "dev"};
 	}
 
-	ToolTargetOutputPaths ToolOutputPaths::ToolTargetOutputs(std::string_view toolName, std::string_view profileName) const
+	std::filesystem::path ToolOutputPaths::ToolBinaryDirectory(std::string_view toolName, std::string_view profileName) const
 	{
-		const std::string tool(toolName);
-		const std::string profile(profileName);
-
-		return ToolTargetOutputPaths{
-		    .BinaryDirectory = ProductRoot / "Tools" / tool / "Binaries" / profile,
-		    .LibraryDirectory = ProductRoot / "libraries" / "tools" / tool / profile,
-		    .SymbolDirectory = SymbolsRoot / "tools" / tool / profile};
+		return ProductRoot / "Tools" / toolName / "Binaries" / profileName;
 	}
 
 	std::filesystem::path ToolOutputPaths::ToolScratchDirectory(std::string_view toolName, std::string_view profileName) const
 	{
-		return BuildRoot / "private" / "tools" / std::string(toolName) / std::string(profileName);
+		return BuildRoot / "private" / "tools" / toolName / profileName;
 	}
 
-	ToolTargetOutputPaths ToolOutputPaths::ShowcaseTargetOutputs(std::string_view productRole, std::string_view profileName) const
+	std::filesystem::path ToolOutputPaths::ShowcaseBinaryDirectory(std::string_view profileName) const
 	{
-		const std::string project(kShowcaseName);
-		const std::string role(productRole);
-		const std::string profile(profileName);
-
-		return ToolTargetOutputPaths{
-		    .BinaryDirectory = ShowcaseDirectory(ProductRoot) / "Binaries" / profile,
-		    .LibraryDirectory = ProductRoot / "libraries" / "projects" / project / role / profile,
-		    .SymbolDirectory = SymbolsRoot / "projects" / project / role / profile};
+		return ShowcaseDirectory(ProductRoot) / "Binaries" / profileName;
 	}
 }

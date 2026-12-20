@@ -4,7 +4,6 @@
 
 namespace ExternalToolActivity
 {
-	bool HasGraphicsCapture() noexcept;
+	bool HasGraphicsCapture(ExternalCaptureProvider allowedProvider = ExternalCaptureProvider::None) noexcept;
 	bool HasTrace() noexcept;
-	bool IsCaptureProviderLoaded(ExternalCaptureProvider provider) noexcept;
 }

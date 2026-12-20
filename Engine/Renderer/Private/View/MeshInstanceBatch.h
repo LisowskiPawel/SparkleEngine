@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Meshes/GpuMeshHandle.h"
-#include "Scene/Geometry/RenderMeshClassification.h"
+#include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
 
 #include <cstdint>
 
@@ -19,6 +19,6 @@ struct MeshInstanceBatch final
 	std::uint32_t materialSlot = 0;
 	std::uint32_t firstInstance = 0;
 	std::uint32_t instanceCount = 0;
-	RenderMeshKind meshKind = RenderMeshKind::Static;
+	SceneMeshKind meshKind = SceneMeshKind::Static;
 	RenderMaterialClassification materialClassification = RenderMaterialClassification::Rejected;
 };
