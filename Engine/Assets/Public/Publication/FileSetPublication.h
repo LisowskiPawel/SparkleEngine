@@ -53,14 +53,15 @@ namespace Files
 	{
 	public:
 		// Acquire before staging. Interrupted output requires clean/regenerate; no journal replay.
-		explicit FileSetPublisher(std::span<const std::filesystem::path> roots);
+		explicit FileSetPublisher(std::span<const std::filesystem::path> roots, std::span<const std::filesystem::path> protectedInputs = {});
 		~FileSetPublisher();
 
 		FileSetPublisher(const FileSetPublisher&) = delete;
 		FileSetPublisher& operator=(const FileSetPublisher&) = delete;
 
-		// Admit one file set. Call before staging when the paths can overlap source inputs.
-		void Admit(std::span<const FilePublication> files, std::span<const std::filesystem::path> protectedInputs = {});
+		FilePublication StageFile(const std::filesystem::path& output);
+		// Reserve paths before dispatch. The producer owns its staged files until it settles.
+		void ReservePreparedFiles(std::span<const FilePublication> files);
 		void Publish();
 
 	private:

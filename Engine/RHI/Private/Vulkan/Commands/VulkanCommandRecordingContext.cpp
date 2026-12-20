@@ -44,7 +44,7 @@ void VulkanCommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcep
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
 		QueueFrameState& frameState = GetQueueFrameState(static_cast<ERhiQueueType>(queueIndex), frameIndex);
-		frameState.CurrentLease.reset();
+		frameState.CurrentLease = {};
 
 		for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
 		{
@@ -75,7 +75,7 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::Acquire(ERhiQueueType qu
 	slot.State = SlotState::Recording;
 	slot.CommandList->SetRecordingOwner(owner);
 
-	const RhiCommandRecordingLeaseInitialization initialization{
+	const RhiCommandRecordingLeaseAccess::Initialization initialization{
 		.BackendState = &slot,
 		.CommandList = slot.CommandList.get(),
 		.QueueType = queueType,
@@ -144,22 +144,15 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 RenderCommandList& VulkanCommandRecordingContext::BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept
 {
 	QueueFrameState& frameState = GetQueueFrameState(ERhiQueueType::Graphics, frameIndex);
-	frameState.CurrentLease.emplace(Acquire(ERhiQueueType::Graphics, frameIndex, RhiCommandRecordingOwner{}));
-	return frameState.CurrentLease->GetCommandList();
+	frameState.CurrentLease = Acquire(ERhiQueueType::Graphics, frameIndex, RhiCommandRecordingOwner{});
+	return frameState.CurrentLease.GetCommandList();
 }
 
 RhiCommandRecordingLease VulkanCommandRecordingContext::TakeCurrentGraphicsCommandRecordingLease(std::uint32_t frameIndex) noexcept
 {
 	m_owner.AssertAccess();
 	QueueFrameState& frameState = GetQueueFrameState(ERhiQueueType::Graphics, frameIndex);
-	if (!frameState.CurrentLease.has_value())
-	{
-		return {};
-	}
-
-	RhiCommandRecordingLease lease(std::move(*frameState.CurrentLease));
-	frameState.CurrentLease.reset();
-	return lease;
+	return std::move(frameState.CurrentLease);
 }
 
 RhiSubmissionToken VulkanCommandRecordingContext::SubmitCurrentGraphicsCommandList(
@@ -184,23 +177,15 @@ void VulkanCommandRecordingContext::CancelFrame(std::uint32_t frameIndex) noexce
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
 		QueueFrameState& frameState = GetQueueFrameState(static_cast<ERhiQueueType>(queueIndex), frameIndex);
-		frameState.CurrentLease.reset();
+		frameState.CurrentLease = {};
 	}
 }
 
 RenderCommandList& VulkanCommandRecordingContext::GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
 {
 	m_owner.AssertAccess();
-	RenderCommandList* const commandList = TryGetCurrentCommandList(queueType, frameIndex);
-	assert(commandList != nullptr);
-	return *commandList;
-}
-
-RenderCommandList* VulkanCommandRecordingContext::TryGetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
-{
-	m_owner.AssertAccess();
 	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);
-	return frameState.CurrentLease.has_value() ? &frameState.CurrentLease->GetCommandList() : nullptr;
+	return frameState.CurrentLease.GetCommandList();
 }
 
 VulkanCommandRecordingContext::QueueFrameState& VulkanCommandRecordingContext::GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
@@ -476,7 +461,7 @@ void VulkanCommandRecordingContext::DestroySlots() noexcept
 	{
 		for (QueueFrameState& queue : frame)
 		{
-			queue.CurrentLease.reset();
+			queue.CurrentLease = {};
 			for (const std::unique_ptr<CommandSlot>& slot : queue.Slots)
 			{
 				if (slot->RetirementToken.IsValid())

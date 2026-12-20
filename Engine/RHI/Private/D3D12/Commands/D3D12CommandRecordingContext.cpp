@@ -27,7 +27,7 @@ D3D12CommandRecordingContext::~D3D12CommandRecordingContext() noexcept
 	{
 		for (QueueFrameState& queue : frame)
 		{
-			queue.CurrentLease.reset();
+			queue.CurrentLease = {};
 			WaitForFrameStateRetirement(queue);
 		}
 	}
@@ -38,7 +38,7 @@ void D3D12CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
 		QueueFrameState& frameState = GetQueueFrameState(static_cast<ERhiQueueType>(queueIndex), frameIndex);
-		frameState.CurrentLease.reset();
+		frameState.CurrentLease = {};
 		WaitForFrameStateRetirement(frameState);
 
 		for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
@@ -57,7 +57,7 @@ RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType que
 	slot.RecordingThread = {};
 	slot.State = SlotState::Recording;
 
-	const RhiCommandRecordingLeaseInitialization initialization{
+	const RhiCommandRecordingLeaseAccess::Initialization initialization{
 		.BackendState = &slot,
 		.CommandList = slot.CommandList.get(),
 		.QueueType = queueType,
@@ -113,21 +113,14 @@ RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiComman
 RenderCommandList& D3D12CommandRecordingContext::BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept
 {
 	QueueFrameState& frameState = GetQueueFrameState(ERhiQueueType::Graphics, frameIndex);
-	frameState.CurrentLease.emplace(Acquire(ERhiQueueType::Graphics, frameIndex, RhiCommandRecordingOwner{}));
-	return frameState.CurrentLease->GetCommandList();
+	frameState.CurrentLease = Acquire(ERhiQueueType::Graphics, frameIndex, RhiCommandRecordingOwner{});
+	return frameState.CurrentLease.GetCommandList();
 }
 
 RhiCommandRecordingLease D3D12CommandRecordingContext::TakeCurrentGraphicsCommandRecordingLease(std::uint32_t frameIndex) noexcept
 {
 	QueueFrameState& frameState = GetQueueFrameState(ERhiQueueType::Graphics, frameIndex);
-	if (!frameState.CurrentLease.has_value())
-	{
-		return {};
-	}
-
-	RhiCommandRecordingLease lease(std::move(*frameState.CurrentLease));
-	frameState.CurrentLease.reset();
-	return lease;
+	return std::move(frameState.CurrentLease);
 }
 
 RhiSubmissionToken D3D12CommandRecordingContext::SubmitCurrentGraphicsCommandList(std::uint32_t frameIndex, std::span<const RhiSubmissionToken> waitTokens) noexcept
@@ -143,15 +136,8 @@ RhiSubmissionToken D3D12CommandRecordingContext::SubmitCurrentGraphicsCommandLis
 
 RenderCommandList& D3D12CommandRecordingContext::GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
 {
-	RenderCommandList* const commandList = TryGetCurrentCommandList(queueType, frameIndex);
-	assert(commandList != nullptr);
-	return *commandList;
-}
-
-RenderCommandList* D3D12CommandRecordingContext::TryGetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
-{
 	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);
-	return frameState.CurrentLease.has_value() ? &frameState.CurrentLease->GetCommandList() : nullptr;
+	return frameState.CurrentLease.GetCommandList();
 }
 
 D3D12CommandRecordingContext::QueueFrameState& D3D12CommandRecordingContext::GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept

@@ -7,7 +7,6 @@
 #include <array>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <span>
 #include <thread>
 #include <vector>
@@ -54,7 +53,6 @@ public:
 	void CancelFrame(std::uint32_t frameIndex) noexcept;
 
 	RenderCommandList& GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
-	RenderCommandList* TryGetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 
 private:
 	enum class SlotState : std::uint8_t
@@ -87,7 +85,7 @@ private:
 	struct QueueFrameState final
 	{
 		std::vector<std::unique_ptr<CommandSlot>> Slots;
-		std::optional<RhiCommandRecordingLease> CurrentLease;
+		RhiCommandRecordingLease CurrentLease;
 	};
 
 	QueueFrameState& GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;

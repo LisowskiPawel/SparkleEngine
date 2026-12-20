@@ -5,19 +5,6 @@
 #include <cstdint>
 #include <utility>
 
-struct RhiCommandRecordingLeaseInitialization final
-{
-	void* BackendState = nullptr;
-	RenderCommandList* CommandList = nullptr;
-	ERhiQueueType QueueType = ERhiQueueType::Graphics;
-	std::uint32_t FrameSlot = 0;
-	std::uint32_t ContextIndex = 0;
-	RhiCommandRecordingOwner Owner = {};
-	void (*Begin)(void*) noexcept = nullptr;
-	void (*Close)(void*) noexcept = nullptr;
-	void (*Release)(void*) noexcept = nullptr;
-};
-
 struct RhiCommandRecordingLeaseBackendState final
 {
 	void* State = nullptr;
@@ -32,7 +19,8 @@ struct RhiCommandRecordingLeaseBackendState final
 class RhiCommandRecordingLeaseAccess final
 {
 public:
-	static RhiCommandRecordingLease Create(const RhiCommandRecordingLeaseInitialization& initialization) noexcept;
+	using Initialization = RhiCommandRecordingLease::BackendRecording;
+	static RhiCommandRecordingLease Create(const Initialization& initialization) noexcept;
 	static RhiCommandRecordingLeaseBackendState Consume(RhiCommandRecordingLease&& lease) noexcept;
 	static bool Matches(const RhiCommandRecordingLeaseBackendState& state, const RhiCommandRecordingLeaseBackendState& expected) noexcept;
 
@@ -49,13 +37,14 @@ public:
 		}
 
 		const RhiCommandRecordingLeaseBackendState expected{
-		    .State = slot,
-		    .CommandList = slot->CommandList.get(),
-		    .QueueType = slot->QueueType,
-		    .FrameSlot = slot->FrameSlot,
-		    .ContextIndex = slot->ContextIndex,
-		    .Owner = slot->RecordingOwner,
-		    .bClosed = true};
+			.State = slot,
+			.CommandList = slot->CommandList.get(),
+			.QueueType = slot->QueueType,
+			.FrameSlot = slot->FrameSlot,
+			.ContextIndex = slot->ContextIndex,
+			.Owner = slot->RecordingOwner,
+			.bClosed = true
+		};
 
 		const bool bLeaseMatches = Matches(leaseState, expected);
 

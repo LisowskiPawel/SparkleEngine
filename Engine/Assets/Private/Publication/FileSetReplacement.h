@@ -3,7 +3,7 @@
 #include "Assets/Public/Publication/FileSetPublication.h"
 
 #include <cstdint>
-#include <vector>
+#include <unordered_set>
 
 namespace Files
 {
@@ -18,11 +18,12 @@ namespace Files
 
 		FilePublication File;
 		std::filesystem::path BackupPath;
+		bool bOwnsStaging = false;
 		bool bHasPrevious = false;
 		Progress CurrentProgress = Progress::Untouched;
 	};
 
-	std::vector<FileSetReplacement> AdmitFileSetPaths(std::span<const FilePublication> files, std::span<const std::filesystem::path> roots, std::span<const std::filesystem::path> protectedInputs);
+	FileSetReplacement ReserveFileSetPath(const FilePublication& file, std::span<const std::filesystem::path> roots, std::unordered_set<std::wstring>& reservedPaths);
 	void RequirePublicationInputs(std::span<FileSetReplacement> replacements);
 	void ReplaceFileSet(std::span<FileSetReplacement> replacements);
 	void DiscardFileSetBackups(std::span<const FileSetReplacement> replacements);

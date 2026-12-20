@@ -9,8 +9,9 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <array>
 #include <format>
-#include <unordered_set>
+#include <utility>
 
 namespace Files
 {
@@ -26,50 +27,45 @@ namespace Files
 		}
 	}
 
-	std::vector<FileSetReplacement> AdmitFileSetPaths(std::span<const FilePublication> files, std::span<const std::filesystem::path> roots, std::span<const std::filesystem::path> protectedInputs)
+	FileSetReplacement ReserveFileSetPath(const FilePublication& file, std::span<const std::filesystem::path> roots, std::unordered_set<std::wstring>& reservedPaths)
 	{
-		std::unordered_set<std::wstring> paths;
-		for (const auto& input : protectedInputs)
+		if (file.StagedPath.empty() || file.PublishedPath.empty())
 		{
-			paths.insert(Paths::MakePathKey(input));
+			throw Diagnostics::Error("Publication paths must not be empty.");
 		}
-
-		std::vector<FileSetReplacement> replacements;
-		replacements.reserve(files.size());
-		for (const FilePublication& file : files)
+		FileSetReplacement replacement;
+		// Staging can replace the leaf. Anchor its location without following the old leaf.
+		const auto staging = std::filesystem::absolute(file.StagedPath);
+		replacement.File = {Paths::Normalize(staging.parent_path()) / staging.filename(), Paths::Normalize(file.PublishedPath)};
+		replacement.BackupPath = BuildTemporaryPath(replacement.File.PublishedPath, ".previous-generation");
+		const std::array paths{&replacement.File.StagedPath, &replacement.File.PublishedPath, &replacement.BackupPath};
+		std::array<std::wstring, paths.size()> keys;
+		for (std::size_t index = 0; index < paths.size(); ++index)
 		{
-			const bool bHasStagedPath = !file.StagedPath.empty();
-			const bool bHasPublishedPath = !file.PublishedPath.empty();
-			if (!bHasStagedPath || !bHasPublishedPath)
+			const auto& path = *paths[index];
+			const auto contained = [&](const auto& root)
 			{
-				throw Diagnostics::Error("Publication paths must not be empty.");
+				const auto relative = Paths::TryMakeRelativeUnderRoot(path, root);
+				return relative && *relative != ".";
+			};
+			if (std::ranges::none_of(roots, contained))
+			{
+				throw Diagnostics::Error(std::format("Publication path '{}' escapes its output directories.", Strings::ToNarrow(path.native())));
 			}
-			auto& replacement = replacements.emplace_back();
-			// Staging can replace the leaf. Anchor its location without following the old leaf.
-			const auto staging = std::filesystem::absolute(file.StagedPath);
-			replacement.File = {Paths::Normalize(staging.parent_path()) / staging.filename(), Paths::Normalize(file.PublishedPath)};
-			replacement.BackupPath = BuildTemporaryPath(replacement.File.PublishedPath, ".previous-generation");
-			for (const auto* path : {&replacement.File.StagedPath, &replacement.File.PublishedPath, &replacement.BackupPath})
+			auto& key = keys[index];
+			key = Paths::MakePathKey(path);
+			const auto preceding = std::span(keys).first(index);
+			const bool bAlreadyReserved = reservedPaths.contains(key) || std::ranges::find(preceding, key) != preceding.end();
+			if (bAlreadyReserved || std::filesystem::path(key).filename().native().starts_with(L".publication-"))
 			{
-				const auto contained = [&](const auto& root)
-				{
-					const auto relative = Paths::TryMakeRelativeUnderRoot(*path, root);
-					return relative && *relative != ".";
-				};
-				if (std::none_of(roots.begin(), roots.end(), contained))
-				{
-					throw Diagnostics::Error(std::format("Publication path '{}' escapes its output directories.", Strings::ToNarrow(path->native())));
-				}
-				const auto key = Paths::MakePathKey(*path);
-				const bool bCoordinationFile = std::filesystem::path(key).filename().native().starts_with(L".publication-");
-				const bool bUniquePath = !bCoordinationFile && paths.insert(key).second;
-				if (!bUniquePath)
-				{
-					throw Diagnostics::Error("Publication paths overlap inputs, outputs or coordination files.");
-				}
+				throw Diagnostics::Error("Publication paths overlap inputs, outputs or coordination files.");
 			}
 		}
-		return replacements;
+		for (auto& key : keys)
+		{
+			reservedPaths.insert(std::move(key));
+		}
+		return replacement;
 	}
 
 	void RequirePublicationInputs(std::span<FileSetReplacement> replacements)

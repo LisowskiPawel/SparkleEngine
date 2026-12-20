@@ -1,10 +1,8 @@
-#include "PCH.h"
-
 #include "Commands/RhiCommandRecordingLease.h"
 #include "Commands/RhiCommandRecordingLeaseAccess.h"
-#include "Commands/RenderCommandList.h"
 
 #include <cassert>
+#include <utility>
 
 RhiCommandRecordingLease::RhiCommandRecordingLease() noexcept = default;
 
@@ -13,9 +11,10 @@ RhiCommandRecordingLease::~RhiCommandRecordingLease() noexcept
 	Release();
 }
 
-RhiCommandRecordingLease::RhiCommandRecordingLease(RhiCommandRecordingLease&& other) noexcept
+RhiCommandRecordingLease::RhiCommandRecordingLease(RhiCommandRecordingLease&& other) noexcept :
+	m_recording(std::exchange(other.m_recording, {})),
+	m_bClosed(std::exchange(other.m_bClosed, false))
 {
-	MoveFrom(other);
 }
 
 RhiCommandRecordingLease& RhiCommandRecordingLease::operator=(RhiCommandRecordingLease&& other) noexcept
@@ -23,7 +22,8 @@ RhiCommandRecordingLease& RhiCommandRecordingLease::operator=(RhiCommandRecordin
 	if (this != &other)
 	{
 		Release();
-		MoveFrom(other);
+		m_recording = std::exchange(other.m_recording, {});
+		m_bClosed = std::exchange(other.m_bClosed, false);
 	}
 
 	return *this;
@@ -31,86 +31,47 @@ RhiCommandRecordingLease& RhiCommandRecordingLease::operator=(RhiCommandRecordin
 
 RenderCommandList& RhiCommandRecordingLease::GetCommandList() noexcept
 {
-	assert(m_commandList != nullptr);
+	assert(m_recording.CommandList != nullptr);
 	assert(!m_bClosed);
 	BeginRecording();
-	return *m_commandList;
+	return *m_recording.CommandList;
 }
 
 void RhiCommandRecordingLease::Close() noexcept
 {
-	if (m_backendState == nullptr || m_bClosed)
+	if (m_recording.BackendState == nullptr || m_bClosed)
 	{
 		return;
 	}
 
 	BeginRecording();
-	if (m_close != nullptr)
+	if (m_recording.Close != nullptr)
 	{
-		m_close(m_backendState);
+		m_recording.Close(m_recording.BackendState);
 	}
 	m_bClosed = true;
 }
 
-void RhiCommandRecordingLease::Reset() noexcept
-{
-	m_backendState = nullptr;
-	m_commandList = nullptr;
-	m_begin = nullptr;
-	m_close = nullptr;
-	m_release = nullptr;
-	m_queueType = ERhiQueueType::Graphics;
-	m_frameSlot = 0;
-	m_contextIndex = 0;
-	m_owner = {};
-	m_bClosed = false;
-}
-
 void RhiCommandRecordingLease::Release() noexcept
 {
-	if (m_backendState != nullptr && m_release != nullptr)
+	if (m_recording.BackendState != nullptr && m_recording.Release != nullptr)
 	{
-		m_release(m_backendState);
+		m_recording.Release(m_recording.BackendState);
 	}
-	Reset();
-}
-
-void RhiCommandRecordingLease::MoveFrom(RhiCommandRecordingLease& other) noexcept
-{
-	m_backendState = other.m_backendState;
-	m_commandList = other.m_commandList;
-	m_begin = other.m_begin;
-	m_close = other.m_close;
-	m_release = other.m_release;
-	m_queueType = other.m_queueType;
-	m_frameSlot = other.m_frameSlot;
-	m_contextIndex = other.m_contextIndex;
-	m_owner = other.m_owner;
-	m_bClosed = other.m_bClosed;
-
-	other.Reset();
 }
 
 void RhiCommandRecordingLease::BeginRecording() noexcept
 {
-	if (m_begin != nullptr)
+	if (m_recording.Begin != nullptr)
 	{
-		m_begin(m_backendState);
+		m_recording.Begin(m_recording.BackendState);
 	}
 }
 
-RhiCommandRecordingLease RhiCommandRecordingLeaseAccess::Create(const RhiCommandRecordingLeaseInitialization& initialization) noexcept
+RhiCommandRecordingLease RhiCommandRecordingLeaseAccess::Create(const Initialization& initialization) noexcept
 {
 	RhiCommandRecordingLease lease;
-	lease.m_backendState = initialization.BackendState;
-	lease.m_commandList = initialization.CommandList;
-	lease.m_begin = initialization.Begin;
-	lease.m_close = initialization.Close;
-	lease.m_release = initialization.Release;
-	lease.m_queueType = initialization.QueueType;
-	lease.m_frameSlot = initialization.FrameSlot;
-	lease.m_contextIndex = initialization.ContextIndex;
-	lease.m_owner = initialization.Owner;
+	lease.m_recording = initialization;
 	return lease;
 }
 
@@ -119,20 +80,22 @@ RhiCommandRecordingLease RhiCommandRecordingLeaseAccess::Create(const RhiCommand
 RhiCommandRecordingLeaseBackendState RhiCommandRecordingLeaseAccess::Consume(RhiCommandRecordingLease&& lease) noexcept
 {
 	RhiCommandRecordingLeaseBackendState state{
-	    .State = lease.m_backendState,
-	    .CommandList = lease.m_commandList,
-	    .QueueType = lease.m_queueType,
-	    .FrameSlot = lease.m_frameSlot,
-	    .ContextIndex = lease.m_contextIndex,
-	    .Owner = lease.m_owner,
-	    .bClosed = lease.m_bClosed};
-	lease.Reset();
+		.State = lease.m_recording.BackendState,
+		.CommandList = lease.m_recording.CommandList,
+		.QueueType = lease.m_recording.QueueType,
+		.FrameSlot = lease.m_recording.FrameSlot,
+		.ContextIndex = lease.m_recording.ContextIndex,
+		.Owner = lease.m_recording.Owner,
+		.bClosed = lease.m_bClosed
+	};
+	lease.m_recording = {};
+	lease.m_bClosed = false;
 	return state;
 }
 
 bool RhiCommandRecordingLeaseAccess::Matches(const RhiCommandRecordingLeaseBackendState& state, const RhiCommandRecordingLeaseBackendState& expected) noexcept
 {
 	return state.State == expected.State && state.CommandList == expected.CommandList && state.QueueType == expected.QueueType && state.FrameSlot == expected.FrameSlot
-	    && state.ContextIndex == expected.ContextIndex && state.Owner.PartitionIndex == expected.Owner.PartitionIndex && state.Owner.TaskIdentity == expected.Owner.TaskIdentity
-	    && state.bClosed == expected.bClosed;
+		&& state.ContextIndex == expected.ContextIndex && state.Owner.PartitionIndex == expected.Owner.PartitionIndex && state.Owner.TaskIdentity == expected.Owner.TaskIdentity
+		&& state.bClosed == expected.bClosed;
 }

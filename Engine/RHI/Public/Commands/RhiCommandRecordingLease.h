@@ -29,9 +29,9 @@ public:
 	RhiCommandRecordingLease(RhiCommandRecordingLease&& other) noexcept;
 	RhiCommandRecordingLease& operator=(RhiCommandRecordingLease&& other) noexcept;
 
-	ERhiQueueType GetQueueType() const noexcept { return m_queueType; }
+	ERhiQueueType GetQueueType() const noexcept { return m_recording.QueueType; }
 
-	bool IsValid() const noexcept { return m_commandList != nullptr; }
+	bool IsValid() const noexcept { return m_recording.CommandList != nullptr; }
 
 	bool IsClosed() const noexcept { return m_bClosed; }
 
@@ -41,23 +41,22 @@ public:
 private:
 	friend class RhiCommandRecordingLeaseAccess;
 
-	using BeginFunction = void (*)(void*) noexcept;
-	using CloseFunction = void (*)(void*) noexcept;
-	using ReleaseFunction = void (*)(void*) noexcept;
+	struct BackendRecording final
+	{
+		void* BackendState = nullptr;
+		RenderCommandList* CommandList = nullptr;
+		ERhiQueueType QueueType = ERhiQueueType::Graphics;
+		std::uint32_t FrameSlot = 0;
+		std::uint32_t ContextIndex = 0;
+		RhiCommandRecordingOwner Owner = {};
+		void (*Begin)(void*) noexcept = nullptr;
+		void (*Close)(void*) noexcept = nullptr;
+		void (*Release)(void*) noexcept = nullptr;
+	};
 
-	void Reset() noexcept;
 	void Release() noexcept;
-	void MoveFrom(RhiCommandRecordingLease& other) noexcept;
 	void BeginRecording() noexcept;
 
-	void* m_backendState = nullptr;
-	RenderCommandList* m_commandList = nullptr;
-	BeginFunction m_begin = nullptr;
-	CloseFunction m_close = nullptr;
-	ReleaseFunction m_release = nullptr;
-	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
-	std::uint32_t m_frameSlot = 0;
-	std::uint32_t m_contextIndex = 0;
-	RhiCommandRecordingOwner m_owner = {};
+	BackendRecording m_recording{};
 	bool m_bClosed = false;
 };
