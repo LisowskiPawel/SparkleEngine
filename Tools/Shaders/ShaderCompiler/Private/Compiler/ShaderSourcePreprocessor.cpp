@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Compiler/ShaderSourcePreprocessor.h"
 
 #include "Compiler/ShaderSourceMountTable.h"
@@ -88,14 +86,14 @@ static void VisitFile(std::string filePath, ShaderPreprocessContext& context, st
 static std::string ReadSourceText(std::string_view virtualPath)
 {
 	const std::filesystem::path filePath = ShaderSourceMountTable::WorkspaceMounts().ResolvePhysicalPath(virtualPath);
-	std::vector<std::uint8_t> bytes;
+	std::string text;
 	std::string fileError;
-	if (!Files::TryReadAllBytes(filePath, bytes, fileError))
+	if (!Files::TryReadAllText(filePath, text, fileError) || text.empty())
 	{
 		throw Diagnostics::Error(std::format("Failed to read shader source '{}' while preprocessing includes.", virtualPath));
 	}
 
-	return std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+	return text;
 }
 
 static bool ContainsPragmaOnce(std::string_view sourceText)
