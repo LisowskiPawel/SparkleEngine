@@ -8,6 +8,7 @@
 #include "Vulkan/Commands/VulkanImageTransition.h"
 
 #include <cstring>
+#include <utility>
 #include <span>
 #include <vector>
 
@@ -26,7 +27,7 @@ std::uint64_t VulkanUploadService::CalculateTextureUploadBytes(const RhiTextureU
 	return offset;
 }
 
-bool VulkanUploadService::CopyTextureUploadData(const RhiTextureUploadDesc& textureUpload, std::span<std::uint8_t> destination, std::vector<VkBufferImageCopy>& regions) noexcept
+void VulkanUploadService::CopyTextureUploadData(const RhiTextureUploadDesc& textureUpload, std::span<std::uint8_t> destination, std::vector<VkBufferImageCopy>& regions) noexcept
 {
 	VkDeviceSize offset = 0;
 	auto bytes = textureUpload.GetPayload();
@@ -34,11 +35,6 @@ bool VulkanUploadService::CopyTextureUploadData(const RhiTextureUploadDesc& text
 	{
 		const auto& mip = textureUpload.Subresources[index];
 		offset = AlignTextureUploadOffset(offset);
-		if (offset > destination.size() || mip.SlicePitch > destination.size() - offset)
-		{
-			return false;
-		}
-
 		std::memcpy(destination.data() + offset, bytes.data(), mip.SlicePitch);
 		bytes = bytes.subspan(mip.SlicePitch);
 
@@ -52,11 +48,21 @@ bool VulkanUploadService::CopyTextureUploadData(const RhiTextureUploadDesc& text
 			});
 		offset += mip.SlicePitch;
 	}
-	return regions.size() == textureUpload.GetSubresourceCount();
+}
+
+static VulkanRenderCommandList* GetUploadCommandList(RenderCommandList& commandList) noexcept
+{
+	if (commandList.GetBackendApi() != ERhiBackendApi::Vulkan)
+	{
+		return nullptr;
+	}
+	auto& native = static_cast<VulkanRenderCommandList&>(commandList);
+	const bool bRecording = native.IsRecording() && native.IsCoordinatorRecording();
+	return bRecording && native.GetVulkanCommandBuffer() != VK_NULL_HANDLE ? &native : nullptr;
 }
 
 VulkanUploadService::VulkanUploadService(VulkanGpuMemoryAllocator& memoryAllocator) :
-	m_memoryAllocator(&memoryAllocator)
+	m_memoryAllocator(memoryAllocator)
 {
 }
 
@@ -64,24 +70,26 @@ VulkanUploadService::~VulkanUploadService() noexcept = default;
 
 bool VulkanUploadService::UploadBuffer(RenderCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, ResourceState finalState, std::wstring_view debugName)
 {
-	VulkanGpuAllocationRecord* const destinationRecord = GetVulkanGpuAllocationRecord(destination);
-	if (!ValidateBufferUploadRequest(commandList, destinationRecord, data))
+	auto* native = GetUploadCommandList(commandList);
+	const auto* record = GetVulkanGpuAllocationRecord(destination);
+	if (!native || !record || record->Native.Buffer == VK_NULL_HANDLE || data.empty())
+	{
+		return false;
+	}
+	if (data.size() > record->Native.ResourceSizeInBytes)
 	{
 		return false;
 	}
 
-	auto stagingResource = CreateBufferStagingResource(data, debugName);
-	if (stagingResource == nullptr)
+	const auto stagingName = debugName.empty() ? L"BufferUpload" : debugName;
+	auto staging = CreateStagingBuffer(data.size(), stagingName);
+	if (!staging || !m_memoryAllocator.WriteAllocation(*staging, data.data(), data.size()))
 	{
 		return false;
 	}
 
-	auto& vulkanCommandList = static_cast<VulkanRenderCommandList&>(commandList);
-	RecordBufferUpload(vulkanCommandList, *destinationRecord, *stagingResource, data.size(), finalState);
-
-	commandList.TrackResource(RhiResourceHandle{destinationRecord->Native.Buffer});
-	commandList.TrackResource(RhiResourceHandle{stagingResource->Native.Buffer});
-	m_memoryAllocator->QueueDestroyResource(std::move(stagingResource));
+	RecordBufferUpload(*native, *record, *staging, data.size(), finalState);
+	RetireStaging(*native, *record, std::move(staging));
 	return true;
 }
 
@@ -92,69 +100,55 @@ bool VulkanUploadService::UploadTexture(
 	ResourceState finalState,
 	std::wstring_view debugName)
 {
-	VulkanGpuAllocationRecord* const destinationRecord = GetVulkanGpuAllocationRecord(destination);
-	if (!ValidateTextureUploadRequest(commandList, destinationRecord, textureUpload))
+	auto* native = GetUploadCommandList(commandList);
+	const auto* record = GetVulkanGpuAllocationRecord(destination);
+	if (!native || !record || record->Native.Image == VK_NULL_HANDLE || !textureUpload.IsValid())
 	{
 		return false;
 	}
 
-	std::vector<VkBufferImageCopy> copyRegions;
-	copyRegions.reserve(textureUpload.GetSubresourceCount());
-	std::unique_ptr<VulkanGpuAllocationRecord> stagingResource = CreateTextureStagingResource(textureUpload, debugName, copyRegions);
-	if (stagingResource == nullptr)
+	std::vector<VkBufferImageCopy> regions;
+	regions.reserve(textureUpload.GetSubresourceCount());
+	const auto stagingBytes = CalculateTextureUploadBytes(textureUpload);
+	const auto stagingName = debugName.empty() ? L"TextureUpload" : debugName;
+	auto staging = CreateStagingBuffer(stagingBytes, stagingName);
+	if (!staging)
+	{
+		return false;
+	}
+	auto* mapped = static_cast<std::uint8_t*>(m_memoryAllocator.MapUploadPage(*staging));
+	if (!mapped)
 	{
 		return false;
 	}
 
-	auto& vulkanCommandList = static_cast<VulkanRenderCommandList&>(commandList);
-	RecordTextureUpload(vulkanCommandList, *destinationRecord, *stagingResource, textureUpload, copyRegions, finalState);
+	CopyTextureUploadData(textureUpload, std::span(mapped, static_cast<std::size_t>(stagingBytes)), regions);
+	if (!m_memoryAllocator.FlushUploadPage(*staging, 0, stagingBytes))
+	{
+		return false;
+	}
 
-	commandList.TrackResource(RhiResourceHandle{destinationRecord->Native.Image});
-	commandList.TrackResource(RhiResourceHandle{stagingResource->Native.Buffer});
-	m_memoryAllocator->QueueDestroyResource(std::move(stagingResource));
+	RecordTextureUpload(*native, *record, *staging, textureUpload, regions, finalState);
+	RetireStaging(*native, *record, std::move(staging));
 	return true;
 }
 
-bool VulkanUploadService::ValidateBufferUploadRequest(const RenderCommandList& commandList, const VulkanGpuAllocationRecord* destination, std::span<const std::byte> data) const noexcept
-{
-	const bool bBufferUploadRejectedDestination = m_memoryAllocator == nullptr || destination == nullptr;
-	const bool bBufferUploadRejectedBuffer = bBufferUploadRejectedDestination || (destination->Native.Buffer == VK_NULL_HANDLE);
-	const bool bBufferUploadRejectedDataEmpty = bBufferUploadRejectedBuffer || (data.empty());
-	const bool bBufferUploadRejectedInBytes = bBufferUploadRejectedDataEmpty || (data.size() > destination->Native.ResourceSizeInBytes);
-	const bool bBufferUploadRejected = bBufferUploadRejectedInBytes || (commandList.GetBackendApi() != ERhiBackendApi::Vulkan);
-
-	if (bBufferUploadRejected)
-	{
-		return false;
-	}
-
-	const auto& vulkanCommandList = static_cast<const VulkanRenderCommandList&>(commandList);
-	return vulkanCommandList.GetVulkanCommandBuffer() != VK_NULL_HANDLE && vulkanCommandList.IsRecording() && vulkanCommandList.IsCoordinatorRecording();
-}
-
-std::unique_ptr<VulkanGpuAllocationRecord> VulkanUploadService::CreateBufferStagingResource(std::span<const std::byte> data, std::wstring_view debugName)
+std::unique_ptr<VulkanGpuAllocationRecord> VulkanUploadService::CreateStagingBuffer(VkDeviceSize size, std::wstring_view debugName)
 {
 	const VkBufferCreateInfo desc{
 		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-		.pNext = nullptr,
-		.flags = 0,
-		.size = data.size(),
+		.size = size,
 		.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-		.queueFamilyIndexCount = 0,
-		.pQueueFamilyIndices = nullptr
+		.sharingMode = VK_SHARING_MODE_EXCLUSIVE
 	};
+	return m_memoryAllocator.CreateBuffer(desc, RhiMemoryCategory::Upload, RhiMemoryResidencyClass::HostUpload, debugName);
+}
 
-	auto stagingResource = m_memoryAllocator->CreateBuffer(desc, RhiMemoryCategory::Upload, RhiMemoryResidencyClass::HostUpload, debugName.empty() ? L"BufferUpload" : debugName);
-	const bool bStagingBufferAvailable = stagingResource != nullptr && stagingResource->Native.Buffer != VK_NULL_HANDLE;
-	const bool bStagingBytesWritten = bStagingBufferAvailable && m_memoryAllocator->WriteAllocation(*stagingResource, data.data(), data.size());
-
-	if (!bStagingBytesWritten)
-	{
-		return {};
-	}
-
-	return stagingResource;
+void VulkanUploadService::RetireStaging(VulkanRenderCommandList& commandList, const VulkanGpuAllocationRecord& destination, std::unique_ptr<VulkanGpuAllocationRecord> staging) noexcept
+{
+	commandList.TrackResource(GetVulkanResourceHandle(destination));
+	commandList.TrackResource(GetVulkanResourceHandle(*staging));
+	m_memoryAllocator.QueueDestroyResource(std::move(staging));
 }
 
 void VulkanUploadService::RecordBufferUpload(
@@ -187,63 +181,6 @@ void VulkanUploadService::RecordBufferUpload(
 
 	const VkDependencyInfo dependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .pNext = nullptr, .bufferMemoryBarrierCount = 1, .pBufferMemoryBarriers = &barrier};
 	vkCmdPipelineBarrier2(commandBuffer, &dependency);
-}
-
-bool VulkanUploadService::ValidateTextureUploadRequest(const RenderCommandList& commandList, const VulkanGpuAllocationRecord* destination, const RhiTextureUploadDesc& textureUpload) const noexcept
-{
-	const bool bTextureUploadRejectedDestination = m_memoryAllocator == nullptr || destination == nullptr;
-	const bool bTextureUploadRejectedImage = bTextureUploadRejectedDestination || (destination->Native.Image == VK_NULL_HANDLE);
-	const bool bUploadRejectedTextureUploadValid = bTextureUploadRejectedImage || (!textureUpload.IsValid());
-	const bool bTextureUploadRejected = bUploadRejectedTextureUploadValid || (commandList.GetBackendApi() != ERhiBackendApi::Vulkan);
-
-	if (bTextureUploadRejected)
-	{
-		return false;
-	}
-
-	const auto& vulkanCommandList = static_cast<const VulkanRenderCommandList&>(commandList);
-	return vulkanCommandList.GetVulkanCommandBuffer() != VK_NULL_HANDLE && vulkanCommandList.IsRecording() && vulkanCommandList.IsCoordinatorRecording();
-}
-
-std::unique_ptr<VulkanGpuAllocationRecord> VulkanUploadService::CreateTextureStagingResource(
-	const RhiTextureUploadDesc& textureUpload,
-	std::wstring_view debugName,
-	std::vector<VkBufferImageCopy>& copyRegions)
-{
-	const std::uint64_t uploadBufferBytes = CalculateTextureUploadBytes(textureUpload);
-
-	const VkBufferCreateInfo uploadBufferCreateInfo{
-		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-		.pNext = nullptr,
-		.flags = 0,
-		.size = uploadBufferBytes,
-		.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-		.queueFamilyIndexCount = 0,
-		.pQueueFamilyIndices = nullptr
-	};
-
-	std::unique_ptr<VulkanGpuAllocationRecord> stagingResource = m_memoryAllocator->CreateBuffer(
-		uploadBufferCreateInfo,
-		RhiMemoryCategory::Upload,
-		RhiMemoryResidencyClass::HostUpload,
-		debugName.empty() ? L"TextureUpload" : debugName);
-
-	if (stagingResource == nullptr || stagingResource->Native.Buffer == VK_NULL_HANDLE)
-	{
-		return {};
-	}
-
-	std::vector<std::uint8_t> uploadBytes(static_cast<std::size_t>(uploadBufferBytes));
-	const bool bTextureCopied = CopyTextureUploadData(textureUpload, uploadBytes, copyRegions);
-	const bool bStagingWritten = bTextureCopied && m_memoryAllocator->WriteAllocation(*stagingResource, uploadBytes.data(), uploadBytes.size());
-
-	if (!bStagingWritten)
-	{
-		return {};
-	}
-
-	return stagingResource;
 }
 
 void VulkanUploadService::RecordTextureUpload(

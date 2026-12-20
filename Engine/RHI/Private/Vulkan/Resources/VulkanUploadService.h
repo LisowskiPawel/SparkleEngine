@@ -31,17 +31,15 @@ private:
 
 	static VkDeviceSize AlignTextureUploadOffset(VkDeviceSize offset) noexcept;
 	static std::uint64_t CalculateTextureUploadBytes(const RhiTextureUploadDesc& textureUpload) noexcept;
-	static bool CopyTextureUploadData(const RhiTextureUploadDesc& textureUpload, std::span<std::uint8_t> destination, std::vector<VkBufferImageCopy>& regions) noexcept;
-	bool ValidateBufferUploadRequest(const RenderCommandList& commandList, const VulkanGpuAllocationRecord* destination, std::span<const std::byte> data) const noexcept;
-	std::unique_ptr<VulkanGpuAllocationRecord> CreateBufferStagingResource(std::span<const std::byte> data, std::wstring_view debugName);
+	static void CopyTextureUploadData(const RhiTextureUploadDesc& textureUpload, std::span<std::uint8_t> destination, std::vector<VkBufferImageCopy>& regions) noexcept;
+	std::unique_ptr<VulkanGpuAllocationRecord> CreateStagingBuffer(VkDeviceSize size, std::wstring_view debugName);
+	void RetireStaging(VulkanRenderCommandList& commandList, const VulkanGpuAllocationRecord& destination, std::unique_ptr<VulkanGpuAllocationRecord> staging) noexcept;
 	static void RecordBufferUpload(
 		VulkanRenderCommandList& commandList,
 		const VulkanGpuAllocationRecord& destination,
 		const VulkanGpuAllocationRecord& stagingResource,
 		std::uint64_t sizeInBytes,
 		ResourceState finalState) noexcept;
-	bool ValidateTextureUploadRequest(const RenderCommandList& commandList, const VulkanGpuAllocationRecord* destination, const RhiTextureUploadDesc& textureUpload) const noexcept;
-	std::unique_ptr<VulkanGpuAllocationRecord> CreateTextureStagingResource(const RhiTextureUploadDesc& textureUpload, std::wstring_view debugName, std::vector<VkBufferImageCopy>& copyRegions);
 	static void RecordTextureUpload(
 		VulkanRenderCommandList& commandList,
 		const VulkanGpuAllocationRecord& destination,
@@ -50,5 +48,5 @@ private:
 		std::span<const VkBufferImageCopy> copyRegions,
 		ResourceState finalState) noexcept;
 
-	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
+	VulkanGpuMemoryAllocator& m_memoryAllocator;
 };
