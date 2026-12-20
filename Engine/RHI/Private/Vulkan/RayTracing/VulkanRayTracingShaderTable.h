@@ -29,14 +29,14 @@ public:
 
 	RhiRayTracingShaderTableRegion GetCallableRegion() const noexcept override { return m_callable; }
 
-	VkDeviceAddress GetDeviceAddress() const noexcept { return m_allocation != nullptr ? m_allocation->BufferDeviceAddress : 0; }
+	VkDeviceAddress GetDeviceAddress() const noexcept { return m_allocation != nullptr ? m_allocation->Native.BufferDeviceAddress : 0; }
 
 private:
 	static std::vector<std::byte> CollectShaderIdentifiers(
-	    const VulkanRayTracingPipeline& pipeline,
-	    std::span<const RhiRayTracingShaderRecord> records,
-	    std::span<const std::byte> groupHandles,
-	    std::uint32_t handleSize);
+		const VulkanRayTracingPipeline& pipeline,
+		std::span<const RhiRayTracingShaderRecord> records,
+		std::span<const std::byte> groupHandles,
+		std::uint32_t handleSize);
 
 	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
 	std::unique_ptr<VulkanGpuAllocationRecord> m_allocation;

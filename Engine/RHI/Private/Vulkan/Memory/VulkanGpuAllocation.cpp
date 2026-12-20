@@ -1,5 +1,3 @@
-#include "Vulkan/VulkanPCH.h"
-
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
@@ -43,13 +41,13 @@ VulkanGpuAllocationRecord* GetVulkanGpuAllocationRecord(RhiOwnedResourceHandle h
 
 RhiResourceHandle GetVulkanResourceHandle(const VulkanGpuAllocationRecord& record) noexcept
 {
-	switch (record.ResourceKind)
+	switch (record.Native.ResourceKind)
 	{
 		case VulkanGpuAllocationResourceKind::Buffer:
-			return RhiResourceHandle{record.Buffer};
+			return RhiResourceHandle{record.Native.Buffer};
 
 		case VulkanGpuAllocationResourceKind::Image:
-			return RhiResourceHandle{record.Image};
+			return RhiResourceHandle{record.Native.Image};
 
 		case VulkanGpuAllocationResourceKind::Unknown:
 		default:

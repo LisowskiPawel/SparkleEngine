@@ -1,11 +1,14 @@
 #pragma once
 
+#include "Resources/RhiResourceDesc.h"
+#include "Resources/RhiResourceHandles.h"
 #include "Vulkan/Memory/VulkanRecordingResource.h"
 
 #include <atomic>
 #include <memory>
 #include <span>
 
+class RhiRecordingResourceLifetime;
 struct VulkanGpuAllocationRecord;
 
 class VulkanRecordingResourceTable final
@@ -38,7 +41,6 @@ private:
 	static const ResourceEntry* FindExactAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept;
 	static const ResourceEntry* FindBufferAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept;
 	static bool AddressEntryPrecedes(const AddressEntry& left, const AddressEntry& right) noexcept;
-	static VulkanRecordingResource BuildResource(const VulkanGpuAllocationRecord& record) noexcept;
 
 	std::atomic<std::shared_ptr<const ReadView>> m_readView;
 };

@@ -33,8 +33,6 @@ public:
 
 	bool IsValid() const noexcept { return m_recording.CommandList != nullptr; }
 
-	bool IsClosed() const noexcept { return m_bClosed; }
-
 	RenderCommandList& GetCommandList() noexcept;
 	void Close() noexcept;
 
@@ -43,12 +41,10 @@ private:
 
 	struct BackendRecording final
 	{
+		const void* RecordingContext = nullptr;
 		void* BackendState = nullptr;
 		RenderCommandList* CommandList = nullptr;
 		ERhiQueueType QueueType = ERhiQueueType::Graphics;
-		std::uint32_t FrameSlot = 0;
-		std::uint32_t ContextIndex = 0;
-		RhiCommandRecordingOwner Owner = {};
 		void (*Begin)(void*) noexcept = nullptr;
 		void (*Close)(void*) noexcept = nullptr;
 		void (*Release)(void*) noexcept = nullptr;

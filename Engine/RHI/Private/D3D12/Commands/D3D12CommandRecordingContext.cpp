@@ -58,12 +58,10 @@ RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType que
 	slot.State = SlotState::Recording;
 
 	const RhiCommandRecordingLeaseAccess::Initialization initialization{
+		.RecordingContext = this,
 		.BackendState = &slot,
 		.CommandList = slot.CommandList.get(),
 		.QueueType = queueType,
-		.FrameSlot = slot.FrameSlot,
-		.ContextIndex = slot.ContextIndex,
-		.Owner = owner,
 		.Begin = &BeginLease,
 		.Close = &CloseLease,
 		.Release = &ReleaseLease
@@ -74,33 +72,25 @@ RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType que
 
 RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
 {
-	if (leases.empty() || leases.size() > MaximumContextsPerFrameQueue)
+	const auto queue = RhiCommandRecordingLeaseAccess::AdmitBatch(leases, this, MaximumContextsPerFrameQueue);
+	if (!queue)
 	{
 		return {};
 	}
 
-	const ERhiQueueType queueType = leases.front().GetQueueType();
 	std::array<CommandSlot*, MaximumContextsPerFrameQueue> slots{};
 	std::array<ID3D12CommandList*, MaximumContextsPerFrameQueue> nativeCommandLists{};
 
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
-		if (!leases[index].IsClosed())
-		{
-			leases[index].Close();
-		}
-
-		CommandSlot* const slot = ConsumeClosedLease(std::move(leases[index]));
-		if (slot == nullptr || slot->QueueType != queueType)
-		{
-			return {};
-		}
+		auto* const slot = static_cast<CommandSlot*>(RhiCommandRecordingLeaseAccess::CloseAndTakeSlot(leases[index]));
+		assert(slot->State == SlotState::Closed);
 
 		slots[index] = slot;
 		nativeCommandLists[index] = slot->NativeCommandList.Get();
 	}
 
-	const RhiSubmissionToken token = m_rhi->SubmitCommandLists(queueType, std::span<ID3D12CommandList* const>(nativeCommandLists.data(), leases.size()), waitTokens);
+	const RhiSubmissionToken token = m_rhi->SubmitCommandLists(*queue, std::span<ID3D12CommandList* const>(nativeCommandLists.data(), leases.size()), waitTokens);
 
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
@@ -235,7 +225,12 @@ void D3D12CommandRecordingContext::WaitForFrameStateRetirement(const QueueFrameS
 
 void D3D12CommandRecordingContext::ResetSlot(CommandSlot& slot) noexcept
 {
-	assert(slot.State != SlotState::Recording);
+	if (slot.State == SlotState::Recording || slot.State == SlotState::Closed)
+	{
+		SPARKLE_DEFINE_LOG_CATEGORY_STATIC(logger, "RHI.D3D12.Commands");
+		const auto message = std::format("Cannot reuse frame {} context {} with an active {} recording lease.", slot.FrameSlot, slot.ContextIndex, RhiQueueTypeToString(slot.QueueType));
+		Diagnostics::Fatal(logger, __FILE__, __LINE__, message);
+	}
 	slot.UploadPage.Reset();
 	slot.RecordingOwner = {};
 	slot.RecordingThread = {};
@@ -290,13 +285,9 @@ void D3D12CommandRecordingContext::ReleaseSlot(CommandSlot& slot) noexcept
 	if (slot.State == SlotState::Closed)
 	{
 		slot.CommandList->ResetTrackedResources();
+		slot.State = SlotState::Available;
 		ResetSlot(slot);
 	}
-}
-
-D3D12CommandRecordingContext::CommandSlot* D3D12CommandRecordingContext::ConsumeClosedLease(RhiCommandRecordingLease&& lease) noexcept
-{
-	return RhiCommandRecordingLeaseAccess::ConsumeClosed<CommandSlot>(std::move(lease), this, SlotState::Closed);
 }
 
 void D3D12CommandRecordingContext::ResolveSubmittedSlot(CommandSlot& slot, RhiSubmissionToken token) noexcept

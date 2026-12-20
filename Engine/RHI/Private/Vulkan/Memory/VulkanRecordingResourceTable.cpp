@@ -9,7 +9,7 @@
 
 struct VulkanRecordingResourceTable::ResourceEntry final
 {
-	VulkanRecordingResource Resource;
+	std::uintptr_t ResourceHandleValue = 0;
 	VulkanGpuAllocationRecord* Record = nullptr;
 	std::size_t PublicationOrder = 0;
 };
@@ -64,7 +64,7 @@ bool VulkanRecordingResourceTable::Resolve(RhiResourceHandle resource, VulkanRec
 		return false;
 	}
 
-	outResource = entry->Resource;
+	outResource = entry->Record->Native;
 	return true;
 }
 
@@ -74,18 +74,18 @@ bool VulkanRecordingResourceTable::Resolve(RhiGpuVirtualAddress address, VulkanR
 	{
 		return false;
 	}
-	if (Resolve(RhiResourceHandle{.Value = reinterpret_cast<void*>(address)}, outResource))
-	{
-		return true;
-	}
-
 	const std::shared_ptr<const ReadView> readView = m_readView.load(std::memory_order_acquire);
 	if (readView == nullptr)
 	{
 		return false;
 	}
 
-	const ResourceEntry* entry = FindExactAddress(*readView, address);
+	const RhiResourceHandle handle{.Value = reinterpret_cast<void*>(address)};
+	const ResourceEntry* entry = FindResourceEntry(*readView, handle);
+	if (entry == nullptr)
+	{
+		entry = FindExactAddress(*readView, address);
+	}
 	if (entry == nullptr)
 	{
 		entry = FindBufferAddress(*readView, address);
@@ -95,7 +95,7 @@ bool VulkanRecordingResourceTable::Resolve(RhiGpuVirtualAddress address, VulkanR
 		return false;
 	}
 
-	outResource = entry->Resource;
+	outResource = entry->Record->Native;
 	return true;
 }
 
@@ -119,7 +119,7 @@ std::shared_ptr<VulkanRecordingResourceTable::ReadView> VulkanRecordingResourceT
 	readView->ResourcesByBufferAddress.reserve(records.size());
 
 	CollectPublishedResources(records, *readView);
-	std::ranges::sort(readView->ResourcesByHandle, {}, [](const ResourceEntry& entry) noexcept { return entry.Resource.ResourceHandleValue; });
+	std::ranges::sort(readView->ResourcesByHandle, {}, &ResourceEntry::ResourceHandleValue);
 
 	BuildAddressProjections(*readView);
 	std::ranges::sort(readView->ResourcesByExactAddress, &AddressEntryPrecedes);
@@ -138,7 +138,8 @@ void VulkanRecordingResourceTable::CollectPublishedResources(std::span<VulkanGpu
 		}
 
 		record->RecordingLifetime.Retain();
-		readView.ResourcesByHandle.push_back(ResourceEntry{.Resource = BuildResource(*record), .Record = record, .PublicationOrder = publicationOrder++});
+		const auto handle = GetVulkanResourceHandle(*record);
+		readView.ResourcesByHandle.push_back({reinterpret_cast<std::uintptr_t>(handle.Value), record, publicationOrder++});
 	}
 }
 
@@ -147,7 +148,7 @@ void VulkanRecordingResourceTable::BuildAddressProjections(ReadView& readView)
 	for (std::size_t resourceIndex = 0; resourceIndex < readView.ResourcesByHandle.size(); ++resourceIndex)
 	{
 		const ResourceEntry& resourceEntry = readView.ResourcesByHandle[resourceIndex];
-		const VulkanRecordingResource& resource = resourceEntry.Resource;
+		const auto& resource = resourceEntry.Record->Native;
 		if (resource.BufferDeviceAddress != 0)
 		{
 			readView.ResourcesByBufferAddress.push_back(
@@ -168,8 +169,8 @@ const VulkanRecordingResourceTable::ResourceEntry* VulkanRecordingResourceTable:
 	}
 
 	const std::uintptr_t resourceValue = reinterpret_cast<std::uintptr_t>(resource.Value);
-	const auto found = std::ranges::lower_bound(readView.ResourcesByHandle, resourceValue, {}, [](const ResourceEntry& entry) noexcept { return entry.Resource.ResourceHandleValue; });
-	return found != readView.ResourcesByHandle.end() && found->Resource.ResourceHandleValue == resourceValue ? &*found : nullptr;
+	const auto found = std::ranges::lower_bound(readView.ResourcesByHandle, resourceValue, {}, &ResourceEntry::ResourceHandleValue);
+	return found != readView.ResourcesByHandle.end() && found->ResourceHandleValue == resourceValue ? &*found : nullptr;
 }
 
 const VulkanRecordingResourceTable::ResourceEntry* VulkanRecordingResourceTable::FindExactAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept
@@ -198,7 +199,7 @@ const VulkanRecordingResourceTable::ResourceEntry* VulkanRecordingResourceTable:
 		}
 
 		const ResourceEntry& resource = readView.ResourcesByHandle[candidate->ResourceIndex];
-		if (address - baseAddress < resource.Resource.ResourceSizeInBytes)
+		if (address - baseAddress < resource.Record->Native.ResourceSizeInBytes)
 		{
 			return &resource;
 		}
@@ -215,23 +216,4 @@ bool VulkanRecordingResourceTable::AddressEntryPrecedes(const AddressEntry& left
 	}
 
 	return left.PublicationOrder < right.PublicationOrder;
-}
-
-VulkanRecordingResource VulkanRecordingResourceTable::BuildResource(const VulkanGpuAllocationRecord& record) noexcept
-{
-	return VulkanRecordingResource{
-		.Buffer = record.Buffer,
-		.Image = record.Image,
-		.AccelerationStructure = record.AccelerationStructure,
-		.DeviceAddress = record.DeviceAddress,
-		.BufferDeviceAddress = record.BufferDeviceAddress,
-		.ResourceHandleValue = reinterpret_cast<std::uintptr_t>(GetVulkanResourceHandle(record).Value),
-		.ResourceSizeInBytes = record.ResourceSizeInBytes,
-		.Format = record.Format,
-		.Extent = record.Extent,
-		.AspectMask = record.AspectMask,
-		.Usage = record.Usage,
-		.AccelerationStructureType = record.AccelerationStructureType,
-		.ResourceKind = record.ResourceKind
-	};
 }

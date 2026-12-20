@@ -9,7 +9,6 @@
 #include "Renderer/Public/RendererAPI.h"
 
 #include <cstdint>
-#include <span>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -26,8 +25,6 @@ struct PassParameterUniformBindingData
 {
 	const void* Data = nullptr;
 	std::uint32_t SizeInBytes = 0;
-
-	bool IsBound() const noexcept { return Data != nullptr && SizeInBytes > 0; }
 };
 
 using PassParameterBindingValue = std::variant<

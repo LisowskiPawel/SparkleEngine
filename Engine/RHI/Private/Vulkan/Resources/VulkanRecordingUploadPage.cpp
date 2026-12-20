@@ -1,5 +1,3 @@
-#include "Vulkan/VulkanPCH.h"
-
 #include "Vulkan/Resources/VulkanRecordingUploadPage.h"
 
 #include "Vulkan/Device/VulkanRhi.h"
@@ -25,8 +23,8 @@ struct VulkanRecordingUploadPage::Page final
 };
 
 VulkanRecordingUploadPage::VulkanRecordingUploadPage(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes) noexcept :
-    m_memoryAllocator(&memoryAllocator),
-    m_capacityInBytes(capacityInBytes)
+	m_memoryAllocator(&memoryAllocator),
+	m_capacityInBytes(capacityInBytes)
 {
 	VkPhysicalDeviceProperties properties{};
 	vkGetPhysicalDeviceProperties(rhi.GetPhysicalDevice(), &properties);
@@ -39,14 +37,15 @@ void VulkanRecordingUploadPage::AddPage(std::uint64_t capacityInBytes)
 	auto page = std::make_unique<Page>();
 
 	const VkBufferCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .size = capacityInBytes,
-	    .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-	    .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-	    .queueFamilyIndexCount = 0,
-	    .pQueueFamilyIndices = nullptr};
+		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.size = capacityInBytes,
+		.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+		.queueFamilyIndexCount = 0,
+		.pQueueFamilyIndices = nullptr
+	};
 
 	page->Buffer = m_memoryAllocator->CreateBuffer(createInfo, RhiMemoryCategory::ConstantBuffer, RhiMemoryResidencyClass::HostUpload, L"Vulkan Recording Upload Page");
 	if (page->Buffer != nullptr)
@@ -86,7 +85,7 @@ RhiGpuVirtualAddress VulkanRecordingUploadPage::AllocateAndCopy(const void* data
 
 	std::uint64_t alignedOffset = (m_offset + m_alignment - 1) & ~(m_alignment - 1);
 	const Page& current = *m_pages[m_pageIndex];
-	const std::uint64_t capacity = current.Buffer != nullptr ? current.Buffer->ResourceSizeInBytes : 0;
+	const std::uint64_t capacity = current.Buffer != nullptr ? current.Buffer->Native.ResourceSizeInBytes : 0;
 	const bool bSlotsFull = current.AllocationCount == current.Allocations.size();
 	const bool bOffsetInvalid = alignedOffset > capacity;
 	const bool bRangeTooLarge = !bOffsetInvalid && sizeInBytes > capacity - alignedOffset;
@@ -100,15 +99,15 @@ RhiGpuVirtualAddress VulkanRecordingUploadPage::AllocateAndCopy(const void* data
 		do
 		{
 			++m_pageIndex;
-		} while (m_pageIndex < m_pages.size() && m_pages[m_pageIndex]->Buffer != nullptr && m_pages[m_pageIndex]->Buffer->ResourceSizeInBytes < sizeInBytes);
+		} while (m_pageIndex < m_pages.size() && m_pages[m_pageIndex]->Buffer != nullptr && m_pages[m_pageIndex]->Buffer->Native.ResourceSizeInBytes < sizeInBytes);
 		if (m_pageIndex == m_pages.size())
 		{
-			AddPage((std::max) (m_capacityInBytes, static_cast<std::uint64_t>(sizeInBytes)));
+			AddPage((std::max)(m_capacityInBytes, static_cast<std::uint64_t>(sizeInBytes)));
 		}
 		alignedOffset = 0;
 	}
 	Page& page = *m_pages[m_pageIndex];
-	if (page.Buffer == nullptr || page.Buffer->Buffer == VK_NULL_HANDLE || page.Buffer->CpuMappedAddress == nullptr)
+	if (page.Buffer == nullptr || page.Buffer->Native.Buffer == VK_NULL_HANDLE || page.Buffer->CpuMappedAddress == nullptr)
 	{
 		return {};
 	}
@@ -142,7 +141,7 @@ bool VulkanRecordingUploadPage::Resolve(RhiGpuVirtualAddress address, VkBuffer& 
 		if (bAligned)
 		{
 			const Page::Allocation& allocation = page.Allocations[(allocationAddress - allocationBegin) / sizeof(Page::Allocation)];
-			buffer = page.Buffer->Buffer;
+			buffer = page.Buffer->Native.Buffer;
 			offset = allocation.Offset;
 			range = allocation.Size;
 			return true;

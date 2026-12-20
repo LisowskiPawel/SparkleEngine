@@ -76,12 +76,10 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::Acquire(ERhiQueueType qu
 	slot.CommandList->SetRecordingOwner(owner);
 
 	const RhiCommandRecordingLeaseAccess::Initialization initialization{
+		.RecordingContext = this,
 		.BackendState = &slot,
 		.CommandList = slot.CommandList.get(),
 		.QueueType = queueType,
-		.FrameSlot = slot.FrameSlot,
-		.ContextIndex = slot.ContextIndex,
-		.Owner = owner,
 		.Begin = &BeginLease,
 		.Close = &CloseLease,
 		.Release = &ReleaseLease
@@ -91,6 +89,7 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::Acquire(ERhiQueueType qu
 }
 
 RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
+	ERhiQueueType queueType,
 	std::span<RhiCommandRecordingLease> leases,
 	std::span<const RhiSubmissionToken> waitTokens,
 	VkSemaphore binaryWaitSemaphore,
@@ -98,27 +97,13 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 	VkSemaphore binarySignalSemaphore) noexcept
 {
 	m_owner.AssertAccess();
-	if (leases.empty() || leases.size() > MaximumContextsPerFrameQueue)
-	{
-		return {};
-	}
-
-	const ERhiQueueType queueType = leases.front().GetQueueType();
 	std::array<CommandSlot*, MaximumContextsPerFrameQueue> slots{};
 	std::array<VkCommandBuffer, MaximumContextsPerFrameQueue> commandBuffers{};
 
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
-		if (!leases[index].IsClosed())
-		{
-			leases[index].Close();
-		}
-
-		CommandSlot* const slot = ConsumeClosedLease(std::move(leases[index]));
-		if (slot == nullptr || slot->QueueType != queueType)
-		{
-			return {};
-		}
+		auto* const slot = static_cast<CommandSlot*>(RhiCommandRecordingLeaseAccess::CloseAndTakeSlot(leases[index]));
+		assert(slot->State == SlotState::Closed);
 
 		slots[index] = slot;
 		commandBuffers[index] = slot->CommandBuffer;
@@ -153,22 +138,6 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::TakeCurrentGraphicsComma
 	m_owner.AssertAccess();
 	QueueFrameState& frameState = GetQueueFrameState(ERhiQueueType::Graphics, frameIndex);
 	return std::move(frameState.CurrentLease);
-}
-
-RhiSubmissionToken VulkanCommandRecordingContext::SubmitCurrentGraphicsCommandList(
-	std::uint32_t frameIndex,
-	std::span<const RhiSubmissionToken> waitTokens,
-	VkSemaphore binaryWaitSemaphore,
-	VkPipelineStageFlags binaryWaitStage,
-	VkSemaphore binarySignalSemaphore) noexcept
-{
-	RhiCommandRecordingLease lease = TakeCurrentGraphicsCommandRecordingLease(frameIndex);
-	if (!lease.IsValid())
-	{
-		return {};
-	}
-
-	return SubmitBatch(std::span(&lease, 1), waitTokens, binaryWaitSemaphore, binaryWaitStage, binarySignalSemaphore);
 }
 
 void VulkanCommandRecordingContext::CancelFrame(std::uint32_t frameIndex) noexcept
@@ -440,11 +409,6 @@ void VulkanCommandRecordingContext::ReleaseSlot(CommandSlot& slot) noexcept
 	{
 		FailOwnershipViolation(slot, "release a recording lease after submission");
 	}
-}
-
-VulkanCommandRecordingContext::CommandSlot* VulkanCommandRecordingContext::ConsumeClosedLease(RhiCommandRecordingLease&& lease) noexcept
-{
-	return RhiCommandRecordingLeaseAccess::ConsumeClosed<CommandSlot>(std::move(lease), this, SlotState::Closed);
 }
 
 void VulkanCommandRecordingContext::ResolveSubmittedSlot(CommandSlot& slot, RhiSubmissionToken token) noexcept

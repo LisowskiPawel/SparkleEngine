@@ -115,7 +115,7 @@ bool VulkanTextureReadback::RecordReadbackCopy(PendingReadback& pending, const R
 		.imageExtent = VkExtent3D{.width = request.Width, .height = request.Height, .depth = 1}
 	};
 
-	vkCmdCopyImageToBuffer(pending.CommandBuffer, sourceImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, pending.Buffer->Buffer, 1, &copyRegion);
+	vkCmdCopyImageToBuffer(pending.CommandBuffer, sourceImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, pending.Buffer->Native.Buffer, 1, &copyRegion);
 	RecordTransition(pending.CommandBuffer, sourceImage, ResourceState::CopySource, request.SourceState);
 	return vkEndCommandBuffer(pending.CommandBuffer) == VK_SUCCESS;
 }

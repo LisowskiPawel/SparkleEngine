@@ -6,70 +6,53 @@
 #include "Renderer/Public/RendererAPI.h"
 
 #include <cstdint>
-#include <array>
-#include <cstddef>
-#include <type_traits>
 
 namespace ShaderParameterFields
 {
-	template <typename THandle, std::size_t ArrayCount> class ResourceArrayField
+	template <typename THandle> class GraphResourceField
 	{
 	public:
-		static_assert(ArrayCount > 0, "Shader parameter field arrays must contain at least one element.");
-
-		using HandleType = THandle;
-		static constexpr std::uint32_t FieldArrayCount = static_cast<std::uint32_t>(ArrayCount);
+		static constexpr std::uint32_t FieldArrayCount = 1;
 		static constexpr bool bUsesGraphResource = true;
 
-		ResourceArrayField() = default;
-
-		template <std::size_t CountValue = ArrayCount, typename = std::enable_if_t<CountValue == 1>> ResourceArrayField& operator=(THandle handle) noexcept
+		GraphResourceField& operator=(THandle handle) noexcept
 		{
-			m_values[0] = handle;
+			m_handle = handle;
 			return *this;
 		}
 
-		void Set(std::size_t index, THandle handle) noexcept { m_values[index] = handle; }
-
-		const THandle& operator[](std::size_t index) const noexcept { return m_values[index]; }
-
-		THandle& operator[](std::size_t index) noexcept { return m_values[index]; }
-
-		const std::array<THandle, ArrayCount>& GetValues() const noexcept { return m_values; }
+		THandle GetHandle() const noexcept { return m_handle; }
 
 	private:
-		std::array<THandle, ArrayCount> m_values = {};
+		THandle m_handle = {};
 	};
 }
 
-template <typename TValue = void, std::size_t ArrayCount = 1> class ShaderTexture2D final : public ShaderParameterFields::ResourceArrayField<FrameGraphTextureHandle, ArrayCount>
+template <typename TValue = void> class ShaderTexture2D final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
 {
 public:
-	using Base = ShaderParameterFields::ResourceArrayField<FrameGraphTextureHandle, ArrayCount>;
+	using Base = ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>;
 	using Semantic = ReadTexture;
 	using ValueType = TValue;
 	using Base::operator=;
-	using Base::Base;
 };
 
-template <typename TValue = void, std::size_t ArrayCount = 1> class ShaderTexture3D final : public ShaderParameterFields::ResourceArrayField<FrameGraphTextureHandle, ArrayCount>
+template <typename TValue = void> class ShaderTexture3D final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
 {
 public:
-	using Base = ShaderParameterFields::ResourceArrayField<FrameGraphTextureHandle, ArrayCount>;
+	using Base = ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>;
 	using Semantic = ReadTexture;
 	using ValueType = TValue;
 	using Base::operator=;
-	using Base::Base;
 };
 
-template <typename TValue = void, std::size_t ArrayCount = 1> class ShaderTextureCube final : public ShaderParameterFields::ResourceArrayField<FrameGraphTextureHandle, ArrayCount>
+template <typename TValue = void> class ShaderTextureCube final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
 {
 public:
-	using Base = ShaderParameterFields::ResourceArrayField<FrameGraphTextureHandle, ArrayCount>;
+	using Base = ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>;
 	using Semantic = ReadTexture;
 	using ValueType = TValue;
 	using Base::operator=;
-	using Base::Base;
 };
 
 class SPARKLE_RENDERER_API ShaderTexture2DSRV final
@@ -143,14 +126,13 @@ private:
 	FrameGraphAccelerationStructureHandle m_handle = FrameGraphAccelerationStructureHandle::Invalid();
 };
 
-template <typename TValue = void, std::size_t ArrayCount = 1> class ShaderRWTexture2D final : public ShaderParameterFields::ResourceArrayField<FrameGraphTextureHandle, ArrayCount>
+template <typename TValue = void> class ShaderRWTexture2D final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
 {
 public:
-	using Base = ShaderParameterFields::ResourceArrayField<FrameGraphTextureHandle, ArrayCount>;
+	using Base = ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>;
 	using Semantic = RWTexture;
 	using ValueType = TValue;
 	using Base::operator=;
-	using Base::Base;
 };
 
 class ShaderRenderTarget final
@@ -195,14 +177,13 @@ private:
 	FrameGraphAttachmentBinding m_binding = {};
 };
 
-template <typename TValue = void, std::size_t ArrayCount = 1> class ShaderBuffer final : public ShaderParameterFields::ResourceArrayField<FrameGraphBufferHandle, ArrayCount>
+template <typename TValue = void> class ShaderBuffer final : public ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>
 {
 public:
-	using Base = ShaderParameterFields::ResourceArrayField<FrameGraphBufferHandle, ArrayCount>;
+	using Base = ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>;
 	using Semantic = ReadBuffer;
 	using ValueType = TValue;
 	using Base::operator=;
-	using Base::Base;
 };
 
 class ShaderBufferDescriptorSRV final
@@ -224,14 +205,13 @@ private:
 	RhiGpuDescriptorHandle m_view{};
 };
 
-template <typename TValue = void, std::size_t ArrayCount = 1> class ShaderRWBuffer final : public ShaderParameterFields::ResourceArrayField<FrameGraphBufferHandle, ArrayCount>
+template <typename TValue = void> class ShaderRWBuffer final : public ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>
 {
 public:
-	using Base = ShaderParameterFields::ResourceArrayField<FrameGraphBufferHandle, ArrayCount>;
+	using Base = ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>;
 	using Semantic = RWBuffer;
 	using ValueType = TValue;
 	using Base::operator=;
-	using Base::Base;
 };
 
 template <typename TValue> class ShaderUniform final
@@ -298,15 +278,8 @@ private:
 	bool m_bIsBound = false;
 };
 
-template <std::size_t ArrayCount> bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::ResourceArrayField<FrameGraphTextureHandle, ArrayCount>& field)
-{
-	return parameterSet.SetTextureArray(name, field.GetValues());
-}
-
-template <std::size_t ArrayCount> bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::ResourceArrayField<FrameGraphBufferHandle, ArrayCount>& field)
-{
-	return parameterSet.SetBufferArray(name, field.GetValues());
-}
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field);
+SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>& field);
 
 SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderTexture2DSRV& field);
 SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderBufferDescriptorSRV& field);

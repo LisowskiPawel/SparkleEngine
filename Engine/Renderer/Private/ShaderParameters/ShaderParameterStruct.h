@@ -8,7 +8,6 @@
 #include "RHI/Public/Shaders/Authoring/ShaderParameterStruct.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <type_traits>
 
 struct FrameUniformData;
@@ -26,21 +25,21 @@ template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::di
 	std::is_same<T, SceneLightingUniformData>,
 	std::is_same<T, SkyUniformData>>;
 
-template <typename TResource, std::size_t ArrayCount = 1> struct ShaderTextureSRVField;
+template <typename TResource> struct ShaderTextureSRVField;
 
-template <std::size_t ArrayCount> struct ShaderTextureSRVField<Texture2D, ArrayCount>
+template <> struct ShaderTextureSRVField<Texture2D>
 {
-	using Type = ShaderTexture2D<void, ArrayCount>;
+	using Type = ShaderTexture2D<>;
 };
 
-template <std::size_t ArrayCount> struct ShaderTextureSRVField<Texture3D, ArrayCount>
+template <> struct ShaderTextureSRVField<Texture3D>
 {
-	using Type = ShaderTexture3D<void, ArrayCount>;
+	using Type = ShaderTexture3D<>;
 };
 
-template <std::size_t ArrayCount> struct ShaderTextureSRVField<TextureCube, ArrayCount>
+template <> struct ShaderTextureSRVField<TextureCube>
 {
-	using Type = ShaderTextureCube<void, ArrayCount>;
+	using Type = ShaderTextureCube<>;
 };
 
 template <typename TResource> struct ShaderTextureUAVField;

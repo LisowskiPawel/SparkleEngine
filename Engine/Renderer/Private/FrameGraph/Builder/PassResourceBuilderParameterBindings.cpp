@@ -35,21 +35,26 @@ void PassResourceBuilder::DeclareGraphBinding(const PassParameterLayout& layout,
 		return;
 	}
 
-	switch (parameter.ResourceDomain)
+	const ResourceUsage usage = GetFrameGraphUsage(parameter);
+	if (const FrameGraphAttachmentBinding* attachment = binding.AsAttachment())
 	{
-		case ShaderParameterResourceDomain::Texture:
-			DeclareTextureBinding(parameter, binding);
-			return;
-		case ShaderParameterResourceDomain::Buffer:
-			DeclareBufferBinding(parameter, binding);
-			return;
-		case ShaderParameterResourceDomain::AccelerationStructure:
-			DeclareAccelerationStructureBinding(parameter, binding);
-			return;
-		default:
-			assert(false);
-			return;
+		const bool bReadOnlyDepth = usage == ResourceUsage::DepthWrite && attachment->DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly;
+		DeclareUsage(attachment->Handle.GetResourceHandle(), bReadOnlyDepth ? ResourceUsage::DepthRead : usage, parameter.Name);
+		return;
 	}
+	if (const FrameGraphAccelerationStructureHandle* accelerationStructure = binding.AsAccelerationStructureHandle())
+	{
+		DeclareUsage(accelerationStructure->GetResourceHandle(), usage, parameter.Name);
+		return;
+	}
+	if (const FrameGraphResourceHandle* resource = binding.AsResource())
+	{
+		DeclareUsage(*resource, usage, parameter.Name);
+		return;
+	}
+
+	const std::string message = std::format("Graph pass '{}' has an incompatible binding for '{}'.", layout.GetDebugName(), parameter.Name);
+	Diagnostics::Fatal(g_passResourceBuilderLogger, __FILE__, __LINE__, message);
 }
 
 ResourceUsage PassResourceBuilder::GetFrameGraphUsage(const PassParameterDesc& parameter) noexcept
@@ -74,58 +79,4 @@ ResourceUsage PassResourceBuilder::GetFrameGraphUsage(const PassParameterDesc& p
 			assert(false);
 			return ResourceUsage::ShaderRead;
 	}
-}
-
-void PassResourceBuilder::DeclareAccelerationStructureBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept
-{
-	const FrameGraphAccelerationStructureHandle* accelerationStructure = binding.AsAccelerationStructureHandle();
-	assert(accelerationStructure != nullptr);
-
-	DeclareResourceHandle(accelerationStructure->GetResourceHandle(), GetFrameGraphUsage(parameter), parameter, 0);
-}
-
-void PassResourceBuilder::DeclareTextureBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept
-{
-	const PassParameterTextureBindingData* textureData = binding.AsTextureData();
-	assert(textureData != nullptr);
-
-	const ResourceUsage usage = parameter.Kind == ShaderParameterSemanticKind::DepthTarget && textureData->IsAttachment()
-		&& textureData->Attachment.DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly
-		? ResourceUsage::DepthRead
-		: GetFrameGraphUsage(parameter);
-
-	if (textureData->IsAttachment())
-	{
-		DeclareResourceHandle(textureData->Attachment.Handle.GetResourceHandle(), usage, parameter, 0);
-		return;
-	}
-	for (std::uint32_t arrayIndex = 0; arrayIndex < static_cast<std::uint32_t>(textureData->Handles.size()); ++arrayIndex)
-	{
-		DeclareResourceHandle(textureData->Handles[arrayIndex].GetResourceHandle(), usage, parameter, arrayIndex);
-	}
-}
-
-void PassResourceBuilder::DeclareBufferBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept
-{
-	const std::vector<FrameGraphBufferHandle>* bufferHandles = binding.AsBufferHandles();
-	assert(bufferHandles != nullptr);
-
-	const ResourceUsage usage = GetFrameGraphUsage(parameter);
-	for (std::uint32_t arrayIndex = 0; arrayIndex < static_cast<std::uint32_t>(bufferHandles->size()); ++arrayIndex)
-	{
-		DeclareResourceHandle((*bufferHandles)[arrayIndex].GetResourceHandle(), usage, parameter, arrayIndex);
-	}
-}
-
-void PassResourceBuilder::DeclareResourceHandle(FrameGraphResourceHandle handle, ResourceUsage usage, const PassParameterDesc& parameter, std::uint32_t arrayIndex) noexcept
-{
-	std::string label = parameter.Name;
-	if (parameter.ArrayCount > 1)
-	{
-		label += "[";
-		label += std::to_string(arrayIndex);
-		label += "]";
-	}
-
-	DeclareUsage(handle, usage, label);
 }

@@ -4,6 +4,16 @@ ShaderTexture2DSRV::ShaderTexture2DSRV() = default;
 ShaderAccelerationStructure::ShaderAccelerationStructure() = default;
 ShaderSamplerSet::ShaderSamplerSet() = default;
 
+bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field)
+{
+	return parameterSet.SetResource(name, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::Texture);
+}
+
+bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>& field)
+{
+	return parameterSet.SetResource(name, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::Buffer);
+}
+
 bool BindParameterField(PassParameterSet& parameterSet, const char* name, const ShaderTexture2DSRV& field)
 {
 	return parameterSet.SetShaderResourceView(name, field.GetDescriptorTable());

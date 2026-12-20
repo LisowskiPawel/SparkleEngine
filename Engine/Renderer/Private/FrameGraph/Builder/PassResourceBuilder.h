@@ -5,7 +5,6 @@
 #include "FrameGraph/ResourceUsage.h"
 #include "ShaderParameters/PassParameterSet.h"
 
-#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -26,10 +25,6 @@ public:
 private:
 	static ResourceUsage GetFrameGraphUsage(const PassParameterDesc& parameter) noexcept;
 	void DeclareGraphBinding(const PassParameterLayout& layout, const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;
-	void DeclareTextureBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;
-	void DeclareBufferBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;
-	void DeclareAccelerationStructureBinding(const PassParameterDesc& parameter, const PassParameterBinding& binding) noexcept;
-	void DeclareResourceHandle(FrameGraphResourceHandle handle, ResourceUsage usage, const PassParameterDesc& parameter, std::uint32_t arrayIndex) noexcept;
 
 	std::vector<PassResourceDeclaration>& m_declarations;
 };

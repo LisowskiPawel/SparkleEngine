@@ -3,7 +3,7 @@
 #include "Resources/RhiResourceHandles.h"
 #include "Memory/RhiMemoryTypes.h"
 #include "Memory/RhiRecordingResourceLifetime.h"
-#include "Vulkan/VulkanIncludes.h"
+#include "Vulkan/Memory/VulkanRecordingResource.h"
 
 #include <cstdint>
 #include <memory>
@@ -15,34 +15,17 @@ struct VmaAllocation_T;
 class VulkanGpuMemoryAllocator;
 struct VulkanGpuMemoryBlockRecord;
 
-enum class VulkanGpuAllocationResourceKind : std::uint8_t
-{
-	Unknown,
-	Buffer,
-	Image,
-};
-
 struct VulkanGpuAllocationRecord final
 {
-	VkBuffer Buffer = VK_NULL_HANDLE;
-	VkImage Image = VK_NULL_HANDLE;
-	VkAccelerationStructureKHR AccelerationStructure = VK_NULL_HANDLE;
-	VkDeviceAddress DeviceAddress = 0;
-	VkDeviceAddress BufferDeviceAddress = 0;
-	VkAccelerationStructureTypeKHR AccelerationStructureType = VK_ACCELERATION_STRUCTURE_TYPE_MAX_ENUM_KHR;
+	VulkanRecordingResource Native;
 	VmaAllocation_T* Allocation = nullptr;
 	VulkanGpuMemoryBlockRecord* ParentMemoryBlock = nullptr;
-	VulkanGpuAllocationResourceKind ResourceKind = VulkanGpuAllocationResourceKind::Unknown;
 	RhiMemoryCategory Category = RhiMemoryCategory::Other;
 	RhiMemoryResidencyClass ResidencyClass = RhiMemoryResidencyClass::DeviceLocal;
 	std::uint64_t UsedBytes = 0;
 	std::uint64_t AllocatedBytes = 0;
 	std::uint64_t ResourceSizeInBytes = 0;
-	VkFormat Format = VK_FORMAT_UNDEFINED;
-	VkExtent3D Extent = {};
-	VkImageAspectFlags AspectMask = 0;
 	VkImageCreateFlags ImageFlags = 0;
-	VkFlags Usage = 0;
 	std::wstring DebugName;
 	VulkanGpuMemoryAllocator* Owner = nullptr;
 	void* CpuMappedAddress = nullptr;

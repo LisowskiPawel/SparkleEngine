@@ -14,10 +14,10 @@
 #include <vector>
 
 std::vector<std::byte> VulkanRayTracingShaderTable::CollectShaderIdentifiers(
-    const VulkanRayTracingPipeline& pipeline,
-    std::span<const RhiRayTracingShaderRecord> records,
-    std::span<const std::byte> groupHandles,
-    std::uint32_t handleSize)
+	const VulkanRayTracingPipeline& pipeline,
+	std::span<const RhiRayTracingShaderRecord> records,
+	std::span<const std::byte> groupHandles,
+	std::uint32_t handleSize)
 {
 	if (handleSize == 0 || records.size() > std::numeric_limits<std::size_t>::max() / handleSize)
 	{
@@ -63,30 +63,31 @@ static std::vector<std::byte> QueryShaderGroupHandles(VulkanRhi& rhi, const Vulk
 }
 
 static std::unique_ptr<VulkanGpuAllocationRecord> UploadShaderTable(
-    VulkanGpuMemoryAllocator& memoryAllocator,
-    std::span<const std::byte> bytes,
-    const RhiRayTracingCapabilities& capabilities,
-    const wchar_t* debugName)
+	VulkanGpuMemoryAllocator& memoryAllocator,
+	std::span<const std::byte> bytes,
+	const RhiRayTracingCapabilities& capabilities,
+	const wchar_t* debugName)
 {
 	const VkBufferCreateInfo bufferInfo{
-	    .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .size = bytes.size(),
-	    .usage = VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
-	    .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-	    .queueFamilyIndexCount = 0,
-	    .pQueueFamilyIndices = nullptr};
+		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.size = bytes.size(),
+		.usage = VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+		.queueFamilyIndexCount = 0,
+		.pQueueFamilyIndices = nullptr
+	};
 
 	std::unique_ptr<VulkanGpuAllocationRecord> allocation = memoryAllocator.CreateBuffer(
-	    bufferInfo,
-	    RhiMemoryCategory::RayTracing,
-	    RhiMemoryResidencyClass::HostUpload,
-	    debugName != nullptr ? std::wstring_view(debugName) : std::wstring_view(L"RHI_RayTracingShaderTable"),
-	    capabilities.ShaderTableAlignmentInBytes);
+		bufferInfo,
+		RhiMemoryCategory::RayTracing,
+		RhiMemoryResidencyClass::HostUpload,
+		debugName != nullptr ? std::wstring_view(debugName) : std::wstring_view(L"RHI_RayTracingShaderTable"),
+		capabilities.ShaderTableAlignmentInBytes);
 
-	const bool bTableBufferAvailableBuffer = allocation != nullptr && allocation->Buffer != VK_NULL_HANDLE;
-	const bool bTableBufferAvailable = bTableBufferAvailableBuffer && (allocation->BufferDeviceAddress != 0);
+	const bool bTableBufferAvailableBuffer = allocation != nullptr && allocation->Native.Buffer != VK_NULL_HANDLE;
+	const bool bTableBufferAvailable = bTableBufferAvailableBuffer && (allocation->Native.BufferDeviceAddress != 0);
 	const bool bTableBytesWritten = bTableBufferAvailable && memoryAllocator.WriteAllocation(*allocation, bytes.data(), bytes.size());
 
 	if (!bTableBytesWritten)
@@ -97,8 +98,8 @@ static std::unique_ptr<VulkanGpuAllocationRecord> UploadShaderTable(
 }
 
 VulkanRayTracingShaderTable::VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RayTracingShaderTableDesc& desc) :
-    RayTracingShaderTable(desc),
-    m_memoryAllocator(&memoryAllocator)
+	RayTracingShaderTable(desc),
+	m_memoryAllocator(&memoryAllocator)
 {
 	const auto* pipeline = dynamic_cast<const VulkanRayTracingPipeline*>(desc.Pipeline);
 	const RhiRayTracingCapabilities capabilities = rhi.GetRayTracingCapabilities();
@@ -109,10 +110,11 @@ VulkanRayTracingShaderTable::VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanG
 	const std::vector<std::byte> groupHandles = QueryShaderGroupHandles(rhi, *pipeline, capabilities);
 
 	const RhiRayTracingShaderTablePackingRules packingRules{
-	    .IdentifierSizeInBytes = capabilities.ShaderGroupHandleSizeInBytes,
-	    .RecordAlignmentInBytes = capabilities.ShaderTableRecordAlignmentInBytes,
-	    .TableAlignmentInBytes = capabilities.ShaderTableAlignmentInBytes,
-	    .MaximumRecordStrideInBytes = capabilities.MaxShaderTableRecordStrideInBytes};
+		.IdentifierSizeInBytes = capabilities.ShaderGroupHandleSizeInBytes,
+		.RecordAlignmentInBytes = capabilities.ShaderTableRecordAlignmentInBytes,
+		.TableAlignmentInBytes = capabilities.ShaderTableAlignmentInBytes,
+		.MaximumRecordStrideInBytes = capabilities.MaxShaderTableRecordStrideInBytes
+	};
 
 	std::vector<std::byte> bytes;
 	const auto appendRegion = [&](std::span<const RhiRayTracingShaderRecord> records)

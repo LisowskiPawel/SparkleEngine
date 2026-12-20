@@ -1,6 +1,7 @@
 #include "Commands/RhiCommandRecordingLease.h"
 #include "Commands/RhiCommandRecordingLeaseAccess.h"
 
+#include <algorithm>
 #include <cassert>
 #include <utility>
 
@@ -75,27 +76,31 @@ RhiCommandRecordingLease RhiCommandRecordingLeaseAccess::Create(const Initializa
 	return lease;
 }
 
-// The move-only lease is transferred field-wise and reset to prevent a second release.
-// NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved)
-RhiCommandRecordingLeaseBackendState RhiCommandRecordingLeaseAccess::Consume(RhiCommandRecordingLease&& lease) noexcept
+std::optional<ERhiQueueType> RhiCommandRecordingLeaseAccess::AdmitBatch(
+	std::span<const RhiCommandRecordingLease> leases,
+	const void* recordingContext,
+	std::size_t capacity) noexcept
 {
-	RhiCommandRecordingLeaseBackendState state{
-		.State = lease.m_recording.BackendState,
-		.CommandList = lease.m_recording.CommandList,
-		.QueueType = lease.m_recording.QueueType,
-		.FrameSlot = lease.m_recording.FrameSlot,
-		.ContextIndex = lease.m_recording.ContextIndex,
-		.Owner = lease.m_recording.Owner,
-		.bClosed = lease.m_bClosed
+	if (leases.empty() || leases.size() > capacity)
+	{
+		return std::nullopt;
+	}
+
+	const ERhiQueueType queue = leases.front().GetQueueType();
+	const auto matches = [recordingContext, queue](const RhiCommandRecordingLease& lease)
+	{
+		const auto& recording = lease.m_recording;
+		return lease.IsValid() && recording.RecordingContext == recordingContext && recording.QueueType == queue;
 	};
-	lease.m_recording = {};
-	lease.m_bClosed = false;
-	return state;
+	return std::ranges::all_of(leases, matches) ? std::optional{queue} : std::nullopt;
 }
 
-bool RhiCommandRecordingLeaseAccess::Matches(const RhiCommandRecordingLeaseBackendState& state, const RhiCommandRecordingLeaseBackendState& expected) noexcept
+void* RhiCommandRecordingLeaseAccess::CloseAndTakeSlot(RhiCommandRecordingLease& lease) noexcept
 {
-	return state.State == expected.State && state.CommandList == expected.CommandList && state.QueueType == expected.QueueType && state.FrameSlot == expected.FrameSlot
-		&& state.ContextIndex == expected.ContextIndex && state.Owner.PartitionIndex == expected.Owner.PartitionIndex && state.Owner.TaskIdentity == expected.Owner.TaskIdentity
-		&& state.bClosed == expected.bClosed;
+	assert(lease.IsValid());
+	lease.Close();
+	void* const slot = lease.m_recording.BackendState;
+	lease.m_recording = {};
+	lease.m_bClosed = false;
+	return slot;
 }

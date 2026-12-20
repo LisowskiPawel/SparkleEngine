@@ -105,7 +105,7 @@ RhiOwnedResourceHandle VulkanTlasServices::CreateTlasInstanceBuffer(const RhiRay
 		RhiMemoryResidencyClass::HostUpload,
 		debugName.empty() ? L"RayTracingTlasInstanceBuffer" : debugName);
 
-	const bool bInstanceBufferAvailable = record != nullptr && record->Buffer != VK_NULL_HANDLE;
+	const bool bInstanceBufferAvailable = record != nullptr && record->Native.Buffer != VK_NULL_HANDLE;
 	const bool bInstancesWritten = bInstanceBufferAvailable && m_memoryAllocator->WriteAllocation(*record, nativeInstances.data(), static_cast<std::size_t>(sizeInBytes));
 
 	if (!bInstancesWritten)

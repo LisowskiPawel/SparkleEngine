@@ -2,57 +2,15 @@
 
 #include "Commands/RhiCommandRecordingLease.h"
 
-#include <cstdint>
-#include <utility>
-
-struct RhiCommandRecordingLeaseBackendState final
-{
-	void* State = nullptr;
-	RenderCommandList* CommandList = nullptr;
-	ERhiQueueType QueueType = ERhiQueueType::Graphics;
-	std::uint32_t FrameSlot = 0;
-	std::uint32_t ContextIndex = 0;
-	RhiCommandRecordingOwner Owner = {};
-	bool bClosed = false;
-};
+#include <optional>
+#include <span>
 
 class RhiCommandRecordingLeaseAccess final
 {
 public:
 	using Initialization = RhiCommandRecordingLease::BackendRecording;
+
 	static RhiCommandRecordingLease Create(const Initialization& initialization) noexcept;
-	static RhiCommandRecordingLeaseBackendState Consume(RhiCommandRecordingLease&& lease) noexcept;
-	static bool Matches(const RhiCommandRecordingLeaseBackendState& state, const RhiCommandRecordingLeaseBackendState& expected) noexcept;
-
-	template <typename Slot, typename RecordingContext, typename SlotState>
-	static Slot* ConsumeClosed(RhiCommandRecordingLease&& lease, RecordingContext* recordingContext, SlotState closedState) noexcept
-	{
-		const RhiCommandRecordingLeaseBackendState leaseState = Consume(std::move(lease));
-		auto* const slot = static_cast<Slot*>(leaseState.State);
-		const bool bSlotOwnedOwner = slot != nullptr && slot->Owner == recordingContext;
-		const bool bSlotOwned = bSlotOwnedOwner && (slot->State == closedState);
-		if (!bSlotOwned)
-		{
-			return nullptr;
-		}
-
-		const RhiCommandRecordingLeaseBackendState expected{
-			.State = slot,
-			.CommandList = slot->CommandList.get(),
-			.QueueType = slot->QueueType,
-			.FrameSlot = slot->FrameSlot,
-			.ContextIndex = slot->ContextIndex,
-			.Owner = slot->RecordingOwner,
-			.bClosed = true
-		};
-
-		const bool bLeaseMatches = Matches(leaseState, expected);
-
-		if (!bLeaseMatches)
-		{
-			return nullptr;
-		}
-
-		return slot;
-	}
+	static std::optional<ERhiQueueType> AdmitBatch(std::span<const RhiCommandRecordingLease> leases, const void* recordingContext, std::size_t capacity) noexcept;
+	static void* CloseAndTakeSlot(RhiCommandRecordingLease& lease) noexcept;
 };

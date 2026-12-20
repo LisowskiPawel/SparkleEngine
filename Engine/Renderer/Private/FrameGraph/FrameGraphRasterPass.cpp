@@ -1,23 +1,22 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraph.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Pipeline/RasterPassRenderState.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 
-static const PassParameterTextureBindingData& ResolveRasterAttachmentBinding(const PassParameterSet& parameters, std::uint32_t parameterIndex)
+static const FrameGraphAttachmentBinding& ResolveRasterAttachmentBinding(const PassParameterSet& parameters, std::uint32_t parameterIndex)
 {
 	const PassParameterBinding* const binding = parameters.GetBinding(parameterIndex);
-	const PassParameterTextureBindingData* const texture = binding != nullptr ? binding->AsTextureData() : nullptr;
-	if (texture == nullptr || !texture->IsAttachment())
+	const FrameGraphAttachmentBinding* const attachment = binding != nullptr ? binding->AsAttachment() : nullptr;
+	if (attachment == nullptr)
 	{
 		throw Diagnostics::Error("Raster pass attachment is not fully declared through the graph.");
 	}
-	if (texture->Attachment.Store == FrameGraphAttachmentStoreAction::Discard)
+	if (attachment->Store == FrameGraphAttachmentStoreAction::Discard)
 	{
 		throw Diagnostics::Error("Raster attachment discard is not supported by the current graph execution contract.");
 	}
-	return *texture;
+	return *attachment;
 }
 
 static const FrameGraphTextureDesc& ResolveRasterAttachmentDescription(const FrameGraphResourceRegistry& resources, const FrameGraphAttachmentBinding& attachment)
@@ -69,15 +68,15 @@ static FrameGraphRasterPass CollectRasterAttachments(const PassParameterLayout& 
 			continue;
 		}
 
-		const PassParameterTextureBindingData& texture = ResolveRasterAttachmentBinding(parameters, index);
-		const FrameGraphTextureDesc& desc = ResolveRasterAttachmentDescription(resources, texture.Attachment);
+		const FrameGraphAttachmentBinding& attachment = ResolveRasterAttachmentBinding(parameters, index);
+		const FrameGraphTextureDesc& desc = ResolveRasterAttachmentDescription(resources, attachment);
 		if (parameter.Kind == ShaderParameterSemanticKind::RenderTarget)
 		{
-			AddColorAttachment(result, texture.Attachment, desc);
+			AddColorAttachment(result, attachment, desc);
 			continue;
 		}
 
-		AddDepthStencilAttachment(result, texture.Attachment, desc);
+		AddDepthStencilAttachment(result, attachment, desc);
 	}
 	return result;
 }

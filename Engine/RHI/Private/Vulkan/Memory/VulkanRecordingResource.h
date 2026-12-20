@@ -1,9 +1,15 @@
 #pragma once
 
-#include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <cstdint>
+
+enum class VulkanGpuAllocationResourceKind : std::uint8_t
+{
+	Unknown,
+	Buffer,
+	Image,
+};
 
 struct VulkanRecordingResource final
 {
@@ -12,7 +18,6 @@ struct VulkanRecordingResource final
 	VkAccelerationStructureKHR AccelerationStructure = VK_NULL_HANDLE;
 	VkDeviceAddress DeviceAddress = 0;
 	VkDeviceAddress BufferDeviceAddress = 0;
-	std::uintptr_t ResourceHandleValue = 0;
 	std::uint64_t ResourceSizeInBytes = 0;
 	VkFormat Format = VK_FORMAT_UNDEFINED;
 	VkExtent3D Extent = {};

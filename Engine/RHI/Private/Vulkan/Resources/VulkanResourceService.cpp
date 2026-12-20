@@ -8,9 +8,9 @@
 #include "Vulkan/VulkanTypeConversions.h"
 
 VulkanResourceService::VulkanResourceService(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
-    m_rhi(rhi),
-    m_memoryAllocator(memoryAllocator),
-    m_capabilities(capabilities)
+	m_rhi(rhi),
+	m_memoryAllocator(memoryAllocator),
+	m_capabilities(capabilities)
 {
 }
 
@@ -20,11 +20,11 @@ VulkanResourceService::~VulkanResourceService() noexcept
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(
-    const RhiTextureResourceDesc& desc,
-    ResourceState initialState,
-    RhiMemoryCategory category,
-    RhiMemoryResidencyClass residencyClass,
-    std::wstring_view debugName)
+	const RhiTextureResourceDesc& desc,
+	ResourceState initialState,
+	RhiMemoryCategory category,
+	RhiMemoryResidencyClass residencyClass,
+	std::wstring_view debugName)
 {
 	(void) initialState;
 	if (!RhiContract::IsTextureResourceDescUsable(m_capabilities, desc))
@@ -38,11 +38,11 @@ RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateBufferResource(
-    const RhiBufferResourceDesc& desc,
-    ResourceState initialState,
-    RhiMemoryCategory category,
-    RhiMemoryResidencyClass residencyClass,
-    std::wstring_view debugName)
+	const RhiBufferResourceDesc& desc,
+	ResourceState initialState,
+	RhiMemoryCategory category,
+	RhiMemoryResidencyClass residencyClass,
+	std::wstring_view debugName)
 {
 	(void) initialState;
 	if (desc.SizeInBytes == 0)
@@ -101,7 +101,7 @@ RhiGpuVirtualAddress VulkanResourceService::GetResourceGpuVirtualAddress(RhiOwne
 	{
 		return 0;
 	}
-	return record->DeviceAddress != 0 ? record->DeviceAddress : reinterpret_cast<std::uint64_t>(record->Buffer);
+	return record->Native.DeviceAddress != 0 ? record->Native.DeviceAddress : reinterpret_cast<std::uint64_t>(record->Native.Buffer);
 }
 
 RhiResourceAllocationInfo VulkanResourceService::GetTextureAllocationInfo(const RhiTextureResourceDesc& desc) const noexcept
@@ -114,10 +114,11 @@ RhiResourceAllocationInfo VulkanResourceService::GetTextureAllocationInfo(const 
 	const VkImageCreateInfo imageCreateInfo = VulkanTypeConversions::BuildTextureCreateInfo(desc);
 
 	const VkDeviceImageMemoryRequirements requirementsInfo{
-	    .sType = VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS,
-	    .pNext = nullptr,
-	    .pCreateInfo = &imageCreateInfo,
-	    .planeAspect = static_cast<VkImageAspectFlagBits>(0)};
+		.sType = VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS,
+		.pNext = nullptr,
+		.pCreateInfo = &imageCreateInfo,
+		.planeAspect = static_cast<VkImageAspectFlagBits>(0)
+	};
 
 	VkMemoryRequirements2 memoryRequirements{.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
 	vkGetDeviceImageMemoryRequirements(m_rhi.GetDevice(), &requirementsInfo, &memoryRequirements);
@@ -162,10 +163,10 @@ void VulkanResourceService::ReleaseTransientMemoryBlock(RhiOwnedMemoryBlockHandl
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateAliasingTextureResource(
-    RhiOwnedMemoryBlockHandle memoryBlock,
-    std::uint64_t memoryBlockOffset,
-    const RhiTransientTextureAllocationDesc& desc,
-    std::wstring_view debugName)
+	RhiOwnedMemoryBlockHandle memoryBlock,
+	std::uint64_t memoryBlockOffset,
+	const RhiTransientTextureAllocationDesc& desc,
+	std::wstring_view debugName)
 {
 	(void) desc.InitialState;
 	(void) desc.ClearValue;
@@ -187,10 +188,10 @@ RhiOwnedResourceHandle VulkanResourceService::CreateAliasingTextureResource(
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateAliasingBufferResource(
-    RhiOwnedMemoryBlockHandle memoryBlock,
-    std::uint64_t memoryBlockOffset,
-    const RhiTransientBufferAllocationDesc& desc,
-    std::wstring_view debugName)
+	RhiOwnedMemoryBlockHandle memoryBlock,
+	std::uint64_t memoryBlockOffset,
+	const RhiTransientBufferAllocationDesc& desc,
+	std::wstring_view debugName)
 {
 	(void) desc.InitialState;
 	if (desc.ResourceDesc.SizeInBytes == 0)
@@ -217,12 +218,12 @@ bool VulkanResourceService::SupportsUnorderedAccess(RhiResourceHandle resource) 
 		return false;
 	}
 
-	switch (record->ResourceKind)
+	switch (record->Native.ResourceKind)
 	{
 		case VulkanGpuAllocationResourceKind::Image:
-			return (record->Usage & VK_IMAGE_USAGE_STORAGE_BIT) != 0;
+			return (record->Native.Usage & VK_IMAGE_USAGE_STORAGE_BIT) != 0;
 		case VulkanGpuAllocationResourceKind::Buffer:
-			return (record->Usage & VK_BUFFER_USAGE_STORAGE_BUFFER_BIT) != 0;
+			return (record->Native.Usage & VK_BUFFER_USAGE_STORAGE_BUFFER_BIT) != 0;
 		case VulkanGpuAllocationResourceKind::Unknown:
 		default:
 			return false;

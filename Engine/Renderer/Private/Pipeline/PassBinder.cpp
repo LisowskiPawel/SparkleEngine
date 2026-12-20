@@ -129,19 +129,9 @@ static void BindResourceTable(const BindingRequest& request, bool bReadWrite)
 		return;
 	}
 
-	if (const PassParameterTextureBindingData* textureData = request.Parameters->AsTextureData())
-	{
-		Require(!textureData->IsAttachment(), "Graph attachments cannot be bound as shader resource tables.");
-		Require(textureData->Handles.size() == 1, "Texture binding must contain exactly one resource.");
-		const RhiGpuDescriptorHandle view = bReadWrite ? request.Resources.ResolveUnorderedAccessView(textureData->Handles[0]) : request.Resources.ResolveShaderResourceView(textureData->Handles[0]);
-		BindDescriptorTable(request.CommandList, request.Binding, view, request.BindPoint);
-		return;
-	}
-
-	const std::vector<FrameGraphBufferHandle>* bufferHandles = request.Parameters->AsBufferHandles();
-	Require(bufferHandles != nullptr, bReadWrite ? "Read-write resource binding has incompatible parameter data." : "Read-only resource binding has incompatible parameter data.");
-	Require(bufferHandles->size() == 1, "Buffer binding must contain exactly one resource.");
-	const RhiGpuDescriptorHandle view = bReadWrite ? request.Resources.ResolveUnorderedAccessView(bufferHandles->front()) : request.Resources.ResolveShaderResourceView(bufferHandles->front());
+	const FrameGraphResourceHandle* resource = request.Parameters->AsResource();
+	Require(resource != nullptr, bReadWrite ? "Read-write resource binding has incompatible parameter data." : "Read-only resource binding has incompatible parameter data.");
+	const RhiGpuDescriptorHandle view = bReadWrite ? request.Resources.ResolveUnorderedAccessView(*resource) : request.Resources.ResolveShaderResourceView(*resource);
 	BindDescriptorTable(request.CommandList, request.Binding, view, request.BindPoint);
 }
 

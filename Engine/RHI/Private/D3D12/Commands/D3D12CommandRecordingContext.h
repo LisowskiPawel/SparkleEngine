@@ -83,7 +83,6 @@ private:
 	void BeginSlot(CommandSlot& slot) noexcept;
 	void CloseSlot(CommandSlot& slot) noexcept;
 	void ReleaseSlot(CommandSlot& slot) noexcept;
-	CommandSlot* ConsumeClosedLease(RhiCommandRecordingLease&& lease) noexcept;
 	void ResolveSubmittedSlot(CommandSlot& slot, RhiSubmissionToken token) noexcept;
 
 	static void BeginLease(void* state) noexcept;

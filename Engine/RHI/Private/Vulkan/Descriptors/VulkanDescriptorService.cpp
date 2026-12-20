@@ -98,10 +98,10 @@ void VulkanDescriptorService::PublishRecordingReadView() noexcept
 				RecordingImageResource{
 					.ResourceHandleValue = reinterpret_cast<std::uintptr_t>(record.Image),
 					.Image = record.Image,
-					.Format = allocation != nullptr ? allocation->Format : VulkanTypeConversions::ToVkFormat(record.Format),
-					.Extent = allocation != nullptr ? allocation->Extent : record.Extent,
+					.Format = allocation != nullptr ? allocation->Native.Format : VulkanTypeConversions::ToVkFormat(record.Format),
+					.Extent = allocation != nullptr ? allocation->Native.Extent : record.Extent,
 					.AspectMask = aspectMask,
-					.Usage = allocation != nullptr ? allocation->Usage : record.Usage
+					.Usage = allocation != nullptr ? allocation->Native.Usage : record.Usage
 				});
 		}
 	}
@@ -280,9 +280,9 @@ NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiR
 	const VulkanResourceStateMapping stateMapping = VulkanTypeConversions::ToResourceStateMapping(state);
 	const RhiResourceViewDesc viewDesc{.Kind = record->Kind, .Resource = RhiResourceHandle{record->Image}, .Format = record->Format, .Texture = record->Texture};
 	const VkImageAspectFlags aspectMask = ResolveViewAspectMask(viewDesc);
-	const VkExtent3D extent = allocation != nullptr ? allocation->Extent : record->Extent;
-	const VkFormat format = allocation != nullptr && allocation->Format != VK_FORMAT_UNDEFINED ? allocation->Format : VulkanTypeConversions::ToVkFormat(record->Format);
-	const VkImageUsageFlags allocationUsage = allocation != nullptr ? allocation->Usage : 0;
+	const VkExtent3D extent = allocation != nullptr ? allocation->Native.Extent : record->Extent;
+	const VkFormat format = allocation != nullptr && allocation->Native.Format != VK_FORMAT_UNDEFINED ? allocation->Native.Format : VulkanTypeConversions::ToVkFormat(record->Format);
+	const VkImageUsageFlags allocationUsage = allocation != nullptr ? allocation->Native.Usage : 0;
 	const VkImageUsageFlags usage = allocationUsage != 0 ? allocationUsage : record->Usage;
 
 	return NativeTextureViewInfo{
@@ -376,7 +376,6 @@ bool VulkanDescriptorService::ResolveRegisteredImageResource(RhiResourceHandle r
 
 	outResource = VulkanRecordingResource{
 		.Image = image,
-		.ResourceHandleValue = resourceHandleValue,
 		.Format = format,
 		.Extent = extent,
 		.AspectMask = aspectMask,

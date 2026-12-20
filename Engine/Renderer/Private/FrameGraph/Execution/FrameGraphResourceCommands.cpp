@@ -148,24 +148,9 @@ NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(Frame
 	return nativeView;
 }
 
-RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveShaderResourceView(FrameGraphTextureHandle handle) const noexcept
+RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept
 {
 	return m_frameGraph.ResolveShaderResourceView(handle);
-}
-
-RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveShaderResourceView(FrameGraphBufferHandle handle) const noexcept
-{
-	return m_frameGraph.ResolveShaderResourceView(handle.GetResourceHandle());
-}
-
-RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveUnorderedAccessView(FrameGraphTextureHandle handle) const noexcept
-{
-	return ResolveUnorderedAccessView(handle.GetResourceHandle());
-}
-
-RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveUnorderedAccessView(FrameGraphBufferHandle handle) const noexcept
-{
-	return ResolveUnorderedAccessView(handle.GetResourceHandle());
 }
 
 RhiResourceHandle FrameGraphResourceCommands::ResolveAccelerationStructure(FrameGraphAccelerationStructureHandle handle) const noexcept

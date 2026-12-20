@@ -1,5 +1,7 @@
 #include "Vulkan/Commands/VulkanFrameSubmission.h"
 
+#include "Commands/RhiCommandRecordingLeaseAccess.h"
+
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 #include "Vulkan/Device/VulkanRhi.h"
@@ -38,14 +40,14 @@ void VulkanFrameSubmission::ResetPresentation() noexcept
 
 RhiSubmissionToken VulkanFrameSubmission::SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
 {
-	if (leases.empty())
+	const auto queue = RhiCommandRecordingLeaseAccess::AdmitBatch(leases, &m_commandContext, VulkanCommandRecordingContext::MaximumContextsPerFrameQueue);
+	if (!queue)
 	{
 		return {};
 	}
 
-	const ERhiQueueType queueType = leases.front().GetQueueType();
-	const auto waits = ResolveSubmissionWaits(queueType, ConsumeQueueWaits(queueType, waitTokens));
-	return m_commandContext.SubmitBatch(leases, waits.GetTokens(), waits.AcquireSemaphore, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+	const auto waits = ResolveSubmissionWaits(*queue, ConsumeQueueWaits(*queue, waitTokens));
+	return m_commandContext.SubmitBatch(*queue, leases, waits.GetTokens(), waits.AcquireSemaphore);
 }
 
 VulkanFrameSubmission::SubmissionWaits VulkanFrameSubmission::ResolveSubmissionWaits(ERhiQueueType queueType, const RhiSubmissionState& state) noexcept
@@ -125,17 +127,25 @@ RhiSubmissionState VulkanFrameSubmission::ConsumePresentationWaits() noexcept
 
 RhiSubmissionToken VulkanFrameSubmission::SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept
 {
-	const auto waits = ResolveSubmissionWaits(ERhiQueueType::Graphics, ConsumeQueueWaits(ERhiQueueType::Graphics, waitTokens));
-	return m_commandContext.SubmitCurrentGraphicsCommandList(m_currentFrameIndex, waits.GetTokens(), waits.AcquireSemaphore);
+	auto lease = m_commandContext.TakeCurrentGraphicsCommandRecordingLease(m_currentFrameIndex);
+	return SubmitBatch(std::span(&lease, 1), waitTokens);
 }
 
 bool VulkanFrameSubmission::SubmitAndPresent() noexcept
 {
+	auto lease = m_commandContext.TakeCurrentGraphicsCommandRecordingLease(m_currentFrameIndex);
+	if (!lease.IsValid())
+	{
+		ResetPresentation();
+		return false;
+	}
+
 	const VkSemaphore renderFinishedSemaphore = m_swapChain.GetCurrentRenderFinishedSemaphore();
 	const auto waits = ResolveSubmissionWaits(ERhiQueueType::Graphics, ConsumePresentationWaits());
 
-	const RhiSubmissionToken frameToken = m_commandContext.SubmitCurrentGraphicsCommandList(
-		m_currentFrameIndex,
+	const RhiSubmissionToken frameToken = m_commandContext.SubmitBatch(
+		ERhiQueueType::Graphics,
+		std::span(&lease, 1),
 		waits.GetTokens(),
 		waits.AcquireSemaphore,
 		VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,

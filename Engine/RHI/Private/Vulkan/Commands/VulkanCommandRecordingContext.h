@@ -37,6 +37,7 @@ public:
 	void BeginFrame(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept;
 	RhiSubmissionToken SubmitBatch(
+		ERhiQueueType queueType,
 		std::span<RhiCommandRecordingLease> leases,
 		std::span<const RhiSubmissionToken> waitTokens = {},
 		VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
@@ -44,12 +45,6 @@ public:
 		VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
 	RenderCommandList& BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease(std::uint32_t frameIndex) noexcept;
-	RhiSubmissionToken SubmitCurrentGraphicsCommandList(
-		std::uint32_t frameIndex,
-		std::span<const RhiSubmissionToken> waitTokens = {},
-		VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
-		VkPipelineStageFlags binaryWaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-		VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
 	void CancelFrame(std::uint32_t frameIndex) noexcept;
 
 	RenderCommandList& GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
@@ -102,7 +97,6 @@ private:
 	void BeginSlot(CommandSlot& slot) noexcept;
 	void CloseSlot(CommandSlot& slot) noexcept;
 	void ReleaseSlot(CommandSlot& slot) noexcept;
-	CommandSlot* ConsumeClosedLease(RhiCommandRecordingLease&& lease) noexcept;
 	void ResolveSubmittedSlot(CommandSlot& slot, RhiSubmissionToken token) noexcept;
 	void DestroySlots() noexcept;
 
