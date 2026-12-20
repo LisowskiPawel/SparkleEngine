@@ -1,6 +1,8 @@
 #include "Settings/Rendering/RenderingSettingsPanel.h"
 
 #include "Core/Public/Strings/StringUtils.h"
+#include "Renderer/Public/Settings/EngineRenderingSettings.h"
+#include "Settings/EngineRenderingSettingsController.h"
 #include "Settings/Rendering/ExposureSettingsEditor.h"
 #include "Settings/Rendering/RenderingSettingsUi.h"
 
