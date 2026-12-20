@@ -18,11 +18,11 @@ struct IDXGIAdapter;
 
 class RhiRecordingResourceLifetime;
 
-class D3D12GpuMemoryAllocator final
+class D3D12GpuMemoryAllocator final : public RenderMemoryDiagnostics
 {
 public:
 	explicit D3D12GpuMemoryAllocator(IDXGIAdapter* adapter, ID3D12Device* device) noexcept;
-	~D3D12GpuMemoryAllocator() noexcept;
+	~D3D12GpuMemoryAllocator() noexcept override;
 
 	D3D12GpuMemoryAllocator(const D3D12GpuMemoryAllocator&) = delete;
 	D3D12GpuMemoryAllocator& operator=(const D3D12GpuMemoryAllocator&) = delete;
@@ -30,7 +30,7 @@ public:
 	D3D12GpuMemoryAllocator& operator=(D3D12GpuMemoryAllocator&&) = delete;
 
 	void SetCurrentFrameIndex(std::uint32_t frameIndex) noexcept;
-	RhiMemoryUsageSnapshot CreateMemoryUsageSnapshot() const;
+	RhiMemoryUsageSnapshot GetLatestMemorySnapshot() const override;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateTexture(
 		const D3D12_RESOURCE_DESC& resourceDesc,
 		D3D12_RESOURCE_STATES initialState,

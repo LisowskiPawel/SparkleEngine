@@ -67,7 +67,7 @@ void LevelInstallation::InstallMesh(ECS::GameWorldState& state, std::uint32_t sc
 	for (const auto& mapping : mappings)
 	{
 		const auto material = resources.BindMaterial(MaterialHandle(mapping.materialAssetIndex), sceneIdentity);
-		m_variantBindings.push_back({.Variant = mapping.variantIndex, .Entity = entity, .Material = material, .BaseMaterial = mesh.View.Material});
+		state.m_variantBindings.push_back({.Variant = mapping.variantIndex, .Entity = entity, .Material = material, .BaseMaterial = mesh.View.Material});
 	}
 }
 
@@ -75,9 +75,9 @@ void LevelInstallation::Finish(ECS::GameWorldState& state)
 {
 	auto& payload = *m_package;
 	auto& resources = state.m_resources;
-	state.m_animationEvaluation.Prepare(state.m_registry.Meshes.GetComponents(), state.GetMeshBindings(), std::move(payload.animations), resources);
+	state.m_animationEvaluation.Prepare(state.m_meshes.GetComponents(), state.GetMeshBindings(), std::move(payload.animations), resources);
 	state.m_meshInstanceGroups = std::move(payload.meshInstanceGroups);
-	resources.MaterialVariants.Set(std::move(payload.materialVariantNames), std::move(m_variantBindings));
+	state.m_materialVariants.Names = std::move(payload.materialVariantNames);
 
 	state.WriteSkyEnvironment(std::move(payload.sky));
 }

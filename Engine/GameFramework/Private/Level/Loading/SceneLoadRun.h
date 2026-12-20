@@ -22,7 +22,7 @@ namespace Assets
 	class SceneLoadRun final
 	{
 	public:
-		SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, LevelDesc level);
+		SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level);
 		~SceneLoadRun() noexcept;
 		void Start();
 		void Cancel() noexcept;
@@ -49,7 +49,8 @@ namespace Assets
 		std::exception_ptr FirstFailure() const noexcept;
 
 		std::stop_token m_parentStop;
-		LevelDesc m_level;
+		// LevelSession keeps the registry document stable until both workers settle.
+		const LevelDesc& m_level;
 		std::stop_source m_cancel;
 		std::optional<Files::FileSetReadScope> m_publication;
 		CookedAssetAllocationBudget m_allocationBudget;

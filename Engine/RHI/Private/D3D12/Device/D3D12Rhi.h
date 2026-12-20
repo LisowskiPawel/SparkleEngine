@@ -9,12 +9,12 @@
 #include <span>
 
 #include "Commands/RhiQueue.h"
-#include "Device/RenderHardwareInterface.h"
 #include "Interop/RhiInterposerHooks.h"
 #include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
 
 using Microsoft::WRL::ComPtr;
 
+class RenderMessageDiagnostics;
 struct RhiDiagnosticMessage;
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
@@ -50,17 +50,16 @@ public:
 
 	void WaitForIdle() noexcept;
 	bool IsValidationEnabled() const noexcept;
-	bool SupportsDebugMessages() const noexcept;
+	RenderMessageDiagnostics* GetMessageDiagnostics() noexcept;
 	bool TryPopDebugMessage(RhiDiagnosticMessage& outMessage) noexcept;
-	void ClearDebugMessages() noexcept;
 	bool SupportsCrashDiagnostics() const noexcept;
 
 	bool IsInterposerActive() const noexcept { return m_bInterposerActive; }
 
 	void CollectCrashDiagnostics() noexcept;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	void ObserveGpuCrash(HRESULT result) noexcept;
-#endif
+	#endif
 
 	void CheckShaderModel6Support() const noexcept;
 	RhiRayTracingCapabilities GetRayTracingCapabilities() const noexcept;
@@ -93,9 +92,9 @@ private:
 	ComPtr<ID3D12CommandQueue> CreateInterposerGraphicsQueue() noexcept;
 	void DisableInterposer() noexcept;
 
-#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<D3D12DebugLayer> m_debugLayer;
-#endif
+	#endif
 
 	ComPtr<IDXGIFactory7> m_dxgiFactory = nullptr;
 	ComPtr<IDXGIAdapter1> m_adapter = nullptr;

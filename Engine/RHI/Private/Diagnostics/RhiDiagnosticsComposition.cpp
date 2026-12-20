@@ -1,8 +1,6 @@
-#include "PCH.h"
-
 #include "Diagnostics/RhiDiagnosticsComposition.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Diagnostics/GpuCrash/GpuCrashSession.h"
+#include "Diagnostics/GpuCrash/GpuCrashSession.h"
 #endif
 
 #include <utility>
@@ -11,24 +9,24 @@ class RhiDiagnosticsComposition final : public RenderDiagnostics
 {
 public:
 	RhiDiagnosticsComposition(
-	    std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
-	    std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
-	    std::unique_ptr<RenderMessageDiagnostics> messageDiagnostics,
-	    std::unique_ptr<RenderMemoryDiagnostics> memoryDiagnostics) noexcept :
-	    m_objectDiagnostics(std::move(objectDiagnostics)),
-	    m_timingDiagnostics(std::move(timingDiagnostics)),
-	    m_messageDiagnostics(std::move(messageDiagnostics)),
-	    m_memoryDiagnostics(std::move(memoryDiagnostics))
+		std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
+		std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
+		RenderMessageDiagnostics* messageDiagnostics,
+		RenderMemoryDiagnostics& memoryDiagnostics) noexcept :
+		m_objectDiagnostics(std::move(objectDiagnostics)),
+		m_timingDiagnostics(std::move(timingDiagnostics)),
+		m_messageDiagnostics(messageDiagnostics),
+		m_memoryDiagnostics(memoryDiagnostics)
 	{
 	}
 
 	bool RequiresBaselineScopes() const noexcept override
 	{
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 		return GpuCrashSession::Current() != nullptr;
-#else
+		#else
 		return false;
-#endif
+		#endif
 	}
 
 	RenderObjectDiagnostics& GetObjectDiagnostics() noexcept override { return *m_objectDiagnostics; }
@@ -47,30 +45,30 @@ public:
 
 	RenderMessageDiagnostics* GetMessageDiagnostics() noexcept override
 	{
-		return m_messageDiagnostics != nullptr && m_messageDiagnostics->SupportsDebugMessages() ? m_messageDiagnostics.get() : nullptr;
+		return m_messageDiagnostics != nullptr && m_messageDiagnostics->SupportsDebugMessages() ? m_messageDiagnostics : nullptr;
 	}
 
 	const RenderMessageDiagnostics* GetMessageDiagnostics() const noexcept override
 	{
-		return m_messageDiagnostics != nullptr && m_messageDiagnostics->SupportsDebugMessages() ? m_messageDiagnostics.get() : nullptr;
+		return m_messageDiagnostics != nullptr && m_messageDiagnostics->SupportsDebugMessages() ? m_messageDiagnostics : nullptr;
 	}
 
-	RenderMemoryDiagnostics* GetMemoryDiagnostics() noexcept override { return m_memoryDiagnostics.get(); }
+	RenderMemoryDiagnostics* GetMemoryDiagnostics() noexcept override { return &m_memoryDiagnostics; }
 
-	const RenderMemoryDiagnostics* GetMemoryDiagnostics() const noexcept override { return m_memoryDiagnostics.get(); }
+	const RenderMemoryDiagnostics* GetMemoryDiagnostics() const noexcept override { return &m_memoryDiagnostics; }
 
 private:
 	std::unique_ptr<RenderObjectDiagnostics> m_objectDiagnostics;
 	std::unique_ptr<RenderTimingDiagnostics> m_timingDiagnostics;
-	std::unique_ptr<RenderMessageDiagnostics> m_messageDiagnostics;
-	std::unique_ptr<RenderMemoryDiagnostics> m_memoryDiagnostics;
+	RenderMessageDiagnostics* m_messageDiagnostics;
+	RenderMemoryDiagnostics& m_memoryDiagnostics;
 };
 
 std::unique_ptr<RenderDiagnostics> CreateRhiDiagnosticsComposition(
-    std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
-    std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
-    std::unique_ptr<RenderMessageDiagnostics> messageDiagnostics,
-    std::unique_ptr<RenderMemoryDiagnostics> memoryDiagnostics)
+	std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
+	std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
+	RenderMessageDiagnostics* messageDiagnostics,
+	RenderMemoryDiagnostics& memoryDiagnostics)
 {
-	return std::make_unique<RhiDiagnosticsComposition>(std::move(objectDiagnostics), std::move(timingDiagnostics), std::move(messageDiagnostics), std::move(memoryDiagnostics));
+	return std::make_unique<RhiDiagnosticsComposition>(std::move(objectDiagnostics), std::move(timingDiagnostics), messageDiagnostics, memoryDiagnostics);
 }

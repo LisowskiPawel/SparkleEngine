@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Diagnostics/RendererMemoryMonitor.h"
 
 #include "RHI/Public/Diagnostics/RhiDiagnostics.h"
@@ -7,7 +5,7 @@
 #include <utility>
 
 RendererMemoryMonitor::RendererMemoryMonitor(RenderDiagnostics& diagnostics, std::uint32_t pollIntervalFrames) noexcept :
-    m_diagnostics(diagnostics)
+	m_diagnostics(diagnostics)
 {
 	m_latestSnapshot.PollIntervalFrames = pollIntervalFrames;
 }
@@ -22,7 +20,7 @@ void RendererMemoryMonitor::Tick(std::uint64_t frameIndex)
 	}
 
 	RenderMemoryDiagnostics* memoryDiagnostics = m_diagnostics.GetMemoryDiagnostics();
-	if (memoryDiagnostics == nullptr || !memoryDiagnostics->SupportsBudgetQueries())
+	if (memoryDiagnostics == nullptr)
 	{
 		m_latestSnapshot.bAvailable = false;
 		m_latestSnapshot.LastPollFrame = frameIndex;
@@ -45,13 +43,14 @@ void RendererMemoryMonitor::Tick(std::uint64_t frameIndex)
 		overallPressure = MaxPressure(overallPressure, pressure);
 
 		snapshot.CategoryPressure.push_back(
-		    RendererMemoryCategoryPressure{
-		        .Category = categoryStats.Category,
-		        .ResidencyClass = categoryStats.ResidencyClass,
-		        .UsedBytes = categoryStats.UsedBytes,
-		        .BudgetBytes = categoryStats.BudgetBytes,
-		        .BudgetUsageRatio = budgetUsageRatio,
-		        .Pressure = pressure});
+			RendererMemoryCategoryPressure{
+				.Category = categoryStats.Category,
+				.ResidencyClass = categoryStats.ResidencyClass,
+				.UsedBytes = categoryStats.UsedBytes,
+				.BudgetBytes = categoryStats.BudgetBytes,
+				.BudgetUsageRatio = budgetUsageRatio,
+				.Pressure = pressure
+			});
 	}
 
 	snapshot.OverallPressure = overallPressure;
@@ -90,8 +89,8 @@ bool RendererMemoryMonitor::IsAtLeast(RendererMemoryPressureLevel value, Rendere
 }
 
 TextureStreamingMemoryPolicySnapshot RendererMemoryMonitor::BuildTextureStreamingPolicy(
-    RendererMemoryPressureLevel overallPressure,
-    const std::vector<RendererMemoryCategoryPressure>& categoryPressure)
+	RendererMemoryPressureLevel overallPressure,
+	const std::vector<RendererMemoryCategoryPressure>& categoryPressure)
 {
 	RendererMemoryPressureLevel texturePressure = RendererMemoryPressureLevel::Normal;
 	for (const RendererMemoryCategoryPressure& pressure : categoryPressure)
@@ -108,11 +107,12 @@ TextureStreamingMemoryPolicySnapshot RendererMemoryMonitor::BuildTextureStreamin
 	const bool bPreferMipDemotion = bTextureAtPressure || IsAtLeast(overallPressure, RendererMemoryPressureLevel::Critical);
 
 	return TextureStreamingMemoryPolicySnapshot{
-	    .OverallPressure = overallPressure,
-	    .TexturePressure = texturePressure,
-	    .bShouldConserveTextureMemory = bConserveTextureMemory,
-	    .bShouldPreferMipDemotion = bPreferMipDemotion,
-	    .bShouldBlockMipPromotion = IsAtLeast(texturePressure, RendererMemoryPressureLevel::Critical)};
+		.OverallPressure = overallPressure,
+		.TexturePressure = texturePressure,
+		.bShouldConserveTextureMemory = bConserveTextureMemory,
+		.bShouldPreferMipDemotion = bPreferMipDemotion,
+		.bShouldBlockMipPromotion = IsAtLeast(texturePressure, RendererMemoryPressureLevel::Critical)
+	};
 }
 
 SceneMemoryReport RendererMemoryMonitor::BuildSceneMemoryReport(const RhiMemoryUsageSnapshot& memoryUsage)

@@ -1,4 +1,3 @@
-#include "Vulkan/VulkanPCH.h"
 #include "Vulkan/Device/VulkanCapabilities.h"
 
 #include "Vulkan/Device/VulkanRhi.h"
@@ -7,7 +6,7 @@
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Shaders/ShaderTarget.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
 static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) noexcept
@@ -40,20 +39,21 @@ static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) n
 static RhiDiagnosticsCapabilities DescribeDiagnostics(const VulkanRhi& rhi, const RenderDiagnostics& diagnostics) noexcept
 {
 	const RenderMemoryDiagnostics* const memory = diagnostics.GetMemoryDiagnostics();
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	const bool bSupportsCrashDiagnostics = VulkanGpuCrash::SupportsCheckpoints();
-#else
+	#else
 	constexpr bool bSupportsCrashDiagnostics = false;
-#endif
+	#endif
 	return RhiDiagnosticsCapabilities{
-	    .bValidationEnabled = rhi.IsValidationEnabled(),
-	    .bSupportsObjectNames = rhi.GetSetDebugUtilsObjectName() != nullptr,
-	    .bSupportsGpuEvents = rhi.GetDebugEventFunctions().SupportsScopes(),
-	    .bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
-	    .bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
-	    .bSupportsCrashDiagnostics = bSupportsCrashDiagnostics,
-	    .bSupportsMemoryDiagnostics = memory != nullptr,
-	    .bSupportsMemoryBudgetQueries = memory != nullptr && memory->SupportsBudgetQueries()};
+		.bValidationEnabled = rhi.IsValidationEnabled(),
+		.bSupportsObjectNames = rhi.GetSetDebugUtilsObjectName() != nullptr,
+		.bSupportsGpuEvents = rhi.GetDebugEventFunctions().SupportsScopes(),
+		.bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
+		.bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
+		.bSupportsCrashDiagnostics = bSupportsCrashDiagnostics,
+		.bSupportsMemoryDiagnostics = memory != nullptr,
+		.bSupportsMemoryBudgetQueries = memory != nullptr
+	};
 }
 
 RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain, const RenderDiagnostics& diagnostics, bool bHasCommandRecordingContext) noexcept
@@ -66,23 +66,26 @@ RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapCha
 	capabilities.RuntimeShaderBinaryFormat = ShaderBinaryFormat::SpirV;
 
 	capabilities.BindingLimits = RhiBindingLimits{
-	    .MaxDescriptorSets = properties.limits.maxBoundDescriptorSets,
-	    .MaxShaderResourceDescriptors = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages + properties.limits.maxDescriptorSetUniformBuffers
-	        + properties.limits.maxDescriptorSetStorageBuffers,
-	    .MaxSamplerDescriptors = properties.limits.maxDescriptorSetSamplers,
-	    .MaxDescriptorTableEntries = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages,
-	    .MaxPushConstantBytes = properties.limits.maxPushConstantsSize};
+		.MaxDescriptorSets = properties.limits.maxBoundDescriptorSets,
+		.MaxShaderResourceDescriptors = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages + properties.limits.maxDescriptorSetUniformBuffers
+		+ properties.limits.maxDescriptorSetStorageBuffers,
+		.MaxSamplerDescriptors = properties.limits.maxDescriptorSetSamplers,
+		.MaxDescriptorTableEntries = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages,
+		.MaxPushConstantBytes = properties.limits.maxPushConstantsSize
+	};
 
 	capabilities.DescriptorIndexing = RhiDescriptorIndexingCapabilities{
-	    .bNonUniformSampledImages = rhi.GetFeatureStatus().bNonUniformSampledImagesEnabled,
-	    .bSupportsPartiallyBoundDescriptorArrays = rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays};
+		.bNonUniformSampledImages = rhi.GetFeatureStatus().bNonUniformSampledImagesEnabled,
+		.bSupportsPartiallyBoundDescriptorArrays = rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays
+	};
 
 	capabilities.UploadReadback = RhiUploadReadbackCapabilities{.bSupportsBufferUpload = true, .bSupportsTextureUpload = true, .bSupportsReadback = true};
 
 	capabilities.Presentation = RhiPresentationCapabilities{
-	    .BackBufferCount = swapChain.GetBackBufferCount(),
-	    .MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight(),
-	    .Throttle = ERhiPresentationThrottle::SwapChainImageAcquisition};
+		.BackBufferCount = swapChain.GetBackBufferCount(),
+		.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight(),
+		.Throttle = ERhiPresentationThrottle::SwapChainImageAcquisition
+	};
 
 	for (std::size_t index = 0; index < capabilities.FormatSupport.size(); ++index)
 	{

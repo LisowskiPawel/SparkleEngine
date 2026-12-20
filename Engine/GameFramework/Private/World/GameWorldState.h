@@ -5,7 +5,9 @@
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
 #include "GameFramework/Public/Scene/Camera/CameraNavigationSettings.h"
 #include "GameFramework/Public/World/WorldEditCommand.h"
-#include "World/ECS/EntityRegistry.h"
+#include "GameFramework/Public/World/WorldMaterialVariantView.h"
+#include "GameFramework/Public/World/WorldReadView.h"
+#include "World/ECS/ComponentStorage.h"
 #include "World/Resources/LevelResources.h"
 #include "World/SceneMeshInstanceData.h"
 
@@ -28,7 +30,6 @@ namespace ECS
 
 		std::span<const MeshInstance> GetMeshBindings() const noexcept { return m_meshBindings; }
 
-		void WriteMeshMaterial(EntityId entity, MaterialHandle material);
 		bool ApplyEdit(WorldEditPayload payload);
 		bool ExecuteSystems(enkiTaskScheduler* scheduler, std::uint32_t sceneIdentity, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
 		void PublishReadView();
@@ -48,6 +49,15 @@ namespace ECS
 			bool bPendingUpdate = true;
 		};
 
+		struct MaterialVariantBinding final
+		{
+			MaterialVariantIndex Variant;
+			EntityId Entity;
+			MaterialHandle Material;
+			MaterialHandle BaseMaterial;
+		};
+
+		EntityId CreateEntity();
 		void AddCamera(SceneCameraEntry&& entry, bool bActive);
 		void AddLight(SceneLightDesc&& desc);
 		EntityId AddMesh(SceneMeshInstanceData instance);
@@ -65,7 +75,11 @@ namespace ECS
 		void ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept;
 
 		LevelResources m_resources;
-		EntityRegistry m_registry;
+		ComponentStorage<WorldCameraReadData> m_cameras;
+		ComponentStorage<WorldLightReadData> m_lights;
+		ComponentStorage<WorldMeshReadData> m_meshes;
+		WorldMaterialVariantView m_materialVariants;
+		std::vector<MaterialVariantBinding> m_variantBindings;
 		std::unique_ptr<LevelInstallation> m_installation;
 		AnimationEvaluationStorage m_animationEvaluation;
 		std::vector<MeshInstance> m_meshBindings;
@@ -73,6 +87,7 @@ namespace ECS
 		std::vector<SceneMeshInstanceGroupKind> m_meshInstanceGroups;
 		std::optional<SkyEnvironment> m_skyEnvironment;
 		std::atomic<std::shared_ptr<const WorldReadView::Storage>> m_publishedReadView;
+		EntityId::Slot m_nextEntitySlot = 0;
 		EntityId m_activeCamera;
 		bool m_bSkyChanged = false;
 	};

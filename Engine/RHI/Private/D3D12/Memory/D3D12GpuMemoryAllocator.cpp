@@ -55,7 +55,7 @@ void D3D12GpuMemoryAllocator::SetCurrentFrameIndex(std::uint32_t frameIndex) noe
 	m_impl->allocator->SetCurrentFrameIndex(frameIndex);
 }
 
-RhiMemoryUsageSnapshot D3D12GpuMemoryAllocator::CreateMemoryUsageSnapshot() const
+RhiMemoryUsageSnapshot D3D12GpuMemoryAllocator::GetLatestMemorySnapshot() const
 {
 	m_owner.AssertAccess();
 	RhiMemoryUsageSnapshot snapshot;

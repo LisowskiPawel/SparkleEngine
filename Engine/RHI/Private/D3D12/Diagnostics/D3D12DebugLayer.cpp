@@ -4,11 +4,11 @@
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 
-  #include "Core/Public/Formatting/HexFormat.h"
+#include "Core/Public/Formatting/HexFormat.h"
 
-  #include <algorithm>
-  #include <cstring>
-  #include <optional>
+#include <algorithm>
+#include <cstring>
+#include <optional>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12DiagnosticsLogger, "RHI.D3D12.Diagnostics");
 
@@ -108,12 +108,12 @@ D3D12DebugLayer::D3D12DebugLayer(bool bEnableValidation, bool bEnableDred)
 
 D3D12DebugLayer::~D3D12DebugLayer() noexcept
 {
-  #if ENGINE_GPU_VALIDATION
+	#if ENGINE_GPU_VALIDATION
 	if (m_bEnabledDXGILeakTracking)
 	{
 		m_dxgiDebug->DisableLeakTrackingForThread();
 	}
-  #endif
+	#endif
 	m_messages.clear();
 	m_infoQueue.Reset();
 	m_d3d12Debug.Reset();
@@ -143,7 +143,7 @@ bool D3D12DebugLayer::SupportsDebugMessages() const noexcept
 	return m_infoQueue != nullptr;
 }
 
-bool D3D12DebugLayer::TryPopMessage(RhiDiagnosticMessage& outMessage)
+bool D3D12DebugLayer::TryPopMessage(RhiDiagnosticMessage& outMessage) noexcept
 {
 	if (!SupportsDebugMessages() && m_messages.empty())
 	{
@@ -209,7 +209,7 @@ void D3D12DebugLayer::InitD3D12Debug()
 	m_d3d12Debug->EnableDebugLayer();
 }
 
-  #if ENGINE_GPU_VALIDATION
+#if ENGINE_GPU_VALIDATION
 void D3D12DebugLayer::InitDXGIDebug() noexcept
 {
 	const HRESULT result = DXGIGetDebugInterface1(0, IID_PPV_ARGS(m_dxgiDebug.GetAddressOf()));
@@ -270,7 +270,7 @@ void D3D12DebugLayer::ReportLiveDXGIObjects() noexcept
 		SPDLOG_LOGGER_WARN(g_d3d12DiagnosticsLogger, "DXGI live-object report failed with HRESULT {}.", FormatHRESULT(result));
 	}
 }
-  #endif
+#endif
 
 void D3D12DebugLayer::DrainStoredMessages()
 {
@@ -280,7 +280,7 @@ void D3D12DebugLayer::DrainStoredMessages()
 	}
 
 	const UINT64 numMessages = m_infoQueue->GetNumStoredMessagesAllowedByRetrievalFilter();
-	const UINT64 messagesToRead = (std::min) (numMessages, MaximumStoredMessages);
+	const UINT64 messagesToRead = (std::min)(numMessages, MaximumStoredMessages);
 	bool bTruncated = numMessages > messagesToRead;
 	for (UINT64 messageIndex = 0; messageIndex < messagesToRead; ++messageIndex)
 	{
@@ -303,10 +303,11 @@ void D3D12DebugLayer::DrainStoredMessages()
 	if (bTruncated)
 	{
 		m_messages.push_back(
-		    RhiDiagnosticMessage{
-		        .Severity = ERhiDiagnosticMessageSeverity::Warning,
-		        .Category = ERhiDiagnosticMessageCategory::Driver,
-		        .Text = "D3D12 validation messages truncated to 256 entries of at most 64 KiB."});
+			RhiDiagnosticMessage{
+				.Severity = ERhiDiagnosticMessageSeverity::Warning,
+				.Category = ERhiDiagnosticMessageCategory::Driver,
+				.Text = "D3D12 validation messages truncated to 256 entries of at most 64 KiB."
+			});
 	}
 
 	m_infoQueue->ClearStoredMessages();

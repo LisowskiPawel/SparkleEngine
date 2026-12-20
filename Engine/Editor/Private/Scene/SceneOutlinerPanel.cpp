@@ -66,7 +66,6 @@ void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry
 	const auto& selection = entry.Selection;
 	ImGui::PushID(static_cast<int>(selection.Type));
 	ImGui::PushID(static_cast<int>(selection.Entity.GetSlot()));
-	ImGui::PushID(static_cast<int>(selection.Entity.GetGeneration()));
 
 	static const std::string visible = EditorGlyphs::Label(EditorGlyphs::EyeVisible, "###Visibility");
 	static const std::string hidden = EditorGlyphs::Label(EditorGlyphs::EyeHidden, "###Visibility");
@@ -98,7 +97,6 @@ void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry
 	}
 	ImGui::SetItemTooltip("%.*s (%s)", static_cast<int>(label.size()), label.data(), entry.TypeLabel);
 
-	ImGui::PopID();
 	ImGui::PopID();
 	ImGui::PopID();
 }

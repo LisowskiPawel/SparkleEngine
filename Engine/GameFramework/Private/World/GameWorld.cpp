@@ -64,5 +64,5 @@ WorldReadView GameWorld::AcquireReadView() const noexcept
 
 WorldMaterialVariantView GameWorld::CaptureMaterialVariants() const
 {
-	return HasPublishedLevel() ? m_state->m_resources.MaterialVariants.CaptureView() : WorldMaterialVariantView{};
+	return HasPublishedLevel() ? m_state->m_materialVariants : WorldMaterialVariantView{};
 }

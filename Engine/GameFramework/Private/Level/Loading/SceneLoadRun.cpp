@@ -15,9 +15,9 @@
 
 namespace Assets
 {
-	SceneLoadRun::SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, LevelDesc level) :
+	SceneLoadRun::SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level) :
 		m_parentStop(parentStop),
-		m_level(std::move(level)),
+		m_level(level),
 		m_package(std::make_unique<SceneLoadPackage>()),
 		m_ranges{
 			{
@@ -27,9 +27,9 @@ namespace Assets
 		}
 	{
 		m_package->authoredLightCount = m_level.lights.size();
-		m_package->lights = std::move(m_level.lights);
+		m_package->lights = m_level.lights;
 		m_package->cameras.push_back({.name = "Scene Camera", .desc = m_level.cameraDesc});
-		m_package->sky = std::move(m_level.sky);
+		m_package->sky = m_level.sky;
 	}
 
 	void SceneLoadRun::Start()

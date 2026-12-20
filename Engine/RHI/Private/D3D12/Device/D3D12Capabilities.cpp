@@ -36,15 +36,16 @@ static RhiDiagnosticsCapabilities DescribeDiagnostics(const D3D12Rhi& rhi, const
 {
 	const RenderMemoryDiagnostics* const memory = diagnostics.GetMemoryDiagnostics();
 	return RhiDiagnosticsCapabilities{
-	    .bValidationEnabled = rhi.IsValidationEnabled(),
-	    .bSupportsObjectNames = true,
-	    .bSupportsGpuEvents = SPARKLE_RHI_WITH_D3D12_PIX_EVENTS != 0,
-	    .bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
-	    .bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
-	    .bSupportsLiveObjectReports = rhi.IsValidationEnabled(),
-	    .bSupportsCrashDiagnostics = rhi.SupportsCrashDiagnostics(),
-	    .bSupportsMemoryDiagnostics = memory != nullptr,
-	    .bSupportsMemoryBudgetQueries = memory != nullptr && memory->SupportsBudgetQueries()};
+		.bValidationEnabled = rhi.IsValidationEnabled(),
+		.bSupportsObjectNames = true,
+		.bSupportsGpuEvents = SPARKLE_RHI_WITH_D3D12_PIX_EVENTS != 0,
+		.bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
+		.bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
+		.bSupportsLiveObjectReports = rhi.IsValidationEnabled(),
+		.bSupportsCrashDiagnostics = rhi.SupportsCrashDiagnostics(),
+		.bSupportsMemoryDiagnostics = memory != nullptr,
+		.bSupportsMemoryBudgetQueries = memory != nullptr
+	};
 }
 
 RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain, const RenderDiagnostics& diagnostics) noexcept
@@ -54,19 +55,21 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain,
 	capabilities.RuntimeShaderBinaryFormat = ShaderBinaryFormat::Dxil;
 
 	capabilities.BindingLimits = RhiBindingLimits{
-	    .MaxDescriptorSets = 1,
-	    .MaxShaderResourceDescriptors = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
-	    .MaxSamplerDescriptors = D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE,
-	    .MaxDescriptorTableEntries = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
-	    .MaxPushConstantBytes = 256};
+		.MaxDescriptorSets = 1,
+		.MaxShaderResourceDescriptors = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
+		.MaxSamplerDescriptors = D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE,
+		.MaxDescriptorTableEntries = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
+		.MaxPushConstantBytes = 256
+	};
 
 	capabilities.DescriptorIndexing = RhiDescriptorIndexingCapabilities{.bNonUniformSampledImages = true, .bSupportsPartiallyBoundDescriptorArrays = true};
 	capabilities.UploadReadback = RhiUploadReadbackCapabilities{.bSupportsBufferUpload = true, .bSupportsTextureUpload = true, .bSupportsReadback = true};
 
 	capabilities.Presentation = RhiPresentationCapabilities{
-	    .BackBufferCount = swapChain.GetBackBufferCount(),
-	    .MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight(),
-	    .Throttle = ERhiPresentationThrottle::FrameLatencyWaitableObject};
+		.BackBufferCount = swapChain.GetBackBufferCount(),
+		.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight(),
+		.Throttle = ERhiPresentationThrottle::FrameLatencyWaitableObject
+	};
 
 	for (std::size_t index = 0; index < capabilities.FormatSupport.size(); ++index)
 	{

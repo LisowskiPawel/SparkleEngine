@@ -1,11 +1,9 @@
 #pragma once
 
 #include "Level/Loading/SceneLoadPackage.h"
-#include "World/Resources/MaterialVariantResourceStore.h"
 
 #include <cstdint>
 #include <memory>
-#include <vector>
 
 namespace ECS
 {
@@ -25,7 +23,6 @@ private:
 	void Finish(ECS::GameWorldState& state);
 
 	std::unique_ptr<Assets::SceneLoadPackage> m_package;
-	std::vector<MaterialVariantBinding> m_variantBindings;
 	std::size_t m_nextMesh = 0;
 	std::size_t m_nextCamera = 0;
 	std::size_t m_nextLight = 0;

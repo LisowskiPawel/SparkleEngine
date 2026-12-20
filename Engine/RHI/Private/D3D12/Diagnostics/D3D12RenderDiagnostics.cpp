@@ -1,7 +1,7 @@
 #include "PCH.h"
 #include "D3D12/Diagnostics/D3D12Verify.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
+#include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
 #endif
 
 #include "D3D12/Diagnostics/D3D12RenderDiagnostics.h"
@@ -34,17 +34,17 @@ public:
 	void SetDebugName(const RenderCommandList& commandList, std::wstring_view debugName) noexcept override
 	{
 		SetD3D12ObjectDebugName(
-		    static_cast<ID3D12Object*>(
-		        commandList.GetNativeHandle(RhiNativeInteropRequest{.Consumer = ERhiNativeInteropConsumer::Diagnostics, .Reason = "Assign D3D12 command list debug name"}).Value),
-		    debugName);
+			static_cast<ID3D12Object*>(
+				commandList.GetNativeHandle(RhiNativeInteropRequest{.Consumer = ERhiNativeInteropConsumer::Diagnostics, .Reason = "Assign D3D12 command list debug name"}).Value),
+			debugName);
 	}
 
 	void SetDebugName(RhiResourceHandle resource, std::wstring_view debugName) noexcept override
 	{
 		SetD3D12ObjectDebugName(static_cast<ID3D12Object*>(resource.Value), debugName);
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 		D3D12GpuCrash::Resource(static_cast<ID3D12Resource*>(resource.Value));
-#endif
+		#endif
 	}
 
 	void SetDebugName(RhiOwnedMemoryBlockHandle memoryBlock, std::wstring_view debugName) noexcept override
@@ -84,10 +84,10 @@ class D3D12RenderTimingDiagnostics final : public RenderTimingDiagnostics
 {
 public:
 	D3D12RenderTimingDiagnostics(D3D12Rhi& rhi, std::uint32_t maximumFramesInFlight) noexcept :
-	    m_rhi(rhi),
-	    m_maximumFramesInFlight(maximumFramesInFlight),
-	    m_poolStates(static_cast<std::size_t>(maximumFramesInFlight) * RhiQueueTypeCount),
-	    m_queryAllocator(maximumFramesInFlight * static_cast<std::uint32_t>(RhiQueueTypeCount), kQueriesPerQueuePerFrame)
+		m_rhi(rhi),
+		m_maximumFramesInFlight(maximumFramesInFlight),
+		m_poolStates(static_cast<std::size_t>(maximumFramesInFlight) * RhiQueueTypeCount),
+		m_queryAllocator(maximumFramesInFlight * static_cast<std::uint32_t>(RhiQueueTypeCount), kQueriesPerQueuePerFrame)
 	{
 		Initialize();
 	}
@@ -142,12 +142,12 @@ public:
 		nativeCommandList->EndQuery(poolState.QueryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, location.QueryIndex);
 
 		nativeCommandList->ResolveQueryData(
-		    poolState.QueryHeap.Get(),
-		    D3D12_QUERY_TYPE_TIMESTAMP,
-		    location.QueryIndex,
-		    1,
-		    poolState.ReadbackAllocation->Resource.Get(),
-		    static_cast<UINT64>(location.QueryIndex) * sizeof(std::uint64_t));
+			poolState.QueryHeap.Get(),
+			D3D12_QUERY_TYPE_TIMESTAMP,
+			location.QueryIndex,
+			1,
+			poolState.ReadbackAllocation->Resource.Get(),
+			static_cast<UINT64>(location.QueryIndex) * sizeof(std::uint64_t));
 
 		return true;
 	}
@@ -212,23 +212,25 @@ private:
 		}
 
 		const D3D12_QUERY_HEAP_DESC queryHeapDesc{
-		    .Type = queueType == ERhiQueueType::Copy ? D3D12_QUERY_HEAP_TYPE_COPY_QUEUE_TIMESTAMP : D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
-		    .Count = kQueriesPerQueuePerFrame,
-		    .NodeMask = 0};
+			.Type = queueType == ERhiQueueType::Copy ? D3D12_QUERY_HEAP_TYPE_COPY_QUEUE_TIMESTAMP : D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
+			.Count = kQueriesPerQueuePerFrame,
+			.NodeMask = 0
+		};
 
 		CHECK_D3D12(m_rhi.GetDevice()->CreateQueryHeap(&queryHeapDesc, IID_PPV_ARGS(poolState.QueryHeap.ReleaseAndGetAddressOf())));
 
 		const RhiBufferResourceDesc readbackBufferDesc{
-		    .SizeInBytes = static_cast<std::uint64_t>(kQueriesPerQueuePerFrame) * sizeof(std::uint64_t),
-		    .StrideInBytes = sizeof(std::uint64_t),
-		    .bAllowUnorderedAccess = false};
+			.SizeInBytes = static_cast<std::uint64_t>(kQueriesPerQueuePerFrame) * sizeof(std::uint64_t),
+			.StrideInBytes = sizeof(std::uint64_t),
+			.bAllowUnorderedAccess = false
+		};
 
 		const D3D12_RESOURCE_DESC nativeReadbackDesc = D3D12TypeConversions::BuildBufferResourceDesc(readbackBufferDesc);
 		const std::wstring queueName = Strings::ToWide(RhiQueueTypeToString(queueType));
 		const std::wstring readbackName = std::wstring(L"D3D12TimestampReadback_") + queueName + L"_Frame" + std::to_wstring(frameIndex);
 
 		auto readbackAllocation = m_rhi.GetMemoryAllocator()
-		                              .CreateBuffer(nativeReadbackDesc, D3D12_RESOURCE_STATE_COPY_DEST, RhiMemoryCategory::Readback, RhiMemoryResidencyClass::HostReadback, readbackName);
+		                               .CreateBuffer(nativeReadbackDesc, D3D12_RESOURCE_STATE_COPY_DEST, RhiMemoryCategory::Readback, RhiMemoryResidencyClass::HostReadback, readbackName);
 
 		if (readbackAllocation == nullptr || readbackAllocation->Resource == nullptr)
 		{
@@ -254,46 +256,10 @@ private:
 	RhiTimestampQueryAllocator m_queryAllocator;
 };
 
-class D3D12RenderMessageDiagnostics final : public RenderMessageDiagnostics
-{
-public:
-	explicit D3D12RenderMessageDiagnostics(D3D12Rhi& rhi) noexcept :
-	    m_rhi(rhi)
-	{
-	}
-
-	bool SupportsDebugMessages() const noexcept override { return m_rhi.SupportsDebugMessages(); }
-
-	bool TryPopMessage(RhiDiagnosticMessage& outMessage) noexcept override { return m_rhi.TryPopDebugMessage(outMessage); }
-
-	void ClearMessages() noexcept override { m_rhi.ClearDebugMessages(); }
-
-private:
-	D3D12Rhi& m_rhi;
-};
-
-class D3D12RenderMemoryDiagnostics final : public RenderMemoryDiagnostics
-{
-public:
-	explicit D3D12RenderMemoryDiagnostics(D3D12GpuMemoryAllocator& allocator) noexcept :
-	    m_allocator(allocator)
-	{
-	}
-
-	bool SupportsBudgetQueries() const noexcept override { return true; }
-
-	RhiMemoryUsageSnapshot GetLatestMemorySnapshot() const override { return m_allocator.CreateMemoryUsageSnapshot(); }
-
-private:
-	D3D12GpuMemoryAllocator& m_allocator;
-};
-
 std::unique_ptr<RenderDiagnostics> CreateD3D12RenderDiagnostics(D3D12Rhi& rhi, std::uint32_t maximumFramesInFlight)
 {
 	auto objectDiagnostics = std::make_unique<D3D12RenderObjectDiagnostics>();
 	auto timingDiagnostics = std::make_unique<D3D12RenderTimingDiagnostics>(rhi, maximumFramesInFlight);
-	auto messageDiagnostics = std::make_unique<D3D12RenderMessageDiagnostics>(rhi);
-	auto memoryDiagnostics = std::make_unique<D3D12RenderMemoryDiagnostics>(rhi.GetMemoryAllocator());
 
-	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), std::move(messageDiagnostics), std::move(memoryDiagnostics));
+	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), rhi.GetMessageDiagnostics(), rhi.GetMemoryAllocator());
 }

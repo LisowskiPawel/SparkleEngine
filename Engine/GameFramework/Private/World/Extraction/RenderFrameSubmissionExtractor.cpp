@@ -103,7 +103,7 @@ namespace ECS
 	void RenderFrameSubmissionExtractor::ExtractMeshes(const GameWorldState& state, RenderSceneUpdate& scene)
 	{
 		// The installed meshes, bindings and worker outputs share the same dense order.
-		const auto meshes = state.m_registry.Meshes.GetComponents();
+		const auto meshes = state.m_meshes.GetComponents();
 		const auto bindings = state.GetMeshBindings();
 		auto& delta = scene.Structural;
 		const auto& frame = state.m_meshFrame;

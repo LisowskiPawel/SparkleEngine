@@ -122,7 +122,7 @@ static void AccumulatePendingMemoryUsage(const auto& pendingReleases, RhiMemoryU
 	}
 }
 
-RhiMemoryUsageSnapshot VulkanGpuMemoryAllocator::CreateMemoryUsageSnapshot() const
+RhiMemoryUsageSnapshot VulkanGpuMemoryAllocator::GetLatestMemorySnapshot() const
 {
 	m_owner.AssertAccess();
 	RhiMemoryUsageSnapshot snapshot;

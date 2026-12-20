@@ -2,7 +2,7 @@
 
 #include "Animation/SkeletonResource.h"
 #include "GameFramework/Public/Rendering/RenderResourceTables.h"
-#include "World/Resources/MaterialVariantResourceStore.h"
+#include "GameFramework/Public/Scene/Materials/MaterialHandle.h"
 
 #include <memory>
 
@@ -16,7 +16,6 @@ struct LevelResources final
 	RenderMaterialTable CaptureMaterials(std::uint32_t sceneIdentity) const;
 
 	std::vector<std::shared_ptr<const Mesh>> Meshes;
-	MaterialVariantResourceStore MaterialVariants;
 	std::vector<SkeletonResource> Skeletons;
 	const SkeletonResource* FindSkeleton(Assets::CookedAssetId assetId) const noexcept;
 

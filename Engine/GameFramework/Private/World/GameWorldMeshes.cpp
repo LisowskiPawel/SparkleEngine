@@ -4,22 +4,17 @@ namespace ECS
 {
 	EntityId GameWorldState::AddMesh(SceneMeshInstanceData instance)
 	{
-		const auto entity = m_registry.Create();
+		const auto entity = CreateEntity();
 		instance.View.Entity = entity;
-		m_registry.Meshes.Add(std::move(instance.View));
+		m_meshes.Add(std::move(instance.View));
 		m_meshBindings.push_back(instance.Binding);
 		m_meshFrame.emplace_back();
 		return entity;
 	}
 
-	void GameWorldState::WriteMeshMaterial(EntityId entity, MaterialHandle material)
-	{
-		m_registry.Meshes.Edit(entity)->Material = material;
-	}
-
 	void GameWorldState::ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept
 	{
-		const auto meshes = m_registry.Meshes.GetComponents();
+		const auto meshes = m_meshes.GetComponents();
 		for (auto index = begin; index < end; ++index)
 		{
 			const auto& mesh = meshes[index];

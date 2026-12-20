@@ -16,11 +16,11 @@ class VulkanRhi;
 class VulkanRecordingUploadPage;
 class VulkanRecordingResourceTable;
 
-class VulkanGpuMemoryAllocator final
+class VulkanGpuMemoryAllocator final : public RenderMemoryDiagnostics
 {
 public:
 	explicit VulkanGpuMemoryAllocator(VulkanRhi& rhi) noexcept;
-	~VulkanGpuMemoryAllocator() noexcept;
+	~VulkanGpuMemoryAllocator() noexcept override;
 
 	VulkanGpuMemoryAllocator(const VulkanGpuMemoryAllocator&) = delete;
 	VulkanGpuMemoryAllocator& operator=(const VulkanGpuMemoryAllocator&) = delete;
@@ -28,7 +28,7 @@ public:
 	VulkanGpuMemoryAllocator& operator=(VulkanGpuMemoryAllocator&&) = delete;
 
 	void SetCurrentFrameIndex(std::uint32_t frameIndex) noexcept;
-	RhiMemoryUsageSnapshot CreateMemoryUsageSnapshot() const;
+	RhiMemoryUsageSnapshot GetLatestMemorySnapshot() const override;
 
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateBuffer(
 		const VkBufferCreateInfo& bufferCreateInfo,

@@ -7,7 +7,6 @@
 #include "RayTracing/RhiRayTracingDesc.h"
 #include "Vulkan/Diagnostics/VulkanDebugLayer.h"
 #include "Vulkan/Diagnostics/VulkanDebugEvents.h"
-#include "Vulkan/Diagnostics/VulkanDiagnosticMessageQueue.h"
 #include "Vulkan/Device/VulkanQueueTopology.h"
 #include "Vulkan/Device/VulkanRayTracingFeatureQuery.h"
 
@@ -67,8 +66,7 @@ public:
 	VulkanRhi& operator=(VulkanRhi&&) = delete;
 
 	void WaitForIdle() noexcept;
-	bool TryPopDiagnosticMessage(RhiDiagnosticMessage& outMessage) noexcept;
-	void ClearDiagnosticMessages() noexcept;
+	RenderMessageDiagnostics* GetMessageDiagnostics() noexcept { return &m_debugLayer; }
 
 	VkInstance GetInstance() const noexcept;
 	VkPhysicalDevice GetPhysicalDevice() const noexcept;
@@ -89,7 +87,6 @@ public:
 	const VulkanFeatureStatus& GetFeatureStatus() const noexcept;
 	const std::vector<std::string>& GetEnabledDeviceExtensions() const noexcept;
 	bool IsValidationEnabled() const noexcept;
-	bool SupportsDebugMessages() const noexcept;
 	RhiRayTracingCapabilities GetRayTracingCapabilities() const noexcept;
 	PFN_vkGetBufferDeviceAddress GetGetBufferDeviceAddress() const noexcept;
 	PFN_vkCreateAccelerationStructureKHR GetCreateAccelerationStructure() const noexcept;
@@ -111,18 +108,12 @@ private:
 	void LoadRayTracingFunctions() noexcept;
 	void BuildRayTracingCapabilities() noexcept;
 	void NameBootstrapObjects() noexcept;
-	void PushDiagnosticMessage(ERhiDiagnosticMessageSeverity severity, ERhiDiagnosticMessageCategory category, std::string text) noexcept;
 
 	static bool IsLayerAvailable(const char* layerName) noexcept;
 	static bool IsInstanceExtensionAvailable(const char* extensionName) noexcept;
 	static VulkanAdapterInfo BuildAdapterInfo(const VkPhysicalDeviceProperties& properties);
 	static std::string FormatApiVersion(std::uint32_t version);
 	static std::string FormatDriverVersion(const VkPhysicalDeviceProperties& properties);
-	static VkBool32 VKAPI_PTR DebugUtilsCallback(
-	    VkDebugUtilsMessageSeverityFlagBitsEXT severity,
-	    VkDebugUtilsMessageTypeFlagsEXT messageTypes,
-	    const VkDebugUtilsMessengerCallbackDataEXT* callbackData,
-	    void* userData) noexcept;
 
 	VkInstance m_instance = VK_NULL_HANDLE;
 	VulkanDebugLayer m_debugLayer;
@@ -146,7 +137,6 @@ private:
 	PFN_vkCmdTraceRaysKHR m_cmdTraceRays = nullptr;
 	std::vector<std::string> m_enabledDeviceExtensions;
 	std::vector<std::string> m_enabledLayers;
-	VulkanDiagnosticMessageQueue m_diagnosticMessageQueue;
 	bool m_bValidationEnabled = false;
 	bool m_bDebugUtilsEnabled = false;
 };

@@ -6,9 +6,9 @@ namespace ECS
 {
 	void GameWorldState::PublishReadView()
 	{
-		auto cameras = m_registry.Cameras.Share();
-		auto lights = m_registry.Lights.Share();
-		auto meshes = m_registry.Meshes.Share();
+		auto cameras = m_cameras.Share();
+		auto lights = m_lights.Share();
+		auto meshes = m_meshes.Share();
 		const auto previous = m_publishedReadView.load(std::memory_order_relaxed);
 		if (previous && !m_bSkyChanged)
 		{

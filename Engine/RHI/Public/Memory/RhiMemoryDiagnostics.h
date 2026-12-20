@@ -46,7 +46,6 @@ public:
 	RenderMemoryDiagnostics(RenderMemoryDiagnostics&&) = delete;
 	RenderMemoryDiagnostics& operator=(RenderMemoryDiagnostics&&) = delete;
 
-	virtual bool SupportsBudgetQueries() const noexcept = 0;
 	virtual RhiMemoryUsageSnapshot GetLatestMemorySnapshot() const = 0;
 
 protected:

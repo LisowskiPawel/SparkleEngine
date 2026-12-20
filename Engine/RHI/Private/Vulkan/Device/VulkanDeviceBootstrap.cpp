@@ -36,7 +36,7 @@ void VulkanRhi::CreateInstance() noexcept
 		instanceExtensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
 	}
 
-#if ENGINE_GPU_VALIDATION
+	#if ENGINE_GPU_VALIDATION
 	if (IsLayerAvailable("VK_LAYER_KHRONOS_validation"))
 	{
 		m_enabledLayers.emplace_back("VK_LAYER_KHRONOS_validation");
@@ -56,7 +56,7 @@ void VulkanRhi::CreateInstance() noexcept
 	{
 		SPDLOG_LOGGER_WARN(g_vulkanRhiLogger, "Vulkan debug utils extension is unavailable.");
 	}
-#endif
+	#endif
 
 	std::vector<const char*> layerNames;
 	layerNames.reserve(m_enabledLayers.size());
@@ -66,23 +66,25 @@ void VulkanRhi::CreateInstance() noexcept
 	}
 
 	const VkApplicationInfo applicationInfo{
-	    .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
-	    .pNext = nullptr,
-	    .pApplicationName = "Sparkle",
-	    .applicationVersion = VK_MAKE_VERSION(1, 0, 0),
-	    .pEngineName = "SparkleEngine",
-	    .engineVersion = VK_MAKE_VERSION(1, 0, 0),
-	    .apiVersion = VK_API_VERSION_1_3};
+		.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
+		.pNext = nullptr,
+		.pApplicationName = "Sparkle",
+		.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
+		.pEngineName = "SparkleEngine",
+		.engineVersion = VK_MAKE_VERSION(1, 0, 0),
+		.apiVersion = VK_API_VERSION_1_3
+	};
 
 	const VkInstanceCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .pApplicationInfo = &applicationInfo,
-	    .enabledLayerCount = static_cast<std::uint32_t>(layerNames.size()),
-	    .ppEnabledLayerNames = layerNames.empty() ? nullptr : layerNames.data(),
-	    .enabledExtensionCount = static_cast<std::uint32_t>(instanceExtensions.size()),
-	    .ppEnabledExtensionNames = instanceExtensions.empty() ? nullptr : instanceExtensions.data()};
+		.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.pApplicationInfo = &applicationInfo,
+		.enabledLayerCount = static_cast<std::uint32_t>(layerNames.size()),
+		.ppEnabledLayerNames = layerNames.empty() ? nullptr : layerNames.data(),
+		.enabledExtensionCount = static_cast<std::uint32_t>(instanceExtensions.size()),
+		.ppEnabledExtensionNames = instanceExtensions.empty() ? nullptr : instanceExtensions.data()
+	};
 
 	const VkResult result = vkCreateInstance(&createInfo, nullptr, &m_instance);
 	if (!VulkanResult::Succeeded(result))
@@ -94,7 +96,7 @@ void VulkanRhi::CreateInstance() noexcept
 
 void VulkanRhi::CreateDebugMessenger() noexcept
 {
-	m_debugLayer.Initialize(m_instance, &VulkanRhi::DebugUtilsCallback, this);
+	m_debugLayer.Initialize(m_instance);
 }
 
 struct PhysicalDeviceCandidate final
@@ -164,7 +166,7 @@ static bool InspectPhysicalDevice(VkPhysicalDevice device, PhysicalDeviceCandida
 	candidate.Features12.pNext = &candidate.Features13;
 	vkGetPhysicalDeviceFeatures2(device, &candidate.Features);
 	if (candidate.Features.features.shaderStorageImageReadWithoutFormat != VK_TRUE || candidate.Features.features.shaderStorageImageWriteWithoutFormat != VK_TRUE
-	    || candidate.Features12.scalarBlockLayout != VK_TRUE)
+		|| candidate.Features12.scalarBlockLayout != VK_TRUE)
 	{
 		return false;
 	}

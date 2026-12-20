@@ -26,17 +26,17 @@ class VulkanRenderObjectDiagnostics final : public RenderObjectDiagnostics
 {
 public:
 	explicit VulkanRenderObjectDiagnostics(VulkanRhi& rhi) noexcept :
-	    m_rhi(rhi)
+		m_rhi(rhi)
 	{
 	}
 
 	void SetDebugName(const RenderCommandList& commandList, std::wstring_view debugName) noexcept override
 	{
 		SetDebugName(
-		    VK_OBJECT_TYPE_COMMAND_BUFFER,
-		    reinterpret_cast<std::uint64_t>(
-		        commandList.GetNativeHandle(RhiNativeInteropRequest{.Consumer = ERhiNativeInteropConsumer::Diagnostics, .Reason = "Assign Vulkan command buffer debug name"}).Value),
-		    debugName);
+			VK_OBJECT_TYPE_COMMAND_BUFFER,
+			reinterpret_cast<std::uint64_t>(
+				commandList.GetNativeHandle(RhiNativeInteropRequest{.Consumer = ERhiNativeInteropConsumer::Diagnostics, .Reason = "Assign Vulkan command buffer debug name"}).Value),
+			debugName);
 	}
 
 	void SetDebugName(RhiResourceHandle resource, std::wstring_view debugName) noexcept override { SetDebugName(VK_OBJECT_TYPE_UNKNOWN, reinterpret_cast<std::uint64_t>(resource.Value), debugName); }
@@ -78,8 +78,8 @@ class VulkanRenderTimingDiagnostics final : public RenderTimingDiagnostics
 {
 public:
 	explicit VulkanRenderTimingDiagnostics(VulkanRhi& rhi) noexcept :
-	    m_rhi(rhi),
-	    m_queryAllocator(static_cast<std::uint32_t>(RhiQueueTypeCount), kQueriesPerQueue)
+		m_rhi(rhi),
+		m_queryAllocator(static_cast<std::uint32_t>(RhiQueueTypeCount), kQueriesPerQueue)
 	{
 		Initialize();
 	}
@@ -135,7 +135,7 @@ public:
 		}
 
 		const VkCommandBuffer commandBuffer = static_cast<VkCommandBuffer>(
-		    commandList.GetNativeHandle(RhiNativeInteropRequest{.Consumer = ERhiNativeInteropConsumer::Diagnostics, .Reason = "Write Vulkan timestamp query"}).Value);
+			commandList.GetNativeHandle(RhiNativeInteropRequest{.Consumer = ERhiNativeInteropConsumer::Diagnostics, .Reason = "Write Vulkan timestamp query"}).Value);
 
 		if (commandBuffer == VK_NULL_HANDLE)
 		{
@@ -207,12 +207,13 @@ private:
 		}
 
 		const VkQueryPoolCreateInfo queryPoolCreateInfo{
-		    .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
-		    .pNext = nullptr,
-		    .flags = 0,
-		    .queryType = VK_QUERY_TYPE_TIMESTAMP,
-		    .queryCount = kQueriesPerQueue,
-		    .pipelineStatistics = 0};
+			.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+			.pNext = nullptr,
+			.flags = 0,
+			.queryType = VK_QUERY_TYPE_TIMESTAMP,
+			.queryCount = kQueriesPerQueue,
+			.pipelineStatistics = 0
+		};
 
 		for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 		{
@@ -237,7 +238,7 @@ private:
 			}
 			const std::string queryPoolName = std::string("VulkanTimestampQueryPool_") + RhiQueueTypeToString(queueType);
 			(void)
-			    VulkanDebugNames::SetObjectName(m_rhi.GetSetDebugUtilsObjectName(), m_rhi.GetDevice(), VK_OBJECT_TYPE_QUERY_POOL, reinterpret_cast<std::uint64_t>(queueState.QueryPool), queryPoolName);
+				VulkanDebugNames::SetObjectName(m_rhi.GetSetDebugUtilsObjectName(), m_rhi.GetDevice(), VK_OBJECT_TYPE_QUERY_POOL, reinterpret_cast<std::uint64_t>(queueState.QueryPool), queryPoolName);
 		}
 
 		m_timestampPeriodNanoseconds = static_cast<double>(physicalDeviceProperties.limits.timestampPeriod);
@@ -250,46 +251,10 @@ private:
 	double m_timestampPeriodNanoseconds = 0.0;
 };
 
-class VulkanRenderMessageDiagnostics final : public RenderMessageDiagnostics
-{
-public:
-	explicit VulkanRenderMessageDiagnostics(VulkanRhi& rhi) noexcept :
-	    m_rhi(rhi)
-	{
-	}
-
-	bool SupportsDebugMessages() const noexcept override { return m_rhi.SupportsDebugMessages(); }
-
-	bool TryPopMessage(RhiDiagnosticMessage& outMessage) noexcept override { return m_rhi.TryPopDiagnosticMessage(outMessage); }
-
-	void ClearMessages() noexcept override { m_rhi.ClearDiagnosticMessages(); }
-
-private:
-	VulkanRhi& m_rhi;
-};
-
-class VulkanRenderMemoryDiagnostics final : public RenderMemoryDiagnostics
-{
-public:
-	explicit VulkanRenderMemoryDiagnostics(VulkanGpuMemoryAllocator& allocator) noexcept :
-	    m_allocator(allocator)
-	{
-	}
-
-	bool SupportsBudgetQueries() const noexcept override { return true; }
-
-	RhiMemoryUsageSnapshot GetLatestMemorySnapshot() const override { return m_allocator.CreateMemoryUsageSnapshot(); }
-
-private:
-	VulkanGpuMemoryAllocator& m_allocator;
-};
-
 std::unique_ptr<RenderDiagnostics> CreateVulkanRenderDiagnostics(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator)
 {
 	auto objectDiagnostics = std::make_unique<VulkanRenderObjectDiagnostics>(rhi);
 	auto timingDiagnostics = std::make_unique<VulkanRenderTimingDiagnostics>(rhi);
-	auto messageDiagnostics = std::make_unique<VulkanRenderMessageDiagnostics>(rhi);
-	auto memoryDiagnostics = std::make_unique<VulkanRenderMemoryDiagnostics>(memoryAllocator);
 
-	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), std::move(messageDiagnostics), std::move(memoryDiagnostics));
+	return CreateRhiDiagnosticsComposition(std::move(objectDiagnostics), std::move(timingDiagnostics), rhi.GetMessageDiagnostics(), memoryAllocator);
 }
