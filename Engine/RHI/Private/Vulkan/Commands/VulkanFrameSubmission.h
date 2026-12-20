@@ -35,7 +35,6 @@ public:
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept;
 	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept;
-	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept;
 	// Returns whether presentation requested swapchain recreation.
 	bool SubmitAndPresent() noexcept;
 

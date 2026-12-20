@@ -2,8 +2,9 @@
 #include "Platform/Public/Window/Win32WindowInterop.h"
 
 #include "Device/RenderDeviceBackendFactory.h"
+#include "Device/RenderDeviceServices.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-#include "Diagnostics/RhiExternalCapture.h"
+  #include "Diagnostics/RhiExternalCapture.h"
 #endif
 
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
@@ -14,249 +15,206 @@
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/VulkanRenderHardwareInterface.h"
 
-#include "Window/Window.h"
-
-#include <span>
-
-class VulkanRenderDeviceServices final : public RenderDeviceBackendServices
+class VulkanRenderDeviceServices final : public RenderDeviceServices
 {
 public:
-	static std::unique_ptr<VulkanRenderDeviceServices> Create(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept;
+	VulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept;
 	~VulkanRenderDeviceServices() noexcept override;
 
-	VulkanRenderDeviceServices(const VulkanRenderDeviceServices&) = delete;
-	VulkanRenderDeviceServices& operator=(const VulkanRenderDeviceServices&) = delete;
-	VulkanRenderDeviceServices(VulkanRenderDeviceServices&&) = delete;
-	VulkanRenderDeviceServices& operator=(VulkanRenderDeviceServices&&) = delete;
-
+private:
 	RenderHardwareInterface& GetRenderHardwareInterface() noexcept override;
 	const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept override;
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept override;
-	void SettleForShutdown() noexcept override;
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	void SettleNativeDevice() noexcept override;
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
-	#endif
-	void ResizeSwapChain() noexcept override;
-	bool BeginFrame(std::uint64_t frameId) noexcept override;
+#endif
+	void ResizeNativeSwapChain() noexcept override;
+	bool BeginNativeFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
 	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
 	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept override;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept override;
 	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
-	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept override;
-	void SubmitFrame(std::uint64_t frameId) noexcept override;
+	void SubmitNativeFrame(std::uint64_t frameId) noexcept override;
 	void AdvanceFrameInFlight() noexcept override;
 
-private:
-	VulkanRenderDeviceServices() noexcept = default;
-
-	void Initialize(Window& window, const RhiPresentationConfiguration& presentationConfiguration);
-	void InitializeDevice();
-	void InitializePresentation(Window& window, const RhiPresentationConfiguration& presentationConfiguration);
-	void InitializeHardwareInterface();
-	void InitializeCommandRecording();
 	void BeginFrameRecording();
 	bool AcquireFrameBackBuffer();
 
-	std::unique_ptr<VulkanRhi> m_rhi;
-	std::unique_ptr<VulkanGpuMemoryAllocator> m_memoryAllocator;
-	std::unique_ptr<VulkanSwapChain> m_swapChain;
-	std::unique_ptr<VulkanCommandRecordingContext> m_commandRecordingContext;
-	std::unique_ptr<VulkanRenderHardwareInterface> m_renderHardwareInterface;
-	std::unique_ptr<VulkanFrameSubmission> m_frameSubmission;
+	VulkanRhi m_rhi;
+	VulkanGpuMemoryAllocator m_memoryAllocator;
+	VulkanSwapChain m_swapChain;
+	VulkanRenderHardwareInterface m_renderHardwareInterface;
+	VulkanCommandRecordingContext m_commandRecordingContext;
 	std::uint32_t m_currentFrameIndex = 0;
+	VulkanFrameSubmission m_frameSubmission;
 };
 
-std::unique_ptr<RenderDeviceBackendServices> CreateVulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept
+std::unique_ptr<RenderDeviceServices> CreateVulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept
 {
-	return VulkanRenderDeviceServices::Create(window, presentationConfiguration);
+	return std::make_unique<VulkanRenderDeviceServices>(window, presentationConfiguration);
 }
 
-std::unique_ptr<VulkanRenderDeviceServices> VulkanRenderDeviceServices::Create(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept
+VulkanRenderDeviceServices::VulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept :
+    m_memoryAllocator(m_rhi),
+    m_swapChain(m_rhi, window, presentationConfiguration),
+    m_renderHardwareInterface(m_rhi, m_swapChain, m_memoryAllocator),
+    m_commandRecordingContext(m_rhi, m_memoryAllocator, *m_renderHardwareInterface.m_descriptorService, m_swapChain.GetMaximumFramesInFlight()),
+    m_frameSubmission(m_rhi, m_swapChain, m_commandRecordingContext, m_currentFrameIndex)
 {
-	auto services = std::unique_ptr<VulkanRenderDeviceServices>(new VulkanRenderDeviceServices());
-	services->Initialize(window, presentationConfiguration);
-	return services;
-}
-
-void VulkanRenderDeviceServices::Initialize(Window& window, const RhiPresentationConfiguration& presentationConfiguration)
-{
-	InitializeDevice();
-	InitializePresentation(window, presentationConfiguration);
-	InitializeHardwareInterface();
-	InitializeCommandRecording();
-}
-
-void VulkanRenderDeviceServices::InitializeDevice()
-{
-	m_rhi = std::make_unique<VulkanRhi>();
-	m_memoryAllocator = std::make_unique<VulkanGpuMemoryAllocator>(*m_rhi);
-}
-
-void VulkanRenderDeviceServices::InitializePresentation(Window& window, const RhiPresentationConfiguration& presentationConfiguration)
-{
-	m_swapChain = std::make_unique<VulkanSwapChain>(*m_rhi, window, presentationConfiguration);
-}
-
-void VulkanRenderDeviceServices::InitializeHardwareInterface()
-{
-	m_renderHardwareInterface = std::make_unique<VulkanRenderHardwareInterface>(*m_rhi, *m_swapChain, *m_memoryAllocator);
-}
-
-void VulkanRenderDeviceServices::InitializeCommandRecording()
-{
-	m_commandRecordingContext = std::make_unique<VulkanCommandRecordingContext>(*m_rhi, *m_memoryAllocator, *m_renderHardwareInterface->m_descriptorService, m_swapChain->GetMaximumFramesInFlight());
-	m_renderHardwareInterface->SetCommandRecordingContext(*m_commandRecordingContext);
-	m_frameSubmission = std::make_unique<VulkanFrameSubmission>(*m_rhi, *m_swapChain, *m_commandRecordingContext, m_currentFrameIndex);
+	m_renderHardwareInterface.SetCommandRecordingContext(m_commandRecordingContext);
 }
 
 VulkanRenderDeviceServices::~VulkanRenderDeviceServices() noexcept
 {
-	m_frameSubmission.reset();
-	m_commandRecordingContext.reset();
-	m_renderHardwareInterface.reset();
-	m_swapChain.reset();
-	m_memoryAllocator.reset();
-	m_rhi.reset();
+	AssertOwner();
 }
 
 RenderHardwareInterface& VulkanRenderDeviceServices::GetRenderHardwareInterface() noexcept
 {
-	return *m_renderHardwareInterface;
+	AssertOwner();
+	return m_renderHardwareInterface;
 }
 
 const RenderHardwareInterface& VulkanRenderDeviceServices::GetRenderHardwareInterface() const noexcept
 {
-	return *m_renderHardwareInterface;
+	AssertOwner();
+	return m_renderHardwareInterface;
 }
 
 RhiImGuiRenderer& VulkanRenderDeviceServices::GetImGuiRenderer() noexcept
 {
-	return m_renderHardwareInterface->GetImGuiRenderer();
+	AssertOwner();
+	return m_renderHardwareInterface.GetImGuiRenderer();
 }
 
-void VulkanRenderDeviceServices::SettleForShutdown() noexcept
+void VulkanRenderDeviceServices::SettleNativeDevice() noexcept
 {
-	m_frameSubmission->ResetPresentation();
-	m_renderHardwareInterface->WaitForIdle();
+	m_frameSubmission.ResetPresentation();
+	m_renderHardwareInterface.WaitForIdle();
 }
 
-void VulkanRenderDeviceServices::ResizeSwapChain() noexcept
+void VulkanRenderDeviceServices::ResizeNativeSwapChain() noexcept
 {
-	m_frameSubmission->DrainForSwapChainRecreation();
-	m_swapChain->Resize();
-	m_renderHardwareInterface->RebuildSwapChainBackBufferViews();
+	m_frameSubmission.DrainForSwapChainRecreation();
+	m_swapChain.Resize();
+	m_renderHardwareInterface.RebuildSwapChainBackBufferViews();
 }
 
-bool VulkanRenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
+bool VulkanRenderDeviceServices::BeginNativeFrame(std::uint64_t frameId) noexcept
 {
-	m_memoryAllocator->SetCurrentFrameIndex(static_cast<std::uint32_t>(frameId));
-	m_renderHardwareInterface->SetCurrentFrameIndex(m_currentFrameIndex);
+	m_memoryAllocator.SetCurrentFrameIndex(static_cast<std::uint32_t>(frameId));
+	m_renderHardwareInterface.SetCurrentFrameIndex(m_currentFrameIndex);
 	BeginFrameRecording();
 	return AcquireFrameBackBuffer();
 }
 
 void VulkanRenderDeviceServices::PrepareCommandRecording() noexcept
 {
-	m_renderHardwareInterface->m_descriptorService->PublishRecordingReadView();
-	m_memoryAllocator->PublishRecordingReadView();
+	AssertOwner();
+	m_renderHardwareInterface.m_descriptorService->PublishRecordingReadView();
+	m_memoryAllocator.PublishRecordingReadView();
 }
 
 void VulkanRenderDeviceServices::BeginFrameRecording()
 {
-	m_frameSubmission->BeginFrame();
+	m_frameSubmission.BeginFrame();
 
-	m_commandRecordingContext->BeginFrame(m_currentFrameIndex);
-	m_renderHardwareInterface->ResetTransientFrameResources();
+	m_commandRecordingContext.BeginFrame(m_currentFrameIndex);
+	m_renderHardwareInterface.ResetTransientFrameResources();
 	(void) BeginCurrentGraphicsCommandList();
 }
 
 bool VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 {
-	bool bAcquired = m_frameSubmission->AcquireBackBuffer();
-	if (!bAcquired && m_swapChain->ConsumeResizeRequest())
+	bool bAcquired = m_frameSubmission.AcquireBackBuffer();
+	if (!bAcquired && m_swapChain.ConsumeResizeRequest())
 	{
-		ResizeSwapChain();
-		bAcquired = m_frameSubmission->AcquireBackBuffer();
+		ResizeNativeSwapChain();
+		bAcquired = m_frameSubmission.AcquireBackBuffer();
 	}
 	if (!bAcquired)
 	{
-		m_commandRecordingContext->CancelFrame(m_currentFrameIndex);
+		m_commandRecordingContext.CancelFrame(m_currentFrameIndex);
 		return false;
 	}
 
-	m_renderHardwareInterface->PrepareAcquiredBackBuffer();
+	m_renderHardwareInterface.PrepareAcquiredBackBuffer();
 	return true;
 }
 
 RenderCommandList& VulkanRenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
 {
-	return m_renderHardwareInterface->GetGraphicsCommandList(m_currentFrameIndex);
+	AssertOwner();
+	return m_renderHardwareInterface.GetGraphicsCommandList(m_currentFrameIndex);
 }
 
 RenderCommandList& VulkanRenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept
 {
-	return m_commandRecordingContext->BeginCurrentGraphicsCommandList(m_currentFrameIndex);
+	AssertOwner();
+	return m_commandRecordingContext.BeginCurrentGraphicsCommandList(m_currentFrameIndex);
 }
 
 RhiCommandRecordingLease VulkanRenderDeviceServices::AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept
 {
-	return m_commandRecordingContext->Acquire(queueType, m_currentFrameIndex, owner);
+	AssertOwner();
+	return m_commandRecordingContext.Acquire(queueType, m_currentFrameIndex, owner);
 }
 
 RhiCommandRecordingLease VulkanRenderDeviceServices::TakeCurrentGraphicsCommandRecordingLease() noexcept
 {
-	return m_commandRecordingContext->TakeCurrentGraphicsCommandRecordingLease(m_currentFrameIndex);
+	AssertOwner();
+	return m_commandRecordingContext.TakeCurrentGraphicsCommandRecordingLease(m_currentFrameIndex);
 }
 
 RhiSubmissionToken VulkanRenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
 {
-	return m_frameSubmission->SubmitBatch(leases, waitTokens);
-}
-
-RhiSubmissionToken VulkanRenderDeviceServices::SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept
-{
-	return m_frameSubmission->SubmitCurrentGraphicsCommandList(waitTokens);
+	AssertOwner();
+	return m_frameSubmission.SubmitBatch(leases, waitTokens);
 }
 
 void VulkanRenderDeviceServices::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
 {
-	m_frameSubmission->QueueWait(waitQueue, executionToken);
+	AssertOwner();
+	m_frameSubmission.QueueWait(waitQueue, executionToken);
 }
 
 bool VulkanRenderDeviceServices::IsSubmissionComplete(RhiSubmissionToken token) const noexcept
 {
-	return m_frameSubmission->IsSubmissionComplete(token);
+	AssertOwner();
+	return m_frameSubmission.IsSubmissionComplete(token);
 }
 
 RhiSubmissionToken VulkanRenderDeviceServices::GetLastSubmittedToken(ERhiQueueType queueType) const noexcept
 {
-	return m_frameSubmission->GetLastSubmittedToken(queueType);
+	AssertOwner();
+	return m_frameSubmission.GetLastSubmittedToken(queueType);
 }
 
-void VulkanRenderDeviceServices::SubmitFrame(std::uint64_t frameId) noexcept
+void VulkanRenderDeviceServices::SubmitNativeFrame(std::uint64_t) noexcept
 {
-	(void) frameId;
-	if (!m_frameSubmission->HasAcquiredBackBuffer())
+	if (!m_frameSubmission.HasAcquiredBackBuffer())
 	{
 		return;
 	}
 
-	m_renderHardwareInterface->PrepareCurrentBackBufferForPresentation();
-	if (m_frameSubmission->SubmitAndPresent())
+	m_renderHardwareInterface.PrepareCurrentBackBufferForPresentation();
+	if (m_frameSubmission.SubmitAndPresent())
 	{
-		ResizeSwapChain();
+		ResizeNativeSwapChain();
 	}
 }
 
 void VulkanRenderDeviceServices::AdvanceFrameInFlight() noexcept
 {
-	m_currentFrameIndex = (m_currentFrameIndex + 1u) % m_swapChain->GetMaximumFramesInFlight();
-	m_renderHardwareInterface->SetCurrentFrameIndex(m_currentFrameIndex);
+	AssertOwner();
+	m_currentFrameIndex = (m_currentFrameIndex + 1u) % m_swapChain.GetMaximumFramesInFlight();
+	m_renderHardwareInterface.SetCurrentFrameIndex(m_currentFrameIndex);
 }
 
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
@@ -264,6 +222,6 @@ void VulkanRenderDeviceServices::BindExternalCapture(RhiExternalCapture& capture
 {
 	// Vulkan uses the dispatch-table root inside VkInstance, as specified by
 	// RenderDoc's RENDERDOC_DEVICEPOINTER_FROM_VKINSTANCE, never VkDevice.
-	capture.Bind(*reinterpret_cast<void**>(m_rhi->GetInstance()), GetWin32WindowHandle(m_swapChain->GetHostWindow()));
+	capture.Bind(*reinterpret_cast<void**>(m_rhi.GetInstance()), GetWin32WindowHandle(m_swapChain.GetHostWindow()));
 }
 #endif

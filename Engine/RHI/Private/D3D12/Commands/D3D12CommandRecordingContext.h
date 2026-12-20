@@ -36,7 +36,6 @@ public:
 	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept;
 	RenderCommandList& BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease(std::uint32_t frameIndex) noexcept;
-	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::uint32_t frameIndex, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept;
 
 	RenderCommandList& GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 

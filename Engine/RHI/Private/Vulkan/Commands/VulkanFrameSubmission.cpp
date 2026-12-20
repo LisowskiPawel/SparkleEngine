@@ -125,12 +125,6 @@ RhiSubmissionState VulkanFrameSubmission::ConsumePresentationWaits() noexcept
 	return waits;
 }
 
-RhiSubmissionToken VulkanFrameSubmission::SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept
-{
-	auto lease = m_commandContext.TakeCurrentGraphicsCommandRecordingLease(m_currentFrameIndex);
-	return SubmitBatch(std::span(&lease, 1), waitTokens);
-}
-
 bool VulkanFrameSubmission::SubmitAndPresent() noexcept
 {
 	auto lease = m_commandContext.TakeCurrentGraphicsCommandRecordingLease(m_currentFrameIndex);

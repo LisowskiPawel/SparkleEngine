@@ -6,6 +6,16 @@
 
 RhiCommandSubmissionService::~RhiCommandSubmissionService() noexcept = default;
 
+RhiSubmissionToken RhiCommandSubmissionService::SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept
+{
+	auto lease = TakeCurrentGraphicsCommandRecordingLease();
+	if (!lease.IsValid())
+	{
+		return {};
+	}
+	return SubmitCommandRecordingBatch(std::span(&lease, 1), waitTokens);
+}
+
 RhiSubmissionState RhiCommandSubmissionService::CaptureLastSubmittedState() const noexcept
 {
 	RhiSubmissionState state;

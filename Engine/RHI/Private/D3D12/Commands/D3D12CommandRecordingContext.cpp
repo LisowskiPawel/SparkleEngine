@@ -113,17 +113,6 @@ RhiCommandRecordingLease D3D12CommandRecordingContext::TakeCurrentGraphicsComman
 	return std::move(frameState.CurrentLease);
 }
 
-RhiSubmissionToken D3D12CommandRecordingContext::SubmitCurrentGraphicsCommandList(std::uint32_t frameIndex, std::span<const RhiSubmissionToken> waitTokens) noexcept
-{
-	RhiCommandRecordingLease lease = TakeCurrentGraphicsCommandRecordingLease(frameIndex);
-	if (!lease.IsValid())
-	{
-		return {};
-	}
-
-	return SubmitBatch(std::span(&lease, 1), waitTokens);
-}
-
 RenderCommandList& D3D12CommandRecordingContext::GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
 {
 	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);

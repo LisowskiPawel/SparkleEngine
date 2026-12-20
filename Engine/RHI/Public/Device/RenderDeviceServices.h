@@ -2,8 +2,8 @@
 
 #include "../Commands/RhiCommandSubmissionService.h"
 #include "../RHIAPI.h"
+#include "Core/Public/Threading/ThreadOwnership.h"
 
-#include <span>
 #include <cstdint>
 #include <memory>
 #include <source_location>
@@ -11,17 +11,16 @@
 class Window;
 class RenderHardwareInterface;
 class RhiImGuiRenderer;
-class RenderDeviceBackendServices;
 class RhiExternalCapture;
 struct RhiCapabilities;
 struct RhiDeviceLaunch;
 
-class SPARKLE_RHI_API RenderDeviceServices final : public RhiCommandSubmissionService
+class SPARKLE_RHI_API RenderDeviceServices : public RhiCommandSubmissionService
 {
 public:
 	static std::unique_ptr<RenderDeviceServices> Create(Window& window, const RhiDeviceLaunch& launch) noexcept;
 
-	~RenderDeviceServices() noexcept;
+	~RenderDeviceServices() noexcept override;
 
 	RenderDeviceServices(const RenderDeviceServices&) = delete;
 	RenderDeviceServices& operator=(const RenderDeviceServices&) = delete;
@@ -29,34 +28,28 @@ public:
 	RenderDeviceServices& operator=(RenderDeviceServices&&) = delete;
 
 	const RhiCapabilities& GetCapabilities() const noexcept;
-	RenderHardwareInterface& GetRenderHardwareInterface() noexcept;
-	const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept;
-	RhiImGuiRenderer& GetImGuiRenderer() noexcept;
+	virtual RenderHardwareInterface& GetRenderHardwareInterface() noexcept = 0;
+	virtual const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept = 0;
+	virtual RhiImGuiRenderer& GetImGuiRenderer() noexcept = 0;
 	void SettleForShutdown() noexcept;
 	void ResizeSwapChain() noexcept;
 	[[nodiscard]] bool BeginFrame(std::uint64_t frameId) noexcept;
-	void PrepareCommandRecording() noexcept override;
-	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
-	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept override;
-	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner = {}) noexcept override;
-	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept override;
-	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept override;
-	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens = {}) noexcept override;
-	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
-	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
-	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept override;
 	void SubmitFrame(std::uint64_t frameId) noexcept;
-	void AdvanceFrameInFlight() noexcept;
+	virtual void AdvanceFrameInFlight() noexcept = 0;
+
+protected:
+	RenderDeviceServices() noexcept = default;
+	void AssertOwner(std::source_location location = std::source_location::current()) const noexcept;
 
 private:
-	struct State;
+	virtual void BindExternalCapture(RhiExternalCapture& capture) noexcept;
+	virtual void SettleNativeDevice() noexcept = 0;
+	virtual void ResizeNativeSwapChain() noexcept = 0;
+	virtual bool BeginNativeFrame(std::uint64_t frameId) noexcept = 0;
+	virtual void SubmitNativeFrame(std::uint64_t frameId) noexcept = 0;
 
-	RenderDeviceServices() noexcept;
-	RenderDeviceBackendServices& GetBackendServices(std::source_location location = std::source_location::current()) noexcept;
-	const RenderDeviceBackendServices& GetBackendServices(std::source_location location = std::source_location::current()) const noexcept;
-
-	std::unique_ptr<State> m_state;
-	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+	Threading::OwnerThread m_owner{"RenderDeviceServices"};
+#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	RhiExternalCapture* m_externalCapture = nullptr;
-	#endif
+#endif
 };

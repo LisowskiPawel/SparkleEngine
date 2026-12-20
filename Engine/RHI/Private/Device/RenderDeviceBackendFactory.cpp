@@ -7,6 +7,7 @@
 #include "Core/RhiBackendSelection.h"
 #include "CVars/RHICVars.h"
 #include "Device/RhiDeviceLaunch.h"
+#include "Device/RenderDeviceServices.h"
 
 #include <format>
 #include <string>
@@ -46,7 +47,7 @@ static RhiPresentationConfiguration ResolvePresentationConfiguration() noexcept
 	return configuration;
 }
 
-std::unique_ptr<RenderDeviceBackendServices> CreateRenderDeviceBackend(Window& window, const RhiDeviceLaunch& launch) noexcept
+std::unique_ptr<RenderDeviceServices> CreateRenderDeviceBackend(Window& window, const RhiDeviceLaunch& launch) noexcept
 {
 	const auto presentationConfiguration = ResolvePresentationConfiguration();
 	const ERhiBackendApi backendApi = launch.BackendApi;

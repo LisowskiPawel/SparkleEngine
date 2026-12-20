@@ -1,8 +1,9 @@
 #include "Platform/Public/Window/Win32WindowInterop.h"
 
 #include "Device/RenderDeviceBackendFactory.h"
+#include "Device/RenderDeviceServices.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-#include "Diagnostics/RhiExternalCapture.h"
+  #include "Diagnostics/RhiExternalCapture.h"
 #endif
 
 #include "D3D12/D3D12RenderHardwareInterface.h"
@@ -13,239 +14,186 @@
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 #include "D3D12/Samplers/D3D12SamplerLibrary.h"
 
-#include "Window/Window.h"
-
-#include <span>
-
-class D3D12RenderDeviceServices final : public RenderDeviceBackendServices
+class D3D12RenderDeviceServices final : public RenderDeviceServices
 {
 public:
-	static std::unique_ptr<D3D12RenderDeviceServices> Create(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept;
+	D3D12RenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept;
 	~D3D12RenderDeviceServices() noexcept override;
 
-	D3D12RenderDeviceServices(const D3D12RenderDeviceServices&) = delete;
-	D3D12RenderDeviceServices& operator=(const D3D12RenderDeviceServices&) = delete;
-	D3D12RenderDeviceServices(D3D12RenderDeviceServices&&) = delete;
-	D3D12RenderDeviceServices& operator=(D3D12RenderDeviceServices&&) = delete;
-
+private:
 	RenderHardwareInterface& GetRenderHardwareInterface() noexcept override;
 	const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept override;
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept override;
-	void SettleForShutdown() noexcept override;
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	void SettleNativeDevice() noexcept override;
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
-	#endif
-	void ResizeSwapChain() noexcept override;
-	bool BeginFrame(std::uint64_t frameId) noexcept override;
+#endif
+	void ResizeNativeSwapChain() noexcept override;
+	bool BeginNativeFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
 	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
 	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept override;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept override;
 	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
-	RhiSubmissionToken SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept override;
-	void SubmitFrame(std::uint64_t frameId) noexcept override;
+	void SubmitNativeFrame(std::uint64_t frameId) noexcept override;
 	void AdvanceFrameInFlight() noexcept override;
 
-private:
-	D3D12RenderDeviceServices() noexcept = default;
-
-	void Initialize(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks);
-	void InitializeDevice(RhiInterposerHooks interposerHooks);
-	void InitializePresentation(Window& window, const RhiPresentationConfiguration& presentationConfiguration);
-	void InitializeHardwareInterface();
-	void InitializeCommandRecording();
-	void InitializeSamplers();
 	void BeginFrameRecording() noexcept;
 	void WaitForAsyncQueues() noexcept;
 	void PresentFrame(std::uint64_t frameId) noexcept;
 	void DrainPresentationQueue() noexcept;
 
-	std::unique_ptr<D3D12Rhi> m_rhi;
-	std::unique_ptr<D3D12DescriptorHeapManager> m_descriptorHeapManager;
-	std::unique_ptr<D3D12SwapChain> m_swapChain;
-	std::unique_ptr<D3D12RenderHardwareInterface> m_renderHardwareInterface;
-	std::unique_ptr<D3D12CommandRecordingContext> m_commandRecordingContext;
-	std::unique_ptr<D3D12SamplerLibrary> m_samplerLibrary;
+	D3D12Rhi m_rhi;
+	D3D12DescriptorHeapManager m_descriptorHeapManager;
+	D3D12SwapChain m_swapChain;
+	D3D12RenderHardwareInterface m_renderHardwareInterface;
+	D3D12CommandRecordingContext m_commandRecordingContext;
+	D3D12SamplerLibrary m_samplerLibrary;
 	std::uint32_t m_currentFrameIndex = 0;
 };
 
-std::unique_ptr<RenderDeviceBackendServices> CreateD3D12RenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept
+std::unique_ptr<RenderDeviceServices> CreateD3D12RenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept
 {
-	return D3D12RenderDeviceServices::Create(window, presentationConfiguration, interposerHooks);
+	return std::make_unique<D3D12RenderDeviceServices>(window, presentationConfiguration, interposerHooks);
 }
 
-std::unique_ptr<D3D12RenderDeviceServices> D3D12RenderDeviceServices::Create(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept
+D3D12RenderDeviceServices::D3D12RenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept :
+    m_rhi(interposerHooks),
+    m_descriptorHeapManager(m_rhi),
+    m_swapChain(m_rhi, window, m_descriptorHeapManager, presentationConfiguration),
+    m_renderHardwareInterface(m_rhi, m_rhi.GetMemoryAllocator(), m_descriptorHeapManager, m_swapChain),
+    m_commandRecordingContext(m_rhi, m_renderHardwareInterface, m_swapChain.GetMaximumFramesInFlight()),
+    m_samplerLibrary(m_rhi, m_renderHardwareInterface.GetDescriptorService())
 {
-	auto services = std::unique_ptr<D3D12RenderDeviceServices>(new D3D12RenderDeviceServices());
-	services->Initialize(window, presentationConfiguration, interposerHooks);
-	return services;
-}
-
-void D3D12RenderDeviceServices::Initialize(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks)
-{
-	InitializeDevice(interposerHooks);
-	InitializePresentation(window, presentationConfiguration);
-	InitializeHardwareInterface();
-	InitializeCommandRecording();
-	InitializeSamplers();
-}
-
-void D3D12RenderDeviceServices::InitializeDevice(RhiInterposerHooks interposerHooks)
-{
-	m_rhi = std::make_unique<D3D12Rhi>(interposerHooks);
-	m_descriptorHeapManager = std::make_unique<D3D12DescriptorHeapManager>(*m_rhi);
-}
-
-void D3D12RenderDeviceServices::InitializePresentation(Window& window, const RhiPresentationConfiguration& presentationConfiguration)
-{
-	m_swapChain = std::make_unique<D3D12SwapChain>(*m_rhi, window, *m_descriptorHeapManager, presentationConfiguration);
-}
-
-void D3D12RenderDeviceServices::InitializeHardwareInterface()
-{
-	m_renderHardwareInterface = std::make_unique<D3D12RenderHardwareInterface>(*m_rhi, m_rhi->GetMemoryAllocator(), *m_descriptorHeapManager, *m_swapChain);
-}
-
-void D3D12RenderDeviceServices::InitializeCommandRecording()
-{
-	m_commandRecordingContext = std::make_unique<D3D12CommandRecordingContext>(*m_rhi, *m_renderHardwareInterface, m_swapChain->GetMaximumFramesInFlight());
-	m_renderHardwareInterface->SetCommandRecordingContext(*m_commandRecordingContext);
-}
-
-void D3D12RenderDeviceServices::InitializeSamplers()
-{
-	m_samplerLibrary = std::make_unique<D3D12SamplerLibrary>(*m_rhi, m_renderHardwareInterface->GetDescriptorService());
-	m_renderHardwareInterface->SetSamplerTableHandle(m_samplerLibrary->GetTableHandle());
+	m_renderHardwareInterface.SetCommandRecordingContext(m_commandRecordingContext);
+	m_renderHardwareInterface.SetSamplerTableHandle(m_samplerLibrary.GetTableHandle());
 }
 
 D3D12RenderDeviceServices::~D3D12RenderDeviceServices() noexcept
 {
+	AssertOwner();
 	// Streamline shutdown requires the native swap chain and device to remain alive.
-	if (m_rhi)
-	{
-		m_rhi->ShutdownInterposer();
-	}
-
-	m_samplerLibrary.reset();
-	m_commandRecordingContext.reset();
-	m_renderHardwareInterface.reset();
-	m_swapChain.reset();
-	m_descriptorHeapManager.reset();
-
-	m_rhi.reset();
+	m_rhi.ShutdownInterposer();
 }
 
 RenderHardwareInterface& D3D12RenderDeviceServices::GetRenderHardwareInterface() noexcept
 {
-	return *m_renderHardwareInterface;
+	AssertOwner();
+	return m_renderHardwareInterface;
 }
 
 const RenderHardwareInterface& D3D12RenderDeviceServices::GetRenderHardwareInterface() const noexcept
 {
-	return *m_renderHardwareInterface;
+	AssertOwner();
+	return m_renderHardwareInterface;
 }
 
 RhiImGuiRenderer& D3D12RenderDeviceServices::GetImGuiRenderer() noexcept
 {
-	return m_renderHardwareInterface->GetImGuiRenderer();
+	AssertOwner();
+	return m_renderHardwareInterface.GetImGuiRenderer();
 }
 
-void D3D12RenderDeviceServices::SettleForShutdown() noexcept
+void D3D12RenderDeviceServices::SettleNativeDevice() noexcept
 {
-	m_renderHardwareInterface->WaitForIdle();
-	m_rhi->GetMemoryAllocator().ClearRecordingReadView();
+	m_renderHardwareInterface.WaitForIdle();
+	m_rhi.GetMemoryAllocator().ClearRecordingReadView();
 }
 
-void D3D12RenderDeviceServices::ResizeSwapChain() noexcept
+void D3D12RenderDeviceServices::ResizeNativeSwapChain() noexcept
 {
 	DrainPresentationQueue();
-	m_swapChain->Resize();
+	m_swapChain.Resize();
 }
 
 void D3D12RenderDeviceServices::DrainPresentationQueue() noexcept
 {
 	// Frame submission is signaled before Present. This boundary also retires presentation and interposer work
 	// before ResizeBuffers releases the current back buffers.
-	const RhiSubmissionToken presentationToken = m_rhi->SignalQueue(ERhiQueueType::Graphics);
-	m_rhi->WaitForSubmission(presentationToken);
+	const RhiSubmissionToken presentationToken = m_rhi.SignalQueue(ERhiQueueType::Graphics);
+	m_rhi.WaitForSubmission(presentationToken);
 }
 
-bool D3D12RenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
+bool D3D12RenderDeviceServices::BeginNativeFrame(std::uint64_t frameId) noexcept
 {
-	m_swapChain->WaitForPresentationSlot();
-	m_rhi->GetMemoryAllocator().SetCurrentFrameIndex(static_cast<std::uint32_t>(frameId));
-	m_rhi->NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::RenderSubmitStart, frameId);
+	m_swapChain.WaitForPresentationSlot();
+	m_rhi.GetMemoryAllocator().SetCurrentFrameIndex(static_cast<std::uint32_t>(frameId));
+	m_rhi.NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::RenderSubmitStart, frameId);
 	BeginFrameRecording();
 	return true;
 }
 
 void D3D12RenderDeviceServices::BeginFrameRecording() noexcept
 {
-	m_rhi->SetCurrentFrameIndex(m_currentFrameIndex);
-	m_commandRecordingContext->BeginFrame(m_currentFrameIndex);
-	m_renderHardwareInterface->GetResourceService().DrainCompletedResourceReleases();
+	m_rhi.SetCurrentFrameIndex(m_currentFrameIndex);
+	m_commandRecordingContext.BeginFrame(m_currentFrameIndex);
+	m_renderHardwareInterface.GetResourceService().DrainCompletedResourceReleases();
 	(void) BeginCurrentGraphicsCommandList();
 }
 
 void D3D12RenderDeviceServices::PrepareCommandRecording() noexcept
 {
-	m_rhi->GetMemoryAllocator().PublishRecordingReadView();
+	AssertOwner();
+	m_rhi.GetMemoryAllocator().PublishRecordingReadView();
 }
 
 RenderCommandList& D3D12RenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
 {
-	return m_renderHardwareInterface->GetGraphicsCommandList(m_rhi->GetCurrentFrameIndex());
+	AssertOwner();
+	return m_renderHardwareInterface.GetGraphicsCommandList(m_rhi.GetCurrentFrameIndex());
 }
 
 RenderCommandList& D3D12RenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept
 {
-	return m_commandRecordingContext->BeginCurrentGraphicsCommandList(m_rhi->GetCurrentFrameIndex());
+	AssertOwner();
+	return m_commandRecordingContext.BeginCurrentGraphicsCommandList(m_rhi.GetCurrentFrameIndex());
 }
 
 RhiCommandRecordingLease D3D12RenderDeviceServices::AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept
 {
-	return m_commandRecordingContext->Acquire(queueType, m_rhi->GetCurrentFrameIndex(), owner);
+	AssertOwner();
+	return m_commandRecordingContext.Acquire(queueType, m_rhi.GetCurrentFrameIndex(), owner);
 }
 
 RhiCommandRecordingLease D3D12RenderDeviceServices::TakeCurrentGraphicsCommandRecordingLease() noexcept
 {
-	return m_commandRecordingContext->TakeCurrentGraphicsCommandRecordingLease(m_rhi->GetCurrentFrameIndex());
+	AssertOwner();
+	return m_commandRecordingContext.TakeCurrentGraphicsCommandRecordingLease(m_rhi.GetCurrentFrameIndex());
 }
 
 RhiSubmissionToken D3D12RenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
 {
-	return m_commandRecordingContext->SubmitBatch(leases, waitTokens);
-}
-
-RhiSubmissionToken D3D12RenderDeviceServices::SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept
-{
-	return m_commandRecordingContext->SubmitCurrentGraphicsCommandList(m_rhi->GetCurrentFrameIndex(), waitTokens);
+	AssertOwner();
+	return m_commandRecordingContext.SubmitBatch(leases, waitTokens);
 }
 
 void D3D12RenderDeviceServices::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
 {
-	m_rhi->QueueWait(waitQueue, executionToken);
+	AssertOwner();
+	m_rhi.QueueWait(waitQueue, executionToken);
 }
 
 bool D3D12RenderDeviceServices::IsSubmissionComplete(RhiSubmissionToken token) const noexcept
 {
-	return m_rhi->IsSubmissionComplete(token);
+	AssertOwner();
+	return m_rhi.IsSubmissionComplete(token);
 }
 
 RhiSubmissionToken D3D12RenderDeviceServices::GetLastSubmittedToken(ERhiQueueType queueType) const noexcept
 {
-	return m_rhi->GetLastSubmittedToken(queueType);
+	AssertOwner();
+	return m_rhi.GetLastSubmittedToken(queueType);
 }
 
-void D3D12RenderDeviceServices::SubmitFrame(std::uint64_t frameId) noexcept
+void D3D12RenderDeviceServices::SubmitNativeFrame(std::uint64_t frameId) noexcept
 {
 	WaitForAsyncQueues();
 	(void) SubmitCurrentGraphicsCommandList({});
-	m_rhi->NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::RenderSubmitEnd, frameId);
+	m_rhi.NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::RenderSubmitEnd, frameId);
 	PresentFrame(frameId);
 }
 
@@ -253,27 +201,28 @@ void D3D12RenderDeviceServices::WaitForAsyncQueues() noexcept
 {
 	for (const ERhiQueueType queueType : {ERhiQueueType::Compute, ERhiQueueType::Copy})
 	{
-		m_rhi->QueueWait(ERhiQueueType::Graphics, m_rhi->GetLastSubmittedToken(queueType));
+		m_rhi.QueueWait(ERhiQueueType::Graphics, m_rhi.GetLastSubmittedToken(queueType));
 	}
 }
 
 void D3D12RenderDeviceServices::PresentFrame(std::uint64_t frameId) noexcept
 {
-	m_rhi->NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::PresentStart, frameId);
-	m_swapChain->Present();
-	m_rhi->NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::PresentEnd, frameId);
+	m_rhi.NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::PresentStart, frameId);
+	m_swapChain.Present();
+	m_rhi.NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::PresentEnd, frameId);
 }
 
 void D3D12RenderDeviceServices::AdvanceFrameInFlight() noexcept
 {
-	m_swapChain->UpdateCurrentBackBufferIndex();
-	m_currentFrameIndex = (m_currentFrameIndex + 1u) % m_swapChain->GetMaximumFramesInFlight();
+	AssertOwner();
+	m_swapChain.UpdateCurrentBackBufferIndex();
+	m_currentFrameIndex = (m_currentFrameIndex + 1u) % m_swapChain.GetMaximumFramesInFlight();
 }
 
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 void D3D12RenderDeviceServices::BindExternalCapture(RhiExternalCapture& capture) noexcept
 {
 	// Bind the native device and the window owned by its presentation swapchain.
-	capture.Bind(m_rhi->GetDevice().Get(), GetWin32WindowHandle(m_swapChain->GetHostWindow()));
+	capture.Bind(m_rhi.GetDevice().Get(), GetWin32WindowHandle(m_swapChain.GetHostWindow()));
 }
 #endif
