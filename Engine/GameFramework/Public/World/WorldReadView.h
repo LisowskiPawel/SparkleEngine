@@ -5,6 +5,7 @@
 #include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
 #include "GameFramework/Public/Scene/Materials/MaterialHandle.h"
+#include "GameFramework/Public/Scene/Materials/MaterialVariant.h"
 #include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
 #include "Assets/Public/Scene/Transform.h"
 #include "GameFramework/Public/World/EntityId.h"
@@ -50,6 +51,12 @@ struct WorldMeshReadData final
 	bool bVisible = true;
 };
 
+struct WorldMaterialVariantView final
+{
+	std::span<const std::string> Names;
+	MaterialVariantIndex Active = kInvalidMaterialVariantIndex;
+};
+
 class SPARKLE_ENGINE_API WorldReadView final
 {
 public:
@@ -66,6 +73,7 @@ public:
 	std::span<const WorldLightReadData> GetLights() const noexcept;
 	std::span<const WorldMeshReadData> GetMeshes() const noexcept;
 	const std::optional<SkyEnvironment>& GetSkyEnvironment() const noexcept;
+	WorldMaterialVariantView GetMaterialVariants() const noexcept;
 
 private:
 	struct Storage;

@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <utility>
 
-EditorSceneSession::EditorSceneSession(EditorSceneSource source, EditorTransactionHistory::SubmitFunction submit) :
-	m_source(std::move(source)),
+EditorSceneSession::EditorSceneSession(std::function<WorldReadView()> acquireReadView, EditorTransactionHistory::SubmitFunction submit) :
+	m_acquireReadView(std::move(acquireReadView)),
 	m_history(std::move(submit))
 {
 	Refresh();
@@ -12,19 +12,18 @@ EditorSceneSession::EditorSceneSession(EditorSceneSource source, EditorTransacti
 
 void EditorSceneSession::Refresh()
 {
-	if (!m_source.AcquireReadView)
+	if (!m_acquireReadView)
 	{
 		return;
 	}
 
-	WorldReadView view = m_source.AcquireReadView();
+	WorldReadView view = m_acquireReadView();
 	if (!view.IsValid() || m_world.SharesSnapshotWith(view))
 	{
 		return;
 	}
 
 	const bool bWorldChanged = m_world.GetGeneration() != view.GetGeneration();
-	m_materialVariants = m_source.MaterialVariants ? m_source.MaterialVariants() : WorldMaterialVariantView{};
 	m_world = std::move(view);
 	m_history.InvalidateForWorldGeneration(m_world.GetGeneration());
 	if (bWorldChanged || !Contains(m_selection))

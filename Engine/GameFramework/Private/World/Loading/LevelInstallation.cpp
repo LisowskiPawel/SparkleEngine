@@ -77,7 +77,10 @@ void LevelInstallation::Finish(ECS::GameWorldState& state)
 	auto& resources = state.m_resources;
 	state.m_animationEvaluation.Prepare(state.m_meshes.GetComponents(), state.GetMeshBindings(), std::move(payload.animations), resources);
 	state.m_meshInstanceGroups = std::move(payload.meshInstanceGroups);
-	state.m_materialVariants.Names = std::move(payload.materialVariantNames);
+	if (!payload.materialVariantNames.empty())
+	{
+		state.m_materialVariantNames = std::make_shared<const std::vector<std::string>>(std::move(payload.materialVariantNames));
+	}
 
 	state.WriteSkyEnvironment(std::move(payload.sky));
 }

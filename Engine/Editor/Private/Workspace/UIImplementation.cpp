@@ -44,7 +44,7 @@ UI::Implementation::Implementation(EditorHostServices hostServices) :
 			}
 		}),
 	m_consolePanel(m_console),
-	m_scene(EditorSceneSource{.AcquireReadView = std::move(hostServices.AcquireWorldReadView), .MaterialVariants = std::move(hostServices.MaterialVariants)}, std::move(hostServices.SubmitWorldEdit)),
+	m_scene(std::move(hostServices.AcquireWorldReadView), std::move(hostServices.SubmitWorldEdit)),
 	m_renderingSettings(std::move(hostServices.SubmitRenderingSettings), std::move(hostServices.CaptureRenderingSettings)),
 	m_sceneOutlinerPanel(m_scene, EditorWorkspaceLayout::SceneOutlinerWidth),
 	m_sceneInspectorPanel(m_scene, EditorWorkspaceLayout::SceneInspectorWidth),

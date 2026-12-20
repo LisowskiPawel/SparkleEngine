@@ -5,7 +5,6 @@
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
 #include "GameFramework/Public/Scene/Camera/CameraNavigation.h"
 #include "GameFramework/Public/World/WorldEditCommand.h"
-#include "GameFramework/Public/World/WorldMaterialVariantView.h"
 #include "World/GameWorldState.h"
 #include "World/Extraction/RenderFrameSubmissionExtractor.h"
 #include "Level/LevelWorldProjection.h"
@@ -60,9 +59,4 @@ RenderFrameSubmission GameWorld::ExtractRenderFrameSubmission(std::uint64_t fram
 WorldReadView GameWorld::AcquireReadView() const noexcept
 {
 	return HasPublishedLevel() ? m_state->AcquireReadView(m_generation) : ECS::GameWorldState::AcquireEmptyReadView(m_generation);
-}
-
-WorldMaterialVariantView GameWorld::CaptureMaterialVariants() const
-{
-	return HasPublishedLevel() ? m_state->m_materialVariants : WorldMaterialVariantView{};
 }

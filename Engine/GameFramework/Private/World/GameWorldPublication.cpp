@@ -14,13 +14,20 @@ namespace ECS
 		{
 			const bool bSameObjects = previous->Meshes == meshes && previous->Lights == lights;
 			const bool bSameCameras = previous->Cameras == cameras && previous->ActiveCamera == m_activeCamera;
-			if (bSameObjects && bSameCameras)
+			if (bSameObjects && bSameCameras && previous->ActiveMaterialVariant == m_activeMaterialVariant)
 			{
 				return;
 			}
 		}
 
-		auto next = std::make_shared<WorldReadView::Storage>(std::move(cameras), std::move(lights), std::move(meshes), m_activeCamera, m_skyEnvironment);
+		auto next = std::make_shared<WorldReadView::Storage>(
+			std::move(cameras),
+			std::move(lights),
+			std::move(meshes),
+			m_activeCamera,
+			m_skyEnvironment,
+			m_materialVariantNames,
+			m_activeMaterialVariant);
 		m_publishedReadView.store(std::move(next), std::memory_order_release);
 		m_bSkyChanged = false;
 	}

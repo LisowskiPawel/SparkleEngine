@@ -2,21 +2,14 @@
 
 #include "Scene/SceneObjectSelection.h"
 #include "Scene/Transactions/EditorTransactionHistory.h"
-#include "World/WorldMaterialVariantView.h"
 #include "World/WorldReadView.h"
 
 #include <functional>
 
-struct EditorSceneSource final
-{
-	std::function<WorldReadView()> AcquireReadView;
-	std::function<WorldMaterialVariantView()> MaterialVariants;
-};
-
 class EditorSceneSession final
 {
 public:
-	EditorSceneSession(EditorSceneSource source, EditorTransactionHistory::SubmitFunction submit);
+	EditorSceneSession(std::function<WorldReadView()> acquireReadView, EditorTransactionHistory::SubmitFunction submit);
 
 	void Refresh();
 	void Select(const SceneObjectSelection& selection);
@@ -24,7 +17,6 @@ public:
 
 	const WorldReadView& GetWorld() const noexcept { return m_world; }
 
-	const WorldMaterialVariantView& GetMaterialVariants() const noexcept { return m_materialVariants; }
 
 	const WorldCameraReadData* FindCamera(EntityId entity) const noexcept;
 	const WorldLightReadData* FindLight(EntityId entity) const noexcept;
@@ -37,9 +29,8 @@ public:
 private:
 	bool Contains(const SceneObjectSelection& selection) const noexcept;
 
-	EditorSceneSource m_source;
+	std::function<WorldReadView()> m_acquireReadView;
 	WorldReadView m_world;
-	WorldMaterialVariantView m_materialVariants;
 	SceneObjectSelection m_selection;
 	EditorTransactionHistory m_history;
 };

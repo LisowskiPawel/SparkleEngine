@@ -51,3 +51,12 @@ const std::optional<SkyEnvironment>& WorldReadView::GetSkyEnvironment() const no
 	static const std::optional<SkyEnvironment> Empty;
 	return m_storage != nullptr ? m_storage->Sky : Empty;
 }
+
+WorldMaterialVariantView WorldReadView::GetMaterialVariants() const noexcept
+{
+	if (!m_storage || !m_storage->MaterialVariantNames)
+	{
+		return {};
+	}
+	return {*m_storage->MaterialVariantNames, m_storage->ActiveMaterialVariant};
+}

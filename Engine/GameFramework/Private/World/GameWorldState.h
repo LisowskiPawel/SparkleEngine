@@ -5,7 +5,6 @@
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
 #include "GameFramework/Public/Scene/Camera/CameraNavigationSettings.h"
 #include "GameFramework/Public/World/WorldEditCommand.h"
-#include "GameFramework/Public/World/WorldMaterialVariantView.h"
 #include "GameFramework/Public/World/WorldReadView.h"
 #include "World/ECS/ComponentStorage.h"
 #include "World/Resources/LevelResources.h"
@@ -78,7 +77,8 @@ namespace ECS
 		ComponentStorage<WorldCameraReadData> m_cameras;
 		ComponentStorage<WorldLightReadData> m_lights;
 		ComponentStorage<WorldMeshReadData> m_meshes;
-		WorldMaterialVariantView m_materialVariants;
+		std::shared_ptr<const std::vector<std::string>> m_materialVariantNames;
+		MaterialVariantIndex m_activeMaterialVariant = kInvalidMaterialVariantIndex;
 		std::vector<MaterialVariantBinding> m_variantBindings;
 		std::unique_ptr<LevelInstallation> m_installation;
 		AnimationEvaluationStorage m_animationEvaluation;

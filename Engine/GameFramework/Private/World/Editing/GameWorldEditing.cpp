@@ -25,18 +25,18 @@ namespace ECS
 	bool GameWorldState::ApplyCommand(SetMaterialVariantCommand command)
 	{
 		const auto index = command.Value;
-		if (index == m_materialVariants.Active)
+		if (index == m_activeMaterialVariant)
 		{
 			return true;
 		}
-		if (index != kInvalidMaterialVariantIndex && index >= m_materialVariants.Names.size())
+		if (index != kInvalidMaterialVariantIndex && (!m_materialVariantNames || index >= m_materialVariantNames->size()))
 		{
 			return false;
 		}
 
 		for (const auto& binding : m_variantBindings)
 		{
-			if (binding.Variant == m_materialVariants.Active)
+			if (binding.Variant == m_activeMaterialVariant)
 			{
 				m_meshes.Edit(binding.Entity)->Material = binding.BaseMaterial;
 			}
@@ -48,7 +48,7 @@ namespace ECS
 				m_meshes.Edit(binding.Entity)->Material = binding.Material;
 			}
 		}
-		m_materialVariants.Active = index;
+		m_activeMaterialVariant = index;
 		return true;
 	}
 }

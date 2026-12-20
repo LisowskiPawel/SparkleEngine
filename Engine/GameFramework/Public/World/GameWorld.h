@@ -6,7 +6,6 @@
 #include "GameFramework/Public/World/WorldReadView.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
 #include "GameFramework/Public/World/WorldEditCommand.h"
-#include "GameFramework/Public/World/WorldMaterialVariantView.h"
 
 #include <cstdint>
 #include <memory>
@@ -42,7 +41,6 @@ public:
 
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
-	WorldMaterialVariantView CaptureMaterialVariants() const;
 	// Called by the game-thread Editor. Read snapshots publish at update or save.
 	WorldEditResult SubmitEdit(WorldEditPayload payload, std::uint64_t expectedGeneration);
 

@@ -214,7 +214,7 @@ void SceneInspectorPanel::BuildUI(float topInsetPixels, bool bDisableInteraction
 	BuildSelectionInspector();
 	ImGui::PopItemWidth();
 
-	DrawMaterialVariants(m_scene.GetMaterialVariants(), m_scene.GetHistory());
+	DrawMaterialVariants(m_scene.GetWorld().GetMaterialVariants(), m_scene.GetHistory());
 
 	ImGui::EndDisabled();
 

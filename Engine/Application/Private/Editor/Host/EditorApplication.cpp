@@ -87,7 +87,6 @@ void EditorApplication::InitializeUi()
 		.GameTimer = *m_game.m_timer,
 		.Levels = m_game.m_levelSession.get(),
 		.AcquireWorldReadView = [&world] { return world.AcquireReadView(); },
-		.MaterialVariants = [&world] { return world.CaptureMaterialVariants(); },
 		.SubmitWorldEdit = [&world](WorldEditPayload payload, std::uint64_t generation) { return world.SubmitEdit(std::move(payload), generation); },
 		.SubmitRenderingSettings =
 		[&renderer](EngineRenderingSettingsState settings)
