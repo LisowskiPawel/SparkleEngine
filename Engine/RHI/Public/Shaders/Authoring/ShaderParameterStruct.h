@@ -137,143 +137,7 @@ private:
 template <typename TParameters> class ShaderParameterDescriptorAutoRegister final
 {
 public:
-	ShaderParameterDescriptorAutoRegister(
-	    std::string_view name,
-	    CookedShaderResourceKind kind,
-	    CookedShaderResourceDimension dimension,
-	    ShaderParameterSemanticKind semanticKind,
-	    ShaderParameterResourceDomain resourceDomain,
-	    ShaderParameterAccess access,
-	    ShaderStageVisibility visibility,
-	    std::uint32_t arrayCount,
-	    std::uint32_t valueSizeInBytes,
-	    std::uint32_t valueAlignmentInBytes,
-	    bool bReflected,
-	    bool bBindSamplerTable = false)
-	{
-		ShaderParameterDescriptorRegistry<TParameters>::AddField(
-		    ShaderParameterStructFieldDescriptor{
-		        .Name = std::string(name),
-		        .Kind = kind,
-		        .Dimension = dimension,
-		        .SemanticKind = semanticKind,
-		        .ResourceDomain = resourceDomain,
-		        .Access = access,
-		        .Visibility = visibility,
-		        .ArrayCount = arrayCount,
-		        .ValueSizeInBytes = valueSizeInBytes,
-		        .ValueAlignmentInBytes = valueAlignmentInBytes,
-		        .bReflected = bReflected,
-		        .bBindSamplerTable = bBindSamplerTable,
-		    });
-	}
-
-	ShaderParameterDescriptorAutoRegister(
-	    std::string_view name,
-	    CookedShaderResourceKind kind,
-	    CookedShaderResourceDimension dimension,
-	    std::uint32_t arrayCount,
-	    std::uint32_t valueSizeInBytes,
-	    std::uint32_t valueAlignmentInBytes) :
-	    ShaderParameterDescriptorAutoRegister(
-	        name,
-	        kind,
-	        dimension,
-	        GetShaderParameterSemanticKind(kind),
-	        GetShaderParameterResourceDomain(kind),
-	        GetShaderParameterAccess(kind),
-	        ShaderStageVisibility::None,
-	        arrayCount,
-	        valueSizeInBytes,
-	        valueAlignmentInBytes,
-	        true)
-	{
-	}
-
-private:
-	static constexpr ShaderParameterSemanticKind GetShaderParameterSemanticKind(CookedShaderResourceKind kind) noexcept
-	{
-		switch (kind)
-		{
-			case CookedShaderResourceKind::ConstantBuffer:
-			case CookedShaderResourceKind::PushConstantBlock:
-				return ShaderParameterSemanticKind::UniformData;
-			case CookedShaderResourceKind::Texture:
-				return ShaderParameterSemanticKind::ReadTexture;
-			case CookedShaderResourceKind::StructuredBuffer:
-			case CookedShaderResourceKind::ByteAddressBuffer:
-			case CookedShaderResourceKind::TypedBuffer:
-				return ShaderParameterSemanticKind::ReadBuffer;
-			case CookedShaderResourceKind::RWTexture:
-				return ShaderParameterSemanticKind::RWTexture;
-			case CookedShaderResourceKind::RWStructuredBuffer:
-			case CookedShaderResourceKind::RWByteAddressBuffer:
-			case CookedShaderResourceKind::RWTypedBuffer:
-				return ShaderParameterSemanticKind::RWBuffer;
-			case CookedShaderResourceKind::Sampler:
-				return ShaderParameterSemanticKind::SamplerSet;
-			case CookedShaderResourceKind::AccelerationStructure:
-				return ShaderParameterSemanticKind::AccelerationStructure;
-			case CookedShaderResourceKind::Unknown:
-			default:
-				return ShaderParameterSemanticKind::ReadTexture;
-		}
-	}
-
-	static constexpr ShaderParameterResourceDomain GetShaderParameterResourceDomain(CookedShaderResourceKind kind) noexcept
-	{
-		switch (kind)
-		{
-			case CookedShaderResourceKind::ConstantBuffer:
-			case CookedShaderResourceKind::PushConstantBlock:
-				return ShaderParameterResourceDomain::Uniform;
-			case CookedShaderResourceKind::Texture:
-			case CookedShaderResourceKind::RWTexture:
-				return ShaderParameterResourceDomain::Texture;
-			case CookedShaderResourceKind::StructuredBuffer:
-			case CookedShaderResourceKind::ByteAddressBuffer:
-			case CookedShaderResourceKind::TypedBuffer:
-			case CookedShaderResourceKind::RWStructuredBuffer:
-			case CookedShaderResourceKind::RWByteAddressBuffer:
-			case CookedShaderResourceKind::RWTypedBuffer:
-				return ShaderParameterResourceDomain::Buffer;
-			case CookedShaderResourceKind::Sampler:
-				return ShaderParameterResourceDomain::Sampler;
-			case CookedShaderResourceKind::AccelerationStructure:
-				return ShaderParameterResourceDomain::AccelerationStructure;
-			case CookedShaderResourceKind::Unknown:
-			default:
-				return ShaderParameterResourceDomain::None;
-		}
-	}
-
-	static constexpr ShaderParameterAccess GetShaderParameterAccess(CookedShaderResourceKind kind) noexcept
-	{
-		switch (kind)
-		{
-			case CookedShaderResourceKind::Texture:
-			case CookedShaderResourceKind::StructuredBuffer:
-			case CookedShaderResourceKind::ByteAddressBuffer:
-			case CookedShaderResourceKind::TypedBuffer:
-			case CookedShaderResourceKind::AccelerationStructure:
-				return ShaderParameterAccess::Read;
-			case CookedShaderResourceKind::RWTexture:
-			case CookedShaderResourceKind::RWStructuredBuffer:
-			case CookedShaderResourceKind::RWByteAddressBuffer:
-			case CookedShaderResourceKind::RWTypedBuffer:
-				return ShaderParameterAccess::ReadWrite;
-			case CookedShaderResourceKind::ConstantBuffer:
-			case CookedShaderResourceKind::PushConstantBlock:
-			case CookedShaderResourceKind::Sampler:
-			case CookedShaderResourceKind::Unknown:
-			default:
-				return ShaderParameterAccess::None;
-		}
-	}
-};
-
-struct RaytracingAccelerationStructure final
-{
+	explicit ShaderParameterDescriptorAutoRegister(ShaderParameterStructFieldDescriptor field) { ShaderParameterDescriptorRegistry<TParameters>::AddField(std::move(field)); }
 };
 
 struct Texture2D final
@@ -290,20 +154,6 @@ struct TextureCube final
 
 struct RWTexture2D final
 {
-};
-
-struct SamplerState final
-{
-};
-
-template <typename TValue = void> struct StructuredBuffer final
-{
-	using ValueType = TValue;
-};
-
-template <typename TValue = void> struct RWStructuredBuffer final
-{
-	using ValueType = TValue;
 };
 
 template <typename TResource> struct ShaderParameterResourceTraits;
@@ -330,16 +180,4 @@ template <> struct ShaderParameterResourceTraits<RWTexture2D>
 {
 	static constexpr CookedShaderResourceKind Kind = CookedShaderResourceKind::RWTexture;
 	static constexpr CookedShaderResourceDimension Dimension = CookedShaderResourceDimension::Texture2D;
-};
-
-template <> struct ShaderParameterResourceTraits<SamplerState>
-{
-	static constexpr CookedShaderResourceKind Kind = CookedShaderResourceKind::Sampler;
-	static constexpr CookedShaderResourceDimension Dimension = CookedShaderResourceDimension::Unknown;
-};
-
-template <> struct ShaderParameterResourceTraits<RaytracingAccelerationStructure>
-{
-	static constexpr CookedShaderResourceKind Kind = CookedShaderResourceKind::AccelerationStructure;
-	static constexpr CookedShaderResourceDimension Dimension = CookedShaderResourceDimension::Unknown;
 };

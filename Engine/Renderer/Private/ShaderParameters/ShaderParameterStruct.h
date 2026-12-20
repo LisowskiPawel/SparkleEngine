@@ -49,20 +49,6 @@ template <> struct ShaderTextureUAVField<RWTexture2D>
 	using Type = ShaderRWTexture2D<>;
 };
 
-template <typename TResource> struct ShaderBufferSRVField;
-
-template <typename TValue> struct ShaderBufferSRVField<StructuredBuffer<TValue>>
-{
-	using Type = ShaderBuffer<TValue>;
-};
-
-template <typename TResource> struct ShaderBufferUAVField;
-
-template <typename TValue> struct ShaderBufferUAVField<RWStructuredBuffer<TValue>>
-{
-	using Type = ShaderRWBuffer<TValue>;
-};
-
 #define BEGIN_SHADER_PARAMETER_STRUCT(StructName, Prefix)                                                                                        \
 	struct StructName                                                                                                                            \
 	{                                                                                                                                            \
@@ -74,13 +60,10 @@ template <typename TValue> struct ShaderBufferUAVField<RWStructuredBuffer<TValue
 
 #if defined(SPARKLE_SHADER_CONTRACTS_ONLY)
 #define SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, Visibility)
-#define SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, Visibility)
 #else
 #define SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, Visibility) \
 	  inline static const ::ShaderParameterFieldAutoRegister<ThisShaderParameterStruct, decltype(Name)> AutoRegisterGraphParameter_##Name { #Name, &ThisShaderParameterStruct::Name, Visibility }
 
-#define SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, Visibility) \
-	  inline static const ::ShaderParameterFieldAutoRegister<ThisShaderParameterStruct, decltype(Name)> AutoRegisterGraphParameter_##Name { #Name, &ThisShaderParameterStruct::Name, Visibility, false }
 #endif
 
 #if defined(SPARKLE_SHADER_CONTRACTS_ONLY)
@@ -99,143 +82,59 @@ template <typename TValue> struct ShaderBufferUAVField<RWStructuredBuffer<TValue
 	}();                                                                                            \
 	SPARKLE_REGISTER_SHADER_VALUE(Name)
 
+#define SPARKLE_REGISTER_REFLECTED_FIELD(Field, ResourceKind, ResourceDimension, Size, Alignment)                         \
+	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Field{ \
+	    {.Name = #Field,                                                                                                  \
+	        .Kind = ResourceKind,                                                                                         \
+	        .Dimension = ResourceDimension,                                                                               \
+	        .SemanticKind = ::ShaderParameterSemanticTraits<typename decltype(Field)::Semantic>::Kind,                    \
+	        .ResourceDomain = ::ShaderParameterSemanticTraits<typename decltype(Field)::Semantic>::ResourceDomain,        \
+	        .Access = ::ShaderParameterSemanticTraits<typename decltype(Field)::Semantic>::Access,                        \
+	        .ArrayCount = decltype(Field)::FieldArrayCount,                                                               \
+	        .ValueSizeInBytes = Size,                                                                                     \
+	        .ValueAlignmentInBytes = Alignment}};                                                                         \
+	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Field, ::ShaderStageVisibility::All);
+
 #define SHADER_PARAMETER_CBUFFER(UniformType, Name)                                                                                          \
 	static_assert(::bIsSupportedShaderUniformV<UniformType>, "Uniform buffers are limited to shared globals and existing per-object data."); \
 	::ShaderUniform<UniformType> Name{};                                                                                                     \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Name{                     \
-	    #Name,                                                                                                                               \
-	    ::CookedShaderResourceKind::ConstantBuffer,                                                                                          \
-	    ::CookedShaderResourceDimension::Buffer,                                                                                             \
-	    ::ShaderParameterSemanticKind::UniformData,                                                                                          \
-	    ::ShaderParameterResourceDomain::Uniform,                                                                                            \
-	    ::ShaderParameterAccess::None,                                                                                                       \
-	    ::ShaderStageVisibility::None,                                                                                                       \
-	    1u,                                                                                                                                  \
-	    static_cast<std::uint32_t>(sizeof(UniformType)),                                                                                     \
-	    static_cast<std::uint32_t>(alignof(UniformType)),                                                                                    \
-	    true};                                                                                                                               \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::ConstantBuffer, ::CookedShaderResourceDimension::Buffer, sizeof(UniformType), alignof(UniformType))
 
-#define SHADER_PARAMETER_TEXTURE_SRV(ResourceType, Name)                                                                                                                    \
-	typename ::ShaderTextureSRVField<::ResourceType>::Type Name{};                                                                                                          \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct>                                                                                  \
-	    AutoRegisterParameter_##Name{#Name, ::ShaderParameterResourceTraits<::ResourceType>::Kind, ::ShaderParameterResourceTraits<::ResourceType>::Dimension, 1u, 0u, 0u}; \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+#define SHADER_PARAMETER_TEXTURE_SRV(ResourceType, Name)           \
+	typename ::ShaderTextureSRVField<::ResourceType>::Type Name{}; \
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::ShaderParameterResourceTraits<::ResourceType>::Kind, ::ShaderParameterResourceTraits<::ResourceType>::Dimension, 0u, 0u)
 
-#define SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(ResourceType, Name)                                                        \
-	::ShaderTexture2DSRV Name{};                                                                                         \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Name{ \
-	    #Name,                                                                                                           \
-	    ::ShaderParameterResourceTraits<::ResourceType>::Kind,                                                           \
-	    ::ShaderParameterResourceTraits<::ResourceType>::Dimension,                                                      \
-	    ::ShaderParameterSemanticKind::ReadTexture,                                                                      \
-	    ::ShaderParameterResourceDomain::Texture,                                                                        \
-	    ::ShaderParameterAccess::Read,                                                                                   \
-	    ::ShaderStageVisibility::None,                                                                                   \
-	    1u,                                                                                                              \
-	    0u,                                                                                                              \
-	    0u,                                                                                                              \
-	    true};                                                                                                           \
-	SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+#define SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(ResourceType, Name) \
+	::ShaderTexture2DSRV Name{};                                  \
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::ShaderParameterResourceTraits<::ResourceType>::Kind, ::ShaderParameterResourceTraits<::ResourceType>::Dimension, 0u, 0u)
 
-#define SHADER_PARAMETER_TEXTURE_SRV_ARRAY(ResourceType, Name, Count)                                                    \
-	::ShaderTexture2DTableSRV<Count> Name{};                                                                             \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Name{ \
-	    #Name,                                                                                                           \
-	    ::ShaderParameterResourceTraits<::ResourceType>::Kind,                                                           \
-	    ::ShaderParameterResourceTraits<::ResourceType>::Dimension,                                                      \
-	    ::ShaderParameterSemanticKind::ReadTexture,                                                                      \
-	    ::ShaderParameterResourceDomain::Texture,                                                                        \
-	    ::ShaderParameterAccess::Read,                                                                                   \
-	    ::ShaderStageVisibility::None,                                                                                   \
-	    static_cast<std::uint32_t>(Count),                                                                               \
-	    0u,                                                                                                              \
-	    0u,                                                                                                              \
-	    true};                                                                                                           \
-	SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+#define SHADER_PARAMETER_TEXTURE_SRV_ARRAY(ResourceType, Name, Count) \
+	::ShaderTexture2DTableSRV<Count> Name{};                          \
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::ShaderParameterResourceTraits<::ResourceType>::Kind, ::ShaderParameterResourceTraits<::ResourceType>::Dimension, 0u, 0u)
 
-#define SHADER_PARAMETER_TEXTURE_UAV(ResourceType, Name)                                                                 \
-	typename ::ShaderTextureUAVField<::ResourceType>::Type Name{};                                                       \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Name{ \
-	    #Name,                                                                                                           \
-	    ::ShaderParameterResourceTraits<::ResourceType>::Kind,                                                           \
-	    ::ShaderParameterResourceTraits<::ResourceType>::Dimension,                                                      \
-	    ::ShaderParameterSemanticKind::RWTexture,                                                                        \
-	    ::ShaderParameterResourceDomain::Texture,                                                                        \
-	    ::ShaderParameterAccess::ReadWrite,                                                                              \
-	    ::ShaderStageVisibility::None,                                                                                   \
-	    1u,                                                                                                              \
-	    0u,                                                                                                              \
-	    0u,                                                                                                              \
-	    true};                                                                                                           \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+#define SHADER_PARAMETER_TEXTURE_UAV(ResourceType, Name)           \
+	typename ::ShaderTextureUAVField<::ResourceType>::Type Name{}; \
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::ShaderParameterResourceTraits<::ResourceType>::Kind, ::ShaderParameterResourceTraits<::ResourceType>::Dimension, 0u, 0u)
 
-#define SHADER_PARAMETER_BUFFER_SRV(ValueType, Name)                                                                                            \
-	typename ::ShaderBufferSRVField<::StructuredBuffer<ValueType>>::Type Name{};                                                                \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct>                                                      \
-	    AutoRegisterParameter_##Name{#Name, ::CookedShaderResourceKind::StructuredBuffer, ::CookedShaderResourceDimension::Buffer, 1u, 0u, 0u}; \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+#define SHADER_PARAMETER_BUFFER_SRV(ValueType, Name) \
+	::ShaderBuffer<ValueType> Name{};                \
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::StructuredBuffer, ::CookedShaderResourceDimension::Buffer, 0u, 0u)
 
-#define SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(Name)                                                                                              \
-	::ShaderBufferDescriptorSRV Name{};                                                                                                         \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct>                                                      \
-	    AutoRegisterParameter_##Name{#Name, ::CookedShaderResourceKind::StructuredBuffer, ::CookedShaderResourceDimension::Buffer, 1u, 0u, 0u}; \
-	SPARKLE_REGISTER_EXTERNAL_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+#define SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(Name) \
+	::ShaderBufferDescriptorSRV Name{};            \
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::StructuredBuffer, ::CookedShaderResourceDimension::Buffer, 0u, 0u)
 
-#define SHADER_PARAMETER_BUFFER_UAV(ValueType, Name)                                                                                              \
-	typename ::ShaderBufferUAVField<::RWStructuredBuffer<ValueType>>::Type Name{};                                                                \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct>                                                        \
-	    AutoRegisterParameter_##Name{#Name, ::CookedShaderResourceKind::RWStructuredBuffer, ::CookedShaderResourceDimension::Buffer, 1u, 0u, 0u}; \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+#define SHADER_PARAMETER_BUFFER_UAV(ValueType, Name) \
+	::ShaderRWBuffer<ValueType> Name{};              \
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::RWStructuredBuffer, ::CookedShaderResourceDimension::Buffer, 0u, 0u)
 
-#define SHADER_PARAMETER_SAMPLER(ResourceType, Name)                                                                     \
-	::ShaderSamplerSet Name{};                                                                                           \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Name{ \
-	    #Name,                                                                                                           \
-	    ::ShaderParameterResourceTraits<::ResourceType>::Kind,                                                           \
-	    ::ShaderParameterResourceTraits<::ResourceType>::Dimension,                                                      \
-	    ::ShaderParameterSemanticKind::SamplerSet,                                                                       \
-	    ::ShaderParameterResourceDomain::Sampler,                                                                        \
-	    ::ShaderParameterAccess::None,                                                                                   \
-	    ::ShaderStageVisibility::None,                                                                                   \
-	    1u,                                                                                                              \
-	    0u,                                                                                                              \
-	    0u,                                                                                                              \
-	    true,                                                                                                            \
-	    true};                                                                                                           \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+#define SHADER_PARAMETER_SHARED_SAMPLER(Name) \
+	::ShaderSamplerSet Name{};                \
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::Sampler, ::CookedShaderResourceDimension::Unknown, 0u, 0u)
 
-#define SHADER_PARAMETER_SHARED_SAMPLER(Name)                                                                            \
-	::ShaderSamplerSet Name{};                                                                                           \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Name{ \
-	    #Name,                                                                                                           \
-	    ::CookedShaderResourceKind::Sampler,                                                                             \
-	    ::CookedShaderResourceDimension::Unknown,                                                                        \
-	    ::ShaderParameterSemanticKind::SamplerSet,                                                                       \
-	    ::ShaderParameterResourceDomain::Sampler,                                                                        \
-	    ::ShaderParameterAccess::None,                                                                                   \
-	    ::ShaderStageVisibility::None,                                                                                   \
-	    1u,                                                                                                              \
-	    0u,                                                                                                              \
-	    0u,                                                                                                              \
-	    true};                                                                                                           \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
-
-#define SHADER_PARAMETER_ACCELERATION_STRUCTURE(Name)                                                                    \
-	::ShaderAccelerationStructure Name{};                                                                                \
-	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Name{ \
-	    #Name,                                                                                                           \
-	    ::CookedShaderResourceKind::AccelerationStructure,                                                               \
-	    ::CookedShaderResourceDimension::Unknown,                                                                        \
-	    ::ShaderParameterSemanticKind::AccelerationStructure,                                                            \
-	    ::ShaderParameterResourceDomain::AccelerationStructure,                                                          \
-	    ::ShaderParameterAccess::Read,                                                                                   \
-	    ::ShaderStageVisibility::None,                                                                                   \
-	    1u,                                                                                                              \
-	    0u,                                                                                                              \
-	    0u,                                                                                                              \
-	    true};                                                                                                           \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::All);
+#define SHADER_PARAMETER_ACCELERATION_STRUCTURE(Name) \
+	::ShaderAccelerationStructure Name{};             \
+	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::AccelerationStructure, ::CookedShaderResourceDimension::Unknown, 0u, 0u)
 
 #define SHADER_PARAMETER_RENDER_TARGET(Name) \
 	::ShaderRenderTarget Name{};             \

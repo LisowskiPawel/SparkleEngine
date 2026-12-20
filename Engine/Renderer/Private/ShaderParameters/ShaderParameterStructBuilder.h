@@ -58,15 +58,11 @@ private:
 template <typename TParameters, typename TField> class ShaderParameterFieldAutoRegister final
 {
 public:
-	ShaderParameterFieldAutoRegister(
-	    const char* name,
-	    TField TParameters::* member,
-	    ShaderStageVisibility visibility = ShaderStageVisibility::All,
-	    bool bUsesGraphResource = TField::bUsesGraphResource)
+	ShaderParameterFieldAutoRegister(const char* name, TField TParameters::* member, ShaderStageVisibility visibility = ShaderStageVisibility::All)
 	{
 		ShaderParameterStructRegistry<TParameters>::AddField(
-		    name != nullptr ? name : "",
-		    [name, member, visibility, bUsesGraphResource](ShaderParameterStructBuilder<TParameters>& builder) { builder.Add(name, member, visibility, bUsesGraphResource); });
+			name != nullptr ? name : "",
+			[name, member, visibility](ShaderParameterStructBuilder<TParameters>& builder) { builder.Add(name, member, visibility); });
 	}
 };
 
@@ -91,9 +87,9 @@ public:
 	ShaderParameterStructMetadata() = default;
 
 	ShaderParameterStructMetadata(PassParameterLayout layout, std::vector<ShaderParameterStructBinding<TParameters>> bindings, std::vector<bool> graphResourceParameters) :
-	    m_layout(std::move(layout)),
-	    m_bindings(std::move(bindings)),
-	    m_graphResourceParameters(std::move(graphResourceParameters))
+		m_layout(std::move(layout)),
+		m_bindings(std::move(bindings)),
+		m_graphResourceParameters(std::move(graphResourceParameters))
 	{
 		assert(m_graphResourceParameters.size() == m_bindings.size());
 	}
@@ -132,13 +128,13 @@ template <typename TParameters> class ShaderParameterStructBuilder final
 {
 public:
 	explicit ShaderParameterStructBuilder(const char* debugName) :
-	    m_layout(debugName)
+		m_layout(debugName)
 	{
 	}
 
-	template <typename TField> std::uint32_t Add(const char* name, TField TParameters::* member, ShaderStageVisibility visibility, bool bUsesGraphResource = TField::bUsesGraphResource)
+	template <typename TField> std::uint32_t Add(const char* name, TField TParameters::* member, ShaderStageVisibility visibility)
 	{
-		return AddField<typename TField::Semantic>(name, member, visibility, bUsesGraphResource);
+		return AddField<typename TField::Semantic>(name, member, visibility);
 	}
 
 	template <typename TField> std::uint32_t RenderTarget(const char* name, TField TParameters::* member, ShaderStageVisibility visibility = ShaderStageVisibility::AllGraphics)
@@ -176,10 +172,13 @@ public:
 
 			const auto* nestedBinding = &nestedBindings[index];
 			m_bindings.push_back(
-			    ShaderParameterStructBinding<TParameters>{
-			        .Name = nestedBinding->Name,
-			        .Bind = [member, nestedBinding](PassParameterSet& parameterSet, const char* bindingName, const TParameters& parameters, std::vector<std::byte>& storage)
-			        { return nestedBinding->Bind(parameterSet, bindingName, parameters.*member, storage); }});
+				ShaderParameterStructBinding<TParameters>{
+					.Name = nestedBinding->Name,
+					.Bind = [member, nestedBinding](PassParameterSet& parameterSet, const char* bindingName, const TParameters& parameters, std::vector<std::byte>& storage)
+					{
+						return nestedBinding->Bind(parameterSet, bindingName, parameters.*member, storage);
+					}
+				});
 			m_graphResourceParameters.push_back(nestedGraphResources[index]);
 		}
 	}
@@ -195,7 +194,7 @@ public:
 			throw std::logic_error("Shader value metadata does not match its parameter field.");
 		}
 		m_valueWriters.push_back(
-		    [member, offset = value->OffsetInBytes](const TParameters& parameters, std::span<std::byte> storage) { std::memcpy(storage.data() + offset, &(parameters.*member), sizeof(TValue)); });
+			[member, offset = value->OffsetInBytes](const TParameters& parameters, std::span<std::byte> storage) { std::memcpy(storage.data() + offset, &(parameters.*member), sizeof(TValue)); });
 	}
 
 	ShaderParameterStructMetadata<TParameters> Build() &&
@@ -207,26 +206,29 @@ public:
 				const auto descriptor = TParameters::GetShaderParameterStructDescriptor();
 				const auto& block = descriptor.Fields.back();
 				m_layout.AddParameter(
-				    PassParameterDesc{
-				        .Name = block.Name,
-				        .Kind = block.SemanticKind,
-				        .ResourceDomain = block.ResourceDomain,
-				        .Visibility = m_valueVisibility,
-				        .ValueSizeInBytes = block.ValueSizeInBytes,
-				        .ValueLayoutHash = block.ValueLayoutHash});
+					PassParameterDesc{
+						.Name = block.Name,
+						.Kind = block.SemanticKind,
+						.ResourceDomain = block.ResourceDomain,
+						.Visibility = m_valueVisibility,
+						.ValueSizeInBytes = block.ValueSizeInBytes,
+						.ValueLayoutHash = block.ValueLayoutHash
+					});
 				m_graphResourceParameters.push_back(false);
 				m_bindings.push_back(
-				    {block.Name,
-				        [writers = std::move(m_valueWriters),
-				            size = block.ValueSizeInBytes](PassParameterSet& parameterSet, const char* name, const TParameters& parameters, std::vector<std::byte>& storage)
-				        {
-					        storage.assign(size, std::byte{});
-					        for (const auto& write : writers)
-					        {
-						        write(parameters, storage);
-					        }
-					        return parameterSet.SetUniformDataBytes(name, storage.data(), size);
-				        }});
+					{
+						block.Name,
+						[writers = std::move(m_valueWriters),
+							size = block.ValueSizeInBytes](PassParameterSet& parameterSet, const char* name, const TParameters& parameters, std::vector<std::byte>& storage)
+						{
+							storage.assign(size, std::byte{});
+							for (const auto& write : writers)
+							{
+								write(parameters, storage);
+							}
+							return parameterSet.SetUniformDataBytes(name, storage.data(), size);
+						}
+					});
 			}
 		}
 		return ShaderParameterStructMetadata<TParameters>(std::move(m_layout), std::move(m_bindings), std::move(m_graphResourceParameters));
@@ -252,18 +254,20 @@ public:
 	}
 
 private:
-	template <typename TExpectedSemantic, typename TField>
-	std::uint32_t AddField(const char* name, TField TParameters::* member, ShaderStageVisibility visibility, bool bUsesGraphResource = TField::bUsesGraphResource)
+	template <typename TExpectedSemantic, typename TField> std::uint32_t AddField(const char* name, TField TParameters::* member, ShaderStageVisibility visibility)
 	{
 		using ActualSemantic = typename TField::Semantic;
 		static_assert(std::is_same_v<ActualSemantic, TExpectedSemantic>, "Builder registration method does not match the shader parameter field type.");
 
 		m_bindings.push_back(
-		    ShaderParameterStructBinding<TParameters>{
-		        .Name = name != nullptr ? name : "",
-		        .Bind = [member](PassParameterSet& parameterSet, const char* bindingName, const TParameters& parameters, std::vector<std::byte>&)
-		        { return BindParameterField(parameterSet, bindingName, parameters.*member); }});
-		m_graphResourceParameters.push_back(bUsesGraphResource);
+			ShaderParameterStructBinding<TParameters>{
+				.Name = name != nullptr ? name : "",
+				.Bind = [member](PassParameterSet& parameterSet, const char* bindingName, const TParameters& parameters, std::vector<std::byte>&)
+				{
+					return BindParameterField(parameterSet, bindingName, parameters.*member);
+				}
+			});
+		m_graphResourceParameters.push_back(TField::bUsesGraphResource);
 
 		return m_layout.Add<ActualSemantic>(name, visibility, TField::FieldArrayCount);
 	}
