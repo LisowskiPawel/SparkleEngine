@@ -4,16 +4,19 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <memory>
 #include <stop_token>
 
-struct enkiTaskScheduler;
-struct enkiPinnedTask;
-struct enkiCompletionAction;
+namespace enki
+{
+	class TaskScheduler;
+	class LambdaPinnedTask;
+}
 
 class CookedTextureLoad final
 {
 public:
-	CookedTextureLoad(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::filesystem::path path, std::uint64_t maximumDecodedBytes);
+	CookedTextureLoad(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::filesystem::path path, std::uint64_t maximumDecodedBytes);
 	~CookedTextureLoad() noexcept;
 	CookedTextureLoad(const CookedTextureLoad&) = delete;
 	CookedTextureLoad& operator=(const CookedTextureLoad&) = delete;
@@ -26,20 +29,20 @@ public:
 
 private:
 	void PrepareNativeWork(std::uint32_t admissionIndex);
-	static void Read(void* argument) noexcept;
-	static void AdmitDecode(void* argument, std::uint32_t) noexcept;
-	static void Decode(void* argument) noexcept;
+	struct ReadCompletion;
+	void Read() noexcept;
+	void Decode() noexcept;
 
-	enkiTaskScheduler* m_io;
-	enkiTaskScheduler* m_cpu;
+	enki::TaskScheduler* m_io;
+	enki::TaskScheduler* m_cpu;
 	std::filesystem::path m_path;
 	std::uint64_t m_maximumDecodedBytes;
 	std::stop_source m_stop;
 	std::vector<std::uint8_t> m_file;
 	RhiTextureUploadDesc m_texture;
 	std::exception_ptr m_failure;
-	enkiPinnedTask* m_read = nullptr;
-	enkiPinnedTask* m_decode = nullptr;
-	enkiCompletionAction* m_readComplete = nullptr;
+	std::unique_ptr<enki::LambdaPinnedTask> m_read;
+	std::unique_ptr<enki::LambdaPinnedTask> m_decode;
+	std::unique_ptr<ReadCompletion> m_readComplete;
 	bool m_bSubmitted = false;
 };

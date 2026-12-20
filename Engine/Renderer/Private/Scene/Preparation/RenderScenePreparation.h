@@ -4,14 +4,19 @@
 
 class GpuMeshCache;
 class RenderScene;
-struct enkiTaskScheduler;
+
+namespace enki
+{
+	class TaskScheduler;
+}
+
 class TextureCache;
 struct PreparedRenderScene;
 
 class RenderScenePreparation final
 {
 public:
-	RenderScenePreparation(enkiTaskScheduler* scheduler, GpuMeshCache& gpuMeshCache, TextureCache& textureCache) noexcept;
+	RenderScenePreparation(enki::TaskScheduler* scheduler, GpuMeshCache& gpuMeshCache, TextureCache& textureCache) noexcept;
 
 	RenderScenePreparation(const RenderScenePreparation&) = delete;
 	RenderScenePreparation& operator=(const RenderScenePreparation&) = delete;
@@ -23,7 +28,7 @@ public:
 private:
 	void FinishRun(PreparedRenderScene& output) noexcept;
 
-	enkiTaskScheduler* m_scheduler;
+	enki::TaskScheduler* m_scheduler;
 	const GpuMeshCache& m_gpuMeshCache;
 	const TextureCache& m_textureCache;
 	RenderScenePreparationRun m_run;

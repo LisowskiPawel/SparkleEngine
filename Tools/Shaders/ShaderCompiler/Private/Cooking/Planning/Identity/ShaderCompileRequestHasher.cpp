@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Cooking/Planning/Identity/ShaderCompileRequestHasher.h"
 
 #include "Compiler/ShaderCompileProfile.h"
@@ -34,9 +32,13 @@ std::uint64_t HashShaderCompileRequest(const ShaderCompileRequest& request)
 	canonical += '|';
 	canonical += std::to_string(static_cast<std::uint32_t>(request.Target));
 	canonical += '|';
-	canonical += std::to_string(static_cast<std::uint32_t>(request.UnitKind));
+	// Keep the unit and feature encoding used by existing cooked products and debug receipts.
+	const bool bLibrary = IsRayTracingShaderStage(request.Stage);
+	constexpr std::uint32_t libraryFeatureBit = 1u << 3u;
+	const auto featureBits = static_cast<std::uint32_t>(request.CompilerFeatures) | (bLibrary ? libraryFeatureBit : 0u);
+	canonical += bLibrary ? '1' : '0';
 	canonical += '|';
-	canonical += std::to_string(static_cast<std::uint32_t>(request.RequiredFeatures));
+	canonical += std::to_string(featureBits);
 	canonical += '|';
 	canonical += request.bEnableDebugInfo ? '1' : '0';
 	canonical += request.bEnableOptimizations ? '1' : '0';

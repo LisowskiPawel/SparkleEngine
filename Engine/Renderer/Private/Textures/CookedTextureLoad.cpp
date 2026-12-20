@@ -3,13 +3,30 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
-#include <TaskScheduler_c.h>
-#include <new>
+#include <TaskScheduler.h>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_cookedTextureLoadLogger, "Renderer.CookedTextureLoad");
 
-CookedTextureLoad::CookedTextureLoad(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::filesystem::path path, std::uint64_t maximumDecodedBytes) :
+struct CookedTextureLoad::ReadCompletion final : enki::ICompletable
+{
+	explicit ReadCompletion(CookedTextureLoad& owner) :
+		Owner(owner)
+	{
+		SetDependency(ReadDependency, owner.m_read.get());
+	}
+
+	void OnDependenciesComplete(enki::TaskScheduler* scheduler, std::uint32_t thread) noexcept override
+	{
+		Owner.m_cpu->AddPinnedTask(Owner.m_decode.get());
+		enki::ICompletable::OnDependenciesComplete(scheduler, thread);
+	}
+
+	CookedTextureLoad& Owner;
+	enki::Dependency ReadDependency;
+};
+
+CookedTextureLoad::CookedTextureLoad(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::filesystem::path path, std::uint64_t maximumDecodedBytes) :
 	m_io(io),
 	m_cpu(cpu),
 	m_path(std::move(path)),
@@ -23,18 +40,6 @@ CookedTextureLoad::~CookedTextureLoad() noexcept
 	{
 		Diagnostics::Fatal(g_cookedTextureLoadLogger, __FILE__, __LINE__, "Accepted texture work must be joined before destroying its native argument storage.");
 	}
-	if (m_readComplete)
-	{
-		enkiDeleteCompletionAction(m_io, m_readComplete);
-	}
-	if (m_decode)
-	{
-		enkiDeletePinnedTask(m_cpu, m_decode);
-	}
-	if (m_read)
-	{
-		enkiDeletePinnedTask(m_io, m_read);
-	}
 }
 
 void CookedTextureLoad::Start(std::uint32_t admissionIndex)
@@ -46,13 +51,13 @@ void CookedTextureLoad::Start(std::uint32_t admissionIndex)
 	if (!m_io && !m_cpu)
 	{
 		m_bSubmitted = true;
-		Read(this);
-		Decode(this);
+		Read();
+		Decode();
 		return;
 	}
 	PrepareNativeWork(admissionIndex);
 	m_bSubmitted = true;
-	enkiAddPinnedTask(m_io, m_read);
+	m_io->AddPinnedTask(m_read.get());
 }
 
 void CookedTextureLoad::PrepareNativeWork(std::uint32_t admissionIndex)
@@ -61,22 +66,17 @@ void CookedTextureLoad::PrepareNativeWork(std::uint32_t admissionIndex)
 	{
 		throw Diagnostics::Error("Texture loading requires both native resources, or neither.");
 	}
-	const auto ioConfig = enkiGetTaskSchedulerConfig(m_io);
-	const auto cpuConfig = enkiGetTaskSchedulerConfig(m_cpu);
+	const auto ioConfig = m_io->GetConfig();
+	const auto cpuConfig = m_cpu->GetConfig();
 	if (!ioConfig.numTaskThreadsToCreate || !cpuConfig.numTaskThreadsToCreate)
 	{
 		throw Diagnostics::Error("Texture loading requires physical native I/O and CPU workers.");
 	}
-	m_read = enkiCreatePinnedTask(m_io, Read, ioConfig.numExternalTaskThreads + 1 + admissionIndex % ioConfig.numTaskThreadsToCreate);
-	m_decode = enkiCreatePinnedTask(m_cpu, Decode, cpuConfig.numExternalTaskThreads + 1 + admissionIndex % cpuConfig.numTaskThreadsToCreate);
-	m_readComplete = enkiCreateCompletionAction(m_io, AdmitDecode, nullptr);
-	if (!m_read || !m_decode || !m_readComplete)
-	{
-		throw std::bad_alloc();
-	}
-	enkiSetArgsPinnedTask(m_read, this);
-	enkiSetArgsPinnedTask(m_decode, this);
-	enkiSetParamsCompletionAction(m_readComplete, {this, nullptr, enkiGetCompletableFromPinnedTask(m_read)});
+	const auto reader = ioConfig.numExternalTaskThreads + 1 + admissionIndex % ioConfig.numTaskThreadsToCreate;
+	const auto decoder = cpuConfig.numExternalTaskThreads + 1 + admissionIndex % cpuConfig.numTaskThreadsToCreate;
+	m_read = std::make_unique<enki::LambdaPinnedTask>(reader, [this] { Read(); });
+	m_decode = std::make_unique<enki::LambdaPinnedTask>(decoder, [this] { Decode(); });
+	m_readComplete = std::make_unique<ReadCompletion>(*this);
 }
 
 void CookedTextureLoad::Cancel() noexcept
@@ -84,42 +84,34 @@ void CookedTextureLoad::Cancel() noexcept
 	m_stop.request_stop();
 }
 
-void CookedTextureLoad::Read(void* argument) noexcept
+void CookedTextureLoad::Read() noexcept
 {
-	auto& load = *static_cast<CookedTextureLoad*>(argument);
-	if (load.m_stop.stop_requested())
+	if (m_stop.stop_requested())
 	{
 		return;
 	}
 	try
 	{
-		load.m_file = ReadCookedTexturePayload(load.m_path, load.m_maximumDecodedBytes);
+		m_file = ReadCookedTexturePayload(m_path, m_maximumDecodedBytes);
 	}
 	catch (...)
 	{
-		load.m_failure = std::current_exception();
+		m_failure = std::current_exception();
 	}
 }
 
-void CookedTextureLoad::AdmitDecode(void* argument, std::uint32_t) noexcept
+void CookedTextureLoad::Decode() noexcept
 {
-	auto& load = *static_cast<CookedTextureLoad*>(argument);
-	enkiAddPinnedTask(load.m_cpu, load.m_decode);
-}
-
-void CookedTextureLoad::Decode(void* argument) noexcept
-{
-	auto& load = *static_cast<CookedTextureLoad*>(argument);
-	auto bytes = std::move(load.m_file);
-	if (!load.m_stop.stop_requested() && !load.m_failure)
+	auto bytes = std::move(m_file);
+	if (!m_stop.stop_requested() && !m_failure)
 	{
 		try
 		{
-			load.m_texture = DecodeCookedTexture(load.m_path, std::move(bytes), load.m_maximumDecodedBytes);
+			m_texture = DecodeCookedTexture(m_path, std::move(bytes), m_maximumDecodedBytes);
 		}
 		catch (...)
 		{
-			load.m_failure = std::current_exception();
+			m_failure = std::current_exception();
 		}
 	}
 }
@@ -134,31 +126,27 @@ bool CookedTextureLoad::IsSettled() const noexcept
 	{
 		return true;
 	}
-	if (!enkiIsCompletableComplete(m_io, enkiGetCompletableFromCompletionAction(m_readComplete)))
-	{
-		return false;
-	}
-	return enkiIsPinnedTaskComplete(m_cpu, m_decode) != 0;
+	return m_readComplete->GetIsComplete() && m_decode->GetIsComplete();
 }
 
-static void WaitForTextureWork(enkiTaskScheduler* scheduler, enkiPinnedTask* work, enkiCompletionAction* completion = nullptr) noexcept
+static void WaitForTextureWork(enki::TaskScheduler* scheduler, const enki::ICompletable* work, const enki::ICompletable* completion = nullptr) noexcept
 {
 	// enkiTS shares one registration index across schedulers on the calling thread.
-	const auto thread = enkiGetThreadNum(scheduler);
-	const bool bRegister = thread == ENKI_NO_THREAD_NUM;
-	if ((bRegister && !enkiRegisterExternalTaskThread(scheduler)) || (!bRegister && thread != 0))
+	const auto thread = scheduler->GetThreadNum();
+	const bool bRegister = thread == enki::NO_THREAD_NUM;
+	if ((bRegister && !scheduler->RegisterExternalTaskThread()) || (!bRegister && thread != 0))
 	{
 		Diagnostics::Fatal(g_cookedTextureLoadLogger, __FILE__, __LINE__, "Texture teardown requires the scheduler creator or a reserved external registration.");
 	}
 
-	enkiWaitForPinnedTask(scheduler, work);
+	scheduler->WaitforTask(work);
 	if (completion)
 	{
-		enkiWaitForCompletable(scheduler, enkiGetCompletableFromCompletionAction(completion));
+		scheduler->WaitforTask(completion);
 	}
 	if (bRegister)
 	{
-		enkiDeRegisterExternalTaskThread(scheduler);
+		scheduler->DeRegisterExternalTaskThread();
 	}
 }
 
@@ -166,8 +154,8 @@ void CookedTextureLoad::Join() noexcept
 {
 	if (m_bSubmitted && m_io && !IsSettled())
 	{
-		WaitForTextureWork(m_io, m_read, m_readComplete);
-		WaitForTextureWork(m_cpu, m_decode);
+		WaitForTextureWork(m_io, m_read.get(), m_readComplete.get());
+		WaitForTextureWork(m_cpu, m_decode.get());
 	}
 }
 

@@ -1,6 +1,10 @@
 #pragma once
 
-struct enkiTaskScheduler;
+namespace enki
+{
+	class TaskScheduler;
+}
+
 struct RenderScenePreparationRun;
 
-void PrepareRenderSceneRanges(enkiTaskScheduler* scheduler, RenderScenePreparationRun& run);
+void PrepareRenderSceneRanges(enki::TaskScheduler* scheduler, RenderScenePreparationRun& run);

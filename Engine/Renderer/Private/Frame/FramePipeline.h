@@ -32,7 +32,12 @@ class RenderScene;
 class RenderScenePreparation;
 class RenderViewPreparation;
 class RenderViewState;
-struct enkiTaskScheduler;
+
+namespace enki
+{
+	class TaskScheduler;
+}
+
 class TextureCache;
 class ViewportCaptureService;
 class Window;
@@ -59,9 +64,9 @@ private:
 		RenderDeviceServices& deviceServices,
 		RenderPassRuntimeCache& renderPassRuntimeCache,
 		RendererMemoryMonitor& memoryMonitor,
-		enkiTaskScheduler* io,
-		enkiTaskScheduler* cpu,
-		enkiTaskScheduler* frameScheduler,
+		enki::TaskScheduler* io,
+		enki::TaskScheduler* cpu,
+		enki::TaskScheduler* frameScheduler,
 		bool bEnableUiRenderPackets);
 
 	void SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept { m_viewportRenderRequest = std::move(request); }
@@ -109,7 +114,7 @@ private:
 	RenderDeviceServices& m_deviceServices;
 	RenderPassRuntimeCache& m_renderPassRuntimeCache;
 	RendererMemoryMonitor& m_memoryMonitor;
-	enkiTaskScheduler* m_frameScheduler = nullptr;
+	enki::TaskScheduler* m_frameScheduler = nullptr;
 	std::unique_ptr<GpuMeshCache> m_gpuMeshCache;
 	std::unique_ptr<TextureCache> m_textureCache;
 	std::unique_ptr<RenderScenePreparation> m_renderScenePreparation;

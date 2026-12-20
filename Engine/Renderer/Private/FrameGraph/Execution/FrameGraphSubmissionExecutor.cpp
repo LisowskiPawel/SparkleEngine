@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "FrameGraph/Execution/FrameGraphSubmissionExecutor.h"
 
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
@@ -9,15 +7,15 @@
 #include <span>
 
 FrameGraphSubmissionExecutor::FrameGraphSubmissionExecutor(
-    const FrameGraph& frameGraph,
-    const FrameGraphPlan& plan,
-    RhiCommandSubmissionService& submissionService,
-    enkiTaskScheduler* frameScheduler,
-    std::span<RhiSubmissionToken> batchTokens) noexcept :
-    m_plan(plan),
-    m_submissionService(submissionService),
-    m_recordingExecutor(frameGraph, plan, submissionService, frameScheduler),
-    m_batchTokens(batchTokens)
+	const FrameGraph& frameGraph,
+	const FrameGraphPlan& plan,
+	RhiCommandSubmissionService& submissionService,
+	enki::TaskScheduler* frameScheduler,
+	std::span<RhiSubmissionToken> batchTokens) noexcept :
+	m_plan(plan),
+	m_submissionService(submissionService),
+	m_recordingExecutor(frameGraph, plan, submissionService, frameScheduler),
+	m_batchTokens(batchTokens)
 {
 }
 

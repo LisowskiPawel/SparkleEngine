@@ -24,7 +24,11 @@ class RhiCommandSubmissionService;
 class RhiDescriptorService;
 class RhiResourceService;
 class RhiUploadService;
-struct enkiTaskScheduler;
+
+namespace enki
+{
+	class TaskScheduler;
+}
 
 namespace Assets
 {
@@ -39,8 +43,8 @@ public:
 		RhiDescriptorService& descriptorService,
 		RhiUploadService& uploadService,
 		RhiCommandSubmissionService& submissions,
-		enkiTaskScheduler* io,
-		enkiTaskScheduler* cpu);
+		enki::TaskScheduler* io,
+		enki::TaskScheduler* cpu);
 	~TextureCache() noexcept;
 
 	TextureCache(const TextureCache&) = delete;
@@ -115,8 +119,8 @@ private:
 	RhiResourceService& m_resourceService;
 	RendererTextureFactory m_textureFactory;
 	RhiCommandSubmissionService& m_submissions;
-	enkiTaskScheduler* m_io;
-	enkiTaskScheduler* m_cpu;
+	enki::TaskScheduler* m_io;
+	enki::TaskScheduler* m_cpu;
 	AssetResidency m_residency;
 	std::unordered_map<TextureKey, RendererTexture> m_defaultTextures;
 	std::array<const RendererTexture*, static_cast<std::size_t>(DefaultTexture::Count)> m_semanticDefaults{};

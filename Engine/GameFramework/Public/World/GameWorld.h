@@ -22,12 +22,16 @@ namespace Assets
 }
 
 struct LevelDesc;
-struct enkiTaskScheduler;
+
+namespace enki
+{
+	class TaskScheduler;
+}
 
 class SPARKLE_ENGINE_API GameWorld final
 {
 public:
-	explicit GameWorld(enkiTaskScheduler* frameScheduler);
+	explicit GameWorld(enki::TaskScheduler* frameScheduler);
 	~GameWorld() noexcept;
 
 	GameWorld(const GameWorld&) = delete;
@@ -54,7 +58,7 @@ private:
 	bool HasPublishedLevel() const noexcept;
 
 	std::unique_ptr<ECS::GameWorldState> m_state;
-	enkiTaskScheduler* m_frameScheduler = nullptr;
+	enki::TaskScheduler* m_frameScheduler = nullptr;
 	CameraNavigationSettings m_cameraNavigationSettings;
 	std::uint64_t m_generation = 1;
 	std::unique_ptr<ECS::RenderFrameSubmissionExtractor> m_renderFrameSubmissionExtractor;

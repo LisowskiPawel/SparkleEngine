@@ -14,7 +14,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gameWorldLogger, "GameFramework.GameWorld");
 
-GameWorld::GameWorld(enkiTaskScheduler* frameScheduler) :
+GameWorld::GameWorld(enki::TaskScheduler* frameScheduler) :
 	m_frameScheduler(frameScheduler),
 	m_renderFrameSubmissionExtractor(std::make_unique<ECS::RenderFrameSubmissionExtractor>())
 {

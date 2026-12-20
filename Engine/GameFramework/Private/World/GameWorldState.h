@@ -15,7 +15,11 @@
 class GameWorld;
 class LevelInstallation;
 struct SceneCameraEntry;
-struct enkiTaskScheduler;
+
+namespace enki
+{
+	class TaskScheduler;
+}
 
 namespace ECS
 {
@@ -30,7 +34,7 @@ namespace ECS
 		std::span<const MeshInstance> GetMeshBindings() const noexcept { return m_meshBindings; }
 
 		bool ApplyEdit(WorldEditPayload payload);
-		bool ExecuteSystems(enkiTaskScheduler* scheduler, std::uint32_t sceneIdentity, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
+		bool ExecuteSystems(enki::TaskScheduler* scheduler, std::uint32_t sceneIdentity, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
 		void PublishReadView();
 		WorldReadView AcquireReadView(std::uint64_t generation) const noexcept;
 		static WorldReadView AcquireEmptyReadView(std::uint64_t generation) noexcept;
@@ -70,7 +74,7 @@ namespace ECS
 		bool ApplyCommand(SetSkyEnvironmentCommand&& command);
 		bool ApplyCommand(SetMaterialVariantCommand command);
 		void UpdateCamera(const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
-		bool RunFrameRanges(enkiTaskScheduler* scheduler, std::uint32_t sceneIdentity, float elapsed);
+		bool RunFrameRanges(enki::TaskScheduler* scheduler, std::uint32_t sceneIdentity, float elapsed);
 		void ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept;
 
 		LevelResources m_resources;

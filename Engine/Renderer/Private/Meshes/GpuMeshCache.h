@@ -15,14 +15,19 @@
 class RenderCommandList;
 class RenderHardwareInterface;
 class RhiCommandSubmissionService;
-struct enkiTaskScheduler;
-struct enkiPinnedTask;
+
+namespace enki
+{
+	class TaskScheduler;
+	class LambdaPinnedTask;
+}
+
 struct GpuMeshPreparedData;
 
 class GpuMeshCache final
 {
 public:
-	GpuMeshCache(RenderHardwareInterface& renderHardwareInterface, RhiCommandSubmissionService& submissions, enkiTaskScheduler* cpu);
+	GpuMeshCache(RenderHardwareInterface& renderHardwareInterface, RhiCommandSubmissionService& submissions, enki::TaskScheduler* cpu);
 	~GpuMeshCache() noexcept;
 
 	GpuMeshCache(const GpuMeshCache&) = delete;
@@ -54,7 +59,7 @@ private:
 		ImmutableRenderMeshHandle Source;
 		GpuMeshHandle Handle;
 		AssetGenerationHandle Generation;
-		enkiPinnedTask* Preparation = nullptr;
+		std::unique_ptr<enki::LambdaPinnedTask> Preparation;
 		std::exception_ptr Failure;
 		std::unique_ptr<GpuMeshPreparedData> Prepared;
 		std::unique_ptr<GpuMesh> Uploaded;
@@ -68,7 +73,7 @@ private:
 	GpuMeshHandle AllocateHandle();
 	void LaunchPendingPreparations();
 	void LaunchPreparation(MeshRequest& request);
-	static void PrepareMesh(void* argument) noexcept;
+	static void PrepareMesh(MeshRequest& request) noexcept;
 	void ConsumeCompletedPreparations() noexcept;
 	void ActivateResidentMeshes() noexcept;
 	void RemoveTerminalRequests() noexcept;
@@ -76,7 +81,7 @@ private:
 
 	RenderHardwareInterface& m_renderHardwareInterface;
 	RhiCommandSubmissionService& m_submissions;
-	enkiTaskScheduler* m_cpu;
+	enki::TaskScheduler* m_cpu;
 	std::stop_source m_stop;
 	AssetResidency m_residency;
 	std::uint64_t m_nextGpuMeshHandle = 1u;

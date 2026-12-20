@@ -4,7 +4,10 @@
 
 #include <cstdint>
 
-struct enkiTaskScheduler;
+namespace enki
+{
+	class TaskScheduler;
+}
 
 struct SPARKLE_RENDERER_API RendererExecutionConfig final
 {
@@ -12,9 +15,9 @@ struct SPARKLE_RENDERER_API RendererExecutionConfig final
 
 	bool bEnableUiRenderPackets = false;
 	// Borrowed from the application host; null selects direct frame kernels.
-	enkiTaskScheduler* FrameScheduler = nullptr;
-	enkiTaskScheduler* IoScheduler = nullptr;
-	enkiTaskScheduler* BackgroundScheduler = nullptr;
+	enki::TaskScheduler* FrameScheduler = nullptr;
+	enki::TaskScheduler* IoScheduler = nullptr;
+	enki::TaskScheduler* BackgroundScheduler = nullptr;
 
 	void Validate() const;
 };

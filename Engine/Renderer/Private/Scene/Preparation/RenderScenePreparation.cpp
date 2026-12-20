@@ -26,7 +26,7 @@ static void BuildRayTracingPlan(PreparedRenderScene& scene)
 	}
 }
 
-RenderScenePreparation::RenderScenePreparation(enkiTaskScheduler* scheduler, GpuMeshCache& gpuMeshCache, TextureCache& textureCache) noexcept :
+RenderScenePreparation::RenderScenePreparation(enki::TaskScheduler* scheduler, GpuMeshCache& gpuMeshCache, TextureCache& textureCache) noexcept :
 	m_scheduler(scheduler),
 	m_gpuMeshCache(gpuMeshCache),
 	m_textureCache(textureCache)

@@ -4,18 +4,23 @@
 
 #include <exception>
 #include <filesystem>
+#include <memory>
 #include <stop_token>
 
 struct LevelAsset;
-struct enkiTaskScheduler;
-struct enkiPinnedTask;
+
+namespace enki
+{
+	class TaskScheduler;
+	class LambdaPinnedTask;
+}
 
 bool HasLevelAuthoringWorkspace();
 
 class LevelSaveOperation final
 {
 public:
-	LevelSaveOperation(const LevelAsset& level, LevelDesc description, enkiTaskScheduler* io, std::stop_token parentStop);
+	LevelSaveOperation(const LevelAsset& level, LevelDesc description, enki::TaskScheduler* io, std::stop_token parentStop);
 	~LevelSaveOperation() noexcept;
 
 	LevelSaveOperation(const LevelSaveOperation&) = delete;
@@ -27,14 +32,14 @@ public:
 	void Accept(LevelAsset& level);
 
 private:
-	static void Run(void* argument) noexcept;
+	void Run() noexcept;
 	void WriteSourceDocument();
 	void SerializeAndPublish();
 
 	LevelDesc m_description;
 	std::filesystem::path m_path;
-	enkiTaskScheduler* m_io;
-	enkiPinnedTask* m_task = nullptr;
+	enki::TaskScheduler* m_io;
+	std::unique_ptr<enki::LambdaPinnedTask> m_task;
 	std::stop_source m_stop;
 	std::stop_token m_parentStop;
 	std::exception_ptr m_failure;

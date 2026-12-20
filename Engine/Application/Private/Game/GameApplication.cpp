@@ -13,6 +13,7 @@
 #include "Window/Window.h"
 #include "World/GameWorld.h"
 
+#include <TaskScheduler.h>
 #include <utility>
 
 GameApplication::GameApplication() = default;
@@ -36,11 +37,13 @@ void GameApplication::Initialize(const char* windowTitle, bool bUiRenderPackets)
 	m_inputSystem->SubscribeToWindow(*m_window);
 	m_cameraInput = std::make_unique<CameraInputIntentCollector>(*m_inputSystem);
 
-	m_gameWorld = std::make_unique<GameWorld>(m_frameScheduler);
-	m_levelSession = std::make_unique<LevelSession>(*m_gameWorld, m_ioScheduler, m_backgroundScheduler, m_stop.get_token());
+	m_gameWorld = std::make_unique<GameWorld>(m_frameScheduler.get());
+	m_levelSession = std::make_unique<LevelSession>(*m_gameWorld, m_ioScheduler.get(), m_backgroundScheduler.get(), m_stop.get_token());
 	m_levelSession->OnLevelChanged().Add(Process::SignalParentReadiness);
 
-	const RendererExecutionConfig execution{.bEnableUiRenderPackets = bUiRenderPackets, .FrameScheduler = m_frameScheduler, .IoScheduler = m_ioScheduler, .BackgroundScheduler = m_backgroundScheduler};
+	const RendererExecutionConfig execution{
+		.bEnableUiRenderPackets = bUiRenderPackets, .FrameScheduler = m_frameScheduler.get(), .IoScheduler = m_ioScheduler.get(), .BackgroundScheduler = m_backgroundScheduler.get()
+	};
 
 	m_renderer = Renderer::Create(*m_timer, *m_window, ResolveApplicationGraphicsLaunch(), execution);
 }

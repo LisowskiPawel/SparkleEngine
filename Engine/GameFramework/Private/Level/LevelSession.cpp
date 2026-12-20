@@ -12,7 +12,7 @@
 #include <format>
 #include <exception>
 
-LevelSession::LevelSession(GameWorld& world, enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop) :
+LevelSession::LevelSession(GameWorld& world, enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop) :
 	m_gameWorld(world),
 	m_levelRegistry(std::make_unique<LevelRegistry>(Filesystem::GetProjectPath())),
 	m_io(io),

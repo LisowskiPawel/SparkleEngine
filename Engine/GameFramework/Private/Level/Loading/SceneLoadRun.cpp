@@ -15,14 +15,14 @@
 
 namespace Assets
 {
-	SceneLoadRun::SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level) :
+	SceneLoadRun::SceneLoadRun(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level) :
 		m_parentStop(parentStop),
 		m_level(level),
 		m_package(std::make_unique<SceneLoadPackage>()),
 		m_ranges{
 			{
-				{.Owner = *this, .Scheduler = io},
-				{.Owner = *this, .Scheduler = cpu},
+				{.Scheduler = io},
+				{.Scheduler = cpu},
 			}
 		}
 	{

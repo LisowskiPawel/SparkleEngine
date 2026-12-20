@@ -20,8 +20,8 @@ TextureCache::TextureCache(
 	RhiDescriptorService& descriptorService,
 	RhiUploadService& uploadService,
 	RhiCommandSubmissionService& submissions,
-	enkiTaskScheduler* io,
-	enkiTaskScheduler* cpu) :
+	enki::TaskScheduler* io,
+	enki::TaskScheduler* cpu) :
 	m_resourceService(resourceService),
 	m_textureFactory(resourceService, descriptorService, uploadService),
 	m_submissions(submissions),

@@ -8,7 +8,12 @@ class RenderPassRuntimeCache;
 class RendererBackendOwner;
 class RendererMemoryMonitor;
 class RendererExecutionContext;
-struct enkiTaskScheduler;
+
+namespace enki
+{
+	class TaskScheduler;
+}
+
 class Window;
 struct RendererMemoryDiagnosticsSnapshot;
 struct RhiDeviceLaunch;
@@ -27,7 +32,7 @@ public:
 private:
 	friend class RendererExecutionContext;
 
-	std::unique_ptr<FramePipeline> CreateFramePipeline(enkiTaskScheduler* io, enkiTaskScheduler* cpu, enkiTaskScheduler* frameScheduler, bool bEnableUiRenderPackets);
+	std::unique_ptr<FramePipeline> CreateFramePipeline(enki::TaskScheduler* io, enki::TaskScheduler* cpu, enki::TaskScheduler* frameScheduler, bool bEnableUiRenderPackets);
 	void ReloadShaders();
 	std::uint64_t GetShaderGeneration() const noexcept;
 	RendererMemoryDiagnosticsSnapshot CaptureMemoryDiagnostics() const;

@@ -11,7 +11,12 @@ class InputSystem;
 class GameWorld;
 class Renderer;
 class LevelSession;
-struct enkiTaskScheduler;
+
+namespace enki
+{
+	class TaskScheduler;
+}
+
 class CameraInputIntentCollector;
 class EditorApplication;
 struct CameraInputIntent;
@@ -40,8 +45,8 @@ private:
 	std::unique_ptr<LevelSession> m_levelSession;
 	std::unique_ptr<Renderer> m_renderer;
 	std::unique_ptr<CameraInputIntentCollector> m_cameraInput;
-	enkiTaskScheduler* m_frameScheduler = nullptr;
-	enkiTaskScheduler* m_backgroundScheduler = nullptr;
-	enkiTaskScheduler* m_ioScheduler = nullptr;
+	std::unique_ptr<enki::TaskScheduler> m_frameScheduler;
+	std::unique_ptr<enki::TaskScheduler> m_backgroundScheduler;
+	std::unique_ptr<enki::TaskScheduler> m_ioScheduler;
 	std::stop_source m_stop{std::nostopstate};
 };

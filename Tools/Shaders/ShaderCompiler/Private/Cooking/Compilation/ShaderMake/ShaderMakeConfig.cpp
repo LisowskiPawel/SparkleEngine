@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Cooking/Compilation/ShaderMake/ShaderMakeConfig.h"
 #include "Cooking/Compilation/ShaderMake/ShaderMakeProducer.h"
 #include "Cooking/Compilation/ShaderCompileJob.h"
@@ -15,7 +13,8 @@ static std::string BuildDxcOptions(const ShaderMakeProducer& producer, ShaderMak
 	{
 		options += " -WX";
 	}
-	if (request.UnitKind == ShaderCompileUnitKind::Library)
+	const bool bLibrary = IsRayTracingShaderStage(request.Stage);
+	if (bLibrary)
 	{
 		options += " -exports " + request.EntryPoint;
 		if (IsDxilTarget(request.Target))
@@ -45,17 +44,16 @@ static std::string BuildDxcOptions(const ShaderMakeProducer& producer, ShaderMak
 		{
 			options += " -fspv-use-unknown-image-format";
 		}
-		if (HasShaderCompileFeature(request.RequiredFeatures, ShaderCompileFeatureFlags::InlineRayQuery))
+		if (HasShaderFeature(request.CompilerFeatures, ShaderFeatureFlags::UsesInlineRayQuery))
 		{
 			options += " -fspv-extension=SPV_KHR_ray_query";
 		}
-		const bool bRayPipeline = HasShaderCompileFeature(request.RequiredFeatures, ShaderCompileFeatureFlags::RayTracingPipeline);
-		const bool bAccelerationStructure = HasShaderCompileFeature(request.RequiredFeatures, ShaderCompileFeatureFlags::AccelerationStructure);
-		if (bRayPipeline || bAccelerationStructure)
+		const bool bAccelerationStructure = HasShaderFeature(request.CompilerFeatures, ShaderFeatureFlags::UsesAccelerationStructure);
+		if (bLibrary || bAccelerationStructure)
 		{
 			options += " -fspv-extension=SPV_KHR_ray_tracing";
 		}
-		if (HasShaderCompileFeature(request.RequiredFeatures, ShaderCompileFeatureFlags::DescriptorIndexing))
+		if (HasShaderFeature(request.CompilerFeatures, ShaderFeatureFlags::UsesDescriptorIndexing))
 		{
 			options += " -fspv-extension=SPV_EXT_descriptor_indexing";
 		}
@@ -82,18 +80,18 @@ std::string BuildShaderMakeConfiguration(std::span<const ShaderMakeProducer> pro
 	{
 		const ShaderCompileJob& job = producer.Job;
 		const ShaderCompileRequest& request = job.Request;
-		const std::string profile = request.UnitKind == ShaderCompileUnitKind::Library ? "lib" : GetShaderStagePrefix(request.Stage);
+		const char* profile = GetShaderCompileStagePrefix(request.Stage);
 		const std::string options = BuildDxcOptions(producer, operation);
 		const char* shaderModel = GetShaderNativeTarget(request.Target).ShaderModel;
 		configuration += std::format(
-		    "{} -T {} -E {} -m {} -O{} -o {} -X \"{}\"\n",
-		    producer.Input.generic_string(),
-		    profile,
-		    request.EntryPoint,
-		    shaderModel,
-		    request.bEnableOptimizations ? 3 : 0,
-		    producer.Name,
-		    options);
+			"{} -T {} -E {} -m {} -O{} -o {} -X \"{}\"\n",
+			producer.Input.generic_string(),
+			profile,
+			request.EntryPoint,
+			shaderModel,
+			request.bEnableOptimizations ? 3 : 0,
+			producer.Name,
+			options);
 	}
 	return configuration;
 }
@@ -102,31 +100,32 @@ std::vector<std::string> BuildShaderMakeArguments(const ShaderCompileJob& job, s
 {
 	const ShaderCompileRequest& request = job.Request;
 	std::vector<std::string> arguments{
-	    "-p",
-	    IsSpirVTarget(request.Target) ? "SPIRV" : "DXIL",
-	    "-c",
-	    std::move(configurationPath),
-	    "-o",
-	    operation == ShaderMakeOperation::Preprocess ? "preprocessed" : "out",
-	    "--sourceDir",
-	    ".",
-	    "--ignoreConfigDir",
-	    "--compiler",
-	    std::move(compilerPath),
-	    "--binary",
-	    "--compactProgress",
-	    "--force",
-	    "--noRegShifts",
-	    "--no16bitTypes",
-	    "--noDefaultSpirvExtensions",
-	    "--noImplicitDefines",
-	    "--relativePaths",
-	    "--retryCount",
-	    "0",
-	    "--jobs",
-	    std::to_string(workers),
-	    "--vulkanVersion",
-	    GetShaderNativeTarget(request.Target).VulkanEnvironment};
+		"-p",
+		IsSpirVTarget(request.Target) ? "SPIRV" : "DXIL",
+		"-c",
+		std::move(configurationPath),
+		"-o",
+		operation == ShaderMakeOperation::Preprocess ? "preprocessed" : "out",
+		"--sourceDir",
+		".",
+		"--ignoreConfigDir",
+		"--compiler",
+		std::move(compilerPath),
+		"--binary",
+		"--compactProgress",
+		"--force",
+		"--noRegShifts",
+		"--no16bitTypes",
+		"--noDefaultSpirvExtensions",
+		"--noImplicitDefines",
+		"--relativePaths",
+		"--retryCount",
+		"0",
+		"--jobs",
+		std::to_string(workers),
+		"--vulkanVersion",
+		GetShaderNativeTarget(request.Target).VulkanEnvironment
+	};
 	if (operation == ShaderMakeOperation::Preprocess)
 	{
 		arguments.insert(arguments.end(), {"--outputExt", ".hlsl"});

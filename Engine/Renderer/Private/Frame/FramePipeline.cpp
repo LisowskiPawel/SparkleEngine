@@ -23,9 +23,9 @@ FramePipeline::FramePipeline(
 	RenderDeviceServices& deviceServices,
 	RenderPassRuntimeCache& renderPassRuntimeCache,
 	RendererMemoryMonitor& memoryMonitor,
-	enkiTaskScheduler* io,
-	enkiTaskScheduler* cpu,
-	enkiTaskScheduler* frameScheduler,
+	enki::TaskScheduler* io,
+	enki::TaskScheduler* cpu,
+	enki::TaskScheduler* frameScheduler,
 	bool bEnableUiRenderPackets) :
 	m_window(window),
 	m_deviceServices(deviceServices),

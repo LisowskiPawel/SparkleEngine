@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Verification/ShaderParameterStructVerifier.h"
 
 #include "Cooking/ShaderCookDiagnostics.h"
@@ -99,11 +97,11 @@ namespace ShaderParameterVerification
 					if (bReflectedMemberMismatch)
 					{
 						return std::format(
-						    "SC2007 automatic parameter layout mismatch: block='{}' value='{}' expectedOffset={} expectedSize={}",
-						    descriptor.AutoParametersName,
-						    value.Name,
-						    value.OffsetInBytes,
-						    value.SizeInBytes);
+							"SC2007 automatic parameter layout mismatch: block='{}' value='{}' expectedOffset={} expectedSize={}",
+							descriptor.AutoParametersName,
+							value.Name,
+							value.OffsetInBytes,
+							value.SizeInBytes);
 					}
 				}
 			}
@@ -133,40 +131,40 @@ namespace ShaderParameterVerification
 				}
 
 				return std::format(
-				    "SC2001 missing reflected binding: name='{}' declaredKind='{}' declaredDimension='{}'",
-				    field.Name,
-				    GetResourceKindName(field.Kind),
-				    GetResourceDimensionName(field.Dimension));
+					"SC2001 missing reflected binding: name='{}' declaredKind='{}' declaredDimension='{}'",
+					field.Name,
+					GetResourceKindName(field.Kind),
+					GetResourceDimensionName(field.Dimension));
 			}
 
 			if (binding->Kind != field.Kind)
 			{
 				return std::format(
-				    "SC2002 reflected kind mismatch: name='{}' reflectedBinding='{}' declaredKind='{}' reflectedKind='{}'",
-				    field.Name,
-				    binding->Name,
-				    GetResourceKindName(field.Kind),
-				    GetResourceKindName(binding->Kind));
+					"SC2002 reflected kind mismatch: name='{}' reflectedBinding='{}' declaredKind='{}' reflectedKind='{}'",
+					field.Name,
+					binding->Name,
+					GetResourceKindName(field.Kind),
+					GetResourceKindName(binding->Kind));
 			}
 
 			if (field.Dimension != CookedShaderResourceDimension::Unknown && binding->Dimension != CookedShaderResourceDimension::Unknown && binding->Dimension != field.Dimension)
 			{
 				return std::format(
-				    "SC2003 reflected dimension mismatch: name='{}' reflectedBinding='{}' declaredDimension='{}' reflectedDimension='{}'",
-				    field.Name,
-				    binding->Name,
-				    GetResourceDimensionName(field.Dimension),
-				    GetResourceDimensionName(binding->Dimension));
+					"SC2003 reflected dimension mismatch: name='{}' reflectedBinding='{}' declaredDimension='{}' reflectedDimension='{}'",
+					field.Name,
+					binding->Name,
+					GetResourceDimensionName(field.Dimension),
+					GetResourceDimensionName(binding->Dimension));
 			}
 
 			if (binding->ArrayCount != field.ArrayCount)
 			{
 				return std::format(
-				    "SC2004 reflected array-count mismatch: name='{}' reflectedBinding='{}' declaredCount={} reflectedCount={}",
-				    field.Name,
-				    binding->Name,
-				    field.ArrayCount,
-				    binding->ArrayCount);
+					"SC2004 reflected array-count mismatch: name='{}' reflectedBinding='{}' declaredCount={} reflectedCount={}",
+					field.Name,
+					binding->Name,
+					field.ArrayCount,
+					binding->ArrayCount);
 			}
 		}
 		return std::nullopt;
@@ -190,7 +188,8 @@ void VerifyCookedShaderParameters(const ShaderCompileJob& job, const ShaderRefle
 		return;
 	}
 
-	const auto mismatch = FindShaderParameterMismatch(*job.Request.ParameterStruct, reflection, job.Request.UnitKind == ShaderCompileUnitKind::Library);
+	const bool bLibrary = IsRayTracingShaderStage(job.Request.Stage);
+	const auto mismatch = FindShaderParameterMismatch(*job.Request.ParameterStruct, reflection, bLibrary);
 	if (mismatch)
 	{
 		const auto jobDescription = FormatShaderCompileJob(job);

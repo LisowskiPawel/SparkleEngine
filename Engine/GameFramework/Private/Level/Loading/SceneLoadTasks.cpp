@@ -4,8 +4,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <TaskScheduler_c.h>
-#include <new>
+#include <TaskScheduler.h>
 
 namespace Assets
 {
@@ -15,13 +14,9 @@ namespace Assets
 		// Waiting in submission order also settles a second task submitted by the first.
 		for (auto& range : m_ranges)
 		{
-			if (range.Task)
+			if (range.Task && !range.Task->GetIsComplete())
 			{
-				if (!enkiIsPinnedTaskComplete(range.Scheduler, range.Task))
-				{
-					enkiWaitForPinnedTask(range.Scheduler, range.Task);
-				}
-				enkiDeletePinnedTask(range.Scheduler, range.Task);
+				range.Scheduler->WaitforTask(range.Task.get());
 			}
 		}
 	}
@@ -42,25 +37,13 @@ namespace Assets
 		for (std::size_t index = 0; index < rangeCount; ++index)
 		{
 			auto& range = m_ranges[index];
-			const auto config = enkiGetTaskSchedulerConfig(range.Scheduler);
+			const auto config = range.Scheduler->GetConfig();
 			if (!config.numTaskThreadsToCreate)
 			{
 				throw Diagnostics::Error("Scene loading requires physical native workers.");
 			}
-			range.Task = enkiCreatePinnedTask(
-				range.Scheduler,
-				[](void* argument) noexcept
-				{
-					auto& work = *static_cast<ResourceRange*>(argument);
-					work.Owner.Load(work);
-				},
-				config.numExternalTaskThreads + 1);
-
-			if (!range.Task)
-			{
-				throw std::bad_alloc();
-			}
-			enkiSetArgsPinnedTask(range.Task, &range);
+			const auto worker = config.numExternalTaskThreads + 1;
+			range.Task = std::make_unique<enki::LambdaPinnedTask>(worker, [this, &range] { Load(range); });
 		}
 	}
 
@@ -68,7 +51,7 @@ namespace Assets
 	{
 		if (range.Task)
 		{
-			enkiAddPinnedTask(range.Scheduler, range.Task);
+			range.Scheduler->AddPinnedTask(range.Task.get());
 		}
 		else
 		{
@@ -104,7 +87,7 @@ namespace Assets
 		// The first range admits the second before the first can settle.
 		for (const auto& range : m_ranges)
 		{
-			if (range.Task && !enkiIsPinnedTaskComplete(range.Scheduler, range.Task))
+			if (range.Task && !range.Task->GetIsComplete())
 			{
 				return false;
 			}

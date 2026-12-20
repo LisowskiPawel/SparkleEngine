@@ -16,4 +16,5 @@ struct ShaderNativeTarget final
 };
 
 const ShaderNativeTarget& GetShaderNativeTarget(ShaderTarget target) noexcept;
+const char* GetShaderCompileStagePrefix(ShaderStage stage) noexcept;
 std::string BuildShaderTargetProfile(const ShaderCompileRequest& request);

@@ -4,8 +4,6 @@
 #include "Compiler/Output/ShaderReflection.h"
 #include "Compiler/Output/ShaderDebugArtifactSet.h"
 
-#include <cstddef>
-#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -16,7 +14,6 @@ struct ShaderCompileJob final
 	bool HasSameCompilerInput(const ShaderCompileJob& other) const noexcept;
 
 	ShaderCompileRequest Request;
-	std::string TargetProfile;
 	std::uint64_t BackendVersion = 0;
 	std::uint64_t SourceContentHash = 0;
 	std::uint64_t DependencyClosureHash = 0;

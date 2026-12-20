@@ -3,24 +3,27 @@
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
 #include "FrameGraph/Execution/FrameGraphRecordingExecutor.h"
 
-#include <cstddef>
 #include <array>
 #include <span>
 
 class FrameGraph;
 class RenderCommandList;
 class RhiCommandSubmissionService;
-struct enkiTaskScheduler;
+
+namespace enki
+{
+	class TaskScheduler;
+}
 
 class FrameGraphSubmissionExecutor final
 {
 public:
 	FrameGraphSubmissionExecutor(
-	    const FrameGraph& frameGraph,
-	    const FrameGraphPlan& plan,
-	    RhiCommandSubmissionService& submissionService,
-	    enkiTaskScheduler* frameScheduler,
-	    std::span<RhiSubmissionToken> batchTokens) noexcept;
+		const FrameGraph& frameGraph,
+		const FrameGraphPlan& plan,
+		RhiCommandSubmissionService& submissionService,
+		enki::TaskScheduler* frameScheduler,
+		std::span<RhiSubmissionToken> batchTokens) noexcept;
 
 	RenderCommandList& Execute(RenderCommandList& initialGraphicsCommandList);
 

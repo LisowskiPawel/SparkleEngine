@@ -5,14 +5,18 @@
 
 #include <cstdint>
 
-struct enkiTaskScheduler;
+namespace enki
+{
+	class TaskScheduler;
+}
+
 struct PreparedRenderScene;
 struct RenderView;
 
 class RenderViewPreparation final
 {
 public:
-	explicit RenderViewPreparation(enkiTaskScheduler* scheduler) noexcept;
+	explicit RenderViewPreparation(enki::TaskScheduler* scheduler) noexcept;
 	void Prepare(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view);
 
 private:
@@ -21,7 +25,7 @@ private:
 	void BuildMeshBatches(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view);
 	void ReleaseInputViews() noexcept;
 
-	enkiTaskScheduler* m_scheduler = nullptr;
+	enki::TaskScheduler* m_scheduler = nullptr;
 	RenderViewVisibilityRun m_run;
 	MeshInstanceBatchBuilder m_batchBuilder;
 	MeshInstanceBatchBuildResult m_batchResult;

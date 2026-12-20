@@ -4,12 +4,10 @@
 #include "Scene/Preparation/Deformation/RenderDeformationPreparation.h"
 #include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
 #include "Scene/Preparation/Lighting/RenderLightPreparation.h"
-#include <TaskScheduler_c.h>
+#include <TaskScheduler.h>
 #include <algorithm>
 #include <array>
 #include <limits>
-#include <memory>
-#include <new>
 #include <stdexcept>
 
 enum class ScenePreparationBranch : std::uint8_t
@@ -19,20 +17,26 @@ enum class ScenePreparationBranch : std::uint8_t
 	Lights
 };
 
-struct ScenePreparationRange final
+struct ScenePreparationRange final : enki::ITaskSet
 {
 	RenderScenePreparationRun& Run;
 	ScenePreparationBranch Branch;
 	std::uint32_t Count = 0;
 	std::uint32_t Grain = 1;
 
-	static void Execute(std::uint32_t begin, std::uint32_t end, std::uint32_t, void* argument) noexcept
+	ScenePreparationRange(RenderScenePreparationRun& run, ScenePreparationBranch branch) noexcept :
+		enki::ITaskSet(0),
+		Run(run),
+		Branch(branch)
 	{
-		auto& range = *static_cast<ScenePreparationRange*>(argument);
-		begin = static_cast<std::uint32_t>((std::min)(std::uint64_t{begin} * range.Grain, std::uint64_t{range.Count}));
-		end = static_cast<std::uint32_t>((std::min)(std::uint64_t{end} * range.Grain, std::uint64_t{range.Count}));
-		auto& run = range.Run;
-		switch (range.Branch)
+	}
+
+	void ExecuteRange(enki::TaskSetPartition range, std::uint32_t) noexcept override
+	{
+		const auto begin = static_cast<std::uint32_t>((std::min)(std::uint64_t{range.start} * Grain, std::uint64_t{Count}));
+		const auto end = static_cast<std::uint32_t>((std::min)(std::uint64_t{range.end} * Grain, std::uint64_t{Count}));
+		auto& run = Run;
+		switch (Branch)
 		{
 			case ScenePreparationBranch::Primitives:
 			{
@@ -58,9 +62,9 @@ struct ScenePreparationRange final
 	}
 };
 
-void PrepareRenderSceneRanges(enkiTaskScheduler* scheduler, RenderScenePreparationRun& run)
+void PrepareRenderSceneRanges(enki::TaskScheduler* scheduler, RenderScenePreparationRun& run)
 {
-	std::array ranges{
+	ScenePreparationRange ranges[]{
 		ScenePreparationRange{run, ScenePreparationBranch::Primitives},
 		ScenePreparationRange{run, ScenePreparationBranch::Joints},
 		ScenePreparationRange{run, ScenePreparationBranch::Lights}
@@ -69,13 +73,7 @@ void PrepareRenderSceneRanges(enkiTaskScheduler* scheduler, RenderScenePreparati
 	const std::array thresholds{128u, 64u, 32u};
 	const std::array grains{64u, 16u, 16u};
 	const std::array maximumPartitions{8u, 8u, 4u};
-	auto destroy = [scheduler](enkiTaskSet* task)
-	{
-		enkiDeleteTaskSet(scheduler, task);
-	};
-	using NativeTask = std::unique_ptr<enkiTaskSet, decltype(destroy)>;
-	std::array<NativeTask, 3> tasks{NativeTask{nullptr, destroy}, NativeTask{nullptr, destroy}, NativeTask{nullptr, destroy}};
-	for (std::size_t branch = 0; branch < ranges.size(); ++branch)
+	for (std::size_t branch = 0; branch < std::size(ranges); ++branch)
 	{
 		if (counts[branch] > (std::numeric_limits<std::uint32_t>::max)())
 		{
@@ -85,33 +83,26 @@ void PrepareRenderSceneRanges(enkiTaskScheduler* scheduler, RenderScenePreparati
 		ranges[branch].Count = count;
 		if (!scheduler || count <= thresholds[branch])
 		{
-			ScenePreparationRange::Execute(0, count, 0, &ranges[branch]);
+			ranges[branch].ExecuteRange({0, count}, 0);
 			continue;
-		}
-		tasks[branch].reset(enkiCreateTaskSet(scheduler, &ScenePreparationRange::Execute));
-		if (!tasks[branch])
-		{
-			throw std::bad_alloc();
 		}
 		const auto grain = (std::max)(grains[branch], 1u + (count - 1) / maximumPartitions[branch]);
 		ranges[branch].Grain = grain;
-		const auto partitions = 1u + (count - 1) / grain;
-		enkiSetParamsTaskSet(tasks[branch].get(), {&ranges[branch], partitions, 1, 0});
+		ranges[branch].m_SetSize = 1u + (count - 1) / grain;
 	}
-	// No admission until all fallible native preparation is complete. Each range
-	// is a leaf: native completion follows its last body; no post callback borrows.
-	for (auto& task : tasks)
+	// The range locals own the arguments until every submitted leaf settles.
+	for (auto& range : ranges)
 	{
-		if (task)
+		if (range.m_SetSize != 0)
 		{
-			enkiAddTaskSet(scheduler, task.get());
+			scheduler->AddTaskSetToPipe(&range);
 		}
 	}
-	for (auto& task : tasks)
+	for (const auto& range : ranges)
 	{
-		if (task)
+		if (range.m_SetSize != 0)
 		{
-			enkiWaitForTaskSet(scheduler, task.get());
+			scheduler->WaitforTask(&range);
 		}
 	}
 }

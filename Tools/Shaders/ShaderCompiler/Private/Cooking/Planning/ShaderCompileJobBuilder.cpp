@@ -1,8 +1,5 @@
-#include "PCH.h"
-
 #include "Cooking/Planning/ShaderCompileJobBuilder.h"
 
-#include "Compiler/ShaderCompileProfile.h"
 #include "Compiler/ShaderCompilerToolchain.h"
 #include "Compiler/ShaderSourceMountTable.h"
 #include "Compiler/ShaderSourcePreprocessor.h"
@@ -56,7 +53,7 @@ ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(std::uint64_t sou
 }
 
 ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target, std::uint64_t compilerVersion, ShaderSourceSnapshot& sources)
-    const
+const
 {
 	ShaderCompileRequest request = BuildRequest(settings, shader, target);
 	try
@@ -70,18 +67,17 @@ ShaderCompileJob ShaderCompileJobBuilder::Build(const ShaderCookSettings& settin
 		ShaderSourceDependencies dependencies = sources.Prepare(request);
 		const std::uint64_t sourceHash = Hash::Fnv1a64(request.SourceCode);
 		const std::uint64_t requestHash = HashShaderCompileRequest(request);
-		std::string targetProfile = BuildShaderTargetProfile(request);
 		const ShaderCompileInputHash inputHash = BuildInputHash(sourceHash, dependencies.closureHash, requestHash, compilerVersion);
 
 		return ShaderCompileJob{
-		    .Request = std::move(request),
-		    .TargetProfile = std::move(targetProfile),
-		    .BackendVersion = compilerVersion,
-		    .SourceContentHash = sourceHash,
-		    .DependencyClosureHash = dependencies.closureHash,
-		    .RequestHash = requestHash,
-		    .InputHash = inputHash,
-		    .VirtualDependencies = std::move(dependencies.virtualPaths)};
+			.Request = std::move(request),
+			.BackendVersion = compilerVersion,
+			.SourceContentHash = sourceHash,
+			.DependencyClosureHash = dependencies.closureHash,
+			.RequestHash = requestHash,
+			.InputHash = inputHash,
+			.VirtualDependencies = std::move(dependencies.virtualPaths)
+		};
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -99,12 +95,9 @@ ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSetti
 	request.EntryPoint = shader.entryPoint;
 	request.Stage = shader.stage;
 	request.Target = target;
-	request.UnitKind = IsRayTracingShaderStage(shader.stage) ? ShaderCompileUnitKind::Library : ShaderCompileUnitKind::EntryPoint;
-	request.RequiredFeatures = BuildRequiredFeatures(shader.features);
-	if (IsRayTracingShaderStage(shader.stage))
-	{
-		request.RequiredFeatures |= ShaderCompileFeatureFlags::RayTracingPipeline;
-	}
+	constexpr auto compilerFeatures = static_cast<std::uint32_t>(ShaderFeatureFlags::UsesInlineRayQuery) | static_cast<std::uint32_t>(ShaderFeatureFlags::UsesAccelerationStructure)
+		| static_cast<std::uint32_t>(ShaderFeatureFlags::UsesDescriptorIndexing);
+	request.CompilerFeatures = static_cast<ShaderFeatureFlags>(static_cast<std::uint32_t>(shader.features) & compilerFeatures);
 
 	request.ParameterStruct = shader.parameterStruct;
 	request.bEnableDebugInfo = settings.bEnableDebugInfo;
@@ -147,24 +140,6 @@ void ShaderCompileJobBuilder::AppendDescriptorBindingRemaps(const ShaderContract
 		}
 
 		request.DescriptorBindingRemaps.push_back(
-		    ShaderDescriptorBindingRemap{.Name = parameter.Name, .Set = 0, .Binding = static_cast<std::uint32_t>(std::distance(m_descriptorBindings.begin(), found))});
+			ShaderDescriptorBindingRemap{.Name = parameter.Name, .Set = 0, .Binding = static_cast<std::uint32_t>(std::distance(m_descriptorBindings.begin(), found))});
 	}
-}
-
-ShaderCompileFeatureFlags ShaderCompileJobBuilder::BuildRequiredFeatures(ShaderFeatureFlags features) noexcept
-{
-	ShaderCompileFeatureFlags result = ShaderCompileFeatureFlags::None;
-	if (HasShaderFeature(features, ShaderFeatureFlags::UsesInlineRayQuery))
-	{
-		result |= ShaderCompileFeatureFlags::InlineRayQuery;
-	}
-	if (HasShaderFeature(features, ShaderFeatureFlags::UsesAccelerationStructure))
-	{
-		result |= ShaderCompileFeatureFlags::AccelerationStructure;
-	}
-	if (HasShaderFeature(features, ShaderFeatureFlags::UsesDescriptorIndexing))
-	{
-		result |= ShaderCompileFeatureFlags::DescriptorIndexing;
-	}
-	return result;
 }

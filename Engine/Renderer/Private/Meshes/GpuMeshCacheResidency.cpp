@@ -4,8 +4,7 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMeshPreparation.h"
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
-#include <TaskScheduler_c.h>
-#include <new>
+#include <TaskScheduler.h>
 
 #include <algorithm>
 #include <utility>
@@ -73,9 +72,8 @@ void GpuMeshCache::LaunchPendingPreparations()
 	}
 }
 
-void GpuMeshCache::PrepareMesh(void* argument) noexcept
+void GpuMeshCache::PrepareMesh(MeshRequest& request) noexcept
 {
-	auto& request = *static_cast<MeshRequest*>(argument);
 	if (request.Stop.stop_requested())
 	{
 		return;
@@ -94,20 +92,22 @@ void GpuMeshCache::LaunchPreparation(MeshRequest& request)
 {
 	if (m_cpu)
 	{
-		const auto config = enkiGetTaskSchedulerConfig(m_cpu);
+		const auto config = m_cpu->GetConfig();
 		const auto worker = config.numExternalTaskThreads + 1 + static_cast<std::uint32_t>(request.Handle.Value % config.numTaskThreadsToCreate);
-		request.Preparation = enkiCreatePinnedTask(m_cpu, PrepareMesh, worker);
-		if (!request.Preparation)
+		try
+		{
+			request.Preparation = std::make_unique<enki::LambdaPinnedTask>(worker, [&request] { PrepareMesh(request); });
+		}
+		catch (...)
 		{
 			(void) m_residency.Cancel(request.Generation);
-			throw std::bad_alloc();
+			throw;
 		}
-		enkiSetArgsPinnedTask(request.Preparation, &request);
-		enkiAddPinnedTask(m_cpu, request.Preparation);
+		m_cpu->AddPinnedTask(request.Preparation.get());
 	}
 	else
 	{
-		PrepareMesh(&request);
+		PrepareMesh(request);
 	}
 }
 
@@ -120,15 +120,11 @@ void GpuMeshCache::ConsumeCompletedPreparations() noexcept
 		{
 			continue;
 		}
-		if (request.Preparation && !enkiIsPinnedTaskComplete(m_cpu, request.Preparation))
+		if (request.Preparation && !request.Preparation->GetIsComplete())
 		{
 			continue;
 		}
-		if (request.Preparation)
-		{
-			enkiDeletePinnedTask(m_cpu, request.Preparation);
-			request.Preparation = nullptr;
-		}
+		request.Preparation.reset();
 
 		if (!request.bWanted)
 		{

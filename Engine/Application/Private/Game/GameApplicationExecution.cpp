@@ -4,9 +4,8 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
 
-#include <TaskScheduler_c.h>
+#include <TaskScheduler.h>
 #include <initializer_list>
-#include <new>
 
 namespace TaskRuntimeCVars
 {
@@ -16,27 +15,18 @@ namespace TaskRuntimeCVars
 	static ConsoleVariable<bool> g_bSerialExecution{"task.SerialExecution", false, "Run task kernels directly on their deterministic caller-thread path."};
 }
 
-static enkiTaskScheduler* CreateExecutionScheduler(std::uint32_t workers, void (*threadStart)(std::uint32_t))
+static std::unique_ptr<enki::TaskScheduler> CreateExecutionScheduler(std::uint32_t workers, void (*threadStart)(std::uint32_t))
 {
 	if (workers == 0)
 	{
-		return nullptr;
+		return {};
 	}
-	auto* scheduler = enkiNewTaskScheduler();
-	if (!scheduler)
-	{
-		throw std::bad_alloc();
-	}
-	auto config = enkiGetTaskSchedulerConfig(scheduler);
+	auto scheduler = std::make_unique<enki::TaskScheduler>();
+	auto config = scheduler->GetConfig();
 	config.numTaskThreadsToCreate = workers;
 	config.numExternalTaskThreads = 1;
 	config.profilerCallbacks.threadStart = threadStart;
-	char error[256]{};
-	if (!enkiTryInitTaskSchedulerWithConfig(scheduler, config, error, sizeof(error)))
-	{
-		enkiDeleteTaskScheduler(scheduler);
-		throw Diagnostics::Error(error);
-	}
+	scheduler->Initialize(config);
 	return scheduler;
 }
 
@@ -66,9 +56,8 @@ void GameApplication::ShutdownExecution() noexcept
 	{
 		if (*scheduler)
 		{
-			enkiWaitforAllAndShutdown(*scheduler);
-			enkiDeleteTaskScheduler(*scheduler);
-			*scheduler = nullptr;
+			(*scheduler)->WaitforAllAndShutdown();
+			scheduler->reset();
 		}
 	}
 }

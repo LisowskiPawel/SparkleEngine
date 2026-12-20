@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Host/RendererHost.h"
 
 #include "Diagnostics/RendererMemoryMonitor.h"
@@ -11,7 +10,7 @@
 #include "Window/Window.h"
 
 RendererHost::RendererHost(Window& window, const RhiDeviceLaunch& deviceLaunch) :
-    m_window(window)
+	m_window(window)
 {
 	m_backendOwner = std::make_unique<RendererBackendOwner>(m_window, deviceLaunch);
 	RenderDeviceServices& deviceServices = m_backendOwner->GetDeviceServices();
@@ -43,7 +42,7 @@ void RendererHost::SettleForShutdown() noexcept
 	m_backendOwner->GetDeviceServices().SettleForShutdown();
 }
 
-std::unique_ptr<FramePipeline> RendererHost::CreateFramePipeline(enkiTaskScheduler* io, enkiTaskScheduler* cpu, enkiTaskScheduler* frameScheduler, bool bEnableUiRenderPackets)
+std::unique_ptr<FramePipeline> RendererHost::CreateFramePipeline(enki::TaskScheduler* io, enki::TaskScheduler* cpu, enki::TaskScheduler* frameScheduler, bool bEnableUiRenderPackets)
 {
 	RenderDeviceServices& deviceServices = m_backendOwner->GetDeviceServices();
 	return std::unique_ptr<FramePipeline>(new FramePipeline(m_window, deviceServices, *m_renderPassRuntimeCache, *m_memoryMonitor, io, cpu, frameScheduler, bEnableUiRenderPackets));

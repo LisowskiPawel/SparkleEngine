@@ -5,20 +5,19 @@
 #include "Debug/RendererCVars.h"
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
 
-#include <TaskScheduler_c.h>
+#include <TaskScheduler.h>
 #include <atomic>
-#include <memory>
 #include <cassert>
 
 FrameGraphRecordingExecutor::FrameGraphRecordingExecutor(
-    const FrameGraph& frameGraph,
-    const FrameGraphPlan& plan,
-    RhiCommandSubmissionService& submissionService,
-    enkiTaskScheduler* frameScheduler) noexcept :
-    m_plan(plan),
-    m_submissionService(submissionService),
-    m_frameScheduler(frameScheduler),
-    m_chunkRecorder(frameGraph, plan)
+	const FrameGraph& frameGraph,
+	const FrameGraphPlan& plan,
+	RhiCommandSubmissionService& submissionService,
+	enki::TaskScheduler* frameScheduler) noexcept :
+	m_plan(plan),
+	m_submissionService(submissionService),
+	m_frameScheduler(frameScheduler),
+	m_chunkRecorder(frameGraph, plan)
 {
 }
 
@@ -42,7 +41,7 @@ bool FrameGraphRecordingExecutor::ShouldRecordBatchInParallel(const FrameGraphSu
 	{
 		return false;
 	}
-	return enkiGetTaskSchedulerConfig(m_frameScheduler).numTaskThreadsToCreate >= 2;
+	return m_frameScheduler->GetConfig().numTaskThreadsToCreate >= 2;
 }
 
 void FrameGraphRecordingExecutor::RecordBatchSerial(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease)
@@ -91,8 +90,8 @@ void FrameGraphRecordingExecutor::AcquireBatchLeases(const FrameGraphSubmissionB
 		}
 
 		const RhiCommandRecordingOwner owner = chunk.ContextRequirement == RecordingContextRequirement::Coordinator
-		    ? RhiCommandRecordingOwner{}
-		    : RhiCommandRecordingOwner{.PartitionIndex = resultIndex, .TaskIdentity = BuildTaskIdentity(chunk.SubmissionOrder)};
+			? RhiCommandRecordingOwner{}
+			: RhiCommandRecordingOwner{.PartitionIndex = resultIndex, .TaskIdentity = BuildTaskIdentity(chunk.SubmissionOrder)};
 
 		result.Lease = m_submissionService.AcquireCommandRecordingLease(chunk.Queue, owner);
 	}
@@ -149,64 +148,47 @@ void FrameGraphRecordingExecutor::RecordSerialRange(std::uint32_t firstResult, s
 	}
 }
 
-struct FrameGraphRecordingExecutor::Range final
+struct FrameGraphRecordingExecutor::Range final : enki::IPinnedTask
 {
 	FrameGraphRecordingExecutor* Owner = nullptr;
 	std::uint32_t ResultIndex = 0;
 	std::atomic<bool>* bSucceeded = nullptr;
-};
 
-void FrameGraphRecordingExecutor::RecordRange(void* argument) noexcept
-{
-	auto& range = *static_cast<Range*>(argument);
-	try
+	void Execute() noexcept override
 	{
-		range.Owner->RecordChunk(range.ResultIndex);
+		try
+		{
+			Owner->RecordChunk(ResultIndex);
+		}
+		catch (...)
+		{
+			Owner->m_results[ResultIndex].Lease = RhiCommandRecordingLease{};
+			*bSucceeded = false;
+		}
 	}
-	catch (...)
-	{
-		range.Owner->m_results[range.ResultIndex].Lease = RhiCommandRecordingLease{};
-		*range.bSucceeded = false;
-	}
-}
+};
 
 bool FrameGraphRecordingExecutor::RecordParallelRange(std::uint32_t firstResult, std::uint32_t resultCount)
 {
 	std::atomic<bool> bSucceeded{true};
-	std::array<Range, RecordingPlan::MaximumChunksPerSubmissionBatch> ranges;
-	auto destroy = [scheduler = m_frameScheduler](enkiPinnedTask* task)
-	{
-		enkiDeletePinnedTask(scheduler, task);
-	};
-	using NativeTask = std::unique_ptr<enkiPinnedTask, decltype(destroy)>;
-	std::array<NativeTask, RecordingPlan::MaximumChunksPerSubmissionBatch> tasks{
-	    NativeTask{nullptr, destroy},
-	    NativeTask{nullptr, destroy},
-	    NativeTask{nullptr, destroy},
-	    NativeTask{nullptr, destroy},
-	    NativeTask{nullptr, destroy},
-	    NativeTask{nullptr, destroy},
-	    NativeTask{nullptr, destroy},
-	    NativeTask{nullptr, destroy}};
-	const auto config = enkiGetTaskSchedulerConfig(m_frameScheduler);
+	std::array<Range, RecordingPlan::MaximumChunksPerSubmissionBatch> tasks;
+	const auto config = m_frameScheduler->GetConfig();
+	const auto active = std::span(tasks).first(resultCount);
 	for (std::uint32_t offset = 0; offset < resultCount; ++offset)
 	{
-		ranges[offset] = {this, firstResult + offset, &bSucceeded};
-		const auto worker = config.numExternalTaskThreads + 1 + offset % config.numTaskThreadsToCreate;
-		tasks[offset].reset(enkiCreatePinnedTask(m_frameScheduler, RecordRange, worker));
-		if (!tasks[offset])
-		{
-			return false;
-		}
-		enkiSetArgsPinnedTask(tasks[offset].get(), &ranges[offset]);
+		auto& task = active[offset];
+		task.Owner = this;
+		task.ResultIndex = firstResult + offset;
+		task.bSucceeded = &bSucceeded;
+		task.threadNum = config.numExternalTaskThreads + 1 + offset % config.numTaskThreadsToCreate;
 	}
-	for (std::uint32_t offset = 0; offset < resultCount; ++offset)
+	for (auto& task : active)
 	{
-		enkiAddPinnedTask(m_frameScheduler, tasks[offset].get());
+		m_frameScheduler->AddPinnedTask(&task);
 	}
-	for (std::uint32_t offset = 0; offset < resultCount; ++offset)
+	for (const auto& task : active)
 	{
-		enkiWaitForPinnedTask(m_frameScheduler, tasks[offset].get());
+		m_frameScheduler->WaitforTask(&task);
 	}
 	return bSucceeded.load();
 }

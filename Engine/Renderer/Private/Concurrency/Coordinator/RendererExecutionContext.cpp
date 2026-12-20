@@ -5,7 +5,7 @@
 #include "Core/Public/Console/CVarRegistry.h"
 #include "Frame/FramePipeline.h"
 #include "Viewport/ViewportFrameProducts.h"
-#include <TaskScheduler_c.h>
+#include <TaskScheduler.h>
 #include "RHI/Public/Device/RhiDeviceLaunch.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
@@ -19,10 +19,10 @@ RendererExecutionContext::RendererExecutionContext(Window& window, const RhiDevi
 	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	m_externalCapture = deviceLaunch.ExternalCapture;
 	#endif
-	enkiTaskScheduler* const frameScheduler = executionConfig.FrameScheduler;
+	enki::TaskScheduler* const frameScheduler = executionConfig.FrameScheduler;
 	if (frameScheduler)
 	{
-		if (!enkiRegisterExternalTaskThread(frameScheduler))
+		if (!frameScheduler->RegisterExternalTaskThread())
 		{
 			throw Diagnostics::Error("Render coordinator could not acquire its native frame registration.");
 		}
@@ -42,7 +42,7 @@ RendererExecutionContext::RendererExecutionContext(Window& window, const RhiDevi
 		}
 		if (m_externalFrameScheduler)
 		{
-			enkiDeRegisterExternalTaskThread(m_externalFrameScheduler);
+			m_externalFrameScheduler->DeRegisterExternalTaskThread();
 			m_externalFrameScheduler = nullptr;
 		}
 		m_pipeline.reset();
@@ -57,7 +57,7 @@ RendererExecutionContext::~RendererExecutionContext() noexcept
 	m_rendererHost->SettleForShutdown();
 	if (m_externalFrameScheduler)
 	{
-		enkiDeRegisterExternalTaskThread(m_externalFrameScheduler);
+		m_externalFrameScheduler->DeRegisterExternalTaskThread();
 		m_externalFrameScheduler = nullptr;
 	}
 	m_pipeline.reset();

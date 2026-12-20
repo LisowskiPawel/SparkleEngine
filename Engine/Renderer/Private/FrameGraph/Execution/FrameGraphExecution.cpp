@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraph.h"
 
 #include "RHI/Public/Commands/RenderCommandList.h"
@@ -8,7 +7,7 @@
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
 #include <algorithm>
 
-void FrameGraph::Execute(const FrameGraphPlan& plan, RhiCommandSubmissionService& submissionService, enkiTaskScheduler* frameScheduler) const
+void FrameGraph::Execute(const FrameGraphPlan& plan, RhiCommandSubmissionService& submissionService, enki::TaskScheduler* frameScheduler) const
 {
 	EnsureTransientResourcesMaterialized(plan);
 	submissionService.PrepareCommandRecording();

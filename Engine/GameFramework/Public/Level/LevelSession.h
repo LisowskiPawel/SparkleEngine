@@ -19,12 +19,15 @@ namespace Assets
 	class SceneLoadRun;
 }
 
-struct enkiTaskScheduler;
+namespace enki
+{
+	class TaskScheduler;
+}
 
 class SPARKLE_ENGINE_API LevelSession final
 {
 public:
-	LevelSession(GameWorld& world, enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop);
+	LevelSession(GameWorld& world, enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop);
 	~LevelSession() noexcept;
 
 	LevelSession(const LevelSession&) = delete;
@@ -61,8 +64,8 @@ private:
 	std::unique_ptr<LevelRegistry> m_levelRegistry;
 	std::unique_ptr<Assets::SceneLoadRun> m_load;
 	std::unique_ptr<LevelSaveOperation> m_save;
-	enkiTaskScheduler* m_io;
-	enkiTaskScheduler* m_cpu;
+	enki::TaskScheduler* m_io;
+	enki::TaskScheduler* m_cpu;
 	std::stop_token m_stop;
 	Event<void(std::string_view), 16> m_levelChanged;
 	LevelAsset* m_level = nullptr;

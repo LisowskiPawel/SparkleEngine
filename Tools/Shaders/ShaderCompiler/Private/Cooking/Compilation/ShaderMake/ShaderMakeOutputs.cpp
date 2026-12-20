@@ -125,7 +125,7 @@ static void ValidateTarget(IDxcUtils& utils, const ShaderCompileRequest& request
 	std::memcpy(&version, program, sizeof(version));
 	constexpr std::uint32_t stageKinds[] = {1, 0, 2, 3, 4, 5};
 	const auto stageIndex = static_cast<std::uint32_t>(request.Stage);
-	const bool bLibrary = request.UnitKind == ShaderCompileUnitKind::Library;
+	const bool bLibrary = IsRayTracingShaderStage(request.Stage);
 	const auto kind = bLibrary ? 6u : stageIndex < std::size(stageKinds) ? stageKinds[stageIndex] : 5u;
 	if (version != ((kind << 16u) | expectedVersion))
 	{
@@ -142,7 +142,7 @@ static ShaderReflection ReadShaderMakeReflection(const std::filesystem::path& ro
 	}
 
 	const auto metadata = ReadCompilerBytes(root / producer.Reflection);
-	return request.UnitKind == ShaderCompileUnitKind::Library ? ExtractDxilLibraryReflection(utils, metadata, request.EntryPoint) : ExtractDxilReflection(utils, metadata);
+	return IsRayTracingShaderStage(request.Stage) ? ExtractDxilLibraryReflection(utils, metadata, request.EntryPoint) : ExtractDxilReflection(utils, metadata);
 }
 
 static void ReadShaderMakePdb(

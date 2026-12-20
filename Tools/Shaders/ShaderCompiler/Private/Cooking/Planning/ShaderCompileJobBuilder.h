@@ -19,7 +19,6 @@ public:
 private:
 	ShaderCompileRequest BuildRequest(const ShaderCookSettings& settings, const ShaderContract& shader, ShaderTarget target) const;
 	void AppendDescriptorBindingRemaps(const ShaderContract& shader, ShaderCompileRequest& request) const;
-	static ShaderCompileFeatureFlags BuildRequiredFeatures(ShaderFeatureFlags features) noexcept;
 	static ShaderCompileInputHash BuildInputHash(std::uint64_t sourceContentHash, std::uint64_t dependencyClosureHash, std::uint64_t requestHash, std::uint64_t compilerVersion);
 
 	// The validated catalog outlives this operation-local binding assignment.

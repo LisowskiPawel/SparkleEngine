@@ -3,30 +3,13 @@
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "View/RenderView.h"
 
-#include <TaskScheduler_c.h>
+#include <TaskScheduler.h>
 #include <algorithm>
 #include <limits>
-#include <memory>
-#include <new>
 #include <stdexcept>
 #include <utility>
 
-struct VisibilityRange final
-{
-	RenderViewVisibilityRun& Run;
-	std::uint32_t Grain;
-
-	static void Execute(std::uint32_t begin, std::uint32_t end, std::uint32_t, void* argument) noexcept
-	{
-		auto& range = *static_cast<VisibilityRange*>(argument);
-		const auto count = range.Run.Items.size();
-		begin = static_cast<std::uint32_t>((std::min)(std::uint64_t{begin} * range.Grain, std::uint64_t{count}));
-		end = static_cast<std::uint32_t>((std::min)(std::uint64_t{end} * range.Grain, std::uint64_t{count}));
-		EvaluateRenderViewVisibility(range.Run, begin, end);
-	}
-};
-
-RenderViewPreparation::RenderViewPreparation(enkiTaskScheduler* scheduler) noexcept :
+RenderViewPreparation::RenderViewPreparation(enki::TaskScheduler* scheduler) noexcept :
 	m_scheduler(scheduler)
 {
 }
@@ -68,20 +51,17 @@ void RenderViewPreparation::ExecuteVisibility()
 		EvaluateRenderViewVisibility(m_run, 0, count);
 		return;
 	}
-	auto destroy = [scheduler = m_scheduler](enkiTaskSet* task)
-	{
-		enkiDeleteTaskSet(scheduler, task);
-	};
-	auto task = std::unique_ptr<enkiTaskSet, decltype(destroy)>(enkiCreateTaskSet(m_scheduler, &VisibilityRange::Execute), destroy);
-	if (!task)
-	{
-		throw std::bad_alloc();
-	}
 	const auto grain = (std::max)(64u, 1u + (count - 1) / 8u);
 	const auto partitions = 1u + (count - 1) / grain;
-	VisibilityRange range{m_run, grain};
-	enkiAddTaskSetMinRange(m_scheduler, task.get(), &range, partitions, 1);
-	enkiWaitForTaskSet(m_scheduler, task.get());
+	enki::TaskSet task(partitions,
+	                   [this, count, grain](enki::TaskSetPartition range, std::uint32_t) noexcept
+	                   {
+		                   const auto begin = static_cast<std::uint32_t>((std::min)(std::uint64_t{range.start} * grain, std::uint64_t{count}));
+		                   const auto end = static_cast<std::uint32_t>((std::min)(std::uint64_t{range.end} * grain, std::uint64_t{count}));
+		                   EvaluateRenderViewVisibility(m_run, begin, end);
+	                   });
+	m_scheduler->AddTaskSetToPipe(&task);
+	m_scheduler->WaitforTask(&task);
 }
 
 void RenderViewPreparation::BuildMeshBatches(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view)

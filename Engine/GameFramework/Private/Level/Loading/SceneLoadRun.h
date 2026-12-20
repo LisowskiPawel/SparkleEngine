@@ -13,8 +13,11 @@
 #include <optional>
 #include <stop_token>
 
-struct enkiTaskScheduler;
-struct enkiPinnedTask;
+namespace enki
+{
+	class TaskScheduler;
+	class LambdaPinnedTask;
+}
 
 namespace Assets
 {
@@ -22,7 +25,7 @@ namespace Assets
 	class SceneLoadRun final
 	{
 	public:
-		SceneLoadRun(enkiTaskScheduler* io, enkiTaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level);
+		SceneLoadRun(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level);
 		~SceneLoadRun() noexcept;
 		void Start();
 		void Cancel() noexcept;
@@ -32,10 +35,9 @@ namespace Assets
 	private:
 		struct ResourceRange final
 		{
-			SceneLoadRun& Owner;
-			enkiTaskScheduler* Scheduler;
+			enki::TaskScheduler* Scheduler;
 			std::exception_ptr Failure;
-			enkiPinnedTask* Task = nullptr;
+			std::unique_ptr<enki::LambdaPinnedTask> Task;
 		};
 
 		void PrepareRangeTasks();

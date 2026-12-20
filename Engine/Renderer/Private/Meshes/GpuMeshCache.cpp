@@ -5,13 +5,13 @@
 #include "Meshes/GpuMeshPreparation.h"
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
-#include <TaskScheduler_c.h>
+#include <TaskScheduler.h>
 
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshCacheLogger, "Renderer.GpuMeshCache");
 
-GpuMeshCache::GpuMeshCache(RenderHardwareInterface& renderHardwareInterface, RhiCommandSubmissionService& submissions, enkiTaskScheduler* cpu) :
+GpuMeshCache::GpuMeshCache(RenderHardwareInterface& renderHardwareInterface, RhiCommandSubmissionService& submissions, enki::TaskScheduler* cpu) :
 	m_renderHardwareInterface(renderHardwareInterface),
 	m_submissions(submissions),
 	m_cpu(cpu)
@@ -33,27 +33,26 @@ void GpuMeshCache::SettlePreparations() noexcept
 		{
 			continue;
 		}
-		if (!enkiIsPinnedTaskComplete(m_cpu, request.Preparation))
+		if (!request.Preparation->GetIsComplete())
 		{
-			if (enkiGetThreadNum(m_cpu) == ENKI_NO_THREAD_NUM)
+			if (m_cpu->GetThreadNum() == enki::NO_THREAD_NUM)
 			{
-				if (!enkiRegisterExternalTaskThread(m_cpu))
+				if (!m_cpu->RegisterExternalTaskThread())
 				{
 					Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh teardown could not acquire its reserved native CPU registration.");
 				}
 				bRegistered = true;
 			}
-			if (!bRegistered && enkiGetThreadNum(m_cpu) != 0)
+			if (!bRegistered && m_cpu->GetThreadNum() != 0)
 			{
 				Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh teardown requires its creator or the detached render owner.");
 			}
-			enkiWaitForPinnedTask(m_cpu, request.Preparation);
+			m_cpu->WaitforTask(request.Preparation.get());
 		}
-		enkiDeletePinnedTask(m_cpu, request.Preparation);
 	}
 	if (bRegistered)
 	{
-		enkiDeRegisterExternalTaskThread(m_cpu);
+		m_cpu->DeRegisterExternalTaskThread();
 	}
 }
 

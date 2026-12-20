@@ -1,9 +1,7 @@
-#include "PCH.h"
-
 #include "Renderer/Public/Concurrency/RendererExecutionConfig.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "RHI/Public/CVars/RHICVars.h"
-#include <TaskScheduler_c.h>
+#include <TaskScheduler.h>
 
 void RendererExecutionConfig::Validate() const
 {
@@ -18,9 +16,9 @@ void RendererExecutionConfig::Validate() const
 		{
 			throw Diagnostics::Error("Renderer frame, CPU and I/O resources must have independent physical workers.");
 		}
-		const auto frame = enkiGetTaskSchedulerConfig(FrameScheduler);
-		const auto cpu = enkiGetTaskSchedulerConfig(BackgroundScheduler);
-		const auto io = enkiGetTaskSchedulerConfig(IoScheduler);
+		const auto frame = FrameScheduler->GetConfig();
+		const auto cpu = BackgroundScheduler->GetConfig();
+		const auto io = IoScheduler->GetConfig();
 		const bool bSomeWorkersMissing = frame.numTaskThreadsToCreate == 0 || cpu.numTaskThreadsToCreate == 0;
 		const bool bAnyWorkersMissing = bSomeWorkersMissing || io.numTaskThreadsToCreate == 0;
 		const std::uint64_t workers = static_cast<std::uint64_t>(frame.numTaskThreadsToCreate) + cpu.numTaskThreadsToCreate + io.numTaskThreadsToCreate;

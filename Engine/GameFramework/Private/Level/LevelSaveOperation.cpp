@@ -14,9 +14,8 @@
 #include "Level/Loading/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
-#include <TaskScheduler_c.h>
+#include <TaskScheduler.h>
 #include <locale>
-#include <new>
 #include <optional>
 #include <sstream>
 #include <memory>
@@ -37,7 +36,7 @@ bool HasLevelAuthoringWorkspace()
 	return std::filesystem::is_regular_file(workspace / "CMakeLists.txt", error) && Paths::IsUnderRoot(Filesystem::GetProjectPath(), workspace / "Projects");
 }
 
-LevelSaveOperation::LevelSaveOperation(const LevelAsset& level, LevelDesc description, enkiTaskScheduler* io, std::stop_token parentStop) :
+LevelSaveOperation::LevelSaveOperation(const LevelAsset& level, LevelDesc description, enki::TaskScheduler* io, std::stop_token parentStop) :
 	m_description(std::move(description)),
 	m_path(level.SourcePath),
 	m_io(io),
@@ -45,17 +44,13 @@ LevelSaveOperation::LevelSaveOperation(const LevelAsset& level, LevelDesc descri
 {
 	if (m_io)
 	{
-		const auto config = enkiGetTaskSchedulerConfig(m_io);
+		const auto config = m_io->GetConfig();
 		if (config.numTaskThreadsToCreate == 0)
 		{
 			throw Diagnostics::Error("Level saving needs a native I/O worker.");
 		}
-		m_task = enkiCreatePinnedTask(m_io, Run, config.numExternalTaskThreads + config.numTaskThreadsToCreate);
-		if (!m_task)
-		{
-			throw std::bad_alloc();
-		}
-		enkiSetArgsPinnedTask(m_task, this);
+		const auto worker = config.numExternalTaskThreads + config.numTaskThreadsToCreate;
+		m_task = std::make_unique<enki::LambdaPinnedTask>(worker, [this] { Run(); });
 	}
 }
 
@@ -64,8 +59,7 @@ LevelSaveOperation::~LevelSaveOperation() noexcept
 	if (m_task)
 	{
 		Cancel();
-		enkiWaitForPinnedTask(m_io, m_task);
-		enkiDeletePinnedTask(m_io, m_task);
+		m_io->WaitforTask(m_task.get());
 	}
 }
 
@@ -73,17 +67,17 @@ void LevelSaveOperation::Submit() noexcept
 {
 	if (m_task)
 	{
-		enkiAddPinnedTask(m_io, m_task);
+		m_io->AddPinnedTask(m_task.get());
 	}
 	else
 	{
-		Run(this);
+		Run();
 	}
 }
 
 bool LevelSaveOperation::IsSettled() const noexcept
 {
-	return !m_task || enkiIsPinnedTaskComplete(m_io, m_task);
+	return !m_task || m_task->GetIsComplete();
 }
 
 void LevelSaveOperation::Cancel() noexcept
@@ -91,16 +85,15 @@ void LevelSaveOperation::Cancel() noexcept
 	m_stop.request_stop();
 }
 
-void LevelSaveOperation::Run(void* argument) noexcept
+void LevelSaveOperation::Run() noexcept
 {
-	auto& save = *static_cast<LevelSaveOperation*>(argument);
 	try
 	{
-		save.WriteSourceDocument();
+		WriteSourceDocument();
 	}
 	catch (...)
 	{
-		save.m_failure = std::current_exception();
+		m_failure = std::current_exception();
 	}
 }
 
