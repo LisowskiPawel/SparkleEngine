@@ -28,7 +28,6 @@ private:
 	using LastResourceAccessTable = std::vector<LastResourceAccess>;
 
 	void InitializeCompilation() noexcept;
-	void BuildCompiledPlanResources() noexcept;
 	void BuildResourceDependencies() noexcept;
 	void FinalizePassDependencies() noexcept;
 	void DeduplicatePassDependencies() noexcept;
@@ -52,25 +51,24 @@ private:
 		FrameGraphPassIndex passIndex,
 		FrameGraphPassNode& passRecord,
 		const PassResourceDeclaration& declaration,
-		FrameGraphResourceNode& compiledResource,
+		FrameGraphResourcePlanningState& compiledResource,
 		LastResourceAccess& lastAccess) noexcept;
 	void BuildQueueOwnershipBarriers(
 		FrameGraphPassIndex passIndex,
 		FrameGraphPassNode& passRecord,
 		const PassResourceDeclaration& declaration,
-		FrameGraphResourceNode& compiledResource,
+		FrameGraphResourcePlanningState& compiledResource,
 		const LastResourceAccess& lastAccess) noexcept;
-	void BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration, FrameGraphResourceNode& compiledResource) noexcept;
+	void BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration, FrameGraphResourcePlanningState& compiledResource) noexcept;
 	void BuildFinalResourceBarriers(const LastResourceAccessTable& lastResourceAccesses) noexcept;
 	static bool HasCompiledBarrier(const FrameGraphPassNode& passRecord, FrameGraphResourceHandle handle, FrameGraphBarrier::Type type) noexcept;
 	void ResetCompiledResourceStatesForBarrierPlanning() noexcept;
-	ResourceState InferRequiredResourceState(const PassResourceDeclaration& declaration, const FrameGraphResourceNode& resource) const noexcept;
-	bool ShouldRestoreFinalState(const FrameGraphResourceNode& resource) const noexcept;
+	static ResourceState InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept;
 	void BuildPassResourceDependencies(FrameGraphPassNode& passRecord) noexcept;
-	void RegisterReadDependency(FrameGraphPassNode& passRecord, FrameGraphResourceNode& resource) noexcept;
-	void RegisterWriteDependency(FrameGraphPassNode& passRecord, FrameGraphResourceNode& resource) noexcept;
-	FrameGraphResourceNode& GetCompiledResourceEntry(FrameGraphResourceHandle handle) noexcept;
-	const FrameGraphResourceNode& GetCompiledResourceEntry(FrameGraphResourceHandle handle) const noexcept;
+	void RegisterReadDependency(FrameGraphPassNode& passRecord, FrameGraphResourcePlanningState& resource) noexcept;
+	void RegisterWriteDependency(FrameGraphPassNode& passRecord, FrameGraphResourcePlanningState& resource) noexcept;
+	FrameGraphResourcePlanningState& GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept;
+	const FrameGraphResourcePlanningState& GetResourcePlanningState(FrameGraphResourceHandle handle) const noexcept;
 	FrameGraphTransientResourcePlan* FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept;
 	const FrameGraphTransientResourcePlan* FindTransientResourcePlan(FrameGraphResourceHandle handle) const noexcept;
 

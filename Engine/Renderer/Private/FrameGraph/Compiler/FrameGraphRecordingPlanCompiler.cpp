@@ -1,9 +1,11 @@
 #include "FrameGraph/Compiler/FrameGraphRecordingPlanCompiler.h"
+#include "FrameGraph/FrameGraphResourceRegistry.h"
 
 #include <cassert>
 
-FrameGraphRecordingPlanCompiler::FrameGraphRecordingPlanCompiler(FrameGraphPlan& plan) noexcept :
-	m_plan(plan)
+FrameGraphRecordingPlanCompiler::FrameGraphRecordingPlanCompiler(FrameGraphPlan& plan, const FrameGraphResourceRegistry& resourceRegistry) noexcept :
+	m_plan(plan),
+	m_resourceRegistry(resourceRegistry)
 {
 }
 
@@ -128,8 +130,7 @@ bool FrameGraphRecordingPlanCompiler::WritesPresentationResource(const FrameGrap
 			continue;
 		}
 
-		assert(declaration.handle.index < m_plan.resources.size());
-		if (m_plan.resources[declaration.handle.index].kind == FrameGraphResourceKind::BackBuffer)
+		if (m_resourceRegistry.GetMetadata(declaration.handle).kind == FrameGraphResourceKind::BackBuffer)
 		{
 			return true;
 		}

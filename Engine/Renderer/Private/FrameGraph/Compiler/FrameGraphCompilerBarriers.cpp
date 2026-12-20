@@ -1,6 +1,5 @@
 #include "FrameGraph/Compiler/FrameGraphCompiler.h"
 
-#include "FrameGraph/Compiler/FrameGraphCompilerRayTracing.h"
 #include "FrameGraph/FrameGraphResourceRegistry.h"
 
 #include <algorithm>
@@ -10,7 +9,7 @@ void FrameGraphCompiler::BuildResourceBarriers() noexcept
 	ResetCompiledResourceStatesForBarrierPlanning();
 	InitializeBarrierDependencies();
 
-	LastResourceAccessTable lastResourceAccesses(m_plan.resources.size());
+	LastResourceAccessTable lastResourceAccesses(m_plan.resourcePlanningStates.size());
 	for (const FrameGraphPassIndex passIndex : m_plan.executionOrder)
 	{
 		BuildPassResourceBarriers(passIndex, lastResourceAccesses);
@@ -37,8 +36,8 @@ void FrameGraphCompiler::BuildPassResourceBarriers(FrameGraphPassIndex passIndex
 			continue;
 		}
 
-		FrameGraphResourceNode& compiledResource = GetCompiledResourceEntry(declaration.handle);
-		LastResourceAccess& lastAccess = lastResourceAccesses[compiledResource.handle.index];
+		FrameGraphResourcePlanningState& compiledResource = GetResourcePlanningState(declaration.handle);
+		LastResourceAccess& lastAccess = lastResourceAccesses[declaration.handle.index];
 		BuildResourceBarrier(passIndex, passRecord, declaration, compiledResource, lastAccess);
 	}
 }
@@ -47,7 +46,7 @@ void FrameGraphCompiler::BuildResourceBarrier(
 	FrameGraphPassIndex passIndex,
 	FrameGraphPassNode& passRecord,
 	const PassResourceDeclaration& declaration,
-	FrameGraphResourceNode& compiledResource,
+	FrameGraphResourcePlanningState& compiledResource,
 	LastResourceAccess& lastAccess) noexcept
 {
 	BuildQueueOwnershipBarriers(passIndex, passRecord, declaration, compiledResource, lastAccess);
@@ -61,7 +60,7 @@ void FrameGraphCompiler::BuildQueueOwnershipBarriers(
 	FrameGraphPassIndex passIndex,
 	FrameGraphPassNode& passRecord,
 	const PassResourceDeclaration& declaration,
-	FrameGraphResourceNode& compiledResource,
+	FrameGraphResourcePlanningState& compiledResource,
 	const LastResourceAccess& lastAccess) noexcept
 {
 	const bool bCrossesQueuePass = lastAccess.Pass != INVALID_FRAME_GRAPH_PASS_INDEX && lastAccess.Pass != passIndex;
@@ -101,46 +100,34 @@ void FrameGraphCompiler::BuildQueueOwnershipBarriers(
 	}
 }
 
-void FrameGraphCompiler::BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration, FrameGraphResourceNode& compiledResource) noexcept
+void FrameGraphCompiler::BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration, FrameGraphResourcePlanningState& compiledResource) noexcept
 {
-	const ResourceState requiredState = InferRequiredResourceState(declaration, compiledResource);
-	if (FrameGraphCompilerRayTracing::UsesRayTracingState(declaration))
+	const auto& entry = m_resourceRegistry.GetResource(declaration.handle);
+	const auto requiredState = InferRequiredResourceState(declaration, entry.metadata.kind);
+	const bool bTransition = compiledResource.currentState != requiredState;
+	if (bTransition)
 	{
-		if (FrameGraphCompilerRayTracing::RequiresTransitionBarrier(compiledResource.currentState, requiredState))
-		{
-			passRecord.compiledBarriers.push_back(
-				FrameGraphBarrier{
-					.handle = declaration.handle,
-					.type = FrameGraphBarrier::Type::Transition,
-					.before = compiledResource.currentState,
-					.after = requiredState,
-					.label = declaration.label
-				});
+		passRecord.compiledBarriers.push_back(
+			FrameGraphBarrier{.handle = declaration.handle, .type = FrameGraphBarrier::Type::Transition, .before = compiledResource.currentState, .after = requiredState, .label = declaration.label});
+		compiledResource.currentState = requiredState;
+		entry.runtimeState = requiredState;
+	}
 
-			compiledResource.currentState = requiredState;
-			m_resourceRegistry.GetResource(declaration.handle).runtimeState = requiredState;
-		}
-
+	const bool bRayTracing = UsesAccelerationStructure(declaration.usage) || UsesRayTracingShaderTable(declaration.usage);
+	if (bRayTracing)
+	{
 		const bool bAccelerationBarrierMissing = compiledResource.bPendingAccelerationStructureBarrier
 			&& !HasCompiledBarrier(passRecord, declaration.handle, FrameGraphBarrier::Type::AccelerationStructure);
-
 		if (bAccelerationBarrierMissing)
 		{
 			passRecord.compiledBarriers.push_back(
 				FrameGraphBarrier{.handle = declaration.handle, .type = FrameGraphBarrier::Type::AccelerationStructure, .before = requiredState, .after = requiredState, .label = declaration.label});
 		}
-
 		compiledResource.bPendingAccelerationStructureBarrier = declaration.usage == ResourceUsage::AccelerationStructureBuild;
 		return;
 	}
-
-	if (compiledResource.currentState != requiredState)
+	if (bTransition)
 	{
-		passRecord.compiledBarriers.push_back(
-			FrameGraphBarrier{.handle = declaration.handle, .type = FrameGraphBarrier::Type::Transition, .before = compiledResource.currentState, .after = requiredState, .label = declaration.label});
-
-		compiledResource.currentState = requiredState;
-		m_resourceRegistry.GetResource(declaration.handle).runtimeState = requiredState;
 		return;
 	}
 
@@ -156,10 +143,13 @@ void FrameGraphCompiler::BuildRequiredResourceBarriers(FrameGraphPassNode& passR
 
 void FrameGraphCompiler::BuildFinalResourceBarriers(const LastResourceAccessTable& lastResourceAccesses) noexcept
 {
-	for (FrameGraphResourceNode& compiledResource : m_plan.resources)
+	const auto& registered = m_resourceRegistry.GetResources();
+	for (std::size_t index = 0; index < m_plan.resourcePlanningStates.size(); ++index)
 	{
-		const FrameGraphResourceMetadata& entry = m_resourceRegistry.GetMetadata(compiledResource.handle);
-		const LastResourceAccess& lastAccess = lastResourceAccesses[compiledResource.handle.index];
+		auto& compiledResource = m_plan.resourcePlanningStates[index];
+		const auto& resource = registered[index];
+		const auto& entry = resource.metadata;
+		const LastResourceAccess& lastAccess = lastResourceAccesses[index];
 		if (lastAccess.Pass != INVALID_FRAME_GRAPH_PASS_INDEX && lastAccess.Queue != ERhiQueueType::Graphics && compiledResource.currentState != ResourceState::Common
 			&& compiledResource.currentState != ResourceState::RayTracingAccelerationStructure)
 		{
@@ -172,17 +162,18 @@ void FrameGraphCompiler::BuildFinalResourceBarriers(const LastResourceAccessTabl
 					.label = "FinalQueueRelease"
 				});
 			compiledResource.currentState = ResourceState::Common;
-			m_resourceRegistry.GetResource(compiledResource.handle).runtimeState = ResourceState::Common;
+			resource.runtimeState = ResourceState::Common;
 		}
 
 		// Cached transient resources also cross the frame boundary. Release their
 		// last non-graphics use before a graphics frame-begin transition can run.
-		if (!ShouldRestoreFinalState(compiledResource))
+		const bool bLiveAcrossFrames = entry.ownership != FrameGraphResourceOwnership::Transient || entry.kind == FrameGraphResourceKind::DepthStencil;
+		if (entry.finalState == ResourceState::Undefined || !bLiveAcrossFrames)
 		{
 			continue;
 		}
 
-		if (compiledResource.currentState == compiledResource.finalState)
+		if (compiledResource.currentState == entry.finalState)
 		{
 			continue;
 		}
@@ -192,12 +183,12 @@ void FrameGraphCompiler::BuildFinalResourceBarriers(const LastResourceAccessTabl
 				.handle = entry.handle,
 				.type = FrameGraphBarrier::Type::Transition,
 				.before = compiledResource.currentState,
-				.after = compiledResource.finalState,
+				.after = entry.finalState,
 				.label = "FinalState"
 			});
 
-		compiledResource.currentState = compiledResource.finalState;
-		m_resourceRegistry.GetResource(compiledResource.handle).runtimeState = entry.finalState;
+		compiledResource.currentState = entry.finalState;
+		resource.runtimeState = entry.finalState;
 	}
 }
 

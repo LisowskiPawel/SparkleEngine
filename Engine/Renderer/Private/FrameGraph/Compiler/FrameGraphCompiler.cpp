@@ -1,6 +1,5 @@
 #include "FrameGraphCompiler.h"
 
-#include "FrameGraph/Compiler/FrameGraphCompilerRayTracing.h"
 #include "FrameGraph/Compiler/FrameGraphRecordingPlanCompiler.h"
 #include "FrameGraph/FrameGraphResourceRegistry.h"
 
@@ -32,12 +31,13 @@ void FrameGraphCompiler::CompileExecutionPlan() noexcept
 {
 	BuildResourceBarriers();
 	BuildSubmissionBatches();
-	FrameGraphRecordingPlanCompiler(m_plan).Compile();
+	FrameGraphRecordingPlanCompiler(m_plan, m_resourceRegistry).Compile();
 }
 
 void FrameGraphCompiler::InitializeCompilation() noexcept
 {
-	BuildCompiledPlanResources();
+	m_plan.resourcePlanningStates.clear();
+	m_plan.resourcePlanningStates.resize(m_resourceRegistry.GetResources().size());
 	m_plan.executionOrder.clear();
 	m_plan.executionOrder.reserve(m_plan.passes.size());
 	m_plan.initialBarriers.clear();
@@ -55,106 +55,65 @@ void FrameGraphCompiler::InitializeCompilation() noexcept
 	}
 }
 
-void FrameGraphCompiler::BuildCompiledPlanResources() noexcept
-{
-	m_plan.resources.clear();
-	m_plan.resources.reserve(m_resourceRegistry.GetResources().size());
-
-	for (const FrameGraphResourceRegistry::Entry& entry : m_resourceRegistry.GetResources())
-	{
-		const FrameGraphResourceMetadata& metadata = entry.metadata;
-		m_plan.resources.push_back(FrameGraphResourceNode{.handle = metadata.handle, .kind = metadata.kind, .ownership = metadata.ownership, .finalState = metadata.finalState});
-	}
-}
-
 void FrameGraphCompiler::ResetCompiledResourceStatesForBarrierPlanning() noexcept
 {
-	for (FrameGraphResourceNode& compiledResource : m_plan.resources)
+	const auto& registered = m_resourceRegistry.GetResources();
+	for (std::size_t index = 0; index < m_plan.resourcePlanningStates.size(); ++index)
 	{
-		compiledResource.currentState = m_resourceRegistry.GetResource(compiledResource.handle).runtimeState;
-		compiledResource.bPendingAccelerationStructureBarrier = false;
+		auto& state = m_plan.resourcePlanningStates[index];
+		state.currentState = registered[index].runtimeState;
+		state.bPendingAccelerationStructureBarrier = false;
 	}
 }
 
-ResourceState FrameGraphCompiler::InferRequiredResourceState(const PassResourceDeclaration& declaration, const FrameGraphResourceNode& resource) const noexcept
+ResourceState FrameGraphCompiler::InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept
 {
-	if (FrameGraphCompilerRayTracing::UsesRayTracingState(declaration))
+	switch (declaration.usage)
 	{
-		return FrameGraphCompilerRayTracing::InferRequiredResourceState(declaration, resource);
+		case ResourceUsage::RenderTarget:
+			assert(kind == FrameGraphResourceKind::BackBuffer || kind == FrameGraphResourceKind::ColorRenderTarget);
+			return ResourceState::RenderTarget;
+		case ResourceUsage::DepthRead:
+			assert(kind == FrameGraphResourceKind::DepthStencil);
+			return ResourceState::DepthRead;
+		case ResourceUsage::DepthWrite:
+			assert(kind == FrameGraphResourceKind::DepthStencil);
+			return ResourceState::DepthWrite;
+		case ResourceUsage::ShaderRead:
+			assert(kind != FrameGraphResourceKind::BackBuffer);
+			return ResourceState::ShaderResource;
+		case ResourceUsage::UnorderedAccess:
+			assert(kind != FrameGraphResourceKind::BackBuffer && kind != FrameGraphResourceKind::DepthStencil);
+			return ResourceState::UnorderedAccess;
+		case ResourceUsage::AccelerationStructureRead:
+		case ResourceUsage::AccelerationStructureBuild:
+			assert(kind == FrameGraphResourceKind::AccelerationStructure);
+			return ResourceState::RayTracingAccelerationStructure;
+		case ResourceUsage::RayTracingShaderTableRead:
+			assert(kind == FrameGraphResourceKind::Buffer);
+			return ResourceState::RayTracingShaderTable;
+		case ResourceUsage::CopySource:
+			return ResourceState::CopySource;
+		case ResourceUsage::CopyDest:
+			return ResourceState::CopyDest;
+		case ResourceUsage::Present:
+			assert(kind == FrameGraphResourceKind::BackBuffer);
+			return ResourceState::Present;
 	}
-
-	if (IsReadOnlyUsage(declaration.usage))
-	{
-		switch (declaration.usage)
-		{
-			case ResourceUsage::DepthRead:
-				assert(resource.kind == FrameGraphResourceKind::DepthStencil);
-				return ResourceState::DepthRead;
-			case ResourceUsage::ShaderRead:
-				assert(resource.kind != FrameGraphResourceKind::BackBuffer);
-				return ResourceState::ShaderResource;
-			case ResourceUsage::CopySource:
-				return ResourceState::CopySource;
-			case ResourceUsage::Present:
-				assert(resource.kind == FrameGraphResourceKind::BackBuffer);
-				return ResourceState::Present;
-			default:
-				assert(false);
-				return ResourceState::Common;
-		}
-	}
-
-	if (IsWriteOnlyUsage(declaration.usage))
-	{
-		switch (declaration.usage)
-		{
-			case ResourceUsage::RenderTarget:
-				assert(resource.kind == FrameGraphResourceKind::BackBuffer || resource.kind == FrameGraphResourceKind::ColorRenderTarget);
-				return ResourceState::RenderTarget;
-			case ResourceUsage::DepthWrite:
-				assert(resource.kind == FrameGraphResourceKind::DepthStencil);
-				return ResourceState::DepthWrite;
-			case ResourceUsage::CopyDest:
-				return ResourceState::CopyDest;
-			default:
-				assert(false);
-				return ResourceState::Common;
-		}
-	}
-
-	if (IsReadWriteUsage(declaration.usage))
-	{
-		assert(UsesUnorderedAccess(declaration.usage));
-		assert(resource.kind != FrameGraphResourceKind::BackBuffer);
-		assert(resource.kind != FrameGraphResourceKind::DepthStencil);
-		return ResourceState::UnorderedAccess;
-	}
-
 	assert(false);
 	return ResourceState::Common;
 }
 
-bool FrameGraphCompiler::ShouldRestoreFinalState(const FrameGraphResourceNode& resource) const noexcept
+FrameGraphResourcePlanningState& FrameGraphCompiler::GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept
 {
-	return resource.finalState != ResourceState::Undefined && (resource.ownership != FrameGraphResourceOwnership::Transient || resource.kind == FrameGraphResourceKind::DepthStencil);
+	assert(m_resourceRegistry.IsRegistered(handle));
+	return m_plan.resourcePlanningStates[handle.index];
 }
 
-FrameGraphResourceNode& FrameGraphCompiler::GetCompiledResourceEntry(FrameGraphResourceHandle handle) noexcept
+const FrameGraphResourcePlanningState& FrameGraphCompiler::GetResourcePlanningState(FrameGraphResourceHandle handle) const noexcept
 {
-	assert(handle.IsValid());
-	assert(handle.index < m_plan.resources.size());
-	FrameGraphResourceNode& resource = m_plan.resources[handle.index];
-	assert(resource.handle == handle);
-	return resource;
-}
-
-const FrameGraphResourceNode& FrameGraphCompiler::GetCompiledResourceEntry(FrameGraphResourceHandle handle) const noexcept
-{
-	assert(handle.IsValid());
-	assert(handle.index < m_plan.resources.size());
-	const FrameGraphResourceNode& resource = m_plan.resources[handle.index];
-	assert(resource.handle == handle);
-	return resource;
+	assert(m_resourceRegistry.IsRegistered(handle));
+	return m_plan.resourcePlanningStates[handle.index];
 }
 
 FrameGraphTransientResourcePlan* FrameGraphCompiler::FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept

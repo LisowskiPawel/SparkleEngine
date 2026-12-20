@@ -4,10 +4,12 @@
 
 #include <cstdint>
 
+class FrameGraphResourceRegistry;
+
 class FrameGraphRecordingPlanCompiler final
 {
 public:
-	explicit FrameGraphRecordingPlanCompiler(FrameGraphPlan& plan) noexcept;
+	FrameGraphRecordingPlanCompiler(FrameGraphPlan& plan, const FrameGraphResourceRegistry& resourceRegistry) noexcept;
 
 	void Compile();
 
@@ -19,4 +21,5 @@ private:
 	bool WritesPresentationResource(const FrameGraphPassNode& pass) const noexcept;
 
 	FrameGraphPlan& m_plan;
+	const FrameGraphResourceRegistry& m_resourceRegistry;
 };

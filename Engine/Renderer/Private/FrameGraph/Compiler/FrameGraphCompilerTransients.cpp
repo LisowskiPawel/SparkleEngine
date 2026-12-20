@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "FrameGraphCompiler.h"
+#include "FrameGraph/FrameGraphResourceRegistry.h"
 
 #include <algorithm>
 #include <cassert>
@@ -109,8 +110,8 @@ void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept
 				continue;
 			}
 
-			const FrameGraphResourceNode& compiledResource = GetCompiledResourceEntry(declaration.handle);
-			assert(compiledResource.ownership == FrameGraphResourceOwnership::Transient);
+			const auto& metadata = m_resourceRegistry.GetMetadata(declaration.handle);
+			assert(metadata.ownership == FrameGraphResourceOwnership::Transient);
 
 			FrameGraphTransientLifetime& lifetime = transientPlan->lifetime;
 			const FrameGraphPassIndex passPosition = static_cast<FrameGraphPassIndex>(executionIndex);
@@ -119,7 +120,7 @@ void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept
 				lifetime.firstExecutionIndex = passPosition;
 			}
 			lifetime.lastExecutionIndex = passPosition;
-			lifetime.RequireViewsForState(InferRequiredResourceState(declaration, compiledResource));
+			lifetime.RequireViewsForState(InferRequiredResourceState(declaration, metadata.kind));
 		}
 	}
 

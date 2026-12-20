@@ -15,7 +15,7 @@ void FrameGraphTransientPlan::Clear() noexcept
 void FrameGraphPlan::Clear() noexcept
 {
 	passes.clear();
-	resources.clear();
+	resourcePlanningStates.clear();
 	productRoots.clear();
 	transients.Clear();
 	executionOrder.clear();

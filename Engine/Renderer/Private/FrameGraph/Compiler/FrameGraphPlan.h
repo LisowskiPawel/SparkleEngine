@@ -89,12 +89,8 @@ struct FrameGraphSubmissionBatch final
 	std::uint32_t recordingChunkCount = 0;
 };
 
-struct FrameGraphResourceNode
+struct FrameGraphResourcePlanningState final
 {
-	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
-	FrameGraphResourceKind kind = FrameGraphResourceKind::BackBuffer;
-	FrameGraphResourceOwnership ownership = FrameGraphResourceOwnership::Transient;
-	ResourceState finalState = ResourceState::Common;
 	ResourceState currentState = ResourceState::Common;
 	bool bPendingAccelerationStructureBarrier = false;
 	FrameGraphPassIndex lastWriterPass = INVALID_FRAME_GRAPH_PASS_INDEX;
@@ -152,7 +148,7 @@ struct FrameGraphTransientPlan
 struct FrameGraphPlan
 {
 	std::vector<FrameGraphPassNode> passes;
-	std::vector<FrameGraphResourceNode> resources;
+	std::vector<FrameGraphResourcePlanningState> resourcePlanningStates;
 	std::vector<FrameGraphProductRoot> productRoots;
 	FrameGraphTransientPlan transients;
 	std::vector<FrameGraphPassIndex> executionOrder;

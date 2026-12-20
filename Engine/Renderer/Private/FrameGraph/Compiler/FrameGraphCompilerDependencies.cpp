@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "FrameGraphCompiler.h"
+#include "FrameGraph/FrameGraphResourceRegistry.h"
 
 #include <algorithm>
 #include <cassert>
@@ -97,8 +98,7 @@ bool FrameGraphCompiler::WritesBackBuffer(const FrameGraphPassNode& passRecord) 
 			continue;
 		}
 
-		const FrameGraphResourceNode& resource = GetCompiledResourceEntry(declaration.handle);
-		if (resource.kind == FrameGraphResourceKind::BackBuffer)
+		if (m_resourceRegistry.GetMetadata(declaration.handle).kind == FrameGraphResourceKind::BackBuffer)
 		{
 			return true;
 		}
@@ -116,7 +116,7 @@ bool FrameGraphCompiler::WritesProductRoot(const FrameGraphPassNode& passRecord)
 			continue;
 		}
 
-		const FrameGraphResourceNode& resource = GetCompiledResourceEntry(productRoot.handle);
+		const FrameGraphResourcePlanningState& resource = GetResourcePlanningState(productRoot.handle);
 		if (resource.lastWriterPass == passRecord.index)
 		{
 			return true;
@@ -199,7 +199,7 @@ void FrameGraphCompiler::BuildPassResourceDependencies(FrameGraphPassNode& passR
 			continue;
 		}
 
-		FrameGraphResourceNode& resource = GetCompiledResourceEntry(declaration.handle);
+		FrameGraphResourcePlanningState& resource = GetResourcePlanningState(declaration.handle);
 		if (IsReadOnlyUsage(declaration.usage))
 		{
 			RegisterReadDependency(passRecord, resource);
@@ -220,7 +220,7 @@ void FrameGraphCompiler::BuildPassResourceDependencies(FrameGraphPassNode& passR
 	}
 }
 
-void FrameGraphCompiler::RegisterReadDependency(FrameGraphPassNode& passRecord, FrameGraphResourceNode& resource) noexcept
+void FrameGraphCompiler::RegisterReadDependency(FrameGraphPassNode& passRecord, FrameGraphResourcePlanningState& resource) noexcept
 {
 	if (resource.lastWriterPass != INVALID_FRAME_GRAPH_PASS_INDEX && resource.lastWriterPass != passRecord.index)
 	{
@@ -234,7 +234,7 @@ void FrameGraphCompiler::RegisterReadDependency(FrameGraphPassNode& passRecord, 
 	}
 }
 
-void FrameGraphCompiler::RegisterWriteDependency(FrameGraphPassNode& passRecord, FrameGraphResourceNode& resource) noexcept
+void FrameGraphCompiler::RegisterWriteDependency(FrameGraphPassNode& passRecord, FrameGraphResourcePlanningState& resource) noexcept
 {
 	if (resource.lastWriterPass != INVALID_FRAME_GRAPH_PASS_INDEX && resource.lastWriterPass != passRecord.index)
 	{
