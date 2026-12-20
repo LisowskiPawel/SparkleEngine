@@ -99,11 +99,12 @@ namespace GltfGeometryImporter
 
 	static void AppendInstances(const GltfMeshNode& context, ImportedMeshPrimitiveIndex primitiveIndex, ImportedMaterialIndex materialIndex, ImportedScene& importedScene)
 	{
-		ImportedMeshInstance instance;
-		instance.primitiveIndex = primitiveIndex;
-		instance.materialIndex = materialIndex;
-		instance.skeletonIndex = context.SkeletonIndex;
-		instance.sourceNodeIndex = context.NodeIndex;
+		static_assert(kInvalidImportedSkeletonIndex == Assets::kInvalidCookedSceneSkeletonRefIndex);
+		Assets::CookedSceneInstanceRecord instance{
+		    .meshAssetIndex = primitiveIndex,
+		    .materialAssetIndex = materialIndex,
+		    .skeletonRefIndex = context.SkeletonIndex,
+		    .sourceNodeIndex = context.NodeIndex};
 		if (context.MeshGpuInstancingTransforms == nullptr)
 		{
 			DirectX::XMStoreFloat4x4(&instance.worldTransform, context.WorldTransform);
@@ -112,8 +113,8 @@ namespace GltfGeometryImporter
 		}
 
 		const GltfMeshGpuInstancingTransforms& transforms = *context.MeshGpuInstancingTransforms;
-		instance.groupIndex = static_cast<ImportedMeshInstanceGroupIndex>(importedScene.meshInstanceGroups.size());
-		const ImportedMeshInstanceIndex firstInstanceIndex = static_cast<ImportedMeshInstanceIndex>(importedScene.meshInstances.size());
+		instance.groupIndex = static_cast<std::uint32_t>(importedScene.meshInstanceGroups.size());
+		const auto firstInstanceIndex = static_cast<std::uint32_t>(importedScene.meshInstances.size());
 		for (std::size_t instanceIndex = 0; instanceIndex < transforms.instanceCount; ++instanceIndex)
 		{
 			const DirectX::XMMATRIX authoredTransform = GltfMeshInstancingImporter::BuildMeshGpuInstancingTransform(transforms, instanceIndex);
@@ -122,14 +123,20 @@ namespace GltfGeometryImporter
 			importedScene.meshInstances.push_back(instance);
 		}
 
-		importedScene.meshInstanceGroups.push_back(ImportedMeshInstanceGroup{.firstInstanceIndex = firstInstanceIndex, .instanceCount = static_cast<std::uint32_t>(transforms.instanceCount)});
+		importedScene.meshInstanceGroups.push_back(
+		    Assets::CookedSceneInstanceGroupRecord{
+		        .meshAssetIndex = primitiveIndex,
+		        .materialAssetIndex = materialIndex,
+		        .firstInstance = firstInstanceIndex,
+		        .instanceCount = static_cast<std::uint32_t>(transforms.instanceCount),
+		        .groupKind = SceneMeshInstanceGroupKind::AuthoredInstanceGroup});
 	}
 
 	static ImportedMaterialIndex ResolveMaterialIndex(const cgltf_data& data, const cgltf_primitive& primitive, std::string_view primitiveLabel, const ImportedScene& importedScene)
 	{
 		if (primitive.material == nullptr || importedScene.materials.empty())
 		{
-			return kInvalidImportedMaterialIndex;
+			return Assets::kInvalidCookedMaterialAssetIndex;
 		}
 
 		const std::uint32_t materialIndex = static_cast<std::uint32_t>(primitive.material - data.materials);

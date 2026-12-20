@@ -1,7 +1,6 @@
 #include "SceneCooker.h"
 #include "CookedSceneBuild.h"
 #include "Animations/CookedAnimationAssetBuilder.h"
-#include "Instances/CookedSceneInstanceBuilder.h"
 #include "MaterialCooker.h"
 #include "Skeletons/CookedSceneSkeletonBuilder.h"
 #include "ToolConsole.h"
@@ -58,7 +57,12 @@ CookedSceneBuild SceneCooker::Build(ImportedScene&& importedScene, std::string_v
 
 	CookedSceneSkeletonBuilder::BuildSkeletons(importedScene, sourceId, build);
 	CookedAnimationAssetBuilder::Build(importedScene, sourceId, build);
-	CookedSceneInstanceBuilder::BuildInstances(importedScene, build);
+	for (auto& instance : importedScene.meshInstances)
+	{
+		instance.sourceInstanceId = build.sourceInstanceId;
+	}
+	build.manifest.instances = std::move(importedScene.meshInstances);
+	build.manifest.instanceGroups = std::move(importedScene.meshInstanceGroups);
 	build.outputs.meshPrimitives = std::move(importedScene.meshPrimitives);
 	build.manifest.materialVariants = std::move(importedScene.materialVariants);
 	build.manifest.materialVariantMappings = std::move(importedScene.materialVariantMappings);

@@ -70,12 +70,12 @@ void AssimpGeometryImporter::AppendMeshInstance(const aiMesh& mesh, std::uint32_
 		importedScene.meshPrimitives.push_back(std::move(primitiveEntry));
 	}
 
-	ImportedMeshInstance instanceEntry;
-	instanceEntry.primitiveIndex = importedPrimitiveIndex;
-	instanceEntry.worldTransform = AssimpNodeTransformConverter::ConvertAssimpTransformToEngine(worldTransform);
-	instanceEntry.materialIndex = ResolveMaterialIndex(mesh, importedScene);
-	instanceEntry.sourceNodeIndex = sourceNodeIndex;
-	importedScene.meshInstances.push_back(std::move(instanceEntry));
+	importedScene.meshInstances.push_back(
+	    Assets::CookedSceneInstanceRecord{
+	        .meshAssetIndex = importedPrimitiveIndex,
+	        .materialAssetIndex = ResolveMaterialIndex(mesh, importedScene),
+	        .sourceNodeIndex = sourceNodeIndex,
+	        .worldTransform = AssimpNodeTransformConverter::ConvertAssimpTransformToEngine(worldTransform)});
 }
 
 ImportedMeshGeometry AssimpGeometryImporter::ExtractMeshGeometry(const aiMesh& mesh)
@@ -144,7 +144,7 @@ ImportedMaterialIndex AssimpGeometryImporter::ResolveMaterialIndex(const aiMesh&
 {
 	if (importedScene.materials.empty())
 	{
-		return kInvalidImportedMaterialIndex;
+		return Assets::kInvalidCookedMaterialAssetIndex;
 	}
 
 	if (mesh.mMaterialIndex < importedScene.materials.size())

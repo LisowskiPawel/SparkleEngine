@@ -4,6 +4,7 @@
 #include "ImportedGeometry.h"
 #include "ImportedMaterial.h"
 #include "ImportedSkin.h"
+#include "ImportedSceneIndices.h"
 #include "SourceFileDependency.h"
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 
@@ -14,8 +15,8 @@
 struct ImportedScene
 {
 	std::vector<ImportedMeshPrimitive> meshPrimitives;
-	std::vector<ImportedMeshInstance> meshInstances;
-	std::vector<ImportedMeshInstanceGroup> meshInstanceGroups;
+	std::vector<Assets::CookedSceneInstanceRecord> meshInstances;
+	std::vector<Assets::CookedSceneInstanceGroupRecord> meshInstanceGroups;
 	std::vector<Assets::CookedSceneCameraRecord> cameras;
 	std::vector<Assets::CookedSceneLightRecord> lights;
 	std::optional<ImportedAnimationClip> animation;
