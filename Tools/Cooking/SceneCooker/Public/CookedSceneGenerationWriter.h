@@ -10,5 +10,5 @@ struct CookedSceneBuild;
 class CookedSceneGenerationWriter final
 {
 public:
-	static void Stage(const CookedSceneBuild& build, const std::filesystem::path& sceneAsset, std::vector<Files::FilePublication>& publication);
+	static std::vector<Files::FilePublication> Stage(const CookedSceneBuild& build, const std::filesystem::path& sceneAsset, Files::FileSetPublisher& publisher);
 };
