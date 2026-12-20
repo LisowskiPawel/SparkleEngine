@@ -17,7 +17,6 @@ namespace ECS
 		MeshSourceIdentity Source;
 		Assets::CookedAssetId SkeletonAssetId = Assets::InvalidCookedAssetId;
 		std::uint32_t MeshResourceIndex = 0;
-		SceneMeshAssetIndex MeshAssetIndex = kInvalidSceneMeshAssetIndex;
 		SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
 	};
 }

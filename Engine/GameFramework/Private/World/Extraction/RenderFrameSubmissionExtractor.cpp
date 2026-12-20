@@ -96,7 +96,6 @@ namespace ECS
 			.Material = mesh.Material,
 			.SkeletonAssetId = binding.SkeletonAssetId,
 			.MeshKind = mesh.Kind,
-			.MeshAssetIndex = binding.MeshAssetIndex,
 			.InstanceGroupIndex = binding.InstanceGroupIndex
 		};
 	}

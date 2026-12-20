@@ -10,7 +10,6 @@
 
 #include <memory>
 #include <span>
-#include <vector>
 
 namespace Assets
 {
@@ -29,7 +28,7 @@ namespace Assets
 		}
 	}
 
-	static void AssembleMeshInstances(const CookedSceneManifest& manifest, std::span<const SceneMeshAssetIndex> assetIndices, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
+	static void AssembleMeshInstances(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
 	{
 		budget.ReserveArray<ECS::SceneMeshInstanceData>(manifest.instances.size());
 		payload.meshes.reserve(manifest.instances.size());
@@ -57,7 +56,6 @@ namespace Assets
 							.Source = {.SourceInstanceId = instance.sourceInstanceId, .SourceNodeIndex = instance.sourceNodeIndex, .SourceRecord = record},
 							.SkeletonAssetId = skeleton,
 							.MeshResourceIndex = instance.meshAssetIndex,
-							.MeshAssetIndex = assetIndices[instance.meshAssetIndex],
 							.InstanceGroupIndex = group
 						}
 					});
@@ -77,16 +75,7 @@ namespace Assets
 
 	void AssembleSceneMeshes(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget)
 	{
-		budget.ReserveArray<SceneMeshAssetIndex>(manifest.meshAssetReferences.size());
-		std::vector<SceneMeshAssetIndex> assetIndices;
-		assetIndices.reserve(manifest.meshAssetReferences.size());
-		SceneMeshAssetIndex staticIndex = 0;
-		SceneMeshAssetIndex skeletalIndex = 0;
-		for (const auto& reference : manifest.meshAssetReferences)
-		{
-			assetIndices.push_back(reference.meshAssetKind == SceneMeshKind::Skeletal ? skeletalIndex++ : staticIndex++);
-		}
 		AssembleMeshGroups(manifest, payload, budget);
-		AssembleMeshInstances(manifest, assetIndices, payload, budget);
+		AssembleMeshInstances(manifest, payload, budget);
 	}
 }

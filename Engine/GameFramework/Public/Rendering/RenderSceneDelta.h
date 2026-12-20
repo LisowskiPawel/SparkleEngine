@@ -18,7 +18,6 @@ struct RenderObjectStaticData final
 	MaterialHandle Material = MaterialHandle::Invalid();
 	Assets::CookedAssetId SkeletonAssetId = Assets::InvalidCookedAssetId;
 	SceneMeshKind MeshKind = SceneMeshKind::Static;
-	SceneMeshAssetIndex MeshAssetIndex = kInvalidSceneMeshAssetIndex;
 	SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
 };
 
