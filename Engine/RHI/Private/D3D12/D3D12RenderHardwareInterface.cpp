@@ -44,7 +44,7 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 
 	m_rayTracingServices = std::make_unique<D3D12RayTracingServices>(rhi, memoryAllocator, *m_resourceService);
 
-	m_diagnostics = CreateD3D12RenderDiagnostics(rhi, swapChain.GetMaximumFramesInFlight());
+	m_diagnostics = CreateD3D12RenderDiagnostics(rhi);
 	m_capabilities = BuildD3D12Capabilities(*m_rhi, *m_swapChain, *m_diagnostics);
 	m_imguiBackend = std::make_unique<D3D12ImGuiBackend>(rhi, swapChain, *m_descriptorService);
 }

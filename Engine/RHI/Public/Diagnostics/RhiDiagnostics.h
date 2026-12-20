@@ -1,6 +1,5 @@
 #pragma once
 
-#include "../Commands/RhiQueue.h"
 #include "../Memory/RhiMemoryDiagnostics.h"
 #include "../Resources/RhiResourceHandles.h"
 #include "../RHIAPI.h"
@@ -17,13 +16,6 @@ struct RhiDiagnosticLabelColor
 	std::uint8_t Green = 255;
 	std::uint8_t Blue = 255;
 	std::uint8_t Alpha = 255;
-};
-
-struct RhiTimestampQueryHandle
-{
-	std::uint32_t Value = 0;
-
-	constexpr explicit operator bool() const noexcept { return Value != 0; }
 };
 
 enum class ERhiDiagnosticMessageSeverity : std::uint8_t
@@ -72,28 +64,6 @@ protected:
 	RenderObjectDiagnostics() noexcept = default;
 };
 
-class SPARKLE_RHI_API RenderTimingDiagnostics
-{
-public:
-	virtual ~RenderTimingDiagnostics() noexcept = default;
-
-	RenderTimingDiagnostics(const RenderTimingDiagnostics&) = delete;
-	RenderTimingDiagnostics& operator=(const RenderTimingDiagnostics&) = delete;
-	RenderTimingDiagnostics(RenderTimingDiagnostics&&) = delete;
-	RenderTimingDiagnostics& operator=(RenderTimingDiagnostics&&) = delete;
-
-	virtual bool SupportsTimestampQueries() const noexcept = 0;
-	virtual RhiTimestampQueryHandle AllocateTimestampQuery(ERhiQueueType queueType) = 0;
-	virtual void ReleaseTimestampQuery(RhiTimestampQueryHandle query) noexcept = 0;
-	virtual bool WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept = 0;
-	virtual bool TryResolveTimestamp(RhiTimestampQueryHandle query, std::uint64_t& outTicks) const noexcept = 0;
-	virtual double GetTimestampPeriodNanoseconds(RhiTimestampQueryHandle query) const noexcept = 0;
-	virtual std::uint32_t GetTimestampValidBits(RhiTimestampQueryHandle query) const noexcept = 0;
-
-protected:
-	RenderTimingDiagnostics() noexcept = default;
-};
-
 class SPARKLE_RHI_API RenderMessageDiagnostics
 {
 public:
@@ -125,8 +95,6 @@ public:
 	virtual bool RequiresBaselineScopes() const noexcept = 0;
 	virtual RenderObjectDiagnostics& GetObjectDiagnostics() noexcept = 0;
 	virtual const RenderObjectDiagnostics& GetObjectDiagnostics() const noexcept = 0;
-	virtual RenderTimingDiagnostics* GetTimingDiagnostics() noexcept = 0;
-	virtual const RenderTimingDiagnostics* GetTimingDiagnostics() const noexcept = 0;
 	virtual RenderMessageDiagnostics* GetMessageDiagnostics() noexcept = 0;
 	virtual const RenderMessageDiagnostics* GetMessageDiagnostics() const noexcept = 0;
 	virtual RenderMemoryDiagnostics* GetMemoryDiagnostics() noexcept = 0;

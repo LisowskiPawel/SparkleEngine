@@ -8,15 +8,10 @@
 class RhiDiagnosticsComposition final : public RenderDiagnostics
 {
 public:
-	RhiDiagnosticsComposition(
-		std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
-		std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
-		RenderMessageDiagnostics* messageDiagnostics,
-		RenderMemoryDiagnostics& memoryDiagnostics) noexcept :
-		m_objectDiagnostics(std::move(objectDiagnostics)),
-		m_timingDiagnostics(std::move(timingDiagnostics)),
-		m_messageDiagnostics(messageDiagnostics),
-		m_memoryDiagnostics(memoryDiagnostics)
+	RhiDiagnosticsComposition(std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics, RenderMessageDiagnostics* messageDiagnostics, RenderMemoryDiagnostics& memoryDiagnostics) noexcept :
+	    m_objectDiagnostics(std::move(objectDiagnostics)),
+	    m_messageDiagnostics(messageDiagnostics),
+	    m_memoryDiagnostics(memoryDiagnostics)
 	{
 	}
 
@@ -32,16 +27,6 @@ public:
 	RenderObjectDiagnostics& GetObjectDiagnostics() noexcept override { return *m_objectDiagnostics; }
 
 	const RenderObjectDiagnostics& GetObjectDiagnostics() const noexcept override { return *m_objectDiagnostics; }
-
-	RenderTimingDiagnostics* GetTimingDiagnostics() noexcept override
-	{
-		return m_timingDiagnostics != nullptr && m_timingDiagnostics->SupportsTimestampQueries() ? m_timingDiagnostics.get() : nullptr;
-	}
-
-	const RenderTimingDiagnostics* GetTimingDiagnostics() const noexcept override
-	{
-		return m_timingDiagnostics != nullptr && m_timingDiagnostics->SupportsTimestampQueries() ? m_timingDiagnostics.get() : nullptr;
-	}
 
 	RenderMessageDiagnostics* GetMessageDiagnostics() noexcept override
 	{
@@ -59,16 +44,14 @@ public:
 
 private:
 	std::unique_ptr<RenderObjectDiagnostics> m_objectDiagnostics;
-	std::unique_ptr<RenderTimingDiagnostics> m_timingDiagnostics;
 	RenderMessageDiagnostics* m_messageDiagnostics;
 	RenderMemoryDiagnostics& m_memoryDiagnostics;
 };
 
 std::unique_ptr<RenderDiagnostics> CreateRhiDiagnosticsComposition(
-	std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
-	std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
-	RenderMessageDiagnostics* messageDiagnostics,
-	RenderMemoryDiagnostics& memoryDiagnostics)
+    std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
+    RenderMessageDiagnostics* messageDiagnostics,
+    RenderMemoryDiagnostics& memoryDiagnostics)
 {
-	return std::make_unique<RhiDiagnosticsComposition>(std::move(objectDiagnostics), std::move(timingDiagnostics), messageDiagnostics, memoryDiagnostics);
+	return std::make_unique<RhiDiagnosticsComposition>(std::move(objectDiagnostics), messageDiagnostics, memoryDiagnostics);
 }

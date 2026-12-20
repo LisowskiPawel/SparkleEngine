@@ -126,7 +126,6 @@ struct RhiDiagnosticsCapabilities
 	bool bValidationEnabled = false;
 	bool bSupportsObjectNames = false;
 	bool bSupportsGpuEvents = false;
-	bool bSupportsTimestampQueries = false;
 	bool bSupportsDebugMessages = false;
 	bool bSupportsLiveObjectReports = false;
 	bool bSupportsCrashDiagnostics = false;
