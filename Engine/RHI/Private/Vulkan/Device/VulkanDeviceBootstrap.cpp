@@ -212,6 +212,7 @@ static void ApplySupportedFeatures(const PhysicalDeviceCandidate& selected, Vulk
 	status.bSupportsShaderInt64 = selected.Features.features.shaderInt64 == VK_TRUE;
 	status.bSupportsShaderFloat64 = selected.Features.features.shaderFloat64 == VK_TRUE;
 	status.bSupportsScalarBlockLayout = selected.Features12.scalarBlockLayout == VK_TRUE;
+	status.bSupportsHostQueryReset = selected.Features12.hostQueryReset == VK_TRUE;
 	status.bSupportsStorageImageReadWithoutFormat = selected.Features.features.shaderStorageImageReadWithoutFormat == VK_TRUE;
 	status.bSupportsStorageImageWriteWithoutFormat = selected.Features.features.shaderStorageImageWriteWithoutFormat == VK_TRUE;
 	status.bNonUniformSampledImages = selected.Features12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE;

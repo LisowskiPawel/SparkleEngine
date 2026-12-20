@@ -95,30 +95,30 @@ struct RhiFormatSupport
 };
 
 inline constexpr std::array<PixelFormat, 24> kRhiCapabilityPixelFormats = {
-    PixelFormat::R32G32B32A32_Float,
-    PixelFormat::R16G16B16A16_Float,
-    PixelFormat::R8G8B8A8_UNorm,
-    PixelFormat::R8G8B8A8_UNorm_Srgb,
-    PixelFormat::R16G16_Float,
-    PixelFormat::D32_Float,
-    PixelFormat::R32_Float,
-    PixelFormat::R32_UInt,
-    PixelFormat::D24_UNorm_S8_UInt,
-    PixelFormat::BC1_UNorm,
-    PixelFormat::BC1_UNorm_Srgb,
-    PixelFormat::BC2_UNorm,
-    PixelFormat::BC2_UNorm_Srgb,
-    PixelFormat::BC3_UNorm,
-    PixelFormat::BC3_UNorm_Srgb,
-    PixelFormat::BC4_UNorm,
-    PixelFormat::BC4_SNorm,
-    PixelFormat::BC5_UNorm,
-    PixelFormat::BC5_SNorm,
-    PixelFormat::B8G8R8A8_UNorm,
-    PixelFormat::B8G8R8A8_UNorm_Srgb,
-    PixelFormat::BC6H_UF16,
-    PixelFormat::BC7_UNorm,
-    PixelFormat::BC7_UNorm_Srgb,
+	PixelFormat::R32G32B32A32_Float,
+	PixelFormat::R16G16B16A16_Float,
+	PixelFormat::R8G8B8A8_UNorm,
+	PixelFormat::R8G8B8A8_UNorm_Srgb,
+	PixelFormat::R16G16_Float,
+	PixelFormat::D32_Float,
+	PixelFormat::R32_Float,
+	PixelFormat::R32_UInt,
+	PixelFormat::D24_UNorm_S8_UInt,
+	PixelFormat::BC1_UNorm,
+	PixelFormat::BC1_UNorm_Srgb,
+	PixelFormat::BC2_UNorm,
+	PixelFormat::BC2_UNorm_Srgb,
+	PixelFormat::BC3_UNorm,
+	PixelFormat::BC3_UNorm_Srgb,
+	PixelFormat::BC4_UNorm,
+	PixelFormat::BC4_SNorm,
+	PixelFormat::BC5_UNorm,
+	PixelFormat::BC5_SNorm,
+	PixelFormat::B8G8R8A8_UNorm,
+	PixelFormat::B8G8R8A8_UNorm_Srgb,
+	PixelFormat::BC6H_UF16,
+	PixelFormat::BC7_UNorm,
+	PixelFormat::BC7_UNorm_Srgb,
 };
 
 struct RhiDiagnosticsCapabilities
@@ -126,6 +126,7 @@ struct RhiDiagnosticsCapabilities
 	bool bValidationEnabled = false;
 	bool bSupportsObjectNames = false;
 	bool bSupportsGpuEvents = false;
+	bool bSupportsTimestampQueries = false;
 	bool bSupportsDebugMessages = false;
 	bool bSupportsLiveObjectReports = false;
 	bool bSupportsCrashDiagnostics = false;

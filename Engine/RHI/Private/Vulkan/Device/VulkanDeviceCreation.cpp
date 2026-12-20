@@ -5,7 +5,7 @@
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Core/VulkanResult.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
 #include <vector>
@@ -24,13 +24,14 @@ static std::vector<VkDeviceQueueCreateInfo> BuildQueueCreateInfos(const VulkanQu
 		queuePriorities.emplace_back(familyRequest.QueueCount, 1.0f);
 
 		queueCreateInfos.push_back(
-		    VkDeviceQueueCreateInfo{
-		        .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-		        .pNext = nullptr,
-		        .flags = 0,
-		        .queueFamilyIndex = familyRequest.FamilyIndex,
-		        .queueCount = familyRequest.QueueCount,
-		        .pQueuePriorities = queuePriorities.back().data()});
+			VkDeviceQueueCreateInfo{
+				.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+				.pNext = nullptr,
+				.flags = 0,
+				.queueFamilyIndex = familyRequest.FamilyIndex,
+				.queueCount = familyRequest.QueueCount,
+				.pQueuePriorities = queuePriorities.back().data()
+			});
 	}
 
 	return queueCreateInfos;
@@ -106,6 +107,8 @@ private:
 		if (apiVersion >= VK_API_VERSION_1_2)
 		{
 			m_features12.scalarBlockLayout = status.bSupportsScalarBlockLayout ? VK_TRUE : VK_FALSE;
+			m_features12.hostQueryReset = status.bSupportsHostQueryReset ? VK_TRUE : VK_FALSE;
+			status.bEnabledHostQueryReset = m_features12.hostQueryReset == VK_TRUE;
 			m_features12.timelineSemaphore = status.bSupportsTimelineSemaphore ? VK_TRUE : VK_FALSE;
 			m_features12.shaderSampledImageArrayNonUniformIndexing = status.bNonUniformSampledImages ? VK_TRUE : VK_FALSE;
 			m_features12.descriptorBindingPartiallyBound = status.bSupportsPartiallyBoundDescriptorArrays ? VK_TRUE : VK_FALSE;
@@ -170,18 +173,18 @@ private:
 };
 
 VkDevice CreateVulkanLogicalDevice(
-    VkPhysicalDevice physicalDevice,
-    const VulkanQueueTopology& topology,
-    std::uint32_t apiVersion,
-    VulkanFeatureStatus& status,
-    std::vector<std::string>& enabledExtensions) noexcept
+	VkPhysicalDevice physicalDevice,
+	const VulkanQueueTopology& topology,
+	std::uint32_t apiVersion,
+	VulkanFeatureStatus& status,
+	std::vector<std::string>& enabledExtensions) noexcept
 {
 	std::vector<std::vector<float>> queuePriorities;
 	const std::vector<VkDeviceQueueCreateInfo> queueCreateInfos = BuildQueueCreateInfos(topology, queuePriorities);
 	std::vector<const char*> deviceExtensions = SelectDeviceExtensions(physicalDevice, apiVersion, status);
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrashConfiguration gpuCrash(physicalDevice, deviceExtensions);
-#endif
+	#endif
 	for (const char* extension : deviceExtensions)
 	{
 		enabledExtensions.emplace_back(extension);
@@ -191,19 +194,20 @@ VkDevice CreateVulkanLogicalDevice(
 	VkDevice device = VK_NULL_HANDLE;
 
 	VkDeviceCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-	    .pNext = &features.Get(),
-	    .flags = 0,
-	    .queueCreateInfoCount = static_cast<std::uint32_t>(queueCreateInfos.size()),
-	    .pQueueCreateInfos = queueCreateInfos.data(),
-	    .enabledLayerCount = 0,
-	    .ppEnabledLayerNames = nullptr,
-	    .enabledExtensionCount = static_cast<std::uint32_t>(deviceExtensions.size()),
-	    .ppEnabledExtensionNames = deviceExtensions.empty() ? nullptr : deviceExtensions.data(),
-	    .pEnabledFeatures = nullptr};
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+		.pNext = &features.Get(),
+		.flags = 0,
+		.queueCreateInfoCount = static_cast<std::uint32_t>(queueCreateInfos.size()),
+		.pQueueCreateInfos = queueCreateInfos.data(),
+		.enabledLayerCount = 0,
+		.ppEnabledLayerNames = nullptr,
+		.enabledExtensionCount = static_cast<std::uint32_t>(deviceExtensions.size()),
+		.ppEnabledExtensionNames = deviceExtensions.empty() ? nullptr : deviceExtensions.data(),
+		.pEnabledFeatures = nullptr
+	};
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	gpuCrash.Attach(createInfo, features.Get());
-#endif
+	#endif
 
 	const VkResult result = vkCreateDevice(physicalDevice, &createInfo, nullptr, &device);
 	if (!VulkanResult::Succeeded(result))

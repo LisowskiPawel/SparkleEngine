@@ -38,6 +38,7 @@ struct VulkanFeatureStatus final
 	bool bSupportsShaderInt64 = false;
 	bool bSupportsShaderFloat64 = false;
 	bool bSupportsScalarBlockLayout = false;
+	bool bSupportsHostQueryReset = false;
 	bool bSupportsStorageImageReadWithoutFormat = false;
 	bool bSupportsStorageImageWriteWithoutFormat = false;
 	bool bNonUniformSampledImages = false;
@@ -45,6 +46,7 @@ struct VulkanFeatureStatus final
 	bool bSupportsShaderDemoteToHelperInvocation = false;
 	bool bEnabledSamplerAnisotropy = false;
 	bool bEnabledShaderFloat64 = false;
+	bool bEnabledHostQueryReset = false;
 	bool bNonUniformSampledImagesEnabled = false;
 	bool bEnabledPartiallyBoundDescriptorArrays = false;
 	VulkanRayTracingFeatureStatus RayTracing;

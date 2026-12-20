@@ -36,14 +36,15 @@ static RhiDiagnosticsCapabilities DescribeDiagnostics(const D3D12Rhi& rhi, const
 {
 	const RenderMemoryDiagnostics* const memory = diagnostics.GetMemoryDiagnostics();
 	return RhiDiagnosticsCapabilities{
-	    .bValidationEnabled = rhi.IsValidationEnabled(),
-	    .bSupportsObjectNames = true,
-	    .bSupportsGpuEvents = SPARKLE_RHI_WITH_D3D12_PIX_EVENTS != 0,
-	    .bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
-	    .bSupportsLiveObjectReports = rhi.IsValidationEnabled(),
-	    .bSupportsCrashDiagnostics = rhi.SupportsCrashDiagnostics(),
-	    .bSupportsMemoryDiagnostics = memory != nullptr,
-	    .bSupportsMemoryBudgetQueries = memory != nullptr,
+		.bValidationEnabled = rhi.IsValidationEnabled(),
+		.bSupportsObjectNames = true,
+		.bSupportsGpuEvents = SPARKLE_RHI_WITH_D3D12_PIX_EVENTS != 0,
+		.bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
+		.bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
+		.bSupportsLiveObjectReports = rhi.IsValidationEnabled(),
+		.bSupportsCrashDiagnostics = rhi.SupportsCrashDiagnostics(),
+		.bSupportsMemoryDiagnostics = memory != nullptr,
+		.bSupportsMemoryBudgetQueries = memory != nullptr
 	};
 }
 

@@ -110,7 +110,8 @@ easier to study and verify.
   the resource. Use D3D12MA and VMA within the engine's own allocation and lifetime policy.
 - **RH-05/06/07/09.** Keep RenderDoc and PIX capture integration, non-Shipping PIX markers, DRED, supported Vulkan
   checkpoints, Aftermath markers, matched shader identity and native fault
-  output. [Diagnostic boundary](#gpu-crash-diagnostics-preservation-and-removal)
+  output. Keep native timestamp queries for GPU timing evidence on both APIs.
+  [Diagnostic boundary](#gpu-crash-diagnostics-preservation-and-removal)
 
 #### Renderer
 

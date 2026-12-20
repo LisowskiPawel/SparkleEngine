@@ -45,13 +45,14 @@ static RhiDiagnosticsCapabilities DescribeDiagnostics(const VulkanRhi& rhi, cons
 	constexpr bool bSupportsCrashDiagnostics = false;
 	#endif
 	return RhiDiagnosticsCapabilities{
-	    .bValidationEnabled = rhi.IsValidationEnabled(),
-	    .bSupportsObjectNames = rhi.GetSetDebugUtilsObjectName() != nullptr,
-	    .bSupportsGpuEvents = rhi.GetDebugEventFunctions().SupportsScopes(),
-	    .bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
-	    .bSupportsCrashDiagnostics = bSupportsCrashDiagnostics,
-	    .bSupportsMemoryDiagnostics = memory != nullptr,
-	    .bSupportsMemoryBudgetQueries = memory != nullptr,
+		.bValidationEnabled = rhi.IsValidationEnabled(),
+		.bSupportsObjectNames = rhi.GetSetDebugUtilsObjectName() != nullptr,
+		.bSupportsGpuEvents = rhi.GetDebugEventFunctions().SupportsScopes(),
+		.bSupportsTimestampQueries = diagnostics.GetTimingDiagnostics() != nullptr,
+		.bSupportsDebugMessages = diagnostics.GetMessageDiagnostics() != nullptr,
+		.bSupportsCrashDiagnostics = bSupportsCrashDiagnostics,
+		.bSupportsMemoryDiagnostics = memory != nullptr,
+		.bSupportsMemoryBudgetQueries = memory != nullptr
 	};
 }
 
