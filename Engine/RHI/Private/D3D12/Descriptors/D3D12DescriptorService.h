@@ -2,6 +2,7 @@
 
 #include "D3D12/Descriptors/D3D12DescriptorHandle.h"
 #include "Descriptors/RhiDescriptorService.h"
+#include "Descriptors/RhiDescriptorSlots.h"
 #include "Frame/RhiFrameConstants.h"
 #include "Interop/RhiNativeHandles.h"
 #include "RHI/Public/Interop/ResourceState.h"
@@ -55,34 +56,15 @@ private:
 		ERhiDescriptorAllocatorType descriptorType = ERhiDescriptorAllocatorType::ShaderResource;
 		std::uint32_t descriptorCount = 0;
 		D3D12DescriptorHandle nativeHandle;
-		std::uint16_t generation = 0;
-
-		bool IsAllocated() const noexcept { return nativeHandle.IsValid(); }
-	};
-
-	struct RetiredDescriptorTable
-	{
-		ERhiDescriptorAllocatorType descriptorType = ERhiDescriptorAllocatorType::ShaderResource;
-		std::uint32_t descriptorCount = 0;
-		D3D12DescriptorHandle nativeHandle;
-		std::uint32_t recordIndex = 0;
 	};
 
 	struct ResourceViewRecord
 	{
-		ERhiResourceViewKind kind = ERhiResourceViewKind::TextureShaderResource;
 		ERhiDescriptorAllocatorType descriptorType = ERhiDescriptorAllocatorType::ShaderResource;
 		RhiDescriptorAllocation descriptorAllocation = {};
 		D3D12DescriptorHandle copySourceHandle = {};
-		std::uint16_t generation = 0;
 
 		bool IsAllocated() const noexcept { return descriptorAllocation.IsValid(); }
-	};
-
-	struct RetiredResourceView
-	{
-		ResourceViewRecord record;
-		std::uint32_t recordIndex = 0;
 	};
 
 	struct RetiredDescriptorAllocation
@@ -93,15 +75,11 @@ private:
 
 	static ERhiDescriptorAllocatorType ResolveResourceViewDescriptorAllocatorType(ERhiResourceViewKind kind) noexcept;
 	bool WriteResourceViewDescriptor(const RhiResourceViewDesc& desc, RhiCpuDescriptorHandle destination) noexcept;
-	DescriptorTableRecord* FindDescriptorTableRecord(RhiDescriptorTableHandle tableHandle) noexcept;
 	const DescriptorTableRecord* FindDescriptorTableRecord(RhiDescriptorTableHandle tableHandle) const noexcept;
-	ResourceViewRecord* FindResourceViewRecord(RhiResourceViewHandle view) noexcept;
 	const ResourceViewRecord* FindResourceViewRecord(RhiResourceViewHandle view) const noexcept;
 	void DestroyDescriptorAllocation(ERhiDescriptorAllocatorType descriptorType, const RhiDescriptorAllocation& allocation) noexcept;
-	void DestroyDescriptorTable(ERhiDescriptorAllocatorType descriptorType, const D3D12DescriptorHandle& nativeHandle, std::uint32_t descriptorCount) noexcept;
-	void RecycleDescriptorTableRecord(std::uint32_t recordIndex) noexcept;
+	void DestroyDescriptorTable(DescriptorTableRecord& record) noexcept;
 	void DestroyResourceView(ResourceViewRecord& record) noexcept;
-	void RecycleResourceViewRecord(std::uint32_t recordIndex) noexcept;
 	void ReleaseAllDescriptors() noexcept;
 
 	D3D12Rhi* m_rhi = nullptr;
@@ -109,11 +87,11 @@ private:
 	const RhiCapabilities* m_capabilities = nullptr;
 	RhiDescriptorTableHandle m_samplerTableHandle = {};
 	std::vector<DescriptorTableRecord> m_descriptorTableRecords;
-	std::vector<std::uint32_t> m_freeDescriptorTableIndices;
+	RhiDescriptorSlots m_descriptorTableSlots;
 	std::vector<ResourceViewRecord> m_resourceViewRecords;
-	std::vector<std::uint32_t> m_freeResourceViewIndices;
+	RhiDescriptorSlots m_resourceViewSlots;
 	std::array<std::vector<RetiredDescriptorAllocation>, RhiFrameConstants::MaxFrameSlotCount> m_retiredDescriptorAllocations;
-	std::array<std::vector<RetiredDescriptorTable>, RhiFrameConstants::MaxFrameSlotCount> m_retiredDescriptorTables;
-	std::array<std::vector<RetiredResourceView>, RhiFrameConstants::MaxFrameSlotCount> m_retiredResourceViews;
+	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredDescriptorTables;
+	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredResourceViews;
 	std::uint32_t m_currentFrameIndex = 0;
 };

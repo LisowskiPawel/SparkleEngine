@@ -3,6 +3,7 @@
 #include "RHI/Public/Interop/ResourceState.h"
 
 #include "Descriptors/RhiDescriptorService.h"
+#include "Descriptors/RhiDescriptorSlots.h"
 #include "Frame/RhiFrameConstants.h"
 #include "Interop/RhiNativeHandles.h"
 #include "Resources/RhiResourceView.h"
@@ -54,7 +55,6 @@ public:
 	VkImageView GetRegisteredImageView(RhiGpuDescriptorHandle descriptorHandle) const noexcept;
 	void RebuildSwapChainBackBufferViews(const VulkanSwapChain& swapChain) noexcept;
 	RhiResourceViewHandle GetSwapChainBackBufferView(std::uint32_t backBufferIndex) const noexcept;
-	void ReleaseAllResourceViews() noexcept;
 
 private:
 	void ReclaimResourceViews(std::uint32_t frameIndex) noexcept;
@@ -77,7 +77,6 @@ private:
 	{
 		ERhiResourceViewKind Kind = ERhiResourceViewKind::TextureShaderResource;
 		VkImage Image = VK_NULL_HANDLE;
-		VkBuffer Buffer = VK_NULL_HANDLE;
 		VkImageView ImageView = VK_NULL_HANDLE;
 		PixelFormat Format = PixelFormat::Unknown;
 		VkExtent3D Extent = {};
@@ -85,15 +84,6 @@ private:
 		VkImageUsageFlags Usage = 0;
 		RhiGpuDescriptorHandle DescriptorHandle = {};
 		bool bOwnsImageView = false;
-		std::uint16_t Generation = 0;
-
-		bool IsAllocated() const noexcept;
-	};
-
-	struct RetiredResourceView final
-	{
-		ResourceViewRecord Record;
-		std::uint32_t RecordIndex = 0;
 	};
 
 	struct RecordingImageView final
@@ -120,9 +110,7 @@ private:
 	};
 
 	RhiResourceViewHandle AddResourceView(ResourceViewRecord record);
-	ResourceViewRecord* FindResourceViewRecord(RhiResourceViewHandle view) noexcept;
 	const ResourceViewRecord* FindResourceViewRecord(RhiResourceViewHandle view) const noexcept;
-	void RecycleResourceViewRecord(std::uint32_t recordIndex) noexcept;
 	VkImageView CreateImageView(const RhiResourceViewDesc& desc) const;
 	VkFormat ResolveViewFormat(const RhiResourceViewDesc& desc) const noexcept;
 	VkImageAspectFlags ResolveViewAspectMask(const RhiResourceViewDesc& desc) const noexcept;
@@ -136,8 +124,8 @@ private:
 	VulkanDescriptorAllocator m_allocator;
 	VulkanSamplerLibrary* m_samplerLibrary = nullptr;
 	std::vector<ResourceViewRecord> m_resourceViewRecords;
-	std::vector<std::uint32_t> m_freeResourceViewIndices;
-	std::array<std::vector<RetiredResourceView>, RhiFrameConstants::MaxFrameSlotCount> m_retiredResourceViews;
+	RhiDescriptorSlots m_resourceViewSlots;
+	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredResourceViews;
 	std::vector<RhiResourceViewHandle> m_swapChainBackBufferViews;
 	std::atomic<std::shared_ptr<const RecordingReadView>> m_recordingReadView;
 	std::uint32_t m_currentFrameIndex = 0;

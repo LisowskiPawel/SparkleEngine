@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Descriptors/RhiDescriptorHandles.h"
+#include "Descriptors/RhiDescriptorSlots.h"
 #include "Frame/RhiFrameConstants.h"
 #include "Resources/RhiResourceView.h"
 #include "Vulkan/Descriptors/VulkanDescriptorWrites.h"
@@ -45,17 +46,9 @@ public:
 private:
 	friend class VulkanDescriptorService;
 
-	struct DescriptorTableRecord final
-	{
-		std::shared_ptr<std::vector<VulkanDescriptorEntry>> Entries;
-		bool bAllocated = false;
-		std::uint16_t Generation = 0;
-	};
-
 	struct DescriptorTableReadRecord final
 	{
 		std::shared_ptr<const std::vector<VulkanDescriptorEntry>> Entries;
-		bool bAllocated = false;
 		std::uint16_t Generation = 0;
 	};
 
@@ -69,20 +62,16 @@ private:
 	static VulkanDescriptorEntryKind ToBufferEntryKind(ERhiResourceViewKind viewKind) noexcept;
 
 	RhiGpuDescriptorHandle RegisterDescriptor(const VulkanDescriptorEntry& entry);
-	DescriptorTableRecord* FindTableRecord(RhiDescriptorTableHandle tableHandle) noexcept;
-	const DescriptorTableRecord* FindTableRecord(RhiDescriptorTableHandle tableHandle) const noexcept;
-	std::vector<VulkanDescriptorEntry>& EditTableEntries(DescriptorTableRecord& record);
-	std::vector<VulkanDescriptorEntry>& EditRegisteredDescriptors();
+	static std::vector<VulkanDescriptorEntry>& EditDescriptors(std::shared_ptr<std::vector<VulkanDescriptorEntry>>& descriptors);
 	void PublishRecordingReadView() noexcept;
-	void RecycleTableRecord(std::uint32_t tableIndex) noexcept;
 	const VulkanDescriptorEntry* FindRegisteredEntry(RhiGpuDescriptorHandle handle) const noexcept;
 	std::shared_ptr<const RecordingReadView> GetRecordingReadView() const noexcept;
 
 	VulkanRhi& m_rhi;
 	mutable std::mutex m_registryMutex;
 	std::uint32_t m_currentFrameIndex = 0;
-	std::vector<DescriptorTableRecord> m_tables;
-	std::vector<std::uint32_t> m_freeTableIndices;
+	std::vector<std::shared_ptr<std::vector<VulkanDescriptorEntry>>> m_tables;
+	RhiDescriptorSlots m_tableSlots;
 	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredTableIndices;
 	std::shared_ptr<std::vector<VulkanDescriptorEntry>> m_registeredDescriptors;
 	std::atomic<std::shared_ptr<const RecordingReadView>> m_recordingReadView;

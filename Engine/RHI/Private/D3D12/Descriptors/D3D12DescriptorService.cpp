@@ -11,9 +11,9 @@
 #include <d3d12.h>
 
 D3D12DescriptorService::D3D12DescriptorService(D3D12Rhi& rhi, D3D12DescriptorHeapManager& descriptorHeapManager, const RhiCapabilities& capabilities) noexcept :
-    m_rhi(&rhi),
-    m_descriptorHeapManager(&descriptorHeapManager),
-    m_capabilities(&capabilities)
+	m_rhi(&rhi),
+	m_descriptorHeapManager(&descriptorHeapManager),
+	m_capabilities(&capabilities)
 {
 }
 
@@ -48,20 +48,20 @@ void D3D12DescriptorService::ReclaimDescriptorAllocations(std::uint32_t frameInd
 
 void D3D12DescriptorService::ReclaimDescriptorTables(std::uint32_t frameIndex) noexcept
 {
-	for (const RetiredDescriptorTable& retired : m_retiredDescriptorTables[frameIndex])
+	for (const auto index : m_retiredDescriptorTables[frameIndex])
 	{
-		DestroyDescriptorTable(retired.descriptorType, retired.nativeHandle, retired.descriptorCount);
-		RecycleDescriptorTableRecord(retired.recordIndex);
+		DestroyDescriptorTable(m_descriptorTableRecords[index]);
+		m_descriptorTableSlots.Recycle(index);
 	}
 	m_retiredDescriptorTables[frameIndex].clear();
 }
 
 void D3D12DescriptorService::ReclaimResourceViews(std::uint32_t frameIndex) noexcept
 {
-	for (RetiredResourceView& retired : m_retiredResourceViews[frameIndex])
+	for (const auto index : m_retiredResourceViews[frameIndex])
 	{
-		DestroyResourceView(retired.record);
-		RecycleResourceViewRecord(retired.recordIndex);
+		DestroyResourceView(m_resourceViewRecords[index]);
+		m_resourceViewSlots.Recycle(index);
 	}
 	m_retiredResourceViews[frameIndex].clear();
 }
@@ -118,14 +118,18 @@ void D3D12DescriptorService::ReleaseDescriptor(ERhiDescriptorAllocatorType descr
 
 RhiDescriptorTableHandle D3D12DescriptorService::AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount)
 {
-	const bool bCapacityExhaustedDescriptorCount = m_descriptorHeapManager == nullptr || descriptorCount == 0;
-	const bool bCapacityExhaustedEmpty = !bCapacityExhaustedDescriptorCount && (m_freeDescriptorTableIndices.empty());
-	const bool bCapacityExhaustedTableRecordsSize = bCapacityExhaustedEmpty && (m_descriptorTableRecords.size() >= RhiDescriptorTableHandle::MaximumRecordCount);
-	const bool bTableFull = bCapacityExhaustedDescriptorCount || bCapacityExhaustedTableRecordsSize;
-
-	if (bTableFull)
+	if (m_descriptorHeapManager == nullptr || descriptorCount == 0)
 	{
 		return {};
+	}
+	const auto index = m_descriptorTableSlots.PrepareAllocation();
+	if (index == RhiDescriptorSlots::InvalidIndex)
+	{
+		return {};
+	}
+	if (index == m_descriptorTableRecords.size())
+	{
+		m_descriptorTableRecords.emplace_back();
 	}
 
 	const D3D12DescriptorHandle nativeHandle = m_descriptorHeapManager->AllocateContiguous(D3D12TypeConversions::ToDescriptorHeapType(descriptorType), descriptorCount);
@@ -134,23 +138,8 @@ RhiDescriptorTableHandle D3D12DescriptorService::AllocateDescriptorTable(ERhiDes
 		return {};
 	}
 
-	DescriptorTableRecord record{};
-	record.descriptorType = descriptorType;
-	record.descriptorCount = descriptorCount;
-	record.nativeHandle = nativeHandle;
-
-	if (!m_freeDescriptorTableIndices.empty())
-	{
-		const std::uint32_t recordIndex = m_freeDescriptorTableIndices.back();
-		m_freeDescriptorTableIndices.pop_back();
-		const std::uint16_t generation = m_descriptorTableRecords[recordIndex].generation;
-		m_descriptorTableRecords[recordIndex] = record;
-		m_descriptorTableRecords[recordIndex].generation = generation;
-		return RhiDescriptorTableHandle::Make(recordIndex, generation);
-	}
-
-	m_descriptorTableRecords.push_back(record);
-	return RhiDescriptorTableHandle::Make(static_cast<std::uint32_t>(m_descriptorTableRecords.size() - 1u), 0u);
+	m_descriptorTableRecords[index] = DescriptorTableRecord{.descriptorType = descriptorType, .descriptorCount = descriptorCount, .nativeHandle = nativeHandle};
+	return RhiDescriptorTableHandle{m_descriptorTableSlots.Activate(index)};
 }
 
 RhiCpuDescriptorHandle D3D12DescriptorService::GetDescriptorTableCpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex) const noexcept
@@ -181,23 +170,13 @@ RhiGpuDescriptorHandle D3D12DescriptorService::GetDescriptorTableGpuHandle(RhiDe
 
 void D3D12DescriptorService::ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept
 {
-	DescriptorTableRecord* const record = FindDescriptorTableRecord(tableHandle);
-	if (record == nullptr || m_descriptorHeapManager == nullptr || !record->IsAllocated())
+	const auto index = m_descriptorTableSlots.Retire(tableHandle.Value);
+	if (index == RhiDescriptorSlots::InvalidIndex)
 	{
 		return;
 	}
 
-	std::uint32_t recordIndex = 0;
-	std::uint16_t generation = 0;
-	if (!tableHandle.Decode(recordIndex, generation))
-	{
-		return;
-	}
-
-	m_retiredDescriptorTables[m_currentFrameIndex].push_back(
-	    RetiredDescriptorTable{.descriptorType = record->descriptorType, .descriptorCount = record->descriptorCount, .nativeHandle = record->nativeHandle, .recordIndex = recordIndex});
-	record->descriptorCount = 0;
-	record->nativeHandle = {};
+	m_retiredDescriptorTables[m_currentFrameIndex].push_back(index);
 	if (m_samplerTableHandle == tableHandle)
 	{
 		m_samplerTableHandle = {};
@@ -222,15 +201,18 @@ void D3D12DescriptorService::SetSamplerTableHandle(RhiDescriptorTableHandle samp
 
 RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResourceViewDesc& desc)
 {
-	const bool bResourceAllocationRejectedRhi = !RhiContract::IsResourceViewDescUsable(desc) || m_rhi == nullptr;
-	const bool bAllocationRejectedHeapManager = bResourceAllocationRejectedRhi || (m_descriptorHeapManager == nullptr);
-	const bool bAllocationRejectedEmpty = !bAllocationRejectedHeapManager && (m_freeResourceViewIndices.empty());
-	const bool bAllocationRejectedViewRecordsSize = bAllocationRejectedEmpty && (m_resourceViewRecords.size() >= RhiResourceViewHandle::MaximumRecordCount);
-	const bool bViewAllocationRejected = bAllocationRejectedHeapManager || bAllocationRejectedViewRecordsSize;
-
-	if (bViewAllocationRejected)
+	if (!RhiContract::IsResourceViewDescUsable(desc) || m_rhi == nullptr || m_descriptorHeapManager == nullptr)
 	{
 		return {};
+	}
+	const auto index = m_resourceViewSlots.PrepareAllocation();
+	if (index == RhiDescriptorSlots::InvalidIndex)
+	{
+		return {};
+	}
+	if (index == m_resourceViewRecords.size())
+	{
+		m_resourceViewRecords.emplace_back();
 	}
 
 	const ERhiDescriptorAllocatorType descriptorType = ResolveResourceViewDescriptorAllocatorType(desc.Kind);
@@ -264,23 +246,8 @@ RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResour
 		m_rhi->GetDevice()->CopyDescriptorsSimple(1, D3D12_CPU_DESCRIPTOR_HANDLE{allocation.CpuHandle.Value}, copySourceHandle.GetCPU(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	}
 
-	ResourceViewRecord record{};
-	record.kind = desc.Kind;
-	record.descriptorType = descriptorType;
-	record.descriptorAllocation = allocation;
-	record.copySourceHandle = copySourceHandle;
-
-	if (!m_freeResourceViewIndices.empty())
-	{
-		const std::uint32_t recordIndex = m_freeResourceViewIndices.back();
-		m_freeResourceViewIndices.pop_back();
-		const std::uint16_t generation = m_resourceViewRecords[recordIndex].generation;
-		m_resourceViewRecords[recordIndex] = record;
-		m_resourceViewRecords[recordIndex].generation = generation;
-		return RhiResourceViewHandle::Make(recordIndex, generation);
-	}
-	m_resourceViewRecords.push_back(record);
-	return RhiResourceViewHandle::Make(static_cast<std::uint32_t>(m_resourceViewRecords.size() - 1u), 0u);
+	m_resourceViewRecords[index] = ResourceViewRecord{.descriptorType = descriptorType, .descriptorAllocation = allocation, .copySourceHandle = copySourceHandle};
+	return RhiResourceViewHandle{m_resourceViewSlots.Activate(index)};
 }
 
 bool D3D12DescriptorService::WriteResourceView(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiResourceViewHandle view) noexcept
@@ -301,8 +268,9 @@ bool D3D12DescriptorService::WriteResourceView(RhiDescriptorTableHandle tableHan
 	D3D12_CPU_DESCRIPTOR_HANDLE destination = table->nativeHandle.GetCPU();
 	destination.ptr += static_cast<SIZE_T>(descriptorIndex) * table->nativeHandle.GetIncrementSize();
 
-	const D3D12_CPU_DESCRIPTOR_HANDLE source = resourceView->copySourceHandle.IsValid() ? resourceView->copySourceHandle.GetCPU()
-	                                                                                    : D3D12_CPU_DESCRIPTOR_HANDLE{resourceView->descriptorAllocation.CpuHandle.Value};
+	const D3D12_CPU_DESCRIPTOR_HANDLE source = resourceView->copySourceHandle.IsValid()
+		? resourceView->copySourceHandle.GetCPU()
+		: D3D12_CPU_DESCRIPTOR_HANDLE{resourceView->descriptorAllocation.CpuHandle.Value};
 
 	device->CopyDescriptorsSimple(1, destination, source, D3D12TypeConversions::ToDescriptorHeapType(table->descriptorType));
 	return true;
@@ -310,22 +278,11 @@ bool D3D12DescriptorService::WriteResourceView(RhiDescriptorTableHandle tableHan
 
 void D3D12DescriptorService::ReleaseResourceView(RhiResourceViewHandle view) noexcept
 {
-	ResourceViewRecord* const record = FindResourceViewRecord(view);
-	if (record == nullptr)
+	const auto index = m_resourceViewSlots.Retire(view.Value);
+	if (index != RhiDescriptorSlots::InvalidIndex)
 	{
-		return;
+		m_retiredResourceViews[m_currentFrameIndex].push_back(index);
 	}
-
-	std::uint32_t recordIndex = 0;
-	std::uint16_t generation = 0;
-	if (!view.Decode(recordIndex, generation))
-	{
-		return;
-	}
-
-	m_retiredResourceViews[m_currentFrameIndex].push_back(RetiredResourceView{.record = *record, .recordIndex = recordIndex});
-	record->descriptorAllocation = {};
-	record->copySourceHandle = {};
 }
 
 void D3D12DescriptorService::DestroyResourceView(ResourceViewRecord& record) noexcept
@@ -352,46 +309,13 @@ void D3D12DescriptorService::DestroyDescriptorAllocation(ERhiDescriptorAllocator
 	m_descriptorHeapManager->FreeHandle(D3D12TypeConversions::ToDescriptorHeapType(descriptorType), D3D12_CPU_DESCRIPTOR_HANDLE{allocation.CpuHandle.Value});
 }
 
-void D3D12DescriptorService::DestroyDescriptorTable(ERhiDescriptorAllocatorType descriptorType, const D3D12DescriptorHandle& nativeHandle, std::uint32_t descriptorCount) noexcept
+void D3D12DescriptorService::DestroyDescriptorTable(DescriptorTableRecord& record) noexcept
 {
-	if (m_descriptorHeapManager != nullptr && nativeHandle.IsValid())
+	if (m_descriptorHeapManager != nullptr && record.nativeHandle.IsValid())
 	{
-		m_descriptorHeapManager->FreeContiguous(D3D12TypeConversions::ToDescriptorHeapType(descriptorType), nativeHandle, descriptorCount);
+		m_descriptorHeapManager->FreeContiguous(D3D12TypeConversions::ToDescriptorHeapType(record.descriptorType), record.nativeHandle, record.descriptorCount);
+		record = {};
 	}
-}
-
-void D3D12DescriptorService::RecycleDescriptorTableRecord(std::uint32_t recordIndex) noexcept
-{
-	if (recordIndex >= m_descriptorTableRecords.size())
-	{
-		return;
-	}
-
-	DescriptorTableRecord& record = m_descriptorTableRecords[recordIndex];
-	if (record.IsAllocated() || record.generation == RhiDescriptorTableHandle::MaximumGeneration)
-	{
-		return;
-	}
-
-	++record.generation;
-	m_freeDescriptorTableIndices.push_back(recordIndex);
-}
-
-void D3D12DescriptorService::RecycleResourceViewRecord(std::uint32_t recordIndex) noexcept
-{
-	if (recordIndex >= m_resourceViewRecords.size())
-	{
-		return;
-	}
-
-	ResourceViewRecord& record = m_resourceViewRecords[recordIndex];
-	if (record.IsAllocated() || record.generation == RhiResourceViewHandle::MaximumGeneration)
-	{
-		return;
-	}
-
-	++record.generation;
-	m_freeResourceViewIndices.push_back(recordIndex);
 }
 
 void D3D12DescriptorService::ReleaseAllDescriptors() noexcept
@@ -407,34 +331,13 @@ void D3D12DescriptorService::ReleaseAllDescriptors() noexcept
 
 	for (DescriptorTableRecord& record : m_descriptorTableRecords)
 	{
-		DestroyDescriptorTable(record.descriptorType, record.nativeHandle, record.descriptorCount);
-		record.nativeHandle = {};
-		record.descriptorCount = 0;
+		DestroyDescriptorTable(record);
 	}
-	for (auto& retiredTables : m_retiredDescriptorTables)
-	{
-		for (const RetiredDescriptorTable& table : retiredTables)
-		{
-			DestroyDescriptorTable(table.descriptorType, table.nativeHandle, table.descriptorCount);
-		}
-		retiredTables.clear();
-	}
-
 	for (ResourceViewRecord& record : m_resourceViewRecords)
 	{
 		DestroyResourceView(record);
 	}
-	for (auto& retiredViews : m_retiredResourceViews)
-	{
-		for (RetiredResourceView& retired : retiredViews)
-		{
-			DestroyResourceView(retired.record);
-		}
-		retiredViews.clear();
-	}
 
-	m_freeDescriptorTableIndices.clear();
-	m_freeResourceViewIndices.clear();
 	m_samplerTableHandle = {};
 }
 
@@ -650,38 +553,14 @@ bool D3D12DescriptorService::WriteResourceViewDescriptor(const RhiResourceViewDe
 	}
 }
 
-D3D12DescriptorService::DescriptorTableRecord* D3D12DescriptorService::FindDescriptorTableRecord(RhiDescriptorTableHandle tableHandle) noexcept
-{
-	return const_cast<DescriptorTableRecord*>(std::as_const(*this).FindDescriptorTableRecord(tableHandle));
-}
-
 const D3D12DescriptorService::DescriptorTableRecord* D3D12DescriptorService::FindDescriptorTableRecord(RhiDescriptorTableHandle tableHandle) const noexcept
 {
-	std::uint32_t recordIndex = 0;
-	std::uint16_t generation = 0;
-	if (!tableHandle.Decode(recordIndex, generation) || recordIndex >= m_descriptorTableRecords.size())
-	{
-		return nullptr;
-	}
-
-	const DescriptorTableRecord& record = m_descriptorTableRecords[recordIndex];
-	return record.IsAllocated() && record.generation == generation ? &record : nullptr;
-}
-
-D3D12DescriptorService::ResourceViewRecord* D3D12DescriptorService::FindResourceViewRecord(RhiResourceViewHandle view) noexcept
-{
-	return const_cast<ResourceViewRecord*>(std::as_const(*this).FindResourceViewRecord(view));
+	const auto index = m_descriptorTableSlots.Find(tableHandle.Value);
+	return index != RhiDescriptorSlots::InvalidIndex ? &m_descriptorTableRecords[index] : nullptr;
 }
 
 const D3D12DescriptorService::ResourceViewRecord* D3D12DescriptorService::FindResourceViewRecord(RhiResourceViewHandle view) const noexcept
 {
-	std::uint32_t recordIndex = 0;
-	std::uint16_t generation = 0;
-	if (!view.Decode(recordIndex, generation) || recordIndex >= m_resourceViewRecords.size())
-	{
-		return nullptr;
-	}
-
-	const ResourceViewRecord& record = m_resourceViewRecords[recordIndex];
-	return record.IsAllocated() && record.generation == generation ? &record : nullptr;
+	const auto index = m_resourceViewSlots.Find(view.Value);
+	return index != RhiDescriptorSlots::InvalidIndex ? &m_resourceViewRecords[index] : nullptr;
 }

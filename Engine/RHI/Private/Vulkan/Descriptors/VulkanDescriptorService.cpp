@@ -19,11 +19,6 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDescriptorServiceLogger, "RHI.Vulkan.DescriptorService");
 
-bool VulkanDescriptorService::ResourceViewRecord::IsAllocated() const noexcept
-{
-	return Image != VK_NULL_HANDLE || Buffer != VK_NULL_HANDLE || ImageView != VK_NULL_HANDLE || static_cast<bool>(DescriptorHandle);
-}
-
 VulkanDescriptorService::VulkanDescriptorService(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
 	m_rhi(rhi),
 	m_memoryAllocator(memoryAllocator),
@@ -34,7 +29,10 @@ VulkanDescriptorService::VulkanDescriptorService(VulkanRhi& rhi, VulkanGpuMemory
 
 VulkanDescriptorService::~VulkanDescriptorService() noexcept
 {
-	ReleaseAllResourceViews();
+	for (ResourceViewRecord& record : m_resourceViewRecords)
+	{
+		DestroyResourceView(record);
+	}
 }
 
 void VulkanDescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
@@ -51,10 +49,10 @@ void VulkanDescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
 
 void VulkanDescriptorService::ReclaimResourceViews(std::uint32_t frameIndex) noexcept
 {
-	for (RetiredResourceView& retired : m_retiredResourceViews[frameIndex])
+	for (const auto index : m_retiredResourceViews[frameIndex])
 	{
-		DestroyResourceView(retired.Record);
-		RecycleResourceViewRecord(retired.RecordIndex);
+		DestroyResourceView(m_resourceViewRecords[index]);
+		m_resourceViewSlots.Recycle(index);
 	}
 	m_retiredResourceViews[frameIndex].clear();
 }
@@ -78,9 +76,10 @@ void VulkanDescriptorService::PublishRecordingReadView() noexcept
 	auto readView = std::make_shared<RecordingReadView>();
 	readView->ImageViews.reserve(m_resourceViewRecords.size());
 	readView->ImageResources.reserve(m_resourceViewRecords.size());
-	for (const ResourceViewRecord& record : m_resourceViewRecords)
+	for (std::uint32_t index = 0; index < m_resourceViewRecords.size(); ++index)
 	{
-		if (record.ImageView == VK_NULL_HANDLE)
+		const auto& record = m_resourceViewRecords[index];
+		if (!m_resourceViewSlots.IsActive(index) || record.ImageView == VK_NULL_HANDLE)
 		{
 			continue;
 		}
@@ -221,28 +220,16 @@ RhiResourceViewHandle VulkanDescriptorService::CreateBufferDescriptorView(const 
 		return {};
 	}
 
-	return AddResourceView(ResourceViewRecord{.Kind = desc.Kind, .Buffer = buffer, .DescriptorHandle = descriptorHandle});
+	return AddResourceView(ResourceViewRecord{.Kind = desc.Kind, .DescriptorHandle = descriptorHandle});
 }
 
 void VulkanDescriptorService::ReleaseResourceView(RhiResourceViewHandle view) noexcept
 {
-	ResourceViewRecord* const record = FindResourceViewRecord(view);
-	if (record == nullptr)
+	const auto index = m_resourceViewSlots.Retire(view.Value);
+	if (index != RhiDescriptorSlots::InvalidIndex)
 	{
-		return;
+		m_retiredResourceViews[m_currentFrameIndex].push_back(index);
 	}
-
-	std::uint32_t recordIndex = 0;
-	std::uint16_t generation = 0;
-	if (!view.Decode(recordIndex, generation))
-	{
-		return;
-	}
-
-	m_retiredResourceViews[m_currentFrameIndex].push_back(RetiredResourceView{.Record = *record, .RecordIndex = recordIndex});
-	const std::uint16_t preservedGeneration = record->Generation;
-	*record = {};
-	record->Generation = preservedGeneration;
 }
 
 bool VulkanDescriptorService::WriteResourceView(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiResourceViewHandle view) noexcept
@@ -311,9 +298,10 @@ VkImageView VulkanDescriptorService::GetRegisteredImageView(RhiGpuDescriptorHand
 		return VK_NULL_HANDLE;
 	}
 
-	for (const ResourceViewRecord& record : m_resourceViewRecords)
+	for (std::uint32_t index = 0; index < m_resourceViewRecords.size(); ++index)
 	{
-		if (record.DescriptorHandle.Value == descriptorHandle.Value)
+		const auto& record = m_resourceViewRecords[index];
+		if (m_resourceViewSlots.IsActive(index) && record.DescriptorHandle.Value == descriptorHandle.Value)
 		{
 			return record.ImageView;
 		}
@@ -418,24 +406,6 @@ RhiResourceViewHandle VulkanDescriptorService::GetSwapChainBackBufferView(std::u
 	return backBufferIndex < m_swapChainBackBufferViews.size() ? m_swapChainBackBufferViews[backBufferIndex] : RhiResourceViewHandle{};
 }
 
-void VulkanDescriptorService::ReleaseAllResourceViews() noexcept
-{
-	for (ResourceViewRecord& record : m_resourceViewRecords)
-	{
-		DestroyResourceView(record);
-	}
-	for (auto& retiredViews : m_retiredResourceViews)
-	{
-		for (RetiredResourceView& retired : retiredViews)
-		{
-			DestroyResourceView(retired.Record);
-		}
-		retiredViews.clear();
-	}
-	m_freeResourceViewIndices.clear();
-	m_swapChainBackBufferViews.clear();
-}
-
 void VulkanDescriptorService::DestroyResourceView(ResourceViewRecord& record) noexcept
 {
 	if (record.bOwnsImageView && record.ImageView != VK_NULL_HANDLE)
@@ -451,58 +421,24 @@ void VulkanDescriptorService::DestroyResourceView(ResourceViewRecord& record) no
 
 RhiResourceViewHandle VulkanDescriptorService::AddResourceView(ResourceViewRecord record)
 {
-	if (!m_freeResourceViewIndices.empty())
-	{
-		const std::uint32_t index = m_freeResourceViewIndices.back();
-		m_freeResourceViewIndices.pop_back();
-		record.Generation = m_resourceViewRecords[index].Generation;
-		m_resourceViewRecords[index] = record;
-		return RhiResourceViewHandle::Make(index, record.Generation);
-	}
-
-	if (m_resourceViewRecords.size() >= RhiResourceViewHandle::MaximumRecordCount)
+	const auto index = m_resourceViewSlots.PrepareAllocation();
+	if (index == RhiDescriptorSlots::InvalidIndex)
 	{
 		DestroyResourceView(record);
 		return {};
 	}
-
-	m_resourceViewRecords.push_back(record);
-	return RhiResourceViewHandle::Make(static_cast<std::uint32_t>(m_resourceViewRecords.size() - 1u), 0u);
-}
-
-VulkanDescriptorService::ResourceViewRecord* VulkanDescriptorService::FindResourceViewRecord(RhiResourceViewHandle view) noexcept
-{
-	return const_cast<ResourceViewRecord*>(std::as_const(*this).FindResourceViewRecord(view));
+	if (index == m_resourceViewRecords.size())
+	{
+		m_resourceViewRecords.emplace_back();
+	}
+	m_resourceViewRecords[index] = record;
+	return RhiResourceViewHandle{m_resourceViewSlots.Activate(index)};
 }
 
 const VulkanDescriptorService::ResourceViewRecord* VulkanDescriptorService::FindResourceViewRecord(RhiResourceViewHandle view) const noexcept
 {
-	std::uint32_t recordIndex = 0;
-	std::uint16_t generation = 0;
-	if (!view.Decode(recordIndex, generation) || recordIndex >= m_resourceViewRecords.size())
-	{
-		return nullptr;
-	}
-
-	const ResourceViewRecord& record = m_resourceViewRecords[recordIndex];
-	return record.IsAllocated() && record.Generation == generation ? &record : nullptr;
-}
-
-void VulkanDescriptorService::RecycleResourceViewRecord(std::uint32_t recordIndex) noexcept
-{
-	if (recordIndex >= m_resourceViewRecords.size())
-	{
-		return;
-	}
-
-	ResourceViewRecord& record = m_resourceViewRecords[recordIndex];
-	if (record.IsAllocated() || record.Generation == RhiResourceViewHandle::MaximumGeneration)
-	{
-		return;
-	}
-
-	++record.Generation;
-	m_freeResourceViewIndices.push_back(recordIndex);
+	const auto index = m_resourceViewSlots.Find(view.Value);
+	return index != RhiDescriptorSlots::InvalidIndex ? &m_resourceViewRecords[index] : nullptr;
 }
 
 VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& desc) const
