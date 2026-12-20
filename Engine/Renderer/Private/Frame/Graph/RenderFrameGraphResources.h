@@ -16,8 +16,6 @@ struct RenderFrameGraphTransientResources final
 	GBufferRenderTargets GBuffer = {};
 	LightingRenderTargets Lighting = {};
 	FrameGraphTextureHandle ShadowVisibilitySignal = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle DirectLightTemporalReservoirSample = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle DirectLightTemporalReservoirWeight = FrameGraphTextureHandle::Invalid();
 	FrameGraphTextureHandle Exposure = FrameGraphTextureHandle::Invalid();
 };
 
