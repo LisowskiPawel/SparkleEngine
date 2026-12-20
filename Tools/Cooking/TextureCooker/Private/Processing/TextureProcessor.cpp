@@ -90,72 +90,67 @@ namespace TextureProcessing
 		return XMVectorSetW(encodedNormal, XMVectorGetW(pixel));
 	}
 
+	std::span<XMFLOAT4> WorkingPixelRow(const Image& image, std::size_t row) noexcept
+	{
+		return {reinterpret_cast<XMFLOAT4*>(image.pixels + row * image.rowPitch), image.width};
+	}
+
 	void ApplySourcePolicy(ScratchImage& pixels, const TexMetadata& metadata, const TextureCookPolicy& policy, DXGI_FORMAT sourceFormat, bool bFloatValues)
 	{
 		const bool bDecodeSrgb = !bFloatValues && policy.colorProcessingPolicy == TextureColorProcessingPolicy::SrgbLinearize;
 		const bool bExtractChannel = policy.channelMask != TextureChannelMask::Rgba;
-		const bool bBc5 = sourceFormat == DXGI_FORMAT_BC5_UNORM || sourceFormat == DXGI_FORMAT_BC5_SNORM;
-		const bool bNormalBc5 = bBc5 && policy.textureGroup == TextureGroup::NormalMap;
 		const bool bSignedBc5 = sourceFormat == DXGI_FORMAT_BC5_SNORM;
-		const bool bUnchangedChannels = !bDecodeSrgb && !bExtractChannel;
-		if (bUnchangedChannels && !bNormalBc5)
+		const bool bBc5 = sourceFormat == DXGI_FORMAT_BC5_UNORM || bSignedBc5;
+		const bool bNormalBc5 = bBc5 && policy.textureGroup == TextureGroup::NormalMap;
+		if (!bDecodeSrgb && !bExtractChannel && !bNormalBc5)
 		{
 			return;
 		}
-		const unsigned channel = static_cast<unsigned>(policy.channelMask) - static_cast<unsigned>(TextureChannelMask::Red);
-		const auto images = SelectImages(pixels, metadata);
-		ScratchImage extracted;
 
-		const auto transformResult = TransformImage(
-			images.data(),
-			images.size(),
-			metadata,
-			[channel, bDecodeSrgb, bExtractChannel, bNormalBc5, bSignedBc5](XMVECTOR* output, const XMVECTOR* input, std::size_t width, std::size_t)
+		const unsigned channel = static_cast<unsigned>(policy.channelMask) - static_cast<unsigned>(TextureChannelMask::Red);
+		for (const Image& image : SelectImages(pixels, metadata))
+		{
+			for (std::size_t row = 0; row < image.height; ++row)
 			{
-				for (std::size_t x = 0; x < width; ++x)
+				for (XMFLOAT4& output : WorkingPixelRow(image, row))
 				{
-					auto pixel = bDecodeSrgb ? XMColorSRGBToRGB(input[x]) : input[x];
+					auto pixel = XMLoadFloat4(&output);
+					if (bDecodeSrgb)
+					{
+						pixel = XMColorSRGBToRGB(pixel);
+					}
 					if (bNormalBc5)
 					{
 						pixel = DecodeBc5Normal(pixel, bSignedBc5);
 					}
 					if (bExtractChannel)
 					{
-						const auto selectedChannel = XMVectorGetByIndex(pixel, channel);
-						const auto grayscale = XMVectorReplicate(selectedChannel);
-						pixel = XMVectorSetW(grayscale, 1.0f);
+						const auto gray = XMVectorReplicate(XMVectorGetByIndex(pixel, channel));
+						pixel = XMVectorSetW(gray, 1.0f);
 					}
-					output[x] = pixel;
+					XMStoreFloat4(&output, pixel);
 				}
-			},
-			extracted);
-
-		CheckTextureOperation(transformResult, "apply source pixel semantics");
-		pixels = std::move(extracted);
+			}
+		}
 	}
 
 	void NormalizeNormals(ScratchImage& pixels, const TexMetadata& metadata)
 	{
-		const auto images = SelectImages(pixels, metadata);
-		ScratchImage normalized;
-		const auto result = TransformImage(
-			images.data(),
-			images.size(),
-			metadata,
-			[](XMVECTOR* output, const XMVECTOR* input, std::size_t width, std::size_t)
+		const auto alphaMask = XMVectorSelectControl(0, 0, 0, 1);
+		for (const Image& image : SelectImages(pixels, metadata))
+		{
+			for (std::size_t row = 0; row < image.height; ++row)
 			{
-				const auto alphaMask = XMVectorSelectControl(0, 0, 0, 1);
-				for (std::size_t x = 0; x < width; ++x)
+				for (XMFLOAT4& output : WorkingPixelRow(image, row))
 				{
-					const auto scaled = XMVectorScale(input[x], 2.0f);
+					const auto pixel = XMLoadFloat4(&output);
+					const auto scaled = XMVectorScale(pixel, 2.0f);
 					const auto normal = XMVector3Normalize(XMVectorSubtract(scaled, g_XMOne));
 					const auto encoded = XMVectorScale(XMVectorAdd(normal, g_XMOne), 0.5f);
-					output[x] = XMVectorSelect(encoded, input[x], alphaMask);
+					XMStoreFloat4(&output, XMVectorSelect(encoded, pixel, alphaMask));
 				}
-			},
-			normalized);
-		CheckTextureOperation(result, "normalize tangent-space normals");
-		pixels = std::move(normalized);
+			}
+		}
 	}
 
 	void GenerateMips(ScratchImage& pixels, const TextureCookPolicy& policy)
@@ -164,7 +159,7 @@ namespace TextureProcessing
 		{
 			return;
 		}
-		const auto& sourceMetadata = pixels.GetMetadata();
+		const auto sourceMetadata = SelectSourceMetadata(pixels, policy.mipPolicy);
 		if (sourceMetadata.width == 1 && sourceMetadata.height == 1)
 		{
 			return;
@@ -175,7 +170,8 @@ namespace TextureProcessing
 		const auto filter = bCubicColor ? TEX_FILTER_CUBIC : TEX_FILTER_LINEAR;
 		const auto flags = static_cast<TEX_FILTER_FLAGS>(filter | TEX_FILTER_FORCE_NON_WIC | TEX_FILTER_SEPARATE_ALPHA);
 		ScratchImage generated;
-		const auto result = GenerateMipMaps(pixels.GetImages(), pixels.GetImageCount(), pixels.GetMetadata(), flags, 0, generated);
+		const auto sourceImages = SelectImages(pixels, sourceMetadata);
+		const auto result = GenerateMipMaps(sourceImages.data(), sourceImages.size(), sourceMetadata, flags, 0, generated);
 		CheckTextureOperation(result, "generate mip chain");
 		pixels = std::move(generated);
 	}
@@ -203,31 +199,23 @@ namespace TextureProcessing
 		CheckTextureOperation(result, "inspect effective texture pixels");
 	}
 
-	PixelProperties InspectPixels(std::span<const Image> images, const TexMetadata& metadata)
+	PixelProperties InspectPixels(std::span<const Image> images)
 	{
 		PixelProperties properties;
-
-		const auto inspectionResult = EvaluateImage(
-			images.data(),
-			images.size(),
-			metadata,
-			[&properties](const XMVECTOR* input, std::size_t width, std::size_t)
+		for (const Image& image : images)
+		{
+			for (std::size_t row = 0; row < image.height; ++row)
 			{
-				for (std::size_t x = 0; x < width; ++x)
+				for (const XMFLOAT4& pixel : WorkingPixelRow(image, row))
 				{
-					RequireFinitePixel(input[x]);
-
-					const float red = XMVectorGetX(input[x]);
-					const float green = XMVectorGetY(input[x]);
-					const float blue = XMVectorGetZ(input[x]);
-					properties.bHasAlpha |= XMVectorGetW(input[x]) != 1.0f;
-					properties.bIsGray &= std::fabs(red - green) <= 1e-4f && std::fabs(red - blue) <= 1e-4f;
-					properties.bFitsUnsignedHalf &= std::max({red, green, blue}) <= 65504.0f;
-					properties.bHasNegativeNormalZ |= blue < 0.5f;
+					RequireFinitePixel(XMLoadFloat4(&pixel));
+					properties.bHasAlpha |= pixel.w != 1.0f;
+					properties.bIsGray &= std::fabs(pixel.x - pixel.y) <= 1e-4f && std::fabs(pixel.x - pixel.z) <= 1e-4f;
+					properties.bFitsUnsignedHalf &= std::max({pixel.x, pixel.y, pixel.z}) <= 65504.0f;
+					properties.bHasNegativeNormalZ |= pixel.z < 0.5f;
 				}
-			});
-
-		CheckTextureOperation(inspectionResult, "inspect effective texture pixels");
+			}
+		}
 		return properties;
 	}
 
@@ -391,7 +379,7 @@ ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source
 		NormalizeNormals(pixels, outputMetadata);
 	}
 	const auto outputImages = SelectImages(pixels, outputMetadata);
-	const auto properties = InspectPixels(outputImages, outputMetadata);
+	const auto properties = InspectPixels(outputImages);
 	const DXGI_FORMAT format = SelectOutputFormat(policy, bFloatValues, bNativeFloat, properties);
 	if (format == DXGI_FORMAT_R32G32B32A32_FLOAT)
 	{
