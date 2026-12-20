@@ -34,29 +34,26 @@ namespace DirectLightSampling
 		return candidate.SelectionPdf > 0.0f;
 	}
 
+	uint GetLightCount(uint type)
+	{
+		switch (type)
+		{
+			case LightSampling::LightTypeDirectional:
+				return SceneLighting.DirectionalLightCount;
+			case LightSampling::LightTypePoint:
+				return SceneLighting.PointLightCount;
+			case LightSampling::LightTypeSpot:
+				return SceneLighting.SpotLightCount;
+			case LightSampling::LightTypeRect:
+				return SceneLighting.RectLightCount;
+			default:
+				return 0u;
+		}
+	}
+
 	bool IsLightIdInRange(LightId light)
 	{
-		if (light.Type == LightSampling::LightTypeDirectional)
-		{
-			return light.Index < SceneLighting.DirectionalLightCount;
-		}
-
-		if (light.Type == LightSampling::LightTypePoint)
-		{
-			return light.Index < SceneLighting.PointLightCount;
-		}
-
-		if (light.Type == LightSampling::LightTypeSpot)
-		{
-			return light.Index < SceneLighting.SpotLightCount;
-		}
-
-		if (light.Type == LightSampling::LightTypeRect)
-		{
-			return light.Index < SceneLighting.RectLightCount;
-		}
-
-		return false;
+		return light.Index < GetLightCount(light.Type);
 	}
 
 	uint GetDirectLightCount()
