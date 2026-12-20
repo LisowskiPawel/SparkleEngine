@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraph/Resources/FrameGraphTransientAllocator.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
@@ -16,7 +15,7 @@ bool FrameGraphTransientAllocator::RequiresShaderResourceView(const FrameGraphTr
 bool FrameGraphTransientAllocator::RequiresUnorderedAccessView(const FrameGraphTransientResourcePlan& transientPlan) noexcept
 {
 	return transientPlan.kind != FrameGraphResourceKind::DepthStencil
-	    && std::find(transientPlan.lifetime.requiredStates.begin(), transientPlan.lifetime.requiredStates.end(), ResourceState::UnorderedAccess) != transientPlan.lifetime.requiredStates.end();
+		&& std::find(transientPlan.lifetime.requiredStates.begin(), transientPlan.lifetime.requiredStates.end(), ResourceState::UnorderedAccess) != transientPlan.lifetime.requiredStates.end();
 }
 
 static std::wstring BuildWideDebugName(const std::string& name, const wchar_t* defaultDebugName)
@@ -29,65 +28,51 @@ static std::wstring BuildWideDebugName(const std::string& name, const wchar_t* d
 	return std::wstring(name.begin(), name.end());
 }
 
-void FrameGraphTransientAllocator::CreateTextureAllocation(
-    AllocationRecord& allocation,
-    const FrameGraphTransientResourcePlan& transientPlan,
-    RhiOwnedMemoryBlockHandle memoryBlock,
-    const wchar_t* defaultDebugName)
+void FrameGraphTransientAllocator::CreateTextureAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock)
 {
-	const std::wstring debugName = BuildWideDebugName(transientPlan.textureDesc.name, defaultDebugName);
+	const bool bDepthStencil = transientPlan.kind == FrameGraphResourceKind::DepthStencil;
 	const auto& allocationPlan = transientPlan.physicalAllocation;
+	const auto& texture = allocationPlan.textureResourceDesc;
+	const std::wstring debugName = BuildWideDebugName(transientPlan.debugName, bDepthStencil ? L"FG_DepthTransient" : L"FG_ColorTransient");
 
 	const RhiTransientTextureAllocationDesc allocationDesc{
-	    .ResourceDesc = allocationPlan.textureResourceDesc,
-	    .ClearValue = allocationPlan.bHasOptimizedClearValue ? allocationPlan.optimizedClearValue : RhiOptimizedClearValue{},
-	    .InitialState = allocationPlan.initialState};
+		.ResourceDesc = texture,
+		.ClearValue = allocationPlan.bHasOptimizedClearValue ? allocationPlan.optimizedClearValue : RhiOptimizedClearValue{},
+		.InitialState = allocationPlan.initialState
+	};
 
-	allocation.ownedResource = m_renderHardwareInterface.GetResourceService().CreateAliasingTextureResource(memoryBlock, allocationPlan.memoryBlockOffset, allocationDesc, debugName);
+	auto& resourceService = m_renderHardwareInterface.GetResourceService();
+	allocation.ownedResource = resourceService.CreateAliasingTextureResource(memoryBlock, allocationPlan.memoryBlockOffset, allocationDesc, debugName);
+	FrameGraphResourceAccess& access = allocation.Access;
+	access.resource = resourceService.GetResourceHandle(allocation.ownedResource);
 
-	allocation.Access.resource = m_renderHardwareInterface.GetResourceService().GetResourceHandle(allocation.ownedResource);
-}
-
-void FrameGraphTransientAllocator::CreateDepthStencilAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock)
-{
-	CreateTextureAllocation(allocation, transientPlan, memoryBlock, L"FG_DepthTransient");
-
-	const RhiResourceViewDesc depthStencilViewDesc = RhiResourceViewDesc::DepthStencil(allocation.Access.resource, transientPlan.textureDesc.format);
-	allocation.Access.depthStencilView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(depthStencilViewDesc);
-
-	if (RequiresShaderResourceView(transientPlan))
+	auto& descriptors = m_renderHardwareInterface.GetDescriptorService();
+	if (bDepthStencil)
 	{
-		const RhiResourceViewDesc shaderResourceViewDesc = RhiResourceViewDesc::TextureShaderResource(allocation.Access.resource, transientPlan.textureDesc.format);
-		allocation.Access.shaderResourceView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(shaderResourceViewDesc);
+		const auto view = RhiResourceViewDesc::DepthStencil(access.resource, texture.Format);
+		access.depthStencilView = descriptors.CreateResourceView(view);
 	}
-}
-
-void FrameGraphTransientAllocator::CreateColorAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock)
-{
-	CreateTextureAllocation(allocation, transientPlan, memoryBlock, L"FG_ColorTransient");
-
-	if (transientPlan.physicalAllocation.textureResourceDesc.bAllowRenderTarget)
+	else if (texture.bAllowRenderTarget)
 	{
-		const RhiResourceViewDesc renderTargetViewDesc = RhiResourceViewDesc::RenderTarget(allocation.Access.resource, transientPlan.textureDesc.format);
-		allocation.Access.renderTargetView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(renderTargetViewDesc);
+		const auto view = RhiResourceViewDesc::RenderTarget(access.resource, texture.Format);
+		access.renderTargetView = descriptors.CreateResourceView(view);
 	}
 
 	if (RequiresShaderResourceView(transientPlan))
 	{
-		const RhiResourceViewDesc shaderResourceViewDesc = RhiResourceViewDesc::TextureShaderResource(allocation.Access.resource, transientPlan.textureDesc.format);
-		allocation.Access.shaderResourceView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(shaderResourceViewDesc);
+		const auto view = RhiResourceViewDesc::TextureShaderResource(access.resource, texture.Format);
+		access.shaderResourceView = descriptors.CreateResourceView(view);
 	}
-
 	if (RequiresUnorderedAccessView(transientPlan))
 	{
-		const RhiResourceViewDesc unorderedAccessViewDesc = RhiResourceViewDesc::TextureUnorderedAccess(allocation.Access.resource, transientPlan.textureDesc.format);
-		allocation.Access.unorderedAccessView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(unorderedAccessViewDesc);
+		const auto view = RhiResourceViewDesc::TextureUnorderedAccess(access.resource, texture.Format);
+		access.unorderedAccessView = descriptors.CreateResourceView(view);
 	}
 }
 
 void FrameGraphTransientAllocator::CreateBufferAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock)
 {
-	const std::wstring debugName = BuildWideDebugName(transientPlan.bufferDesc.name, L"FG_BufferTransient");
+	const std::wstring debugName = BuildWideDebugName(transientPlan.debugName, L"FG_BufferTransient");
 	const auto& allocationPlan = transientPlan.physicalAllocation;
 	const RhiTransientBufferAllocationDesc allocationDesc{.ResourceDesc = allocationPlan.bufferResourceDesc, .InitialState = allocationPlan.initialState};
 
@@ -98,9 +83,9 @@ void FrameGraphTransientAllocator::CreateBufferAllocation(AllocationRecord& allo
 	if (RequiresShaderResourceView(transientPlan))
 	{
 		const RhiResourceViewDesc shaderResourceViewDesc = RhiResourceViewDesc::BufferShaderResource(
-		    allocation.Access.resource,
-		    transientPlan.bufferDesc.sizeInBytes,
-		    transientPlan.bufferDesc.strideInBytes);
+			allocation.Access.resource,
+			allocationPlan.bufferResourceDesc.SizeInBytes,
+			allocationPlan.bufferResourceDesc.StrideInBytes);
 
 		allocation.Access.shaderResourceView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(shaderResourceViewDesc);
 	}
@@ -108,9 +93,9 @@ void FrameGraphTransientAllocator::CreateBufferAllocation(AllocationRecord& allo
 	if (RequiresUnorderedAccessView(transientPlan))
 	{
 		const RhiResourceViewDesc unorderedAccessViewDesc = RhiResourceViewDesc::BufferUnorderedAccess(
-		    allocation.Access.resource,
-		    transientPlan.bufferDesc.sizeInBytes,
-		    transientPlan.bufferDesc.strideInBytes);
+			allocation.Access.resource,
+			allocationPlan.bufferResourceDesc.SizeInBytes,
+			allocationPlan.bufferResourceDesc.StrideInBytes);
 
 		allocation.Access.unorderedAccessView = m_renderHardwareInterface.GetDescriptorService().CreateResourceView(unorderedAccessViewDesc);
 	}

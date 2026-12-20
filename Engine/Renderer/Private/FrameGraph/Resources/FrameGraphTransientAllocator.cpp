@@ -12,7 +12,7 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogFrameGraphTransientAllocator, "Renderer.FrameGraph");
 
 FrameGraphTransientAllocator::FrameGraphTransientAllocator(RenderHardwareInterface& renderHardwareInterface) noexcept :
-    m_renderHardwareInterface(renderHardwareInterface)
+	m_renderHardwareInterface(renderHardwareInterface)
 {
 }
 
@@ -35,13 +35,14 @@ bool FrameGraphTransientAllocator::Prepare(const FrameGraphTransientPlan& plan) 
 	for (const FrameGraphTransientResourcePlan& resource : plan.resources)
 	{
 		planEntries.push_back(
-		    PlanEntry{
-		        .handle = resource.handle,
-		        .physicalBlockIndex = resource.physicalAllocation.physicalBlockIndex,
-		        .textureDesc = resource.physicalAllocation.textureResourceDesc,
-		        .bufferDesc = resource.physicalAllocation.bufferResourceDesc,
-		        .bRequiresShaderResourceView = RequiresShaderResourceView(resource),
-		        .bRequiresUnorderedAccessView = RequiresUnorderedAccessView(resource)});
+			PlanEntry{
+				.handle = resource.handle,
+				.physicalBlockIndex = resource.physicalAllocation.physicalBlockIndex,
+				.textureDesc = resource.physicalAllocation.textureResourceDesc,
+				.bufferDesc = resource.physicalAllocation.bufferResourceDesc,
+				.bRequiresShaderResourceView = RequiresShaderResourceView(resource),
+				.bRequiresUnorderedAccessView = RequiresUnorderedAccessView(resource)
+			});
 	}
 
 	if (planEntries == m_planEntries)
@@ -121,10 +122,10 @@ RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(c
 	const std::wstring debugName = L"FG_TransientBlock_" + std::to_wstring(blockIndex);
 
 	const RhiOwnedMemoryBlockHandle memoryBlock = m_renderHardwareInterface.GetResourceService().CreateTransientMemoryBlock(
-	    transientPlan.physicalAllocation.pool,
-	    transientPlan.physicalAllocation.sizeInBytes,
-	    transientPlan.physicalAllocation.alignment,
-	    debugName);
+		transientPlan.physicalAllocation.pool,
+		transientPlan.physicalAllocation.sizeInBytes,
+		transientPlan.physicalAllocation.alignment,
+		debugName);
 
 	m_memoryBlocks.push_back(MemoryBlockRecord{.physicalBlockIndex = blockIndex, .memoryBlock = memoryBlock});
 	return memoryBlock;
@@ -143,10 +144,8 @@ FrameGraphTransientAllocator::AllocationRecord FrameGraphTransientAllocator::Cre
 	switch (transientPlan.kind)
 	{
 		case FrameGraphResourceKind::DepthStencil:
-			CreateDepthStencilAllocation(allocation, transientPlan, memoryBlock);
-			break;
 		case FrameGraphResourceKind::ColorRenderTarget:
-			CreateColorAllocation(allocation, transientPlan, memoryBlock);
+			CreateTextureAllocation(allocation, transientPlan, memoryBlock);
 			break;
 		case FrameGraphResourceKind::Buffer:
 			CreateBufferAllocation(allocation, transientPlan, memoryBlock);

@@ -5,9 +5,7 @@
 #include "FrameGraph/Compiler/FrameGraphRecordingPlan.h"
 #include "FrameGraph/FrameGraphResourceTypes.h"
 #include "FrameGraph/PassResourceDeclaration.h"
-#include "FrameGraph/FrameGraphBufferDesc.h"
 #include "FrameGraph/FrameGraphResourceHandle.h"
-#include "FrameGraph/FrameGraphTextureDesc.h"
 #include "RHI/Public/Interop/ResourceState.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
@@ -138,8 +136,7 @@ struct FrameGraphTransientResourcePlan
 	};
 
 	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
-	FrameGraphTextureDesc textureDesc{};
-	FrameGraphBufferDesc bufferDesc{};
+	std::string debugName;
 	FrameGraphResourceKind kind = FrameGraphResourceKind::ColorRenderTarget;
 	PhysicalAllocationPlan physicalAllocation{};
 	FrameGraphTransientLifetime lifetime{};

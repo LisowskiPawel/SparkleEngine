@@ -109,9 +109,7 @@ void FrameGraph::BuildTransientMaterializationPlan(FrameGraphPlan& plan) const n
 	}
 }
 
-FrameGraphTransientResourcePlan FrameGraph::BuildTransientResourcePlan(
-	const FrameGraphResourceMetadata& resourceMetadata,
-	const FrameGraphPlan& plan) const noexcept
+FrameGraphTransientResourcePlan FrameGraph::BuildTransientResourcePlan(const FrameGraphResourceMetadata& resourceMetadata, const FrameGraphPlan& plan) const noexcept
 {
 	const bool bRequiresUnorderedAccess = RequiresUnorderedAccess(plan, resourceMetadata.handle);
 	const bool bRequiresRenderTarget = RequiresRenderTarget(plan, resourceMetadata.handle);
@@ -132,8 +130,7 @@ FrameGraphTransientResourcePlan FrameGraph::BuildTransientResourcePlan(
 
 	return FrameGraphTransientResourcePlan{
 		.handle = resourceMetadata.handle,
-		.textureDesc = resourceMetadata.textureDesc,
-		.bufferDesc = resourceMetadata.bufferDesc,
+		.debugName = resourceMetadata.debugName,
 		.kind = resourceMetadata.kind,
 		.physicalAllocation = FrameGraphTransientResourcePlan::PhysicalAllocationPlan{
 			.physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX,

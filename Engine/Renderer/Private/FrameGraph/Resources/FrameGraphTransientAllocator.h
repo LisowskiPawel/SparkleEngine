@@ -3,10 +3,8 @@
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
 #include "FrameGraph/FrameGraphResourceResolver.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
-#include "RHI/Public/Resources/RhiResourceView.h"
 
 #include <cstdint>
-#include <memory>
 #include <vector>
 
 class RenderHardwareInterface;
@@ -56,9 +54,7 @@ private:
 
 	static bool RequiresShaderResourceView(const FrameGraphTransientResourcePlan& transientPlan) noexcept;
 	static bool RequiresUnorderedAccessView(const FrameGraphTransientResourcePlan& transientPlan) noexcept;
-	void CreateTextureAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock, const wchar_t* defaultDebugName);
-	void CreateDepthStencilAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock);
-	void CreateColorAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock);
+	void CreateTextureAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock);
 	void CreateBufferAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, RhiOwnedMemoryBlockHandle memoryBlock);
 
 	void ReleaseAllocations() noexcept;
