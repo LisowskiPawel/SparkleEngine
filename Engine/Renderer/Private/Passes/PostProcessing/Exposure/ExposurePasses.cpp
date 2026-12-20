@@ -9,15 +9,16 @@
 
 void AddExposurePasses(FrameGraphBuilder& builder, const RenderFrame& frame, const RenderFrameGraphSettings& settings, const RenderFrameGraphResources& resources)
 {
-	ExposureMomentTexture moments;
+	const auto sceneColor = resources.Transient.Scene.SceneColor;
+	auto moments = FrameGraphTextureHandle::Invalid();
 	switch (settings.ExposureMeteringMethod)
 	{
 		case EngineExposureMeteringMethod::Histogram:
-			moments = AddExposureHistogramPasses(builder, settings.RenderExtent, resources);
+			moments = AddExposureHistogramPasses(builder, sceneColor, settings.RenderExtent);
 			break;
 
 		case EngineExposureMeteringMethod::DownsamplePyramid:
-			moments = AddExposureDownsamplePasses(builder, settings.RenderExtent, resources);
+			moments = AddExposureDownsamplePasses(builder, sceneColor, settings.RenderExtent);
 			break;
 		default:
 			throw Diagnostics::Error("Exposure graph construction received an invalid metering method.");

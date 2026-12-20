@@ -8,10 +8,10 @@
 #include "ShaderData/FrameUniformData.h"
 #include "View/RenderView.h"
 
-void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& frame, const ExposureMomentTexture& luminanceMoments, const RenderFrameGraphResources& resources)
+void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& frame, FrameGraphTextureHandle luminanceMoments, const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<ExposureCS>();
-	parameters->LuminanceMoments = builder.CreateSRV(luminanceMoments.Handle);
+	parameters->LuminanceMoments = builder.CreateSRV(luminanceMoments);
 	parameters->PreviousExposureTexture = builder.CreateSRV(resources.History.Exposure.Previous);
 	parameters->ExposureHistoryTexture = builder.CreateUAV(resources.History.Exposure.Current);
 	parameters->ExposureTexture = builder.CreateUAV(resources.Transient.Exposure);

@@ -2,9 +2,9 @@
 
 struct RenderFrame;
 
-#include "Passes/PostProcessing/Exposure/ExposureMeteringResources.h"
+#include "FrameGraph/FrameGraphTextureHandle.h"
 
 class FrameGraphBuilder;
 struct RenderFrameGraphResources;
 
-void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& frame, const ExposureMomentTexture& luminanceMoments, const RenderFrameGraphResources& resources);
+void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& frame, FrameGraphTextureHandle luminanceMoments, const RenderFrameGraphResources& resources);

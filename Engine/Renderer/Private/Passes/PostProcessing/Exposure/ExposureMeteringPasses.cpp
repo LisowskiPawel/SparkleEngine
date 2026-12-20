@@ -2,44 +2,81 @@
 #include "Passes/PostProcessing/Exposure/ExposureMeteringPasses.h"
 
 #include "Core/Public/Math/MathUtils.h"
-#include "Frame/Graph/RenderFrameGraphResources.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
-#include "Passes/PostProcessing/Exposure/ExposureHistogramPassDefinitions.h"
-#include "Passes/PostProcessing/Exposure/ExposureMomentPassDefinitions.h"
+#include "FrameGraph/FrameGraphBufferDesc.h"
+#include "FrameGraph/FrameGraphTextureDesc.h"
+#include "Passes/PostProcessing/Exposure/ExposureDownsampleSceneShader.h"
+#include "Passes/PostProcessing/Exposure/ExposureDownsampleTextureShader.h"
+#include "Passes/PostProcessing/Exposure/ExposureHistogramShaders.h"
 
 #include <algorithm>
+#include <string>
 
-ExposureMomentTexture AddExposureHistogramPasses(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
+static FrameGraphTextureHandle CreateExposureMomentTexture(FrameGraphBuilder& builder, std::string name, RenderViewportExtent extent)
 {
-	const auto histogram = CreateExposureHistogramBuffer(builder);
-	const auto moments = CreateExposureMomentTexture(builder, "ExposureHistogramMoments", 0u, 1u, 1u);
-	AddExposureHistogramClearPass(builder, histogram);
-	AddExposureHistogramBuildPass(builder, resources.Transient.Scene.SceneColor, sceneExtent, histogram);
-	AddExposureHistogramResolvePass(builder, histogram, moments);
+	const auto desc = FrameGraphTextureDesc::CreateColor(name, extent.Width, extent.Height, PixelFormat::R32G32B32A32_Float);
+	return builder.CreateTexture(desc);
+}
+
+FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraphBuilder& builder, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent)
+{
+	// Matches the fixed bin layout in ExposureHistogram.hlsli.
+	constexpr std::uint32_t histogramBinCount = 512u;
+	const auto desc = FrameGraphBufferDesc::Create("ExposureHistogram", histogramBinCount * sizeof(std::uint32_t), sizeof(std::uint32_t));
+	const auto histogram = builder.CreateBuffer(desc);
+	const auto moments = CreateExposureMomentTexture(builder, "ExposureHistogramMoments0", {1u, 1u});
+	constexpr auto queue = EFrameGraphQueuePreference::AsyncCompute;
+
+	auto& clear = builder.AllocParameters<ExposureHistogramClearCS>();
+	clear->HistogramCounts = builder.CreateUAV(histogram);
+	builder.Dispatch<ExposureHistogramClearCS>(clear, {1u, 1u, 1u}, queue);
+
+	auto& build = builder.AllocParameters<ExposureHistogramBuildCS>();
+	build->SceneColor = builder.CreateSRV(sceneColor);
+	build->HistogramCounts = builder.CreateUAV(histogram);
+	const auto groupsX = MathUtils::DivideRoundUp(extent.Width, 16u);
+	const auto groupsY = MathUtils::DivideRoundUp(extent.Height, 16u);
+	builder.Dispatch<ExposureHistogramBuildCS>(build, {groupsX, groupsY, 1u}, queue);
+
+	auto& resolve = builder.AllocParameters<ExposureHistogramResolveCS>();
+	resolve->HistogramCounts = builder.CreateSRV(histogram);
+	resolve->LuminanceMomentsOutput = builder.CreateUAV(moments);
+	builder.Dispatch<ExposureHistogramResolveCS>(resolve, {1u, 1u, 1u}, queue);
 	return moments;
 }
 
-ExposureMomentTexture AddExposureDownsamplePasses(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
+static RenderViewportExtent NextMomentExtent(RenderViewportExtent extent)
 {
-	const std::uint32_t initialHalfWidth = MathUtils::DivideRoundUp(sceneExtent.Width, 2u);
-	const std::uint32_t initialHalfHeight = MathUtils::DivideRoundUp(sceneExtent.Height, 2u);
-	const std::uint32_t width = (std::max) (initialHalfWidth, 1u);
-	const std::uint32_t height = (std::max) (initialHalfHeight, 1u);
-	ExposureMomentTexture current = CreateExposureMomentTexture(builder, "ExposureDownsampleMoments", 0u, width, height);
-	AddExposureSceneDownsamplePass(builder, resources.Transient.Scene.SceneColor, current);
+	const auto width = (std::max) (MathUtils::DivideRoundUp(extent.Width, 2u), 1u);
+	const auto height = (std::max) (MathUtils::DivideRoundUp(extent.Height, 2u), 1u);
+	return {.Width = width, .Height = height};
+}
 
-	std::uint32_t level = 1u;
-	while (current.Width > 1u || current.Height > 1u)
+static ComputeDispatchDesc GetDownsampleGroups(RenderViewportExtent extent)
+{
+	return {MathUtils::DivideRoundUp(extent.Width, 8u), MathUtils::DivideRoundUp(extent.Height, 8u), 1u};
+}
+
+FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraphBuilder& builder, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent)
+{
+	constexpr auto queue = EFrameGraphQueuePreference::AsyncCompute;
+	auto momentExtent = NextMomentExtent(extent);
+	auto moments = CreateExposureMomentTexture(builder, "ExposureDownsampleMoments0", momentExtent);
+
+	auto& seed = builder.AllocParameters<ExposureDownsampleSceneCS>();
+	seed->SceneColor = builder.CreateSRV(sceneColor);
+	seed->LuminanceMomentsOutput = builder.CreateUAV(moments);
+	builder.Dispatch<ExposureDownsampleSceneCS>(seed, GetDownsampleGroups(momentExtent), queue);
+
+	for (std::uint32_t level = 1u; momentExtent.Width > 1u || momentExtent.Height > 1u; ++level)
 	{
-		const std::uint32_t halfWidth = MathUtils::DivideRoundUp(current.Width, 2u);
-		const std::uint32_t halfHeight = MathUtils::DivideRoundUp(current.Height, 2u);
-		const std::uint32_t nextWidth = (std::max) (halfWidth, 1u);
-		const std::uint32_t nextHeight = (std::max) (halfHeight, 1u);
-		ExposureMomentTexture next = CreateExposureMomentTexture(builder, "ExposureDownsampleMoments", level, nextWidth, nextHeight);
-		AddExposureTextureDownsamplePass(builder, current, next);
-		current = next;
-		++level;
+		momentExtent = NextMomentExtent(momentExtent);
+		const auto next = CreateExposureMomentTexture(builder, "ExposureDownsampleMoments" + std::to_string(level), momentExtent);
+		auto& reduce = builder.AllocParameters<ExposureDownsampleTextureCS>();
+		reduce->LuminanceMomentsInput = builder.CreateSRV(moments);
+		reduce->LuminanceMomentsOutput = builder.CreateUAV(next);
+		builder.Dispatch<ExposureDownsampleTextureCS>(reduce, GetDownsampleGroups(momentExtent), queue);
+		moments = next;
 	}
-
-	return current;
+	return moments;
 }
