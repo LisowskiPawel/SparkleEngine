@@ -39,27 +39,9 @@ void D3D12RenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRayT
 	TrackResource(geometry.VertexBuffer.Resource);
 	TrackResource(geometry.IndexBuffer.Resource);
 
-	D3D12_RAYTRACING_GEOMETRY_DESC nativeGeometry{};
-	nativeGeometry.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
-	nativeGeometry.Flags = geometry.bOpaque ? D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE : D3D12_RAYTRACING_GEOMETRY_FLAG_NONE;
-	nativeGeometry.Triangles.Transform3x4 = 0;
-	nativeGeometry.Triangles.IndexFormat = D3D12TypeConversions::ToIndexFormat(geometry.IndexFormat);
-	nativeGeometry.Triangles.VertexFormat = DXGI_FORMAT_R32G32B32_FLOAT;
-	nativeGeometry.Triangles.IndexCount = geometry.IndexCount;
-	nativeGeometry.Triangles.VertexCount = geometry.VertexCount;
-	nativeGeometry.Triangles.IndexBuffer = indexBufferAddress;
-	nativeGeometry.Triangles.VertexBuffer.StartAddress = vertexBufferAddress;
-	nativeGeometry.Triangles.VertexBuffer.StrideInBytes = geometry.VertexStrideInBytes;
-
-	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs{};
-	inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
-	inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
-	inputs.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
-	inputs.NumDescs = 1;
-	inputs.pGeometryDescs = &nativeGeometry;
-
+	const auto nativeGeometry = D3D12TypeConversions::BuildTriangleGeometry(geometry, vertexBufferAddress, indexBufferAddress);
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc{};
-	buildDesc.Inputs = inputs;
+	buildDesc.Inputs = D3D12TypeConversions::BuildBlasInputs(nativeGeometry);
 	buildDesc.ScratchAccelerationStructureData = scratchGpuAddress;
 	buildDesc.DestAccelerationStructureData = resultGpuAddress;
 	m_commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
@@ -72,34 +54,19 @@ D3D12_GPU_VIRTUAL_ADDRESS D3D12RenderCommandList::ResolveRayTracingBufferAddress
 }
 
 void D3D12RenderCommandList::BuildTlas(
-    RhiGpuVirtualAddress instanceDescsGpuAddress,
-    std::uint32_t instanceCount,
-    RhiGpuVirtualAddress scratchGpuAddress,
-    RhiGpuVirtualAddress resultGpuAddress,
-    ERhiTlasBuildMode buildMode) noexcept
+	RhiGpuVirtualAddress instanceDescsGpuAddress,
+	std::uint32_t instanceCount,
+	RhiGpuVirtualAddress scratchGpuAddress,
+	RhiGpuVirtualAddress resultGpuAddress,
+	ERhiTlasBuildMode buildMode) noexcept
 {
 	if (instanceDescsGpuAddress == 0 || scratchGpuAddress == 0 || resultGpuAddress == 0)
 	{
 		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 TLAS build received an empty GPU address.");
 	}
 
-	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs{};
-	inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
-	inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
-	inputs.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
-	if (buildMode != ERhiTlasBuildMode::Build)
-	{
-		inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE;
-	}
-	if (buildMode == ERhiTlasBuildMode::Update)
-	{
-		inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE;
-	}
-	inputs.NumDescs = instanceCount;
-	inputs.InstanceDescs = instanceDescsGpuAddress;
-
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc{};
-	buildDesc.Inputs = inputs;
+	buildDesc.Inputs = D3D12TypeConversions::BuildTlasInputs(instanceCount, buildMode, instanceDescsGpuAddress);
 	buildDesc.ScratchAccelerationStructureData = scratchGpuAddress;
 	buildDesc.DestAccelerationStructureData = resultGpuAddress;
 	buildDesc.SourceAccelerationStructureData = buildMode == ERhiTlasBuildMode::Update ? resultGpuAddress : 0;
@@ -131,19 +98,22 @@ void D3D12RenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 	nativeDesc.RayGenerationShaderRecord = D3D12_GPU_VIRTUAL_ADDRESS_RANGE{.StartAddress = address(desc.RayGeneration), .SizeInBytes = desc.RayGeneration.SizeInBytes};
 
 	nativeDesc.MissShaderTable = D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE{
-	    .StartAddress = desc.Miss.SizeInBytes != 0 ? address(desc.Miss) : 0,
-	    .SizeInBytes = desc.Miss.SizeInBytes,
-	    .StrideInBytes = desc.Miss.StrideInBytes};
+		.StartAddress = desc.Miss.SizeInBytes != 0 ? address(desc.Miss) : 0,
+		.SizeInBytes = desc.Miss.SizeInBytes,
+		.StrideInBytes = desc.Miss.StrideInBytes
+	};
 
 	nativeDesc.HitGroupTable = D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE{
-	    .StartAddress = desc.HitGroup.SizeInBytes != 0 ? address(desc.HitGroup) : 0,
-	    .SizeInBytes = desc.HitGroup.SizeInBytes,
-	    .StrideInBytes = desc.HitGroup.StrideInBytes};
+		.StartAddress = desc.HitGroup.SizeInBytes != 0 ? address(desc.HitGroup) : 0,
+		.SizeInBytes = desc.HitGroup.SizeInBytes,
+		.StrideInBytes = desc.HitGroup.StrideInBytes
+	};
 
 	nativeDesc.CallableShaderTable = D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE{
-	    .StartAddress = desc.Callable.SizeInBytes != 0 ? address(desc.Callable) : 0,
-	    .SizeInBytes = desc.Callable.SizeInBytes,
-	    .StrideInBytes = desc.Callable.StrideInBytes};
+		.StartAddress = desc.Callable.SizeInBytes != 0 ? address(desc.Callable) : 0,
+		.SizeInBytes = desc.Callable.SizeInBytes,
+		.StrideInBytes = desc.Callable.StrideInBytes
+	};
 
 	nativeDesc.Width = desc.Width;
 	nativeDesc.Height = desc.Height;

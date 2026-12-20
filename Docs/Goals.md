@@ -103,7 +103,20 @@ Open each case with the result, problem, constraints, personal contribution, bas
 | Reviewer running the portfolio | 30 minutes | Quick Start, map selection, Editor/Game controls, supported effects/options, expected results and troubleshooting; no development setup |
 | Reviewer inspecting the code | As needed | Matching source, application entry points, module ownership/data flow and explanations of important decisions; no requirement to build |
 
-Prepare a landing/Quick Start page, concise architecture guide, matching source links and selected code/capture/result explanations. Your own build/cook commands remain documented separately. A reviewer can assess the prepared walkthrough and source without taking part in development or future research.
+### Portfolio presentation success criteria
+
+Use the [portfolio presentation reference](References.md#portfolio-presentation-examples) to shape how reviewers see,
+try and inspect the selected work.
+
+- **See what SparkleEngine delivers.** The landing page opens with representative captures from the selected Showcase
+  scenes and explains what each demonstrates. Identify the scene and relevant API, settings and build. Credit the assets
+  and disclose known limitations that affect what the reviewer sees.
+- **Try the demonstrated result.** Quick Start takes the reviewer from the prepared workspace through Launcher to a
+  supplied scene in Editor or Game. State prerequisites, the expected result, the controls needed to inspect it and how
+  to recover from common failures. Keep maintainer build and cook instructions separately accessible.
+- **Inspect the work behind the result.** Link the matching source and a concise architecture walkthrough. Connect the
+  selected captures to the relevant case, personal contribution, measured or checked evidence and its limits. A reviewer
+  can follow one result from the landing page to the running scene and the source that produced it.
 
 ## Review and transfer
 

@@ -2,15 +2,14 @@
 
 #include "Formats/CompareOp.h"
 #include "Formats/PixelFormat.h"
-#include "Device/RenderHardwareInterface.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/Interop/ResourceState.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
+#include "RHI/Public/RayTracing/RhiTlasDesc.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <d3d12.h>
-#include <dxgi1_6.h>
 
 class D3D12TypeConversions final
 {
@@ -26,6 +25,15 @@ public:
 	static D3D12_RESOURCE_STATES ToResourceStates(ResourceState state) noexcept;
 	static D3D12_PRIMITIVE_TOPOLOGY ToPrimitiveTopology(RhiPrimitiveTopology topology) noexcept;
 	static DXGI_FORMAT ToIndexFormat(RhiIndexFormat format) noexcept;
+	static D3D12_RAYTRACING_GEOMETRY_DESC BuildTriangleGeometry(
+		const RhiRayTracingGeometryDesc& geometry,
+		D3D12_GPU_VIRTUAL_ADDRESS vertices = 0,
+		D3D12_GPU_VIRTUAL_ADDRESS indices = 0) noexcept;
+	static D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS BuildBlasInputs(const D3D12_RAYTRACING_GEOMETRY_DESC& geometry) noexcept;
+	static D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS BuildTlasInputs(
+		std::uint32_t count,
+		ERhiTlasBuildMode mode,
+		D3D12_GPU_VIRTUAL_ADDRESS instances = 0) noexcept;
 	static D3D12_RESOURCE_DESC BuildTextureResourceDesc(const RhiTextureResourceDesc& desc) noexcept;
 	static D3D12_RESOURCE_DESC BuildBufferResourceDesc(const RhiBufferResourceDesc& desc) noexcept;
 	static D3D12_CLEAR_VALUE BuildClearValue(const RhiOptimizedClearValue& clearValue) noexcept;

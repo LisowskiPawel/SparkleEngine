@@ -245,6 +245,56 @@ D3D12_RESOURCE_DESC D3D12TypeConversions::BuildTextureResourceDesc(const RhiText
 	return resourceDesc;
 }
 
+D3D12_RAYTRACING_GEOMETRY_DESC D3D12TypeConversions::BuildTriangleGeometry(
+	const RhiRayTracingGeometryDesc& geometry,
+	D3D12_GPU_VIRTUAL_ADDRESS vertices,
+	D3D12_GPU_VIRTUAL_ADDRESS indices) noexcept
+{
+	D3D12_RAYTRACING_GEOMETRY_DESC native{};
+	native.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
+	native.Flags = geometry.bOpaque ? D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE : D3D12_RAYTRACING_GEOMETRY_FLAG_NONE;
+	native.Triangles.IndexFormat = ToIndexFormat(geometry.IndexFormat);
+	native.Triangles.VertexFormat = DXGI_FORMAT_R32G32B32_FLOAT;
+	native.Triangles.IndexCount = geometry.IndexCount;
+	native.Triangles.VertexCount = geometry.VertexCount;
+	native.Triangles.IndexBuffer = indices;
+	native.Triangles.VertexBuffer = {.StartAddress = vertices, .StrideInBytes = geometry.VertexStrideInBytes};
+	return native;
+}
+
+D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS D3D12TypeConversions::BuildBlasInputs(const D3D12_RAYTRACING_GEOMETRY_DESC& geometry) noexcept
+{
+	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs{};
+	inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
+	inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
+	inputs.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
+	inputs.NumDescs = 1;
+	inputs.pGeometryDescs = &geometry;
+	return inputs;
+}
+
+D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS D3D12TypeConversions::BuildTlasInputs(
+	std::uint32_t count,
+	ERhiTlasBuildMode mode,
+	D3D12_GPU_VIRTUAL_ADDRESS instances) noexcept
+{
+	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs{};
+	inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
+	inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
+	inputs.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
+	if (mode != ERhiTlasBuildMode::Build)
+	{
+		inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE;
+	}
+	if (mode == ERhiTlasBuildMode::Update)
+	{
+		inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE;
+	}
+	inputs.NumDescs = count;
+	inputs.InstanceDescs = instances;
+	return inputs;
+}
+
 D3D12_RESOURCE_DESC D3D12TypeConversions::BuildBufferResourceDesc(const RhiBufferResourceDesc& desc) noexcept
 {
 	D3D12_RESOURCE_DESC resourceDesc{};

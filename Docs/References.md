@@ -10,6 +10,7 @@ Sources behind the project guides, including dated role and professional studies
 - [Integration precedents](#integration-precedents), [tools and APIs](#tools-and-apis), [pipeline automation](#pipeline-automation) and [code style](#code-style)
 - [Role and professional sources](#role-sources)
 - [Documentation examples](#documentation-examples)
+- [Portfolio presentation examples](#portfolio-presentation-examples)
 
 ## Rendering research
 
@@ -153,3 +154,17 @@ The [career and portfolio study](Studies/CareerAndPortfolio.md) preserves dated 
 - [SHaRC overview](https://github.com/NVIDIA-RTX/SHARC/blob/main/README.md) and [Integration](https://github.com/NVIDIA-RTX/SHARC/blob/main/docs/Integration.md): minimal introduction, actionable integration, focused technical detail.
 - [RTXDI README](https://github.com/NVIDIA-RTX/RTXDI/blob/main/README.md): direct build/run instructions, explicit known issues and a linked integration guide.
 - [NRD README](https://github.com/NVIDIA-RTX/NRD/blob/master/README.md): substantial technical knowledge can stay in one navigable guide.
+
+## Portfolio presentation examples
+
+**PrismRT** is a path tracer whose release shows how much a focused rendering project can communicate with a short
+introduction, a curated gallery and a clear way to try the work. The gallery documents render settings, denoising and
+scene credits where applicable. The README routes readers to downloads, Quickstart and known
+limitations. [Repository](https://github.com/joaovbs96/prism-rt) · [Gallery](https://joaovbs96.github.io/prism-rt/gallery/) · [Quickstart](https://joaovbs96.github.io/prism-rt/quickstart/) · [Known limitations](https://joaovbs96.github.io/prism-rt/roadmap/)
+
+Use PrismRT to judge the scale and clarity of a finished showcase and to develop
+the [portfolio presentation](Goals.md#portfolio-presentation-success-criteria). Use
+the [target persona](Goals.md#target-persona), [roadmap](Roadmap.md)
+and [scope decisions](Implementation/PortfolioScopeDecisions.md) to choose priorities and capabilities. Use the
+existing [rendering research](#rendering-research), [integration precedents](#integration-precedents)
+and [code style guidance](#code-style) for technical decisions.

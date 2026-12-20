@@ -1,5 +1,3 @@
-#include "Vulkan/VulkanPCH.h"
-
 #include "Vulkan/RayTracing/VulkanTlasServices.h"
 
 #include "Memory/RhiMemoryTypes.h"
@@ -37,8 +35,8 @@ public:
 };
 
 VulkanTlasServices::VulkanTlasServices(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
-    m_rhi(&rhi),
-    m_memoryAllocator(&memoryAllocator)
+	m_rhi(&rhi),
+	m_memoryAllocator(&memoryAllocator)
 {
 }
 
@@ -51,44 +49,20 @@ RhiRayTracingAccelerationStructurePrebuildInfo VulkanTlasServices::GetTlasPrebui
 	{
 		return {};
 	}
-	const std::uint32_t instanceCapacity = (std::max) (instanceCount, 1u);
+	const std::uint32_t instanceCapacity = (std::max)(instanceCount, 1u);
 
-	const VkAccelerationStructureGeometryInstancesDataKHR instances{
-	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR,
-	    .pNext = nullptr,
-	    .arrayOfPointers = VK_FALSE,
-	    .data = VkDeviceOrHostAddressConstKHR{.deviceAddress = 0}};
-
-	const VkAccelerationStructureGeometryKHR geometry{
-	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
-	    .pNext = nullptr,
-	    .geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR,
-	    .geometry = VkAccelerationStructureGeometryDataKHR{.instances = instances},
-	    .flags = VK_GEOMETRY_OPAQUE_BIT_KHR};
-
-	const VkBuildAccelerationStructureFlagsKHR nativeBuildFlags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR
-	    | (HasFlag(buildFlags, ERhiTlasBuildFlags::AllowUpdate) ? VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR : static_cast<VkBuildAccelerationStructureFlagsKHR>(0));
-
-	const VkAccelerationStructureBuildGeometryInfoKHR buildInfo{
-	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
-	    .pNext = nullptr,
-	    .type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR,
-	    .flags = nativeBuildFlags,
-	    .mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
-	    .srcAccelerationStructure = VK_NULL_HANDLE,
-	    .dstAccelerationStructure = VK_NULL_HANDLE,
-	    .geometryCount = 1,
-	    .pGeometries = &geometry,
-	    .ppGeometries = nullptr,
-	    .scratchData = VkDeviceOrHostAddressKHR{.deviceAddress = 0}};
+	const auto geometry = VulkanTypeConversions::BuildInstanceGeometry();
+	const auto mode = HasFlag(buildFlags, ERhiTlasBuildFlags::AllowUpdate) ? ERhiTlasBuildMode::BuildAllowUpdate : ERhiTlasBuildMode::Build;
+	const auto buildInfo = VulkanTypeConversions::BuildAccelerationStructureInfo(geometry, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, mode);
 
 	VkAccelerationStructureBuildSizesInfoKHR nativeInfo{.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
 	m_rhi->GetAccelerationStructureBuildSizes()(m_rhi->GetDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &instanceCapacity, &nativeInfo);
 
 	return RhiRayTracingAccelerationStructurePrebuildInfo{
-	    .ResultDataMaxSizeInBytes = nativeInfo.accelerationStructureSize,
-	    .ScratchDataSizeInBytes = nativeInfo.buildScratchSize,
-	    .UpdateScratchDataSizeInBytes = nativeInfo.updateScratchSize};
+		.ResultDataMaxSizeInBytes = nativeInfo.accelerationStructureSize,
+		.ScratchDataSizeInBytes = nativeInfo.buildScratchSize,
+		.UpdateScratchDataSizeInBytes = nativeInfo.updateScratchSize
+	};
 }
 
 RhiOwnedResourceHandle VulkanTlasServices::CreateTlasInstanceBuffer(const RhiRayTracingInstanceDesc* instances, std::uint32_t instanceCount, std::wstring_view debugName)
@@ -102,7 +76,7 @@ RhiOwnedResourceHandle VulkanTlasServices::CreateTlasInstanceBuffer(const RhiRay
 		return {};
 	}
 
-	std::vector<VkAccelerationStructureInstanceKHR> nativeInstances((std::max) (instanceCount, 1u));
+	std::vector<VkAccelerationStructureInstanceKHR> nativeInstances((std::max)(instanceCount, 1u));
 	for (std::uint32_t instanceIndex = 0; instanceIndex < instanceCount; ++instanceIndex)
 	{
 		const RhiRayTracingInstanceDesc& source = instances[instanceIndex];
@@ -122,14 +96,14 @@ RhiOwnedResourceHandle VulkanTlasServices::CreateTlasInstanceBuffer(const RhiRay
 	const RhiBufferResourceDesc desc{.SizeInBytes = sizeInBytes};
 
 	const VkBufferCreateInfo bufferCreateInfo = VulkanTypeConversions::BuildBufferCreateInfo(
-	    desc,
-	    VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
+		desc,
+		VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
 
 	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator->CreateBuffer(
-	    bufferCreateInfo,
-	    RhiMemoryCategory::RayTracing,
-	    RhiMemoryResidencyClass::HostUpload,
-	    debugName.empty() ? L"RayTracingTlasInstanceBuffer" : debugName);
+		bufferCreateInfo,
+		RhiMemoryCategory::RayTracing,
+		RhiMemoryResidencyClass::HostUpload,
+		debugName.empty() ? L"RayTracingTlasInstanceBuffer" : debugName);
 
 	const bool bInstanceBufferAvailable = record != nullptr && record->Buffer != VK_NULL_HANDLE;
 	const bool bInstancesWritten = bInstanceBufferAvailable && m_memoryAllocator->WriteAllocation(*record, nativeInstances.data(), static_cast<std::size_t>(sizeInBytes));

@@ -3,7 +3,7 @@
 #include "Formats/PixelFormat.h"
 #include "Interop/ResourceState.h"
 #include "Pipeline/RhiPipelineDesc.h"
-#include "RayTracing/RhiRayTracingDesc.h"
+#include "RayTracing/RhiTlasDesc.h"
 #include "Resources/RhiResourceDesc.h"
 #include "Shaders/ShaderStage.h"
 #include "Vulkan/VulkanIncludes.h"
@@ -22,6 +22,17 @@ public:
 
 	static VkFormat ToVkFormat(PixelFormat format) noexcept;
 	static VkIndexType ToVkIndexType(RhiIndexFormat format) noexcept;
+	static VkAccelerationStructureGeometryKHR BuildTriangleGeometry(
+		const RhiRayTracingGeometryDesc& geometry,
+		VkDeviceAddress vertices = 0,
+		VkDeviceAddress indices = 0) noexcept;
+	static VkAccelerationStructureGeometryKHR BuildInstanceGeometry(VkDeviceAddress instances = 0) noexcept;
+	static VkAccelerationStructureBuildGeometryInfoKHR BuildAccelerationStructureInfo(
+		const VkAccelerationStructureGeometryKHR& geometry,
+		VkAccelerationStructureTypeKHR type,
+		ERhiTlasBuildMode mode = ERhiTlasBuildMode::Build,
+		VkAccelerationStructureKHR destination = VK_NULL_HANDLE,
+		VkDeviceAddress scratch = 0) noexcept;
 	static VkCompareOp ToVkCompareOp(CompareOp op) noexcept;
 	static VkStencilOp ToVkStencilOp(RhiStencilOp op) noexcept;
 	static VkCullModeFlags ToVkCullModeFlags(ERhiCullMode cullMode) noexcept;

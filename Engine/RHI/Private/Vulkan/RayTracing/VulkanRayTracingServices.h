@@ -1,7 +1,5 @@
 #pragma once
 
-#include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
-
 #include "RayTracing/RhiRayTracingService.h"
 #include "Vulkan/RayTracing/VulkanTlasServices.h"
 #include "Vulkan/VulkanIncludes.h"
@@ -27,7 +25,6 @@ public:
 
 private:
 	static VkAccelerationStructureTypeKHR ToVkAccelerationStructureType(ERhiRayTracingAccelerationStructureType type) noexcept;
-	static VkAccelerationStructureGeometryKHR BuildBottomLevelGeometry(const RhiRayTracingGeometryDesc& geometry) noexcept;
 
 	VulkanRhi* m_rhi = nullptr;
 	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;

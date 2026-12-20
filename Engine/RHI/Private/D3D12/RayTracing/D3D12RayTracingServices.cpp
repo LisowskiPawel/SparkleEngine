@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "D3D12/RayTracing/D3D12RayTracingServices.h"
 #include "D3D12/RayTracing/D3D12RayTracingShaderTable.h"
 
@@ -11,7 +9,6 @@
 #include "D3D12/Resources/D3D12ResourceService.h"
 #include "Validation/RhiContract.h"
 
-#include <cstring>
 #include <d3d12.h>
 #include <memory>
 #include <string>
@@ -25,10 +22,10 @@ namespace D3D12RayTracingText
 }
 
 D3D12RayTracingServices::D3D12RayTracingServices(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator, D3D12ResourceService& resourceService) noexcept :
-    m_rhi(&rhi),
-    m_memoryAllocator(&memoryAllocator),
-    m_resourceService(&resourceService),
-    m_tlasServices(rhi, memoryAllocator)
+	m_rhi(&rhi),
+	m_memoryAllocator(&memoryAllocator),
+	m_resourceService(&resourceService),
+	m_tlasServices(rhi, memoryAllocator)
 {
 }
 
@@ -52,32 +49,16 @@ RhiRayTracingAccelerationStructurePrebuildInfo D3D12RayTracingServices::GetBotto
 		return {};
 	}
 
-	D3D12_RAYTRACING_GEOMETRY_DESC nativeGeometry{};
-	nativeGeometry.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
-	nativeGeometry.Flags = geometry.bOpaque ? D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE : D3D12_RAYTRACING_GEOMETRY_FLAG_NONE;
-	nativeGeometry.Triangles.Transform3x4 = 0;
-	nativeGeometry.Triangles.IndexFormat = D3D12TypeConversions::ToIndexFormat(geometry.IndexFormat);
-	nativeGeometry.Triangles.VertexFormat = DXGI_FORMAT_R32G32B32_FLOAT;
-	nativeGeometry.Triangles.IndexCount = geometry.IndexCount;
-	nativeGeometry.Triangles.VertexCount = geometry.VertexCount;
-	nativeGeometry.Triangles.IndexBuffer = 0;
-	nativeGeometry.Triangles.VertexBuffer.StartAddress = 0;
-	nativeGeometry.Triangles.VertexBuffer.StrideInBytes = geometry.VertexStrideInBytes;
-
-	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs{};
-	inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
-	inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
-	inputs.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
-	inputs.NumDescs = 1;
-	inputs.pGeometryDescs = &nativeGeometry;
-
+	const auto nativeGeometry = D3D12TypeConversions::BuildTriangleGeometry(geometry);
+	const auto inputs = D3D12TypeConversions::BuildBlasInputs(nativeGeometry);
 	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO nativeInfo{};
 	m_rhi->GetDevice()->GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &nativeInfo);
 
 	RhiRayTracingAccelerationStructurePrebuildInfo prebuildInfo{
-	    .ResultDataMaxSizeInBytes = nativeInfo.ResultDataMaxSizeInBytes,
-	    .ScratchDataSizeInBytes = nativeInfo.ScratchDataSizeInBytes,
-	    .UpdateScratchDataSizeInBytes = nativeInfo.UpdateScratchDataSizeInBytes};
+		.ResultDataMaxSizeInBytes = nativeInfo.ResultDataMaxSizeInBytes,
+		.ScratchDataSizeInBytes = nativeInfo.ScratchDataSizeInBytes,
+		.UpdateScratchDataSizeInBytes = nativeInfo.UpdateScratchDataSizeInBytes
+	};
 
 	return prebuildInfo;
 }
@@ -97,11 +78,11 @@ RhiOwnedResourceHandle D3D12RayTracingServices::CreateRayTracingScratchBuffer(st
 	const std::wstring ownedDebugName = D3D12RayTracingText::MakeDebugName(debugName, L"RayTracingScratch");
 
 	std::unique_ptr<D3D12GpuAllocationRecord> ownedRecord = m_memoryAllocator->CreateBuffer(
-	    resourceDesc,
-	    D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-	    RhiMemoryCategory::RayTracing,
-	    RhiMemoryResidencyClass::DeviceLocal,
-	    ownedDebugName);
+		resourceDesc,
+		D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+		RhiMemoryCategory::RayTracing,
+		RhiMemoryResidencyClass::DeviceLocal,
+		ownedDebugName);
 
 	return ownedRecord != nullptr ? MakeD3D12OwnedResourceHandle(std::move(ownedRecord)) : RhiOwnedResourceHandle{};
 }
@@ -120,11 +101,11 @@ RhiOwnedResourceHandle D3D12RayTracingServices::CreateRayTracingAccelerationStru
 	const std::wstring ownedDebugName = D3D12RayTracingText::MakeDebugName(debugName, L"RayTracingAccelerationStructure");
 
 	std::unique_ptr<D3D12GpuAllocationRecord> ownedRecord = m_memoryAllocator->CreateBuffer(
-	    resourceDesc,
-	    D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE,
-	    RhiMemoryCategory::RayTracing,
-	    RhiMemoryResidencyClass::DeviceLocal,
-	    ownedDebugName);
+		resourceDesc,
+		D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE,
+		RhiMemoryCategory::RayTracing,
+		RhiMemoryResidencyClass::DeviceLocal,
+		ownedDebugName);
 
 	return ownedRecord != nullptr ? MakeD3D12OwnedResourceHandle(std::move(ownedRecord)) : RhiOwnedResourceHandle{};
 }

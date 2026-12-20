@@ -21,19 +21,5 @@ namespace BRDF
 			const float ratio = alpha / denominator;
 			return ratio * ratio * INV_PI;
 		}
-
-		float Beckmann(float NoH, float alpha)
-		{
-			const float NoH2 = NoH * NoH;
-			const float a2NoH2 = alpha * alpha * NoH2;
-			const float denominator = a2NoH2 * NoH2;
-			if (NoH <= 0.0f || denominator <= 0.0f)
-			{
-				return 0.0f;
-			}
-
-			const float exponent = (NoH2 - 1.0f) / a2NoH2;
-			return exp(exponent) * INV_PI / denominator;
-		}
 	}
 }

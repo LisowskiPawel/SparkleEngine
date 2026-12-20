@@ -14,11 +14,6 @@ namespace MaterialTextures
 	static const uint AddressClampToEdge = 1u;
 	static const uint AddressMirroredRepeat = 2u;
 
-	uint DecodeAddressMode(uint mode)
-	{
-		return mode <= AddressMirroredRepeat ? mode : AddressRepeat;
-	}
-
 	float2 TransformUv(float2 uv, MaterialTextureMappingData mapping)
 	{
 		const float4 uvLinear = mapping.UvLinear;

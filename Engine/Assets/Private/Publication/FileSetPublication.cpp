@@ -30,14 +30,14 @@ namespace Files
 			}
 		}
 
-		const FilePublication& Reserve(const FilePublication& file, bool bOwnsStaging)
+		const FilePublication& ReserveStagedFile(const FilePublication& file)
 		{
 			if (bFinished)
 			{
 				throw Diagnostics::Error("Publication already finished.");
 			}
 			auto replacement = ReserveFileSetPath(file, Roots, ReservedPaths);
-			replacement.bOwnsStaging = bOwnsStaging;
+			replacement.bOwnsStaging = true;
 			Replacements.push_back(std::move(replacement));
 			return Replacements.back().File;
 		}
@@ -67,17 +67,28 @@ namespace Files
 
 	FilePublication FileSetPublisher::StageFile(const std::filesystem::path& output)
 	{
-		const auto& file = m_implementation->Reserve({BuildTemporaryPath(output, ".cook-generation"), output}, true);
+		const auto& file = m_implementation->ReserveStagedFile({BuildTemporaryPath(output, ".cook-generation"), output});
 		CleanupTemporaryFile(file.StagedPath);
 		return file;
 	}
 
 	void FileSetPublisher::ReservePreparedFiles(std::span<const FilePublication> files)
 	{
+		auto& publisher = *m_implementation;
+		if (publisher.bFinished || !publisher.Replacements.empty())
+		{
+			throw Diagnostics::Error("Producer-owned paths require an unused publication.");
+		}
+
+		auto reservedPaths = publisher.ReservedPaths;
+		std::vector<FileSetReplacement> replacements;
+		replacements.reserve(files.size());
 		for (const auto& file : files)
 		{
-			m_implementation->Reserve(file, false);
+			replacements.push_back(ReserveFileSetPath(file, publisher.Roots, reservedPaths));
 		}
+		publisher.ReservedPaths = std::move(reservedPaths);
+		publisher.Replacements = std::move(replacements);
 	}
 
 	static void RecoverPublication(std::span<const FileSetReplacement> replacements, std::span<const std::filesystem::path> roots, const std::exception& failure)
