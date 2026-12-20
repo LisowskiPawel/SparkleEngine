@@ -128,6 +128,7 @@ public:
 		RhiResourceViewHandle shaderResourceView,
 		const FrameGraphTextureDesc& desc,
 		ResourceState currentState = ResourceState::Common) noexcept;
+	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiResourceHandle resource, ResourceState currentState) noexcept;
 	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, const FrameGraphBufferDesc& desc, ResourceState currentState = ResourceState::Common) noexcept;
 	void ExportTexture(FrameGraphTextureHandle handle, std::string_view name) noexcept;
 	PixelFormat GetTextureFormat(FrameGraphTextureHandle handle) const noexcept;
@@ -203,6 +204,7 @@ private:
 	};
 
 	void BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiOwnedResourceHandle resource, ResourceState currentState) noexcept;
+	void BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiResourceHandle resource, ResourceState currentState) noexcept;
 	static void FailPersistentBinding(FrameGraphResourceHandle handle, PersistentResourceType type, std::string_view name, ResourceState state, bool bHasResource) noexcept;
 
 	FrameGraphResourceHandle AllocateDynamicResourceHandle() noexcept;

@@ -186,11 +186,16 @@ void FrameGraph::BindPersistentResource(FrameGraphResourceHandle handle, Persist
 	{
 		FailPersistentBinding(handle, type, {}, currentState, false);
 	}
+	const RhiResourceHandle resource = m_renderHardwareInterface.GetResourceService().GetResourceHandle(ownedResource);
+	BindPersistentResource(handle, type, resource, currentState);
+}
+
+void FrameGraph::BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiResourceHandle resource, ResourceState currentState) noexcept
+{
 	if (!handle.IsValid())
 	{
 		return;
 	}
-	const RhiResourceHandle resource = m_renderHardwareInterface.GetResourceService().GetResourceHandle(ownedResource);
 	if (!resource || !m_resourceRegistry.IsRegistered(handle))
 	{
 		FailPersistentBinding(handle, type, {}, currentState, static_cast<bool>(resource));
@@ -230,6 +235,11 @@ void FrameGraph::BindPersistentResource(FrameGraphResourceHandle handle, Persist
 	}
 	m_resourceRegistry.SetExternalContentsProduced(handle, true);
 	m_resourceStateTracker.UpdateCurrentState(handle, currentState);
+}
+
+void FrameGraph::BindPersistentBuffer(FrameGraphBufferHandle handle, RhiResourceHandle resource, ResourceState currentState) noexcept
+{
+	BindPersistentResource(handle.GetResourceHandle(), PersistentResourceType::Buffer, resource, currentState);
 }
 
 void FrameGraph::BindPersistentTexture(FrameGraphTextureHandle handle, RhiOwnedResourceHandle resource, ResourceState currentState) noexcept
