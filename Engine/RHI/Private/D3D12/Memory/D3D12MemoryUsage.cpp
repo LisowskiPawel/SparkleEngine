@@ -68,7 +68,8 @@ void D3D12MemoryUsage::Accumulate(
 {
 	for (const auto* record : allocations)
 	{
-		if (record && record->Allocation && !record->ParentHeap)
+		const bool bHasAllocation = record && record->Allocation;
+		if (bHasAllocation && !record->ParentHeap)
 		{
 			AddAllocation(*record->Allocation.Get(), record->Category, record->ResidencyClass, record->Resource != nullptr, false, localBudget, nonLocalBudget, usage);
 		}

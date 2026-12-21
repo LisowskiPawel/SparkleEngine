@@ -53,7 +53,8 @@ namespace VulkanMemoryUsage
 		vmaGetMemoryProperties(allocator, &memoryProperties);
 		for (const auto* record : allocations)
 		{
-			if (record && record->Allocation && !record->ParentMemoryBlock)
+			const bool bHasAllocation = record && record->Allocation;
+			if (bHasAllocation && !record->ParentMemoryBlock)
 			{
 				const RhiMemoryAllocationUsage usage{
 					.Category = record->Category, .ResidencyClass = record->ResidencyClass,
