@@ -9,6 +9,8 @@
 #include "Level/Loading/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
+#include <TaskScheduler.h>
+
 #include <algorithm>
 #include <span>
 #include <utility>
