@@ -87,14 +87,10 @@ namespace SceneLightInspector
 
 	static bool DrawDirectional(SceneDirectionalLightDesc& light, bool& bCastShadow)
 	{
-		bool bChanged = DrawDirectionalRotation(light);
-		if (ImGui::CollapsingHeader("Directional Light", ImGuiTreeNodeFlags_DefaultOpen))
-		{
-			bChanged |= ImGui::DragFloat("Illuminance (lux)", &light.illuminance, 100.0f, 0.0f, 0.0f, "%.3f");
-			bChanged |= EditDirection("Direction", light.direction);
-			bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
-			bChanged |= EditAngle("Angular Size (deg)", light.angularSizeRadians, 30.0f, "%.3f");
-		}
+		bool bChanged = ImGui::DragFloat("Illuminance (lux)", &light.illuminance, 100.0f, 0.0f, 0.0f, "%.3f");
+		bChanged |= EditDirection("Direction", light.direction);
+		bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
+		bChanged |= EditAngle("Angular Size (deg)", light.angularSizeRadians, 30.0f, "%.3f");
 		return bChanged;
 	}
 
@@ -108,11 +104,6 @@ namespace SceneLightInspector
 
 	static bool DrawSpot(SpotLightDesc& light)
 	{
-		if (!ImGui::CollapsingHeader("Spot Light", ImGuiTreeNodeFlags_DefaultOpen))
-		{
-			return false;
-		}
-
 		bool bChanged = DrawLocalFalloff(light.falloff);
 		bChanged |= EditDirection("Direction", light.direction);
 		bChanged |= EditAngle("Inner Angle (deg)", light.innerAngleRadians, 180.0f, "%.2f");
@@ -122,11 +113,6 @@ namespace SceneLightInspector
 
 	static bool DrawRect(RectLightDesc& light, bool& bCastShadow)
 	{
-		if (!ImGui::CollapsingHeader("Rect Light", ImGuiTreeNodeFlags_DefaultOpen))
-		{
-			return false;
-		}
-
 		bool bChanged = ImGui::DragFloat("Luminance (cd/m^2)", &light.luminance, 10.0f, 0.0f, 0.0f, "%.3f");
 		bChanged |= EditDirection("Direction", light.direction);
 		bChanged |= EditDirection("Tangent", light.tangent);
@@ -136,15 +122,23 @@ namespace SceneLightInspector
 		return bChanged;
 	}
 
-	static bool DrawTypeProperties(SceneLightDesc& light)
+	static bool DrawTypeProperties(SceneLightDesc& light, const char* kindLabel)
 	{
-		if (auto* directional = light.GetDirectional())
+		auto* directional = light.GetDirectional();
+		const bool bRotationChanged = directional && DrawDirectionalRotation(*directional);
+		const bool bKnownKind = light.GetKind() != SceneLightKind::Unknown;
+		if (!bKnownKind || !ImGui::CollapsingHeader(kindLabel, ImGuiTreeNodeFlags_DefaultOpen))
 		{
-			return DrawDirectional(*directional, light.common.bCastShadow);
+			return bRotationChanged;
+		}
+		if (directional)
+		{
+			const bool bPropertiesChanged = DrawDirectional(*directional, light.common.bCastShadow);
+			return bRotationChanged || bPropertiesChanged;
 		}
 		if (auto* point = light.GetPoint())
 		{
-			return ImGui::CollapsingHeader("Point Light", ImGuiTreeNodeFlags_DefaultOpen) && DrawLocalFalloff(point->falloff);
+			return DrawLocalFalloff(point->falloff);
 		}
 		if (auto* spot = light.GetSpot())
 		{
@@ -157,11 +151,11 @@ namespace SceneLightInspector
 		return false;
 	}
 
-	void Build(const SceneLightDesc& current, EntityId entity, EditorTransactionHistory& history)
+	void Build(const SceneLightDesc& current, EntityId entity, const char* kindLabel, EditorTransactionHistory& history)
 	{
 		SceneLightDesc draft = current;
 		const bool bCommonEdited = DrawCommon(draft.common);
-		const bool bTypeEdited = DrawTypeProperties(draft);
+		const bool bTypeEdited = DrawTypeProperties(draft, kindLabel);
 		if (bCommonEdited || bTypeEdited)
 		{
 			history.Execute(SetLightDescriptionCommand{entity, std::move(draft)}, SetLightDescriptionCommand{entity, current}, SceneEditInteraction::Continuous);

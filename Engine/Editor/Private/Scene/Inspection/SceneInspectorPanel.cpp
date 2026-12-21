@@ -154,8 +154,9 @@ void SceneInspectorPanel::BuildSelectionInspector()
 			if (const WorldLightReadData* light = m_scene.FindLight(selection.Entity))
 			{
 				const auto index = static_cast<std::size_t>(light - world.GetLights().data());
-				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*light, index));
-				SceneLightInspector::Build(light->Description, light->Entity, history);
+				const auto entry = SceneObjectPresentation::BuildEntry(*light, index);
+				DrawSelectionHeader(entry);
+				SceneLightInspector::Build(light->Description, light->Entity, entry.TypeLabel, history);
 			}
 			break;
 		case SceneObjectType::Sky:

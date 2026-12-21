@@ -7,5 +7,5 @@ struct SceneLightDesc;
 
 namespace SceneLightInspector
 {
-	void Build(const SceneLightDesc& sceneLight, EntityId lightEntity, EditorTransactionHistory& transactionHistory);
+	void Build(const SceneLightDesc& sceneLight, EntityId lightEntity, const char* kindLabel, EditorTransactionHistory& transactionHistory);
 }
