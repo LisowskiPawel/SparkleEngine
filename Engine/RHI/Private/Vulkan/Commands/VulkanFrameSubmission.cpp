@@ -40,7 +40,7 @@ void VulkanFrameSubmission::ResetPresentation() noexcept
 
 RhiSubmissionToken VulkanFrameSubmission::SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
 {
-	const auto queue = RhiCommandRecordingLeaseAccess::AdmitBatch(leases, &m_commandContext, VulkanCommandRecordingContext::MaximumContextsPerFrameQueue);
+	const auto queue = RhiCommandRecordingLeaseAccess::AdmitBatch(leases, &m_commandContext, CommandSlotsPerFrameQueue);
 	if (!queue)
 	{
 		return {};

@@ -1,15 +1,13 @@
 #pragma once
 
-#include "Commands/RhiCommandRecordingLease.h"
+#include "Commands/FrameCommandRecordingSlots.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
 #include "Vulkan/VulkanIncludes.h"
 
-#include <array>
 #include <cstdint>
 #include <memory>
 #include <span>
 #include <thread>
-#include <vector>
 
 class VulkanDescriptorService;
 class VulkanGpuMemoryAllocator;
@@ -21,10 +19,6 @@ class VulkanRhi;
 class VulkanCommandRecordingContext final
 {
 public:
-	static constexpr std::uint32_t MaximumContextsPerFrameQueue = 8;
-
-	static constexpr std::uint64_t UploadPageCapacityInBytes = 256 * 1024;
-
 	VulkanCommandRecordingContext(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, VulkanDescriptorService& descriptorService, std::uint32_t maximumFramesInFlight) noexcept;
 	~VulkanCommandRecordingContext() noexcept;
 
@@ -44,16 +38,9 @@ public:
 		VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
 
 private:
-	enum class SlotState : std::uint8_t
-	{
-		Available,
-		Recording,
-		Closed,
-		Submitted,
-		Discarded,
-	};
+	using SlotState = CommandRecordingSlot::Status;
 
-	struct CommandSlot final
+	struct CommandSlot final : CommandRecordingSlot
 	{
 		VulkanCommandRecordingContext* Owner = nullptr;
 		VkCommandPool CommandPool = VK_NULL_HANDLE;
@@ -62,23 +49,11 @@ private:
 		std::unique_ptr<VulkanRecordingDescriptorPool> DescriptorPool;
 		std::unique_ptr<VulkanRecordingUploadPage> UploadPage;
 		std::thread::id RecordingThread;
-		std::uint32_t FrameSlot = 0;
-		std::uint32_t ContextIndex = 0;
-		ERhiQueueType QueueType = ERhiQueueType::Graphics;
-		SlotState State = SlotState::Available;
 		bool bRequiresPoolReset = false;
 	};
 
-	struct QueueFrameState final
-	{
-		std::array<CommandSlot, MaximumContextsPerFrameQueue> Slots;
-		RhiSubmissionToken RetirementToken;
-	};
-
-	QueueFrameState& GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
-	CommandSlot& AcquireSlot(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
-	void InitializeSlots();
-	void InitializeSlot(CommandSlot& slot, ERhiQueueType queueType, std::uint32_t frameIndex, std::uint32_t contextIndex);
+	using SlotRing = FrameCommandRecordingSlots<CommandSlot>;
+	void InitializeSlot(CommandSlot& slot);
 	void CreateCommandPool(CommandSlot& slot);
 	void AllocateCommandBuffer(CommandSlot& slot);
 	void InitializeRecordingResources(CommandSlot& slot);
@@ -100,5 +75,5 @@ private:
 	VulkanRhi* m_rhi = nullptr;
 	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
 	VulkanDescriptorService* m_descriptorService = nullptr;
-	std::vector<std::array<QueueFrameState, RhiQueueTypeCount>> m_frames;
+	SlotRing m_slots;
 };

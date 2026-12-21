@@ -16,16 +16,16 @@
 D3D12CommandRecordingContext::D3D12CommandRecordingContext(D3D12Rhi& rhi, D3D12RenderHardwareInterface& hardwareInterface, std::uint32_t maximumFramesInFlight) noexcept :
 	m_rhi(&rhi),
 	m_hardwareInterface(&hardwareInterface),
-	m_frames(maximumFramesInFlight)
+	m_slots(maximumFramesInFlight)
 {
-	InitializeSlots();
+	m_slots.Initialize([this](CommandSlot& slot) { InitializeSlot(slot); });
 }
 
 D3D12CommandRecordingContext::~D3D12CommandRecordingContext() noexcept
 {
-	for (auto& frame : m_frames)
+	for (auto& frame : m_slots.Frames())
 	{
-		for (QueueFrameState& queue : frame)
+		for (auto& queue : frame)
 		{
 			m_rhi->WaitForSubmission(queue.RetirementToken);
 		}
@@ -34,9 +34,8 @@ D3D12CommandRecordingContext::~D3D12CommandRecordingContext() noexcept
 
 void D3D12CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 {
-	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
+	for (auto& frameState : m_slots.Frame(frameIndex))
 	{
-		QueueFrameState& frameState = GetQueueFrameState(static_cast<ERhiQueueType>(queueIndex), frameIndex);
 		m_rhi->WaitForSubmission(frameState.RetirementToken);
 		frameState.RetirementToken = {};
 
@@ -49,7 +48,12 @@ void D3D12CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 
 RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept
 {
-	CommandSlot& slot = AcquireSlot(queueType, frameIndex);
+	auto* available = m_slots.FindAvailable(queueType, frameIndex);
+	if (!available)
+	{
+		FailExhausted(queueType, frameIndex);
+	}
+	CommandSlot& slot = *available;
 	slot.CommandList->SetRecordingOwner(owner);
 	slot.RecordingThread = {};
 	slot.State = SlotState::Recording;
@@ -69,14 +73,14 @@ RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType que
 
 RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
 {
-	const auto queue = RhiCommandRecordingLeaseAccess::AdmitBatch(leases, this, MaximumContextsPerFrameQueue);
+	const auto queue = RhiCommandRecordingLeaseAccess::AdmitBatch(leases, this, CommandSlotsPerFrameQueue);
 	if (!queue)
 	{
 		return {};
 	}
 
-	std::array<CommandSlot*, MaximumContextsPerFrameQueue> slots{};
-	std::array<ID3D12CommandList*, MaximumContextsPerFrameQueue> nativeCommandLists{};
+	std::array<CommandSlot*, CommandSlotsPerFrameQueue> slots{};
+	std::array<ID3D12CommandList*, CommandSlotsPerFrameQueue> nativeCommandLists{};
 
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
@@ -89,63 +93,13 @@ RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiComman
 
 	const RhiSubmissionToken token = m_rhi->SubmitCommandLists(*queue, std::span<ID3D12CommandList* const>(nativeCommandLists.data(), leases.size()), waitTokens);
 
-	for (std::size_t index = 0; index < leases.size(); ++index)
-	{
-		CommandSlot& slot = *slots[index];
-		slot.CommandList->ResolveTrackedResources(token);
-		slot.State = SlotState::Submitted;
-		if (token.IsValid())
-		{
-			// Batch admission keeps every slot on one queue. Timelines advance in submission order.
-			assert(token.Queue == slot.QueueType);
-			GetQueueFrameState(slot.QueueType, slot.FrameSlot).RetirementToken = token;
-		}
-	}
-
+	m_slots.CompleteSubmission(std::span(slots).first(leases.size()), token);
 	return token;
 }
 
-D3D12CommandRecordingContext::QueueFrameState& D3D12CommandRecordingContext::GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
-{
-	return m_frames[frameIndex % m_frames.size()][RhiQueueTypeToIndex(queueType)];
-}
-
-D3D12CommandRecordingContext::CommandSlot& D3D12CommandRecordingContext::AcquireSlot(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
-{
-	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);
-	for (CommandSlot& slot : frameState.Slots)
-	{
-		if (slot.State == SlotState::Available)
-		{
-			return slot;
-		}
-	}
-
-	FailExhausted(queueType, frameIndex);
-}
-
-void D3D12CommandRecordingContext::InitializeSlots()
-{
-	for (std::uint32_t frameIndex = 0; frameIndex < m_frames.size(); ++frameIndex)
-	{
-		for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
-		{
-			const auto queueType = static_cast<ERhiQueueType>(queueIndex);
-			auto& slots = m_frames[frameIndex][queueIndex].Slots;
-			for (std::uint32_t contextIndex = 0; contextIndex < slots.size(); ++contextIndex)
-			{
-				InitializeSlot(slots[contextIndex], queueType, frameIndex, contextIndex);
-			}
-		}
-	}
-}
-
-void D3D12CommandRecordingContext::InitializeSlot(CommandSlot& slot, ERhiQueueType queueType, std::uint32_t frameIndex, std::uint32_t contextIndex)
+void D3D12CommandRecordingContext::InitializeSlot(CommandSlot& slot)
 {
 	slot.Owner = this;
-	slot.QueueType = queueType;
-	slot.FrameSlot = frameIndex;
-	slot.ContextIndex = contextIndex;
 
 	CreateNativeCommandObjects(slot);
 	InitializeUploadPage(slot);
@@ -164,7 +118,7 @@ void D3D12CommandRecordingContext::CreateNativeCommandObjects(CommandSlot& slot)
 void D3D12CommandRecordingContext::InitializeUploadPage(CommandSlot& slot)
 {
 	const std::wstring uploadName = std::format(L"Sparkle {} Recording Upload Frame {} Context {}", QueueTypeName(slot.QueueType), slot.FrameSlot, slot.ContextIndex);
-	slot.UploadPage.Initialize(*m_rhi, UploadPageCapacityInBytes, uploadName.c_str(), slot.RecordingThread);
+	slot.UploadPage.Initialize(*m_rhi, SlotRing::UploadPageCapacityInBytes, uploadName.c_str(), slot.RecordingThread);
 	slot.CommandList->SetRecordingUploadPage(slot.UploadPage);
 }
 
@@ -301,7 +255,7 @@ const wchar_t* D3D12CommandRecordingContext::QueueTypeName(ERhiQueueType queueTy
 {
 	SPARKLE_DEFINE_LOG_CATEGORY_STATIC(logger, "RHI.D3D12.Commands");
 
-	const auto failureMessage = std::format("D3D12 command-recording contexts exhausted for {} queue frame {} (limit {}).", RhiQueueTypeToString(queueType), frameIndex, MaximumContextsPerFrameQueue);
+	const auto failureMessage = std::format("D3D12 command-recording contexts exhausted for {} queue frame {} (limit {}).", RhiQueueTypeToString(queueType), frameIndex, CommandSlotsPerFrameQueue);
 	Diagnostics::Fatal(logger, __FILE__, __LINE__, failureMessage);
 
 	std::terminate();

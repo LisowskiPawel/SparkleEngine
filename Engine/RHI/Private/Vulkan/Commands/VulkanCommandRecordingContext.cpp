@@ -29,9 +29,9 @@ VulkanCommandRecordingContext::VulkanCommandRecordingContext(
 	m_rhi(&rhi),
 	m_memoryAllocator(&memoryAllocator),
 	m_descriptorService(&descriptorService),
-	m_frames(maximumFramesInFlight)
+	m_slots(maximumFramesInFlight)
 {
-	InitializeSlots();
+	m_slots.Initialize([this](CommandSlot& slot) { InitializeSlot(slot); });
 }
 
 VulkanCommandRecordingContext::~VulkanCommandRecordingContext() noexcept
@@ -42,9 +42,8 @@ VulkanCommandRecordingContext::~VulkanCommandRecordingContext() noexcept
 void VulkanCommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 {
 	m_owner.AssertAccess();
-	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
+	for (auto& frameState : m_slots.Frame(frameIndex))
 	{
-		QueueFrameState& frameState = GetQueueFrameState(static_cast<ERhiQueueType>(queueIndex), frameIndex);
 
 		for (CommandSlot& slot : frameState.Slots)
 		{
@@ -72,7 +71,12 @@ void VulkanCommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcep
 RhiCommandRecordingLease VulkanCommandRecordingContext::Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept
 {
 	m_owner.AssertAccess();
-	CommandSlot& slot = AcquireSlot(queueType, frameIndex);
+	auto* available = m_slots.FindAvailable(queueType, frameIndex);
+	if (!available)
+	{
+		FailExhausted(queueType, frameIndex);
+	}
+	CommandSlot& slot = *available;
 	slot.RecordingThread = {};
 	slot.State = SlotState::Recording;
 	slot.CommandList->SetRecordingOwner(owner);
@@ -99,8 +103,8 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 	VkSemaphore binarySignalSemaphore) noexcept
 {
 	m_owner.AssertAccess();
-	std::array<CommandSlot*, MaximumContextsPerFrameQueue> slots{};
-	std::array<VkCommandBuffer, MaximumContextsPerFrameQueue> commandBuffers{};
+	std::array<CommandSlot*, CommandSlotsPerFrameQueue> slots{};
+	std::array<VkCommandBuffer, CommandSlotsPerFrameQueue> commandBuffers{};
 
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
@@ -120,63 +124,13 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 			.BinarySignalSemaphore = binarySignalSemaphore
 		});
 
-	for (std::size_t index = 0; index < leases.size(); ++index)
-	{
-		CommandSlot& slot = *slots[index];
-		slot.CommandList->ResolveTrackedResources(token);
-		slot.State = SlotState::Submitted;
-		if (token.IsValid())
-		{
-			// Batch admission keeps every slot on one queue. Timelines advance in submission order.
-			assert(token.Queue == slot.QueueType);
-			GetQueueFrameState(slot.QueueType, slot.FrameSlot).RetirementToken = token;
-		}
-	}
-
+	m_slots.CompleteSubmission(std::span(slots).first(leases.size()), token);
 	return token;
 }
 
-VulkanCommandRecordingContext::QueueFrameState& VulkanCommandRecordingContext::GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
-{
-	return m_frames[frameIndex % m_frames.size()][RhiQueueTypeToIndex(queueType)];
-}
-
-VulkanCommandRecordingContext::CommandSlot& VulkanCommandRecordingContext::AcquireSlot(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
-{
-	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);
-	for (CommandSlot& slot : frameState.Slots)
-	{
-		if (slot.State == SlotState::Available)
-		{
-			return slot;
-		}
-	}
-
-	FailExhausted(queueType, frameIndex);
-}
-
-void VulkanCommandRecordingContext::InitializeSlots()
-{
-	for (std::uint32_t frameIndex = 0; frameIndex < m_frames.size(); ++frameIndex)
-	{
-		for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
-		{
-			const auto queueType = static_cast<ERhiQueueType>(queueIndex);
-			auto& slots = m_frames[frameIndex][queueIndex].Slots;
-			for (std::uint32_t contextIndex = 0; contextIndex < slots.size(); ++contextIndex)
-			{
-				InitializeSlot(slots[contextIndex], queueType, frameIndex, contextIndex);
-			}
-		}
-	}
-}
-
-void VulkanCommandRecordingContext::InitializeSlot(CommandSlot& slot, ERhiQueueType queueType, std::uint32_t frameIndex, std::uint32_t contextIndex)
+void VulkanCommandRecordingContext::InitializeSlot(CommandSlot& slot)
 {
 	slot.Owner = this;
-	slot.QueueType = queueType;
-	slot.FrameSlot = frameIndex;
-	slot.ContextIndex = contextIndex;
 
 	CreateCommandPool(slot);
 	AllocateCommandBuffer(slot);
@@ -214,7 +168,7 @@ void VulkanCommandRecordingContext::AllocateCommandBuffer(CommandSlot& slot)
 void VulkanCommandRecordingContext::InitializeRecordingResources(CommandSlot& slot)
 {
 	slot.DescriptorPool = std::make_unique<VulkanRecordingDescriptorPool>(*m_rhi);
-	slot.UploadPage = std::make_unique<VulkanRecordingUploadPage>(*m_rhi, *m_memoryAllocator, UploadPageCapacityInBytes);
+	slot.UploadPage = std::make_unique<VulkanRecordingUploadPage>(*m_rhi, *m_memoryAllocator, SlotRing::UploadPageCapacityInBytes);
 
 	slot.CommandList = std::make_unique<VulkanRenderCommandList>();
 	slot.CommandList->SetRhi(m_rhi);
@@ -347,9 +301,9 @@ void VulkanCommandRecordingContext::ReleaseSlot(CommandSlot& slot) noexcept
 void VulkanCommandRecordingContext::DestroySlots() noexcept
 {
 	m_owner.AssertAccess();
-	for (auto& frame : m_frames)
+	for (auto& frame : m_slots.Frames())
 	{
-		for (QueueFrameState& queue : frame)
+		for (auto& queue : frame)
 		{
 			const auto retirement = queue.RetirementToken;
 			if (retirement.IsValid())
@@ -397,7 +351,7 @@ void VulkanCommandRecordingContext::ReleaseLease(void* state) noexcept
 		g_vulkanCommandRecordingLogger,
 		"Vulkan {} recording contexts exhausted for frame slot {}.",
 		RhiQueueTypeToString(queueType),
-		frameIndex % static_cast<std::uint32_t>(m_frames.size()));
+		m_slots.FrameIndex(frameIndex));
 
 	std::terminate();
 }

@@ -1,15 +1,13 @@
 #pragma once
 
-#include "Commands/RhiCommandRecordingLease.h"
+#include "Commands/FrameCommandRecordingSlots.h"
 #include "D3D12/Commands/D3D12RecordingUploadPage.h"
 
-#include <array>
 #include <cstdint>
 #include <d3d12.h>
 #include <memory>
 #include <span>
 #include <thread>
-#include <vector>
 #include <wrl/client.h>
 
 class D3D12RenderCommandList;
@@ -19,9 +17,6 @@ class D3D12Rhi;
 class D3D12CommandRecordingContext final
 {
 public:
-	static constexpr std::uint32_t MaximumContextsPerFrameQueue = 8;
-
-	static constexpr std::uint64_t UploadPageCapacityInBytes = 256 * 1024;
 	D3D12CommandRecordingContext(D3D12Rhi& rhi, D3D12RenderHardwareInterface& hardwareInterface, std::uint32_t maximumFramesInFlight) noexcept;
 	~D3D12CommandRecordingContext() noexcept;
 
@@ -35,15 +30,9 @@ public:
 	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept;
 
 private:
-	enum class SlotState : std::uint8_t
-	{
-		Available,
-		Recording,
-		Closed,
-		Submitted,
-	};
+	using SlotState = CommandRecordingSlot::Status;
 
-	struct CommandSlot final
+	struct CommandSlot final : CommandRecordingSlot
 	{
 		D3D12CommandRecordingContext* Owner = nullptr;
 		Microsoft::WRL::ComPtr<ID3D12CommandAllocator> Allocator;
@@ -51,22 +40,10 @@ private:
 		std::unique_ptr<D3D12RenderCommandList> CommandList;
 		D3D12RecordingUploadPage UploadPage;
 		std::thread::id RecordingThread;
-		std::uint32_t FrameSlot = 0;
-		std::uint32_t ContextIndex = 0;
-		ERhiQueueType QueueType = ERhiQueueType::Graphics;
-		SlotState State = SlotState::Available;
 	};
 
-	struct QueueFrameState final
-	{
-		std::array<CommandSlot, MaximumContextsPerFrameQueue> Slots;
-		RhiSubmissionToken RetirementToken;
-	};
-
-	QueueFrameState& GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
-	CommandSlot& AcquireSlot(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
-	void InitializeSlots();
-	void InitializeSlot(CommandSlot& slot, ERhiQueueType queueType, std::uint32_t frameIndex, std::uint32_t contextIndex);
+	using SlotRing = FrameCommandRecordingSlots<CommandSlot>;
+	void InitializeSlot(CommandSlot& slot);
 	void CreateNativeCommandObjects(CommandSlot& slot);
 	void InitializeUploadPage(CommandSlot& slot);
 	void NameSlotObjects(CommandSlot& slot) const noexcept;
@@ -84,5 +61,5 @@ private:
 
 	D3D12Rhi* m_rhi = nullptr;
 	D3D12RenderHardwareInterface* m_hardwareInterface = nullptr;
-	std::vector<std::array<QueueFrameState, RhiQueueTypeCount>> m_frames;
+	SlotRing m_slots;
 };
