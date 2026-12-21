@@ -46,9 +46,9 @@ std::span<const WorldMeshReadData> WorldReadView::GetMeshes() const noexcept
 	return m_storage && m_storage->Meshes ? std::span(*m_storage->Meshes) : std::span<const WorldMeshReadData>{};
 }
 
-const std::optional<SkyEnvironment>& WorldReadView::GetSkyEnvironment() const noexcept
+const std::optional<SceneSkyDesc>& WorldReadView::GetSkyEnvironment() const noexcept
 {
-	static const std::optional<SkyEnvironment> Empty;
+	static const std::optional<SceneSkyDesc> Empty;
 	return m_storage != nullptr ? m_storage->Sky : Empty;
 }
 

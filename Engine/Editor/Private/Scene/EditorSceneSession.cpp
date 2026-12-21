@@ -100,7 +100,7 @@ void EditorSceneSession::ToggleVisibility(const SceneObjectSelection& selection,
 	if (selection.Type == SceneObjectType::Sky && m_world.IsValid())
 	{
 		const auto& before = m_world.GetSkyEnvironment();
-		SkyEnvironment after = before.value_or(SkyEnvironment{});
+		SceneSkyDesc after = before.value_or(SceneSkyDesc{});
 		after.bEnabled = before && !before->bEnabled;
 		m_history.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{before});
 	}

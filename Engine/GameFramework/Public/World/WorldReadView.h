@@ -9,7 +9,7 @@
 #include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
 #include "Assets/Public/Scene/Transform.h"
 #include "GameFramework/Public/World/EntityId.h"
-#include "GameFramework/Public/World/SkyEnvironment.h"
+#include "Assets/Public/Scene/Sky/SceneSkyDesc.h"
 
 #include <cstdint>
 #include <DirectXMath.h>
@@ -72,7 +72,7 @@ public:
 	std::span<const WorldCameraReadData> GetCameras() const noexcept;
 	std::span<const WorldLightReadData> GetLights() const noexcept;
 	std::span<const WorldMeshReadData> GetMeshes() const noexcept;
-	const std::optional<SkyEnvironment>& GetSkyEnvironment() const noexcept;
+	const std::optional<SceneSkyDesc>& GetSkyEnvironment() const noexcept;
 	WorldMaterialVariantView GetMaterialVariants() const noexcept;
 
 private:

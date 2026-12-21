@@ -62,7 +62,7 @@ static void DrawMeshProperties(const WorldMeshReadData& mesh, EditorTransactionH
 	}
 }
 
-static bool EditSkyRendering(SkyEnvironment& sky)
+static bool EditSkyRendering(SceneSkyDesc& sky)
 {
 	float color[3] = {sky.color.x, sky.color.y, sky.color.z};
 	bool bChanged = ImGui::ColorEdit3("Color", color, ImGuiColorEditFlags_Float);
@@ -76,7 +76,7 @@ static bool EditSkyRendering(SkyEnvironment& sky)
 	return bChanged;
 }
 
-static void DrawSkyProperties(const std::optional<SkyEnvironment>& current, EditorTransactionHistory& transactionHistory)
+static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, EditorTransactionHistory& transactionHistory)
 {
 	if (!ImGui::CollapsingHeader("Sky", ImGuiTreeNodeFlags_DefaultOpen))
 	{
@@ -86,7 +86,7 @@ static void DrawSkyProperties(const std::optional<SkyEnvironment>& current, Edit
 	bool bOverride = current.has_value();
 	if (ImGui::Checkbox("Override Default", &bOverride))
 	{
-		const auto edited = bOverride ? std::optional(SkyEnvironment{}) : std::nullopt;
+		const auto edited = bOverride ? std::optional(SceneSkyDesc{}) : std::nullopt;
 		transactionHistory.Execute(SetSkyEnvironmentCommand{edited}, SetSkyEnvironmentCommand{current});
 		return;
 	}
@@ -95,7 +95,7 @@ static void DrawSkyProperties(const std::optional<SkyEnvironment>& current, Edit
 		return;
 	}
 
-	SkyEnvironment after = *current;
+	SceneSkyDesc after = *current;
 	if (EditSkyRendering(after))
 	{
 		transactionHistory.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, SceneEditInteraction::Continuous);

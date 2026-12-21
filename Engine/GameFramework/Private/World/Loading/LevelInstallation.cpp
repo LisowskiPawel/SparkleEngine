@@ -74,12 +74,16 @@ void LevelInstallation::Finish(ECS::GameWorldState& state, std::uint32_t sceneId
 {
 	auto& payload = *m_package;
 	state.m_animationEvaluation.Prepare(
-		state.m_meshes.GetComponents(), state.GetMeshBindings(), std::move(payload.animations), std::move(payload.skeletons), sceneIdentity);
+		state.m_meshes.GetComponents(),
+		state.GetMeshBindings(),
+		std::move(payload.animations),
+		std::move(payload.skeletons),
+		sceneIdentity);
 	state.m_meshInstanceGroups = std::move(payload.meshInstanceGroups);
 	if (!payload.materialVariantNames.empty())
 	{
 		state.m_materialVariantNames = std::make_shared<const std::vector<std::string>>(std::move(payload.materialVariantNames));
 	}
 
-	state.WriteSkyEnvironment(std::move(payload.sky));
+	state.m_skyEnvironment = std::move(payload.sky);
 }

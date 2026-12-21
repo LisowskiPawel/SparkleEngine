@@ -19,7 +19,7 @@ namespace ECS
 		{
 			return false;
 		}
-		WriteSkyEnvironment(std::move(command.Value));
+		m_skyEnvironment = std::move(command.Value);
 		return true;
 	}
 

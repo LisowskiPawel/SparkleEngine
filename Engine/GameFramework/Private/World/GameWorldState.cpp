@@ -17,12 +17,6 @@ namespace ECS
 		return EntityId(m_nextEntitySlot++);
 	}
 
-	void GameWorldState::WriteSkyEnvironment(std::optional<SkyEnvironment> environment) noexcept
-	{
-		m_skyEnvironment = std::move(environment);
-		m_bSkyChanged = true;
-	}
-
 	static void NormalizeLightTransform(SceneLightDesc& desc) noexcept
 	{
 		const Transform local(DirectX::XMLoadFloat4x4(&desc.common.worldTransform));

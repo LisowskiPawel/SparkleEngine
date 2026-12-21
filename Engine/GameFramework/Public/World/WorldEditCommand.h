@@ -6,7 +6,7 @@
 #include "GameFramework/Public/Scene/Materials/MaterialVariant.h"
 #include "Assets/Public/Scene/Transform.h"
 #include "GameFramework/Public/World/EntityId.h"
-#include "GameFramework/Public/World/SkyEnvironment.h"
+#include "Assets/Public/Scene/Sky/SceneSkyDesc.h"
 
 #include <cstdint>
 #include <optional>
@@ -44,7 +44,7 @@ struct SetLightDescriptionCommand final
 
 struct SetSkyEnvironmentCommand final
 {
-	std::optional<SkyEnvironment> Value;
+	std::optional<SceneSkyDesc> Value;
 };
 
 struct SetMaterialVariantCommand final

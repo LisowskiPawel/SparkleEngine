@@ -61,7 +61,7 @@ namespace SceneObjectPresentation
 		return {"Mesh " + std::to_string(index + 1), typeLabel, {SceneObjectType::Mesh, mesh.Entity}, mesh.bVisible, icon};
 	}
 
-	Entry BuildEntry(const std::optional<SkyEnvironment>& sky, std::size_t)
+	Entry BuildEntry(const std::optional<SceneSkyDesc>& sky, std::size_t)
 	{
 		return {std::string_view(sky ? "Sky" : "Sky (Engine Default)"), "Sky", {SceneObjectType::Sky, EntityId::Invalid()}, !sky || sky->bEnabled, EditorGlyphs::Sky};
 	}

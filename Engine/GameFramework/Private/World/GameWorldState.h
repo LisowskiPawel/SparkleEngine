@@ -64,7 +64,6 @@ namespace ECS
 		void AddCamera(SceneCameraEntry&& entry, bool bActive);
 		void AddLight(SceneLightDesc&& desc);
 		EntityId AddMesh(SceneMeshInstanceData instance);
-		void WriteSkyEnvironment(std::optional<SkyEnvironment> environment) noexcept;
 
 		bool ApplyCommand(SetActiveCameraCommand command);
 		bool ApplyCommand(const SetCameraDescriptionCommand& command);
@@ -89,10 +88,9 @@ namespace ECS
 		std::vector<MeshInstance> m_meshBindings;
 		std::vector<MeshFrame> m_meshFrame;
 		std::vector<SceneMeshInstanceGroupKind> m_meshInstanceGroups;
-		std::optional<SkyEnvironment> m_skyEnvironment;
+		std::optional<SceneSkyDesc> m_skyEnvironment;
 		std::atomic<std::shared_ptr<const WorldReadView::Storage>> m_publishedReadView;
 		EntityId::Slot m_nextEntitySlot = 0;
 		EntityId m_activeCamera;
-		bool m_bSkyChanged = false;
 	};
 }

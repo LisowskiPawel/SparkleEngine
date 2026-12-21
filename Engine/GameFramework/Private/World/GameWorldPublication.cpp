@@ -10,11 +10,14 @@ namespace ECS
 		auto lights = m_lights.Share();
 		auto meshes = m_meshes.Share();
 		const auto previous = m_publishedReadView.load(std::memory_order_relaxed);
-		if (previous && !m_bSkyChanged)
+		if (previous)
 		{
 			const bool bSameObjects = previous->Meshes == meshes && previous->Lights == lights;
 			const bool bSameCameras = previous->Cameras == cameras && previous->ActiveCamera == m_activeCamera;
-			if (bSameObjects && bSameCameras && previous->ActiveMaterialVariant == m_activeMaterialVariant)
+			const bool bSameView = bSameObjects && bSameCameras;
+			const bool bSameVariant = previous->ActiveMaterialVariant == m_activeMaterialVariant;
+			const bool bSameRows = bSameView && bSameVariant;
+			if (bSameRows && previous->Sky == m_skyEnvironment)
 			{
 				return;
 			}
@@ -29,7 +32,6 @@ namespace ECS
 			m_materialVariantNames,
 			m_activeMaterialVariant);
 		m_publishedReadView.store(std::move(next), std::memory_order_release);
-		m_bSkyChanged = false;
 	}
 
 	WorldReadView GameWorldState::AcquireReadView(std::uint64_t generation) const noexcept

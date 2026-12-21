@@ -8,23 +8,6 @@
 
 namespace ECS
 {
-	static bool HasSameSky(const std::optional<SceneSkyDesc>& left, const std::optional<SceneSkyDesc>& right) noexcept
-	{
-		if (left.has_value() != right.has_value())
-		{
-			return false;
-		}
-		if (!left)
-		{
-			return true;
-		}
-
-		const bool bSameColor = DirectX::XMVector3Equal(DirectX::XMLoadFloat3(&left->color), DirectX::XMLoadFloat3(&right->color));
-		const bool bSameLighting = bSameColor && left->brightness == right->brightness;
-		const bool bSameSource = left->bEnabled == right->bEnabled && left->texturePath == right->texturePath;
-		return bSameLighting && bSameSource;
-	}
-
 	RenderFrameSubmission RenderFrameSubmissionExtractor::Extract(GameWorldState* state, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId)
 	{
 		RenderFrameSubmission submission;
@@ -61,7 +44,7 @@ namespace ECS
 
 	void RenderFrameSubmissionExtractor::PublishSky(const std::optional<SceneSkyDesc>& sky, RenderSceneDelta& delta)
 	{
-		if (!delta.bResetScene && HasSameSky(sky, m_publishedSky))
+		if (!delta.bResetScene && sky == m_publishedSky)
 		{
 			return;
 		}

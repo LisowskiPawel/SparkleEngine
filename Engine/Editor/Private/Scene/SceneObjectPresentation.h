@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Scene/SceneObjectSelection.h"
-#include "World/SkyEnvironment.h"
+#include "Assets/Public/Scene/Sky/SceneSkyDesc.h"
 
 #include <string>
 #include <optional>
@@ -29,5 +29,5 @@ namespace SceneObjectPresentation
 	Entry BuildEntry(const WorldCameraReadData& camera, std::size_t index);
 	Entry BuildEntry(const WorldLightReadData& light, std::size_t index);
 	Entry BuildEntry(const WorldMeshReadData& mesh, std::size_t index);
-	Entry BuildEntry(const std::optional<SkyEnvironment>& sky, std::size_t index);
+	Entry BuildEntry(const std::optional<SceneSkyDesc>& sky, std::size_t index);
 }
