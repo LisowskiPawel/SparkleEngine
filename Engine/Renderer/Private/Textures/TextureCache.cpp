@@ -117,7 +117,7 @@ void TextureCache::RecordUploadSubmission(RhiSubmissionToken token) noexcept
 	{
 		if (request.Uploaded && !request.bUploadSubmitted)
 		{
-			if (!token.IsValid() || !m_residency.RecordUploadSubmission(request.Generation, token, request.Uploaded->EstimatedByteSize))
+			if (!m_residency.RecordUploadSubmission(request.Generation, token))
 			{
 				Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "GPU texture upload submission could not enter residency.");
 			}

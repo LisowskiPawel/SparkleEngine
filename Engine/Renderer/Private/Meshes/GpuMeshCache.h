@@ -63,7 +63,6 @@ private:
 		std::exception_ptr Failure;
 		std::unique_ptr<GpuMeshPreparedData> Prepared;
 		std::unique_ptr<GpuMesh> Uploaded;
-		std::uint64_t ResidentBytes = 0;
 		bool bUploadSubmitted = false;
 		bool bWanted = true;
 	};

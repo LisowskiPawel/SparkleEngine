@@ -97,31 +97,20 @@ bool AssetResidency::BeginUpload(AssetGenerationHandle handle) noexcept
 	}
 
 	generation->State = AssetResidencyState::Uploading;
-	generation->ResidentBytes = generation->UploadBytes;
-	m_counters.ResidentBytes += generation->ResidentBytes;
+	m_counters.ResidentBytes += generation->UploadBytes;
 	m_counters.PendingUploadBytes += generation->UploadBytes;
 	return true;
 }
 
-bool AssetResidency::RecordUploadSubmission(AssetGenerationHandle handle, RhiSubmissionToken completionToken, std::uint64_t residentBytes) noexcept
+bool AssetResidency::RecordUploadSubmission(AssetGenerationHandle handle, RhiSubmissionToken completionToken) noexcept
 {
-	AssetGenerationStatus* generation = FindMutable(handle);
-	if (generation == nullptr)
-	{
-		return false;
-	}
-	if (!HasUploadReservation(generation->State) || !completionToken.IsValid())
-	{
-		return false;
-	}
-	if (residentBytes > m_budget.MaximumResidentBytes - (m_counters.ResidentBytes - generation->ResidentBytes))
+	auto* generation = FindMutable(handle);
+	if (!generation || !HasUploadReservation(generation->State) || !completionToken.IsValid())
 	{
 		return false;
 	}
 
 	generation->Completion.MarkUsed(completionToken);
-	m_counters.ResidentBytes = m_counters.ResidentBytes - generation->ResidentBytes + residentBytes;
-	generation->ResidentBytes = residentBytes;
 	return true;
 }
 
@@ -194,7 +183,7 @@ void AssetResidency::Poll(RhiCommandSubmissionService& submissions) noexcept
 			}
 		}
 
-		m_counters.ResidentBytes -= generation.ResidentBytes;
+		m_counters.ResidentBytes -= generation.UploadBytes;
 		generation.State = AssetResidencyState::Retired;
 	}
 }

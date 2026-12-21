@@ -55,7 +55,6 @@ struct AssetGenerationStatus final
 	AssetResidencyState State = AssetResidencyState::Unloaded;
 	std::uint64_t DecodedBytes = 0;
 	std::uint64_t UploadBytes = 0;
-	std::uint64_t ResidentBytes = 0;
 	RhiSubmissionState Completion;
 };
 
@@ -68,7 +67,7 @@ public:
 	bool BeginDecoding(AssetGenerationHandle handle, std::uint64_t reservedDecodedBytes = 0) noexcept;
 	bool PublishReadyForUpload(AssetGenerationHandle handle, std::uint64_t decodedBytes, std::uint64_t uploadBytes) noexcept;
 	bool BeginUpload(AssetGenerationHandle handle) noexcept;
-	bool RecordUploadSubmission(AssetGenerationHandle handle, RhiSubmissionToken completionToken, std::uint64_t residentBytes) noexcept;
+	bool RecordUploadSubmission(AssetGenerationHandle handle, RhiSubmissionToken completionToken) noexcept;
 	bool Cancel(AssetGenerationHandle handle) noexcept;
 	bool BeginEviction(AssetGenerationHandle handle, const RhiSubmissionState& lastUse) noexcept;
 	void Poll(RhiCommandSubmissionService& submissions) noexcept;

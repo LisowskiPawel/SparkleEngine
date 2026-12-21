@@ -135,7 +135,6 @@ void GpuMeshCache::UploadReadyMeshes(RenderCommandList& commandList)
 			continue;
 		}
 
-		request.ResidentBytes = request.Prepared->GetResidentByteSize();
 		auto gpuMesh = std::make_unique<GpuMesh>(request.Handle, m_renderHardwareInterface, commandList, std::move(*request.Prepared));
 
 		request.Prepared.reset();
@@ -150,7 +149,7 @@ void GpuMeshCache::RecordUploadSubmission(RhiSubmissionToken token) noexcept
 		MeshRequest& request = entry.second;
 		if (request.Uploaded != nullptr && !request.bUploadSubmitted)
 		{
-			if (!token.IsValid() || !m_residency.RecordUploadSubmission(request.Generation, token, request.ResidentBytes))
+			if (!m_residency.RecordUploadSubmission(request.Generation, token))
 			{
 				Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh upload submission could not enter residency.");
 			}
