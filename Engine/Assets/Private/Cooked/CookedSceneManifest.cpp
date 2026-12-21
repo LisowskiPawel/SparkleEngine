@@ -1,5 +1,6 @@
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
 #include "Core/Public/Files/BinarySpanReader.h"
@@ -47,7 +48,7 @@ namespace Assets
 			kManifestArrays);
 	}
 
-	CookedSceneManifest ReadCookedSceneManifest(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
+	static CookedSceneManifest DecodeManifest(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
 	{
 		Files::BinarySpanReader reader(bytes);
 		const auto header = reader.Read<CookedSceneManifestHeader>();
@@ -67,6 +68,19 @@ namespace Assets
 			kManifestArrays);
 		ValidateCookedSceneManifest(manifest);
 		return manifest;
+	}
+
+	CookedSceneManifest ReadCookedSceneManifest(const std::filesystem::path& path, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget)
+	{
+		const auto mapped = files.Map(path);
+		try
+		{
+			return DecodeManifest(mapped.GetBytes(), budget);
+		}
+		catch (const Diagnostics::Error& error)
+		{
+			throw Diagnostics::Error(std::format("Could not decode scene manifest '{}': {}", path.generic_string(), error.what()));
+		}
 	}
 
 	static std::uint32_t GetRecordCount(std::size_t count)

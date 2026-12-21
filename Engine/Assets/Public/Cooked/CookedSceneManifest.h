@@ -11,8 +11,12 @@
 #include <filesystem>
 #include <limits>
 #include <optional>
-#include <span>
 #include <vector>
+
+namespace Files
+{
+	class FileSetReadScope;
+}
 
 namespace Assets
 {
@@ -153,7 +157,7 @@ namespace Assets
 	};
 
 	SPARKLE_ASSETS_API std::optional<std::uint64_t> MeasureCookedSceneManifest(const CookedSceneManifestHeader& header) noexcept;
-	SPARKLE_ASSETS_API CookedSceneManifest ReadCookedSceneManifest(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget);
+	SPARKLE_ASSETS_API CookedSceneManifest ReadCookedSceneManifest(const std::filesystem::path& path, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget);
 	SPARKLE_ASSETS_API void WriteCookedSceneManifest(const std::filesystem::path& path, const CookedSceneManifest& manifest);
 	SPARKLE_ASSETS_API void ValidateCookedSceneManifest(const CookedSceneManifest& manifest);
 }

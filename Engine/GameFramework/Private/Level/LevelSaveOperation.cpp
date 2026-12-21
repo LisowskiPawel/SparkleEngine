@@ -3,7 +3,6 @@
 
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
-#include "Assets/Loaders/SceneManifestLoader.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
@@ -116,7 +115,8 @@ void LevelSaveOperation::WriteSourceDocument()
 	{
 		publication.emplace(Filesystem::GetCookedAssetRootPath(), m_stop.get_token());
 		Assets::CookedAssetAllocationBudget budget;
-		const auto manifest = Assets::SceneManifestLoader::Read(m_description.sceneAsset, *publication, budget);
+		const auto path = Paths::CookedSceneAsset(m_description.sceneAsset);
+		const auto manifest = Assets::ReadCookedSceneManifest(path, *publication, budget);
 		Assets::ValidateSceneCamera(m_description.sceneCamera, manifest);
 		Assets::KeepChangedSceneObjects(m_description, manifest);
 	}

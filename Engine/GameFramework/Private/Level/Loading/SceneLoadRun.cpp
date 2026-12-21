@@ -1,7 +1,6 @@
 #include "PCH.h"
 #include "Level/Loading/SceneLoadRun.h"
 
-#include "Assets/Loaders/SceneManifestLoader.h"
 #include "Assets/Loading/SceneAssetPayloadDecoder.h"
 #include "Assets/Loading/SceneMeshDecoder.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -36,7 +35,8 @@ namespace Assets
 	{
 		const auto& cookedRoot = Filesystem::GetCookedAssetRootPath();
 		m_publication.emplace(cookedRoot, m_cancel.get_token());
-		m_manifest = SceneManifestLoader::Read(m_level.sceneAsset, *m_publication, m_allocationBudget);
+		const auto path = Paths::CookedSceneAsset(m_level.sceneAsset);
+		m_manifest = ReadCookedSceneManifest(path, *m_publication, m_allocationBudget);
 		ValidateSceneCamera(m_level.sceneCamera, m_manifest);
 		const auto count = m_manifest.meshAssetReferences.size();
 		m_allocationBudget.ReserveArray<std::shared_ptr<const Mesh>>(count);
