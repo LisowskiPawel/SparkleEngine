@@ -52,7 +52,7 @@ private:
 	friend class LevelSession;
 	LevelDesc CaptureLevelSave(const LevelDesc& document);
 	void RetireLevel() noexcept;
-	void BeginLevelInstallation(std::unique_ptr<Assets::SceneLoadPackage> package);
+	void BeginLevelInstallation(Assets::SceneLoadPackage&& package);
 	bool AdvanceLevelInstallation();
 	bool IsInstallingLevel() const noexcept;
 	bool HasPublishedLevel() const noexcept;

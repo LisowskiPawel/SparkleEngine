@@ -26,7 +26,7 @@ namespace Assets
 		void Start();
 		void Cancel() noexcept;
 		bool IsSettled() const noexcept;
-		std::unique_ptr<SceneLoadPackage> TakePackage();
+		SceneLoadPackage TakePackage();
 
 	private:
 		struct ResourceRange final : enki::IPinnedTask
@@ -61,10 +61,9 @@ namespace Assets
 		std::stop_source m_cancel;
 		std::optional<Files::FileSetReadScope> m_publication;
 		CookedAssetAllocationBudget m_allocationBudget;
-		std::unique_ptr<SceneLoadPackage> m_package;
+		SceneLoadPackage m_package;
 		CookedSceneManifest m_manifest;
 		std::array<ResourceRange, 2> m_ranges;
 		std::atomic<unsigned int> m_remainingRanges = 1;
-		bool m_bStarted = false;
 	};
 }

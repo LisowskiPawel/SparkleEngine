@@ -16,7 +16,7 @@ void GameWorld::RetireLevel() noexcept
 	m_state.reset();
 }
 
-void GameWorld::BeginLevelInstallation(std::unique_ptr<Assets::SceneLoadPackage> package)
+void GameWorld::BeginLevelInstallation(Assets::SceneLoadPackage&& package)
 {
 	if (m_generation >= (std::numeric_limits<std::uint32_t>::max)())
 	{

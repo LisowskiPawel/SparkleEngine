@@ -78,6 +78,6 @@ namespace Assets
 	bool SceneLoadRun::IsSettled() const noexcept
 	{
 		// The first range admits the second before the first can settle.
-		return m_bStarted && m_ranges.front().GetIsComplete() && m_ranges.back().GetIsComplete();
+		return m_remainingRanges.load(std::memory_order_acquire) == 0 && m_ranges.front().GetIsComplete() && m_ranges.back().GetIsComplete();
 	}
 }
