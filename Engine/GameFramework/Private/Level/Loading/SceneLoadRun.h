@@ -6,18 +6,14 @@
 #include "Assets/Public/Level/LevelDesc.h"
 #include "Level/Loading/SceneLoadPackage.h"
 
+#include <TaskScheduler.h>
+
 #include <array>
 #include <atomic>
 #include <exception>
 #include <memory>
 #include <optional>
 #include <stop_token>
-
-namespace enki
-{
-	class TaskScheduler;
-	class LambdaPinnedTask;
-}
 
 namespace Assets
 {
@@ -33,15 +29,24 @@ namespace Assets
 		std::unique_ptr<SceneLoadPackage> TakePackage();
 
 	private:
-		struct ResourceRange final
+		struct ResourceRange final : enki::IPinnedTask
 		{
+			ResourceRange(SceneLoadRun& owner, enki::TaskScheduler* scheduler) noexcept :
+			    Owner(owner),
+			    Scheduler(scheduler)
+			{
+			}
+
+			void Execute() noexcept override { Owner.Load(*this); }
+
+			void Submit() noexcept;
+
+			SceneLoadRun& Owner;
 			enki::TaskScheduler* Scheduler;
 			std::exception_ptr Failure;
-			std::unique_ptr<enki::LambdaPinnedTask> Task;
 		};
 
 		void PrepareRangeTasks();
-		void Submit(ResourceRange& range) noexcept;
 		void Load(ResourceRange& range) noexcept;
 		void FinishRange(ResourceRange& range) noexcept;
 		void AdmitSceneManifest();

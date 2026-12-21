@@ -14,7 +14,6 @@
 #include "Level/Loading/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
-#include <TaskScheduler.h>
 #include <locale>
 #include <optional>
 #include <sstream>
@@ -49,35 +48,34 @@ LevelSaveOperation::LevelSaveOperation(const LevelAsset& level, LevelDesc descri
 		{
 			throw Diagnostics::Error("Level saving needs a native I/O worker.");
 		}
-		const auto worker = config.numExternalTaskThreads + config.numTaskThreadsToCreate;
-		m_task = std::make_unique<enki::LambdaPinnedTask>(worker, [this] { Run(); });
+		threadNum = config.numExternalTaskThreads + config.numTaskThreadsToCreate;
 	}
 }
 
 LevelSaveOperation::~LevelSaveOperation() noexcept
 {
-	if (m_task)
+	if (m_io)
 	{
 		Cancel();
-		m_io->WaitforTask(m_task.get());
+		m_io->WaitforTask(this);
 	}
 }
 
 void LevelSaveOperation::Submit() noexcept
 {
-	if (m_task)
+	if (m_io)
 	{
-		m_io->AddPinnedTask(m_task.get());
+		m_io->AddPinnedTask(this);
 	}
 	else
 	{
-		Run();
+		Execute();
 	}
 }
 
 bool LevelSaveOperation::IsSettled() const noexcept
 {
-	return !m_task || m_task->GetIsComplete();
+	return GetIsComplete();
 }
 
 void LevelSaveOperation::Cancel() noexcept
@@ -85,7 +83,7 @@ void LevelSaveOperation::Cancel() noexcept
 	m_stop.request_stop();
 }
 
-void LevelSaveOperation::Run() noexcept
+void LevelSaveOperation::Execute() noexcept
 {
 	try
 	{

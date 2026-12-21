@@ -9,8 +9,6 @@
 #include "Level/Loading/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
-#include <TaskScheduler.h>
-
 #include <algorithm>
 #include <span>
 #include <utility>
@@ -18,15 +16,10 @@
 namespace Assets
 {
 	SceneLoadRun::SceneLoadRun(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level) :
-		m_parentStop(parentStop),
-		m_level(level),
-		m_package(std::make_unique<SceneLoadPackage>()),
-		m_ranges{
-			{
-				{.Scheduler = io},
-				{.Scheduler = cpu},
-			}
-		}
+	    m_parentStop(parentStop),
+	    m_level(level),
+	    m_package(std::make_unique<SceneLoadPackage>()),
+	    m_ranges{ResourceRange{*this, io}, ResourceRange{*this, cpu}}
 	{
 		m_package->authoredLightCount = m_level.lights.size();
 		m_package->lights = m_level.lights;
@@ -39,7 +32,7 @@ namespace Assets
 		PrepareRangeTasks();
 		m_bStarted = true;
 
-		Submit(m_ranges.front());
+		m_ranges.front().Submit();
 	}
 
 	void SceneLoadRun::AdmitSceneManifest()
@@ -64,7 +57,7 @@ namespace Assets
 				{
 					AdmitSceneManifest();
 					m_remainingRanges.store(static_cast<unsigned int>(m_ranges.size()), std::memory_order_relaxed);
-					Submit(m_ranges.back());
+					m_ranges.back().Submit();
 				}
 
 				const auto inputs = std::span(m_manifest.meshAssetReferences);

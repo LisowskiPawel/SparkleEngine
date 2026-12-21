@@ -4,8 +4,6 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <TaskScheduler.h>
-
 namespace Assets
 {
 	SceneLoadRun::~SceneLoadRun() noexcept
@@ -14,9 +12,9 @@ namespace Assets
 		// Waiting in submission order also settles a second task submitted by the first.
 		for (auto& range : m_ranges)
 		{
-			if (range.Task && !range.Task->GetIsComplete())
+			if (!range.GetIsComplete())
 			{
-				range.Scheduler->WaitforTask(range.Task.get());
+				range.Scheduler->WaitforTask(&range);
 			}
 		}
 	}
@@ -42,20 +40,19 @@ namespace Assets
 			{
 				throw Diagnostics::Error("Scene loading requires physical native workers.");
 			}
-			const auto worker = config.numExternalTaskThreads + 1;
-			range.Task = std::make_unique<enki::LambdaPinnedTask>(worker, [this, &range] { Load(range); });
+			range.threadNum = config.numExternalTaskThreads + 1;
 		}
 	}
 
-	void SceneLoadRun::Submit(ResourceRange& range) noexcept
+	void SceneLoadRun::ResourceRange::Submit() noexcept
 	{
-		if (range.Task)
+		if (Scheduler)
 		{
-			range.Scheduler->AddPinnedTask(range.Task.get());
+			Scheduler->AddPinnedTask(this);
 		}
 		else
 		{
-			Load(range);
+			Execute();
 		}
 	}
 
@@ -80,18 +77,7 @@ namespace Assets
 
 	bool SceneLoadRun::IsSettled() const noexcept
 	{
-		if (!m_bStarted)
-		{
-			return false;
-		}
 		// The first range admits the second before the first can settle.
-		for (const auto& range : m_ranges)
-		{
-			if (range.Task && !range.Task->GetIsComplete())
-			{
-				return false;
-			}
-		}
-		return true;
+		return m_bStarted && m_ranges.front().GetIsComplete() && m_ranges.back().GetIsComplete();
 	}
 }
