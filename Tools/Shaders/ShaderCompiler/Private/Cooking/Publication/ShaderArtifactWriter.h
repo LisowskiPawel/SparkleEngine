@@ -1,6 +1,9 @@
 #pragma once
 
-#include <filesystem>
+namespace Files
+{
+	struct FilePublication;
+}
 
 struct ShaderCookPipelinePlan;
 class ShaderCompileBatch;
@@ -11,8 +14,6 @@ namespace ShaderArtifactWriter
 	    const ShaderCookPipelinePlan& plan,
 	    const ShaderCompileBatch& compileResults,
 	    bool bReplaceCompleteCatalog,
-	    const std::filesystem::path& mapPath,
-	    const std::filesystem::path& libraryPath,
-	    const std::filesystem::path& stagedMapPath,
-	    const std::filesystem::path& stagedLibraryPath);
+	    const Files::FilePublication& map,
+	    const Files::FilePublication& library);
 }

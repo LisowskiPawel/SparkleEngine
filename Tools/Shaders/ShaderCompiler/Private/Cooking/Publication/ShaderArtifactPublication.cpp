@@ -28,7 +28,7 @@ ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, cons
 	const auto libraryOutput = publisher.StageFile(libraryPath);
 	const auto dependencyOutput = publisher.StageFile(dependencyPath);
 
-	ShaderArtifactWriter::Write(plan, compileResults, bReplaceCompleteCatalog, mapPath, libraryPath, mapOutput.StagedPath, libraryOutput.StagedPath);
+	ShaderArtifactWriter::Write(plan, compileResults, bReplaceCompleteCatalog, mapOutput, libraryOutput);
 	const CookedShaderLibrary stagedLibrary = CookedShaderLibrary::Open(libraryOutput.StagedPath);
 	const GlobalShaderMap stagedMap = GlobalShaderMap::Open(mapOutput.StagedPath, stagedLibrary);
 	ShaderCookResult result{.bHasCookedShaders = !stagedMap.GetEntries().empty()};
