@@ -60,4 +60,8 @@ public:
 
 protected:
 	RhiResourceService() noexcept = default;
+
+private:
+	friend class RenderDeviceServices;
+	virtual void DrainCompletedResourceReleases() noexcept = 0;
 };

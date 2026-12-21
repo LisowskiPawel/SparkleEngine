@@ -45,7 +45,6 @@ void VulkanCommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcep
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
 		QueueFrameState& frameState = GetQueueFrameState(static_cast<ERhiQueueType>(queueIndex), frameIndex);
-		frameState.CurrentLease = {};
 
 		for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
 		{
@@ -135,37 +134,6 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 	}
 
 	return token;
-}
-
-RenderCommandList& VulkanCommandRecordingContext::BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept
-{
-	QueueFrameState& frameState = GetQueueFrameState(ERhiQueueType::Graphics, frameIndex);
-	frameState.CurrentLease = Acquire(ERhiQueueType::Graphics, frameIndex, RhiCommandRecordingOwner::Coordinator);
-	return frameState.CurrentLease.GetCommandList();
-}
-
-RhiCommandRecordingLease VulkanCommandRecordingContext::TakeCurrentGraphicsCommandRecordingLease(std::uint32_t frameIndex) noexcept
-{
-	m_owner.AssertAccess();
-	QueueFrameState& frameState = GetQueueFrameState(ERhiQueueType::Graphics, frameIndex);
-	return std::move(frameState.CurrentLease);
-}
-
-void VulkanCommandRecordingContext::CancelFrame(std::uint32_t frameIndex) noexcept
-{
-	m_owner.AssertAccess();
-	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
-	{
-		QueueFrameState& frameState = GetQueueFrameState(static_cast<ERhiQueueType>(queueIndex), frameIndex);
-		frameState.CurrentLease = {};
-	}
-}
-
-RenderCommandList& VulkanCommandRecordingContext::GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
-{
-	m_owner.AssertAccess();
-	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);
-	return frameState.CurrentLease.GetCommandList();
 }
 
 VulkanCommandRecordingContext::QueueFrameState& VulkanCommandRecordingContext::GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
@@ -410,7 +378,6 @@ void VulkanCommandRecordingContext::DestroySlots() noexcept
 	{
 		for (QueueFrameState& queue : frame)
 		{
-			queue.CurrentLease = {};
 			const auto retirement = queue.RetirementToken;
 			if (retirement.IsValid())
 			{

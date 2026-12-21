@@ -11,7 +11,6 @@
 #include <thread>
 #include <vector>
 
-class RenderCommandList;
 class VulkanDescriptorService;
 class VulkanGpuMemoryAllocator;
 class VulkanRecordingDescriptorPool;
@@ -43,11 +42,6 @@ public:
 		VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
 		VkPipelineStageFlags binaryWaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
 		VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
-	RenderCommandList& BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept;
-	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease(std::uint32_t frameIndex) noexcept;
-	void CancelFrame(std::uint32_t frameIndex) noexcept;
-
-	RenderCommandList& GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 
 private:
 	enum class SlotState : std::uint8_t
@@ -78,7 +72,6 @@ private:
 	struct QueueFrameState final
 	{
 		std::vector<std::unique_ptr<CommandSlot>> Slots;
-		RhiCommandRecordingLease CurrentLease;
 		RhiSubmissionToken RetirementToken;
 	};
 

@@ -31,6 +31,9 @@ public:
 	virtual RenderHardwareInterface& GetRenderHardwareInterface() noexcept = 0;
 	virtual const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept = 0;
 	virtual RhiImGuiRenderer& GetImGuiRenderer() noexcept = 0;
+	RenderCommandList& GetCurrentGraphicsCommandList() noexcept final;
+	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept final;
+	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept final;
 	void SettleForShutdown() noexcept;
 	void ResizeSwapChain() noexcept;
 	[[nodiscard]] bool BeginFrame(std::uint64_t frameId) noexcept;
@@ -40,6 +43,8 @@ public:
 protected:
 	RenderDeviceServices() noexcept = default;
 	void AssertOwner(std::source_location location = std::source_location::current()) const noexcept;
+	// Release the lease while the backend command slots still exist.
+	void DiscardCurrentGraphicsRecording() noexcept;
 
 private:
 	virtual void BindExternalCapture(RhiExternalCapture& capture) noexcept;
@@ -49,6 +54,7 @@ private:
 	virtual void SubmitNativeFrame(std::uint64_t frameId) noexcept = 0;
 
 	Threading::OwnerThread m_owner{"RenderDeviceServices"};
+	RhiCommandRecordingLease m_currentGraphicsRecording;
 #if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	RhiExternalCapture* m_externalCapture = nullptr;
 #endif

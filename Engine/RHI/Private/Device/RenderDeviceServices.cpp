@@ -1,6 +1,7 @@
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Device/RhiDeviceLaunch.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
+#include "Resources/RhiResourceService.h"
 
 #include "Device/RenderDeviceServices.h"
 #include "Core/RhiBackendSelection.h"
@@ -13,11 +14,15 @@
 
 #include "Core/Public/Diagnostics/Logger.h"
 
+#include <cassert>
+#include <utility>
+
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderDeviceServicesLogger, "RHI.Services");
 
 RenderDeviceServices::~RenderDeviceServices() noexcept
 {
 	AssertOwner();
+	assert(!m_currentGraphicsRecording.IsValid());
 }
 
 void RenderDeviceServices::AssertOwner(std::source_location location) const noexcept
@@ -62,6 +67,31 @@ const RhiCapabilities& RenderDeviceServices::GetCapabilities() const noexcept
 	return GetRenderHardwareInterface().GetCapabilities();
 }
 
+RenderCommandList& RenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
+{
+	AssertOwner();
+	GetRenderHardwareInterface().GetResourceService().DrainCompletedResourceReleases();
+	return m_currentGraphicsRecording.GetCommandList();
+}
+
+RenderCommandList& RenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept
+{
+	AssertOwner();
+	m_currentGraphicsRecording = AcquireCommandRecordingLease(ERhiQueueType::Graphics, RhiCommandRecordingOwner::Coordinator);
+	return m_currentGraphicsRecording.GetCommandList();
+}
+
+RhiCommandRecordingLease RenderDeviceServices::TakeCurrentGraphicsCommandRecordingLease() noexcept
+{
+	AssertOwner();
+	return std::move(m_currentGraphicsRecording);
+}
+
+void RenderDeviceServices::DiscardCurrentGraphicsRecording() noexcept
+{
+	m_currentGraphicsRecording = {};
+}
+
 void RenderDeviceServices::SettleForShutdown() noexcept
 {
 	AssertOwner();
@@ -102,8 +132,10 @@ bool RenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
 		m_externalCapture->BeginFrame();
 	}
 #endif
+	DiscardCurrentGraphicsRecording();
 	if (!BeginNativeFrame(frameId))
 	{
+		DiscardCurrentGraphicsRecording();
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 		if (m_externalCapture)
 		{

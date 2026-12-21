@@ -31,10 +31,7 @@ private:
 	void ResizeNativeSwapChain() noexcept override;
 	bool BeginNativeFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
-	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
-	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept override;
-	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept override;
 	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
@@ -75,6 +72,7 @@ D3D12RenderDeviceServices::D3D12RenderDeviceServices(Window& window, const RhiPr
 D3D12RenderDeviceServices::~D3D12RenderDeviceServices() noexcept
 {
 	AssertOwner();
+	DiscardCurrentGraphicsRecording();
 	// Streamline shutdown requires the native swap chain and device to remain alive.
 	m_rhi.ShutdownInterposer();
 }
@@ -140,29 +138,10 @@ void D3D12RenderDeviceServices::PrepareCommandRecording() noexcept
 	m_rhi.GetMemoryAllocator().PublishRecordingReadView();
 }
 
-RenderCommandList& D3D12RenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
-{
-	AssertOwner();
-	m_renderHardwareInterface.GetResourceService().DrainCompletedResourceReleases();
-	return m_commandRecordingContext.GetCurrentCommandList(ERhiQueueType::Graphics, m_rhi.GetCurrentFrameIndex());
-}
-
-RenderCommandList& D3D12RenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept
-{
-	AssertOwner();
-	return m_commandRecordingContext.BeginCurrentGraphicsCommandList(m_rhi.GetCurrentFrameIndex());
-}
-
 RhiCommandRecordingLease D3D12RenderDeviceServices::AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept
 {
 	AssertOwner();
 	return m_commandRecordingContext.Acquire(queueType, m_rhi.GetCurrentFrameIndex(), owner);
-}
-
-RhiCommandRecordingLease D3D12RenderDeviceServices::TakeCurrentGraphicsCommandRecordingLease() noexcept
-{
-	AssertOwner();
-	return m_commandRecordingContext.TakeCurrentGraphicsCommandRecordingLease(m_rhi.GetCurrentFrameIndex());
 }
 
 RhiSubmissionToken D3D12RenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept

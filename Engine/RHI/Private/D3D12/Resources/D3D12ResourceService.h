@@ -51,7 +51,7 @@ public:
 		const RhiTransientBufferAllocationDesc& desc,
 		std::wstring_view debugName) override;
 	bool SupportsUnorderedAccess(RhiResourceHandle resource) const noexcept override;
-	void DrainCompletedResourceReleases() noexcept;
+	void DrainCompletedResourceReleases() noexcept override;
 
 private:
 	friend class D3D12RenderHardwareInterface;

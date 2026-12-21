@@ -15,7 +15,6 @@
 class D3D12RenderCommandList;
 class D3D12RenderHardwareInterface;
 class D3D12Rhi;
-class RenderCommandList;
 
 class D3D12CommandRecordingContext final
 {
@@ -34,10 +33,6 @@ public:
 	void BeginFrame(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept;
 	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept;
-	RenderCommandList& BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept;
-	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease(std::uint32_t frameIndex) noexcept;
-
-	RenderCommandList& GetCurrentCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 
 private:
 	enum class SlotState : std::uint8_t
@@ -65,7 +60,6 @@ private:
 	struct QueueFrameState final
 	{
 		std::vector<std::unique_ptr<CommandSlot>> Slots;
-		RhiCommandRecordingLease CurrentLease;
 		RhiSubmissionToken RetirementToken;
 	};
 

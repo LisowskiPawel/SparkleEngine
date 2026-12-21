@@ -125,9 +125,8 @@ RhiSubmissionState VulkanFrameSubmission::ConsumePresentationWaits() noexcept
 	return waits;
 }
 
-bool VulkanFrameSubmission::SubmitAndPresent() noexcept
+bool VulkanFrameSubmission::SubmitAndPresent(RhiCommandRecordingLease lease) noexcept
 {
-	auto lease = m_commandContext.TakeCurrentGraphicsCommandRecordingLease(m_currentFrameIndex);
 	if (!lease.IsValid())
 	{
 		ResetPresentation();

@@ -12,7 +12,6 @@
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
-#include "Vulkan/Resources/VulkanResourceService.h"
 #include "Vulkan/SwapChain/VulkanBackBufferPresentation.h"
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/VulkanRenderHardwareInterface.h"
@@ -34,10 +33,7 @@ private:
 	void ResizeNativeSwapChain() noexcept override;
 	bool BeginNativeFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
-	RenderCommandList& GetCurrentGraphicsCommandList() noexcept override;
-	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept override;
-	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept override;
 	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
@@ -75,6 +71,7 @@ VulkanRenderDeviceServices::VulkanRenderDeviceServices(Window& window, const Rhi
 VulkanRenderDeviceServices::~VulkanRenderDeviceServices() noexcept
 {
 	AssertOwner();
+	DiscardCurrentGraphicsRecording();
 }
 
 RenderHardwareInterface& VulkanRenderDeviceServices::GetRenderHardwareInterface() noexcept
@@ -142,7 +139,6 @@ bool VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 	}
 	if (!bAcquired)
 	{
-		m_commandRecordingContext.CancelFrame(m_currentFrameIndex);
 		return false;
 	}
 
@@ -152,29 +148,10 @@ bool VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 	return true;
 }
 
-RenderCommandList& VulkanRenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
-{
-	AssertOwner();
-	m_renderHardwareInterface.m_resourceService->DrainCompletedResourceReleases();
-	return m_commandRecordingContext.GetCurrentCommandList(ERhiQueueType::Graphics, m_currentFrameIndex);
-}
-
-RenderCommandList& VulkanRenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept
-{
-	AssertOwner();
-	return m_commandRecordingContext.BeginCurrentGraphicsCommandList(m_currentFrameIndex);
-}
-
 RhiCommandRecordingLease VulkanRenderDeviceServices::AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept
 {
 	AssertOwner();
 	return m_commandRecordingContext.Acquire(queueType, m_currentFrameIndex, owner);
-}
-
-RhiCommandRecordingLease VulkanRenderDeviceServices::TakeCurrentGraphicsCommandRecordingLease() noexcept
-{
-	AssertOwner();
-	return m_commandRecordingContext.TakeCurrentGraphicsCommandRecordingLease(m_currentFrameIndex);
 }
 
 RhiSubmissionToken VulkanRenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
@@ -210,7 +187,7 @@ void VulkanRenderDeviceServices::SubmitNativeFrame(std::uint64_t) noexcept
 
 	auto& commandList = static_cast<VulkanRenderCommandList&>(GetCurrentGraphicsCommandList());
 	m_renderHardwareInterface.m_presentationService->PrepareCurrentBackBufferForPresentation(commandList);
-	if (m_frameSubmission.SubmitAndPresent())
+	if (m_frameSubmission.SubmitAndPresent(TakeCurrentGraphicsCommandRecordingLease()))
 	{
 		ResizeNativeSwapChain();
 	}
