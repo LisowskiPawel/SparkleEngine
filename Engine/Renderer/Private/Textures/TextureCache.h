@@ -94,8 +94,7 @@ private:
 
 	static constexpr std::size_t kMaximumConcurrentLoads = 16;
 
-	void LoadDefaultTextures(RenderCommandList& commandList, std::vector<RhiResourceHandle>& uploadedResources);
-	std::vector<RhiResourceHandle> LoadSceneTextures(RenderCommandList& commandList);
+	void LoadDefaultTextures(RenderCommandList& commandList);
 	bool HasPendingSceneTextureUploads() const noexcept;
 	void QueueSceneTexture(const ResolvedTexturePath& source, std::uint32_t generation);
 	void CancelRequest(TextureRequest& request) noexcept;

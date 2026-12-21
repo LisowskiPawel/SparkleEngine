@@ -67,18 +67,21 @@ TextureCache::~TextureCache() noexcept
 void TextureCache::UpdateSceneTextures(RenderDeviceServices& deviceServices)
 {
 	RenderCommandList& graphicsCommandList = deviceServices.GetCurrentGraphicsCommandList();
-	const bool bUseCopyQueue = HasPendingSceneTextureUploads() && deviceServices.GetRenderHardwareInterface().GetCapabilities().Queues.SupportsIndependent(ERhiQueueType::Copy);
+	LoadDefaultTextures(graphicsCommandList);
+	ConsumeCompletedRequests();
+	LaunchPendingRequests();
 
-	RhiCommandRecordingLease uploadLease;
-	RenderCommandList* uploadCommandList = &graphicsCommandList;
-	if (bUseCopyQueue)
+	const bool bIndependentCopy = deviceServices.GetRenderHardwareInterface().GetCapabilities().Queues.SupportsIndependent(ERhiQueueType::Copy);
+	std::vector<RhiResourceHandle> uploadedResources;
+	if (!bIndependentCopy || !HasPendingSceneTextureUploads())
 	{
-		uploadLease = deviceServices.AcquireCommandRecordingLease(ERhiQueueType::Copy);
-		uploadCommandList = &uploadLease.GetCommandList();
+		UploadReadyTextures(graphicsCommandList, uploadedResources);
+		return;
 	}
 
-	const std::vector<RhiResourceHandle> uploadedResources = LoadSceneTextures(*uploadCommandList);
-	if (!bUseCopyQueue)
+	auto uploadLease = deviceServices.AcquireCommandRecordingLease(ERhiQueueType::Copy);
+	UploadReadyTextures(uploadLease.GetCommandList(), uploadedResources);
+	if (uploadedResources.empty())
 	{
 		return;
 	}
@@ -90,17 +93,6 @@ void TextureCache::UpdateSceneTextures(RenderDeviceServices& deviceServices)
 	{
 		graphicsCommandList.TransitionResource(resource, ResourceState::Common, ResourceState::ShaderResource);
 	}
-}
-
-std::vector<RhiResourceHandle> TextureCache::LoadSceneTextures(RenderCommandList& commandList)
-{
-	std::vector<RhiResourceHandle> uploadedResources;
-	LoadDefaultTextures(commandList, uploadedResources);
-
-	ConsumeCompletedRequests();
-	LaunchPendingRequests();
-	UploadReadyTextures(commandList, uploadedResources);
-	return uploadedResources;
 }
 
 bool TextureCache::HasPendingSceneTextureUploads() const noexcept
