@@ -1,14 +1,15 @@
 #include "Scene/Preparation/Deformation/RenderDeformationPreparation.h"
 
 #include "Scene/RenderScene.h"
-#include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
+#include "Scene/Preparation/PreparedRenderScene.h"
 
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
 
-void PrepareRenderDeformation(const RenderScene& scene, std::span<ResolvedRenderPrimitive> primitives, RenderDeformationWork& work)
+void PrepareRenderDeformation(const RenderScene& scene, PreparedRenderScene& output, std::vector<RenderJointMatrixCopyRange>& ranges)
 {
+	auto& primitives = output.primitives;
 	const auto jointMatrices = scene.GetJointMatrices();
 	std::size_t jointMatrixCount = 0u;
 	std::size_t primitiveIndex = 0u;
@@ -26,7 +27,7 @@ void PrepareRenderDeformation(const RenderScene& scene, std::span<ResolvedRender
 			continue;
 		}
 
-		ResolvedRenderPrimitive& target = primitives[primitiveIndex];
+		PreparedRenderPrimitive& target = primitives[primitiveIndex];
 		const std::span<const DirectX::XMFLOAT4X4> currentMatrices = jointMatrices.subspan(range.JointMatrixOffset, range.JointMatrixCount);
 		const std::span<const DirectX::XMFLOAT4X4> history = scene.FindPreviousJointMatrices(range.Object);
 		const std::span<const DirectX::XMFLOAT4X4> previousMatrices = history.size() == currentMatrices.size() ? history : currentMatrices;
@@ -37,14 +38,14 @@ void PrepareRenderDeformation(const RenderScene& scene, std::span<ResolvedRender
 		}
 		target.Draw.Skinning.JointMatrixOffset = static_cast<std::uint32_t>(jointMatrixCount);
 
-		work.JointMatrixCopyRanges.push_back(
+		ranges.push_back(
 			RenderJointMatrixCopyRange{.Object = range.Object, .OutputOffset = static_cast<std::uint32_t>(jointMatrixCount), .Current = currentMatrices, .Previous = previousMatrices});
 
 		jointMatrixCount += currentMatrices.size();
 	}
 
-	work.JointMatrices.resize(jointMatrixCount);
-	work.PreviousJointMatrices.resize(jointMatrixCount);
+	output.jointMatrices.resize(jointMatrixCount);
+	output.previousJointMatrices.resize(jointMatrixCount);
 }
 
 void CopyRenderJointMatrixRanges(std::span<const RenderJointMatrixCopyRange> ranges, std::span<DirectX::XMFLOAT4X4> current, std::span<DirectX::XMFLOAT4X4> previous) noexcept

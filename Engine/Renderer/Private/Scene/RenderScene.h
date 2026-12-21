@@ -19,7 +19,7 @@ class RenderHardwareInterface;
 class RenderRayTracingScene;
 class TextureCache;
 struct PreparedRenderPrimitive;
-struct RenderDeformationWork;
+struct RenderJointMatrixCopyRange;
 struct PreparedRenderScene;
 struct RenderSceneGpuBindings;
 struct RenderView;
@@ -39,7 +39,7 @@ public:
 
 	const RenderRayTracingScene& GetRayTracingScene() const noexcept { return *m_renderRayTracingScene; }
 
-	void CommitContinuity(std::span<const PreparedRenderPrimitive> primitives, const RenderDeformationWork& deformation);
+	void CommitContinuity(const PreparedRenderScene& preparedScene, std::span<const RenderJointMatrixCopyRange> jointRanges);
 	void ResetContinuity() noexcept;
 	DirectX::XMFLOAT4X4 ResolvePreviousWorldMatrix(const RenderPrimitive& primitive) const noexcept;
 	std::span<const DirectX::XMFLOAT4X4> FindPreviousJointMatrices(RenderObjectId primitiveId) const noexcept;
@@ -76,7 +76,6 @@ private:
 	void ApplyCreates(std::span<RenderObjectCreate> creates);
 	void PublishResources(RenderSceneDelta& delta);
 	void CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives);
-	void CommitJointMatrixContinuity(const RenderDeformationWork& deformation);
 	bool IsObjectAvailable(RenderObjectId primitiveId, const RenderSceneDelta& delta) const noexcept;
 	RenderPrimitive* FindMutable(RenderObjectId primitiveId) noexcept;
 

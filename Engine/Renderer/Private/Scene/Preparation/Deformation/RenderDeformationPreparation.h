@@ -8,7 +8,7 @@
 #include <span>
 #include <vector>
 
-struct ResolvedRenderPrimitive;
+struct PreparedRenderScene;
 class RenderScene;
 
 struct RenderJointMatrixCopyRange final
@@ -19,12 +19,5 @@ struct RenderJointMatrixCopyRange final
 	std::span<const DirectX::XMFLOAT4X4> Previous;
 };
 
-struct RenderDeformationWork final
-{
-	std::vector<RenderJointMatrixCopyRange> JointMatrixCopyRanges;
-	std::vector<DirectX::XMFLOAT4X4> JointMatrices;
-	std::vector<DirectX::XMFLOAT4X4> PreviousJointMatrices;
-};
-
-void PrepareRenderDeformation(const RenderScene& scene, std::span<ResolvedRenderPrimitive> primitives, RenderDeformationWork& work);
+void PrepareRenderDeformation(const RenderScene& scene, PreparedRenderScene& output, std::vector<RenderJointMatrixCopyRange>& ranges);
 void CopyRenderJointMatrixRanges(std::span<const RenderJointMatrixCopyRange> ranges, std::span<DirectX::XMFLOAT4X4> current, std::span<DirectX::XMFLOAT4X4> previous) noexcept;

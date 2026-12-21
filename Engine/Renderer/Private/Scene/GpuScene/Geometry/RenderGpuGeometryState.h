@@ -27,7 +27,6 @@ public:
 private:
 	void UpdateMeshInstances(const PreparedRenderScene& preparedScene);
 	void UpdateMeshInstanceSlots(const PreparedRenderScene& preparedScene, const RenderView& view);
-	void UpdateDeformation(const PreparedRenderScene& preparedScene);
 	static MeshInstanceData BuildMeshInstance(const MeshDraw& draw) noexcept;
 	static bool HasSameMeshInstance(const MeshInstanceData& left, const MeshInstanceData& right) noexcept;
 

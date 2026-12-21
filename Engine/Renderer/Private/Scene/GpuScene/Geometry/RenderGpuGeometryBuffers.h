@@ -9,12 +9,13 @@
 
 class RhiResourceService;
 class RenderGpuGeometryState;
+struct PreparedRenderScene;
 
 class RenderGpuGeometryBuffers final
 {
 public:
 	explicit RenderGpuGeometryBuffers(RhiResourceService& resources) noexcept;
-	RenderSceneGpuGeometryBindings Update(const RenderGpuGeometryState& geometry, std::uint32_t frameIndex);
+	RenderSceneGpuGeometryBindings Update(const RenderGpuGeometryState& geometry, const PreparedRenderScene& preparedScene, std::uint32_t frameIndex);
 	void Reset() noexcept;
 
 private:

@@ -1,6 +1,5 @@
 #include "Scene/GpuScene/Geometry/RenderGpuGeometryState.h"
 
-#include "Core/Public/Math/MathUtils.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "View/RenderView.h"
 
@@ -11,7 +10,6 @@ void RenderGpuGeometryState::Update(const PreparedRenderScene& preparedScene, co
 {
 	UpdateMeshInstances(preparedScene);
 	UpdateMeshInstanceSlots(preparedScene, view);
-	UpdateDeformation(preparedScene);
 }
 
 void RenderGpuGeometryState::CollectMeshInstanceWriteRanges(std::uint64_t appliedRevision, std::vector<StructuredBufferElementRange>& ranges) const
@@ -116,37 +114,6 @@ void RenderGpuGeometryState::UpdateMeshInstanceSlots(const PreparedRenderScene& 
 
 	m_payloads.MeshInstanceSlots.swap(m_meshInstanceSlotScratch);
 	++m_meshInstanceSlotRevision;
-}
-
-void RenderGpuGeometryState::UpdateDeformation(const PreparedRenderScene& preparedScene)
-{
-	m_payloads.JointMatrices.clear();
-	m_payloads.PreviousJointMatrices.clear();
-	m_payloads.JointMatrices.reserve((std::max<std::size_t>)(preparedScene.jointMatrices.size(), 1u));
-	m_payloads.PreviousJointMatrices.reserve((std::max<std::size_t>)(preparedScene.previousJointMatrices.size(), 1u));
-
-	if (preparedScene.jointMatrices.empty())
-	{
-		const JointMatrixData identity{.Matrix = MathUtils::IdentityFloat4x4()};
-		m_payloads.JointMatrices.push_back(identity);
-		m_payloads.PreviousJointMatrices.push_back(identity);
-	}
-	else
-	{
-		for (const DirectX::XMFLOAT4X4& matrix : preparedScene.jointMatrices)
-		{
-			m_payloads.JointMatrices.push_back(JointMatrixData{.Matrix = matrix});
-		}
-
-		const std::vector<DirectX::XMFLOAT4X4>& previousMatrices = preparedScene.previousJointMatrices.size() == preparedScene.jointMatrices.size()
-			? preparedScene.previousJointMatrices
-			: preparedScene.jointMatrices;
-
-		for (const DirectX::XMFLOAT4X4& matrix : previousMatrices)
-		{
-			m_payloads.PreviousJointMatrices.push_back(JointMatrixData{.Matrix = matrix});
-		}
-	}
 }
 
 MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const MeshDraw& draw) noexcept

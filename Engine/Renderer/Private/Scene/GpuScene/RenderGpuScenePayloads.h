@@ -21,8 +21,6 @@ struct RenderGpuGeometryPayloads final
 {
 	std::vector<MeshInstanceData> MeshInstances;
 	std::vector<std::uint32_t> MeshInstanceSlots;
-	std::vector<JointMatrixData> JointMatrices;
-	std::vector<JointMatrixData> PreviousJointMatrices;
 };
 
 struct RenderGpuRayTracingPayloads final

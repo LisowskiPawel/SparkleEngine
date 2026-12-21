@@ -1,14 +1,16 @@
 #include "PCH.h"
 #include "Scene/GpuScene/Geometry/RenderGpuGeometryBuffers.h"
 
+#include "Core/Public/Math/MathUtils.h"
 #include "Scene/GpuScene/Geometry/RenderGpuGeometryState.h"
+#include "Scene/Preparation/PreparedRenderScene.h"
 
 RenderGpuGeometryBuffers::RenderGpuGeometryBuffers(RhiResourceService& resources) noexcept :
     m_resourceService(resources)
 {
 }
 
-RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const RenderGpuGeometryState& geometry, std::uint32_t frameIndex)
+RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const RenderGpuGeometryState& geometry, const PreparedRenderScene& preparedScene, std::uint32_t frameIndex)
 {
 	FrameStorage& storage = m_frames[frameIndex % m_frames.size()];
 	const RenderGpuGeometryPayloads& payloads = geometry.GetPayloads();
@@ -29,8 +31,15 @@ RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const RenderGpuG
 		storage.MeshInstanceSlotRevision = geometry.GetMeshInstanceSlotRevision();
 	}
 
-	storage.JointMatrices.Update(m_resourceService, std::span{payloads.JointMatrices}, L"SkinningJointMatrices");
-	storage.PreviousJointMatrices.Update(m_resourceService, std::span{payloads.PreviousJointMatrices}, L"PreviousSkinningJointMatrices");
+	static_assert(sizeof(DirectX::XMFLOAT4X4) == sizeof(JointMatrixData));
+	static const DirectX::XMFLOAT4X4 identity = MathUtils::IdentityFloat4x4();
+	const auto current = std::span(preparedScene.jointMatrices);
+	const auto previous = std::span(preparedScene.previousJointMatrices);
+	const auto currentPayload = current.empty() ? std::span<const DirectX::XMFLOAT4X4>(&identity, 1) : current;
+	const bool bHasPrevious = !current.empty() && previous.size() == current.size();
+	const auto previousPayload = bHasPrevious ? previous : currentPayload;
+	storage.JointMatrices.Update(m_resourceService, currentPayload, L"SkinningJointMatrices");
+	storage.PreviousJointMatrices.Update(m_resourceService, previousPayload, L"PreviousSkinningJointMatrices");
 
 	return RenderSceneGpuGeometryBindings{
 	    .MeshInstances = storage.MeshInstances.GetBinding(),

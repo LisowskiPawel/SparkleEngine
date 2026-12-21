@@ -1,6 +1,7 @@
 #include "Scene/Preparation/RenderScenePreparationRanges.h"
 
 #include "Scene/Preparation/RenderScenePreparationRun.h"
+#include "Scene/Preparation/PreparedRenderScene.h"
 #include "Scene/Preparation/Deformation/RenderDeformationPreparation.h"
 #include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
 #include "Scene/Preparation/Lighting/RenderLightPreparation.h"
@@ -20,13 +21,17 @@ enum class ScenePreparationBranch : std::uint8_t
 struct ScenePreparationRange final : enki::ITaskSet
 {
 	RenderScenePreparationRun& Run;
+	PreparedRenderScene& Output;
+	std::span<const RenderLightData> Lights;
 	ScenePreparationBranch Branch;
 	std::uint32_t Count = 0;
 	std::uint32_t Grain = 1;
 
-	ScenePreparationRange(RenderScenePreparationRun& run, ScenePreparationBranch branch) noexcept :
+	ScenePreparationRange(RenderScenePreparationRun& run, PreparedRenderScene& output, std::span<const RenderLightData> lights, ScenePreparationBranch branch) noexcept :
 		enki::ITaskSet(0),
 		Run(run),
+		Output(output),
+		Lights(lights),
 		Branch(branch)
 	{
 	}
@@ -40,20 +45,18 @@ struct ScenePreparationRange final : enki::ITaskSet
 		{
 			case ScenePreparationBranch::Primitives:
 			{
-				const auto inputs = std::span<const ResolvedRenderPrimitive>(run.ResolvedPrimitives).subspan(begin, end - begin);
-				const auto outputs = std::span<PreparedRenderPrimitive>(run.PreparedScene.primitives).subspan(begin, end - begin);
-				PrepareRenderPrimitives(inputs, outputs);
+				PrepareRenderPrimitiveBounds(std::span(Output.primitives).subspan(begin, end - begin));
 				break;
 			}
 			case ScenePreparationBranch::Joints:
 			{
-				const auto ranges = std::span<const RenderJointMatrixCopyRange>(run.Deformation.JointMatrixCopyRanges).subspan(begin, end - begin);
-				CopyRenderJointMatrixRanges(ranges, run.Deformation.JointMatrices, run.Deformation.PreviousJointMatrices);
+				const auto ranges = std::span(run.JointMatrixCopyRanges).subspan(begin, end - begin);
+				CopyRenderJointMatrixRanges(ranges, Output.jointMatrices, Output.previousJointMatrices);
 				break;
 			}
 			case ScenePreparationBranch::Lights:
 			{
-				const auto inputs = run.Lights.subspan(begin, end - begin);
+				const auto inputs = Lights.subspan(begin, end - begin);
 				const auto outputs = std::span<PreparedRenderLight>(run.PreparedLights).subspan(begin, end - begin);
 				PrepareRenderLights(inputs, outputs);
 				break;
@@ -62,14 +65,14 @@ struct ScenePreparationRange final : enki::ITaskSet
 	}
 };
 
-void PrepareRenderSceneRanges(enki::TaskScheduler* scheduler, RenderScenePreparationRun& run)
+void PrepareRenderSceneRanges(enki::TaskScheduler* scheduler, std::span<const RenderLightData> lights, RenderScenePreparationRun& run, PreparedRenderScene& output)
 {
 	ScenePreparationRange ranges[]{
-		ScenePreparationRange{run, ScenePreparationBranch::Primitives},
-		ScenePreparationRange{run, ScenePreparationBranch::Joints},
-		ScenePreparationRange{run, ScenePreparationBranch::Lights}
+		ScenePreparationRange{run, output, lights, ScenePreparationBranch::Primitives},
+		ScenePreparationRange{run, output, lights, ScenePreparationBranch::Joints},
+		ScenePreparationRange{run, output, lights, ScenePreparationBranch::Lights}
 	};
-	const std::array counts{run.ResolvedPrimitives.size(), run.Deformation.JointMatrixCopyRanges.size(), run.PreparedLights.size()};
+	const std::array counts{output.primitives.size(), run.JointMatrixCopyRanges.size(), lights.size()};
 	const std::array thresholds{128u, 64u, 32u};
 	const std::array grains{64u, 16u, 16u};
 	const std::array maximumPartitions{8u, 8u, 4u};

@@ -8,7 +8,7 @@
 #include "Passes/Lighting/Sky/Sky.h"
 #include "Scene/Materials/MaterialHandleResolver.h"
 #include "Scene/Geometry/MeshRenderingControls.h"
-#include "Scene/Preparation/RenderScenePreparationRun.h"
+#include "Scene/Preparation/PreparedRenderScene.h"
 #include "Scene/RenderScene.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 #include "Textures/RendererTexture.h"
@@ -18,12 +18,12 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderPreparationInputResolverLogger, "Renderer.RenderScenePreparationInputResolver");
 
-static ResolvedRenderPrimitive ResolvePrimitive(
+static PreparedRenderPrimitive ResolvePrimitive(
 	const RenderScene& scene,
 	const GpuMeshCache& gpuMeshCache,
 	const RenderPrimitive& primitive,
 	std::uint32_t materialGeneration,
-	PreparedRenderScene& preparedScene)
+	const PreparedRenderScene& preparedScene)
 {
 	if (!primitive.Dynamic.Object.IsValid() || !primitive.Static.Mesh.IsValid())
 	{
@@ -40,6 +40,7 @@ static ResolvedRenderPrimitive ResolvePrimitive(
 	const MaterialData& material = preparedScene.materials[materialSlot];
 
 	MeshDraw draw;
+	draw.Transform = {.WorldMatrix = primitive.Dynamic.WorldMatrix, .PreviousWorldMatrix = scene.ResolvePreviousWorldMatrix(primitive)};
 	draw.MaterialSlot = materialSlot;
 	draw.Source.GpuSceneSlot = primitive.Object.GetValue();
 	draw.Source.MeshAssetId = primitive.Static.Mesh.GetAssetId();
@@ -52,29 +53,24 @@ static ResolvedRenderPrimitive ResolvePrimitive(
 	draw.Geometry.LocalBoundsMax = gpuMesh->GetLocalBounds().Max;
 	draw.Geometry.bHasLocalBounds = gpuMesh->GetLocalBounds().bValid;
 
-	return ResolvedRenderPrimitive{
+	return PreparedRenderPrimitive{
 		.Object = primitive.Object,
 		.Draw = draw,
-		.WorldMatrix = primitive.Dynamic.WorldMatrix,
-		.PreviousWorldMatrix = scene.ResolvePreviousWorldMatrix(primitive),
 		.Material = material.gpuHandle,
 		.InstanceGroupIndex = primitive.Static.InstanceGroupIndex,
 		.MaterialAlphaMode = material.shaderData.AlphaMode
 	};
 }
 
-static void ResolvePrimitives(const RenderScene& scene, const GpuMeshCache& gpuMeshCache, RenderScenePreparationRun& run)
+static void ResolvePrimitives(const RenderScene& scene, const GpuMeshCache& gpuMeshCache, PreparedRenderScene& output)
 {
-	run.ResolvedPrimitives.clear();
-	run.ResolvedPrimitives.reserve(scene.GetPrimitives().size());
 	for (const RenderPrimitive& primitive : scene.GetPrimitives())
 	{
 		if (!primitive.Dynamic.bVisible || !primitive.bGpuMeshResident || !IsMeshRenderingEnabled(primitive.Static.MeshKind))
 		{
 			continue;
 		}
-		const ResolvedRenderPrimitive resolved = ResolvePrimitive(scene, gpuMeshCache, primitive, scene.GetMaterials().Generation, run.PreparedScene);
-		run.ResolvedPrimitives.push_back(resolved);
+		output.primitives.push_back(ResolvePrimitive(scene, gpuMeshCache, primitive, scene.GetMaterials().Generation, output));
 	}
 }
 
@@ -95,24 +91,11 @@ static void ResolveSky(const RenderScene& scene, const TextureCache& textureCach
 	};
 }
 
-static void CaptureSceneInputs(RenderScene& scene, RenderScenePreparationRun& run)
+void ResolveRenderScenePreparationInputs(RenderScene& scene, const GpuMeshCache& gpuMeshCache, const TextureCache& textureCache, PreparedRenderScene& output)
 {
-	run.Lights = scene.GetLights();
-	run.PreparedScene.structuralRevision = scene.GetStructuralRevision();
-	run.PreparedScene.materialRevision = scene.GetMaterialRevision();
-	scene.BuildMaterials(run.PreparedScene);
-}
-
-static void SizePreparationOutputs(const RenderScene& scene, RenderScenePreparationRun& run)
-{
-	run.PreparedScene.primitives.resize(run.ResolvedPrimitives.size());
-	run.PreparedLights.resize(scene.GetLights().size());
-}
-
-void ResolveRenderScenePreparationInputs(RenderScene& scene, const GpuMeshCache& gpuMeshCache, const TextureCache& textureCache, RenderScenePreparationRun& run)
-{
-	CaptureSceneInputs(scene, run);
-	ResolveSky(scene, textureCache, run.PreparedScene);
-	ResolvePrimitives(scene, gpuMeshCache, run);
-	SizePreparationOutputs(scene, run);
+	output.structuralRevision = scene.GetStructuralRevision();
+	output.materialRevision = scene.GetMaterialRevision();
+	scene.BuildMaterials(output);
+	ResolveSky(scene, textureCache, output);
+	ResolvePrimitives(scene, gpuMeshCache, output);
 }

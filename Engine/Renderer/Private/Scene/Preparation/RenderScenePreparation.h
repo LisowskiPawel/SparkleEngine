@@ -26,8 +26,6 @@ public:
 	void Execute(RenderScene& scene, PreparedRenderScene& output);
 
 private:
-	void FinishRun(PreparedRenderScene& output) noexcept;
-
 	enki::TaskScheduler* m_scheduler;
 	const GpuMeshCache& m_gpuMeshCache;
 	const TextureCache& m_textureCache;

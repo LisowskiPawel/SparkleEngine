@@ -25,7 +25,7 @@ struct RenderGpuScene::Impl final
 		RenderSceneGpuBindings& bindings = Frames[frameIndex % Frames.size()];
 		Geometry.Update(preparedScene, view);
 		bindings.Lighting = Lighting.Update(preparedScene, frameIndex);
-		bindings.Geometry = GeometryBuffers.Update(Geometry, frameIndex);
+		bindings.Geometry = GeometryBuffers.Update(Geometry, preparedScene, frameIndex);
 		bindings.Materials = preparedScene.materialGeneration->GetMaterialBufferBinding();
 		bindings.RayTracing = RayTracing.Update(preparedScene, frameIndex);
 		return bindings;

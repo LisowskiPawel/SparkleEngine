@@ -6,8 +6,6 @@
 #include "Scene/Preparation/RenderScenePreparationRanges.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 
-#include <utility>
-
 RenderScenePreparation::RenderScenePreparation(enki::TaskScheduler* scheduler, GpuMeshCache& gpuMeshCache, TextureCache& textureCache) noexcept :
 	m_scheduler(scheduler),
 	m_gpuMeshCache(gpuMeshCache),
@@ -17,35 +15,23 @@ RenderScenePreparation::RenderScenePreparation(enki::TaskScheduler* scheduler, G
 
 void RenderScenePreparation::Execute(RenderScene& scene, PreparedRenderScene& output)
 {
-	m_run.PreparedScene = std::move(output);
-	m_run.Deformation.JointMatrices = std::move(m_run.PreparedScene.jointMatrices);
-	m_run.Deformation.PreviousJointMatrices = std::move(m_run.PreparedScene.previousJointMatrices);
-	m_run.PreparedScene.ResetForReuse();
-
+	output.ResetForReuse();
 	try
 	{
-		ResolveRenderScenePreparationInputs(scene, m_gpuMeshCache, m_textureCache, m_run);
-		PrepareRenderDeformation(scene, m_run.ResolvedPrimitives, m_run.Deformation);
-		PrepareRenderSceneRanges(m_scheduler, m_run);
-		CommitPreparedRenderLights(m_run.PreparedLights, m_run.PreparedScene);
-		scene.CommitContinuity(m_run.PreparedScene.primitives, m_run.Deformation);
-		m_run.PreparedScene.jointMatrices = std::move(m_run.Deformation.JointMatrices);
-		m_run.PreparedScene.previousJointMatrices = std::move(m_run.Deformation.PreviousJointMatrices);
+		ResolveRenderScenePreparationInputs(scene, m_gpuMeshCache, m_textureCache, output);
+		const auto lights = scene.GetLights();
+		m_run.PreparedLights.resize(lights.size());
+		PrepareRenderDeformation(scene, output, m_run.JointMatrixCopyRanges);
+		PrepareRenderSceneRanges(m_scheduler, lights, m_run, output);
+		CommitPreparedRenderLights(m_run.PreparedLights, output);
+		scene.CommitContinuity(output, m_run.JointMatrixCopyRanges);
 	}
 	catch (...)
 	{
+		m_run.JointMatrixCopyRanges.clear();
 		scene.ResetContinuity();
-		m_run.PreparedScene.ResetForReuse();
-		FinishRun(output);
+		output.ResetForReuse();
 		throw;
 	}
-
-	FinishRun(output);
-}
-
-void RenderScenePreparation::FinishRun(PreparedRenderScene& output) noexcept
-{
-	m_run.Lights = {};
-	m_run.Deformation.JointMatrixCopyRanges.clear();
-	output = std::move(m_run.PreparedScene);
+	m_run.JointMatrixCopyRanges.clear();
 }

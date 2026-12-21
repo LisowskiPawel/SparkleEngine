@@ -12,17 +12,6 @@
 #include <cstdint>
 #include <span>
 
-struct ResolvedRenderPrimitive final
-{
-	RenderObjectId Object;
-	MeshDraw Draw;
-	DirectX::XMFLOAT4X4 WorldMatrix = {};
-	DirectX::XMFLOAT4X4 PreviousWorldMatrix = {};
-	MaterialGpuHandle Material;
-	SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
-	std::uint32_t MaterialAlphaMode = 0u;
-};
-
 struct PreparedRenderPrimitive final
 {
 	RenderObjectId Object;
@@ -33,4 +22,4 @@ struct PreparedRenderPrimitive final
 	std::uint32_t MaterialAlphaMode = 0u;
 };
 
-void PrepareRenderPrimitives(std::span<const ResolvedRenderPrimitive> inputs, std::span<PreparedRenderPrimitive> outputs) noexcept;
+void PrepareRenderPrimitiveBounds(std::span<PreparedRenderPrimitive> primitives) noexcept;

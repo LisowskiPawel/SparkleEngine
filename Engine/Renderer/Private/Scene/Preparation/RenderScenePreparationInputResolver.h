@@ -3,6 +3,6 @@
 class GpuMeshCache;
 class RenderScene;
 class TextureCache;
-struct RenderScenePreparationRun;
+struct PreparedRenderScene;
 
-void ResolveRenderScenePreparationInputs(RenderScene& scene, const GpuMeshCache& gpuMeshCache, const TextureCache& textureCache, RenderScenePreparationRun& run);
+void ResolveRenderScenePreparationInputs(RenderScene& scene, const GpuMeshCache& gpuMeshCache, const TextureCache& textureCache, PreparedRenderScene& output);
