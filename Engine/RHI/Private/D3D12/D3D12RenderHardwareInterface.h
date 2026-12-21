@@ -4,8 +4,6 @@
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
 #include "D3D12/Resources/D3D12ResourceService.h"
 #include "Device/RenderHardwareInterface.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
-#include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
@@ -16,7 +14,6 @@ class RhiRecordingResourceLifetime;
 class D3D12DescriptorHeapManager;
 class D3D12UploadService;
 class D3D12BackBufferPresentation;
-class D3D12CommandRecordingContext;
 class D3D12ImGuiBackend;
 class D3D12GpuMemoryAllocator;
 class D3D12RenderCommandList;
@@ -53,9 +50,6 @@ public:
 	const RenderDiagnostics& GetDiagnostics() const noexcept override;
 	RhiPresentationService& GetPresentationService() noexcept override;
 	const RhiPresentationService& GetPresentationService() const noexcept override;
-	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept;
-	RenderCommandList& GetCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
-	void SetCommandRecordingContext(D3D12CommandRecordingContext& commandContext) noexcept;
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept;
 	void SetSamplerTableHandle(RhiDescriptorTableHandle samplerTableHandle) noexcept;
 
@@ -72,7 +66,6 @@ private:
 	D3D12Rhi* m_rhi = nullptr;
 	D3D12DescriptorHeapManager* m_descriptorHeapManager = nullptr;
 	D3D12SwapChain* m_swapChain = nullptr;
-	D3D12CommandRecordingContext* m_commandRecordingContext = nullptr;
 	std::unique_ptr<D3D12DescriptorService> m_descriptorService;
 	std::unique_ptr<D3D12ImGuiBackend> m_imguiBackend;
 	std::unique_ptr<RenderDiagnostics> m_diagnostics;

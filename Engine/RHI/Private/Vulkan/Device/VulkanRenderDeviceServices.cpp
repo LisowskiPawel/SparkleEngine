@@ -1,17 +1,19 @@
-#include "Vulkan/VulkanPCH.h"
 #include "Platform/Public/Window/Win32WindowInterop.h"
 
 #include "Device/RenderDeviceBackendFactory.h"
 #include "Device/RenderDeviceServices.h"
+#include "Resources/RhiResourceService.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-  #include "Diagnostics/RhiExternalCapture.h"
+#include "Diagnostics/RhiExternalCapture.h"
 #endif
 
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 #include "Vulkan/Commands/VulkanFrameSubmission.h"
+#include "Vulkan/Commands/VulkanRenderCommandList.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
+#include "Vulkan/SwapChain/VulkanBackBufferPresentation.h"
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/VulkanRenderHardwareInterface.h"
 
@@ -26,9 +28,9 @@ private:
 	const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept override;
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept override;
 	void SettleNativeDevice() noexcept override;
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
-#endif
+	#endif
 	void ResizeNativeSwapChain() noexcept override;
 	bool BeginNativeFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
@@ -61,13 +63,13 @@ std::unique_ptr<RenderDeviceServices> CreateVulkanRenderDeviceServices(Window& w
 }
 
 VulkanRenderDeviceServices::VulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept :
-    m_memoryAllocator(m_rhi),
-    m_swapChain(m_rhi, window, presentationConfiguration),
-    m_renderHardwareInterface(m_rhi, m_swapChain, m_memoryAllocator),
-    m_commandRecordingContext(m_rhi, m_memoryAllocator, *m_renderHardwareInterface.m_descriptorService, m_swapChain.GetMaximumFramesInFlight()),
-    m_frameSubmission(m_rhi, m_swapChain, m_commandRecordingContext, m_currentFrameIndex)
+	m_memoryAllocator(m_rhi),
+	m_swapChain(m_rhi, window, presentationConfiguration),
+	m_renderHardwareInterface(m_rhi, m_swapChain, m_memoryAllocator),
+	m_commandRecordingContext(m_rhi, m_memoryAllocator, *m_renderHardwareInterface.m_descriptorService, m_swapChain.GetMaximumFramesInFlight()),
+	m_frameSubmission(m_rhi, m_swapChain, m_commandRecordingContext, m_currentFrameIndex)
 {
-	m_renderHardwareInterface.SetCommandRecordingContext(m_commandRecordingContext);
+	m_renderHardwareInterface.m_capabilities.ExternalFeatureInterop.bExposesNativeGraphicsCommandList = true;
 }
 
 VulkanRenderDeviceServices::~VulkanRenderDeviceServices() noexcept
@@ -144,14 +146,17 @@ bool VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 		return false;
 	}
 
-	m_renderHardwareInterface.PrepareAcquiredBackBuffer();
+	auto& commandList = static_cast<VulkanRenderCommandList&>(GetCurrentGraphicsCommandList());
+	// Graph imports and direct presentation share a present-ready acquired image.
+	m_renderHardwareInterface.m_presentationService->TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
 	return true;
 }
 
 RenderCommandList& VulkanRenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
 {
 	AssertOwner();
-	return m_renderHardwareInterface.GetGraphicsCommandList(m_currentFrameIndex);
+	m_renderHardwareInterface.GetResourceService().DrainCompletedResourceReleases();
+	return m_commandRecordingContext.GetCurrentCommandList(ERhiQueueType::Graphics, m_currentFrameIndex);
 }
 
 RenderCommandList& VulkanRenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept
@@ -203,7 +208,8 @@ void VulkanRenderDeviceServices::SubmitNativeFrame(std::uint64_t) noexcept
 		return;
 	}
 
-	m_renderHardwareInterface.PrepareCurrentBackBufferForPresentation();
+	auto& commandList = static_cast<VulkanRenderCommandList&>(GetCurrentGraphicsCommandList());
+	m_renderHardwareInterface.m_presentationService->PrepareCurrentBackBufferForPresentation(commandList);
 	if (m_frameSubmission.SubmitAndPresent())
 	{
 		ResizeNativeSwapChain();

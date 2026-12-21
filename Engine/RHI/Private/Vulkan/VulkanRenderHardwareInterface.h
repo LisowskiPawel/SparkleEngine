@@ -1,16 +1,12 @@
 #pragma once
 
 #include "Device/RenderHardwareInterface.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
-#include "RHI/Public/Commands/RhiQueue.h"
 
 #include <cstdint>
 #include <memory>
 
 class VulkanBackBufferPresentation;
-class VulkanCommandRecordingContext;
 class VulkanUploadService;
-class VulkanRenderCommandList;
 class VulkanDescriptorService;
 class VulkanGpuMemoryAllocator;
 class VulkanImGuiBackend;
@@ -45,8 +41,6 @@ public:
 	const RenderDiagnostics& GetDiagnostics() const noexcept override;
 	RhiPresentationService& GetPresentationService() noexcept override;
 	const RhiPresentationService& GetPresentationService() const noexcept override;
-	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept;
-	RenderCommandList& GetCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept;
 	void SetCurrentFrameIndex(std::uint32_t frameIndex) noexcept;
 	void ResetTransientFrameResources() noexcept;
@@ -55,17 +49,10 @@ public:
 private:
 	friend class VulkanRenderDeviceServices;
 
-	void PrepareCurrentBackBufferForPresentation() noexcept;
-	void PrepareAcquiredBackBuffer() noexcept;
-	void SetCommandRecordingContext(VulkanCommandRecordingContext& commandRecordingContext) noexcept;
-
 	std::unique_ptr<RhiCaptureService> m_captureService;
 	std::unique_ptr<VulkanBackBufferPresentation> m_presentationService;
 	std::unique_ptr<VulkanResourceService> m_resourceService;
 	VulkanRhi* m_rhi = nullptr;
-	VulkanSwapChain* m_swapChain = nullptr;
-	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
-	VulkanCommandRecordingContext* m_commandRecordingContext = nullptr;
 	std::unique_ptr<VulkanDescriptorService> m_descriptorService;
 	std::unique_ptr<VulkanUploadService> m_uploadService;
 	std::unique_ptr<VulkanSamplerLibrary> m_samplerLibrary;

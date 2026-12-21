@@ -1,7 +1,5 @@
 #include "D3D12/D3D12RenderHardwareInterface.h"
 
-#include "Commands/RenderCommandList.h"
-#include "D3D12/Commands/D3D12CommandRecordingContext.h"
 #include "D3D12/Capture/D3D12TextureReadback.h"
 #include "Capture/RhiCaptureServiceAdapter.h"
 #include "D3D12/Device/D3D12Capabilities.h"
@@ -41,7 +39,7 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 	m_resourceService = std::make_unique<D3D12ResourceService>(rhi, memoryAllocator, m_capabilities);
 	m_uploadService = std::make_unique<D3D12UploadService>(memoryAllocator, *m_resourceService);
 	m_captureService = std::make_unique<RhiCaptureServiceAdapter<D3D12TextureReadback>>(rhi, memoryAllocator, *m_resourceService);
-	m_presentationService = std::make_unique<D3D12BackBufferPresentation>(rhi, swapChain, *m_descriptorService, *m_resourceService);
+	m_presentationService = std::make_unique<D3D12BackBufferPresentation>(swapChain, *m_descriptorService);
 
 	m_rayTracingServices = std::make_unique<D3D12RayTracingServices>(rhi, memoryAllocator, *m_resourceService);
 
@@ -115,23 +113,6 @@ RhiPresentationService& D3D12RenderHardwareInterface::GetPresentationService() n
 const RhiPresentationService& D3D12RenderHardwareInterface::GetPresentationService() const noexcept
 {
 	return *m_presentationService;
-}
-
-RenderCommandList& D3D12RenderHardwareInterface::GetGraphicsCommandList(std::uint32_t frameIndex) noexcept
-{
-	return GetCommandList(ERhiQueueType::Graphics, frameIndex);
-}
-
-RenderCommandList& D3D12RenderHardwareInterface::GetCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
-{
-	m_resourceService->DrainCompletedResourceReleases();
-	return m_commandRecordingContext->GetCurrentCommandList(queueType, frameIndex);
-}
-
-void D3D12RenderHardwareInterface::SetCommandRecordingContext(D3D12CommandRecordingContext& commandContext) noexcept
-{
-	m_commandRecordingContext = &commandContext;
-	m_presentationService->SetCommandRecordingContext(commandContext);
 }
 
 RenderDiagnostics& D3D12RenderHardwareInterface::GetDiagnostics() noexcept

@@ -1,29 +1,14 @@
 #include "Commands/RenderCommandList.h"
 #include "D3D12/SwapChain/D3D12BackBufferPresentation.h"
 
-#include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/SwapChain/D3D12SwapChain.h"
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
-#include "D3D12/Resources/D3D12ResourceService.h"
-#include "D3D12/Commands/D3D12CommandRecordingContext.h"
 
-D3D12BackBufferPresentation::D3D12BackBufferPresentation(D3D12Rhi& rhi, D3D12SwapChain& swapChain, D3D12DescriptorService& descriptors, D3D12ResourceService& resources) noexcept :
-	m_rhi(&rhi),
+D3D12BackBufferPresentation::D3D12BackBufferPresentation(D3D12SwapChain& swapChain, D3D12DescriptorService& descriptors) noexcept :
+	RhiPresentationService(ERhiBackendApi::D3D12),
 	m_swapChain(&swapChain),
-	m_descriptorService(&descriptors),
-	m_resourceService(&resources)
+	m_descriptorService(&descriptors)
 {
-}
-
-void D3D12BackBufferPresentation::SetCommandRecordingContext(D3D12CommandRecordingContext& context) noexcept
-{
-	m_commandRecordingContext = &context;
-}
-
-RenderCommandList& D3D12BackBufferPresentation::GetGraphicsCommandList() noexcept
-{
-	m_resourceService->DrainCompletedResourceReleases();
-	return m_commandRecordingContext->GetCurrentCommandList(ERhiQueueType::Graphics, m_rhi->GetCurrentFrameIndex());
 }
 
 RhiViewport D3D12BackBufferPresentation::GetBackBufferViewport() const noexcept
@@ -46,9 +31,8 @@ RhiResourceHandle D3D12BackBufferPresentation::GetBackBufferResource() const noe
 	return RhiResourceHandle{m_swapChain->GetCurrentResource()};
 }
 
-void D3D12BackBufferPresentation::RecordBeginPresentPass(RhiClearColorView clearColor) noexcept
+void D3D12BackBufferPresentation::RecordBeginPresentPass(RenderCommandList& commandList, RhiClearColorView clearColor) noexcept
 {
-	RenderCommandList& commandList = GetGraphicsCommandList();
 	commandList.TransitionResource(GetBackBufferResource(), ResourceState::Present, ResourceState::RenderTarget);
 	m_descriptorService->BindGlobalDescriptorState(commandList);
 
@@ -57,8 +41,7 @@ void D3D12BackBufferPresentation::RecordBeginPresentPass(RhiClearColorView clear
 	commandList.ClearRenderTarget(renderTargetView, clearColor);
 }
 
-void D3D12BackBufferPresentation::RecordEndPresentPass() noexcept
+void D3D12BackBufferPresentation::RecordEndPresentPass(RenderCommandList& commandList) noexcept
 {
-	RenderCommandList& commandList = GetGraphicsCommandList();
 	commandList.TransitionResource(GetBackBufferResource(), ResourceState::RenderTarget, ResourceState::Present);
 }

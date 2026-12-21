@@ -1,35 +1,19 @@
 #include "Vulkan/VulkanPCH.h"
 #include "Vulkan/SwapChain/VulkanBackBufferPresentation.h"
 
-#include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
-#include "Vulkan/Resources/VulkanResourceService.h"
-#include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 #include "Vulkan/Commands/VulkanRenderCommandList.h"
 #include "Vulkan/Commands/VulkanImageTransition.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_backBufferPresentationLogger, "RHI.Vulkan.Interface");
 
-VulkanBackBufferPresentation::VulkanBackBufferPresentation(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors, VulkanResourceService& resources, const std::uint32_t& frameIndex) noexcept
-	:
+VulkanBackBufferPresentation::VulkanBackBufferPresentation(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept :
+	RhiPresentationService(ERhiBackendApi::Vulkan),
 	m_swapChain(&swapChain),
-	m_descriptorService(&descriptors),
-	m_resourceService(&resources),
-	m_currentFrameIndex(frameIndex)
+	m_descriptorService(&descriptors)
 {
-}
-
-void VulkanBackBufferPresentation::SetCommandRecordingContext(VulkanCommandRecordingContext& context) noexcept
-{
-	m_commandRecordingContext = &context;
-}
-
-RenderCommandList& VulkanBackBufferPresentation::GetGraphicsCommandList() noexcept
-{
-	m_resourceService->DrainCompletedResourceReleases();
-	return m_commandRecordingContext->GetCurrentCommandList(ERhiQueueType::Graphics, m_currentFrameIndex);
 }
 
 RhiViewport VulkanBackBufferPresentation::GetBackBufferViewport() const noexcept
@@ -58,13 +42,8 @@ RhiResourceViewHandle VulkanBackBufferPresentation::GetCurrentBackBufferViewHand
 	return m_descriptorService->GetSwapChainBackBufferView(backBufferIndex);
 }
 
-void VulkanBackBufferPresentation::RecordBeginPresentPass(RhiClearColorView clearColor) noexcept
+void VulkanBackBufferPresentation::RecordBeginPresentPass(RenderCommandList& recording, RhiClearColorView clearColor) noexcept
 {
-	if (m_commandRecordingContext == nullptr)
-	{
-		Diagnostics::Fatal(g_backBufferPresentationLogger, __FILE__, __LINE__, "Vulkan present rendering began before command recording was initialized.");
-	}
-
 	const VkImage backBuffer = m_swapChain->GetCurrentBackBufferImage();
 	const RhiCpuDescriptorHandle backBufferView = GetBackBufferRenderTargetView();
 	if (backBuffer == VK_NULL_HANDLE || !backBufferView)
@@ -72,7 +51,7 @@ void VulkanBackBufferPresentation::RecordBeginPresentPass(RhiClearColorView clea
 		Diagnostics::Fatal(g_backBufferPresentationLogger, __FILE__, __LINE__, "Vulkan present rendering has no acquired swap-chain image and view.");
 	}
 
-	auto& commandList = static_cast<VulkanRenderCommandList&>(GetGraphicsCommandList());
+	auto& commandList = static_cast<VulkanRenderCommandList&>(recording);
 	commandList.SetViewport(GetBackBufferViewport());
 	commandList.SetScissorRect(GetBackBufferScissorRect());
 	commandList.SetRenderTarget(backBufferView);
@@ -82,14 +61,9 @@ void VulkanBackBufferPresentation::RecordBeginPresentPass(RhiClearColorView clea
 	commandList.BeginDynamicRenderingIfNeeded(clearColor);
 }
 
-void VulkanBackBufferPresentation::RecordEndPresentPass() noexcept
+void VulkanBackBufferPresentation::RecordEndPresentPass(RenderCommandList& recording) noexcept
 {
-	if (m_commandRecordingContext == nullptr)
-	{
-		Diagnostics::Fatal(g_backBufferPresentationLogger, __FILE__, __LINE__, "Vulkan present rendering ended before command recording was initialized.");
-	}
-
-	auto& commandList = static_cast<VulkanRenderCommandList&>(m_commandRecordingContext->GetCurrentCommandList(ERhiQueueType::Graphics, m_currentFrameIndex));
+	auto& commandList = static_cast<VulkanRenderCommandList&>(recording);
 	commandList.EndRasterPass();
 	TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
 }

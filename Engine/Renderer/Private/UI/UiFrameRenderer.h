@@ -30,7 +30,6 @@ public:
 private:
 	bool BeginViewportPresentation(FrameGraph& frameGraph, const ViewportFrameProducts& viewportProducts) noexcept;
 	void RenderViewport(const UiRenderPacket& packet, FrameGraph* frameGraph, const ViewportFrameProducts& viewportProducts) noexcept;
-	void Play(const UiRenderPacket& packet) noexcept;
 	void TransitionViewportProduct(FrameGraph& frameGraph, FrameGraphTextureHandle texture, ResourceState resourceState) noexcept;
 
 	RenderDeviceServices& m_deviceServices;

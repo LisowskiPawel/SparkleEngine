@@ -2,8 +2,6 @@
 
 #include "Vulkan/Capture/VulkanTextureReadback.h"
 #include "Capture/RhiCaptureServiceAdapter.h"
-#include "Vulkan/Commands/VulkanCommandRecordingContext.h"
-#include "Vulkan/Commands/VulkanRenderCommandList.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Device/VulkanCapabilities.h"
@@ -23,9 +21,7 @@
 #include "Vulkan/UI/VulkanImGuiBackend.h"
 
 VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
-	m_rhi(&rhi),
-	m_swapChain(&swapChain),
-	m_memoryAllocator(&memoryAllocator)
+	m_rhi(&rhi)
 {
 	m_captureService = std::make_unique<RhiCaptureServiceAdapter<VulkanTextureReadback>>(rhi, memoryAllocator);
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<VulkanRhi, VulkanPipeline, VulkanRayTracingPipeline, CompileVulkanBindingLayout>>(rhi);
@@ -35,14 +31,14 @@ VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, Vul
 	const NativeGraphicsQueueHandle graphicsQueue{rhi.GetGraphicsQueue()};
 	m_interopService = std::make_unique<RhiInteropService>(ERhiBackendApi::Vulkan, device, graphicsQueue, *m_descriptorService);
 	m_resourceService = std::make_unique<VulkanResourceService>(rhi, memoryAllocator, m_capabilities);
-	m_presentationService = std::make_unique<VulkanBackBufferPresentation>(swapChain, *m_descriptorService, *m_resourceService, m_currentFrameIndex);
+	m_presentationService = std::make_unique<VulkanBackBufferPresentation>(swapChain, *m_descriptorService);
 	m_uploadService = std::make_unique<VulkanUploadService>(memoryAllocator);
 	m_samplerLibrary = std::make_unique<VulkanSamplerLibrary>(rhi, *m_descriptorService);
 	m_descriptorService->SetSamplerLibrary(*m_samplerLibrary);
 	m_imguiBackend = std::make_unique<VulkanImGuiBackend>(rhi, swapChain, *m_descriptorService);
 	m_diagnostics = CreateVulkanRenderDiagnostics(rhi, memoryAllocator);
 	RebuildSwapChainBackBufferViews();
-	m_capabilities = BuildVulkanCapabilities(*m_rhi, *m_swapChain, m_commandRecordingContext != nullptr);
+	m_capabilities = BuildVulkanCapabilities(rhi, swapChain, false);
 }
 
 VulkanRenderHardwareInterface::~VulkanRenderHardwareInterface() noexcept
@@ -110,17 +106,6 @@ const RhiPresentationService& VulkanRenderHardwareInterface::GetPresentationServ
 	return *m_presentationService;
 }
 
-RenderCommandList& VulkanRenderHardwareInterface::GetGraphicsCommandList(std::uint32_t) noexcept
-{
-	return GetCommandList(ERhiQueueType::Graphics, m_currentFrameIndex);
-}
-
-RenderCommandList& VulkanRenderHardwareInterface::GetCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
-{
-	m_resourceService->DrainCompletedResourceReleases();
-	return m_commandRecordingContext->GetCurrentCommandList(queueType, frameIndex);
-}
-
 RenderDiagnostics& VulkanRenderHardwareInterface::GetDiagnostics() noexcept
 {
 	return *m_diagnostics;
@@ -141,13 +126,6 @@ void VulkanRenderHardwareInterface::SetCurrentFrameIndex(std::uint32_t frameInde
 	m_currentFrameIndex = frameIndex;
 }
 
-void VulkanRenderHardwareInterface::SetCommandRecordingContext(VulkanCommandRecordingContext& commandRecordingContext) noexcept
-{
-	m_commandRecordingContext = &commandRecordingContext;
-	m_presentationService->SetCommandRecordingContext(commandRecordingContext);
-	m_capabilities = BuildVulkanCapabilities(*m_rhi, *m_swapChain, m_commandRecordingContext != nullptr);
-}
-
 void VulkanRenderHardwareInterface::ResetTransientFrameResources() noexcept
 {
 	m_descriptorService->BeginFrame(m_currentFrameIndex);
@@ -156,17 +134,4 @@ void VulkanRenderHardwareInterface::ResetTransientFrameResources() noexcept
 void VulkanRenderHardwareInterface::RebuildSwapChainBackBufferViews() noexcept
 {
 	m_presentationService->RebuildSwapChainBackBufferViews();
-}
-
-void VulkanRenderHardwareInterface::PrepareCurrentBackBufferForPresentation() noexcept
-{
-	auto& commandList = static_cast<VulkanRenderCommandList&>(GetGraphicsCommandList(m_currentFrameIndex));
-	m_presentationService->PrepareCurrentBackBufferForPresentation(commandList);
-}
-
-void VulkanRenderHardwareInterface::PrepareAcquiredBackBuffer() noexcept
-{
-	// Graph imports and direct presentation share a present-ready acquired image.
-	auto& commandList = static_cast<VulkanRenderCommandList&>(GetGraphicsCommandList(m_currentFrameIndex));
-	m_presentationService->TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
 }

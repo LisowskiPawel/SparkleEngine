@@ -88,19 +88,15 @@ void UiFrameRenderer::RenderViewport(const UiRenderPacket& packet, FrameGraph* f
 	{
 		constexpr float clearColor[4] = {0.06f, 0.06f, 0.07f, 1.0f};
 		RhiPresentationService& presentation = m_deviceServices.GetRenderHardwareInterface().GetPresentationService();
-		presentation.BeginPresentRenderPass(clearColor);
-		Play(packet);
+		auto& commandList = m_deviceServices.GetCurrentGraphicsCommandList();
+		presentation.BeginPresentRenderPass(commandList, clearColor);
+		m_packetPlayer->Render(packet, m_viewportTexture, m_viewportTextureId, m_deviceServices.GetImGuiRenderer(), commandList);
 		presentation.EndPresentRenderPass();
 	}
 	if (bPresentingViewport)
 	{
 		TransitionViewportProduct(*frameGraph, viewportProducts.FinalColorLdr, ResourceState::Common);
 	}
-}
-
-void UiFrameRenderer::Play(const UiRenderPacket& packet) noexcept
-{
-	m_packetPlayer->Render(packet, m_viewportTexture, m_viewportTextureId, m_deviceServices.GetImGuiRenderer(), m_deviceServices.GetCurrentGraphicsCommandList());
 }
 
 void UiFrameRenderer::TransitionViewportProduct(FrameGraph& frameGraph, FrameGraphTextureHandle texture, ResourceState after) noexcept

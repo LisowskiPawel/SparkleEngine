@@ -1,9 +1,12 @@
 #pragma once
 
+#include "../Core/RhiBackendApi.h"
 #include "../Descriptors/RhiDescriptorHandles.h"
 #include "../Resources/RhiResourceDesc.h"
 #include "../Resources/RhiResourceHandles.h"
 #include "../RHIAPI.h"
+
+class RenderCommandList;
 
 class SPARKLE_RHI_API RhiPresentationService
 {
@@ -19,15 +22,18 @@ public:
 	virtual RhiRect GetBackBufferScissorRect() const noexcept = 0;
 	virtual RhiCpuDescriptorHandle GetBackBufferRenderTargetView() const noexcept = 0;
 	virtual RhiResourceHandle GetBackBufferResource() const noexcept = 0;
-	void BeginPresentRenderPass(RhiClearColorView clearColor) noexcept;
+	void BeginPresentRenderPass(RenderCommandList& commandList, RhiClearColorView clearColor) noexcept;
 	void EndPresentRenderPass() noexcept;
 
 protected:
-	RhiPresentationService() noexcept = default;
+	explicit RhiPresentationService(ERhiBackendApi api) noexcept : m_api(api)
+	{
+	}
 
 private:
-	virtual void RecordBeginPresentPass(RhiClearColorView clearColor) noexcept = 0;
-	virtual void RecordEndPresentPass() noexcept = 0;
+	virtual void RecordBeginPresentPass(RenderCommandList& commandList, RhiClearColorView clearColor) noexcept = 0;
+	virtual void RecordEndPresentPass(RenderCommandList& commandList) noexcept = 0;
 
-	bool m_bRendering = false;
+	ERhiBackendApi m_api;
+	RenderCommandList* m_recordingList = nullptr;
 };
