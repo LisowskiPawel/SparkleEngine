@@ -53,10 +53,10 @@ void ViewportCaptureService::BeginCapture(ViewportCaptureId id, const ViewportCa
 		return;
 	}
 
-	const auto ticket = m_deviceServices.GetRenderHardwareInterface().GetCaptureService().BeginTextureReadback(source);
-	if (ticket)
+	auto readback = m_deviceServices.GetRenderHardwareInterface().GetCaptureService().BeginTextureReadback(source);
+	if (readback)
 	{
-		m_pendingCaptures.push_back({.Id = id, .Ticket = ticket});
+		m_pendingCaptures.push_back({.Id = id, .Readback = std::move(readback)});
 	}
 	else
 	{
@@ -66,12 +66,11 @@ void ViewportCaptureService::BeginCapture(ViewportCaptureId id, const ViewportCa
 
 std::vector<ViewportCaptureCompletion> ViewportCaptureService::TakeCompletedCaptures()
 {
-	RhiCaptureService& captureService = m_deviceServices.GetRenderHardwareInterface().GetCaptureService();
 	for (std::size_t index = 0; index < m_pendingCaptures.size();)
 	{
 		PendingCapture& pending = m_pendingCaptures[index];
 		RhiCaptureReadback rhiReadback;
-		if (!captureService.TryTakeTextureReadback(pending.Ticket, rhiReadback))
+		if (!pending.Readback->TryTake(rhiReadback))
 		{
 			++index;
 			continue;

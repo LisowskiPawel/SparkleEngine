@@ -7,15 +7,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
-
-struct RhiCaptureTicket final
-{
-	std::uint64_t Value = 0;
-
-	explicit operator bool() const noexcept { return Value != 0; }
-};
 
 struct RhiTextureCaptureRequest final
 {
@@ -46,6 +40,13 @@ struct RhiCaptureReadback final
 	PixelFormat Format = PixelFormat::Unknown;
 };
 
+class RhiTextureReadback
+{
+public:
+	virtual ~RhiTextureReadback() noexcept = default;
+	virtual bool TryTake(RhiCaptureReadback& readback) noexcept = 0;
+};
+
 class SPARKLE_RHI_API RhiCaptureService
 {
 public:
@@ -55,8 +56,8 @@ public:
 	RhiCaptureService(RhiCaptureService&&) = delete;
 	RhiCaptureService& operator=(RhiCaptureService&&) = delete;
 
-	virtual RhiCaptureTicket BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept = 0;
-	virtual bool TryTakeTextureReadback(RhiCaptureTicket ticket, RhiCaptureReadback& readback) noexcept = 0;
+	// Retain the readback on the render owner and release it before the device.
+	virtual std::unique_ptr<RhiTextureReadback> BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept = 0;
 
 protected:
 	RhiCaptureService() noexcept = default;

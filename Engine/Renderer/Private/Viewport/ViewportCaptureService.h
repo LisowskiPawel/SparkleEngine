@@ -22,7 +22,7 @@ private:
 	struct PendingCapture final
 	{
 		ViewportCaptureId Id;
-		RhiCaptureTicket Ticket;
+		std::unique_ptr<RhiTextureReadback> Readback;
 	};
 
 	RenderDeviceServices& m_deviceServices;
