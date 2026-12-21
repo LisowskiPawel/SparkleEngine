@@ -130,9 +130,9 @@ static const ShaderRegistrationDesc& RequireRegistration(ShaderTypeId type)
 }
 
 RenderPassRuntimeCache::RenderPassRuntimeCache(RenderDeviceServices& deviceServices) :
-    m_deviceServices(deviceServices),
-    m_renderHardwareInterface(deviceServices.GetRenderHardwareInterface()),
-    m_activeGeneration(OpenGeneration(1))
+	m_deviceServices(deviceServices),
+	m_renderHardwareInterface(deviceServices.GetRenderHardwareInterface()),
+	m_activeGeneration(OpenGeneration(1))
 {
 }
 
@@ -167,9 +167,9 @@ ComputePassPipelineRuntime RenderPassRuntimeCache::MaterializeComputeShaderRunti
 }
 
 RasterPassRuntime RenderPassRuntimeCache::MaterializeGraphicsShaderRuntime(
-    const ShaderRegistrationDesc& vertex,
-    const ShaderRegistrationDesc& pixel,
-    const GraphicsPipelineRequest& request) const noexcept
+	const ShaderRegistrationDesc& vertex,
+	const ShaderRegistrationDesc& pixel,
+	const GraphicsPipelineRequest& request) const noexcept
 {
 	try
 	{
@@ -309,22 +309,15 @@ void RenderPassRuntimeCache::ValidateGenerationContracts(const RenderPassRuntime
 		const bool bShaderMetadataMatchesStage = bEntryPointMatches && entry->Stage == registration.Stage;
 		const bool bShaderMetadataMatches = bShaderMetadataMatchesStage && (entry->Features == registration.Features);
 
-		const bool bRayContractMatchesRayTracing = bShaderMetadataMatches && entry->RayPayloadSizeInBytes == registration.RayTracing.PayloadSizeInBytes;
-		const bool bAttributeSizeMatches = bRayContractMatchesRayTracing && (entry->RayAttributeSizeInBytes == registration.RayTracing.AttributeSizeInBytes);
-		const bool bRayTracingContractMatches = bAttributeSizeMatches && (entry->MinimumRayRecursionDepth == registration.RayTracing.MinimumRecursionDepth);
-
-		const bool bLocalRecordMatchesRayTracing = bRayTracingContractMatches && entry->LocalRecordSizeInBytes == registration.RayTracing.LocalRecordSizeInBytes;
-		const bool bLocalRecordMatches = bLocalRecordMatchesRayTracing && (entry->LocalRecordSignature == registration.RayTracing.LocalRecordSignature);
-
-		const bool bParameterSignatureMatches = bLocalRecordMatches && entry->ParameterSignature == expectedParameterSignature;
-
-		if (!bParameterSignatureMatches)
+		const bool bRayTracingContractMatches = entry->GetRayTracingMetadata() == registration.RayTracing;
+		const bool bParameterSignatureMatches = entry->ParameterSignature == expectedParameterSignature;
+		if (!bShaderMetadataMatches || !bRayTracingContractMatches || !bParameterSignatureMatches)
 		{
 			const std::string message = std::format(
-			    "Shader '{}' map entry does not match its registered contract (parameter signature map={:016X}, runtime={:016X}).",
-			    registration.ShaderName,
-			    entry->ParameterSignature,
-			    expectedParameterSignature);
+				"Shader '{}' map entry does not match its registered contract (parameter signature map={:016X}, runtime={:016X}).",
+				registration.ShaderName,
+				entry->ParameterSignature,
+				expectedParameterSignature);
 
 			throw Diagnostics::Error(message);
 		}
@@ -334,11 +327,11 @@ void RenderPassRuntimeCache::ValidateGenerationContracts(const RenderPassRuntime
 void RenderPassRuntimeCache::PollRetiredGenerations() noexcept
 {
 	m_retiredGenerations.erase(
-	    std::remove_if(
-	        m_retiredGenerations.begin(),
-	        m_retiredGenerations.end(),
-	        [this](const RetiredShaderRuntimeGeneration& generation) noexcept { return m_deviceServices.IsSubmissionStateComplete(generation.LastUse); }),
-	    m_retiredGenerations.end());
+		std::remove_if(
+			m_retiredGenerations.begin(),
+			m_retiredGenerations.end(),
+			[this](const RetiredShaderRuntimeGeneration& generation) noexcept { return m_deviceServices.IsSubmissionStateComplete(generation.LastUse); }),
+		m_retiredGenerations.end());
 }
 
 [[noreturn]] void RenderPassRuntimeCache::HandleRuntimeCreationFailure(std::string_view errorMessage) const
