@@ -2,255 +2,124 @@
 #include "FrameGraphCompiler.h"
 #include "FrameGraph/FrameGraphResourceRegistry.h"
 
-#include <algorithm>
 #include <cassert>
+#include <ranges>
 #include <vector>
 
 void FrameGraphCompiler::BuildResourceDependencies() noexcept
 {
-	for (FrameGraphPassNode& passRecord : m_plan.passes)
+	std::vector<FrameGraphPassIndex> seenByPass(m_plan.passes.size(), INVALID_FRAME_GRAPH_PASS_INDEX);
+	for (FrameGraphPassNode& pass : m_plan.passes)
 	{
-		BuildPassResourceDependencies(passRecord);
-	}
-}
-
-void FrameGraphCompiler::FinalizePassDependencies() noexcept
-{
-	DeduplicatePassDependencies();
-	CullDeadPasses();
-	BuildPassSuccessors();
-	BuildTopologicalExecutionOrder();
-}
-
-void FrameGraphCompiler::DeduplicatePassDependencies() noexcept
-{
-	for (FrameGraphPassNode& passRecord : m_plan.passes)
-	{
-		auto uniqueEnd = passRecord.dependsOn.begin();
-
-		for (const FrameGraphPassIndex dependency : passRecord.dependsOn)
+		const auto addDependency = [&](FrameGraphPassIndex dependency)
 		{
-			if (dependency == INVALID_FRAME_GRAPH_PASS_INDEX || dependency == passRecord.index)
+			if (dependency == INVALID_FRAME_GRAPH_PASS_INDEX || dependency == pass.index)
+			{
+				return;
+			}
+			assert(dependency < pass.index);
+			if (seenByPass[dependency] != pass.index)
+			{
+				seenByPass[dependency] = pass.index;
+				pass.dependsOn.push_back(dependency);
+			}
+		};
+
+		for (const PassResourceDeclaration& declaration : pass.declarations)
+		{
+			if (!declaration.handle.IsValid())
 			{
 				continue;
 			}
-
-			const auto it = std::find(passRecord.dependsOn.begin(), uniqueEnd, dependency);
-			if (it == uniqueEnd)
+			const bool bWrites = WritesToUsage(declaration.usage);
+			if (!bWrites && !ReadsFromUsage(declaration.usage))
 			{
-				*uniqueEnd = dependency;
-				++uniqueEnd;
+				assert(false);
+				continue;
+			}
+
+			auto& resource = GetResourcePlanningState(declaration.handle);
+			addDependency(resource.lastWriterPass);
+			auto& readers = resource.readersSinceLastWrite;
+			if (bWrites)
+			{
+				for (const auto reader : readers)
+				{
+					addDependency(reader);
+				}
+				readers.clear();
+				resource.lastWriterPass = pass.index;
+				pass.bWritesBackBuffer |= m_resourceRegistry.GetMetadata(declaration.handle).kind == FrameGraphResourceKind::BackBuffer;
+			}
+			else if (readers.empty() || readers.back() != pass.index)
+			{
+				readers.push_back(pass.index);
 			}
 		}
-
-		passRecord.dependsOn.erase(uniqueEnd, passRecord.dependsOn.end());
+		pass.bAlive = pass.bWritesBackBuffer;
 	}
 }
 
-void FrameGraphCompiler::CullDeadPasses() noexcept
+void FrameGraphCompiler::MarkLivePasses() noexcept
 {
-	for (FrameGraphPassNode& passRecord : m_plan.passes)
+	for (const FrameGraphProductRoot& product : m_plan.productRoots)
 	{
-		passRecord.bAlive = false;
-	}
-
-	for (const FrameGraphPassNode& passRecord : m_plan.passes)
-	{
-		if (IsRootPass(passRecord))
-		{
-			MarkPassAliveRecursive(passRecord.index);
-		}
-	}
-}
-
-void FrameGraphCompiler::MarkPassAliveRecursive(FrameGraphPassIndex passIndex) noexcept
-{
-	assert(passIndex < m_plan.passes.size());
-	FrameGraphPassNode& passRecord = m_plan.passes[passIndex];
-	if (passRecord.bAlive)
-	{
-		return;
-	}
-
-	passRecord.bAlive = true;
-	for (const FrameGraphPassIndex dependency : passRecord.dependsOn)
-	{
-		if (dependency == INVALID_FRAME_GRAPH_PASS_INDEX)
+		if (!product.handle.IsValid())
 		{
 			continue;
 		}
-
-		MarkPassAliveRecursive(dependency);
-	}
-}
-
-bool FrameGraphCompiler::IsRootPass(const FrameGraphPassNode& passRecord) const noexcept
-{
-	return WritesBackBuffer(passRecord) || WritesProductRoot(passRecord);
-}
-
-bool FrameGraphCompiler::WritesBackBuffer(const FrameGraphPassNode& passRecord) const noexcept
-{
-	for (const PassResourceDeclaration& declaration : passRecord.declarations)
-	{
-		if (!declaration.handle.IsValid() || !WritesToUsage(declaration.usage))
+		const auto writer = GetResourcePlanningState(product.handle).lastWriterPass;
+		if (writer != INVALID_FRAME_GRAPH_PASS_INDEX)
 		{
-			continue;
-		}
-
-		if (m_resourceRegistry.GetMetadata(declaration.handle).kind == FrameGraphResourceKind::BackBuffer)
-		{
-			return true;
+			m_plan.passes[writer].bAlive = true;
 		}
 	}
 
-	return false;
-}
-
-bool FrameGraphCompiler::WritesProductRoot(const FrameGraphPassNode& passRecord) const noexcept
-{
-	for (const FrameGraphProductRoot& productRoot : m_plan.productRoots)
+	// Resource dependencies always point to earlier declarations.
+	for (const FrameGraphPassNode& pass : m_plan.passes | std::views::reverse)
 	{
-		if (!productRoot.handle.IsValid())
+		if (pass.bAlive)
 		{
-			continue;
-		}
-
-		const FrameGraphResourcePlanningState& resource = GetResourcePlanningState(productRoot.handle);
-		if (resource.lastWriterPass == passRecord.index)
-		{
-			return true;
-		}
-	}
-
-	return false;
-}
-
-void FrameGraphCompiler::BuildPassSuccessors() noexcept
-{
-	for (FrameGraphPassNode& passRecord : m_plan.passes)
-	{
-		passRecord.successors.clear();
-	}
-
-	for (FrameGraphPassNode& passRecord : m_plan.passes)
-	{
-		if (!passRecord.bAlive)
-		{
-			continue;
-		}
-
-		for (const FrameGraphPassIndex dependency : passRecord.dependsOn)
-		{
-			assert(dependency < m_plan.passes.size());
-			FrameGraphPassNode& dependencyPass = m_plan.passes[dependency];
-			assert(dependencyPass.bAlive);
-			dependencyPass.successors.push_back(passRecord.index);
+			for (const auto dependency : pass.dependsOn)
+			{
+				m_plan.passes[dependency].bAlive = true;
+			}
 		}
 	}
 }
 
 void FrameGraphCompiler::BuildTopologicalExecutionOrder() noexcept
 {
-	m_plan.executionOrder.clear();
-	m_plan.executionOrder.reserve(m_plan.passes.size());
-
-	std::vector<std::uint32_t> remainingInDegree;
-	remainingInDegree.reserve(m_plan.passes.size());
-	for (const FrameGraphPassNode& passRecord : m_plan.passes)
+	auto& order = m_plan.executionOrder;
+	std::vector<std::uint32_t> remainingInDegree(m_plan.passes.size());
+	for (const FrameGraphPassNode& pass : m_plan.passes)
 	{
-		remainingInDegree.push_back(static_cast<std::uint32_t>(passRecord.dependsOn.size()));
-	}
-
-	for (const FrameGraphPassNode& passRecord : m_plan.passes)
-	{
-		if (passRecord.bAlive && remainingInDegree[passRecord.index] == 0)
+		if (!pass.bAlive)
 		{
-			m_plan.executionOrder.push_back(passRecord.index);
+			continue;
+		}
+		remainingInDegree[pass.index] = static_cast<std::uint32_t>(pass.dependsOn.size());
+		if (pass.dependsOn.empty())
+		{
+			order.push_back(pass.index);
+		}
+		for (const auto dependency : pass.dependsOn)
+		{
+			m_plan.passes[dependency].successors.push_back(pass.index);
 		}
 	}
 
 	// Appending newly ready passes makes this both the traversal queue and the execution order.
-	for (std::size_t executionIndex = 0; executionIndex < m_plan.executionOrder.size(); ++executionIndex)
+	for (std::size_t executionIndex = 0; executionIndex < order.size(); ++executionIndex)
 	{
-		const FrameGraphPassIndex passIndex = m_plan.executionOrder[executionIndex];
-		const FrameGraphPassNode& passRecord = m_plan.passes[passIndex];
-		for (const FrameGraphPassIndex successor : passRecord.successors)
+		for (const auto successor : m_plan.passes[order[executionIndex]].successors)
 		{
-			assert(successor < remainingInDegree.size());
 			assert(remainingInDegree[successor] > 0);
-			--remainingInDegree[successor];
-			if (remainingInDegree[successor] == 0 && m_plan.passes[successor].bAlive)
+			if (--remainingInDegree[successor] == 0)
 			{
-				m_plan.executionOrder.push_back(successor);
+				order.push_back(successor);
 			}
 		}
 	}
-	assert(m_plan.executionOrder.size() == static_cast<std::size_t>(std::ranges::count_if(m_plan.passes, &FrameGraphPassNode::bAlive)) && "Frame graph contains a dependency cycle.");
-}
-
-void FrameGraphCompiler::BuildPassResourceDependencies(FrameGraphPassNode& passRecord) noexcept
-{
-	assert(passRecord.index < m_plan.passes.size());
-	for (const PassResourceDeclaration& declaration : passRecord.declarations)
-	{
-		if (!declaration.handle.IsValid())
-		{
-			continue;
-		}
-
-		FrameGraphResourcePlanningState& resource = GetResourcePlanningState(declaration.handle);
-		if (IsReadOnlyUsage(declaration.usage))
-		{
-			RegisterReadDependency(passRecord, resource);
-		}
-		else if (IsReadWriteUsage(declaration.usage))
-		{
-			RegisterReadDependency(passRecord, resource);
-			RegisterWriteDependency(passRecord, resource);
-		}
-		else if (IsWriteOnlyUsage(declaration.usage))
-		{
-			RegisterWriteDependency(passRecord, resource);
-		}
-		else
-		{
-			assert(false);
-		}
-	}
-}
-
-void FrameGraphCompiler::RegisterReadDependency(FrameGraphPassNode& passRecord, FrameGraphResourcePlanningState& resource) noexcept
-{
-	if (resource.lastWriterPass != INVALID_FRAME_GRAPH_PASS_INDEX && resource.lastWriterPass != passRecord.index)
-	{
-		passRecord.dependsOn.push_back(resource.lastWriterPass);
-	}
-
-	const auto it = std::find(resource.readersSinceLastWrite.begin(), resource.readersSinceLastWrite.end(), passRecord.index);
-	if (it == resource.readersSinceLastWrite.end())
-	{
-		resource.readersSinceLastWrite.push_back(passRecord.index);
-	}
-}
-
-void FrameGraphCompiler::RegisterWriteDependency(FrameGraphPassNode& passRecord, FrameGraphResourcePlanningState& resource) noexcept
-{
-	if (resource.lastWriterPass != INVALID_FRAME_GRAPH_PASS_INDEX && resource.lastWriterPass != passRecord.index)
-	{
-		passRecord.dependsOn.push_back(resource.lastWriterPass);
-	}
-
-	for (const FrameGraphPassIndex readerPass : resource.readersSinceLastWrite)
-	{
-		if (readerPass == passRecord.index)
-		{
-			continue;
-		}
-
-		passRecord.dependsOn.push_back(readerPass);
-	}
-
-	resource.lastWriterPass = passRecord.index;
-	resource.readersSinceLastWrite.clear();
+	assert(order.size() == static_cast<std::size_t>(std::ranges::count_if(m_plan.passes, &FrameGraphPassNode::bAlive)));
 }

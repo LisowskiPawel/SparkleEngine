@@ -31,6 +31,10 @@ static void RecordTransition(VkCommandBuffer commandBuffer, VkImage image, Resou
 
 VulkanTextureReadback::PendingReadback::~PendingReadback() noexcept
 {
+	if (Submission.IsValid())
+	{
+		DeviceOwner->GetCommandQueue(ERhiQueueType::Graphics).WaitForSubmission(Submission.Value);
+	}
 	if (Buffer != nullptr)
 	{
 		MemoryAllocator->QueueDestroyResource(std::move(Buffer));
@@ -38,11 +42,11 @@ VulkanTextureReadback::PendingReadback::~PendingReadback() noexcept
 
 	if (CommandPool != VK_NULL_HANDLE)
 	{
-		vkDestroyCommandPool(Device, CommandPool, nullptr);
+		vkDestroyCommandPool(DeviceOwner->GetDevice(), CommandPool, nullptr);
 	}
 }
 
-std::unique_ptr<VulkanTextureReadback::PendingReadback> VulkanTextureReadback::BeginReadback(const RhiTextureCaptureRequest& request) noexcept
+std::unique_ptr<RhiTextureReadback> VulkanTextureReadback::BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept
 {
 	const bool bHasExtent = request.Width != 0 && request.Height != 0;
 	const bool bCanRead = request.Resource && IsRhiCaptureFormatSupported(request.SourceFormat);
@@ -56,7 +60,7 @@ std::unique_ptr<VulkanTextureReadback::PendingReadback> VulkanTextureReadback::B
 	auto pending = std::make_unique<PendingReadback>();
 	pending->MemoryAllocator = &m_memoryAllocator;
 	pending->Output = {.Result = {.FrameId = request.FrameId}, .Width = request.Width, .Height = request.Height, .RowPitch = static_cast<std::uint32_t>(pitch), .Format = request.SourceFormat};
-	pending->Device = m_rhi.GetDevice();
+	pending->DeviceOwner = &m_rhi;
 	const auto byteCount = pitch * request.Height;
 	const VkBufferCreateInfo bufferInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = byteCount, .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE};
 	pending->Buffer = m_memoryAllocator.CreateBuffer(bufferInfo, RhiMemoryCategory::Readback, RhiMemoryResidencyClass::HostReadback, L"Texture capture readback");
@@ -69,7 +73,7 @@ std::unique_ptr<VulkanTextureReadback::PendingReadback> VulkanTextureReadback::B
 
 bool VulkanTextureReadback::RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept
 {
-	const VkDevice device = pending.Device;
+	const VkDevice device = m_rhi.GetDevice();
 	const VkCommandPoolCreateInfo poolInfo{.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT, .queueFamilyIndex = m_rhi.GetGraphicsQueueFamilyIndex()};
 	if (vkCreateCommandPool(device, &poolInfo, nullptr, &pending.CommandPool) != VK_SUCCESS)
 	{
@@ -124,11 +128,11 @@ bool VulkanTextureReadback::SubmitReadback(PendingReadback& pending, RhiResource
 	return pending.Submission.IsValid();
 }
 
-RhiCaptureReadback VulkanTextureReadback::TakeReadback(PendingReadback& pending) noexcept
+RhiCaptureReadback VulkanTextureReadback::PendingReadback::ReadPixels() noexcept
 {
-	auto& readback = pending.Output;
+	auto& readback = Output;
 	readback.Pixels.resize(static_cast<std::size_t>(readback.RowPitch) * readback.Height);
-	const bool bPixelsRead = m_memoryAllocator.ReadAllocation(*pending.Buffer, readback.Pixels.data(), readback.Pixels.size());
+	const bool bPixelsRead = MemoryAllocator->ReadAllocation(*Buffer, readback.Pixels.data(), readback.Pixels.size());
 	if (!bPixelsRead)
 	{
 		return {.Result = {.FrameId = readback.Result.FrameId, .FailureReason = "Vulkan texture readback memory could not be copied to the CPU"}};
@@ -137,12 +141,13 @@ RhiCaptureReadback VulkanTextureReadback::TakeReadback(PendingReadback& pending)
 	return std::move(readback);
 }
 
-bool VulkanTextureReadback::IsReadbackComplete(const PendingReadback& pending) const noexcept
+bool VulkanTextureReadback::PendingReadback::TryTake(RhiCaptureReadback& readback) noexcept
 {
-	return m_rhi.GetCommandQueue(ERhiQueueType::Graphics).IsSubmissionComplete(pending.Submission.Value);
-}
-
-void VulkanTextureReadback::WaitForReadback(const PendingReadback& pending) noexcept
-{
-	m_rhi.GetCommandQueue(ERhiQueueType::Graphics).WaitForSubmission(pending.Submission.Value);
+	if (!Submission.IsValid() || !DeviceOwner->GetCommandQueue(ERhiQueueType::Graphics).IsSubmissionComplete(Submission.Value))
+	{
+		return false;
+	}
+	readback = ReadPixels();
+	Submission = {};
+	return true;
 }

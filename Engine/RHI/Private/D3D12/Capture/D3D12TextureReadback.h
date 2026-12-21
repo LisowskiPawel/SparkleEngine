@@ -13,32 +13,30 @@ class D3D12Rhi;
 class D3D12GpuMemoryAllocator;
 class D3D12ResourceService;
 
-template <typename Implementation> class RhiCaptureServiceAdapter;
-
-class D3D12TextureReadback final
+class D3D12TextureReadback final : public RhiCaptureService
 {
 public:
 	explicit D3D12TextureReadback(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator, D3D12ResourceService& resourceService) noexcept;
+	std::unique_ptr<RhiTextureReadback> BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept override;
 
 private:
-	template <typename Implementation> friend class RhiCaptureServiceAdapter;
 	struct PendingReadback;
 
-	std::unique_ptr<PendingReadback> BeginReadback(const RhiTextureCaptureRequest& request) noexcept;
 	bool RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept;
 	bool SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept;
-	RhiCaptureReadback TakeReadback(PendingReadback& pending) noexcept;
-	bool IsReadbackComplete(const PendingReadback& pending) const noexcept;
-	void WaitForReadback(const PendingReadback& pending) noexcept;
 
 	D3D12Rhi& m_rhi;
 	D3D12GpuMemoryAllocator& m_memoryAllocator;
 	D3D12ResourceService& m_resourceService;
 };
 
-struct D3D12TextureReadback::PendingReadback final
+struct D3D12TextureReadback::PendingReadback final : RhiTextureReadback
 {
-	~PendingReadback() noexcept;
+	~PendingReadback() noexcept override;
+	bool TryTake(RhiCaptureReadback& readback) noexcept override;
+	RhiCaptureReadback ReadPixels() noexcept;
+
+	D3D12Rhi* DeviceOwner = nullptr;
 
 	D3D12ResourceService* ResourceService = nullptr;
 	RhiCaptureReadback Output;

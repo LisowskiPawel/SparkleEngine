@@ -11,39 +11,35 @@
 class VulkanRhi;
 class VulkanGpuMemoryAllocator;
 
-template <typename Implementation> class RhiCaptureServiceAdapter;
-
-class VulkanTextureReadback final
+class VulkanTextureReadback final : public RhiCaptureService
 {
 public:
 	explicit VulkanTextureReadback(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator) noexcept;
+	std::unique_ptr<RhiTextureReadback> BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept override;
 
 private:
-	template <typename Implementation> friend class RhiCaptureServiceAdapter;
 	struct PendingReadback;
 
-	std::unique_ptr<PendingReadback> BeginReadback(const RhiTextureCaptureRequest& request) noexcept;
 	bool RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept;
 	bool SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept;
-	RhiCaptureReadback TakeReadback(PendingReadback& pending) noexcept;
-	bool IsReadbackComplete(const PendingReadback& pending) const noexcept;
-	void WaitForReadback(const PendingReadback& pending) noexcept;
 
 	VulkanRhi& m_rhi;
 	VulkanGpuMemoryAllocator& m_memoryAllocator;
 };
 
-struct VulkanTextureReadback::PendingReadback final
+struct VulkanTextureReadback::PendingReadback final : RhiTextureReadback
 {
 	PendingReadback() noexcept = default;
-	~PendingReadback() noexcept;
+	~PendingReadback() noexcept override;
+	bool TryTake(RhiCaptureReadback& readback) noexcept override;
+	RhiCaptureReadback ReadPixels() noexcept;
 	PendingReadback(const PendingReadback&) = delete;
 	PendingReadback& operator=(const PendingReadback&) = delete;
 	PendingReadback(PendingReadback&&) = delete;
 	PendingReadback& operator=(PendingReadback&&) = delete;
 
 	VulkanGpuMemoryAllocator* MemoryAllocator = nullptr;
-	VkDevice Device = VK_NULL_HANDLE;
+	VulkanRhi* DeviceOwner = nullptr;
 	RhiCaptureReadback Output;
 	RhiSubmissionToken Submission;
 	std::unique_ptr<VulkanGpuAllocationRecord> Buffer;

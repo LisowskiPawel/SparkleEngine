@@ -10,7 +10,7 @@ void FrameGraphCompiler::AssignPassQueues() noexcept
 	for (FrameGraphPassNode& passRecord : m_plan.passes)
 	{
 		passRecord.queue = ERhiQueueType::Graphics;
-		if (!passRecord.bAlive || WritesBackBuffer(passRecord))
+		if (!passRecord.bAlive || passRecord.bWritesBackBuffer)
 		{
 			continue;
 		}
@@ -43,7 +43,7 @@ void FrameGraphCompiler::AddSynchronizationDependency(FrameGraphPassNode& passRe
 	}
 
 	const bool bSynchronizationDependencyMissing = std::find(passRecord.synchronizationDependencies.begin(), passRecord.synchronizationDependencies.end(), dependency)
-	    == passRecord.synchronizationDependencies.end();
+		== passRecord.synchronizationDependencies.end();
 
 	if (bSynchronizationDependencyMissing)
 	{

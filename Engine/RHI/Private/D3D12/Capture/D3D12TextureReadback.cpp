@@ -21,6 +21,10 @@ D3D12TextureReadback::D3D12TextureReadback(D3D12Rhi& rhi, D3D12GpuMemoryAllocato
 
 D3D12TextureReadback::PendingReadback::~PendingReadback() noexcept
 {
+	if (Submission.IsValid())
+	{
+		DeviceOwner->WaitForSubmission(Submission);
+	}
 	if (Buffer != nullptr)
 	{
 		ResourceService->ReleaseOwnedResource(MakeD3D12OwnedResourceHandle(std::move(Buffer)));
@@ -40,7 +44,7 @@ static void RecordTransition(ID3D12GraphicsCommandList* commandList, ID3D12Resou
 	commandList->ResourceBarrier(1, &barrier);
 }
 
-std::unique_ptr<D3D12TextureReadback::PendingReadback> D3D12TextureReadback::BeginReadback(const RhiTextureCaptureRequest& request) noexcept
+std::unique_ptr<RhiTextureReadback> D3D12TextureReadback::BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept
 {
 	ID3D12Device* const device = m_rhi.GetDevice().Get();
 	ID3D12Resource* const sourceResource = static_cast<ID3D12Resource*>(request.Resource.Value);
@@ -58,6 +62,7 @@ std::unique_ptr<D3D12TextureReadback::PendingReadback> D3D12TextureReadback::Beg
 	}
 
 	auto pending = std::make_unique<PendingReadback>();
+	pending->DeviceOwner = &m_rhi;
 	pending->ResourceService = &m_resourceService;
 	UINT64 rowSizeInBytes = 0;
 	device->GetCopyableFootprints(&sourceDesc, 0, 1, 0, &pending->Footprint, nullptr, &rowSizeInBytes, &pending->TotalBytes);
@@ -129,35 +134,36 @@ bool D3D12TextureReadback::SubmitReadback(PendingReadback& pending, RhiResourceH
 	return pending.Submission.IsValid();
 }
 
-RhiCaptureReadback D3D12TextureReadback::TakeReadback(PendingReadback& pending) noexcept
+RhiCaptureReadback D3D12TextureReadback::PendingReadback::ReadPixels() noexcept
 {
-	auto& readback = pending.Output;
+	auto& readback = Output;
 	void* mappedData = nullptr;
-	const D3D12_RANGE readRange{0, static_cast<SIZE_T>(pending.TotalBytes)};
-	const HRESULT mapResult = pending.Buffer->Resource->Map(0, &readRange, &mappedData);
+	const D3D12_RANGE readRange{0, static_cast<SIZE_T>(TotalBytes)};
+	const HRESULT mapResult = Buffer->Resource->Map(0, &readRange, &mappedData);
 	if (FAILED(mapResult) || mappedData == nullptr)
 	{
 		return {.Result = {.FrameId = readback.Result.FrameId, .FailureReason = "D3D12 texture readback could not be mapped"}};
 	}
 
 	readback.Pixels.resize(static_cast<std::size_t>(readback.RowPitch) * readback.Height);
-	const auto* source = static_cast<const std::byte*>(mappedData) + pending.Footprint.Offset;
+	const auto* source = static_cast<const std::byte*>(mappedData) + Footprint.Offset;
 	for (std::size_t row = 0; row < readback.Height; ++row)
 	{
-		std::memcpy(readback.Pixels.data() + row * readback.RowPitch, source + row * pending.Footprint.Footprint.RowPitch, readback.RowPitch);
+		std::memcpy(readback.Pixels.data() + row * readback.RowPitch, source + row * Footprint.Footprint.RowPitch, readback.RowPitch);
 	}
 	const D3D12_RANGE writeRange{0, 0};
-	pending.Buffer->Resource->Unmap(0, &writeRange);
+	Buffer->Resource->Unmap(0, &writeRange);
 	readback.Result.bSucceeded = true;
 	return std::move(readback);
 }
 
-bool D3D12TextureReadback::IsReadbackComplete(const PendingReadback& pending) const noexcept
+bool D3D12TextureReadback::PendingReadback::TryTake(RhiCaptureReadback& readback) noexcept
 {
-	return m_rhi.IsSubmissionComplete(pending.Submission);
-}
-
-void D3D12TextureReadback::WaitForReadback(const PendingReadback& pending) noexcept
-{
-	m_rhi.WaitForSubmission(pending.Submission);
+	if (!Submission.IsValid() || !DeviceOwner->IsSubmissionComplete(Submission))
+	{
+		return false;
+	}
+	readback = ReadPixels();
+	Submission = {};
+	return true;
 }

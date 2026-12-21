@@ -1,7 +1,6 @@
 #include "D3D12/D3D12RenderHardwareInterface.h"
 
 #include "D3D12/Capture/D3D12TextureReadback.h"
-#include "Capture/RhiCaptureServiceAdapter.h"
 #include "Diagnostics/RhiDiagnostics.h"
 #include "D3D12/Device/D3D12Capabilities.h"
 #include "D3D12/Device/D3D12Rhi.h"
@@ -39,7 +38,7 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 	m_interopService = std::make_unique<RhiInteropService>(ERhiBackendApi::D3D12, device, graphicsQueue, *m_descriptorService);
 	m_resourceService = std::make_unique<D3D12ResourceService>(rhi, memoryAllocator, m_capabilities);
 	m_uploadService = std::make_unique<D3D12UploadService>(memoryAllocator, *m_resourceService);
-	m_captureService = std::make_unique<RhiCaptureServiceAdapter<D3D12TextureReadback>>(rhi, memoryAllocator, *m_resourceService);
+	m_captureService = std::make_unique<D3D12TextureReadback>(rhi, memoryAllocator, *m_resourceService);
 	m_presentationService = std::make_unique<D3D12BackBufferPresentation>(swapChain, *m_descriptorService);
 
 	m_rayTracingServices = std::make_unique<D3D12RayTracingServices>(rhi, memoryAllocator, *m_resourceService);

@@ -67,7 +67,8 @@ struct FrameGraphPassNode
 	std::vector<FrameGraphPassIndex> dependsOn;
 	std::vector<FrameGraphPassIndex> synchronizationDependencies;
 	std::vector<FrameGraphPassIndex> successors;
-	bool bAlive = true;
+	bool bAlive = false;
+	bool bWritesBackBuffer = false;
 	std::vector<FrameGraphAliasingBarrier> transientAliasingBarriers;
 	std::vector<FrameGraphBarrier> compiledBarriers;
 	std::vector<FrameGraphBarrier> compiledReleaseBarriers;

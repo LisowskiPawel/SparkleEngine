@@ -22,14 +22,7 @@ public:
 private:
 	void InitializeCompilation() noexcept;
 	void BuildResourceDependencies() noexcept;
-	void FinalizePassDependencies() noexcept;
-	void DeduplicatePassDependencies() noexcept;
-	void CullDeadPasses() noexcept;
-	void MarkPassAliveRecursive(FrameGraphPassIndex passIndex) noexcept;
-	bool IsRootPass(const FrameGraphPassNode& passRecord) const noexcept;
-	bool WritesBackBuffer(const FrameGraphPassNode& passRecord) const noexcept;
-	bool WritesProductRoot(const FrameGraphPassNode& passRecord) const noexcept;
-	void BuildPassSuccessors() noexcept;
+	void MarkLivePasses() noexcept;
 	void BuildTopologicalExecutionOrder() noexcept;
 	void AssignPassQueues() noexcept;
 	void BuildSubmissionBatches() noexcept;
@@ -49,11 +42,7 @@ private:
 	static bool HasCompiledBarrier(const FrameGraphPassNode& passRecord, FrameGraphResourceHandle handle, FrameGraphBarrier::Type type) noexcept;
 	void ResetCompiledResourceStatesForBarrierPlanning() noexcept;
 	static ResourceState InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept;
-	void BuildPassResourceDependencies(FrameGraphPassNode& passRecord) noexcept;
-	void RegisterReadDependency(FrameGraphPassNode& passRecord, FrameGraphResourcePlanningState& resource) noexcept;
-	void RegisterWriteDependency(FrameGraphPassNode& passRecord, FrameGraphResourcePlanningState& resource) noexcept;
 	FrameGraphResourcePlanningState& GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept;
-	const FrameGraphResourcePlanningState& GetResourcePlanningState(FrameGraphResourceHandle handle) const noexcept;
 	FrameGraphTransientResourcePlan* FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept;
 
 	FrameGraphPlan& m_plan;

@@ -20,7 +20,8 @@ void FrameGraphCompiler::CompileResourcePlan() noexcept
 {
 	InitializeCompilation();
 	BuildResourceDependencies();
-	FinalizePassDependencies();
+	MarkLivePasses();
+	BuildTopologicalExecutionOrder();
 	AssignPassQueues();
 	BuildTransientResourceLifetimes();
 	PlanTransientAliasing();
@@ -47,7 +48,8 @@ void FrameGraphCompiler::InitializeCompilation() noexcept
 	{
 		passRecord.dependsOn.clear();
 		passRecord.successors.clear();
-		passRecord.bAlive = true;
+		passRecord.bAlive = false;
+		passRecord.bWritesBackBuffer = false;
 		passRecord.compiledBarriers.clear();
 		passRecord.compiledReleaseBarriers.clear();
 		passRecord.synchronizationDependencies.clear();
@@ -105,12 +107,6 @@ ResourceState FrameGraphCompiler::InferRequiredResourceState(const PassResourceD
 }
 
 FrameGraphResourcePlanningState& FrameGraphCompiler::GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept
-{
-	assert(m_resourceRegistry.IsRegistered(handle));
-	return m_plan.resourcePlanningStates[handle.index];
-}
-
-const FrameGraphResourcePlanningState& FrameGraphCompiler::GetResourcePlanningState(FrameGraphResourceHandle handle) const noexcept
 {
 	assert(m_resourceRegistry.IsRegistered(handle));
 	return m_plan.resourcePlanningStates[handle.index];

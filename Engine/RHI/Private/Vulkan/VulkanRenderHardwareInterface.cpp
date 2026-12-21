@@ -1,7 +1,6 @@
 #include "Vulkan/VulkanRenderHardwareInterface.h"
 
 #include "Vulkan/Capture/VulkanTextureReadback.h"
-#include "Capture/RhiCaptureServiceAdapter.h"
 #include "Diagnostics/RhiDiagnostics.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
@@ -24,7 +23,7 @@
 VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
 	m_rhi(&rhi)
 {
-	m_captureService = std::make_unique<RhiCaptureServiceAdapter<VulkanTextureReadback>>(rhi, memoryAllocator);
+	m_captureService = std::make_unique<VulkanTextureReadback>(rhi, memoryAllocator);
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<VulkanRhi, VulkanPipeline, VulkanRayTracingPipeline, CompileVulkanBindingLayout>>(rhi);
 	m_rayTracingServices = std::make_unique<VulkanRayTracingServices>(rhi, memoryAllocator);
 	m_descriptorService = std::make_unique<VulkanDescriptorService>(rhi, memoryAllocator, m_capabilities);
