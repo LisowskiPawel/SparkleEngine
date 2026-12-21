@@ -85,24 +85,24 @@ namespace SceneLightInspector
 		return true;
 	}
 
-	static bool DrawDirectional(SceneDirectionalLightDesc& light)
+	static bool DrawDirectional(SceneDirectionalLightDesc& light, bool& bCastShadow)
 	{
 		bool bChanged = DrawDirectionalRotation(light);
 		if (ImGui::CollapsingHeader("Directional Light", ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			bChanged |= ImGui::DragFloat("Illuminance (lux)", &light.illuminance, 100.0f, 0.0f, 0.0f, "%.3f");
 			bChanged |= EditDirection("Direction", light.direction);
-			bChanged |= ImGui::Checkbox("Cast Shadow", &light.bCastShadow);
+			bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
 			bChanged |= EditAngle("Angular Size (deg)", light.angularSizeRadians, 30.0f, "%.3f");
 		}
 		return bChanged;
 	}
 
-	static bool DrawLocalFalloff(float& intensity, float& range, float& radius)
+	static bool DrawLocalFalloff(PunctualLightFalloff& falloff)
 	{
-		bool bChanged = ImGui::DragFloat("Luminous Intensity (cd)", &intensity, 10.0f, 0.0f, 0.0f, "%.3f");
-		bChanged |= ImGui::DragFloat("Range (m)", &range, 0.05f, 0.0f, 500.0f, "%.3f");
-		bChanged |= ImGui::DragFloat("Radius (m)", &radius, 0.01f, 0.0f, 25.0f, "%.3f");
+		bool bChanged = ImGui::DragFloat("Luminous Intensity (cd)", &falloff.luminousIntensity, 10.0f, 0.0f, 0.0f, "%.3f");
+		bChanged |= ImGui::DragFloat("Range (m)", &falloff.range, 0.05f, 0.0f, 500.0f, "%.3f");
+		bChanged |= ImGui::DragFloat("Radius (m)", &falloff.radius, 0.01f, 0.0f, 25.0f, "%.3f");
 		return bChanged;
 	}
 
@@ -113,14 +113,14 @@ namespace SceneLightInspector
 			return false;
 		}
 
-		bool bChanged = DrawLocalFalloff(light.luminousIntensity, light.range, light.radius);
+		bool bChanged = DrawLocalFalloff(light.falloff);
 		bChanged |= EditDirection("Direction", light.direction);
 		bChanged |= EditAngle("Inner Angle (deg)", light.innerAngleRadians, 180.0f, "%.2f");
 		bChanged |= EditAngle("Outer Angle (deg)", light.outerAngleRadians, 180.0f, "%.2f");
 		return bChanged;
 	}
 
-	static bool DrawRect(RectLightDesc& light)
+	static bool DrawRect(RectLightDesc& light, bool& bCastShadow)
 	{
 		if (!ImGui::CollapsingHeader("Rect Light", ImGuiTreeNodeFlags_DefaultOpen))
 		{
@@ -132,7 +132,7 @@ namespace SceneLightInspector
 		bChanged |= EditDirection("Tangent", light.tangent);
 		bChanged |= ImGui::DragFloat("Width (m)", &light.width, 0.05f, 0.0f, 100.0f, "%.3f");
 		bChanged |= ImGui::DragFloat("Height (m)", &light.height, 0.05f, 0.0f, 100.0f, "%.3f");
-		bChanged |= ImGui::Checkbox("Cast Shadow", &light.bCastShadow);
+		bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
 		return bChanged;
 	}
 
@@ -140,11 +140,11 @@ namespace SceneLightInspector
 	{
 		if (auto* directional = light.GetDirectional())
 		{
-			return DrawDirectional(*directional);
+			return DrawDirectional(*directional, light.common.bCastShadow);
 		}
 		if (auto* point = light.GetPoint())
 		{
-			return ImGui::CollapsingHeader("Point Light", ImGuiTreeNodeFlags_DefaultOpen) && DrawLocalFalloff(point->luminousIntensity, point->range, point->radius);
+			return ImGui::CollapsingHeader("Point Light", ImGuiTreeNodeFlags_DefaultOpen) && DrawLocalFalloff(point->falloff);
 		}
 		if (auto* spot = light.GetSpot())
 		{
@@ -152,7 +152,7 @@ namespace SceneLightInspector
 		}
 		if (auto* rect = light.GetRect())
 		{
-			return DrawRect(*rect);
+			return DrawRect(*rect, light.common.bCastShadow);
 		}
 		return false;
 	}

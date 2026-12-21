@@ -63,14 +63,14 @@ namespace LevelParsing
 				}
 				if constexpr (std::is_same_v<Payload, PointLightDesc> || std::is_same_v<Payload, SpotLightDesc>)
 				{
-					visit("LuminousIntensityCandela", value.luminousIntensity);
+					visit("LuminousIntensityCandela", value.falloff.luminousIntensity);
 					if constexpr (std::is_same_v<Payload, SpotLightDesc>)
 					{
 						visit("Direction", value.direction);
 					}
-					visit("Range", value.range);
-					visit("Radius", value.radius);
-					visit("DistanceAttenuationCoefficients", value.distanceAttenuationCoefficients);
+					visit("Range", value.falloff.range);
+					visit("Radius", value.falloff.radius);
+					visit("DistanceAttenuationCoefficients", value.falloff.distanceAttenuationCoefficients);
 					if constexpr (std::is_same_v<Payload, SpotLightDesc>)
 					{
 						visit("InnerAngleRadians", value.innerAngleRadians);
@@ -85,12 +85,9 @@ namespace LevelParsing
 					visit("Width", value.width);
 					visit("Height", value.height);
 				}
-				if constexpr (!std::is_same_v<Payload, std::monostate>)
-				{
-					visit("CastShadow", value.bCastShadow);
-				}
 			},
 			light.payload);
+		visit("CastShadow", light.common.bCastShadow);
 	}
 
 	static void ParseIndexedLightField(std::string_view key, std::string_view suffix, std::string_view text, const SceneLightPayload& defaults, std::vector<SceneLightDesc>& lights)

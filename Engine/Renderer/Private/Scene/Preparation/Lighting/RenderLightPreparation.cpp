@@ -18,7 +18,7 @@ static DirectionalLightGpuData PrepareDirectional(const SceneLightDesc& light, c
 		.Illuminance = directional.illuminance,
 		.Color = light.common.color,
 		.AngularSizeRadians = directional.angularSizeRadians,
-		.CastShadow = directional.bCastShadow ? 1u : 0u
+		.CastShadow = light.common.bCastShadow ? 1u : 0u
 	};
 }
 
@@ -26,12 +26,12 @@ static PointLightGpuData PreparePoint(const SceneLightDesc& light, const PointLi
 {
 	return {
 		.Position = position,
-		.Range = point.range,
+		.Range = point.falloff.range,
 		.Color = light.common.color,
-		.LuminousIntensity = point.luminousIntensity,
-		.DistanceAttenuationCoefficients = point.distanceAttenuationCoefficients,
-		.Radius = point.radius,
-		.CastShadow = point.bCastShadow ? 1u : 0u
+		.LuminousIntensity = point.falloff.luminousIntensity,
+		.DistanceAttenuationCoefficients = point.falloff.distanceAttenuationCoefficients,
+		.Radius = point.falloff.radius,
+		.CastShadow = light.common.bCastShadow ? 1u : 0u
 	};
 }
 
@@ -39,15 +39,15 @@ static SpotLightGpuData PrepareSpot(const SceneLightDesc& light, const SpotLight
 {
 	return {
 		.Position = position,
-		.Range = spot.range,
+		.Range = spot.falloff.range,
 		.Direction = spot.direction,
 		.InnerAngleCosine = std::cos(spot.innerAngleRadians),
 		.Color = light.common.color,
-		.LuminousIntensity = spot.luminousIntensity,
-		.DistanceAttenuationCoefficients = spot.distanceAttenuationCoefficients,
-		.Radius = spot.radius,
+		.LuminousIntensity = spot.falloff.luminousIntensity,
+		.DistanceAttenuationCoefficients = spot.falloff.distanceAttenuationCoefficients,
+		.Radius = spot.falloff.radius,
 		.OuterAngleCosine = std::cos(spot.outerAngleRadians),
-		.CastShadow = spot.bCastShadow ? 1u : 0u
+		.CastShadow = light.common.bCastShadow ? 1u : 0u
 	};
 }
 
@@ -61,7 +61,7 @@ static RectLightGpuData PrepareRect(const SceneLightDesc& light, const RectLight
 		.Tangent = rect.tangent,
 		.Luminance = rect.luminance,
 		.Color = light.common.color,
-		.CastShadow = rect.bCastShadow ? 1u : 0u
+		.CastShadow = light.common.bCastShadow ? 1u : 0u
 	};
 }
 

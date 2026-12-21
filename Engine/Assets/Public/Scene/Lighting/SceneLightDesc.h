@@ -16,6 +16,7 @@ struct SceneLightCommonDesc
 	DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
 	DirectX::XMFLOAT3 color = {1.0f, 1.0f, 1.0f};
 	bool bVisible = true;
+	bool bCastShadow = true;
 };
 
 struct SceneDirectionalLightDesc
@@ -23,28 +24,27 @@ struct SceneDirectionalLightDesc
 	DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
 	float illuminance = 1.0f;
 	float angularSizeRadians = 0.009308f;
-	bool bCastShadow = true;
 };
 
-struct PointLightDesc
+struct PunctualLightFalloff
 {
 	float luminousIntensity = 1.0f;
 	float range = 0.0f;
 	float radius = 0.05f;
 	DirectX::XMFLOAT3 distanceAttenuationCoefficients = {0.0f, 0.0f, 1.0f};
-	bool bCastShadow = true;
+};
+
+struct PointLightDesc
+{
+	PunctualLightFalloff falloff;
 };
 
 struct SpotLightDesc
 {
 	DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
-	float luminousIntensity = 1.0f;
-	float range = 0.0f;
-	float radius = 0.05f;
-	DirectX::XMFLOAT3 distanceAttenuationCoefficients = {0.0f, 0.0f, 1.0f};
+	PunctualLightFalloff falloff;
 	float innerAngleRadians = 0.0f;
 	float outerAngleRadians = DirectX::XM_PIDIV4;
-	bool bCastShadow = true;
 };
 
 struct RectLightDesc
@@ -54,7 +54,6 @@ struct RectLightDesc
 	float width = 1.0f;
 	DirectX::XMFLOAT3 tangent = {1.0f, 0.0f, 0.0f};
 	float height = 1.0f;
-	bool bCastShadow = true;
 };
 
 using SceneLightPayload = std::variant<std::monostate, SceneDirectionalLightDesc, PointLightDesc, SpotLightDesc, RectLightDesc>;
