@@ -3,7 +3,10 @@
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
 #include "RHI/Public/Commands/RhiQueueCapabilities.h"
 
+#include <cstdint>
+
 class FrameGraphResourceRegistry;
+enum class FrameGraphResourceKind : std::uint8_t;
 
 class FrameGraphCompiler final
 {

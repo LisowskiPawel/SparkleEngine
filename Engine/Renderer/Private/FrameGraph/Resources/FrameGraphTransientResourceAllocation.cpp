@@ -1,4 +1,5 @@
 #include "FrameGraph/Resources/FrameGraphTransientAllocator.h"
+#include "FrameGraph/FrameGraphResourceTypes.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
 #include "RHI/Public/Device/RenderHardwareInterface.h"

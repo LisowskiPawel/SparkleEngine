@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "Renderer/Private/FrameGraph/Resources/FrameGraphTransientAllocator.h"
+#include "FrameGraph/FrameGraphResourceTypes.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
@@ -63,11 +64,15 @@ bool FrameGraphTransientAllocator::Prepare(std::span<const FrameGraphTransientRe
 
 	Reset();
 	m_allocations.reserve(plan.size());
-	m_memoryBlocks.resize(plan.size());
+	std::size_t blockCount = 0;
 	for (const FrameGraphTransientResourcePlan& resource : plan)
 	{
-		m_allocations.push_back({.Plan = DescribeAllocation(resource)});
+		const auto key = DescribeAllocation(resource);
+		assert(key.physicalBlockIndex < plan.size());
+		blockCount = (std::max)(blockCount, static_cast<std::size_t>(key.physicalBlockIndex) + 1);
+		m_allocations.push_back({.Plan = key});
 	}
+	m_memoryBlocks.resize(blockCount);
 	return true;
 }
 

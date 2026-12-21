@@ -37,7 +37,8 @@ std::span<RhiCommandRecordingLease> FrameGraphRecordingExecutor::RecordBatch(con
 bool FrameGraphRecordingExecutor::ShouldRecordBatchInParallel(const FrameGraphSubmissionBatch& batch) const noexcept
 {
 	const bool bParallelRecordingEnabled = CVarRendererParallelFrameGraphRecording.Get() && batch.recordingChunkCount >= 2;
-	return bParallelRecordingEnabled && m_frameScheduler && m_frameScheduler->GetConfig().numTaskThreadsToCreate >= 2;
+	const bool bCanUseScheduler = bParallelRecordingEnabled && m_frameScheduler;
+	return bCanUseScheduler && m_frameScheduler->GetConfig().numTaskThreadsToCreate >= 2;
 }
 
 std::span<RhiCommandRecordingLease> FrameGraphRecordingExecutor::RecordSerialBatch(std::span<const RecordingChunk> chunks, RhiCommandRecordingLease initializationLease)

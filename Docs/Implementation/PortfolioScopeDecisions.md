@@ -97,10 +97,11 @@ The planning point keeps Graphics at **66.7%** of the whole, matching the baseli
 calls for about **27.6%** net reduction in each broad group, with two-thirds of the savings inside Graphics. Use
 **65–69% Graphics** as the final acceptance range. At 66,000 lines it gives Graphics 42,900–45,540 and support
 20,460–23,100.
-Use intermediate movements to plan where to rebalance later. With only 5,000 support lines saved, hitting 66k would
-leave 40,695
-graphics lines, or 61.7%. If the compatible savings run out, report the gap and the choices for review. Strengthening an
-invariant, useful diagnostic or readable boundary can justify adding lines locally.
+Use the live owner totals to plan where to rebalance. Above 23,100 support lines, every excess support line must come
+out before the final 65% Graphics floor is possible. Above 45,540 Graphics lines, every excess Graphics line must come
+out before the final 69% ceiling is possible. Those thresholds apply even if the repository reaches 66,000 total.
+If the compatible savings run out, report the gap and the choices for review. Strengthening an invariant, useful
+diagnostic or readable boundary can justify adding lines locally.
 
 The allocations reserve room for each retained owner. Measure progress against the live Desktop footprint and the
 candidate receipts. The material opportunity is in host-side rendering mechanisms for resource and pass declarations,
@@ -459,6 +460,10 @@ fall short, review the allocation against the evidence.
   replacement GPU allocations, barrier planning seeds the recording baseline and the state it advances. Preserve both
   meanings. Exercise plan reuse and rebuild, and capture native evidence before changing queue-release transitions
   through Common or resource hazards.
+- **Parallel recording ranges.** The recording plan owns chunk boundaries and the worker cost rule. The executor
+  owns the ordered leases that go to submission. The initialization lease and coordinator-only passes run on the
+  coordinator. A failed worker must settle the rest of its range before the batch is discarded. Exercise worker and
+  serial recording, initialization, and rejected submission on both backend paths where applicable.
 - **Native duplication versus API detail.** The two recording upload page implementations are a better first comparison
   than trying to share command lists. Trace page growth, CPU mappings, alignment, recording-thread ownership, frame
   reuse and completion before proposing one mechanical policy. Vulkan's dynamic-rendering attachment open/close state
