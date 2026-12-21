@@ -14,7 +14,7 @@ void main(in VS::Input Input, out VS::Output Output)
 	const MeshInstanceData meshInstance = MeshInstances[instanceSlot];
 	const float4x4 worldMatrix = meshInstance.WorldMatrix;
 	const float4x4 previousWorldMatrix = meshInstance.PreviousWorldMatrix;
-	const float3x3 worldInverseTranspose = (float3x3)meshInstance.WorldInverseTranspose;
+	const float3x3 worldInverseTranspose = transpose((float3x3)meshInstance.WorldInverseMatrix);
 
 	const SkinnedVertexAttributes localVertex = ApplySkinning(meshInstance, Input.VertexId, Input.Position, Input.Normal, Input.Tangent.xyz, JointMatrices);
 

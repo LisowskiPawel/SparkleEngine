@@ -26,7 +26,7 @@ namespace RayEndpoints
 
 	float3 TransformGeometricNormal(float3 normalObject, MeshInstanceData mesh)
 	{
-		const float3 transformedNormal = mul(normalObject, (float3x3)mesh.WorldInverseTranspose);
+		const float3 transformedNormal = mul((float3x3)mesh.WorldInverseMatrix, normalObject);
 		return transformedNormal * rsqrt(dot(transformedNormal, transformedNormal));
 	}
 
@@ -42,7 +42,7 @@ namespace RayEndpoints
 
 		const float3 worldError = TriangleIntersectionError * mul(abs(positionObject), abs(worldLinear)) + TransformError * abs(worldTranslation);
 
-		const float3 transformedNormal = mul(normalObject, (float3x3)mesh.WorldInverseTranspose);
+		const float3 transformedNormal = mul((float3x3)mesh.WorldInverseMatrix, normalObject);
 		const float inverseNormalLength = rsqrt(dot(transformedNormal, transformedNormal));
 		const float3 normalWorld = transformedNormal * inverseNormalLength;
 		const float worldOffset = dot(abs(normalWorld), worldError);

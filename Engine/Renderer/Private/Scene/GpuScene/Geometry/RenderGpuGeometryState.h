@@ -24,7 +24,6 @@ public:
 
 private:
 	static MeshInstanceData BuildMeshInstance(const PreparedRenderPrimitive& primitive) noexcept;
-	static bool HasSameMeshInstance(const MeshInstanceData& left, const MeshInstanceData& right) noexcept;
 
 	std::vector<MeshInstanceData> m_meshInstances;
 	std::vector<std::uint64_t> m_meshInstanceElementRevisions;

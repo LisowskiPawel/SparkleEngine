@@ -62,7 +62,7 @@ void RenderGpuGeometryState::Update(const PreparedRenderScene& preparedScene)
 	{
 		const std::size_t slot = primitive.Object.GetValue();
 		const MeshInstanceData value = BuildMeshInstance(primitive);
-		if (HasSameMeshInstance(m_meshInstances[slot], value))
+		if (std::memcmp(&m_meshInstances[slot], &value, sizeof(value)) == 0)
 		{
 			continue;
 		}
@@ -85,9 +85,6 @@ MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const PreparedRenderP
 	const DirectX::XMMATRIX inverseWorld = DirectX::XMMatrixInverse(nullptr, world);
 	DirectX::XMFLOAT4X4 worldInverse;
 	DirectX::XMStoreFloat4x4(&worldInverse, inverseWorld);
-	const DirectX::XMMATRIX inverseTranspose = DirectX::XMMatrixTranspose(DirectX::XMLoadFloat4x4(&worldInverse));
-	DirectX::XMFLOAT3X4 worldInverseTranspose;
-	DirectX::XMStoreFloat3x4(&worldInverseTranspose, inverseTranspose);
 
 	const bool bSkinned = draw.Geometry.MeshKind == SceneMeshKind::Skeletal && draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
 	const std::uint32_t flags = bSkinned ? MeshInstanceFlag_Skinned : 0u;
@@ -96,19 +93,9 @@ MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const PreparedRenderP
 		.WorldMatrix = draw.Transform.WorldMatrix,
 		.PreviousWorldMatrix = draw.Transform.PreviousWorldMatrix,
 		.WorldInverseMatrix = worldInverse,
-		.WorldInverseTranspose = worldInverseTranspose,
 		.MaterialSlot = draw.MaterialSlot,
 		.Flags = flags,
 		.JointMatrixOffset = draw.Skinning.JointMatrixOffset,
 		.GpuSceneSlot = primitive.Object.GetValue()
 	};
-}
-
-bool RenderGpuGeometryState::HasSameMeshInstance(const MeshInstanceData& left, const MeshInstanceData& right) noexcept
-{
-	return std::memcmp(&left.WorldMatrix, &right.WorldMatrix, sizeof(left.WorldMatrix)) == 0
-		&& std::memcmp(&left.PreviousWorldMatrix, &right.PreviousWorldMatrix, sizeof(left.PreviousWorldMatrix)) == 0
-		&& std::memcmp(&left.WorldInverseMatrix, &right.WorldInverseMatrix, sizeof(left.WorldInverseMatrix)) == 0
-		&& std::memcmp(&left.WorldInverseTranspose, &right.WorldInverseTranspose, sizeof(left.WorldInverseTranspose)) == 0 && left.MaterialSlot == right.MaterialSlot && left.Flags == right.Flags
-		&& left.JointMatrixOffset == right.JointMatrixOffset && left.GpuSceneSlot == right.GpuSceneSlot;
 }

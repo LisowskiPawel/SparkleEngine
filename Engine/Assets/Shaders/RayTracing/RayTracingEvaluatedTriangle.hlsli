@@ -100,7 +100,7 @@ void BuildRayTracingShadingFrame(RayTracingEvaluatedTriangle evaluatedTriangle,
 	const float interpolatedTangentSign = evaluatedTriangle.V0.TangentSign * weights.x + evaluatedTriangle.V1.TangentSign * weights.y + evaluatedTriangle.V2.TangentSign * weights.z;
 	const float tangentSign = interpolatedTangentSign >= 0.0f ? 1.0f : -1.0f;
 
-	vertexNormal = normalize(mul(localNormal, (float3x3)mesh.WorldInverseTranspose));
+	vertexNormal = normalize(mul((float3x3)mesh.WorldInverseMatrix, localNormal));
 	tangentWorld = normalize(mul(localTangent, (float3x3)mesh.WorldMatrix));
 
 	if (dot(vertexNormal, outwardGeometricNormal) < 0.0f)
