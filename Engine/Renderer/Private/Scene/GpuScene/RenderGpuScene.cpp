@@ -3,7 +3,6 @@
 
 #include "RHI/Public/Frame/RhiFrameConstants.h"
 #include "Scene/GpuScene/Geometry/RenderGpuGeometryBuffers.h"
-#include "Scene/GpuScene/Geometry/RenderGpuGeometryState.h"
 #include "Scene/GpuScene/Lighting/RenderGpuLighting.h"
 #include "Scene/GpuScene/RayTracing/RenderGpuRayTracing.h"
 #include "Scene/Materials/RenderMaterialGeneration.h"
@@ -24,9 +23,8 @@ struct RenderGpuScene::Impl final
 	const RenderSceneGpuBindings& Update(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex)
 	{
 		RenderSceneGpuBindings& bindings = Frames[frameIndex % Frames.size()];
-		Geometry.Update(preparedScene);
 		bindings.Lighting = Lighting.Update(preparedScene, frameIndex);
-		bindings.Geometry = GeometryBuffers.Update(Geometry, preparedScene, view.meshBatches.RasterInstanceSlots, frameIndex);
+		bindings.Geometry = GeometryBuffers.Update(preparedScene, view.meshBatches.RasterInstanceSlots, frameIndex);
 		bindings.Materials = preparedScene.materialGeneration->GetMaterialBufferBinding();
 		bindings.RayTracing = RayTracing.Update(preparedScene, frameIndex);
 		return bindings;
@@ -37,11 +35,9 @@ struct RenderGpuScene::Impl final
 		Lighting.Reset();
 		GeometryBuffers.Reset();
 		RayTracing.Reset();
-		Geometry.Reset();
 		Frames = {};
 	}
 
-	RenderGpuGeometryState Geometry;
 	RenderGpuLighting Lighting;
 	RenderGpuGeometryBuffers GeometryBuffers;
 	RenderGpuRayTracing RayTracing;

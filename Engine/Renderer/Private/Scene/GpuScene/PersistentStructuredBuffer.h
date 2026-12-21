@@ -11,12 +11,6 @@
 
 class RhiResourceService;
 
-struct StructuredBufferElementRange final
-{
-	std::uint32_t FirstElement = 0u;
-	std::uint32_t ElementCount = 0u;
-};
-
 class PersistentStructuredBuffer final
 {
 public:
@@ -34,12 +28,6 @@ public:
 		Replace(resourceService, std::as_bytes(values), static_cast<std::uint32_t>(sizeof(TValue)), debugName);
 	}
 
-	void UpdateRanges(
-	    RhiResourceService& resourceService,
-	    std::span<const std::byte> payload,
-	    std::uint32_t strideInBytes,
-	    std::span<const StructuredBufferElementRange> ranges,
-	    std::wstring_view debugName);
 	RenderSceneGpuBufferBinding GetBinding() const noexcept;
 	void Reset() noexcept;
 
@@ -47,7 +35,6 @@ private:
 	void Grow(RhiResourceService& resourceService, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
 	void WriteDirtyRanges(std::span<const std::byte> payload);
 	void UpdateEmpty(RhiResourceService& resourceService, std::uint32_t strideInBytes, std::wstring_view debugName);
-	void WriteRanges(std::span<const std::byte> payload, std::span<const StructuredBufferElementRange> ranges);
 	static std::size_t ResolveCapacity(std::size_t requestedSizeInBytes, std::uint32_t strideInBytes) noexcept;
 
 	OwnedStructuredBuffer m_buffer;

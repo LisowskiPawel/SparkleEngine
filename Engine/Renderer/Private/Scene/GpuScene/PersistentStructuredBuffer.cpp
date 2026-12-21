@@ -35,29 +35,6 @@ void PersistentStructuredBuffer::Replace(RhiResourceService& resourceService, st
 	Grow(resourceService, payload, strideInBytes, debugName);
 }
 
-void PersistentStructuredBuffer::UpdateRanges(
-    RhiResourceService& resourceService,
-    std::span<const std::byte> payload,
-    std::uint32_t strideInBytes,
-    std::span<const StructuredBufferElementRange> ranges,
-    std::wstring_view debugName)
-{
-	assert(strideInBytes != 0u && payload.size_bytes() % strideInBytes == 0u);
-	if (payload.empty())
-	{
-		UpdateEmpty(resourceService, strideInBytes, debugName);
-		return;
-	}
-
-	if (!m_buffer || m_strideInBytes != strideInBytes || payload.size_bytes() > m_shadow.size())
-	{
-		Grow(resourceService, payload, strideInBytes, debugName);
-		return;
-	}
-
-	WriteRanges(payload, ranges);
-}
-
 RenderSceneGpuBufferBinding PersistentStructuredBuffer::GetBinding() const noexcept
 {
 	return RenderSceneGpuBufferBinding{.Resource = m_buffer.GetResource(), .SizeInBytes = m_shadow.size(), .StrideInBytes = m_strideInBytes};
@@ -143,27 +120,6 @@ void PersistentStructuredBuffer::WriteDirtyRanges(std::span<const std::byte> pay
 		{
 			Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer dirty-range update failed.");
 		}
-		std::memcpy(m_shadow.data() + dirtyOffset, payload.data() + dirtyOffset, dirtySize);
-	}
-}
-
-void PersistentStructuredBuffer::WriteRanges(std::span<const std::byte> payload, std::span<const StructuredBufferElementRange> ranges)
-{
-	const std::size_t elementCount = payload.size_bytes() / m_strideInBytes;
-	for (const StructuredBufferElementRange& range : ranges)
-	{
-		if (range.ElementCount == 0u || range.FirstElement > elementCount || range.ElementCount > elementCount - range.FirstElement)
-		{
-			Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer update range exceeds the payload.");
-		}
-
-		const std::size_t dirtyOffset = static_cast<std::size_t>(range.FirstElement) * m_strideInBytes;
-		const std::size_t dirtySize = static_cast<std::size_t>(range.ElementCount) * m_strideInBytes;
-		if (!m_buffer.Write(dirtyOffset, payload.data() + dirtyOffset, dirtySize))
-		{
-			Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer range update failed.");
-		}
-
 		std::memcpy(m_shadow.data() + dirtyOffset, payload.data() + dirtyOffset, dirtySize);
 	}
 }
