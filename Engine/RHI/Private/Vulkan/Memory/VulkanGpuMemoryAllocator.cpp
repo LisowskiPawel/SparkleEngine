@@ -96,11 +96,7 @@ VulkanGpuMemoryAllocator::VulkanGpuMemoryAllocator(VulkanRhi& rhi) noexcept :
 	};
 
 	const VkResult result = vmaCreateAllocator(&allocatorCreateInfo, &m_impl->Allocator);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vmaCreateAllocator", result);
-		Diagnostics::Fatal(g_vulkanMemoryLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vmaCreateAllocator", g_vulkanMemoryLogger);
 }
 
 VulkanGpuMemoryAllocator::~VulkanGpuMemoryAllocator() noexcept = default;

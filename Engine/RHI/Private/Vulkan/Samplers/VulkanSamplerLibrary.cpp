@@ -120,10 +120,6 @@ VkSampler VulkanSamplerLibrary::CreateSampler(const RhiSamplerDesc& desc) const
 
 	VkSampler sampler = VK_NULL_HANDLE;
 	const VkResult result = vkCreateSampler(m_rhi.GetDevice(), &createInfo, nullptr, &sampler);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateSampler", result);
-		Diagnostics::Fatal(g_vulkanSamplerLibraryLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateSampler", g_vulkanSamplerLibraryLogger);
 	return sampler;
 }

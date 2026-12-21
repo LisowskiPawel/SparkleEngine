@@ -156,11 +156,7 @@ public:
 		{
 			return false;
 		}
-		if (!VulkanResult::Succeeded(result))
-		{
-			const auto failureMessage = VulkanResult::FormatFailure("vkGetQueryPoolResults", result);
-			Diagnostics::Fatal(g_vulkanRenderDiagnosticsLogger, __FILE__, __LINE__, failureMessage);
-		}
+		VulkanResult::RequireSuccess(result, "vkGetQueryPoolResults", g_vulkanRenderDiagnosticsLogger);
 		if (queueState.TimestampValidBits < 64)
 		{
 			outTicks &= (std::uint64_t{1} << queueState.TimestampValidBits) - 1;
@@ -231,11 +227,7 @@ private:
 				continue;
 			}
 			const VkResult result = vkCreateQueryPool(m_rhi.GetDevice(), &queryPoolCreateInfo, nullptr, &queueState.QueryPool);
-			if (!VulkanResult::Succeeded(result))
-			{
-				const auto failureMessage = VulkanResult::FormatFailure("vkCreateQueryPool", result);
-				Diagnostics::Fatal(g_vulkanRenderDiagnosticsLogger, __FILE__, __LINE__, failureMessage);
-			}
+			VulkanResult::RequireSuccess(result, "vkCreateQueryPool", g_vulkanRenderDiagnosticsLogger);
 			const std::string queryPoolName = std::string("VulkanTimestampQueryPool_") + RhiQueueTypeToString(queueType);
 			(void)
 				VulkanDebugNames::SetObjectName(m_rhi.GetSetDebugUtilsObjectName(), m_rhi.GetDevice(), VK_OBJECT_TYPE_QUERY_POOL, reinterpret_cast<std::uint64_t>(queueState.QueryPool), queryPoolName);

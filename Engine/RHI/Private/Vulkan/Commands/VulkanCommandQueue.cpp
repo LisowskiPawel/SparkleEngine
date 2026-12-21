@@ -43,11 +43,7 @@ VulkanCommandQueue::VulkanCommandQueue(VulkanRhi& rhi, ERhiQueueType queueType, 
 	const VkSemaphoreTypeCreateInfo timelineCreateInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, .pNext = nullptr, .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE, .initialValue = 0};
 	const VkSemaphoreCreateInfo semaphoreInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = &timelineCreateInfo, .flags = 0};
 	const VkResult result = vkCreateSemaphore(rhi.GetDevice(), &semaphoreInfo, nullptr, &m_timelineSemaphore);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateSemaphore(timeline)", result);
-		Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateSemaphore(timeline)", LogVulkanCommandQueue);
 }
 
 VulkanCommandQueue::~VulkanCommandQueue() noexcept
@@ -196,11 +192,7 @@ void VulkanCommandQueue::DrainForSwapChainRecreation() noexcept
 	VulkanGpuCrash::ObserveLoss(m_rhi, m_queueType, result);
 #endif
 
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkQueueWaitIdle", result);
-		Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkQueueWaitIdle", LogVulkanCommandQueue);
 }
 
 void VulkanCommandQueue::WaitForSubmission(std::uint64_t submissionValue) noexcept

@@ -30,11 +30,7 @@ void VulkanRecordingDescriptorPool::Reset() noexcept
 	for (PoolPage& page : m_pages)
 	{
 		const VkResult result = vkResetDescriptorPool(m_rhi->GetDevice(), page.Pool, 0);
-		if (!VulkanResult::Succeeded(result))
-		{
-			const auto failureMessage = VulkanResult::FormatFailure("vkResetDescriptorPool", result);
-			Diagnostics::Fatal(g_vulkanRecordingDescriptorPoolLogger, __FILE__, __LINE__, failureMessage);
-		}
+		VulkanResult::RequireSuccess(result, "vkResetDescriptorPool", g_vulkanRecordingDescriptorPoolLogger);
 		page.Remaining = page.Capacity;
 		page.AllocatedSets = 0;
 	}
@@ -91,11 +87,7 @@ VkDescriptorSet VulkanRecordingDescriptorPool::AllocateSet(PoolPage& page, VkDes
 
 	VkDescriptorSet descriptorSet = VK_NULL_HANDLE;
 	const VkResult result = vkAllocateDescriptorSets(m_rhi->GetDevice(), &allocateInfo, &descriptorSet);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkAllocateDescriptorSets", result);
-		Diagnostics::Fatal(g_vulkanRecordingDescriptorPoolLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkAllocateDescriptorSets", g_vulkanRecordingDescriptorPoolLogger);
 	for (const VkDescriptorPoolSize& requirement : requirements)
 	{
 		auto available = std::ranges::find(page.Remaining, requirement.type, &VkDescriptorPoolSize::type);
@@ -143,10 +135,6 @@ void VulkanRecordingDescriptorPool::CreatePool(std::span<const VkDescriptorPoolS
 	    .pPoolSizes = page.Capacity.data()};
 
 	const VkResult result = vkCreateDescriptorPool(m_rhi->GetDevice(), &createInfo, nullptr, &page.Pool);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateDescriptorPool", result);
-		Diagnostics::Fatal(g_vulkanRecordingDescriptorPoolLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateDescriptorPool", g_vulkanRecordingDescriptorPoolLogger);
 	m_pages.push_back(std::move(page));
 }

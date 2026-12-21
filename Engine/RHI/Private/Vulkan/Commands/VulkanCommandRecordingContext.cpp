@@ -194,11 +194,7 @@ void VulkanCommandRecordingContext::CreateCommandPool(CommandSlot& slot)
 	};
 
 	const VkResult result = vkCreateCommandPool(m_rhi->GetDevice(), &createInfo, nullptr, &slot.CommandPool);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateCommandPool", result);
-		Diagnostics::Fatal(g_vulkanCommandRecordingLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateCommandPool", g_vulkanCommandRecordingLogger);
 }
 
 void VulkanCommandRecordingContext::AllocateCommandBuffer(CommandSlot& slot)
@@ -212,11 +208,7 @@ void VulkanCommandRecordingContext::AllocateCommandBuffer(CommandSlot& slot)
 	};
 
 	const VkResult result = vkAllocateCommandBuffers(m_rhi->GetDevice(), &allocateInfo, &slot.CommandBuffer);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkAllocateCommandBuffers", result);
-		Diagnostics::Fatal(g_vulkanCommandRecordingLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkAllocateCommandBuffers", g_vulkanCommandRecordingLogger);
 }
 
 void VulkanCommandRecordingContext::InitializeRecordingResources(CommandSlot& slot)
@@ -277,11 +269,7 @@ void VulkanCommandRecordingContext::ResetCommandPool(CommandSlot& slot) noexcept
 	}
 
 	const VkResult result = vkResetCommandPool(m_rhi->GetDevice(), slot.CommandPool, 0);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkResetCommandPool", result);
-		Diagnostics::Fatal(g_vulkanCommandRecordingLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkResetCommandPool", g_vulkanCommandRecordingLogger);
 
 	slot.bRequiresPoolReset = false;
 }
@@ -307,11 +295,7 @@ void VulkanCommandRecordingContext::BeginSlot(CommandSlot& slot) noexcept
 
 	const VkCommandBufferBeginInfo beginInfo{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .pNext = nullptr, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, .pInheritanceInfo = nullptr};
 	const VkResult result = vkBeginCommandBuffer(slot.CommandBuffer, &beginInfo);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkBeginCommandBuffer", result);
-		Diagnostics::Fatal(g_vulkanCommandRecordingLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkBeginCommandBuffer", g_vulkanCommandRecordingLogger);
 
 	slot.RecordingThread = thread;
 	slot.CommandList->SetRecording(true);
@@ -332,11 +316,7 @@ void VulkanCommandRecordingContext::CloseSlot(CommandSlot& slot) noexcept
 
 	slot.CommandList->CloseOpenRendering();
 	const VkResult result = vkEndCommandBuffer(slot.CommandBuffer);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkEndCommandBuffer", result);
-		Diagnostics::Fatal(g_vulkanCommandRecordingLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkEndCommandBuffer", g_vulkanCommandRecordingLogger);
 
 	slot.CommandList->SetRecording(false);
 	slot.State = SlotState::Closed;

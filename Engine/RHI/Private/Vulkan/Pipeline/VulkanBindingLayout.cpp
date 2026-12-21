@@ -47,11 +47,7 @@ static VkSampler CreateImmutableSampler(VulkanRhi& rhi) noexcept
 
 	VkSampler sampler = VK_NULL_HANDLE;
 	const VkResult result = vkCreateSampler(rhi.GetDevice(), &createInfo, nullptr, &sampler);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateSampler", result);
-		Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateSampler", g_vulkanBindingLayoutLogger);
 	return sampler;
 }
 
@@ -187,11 +183,7 @@ static VkDescriptorSetLayout CreateNativeDescriptorSetLayout(VkDevice device, st
 
 	VkDescriptorSetLayout layout = VK_NULL_HANDLE;
 	const VkResult result = vkCreateDescriptorSetLayout(device, &createInfo, nullptr, &layout);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateDescriptorSetLayout", result);
-		Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateDescriptorSetLayout", g_vulkanBindingLayoutLogger);
 	return layout;
 }
 

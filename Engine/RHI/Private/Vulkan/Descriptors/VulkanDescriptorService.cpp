@@ -444,11 +444,7 @@ VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& 
 
 	VkImageView imageView = VK_NULL_HANDLE;
 	const VkResult result = vkCreateImageView(m_rhi.GetDevice(), &createInfo, nullptr, &imageView);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateImageView", result);
-		Diagnostics::Fatal(g_vulkanDescriptorServiceLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateImageView", g_vulkanDescriptorServiceLogger);
 	return imageView;
 }
 

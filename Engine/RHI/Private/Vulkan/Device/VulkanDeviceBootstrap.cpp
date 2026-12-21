@@ -86,11 +86,7 @@ void VulkanRhi::CreateInstance() noexcept
 	};
 
 	const VkResult result = vkCreateInstance(&createInfo, nullptr, &m_instance);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateInstance", result);
-		Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateInstance", g_vulkanRhiLogger);
 }
 
 void VulkanRhi::CreateDebugMessenger() noexcept
@@ -141,11 +137,7 @@ static std::vector<VkPhysicalDevice> EnumeratePhysicalDevices(VkInstance instanc
 
 	std::vector<VkPhysicalDevice> devices(deviceCount);
 	result = vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data());
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkEnumeratePhysicalDevices", result);
-		Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkEnumeratePhysicalDevices", g_vulkanRhiLogger);
 
 	return devices;
 }

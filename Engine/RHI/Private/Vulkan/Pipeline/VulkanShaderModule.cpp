@@ -50,11 +50,7 @@ VulkanShaderModule::VulkanShaderModule(VulkanRhi& rhi, const ResolvedShader* res
 	};
 
 	const VkResult result = vkCreateShaderModule(m_device, &createInfo, nullptr, &m_module);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateShaderModule", result);
-		Diagnostics::Fatal(g_vulkanShaderModuleLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateShaderModule", g_vulkanShaderModuleLogger);
 
 	m_stage = shader.Entry->Stage;
 	const std::string moduleName = std::format("{}:{}", pipelineName, GetShaderStagePrefix(m_stage));

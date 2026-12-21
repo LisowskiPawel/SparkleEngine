@@ -2,6 +2,8 @@
 
 #include "Vulkan/Core/VulkanResult.h"
 
+#include "Core/Public/Diagnostics/Verify.h"
+
 #include <format>
 
 bool VulkanResult::Succeeded(VkResult result) noexcept
@@ -87,4 +89,12 @@ const char* VulkanResult::ToString(VkResult result) noexcept
 std::string VulkanResult::FormatFailure(std::string_view operation, VkResult result)
 {
 	return std::format("{} failed with Vulkan result {} ({})", operation, static_cast<int>(result), ToString(result));
+}
+
+void VulkanResult::RequireSuccess(VkResult result, std::string_view operation, const Logging::LogCategory& logger, std::source_location caller) noexcept
+{
+	if (!Succeeded(result))
+	{
+		Diagnostics::Fatal(logger, caller.file_name(), caller.line(), FormatFailure(operation, result));
+	}
 }

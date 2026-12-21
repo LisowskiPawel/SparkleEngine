@@ -210,11 +210,7 @@ VkDevice CreateVulkanLogicalDevice(
 	#endif
 
 	const VkResult result = vkCreateDevice(physicalDevice, &createInfo, nullptr, &device);
-	if (!VulkanResult::Succeeded(result))
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkCreateDevice", result);
-		Diagnostics::Fatal(g_vulkanDeviceLogger, __FILE__, __LINE__, failureMessage);
-	}
+	VulkanResult::RequireSuccess(result, "vkCreateDevice", g_vulkanDeviceLogger);
 
 	return device;
 }
