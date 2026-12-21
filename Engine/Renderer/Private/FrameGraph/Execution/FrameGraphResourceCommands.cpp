@@ -18,82 +18,29 @@ FrameGraphResourceCommands::FrameGraphResourceCommands(const FrameGraph& frameGr
 
 void FrameGraphResourceCommands::BeginRasterPass(RenderCommandList& commandList, const FrameGraphRasterPass& rasterPass) const noexcept
 {
-	std::array<FrameGraphTextureHandle, 8> colorHandles = {};
+	assert(rasterPass.ColorCount > 0 && rasterPass.ColorCount <= rasterPass.Colors.size());
+	std::array<RhiCpuDescriptorHandle, 8> colorViews{};
 	for (std::uint32_t index = 0; index < rasterPass.ColorCount; ++index)
 	{
-		colorHandles[index] = rasterPass.Colors[index].Handle;
+		colorViews[index] = ResolveRenderTargetView(rasterPass.Colors[index].Handle.GetResourceHandle());
 	}
-
-	BindRenderTargets(
-		commandList,
-		std::span<const FrameGraphTextureHandle>(colorHandles.data(), rasterPass.ColorCount),
-		rasterPass.bHasDepthStencil ? rasterPass.DepthStencil.Handle : FrameGraphTextureHandle::Invalid());
+	const auto depth = rasterPass.DepthStencil.Handle.GetResourceHandle();
+	const auto depthView = rasterPass.bHasDepthStencil ? ResolveDepthStencilView(depth) : RhiCpuDescriptorHandle{};
+	commandList.SetRenderTargets(rasterPass.ColorCount, colorViews.data(), depthView ? &depthView : nullptr);
 
 	for (std::uint32_t index = 0; index < rasterPass.ColorCount; ++index)
 	{
-		if (rasterPass.Colors[index].Load == FrameGraphAttachmentLoadAction::Clear)
+		const auto& color = rasterPass.Colors[index];
+		if (color.Load == FrameGraphAttachmentLoadAction::Clear)
 		{
-			ClearRenderTarget(commandList, rasterPass.Colors[index].Handle);
+			const auto& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(color.Handle.GetResourceHandle());
+			commandList.ClearRenderTarget(colorViews[index], metadata.textureDesc.clearColor);
 		}
 	}
 	if (rasterPass.bHasDepthStencil && rasterPass.DepthStencil.Load == FrameGraphAttachmentLoadAction::Clear)
 	{
-		ClearDepthStencil(commandList, rasterPass.DepthStencil.Handle);
+		commandList.ClearDepthStencil(depthView, DepthConvention::ClearDepth, 0);
 	}
-}
-
-void FrameGraphResourceCommands::EndRasterPass(RenderCommandList& commandList) const noexcept
-{
-	commandList.EndRasterPass();
-}
-
-void FrameGraphResourceCommands::BindRenderTargets(
-	RenderCommandList& commandList,
-	std::span<const FrameGraphTextureHandle> renderTargetHandles,
-	FrameGraphTextureHandle depthStencilHandle) const noexcept
-{
-	assert(!renderTargetHandles.empty());
-	assert(renderTargetHandles.size() <= 8u);
-
-	std::array<RhiCpuDescriptorHandle, 8> renderTargetViews = {};
-	for (std::size_t index = 0; index < renderTargetHandles.size(); ++index)
-	{
-		renderTargetViews[index] = ResolveRenderTargetView(renderTargetHandles[index].GetResourceHandle());
-	}
-	const RhiCpuDescriptorHandle depthStencilView = depthStencilHandle.IsValid() ? ResolveDepthStencilView(depthStencilHandle.GetResourceHandle()) : RhiCpuDescriptorHandle{};
-	commandList.SetRenderTargets(static_cast<std::uint32_t>(renderTargetHandles.size()), renderTargetViews.data(), depthStencilView ? &depthStencilView : nullptr);
-}
-
-void FrameGraphResourceCommands::CopyTexture(RenderCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept
-{
-	CopyResource(commandList, destinationHandle.GetResourceHandle(), sourceHandle.GetResourceHandle());
-}
-
-void FrameGraphResourceCommands::CopyBuffer(RenderCommandList& commandList, FrameGraphBufferHandle destinationHandle, FrameGraphBufferHandle sourceHandle) const noexcept
-{
-	CopyResource(commandList, destinationHandle.GetResourceHandle(), sourceHandle.GetResourceHandle());
-}
-
-void FrameGraphResourceCommands::ClearRenderTarget(RenderCommandList& commandList, FrameGraphTextureHandle handle) const noexcept
-{
-	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
-	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(resourceHandle);
-	assert(metadata.kind == FrameGraphResourceKind::BackBuffer || metadata.kind == FrameGraphResourceKind::ColorRenderTarget);
-	const std::array<float, 4> clearColor = metadata.textureDesc.clearColor;
-	commandList.ClearRenderTarget(ResolveRenderTargetView(resourceHandle), clearColor);
-}
-
-void FrameGraphResourceCommands::ClearDepthStencil(RenderCommandList& commandList, FrameGraphTextureHandle handle) const noexcept
-{
-	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
-	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(resourceHandle);
-	assert(metadata.kind == FrameGraphResourceKind::DepthStencil);
-	commandList.ClearDepthStencil(ResolveDepthStencilView(resourceHandle), DepthConvention::ClearDepth, 0);
-}
-
-RhiResourceHandle FrameGraphResourceCommands::ResolveResource(FrameGraphTextureHandle handle) const noexcept
-{
-	return m_frameGraph.ResolveResource(handle);
 }
 
 NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(FrameGraphTextureHandle handle, ResourceState state, const RhiNativeInteropRequest& request) const noexcept
@@ -204,13 +151,10 @@ RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveUnorderedAccessView(Fr
 	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewGpuHandle(access.unorderedAccessView);
 }
 
-void FrameGraphResourceCommands::CopyResource(RenderCommandList& commandList, FrameGraphResourceHandle destinationHandle, FrameGraphResourceHandle sourceHandle) const noexcept
+void FrameGraphResourceCommands::CopyTexture(RenderCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept
 {
-	const FrameGraphResourceMetadata& destinationMetadata = m_frameGraph.m_resourceRegistry.GetMetadata(destinationHandle);
-	const FrameGraphResourceMetadata& sourceMetadata = m_frameGraph.m_resourceRegistry.GetMetadata(sourceHandle);
-	const bool bMatchingKinds = destinationMetadata.kind == sourceMetadata.kind;
-	const bool bTextures = IsFrameGraphTexture(destinationMetadata.kind) && IsFrameGraphTexture(sourceMetadata.kind);
-	assert(bMatchingKinds || bTextures);
+	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(destinationHandle.GetResourceHandle()).kind));
+	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(sourceHandle.GetResourceHandle()).kind));
 
 	const RhiResourceHandle destinationResource = m_frameGraph.ResolveResource(destinationHandle);
 	const RhiResourceHandle sourceResource = m_frameGraph.ResolveResource(sourceHandle);

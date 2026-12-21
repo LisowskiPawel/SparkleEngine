@@ -11,6 +11,7 @@
 #include <cgltf.h>
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <span>
 
@@ -31,52 +32,41 @@ namespace GltfMeshGeometryExtractor
 		bool HasSkinInfluences() const noexcept { return Joints0 != nullptr && Weights0 != nullptr; }
 	};
 
-	static Attributes CollectAttributes(const cgltf_primitive& primitive) noexcept
+	struct AttributeField final
 	{
-		return Attributes{
-			.Positions = cgltf_find_accessor(&primitive, cgltf_attribute_type_position, 0),
-			.Normals = cgltf_find_accessor(&primitive, cgltf_attribute_type_normal, 0),
-			.TextureCoordinates = cgltf_find_accessor(&primitive, cgltf_attribute_type_texcoord, 0),
-			.Tangents = cgltf_find_accessor(&primitive, cgltf_attribute_type_tangent, 0),
-			.Colors = cgltf_find_accessor(&primitive, cgltf_attribute_type_color, 0),
-			.Joints0 = cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 0),
-			.Weights0 = cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 0),
-			.Joints1 = cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 1),
-			.Weights1 = cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 1)
+		cgltf_attribute_type Type;
+		int Index;
+		const cgltf_accessor* Attributes::* Destination;
+	};
+
+	[[noreturn]] static void RejectAttributes()
+	{
+		throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
+	}
+
+	static Attributes ReadAttributes(const cgltf_primitive& primitive, bool bNeedsTextureCoordinates)
+	{
+		static constexpr std::array fields{
+			AttributeField{cgltf_attribute_type_position, 0, &Attributes::Positions},
+			AttributeField{cgltf_attribute_type_normal, 0, &Attributes::Normals},
+			AttributeField{cgltf_attribute_type_texcoord, 0, &Attributes::TextureCoordinates},
+			AttributeField{cgltf_attribute_type_tangent, 0, &Attributes::Tangents},
+			AttributeField{cgltf_attribute_type_color, 0, &Attributes::Colors},
+			AttributeField{cgltf_attribute_type_joints, 0, &Attributes::Joints0},
+			AttributeField{cgltf_attribute_type_weights, 0, &Attributes::Weights0},
+			AttributeField{cgltf_attribute_type_joints, 1, &Attributes::Joints1},
+			AttributeField{cgltf_attribute_type_weights, 1, &Attributes::Weights1}
 		};
-	}
-
-	static bool HasValidTangentFrame(std::span<const VertexData> vertices) noexcept
-	{
-		return std::ranges::all_of(vertices, [](const VertexData& vertex) { return GltfVertexFrameBuilder::IsTangentFrame(vertex.normal, vertex.tangent); });
-	}
-
-	static bool SupportsAttribute(const cgltf_attribute& attribute) noexcept
-	{
-		switch (attribute.type)
+		Attributes attributes;
+		for (const auto& field : fields)
 		{
-			case cgltf_attribute_type_position:
-			case cgltf_attribute_type_normal:
-			case cgltf_attribute_type_tangent:
-				return attribute.index == 0;
-			case cgltf_attribute_type_texcoord:
-			case cgltf_attribute_type_color:
-				return true;
-			case cgltf_attribute_type_joints:
-			case cgltf_attribute_type_weights:
-				return attribute.index == 0 || attribute.index == 1;
-			default:
-				return false;
+			attributes.*field.Destination = cgltf_find_accessor(&primitive, field.Type, field.Index);
 		}
-	}
 
-	static void ValidateAttributes(const cgltf_primitive& primitive, const Attributes& attributes, bool bNeedsTextureCoordinates)
-	{
 		const auto* positions = attributes.Positions;
-		const auto* coordinates = attributes.TextureCoordinates;
 		const bool bPositionShape = positions && positions->type == cgltf_type_vec3;
-		const bool bHasVertices = bPositionShape && positions->count != 0;
-		const bool bValidPositions = bHasVertices && positions->count <= (std::numeric_limits<std::uint32_t>::max)();
+		const bool bValidPositions = bPositionShape && positions->count <= (std::numeric_limits<std::uint32_t>::max)();
+		const auto* coordinates = attributes.TextureCoordinates;
 		const bool bValidNormals = attributes.Normals && attributes.Normals->type == cgltf_type_vec3;
 		const bool bValidCoordinates = coordinates ? coordinates->type == cgltf_type_vec2 : !bNeedsTextureCoordinates;
 		const bool bValidTangents = !attributes.Tangents || attributes.Tangents->type == cgltf_type_vec4;
@@ -84,24 +74,33 @@ namespace GltfMeshGeometryExtractor
 		const bool bValidColors = bRgbOrNoColors || attributes.Colors->type == cgltf_type_vec4;
 		const bool bPrimaryPaired = (attributes.Joints0 == nullptr) == (attributes.Weights0 == nullptr);
 		const bool bSecondaryPaired = (attributes.Joints1 == nullptr) == (attributes.Weights1 == nullptr);
-		const bool bValidBasis = bValidPositions && bValidNormals;
-		const bool bValidTangentFrame = bValidCoordinates && bValidTangents;
-		const bool bValidVertex = bValidBasis && bValidTangentFrame;
-		const bool bValidShape = bValidVertex && bValidColors;
+		const bool bValidBasis = bValidNormals && bValidTangents;
+		const bool bValidSurface = bValidCoordinates && bValidColors;
 		const bool bSkinSetsPaired = bPrimaryPaired && bSecondaryPaired;
-		if (!bValidShape || !bSkinSetsPaired)
+		const bool bValidVertices = bValidPositions && bValidBasis && bValidSurface;
+		if (!bValidVertices || !bSkinSetsPaired)
 		{
-			throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
+			RejectAttributes();
 		}
 
+		// GltfScene has already admitted equal, nonempty accessor counts.
 		for (const auto& attribute : std::span(primitive.attributes, primitive.attributes_count))
 		{
-			const bool bSupportedAccessor = SupportsAttribute(attribute) && attribute.data;
-			if (!bSupportedAccessor || attribute.data->count != positions->count)
+			const bool bAuxiliarySet = attribute.type == cgltf_attribute_type_texcoord || attribute.type == cgltf_attribute_type_color;
+			const bool bKnownField = bAuxiliarySet || std::ranges::any_of(
+				fields,
+				[&](const AttributeField& field) { return field.Type == attribute.type && field.Index == attribute.index; });
+			if (!bKnownField)
 			{
-				throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
+				RejectAttributes();
 			}
 		}
+		return attributes;
+	}
+
+	static bool HasValidTangentFrame(std::span<const VertexData> vertices) noexcept
+	{
+		return std::ranges::all_of(vertices, [](const VertexData& vertex) { return GltfVertexFrameBuilder::IsTangentFrame(vertex.normal, vertex.tangent); });
 	}
 
 	static void PopulateVertices(const Attributes& attributes, std::uint32_t vertexCount, ImportedMeshGeometry& geometry)
@@ -182,8 +181,7 @@ namespace GltfMeshGeometryExtractor
 	ImportedMeshGeometry ExtractMeshGeometry(const cgltf_primitive& primitive, const ImportedMaterial* material)
 	{
 		const auto textures = material ? std::span(material->textureSources) : std::span<const ImportedTextureSource>{};
-		const Attributes attributes = CollectAttributes(primitive);
-		ValidateAttributes(primitive, attributes, !textures.empty());
+		const Attributes attributes = ReadAttributes(primitive, !textures.empty());
 
 		const std::uint32_t vertexCount = static_cast<std::uint32_t>(attributes.Positions->count);
 		ImportedMeshGeometry geometry;

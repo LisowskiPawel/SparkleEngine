@@ -7,33 +7,35 @@
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #include <array>
-#include <vector>
+#include <cassert>
 
 void AddLightingTargetClearPass(FrameGraphBuilder& builder, std::string_view name, RenderViewportExtent extent, std::span<const FrameGraphTextureHandle> targets)
 {
-	const std::vector<FrameGraphTextureHandle> ownedTargets(targets.begin(), targets.end());
+	FrameGraphRasterPass rasterPass;
+	assert(!targets.empty() && targets.size() <= rasterPass.Colors.size());
+	rasterPass.ColorCount = static_cast<std::uint32_t>(targets.size());
+	for (std::size_t index = 0; index < targets.size(); ++index)
+	{
+		rasterPass.Colors[index] = {.Handle = targets[index], .Load = FrameGraphAttachmentLoadAction::Clear};
+	}
 
 	builder.AddPass(
 		name,
 		EFrameGraphPassKind::Raster,
-		[ownedTargets](PassResourceBuilder& resources)
+		[rasterPass](PassResourceBuilder& resources)
 		{
-			for (const auto target : ownedTargets)
+			for (const auto& target : std::span(rasterPass.Colors).first(rasterPass.ColorCount))
 			{
-				resources.DeclareUsage(target.GetResourceHandle(), ResourceUsage::RenderTarget, "LightingTarget");
+				resources.DeclareUsage(target.Handle.GetResourceHandle(), ResourceUsage::RenderTarget, "LightingTarget");
 			}
 		},
-		[ownedTargets, extent](PassCommandContext& context)
+		[rasterPass, extent](PassCommandContext& context)
 		{
 			RenderCommandList& commandList = context.Commands.GetRenderCommandList();
 			const RhiRect scissorRect{.Left = 0, .Top = 0, .Right = static_cast<std::int32_t>(extent.Width), .Bottom = static_cast<std::int32_t>(extent.Height)};
 			commandList.SetScissorRect(scissorRect);
-			context.Resources.BindRenderTargets(commandList, ownedTargets);
-			for (const auto target : ownedTargets)
-			{
-				context.Resources.ClearRenderTarget(commandList, target);
-			}
-			context.Resources.EndRasterPass(commandList);
+			context.Resources.BeginRasterPass(commandList, rasterPass);
+			commandList.EndRasterPass();
 		});
 }
 

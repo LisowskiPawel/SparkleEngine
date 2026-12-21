@@ -204,6 +204,12 @@ diagnostic toggle or the host's diagnostic startup flag, and use PIX/RenderDoc t
 LA-15 and AP-07 retire Launcher incident observation, catalogs, presentation and automated recovery. The scene-ready
 handshake and native diagnostics remain required.
 
+The viewport screenshot request carries its [RHI readback](../../Engine/RHI/Public/Capture/RhiCaptureService.h)
+until the native submission finishes. Keep the staging resource and recording objects alive until completion, and
+reject stale frame identities and requests beyond the renderer's capacity. Verify complete pixel rows, resize, and
+shutdown with pending work on D3D12 and
+Vulkan. [Epic GPU readback ownership](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/RHI/FRHIGPUMemoryReadback)
+
 ### Required behavior through every reduction
 
 The named capabilities and contracts below are protected from removal. Implementations may shrink or move while their

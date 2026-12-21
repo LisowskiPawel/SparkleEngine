@@ -68,7 +68,7 @@ public:
 				passState->Draw.PrepareRasterPass(commandList);
 				context.Resources.BeginRasterPass(commandList, passState->Pass);
 				passState->Draw.Draw(context, *parameterInstance);
-				context.Resources.EndRasterPass(commandList);
+				commandList.EndRasterPass();
 			},
 			FrameGraphPassExecutionModel::TypedShader);
 	}
@@ -102,8 +102,8 @@ public:
 				{
 					passParameters.GetPassParameterSet().ReportInvalidBindings(diagnosticLabel.c_str());
 				}
-			    BindComputeShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime.BindingLayout, runtime.Pipeline, passParameters.GetPassParameterSet());
-			    DispatchComputeShaderPass(context.Commands, groupCount);
+				BindComputeShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime.BindingLayout, runtime.Pipeline, passParameters.GetPassParameterSet());
+				DispatchComputeShaderPass(context.Commands, groupCount);
 			},
 			FrameGraphPassExecutionModel::TypedShader);
 	}
