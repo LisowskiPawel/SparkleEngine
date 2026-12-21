@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <memory>
 #include <span>
-#include <vector>
 
 class VulkanGpuMemoryAllocator;
 class VulkanRenderCommandList;
@@ -27,11 +26,6 @@ public:
 	bool UploadTexture(RenderCommandList& commandList, RhiOwnedResourceHandle destination, const RhiTextureUploadDesc& textureUpload, ResourceState finalState, std::wstring_view debugName) override;
 
 private:
-	static constexpr VkDeviceSize TextureUploadAlignment = 4;
-
-	static VkDeviceSize AlignTextureUploadOffset(VkDeviceSize offset) noexcept;
-	static std::uint64_t CalculateTextureUploadBytes(const RhiTextureUploadDesc& textureUpload) noexcept;
-	static void CopyTextureUploadData(const RhiTextureUploadDesc& textureUpload, std::span<std::uint8_t> destination, std::vector<VkBufferImageCopy>& regions) noexcept;
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateStagingBuffer(VkDeviceSize size, std::wstring_view debugName);
 	void RetireStaging(VulkanRenderCommandList& commandList, const VulkanGpuAllocationRecord& destination, std::unique_ptr<VulkanGpuAllocationRecord> staging) noexcept;
 	static void RecordBufferUpload(

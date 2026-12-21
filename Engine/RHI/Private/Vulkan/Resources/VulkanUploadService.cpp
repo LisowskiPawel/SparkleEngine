@@ -12,42 +12,23 @@
 #include <span>
 #include <vector>
 
-VkDeviceSize VulkanUploadService::AlignTextureUploadOffset(VkDeviceSize offset) noexcept
+static VkDeviceSize BuildTextureCopyRegions(const RhiTextureUploadDesc& upload, std::vector<VkBufferImageCopy>& regions)
 {
-	return (offset + TextureUploadAlignment - 1u) & ~(TextureUploadAlignment - 1u);
-}
-
-std::uint64_t VulkanUploadService::CalculateTextureUploadBytes(const RhiTextureUploadDesc& textureUpload) noexcept
-{
-	VkDeviceSize offset = 0;
-	for (const auto& mip : textureUpload.Subresources)
+	constexpr VkDeviceSize textureUploadAlignment = 4;
+	VkDeviceSize stagingBytes = 0;
+	regions.reserve(upload.GetSubresourceCount());
+	for (std::uint32_t index = 0; index < upload.GetSubresourceCount(); ++index)
 	{
-		offset = AlignTextureUploadOffset(offset) + mip.SlicePitch;
+		const auto& mip = upload.Subresources[index];
+		const auto offset = (stagingBytes + textureUploadAlignment - 1u) & ~(textureUploadAlignment - 1u);
+		regions.push_back({
+			.bufferOffset = offset,
+			.imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = index % upload.MipCount, .baseArrayLayer = index / upload.MipCount, .layerCount = 1},
+			.imageExtent = {.width = mip.Width, .height = mip.Height, .depth = 1}
+		});
+		stagingBytes = offset + mip.SlicePitch;
 	}
-	return offset;
-}
-
-void VulkanUploadService::CopyTextureUploadData(const RhiTextureUploadDesc& textureUpload, std::span<std::uint8_t> destination, std::vector<VkBufferImageCopy>& regions) noexcept
-{
-	VkDeviceSize offset = 0;
-	auto bytes = textureUpload.GetPayload();
-	for (std::uint32_t index = 0; index < textureUpload.GetSubresourceCount(); ++index)
-	{
-		const auto& mip = textureUpload.Subresources[index];
-		offset = AlignTextureUploadOffset(offset);
-		std::memcpy(destination.data() + offset, bytes.data(), mip.SlicePitch);
-		bytes = bytes.subspan(mip.SlicePitch);
-
-		const auto mipIndex = index % textureUpload.MipCount;
-		const auto layer = index / textureUpload.MipCount;
-		regions.push_back(
-			VkBufferImageCopy{
-				.bufferOffset = offset,
-				.imageSubresource = VkImageSubresourceLayers{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = mipIndex, .baseArrayLayer = layer, .layerCount = 1},
-				.imageExtent = VkExtent3D{.width = mip.Width, .height = mip.Height, .depth = 1}
-			});
-		offset += mip.SlicePitch;
-	}
+	return stagingBytes;
 }
 
 static VulkanRenderCommandList* GetUploadCommandList(RenderCommandList& commandList) noexcept
@@ -108,8 +89,7 @@ bool VulkanUploadService::UploadTexture(
 	}
 
 	std::vector<VkBufferImageCopy> regions;
-	regions.reserve(textureUpload.GetSubresourceCount());
-	const auto stagingBytes = CalculateTextureUploadBytes(textureUpload);
+	const auto stagingBytes = BuildTextureCopyRegions(textureUpload, regions);
 	const auto stagingName = debugName.empty() ? L"TextureUpload" : debugName;
 	auto staging = CreateStagingBuffer(stagingBytes, stagingName);
 	if (!staging)
@@ -122,7 +102,13 @@ bool VulkanUploadService::UploadTexture(
 		return false;
 	}
 
-	CopyTextureUploadData(textureUpload, std::span(mapped, static_cast<std::size_t>(stagingBytes)), regions);
+	auto payload = textureUpload.GetPayload();
+	for (std::size_t index = 0; index < regions.size(); ++index)
+	{
+		const auto slicePitch = textureUpload.Subresources[index].SlicePitch;
+		std::memcpy(mapped + regions[index].bufferOffset, payload.data(), slicePitch);
+		payload = payload.subspan(slicePitch);
+	}
 	if (!m_memoryAllocator.FlushUploadPage(*staging, 0, stagingBytes))
 	{
 		return false;
