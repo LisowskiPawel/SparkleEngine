@@ -5,7 +5,6 @@
 #include "TextureTypes.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <span>
 
@@ -117,6 +116,24 @@ struct RhiOptimizedClearValue
 	std::array<float, RhiClearColorComponentCount> Color = {0.0f, 0.0f, 0.0f, 1.0f};
 	float Depth = 1.0f;
 	std::uint8_t Stencil = 0;
+
+	constexpr bool operator==(const RhiOptimizedClearValue& other) const noexcept
+	{
+		if (ValueType != other.ValueType || Format != other.Format)
+		{
+			return false;
+		}
+		switch (ValueType)
+		{
+			case Type::None:
+				return true;
+			case Type::Color:
+				return Color == other.Color;
+			case Type::DepthStencil:
+				return Depth == other.Depth && Stencil == other.Stencil;
+		}
+		return false;
+	}
 };
 
 struct RhiTransientTextureAllocationDesc

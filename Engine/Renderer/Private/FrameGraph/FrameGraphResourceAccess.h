@@ -11,6 +11,8 @@ struct FrameGraphResourceViewRequirements
 	bool bRenderTarget = false;
 	bool bShaderRead = false;
 	bool bUnorderedAccess = false;
+
+	bool operator==(const FrameGraphResourceViewRequirements&) const noexcept = default;
 };
 
 struct FrameGraphResourceAccess

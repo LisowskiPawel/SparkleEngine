@@ -5,25 +5,6 @@
 #include <algorithm>
 #include <cassert>
 
-static bool AreClearValuesEqual(const RhiOptimizedClearValue& lhs, const RhiOptimizedClearValue& rhs) noexcept
-{
-	if (lhs.ValueType != rhs.ValueType || lhs.Format != rhs.Format)
-	{
-		return false;
-	}
-
-	switch (lhs.ValueType)
-	{
-		case RhiOptimizedClearValue::Type::DepthStencil:
-			return lhs.Depth == rhs.Depth && lhs.Stencil == rhs.Stencil;
-		case RhiOptimizedClearValue::Type::Color:
-			return lhs.Color == rhs.Color;
-		case RhiOptimizedClearValue::Type::None:
-			return true;
-	}
-	return false;
-}
-
 static bool CanSharePhysicalBlock(const FrameGraphTransientResourcePlan& currentOwner, const FrameGraphTransientResourcePlan& transientPlan) noexcept
 {
 	const auto& ownerPhysicalPlan = currentOwner.physicalAllocation;
@@ -60,7 +41,7 @@ static bool CanSharePhysicalBlock(const FrameGraphTransientResourcePlan& current
 		return false;
 	}
 
-	return AreClearValuesEqual(ownerPhysicalPlan.optimizedClearValue, physicalPlan.optimizedClearValue);
+	return ownerPhysicalPlan.optimizedClearValue == physicalPlan.optimizedClearValue;
 }
 
 void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept

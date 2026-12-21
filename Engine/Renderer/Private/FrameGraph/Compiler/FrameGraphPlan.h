@@ -118,6 +118,8 @@ struct FrameGraphTransientResourcePlan
 		RhiBufferResourceDesc bufferResourceDesc{};
 		RhiOptimizedClearValue optimizedClearValue{};
 		ResourceState initialState = ResourceState::Common;
+
+		bool operator==(const PhysicalAllocationPlan&) const noexcept = default;
 	};
 
 	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();

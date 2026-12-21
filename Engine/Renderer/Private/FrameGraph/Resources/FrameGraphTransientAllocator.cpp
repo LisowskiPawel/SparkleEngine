@@ -45,13 +45,12 @@ void FrameGraphTransientAllocator::Reset() noexcept
 
 FrameGraphTransientAllocator::PlanEntry FrameGraphTransientAllocator::DescribeAllocation(const FrameGraphTransientResourcePlan& transientPlan) noexcept
 {
+	const auto& texture = transientPlan.physicalAllocation.textureResourceDesc;
+	const bool bUnorderedAccess = !texture.bAllowDepthStencil && transientPlan.lifetime.bRequiresUnorderedAccessView;
 	return {
 		.handle = transientPlan.handle,
-		.physicalBlockIndex = transientPlan.physicalAllocation.physicalBlockIndex,
-		.textureDesc = transientPlan.physicalAllocation.textureResourceDesc,
-		.bufferDesc = transientPlan.physicalAllocation.bufferResourceDesc,
-		.bRequiresShaderResourceView = transientPlan.lifetime.bRequiresShaderResourceView,
-		.bRequiresUnorderedAccessView = RequiresUnorderedAccessView(transientPlan)
+		.physical = transientPlan.physicalAllocation,
+		.views = {.bRenderTarget = texture.bAllowRenderTarget, .bShaderRead = transientPlan.lifetime.bRequiresShaderResourceView, .bUnorderedAccess = bUnorderedAccess}
 	};
 }
 
@@ -67,31 +66,29 @@ bool FrameGraphTransientAllocator::Prepare(std::span<const FrameGraphTransientRe
 	std::size_t blockCount = 0;
 	for (const FrameGraphTransientResourcePlan& resource : plan)
 	{
-		const auto key = DescribeAllocation(resource);
-		assert(key.physicalBlockIndex < plan.size());
-		blockCount = (std::max)(blockCount, static_cast<std::size_t>(key.physicalBlockIndex) + 1);
-		m_allocations.push_back({.Plan = key});
+		const auto block = resource.physicalAllocation.physicalBlockIndex;
+		assert(block < plan.size());
+		blockCount = (std::max)(blockCount, static_cast<std::size_t>(block) + 1);
+		m_allocations.push_back({.Plan = DescribeAllocation(resource)});
 	}
 	m_memoryBlocks.resize(blockCount);
 	return true;
 }
 
-const FrameGraphResourceAccess& FrameGraphTransientAllocator::Materialize(
-	std::size_t index, const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata)
+const FrameGraphResourceAccess& FrameGraphTransientAllocator::Materialize(std::size_t index, const FrameGraphResourceMetadata& metadata)
 {
 	auto& allocation = m_allocations[index];
-	assert(allocation.Plan.handle == transientPlan.handle);
+	assert(allocation.Plan.handle == metadata.handle);
 	if (!allocation.bMaterialized)
 	{
-		CreateAllocation(allocation, transientPlan, metadata);
+		CreateAllocation(allocation, metadata);
 		allocation.bMaterialized = true;
 	}
 	return allocation.Access;
 }
 
-RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(const FrameGraphTransientResourcePlan& transientPlan)
+RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(const FrameGraphTransientResourcePlan::PhysicalAllocationPlan& physical)
 {
-	const auto& physical = transientPlan.physicalAllocation;
 	auto& block = m_memoryBlocks[physical.physicalBlockIndex];
 	if (!block)
 	{
@@ -101,33 +98,42 @@ RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(c
 	return *block;
 }
 
-void FrameGraphTransientAllocator::CreateAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata)
+void FrameGraphTransientAllocator::CreateAllocation(AllocationRecord& allocation, const FrameGraphResourceMetadata& metadata)
 {
-	assert(transientPlan.handle.IsValid());
-	assert(transientPlan.physicalAllocation.sizeInBytes > 0);
-	assert(transientPlan.physicalAllocation.alignment > 0);
-
-	const RhiOwnedMemoryBlockHandle memoryBlock = GetOrCreateMemoryBlock(transientPlan);
+	const auto& physical = allocation.Plan.physical;
+	assert(physical.sizeInBytes > 0 && physical.alignment > 0);
+	const RhiOwnedMemoryBlockHandle memoryBlock = GetOrCreateMemoryBlock(physical);
+	auto& resources = m_renderHardwareInterface.GetResourceService();
+	std::wstring debugName(metadata.debugName.begin(), metadata.debugName.end());
 
 	switch (metadata.kind)
 	{
 		case FrameGraphResourceKind::DepthStencil:
 		case FrameGraphResourceKind::ColorRenderTarget:
-			CreateTextureAllocation(allocation, transientPlan, metadata, memoryBlock);
+		{
+			const RhiTransientTextureAllocationDesc desc{.ResourceDesc = physical.textureResourceDesc, .ClearValue = physical.optimizedClearValue, .InitialState = physical.initialState};
+			if (debugName.empty())
+			{
+				debugName = physical.textureResourceDesc.bAllowDepthStencil ? L"FG_DepthTransient" : L"FG_ColorTransient";
+			}
+			allocation.ownedResource = resources.CreateAliasingTextureResource(memoryBlock, 0, desc, debugName);
 			break;
+		}
 		case FrameGraphResourceKind::Buffer:
-			CreateBufferAllocation(allocation, transientPlan, metadata, memoryBlock);
+		{
+			const RhiTransientBufferAllocationDesc desc{.ResourceDesc = physical.bufferResourceDesc, .InitialState = physical.initialState};
+			if (debugName.empty())
+			{
+				debugName = L"FG_BufferTransient";
+			}
+			allocation.ownedResource = resources.CreateAliasingBufferResource(memoryBlock, 0, desc, debugName);
 			break;
+		}
 		default:
 			Diagnostics::Fatal(LogFrameGraphTransientAllocator, __FILE__, __LINE__, "FrameGraphTransientAllocator: unsupported transient resource kind for heap-backed allocation");
 			break;
 	}
 
-	allocation.Access.resource = m_renderHardwareInterface.GetResourceService().GetResourceHandle(allocation.ownedResource);
-	const FrameGraphResourceViewRequirements requirements{
-		.bRenderTarget = transientPlan.physicalAllocation.textureResourceDesc.bAllowRenderTarget,
-		.bShaderRead = transientPlan.lifetime.bRequiresShaderResourceView,
-		.bUnorderedAccess = RequiresUnorderedAccessView(transientPlan)
-	};
-	allocation.Access.EnsureViews(metadata, requirements, m_renderHardwareInterface.GetDescriptorService());
+	allocation.Access.resource = resources.GetResourceHandle(allocation.ownedResource);
+	allocation.Access.EnsureViews(metadata, allocation.Plan.views, m_renderHardwareInterface.GetDescriptorService());
 }

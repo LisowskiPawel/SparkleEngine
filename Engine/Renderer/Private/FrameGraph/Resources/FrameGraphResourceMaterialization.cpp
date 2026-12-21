@@ -158,6 +158,6 @@ void FrameGraph::EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan
 	{
 		const auto& transientPlan = plan.transients[index];
 		const FrameGraphResourceRegistry::Entry& entry = m_resourceRegistry.GetResource(transientPlan.handle);
-		entry.access = m_transientAllocator->Materialize(index, transientPlan, entry.metadata);
+		entry.access = m_transientAllocator->Materialize(index, entry.metadata);
 	}
 }

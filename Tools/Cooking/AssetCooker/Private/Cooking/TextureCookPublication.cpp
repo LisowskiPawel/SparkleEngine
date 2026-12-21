@@ -13,7 +13,6 @@
 #include <ranges>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 static bool RunTextureCookWorker(const std::filesystem::path& executable, const std::filesystem::path& requestFile, const std::filesystem::path& projectRoot, SparkleTools::ScratchDirectory& scratch)
@@ -49,18 +48,6 @@ static bool RunTextureCookWorker(const std::filesystem::path& executable, const 
 		throw Diagnostics::Error(result.FailureReason);
 	}
 	throw Diagnostics::Error("TextureCooker exited with code " + std::to_string(result.ExitCode) + ".");
-}
-
-static std::vector<Files::FilePublication> PlanTextureReplacements(std::span<TextureCookRequest> stale, const std::filesystem::path& workerOutput)
-{
-	std::vector<Files::FilePublication> publication;
-	publication.reserve(stale.size() + 2);
-	for (auto& request : stale)
-	{
-		const auto stagedPath = workerOutput / (std::to_string(publication.size()) + ".stex");
-		publication.push_back({stagedPath, std::exchange(request.outputPath, stagedPath)});
-	}
-	return publication;
 }
 
 static void RequireTextureDependenciesCurrent(const CookDependencies& dependencies, const CookDependencies* previousDependencies, const std::filesystem::path& executable, std::uint64_t observedBefore)
@@ -101,14 +88,18 @@ bool PrepareAndPublishTextures(
 		roots.push_back(request.outputPath.parent_path());
 		inputs.push_back(request.sourcePath);
 	}
-	const auto stagedRequests = scratch.GetPath() / kTextureCookRequestsFile;
-	const auto stagedDependencies = scratch.GetPath() / kTextureCookDependenciesFile;
-	auto publication = PlanTextureReplacements(stale, scratch.GetPath() / "Prepared");
-	publication.push_back({stagedRequests, cache / kTextureCookRequestsFile});
-	publication.push_back({stagedDependencies, cache / kTextureCookDependenciesFile});
-
 	Files::FileSetPublisher publisher(roots, inputs);
-	publisher.ReservePreparedFiles(publication);
+	const auto workerOutput = scratch.GetPath() / "Prepared";
+	std::vector<Files::FilePublication> products;
+	products.reserve(stale.size() + 1);
+	for (auto& request : stale)
+	{
+		const auto stagedPath = workerOutput / (std::to_string(products.size()) + ".stex");
+		const auto& replacement = products.emplace_back(publisher.ReservePreparedFile({stagedPath, request.outputPath}));
+		request.outputPath = replacement.StagedPath;
+	}
+	const auto& requestsFile = products.emplace_back(publisher.StageFile(cache / kTextureCookRequestsFile));
+	const auto dependenciesFile = publisher.StageFile(cache / kTextureCookDependenciesFile);
 	if (!stale.empty())
 	{
 		WriteTextureCookRequestList(requestFile, stale);
@@ -120,9 +111,9 @@ bool PrepareAndPublishTextures(
 
 	ToolConsole::Progress("Finalizing textures...");
 	RequireTextureDependenciesCurrent(dependencies, previousDependencies, executable, plan.observedBefore);
-	WriteTextureCookRequestList(stagedRequests, requests);
-	RecordCookOutputs(dependencies, std::span(publication).first(publication.size() - 1));
-	WriteCookDependencies(stagedDependencies, dependencies);
+	WriteTextureCookRequestList(requestsFile.StagedPath, requests);
+	RecordCookOutputs(dependencies, products);
+	WriteCookDependencies(dependenciesFile.StagedPath, dependencies);
 
 	publisher.Publish();
 	return true;
