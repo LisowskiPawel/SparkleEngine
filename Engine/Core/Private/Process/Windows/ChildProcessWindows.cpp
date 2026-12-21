@@ -1,15 +1,30 @@
 #include "Process/Windows/ChildProcessWindows.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Strings/StringUtils.h"
 
-#include <boost/system/error_code.hpp>
+#include <memory>
 #include <exception>
 
 namespace Process
 {
+	static std::string DescribeWindowsError(DWORD error)
+	{
+		wchar_t* buffer = nullptr;
+		const DWORD flags = FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS;
+		const DWORD length = FormatMessageW(flags, nullptr, error, 0, reinterpret_cast<wchar_t*>(&buffer), 0, nullptr);
+		const std::unique_ptr<wchar_t, decltype(&LocalFree)> message(buffer, &LocalFree);
+		if (length == 0)
+		{
+			return "Windows error " + std::to_string(error);
+		}
+		const std::wstring_view text(message.get(), length);
+		return Strings::ToNarrow(text.substr(0, text.find_last_not_of(L" \r\n\t") + 1));
+	}
+
 	[[noreturn]] void ThrowWindowsProcessError(const char* operation, DWORD error)
 	{
-		throw Diagnostics::Error(std::string(operation) + ": " + boost::system::system_category().message(static_cast<int>(error)));
+		throw Diagnostics::Error(std::string(operation) + ": " + DescribeWindowsError(error));
 	}
 
 	void RequireWindowsProcessOperation(bool bSucceeded, const char* operation)
@@ -71,7 +86,7 @@ namespace Process
 			{
 				result.FailureReason += " ";
 			}
-			result.FailureReason += "Failed to settle the child process tree: " + boost::system::system_category().message(static_cast<int>(child.TerminationError));
+			result.FailureReason += "Failed to settle the child process tree: " + DescribeWindowsError(child.TerminationError);
 		}
 	}
 

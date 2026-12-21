@@ -1,15 +1,13 @@
 #include "Process/Windows/ChildProcessWindows.h"
 #include "Strings/StringUtils.h"
 
-#include <boost/process/v2/environment.hpp>
-#include <boost/scope/scope_exit.hpp>
-#include <algorithm>
+#include <map>
+#include <memory>
 #include <cstddef>
 #include <stdexcept>
 
 namespace Process
 {
-	namespace ChildProcess = boost::process::v2;
 	static constexpr DWORD ProcessTerminationTimeoutMilliseconds = 5'000;
 
 	static DWORD SettleWindowsProcessTree(const WindowsOwnedProcess& child) noexcept
@@ -103,25 +101,50 @@ namespace Process
 		return commandLine;
 	}
 
-	static std::vector<wchar_t> BuildChildEnvironment(const std::vector<EnvironmentOverride>& overrides)
+	static std::wstring BuildChildEnvironment(const std::vector<EnvironmentOverride>& overrides)
 	{
 		if (overrides.empty())
 		{
 			return {};
 		}
-		std::vector<ChildProcess::environment::key_value_pair> values;
-		for (auto entry : ChildProcess::environment::current())
+		const std::unique_ptr<wchar_t, decltype(&FreeEnvironmentStringsW)> inherited(GetEnvironmentStringsW(), &FreeEnvironmentStringsW);
+		RequireWindowsProcessOperation(static_cast<bool>(inherited), "Failed to read the parent environment");
+		const auto compareNames = [](const std::wstring& left, const std::wstring& right) noexcept
 		{
-			values.emplace_back(entry);
-		}
-		for (const EnvironmentOverride& overrideValue : overrides)
+			return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+		};
+		std::map<std::wstring, std::wstring, decltype(compareNames)> entries(compareNames);
+		for (const wchar_t* current = inherited.get(); *current != L'\0';)
 		{
-			ChildProcess::environment::key_value_pair value(std::pair{overrideValue.Name, overrideValue.Value});
-			const auto key = value.key();
-			std::erase_if(values, [&key](const auto& entry) { return entry.key() == key; });
-			values.push_back(std::move(value));
+			const std::wstring_view entry(current);
+			// A drive's working directory has a name starting with '='.
+			const auto separator = entry.find(L'=', 1);
+			entries.try_emplace(std::wstring(entry.substr(0, separator)), entry);
+			current += entry.size() + 1;
 		}
-		return ChildProcess::process_environment(values).unicode_env;
+
+		for (const auto& entry : overrides)
+		{
+			auto name = Strings::ToWide(entry.Name);
+			const auto value = Strings::ToWide(entry.Value);
+			const bool bValidName = !name.empty() && name.find(L'=') == std::wstring::npos;
+			const bool bContainsNul = name.find(L'\0') != std::wstring::npos || value.find(L'\0') != std::wstring::npos;
+			if (!bValidName || bContainsNul)
+			{
+				throw std::invalid_argument("Child environment override contains an invalid name or a NUL.");
+			}
+			auto assignment = name + L'=' + value;
+			entries.insert_or_assign(std::move(name), std::move(assignment));
+		}
+
+		std::wstring block;
+		for (const auto& [name, assignment] : entries)
+		{
+			block.append(assignment);
+			block.push_back(L'\0');
+		}
+		// The string's terminator supplies the second NUL.
+		return block;
 	}
 
 	static void InitializeChildJob(WindowsOwnedProcess& child)
@@ -141,7 +164,7 @@ namespace Process
 	{
 		const HANDLE parentInput = GetStdHandle(STD_INPUT_HANDLE);
 		HANDLE childInput = nullptr;
-		if (Windows::HandleTraits::is_allocated(parentInput))
+		if (parentInput != nullptr && parentInput != INVALID_HANDLE_VALUE)
 		{
 			RequireWindowsProcessOperation(
 				DuplicateHandle(GetCurrentProcess(), parentInput, GetCurrentProcess(), &childInput, 0, TRUE, DUPLICATE_SAME_ACCESS) != FALSE,
@@ -149,7 +172,7 @@ namespace Process
 			return Windows::Handle(childInput);
 		}
 		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-		Windows::Handle input(CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+		auto input = Windows::OwnHandle(CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
 		RequireWindowsProcessOperation(static_cast<bool>(input), "Failed to open child input");
 		return input;
 	}
@@ -167,7 +190,7 @@ namespace Process
 		std::vector<std::byte> storage(bytes);
 		auto attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
 		RequireWindowsProcessOperation(InitializeProcThreadAttributeList(attributes, 2, 0, &bytes) != FALSE, "Failed to initialize child process attributes");
-		const boost::scope::scope_exit clearAttributes([attributes] { DeleteProcThreadAttributeList(attributes); });
+		const std::unique_ptr<_PROC_THREAD_ATTRIBUTE_LIST, decltype(&DeleteProcThreadAttributeList)> clearAttributes(attributes, &DeleteProcThreadAttributeList);
 		HANDLE handles[]{input.get(), output};
 		HANDLE job = child.Job.get();
 		const bool bHandlesAdded = UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, sizeof(handles), nullptr, nullptr) != FALSE;

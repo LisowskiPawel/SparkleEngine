@@ -7,18 +7,19 @@
   #define WIN32_LEAN_AND_MEAN
 #endif
 #include <Windows.h>
-#include <boost/scope/unique_resource.hpp>
+#include <memory>
 
 namespace Windows
 {
-	struct HandleTraits final
+	struct CloseNativeHandle final
 	{
-		static HANDLE make_default() noexcept { return nullptr; }
-
-		static bool is_allocated(HANDLE handle) noexcept { return handle != nullptr && handle != INVALID_HANDLE_VALUE; }
-
 		void operator()(HANDLE handle) const noexcept { CloseHandle(handle); }
 	};
 
-	using Handle = boost::scope::unique_resource<HANDLE, HandleTraits, HandleTraits>;
+	using Handle = std::unique_ptr<void, CloseNativeHandle>;
+
+	inline Handle OwnHandle(HANDLE handle) noexcept
+	{
+		return Handle(handle == INVALID_HANDLE_VALUE ? nullptr : handle);
+	}
 }

@@ -34,7 +34,7 @@ namespace Process
 	{
 		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
 		const bool bHasLog = !path.empty();
-		Windows::Handle file(CreateFileW(
+		auto file = Windows::OwnHandle(CreateFileW(
 			bHasLog ? path.c_str() : L"NUL",
 			GENERIC_WRITE,
 			FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,

@@ -26,7 +26,7 @@ uses pinned ShaderMake and DXC for its DXIL and SPIR-V outputs.
 
 | Consumer or capability                  | Dependency recipes                                                                                                                                                               |
 |-----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Core logging, JSON, processes and math  | [spdlog](spdlog/Dependency.cmake), [nlohmann/json](nlohmann_json/Dependency.cmake), [Boost.Process](boost-process/Dependency.cmake), [DirectXMath](directxmath/Dependency.cmake) |
+| Core logging, JSON and math  | [spdlog](spdlog/Dependency.cmake), [nlohmann/json](nlohmann_json/Dependency.cmake), [DirectXMath](directxmath/Dependency.cmake) |
 | Host/tool command lines                 | [CLI11](cli11/Dependency.cmake)                                                                                                                                                  |
 | Task execution                          | [enkiTS target composition](enkits/Dependency.cmake), [qualified source materialization/admission](enkits/RuntimeSource.cmake)                                                   |
 | Platform windows/input                  | [SDL3](sdl3/Dependency.cmake)                                                                                                                                                    |

@@ -16,7 +16,7 @@ namespace Files
 	bool TryWriteNewFileDurable(const std::filesystem::path& path, std::span<const std::byte> bytes, std::string& outErrorMessage)
 	{
 		constexpr std::size_t maximumChunkBytes = 16u * 1024u * 1024u;
-		Windows::Handle file(CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr));
+		auto file = Windows::OwnHandle(CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr));
 		if (!file)
 		{
 			outErrorMessage = "Cannot create durable output file.";
@@ -35,9 +35,7 @@ namespace Files
 			bytes = bytes.subspan(count);
 		}
 		const bool bFlushed = FlushFileBuffers(file.get()) != FALSE;
-		const HANDLE output = file.get();
-		file.release();
-		const bool bClosed = CloseHandle(output) != FALSE;
+		const bool bClosed = CloseHandle(file.release()) != FALSE;
 		if (!bFlushed || !bClosed)
 		{
 			outErrorMessage = "Could not finalize durable output.";

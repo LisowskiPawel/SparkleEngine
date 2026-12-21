@@ -8,7 +8,7 @@ target_precompile_headers(SparkleCore PRIVATE Private/PCH.h)
 include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/directxmath/Dependency.cmake")
 target_link_libraries(SparkleCore
         PUBLIC spdlog::spdlog SparkleDirectXMath
-        PRIVATE Boost::process Boost::scope bcrypt shell32)
+        PRIVATE bcrypt shell32)
 
 target_compile_definitions(SparkleCore PUBLIC
     $<$<CONFIG:DebugEditor,DebugGame>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE>
