@@ -22,5 +22,5 @@ namespace RhiContract
 	void ValidateComputePipelineDesc(const ComputePipelineDesc& desc);
 	void ValidateRayTracingPipelineDesc(const RayTracingPipelineDesc& desc);
 	void ValidateRayTracingShaderTableDesc(const RayTracingShaderTableDesc& desc);
-	void ValidateTraceRaysDesc(const TraceRaysDesc& desc, ERhiQueueType queueType) noexcept;
+	void ValidateTraceRaysDesc(const TraceRaysDesc& desc, ERhiQueueType queueType, const RayTracingPipeline* boundPipeline) noexcept;
 }

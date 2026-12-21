@@ -75,48 +75,32 @@ void D3D12RenderCommandList::BuildTlas(
 
 void D3D12RenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 {
-	RhiContract::ValidateTraceRaysDesc(desc, m_queueType);
-	if (m_boundRayTracingPipeline != desc.Pipeline)
-	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 TraceRays requires its exact pipeline to be bound first.");
-	}
-	const auto* pipeline = dynamic_cast<const D3D12RayTracingPipeline*>(desc.Pipeline);
+	RhiContract::ValidateTraceRaysDesc(desc, m_queueType, m_boundRayTracingPipeline);
 	const auto* table = dynamic_cast<const D3D12RayTracingShaderTable*>(desc.ShaderTable);
-	if (pipeline == nullptr || table == nullptr)
+	if (table == nullptr)
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 TraceRays received foreign RHI objects.");
+		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 TraceRays received a foreign shader table.");
 	}
 	TrackResource(table->GetResource());
 	const D3D12_GPU_VIRTUAL_ADDRESS baseAddress = table->GetGpuAddress();
-
-	const auto address = [baseAddress](const RhiRayTracingShaderTableRegion& region)
+	const RhiRayTracingShaderTableRegions& regions = table->GetRegions();
+	const auto nativeRegion = [baseAddress](const RhiRayTracingShaderTableRegion& region)
 	{
-		return baseAddress + region.OffsetInBytes;
+		return D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE{
+			.StartAddress = region.SizeInBytes != 0 ? baseAddress + region.OffsetInBytes : 0,
+			.SizeInBytes = region.SizeInBytes,
+			.StrideInBytes = region.StrideInBytes
+		};
 	};
 
-	D3D12_DISPATCH_RAYS_DESC nativeDesc{};
-	nativeDesc.RayGenerationShaderRecord = D3D12_GPU_VIRTUAL_ADDRESS_RANGE{.StartAddress = address(desc.RayGeneration), .SizeInBytes = desc.RayGeneration.SizeInBytes};
-
-	nativeDesc.MissShaderTable = D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE{
-		.StartAddress = desc.Miss.SizeInBytes != 0 ? address(desc.Miss) : 0,
-		.SizeInBytes = desc.Miss.SizeInBytes,
-		.StrideInBytes = desc.Miss.StrideInBytes
+	const D3D12_DISPATCH_RAYS_DESC nativeDesc{
+		.RayGenerationShaderRecord = {baseAddress + regions.RayGeneration.OffsetInBytes, regions.RayGeneration.SizeInBytes},
+		.MissShaderTable = nativeRegion(regions.Miss),
+		.HitGroupTable = nativeRegion(regions.HitGroup),
+		.CallableShaderTable = nativeRegion(regions.Callable),
+		.Width = desc.Width,
+		.Height = desc.Height,
+		.Depth = desc.Depth
 	};
-
-	nativeDesc.HitGroupTable = D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE{
-		.StartAddress = desc.HitGroup.SizeInBytes != 0 ? address(desc.HitGroup) : 0,
-		.SizeInBytes = desc.HitGroup.SizeInBytes,
-		.StrideInBytes = desc.HitGroup.StrideInBytes
-	};
-
-	nativeDesc.CallableShaderTable = D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE{
-		.StartAddress = desc.Callable.SizeInBytes != 0 ? address(desc.Callable) : 0,
-		.SizeInBytes = desc.Callable.SizeInBytes,
-		.StrideInBytes = desc.Callable.StrideInBytes
-	};
-
-	nativeDesc.Width = desc.Width;
-	nativeDesc.Height = desc.Height;
-	nativeDesc.Depth = desc.Depth;
 	m_commandList->DispatchRays(&nativeDesc);
 }

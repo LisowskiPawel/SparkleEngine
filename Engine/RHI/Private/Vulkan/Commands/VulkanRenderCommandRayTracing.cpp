@@ -99,20 +99,12 @@ void VulkanRenderCommandList::BuildTlas(
 
 void VulkanRenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 {
-	RhiContract::ValidateTraceRaysDesc(desc, m_queueType);
-	const auto* pipeline = dynamic_cast<const VulkanRayTracingPipeline*>(desc.Pipeline);
+	RhiContract::ValidateTraceRaysDesc(desc, m_queueType, m_boundRayTracingPipeline);
 	const auto* table = dynamic_cast<const VulkanRayTracingShaderTable*>(desc.ShaderTable);
-	const bool bRayDispatchUnavailableTraceRays = m_rhi->GetCmdTraceRays() == nullptr;
-	const bool bRayDispatchUnavailablePipeline = bRayDispatchUnavailableTraceRays || (pipeline == nullptr);
-	const bool bRayDispatchUnavailable = bRayDispatchUnavailablePipeline || (table == nullptr);
-
-	if (bRayDispatchUnavailable)
+	const auto traceRays = m_rhi->GetCmdTraceRays();
+	if (traceRays == nullptr || table == nullptr)
 	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan TraceRays requires a command buffer, loaded function, and matching native objects.");
-	}
-	if (m_boundRayTracingPipeline != desc.Pipeline)
-	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan TraceRays requires its exact pipeline to be bound first.");
+		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan TraceRays requires a loaded function and a native shader table.");
 	}
 	TrackResource(table->GetResource());
 	const VkDeviceAddress baseAddress = table->GetDeviceAddress();
@@ -122,12 +114,13 @@ void VulkanRenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 		return VkStridedDeviceAddressRegionKHR{.deviceAddress = region.SizeInBytes != 0 ? baseAddress + region.OffsetInBytes : 0, .stride = region.StrideInBytes, .size = region.SizeInBytes};
 	};
 
-	const VkStridedDeviceAddressRegionKHR rayGeneration = nativeRegion(desc.RayGeneration);
-	const VkStridedDeviceAddressRegionKHR miss = nativeRegion(desc.Miss);
-	const VkStridedDeviceAddressRegionKHR hitGroup = nativeRegion(desc.HitGroup);
-	const VkStridedDeviceAddressRegionKHR callable = nativeRegion(desc.Callable);
+	const RhiRayTracingShaderTableRegions& regions = table->GetRegions();
+	const VkStridedDeviceAddressRegionKHR rayGeneration = nativeRegion(regions.RayGeneration);
+	const VkStridedDeviceAddressRegionKHR miss = nativeRegion(regions.Miss);
+	const VkStridedDeviceAddressRegionKHR hitGroup = nativeRegion(regions.HitGroup);
+	const VkStridedDeviceAddressRegionKHR callable = nativeRegion(regions.Callable);
 	FlushRayTracingDescriptorSets();
-	m_rhi->GetCmdTraceRays()(m_commandBuffer, &rayGeneration, &miss, &hitGroup, &callable, desc.Width, desc.Height, desc.Depth);
+	traceRays(m_commandBuffer, &rayGeneration, &miss, &hitGroup, &callable, desc.Width, desc.Height, desc.Depth);
 }
 
 VkDeviceAddress VulkanRenderCommandList::ResolveRayTracingBufferAddress(const RhiRayTracingBufferBinding& binding) const noexcept

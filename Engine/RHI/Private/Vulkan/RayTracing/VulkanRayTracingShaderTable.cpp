@@ -93,7 +93,7 @@ VulkanRayTracingShaderTable::VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanG
 		const auto offset = static_cast<std::size_t>(group) * capabilities.ShaderGroupHandleSizeInBytes;
 		return std::span(groupHandles).subspan(offset, capabilities.ShaderGroupHandleSizeInBytes);
 	});
-	SetRegions(table.Regions);
+	SetLayout(table.Regions, table.Bytes.size());
 
 	m_allocation = UploadShaderTable(memoryAllocator, table.Bytes, capabilities, desc.DebugName);
 }

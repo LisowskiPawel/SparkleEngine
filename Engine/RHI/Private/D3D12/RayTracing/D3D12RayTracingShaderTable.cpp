@@ -34,7 +34,7 @@ D3D12RayTracingShaderTable::D3D12RayTracingShaderTable(D3D12Rhi& rhi, D3D12Resou
 		const auto* identifier = static_cast<const std::byte*>(pipeline->FindShaderIdentifier(exportName));
 		return identifier ? std::span(identifier, D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES) : std::span<const std::byte>{};
 	});
-	SetRegions(table.Regions);
+	SetLayout(table.Regions, table.Bytes.size());
 	HRESULT mapStatus = S_OK;
 	m_allocation = rhi.GetMemoryAllocator().CreateInitializedUploadBuffer(table.Bytes, RhiMemoryCategory::Upload, L"RHI_UploadBuffer", D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT, &mapStatus);
 	CHECK_D3D12(mapStatus);

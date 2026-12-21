@@ -2,7 +2,6 @@
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 
 #include <algorithm>
-#include <limits>
 
 FrameGraphBuilder::FrameGraphBuilder(FrameGraph& frameGraph, const RenderPassRuntimeCache& renderPassRuntimeCache) noexcept :
 	m_frameGraph(frameGraph),
@@ -76,23 +75,4 @@ std::string FrameGraphBuilder::BuildRayTracingShaderTableKey(std::string_view la
 	const std::string shaderGeneration = std::to_string(runtime.Generation);
 	const std::string layoutGeneration = std::to_string(recordLayoutGeneration);
 	return std::string(label) + "." + pipelineIdentity + "." + shaderGeneration + "." + layoutGeneration;
-}
-
-std::uint64_t FrameGraphBuilder::GetRayTracingShaderTableSize(const RayTracingShaderTable& shaderTable)
-{
-	const auto regionEnd = [](const RhiRayTracingShaderTableRegion& region)
-	{
-		if (region.OffsetInBytes > std::numeric_limits<std::uint64_t>::max() - region.SizeInBytes)
-		{
-			throw Diagnostics::Error("Ray-tracing shader-table region arithmetic overflowed before graph dispatch.");
-		}
-
-		return region.OffsetInBytes + region.SizeInBytes;
-	};
-
-	const std::uint64_t rayGenerationEnd = regionEnd(shaderTable.GetRayGenerationRegion());
-	const std::uint64_t missEnd = regionEnd(shaderTable.GetMissRegion());
-	const std::uint64_t hitGroupEnd = regionEnd(shaderTable.GetHitGroupRegion());
-	const std::uint64_t callableEnd = regionEnd(shaderTable.GetCallableRegion());
-	return std::max({rayGenerationEnd, missEnd, hitGroupEnd, callableEnd});
 }

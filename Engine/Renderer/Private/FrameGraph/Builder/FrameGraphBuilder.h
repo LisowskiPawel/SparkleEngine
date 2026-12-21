@@ -168,7 +168,6 @@ private:
 	};
 
 	static std::string BuildRayTracingShaderTableKey(std::string_view label, const RayTracingPassPipelineRuntime& runtime, std::uint64_t recordLayoutGeneration);
-	static std::uint64_t GetRayTracingShaderTableSize(const RayTracingShaderTable& shaderTable);
 
 	template <typename TRayGenerationShader> void AddRayTracingPass(
 		std::string_view label,
@@ -178,7 +177,7 @@ private:
 		TypedPassParameterInstance<typename TRayGenerationShader::Parameters>& parameters,
 		const RayTracingDispatchDimensions& dimensions)
 	{
-		const std::uint64_t tableSize = GetRayTracingShaderTableSize(*shaderTable);
+		const std::uint64_t tableSize = shaderTable->GetSizeInBytes();
 		const std::string bufferName = std::string(tableKey) + ".ShaderTable";
 		const FrameGraphBufferDesc bufferDesc = FrameGraphBufferDesc::Create(bufferName, tableSize);
 
@@ -206,12 +205,7 @@ private:
 				BindRayTracingShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime.BindingLayout, runtime.Pipeline, passParameters.GetPassParameterSet());
 				context.Commands.TraceRays(
 					TraceRaysDesc{
-						.Pipeline = &runtime.Pipeline,
 						.ShaderTable = shaderTable.get(),
-						.RayGeneration = shaderTable->GetRayGenerationRegion(),
-						.Miss = shaderTable->GetMissRegion(),
-						.HitGroup = shaderTable->GetHitGroupRegion(),
-						.Callable = shaderTable->GetCallableRegion(),
 						.Width = dimensions.Width,
 						.Height = dimensions.Height,
 						.Depth = dimensions.Depth

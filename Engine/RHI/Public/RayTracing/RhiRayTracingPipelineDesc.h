@@ -99,8 +99,6 @@ struct RhiRayTracingShaderTableRegion final
 	std::uint64_t OffsetInBytes = 0;
 	std::uint64_t SizeInBytes = 0;
 	std::uint64_t StrideInBytes = 0;
-
-	constexpr bool operator==(const RhiRayTracingShaderTableRegion&) const noexcept = default;
 };
 
 struct RhiRayTracingShaderTableRegions final
@@ -122,34 +120,27 @@ public:
 	RayTracingShaderTable(RayTracingShaderTable&&) = delete;
 	RayTracingShaderTable& operator=(RayTracingShaderTable&&) = delete;
 
-	std::uint64_t GetGeneration() const noexcept { return m_generation; }
-
-	bool MatchesPipeline(const RayTracingPipeline& pipeline) const noexcept;
-
+	const RayTracingPipeline& GetPipeline() const noexcept { return *m_pipeline; }
+	const RhiRayTracingShaderTableRegions& GetRegions() const noexcept { return m_regions; }
+	std::uint64_t GetSizeInBytes() const noexcept { return m_sizeInBytes; }
 	virtual RhiResourceHandle GetResource() const noexcept = 0;
-	RhiRayTracingShaderTableRegion GetRayGenerationRegion() const noexcept { return m_regions.RayGeneration; }
-	RhiRayTracingShaderTableRegion GetMissRegion() const noexcept { return m_regions.Miss; }
-	RhiRayTracingShaderTableRegion GetHitGroupRegion() const noexcept { return m_regions.HitGroup; }
-	RhiRayTracingShaderTableRegion GetCallableRegion() const noexcept { return m_regions.Callable; }
 
 protected:
-	void SetRegions(RhiRayTracingShaderTableRegions regions) noexcept { m_regions = regions; }
+	void SetLayout(const RhiRayTracingShaderTableRegions& regions, std::uint64_t sizeInBytes) noexcept
+	{
+		m_regions = regions;
+		m_sizeInBytes = sizeInBytes;
+	}
 
 private:
 	RhiRayTracingShaderTableRegions m_regions;
-	std::uint64_t m_generation = 0;
-
-	const RayTracingPipeline* m_pipeline = nullptr;
+	std::uint64_t m_sizeInBytes = 0;
+	const RayTracingPipeline* m_pipeline;
 };
 
 struct TraceRaysDesc final
 {
-	const RayTracingPipeline* Pipeline = nullptr;
 	const RayTracingShaderTable* ShaderTable = nullptr;
-	RhiRayTracingShaderTableRegion RayGeneration;
-	RhiRayTracingShaderTableRegion Miss;
-	RhiRayTracingShaderTableRegion HitGroup;
-	RhiRayTracingShaderTableRegion Callable;
 	std::uint32_t Width = 0;
 	std::uint32_t Height = 0;
 	std::uint32_t Depth = 1;
