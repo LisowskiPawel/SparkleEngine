@@ -43,12 +43,6 @@ GBufferMeshPass::GBufferMeshPass(GpuMeshCache& gpuMeshCache, const PreparedRende
 {
 }
 
-const GBufferMeshPass::DrawParameterMetadata& GBufferMeshPass::GetDrawParameterMetadata() noexcept
-{
-	static const DrawParameterMetadata metadata = ShaderParameterStructBuilder<DrawParameters>::BuildMetadata("GBuffer.Draw");
-	return metadata;
-}
-
 void GBufferMeshPass::PrepareRasterPass(RenderCommandList& commandList) const
 {
 	commandList.SetViewport(m_view.viewport);
@@ -87,17 +81,16 @@ RhiRasterizerState GBufferMeshPass::ResolveRasterizerState(const MaterialData& m
 }
 
 void GBufferMeshPass::DrawBatch(
-	const FrameGraphResourceCommands& resources,
-	RenderCommandContext& commandContext,
-	const Parameters& passParameters,
-	const DrawParameterMetadata& drawParameterMetadata,
-	const PreparedDraw& draw)
+    const FrameGraphResourceCommands& resources,
+    RenderCommandContext& commandContext,
+    const Parameters& passParameters,
+    DrawParameterInstance& drawParameters,
+    const PreparedDraw& draw)
 {
 	const GpuMesh& mesh = draw.Mesh.get();
 	RenderCommandList& commandList = commandContext.GetRenderCommandList();
 	mesh.Bind(commandList);
 
-	DrawParameterInstance drawParameters(drawParameterMetadata);
 	ConfigureDrawParameters(passParameters, draw.FirstInstance, drawParameters);
 	drawParameters->Vertex.SkinInfluences = mesh.GetSkinInfluencesShaderResourceView();
 	BindMaterial(drawParameters, draw);
@@ -110,10 +103,11 @@ void GBufferMeshPass::DrawBatch(
 void GBufferMeshPass::Draw(PassCommandContext& context, ParameterInstance& parameters)
 {
 	const Parameters& passParameters = parameters.GetFields();
-	const DrawParameterMetadata& drawParameterMetadata = GetDrawParameterMetadata();
+	static const auto metadata = ShaderParameterStructBuilder<DrawParameters>::BuildMetadata("GBuffer.Draw");
+	DrawParameterInstance drawParameters(metadata);
 	for (const PreparedDraw& draw : m_preparedDraws)
 	{
-		DrawBatch(context.Resources, context.Commands, passParameters, drawParameterMetadata, draw);
+		DrawBatch(context.Resources, context.Commands, passParameters, drawParameters, draw);
 	}
 	m_preparedDraws.clear();
 }

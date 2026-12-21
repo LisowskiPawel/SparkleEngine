@@ -19,7 +19,8 @@ static auto& BuildGBufferRasterParameters(FrameGraphBuilder& builder, const Rend
 	const GBufferRenderTargets& targets = resources.Transient.GBuffer;
 	const RenderFrameGraphImportedSceneResources& externalResources = resources.ImportedScene;
 
-	auto& parameters = builder.AllocGraphParameters<GBufferGraphParameters>("GBuffer");
+	static const auto metadata = ShaderParameterStructBuilder<GBufferGraphParameters>::BuildMetadata("GBuffer");
+	auto& parameters = builder.AllocGraphParameters(metadata);
 
 	parameters->InstanceIdentity = builder.CreateRenderTarget(targets.InstanceIdentity, FrameGraphAttachmentLoadAction::Clear, FrameGraphAttachmentStoreAction::Store);
 

@@ -25,30 +25,6 @@ template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::di
 	std::is_same<T, SceneLightingUniformData>,
 	std::is_same<T, SkyUniformData>>;
 
-template <typename TResource> struct ShaderTextureSRVField;
-
-template <> struct ShaderTextureSRVField<Texture2D>
-{
-	using Type = ShaderTexture2D<>;
-};
-
-template <> struct ShaderTextureSRVField<Texture3D>
-{
-	using Type = ShaderTexture3D<>;
-};
-
-template <> struct ShaderTextureSRVField<TextureCube>
-{
-	using Type = ShaderTextureCube<>;
-};
-
-template <typename TResource> struct ShaderTextureUAVField;
-
-template <> struct ShaderTextureUAVField<RWTexture2D>
-{
-	using Type = ShaderRWTexture2D<>;
-};
-
 #define BEGIN_SHADER_PARAMETER_STRUCT(StructName, Prefix)                                                                                        \
 	struct StructName                                                                                                                            \
 	{                                                                                                                                            \
@@ -104,8 +80,9 @@ template <> struct ShaderTextureUAVField<RWTexture2D>
 	::ShaderUniform<UniformType> Name{};                                                                                                     \
 	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::ConstantBuffer, ::CookedShaderResourceDimension::Buffer, sizeof(UniformType), alignof(UniformType))
 
-#define SHADER_PARAMETER_TEXTURE_SRV(ResourceType, Name)           \
-	typename ::ShaderTextureSRVField<::ResourceType>::Type Name{}; \
+#define SHADER_PARAMETER_TEXTURE_SRV(ResourceType, Name)                                                         \
+	static_assert(::ShaderParameterResourceTraits<::ResourceType>::Kind == ::CookedShaderResourceKind::Texture); \
+	::ShaderGraphTextureSRV Name{};                                                                              \
 	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::ShaderParameterResourceTraits<::ResourceType>::Kind, ::ShaderParameterResourceTraits<::ResourceType>::Dimension, 0u, 0u)
 
 #define SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(ResourceType, Name) \
@@ -116,8 +93,9 @@ template <> struct ShaderTextureUAVField<RWTexture2D>
 	::ShaderTexture2DTableSRV<Count> Name{};                          \
 	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::ShaderParameterResourceTraits<::ResourceType>::Kind, ::ShaderParameterResourceTraits<::ResourceType>::Dimension, 0u, 0u)
 
-#define SHADER_PARAMETER_TEXTURE_UAV(ResourceType, Name)           \
-	typename ::ShaderTextureUAVField<::ResourceType>::Type Name{}; \
+#define SHADER_PARAMETER_TEXTURE_UAV(ResourceType, Name)                                                           \
+	static_assert(::ShaderParameterResourceTraits<::ResourceType>::Kind == ::CookedShaderResourceKind::RWTexture); \
+	::ShaderRWTexture2D<> Name{};                                                                                  \
 	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::ShaderParameterResourceTraits<::ResourceType>::Kind, ::ShaderParameterResourceTraits<::ResourceType>::Dimension, 0u, 0u)
 
 #define SHADER_PARAMETER_BUFFER_SRV(ValueType, Name) \

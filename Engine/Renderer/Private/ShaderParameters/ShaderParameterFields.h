@@ -27,34 +27,15 @@ namespace ShaderParameterFields
 	};
 }
 
-template <typename TValue = void> class ShaderTexture2D final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
+class ShaderGraphTextureSRV final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
 {
 public:
 	using Base = ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>;
 	using Semantic = ReadTexture;
-	using ValueType = TValue;
 	using Base::operator=;
 };
 
-template <typename TValue = void> class ShaderTexture3D final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
-{
-public:
-	using Base = ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>;
-	using Semantic = ReadTexture;
-	using ValueType = TValue;
-	using Base::operator=;
-};
-
-template <typename TValue = void> class ShaderTextureCube final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
-{
-public:
-	using Base = ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>;
-	using Semantic = ReadTexture;
-	using ValueType = TValue;
-	using Base::operator=;
-};
-
-class SPARKLE_RENDERER_API ShaderTexture2DSRV final
+class SPARKLE_RENDERER_API ShaderTexture2DSRV
 {
 public:
 	using Semantic = ReadTexture;
@@ -76,28 +57,12 @@ private:
 	RhiDescriptorTableBinding m_descriptorTable = {};
 };
 
-template <std::size_t ArrayCount> class ShaderTexture2DTableSRV final
+template <std::size_t ArrayCount> class ShaderTexture2DTableSRV final : public ShaderTexture2DSRV
 {
 public:
 	static_assert(ArrayCount > 0, "Shader texture descriptor tables must contain at least one element.");
-
-	using Semantic = ReadTexture;
 	static constexpr std::uint32_t FieldArrayCount = static_cast<std::uint32_t>(ArrayCount);
-
-	ShaderTexture2DTableSRV() = default;
-
-	ShaderTexture2DTableSRV& operator=(RhiDescriptorTableBinding descriptorTable) noexcept
-	{
-		m_descriptorTable = descriptorTable;
-		return *this;
-	}
-
-	RhiDescriptorTableBinding GetDescriptorTable() const noexcept { return m_descriptorTable; }
-
-	void Reset() noexcept { m_descriptorTable = {}; }
-
-private:
-	RhiDescriptorTableBinding m_descriptorTable = {};
+	using ShaderTexture2DSRV::operator=;
 };
 
 class SPARKLE_RENDERER_API ShaderAccelerationStructure final
@@ -274,11 +239,6 @@ SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std
 
 SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderTexture2DSRV& field);
 SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderBufferDescriptorSRV& field);
-
-template <std::size_t ArrayCount> inline bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderTexture2DTableSRV<ArrayCount>& field)
-{
-	return parameterSet.SetShaderResourceView(index, field.GetDescriptorTable());
-}
 
 SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderAccelerationStructure& field);
 

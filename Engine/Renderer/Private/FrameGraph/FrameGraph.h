@@ -51,31 +51,6 @@ class FrameGraph
 	friend class FrameGraphResourceCommands;
 	friend class FrameGraphBuilder;
 
-private:
-	struct AllocatedParameterInstanceBase
-	{
-		virtual ~AllocatedParameterInstanceBase() noexcept;
-		AllocatedParameterInstanceBase(const AllocatedParameterInstanceBase&) = delete;
-		AllocatedParameterInstanceBase& operator=(const AllocatedParameterInstanceBase&) = delete;
-		AllocatedParameterInstanceBase(AllocatedParameterInstanceBase&&) = delete;
-		AllocatedParameterInstanceBase& operator=(AllocatedParameterInstanceBase&&) = delete;
-
-	protected:
-		AllocatedParameterInstanceBase() noexcept = default;
-	};
-
-	template <typename TParameters> struct AllocatedParameterInstance final : AllocatedParameterInstanceBase
-	{
-		explicit AllocatedParameterInstance(const char* debugName, ShaderStageVisibility visibility) :
-			Metadata(ShaderParameterStructBuilder<TParameters>::BuildMetadata(debugName, visibility)),
-			Instance(Metadata)
-		{
-		}
-
-		ShaderParameterStructMetadata<TParameters> Metadata;
-		TypedPassParameterInstance<TParameters> Instance;
-	};
-
 public:
 	using SetupCallback = std::function<void(PassResourceBuilder&)>;
 	using ExecuteCallback = std::function<void(PassCommandContext&)>;
@@ -105,11 +80,12 @@ public:
 
 	void Execute(const FrameGraphPlan& plan, RhiCommandSubmissionService& submissionService, enki::TaskScheduler* frameScheduler) const;
 
-	template <typename TParameters> TypedPassParameterInstance<TParameters>& AllocParameters(const char* debugName, ShaderStageVisibility visibility = ShaderStageVisibility::None)
+	// The creating pass supplies immutable metadata with static lifetime.
+	template <typename TParameters> TypedPassParameterInstance<TParameters>& AllocParameters(const ShaderParameterStructMetadata<TParameters>& metadata)
 	{
-		auto allocation = std::make_unique<AllocatedParameterInstance<TParameters>>(debugName, visibility);
-		TypedPassParameterInstance<TParameters>& instance = allocation->Instance;
-		m_allocatedParameterInstances.push_back(std::unique_ptr<AllocatedParameterInstanceBase>(std::move(allocation)));
+		auto allocation = std::make_unique<TypedPassParameterInstance<TParameters>>(metadata);
+		auto& instance = *allocation;
+		m_allocatedParameterInstances.push_back(std::move(allocation));
 		return instance;
 	}
 
@@ -245,5 +221,5 @@ private:
 	std::vector<FrameGraphProductRoot> m_productRoots;
 	mutable std::vector<TextureHistoryRecord> m_textureHistories;
 	mutable std::unique_ptr<FrameGraphTransientAllocator> m_transientAllocator;
-	std::vector<std::unique_ptr<AllocatedParameterInstanceBase>> m_allocatedParameterInstances;
+	std::vector<std::unique_ptr<PassParameterInstance>> m_allocatedParameterInstances;
 };

@@ -71,8 +71,6 @@ private:
 	using DrawParameterMetadata = ShaderParameterStructMetadata<DrawParameters>;
 	using DrawParameterInstance = TypedPassParameterInstance<DrawParameters>;
 
-	static const DrawParameterMetadata& GetDrawParameterMetadata() noexcept;
-
 	struct PreparedDraw final
 	{
 		std::reference_wrapper<const GpuMesh> Mesh;
@@ -96,11 +94,11 @@ private:
 	static void ConfigureDrawParameters(const Parameters& passParameters, std::uint32_t firstInstance, DrawParameterInstance& drawParameters);
 	static RhiRasterizerState ResolveRasterizerState(const MaterialData& material, const GpuMesh& gpuMesh, bool bWireframe) noexcept;
 	static void DrawBatch(
-		const FrameGraphResourceCommands& resources,
-		RenderCommandContext& commandContext,
-		const Parameters& passParameters,
-		const DrawParameterMetadata& drawParameterMetadata,
-		const PreparedDraw& draw);
+	    const FrameGraphResourceCommands& resources,
+	    RenderCommandContext& commandContext,
+	    const Parameters& passParameters,
+	    DrawParameterInstance& drawParameters,
+	    const PreparedDraw& draw);
 
 	const GpuMeshCache& m_gpuMeshCache;
 	const PreparedRenderScene& m_scene;

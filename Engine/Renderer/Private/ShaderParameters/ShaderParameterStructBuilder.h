@@ -77,35 +77,41 @@ public:
 
 template <typename TParameters> struct ShaderParameterStructBinding
 {
-	std::function<bool(PassParameterSet&, std::uint32_t, const TParameters&, std::vector<std::byte>&)> Bind;
+	std::function<bool(PassParameterSet&, std::uint32_t, const TParameters&, std::span<std::byte>)> Bind;
+	std::size_t ValueBytes = 0;
 };
 
 template <typename TParameters> class ShaderParameterStructMetadata final
 {
 public:
-	ShaderParameterStructMetadata() = default;
 
 	ShaderParameterStructMetadata(PassParameterLayout layout, std::vector<ShaderParameterStructBinding<TParameters>> bindings) :
 		m_layout(std::move(layout)),
 		m_bindings(std::move(bindings))
 	{
+		for (const auto& binding : m_bindings)
+		{
+			m_valueBytes += binding.ValueBytes;
+		}
 	}
 
 	const PassParameterLayout& GetLayout() const noexcept { return m_layout; }
 
 	const std::vector<ShaderParameterStructBinding<TParameters>>& GetBindings() const noexcept { return m_bindings; }
 
-
-	bool Commit(const TParameters& parameters, PassParameterSet& parameterSet, std::vector<std::vector<std::byte>>& storage) const
+	bool Commit(const TParameters& parameters, PassParameterSet& parameterSet, std::vector<std::byte>& storage) const
 	{
-		storage.resize(m_bindings.size());
+		storage.resize(m_valueBytes);
+		std::span remaining(storage);
 		parameterSet.ClearBindings();
 
 		bool bSucceeded = true;
 		for (std::size_t index = 0; index < m_bindings.size(); ++index)
 		{
 			const auto& binding = m_bindings[index];
-			if (!binding.Bind || !binding.Bind(parameterSet, static_cast<std::uint32_t>(index), parameters, storage[index]))
+			const auto values = remaining.first(binding.ValueBytes);
+			remaining = remaining.subspan(values.size());
+			if (!binding.Bind(parameterSet, static_cast<std::uint32_t>(index), parameters, values))
 			{
 				bSucceeded = false;
 			}
@@ -117,6 +123,7 @@ public:
 private:
 	PassParameterLayout m_layout;
 	std::vector<ShaderParameterStructBinding<TParameters>> m_bindings;
+	std::size_t m_valueBytes = 0;
 };
 
 template <typename TParameters> class ShaderParameterStructBuilder final
@@ -164,16 +171,12 @@ public:
 
 			const auto* nestedBinding = &nestedBindings[index];
 			m_bindings.push_back(
-				ShaderParameterStructBinding<TParameters>{
-					.Bind = [member, nestedBinding](PassParameterSet& parameterSet, std::uint32_t bindingIndex, const TParameters& parameters, std::vector<std::byte>& storage)
-					{
-						return nestedBinding->Bind(parameterSet, bindingIndex, parameters.*member, storage);
-					}
-				});
+			    ShaderParameterStructBinding<TParameters>{
+			        .Bind = [member, nestedBinding](PassParameterSet& parameterSet, std::uint32_t bindingIndex, const TParameters& parameters, std::span<std::byte> storage)
+			        { return nestedBinding->Bind(parameterSet, bindingIndex, parameters.*member, storage); },
+			        .ValueBytes = nestedBinding->ValueBytes});
 		}
 	}
-
-	const PassParameterLayout& GetLayout() const noexcept { return m_layout; }
 
 	template <typename TValue> void Value(const char* name, TValue TParameters::* member)
 	{
@@ -202,18 +205,19 @@ public:
 				{
 					throw std::logic_error("Shader value block conflicts with an existing parameter.");
 				}
-				m_bindings.push_back({
-					[writers = std::move(m_valueWriters),
-						size = blockSize](PassParameterSet& parameterSet, std::uint32_t bindingSlot, const TParameters& parameters, std::vector<std::byte>& storage)
-					{
-						storage.assign(size, std::byte{});
-						for (const auto& write : writers)
-						{
-							write(parameters, storage);
-						}
-						return parameterSet.SetUniformDataBytes(bindingSlot, storage.data(), size);
-					}
-				});
+				m_bindings.push_back(
+				    {.Bind =
+				            [writers = std::move(m_valueWriters),
+				                size = blockSize](PassParameterSet& parameterSet, std::uint32_t bindingSlot, const TParameters& parameters, std::span<std::byte> storage)
+				        {
+					        std::ranges::fill(storage, std::byte{});
+					        for (const auto& write : writers)
+					        {
+						        write(parameters, storage);
+					        }
+					        return parameterSet.SetUniformDataBytes(bindingSlot, storage.data(), size);
+				        },
+				        .ValueBytes = blockSize});
 			}
 		}
 		return ShaderParameterStructMetadata<TParameters>(std::move(m_layout), std::move(m_bindings));
@@ -250,12 +254,9 @@ private:
 			throw std::logic_error("Shader parameter was registered more than once.");
 		}
 		m_bindings.push_back(
-			ShaderParameterStructBinding<TParameters>{
-				.Bind = [member](PassParameterSet& parameterSet, std::uint32_t bindingSlot, const TParameters& parameters, std::vector<std::byte>&)
-				{
-					return BindParameterField(parameterSet, bindingSlot, parameters.*member);
-				}
-			});
+		    ShaderParameterStructBinding<TParameters>{
+		        .Bind = [member](PassParameterSet& parameterSet, std::uint32_t bindingSlot, const TParameters& parameters, std::span<std::byte>)
+		        { return BindParameterField(parameterSet, bindingSlot, parameters.*member); }});
 		return bindingIndex;
 	}
 

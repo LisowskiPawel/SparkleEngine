@@ -4,7 +4,13 @@
 
 #include <vector>
 
-template <typename TParameters> class TypedPassParameterInstance final
+class PassParameterInstance
+{
+public:
+	virtual ~PassParameterInstance() noexcept = default;
+};
+
+template <typename TParameters> class TypedPassParameterInstance final : public PassParameterInstance
 {
 public:
 	using Parameters = TParameters;
@@ -71,5 +77,5 @@ private:
 	mutable bool m_bIsDirty = true;
 	mutable bool m_bBindingsValid = false;
 	mutable PassParameterSet m_parameterSet;
-	mutable std::vector<std::vector<std::byte>> m_bindingStorage;
+	mutable std::vector<std::byte> m_bindingStorage;
 };

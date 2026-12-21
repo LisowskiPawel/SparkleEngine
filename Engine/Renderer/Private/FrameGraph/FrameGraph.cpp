@@ -6,8 +6,6 @@
 
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 
-FrameGraph::AllocatedParameterInstanceBase::~AllocatedParameterInstanceBase() noexcept = default;
-
 FrameGraph::FrameGraph(RenderHardwareInterface& renderHardwareInterface, Window& window) :
 	m_renderHardwareInterface(renderHardwareInterface),
 	m_window(window),

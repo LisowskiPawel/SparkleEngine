@@ -130,13 +130,20 @@ public:
 
 	template <typename TShader> TypedPassParameterInstance<typename TShader::Parameters>& AllocParameters()
 	{
-		const ShaderRegistrationDesc& shader = GlobalShader<TShader>::GetRegistration();
-		const ShaderStageVisibility visibility = GetDefaultShaderVisibility(shader.Stage);
-		assert(visibility != ShaderStageVisibility::None && "Graph parameters require a concrete shader stage.");
-		return m_frameGraph.AllocParameters<typename TShader::Parameters>(shader.ShaderName.data(), visibility);
+		static const auto metadata = []
+		{
+			const ShaderRegistrationDesc& shader = GlobalShader<TShader>::GetRegistration();
+			const auto visibility = GetDefaultShaderVisibility(shader.Stage);
+			assert(visibility != ShaderStageVisibility::None && "Graph parameters require a concrete shader stage.");
+			return ShaderParameterStructBuilder<typename TShader::Parameters>::BuildMetadata(shader.ShaderName.data(), visibility);
+		}();
+		return m_frameGraph.AllocParameters(metadata);
 	}
 
-	template <typename TParameters> TypedPassParameterInstance<TParameters>& AllocGraphParameters(const char* label) { return m_frameGraph.AllocParameters<TParameters>(label); }
+	template <typename TParameters> TypedPassParameterInstance<TParameters>& AllocGraphParameters(const ShaderParameterStructMetadata<TParameters>& metadata)
+	{
+		return m_frameGraph.AllocParameters(metadata);
+	}
 
 	bool IsTextureHistoryValid(FrameGraphTextureHistory history) const noexcept { return m_frameGraph.IsTextureHistoryValid(history); }
 
