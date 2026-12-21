@@ -33,6 +33,7 @@ namespace GltfGeometryImporter
 		const GltfMeshNode& context,
 		const cgltf_primitive& primitive,
 		std::uint32_t primitiveIndex,
+		ImportedMaterialIndex materialIndex,
 		std::string_view primitiveLabel,
 		ImportedScene& importedScene)
 	{
@@ -51,7 +52,8 @@ namespace GltfGeometryImporter
 		ImportedMeshGeometry meshGeometry;
 		try
 		{
-			meshGeometry = GltfMeshGeometryExtractor::ExtractMeshGeometry(primitive);
+			const auto* material = materialIndex == Assets::kInvalidCookedMaterialAssetIndex ? nullptr : &importedScene.materials[materialIndex];
+			meshGeometry = GltfMeshGeometryExtractor::ExtractMeshGeometry(primitive, material);
 		}
 		catch (const Diagnostics::Error& error)
 		{
@@ -153,12 +155,12 @@ namespace GltfGeometryImporter
 	static void ImportPrimitive(const GltfMeshNode& context, const cgltf_primitive& primitive, std::uint32_t primitiveIndex, ImportedScene& importedScene)
 	{
 		const std::string primitiveLabel = BuildPrimitiveLabel(context.Node, primitiveIndex);
-		const ImportedMeshPrimitiveIndex importedPrimitiveIndex = ResolveImportedPrimitive(context, primitive, primitiveIndex, primitiveLabel, importedScene);
+		const ImportedMaterialIndex materialIndex = ResolveMaterialIndex(context.Data, primitive, primitiveLabel, importedScene);
+		const ImportedMeshPrimitiveIndex importedPrimitiveIndex = ResolveImportedPrimitive(context, primitive, primitiveIndex, materialIndex, primitiveLabel, importedScene);
 
 		const ImportedMeshGeometry& geometry = importedScene.meshPrimitives[importedPrimitiveIndex].geometry;
 		ValidateDeformation(geometry, context.SkeletonIndex, primitiveLabel, importedScene);
 
-		const ImportedMaterialIndex materialIndex = ResolveMaterialIndex(context.Data, primitive, primitiveLabel, importedScene);
 		AppendInstances(context, importedPrimitiveIndex, materialIndex, importedScene);
 	}
 

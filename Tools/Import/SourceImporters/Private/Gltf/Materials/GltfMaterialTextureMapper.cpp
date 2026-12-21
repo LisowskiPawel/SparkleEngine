@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Gltf/Materials/GltfMaterialTextureMapper.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -9,6 +7,7 @@
 #include <cgltf.h>
 
 #include <format>
+#include <initializer_list>
 #include <string_view>
 
 namespace GltfMaterialTextureMapper
@@ -78,14 +77,19 @@ namespace GltfMaterialTextureMapper
 		return mapping;
 	}
 
+	struct TextureDestination final
+	{
+		TextureGroup Group;
+		TextureChannelMask ChannelMask = TextureChannelMask::Rgba;
+	};
+
 	static void AssignTexture(
-	    const cgltf_texture_view& textureView,
-	    ImportedMaterialIndex materialIndex,
-	    const std::filesystem::path& sourceDirectory,
-	    TextureGroup textureGroup,
-	    std::string_view slotName,
-	    ImportedMaterial& importedMaterial,
-	    TextureChannelMask channelMask = TextureChannelMask::Rgba)
+		const cgltf_texture_view& textureView,
+		ImportedMaterialIndex materialIndex,
+		const std::filesystem::path& sourceDirectory,
+		std::string_view slotName,
+		ImportedMaterial& importedMaterial,
+		std::initializer_list<TextureDestination> destinations)
 	{
 		if (!textureView.texture)
 		{
@@ -94,32 +98,30 @@ namespace GltfMaterialTextureMapper
 
 		const TextureCoordinateMapping mapping = ReadTextureMapping(textureView, materialIndex, slotName);
 		const std::filesystem::path texturePath = ResolveTexturePath(*textureView.texture, materialIndex, sourceDirectory, slotName);
-		importedMaterial.textureSources.push_back({textureGroup, texturePath, channelMask, mapping});
-	}
-
-	static void AssignPackedMetallicRoughness(const cgltf_material& material, ImportedMaterialIndex materialIndex, const std::filesystem::path& sourceDirectory, ImportedMaterial& importedMaterial)
-	{
-		if (!material.has_pbr_metallic_roughness || !material.pbr_metallic_roughness.metallic_roughness_texture.texture)
+		for (const auto& destination : destinations)
 		{
-			return;
+			importedMaterial.textureSources.push_back({destination.Group, texturePath, destination.ChannelMask, mapping});
 		}
-
-		const cgltf_texture_view& textureView = material.pbr_metallic_roughness.metallic_roughness_texture;
-		const TextureCoordinateMapping mapping = ReadTextureMapping(textureView, materialIndex, "metallic-roughness");
-		const std::filesystem::path texturePath = ResolveTexturePath(*textureView.texture, materialIndex, sourceDirectory, "metallic-roughness");
-		importedMaterial.textureSources.push_back({TextureGroup::Roughness, texturePath, TextureChannelMask::Green, mapping});
-		importedMaterial.textureSources.push_back({TextureGroup::Metallic, texturePath, TextureChannelMask::Blue, mapping});
 	}
 
 	void Apply(const cgltf_material& material, ImportedMaterialIndex materialIndex, const std::filesystem::path& sourceDirectory, ImportedMaterial& importedMaterial)
 	{
 		if (material.has_pbr_metallic_roughness)
 		{
-			AssignTexture(material.pbr_metallic_roughness.base_color_texture, materialIndex, sourceDirectory, TextureGroup::Diffuse, "base-color", importedMaterial);
+			AssignTexture(material.pbr_metallic_roughness.base_color_texture, materialIndex, sourceDirectory, "base-color", importedMaterial, {{TextureGroup::Diffuse}});
 		}
-		AssignTexture(material.normal_texture, materialIndex, sourceDirectory, TextureGroup::NormalMap, "normal", importedMaterial);
-		AssignTexture(material.occlusion_texture, materialIndex, sourceDirectory, TextureGroup::AmbientOcclusion, "occlusion", importedMaterial, TextureChannelMask::Red);
-		AssignTexture(material.emissive_texture, materialIndex, sourceDirectory, TextureGroup::Emissive, "emissive", importedMaterial);
-		AssignPackedMetallicRoughness(material, materialIndex, sourceDirectory, importedMaterial);
+		AssignTexture(material.normal_texture, materialIndex, sourceDirectory, "normal", importedMaterial, {{TextureGroup::NormalMap}});
+		AssignTexture(material.occlusion_texture, materialIndex, sourceDirectory, "occlusion", importedMaterial, {{TextureGroup::AmbientOcclusion, TextureChannelMask::Red}});
+		AssignTexture(material.emissive_texture, materialIndex, sourceDirectory, "emissive", importedMaterial, {{TextureGroup::Emissive}});
+		if (material.has_pbr_metallic_roughness)
+		{
+			AssignTexture(
+				material.pbr_metallic_roughness.metallic_roughness_texture,
+				materialIndex,
+				sourceDirectory,
+				"metallic-roughness",
+				importedMaterial,
+				{{TextureGroup::Roughness, TextureChannelMask::Green}, {TextureGroup::Metallic, TextureChannelMask::Blue}});
+		}
 	}
 }

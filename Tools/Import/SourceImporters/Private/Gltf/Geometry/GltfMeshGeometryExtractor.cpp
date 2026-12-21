@@ -7,6 +7,7 @@
 #include "Gltf/Animation/GltfSkinImporter.h"
 #include "Gltf/Geometry/GltfVertexFrameBuilder.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Types/ImportedMaterial.h"
 
 #include <cgltf.h>
 
@@ -16,19 +17,6 @@
 
 namespace GltfMeshGeometryExtractor
 {
-	static bool RequiresTextureCoordinates(const cgltf_material* material) noexcept
-	{
-		return material != nullptr
-			&& ((material->has_pbr_metallic_roughness
-					&& (material->pbr_metallic_roughness.base_color_texture.texture != nullptr || material->pbr_metallic_roughness.metallic_roughness_texture.texture != nullptr))
-				|| material->normal_texture.texture != nullptr || material->occlusion_texture.texture != nullptr || material->emissive_texture.texture != nullptr);
-	}
-
-	static bool RequiresTangents(const cgltf_material* material) noexcept
-	{
-		return material != nullptr && material->normal_texture.texture != nullptr;
-	}
-
 	struct Attributes
 	{
 		const cgltf_accessor* Positions = nullptr;
@@ -83,49 +71,29 @@ namespace GltfMeshGeometryExtractor
 		}
 	}
 
-	static void ValidateAttributes(const cgltf_primitive& primitive, const Attributes& attributes)
+	static void ValidateAttributes(const cgltf_primitive& primitive, const Attributes& attributes, bool bNeedsTextureCoordinates)
 	{
-		const bool bRequiredAccessors = attributes.Positions != nullptr && attributes.Normals != nullptr;
-		const bool bNeedsCoordinates = bRequiredAccessors && RequiresTextureCoordinates(primitive.material);
-		const bool bCoordinatesReady = !bNeedsCoordinates || attributes.TextureCoordinates != nullptr;
-		const bool bAccessorsReady = bRequiredAccessors && bCoordinatesReady;
-		const bool bHasVertices = bAccessorsReady && attributes.Positions->count != 0;
-		const bool bVertexCountValid = bHasVertices && attributes.Positions->count <= (std::numeric_limits<std::uint32_t>::max)();
-
-		if (!bVertexCountValid)
+		const auto* positions = attributes.Positions;
+		const auto* coordinates = attributes.TextureCoordinates;
+		const bool bValidPositions = positions && positions->type == cgltf_type_vec3 && positions->count != 0 && positions->count <= (std::numeric_limits<std::uint32_t>::max)();
+		const bool bValidNormals = attributes.Normals && attributes.Normals->type == cgltf_type_vec3;
+		const bool bValidCoordinates = coordinates ? coordinates->type == cgltf_type_vec2 : !bNeedsTextureCoordinates;
+		const bool bValidTangents = !attributes.Tangents || attributes.Tangents->type == cgltf_type_vec4;
+		const bool bValidColors = !attributes.Colors || attributes.Colors->type == cgltf_type_vec3 || attributes.Colors->type == cgltf_type_vec4;
+		const bool bPrimaryPaired = (attributes.Joints0 == nullptr) == (attributes.Weights0 == nullptr);
+		const bool bSecondaryPaired = (attributes.Joints1 == nullptr) == (attributes.Weights1 == nullptr);
+		const bool bValidShape = bValidPositions && bValidNormals && bValidCoordinates && bValidTangents && bValidColors;
+		if (!bValidShape || !bPrimaryPaired || !bSecondaryPaired)
 		{
 			throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
 		}
 
-		for (cgltf_size attributeIndex = 0; attributeIndex < primitive.attributes_count; ++attributeIndex)
+		for (const auto& attribute : std::span(primitive.attributes, primitive.attributes_count))
 		{
-			const cgltf_attribute& attribute = primitive.attributes[attributeIndex];
-
-			const bool bSupported = SupportsAttribute(attribute);
-
-			const bool bSupportedAccessor = bSupported && attribute.data != nullptr;
-			const bool bCountMatches = bSupportedAccessor && attribute.data->count == attributes.Positions->count;
-			if (!bCountMatches)
+			if (!SupportsAttribute(attribute) || !attribute.data || attribute.data->count != positions->count)
 			{
 				throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
 			}
-		}
-
-		const bool bVectorsValid = attributes.Positions->type == cgltf_type_vec3 && attributes.Normals->type == cgltf_type_vec3;
-		const bool bCoordinatesValid = attributes.TextureCoordinates == nullptr || attributes.TextureCoordinates->type == cgltf_type_vec2;
-		const bool bTangentsValid = attributes.Tangents == nullptr || attributes.Tangents->type == cgltf_type_vec4;
-		const bool bRgbOrNoColors = attributes.Colors == nullptr || attributes.Colors->type == cgltf_type_vec3;
-		const bool bRgbaColors = !bRgbOrNoColors && attributes.Colors->type == cgltf_type_vec4;
-		const bool bColorsValid = bRgbOrNoColors || bRgbaColors;
-		const bool bVertexShapesValid = bVectorsValid && bCoordinatesValid;
-		const bool bExtraShapesValid = bTangentsValid && bColorsValid;
-		const bool bShapesValid = bVertexShapesValid && bExtraShapesValid;
-		const bool bPrimaryPaired = (attributes.Joints0 == nullptr) == (attributes.Weights0 == nullptr);
-		const bool bSecondaryPaired = (attributes.Joints1 == nullptr) == (attributes.Weights1 == nullptr);
-		const bool bSkinSetsPaired = bPrimaryPaired && bSecondaryPaired;
-		if (!bShapesValid || !bSkinSetsPaired)
-		{
-			throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
 		}
 	}
 
@@ -204,10 +172,11 @@ namespace GltfMeshGeometryExtractor
 		GltfCoordinateConverter::ConvertTriangleWinding(geometry.indices);
 	}
 
-	ImportedMeshGeometry ExtractMeshGeometry(const cgltf_primitive& primitive)
+	ImportedMeshGeometry ExtractMeshGeometry(const cgltf_primitive& primitive, const ImportedMaterial* material)
 	{
+		const auto textures = material ? std::span(material->textureSources) : std::span<const ImportedTextureSource>{};
 		const Attributes attributes = CollectAttributes(primitive);
-		ValidateAttributes(primitive, attributes);
+		ValidateAttributes(primitive, attributes, !textures.empty());
 
 		const std::uint32_t vertexCount = static_cast<std::uint32_t>(attributes.Positions->count);
 		ImportedMeshGeometry geometry;
@@ -220,7 +189,7 @@ namespace GltfMeshGeometryExtractor
 		PopulateVertices(attributes, vertexCount, geometry);
 		PopulateIndices(primitive, vertexCount, geometry);
 		const bool bAuthoredTangentsImported = attributes.Tangents != nullptr && TryPopulateAuthoredTangents(*attributes.Tangents, geometry.vertices);
-		if (RequiresTangents(primitive.material))
+		if (std::ranges::contains(textures, TextureGroup::NormalMap, &ImportedTextureSource::textureGroup))
 		{
 			if (bAuthoredTangentsImported && HasValidTangentFrame(geometry.vertices))
 			{
