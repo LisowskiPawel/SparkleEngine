@@ -23,27 +23,6 @@ struct PendingDescriptorBinding final
 	VkSampler ImmutableSampler = VK_NULL_HANDLE;
 };
 
-static CompiledBindingType ToCompiledBindingType(const PassParameterDesc& parameter, bool bInlineUniformDataAsPushConstants) noexcept
-{
-	switch (parameter.Kind)
-	{
-		case ShaderParameterSemanticKind::UniformData:
-			return bInlineUniformDataAsPushConstants ? CompiledBindingType::PushConstants : CompiledBindingType::ConstantBuffer;
-		case ShaderParameterSemanticKind::ReadTexture:
-		case ShaderParameterSemanticKind::ReadBuffer:
-			return CompiledBindingType::ReadOnlyResourceTable;
-		case ShaderParameterSemanticKind::RWTexture:
-		case ShaderParameterSemanticKind::RWBuffer:
-			return CompiledBindingType::ReadWriteResourceTable;
-		case ShaderParameterSemanticKind::SamplerSet:
-			return parameter.bBindSamplerTable ? CompiledBindingType::SamplerTable : CompiledBindingType::ImmutableSampler;
-		case ShaderParameterSemanticKind::AccelerationStructure:
-			return CompiledBindingType::AccelerationStructure;
-		default:
-			return CompiledBindingType::ReadOnlyResourceTable;
-	}
-}
-
 static VkSampler CreateImmutableSampler(VulkanRhi& rhi) noexcept
 {
 	const VkSamplerCreateInfo createInfo{
@@ -133,9 +112,8 @@ VulkanBindingLayout::VulkanBindingLayout(
     std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements,
     std::vector<VkSampler> immutableSamplers,
     std::vector<VkPushConstantRange> pushConstantRanges,
-    std::vector<CompiledBinding> bindings,
-    std::vector<std::string> bindingNames) noexcept :
-    RenderBindingLayout(parameterLayout, std::move(bindings), std::move(bindingNames)),
+    std::vector<CompiledBinding> bindings) noexcept :
+    RenderBindingLayout(parameterLayout, std::move(bindings)),
     m_device(device),
     m_descriptorSetLayouts(std::move(descriptorSetLayouts)),
     m_descriptorSetRequirements(std::move(descriptorSetRequirements)),
@@ -173,19 +151,19 @@ VulkanBindingLayout::~VulkanBindingLayout() noexcept
 	}
 }
 
-static CompiledBinding CompileParameterBinding(const RenderBindingLayoutCompileDesc& desc, const PassParameterDesc& parameter, std::uint32_t parameterIndex, const char* bindingName)
+static CompiledBinding CompileParameterBinding(const RenderBindingLayoutCompileDesc& desc, const PassParameterDesc& parameter, std::uint32_t parameterIndex, CompiledBindingType type)
 {
 	const std::vector<RhiReflectedBindingLocation> reflectedLocations = ResolveShaderBindingLocations(desc.Shaders, *desc.ParameterLayout, parameter.Name, parameter.Kind);
 	if (reflectedLocations.size() != 1u)
 	{
-		const auto failureMessage = std::format("Vulkan shader parameter '{}' resolves to {} distinct descriptor locations.", bindingName, reflectedLocations.size());
+		const auto failureMessage = std::format("Vulkan shader parameter '{}' resolves to {} distinct descriptor locations.", parameter.Name, reflectedLocations.size());
 		Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, failureMessage);
 	}
 
 	const RhiReflectedBindingLocation& location = reflectedLocations.front();
 	return CompiledBinding{
-	    .Name = bindingName,
-	    .Type = ToCompiledBindingType(parameter, desc.bInlineUniformDataAsPushConstants),
+	    .Name = parameter.Name,
+	    .Type = type,
 	    .SemanticKind = parameter.Kind,
 	    .BindingIndex = parameterIndex,
 	    .BindingPoint = location.BindingPoint,
@@ -228,7 +206,6 @@ static void CompileParameterBindings(
     VulkanRhi& rhi,
     const RenderBindingLayoutCompileDesc& desc,
     std::vector<CompiledBinding>& bindings,
-    std::vector<std::string>& bindingNames,
     std::vector<VkPushConstantRange>& pushConstantRanges,
     std::map<std::uint32_t, std::vector<PendingDescriptorBinding>>& descriptorBindingsBySet)
 {
@@ -236,14 +213,15 @@ static void CompileParameterBindings(
 	for (std::size_t parameterIndex = 0; parameterIndex < parameters.size(); ++parameterIndex)
 	{
 		const PassParameterDesc& parameter = parameters[parameterIndex];
-		if (parameter.Kind == ShaderParameterSemanticKind::RenderTarget || parameter.Kind == ShaderParameterSemanticKind::DepthTarget)
+		const auto type = ResolveCompiledBindingType(parameter.Kind, desc.bInlineUniformDataAsPushConstants);
+		if (!type)
 		{
 			continue;
 		}
 
-		bindingNames.emplace_back(parameter.Name);
-		const CompiledBinding compiledBinding = CompileParameterBinding(desc, parameter, static_cast<std::uint32_t>(parameterIndex), bindingNames.back().c_str());
-		bindings.push_back(compiledBinding);
+		const bool bImmutableSampler = *type == CompiledBindingType::SamplerTable && !parameter.bBindSamplerTable;
+		const auto nativeType = bImmutableSampler ? CompiledBindingType::ImmutableSampler : *type;
+		const auto& compiledBinding = bindings.emplace_back(CompileParameterBinding(desc, parameter, static_cast<std::uint32_t>(parameterIndex), nativeType));
 
 		if (compiledBinding.Type == CompiledBindingType::PushConstants)
 		{
@@ -350,15 +328,13 @@ std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, 
 	assert(!desc.Shaders.empty());
 	const std::vector<PassParameterDesc>& parameters = desc.ParameterLayout->GetParameters();
 	std::vector<CompiledBinding> bindings;
-	std::vector<std::string> bindingNames;
 	std::vector<VkPushConstantRange> pushConstantRanges;
 	std::map<std::uint32_t, std::vector<PendingDescriptorBinding>> descriptorBindingsBySet;
 	std::vector<VkSampler> immutableSamplers;
 
 	bindings.reserve(parameters.size());
-	bindingNames.reserve(parameters.size());
 
-	CompileParameterBindings(rhi, desc, bindings, bindingNames, pushConstantRanges, descriptorBindingsBySet);
+	CompileParameterBindings(rhi, desc, bindings, pushConstantRanges, descriptorBindingsBySet);
 
 	std::vector<VkDescriptorSetLayout> descriptorSetLayouts;
 	std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements;
@@ -373,6 +349,5 @@ std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, 
 	    std::move(descriptorSetRequirements),
 	    std::move(immutableSamplers),
 	    std::move(pushConstantRanges),
-	    std::move(bindings),
-	    std::move(bindingNames));
+	    std::move(bindings));
 }

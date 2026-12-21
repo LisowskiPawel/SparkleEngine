@@ -54,7 +54,7 @@ void BindPassParameters(RenderCommandList& commandList, const FrameGraphResource
 				.Resources = resources,
 				.HardwareInterface = hardware,
 				.Binding = binding,
-				.Parameters = parameterSet.FindBinding(binding.Name),
+				.Parameters = parameterSet.FindBinding(binding.Name.c_str()),
 				.BindPoint = domain
 			});
 	}

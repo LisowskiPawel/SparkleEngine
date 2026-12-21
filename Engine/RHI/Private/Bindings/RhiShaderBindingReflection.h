@@ -2,6 +2,7 @@
 
 #include "Bindings/RenderBindingLayout.h"
 
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -13,6 +14,8 @@ struct RhiReflectedBindingLocation final
 	RhiBindingPoint BindingPoint = {};
 	ShaderStageMask VisibilityMask = ShaderStageMask::None;
 };
+
+std::optional<CompiledBindingType> ResolveCompiledBindingType(ShaderParameterSemanticKind kind, bool bInlineUniformData) noexcept;
 
 std::vector<RhiReflectedBindingLocation> ResolveShaderBindingLocations(
     std::span<const ResolvedShader> shaders,

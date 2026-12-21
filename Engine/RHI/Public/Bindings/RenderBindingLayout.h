@@ -32,7 +32,7 @@ struct RhiBindingPoint
 
 struct CompiledBinding
 {
-	const char* Name = nullptr;
+	std::string Name;
 	CompiledBindingType Type = CompiledBindingType::ReadOnlyResourceTable;
 	ShaderParameterSemanticKind SemanticKind = ShaderParameterSemanticKind::ReadTexture;
 	std::uint32_t BindingIndex = 0;
@@ -63,14 +63,12 @@ public:
 	const PassParameterLayout& GetParameterLayout() const noexcept;
 	const CompiledBinding* GetBindings() const noexcept;
 	std::size_t GetBindingCount() const noexcept;
-	const CompiledBinding* FindBinding(const char* name) const noexcept;
 
 protected:
-	RenderBindingLayout(const PassParameterLayout& parameterLayout, std::vector<CompiledBinding> bindings, std::vector<std::string> bindingNames) noexcept;
+	RenderBindingLayout(const PassParameterLayout& parameterLayout, std::vector<CompiledBinding> bindings) noexcept;
 
 private:
 	const PassParameterLayout* m_parameterLayout = nullptr;
 
 	std::vector<CompiledBinding> m_bindings;
-	std::vector<std::string> m_bindingNames;
 };

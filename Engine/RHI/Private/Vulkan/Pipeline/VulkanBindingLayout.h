@@ -20,8 +20,7 @@ public:
 	    std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements,
 	    std::vector<VkSampler> immutableSamplers,
 	    std::vector<VkPushConstantRange> pushConstantRanges,
-	    std::vector<CompiledBinding> bindings,
-	    std::vector<std::string> bindingNames) noexcept;
+	    std::vector<CompiledBinding> bindings) noexcept;
 	~VulkanBindingLayout() noexcept override;
 
 	VulkanBindingLayout(const VulkanBindingLayout&) = delete;

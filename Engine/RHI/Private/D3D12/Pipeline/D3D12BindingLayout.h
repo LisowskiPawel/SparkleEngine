@@ -17,8 +17,7 @@ public:
 	D3D12BindingLayout(
 		const PassParameterLayout& parameterLayout,
 		Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature,
-		std::vector<CompiledBinding> bindings,
-		std::vector<std::string> bindingNames) noexcept;
+		std::vector<CompiledBinding> bindings) noexcept;
 
 	D3D12BindingLayout(const D3D12BindingLayout&) = delete;
 	D3D12BindingLayout& operator=(const D3D12BindingLayout&) = delete;

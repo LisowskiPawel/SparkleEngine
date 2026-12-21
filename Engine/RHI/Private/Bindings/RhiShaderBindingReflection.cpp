@@ -7,6 +7,7 @@
 #include "ShaderParameters/PassParameterLayout.h"
 
 #include <format>
+#include <cassert>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rhiShaderBindingReflectionLogger, "RHI.ShaderBindingReflection");
 
@@ -64,6 +65,31 @@ static void CollectBindingLocations(const ResolvedShader& shader, std::string_vi
 		{
 			existing->VisibilityMask |= ToShaderStageMask(shader.Entry->Stage);
 		}
+	}
+}
+
+std::optional<CompiledBindingType> ResolveCompiledBindingType(ShaderParameterSemanticKind kind, bool bInlineUniformData) noexcept
+{
+	switch (kind)
+	{
+		case ShaderParameterSemanticKind::UniformData:
+			return bInlineUniformData ? CompiledBindingType::PushConstants : CompiledBindingType::ConstantBuffer;
+		case ShaderParameterSemanticKind::ReadTexture:
+		case ShaderParameterSemanticKind::ReadBuffer:
+			return CompiledBindingType::ReadOnlyResourceTable;
+		case ShaderParameterSemanticKind::AccelerationStructure:
+			return CompiledBindingType::AccelerationStructure;
+		case ShaderParameterSemanticKind::RWTexture:
+		case ShaderParameterSemanticKind::RWBuffer:
+			return CompiledBindingType::ReadWriteResourceTable;
+		case ShaderParameterSemanticKind::SamplerSet:
+			return CompiledBindingType::SamplerTable;
+		case ShaderParameterSemanticKind::RenderTarget:
+		case ShaderParameterSemanticKind::DepthTarget:
+			return std::nullopt;
+		default:
+			assert(false);
+			return std::nullopt;
 	}
 }
 

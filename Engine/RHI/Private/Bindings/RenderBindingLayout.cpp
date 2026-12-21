@@ -4,20 +4,12 @@
 
 #include "ShaderParameters/PassParameterLayout.h"
 
-#include <cassert>
-#include <string_view>
 #include <utility>
 
-RenderBindingLayout::RenderBindingLayout(const PassParameterLayout& parameterLayout, std::vector<CompiledBinding> bindings, std::vector<std::string> bindingNames) noexcept :
+RenderBindingLayout::RenderBindingLayout(const PassParameterLayout& parameterLayout, std::vector<CompiledBinding> bindings) noexcept :
     m_parameterLayout(&parameterLayout),
-    m_bindings(std::move(bindings)),
-    m_bindingNames(std::move(bindingNames))
+    m_bindings(std::move(bindings))
 {
-	assert(m_bindings.size() == m_bindingNames.size());
-	for (std::size_t bindingIndex = 0; bindingIndex < m_bindings.size(); ++bindingIndex)
-	{
-		m_bindings[bindingIndex].Name = m_bindingNames[bindingIndex].c_str();
-	}
 }
 
 RenderBindingLayout::~RenderBindingLayout() noexcept = default;
@@ -35,22 +27,4 @@ const CompiledBinding* RenderBindingLayout::GetBindings() const noexcept
 std::size_t RenderBindingLayout::GetBindingCount() const noexcept
 {
 	return m_bindings.size();
-}
-
-const CompiledBinding* RenderBindingLayout::FindBinding(const char* name) const noexcept
-{
-	if (name == nullptr)
-	{
-		return nullptr;
-	}
-
-	for (const CompiledBinding& binding : m_bindings)
-	{
-		if (binding.Name != nullptr && std::string_view(binding.Name) == name)
-		{
-			return &binding;
-		}
-	}
-
-	return nullptr;
 }
