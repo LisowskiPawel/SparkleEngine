@@ -99,12 +99,11 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 	std::span<RhiCommandRecordingLease> leases,
 	std::span<const RhiSubmissionToken> waitTokens,
 	VkSemaphore binaryWaitSemaphore,
-	VkPipelineStageFlags binaryWaitStage,
 	VkSemaphore binarySignalSemaphore) noexcept
 {
 	m_owner.AssertAccess();
 	std::array<CommandSlot*, CommandSlotsPerFrameQueue> slots{};
-	std::array<VkCommandBuffer, CommandSlotsPerFrameQueue> commandBuffers{};
+	std::array<VkCommandBufferSubmitInfo, CommandSlotsPerFrameQueue> commandBuffers{};
 
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
@@ -112,15 +111,14 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 		assert(slot->State == SlotState::Closed);
 
 		slots[index] = slot;
-		commandBuffers[index] = slot->CommandBuffer;
+		commandBuffers[index] = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = slot->CommandBuffer};
 	}
 
 	const RhiSubmissionToken token = m_rhi->GetCommandQueue(queueType).Submit(
 		VulkanQueueSubmission{
-			.CommandBuffers = std::span<const VkCommandBuffer>(commandBuffers.data(), leases.size()),
+			.CommandBuffers = std::span<const VkCommandBufferSubmitInfo>(commandBuffers.data(), leases.size()),
 			.WaitTokens = waitTokens,
 			.BinaryWaitSemaphore = binaryWaitSemaphore,
-			.BinaryWaitStage = binaryWaitStage,
 			.BinarySignalSemaphore = binarySignalSemaphore
 		});
 

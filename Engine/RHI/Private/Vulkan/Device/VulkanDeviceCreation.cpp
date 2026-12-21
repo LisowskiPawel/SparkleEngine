@@ -108,7 +108,7 @@ private:
 
 	void EnableVulkan13Features(VulkanFeatureStatus& status) noexcept
 	{
-		m_features13.synchronization2 = status.bSupportsSynchronization2 ? VK_TRUE : VK_FALSE;
+		m_features13.synchronization2 = VK_TRUE;
 		m_features13.dynamicRendering = status.bSupportsDynamicRendering ? VK_TRUE : VK_FALSE;
 		m_features13.shaderDemoteToHelperInvocation = status.bSupportsShaderDemoteToHelperInvocation ? VK_TRUE : VK_FALSE;
 	}

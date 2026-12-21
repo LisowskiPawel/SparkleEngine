@@ -30,7 +30,6 @@ struct VulkanAdapterInfo final
 
 struct VulkanFeatureStatus final
 {
-	bool bSupportsSynchronization2 = false;
 	bool bSupportsTimelineSemaphore = false;
 	bool bSupportsDynamicRendering = false;
 	bool bSupportsSamplerAnisotropy = false;

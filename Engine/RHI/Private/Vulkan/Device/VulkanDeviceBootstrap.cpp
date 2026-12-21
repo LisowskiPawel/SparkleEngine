@@ -161,7 +161,8 @@ static bool InspectPhysicalDevice(VkPhysicalDevice device, PhysicalDeviceCandida
 	{
 		return false;
 	}
-	if (candidate.Features12.timelineSemaphore != VK_TRUE)
+	const bool bSupportsQueueSynchronization = candidate.Features12.timelineSemaphore == VK_TRUE && candidate.Features13.synchronization2 == VK_TRUE;
+	if (!bSupportsQueueSynchronization)
 	{
 		return false;
 	}
@@ -195,7 +196,6 @@ static std::vector<PhysicalDeviceCandidate> CollectEligibleDevices(std::span<con
 
 static void ApplySupportedFeatures(const PhysicalDeviceCandidate& selected, VulkanFeatureStatus& status) noexcept
 {
-	status.bSupportsSynchronization2 = selected.Features13.synchronization2 == VK_TRUE;
 	status.bSupportsTimelineSemaphore = selected.Features12.timelineSemaphore == VK_TRUE;
 	status.bSupportsDynamicRendering = selected.Features13.dynamicRendering == VK_TRUE;
 	status.bSupportsSamplerAnisotropy = selected.Features.features.samplerAnisotropy == VK_TRUE;
@@ -217,7 +217,7 @@ void VulkanRhi::SelectPhysicalDevice() noexcept
 	std::vector<PhysicalDeviceCandidate> candidates = CollectEligibleDevices(devices);
 	if (candidates.empty())
 	{
-		Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, "No Vulkan 1.3 physical device exposes a graphics queue, scalar block layout and formatless storage-image reads and writes.");
+		Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, "No Vulkan 1.3 physical device exposes the required queues, timeline semaphores, synchronization2, scalar block layout, and formatless storage images.");
 	}
 
 	std::sort(candidates.begin(), candidates.end(), [](const PhysicalDeviceCandidate& lhs, const PhysicalDeviceCandidate& rhs) noexcept { return lhs.Score > rhs.Score; });

@@ -141,7 +141,6 @@ bool VulkanFrameSubmission::SubmitAndPresent(RhiCommandRecordingLease lease) noe
 		std::span(&lease, 1),
 		waits.GetTokens(),
 		waits.AcquireSemaphore,
-		VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
 		renderFinishedSemaphore);
 
 	return CompletePresentation(frameToken, renderFinishedSemaphore);

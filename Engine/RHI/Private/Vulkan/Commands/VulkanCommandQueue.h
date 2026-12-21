@@ -17,10 +17,9 @@ namespace spdlog
 
 struct VulkanQueueSubmission final
 {
-	std::span<const VkCommandBuffer> CommandBuffers;
+	std::span<const VkCommandBufferSubmitInfo> CommandBuffers;
 	std::span<const RhiSubmissionToken> WaitTokens;
 	VkSemaphore BinaryWaitSemaphore = VK_NULL_HANDLE;
-	VkPipelineStageFlags BinaryWaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
 	VkSemaphore BinarySignalSemaphore = VK_NULL_HANDLE;
 };
 
@@ -53,12 +52,8 @@ public:
 	VkSemaphore GetTimelineSemaphore() const noexcept;
 
 private:
-	struct NativeSubmission;
-
 	static std::uint64_t GetWaitTimeoutNanoseconds() noexcept;
-	bool ResolveWaitState(std::span<const RhiSubmissionToken> waitTokens, RhiSubmissionState& waitState) const noexcept;
-	void BuildNativeSubmission(const VulkanQueueSubmission& submission, const RhiSubmissionState& waitState, std::uint64_t submissionValue, NativeSubmission& nativeSubmission) const noexcept;
-	VkResult SubmitNative(const VkSubmitInfo& submission) noexcept;
+	RhiSubmissionState ResolveWaitState(std::span<const RhiSubmissionToken> waitTokens) const noexcept;
 
 	Threading::OwnerThread m_owner{"Vulkan command queue"};
 	VulkanRhi& m_rhi;

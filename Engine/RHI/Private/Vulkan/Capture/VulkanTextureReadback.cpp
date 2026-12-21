@@ -119,7 +119,8 @@ bool VulkanTextureReadback::SubmitReadback(PendingReadback& pending, RhiResource
 		sourceLifetime = m_memoryAllocator.RetainCoordinatorRecordingResource(source);
 	}
 
-	const VulkanQueueSubmission submission{.CommandBuffers = std::span<const VkCommandBuffer>(&pending.CommandBuffer, 1)};
+	const VkCommandBufferSubmitInfo commandBuffer{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = pending.CommandBuffer};
+	const VulkanQueueSubmission submission{.CommandBuffers = std::span(&commandBuffer, 1)};
 	pending.Submission = m_rhi.GetCommandQueue(ERhiQueueType::Graphics).Submit(submission);
 	if (sourceLifetime != nullptr)
 	{

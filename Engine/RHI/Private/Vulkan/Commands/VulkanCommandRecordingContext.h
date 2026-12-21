@@ -34,7 +34,6 @@ public:
 		std::span<RhiCommandRecordingLease> leases,
 		std::span<const RhiSubmissionToken> waitTokens = {},
 		VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
-		VkPipelineStageFlags binaryWaitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
 		VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
 
 private:

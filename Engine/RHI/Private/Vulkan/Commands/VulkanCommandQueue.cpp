@@ -13,18 +13,15 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogVulkanCommandQueue, "RHI.Vulkan.Queue");
 
-struct VulkanCommandQueue::NativeSubmission final
+static VkSemaphoreSubmitInfo SemaphoreSubmission(VkSemaphore semaphore, std::uint64_t value = 0) noexcept
 {
-	std::array<VkSemaphore, RhiQueueTypeCount + 1> WaitSemaphores;
-	std::array<std::uint64_t, RhiQueueTypeCount + 1> WaitValues;
-	std::array<VkPipelineStageFlags, RhiQueueTypeCount + 1> WaitStages;
-	std::array<VkSemaphore, 2> SignalSemaphores;
-	std::array<std::uint64_t, 2> SignalValues;
-	VkTimelineSemaphoreSubmitInfo TimelineInfo = {};
-	VkSubmitInfo SubmitInfo = {};
-	std::uint32_t WaitCount = 0;
-	std::uint32_t SignalCount = 0;
-};
+	return {
+		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+		.semaphore = semaphore,
+		.value = value,
+		.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT
+	};
+}
 
 std::uint64_t VulkanCommandQueue::GetWaitTimeoutNanoseconds() noexcept
 {
@@ -65,33 +62,53 @@ RhiSubmissionToken VulkanCommandQueue::Submit(const VulkanQueueSubmission& submi
 		return {};
 	}
 
-	RhiSubmissionState waitState;
-	if (!ResolveWaitState(submission.WaitTokens, waitState))
+	const RhiSubmissionState waitState = ResolveWaitState(submission.WaitTokens);
+	std::array<VkSemaphoreSubmitInfo, RhiQueueTypeCount + 1> waits;
+	std::uint32_t waitCount = 0;
+	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		return {};
+		const auto queue = static_cast<ERhiQueueType>(queueIndex);
+		const auto token = waitState.GetToken(queue);
+		if (token.IsValid())
+		{
+			waits[waitCount++] = SemaphoreSubmission(m_rhi.GetCommandQueue(queue).GetTimelineSemaphore(), token.Value);
+		}
+	}
+	if (submission.BinaryWaitSemaphore != VK_NULL_HANDLE)
+	{
+		waits[waitCount++] = SemaphoreSubmission(submission.BinaryWaitSemaphore);
 	}
 
 	const std::uint64_t submissionValue = m_nextSubmissionValue++;
-	NativeSubmission nativeSubmission;
-	BuildNativeSubmission(submission, waitState, submissionValue, nativeSubmission);
-
-	const VkResult submitResult = SubmitNative(nativeSubmission.SubmitInfo);
-	if (!VulkanResult::Succeeded(submitResult))
-	{
+	const std::array signals{
+		SemaphoreSubmission(m_timelineSemaphore, submissionValue),
+		SemaphoreSubmission(submission.BinarySignalSemaphore)
+	};
+	const VkSubmitInfo2 native{
+		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
+		.waitSemaphoreInfoCount = waitCount,
+		.pWaitSemaphoreInfos = waits.data(),
+		.commandBufferInfoCount = static_cast<std::uint32_t>(submission.CommandBuffers.size()),
+		.pCommandBufferInfos = submission.CommandBuffers.data(),
+		.signalSemaphoreInfoCount = submission.BinarySignalSemaphore != VK_NULL_HANDLE ? 2u : 1u,
+		.pSignalSemaphoreInfos = signals.data()
+	};
+	const VkResult result = vkQueueSubmit2(*m_nativeQueue, 1, &native, VK_NULL_HANDLE);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		VulkanGpuCrash::ObserveLoss(m_rhi, m_queueType, submitResult);
-#endif
-		const auto failureMessage = VulkanResult::FormatFailure("vkQueueSubmit", submitResult);
-		Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, failureMessage);
-		return {};
+	if (result == VK_ERROR_DEVICE_LOST)
+	{
+		VulkanGpuCrash::ObserveLoss(m_rhi, m_queueType, result);
 	}
+#endif
+	VulkanResult::RequireSuccess(result, "vkQueueSubmit2", LogVulkanCommandQueue);
 
 	m_lastSubmittedValue = submissionValue;
 	return RhiSubmissionToken{.Queue = m_queueType, .Value = submissionValue};
 }
 
-bool VulkanCommandQueue::ResolveWaitState(std::span<const RhiSubmissionToken> waitTokens, RhiSubmissionState& waitState) const noexcept
+RhiSubmissionState VulkanCommandQueue::ResolveWaitState(std::span<const RhiSubmissionToken> waitTokens) const noexcept
 {
+	RhiSubmissionState waitState;
 	for (const RhiSubmissionToken token : waitTokens)
 	{
 		if (!token.IsValid() || token.Queue == m_queueType)
@@ -101,67 +118,10 @@ bool VulkanCommandQueue::ResolveWaitState(std::span<const RhiSubmissionToken> wa
 		if (!m_rhi.GetCommandQueue(token.Queue).HasSubmitted(token.Value))
 		{
 			Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, "Submit rejected a wait for an unsubmitted queue value");
-			return false;
 		}
-
 		waitState.MarkUsed(token);
 	}
-
-	return true;
-}
-
-void VulkanCommandQueue::BuildNativeSubmission(const VulkanQueueSubmission& submission, const RhiSubmissionState& waitState, std::uint64_t submissionValue, NativeSubmission& nativeSubmission)
-    const noexcept
-{
-	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
-	{
-		const ERhiQueueType waitQueueType = static_cast<ERhiQueueType>(queueIndex);
-		const RhiSubmissionToken token = waitState.GetToken(waitQueueType);
-		if (!token.IsValid())
-		{
-			continue;
-		}
-
-		nativeSubmission.WaitSemaphores[nativeSubmission.WaitCount] = m_rhi.GetCommandQueue(waitQueueType).GetTimelineSemaphore();
-		nativeSubmission.WaitValues[nativeSubmission.WaitCount] = token.Value;
-		nativeSubmission.WaitStages[nativeSubmission.WaitCount] = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
-		++nativeSubmission.WaitCount;
-	}
-	if (submission.BinaryWaitSemaphore != VK_NULL_HANDLE)
-	{
-		nativeSubmission.WaitSemaphores[nativeSubmission.WaitCount] = submission.BinaryWaitSemaphore;
-		nativeSubmission.WaitValues[nativeSubmission.WaitCount] = 0;
-		nativeSubmission.WaitStages[nativeSubmission.WaitCount] = submission.BinaryWaitStage;
-		++nativeSubmission.WaitCount;
-	}
-
-	nativeSubmission.SignalSemaphores = {m_timelineSemaphore, submission.BinarySignalSemaphore};
-	nativeSubmission.SignalValues = {submissionValue, 0};
-	nativeSubmission.SignalCount = submission.BinarySignalSemaphore != VK_NULL_HANDLE ? 2u : 1u;
-
-	nativeSubmission.TimelineInfo = VkTimelineSemaphoreSubmitInfo{
-	    .sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO,
-	    .pNext = nullptr,
-	    .waitSemaphoreValueCount = nativeSubmission.WaitCount,
-	    .pWaitSemaphoreValues = nativeSubmission.WaitCount != 0 ? nativeSubmission.WaitValues.data() : nullptr,
-	    .signalSemaphoreValueCount = nativeSubmission.SignalCount,
-	    .pSignalSemaphoreValues = nativeSubmission.SignalValues.data()};
-
-	nativeSubmission.SubmitInfo = VkSubmitInfo{
-	    .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-	    .pNext = &nativeSubmission.TimelineInfo,
-	    .waitSemaphoreCount = nativeSubmission.WaitCount,
-	    .pWaitSemaphores = nativeSubmission.WaitCount != 0 ? nativeSubmission.WaitSemaphores.data() : nullptr,
-	    .pWaitDstStageMask = nativeSubmission.WaitCount != 0 ? nativeSubmission.WaitStages.data() : nullptr,
-	    .commandBufferCount = static_cast<std::uint32_t>(submission.CommandBuffers.size()),
-	    .pCommandBuffers = submission.CommandBuffers.data(),
-	    .signalSemaphoreCount = nativeSubmission.SignalCount,
-	    .pSignalSemaphores = nativeSubmission.SignalSemaphores.data()};
-}
-
-VkResult VulkanCommandQueue::SubmitNative(const VkSubmitInfo& submission) noexcept
-{
-	return vkQueueSubmit(*m_nativeQueue, 1, &submission, VK_NULL_HANDLE);
+	return waitState;
 }
 
 VkResult VulkanCommandQueue::Present(const VkPresentInfoKHR& presentInfo) noexcept
