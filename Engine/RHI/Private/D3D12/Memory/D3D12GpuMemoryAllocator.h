@@ -102,5 +102,4 @@ private:
 
 	Threading::OwnerThread m_owner{"D3D12 GPU memory allocator"};
 	std::unique_ptr<Impl> m_impl;
-	std::unique_ptr<class D3D12RecordingResourceTable> m_recordingResources;
 };

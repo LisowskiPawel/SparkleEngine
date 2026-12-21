@@ -8,13 +8,14 @@
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 
 #include "Core/Public/Formatting/HexFormat.h"
-#include "D3D12/Memory/D3D12RecordingResourceTable.h"
+#include "Memory/RhiRecordingResourceSnapshot.h"
 #include "D3D12/Memory/D3D12MemoryUsage.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <D3D12MemAlloc.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -28,12 +29,12 @@ struct D3D12GpuMemoryAllocator::Impl
 	Microsoft::WRL::ComPtr<D3D12MA::Allocator> allocator;
 	mutable std::mutex recordsMutex;
 	std::vector<D3D12GpuAllocationRecord*> liveRecords;
+	std::atomic<std::shared_ptr<const RhiRecordingResourceSnapshot>> recordingResources;
 	std::vector<D3D12GpuHeapRecord*> liveHeapRecords;
 };
 
 D3D12GpuMemoryAllocator::D3D12GpuMemoryAllocator(IDXGIAdapter* adapter, ID3D12Device* device) noexcept :
-	m_impl(std::make_unique<Impl>()),
-	m_recordingResources(std::make_unique<D3D12RecordingResourceTable>())
+	m_impl(std::make_unique<Impl>())
 {
 	if (adapter == nullptr || device == nullptr)
 	{
@@ -345,18 +346,29 @@ D3D12GpuAllocationRecord* D3D12GpuMemoryAllocator::FindAllocationRecord(ID3D12Re
 void D3D12GpuMemoryAllocator::PublishRecordingReadView() noexcept
 {
 	m_owner.AssertAccess();
-	m_recordingResources->Publish(m_impl->liveRecords);
+	auto snapshot = std::make_shared<RhiRecordingResourceSnapshot>(m_impl->liveRecords.size());
+	for (D3D12GpuAllocationRecord* record : m_impl->liveRecords)
+	{
+		if (record != nullptr && !record->bPendingRelease && record->Resource != nullptr)
+		{
+			snapshot->Add(RhiResourceHandle{record->Resource.Get()}, record->RecordingLifetime);
+		}
+	}
+	snapshot->SortByHandle();
+	m_impl->recordingResources.store(std::move(snapshot), std::memory_order_release);
 }
 
 void D3D12GpuMemoryAllocator::ClearRecordingReadView() noexcept
 {
 	m_owner.AssertAccess();
-	m_recordingResources->Publish(std::span<D3D12GpuAllocationRecord* const>{});
+	m_impl->recordingResources.store(nullptr, std::memory_order_release);
 }
 
 RhiRecordingResourceLifetime* D3D12GpuMemoryAllocator::RetainRecordingResource(RhiResourceHandle resource) const noexcept
 {
-	return m_recordingResources->Retain(resource);
+	const auto snapshot = m_impl->recordingResources.load(std::memory_order_acquire);
+	const auto* entry = snapshot ? snapshot->Find(resource) : nullptr;
+	return entry ? entry->Lifetime->Retain() : nullptr;
 }
 
 RhiRecordingResourceLifetime* D3D12GpuMemoryAllocator::RetainCoordinatorRecordingResource(RhiResourceHandle resource) const noexcept

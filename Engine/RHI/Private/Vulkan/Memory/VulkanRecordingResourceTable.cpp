@@ -1,45 +1,33 @@
 #include "Vulkan/Memory/VulkanRecordingResourceTable.h"
 
+#include "Memory/RhiRecordingResourceSnapshot.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 
 #include <algorithm>
-#include <cassert>
 #include <iterator>
+#include <tuple>
 #include <vector>
-
-struct VulkanRecordingResourceTable::ResourceEntry final
-{
-	std::uintptr_t ResourceHandleValue = 0;
-	VulkanGpuAllocationRecord* Record = nullptr;
-	std::size_t PublicationOrder = 0;
-};
 
 struct VulkanRecordingResourceTable::AddressEntry final
 {
-	VkDeviceAddress LookupAddress = 0;
-	std::size_t ResourceIndex = 0;
-	std::size_t PublicationOrder = 0;
+	VkDeviceAddress Address;
+	std::size_t ResourceIndex;
 };
 
 struct VulkanRecordingResourceTable::ReadView final
 {
-	~ReadView() noexcept;
-
-	std::vector<ResourceEntry> ResourcesByHandle;
-	std::vector<AddressEntry> ResourcesByExactAddress;
-	std::vector<AddressEntry> ResourcesByBufferAddress;
-};
-
-VulkanRecordingResourceTable::ReadView::~ReadView() noexcept
-{
-	for (const ResourceEntry& entry : ResourcesByHandle)
+	explicit ReadView(std::size_t capacity) : Resources(capacity)
 	{
-		if (entry.Record != nullptr)
-		{
-			entry.Record->RecordingLifetime.Release();
-		}
+		Records.reserve(capacity);
+		ExactAddresses.reserve(capacity);
+		BufferAddresses.reserve(capacity);
 	}
-}
+
+	RhiRecordingResourceSnapshot Resources;
+	std::vector<const VulkanGpuAllocationRecord*> Records;
+	std::vector<AddressEntry> ExactAddresses;
+	std::vector<AddressEntry> BufferAddresses;
+};
 
 VulkanRecordingResourceTable::VulkanRecordingResourceTable() noexcept = default;
 VulkanRecordingResourceTable::~VulkanRecordingResourceTable() noexcept = default;
@@ -52,168 +40,97 @@ void VulkanRecordingResourceTable::Publish(std::span<VulkanGpuAllocationRecord* 
 
 bool VulkanRecordingResourceTable::Resolve(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept
 {
-	const std::shared_ptr<const ReadView> readView = m_readView.load(std::memory_order_acquire);
-	if (readView == nullptr)
+	const auto readView = m_readView.load(std::memory_order_acquire);
+	const auto* entry = readView ? readView->Resources.Find(resource) : nullptr;
+	if (!entry)
 	{
 		return false;
 	}
-
-	const ResourceEntry* const entry = FindResourceEntry(*readView, resource);
-	if (entry == nullptr)
-	{
-		return false;
-	}
-
-	outResource = entry->Record->Native;
+	outResource = readView->Records[entry->ResourceIndex]->Native;
 	return true;
 }
 
 bool VulkanRecordingResourceTable::Resolve(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept
 {
-	if (address == 0)
-	{
-		return false;
-	}
-	const std::shared_ptr<const ReadView> readView = m_readView.load(std::memory_order_acquire);
-	if (readView == nullptr)
+	const auto readView = m_readView.load(std::memory_order_acquire);
+	if (!readView || address == 0)
 	{
 		return false;
 	}
 
 	const RhiResourceHandle handle{.Value = reinterpret_cast<void*>(address)};
-	const ResourceEntry* entry = FindResourceEntry(*readView, handle);
-	if (entry == nullptr)
+	const auto* entry = readView->Resources.Find(handle);
+	const auto* record = entry ? readView->Records[entry->ResourceIndex] : FindExactAddress(*readView, address);
+	if (!record)
 	{
-		entry = FindExactAddress(*readView, address);
+		record = FindBufferAddress(*readView, address);
 	}
-	if (entry == nullptr)
-	{
-		entry = FindBufferAddress(*readView, address);
-	}
-	if (entry == nullptr)
+	if (!record)
 	{
 		return false;
 	}
-
-	outResource = entry->Record->Native;
+	outResource = record->Native;
 	return true;
 }
 
 RhiRecordingResourceLifetime* VulkanRecordingResourceTable::Retain(RhiResourceHandle resource) const noexcept
 {
-	const std::shared_ptr<const ReadView> readView = m_readView.load(std::memory_order_acquire);
-	if (readView == nullptr)
-	{
-		return {};
-	}
-
-	const ResourceEntry* const entry = FindResourceEntry(*readView, resource);
-	return entry != nullptr ? entry->Record->RecordingLifetime.Retain() : nullptr;
+	const auto readView = m_readView.load(std::memory_order_acquire);
+	const auto* entry = readView ? readView->Resources.Find(resource) : nullptr;
+	return entry ? entry->Lifetime->Retain() : nullptr;
 }
 
 std::shared_ptr<VulkanRecordingResourceTable::ReadView> VulkanRecordingResourceTable::BuildReadView(std::span<VulkanGpuAllocationRecord* const> records)
 {
-	auto readView = std::make_shared<ReadView>();
-	readView->ResourcesByHandle.reserve(records.size());
-	readView->ResourcesByExactAddress.reserve(records.size());
-	readView->ResourcesByBufferAddress.reserve(records.size());
-
-	CollectPublishedResources(records, *readView);
-	std::ranges::sort(readView->ResourcesByHandle, {}, &ResourceEntry::ResourceHandleValue);
-
-	BuildAddressProjections(*readView);
-	std::ranges::sort(readView->ResourcesByExactAddress, &AddressEntryPrecedes);
-	std::ranges::sort(readView->ResourcesByBufferAddress, &AddressEntryPrecedes);
+	auto readView = std::make_shared<ReadView>(records.size());
+	for (VulkanGpuAllocationRecord* record : records)
+	{
+		if (!record || record->bPendingRelease)
+		{
+			continue;
+		}
+		const auto index = readView->Records.size();
+		readView->Records.push_back(record);
+		readView->Resources.Add(GetVulkanResourceHandle(*record), record->RecordingLifetime, index);
+		if (const auto address = record->Native.DeviceAddress)
+		{
+			readView->ExactAddresses.push_back({address, index});
+		}
+		if (const auto address = record->Native.BufferDeviceAddress)
+		{
+			readView->BufferAddresses.push_back({address, index});
+		}
+	}
+	readView->Resources.SortByHandle();
+	const auto addressOrder = [](const AddressEntry& entry) { return std::tie(entry.Address, entry.ResourceIndex); };
+	std::ranges::sort(readView->ExactAddresses, {}, addressOrder);
+	std::ranges::sort(readView->BufferAddresses, {}, addressOrder);
 	return readView;
 }
 
-void VulkanRecordingResourceTable::CollectPublishedResources(std::span<VulkanGpuAllocationRecord* const> records, ReadView& readView)
+const VulkanGpuAllocationRecord* VulkanRecordingResourceTable::FindExactAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept
 {
-	std::size_t publicationOrder = 0;
-	for (VulkanGpuAllocationRecord* record : records)
-	{
-		if (record == nullptr || record->bPendingRelease)
-		{
-			continue;
-		}
-
-		record->RecordingLifetime.Retain();
-		const auto handle = GetVulkanResourceHandle(*record);
-		readView.ResourcesByHandle.push_back({reinterpret_cast<std::uintptr_t>(handle.Value), record, publicationOrder++});
-	}
+	const auto found = std::ranges::lower_bound(readView.ExactAddresses, address, {}, &AddressEntry::Address);
+	return found != readView.ExactAddresses.end() && found->Address == address ? readView.Records[found->ResourceIndex] : nullptr;
 }
 
-void VulkanRecordingResourceTable::BuildAddressProjections(ReadView& readView)
+const VulkanGpuAllocationRecord* VulkanRecordingResourceTable::FindBufferAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept
 {
-	for (std::size_t resourceIndex = 0; resourceIndex < readView.ResourcesByHandle.size(); ++resourceIndex)
-	{
-		const ResourceEntry& resourceEntry = readView.ResourcesByHandle[resourceIndex];
-		const auto& resource = resourceEntry.Record->Native;
-		if (resource.BufferDeviceAddress != 0)
-		{
-			readView.ResourcesByBufferAddress.push_back(
-				AddressEntry{.LookupAddress = resource.BufferDeviceAddress, .ResourceIndex = resourceIndex, .PublicationOrder = resourceEntry.PublicationOrder});
-		}
-		if (resource.DeviceAddress != 0)
-		{
-			readView.ResourcesByExactAddress.push_back(AddressEntry{.LookupAddress = resource.DeviceAddress, .ResourceIndex = resourceIndex, .PublicationOrder = resourceEntry.PublicationOrder});
-		}
-	}
-}
-
-const VulkanRecordingResourceTable::ResourceEntry* VulkanRecordingResourceTable::FindResourceEntry(const ReadView& readView, RhiResourceHandle resource) noexcept
-{
-	if (!resource)
+	const auto after = std::ranges::upper_bound(readView.BufferAddresses, address, {}, &AddressEntry::Address);
+	if (after == readView.BufferAddresses.begin())
 	{
 		return nullptr;
 	}
 
-	const std::uintptr_t resourceValue = reinterpret_cast<std::uintptr_t>(resource.Value);
-	const auto found = std::ranges::lower_bound(readView.ResourcesByHandle, resourceValue, {}, &ResourceEntry::ResourceHandleValue);
-	return found != readView.ResourcesByHandle.end() && found->ResourceHandleValue == resourceValue ? &*found : nullptr;
-}
-
-const VulkanRecordingResourceTable::ResourceEntry* VulkanRecordingResourceTable::FindExactAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept
-{
-	const auto found = std::ranges::lower_bound(readView.ResourcesByExactAddress, address, {}, &AddressEntry::LookupAddress);
-	const bool bExactAddressFound = found != readView.ResourcesByExactAddress.end() && found->LookupAddress == address;
-	const bool bResourceIndexValid = bExactAddressFound && found->ResourceIndex < readView.ResourcesByHandle.size();
-	return bResourceIndexValid ? &readView.ResourcesByHandle[found->ResourceIndex] : nullptr;
-}
-
-const VulkanRecordingResourceTable::ResourceEntry* VulkanRecordingResourceTable::FindBufferAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept
-{
-	const auto after = std::ranges::upper_bound(readView.ResourcesByBufferAddress, address, {}, &AddressEntry::LookupAddress);
-	if (after == readView.ResourcesByBufferAddress.begin())
+	const auto baseAddress = std::prev(after)->Address;
+	const auto firstAtBase = std::ranges::lower_bound(readView.BufferAddresses, baseAddress, {}, &AddressEntry::Address);
+	for (auto candidate = firstAtBase; candidate != after; ++candidate)
 	{
-		return nullptr;
-	}
-
-	const VkDeviceAddress baseAddress = std::prev(after)->LookupAddress;
-	const auto firstAtBase = std::ranges::lower_bound(readView.ResourcesByBufferAddress, baseAddress, {}, &AddressEntry::LookupAddress);
-	for (auto candidate = firstAtBase; candidate != after && candidate->LookupAddress == baseAddress; ++candidate)
-	{
-		if (candidate->ResourceIndex >= readView.ResourcesByHandle.size())
+		const auto* record = readView.Records[candidate->ResourceIndex];
+		if (address - baseAddress < record->Native.ResourceSizeInBytes)
 		{
-			continue;
-		}
-
-		const ResourceEntry& resource = readView.ResourcesByHandle[candidate->ResourceIndex];
-		if (address - baseAddress < resource.Record->Native.ResourceSizeInBytes)
-		{
-			return &resource;
+			return record;
 		}
 	}
-
 	return nullptr;
-}
-
-bool VulkanRecordingResourceTable::AddressEntryPrecedes(const AddressEntry& left, const AddressEntry& right) noexcept
-{
-	if (left.LookupAddress != right.LookupAddress)
-	{
-		return left.LookupAddress < right.LookupAddress;
-	}
-
-	return left.PublicationOrder < right.PublicationOrder;
 }

@@ -30,17 +30,12 @@ private:
 	bool Resolve(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept;
 	RhiRecordingResourceLifetime* Retain(RhiResourceHandle resource) const noexcept;
 
-	struct ResourceEntry;
 	struct AddressEntry;
 	struct ReadView;
 
 	static std::shared_ptr<ReadView> BuildReadView(std::span<VulkanGpuAllocationRecord* const> records);
-	static void CollectPublishedResources(std::span<VulkanGpuAllocationRecord* const> records, ReadView& readView);
-	static void BuildAddressProjections(ReadView& readView);
-	static const ResourceEntry* FindResourceEntry(const ReadView& readView, RhiResourceHandle resource) noexcept;
-	static const ResourceEntry* FindExactAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept;
-	static const ResourceEntry* FindBufferAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept;
-	static bool AddressEntryPrecedes(const AddressEntry& left, const AddressEntry& right) noexcept;
+	static const VulkanGpuAllocationRecord* FindExactAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept;
+	static const VulkanGpuAllocationRecord* FindBufferAddress(const ReadView& readView, RhiGpuVirtualAddress address) noexcept;
 
 	std::atomic<std::shared_ptr<const ReadView>> m_readView;
 };
