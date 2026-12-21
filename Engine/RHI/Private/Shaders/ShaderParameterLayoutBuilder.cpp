@@ -118,11 +118,11 @@ PassParameterLayout BuildShaderPipelineParameterLayout(std::span<const ShaderReg
 	PassParameterLayout layout(debugName.c_str());
 	for (std::uint32_t category = 0; category < 3; ++category)
 	{
-		for (const ParameterLayoutEntry& entry : entries)
+		for (ParameterLayoutEntry& entry : entries)
 		{
 			if (Category(entry.Parameter) == category)
 			{
-				layout.AddParameter(entry.Parameter);
+				layout.AddParameter(std::move(entry.Parameter));
 			}
 		}
 	}

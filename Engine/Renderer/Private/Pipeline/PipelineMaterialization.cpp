@@ -8,8 +8,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "RHI/Public/Core/RhiBackendSelection.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/ResolvedShader.h"
 
 #include <format>
 #include <string>
@@ -48,22 +47,6 @@ void PipelineMaterialization::ValidateShaderCapabilities(RenderHardwareInterface
 	{
 		const std::string message = std::format("Shader '{}' requires float64 arithmetic, but backend '{}' does not support it.", shaderName, RhiBackendApiToString(capabilities.BackendApi));
 		throw Diagnostics::Error(message);
-	}
-}
-
-void PipelineMaterialization::ValidateResolvedShader(
-    RenderHardwareInterface& renderHardwareInterface,
-    const ShaderRegistrationDesc& registration,
-    const ResolvedShader& shader,
-    const PassParameterLayout& parameterLayout)
-{
-	PipelineMaterialization::ValidateShaderCapabilities(renderHardwareInterface, registration.ShaderName, shader);
-	const bool bStageOrFeaturesMismatch = shader.Entry->Stage != registration.Stage || shader.Entry->Features != registration.Features;
-	const bool bShaderContractMismatch = bStageOrFeaturesMismatch || shader.Entry->ParameterSignature != BuildShaderParameterSignature(parameterLayout);
-
-	if (bShaderContractMismatch)
-	{
-		throw Diagnostics::Error(std::format("Shader '{}' map metadata does not match its registered contract.", registration.ShaderName));
 	}
 }
 

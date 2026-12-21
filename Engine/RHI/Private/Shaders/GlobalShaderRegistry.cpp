@@ -1,6 +1,7 @@
 #include "Shaders/Authoring/GlobalShader.h"
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 static std::vector<ShaderRegistrationDesc>& MutableGlobalShaderRegistrations()
@@ -13,9 +14,9 @@ static const std::vector<ShaderRegistrationDesc>& GlobalShaderRegistrationSnapsh
 {
 	static const std::vector<ShaderRegistrationDesc> registrations = []
 	{
-		std::vector<ShaderRegistrationDesc> snapshot = MutableGlobalShaderRegistrations();
-		std::ranges::sort(snapshot, [](const ShaderRegistrationDesc& left, const ShaderRegistrationDesc& right) { return left.TypeId < right.TypeId; });
-		return snapshot;
+		auto& startup = MutableGlobalShaderRegistrations();
+		std::ranges::sort(startup, {}, &ShaderRegistrationDesc::TypeId);
+		return std::move(startup);
 	}();
 
 	return registrations;

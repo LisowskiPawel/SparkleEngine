@@ -21,7 +21,6 @@
 #include <map>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 
 namespace RenderPassRuntimeStorage
@@ -66,7 +65,7 @@ namespace RenderPassRuntimeStorage
 		std::map<std::pair<ShaderTypeId, ShaderTypeId>, std::unique_ptr<RasterRuntime>> Raster;
 		std::vector<RayRuntime> RayTracing;
 
-		ResolvedShader Resolve(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& registration, const PassParameterLayout& layout) const;
+		ResolvedShader Resolve(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& registration) const;
 		std::unique_ptr<ComputeRuntime> CreateCompute(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& registration) const;
 		std::unique_ptr<RasterRuntime> CreateRaster(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel) const;
 		const RayTracingPipelineRuntime& AddRayTracing(RenderHardwareInterface& hardware, const RayTracingPipelineComposition& composition);
@@ -82,10 +81,10 @@ namespace RenderPassRuntimeStorage
 		return *Variants.emplace_back(request, PipelineMaterialization::CreateGraphicsPipeline(hardware, desc)).Pipeline;
 	}
 
-	ResolvedShader ShaderGeneration::Resolve(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& registration, const PassParameterLayout& layout) const
+	ResolvedShader ShaderGeneration::Resolve(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& registration) const
 	{
 		const auto shader = ResolvedShader::Resolve(Map, Library, registration.TypeId, Target);
-		PipelineMaterialization::ValidateResolvedShader(hardware, registration, shader, layout);
+		PipelineMaterialization::ValidateShaderCapabilities(hardware, registration.ShaderName, shader);
 		return shader;
 	}
 
@@ -93,7 +92,7 @@ namespace RenderPassRuntimeStorage
 	{
 		auto runtime = std::make_unique<ComputeRuntime>();
 		runtime->ParameterLayout = BuildShaderParameterLayout(registration);
-		const auto shader = Resolve(hardware, registration, runtime->ParameterLayout);
+		const auto shader = Resolve(hardware, registration);
 		const std::wstring name = Strings::ToWide(registration.ShaderName);
 		runtime->BindingLayout = PipelineMaterialization::CreateBindingLayout(hardware, runtime->ParameterLayout, std::span(&shader, 1), false, name.c_str());
 		const ComputePipelineDesc desc{.BindingLayout = runtime->BindingLayout.get(), .ComputeShader = &shader, .DebugName = name.c_str()};
@@ -106,7 +105,7 @@ namespace RenderPassRuntimeStorage
 		const ShaderRegistrationDesc* registrations[]{&vertex, &pixel};
 		auto runtime = std::make_unique<RasterRuntime>();
 		runtime->ParameterLayout = BuildShaderPipelineParameterLayout(registrations);
-		runtime->Shaders = {Resolve(hardware, vertex, BuildShaderParameterLayout(vertex)), Resolve(hardware, pixel, BuildShaderParameterLayout(pixel))};
+		runtime->Shaders = {Resolve(hardware, vertex), Resolve(hardware, pixel)};
 		const std::wstring name = Strings::ToWide(vertex.ShaderName);
 		runtime->BindingLayout = PipelineMaterialization::CreateBindingLayout(hardware, runtime->ParameterLayout, runtime->Shaders, true, name.c_str());
 		return runtime;
@@ -288,13 +287,14 @@ std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> RenderPassRuntimeCac
 
 void RenderPassRuntimeCache::ValidateGenerationContracts(const RenderPassRuntimeStorage::ShaderGeneration& generation)
 {
-	std::unordered_set<ShaderTypeId> registeredShaderTypes;
+	ShaderTypeId previousType = 0;
 	for (const ShaderRegistrationDesc& registration : GlobalShaderRegistry::GetRegistrations())
 	{
-		if (registration.TypeId == 0 || !registeredShaderTypes.insert(registration.TypeId).second)
+		if (registration.TypeId <= previousType)
 		{
 			throw Diagnostics::Error("Renderer shader registration catalog contains an invalid or duplicate shader type.");
 		}
+		previousType = registration.TypeId;
 
 		const GlobalShaderMapEntry* const entry = generation.Map.Find(registration.TypeId, generation.Target);
 		if (entry == nullptr)
@@ -302,24 +302,15 @@ void RenderPassRuntimeCache::ValidateGenerationContracts(const RenderPassRuntime
 			throw Diagnostics::Error(std::format("Shader '{}' is missing from the active-target global shader map.", registration.ShaderName));
 		}
 
-		const PassParameterLayout parameterLayout = BuildShaderParameterLayout(registration);
-		const std::uint64_t expectedParameterSignature = BuildShaderParameterSignature(parameterLayout);
-		const bool bShaderNameMatches = generation.Map.ResolveString(entry->ShaderName) == registration.ShaderName;
-		const bool bEntryPointMatches = bShaderNameMatches && generation.Map.ResolveString(entry->EntryPoint) == registration.EntryPoint;
-		const bool bShaderMetadataMatchesStage = bEntryPointMatches && entry->Stage == registration.Stage;
-		const bool bShaderMetadataMatches = bShaderMetadataMatchesStage && (entry->Features == registration.Features);
-
-		const bool bRayTracingContractMatches = entry->GetRayTracingMetadata() == registration.RayTracing;
-		const bool bParameterSignatureMatches = entry->ParameterSignature == expectedParameterSignature;
-		if (!bShaderMetadataMatches || !bRayTracingContractMatches || !bParameterSignatureMatches)
+		const auto expectedSignature = BuildShaderParameterSignature(BuildShaderParameterLayout(registration));
+		const bool bIdentityMatches = generation.Map.ResolveString(entry->ShaderName) == registration.ShaderName
+		    && generation.Map.ResolveString(entry->EntryPoint) == registration.EntryPoint;
+		const bool bMetadataMatches = entry->Stage == registration.Stage && entry->Features == registration.Features
+		    && entry->GetRayTracingMetadata() == registration.RayTracing;
+		if (!bIdentityMatches || !bMetadataMatches || entry->ParameterSignature != expectedSignature)
 		{
-			const std::string message = std::format(
-				"Shader '{}' map entry does not match its registered contract (parameter signature map={:016X}, runtime={:016X}).",
-				registration.ShaderName,
-				entry->ParameterSignature,
-				expectedParameterSignature);
-
-			throw Diagnostics::Error(message);
+			throw Diagnostics::Error(std::format(
+			    "Shader '{}' map entry does not match its registered contract (parameter signature map={:016X}, runtime={:016X}).", registration.ShaderName, entry->ParameterSignature, expectedSignature));
 		}
 	}
 }
