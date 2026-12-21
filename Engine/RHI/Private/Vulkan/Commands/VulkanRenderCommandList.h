@@ -91,13 +91,18 @@ public:
 private:
 	friend class VulkanCommandRecordingContext;
 
+	struct RecordedDescriptorSet final
+	{
+		VkDescriptorSet Handle = VK_NULL_HANDLE;
+		bool bDirty = false;
+		bool bBound = false;
+	};
+
 	struct ShaderBindingState final
 	{
 		const VulkanBindingLayout* Layout = nullptr;
 		VkPipelineLayout PipelineLayout = VK_NULL_HANDLE;
-		std::vector<VkDescriptorSet> DescriptorSets;
-		std::vector<bool> DirtyDescriptorSets;
-		std::vector<bool> BoundDescriptorSets;
+		std::vector<RecordedDescriptorSet> DescriptorSets;
 	};
 
 	void SetRhi(const VulkanRhi* rhi) noexcept { m_rhi = rhi; }
@@ -131,19 +136,10 @@ private:
 	bool ResolveAddress(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept;
 	void WriteAccelerationStructureBinding(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiResourceHandle resource) noexcept;
 	void EndDynamicRenderingIfNeeded() noexcept;
-	VkDescriptorSet EnsureDescriptorSet(const VulkanBindingLayout* layout, std::uint32_t setIndex, std::vector<VkDescriptorSet>& descriptorSets, std::vector<bool>& boundSets) noexcept;
-	void BindDescriptorSet(VkPipelineBindPoint bindPoint, VkPipelineLayout pipelineLayout, std::uint32_t setIndex, VkDescriptorSet descriptorSet) noexcept;
+	RecordedDescriptorSet* PrepareDescriptorSet(ShaderBindingState& state, std::uint32_t setIndex) noexcept;
 	void CopyDescriptorSet(const VulkanBindingLayout* layout, std::uint32_t setIndex, VkDescriptorSet sourceSet, VkDescriptorSet destinationSet) noexcept;
-	void MarkDescriptorSetDirty(std::uint32_t setIndex, std::vector<bool>& dirtySets) noexcept;
 	ShaderBindingState& GetShaderBindingState(ERhiBindPoint bindPoint) noexcept;
-	static void InitializeShaderBindingState(const VulkanBindingLayout& layout, ShaderBindingState& state);
-	static void ReserveShaderBindingState(ShaderBindingState& state, std::size_t descriptorSetCount);
-	static void ClearShaderBindingDescriptors(ShaderBindingState& state) noexcept;
 	static void ResetShaderBindingState(ShaderBindingState& state) noexcept;
-	void BindShaderAccelerationStructure(ShaderBindingState& state, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept;
-	void BindShaderDescriptorTable(ShaderBindingState& state, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept;
-	void BindShaderDescriptorTable(ShaderBindingState& state, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept;
-	void SetShaderPushConstants(const ShaderBindingState& state, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept;
 	void FlushShaderDescriptorSets(VkPipelineBindPoint bindPoint, ShaderBindingState& state) noexcept;
 	void FlushGraphicsDescriptorSets() noexcept;
 	void FlushComputeDescriptorSets() noexcept;

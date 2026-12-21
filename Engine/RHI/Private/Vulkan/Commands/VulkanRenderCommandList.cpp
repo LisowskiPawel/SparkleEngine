@@ -11,9 +11,9 @@
 
 VulkanRenderCommandList::VulkanRenderCommandList()
 {
-	ReserveShaderBindingState(m_graphicsBindings, 8);
-	ReserveShaderBindingState(m_computeBindings, 8);
-	ReserveShaderBindingState(m_rayTracingBindings, 8);
+	m_graphicsBindings.DescriptorSets.reserve(8);
+	m_computeBindings.DescriptorSets.reserve(8);
+	m_rayTracingBindings.DescriptorSets.reserve(8);
 }
 
 VulkanRenderCommandList::~VulkanRenderCommandList() noexcept
@@ -40,9 +40,9 @@ void VulkanRenderCommandList::SetNativeCommandBuffer(VkCommandBuffer commandBuff
 	m_depthStencil = VK_NULL_HANDLE;
 	m_depthStencilAspectMask = 0;
 	m_bHasScissorRect = false;
-	ClearShaderBindingDescriptors(m_graphicsBindings);
-	ClearShaderBindingDescriptors(m_computeBindings);
-	ClearShaderBindingDescriptors(m_rayTracingBindings);
+	m_graphicsBindings.DescriptorSets.clear();
+	m_computeBindings.DescriptorSets.clear();
+	m_rayTracingBindings.DescriptorSets.clear();
 	m_debugEvents = debugEvents;
 }
 

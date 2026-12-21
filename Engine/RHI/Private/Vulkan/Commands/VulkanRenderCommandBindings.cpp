@@ -32,7 +32,9 @@ VulkanRenderCommandList::ShaderBindingState& VulkanRenderCommandList::GetShaderB
 
 void VulkanRenderCommandList::SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept
 {
-	InitializeShaderBindingState(static_cast<const VulkanBindingLayout&>(bindingLayout), GetShaderBindingState(bindPoint));
+	auto& state = GetShaderBindingState(bindPoint);
+	state.Layout = &static_cast<const VulkanBindingLayout&>(bindingLayout);
+	state.DescriptorSets.assign(state.Layout->GetDescriptorSetLayouts().size(), {});
 }
 
 void VulkanRenderCommandList::ResetBoundState() noexcept
@@ -64,35 +66,81 @@ bool VulkanRenderCommandList::BindConstantBuffer(ERhiBindPoint bindPoint, std::u
 		return false;
 	}
 
-	const auto set = binding->BindingPoint.Set;
-	const auto descriptorSet = EnsureDescriptorSet(state.Layout, set, state.DescriptorSets, state.BoundDescriptorSets);
-	if (descriptorSet == VK_NULL_HANDLE)
+	auto* descriptor = PrepareDescriptorSet(state, binding->BindingPoint.Set);
+	if (!descriptor || descriptor->Handle == VK_NULL_HANDLE)
 	{
 		return false;
 	}
-	m_descriptorAllocator->WriteBufferDescriptor(descriptorSet, *binding, buffer.buffer, buffer.offset, buffer.range);
-	MarkDescriptorSetDirty(set, state.DirtyDescriptorSets);
+	m_descriptorAllocator->WriteBufferDescriptor(descriptor->Handle, *binding, buffer.buffer, buffer.offset, buffer.range);
+	descriptor->bDirty = true;
 	return true;
 }
 
 void VulkanRenderCommandList::BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
 {
-	BindShaderAccelerationStructure(GetShaderBindingState(bindPoint), bindingIndex, resource);
+	auto& state = GetShaderBindingState(bindPoint);
+	const auto* binding = FindBindingByIndex(state.Layout, bindingIndex);
+	if (!binding || !m_descriptorAllocator)
+	{
+		return;
+	}
+	auto* descriptor = PrepareDescriptorSet(state, binding->BindingPoint.Set);
+	if (!descriptor)
+	{
+		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan command binding could not prepare its descriptor set.");
+	}
+	WriteAccelerationStructureBinding(descriptor->Handle, *binding, resource);
+	descriptor->bDirty = true;
 }
 
 void VulkanRenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept
 {
-	BindShaderDescriptorTable(GetShaderBindingState(bindPoint), bindingIndex, tableBinding);
+	auto& state = GetShaderBindingState(bindPoint);
+	const auto* binding = FindBindingByIndex(state.Layout, bindingIndex);
+	if (!binding || !m_descriptorAllocator)
+	{
+		return;
+	}
+	auto* descriptor = PrepareDescriptorSet(state, binding->BindingPoint.Set);
+	if (!descriptor)
+	{
+		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan command binding could not prepare its descriptor set.");
+	}
+	if (binding->Type != CompiledBindingType::ImmutableSampler)
+	{
+		m_descriptorAllocator->WriteDescriptorTable(descriptor->Handle, *binding, tableBinding);
+	}
+	descriptor->bDirty = true;
 }
 
 void VulkanRenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
 {
-	BindShaderDescriptorTable(GetShaderBindingState(bindPoint), bindingIndex, baseDescriptor);
+	auto& state = GetShaderBindingState(bindPoint);
+	const auto* binding = FindBindingByIndex(state.Layout, bindingIndex);
+	if (!binding || !m_descriptorAllocator)
+	{
+		return;
+	}
+	auto* descriptor = PrepareDescriptorSet(state, binding->BindingPoint.Set);
+	if (!descriptor)
+	{
+		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan command binding could not prepare its descriptor set.");
+	}
+	m_descriptorAllocator->WriteDescriptorHandle(descriptor->Handle, *binding, baseDescriptor);
+	descriptor->bDirty = true;
 }
 
 void VulkanRenderCommandList::SetPushConstants(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept
 {
-	SetShaderPushConstants(GetShaderBindingState(bindPoint), bindingIndex, num32BitValues, data, destOffsetIn32BitValues);
+	const auto& state = GetShaderBindingState(bindPoint);
+	const CompiledBinding* const binding = FindBindingByIndex(state.Layout, bindingIndex);
+	if (state.PipelineLayout == VK_NULL_HANDLE || binding == nullptr || data == nullptr || num32BitValues == 0)
+	{
+		return;
+	}
+
+	const VkShaderStageFlags stageFlags = VulkanTypeConversions::ToVkShaderStages(binding->VisibilityMask);
+	vkCmdPushConstants(m_commandBuffer, state.PipelineLayout, stageFlags, destOffsetIn32BitValues * sizeof(std::uint32_t), num32BitValues * sizeof(std::uint32_t), data);
 }
 
 const CompiledBinding* VulkanRenderCommandList::FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept
@@ -124,51 +172,36 @@ void VulkanRenderCommandList::WriteAccelerationStructureBinding(VkDescriptorSet 
 	m_descriptorAllocator->WriteAccelerationStructureDescriptor(descriptorSet, binding, allocation->Native.AccelerationStructure);
 }
 
-VkDescriptorSet VulkanRenderCommandList::EnsureDescriptorSet(
-	const VulkanBindingLayout* layout,
-	std::uint32_t setIndex,
-	std::vector<VkDescriptorSet>& descriptorSets,
-	std::vector<bool>& boundSets) noexcept
+VulkanRenderCommandList::RecordedDescriptorSet* VulkanRenderCommandList::PrepareDescriptorSet(ShaderBindingState& state, std::uint32_t setIndex) noexcept
 {
-	const bool bSetBindingDescriptorAllocator = layout == nullptr || m_descriptorAllocator == nullptr;
-	const bool bInvalidSetBindingDescriptorPool = bSetBindingDescriptorAllocator || (m_recordingDescriptorPool == nullptr);
-	const bool bInvalidDescriptorSetBinding = bInvalidSetBindingDescriptorPool || (setIndex >= layout->GetDescriptorSetLayouts().size());
-
-	if (bInvalidDescriptorSetBinding)
+	const auto* layout = state.Layout;
+	if (!layout || !m_descriptorAllocator || !m_recordingDescriptorPool)
 	{
-		return VK_NULL_HANDLE;
+		return nullptr;
 	}
-
-	if (descriptorSets.size() <= setIndex)
+	const auto& layouts = layout->GetDescriptorSetLayouts();
+	if (setIndex >= layouts.size())
 	{
-		descriptorSets.resize(setIndex + 1u, VK_NULL_HANDLE);
+		return nullptr;
 	}
-	if (boundSets.size() <= setIndex)
+	// A new command buffer keeps the layout but discards the previous recording's sets.
+	if (state.DescriptorSets.empty())
 	{
-		boundSets.resize(setIndex + 1u, false);
+		state.DescriptorSets.resize(layouts.size());
 	}
-	if (descriptorSets[setIndex] == VK_NULL_HANDLE || boundSets[setIndex])
+	auto& descriptor = state.DescriptorSets[setIndex];
+	if (descriptor.Handle == VK_NULL_HANDLE || descriptor.bBound)
 	{
-		const VkDescriptorSet previousSet = descriptorSets[setIndex];
-		const VkDescriptorSetLayout setLayout = layout->GetDescriptorSetLayouts()[setIndex];
-		const std::span<const VkDescriptorPoolSize> requirements = layout->GetDescriptorSetRequirements(setIndex);
-		descriptorSets[setIndex] = m_recordingDescriptorPool->AllocateSet(setLayout, requirements);
-		if (previousSet != VK_NULL_HANDLE && boundSets[setIndex] && descriptorSets[setIndex] != VK_NULL_HANDLE)
+		const auto previous = descriptor.Handle;
+		const auto requirements = layout->GetDescriptorSetRequirements(setIndex);
+		descriptor.Handle = m_recordingDescriptorPool->AllocateSet(layouts[setIndex], requirements);
+		if (previous != VK_NULL_HANDLE && descriptor.bBound && descriptor.Handle != VK_NULL_HANDLE)
 		{
-			CopyDescriptorSet(layout, setIndex, previousSet, descriptorSets[setIndex]);
+			CopyDescriptorSet(layout, setIndex, previous, descriptor.Handle);
 		}
-		boundSets[setIndex] = false;
+		descriptor.bBound = false;
 	}
-	return descriptorSets[setIndex];
-}
-
-void VulkanRenderCommandList::BindDescriptorSet(VkPipelineBindPoint bindPoint, VkPipelineLayout pipelineLayout, std::uint32_t setIndex, VkDescriptorSet descriptorSet) noexcept
-{
-	if (pipelineLayout == VK_NULL_HANDLE || descriptorSet == VK_NULL_HANDLE)
-	{
-		return;
-	}
-	vkCmdBindDescriptorSets(m_commandBuffer, bindPoint, pipelineLayout, setIndex, 1, &descriptorSet, 0, nullptr);
+	return &descriptor;
 }
 
 void VulkanRenderCommandList::CopyDescriptorSet(const VulkanBindingLayout* layout, std::uint32_t setIndex, VkDescriptorSet sourceSet, VkDescriptorSet destinationSet) noexcept
@@ -215,115 +248,28 @@ void VulkanRenderCommandList::CopyDescriptorSet(const VulkanBindingLayout* layou
 	}
 }
 
-void VulkanRenderCommandList::MarkDescriptorSetDirty(std::uint32_t setIndex, std::vector<bool>& dirtySets) noexcept
-{
-	if (dirtySets.size() <= setIndex)
-	{
-		dirtySets.resize(static_cast<std::size_t>(setIndex) + 1u, false);
-	}
-	dirtySets[setIndex] = true;
-}
-
-void VulkanRenderCommandList::InitializeShaderBindingState(const VulkanBindingLayout& layout, ShaderBindingState& state)
-{
-	state.Layout = &layout;
-	state.DescriptorSets.assign(layout.GetDescriptorSetLayouts().size(), VK_NULL_HANDLE);
-	state.DirtyDescriptorSets.assign(state.DescriptorSets.size(), false);
-	state.BoundDescriptorSets.assign(state.DescriptorSets.size(), false);
-}
-
-void VulkanRenderCommandList::ReserveShaderBindingState(ShaderBindingState& state, std::size_t descriptorSetCount)
-{
-	state.DescriptorSets.reserve(descriptorSetCount);
-	state.DirtyDescriptorSets.reserve(descriptorSetCount);
-	state.BoundDescriptorSets.reserve(descriptorSetCount);
-}
-
-void VulkanRenderCommandList::ClearShaderBindingDescriptors(ShaderBindingState& state) noexcept
-{
-	state.DescriptorSets.clear();
-	state.DirtyDescriptorSets.clear();
-	state.BoundDescriptorSets.clear();
-}
-
 void VulkanRenderCommandList::ResetShaderBindingState(ShaderBindingState& state) noexcept
 {
 	state.Layout = nullptr;
 	state.PipelineLayout = VK_NULL_HANDLE;
-	ClearShaderBindingDescriptors(state);
-}
-
-void VulkanRenderCommandList::BindShaderAccelerationStructure(ShaderBindingState& state, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
-{
-	const CompiledBinding* const binding = FindBindingByIndex(state.Layout, bindingIndex);
-	if (binding == nullptr || m_descriptorAllocator == nullptr)
-	{
-		return;
-	}
-	VkDescriptorSet descriptorSet = EnsureDescriptorSet(state.Layout, binding->BindingPoint.Set, state.DescriptorSets, state.BoundDescriptorSets);
-	WriteAccelerationStructureBinding(descriptorSet, *binding, resource);
-	MarkDescriptorSetDirty(binding->BindingPoint.Set, state.DirtyDescriptorSets);
-}
-
-void VulkanRenderCommandList::BindShaderDescriptorTable(ShaderBindingState& state, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept
-{
-	const CompiledBinding* const binding = FindBindingByIndex(state.Layout, bindingIndex);
-	if (binding == nullptr || m_descriptorAllocator == nullptr)
-	{
-		return;
-	}
-	VkDescriptorSet descriptorSet = EnsureDescriptorSet(state.Layout, binding->BindingPoint.Set, state.DescriptorSets, state.BoundDescriptorSets);
-	if (binding->Type != CompiledBindingType::ImmutableSampler)
-	{
-		m_descriptorAllocator->WriteDescriptorTable(descriptorSet, *binding, tableBinding);
-	}
-	MarkDescriptorSetDirty(binding->BindingPoint.Set, state.DirtyDescriptorSets);
-}
-
-void VulkanRenderCommandList::BindShaderDescriptorTable(ShaderBindingState& state, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
-{
-	const CompiledBinding* const binding = FindBindingByIndex(state.Layout, bindingIndex);
-	if (binding == nullptr || m_descriptorAllocator == nullptr)
-	{
-		return;
-	}
-	VkDescriptorSet descriptorSet = EnsureDescriptorSet(state.Layout, binding->BindingPoint.Set, state.DescriptorSets, state.BoundDescriptorSets);
-	m_descriptorAllocator->WriteDescriptorHandle(descriptorSet, *binding, baseDescriptor);
-	MarkDescriptorSetDirty(binding->BindingPoint.Set, state.DirtyDescriptorSets);
-}
-
-void VulkanRenderCommandList::SetShaderPushConstants(
-	const ShaderBindingState& state,
-	std::uint32_t bindingIndex,
-	std::uint32_t num32BitValues,
-	const void* data,
-	std::uint32_t destOffsetIn32BitValues) noexcept
-{
-	const CompiledBinding* const binding = FindBindingByIndex(state.Layout, bindingIndex);
-	if (state.PipelineLayout == VK_NULL_HANDLE || binding == nullptr || data == nullptr || num32BitValues == 0)
-	{
-		return;
-	}
-
-	const VkShaderStageFlags stageFlags = VulkanTypeConversions::ToVkShaderStages(binding->VisibilityMask);
-	vkCmdPushConstants(m_commandBuffer, state.PipelineLayout, stageFlags, destOffsetIn32BitValues * sizeof(std::uint32_t), num32BitValues * sizeof(std::uint32_t), data);
+	state.DescriptorSets.clear();
 }
 
 void VulkanRenderCommandList::FlushShaderDescriptorSets(VkPipelineBindPoint bindPoint, ShaderBindingState& state) noexcept
 {
-	for (std::uint32_t setIndex = 0; setIndex < state.DescriptorSets.size() && setIndex < state.DirtyDescriptorSets.size(); ++setIndex)
+	for (std::uint32_t setIndex = 0; setIndex < state.DescriptorSets.size(); ++setIndex)
 	{
-		if (!state.DirtyDescriptorSets[setIndex])
+		auto& descriptor = state.DescriptorSets[setIndex];
+		if (!descriptor.bDirty)
 		{
 			continue;
 		}
-		BindDescriptorSet(bindPoint, state.PipelineLayout, setIndex, state.DescriptorSets[setIndex]);
-		state.DirtyDescriptorSets[setIndex] = false;
-		if (state.BoundDescriptorSets.size() <= setIndex)
+		if (state.PipelineLayout != VK_NULL_HANDLE && descriptor.Handle != VK_NULL_HANDLE)
 		{
-			state.BoundDescriptorSets.resize(static_cast<std::size_t>(setIndex) + 1u, false);
+			vkCmdBindDescriptorSets(m_commandBuffer, bindPoint, state.PipelineLayout, setIndex, 1, &descriptor.Handle, 0, nullptr);
 		}
-		state.BoundDescriptorSets[setIndex] = true;
+		descriptor.bDirty = false;
+		descriptor.bBound = true;
 	}
 }
 
