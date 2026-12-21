@@ -81,30 +81,6 @@ static void UpsertDescriptorBinding(
 	descriptorBindings.push_back(pendingBinding);
 }
 
-static VkDescriptorType ToVkDescriptorType(ShaderParameterSemanticKind semanticKind) noexcept
-{
-	switch (semanticKind)
-	{
-		case ShaderParameterSemanticKind::UniformData:
-			return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		case ShaderParameterSemanticKind::ReadTexture:
-			return VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-		case ShaderParameterSemanticKind::ReadBuffer:
-			return VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-		case ShaderParameterSemanticKind::RWTexture:
-			return VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-		case ShaderParameterSemanticKind::RWBuffer:
-			return VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-		case ShaderParameterSemanticKind::SamplerSet:
-			return VK_DESCRIPTOR_TYPE_SAMPLER;
-		case ShaderParameterSemanticKind::AccelerationStructure:
-			return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
-
-		default:
-			return VK_DESCRIPTOR_TYPE_MAX_ENUM;
-	}
-}
-
 VulkanBindingLayout::VulkanBindingLayout(
     VkDevice device,
     const PassParameterLayout& parameterLayout,
@@ -174,7 +150,7 @@ static CompiledBinding CompileParameterBinding(const RenderBindingLayoutCompileD
 
 static void DeclareDescriptorBinding(VulkanRhi& rhi, const CompiledBinding& binding, std::map<std::uint32_t, std::vector<PendingDescriptorBinding>>& descriptorBindingsBySet)
 {
-	const VkDescriptorType descriptorType = ToVkDescriptorType(binding.SemanticKind);
+	const VkDescriptorType descriptorType = VulkanTypeConversions::ToVkDescriptorType(binding.SemanticKind);
 	if (descriptorType == VK_DESCRIPTOR_TYPE_MAX_ENUM)
 	{
 		return;

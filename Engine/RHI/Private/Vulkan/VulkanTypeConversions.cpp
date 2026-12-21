@@ -3,10 +3,34 @@
 #include "Vulkan/VulkanTypeConversions.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
+#include "ShaderParameters/ShaderParameterSemantics.h"
 
 #include <iterator>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanTypeConversionsLogger, "RHI.Vulkan.TypeConversions");
+
+VkDescriptorType VulkanTypeConversions::ToVkDescriptorType(ShaderParameterSemanticKind semanticKind) noexcept
+{
+	switch (semanticKind)
+	{
+		case ShaderParameterSemanticKind::UniformData:
+			return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+		case ShaderParameterSemanticKind::ReadTexture:
+			return VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+		case ShaderParameterSemanticKind::RWTexture:
+			return VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+		case ShaderParameterSemanticKind::ReadBuffer:
+		case ShaderParameterSemanticKind::RWBuffer:
+			return VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+		case ShaderParameterSemanticKind::SamplerSet:
+			return VK_DESCRIPTOR_TYPE_SAMPLER;
+		case ShaderParameterSemanticKind::AccelerationStructure:
+			return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+
+		default:
+			return VK_DESCRIPTOR_TYPE_MAX_ENUM;
+	}
+}
 
 VkFormat VulkanTypeConversions::ToVkFormat(PixelFormat format) noexcept
 {

@@ -9,6 +9,8 @@
 #include "Shaders/ShaderStage.h"
 #include "Vulkan/VulkanIncludes.h"
 
+enum class ShaderParameterSemanticKind : std::uint8_t;
+
 enum class VulkanTransitionTargets : std::uint8_t
 {
 	ImageOnly,
@@ -29,6 +31,7 @@ class VulkanTypeConversions final
 public:
 	VulkanTypeConversions() = delete;
 
+	static VkDescriptorType ToVkDescriptorType(ShaderParameterSemanticKind semanticKind) noexcept;
 	static VkFormat ToVkFormat(PixelFormat format) noexcept;
 	static VkIndexType ToVkIndexType(RhiIndexFormat format) noexcept;
 	static VkAccelerationStructureGeometryKHR BuildTriangleGeometry(

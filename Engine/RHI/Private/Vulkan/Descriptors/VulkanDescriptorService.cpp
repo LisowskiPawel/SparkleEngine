@@ -180,7 +180,8 @@ RhiResourceViewHandle VulkanDescriptorService::CreateImageResourceView(const Rhi
 	};
 	if (usage == VK_IMAGE_USAGE_SAMPLED_BIT || usage == VK_IMAGE_USAGE_STORAGE_BIT)
 	{
-		record.DescriptorHandle = m_allocator.RegisterImageDescriptor(desc.Kind, imageView);
+		const auto type = usage == VK_IMAGE_USAGE_SAMPLED_BIT ? VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+		record.DescriptorHandle = m_allocator.RegisterImageDescriptor(type, imageView);
 		if (!record.DescriptorHandle)
 		{
 			DestroyResourceView(record);
@@ -193,7 +194,7 @@ RhiResourceViewHandle VulkanDescriptorService::CreateImageResourceView(const Rhi
 RhiResourceViewHandle VulkanDescriptorService::CreateBufferDescriptorView(const RhiResourceViewDesc& desc)
 {
 	const VkBuffer buffer = static_cast<VkBuffer>(desc.Resource.Value);
-	const RhiGpuDescriptorHandle descriptorHandle = m_allocator.RegisterBufferDescriptor(desc.Kind, buffer, desc.Buffer.OffsetInBytes, desc.Buffer.SizeInBytes);
+	const RhiGpuDescriptorHandle descriptorHandle = m_allocator.RegisterBufferDescriptor(buffer, desc.Buffer.OffsetInBytes, desc.Buffer.SizeInBytes);
 	if (!descriptorHandle)
 	{
 		return {};

@@ -90,7 +90,7 @@ void VulkanDescriptorAllocator::ReleaseDescriptorTable(RhiDescriptorTableHandle 
 	}
 }
 
-RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterImageDescriptor(ERhiResourceViewKind viewKind, VkImageView imageView)
+RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterImageDescriptor(VkDescriptorType type, VkImageView imageView)
 {
 	if (imageView == VK_NULL_HANDLE)
 	{
@@ -98,12 +98,13 @@ RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterImageDescriptor(ERhiRe
 	}
 
 	VulkanDescriptorEntry entry{};
-	entry.Kind = ToImageEntryKind(viewKind);
-	entry.Image = VkDescriptorImageInfo{.sampler = VK_NULL_HANDLE, .imageView = imageView, .imageLayout = VulkanDescriptorWrites::ToImageLayout(entry.Kind)};
+	entry.Type = type;
+	const VkImageLayout layout = type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+	entry.Image = VkDescriptorImageInfo{.sampler = VK_NULL_HANDLE, .imageView = imageView, .imageLayout = layout};
 	return RegisterDescriptor(entry);
 }
 
-RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterBufferDescriptor(ERhiResourceViewKind viewKind, VkBuffer buffer, std::uint64_t offsetInBytes, std::uint64_t sizeInBytes)
+RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterBufferDescriptor(VkBuffer buffer, std::uint64_t offsetInBytes, std::uint64_t sizeInBytes)
 {
 	if (buffer == VK_NULL_HANDLE || sizeInBytes == 0)
 	{
@@ -111,7 +112,7 @@ RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterBufferDescriptor(ERhiR
 	}
 
 	VulkanDescriptorEntry entry{};
-	entry.Kind = ToBufferEntryKind(viewKind);
+	entry.Type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
 	entry.Buffer = VkDescriptorBufferInfo{.buffer = buffer, .offset = offsetInBytes, .range = sizeInBytes};
 	return RegisterDescriptor(entry);
 }
@@ -146,7 +147,7 @@ void VulkanDescriptorAllocator::ReleaseRegisteredDescriptor(RhiGpuDescriptorHand
 	{
 		return;
 	}
-	if (descriptors[index].Kind == VulkanDescriptorEntryKind::Empty)
+	if (descriptors[index].Type == VK_DESCRIPTOR_TYPE_MAX_ENUM)
 	{
 		return;
 	}
@@ -169,7 +170,7 @@ void VulkanDescriptorAllocator::WriteSamplerDescriptor(RhiDescriptorTableHandle 
 	}
 	std::vector<VulkanDescriptorEntry>& entries = EditDescriptors(m_tables[index]);
 	VulkanDescriptorEntry& entry = entries.front();
-	entry.Kind = VulkanDescriptorEntryKind::Sampler;
+	entry.Type = VK_DESCRIPTOR_TYPE_SAMPLER;
 	entry.Image = VkDescriptorImageInfo{.sampler = sampler, .imageView = VK_NULL_HANDLE, .imageLayout = VK_IMAGE_LAYOUT_UNDEFINED};
 }
 
@@ -179,7 +180,7 @@ bool VulkanDescriptorAllocator::WriteRegisteredDescriptor(RhiDescriptorTableHand
 	const auto tableIndex = m_tableSlots.Find(tableHandle.Value);
 	const VulkanDescriptorEntry* const sourceEntry = FindRegisteredEntry(source);
 	const bool bDestinationAvailable = tableIndex != RhiDescriptorSlots::InvalidIndex && descriptorIndex < m_tables[tableIndex]->size();
-	const bool bSourceAvailable = sourceEntry != nullptr && sourceEntry->Kind != VulkanDescriptorEntryKind::Empty;
+	const bool bSourceAvailable = sourceEntry != nullptr && sourceEntry->Type != VK_DESCRIPTOR_TYPE_MAX_ENUM;
 
 	if (!bDestinationAvailable || !bSourceAvailable)
 	{
@@ -249,7 +250,7 @@ void VulkanDescriptorAllocator::WriteBufferDescriptor(VkDescriptorSet descriptor
 	}
 
 	VulkanDescriptorEntry entry{};
-	entry.Kind = binding.Type == CompiledBindingType::ConstantBuffer ? VulkanDescriptorEntryKind::UniformBuffer : VulkanDescriptorEntryKind::StorageBuffer;
+	entry.Type = binding.Type == CompiledBindingType::ConstantBuffer ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
 	entry.Buffer = VkDescriptorBufferInfo{.buffer = buffer, .offset = offset, .range = range};
 	VulkanDescriptorWrites::Write(m_rhi.GetDevice(), descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
 }
@@ -262,35 +263,9 @@ void VulkanDescriptorAllocator::WriteAccelerationStructureDescriptor(VkDescripto
 	}
 
 	VulkanDescriptorEntry entry{};
-	entry.Kind = VulkanDescriptorEntryKind::AccelerationStructure;
+	entry.Type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
 	entry.AccelerationStructure = accelerationStructure;
 	VulkanDescriptorWrites::Write(m_rhi.GetDevice(), descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
-}
-
-VulkanDescriptorEntryKind VulkanDescriptorAllocator::ToImageEntryKind(ERhiResourceViewKind viewKind) noexcept
-{
-	switch (viewKind)
-	{
-		case ERhiResourceViewKind::TextureUnorderedAccess:
-			return VulkanDescriptorEntryKind::StorageImage;
-		case ERhiResourceViewKind::TextureShaderResource:
-			return VulkanDescriptorEntryKind::SampledImage;
-		default:
-			Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, "Unsupported Vulkan image descriptor kind.");
-	}
-}
-
-VulkanDescriptorEntryKind VulkanDescriptorAllocator::ToBufferEntryKind(ERhiResourceViewKind viewKind) noexcept
-{
-	switch (viewKind)
-	{
-		case ERhiResourceViewKind::BufferUnorderedAccess:
-			return VulkanDescriptorEntryKind::StorageBuffer;
-		case ERhiResourceViewKind::BufferShaderResource:
-			return VulkanDescriptorEntryKind::StorageBuffer;
-		default:
-			Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, "Unsupported Vulkan buffer descriptor kind.");
-	}
 }
 
 std::vector<VulkanDescriptorEntry>& VulkanDescriptorAllocator::EditDescriptors(std::shared_ptr<std::vector<VulkanDescriptorEntry>>& descriptors)

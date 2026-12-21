@@ -3,6 +3,7 @@
 #include "Vulkan/Descriptors/VulkanDescriptorWrites.h"
 #include "Bindings/RenderBindingLayout.h"
 #include "Core/Public/Diagnostics/Verify.h"
+#include "Vulkan/VulkanTypeConversions.h"
 
 #include <algorithm>
 #include <array>
@@ -21,83 +22,34 @@ struct DescriptorWriteChunk final
 	std::uint32_t Count = 0;
 };
 
-static VkDescriptorType ToDescriptorType(VulkanDescriptorEntryKind kind) noexcept
-{
-	switch (kind)
-	{
-		case VulkanDescriptorEntryKind::SampledImage:
-			return VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-		case VulkanDescriptorEntryKind::StorageImage:
-			return VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-		case VulkanDescriptorEntryKind::UniformBuffer:
-			return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		case VulkanDescriptorEntryKind::StorageBuffer:
-			return VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-		case VulkanDescriptorEntryKind::Sampler:
-			return VK_DESCRIPTOR_TYPE_SAMPLER;
-		case VulkanDescriptorEntryKind::AccelerationStructure:
-			return VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
-		case VulkanDescriptorEntryKind::Empty:
-		default:
-			return VK_DESCRIPTOR_TYPE_MAX_ENUM;
-	}
-}
-
-VkImageLayout VulkanDescriptorWrites::ToImageLayout(VulkanDescriptorEntryKind kind) noexcept
-{
-	return kind == VulkanDescriptorEntryKind::StorageImage ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-}
-
-static bool EntryKindMatchesBinding(const CompiledBinding& binding, VulkanDescriptorEntryKind entryKind) noexcept
-{
-	switch (binding.SemanticKind)
-	{
-		case ShaderParameterSemanticKind::ReadTexture:
-			return entryKind == VulkanDescriptorEntryKind::SampledImage;
-		case ShaderParameterSemanticKind::ReadBuffer:
-		case ShaderParameterSemanticKind::RWBuffer:
-			return entryKind == VulkanDescriptorEntryKind::StorageBuffer;
-		case ShaderParameterSemanticKind::RWTexture:
-			return entryKind == VulkanDescriptorEntryKind::StorageImage;
-		case ShaderParameterSemanticKind::UniformData:
-			return entryKind == VulkanDescriptorEntryKind::UniformBuffer;
-		case ShaderParameterSemanticKind::SamplerSet:
-			return entryKind == VulkanDescriptorEntryKind::Sampler;
-		case ShaderParameterSemanticKind::AccelerationStructure:
-			return entryKind == VulkanDescriptorEntryKind::AccelerationStructure;
-		default:
-			return false;
-	}
-}
-
-static bool BuildWriteChunk(std::span<const VulkanDescriptorEntry> entries, VulkanDescriptorEntryKind entryKind, DescriptorWriteChunk& outChunk) noexcept
+static bool BuildWriteChunk(std::span<const VulkanDescriptorEntry> entries, VkDescriptorType descriptorType, DescriptorWriteChunk& outChunk) noexcept
 {
 	outChunk.Count = static_cast<std::uint32_t>(entries.size());
 	for (std::size_t index = 0; index < entries.size(); ++index)
 	{
 		const VulkanDescriptorEntry& entry = entries[index];
-		if (entry.Kind != entryKind)
+		if (entry.Type != descriptorType)
 		{
 			return false;
 		}
 
-		switch (entryKind)
+		switch (descriptorType)
 		{
-			case VulkanDescriptorEntryKind::SampledImage:
-			case VulkanDescriptorEntryKind::StorageImage:
-			case VulkanDescriptorEntryKind::Sampler:
+			case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
+			case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
+			case VK_DESCRIPTOR_TYPE_SAMPLER:
 				outChunk.ImageInfos[index] = entry.Image;
 				break;
 
-			case VulkanDescriptorEntryKind::AccelerationStructure:
+			case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
 				outChunk.AccelerationStructures[index] = entry.AccelerationStructure;
 				break;
 
-			case VulkanDescriptorEntryKind::UniformBuffer:
-			case VulkanDescriptorEntryKind::StorageBuffer:
+			case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+			case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
 				outChunk.BufferInfos[index] = entry.Buffer;
 				break;
-			case VulkanDescriptorEntryKind::Empty:
+			case VK_DESCRIPTOR_TYPE_MAX_ENUM:
 			default:
 				return false;
 		}
@@ -110,7 +62,6 @@ static void CommitWriteChunk(
     VkDevice device,
     VkDescriptorSet descriptorSet,
     const CompiledBinding& binding,
-    VulkanDescriptorEntryKind entryKind,
     VkDescriptorType descriptorType,
     std::uint32_t firstDescriptor,
     const DescriptorWriteChunk& chunk) noexcept
@@ -121,13 +72,13 @@ static void CommitWriteChunk(
 	    .accelerationStructureCount = chunk.Count,
 	    .pAccelerationStructures = chunk.AccelerationStructures.data()};
 
-	const bool bImageEntry = entryKind == VulkanDescriptorEntryKind::SampledImage || entryKind == VulkanDescriptorEntryKind::StorageImage;
-	const bool bWritesImages = bImageEntry || (entryKind == VulkanDescriptorEntryKind::Sampler);
-	const bool bWritesBuffers = entryKind == VulkanDescriptorEntryKind::UniformBuffer || entryKind == VulkanDescriptorEntryKind::StorageBuffer;
+	const bool bImageEntry = descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+	const bool bWritesImages = bImageEntry || (descriptorType == VK_DESCRIPTOR_TYPE_SAMPLER);
+	const bool bWritesBuffers = descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
 
 	const VkWriteDescriptorSet write{
 	    .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-	    .pNext = entryKind == VulkanDescriptorEntryKind::AccelerationStructure ? &accelerationStructureWrite : nullptr,
+	    .pNext = descriptorType == VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR ? &accelerationStructureWrite : nullptr,
 	    .dstSet = descriptorSet,
 	    .dstBinding = binding.BindingPoint.Binding,
 	    .dstArrayElement = firstDescriptor,
@@ -154,15 +105,14 @@ void VulkanDescriptorWrites::Write(VkDevice device, VkDescriptorSet descriptorSe
 		Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 	}
 
-	const VulkanDescriptorEntryKind entryKind = entries.front().Kind;
-	const VkDescriptorType descriptorType = ToDescriptorType(entryKind);
+	const VkDescriptorType descriptorType = entries.front().Type;
 	if (descriptorType == VK_DESCRIPTOR_TYPE_MAX_ENUM)
 	{
 		const auto failureMessage = std::format("Vulkan binding '{}' references an empty or released descriptor.", bindingName);
 		Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 	}
 
-	if (!EntryKindMatchesBinding(binding, entryKind))
+	if (VulkanTypeConversions::ToVkDescriptorType(binding.SemanticKind) != descriptorType)
 	{
 		const auto failureMessage = std::format("Vulkan descriptor kind does not match binding '{}'.", bindingName);
 		Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
@@ -175,13 +125,13 @@ void VulkanDescriptorWrites::Write(VkDevice device, VkDescriptorSet descriptorSe
 		const std::span<const VulkanDescriptorEntry> entryChunk = entries.subspan(firstDescriptor, descriptorCount);
 
 		DescriptorWriteChunk chunk{};
-		if (!BuildWriteChunk(entryChunk, entryKind, chunk))
+		if (!BuildWriteChunk(entryChunk, descriptorType, chunk))
 		{
 			const auto failureMessage = std::format("Vulkan binding '{}' contains inconsistent descriptor entries.", bindingName);
 			Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 		}
 
-		CommitWriteChunk(device, descriptorSet, binding, entryKind, descriptorType, static_cast<std::uint32_t>(firstDescriptor), chunk);
+		CommitWriteChunk(device, descriptorSet, binding, descriptorType, static_cast<std::uint32_t>(firstDescriptor), chunk);
 		firstDescriptor += chunk.Count;
 	}
 }

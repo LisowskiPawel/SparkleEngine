@@ -2,32 +2,22 @@
 
 #include "Vulkan/VulkanIncludes.h"
 
-#include <cstdint>
 #include <span>
 
 struct CompiledBinding;
 
-enum class VulkanDescriptorEntryKind : std::uint8_t
-{
-	Empty,
-	SampledImage,
-	StorageImage,
-	UniformBuffer,
-	StorageBuffer,
-	Sampler,
-	AccelerationStructure,
-};
-
 struct VulkanDescriptorEntry final
 {
-	VulkanDescriptorEntryKind Kind = VulkanDescriptorEntryKind::Empty;
-	VkDescriptorImageInfo Image = {};
-	VkDescriptorBufferInfo Buffer = {};
-	VkAccelerationStructureKHR AccelerationStructure = VK_NULL_HANDLE;
+	VkDescriptorType Type = VK_DESCRIPTOR_TYPE_MAX_ENUM;
+	union
+	{
+		VkDescriptorImageInfo Image = {};
+		VkDescriptorBufferInfo Buffer;
+		VkAccelerationStructureKHR AccelerationStructure;
+	};
 };
 
 namespace VulkanDescriptorWrites
 {
-	VkImageLayout ToImageLayout(VulkanDescriptorEntryKind kind) noexcept;
 	void Write(VkDevice device, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept;
 }
