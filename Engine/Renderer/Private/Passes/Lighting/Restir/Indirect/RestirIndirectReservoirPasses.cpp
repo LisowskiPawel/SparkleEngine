@@ -3,43 +3,21 @@
 #include "Core/Public/Math/MathUtils.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
-#include "FrameGraph/FrameGraphTextureDesc.h"
-#include "Passes/Core/ComputeClear.h"
+#include "Passes/Lighting/LightingRenderTargets.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectShaderParameters.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectShaders.h"
 #include "Resources/History/FrameHistory.h"
-#include "RHI/Public/Formats/PixelFormat.h"
-
-struct RestirIndirectWorkingReservoirs final
-{
-	FrameGraphTextureHandle TemporalSample = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle TemporalWeight = FrameGraphTextureHandle::Invalid();
-};
-
-static RestirIndirectWorkingReservoirs CreateRestirIndirectWorkingReservoirs(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent)
-{
-	const auto createReservoirTexture = [&](const char* name)
-	{
-		const FrameGraphTextureDesc desc = FrameGraphTextureDesc::CreateColor(name, sceneExtent.Width, sceneExtent.Height, PixelFormat::R32G32B32A32_Float);
-		return builder.CreateTexture(desc);
-	};
-
-	return RestirIndirectWorkingReservoirs{
-		.TemporalSample = createReservoirTexture("RestirIndirectTemporalReservoirSample"),
-		.TemporalWeight = createReservoirTexture("RestirIndirectTemporalReservoirWeight")
-	};
-}
 
 static void AddRestirIndirectTemporalPass(
 	FrameGraphBuilder& builder,
 	const RenderFrame& frame,
 	RenderViewportExtent sceneExtent,
-	const RestirIndirectWorkingReservoirs& workingReservoirs,
+	const LightingReservoirTextures& workingReservoirs,
 	const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<RestirIndirectTemporalCS>();
-	parameters->TemporalReservoirSampleTexture = workingReservoirs.TemporalSample;
-	parameters->TemporalReservoirWeightTexture = workingReservoirs.TemporalWeight;
+	parameters->TemporalReservoirSampleTexture = workingReservoirs.Sample;
+	parameters->TemporalReservoirWeightTexture = workingReservoirs.Weight;
 	parameters->PreviousReservoirSampleTexture = resources.History.RestirIndirectReservoir.Sample.Previous;
 	parameters->PreviousReservoirWeightTexture = resources.History.RestirIndirectReservoir.Weight.Previous;
 	parameters->PreviousReservoirSurfaceTexture = resources.History.RestirIndirectReservoir.Surface.Previous;
@@ -67,12 +45,12 @@ static void AddRestirIndirectSpatialPass(
 	FrameGraphBuilder& builder,
 	const RenderFrame& frame,
 	RenderViewportExtent sceneExtent,
-	const RestirIndirectWorkingReservoirs& workingReservoirs,
+	const LightingReservoirTextures& workingReservoirs,
 	const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<RestirIndirectSpatialCS>();
-	parameters->TemporalReservoirSampleTexture = workingReservoirs.TemporalSample;
-	parameters->TemporalReservoirWeightTexture = workingReservoirs.TemporalWeight;
+	parameters->TemporalReservoirSampleTexture = workingReservoirs.Sample;
+	parameters->TemporalReservoirWeightTexture = workingReservoirs.Weight;
 	parameters->CurrentReservoirSampleTexture = resources.History.RestirIndirectReservoir.Sample.Current;
 	parameters->CurrentReservoirWeightTexture = resources.History.RestirIndirectReservoir.Weight.Current;
 	parameters->CurrentReservoirSurfaceTexture = resources.History.RestirIndirectReservoir.Surface.Current;
@@ -87,15 +65,9 @@ static void AddRestirIndirectSpatialPass(
 void AddRestirIndirectReservoirPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
 {
 	resources.History.RestirIndirectReservoir = DeclareLightingReservoirHistory(builder, sceneExtent, "RestirIndirectReservoir");
-	const RestirIndirectWorkingReservoirs workingReservoirs = CreateRestirIndirectWorkingReservoirs(builder, sceneExtent);
-	const FrameGraphReservoirHistoryHandles& history = resources.History.RestirIndirectReservoir;
+	const LightingReservoirTextures workingReservoirs = CreateLightingReservoirTextures(builder, sceneExtent, "RestirIndirectTemporalReservoir");
 
-	AddComputeClearPass(builder, "ClearRestirIndirectTemporalSample", workingReservoirs.TemporalSample, sceneExtent);
-	AddComputeClearPass(builder, "ClearRestirIndirectTemporalWeight", workingReservoirs.TemporalWeight, sceneExtent);
-	AddComputeClearPass(builder, "ClearRestirIndirectCurrentSample", history.Sample.Current, sceneExtent);
-	AddComputeClearPass(builder, "ClearRestirIndirectCurrentWeight", history.Weight.Current, sceneExtent);
-	AddComputeClearPass(builder, "ClearRestirIndirectCurrentSurface", history.Surface.Current, sceneExtent);
-
+	// Both dispatches write their full textures, including pixels without geometry.
 	AddRestirIndirectTemporalPass(builder, frame, sceneExtent, workingReservoirs, resources);
 	AddRestirIndirectSpatialPass(builder, frame, sceneExtent, workingReservoirs, resources);
 }

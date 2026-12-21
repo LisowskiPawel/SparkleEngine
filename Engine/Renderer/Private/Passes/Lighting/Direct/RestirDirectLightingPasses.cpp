@@ -3,7 +3,6 @@
 #include "Core/Public/Math/MathUtils.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
-#include "FrameGraph/FrameGraphTextureDesc.h"
 #include "Passes/Lighting/Direct/DirectLightingControls.h"
 #include "Passes/Lighting/Direct/DirectLightingShaders.h"
 #include "Passes/Lighting/LightingRenderTargets.h"
@@ -12,23 +11,7 @@
 #include "Passes/Lighting/Shadows/DirectShadowSignal.h"
 #include "ShaderData/SceneShaderParameters.h"
 
-struct DirectLightTemporalReservoir final
-{
-	FrameGraphTextureHandle Sample;
-	FrameGraphTextureHandle Weight;
-};
-
-static DirectLightTemporalReservoir CreateDirectLightTemporalReservoir(FrameGraphBuilder& builder, RenderViewportExtent extent)
-{
-	const auto create = [&](const char* name)
-	{
-		const auto desc = FrameGraphTextureDesc::CreateColor(name, extent.Width, extent.Height, PixelFormat::R32G32B32A32_Float);
-		return builder.CreateTexture(desc);
-	};
-	return {.Sample = create("DirectLightTemporalReservoirSample"), .Weight = create("DirectLightTemporalReservoirWeight")};
-}
-
-template <typename Parameters> static void BindDirectLightingSurface(FrameGraphBuilder& builder, const RenderFrame& frame, Parameters& parameters, const RenderFrameGraphResources& resources)
+template <typename Parameters> static void BindDirectLightingSurface(const RenderFrame& frame, Parameters& parameters, const RenderFrameGraphResources& resources)
 {
 	const GBufferRenderTargets& gbuffer = resources.Transient.GBuffer;
 	parameters->GBufferBaseColor = gbuffer.BaseColor;
@@ -48,7 +31,7 @@ static void AddDirectLightReservoirTemporalPass(
 	FrameGraphBuilder& builder,
 	const RenderFrame& frame,
 	ComputeDispatchDesc groupCount,
-	const DirectLightTemporalReservoir& working,
+	const LightingReservoirTextures& working,
 	const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<DirectLightReservoirTemporalCS>();
@@ -59,7 +42,7 @@ static void AddDirectLightReservoirTemporalPass(
 	parameters->PreviousReservoirSurface = resources.History.DirectLightReservoir.Surface.Previous;
 	parameters->GBufferMotionVector = resources.Transient.GBuffer.MotionVector;
 
-	BindDirectLightingSurface(builder, frame, parameters, resources);
+	BindDirectLightingSurface(frame, parameters, resources);
 
 	const bool bSampleHistoryValid = builder.IsTextureHistoryValid(resources.History.DirectLightReservoir.Sample);
 	const bool bWeightHistoryValid = bSampleHistoryValid && builder.IsTextureHistoryValid(resources.History.DirectLightReservoir.Weight);
@@ -79,7 +62,7 @@ static void AddDirectLightReservoirSpatialPass(
 	FrameGraphBuilder& builder,
 	const RenderFrame& frame,
 	ComputeDispatchDesc groupCount,
-	const DirectLightTemporalReservoir& working,
+	const LightingReservoirTextures& working,
 	const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<DirectLightReservoirSpatialCS>();
@@ -89,7 +72,7 @@ static void AddDirectLightReservoirSpatialPass(
 	parameters->CurrentReservoirWeight = resources.History.DirectLightReservoir.Weight.Current;
 	parameters->CurrentReservoirSurface = resources.History.DirectLightReservoir.Surface.Current;
 
-	BindDirectLightingSurface(builder, frame, parameters, resources);
+	BindDirectLightingSurface(frame, parameters, resources);
 
 	builder.Dispatch<DirectLightReservoirSpatialCS>(parameters, groupCount);
 }
@@ -107,7 +90,7 @@ static void AddDirectLightingPass(FrameGraphBuilder& builder, const RenderFrame&
 
 	parameters->CurrentReservoirSample = resources.History.DirectLightReservoir.Sample.Current;
 	parameters->CurrentReservoirWeight = resources.History.DirectLightReservoir.Weight.Current;
-	BindDirectLightingSurface(builder, frame, parameters, resources);
+	BindDirectLightingSurface(frame, parameters, resources);
 
 	builder.Dispatch<DirectLightingCS>(parameters, groupCount);
 }
@@ -122,7 +105,7 @@ void AddRestirDirectLightingPasses(FrameGraphBuilder& builder, const RenderFrame
 	}
 
 	resources.History.DirectLightReservoir = DeclareLightingReservoirHistory(builder, sceneExtent, "DirectLightReservoir");
-	const auto working = CreateDirectLightTemporalReservoir(builder, sceneExtent);
+	const auto working = CreateLightingReservoirTextures(builder, sceneExtent, "DirectLightTemporalReservoir");
 	const auto groupsX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
 	const auto groupsY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);
 	const ComputeDispatchDesc groupCount{groupsX, groupsY, 1u};
