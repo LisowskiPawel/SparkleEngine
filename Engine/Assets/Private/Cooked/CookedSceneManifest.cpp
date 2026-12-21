@@ -9,9 +9,29 @@
 #include <format>
 #include <span>
 #include <string_view>
+#include <tuple>
 
 namespace Assets
 {
+	template <typename T> struct ManifestArray final
+	{
+		std::uint32_t CookedSceneManifestHeader::*Count;
+		std::vector<T> CookedSceneManifest::*Records;
+	};
+
+	// Payload order and header count associations are shared by measurement, reading and writing.
+	static constexpr auto kManifestArrays = std::tuple{
+		ManifestArray{&CookedSceneManifestHeader::meshAssetReferenceCount, &CookedSceneManifest::meshAssetReferences},
+		ManifestArray{&CookedSceneManifestHeader::materialAssetReferenceCount, &CookedSceneManifest::materialAssetReferences},
+		ManifestArray{&CookedSceneManifestHeader::instanceCount, &CookedSceneManifest::instances},
+		ManifestArray{&CookedSceneManifestHeader::instanceGroupCount, &CookedSceneManifest::instanceGroups},
+		ManifestArray{&CookedSceneManifestHeader::cameraCount, &CookedSceneManifest::cameras},
+		ManifestArray{&CookedSceneManifestHeader::lightCount, &CookedSceneManifest::lights},
+		ManifestArray{&CookedSceneManifestHeader::skeletonRefCount, &CookedSceneManifest::skeletonRefs},
+		ManifestArray{&CookedSceneManifestHeader::animationRefCount, &CookedSceneManifest::animationReferences},
+		ManifestArray{&CookedSceneManifestHeader::materialVariantCount, &CookedSceneManifest::materialVariants},
+		ManifestArray{&CookedSceneManifestHeader::materialVariantMappingCount, &CookedSceneManifest::materialVariantMappings}};
+
 	std::optional<std::uint64_t> MeasureCookedSceneManifest(const CookedSceneManifestHeader& header) noexcept
 	{
 		if (!header.fileHeader.HasMagic(kCookedSceneManifestMagic))
@@ -19,13 +39,12 @@ namespace Assets
 			return std::nullopt;
 		}
 
-		const auto referenceBytes = sizeof(CookedSceneMeshAssetRef) * header.meshAssetReferenceCount + sizeof(CookedSceneMaterialAssetRef) * header.materialAssetReferenceCount
-		    + sizeof(CookedSceneSkeletonRef) * header.skeletonRefCount;
-		const auto instanceBytes = sizeof(CookedSceneInstanceRecord) * header.instanceCount + sizeof(CookedSceneInstanceGroupRecord) * header.instanceGroupCount;
-		const auto scenePropertyBytes = sizeof(CookedSceneCameraRecord) * header.cameraCount + sizeof(CookedSceneLightRecord) * header.lightCount;
-		const auto animationBytes = sizeof(CookedAnimationReference) * header.animationRefCount;
-		const auto variantBytes = sizeof(CookedSceneMaterialVariantRecord) * header.materialVariantCount + sizeof(CookedSceneMaterialVariantMappingRecord) * header.materialVariantMappingCount;
-		return sizeof(header) + referenceBytes + instanceBytes + scenePropertyBytes + animationBytes + variantBytes;
+		return std::apply(
+			[&header]<typename... T>(ManifestArray<T>... arrays)
+			{
+				return (sizeof(header) + ... + (sizeof(T) * (header.*arrays.Count)));
+			},
+			kManifestArrays);
 	}
 
 	CookedSceneManifest ReadCookedSceneManifest(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
@@ -39,17 +58,13 @@ namespace Assets
 
 		budget.Reserve(reader.GetRemainingByteCount());
 		budget.ReserveArray<CookedAssetId>((std::max)(header.meshAssetReferenceCount, header.materialAssetReferenceCount));
-		CookedSceneManifest manifest{
-		    .meshAssetReferences = reader.ReadArray<CookedSceneMeshAssetRef>(header.meshAssetReferenceCount),
-		    .materialAssetReferences = reader.ReadArray<CookedSceneMaterialAssetRef>(header.materialAssetReferenceCount),
-		    .instances = reader.ReadArray<CookedSceneInstanceRecord>(header.instanceCount),
-		    .instanceGroups = reader.ReadArray<CookedSceneInstanceGroupRecord>(header.instanceGroupCount),
-		    .cameras = reader.ReadArray<CookedSceneCameraRecord>(header.cameraCount),
-		    .lights = reader.ReadArray<CookedSceneLightRecord>(header.lightCount),
-		    .skeletonRefs = reader.ReadArray<CookedSceneSkeletonRef>(header.skeletonRefCount),
-		    .animationReferences = reader.ReadArray<CookedAnimationReference>(header.animationRefCount),
-		    .materialVariants = reader.ReadArray<CookedSceneMaterialVariantRecord>(header.materialVariantCount),
-		    .materialVariantMappings = reader.ReadArray<CookedSceneMaterialVariantMappingRecord>(header.materialVariantMappingCount)};
+		CookedSceneManifest manifest;
+		std::apply(
+			[&]<typename... T>(ManifestArray<T>... arrays)
+			{
+				((manifest.*arrays.Records = reader.ReadArray<T>(header.*arrays.Count)), ...);
+			},
+			kManifestArrays);
 		ValidateCookedSceneManifest(manifest);
 		return manifest;
 	}
@@ -66,31 +81,14 @@ namespace Assets
 
 	void WriteCookedSceneManifest(const std::filesystem::path& path, const CookedSceneManifest& manifest)
 	{
-		const CookedSceneManifestHeader header{
-		    .meshAssetReferenceCount = GetRecordCount(manifest.meshAssetReferences.size()),
-		    .materialAssetReferenceCount = GetRecordCount(manifest.materialAssetReferences.size()),
-		    .instanceCount = GetRecordCount(manifest.instances.size()),
-		    .instanceGroupCount = GetRecordCount(manifest.instanceGroups.size()),
-		    .cameraCount = GetRecordCount(manifest.cameras.size()),
-		    .lightCount = GetRecordCount(manifest.lights.size()),
-		    .skeletonRefCount = GetRecordCount(manifest.skeletonRefs.size()),
-		    .animationRefCount = GetRecordCount(manifest.animationReferences.size()),
-		    .materialVariantCount = GetRecordCount(manifest.materialVariants.size()),
-		    .materialVariantMappingCount = GetRecordCount(manifest.materialVariantMappings.size())};
-
-		Files::WriteBinaryFile(
-		    path,
-		    header,
-		    manifest.meshAssetReferences,
-		    manifest.materialAssetReferences,
-		    manifest.instances,
-		    manifest.instanceGroups,
-		    manifest.cameras,
-		    manifest.lights,
-		    manifest.skeletonRefs,
-		    manifest.animationReferences,
-		    manifest.materialVariants,
-		    manifest.materialVariantMappings);
+		std::apply(
+			[&](const auto&... arrays)
+			{
+				CookedSceneManifestHeader header;
+				((header.*arrays.Count = GetRecordCount((manifest.*arrays.Records).size())), ...);
+				Files::WriteBinaryFile(path, header, manifest.*arrays.Records...);
+			},
+			kManifestArrays);
 	}
 
 	static void RequireUniqueAssetIds(std::span<CookedAssetId> ids)
