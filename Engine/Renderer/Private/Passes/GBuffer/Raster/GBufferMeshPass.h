@@ -77,7 +77,7 @@ private:
 		std::uint32_t FirstInstance;
 		std::uint32_t InstanceCount;
 		std::uint32_t MaterialSlot;
-		RhiDescriptorTableHandle MaterialTextures;
+		RhiDescriptorTableBinding MaterialTextures;
 		std::reference_wrapper<const RenderBindingLayout> BindingLayout;
 		std::reference_wrapper<const RenderPipeline> Pipeline;
 	};
@@ -90,7 +90,6 @@ private:
 		const RasterPassRenderState& renderState,
 		const GraphicsAttachmentSignature& attachments) const;
 
-	static void BindMaterial(DrawParameterInstance& drawParameters, const PreparedDraw& draw);
 	static void ConfigureDrawParameters(const Parameters& passParameters, std::uint32_t firstInstance, DrawParameterInstance& drawParameters);
 	static RhiRasterizerState ResolveRasterizerState(const MaterialData& material, const GpuMesh& gpuMesh, bool bWireframe) noexcept;
 	static void DrawBatch(

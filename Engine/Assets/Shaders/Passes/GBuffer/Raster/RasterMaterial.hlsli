@@ -9,14 +9,7 @@
 #include "/Engine/Material/MaterialSurface.hlsli"
 #include "/Engine/Material/MaterialTextureSlots.hlsli"
 
-Texture2D TextureBaseColor;
-Texture2D TextureNormal;
-Texture2D TextureRoughness;
-Texture2D TextureMetallic;
-Texture2D TextureOcclusion;
-Texture2D TextureEmissive;
-Texture2D TextureSubsurfaceColor;
-Texture2D TextureSubsurfaceStrength;
+Texture2D RasterMaterialTextures[MaterialTextures::TextureSlotCount] : register(t0, space1);
 
 namespace RasterMaterial
 {
@@ -28,7 +21,7 @@ namespace RasterMaterial
 		}
 	}
 
-	float4 SampleTexture(MaterialShaderData material, Texture2D texture, uint slot, float2 uv)
+	float4 SampleTexture(MaterialShaderData material, uint slot, float2 uv)
 	{
 		if (!MaterialTextures::HasTexture(material.TextureFlags, slot))
 		{
@@ -36,25 +29,25 @@ namespace RasterMaterial
 		}
 		const MaterialTextureMappingData mapping = material.TextureMappings[slot];
 		const float2 mappedUv = MaterialTextures::TransformUv(uv, mapping);
-		return texture.Sample(SamplerAniso16xWrap, mappedUv);
+		return RasterMaterialTextures[slot].Sample(SamplerAniso16xWrap, mappedUv);
 	}
 
 	MaterialSurfaceSample Sample(MaterialShaderData material, float2 uv)
 	{
 		using namespace MaterialTextures;
 		float4 texels[TextureSlotCount];
-		texels[TextureSlotBaseColor] = SampleTexture(material, TextureBaseColor, TextureSlotBaseColor, uv);
+		texels[TextureSlotBaseColor] = SampleTexture(material, TextureSlotBaseColor, uv);
 		const float4 baseColor = texels[TextureSlotBaseColor] * material.BaseColor;
 		ApplyAlphaMode(material, baseColor.a);
 
 		const bool bEvaluateEmissive = EmissiveEnabled != 0u;
-		texels[TextureSlotNormal] = SampleTexture(material, TextureNormal, TextureSlotNormal, uv);
-		texels[TextureSlotRoughness] = SampleTexture(material, TextureRoughness, TextureSlotRoughness, uv);
-		texels[TextureSlotMetallic] = SampleTexture(material, TextureMetallic, TextureSlotMetallic, uv);
-		texels[TextureSlotOcclusion] = SampleTexture(material, TextureOcclusion, TextureSlotOcclusion, uv);
-		texels[TextureSlotEmissive] = bEvaluateEmissive ? SampleTexture(material, TextureEmissive, TextureSlotEmissive, uv) : 1.0f.xxxx;
-		texels[TextureSlotSubsurfaceColor] = SampleTexture(material, TextureSubsurfaceColor, TextureSlotSubsurfaceColor, uv);
-		texels[TextureSlotSubsurfaceStrength] = SampleTexture(material, TextureSubsurfaceStrength, TextureSlotSubsurfaceStrength, uv);
+		texels[TextureSlotNormal] = SampleTexture(material, TextureSlotNormal, uv);
+		texels[TextureSlotRoughness] = SampleTexture(material, TextureSlotRoughness, uv);
+		texels[TextureSlotMetallic] = SampleTexture(material, TextureSlotMetallic, uv);
+		texels[TextureSlotOcclusion] = SampleTexture(material, TextureSlotOcclusion, uv);
+		texels[TextureSlotEmissive] = bEvaluateEmissive ? SampleTexture(material, TextureSlotEmissive, uv) : 1.0f.xxxx;
+		texels[TextureSlotSubsurfaceColor] = SampleTexture(material, TextureSlotSubsurfaceColor, uv);
+		texels[TextureSlotSubsurfaceStrength] = SampleTexture(material, TextureSlotSubsurfaceStrength, uv);
 		return EvaluateSurface(material, baseColor, texels, bEvaluateEmissive);
 	}
 

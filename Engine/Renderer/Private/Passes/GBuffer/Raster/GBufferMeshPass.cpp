@@ -49,20 +49,6 @@ void GBufferMeshPass::PrepareRasterPass(RenderCommandList& commandList) const
 	commandList.SetScissorRect(m_view.scissorRect);
 }
 
-void GBufferMeshPass::BindMaterial(DrawParameterInstance& drawParameters, const PreparedDraw& draw)
-{
-	drawParameters->Pixel.MaterialSlot = draw.MaterialSlot;
-	const RhiDescriptorTableHandle textureTable = draw.MaterialTextures;
-	drawParameters->Pixel.TextureBaseColor = {textureTable, MaterialTextureSlots::BaseColor};
-	drawParameters->Pixel.TextureNormal = {textureTable, MaterialTextureSlots::Normal};
-	drawParameters->Pixel.TextureRoughness = {textureTable, MaterialTextureSlots::Roughness};
-	drawParameters->Pixel.TextureMetallic = {textureTable, MaterialTextureSlots::Metallic};
-	drawParameters->Pixel.TextureOcclusion = {textureTable, MaterialTextureSlots::Occlusion};
-	drawParameters->Pixel.TextureEmissive = {textureTable, MaterialTextureSlots::Emissive};
-	drawParameters->Pixel.TextureSubsurfaceColor = {textureTable, MaterialTextureSlots::SubsurfaceColor};
-	drawParameters->Pixel.TextureSubsurfaceStrength = {textureTable, MaterialTextureSlots::SubsurfaceStrength};
-}
-
 void GBufferMeshPass::ConfigureDrawParameters(const Parameters& passParameters, std::uint32_t firstInstance, DrawParameterInstance& drawParameters)
 {
 	drawParameters->Vertex = passParameters.Shader.Vertex;
@@ -93,7 +79,8 @@ void GBufferMeshPass::DrawBatch(
 
 	ConfigureDrawParameters(passParameters, draw.FirstInstance, drawParameters);
 	drawParameters->Vertex.SkinInfluences = mesh.GetSkinInfluencesShaderResourceView();
-	BindMaterial(drawParameters, draw);
+	drawParameters->Pixel.MaterialSlot = draw.MaterialSlot;
+	drawParameters->Pixel.RasterMaterialTextures = draw.MaterialTextures;
 
 	BindRasterShaderPass(commandList, resources, draw.BindingLayout.get(), draw.Pipeline.get(), drawParameters.GetPassParameterSet());
 
@@ -159,14 +146,13 @@ GBufferMeshPass::PreparedDraw GBufferMeshPass::PrepareBatchDraw(
 	const RasterPassRuntime pipeline = runtimeCache.MaterializeGraphicsShaderRuntime(GlobalShader<GBufferVS>::GetRegistration(), GlobalShader<GBufferPS>::GetRegistration(), pipelineRequest);
 
 	return PreparedDraw{
-		.Mesh = std::cref(mesh),
-		.FirstInstance = batch.firstInstance,
-		.InstanceCount = batch.instanceCount,
-		.MaterialSlot = batch.materialSlot,
-		.MaterialTextures = material.rasterTextureTable.Table,
-		.BindingLayout = std::ref(pipeline.BindingLayout),
-		.Pipeline = std::ref(pipeline.Pipeline)
-	};
+	    .Mesh = std::cref(mesh),
+	    .FirstInstance = batch.firstInstance,
+	    .InstanceCount = batch.instanceCount,
+	    .MaterialSlot = batch.materialSlot,
+	    .MaterialTextures = material.rasterTextureTable,
+	    .BindingLayout = std::ref(pipeline.BindingLayout),
+	    .Pipeline = std::ref(pipeline.Pipeline)};
 }
 
 void GBufferMeshPass::MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const RasterPassRenderState& renderState, const GraphicsAttachmentSignature& attachments)

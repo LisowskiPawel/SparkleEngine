@@ -8,6 +8,7 @@
 
 #include "ShaderData/MeshInstanceShaderData.h"
 #include "ShaderData/MaterialShaderData.h"
+#include "ShaderData/MaterialTextureMappingData.h"
 
 class GBufferVS final : public GlobalShader<GBufferVS>
 {
@@ -28,20 +29,13 @@ class GBufferPS final : public GlobalShader<GBufferPS>
 {
 public:
 	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, GBufferPS)
-		SHADER_PARAMETER(std::uint32_t, EmissiveEnabled)
-		SHADER_PARAMETER(std::uint32_t, GBufferWriteInstanceIdentity)
-		SHADER_PARAMETER(std::uint32_t, MaterialSlot)
-		SHADER_PARAMETER_CBUFFER(ViewUniformData, View)
-		SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
-		SHADER_PARAMETER_BUFFER_SRV(MaterialShaderData, SceneMaterials)
-		SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(Texture2D, TextureBaseColor)
-		SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(Texture2D, TextureNormal)
-		SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(Texture2D, TextureRoughness)
-		SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(Texture2D, TextureMetallic)
-		SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(Texture2D, TextureOcclusion)
-		SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(Texture2D, TextureEmissive)
-		SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(Texture2D, TextureSubsurfaceColor)
-		SHADER_PARAMETER_EXTERNAL_TEXTURE_SRV(Texture2D, TextureSubsurfaceStrength)
-		SHADER_PARAMETER_SHARED_SAMPLER(SamplerAniso16xWrap)
+	SHADER_PARAMETER(std::uint32_t, EmissiveEnabled)
+	SHADER_PARAMETER(std::uint32_t, GBufferWriteInstanceIdentity)
+	SHADER_PARAMETER(std::uint32_t, MaterialSlot)
+	SHADER_PARAMETER_CBUFFER(ViewUniformData, View)
+	SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
+	SHADER_PARAMETER_BUFFER_SRV(MaterialShaderData, SceneMaterials)
+	SHADER_PARAMETER_TEXTURE_SRV_ARRAY(Texture2D, RasterMaterialTextures, MaterialTextureSlots::Count)
+	SHADER_PARAMETER_SHARED_SAMPLER(SamplerAniso16xWrap)
 	END_SHADER_PARAMETER_STRUCT()
 };
