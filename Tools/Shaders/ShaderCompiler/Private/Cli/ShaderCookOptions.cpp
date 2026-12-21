@@ -11,36 +11,20 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
-static std::string TransformShaderTarget(std::string& value)
+static ShaderTarget ReadShaderTarget(const std::string& value)
 {
 	for (std::uint16_t candidate = static_cast<std::uint16_t>(ShaderTarget::DxilSm60); candidate <= static_cast<std::uint16_t>(ShaderTarget::SpirV16); ++candidate)
 	{
 		const auto target = static_cast<ShaderTarget>(candidate);
 		if (value == GetShaderTargetName(target))
 		{
-			value = std::to_string(candidate);
-			return {};
+			return target;
 		}
 	}
-	return "Unknown shader target '" + value + "'";
-}
-
-static void SelectTarget(ShaderCookSettings& settings, const CLI::App& cook, ShaderTarget target)
-{
-	const auto& order = cook.parse_order();
-	const CLI::Option* targetOption = order.back();
-	const bool bFirstExplicitTarget = std::ranges::count(order, targetOption) == 1;
-	if (bFirstExplicitTarget)
-	{
-		settings.targets.clear();
-	}
-
-	if (std::ranges::find(settings.targets, target) == settings.targets.end())
-	{
-		settings.targets.push_back(target);
-	}
+	throw CLI::ValidationError("--target", "Unknown shader target '" + value + "'");
 }
 
 static std::string ValidateChangedPath(std::string& value)
@@ -83,11 +67,22 @@ void ConfigureShaderCookOptions(CLI::App& cook, ShaderCookSettings& settings)
 	}
 	const std::string targetDefaults = Strings::Join(defaultTargets, ",");
 
-	cook.add_option_function<ShaderTarget>(
+	cook.add_option_function<std::string>(
 	        "--target",
-	        std::bind_front(SelectTarget, std::ref(settings), std::cref(cook)),
+	        [&settings, bSelectedTarget = false](const std::string& value) mutable
+	        {
+		        const auto target = ReadShaderTarget(value);
+		        if (!std::exchange(bSelectedTarget, true))
+		        {
+			        settings.targets.clear();
+		        }
+		        if (std::ranges::find(settings.targets, target) == settings.targets.end())
+		        {
+			        settings.targets.push_back(target);
+		        }
+	        },
 	        "Codegen target; repeat to select targets. Explicit targets replace defaults and are deduplicated.")
-	    ->transform(CLI::Validator(TransformShaderTarget, "TARGET"))
+	    ->type_name("TARGET")
 	    ->default_str(targetDefaults);
 
 	cook.add_option("--parallel-compiles", settings.maximumParallelCompiles, "Bound concurrent compiler sessions; use 1 as the serial oracle.")
