@@ -16,41 +16,25 @@ namespace enki
 	class TaskScheduler;
 }
 
-struct RecordingChunkResult final
-{
-	RhiCommandRecordingLease Lease;
-	bool bUsesInitializationLease = false;
-};
-
 class FrameGraphRecordingExecutor final
 {
 public:
 	FrameGraphRecordingExecutor(const FrameGraph& frameGraph, const FrameGraphPlan& plan, RhiCommandSubmissionService& submissionService, enki::TaskScheduler* frameScheduler) noexcept;
 
-	bool RecordBatch(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease = {});
-	std::span<RhiCommandRecordingLease> Aggregate();
+	std::span<RhiCommandRecordingLease> RecordBatch(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease);
 
 private:
 	bool ShouldRecordBatchInParallel(const FrameGraphSubmissionBatch& batch) const noexcept;
-	void RecordBatchSerial(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease);
-	void AcquireBatchLeases(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease);
-	bool RecordChunks();
-	std::uint32_t FindParallelRangeEnd(std::uint32_t firstResult) const noexcept;
-	void RecordSerialRange(std::uint32_t firstResult, std::uint32_t endResult);
-	struct Range;
-	bool RecordParallelRange(std::uint32_t firstResult, std::uint32_t resultCount);
-	void RecordChunk(std::uint32_t resultIndex);
-	bool CanRecordParallel(const RecordingChunkResult& result, const RecordingChunk& chunk) const noexcept;
-	bool ShouldExecuteParallelRange(std::uint32_t firstResult, std::uint32_t resultCount) const noexcept;
-	std::uint32_t EstimateRangeCost(std::uint32_t firstResult, std::uint32_t resultCount) const noexcept;
-	const RecordingChunk& GetChunk(std::uint32_t resultIndex) const noexcept;
+	std::span<RhiCommandRecordingLease> RecordSerialBatch(std::span<const RecordingChunk> chunks, RhiCommandRecordingLease initializationLease);
+	std::span<RhiCommandRecordingLease> RecordBatchChunks(std::span<const RecordingChunk> chunks, RhiCommandRecordingLease initializationLease);
+	void AcquireBatchLeases(std::span<const RecordingChunk> chunks, RhiCommandRecordingLease initializationLease);
+	void RecordChunk(const RecordingChunk& chunk, RhiCommandRecordingLease& lease) const;
+	struct ChunkTask;
+	void RecordParallelRange(std::span<const RecordingChunk> chunks, std::span<RhiCommandRecordingLease> leases);
 
 	const FrameGraphPlan& m_plan;
 	RhiCommandSubmissionService& m_submissionService;
 	enki::TaskScheduler* m_frameScheduler = nullptr;
 	FrameGraphRecordingChunkRecorder m_chunkRecorder;
-	std::array<RecordingChunkResult, RecordingPlan::MaximumChunksPerSubmissionBatch> m_results;
-	std::array<RhiCommandRecordingLease, RecordingPlan::MaximumChunksPerSubmissionBatch> m_aggregatedLeases;
-	RecordingChunkIndex m_firstChunk = InvalidRecordingChunkIndex;
-	std::uint32_t m_resultCount = 0;
+	std::array<RhiCommandRecordingLease, RecordingPlan::MaximumChunksPerSubmissionBatch> m_leases;
 };

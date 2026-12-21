@@ -88,8 +88,6 @@ static FrameGraphTransientResourcePlan BuildTransientResourcePlan(
 	const RhiResourceService& resources) noexcept
 {
 	const bool bIsBuffer = resourceMetadata.kind == FrameGraphResourceKind::Buffer;
-	const bool bHasClearValueRenderTarget = resourceMetadata.kind == FrameGraphResourceKind::DepthStencil || views.bRenderTarget;
-	const bool bHasOptimizedClearValue = !bIsBuffer && bHasClearValueRenderTarget;
 
 	const RhiBufferResourceDesc bufferResourceDesc = bIsBuffer ? BuildTransientBufferDesc(resourceMetadata.bufferDesc, views.bUnorderedAccess) : RhiBufferResourceDesc{};
 
@@ -99,22 +97,18 @@ static FrameGraphTransientResourcePlan BuildTransientResourcePlan(
 
 	const RhiResourceAllocationInfo allocationInfo = bIsBuffer ? resources.GetBufferAllocationInfo(bufferResourceDesc) : resources.GetTextureAllocationInfo(textureResourceDesc);
 
+	const bool bHasOptimizedClearValue = textureResourceDesc.bAllowRenderTarget || textureResourceDesc.bAllowDepthStencil;
 	const RhiOptimizedClearValue clearValue = bHasOptimizedClearValue ? BuildTransientOptimizedClearValue(resourceMetadata.textureDesc, resourceMetadata.kind) : RhiOptimizedClearValue{};
 
 	return FrameGraphTransientResourcePlan{
 		.handle = resourceMetadata.handle,
-		.debugName = resourceMetadata.debugName,
-		.kind = resourceMetadata.kind,
 		.physicalAllocation = FrameGraphTransientResourcePlan::PhysicalAllocationPlan{
-			.physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX,
 			.pool = ResolveTransientAllocationPool(resourceMetadata.kind, views.bRenderTarget),
 			.sizeInBytes = allocationInfo.SizeInBytes,
 			.alignment = allocationInfo.Alignment,
-			.memoryBlockOffset = 0,
 			.textureResourceDesc = textureResourceDesc,
 			.bufferResourceDesc = bufferResourceDesc,
 			.optimizedClearValue = clearValue,
-			.bHasOptimizedClearValue = bHasOptimizedClearValue,
 			.initialState = resourceMetadata.initialState
 		}
 	};

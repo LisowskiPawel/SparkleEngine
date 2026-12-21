@@ -113,14 +113,14 @@ FrameGraphTransientAllocator::AllocationRecord FrameGraphTransientAllocator::Cre
 	allocation.handle = transientPlan.handle;
 	const RhiOwnedMemoryBlockHandle memoryBlock = GetOrCreateMemoryBlock(transientPlan);
 
-	switch (transientPlan.kind)
+	switch (metadata.kind)
 	{
 		case FrameGraphResourceKind::DepthStencil:
 		case FrameGraphResourceKind::ColorRenderTarget:
-			CreateTextureAllocation(allocation, transientPlan, memoryBlock);
+			CreateTextureAllocation(allocation, transientPlan, metadata, memoryBlock);
 			break;
 		case FrameGraphResourceKind::Buffer:
-			CreateBufferAllocation(allocation, transientPlan, memoryBlock);
+			CreateBufferAllocation(allocation, transientPlan, metadata, memoryBlock);
 			break;
 		default:
 			Diagnostics::Fatal(LogFrameGraphTransientAllocator, __FILE__, __LINE__, "FrameGraphTransientAllocator: unsupported transient resource kind for heap-backed allocation");

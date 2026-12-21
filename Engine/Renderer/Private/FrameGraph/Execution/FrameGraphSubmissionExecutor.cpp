@@ -2,7 +2,6 @@
 
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
 
-#include "Core/Public/Diagnostics/Error.h"
 #include <algorithm>
 #include <span>
 
@@ -84,12 +83,7 @@ void FrameGraphSubmissionExecutor::ExecuteBatch(const FrameGraphSubmissionBatch&
 
 RhiSubmissionToken FrameGraphSubmissionExecutor::RecordAndSubmitBatch(const FrameGraphSubmissionBatch& batch, const BatchWaitTokens& waits, RhiCommandRecordingLease initializationLease)
 {
-	if (!m_recordingExecutor.RecordBatch(batch, std::move(initializationLease)))
-	{
-		throw Diagnostics::Error("Frame recording failed before batch submission.");
-	}
-
-	const std::span<RhiCommandRecordingLease> recordings = m_recordingExecutor.Aggregate();
+	const auto recordings = m_recordingExecutor.RecordBatch(batch, std::move(initializationLease));
 	const std::span<const RhiSubmissionToken> waitTokens(waits.Values.data(), waits.Count);
 	return m_submissionService.SubmitCommandRecordingBatch(recordings, waitTokens);
 }

@@ -5,32 +5,23 @@
 #include <algorithm>
 #include <cassert>
 
-static bool AreClearValuesEqual(const RhiOptimizedClearValue& lhs, const RhiOptimizedClearValue& rhs, FrameGraphResourceKind kind) noexcept
+static bool AreClearValuesEqual(const RhiOptimizedClearValue& lhs, const RhiOptimizedClearValue& rhs) noexcept
 {
 	if (lhs.ValueType != rhs.ValueType || lhs.Format != rhs.Format)
 	{
 		return false;
 	}
 
-	if (kind == FrameGraphResourceKind::DepthStencil)
+	switch (lhs.ValueType)
 	{
-		return lhs.Depth == rhs.Depth && lhs.Stencil == rhs.Stencil;
+		case RhiOptimizedClearValue::Type::DepthStencil:
+			return lhs.Depth == rhs.Depth && lhs.Stencil == rhs.Stencil;
+		case RhiOptimizedClearValue::Type::Color:
+			return lhs.Color == rhs.Color;
+		case RhiOptimizedClearValue::Type::None:
+			return true;
 	}
-
-	if (kind == FrameGraphResourceKind::Buffer)
-	{
-		return true;
-	}
-
-	for (std::size_t colorIndex = 0; colorIndex < 4; ++colorIndex)
-	{
-		if (lhs.Color[colorIndex] != rhs.Color[colorIndex])
-		{
-			return false;
-		}
-	}
-
-	return true;
+	return false;
 }
 
 static bool CanSharePhysicalBlock(const FrameGraphTransientResourcePlan& currentOwner, const FrameGraphTransientResourcePlan& transientPlan) noexcept
@@ -52,7 +43,7 @@ static bool CanSharePhysicalBlock(const FrameGraphTransientResourcePlan& current
 		return false;
 	}
 
-	if (ownerPhysicalPlan.alignment != physicalPlan.alignment || ownerPhysicalPlan.sizeInBytes < physicalPlan.sizeInBytes || ownerPhysicalPlan.memoryBlockOffset != physicalPlan.memoryBlockOffset)
+	if (ownerPhysicalPlan.alignment != physicalPlan.alignment || ownerPhysicalPlan.sizeInBytes < physicalPlan.sizeInBytes)
 	{
 		return false;
 	}
@@ -69,20 +60,7 @@ static bool CanSharePhysicalBlock(const FrameGraphTransientResourcePlan& current
 		return false;
 	}
 
-	if (ownerPhysicalPlan.bHasOptimizedClearValue != physicalPlan.bHasOptimizedClearValue)
-	{
-		return false;
-	}
-
-	const bool bOptimizedClearValueMismatch = ownerPhysicalPlan.bHasOptimizedClearValue
-		&& !AreClearValuesEqual(ownerPhysicalPlan.optimizedClearValue, physicalPlan.optimizedClearValue, transientPlan.kind);
-
-	if (bOptimizedClearValueMismatch)
-	{
-		return false;
-	}
-
-	return true;
+	return AreClearValuesEqual(ownerPhysicalPlan.optimizedClearValue, physicalPlan.optimizedClearValue);
 }
 
 void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept

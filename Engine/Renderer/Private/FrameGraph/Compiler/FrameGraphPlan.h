@@ -3,7 +3,6 @@
 #include "FrameGraph/FrameGraphPassKind.h"
 #include "FrameGraph/FrameGraphQueuePreference.h"
 #include "FrameGraph/Compiler/FrameGraphRecordingPlan.h"
-#include "FrameGraph/FrameGraphResourceTypes.h"
 #include "FrameGraph/PassResourceDeclaration.h"
 #include "FrameGraph/FrameGraphResourceHandle.h"
 #include "RHI/Public/Interop/ResourceState.h"
@@ -115,17 +114,13 @@ struct FrameGraphTransientResourcePlan
 		RhiTransientAllocationPool pool = RhiTransientAllocationPool::Texture;
 		std::uint64_t sizeInBytes = 0;
 		std::uint64_t alignment = 0;
-		std::uint64_t memoryBlockOffset = 0;
 		RhiTextureResourceDesc textureResourceDesc{};
 		RhiBufferResourceDesc bufferResourceDesc{};
 		RhiOptimizedClearValue optimizedClearValue{};
-		bool bHasOptimizedClearValue = false;
 		ResourceState initialState = ResourceState::Common;
 	};
 
 	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
-	std::string debugName;
-	FrameGraphResourceKind kind = FrameGraphResourceKind::ColorRenderTarget;
 	PhysicalAllocationPlan physicalAllocation{};
 	FrameGraphTransientLifetime lifetime{};
 };

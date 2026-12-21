@@ -2,12 +2,14 @@
 
 #include "FrameGraph/Execution/FrameGraphRecordingExecutor.h"
 
+#include "Core/Public/Diagnostics/Error.h"
 #include "Debug/RendererCVars.h"
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
 
 #include <TaskScheduler.h>
 #include <atomic>
 #include <cassert>
+#include <utility>
 
 FrameGraphRecordingExecutor::FrameGraphRecordingExecutor(
 	const FrameGraph& frameGraph,
@@ -21,226 +23,134 @@ FrameGraphRecordingExecutor::FrameGraphRecordingExecutor(
 {
 }
 
-bool FrameGraphRecordingExecutor::RecordBatch(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease)
+std::span<RhiCommandRecordingLease> FrameGraphRecordingExecutor::RecordBatch(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease)
 {
-	m_firstChunk = batch.recordingChunkOffset;
+	assert(batch.recordingChunkCount != 0 && batch.recordingChunkCount <= m_leases.size());
+	const auto chunks = std::span(m_plan.recording.Chunks).subspan(batch.recordingChunkOffset, batch.recordingChunkCount);
 	if (!ShouldRecordBatchInParallel(batch))
 	{
-		RecordBatchSerial(batch, std::move(initializationLease));
-		return true;
+		return RecordSerialBatch(chunks, std::move(initializationLease));
 	}
-
-	AcquireBatchLeases(batch, std::move(initializationLease));
-	return RecordChunks();
+	return RecordBatchChunks(chunks, std::move(initializationLease));
 }
 
 bool FrameGraphRecordingExecutor::ShouldRecordBatchInParallel(const FrameGraphSubmissionBatch& batch) const noexcept
 {
 	const bool bParallelRecordingEnabled = CVarRendererParallelFrameGraphRecording.Get() && batch.recordingChunkCount >= 2;
-	if (!bParallelRecordingEnabled || !m_frameScheduler)
-	{
-		return false;
-	}
-	return m_frameScheduler->GetConfig().numTaskThreadsToCreate >= 2;
+	return bParallelRecordingEnabled && m_frameScheduler && m_frameScheduler->GetConfig().numTaskThreadsToCreate >= 2;
 }
 
-void FrameGraphRecordingExecutor::RecordBatchSerial(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease)
+std::span<RhiCommandRecordingLease> FrameGraphRecordingExecutor::RecordSerialBatch(std::span<const RecordingChunk> chunks, RhiCommandRecordingLease initializationLease)
 {
-	assert(batch.recordingChunkCount != 0);
-	m_resultCount = 1;
-
-	RecordingChunkResult& result = m_results.front();
-	result = RecordingChunkResult{};
-	result.bUsesInitializationLease = initializationLease.IsValid();
-	if (result.bUsesInitializationLease)
+	auto& lease = m_leases.front();
+	const auto queue = chunks.front().Queue;
+	lease = initializationLease.IsValid() ? std::move(initializationLease) : m_submissionService.AcquireCommandRecordingLease(queue);
+	RenderCommandList& commandList = lease.GetCommandList();
+	for (const auto& chunk : chunks)
 	{
-		result.Lease = std::move(initializationLease);
+		m_chunkRecorder.Record(chunk, commandList);
 	}
-	else
-	{
-		result.Lease = m_submissionService.AcquireCommandRecordingLease(batch.queue);
-	}
-
-	RenderCommandList& commandList = result.Lease.GetCommandList();
-	for (std::uint32_t chunkOffset = 0; chunkOffset < batch.recordingChunkCount; ++chunkOffset)
-	{
-		const RecordingChunkIndex chunkIndex = batch.recordingChunkOffset + chunkOffset;
-		m_chunkRecorder.Record(m_plan.recording.Chunks[chunkIndex], commandList);
-	}
-
-	result.Lease.Close();
+	lease.Close();
+	return std::span(m_leases).first(1);
 }
 
-void FrameGraphRecordingExecutor::AcquireBatchLeases(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease)
+std::span<RhiCommandRecordingLease> FrameGraphRecordingExecutor::RecordBatchChunks(std::span<const RecordingChunk> chunks, RhiCommandRecordingLease initializationLease)
 {
-	assert(batch.recordingChunkCount <= m_results.size());
-	m_resultCount = batch.recordingChunkCount;
-
-	for (std::uint32_t resultIndex = 0; resultIndex < m_resultCount; ++resultIndex)
+	const bool bUsesInitializationLease = initializationLease.IsValid();
+	AcquireBatchLeases(chunks, std::move(initializationLease));
+	const auto leases = std::span(m_leases).first(chunks.size());
+	std::size_t first = 0;
+	if (bUsesInitializationLease)
 	{
-		const RecordingChunk& chunk = GetChunk(resultIndex);
-		RecordingChunkResult& result = m_results[resultIndex];
-		result = RecordingChunkResult{};
+		RecordChunk(chunks.front(), leases.front());
+		++first;
+	}
 
-		if (resultIndex == 0 && initializationLease.IsValid())
+	while (first < chunks.size())
+	{
+		const auto remaining = chunks.subspan(first);
+		const auto range = RecordingPlan::GetNextRange(remaining);
+		if (range.bParallel)
 		{
-			result.Lease = std::move(initializationLease);
-			result.bUsesInitializationLease = true;
-			continue;
+			RecordParallelRange(remaining.first(range.ChunkCount), leases.subspan(first, range.ChunkCount));
 		}
-
-		const RhiCommandRecordingOwner owner = chunk.ContextRequirement == RecordingContextRequirement::Coordinator
-			? RhiCommandRecordingOwner::Coordinator
-			: RhiCommandRecordingOwner::Worker;
-
-		result.Lease = m_submissionService.AcquireCommandRecordingLease(chunk.Queue, owner);
-	}
-}
-
-bool FrameGraphRecordingExecutor::RecordChunks()
-{
-	std::uint32_t resultIndex = 0;
-	while (resultIndex < m_resultCount)
-	{
-		const RecordingChunk& chunk = GetChunk(resultIndex);
-		if (!CanRecordParallel(m_results[resultIndex], chunk))
+		else
 		{
-			RecordChunk(resultIndex);
-			++resultIndex;
-			continue;
+			for (std::size_t offset = 0; offset < range.ChunkCount; ++offset)
+			{
+				RecordChunk(remaining[offset], leases[first + offset]);
+			}
 		}
-
-		const std::uint32_t firstParallelResult = resultIndex;
-		resultIndex = FindParallelRangeEnd(firstParallelResult);
-
-		const std::uint32_t parallelResultCount = resultIndex - firstParallelResult;
-		if (!ShouldExecuteParallelRange(firstParallelResult, parallelResultCount))
-		{
-			RecordSerialRange(firstParallelResult, resultIndex);
-			continue;
-		}
-
-		if (!RecordParallelRange(firstParallelResult, parallelResultCount))
-		{
-			return false;
-		}
+		first += range.ChunkCount;
 	}
-
-	return true;
+	return leases;
 }
 
-std::uint32_t FrameGraphRecordingExecutor::FindParallelRangeEnd(std::uint32_t firstResult) const noexcept
+void FrameGraphRecordingExecutor::AcquireBatchLeases(std::span<const RecordingChunk> chunks, RhiCommandRecordingLease initializationLease)
 {
-	std::uint32_t endResult = firstResult;
-	while (endResult < m_resultCount && CanRecordParallel(m_results[endResult], GetChunk(endResult)))
+	std::size_t first = 0;
+	if (initializationLease.IsValid())
 	{
-		++endResult;
+		m_leases.front() = std::move(initializationLease);
+		++first;
 	}
-
-	return endResult;
-}
-
-void FrameGraphRecordingExecutor::RecordSerialRange(std::uint32_t firstResult, std::uint32_t endResult)
-{
-	for (std::uint32_t resultIndex = firstResult; resultIndex < endResult; ++resultIndex)
+	for (std::size_t index = first; index < chunks.size(); ++index)
 	{
-		RecordChunk(resultIndex);
+		const auto& chunk = chunks[index];
+		const auto owner = chunk.ContextRequirement == RecordingContextRequirement::Coordinator ? RhiCommandRecordingOwner::Coordinator : RhiCommandRecordingOwner::Worker;
+		m_leases[index] = m_submissionService.AcquireCommandRecordingLease(chunk.Queue, owner);
 	}
 }
 
-struct FrameGraphRecordingExecutor::Range final : enki::IPinnedTask
+void FrameGraphRecordingExecutor::RecordChunk(const RecordingChunk& chunk, RhiCommandRecordingLease& lease) const
 {
-	FrameGraphRecordingExecutor* Owner = nullptr;
-	std::uint32_t ResultIndex = 0;
+	m_chunkRecorder.Record(chunk, lease.GetCommandList());
+	lease.Close();
+}
+
+struct FrameGraphRecordingExecutor::ChunkTask final : enki::IPinnedTask
+{
+	const FrameGraphRecordingExecutor* Owner = nullptr;
+	const RecordingChunk* Chunk = nullptr;
+	RhiCommandRecordingLease* Lease = nullptr;
 	std::atomic<bool>* bSucceeded = nullptr;
 
 	void Execute() noexcept override
 	{
 		try
 		{
-			Owner->RecordChunk(ResultIndex);
+			Owner->RecordChunk(*Chunk, *Lease);
 		}
 		catch (...)
 		{
-			Owner->m_results[ResultIndex].Lease = RhiCommandRecordingLease{};
+			*Lease = RhiCommandRecordingLease{};
 			*bSucceeded = false;
 		}
 	}
 };
 
-bool FrameGraphRecordingExecutor::RecordParallelRange(std::uint32_t firstResult, std::uint32_t resultCount)
+void FrameGraphRecordingExecutor::RecordParallelRange(std::span<const RecordingChunk> chunks, std::span<RhiCommandRecordingLease> leases)
 {
 	std::atomic<bool> bSucceeded{true};
-	std::array<Range, RecordingPlan::MaximumChunksPerSubmissionBatch> tasks;
+	std::array<ChunkTask, RecordingPlan::MaximumChunksPerSubmissionBatch> tasks;
 	const auto config = m_frameScheduler->GetConfig();
-	const auto active = std::span(tasks).first(resultCount);
-	for (std::uint32_t offset = 0; offset < resultCount; ++offset)
+	const auto active = std::span(tasks).first(chunks.size());
+	for (std::uint32_t offset = 0; offset < active.size(); ++offset)
 	{
 		auto& task = active[offset];
 		task.Owner = this;
-		task.ResultIndex = firstResult + offset;
+		task.Chunk = &chunks[offset];
+		task.Lease = &leases[offset];
 		task.bSucceeded = &bSucceeded;
 		task.threadNum = config.numExternalTaskThreads + 1 + offset % config.numTaskThreadsToCreate;
-	}
-	for (auto& task : active)
-	{
 		m_frameScheduler->AddPinnedTask(&task);
 	}
 	for (const auto& task : active)
 	{
 		m_frameScheduler->WaitforTask(&task);
 	}
-	return bSucceeded.load();
-}
-
-void FrameGraphRecordingExecutor::RecordChunk(std::uint32_t resultIndex)
-{
-	const RecordingChunk& chunk = GetChunk(resultIndex);
-	RecordingChunkResult& result = m_results[resultIndex];
-	RenderCommandList& commandList = result.Lease.GetCommandList();
-	m_chunkRecorder.Record(chunk, commandList);
-	result.Lease.Close();
-}
-
-bool FrameGraphRecordingExecutor::CanRecordParallel(const RecordingChunkResult& result, const RecordingChunk& chunk) const noexcept
-{
-	return !result.bUsesInitializationLease && chunk.ContextRequirement == RecordingContextRequirement::ExclusiveLease;
-}
-
-bool FrameGraphRecordingExecutor::ShouldExecuteParallelRange(std::uint32_t firstResult, std::uint32_t resultCount) const noexcept
-{
-	if (resultCount < 2)
+	if (!bSucceeded.load())
 	{
-		return false;
+		throw Diagnostics::Error("Frame recording failed before batch submission.");
 	}
-
-	return EstimateRangeCost(firstResult, resultCount) >= RecordingPlan::MinimumParallelRecordingCost;
-}
-
-std::uint32_t FrameGraphRecordingExecutor::EstimateRangeCost(std::uint32_t firstResult, std::uint32_t resultCount) const noexcept
-{
-	std::uint32_t estimatedCost = 0;
-	for (std::uint32_t resultOffset = 0; resultOffset < resultCount; ++resultOffset)
-	{
-		estimatedCost += GetChunk(firstResult + resultOffset).EstimatedRecordingCost;
-	}
-
-	return estimatedCost;
-}
-
-std::span<RhiCommandRecordingLease> FrameGraphRecordingExecutor::Aggregate()
-{
-	for (std::uint32_t resultIndex = 0; resultIndex < m_resultCount; ++resultIndex)
-	{
-		m_aggregatedLeases[resultIndex] = std::move(m_results[resultIndex].Lease);
-	}
-
-	return std::span<RhiCommandRecordingLease>(m_aggregatedLeases.data(), m_resultCount);
-}
-
-const RecordingChunk& FrameGraphRecordingExecutor::GetChunk(std::uint32_t resultIndex) const noexcept
-{
-	assert(m_firstChunk != InvalidRecordingChunkIndex);
-	assert(resultIndex < m_resultCount);
-	return m_plan.recording.Chunks[m_firstChunk + resultIndex];
 }

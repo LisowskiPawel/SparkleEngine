@@ -3,6 +3,7 @@
 #include "RHI/Public/Commands/RhiQueue.h"
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 using RecordingChunkIndex = std::uint32_t;
@@ -31,11 +32,19 @@ struct RecordingChunk final
 	SubmissionOrderKey SubmissionOrder;
 };
 
+struct RecordingRange final
+{
+	std::size_t ChunkCount;
+	bool bParallel;
+};
+
 struct RecordingPlan final
 {
 	static constexpr std::uint32_t TargetParallelChunkCost = 16;
 	static constexpr std::uint32_t MinimumParallelRecordingCost = 32;
 	static constexpr std::uint32_t MaximumChunksPerSubmissionBatch = 8;
+
+	static RecordingRange GetNextRange(std::span<const RecordingChunk> remaining) noexcept;
 
 	std::vector<RecordingChunk> Chunks;
 

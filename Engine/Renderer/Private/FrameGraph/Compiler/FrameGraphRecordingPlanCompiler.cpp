@@ -75,26 +75,15 @@ void FrameGraphRecordingPlanCompiler::BuildBatchChunks(FrameGraphSubmissionBatch
 
 bool FrameGraphRecordingPlanCompiler::HasParallelRecordingRange(const FrameGraphSubmissionBatch& batch) const noexcept
 {
-	std::uint32_t rangeChunkCount = 0;
-	std::uint32_t rangeCost = 0;
-	const RecordingChunkIndex endChunk = batch.recordingChunkOffset + batch.recordingChunkCount;
-
-	for (RecordingChunkIndex chunkIndex = batch.recordingChunkOffset; chunkIndex < endChunk; ++chunkIndex)
+	auto remaining = std::span(m_plan.recording.Chunks).subspan(batch.recordingChunkOffset, batch.recordingChunkCount);
+	while (!remaining.empty())
 	{
-		const RecordingChunk& chunk = m_plan.recording.Chunks[chunkIndex];
-		if (chunk.ContextRequirement != RecordingContextRequirement::ExclusiveLease)
-		{
-			rangeChunkCount = 0;
-			rangeCost = 0;
-			continue;
-		}
-
-		++rangeChunkCount;
-		rangeCost += chunk.EstimatedRecordingCost;
-		if (rangeChunkCount >= 2 && rangeCost >= RecordingPlan::MinimumParallelRecordingCost)
+		const auto range = RecordingPlan::GetNextRange(remaining);
+		if (range.bParallel)
 		{
 			return true;
 		}
+		remaining = remaining.subspan(range.ChunkCount);
 	}
 
 	return false;
