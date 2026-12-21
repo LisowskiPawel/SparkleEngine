@@ -117,8 +117,7 @@ namespace Assets
 			{
 				throw Diagnostics::Error("Cooked skeleton repeats a source node identity");
 			}
-			const bool bFinite = SkeletonTransformContract::IsFinite(joint.inverseBindMatrix);
-			const bool bInvertible = bFinite && SkeletonTransformContract::IsInvertible(joint.inverseBindMatrix);
+			const bool bInvertible = SkeletonTransformContract::IsFiniteAndInvertible(joint.inverseBindMatrix);
 			if (!bInvertible)
 			{
 				throw Diagnostics::Error("Cooked skeleton contains an invalid inverse bind matrix");

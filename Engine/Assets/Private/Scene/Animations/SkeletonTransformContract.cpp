@@ -1,43 +1,40 @@
 #include "Assets/Public/Scene/Animations/SkeletonTransformContract.h"
 
 #include <cmath>
+#include <cstddef>
 
 namespace SkeletonTransformContract
 {
-	bool IsFinite(const DirectX::XMFLOAT4X4& matrix) noexcept
+	bool IsFiniteAndInvertible(const DirectX::XMFLOAT4X4& matrix, float epsilon) noexcept
 	{
-		const float* elements = &matrix._11;
-		for (std::uint32_t element = 0; element < 16u; ++element)
+		const auto transform = DirectX::XMLoadFloat4x4(&matrix);
+		if (DirectX::XMMatrixIsNaN(transform) || DirectX::XMMatrixIsInfinite(transform))
 		{
-			if (!std::isfinite(elements[element]))
-			{
-				return false;
-			}
+			return false;
 		}
-		return true;
-	}
-
-	bool IsInvertible(const DirectX::XMFLOAT4X4& matrix, float epsilon) noexcept
-	{
 		DirectX::XMVECTOR determinant;
-		DirectX::XMMatrixInverse(&determinant, DirectX::XMLoadFloat4x4(&matrix));
+		DirectX::XMMatrixInverse(&determinant, transform);
 		const float value = DirectX::XMVectorGetX(determinant);
 		return std::isfinite(value) && std::abs(value) > epsilon;
 	}
 
-	bool MatricesNear(DirectX::FXMMATRIX lhs, DirectX::CXMMATRIX rhs, float epsilon) noexcept
+	bool MatricesNear(DirectX::FXMMATRIX actual, DirectX::CXMMATRIX expected, float absoluteTolerance, float relativeTolerance) noexcept
 	{
-		DirectX::XMFLOAT4X4 lhsValues;
-		DirectX::XMFLOAT4X4 rhsValues;
-		DirectX::XMStoreFloat4x4(&lhsValues, lhs);
-		DirectX::XMStoreFloat4x4(&rhsValues, rhs);
-		const float* lhsElements = &lhsValues._11;
-		const float* rhsElements = &rhsValues._11;
-		for (std::uint32_t element = 0; element < 16u; ++element)
+		DirectX::XMFLOAT4X4 actualValues;
+		DirectX::XMFLOAT4X4 expectedValues;
+		DirectX::XMStoreFloat4x4(&actualValues, actual);
+		DirectX::XMStoreFloat4x4(&expectedValues, expected);
+		for (std::size_t row = 0; row < 4; ++row)
 		{
-			if (!(std::abs(lhsElements[element] - rhsElements[element]) <= epsilon))
+			for (std::size_t column = 0; column < 4; ++column)
 			{
-				return false;
+				const float reference = expectedValues.m[row][column];
+				const float difference = std::abs(actualValues.m[row][column] - reference);
+				const float tolerance = absoluteTolerance + relativeTolerance * std::abs(reference);
+				if (!std::isfinite(difference) || !(difference <= tolerance))
+				{
+					return false;
+				}
 			}
 		}
 		return true;
