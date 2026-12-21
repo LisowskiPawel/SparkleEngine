@@ -14,20 +14,20 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDescriptorWriterLogger, "RHI.Vulkan.D
 
 static constexpr std::size_t DescriptorWriteChunkCapacity = 64;
 
-struct DescriptorWriteChunk final
+static bool WriteChunk(
+    VkDevice device,
+    VkDescriptorSet descriptorSet,
+    const CompiledBinding& binding,
+    VkDescriptorType descriptorType,
+    std::uint32_t firstDescriptor,
+    std::span<const VulkanDescriptorEntry> entries) noexcept
 {
-	std::array<VkDescriptorImageInfo, DescriptorWriteChunkCapacity> ImageInfos;
-	std::array<VkDescriptorBufferInfo, DescriptorWriteChunkCapacity> BufferInfos;
-	std::array<VkAccelerationStructureKHR, DescriptorWriteChunkCapacity> AccelerationStructures;
-	std::uint32_t Count = 0;
-};
-
-static bool BuildWriteChunk(std::span<const VulkanDescriptorEntry> entries, VkDescriptorType descriptorType, DescriptorWriteChunk& outChunk) noexcept
-{
-	outChunk.Count = static_cast<std::uint32_t>(entries.size());
+	std::array<VkDescriptorImageInfo, DescriptorWriteChunkCapacity> images;
+	std::array<VkDescriptorBufferInfo, DescriptorWriteChunkCapacity> buffers;
+	std::array<VkAccelerationStructureKHR, DescriptorWriteChunkCapacity> accelerationStructures;
 	for (std::size_t index = 0; index < entries.size(); ++index)
 	{
-		const VulkanDescriptorEntry& entry = entries[index];
+		const auto& entry = entries[index];
 		if (entry.Type != descriptorType)
 		{
 			return false;
@@ -38,57 +38,41 @@ static bool BuildWriteChunk(std::span<const VulkanDescriptorEntry> entries, VkDe
 			case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
 			case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
 			case VK_DESCRIPTOR_TYPE_SAMPLER:
-				outChunk.ImageInfos[index] = entry.Image;
+				images[index] = entry.Image;
 				break;
-
-			case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
-				outChunk.AccelerationStructures[index] = entry.AccelerationStructure;
-				break;
-
 			case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
 			case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
-				outChunk.BufferInfos[index] = entry.Buffer;
+				buffers[index] = entry.Buffer;
 				break;
-			case VK_DESCRIPTOR_TYPE_MAX_ENUM:
+			case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
+				accelerationStructures[index] = entry.AccelerationStructure;
+				break;
 			default:
 				return false;
 		}
 	}
 
-	return true;
-}
-
-static void CommitWriteChunk(
-    VkDevice device,
-    VkDescriptorSet descriptorSet,
-    const CompiledBinding& binding,
-    VkDescriptorType descriptorType,
-    std::uint32_t firstDescriptor,
-    const DescriptorWriteChunk& chunk) noexcept
-{
+	const auto count = static_cast<std::uint32_t>(entries.size());
 	const VkWriteDescriptorSetAccelerationStructureKHR accelerationStructureWrite{
 	    .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR,
-	    .pNext = nullptr,
-	    .accelerationStructureCount = chunk.Count,
-	    .pAccelerationStructures = chunk.AccelerationStructures.data()};
+	    .accelerationStructureCount = count,
+	    .pAccelerationStructures = accelerationStructures.data()};
 
 	const bool bImageEntry = descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-	const bool bWritesImages = bImageEntry || (descriptorType == VK_DESCRIPTOR_TYPE_SAMPLER);
+	const bool bWritesImages = bImageEntry || descriptorType == VK_DESCRIPTOR_TYPE_SAMPLER;
 	const bool bWritesBuffers = descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-
 	const VkWriteDescriptorSet write{
 	    .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
 	    .pNext = descriptorType == VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR ? &accelerationStructureWrite : nullptr,
 	    .dstSet = descriptorSet,
 	    .dstBinding = binding.BindingPoint.Binding,
 	    .dstArrayElement = firstDescriptor,
-	    .descriptorCount = chunk.Count,
+	    .descriptorCount = count,
 	    .descriptorType = descriptorType,
-	    .pImageInfo = bWritesImages ? chunk.ImageInfos.data() : nullptr,
-	    .pBufferInfo = bWritesBuffers ? chunk.BufferInfos.data() : nullptr,
-	    .pTexelBufferView = nullptr};
-
+	    .pImageInfo = bWritesImages ? images.data() : nullptr,
+	    .pBufferInfo = bWritesBuffers ? buffers.data() : nullptr};
 	vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
+	return true;
 }
 
 void VulkanDescriptorWrites::Write(VkDevice device, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept
@@ -124,14 +108,12 @@ void VulkanDescriptorWrites::Write(VkDevice device, VkDescriptorSet descriptorSe
 		const std::size_t descriptorCount = std::min(DescriptorWriteChunkCapacity, entries.size() - firstDescriptor);
 		const std::span<const VulkanDescriptorEntry> entryChunk = entries.subspan(firstDescriptor, descriptorCount);
 
-		DescriptorWriteChunk chunk{};
-		if (!BuildWriteChunk(entryChunk, descriptorType, chunk))
+		if (!WriteChunk(device, descriptorSet, binding, descriptorType, static_cast<std::uint32_t>(firstDescriptor), entryChunk))
 		{
 			const auto failureMessage = std::format("Vulkan binding '{}' contains inconsistent descriptor entries.", bindingName);
 			Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 		}
 
-		CommitWriteChunk(device, descriptorSet, binding, descriptorType, static_cast<std::uint32_t>(firstDescriptor), chunk);
-		firstDescriptor += chunk.Count;
+		firstDescriptor += descriptorCount;
 	}
 }
