@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Commands/RecordingUploadCursor.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <cstdint>
@@ -21,7 +22,7 @@ public:
 	VulkanRecordingUploadPage(VulkanRecordingUploadPage&&) = delete;
 	VulkanRecordingUploadPage& operator=(VulkanRecordingUploadPage&&) = delete;
 
-	void Reset() noexcept;
+	void Reset() noexcept { m_cursor = {}; }
 	VkDescriptorBufferInfo AllocateAndCopy(const void* data, std::uint32_t sizeInBytes) noexcept;
 
 private:
@@ -29,8 +30,7 @@ private:
 
 	std::vector<std::unique_ptr<VulkanGpuAllocationRecord>> m_pages;
 	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
-	std::size_t m_pageIndex = 0;
+	RecordingUploadCursor m_cursor;
 	std::uint64_t m_capacityInBytes = 0;
 	VkDeviceSize m_alignment = 1;
-	VkDeviceSize m_offset = 0;
 };

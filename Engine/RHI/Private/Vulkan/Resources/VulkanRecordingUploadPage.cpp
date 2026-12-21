@@ -1,6 +1,5 @@
 #include "Vulkan/Resources/VulkanRecordingUploadPage.h"
 
-#include "Core/Public/Math/MathUtils.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
@@ -57,12 +56,6 @@ VulkanRecordingUploadPage::~VulkanRecordingUploadPage() noexcept
 	}
 }
 
-void VulkanRecordingUploadPage::Reset() noexcept
-{
-	m_pageIndex = 0;
-	m_offset = 0;
-}
-
 VkDescriptorBufferInfo VulkanRecordingUploadPage::AllocateAndCopy(const void* data, std::uint32_t sizeInBytes) noexcept
 {
 	if (data == nullptr || sizeInBytes == 0)
@@ -70,30 +63,20 @@ VkDescriptorBufferInfo VulkanRecordingUploadPage::AllocateAndCopy(const void* da
 		return {};
 	}
 
-	auto alignedOffset = MathUtils::AlignUp(m_offset, m_alignment);
-	while (m_pageIndex < m_pages.size())
-	{
-		const auto capacity = m_pages[m_pageIndex]->Native.ResourceSizeInBytes;
-		if (alignedOffset <= capacity && sizeInBytes <= capacity - alignedOffset)
-		{
-			break;
-		}
-		++m_pageIndex;
-		m_offset = 0;
-		alignedOffset = 0;
-	}
-	if (m_pageIndex == m_pages.size() && !AddPage((std::max)(m_capacityInBytes, static_cast<VkDeviceSize>(sizeInBytes))))
+	const auto alignedOffset = m_cursor.FindRange(m_pages.size(), sizeInBytes, m_alignment,
+		[this](std::size_t index) { return m_pages[index]->Native.ResourceSizeInBytes; });
+	if (m_cursor.PageIndex == m_pages.size() && !AddPage((std::max)(m_capacityInBytes, static_cast<VkDeviceSize>(sizeInBytes))))
 	{
 		return {};
 	}
 
-	auto& page = *m_pages[m_pageIndex];
+	auto& page = *m_pages[m_cursor.PageIndex];
 	auto* write = static_cast<std::byte*>(page.CpuMappedAddress) + alignedOffset;
 	std::memcpy(write, data, sizeInBytes);
 	if (!m_memoryAllocator->FlushUploadPage(page, alignedOffset, sizeInBytes))
 	{
 		return {};
 	}
-	m_offset = alignedOffset + sizeInBytes;
+	m_cursor.UsedBytes = alignedOffset + sizeInBytes;
 	return {.buffer = page.Native.Buffer, .offset = alignedOffset, .range = sizeInBytes};
 }

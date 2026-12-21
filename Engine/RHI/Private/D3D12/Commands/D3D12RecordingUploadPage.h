@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Commands/RecordingUploadCursor.h"
 #include "Resources/RhiResourceDesc.h"
 
 #include <cstdint>
@@ -21,7 +22,7 @@ public:
 	D3D12RecordingUploadPage& operator=(D3D12RecordingUploadPage&&) = delete;
 
 	void Initialize(D3D12Rhi& rhi, std::uint64_t capacityInBytes, const wchar_t* debugName, const std::thread::id& recordingThread);
-	void Reset() noexcept;
+	void Reset() noexcept { m_cursor = {}; }
 	RhiGpuVirtualAddress AllocateAndCopy(const void* data, std::uint32_t sizeInBytes);
 
 private:
@@ -32,7 +33,6 @@ private:
 	D3D12GpuMemoryAllocator* m_memoryAllocator = nullptr;
 	// Borrowed from the command slot, which owns this upload page.
 	const std::thread::id* m_recordingThread = nullptr;
-	std::size_t m_pageIndex = 0;
+	RecordingUploadCursor m_cursor;
 	std::uint64_t m_capacityInBytes = 0;
-	std::uint64_t m_offset = 0;
 };

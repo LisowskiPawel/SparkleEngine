@@ -55,37 +55,23 @@ void D3D12RecordingUploadPage::AddPage(std::uint64_t capacityInBytes, const wcha
 	m_pages.push_back({std::move(allocation), base, capacityInBytes});
 }
 
-void D3D12RecordingUploadPage::Reset() noexcept
-{
-	m_pageIndex = 0;
-	m_offset = 0;
-}
-
 RhiGpuVirtualAddress D3D12RecordingUploadPage::AllocateAndCopy(const void* data, std::uint32_t sizeInBytes)
 {
 	assert(data != nullptr);
 	assert(sizeInBytes != 0);
 	assert(m_recordingThread != nullptr && *m_recordingThread == std::this_thread::get_id());
 
-	std::uint64_t alignedOffset = MathUtils::AlignUp(m_offset, 256ull);
-	const std::uint64_t alignedSize = MathUtils::AlignUp(static_cast<std::uint64_t>(sizeInBytes), 256ull);
-	const auto capacity = m_pages[m_pageIndex].CapacityInBytes;
-	if (alignedOffset > capacity || alignedSize > capacity - alignedOffset)
+	constexpr std::uint64_t alignment = 256;
+	const auto alignedSize = MathUtils::AlignUp(static_cast<std::uint64_t>(sizeInBytes), alignment);
+	const auto alignedOffset = m_cursor.FindRange(m_pages.size(), alignedSize, alignment,
+		[this](std::size_t index) { return m_pages[index].CapacityInBytes; });
+	if (m_cursor.PageIndex == m_pages.size())
 	{
-		// Earlier pages stay mapped and owned until the recording slot retires.
-		do
-		{
-			++m_pageIndex;
-		} while (m_pageIndex < m_pages.size() && m_pages[m_pageIndex].CapacityInBytes < alignedSize);
-		if (m_pageIndex == m_pages.size())
-		{
-			AddPage((std::max)(m_capacityInBytes, alignedSize), m_pages.front().Allocation->DebugName.c_str());
-		}
-		alignedOffset = 0;
+		AddPage((std::max)(m_capacityInBytes, alignedSize), m_pages.front().Allocation->DebugName.c_str());
 	}
 
-	Page& page = m_pages[m_pageIndex];
+	Page& page = m_pages[m_cursor.PageIndex];
 	std::memcpy(static_cast<std::uint8_t*>(page.Allocation->CpuMappedAddress) + alignedOffset, data, sizeInBytes);
-	m_offset = alignedOffset + alignedSize;
+	m_cursor.UsedBytes = alignedOffset + alignedSize;
 	return page.GpuBase + alignedOffset;
 }
