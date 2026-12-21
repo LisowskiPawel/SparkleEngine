@@ -1,8 +1,7 @@
 #include "Gltf/Geometry/GltfMeshGeometryExtractor.h"
 
 #include "Gltf/GltfAccessorReader.h"
-#include "Gltf/Geometry/GltfMikkTangentContext.h"
-#include "Gltf/Geometry/GltfTangentVertexRemapper.h"
+#include "Gltf/Geometry/GltfTangentGeneration.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Gltf/Animation/GltfSkinImporter.h"
 #include "Gltf/Geometry/GltfVertexFrameBuilder.h"
@@ -205,8 +204,7 @@ namespace GltfMeshGeometryExtractor
 				return geometry;
 			}
 
-			const auto cornerTangents = GltfMikkTangentContext(geometry.vertices, geometry.indices).Generate();
-			GltfTangentVertexRemapper::Apply(geometry, cornerTangents);
+			GltfTangentGeneration::Generate(geometry);
 			if (!HasValidTangentFrame(geometry.vertices))
 			{
 				throw Diagnostics::Error("glTF tangent generation did not produce orthonormal vertex frames.");
