@@ -1,15 +1,16 @@
 #pragma once
 
-#include "View/RenderViewVisibility.h"
 #include "View/MeshInstanceBatchBuilder.h"
 
-#include <cstdint>
+#include <span>
+#include <vector>
 
 namespace enki
 {
 	class TaskScheduler;
 }
 
+struct Frustum;
 struct PreparedRenderScene;
 struct RenderView;
 
@@ -20,11 +21,9 @@ public:
 	void Prepare(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view);
 
 private:
-	void BeginPreparation(const PreparedRenderScene& preparedScene, RenderView& view);
-	void ExecuteVisibility();
-	void ReleaseInputViews() noexcept;
+	void ExecuteVisibility(const Frustum& frustum, std::span<const PreparedRenderPrimitive> primitives);
 
 	enki::TaskScheduler* m_scheduler = nullptr;
-	RenderViewVisibilityRun m_run;
+	std::vector<RenderMaterialClassification> m_visibility;
 	MeshInstanceBatchBuilder m_batchBuilder;
 };

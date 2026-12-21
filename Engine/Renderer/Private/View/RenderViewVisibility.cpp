@@ -2,10 +2,7 @@
 
 #include "Assets/Public/Cooked/AlphaMode.h"
 #include "View/Frustum.h"
-#include "Scene/Preparation/PreparedRenderScene.h"
-#include "View/RenderView.h"
-
-#include <algorithm>
+#include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
 
 static bool Intersects(const Frustum& frustum, const RenderMeshWorldBounds& bounds) noexcept
 {
@@ -38,24 +35,16 @@ static RenderMaterialClassification ClassifyMaterial(std::uint32_t alphaMode) no
 	}
 }
 
-void EvaluateRenderViewVisibility(RenderViewVisibilityRun& run, std::uint32_t begin, std::uint32_t end) noexcept
+void EvaluateRenderViewVisibility(
+	const Frustum& frustum,
+	std::span<const PreparedRenderPrimitive> primitives,
+	std::span<RenderMaterialClassification> visibility) noexcept
 {
-	const std::size_t rangeBegin = (std::min<std::size_t>)(begin, run.Scene->primitives.size());
-	const std::size_t rangeEnd = (std::min<std::size_t>)(end, run.Scene->primitives.size());
-	for (std::size_t primitiveIndex = rangeBegin; primitiveIndex < rangeEnd; ++primitiveIndex)
+	for (std::size_t index = 0; index < primitives.size(); ++index)
 	{
-		const PreparedRenderPrimitive& primitive = run.Scene->primitives[primitiveIndex];
-		const RenderMaterialClassification classification = ClassifyMaterial(primitive.MaterialAlphaMode);
-		const bool bVisible = classification != RenderMaterialClassification::Rejected && Intersects(run.View->frustum, primitive.WorldBounds);
-
-		run.Items[primitiveIndex] = bVisible
-			? MeshRenderItem{
-				.Object = primitive.Object,
-				.DrawIndex = static_cast<std::uint32_t>(primitiveIndex),
-				.Material = primitive.Material,
-				.InstanceGroupIndex = primitive.InstanceGroupIndex,
-				.Classification = classification
-			}
-			: MeshRenderItem{};
+		const auto& primitive = primitives[index];
+		const auto classification = ClassifyMaterial(primitive.MaterialAlphaMode);
+		const bool bVisible = classification != RenderMaterialClassification::Rejected && Intersects(frustum, primitive.WorldBounds);
+		visibility[index] = bVisible ? classification : RenderMaterialClassification::Rejected;
 	}
 }

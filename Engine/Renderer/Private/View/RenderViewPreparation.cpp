@@ -2,6 +2,7 @@
 
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "View/RenderView.h"
+#include "View/RenderViewVisibility.h"
 
 #include <TaskScheduler.h>
 #include <algorithm>
@@ -15,55 +16,35 @@ RenderViewPreparation::RenderViewPreparation(enki::TaskScheduler* scheduler) noe
 
 void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view)
 {
-	try
-	{
-		BeginPreparation(preparedScene, view);
-		ExecuteVisibility();
-		m_batchBuilder.Build(m_run.Items, preparedScene.primitives, instanceGroupKinds, view.meshBatches);
-	}
-	catch (...)
-	{
-		ReleaseInputViews();
-		throw;
-	}
-	ReleaseInputViews();
+	const auto primitives = std::span(preparedScene.primitives);
+	m_visibility.resize(primitives.size());
+	ExecuteVisibility(view.frustum, primitives);
+	m_batchBuilder.Build(primitives, m_visibility, instanceGroupKinds, view.meshBatches);
 }
 
-void RenderViewPreparation::BeginPreparation(const PreparedRenderScene& preparedScene, RenderView& view)
+void RenderViewPreparation::ExecuteVisibility(const Frustum& frustum, std::span<const PreparedRenderPrimitive> primitives)
 {
-	m_run.Scene = &preparedScene;
-	m_run.View = &view;
-	m_run.Items.resize(preparedScene.primitives.size());
-}
-
-void RenderViewPreparation::ExecuteVisibility()
-{
-	const auto size = m_run.Items.size();
-	if (size > (std::numeric_limits<std::uint32_t>::max)())
+	if (primitives.size() > (std::numeric_limits<std::uint32_t>::max)())
 	{
 		throw std::length_error("Visibility range exceeds native indexing.");
 	}
-	const auto count = static_cast<std::uint32_t>(size);
+	const auto count = static_cast<std::uint32_t>(primitives.size());
+	const auto visibility = std::span(m_visibility);
 	if (!m_scheduler || count <= 128)
 	{
-		EvaluateRenderViewVisibility(m_run, 0, count);
+		EvaluateRenderViewVisibility(frustum, primitives, visibility);
 		return;
 	}
+
 	const auto grain = (std::max)(64u, 1u + (count - 1) / 8u);
 	const auto partitions = 1u + (count - 1) / grain;
 	enki::TaskSet task(partitions,
-	                   [this, count, grain](enki::TaskSetPartition range, std::uint32_t) noexcept
+	                   [&frustum, primitives, visibility, count, grain](enki::TaskSetPartition range, std::uint32_t) noexcept
 	                   {
 		                   const auto begin = static_cast<std::uint32_t>((std::min)(std::uint64_t{range.start} * grain, std::uint64_t{count}));
 		                   const auto end = static_cast<std::uint32_t>((std::min)(std::uint64_t{range.end} * grain, std::uint64_t{count}));
-		                   EvaluateRenderViewVisibility(m_run, begin, end);
+		                   EvaluateRenderViewVisibility(frustum, primitives.subspan(begin, end - begin), visibility.subspan(begin, end - begin));
 	                   });
 	m_scheduler->AddTaskSetToPipe(&task);
 	m_scheduler->WaitforTask(&task);
-}
-
-void RenderViewPreparation::ReleaseInputViews() noexcept
-{
-	m_run.Scene = nullptr;
-	m_run.View = nullptr;
 }

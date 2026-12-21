@@ -1,17 +1,13 @@
 #pragma once
 
-#include "View/MeshInstanceBatchBuilder.h"
+#include "View/MeshInstanceBatch.h"
 
-#include <vector>
+#include <span>
 
-struct PreparedRenderScene;
-struct RenderView;
+struct Frustum;
+struct PreparedRenderPrimitive;
 
-struct RenderViewVisibilityRun final
-{
-	const PreparedRenderScene* Scene = nullptr;
-	const RenderView* View = nullptr;
-	std::vector<MeshRenderItem> Items;
-};
-
-void EvaluateRenderViewVisibility(RenderViewVisibilityRun& run, std::uint32_t begin, std::uint32_t end) noexcept;
+void EvaluateRenderViewVisibility(
+	const Frustum& frustum,
+	std::span<const PreparedRenderPrimitive> primitives,
+	std::span<RenderMaterialClassification> visibility) noexcept;
