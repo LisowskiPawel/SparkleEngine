@@ -1,20 +1,29 @@
-#include "PCH.h"
-
 #include "SourceLoading/TextureSource.h"
 #include "Processing/TextureProcessor.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/MappedFile.h"
 #include "Core/Public/Paths/PathUtils.h"
 
+#include <string>
+
 using namespace DirectX;
+
+void TextureSource::CopyFlatImage(const TexMetadata& metadata, int width, int height, const void* pixels, std::string_view kind)
+{
+	if (!pixels || metadata.width != width || metadata.height != height)
+	{
+		throw Diagnostics::Error(std::string(kind) + " source decode failed or disagreed with admitted metadata.");
+	}
+	CheckTextureOperation(Images.Initialize(metadata), "allocate imported " + std::string(kind));
+	std::memcpy(Images.GetPixels(), pixels, Images.GetPixelsSize());
+}
 
 static TextureSource LoadDdsSource(std::span<const std::uint8_t> bytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
 	TexMetadata admitted{};
 	const auto metadataResult = GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted);
 	CheckTextureOperation(metadataResult, "read DDS metadata");
-	const auto requiredMemory = MeasureTextureProcessingMemory(admitted, bytes.size(), policy);
-	TextureSource source{.ProcessingMemory = processingMemory.Acquire(requiredMemory)};
+	TextureSource source(admitted, bytes.size(), policy, processingMemory);
 
 	const auto decodeResult = LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images);
 	CheckTextureOperation(decodeResult, "decode DDS source");

@@ -85,7 +85,8 @@ std::shared_ptr<VulkanRecordingResourceTable::ReadView> VulkanRecordingResourceT
 	auto readView = std::make_shared<ReadView>(records.size());
 	for (VulkanGpuAllocationRecord* record : records)
 	{
-		if (!record || record->bPendingRelease)
+		// The command slot retains upload pages through its queue token.
+		if (record->bRecordingSlotOwned || record->bPendingRelease)
 		{
 			continue;
 		}

@@ -29,6 +29,7 @@ struct VulkanGpuAllocationRecord final
 	VulkanGpuMemoryAllocator* Owner = nullptr;
 	void* CpuMappedAddress = nullptr;
 	bool bPendingRelease = false;
+	bool bRecordingSlotOwned = false;
 	RhiRecordingResourceLifetime RecordingLifetime;
 
 	VulkanGpuAllocationRecord() noexcept = default;

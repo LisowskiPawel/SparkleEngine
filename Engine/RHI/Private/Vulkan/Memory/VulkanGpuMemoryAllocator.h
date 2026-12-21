@@ -38,7 +38,8 @@ public:
 		RhiMemoryCategory category,
 		RhiMemoryResidencyClass residencyClass,
 		std::wstring_view debugName,
-		VkDeviceSize minimumAlignment = 1) noexcept;
+		VkDeviceSize minimumAlignment = 1,
+		bool bRecordingSlotOwned = false) noexcept;
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateImage(
 		const VkImageCreateInfo& imageCreateInfo,
 		RhiMemoryCategory category,
@@ -94,12 +95,13 @@ private:
 	bool AllocateMemoryBlock(VulkanGpuMemoryBlockRecord& memoryBlock, VkMemoryRequirements requirements) noexcept;
 
 	std::unique_ptr<VulkanGpuAllocationRecord> RegisterResource(
-	    VulkanRecordingResource native,
-	    VmaAllocation_T* allocation,
-	    RhiMemoryCategory category,
-	    RhiMemoryResidencyClass residencyClass,
-	    std::wstring_view debugName,
-	    VulkanGpuMemoryBlockRecord* memoryBlock = nullptr) noexcept;
+		VulkanRecordingResource native,
+		VmaAllocation_T* allocation,
+		RhiMemoryCategory category,
+		RhiMemoryResidencyClass residencyClass,
+		std::wstring_view debugName,
+		VulkanGpuMemoryBlockRecord* memoryBlock = nullptr,
+		bool bRecordingSlotOwned = false) noexcept;
 	static VulkanRecordingResource DescribeImage(VkImage image, const VkImageCreateInfo& info) noexcept;
 	static VkImageAspectFlags ResolveImageAspectMask(VkFormat format) noexcept;
 

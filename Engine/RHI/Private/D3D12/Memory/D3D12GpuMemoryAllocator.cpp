@@ -96,6 +96,12 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateBuffer(
 	return CreateResource(resourceDesc, initialState, nullptr, category, residencyClass, debugName);
 }
 
+std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateRecordingUploadPage(std::uint64_t capacityInBytes, std::wstring_view debugName) noexcept
+{
+	const auto desc = CD3DX12_RESOURCE_DESC::Buffer(capacityInBytes);
+	return CreateResource(desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, RhiMemoryCategory::ConstantBuffer, RhiMemoryResidencyClass::HostUpload, debugName, true);
+}
+
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateInitializedUploadBuffer(
 	std::span<const std::byte> bytes,
 	RhiMemoryCategory category,
@@ -204,8 +210,13 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 	const D3D12_CLEAR_VALUE* optimizedClearValue,
 	RhiMemoryCategory category,
 	RhiMemoryResidencyClass residencyClass,
-	std::wstring_view debugName) noexcept
+	std::wstring_view debugName,
+	bool bRecordingSlotOwned) noexcept
 {
+	if (!bRecordingSlotOwned)
+	{
+		m_owner.AssertAccess();
+	}
 	D3D12MA::ALLOCATION_DESC allocationDesc = {};
 	allocationDesc.HeapType = ToHeapType(residencyClass);
 
@@ -244,6 +255,7 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 	record->Allocation = std::move(allocation);
 	record->Category = category;
 	record->ResidencyClass = residencyClass;
+	record->bRecordingSlotOwned = bRecordingSlotOwned;
 	record->Owner = this;
 	record->DebugName = std::wstring(debugName);
 	if (!record->DebugName.empty())
@@ -264,6 +276,7 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAliasin
 	const D3D12_CLEAR_VALUE* optimizedClearValue,
 	std::wstring_view debugName) noexcept
 {
+	m_owner.AssertAccess();
 	if (heap.Allocation == nullptr)
 	{
 		return {};
@@ -338,7 +351,11 @@ D3D12GpuAllocationRecord* D3D12GpuMemoryAllocator::FindAllocationRecord(ID3D12Re
 	const auto record = std::find_if(
 		m_impl->liveRecords.begin(),
 		m_impl->liveRecords.end(),
-		[resource](const D3D12GpuAllocationRecord* candidate) noexcept { return candidate != nullptr && !candidate->bPendingRelease && candidate->Resource.Get() == resource; });
+		[resource](const D3D12GpuAllocationRecord* candidate) noexcept
+		{
+			const bool bExposed = !candidate->bRecordingSlotOwned && !candidate->bPendingRelease;
+			return bExposed && candidate->Resource.Get() == resource;
+		});
 
 	return record != m_impl->liveRecords.end() ? *record : nullptr;
 }
@@ -346,10 +363,13 @@ D3D12GpuAllocationRecord* D3D12GpuMemoryAllocator::FindAllocationRecord(ID3D12Re
 void D3D12GpuMemoryAllocator::PublishRecordingReadView() noexcept
 {
 	m_owner.AssertAccess();
+	std::scoped_lock lock(m_impl->recordsMutex);
 	auto snapshot = std::make_shared<RhiRecordingResourceSnapshot>(m_impl->liveRecords.size());
 	for (D3D12GpuAllocationRecord* record : m_impl->liveRecords)
 	{
-		if (record != nullptr && !record->bPendingRelease && record->Resource != nullptr)
+		// The command slot retains upload pages through its queue token.
+		const bool bExposed = !record->bRecordingSlotOwned && !record->bPendingRelease;
+		if (bExposed)
 		{
 			snapshot->Add(RhiResourceHandle{record->Resource.Get()}, record->RecordingLifetime);
 		}
@@ -379,23 +399,21 @@ RhiRecordingResourceLifetime* D3D12GpuMemoryAllocator::RetainCoordinatorRecordin
 
 void D3D12GpuMemoryAllocator::RegisterAllocationRecord(D3D12GpuAllocationRecord& record) noexcept
 {
-	m_owner.AssertAccess();
+	std::scoped_lock lock(m_impl->recordsMutex);
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	D3D12GpuCrash::Resource(record.Resource.Get());
 	#endif
-	std::scoped_lock lock(m_impl->recordsMutex);
-	if (std::find(m_impl->liveRecords.begin(), m_impl->liveRecords.end(), &record) == m_impl->liveRecords.end())
-	{
-		m_impl->liveRecords.push_back(&record);
-	}
+	m_impl->liveRecords.push_back(&record);
 }
 
 void D3D12GpuMemoryAllocator::UnregisterAllocationRecord(D3D12GpuAllocationRecord& record) noexcept
 {
-	m_owner.AssertAccess();
+	if (!record.bRecordingSlotOwned)
+	{
+		m_owner.AssertAccess();
+	}
 	std::scoped_lock lock(m_impl->recordsMutex);
-	auto eraseBegin = std::remove(m_impl->liveRecords.begin(), m_impl->liveRecords.end(), &record);
-	m_impl->liveRecords.erase(eraseBegin, m_impl->liveRecords.end());
+	std::erase(m_impl->liveRecords, &record);
 }
 
 void D3D12GpuMemoryAllocator::RegisterHeapRecord(D3D12GpuHeapRecord& record) noexcept

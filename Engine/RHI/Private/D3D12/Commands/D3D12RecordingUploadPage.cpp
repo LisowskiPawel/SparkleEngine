@@ -1,5 +1,4 @@
 #include "PCH.h"
-#include "RHI/Private/D3D12/D3DX12Includes.h"
 
 #include "D3D12/Commands/D3D12RecordingUploadPage.h"
 
@@ -11,7 +10,9 @@
 #include <algorithm>
 #include <cassert>
 #include <cstring>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 
 struct D3D12RecordingUploadPage::Page final
 {
@@ -36,25 +37,22 @@ void D3D12RecordingUploadPage::Initialize(D3D12Rhi& rhi, std::uint64_t capacityI
 
 void D3D12RecordingUploadPage::AddPage(std::uint64_t capacityInBytes, const wchar_t* debugName)
 {
-	auto page = std::make_unique<Page>();
-	const D3D12_RESOURCE_DESC resourceDesc = CD3DX12_RESOURCE_DESC::Buffer(capacityInBytes);
-	page->Allocation = m_memoryAllocator->CreateBuffer(resourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ, RhiMemoryCategory::ConstantBuffer, RhiMemoryResidencyClass::HostUpload, debugName);
-	if (page->Allocation == nullptr || page->Allocation->Resource == nullptr)
+	auto allocation = m_memoryAllocator->CreateRecordingUploadPage(capacityInBytes, debugName);
+	if (!allocation)
 	{
 		throw std::runtime_error("Failed to allocate a D3D12 command-recording upload page.");
 	}
 
 	D3D12_RANGE readRange{0, 0};
-	const HRESULT mapResult = page->Allocation->Resource->Map(0, &readRange, &page->Allocation->CpuMappedAddress);
+	const HRESULT mapResult = allocation->Resource->Map(0, &readRange, &allocation->CpuMappedAddress);
 	if (FAILED(mapResult))
 	{
 		throw std::runtime_error("Failed to map a D3D12 command-recording upload page.");
 	}
 
-	page->Allocation->bIsMapped = true;
-	page->GpuBase = page->Allocation->Resource->GetGPUVirtualAddress();
-	page->CapacityInBytes = capacityInBytes;
-	m_pages.push_back(std::move(page));
+	allocation->bIsMapped = true;
+	const auto base = allocation->Resource->GetGPUVirtualAddress();
+	m_pages.push_back({std::move(allocation), base, capacityInBytes});
 }
 
 void D3D12RecordingUploadPage::Reset() noexcept
@@ -71,21 +69,22 @@ RhiGpuVirtualAddress D3D12RecordingUploadPage::AllocateAndCopy(const void* data,
 
 	std::uint64_t alignedOffset = MathUtils::AlignUp(m_offset, 256ull);
 	const std::uint64_t alignedSize = MathUtils::AlignUp(static_cast<std::uint64_t>(sizeInBytes), 256ull);
-	if (alignedOffset > m_pages[m_pageIndex]->CapacityInBytes || alignedSize > m_pages[m_pageIndex]->CapacityInBytes - alignedOffset)
+	const auto capacity = m_pages[m_pageIndex].CapacityInBytes;
+	if (alignedOffset > capacity || alignedSize > capacity - alignedOffset)
 	{
 		// Earlier pages stay mapped and owned until the recording slot retires.
 		do
 		{
 			++m_pageIndex;
-		} while (m_pageIndex < m_pages.size() && m_pages[m_pageIndex]->CapacityInBytes < alignedSize);
+		} while (m_pageIndex < m_pages.size() && m_pages[m_pageIndex].CapacityInBytes < alignedSize);
 		if (m_pageIndex == m_pages.size())
 		{
-			AddPage((std::max) (m_capacityInBytes, alignedSize), m_pages.front()->Allocation->DebugName.c_str());
+			AddPage((std::max)(m_capacityInBytes, alignedSize), m_pages.front().Allocation->DebugName.c_str());
 		}
 		alignedOffset = 0;
 	}
 
-	Page& page = *m_pages[m_pageIndex];
+	Page& page = m_pages[m_pageIndex];
 	std::memcpy(static_cast<std::uint8_t*>(page.Allocation->CpuMappedAddress) + alignedOffset, data, sizeInBytes);
 	m_offset = alignedOffset + alignedSize;
 	return page.GpuBase + alignedOffset;

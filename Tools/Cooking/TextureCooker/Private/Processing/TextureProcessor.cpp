@@ -254,30 +254,28 @@ namespace TextureProcessing
 		for (std::size_t index = 0; index < reference.size(); ++index)
 		{
 			const auto& image = reference[index];
+			const auto& result = decoded.GetImages()[index];
 			double squaredError = 0;
 			bool bExceedsLimit = false;
-			const auto evaluationResult = EvaluateImage(
-				decoded.GetImages()[index],
-				[&image, &squaredError, &bExceedsLimit](const XMVECTOR* pixels, std::size_t width, std::size_t y)
+			for (std::size_t y = 0; y < image.height; ++y)
+			{
+				const auto expectedRow = WorkingPixelRow(image, y);
+				const auto decodedRow = WorkingPixelRow(result, y);
+				for (std::size_t x = 0; x < expectedRow.size(); ++x)
 				{
-					const auto* row = reinterpret_cast<const XMFLOAT4*>(image.pixels + y * image.rowPitch);
-					for (std::size_t x = 0; x < width; ++x)
+					const auto expected = XMVectorMax(XMLoadFloat4(&expectedRow[x]), g_XMZero);
+					const auto pixel = XMLoadFloat4(&decodedRow[x]);
+					for (std::size_t channel = 0; channel < 3; ++channel)
 					{
-						const auto expected = XMVectorMax(XMLoadFloat4(&row[x]), g_XMZero);
-						for (std::size_t channel = 0; channel < 3; ++channel)
-						{
-							const double value = XMVectorGetByIndex(expected, channel);
-							const double decodedValue = XMVectorGetByIndex(pixels[x], channel);
-							const double error = std::fabs(decodedValue - value);
-							const double limit = value > 1.0 ? value * 0.15 : 0.08;
-							bExceedsLimit |= !(error <= limit);
-							const double relative = error / std::max(value, 1.0);
-							squaredError += relative * relative;
-						}
+						const double value = XMVectorGetByIndex(expected, channel);
+						const double error = std::fabs(XMVectorGetByIndex(pixel, channel) - value);
+						const double limit = value > 1.0 ? value * 0.15 : 0.08;
+						bExceedsLimit |= !(error <= limit);
+						const double relative = error / std::max(value, 1.0);
+						squaredError += relative * relative;
 					}
-				});
-
-			CheckTextureOperation(evaluationResult, "evaluate BC6H quality");
+				}
+			}
 			const double maximumSquaredError = 0.04 * 0.04 * image.width * image.height * 3;
 			if (bExceedsLimit || squaredError > maximumSquaredError)
 			{

@@ -31,6 +31,7 @@ struct D3D12GpuAllocationRecord final
 	D3D12GpuMemoryAllocator* Owner = nullptr;
 	bool bIsMapped = false;
 	bool bPendingRelease = false;
+	bool bRecordingSlotOwned = false;
 	void* CpuMappedAddress = nullptr;
 	RhiRecordingResourceLifetime RecordingLifetime;
 

@@ -1,9 +1,10 @@
 #include "Cooking/CookTextureRequestFile.h"
 
-#include "Constants/TextureCookerConstants.h"
-#include "Cooking/TextureAssetCooker.h"
+#include "Cooking/CookedTextureAssetWriter.h"
 #include "Cooking/TextureCookMemoryLimiter.h"
 #include "CookTaskRange.h"
+#include "Processing/TextureProcessor.h"
+#include "SourceLoading/TextureSource.h"
 #include "TextureCookRequestList.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -15,6 +16,7 @@
 #include <exception>
 #include <span>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 static void CookTextureProducts(std::span<const TextureCookRequest> requests, const std::filesystem::path& requestFilePath)
@@ -47,14 +49,20 @@ static void CookTextureProducts(std::span<const TextureCookRequest> requests, co
 	TextureCookMemoryLimiter processingMemory(processingMemoryBudget);
 	const auto sources = std::span(inputs).subspan(1);
 	Cooking::RunCookRange(
-	    "Textures prepared",
-	    requests.size(),
-	    [&](std::size_t index) { CookTextureAsset(requests[index], sources[index], stagedPaths[index], processingMemory); },
-	    [&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
+		"Textures prepared",
+		requests.size(),
+		[&](std::size_t index)
+		{
+			const auto& request = requests[index];
+			auto source = LoadTextureSource(request.sourcePath, sources[index], request.policy, processingMemory);
+			auto texture = ProcessTexture(request.policy, std::move(source.Images));
+			StageCookedTextureAsset(texture, request.policy.mipPolicy, stagedPaths[index]);
+		},
+		[&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
 	publisher.Publish();
 }
 
-int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
+TextureCookResult CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 {
 	std::vector<TextureCookRequest> requests;
 	try
@@ -64,7 +72,7 @@ int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 	catch (const Diagnostics::Error& error)
 	{
 		ToolConsole::Error(error.what());
-		return TextureCookerConstants::ExitLoadRequestFileFailed;
+		return TextureCookResult::RequestReadFailed;
 	}
 
 	try
@@ -74,8 +82,8 @@ int CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 	catch (const std::exception& error)
 	{
 		ToolConsole::Error(error.what());
-		return TextureCookerConstants::ExitCookFailed;
+		return TextureCookResult::CookFailed;
 	}
 
-	return TextureCookerConstants::ExitSuccess;
+	return TextureCookResult::Success;
 }

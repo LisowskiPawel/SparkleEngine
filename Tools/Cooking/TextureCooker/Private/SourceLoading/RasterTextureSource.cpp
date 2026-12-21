@@ -1,5 +1,4 @@
 #include "SourceLoading/TextureSource.h"
-#include "Processing/TextureProcessor.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <stb_image.h>
@@ -22,8 +21,7 @@ TextureSource LoadRasterTextureSource(std::span<const std::uint8_t> bytes, const
 	const bool bSixteenBit = stbi_is_16_bit_from_memory(bytes.data(), byteCount) != 0;
 	const auto format = bSixteenBit ? DXGI_FORMAT_R16G16B16A16_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
 	const auto metadata = MakeFlatTextureMetadata(width, height, format);
-	const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), policy);
-	TextureSource source{.ProcessingMemory = processingMemory.Acquire(requiredMemory)};
+	TextureSource source(metadata, bytes.size(), policy, processingMemory);
 
 	void* decodedPixels = nullptr;
 	if (bSixteenBit)
@@ -36,12 +34,6 @@ TextureSource LoadRasterTextureSource(std::span<const std::uint8_t> bytes, const
 	}
 	std::unique_ptr<void, decltype(&stbi_image_free)> pixels(decodedPixels, &stbi_image_free);
 
-	if (!pixels || metadata.width != width || metadata.height != height)
-	{
-		throw Diagnostics::Error("Raster source decode failed or disagreed with admitted metadata.");
-	}
-
-	CheckTextureOperation(source.Images.Initialize(metadata), "allocate imported raster");
-	std::memcpy(source.Images.GetPixels(), pixels.get(), source.Images.GetPixelsSize());
+	source.CopyFlatImage(metadata, width, height, pixels.get(), "Raster");
 	return source;
 }

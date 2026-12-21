@@ -163,13 +163,14 @@ const CompiledBinding* VulkanRenderCommandList::FindBindingByIndex(const VulkanB
 
 void VulkanRenderCommandList::WriteAccelerationStructureBinding(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiResourceHandle resourceHandle) noexcept
 {
-	VulkanGpuAllocationRecord* const allocation = m_memoryAllocator != nullptr ? m_memoryAllocator->FindAllocationRecord(resourceHandle) : nullptr;
-	if (allocation == nullptr || allocation->Native.AccelerationStructure == VK_NULL_HANDLE)
+	VulkanRecordingResource resource;
+	const bool bResolved = ResolveResource(resourceHandle, resource);
+	if (!bResolved || resource.AccelerationStructure == VK_NULL_HANDLE)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure binding references an unresolved resource.");
 	}
 
-	m_descriptorAllocator->WriteAccelerationStructureDescriptor(descriptorSet, binding, allocation->Native.AccelerationStructure);
+	m_descriptorAllocator->WriteAccelerationStructureDescriptor(descriptorSet, binding, resource.AccelerationStructure);
 }
 
 VulkanRenderCommandList::RecordedDescriptorSet* VulkanRenderCommandList::PrepareDescriptorSet(ShaderBindingState& state, std::uint32_t setIndex) noexcept

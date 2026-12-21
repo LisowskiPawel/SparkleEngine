@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "SourceLoading/TextureSource.h"
 #include "Processing/TextureProcessor.h"
 #include "TextureCookRequestList.h"
@@ -79,7 +77,7 @@ TexMetadata MakeFlatTextureMetadata(std::int64_t width, std::int64_t height, DXG
 	return metadata;
 }
 
-std::size_t MeasureTextureProcessingMemory(const TexMetadata& metadata, std::size_t fileBytes, const TextureCookPolicy& policy)
+static std::size_t MeasureTextureProcessingMemory(const TexMetadata& metadata, std::size_t fileBytes, const TextureCookPolicy& policy)
 {
 	TextureSourceAdmission::ValidateMetadata(metadata, policy);
 
@@ -106,4 +104,9 @@ std::size_t MeasureTextureProcessingMemory(const TexMetadata& metadata, std::siz
 	const auto descriptors = metadata.arraySize * metadata.mipLevels * 4096ull;
 	const std::uint64_t estimatedBytes = fileBytes * 2ull + storage + descriptors + 65536ull;
 	return static_cast<std::size_t>(estimatedBytes);
+}
+
+TextureSource::TextureSource(const TexMetadata& metadata, std::size_t fileBytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& limiter) :
+	ProcessingMemory(limiter.Acquire(MeasureTextureProcessingMemory(metadata, fileBytes, policy)))
+{
 }

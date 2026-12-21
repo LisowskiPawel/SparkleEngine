@@ -31,14 +31,17 @@ bool VulkanRecordingUploadPage::AddPage(VkDeviceSize capacityInBytes)
 		.pQueueFamilyIndices = nullptr
 	};
 
-	auto page = m_memoryAllocator->CreateBuffer(createInfo, RhiMemoryCategory::ConstantBuffer, RhiMemoryResidencyClass::HostUpload, L"Vulkan Recording Upload Page");
-	if (!page)
+	constexpr VkDeviceSize minimumAlignment = 1;
+	constexpr bool bRecordingSlotOwned = true;
+	auto page = m_memoryAllocator->CreateBuffer(
+		createInfo,
+		RhiMemoryCategory::ConstantBuffer,
+		RhiMemoryResidencyClass::HostUpload,
+		L"Vulkan Recording Upload Page",
+		minimumAlignment,
+		bRecordingSlotOwned);
+	if (!page || !m_memoryAllocator->MapUploadPage(*page))
 	{
-		return false;
-	}
-	if (!m_memoryAllocator->MapUploadPage(*page))
-	{
-		m_memoryAllocator->QueueDestroyResource(std::move(page));
 		return false;
 	}
 

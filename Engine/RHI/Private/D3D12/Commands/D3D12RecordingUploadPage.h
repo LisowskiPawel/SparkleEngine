@@ -2,9 +2,7 @@
 
 #include "Resources/RhiResourceDesc.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <thread>
 #include <vector>
 
@@ -30,7 +28,7 @@ private:
 	struct Page;
 	void AddPage(std::uint64_t capacityInBytes, const wchar_t* debugName);
 
-	std::vector<std::unique_ptr<Page>> m_pages;
+	std::vector<Page> m_pages;
 	D3D12GpuMemoryAllocator* m_memoryAllocator = nullptr;
 	// Borrowed from the command slot, which owns this upload page.
 	const std::thread::id* m_recordingThread = nullptr;

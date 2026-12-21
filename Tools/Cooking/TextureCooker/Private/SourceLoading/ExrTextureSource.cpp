@@ -1,5 +1,4 @@
 #include "SourceLoading/TextureSource.h"
-#include "Processing/TextureProcessor.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <tinyexr.h>
@@ -37,20 +36,14 @@ namespace ExrSourceLoading
 TextureSource LoadExrTextureSource(std::span<const std::uint8_t> bytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
 	const auto metadata = ExrSourceLoading::ReadMetadata(bytes);
-	const auto requiredMemory = MeasureTextureProcessingMemory(metadata, bytes.size(), policy);
-	TextureSource source{.ProcessingMemory = processingMemory.Acquire(requiredMemory)};
+	TextureSource source(metadata, bytes.size(), policy, processingMemory);
 
 	int width = 0;
 	int height = 0;
 	float* decoded = nullptr;
 	const int loaded = LoadEXRFromMemory(&decoded, &width, &height, bytes.data(), bytes.size(), nullptr);
 	std::unique_ptr<float, decltype(&std::free)> pixels(decoded, &std::free);
-	if (loaded != TINYEXR_SUCCESS || !pixels || width != metadata.width || height != metadata.height)
-	{
-		throw Diagnostics::Error("EXR source decode failed or disagreed with admitted metadata.");
-	}
-
-	CheckTextureOperation(source.Images.Initialize(metadata), "allocate imported EXR");
-	std::memcpy(source.Images.GetPixels(), pixels.get(), source.Images.GetPixelsSize());
+	const auto* decodedPixels = loaded == TINYEXR_SUCCESS ? pixels.get() : nullptr;
+	source.CopyFlatImage(metadata, width, height, decodedPixels, "EXR");
 	return source;
 }

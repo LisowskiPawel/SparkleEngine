@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "RHI/Public/Pipeline/RhiPipelineService.h"
 
 #include "Pipeline/RayTracingPipelineRuntime.h"
@@ -61,11 +60,11 @@ const ShaderRegistrationDesc& RayTracingPipelineRuntime::GetRegistration(ShaderT
 }
 
 std::vector<RhiRayTracingShaderExportDesc> RayTracingPipelineRuntime::ResolveShaders(
-    RenderHardwareInterface& renderHardwareInterface,
-    const GlobalShaderMap& map,
-    const CookedShaderLibrary& library,
-    ShaderTarget target,
-    const RayTracingPipelineComposition& composition)
+	RenderHardwareInterface& renderHardwareInterface,
+	const GlobalShaderMap& map,
+	const CookedShaderLibrary& library,
+	ShaderTarget target,
+	const RayTracingPipelineComposition& composition)
 {
 	const std::vector<ShaderTypeId> selections = CollectRayTracingShaderTypes(composition);
 
@@ -96,23 +95,24 @@ std::vector<RhiRayTracingHitGroupDesc> RayTracingPipelineRuntime::BuildHitGroups
 		const ShaderRegistrationDesc* intersection = group.Intersection != 0 ? &GetRegistration(group.Intersection) : nullptr;
 
 		hitGroups.push_back(
-		    RhiRayTracingHitGroupDesc{
-		        .ExportName = group.ExportName,
-		        .Kind = group.Kind,
-		        .ClosestHitExport = closestHit.EntryPoint,
-		        .AnyHitExport = anyHit != nullptr ? anyHit->EntryPoint : std::string_view{},
-		        .IntersectionExport = intersection != nullptr ? intersection->EntryPoint : std::string_view{}});
+			RhiRayTracingHitGroupDesc{
+				.ExportName = group.ExportName,
+				.Kind = group.Kind,
+				.ClosestHitExport = closestHit.EntryPoint,
+				.AnyHitExport = anyHit != nullptr ? anyHit->EntryPoint : std::string_view{},
+				.IntersectionExport = intersection != nullptr ? intersection->EntryPoint : std::string_view{}
+			});
 	}
 	return hitGroups;
 }
 
 void RayTracingPipelineRuntime::MaterializePipeline(
-    RenderHardwareInterface& renderHardwareInterface,
-    const RayTracingPipelineComposition& composition,
-    std::span<const RhiRayTracingShaderExportDesc> exports)
+	RenderHardwareInterface& renderHardwareInterface,
+	const RayTracingPipelineComposition& composition,
+	std::span<const RhiRayTracingShaderExportDesc> exports)
 {
 	const ShaderRegistrationDesc& rayGenerationRegistration = GetRegistration(composition.GetRayGeneration());
-	if (rayGenerationRegistration.BuildParameterStructDescriptor == nullptr)
+	if (rayGenerationRegistration.GetParameterStructDescriptor == nullptr)
 	{
 		throw Diagnostics::Error("Ray-generation shader has no registered global parameter contract.");
 	}
@@ -124,14 +124,15 @@ void RayTracingPipelineRuntime::MaterializePipeline(
 	const RayTracingShaderMetadata& rayGenerationMetadata = rayGenerationRegistration.RayTracing;
 
 	RayTracingPipelineDesc pipelineDesc{
-	    .GlobalBindingLayout = m_bindingLayout.get(),
-	    .ShaderExports = exports,
-	    .HitGroups = hitGroups,
-	    .MaxPayloadSizeInBytes = rayGenerationMetadata.PayloadSizeInBytes,
-	    .MaxAttributeSizeInBytes = rayGenerationMetadata.AttributeSizeInBytes,
-	    .MaxRecursionDepth = rayGenerationMetadata.MinimumRecursionDepth,
-	    .Generation = m_generation,
-	    .DebugName = debugName.c_str()};
+		.GlobalBindingLayout = m_bindingLayout.get(),
+		.ShaderExports = exports,
+		.HitGroups = hitGroups,
+		.MaxPayloadSizeInBytes = rayGenerationMetadata.PayloadSizeInBytes,
+		.MaxAttributeSizeInBytes = rayGenerationMetadata.AttributeSizeInBytes,
+		.MaxRecursionDepth = rayGenerationMetadata.MinimumRecursionDepth,
+		.Generation = m_generation,
+		.DebugName = debugName.c_str()
+	};
 
 	m_pipeline = renderHardwareInterface.GetPipelineService().CreateRayTracingPipeline(pipelineDesc);
 	if (m_pipeline == nullptr)

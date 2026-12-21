@@ -50,6 +50,7 @@ public:
 		std::wstring_view debugName,
 		std::uint64_t alignment = 0,
 		HRESULT* mapStatus = nullptr) noexcept;
+	std::unique_ptr<D3D12GpuAllocationRecord> CreateRecordingUploadPage(std::uint64_t capacityInBytes, std::wstring_view debugName) noexcept;
 	std::unique_ptr<D3D12GpuHeapRecord> CreateTransientHeap(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName) noexcept;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateAliasingTexture(
 		D3D12GpuHeapRecord& heap,
@@ -77,7 +78,8 @@ private:
 		const D3D12_CLEAR_VALUE* optimizedClearValue,
 		RhiMemoryCategory category,
 		RhiMemoryResidencyClass residencyClass,
-		std::wstring_view debugName) noexcept;
+		std::wstring_view debugName,
+		bool bRecordingSlotOwned = false) noexcept;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateAliasingResource(
 		D3D12GpuHeapRecord& heap,
 		std::uint64_t heapOffset,
