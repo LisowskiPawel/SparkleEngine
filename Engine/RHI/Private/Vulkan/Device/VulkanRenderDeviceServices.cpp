@@ -25,7 +25,6 @@ public:
 private:
 	RenderHardwareInterface& GetRenderHardwareInterface() noexcept override;
 	const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept override;
-	RhiImGuiRenderer& GetImGuiRenderer() noexcept override;
 	void SettleNativeDevice() noexcept override;
 	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
@@ -62,7 +61,7 @@ VulkanRenderDeviceServices::VulkanRenderDeviceServices(Window& window, const Rhi
 	m_memoryAllocator(m_rhi),
 	m_swapChain(m_rhi, window, presentationConfiguration),
 	m_renderHardwareInterface(m_rhi, m_swapChain, m_memoryAllocator),
-	m_commandRecordingContext(m_rhi, m_memoryAllocator, *m_renderHardwareInterface.m_descriptorService, m_swapChain.GetMaximumFramesInFlight()),
+	m_commandRecordingContext(m_rhi, m_memoryAllocator, m_renderHardwareInterface.GetVulkanDescriptors(), m_swapChain.GetMaximumFramesInFlight()),
 	m_frameSubmission(m_rhi, m_swapChain, m_commandRecordingContext, m_currentFrameIndex)
 {
 	m_renderHardwareInterface.m_capabilities.ExternalFeatureInterop.bExposesNativeGraphicsCommandList = true;
@@ -84,12 +83,6 @@ const RenderHardwareInterface& VulkanRenderDeviceServices::GetRenderHardwareInte
 {
 	AssertOwner();
 	return m_renderHardwareInterface;
-}
-
-RhiImGuiRenderer& VulkanRenderDeviceServices::GetImGuiRenderer() noexcept
-{
-	AssertOwner();
-	return m_renderHardwareInterface.GetImGuiRenderer();
 }
 
 void VulkanRenderDeviceServices::SettleNativeDevice() noexcept
@@ -116,7 +109,7 @@ bool VulkanRenderDeviceServices::BeginNativeFrame(std::uint64_t frameId) noexcep
 void VulkanRenderDeviceServices::PrepareCommandRecording() noexcept
 {
 	AssertOwner();
-	m_renderHardwareInterface.m_descriptorService->PublishRecordingReadView();
+	m_renderHardwareInterface.GetVulkanDescriptors().PublishRecordingReadView();
 	m_memoryAllocator.PublishRecordingReadView();
 }
 
@@ -144,7 +137,7 @@ bool VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 
 	auto& commandList = static_cast<VulkanRenderCommandList&>(GetCurrentGraphicsCommandList());
 	// Graph imports and direct presentation share a present-ready acquired image.
-	m_renderHardwareInterface.m_presentationService->TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
+	m_renderHardwareInterface.GetVulkanPresentation().TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
 	return true;
 }
 
@@ -186,7 +179,7 @@ void VulkanRenderDeviceServices::SubmitNativeFrame(std::uint64_t) noexcept
 	}
 
 	auto& commandList = static_cast<VulkanRenderCommandList&>(GetCurrentGraphicsCommandList());
-	m_renderHardwareInterface.m_presentationService->PrepareCurrentBackBufferForPresentation(commandList);
+	m_renderHardwareInterface.GetVulkanPresentation().PrepareCurrentBackBufferForPresentation(commandList);
 	if (m_frameSubmission.SubmitAndPresent(TakeCurrentGraphicsCommandRecordingLease()))
 	{
 		ResizeNativeSwapChain();

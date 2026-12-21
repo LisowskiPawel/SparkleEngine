@@ -1,8 +1,6 @@
 #pragma once
 
 #include "D3D12/Descriptors/D3D12DescriptorHandle.h"
-#include "D3D12/Descriptors/D3D12DescriptorService.h"
-#include "D3D12/Resources/D3D12ResourceService.h"
 #include "Device/RenderHardwareInterface.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
@@ -12,15 +10,10 @@
 
 class RhiRecordingResourceLifetime;
 class D3D12DescriptorHeapManager;
-class D3D12UploadService;
-class D3D12BackBufferPresentation;
-class D3D12ImGuiBackend;
 class D3D12GpuMemoryAllocator;
 class D3D12RenderCommandList;
 class D3D12Rhi;
-class D3D12SamplerLibrary;
 class D3D12SwapChain;
-class RhiImGuiRenderer;
 
 class D3D12RenderHardwareInterface final : public RenderHardwareInterface
 {
@@ -38,19 +31,7 @@ public:
 	D3D12RenderHardwareInterface& operator=(D3D12RenderHardwareInterface&&) = delete;
 
 	std::uint32_t GetCurrentFrameIndex() const noexcept override;
-	D3D12ResourceService& GetResourceService() noexcept override;
-	const D3D12ResourceService& GetResourceService() const noexcept override;
-	D3D12DescriptorService& GetDescriptorService() noexcept override;
-	const D3D12DescriptorService& GetDescriptorService() const noexcept override;
-	RhiUploadService& GetUploadService() noexcept override;
-	const RhiUploadService& GetUploadService() const noexcept override;
 	void WaitForIdle() noexcept;
-	RhiCaptureService& GetCaptureService() noexcept override;
-	RenderDiagnostics& GetDiagnostics() noexcept override;
-	const RenderDiagnostics& GetDiagnostics() const noexcept override;
-	RhiPresentationService& GetPresentationService() noexcept override;
-	const RhiPresentationService& GetPresentationService() const noexcept override;
-	RhiImGuiRenderer& GetImGuiRenderer() noexcept;
 	void SetSamplerTableHandle(RhiDescriptorTableHandle samplerTableHandle) noexcept;
 
 private:
@@ -59,14 +40,5 @@ private:
 	D3D12_GPU_DESCRIPTOR_HANDLE ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
 	RhiRecordingResourceLifetime* BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept;
 
-	std::unique_ptr<D3D12BackBufferPresentation> m_presentationService;
-	std::unique_ptr<D3D12ResourceService> m_resourceService;
-	std::unique_ptr<D3D12UploadService> m_uploadService;
-	std::unique_ptr<RhiCaptureService> m_captureService;
 	D3D12Rhi* m_rhi = nullptr;
-	D3D12DescriptorHeapManager* m_descriptorHeapManager = nullptr;
-	D3D12SwapChain* m_swapChain = nullptr;
-	std::unique_ptr<D3D12DescriptorService> m_descriptorService;
-	std::unique_ptr<D3D12ImGuiBackend> m_imguiBackend;
-	std::unique_ptr<RenderDiagnostics> m_diagnostics;
 };

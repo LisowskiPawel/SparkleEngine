@@ -67,6 +67,12 @@ const RhiCapabilities& RenderDeviceServices::GetCapabilities() const noexcept
 	return GetRenderHardwareInterface().GetCapabilities();
 }
 
+RhiImGuiRenderer& RenderDeviceServices::GetImGuiRenderer() noexcept
+{
+	AssertOwner();
+	return GetRenderHardwareInterface().GetImGuiRenderer();
+}
+
 RenderCommandList& RenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
 {
 	AssertOwner();

@@ -6,7 +6,6 @@
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/SwapChain/D3D12SwapChain.h"
 #include "D3D12/Diagnostics/D3D12RenderDiagnostics.h"
-#include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 #include "D3D12/Pipeline/D3D12BindingLayout.h"
@@ -21,42 +20,39 @@
 #include "Pipeline/RhiPipelineServiceAdapter.h"
 
 #include <d3d12.h>
+#include <utility>
 
 D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 	D3D12Rhi& rhi,
 	D3D12GpuMemoryAllocator& memoryAllocator,
 	D3D12DescriptorHeapManager& descriptorHeapManager,
 	D3D12SwapChain& swapChain) noexcept :
-	m_rhi(&rhi),
-	m_descriptorHeapManager(&descriptorHeapManager),
-	m_swapChain(&swapChain)
+	m_rhi(&rhi)
 {
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<D3D12Rhi, D3D12Pipeline, D3D12RayTracingPipeline, CompileD3D12BindingLayout>>(rhi);
-	m_descriptorService = std::make_unique<D3D12DescriptorService>(rhi, descriptorHeapManager, m_capabilities);
+	auto descriptors = std::make_unique<D3D12DescriptorService>(rhi, descriptorHeapManager, m_capabilities);
 	const NativeGraphicsDeviceHandle device{rhi.GetDevice().Get()};
 	const NativeGraphicsQueueHandle graphicsQueue{rhi.GetCommandQueue().Get()};
-	m_interopService = std::make_unique<RhiInteropService>(ERhiBackendApi::D3D12, device, graphicsQueue, *m_descriptorService);
-	m_resourceService = std::make_unique<D3D12ResourceService>(rhi, memoryAllocator, m_capabilities);
-	m_uploadService = std::make_unique<D3D12UploadService>(memoryAllocator, *m_resourceService);
-	m_captureService = std::make_unique<D3D12TextureReadback>(rhi, memoryAllocator, *m_resourceService);
-	m_presentationService = std::make_unique<D3D12BackBufferPresentation>(swapChain, *m_descriptorService);
+	m_interopService = std::make_unique<RhiInteropService>(ERhiBackendApi::D3D12, device, graphicsQueue, *descriptors);
+	auto resources = std::make_unique<D3D12ResourceService>(rhi, memoryAllocator, m_capabilities);
+	m_uploadService = std::make_unique<D3D12UploadService>(memoryAllocator, *resources);
+	m_captureService = std::make_unique<D3D12TextureReadback>(rhi, memoryAllocator, *resources);
+	m_presentationService = std::make_unique<D3D12BackBufferPresentation>(swapChain, *descriptors);
 
-	m_rayTracingServices = std::make_unique<D3D12RayTracingServices>(rhi, memoryAllocator, *m_resourceService);
+	m_rayTracingServices = std::make_unique<D3D12RayTracingServices>(rhi, memoryAllocator, *resources);
 
 	m_diagnostics = CreateD3D12RenderDiagnostics(rhi, swapChain.GetMaximumFramesInFlight());
-	m_capabilities = BuildD3D12Capabilities(*m_rhi, *m_swapChain);
-	m_imguiBackend = std::make_unique<D3D12ImGuiBackend>(rhi, swapChain, *m_descriptorService);
+	m_capabilities = BuildD3D12Capabilities(rhi, swapChain);
+	m_imguiBackend = std::make_unique<D3D12ImGuiBackend>(rhi, swapChain, *descriptors);
+	m_descriptorService = std::move(descriptors);
+	m_resourceService = std::move(resources);
 }
 
-D3D12RenderHardwareInterface::~D3D12RenderHardwareInterface() noexcept
-{
-	m_interopService.reset();
-	m_rayTracingServices.reset();
-}
+D3D12RenderHardwareInterface::~D3D12RenderHardwareInterface() noexcept = default;
 
 RhiRecordingResourceLifetime* D3D12RenderHardwareInterface::BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept
 {
-	return m_resourceService->BeginResourceTracking(resource, bCoordinatorRecording);
+	return static_cast<D3D12ResourceService&>(GetResourceService()).BeginResourceTracking(resource, bCoordinatorRecording);
 }
 
 std::uint32_t D3D12RenderHardwareInterface::GetCurrentFrameIndex() const noexcept
@@ -64,79 +60,19 @@ std::uint32_t D3D12RenderHardwareInterface::GetCurrentFrameIndex() const noexcep
 	return m_rhi->GetCurrentFrameIndex();
 }
 
-D3D12ResourceService& D3D12RenderHardwareInterface::GetResourceService() noexcept
-{
-	return *m_resourceService;
-}
-
-const D3D12ResourceService& D3D12RenderHardwareInterface::GetResourceService() const noexcept
-{
-	return *m_resourceService;
-}
-
-D3D12DescriptorService& D3D12RenderHardwareInterface::GetDescriptorService() noexcept
-{
-	return *m_descriptorService;
-}
-
-const D3D12DescriptorService& D3D12RenderHardwareInterface::GetDescriptorService() const noexcept
-{
-	return *m_descriptorService;
-}
-
-RhiUploadService& D3D12RenderHardwareInterface::GetUploadService() noexcept
-{
-	return *m_uploadService;
-}
-
-const RhiUploadService& D3D12RenderHardwareInterface::GetUploadService() const noexcept
-{
-	return *m_uploadService;
-}
-
 void D3D12RenderHardwareInterface::WaitForIdle() noexcept
 {
 	m_rhi->WaitForIdle();
-	m_resourceService->DrainCompletedResourceReleases();
-}
-
-RhiCaptureService& D3D12RenderHardwareInterface::GetCaptureService() noexcept
-{
-	return *m_captureService;
-}
-
-RhiPresentationService& D3D12RenderHardwareInterface::GetPresentationService() noexcept
-{
-	return *m_presentationService;
-}
-
-const RhiPresentationService& D3D12RenderHardwareInterface::GetPresentationService() const noexcept
-{
-	return *m_presentationService;
-}
-
-RenderDiagnostics& D3D12RenderHardwareInterface::GetDiagnostics() noexcept
-{
-	return *m_diagnostics;
-}
-
-const RenderDiagnostics& D3D12RenderHardwareInterface::GetDiagnostics() const noexcept
-{
-	return *m_diagnostics;
-}
-
-RhiImGuiRenderer& D3D12RenderHardwareInterface::GetImGuiRenderer() noexcept
-{
-	return *m_imguiBackend;
+	static_cast<D3D12ResourceService&>(GetResourceService()).DrainCompletedResourceReleases();
 }
 
 void D3D12RenderHardwareInterface::SetSamplerTableHandle(RhiDescriptorTableHandle samplerTableHandle) noexcept
 {
-	m_descriptorService->SetSamplerTableHandle(samplerTableHandle);
+	static_cast<D3D12DescriptorService&>(GetDescriptorService()).SetSamplerTableHandle(samplerTableHandle);
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE D3D12RenderHardwareInterface::ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex) const noexcept
 {
-	const RhiGpuDescriptorHandle handle = m_descriptorService->GetDescriptorTableGpuHandle(tableHandle, descriptorIndex);
+	const RhiGpuDescriptorHandle handle = static_cast<const D3D12DescriptorService&>(GetDescriptorService()).GetDescriptorTableGpuHandle(tableHandle, descriptorIndex);
 	return D3D12_GPU_DESCRIPTOR_HANDLE{handle.Value};
 }

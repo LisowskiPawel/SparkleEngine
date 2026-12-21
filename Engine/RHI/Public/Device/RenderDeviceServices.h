@@ -30,7 +30,7 @@ public:
 	const RhiCapabilities& GetCapabilities() const noexcept;
 	virtual RenderHardwareInterface& GetRenderHardwareInterface() noexcept = 0;
 	virtual const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept = 0;
-	virtual RhiImGuiRenderer& GetImGuiRenderer() noexcept = 0;
+	RhiImGuiRenderer& GetImGuiRenderer() noexcept;
 	RenderCommandList& GetCurrentGraphicsCommandList() noexcept final;
 	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept final;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept final;
