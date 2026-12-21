@@ -72,15 +72,16 @@ private:
 
 	struct ResourceViewRecord final
 	{
-		ERhiResourceViewKind Kind = ERhiResourceViewKind::TextureShaderResource;
 		VkImage Image = VK_NULL_HANDLE;
 		VkImageView ImageView = VK_NULL_HANDLE;
 		PixelFormat Format = PixelFormat::Unknown;
 		VkExtent3D Extent = {};
 		RhiTextureViewRange Texture = {};
 		VkImageUsageFlags Usage = 0;
+		VkImageAspectFlags AspectMask = 0;
 		RhiGpuDescriptorHandle DescriptorHandle = {};
 		bool bOwnsImageView = false;
+		bool bExternalImage = false;
 	};
 
 	struct RecordingImageView final
@@ -92,7 +93,6 @@ private:
 
 	struct RecordingImageResource final
 	{
-		std::uintptr_t ResourceHandleValue = 0;
 		VkImage Image = VK_NULL_HANDLE;
 		VkFormat Format = VK_FORMAT_UNDEFINED;
 		VkExtent3D Extent = {};
@@ -108,8 +108,7 @@ private:
 
 	RhiResourceViewHandle AddResourceView(ResourceViewRecord record);
 	const ResourceViewRecord* FindResourceViewRecord(RhiResourceViewHandle view) const noexcept;
-	VkImageView CreateImageView(const RhiResourceViewDesc& desc) const;
-	VkFormat ResolveViewFormat(const RhiResourceViewDesc& desc) const noexcept;
+	VkImageView CreateImageView(const RhiResourceViewDesc& desc, VkImageAspectFlags aspectMask) const;
 	VkImageAspectFlags ResolveViewAspectMask(const RhiResourceViewDesc& desc) const noexcept;
 	RecordingImageView ResolveRecordingImageView(VkImageView imageView) const noexcept;
 	bool ResolveRegisteredImageResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
@@ -126,4 +125,5 @@ private:
 	std::vector<RhiResourceViewHandle> m_swapChainBackBufferViews;
 	std::atomic<std::shared_ptr<const RecordingReadView>> m_recordingReadView;
 	std::uint32_t m_currentFrameIndex = 0;
+	bool m_recordingViewsDirty = false;
 };

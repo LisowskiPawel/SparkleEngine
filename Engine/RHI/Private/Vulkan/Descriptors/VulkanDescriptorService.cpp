@@ -73,41 +73,29 @@ void VulkanDescriptorService::BindGlobalDescriptorState(RenderCommandList&) cons
 
 void VulkanDescriptorService::PublishRecordingReadView() noexcept
 {
-	auto readView = std::make_shared<RecordingReadView>();
-	readView->ImageViews.reserve(m_resourceViewRecords.size());
-	readView->ImageResources.reserve(m_resourceViewRecords.size());
-	for (std::uint32_t index = 0; index < m_resourceViewRecords.size(); ++index)
+	if (std::exchange(m_recordingViewsDirty, false))
 	{
-		const auto& record = m_resourceViewRecords[index];
-		if (!m_resourceViewSlots.IsActive(index) || record.ImageView == VK_NULL_HANDLE)
+		auto readView = std::make_shared<RecordingReadView>();
+		readView->ImageViews.reserve(m_resourceViewRecords.size());
+		for (std::uint32_t index = 0; index < m_resourceViewRecords.size(); ++index)
 		{
-			continue;
+			const auto& record = m_resourceViewRecords[index];
+			if (!m_resourceViewSlots.IsActive(index) || record.ImageView == VK_NULL_HANDLE)
+			{
+				continue;
+			}
+
+			readView->ImageViews.push_back({reinterpret_cast<std::uintptr_t>(record.ImageView), record.Format, record.AspectMask});
+			if (record.bExternalImage)
+			{
+				readView->ImageResources.push_back({record.Image, VulkanTypeConversions::ToVkFormat(record.Format), record.Extent, record.AspectMask, record.Usage});
+			}
 		}
-
-		const RhiResourceViewDesc viewDesc{.Kind = record.Kind, .Resource = RhiResourceHandle{record.Image}, .Format = record.Format, .Texture = record.Texture};
-		const VkImageAspectFlags aspectMask = ResolveViewAspectMask(viewDesc);
-
-		readView->ImageViews.push_back(RecordingImageView{.ImageViewValue = reinterpret_cast<std::uintptr_t>(record.ImageView), .Format = record.Format, .AspectMask = aspectMask});
-
-		if (record.Image != VK_NULL_HANDLE)
-		{
-			const VulkanGpuAllocationRecord* const allocation = m_memoryAllocator.FindAllocationRecord(RhiResourceHandle{record.Image});
-
-			readView->ImageResources.push_back(
-				RecordingImageResource{
-					.ResourceHandleValue = reinterpret_cast<std::uintptr_t>(record.Image),
-					.Image = record.Image,
-					.Format = allocation != nullptr ? allocation->Native.Format : VulkanTypeConversions::ToVkFormat(record.Format),
-					.Extent = allocation != nullptr ? allocation->Native.Extent : record.Extent,
-					.AspectMask = aspectMask,
-					.Usage = allocation != nullptr ? allocation->Native.Usage : record.Usage
-				});
-		}
+		std::ranges::sort(readView->ImageViews, {}, &RecordingImageView::ImageViewValue);
+		std::ranges::sort(readView->ImageResources, {}, &RecordingImageResource::Image);
+		std::shared_ptr<const RecordingReadView> publishedReadView = std::move(readView);
+		m_recordingReadView.store(std::move(publishedReadView), std::memory_order_release);
 	}
-	std::ranges::sort(readView->ImageViews, {}, &RecordingImageView::ImageViewValue);
-	std::ranges::sort(readView->ImageResources, {}, &RecordingImageResource::ResourceHandleValue);
-	std::shared_ptr<const RecordingReadView> publishedReadView = std::move(readView);
-	m_recordingReadView.store(std::move(publishedReadView), std::memory_order_release);
 
 	m_allocator.PublishRecordingReadView();
 }
@@ -163,20 +151,22 @@ RhiResourceViewHandle VulkanDescriptorService::CreateResourceView(const RhiResou
 
 RhiResourceViewHandle VulkanDescriptorService::CreateImageResourceView(const RhiResourceViewDesc& desc, VkImageUsageFlagBits usage)
 {
-	const VkImageView imageView = CreateImageView(desc);
+	const VkImageAspectFlags aspectMask = ResolveViewAspectMask(desc);
+	const VkImageView imageView = CreateImageView(desc, aspectMask);
 	if (imageView == VK_NULL_HANDLE)
 	{
 		return {};
 	}
 
 	ResourceViewRecord record{
-		.Kind = desc.Kind,
 		.Image = static_cast<VkImage>(desc.Resource.Value),
 		.ImageView = imageView,
 		.Format = desc.Format,
 		.Texture = desc.Texture,
 		.Usage = static_cast<VkImageUsageFlags>(usage),
-		.bOwnsImageView = true
+		.AspectMask = aspectMask,
+		.bOwnsImageView = true,
+		.bExternalImage = m_memoryAllocator.FindAllocationRecord(desc.Resource) == nullptr
 	};
 	if (usage == VK_IMAGE_USAGE_SAMPLED_BIT || usage == VK_IMAGE_USAGE_STORAGE_BIT)
 	{
@@ -200,7 +190,7 @@ RhiResourceViewHandle VulkanDescriptorService::CreateBufferDescriptorView(const 
 		return {};
 	}
 
-	return AddResourceView(ResourceViewRecord{.Kind = desc.Kind, .DescriptorHandle = descriptorHandle});
+	return AddResourceView(ResourceViewRecord{.DescriptorHandle = descriptorHandle});
 }
 
 void VulkanDescriptorService::ReleaseResourceView(RhiResourceViewHandle view) noexcept
@@ -208,6 +198,7 @@ void VulkanDescriptorService::ReleaseResourceView(RhiResourceViewHandle view) no
 	const auto index = m_resourceViewSlots.Retire(view.Value);
 	if (index != RhiDescriptorSlots::InvalidIndex)
 	{
+		m_recordingViewsDirty |= m_resourceViewRecords[index].ImageView != VK_NULL_HANDLE;
 		m_retiredResourceViews[m_currentFrameIndex].push_back(index);
 	}
 }
@@ -245,8 +236,6 @@ NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiR
 
 	const VulkanGpuAllocationRecord* const allocation = m_memoryAllocator.FindAllocationRecord(RhiResourceHandle{record->Image});
 	const VulkanResourceStateMapping stateMapping = VulkanTypeConversions::ToResourceStateMapping(state);
-	const RhiResourceViewDesc viewDesc{.Kind = record->Kind, .Resource = RhiResourceHandle{record->Image}, .Format = record->Format, .Texture = record->Texture};
-	const VkImageAspectFlags aspectMask = ResolveViewAspectMask(viewDesc);
 	const VkExtent3D extent = allocation != nullptr ? allocation->Native.Extent : record->Extent;
 	const VkFormat format = allocation != nullptr && allocation->Native.Format != VK_FORMAT_UNDEFINED ? allocation->Native.Format : VulkanTypeConversions::ToVkFormat(record->Format);
 	const VkImageUsageFlags allocationUsage = allocation != nullptr ? allocation->Native.Usage : 0;
@@ -261,7 +250,7 @@ NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiR
 		.Height = extent.height,
 		.MipLevels = record->Texture.MipCount,
 		.ArrayLayers = record->Texture.ArraySize,
-		.SubresourceAspectMask = static_cast<std::uint32_t>(aspectMask),
+		.SubresourceAspectMask = static_cast<std::uint32_t>(record->AspectMask),
 		.SubresourceBaseMipLevel = record->Texture.MostDetailedMip,
 		.SubresourceLevelCount = record->Texture.MipCount,
 		.SubresourceBaseArrayLayer = record->Texture.FirstArraySlice,
@@ -321,19 +310,18 @@ bool VulkanDescriptorService::ResolveRegisteredImageResource(RhiResourceHandle r
 		return false;
 	}
 
-	const std::uintptr_t resourceHandleValue = reinterpret_cast<std::uintptr_t>(resource.Value);
-	auto found = std::ranges::lower_bound(readView->ImageResources, resourceHandleValue, {}, &RecordingImageResource::ResourceHandleValue);
-	if (found == readView->ImageResources.end() || found->ResourceHandleValue != resourceHandleValue)
+	const auto image = static_cast<VkImage>(resource.Value);
+	auto found = std::ranges::lower_bound(readView->ImageResources, image, {}, &RecordingImageResource::Image);
+	if (found == readView->ImageResources.end() || found->Image != image)
 	{
 		return false;
 	}
 
 	VkImageAspectFlags aspectMask = 0;
-	const VkImage image = found->Image;
 	const VkFormat format = found->Format;
 	const VkExtent3D extent = found->Extent;
 	const VkImageUsageFlags usage = found->Usage;
-	for (; found != readView->ImageResources.end() && found->ResourceHandleValue == resourceHandleValue; ++found)
+	for (; found != readView->ImageResources.end() && found->Image == image; ++found)
 	{
 		aspectMask |= found->AspectMask;
 	}
@@ -367,13 +355,13 @@ void VulkanDescriptorService::RebuildSwapChainBackBufferViews(const VulkanSwapCh
 	for (std::uint32_t backBufferIndex = 0; backBufferIndex < backBufferCount; ++backBufferIndex)
 	{
 		const ResourceViewRecord record{
-			.Kind = ERhiResourceViewKind::RenderTarget,
 			.Image = swapChain.GetBackBufferImage(backBufferIndex),
 			.ImageView = swapChain.GetBackBufferImageView(backBufferIndex),
 			.Format = RhiPresentationDefaults::SdrColorFormat,
 			.Extent = swapChain.GetBackBufferExtent(),
 			.Usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-			.bOwnsImageView = false
+			.AspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+			.bExternalImage = true
 		};
 
 		const RhiResourceViewHandle view = AddResourceView(record);
@@ -412,6 +400,7 @@ RhiResourceViewHandle VulkanDescriptorService::AddResourceView(ResourceViewRecor
 		m_resourceViewRecords.emplace_back();
 	}
 	m_resourceViewRecords[index] = record;
+	m_recordingViewsDirty |= record.ImageView != VK_NULL_HANDLE;
 	return RhiResourceViewHandle{m_resourceViewSlots.Activate(index)};
 }
 
@@ -421,7 +410,7 @@ const VulkanDescriptorService::ResourceViewRecord* VulkanDescriptorService::Find
 	return index != RhiDescriptorSlots::InvalidIndex ? &m_resourceViewRecords[index] : nullptr;
 }
 
-VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& desc) const
+VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& desc, VkImageAspectFlags aspectMask) const
 {
 	const VkImageViewType flatViewType = desc.Texture.ArraySize > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
 
@@ -431,10 +420,10 @@ VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& 
 		.flags = 0,
 		.image = static_cast<VkImage>(desc.Resource.Value),
 		.viewType = desc.TextureDimension == TextureResourceDimension::TextureCube ? VK_IMAGE_VIEW_TYPE_CUBE : flatViewType,
-		.format = ResolveViewFormat(desc),
+		.format = VulkanTypeConversions::ToVkFormat(desc.Format),
 		.components = VkComponentMapping{.r = VK_COMPONENT_SWIZZLE_IDENTITY, .g = VK_COMPONENT_SWIZZLE_IDENTITY, .b = VK_COMPONENT_SWIZZLE_IDENTITY, .a = VK_COMPONENT_SWIZZLE_IDENTITY},
 		.subresourceRange = VkImageSubresourceRange{
-			.aspectMask = ResolveViewAspectMask(desc),
+			.aspectMask = aspectMask,
 			.baseMipLevel = desc.Texture.MostDetailedMip,
 			.levelCount = desc.Texture.MipCount,
 			.baseArrayLayer = desc.Texture.FirstArraySlice,
@@ -446,11 +435,6 @@ VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& 
 	const VkResult result = vkCreateImageView(m_rhi.GetDevice(), &createInfo, nullptr, &imageView);
 	VulkanResult::RequireSuccess(result, "vkCreateImageView", g_vulkanDescriptorServiceLogger);
 	return imageView;
-}
-
-VkFormat VulkanDescriptorService::ResolveViewFormat(const RhiResourceViewDesc& desc) const noexcept
-{
-	return desc.Format != PixelFormat::Unknown ? VulkanTypeConversions::ToVkFormat(desc.Format) : VK_FORMAT_UNDEFINED;
 }
 
 VkImageAspectFlags VulkanDescriptorService::ResolveViewAspectMask(const RhiResourceViewDesc& desc) const noexcept
