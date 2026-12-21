@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <array>
-#include <iterator>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -26,6 +25,7 @@ struct VulkanGpuMemoryAllocator::Impl final
 	mutable std::mutex RecordsMutex;
 	std::vector<VulkanGpuAllocationRecord*> LiveRecords;
 	std::vector<VulkanGpuMemoryBlockRecord*> LiveMemoryBlockRecords;
+	// The coordinator owns both pending lists. Destruction may acquire RecordsMutex.
 	std::vector<PendingAllocationRelease> PendingReleases;
 	std::vector<PendingMemoryBlockRelease> PendingMemoryBlockReleases;
 
@@ -129,9 +129,9 @@ RhiMemoryUsageSnapshot VulkanGpuMemoryAllocator::GetLatestMemorySnapshot() const
 	{
 		std::scoped_lock lock(m_impl->RecordsMutex);
 		VulkanMemoryUsage::Accumulate(m_impl->Allocator, m_impl->LiveRecords, m_impl->LiveMemoryBlockRecords, heapBudgets, categories);
-		AccumulatePendingMemoryUsage(m_impl->PendingReleases, snapshot);
-		AccumulatePendingMemoryUsage(m_impl->PendingMemoryBlockReleases, snapshot);
 	}
+	AccumulatePendingMemoryUsage(m_impl->PendingReleases, snapshot);
+	AccumulatePendingMemoryUsage(m_impl->PendingMemoryBlockReleases, snapshot);
 	categories.Publish();
 	return snapshot;
 }
@@ -462,7 +462,6 @@ void VulkanGpuMemoryAllocator::QueueDestroyResource(std::unique_ptr<VulkanGpuAll
 		return;
 	}
 
-	std::scoped_lock lock(m_impl->RecordsMutex);
 	record->bPendingRelease = true;
 	m_impl->PendingReleases.push_back(std::move(record));
 }
@@ -475,7 +474,6 @@ void VulkanGpuMemoryAllocator::QueueDestroyMemoryBlock(std::unique_ptr<VulkanGpu
 		return;
 	}
 
-	std::scoped_lock lock(m_impl->RecordsMutex);
 	m_impl->PendingMemoryBlockReleases.push_back(std::move(record));
 }
 
@@ -483,28 +481,15 @@ void VulkanGpuMemoryAllocator::DrainCompletedReleases(const std::array<std::uint
 {
 	m_owner.AssertAccess();
 
-	std::vector<std::unique_ptr<VulkanGpuMemoryBlockRecord>> readyMemoryBlockReleases;
-	std::vector<std::unique_ptr<VulkanGpuAllocationRecord>> readyReleases;
+	std::erase_if(m_impl->PendingReleases, [&completedValues](const PendingAllocationRelease& record)
 	{
-		std::scoped_lock lock(m_impl->RecordsMutex);
-		auto& resources = m_impl->PendingReleases;
-		const auto firstReadyResource = std::partition(resources.begin(), resources.end(), [&completedValues](const PendingAllocationRelease& resource)
-		{
-			return !resource->RecordingLifetime.CanRetire(completedValues);
-		});
-		readyReleases.assign(std::make_move_iterator(firstReadyResource), std::make_move_iterator(resources.end()));
-		resources.erase(firstReadyResource, resources.end());
-
-		auto& memoryBlocks = m_impl->PendingMemoryBlockReleases;
-		const auto firstReadyBlock = std::partition(memoryBlocks.begin(), memoryBlocks.end(), [&completedValues](const PendingMemoryBlockRelease& block)
-		{
-			return block->AliasingResourceCount != 0 || !block->RecordingLifetime.CanRetire(completedValues);
-		});
-		readyMemoryBlockReleases.assign(std::make_move_iterator(firstReadyBlock), std::make_move_iterator(memoryBlocks.end()));
-		memoryBlocks.erase(firstReadyBlock, memoryBlocks.end());
-	}
-	// Record destruction reenters the allocator to unregister it. Children settle before their backing memory.
-	readyReleases.clear();
+		return record->RecordingLifetime.CanRetire(completedValues);
+	});
+	// Destroy released aliases before checking whether their native blocks are empty.
+	std::erase_if(m_impl->PendingMemoryBlockReleases, [&completedValues](const PendingMemoryBlockRelease& record)
+	{
+		return record->AliasingResourceCount == 0 && record->RecordingLifetime.CanRetire(completedValues);
+	});
 }
 
 void VulkanGpuMemoryAllocator::FlushPendingReleases() noexcept
