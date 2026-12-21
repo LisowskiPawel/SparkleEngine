@@ -1,6 +1,5 @@
 #include "Passes/Lighting/Direct/RestirDirectLightingPasses.h"
 
-#include "Core/Public/Math/MathUtils.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "Passes/Lighting/Direct/DirectLightingControls.h"
@@ -106,9 +105,7 @@ void AddRestirDirectLightingPasses(FrameGraphBuilder& builder, const RenderFrame
 
 	resources.History.DirectLightReservoir = DeclareLightingReservoirHistory(builder, sceneExtent, "DirectLightReservoir");
 	const auto working = CreateLightingReservoirTextures(builder, sceneExtent, "DirectLightTemporalReservoir");
-	const auto groupsX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
-	const auto groupsY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);
-	const ComputeDispatchDesc groupCount{groupsX, groupsY, 1u};
+	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
 
 	AddDirectLightReservoirTemporalPass(builder, frame, groupCount, working, resources);
 	AddDirectLightReservoirSpatialPass(builder, frame, groupCount, working, resources);

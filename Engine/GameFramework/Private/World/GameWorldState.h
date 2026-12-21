@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Animation/AnimationEvaluationStorage.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "GameFramework/Public/Rendering/RenderSceneDynamicData.h"
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
 #include "GameFramework/Public/Scene/Camera/CameraNavigationSettings.h"
@@ -52,18 +53,10 @@ namespace ECS
 			bool bPendingUpdate = true;
 		};
 
-		struct MaterialVariantBinding final
-		{
-			MaterialVariantIndex Variant;
-			EntityId Entity;
-			MaterialHandle Material;
-			MaterialHandle BaseMaterial;
-		};
-
 		EntityId CreateEntity();
 		void AddCamera(SceneCameraEntry&& entry, bool bActive);
 		void AddLight(SceneLightDesc&& desc);
-		EntityId AddMesh(SceneMeshInstanceData instance);
+		void AddMesh(SceneMeshInstanceData&& instance);
 
 		bool ApplyCommand(SetActiveCameraCommand command);
 		bool ApplyCommand(const SetCameraDescriptionCommand& command);
@@ -82,7 +75,8 @@ namespace ECS
 		ComponentStorage<WorldMeshReadData> m_meshes;
 		std::shared_ptr<const std::vector<std::string>> m_materialVariantNames;
 		MaterialVariantIndex m_activeMaterialVariant = kInvalidMaterialVariantIndex;
-		std::vector<MaterialVariantBinding> m_variantBindings;
+		std::vector<Assets::CookedSceneMaterialVariantMappingRecord> m_variantMappings;
+		std::vector<MaterialHandle> m_variantBaseMaterials;
 		std::unique_ptr<LevelInstallation> m_installation;
 		AnimationEvaluationStorage m_animationEvaluation;
 		std::vector<MeshInstance> m_meshBindings;

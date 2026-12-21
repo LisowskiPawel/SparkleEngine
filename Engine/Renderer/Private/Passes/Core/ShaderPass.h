@@ -10,12 +10,15 @@ class FrameGraphResourceCommands;
 class RenderBindingLayout;
 class RenderPipeline;
 class RayTracingPipeline;
+struct RenderViewportExtent;
 
 struct ComputeDispatchDesc
 {
 	std::uint32_t GroupCountX = 1;
 	std::uint32_t GroupCountY = 1;
 	std::uint32_t GroupCountZ = 1;
+
+	static ComputeDispatchDesc Cover2D(RenderViewportExtent extent, std::uint32_t threadsX, std::uint32_t threadsY) noexcept;
 };
 
 struct RayTracingDispatchDimensions final

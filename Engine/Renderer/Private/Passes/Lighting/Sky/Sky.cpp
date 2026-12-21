@@ -1,7 +1,5 @@
 #include "Passes/Lighting/Sky/Sky.h"
 
-#include "Frame/RenderFrame.h"
-#include "Core/Public/Math/MathUtils.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "Passes/Lighting/Sky/SkyShader.h"
@@ -20,8 +18,5 @@ void AddSkyPass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderView
 	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
 	BindSceneShaderParameters(frame, parameters, resources);
 
-	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
-	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);
-
-	builder.Dispatch<SkyCS>(parameters, ComputeDispatchDesc{groupCountX, groupCountY, 1u});
+	builder.Dispatch<SkyCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
 }

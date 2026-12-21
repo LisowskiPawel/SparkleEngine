@@ -33,9 +33,7 @@ FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraphBuilder& builder, F
 	auto& build = builder.AllocParameters<ExposureHistogramBuildCS>();
 	build->SceneColor = sceneColor;
 	build->HistogramCounts = histogram;
-	const auto groupsX = MathUtils::DivideRoundUp(extent.Width, 16u);
-	const auto groupsY = MathUtils::DivideRoundUp(extent.Height, 16u);
-	builder.Dispatch<ExposureHistogramBuildCS>(build, {groupsX, groupsY, 1u}, queue);
+	builder.Dispatch<ExposureHistogramBuildCS>(build, ComputeDispatchDesc::Cover2D(extent, 16u, 16u), queue);
 
 	auto& resolve = builder.AllocParameters<ExposureHistogramResolveCS>();
 	resolve->HistogramCounts = histogram;
@@ -51,11 +49,6 @@ static RenderViewportExtent NextMomentExtent(RenderViewportExtent extent)
 	return {.Width = width, .Height = height};
 }
 
-static ComputeDispatchDesc GetDownsampleGroups(RenderViewportExtent extent)
-{
-	return {MathUtils::DivideRoundUp(extent.Width, 8u), MathUtils::DivideRoundUp(extent.Height, 8u), 1u};
-}
-
 FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraphBuilder& builder, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent)
 {
 	constexpr auto queue = EFrameGraphQueuePreference::AsyncCompute;
@@ -65,7 +58,7 @@ FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraphBuilder& builder, 
 	auto& seed = builder.AllocParameters<ExposureDownsampleSceneCS>();
 	seed->SceneColor = sceneColor;
 	seed->LuminanceMomentsOutput = moments;
-	builder.Dispatch<ExposureDownsampleSceneCS>(seed, GetDownsampleGroups(momentExtent), queue);
+	builder.Dispatch<ExposureDownsampleSceneCS>(seed, ComputeDispatchDesc::Cover2D(momentExtent, 8u, 8u), queue);
 
 	for (std::uint32_t level = 1u; momentExtent.Width > 1u || momentExtent.Height > 1u; ++level)
 	{
@@ -74,7 +67,7 @@ FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraphBuilder& builder, 
 		auto& reduce = builder.AllocParameters<ExposureDownsampleTextureCS>();
 		reduce->LuminanceMomentsInput = moments;
 		reduce->LuminanceMomentsOutput = next;
-		builder.Dispatch<ExposureDownsampleTextureCS>(reduce, GetDownsampleGroups(momentExtent), queue);
+		builder.Dispatch<ExposureDownsampleTextureCS>(reduce, ComputeDispatchDesc::Cover2D(momentExtent, 8u, 8u), queue);
 		moments = next;
 	}
 	return moments;

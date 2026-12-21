@@ -3,7 +3,6 @@
 #include "World/GameWorldState.h"
 #include "World/Resources/LevelResources.h"
 
-#include <algorithm>
 #include <chrono>
 #include <utility>
 
@@ -32,7 +31,13 @@ bool LevelInstallation::Advance(ECS::GameWorldState& state, std::uint32_t sceneI
 		}
 		else if (m_nextMesh < m_package.meshes.size())
 		{
-			InstallMesh(state, sceneIdentity);
+			auto& mesh = m_package.meshes[m_nextMesh++];
+			mesh.View.Material = state.m_resources.BindMaterial(mesh.View.Material, sceneIdentity);
+			if (!m_package.materialVariantMappings.empty())
+			{
+				state.m_variantBaseMaterials.push_back(mesh.View.Material);
+			}
+			state.AddMesh(std::move(mesh));
 		}
 		else if (m_nextCamera < m_package.cameras.size())
 		{
@@ -52,21 +57,6 @@ bool LevelInstallation::Advance(ECS::GameWorldState& state, std::uint32_t sceneI
 	return false;
 }
 
-void LevelInstallation::InstallMesh(ECS::GameWorldState& state, std::uint32_t sceneIdentity)
-{
-	auto& mesh = m_package.meshes[m_nextMesh++];
-	auto& resources = state.m_resources;
-	mesh.View.Material = resources.BindMaterial(mesh.View.Material, sceneIdentity);
-	const EntityId entity = state.AddMesh(mesh);
-
-	const auto mappings = std::ranges::equal_range(m_package.materialVariantMappings, mesh.Binding.MeshResourceIndex, {}, &Assets::CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
-	for (const auto& mapping : mappings)
-	{
-		const auto material = resources.BindMaterial(MaterialHandle(mapping.materialAssetIndex), sceneIdentity);
-		state.m_variantBindings.push_back({.Variant = mapping.variantIndex, .Entity = entity, .Material = material, .BaseMaterial = mesh.View.Material});
-	}
-}
-
 void LevelInstallation::Finish(ECS::GameWorldState& state, std::uint32_t sceneIdentity)
 {
 	state.m_animationEvaluation.Prepare(
@@ -76,6 +66,7 @@ void LevelInstallation::Finish(ECS::GameWorldState& state, std::uint32_t sceneId
 		std::move(m_package.skeletons),
 		sceneIdentity);
 	state.m_meshInstanceGroups = std::move(m_package.meshInstanceGroups);
+	state.m_variantMappings = std::move(m_package.materialVariantMappings);
 	if (!m_package.materialVariantNames.empty())
 	{
 		state.m_materialVariantNames = std::make_shared<const std::vector<std::string>>(std::move(m_package.materialVariantNames));

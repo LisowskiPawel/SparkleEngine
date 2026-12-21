@@ -2,9 +2,18 @@
 
 #include "FrameGraph/Execution/FrameGraphResourceCommands.h"
 #include "Commands/RenderCommandContext.h"
+#include "Core/Public/Math/MathUtils.h"
+#include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "ShaderParameters/PassParameterSet.h"
 
 #include <cassert>
+
+ComputeDispatchDesc ComputeDispatchDesc::Cover2D(RenderViewportExtent extent, std::uint32_t threadsX, std::uint32_t threadsY) noexcept
+{
+	const auto groupsX = MathUtils::DivideRoundUp(extent.Width, threadsX);
+	const auto groupsY = MathUtils::DivideRoundUp(extent.Height, threadsY);
+	return {groupsX, groupsY, 1u};
+}
 
 void DispatchComputeShaderPass(RenderCommandContext& commandContext, const ComputeDispatchDesc& dispatch) noexcept
 {

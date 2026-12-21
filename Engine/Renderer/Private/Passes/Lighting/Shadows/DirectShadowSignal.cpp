@@ -1,7 +1,6 @@
 #include "Passes/Lighting/Shadows/DirectShadowSignal.h"
 
 #include "Frame/RenderFrame.h"
-#include "Core/Public/Math/MathUtils.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignalShader.h"
@@ -38,14 +37,11 @@ void AddDirectShadowSignalPass(FrameGraphBuilder& builder, const RenderFrame& fr
 		return;
 	}
 
-	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
-	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);
-
 	AddRayTracingMaterialPass<DirectShadowSignalCS, DirectShadowSignalRGS>(
 		builder,
 		"DirectShadowSignal",
 		rayTracingScene,
-		ComputeDispatchDesc{groupCountX, groupCountY, 1u},
+		ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u),
 		RayTracingDispatchDimensions{.Width = sceneExtent.Width, .Height = sceneExtent.Height, .Depth = 1u},
 		[&]<typename TShader>() -> auto& { return BuildDirectShadowSignalParameters<TShader>(builder, frame, resources); });
 }

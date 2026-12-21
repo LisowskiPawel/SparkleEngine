@@ -1,7 +1,6 @@
 #include "Passes/Visualization/GBufferVisualization.h"
 
 #include "Frame/RenderFrame.h"
-#include "Core/Public/Math/MathUtils.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "Passes/Visualization/GBufferVisualizationShader.h"
@@ -22,8 +21,5 @@ void AddGBufferVisualizationPass(FrameGraphBuilder& builder, const RenderFrame& 
 
 	parameters->View = frame.View.uniform;
 
-	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
-	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);
-
-	builder.Dispatch<GBufferVisualizationCS>(parameters, ComputeDispatchDesc{groupCountX, groupCountY, 1u});
+	builder.Dispatch<GBufferVisualizationCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
 }

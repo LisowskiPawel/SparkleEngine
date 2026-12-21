@@ -1,6 +1,5 @@
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectReservoirPasses.h"
 
-#include "Core/Public/Math/MathUtils.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "Passes/Lighting/LightingRenderTargets.h"
@@ -11,7 +10,7 @@
 static void AddRestirIndirectTemporalPass(
 	FrameGraphBuilder& builder,
 	const RenderFrame& frame,
-	RenderViewportExtent sceneExtent,
+	ComputeDispatchDesc groupCount,
 	const LightingReservoirTextures& workingReservoirs,
 	const RenderFrameGraphResources& resources)
 {
@@ -35,16 +34,13 @@ static void AddRestirIndirectTemporalPass(
 		parameters->ViewTemporal = temporal;
 	}
 
-	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
-	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);
-
-	builder.Dispatch<RestirIndirectTemporalCS>(parameters, ComputeDispatchDesc{groupCountX, groupCountY, 1u});
+	builder.Dispatch<RestirIndirectTemporalCS>(parameters, groupCount);
 }
 
 static void AddRestirIndirectSpatialPass(
 	FrameGraphBuilder& builder,
 	const RenderFrame& frame,
-	RenderViewportExtent sceneExtent,
+	ComputeDispatchDesc groupCount,
 	const LightingReservoirTextures& workingReservoirs,
 	const RenderFrameGraphResources& resources)
 {
@@ -56,10 +52,7 @@ static void AddRestirIndirectSpatialPass(
 	parameters->CurrentReservoirSurfaceTexture = resources.History.RestirIndirectReservoir.Surface.Current;
 	BindRestirIndirectParameters(frame, parameters, resources);
 
-	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
-	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);
-
-	builder.Dispatch<RestirIndirectSpatialCS>(parameters, ComputeDispatchDesc{groupCountX, groupCountY, 1u});
+	builder.Dispatch<RestirIndirectSpatialCS>(parameters, groupCount);
 }
 
 void AddRestirIndirectReservoirPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
@@ -67,7 +60,8 @@ void AddRestirIndirectReservoirPasses(FrameGraphBuilder& builder, const RenderFr
 	resources.History.RestirIndirectReservoir = DeclareLightingReservoirHistory(builder, sceneExtent, "RestirIndirectReservoir");
 	const LightingReservoirTextures workingReservoirs = CreateLightingReservoirTextures(builder, sceneExtent, "RestirIndirectTemporalReservoir");
 
+	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
 	// Both dispatches write their full textures, including pixels without geometry.
-	AddRestirIndirectTemporalPass(builder, frame, sceneExtent, workingReservoirs, resources);
-	AddRestirIndirectSpatialPass(builder, frame, sceneExtent, workingReservoirs, resources);
+	AddRestirIndirectTemporalPass(builder, frame, groupCount, workingReservoirs, resources);
+	AddRestirIndirectSpatialPass(builder, frame, groupCount, workingReservoirs, resources);
 }

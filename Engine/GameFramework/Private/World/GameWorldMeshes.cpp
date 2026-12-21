@@ -2,14 +2,12 @@
 
 namespace ECS
 {
-	EntityId GameWorldState::AddMesh(SceneMeshInstanceData instance)
+	void GameWorldState::AddMesh(SceneMeshInstanceData&& instance)
 	{
-		const auto entity = CreateEntity();
-		instance.View.Entity = entity;
+		instance.View.Entity = CreateEntity();
 		m_meshes.Add(std::move(instance.View));
 		m_meshBindings.push_back(instance.Binding);
 		m_meshFrame.emplace_back();
-		return entity;
 	}
 
 	void GameWorldState::ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept

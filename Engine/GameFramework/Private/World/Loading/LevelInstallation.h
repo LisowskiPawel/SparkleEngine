@@ -18,7 +18,6 @@ public:
 	bool Advance(ECS::GameWorldState& state, std::uint32_t sceneIdentity);
 
 private:
-	void InstallMesh(ECS::GameWorldState& state, std::uint32_t sceneIdentity);
 	void Finish(ECS::GameWorldState& state, std::uint32_t sceneIdentity);
 
 	Assets::SceneLoadPackage m_package;

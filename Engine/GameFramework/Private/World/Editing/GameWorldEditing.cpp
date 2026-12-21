@@ -3,6 +3,7 @@
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "World/GameWorldState.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace ECS
@@ -35,18 +36,20 @@ namespace ECS
 			return false;
 		}
 
-		for (const auto& binding : m_variantBindings)
+		using Assets::CookedSceneMaterialVariantMappingRecord;
+		for (std::size_t slot = 0; slot < m_variantBaseMaterials.size(); ++slot)
 		{
-			if (binding.Variant == m_activeMaterialVariant)
+			const auto& binding = m_meshBindings[slot];
+			const auto mappings = std::ranges::equal_range(m_variantMappings, binding.MeshResourceIndex, {}, &CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
+			const auto match = std::ranges::find_last(mappings, index, &CookedSceneMaterialVariantMappingRecord::variantIndex);
+			MaterialHandle material = m_variantBaseMaterials[slot];
+			if (!match.empty())
 			{
-				m_meshes.Edit(binding.Entity)->Material = binding.BaseMaterial;
+				material = MaterialHandle(match.front().materialAssetIndex, material.GetGeneration());
 			}
-		}
-		for (const auto& binding : m_variantBindings)
-		{
-			if (binding.Variant == index)
+			if (m_meshes.GetComponents()[slot].Material != material)
 			{
-				m_meshes.Edit(binding.Entity)->Material = binding.Material;
+				m_meshes.EditAt(slot).Material = material;
 			}
 		}
 		m_activeMaterialVariant = index;

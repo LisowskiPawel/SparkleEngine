@@ -25,8 +25,10 @@ namespace ECS
 		Row* Edit(EntityId entity)
 		{
 			const auto index = Find(entity);
-			return index == EntityId::InvalidSlot ? nullptr : &WritableRows()[index];
+			return index == EntityId::InvalidSlot ? nullptr : &EditAt(index);
 		}
+
+		Row& EditAt(std::size_t index) { return WritableRows()[index]; }
 
 		std::span<const Row> GetComponents() const noexcept { return *m_rows; }
 

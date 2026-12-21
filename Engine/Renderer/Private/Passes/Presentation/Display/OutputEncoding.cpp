@@ -1,6 +1,5 @@
 #include "Passes/Presentation/Display/OutputEncoding.h"
 
-#include "Core/Public/Math/MathUtils.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "Passes/Presentation/Display/OutputEncodingShader.h"
@@ -15,10 +14,7 @@ FrameGraphTextureHandle AddOutputEncodingPass(FrameGraphBuilder& builder, Render
 	parameters->DisplayLinearColor = displayLinearColor;
 	parameters->EncodedColor = encodedColor;
 
-	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(outputExtent.Width, 8u);
-	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(outputExtent.Height, 8u);
-
-	builder.Dispatch<OutputEncodingCS>(parameters, ComputeDispatchDesc{groupCountX, groupCountY, 1u});
+	builder.Dispatch<OutputEncodingCS>(parameters, ComputeDispatchDesc::Cover2D(outputExtent, 8u, 8u));
 
 	return encodedColor;
 }
