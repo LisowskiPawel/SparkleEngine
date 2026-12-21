@@ -63,6 +63,7 @@ void FrameGraphCompiler::ResetCompiledResourceStatesForBarrierPlanning() noexcep
 		auto& state = m_plan.resourcePlanningStates[index];
 		state.currentState = registered[index].runtimeState;
 		state.bPendingAccelerationStructureBarrier = false;
+		state.lastAccessPass = INVALID_FRAME_GRAPH_PASS_INDEX;
 	}
 }
 

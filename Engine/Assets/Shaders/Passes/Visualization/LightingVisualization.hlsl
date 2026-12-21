@@ -24,25 +24,25 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const int3 pixel = int3(pixelCoord, 0);
 	float3 outputColor = 0.0f;
-	switch ((RenderViewMode)RenderViewModeIndex)
+	switch (RenderViewModeIndex)
 	{
-		case RenderViewMode::DirectDiffuse:
+		case uint(RenderViewMode::DirectDiffuse):
 			outputColor = DirectDiffuse.Load(pixel).rgb;
 			break;
 
-		case RenderViewMode::DirectSpecular:
+		case uint(RenderViewMode::DirectSpecular):
 			outputColor = DirectSpecular.Load(pixel).rgb;
 			break;
 
-		case RenderViewMode::DirectSubsurface:
+		case uint(RenderViewMode::DirectSubsurface):
 			outputColor = DirectSubsurface.Load(pixel).rgb;
 			break;
 
-		case RenderViewMode::IndirectDiffuse:
+		case uint(RenderViewMode::IndirectDiffuse):
 			outputColor = IndirectDiffuse.Load(pixel).rgb;
 			break;
 
-		case RenderViewMode::IndirectSpecular:
+		case uint(RenderViewMode::IndirectSpecular):
 			outputColor = IndirectSpecular.Load(pixel).rgb;
 			break;
 	}

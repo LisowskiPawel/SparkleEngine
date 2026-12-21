@@ -25,9 +25,7 @@ FrameGraph::~FrameGraph()
 
 const FrameGraphPlan& FrameGraph::Compile()
 {
-	PrepareTextureHistories(m_compiledPlan);
-	BuildResourceMaterializationPlan(m_compiledPlan);
-
+	PrepareGraphResources(m_compiledPlan);
 	CompileFramePlan();
 
 	return m_compiledPlan;

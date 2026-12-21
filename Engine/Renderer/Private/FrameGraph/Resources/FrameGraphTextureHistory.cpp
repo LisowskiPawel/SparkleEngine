@@ -1,8 +1,6 @@
-#include "PCH.h"
 #include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 
-#include "FrameGraph/ResourceUsage.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Memory/RhiMemoryTypes.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
@@ -11,16 +9,32 @@
 #include <algorithm>
 #include <string>
 
-static bool UsesHandle(const PassResourceDeclaration& declaration, FrameGraphTextureHandle handle) noexcept
-{
-	return declaration.handle == handle.GetResourceHandle();
-}
-
 static std::wstring BuildHistoryResourceName(std::string_view name)
 {
 	std::wstring result(name.begin(), name.end());
 	result.append(L"History");
 	return result;
+}
+
+void FrameGraph::TextureHistoryRecord::Invalidate() noexcept
+{
+	++generation;
+	if (generation == 0u)
+	{
+		++generation;
+	}
+}
+
+void FrameGraph::TextureHistoryRecord::ReleaseSlots(RhiResourceService& resourceService) noexcept
+{
+	for (TextureHistorySlot& slot : slots)
+	{
+		if (slot.resource)
+		{
+			resourceService.ReleaseOwnedResource(slot.resource);
+		}
+		slot = {};
+	}
 }
 
 FrameGraphTextureHistory FrameGraph::CreateTextureHistory(const FrameGraphTextureDesc& desc) noexcept
@@ -30,8 +44,8 @@ FrameGraphTextureHistory FrameGraph::CreateTextureHistory(const FrameGraphTextur
 		if (history.desc.name == desc.name)
 		{
 			assert(
-			    history.desc.width == desc.width && history.desc.height == desc.height && history.desc.format == desc.format && history.desc.kind == desc.kind
-			    && history.desc.sampleCount == desc.sampleCount);
+				history.desc.width == desc.width && history.desc.height == desc.height && history.desc.format == desc.format && history.desc.kind == desc.kind
+				&& history.desc.sampleCount == desc.sampleCount);
 
 			return history.handles;
 		}
@@ -50,65 +64,41 @@ FrameGraphTextureHistory FrameGraph::CreateTextureHistory(const FrameGraphTextur
 
 void FrameGraph::InvalidateTextureHistory(FrameGraphTextureHistory history) noexcept
 {
-	const auto it = std::find_if(
-	    m_textureHistories.begin(),
-	    m_textureHistories.end(),
-	    [history](const TextureHistoryRecord& record) { return record.handles.Previous == history.Previous && record.handles.Current == history.Current; });
-
-	if (it == m_textureHistories.end())
+	const auto record = std::ranges::find(m_textureHistories, history, &TextureHistoryRecord::handles);
+	if (record != m_textureHistories.end())
 	{
-		return;
-	}
-
-	++it->generation;
-	if (it->generation == 0u)
-	{
-		++it->generation;
+		record->Invalidate();
 	}
 }
 
-void FrameGraph::PrepareTextureHistories(const FrameGraphPlan& plan)
+void FrameGraph::PrepareTextureHistories(std::span<const DeclaredResourceUse> resourceUses)
 {
 	RhiResourceService& resourceService = m_renderHardwareInterface.GetResourceService();
-	const std::uint32_t historyResourceCount = (std::max) (2u, m_renderHardwareInterface.GetCapabilities().MaximumFramesInFlight);
+	const std::uint32_t historyResourceCount = (std::max)(2u, m_renderHardwareInterface.GetCapabilities().MaximumFramesInFlight);
 	for (TextureHistoryRecord& history : m_textureHistories)
 	{
-		PrepareTextureHistory(plan, history, historyResourceCount, resourceService);
+		const auto& previous = resourceUses[history.handles.Previous.GetResourceHandle().index];
+		const auto& current = resourceUses[history.handles.Current.GetResourceHandle().index];
+		PrepareTextureHistory(history, previous, current, historyResourceCount, resourceService);
 	}
 }
 
-void FrameGraph::PrepareTextureHistory(const FrameGraphPlan& plan, TextureHistoryRecord& history, std::uint32_t historyResourceCount, RhiResourceService& resourceService)
+void FrameGraph::PrepareTextureHistory(
+	TextureHistoryRecord& history,
+	const DeclaredResourceUse& previous,
+	const DeclaredResourceUse& current,
+	std::uint32_t historyResourceCount,
+	RhiResourceService& resourceService)
 {
-	history.bUsedThisFrame = false;
-	history.bWrittenThisFrame = false;
-	bool bRequiresRenderTarget = false;
-	bool bRequiresDepthStencil = history.desc.kind == FrameGraphTextureKind::DepthStencil;
-	bool bRequiresUnorderedAccess = false;
-	for (const FrameGraphPassNode& pass : plan.passes)
-	{
-		for (const PassResourceDeclaration& declaration : pass.declarations)
-		{
-			const bool bUsesPrevious = UsesHandle(declaration, history.handles.Previous);
-			const bool bUsesCurrent = UsesHandle(declaration, history.handles.Current);
-			if (!bUsesPrevious && !bUsesCurrent)
-			{
-				continue;
-			}
-
-			history.bUsedThisFrame = true;
-			const bool bCheckCurrentWrite = !history.bWrittenThisFrame && bUsesCurrent;
-			const bool bCurrentWritten = bCheckCurrentWrite && WritesToUsage(declaration.usage);
-			history.bWrittenThisFrame = history.bWrittenThisFrame || bCurrentWritten;
-			bRequiresRenderTarget = bRequiresRenderTarget || declaration.usage == ResourceUsage::RenderTarget;
-			bRequiresDepthStencil = bRequiresDepthStencil || declaration.usage == ResourceUsage::DepthWrite;
-			bRequiresUnorderedAccess = bRequiresUnorderedAccess || declaration.usage == ResourceUsage::UnorderedAccess;
-		}
-	}
-
+	history.bUsedThisFrame = previous.bUsed || current.bUsed;
+	history.bWrittenThisFrame = current.bWritten;
 	if (!history.bUsedThisFrame)
 	{
 		return;
 	}
+	const bool bRequiresRenderTarget = previous.Views.bRenderTarget || current.Views.bRenderTarget;
+	const bool bRequiresDepthStencil = history.desc.kind == FrameGraphTextureKind::DepthStencil || previous.bDepthWrite || current.bDepthWrite;
+	const bool bRequiresUnorderedAccess = previous.Views.bUnorderedAccess || current.Views.bUnorderedAccess;
 
 	const bool bRequiresRecreationRenderTarget = bRequiresRenderTarget && !history.bAllowRenderTarget;
 	const bool bRequiresRecreationDepthStencil = bRequiresDepthStencil && !history.bAllowDepthStencil;
@@ -116,9 +106,12 @@ void FrameGraph::PrepareTextureHistory(const FrameGraphPlan& plan, TextureHistor
 	const bool bRequiresRecreationUnorderedAccess = bRequiresUnorderedAccess && !history.bAllowUnorderedAccess;
 	const bool bRequiresRecreation = bAttachmentShapeChanged || bRequiresRecreationUnorderedAccess;
 
-	if (bRequiresRecreation && history.resources.front())
+	if (bRequiresRecreation && history.slots.front().resource)
 	{
-		ResetTextureHistoryResources(history, resourceService);
+		ReleaseExternalResourceViews(history.handles.Previous.GetResourceHandle());
+		ReleaseExternalResourceViews(history.handles.Current.GetResourceHandle());
+		history.ReleaseSlots(resourceService);
+		history.Invalidate();
 	}
 	history.bAllowRenderTarget = history.bAllowRenderTarget || bRequiresRenderTarget;
 	history.bAllowDepthStencil = history.bAllowDepthStencil || bRequiresDepthStencil;
@@ -128,49 +121,29 @@ void FrameGraph::PrepareTextureHistory(const FrameGraphPlan& plan, TextureHistor
 	BindTextureHistory(history, historyResourceCount);
 }
 
-void FrameGraph::ResetTextureHistoryResources(TextureHistoryRecord& history, RhiResourceService& resourceService)
-{
-	ReleaseExternalResourceViews(history.handles.Previous.GetResourceHandle());
-	ReleaseExternalResourceViews(history.handles.Current.GetResourceHandle());
-	for (RhiOwnedResourceHandle& resource : history.resources)
-	{
-		if (resource)
-		{
-			resourceService.ReleaseOwnedResource(resource);
-			resource = {};
-		}
-	}
-	history.states.fill(ResourceState::Undefined);
-	history.generations.fill(0u);
-	++history.generation;
-	if (history.generation == 0u)
-	{
-		++history.generation;
-	}
-}
-
 void FrameGraph::AllocateTextureHistoryResources(TextureHistoryRecord& history, std::uint32_t historyResourceCount, RhiResourceService& resourceService)
 {
 	const FrameGraphTextureDesc& resolvedDesc = m_resourceRegistry.GetMetadata(history.handles.Current.GetResourceHandle()).textureDesc;
 	for (std::uint32_t historyIndex = 0; historyIndex < historyResourceCount; ++historyIndex)
 	{
-		RhiOwnedResourceHandle& resource = history.resources[historyIndex];
+		RhiOwnedResourceHandle& resource = history.slots[historyIndex].resource;
 		if (!resource)
 		{
 			resource = resourceService.CreateTextureResource(
-			    RhiTextureResourceDesc{
-			        .Width = resolvedDesc.width,
-			        .Height = resolvedDesc.height,
-			        .Format = resolvedDesc.format,
-			        .MipLevels = 1u,
-			        .SampleCount = resolvedDesc.sampleCount,
-			        .bAllowRenderTarget = history.bAllowRenderTarget,
-			        .bAllowDepthStencil = history.bAllowDepthStencil,
-			        .bAllowUnorderedAccess = history.bAllowUnorderedAccess},
-			    ResourceState::Undefined,
-			    RhiMemoryCategory::Texture,
-			    RhiMemoryResidencyClass::DeviceLocal,
-			    BuildHistoryResourceName(history.desc.name));
+				RhiTextureResourceDesc{
+					.Width = resolvedDesc.width,
+					.Height = resolvedDesc.height,
+					.Format = resolvedDesc.format,
+					.MipLevels = 1u,
+					.SampleCount = resolvedDesc.sampleCount,
+					.bAllowRenderTarget = history.bAllowRenderTarget,
+					.bAllowDepthStencil = history.bAllowDepthStencil,
+					.bAllowUnorderedAccess = history.bAllowUnorderedAccess
+				},
+				ResourceState::Undefined,
+				RhiMemoryCategory::Texture,
+				RhiMemoryResidencyClass::DeviceLocal,
+				BuildHistoryResourceName(history.desc.name));
 		}
 	}
 }
@@ -179,14 +152,15 @@ void FrameGraph::BindTextureHistory(TextureHistoryRecord& history, std::uint32_t
 {
 	history.currentIndex = static_cast<std::uint32_t>(m_historyFrameIndex % historyResourceCount);
 	history.previousIndex = (history.currentIndex + historyResourceCount - 1u) % historyResourceCount;
-	const ResourceState previousState = history.states[history.previousIndex];
-	const ResourceState currentState = history.states[history.currentIndex];
-	m_resourceRegistry.SetBoundaryStates(history.handles.Previous.GetResourceHandle(), previousState, ResourceState::ShaderResource);
-	m_resourceRegistry.SetBoundaryStates(history.handles.Current.GetResourceHandle(), currentState, ResourceState::ShaderResource);
-	BindPersistentTexture(history.handles.Previous, history.resources[history.previousIndex], previousState);
-	BindPersistentTexture(history.handles.Current, history.resources[history.currentIndex], currentState);
-	m_resourceRegistry.SetExternalContentsProduced(history.handles.Previous.GetResourceHandle(), history.generations[history.previousIndex] == history.generation);
-	m_resourceRegistry.SetExternalContentsProduced(history.handles.Current.GetResourceHandle(), history.generations[history.currentIndex] == history.generation);
+	const auto bindSlot = [this, generation = history.generation](FrameGraphTextureHandle handle, const TextureHistorySlot& slot)
+	{
+		const auto resource = handle.GetResourceHandle();
+		m_resourceRegistry.SetBoundaryStates(resource, slot.state, ResourceState::ShaderResource);
+		BindPersistentTexture(handle, slot.resource, slot.state);
+		m_resourceRegistry.SetExternalContentsProduced(resource, slot.generation == generation);
+	};
+	bindSlot(history.handles.Previous, history.slots[history.previousIndex]);
+	bindSlot(history.handles.Current, history.slots[history.currentIndex]);
 }
 
 void FrameGraph::CommitTextureHistories() const noexcept
@@ -198,11 +172,12 @@ void FrameGraph::CommitTextureHistories() const noexcept
 			continue;
 		}
 
-		history.states[history.previousIndex] = ResourceState::ShaderResource;
-		history.states[history.currentIndex] = ResourceState::ShaderResource;
+		history.slots[history.previousIndex].state = ResourceState::ShaderResource;
+		TextureHistorySlot& current = history.slots[history.currentIndex];
+		current.state = ResourceState::ShaderResource;
 		if (history.bWrittenThisFrame)
 		{
-			history.generations[history.currentIndex] = history.generation;
+			current.generation = history.generation;
 		}
 	}
 	++m_historyFrameIndex;
@@ -213,28 +188,21 @@ void FrameGraph::ReleaseTextureHistories() noexcept
 	RhiResourceService& resourceService = m_renderHardwareInterface.GetResourceService();
 	for (TextureHistoryRecord& history : m_textureHistories)
 	{
-		for (RhiOwnedResourceHandle& resource : history.resources)
-		{
-			if (resource)
-			{
-				resourceService.ReleaseOwnedResource(resource);
-				resource = {};
-			}
-		}
+		history.ReleaseSlots(resourceService);
 	}
 	m_textureHistories.clear();
 }
 
 bool FrameGraph::IsTextureHistoryValid(FrameGraphTextureHistory handles) const noexcept
 {
-	const std::uint32_t count = (std::max) (2u, m_renderHardwareInterface.GetCapabilities().MaximumFramesInFlight);
-	const std::uint32_t previousIndex = static_cast<std::uint32_t>((m_historyFrameIndex + count - 1u) % count);
-	for (const TextureHistoryRecord& history : m_textureHistories)
+	const auto history = std::ranges::find(m_textureHistories, handles, &TextureHistoryRecord::handles);
+	if (history == m_textureHistories.end())
 	{
-		if (history.handles.Previous == handles.Previous && history.handles.Current == handles.Current)
-		{
-			return history.resources[previousIndex] && history.generations[previousIndex] == history.generation;
-		}
+		return false;
 	}
-	return false;
+
+	const std::uint32_t count = (std::max)(2u, m_renderHardwareInterface.GetCapabilities().MaximumFramesInFlight);
+	const std::uint32_t previousIndex = static_cast<std::uint32_t>((m_historyFrameIndex + count - 1u) % count);
+	const TextureHistorySlot& previous = history->slots[previousIndex];
+	return previous.resource && previous.generation == history->generation;
 }

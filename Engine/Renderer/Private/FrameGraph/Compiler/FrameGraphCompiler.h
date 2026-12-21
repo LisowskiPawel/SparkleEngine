@@ -3,8 +3,6 @@
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
 #include "RHI/Public/Commands/RhiQueueCapabilities.h"
 
-#include <vector>
-
 class FrameGraphResourceRegistry;
 
 class FrameGraphCompiler final
@@ -19,14 +17,6 @@ public:
 	void CompileExecutionPlan() noexcept;
 
 private:
-	struct LastResourceAccess final
-	{
-		FrameGraphPassIndex Pass = INVALID_FRAME_GRAPH_PASS_INDEX;
-		ERhiQueueType Queue = ERhiQueueType::Graphics;
-	};
-
-	using LastResourceAccessTable = std::vector<LastResourceAccess>;
-
 	void InitializeCompilation() noexcept;
 	void BuildResourceDependencies() noexcept;
 	void FinalizePassDependencies() noexcept;
@@ -46,21 +36,14 @@ private:
 	void BuildTransientAliasingBarriers() noexcept;
 	void BuildResourceBarriers() noexcept;
 	void InitializeBarrierDependencies() noexcept;
-	void BuildPassResourceBarriers(FrameGraphPassIndex passIndex, LastResourceAccessTable& lastResourceAccesses) noexcept;
-	void BuildResourceBarrier(
-		FrameGraphPassIndex passIndex,
-		FrameGraphPassNode& passRecord,
-		const PassResourceDeclaration& declaration,
-		FrameGraphResourcePlanningState& compiledResource,
-		LastResourceAccess& lastAccess) noexcept;
+	void BuildPassResourceBarriers(FrameGraphPassIndex passIndex) noexcept;
 	void BuildQueueOwnershipBarriers(
 		FrameGraphPassIndex passIndex,
 		FrameGraphPassNode& passRecord,
 		const PassResourceDeclaration& declaration,
-		FrameGraphResourcePlanningState& compiledResource,
-		const LastResourceAccess& lastAccess) noexcept;
+		FrameGraphResourcePlanningState& compiledResource) noexcept;
 	void BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration, FrameGraphResourcePlanningState& compiledResource) noexcept;
-	void BuildFinalResourceBarriers(const LastResourceAccessTable& lastResourceAccesses) noexcept;
+	void BuildFinalResourceBarriers() noexcept;
 	static bool HasCompiledBarrier(const FrameGraphPassNode& passRecord, FrameGraphResourceHandle handle, FrameGraphBarrier::Type type) noexcept;
 	void ResetCompiledResourceStatesForBarrierPlanning() noexcept;
 	static ResourceState InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept;

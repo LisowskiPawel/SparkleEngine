@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -152,7 +153,7 @@ private:
 	void CompileFramePlan();
 
 	void PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept;
-	void BuildResourceMaterializationPlan(FrameGraphPlan& plan) const noexcept;
+	void PrepareGraphResources(FrameGraphPlan& plan);
 	void EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept;
 	void SyncImportedResourceViews(const FrameGraphResourceRegistry::Entry& entry, FrameGraphResourceViewRequirements requirements) const noexcept;
 	void ReleaseExternalResourceViews() noexcept;
@@ -161,7 +162,17 @@ private:
 	void EmitCompiledBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphBarrier>& barriers) const noexcept;
 	void RecordFrameBeginBarriers(const FrameGraphPlan& plan, RenderCommandList& commandList) const;
 	void RecordFrameEndBarriers(const FrameGraphPlan& plan, RenderCommandList& commandList) const;
-	void PrepareTextureHistories(const FrameGraphPlan& plan);
+
+	struct DeclaredResourceUse
+	{
+		FrameGraphResourceViewRequirements Views;
+		bool bUsed = false;
+		bool bWritten = false;
+		bool bDepthWrite = false;
+	};
+
+	static std::vector<DeclaredResourceUse> CollectDeclaredResourceUse(const FrameGraphPlan& plan, std::size_t resourceCount);
+	void PrepareTextureHistories(std::span<const DeclaredResourceUse> resourceUses);
 	void CommitTextureHistories() const noexcept;
 	void ReleaseTextureHistories() noexcept;
 
@@ -177,13 +188,18 @@ private:
 	static void FailPersistentBinding(FrameGraphResourceHandle handle, PersistentResourceType type, std::string_view name, ResourceState state, bool bHasResource) noexcept;
 
 
+	struct TextureHistorySlot
+	{
+		RhiOwnedResourceHandle resource = {};
+		ResourceState state = ResourceState::Undefined;
+		std::uint64_t generation = 0;
+	};
+
 	struct TextureHistoryRecord
 	{
 		FrameGraphTextureHistory handles = {};
 		FrameGraphTextureDesc desc = {};
-		std::array<RhiOwnedResourceHandle, RhiFrameConstants::MaxFrameSlotCount> resources = {};
-		std::array<ResourceState, RhiFrameConstants::MaxFrameSlotCount> states = {};
-		std::array<std::uint64_t, RhiFrameConstants::MaxFrameSlotCount> generations = {};
+		std::array<TextureHistorySlot, RhiFrameConstants::MaxFrameSlotCount> slots = {};
 		std::uint64_t generation = 1u;
 		std::uint32_t previousIndex = 0u;
 		std::uint32_t currentIndex = 0u;
@@ -192,10 +208,17 @@ private:
 		bool bAllowRenderTarget = false;
 		bool bAllowDepthStencil = false;
 		bool bAllowUnorderedAccess = false;
+
+		void Invalidate() noexcept;
+		void ReleaseSlots(RhiResourceService& resourceService) noexcept;
 	};
 
-	void PrepareTextureHistory(const FrameGraphPlan& plan, TextureHistoryRecord& history, std::uint32_t historyResourceCount, RhiResourceService& resourceService);
-	void ResetTextureHistoryResources(TextureHistoryRecord& history, RhiResourceService& resourceService);
+	void PrepareTextureHistory(
+		TextureHistoryRecord& history,
+		const DeclaredResourceUse& previous,
+		const DeclaredResourceUse& current,
+		std::uint32_t historyResourceCount,
+		RhiResourceService& resourceService);
 	void AllocateTextureHistoryResources(TextureHistoryRecord& history, std::uint32_t historyResourceCount, RhiResourceService& resourceService);
 	void BindTextureHistory(TextureHistoryRecord& history, std::uint32_t historyResourceCount);
 

@@ -8,23 +8,26 @@
 
 #include <vector>
 
-static std::vector<FrameGraphResourceViewRequirements> CollectDeclaredViewRequirements(const FrameGraphPlan& plan, std::size_t resourceCount)
+std::vector<FrameGraph::DeclaredResourceUse> FrameGraph::CollectDeclaredResourceUse(const FrameGraphPlan& plan, std::size_t resourceCount)
 {
-	std::vector<FrameGraphResourceViewRequirements> requirements(resourceCount);
+	std::vector<DeclaredResourceUse> resourceUses(resourceCount);
 	for (const FrameGraphPassNode& passRecord : plan.passes)
 	{
 		for (const PassResourceDeclaration& declaration : passRecord.declarations)
 		{
-			if (declaration.handle.index < requirements.size())
+			if (declaration.handle.index < resourceUses.size())
 			{
-				FrameGraphResourceViewRequirements& views = requirements[declaration.handle.index];
-				views.bRenderTarget |= declaration.usage == ResourceUsage::RenderTarget;
-				views.bShaderRead |= declaration.usage == ResourceUsage::ShaderRead;
-				views.bUnorderedAccess |= UsesUnorderedAccess(declaration.usage);
+				DeclaredResourceUse& use = resourceUses[declaration.handle.index];
+				use.Views.bRenderTarget |= declaration.usage == ResourceUsage::RenderTarget;
+				use.Views.bShaderRead |= declaration.usage == ResourceUsage::ShaderRead;
+				use.Views.bUnorderedAccess |= UsesUnorderedAccess(declaration.usage);
+				use.bUsed = true;
+				use.bWritten |= WritesToUsage(declaration.usage);
+				use.bDepthWrite |= declaration.usage == ResourceUsage::DepthWrite;
 			}
 		}
 	}
-	return requirements;
+	return resourceUses;
 }
 
 static RhiBufferResourceDesc BuildTransientBufferDesc(const FrameGraphBufferDesc& desc, bool bRequiresUnorderedAccess) noexcept
@@ -117,17 +120,19 @@ static FrameGraphTransientResourcePlan BuildTransientResourcePlan(
 	};
 }
 
-void FrameGraph::BuildResourceMaterializationPlan(FrameGraphPlan& plan) const noexcept
+void FrameGraph::PrepareGraphResources(FrameGraphPlan& plan)
 {
-	plan.transients.resources.clear();
 	const auto& registered = m_resourceRegistry.GetResources();
-	const std::vector<FrameGraphResourceViewRequirements> requirements = CollectDeclaredViewRequirements(plan, registered.size());
+	const auto resourceUses = CollectDeclaredResourceUse(plan, registered.size());
+	PrepareTextureHistories(resourceUses);
+
+	plan.transients.resources.clear();
 	const RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
 
 	for (const FrameGraphResourceRegistry::Entry& entry : registered)
 	{
 		const FrameGraphResourceMetadata& metadata = entry.metadata;
-		const FrameGraphResourceViewRequirements views = requirements[metadata.handle.index];
+		const FrameGraphResourceViewRequirements views = resourceUses[metadata.handle.index].Views;
 		if (metadata.ownership == FrameGraphResourceOwnership::Transient)
 		{
 			plan.transients.resources.push_back(BuildTransientResourcePlan(metadata, views, resources));

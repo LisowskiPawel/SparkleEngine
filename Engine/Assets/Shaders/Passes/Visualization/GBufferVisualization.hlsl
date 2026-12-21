@@ -26,61 +26,61 @@ bool TryVisualizeGBuffer(int3 pixel, float3 baseColor, out float3 outputColor)
 {
 	outputColor = 0.0f;
 
-	switch ((RenderViewMode)RenderViewModeIndex)
+	switch (RenderViewModeIndex)
 	{
-		case RenderViewMode::GBufferDiffuse:
+		case uint(RenderViewMode::GBufferDiffuse):
 			outputColor = saturate(baseColor);
 			break;
 
-		case RenderViewMode::GBufferWorldNormal:
+		case uint(RenderViewMode::GBufferWorldNormal):
 		{
 			const float3 normalWorld = GBufferWorldNormal.Load(pixel).xyz;
 			outputColor = VisualizeWorldDirection(normalWorld);
 			break;
 		}
-		case RenderViewMode::GBufferWorldTangent:
+		case uint(RenderViewMode::GBufferWorldTangent):
 		{
 			const float4 tangent = GBufferWorldTangent.Load(pixel);
 			outputColor = tangent.w > 0.0f ? VisualizeWorldDirection(tangent.xyz) : 0.0f.xxx;
 			break;
 		}
 
-		case RenderViewMode::GBufferRoughness:
+		case uint(RenderViewMode::GBufferRoughness):
 		{
 			const float roughness = GBufferMaterial.Load(pixel).g;
 			outputColor = VisualizeScalar(roughness);
 			break;
 		}
 
-		case RenderViewMode::GBufferMetallic:
+		case uint(RenderViewMode::GBufferMetallic):
 		{
 			const float metallic = GBufferMaterial.Load(pixel).r;
 			outputColor = VisualizeScalar(metallic);
 			break;
 		}
 
-		case RenderViewMode::GBufferEmissive:
+		case uint(RenderViewMode::GBufferEmissive):
 		{
 			const float3 emissive = GBufferEmissive.Load(pixel).rgb;
 			outputColor = max(emissive, 0.0f);
 			break;
 		}
 
-		case RenderViewMode::GBufferAmbientOcclusion:
+		case uint(RenderViewMode::GBufferAmbientOcclusion):
 		{
 			const float ambientOcclusion = GBufferMaterial.Load(pixel).b;
 			outputColor = VisualizeScalar(ambientOcclusion);
 			break;
 		}
 
-		case RenderViewMode::GBufferSubsurfaceColor:
+		case uint(RenderViewMode::GBufferSubsurfaceColor):
 		{
 			const float3 subsurfaceColor = GBufferSubsurface.Load(pixel).rgb;
 			outputColor = saturate(subsurfaceColor);
 			break;
 		}
 
-		case RenderViewMode::GBufferSubsurfaceStrength:
+		case uint(RenderViewMode::GBufferSubsurfaceStrength):
 		{
 			const float subsurfaceStrength = GBufferSubsurface.Load(pixel).a;
 			outputColor = VisualizeScalar(subsurfaceStrength);

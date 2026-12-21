@@ -94,6 +94,7 @@ struct FrameGraphResourcePlanningState final
 	ResourceState currentState = ResourceState::Common;
 	bool bPendingAccelerationStructureBarrier = false;
 	FrameGraphPassIndex lastWriterPass = INVALID_FRAME_GRAPH_PASS_INDEX;
+	FrameGraphPassIndex lastAccessPass = INVALID_FRAME_GRAPH_PASS_INDEX;
 	std::vector<FrameGraphPassIndex> readersSinceLastWrite;
 };
 

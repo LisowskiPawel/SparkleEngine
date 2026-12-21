@@ -8,4 +8,5 @@ struct FrameGraphTextureHistory final
 	FrameGraphTextureHandle Current = FrameGraphTextureHandle::Invalid();
 
 	bool IsValid() const noexcept { return Previous.IsValid() && Current.IsValid(); }
+	bool operator==(const FrameGraphTextureHistory&) const noexcept = default;
 };
