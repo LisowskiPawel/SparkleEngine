@@ -46,11 +46,11 @@ void VulkanCommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcep
 	{
 		QueueFrameState& frameState = GetQueueFrameState(static_cast<ERhiQueueType>(queueIndex), frameIndex);
 
-		for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
+		for (CommandSlot& slot : frameState.Slots)
 		{
-			if (slot->State == SlotState::Recording || slot->State == SlotState::Closed)
+			if (slot.State == SlotState::Recording || slot.State == SlotState::Closed)
 			{
-				FailOwnershipViolation(*slot, "begin a frame while a recording lease remains active");
+				FailOwnershipViolation(slot, "begin a frame while a recording lease remains active");
 			}
 		}
 
@@ -59,11 +59,11 @@ void VulkanCommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcep
 		{
 			m_rhi->GetCommandQueue(retirement.Queue).WaitForSubmission(retirement.Value);
 		}
-		for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
+		for (CommandSlot& slot : frameState.Slots)
 		{
-			if (slot->State != SlotState::Available)
+			if (slot.State != SlotState::Available)
 			{
-				ResetSlot(*slot);
+				ResetSlot(slot);
 			}
 		}
 	}
@@ -144,11 +144,11 @@ VulkanCommandRecordingContext::QueueFrameState& VulkanCommandRecordingContext::G
 VulkanCommandRecordingContext::CommandSlot& VulkanCommandRecordingContext::AcquireSlot(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
 {
 	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);
-	for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
+	for (CommandSlot& slot : frameState.Slots)
 	{
-		if (slot->State == SlotState::Available)
+		if (slot.State == SlotState::Available)
 		{
-			return *slot;
+			return slot;
 		}
 	}
 
@@ -161,34 +161,27 @@ void VulkanCommandRecordingContext::InitializeSlots()
 	{
 		for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 		{
-			const ERhiQueueType queueType = static_cast<ERhiQueueType>(queueIndex);
-			GetQueueFrameState(queueType, frameIndex).Slots.reserve(MaximumContextsPerFrameQueue);
-
-			for (std::uint32_t contextIndex = 0; contextIndex < MaximumContextsPerFrameQueue; ++contextIndex)
+			const auto queueType = static_cast<ERhiQueueType>(queueIndex);
+			auto& slots = m_frames[frameIndex][queueIndex].Slots;
+			for (std::uint32_t contextIndex = 0; contextIndex < slots.size(); ++contextIndex)
 			{
-				(void) CreateSlot(queueType, frameIndex);
+				InitializeSlot(slots[contextIndex], queueType, frameIndex, contextIndex);
 			}
 		}
 	}
 }
 
-VulkanCommandRecordingContext::CommandSlot& VulkanCommandRecordingContext::CreateSlot(ERhiQueueType queueType, std::uint32_t frameIndex)
+void VulkanCommandRecordingContext::InitializeSlot(CommandSlot& slot, ERhiQueueType queueType, std::uint32_t frameIndex, std::uint32_t contextIndex)
 {
-	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);
-	auto slot = std::make_unique<CommandSlot>();
+	slot.Owner = this;
+	slot.QueueType = queueType;
+	slot.FrameSlot = frameIndex;
+	slot.ContextIndex = contextIndex;
 
-	slot->Owner = this;
-	slot->QueueType = queueType;
-	slot->FrameSlot = frameIndex % static_cast<std::uint32_t>(m_frames.size());
-	slot->ContextIndex = static_cast<std::uint32_t>(frameState.Slots.size());
-
-	CreateCommandPool(*slot);
-	AllocateCommandBuffer(*slot);
-	InitializeRecordingResources(*slot);
-	NameSlotObjects(*slot);
-
-	frameState.Slots.push_back(std::move(slot));
-	return *frameState.Slots.back();
+	CreateCommandPool(slot);
+	AllocateCommandBuffer(slot);
+	InitializeRecordingResources(slot);
+	NameSlotObjects(slot);
 }
 
 void VulkanCommandRecordingContext::CreateCommandPool(CommandSlot& slot)
@@ -383,21 +376,19 @@ void VulkanCommandRecordingContext::DestroySlots() noexcept
 			{
 				m_rhi->GetCommandQueue(retirement.Queue).WaitForSubmission(retirement.Value);
 			}
-			for (const std::unique_ptr<CommandSlot>& slot : queue.Slots)
+			for (CommandSlot& slot : queue.Slots)
 			{
+				slot.CommandList.reset();
+				slot.UploadPage.reset();
+				slot.DescriptorPool.reset();
 
-				slot->CommandList.reset();
-				slot->UploadPage.reset();
-				slot->DescriptorPool.reset();
-
-				if (slot->CommandPool != VK_NULL_HANDLE)
+				if (slot.CommandPool != VK_NULL_HANDLE)
 				{
-					vkDestroyCommandPool(m_rhi->GetDevice(), slot->CommandPool, nullptr);
-					slot->CommandPool = VK_NULL_HANDLE;
-					slot->CommandBuffer = VK_NULL_HANDLE;
+					vkDestroyCommandPool(m_rhi->GetDevice(), slot.CommandPool, nullptr);
+					slot.CommandPool = VK_NULL_HANDLE;
+					slot.CommandBuffer = VK_NULL_HANDLE;
 				}
 			}
-			queue.Slots.clear();
 		}
 	}
 }

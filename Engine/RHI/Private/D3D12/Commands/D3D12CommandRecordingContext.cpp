@@ -40,9 +40,9 @@ void D3D12CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 		m_rhi->WaitForSubmission(frameState.RetirementToken);
 		frameState.RetirementToken = {};
 
-		for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
+		for (CommandSlot& slot : frameState.Slots)
 		{
-			ResetSlot(*slot);
+			ResetSlot(slot);
 		}
 	}
 }
@@ -113,11 +113,11 @@ D3D12CommandRecordingContext::QueueFrameState& D3D12CommandRecordingContext::Get
 D3D12CommandRecordingContext::CommandSlot& D3D12CommandRecordingContext::AcquireSlot(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept
 {
 	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);
-	for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
+	for (CommandSlot& slot : frameState.Slots)
 	{
-		if (slot->State == SlotState::Available)
+		if (slot.State == SlotState::Available)
 		{
-			return *slot;
+			return slot;
 		}
 	}
 
@@ -130,32 +130,26 @@ void D3D12CommandRecordingContext::InitializeSlots()
 	{
 		for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 		{
-			const ERhiQueueType queueType = static_cast<ERhiQueueType>(queueIndex);
-			for (std::uint32_t contextIndex = 0; contextIndex < MaximumContextsPerFrameQueue; ++contextIndex)
+			const auto queueType = static_cast<ERhiQueueType>(queueIndex);
+			auto& slots = m_frames[frameIndex][queueIndex].Slots;
+			for (std::uint32_t contextIndex = 0; contextIndex < slots.size(); ++contextIndex)
 			{
-				(void) CreateSlot(queueType, frameIndex);
+				InitializeSlot(slots[contextIndex], queueType, frameIndex, contextIndex);
 			}
 		}
 	}
 }
 
-D3D12CommandRecordingContext::CommandSlot& D3D12CommandRecordingContext::CreateSlot(ERhiQueueType queueType, std::uint32_t frameIndex)
+void D3D12CommandRecordingContext::InitializeSlot(CommandSlot& slot, ERhiQueueType queueType, std::uint32_t frameIndex, std::uint32_t contextIndex)
 {
-	QueueFrameState& frameState = GetQueueFrameState(queueType, frameIndex);
-	const std::uint32_t contextIndex = static_cast<std::uint32_t>(frameState.Slots.size());
-	auto slot = std::make_unique<CommandSlot>();
+	slot.Owner = this;
+	slot.QueueType = queueType;
+	slot.FrameSlot = frameIndex;
+	slot.ContextIndex = contextIndex;
 
-	slot->Owner = this;
-	slot->QueueType = queueType;
-	slot->FrameSlot = frameIndex % static_cast<std::uint32_t>(m_frames.size());
-	slot->ContextIndex = contextIndex;
-
-	CreateNativeCommandObjects(*slot);
-	InitializeUploadPage(*slot);
-	NameSlotObjects(*slot);
-
-	frameState.Slots.push_back(std::move(slot));
-	return *frameState.Slots.back();
+	CreateNativeCommandObjects(slot);
+	InitializeUploadPage(slot);
+	NameSlotObjects(slot);
 }
 
 void D3D12CommandRecordingContext::CreateNativeCommandObjects(CommandSlot& slot)

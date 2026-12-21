@@ -59,14 +59,14 @@ private:
 
 	struct QueueFrameState final
 	{
-		std::vector<std::unique_ptr<CommandSlot>> Slots;
+		std::array<CommandSlot, MaximumContextsPerFrameQueue> Slots;
 		RhiSubmissionToken RetirementToken;
 	};
 
 	QueueFrameState& GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 	CommandSlot& AcquireSlot(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 	void InitializeSlots();
-	CommandSlot& CreateSlot(ERhiQueueType queueType, std::uint32_t frameIndex);
+	void InitializeSlot(CommandSlot& slot, ERhiQueueType queueType, std::uint32_t frameIndex, std::uint32_t contextIndex);
 	void CreateNativeCommandObjects(CommandSlot& slot);
 	void InitializeUploadPage(CommandSlot& slot);
 	void NameSlotObjects(CommandSlot& slot) const noexcept;
