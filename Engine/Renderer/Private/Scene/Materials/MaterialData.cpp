@@ -10,20 +10,21 @@ bool MaterialGpuHandle::operator==(const MaterialGpuHandle&) const noexcept = de
 
 MaterialData MaterialData::FromDesc(const MaterialDesc& desc)
 {
+	const auto& properties = desc.properties;
 	MaterialData mat = {};
-	mat.shaderData.BaseColor = desc.baseColor;
-	mat.shaderData.Metallic = desc.metallic;
-	mat.shaderData.Roughness = desc.roughness;
-	mat.shaderData.F0 = desc.f0;
-	mat.shaderData.SubsurfaceColor = desc.subsurfaceColor;
-	mat.shaderData.SubsurfaceStrength = desc.subsurfaceStrength;
-	mat.shaderData.EmissiveColor = desc.emissiveColor;
-	mat.shaderData.AlphaMode = static_cast<std::uint32_t>(desc.alphaMode);
-	mat.shaderData.AlphaCutoff = desc.alphaCutoff;
-	const auto& emissive = desc.emissiveColor;
+	mat.shaderData.BaseColor = properties.baseColor;
+	mat.shaderData.Metallic = properties.metallic;
+	mat.shaderData.Roughness = properties.roughness;
+	mat.shaderData.F0 = properties.f0;
+	mat.shaderData.SubsurfaceColor = properties.subsurfaceColor;
+	mat.shaderData.SubsurfaceStrength = properties.subsurfaceStrength;
+	mat.shaderData.EmissiveColor = properties.emissiveColor;
+	mat.shaderData.AlphaMode = static_cast<std::uint32_t>(properties.alphaMode);
+	mat.shaderData.AlphaCutoff = properties.alphaCutoff;
+	const auto& emissive = properties.emissiveColor;
 	const bool bEmissive = emissive.x > 0.0f || emissive.y > 0.0f || emissive.z > 0.0f;
 	mat.shaderData.Flags = bEmissive ? MaterialShaderFlags::Emissive : 0u;
-	mat.bDoubleSided = desc.bDoubleSided;
+	mat.bDoubleSided = properties.doubleSided != 0;
 
 	return mat;
 }

@@ -1,12 +1,12 @@
 #pragma once
 
 #include "ImportedTextureSource.h"
-#include "Assets/Public/Cooked/CookedMaterialAsset.h"
+#include "Assets/Public/Scene/Materials/MaterialProperties.h"
 
 #include <vector>
 
 struct ImportedMaterial
 {
-	Assets::CookedMaterialAssetHeader header;
+	Assets::MaterialProperties properties;
 	std::vector<ImportedTextureSource> textureSources;
 };

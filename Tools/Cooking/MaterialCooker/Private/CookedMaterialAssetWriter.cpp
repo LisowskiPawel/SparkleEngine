@@ -2,6 +2,7 @@
 
 #include "MaterialCooker.h"
 #include "CookedMaterialAssetBuild.h"
+#include "Assets/Public/Cooked/CookedMaterialAsset.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
 
@@ -36,8 +37,10 @@ void MaterialCooker::WriteMaterialAsset(const CookedMaterialAssetBuild& material
 		throw Diagnostics::Error("Cooked material has too many texture references to serialize.");
 	}
 
-	Assets::CookedMaterialAssetHeader header = materialAsset.header;
-	header.textureReferenceCount = static_cast<std::uint32_t>(materialAsset.textureReferences.size());
+	const Assets::CookedMaterialAssetHeader header{
+		.textureReferenceCount = static_cast<std::uint32_t>(materialAsset.textureReferences.size()),
+		.properties = materialAsset.properties
+	};
 	Files::BinaryFileWriter output(outputPath);
 	output.WriteValue(header);
 	WriteTextureReferences(output, materialAsset.textureReferences);

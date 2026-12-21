@@ -39,7 +39,7 @@ static std::vector<RayTracingShaderTableInstancePlan> CollectShaderTableInstance
 
 		const std::uint32_t materialIndex = primitive.Static.Material.GetIndex();
 
-		const RayTracingShaderTableHitGroup hitGroup = materials.Values[materialIndex].alphaMode == AlphaMode::Mask
+		const RayTracingShaderTableHitGroup hitGroup = materials.Values[materialIndex].properties.alphaMode == AlphaMode::Mask
 			? RayTracingShaderTableHitGroup::AlphaTested
 			: RayTracingShaderTableHitGroup::Opaque;
 

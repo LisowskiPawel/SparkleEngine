@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Assets/Public/Cooked/AlphaMode.h"
 #include "Assets/Public/Cooked/CookedAssetCommon.h"
 
-#include <DirectXMath.h>
+#include "Assets/Public/Scene/Materials/MaterialProperties.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
@@ -16,17 +16,11 @@ namespace Assets
 	{
 		CookedAssetHeader fileHeader{kCookedMaterialAssetMagic};
 		std::uint32_t textureReferenceCount = 0;
-		AlphaMode alphaMode = AlphaMode::Opaque;
-		DirectX::XMFLOAT4 baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
-		float metallic = 0.0f;
-		float roughness = 0.5f;
-		float f0 = 0.04f;
-		DirectX::XMFLOAT3 subsurfaceColor = {0.0f, 0.0f, 0.0f};
-		float subsurfaceStrength = 0.0f;
-		float alphaCutoff = 0.5f;
-		DirectX::XMFLOAT3 emissiveColor = {0.0f, 0.0f, 0.0f};
-		std::uint32_t doubleSided = 0;
+		MaterialProperties properties;
 	};
 }
 
 static_assert(std::is_trivially_copyable_v<Assets::CookedMaterialAssetHeader>, "CookedMaterialAssetHeader must stay trivially copyable.");
+
+static_assert(offsetof(Assets::CookedMaterialAssetHeader, properties) == 8);
+static_assert(sizeof(Assets::CookedMaterialAssetHeader) == 76);

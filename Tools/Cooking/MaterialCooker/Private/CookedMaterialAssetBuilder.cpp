@@ -21,26 +21,6 @@ static std::string BuildCookedTextureReferencePath(const std::filesystem::path& 
 	return relativePath->generic_string();
 }
 
-static Assets::CookedAssetId BuildMaterialAssetId(std::string_view sceneAssetId, std::size_t materialIndex)
-{
-	return Hash::Fnv1a64(std::string(sceneAssetId) + "#material#" + std::to_string(materialIndex));
-}
-
-static CookedMaterialAssetBuild BuildMaterialAsset(const ImportedMaterial& importedMaterial, std::string_view sceneAssetId, std::size_t materialIndex)
-{
-	CookedMaterialAssetBuild materialAsset;
-	materialAsset.assetId = BuildMaterialAssetId(sceneAssetId, materialIndex);
-	materialAsset.header = importedMaterial.header;
-
-	for (const ImportedTextureSource& textureSource : importedMaterial.textureSources)
-	{
-		const TextureCookRequest request = BuildTextureCookRequest(textureSource);
-		materialAsset.textureReferences.push_back({BuildCookedTextureReferencePath(request.outputPath), request.policy.textureGroup, textureSource.mapping});
-	}
-
-	return materialAsset;
-}
-
 std::vector<CookedMaterialAssetBuild> MaterialCooker::BuildMaterialAssets(std::span<const ImportedMaterial> materials, std::string_view sceneAssetId)
 {
 	std::vector<CookedMaterialAssetBuild> assets;
@@ -48,7 +28,16 @@ std::vector<CookedMaterialAssetBuild> MaterialCooker::BuildMaterialAssets(std::s
 
 	for (std::size_t materialIndex = 0; materialIndex < materials.size(); ++materialIndex)
 	{
-		assets.push_back(BuildMaterialAsset(materials[materialIndex], sceneAssetId, materialIndex));
+		const auto& importedMaterial = materials[materialIndex];
+		auto& material = assets.emplace_back();
+		material.assetId = Hash::Fnv1a64(std::string(sceneAssetId) + "#material#" + std::to_string(materialIndex));
+		material.properties = importedMaterial.properties;
+		material.textureReferences.reserve(importedMaterial.textureSources.size());
+		for (const ImportedTextureSource& texture : importedMaterial.textureSources)
+		{
+			const auto request = BuildTextureCookRequest(texture);
+			material.textureReferences.push_back({BuildCookedTextureReferencePath(request.outputPath), request.policy.textureGroup, texture.mapping});
+		}
 	}
 
 	return assets;

@@ -21,23 +21,12 @@ namespace Assets
 			throw Diagnostics::Error("Invalid cooked material asset header");
 		}
 
-		if (header.alphaMode > AlphaMode::Blend)
+		if (header.properties.alphaMode > AlphaMode::Blend)
 		{
-			throw Diagnostics::Error(std::format("Cooked material contains unknown alpha mode {}", static_cast<std::uint32_t>(header.alphaMode)));
+			throw Diagnostics::Error(std::format("Cooked material contains unknown alpha mode {}", static_cast<std::uint32_t>(header.properties.alphaMode)));
 		}
 
-		MaterialDesc material{
-			.baseColor = header.baseColor,
-			.metallic = header.metallic,
-			.roughness = header.roughness,
-			.f0 = header.f0,
-			.subsurfaceColor = header.subsurfaceColor,
-			.subsurfaceStrength = header.subsurfaceStrength,
-			.emissiveColor = header.emissiveColor,
-			.alphaMode = header.alphaMode,
-			.alphaCutoff = header.alphaCutoff,
-			.bDoubleSided = header.doubleSided != 0
-		};
+		MaterialDesc material{.properties = header.properties};
 		budget.ReserveArray<CookedTextureReferenceRecord>(header.textureReferenceCount);
 		const auto records = reader.ReadArray<CookedTextureReferenceRecord>(header.textureReferenceCount);
 		budget.ReserveArray<CookedTextureReference>(records.size());

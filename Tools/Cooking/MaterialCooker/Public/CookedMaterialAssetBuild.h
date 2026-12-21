@@ -1,13 +1,15 @@
 #pragma once
 
-#include "Assets/Public/Cooked/CookedMaterialAsset.h"
+#include "Assets/Public/Cooked/CookedAssetCommon.h"
 #include "Assets/Public/Cooked/CookedTextureReference.h"
+
+#include "Assets/Public/Scene/Materials/MaterialProperties.h"
 
 #include <vector>
 
 struct CookedMaterialAssetBuild
 {
 	Assets::CookedAssetId assetId = Assets::InvalidCookedAssetId;
-	Assets::CookedMaterialAssetHeader header;
+	Assets::MaterialProperties properties;
 	std::vector<Assets::CookedTextureReference> textureReferences;
 };
