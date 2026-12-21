@@ -5,6 +5,7 @@
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -24,18 +25,9 @@ public:
 	void Reset() noexcept;
 	// Returns true when replacing backing allocations; their native states restart.
 	bool Prepare(std::span<const FrameGraphTransientResourcePlan> plan) noexcept;
-	const FrameGraphResourceAccess& Materialize(const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata);
+	const FrameGraphResourceAccess& Materialize(std::size_t index, const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata);
 
 private:
-	struct AllocationRecord
-	{
-		FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
-		FrameGraphResourceAccess Access;
-		RhiOwnedResourceHandle ownedResource = {};
-	};
-
-	const AllocationRecord* FindAllocation(FrameGraphResourceHandle handle) const noexcept;
-
 	struct PlanEntry
 	{
 		FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
@@ -47,21 +39,23 @@ private:
 		bool operator==(const PlanEntry&) const = default;
 	};
 
-	struct MemoryBlockRecord
+	struct AllocationRecord
 	{
-		std::uint32_t physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX;
-		RhiOwnedMemoryBlockHandle memoryBlock = {};
+		PlanEntry Plan;
+		FrameGraphResourceAccess Access;
+		RhiOwnedResourceHandle ownedResource = {};
+		bool bMaterialized = false;
 	};
 
+	static PlanEntry DescribeAllocation(const FrameGraphTransientResourcePlan& transientPlan) noexcept;
 	static bool RequiresUnorderedAccessView(const FrameGraphTransientResourcePlan& transientPlan) noexcept;
 	void CreateTextureAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata, RhiOwnedMemoryBlockHandle memoryBlock);
 	void CreateBufferAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata, RhiOwnedMemoryBlockHandle memoryBlock);
 
-	AllocationRecord CreateAllocationRecord(const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata);
+	void CreateAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata);
 	RhiOwnedMemoryBlockHandle GetOrCreateMemoryBlock(const FrameGraphTransientResourcePlan& transientPlan);
 
 	RenderHardwareInterface& m_renderHardwareInterface;
-	std::vector<PlanEntry> m_planEntries;
-	std::vector<MemoryBlockRecord> m_memoryBlocks;
+	std::vector<std::optional<RhiOwnedMemoryBlockHandle>> m_memoryBlocks;
 	std::vector<AllocationRecord> m_allocations;
 };

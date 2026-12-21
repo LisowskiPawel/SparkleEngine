@@ -22,95 +22,86 @@ void FrameGraphTransientAllocator::Reset() noexcept
 	RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
 	for (AllocationRecord& allocation : m_allocations)
 	{
-		allocation.Access.ReleaseViews(descriptors);
+		if (allocation.bMaterialized)
+		{
+			allocation.Access.ReleaseViews(descriptors);
+		}
 		if (allocation.ownedResource)
 		{
 			resources.ReleaseOwnedResource(allocation.ownedResource);
 		}
 	}
-	for (MemoryBlockRecord& block : m_memoryBlocks)
+	for (const auto& block : m_memoryBlocks)
 	{
-		resources.ReleaseTransientMemoryBlock(block.memoryBlock);
+		if (block)
+		{
+			resources.ReleaseTransientMemoryBlock(*block);
+		}
 	}
 	m_allocations.clear();
 	m_memoryBlocks.clear();
-	m_planEntries.clear();
+}
+
+FrameGraphTransientAllocator::PlanEntry FrameGraphTransientAllocator::DescribeAllocation(const FrameGraphTransientResourcePlan& transientPlan) noexcept
+{
+	return {
+		.handle = transientPlan.handle,
+		.physicalBlockIndex = transientPlan.physicalAllocation.physicalBlockIndex,
+		.textureDesc = transientPlan.physicalAllocation.textureResourceDesc,
+		.bufferDesc = transientPlan.physicalAllocation.bufferResourceDesc,
+		.bRequiresShaderResourceView = transientPlan.lifetime.bRequiresShaderResourceView,
+		.bRequiresUnorderedAccessView = RequiresUnorderedAccessView(transientPlan)
+	};
 }
 
 bool FrameGraphTransientAllocator::Prepare(std::span<const FrameGraphTransientResourcePlan> plan) noexcept
 {
-	std::vector<PlanEntry> planEntries;
-	planEntries.reserve(plan.size());
-	for (const FrameGraphTransientResourcePlan& resource : plan)
-	{
-		planEntries.push_back(
-			PlanEntry{
-				.handle = resource.handle,
-				.physicalBlockIndex = resource.physicalAllocation.physicalBlockIndex,
-				.textureDesc = resource.physicalAllocation.textureResourceDesc,
-				.bufferDesc = resource.physicalAllocation.bufferResourceDesc,
-				.bRequiresShaderResourceView = resource.lifetime.bRequiresShaderResourceView,
-				.bRequiresUnorderedAccessView = RequiresUnorderedAccessView(resource)
-			});
-	}
-
-	if (planEntries == m_planEntries)
+	if (std::ranges::equal(plan, m_allocations, {}, DescribeAllocation, &AllocationRecord::Plan))
 	{
 		return false;
 	}
 
 	Reset();
-	m_planEntries = std::move(planEntries);
+	m_allocations.reserve(plan.size());
+	m_memoryBlocks.resize(plan.size());
+	for (const FrameGraphTransientResourcePlan& resource : plan)
+	{
+		m_allocations.push_back({.Plan = DescribeAllocation(resource)});
+	}
 	return true;
 }
 
-const FrameGraphResourceAccess& FrameGraphTransientAllocator::Materialize(const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata)
+const FrameGraphResourceAccess& FrameGraphTransientAllocator::Materialize(
+	std::size_t index, const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata)
 {
-	if (const AllocationRecord* existingAllocation = FindAllocation(transientPlan.handle))
+	auto& allocation = m_allocations[index];
+	assert(allocation.Plan.handle == transientPlan.handle);
+	if (!allocation.bMaterialized)
 	{
-		return existingAllocation->Access;
+		CreateAllocation(allocation, transientPlan, metadata);
+		allocation.bMaterialized = true;
 	}
-
-	m_allocations.push_back(CreateAllocationRecord(transientPlan, metadata));
-	return m_allocations.back().Access;
-}
-
-const FrameGraphTransientAllocator::AllocationRecord* FrameGraphTransientAllocator::FindAllocation(FrameGraphResourceHandle handle) const noexcept
-{
-	const auto it = std::find_if(m_allocations.begin(), m_allocations.end(), [handle](const AllocationRecord& allocation) { return allocation.handle == handle; });
-
-	return it != m_allocations.end() ? &(*it) : nullptr;
+	return allocation.Access;
 }
 
 RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(const FrameGraphTransientResourcePlan& transientPlan)
 {
-	const std::uint32_t blockIndex = transientPlan.physicalAllocation.physicalBlockIndex;
-	const auto blockIt = std::find_if(m_memoryBlocks.begin(), m_memoryBlocks.end(), [blockIndex](const MemoryBlockRecord& block) { return block.physicalBlockIndex == blockIndex; });
-	if (blockIt != m_memoryBlocks.end())
+	const auto& physical = transientPlan.physicalAllocation;
+	auto& block = m_memoryBlocks[physical.physicalBlockIndex];
+	if (!block)
 	{
-		return blockIt->memoryBlock;
+		const auto debugName = L"FG_TransientBlock_" + std::to_wstring(physical.physicalBlockIndex);
+		block = m_renderHardwareInterface.GetResourceService().CreateTransientMemoryBlock(physical.pool, physical.sizeInBytes, physical.alignment, debugName);
 	}
-
-	const std::wstring debugName = L"FG_TransientBlock_" + std::to_wstring(blockIndex);
-
-	const RhiOwnedMemoryBlockHandle memoryBlock = m_renderHardwareInterface.GetResourceService().CreateTransientMemoryBlock(
-		transientPlan.physicalAllocation.pool,
-		transientPlan.physicalAllocation.sizeInBytes,
-		transientPlan.physicalAllocation.alignment,
-		debugName);
-
-	m_memoryBlocks.push_back(MemoryBlockRecord{.physicalBlockIndex = blockIndex, .memoryBlock = memoryBlock});
-	return memoryBlock;
+	return *block;
 }
 
-FrameGraphTransientAllocator::AllocationRecord FrameGraphTransientAllocator::CreateAllocationRecord(const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata)
+void FrameGraphTransientAllocator::CreateAllocation(AllocationRecord& allocation, const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata)
 {
 	assert(transientPlan.handle.IsValid());
 	assert(transientPlan.physicalAllocation.sizeInBytes > 0);
 	assert(transientPlan.physicalAllocation.alignment > 0);
 
-	AllocationRecord allocation;
-	allocation.handle = transientPlan.handle;
 	const RhiOwnedMemoryBlockHandle memoryBlock = GetOrCreateMemoryBlock(transientPlan);
 
 	switch (metadata.kind)
@@ -134,5 +125,4 @@ FrameGraphTransientAllocator::AllocationRecord FrameGraphTransientAllocator::Cre
 		.bUnorderedAccess = RequiresUnorderedAccessView(transientPlan)
 	};
 	allocation.Access.EnsureViews(metadata, requirements, m_renderHardwareInterface.GetDescriptorService());
-	return allocation;
 }
