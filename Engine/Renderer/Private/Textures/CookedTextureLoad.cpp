@@ -8,24 +8,6 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_cookedTextureLoadLogger, "Renderer.CookedTextureLoad");
 
-struct CookedTextureLoad::ReadCompletion final : enki::ICompletable
-{
-	explicit ReadCompletion(CookedTextureLoad& owner) :
-		Owner(owner)
-	{
-		SetDependency(ReadDependency, owner.m_read.get());
-	}
-
-	void OnDependenciesComplete(enki::TaskScheduler* scheduler, std::uint32_t thread) noexcept override
-	{
-		Owner.m_cpu->AddPinnedTask(Owner.m_decode.get());
-		enki::ICompletable::OnDependenciesComplete(scheduler, thread);
-	}
-
-	CookedTextureLoad& Owner;
-	enki::Dependency ReadDependency;
-};
-
 CookedTextureLoad::CookedTextureLoad(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::filesystem::path path, std::uint64_t maximumDecodedBytes) :
 	m_io(io),
 	m_cpu(cpu),
@@ -74,9 +56,12 @@ void CookedTextureLoad::PrepareNativeWork(std::uint32_t admissionIndex)
 	}
 	const auto reader = ioConfig.numExternalTaskThreads + 1 + admissionIndex % ioConfig.numTaskThreadsToCreate;
 	const auto decoder = cpuConfig.numExternalTaskThreads + 1 + admissionIndex % cpuConfig.numTaskThreadsToCreate;
-	m_read = std::make_unique<enki::LambdaPinnedTask>(reader, [this] { Read(); });
 	m_decode = std::make_unique<enki::LambdaPinnedTask>(decoder, [this] { Decode(); });
-	m_readComplete = std::make_unique<ReadCompletion>(*this);
+	m_read = std::make_unique<enki::LambdaPinnedTask>(reader, [this]
+	{
+		Read();
+		m_cpu->AddPinnedTask(m_decode.get());
+	});
 }
 
 void CookedTextureLoad::Cancel() noexcept
@@ -126,10 +111,11 @@ bool CookedTextureLoad::IsSettled() const noexcept
 	{
 		return true;
 	}
-	return m_readComplete->GetIsComplete() && m_decode->GetIsComplete();
+	// The read submits decoding before its native slot can settle.
+	return m_read->GetIsComplete() && m_decode->GetIsComplete();
 }
 
-static void WaitForTextureWork(enki::TaskScheduler* scheduler, const enki::ICompletable* work, const enki::ICompletable* completion = nullptr) noexcept
+static void WaitForTextureWork(enki::TaskScheduler* scheduler, const enki::ICompletable* work) noexcept
 {
 	// enkiTS shares one registration index across schedulers on the calling thread.
 	const auto thread = scheduler->GetThreadNum();
@@ -140,10 +126,6 @@ static void WaitForTextureWork(enki::TaskScheduler* scheduler, const enki::IComp
 	}
 
 	scheduler->WaitforTask(work);
-	if (completion)
-	{
-		scheduler->WaitforTask(completion);
-	}
 	if (bRegister)
 	{
 		scheduler->DeRegisterExternalTaskThread();
@@ -154,7 +136,7 @@ void CookedTextureLoad::Join() noexcept
 {
 	if (m_bSubmitted && m_io && !IsSettled())
 	{
-		WaitForTextureWork(m_io, m_read.get(), m_readComplete.get());
+		WaitForTextureWork(m_io, m_read.get());
 		WaitForTextureWork(m_cpu, m_decode.get());
 	}
 }

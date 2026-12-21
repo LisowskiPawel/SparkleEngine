@@ -29,7 +29,6 @@ public:
 
 private:
 	void PrepareNativeWork(std::uint32_t admissionIndex);
-	struct ReadCompletion;
 	void Read() noexcept;
 	void Decode() noexcept;
 
@@ -43,6 +42,5 @@ private:
 	std::exception_ptr m_failure;
 	std::unique_ptr<enki::LambdaPinnedTask> m_read;
 	std::unique_ptr<enki::LambdaPinnedTask> m_decode;
-	std::unique_ptr<ReadCompletion> m_readComplete;
 	bool m_bSubmitted = false;
 };
