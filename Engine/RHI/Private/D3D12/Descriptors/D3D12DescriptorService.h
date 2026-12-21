@@ -5,7 +5,6 @@
 #include "Descriptors/RhiDescriptorSlots.h"
 #include "Frame/RhiFrameConstants.h"
 #include "Interop/RhiNativeHandles.h"
-#include "RHI/Public/Interop/ResourceState.h"
 
 #include <memory>
 #include <array>
@@ -13,7 +12,6 @@
 #include <vector>
 
 class D3D12DescriptorHeapManager;
-class D3D12InteropService;
 class D3D12Rhi;
 struct RhiCapabilities;
 struct ID3D12DescriptorHeap;
@@ -47,9 +45,7 @@ private:
 	void ReclaimDescriptorTables(std::uint32_t frameIndex) noexcept;
 	void ReclaimResourceViews(std::uint32_t frameIndex) noexcept;
 
-	friend class D3D12InteropService;
-
-	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept;
+	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept override;
 
 	struct DescriptorTableRecord
 	{

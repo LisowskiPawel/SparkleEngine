@@ -10,7 +10,6 @@
 #include "D3D12/Diagnostics/D3D12RenderDiagnostics.h"
 #include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
-#include "D3D12/Interop/D3D12InteropService.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 #include "D3D12/Pipeline/D3D12BindingLayout.h"
 #include "D3D12/Pipeline/D3D12Pipeline.h"
@@ -20,6 +19,7 @@
 #include "D3D12/Resources/D3D12UploadService.h"
 #include "D3D12/UI/D3D12ImGuiBackend.h"
 #include "D3D12/SwapChain/D3D12BackBufferPresentation.h"
+#include "Interop/RhiInteropService.h"
 #include "Pipeline/RhiPipelineServiceAdapter.h"
 
 #include <d3d12.h>
@@ -33,9 +33,11 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 	m_descriptorHeapManager(&descriptorHeapManager),
 	m_swapChain(&swapChain)
 {
-	m_interopService = std::make_unique<D3D12InteropService>(*this);
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<D3D12Rhi, D3D12Pipeline, D3D12RayTracingPipeline, CompileD3D12BindingLayout>>(rhi);
 	m_descriptorService = std::make_unique<D3D12DescriptorService>(rhi, descriptorHeapManager, m_capabilities);
+	const NativeGraphicsDeviceHandle device{rhi.GetDevice().Get()};
+	const NativeGraphicsQueueHandle graphicsQueue{rhi.GetCommandQueue().Get()};
+	m_interopService = std::make_unique<RhiInteropService>(ERhiBackendApi::D3D12, device, graphicsQueue, *m_descriptorService);
 	m_resourceService = std::make_unique<D3D12ResourceService>(rhi, memoryAllocator, m_capabilities);
 	m_uploadService = std::make_unique<D3D12UploadService>(memoryAllocator, *m_resourceService);
 	m_captureService = std::make_unique<RhiCaptureServiceAdapter<D3D12TextureReadback>>(rhi, memoryAllocator, *m_resourceService);
@@ -50,6 +52,7 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 
 D3D12RenderHardwareInterface::~D3D12RenderHardwareInterface() noexcept
 {
+	m_interopService.reset();
 	m_rayTracingServices.reset();
 }
 
@@ -114,16 +117,6 @@ const RhiPresentationService& D3D12RenderHardwareInterface::GetPresentationServi
 	return *m_presentationService;
 }
 
-NativeGraphicsDeviceHandle D3D12RenderHardwareInterface::GetDeviceHandle() const noexcept
-{
-	return NativeGraphicsDeviceHandle{m_rhi->GetDevice().Get()};
-}
-
-NativeGraphicsQueueHandle D3D12RenderHardwareInterface::GetGraphicsQueueHandle() const noexcept
-{
-	return NativeGraphicsQueueHandle{m_rhi->GetCommandQueue().Get()};
-}
-
 RenderCommandList& D3D12RenderHardwareInterface::GetGraphicsCommandList(std::uint32_t frameIndex) noexcept
 {
 	return GetCommandList(ERhiQueueType::Graphics, frameIndex);
@@ -159,12 +152,6 @@ RhiImGuiRenderer& D3D12RenderHardwareInterface::GetImGuiRenderer() noexcept
 void D3D12RenderHardwareInterface::SetSamplerTableHandle(RhiDescriptorTableHandle samplerTableHandle) noexcept
 {
 	m_descriptorService->SetSamplerTableHandle(samplerTableHandle);
-}
-
-D3D12_CPU_DESCRIPTOR_HANDLE D3D12RenderHardwareInterface::ResolveDescriptorTableCpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex) const noexcept
-{
-	const RhiCpuDescriptorHandle handle = m_descriptorService->GetDescriptorTableCpuHandle(tableHandle, descriptorIndex);
-	return D3D12_CPU_DESCRIPTOR_HANDLE{handle.Value};
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE D3D12RenderHardwareInterface::ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex) const noexcept

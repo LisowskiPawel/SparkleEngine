@@ -8,7 +8,7 @@
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Device/VulkanCapabilities.h"
 #include "Vulkan/Diagnostics/VulkanRenderDiagnostics.h"
-#include "Vulkan/Interop/VulkanInteropService.h"
+#include "Interop/RhiInteropService.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
 #include "Vulkan/Pipeline/VulkanPipeline.h"
@@ -27,11 +27,13 @@ VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, Vul
 	m_swapChain(&swapChain),
 	m_memoryAllocator(&memoryAllocator)
 {
-	m_interopService = std::make_unique<VulkanInteropService>(*this);
 	m_captureService = std::make_unique<RhiCaptureServiceAdapter<VulkanTextureReadback>>(rhi, memoryAllocator);
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<VulkanRhi, VulkanPipeline, VulkanRayTracingPipeline, CompileVulkanBindingLayout>>(rhi);
 	m_rayTracingServices = std::make_unique<VulkanRayTracingServices>(rhi, memoryAllocator);
 	m_descriptorService = std::make_unique<VulkanDescriptorService>(rhi, memoryAllocator, m_capabilities);
+	const NativeGraphicsDeviceHandle device{rhi.GetDevice()};
+	const NativeGraphicsQueueHandle graphicsQueue{rhi.GetGraphicsQueue()};
+	m_interopService = std::make_unique<RhiInteropService>(ERhiBackendApi::Vulkan, device, graphicsQueue, *m_descriptorService);
 	m_resourceService = std::make_unique<VulkanResourceService>(rhi, memoryAllocator, m_capabilities);
 	m_presentationService = std::make_unique<VulkanBackBufferPresentation>(swapChain, *m_descriptorService, *m_resourceService, m_currentFrameIndex);
 	m_uploadService = std::make_unique<VulkanUploadService>(memoryAllocator);
@@ -45,6 +47,7 @@ VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, Vul
 
 VulkanRenderHardwareInterface::~VulkanRenderHardwareInterface() noexcept
 {
+	m_interopService.reset();
 	m_samplerLibrary.reset();
 	m_imguiBackend.reset();
 	m_resourceService.reset();
@@ -105,16 +108,6 @@ RhiPresentationService& VulkanRenderHardwareInterface::GetPresentationService() 
 const RhiPresentationService& VulkanRenderHardwareInterface::GetPresentationService() const noexcept
 {
 	return *m_presentationService;
-}
-
-NativeGraphicsDeviceHandle VulkanRenderHardwareInterface::GetDeviceHandle() const noexcept
-{
-	return NativeGraphicsDeviceHandle{m_rhi->GetDevice()};
-}
-
-NativeGraphicsQueueHandle VulkanRenderHardwareInterface::GetGraphicsQueueHandle() const noexcept
-{
-	return NativeGraphicsQueueHandle{m_rhi->GetGraphicsQueue()};
 }
 
 RenderCommandList& VulkanRenderHardwareInterface::GetGraphicsCommandList(std::uint32_t) noexcept

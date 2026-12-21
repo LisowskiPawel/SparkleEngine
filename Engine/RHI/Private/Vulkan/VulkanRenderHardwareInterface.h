@@ -3,7 +3,6 @@
 #include "Device/RenderHardwareInterface.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
-#include "RHI/Public/Interop/RhiNativeHandles.h"
 
 #include <cstdint>
 #include <memory>
@@ -15,7 +14,6 @@ class VulkanRenderCommandList;
 class VulkanDescriptorService;
 class VulkanGpuMemoryAllocator;
 class VulkanImGuiBackend;
-class VulkanInteropService;
 class VulkanRenderDeviceServices;
 class VulkanResourceService;
 class VulkanRhi;
@@ -47,8 +45,6 @@ public:
 	const RenderDiagnostics& GetDiagnostics() const noexcept override;
 	RhiPresentationService& GetPresentationService() noexcept override;
 	const RhiPresentationService& GetPresentationService() const noexcept override;
-	NativeGraphicsDeviceHandle GetDeviceHandle() const noexcept;
-	NativeGraphicsQueueHandle GetGraphicsQueueHandle() const noexcept;
 	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept;
 	RenderCommandList& GetCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept;
@@ -57,7 +53,6 @@ public:
 	void RebuildSwapChainBackBufferViews() noexcept;
 
 private:
-	friend class VulkanInteropService;
 	friend class VulkanRenderDeviceServices;
 
 	void PrepareCurrentBackBufferForPresentation() noexcept;

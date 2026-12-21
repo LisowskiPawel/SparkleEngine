@@ -11,6 +11,9 @@
 
 class RenderCommandList;
 class RenderDeviceServices;
+class RhiInteropService;
+enum class ResourceState : std::uint8_t;
+struct NativeTextureViewInfo;
 
 class SPARKLE_RHI_API RhiDescriptorService
 {
@@ -37,5 +40,7 @@ protected:
 
 private:
 	friend class RenderDeviceServices;
+	friend class RhiInteropService;
 	virtual void BeginFrame(std::uint32_t frameIndex) noexcept = 0;
+	virtual NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept = 0;
 };

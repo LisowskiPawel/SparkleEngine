@@ -7,7 +7,6 @@
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
-#include "RHI/Public/Interop/RhiNativeHandles.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <cstdint>
@@ -19,7 +18,6 @@ class D3D12UploadService;
 class D3D12BackBufferPresentation;
 class D3D12CommandRecordingContext;
 class D3D12ImGuiBackend;
-class D3D12InteropService;
 class D3D12GpuMemoryAllocator;
 class D3D12RenderCommandList;
 class D3D12Rhi;
@@ -55,8 +53,6 @@ public:
 	const RenderDiagnostics& GetDiagnostics() const noexcept override;
 	RhiPresentationService& GetPresentationService() noexcept override;
 	const RhiPresentationService& GetPresentationService() const noexcept override;
-	NativeGraphicsDeviceHandle GetDeviceHandle() const noexcept;
-	NativeGraphicsQueueHandle GetGraphicsQueueHandle() const noexcept;
 	RenderCommandList& GetGraphicsCommandList(std::uint32_t frameIndex) noexcept;
 	RenderCommandList& GetCommandList(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
 	void SetCommandRecordingContext(D3D12CommandRecordingContext& commandContext) noexcept;
@@ -64,10 +60,8 @@ public:
 	void SetSamplerTableHandle(RhiDescriptorTableHandle samplerTableHandle) noexcept;
 
 private:
-	friend class D3D12InteropService;
 	friend class D3D12RenderCommandList;
 
-	D3D12_CPU_DESCRIPTOR_HANDLE ResolveDescriptorTableCpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
 	D3D12_GPU_DESCRIPTOR_HANDLE ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
 	RhiRecordingResourceLifetime* BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept;
 

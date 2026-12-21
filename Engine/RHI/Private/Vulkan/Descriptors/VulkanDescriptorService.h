@@ -19,7 +19,6 @@
 class VulkanRhi;
 class VulkanSwapChain;
 class VulkanGpuMemoryAllocator;
-class VulkanInteropService;
 class VulkanCommandRecordingContext;
 class VulkanRenderCommandList;
 class VulkanRenderHardwareInterface;
@@ -60,7 +59,6 @@ private:
 	void ReclaimResourceViews(std::uint32_t frameIndex) noexcept;
 
 	friend class VulkanCommandRecordingContext;
-	friend class VulkanInteropService;
 	friend class VulkanRenderCommandList;
 	friend class VulkanRenderDeviceServices;
 	friend class VulkanRenderHardwareInterface;
@@ -68,7 +66,7 @@ private:
 
 	void PublishRecordingReadView() noexcept;
 	void WriteSamplerDescriptor(RhiDescriptorTableHandle table, VkSampler sampler) noexcept;
-	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept;
+	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept override;
 	RhiResourceViewHandle CreateImageResourceView(const RhiResourceViewDesc& desc, VkImageUsageFlagBits usage);
 	RhiResourceViewHandle CreateBufferDescriptorView(const RhiResourceViewDesc& desc);
 

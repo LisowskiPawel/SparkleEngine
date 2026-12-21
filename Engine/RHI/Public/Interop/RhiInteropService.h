@@ -37,19 +37,23 @@ struct RhiNativeDeviceQueueInterop final
 	constexpr explicit operator bool() const noexcept { return Device.Value != nullptr && GraphicsQueue.Value != nullptr; }
 };
 
-class SPARKLE_RHI_API RhiInteropService
+class RhiDescriptorService;
+
+class SPARKLE_RHI_API RhiInteropService final
 {
 public:
-	virtual ~RhiInteropService() noexcept = default;
-
+	RhiInteropService(ERhiBackendApi api, NativeGraphicsDeviceHandle device, NativeGraphicsQueueHandle graphicsQueue, const RhiDescriptorService& descriptors) noexcept;
 	RhiInteropService(const RhiInteropService&) = delete;
 	RhiInteropService& operator=(const RhiInteropService&) = delete;
 	RhiInteropService(RhiInteropService&&) = delete;
 	RhiInteropService& operator=(RhiInteropService&&) = delete;
 
-	virtual RhiNativeDeviceQueueInterop GetDeviceQueueInterop(RhiNativeInteropRequest request) const noexcept = 0;
-	virtual NativeTextureViewInfo GetNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state, const RhiNativeInteropRequest& request) const noexcept = 0;
+	RhiNativeDeviceQueueInterop GetDeviceQueueInterop(RhiNativeInteropRequest request) const noexcept;
+	NativeTextureViewInfo GetNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state, const RhiNativeInteropRequest& request) const noexcept;
 
-protected:
-	RhiInteropService() noexcept = default;
+private:
+	ERhiBackendApi m_api;
+	NativeGraphicsDeviceHandle m_device;
+	NativeGraphicsQueueHandle m_graphicsQueue;
+	const RhiDescriptorService& m_descriptors;
 };
