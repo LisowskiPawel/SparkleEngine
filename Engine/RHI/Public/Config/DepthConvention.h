@@ -8,11 +8,8 @@
 class SPARKLE_RHI_API DepthConvention
 {
 public:
-	static float GetClearDepth() noexcept;
-
-	static CompareOp GetDepthComparisonLessEqualFunc() noexcept;
-
-	static CompareOp GetDepthComparisonFuncEqual() noexcept;
+	static constexpr float ClearDepth = 0.0f;
+	static constexpr CompareOp RasterComparison = CompareOp::Greater;
 
 	static DirectX::XMMATRIX CreatePerspectiveFovLH(float fovY, float aspect, float nearZ, float farZ) noexcept;
 	static DirectX::XMMATRIX CreateOrthographicOffCenterLH(float left, float right, float bottom, float top, float nearZ, float farZ) noexcept;
@@ -22,7 +19,6 @@ public:
 	static float DepthToNDC(float linearZ, float nearZ, float farZ) noexcept;
 
 private:
-	static constexpr bool IsReversedZ() noexcept { return true; }
 
 	DepthConvention() = delete;
 	~DepthConvention() = delete;

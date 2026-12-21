@@ -88,7 +88,7 @@ void FrameGraphResourceCommands::ClearDepthStencil(RenderCommandList& commandLis
 	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
 	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(resourceHandle);
 	assert(metadata.kind == FrameGraphResourceKind::DepthStencil);
-	commandList.ClearDepthStencil(ResolveDepthStencilView(resourceHandle), DepthConvention::GetClearDepth(), 0);
+	commandList.ClearDepthStencil(ResolveDepthStencilView(resourceHandle), DepthConvention::ClearDepth, 0);
 }
 
 RhiResourceHandle FrameGraphResourceCommands::ResolveResource(FrameGraphTextureHandle handle) const noexcept

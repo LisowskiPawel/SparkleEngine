@@ -57,7 +57,7 @@ static RhiOptimizedClearValue BuildTransientOptimizedClearValue(const FrameGraph
 	if (kind == FrameGraphResourceKind::DepthStencil)
 	{
 		clearValue.ValueType = RhiOptimizedClearValue::Type::DepthStencil;
-		clearValue.Depth = DepthConvention::GetClearDepth();
+		clearValue.Depth = DepthConvention::ClearDepth;
 		clearValue.Stencil = 0;
 		return clearValue;
 	}

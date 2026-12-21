@@ -54,7 +54,7 @@ static RasterPassRenderState CreateGBufferRasterState()
 {
 	RasterPassRenderState renderState;
 	renderState.SetOpaqueBlend();
-	renderState.SetDepthTest(DepthConvention::GetDepthComparisonLessEqualFunc());
+	renderState.SetDepthTest(DepthConvention::RasterComparison);
 	renderState.SetDepthWrite(true);
 	renderState.DisableStencil();
 
