@@ -12,29 +12,40 @@
 
 #include <algorithm>
 #include <iterator>
-#include <vector>
+#include <utility>
 
 namespace Assets
 {
-	static CookedAssetId ResourceAssetId(CookedAssetId assetId) noexcept { return assetId; }
-	static CookedAssetId ResourceAssetId(const CookedAnimationReference& reference) noexcept { return reference.animationAssetId; }
-
-	template <typename Reference, typename Resource, typename Decode>
-	static void DecodeSceneResources(
-		const std::vector<Reference>& references,
-		Paths::CookedResourceKind kind,
-		const Files::FileSetReadScope& files,
-		CookedAssetAllocationBudget& budget,
-		std::vector<Resource>& output,
-		Decode decode)
+	static void DecodeSceneResources(const CookedSceneManifest& manifest, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget, SceneLoadPackage& payload)
 	{
-		budget.ReserveArray<Resource>(references.size());
-		output.reserve(output.size() + references.size());
-		for (const auto& reference : references)
+		using enum Paths::CookedResourceKind;
+		const auto mapResource = [&files](Paths::CookedResourceKind kind, CookedAssetId id)
 		{
-			const CookedAssetId assetId = ResourceAssetId(reference);
-			const auto mapped = files.Map(Paths::CookedResource(kind, assetId));
-			output.push_back(decode(mapped.GetBytes(), reference));
+			return files.Map(Paths::CookedResource(kind, id));
+		};
+
+		budget.ReserveArray<MaterialDesc>(manifest.materialAssetReferences.size());
+		payload.materials.reserve(payload.materials.size() + manifest.materialAssetReferences.size());
+		for (const auto id : manifest.materialAssetReferences)
+		{
+			const auto file = mapResource(Material, id);
+			payload.materials.push_back(MaterialAssetLoader::Decode(file.GetBytes(), budget));
+		}
+		budget.ReserveArray<SkeletonResource>(manifest.skeletonRefs.size());
+		payload.skeletons.reserve(payload.skeletons.size() + manifest.skeletonRefs.size());
+		for (const auto id : manifest.skeletonRefs)
+		{
+			const auto file = mapResource(Skeleton, id);
+			payload.skeletons.push_back(SkeletonAssetLoader::Load(file.GetBytes(), id, budget));
+		}
+		budget.ReserveArray<AnimationClipResource>(manifest.animationReferences.size());
+		payload.animations.reserve(payload.animations.size() + manifest.animationReferences.size());
+		for (const auto& reference : manifest.animationReferences)
+		{
+			const auto file = mapResource(Animation, reference.animationAssetId);
+			auto animation = AnimationAssetLoader::Load(file.GetBytes(), payload.skeletons, budget);
+			animation.sourceInstanceId = reference.sourceInstanceId;
+			payload.animations.push_back(std::move(animation));
 		}
 	}
 
@@ -64,18 +75,7 @@ namespace Assets
 
 	void DecodeSceneMetadata(const CookedSceneManifest& manifest, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget, bool bImportLights, SceneLoadPackage& payload)
 	{
-		using enum Paths::CookedResourceKind;
-		DecodeSceneResources(manifest.materialAssetReferences, Material, files, budget, payload.materials,
-			[&budget](auto bytes, CookedAssetId) { return MaterialAssetLoader::Decode(bytes, budget); });
-		DecodeSceneResources(manifest.skeletonRefs, Skeleton, files, budget, payload.skeletons,
-			[&budget](auto bytes, CookedAssetId assetId) { return SkeletonAssetLoader::Load(bytes, assetId, budget); });
-		DecodeSceneResources(manifest.animationReferences, Animation, files, budget, payload.animations,
-			[&payload, &budget](auto bytes, const CookedAnimationReference& reference)
-			{
-				auto animation = AnimationAssetLoader::Load(bytes, payload.skeletons, budget);
-				animation.sourceInstanceId = reference.sourceInstanceId;
-				return animation;
-			});
+		DecodeSceneResources(manifest, files, budget, payload);
 		DecodeCameras(manifest, payload, budget);
 		DecodeVariantNames(manifest, payload, budget);
 		if (bImportLights)

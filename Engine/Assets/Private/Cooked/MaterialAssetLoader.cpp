@@ -27,12 +27,13 @@ namespace Assets
 		}
 
 		MaterialDesc material{.properties = header.properties};
-		budget.ReserveArray<CookedTextureReferenceRecord>(header.textureReferenceCount);
-		const auto records = reader.ReadArray<CookedTextureReferenceRecord>(header.textureReferenceCount);
-		budget.ReserveArray<CookedTextureReference>(records.size());
-		material.textureReferences.reserve(records.size());
-		for (const CookedTextureReferenceRecord& record : records)
+		const auto count = header.textureReferenceCount;
+		Files::BinarySpanReader records(reader.ReadArrayBytes(count, sizeof(CookedTextureReferenceRecord)));
+		budget.ReserveArray<CookedTextureReference>(count);
+		material.textureReferences.reserve(count);
+		for (std::uint32_t index = 0; index < count; ++index)
 		{
+			const auto record = records.Read<CookedTextureReferenceRecord>();
 			budget.Reserve(record.texturePathByteCount);
 			CookedTextureReference reference{.texturePath = reader.ReadString(record.texturePathByteCount), .textureGroup = record.textureGroup, .mapping = record.mapping};
 			if (reference.texturePath.empty())

@@ -4,6 +4,7 @@
 #include "World/GameWorldState.h"
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
 
 namespace ECS
@@ -41,11 +42,12 @@ namespace ECS
 		{
 			const auto& binding = m_meshBindings[slot];
 			const auto mappings = std::ranges::equal_range(m_variantMappings, binding.MeshResourceIndex, {}, &CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
-			const auto match = std::ranges::find_last(mappings, index, &CookedSceneMaterialVariantMappingRecord::variantIndex);
+			const auto reverseMappings = std::views::reverse(mappings);
+			const auto match = std::ranges::find(reverseMappings, index, &CookedSceneMaterialVariantMappingRecord::variantIndex);
 			MaterialHandle material = m_variantBaseMaterials[slot];
-			if (!match.empty())
+			if (match != reverseMappings.end())
 			{
-				material = MaterialHandle(match.front().materialAssetIndex, material.GetGeneration());
+				material = MaterialHandle(match->materialAssetIndex, material.GetGeneration());
 			}
 			if (m_meshes.GetComponents()[slot].Material != material)
 			{
