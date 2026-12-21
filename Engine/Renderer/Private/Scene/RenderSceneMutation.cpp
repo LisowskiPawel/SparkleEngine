@@ -31,12 +31,13 @@ void RenderScene::PromoteResidentGpuMeshes() noexcept
 	}
 }
 
-void RenderScene::ApplyValidatedDelta(const RenderSceneDelta& delta)
+void RenderScene::ApplyValidatedDelta(RenderSceneDelta& delta)
 {
 	if (delta.bResetScene)
 	{
 		ResetSceneStorage();
 		ApplyCreates(delta.Creates);
+		m_jointMatrixRanges = std::move(delta.JointMatrixRanges);
 	}
 	UpdateSceneRevisions(delta);
 	for (const auto& update : delta.MaterialUpdates)
@@ -86,14 +87,9 @@ void RenderScene::ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept
 {
 	for (const RenderObjectDynamicData& dynamicPrimitive : dynamic.Objects)
 	{
-		RenderPrimitive* primitive = FindMutable(dynamicPrimitive.Object);
-		if (primitive != nullptr)
-		{
-			primitive->Dynamic = dynamicPrimitive;
-		}
+		m_primitives[dynamicPrimitive.Object.GetValue()].Dynamic = dynamicPrimitive;
 	}
 	m_lights = std::move(dynamic.Lights);
-	m_jointMatrixRanges = std::move(dynamic.JointMatrixRanges);
 	m_jointMatrices = std::move(dynamic.JointMatrices);
 }
 

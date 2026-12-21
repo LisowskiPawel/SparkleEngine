@@ -1,5 +1,6 @@
 #include "View/RenderViewVisibility.h"
 
+#include "Assets/Public/Cooked/AlphaMode.h"
 #include "View/Frustum.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "View/RenderView.h"
@@ -26,27 +27,15 @@ static bool Intersects(const Frustum& frustum, const RenderMeshWorldBounds& boun
 
 static RenderMaterialClassification ClassifyMaterial(std::uint32_t alphaMode) noexcept
 {
-	switch (alphaMode)
+	switch (static_cast<AlphaMode>(alphaMode))
 	{
-		case 0u:
+		case AlphaMode::Opaque:
 			return RenderMaterialClassification::Opaque;
-		case 1u:
+		case AlphaMode::Mask:
 			return RenderMaterialClassification::AlphaTested;
-		case 2u:
-			return RenderMaterialClassification::Transparent;
 		default:
 			return RenderMaterialClassification::Rejected;
 	}
-}
-
-static float ComputeCameraDistanceSquared(const DirectX::XMFLOAT3& cameraPosition, const RenderMeshWorldBounds& bounds, const DirectX::XMFLOAT4X4& worldMatrix) noexcept
-{
-	const DirectX::XMFLOAT3 center = bounds.bValid ? bounds.GetCenter() : DirectX::XMFLOAT3{worldMatrix._41, worldMatrix._42, worldMatrix._43};
-
-	const float x = center.x - cameraPosition.x;
-	const float y = center.y - cameraPosition.y;
-	const float z = center.z - cameraPosition.z;
-	return x * x + y * y + z * z;
 }
 
 void EvaluateRenderViewVisibility(RenderViewVisibilityRun& run, std::uint32_t begin, std::uint32_t end) noexcept
@@ -65,30 +54,8 @@ void EvaluateRenderViewVisibility(RenderViewVisibilityRun& run, std::uint32_t be
 				.DrawIndex = static_cast<std::uint32_t>(primitiveIndex),
 				.Material = primitive.Material,
 				.InstanceGroupIndex = primitive.InstanceGroupIndex,
-				.Classification = classification,
-				.CameraDistanceSquared = ComputeCameraDistanceSquared(
-					run.View->cameraUniform.Position,
-					primitive.WorldBounds,
-					primitive.Draw.Transform.WorldMatrix)
+				.Classification = classification
 			}
 			: MeshRenderItem{};
-	}
-}
-
-void BuildRenderViewWorkload(const PreparedRenderScene& scene, RenderView& view) noexcept
-{
-	view.workload = {};
-	view.workload.jointMatrixCount = static_cast<std::uint32_t>(scene.jointMatrices.size());
-	for (std::uint32_t primitiveIndex : view.rasterPrimitiveIndices)
-	{
-		if (primitiveIndex >= scene.primitives.size())
-		{
-			continue;
-		}
-		scene.primitives[primitiveIndex].Draw.Geometry.MeshKind == SceneMeshKind::Skeletal ? ++view.workload.skinnedInstanceCount : ++view.workload.staticInstanceCount;
-	}
-	for (const MeshInstanceBatch& batch : view.meshInstanceBatches)
-	{
-		batch.meshKind == SceneMeshKind::Skeletal ? ++view.workload.skinnedBatchCount : ++view.workload.staticBatchCount;
 	}
 }

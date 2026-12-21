@@ -142,7 +142,7 @@ bool FramePipeline::AcceptFrameSubmission(RenderFrameSubmission& submission) noe
 	}
 
 	const bool bSceneReset = submission.Scene.Structural.bResetScene;
-	if (!m_renderScene->Apply(submission.Scene.Structural, std::move(submission.Scene.Dynamic)))
+	if (!m_renderScene->Apply(std::move(submission.Scene.Structural), std::move(submission.Scene.Dynamic)))
 	{
 		return false;
 	}

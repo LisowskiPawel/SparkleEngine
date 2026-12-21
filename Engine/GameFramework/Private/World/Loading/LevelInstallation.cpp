@@ -48,7 +48,7 @@ bool LevelInstallation::Advance(ECS::GameWorldState& state, std::uint32_t sceneI
 		}
 		else
 		{
-			Finish(state);
+			Finish(state, sceneIdentity);
 			return true;
 		}
 	}
@@ -71,11 +71,11 @@ void LevelInstallation::InstallMesh(ECS::GameWorldState& state, std::uint32_t sc
 	}
 }
 
-void LevelInstallation::Finish(ECS::GameWorldState& state)
+void LevelInstallation::Finish(ECS::GameWorldState& state, std::uint32_t sceneIdentity)
 {
 	auto& payload = *m_package;
 	auto& resources = state.m_resources;
-	state.m_animationEvaluation.Prepare(state.m_meshes.GetComponents(), state.GetMeshBindings(), std::move(payload.animations), resources);
+	state.m_animationEvaluation.Prepare(state.m_meshes.GetComponents(), state.GetMeshBindings(), std::move(payload.animations), resources, sceneIdentity);
 	state.m_meshInstanceGroups = std::move(payload.meshInstanceGroups);
 	if (!payload.materialVariantNames.empty())
 	{

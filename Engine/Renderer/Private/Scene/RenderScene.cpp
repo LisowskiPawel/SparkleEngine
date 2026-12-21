@@ -25,7 +25,7 @@ const RenderSceneGpuBindings& RenderScene::UpdateGpuScene(const PreparedRenderSc
 	return m_renderGpuScene->Update(preparedScene, view, frameIndex);
 }
 
-bool RenderScene::Apply(const RenderSceneDelta& delta, RenderSceneDynamicData dynamic)
+bool RenderScene::Apply(RenderSceneDelta&& delta, RenderSceneDynamicData&& dynamic)
 {
 	if (!ValidateDelta(delta))
 	{

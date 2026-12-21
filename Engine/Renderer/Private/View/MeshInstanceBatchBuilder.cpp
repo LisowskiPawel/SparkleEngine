@@ -2,7 +2,6 @@
 #include "Debug/RendererCVars.h"
 
 #include <algorithm>
-#include <array>
 
 struct MeshInstanceBatchBuilder::BuildScratch final
 {
@@ -10,7 +9,6 @@ struct MeshInstanceBatchBuilder::BuildScratch final
 	std::vector<bool> ConsumedItems;
 	std::vector<std::vector<std::size_t>> GroupItems;
 	std::vector<std::size_t> OpaqueItems;
-	std::vector<std::size_t> TransparentItems;
 };
 
 MeshInstanceBatchBuilder::MeshInstanceBatchBuilder() :
@@ -32,9 +30,8 @@ void MeshInstanceBatchBuilder::Build(
 
 	CollectItems(renderItems, primitives, instanceGroups.size(), scratch);
 	AppendPreservedGroups(renderItems, primitives, instanceGroups, scratch, result);
-	PartitionRemainingItems(renderItems, scratch);
+	CollectRemainingItems(scratch);
 	AppendOpaqueBatches(renderItems, primitives, scratch, result);
-	AppendTransparentBatches(renderItems, primitives, scratch, result);
 }
 
 void MeshInstanceBatchBuilder::ResetBuild(BuildScratch& scratch, MeshInstanceBatchBuildResult& result)
@@ -49,7 +46,6 @@ void MeshInstanceBatchBuilder::ResetBuild(BuildScratch& scratch, MeshInstanceBat
 		groupItems.clear();
 	}
 	scratch.OpaqueItems.clear();
-	scratch.TransparentItems.clear();
 }
 
 void MeshInstanceBatchBuilder::CollectItems(
@@ -70,7 +66,7 @@ void MeshInstanceBatchBuilder::CollectItems(
 		}
 		scratch.ValidItemIndices.push_back(itemIndex);
 		const bool bHasGroup = item.InstanceGroupIndex != kInvalidSceneMeshInstanceGroupIndex;
-		if (bHasGroup && item.Classification != RenderMaterialClassification::Transparent)
+		if (bHasGroup)
 		{
 			scratch.GroupItems[item.InstanceGroupIndex].push_back(itemIndex);
 		}
@@ -111,10 +107,9 @@ void MeshInstanceBatchBuilder::AppendPreservedGroups(
 	}
 }
 
-void MeshInstanceBatchBuilder::PartitionRemainingItems(std::span<const MeshRenderItem> renderItems, BuildScratch& scratch)
+void MeshInstanceBatchBuilder::CollectRemainingItems(BuildScratch& scratch)
 {
 	scratch.OpaqueItems.reserve(scratch.ValidItemIndices.size());
-	scratch.TransparentItems.reserve(scratch.ValidItemIndices.size());
 
 	for (const std::size_t itemIndex : scratch.ValidItemIndices)
 	{
@@ -123,9 +118,7 @@ void MeshInstanceBatchBuilder::PartitionRemainingItems(std::span<const MeshRende
 			continue;
 		}
 
-		const MeshRenderItem& item = renderItems[itemIndex];
-		std::vector<std::size_t>& destination = item.Classification == RenderMaterialClassification::Transparent ? scratch.TransparentItems : scratch.OpaqueItems;
-		destination.push_back(itemIndex);
+		scratch.OpaqueItems.push_back(itemIndex);
 	}
 }
 
@@ -158,24 +151,6 @@ void MeshInstanceBatchBuilder::AppendOpaqueBatches(
 	}
 }
 
-void MeshInstanceBatchBuilder::AppendTransparentBatches(
-	std::span<const MeshRenderItem> renderItems,
-	std::span<const PreparedRenderPrimitive> primitives,
-	BuildScratch& scratch,
-	MeshInstanceBatchBuildResult& result)
-{
-	std::stable_sort(
-		scratch.TransparentItems.begin(),
-		scratch.TransparentItems.end(),
-		[&renderItems](std::size_t lhs, std::size_t rhs) { return TransparentItemLess(renderItems[lhs], renderItems[rhs]); });
-
-	for (const std::size_t itemIndex : scratch.TransparentItems)
-	{
-		const std::array<std::size_t, 1> single{itemIndex};
-		AppendBatch(renderItems, primitives, single, result);
-	}
-}
-
 bool MeshInstanceBatchBuilder::IsValidCandidate(const MeshRenderItem& item, std::span<const PreparedRenderPrimitive> primitives, std::size_t instanceGroupCount) noexcept
 {
 	if (item.Classification == RenderMaterialClassification::Rejected)
@@ -204,7 +179,6 @@ MeshInstanceBatchBuilder::BatchKey MeshInstanceBatchBuilder::MakeBatchKey(const 
 
 	return BatchKey{
 		.Classification = item.Classification,
-		.RenderStateKey = item.RenderStateKey,
 		.MaterialGeneration = item.Material.Generation,
 		.MaterialIndex = item.Material.Index,
 		.Mesh = draw.Geometry.Mesh,
@@ -216,10 +190,6 @@ MeshInstanceBatchBuilder::BatchKey MeshInstanceBatchBuilder::MakeBatchKey(const 
 
 bool MeshInstanceBatchBuilder::CanShareBatch(const MeshRenderItem& lhs, const MeshRenderItem& rhs, std::span<const PreparedRenderPrimitive> primitives) noexcept
 {
-	if (lhs.Classification == RenderMaterialClassification::Transparent || rhs.Classification == RenderMaterialClassification::Transparent)
-	{
-		return false;
-	}
 	const BatchKey left = MakeBatchKey(lhs, primitives);
 	const BatchKey right = MakeBatchKey(rhs, primitives);
 	return left == right;
@@ -231,15 +201,6 @@ bool MeshInstanceBatchBuilder::OpaqueItemLess(const MeshRenderItem& lhs, const M
 	const BatchKey right = MakeBatchKey(rhs, primitives);
 	const auto order = left <=> right;
 	return order == 0 ? lhs.Object < rhs.Object : order < 0;
-}
-
-bool MeshInstanceBatchBuilder::TransparentItemLess(const MeshRenderItem& lhs, const MeshRenderItem& rhs) noexcept
-{
-	if (lhs.CameraDistanceSquared != rhs.CameraDistanceSquared)
-	{
-		return lhs.CameraDistanceSquared > rhs.CameraDistanceSquared;
-	}
-	return lhs.Object < rhs.Object;
 }
 
 void MeshInstanceBatchBuilder::AppendBatch(
@@ -267,7 +228,6 @@ void MeshInstanceBatchBuilder::AppendBatch(
 			.materialSlot = firstDraw.MaterialSlot,
 			.firstInstance = firstInstance,
 			.instanceCount = static_cast<std::uint32_t>(itemIndices.size()),
-			.meshKind = firstDraw.Geometry.MeshKind,
-			.materialClassification = renderItems[itemIndices.front()].Classification
+			.meshKind = firstDraw.Geometry.MeshKind
 		});
 }

@@ -7,7 +7,6 @@
 #include <DirectXMath.h>
 
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -32,7 +31,7 @@ public:
 	RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface);
 	~RenderScene() noexcept;
 
-	bool Apply(const RenderSceneDelta& delta, RenderSceneDynamicData dynamic);
+	bool Apply(RenderSceneDelta&& delta, RenderSceneDynamicData&& dynamic);
 	void PromoteResidentGpuMeshes() noexcept;
 	void BuildMaterials(PreparedRenderScene& preparedScene);
 	const RenderSceneGpuBindings& UpdateGpuScene(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex);
@@ -70,7 +69,7 @@ public:
 private:
 	bool ValidateDelta(const RenderSceneDelta& delta) const;
 	bool ValidateDynamic(const RenderSceneDynamicData& dynamic, const RenderSceneDelta& delta) const;
-	void ApplyValidatedDelta(const RenderSceneDelta& delta);
+	void ApplyValidatedDelta(RenderSceneDelta& delta);
 	void ResetSceneStorage();
 	void SynchronizeRayTracingScene(const RenderSceneDelta& delta);
 	void UpdateSceneRevisions(const RenderSceneDelta& delta) noexcept;
@@ -101,7 +100,8 @@ private:
 	std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
 	std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;
 	std::vector<PreviousWorldTransform> m_previousWorldTransforms;
-	std::map<RenderObjectId, std::vector<DirectX::XMFLOAT4X4>> m_jointMatrixHistory;
+	std::vector<RenderJointMatrixRange> m_previousJointMatrixRanges;
+	std::vector<DirectX::XMFLOAT4X4> m_previousJointMatrices;
 	std::uint64_t m_sceneGeneration = 0;
 	std::uint64_t m_sequenceNumber = 0;
 	std::uint64_t m_structuralRevision = 0;

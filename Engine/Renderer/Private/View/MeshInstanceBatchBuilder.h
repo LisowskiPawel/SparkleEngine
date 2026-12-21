@@ -20,8 +20,6 @@ struct MeshRenderItem final
 	MaterialGpuHandle Material;
 	SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
 	RenderMaterialClassification Classification = RenderMaterialClassification::Rejected;
-	std::uint32_t RenderStateKey = 0u;
-	float CameraDistanceSquared = 0.0f;
 };
 
 struct MeshInstanceBatchBuildResult final
@@ -52,7 +50,6 @@ private:
 	struct BatchKey final
 	{
 		RenderMaterialClassification Classification;
-		std::uint32_t RenderStateKey;
 		std::uint64_t MaterialGeneration;
 		std::uint32_t MaterialIndex;
 		GpuMeshHandle Mesh;
@@ -71,19 +68,17 @@ private:
 		std::span<const SceneMeshInstanceGroupKind> instanceGroups,
 		BuildScratch& scratch,
 		MeshInstanceBatchBuildResult& result);
-	static void PartitionRemainingItems(std::span<const MeshRenderItem> renderItems, BuildScratch& scratch);
+	static void CollectRemainingItems(BuildScratch& scratch);
 	static void AppendOpaqueBatches(
 		std::span<const MeshRenderItem> renderItems,
 		std::span<const PreparedRenderPrimitive> primitives,
 
 		BuildScratch& scratch,
 		MeshInstanceBatchBuildResult& result);
-	static void AppendTransparentBatches(std::span<const MeshRenderItem> renderItems, std::span<const PreparedRenderPrimitive> primitives, BuildScratch& scratch, MeshInstanceBatchBuildResult& result);
 	static bool IsValidCandidate(const MeshRenderItem& item, std::span<const PreparedRenderPrimitive> primitives, std::size_t instanceGroupCount) noexcept;
 	static BatchKey MakeBatchKey(const MeshRenderItem& item, std::span<const PreparedRenderPrimitive> primitives) noexcept;
 	static bool CanShareBatch(const MeshRenderItem& lhs, const MeshRenderItem& rhs, std::span<const PreparedRenderPrimitive> primitives) noexcept;
 	static bool OpaqueItemLess(const MeshRenderItem& lhs, const MeshRenderItem& rhs, std::span<const PreparedRenderPrimitive> primitives) noexcept;
-	static bool TransparentItemLess(const MeshRenderItem& lhs, const MeshRenderItem& rhs) noexcept;
 	static void AppendBatch(
 		std::span<const MeshRenderItem> renderItems,
 		std::span<const PreparedRenderPrimitive> primitives,

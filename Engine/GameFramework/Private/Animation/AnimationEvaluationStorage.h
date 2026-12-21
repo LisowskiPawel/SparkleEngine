@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Animation/AnimationClipResource.h"
+#include "GameFramework/Public/Rendering/RenderSceneDelta.h"
 
 #include <limits>
 #include <span>
@@ -12,7 +13,7 @@
 #include <ozz/base/maths/simd_math.h>
 
 struct LevelResources;
-struct RenderSceneDynamicData;
+struct RenderSceneUpdate;
 struct SkeletonResource;
 struct WorldMeshReadData;
 
@@ -23,13 +24,14 @@ namespace ECS
 	class AnimationEvaluationStorage final
 	{
 	public:
-		void Prepare(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings, std::vector<AnimationClipResource> clips, const LevelResources& resources);
+		void Prepare(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings, std::vector<AnimationClipResource> clips, const LevelResources& resources,
+		             std::uint32_t sceneIdentity);
 
 		bool Evaluate(std::uint32_t begin, std::uint32_t end, float deltaSeconds);
 
 		std::uint32_t GetPoseCount() const noexcept { return static_cast<std::uint32_t>(m_poseWork.size()); }
 
-		void BuildSkinningSubmission(std::uint32_t sceneIdentity, RenderSceneDynamicData& dynamic) const;
+		void PublishSkinning(RenderSceneUpdate& scene) const;
 
 	private:
 		static constexpr auto InvalidJointOffset = (std::numeric_limits<std::uint32_t>::max)();
@@ -45,19 +47,13 @@ namespace ECS
 			std::uint32_t JointMatrixOffset = InvalidJointOffset;
 		};
 
-		struct SkinningBinding final
-		{
-			std::uint32_t MeshIndex;
-			std::size_t PoseIndex;
-		};
-
 		void BindPoseOutput(PoseWorkSlot& pose);
 		bool EvaluatePose(PoseWorkSlot& pose);
 		void BindClips(std::vector<AnimationClipResource> clips, const LevelResources& resources);
-		void BindSkinningOutputs(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings);
+		void BindSkinningOutputs(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings, std::uint32_t sceneIdentity);
 
 		std::vector<PoseWorkSlot> m_poseWork;
-		std::vector<SkinningBinding> m_skinningBindings;
+		std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
 		std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;
 	};
 }

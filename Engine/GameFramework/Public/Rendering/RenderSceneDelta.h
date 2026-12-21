@@ -33,6 +33,13 @@ struct RenderMaterialUpdate final
 	MaterialHandle Material;
 };
 
+struct RenderJointMatrixRange final
+{
+	RenderObjectId Object;
+	std::uint32_t JointMatrixOffset = 0;
+	std::uint32_t JointMatrixCount = 0;
+};
+
 struct RenderSkyPublication final
 {
 	bool bPublished = false;
@@ -50,5 +57,6 @@ struct RenderSceneDelta final
 	// scene reset, not recopied through every dynamic scene update.
 	std::optional<RenderMaterialTable> Materials;
 	std::vector<SceneMeshInstanceGroupKind> InstanceGroups;
+	std::vector<RenderJointMatrixRange> JointMatrixRanges;
 	RenderSkyPublication Sky;
 };

@@ -8,7 +8,6 @@
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewTemporalUniformData.h"
 #include "View/MeshInstanceBatch.h"
-#include "View/RenderViewWorkloadSummary.h"
 #include "View/ViewportDisplaySettings.h"
 
 #include <cstdint>
@@ -34,7 +33,6 @@ struct RenderView final
 	ViewTemporalUniformData temporalUniform = {};
 	std::vector<std::uint32_t> rasterPrimitiveIndices;
 	std::vector<MeshInstanceBatch> meshInstanceBatches;
-	RenderViewWorkloadSummary workload = {};
 
 	void InitializeFromRequest(const RenderViewBuildRequest& request) noexcept;
 	void ResetForReuse() noexcept;

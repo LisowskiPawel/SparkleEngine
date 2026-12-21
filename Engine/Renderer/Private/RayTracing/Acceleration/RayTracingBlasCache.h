@@ -3,13 +3,12 @@
 #include "Meshes/GpuMeshHandle.h"
 #include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
 
-#include <cstddef>
 #include <DirectXMath.h>
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <span>
-#include <unordered_map>
 #include <vector>
 
 class GpuMesh;
@@ -41,35 +40,28 @@ public:
 	RayTracingBlasCache& operator=(RayTracingBlasCache&&) = delete;
 
 	void BeginFrame() noexcept;
-	BlasHandle EnsureBlas(RenderCommandList& commandList, const GpuMesh& gpuMesh, PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
 	BlasHandle EnsureBlas(
-	    RenderCommandList& commandList,
-	    const PreparedRenderScene& preparedScene,
-	    const MeshDraw& draw,
-	    std::uint32_t gpuSceneSlot,
-	    PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
+		RenderCommandList& commandList,
+		const PreparedRenderScene& preparedScene,
+		const MeshDraw& draw,
+		std::uint32_t gpuSceneSlot,
+		PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
 	void EndFrame() noexcept;
 	void Clear() noexcept;
 
 private:
-	struct SkinnedEntryKey final
+	struct EntryKey final
 	{
 		GpuMeshHandle Mesh;
-		std::uint32_t GpuSceneSlot = 0u;
+		std::optional<std::uint32_t> SkinnedSlot;
 
-		bool operator==(const SkinnedEntryKey& other) const noexcept;
-	};
-
-	struct SkinnedEntryKeyHash final
-	{
-		std::size_t operator()(const SkinnedEntryKey& key) const noexcept;
+		auto operator<=>(const EntryKey&) const noexcept = default;
 	};
 
 	struct Entry final
 	{
 		RhiRayTracingGeometryDesc geometry = {};
 		RhiOwnedResourceHandle dynamicVertexBuffer = {};
-		RhiVertexBufferView dynamicVertexBufferView = {};
 		RhiOwnedResourceHandle scratchBuffer = {};
 		RhiOwnedResourceHandle accelerationStructureBuffer = {};
 		std::uint64_t scratchBufferSizeInBytes = 0;
@@ -79,23 +71,14 @@ private:
 
 	void ReleaseEntryResources(Entry& entry) noexcept;
 	BlasHandle BuildBlas(RenderCommandList& commandList, const RhiRayTracingGeometryDesc& geometry, Entry& entry, PassExecutionDiagnostics* diagnostics) noexcept;
-	BlasHandle EnsureSkinnedBlas(
-	    RenderCommandList& commandList,
-	    const PreparedRenderScene& preparedScene,
-	    const MeshDraw& draw,
-	    std::uint32_t gpuSceneSlot,
-	    PassExecutionDiagnostics* diagnostics) noexcept;
-	RhiRayTracingGeometryDesc BuildSkinnedGeometry(const PreparedRenderScene& preparedScene, const MeshDraw& draw, Entry& entry) noexcept;
+	RhiRayTracingGeometryDesc BuildSkinnedGeometry(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh, Entry& entry) noexcept;
 	void ReplaceDynamicVertexBuffer(std::span<const DirectX::XMFLOAT3> positions, Entry& entry) noexcept;
 	RhiRayTracingGeometryDesc BuildSkinnedGeometryDesc(const GpuMesh& gpuMesh, const Entry& entry, std::uint32_t vertexCount) const noexcept;
 	void EnsureEntryResources(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, Entry& entry) noexcept;
-	void TrackBuildResources(RenderCommandList& commandList, const Entry& entry) const noexcept;
-	bool GeometryMatches(const Entry& entry, const RhiRayTracingGeometryDesc& geometry) const noexcept;
 	BlasHandle BuildHandle(const Entry& entry) const noexcept;
 
-	RenderHardwareInterface* m_renderHardwareInterface = nullptr;
-	const GpuMeshCache* m_meshes = nullptr;
-	std::map<GpuMeshHandle, Entry> m_entries;
-	std::unordered_map<SkinnedEntryKey, Entry, SkinnedEntryKeyHash> m_skinnedEntries;
+	RenderHardwareInterface& m_renderHardwareInterface;
+	const GpuMeshCache& m_meshes;
+	std::map<EntryKey, Entry> m_entries;
 	std::vector<DirectX::XMFLOAT3> m_skinnedPositionScratch;
 };

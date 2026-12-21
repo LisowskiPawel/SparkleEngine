@@ -15,13 +15,6 @@ struct RenderObjectDynamicData final
 	bool bVisible = true;
 };
 
-struct RenderJointMatrixRange final
-{
-	RenderObjectId Object;
-	std::uint32_t JointMatrixOffset = 0;
-	std::uint32_t JointMatrixCount = 0;
-};
-
 struct RenderLightData final
 {
 	RenderObjectId Object;
@@ -32,6 +25,5 @@ struct RenderSceneDynamicData final
 {
 	std::vector<RenderObjectDynamicData> Objects;
 	std::vector<RenderLightData> Lights;
-	std::vector<RenderJointMatrixRange> JointMatrixRanges;
 	std::vector<DirectX::XMFLOAT4X4> JointMatrices;
 };

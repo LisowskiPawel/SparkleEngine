@@ -156,13 +156,6 @@ void GBufferMeshPass::Draw(PassCommandContext& context, ParameterInstance& param
 
 const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& batch) const noexcept
 {
-	const bool bOpaque = batch.materialClassification == RenderMaterialClassification::Opaque;
-	const bool bAlphaTested = batch.materialClassification == RenderMaterialClassification::AlphaTested;
-	if (!bOpaque && !bAlphaTested)
-	{
-		return nullptr;
-	}
-
 	const GpuMesh* mesh = ResolveBatch(m_view, batch, m_gpuMeshCache);
 	if (mesh == nullptr || batch.materialSlot >= m_scene.materials.size())
 	{

@@ -2,6 +2,7 @@
 
 #include "Capture/RhiCaptureFormat.h"
 #include "Vulkan/Commands/VulkanCommandQueue.h"
+#include "Vulkan/Commands/VulkanImageTransition.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/VulkanTypeConversions.h"
@@ -24,22 +25,8 @@ static void RecordTransition(VkCommandBuffer commandBuffer, VkImage image, Resou
 	const VulkanResourceStateMapping source = VulkanTypeConversions::ToResourceStateMapping(before);
 	const VulkanResourceStateMapping destination = VulkanTypeConversions::ToResourceStateMapping(after);
 
-	const VkImageMemoryBarrier2 barrier{
-		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-		.srcStageMask = source.StageMask,
-		.srcAccessMask = source.AccessMask,
-		.dstStageMask = destination.StageMask,
-		.dstAccessMask = destination.AccessMask,
-		.oldLayout = source.ImageLayout,
-		.newLayout = destination.ImageLayout,
-		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.image = image,
-		.subresourceRange = VkImageSubresourceRange{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
-	};
-
-	const VkDependencyInfo dependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &barrier};
-	vkCmdPipelineBarrier2(commandBuffer, &dependency);
+	const VkImageSubresourceRange range{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
+	RecordVulkanImageTransition(commandBuffer, image, range, source, destination);
 }
 
 VulkanTextureReadback::PendingReadback::~PendingReadback() noexcept

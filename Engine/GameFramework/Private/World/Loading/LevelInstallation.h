@@ -20,7 +20,7 @@ public:
 
 private:
 	void InstallMesh(ECS::GameWorldState& state, std::uint32_t sceneIdentity);
-	void Finish(ECS::GameWorldState& state);
+	void Finish(ECS::GameWorldState& state, std::uint32_t sceneIdentity);
 
 	std::unique_ptr<Assets::SceneLoadPackage> m_package;
 	std::size_t m_nextMesh = 0;

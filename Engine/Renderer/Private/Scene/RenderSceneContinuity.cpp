@@ -21,8 +21,12 @@ DirectX::XMFLOAT4X4 RenderScene::ResolvePreviousWorldMatrix(const RenderPrimitiv
 
 std::span<const DirectX::XMFLOAT4X4> RenderScene::FindPreviousJointMatrices(RenderObjectId primitiveId) const noexcept
 {
-	const auto history = m_jointMatrixHistory.find(primitiveId);
-	return history != m_jointMatrixHistory.end() ? std::span<const DirectX::XMFLOAT4X4>{history->second} : std::span<const DirectX::XMFLOAT4X4>{};
+	const auto range = std::ranges::lower_bound(m_previousJointMatrixRanges, primitiveId, {}, &RenderJointMatrixRange::Object);
+	if (range == m_previousJointMatrixRanges.end() || range->Object != primitiveId)
+	{
+		return {};
+	}
+	return std::span(m_previousJointMatrices).subspan(range->JointMatrixOffset, range->JointMatrixCount);
 }
 
 void RenderScene::CommitContinuity(std::span<const PreparedRenderPrimitive> primitives, const RenderDeformationWork& deformation)
@@ -53,39 +57,18 @@ void RenderScene::CommitPreviousWorldTransforms(std::span<const PreparedRenderPr
 
 void RenderScene::CommitJointMatrixContinuity(const RenderDeformationWork& deformation)
 {
-	std::size_t jointRangeIndex = 0u;
-	for (auto history = m_jointMatrixHistory.begin(); history != m_jointMatrixHistory.end();)
-	{
-		while (jointRangeIndex < deformation.JointMatrixCopyRanges.size() && deformation.JointMatrixCopyRanges[jointRangeIndex].Object < history->first)
-		{
-			++jointRangeIndex;
-		}
-		const bool bJointHistoryUnavailable = jointRangeIndex >= deformation.JointMatrixCopyRanges.size() || deformation.JointMatrixCopyRanges[jointRangeIndex].Object != history->first;
-
-		if (bJointHistoryUnavailable)
-		{
-			history = m_jointMatrixHistory.erase(history);
-		}
-		else
-		{
-			++history;
-		}
-	}
-
+	m_previousJointMatrices = deformation.JointMatrices;
+	m_previousJointMatrixRanges.clear();
+	m_previousJointMatrixRanges.reserve(deformation.JointMatrixCopyRanges.size());
 	for (const RenderJointMatrixCopyRange& range : deformation.JointMatrixCopyRanges)
 	{
-		const std::size_t begin = range.OutputOffset;
-		const std::size_t end = begin + range.Current.size();
-		if (end <= deformation.JointMatrices.size())
-		{
-			std::vector<DirectX::XMFLOAT4X4>& history = m_jointMatrixHistory[range.Object];
-			history.assign(deformation.JointMatrices.begin() + begin, deformation.JointMatrices.begin() + end);
-		}
+		m_previousJointMatrixRanges.push_back({range.Object, range.OutputOffset, static_cast<std::uint32_t>(range.Current.size())});
 	}
 }
 
 void RenderScene::ResetContinuity() noexcept
 {
 	m_previousWorldTransforms.clear();
-	m_jointMatrixHistory.clear();
+	m_previousJointMatrixRanges.clear();
+	m_previousJointMatrices.clear();
 }

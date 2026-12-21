@@ -5,6 +5,7 @@
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/VulkanTypeConversions.h"
+#include "Vulkan/Commands/VulkanImageTransition.h"
 
 #include <cstring>
 #include <span>
@@ -263,23 +264,12 @@ void VulkanUploadService::RecordTextureUpload(
 		.layerCount = textureUpload.ArraySize
 	};
 
-	const VkImageMemoryBarrier2 toTransfer{
-		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-		.pNext = nullptr,
-		.srcStageMask = VK_PIPELINE_STAGE_2_NONE,
-		.srcAccessMask = 0,
-		.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-		.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
-		.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-		.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.image = destination.Native.Image,
-		.subresourceRange = subresourceRange
+	const VulkanResourceStateMapping transferDestination{
+		.StageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+		.AccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+		.ImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL
 	};
-
-	const VkDependencyInfo transferDependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .pNext = nullptr, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &toTransfer};
-	vkCmdPipelineBarrier2(commandBuffer, &transferDependency);
+	RecordVulkanImageTransition(commandBuffer, destination.Native.Image, subresourceRange, {}, transferDestination);
 	vkCmdCopyBufferToImage(commandBuffer,
 	                       stagingResource.Native.Buffer,
 	                       destination.Native.Image,
@@ -290,21 +280,5 @@ void VulkanUploadService::RecordTextureUpload(
 	const ResourceState submittedFinalState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : finalState;
 	const VulkanResourceStateMapping finalStateMapping = VulkanTypeConversions::ToResourceStateMapping(submittedFinalState);
 
-	const VkImageMemoryBarrier2 toFinalState{
-		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-		.pNext = nullptr,
-		.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-		.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
-		.dstStageMask = finalStateMapping.StageMask,
-		.dstAccessMask = finalStateMapping.AccessMask,
-		.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-		.newLayout = finalStateMapping.ImageLayout,
-		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.image = destination.Native.Image,
-		.subresourceRange = subresourceRange
-	};
-
-	const VkDependencyInfo finalStateDependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .pNext = nullptr, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &toFinalState};
-	vkCmdPipelineBarrier2(commandBuffer, &finalStateDependency);
+	RecordVulkanImageTransition(commandBuffer, destination.Native.Image, subresourceRange, transferDestination, finalStateMapping);
 }

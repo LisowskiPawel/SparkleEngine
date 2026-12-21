@@ -1,10 +1,11 @@
 #include "Scene/Preparation/Deformation/RenderDeformationPreparation.h"
 
 #include "Scene/RenderScene.h"
-#include "Rendering/RenderSceneDynamicData.h"
 #include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
 
 #include <algorithm>
+#include <limits>
+#include <stdexcept>
 
 void PrepareRenderDeformation(const RenderScene& scene, std::span<ResolvedRenderPrimitive> primitives, RenderDeformationWork& work)
 {
@@ -30,6 +31,10 @@ void PrepareRenderDeformation(const RenderScene& scene, std::span<ResolvedRender
 		const std::span<const DirectX::XMFLOAT4X4> history = scene.FindPreviousJointMatrices(range.Object);
 		const std::span<const DirectX::XMFLOAT4X4> previousMatrices = history.size() == currentMatrices.size() ? history : currentMatrices;
 
+		if (currentMatrices.size() > (std::numeric_limits<std::uint32_t>::max)() - jointMatrixCount)
+		{
+			throw std::length_error("Visible joint matrices exceed the render palette range.");
+		}
 		target.Draw.Skinning.JointMatrixOffset = static_cast<std::uint32_t>(jointMatrixCount);
 
 		work.JointMatrixCopyRanges.push_back(
@@ -48,12 +53,7 @@ void CopyRenderJointMatrixRanges(std::span<const RenderJointMatrixCopyRange> ran
 	{
 		const std::size_t begin = range.OutputOffset;
 		const std::size_t count = range.Current.size();
-		if (begin > current.size() || count > current.size() - begin || begin > previous.size() || count > previous.size() - begin)
-		{
-			continue;
-		}
-
-		std::copy(range.Current.begin(), range.Current.end(), current.begin() + begin);
-		std::copy(range.Previous.begin(), range.Previous.end(), previous.begin() + begin);
+		std::ranges::copy(range.Current, current.subspan(begin, count).begin());
+		std::ranges::copy(range.Previous, previous.subspan(begin, count).begin());
 	}
 }

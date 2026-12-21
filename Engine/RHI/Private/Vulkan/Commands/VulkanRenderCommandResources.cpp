@@ -6,6 +6,7 @@
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/VulkanTypeConversions.h"
+#include "Vulkan/Commands/VulkanImageTransition.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRenderCommandListLogger, "RHI.Vulkan.CommandList");
@@ -189,40 +190,14 @@ void VulkanRenderCommandList::RecordImageTransition(const VulkanRecordingResourc
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan image transition uses a buffer-only resource state.");
 	}
 
-	const VkImageMemoryBarrier2 imageBarrier{
-		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-		.pNext = nullptr,
-		.srcStageMask = sourceState.StageMask,
-		.srcAccessMask = sourceState.AccessMask,
-		.dstStageMask = destinationState.StageMask,
-		.dstAccessMask = destinationState.AccessMask,
-		.oldLayout = sourceState.ImageLayout,
-		.newLayout = destinationState.ImageLayout,
-		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.image = resource.Image,
-		.subresourceRange = VkImageSubresourceRange{
-			.aspectMask = resource.AspectMask,
-			.baseMipLevel = 0,
-			.levelCount = VK_REMAINING_MIP_LEVELS,
-			.baseArrayLayer = 0,
-			.layerCount = VK_REMAINING_ARRAY_LAYERS
-		}
+	const VkImageSubresourceRange range{
+		.aspectMask = resource.AspectMask,
+		.baseMipLevel = 0,
+		.levelCount = VK_REMAINING_MIP_LEVELS,
+		.baseArrayLayer = 0,
+		.layerCount = VK_REMAINING_ARRAY_LAYERS
 	};
-
-	const VkDependencyInfo dependencyInfo{
-		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-		.pNext = nullptr,
-		.dependencyFlags = 0,
-		.memoryBarrierCount = 0,
-		.pMemoryBarriers = nullptr,
-		.bufferMemoryBarrierCount = 0,
-		.pBufferMemoryBarriers = nullptr,
-		.imageMemoryBarrierCount = 1,
-		.pImageMemoryBarriers = &imageBarrier
-	};
-
-	vkCmdPipelineBarrier2(m_commandBuffer, &dependencyInfo);
+	RecordVulkanImageTransition(m_commandBuffer, resource.Image, range, sourceState, destinationState);
 }
 
 void VulkanRenderCommandList::UnorderedAccessBarrier(RhiResourceHandle resource) noexcept

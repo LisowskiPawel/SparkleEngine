@@ -32,7 +32,7 @@ namespace ECS
 		if (state)
 		{
 			submission.Camera = BuildViewCamera(readView);
-			state->m_animationEvaluation.BuildSkinningSubmission(static_cast<std::uint32_t>(sceneGeneration), submission.Scene.Dynamic);
+			state->m_animationEvaluation.PublishSkinning(submission.Scene);
 			ExtractLights(readView, state->m_meshFrame.size(), static_cast<std::uint32_t>(sceneGeneration), submission.Scene.Dynamic);
 			ExtractMeshes(*state, submission.Scene);
 			PublishSceneResources(state->m_meshInstanceGroups, readView.GetSkyEnvironment(), &state->m_resources, delta);

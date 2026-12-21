@@ -7,6 +7,7 @@
 #include "Vulkan/Resources/VulkanResourceService.h"
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 #include "Vulkan/Commands/VulkanRenderCommandList.h"
+#include "Vulkan/Commands/VulkanImageTransition.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_backBufferPresentationLogger, "RHI.Vulkan.Interface");
@@ -184,36 +185,10 @@ void VulkanBackBufferPresentation::TransitionCurrentBackBuffer(VkCommandBuffer c
 		? ResourceState::RenderTarget
 		: ResourceState::Common;
 
-	const VulkanResourceStateMapping sourceState = currentLayout == VK_IMAGE_LAYOUT_UNDEFINED ? VulkanResourceStateMapping{} : VulkanTypeConversions::ToResourceStateMapping(currentState);
-
-	const VkImageMemoryBarrier2 imageBarrier{
-		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-		.pNext = nullptr,
-		.srcStageMask = sourceState.StageMask,
-		.srcAccessMask = sourceState.AccessMask,
-		.dstStageMask = destinationState.StageMask,
-		.dstAccessMask = destinationState.AccessMask,
-		.oldLayout = currentLayout,
-		.newLayout = newLayout,
-		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.image = m_swapChain->GetCurrentBackBufferImage(),
-		.subresourceRange = VkImageSubresourceRange{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
-	};
-
-	const VkDependencyInfo dependencyInfo{
-		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-		.pNext = nullptr,
-		.dependencyFlags = 0,
-		.memoryBarrierCount = 0,
-		.pMemoryBarriers = nullptr,
-		.bufferMemoryBarrierCount = 0,
-		.pBufferMemoryBarriers = nullptr,
-		.imageMemoryBarrierCount = 1,
-		.pImageMemoryBarriers = &imageBarrier
-	};
-
-	vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
+	auto sourceState = currentLayout == VK_IMAGE_LAYOUT_UNDEFINED ? VulkanResourceStateMapping{} : VulkanTypeConversions::ToResourceStateMapping(currentState);
+	sourceState.ImageLayout = currentLayout;
+	const VkImageSubresourceRange range{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
+	RecordVulkanImageTransition(commandBuffer, m_swapChain->GetCurrentBackBufferImage(), range, sourceState, destinationState);
 	currentLayout = newLayout;
 }
 

@@ -15,4 +15,3 @@ struct RenderViewVisibilityRun final
 };
 
 void EvaluateRenderViewVisibility(RenderViewVisibilityRun& run, std::uint32_t begin, std::uint32_t end) noexcept;
-void BuildRenderViewWorkload(const PreparedRenderScene& scene, RenderView& view) noexcept;

@@ -2,7 +2,7 @@
 
 #include "Animation/SkeletonResource.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "GameFramework/Public/Rendering/RenderSceneDynamicData.h"
+#include "GameFramework/Public/Rendering/RenderSceneUpdate.h"
 #include "World/ECS/Components/RenderingComponents.h"
 #include "World/Resources/LevelResources.h"
 
@@ -18,10 +18,11 @@ namespace ECS
 		std::span<const WorldMeshReadData> meshes,
 		std::span<const MeshInstance> bindings,
 		std::vector<AnimationClipResource> clips,
-		const LevelResources& resources)
+		const LevelResources& resources,
+		std::uint32_t sceneIdentity)
 	{
 		BindClips(std::move(clips), resources);
-		BindSkinningOutputs(meshes, bindings);
+		BindSkinningOutputs(meshes, bindings, sceneIdentity);
 	}
 
 	void AnimationEvaluationStorage::BindClips(std::vector<AnimationClipResource> clips, const LevelResources& resources)
@@ -54,7 +55,7 @@ namespace ECS
 		pose.JointMatrixOffset = static_cast<std::uint32_t>(offset);
 	}
 
-	void AnimationEvaluationStorage::BindSkinningOutputs(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings)
+	void AnimationEvaluationStorage::BindSkinningOutputs(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings, std::uint32_t sceneIdentity)
 	{
 		for (std::uint32_t meshIndex = 0; meshIndex < meshes.size(); ++meshIndex)
 		{
@@ -70,14 +71,19 @@ namespace ECS
 					const bool bMatchesSkeleton = work.Skeleton->assetId == mesh.SkeletonAssetId;
 					return bMatchesSkeleton && work.Clip.sourceInstanceId == mesh.Source.SourceInstanceId;
 				});
-			if (pose != m_poseWork.end())
+			if (pose == m_poseWork.end())
 			{
-				if (pose->JointMatrixOffset == InvalidJointOffset)
-				{
-					BindPoseOutput(*pose);
-				}
-				m_skinningBindings.push_back({meshIndex, static_cast<std::size_t>(pose - m_poseWork.begin())});
+				continue;
 			}
+			if (pose->JointMatrixOffset == InvalidJointOffset)
+			{
+				BindPoseOutput(*pose);
+			}
+			m_jointMatrixRanges.push_back({
+				.Object = RenderObjectId::FromParts(meshIndex, sceneIdentity),
+				.JointMatrixOffset = pose->JointMatrixOffset,
+				.JointMatrixCount = static_cast<std::uint32_t>(pose->Skeleton->joints.size())
+			});
 		}
 	}
 
@@ -142,19 +148,12 @@ namespace ECS
 		return true;
 	}
 
-	void AnimationEvaluationStorage::BuildSkinningSubmission(std::uint32_t sceneIdentity, RenderSceneDynamicData& dynamic) const
+	void AnimationEvaluationStorage::PublishSkinning(RenderSceneUpdate& scene) const
 	{
-		dynamic.JointMatrices = m_jointMatrices;
-		dynamic.JointMatrixRanges.reserve(m_skinningBindings.size());
-		for (const auto& binding : m_skinningBindings)
+		scene.Dynamic.JointMatrices = m_jointMatrices;
+		if (scene.Structural.bResetScene)
 		{
-			const auto& pose = m_poseWork[binding.PoseIndex];
-			dynamic.JointMatrixRanges.push_back(
-				{
-					.Object = RenderObjectId::FromParts(binding.MeshIndex, sceneIdentity),
-					.JointMatrixOffset = pose.JointMatrixOffset,
-					.JointMatrixCount = static_cast<std::uint32_t>(pose.Skeleton->joints.size())
-				});
+			scene.Structural.JointMatrixRanges = m_jointMatrixRanges;
 		}
 	}
 }

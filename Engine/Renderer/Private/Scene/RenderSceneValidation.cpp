@@ -6,8 +6,7 @@
 bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const RenderSceneDelta& delta) const
 {
 	const bool bObjectsOrdered = std::ranges::adjacent_find(dynamic.Objects, std::ranges::greater_equal{}, &RenderObjectDynamicData::Object) == dynamic.Objects.end();
-	const auto unorderedRange = std::ranges::adjacent_find(dynamic.JointMatrixRanges, std::ranges::greater_equal{}, &RenderJointMatrixRange::Object);
-	if (!bObjectsOrdered || unorderedRange != dynamic.JointMatrixRanges.end())
+	if (!bObjectsOrdered)
 	{
 		return false;
 	}
@@ -20,18 +19,21 @@ bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const R
 		}
 	}
 
-	if (delta.bResetScene && dynamic.Objects.size() != delta.Creates.size())
+	if (!delta.bResetScene)
+	{
+		return dynamic.JointMatrices.size() == m_jointMatrices.size();
+	}
+
+	const auto unorderedRange = std::ranges::adjacent_find(delta.JointMatrixRanges, std::ranges::greater_equal{}, &RenderJointMatrixRange::Object);
+	if (dynamic.Objects.size() != delta.Creates.size() || unorderedRange != delta.JointMatrixRanges.end())
 	{
 		return false;
 	}
 
-	for (const RenderJointMatrixRange& range : dynamic.JointMatrixRanges)
+	for (const RenderJointMatrixRange& range : delta.JointMatrixRanges)
 	{
-		const bool bInvalidMatrixRangeObject = !range.Object.IsValid() || !IsObjectAvailable(range.Object, delta);
-		const bool bInvalidMatrixRangeJointMatrices = bInvalidMatrixRangeObject || (range.JointMatrixOffset > dynamic.JointMatrices.size());
-		const bool bInvalidJointMatrixRange = bInvalidMatrixRangeJointMatrices || (range.JointMatrixCount > dynamic.JointMatrices.size() - range.JointMatrixOffset);
-
-		if (bInvalidJointMatrixRange)
+		const auto end = std::uint64_t{range.JointMatrixOffset} + range.JointMatrixCount;
+		if (!range.Object.IsValid() || !IsObjectAvailable(range.Object, delta) || end > dynamic.JointMatrices.size())
 		{
 			return false;
 		}
@@ -78,8 +80,7 @@ bool RenderScene::ValidateDelta(const RenderSceneDelta& delta) const
 		return delta.MaterialUpdates.empty();
 	}
 
-	const bool bHasSceneResources = delta.Materials || !delta.InstanceGroups.empty();
-	if (bHasSceneResources || !delta.Creates.empty())
+	if (delta.Materials || !delta.InstanceGroups.empty() || !delta.JointMatrixRanges.empty() || !delta.Creates.empty())
 	{
 		return false;
 	}

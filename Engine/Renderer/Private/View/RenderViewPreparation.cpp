@@ -21,7 +21,6 @@ void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, st
 		BeginPreparation(preparedScene, view);
 		ExecuteVisibility();
 		BuildMeshBatches(preparedScene, instanceGroupKinds, view);
-		BuildRenderViewWorkload(preparedScene, view);
 	}
 	catch (...)
 	{

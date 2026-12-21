@@ -12,5 +12,4 @@ struct RenderMeshWorldBounds final
 
 	static RenderMeshWorldBounds Transform(const MeshDrawGeometry& geometry, const DirectX::XMFLOAT4X4& worldMatrix) noexcept;
 	void Expand(const DirectX::XMFLOAT3& point) noexcept;
-	DirectX::XMFLOAT3 GetCenter() const noexcept;
 };
