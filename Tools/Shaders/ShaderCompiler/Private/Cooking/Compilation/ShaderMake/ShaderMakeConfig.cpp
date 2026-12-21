@@ -85,14 +85,14 @@ std::string BuildShaderMakeConfiguration(std::span<const ShaderMakeProducer> pro
 		const std::string options = BuildDxcOptions(producer, operation);
 		const char* shaderModel = GetShaderNativeTarget(request.Target).ShaderModel;
 		configuration += std::format(
-			"{} -T {} -E {} -m {} -O{} -o {} -X \"{}\"\n",
-			producer.Input.generic_string(),
-			profile,
-			request.Shader.Registration.EntryPoint,
-			shaderModel,
-			request.Settings.bEnableOptimizations ? 3 : 0,
-			producer.Name,
-			options);
+		    "{} -T {} -E {} -m {} -O{} -o {} -X \"{}\"\n",
+		    producer.Input.generic_string(),
+		    profile,
+		    request.Shader.Registration.EntryPoint,
+		    shaderModel,
+		    request.Settings.bEnableOptimizations ? 3 : 0,
+		    producer.Code.parent_path().filename().generic_string(),
+		    options);
 	}
 	return configuration;
 }

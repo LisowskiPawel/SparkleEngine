@@ -37,7 +37,6 @@ static std::vector<std::filesystem::path> InspectShaderMakeTree(const std::files
 {
 	RejectReparsePoint(root);
 	std::size_t members = 0;
-	bool bFoundCode = false;
 	std::vector<std::filesystem::path> pdbFiles;
 	for (std::filesystem::recursive_directory_iterator entry(root), end; entry != end; ++entry)
 	{
@@ -65,16 +64,11 @@ static std::vector<std::filesystem::path> InspectShaderMakeTree(const std::files
 			{
 				throw Diagnostics::Error("ShaderMake emitted code outside its declared producer artifact.");
 			}
-			bFoundCode = true;
 		}
 		else if (extension == ".pdb")
 		{
 			pdbFiles.push_back(entry->path());
 		}
-	}
-	if (!expectedCode.empty() && !bFoundCode)
-	{
-		throw Diagnostics::Error("ShaderMake did not emit the declared producer code artifact.");
 	}
 	return pdbFiles;
 }
@@ -95,23 +89,23 @@ static std::vector<std::uint8_t> ReadCompilerBytes(const std::filesystem::path& 
 	return bytes;
 }
 
-static void ValidateTarget(IDxcUtils& utils, const ShaderCompileRequest& request, std::span<const std::uint8_t> code)
+static void ValidateSpirVTarget(std::uint32_t expectedVersion, std::span<const std::uint8_t> code)
+{
+	std::uint32_t header[2]{};
+	if (code.size() < sizeof(header))
+	{
+		throw Diagnostics::Error("ShaderMake emitted a truncated SPIR-V header.");
+	}
+	std::memcpy(header, code.data(), sizeof(header));
+	if (header[0] != 0x07230203u || header[1] != expectedVersion)
+	{
+		throw Diagnostics::Error("ShaderMake emitted the wrong SPIR-V target version.");
+	}
+}
+
+static void ValidateDxilTarget(IDxcUtils& utils, const ShaderCompileRequest& request, std::span<const std::uint8_t> code)
 {
 	const auto expectedVersion = GetShaderNativeTarget(request.Target).ModuleVersion;
-	if (IsSpirVTarget(request.Target))
-	{
-		std::uint32_t header[2]{};
-		if (code.size() < sizeof(header))
-		{
-			throw Diagnostics::Error("ShaderMake emitted a truncated SPIR-V header.");
-		}
-		std::memcpy(header, code.data(), sizeof(header));
-		if (header[0] != 0x07230203u || header[1] != expectedVersion)
-		{
-			throw Diagnostics::Error("ShaderMake emitted the wrong SPIR-V target version.");
-		}
-		return;
-	}
 	const DxcBuffer buffer{.Ptr = code.data(), .Size = code.size(), .Encoding = 0};
 	void* program = nullptr;
 	UINT32 size = 0;
@@ -131,18 +125,6 @@ static void ValidateTarget(IDxcUtils& utils, const ShaderCompileRequest& request
 	{
 		throw Diagnostics::Error("ShaderMake emitted the wrong DXIL stage or shader model.");
 	}
-}
-
-static ShaderReflection ReadShaderMakeReflection(const std::filesystem::path& root, const ShaderMakeProducer& producer, IDxcUtils& utils, std::vector<std::uint8_t>& bytecode)
-{
-	const auto& request = producer.Job.Request;
-	if (!IsDxilTarget(request.Target))
-	{
-		return NormalizeAndReflectSpirV(bytecode, request.DescriptorBindingRemaps);
-	}
-
-	const auto metadata = ReadCompilerBytes(root / producer.Reflection);
-	return IsRayTracingShaderStage(request.Shader.Registration.Stage) ? ExtractDxilLibraryReflection(utils, metadata, request.Shader.Registration.EntryPoint) : ExtractDxilReflection(utils, metadata);
 }
 
 static void ReadShaderMakePdb(
@@ -173,20 +155,20 @@ static void ReadShaderMakePdb(
 }
 
 static ShaderDebugArtifactSet ReadShaderMakeDebugArtifacts(
-	const std::filesystem::path& root,
-	const ShaderMakeProducer& producer,
-	IDxcUtils& utils,
-	std::span<const std::uint8_t> bytecode,
-	std::span<const std::filesystem::path> pdbFiles,
-	const std::shared_ptr<const ShaderCompileInvocation>& invocation,
-	const std::shared_ptr<const ShaderCompileInvocation>& preprocessing)
+    const std::filesystem::path& root,
+    const ShaderMakeProducer& producer,
+    IDxcUtils* dxilReader,
+    std::span<const std::uint8_t> bytecode,
+    std::span<const std::filesystem::path> pdbFiles,
+    const std::shared_ptr<const ShaderCompileInvocation>& invocation,
+    const std::shared_ptr<const ShaderCompileInvocation>& preprocessing)
 {
 	const auto& request = producer.Job.Request;
 	if (!request.Settings.bEnableDebugInfo)
 	{
 		return {};
 	}
-	const bool bDxil = IsDxilTarget(request.Target);
+	const bool bDxil = dxilReader != nullptr;
 	ShaderDebugArtifactSet debug;
 	debug.Invocation = invocation;
 	debug.PreprocessingInvocation = preprocessing;
@@ -198,35 +180,48 @@ static ShaderDebugArtifactSet ReadShaderMakeDebugArtifacts(
 	debug.PreprocessedSource.assign(text.begin(), text.end());
 	if (bDxil)
 	{
-		ReadShaderMakePdb(pdbFiles, (root / producer.Code).parent_path(), utils, bytecode, debug);
+		ReadShaderMakePdb(pdbFiles, (root / producer.Code).parent_path(), *dxilReader, bytecode, debug);
 	}
 	return debug;
 }
 
 ShaderCompileResult ReadShaderMakeOutput(
-	const std::filesystem::path& root,
-	const ShaderMakeProducer& producer,
-	const std::shared_ptr<const ShaderCompileInvocation>& invocation,
-	const std::shared_ptr<const ShaderCompileInvocation>& preprocessing)
+    const std::filesystem::path& root,
+    const ShaderMakeProducer& producer,
+    const std::shared_ptr<const ShaderCompileInvocation>& invocation,
+    const std::shared_ptr<const ShaderCompileInvocation>& preprocessing,
+    Microsoft::WRL::ComPtr<IDxcUtils>& dxilReader)
 {
-	const ShaderCompileJob& job = producer.Job;
-	const ShaderCompileRequest& request = job.Request;
-	const std::filesystem::path outputDirectory = root / "out" / producer.Name;
+	const auto& request = producer.Job.Request;
 	RejectReparsePoint(root);
 	RejectReparsePoint(root / "out");
-	const std::filesystem::path codePath = root / producer.Code;
-	const auto pdbFiles = InspectShaderMakeTree(outputDirectory, codePath);
-	std::vector<std::uint8_t> bytecode = ReadCompilerBytes(codePath);
-	Microsoft::WRL::ComPtr<IDxcUtils> utils;
-	const HRESULT createStatus = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(utils.ReleaseAndGetAddressOf()));
-	if (FAILED(createStatus) || !utils)
+	const auto codePath = root / producer.Code;
+	const auto pdbFiles = InspectShaderMakeTree(codePath.parent_path(), codePath);
+	auto bytecode = ReadCompilerBytes(codePath);
+
+	ShaderReflection reflection;
+	const bool bDxil = IsDxilTarget(request.Target);
+	if (bDxil)
 	{
-		throw Diagnostics::Error("DXIL artifact reader is unavailable.");
+		if (!dxilReader)
+		{
+			const HRESULT created = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(dxilReader.ReleaseAndGetAddressOf()));
+			if (FAILED(created) || !dxilReader)
+			{
+				throw Diagnostics::Error("DXIL artifact reader is unavailable.");
+			}
+		}
+		ValidateDxilTarget(*dxilReader.Get(), request, bytecode);
+		const auto metadata = ReadCompilerBytes(root / producer.Reflection);
+		const auto& shader = request.Shader.Registration;
+		reflection = IsRayTracingShaderStage(shader.Stage) ? ExtractDxilLibraryReflection(*dxilReader.Get(), metadata, shader.EntryPoint) : ExtractDxilReflection(*dxilReader.Get(), metadata);
 	}
-	ValidateTarget(*utils.Get(), request, bytecode);
+	else
+	{
+		ValidateSpirVTarget(GetShaderNativeTarget(request.Target).ModuleVersion, bytecode);
+		reflection = NormalizeAndReflectSpirV(bytecode, request.DescriptorBindingRemaps);
+	}
 
-	auto reflection = ReadShaderMakeReflection(root, producer, *utils.Get(), bytecode);
-	auto debug = ReadShaderMakeDebugArtifacts(root, producer, *utils.Get(), bytecode, pdbFiles, invocation, preprocessing);
-
+	auto debug = ReadShaderMakeDebugArtifacts(root, producer, bDxil ? dxilReader.Get() : nullptr, bytecode, pdbFiles, invocation, preprocessing);
 	return {.Bytecode = std::move(bytecode), .Reflection = std::move(reflection), .DebugArtifacts = std::move(debug)};
 }

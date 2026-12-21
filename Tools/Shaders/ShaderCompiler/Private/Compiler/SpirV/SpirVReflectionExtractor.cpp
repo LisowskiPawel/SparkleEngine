@@ -78,10 +78,7 @@ static void ReflectDescriptorBindings(std::span<const SpvReflectDescriptorBindin
 	{
 		const auto& descriptor = *native;
 		ShaderReflectionResourceBinding binding;
-		const bool bNamedBinding = descriptor.name && descriptor.name[0] != '\0';
-		const bool bHasTypeName = !bNamedBinding && descriptor.type_description;
-		const char* typeName = bHasTypeName ? descriptor.type_description->type_name : nullptr;
-		binding.Name = bNamedBinding ? descriptor.name : (typeName ? typeName : "");
+		binding.Name = descriptor.name;
 		binding.Kind = MapDescriptorType(descriptor.descriptor_type, descriptor.image.dim, descriptor.decoration_flags);
 		binding.Dimension = MapImageDim(descriptor.image.dim, descriptor.image.arrayed, descriptor.image.ms);
 		switch (binding.Kind)
@@ -139,7 +136,7 @@ ShaderReflection NormalizeAndReflectSpirV(std::vector<std::uint8_t>& bytecode, s
 	bindings.reserve(module.descriptor_binding_count);
 	for (const auto& binding : std::span(module.descriptor_bindings, module.descriptor_binding_count))
 	{
-		if (!binding.name)
+		if (!binding.name || binding.name[0] == '\0')
 		{
 			throw Diagnostics::Error("SPIR-V descriptor has no canonical binding name.");
 		}

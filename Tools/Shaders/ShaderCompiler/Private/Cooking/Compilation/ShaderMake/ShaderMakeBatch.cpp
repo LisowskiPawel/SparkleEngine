@@ -16,6 +16,9 @@
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 
+#include <Windows.h>
+#include <ObjIdl.h> // IWYU pragma: keep
+#include <dxcapi.h>
 #include <algorithm>
 #include <filesystem>
 #include <format>
@@ -25,12 +28,7 @@
 #include <tuple>
 #include <utility>
 
-struct ShaderMakeGroup final
-{
-	ShaderTarget Target = kDefaultShaderTarget;
-	bool bEnableDebugInfo = false;
-	std::vector<ShaderMakeProducer> Producers;
-};
+using ShaderMakeGroup = std::vector<ShaderMakeProducer>;
 
 static ShaderMakeProducer MakeProducer(const ShaderCompileJob& job, std::size_t index)
 {
@@ -42,7 +40,6 @@ static ShaderMakeProducer MakeProducer(const ShaderCompileJob& job, std::size_t 
 	return {
 		.Job = job,
 		.ResultIndex = index,
-		.Name = name,
 		.Input = std::filesystem::path("_generated") / (name + ".hlsl"),
 		.Code = output / (name + suffix + extension),
 		.Reflection = output / "reflection.bin",
@@ -57,16 +54,15 @@ static std::vector<ShaderMakeGroup> GroupProducers(std::span<const ShaderCompile
 	{
 		const ShaderCompileJob& job = jobs[indices[index]];
 		const auto key = std::tie(job.Request.Target, job.Request.Settings.bEnableDebugInfo);
-		const auto group = std::ranges::find_if(groups, [&key](const ShaderMakeGroup& candidate) { return std::tie(candidate.Target, candidate.bEnableDebugInfo) == key; });
-		if (group == groups.end())
-		{
-			groups.push_back({.Target = job.Request.Target, .bEnableDebugInfo = job.Request.Settings.bEnableDebugInfo});
-			groups.back().Producers.push_back(MakeProducer(job, index));
-		}
-		else
-		{
-			group->Producers.push_back(MakeProducer(job, index));
-		}
+		const auto group = std::ranges::find_if(
+		    groups,
+		    [&key](const ShaderMakeGroup& candidate)
+		    {
+			    const auto& request = candidate.front().Job.Request;
+			    return std::tie(request.Target, request.Settings.bEnableDebugInfo) == key;
+		    });
+		auto& producers = group == groups.end() ? groups.emplace_back() : *group;
+		producers.push_back(MakeProducer(job, index));
 	}
 	return groups;
 }
@@ -82,11 +78,11 @@ static void WriteCompilerText(const std::filesystem::path& path, std::string_vie
 
 static void WriteCompilerInputs(const std::filesystem::path& root, const ShaderMakeGroup& group, const ShaderSourceSnapshot& snapshot)
 {
-	for (const ShaderMakeProducer& producer : group.Producers)
+	for (const ShaderMakeProducer& producer : group)
 	{
 		WriteCompilerText(root / producer.Input, producer.Job.Source.Text);
 	}
-	if (group.bEnableDebugInfo)
+	if (group.front().Job.Request.Settings.bEnableDebugInfo)
 	{
 		for (const auto& [path, contents] : snapshot.GetFiles())
 		{
@@ -110,11 +106,11 @@ static std::shared_ptr<const ShaderCompileInvocation> RunShaderMake(
 	std::uint32_t workers,
 	ShaderMakeOperation operation)
 {
-	const ShaderCompileJob& job = group.Producers.front().Job;
+	const ShaderCompileJob& job = group.front().Job;
 	VerifyToolchain(job.BackendVersion);
 	auto invocation = std::make_shared<ShaderCompileInvocation>();
 	invocation->ConfigurationPath = std::filesystem::path("_requests") / std::format("group-{}{}.cfg", groupIndex, operation == ShaderMakeOperation::Preprocess ? "-preprocess" : "");
-	invocation->Configuration = BuildShaderMakeConfiguration(group.Producers, operation);
+	invocation->Configuration = BuildShaderMakeConfiguration(group, operation);
 	WriteCompilerText(staging.GetPath() / invocation->ConfigurationPath, invocation->Configuration);
 	Process::ChildProcessRequest process;
 	process.ExecutablePath = Filesystem::GetExecutableDirectory() / "ShaderMake.exe";
@@ -167,7 +163,8 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 {
 	const std::uint32_t hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
 	const std::uint32_t workers = std::clamp(settings.maximumParallelCompiles, 1u, std::min(hardwareThreads, 8u));
-	const std::vector<ShaderMakeGroup> groups = GroupProducers(jobs, producerIndices);
+	const auto groups = GroupProducers(jobs, producerIndices);
+	Microsoft::WRL::ComPtr<IDxcUtils> dxilReader;
 	const auto total = producerIndices.size();
 	std::vector<ShaderCompileResult> results(total);
 	const auto reportEvery = (total + 9) / 10;
@@ -175,22 +172,22 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 	for (std::size_t index = 0; index < groups.size(); ++index)
 	{
 		const ShaderMakeGroup& group = groups[index];
-		const auto groupSize = group.Producers.size();
-		ToolConsole::Progress(std::format("Shader variants compiled {}/{} | compiling {} for {}", compiled, total, groupSize, GetShaderTargetName(group.Target)));
+		const auto groupSize = group.size();
+		ToolConsole::Progress(std::format("Shader variants compiled {}/{} | compiling {} for {}", compiled, total, groupSize, GetShaderTargetName(group.front().Job.Request.Target)));
 		const auto artifacts = SparkleTools::ResolveToolOutputPaths(Filesystem::GetWorkspaceRootPath()).ArtifactRoot;
 		SparkleTools::ScratchDirectory staging(artifacts / ".shader-make");
 		WriteCompilerInputs(staging.GetPath(), group, sources);
 		const auto invocation = RunShaderMake(staging, group, index, workers, ShaderMakeOperation::Compile);
 		std::shared_ptr<const ShaderCompileInvocation> preprocessing;
-		if (group.bEnableDebugInfo)
+		if (group.front().Job.Request.Settings.bEnableDebugInfo)
 		{
 			preprocessing = RunShaderMake(staging, group, index, workers, ShaderMakeOperation::Preprocess);
 		}
-		for (const ShaderMakeProducer& producer : group.Producers)
+		for (const ShaderMakeProducer& producer : group)
 		{
 			try
 			{
-				results[producer.ResultIndex] = ReadShaderMakeOutput(staging.GetPath(), producer, invocation, preprocessing);
+				results[producer.ResultIndex] = ReadShaderMakeOutput(staging.GetPath(), producer, invocation, preprocessing, dxilReader);
 			}
 			catch (const std::exception& error)
 			{

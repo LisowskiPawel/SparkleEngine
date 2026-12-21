@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <filesystem>
-#include <string>
 
 struct ShaderCompileJob;
 
@@ -11,7 +10,6 @@ struct ShaderMakeProducer final
 {
 	const ShaderCompileJob& Job;
 	std::size_t ResultIndex = 0;
-	std::string Name;
 	std::filesystem::path Input;
 	std::filesystem::path Code;
 	std::filesystem::path Reflection;
