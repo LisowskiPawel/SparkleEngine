@@ -30,7 +30,7 @@ public:
 	const auto& GetFiles() const noexcept { return m_files; }
 
 private:
-	std::map<std::string, std::string> m_files;
+	std::map<std::string, std::string, std::less<>> m_files;
 	// Jobs borrow the prepared source through compilation and publication.
 	std::deque<PreparedShaderSource> m_preparedSources;
 };
