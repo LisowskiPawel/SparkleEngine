@@ -4,6 +4,7 @@
 
 #include <span>
 
+class VulkanRhi;
 struct CompiledBinding;
 
 struct VulkanDescriptorEntry final
@@ -19,5 +20,5 @@ struct VulkanDescriptorEntry final
 
 namespace VulkanDescriptorWrites
 {
-	void Write(VkDevice device, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept;
+	void Write(VulkanRhi& rhi, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept;
 }

@@ -222,7 +222,7 @@ void VulkanDescriptorAllocator::WriteDescriptorTable(VkDescriptorSet descriptorS
 
 	const std::size_t availableDescriptorCount = table.Entries->size() - tableBinding.DescriptorIndex;
 	const std::size_t descriptorCount = std::min<std::size_t>(availableDescriptorCount, binding.DescriptorCount);
-	VulkanDescriptorWrites::Write(m_rhi.GetDevice(), descriptorSet, binding, std::span<const VulkanDescriptorEntry>(table.Entries->data() + tableBinding.DescriptorIndex, descriptorCount));
+	VulkanDescriptorWrites::Write(m_rhi, descriptorSet, binding, std::span<const VulkanDescriptorEntry>(table.Entries->data() + tableBinding.DescriptorIndex, descriptorCount));
 }
 
 void VulkanDescriptorAllocator::WriteDescriptorHandle(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiGpuDescriptorHandle handle) noexcept
@@ -239,7 +239,7 @@ void VulkanDescriptorAllocator::WriteDescriptorHandle(VkDescriptorSet descriptor
 	}
 
 	const VulkanDescriptorEntry& entry = (*readView->RegisteredDescriptors)[descriptorIndex];
-	VulkanDescriptorWrites::Write(m_rhi.GetDevice(), descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
+	VulkanDescriptorWrites::Write(m_rhi, descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
 }
 
 void VulkanDescriptorAllocator::WriteBufferDescriptor(VkDescriptorSet descriptorSet, const CompiledBinding& binding, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range) noexcept
@@ -252,7 +252,7 @@ void VulkanDescriptorAllocator::WriteBufferDescriptor(VkDescriptorSet descriptor
 	VulkanDescriptorEntry entry{};
 	entry.Type = binding.Type == CompiledBindingType::ConstantBuffer ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
 	entry.Buffer = VkDescriptorBufferInfo{.buffer = buffer, .offset = offset, .range = range};
-	VulkanDescriptorWrites::Write(m_rhi.GetDevice(), descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
+	VulkanDescriptorWrites::Write(m_rhi, descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
 }
 
 void VulkanDescriptorAllocator::WriteAccelerationStructureDescriptor(VkDescriptorSet descriptorSet, const CompiledBinding& binding, VkAccelerationStructureKHR accelerationStructure) noexcept
@@ -265,7 +265,7 @@ void VulkanDescriptorAllocator::WriteAccelerationStructureDescriptor(VkDescripto
 	VulkanDescriptorEntry entry{};
 	entry.Type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
 	entry.AccelerationStructure = accelerationStructure;
-	VulkanDescriptorWrites::Write(m_rhi.GetDevice(), descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
+	VulkanDescriptorWrites::Write(m_rhi, descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
 }
 
 std::vector<VulkanDescriptorEntry>& VulkanDescriptorAllocator::EditDescriptors(std::shared_ptr<std::vector<VulkanDescriptorEntry>>& descriptors)

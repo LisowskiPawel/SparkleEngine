@@ -86,12 +86,7 @@ static void DeclareDescriptorBinding(VulkanRhi& rhi, const CompiledBinding& bind
 		return;
 	}
 
-	const bool bPartiallyBound = binding.DescriptorCount > 1u;
-	if (bPartiallyBound && !rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays)
-	{
-		const auto failureMessage = std::format("Vulkan shader descriptor array '{}' cannot be partially bound on this device.", binding.Name);
-		Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, failureMessage);
-	}
+	const bool bPartiallyBound = binding.DescriptorCount > 1u && rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays;
 
 	const bool bImmutableSampler = binding.Type == CompiledBindingType::ImmutableSampler;
 	if (bImmutableSampler && binding.DescriptorCount != 1)
