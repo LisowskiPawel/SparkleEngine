@@ -7,7 +7,4 @@
 
 class ShaderSourceSnapshot;
 
-std::vector<ShaderCompileResult> CompileShaderMakeProducers(
-	std::span<const ShaderCompileJob> jobs,
-	std::span<const std::size_t> producerIndices,
-	const ShaderSourceSnapshot& sources);
+std::vector<ShaderCompileResult> CompileShaderMakeProducers(std::span<const ShaderCompileJob> jobs, std::span<const std::size_t> producerIndices, const ShaderSourceSnapshot& sources);

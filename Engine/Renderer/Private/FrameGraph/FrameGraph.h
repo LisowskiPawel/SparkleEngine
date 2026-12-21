@@ -17,6 +17,7 @@
 #include "ShaderParameters/TypedPassParameterInstance.h"
 
 #include "RHI/Public/Frame/RhiFrameConstants.h"
+#include "RHI/Public/Resources/RhiResourceDesc.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -148,6 +149,7 @@ private:
 	};
 
 	static std::vector<DeclaredResourceUse> CollectDeclaredResourceUse(const FrameGraphPlan& plan, std::size_t resourceCount);
+	std::uint32_t GetTextureHistorySlotCount() const noexcept;
 	void PrepareTextureHistories(std::span<const DeclaredResourceUse> resourceUses);
 	void CommitTextureHistories() const noexcept;
 	void ReleaseTextureHistories() noexcept;
@@ -175,30 +177,19 @@ private:
 	{
 		FrameGraphTextureHistory handles = {};
 		FrameGraphTextureDesc desc = {};
+		RhiTextureResourceDesc resourceDesc = {};
 		std::array<TextureHistorySlot, RhiFrameConstants::MaxFrameSlotCount> slots = {};
 		std::uint64_t generation = 1u;
-		std::uint32_t previousIndex = 0u;
-		std::uint32_t currentIndex = 0u;
 		bool bUsedThisFrame = false;
 		bool bWrittenThisFrame = false;
-		bool bAllowRenderTarget = false;
-		bool bAllowDepthStencil = false;
-		bool bAllowUnorderedAccess = false;
 
 		void Invalidate() noexcept;
 		void ReleaseSlots(RhiResourceService& resourceService) noexcept;
 	};
 
-	void PrepareTextureHistory(
-		TextureHistoryRecord& history,
-		const DeclaredResourceUse& previous,
-		const DeclaredResourceUse& current,
-		std::uint32_t historyResourceCount,
-		RhiResourceService& resourceService);
-	void AllocateTextureHistoryResources(TextureHistoryRecord& history, std::uint32_t historyResourceCount, RhiResourceService& resourceService);
-	void BindTextureHistory(TextureHistoryRecord& history, std::uint32_t historyResourceCount);
-
 	mutable std::uint64_t m_historyFrameIndex = 0;
+	std::uint32_t m_preparedHistoryPrevious = 0;
+	std::uint32_t m_preparedHistoryCurrent = 0;
 
 	struct RegisteredPass
 	{

@@ -21,8 +21,8 @@ checkout, stop active builds before moving cached source checkouts and verified 
 Shared acquisition, admission and cache locking live in [CMake/Dependencies](../CMake/Dependencies).
 The [RHI GPU crash tooling](../Engine/RHI/CMake/GpuCrash/) owns qualified diagnostic SDK inputs and product receipts.
 Engine/tool `Private` folders own semantic adapters and runtime lifetime. Their `CMake` folders select backends and
-installed SDKs and stage the payload they consume. Slang's [patches](slang/Patches) support the installed SDK selected
-by [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMake/ShaderCompilerSdks.cmake).
+installed SDKs and stage the payload they consume. The [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMakeLists.txt)
+uses pinned ShaderMake and DXC for its DXIL and SPIR-V outputs.
 
 | Consumer or capability                  | Dependency recipes                                                                                                                                                               |
 |-----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

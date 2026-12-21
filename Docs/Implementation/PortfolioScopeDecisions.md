@@ -190,7 +190,10 @@ easier to study and verify.
   [Texture compression and quality checks](../../Tools/Cooking/TextureCooker/Private/Processing/TextureProcessor.cpp)
 - **ShaderCompiler.** Keep DXC for DXIL and SPIR-V, one mounted-source and include-invalidation path, single-shader and
   changed-source selection, bounded compiler work, runtime reflection and ABI checks, and matched debugging artifacts
-  through the public symbol export. Preserve accepted shader outputs across failed compile and reload.
+  through the public symbol export. Share the authored source snapshot and the cook's unambiguous fallback binding
+  assignment across producers. Preserve each declared layout and keep native reflection with its target. Verify that
+  reversing target order preserves native code and ABI, and that a single-target selection preserves the other target's
+  accepted entries. Preserve accepted outputs across failed compile and reload.
 - **Core, Platform and ToolSupport.** Keep product-independent logging, events, CVars and process supervision. Preserve
   SDL3, windowed and borderless presentation, input affinity and immediate/deferred ownership, shared tool admission and
   explicit artifact paths. Keep narrow module contracts and library patches with live consumers.
