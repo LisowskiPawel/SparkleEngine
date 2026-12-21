@@ -21,34 +21,6 @@ static std::uint64_t GetBudgetBytesForResidency(RhiMemoryResidencyClass residenc
 	}
 }
 
-static D3D12MemoryCategoryAggregation& FindOrCreateAggregation(
-    std::vector<D3D12MemoryCategoryAggregation>& aggregations,
-    RhiMemoryCategory category,
-    RhiMemoryResidencyClass residencyClass,
-    const D3D12MA::Budget& localBudget,
-    const D3D12MA::Budget& nonLocalBudget)
-{
-	const std::uint64_t budgetBytes = GetBudgetBytesForResidency(residencyClass, localBudget, nonLocalBudget);
-	return RhiMemoryCategoryAggregationPolicy::FindOrCreate(aggregations, category, residencyClass, budgetBytes);
-}
-
-static void AddBlockReference(D3D12MemoryCategoryAggregation& aggregation, D3D12MA::Allocation* allocation) noexcept
-{
-	if (allocation == nullptr)
-	{
-		return;
-	}
-
-	ID3D12Heap* const heap = allocation->GetHeap();
-	if (heap == nullptr)
-	{
-		++aggregation.Stats.BlockCount;
-		return;
-	}
-
-	RhiMemoryCategoryAggregationPolicy::AddUniqueBlock(aggregation, heap);
-}
-
 void D3D12MemoryUsage::QueryBudget(D3D12MA::Allocator& allocator, D3D12MA::Budget& localBudget, D3D12MA::Budget& nonLocalBudget, RhiMemoryUsageSnapshot& snapshot)
 {
 	allocator.GetBudget(&localBudget, &nonLocalBudget);
@@ -62,83 +34,50 @@ void D3D12MemoryUsage::QueryBudget(D3D12MA::Allocator& allocator, D3D12MA::Budge
 	snapshot.ApiUsageBytes = localBudget.UsageBytes + nonLocalBudget.UsageBytes;
 }
 
-void D3D12MemoryUsage::AccumulateAllocations(
-    std::span<D3D12GpuAllocationRecord* const> records,
-    const D3D12MA::Budget& localBudget,
-    const D3D12MA::Budget& nonLocalBudget,
-    std::vector<D3D12MemoryCategoryAggregation>& aggregations,
-    RhiMemoryUsageSnapshot& snapshot)
+static void AddAllocation(
+	D3D12MA::Allocation& allocation,
+	RhiMemoryCategory category,
+	RhiMemoryResidencyClass residency,
+	std::uint64_t resourceCount,
+	bool bAliasingHeap,
+	const D3D12MA::Budget& localBudget,
+	const D3D12MA::Budget& nonLocalBudget,
+	RhiMemoryCategoryAggregation& usage)
 {
-	for (const D3D12GpuAllocationRecord* record : records)
-	{
-		if (record == nullptr || record->Allocation == nullptr || record->ParentHeap != nullptr)
-		{
-			continue;
-		}
-
-		const std::uint64_t allocationBytes = record->Allocation->GetSize();
-		if (record->Allocation->GetHeap() == nullptr)
-		{
-			snapshot.CommittedUsageBytes += allocationBytes;
-		}
-		else
-		{
-			snapshot.PlacedUsageBytes += allocationBytes;
-		}
-		if (record->ResidencyClass == RhiMemoryResidencyClass::Transient || record->Category == RhiMemoryCategory::TransientResource)
-		{
-			snapshot.TransientUsageBytes += allocationBytes;
-		}
-
-		D3D12MemoryCategoryAggregation& aggregation = FindOrCreateAggregation(aggregations, record->Category, record->ResidencyClass, localBudget, nonLocalBudget);
-
-		++aggregation.Stats.AllocationCount;
-		if (record->Resource != nullptr)
-		{
-			++aggregation.Stats.ResourceCount;
-		}
-		aggregation.Stats.UsedBytes += allocationBytes;
-		aggregation.Stats.AllocatedBytes += allocationBytes;
-		AddBlockReference(aggregation, record->Allocation.Get());
-	}
+	const auto bytes = allocation.GetSize();
+	const auto* heap = allocation.GetHeap();
+	usage.Add({
+		.Category = category,
+		.ResidencyClass = residency,
+		.UsedBytes = bytes,
+		.AllocatedBytes = bytes,
+		.ResourceCount = resourceCount,
+		.NativeBlock = reinterpret_cast<std::uintptr_t>(heap),
+		.BudgetBytes = GetBudgetBytesForResidency(residency, localBudget, nonLocalBudget),
+		.bPlaced = bAliasingHeap || heap != nullptr,
+		.bDedicatedBlock = heap == nullptr
+	});
 }
 
-void D3D12MemoryUsage::AccumulateHeaps(
-    std::span<D3D12GpuHeapRecord* const> records,
-    const D3D12MA::Budget& localBudget,
-    const D3D12MA::Budget& nonLocalBudget,
-    std::vector<D3D12MemoryCategoryAggregation>& aggregations,
-    RhiMemoryUsageSnapshot& snapshot)
+void D3D12MemoryUsage::Accumulate(
+	std::span<D3D12GpuAllocationRecord* const> allocations,
+	std::span<D3D12GpuHeapRecord* const> heaps,
+	const D3D12MA::Budget& localBudget,
+	const D3D12MA::Budget& nonLocalBudget,
+	RhiMemoryCategoryAggregation& usage)
 {
-	for (const D3D12GpuHeapRecord* record : records)
+	for (const auto* record : allocations)
 	{
-		if (record == nullptr || record->Allocation == nullptr)
+		if (record && record->Allocation && !record->ParentHeap)
 		{
-			continue;
+			AddAllocation(*record->Allocation.Get(), record->Category, record->ResidencyClass, record->Resource != nullptr, false, localBudget, nonLocalBudget, usage);
 		}
-
-		const std::uint64_t allocationBytes = record->Allocation->GetSize();
-		snapshot.PlacedUsageBytes += allocationBytes;
-		if (record->ResidencyClass == RhiMemoryResidencyClass::Transient || record->Category == RhiMemoryCategory::TransientResource)
-		{
-			snapshot.TransientUsageBytes += allocationBytes;
-		}
-
-		D3D12MemoryCategoryAggregation& aggregation = FindOrCreateAggregation(aggregations, record->Category, record->ResidencyClass, localBudget, nonLocalBudget);
-
-		++aggregation.Stats.AllocationCount;
-		aggregation.Stats.ResourceCount += record->AliasingResourceCount;
-		aggregation.Stats.UsedBytes += allocationBytes;
-		aggregation.Stats.AllocatedBytes += allocationBytes;
-		AddBlockReference(aggregation, record->Allocation.Get());
 	}
-}
-
-void D3D12MemoryUsage::AppendCategories(std::span<const D3D12MemoryCategoryAggregation> aggregations, RhiMemoryUsageSnapshot& snapshot)
-{
-	snapshot.CategoryStats.reserve(aggregations.size());
-	for (const D3D12MemoryCategoryAggregation& aggregation : aggregations)
+	for (const auto* record : heaps)
 	{
-		snapshot.CategoryStats.push_back(aggregation.Stats);
+		if (record && record->Allocation)
+		{
+			AddAllocation(*record->Allocation.Get(), record->Category, record->ResidencyClass, record->AliasingResourceCount, true, localBudget, nonLocalBudget, usage);
+		}
 	}
 }

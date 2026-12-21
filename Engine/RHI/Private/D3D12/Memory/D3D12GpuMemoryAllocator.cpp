@@ -64,14 +64,12 @@ RhiMemoryUsageSnapshot D3D12GpuMemoryAllocator::GetLatestMemorySnapshot() const
 	D3D12MA::Budget nonLocalBudget = {};
 	D3D12MemoryUsage::QueryBudget(*m_impl->allocator.Get(), localBudget, nonLocalBudget, snapshot);
 
-	std::vector<D3D12MemoryCategoryAggregation> aggregations;
+	RhiMemoryCategoryAggregation categories(snapshot);
 	{
 		std::scoped_lock lock(m_impl->recordsMutex);
-		aggregations.reserve(m_impl->liveRecords.size());
-		D3D12MemoryUsage::AccumulateAllocations(m_impl->liveRecords, localBudget, nonLocalBudget, aggregations, snapshot);
-		D3D12MemoryUsage::AccumulateHeaps(m_impl->liveHeapRecords, localBudget, nonLocalBudget, aggregations, snapshot);
+		D3D12MemoryUsage::Accumulate(m_impl->liveRecords, m_impl->liveHeapRecords, localBudget, nonLocalBudget, categories);
 	}
-	D3D12MemoryUsage::AppendCategories(aggregations, snapshot);
+	categories.Publish();
 	return snapshot;
 }
 

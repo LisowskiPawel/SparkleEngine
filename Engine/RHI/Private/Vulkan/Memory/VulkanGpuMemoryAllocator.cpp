@@ -128,16 +128,14 @@ RhiMemoryUsageSnapshot VulkanGpuMemoryAllocator::GetLatestMemorySnapshot() const
 	RhiMemoryUsageSnapshot snapshot;
 	std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> heapBudgets = {};
 	VulkanMemoryUsage::QueryBudget(m_impl->Allocator, heapBudgets, snapshot);
-	std::vector<VulkanMemoryCategoryAggregation> aggregations;
+	RhiMemoryCategoryAggregation categories(snapshot);
 	{
 		std::scoped_lock lock(m_impl->RecordsMutex);
-		aggregations.reserve(m_impl->LiveRecords.size());
-		VulkanMemoryUsage::AccumulateAllocations(m_impl->Allocator, m_impl->LiveRecords, heapBudgets, aggregations, snapshot);
-		VulkanMemoryUsage::AccumulateBlocks(m_impl->Allocator, m_impl->LiveMemoryBlockRecords, heapBudgets, aggregations, snapshot);
+		VulkanMemoryUsage::Accumulate(m_impl->Allocator, m_impl->LiveRecords, m_impl->LiveMemoryBlockRecords, heapBudgets, categories);
 		AccumulatePendingMemoryUsage(m_impl->PendingReleases, snapshot);
 		AccumulatePendingMemoryUsage(m_impl->PendingMemoryBlockReleases, snapshot);
 	}
-	VulkanMemoryUsage::AppendCategories(aggregations, snapshot);
+	categories.Publish();
 	return snapshot;
 }
 

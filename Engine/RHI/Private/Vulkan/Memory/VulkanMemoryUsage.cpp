@@ -4,7 +4,6 @@
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 
 #include <vk_mem_alloc.h>
-#include <algorithm>
 
 namespace VulkanMemoryUsage
 {
@@ -25,84 +24,53 @@ namespace VulkanMemoryUsage
 		}
 	}
 
-	static VulkanMemoryCategoryAggregation& AccumulateCategoryUsage(
+	static void AddAllocation(
 	    VmaAllocator_T* allocator,
-	    const auto& record,
-	    std::span<const VmaBudget> heapBudgets,
-	    std::vector<VulkanMemoryCategoryAggregation>& aggregations,
-	    RhiMemoryUsageSnapshot& snapshot)
+	    VmaAllocation allocation,
+	    RhiMemoryAllocationUsage usage,
+	    const VkPhysicalDeviceMemoryProperties& memoryProperties,
+	    std::span<const VmaBudget, VK_MAX_MEMORY_HEAPS> heapBudgets,
+	    RhiMemoryCategoryAggregation& categories)
 	{
-		VulkanMemoryCategoryAggregation& aggregation = RhiMemoryCategoryAggregationPolicy::FindOrCreate(aggregations, record.Category, record.ResidencyClass);
-		++aggregation.Stats.AllocationCount;
-		aggregation.Stats.UsedBytes += record.UsedBytes;
-		aggregation.Stats.AllocatedBytes += record.AllocatedBytes;
-		if (record.ResidencyClass == RhiMemoryResidencyClass::Transient || record.Category == RhiMemoryCategory::TransientResource)
-		{
-			snapshot.TransientUsageBytes += record.AllocatedBytes;
-		}
 		VmaAllocationInfo allocationInfo{};
-		vmaGetAllocationInfo(allocator, record.Allocation, &allocationInfo);
+		vmaGetAllocationInfo(allocator, allocation, &allocationInfo);
+		const auto heapIndex = memoryProperties.memoryTypes[allocationInfo.memoryType].heapIndex;
+		usage.NativeBlock = reinterpret_cast<std::uintptr_t>(allocationInfo.deviceMemory);
+		static_assert(VK_MAX_MEMORY_HEAPS <= 32);
+		usage.BudgetBit = std::uint32_t{1} << heapIndex;
+		usage.BudgetBytes = heapBudgets[heapIndex].budget;
+		categories.Add(usage);
+	}
+
+	void Accumulate(
+	    VmaAllocator_T* allocator,
+	    std::span<VulkanGpuAllocationRecord* const> allocations,
+	    std::span<VulkanGpuMemoryBlockRecord* const> blocks,
+	    std::span<const VmaBudget, VK_MAX_MEMORY_HEAPS> heapBudgets,
+	    RhiMemoryCategoryAggregation& categories)
+	{
 		const VkPhysicalDeviceMemoryProperties* memoryProperties = nullptr;
 		vmaGetMemoryProperties(allocator, &memoryProperties);
-		const std::uint32_t heapIndex = memoryProperties->memoryTypes[allocationInfo.memoryType].heapIndex;
-		const bool bHeapCounted = std::any_of(
-		    aggregation.UniqueBlocks.begin(),
-		    aggregation.UniqueBlocks.end(),
-		    [heapIndex](const VulkanMemoryBlockIdentity& block) noexcept { return block.HeapIndex == heapIndex; });
-
-		if (heapIndex < heapBudgets.size())
+		for (const auto* record : allocations)
 		{
-			const std::uint64_t budgetBytes = bHeapCounted ? 0 : heapBudgets[heapIndex].budget;
-			const VulkanMemoryBlockIdentity block{.Memory = allocationInfo.deviceMemory, .HeapIndex = heapIndex};
-			RhiMemoryCategoryAggregationPolicy::AddUniqueBlock(aggregation, block, budgetBytes);
-		}
-		return aggregation;
-	}
-
-	void AccumulateAllocations(
-	    VmaAllocator_T* allocator,
-	    std::span<VulkanGpuAllocationRecord* const> records,
-	    std::span<const VmaBudget> heapBudgets,
-	    std::vector<VulkanMemoryCategoryAggregation>& aggregations,
-	    RhiMemoryUsageSnapshot& snapshot)
-	{
-		for (const VulkanGpuAllocationRecord* record : records)
-		{
-			if (record == nullptr || record->Allocation == nullptr || record->ParentMemoryBlock != nullptr)
+			if (record && record->Allocation && !record->ParentMemoryBlock)
 			{
-				continue;
+				const RhiMemoryAllocationUsage usage{
+					.Category = record->Category, .ResidencyClass = record->ResidencyClass,
+					.UsedBytes = record->UsedBytes, .AllocatedBytes = record->AllocatedBytes, .ResourceCount = 1};
+				AddAllocation(allocator, record->Allocation, usage, *memoryProperties, heapBudgets, categories);
 			}
-			VulkanMemoryCategoryAggregation& aggregation = AccumulateCategoryUsage(allocator, *record, heapBudgets, aggregations, snapshot);
-			++aggregation.Stats.ResourceCount;
-			snapshot.CommittedUsageBytes += record->AllocatedBytes;
 		}
-	}
-
-	void AccumulateBlocks(
-	    VmaAllocator_T* allocator,
-	    std::span<VulkanGpuMemoryBlockRecord* const> records,
-	    std::span<const VmaBudget> heapBudgets,
-	    std::vector<VulkanMemoryCategoryAggregation>& aggregations,
-	    RhiMemoryUsageSnapshot& snapshot)
-	{
-		for (const VulkanGpuMemoryBlockRecord* record : records)
+		for (const auto* record : blocks)
 		{
-			if (record == nullptr || record->Allocation == nullptr)
+			if (record && record->Allocation)
 			{
-				continue;
+				const RhiMemoryAllocationUsage usage{
+					.Category = record->Category, .ResidencyClass = record->ResidencyClass,
+					.UsedBytes = record->UsedBytes, .AllocatedBytes = record->AllocatedBytes,
+					.ResourceCount = record->AliasingResourceCount, .bPlaced = true};
+				AddAllocation(allocator, record->Allocation, usage, *memoryProperties, heapBudgets, categories);
 			}
-			VulkanMemoryCategoryAggregation& aggregation = AccumulateCategoryUsage(allocator, *record, heapBudgets, aggregations, snapshot);
-			aggregation.Stats.ResourceCount += record->AliasingResourceCount;
-			snapshot.PlacedUsageBytes += record->AllocatedBytes;
-		}
-	}
-
-	void AppendCategories(std::span<const VulkanMemoryCategoryAggregation> aggregations, RhiMemoryUsageSnapshot& snapshot)
-	{
-		snapshot.CategoryStats.reserve(aggregations.size());
-		for (const VulkanMemoryCategoryAggregation& aggregation : aggregations)
-		{
-			snapshot.CategoryStats.push_back(aggregation.Stats);
 		}
 	}
 }
