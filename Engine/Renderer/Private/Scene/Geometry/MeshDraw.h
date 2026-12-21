@@ -21,7 +21,6 @@ struct MeshDrawSkinning final
 
 struct MeshDrawSourceIdentity final
 {
-	std::uint32_t GpuSceneSlot = 0;
 	std::uint64_t MeshAssetId = 0;
 	std::uint32_t MeshGeneration = 0;
 };

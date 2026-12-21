@@ -23,7 +23,7 @@ void RenderGpuRayTracing::RefreshPayloads(const PreparedRenderScene& preparedSce
 	std::uint64_t topologyHash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, preparedScene.primitives.size());
 	for (const auto& primitive : preparedScene.primitives)
 	{
-		topologyHash = Hash::ContinueFnv1a64Value(topologyHash, primitive.Draw.Source.GpuSceneSlot);
+		topologyHash = Hash::ContinueFnv1a64Value(topologyHash, primitive.Object.GetValue());
 	}
 	topologyHash = Hash::FinalizeFnv1a64(topologyHash);
 	const bool bTopologyChanged = preparedScene.structuralRevision != m_structuralRevision || topologyHash != m_workTopologyHash;

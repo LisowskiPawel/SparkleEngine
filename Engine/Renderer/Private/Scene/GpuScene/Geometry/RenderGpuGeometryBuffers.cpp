@@ -13,12 +13,11 @@ RenderGpuGeometryBuffers::RenderGpuGeometryBuffers(RhiResourceService& resources
 RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const RenderGpuGeometryState& geometry, const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
 	FrameStorage& storage = m_frames[frameIndex % m_frames.size()];
-	const RenderGpuGeometryPayloads& payloads = geometry.GetPayloads();
 	geometry.CollectMeshInstanceWriteRanges(storage.MeshInstanceRevision, m_writeRanges);
 
 	storage.MeshInstances.UpdateRanges(
 	    m_resourceService,
-	    std::as_bytes(std::span<const MeshInstanceData>{payloads.MeshInstances}),
+	    std::as_bytes(geometry.GetMeshInstances()),
 	    static_cast<std::uint32_t>(sizeof(MeshInstanceData)),
 	    m_writeRanges,
 	    L"MeshInstances");

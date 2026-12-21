@@ -125,7 +125,7 @@ void RayTracingTlasBuilder::CollectInstances(
 	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
 	{
 		const MeshDraw& draw = primitive.Draw;
-		const auto slot = draw.Source.GpuSceneSlot;
+		const auto slot = primitive.Object.GetValue();
 
 		const RayTracingBlasCache::BlasHandle blas = blasCache.EnsureBlas(commandList, preparedScene, draw, slot, diagnostics);
 

@@ -6,11 +6,6 @@
 #include <cstdint>
 #include <vector>
 
-struct RenderGpuGeometryPayloads final
-{
-	std::vector<MeshInstanceData> MeshInstances;
-};
-
 struct RenderGpuRayTracingPayloads final
 {
 	std::vector<VertexData> Vertices;

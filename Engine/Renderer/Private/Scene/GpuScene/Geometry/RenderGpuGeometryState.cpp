@@ -34,7 +34,7 @@ void RenderGpuGeometryState::CollectMeshInstanceWriteRanges(std::uint64_t applie
 
 void RenderGpuGeometryState::Reset() noexcept
 {
-	m_payloads = {};
+	m_meshInstances = std::vector<MeshInstanceData>{};
 	m_meshInstanceElementRevisions.clear();
 	m_meshInstanceRevision = 0u;
 }
@@ -44,16 +44,15 @@ void RenderGpuGeometryState::Update(const PreparedRenderScene& preparedScene)
 	std::size_t requiredCapacity = 1u;
 	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
 	{
-		const MeshDraw& draw = primitive.Draw;
-		requiredCapacity = (std::max)(requiredCapacity, static_cast<std::size_t>(draw.Source.GpuSceneSlot) + 1u);
+		requiredCapacity = (std::max)(requiredCapacity, static_cast<std::size_t>(primitive.Object.GetValue()) + 1u);
 	}
 
 	const std::uint64_t nextRevision = m_meshInstanceRevision + 1u;
 	bool bChanged = false;
-	if (requiredCapacity > m_payloads.MeshInstances.size())
+	if (requiredCapacity > m_meshInstances.size())
 	{
-		const std::size_t previousCapacity = m_payloads.MeshInstances.size();
-		m_payloads.MeshInstances.resize(requiredCapacity);
+		const std::size_t previousCapacity = m_meshInstances.size();
+		m_meshInstances.resize(requiredCapacity);
 		m_meshInstanceElementRevisions.resize(requiredCapacity);
 		std::fill(m_meshInstanceElementRevisions.begin() + previousCapacity, m_meshInstanceElementRevisions.end(), nextRevision);
 		bChanged = true;
@@ -61,15 +60,14 @@ void RenderGpuGeometryState::Update(const PreparedRenderScene& preparedScene)
 
 	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
 	{
-		const MeshDraw& draw = primitive.Draw;
-		const std::size_t slot = draw.Source.GpuSceneSlot;
-		const MeshInstanceData value = BuildMeshInstance(draw);
-		if (HasSameMeshInstance(m_payloads.MeshInstances[slot], value))
+		const std::size_t slot = primitive.Object.GetValue();
+		const MeshInstanceData value = BuildMeshInstance(primitive);
+		if (HasSameMeshInstance(m_meshInstances[slot], value))
 		{
 			continue;
 		}
 
-		m_payloads.MeshInstances[slot] = value;
+		m_meshInstances[slot] = value;
 		m_meshInstanceElementRevisions[slot] = nextRevision;
 		bChanged = true;
 	}
@@ -80,8 +78,9 @@ void RenderGpuGeometryState::Update(const PreparedRenderScene& preparedScene)
 	}
 }
 
-MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const MeshDraw& draw) noexcept
+MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const PreparedRenderPrimitive& primitive) noexcept
 {
+	const MeshDraw& draw = primitive.Draw;
 	const DirectX::XMMATRIX world = DirectX::XMLoadFloat4x4(&draw.Transform.WorldMatrix);
 	const DirectX::XMMATRIX inverseWorld = DirectX::XMMatrixInverse(nullptr, world);
 	DirectX::XMFLOAT4X4 worldInverse;
@@ -101,7 +100,7 @@ MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const MeshDraw& draw)
 		.MaterialSlot = draw.MaterialSlot,
 		.Flags = flags,
 		.JointMatrixOffset = draw.Skinning.JointMatrixOffset,
-		.GpuSceneSlot = draw.Source.GpuSceneSlot
+		.GpuSceneSlot = primitive.Object.GetValue()
 	};
 }
 

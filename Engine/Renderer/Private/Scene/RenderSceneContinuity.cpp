@@ -48,7 +48,7 @@ void RenderScene::CommitPreviousWorldTransforms(std::span<const PreparedRenderPr
 	std::uint32_t requiredSlotCount = 0u;
 	for (const PreparedRenderPrimitive& primitive : primitives)
 	{
-		requiredSlotCount = (std::max)(requiredSlotCount, primitive.Draw.Source.GpuSceneSlot + 1u);
+		requiredSlotCount = (std::max)(requiredSlotCount, primitive.Object.GetValue() + 1u);
 	}
 	m_previousWorldTransforms.resize(requiredSlotCount);
 
@@ -56,7 +56,7 @@ void RenderScene::CommitPreviousWorldTransforms(std::span<const PreparedRenderPr
 	{
 		if (primitive.Object.IsValid())
 		{
-			m_previousWorldTransforms[primitive.Draw.Source.GpuSceneSlot] = PreviousWorldTransform{.Object = primitive.Object, .WorldMatrix = primitive.Draw.Transform.WorldMatrix};
+			m_previousWorldTransforms[primitive.Object.GetValue()] = PreviousWorldTransform{.Object = primitive.Object, .WorldMatrix = primitive.Draw.Transform.WorldMatrix};
 		}
 	}
 }

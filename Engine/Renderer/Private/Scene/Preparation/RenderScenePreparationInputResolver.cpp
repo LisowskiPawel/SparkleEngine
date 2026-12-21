@@ -42,7 +42,6 @@ static PreparedRenderPrimitive ResolvePrimitive(
 	MeshDraw draw;
 	draw.Transform = {.WorldMatrix = primitive.Dynamic.WorldMatrix, .PreviousWorldMatrix = scene.ResolvePreviousWorldMatrix(primitive)};
 	draw.MaterialSlot = materialSlot;
-	draw.Source.GpuSceneSlot = primitive.Object.GetValue();
 	draw.Source.MeshAssetId = primitive.Static.Mesh.GetAssetId();
 	draw.Source.MeshGeneration = primitive.Static.Mesh.GetGeneration();
 	draw.Skinning.SkeletonAssetId = primitive.Static.SkeletonAssetId;

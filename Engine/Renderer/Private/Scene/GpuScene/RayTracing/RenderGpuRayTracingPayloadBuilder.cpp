@@ -82,7 +82,7 @@ static void PrepareInstances(const PreparedRenderScene& preparedScene, RenderGpu
 	std::uint32_t instanceCapacity = 1;
 	for (const auto& primitive : preparedScene.primitives)
 	{
-		instanceCapacity = std::max(instanceCapacity, primitive.Draw.Source.GpuSceneSlot + 1u);
+		instanceCapacity = std::max(instanceCapacity, primitive.Object.GetValue() + 1u);
 	}
 
 	payloads.Instances.resize(instanceCapacity);
@@ -90,12 +90,13 @@ static void PrepareInstances(const PreparedRenderScene& preparedScene, RenderGpu
 }
 
 static void AppendInstance(
-	const MeshDraw& draw,
+	const PreparedRenderPrimitive& primitive,
 	const PreparedRenderScene& preparedScene,
 	const GpuMeshCache& meshes,
 	RenderGpuRayTracingPayloads& payloads,
 	MeshHitDataOffsets& meshOffsets)
 {
+	const MeshDraw& draw = primitive.Draw;
 	if (draw.MaterialSlot >= preparedScene.materials.size())
 	{
 		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work references a material outside the render scene.");
@@ -120,7 +121,7 @@ static void AppendInstance(
 	const MaterialData& material = preparedScene.materials[draw.MaterialSlot];
 	const RenderGpuMeshHitDataOffsets offsets = ResolveMeshOffsets(meshOffsets, *gpuMesh, payloads);
 
-	payloads.Instances[draw.Source.GpuSceneSlot] = RayTracingHitInstance{
+	payloads.Instances[primitive.Object.GetValue()] = RayTracingHitInstance{
 		.FirstVertex = offsets.FirstVertex,
 		.FirstIndex = offsets.FirstIndex,
 		.MaterialSlot = draw.MaterialSlot,
@@ -146,7 +147,7 @@ void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, 
 	PrepareInstances(preparedScene, payloads, meshOffsets);
 	for (const auto& primitive : primitives)
 	{
-		AppendInstance(primitive.Draw, preparedScene, meshes, payloads, meshOffsets);
+		AppendInstance(primitive, preparedScene, meshes, payloads, meshOffsets);
 	}
 
 	if (payloads.Vertices.empty() || payloads.Indices.empty())
