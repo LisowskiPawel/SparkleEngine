@@ -20,7 +20,7 @@ namespace ECS
 		if (state)
 		{
 			submission.Camera = BuildViewCamera(readView);
-			state->m_animationEvaluation.PublishSkinning(submission.Scene);
+			submission.Scene.Dynamic.JointMatrices = state->m_animationEvaluation.GetJointMatrices();
 			ExtractLights(readView, state->m_meshFrame.size(), sceneIdentity, submission.Scene.Dynamic);
 			ExtractMeshes(*state, submission.Scene);
 		}
@@ -31,6 +31,7 @@ namespace ECS
 			if (state)
 			{
 				delta.InstanceGroups = std::move(state->m_meshInstanceGroups);
+				delta.JointMatrixRanges = state->m_animationEvaluation.TakeJointMatrixRanges();
 			}
 		}
 		if (state)

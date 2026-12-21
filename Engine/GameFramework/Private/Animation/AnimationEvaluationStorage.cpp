@@ -1,7 +1,6 @@
 #include "Animation/AnimationEvaluationStorage.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "GameFramework/Public/Rendering/RenderSceneUpdate.h"
 #include "World/ECS/Components/RenderingComponents.h"
 
 #include <ozz/animation/runtime/local_to_model_job.h>
@@ -136,14 +135,5 @@ namespace ECS
 			}
 		}
 		return true;
-	}
-
-	void AnimationEvaluationStorage::PublishSkinning(RenderSceneUpdate& scene) const
-	{
-		scene.Dynamic.JointMatrices = m_jointMatrices;
-		if (scene.Structural.bResetScene)
-		{
-			scene.Structural.JointMatrixRanges = m_jointMatrixRanges;
-		}
 	}
 }

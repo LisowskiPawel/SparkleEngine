@@ -6,6 +6,7 @@
 
 #include <limits>
 #include <span>
+#include <utility>
 #include <vector>
 #include <memory>
 #include <DirectXMath.h>
@@ -13,7 +14,6 @@
 #include <ozz/base/maths/soa_transform.h>
 #include <ozz/base/maths/simd_math.h>
 
-struct RenderSceneUpdate;
 struct WorldMeshReadData;
 
 namespace ECS
@@ -31,7 +31,8 @@ namespace ECS
 
 		std::uint32_t GetPoseCount() const noexcept { return static_cast<std::uint32_t>(m_poseWork.size()); }
 
-		void PublishSkinning(RenderSceneUpdate& scene) const;
+		const std::vector<DirectX::XMFLOAT4X4>& GetJointMatrices() const noexcept { return m_jointMatrices; }
+		std::vector<RenderJointMatrixRange> TakeJointMatrixRanges() noexcept { return std::move(m_jointMatrixRanges); }
 
 	private:
 		static constexpr auto InvalidJointOffset = (std::numeric_limits<std::uint32_t>::max)();
