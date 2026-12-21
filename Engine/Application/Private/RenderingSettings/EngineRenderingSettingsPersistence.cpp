@@ -8,8 +8,6 @@
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
 
 #include <optional>
-#include <sstream>
-#include <utility>
 #include <vector>
 
 namespace EngineRenderingSettingsPersistence
@@ -42,36 +40,26 @@ namespace EngineRenderingSettingsPersistence
 		return text;
 	}
 
-	static std::vector<CVarControlEntry> ReadAssignments(std::string text)
+	static void ReadConfigLines(std::string_view text, auto visit)
 	{
-		std::vector<CVarControlEntry> assignments;
-		std::istringstream input(std::move(text));
 		bool bInSection = false;
-		for (std::string line; std::getline(input, line);)
+		while (!text.empty())
 		{
-			const auto parsed = Strings::ReadSectionedTextLine(line);
-			if (parsed.Kind == Strings::SectionedTextLineKind::Section)
+			const auto newline = text.find('\n');
+			const auto line = text.substr(0, newline);
+			const auto field = Strings::ReadSectionedTextLine(line);
+			if (field.Kind == Strings::SectionedTextLineKind::Section)
 			{
-				bInSection = parsed.Key == Section;
-				continue;
+				bInSection = field.Key == Section;
 			}
-			if (!bInSection || parsed.Kind == Strings::SectionedTextLineKind::Ignored)
-			{
-				continue;
-			}
-
-			if (parsed.Kind == Strings::SectionedTextLineKind::Malformed)
-			{
-				throw Diagnostics::Error("Expected key=value: " + std::string(Strings::TrimAsciiWhitespace(line)));
-			}
-			assignments.push_back({std::string(parsed.Key), std::string(parsed.Value)});
+			visit(line, field, bInSection);
+			text = newline == std::string_view::npos ? std::string_view{} : text.substr(newline + 1);
 		}
-		return assignments;
 	}
 
 	static void ApplyConfig(const std::filesystem::path& path, bool bRequired)
 	{
-		auto text = ReadConfig(path, bRequired);
+		const auto text = ReadConfig(path, bRequired);
 		if (!text)
 		{
 			return;
@@ -79,7 +67,19 @@ namespace EngineRenderingSettingsPersistence
 
 		try
 		{
-			const auto assignments = ReadAssignments(std::move(*text));
+			std::vector<CVarControlEntry> assignments;
+			ReadConfigLines(*text, [&assignments](std::string_view line, const Strings::SectionedTextLine& field, bool bInSection)
+			{
+				using enum Strings::SectionedTextLineKind;
+				if (bInSection && field.Kind == Malformed)
+				{
+					throw Diagnostics::Error("Expected key=value: " + std::string(Strings::TrimAsciiWhitespace(line)));
+				}
+				if (bInSection && field.Kind == Field)
+				{
+					assignments.push_back({std::string(field.Key), std::string(field.Value)});
+				}
+			});
 			EngineRenderingConfig::Apply(assignments);
 		}
 		catch (const Diagnostics::Error& error)
@@ -88,23 +88,16 @@ namespace EngineRenderingSettingsPersistence
 		}
 	}
 
-	static std::string PreserveOtherSections(std::string text)
+	static std::string PreserveOtherSections(std::string_view text)
 	{
-		std::istringstream input(std::move(text));
 		std::string output;
-		bool bRenderingSection = false;
-		for (std::string line; std::getline(input, line);)
+		ReadConfigLines(text, [&output](std::string_view line, const Strings::SectionedTextLine&, bool bInSection)
 		{
-			const auto parsed = Strings::ReadSectionedTextLine(line);
-			if (parsed.Kind == Strings::SectionedTextLineKind::Section)
+			if (!bInSection)
 			{
-				bRenderingSection = parsed.Key == Section;
+				output.append(line).push_back('\n');
 			}
-			if (!bRenderingSection)
-			{
-				output += line + '\n';
-			}
-		}
+		});
 		return output;
 	}
 }
