@@ -19,7 +19,6 @@
 #include "D3D12/Resources/D3D12ResourceService.h"
 #include "D3D12/Resources/D3D12UploadService.h"
 #include "D3D12/UI/D3D12ImGuiBackend.h"
-#include "Presentation/RhiPresentationServiceAdapter.h"
 #include "D3D12/SwapChain/D3D12BackBufferPresentation.h"
 #include "Pipeline/RhiPipelineServiceAdapter.h"
 
@@ -40,7 +39,7 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 	m_resourceService = std::make_unique<D3D12ResourceService>(rhi, memoryAllocator, m_capabilities);
 	m_uploadService = std::make_unique<D3D12UploadService>(memoryAllocator, *m_resourceService);
 	m_captureService = std::make_unique<RhiCaptureServiceAdapter<D3D12TextureReadback>>(rhi, memoryAllocator, *m_resourceService);
-	m_presentationService = std::make_unique<RhiPresentationServiceAdapter<D3D12BackBufferPresentation>>(rhi, swapChain, *m_descriptorService, *m_resourceService);
+	m_presentationService = std::make_unique<D3D12BackBufferPresentation>(rhi, swapChain, *m_descriptorService, *m_resourceService);
 
 	m_rayTracingServices = std::make_unique<D3D12RayTracingServices>(rhi, memoryAllocator, *m_resourceService);
 
@@ -161,7 +160,7 @@ RenderCommandList& D3D12RenderHardwareInterface::GetCommandList(ERhiQueueType qu
 void D3D12RenderHardwareInterface::SetCommandRecordingContext(D3D12CommandRecordingContext& commandContext) noexcept
 {
 	m_commandRecordingContext = &commandContext;
-	m_presentationService->GetImplementation().SetCommandRecordingContext(commandContext);
+	m_presentationService->SetCommandRecordingContext(commandContext);
 }
 
 RenderDiagnostics& D3D12RenderHardwareInterface::GetDiagnostics() noexcept

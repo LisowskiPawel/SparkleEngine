@@ -3,7 +3,6 @@
 #include "../RHIAPI.h"
 #include "ShaderBytecode.h"
 #include "ShaderMap.h"
-#include "ShaderReflection.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -18,7 +17,7 @@ public:
 
 	static CookedShaderLibrary Open(const std::filesystem::path& path);
 
-	std::uint64_t GetPublicationHash() const noexcept { return m_header.PublicationHash; }
+	std::uint64_t GetPublicationHash() const noexcept { return m_publicationHash; }
 
 	std::span<const CookedShaderCodeRecord> GetRecords() const noexcept { return m_records; }
 
@@ -26,10 +25,9 @@ public:
 	ShaderBytecode GetBytecode(const CookedShaderCodeRecord& record) const noexcept;
 
 private:
-	void ReadRecords(std::span<const std::uint8_t> fileBytes, const std::filesystem::path& path);
 	void ValidateCodeRecords() const;
 
-	CookedShaderLibraryHeader m_header = {};
+	std::uint64_t m_publicationHash = 0;
 
 	std::vector<CookedShaderCodeRecord> m_records;
 	std::vector<std::uint8_t> m_codeBlob;
@@ -42,7 +40,7 @@ public:
 
 	static GlobalShaderMap Open(const std::filesystem::path& path, const CookedShaderLibrary& library);
 
-	std::uint64_t GetPublicationHash() const noexcept { return m_header.PublicationHash; }
+	std::uint64_t GetPublicationHash() const noexcept { return m_publicationHash; }
 
 	std::span<const GlobalShaderMapEntry> GetEntries() const noexcept { return m_entries; }
 
@@ -51,11 +49,10 @@ public:
 	std::span<const CookedShaderResourceBindingRecord> GetResourceBindings(const GlobalShaderMapEntry& entry) const noexcept;
 
 private:
-	void ReadRecords(std::span<const std::uint8_t> fileBytes, const std::filesystem::path& path, const CookedShaderLibrary& library);
 	void ValidateEntries(const CookedShaderLibrary& library) const;
 	void ValidateEntryMetadata(const GlobalShaderMapEntry& entry) const;
 
-	GlobalShaderMapHeader m_header = {};
+	std::uint64_t m_publicationHash = 0;
 
 	std::vector<GlobalShaderMapEntry> m_entries;
 	std::vector<CookedShaderReflectionRecord> m_reflectionRecords;

@@ -176,10 +176,7 @@ void VulkanRenderCommandList::RecordBufferTransition(
 	vkCmdPipelineBarrier2(m_commandBuffer, &dependencyInfo);
 }
 
-void VulkanRenderCommandList::RecordImageTransition(
-	const VulkanRecordingResource& resource,
-	const VulkanResourceStateMapping& sourceState,
-	const VulkanResourceStateMapping& destinationState) noexcept
+void VulkanRenderCommandList::RecordImageTransition(const VulkanRecordingResource& resource, const VulkanResourceStateMapping& sourceState, const VulkanResourceStateMapping& destinationState) noexcept
 {
 	if (resource.Image == VK_NULL_HANDLE || resource.AspectMask == 0)
 	{

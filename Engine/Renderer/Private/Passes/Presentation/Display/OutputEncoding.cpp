@@ -1,4 +1,3 @@
-#include "../../../PCH.h"
 #include "Passes/Presentation/Display/OutputEncoding.h"
 
 #include "Core/Public/Math/MathUtils.h"
@@ -13,8 +12,8 @@ FrameGraphTextureHandle AddOutputEncodingPass(FrameGraphBuilder& builder, Render
 	const FrameGraphTextureHandle encodedColor = builder.CreateTexture(encodedColorDesc);
 
 	auto& parameters = builder.AllocParameters<OutputEncodingCS>();
-	parameters->DisplayLinearColor = builder.CreateSRV(displayLinearColor);
-	parameters->EncodedColor = builder.CreateUAV(encodedColor);
+	parameters->DisplayLinearColor = displayLinearColor;
+	parameters->EncodedColor = encodedColor;
 
 	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(outputExtent.Width, 8u);
 	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(outputExtent.Height, 8u);

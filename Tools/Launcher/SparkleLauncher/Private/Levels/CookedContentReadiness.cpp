@@ -40,12 +40,11 @@ namespace SparkleLauncher
 		Files::BinarySpanReader code(library.GetBytes());
 		const auto mapHeader = entries.Read<GlobalShaderMapHeader>();
 		const auto libraryHeader = code.Read<CookedShaderLibraryHeader>();
-		const auto mapEntryBytes = sizeof(GlobalShaderMapEntry) * static_cast<std::uintmax_t>(mapHeader.EntryCount);
-		const auto libraryBytes = sizeof(CookedShaderCodeRecord) * static_cast<std::uintmax_t>(libraryHeader.RecordCount) + libraryHeader.CodeBlobSizeInBytes;
 		const bool bExpectedHeaders = mapHeader.HasExpectedLayout() && libraryHeader.Magic == kCookedShaderLibraryMagic;
 		const bool bSamePublication = mapHeader.PublicationHash != 0 && mapHeader.PublicationHash == libraryHeader.PublicationHash;
 		const bool bHasCode = libraryHeader.RecordCount != 0 && libraryHeader.CodeBlobSizeInBytes != 0;
-		const bool bComplete = entries.GetRemainingByteCount() >= mapEntryBytes && code.GetRemainingByteCount() == libraryBytes;
+		const bool bComplete = map.GetBytes().size() == MeasureGlobalShaderMap(mapHeader)
+			&& library.GetBytes().size() == MeasureCookedShaderLibrary(libraryHeader);
 		if (!bExpectedHeaders || !bSamePublication || !bHasCode || !bComplete)
 		{
 			return false;

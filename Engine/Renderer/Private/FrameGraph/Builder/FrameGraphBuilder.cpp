@@ -5,8 +5,8 @@
 #include <limits>
 
 FrameGraphBuilder::FrameGraphBuilder(FrameGraph& frameGraph, const RenderPassRuntimeCache& renderPassRuntimeCache) noexcept :
-    m_frameGraph(frameGraph),
-    m_renderPassRuntimeCache(renderPassRuntimeCache)
+	m_frameGraph(frameGraph),
+	m_renderPassRuntimeCache(renderPassRuntimeCache)
 {
 }
 
@@ -55,11 +55,6 @@ void FrameGraphBuilder::ExportTexture(FrameGraphTextureHandle handle, std::strin
 	m_frameGraph.ExportTexture(handle, name);
 }
 
-ShaderAccelerationStructure FrameGraphBuilder::CreateAccelerationStructureBinding(FrameGraphAccelerationStructureHandle handle) const noexcept
-{
-	return m_frameGraph.CreateAccelerationStructureBinding(handle);
-}
-
 ShaderRenderTarget FrameGraphBuilder::CreateRenderTarget(FrameGraphTextureHandle handle, FrameGraphAttachmentLoadAction load, FrameGraphAttachmentStoreAction store) const noexcept
 {
 	ShaderRenderTarget result;
@@ -68,7 +63,7 @@ ShaderRenderTarget FrameGraphBuilder::CreateRenderTarget(FrameGraphTextureHandle
 }
 
 ShaderDepthTarget FrameGraphBuilder::CreateDepthTarget(FrameGraphTextureHandle handle, FrameGraphAttachmentLoadAction load, FrameGraphAttachmentStoreAction store, FrameGraphDepthStencilAccess access)
-    const noexcept
+const noexcept
 {
 	ShaderDepthTarget result;
 	result = FrameGraphAttachmentBinding{.Handle = handle, .Load = load, .Store = store, .DepthStencilAccess = access};

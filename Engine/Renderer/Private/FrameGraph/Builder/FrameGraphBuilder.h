@@ -141,7 +141,6 @@ public:
 
 	bool IsTextureHistoryValid(FrameGraphTextureHistory history) const noexcept { return m_frameGraph.IsTextureHistoryValid(history); }
 
-
 	FrameGraphTextureHandle ImportBackBuffer(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept;
 	FrameGraphTextureHandle ReservePersistentTexture(const FrameGraphTextureDesc& desc, ResourceState initialState = ResourceState::Common) noexcept;
 	FrameGraphTextureHandle CreateTexture(const FrameGraphTextureDesc& desc) noexcept;
@@ -150,16 +149,6 @@ public:
 	FrameGraphBufferHandle CreateBuffer(const FrameGraphBufferDesc& desc) noexcept;
 	FrameGraphAccelerationStructureHandle ReservePersistentAccelerationStructure(std::string_view name, ResourceState initialState = ResourceState::RayTracingAccelerationStructure) noexcept;
 	void ExportTexture(FrameGraphTextureHandle handle, std::string_view name) noexcept;
-
-	template <typename TValue = void> ShaderTexture2D<TValue> CreateSRV(FrameGraphTextureHandle handle) const noexcept { return m_frameGraph.CreateSRV<TValue>(handle); }
-
-	template <typename TValue = void> ShaderBuffer<TValue> CreateSRV(FrameGraphBufferHandle handle) const noexcept { return m_frameGraph.CreateSRV<TValue>(handle); }
-
-	template <typename TValue = void> ShaderRWTexture2D<TValue> CreateUAV(FrameGraphTextureHandle handle) const noexcept { return m_frameGraph.CreateUAV<TValue>(handle); }
-
-	template <typename TValue = void> ShaderRWBuffer<TValue> CreateUAV(FrameGraphBufferHandle handle) const noexcept { return m_frameGraph.CreateUAV<TValue>(handle); }
-
-	ShaderAccelerationStructure CreateAccelerationStructureBinding(FrameGraphAccelerationStructureHandle handle) const noexcept;
 
 	ShaderRenderTarget CreateRenderTarget(FrameGraphTextureHandle handle, FrameGraphAttachmentLoadAction load, FrameGraphAttachmentStoreAction store) const noexcept;
 	ShaderDepthTarget CreateDepthTarget(FrameGraphTextureHandle handle, FrameGraphAttachmentLoadAction load, FrameGraphAttachmentStoreAction store, FrameGraphDepthStencilAccess access) const noexcept;

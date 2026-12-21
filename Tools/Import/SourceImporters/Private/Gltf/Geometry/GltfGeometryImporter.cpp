@@ -101,10 +101,11 @@ namespace GltfGeometryImporter
 	{
 		static_assert(kInvalidImportedSkeletonIndex == Assets::kInvalidCookedSceneSkeletonRefIndex);
 		Assets::CookedSceneInstanceRecord instance{
-		    .meshAssetIndex = primitiveIndex,
-		    .materialAssetIndex = materialIndex,
-		    .skeletonRefIndex = context.SkeletonIndex,
-		    .sourceNodeIndex = context.NodeIndex};
+			.meshAssetIndex = primitiveIndex,
+			.materialAssetIndex = materialIndex,
+			.skeletonRefIndex = context.SkeletonIndex,
+			.sourceNodeIndex = context.NodeIndex
+		};
 		if (context.MeshGpuInstancingTransforms == nullptr)
 		{
 			DirectX::XMStoreFloat4x4(&instance.worldTransform, context.WorldTransform);
@@ -124,12 +125,13 @@ namespace GltfGeometryImporter
 		}
 
 		importedScene.meshInstanceGroups.push_back(
-		    Assets::CookedSceneInstanceGroupRecord{
-		        .meshAssetIndex = primitiveIndex,
-		        .materialAssetIndex = materialIndex,
-		        .firstInstance = firstInstanceIndex,
-		        .instanceCount = static_cast<std::uint32_t>(transforms.instanceCount),
-		        .groupKind = SceneMeshInstanceGroupKind::AuthoredInstanceGroup});
+			Assets::CookedSceneInstanceGroupRecord{
+				.meshAssetIndex = primitiveIndex,
+				.materialAssetIndex = materialIndex,
+				.firstInstance = firstInstanceIndex,
+				.instanceCount = static_cast<std::uint32_t>(transforms.instanceCount),
+				.groupKind = SceneMeshInstanceGroupKind::AuthoredInstanceGroup
+			});
 	}
 
 	static ImportedMaterialIndex ResolveMaterialIndex(const cgltf_data& data, const cgltf_primitive& primitive, std::string_view primitiveLabel, const ImportedScene& importedScene)
@@ -175,17 +177,16 @@ namespace GltfGeometryImporter
 			meshGpuInstancingTransforms = GltfMeshInstancingImporter::ReadMeshGpuInstancingTransforms(node, nodeLabel);
 		}
 
-		const ImportedSkeletonIndex skeletonIndex = node.skin != nullptr ? GltfSkinImporter::ImportSkeleton(&data, node.skin, importedScene) : kInvalidImportedSkeletonIndex;
-		if (node.skin != nullptr && skeletonIndex == kInvalidImportedSkeletonIndex)
-		{
-			throw Diagnostics::Error(std::format("glTF node '{}' has an invalid skin.", nodeLabel));
-		}
+		const ImportedSkeletonIndex skeletonIndex = node.skin != nullptr ? GltfSkinImporter::ImportSkeleton(data, *node.skin, importedScene) : kInvalidImportedSkeletonIndex;
+		const auto worldTransform = node.skin == nullptr
+			? GltfCoordinateConverter::ComputeNodeWorldTransform(&node)
+			: DirectX::XMLoadFloat4x4(&importedScene.skeletons[skeletonIndex].skinReferenceToWorld);
 
 		const GltfMeshNode context{
 			.Data = data,
 			.Node = node,
 			.MeshGpuInstancingTransforms = bHasMeshGpuInstancing ? &meshGpuInstancingTransforms : nullptr,
-			.WorldTransform = node.skin == nullptr ? GltfCoordinateConverter::ComputeNodeWorldTransform(&node) : GltfSkinImporter::ComputeSkinReferenceToWorldTransform(node.skin),
+			.WorldTransform = worldTransform,
 			.SkeletonIndex = skeletonIndex,
 			.NodeIndex = nodeIndex
 		};

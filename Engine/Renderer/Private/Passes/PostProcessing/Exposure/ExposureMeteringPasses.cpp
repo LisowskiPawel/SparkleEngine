@@ -1,4 +1,3 @@
-#include "../../../PCH.h"
 #include "Passes/PostProcessing/Exposure/ExposureMeteringPasses.h"
 
 #include "Core/Public/Math/MathUtils.h"
@@ -28,27 +27,27 @@ FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraphBuilder& builder, F
 	constexpr auto queue = EFrameGraphQueuePreference::AsyncCompute;
 
 	auto& clear = builder.AllocParameters<ExposureHistogramClearCS>();
-	clear->HistogramCounts = builder.CreateUAV(histogram);
+	clear->HistogramCounts = histogram;
 	builder.Dispatch<ExposureHistogramClearCS>(clear, {1u, 1u, 1u}, queue);
 
 	auto& build = builder.AllocParameters<ExposureHistogramBuildCS>();
-	build->SceneColor = builder.CreateSRV(sceneColor);
-	build->HistogramCounts = builder.CreateUAV(histogram);
+	build->SceneColor = sceneColor;
+	build->HistogramCounts = histogram;
 	const auto groupsX = MathUtils::DivideRoundUp(extent.Width, 16u);
 	const auto groupsY = MathUtils::DivideRoundUp(extent.Height, 16u);
 	builder.Dispatch<ExposureHistogramBuildCS>(build, {groupsX, groupsY, 1u}, queue);
 
 	auto& resolve = builder.AllocParameters<ExposureHistogramResolveCS>();
-	resolve->HistogramCounts = builder.CreateSRV(histogram);
-	resolve->LuminanceMomentsOutput = builder.CreateUAV(moments);
+	resolve->HistogramCounts = histogram;
+	resolve->LuminanceMomentsOutput = moments;
 	builder.Dispatch<ExposureHistogramResolveCS>(resolve, {1u, 1u, 1u}, queue);
 	return moments;
 }
 
 static RenderViewportExtent NextMomentExtent(RenderViewportExtent extent)
 {
-	const auto width = (std::max) (MathUtils::DivideRoundUp(extent.Width, 2u), 1u);
-	const auto height = (std::max) (MathUtils::DivideRoundUp(extent.Height, 2u), 1u);
+	const auto width = (std::max)(MathUtils::DivideRoundUp(extent.Width, 2u), 1u);
+	const auto height = (std::max)(MathUtils::DivideRoundUp(extent.Height, 2u), 1u);
 	return {.Width = width, .Height = height};
 }
 
@@ -64,8 +63,8 @@ FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraphBuilder& builder, 
 	auto moments = CreateExposureMomentTexture(builder, "ExposureDownsampleMoments0", momentExtent);
 
 	auto& seed = builder.AllocParameters<ExposureDownsampleSceneCS>();
-	seed->SceneColor = builder.CreateSRV(sceneColor);
-	seed->LuminanceMomentsOutput = builder.CreateUAV(moments);
+	seed->SceneColor = sceneColor;
+	seed->LuminanceMomentsOutput = moments;
 	builder.Dispatch<ExposureDownsampleSceneCS>(seed, GetDownsampleGroups(momentExtent), queue);
 
 	for (std::uint32_t level = 1u; momentExtent.Width > 1u || momentExtent.Height > 1u; ++level)
@@ -73,8 +72,8 @@ FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraphBuilder& builder, 
 		momentExtent = NextMomentExtent(momentExtent);
 		const auto next = CreateExposureMomentTexture(builder, "ExposureDownsampleMoments" + std::to_string(level), momentExtent);
 		auto& reduce = builder.AllocParameters<ExposureDownsampleTextureCS>();
-		reduce->LuminanceMomentsInput = builder.CreateSRV(moments);
-		reduce->LuminanceMomentsOutput = builder.CreateUAV(next);
+		reduce->LuminanceMomentsInput = moments;
+		reduce->LuminanceMomentsOutput = next;
 		builder.Dispatch<ExposureDownsampleTextureCS>(reduce, GetDownsampleGroups(momentExtent), queue);
 		moments = next;
 	}

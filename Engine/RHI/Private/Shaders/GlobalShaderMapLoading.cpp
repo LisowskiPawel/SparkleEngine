@@ -1,45 +1,36 @@
 #include "Shaders/GlobalShaderMap.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
-#include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Files/MappedFile.h"
 
 #include <format>
 #include <string>
 
 GlobalShaderMap GlobalShaderMap::Open(const std::filesystem::path& path, const CookedShaderLibrary& library)
 {
-	std::vector<std::uint8_t> fileBytes;
-	std::string error;
-	if (!Files::TryReadAllBytes(path, fileBytes, error))
-	{
-		throw Diagnostics::Error(error);
-	}
-
+	const Files::MappedFile file(path);
 	GlobalShaderMap map;
-	map.ReadRecords(fileBytes, path, library);
-	map.ValidateEntries(library);
-	return map;
-}
-
-void GlobalShaderMap::ReadRecords(std::span<const std::uint8_t> fileBytes, const std::filesystem::path& path, const CookedShaderLibrary& library)
-{
-	Files::BinarySpanReader reader(fileBytes);
-	m_header = reader.Read<decltype(m_header)>();
-	if (!m_header.HasExpectedLayout())
+	Files::BinarySpanReader reader(file.GetBytes());
+	const auto header = reader.Read<GlobalShaderMapHeader>();
+	if (!header.HasExpectedLayout())
 	{
 		throw Diagnostics::Error(std::format("Invalid global shader map header in '{}'.", path.string()));
 	}
-	if (m_header.PublicationHash == 0 || m_header.PublicationHash != library.GetPublicationHash())
+	if (header.PublicationHash == 0 || header.PublicationHash != library.GetPublicationHash())
 	{
 		throw Diagnostics::Error("Global shader map and cooked shader library do not belong to the same publication.");
 	}
 
-	m_entries = reader.ReadArray<decltype(m_entries)::value_type>(m_header.EntryCount);
-	m_reflectionRecords = reader.ReadArray<decltype(m_reflectionRecords)::value_type>(m_header.ReflectionRecordCount);
-	m_resourceBindings = reader.ReadArray<decltype(m_resourceBindings)::value_type>(m_header.ResourceBindingRecordCount);
-	m_stringTable = reader.ReadArray<decltype(m_stringTable)::value_type>(m_header.StringTableSizeInBytes);
-	if (reader.GetRemainingByteCount() != 0)
+	if (MeasureGlobalShaderMap(header) != file.GetBytes().size())
 	{
-		throw Diagnostics::Error(std::format("Global shader map '{}' contains trailing bytes.", path.string()));
+		throw Diagnostics::Error(std::format("Global shader map '{}' does not match its declared byte count.", path.string()));
 	}
+
+	map.m_publicationHash = header.PublicationHash;
+	map.m_entries = reader.ReadArray<GlobalShaderMapEntry>(header.EntryCount);
+	map.m_reflectionRecords = reader.ReadArray<CookedShaderReflectionRecord>(header.ReflectionRecordCount);
+	map.m_resourceBindings = reader.ReadArray<CookedShaderResourceBindingRecord>(header.ResourceBindingRecordCount);
+	map.m_stringTable = reader.ReadArray<std::uint8_t>(header.StringTableSizeInBytes);
+	map.ValidateEntries(library);
+	return map;
 }

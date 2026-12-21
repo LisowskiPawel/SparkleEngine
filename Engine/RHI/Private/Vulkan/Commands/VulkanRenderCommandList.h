@@ -123,14 +123,8 @@ private:
 	static const CompiledBinding* FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept;
 	VkBuffer ResolveBuffer(RhiGpuVirtualAddress gpuAddress) const noexcept;
 	bool ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
-	void RecordBufferTransition(
-		const VulkanRecordingResource& resource,
-		const VulkanResourceStateMapping& sourceState,
-		const VulkanResourceStateMapping& destinationState) noexcept;
-	void RecordImageTransition(
-		const VulkanRecordingResource& resource,
-		const VulkanResourceStateMapping& sourceState,
-		const VulkanResourceStateMapping& destinationState) noexcept;
+	void RecordBufferTransition(const VulkanRecordingResource& resource, const VulkanResourceStateMapping& sourceState, const VulkanResourceStateMapping& destinationState) noexcept;
+	void RecordImageTransition(const VulkanRecordingResource& resource, const VulkanResourceStateMapping& sourceState, const VulkanResourceStateMapping& destinationState) noexcept;
 	VkDeviceAddress ResolveRayTracingBufferAddress(const RhiRayTracingBufferBinding& binding) const noexcept;
 	bool ResolveAddress(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept;
 	void WriteAccelerationStructureBinding(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiResourceHandle resource) noexcept;

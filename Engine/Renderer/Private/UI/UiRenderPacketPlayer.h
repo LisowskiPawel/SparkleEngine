@@ -4,7 +4,6 @@
 
 #include "Renderer/Public/UI/UiRenderPacket.h"
 
-#include <cstddef>
 #include <memory>
 
 class RenderCommandList;
@@ -32,8 +31,7 @@ private:
 	void QueueTextureRelease(UiTextureHandle handle) noexcept;
 	ImTextureData* FindTexture(UiTextureHandle handle) const noexcept;
 	void RetireReleasedTextures() noexcept;
-	void PrepareDrawLists(std::size_t drawListCount);
-	void CopyDrawList(const UiRenderPacket& packet, const UiDrawList& packetList, std::size_t drawListIndex, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId);
+	void PrepareGeometry(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId);
 	void PrepareDrawData(const UiRenderPacket& packet);
 
 	std::unique_ptr<PlaybackStorage> m_storage;

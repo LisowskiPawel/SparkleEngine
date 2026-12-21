@@ -140,36 +140,6 @@ public:
 	RhiResourceHandle ResolveResource(FrameGraphTextureHandle handle) const noexcept;
 	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphTextureHandle handle) const noexcept;
 
-	template <typename TValue = void> ShaderTexture2D<TValue> CreateSRV(FrameGraphTextureHandle handle) const noexcept
-	{
-		ShaderTexture2D<TValue> field;
-		field = handle;
-		return field;
-	}
-
-	template <typename TValue = void> ShaderBuffer<TValue> CreateSRV(FrameGraphBufferHandle handle) const noexcept
-	{
-		ShaderBuffer<TValue> field;
-		field = handle;
-		return field;
-	}
-
-	template <typename TValue = void> ShaderRWTexture2D<TValue> CreateUAV(FrameGraphTextureHandle handle) const noexcept
-	{
-		ShaderRWTexture2D<TValue> field;
-		field = handle;
-		return field;
-	}
-
-	template <typename TValue = void> ShaderRWBuffer<TValue> CreateUAV(FrameGraphBufferHandle handle) const noexcept
-	{
-		ShaderRWBuffer<TValue> field;
-		field = handle;
-		return field;
-	}
-
-	ShaderAccelerationStructure CreateAccelerationStructureBinding(FrameGraphAccelerationStructureHandle handle) const noexcept;
-
 	FrameGraphRasterPass BuildRasterPass(const PassParameterSet& parameters, const RasterPassRenderState& renderState) const;
 
 private:

@@ -1,4 +1,3 @@
-#include "../../../PCH.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignal.h"
 
 #include "Frame/RenderFrame.h"
@@ -12,19 +11,18 @@
 #include <array>
 #include "RayTracing/Effects/Shadows/RayTracedShadowPassData.h"
 #include "RayTracing/RayTracingMaterialPass.h"
-#include "Scene/RayTracing/RenderRayTracingScene.h"
 #include "ShaderData/SceneShaderParameters.h"
 
 template <typename TShader> static auto& BuildDirectShadowSignalParameters(FrameGraphBuilder& builder, const RenderFrame& frame, const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<TShader>();
-	parameters->ShadowVisibilitySignal = builder.CreateUAV(resources.Transient.ShadowVisibilitySignal);
-	parameters->CurrentReservoirSample = builder.CreateSRV(resources.History.DirectLightReservoir.Sample.Current);
-	parameters->CurrentReservoirWeight = builder.CreateSRV(resources.History.DirectLightReservoir.Weight.Current);
-	parameters->SceneDepth = builder.CreateSRV(resources.Transient.Scene.SceneDepth);
-	parameters->GBufferWorldNormal = builder.CreateSRV(resources.Transient.GBuffer.WorldNormal);
+	parameters->ShadowVisibilitySignal = resources.Transient.ShadowVisibilitySignal;
+	parameters->CurrentReservoirSample = resources.History.DirectLightReservoir.Sample.Current;
+	parameters->CurrentReservoirWeight = resources.History.DirectLightReservoir.Weight.Current;
+	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
+	parameters->GBufferWorldNormal = resources.Transient.GBuffer.WorldNormal;
 
-	BindSceneShaderParameters(builder, frame, parameters, resources);
+	BindSceneShaderParameters(frame, parameters, resources);
 	BindRayTracedShadowParameters(frame.PreparedScene, parameters);
 
 	return parameters;
@@ -44,10 +42,10 @@ void AddDirectShadowSignalPass(FrameGraphBuilder& builder, const RenderFrame& fr
 	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);
 
 	AddRayTracingMaterialPass<DirectShadowSignalCS, DirectShadowSignalRGS>(
-	    builder,
-	    "DirectShadowSignal",
-	    rayTracingScene,
-	    ComputeDispatchDesc{groupCountX, groupCountY, 1u},
-	    RayTracingDispatchDimensions{.Width = sceneExtent.Width, .Height = sceneExtent.Height, .Depth = 1u},
-	    [&]<typename TShader>() -> auto& { return BuildDirectShadowSignalParameters<TShader>(builder, frame, resources); });
+		builder,
+		"DirectShadowSignal",
+		rayTracingScene,
+		ComputeDispatchDesc{groupCountX, groupCountY, 1u},
+		RayTracingDispatchDimensions{.Width = sceneExtent.Width, .Height = sceneExtent.Height, .Depth = 1u},
+		[&]<typename TShader>() -> auto& { return BuildDirectShadowSignalParameters<TShader>(builder, frame, resources); });
 }

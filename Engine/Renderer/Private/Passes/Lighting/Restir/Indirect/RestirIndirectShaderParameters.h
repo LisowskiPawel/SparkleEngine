@@ -4,19 +4,18 @@
 #include "RayTracing/Effects/RestirLighting/RestirIndirectLightingCVars.h"
 #include "Frame/RenderFrame.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "RayTracing/Effects/Shadows/RayTracedShadowPassData.h"
 #include "ShaderData/SceneShaderParameters.h"
 
 template <typename TParameters> void BindRestirIndirectParameters(
-	FrameGraphBuilder& builder, const RenderFrame& frame, TParameters& parameters, const RenderFrameGraphResources& resources)
+	const RenderFrame& frame, TParameters& parameters, const RenderFrameGraphResources& resources)
 {
-	parameters->GBufferBaseColor = builder.CreateSRV(resources.Transient.GBuffer.BaseColor);
-	parameters->GBufferWorldNormal = builder.CreateSRV(resources.Transient.GBuffer.WorldNormal);
-	parameters->GBufferMaterial = builder.CreateSRV(resources.Transient.GBuffer.Material);
-	parameters->SceneDepth = builder.CreateSRV(resources.Transient.Scene.SceneDepth);
+	parameters->GBufferBaseColor = resources.Transient.GBuffer.BaseColor;
+	parameters->GBufferWorldNormal = resources.Transient.GBuffer.WorldNormal;
+	parameters->GBufferMaterial = resources.Transient.GBuffer.Material;
+	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
 
-	BindSceneShaderParameters(builder, frame, parameters, resources);
+	BindSceneShaderParameters(frame, parameters, resources);
 	BindRayTracedShadowParameters(frame.PreparedScene, parameters);
 
 	const auto& gbuffer = resources.Transient.GBuffer;

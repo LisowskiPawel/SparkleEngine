@@ -1,4 +1,3 @@
-#include "../../../PCH.h"
 #include "Passes/PostProcessing/Exposure/ExposureAdaptation.h"
 
 #include "Frame/RenderFrame.h"
@@ -11,10 +10,10 @@
 void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& frame, FrameGraphTextureHandle luminanceMoments, const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<ExposureCS>();
-	parameters->LuminanceMoments = builder.CreateSRV(luminanceMoments);
-	parameters->PreviousExposureTexture = builder.CreateSRV(resources.History.Exposure.Previous);
-	parameters->ExposureHistoryTexture = builder.CreateUAV(resources.History.Exposure.Current);
-	parameters->ExposureTexture = builder.CreateUAV(resources.Transient.Exposure);
+	parameters->LuminanceMoments = luminanceMoments;
+	parameters->PreviousExposureTexture = resources.History.Exposure.Previous;
+	parameters->ExposureHistoryTexture = resources.History.Exposure.Current;
+	parameters->ExposureTexture = resources.Transient.Exposure;
 
 	parameters->ExposureMode = static_cast<std::uint32_t>(frame.View.displaySettings.ExposureMode);
 	parameters->ExposureHistoryValid = builder.IsTextureHistoryValid(resources.History.Exposure) ? 1u : 0u;

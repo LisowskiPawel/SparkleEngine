@@ -31,16 +31,6 @@ struct UiDrawCommand final
 	UiDrawCommandKind Kind = UiDrawCommandKind::Draw;
 };
 
-struct UiDrawList final
-{
-	std::uint32_t VertexOffset = 0;
-	std::uint32_t VertexCount = 0;
-	std::uint32_t IndexOffset = 0;
-	std::uint32_t IndexCount = 0;
-	std::uint32_t CommandOffset = 0;
-	std::uint32_t CommandCount = 0;
-};
-
 struct UiTextureUpload final
 {
 	UiTextureHandle Texture;
@@ -50,25 +40,16 @@ struct UiTextureUpload final
 	std::uint32_t PixelCount = 0;
 };
 
-enum class UiPresentationMode : std::uint8_t
-{
-	None,
-	Viewport,
-	HostOverlay
-};
-
 struct SPARKLE_RENDERER_API UiRenderPacket final
 {
 	std::uint64_t UiFrameId = 0;
 	std::uint64_t ViewportGeneration = 0;
-	UiPresentationMode PresentationMode = UiPresentationMode::None;
 	std::array<float, 2> DisplayPosition = {};
 	std::array<float, 2> DisplaySize = {};
 	std::array<float, 2> FramebufferScale = {1.0f, 1.0f};
 	std::vector<UiDrawVertex> Vertices;
 	std::vector<std::uint32_t> Indices;
 	std::vector<UiDrawCommand> Commands;
-	std::vector<UiDrawList> DrawLists;
 	std::vector<std::byte> TexturePixels;
 	std::vector<UiTextureUpload> TextureUploads;
 	std::vector<UiTextureHandle> TextureReleases;

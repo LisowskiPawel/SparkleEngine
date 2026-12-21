@@ -1,4 +1,3 @@
-#include "../../../PCH.h"
 #include "Passes/Presentation/Upscaling/LinearUpscale.h"
 
 #include "Core/Public/Math/MathUtils.h"
@@ -9,13 +8,14 @@
 void AddLinearUpscalePass(FrameGraphBuilder& builder, FrameGraphTextureHandle inputColor, FrameGraphTextureHandle outputColor, RenderViewportExtent outputExtent)
 {
 	auto& parameters = builder.AllocParameters<LinearUpscaleCS>();
-	parameters->ScalingInputColor = builder.CreateSRV(inputColor);
-	parameters->ScalingOutputColor = builder.CreateUAV(outputColor);
+	parameters->ScalingInputColor = inputColor;
+	parameters->ScalingOutputColor = outputColor;
 
 	parameters->SamplerLinearClamp = RhiSamplerDesc{
-	    .MinMagFilter = RhiSamplerMinMagFilter::Linear,
-	    .MipFilter = RhiSamplerMipFilter::Linear,
-	    .Address = MakeRhiSamplerAddressModes(RhiSamplerAddressMode::Clamp)};
+		.MinMagFilter = RhiSamplerMinMagFilter::Linear,
+		.MipFilter = RhiSamplerMipFilter::Linear,
+		.Address = MakeRhiSamplerAddressModes(RhiSamplerAddressMode::Clamp)
+	};
 
 	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(outputExtent.Width, 8u);
 	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(outputExtent.Height, 8u);

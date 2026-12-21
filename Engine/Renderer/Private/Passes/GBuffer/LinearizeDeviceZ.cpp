@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Passes/GBuffer/LinearizeDeviceZ.h"
 
 #include "Frame/RenderFrame.h"
@@ -11,8 +10,8 @@
 void AddLinearizeDeviceZPass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<SceneDepthCS>();
-	parameters->GBufferDeviceZ = builder.CreateSRV(resources.Transient.GBuffer.DeviceZ);
-	parameters->SceneDepth = builder.CreateUAV(resources.Transient.Scene.SceneDepth);
+	parameters->GBufferDeviceZ = resources.Transient.GBuffer.DeviceZ;
+	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
 	parameters->ViewCamera = frame.View.cameraUniform;
 
 	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);

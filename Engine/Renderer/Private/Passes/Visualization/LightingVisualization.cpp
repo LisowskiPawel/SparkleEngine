@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "Passes/Visualization/LightingVisualization.h"
 
 #include "Frame/RenderFrame.h"
@@ -12,14 +11,14 @@ void AddLightingVisualizationPass(FrameGraphBuilder& builder, const RenderFrame&
 {
 	const auto& lighting = resources.Transient.Lighting;
 	auto& parameters = builder.AllocParameters<LightingVisualizationCS>();
-	parameters->SceneColor = builder.CreateUAV(resources.Transient.Scene.SceneColor);
-	parameters->GBufferBaseColor = builder.CreateSRV(resources.Transient.GBuffer.BaseColor);
-	parameters->DirectDiffuse = builder.CreateSRV(lighting.DirectDiffuse);
-	parameters->DirectSpecular = builder.CreateSRV(lighting.DirectSpecular);
-	parameters->DirectSubsurface = builder.CreateSRV(lighting.DirectSubsurface);
-	parameters->IndirectDiffuse = builder.CreateSRV(lighting.IndirectDiffuse);
-	parameters->IndirectSpecular = builder.CreateSRV(lighting.IndirectSpecular);
-	BindSceneShaderParameters(builder, frame, parameters, resources);
+	parameters->SceneColor = resources.Transient.Scene.SceneColor;
+	parameters->GBufferBaseColor = resources.Transient.GBuffer.BaseColor;
+	parameters->DirectDiffuse = lighting.DirectDiffuse;
+	parameters->DirectSpecular = lighting.DirectSpecular;
+	parameters->DirectSubsurface = lighting.DirectSubsurface;
+	parameters->IndirectDiffuse = lighting.IndirectDiffuse;
+	parameters->IndirectSpecular = lighting.IndirectSpecular;
+	BindSceneShaderParameters(frame, parameters, resources);
 
 	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
 	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);

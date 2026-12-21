@@ -23,13 +23,6 @@ FrameGraph::~FrameGraph()
 	ReleaseTextureHistories();
 }
 
-ShaderAccelerationStructure FrameGraph::CreateAccelerationStructureBinding(FrameGraphAccelerationStructureHandle handle) const noexcept
-{
-	ShaderAccelerationStructure field;
-	field = handle;
-	return field;
-}
-
 const FrameGraphPlan& FrameGraph::Compile()
 {
 	PrepareTextureHistories(m_compiledPlan);

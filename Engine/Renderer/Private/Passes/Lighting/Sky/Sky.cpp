@@ -1,4 +1,3 @@
-#include "../../../PCH.h"
 #include "Passes/Lighting/Sky/Sky.h"
 
 #include "Frame/RenderFrame.h"
@@ -17,9 +16,9 @@ void AddSkyPass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderView
 		return;
 	}
 	auto& parameters = builder.AllocParameters<SkyCS>();
-	parameters->SceneColor = builder.CreateUAV(resources.Transient.Scene.SceneColor);
-	parameters->SceneDepth = builder.CreateSRV(resources.Transient.Scene.SceneDepth);
-	BindSceneShaderParameters(builder, frame, parameters, resources);
+	parameters->SceneColor = resources.Transient.Scene.SceneColor;
+	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
+	BindSceneShaderParameters(frame, parameters, resources);
 
 	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
 	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);

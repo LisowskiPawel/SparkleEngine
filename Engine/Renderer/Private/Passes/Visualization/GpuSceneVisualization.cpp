@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "Passes/Visualization/GpuSceneVisualization.h"
 
 #include "Core/Public/Math/MathUtils.h"
@@ -9,8 +8,8 @@
 void AddGpuSceneVisualizationPass(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<GpuSceneVisualizationCS>();
-	parameters->SceneColor = builder.CreateUAV(resources.Transient.Scene.SceneColor);
-	parameters->GBufferInstanceIdentity = builder.CreateSRV(resources.Transient.GBuffer.InstanceIdentity);
+	parameters->SceneColor = resources.Transient.Scene.SceneColor;
+	parameters->GBufferInstanceIdentity = resources.Transient.GBuffer.InstanceIdentity;
 
 	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
 	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);

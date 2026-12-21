@@ -17,7 +17,6 @@ class RhiRecordingResourceLifetime;
 class D3D12DescriptorHeapManager;
 class D3D12UploadService;
 class D3D12BackBufferPresentation;
-template <typename Implementation> class RhiPresentationServiceAdapter;
 class D3D12CommandRecordingContext;
 class D3D12ImGuiBackend;
 class D3D12InteropService;
@@ -81,7 +80,7 @@ private:
 	RhiRecordingResourceLifetime* BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept;
 
 	std::unique_ptr<D3D12InteropService> m_interopService;
-	std::unique_ptr<RhiPresentationServiceAdapter<D3D12BackBufferPresentation>> m_presentationService;
+	std::unique_ptr<D3D12BackBufferPresentation> m_presentationService;
 	std::unique_ptr<RhiPipelineService> m_pipelineService;
 	std::unique_ptr<D3D12ResourceService> m_resourceService;
 	std::unique_ptr<D3D12UploadService> m_uploadService;

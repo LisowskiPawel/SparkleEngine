@@ -1,4 +1,3 @@
-#include "D3D12/D3D12PCH.h"
 #include "Commands/RenderCommandList.h"
 #include "D3D12/SwapChain/D3D12BackBufferPresentation.h"
 
@@ -9,10 +8,10 @@
 #include "D3D12/Commands/D3D12CommandRecordingContext.h"
 
 D3D12BackBufferPresentation::D3D12BackBufferPresentation(D3D12Rhi& rhi, D3D12SwapChain& swapChain, D3D12DescriptorService& descriptors, D3D12ResourceService& resources) noexcept :
-    m_rhi(&rhi),
-    m_swapChain(&swapChain),
-    m_descriptorService(&descriptors),
-    m_resourceService(&resources)
+	m_rhi(&rhi),
+	m_swapChain(&swapChain),
+	m_descriptorService(&descriptors),
+	m_resourceService(&resources)
 {
 }
 
@@ -47,34 +46,19 @@ RhiResourceHandle D3D12BackBufferPresentation::GetBackBufferResource() const noe
 	return RhiResourceHandle{m_swapChain->GetCurrentResource()};
 }
 
-RhiCpuDescriptorHandle D3D12BackBufferPresentation::BindBackBuffer(RenderCommandList& commandList) noexcept
+void D3D12BackBufferPresentation::RecordBeginPresentPass(RhiClearColorView clearColor) noexcept
 {
-	RhiResourceHandle presentTexture{m_swapChain->GetCurrentResource()};
-	commandList.TransitionResource(presentTexture, ResourceState::Present, ResourceState::RenderTarget);
+	RenderCommandList& commandList = GetGraphicsCommandList();
+	commandList.TransitionResource(GetBackBufferResource(), ResourceState::Present, ResourceState::RenderTarget);
 	m_descriptorService->BindGlobalDescriptorState(commandList);
 
 	const RhiCpuDescriptorHandle renderTargetView = GetBackBufferRenderTargetView();
 	commandList.SetRenderTarget(renderTargetView);
-
-	return renderTargetView;
-}
-
-void D3D12BackBufferPresentation::BeginPresentRenderPass(RhiClearColorView clearColor) noexcept
-{
-	RenderCommandList& commandList = GetGraphicsCommandList();
-	const RhiCpuDescriptorHandle renderTargetView = BindBackBuffer(commandList);
 	commandList.ClearRenderTarget(renderTargetView, clearColor);
 }
 
-void D3D12BackBufferPresentation::BeginPresentOverlayPass() noexcept
+void D3D12BackBufferPresentation::RecordEndPresentPass() noexcept
 {
 	RenderCommandList& commandList = GetGraphicsCommandList();
-	(void) BindBackBuffer(commandList);
-}
-
-void D3D12BackBufferPresentation::EndPresentRenderPass() noexcept
-{
-	RhiResourceHandle presentTexture{m_swapChain->GetCurrentResource()};
-	RenderCommandList& commandList = GetGraphicsCommandList();
-	commandList.TransitionResource(presentTexture, ResourceState::RenderTarget, ResourceState::Present);
+	commandList.TransitionResource(GetBackBufferResource(), ResourceState::RenderTarget, ResourceState::Present);
 }

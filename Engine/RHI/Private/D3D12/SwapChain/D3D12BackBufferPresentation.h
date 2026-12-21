@@ -10,27 +10,20 @@ class D3D12ResourceService;
 class D3D12CommandRecordingContext;
 class D3D12RenderCommandList;
 
-class D3D12BackBufferPresentation final
+class D3D12BackBufferPresentation final : public RhiPresentationService
 {
 public:
 	D3D12BackBufferPresentation(D3D12Rhi& rhi, D3D12SwapChain& swapChain, D3D12DescriptorService& descriptors, D3D12ResourceService& resources) noexcept;
-	D3D12BackBufferPresentation(const D3D12BackBufferPresentation&) = delete;
-	D3D12BackBufferPresentation& operator=(const D3D12BackBufferPresentation&) = delete;
-	D3D12BackBufferPresentation(D3D12BackBufferPresentation&&) = delete;
-	D3D12BackBufferPresentation& operator=(D3D12BackBufferPresentation&&) = delete;
-
 	void SetCommandRecordingContext(D3D12CommandRecordingContext& context) noexcept;
 
-	RhiViewport GetBackBufferViewport() const noexcept;
-	RhiRect GetBackBufferScissorRect() const noexcept;
-	RhiCpuDescriptorHandle GetBackBufferRenderTargetView() const noexcept;
-	RhiResourceHandle GetBackBufferResource() const noexcept;
-	void BeginPresentRenderPass(RhiClearColorView clearColor) noexcept;
-	void BeginPresentOverlayPass() noexcept;
-	void EndPresentRenderPass() noexcept;
+	RhiViewport GetBackBufferViewport() const noexcept override;
+	RhiRect GetBackBufferScissorRect() const noexcept override;
+	RhiCpuDescriptorHandle GetBackBufferRenderTargetView() const noexcept override;
+	RhiResourceHandle GetBackBufferResource() const noexcept override;
 
 private:
-	RhiCpuDescriptorHandle BindBackBuffer(RenderCommandList& commandList) noexcept;
+	void RecordBeginPresentPass(RhiClearColorView clearColor) noexcept override;
+	void RecordEndPresentPass() noexcept override;
 	RenderCommandList& GetGraphicsCommandList() noexcept;
 
 	D3D12Rhi* m_rhi;

@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "Passes/Visualization/GBufferVisualization.h"
 
 #include "Frame/RenderFrame.h"
@@ -13,13 +12,13 @@ void AddGBufferVisualizationPass(FrameGraphBuilder& builder, const RenderFrame& 
 	const GBufferRenderTargets& gbuffer = resources.Transient.GBuffer;
 
 	auto& parameters = builder.AllocParameters<GBufferVisualizationCS>();
-	parameters->SceneColor = builder.CreateUAV(resources.Transient.Scene.SceneColor);
-	parameters->GBufferBaseColor = builder.CreateSRV(gbuffer.BaseColor);
-	parameters->GBufferWorldNormal = builder.CreateSRV(gbuffer.WorldNormal);
-	parameters->GBufferWorldTangent = builder.CreateSRV(gbuffer.WorldTangent);
-	parameters->GBufferMaterial = builder.CreateSRV(gbuffer.Material);
-	parameters->GBufferEmissive = builder.CreateSRV(gbuffer.Emissive);
-	parameters->GBufferSubsurface = builder.CreateSRV(gbuffer.Subsurface);
+	parameters->SceneColor = resources.Transient.Scene.SceneColor;
+	parameters->GBufferBaseColor = gbuffer.BaseColor;
+	parameters->GBufferWorldNormal = gbuffer.WorldNormal;
+	parameters->GBufferWorldTangent = gbuffer.WorldTangent;
+	parameters->GBufferMaterial = gbuffer.Material;
+	parameters->GBufferEmissive = gbuffer.Emissive;
+	parameters->GBufferSubsurface = gbuffer.Subsurface;
 
 	parameters->View = frame.View.uniform;
 

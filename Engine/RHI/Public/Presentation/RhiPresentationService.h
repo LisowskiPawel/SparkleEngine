@@ -19,10 +19,15 @@ public:
 	virtual RhiRect GetBackBufferScissorRect() const noexcept = 0;
 	virtual RhiCpuDescriptorHandle GetBackBufferRenderTargetView() const noexcept = 0;
 	virtual RhiResourceHandle GetBackBufferResource() const noexcept = 0;
-	virtual void BeginPresentRenderPass(RhiClearColorView clearColor) noexcept = 0;
-	virtual void BeginPresentOverlayPass() noexcept = 0;
-	virtual void EndPresentRenderPass() noexcept = 0;
+	void BeginPresentRenderPass(RhiClearColorView clearColor) noexcept;
+	void EndPresentRenderPass() noexcept;
 
 protected:
 	RhiPresentationService() noexcept = default;
+
+private:
+	virtual void RecordBeginPresentPass(RhiClearColorView clearColor) noexcept = 0;
+	virtual void RecordEndPresentPass() noexcept = 0;
+
+	bool m_bRendering = false;
 };

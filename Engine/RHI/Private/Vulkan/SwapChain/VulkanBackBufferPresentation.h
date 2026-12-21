@@ -15,33 +15,25 @@ class VulkanResourceService;
 class VulkanCommandRecordingContext;
 class VulkanRenderCommandList;
 
-class VulkanBackBufferPresentation final
+class VulkanBackBufferPresentation final : public RhiPresentationService
 {
 public:
 	VulkanBackBufferPresentation(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors, VulkanResourceService& resources, const std::uint32_t& frameIndex) noexcept;
-	VulkanBackBufferPresentation(const VulkanBackBufferPresentation&) = delete;
-	VulkanBackBufferPresentation& operator=(const VulkanBackBufferPresentation&) = delete;
-	VulkanBackBufferPresentation(VulkanBackBufferPresentation&&) = delete;
-	VulkanBackBufferPresentation& operator=(VulkanBackBufferPresentation&&) = delete;
-
 	void SetCommandRecordingContext(VulkanCommandRecordingContext& context) noexcept;
 	void RebuildSwapChainBackBufferViews() noexcept;
 	void PrepareCurrentBackBufferForPresentation(VulkanRenderCommandList& commandList) noexcept;
 	void TransitionCurrentBackBuffer(VkCommandBuffer commandBuffer, ResourceState newState) noexcept;
 
-	RhiViewport GetBackBufferViewport() const noexcept;
-	RhiRect GetBackBufferScissorRect() const noexcept;
-	RhiCpuDescriptorHandle GetBackBufferRenderTargetView() const noexcept;
-	RhiResourceHandle GetBackBufferResource() const noexcept;
-	void BeginPresentRenderPass(RhiClearColorView clearColor) noexcept;
-	void BeginPresentOverlayPass() noexcept;
-	void EndPresentRenderPass() noexcept;
+	RhiViewport GetBackBufferViewport() const noexcept override;
+	RhiRect GetBackBufferScissorRect() const noexcept override;
+	RhiCpuDescriptorHandle GetBackBufferRenderTargetView() const noexcept override;
+	RhiResourceHandle GetBackBufferResource() const noexcept override;
 
 private:
 	RhiResourceViewHandle GetCurrentBackBufferViewHandle() const noexcept;
 	VulkanRenderCommandList& PrepareBackBufferRendering() noexcept;
-	void BeginCurrentBackBufferRendering(const float* clearColor, bool bClear) noexcept;
-	void EndCurrentBackBufferRendering() noexcept;
+	void RecordBeginPresentPass(RhiClearColorView clearColor) noexcept override;
+	void RecordEndPresentPass() noexcept override;
 	RenderCommandList& GetGraphicsCommandList() noexcept;
 
 	VulkanSwapChain* m_swapChain;

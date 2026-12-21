@@ -2,7 +2,7 @@
 #include "Shaders/ShaderMapRanges.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
-#include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Files/MappedFile.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Hash/HashUtils.h"
 
@@ -14,39 +14,30 @@ using ShaderMapRanges::ContainsCode;
 
 CookedShaderLibrary CookedShaderLibrary::Open(const std::filesystem::path& path)
 {
-	std::vector<std::uint8_t> fileBytes;
-	std::string error;
-	if (!Files::TryReadAllBytes(path, fileBytes, error))
-	{
-		throw Diagnostics::Error(error);
-	}
-
+	const Files::MappedFile file(path);
 	CookedShaderLibrary library;
-	library.ReadRecords(fileBytes, path);
-	library.ValidateCodeRecords();
-	return library;
-}
-
-void CookedShaderLibrary::ReadRecords(std::span<const std::uint8_t> fileBytes, const std::filesystem::path& path)
-{
-	Files::BinarySpanReader reader(fileBytes);
-	m_header = reader.Read<decltype(m_header)>();
-	if (m_header.Magic != kCookedShaderLibraryMagic)
+	Files::BinarySpanReader reader(file.GetBytes());
+	const auto header = reader.Read<CookedShaderLibraryHeader>();
+	if (header.Magic != kCookedShaderLibraryMagic)
 	{
 		throw Diagnostics::Error(std::format("Invalid cooked shader library header in '{}'.", path.string()));
 	}
 
-	if (m_header.PublicationHash == 0)
+	if (header.PublicationHash == 0)
 	{
 		throw Diagnostics::Error("Cooked shader library has no publication identity.");
 	}
 
-	m_records = reader.ReadArray<decltype(m_records)::value_type>(m_header.RecordCount);
-	m_codeBlob = reader.ReadArray<decltype(m_codeBlob)::value_type>(m_header.CodeBlobSizeInBytes);
-	if (reader.GetRemainingByteCount() != 0)
+	if (MeasureCookedShaderLibrary(header) != file.GetBytes().size())
 	{
-		throw Diagnostics::Error(std::format("Cooked shader library '{}' contains trailing bytes.", path.string()));
+		throw Diagnostics::Error(std::format("Cooked shader library '{}' does not match its declared byte count.", path.string()));
 	}
+
+	library.m_publicationHash = header.PublicationHash;
+	library.m_records = reader.ReadArray<CookedShaderCodeRecord>(header.RecordCount);
+	library.m_codeBlob = reader.ReadArray<std::uint8_t>(header.CodeBlobSizeInBytes);
+	library.ValidateCodeRecords();
+	return library;
 }
 
 void CookedShaderLibrary::ValidateCodeRecords() const

@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Passes/GBuffer/SkyMotionVector.h"
 
 #include "Frame/RenderFrame.h"
@@ -18,8 +17,8 @@ void AddSkyMotionVectorPass(FrameGraphBuilder& builder, const RenderFrame& frame
 	const GBufferRenderTargets& targets = resources.Transient.GBuffer;
 
 	auto& parameters = builder.AllocParameters<SkyMotionVectorCS>();
-	parameters->GBufferDeviceZ = builder.CreateSRV(targets.DeviceZ);
-	parameters->GBufferMotionVector = builder.CreateUAV(targets.MotionVector);
+	parameters->GBufferDeviceZ = targets.DeviceZ;
+	parameters->GBufferMotionVector = targets.MotionVector;
 
 	parameters->View = frame.View.uniform;
 	parameters->ViewCamera = frame.View.cameraUniform;

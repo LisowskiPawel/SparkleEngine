@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "UI/UiRenderPacketPlayer.h"
 
 #include "RHI/Public/UI/RhiImGuiRenderer.h"
@@ -6,7 +5,6 @@
 #include <imgui.h>
 
 #include <algorithm>
-#include <cstring>
 #include <limits>
 
 struct UiRenderPacketPlayer::PlaybackStorage final
@@ -18,15 +16,17 @@ struct UiRenderPacketPlayer::PlaybackStorage final
 		bool bPendingRelease = false;
 	};
 
-	std::vector<std::unique_ptr<ImDrawList>> DrawLists;
+	ImDrawList DrawList{nullptr};
 	std::vector<Texture> Textures;
 	ImVector<ImTextureData*> TextureUpdates;
 	ImDrawData DrawData;
 };
 
 UiRenderPacketPlayer::UiRenderPacketPlayer() :
-    m_storage(std::make_unique<PlaybackStorage>())
+	m_storage(std::make_unique<PlaybackStorage>())
 {
+	m_storage->DrawData.CmdLists.push_back(&m_storage->DrawList);
+	m_storage->DrawData.CmdListsCount = 1;
 }
 
 UiRenderPacketPlayer::~UiRenderPacketPlayer() noexcept = default;
@@ -57,12 +57,7 @@ void UiRenderPacketPlayer::Render(const UiRenderPacket& packet, UiTextureHandle 
 		return;
 	}
 
-	PrepareDrawLists(packet.DrawLists.size());
-	for (std::size_t drawListIndex = 0; drawListIndex < packet.DrawLists.size(); ++drawListIndex)
-	{
-		CopyDrawList(packet, packet.DrawLists[drawListIndex], drawListIndex, viewportTexture, viewportTextureId);
-	}
-
+	PrepareGeometry(packet, viewportTexture, viewportTextureId);
 	PrepareDrawData(packet);
 	renderer.RenderDrawData(commandList, &m_storage->DrawData);
 }
@@ -195,34 +190,25 @@ void UiRenderPacketPlayer::RetireReleasedTextures() noexcept
 	m_storage->TextureUpdates.resize(0);
 }
 
-void UiRenderPacketPlayer::PrepareDrawLists(std::size_t drawListCount)
+void UiRenderPacketPlayer::PrepareGeometry(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId)
 {
-	while (m_storage->DrawLists.size() < drawListCount)
-	{
-		m_storage->DrawLists.push_back(std::make_unique<ImDrawList>(nullptr));
-	}
-}
-
-void UiRenderPacketPlayer::CopyDrawList(const UiRenderPacket& packet, const UiDrawList& packetList, std::size_t drawListIndex, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId)
-{
-	ImDrawList& drawList = *m_storage->DrawLists[drawListIndex];
-	drawList.VtxBuffer.resize(packetList.VertexCount);
-	drawList.IdxBuffer.resize(packetList.IndexCount);
+	ImDrawList& drawList = m_storage->DrawList;
+	drawList.VtxBuffer.resize(static_cast<int>(packet.Vertices.size()));
+	drawList.IdxBuffer.resize(static_cast<int>(packet.Indices.size()));
 	drawList.CmdBuffer.resize(0);
-	drawList.CmdBuffer.reserve(packetList.CommandCount);
+	drawList.CmdBuffer.reserve(static_cast<int>(packet.Commands.size()));
 
-	for (std::uint32_t index = 0; index < packetList.VertexCount; ++index)
+	for (int index = 0; index < drawList.VtxBuffer.Size; ++index)
 	{
-		const UiDrawVertex& source = packet.Vertices[packetList.VertexOffset + index];
+		const UiDrawVertex& source = packet.Vertices[index];
 		drawList.VtxBuffer[index] = ImDrawVert{.pos = {source.Position[0], source.Position[1]}, .uv = {source.Uv[0], source.Uv[1]}, .col = source.Color};
 	}
-	for (std::uint32_t index = 0; index < packetList.IndexCount; ++index)
+	for (int index = 0; index < drawList.IdxBuffer.Size; ++index)
 	{
-		drawList.IdxBuffer[index] = static_cast<ImDrawIdx>(packet.Indices[packetList.IndexOffset + index]);
+		drawList.IdxBuffer[index] = static_cast<ImDrawIdx>(packet.Indices[index]);
 	}
-	for (std::uint32_t index = 0; index < packetList.CommandCount; ++index)
+	for (const UiDrawCommand& source : packet.Commands)
 	{
-		const UiDrawCommand& source = packet.Commands[packetList.CommandOffset + index];
 		ImDrawCmd command;
 		command.ClipRect = {source.ClipRect[0], source.ClipRect[1], source.ClipRect[2], source.ClipRect[3]};
 		command.ElemCount = source.ElementCount;
@@ -250,13 +236,6 @@ void UiRenderPacketPlayer::PrepareDrawData(const UiRenderPacket& packet)
 {
 	ImDrawData& drawData = m_storage->DrawData;
 	drawData.Valid = true;
-	drawData.CmdLists.clear();
-	drawData.CmdLists.reserve(static_cast<int>(packet.DrawLists.size()));
-	for (std::size_t index = 0; index < packet.DrawLists.size(); ++index)
-	{
-		drawData.CmdLists.push_back(m_storage->DrawLists[index].get());
-	}
-	drawData.CmdListsCount = static_cast<int>(packet.DrawLists.size());
 	drawData.TotalIdxCount = static_cast<int>(packet.Indices.size());
 	drawData.TotalVtxCount = static_cast<int>(packet.Vertices.size());
 	drawData.DisplayPos = {packet.DisplayPosition[0], packet.DisplayPosition[1]};

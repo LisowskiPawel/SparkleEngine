@@ -1,21 +1,15 @@
 #pragma once
 
 #include "Device/RenderHardwareInterface.h"
-#include "Vulkan/VulkanIncludes.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
-#include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
-#include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
-#include "RHI/Public/RayTracing/RhiTlasDesc.h"
-#include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <cstdint>
 #include <memory>
 
 class VulkanBackBufferPresentation;
-template <typename Implementation> class RhiPresentationServiceAdapter;
 class VulkanCommandRecordingContext;
 class VulkanUploadService;
 class VulkanRenderCommandList;
@@ -81,7 +75,7 @@ private:
 
 	std::unique_ptr<VulkanInteropService> m_interopService;
 	std::unique_ptr<RhiCaptureService> m_captureService;
-	std::unique_ptr<RhiPresentationServiceAdapter<VulkanBackBufferPresentation>> m_presentationService;
+	std::unique_ptr<VulkanBackBufferPresentation> m_presentationService;
 	std::unique_ptr<RhiPipelineService> m_pipelineService;
 	std::unique_ptr<VulkanResourceService> m_resourceService;
 	std::unique_ptr<VulkanRayTracingServices> m_rayTracingServices;

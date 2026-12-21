@@ -34,5 +34,6 @@ struct ImportedJoint
 struct ImportedSkeleton
 {
 	std::uint32_t sourceSkinIndex = 0;
+	DirectX::XMFLOAT4X4 skinReferenceToWorld = MathUtils::IdentityFloat4x4();
 	std::vector<ImportedJoint> joints;
 };

@@ -64,14 +64,8 @@ static void AppendTextureUpdates(UiRenderPacket& packet, const ImDrawData& drawD
 
 static void AppendDrawList(UiRenderPacket& packet, const ImDrawList& drawList)
 {
-	UiDrawList packetList{
-		.VertexOffset = static_cast<std::uint32_t>(packet.Vertices.size()),
-		.VertexCount = static_cast<std::uint32_t>(drawList.VtxBuffer.size()),
-		.IndexOffset = static_cast<std::uint32_t>(packet.Indices.size()),
-		.IndexCount = static_cast<std::uint32_t>(drawList.IdxBuffer.size()),
-		.CommandOffset = static_cast<std::uint32_t>(packet.Commands.size()),
-		.CommandCount = static_cast<std::uint32_t>(drawList.CmdBuffer.size())
-	};
+	const auto vertexBase = static_cast<std::int32_t>(packet.Vertices.size());
+	const auto indexBase = static_cast<std::uint32_t>(packet.Indices.size());
 
 	for (const ImDrawVert& vertex : drawList.VtxBuffer)
 	{
@@ -85,12 +79,11 @@ static void AppendDrawList(UiRenderPacket& packet, const ImDrawList& drawList)
 				.ClipRect = {command.ClipRect.x, command.ClipRect.y, command.ClipRect.z, command.ClipRect.w},
 				.TextureHandle = UiTextureHandle::Unpack(static_cast<std::uint64_t>(command.GetTexID())),
 				.ElementCount = command.ElemCount,
-				.IndexOffset = command.IdxOffset,
-				.VertexOffset = static_cast<std::int32_t>(command.VtxOffset),
+				.IndexOffset = indexBase + command.IdxOffset,
+				.VertexOffset = vertexBase + static_cast<std::int32_t>(command.VtxOffset),
 				.Kind = command.UserCallback == ImDrawCallback_ResetRenderState ? UiDrawCommandKind::ResetRenderState : UiDrawCommandKind::Draw
 			});
 	}
-	packet.DrawLists.push_back(packetList);
 }
 
 UiRenderPacket BuildViewportUiPacket(const ImDrawData& drawData, std::uint64_t viewportGeneration)
@@ -98,7 +91,6 @@ UiRenderPacket BuildViewportUiPacket(const ImDrawData& drawData, std::uint64_t v
 	UiRenderPacket packet{
 		.UiFrameId = static_cast<std::uint64_t>(ImGui::GetFrameCount()),
 		.ViewportGeneration = viewportGeneration,
-		.PresentationMode = UiPresentationMode::Viewport,
 		.DisplayPosition = {drawData.DisplayPos.x, drawData.DisplayPos.y},
 		.DisplaySize = {drawData.DisplaySize.x, drawData.DisplaySize.y},
 		.FramebufferScale = {drawData.FramebufferScale.x, drawData.FramebufferScale.y}
@@ -106,7 +98,6 @@ UiRenderPacket BuildViewportUiPacket(const ImDrawData& drawData, std::uint64_t v
 	AppendTextureUpdates(packet, drawData);
 	packet.Vertices.reserve(drawData.TotalVtxCount);
 	packet.Indices.reserve(drawData.TotalIdxCount);
-	packet.DrawLists.reserve(drawData.CmdListsCount);
 	std::size_t commandCount = 0;
 	for (const ImDrawList* drawList : drawData.CmdLists)
 	{

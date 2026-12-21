@@ -42,23 +42,13 @@ void UiFrameRenderer::Render(const UiRenderPacket& packet, FrameGraph* frameGrap
 {
 	m_packetPlayer->SynchronizeTextures(packet, m_deviceServices.GetImGuiRenderer());
 
-	if (packet.PresentationMode != UiPresentationMode::Viewport)
+	if (packet.UiFrameId == 0)
 	{
 		m_viewportTexture = {};
 		m_viewportTextureId = 0;
+		return;
 	}
-	switch (packet.PresentationMode)
-	{
-		case UiPresentationMode::HostOverlay:
-			RenderHostOverlay(packet);
-			break;
-		case UiPresentationMode::Viewport:
-			RenderViewport(packet, frameGraph, viewportProducts);
-			break;
-		case UiPresentationMode::None:
-		default:
-			break;
-	}
+	RenderViewport(packet, frameGraph, viewportProducts);
 }
 
 bool UiFrameRenderer::BeginViewportPresentation(FrameGraph& frameGraph, const ViewportFrameProducts& viewportProducts) noexcept
@@ -106,19 +96,6 @@ void UiFrameRenderer::RenderViewport(const UiRenderPacket& packet, FrameGraph* f
 	{
 		TransitionViewportProduct(*frameGraph, viewportProducts.FinalColorLdr, ResourceState::Common);
 	}
-}
-
-void UiFrameRenderer::RenderHostOverlay(const UiRenderPacket& packet) noexcept
-{
-	if (!packet.HasDrawData())
-	{
-		return;
-	}
-
-	RhiPresentationService& presentation = m_deviceServices.GetRenderHardwareInterface().GetPresentationService();
-	presentation.BeginPresentOverlayPass();
-	Play(packet);
-	presentation.EndPresentRenderPass();
 }
 
 void UiFrameRenderer::Play(const UiRenderPacket& packet) noexcept

@@ -1,12 +1,9 @@
-#include "Vulkan/VulkanPCH.h"
-
 #include "Vulkan/VulkanRenderHardwareInterface.h"
 
 #include "Vulkan/Capture/VulkanTextureReadback.h"
 #include "Capture/RhiCaptureServiceAdapter.h"
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 #include "Vulkan/Commands/VulkanRenderCommandList.h"
-#include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Device/VulkanCapabilities.h"
@@ -16,7 +13,6 @@
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
 #include "Vulkan/Pipeline/VulkanPipeline.h"
 #include "Vulkan/Pipeline/VulkanRayTracingPipeline.h"
-#include "Presentation/RhiPresentationServiceAdapter.h"
 #include "Vulkan/SwapChain/VulkanBackBufferPresentation.h"
 #include "Pipeline/RhiPipelineServiceAdapter.h"
 #include "Vulkan/RayTracing/VulkanRayTracingServices.h"
@@ -27,9 +23,9 @@
 #include "Vulkan/UI/VulkanImGuiBackend.h"
 
 VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
-    m_rhi(&rhi),
-    m_swapChain(&swapChain),
-    m_memoryAllocator(&memoryAllocator)
+	m_rhi(&rhi),
+	m_swapChain(&swapChain),
+	m_memoryAllocator(&memoryAllocator)
 {
 	m_interopService = std::make_unique<VulkanInteropService>(*this);
 	m_captureService = std::make_unique<RhiCaptureServiceAdapter<VulkanTextureReadback>>(rhi, memoryAllocator);
@@ -37,7 +33,7 @@ VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, Vul
 	m_rayTracingServices = std::make_unique<VulkanRayTracingServices>(rhi, memoryAllocator);
 	m_descriptorService = std::make_unique<VulkanDescriptorService>(rhi, memoryAllocator, m_capabilities);
 	m_resourceService = std::make_unique<VulkanResourceService>(rhi, memoryAllocator, m_capabilities);
-	m_presentationService = std::make_unique<RhiPresentationServiceAdapter<VulkanBackBufferPresentation>>(swapChain, *m_descriptorService, *m_resourceService, m_currentFrameIndex);
+	m_presentationService = std::make_unique<VulkanBackBufferPresentation>(swapChain, *m_descriptorService, *m_resourceService, m_currentFrameIndex);
 	m_uploadService = std::make_unique<VulkanUploadService>(memoryAllocator);
 	m_samplerLibrary = std::make_unique<VulkanSamplerLibrary>(rhi, *m_descriptorService);
 	m_descriptorService->SetSamplerLibrary(*m_samplerLibrary);
@@ -180,7 +176,7 @@ void VulkanRenderHardwareInterface::SetCurrentFrameIndex(std::uint32_t frameInde
 void VulkanRenderHardwareInterface::SetCommandRecordingContext(VulkanCommandRecordingContext& commandRecordingContext) noexcept
 {
 	m_commandRecordingContext = &commandRecordingContext;
-	m_presentationService->GetImplementation().SetCommandRecordingContext(commandRecordingContext);
+	m_presentationService->SetCommandRecordingContext(commandRecordingContext);
 	m_capabilities = BuildVulkanCapabilities(*m_rhi, *m_swapChain, m_commandRecordingContext != nullptr);
 }
 
@@ -191,18 +187,18 @@ void VulkanRenderHardwareInterface::ResetTransientFrameResources() noexcept
 
 void VulkanRenderHardwareInterface::RebuildSwapChainBackBufferViews() noexcept
 {
-	m_presentationService->GetImplementation().RebuildSwapChainBackBufferViews();
+	m_presentationService->RebuildSwapChainBackBufferViews();
 }
 
 void VulkanRenderHardwareInterface::PrepareCurrentBackBufferForPresentation() noexcept
 {
 	auto& commandList = static_cast<VulkanRenderCommandList&>(GetGraphicsCommandList(m_currentFrameIndex));
-	m_presentationService->GetImplementation().PrepareCurrentBackBufferForPresentation(commandList);
+	m_presentationService->PrepareCurrentBackBufferForPresentation(commandList);
 }
 
 void VulkanRenderHardwareInterface::PrepareAcquiredBackBuffer() noexcept
 {
 	// Graph imports and direct presentation share a present-ready acquired image.
 	auto& commandList = static_cast<VulkanRenderCommandList&>(GetGraphicsCommandList(m_currentFrameIndex));
-	m_presentationService->GetImplementation().TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
+	m_presentationService->TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
 }

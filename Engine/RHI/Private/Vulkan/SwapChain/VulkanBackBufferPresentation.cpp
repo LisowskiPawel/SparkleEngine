@@ -51,38 +51,14 @@ RhiResourceHandle VulkanBackBufferPresentation::GetBackBufferResource() const no
 	return m_swapChain->GetCurrentBackBufferResource();
 }
 
-void VulkanBackBufferPresentation::BeginPresentRenderPass(RhiClearColorView clearColor) noexcept
-{
-	BeginCurrentBackBufferRendering(clearColor.data(), true);
-}
-
-void VulkanBackBufferPresentation::BeginPresentOverlayPass() noexcept
-{
-	BeginCurrentBackBufferRendering(nullptr, false);
-}
-
-void VulkanBackBufferPresentation::EndPresentRenderPass() noexcept
-{
-	EndCurrentBackBufferRendering();
-}
-
 RhiResourceViewHandle VulkanBackBufferPresentation::GetCurrentBackBufferViewHandle() const noexcept
 {
 	const std::uint32_t backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 	return m_descriptorService->GetSwapChainBackBufferView(backBufferIndex);
 }
 
-static void RecordBackBufferRendering(VkCommandBuffer commandBuffer, VkImageView backBufferView, const RhiRect& scissorRect, const float* clearColor, bool bClear) noexcept
+static void RecordBackBufferRendering(VkCommandBuffer commandBuffer, VkImageView backBufferView, const RhiRect& scissorRect, RhiClearColorView clearColor) noexcept
 {
-	VkClearValue nativeClearValue = {};
-	if (bClear && clearColor != nullptr)
-	{
-		nativeClearValue.color.float32[0] = clearColor[0];
-		nativeClearValue.color.float32[1] = clearColor[1];
-		nativeClearValue.color.float32[2] = clearColor[2];
-		nativeClearValue.color.float32[3] = clearColor[3];
-	}
-
 	const VkRenderingAttachmentInfo colorAttachment{
 		.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
 		.pNext = nullptr,
@@ -91,9 +67,9 @@ static void RecordBackBufferRendering(VkCommandBuffer commandBuffer, VkImageView
 		.resolveMode = VK_RESOLVE_MODE_NONE,
 		.resolveImageView = VK_NULL_HANDLE,
 		.resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-		.loadOp = bClear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD,
+		.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
 		.storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-		.clearValue = nativeClearValue
+		.clearValue = {.color = {.float32 = {clearColor[0], clearColor[1], clearColor[2], clearColor[3]}}}
 	};
 
 	const VkRenderingInfo renderingInfo{
@@ -141,16 +117,16 @@ VulkanRenderCommandList& VulkanBackBufferPresentation::PrepareBackBufferRenderin
 	return commandList;
 }
 
-void VulkanBackBufferPresentation::BeginCurrentBackBufferRendering(const float* clearColor, bool bClear) noexcept
+void VulkanBackBufferPresentation::RecordBeginPresentPass(RhiClearColorView clearColor) noexcept
 {
 	VulkanRenderCommandList& commandList = PrepareBackBufferRendering();
 	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
 	const VkImageView imageView = m_swapChain->GetCurrentBackBufferImageView();
 	const RhiRect scissorRect = GetBackBufferScissorRect();
-	RecordBackBufferRendering(commandBuffer, imageView, scissorRect, clearColor, bClear);
+	RecordBackBufferRendering(commandBuffer, imageView, scissorRect, clearColor);
 }
 
-void VulkanBackBufferPresentation::EndCurrentBackBufferRendering() noexcept
+void VulkanBackBufferPresentation::RecordEndPresentPass() noexcept
 {
 	if (m_commandRecordingContext == nullptr)
 	{

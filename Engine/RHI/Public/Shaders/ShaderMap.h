@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../RHIAPI.h"
+#include "ShaderReflection.h"
 #include "ShaderStage.h"
 #include "ShaderTarget.h"
 
@@ -141,6 +142,20 @@ struct CookedShaderCodeRecord
 	ShaderCodeHash CodeHash = 0;
 	ShaderCodeBlobRef Code = {};
 };
+
+constexpr std::uint64_t MeasureGlobalShaderMap(const GlobalShaderMapHeader& header) noexcept
+{
+	const auto entryBytes = sizeof(GlobalShaderMapEntry) * static_cast<std::uint64_t>(header.EntryCount);
+	const auto reflectionBytes = sizeof(CookedShaderReflectionRecord) * static_cast<std::uint64_t>(header.ReflectionRecordCount);
+	const auto bindingBytes = sizeof(CookedShaderResourceBindingRecord) * static_cast<std::uint64_t>(header.ResourceBindingRecordCount);
+	return sizeof(header) + entryBytes + reflectionBytes + bindingBytes + header.StringTableSizeInBytes;
+}
+
+constexpr std::uint64_t MeasureCookedShaderLibrary(const CookedShaderLibraryHeader& header) noexcept
+{
+	const auto recordBytes = sizeof(CookedShaderCodeRecord) * static_cast<std::uint64_t>(header.RecordCount);
+	return sizeof(header) + recordBytes + header.CodeBlobSizeInBytes;
+}
 
 static_assert(std::is_trivially_copyable_v<GlobalShaderMapHeader>);
 static_assert(sizeof(GlobalShaderMapHeader) == 56 && std::has_unique_object_representations_v<GlobalShaderMapHeader>, "serialized map headers must have no hidden padding.");

@@ -1,4 +1,3 @@
-#include "../../../PCH.h"
 #include "Passes/Lighting/Direct/RestirDirectLightingPasses.h"
 
 #include "Core/Public/Math/MathUtils.h"
@@ -32,12 +31,12 @@ static DirectLightTemporalReservoir CreateDirectLightTemporalReservoir(FrameGrap
 template <typename Parameters> static void BindDirectLightingSurface(FrameGraphBuilder& builder, const RenderFrame& frame, Parameters& parameters, const RenderFrameGraphResources& resources)
 {
 	const GBufferRenderTargets& gbuffer = resources.Transient.GBuffer;
-	parameters->GBufferBaseColor = builder.CreateSRV(gbuffer.BaseColor);
-	parameters->GBufferWorldNormal = builder.CreateSRV(gbuffer.WorldNormal);
-	parameters->GBufferMaterial = builder.CreateSRV(gbuffer.Material);
-	parameters->GBufferSubsurface = builder.CreateSRV(gbuffer.Subsurface);
-	parameters->SceneDepth = builder.CreateSRV(resources.Transient.Scene.SceneDepth);
-	BindSceneShaderParameters(builder, frame, parameters, resources);
+	parameters->GBufferBaseColor = gbuffer.BaseColor;
+	parameters->GBufferWorldNormal = gbuffer.WorldNormal;
+	parameters->GBufferMaterial = gbuffer.Material;
+	parameters->GBufferSubsurface = gbuffer.Subsurface;
+	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
+	BindSceneShaderParameters(frame, parameters, resources);
 
 	parameters->DirectLightingEvaluateDiffuse = IsDirectDiffuseActive(gbuffer.BaseColor, resources.Transient.Lighting.DirectDiffuse) ? 1u : 0u;
 	parameters->DirectLightingEvaluateSpecular = IsDirectSpecularActive(gbuffer.Material, resources.Transient.Lighting.DirectSpecular) ? 1u : 0u;
@@ -46,19 +45,19 @@ template <typename Parameters> static void BindDirectLightingSurface(FrameGraphB
 }
 
 static void AddDirectLightReservoirTemporalPass(
-    FrameGraphBuilder& builder,
-    const RenderFrame& frame,
-    ComputeDispatchDesc groupCount,
-    const DirectLightTemporalReservoir& working,
-    const RenderFrameGraphResources& resources)
+	FrameGraphBuilder& builder,
+	const RenderFrame& frame,
+	ComputeDispatchDesc groupCount,
+	const DirectLightTemporalReservoir& working,
+	const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<DirectLightReservoirTemporalCS>();
-	parameters->TemporalReservoirSample = builder.CreateUAV(working.Sample);
-	parameters->TemporalReservoirWeight = builder.CreateUAV(working.Weight);
-	parameters->PreviousReservoirSample = builder.CreateSRV(resources.History.DirectLightReservoir.Sample.Previous);
-	parameters->PreviousReservoirWeight = builder.CreateSRV(resources.History.DirectLightReservoir.Weight.Previous);
-	parameters->PreviousReservoirSurface = builder.CreateSRV(resources.History.DirectLightReservoir.Surface.Previous);
-	parameters->GBufferMotionVector = builder.CreateSRV(resources.Transient.GBuffer.MotionVector);
+	parameters->TemporalReservoirSample = working.Sample;
+	parameters->TemporalReservoirWeight = working.Weight;
+	parameters->PreviousReservoirSample = resources.History.DirectLightReservoir.Sample.Previous;
+	parameters->PreviousReservoirWeight = resources.History.DirectLightReservoir.Weight.Previous;
+	parameters->PreviousReservoirSurface = resources.History.DirectLightReservoir.Surface.Previous;
+	parameters->GBufferMotionVector = resources.Transient.GBuffer.MotionVector;
 
 	BindDirectLightingSurface(builder, frame, parameters, resources);
 
@@ -77,18 +76,18 @@ static void AddDirectLightReservoirTemporalPass(
 }
 
 static void AddDirectLightReservoirSpatialPass(
-    FrameGraphBuilder& builder,
-    const RenderFrame& frame,
-    ComputeDispatchDesc groupCount,
-    const DirectLightTemporalReservoir& working,
-    const RenderFrameGraphResources& resources)
+	FrameGraphBuilder& builder,
+	const RenderFrame& frame,
+	ComputeDispatchDesc groupCount,
+	const DirectLightTemporalReservoir& working,
+	const RenderFrameGraphResources& resources)
 {
 	auto& parameters = builder.AllocParameters<DirectLightReservoirSpatialCS>();
-	parameters->TemporalReservoirSample = builder.CreateSRV(working.Sample);
-	parameters->TemporalReservoirWeight = builder.CreateSRV(working.Weight);
-	parameters->CurrentReservoirSample = builder.CreateUAV(resources.History.DirectLightReservoir.Sample.Current);
-	parameters->CurrentReservoirWeight = builder.CreateUAV(resources.History.DirectLightReservoir.Weight.Current);
-	parameters->CurrentReservoirSurface = builder.CreateUAV(resources.History.DirectLightReservoir.Surface.Current);
+	parameters->TemporalReservoirSample = working.Sample;
+	parameters->TemporalReservoirWeight = working.Weight;
+	parameters->CurrentReservoirSample = resources.History.DirectLightReservoir.Sample.Current;
+	parameters->CurrentReservoirWeight = resources.History.DirectLightReservoir.Weight.Current;
+	parameters->CurrentReservoirSurface = resources.History.DirectLightReservoir.Surface.Current;
 
 	BindDirectLightingSurface(builder, frame, parameters, resources);
 
@@ -100,14 +99,14 @@ static void AddDirectLightingPass(FrameGraphBuilder& builder, const RenderFrame&
 	const LightingRenderTargets& lighting = resources.Transient.Lighting;
 
 	auto& parameters = builder.AllocParameters<DirectLightingCS>();
-	parameters->DirectDiffuse = builder.CreateUAV(lighting.DirectDiffuse);
-	parameters->DirectSpecular = builder.CreateUAV(lighting.DirectSpecular);
-	parameters->DirectSubsurface = builder.CreateUAV(lighting.DirectSubsurface);
+	parameters->DirectDiffuse = lighting.DirectDiffuse;
+	parameters->DirectSpecular = lighting.DirectSpecular;
+	parameters->DirectSubsurface = lighting.DirectSubsurface;
 	RequireDirectShadowSignal(resources.Transient.ShadowVisibilitySignal.IsValid());
-	parameters->ShadowVisibilitySignal = builder.CreateSRV(resources.Transient.ShadowVisibilitySignal);
+	parameters->ShadowVisibilitySignal = resources.Transient.ShadowVisibilitySignal;
 
-	parameters->CurrentReservoirSample = builder.CreateSRV(resources.History.DirectLightReservoir.Sample.Current);
-	parameters->CurrentReservoirWeight = builder.CreateSRV(resources.History.DirectLightReservoir.Weight.Current);
+	parameters->CurrentReservoirSample = resources.History.DirectLightReservoir.Sample.Current;
+	parameters->CurrentReservoirWeight = resources.History.DirectLightReservoir.Weight.Current;
 	BindDirectLightingSurface(builder, frame, parameters, resources);
 
 	builder.Dispatch<DirectLightingCS>(parameters, groupCount);

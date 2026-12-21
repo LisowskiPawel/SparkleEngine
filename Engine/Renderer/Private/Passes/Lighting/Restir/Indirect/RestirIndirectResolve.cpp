@@ -11,17 +11,17 @@ void AddRestirIndirectResolvePass(FrameGraphBuilder& builder, const RenderFrame&
 {
 	auto& parameters = builder.AllocParameters<RestirIndirectResolveCS>();
 
-	parameters->RayReconstructionDiffuseAlbedo = builder.CreateUAV(resources.Transient.Lighting.ReconstructionGuides.DiffuseAlbedo);
-	parameters->RayReconstructionSpecularAlbedo = builder.CreateUAV(resources.Transient.Lighting.ReconstructionGuides.SpecularAlbedo);
-	parameters->RayReconstructionRoughness = builder.CreateUAV(resources.Transient.Lighting.ReconstructionGuides.Roughness);
-	parameters->RayReconstructionSpecularHitDistance = builder.CreateUAV(resources.Transient.Lighting.ReconstructionGuides.SpecularHitDistance);
+	parameters->RayReconstructionDiffuseAlbedo = resources.Transient.Lighting.ReconstructionGuides.DiffuseAlbedo;
+	parameters->RayReconstructionSpecularAlbedo = resources.Transient.Lighting.ReconstructionGuides.SpecularAlbedo;
+	parameters->RayReconstructionRoughness = resources.Transient.Lighting.ReconstructionGuides.Roughness;
+	parameters->RayReconstructionSpecularHitDistance = resources.Transient.Lighting.ReconstructionGuides.SpecularHitDistance;
 	parameters->WriteRayReconstructionGuides = ShouldUseRayReconstruction(frame.View.viewMode) ? 1u : 0u;
 
-	parameters->CurrentReservoirSampleTexture = builder.CreateSRV(resources.History.RestirIndirectReservoir.Sample.Current);
-	parameters->CurrentReservoirWeightTexture = builder.CreateSRV(resources.History.RestirIndirectReservoir.Weight.Current);
-	parameters->IndirectDiffuse = builder.CreateUAV(resources.Transient.Lighting.IndirectDiffuse);
-	parameters->IndirectSpecular = builder.CreateUAV(resources.Transient.Lighting.IndirectSpecular);
-	BindRestirIndirectParameters(builder, frame, parameters, resources);
+	parameters->CurrentReservoirSampleTexture = resources.History.RestirIndirectReservoir.Sample.Current;
+	parameters->CurrentReservoirWeightTexture = resources.History.RestirIndirectReservoir.Weight.Current;
+	parameters->IndirectDiffuse = resources.Transient.Lighting.IndirectDiffuse;
+	parameters->IndirectSpecular = resources.Transient.Lighting.IndirectSpecular;
+	BindRestirIndirectParameters(frame, parameters, resources);
 
 	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
 	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);

@@ -2,7 +2,6 @@
 
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "Frame/RenderFrame.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "RHI/Public/Samplers/RhiSamplerDesc.h"
 #include "Scene/GpuScene/RenderSceneGpuBindings.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
@@ -11,7 +10,7 @@
 #include "ShaderData/SkyUniformData.h"
 #include "View/RenderView.h"
 
-template <typename TParameterInstance> void BindSceneShaderParameters(FrameGraphBuilder& builder, const RenderFrame& frame, TParameterInstance& parameters, const RenderFrameGraphResources& resources)
+template <typename TParameterInstance> void BindSceneShaderParameters(const RenderFrame& frame, TParameterInstance& parameters, const RenderFrameGraphResources& resources)
 {
 	const RenderSceneGpuResources& scene = resources.ImportedScene.Scene;
 
@@ -22,66 +21,67 @@ template <typename TParameterInstance> void BindSceneShaderParameters(FrameGraph
 
 	if constexpr (requires { parameters->SceneTlas; })
 	{
-		parameters->SceneTlas = builder.CreateAccelerationStructureBinding(resources.SceneTlas);
+		parameters->SceneTlas = resources.SceneTlas;
 	}
 	if constexpr (requires { parameters->SkyTexture; })
 	{
-		parameters->SkyTexture = builder.CreateSRV(resources.ImportedScene.Sky);
+		parameters->SkyTexture = resources.ImportedScene.Sky;
 	}
 	if constexpr (requires { parameters->DirectionalLights; })
 	{
-		parameters->DirectionalLights = builder.CreateSRV(scene.Lighting.DirectionalLights);
+		parameters->DirectionalLights = scene.Lighting.DirectionalLights;
 	}
 	if constexpr (requires { parameters->PointLights; })
 	{
-		parameters->PointLights = builder.CreateSRV(scene.Lighting.PointLights);
+		parameters->PointLights = scene.Lighting.PointLights;
 	}
 	if constexpr (requires { parameters->SpotLights; })
 	{
-		parameters->SpotLights = builder.CreateSRV(scene.Lighting.SpotLights);
+		parameters->SpotLights = scene.Lighting.SpotLights;
 	}
 	if constexpr (requires { parameters->RectLights; })
 	{
-		parameters->RectLights = builder.CreateSRV(scene.Lighting.RectLights);
+		parameters->RectLights = scene.Lighting.RectLights;
 	}
 	if constexpr (requires { parameters->RayTracingHitVertices; })
 	{
-		parameters->RayTracingHitVertices = builder.CreateSRV(scene.RayTracing.Vertices);
+		parameters->RayTracingHitVertices = scene.RayTracing.Vertices;
 	}
 	if constexpr (requires { parameters->SkinInfluences; })
 	{
-		parameters->SkinInfluences = builder.CreateSRV(scene.RayTracing.SkinInfluences);
+		parameters->SkinInfluences = scene.RayTracing.SkinInfluences;
 	}
 	if constexpr (requires { parameters->RayTracingHitIndices; })
 	{
-		parameters->RayTracingHitIndices = builder.CreateSRV(scene.RayTracing.Indices);
+		parameters->RayTracingHitIndices = scene.RayTracing.Indices;
 	}
 	if constexpr (requires { parameters->RayTracingHitInstances; })
 	{
-		parameters->RayTracingHitInstances = builder.CreateSRV(scene.RayTracing.Instances);
+		parameters->RayTracingHitInstances = scene.RayTracing.Instances;
 	}
 	if constexpr (requires { parameters->SceneMaterials; })
 	{
-		parameters->SceneMaterials = builder.CreateSRV(scene.Materials);
+		parameters->SceneMaterials = scene.Materials;
 	}
 	if constexpr (requires { parameters->MeshInstances; })
 	{
-		parameters->MeshInstances = builder.CreateSRV(scene.Geometry.MeshInstances);
+		parameters->MeshInstances = scene.Geometry.MeshInstances;
 	}
 	if constexpr (requires { parameters->JointMatrices; })
 	{
-		parameters->JointMatrices = builder.CreateSRV(scene.Geometry.JointMatrices);
+		parameters->JointMatrices = scene.Geometry.JointMatrices;
 	}
 	if constexpr (requires { parameters->PreviousJointMatrices; })
 	{
-		parameters->PreviousJointMatrices = builder.CreateSRV(scene.Geometry.PreviousJointMatrices);
+		parameters->PreviousJointMatrices = scene.Geometry.PreviousJointMatrices;
 	}
 	if constexpr (requires { parameters->SamplerLinearNoMipWrapClampClamp; })
 	{
 		parameters->SamplerLinearNoMipWrapClampClamp = RhiSamplerDesc{
-		    .MinMagFilter = RhiSamplerMinMagFilter::Linear,
-		    .MipFilter = RhiSamplerMipFilter::None,
-		    .Address = RhiSamplerAddressModes{.U = RhiSamplerAddressMode::Wrap, .V = RhiSamplerAddressMode::Clamp, .W = RhiSamplerAddressMode::Clamp}};
+			.MinMagFilter = RhiSamplerMinMagFilter::Linear,
+			.MipFilter = RhiSamplerMipFilter::None,
+			.Address = RhiSamplerAddressModes{.U = RhiSamplerAddressMode::Wrap, .V = RhiSamplerAddressMode::Clamp, .W = RhiSamplerAddressMode::Clamp}
+		};
 	}
 
 	if constexpr (requires { parameters->Frame; })

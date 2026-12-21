@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Passes/Lighting/Restir/Reconstruction/RayReconstructionSurfaceGuides.h"
 
 #include "Core/Public/Math/MathUtils.h"
@@ -6,7 +5,6 @@
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
 #include "Passes/Lighting/Restir/Reconstruction/RayReconstructionSurfaceGuidesShader.h"
-#include "Passes/Lighting/Restir/Reconstruction/RestirRayReconstructionResources.h"
 #include "RayReconstruction/RayReconstructionSettings.h"
 #include "ShaderData/SceneShaderParameters.h"
 
@@ -21,15 +19,15 @@ void AddRayReconstructionSurfaceGuidesPass(FrameGraphBuilder& builder, const Ren
 	const auto& guides = resources.Transient.Lighting.ReconstructionGuides;
 
 	auto& parameters = builder.AllocParameters<RayReconstructionSurfaceGuidesCS>();
-	parameters->GBufferBaseColor = builder.CreateSRV(gbuffer.BaseColor);
-	parameters->GBufferWorldNormal = builder.CreateSRV(gbuffer.WorldNormal);
-	parameters->GBufferMaterial = builder.CreateSRV(gbuffer.Material);
-	parameters->SceneDepth = builder.CreateSRV(resources.Transient.Scene.SceneDepth);
-	parameters->RayReconstructionDiffuseAlbedo = builder.CreateUAV(guides.DiffuseAlbedo);
-	parameters->RayReconstructionSpecularAlbedo = builder.CreateUAV(guides.SpecularAlbedo);
-	parameters->RayReconstructionRoughness = builder.CreateUAV(guides.Roughness);
-	parameters->RayReconstructionSpecularHitDistance = builder.CreateUAV(guides.SpecularHitDistance);
-	BindSceneShaderParameters(builder, frame, parameters, resources);
+	parameters->GBufferBaseColor = gbuffer.BaseColor;
+	parameters->GBufferWorldNormal = gbuffer.WorldNormal;
+	parameters->GBufferMaterial = gbuffer.Material;
+	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
+	parameters->RayReconstructionDiffuseAlbedo = guides.DiffuseAlbedo;
+	parameters->RayReconstructionSpecularAlbedo = guides.SpecularAlbedo;
+	parameters->RayReconstructionRoughness = guides.Roughness;
+	parameters->RayReconstructionSpecularHitDistance = guides.SpecularHitDistance;
+	BindSceneShaderParameters(frame, parameters, resources);
 
 	const std::uint32_t groupCountX = MathUtils::DivideRoundUp(sceneExtent.Width, 8u);
 	const std::uint32_t groupCountY = MathUtils::DivideRoundUp(sceneExtent.Height, 8u);
