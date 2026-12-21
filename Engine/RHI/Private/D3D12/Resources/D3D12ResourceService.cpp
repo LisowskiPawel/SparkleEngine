@@ -125,35 +125,18 @@ void D3D12ResourceService::DrainCompletedResourceReleases() noexcept
 		completedValues[queueIndex] = m_rhi.GetCompletedSubmissionValue(static_cast<ERhiQueueType>(queueIndex));
 	}
 
-	auto eraseBegin = std::remove_if(
-		m_pendingOwnedResourceReleases.begin(),
-		m_pendingOwnedResourceReleases.end(),
-		[&completedValues](const std::unique_ptr<D3D12GpuAllocationRecord>& record)
+	std::erase_if(
+		m_pendingOwnedResourceReleases,
+		[&completedValues](const std::unique_ptr<D3D12GpuAllocationRecord>& resource)
 		{
-			if (record == nullptr)
-			{
-				return true;
-			}
-
-			return record->RecordingLifetime.CanRetire(completedValues);
+			return resource->RecordingLifetime.CanRetire(completedValues);
 		});
-
-	m_pendingOwnedResourceReleases.erase(eraseBegin, m_pendingOwnedResourceReleases.end());
-
-	auto heapEraseBegin = std::remove_if(
-		m_pendingOwnedMemoryBlockReleases.begin(),
-		m_pendingOwnedMemoryBlockReleases.end(),
-		[&completedValues](const std::unique_ptr<D3D12GpuHeapRecord>& record)
+	std::erase_if(
+		m_pendingOwnedMemoryBlockReleases,
+		[&completedValues](const std::unique_ptr<D3D12GpuHeapRecord>& heap)
 		{
-			if (record == nullptr)
-			{
-				return true;
-			}
-
-			return record->AliasingResourceCount == 0 && record->RecordingLifetime.CanRetire(completedValues);
+			return heap->AliasingResourceCount == 0 && heap->RecordingLifetime.CanRetire(completedValues);
 		});
-
-	m_pendingOwnedMemoryBlockReleases.erase(heapEraseBegin, m_pendingOwnedMemoryBlockReleases.end());
 }
 
 RhiResourceHandle D3D12ResourceService::GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept
