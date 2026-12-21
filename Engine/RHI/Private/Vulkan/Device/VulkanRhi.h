@@ -70,6 +70,7 @@ public:
 	VkInstance GetInstance() const noexcept;
 	VkPhysicalDevice GetPhysicalDevice() const noexcept;
 	VkDevice GetDevice() const noexcept;
+	const VkSampler& GetImmutableSampler() const noexcept { return m_immutableSampler; }
 	VkQueue GetGraphicsQueue() const noexcept;
 	VkQueue GetQueue(ERhiQueueType queueType) const noexcept;
 	VulkanCommandQueue& GetCommandQueue(ERhiQueueType queueType) noexcept;
@@ -117,6 +118,7 @@ private:
 	VulkanDebugLayer m_debugLayer;
 	VkPhysicalDevice m_physicalDevice = VK_NULL_HANDLE;
 	VkDevice m_device = VK_NULL_HANDLE;
+	VkSampler m_immutableSampler = VK_NULL_HANDLE;
 	std::array<std::unique_ptr<VulkanCommandQueue>, RhiQueueTypeCount> m_queues{};
 	VulkanQueueTopology m_queueTopology;
 	PFN_vkSetDebugUtilsObjectNameEXT m_setDebugUtilsObjectName = nullptr;

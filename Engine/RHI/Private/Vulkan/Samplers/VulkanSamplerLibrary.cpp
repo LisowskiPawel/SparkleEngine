@@ -42,7 +42,7 @@ RhiDescriptorTableBinding VulkanSamplerLibrary::GetSharedSamplerBinding(const Rh
 		}
 	}
 
-	const VkSampler sampler = CreateSampler(samplerDesc);
+	const VkSampler sampler = CreateSampler(m_rhi, samplerDesc);
 	if (sampler == VK_NULL_HANDLE)
 	{
 		return {};
@@ -93,10 +93,10 @@ VkSamplerAddressMode VulkanSamplerLibrary::ToVkAddressMode(RhiSamplerAddressMode
 	}
 }
 
-VkSampler VulkanSamplerLibrary::CreateSampler(const RhiSamplerDesc& desc) const
+VkSampler VulkanSamplerLibrary::CreateSampler(const VulkanRhi& rhi, const RhiSamplerDesc& desc) noexcept
 {
 	const std::uint32_t maxAnisotropy = static_cast<std::uint32_t>(desc.MaxAnisotropy);
-	const bool bAnisotropyEnabled = maxAnisotropy > 1 && m_rhi.GetFeatureStatus().bEnabledSamplerAnisotropy;
+	const bool bAnisotropyEnabled = maxAnisotropy > 1 && rhi.GetFeatureStatus().bEnabledSamplerAnisotropy;
 
 	const VkSamplerCreateInfo createInfo{
 	    .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
@@ -119,7 +119,7 @@ VkSampler VulkanSamplerLibrary::CreateSampler(const RhiSamplerDesc& desc) const
 	    .unnormalizedCoordinates = VK_FALSE};
 
 	VkSampler sampler = VK_NULL_HANDLE;
-	const VkResult result = vkCreateSampler(m_rhi.GetDevice(), &createInfo, nullptr, &sampler);
+	const VkResult result = vkCreateSampler(rhi.GetDevice(), &createInfo, nullptr, &sampler);
 	VulkanResult::RequireSuccess(result, "vkCreateSampler", g_vulkanSamplerLibraryLogger);
 	return sampler;
 }

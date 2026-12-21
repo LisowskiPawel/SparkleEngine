@@ -22,6 +22,7 @@ public:
 	VulkanSamplerLibrary& operator=(VulkanSamplerLibrary&&) = delete;
 
 	RhiDescriptorTableBinding GetSharedSamplerBinding(const RhiSamplerDesc& samplerDesc) noexcept;
+	static VkSampler CreateSampler(const VulkanRhi& rhi, const RhiSamplerDesc& desc) noexcept;
 
 private:
 	struct SamplerRecord final
@@ -35,7 +36,6 @@ private:
 	static VkSamplerMipmapMode ToVkMipmapMode(RhiSamplerMipFilter filter) noexcept;
 	static VkSamplerAddressMode ToVkAddressMode(RhiSamplerAddressMode mode) noexcept;
 
-	VkSampler CreateSampler(const RhiSamplerDesc& desc) const;
 
 	VulkanRhi& m_rhi;
 	VulkanDescriptorService& m_descriptorService;

@@ -18,7 +18,6 @@ public:
 	    const PassParameterLayout& parameterLayout,
 	    std::vector<VkDescriptorSetLayout> descriptorSetLayouts,
 	    std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements,
-	    std::vector<VkSampler> immutableSamplers,
 	    std::vector<VkPushConstantRange> pushConstantRanges,
 	    std::vector<CompiledBinding> bindings) noexcept;
 	~VulkanBindingLayout() noexcept override;
@@ -39,7 +38,6 @@ private:
 
 	std::vector<VkDescriptorSetLayout> m_descriptorSetLayouts;
 	std::vector<std::vector<VkDescriptorPoolSize>> m_descriptorSetRequirements;
-	std::vector<VkSampler> m_immutableSamplers;
 	std::vector<VkPushConstantRange> m_pushConstantRanges;
 };
 

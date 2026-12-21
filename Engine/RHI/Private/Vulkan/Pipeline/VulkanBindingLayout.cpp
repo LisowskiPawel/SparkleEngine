@@ -20,43 +20,12 @@ struct PendingDescriptorBinding final
 {
 	VkDescriptorSetLayoutBinding Binding = {};
 	VkDescriptorBindingFlags BindingFlags = 0;
-	VkSampler ImmutableSampler = VK_NULL_HANDLE;
 };
 
-static VkSampler CreateImmutableSampler(VulkanRhi& rhi) noexcept
-{
-	const VkSamplerCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .magFilter = VK_FILTER_LINEAR,
-	    .minFilter = VK_FILTER_LINEAR,
-	    .mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
-	    .addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-	    .addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-	    .addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-	    .mipLodBias = 0.0f,
-	    .anisotropyEnable = VK_FALSE,
-	    .maxAnisotropy = 1.0f,
-	    .compareEnable = VK_FALSE,
-	    .compareOp = VK_COMPARE_OP_ALWAYS,
-	    .minLod = 0.0f,
-	    .maxLod = VK_LOD_CLAMP_NONE,
-	    .borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK,
-	    .unnormalizedCoordinates = VK_FALSE};
-
-	VkSampler sampler = VK_NULL_HANDLE;
-	const VkResult result = vkCreateSampler(rhi.GetDevice(), &createInfo, nullptr, &sampler);
-	VulkanResult::RequireSuccess(result, "vkCreateSampler", g_vulkanBindingLayoutLogger);
-	return sampler;
-}
-
 static void UpsertDescriptorBinding(
-    VulkanRhi& rhi,
     std::vector<PendingDescriptorBinding>& descriptorBindings,
     VkDescriptorSetLayoutBinding binding,
-    VkDescriptorBindingFlags bindingFlags,
-    bool bImmutableSampler) noexcept
+    VkDescriptorBindingFlags bindingFlags) noexcept
 {
 	for (PendingDescriptorBinding& existingBinding : descriptorBindings)
 	{
@@ -69,12 +38,7 @@ static void UpsertDescriptorBinding(
 		}
 	}
 
-	PendingDescriptorBinding pendingBinding{.Binding = binding, .BindingFlags = bindingFlags};
-	if (bImmutableSampler)
-	{
-		pendingBinding.ImmutableSampler = CreateImmutableSampler(rhi);
-	}
-	descriptorBindings.push_back(pendingBinding);
+	descriptorBindings.push_back({.Binding = binding, .BindingFlags = bindingFlags});
 }
 
 VulkanBindingLayout::VulkanBindingLayout(
@@ -82,14 +46,12 @@ VulkanBindingLayout::VulkanBindingLayout(
     const PassParameterLayout& parameterLayout,
     std::vector<VkDescriptorSetLayout> descriptorSetLayouts,
     std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements,
-    std::vector<VkSampler> immutableSamplers,
     std::vector<VkPushConstantRange> pushConstantRanges,
     std::vector<CompiledBinding> bindings) noexcept :
     RenderBindingLayout(parameterLayout, std::move(bindings)),
     m_device(device),
     m_descriptorSetLayouts(std::move(descriptorSetLayouts)),
     m_descriptorSetRequirements(std::move(descriptorSetRequirements)),
-    m_immutableSamplers(std::move(immutableSamplers)),
     m_pushConstantRanges(std::move(pushConstantRanges))
 {
 }
@@ -114,13 +76,6 @@ VulkanBindingLayout::~VulkanBindingLayout() noexcept
 			vkDestroyDescriptorSetLayout(m_device, descriptorSetLayout, nullptr);
 		}
 	}
-	for (VkSampler sampler : m_immutableSamplers)
-	{
-		if (sampler != VK_NULL_HANDLE)
-		{
-			vkDestroySampler(m_device, sampler, nullptr);
-		}
-	}
 }
 
 static void DeclareDescriptorBinding(VulkanRhi& rhi, const CompiledBinding& binding, std::map<std::uint32_t, std::vector<PendingDescriptorBinding>>& descriptorBindingsBySet)
@@ -138,19 +93,19 @@ static void DeclareDescriptorBinding(VulkanRhi& rhi, const CompiledBinding& bind
 		Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, failureMessage);
 	}
 
+	const bool bImmutableSampler = binding.Type == CompiledBindingType::ImmutableSampler;
+	if (bImmutableSampler && binding.DescriptorCount != 1)
+	{
+		Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, "Vulkan immutable sampler bindings require exactly one sampler.");
+	}
 	const VkDescriptorSetLayoutBinding nativeBinding{
 	    .binding = binding.BindingPoint.Binding,
 	    .descriptorType = descriptorType,
 	    .descriptorCount = binding.DescriptorCount,
 	    .stageFlags = VulkanTypeConversions::ToVkShaderStages(binding.VisibilityMask),
-	    .pImmutableSamplers = nullptr};
+	    .pImmutableSamplers = bImmutableSampler ? &rhi.GetImmutableSampler() : nullptr};
 
-	UpsertDescriptorBinding(
-	    rhi,
-	    descriptorBindingsBySet[binding.BindingPoint.Set],
-	    nativeBinding,
-	    bPartiallyBound ? VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT : 0u,
-	    binding.Type == CompiledBindingType::ImmutableSampler);
+	UpsertDescriptorBinding(descriptorBindingsBySet[binding.BindingPoint.Set], nativeBinding, bPartiallyBound ? VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT : 0u);
 }
 
 static void AccumulateDescriptorRequirement(std::vector<VkDescriptorPoolSize>& requirements, const VkDescriptorSetLayoutBinding& binding)
@@ -191,8 +146,7 @@ static void CreateDescriptorSetLayouts(
     VulkanRhi& rhi,
     std::map<std::uint32_t, std::vector<PendingDescriptorBinding>>& descriptorBindingsBySet,
     std::vector<VkDescriptorSetLayout>& descriptorSetLayouts,
-    std::vector<std::vector<VkDescriptorPoolSize>>& descriptorSetRequirements,
-    std::vector<VkSampler>& immutableSamplers)
+    std::vector<std::vector<VkDescriptorPoolSize>>& descriptorSetRequirements)
 {
 	for (auto& [setIndex, descriptorBindings] : descriptorBindingsBySet)
 	{
@@ -204,25 +158,17 @@ static void CreateDescriptorSetLayouts(
 		std::ranges::sort(descriptorBindings, [](const PendingDescriptorBinding& lhs, const PendingDescriptorBinding& rhs) { return lhs.Binding.binding < rhs.Binding.binding; });
 
 		std::vector<VkDescriptorSetLayoutBinding> nativeBindings;
-		std::vector<VkSampler> nativeImmutableSamplers;
 		std::vector<VkDescriptorBindingFlags> nativeBindingFlags;
 		nativeBindings.reserve(descriptorBindings.size());
-		nativeImmutableSamplers.reserve(descriptorBindings.size());
 		nativeBindingFlags.reserve(descriptorBindings.size());
 		for (const PendingDescriptorBinding& descriptorBinding : descriptorBindings)
 		{
 			nativeBindings.push_back(descriptorBinding.Binding);
 			AccumulateDescriptorRequirement(descriptorSetRequirements[setIndex], descriptorBinding.Binding);
 			nativeBindingFlags.push_back(descriptorBinding.BindingFlags);
-			if (descriptorBinding.ImmutableSampler != VK_NULL_HANDLE)
-			{
-				nativeImmutableSamplers.push_back(descriptorBinding.ImmutableSampler);
-				nativeBindings.back().pImmutableSamplers = &nativeImmutableSamplers.back();
-			}
 		}
 
 		descriptorSetLayouts[setIndex] = CreateNativeDescriptorSetLayout(rhi.GetDevice(), nativeBindings, nativeBindingFlags);
-		immutableSamplers.insert(immutableSamplers.end(), nativeImmutableSamplers.begin(), nativeImmutableSamplers.end());
 	}
 }
 
@@ -242,7 +188,6 @@ std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, 
 	auto bindings = CompileReflectedBindings(desc, 1);
 	std::vector<VkPushConstantRange> pushConstantRanges;
 	std::map<std::uint32_t, std::vector<PendingDescriptorBinding>> descriptorBindingsBySet;
-	std::vector<VkSampler> immutableSamplers;
 	for (CompiledBinding& binding : bindings)
 	{
 		if (binding.Type == CompiledBindingType::PushConstants)
@@ -259,7 +204,7 @@ std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, 
 	}
 	std::vector<VkDescriptorSetLayout> descriptorSetLayouts;
 	std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements;
-	CreateDescriptorSetLayouts(rhi, descriptorBindingsBySet, descriptorSetLayouts, descriptorSetRequirements, immutableSamplers);
+	CreateDescriptorSetLayouts(rhi, descriptorBindingsBySet, descriptorSetLayouts, descriptorSetRequirements);
 
 	CreateMissingDescriptorSetLayouts(rhi, descriptorSetLayouts);
 
@@ -268,7 +213,6 @@ std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, 
 	    *desc.ParameterLayout,
 	    std::move(descriptorSetLayouts),
 	    std::move(descriptorSetRequirements),
-	    std::move(immutableSamplers),
 	    std::move(pushConstantRanges),
 	    std::move(bindings));
 }

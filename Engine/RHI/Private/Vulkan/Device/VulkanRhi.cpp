@@ -7,6 +7,7 @@
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 #include "Vulkan/Core/VulkanResult.h"
+#include "Vulkan/Samplers/VulkanSamplerLibrary.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 
@@ -16,6 +17,7 @@ VulkanRhi::VulkanRhi() noexcept
 	CreateDebugMessenger();
 	SelectPhysicalDevice();
 	CreateLogicalDevice();
+	m_immutableSampler = VulkanSamplerLibrary::CreateSampler(*this, RhiSamplerDesc{});
 	LoadDeviceDebugFunctions();
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Initialize(m_device);
@@ -33,6 +35,7 @@ VulkanRhi::~VulkanRhi() noexcept
 		{
 			queue.reset();
 		}
+		vkDestroySampler(m_device, m_immutableSampler, nullptr);
 		vkDestroyDevice(m_device, nullptr);
 		m_device = VK_NULL_HANDLE;
 	}
