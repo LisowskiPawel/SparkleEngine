@@ -2,6 +2,7 @@
 
 #include "D3D12/Capture/D3D12TextureReadback.h"
 #include "Capture/RhiCaptureServiceAdapter.h"
+#include "Diagnostics/RhiDiagnostics.h"
 #include "D3D12/Device/D3D12Capabilities.h"
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/SwapChain/D3D12SwapChain.h"

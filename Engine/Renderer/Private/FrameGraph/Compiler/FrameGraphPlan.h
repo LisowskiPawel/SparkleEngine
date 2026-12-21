@@ -47,7 +47,6 @@ struct FrameGraphAliasingBarrier
 	FrameGraphResourceHandle beforeHandle = FrameGraphResourceHandle::Invalid();
 	FrameGraphResourceHandle afterHandle = FrameGraphResourceHandle::Invalid();
 	FrameGraphPassIndex executeBeforePass = INVALID_FRAME_GRAPH_PASS_INDEX;
-	FrameGraphPassIndex executeAfterPass = INVALID_FRAME_GRAPH_PASS_INDEX;
 };
 
 struct FrameGraphProductRoot
@@ -131,27 +130,12 @@ struct FrameGraphTransientResourcePlan
 	FrameGraphTransientLifetime lifetime{};
 };
 
-struct FrameGraphTransientPhysicalBlockPlan
-{
-	std::uint32_t physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX;
-	// Assignment appends owners in lifetime order; alias barriers consume this order directly.
-	std::vector<FrameGraphResourceHandle> handles;
-};
-
-struct FrameGraphTransientPlan
-{
-	std::vector<FrameGraphTransientResourcePlan> resources;
-	std::vector<FrameGraphTransientPhysicalBlockPlan> physicalBlocks;
-
-	void Clear() noexcept;
-};
-
 struct FrameGraphPlan
 {
 	std::vector<FrameGraphPassNode> passes;
 	std::vector<FrameGraphResourcePlanningState> resourcePlanningStates;
 	std::vector<FrameGraphProductRoot> productRoots;
-	FrameGraphTransientPlan transients;
+	std::vector<FrameGraphTransientResourcePlan> transients;
 	std::vector<FrameGraphPassIndex> executionOrder;
 	std::vector<FrameGraphAliasingBarrier> initialTransientAliasingBarriers;
 	std::vector<FrameGraphBarrier> initialBarriers;

@@ -37,11 +37,11 @@ void FrameGraphTransientAllocator::Reset() noexcept
 	m_planEntries.clear();
 }
 
-bool FrameGraphTransientAllocator::Prepare(const FrameGraphTransientPlan& plan) noexcept
+bool FrameGraphTransientAllocator::Prepare(std::span<const FrameGraphTransientResourcePlan> plan) noexcept
 {
 	std::vector<PlanEntry> planEntries;
-	planEntries.reserve(plan.resources.size());
-	for (const FrameGraphTransientResourcePlan& resource : plan.resources)
+	planEntries.reserve(plan.size());
+	for (const FrameGraphTransientResourcePlan& resource : plan)
 	{
 		planEntries.push_back(
 			PlanEntry{

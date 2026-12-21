@@ -32,8 +32,7 @@ private:
 	void BuildSubmissionBatches() noexcept;
 	void AddSynchronizationDependency(FrameGraphPassNode& passRecord, FrameGraphPassIndex dependency) noexcept;
 	void BuildTransientResourceLifetimes() noexcept;
-	void BuildTransientPhysicalBlockAssignments() noexcept;
-	void BuildTransientAliasingBarriers() noexcept;
+	void PlanTransientAliasing() noexcept;
 	void BuildResourceBarriers() noexcept;
 	void InitializeBarrierDependencies() noexcept;
 	void BuildPassResourceBarriers(FrameGraphPassIndex passIndex) noexcept;
@@ -53,7 +52,6 @@ private:
 	FrameGraphResourcePlanningState& GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept;
 	const FrameGraphResourcePlanningState& GetResourcePlanningState(FrameGraphResourceHandle handle) const noexcept;
 	FrameGraphTransientResourcePlan* FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept;
-	const FrameGraphTransientResourcePlan* FindTransientResourcePlan(FrameGraphResourceHandle handle) const noexcept;
 
 	FrameGraphPlan& m_plan;
 	FrameGraphResourceRegistry& m_resourceRegistry;

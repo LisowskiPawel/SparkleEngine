@@ -6,18 +6,12 @@ void FrameGraphTransientLifetime::RequireViewsForState(ResourceState state) noex
 	bRequiresUnorderedAccessView |= state == ResourceState::UnorderedAccess;
 }
 
-void FrameGraphTransientPlan::Clear() noexcept
-{
-	resources.clear();
-	physicalBlocks.clear();
-}
-
 void FrameGraphPlan::Clear() noexcept
 {
 	passes.clear();
 	resourcePlanningStates.clear();
 	productRoots.clear();
-	transients.Clear();
+	transients.clear();
 	executionOrder.clear();
 	initialTransientAliasingBarriers.clear();
 	initialBarriers.clear();

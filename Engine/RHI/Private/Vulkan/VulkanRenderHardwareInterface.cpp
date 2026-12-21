@@ -2,6 +2,7 @@
 
 #include "Vulkan/Capture/VulkanTextureReadback.h"
 #include "Capture/RhiCaptureServiceAdapter.h"
+#include "Diagnostics/RhiDiagnostics.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Device/VulkanCapabilities.h"

@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "Passes/Scene/SceneVisualizationPasses.h"
 
 #include "Frame/RenderFrame.h"
@@ -31,6 +30,9 @@ void AddSceneVisualizationPasses(FrameGraphBuilder& builder, const RenderFrame& 
 		case RenderViewMode::GpuSceneInstances:
 			AddGpuSceneVisualizationPass(builder, sceneExtent, resources);
 			return;
+		case RenderViewMode::Lit:
+		case RenderViewMode::Wireframe:
+		case RenderViewMode::Count:
 		default:
 			return;
 	}

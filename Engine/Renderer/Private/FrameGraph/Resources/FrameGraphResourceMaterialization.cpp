@@ -126,7 +126,7 @@ void FrameGraph::PrepareGraphResources(FrameGraphPlan& plan)
 	const auto resourceUses = CollectDeclaredResourceUse(plan, registered.size());
 	PrepareTextureHistories(resourceUses);
 
-	plan.transients.resources.clear();
+	plan.transients.clear();
 	const RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
 
 	for (const FrameGraphResourceRegistry::Entry& entry : registered)
@@ -135,7 +135,7 @@ void FrameGraph::PrepareGraphResources(FrameGraphPlan& plan)
 		const FrameGraphResourceViewRequirements views = resourceUses[metadata.handle.index].Views;
 		if (metadata.ownership == FrameGraphResourceOwnership::Transient)
 		{
-			plan.transients.resources.push_back(BuildTransientResourcePlan(metadata, views, resources));
+			plan.transients.push_back(BuildTransientResourcePlan(metadata, views, resources));
 		}
 		else if (IsExternalFrameGraphResource(metadata.ownership))
 		{
@@ -144,7 +144,7 @@ void FrameGraph::PrepareGraphResources(FrameGraphPlan& plan)
 	}
 }
 
-void FrameGraph::PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept
+void FrameGraph::PrepareTransientAllocations(std::span<const FrameGraphTransientResourcePlan> plan) noexcept
 {
 	if (!m_transientAllocator->Prepare(plan))
 	{
@@ -152,7 +152,7 @@ void FrameGraph::PrepareTransientAllocations(const FrameGraphTransientPlan& plan
 	}
 
 	// Barrier planning must use the initial states of replacement GPU resources.
-	for (const FrameGraphTransientResourcePlan& transient : plan.resources)
+	for (const FrameGraphTransientResourcePlan& transient : plan)
 	{
 		m_resourceRegistry.GetResource(transient.handle).runtimeState = transient.physicalAllocation.initialState;
 	}
@@ -160,7 +160,7 @@ void FrameGraph::PrepareTransientAllocations(const FrameGraphTransientPlan& plan
 
 void FrameGraph::EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept
 {
-	for (const FrameGraphTransientResourcePlan& transientPlan : plan.transients.resources)
+	for (const FrameGraphTransientResourcePlan& transientPlan : plan.transients)
 	{
 		const FrameGraphResourceRegistry::Entry& entry = m_resourceRegistry.GetResource(transientPlan.handle);
 		entry.access = m_transientAllocator->Materialize(transientPlan, entry.metadata);

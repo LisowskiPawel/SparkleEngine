@@ -5,6 +5,7 @@
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 class RenderHardwareInterface;
@@ -22,7 +23,7 @@ public:
 
 	void Reset() noexcept;
 	// Returns true when replacing backing allocations; their native states restart.
-	bool Prepare(const FrameGraphTransientPlan& plan) noexcept;
+	bool Prepare(std::span<const FrameGraphTransientResourcePlan> plan) noexcept;
 	const FrameGraphResourceAccess& Materialize(const FrameGraphTransientResourcePlan& transientPlan, const FrameGraphResourceMetadata& metadata);
 
 private:

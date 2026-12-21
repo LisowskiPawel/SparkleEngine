@@ -2,7 +2,6 @@
 
 #include "Device/RenderDeviceBackendFactory.h"
 #include "Device/RenderDeviceServices.h"
-#include "Resources/RhiResourceService.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 #include "Diagnostics/RhiExternalCapture.h"
 #endif
@@ -13,6 +12,7 @@
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
+#include "Vulkan/Resources/VulkanResourceService.h"
 #include "Vulkan/SwapChain/VulkanBackBufferPresentation.h"
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/VulkanRenderHardwareInterface.h"
@@ -155,7 +155,7 @@ bool VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 RenderCommandList& VulkanRenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
 {
 	AssertOwner();
-	m_renderHardwareInterface.GetResourceService().DrainCompletedResourceReleases();
+	m_renderHardwareInterface.m_resourceService->DrainCompletedResourceReleases();
 	return m_commandRecordingContext.GetCurrentCommandList(ERhiQueueType::Graphics, m_currentFrameIndex);
 }
 

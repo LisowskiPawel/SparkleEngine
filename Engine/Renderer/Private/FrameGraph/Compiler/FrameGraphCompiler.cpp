@@ -23,8 +23,7 @@ void FrameGraphCompiler::CompileResourcePlan() noexcept
 	FinalizePassDependencies();
 	AssignPassQueues();
 	BuildTransientResourceLifetimes();
-	BuildTransientPhysicalBlockAssignments();
-	BuildTransientAliasingBarriers();
+	PlanTransientAliasing();
 }
 
 void FrameGraphCompiler::CompileExecutionPlan() noexcept
@@ -119,20 +118,6 @@ const FrameGraphResourcePlanningState& FrameGraphCompiler::GetResourcePlanningSt
 
 FrameGraphTransientResourcePlan* FrameGraphCompiler::FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept
 {
-	const auto it = std::find_if(
-		m_plan.transients.resources.begin(),
-		m_plan.transients.resources.end(),
-		[handle](const FrameGraphTransientResourcePlan& transientPlan) { return transientPlan.handle == handle; });
-
-	return it != m_plan.transients.resources.end() ? &(*it) : nullptr;
-}
-
-const FrameGraphTransientResourcePlan* FrameGraphCompiler::FindTransientResourcePlan(FrameGraphResourceHandle handle) const noexcept
-{
-	const auto it = std::find_if(
-		m_plan.transients.resources.begin(),
-		m_plan.transients.resources.end(),
-		[handle](const FrameGraphTransientResourcePlan& transientPlan) { return transientPlan.handle == handle; });
-
-	return it != m_plan.transients.resources.end() ? &(*it) : nullptr;
+	const auto it = std::ranges::find(m_plan.transients, handle, &FrameGraphTransientResourcePlan::handle);
+	return it != m_plan.transients.end() ? &*it : nullptr;
 }

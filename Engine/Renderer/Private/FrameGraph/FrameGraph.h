@@ -152,7 +152,7 @@ private:
 
 	void CompileFramePlan();
 
-	void PrepareTransientAllocations(const FrameGraphTransientPlan& plan) noexcept;
+	void PrepareTransientAllocations(std::span<const FrameGraphTransientResourcePlan> plan) noexcept;
 	void PrepareGraphResources(FrameGraphPlan& plan);
 	void EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept;
 	void SyncImportedResourceViews(const FrameGraphResourceRegistry::Entry& entry, FrameGraphResourceViewRequirements requirements) const noexcept;

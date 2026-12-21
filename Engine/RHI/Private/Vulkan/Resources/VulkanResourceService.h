@@ -3,9 +3,7 @@
 #include "Core/RhiCapabilities.h"
 #include "Resources/RhiResourceService.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <string_view>
 
 class VulkanGpuMemoryAllocator;
@@ -24,17 +22,17 @@ public:
 	VulkanResourceService& operator=(VulkanResourceService&&) = delete;
 
 	RhiOwnedResourceHandle CreateTextureResource(
-	    const RhiTextureResourceDesc& desc,
-	    ResourceState initialState,
-	    RhiMemoryCategory category,
-	    RhiMemoryResidencyClass residencyClass,
-	    std::wstring_view debugName) override;
+		const RhiTextureResourceDesc& desc,
+		ResourceState initialState,
+		RhiMemoryCategory category,
+		RhiMemoryResidencyClass residencyClass,
+		std::wstring_view debugName) override;
 	RhiOwnedResourceHandle CreateBufferResource(
-	    const RhiBufferResourceDesc& desc,
-	    ResourceState initialState,
-	    RhiMemoryCategory category,
-	    RhiMemoryResidencyClass residencyClass,
-	    std::wstring_view debugName) override;
+		const RhiBufferResourceDesc& desc,
+		ResourceState initialState,
+		RhiMemoryCategory category,
+		RhiMemoryResidencyClass residencyClass,
+		std::wstring_view debugName) override;
 	bool WriteBufferResource(RhiOwnedResourceHandle resource, std::size_t destinationOffsetInBytes, const void* data, std::size_t sizeInBytes) noexcept override;
 	void ReleaseOwnedResource(RhiOwnedResourceHandle resource) noexcept override;
 	RhiResourceHandle GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept override;
@@ -44,21 +42,20 @@ public:
 	RhiOwnedMemoryBlockHandle CreateTransientMemoryBlock(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName) override;
 	void ReleaseTransientMemoryBlock(RhiOwnedMemoryBlockHandle memoryBlock) noexcept override;
 	RhiOwnedResourceHandle CreateAliasingTextureResource(
-	    RhiOwnedMemoryBlockHandle memoryBlock,
-	    std::uint64_t memoryBlockOffset,
-	    const RhiTransientTextureAllocationDesc& desc,
-	    std::wstring_view debugName) override;
+		RhiOwnedMemoryBlockHandle memoryBlock,
+		std::uint64_t memoryBlockOffset,
+		const RhiTransientTextureAllocationDesc& desc,
+		std::wstring_view debugName) override;
 	RhiOwnedResourceHandle CreateAliasingBufferResource(
-	    RhiOwnedMemoryBlockHandle memoryBlock,
-	    std::uint64_t memoryBlockOffset,
-	    const RhiTransientBufferAllocationDesc& desc,
-	    std::wstring_view debugName) override;
+		RhiOwnedMemoryBlockHandle memoryBlock,
+		std::uint64_t memoryBlockOffset,
+		const RhiTransientBufferAllocationDesc& desc,
+		std::wstring_view debugName) override;
 	bool SupportsUnorderedAccess(RhiResourceHandle resource) const noexcept override;
+	void DrainCompletedResourceReleases() noexcept;
 
 private:
 	friend class VulkanRenderHardwareInterface;
-	friend class VulkanBackBufferPresentation;
-	void DrainCompletedResourceReleases() noexcept;
 	void FlushDeferredResourceReleases() noexcept;
 
 	VulkanRhi& m_rhi;
