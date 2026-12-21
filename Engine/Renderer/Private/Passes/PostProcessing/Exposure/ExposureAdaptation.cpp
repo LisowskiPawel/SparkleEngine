@@ -15,15 +15,16 @@ void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& fr
 	parameters->ExposureHistoryTexture = resources.History.Exposure.Current;
 	parameters->ExposureTexture = resources.Transient.Exposure;
 
-	parameters->ExposureMode = static_cast<std::uint32_t>(frame.View.displaySettings.ExposureMode);
+	const EngineExposureSettings& exposure = frame.View.displaySettings.Exposure;
+	parameters->ExposureMode = static_cast<std::uint32_t>(exposure.Mode);
 	parameters->ExposureHistoryValid = builder.IsTextureHistoryValid(resources.History.Exposure) ? 1u : 0u;
-	parameters->ManualExposure = frame.View.displaySettings.ManualExposure;
-	parameters->ExposureCompensation = frame.View.displaySettings.ExposureCompensation;
-	parameters->ExposureTargetLuminance = frame.View.displaySettings.ExposureTargetLuminance;
-	parameters->ExposureMin = frame.View.displaySettings.ExposureMin;
-	parameters->ExposureMax = frame.View.displaySettings.ExposureMax;
-	parameters->ExposureAdaptationSpeedUp = frame.View.displaySettings.ExposureAdaptationSpeedUp;
-	parameters->ExposureAdaptationSpeedDown = frame.View.displaySettings.ExposureAdaptationSpeedDown;
+	parameters->ManualExposure = exposure.ManualExposure;
+	parameters->ExposureCompensation = exposure.Compensation;
+	parameters->ExposureTargetLuminance = exposure.TargetLuminance;
+	parameters->ExposureMin = exposure.Minimum;
+	parameters->ExposureMax = exposure.Maximum;
+	parameters->ExposureAdaptationSpeedUp = exposure.AdaptationSpeedUp;
+	parameters->ExposureAdaptationSpeedDown = exposure.AdaptationSpeedDown;
 
 	parameters->Frame = BuildFrameUniformData(frame.Identity.FrameId, frame.UnscaledDelta);
 

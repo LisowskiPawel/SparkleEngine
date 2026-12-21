@@ -38,7 +38,7 @@ RenderFrameGraphSettings FramePipeline::ResolveFrameGraphSettings() const noexce
 	return RenderFrameGraphSettings{
 	    .RenderExtent = bUseConfiguredRenderExtent ? configuredRenderExtent : outputExtent,
 	    .OutputExtent = outputExtent,
-	    .ExposureMeteringMethod = displaySettings.ExposureMeteringMethod,
+	    .ExposureMeteringMethod = displaySettings.Exposure.MeteringMethod,
 	    .PresentationTarget = ShouldOutputToBackBuffer() ? FramePresentationTarget::BackBuffer : FramePresentationTarget::ViewportProduct,
 	    .RequestedOutputs = m_viewportRenderRequest.RequestedOutputs};
 }

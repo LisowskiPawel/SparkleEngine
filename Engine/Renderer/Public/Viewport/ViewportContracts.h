@@ -37,24 +37,16 @@ struct SPARKLE_RENDERER_API RenderViewportExtent
 
 struct SPARKLE_RENDERER_API ViewportExposureOverrides final
 {
+	EngineExposureSettings Values;
 	bool bOverrideMode = false;
-	EngineExposureMode Mode = EngineExposureMode::Automatic;
 	bool bOverrideMeteringMethod = false;
-	EngineExposureMeteringMethod MeteringMethod = EngineExposureMeteringMethod::Histogram;
 	bool bOverrideManualExposure = false;
-	float ManualExposure = 1.0f;
 	bool bOverrideCompensation = false;
-	float Compensation = 0.0f;
 	bool bOverrideTargetLuminance = false;
-	float TargetLuminance = 0.18f;
 	bool bOverrideMinimum = false;
-	float Minimum = 0.000001f;
 	bool bOverrideMaximum = false;
-	float Maximum = 65536.0f;
 	bool bOverrideAdaptationSpeedUp = false;
-	float AdaptationSpeedUp = 3.0f;
 	bool bOverrideAdaptationSpeedDown = false;
-	float AdaptationSpeedDown = 1.0f;
 
 	bool operator==(const ViewportExposureOverrides&) const noexcept = default;
 };

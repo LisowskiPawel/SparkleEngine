@@ -19,23 +19,23 @@ template <typename TState, typename TVisitor> static void VisitSettings(TState& 
 	visit("ProjectionKind", state.ProjectionKind);
 	visit("OrthographicHeightMeters", state.OrthographicHeightMeters);
 	visit("OverrideExposureMode", state.Exposure.bOverrideMode);
-	visit("ExposureMode", state.Exposure.Mode);
+	visit("ExposureMode", state.Exposure.Values.Mode);
 	visit("OverrideExposureMeteringMethod", state.Exposure.bOverrideMeteringMethod);
-	visit("ExposureMeteringMethod", state.Exposure.MeteringMethod);
+	visit("ExposureMeteringMethod", state.Exposure.Values.MeteringMethod);
 	visit("OverrideManualExposure", state.Exposure.bOverrideManualExposure);
-	visit("ManualExposure", state.Exposure.ManualExposure);
+	visit("ManualExposure", state.Exposure.Values.ManualExposure);
 	visit("OverrideExposureCompensation", state.Exposure.bOverrideCompensation);
-	visit("ExposureCompensation", state.Exposure.Compensation);
+	visit("ExposureCompensation", state.Exposure.Values.Compensation);
 	visit("OverrideExposureTargetLuminance", state.Exposure.bOverrideTargetLuminance);
-	visit("ExposureTargetLuminance", state.Exposure.TargetLuminance);
+	visit("ExposureTargetLuminance", state.Exposure.Values.TargetLuminance);
 	visit("OverrideExposureMinimum", state.Exposure.bOverrideMinimum);
-	visit("ExposureMinimum", state.Exposure.Minimum);
+	visit("ExposureMinimum", state.Exposure.Values.Minimum);
 	visit("OverrideExposureMaximum", state.Exposure.bOverrideMaximum);
-	visit("ExposureMaximum", state.Exposure.Maximum);
+	visit("ExposureMaximum", state.Exposure.Values.Maximum);
 	visit("OverrideExposureAdaptationSpeedUp", state.Exposure.bOverrideAdaptationSpeedUp);
-	visit("ExposureAdaptationSpeedUp", state.Exposure.AdaptationSpeedUp);
+	visit("ExposureAdaptationSpeedUp", state.Exposure.Values.AdaptationSpeedUp);
 	visit("OverrideExposureAdaptationSpeedDown", state.Exposure.bOverrideAdaptationSpeedDown);
-	visit("ExposureAdaptationSpeedDown", state.Exposure.AdaptationSpeedDown);
+	visit("ExposureAdaptationSpeedDown", state.Exposure.Values.AdaptationSpeedDown);
 }
 
 template <typename TValue> static void ParseSetting(std::string_view text, TValue& value) noexcept

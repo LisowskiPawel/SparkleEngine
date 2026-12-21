@@ -16,15 +16,15 @@ template <typename TState, typename TVisitor> static void VisitControlledSetting
 	visit(CVarVSync, state.bVSync);
 	visit(CVarPreferHighPerformanceAdapter, state.bPreferHighPerformanceAdapter);
 	visit(CVarToneMapper, state.ToneMapper);
-	visit(CVarExposureMode, state.ExposureMode);
-	visit(CVarExposureMeteringMethod, state.ExposureMeteringMethod);
-	visit(CVarManualExposure, state.ManualExposure);
-	visit(CVarExposureCompensation, state.ExposureCompensation);
-	visit(CVarExposureTargetLuminance, state.ExposureTargetLuminance);
-	visit(CVarExposureMin, state.ExposureMin);
-	visit(CVarExposureMax, state.ExposureMax);
-	visit(CVarExposureAdaptationSpeedUp, state.ExposureAdaptationSpeedUp);
-	visit(CVarExposureAdaptationSpeedDown, state.ExposureAdaptationSpeedDown);
+	visit(CVarExposureMode, state.Exposure.Mode);
+	visit(CVarExposureMeteringMethod, state.Exposure.MeteringMethod);
+	visit(CVarManualExposure, state.Exposure.ManualExposure);
+	visit(CVarExposureCompensation, state.Exposure.Compensation);
+	visit(CVarExposureTargetLuminance, state.Exposure.TargetLuminance);
+	visit(CVarExposureMin, state.Exposure.Minimum);
+	visit(CVarExposureMax, state.Exposure.Maximum);
+	visit(CVarExposureAdaptationSpeedUp, state.Exposure.AdaptationSpeedUp);
+	visit(CVarExposureAdaptationSpeedDown, state.Exposure.AdaptationSpeedDown);
 	visit(CVarRendererMeshAutoBatching, state.bMeshAutoBatching);
 	visit(CVarUpscalerProvider, state.UpscalerProvider);
 	visit(CVarUpscalerQualityMode, state.UpscalerQualityMode);
@@ -55,8 +55,7 @@ void ApplyEngineRenderingSettings(const EngineRenderingSettingsState& state) noe
 
 void EngineRenderingConfig::Apply(std::span<const CVarControlEntry> entries)
 {
-	EngineRenderingSettingsState state;
-	VisitControlledSettings(state, [](const auto& cvar, auto& value) noexcept { value = cvar.Get(); });
+	auto state = CaptureEngineRenderingSettings();
 
 	bool bHasSettings = false;
 	for (const auto& entry : entries)

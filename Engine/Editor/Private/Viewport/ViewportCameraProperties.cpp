@@ -1,6 +1,7 @@
 #include "Viewport/ViewportCameraProperties.h"
 #include "Icons/EditorGlyphs.h"
 
+#include "Renderer/Public/Settings/EngineRenderingSettings.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "Settings/Rendering/ExposureSettingsEditor.h"
 #include "Settings/Rendering/RenderingSettingsUi.h"
@@ -63,7 +64,7 @@ void ViewportCameraProperties::Draw(EditorViewportSettings& settings, const Engi
 			}
 			if (ImGui::CollapsingHeader("Exposure Overrides"))
 			{
-				ExposureSettingsEditor::DrawOverrides(draft.Exposure, renderingDefaults);
+				ExposureSettingsEditor::DrawOverrides(draft.Exposure, renderingDefaults.Exposure);
 			}
 			settings.Apply(draft);
 		}

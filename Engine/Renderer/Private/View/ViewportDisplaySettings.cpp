@@ -6,15 +6,19 @@
 
 ResolvedViewportDisplaySettings ResolvedViewportDisplaySettings::Resolve(const ViewportExposureOverrides& overrides) noexcept
 {
-	return ResolvedViewportDisplaySettings{
+	const auto& values = overrides.Values;
+	return {
 	    .ToneMapper = CVarToneMapper.Get(),
-	    .ExposureMode = overrides.bOverrideMode ? overrides.Mode : CVarExposureMode.Get(),
-	    .ExposureMeteringMethod = overrides.bOverrideMeteringMethod ? overrides.MeteringMethod : CVarExposureMeteringMethod.Get(),
-	    .ManualExposure = overrides.bOverrideManualExposure ? overrides.ManualExposure : CVarManualExposure.Get(),
-	    .ExposureCompensation = overrides.bOverrideCompensation ? overrides.Compensation : CVarExposureCompensation.Get(),
-	    .ExposureTargetLuminance = overrides.bOverrideTargetLuminance ? overrides.TargetLuminance : CVarExposureTargetLuminance.Get(),
-	    .ExposureMin = overrides.bOverrideMinimum ? overrides.Minimum : CVarExposureMin.Get(),
-	    .ExposureMax = overrides.bOverrideMaximum ? overrides.Maximum : CVarExposureMax.Get(),
-	    .ExposureAdaptationSpeedUp = overrides.bOverrideAdaptationSpeedUp ? overrides.AdaptationSpeedUp : CVarExposureAdaptationSpeedUp.Get(),
-	    .ExposureAdaptationSpeedDown = overrides.bOverrideAdaptationSpeedDown ? overrides.AdaptationSpeedDown : CVarExposureAdaptationSpeedDown.Get()};
+	    .Exposure{
+	        .Mode = overrides.bOverrideMode ? values.Mode : CVarExposureMode.Get(),
+	        .MeteringMethod = overrides.bOverrideMeteringMethod ? values.MeteringMethod : CVarExposureMeteringMethod.Get(),
+	        .ManualExposure = overrides.bOverrideManualExposure ? values.ManualExposure : CVarManualExposure.Get(),
+	        .Compensation = overrides.bOverrideCompensation ? values.Compensation : CVarExposureCompensation.Get(),
+	        .TargetLuminance = overrides.bOverrideTargetLuminance ? values.TargetLuminance : CVarExposureTargetLuminance.Get(),
+	        .Minimum = overrides.bOverrideMinimum ? values.Minimum : CVarExposureMin.Get(),
+	        .Maximum = overrides.bOverrideMaximum ? values.Maximum : CVarExposureMax.Get(),
+	        .AdaptationSpeedUp = overrides.bOverrideAdaptationSpeedUp ? values.AdaptationSpeedUp : CVarExposureAdaptationSpeedUp.Get(),
+	        .AdaptationSpeedDown = overrides.bOverrideAdaptationSpeedDown ? values.AdaptationSpeedDown : CVarExposureAdaptationSpeedDown.Get()
+	    }
+	};
 }
