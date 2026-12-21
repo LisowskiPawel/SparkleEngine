@@ -2,17 +2,15 @@
 
 #include "Cooking/Compilation/ShaderCompileJob.h"
 
-#include <cstddef>
 #include <span>
 #include <vector>
 
-struct ShaderCookSettings;
 class ShaderSourceSnapshot;
 
 class ShaderCompileBatch final
 {
 public:
-	static ShaderCompileBatch Compile(const ShaderCookSettings& settings, std::span<const ShaderCompileJob> jobs, const ShaderSourceSnapshot& sources);
+	static ShaderCompileBatch Compile(std::span<const ShaderCompileJob> jobs, const ShaderSourceSnapshot& sources);
 
 	const ShaderCompileResult& GetResultForJob(std::size_t jobIndex) const noexcept { return m_results[m_producerForJob[jobIndex]]; }
 

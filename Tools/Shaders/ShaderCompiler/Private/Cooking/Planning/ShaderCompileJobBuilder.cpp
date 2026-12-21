@@ -24,9 +24,9 @@ static auto GetDescriptorBindingIdentity(const PassParameterDesc* parameter) noe
 	return std::tie(parameter->Name, parameter->Kind, parameter->ResourceDomain, parameter->Access);
 }
 
-ShaderCompileJobBuilder::ShaderCompileJobBuilder(const ShaderContractCatalog& catalog)
+ShaderCompileJobBuilder::ShaderCompileJobBuilder(ShaderCookPipelinePlan& plan)
 {
-	for (const ShaderContract& shader : catalog)
+	for (const ShaderContract& shader : plan.catalog)
 	{
 		for (const PassParameterDesc& parameter : shader.parameterLayout.GetParameters())
 		{
@@ -40,6 +40,16 @@ ShaderCompileJobBuilder::ShaderCompileJobBuilder(const ShaderContractCatalog& ca
 	std::ranges::sort(m_descriptorBindings, {}, GetDescriptorBindingIdentity);
 	const auto duplicates = std::ranges::unique(m_descriptorBindings, {}, GetDescriptorBindingIdentity);
 	m_descriptorBindings.erase(duplicates.begin(), duplicates.end());
+	for (std::size_t index = 0; index < m_descriptorBindings.size(); ++index)
+	{
+		const auto& name = m_descriptorBindings[index]->Name;
+		const bool bDuplicateBefore = index > 0 && m_descriptorBindings[index - 1]->Name == name;
+		const bool bDuplicateAfter = index + 1 < m_descriptorBindings.size() && m_descriptorBindings[index + 1]->Name == name;
+		if (!bDuplicateBefore && !bDuplicateAfter)
+		{
+			plan.unambiguousBindingRemaps.push_back({.Name = name, .Set = 0, .Binding = static_cast<std::uint32_t>(index)});
+		}
+	}
 }
 
 ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(const PreparedShaderSource& source, std::uint64_t requestHash, std::uint64_t compilerVersion)
@@ -61,7 +71,8 @@ ShaderDependencyRecord ShaderCompileJobBuilder::AppendJobs(
 {
 	constexpr auto compilerFeatures = static_cast<std::uint32_t>(ShaderFeatureFlags::UsesInlineRayQuery) | static_cast<std::uint32_t>(ShaderFeatureFlags::UsesAccelerationStructure)
 		| static_cast<std::uint32_t>(ShaderFeatureFlags::UsesDescriptorIndexing);
-	auto& remaps = plan.bindingRemaps.emplace_back(BuildDescriptorBindingRemaps(shader));
+	const bool bHasDeclaredBindings = !shader.parameterLayout.GetParameters().empty();
+	const auto& remaps = bHasDeclaredBindings ? plan.bindingRemaps.emplace_back(BuildDescriptorBindingRemaps(shader)) : plan.unambiguousBindingRemaps;
 	ShaderCompileRequest request{
 		.Shader = shader,
 		.Settings = settings,
@@ -108,21 +119,6 @@ ShaderDependencyRecord ShaderCompileJobBuilder::AppendJobs(
 std::vector<ShaderDescriptorBindingRemap> ShaderCompileJobBuilder::BuildDescriptorBindingRemaps(const ShaderContract& shader) const
 {
 	std::vector<ShaderDescriptorBindingRemap> remaps;
-	if (shader.parameterLayout.GetParameters().empty())
-	{
-		for (std::size_t index = 0; index < m_descriptorBindings.size(); ++index)
-		{
-			const PassParameterDesc& binding = *m_descriptorBindings[index];
-			const bool bDuplicateBefore = index > 0 && m_descriptorBindings[index - 1]->Name == binding.Name;
-			const bool bDuplicateAfter = index + 1 < m_descriptorBindings.size() && m_descriptorBindings[index + 1]->Name == binding.Name;
-			if (!bDuplicateBefore && !bDuplicateAfter)
-			{
-				remaps.push_back(ShaderDescriptorBindingRemap{.Name = binding.Name, .Set = 0, .Binding = static_cast<std::uint32_t>(index)});
-			}
-		}
-		return remaps;
-	}
-
 	for (const PassParameterDesc& parameter : shader.parameterLayout.GetParameters())
 	{
 		if (parameter.Kind == ShaderParameterSemanticKind::RenderTarget || parameter.Kind == ShaderParameterSemanticKind::DepthTarget)

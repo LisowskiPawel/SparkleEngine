@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Cooking/Compilation/ShaderCompileBatch.h"
 
 #include "Cooking/Compilation/ShaderMake/ShaderMakeBatch.h"
@@ -38,11 +36,11 @@ static std::vector<std::size_t> SelectProducers(std::span<const ShaderCompileJob
 	return producerJobs;
 }
 
-ShaderCompileBatch ShaderCompileBatch::Compile(const ShaderCookSettings& settings, std::span<const ShaderCompileJob> jobs, const ShaderSourceSnapshot& sources)
+ShaderCompileBatch ShaderCompileBatch::Compile(std::span<const ShaderCompileJob> jobs, const ShaderSourceSnapshot& sources)
 {
 	ShaderCompileBatch batch;
 	const auto producerJobs = SelectProducers(jobs, batch.m_producerForJob);
-	batch.m_results = CompileShaderMakeProducers(settings, jobs, producerJobs, sources);
+	batch.m_results = CompileShaderMakeProducers(jobs, producerJobs, sources);
 	for (std::size_t jobIndex = 0; jobIndex < jobs.size(); ++jobIndex)
 	{
 		VerifyCookedShaderParameters(jobs[jobIndex], batch.GetResultForJob(jobIndex).Reflection);

@@ -12,7 +12,7 @@ struct ShaderCookPipelinePlan;
 class ShaderCompileJobBuilder final
 {
 public:
-	explicit ShaderCompileJobBuilder(const ShaderContractCatalog& catalog);
+	explicit ShaderCompileJobBuilder(ShaderCookPipelinePlan& plan);
 
 	ShaderDependencyRecord AppendJobs(const ShaderCookSettings& settings, const ShaderContract& shader, std::uint64_t compilerVersion, ShaderCookPipelinePlan& plan) const;
 

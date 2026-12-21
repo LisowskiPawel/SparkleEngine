@@ -7,7 +7,6 @@
 #include "RayTracing/Acceleration/RayTracingBlasCache.h"
 
 #include "RHI/Public/Commands/RenderCommandList.h"
-#include "Core/Public/Math/MathUtils.h"
 #include "Debug/RendererCVars.h"
 #include "Diagnostics/PassExecutionDiagnostics.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
@@ -24,16 +23,8 @@ struct RayTracingTlasBuilder::BuildState final
 {
 	std::vector<RhiRayTracingInstanceDesc> Instances;
 	std::unordered_set<void*> BuiltBlasResources;
-	RhiRayTracingAccelerationStructurePrebuildInfo PrebuildInfo = {};
-	ERhiTlasBuildFlags RequestedFlags = ERhiTlasBuildFlags::None;
 	ERhiTlasBuildMode Mode = ERhiTlasBuildMode::Build;
-	const char* EventName = "TLAS Build";
 };
-
-std::uint64_t RayTracingTlasBuilder::AlignRayTracingBufferSize(std::uint64_t sizeInBytes, std::uint64_t alignment) noexcept
-{
-	return alignment > 0 ? MathUtils::AlignUp(sizeInBytes, alignment) : sizeInBytes;
-}
 
 ERhiTlasBuildFlags RayTracingTlasBuilder::ResolveTlasBuildFlags(RenderHardwareInterface& renderHardwareInterface) noexcept
 {
@@ -82,16 +73,9 @@ RayTracingTlasBuilder::~RayTracingTlasBuilder() noexcept
 void RayTracingTlasBuilder::Prepare(std::uint32_t instanceCapacity) noexcept
 {
 	const ERhiTlasBuildFlags buildFlags = ResolveTlasBuildFlags(m_renderHardwareInterface);
-	RhiTlasService& tlasService = m_renderHardwareInterface.GetRayTracingService().GetTlasService();
-	const RhiRayTracingAccelerationStructurePrebuildInfo prebuildInfo = tlasService.GetTlasPrebuildInfo(instanceCapacity, buildFlags);
-	if (prebuildInfo.ResultDataMaxSizeInBytes == 0 || ResolveScratchSize(prebuildInfo, buildFlags) == 0)
-	{
-		Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS prebuild sizing produced an unusable resource layout.");
-	}
+	EnsureResources(instanceCapacity, buildFlags);
 
-	EnsureResources(prebuildInfo, buildFlags);
-
-	if (m_renderHardwareInterface.GetResourceService().GetResourceGpuVirtualAddress(m_accelerationStructureBuffer) == 0)
+	if (m_renderHardwareInterface.GetResourceService().GetResourceGpuVirtualAddress(m_buffers.Structure) == 0)
 	{
 		Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS storage has no GPU address.");
 	}
@@ -154,39 +138,23 @@ void RayTracingTlasBuilder::CollectInstances(
 
 void RayTracingTlasBuilder::PrepareBuild(BuildState& state) noexcept
 {
-	state.RequestedFlags = m_bResourcesAllowUpdate ? ERhiTlasBuildFlags::AllowUpdate : ERhiTlasBuildFlags::None;
+	const auto flags = m_bResourcesAllowUpdate ? ERhiTlasBuildFlags::AllowUpdate : ERhiTlasBuildFlags::None;
+	const auto count = static_cast<std::uint32_t>(state.Instances.size());
+	const auto prebuild = EnsureResources(count, flags);
+
 	RhiTlasService& tlasService = m_renderHardwareInterface.GetRayTracingService().GetTlasService();
-	state.PrebuildInfo = tlasService.GetTlasPrebuildInfo(static_cast<std::uint32_t>(state.Instances.size()), state.RequestedFlags);
-	const std::uint64_t scratchSizeInBytes = ResolveScratchSize(state.PrebuildInfo, state.RequestedFlags);
-	if (state.PrebuildInfo.ResultDataMaxSizeInBytes == 0 || scratchSizeInBytes == 0)
-	{
-		Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS build sizing produced an unusable resource layout.");
-	}
-	EnsureResources(state.PrebuildInfo, state.RequestedFlags);
-
-	RhiResourceService& resourceService = m_renderHardwareInterface.GetResourceService();
-	if (m_instanceBuffer)
-	{
-		resourceService.ReleaseOwnedResource(m_instanceBuffer);
-		m_instanceBuffer = {};
-	}
-
-	m_instanceBuffer = tlasService.CreateTlasInstanceBuffer(state.Instances.empty() ? nullptr : state.Instances.data(), static_cast<std::uint32_t>(state.Instances.size()), L"RayTracingTlasInstances");
-
+	m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_instanceBuffer);
+	m_instanceBuffer = tlasService.CreateTlasInstanceBuffer(count ? state.Instances.data() : nullptr, count, L"RayTracingTlasInstances");
 	if (!m_instanceBuffer)
 	{
 		Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS instance-buffer allocation failed.");
 	}
 
-	const bool bCanRefitAllowUpdate = !state.Instances.empty() && m_bResourcesAllowUpdate;
-	const bool bCanRefitInstances = bCanRefitAllowUpdate && (m_builtInstanceCount == state.Instances.size());
-	const bool bCanRefit = bCanRefitInstances && (state.PrebuildInfo.UpdateScratchDataSizeInBytes > 0);
-
-	const bool bBuildWithUpdate = !bCanRefit && HasFlag(state.RequestedFlags, ERhiTlasBuildFlags::AllowUpdate);
-	const ERhiTlasBuildMode buildMode = bBuildWithUpdate ? ERhiTlasBuildMode::BuildAllowUpdate : ERhiTlasBuildMode::Build;
+	const bool bCanRefitAllowUpdate = count != 0 && m_bResourcesAllowUpdate;
+	const bool bCanRefitInstances = bCanRefitAllowUpdate && m_builtInstanceCount == count;
+	const bool bCanRefit = bCanRefitInstances && prebuild.UpdateScratchDataSizeInBytes > 0;
+	const auto buildMode = m_bResourcesAllowUpdate ? ERhiTlasBuildMode::BuildAllowUpdate : ERhiTlasBuildMode::Build;
 	state.Mode = bCanRefit ? ERhiTlasBuildMode::Update : buildMode;
-
-	state.EventName = bCanRefit ? "TLAS Refit" : "TLAS Build";
 }
 
 void RayTracingTlasBuilder::RecordBuild(RenderCommandList& commandList, const BuildState& state, PassExecutionDiagnostics* diagnostics) const noexcept
@@ -195,115 +163,48 @@ void RayTracingTlasBuilder::RecordBuild(RenderCommandList& commandList, const Bu
 	{
 		commandList.UnorderedAccessBarrier(RhiResourceHandle{resourceValue});
 	}
-	TrackBuildResources(commandList);
-
-	auto tlasGpuScope = diagnostics != nullptr ? diagnostics->BeginGpuScope(state.EventName) : ScopedGpuScope{};
 	RhiResourceService& resourceService = m_renderHardwareInterface.GetResourceService();
+	commandList.TrackResource(resourceService.GetResourceHandle(m_instanceBuffer));
+	m_buffers.Track(m_renderHardwareInterface, commandList);
 
+	const char* scope = state.Mode == ERhiTlasBuildMode::Update ? "TLAS Refit" : "TLAS Build";
+	auto tlasGpuScope = diagnostics != nullptr ? diagnostics->BeginGpuScope(scope) : ScopedGpuScope{};
 	commandList.BuildTlas(
 		resourceService.GetResourceGpuVirtualAddress(m_instanceBuffer),
 		static_cast<std::uint32_t>(state.Instances.size()),
-		resourceService.GetResourceGpuVirtualAddress(m_scratchBuffer),
-		resourceService.GetResourceGpuVirtualAddress(m_accelerationStructureBuffer),
+		resourceService.GetResourceGpuVirtualAddress(m_buffers.Scratch),
+		resourceService.GetResourceGpuVirtualAddress(m_buffers.Structure),
 		state.Mode);
-}
-
-void RayTracingTlasBuilder::TrackBuildResources(RenderCommandList& commandList) const noexcept
-{
-	RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
-
-	commandList.TrackResource(resources.GetResourceHandle(m_instanceBuffer));
-	commandList.TrackResource(resources.GetResourceHandle(m_scratchBuffer));
-	commandList.TrackResource(resources.GetResourceHandle(m_accelerationStructureBuffer));
 }
 
 void RayTracingTlasBuilder::Clear() noexcept
 {
-	ReleaseResources();
-}
-
-void RayTracingTlasBuilder::ReleaseResources() noexcept
-{
-	if (m_instanceBuffer)
-	{
-		m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_instanceBuffer);
-	}
-	if (m_scratchBuffer)
-	{
-		m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_scratchBuffer);
-	}
-	if (m_accelerationStructureBuffer)
-	{
-		m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_accelerationStructureBuffer);
-	}
-
+	m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_instanceBuffer);
+	m_buffers.Release(m_renderHardwareInterface);
 	m_instanceBuffer = {};
-	m_scratchBuffer = {};
-	m_accelerationStructureBuffer = {};
-	m_scratchBufferSizeInBytes = 0;
-	m_accelerationStructureSizeInBytes = 0;
 	m_bResourcesAllowUpdate = false;
 	m_builtInstanceCount.reset();
 }
 
-void RayTracingTlasBuilder::EnsureResources(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, ERhiTlasBuildFlags buildFlags) noexcept
+RhiRayTracingAccelerationStructurePrebuildInfo RayTracingTlasBuilder::EnsureResources(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) noexcept
 {
-	const bool bRequestedAllowUpdate = HasFlag(buildFlags, ERhiTlasBuildFlags::AllowUpdate);
-	const std::uint64_t scratchSizeInBytes = ResolveScratchSize(prebuildInfo, buildFlags);
-	if (m_bResourcesAllowUpdate != bRequestedAllowUpdate)
+	auto& tlasService = m_renderHardwareInterface.GetRayTracingService().GetTlasService();
+	const auto prebuild = tlasService.GetTlasPrebuildInfo(instanceCount, buildFlags);
+	const auto scratchBytes = ResolveScratchSize(prebuild, buildFlags);
+	if (prebuild.ResultDataMaxSizeInBytes == 0 || scratchBytes == 0)
 	{
-		if (m_scratchBuffer)
-		{
-			m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_scratchBuffer);
-			m_scratchBuffer = {};
-			m_scratchBufferSizeInBytes = 0;
-		}
-		if (m_accelerationStructureBuffer)
-		{
-			m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_accelerationStructureBuffer);
-			m_accelerationStructureBuffer = {};
-			m_accelerationStructureSizeInBytes = 0;
-		}
-		m_builtInstanceCount.reset();
-		m_bResourcesAllowUpdate = bRequestedAllowUpdate;
+		Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS sizing produced an unusable resource layout.");
 	}
 
-	if (m_scratchBuffer && m_scratchBufferSizeInBytes < scratchSizeInBytes)
+	const bool bAllowUpdate = HasFlag(buildFlags, ERhiTlasBuildFlags::AllowUpdate);
+	if (m_bResourcesAllowUpdate != bAllowUpdate)
 	{
-		m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_scratchBuffer);
-		m_scratchBuffer = {};
-		m_scratchBufferSizeInBytes = 0;
+		m_buffers.Release(m_renderHardwareInterface);
+		m_bResourcesAllowUpdate = bAllowUpdate;
 	}
-	if (m_accelerationStructureBuffer && m_accelerationStructureSizeInBytes < prebuildInfo.ResultDataMaxSizeInBytes)
+	if (m_buffers.Prepare(m_renderHardwareInterface, ERhiRayTracingAccelerationStructureType::TopLevel, scratchBytes, prebuild.ResultDataMaxSizeInBytes))
 	{
 		m_builtInstanceCount.reset();
-		m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_accelerationStructureBuffer);
-		m_accelerationStructureBuffer = {};
-		m_accelerationStructureSizeInBytes = 0;
 	}
-
-	if (!m_scratchBuffer)
-	{
-		const std::uint64_t alignedScratchSize = AlignRayTracingBufferSize(scratchSizeInBytes, m_renderHardwareInterface.GetCapabilities().RayTracing.ScratchBufferByteAlignment);
-		m_scratchBuffer = m_renderHardwareInterface.GetRayTracingService().CreateRayTracingScratchBuffer(alignedScratchSize, L"RayTracingTlasScratch");
-		m_scratchBufferSizeInBytes = alignedScratchSize;
-	}
-	if (!m_accelerationStructureBuffer)
-	{
-		const std::uint64_t alignedAccelerationStructureSize = AlignRayTracingBufferSize(
-			prebuildInfo.ResultDataMaxSizeInBytes,
-			m_renderHardwareInterface.GetCapabilities().RayTracing.AccelerationStructureByteAlignment);
-
-		m_accelerationStructureBuffer = m_renderHardwareInterface.GetRayTracingService().CreateRayTracingAccelerationStructureBuffer(
-			alignedAccelerationStructureSize,
-			ERhiRayTracingAccelerationStructureType::TopLevel,
-			L"RayTracingTlas");
-
-		m_accelerationStructureSizeInBytes = alignedAccelerationStructureSize;
-	}
-
-	if (!m_scratchBuffer || !m_accelerationStructureBuffer)
-	{
-		Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS scratch or acceleration-structure allocation failed.");
-	}
+	return prebuild;
 }

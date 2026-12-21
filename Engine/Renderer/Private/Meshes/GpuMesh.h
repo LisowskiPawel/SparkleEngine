@@ -58,7 +58,6 @@ public:
 
 	RhiOwnedResourceHandle GetVertexBufferResource() const noexcept { return m_vertexBuffer.GetResource(); }
 
-	RhiOwnedResourceHandle GetIndexBufferResource() const noexcept { return m_indexBuffer.GetResource(); }
 
 	RhiGpuDescriptorHandle GetSkinInfluencesShaderResourceView() const noexcept { return m_skinInfluences.GetShaderResourceView(); }
 

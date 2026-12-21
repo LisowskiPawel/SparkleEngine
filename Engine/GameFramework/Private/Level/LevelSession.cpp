@@ -97,35 +97,24 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 		}
 		CompleteLevelSave();
 	}
-	if (IsLevelChangeInProgress())
+	try
 	{
-		CompleteLevelChange();
 		if (IsLevelChangeInProgress())
-		{
-			return;
-		}
-	}
-	if (m_pendingLevelChange && !m_stop.stop_requested())
-	{
-		StartLevelChange(*std::exchange(m_pendingLevelChange, nullptr));
-		if (m_load)
 		{
 			CompleteLevelChange();
 		}
-	}
-}
+		const bool bStartLoad = m_pendingLevelChange && !IsLevelChangeInProgress();
+		if (bStartLoad && !m_stop.stop_requested())
+		{
+			m_level = std::exchange(m_pendingLevelChange, nullptr);
+			m_lastLoadDiagnostic.clear();
+			m_gameWorld.RetireLevel();
 
-void LevelSession::StartLevelChange(LevelAsset& requestedLevel) noexcept
-{
-	m_level = &requestedLevel;
-	m_lastLoadDiagnostic.clear();
-	m_gameWorld.RetireLevel();
-
-	try
-	{
-		auto load = std::make_unique<Assets::SceneLoadRun>(m_io, m_cpu, m_stop, requestedLevel.Description);
-		load->Start();
-		m_load = std::move(load);
+			auto load = std::make_unique<Assets::SceneLoadRun>(m_io, m_cpu, m_stop, m_level->Description);
+			load->Start();
+			m_load = std::move(load);
+			CompleteLevelChange();
+		}
 	}
 	catch (const std::exception& error)
 	{
@@ -144,48 +133,40 @@ void LevelSession::RejectLevelLoad(std::string diagnostic) noexcept
 	m_level = nullptr;
 }
 
-void LevelSession::CompleteLevelChange() noexcept
+void LevelSession::CompleteLevelChange()
 {
-	try
+	const bool bCancel = m_pendingLevelChange || m_stop.stop_requested();
+	if (m_load)
 	{
-		const bool bCancel = m_pendingLevelChange || m_stop.stop_requested();
-		if (m_load && bCancel)
+		if (bCancel)
 		{
 			m_load->Cancel();
 		}
-		if (m_load && !m_load->IsSettled())
+		if (!m_load->IsSettled())
 		{
 			return;
 		}
-		if (bCancel)
-		{
-			m_load.reset();
-			RejectLevelLoad({});
-			return;
-		}
-		if (auto settled = std::move(m_load))
+		auto settled = std::move(m_load);
+		if (!bCancel)
 		{
 			m_gameWorld.BeginLevelInstallation(settled->TakePackage());
 			return;
 		}
-		if (m_gameWorld.AdvanceLevelInstallation())
+	}
+	if (bCancel)
+	{
+		RejectLevelLoad({});
+		return;
+	}
+	if (m_gameWorld.AdvanceLevelInstallation())
+	{
+		if (m_stop.stop_requested())
 		{
-			if (m_stop.stop_requested())
-			{
-				RejectLevelLoad({});
-				return;
-			}
-			m_lastLoadDiagnostic.clear();
-			m_levelChanged.Broadcast(std::string_view(m_level->Description.name));
+			RejectLevelLoad({});
+			return;
 		}
-	}
-	catch (const std::exception& error)
-	{
-		RejectLevelLoad(error.what());
-	}
-	catch (...)
-	{
-		RejectLevelLoad("Unknown scene load failure.");
+		m_lastLoadDiagnostic.clear();
+		m_levelChanged.Broadcast(std::string_view(m_level->Description.name));
 	}
 }
 

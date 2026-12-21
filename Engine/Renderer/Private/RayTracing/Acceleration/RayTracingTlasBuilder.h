@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
+#include "RayTracing/Acceleration/RayTracingBuildBuffers.h"
 
 #include <cstdint>
 #include <optional>
@@ -26,42 +27,36 @@ public:
 
 	void Prepare(std::uint32_t instanceCapacity) noexcept;
 	void Build(
-	    RenderCommandList& commandList,
-	    const PreparedRenderScene& preparedScene,
-	    RayTracingBlasCache& blasCache,
-	    const RayTracingShaderTablePlan& shaderTablePlan,
-	    PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
+		RenderCommandList& commandList,
+		const PreparedRenderScene& preparedScene,
+		RayTracingBlasCache& blasCache,
+		const RayTracingShaderTablePlan& shaderTablePlan,
+		PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
 
-	RhiOwnedResourceHandle GetResource() const noexcept { return m_accelerationStructureBuffer; }
+	RhiOwnedResourceHandle GetResource() const noexcept { return m_buffers.Structure; }
 
 	void Clear() noexcept;
 
 private:
 	struct BuildState;
 
-	static std::uint64_t AlignRayTracingBufferSize(std::uint64_t sizeInBytes, std::uint64_t alignment) noexcept;
 	static ERhiTlasBuildFlags ResolveTlasBuildFlags(RenderHardwareInterface& renderHardwareInterface) noexcept;
 	static std::uint64_t ResolveScratchSize(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, ERhiTlasBuildFlags buildFlags) noexcept;
 	static RhiRayTracingInstanceFlags ResolveInstanceFlags(const PreparedRenderScene& preparedScene, const MeshDraw& draw) noexcept;
 	static void CollectInstances(
-	    RenderCommandList& commandList,
-	    const PreparedRenderScene& preparedScene,
-	    RayTracingBlasCache& blasCache,
-	    const RayTracingShaderTablePlan& shaderTablePlan,
-	    PassExecutionDiagnostics* diagnostics,
-	    BuildState& state) noexcept;
+		RenderCommandList& commandList,
+		const PreparedRenderScene& preparedScene,
+		RayTracingBlasCache& blasCache,
+		const RayTracingShaderTablePlan& shaderTablePlan,
+		PassExecutionDiagnostics* diagnostics,
+		BuildState& state) noexcept;
 	void PrepareBuild(BuildState& state) noexcept;
 	void RecordBuild(RenderCommandList& commandList, const BuildState& state, PassExecutionDiagnostics* diagnostics) const noexcept;
-	void TrackBuildResources(RenderCommandList& commandList) const noexcept;
-	void ReleaseResources() noexcept;
-	void EnsureResources(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, ERhiTlasBuildFlags buildFlags) noexcept;
+	RhiRayTracingAccelerationStructurePrebuildInfo EnsureResources(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) noexcept;
 
 	RenderHardwareInterface& m_renderHardwareInterface;
 	RhiOwnedResourceHandle m_instanceBuffer = {};
-	RhiOwnedResourceHandle m_scratchBuffer = {};
-	RhiOwnedResourceHandle m_accelerationStructureBuffer = {};
-	std::uint64_t m_scratchBufferSizeInBytes = 0;
-	std::uint64_t m_accelerationStructureSizeInBytes = 0;
+	RayTracingBuildBuffers m_buffers;
 	bool m_bResourcesAllowUpdate = false;
 	std::optional<std::uint32_t> m_builtInstanceCount;
 };

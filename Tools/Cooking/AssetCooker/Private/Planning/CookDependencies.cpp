@@ -12,7 +12,6 @@
 #include <Windows.h>
 #include <algorithm>
 #include <string>
-#include <vector>
 
 std::uint64_t CookObservationTime() noexcept
 {
@@ -26,7 +25,7 @@ std::filesystem::path CookDependencyPath(const std::filesystem::path& path)
 	return std::filesystem::absolute(path).lexically_normal().make_preferred();
 }
 
-CookFileState ObserveCookFile(const std::filesystem::path& path)
+static CookFileState ObserveCookFile(const std::filesystem::path& path)
 {
 	const HANDLE file = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
 	if (file == INVALID_HANDLE_VALUE)
@@ -86,16 +85,6 @@ const CookFiles::value_type& RecordTextureSource(CookFiles& files, const std::fi
 	return entry;
 }
 
-CookFiles ObserveCookFiles(std::span<const std::filesystem::path> paths, std::uint64_t observedBefore)
-{
-	CookFiles files;
-	for (const auto& source : paths)
-	{
-		RecordCookInput(files, source, observedBefore);
-	}
-	return files;
-}
-
 CookFiles ObserveSceneInputs(const ImportedScene& scene, std::uint64_t observedBefore)
 {
 	CookFiles files;
@@ -110,27 +99,27 @@ CookFiles ObserveSceneInputs(const ImportedScene& scene, std::uint64_t observedB
 	return files;
 }
 
-static void AppendToolBundle(const std::filesystem::path& executable, std::vector<std::filesystem::path>& files)
+static void RecordToolBundle(CookFiles& files, const std::filesystem::path& executable, std::uint64_t observedBefore)
 {
-	files.push_back(executable);
+	RecordCookInput(files, executable, observedBefore);
 	for (const auto& item : std::filesystem::directory_iterator(executable.parent_path()))
 	{
 		if (Paths::GetLowercaseExtension(item.path()) == L".dll")
 		{
-			files.push_back(item.path());
+			RecordCookInput(files, item.path(), observedBefore);
 		}
 	}
 }
 
 CookFiles ObserveCookTools(const std::filesystem::path& worker, std::uint64_t observedBefore)
 {
-	std::vector<std::filesystem::path> files;
-	AppendToolBundle(Filesystem::GetExecutablePath(), files);
+	CookFiles files;
+	RecordToolBundle(files, Filesystem::GetExecutablePath(), observedBefore);
 	if (!worker.empty())
 	{
-		AppendToolBundle(worker, files);
+		RecordToolBundle(files, worker, observedBefore);
 	}
-	return ObserveCookFiles(files, observedBefore);
+	return files;
 }
 
 bool CookInputsCurrent(const CookFiles& inputs)

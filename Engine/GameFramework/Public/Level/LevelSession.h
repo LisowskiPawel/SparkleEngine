@@ -55,8 +55,7 @@ public:
 	bool SaveActiveLevel() noexcept;
 
 private:
-	void StartLevelChange(LevelAsset& requestedLevel) noexcept;
-	void CompleteLevelChange() noexcept;
+	void CompleteLevelChange();
 	bool CompleteLevelSave() noexcept;
 	void RejectLevelLoad(std::string diagnostic) noexcept;
 

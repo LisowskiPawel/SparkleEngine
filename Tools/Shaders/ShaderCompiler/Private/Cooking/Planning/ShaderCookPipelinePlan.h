@@ -5,13 +5,13 @@
 #include "Cooking/Compilation/ShaderCompileJob.h"
 #include "Contracts/ShaderContractCatalog.h"
 
-#include <cstddef>
 #include <vector>
 
 struct ShaderCookPipelinePlan final
 {
 	ShaderContractCatalog catalog;
 	ShaderSourceSnapshot sources;
+	std::vector<ShaderDescriptorBindingRemap> unambiguousBindingRemaps;
 	std::vector<std::vector<ShaderDescriptorBindingRemap>> bindingRemaps;
 	std::vector<ShaderCompileJob> jobs;
 	ShaderDependencyManifest dependencyManifest;

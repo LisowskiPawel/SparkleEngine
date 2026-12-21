@@ -2,7 +2,6 @@
 
 #include "RayTracing/Acceleration/RayTracingBlasGeometryBuilder.h"
 
-#include "Core/Public/Math/MathUtils.h"
 #include "Meshes/GpuMesh.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 
@@ -21,16 +20,6 @@ bool AreRayTracingBlasGeometriesEqual(const RhiRayTracingGeometryDesc& left, con
 	return left.VertexBuffer.Resource.Value == right.VertexBuffer.Resource.Value && left.VertexBuffer.OffsetInBytes == right.VertexBuffer.OffsetInBytes
 		&& left.VertexStrideInBytes == right.VertexStrideInBytes && left.VertexCount == right.VertexCount && left.IndexBuffer.Resource.Value == right.IndexBuffer.Resource.Value
 		&& left.IndexBuffer.OffsetInBytes == right.IndexBuffer.OffsetInBytes && left.IndexCount == right.IndexCount && left.IndexFormat == right.IndexFormat && left.bOpaque == right.bOpaque;
-}
-
-std::uint64_t AlignRayTracingBlasBufferSize(std::uint64_t sizeInBytes, std::uint64_t alignment) noexcept
-{
-	return alignment > 0 ? MathUtils::AlignUp(sizeInBytes, alignment) : sizeInBytes;
-}
-
-bool IsSkinnedRayTracingDraw(const MeshDraw& draw) noexcept
-{
-	return draw.Geometry.MeshKind == SceneMeshKind::Skeletal;
 }
 
 void ComputeRayTracingSkinnedPositions(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh, std::vector<DirectX::XMFLOAT3>& outPositions) noexcept

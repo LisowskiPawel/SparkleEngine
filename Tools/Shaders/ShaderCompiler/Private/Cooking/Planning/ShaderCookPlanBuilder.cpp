@@ -74,14 +74,13 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, ShaderCookPipel
 	}
 
 	const auto affected = bChangedSelection ? FindAffectedShaders(settings, plan.dependencyManifest) : std::unordered_set<ShaderTypeId>{};
-	const auto selected = [&](std::size_t index)
+	const auto selected = [&](const ShaderContract& shader)
 	{
-		const auto& shader = plan.catalog[index];
 		const bool bNameMatches = !bNamedSelection || shader.Registration.ShaderName == settings.shaderId;
 		const bool bChangeMatches = !bChangedSelection || affected.contains(shader.Registration.TypeId);
 		return bNameMatches && bChangeMatches;
 	};
-	auto selectedShaders = std::views::iota(std::size_t{0}, plan.catalog.size()) | std::views::filter(selected);
+	auto selectedShaders = plan.catalog | std::views::filter(selected);
 	const auto selectedCount = static_cast<std::size_t>(std::ranges::distance(selectedShaders));
 	plan.bSelectedFullCatalog = selectedCount == plan.catalog.size();
 	if (selectedCount == 0)
@@ -92,13 +91,12 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, ShaderCookPipel
 		}
 		return;
 	}
-	const ShaderCompileJobBuilder jobBuilder(plan.catalog);
+	const ShaderCompileJobBuilder jobBuilder(plan);
 	const std::uint64_t compilerVersion = ReadShaderCompilerToolchain().Version;
 	plan.jobs.reserve(selectedCount * settings.targets.size());
 	plan.bindingRemaps.reserve(selectedCount);
-	for (const std::size_t shaderIndex : selectedShaders)
+	for (const ShaderContract& shader : selectedShaders)
 	{
-		const ShaderContract& shader = plan.catalog[shaderIndex];
 		auto record = jobBuilder.AppendJobs(settings, shader, compilerVersion, plan);
 		plan.dependencyManifest.Replace(shader.Registration.TypeId, std::move(record));
 	}

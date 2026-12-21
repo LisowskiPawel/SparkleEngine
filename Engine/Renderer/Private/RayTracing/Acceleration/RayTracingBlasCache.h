@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Meshes/GpuMeshHandle.h"
-#include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
+#include "RayTracing/Acceleration/RayTracingBuildBuffers.h"
 
 #include <DirectXMath.h>
 
@@ -62,10 +62,7 @@ private:
 	{
 		RhiRayTracingGeometryDesc geometry = {};
 		RhiOwnedResourceHandle dynamicVertexBuffer = {};
-		RhiOwnedResourceHandle scratchBuffer = {};
-		RhiOwnedResourceHandle accelerationStructureBuffer = {};
-		std::uint64_t scratchBufferSizeInBytes = 0;
-		std::uint64_t accelerationStructureSizeInBytes = 0;
+		RayTracingBuildBuffers buffers;
 		bool bTouchedThisFrame = false;
 	};
 
@@ -73,8 +70,6 @@ private:
 	BlasHandle BuildBlas(RenderCommandList& commandList, const RhiRayTracingGeometryDesc& geometry, Entry& entry, PassExecutionDiagnostics* diagnostics) noexcept;
 	RhiRayTracingGeometryDesc BuildSkinnedGeometry(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh, Entry& entry) noexcept;
 	void ReplaceDynamicVertexBuffer(std::span<const DirectX::XMFLOAT3> positions, Entry& entry) noexcept;
-	RhiRayTracingGeometryDesc BuildSkinnedGeometryDesc(const GpuMesh& gpuMesh, const Entry& entry, std::uint32_t vertexCount) const noexcept;
-	void EnsureEntryResources(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, Entry& entry) noexcept;
 	BlasHandle BuildHandle(const Entry& entry) const noexcept;
 
 	RenderHardwareInterface& m_renderHardwareInterface;
