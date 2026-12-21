@@ -81,17 +81,7 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::Acquire(ERhiQueueType qu
 	slot.State = SlotState::Recording;
 	slot.CommandList->SetRecordingOwner(owner);
 
-	const RhiCommandRecordingLeaseAccess::Initialization initialization{
-		.RecordingContext = this,
-		.BackendState = &slot,
-		.CommandList = slot.CommandList.get(),
-		.QueueType = queueType,
-		.Begin = &BeginLease,
-		.Close = &CloseLease,
-		.Release = &ReleaseLease
-	};
-
-	return RhiCommandRecordingLeaseAccess::Create(initialization);
+	return RhiCommandRecordingLeaseAccess::CreateForSlot<&VulkanCommandRecordingContext::BeginSlot, &VulkanCommandRecordingContext::CloseSlot, &VulkanCommandRecordingContext::ReleaseSlot>(slot);
 }
 
 RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
@@ -323,24 +313,6 @@ void VulkanCommandRecordingContext::DestroySlots() noexcept
 			}
 		}
 	}
-}
-
-void VulkanCommandRecordingContext::BeginLease(void* state) noexcept
-{
-	auto& slot = *static_cast<CommandSlot*>(state);
-	slot.Owner->BeginSlot(slot);
-}
-
-void VulkanCommandRecordingContext::CloseLease(void* state) noexcept
-{
-	auto& slot = *static_cast<CommandSlot*>(state);
-	slot.Owner->CloseSlot(slot);
-}
-
-void VulkanCommandRecordingContext::ReleaseLease(void* state) noexcept
-{
-	auto& slot = *static_cast<CommandSlot*>(state);
-	slot.Owner->ReleaseSlot(slot);
 }
 
 [[noreturn]] void VulkanCommandRecordingContext::FailExhausted(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept

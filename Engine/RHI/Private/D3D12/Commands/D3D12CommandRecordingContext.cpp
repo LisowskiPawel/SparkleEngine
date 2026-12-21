@@ -58,17 +58,7 @@ RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType que
 	slot.RecordingThread = {};
 	slot.State = SlotState::Recording;
 
-	const RhiCommandRecordingLeaseAccess::Initialization initialization{
-		.RecordingContext = this,
-		.BackendState = &slot,
-		.CommandList = slot.CommandList.get(),
-		.QueueType = queueType,
-		.Begin = &BeginLease,
-		.Close = &CloseLease,
-		.Release = &ReleaseLease
-	};
-
-	return RhiCommandRecordingLeaseAccess::Create(initialization);
+	return RhiCommandRecordingLeaseAccess::CreateForSlot<&D3D12CommandRecordingContext::BeginSlot, &D3D12CommandRecordingContext::CloseSlot, &D3D12CommandRecordingContext::ReleaseSlot>(slot);
 }
 
 RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
@@ -194,24 +184,6 @@ void D3D12CommandRecordingContext::ReleaseSlot(CommandSlot& slot) noexcept
 		slot.State = SlotState::Available;
 		ResetSlot(slot);
 	}
-}
-
-void D3D12CommandRecordingContext::CloseLease(void* state) noexcept
-{
-	auto& slot = *static_cast<CommandSlot*>(state);
-	slot.Owner->CloseSlot(slot);
-}
-
-void D3D12CommandRecordingContext::BeginLease(void* state) noexcept
-{
-	auto& slot = *static_cast<CommandSlot*>(state);
-	slot.Owner->BeginSlot(slot);
-}
-
-void D3D12CommandRecordingContext::ReleaseLease(void* state) noexcept
-{
-	auto& slot = *static_cast<CommandSlot*>(state);
-	slot.Owner->ReleaseSlot(slot);
 }
 
 const wchar_t* D3D12CommandRecordingContext::QueueTypeName(ERhiQueueType queueType) noexcept

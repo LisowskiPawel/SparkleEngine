@@ -52,9 +52,6 @@ private:
 	void CloseSlot(CommandSlot& slot) noexcept;
 	void ReleaseSlot(CommandSlot& slot) noexcept;
 
-	static void BeginLease(void* state) noexcept;
-	static void CloseLease(void* state) noexcept;
-	static void ReleaseLease(void* state) noexcept;
 	static const wchar_t* QueueTypeName(ERhiQueueType queueType) noexcept;
 	[[noreturn]] static void FailClose(const CommandSlot& slot, HRESULT result) noexcept;
 	[[noreturn]] static void FailExhausted(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
