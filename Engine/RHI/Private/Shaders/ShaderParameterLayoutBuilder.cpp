@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Shaders/ShaderParameterLayoutBuilder.h"
 #include "Shaders/Authoring/GlobalShader.h"
 
@@ -9,6 +7,7 @@
 #include <algorithm>
 #include <format>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -16,22 +15,8 @@ struct ParameterLayoutEntry final
 {
 	PassParameterDesc Parameter;
 	std::uint32_t ValueAlignmentInBytes = 0;
-	std::string ShaderName;
+	std::string_view ShaderName;
 };
-
-static PassParameterDesc BuildParameter(const ShaderParameterStructFieldDescriptor& field, ShaderStage stage)
-{
-	return PassParameterDesc{
-	    .Name = field.Name,
-	    .Kind = field.SemanticKind,
-	    .ResourceDomain = field.ResourceDomain,
-	    .Access = field.Access,
-	    .Visibility = field.Visibility == ShaderStageVisibility::None ? GetDefaultShaderVisibility(stage) : field.Visibility,
-	    .bBindSamplerTable = field.bBindSamplerTable,
-	    .ArrayCount = field.ArrayCount,
-	    .ValueSizeInBytes = field.ValueSizeInBytes,
-	    .ValueLayoutHash = field.ValueLayoutHash};
-}
 
 static std::uint32_t Category(const PassParameterDesc& parameter) noexcept
 {
@@ -45,8 +30,8 @@ static std::uint32_t Category(const PassParameterDesc& parameter) noexcept
 static bool Matches(const ParameterLayoutEntry& current, const PassParameterDesc& incoming, std::uint32_t alignment) noexcept
 {
 	return current.Parameter.Kind == incoming.Kind && current.Parameter.ResourceDomain == incoming.ResourceDomain && current.Parameter.Access == incoming.Access
-	    && current.Parameter.bBindSamplerTable == incoming.bBindSamplerTable && current.Parameter.ArrayCount == incoming.ArrayCount && current.Parameter.ValueSizeInBytes == incoming.ValueSizeInBytes
-	    && current.Parameter.ValueLayoutHash == incoming.ValueLayoutHash && (current.Parameter.Kind != ShaderParameterSemanticKind::UniformData || current.ValueAlignmentInBytes == alignment);
+		&& current.Parameter.bBindSamplerTable == incoming.bBindSamplerTable && current.Parameter.ArrayCount == incoming.ArrayCount && current.Parameter.ValueSizeInBytes == incoming.ValueSizeInBytes
+		&& current.Parameter.ValueLayoutHash == incoming.ValueLayoutHash && (current.Parameter.Kind != ShaderParameterSemanticKind::UniformData || current.ValueAlignmentInBytes == alignment);
 }
 
 ShaderStageVisibility GetDefaultShaderVisibility(ShaderStage stage) noexcept
@@ -78,14 +63,15 @@ ShaderStageVisibility GetDefaultShaderVisibility(ShaderStage stage) noexcept
 
 static void AppendShaderParameters(const ShaderRegistrationDesc& shader, std::vector<ParameterLayoutEntry>& entries)
 {
-	if (shader.BuildParameterStructDescriptor == nullptr)
+	if (shader.GetParameterStructDescriptor == nullptr)
 	{
 		return;
 	}
-	const ShaderParameterStructDescriptor descriptor = shader.BuildParameterStructDescriptor();
+	const auto& descriptor = shader.GetParameterStructDescriptor();
 	for (const ShaderParameterStructFieldDescriptor& field : descriptor.Fields)
 	{
-		PassParameterDesc parameter = BuildParameter(field, shader.Stage);
+		auto parameter = field.Parameter;
+		parameter.Visibility = parameter.Visibility == ShaderStageVisibility::None ? GetDefaultShaderVisibility(shader.Stage) : parameter.Visibility;
 		if (parameter.Name.empty() || parameter.ArrayCount == 0)
 		{
 			throw Diagnostics::Error(std::format("Shader '{}' contains an invalid parameter declaration.", shader.ShaderName));
@@ -93,7 +79,7 @@ static void AppendShaderParameters(const ShaderRegistrationDesc& shader, std::ve
 		const auto existing = std::ranges::find_if(entries, [&parameter](const ParameterLayoutEntry& entry) { return entry.Parameter.Name == parameter.Name; });
 		if (existing == entries.end())
 		{
-			entries.push_back(ParameterLayoutEntry{.Parameter = std::move(parameter), .ValueAlignmentInBytes = field.ValueAlignmentInBytes, .ShaderName = std::string(shader.ShaderName)});
+			entries.push_back(ParameterLayoutEntry{.Parameter = std::move(parameter), .ValueAlignmentInBytes = field.ValueAlignmentInBytes, .ShaderName = shader.ShaderName});
 		}
 		else if (!Matches(*existing, parameter, field.ValueAlignmentInBytes))
 		{

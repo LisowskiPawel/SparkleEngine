@@ -19,7 +19,7 @@ struct ShaderRegistrationDesc final
 	ShaderStage Stage = ShaderStage::Count;
 	ShaderFeatureFlags Features = ShaderFeatureFlags::None;
 	RayTracingShaderMetadata RayTracing = {};
-	ShaderParameterStructDescriptor (*BuildParameterStructDescriptor)() = nullptr;
+	const ShaderParameterStructDescriptor& (*GetParameterStructDescriptor)() = nullptr;
 };
 
 class SPARKLE_RHI_API GlobalShaderRegistry final
@@ -48,7 +48,7 @@ public:
 		return defaultShaderName;
 	}
 
-	static ShaderParameterStructDescriptor GetParameterStructDescriptor()
+	static const ShaderParameterStructDescriptor& GetParameterStructDescriptor()
 	{
 		static_assert(requires { typename TShader::Parameters; });
 		return TShader::Parameters::GetShaderParameterStructDescriptor();
@@ -86,7 +86,7 @@ public:
 	GlobalShaderAutoRegister(std::string_view shaderName, std::string_view sourcePath, std::string_view entryPoint, ShaderStage stage)
 	{
 		const std::string_view resolvedName = GlobalShader<TShader>::GetShaderName(shaderName);
-		const auto buildParameterStructDescriptor = []() -> ShaderParameterStructDescriptor (*)()
+		const auto getParameterStructDescriptor = []() -> const ShaderParameterStructDescriptor& (*)()
 		{
 			if constexpr (requires { typename TShader::Parameters; })
 			{
@@ -104,7 +104,7 @@ public:
 			.Stage = stage,
 			.Features = GlobalShader<TShader>::GetFeatures(),
 			.RayTracing = GlobalShader<TShader>::GetRayTracingMetadata(),
-			.BuildParameterStructDescriptor = buildParameterStructDescriptor
+			.GetParameterStructDescriptor = getParameterStructDescriptor
 		};
 
 		GlobalShaderRegistry::Register(registration);

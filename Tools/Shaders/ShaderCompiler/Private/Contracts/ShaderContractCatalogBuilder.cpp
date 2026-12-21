@@ -21,9 +21,9 @@ ShaderContractCatalog BuildShaderContractCatalog()
 			throw Diagnostics::Error(std::format("Shader type id collision between '{}' and '{}'.", previous->ShaderName, registration.ShaderName));
 		}
 		ShaderContract shader{.Registration = registration};
-		if (registration.BuildParameterStructDescriptor != nullptr)
+		if (registration.GetParameterStructDescriptor)
 		{
-			shader.parameterStruct = registration.BuildParameterStructDescriptor();
+			shader.parameterStruct = &registration.GetParameterStructDescriptor();
 			shader.parameterLayout = BuildShaderParameterLayout(registration);
 		}
 		catalog.push_back(std::move(shader));

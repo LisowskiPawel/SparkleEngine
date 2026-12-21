@@ -49,7 +49,7 @@ void ValidateShaderContracts(const ShaderContractCatalog& catalog)
 		{
 			RejectShaderContract(registration, "unsupported-stage");
 		}
-		const bool bHasParameterStruct = shader.parameterStruct.has_value();
+		const bool bHasParameterStruct = shader.parameterStruct != nullptr;
 		const bool bRayTracing = IsRayTracingShaderStage(registration.Stage);
 		const bool bRayGeneration = registration.Stage == ShaderStage::RayGeneration;
 		if (!bHasParameterStruct && !bRayTracing)

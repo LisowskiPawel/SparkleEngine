@@ -53,9 +53,11 @@ template <> struct ShaderTextureUAVField<RWTexture2D>
 	struct StructName                                                                                                                            \
 	{                                                                                                                                            \
 		using ThisShaderParameterStruct = StructName;                                                                                            \
-		static ::ShaderParameterStructDescriptor GetShaderParameterStructDescriptor()                                                            \
+		static const ::ShaderParameterStructDescriptor& GetShaderParameterStructDescriptor()                                                     \
 		{                                                                                                                                        \
-			return ::ShaderParameterDescriptorRegistry<ThisShaderParameterStruct>::BuildDescriptor(sizeof(#Prefix) > 1 ? #Prefix : #StructName); \
+			static const auto descriptor =                                                                                                       \
+			    ::ShaderParameterDescriptorRegistry<ThisShaderParameterStruct>::BuildDescriptor(sizeof(#Prefix) > 1 ? #Prefix : #StructName);    \
+			return descriptor;                                                                                                                   \
 		}
 
 #if defined(SPARKLE_SHADER_CONTRACTS_ONLY)
@@ -84,14 +86,16 @@ template <> struct ShaderTextureUAVField<RWTexture2D>
 
 #define SPARKLE_REGISTER_REFLECTED_FIELD(Field, ResourceKind, ResourceDimension, Size, Alignment)                         \
 	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Field{ \
-	    {.Name = #Field,                                                                                                  \
+	    {.Parameter = {                                                                                                  \
+	         .Name = #Field,                                                                                            \
+	         .Kind = ::ShaderParameterSemanticTraits<typename decltype(Field)::Semantic>::Kind,                         \
+	         .ResourceDomain = ::ShaderParameterSemanticTraits<typename decltype(Field)::Semantic>::ResourceDomain,     \
+	         .Access = ::ShaderParameterSemanticTraits<typename decltype(Field)::Semantic>::Access,                     \
+	         .Visibility = ::ShaderStageVisibility::None,                                                               \
+	         .ArrayCount = decltype(Field)::FieldArrayCount,                                                             \
+	         .ValueSizeInBytes = Size},                                                                                 \
 	        .Kind = ResourceKind,                                                                                         \
 	        .Dimension = ResourceDimension,                                                                               \
-	        .SemanticKind = ::ShaderParameterSemanticTraits<typename decltype(Field)::Semantic>::Kind,                    \
-	        .ResourceDomain = ::ShaderParameterSemanticTraits<typename decltype(Field)::Semantic>::ResourceDomain,        \
-	        .Access = ::ShaderParameterSemanticTraits<typename decltype(Field)::Semantic>::Access,                        \
-	        .ArrayCount = decltype(Field)::FieldArrayCount,                                                               \
-	        .ValueSizeInBytes = Size,                                                                                     \
 	        .ValueAlignmentInBytes = Alignment}};                                                                         \
 	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Field, ::ShaderStageVisibility::All);
 

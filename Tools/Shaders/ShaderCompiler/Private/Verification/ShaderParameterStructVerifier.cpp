@@ -117,12 +117,8 @@ namespace ShaderParameterVerification
 	{
 		for (const ShaderParameterStructFieldDescriptor& field : descriptor.Fields)
 		{
-			if (!field.bReflected)
-			{
-				continue;
-			}
-
-			const ShaderReflectionResourceBinding* binding = FindReflectionBinding(reflection, field.Name);
+			const auto& parameter = field.Parameter;
+			const ShaderReflectionResourceBinding* binding = FindReflectionBinding(reflection, parameter.Name);
 			if (binding == nullptr)
 			{
 				if (bAllowUnreflectedDeclarations)
@@ -132,7 +128,7 @@ namespace ShaderParameterVerification
 
 				return std::format(
 					"SC2001 missing reflected binding: name='{}' declaredKind='{}' declaredDimension='{}'",
-					field.Name,
+					parameter.Name,
 					GetResourceKindName(field.Kind),
 					GetResourceDimensionName(field.Dimension));
 			}
@@ -141,7 +137,7 @@ namespace ShaderParameterVerification
 			{
 				return std::format(
 					"SC2002 reflected kind mismatch: name='{}' reflectedBinding='{}' declaredKind='{}' reflectedKind='{}'",
-					field.Name,
+					parameter.Name,
 					binding->Name,
 					GetResourceKindName(field.Kind),
 					GetResourceKindName(binding->Kind));
@@ -151,19 +147,19 @@ namespace ShaderParameterVerification
 			{
 				return std::format(
 					"SC2003 reflected dimension mismatch: name='{}' reflectedBinding='{}' declaredDimension='{}' reflectedDimension='{}'",
-					field.Name,
+					parameter.Name,
 					binding->Name,
 					GetResourceDimensionName(field.Dimension),
 					GetResourceDimensionName(binding->Dimension));
 			}
 
-			if (binding->ArrayCount != field.ArrayCount)
+			if (binding->ArrayCount != parameter.ArrayCount)
 			{
 				return std::format(
 					"SC2004 reflected array-count mismatch: name='{}' reflectedBinding='{}' declaredCount={} reflectedCount={}",
-					field.Name,
+					parameter.Name,
 					binding->Name,
-					field.ArrayCount,
+					parameter.ArrayCount,
 					binding->ArrayCount);
 			}
 		}
@@ -183,17 +179,18 @@ static std::optional<std::string> FindShaderParameterMismatch(const ShaderParame
 
 void VerifyCookedShaderParameters(const ShaderCompileJob& job, const ShaderReflection& reflection)
 {
-	if (!job.Request.Shader.parameterStruct.has_value())
+	const auto* descriptor = job.Request.Shader.parameterStruct;
+	if (!descriptor)
 	{
 		return;
 	}
 
 	const bool bLibrary = IsRayTracingShaderStage(job.Request.Shader.Registration.Stage);
-	const auto mismatch = FindShaderParameterMismatch(*job.Request.Shader.parameterStruct, reflection, bLibrary);
+	const auto mismatch = FindShaderParameterMismatch(*descriptor, reflection, bLibrary);
 	if (mismatch)
 	{
 		const auto jobDescription = FormatShaderCompileJob(job);
-		const auto diagnostic = std::format("SC2001 {} parameter-struct '{}' verification failed: {}", jobDescription, job.Request.Shader.parameterStruct->Name, *mismatch);
+		const auto diagnostic = std::format("SC2001 {} parameter-struct '{}' verification failed: {}", jobDescription, descriptor->Name, *mismatch);
 		throw Diagnostics::Error(diagnostic);
 	}
 }

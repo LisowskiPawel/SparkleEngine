@@ -17,19 +17,10 @@
 
 struct ShaderParameterStructFieldDescriptor final
 {
-	std::string Name;
+	PassParameterDesc Parameter;
 	CookedShaderResourceKind Kind = CookedShaderResourceKind::Unknown;
 	CookedShaderResourceDimension Dimension = CookedShaderResourceDimension::Unknown;
-	ShaderParameterSemanticKind SemanticKind = ShaderParameterSemanticKind::ReadTexture;
-	ShaderParameterResourceDomain ResourceDomain = ShaderParameterResourceDomain::None;
-	ShaderParameterAccess Access = ShaderParameterAccess::None;
-	ShaderStageVisibility Visibility = ShaderStageVisibility::None;
-	std::uint32_t ArrayCount = 1;
-	std::uint32_t ValueSizeInBytes = 0;
 	std::uint32_t ValueAlignmentInBytes = 0;
-	std::uint64_t ValueLayoutHash = 0;
-	bool bReflected = true;
-	bool bBindSamplerTable = false;
 };
 
 struct ShaderParameterValueDescriptor final
@@ -85,8 +76,6 @@ struct ShaderParameterStructDescriptor final
 
 	static SPARKLE_RHI_API ShaderParameterStructDescriptor
 	Build(std::string_view name, std::span<const ShaderParameterStructFieldDescriptor> fields, std::span<const ShaderParameterValueDescriptor> values);
-
-	bool IsEmpty() const noexcept { return Fields.empty(); }
 };
 
 template <typename TParameters> class ShaderParameterDescriptorRegistry final
@@ -99,9 +88,9 @@ public:
 		std::vector<ShaderParameterStructFieldDescriptor>& fields = MutableFields();
 		for (const ShaderParameterStructFieldDescriptor& existing : fields)
 		{
-			if (existing.Name == field.Name)
+			if (existing.Parameter.Name == field.Parameter.Name)
 			{
-				throw std::logic_error("Duplicate shader parameter field registration: " + field.Name);
+				throw std::logic_error("Duplicate shader parameter field registration: " + field.Parameter.Name);
 			}
 		}
 
