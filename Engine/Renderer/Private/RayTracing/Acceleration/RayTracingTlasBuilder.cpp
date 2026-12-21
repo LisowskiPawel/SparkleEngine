@@ -62,7 +62,7 @@ RhiRayTracingInstanceFlags RayTracingTlasBuilder::ResolveInstanceFlags(const Pre
 	{
 		flags = flags | RhiRayTracingInstanceFlags::TriangleFacingCullDisable;
 	}
-	if (material.shaderData.AlphaMode == 1u)
+	if (material.alphaMode == AlphaMode::Mask)
 	{
 		flags = flags | RhiRayTracingInstanceFlags::ForceNonOpaque;
 	}

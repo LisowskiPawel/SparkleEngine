@@ -57,7 +57,7 @@ static PreparedRenderPrimitive ResolvePrimitive(
 		.Draw = draw,
 		.Material = material.gpuHandle,
 		.InstanceGroupIndex = primitive.Static.InstanceGroupIndex,
-		.MaterialAlphaMode = material.shaderData.AlphaMode
+		.MaterialAlphaMode = material.alphaMode
 	};
 }
 

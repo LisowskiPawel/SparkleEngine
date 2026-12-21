@@ -5,6 +5,7 @@
 #include "Textures/RendererTexture.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "Scene/Materials/MaterialEmissionControls.h"
+#include "Scene/Materials/RenderMaterialGeneration.h"
 
 #include <cstdint>
 
@@ -36,14 +37,6 @@ static std::uint64_t AppendMeshState(std::uint64_t hash, const MeshDraw& draw) n
 	hash = Hash::ContinueFnv1a64Value(hash, draw.Source.MeshAssetId);
 	hash = Hash::ContinueFnv1a64Value(hash, draw.Source.MeshGeneration);
 	return Hash::ContinueFnv1a64Value(hash, draw.Geometry.Mesh.Value);
-}
-
-static std::uint64_t AppendMaterialState(std::uint64_t hash, const MaterialData& material) noexcept
-{
-	hash = Hash::ContinueFnv1a64Value(hash, material.shaderData);
-	hash = LightingStateHash::AppendBool(hash, material.bDoubleSided);
-	hash = Hash::ContinueFnv1a64Value(hash, material.gpuHandle.Index);
-	return Hash::ContinueFnv1a64Value(hash, material.gpuHandle.Generation);
 }
 
 static std::uint64_t AppendSkyState(std::uint64_t hash, const RenderSkyData& sky) noexcept
@@ -86,11 +79,8 @@ static std::uint64_t HashMaterialState(const PreparedRenderScene& scene) noexcep
 {
 	std::uint64_t materials = Hash::kFnv64OffsetBasis;
 	materials = LightingStateHash::AppendBool(materials, CVarEmissiveEnabled.Get());
-	materials = AppendCount(materials, scene.materials);
-	for (const MaterialData& material : scene.materials)
-	{
-		materials = AppendMaterialState(materials, material);
-	}
+	const std::uint64_t materialContentHash = scene.materialGeneration ? scene.materialGeneration->GetMaterialContentHash() : 0u;
+	materials = Hash::ContinueFnv1a64Value(materials, materialContentHash);
 	materials = Hash::ContinueFnv1a64Value(materials, scene.materialTextureTable.Binding.Table.Value);
 	materials = Hash::ContinueFnv1a64Value(materials, scene.materialTextureTable.DescriptorCount);
 	materials = Hash::ContinueFnv1a64Value(materials, scene.materialTextureTable.Generation);

@@ -9,7 +9,6 @@ struct PreparedRenderScene;
 class RenderHardwareInterface;
 class RenderMaterialGeneration;
 class TextureCache;
-struct MaterialDesc;
 
 class MaterialCache final
 {
@@ -28,8 +27,6 @@ public:
 private:
 	void Rebuild(const RenderMaterialTable& materials, std::uint64_t sourceRevision, std::uint64_t textureRevision);
 	void BuildMaterialBindings(const RenderMaterialTable& materials, RenderMaterialGeneration& output);
-	void BuildMaterial(const MaterialDesc& desc, std::uint32_t materialIndex, RenderMaterialGeneration& output);
-	void UploadMaterialBuffer(RenderMaterialGeneration& output);
 	void PublishMaterialTextureTable(PreparedRenderScene& preparedScene) const noexcept;
 	std::uint64_t GetNextGeneration() const noexcept;
 

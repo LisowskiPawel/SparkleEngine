@@ -34,6 +34,7 @@ public:
 	std::uint64_t GetTextureRevision() const noexcept { return m_textureRevision; }
 
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
+	std::uint64_t GetMaterialContentHash() const noexcept { return m_materialContentHash; }
 
 private:
 	friend class MaterialCache;
@@ -46,4 +47,5 @@ private:
 	std::uint64_t m_sourceRevision = 0u;
 	std::uint64_t m_textureRevision = 0u;
 	std::uint64_t m_generation = 0u;
+	std::uint64_t m_materialContentHash = 0u;
 };

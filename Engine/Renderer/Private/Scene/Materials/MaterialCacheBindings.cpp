@@ -2,13 +2,15 @@
 
 #include "Scene/Materials/MaterialCache.h"
 
+#include "Assets/Public/Scene/Materials/MaterialDesc.h"
 #include "Assets/Shaders/Material/MaterialTextureFlags.hlsli"
+#include "Core/Public/Hash/HashUtils.h"
 #include "RHI/Public/Bindings/RenderBindingSet.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "Scene/Materials/MaterialData.h"
-#include "Assets/Public/Scene/Materials/MaterialDesc.h"
 #include "Scene/Materials/RenderMaterialGeneration.h"
+#include "ShaderData/MaterialShaderData.h"
 #include "Textures/RendererTexture.h"
 #include "Textures/TextureCache.h"
 
@@ -75,7 +77,7 @@ static MaterialTextures ResolveMaterialTextures(const TextureCache& textureCache
 	return textures;
 }
 
-static void ValidateMaterialTextures(const MaterialTextures& textures, std::uint32_t materialIndex)
+static void ValidateMaterialTextures(const MaterialTextures& textures, std::size_t materialIndex)
 {
 	for (std::size_t slot = 0; slot < textures.size(); ++slot)
 	{
@@ -128,7 +130,7 @@ static std::unique_ptr<RenderBindingSet> BuildMaterialTextureBindings(
 	RhiDescriptorService& descriptors,
 	const MaterialTextures& textures,
 	MaterialTextureTable& materialTextureTable,
-	MaterialData& material)
+	MaterialShaderData& shaderData)
 {
 	auto textureBindingSet = descriptors.CreateBindingSet(RenderBindingSetDesc{.DescriptorType = ERhiDescriptorAllocatorType::ShaderResource, .DescriptorCount = MaterialTextureSlots::Count});
 
@@ -154,29 +156,27 @@ static std::unique_ptr<RenderBindingSet> BuildMaterialTextureBindings(
 		indices[slot] = materialTextureTable.GetOrAddTextureIndex(textureView);
 	}
 
-	material.shaderData.TextureIndices0 = DirectX::XMUINT4(indices.data() + MaterialTextureSlots::BaseColor);
-	material.shaderData.TextureIndices1 = DirectX::XMUINT4(indices.data() + MaterialTextureSlots::Occlusion);
-	material.rasterTextureTable = textureBindingSet->GetTableBinding(0u);
-	if (!material.rasterTextureTable)
-	{
-		Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, "Raster material texture table has no GPU binding.");
-	}
-
+	shaderData.TextureIndices0 = DirectX::XMUINT4(indices.data() + MaterialTextureSlots::BaseColor);
+	shaderData.TextureIndices1 = DirectX::XMUINT4(indices.data() + MaterialTextureSlots::Occlusion);
 	return textureBindingSet;
 }
 
-void MaterialCache::BuildMaterial(const MaterialDesc& desc, std::uint32_t materialIndex, RenderMaterialGeneration& output)
+static MaterialShaderData BuildMaterialShaderData(const Assets::MaterialProperties& properties) noexcept
 {
-	MaterialData material = MaterialData::FromDesc(desc);
-	material.gpuHandle = MaterialGpuHandle{.Index = materialIndex, .Generation = output.GetGeneration()};
-
-	const auto textures = ResolveMaterialTextures(m_textureCache, desc, material.shaderData);
-	ValidateMaterialTextures(textures, materialIndex);
-	material.shaderData.TextureFlags |= ResolveNormalTextureFlags(textures[MaterialTextureSlots::Normal]);
-
-	auto textureBindingSet = BuildMaterialTextureBindings(m_renderHardwareInterface.GetDescriptorService(), textures, output.m_textureTable, material);
-	output.m_rasterTextureTables.push_back(std::move(textureBindingSet));
-	output.m_materials.push_back(material);
+	const auto& emissive = properties.emissiveColor;
+	const bool bEmissive = emissive.x > 0.0f || emissive.y > 0.0f || emissive.z > 0.0f;
+	return {
+		.BaseColor = properties.baseColor,
+		.EmissiveColor = emissive,
+		.Metallic = properties.metallic,
+		.Roughness = properties.roughness,
+		.F0 = properties.f0,
+		.AlphaCutoff = properties.alphaCutoff,
+		.AlphaMode = static_cast<std::uint32_t>(properties.alphaMode),
+		.SubsurfaceColor = properties.subsurfaceColor,
+		.SubsurfaceStrength = properties.subsurfaceStrength,
+		.Flags = bEmissive ? MaterialShaderFlags::Emissive : 0u
+	};
 }
 
 void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, RenderMaterialGeneration& output)
@@ -188,30 +188,45 @@ void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, 
 	}
 	output.m_textureTable.GetOrAddTextureIndex(tableAnchor->ShaderResourceView);
 
-	if (!materials.Values.empty())
-	{
-		output.m_materials.reserve(materials.Values.size());
-		output.m_rasterTextureTables.reserve(materials.Values.size());
-		for (std::uint32_t materialIndex = 0u; materialIndex < static_cast<std::uint32_t>(materials.Values.size()); ++materialIndex)
-		{
-			BuildMaterial(materials.Values[materialIndex], materialIndex, output);
-		}
-	}
-	output.m_textureTable.BuildBindingSet(m_renderHardwareInterface);
-}
-
-void MaterialCache::UploadMaterialBuffer(RenderMaterialGeneration& output)
-{
+	const std::size_t materialCount = materials.Values.size();
 	std::vector<MaterialShaderData> records;
-	records.reserve(output.m_materials.size());
-	for (const MaterialData& material : output.m_materials)
+	records.reserve(std::max(materialCount, std::size_t{1}));
+	output.m_materials.reserve(materialCount);
+	output.m_rasterTextureTables.reserve(materialCount);
+	std::uint64_t contentHash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, static_cast<std::uint64_t>(materialCount));
+	auto& descriptors = m_renderHardwareInterface.GetDescriptorService();
+	for (std::size_t materialIndex = 0; materialIndex < materialCount; ++materialIndex)
 	{
-		records.push_back(material.shaderData);
+		const MaterialDesc& desc = materials.Values[materialIndex];
+		MaterialShaderData& shaderData = records.emplace_back(BuildMaterialShaderData(desc.properties));
+		const auto textures = ResolveMaterialTextures(m_textureCache, desc, shaderData);
+		ValidateMaterialTextures(textures, materialIndex);
+		shaderData.TextureFlags |= ResolveNormalTextureFlags(textures[MaterialTextureSlots::Normal]);
+
+		auto textureBindingSet = BuildMaterialTextureBindings(descriptors, textures, output.m_textureTable, shaderData);
+		const RhiDescriptorTableBinding rasterTextureTable = textureBindingSet->GetTableBinding(0u);
+		if (!rasterTextureTable)
+		{
+			Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, "Raster material texture table has no GPU binding.");
+		}
+
+		const bool bDoubleSided = desc.properties.doubleSided != 0;
+		output.m_materials.push_back({
+			.gpuHandle = {.Index = static_cast<std::uint32_t>(materialIndex), .Generation = output.GetGeneration()},
+			.alphaMode = desc.properties.alphaMode,
+			.bDoubleSided = bDoubleSided,
+			.rasterTextureTable = rasterTextureTable
+		});
+		output.m_rasterTextureTables.push_back(std::move(textureBindingSet));
+		contentHash = Hash::ContinueFnv1a64Value(contentHash, shaderData);
+		contentHash = Hash::ContinueFnv1a64Value(contentHash, static_cast<std::uint8_t>(bDoubleSided));
 	}
 	if (records.empty())
 	{
 		records.emplace_back();
 	}
+	output.m_materialContentHash = contentHash;
+	output.m_textureTable.BuildBindingSet(m_renderHardwareInterface);
 	output.m_materialBuffer = OwnedStructuredBuffer::Upload(m_renderHardwareInterface.GetResourceService(), std::span<const MaterialShaderData>{records}, L"SceneMaterials");
 	if (!output.m_materialBuffer)
 	{

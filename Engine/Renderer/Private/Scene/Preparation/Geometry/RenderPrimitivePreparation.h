@@ -19,7 +19,7 @@ struct PreparedRenderPrimitive final
 	RenderMeshWorldBounds WorldBounds;
 	MaterialGpuHandle Material;
 	SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
-	std::uint32_t MaterialAlphaMode = 0u;
+	AlphaMode MaterialAlphaMode = AlphaMode::Opaque;
 };
 
 void PrepareRenderPrimitiveBounds(std::span<PreparedRenderPrimitive> primitives) noexcept;

@@ -2,6 +2,7 @@
 
 #include "Scene/Materials/RenderMaterialGeneration.h"
 #include "RHI/Public/Bindings/RenderBindingSet.h"
+#include "ShaderData/MaterialShaderData.h"
 
 #include <algorithm>
 

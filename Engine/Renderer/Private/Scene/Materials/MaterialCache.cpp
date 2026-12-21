@@ -37,7 +37,6 @@ void MaterialCache::Rebuild(const RenderMaterialTable& materials, std::uint64_t 
 {
 	std::shared_ptr<RenderMaterialGeneration> output(new RenderMaterialGeneration(GetNextGeneration(), sourceRevision, textureRevision));
 	BuildMaterialBindings(materials, *output);
-	UploadMaterialBuffer(*output);
 	m_currentGeneration = std::move(output);
 	m_textureCache.CommitBindingRevision(textureRevision);
 }

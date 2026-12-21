@@ -22,9 +22,9 @@ static bool Intersects(const Frustum& frustum, const RenderMeshWorldBounds& boun
 	return true;
 }
 
-static RenderMaterialClassification ClassifyMaterial(std::uint32_t alphaMode) noexcept
+static RenderMaterialClassification ClassifyMaterial(AlphaMode alphaMode) noexcept
 {
-	switch (static_cast<AlphaMode>(alphaMode))
+	switch (alphaMode)
 	{
 		case AlphaMode::Opaque:
 			return RenderMaterialClassification::Opaque;
