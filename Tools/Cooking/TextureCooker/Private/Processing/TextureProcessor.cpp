@@ -24,24 +24,25 @@ namespace TextureProcessing
 		return output;
 	}
 
-	std::vector<Image> SelectImages(const ScratchImage& texture, const TexMetadata& metadata)
+	std::span<const Image> SelectImages(const ScratchImage& texture, const TexMetadata& metadata, std::vector<Image>& baseImages)
 	{
-		std::vector<Image> images;
-		images.reserve(metadata.arraySize * metadata.mipLevels);
+		if (metadata.mipLevels == texture.GetMetadata().mipLevels)
+		{
+			return {texture.GetImages(), texture.GetImageCount()};
+		}
+		baseImages.clear();
+		baseImages.reserve(metadata.arraySize);
 		for (std::size_t item = 0; item < metadata.arraySize; ++item)
 		{
-			for (std::size_t mip = 0; mip < metadata.mipLevels; ++mip)
-			{
-				images.push_back(*texture.GetImage(mip, item, 0));
-			}
+			baseImages.push_back(*texture.GetImage(0, item, 0));
 		}
-		return images;
+		return baseImages;
 	}
 
-	TexMetadata SelectSourceMetadata(const ScratchImage& texture, TextureMipPolicy policy)
+	TexMetadata SelectMipMetadata(const ScratchImage& texture, bool bBaseOnly)
 	{
 		TexMetadata metadata = texture.GetMetadata();
-		if (policy != TextureMipPolicy::PreserveExisting)
+		if (bBaseOnly)
 		{
 			metadata.mipLevels = 1;
 		}
@@ -57,8 +58,9 @@ namespace TextureProcessing
 			return std::move(source);
 		}
 		source.OverrideFormat(MakeLinear(format));
-		const auto metadata = SelectSourceMetadata(source, mipPolicy);
-		const auto images = SelectImages(source, metadata);
+		const auto metadata = SelectMipMetadata(source, mipPolicy != TextureMipPolicy::PreserveExisting);
+		std::vector<Image> baseImages;
+		const auto images = SelectImages(source, metadata, baseImages);
 		if (IsCompressed(format))
 		{
 			const auto result = Decompress(images.data(), images.size(), metadata, DXGI_FORMAT_R32G32B32A32_FLOAT, pixels);
@@ -103,7 +105,7 @@ namespace TextureProcessing
 		}
 	}
 
-	void ApplySourcePolicy(ScratchImage& pixels, const TexMetadata& metadata, const TextureCookPolicy& policy, DXGI_FORMAT sourceFormat, bool bFloatValues, bool bNativeFloat)
+	void ApplySourcePolicy(std::span<const Image> images, const TextureCookPolicy& policy, DXGI_FORMAT sourceFormat, bool bFloatValues, bool bNativeFloat)
 	{
 		const bool bDecodeSrgb = !bFloatValues && policy.colorProcessingPolicy == TextureColorProcessingPolicy::SrgbLinearize;
 		const bool bExtractChannel = policy.channelMask != TextureChannelMask::Rgba;
@@ -117,7 +119,7 @@ namespace TextureProcessing
 		}
 
 		const unsigned channel = static_cast<unsigned>(policy.channelMask) - static_cast<unsigned>(TextureChannelMask::Red);
-		for (const Image& image : SelectImages(pixels, metadata))
+		for (const Image& image : images)
 		{
 			for (std::size_t row = 0; row < image.height; ++row)
 			{
@@ -150,13 +152,12 @@ namespace TextureProcessing
 		}
 	}
 
-	void GenerateMips(ScratchImage& pixels, const TextureCookPolicy& policy)
+	void GenerateMips(ScratchImage& pixels, std::span<const Image> sourceImages, const TexMetadata& sourceMetadata, const TextureCookPolicy& policy)
 	{
 		if (policy.mipPolicy != TextureMipPolicy::Generate)
 		{
 			return;
 		}
-		const auto sourceMetadata = SelectSourceMetadata(pixels, policy.mipPolicy);
 		if (sourceMetadata.width == 1 && sourceMetadata.height == 1)
 		{
 			return;
@@ -167,7 +168,6 @@ namespace TextureProcessing
 		const auto filter = bCubicColor ? TEX_FILTER_CUBIC : TEX_FILTER_LINEAR;
 		const auto flags = static_cast<TEX_FILTER_FLAGS>(filter | TEX_FILTER_FORCE_NON_WIC | TEX_FILTER_SEPARATE_ALPHA);
 		ScratchImage generated;
-		const auto sourceImages = SelectImages(pixels, sourceMetadata);
 		const auto result = GenerateMipMaps(sourceImages.data(), sourceImages.size(), sourceMetadata, flags, 0, generated);
 		CheckTextureOperation(result, "generate mip chain");
 		pixels = std::move(generated);
@@ -350,16 +350,14 @@ ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source
 	const bool bSignedValues = sourceFormat == DXGI_FORMAT_BC4_SNORM || sourceFormat == DXGI_FORMAT_BC5_SNORM;
 	const bool bFloatValues = bNativeFloat || bSignedValues;
 	ScratchImage pixels = DecodeWorkingPixels(source, policy.mipPolicy);
-	const auto sourceMetadata = SelectSourceMetadata(pixels, policy.mipPolicy);
-	ApplySourcePolicy(pixels, sourceMetadata, policy, sourceFormat, bFloatValues, bNativeFloat);
-	GenerateMips(pixels, policy);
+	const auto sourceMetadata = SelectMipMetadata(pixels, policy.mipPolicy != TextureMipPolicy::PreserveExisting);
+	std::vector<Image> baseImages;
+	const auto sourceImages = SelectImages(pixels, sourceMetadata, baseImages);
+	ApplySourcePolicy(sourceImages, policy, sourceFormat, bFloatValues, bNativeFloat);
+	GenerateMips(pixels, sourceImages, sourceMetadata, policy);
 
-	auto outputMetadata = pixels.GetMetadata();
-	if (policy.mipPolicy == TextureMipPolicy::NoMips)
-	{
-		outputMetadata.mipLevels = 1;
-	}
-	const auto outputImages = SelectImages(pixels, outputMetadata);
+	const auto outputMetadata = SelectMipMetadata(pixels, policy.mipPolicy == TextureMipPolicy::NoMips);
+	const auto outputImages = SelectImages(pixels, outputMetadata, baseImages);
 	const auto properties = PrepareOutputPixels(outputImages, policy.textureGroup == TextureGroup::NormalMap);
 	const DXGI_FORMAT format = SelectOutputFormat(policy, bFloatValues, bNativeFloat, properties);
 	if (format == DXGI_FORMAT_R32G32B32A32_FLOAT)
