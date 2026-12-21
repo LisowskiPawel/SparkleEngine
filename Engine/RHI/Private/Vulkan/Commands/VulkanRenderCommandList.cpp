@@ -53,7 +53,7 @@ ERhiBackendApi VulkanRenderCommandList::GetBackendApi() const noexcept
 
 bool VulkanRenderCommandList::IsCoordinatorRecording() const noexcept
 {
-	return m_recordingOwner.IsCoordinator();
+	return m_recordingOwner == RhiCommandRecordingOwner::Coordinator;
 }
 
 RhiRecordingResourceLifetime* VulkanRenderCommandList::RetainResource(RhiResourceHandle resource) noexcept

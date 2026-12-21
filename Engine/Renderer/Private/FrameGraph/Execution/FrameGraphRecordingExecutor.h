@@ -44,7 +44,6 @@ private:
 	bool ShouldExecuteParallelRange(std::uint32_t firstResult, std::uint32_t resultCount) const noexcept;
 	std::uint32_t EstimateRangeCost(std::uint32_t firstResult, std::uint32_t resultCount) const noexcept;
 	const RecordingChunk& GetChunk(std::uint32_t resultIndex) const noexcept;
-	static std::uint64_t BuildTaskIdentity(SubmissionOrderKey submissionOrder) noexcept;
 
 	const FrameGraphPlan& m_plan;
 	RhiCommandSubmissionService& m_submissionService;

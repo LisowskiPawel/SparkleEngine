@@ -8,14 +8,10 @@
 class RenderCommandList;
 class RhiCommandRecordingLeaseAccess;
 
-struct RhiCommandRecordingOwner final
+enum class RhiCommandRecordingOwner : std::uint8_t
 {
-	static constexpr std::uint32_t CoordinatorPartitionIndex = ~0u;
-
-	std::uint32_t PartitionIndex = CoordinatorPartitionIndex;
-	std::uint64_t TaskIdentity = 0;
-
-	constexpr bool IsCoordinator() const noexcept { return PartitionIndex == CoordinatorPartitionIndex; }
+	Coordinator,
+	Worker,
 };
 
 class SPARKLE_RHI_API RhiCommandRecordingLease final

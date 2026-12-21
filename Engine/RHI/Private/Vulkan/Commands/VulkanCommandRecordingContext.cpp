@@ -17,6 +17,7 @@
 #include <exception>
 #include <format>
 #include <string>
+#include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanCommandRecordingLogger, "RHI.Vulkan.Commands");
 
@@ -54,7 +55,11 @@ void VulkanCommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcep
 			}
 		}
 
-		WaitForFrameStateRetirement(frameState);
+		const auto retirement = std::exchange(frameState.RetirementToken, {});
+		if (retirement.IsValid())
+		{
+			m_rhi->GetCommandQueue(retirement.Queue).WaitForSubmission(retirement.Value);
+		}
 		for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
 		{
 			if (slot->State != SlotState::Available)
@@ -69,8 +74,6 @@ RhiCommandRecordingLease VulkanCommandRecordingContext::Acquire(ERhiQueueType qu
 {
 	m_owner.AssertAccess();
 	CommandSlot& slot = AcquireSlot(queueType, frameIndex);
-	slot.RetirementToken = {};
-	slot.RecordingOwner = owner;
 	slot.RecordingThread = {};
 	slot.State = SlotState::Recording;
 	slot.CommandList->SetRecordingOwner(owner);
@@ -120,7 +123,15 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
-		ResolveSubmittedSlot(*slots[index], token);
+		CommandSlot& slot = *slots[index];
+		slot.CommandList->ResolveTrackedResources(token);
+		slot.State = SlotState::Submitted;
+		if (token.IsValid())
+		{
+			// Batch admission keeps every slot on one queue. Timelines advance in submission order.
+			assert(token.Queue == slot.QueueType);
+			GetQueueFrameState(slot.QueueType, slot.FrameSlot).RetirementToken = token;
+		}
 	}
 
 	return token;
@@ -129,7 +140,7 @@ RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
 RenderCommandList& VulkanCommandRecordingContext::BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept
 {
 	QueueFrameState& frameState = GetQueueFrameState(ERhiQueueType::Graphics, frameIndex);
-	frameState.CurrentLease = Acquire(ERhiQueueType::Graphics, frameIndex, RhiCommandRecordingOwner{});
+	frameState.CurrentLease = Acquire(ERhiQueueType::Graphics, frameIndex, RhiCommandRecordingOwner::Coordinator);
 	return frameState.CurrentLease.GetCommandList();
 }
 
@@ -282,35 +293,16 @@ void VulkanCommandRecordingContext::NameSlotObjects(const CommandSlot& slot) con
 		VulkanDebugNames::SetObjectName(setObjectName, m_rhi->GetDevice(), VK_OBJECT_TYPE_DESCRIPTOR_POOL, reinterpret_cast<std::uint64_t>(slot.DescriptorPool->GetNativePool()), descriptorPoolName);
 }
 
-void VulkanCommandRecordingContext::WaitForFrameStateRetirement(const QueueFrameState& frameState) noexcept
-{
-	RhiSubmissionState retirement;
-	for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
-	{
-		retirement.MarkUsed(slot->RetirementToken);
-	}
-
-	std::array<RhiSubmissionToken, RhiQueueTypeCount> tokens{};
-	const std::size_t tokenCount = retirement.CopyTokens(tokens);
-	for (std::size_t tokenIndex = 0; tokenIndex < tokenCount; ++tokenIndex)
-	{
-		const RhiSubmissionToken token = tokens[tokenIndex];
-		m_rhi->GetCommandQueue(token.Queue).WaitForSubmission(token.Value);
-	}
-}
-
 void VulkanCommandRecordingContext::ResetSlot(CommandSlot& slot) noexcept
 {
 	assert(slot.State == SlotState::Submitted || slot.State == SlotState::Discarded);
-	assert(!slot.RetirementToken.IsValid() || m_rhi->GetCommandQueue(slot.RetirementToken.Queue).IsSubmissionComplete(slot.RetirementToken.Value));
 
 	slot.DescriptorPool->Reset();
 	slot.UploadPage->Reset();
 	slot.CommandList->ResetTrackedResources();
 	slot.CommandList->ResetBoundState();
 	slot.CommandList->SetRecording(false);
-	slot.CommandList->SetRecordingOwner({});
-	slot.RecordingOwner = {};
+	slot.CommandList->SetRecordingOwner(RhiCommandRecordingOwner::Coordinator);
 	slot.RecordingThread = {};
 	slot.State = SlotState::Available;
 	slot.bRequiresPoolReset = true;
@@ -411,13 +403,6 @@ void VulkanCommandRecordingContext::ReleaseSlot(CommandSlot& slot) noexcept
 	}
 }
 
-void VulkanCommandRecordingContext::ResolveSubmittedSlot(CommandSlot& slot, RhiSubmissionToken token) noexcept
-{
-	slot.CommandList->ResolveTrackedResources(token);
-	slot.RetirementToken = token;
-	slot.State = SlotState::Submitted;
-}
-
 void VulkanCommandRecordingContext::DestroySlots() noexcept
 {
 	m_owner.AssertAccess();
@@ -426,12 +411,13 @@ void VulkanCommandRecordingContext::DestroySlots() noexcept
 		for (QueueFrameState& queue : frame)
 		{
 			queue.CurrentLease = {};
+			const auto retirement = queue.RetirementToken;
+			if (retirement.IsValid())
+			{
+				m_rhi->GetCommandQueue(retirement.Queue).WaitForSubmission(retirement.Value);
+			}
 			for (const std::unique_ptr<CommandSlot>& slot : queue.Slots)
 			{
-				if (slot->RetirementToken.IsValid())
-				{
-					m_rhi->GetCommandQueue(slot->RetirementToken.Queue).WaitForSubmission(slot->RetirementToken.Value);
-				}
 
 				slot->CommandList.reset();
 				slot->UploadPage.reset();

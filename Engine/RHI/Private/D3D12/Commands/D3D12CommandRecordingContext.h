@@ -55,8 +55,6 @@ private:
 		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList7> NativeCommandList;
 		std::unique_ptr<D3D12RenderCommandList> CommandList;
 		D3D12RecordingUploadPage UploadPage;
-		RhiSubmissionToken RetirementToken = {};
-		RhiCommandRecordingOwner RecordingOwner = {};
 		std::thread::id RecordingThread;
 		std::uint32_t FrameSlot = 0;
 		std::uint32_t ContextIndex = 0;
@@ -68,6 +66,7 @@ private:
 	{
 		std::vector<std::unique_ptr<CommandSlot>> Slots;
 		RhiCommandRecordingLease CurrentLease;
+		RhiSubmissionToken RetirementToken;
 	};
 
 	QueueFrameState& GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
@@ -77,12 +76,10 @@ private:
 	void CreateNativeCommandObjects(CommandSlot& slot);
 	void InitializeUploadPage(CommandSlot& slot);
 	void NameSlotObjects(CommandSlot& slot) const noexcept;
-	void WaitForFrameStateRetirement(const QueueFrameState& frameState) noexcept;
 	void ResetSlot(CommandSlot& slot) noexcept;
 	void BeginSlot(CommandSlot& slot) noexcept;
 	void CloseSlot(CommandSlot& slot) noexcept;
 	void ReleaseSlot(CommandSlot& slot) noexcept;
-	void ResolveSubmittedSlot(CommandSlot& slot, RhiSubmissionToken token) noexcept;
 
 	static void BeginLease(void* state) noexcept;
 	static void CloseLease(void* state) noexcept;

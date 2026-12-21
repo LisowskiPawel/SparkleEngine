@@ -28,7 +28,7 @@ D3D12CommandRecordingContext::~D3D12CommandRecordingContext() noexcept
 		for (QueueFrameState& queue : frame)
 		{
 			queue.CurrentLease = {};
-			WaitForFrameStateRetirement(queue);
+			m_rhi->WaitForSubmission(queue.RetirementToken);
 		}
 	}
 }
@@ -39,7 +39,8 @@ void D3D12CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 	{
 		QueueFrameState& frameState = GetQueueFrameState(static_cast<ERhiQueueType>(queueIndex), frameIndex);
 		frameState.CurrentLease = {};
-		WaitForFrameStateRetirement(frameState);
+		m_rhi->WaitForSubmission(frameState.RetirementToken);
+		frameState.RetirementToken = {};
 
 		for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
 		{
@@ -51,8 +52,6 @@ void D3D12CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept
 {
 	CommandSlot& slot = AcquireSlot(queueType, frameIndex);
-	slot.RetirementToken = {};
-	slot.RecordingOwner = owner;
 	slot.CommandList->SetRecordingOwner(owner);
 	slot.RecordingThread = {};
 	slot.State = SlotState::Recording;
@@ -94,7 +93,15 @@ RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiComman
 
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
-		ResolveSubmittedSlot(*slots[index], token);
+		CommandSlot& slot = *slots[index];
+		slot.CommandList->ResolveTrackedResources(token);
+		slot.State = SlotState::Submitted;
+		if (token.IsValid())
+		{
+			// Batch admission keeps every slot on one queue. Timelines advance in submission order.
+			assert(token.Queue == slot.QueueType);
+			GetQueueFrameState(slot.QueueType, slot.FrameSlot).RetirementToken = token;
+		}
 	}
 
 	return token;
@@ -103,7 +110,7 @@ RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiComman
 RenderCommandList& D3D12CommandRecordingContext::BeginCurrentGraphicsCommandList(std::uint32_t frameIndex) noexcept
 {
 	QueueFrameState& frameState = GetQueueFrameState(ERhiQueueType::Graphics, frameIndex);
-	frameState.CurrentLease = Acquire(ERhiQueueType::Graphics, frameIndex, RhiCommandRecordingOwner{});
+	frameState.CurrentLease = Acquire(ERhiQueueType::Graphics, frameIndex, RhiCommandRecordingOwner::Coordinator);
 	return frameState.CurrentLease.GetCommandList();
 }
 
@@ -196,22 +203,6 @@ void D3D12CommandRecordingContext::NameSlotObjects(CommandSlot& slot) const noex
 	(void) slot.NativeCommandList->SetName(commandListName.c_str());
 }
 
-void D3D12CommandRecordingContext::WaitForFrameStateRetirement(const QueueFrameState& frameState) noexcept
-{
-	RhiSubmissionState retirement;
-	for (const std::unique_ptr<CommandSlot>& slot : frameState.Slots)
-	{
-		retirement.MarkUsed(slot->RetirementToken);
-	}
-
-	std::array<RhiSubmissionToken, RhiQueueTypeCount> tokens{};
-	const std::size_t tokenCount = retirement.CopyTokens(tokens);
-	for (std::size_t tokenIndex = 0; tokenIndex < tokenCount; ++tokenIndex)
-	{
-		m_rhi->WaitForSubmission(tokens[tokenIndex]);
-	}
-}
-
 void D3D12CommandRecordingContext::ResetSlot(CommandSlot& slot) noexcept
 {
 	if (slot.State == SlotState::Recording || slot.State == SlotState::Closed)
@@ -221,7 +212,6 @@ void D3D12CommandRecordingContext::ResetSlot(CommandSlot& slot) noexcept
 		Diagnostics::Fatal(logger, __FILE__, __LINE__, message);
 	}
 	slot.UploadPage.Reset();
-	slot.RecordingOwner = {};
 	slot.RecordingThread = {};
 	slot.State = SlotState::Available;
 }
@@ -277,13 +267,6 @@ void D3D12CommandRecordingContext::ReleaseSlot(CommandSlot& slot) noexcept
 		slot.State = SlotState::Available;
 		ResetSlot(slot);
 	}
-}
-
-void D3D12CommandRecordingContext::ResolveSubmittedSlot(CommandSlot& slot, RhiSubmissionToken token) noexcept
-{
-	slot.CommandList->ResolveTrackedResources(token);
-	slot.RetirementToken = token;
-	slot.State = SlotState::Submitted;
 }
 
 void D3D12CommandRecordingContext::CloseLease(void* state) noexcept

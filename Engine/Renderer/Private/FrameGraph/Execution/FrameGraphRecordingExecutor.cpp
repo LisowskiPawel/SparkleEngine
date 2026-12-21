@@ -90,8 +90,8 @@ void FrameGraphRecordingExecutor::AcquireBatchLeases(const FrameGraphSubmissionB
 		}
 
 		const RhiCommandRecordingOwner owner = chunk.ContextRequirement == RecordingContextRequirement::Coordinator
-			? RhiCommandRecordingOwner{}
-			: RhiCommandRecordingOwner{.PartitionIndex = resultIndex, .TaskIdentity = BuildTaskIdentity(chunk.SubmissionOrder)};
+			? RhiCommandRecordingOwner::Coordinator
+			: RhiCommandRecordingOwner::Worker;
 
 		result.Lease = m_submissionService.AcquireCommandRecordingLease(chunk.Queue, owner);
 	}
@@ -243,9 +243,4 @@ const RecordingChunk& FrameGraphRecordingExecutor::GetChunk(std::uint32_t result
 	assert(m_firstChunk != InvalidRecordingChunkIndex);
 	assert(resultIndex < m_resultCount);
 	return m_plan.recording.Chunks[m_firstChunk + resultIndex];
-}
-
-std::uint64_t FrameGraphRecordingExecutor::BuildTaskIdentity(SubmissionOrderKey submissionOrder) noexcept
-{
-	return static_cast<std::uint64_t>(submissionOrder.Batch) << 32u | submissionOrder.Position;
 }

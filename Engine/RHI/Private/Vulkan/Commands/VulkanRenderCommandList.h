@@ -175,5 +175,5 @@ private:
 	bool m_bHasScissorRect = false;
 	bool m_bDynamicRenderingActive = false;
 	bool m_bIsRecording = false;
-	RhiCommandRecordingOwner m_recordingOwner = {};
+	RhiCommandRecordingOwner m_recordingOwner = RhiCommandRecordingOwner::Coordinator;
 };

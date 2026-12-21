@@ -67,8 +67,6 @@ private:
 		std::unique_ptr<VulkanRenderCommandList> CommandList;
 		std::unique_ptr<VulkanRecordingDescriptorPool> DescriptorPool;
 		std::unique_ptr<VulkanRecordingUploadPage> UploadPage;
-		RhiSubmissionToken RetirementToken = {};
-		RhiCommandRecordingOwner RecordingOwner = {};
 		std::thread::id RecordingThread;
 		std::uint32_t FrameSlot = 0;
 		std::uint32_t ContextIndex = 0;
@@ -81,6 +79,7 @@ private:
 	{
 		std::vector<std::unique_ptr<CommandSlot>> Slots;
 		RhiCommandRecordingLease CurrentLease;
+		RhiSubmissionToken RetirementToken;
 	};
 
 	QueueFrameState& GetQueueFrameState(ERhiQueueType queueType, std::uint32_t frameIndex) noexcept;
@@ -91,13 +90,11 @@ private:
 	void AllocateCommandBuffer(CommandSlot& slot);
 	void InitializeRecordingResources(CommandSlot& slot);
 	void NameSlotObjects(const CommandSlot& slot) const noexcept;
-	void WaitForFrameStateRetirement(const QueueFrameState& frameState) noexcept;
 	void ResetSlot(CommandSlot& slot) noexcept;
 	void ResetCommandPool(CommandSlot& slot) noexcept;
 	void BeginSlot(CommandSlot& slot) noexcept;
 	void CloseSlot(CommandSlot& slot) noexcept;
 	void ReleaseSlot(CommandSlot& slot) noexcept;
-	void ResolveSubmittedSlot(CommandSlot& slot, RhiSubmissionToken token) noexcept;
 	void DestroySlots() noexcept;
 
 	static void BeginLease(void* state) noexcept;

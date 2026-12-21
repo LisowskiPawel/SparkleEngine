@@ -25,7 +25,7 @@ public:
 
 	ID3D12GraphicsCommandList7* GetD3D12CommandList() const noexcept { return m_commandList; }
 
-	bool IsCoordinatorRecording() const noexcept { return m_recordingOwner.IsCoordinator(); }
+	bool IsCoordinatorRecording() const noexcept { return m_recordingOwner == RhiCommandRecordingOwner::Coordinator; }
 
 	void SetRecordingUploadPage(D3D12RecordingUploadPage& uploadPage) noexcept { m_recordingUploadPage = &uploadPage; }
 
@@ -91,7 +91,7 @@ private:
 	ID3D12GraphicsCommandList7* const m_commandList;
 	D3D12RecordingUploadPage* m_recordingUploadPage = nullptr;
 	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
-	RhiCommandRecordingOwner m_recordingOwner = {};
+	RhiCommandRecordingOwner m_recordingOwner = RhiCommandRecordingOwner::Coordinator;
 	const RayTracingPipeline* m_boundRayTracingPipeline = nullptr;
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<D3D12GpuCrashContext> m_gpuCrash;

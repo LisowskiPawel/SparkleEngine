@@ -36,7 +36,7 @@ ERhiBackendApi D3D12RenderCommandList::GetBackendApi() const noexcept
 
 RhiRecordingResourceLifetime* D3D12RenderCommandList::RetainResource(RhiResourceHandle resource) noexcept
 {
-	return m_owner.BeginResourceTracking(resource, m_recordingOwner.IsCoordinator());
+	return m_owner.BeginResourceTracking(resource, m_recordingOwner == RhiCommandRecordingOwner::Coordinator);
 }
 
 NativeGraphicsCommandListHandle D3D12RenderCommandList::GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept
