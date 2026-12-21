@@ -14,8 +14,7 @@ static std::uint64_t AlignBufferSize(std::uint64_t size, std::uint64_t alignment
 	return alignment ? MathUtils::AlignUp(size, alignment) : size;
 }
 
-bool RayTracingBuildBuffers::Prepare(
-	RenderHardwareInterface& hardware, ERhiRayTracingAccelerationStructureType type, std::uint64_t scratchBytes, std::uint64_t structureBytes) noexcept
+bool RayTracingBuildBuffers::Prepare(RenderHardwareInterface& hardware, ERhiRayTracingAccelerationStructureType type, std::uint64_t scratchBytes, std::uint64_t structureBytes) noexcept
 {
 	const bool bReplaceScratch = !Scratch || m_scratchCapacity < scratchBytes;
 	const bool bReplaceStructure = !Structure || m_structureCapacity < structureBytes;

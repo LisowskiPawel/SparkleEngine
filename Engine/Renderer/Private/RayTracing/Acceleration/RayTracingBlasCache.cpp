@@ -85,14 +85,13 @@ RayTracingBlasCache::BlasHandle RayTracingBlasCache::BuildBlas(RenderCommandList
 	entry.geometry = geometry;
 	entry.buffers.Track(m_renderHardwareInterface, commandList);
 	auto& resources = m_renderHardwareInterface.GetResourceService();
+	const auto scratchAddress = resources.GetResourceGpuVirtualAddress(entry.buffers.Scratch);
+	const auto structureAddress = resources.GetResourceGpuVirtualAddress(entry.buffers.Structure);
 
 	{
 		auto blasGpuScope = diagnostics != nullptr ? diagnostics->BeginGpuScope("BLAS Build") : ScopedGpuScope{};
 
-		commandList.BuildBottomLevelAccelerationStructure(
-			geometry,
-			resources.GetResourceGpuVirtualAddress(entry.buffers.Scratch),
-			resources.GetResourceGpuVirtualAddress(entry.buffers.Structure));
+		commandList.BuildBottomLevelAccelerationStructure(geometry, scratchAddress, structureAddress);
 	}
 	BlasHandle handle = BuildHandle(entry);
 	handle.bBuiltThisFrame = true;
@@ -172,10 +171,8 @@ RayTracingBlasCache::BlasHandle RayTracingBlasCache::BuildHandle(const Entry& en
 		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "BLAS cache entry has no acceleration-structure storage.");
 	}
 
-	const BlasHandle handle{
-		.resource = m_renderHardwareInterface.GetResourceService().GetResourceHandle(entry.buffers.Structure),
-		.gpuAddress = m_renderHardwareInterface.GetResourceService().GetResourceGpuVirtualAddress(entry.buffers.Structure)
-	};
+	auto& resources = m_renderHardwareInterface.GetResourceService();
+	const BlasHandle handle{.resource = resources.GetResourceHandle(entry.buffers.Structure), .gpuAddress = resources.GetResourceGpuVirtualAddress(entry.buffers.Structure)};
 
 	if (!handle.IsValid())
 	{

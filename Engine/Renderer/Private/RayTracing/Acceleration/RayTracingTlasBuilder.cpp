@@ -169,12 +169,10 @@ void RayTracingTlasBuilder::RecordBuild(RenderCommandList& commandList, const Bu
 
 	const char* scope = state.Mode == ERhiTlasBuildMode::Update ? "TLAS Refit" : "TLAS Build";
 	auto tlasGpuScope = diagnostics != nullptr ? diagnostics->BeginGpuScope(scope) : ScopedGpuScope{};
-	commandList.BuildTlas(
-		resourceService.GetResourceGpuVirtualAddress(m_instanceBuffer),
-		static_cast<std::uint32_t>(state.Instances.size()),
-		resourceService.GetResourceGpuVirtualAddress(m_buffers.Scratch),
-		resourceService.GetResourceGpuVirtualAddress(m_buffers.Structure),
-		state.Mode);
+	const auto instancesAddress = resourceService.GetResourceGpuVirtualAddress(m_instanceBuffer);
+	const auto scratchAddress = resourceService.GetResourceGpuVirtualAddress(m_buffers.Scratch);
+	const auto structureAddress = resourceService.GetResourceGpuVirtualAddress(m_buffers.Structure);
+	commandList.BuildTlas(instancesAddress, static_cast<std::uint32_t>(state.Instances.size()), scratchAddress, structureAddress, state.Mode);
 }
 
 void RayTracingTlasBuilder::Clear() noexcept
