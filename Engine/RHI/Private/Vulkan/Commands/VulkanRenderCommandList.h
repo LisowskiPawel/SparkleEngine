@@ -12,6 +12,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -62,6 +63,7 @@ public:
 	void SetRenderTargets(std::uint32_t renderTargetCount, const RhiCpuDescriptorHandle* renderTargets, const RhiCpuDescriptorHandle* depthStencil = nullptr) noexcept override;
 	void ClearRenderTarget(RhiCpuDescriptorHandle renderTarget, RhiClearColorView color) noexcept override;
 	void ClearDepthStencil(RhiCpuDescriptorHandle depthStencil, float depth, std::uint8_t stencil = 0) noexcept override;
+	void BeginDynamicRenderingIfNeeded(std::optional<RhiClearColorView> clearColor = std::nullopt) noexcept;
 	void EndRasterPass() noexcept override;
 	void SetViewport(const RhiViewport& viewport) noexcept override;
 	void SetScissorRect(const RhiRect& rect) noexcept override;
@@ -128,7 +130,6 @@ private:
 	VkDeviceAddress ResolveRayTracingBufferAddress(const RhiRayTracingBufferBinding& binding) const noexcept;
 	bool ResolveAddress(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept;
 	void WriteAccelerationStructureBinding(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiResourceHandle resource) noexcept;
-	void BeginDynamicRenderingIfNeeded() noexcept;
 	void EndDynamicRenderingIfNeeded() noexcept;
 	VkDescriptorSet EnsureDescriptorSet(const VulkanBindingLayout* layout, std::uint32_t setIndex, std::vector<VkDescriptorSet>& descriptorSets, std::vector<bool>& boundSets) noexcept;
 	void BindDescriptorSet(VkPipelineBindPoint bindPoint, VkPipelineLayout pipelineLayout, std::uint32_t setIndex, VkDescriptorSet descriptorSet) noexcept;

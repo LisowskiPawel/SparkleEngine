@@ -7,6 +7,7 @@
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
+#include <algorithm>
 #include <array>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRenderCommandListLogger, "RHI.Vulkan.CommandList");
@@ -216,7 +217,7 @@ void VulkanRenderCommandList::Dispatch(std::uint32_t groupCountX, std::uint32_t 
 	vkCmdDispatch(m_commandBuffer, groupCountX, groupCountY, groupCountZ);
 }
 
-void VulkanRenderCommandList::BeginDynamicRenderingIfNeeded() noexcept
+void VulkanRenderCommandList::BeginDynamicRenderingIfNeeded(std::optional<RhiClearColorView> clearColor) noexcept
 {
 	if (m_bDynamicRenderingActive || !m_bHasScissorRect || (m_renderTargetCount == 0 && m_depthStencil == VK_NULL_HANDLE))
 	{
@@ -237,6 +238,12 @@ void VulkanRenderCommandList::BeginDynamicRenderingIfNeeded() noexcept
 		    .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
 		    .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
 		    .clearValue = {}};
+	}
+	if (clearColor && m_renderTargetCount != 0)
+	{
+		auto& primary = colorAttachments.front();
+		primary.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+		std::ranges::copy(*clearColor, primary.clearValue.color.float32);
 	}
 
 	VkRenderingAttachmentInfo depthStencilAttachment{

@@ -33,7 +33,6 @@ public:
 
 	RhiResourceHandle GetCurrentBackBufferResource() const noexcept;
 	VkImage GetCurrentBackBufferImage() const noexcept;
-	VkImageView GetCurrentBackBufferImageView() const noexcept;
 	VkSemaphore GetImageAvailableSemaphore(std::uint32_t frameIndex) const noexcept;
 	VkSemaphore GetCurrentRenderFinishedSemaphore() const noexcept;
 	VkImage GetBackBufferImage(std::uint32_t index) const noexcept;

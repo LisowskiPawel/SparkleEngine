@@ -58,42 +58,7 @@ RhiResourceViewHandle VulkanBackBufferPresentation::GetCurrentBackBufferViewHand
 	return m_descriptorService->GetSwapChainBackBufferView(backBufferIndex);
 }
 
-static void RecordBackBufferRendering(VkCommandBuffer commandBuffer, VkImageView backBufferView, const RhiRect& scissorRect, RhiClearColorView clearColor) noexcept
-{
-	const VkRenderingAttachmentInfo colorAttachment{
-		.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-		.pNext = nullptr,
-		.imageView = backBufferView,
-		.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-		.resolveMode = VK_RESOLVE_MODE_NONE,
-		.resolveImageView = VK_NULL_HANDLE,
-		.resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-		.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
-		.storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-		.clearValue = {.color = {.float32 = {clearColor[0], clearColor[1], clearColor[2], clearColor[3]}}}
-	};
-
-	const VkRenderingInfo renderingInfo{
-		.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
-		.pNext = nullptr,
-		.flags = 0,
-		.renderArea =
-		VkRect2D{
-			.offset = VkOffset2D{.x = scissorRect.Left, .y = scissorRect.Top},
-			.extent = VkExtent2D{.width = static_cast<std::uint32_t>(scissorRect.Right - scissorRect.Left), .height = static_cast<std::uint32_t>(scissorRect.Bottom - scissorRect.Top)}
-		},
-		.layerCount = 1,
-		.viewMask = 0,
-		.colorAttachmentCount = 1,
-		.pColorAttachments = &colorAttachment,
-		.pDepthAttachment = nullptr,
-		.pStencilAttachment = nullptr
-	};
-
-	vkCmdBeginRendering(commandBuffer, &renderingInfo);
-}
-
-VulkanRenderCommandList& VulkanBackBufferPresentation::PrepareBackBufferRendering() noexcept
+void VulkanBackBufferPresentation::RecordBeginPresentPass(RhiClearColorView clearColor) noexcept
 {
 	if (m_commandRecordingContext == nullptr)
 	{
@@ -101,8 +66,8 @@ VulkanRenderCommandList& VulkanBackBufferPresentation::PrepareBackBufferRenderin
 	}
 
 	const VkImage backBuffer = m_swapChain->GetCurrentBackBufferImage();
-	const VkImageView backBufferView = m_swapChain->GetCurrentBackBufferImageView();
-	if (backBuffer == VK_NULL_HANDLE || backBufferView == VK_NULL_HANDLE)
+	const RhiCpuDescriptorHandle backBufferView = GetBackBufferRenderTargetView();
+	if (backBuffer == VK_NULL_HANDLE || !backBufferView)
 	{
 		Diagnostics::Fatal(g_backBufferPresentationLogger, __FILE__, __LINE__, "Vulkan present rendering has no acquired swap-chain image and view.");
 	}
@@ -110,21 +75,11 @@ VulkanRenderCommandList& VulkanBackBufferPresentation::PrepareBackBufferRenderin
 	auto& commandList = static_cast<VulkanRenderCommandList&>(GetGraphicsCommandList());
 	commandList.SetViewport(GetBackBufferViewport());
 	commandList.SetScissorRect(GetBackBufferScissorRect());
-	commandList.SetRenderTarget(GetBackBufferRenderTargetView());
+	commandList.SetRenderTarget(backBufferView);
 
 	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
 	TransitionCurrentBackBuffer(commandBuffer, ResourceState::RenderTarget);
-
-	return commandList;
-}
-
-void VulkanBackBufferPresentation::RecordBeginPresentPass(RhiClearColorView clearColor) noexcept
-{
-	VulkanRenderCommandList& commandList = PrepareBackBufferRendering();
-	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
-	const VkImageView imageView = m_swapChain->GetCurrentBackBufferImageView();
-	const RhiRect scissorRect = GetBackBufferScissorRect();
-	RecordBackBufferRendering(commandBuffer, imageView, scissorRect, clearColor);
+	commandList.BeginDynamicRenderingIfNeeded(clearColor);
 }
 
 void VulkanBackBufferPresentation::RecordEndPresentPass() noexcept
@@ -134,10 +89,9 @@ void VulkanBackBufferPresentation::RecordEndPresentPass() noexcept
 		Diagnostics::Fatal(g_backBufferPresentationLogger, __FILE__, __LINE__, "Vulkan present rendering ended before command recording was initialized.");
 	}
 
-	const auto& commandList = static_cast<const VulkanRenderCommandList&>(m_commandRecordingContext->GetCurrentCommandList(ERhiQueueType::Graphics, m_currentFrameIndex));
-	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
-	vkCmdEndRendering(commandBuffer);
-	TransitionCurrentBackBuffer(commandBuffer, ResourceState::Present);
+	auto& commandList = static_cast<VulkanRenderCommandList&>(m_commandRecordingContext->GetCurrentCommandList(ERhiQueueType::Graphics, m_currentFrameIndex));
+	commandList.EndRasterPass();
+	TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
 }
 
 void VulkanBackBufferPresentation::PrepareCurrentBackBufferForPresentation(VulkanRenderCommandList& commandList) noexcept

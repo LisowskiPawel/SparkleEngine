@@ -136,11 +136,6 @@ VkImage VulkanSwapChain::GetCurrentBackBufferImage() const noexcept
 	return GetBackBufferImage(m_currentBackBufferIndex);
 }
 
-VkImageView VulkanSwapChain::GetCurrentBackBufferImageView() const noexcept
-{
-	return GetBackBufferImageView(m_currentBackBufferIndex);
-}
-
 bool VulkanSwapChain::ConsumeResizeRequest() noexcept
 {
 	return std::exchange(m_bResizeRequested, false);

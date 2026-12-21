@@ -31,7 +31,6 @@ public:
 
 private:
 	RhiResourceViewHandle GetCurrentBackBufferViewHandle() const noexcept;
-	VulkanRenderCommandList& PrepareBackBufferRendering() noexcept;
 	void RecordBeginPresentPass(RhiClearColorView clearColor) noexcept override;
 	void RecordEndPresentPass() noexcept override;
 	RenderCommandList& GetGraphicsCommandList() noexcept;
