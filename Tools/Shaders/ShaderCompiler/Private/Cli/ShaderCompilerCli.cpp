@@ -8,49 +8,22 @@
 
 #include <CLI/CLI.hpp>
 
-#include <algorithm>
 #include <iostream>
 #include <string>
 #include <string_view>
-#include <vector>
 
-static constexpr std::string_view kUnrecognizedArgumentPrefix = "unrecognized:";
-
-static void AppendOptionArguments(const CLI::App& command, int argc, char** argv, std::vector<std::string>& arguments)
+static const char* FindUnexpectedCookOption(const CLI::App& command, int argc, char** argv)
 {
 	for (int index = 2; index < argc; ++index)
 	{
-		const std::string argument = argv[index];
-		const CLI::Option* option = command.get_option_no_throw(argument);
-		if (option == nullptr || option == command.get_help_ptr())
+		const auto* option = command.get_option_no_throw(argv[index]);
+		if (!option || option == command.get_help_ptr())
 		{
-			// Preserve exact spellings and stop at the first unknown token; CLI11 otherwise accepts assignments and clusters.
-			arguments.push_back(std::string(kUnrecognizedArgumentPrefix) + argument);
-			break;
+			return argv[index];
 		}
-		arguments.push_back(argument);
-		if (option->get_expected_min() > 0 && index + 1 < argc)
-		{
-			arguments.emplace_back(argv[++index]);
-		}
+		index += option->get_expected_min() > 0 && index + 1 < argc;
 	}
-}
-
-static std::vector<std::string> NormalizeShaderArguments(const CLI::App& cook, int argc, char** argv)
-{
-	std::vector<std::string> arguments;
-	if (argc < 2)
-	{
-		return arguments;
-	}
-
-	arguments.emplace_back(argv[1]);
-	if (cook.check_name(argv[1]))
-	{
-		AppendOptionArguments(cook, argc, argv, arguments);
-	}
-	std::ranges::reverse(arguments);
-	return arguments;
+	return nullptr;
 }
 
 static bool TryPrintHelp(const CLI::App& app, const CLI::App& cook, int argc, char** argv)
@@ -77,12 +50,7 @@ static bool TryPrintHelp(const CLI::App& app, const CLI::App& cook, int argc, ch
 
 static void PrintArgumentFailure(const CLI::App& app, const CLI::App& cook, const CLI::ParseError& failure)
 {
-	std::string reason = failure.what();
-	const std::size_t prefix = reason.find(kUnrecognizedArgumentPrefix);
-	if (prefix != std::string::npos)
-	{
-		reason.erase(prefix, kUnrecognizedArgumentPrefix.size());
-	}
+	const char* reason = failure.what();
 	if (cook.parsed())
 	{
 		ToolConsole::Error(reason);
@@ -113,10 +81,23 @@ int RunShaderCompiler(int argc, char** argv)
 		return kExitCodeSuccess;
 	}
 
+	if (argc > 1)
+	{
+		if (!cook->check_name(argv[1]))
+		{
+			std::cerr << "ShaderCompiler: Unrecognized command '" << argv[1] << "'\n" << app.help();
+			return kExitCodeUsage;
+		}
+		if (const auto* option = FindUnexpectedCookOption(*cook, argc, argv))
+		{
+			ToolConsole::Error("Unrecognized cook option '" + std::string(option) + "'.");
+			return kExitCodeUsage;
+		}
+	}
+
 	try
 	{
-		std::vector<std::string> arguments = NormalizeShaderArguments(*cook, argc, argv);
-		app.parse(arguments);
+		app.parse(argc, argv);
 	}
 	catch (const CLI::ParseError& failure)
 	{
