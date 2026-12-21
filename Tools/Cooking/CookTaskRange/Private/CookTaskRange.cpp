@@ -21,13 +21,34 @@ namespace Cooking
 	class CookProgress final
 	{
 	public:
-		CookProgress(std::string_view label, std::size_t total, std::uint32_t workers, const std::function<const std::filesystem::path&(std::size_t)>& source) :
+		CookProgress(std::string_view label, std::uint32_t total, std::uint32_t workers, const std::function<const std::filesystem::path&(std::size_t)>& source) :
 			m_label(label),
 			m_total(total),
 			m_reportEvery(1 + (total - 1) / 10),
 			m_source(source)
 		{
-			m_active.reserve(std::min<std::size_t>(workers, total));
+			m_active.reserve(workers);
+		}
+
+		void RethrowFailure() const
+		{
+			if (!m_failure)
+			{
+				return;
+			}
+			const auto path = Strings::ToNarrow(m_source(m_firstFailedItem).wstring());
+			try
+			{
+				std::rethrow_exception(m_failure);
+			}
+			catch (const std::exception& error)
+			{
+				throw Diagnostics::Error(std::format("{}: {}", path, error.what()));
+			}
+			catch (...)
+			{
+				throw Diagnostics::Error(std::format("{}: Unknown cook failure.", path));
+			}
 		}
 
 		void Start(std::size_t index)
@@ -47,11 +68,17 @@ namespace Cooking
 			}
 		}
 
-		void Finish(std::size_t index, bool bSucceeded)
+		void Finish(std::size_t index, const std::exception_ptr& failure)
 		{
 			const std::scoped_lock lock(m_mutex);
 			std::erase_if(m_active, [index](const ActiveItem& item) { return item.index == index; });
+			if (failure && index < m_firstFailedItem)
+			{
+				m_firstFailedItem = index;
+				m_failure = failure;
+			}
 			++m_settled;
+			const bool bSucceeded = !failure;
 			m_completed += bSucceeded;
 			if (m_completed - m_lastReportedCount >= m_reportEvery || m_settled >= m_total - 1)
 			{
@@ -126,10 +153,12 @@ namespace Cooking
 		}
 
 		std::string_view m_label;
-		std::size_t m_total;
+		std::uint32_t m_total;
 		std::size_t m_reportEvery;
 		const std::function<const std::filesystem::path&(std::size_t)>& m_source;
 		std::vector<ActiveItem> m_active;
+		std::size_t m_firstFailedItem = m_total;
+		std::exception_ptr m_failure;
 		std::size_t m_completed = 0;
 		std::size_t m_settled = 0;
 		std::size_t m_lastReportedCount = 0;
@@ -137,77 +166,6 @@ namespace Cooking
 		std::mutex m_mutex;
 		std::condition_variable_any m_wait;
 	};
-
-	struct CookWork final
-	{
-		const std::function<void(std::size_t)>& Prepare;
-		std::vector<std::exception_ptr> Failures;
-		CookProgress& Progress;
-	};
-
-	static void PrepareRange(CookWork& work, std::uint32_t begin, std::uint32_t end) noexcept
-	{
-		for (auto index = begin; index < end; ++index)
-		{
-			work.Progress.Start(index);
-			try
-			{
-				work.Prepare(index);
-			}
-			catch (...)
-			{
-				work.Failures[index] = std::current_exception();
-			}
-			work.Progress.Finish(index, !work.Failures[index]);
-		}
-	}
-
-	static void PrepareParallel(std::uint32_t taskCount, std::uint32_t workers, CookWork& work)
-	{
-		enki::TaskScheduler scheduler;
-		auto config = scheduler.GetConfig();
-		config.numTaskThreadsToCreate = workers - 1;
-		scheduler.Initialize(config);
-		enki::TaskSet range(taskCount, [&work](enki::TaskSetPartition partition, std::uint32_t) { PrepareRange(work, partition.start, partition.end); });
-		scheduler.AddTaskSetToPipe(&range);
-		scheduler.WaitforTask(&range);
-	}
-
-	static void PrepareCookItems(std::uint32_t count, std::uint32_t workers, CookWork& work)
-	{
-		const std::jthread watch([&progress = work.Progress](std::stop_token stop) { progress.Watch(stop); });
-		if (workers == 1)
-		{
-			PrepareRange(work, 0, count);
-		}
-		else
-		{
-			PrepareParallel(count, workers, work);
-		}
-	}
-
-	static void RethrowFirstCookFailure(const std::vector<std::exception_ptr>& failures, const std::function<const std::filesystem::path&(std::size_t)>& source)
-	{
-		const auto first = std::ranges::find_if(failures, [](const auto& error) { return error != nullptr; });
-		if (first == failures.end())
-		{
-			return;
-		}
-		const auto index = static_cast<std::size_t>(first - failures.begin());
-		const auto path = Strings::ToNarrow(source(index).wstring());
-		try
-		{
-			std::rethrow_exception(*first);
-		}
-		catch (const std::exception& error)
-		{
-			throw Diagnostics::Error(std::format("{}: {}", path, error.what()));
-		}
-		catch (...)
-		{
-			throw Diagnostics::Error(std::format("{}: Unknown cook failure.", path));
-		}
-	}
 
 	void RunCookRange(
 		std::string_view label,
@@ -226,10 +184,41 @@ namespace Cooking
 
 		const auto hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
 		const auto workerLimit = std::clamp(hardwareThreads - 1, 1u, 4u);
-		const auto workers = (std::min)(workerLimit, static_cast<std::uint32_t>(count));
-		CookProgress progress(label, count, workers, source);
-		CookWork work{prepare, std::vector<std::exception_ptr>(count), progress};
-		PrepareCookItems(static_cast<std::uint32_t>(count), workers, work);
-		RethrowFirstCookFailure(work.Failures, source);
+		const auto taskCount = static_cast<std::uint32_t>(count);
+		const auto workers = (std::min)(workerLimit, taskCount);
+		CookProgress progress(label, taskCount, workers, source);
+		const auto prepareRange = [&](enki::TaskSetPartition partition, std::uint32_t) noexcept
+		{
+			for (auto index = partition.start; index < partition.end; ++index)
+			{
+				progress.Start(index);
+				std::exception_ptr failure;
+				try
+				{
+					prepare(index);
+				}
+				catch (...)
+				{
+					failure = std::current_exception();
+				}
+				progress.Finish(index, failure);
+			}
+		};
+		const std::jthread watch([&progress](std::stop_token stop) { progress.Watch(stop); });
+		if (workers == 1)
+		{
+			prepareRange({0, taskCount}, 0);
+		}
+		else
+		{
+			enki::TaskScheduler scheduler;
+			auto config = scheduler.GetConfig();
+			config.numTaskThreadsToCreate = workers - 1;
+			scheduler.Initialize(config);
+			enki::TaskSet range(taskCount, prepareRange);
+			scheduler.AddTaskSetToPipe(&range);
+			scheduler.WaitforTask(&range);
+		}
+		progress.RethrowFailure();
 	}
 }
