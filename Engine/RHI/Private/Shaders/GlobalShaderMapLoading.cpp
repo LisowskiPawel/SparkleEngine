@@ -14,7 +14,7 @@ GlobalShaderMap GlobalShaderMap::Open(const std::filesystem::path& path, const C
 	const auto header = reader.Read<GlobalShaderMapHeader>();
 	if (!header.HasExpectedLayout())
 	{
-		throw Diagnostics::Error(std::format("Invalid global shader map header in '{}'.", path.string()));
+		throw Diagnostics::Error(std::format("Invalid global shader map header in '{}'. Recook shaders for this build.", path.string()));
 	}
 	if (header.PublicationHash == 0 || header.PublicationHash != library.GetPublicationHash())
 	{
