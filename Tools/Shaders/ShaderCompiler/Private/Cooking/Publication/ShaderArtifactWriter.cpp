@@ -71,9 +71,10 @@ namespace ShaderArtifactWriter
 		tables.Entries.push_back(entry);
 	}
 
-	static void AppendCompiledEntry(ArtifactTables& tables, const ShaderContract& shader, const ShaderCompileJob& job, const ShaderCompileResult& result)
+	static void AppendCompiledEntry(ArtifactTables& tables, const ShaderCompileJob& job, const ShaderCompileResult& result)
 	{
 		const ShaderCompileRequest& request = job.Request;
+		const ShaderContract& shader = request.Shader;
 		if (request.VirtualSourcePath != shader.sourcePath)
 		{
 			throw Diagnostics::Error(std::format("Compiled shader product for '{}' does not match its catalog source.", shader.shaderName));
@@ -94,7 +95,7 @@ namespace ShaderArtifactWriter
 		entry.CompileInputHash = job.InputHash;
 		entry.BackendVersion = job.BackendVersion;
 		entry.ShaderName = tables.AddString(shader.shaderName);
-		entry.EntryPoint = tables.AddString(request.EntryPoint);
+		entry.EntryPoint = tables.AddString(request.Shader.entryPoint);
 		entry.BackendName = tables.AddString(kShaderCompilerName);
 		entry.CodegenTarget = tables.AddString(GetShaderTargetName(request.Target));
 		AppendEntry(tables, entry, {result.Bytecode.data(), result.Bytecode.size()});
@@ -135,7 +136,7 @@ namespace ShaderArtifactWriter
 		for (std::size_t index = 0; index < plan.jobs.size(); ++index)
 		{
 			const ShaderCompileRequest& request = plan.jobs[index].Request;
-			const auto key = std::pair{request.ShaderType, request.Target};
+			const auto key = std::pair{request.Shader.shaderTypeId, request.Target};
 			if (!entries.try_emplace(key, EntrySource{.JobIndex = index}).second)
 			{
 				throw Diagnostics::Error("Global shader map production contains a duplicate logical key.");
@@ -160,7 +161,7 @@ namespace ShaderArtifactWriter
 			{
 				const ShaderCompileJob& job = plan.jobs[source.JobIndex];
 				const auto& result = results.GetResultForJob(source.JobIndex);
-				AppendCompiledEntry(tables, plan.catalog.at(job.ShaderIndex), job, result);
+				AppendCompiledEntry(tables, job, result);
 			}
 		}
 		return tables;

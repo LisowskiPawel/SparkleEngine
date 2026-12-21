@@ -19,7 +19,7 @@ std::uint64_t HashShaderCompileRequest(const ShaderCompileRequest& request)
 	appendString("Sparkle.ShaderCompileRequest");
 	appendString(request.VirtualSourcePath);
 	appendString(BuildShaderTargetProfile(request));
-	appendString(request.EntryPoint);
+	appendString(request.Shader.entryPoint);
 	if (IsSpirVTarget(request.Target))
 	{
 		appendString("StorageImageFormatUnknown");
@@ -28,22 +28,22 @@ std::uint64_t HashShaderCompileRequest(const ShaderCompileRequest& request)
 		canonical += bSpirVUseDirectXBufferLayout ? '1' : '0';
 		appendString("DescriptorBindings=Canonical");
 	}
-	canonical += std::to_string(static_cast<std::uint32_t>(request.Stage));
+	canonical += std::to_string(static_cast<std::uint32_t>(request.Shader.stage));
 	canonical += '|';
 	canonical += std::to_string(static_cast<std::uint32_t>(request.Target));
 	canonical += '|';
 	// Keep the unit and feature encoding used by existing cooked products and debug receipts.
-	const bool bLibrary = IsRayTracingShaderStage(request.Stage);
+	const bool bLibrary = IsRayTracingShaderStage(request.Shader.stage);
 	constexpr std::uint32_t libraryFeatureBit = 1u << 3u;
 	const auto featureBits = static_cast<std::uint32_t>(request.CompilerFeatures) | (bLibrary ? libraryFeatureBit : 0u);
 	canonical += bLibrary ? '1' : '0';
 	canonical += '|';
 	canonical += std::to_string(featureBits);
 	canonical += '|';
-	canonical += request.bEnableDebugInfo ? '1' : '0';
-	canonical += request.bEnableOptimizations ? '1' : '0';
-	canonical += request.bTreatWarningsAsErrors ? '1' : '0';
-	canonical += request.bStripDebugInfo ? '1' : '0';
+	canonical += request.Settings.bEnableDebugInfo ? '1' : '0';
+	canonical += request.Settings.bEnableOptimizations ? '1' : '0';
+	canonical += request.Settings.bTreatWarningsAsErrors ? '1' : '0';
+	canonical += request.Settings.bStripDebugInfo ? '1' : '0';
 	for (const ShaderDescriptorBindingRemap& remap : request.DescriptorBindingRemaps)
 	{
 		appendString(remap.Name);
@@ -54,10 +54,10 @@ std::uint64_t HashShaderCompileRequest(const ShaderCompileRequest& request)
 		canonical += ';';
 	}
 
-	if (request.ParameterStruct)
+	if (request.Shader.parameterStruct)
 	{
-		appendString(request.ParameterStruct->AutoParametersName);
-		for (const auto& value : request.ParameterStruct->Values)
+		appendString(request.Shader.parameterStruct->AutoParametersName);
+		for (const auto& value : request.Shader.parameterStruct->Values)
 		{
 			appendString(value.Name);
 			appendString(value.HlslType);

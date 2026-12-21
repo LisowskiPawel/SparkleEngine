@@ -190,15 +190,15 @@ static PreparedShaderSource DescribeSource(std::string text, const ShaderPreproc
 
 const PreparedShaderSource& ShaderSourceSnapshot::Prepare(const ShaderCompileRequest& request)
 {
-	if (!IsShaderIdentifier(request.EntryPoint))
+	if (!IsShaderIdentifier(request.Shader.entryPoint))
 	{
 		throw Diagnostics::Error("Shader entry point must be an ASCII identifier.");
 	}
 
 	std::string sourceText;
-	if (request.ParameterStruct && !request.ParameterStruct->Values.empty())
+	if (request.Shader.parameterStruct && !request.Shader.parameterStruct->Values.empty())
 	{
-		const auto& descriptor = *request.ParameterStruct;
+		const auto& descriptor = *request.Shader.parameterStruct;
 		sourceText += "cbuffer " + descriptor.AutoParametersName + "\n{\n";
 		for (const auto& value : descriptor.Values)
 		{

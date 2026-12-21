@@ -1,13 +1,10 @@
 #pragma once
 
-#include "RHI/Public/Shaders/ShaderTarget.h"
-#include "RHI/Public/Shaders/ShaderMap.h"
-#include "RHI/Public/Shaders/Authoring/ShaderParameterStruct.h"
-#include "RHI/Public/Shaders/ShaderStage.h"
+#include "Contracts/ShaderContractCatalog.h"
+#include "Cooking/ShaderCookSettings.h"
 
-#include <optional>
+#include <span>
 #include <string>
-#include <vector>
 
 struct ShaderDescriptorBindingRemap final
 {
@@ -18,22 +15,13 @@ struct ShaderDescriptorBindingRemap final
 	std::uint32_t Binding = 0;
 };
 
-// Native compilation options for one shader type and target.
+// A target borrows the shader contract, cook settings and binding assignment for its plan.
 struct ShaderCompileRequest final
 {
-	ShaderTypeId ShaderType = 0;
-	std::string ShaderTypeName;
+	const ShaderContract& Shader;
+	const ShaderCookSettings& Settings;
 	std::string VirtualSourcePath;
-	std::string EntryPoint;
-	ShaderStage Stage = ShaderStage::Count;
-	ShaderTarget Target = kDefaultShaderTarget;
-	ShaderFeatureFlags CompilerFeatures = ShaderFeatureFlags::None;
-	std::optional<ShaderParameterStructDescriptor> ParameterStruct;
-
-	bool bEnableDebugInfo = false;
-	bool bEnableOptimizations = true;
-	bool bTreatWarningsAsErrors = true;
-	bool bStripDebugInfo = true;
-
-	std::vector<ShaderDescriptorBindingRemap> DescriptorBindingRemaps;
+	ShaderTarget Target;
+	ShaderFeatureFlags CompilerFeatures;
+	std::span<const ShaderDescriptorBindingRemap> DescriptorBindingRemaps;
 };

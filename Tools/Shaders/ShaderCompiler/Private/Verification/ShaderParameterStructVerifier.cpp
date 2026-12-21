@@ -183,17 +183,17 @@ static std::optional<std::string> FindShaderParameterMismatch(const ShaderParame
 
 void VerifyCookedShaderParameters(const ShaderCompileJob& job, const ShaderReflection& reflection)
 {
-	if (!job.Request.ParameterStruct.has_value())
+	if (!job.Request.Shader.parameterStruct.has_value())
 	{
 		return;
 	}
 
-	const bool bLibrary = IsRayTracingShaderStage(job.Request.Stage);
-	const auto mismatch = FindShaderParameterMismatch(*job.Request.ParameterStruct, reflection, bLibrary);
+	const bool bLibrary = IsRayTracingShaderStage(job.Request.Shader.stage);
+	const auto mismatch = FindShaderParameterMismatch(*job.Request.Shader.parameterStruct, reflection, bLibrary);
 	if (mismatch)
 	{
 		const auto jobDescription = FormatShaderCompileJob(job);
-		const auto diagnostic = std::format("SC2001 {} parameter-struct '{}' verification failed: {}", jobDescription, job.Request.ParameterStruct->Name, *mismatch);
+		const auto diagnostic = std::format("SC2001 {} parameter-struct '{}' verification failed: {}", jobDescription, job.Request.Shader.parameterStruct->Name, *mismatch);
 		throw Diagnostics::Error(diagnostic);
 	}
 }

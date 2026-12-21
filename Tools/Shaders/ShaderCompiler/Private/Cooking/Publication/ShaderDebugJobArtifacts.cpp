@@ -39,11 +39,11 @@ static nlohmann::json BuildReplayManifest(
 	}
 
 	return {
-		{"shaderTypeId", Formatting::FormatHexUInt64(request.ShaderType)},
-		{"shaderType", request.ShaderTypeName},
+		{"shaderTypeId", Formatting::FormatHexUInt64(request.Shader.shaderTypeId)},
+		{"shaderType", request.Shader.shaderName},
 		{"sourcePath", request.VirtualSourcePath},
-		{"entryPoint", request.EntryPoint},
-		{"stage", GetShaderStagePrefix(request.Stage)},
+		{"entryPoint", request.Shader.entryPoint},
+		{"stage", GetShaderStagePrefix(request.Shader.stage)},
 		{"target", GetShaderTargetName(request.Target)},
 		{"backend", kShaderCompilerName},
 		{"backendVersion", job.BackendVersion},
@@ -60,7 +60,7 @@ static nlohmann::json BuildReplayManifest(
 		{"executionWorkingDirectory", Strings::ToNarrow(debug.Invocation->WorkingDirectory.generic_wstring())},
 		{"replayWorkingDirectory", "sources"},
 		{"replayCompilerOverrideRequired", true},
-		{"optimized", request.bEnableOptimizations},
+		{"optimized", request.Settings.bEnableOptimizations},
 		{"symbolName", debug.SymbolName},
 		{"compilerLookupKeyKind", nullptr},
 		{"debugInformation", bDxil ? "full-pdb" : "embedded-spirv"},
@@ -75,7 +75,7 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 	const auto& debug = result.DebugArtifacts;
 	const bool bDxil = IsDxilTarget(request.Target);
 	const auto target = GetShaderTargetName(request.Target);
-	const auto shaderType = Formatting::FormatHexUInt64(request.ShaderType);
+	const auto shaderType = Formatting::FormatHexUInt64(request.Shader.shaderTypeId);
 	const std::filesystem::path bundle = std::format("{}-{}", shaderType, target);
 
 	const auto codeSha256 = WriteBytes(bundle / (bDxil ? "shader.dxil" : "shader.spv"), std::as_bytes(std::span(result.Bytecode)));

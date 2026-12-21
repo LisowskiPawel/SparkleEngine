@@ -95,10 +95,11 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, ShaderCookPipel
 	const ShaderCompileJobBuilder jobBuilder(plan.catalog);
 	const std::uint64_t compilerVersion = ReadShaderCompilerToolchain().Version;
 	plan.jobs.reserve(selectedCount * settings.targets.size());
+	plan.bindingRemaps.reserve(selectedCount);
 	for (const std::size_t shaderIndex : selectedShaders)
 	{
 		const ShaderContract& shader = plan.catalog[shaderIndex];
-		auto record = jobBuilder.AppendJobs(settings, shader, shaderIndex, compilerVersion, plan.sources, plan.jobs);
+		auto record = jobBuilder.AppendJobs(settings, shader, compilerVersion, plan);
 		plan.dependencyManifest.Replace(shader.shaderTypeId, std::move(record));
 	}
 }

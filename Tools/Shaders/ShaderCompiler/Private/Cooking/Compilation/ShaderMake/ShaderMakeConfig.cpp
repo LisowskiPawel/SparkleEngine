@@ -9,14 +9,14 @@ static std::string BuildDxcOptions(const ShaderMakeProducer& producer, ShaderMak
 {
 	const ShaderCompileRequest& request = producer.Job.Request;
 	std::string options = "-HV 2021 -Ges -all_resources_bound";
-	if (request.bTreatWarningsAsErrors)
+	if (request.Settings.bTreatWarningsAsErrors)
 	{
 		options += " -WX";
 	}
-	const bool bLibrary = IsRayTracingShaderStage(request.Stage);
+	const bool bLibrary = IsRayTracingShaderStage(request.Shader.stage);
 	if (bLibrary)
 	{
-		options += " -exports " + request.EntryPoint;
+		options += " -exports " + request.Shader.entryPoint;
 		if (IsDxilTarget(request.Target))
 		{
 			options += " -auto-binding-space 0";
@@ -25,7 +25,7 @@ static std::string BuildDxcOptions(const ShaderMakeProducer& producer, ShaderMak
 	if (IsDxilTarget(request.Target))
 	{
 		options += " -Qstrip_reflect";
-		if (request.bStripDebugInfo)
+		if (request.Settings.bStripDebugInfo)
 		{
 			options += " -Qstrip_debug";
 		}
@@ -58,7 +58,7 @@ static std::string BuildDxcOptions(const ShaderMakeProducer& producer, ShaderMak
 			options += " -fspv-extension=SPV_EXT_descriptor_indexing";
 		}
 	}
-	if (request.bEnableDebugInfo)
+	if (request.Settings.bEnableDebugInfo)
 	{
 		options += IsSpirVTarget(request.Target) ? " -Zi -fspv-debug=vulkan-with-source" : " -Zi -Qsource_in_debug_module";
 		if (operation == ShaderMakeOperation::Compile && IsDxilTarget(request.Target))
@@ -80,16 +80,16 @@ std::string BuildShaderMakeConfiguration(std::span<const ShaderMakeProducer> pro
 	{
 		const ShaderCompileJob& job = producer.Job;
 		const ShaderCompileRequest& request = job.Request;
-		const char* profile = GetShaderCompileStagePrefix(request.Stage);
+		const char* profile = GetShaderCompileStagePrefix(request.Shader.stage);
 		const std::string options = BuildDxcOptions(producer, operation);
 		const char* shaderModel = GetShaderNativeTarget(request.Target).ShaderModel;
 		configuration += std::format(
 			"{} -T {} -E {} -m {} -O{} -o {} -X \"{}\"\n",
 			producer.Input.generic_string(),
 			profile,
-			request.EntryPoint,
+			request.Shader.entryPoint,
 			shaderModel,
-			request.bEnableOptimizations ? 3 : 0,
+			request.Settings.bEnableOptimizations ? 3 : 0,
 			producer.Name,
 			options);
 	}

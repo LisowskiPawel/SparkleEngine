@@ -11,10 +11,10 @@ std::string FormatShaderCompileRequest(const ShaderCompileRequest& request)
 {
 	return std::format(
 		"shader type '{}' source '{}' entry '{}' stage '{}' backend '{}' target '{}'",
-		request.ShaderTypeName,
+		request.Shader.shaderName,
 		request.VirtualSourcePath,
-		request.EntryPoint,
-		GetShaderStagePrefix(request.Stage),
+		request.Shader.entryPoint,
+		GetShaderStagePrefix(request.Shader.stage),
 		kShaderCompilerName,
 		GetShaderTargetName(request.Target));
 }

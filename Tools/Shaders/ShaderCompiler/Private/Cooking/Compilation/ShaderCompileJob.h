@@ -19,9 +19,6 @@ struct ShaderCompileJob final
 	std::uint64_t BackendVersion = 0;
 	std::uint64_t RequestHash = 0;
 	ShaderCompileInputHash InputHash = 0;
-
-	// Publication destination in the selected catalog, excluded from compiler-input identity.
-	std::size_t ShaderIndex = 0;
 };
 
 struct ShaderCompileResult final

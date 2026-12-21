@@ -12,6 +12,7 @@ struct ShaderCookPipelinePlan final
 {
 	ShaderContractCatalog catalog;
 	ShaderSourceSnapshot sources;
+	std::vector<std::vector<ShaderDescriptorBindingRemap>> bindingRemaps;
 	std::vector<ShaderCompileJob> jobs;
 	ShaderDependencyManifest dependencyManifest;
 	std::size_t removedShaderTypeCount = 0;

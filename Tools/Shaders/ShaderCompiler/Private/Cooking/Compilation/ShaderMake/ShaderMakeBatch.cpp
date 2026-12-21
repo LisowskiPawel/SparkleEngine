@@ -35,7 +35,7 @@ struct ShaderMakeGroup final
 static ShaderMakeProducer MakeProducer(const ShaderCompileJob& job, std::size_t index)
 {
 	const std::string name = std::format("p{:x}", index);
-	const std::string suffix = job.Request.EntryPoint == "main" ? "" : "_" + job.Request.EntryPoint;
+	const std::string suffix = job.Request.Shader.entryPoint == "main" ? "" : "_" + job.Request.Shader.entryPoint;
 	const std::filesystem::path output = std::filesystem::path("out") / name;
 	const char* extension = IsDxilTarget(job.Request.Target) ? ".dxil" : ".spirv";
 	return {
@@ -55,11 +55,11 @@ static std::vector<ShaderMakeGroup> GroupProducers(std::span<const ShaderCompile
 	for (std::size_t index = 0; index < indices.size(); ++index)
 	{
 		const ShaderCompileJob& job = jobs[indices[index]];
-		const auto key = std::tie(job.Request.Target, job.Request.bEnableDebugInfo);
+		const auto key = std::tie(job.Request.Target, job.Request.Settings.bEnableDebugInfo);
 		const auto group = std::ranges::find_if(groups, [&key](const ShaderMakeGroup& candidate) { return std::tie(candidate.Target, candidate.bEnableDebugInfo) == key; });
 		if (group == groups.end())
 		{
-			groups.push_back({.Target = job.Request.Target, .bEnableDebugInfo = job.Request.bEnableDebugInfo});
+			groups.push_back({.Target = job.Request.Target, .bEnableDebugInfo = job.Request.Settings.bEnableDebugInfo});
 			groups.back().Producers.push_back(MakeProducer(job, index));
 		}
 		else
@@ -201,7 +201,7 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 				const auto& request = producer.Job.Request;
 				const std::string_view source = request.VirtualSourcePath;
 				const auto filename = source.substr(source.find_last_of('/') + 1);
-				ToolConsole::Progress(std::format("Shader variants compiled {}/{} | {} ({})", compiled, total, request.ShaderTypeName, filename));
+				ToolConsole::Progress(std::format("Shader variants compiled {}/{} | {} ({})", compiled, total, request.Shader.shaderName, filename));
 			}
 		}
 	}

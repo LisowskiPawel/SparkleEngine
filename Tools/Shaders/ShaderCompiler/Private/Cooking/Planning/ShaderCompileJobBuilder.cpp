@@ -3,7 +3,7 @@
 #include "Compiler/ShaderCompilerToolchain.h"
 #include "Compiler/ShaderSourceMountTable.h"
 #include "Compiler/ShaderSourcePreprocessor.h"
-#include "Cooking/Planning/Dependencies/ShaderDependencyManifest.h"
+#include "Cooking/Planning/ShaderCookPipelinePlan.h"
 #include "Cooking/Planning/Identity/ShaderCompileRequestHasher.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Cooking/ShaderCookDiagnostics.h"
@@ -56,12 +56,20 @@ ShaderCompileInputHash ShaderCompileJobBuilder::BuildInputHash(const PreparedSha
 ShaderDependencyRecord ShaderCompileJobBuilder::AppendJobs(
 	const ShaderCookSettings& settings,
 	const ShaderContract& shader,
-	std::size_t shaderIndex,
 	std::uint64_t compilerVersion,
-	ShaderSourceSnapshot& sources,
-	std::vector<ShaderCompileJob>& jobs) const
+	ShaderCookPipelinePlan& plan) const
 {
-	auto request = BuildRequest(settings, shader);
+	constexpr auto compilerFeatures = static_cast<std::uint32_t>(ShaderFeatureFlags::UsesInlineRayQuery) | static_cast<std::uint32_t>(ShaderFeatureFlags::UsesAccelerationStructure)
+		| static_cast<std::uint32_t>(ShaderFeatureFlags::UsesDescriptorIndexing);
+	auto& remaps = plan.bindingRemaps.emplace_back(BuildDescriptorBindingRemaps(shader));
+	ShaderCompileRequest request{
+		.Shader = shader,
+		.Settings = settings,
+		.VirtualSourcePath = ShaderSourceMountTable::WorkspaceMounts().CanonicalizeVirtualPath(shader.sourcePath),
+		.Target = settings.targets.front(),
+		.CompilerFeatures = static_cast<ShaderFeatureFlags>(static_cast<std::uint32_t>(shader.features) & compilerFeatures),
+		.DescriptorBindingRemaps = remaps
+	};
 	try
 	{
 		const std::string sourcePath = Strings::ToLowerCopy(request.VirtualSourcePath);
@@ -70,23 +78,22 @@ ShaderDependencyRecord ShaderCompileJobBuilder::AppendJobs(
 			throw Diagnostics::Error("Shader cooking requires an HLSL source file.");
 		}
 
-		const auto& source = sources.Prepare(request);
+		const auto& source = plan.sources.Prepare(request);
 		for (const ShaderTarget target : settings.targets)
 		{
 			request.Target = target;
 			const auto requestHash = HashShaderCompileRequest(request);
-			jobs.push_back({
+			plan.jobs.push_back({
 				.Request = request,
 				.Source = source,
 				.BackendVersion = compilerVersion,
 				.RequestHash = requestHash,
-				.InputHash = BuildInputHash(source, requestHash, compilerVersion),
-				.ShaderIndex = shaderIndex
+				.InputHash = BuildInputHash(source, requestHash, compilerVersion)
 			});
 		}
 
 		return {
-			.ShaderTypeName = request.ShaderTypeName,
+			.ShaderTypeName = request.Shader.shaderName,
 			.VirtualSourcePath = request.VirtualSourcePath,
 			.VirtualDependencies = source.VirtualDependencies
 		};
@@ -98,30 +105,9 @@ ShaderDependencyRecord ShaderCompileJobBuilder::AppendJobs(
 	}
 }
 
-ShaderCompileRequest ShaderCompileJobBuilder::BuildRequest(const ShaderCookSettings& settings, const ShaderContract& shader) const
+std::vector<ShaderDescriptorBindingRemap> ShaderCompileJobBuilder::BuildDescriptorBindingRemaps(const ShaderContract& shader) const
 {
-	ShaderCompileRequest request;
-	request.ShaderType = shader.shaderTypeId;
-	request.ShaderTypeName = shader.shaderName;
-	request.VirtualSourcePath = ShaderSourceMountTable::WorkspaceMounts().CanonicalizeVirtualPath(shader.sourcePath);
-	request.EntryPoint = shader.entryPoint;
-	request.Stage = shader.stage;
-	request.Target = settings.targets.front();
-	constexpr auto compilerFeatures = static_cast<std::uint32_t>(ShaderFeatureFlags::UsesInlineRayQuery) | static_cast<std::uint32_t>(ShaderFeatureFlags::UsesAccelerationStructure)
-		| static_cast<std::uint32_t>(ShaderFeatureFlags::UsesDescriptorIndexing);
-	request.CompilerFeatures = static_cast<ShaderFeatureFlags>(static_cast<std::uint32_t>(shader.features) & compilerFeatures);
-
-	request.ParameterStruct = shader.parameterStruct;
-	request.bEnableDebugInfo = settings.bEnableDebugInfo;
-	request.bEnableOptimizations = settings.bEnableOptimizations;
-	request.bTreatWarningsAsErrors = settings.bTreatWarningsAsErrors;
-	request.bStripDebugInfo = settings.bStripDebugInfo;
-	AppendDescriptorBindingRemaps(shader, request);
-	return request;
-}
-
-void ShaderCompileJobBuilder::AppendDescriptorBindingRemaps(const ShaderContract& shader, ShaderCompileRequest& request) const
-{
+	std::vector<ShaderDescriptorBindingRemap> remaps;
 	if (shader.parameterLayout.GetParameters().empty())
 	{
 		for (std::size_t index = 0; index < m_descriptorBindings.size(); ++index)
@@ -131,10 +117,10 @@ void ShaderCompileJobBuilder::AppendDescriptorBindingRemaps(const ShaderContract
 			const bool bDuplicateAfter = index + 1 < m_descriptorBindings.size() && m_descriptorBindings[index + 1]->Name == binding.Name;
 			if (!bDuplicateBefore && !bDuplicateAfter)
 			{
-				request.DescriptorBindingRemaps.push_back(ShaderDescriptorBindingRemap{.Name = binding.Name, .Set = 0, .Binding = static_cast<std::uint32_t>(index)});
+				remaps.push_back(ShaderDescriptorBindingRemap{.Name = binding.Name, .Set = 0, .Binding = static_cast<std::uint32_t>(index)});
 			}
 		}
-		return;
+		return remaps;
 	}
 
 	for (const PassParameterDesc& parameter : shader.parameterLayout.GetParameters())
@@ -151,7 +137,8 @@ void ShaderCompileJobBuilder::AppendDescriptorBindingRemaps(const ShaderContract
 			throw Diagnostics::Error(std::format("Shader parameter '{}' is missing from the global binding assignment.", parameter.Name));
 		}
 
-		request.DescriptorBindingRemaps.push_back(
+		remaps.push_back(
 			ShaderDescriptorBindingRemap{.Name = parameter.Name, .Set = 0, .Binding = static_cast<std::uint32_t>(std::distance(m_descriptorBindings.begin(), found))});
 	}
+	return remaps;
 }

@@ -7,24 +7,17 @@
 
 struct ShaderCookSettings;
 struct ShaderDependencyRecord;
-class ShaderSourceSnapshot;
+struct ShaderCookPipelinePlan;
 
 class ShaderCompileJobBuilder final
 {
 public:
 	explicit ShaderCompileJobBuilder(const ShaderContractCatalog& catalog);
 
-	ShaderDependencyRecord AppendJobs(
-		const ShaderCookSettings& settings,
-		const ShaderContract& shader,
-		std::size_t shaderIndex,
-		std::uint64_t compilerVersion,
-		ShaderSourceSnapshot& sources,
-		std::vector<ShaderCompileJob>& jobs) const;
+	ShaderDependencyRecord AppendJobs(const ShaderCookSettings& settings, const ShaderContract& shader, std::uint64_t compilerVersion, ShaderCookPipelinePlan& plan) const;
 
 private:
-	ShaderCompileRequest BuildRequest(const ShaderCookSettings& settings, const ShaderContract& shader) const;
-	void AppendDescriptorBindingRemaps(const ShaderContract& shader, ShaderCompileRequest& request) const;
+	std::vector<ShaderDescriptorBindingRemap> BuildDescriptorBindingRemaps(const ShaderContract& shader) const;
 	static ShaderCompileInputHash BuildInputHash(const PreparedShaderSource& source, std::uint64_t requestHash, std::uint64_t compilerVersion);
 
 	// The validated catalog outlives this operation-local binding assignment.
