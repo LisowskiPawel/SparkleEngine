@@ -6,11 +6,12 @@
 
 #include <algorithm>
 #include <cstring>
+#include <format>
 #include <limits>
 
 namespace RhiRayTracingShaderTablePacking
 {
-	std::uint64_t AlignUp(std::uint64_t value, std::uint64_t alignment)
+	static std::uint64_t AlignUp(std::uint64_t value, std::uint64_t alignment)
 	{
 		if (alignment == 0 || value > std::numeric_limits<std::uint64_t>::max() - (alignment - 1))
 		{
@@ -19,26 +20,19 @@ namespace RhiRayTracingShaderTablePacking
 		return (value + alignment - 1) / alignment * alignment;
 	}
 
-	RhiRayTracingShaderTableRegion AppendRegion(
+	static RhiRayTracingShaderTableRegion AppendRegion(
 	    std::span<const RhiRayTracingShaderRecord> records,
-	    std::span<const std::byte> identifiers,
+	    const ShaderIdentifierLookup& findIdentifier,
 	    const RhiRayTracingShaderTablePackingRules& rules,
 	    std::vector<std::byte>& bytes)
 	{
 		if (records.empty())
 		{
-			if (!identifiers.empty())
-			{
-				throw Diagnostics::Error("An empty ray-tracing shader-table region has identifier data.");
-			}
 			return {};
 		}
-		const bool bInvalidIdentifierBlockInBytes = rules.IdentifierSizeInBytes == 0 || records.size() > std::numeric_limits<std::uint64_t>::max() / rules.IdentifierSizeInBytes;
-		const bool bInvalidShaderIdentifierBlock = bInvalidIdentifierBlockInBytes || (records.size() * rules.IdentifierSizeInBytes != identifiers.size());
-
-		if (bInvalidShaderIdentifierBlock)
+		if (rules.IdentifierSizeInBytes == 0)
 		{
-			throw Diagnostics::Error("Ray-tracing shader-table identifiers do not match the record count.");
+			throw Diagnostics::Error("The ray-tracing shader identifier size must be nonzero.");
 		}
 
 		std::size_t maximumLocalDataSize = 0;
@@ -72,13 +66,27 @@ namespace RhiRayTracingShaderTablePacking
 		{
 			const RhiRayTracingShaderRecord& record = records[index];
 			std::byte* const destination = bytes.data() + static_cast<std::size_t>(offset + stride * index);
-			const std::byte* const identifier = identifiers.data() + index * rules.IdentifierSizeInBytes;
-			std::memcpy(destination, identifier, static_cast<std::size_t>(rules.IdentifierSizeInBytes));
+			const auto identifier = findIdentifier(record.ExportName);
+			if (identifier.size() != rules.IdentifierSizeInBytes)
+			{
+				throw Diagnostics::Error(std::format("Shader-table export '{}' has no identifier of the required size in this pipeline generation.", record.ExportName));
+			}
+			std::memcpy(destination, identifier.data(), identifier.size());
 			if (!record.LocalData.empty())
 			{
 				std::memcpy(destination + rules.IdentifierSizeInBytes, record.LocalData.data(), record.LocalData.size());
 			}
 		}
 		return RhiRayTracingShaderTableRegion{.OffsetInBytes = offset, .SizeInBytes = size, .StrideInBytes = stride};
+	}
+
+	PackedTable Pack(const RayTracingShaderTableDesc& desc, const RhiRayTracingShaderTablePackingRules& rules, const ShaderIdentifierLookup& findIdentifier)
+	{
+		PackedTable table;
+		table.Regions.RayGeneration = AppendRegion(desc.RayGenerationRecords, findIdentifier, rules, table.Bytes);
+		table.Regions.Miss = AppendRegion(desc.MissRecords, findIdentifier, rules, table.Bytes);
+		table.Regions.HitGroup = AppendRegion(desc.HitGroupRecords, findIdentifier, rules, table.Bytes);
+		table.Regions.Callable = AppendRegion(desc.CallableRecords, findIdentifier, rules, table.Bytes);
+		return table;
 	}
 }

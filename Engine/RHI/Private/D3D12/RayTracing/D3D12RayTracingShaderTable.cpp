@@ -10,32 +10,7 @@
 #include "D3D12/Resources/D3D12ResourceService.h"
 #include "RayTracing/RhiRayTracingShaderTablePacking.h"
 
-#include <cstring>
-#include <limits>
-#include <vector>
-
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12ShaderTableLogger, "RHI.D3D12.UploadBuffer");
-
-std::vector<std::byte> D3D12RayTracingShaderTable::CollectShaderIdentifiers(const D3D12RayTracingPipeline& pipeline, std::span<const RhiRayTracingShaderRecord> records)
-{
-	if (records.size() > std::numeric_limits<std::size_t>::max() / D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES)
-	{
-		throw Diagnostics::Error("D3D12 shader-table identifier storage overflowed.");
-	}
-	std::vector<std::byte> identifiers(records.size() * D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES);
-	for (std::size_t index = 0; index < records.size(); ++index)
-	{
-		const RhiRayTracingShaderRecord& record = records[index];
-		const void* identifier = pipeline.FindShaderIdentifier(record.ExportName);
-		if (identifier == nullptr)
-		{
-			throw Diagnostics::Error("D3D12 shader-table record references an export absent from its pipeline generation.");
-		}
-		std::byte* const destination = identifiers.data() + index * D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES;
-		std::memcpy(destination, identifier, D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES);
-	}
-	return identifiers;
-}
 
 D3D12RayTracingShaderTable::D3D12RayTracingShaderTable(D3D12Rhi& rhi, D3D12ResourceService& resourceService, const RayTracingShaderTableDesc& desc) :
 	RayTracingShaderTable(desc),
@@ -54,19 +29,14 @@ D3D12RayTracingShaderTable::D3D12RayTracingShaderTable(D3D12Rhi& rhi, D3D12Resou
 		.MaximumRecordStrideInBytes = D3D12_RAYTRACING_MAX_SHADER_RECORD_STRIDE
 	};
 
-	std::vector<std::byte> bytes;
-	const auto appendRegion = [&](std::span<const RhiRayTracingShaderRecord> records)
+	const auto table = RhiRayTracingShaderTablePacking::Pack(desc, packingRules, [&](std::string_view exportName)
 	{
-		const std::vector<std::byte> identifiers = CollectShaderIdentifiers(*pipeline, records);
-		return RhiRayTracingShaderTablePacking::AppendRegion(records, identifiers, packingRules, bytes);
-	};
-
-	m_rayGeneration = appendRegion(desc.RayGenerationRecords);
-	m_miss = appendRegion(desc.MissRecords);
-	m_hitGroup = appendRegion(desc.HitGroupRecords);
-	m_callable = appendRegion(desc.CallableRecords);
+		const auto* identifier = static_cast<const std::byte*>(pipeline->FindShaderIdentifier(exportName));
+		return identifier ? std::span(identifier, D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES) : std::span<const std::byte>{};
+	});
+	SetRegions(table.Regions);
 	HRESULT mapStatus = S_OK;
-	m_allocation = rhi.GetMemoryAllocator().CreateInitializedUploadBuffer(bytes, RhiMemoryCategory::Upload, L"RHI_UploadBuffer", D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT, &mapStatus);
+	m_allocation = rhi.GetMemoryAllocator().CreateInitializedUploadBuffer(table.Bytes, RhiMemoryCategory::Upload, L"RHI_UploadBuffer", D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT, &mapStatus);
 	CHECK_D3D12(mapStatus);
 	if (!m_allocation)
 	{

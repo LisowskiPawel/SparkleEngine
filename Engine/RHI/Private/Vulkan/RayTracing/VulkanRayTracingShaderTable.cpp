@@ -9,41 +9,8 @@
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Pipeline/VulkanRayTracingPipeline.h"
 
-#include <cstring>
 #include <limits>
 #include <vector>
-
-std::vector<std::byte> VulkanRayTracingShaderTable::CollectShaderIdentifiers(
-	const VulkanRayTracingPipeline& pipeline,
-	std::span<const RhiRayTracingShaderRecord> records,
-	std::span<const std::byte> groupHandles,
-	std::uint32_t handleSize)
-{
-	if (handleSize == 0 || records.size() > std::numeric_limits<std::size_t>::max() / handleSize)
-	{
-		throw Diagnostics::Error("Vulkan shader-table identifier storage overflowed.");
-	}
-	std::vector<std::byte> identifiers(records.size() * handleSize);
-	for (std::size_t index = 0; index < records.size(); ++index)
-	{
-		const RhiRayTracingShaderRecord& record = records[index];
-		const std::uint32_t groupIndex = pipeline.FindShaderGroup(record.ExportName);
-		const bool bInvalidShaderGroupIndex = groupIndex == std::numeric_limits<std::uint32_t>::max() || groupIndex > std::numeric_limits<std::uint64_t>::max() / handleSize;
-
-		if (bInvalidShaderGroupIndex)
-		{
-			throw Diagnostics::Error("Vulkan shader-table record references an export absent from its pipeline generation.");
-		}
-		const std::uint64_t handleOffset = static_cast<std::uint64_t>(groupIndex) * handleSize;
-		if (handleOffset > groupHandles.size() || handleSize > groupHandles.size() - handleOffset)
-		{
-			throw Diagnostics::Error("Vulkan shader-table record references an export absent from its pipeline generation.");
-		}
-		std::byte* const destination = identifiers.data() + index * handleSize;
-		std::memcpy(destination, groupHandles.data() + handleOffset, handleSize);
-	}
-	return identifiers;
-}
 
 static std::vector<std::byte> QueryShaderGroupHandles(VulkanRhi& rhi, const VulkanRayTracingPipeline& pipeline, const RhiRayTracingCapabilities& capabilities)
 {
@@ -116,19 +83,19 @@ VulkanRayTracingShaderTable::VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanG
 		.MaximumRecordStrideInBytes = capabilities.MaxShaderTableRecordStrideInBytes
 	};
 
-	std::vector<std::byte> bytes;
-	const auto appendRegion = [&](std::span<const RhiRayTracingShaderRecord> records)
+	const auto table = RhiRayTracingShaderTablePacking::Pack(desc, packingRules, [&](std::string_view exportName)
 	{
-		const std::vector<std::byte> identifiers = CollectShaderIdentifiers(*pipeline, records, groupHandles, capabilities.ShaderGroupHandleSizeInBytes);
-		return RhiRayTracingShaderTablePacking::AppendRegion(records, identifiers, packingRules, bytes);
-	};
+		const auto group = pipeline->FindShaderGroup(exportName);
+		if (group >= pipeline->GetShaderGroupCount())
+		{
+			return std::span<const std::byte>{};
+		}
+		const auto offset = static_cast<std::size_t>(group) * capabilities.ShaderGroupHandleSizeInBytes;
+		return std::span(groupHandles).subspan(offset, capabilities.ShaderGroupHandleSizeInBytes);
+	});
+	SetRegions(table.Regions);
 
-	m_rayGeneration = appendRegion(desc.RayGenerationRecords);
-	m_miss = appendRegion(desc.MissRecords);
-	m_hitGroup = appendRegion(desc.HitGroupRecords);
-	m_callable = appendRegion(desc.CallableRecords);
-
-	m_allocation = UploadShaderTable(memoryAllocator, bytes, capabilities, desc.DebugName);
+	m_allocation = UploadShaderTable(memoryAllocator, table.Bytes, capabilities, desc.DebugName);
 }
 
 VulkanRayTracingShaderTable::~VulkanRayTracingShaderTable() noexcept

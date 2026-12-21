@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -17,9 +18,13 @@ struct RhiRayTracingShaderTablePackingRules final
 
 namespace RhiRayTracingShaderTablePacking
 {
-	RhiRayTracingShaderTableRegion AppendRegion(
-	    std::span<const RhiRayTracingShaderRecord> records,
-	    std::span<const std::byte> identifiers,
-	    const RhiRayTracingShaderTablePackingRules& rules,
-	    std::vector<std::byte>& bytes);
+	struct PackedTable final
+	{
+		RhiRayTracingShaderTableRegions Regions;
+		std::vector<std::byte> Bytes;
+	};
+
+	using ShaderIdentifierLookup = std::function<std::span<const std::byte>(std::string_view exportName)>;
+
+	PackedTable Pack(const RayTracingShaderTableDesc& description, const RhiRayTracingShaderTablePackingRules& rules, const ShaderIdentifierLookup& findIdentifier);
 }
