@@ -9,3 +9,7 @@
 sl::DLSSMode ToStreamlineDlssMode(EUpscalerQualityMode mode) noexcept;
 sl::DLSSOptions BuildStreamlineDlssOptions(EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent) noexcept;
 bool ConfigureStreamlineDlss(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent) noexcept;
+
+struct ViewCameraUniformData;
+
+bool ConfigureStreamlineRayReconstruction(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent, const ViewCameraUniformData& camera) noexcept;

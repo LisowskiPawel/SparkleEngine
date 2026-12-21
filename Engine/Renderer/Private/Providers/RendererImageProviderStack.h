@@ -1,17 +1,15 @@
 #pragma once
 
 #include "Providers/ImageProviderGraphKey.h"
+#include "Streamline/StreamlineDlssProvider.h"
 #include "Viewport/ViewportContracts.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 
 #include <cstdint>
 #include <memory>
-#include <vector>
 
-class NvidiaDlssRayReconstructionProvider;
 class RenderDeviceServices;
 class RenderHardwareInterface;
-class NvidiaDlssUpscalerProvider;
 struct RenderFrameIdentity;
 struct RenderView;
 struct ImageProviderFrameInput;
@@ -37,30 +35,25 @@ public:
 
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
-	NvidiaDlssUpscalerProvider* GetUpscalerProvider() noexcept { return m_upscaler.get(); }
+	StreamlineDlssProvider* GetUpscalerProvider() noexcept { return m_upscaler.Active.get(); }
 
-	NvidiaDlssRayReconstructionProvider* GetRayReconstructionProvider() noexcept { return m_rayReconstruction.get(); }
+	StreamlineDlssProvider* GetRayReconstructionProvider() noexcept { return m_rayReconstruction.Active.get(); }
 
 private:
-	void Initialize();
-	void InitializeUpscaler();
-	void InitializeRayReconstruction();
-	void SetupRayReconstructionFrame(ImageProviderFrameInput& input);
-	void Shutdown() noexcept;
-	static void ShutdownProviders(std::unique_ptr<NvidiaDlssUpscalerProvider>& upscaler, std::unique_ptr<NvidiaDlssRayReconstructionProvider>& rayReconstruction) noexcept;
-
-	struct RetiredGeneration final
+	struct FeatureSlot final
 	{
+		std::unique_ptr<StreamlineDlssProvider> Active;
+		std::unique_ptr<StreamlineDlssProvider> Retired;
 		RhiSubmissionState LastUse;
-		std::unique_ptr<NvidiaDlssUpscalerProvider> Upscaler;
-		std::unique_ptr<NvidiaDlssRayReconstructionProvider> RayReconstruction;
 	};
+
+	void UpdateSelection();
+	void ConfigureFeature(FeatureSlot& slot, StreamlineDlssProvider::Mode mode, bool bEnabled);
 
 	RenderHardwareInterface& m_renderHardwareInterface;
 	RenderDeviceServices& m_deviceServices;
-	std::unique_ptr<NvidiaDlssUpscalerProvider> m_upscaler;
-	std::unique_ptr<NvidiaDlssRayReconstructionProvider> m_rayReconstruction;
-	std::vector<RetiredGeneration> m_retiredGenerations;
+	FeatureSlot m_upscaler;
+	FeatureSlot m_rayReconstruction;
 	std::uint64_t m_generation = 1;
 	bool m_bResetHistoryPending = true;
 };

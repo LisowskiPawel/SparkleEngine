@@ -2,14 +2,14 @@
 #include "RayReconstruction/RayReconstructionPass.h"
 
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
-#include "RayReconstruction/NvidiaDlssRayReconstruction/NvidiaDlssRayReconstructionProvider.h"
+#include "Streamline/StreamlineDlssProvider.h"
 #include "Streamline/StreamlineResourceInterop.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayReconstructionPassLogger, "Renderer.RayReconstructionPass");
 
 void AddRayReconstructionPass(
     FrameGraphBuilder& builder,
-    NvidiaDlssRayReconstructionProvider& provider,
+    StreamlineDlssProvider& provider,
     const char* passName,
     RenderViewportExtent renderExtent,
     RenderViewportExtent outputExtent,

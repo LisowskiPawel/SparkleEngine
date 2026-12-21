@@ -4,17 +4,17 @@
 #include "Providers/ImageProviderFrameInput.h"
 #include "Frame/RenderFrameIdentity.h"
 #include "View/RenderView.h"
-#include "RayReconstruction/NvidiaDlssRayReconstruction/NvidiaDlssRayReconstructionProvider.h"
 #include "RayReconstruction/RayReconstructionSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "Upscaling/NvidiaDlss/NvidiaDlssUpscalerProvider.h"
+#include "RHI/Public/Interop/RhiInteropService.h"
 #include "Upscaling/UpscalerSettings.h"
 
-#include <algorithm>
+#include <format>
 #include <limits>
+#include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rendererImageProviderStackLogger, "Renderer.ImageProviders");
 
@@ -22,108 +22,62 @@ RendererImageProviderStack::RendererImageProviderStack(RenderHardwareInterface& 
 	m_renderHardwareInterface(renderHardwareInterface),
 	m_deviceServices(deviceServices)
 {
-	Initialize();
+	UpdateSelection();
 }
 
-RendererImageProviderStack::~RendererImageProviderStack() noexcept
-{
-	Shutdown();
-}
+RendererImageProviderStack::~RendererImageProviderStack() noexcept = default;
 
-void RendererImageProviderStack::Initialize()
+void RendererImageProviderStack::UpdateSelection()
 {
-	switch (CVarUpscalerProvider.Get())
+	const auto upscaling = CVarUpscalerProvider.Get();
+	if (upscaling != EUpscalerProviderKind::Linear && upscaling != EUpscalerProviderKind::NvidiaDlss)
 	{
-		case EUpscalerProviderKind::NvidiaDlss:
-			m_upscaler = std::make_unique<NvidiaDlssUpscalerProvider>();
-			break;
-		case EUpscalerProviderKind::Linear:
-			break;
-		default:
-			throw Diagnostics::Error("Invalid r.Upscaler.Provider. Use 0 (Linear) or 1 (NVIDIA DLSS) in the shared rendering settings.");
+		throw Diagnostics::Error("Invalid r.Upscaler.Provider. Use 0 (Linear) or 1 (NVIDIA DLSS) in the shared rendering settings.");
 	}
 
-	switch (CVarRayReconstructionMode.Get())
+	const auto reconstruction = CVarRayReconstructionMode.Get();
+	if (reconstruction != EngineRayReconstructionMode::Off && reconstruction != EngineRayReconstructionMode::NvidiaDlssRayReconstruction)
 	{
-		case EngineRayReconstructionMode::NvidiaDlssRayReconstruction:
-			m_rayReconstruction = std::make_unique<NvidiaDlssRayReconstructionProvider>();
-			break;
-		case EngineRayReconstructionMode::Off:
-			break;
-		default:
-			throw Diagnostics::Error("Invalid r.RayReconstruction.Mode. Use 0 (Off) or 1 (NVIDIA DLSS Ray Reconstruction) in the shared rendering settings.");
+		throw Diagnostics::Error("Invalid r.RayReconstruction.Mode. Use 0 (Off) or 1 (NVIDIA DLSS Ray Reconstruction) in the shared rendering settings.");
 	}
-	InitializeUpscaler();
-	InitializeRayReconstruction();
+
+	using Mode = StreamlineDlssProvider::Mode;
+	ConfigureFeature(m_upscaler, Mode::SuperResolution, upscaling == EUpscalerProviderKind::NvidiaDlss);
+	ConfigureFeature(m_rayReconstruction, Mode::RayReconstruction, reconstruction == EngineRayReconstructionMode::NvidiaDlssRayReconstruction);
 	m_bResetHistoryPending = true;
 }
 
-void RendererImageProviderStack::InitializeUpscaler()
+void RendererImageProviderStack::ConfigureFeature(FeatureSlot& slot, StreamlineDlssProvider::Mode mode, bool bEnabled)
 {
-	const RhiCapabilities& capabilities = m_renderHardwareInterface.GetCapabilities();
-	RhiInteropService& interop = m_renderHardwareInterface.GetInteropService();
-
-	if (m_upscaler != nullptr)
+	if (bEnabled == static_cast<bool>(slot.Active))
 	{
-		const RhiNativeInteropRequest request{.Consumer = ERhiNativeInteropConsumer::ExternalProvider, .Reason = "Renderer upscaler provider initialization"};
-		const auto nativeInterop = interop.GetDeviceQueueInterop(request);
-		const bool bInitialized = m_upscaler->Initialize(capabilities, nativeInterop);
-		if (!bInitialized)
-		{
-			Diagnostics::Fatal(
-				g_rendererImageProviderStackLogger,
-				__FILE__,
-				__LINE__,
-				"The selected renderer upscaler failed initialization on the selected backend and adapter. Selection is unchanged; choose a "
-				"supported provider or repair its prerequisites.");
-		}
+		return;
 	}
-}
-
-void RendererImageProviderStack::InitializeRayReconstruction()
-{
-	const RhiCapabilities& capabilities = m_renderHardwareInterface.GetCapabilities();
-	RhiInteropService& interop = m_renderHardwareInterface.GetInteropService();
-
-	if (m_rayReconstruction != nullptr)
+	if (!bEnabled)
 	{
-		const RhiNativeInteropRequest request{.Consumer = ERhiNativeInteropConsumer::ExternalProvider, .Reason = "Renderer ray-reconstruction provider initialization"};
-		const auto nativeInterop = interop.GetDeviceQueueInterop(request);
-		const bool bInitialized = m_rayReconstruction->Initialize(capabilities, nativeInterop);
-		if (!bInitialized)
-		{
-			Diagnostics::Fatal(
-				g_rendererImageProviderStackLogger,
-				__FILE__,
-				__LINE__,
-				"The selected ray-reconstruction provider failed initialization on the selected backend and adapter. Selection is unchanged; "
-				"choose a supported provider or repair its prerequisites.");
-		}
+		slot.LastUse = m_deviceServices.CaptureLastSubmittedState();
+		slot.Retired = std::move(slot.Active);
+		return;
 	}
-}
+	if (slot.Retired)
+	{
+		// The native viewport still belongs to this provider until its last submission completes.
+		slot.Active = std::move(slot.Retired);
+		return;
+	}
 
-void RendererImageProviderStack::Shutdown() noexcept
-{
-	ShutdownProviders(m_upscaler, m_rayReconstruction);
-	for (RetiredGeneration& generation : m_retiredGenerations)
+	auto provider = std::make_unique<StreamlineDlssProvider>(mode);
+	const RhiNativeInteropRequest request{.Consumer = ERhiNativeInteropConsumer::ExternalProvider, .Reason = "Renderer image provider initialization"};
+	auto& interop = m_renderHardwareInterface.GetInteropService();
+	const auto nativeInterop = interop.GetDeviceQueueInterop(request);
+	if (!provider->Initialize(m_renderHardwareInterface.GetCapabilities(), nativeInterop))
 	{
-		ShutdownProviders(generation.Upscaler, generation.RayReconstruction);
+		const auto feature = mode == StreamlineDlssProvider::Mode::SuperResolution ? "upscaler" : "ray-reconstruction provider";
+		Diagnostics::Fatal(g_rendererImageProviderStackLogger, __FILE__, __LINE__,
+		                   std::format("The selected renderer {} failed initialization on the selected backend and adapter. "
+		                               "Selection is unchanged. Choose a supported provider or repair its prerequisites.", feature));
 	}
-	m_retiredGenerations.clear();
-}
-
-void RendererImageProviderStack::ShutdownProviders(std::unique_ptr<NvidiaDlssUpscalerProvider>& upscaler, std::unique_ptr<NvidiaDlssRayReconstructionProvider>& rayReconstruction) noexcept
-{
-	if (upscaler != nullptr)
-	{
-		upscaler->Shutdown();
-		upscaler.reset();
-	}
-	if (rayReconstruction != nullptr)
-	{
-		rayReconstruction->Shutdown();
-		rayReconstruction.reset();
-	}
+	slot.Active = std::move(provider);
 }
 
 void RendererImageProviderStack::Refresh() noexcept
@@ -132,31 +86,19 @@ void RendererImageProviderStack::Refresh() noexcept
 	{
 		Diagnostics::Fatal(g_rendererImageProviderStackLogger, __FILE__, __LINE__, "Renderer image-provider generation exhausted.");
 	}
-
-	const RhiSubmissionState lastUse = m_deviceServices.CaptureLastSubmittedState();
-
-	m_retiredGenerations.push_back(RetiredGeneration{.LastUse = lastUse, .Upscaler = std::move(m_upscaler), .RayReconstruction = std::move(m_rayReconstruction)});
-
-	Initialize();
+	UpdateSelection();
 	++m_generation;
 }
 
 void RendererImageProviderStack::PollRetiredGenerations() noexcept
 {
-	m_retiredGenerations.erase(
-		std::remove_if(
-			m_retiredGenerations.begin(),
-			m_retiredGenerations.end(),
-			[this](RetiredGeneration& generation) noexcept
-			{
-				if (!m_deviceServices.IsSubmissionStateComplete(generation.LastUse))
-				{
-					return false;
-				}
-				ShutdownProviders(generation.Upscaler, generation.RayReconstruction);
-				return true;
-			}),
-		m_retiredGenerations.end());
+	for (auto* slot : {&m_upscaler, &m_rayReconstruction})
+	{
+		if (slot->Retired && m_deviceServices.IsSubmissionStateComplete(slot->LastUse))
+		{
+			slot->Retired.reset();
+		}
+	}
 }
 
 void RendererImageProviderStack::ResetHistory() noexcept
@@ -183,29 +125,24 @@ void RendererImageProviderStack::SetupFrame(const RenderView& view, const Render
 
 	m_bResetHistoryPending = false;
 
-	if (m_upscaler != nullptr)
+	if (m_upscaler.Active)
 	{
-		m_upscaler->SetupFrame(providerInput);
+		m_upscaler.Active->SetupFrame(providerInput);
 	}
 
 	if (ShouldUseRayReconstruction(view.viewMode))
 	{
-		SetupRayReconstructionFrame(providerInput);
+		providerInput.OutputExtent = providerInput.RenderExtent;
+		m_rayReconstruction.Active->ResolveRenderExtent(providerInput.RenderExtent);
+		m_rayReconstruction.Active->SetupFrame(providerInput);
 	}
-}
-
-void RendererImageProviderStack::SetupRayReconstructionFrame(ImageProviderFrameInput& input)
-{
-	input.OutputExtent = input.RenderExtent;
-	m_rayReconstruction->SetDenoisingExtent(input.RenderExtent);
-	m_rayReconstruction->SetupFrame(input);
 }
 
 RenderViewportExtent RendererImageProviderStack::ResolveRenderExtent(RenderViewportExtent outputExtent) noexcept
 {
-	if (m_upscaler != nullptr)
+	if (m_upscaler.Active)
 	{
-		return m_upscaler->ResolveRenderExtent(outputExtent);
+		return m_upscaler.Active->ResolveRenderExtent(outputExtent);
 	}
 	return outputExtent;
 }

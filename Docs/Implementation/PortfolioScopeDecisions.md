@@ -467,12 +467,11 @@ fall short, review the allocation against the evidence.
   and [D3D12 recording](../../Engine/RHI/Private/D3D12/Commands/D3D12RenderCommandGraphics.cpp) when checking where
   sharing should stop.
 - **Neural graphics integration.**
-  The [SR evaluation](../../Engine/Renderer/Private/Upscaling/NvidiaDlss/StreamlineDlssEvaluation.cpp)
-  and [RR evaluation](../../Engine/Renderer/Private/RayReconstruction/NvidiaDlssRayReconstruction/StreamlineRayReconstructionEvaluation.cpp)
-  already share the frame token and view constants protocol via StreamlineFrameEvaluation. Trace the repeated sequencing
-  before proposing reuse. Preserve RR's additional configuration and distinct noisy color, material and hit-distance
-  inputs. A generic provider surface needs a second real consumer with the same contract and a net benefit across both
-  call paths.
+  [DLSS Super Resolution and Ray Reconstruction](../../Engine/Renderer/Private/Streamline/StreamlineDlssProvider.cpp)
+  share native feature lifetime, frame admission, and evaluation. Both use the same frame-token and view-constants
+  protocol. Preserve Ray Reconstruction's additional configuration and distinct noisy color, material and hit-distance
+  inputs. The renderer retains each disabled feature until its last submission completes and reuses the same viewport
+  owner if the feature is re-enabled before retirement.
 
   SparkleEngine currently initializes its Streamline runtime on D3D12. Exercise SR and RR on that setup, verify
   initialization rejects those selections on Vulkan, and run Vulkan with the ordinary renderer settings. Keep the

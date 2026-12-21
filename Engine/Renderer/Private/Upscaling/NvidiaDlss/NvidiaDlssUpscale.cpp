@@ -5,7 +5,7 @@
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "Providers/RendererImageProviderStack.h"
 #include "Streamline/StreamlineResourceInterop.h"
-#include "Upscaling/NvidiaDlss/NvidiaDlssUpscalerProvider.h"
+#include "Streamline/StreamlineDlssProvider.h"
 #include "Upscaling/UpscalerPass.h"
 
 #include <string>
@@ -36,7 +36,7 @@ void AddNvidiaDlssUpscalePass(
 		}
 	}
 
-	NvidiaDlssUpscalerProvider* const provider = imageProviders.GetUpscalerProvider();
+	StreamlineDlssProvider* const provider = imageProviders.GetUpscalerProvider();
 	if (provider == nullptr)
 	{
 		throw Diagnostics::Error("NVIDIA DLSS graph construction has no initialized upscaler provider.");

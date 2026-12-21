@@ -1,7 +1,11 @@
 #include "../PCH.h"
 #include "Streamline/StreamlineDlssOptions.h"
+#include "Streamline/StreamlineViewConstants.h"
+
+#include <sl_dlss_d.h>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineDlssOptionsLogger, "Renderer.Streamline.DLSS");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineRayReconstructionLogger, "Renderer.Streamline.DLSS_RR");
 
 sl::DLSSMode ToStreamlineDlssMode(EUpscalerQualityMode mode) noexcept
 {
@@ -41,6 +45,36 @@ bool ConfigureStreamlineDlss(sl::ViewportHandle viewport, EUpscalerQualityMode q
 	if (result != sl::Result::eOk)
 	{
 		SPDLOG_LOGGER_ERROR(g_streamlineDlssOptionsLogger, "DLSS rejected the output extent {}x{}. SDK result {}.", outputExtent.Width, outputExtent.Height, static_cast<int>(result));
+	}
+	return result == sl::Result::eOk;
+}
+
+bool ConfigureStreamlineRayReconstruction(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent, const ViewCameraUniformData& camera) noexcept
+{
+	sl::DLSSDOptions options{};
+	options.mode = ToStreamlineDlssMode(qualityMode);
+	options.outputWidth = outputExtent.Width;
+	options.outputHeight = outputExtent.Height;
+	options.colorBuffersHDR = sl::Boolean::eTrue;
+	options.normalRoughnessMode = sl::DLSSDNormalRoughnessMode::eUnpacked;
+	options.alphaUpscalingEnabled = sl::Boolean::eFalse;
+	options.dlaaPreset = sl::DLSSDPreset::ePresetD;
+	options.qualityPreset = sl::DLSSDPreset::ePresetD;
+	options.balancedPreset = sl::DLSSDPreset::ePresetD;
+	options.performancePreset = sl::DLSSDPreset::ePresetD;
+	options.ultraPerformancePreset = sl::DLSSDPreset::ePresetD;
+	options.ultraQualityPreset = sl::DLSSDPreset::ePresetD;
+	options.worldToCameraView = ToStreamlineMatrix(camera.ViewMTX);
+	options.cameraViewToWorld = ToStreamlineMatrix(camera.InvViewMTX);
+	const sl::Result result = slDLSSDSetOptions(viewport, options);
+	if (result != sl::Result::eOk)
+	{
+		SPDLOG_LOGGER_ERROR(
+			g_streamlineRayReconstructionLogger,
+			"Ray Reconstruction rejected the output extent {}x{}. SDK result {}.",
+			outputExtent.Width,
+			outputExtent.Height,
+			static_cast<int>(result));
 	}
 	return result == sl::Result::eOk;
 }
