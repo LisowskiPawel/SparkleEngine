@@ -1,9 +1,7 @@
 #pragma once
 
 #include "Assets/Public/Cooked/AlphaMode.h"
-#include "Assets/Public/Cooked/TextureGroup.h"
 #include "Assets/Public/Cooked/CookedTextureReference.h"
-#include "Assets/Public/AssetsAPI.h"
 
 #include <DirectXMath.h>
 #include <vector>
@@ -22,6 +20,4 @@ struct MaterialDesc
 	bool bDoubleSided = false;
 
 	std::vector<Assets::CookedTextureReference> textureReferences;
-
-	SPARKLE_ASSETS_API const Assets::CookedTextureReference* FindTextureReference(TextureGroup textureGroup) const noexcept;
 };

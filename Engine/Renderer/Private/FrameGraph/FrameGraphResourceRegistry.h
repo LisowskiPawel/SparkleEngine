@@ -4,6 +4,7 @@
 #include "FrameGraph/FrameGraphResourceTypes.h"
 
 #include <string_view>
+#include <utility>
 #include <vector>
 
 class FrameGraphResourceRegistry final
@@ -40,7 +41,8 @@ public:
 	const std::vector<Entry>& GetResources() const noexcept { return m_resources; }
 
 private:
-	FrameGraphResourceMetadata& RegisterMetadata(FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership, std::string_view debugName, ResourceState initialState) noexcept;
+	std::pair<FrameGraphResourceMetadata&, bool> FindOrRegisterMetadata(FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership, std::string_view debugName,
+	                                                                    ResourceState initialState) noexcept;
 
 	std::vector<Entry> m_resources;
 };

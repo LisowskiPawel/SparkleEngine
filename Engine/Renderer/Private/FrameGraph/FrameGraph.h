@@ -176,7 +176,6 @@ private:
 	void BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiResourceHandle resource, ResourceState currentState) noexcept;
 	static void FailPersistentBinding(FrameGraphResourceHandle handle, PersistentResourceType type, std::string_view name, ResourceState state, bool bHasResource) noexcept;
 
-	FrameGraphResourceHandle FindResourceByName(std::string_view name, FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership) const noexcept;
 
 	struct TextureHistoryRecord
 	{

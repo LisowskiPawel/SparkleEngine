@@ -82,9 +82,9 @@ private:
 	void DestroyResourceView(ResourceViewRecord& record) noexcept;
 	void ReleaseAllDescriptors() noexcept;
 
-	D3D12Rhi* m_rhi = nullptr;
-	D3D12DescriptorHeapManager* m_descriptorHeapManager = nullptr;
-	const RhiCapabilities* m_capabilities = nullptr;
+	D3D12Rhi& m_rhi;
+	D3D12DescriptorHeapManager& m_descriptorHeapManager;
+	const RhiCapabilities& m_capabilities;
 	RhiDescriptorTableHandle m_samplerTableHandle = {};
 	std::vector<DescriptorTableRecord> m_descriptorTableRecords;
 	RhiDescriptorSlots m_descriptorTableSlots;

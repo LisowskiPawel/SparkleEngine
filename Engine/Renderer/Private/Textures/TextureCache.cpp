@@ -2,7 +2,6 @@
 
 #include "Textures/TextureCache.h"
 
-#include "Assets/Public/Cooked/CookedTextureReference.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
@@ -167,11 +166,11 @@ void TextureCache::UnloadSceneTextures() noexcept
 	m_sceneTextureKeys.clear();
 }
 
-const RendererTexture* TextureCache::ResolveTextureReferenceOrSemanticDefault(const Assets::CookedTextureReference* textureReference, DefaultTexture defaultType) const
+const RendererTexture* TextureCache::ResolveTextureOrDefault(const std::string& texturePath, DefaultTexture fallback) const
 {
-	if (textureReference != nullptr && textureReference->IsValid())
+	if (!texturePath.empty())
 	{
-		const auto key = m_sceneTextureKeys.find(textureReference->texturePath);
+		const auto key = m_sceneTextureKeys.find(texturePath);
 		if (key == m_sceneTextureKeys.end())
 		{
 			return nullptr;
@@ -187,5 +186,5 @@ const RendererTexture* TextureCache::ResolveTextureReferenceOrSemanticDefault(co
 		}
 	}
 
-	return m_semanticDefaults.at(static_cast<std::size_t>(defaultType));
+	return m_semanticDefaults.at(static_cast<std::size_t>(fallback));
 }

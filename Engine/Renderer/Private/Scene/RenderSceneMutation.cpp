@@ -105,7 +105,7 @@ void RenderScene::ApplyCreates(std::span<RenderObjectCreate> creates)
 
 static std::string_view SkyTexturePath(const std::optional<SceneSkyDesc>& sky) noexcept
 {
-	return sky ? std::string_view(sky->skyTexture.texturePath) : std::string_view{};
+	return sky ? std::string_view(sky->texturePath) : std::string_view{};
 }
 
 void RenderScene::PublishResources(RenderSceneDelta& delta)

@@ -146,11 +146,13 @@ RhiResourceViewHandle VulkanDescriptorService::CreateResourceView(const RhiResou
 	switch (desc.Kind)
 	{
 		case ERhiResourceViewKind::TextureShaderResource:
+			return CreateImageResourceView(desc, VK_IMAGE_USAGE_SAMPLED_BIT);
 		case ERhiResourceViewKind::TextureUnorderedAccess:
-			return CreateTextureDescriptorView(desc);
+			return CreateImageResourceView(desc, VK_IMAGE_USAGE_STORAGE_BIT);
 		case ERhiResourceViewKind::RenderTarget:
+			return CreateImageResourceView(desc, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
 		case ERhiResourceViewKind::DepthStencil:
-			return CreateAttachmentView(desc);
+			return CreateImageResourceView(desc, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
 		case ERhiResourceViewKind::BufferShaderResource:
 		case ERhiResourceViewKind::BufferUnorderedAccess:
 			return CreateBufferDescriptorView(desc);
@@ -159,7 +161,7 @@ RhiResourceViewHandle VulkanDescriptorService::CreateResourceView(const RhiResou
 	Diagnostics::Fatal(g_vulkanDescriptorServiceLogger, __FILE__, __LINE__, "Vulkan resource view uses an unknown view kind.");
 }
 
-RhiResourceViewHandle VulkanDescriptorService::CreateTextureDescriptorView(const RhiResourceViewDesc& desc)
+RhiResourceViewHandle VulkanDescriptorService::CreateImageResourceView(const RhiResourceViewDesc& desc, VkImageUsageFlagBits usage)
 {
 	const VkImageView imageView = CreateImageView(desc);
 	if (imageView == VK_NULL_HANDLE)
@@ -167,48 +169,25 @@ RhiResourceViewHandle VulkanDescriptorService::CreateTextureDescriptorView(const
 		return {};
 	}
 
-	const RhiGpuDescriptorHandle descriptorHandle = m_allocator.RegisterImageDescriptor(desc.Kind, imageView);
-	if (!descriptorHandle)
+	ResourceViewRecord record{
+		.Kind = desc.Kind,
+		.Image = static_cast<VkImage>(desc.Resource.Value),
+		.ImageView = imageView,
+		.Format = desc.Format,
+		.Texture = desc.Texture,
+		.Usage = static_cast<VkImageUsageFlags>(usage),
+		.bOwnsImageView = true
+	};
+	if (usage == VK_IMAGE_USAGE_SAMPLED_BIT || usage == VK_IMAGE_USAGE_STORAGE_BIT)
 	{
-		vkDestroyImageView(m_rhi.GetDevice(), imageView, nullptr);
-		return {};
+		record.DescriptorHandle = m_allocator.RegisterImageDescriptor(desc.Kind, imageView);
+		if (!record.DescriptorHandle)
+		{
+			DestroyResourceView(record);
+			return {};
+		}
 	}
-
-	return AddResourceView(
-		ResourceViewRecord{
-			.Kind = desc.Kind,
-			.Image = static_cast<VkImage>(desc.Resource.Value),
-			.ImageView = imageView,
-			.Format = desc.Format,
-			.Texture = desc.Texture,
-			.Usage = desc.Kind == ERhiResourceViewKind::TextureUnorderedAccess
-			? static_cast<VkImageUsageFlags>(VK_IMAGE_USAGE_STORAGE_BIT)
-			: static_cast<VkImageUsageFlags>(VK_IMAGE_USAGE_SAMPLED_BIT),
-			.DescriptorHandle = descriptorHandle,
-			.bOwnsImageView = true
-		});
-}
-
-RhiResourceViewHandle VulkanDescriptorService::CreateAttachmentView(const RhiResourceViewDesc& desc)
-{
-	const VkImageView imageView = CreateImageView(desc);
-	if (imageView == VK_NULL_HANDLE)
-	{
-		return {};
-	}
-
-	return AddResourceView(
-		ResourceViewRecord{
-			.Kind = desc.Kind,
-			.Image = static_cast<VkImage>(desc.Resource.Value),
-			.ImageView = imageView,
-			.Format = desc.Format,
-			.Texture = desc.Texture,
-			.Usage = desc.Kind == ERhiResourceViewKind::DepthStencil
-			? static_cast<VkImageUsageFlags>(VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)
-			: static_cast<VkImageUsageFlags>(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT),
-			.bOwnsImageView = true
-		});
+	return AddResourceView(record);
 }
 
 RhiResourceViewHandle VulkanDescriptorService::CreateBufferDescriptorView(const RhiResourceViewDesc& desc)
@@ -367,7 +346,7 @@ bool VulkanDescriptorService::ResolveRegisteredImageResource(RhiResourceHandle r
 		.Format = format,
 		.Extent = extent,
 		.AspectMask = aspectMask,
-		.Usage = usage,
+		.Usage = static_cast<VkImageUsageFlags>(usage),
 		.ResourceKind = VulkanGpuAllocationResourceKind::Image
 	};
 

@@ -86,16 +86,3 @@ void FrameGraph::UpdateTrackedResourceState(FrameGraphResourceHandle handle, Res
 
 	m_resourceRegistry.GetResource(handle).runtimeState = currentState;
 }
-
-FrameGraphResourceHandle FrameGraph::FindResourceByName(std::string_view name, FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership) const noexcept
-{
-	for (const FrameGraphResourceRegistry::Entry& entry : m_resourceRegistry.GetResources())
-	{
-		const FrameGraphResourceMetadata& metadata = entry.metadata;
-		if (metadata.debugName == name && metadata.kind == kind && metadata.ownership == ownership)
-		{
-			return metadata.handle;
-		}
-	}
-	return FrameGraphResourceHandle::Invalid();
-}

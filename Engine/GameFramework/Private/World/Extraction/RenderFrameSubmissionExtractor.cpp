@@ -19,8 +19,10 @@ namespace ECS
 			return true;
 		}
 
-		return left->bEnabled == right->bEnabled && left->color.x == right->color.x && left->color.y == right->color.y && left->color.z == right->color.z && left->brightness == right->brightness
-			&& left->skyTexture.texturePath == right->skyTexture.texturePath && left->skyTexture.textureGroup == right->skyTexture.textureGroup;
+		const bool bSameColor = DirectX::XMVector3Equal(DirectX::XMLoadFloat3(&left->color), DirectX::XMLoadFloat3(&right->color));
+		const bool bSameLighting = bSameColor && left->brightness == right->brightness;
+		const bool bSameSource = left->bEnabled == right->bEnabled && left->texturePath == right->texturePath;
+		return bSameLighting && bSameSource;
 	}
 
 	RenderFrameSubmission RenderFrameSubmissionExtractor::Extract(GameWorldState* state, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId)

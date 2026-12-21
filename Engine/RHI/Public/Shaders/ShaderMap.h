@@ -39,6 +39,7 @@ struct RayTracingShaderMetadata final
 	ShaderParameterSignature LocalRecordSignature = 0;
 
 	constexpr bool operator==(const RayTracingShaderMetadata&) const noexcept = default;
+	SPARKLE_RHI_API const char* FindContractError(ShaderStage stage) const noexcept;
 };
 
 struct RayTracingTriangleAttributeLayout final
@@ -126,6 +127,11 @@ struct GlobalShaderMapEntry
 	std::uint32_t LocalRecordSizeInBytes = 0;
 	std::uint32_t Reserved = 0;
 	ShaderParameterSignature LocalRecordSignature = 0;
+
+	constexpr RayTracingShaderMetadata GetRayTracingMetadata() const noexcept
+	{
+		return {RayPayloadSizeInBytes, RayAttributeSizeInBytes, MinimumRayRecursionDepth, LocalRecordSizeInBytes, LocalRecordSignature};
+	}
 };
 
 struct CookedShaderLibraryHeader

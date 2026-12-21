@@ -11,9 +11,10 @@ namespace LevelParsing
 {
 	void ValidateSkyTexture(const std::optional<SceneSkyDesc>& sky)
 	{
-		if (sky && sky->skyTexture.IsValid() && !Filesystem::ResolveCookedTexturePath(sky->skyTexture.texturePath))
+		const bool bHasReference = sky && !sky->texturePath.empty();
+		if (bHasReference && !Filesystem::ResolveCookedTexturePath(sky->texturePath))
 		{
-			throw Diagnostics::Error("Cooked level sky texture is unavailable: " + sky->skyTexture.texturePath);
+			throw Diagnostics::Error("Cooked level sky texture is unavailable: " + sky->texturePath);
 		}
 	}
 
@@ -22,7 +23,7 @@ namespace LevelParsing
 		field("Enabled", sky.bEnabled);
 		field("Color", sky.color);
 		field("Brightness", sky.brightness);
-		field("Texture", sky.skyTexture.texturePath);
+		field("Texture", sky.texturePath);
 	}
 
 	void ParseSkySectionField(std::string_view key, std::string_view value, LevelDesc& description)
@@ -34,7 +35,7 @@ namespace LevelParsing
 		{
 			throw Diagnostics::Error("Unsupported sky field: " + std::string(key));
 		}
-		const auto& texture = sky.skyTexture.texturePath;
+		const auto& texture = sky.texturePath;
 		const bool bHasTextureField = key == "Texture" && !texture.empty();
 		if (bHasTextureField && !Filesystem::IsCookedTextureReference(texture))
 		{

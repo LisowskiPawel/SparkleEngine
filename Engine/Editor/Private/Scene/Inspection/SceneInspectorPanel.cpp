@@ -72,11 +72,7 @@ static bool EditSkyRendering(SkyEnvironment& sky)
 	}
 
 	bChanged |= ImGui::DragFloat("Brightness", &sky.brightness, 0.01f, 0.0f, 0.0f, "%.3f");
-	if (ImGui::InputText("Texture", &sky.skyTexture.texturePath))
-	{
-		sky.skyTexture.textureGroup = TextureGroup::HdrColor;
-		bChanged = true;
-	}
+	bChanged |= ImGui::InputText("Texture", &sky.texturePath);
 	return bChanged;
 }
 

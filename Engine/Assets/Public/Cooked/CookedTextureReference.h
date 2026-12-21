@@ -22,8 +22,6 @@ namespace Assets
 		std::string texturePath;
 		TextureGroup textureGroup = TextureGroup::Diffuse;
 		TextureCoordinateMapping mapping;
-
-		bool IsValid() const noexcept { return !texturePath.empty(); }
 	};
 }
 

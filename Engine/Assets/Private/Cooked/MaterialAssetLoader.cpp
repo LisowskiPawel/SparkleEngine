@@ -46,7 +46,7 @@ namespace Assets
 		{
 			budget.Reserve(record.texturePathByteCount);
 			CookedTextureReference reference{.texturePath = reader.ReadString(record.texturePathByteCount), .textureGroup = record.textureGroup, .mapping = record.mapping};
-			if (!reference.IsValid())
+			if (reference.texturePath.empty())
 			{
 				throw Diagnostics::Error(std::format("Cooked material contains an empty texture path for group {}", static_cast<std::uint32_t>(record.textureGroup)));
 			}

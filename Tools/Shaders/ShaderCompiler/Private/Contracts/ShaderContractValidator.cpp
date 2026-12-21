@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Contracts/ShaderContractValidator.h"
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -10,13 +8,13 @@
 [[noreturn]] static void RejectShaderContract(const ShaderContract& shader, std::string_view reason)
 {
 	throw Diagnostics::Error(
-	    std::format(
-	        "Shader contract invalid shader={} source={} entry={} stage={} reason={}",
-	        shader.shaderName.empty() ? "<empty>" : shader.shaderName,
-	        shader.sourcePath.empty() ? "<empty>" : shader.sourcePath,
-	        shader.entryPoint.empty() ? "<empty>" : shader.entryPoint,
-	        GetShaderStagePrefix(shader.stage),
-	        reason));
+		std::format(
+			"Shader contract invalid shader={} source={} entry={} stage={} reason={}",
+			shader.shaderName.empty() ? "<empty>" : shader.shaderName,
+			shader.sourcePath.empty() ? "<empty>" : shader.sourcePath,
+			shader.entryPoint.empty() ? "<empty>" : shader.entryPoint,
+			GetShaderStagePrefix(shader.stage),
+			reason));
 }
 
 void ValidateShaderContracts(const ShaderContractCatalog& catalog)
@@ -63,24 +61,9 @@ void ValidateShaderContracts(const ShaderContractCatalog& catalog)
 		{
 			RejectShaderContract(shader, "non-ray-generation-root-parameter-struct");
 		}
-		const bool bHasTracingContractRayTracing = shader.rayTracing.PayloadSizeInBytes != 0 || shader.rayTracing.AttributeSizeInBytes != 0;
-		const bool bHasSharedRayTracingContract = bHasTracingContractRayTracing || (shader.rayTracing.MinimumRecursionDepth != 0);
-		const bool bHasLocalRecord = shader.rayTracing.LocalRecordSizeInBytes != 0 || shader.rayTracing.LocalRecordSignature != 0;
-		if (shader.stage == ShaderStage::RayGeneration && (shader.rayTracing.PayloadSizeInBytes == 0 || shader.rayTracing.AttributeSizeInBytes == 0 || shader.rayTracing.MinimumRecursionDepth == 0))
+		if (const auto* error = shader.rayTracing.FindContractError(shader.stage))
 		{
-			RejectShaderContract(shader, "incomplete-ray-tracing-contract");
-		}
-		if (IsRayTracingShaderStage(shader.stage) && shader.stage != ShaderStage::RayGeneration && bHasSharedRayTracingContract)
-		{
-			RejectShaderContract(shader, "shared-ray-tracing-contract-on-non-dispatch-stage");
-		}
-		if (!IsRayTracingShaderStage(shader.stage) && (bHasSharedRayTracingContract || bHasLocalRecord))
-		{
-			RejectShaderContract(shader, "ray-tracing-contract-on-non-ray-tracing-stage");
-		}
-		if ((shader.rayTracing.LocalRecordSizeInBytes == 0) != (shader.rayTracing.LocalRecordSignature == 0))
-		{
-			RejectShaderContract(shader, "incomplete-local-record-contract");
+			RejectShaderContract(shader, error);
 		}
 	}
 }

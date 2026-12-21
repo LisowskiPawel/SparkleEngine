@@ -11,9 +11,9 @@
 #include <d3d12.h>
 
 D3D12DescriptorService::D3D12DescriptorService(D3D12Rhi& rhi, D3D12DescriptorHeapManager& descriptorHeapManager, const RhiCapabilities& capabilities) noexcept :
-	m_rhi(&rhi),
-	m_descriptorHeapManager(&descriptorHeapManager),
-	m_capabilities(&capabilities)
+	m_rhi(rhi),
+	m_descriptorHeapManager(descriptorHeapManager),
+	m_capabilities(capabilities)
 {
 }
 
@@ -68,47 +68,34 @@ void D3D12DescriptorService::ReclaimResourceViews(std::uint32_t frameIndex) noex
 
 ID3D12DescriptorHeap* D3D12DescriptorService::GetShaderResourceDescriptorHeap() const noexcept
 {
-	if (m_descriptorHeapManager == nullptr)
-	{
-		return nullptr;
-	}
-
-	D3D12DescriptorHeap* heap = m_descriptorHeapManager->GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+	D3D12DescriptorHeap* heap = m_descriptorHeapManager.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	return heap != nullptr ? heap->GetRaw() : nullptr;
 }
 
 std::unique_ptr<RenderBindingSet> D3D12DescriptorService::CreateBindingSet(const RenderBindingSetDesc& desc)
 {
-	return m_capabilities != nullptr ? std::make_unique<RenderBindingSet>(*m_capabilities, *this, desc) : std::unique_ptr<RenderBindingSet>{};
+	return std::make_unique<RenderBindingSet>(m_capabilities, *this, desc);
 }
 
 void D3D12DescriptorService::BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept
 {
-	if (m_descriptorHeapManager != nullptr && commandList.GetBackendApi() == ERhiBackendApi::D3D12)
+	if (commandList.GetBackendApi() == ERhiBackendApi::D3D12)
 	{
-		m_descriptorHeapManager->BindGlobalDescriptorState(static_cast<D3D12RenderCommandList&>(commandList));
+		m_descriptorHeapManager.BindGlobalDescriptorState(static_cast<D3D12RenderCommandList&>(commandList));
 	}
 }
 
 RhiDescriptorAllocation D3D12DescriptorService::AllocateDescriptor(ERhiDescriptorAllocatorType descriptorType)
 {
-	RhiDescriptorAllocation allocation{};
-	if (m_descriptorHeapManager == nullptr)
-	{
-		return allocation;
-	}
-
 	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle{};
 	D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle{};
-	m_descriptorHeapManager->AllocateHandle(D3D12TypeConversions::ToDescriptorHeapType(descriptorType), cpuHandle, gpuHandle);
-	allocation.CpuHandle = RhiCpuDescriptorHandle{cpuHandle.ptr};
-	allocation.GpuHandle = RhiGpuDescriptorHandle{gpuHandle.ptr};
-	return allocation;
+	m_descriptorHeapManager.AllocateHandle(D3D12TypeConversions::ToDescriptorHeapType(descriptorType), cpuHandle, gpuHandle);
+	return {RhiCpuDescriptorHandle{cpuHandle.ptr}, RhiGpuDescriptorHandle{gpuHandle.ptr}};
 }
 
 void D3D12DescriptorService::ReleaseDescriptor(ERhiDescriptorAllocatorType descriptorType, const RhiDescriptorAllocation& allocation) noexcept
 {
-	if (m_descriptorHeapManager == nullptr || !allocation.IsValid())
+	if (!allocation.IsValid())
 	{
 		return;
 	}
@@ -118,7 +105,7 @@ void D3D12DescriptorService::ReleaseDescriptor(ERhiDescriptorAllocatorType descr
 
 RhiDescriptorTableHandle D3D12DescriptorService::AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount)
 {
-	if (m_descriptorHeapManager == nullptr || descriptorCount == 0)
+	if (descriptorCount == 0)
 	{
 		return {};
 	}
@@ -132,7 +119,7 @@ RhiDescriptorTableHandle D3D12DescriptorService::AllocateDescriptorTable(ERhiDes
 		m_descriptorTableRecords.emplace_back();
 	}
 
-	const D3D12DescriptorHandle nativeHandle = m_descriptorHeapManager->AllocateContiguous(D3D12TypeConversions::ToDescriptorHeapType(descriptorType), descriptorCount);
+	const D3D12DescriptorHandle nativeHandle = m_descriptorHeapManager.AllocateContiguous(D3D12TypeConversions::ToDescriptorHeapType(descriptorType), descriptorCount);
 	if (!nativeHandle.IsValid())
 	{
 		return {};
@@ -201,7 +188,7 @@ void D3D12DescriptorService::SetSamplerTableHandle(RhiDescriptorTableHandle samp
 
 RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResourceViewDesc& desc)
 {
-	if (!RhiContract::IsResourceViewDescUsable(desc) || m_rhi == nullptr || m_descriptorHeapManager == nullptr)
+	if (!RhiContract::IsResourceViewDescUsable(desc))
 	{
 		return {};
 	}
@@ -226,7 +213,7 @@ RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResour
 	RhiCpuDescriptorHandle descriptorWriteTarget = allocation.CpuHandle;
 	if (descriptorType == ERhiDescriptorAllocatorType::ShaderResource)
 	{
-		copySourceHandle = m_descriptorHeapManager->AllocateResourceViewCopySource();
+		copySourceHandle = m_descriptorHeapManager.AllocateResourceViewCopySource();
 		if (!copySourceHandle.IsValid())
 		{
 			DestroyDescriptorAllocation(descriptorType, allocation);
@@ -237,13 +224,13 @@ RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResour
 
 	if (!WriteResourceViewDescriptor(desc, descriptorWriteTarget))
 	{
-		m_descriptorHeapManager->FreeResourceViewCopySource(copySourceHandle);
+		m_descriptorHeapManager.FreeResourceViewCopySource(copySourceHandle);
 		DestroyDescriptorAllocation(descriptorType, allocation);
 		return {};
 	}
 	if (copySourceHandle.IsValid())
 	{
-		m_rhi->GetDevice()->CopyDescriptorsSimple(1, D3D12_CPU_DESCRIPTOR_HANDLE{allocation.CpuHandle.Value}, copySourceHandle.GetCPU(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+		m_rhi.GetDevice()->CopyDescriptorsSimple(1, D3D12_CPU_DESCRIPTOR_HANDLE{allocation.CpuHandle.Value}, copySourceHandle.GetCPU(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	}
 
 	m_resourceViewRecords[index] = ResourceViewRecord{.descriptorType = descriptorType, .descriptorAllocation = allocation, .copySourceHandle = copySourceHandle};
@@ -254,12 +241,12 @@ bool D3D12DescriptorService::WriteResourceView(RhiDescriptorTableHandle tableHan
 {
 	const DescriptorTableRecord* const table = FindDescriptorTableRecord(tableHandle);
 	const ResourceViewRecord* const resourceView = FindResourceViewRecord(view);
-	if (m_rhi == nullptr || table == nullptr || resourceView == nullptr || descriptorIndex >= table->descriptorCount || table->descriptorType != resourceView->descriptorType)
+	if (table == nullptr || resourceView == nullptr || descriptorIndex >= table->descriptorCount || table->descriptorType != resourceView->descriptorType)
 	{
 		return false;
 	}
 
-	ID3D12Device* const device = m_rhi->GetDevice().Get();
+	ID3D12Device* const device = m_rhi.GetDevice().Get();
 	if (device == nullptr)
 	{
 		return false;
@@ -294,26 +281,26 @@ void D3D12DescriptorService::DestroyResourceView(ResourceViewRecord& record) noe
 	}
 	if (record.copySourceHandle.IsValid())
 	{
-		m_descriptorHeapManager->FreeResourceViewCopySource(record.copySourceHandle);
+		m_descriptorHeapManager.FreeResourceViewCopySource(record.copySourceHandle);
 		record.copySourceHandle = {};
 	}
 }
 
 void D3D12DescriptorService::DestroyDescriptorAllocation(ERhiDescriptorAllocatorType descriptorType, const RhiDescriptorAllocation& allocation) noexcept
 {
-	if (m_descriptorHeapManager == nullptr || !allocation.IsValid())
+	if (!allocation.IsValid())
 	{
 		return;
 	}
 
-	m_descriptorHeapManager->FreeHandle(D3D12TypeConversions::ToDescriptorHeapType(descriptorType), D3D12_CPU_DESCRIPTOR_HANDLE{allocation.CpuHandle.Value});
+	m_descriptorHeapManager.FreeHandle(D3D12TypeConversions::ToDescriptorHeapType(descriptorType), D3D12_CPU_DESCRIPTOR_HANDLE{allocation.CpuHandle.Value});
 }
 
 void D3D12DescriptorService::DestroyDescriptorTable(DescriptorTableRecord& record) noexcept
 {
-	if (m_descriptorHeapManager != nullptr && record.nativeHandle.IsValid())
+	if (record.nativeHandle.IsValid())
 	{
-		m_descriptorHeapManager->FreeContiguous(D3D12TypeConversions::ToDescriptorHeapType(record.descriptorType), record.nativeHandle, record.descriptorCount);
+		m_descriptorHeapManager.FreeContiguous(D3D12TypeConversions::ToDescriptorHeapType(record.descriptorType), record.nativeHandle, record.descriptorCount);
 		record = {};
 	}
 }
@@ -522,12 +509,12 @@ static bool WriteBufferUav(ID3D12Device* device, const RhiResourceViewDesc& desc
 
 bool D3D12DescriptorService::WriteResourceViewDescriptor(const RhiResourceViewDesc& desc, RhiCpuDescriptorHandle destination) noexcept
 {
-	if (m_rhi == nullptr || !destination)
+	if (!destination)
 	{
 		return false;
 	}
 
-	ID3D12Device* const device = m_rhi->GetDevice().Get();
+	ID3D12Device* const device = m_rhi.GetDevice().Get();
 	if (device == nullptr)
 	{
 		return false;

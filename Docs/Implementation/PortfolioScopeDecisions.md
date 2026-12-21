@@ -478,6 +478,9 @@ fall short, review the allocation against the evidence.
 and fallback. The sky pass and existing lighting shaders interpret the image as radiance using their projection,
 sampler, tint and brightness. Retained ReSTIR and ray-miss lighting continue to use that same environment binding.
 Texture handling takes its decisions from the asset and resource properties.
+The [engine texture requests](../../Engine/TextureCookRequests.txt) use the same format as the
+[Showcase requests](../../Projects/Showcase/TextureCookRequests.txt). Preserve the required default product paths and
+include both request files when checking whether a texture cook can be reused.
 
 | Boundary                                     | Refactor requirement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 |----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

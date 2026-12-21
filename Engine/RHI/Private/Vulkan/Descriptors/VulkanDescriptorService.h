@@ -69,8 +69,7 @@ private:
 	void PublishRecordingReadView() noexcept;
 	void WriteSamplerDescriptor(RhiDescriptorTableHandle table, VkSampler sampler) noexcept;
 	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept;
-	RhiResourceViewHandle CreateTextureDescriptorView(const RhiResourceViewDesc& desc);
-	RhiResourceViewHandle CreateAttachmentView(const RhiResourceViewDesc& desc);
+	RhiResourceViewHandle CreateImageResourceView(const RhiResourceViewDesc& desc, VkImageUsageFlagBits usage);
 	RhiResourceViewHandle CreateBufferDescriptorView(const RhiResourceViewDesc& desc);
 
 	struct ResourceViewRecord final

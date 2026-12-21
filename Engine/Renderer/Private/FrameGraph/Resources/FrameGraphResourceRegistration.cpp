@@ -47,11 +47,6 @@ namespace
 FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept
 {
 	const FrameGraphTextureDesc resolvedDesc = ResolveTextureDesc(desc, m_window, "BackBuffer");
-	const auto existing = FindResourceByName(resolvedDesc.name, FrameGraphResourceKind::BackBuffer, FrameGraphResourceOwnership::Imported);
-	if (existing.IsValid())
-	{
-		return FrameGraphTextureHandle{existing};
-	}
 	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterTexture(resolvedDesc, FrameGraphResourceKind::BackBuffer, FrameGraphResourceOwnership::Imported, initialState);
 	return FrameGraphTextureHandle{handle};
 }
@@ -59,11 +54,6 @@ FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc
 FrameGraphTextureHandle FrameGraph::ReservePersistentTexture(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept
 {
 	const FrameGraphTextureDesc resolvedDesc = ResolveTextureDesc(desc, m_window, "PersistentTexture");
-	const auto existing = FindResourceByName(resolvedDesc.name, ResolveTextureResourceKind(desc.kind), FrameGraphResourceOwnership::ExternalPersistent);
-	if (existing.IsValid())
-	{
-		return FrameGraphTextureHandle{existing};
-	}
 	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterTexture(resolvedDesc, ResolveTextureResourceKind(desc.kind), FrameGraphResourceOwnership::ExternalPersistent, initialState);
 	return FrameGraphTextureHandle{handle};
 }
@@ -72,17 +62,6 @@ FrameGraphTextureHandle FrameGraph::CreateTexture(const FrameGraphTextureDesc& d
 {
 	const FrameGraphTextureDesc resolvedDesc = ResolveTextureDesc(desc, m_window, "Texture");
 	const FrameGraphResourceKind kind = ResolveTextureResourceKind(desc.kind);
-	const auto existing = FindResourceByName(resolvedDesc.name, kind, FrameGraphResourceOwnership::Transient);
-	if (existing.IsValid())
-	{
-		const auto& stored = m_resourceRegistry.GetMetadata(existing).textureDesc;
-
-		assert(
-			stored.width == resolvedDesc.width && stored.height == resolvedDesc.height && stored.format == resolvedDesc.format && stored.sampleCount == resolvedDesc.sampleCount
-			&& stored.clearColor == resolvedDesc.clearColor);
-
-		return FrameGraphTextureHandle{existing};
-	}
 	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterTexture(resolvedDesc, kind, FrameGraphResourceOwnership::Transient, ResourceState::Undefined);
 	return FrameGraphTextureHandle{handle};
 }
@@ -90,13 +69,6 @@ FrameGraphTextureHandle FrameGraph::CreateTexture(const FrameGraphTextureDesc& d
 FrameGraphBufferHandle FrameGraph::CreateBuffer(const FrameGraphBufferDesc& desc) noexcept
 {
 	const FrameGraphBufferDesc resolvedDesc = ResolveBufferDesc(desc, "Buffer");
-	const auto existing = FindResourceByName(resolvedDesc.name, FrameGraphResourceKind::Buffer, FrameGraphResourceOwnership::Transient);
-	if (existing.IsValid())
-	{
-		const auto& stored = m_resourceRegistry.GetMetadata(existing).bufferDesc;
-		assert(stored.sizeInBytes == resolvedDesc.sizeInBytes && stored.strideInBytes == resolvedDesc.strideInBytes);
-		return FrameGraphBufferHandle{existing};
-	}
 	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterBuffer(resolvedDesc, FrameGraphResourceOwnership::Transient, ResourceState::Common);
 	return FrameGraphBufferHandle{handle};
 }
@@ -104,11 +76,6 @@ FrameGraphBufferHandle FrameGraph::CreateBuffer(const FrameGraphBufferDesc& desc
 FrameGraphBufferHandle FrameGraph::ReservePersistentBuffer(const FrameGraphBufferDesc& desc, ResourceState initialState) noexcept
 {
 	const FrameGraphBufferDesc resolvedDesc = ResolveBufferDesc(desc, "PersistentBuffer");
-	const auto existing = FindResourceByName(resolvedDesc.name, FrameGraphResourceKind::Buffer, FrameGraphResourceOwnership::ExternalPersistent);
-	if (existing.IsValid())
-	{
-		return FrameGraphBufferHandle{existing};
-	}
 	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterBuffer(resolvedDesc, FrameGraphResourceOwnership::ExternalPersistent, initialState);
 	return FrameGraphBufferHandle{handle};
 }
@@ -116,11 +83,6 @@ FrameGraphBufferHandle FrameGraph::ReservePersistentBuffer(const FrameGraphBuffe
 FrameGraphAccelerationStructureHandle FrameGraph::ReservePersistentAccelerationStructure(std::string_view name, ResourceState initialState) noexcept
 {
 	const std::string resolvedName = std::string(name.empty() ? "PersistentAccelerationStructure" : name);
-	const auto existing = FindResourceByName(resolvedName, FrameGraphResourceKind::AccelerationStructure, FrameGraphResourceOwnership::ExternalPersistent);
-	if (existing.IsValid())
-	{
-		return FrameGraphAccelerationStructureHandle{existing};
-	}
 	const FrameGraphResourceHandle handle = m_resourceRegistry.RegisterPersistentAccelerationStructure(resolvedName, initialState);
 	return FrameGraphAccelerationStructureHandle{handle};
 }

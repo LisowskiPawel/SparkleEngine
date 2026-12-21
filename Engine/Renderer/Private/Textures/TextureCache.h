@@ -30,11 +30,6 @@ namespace enki
 	class TaskScheduler;
 }
 
-namespace Assets
-{
-	struct CookedTextureReference;
-}
-
 class TextureCache final
 {
 public:
@@ -60,7 +55,7 @@ public:
 
 	void UnloadSceneTextures() noexcept;
 
-	const RendererTexture* ResolveTextureReferenceOrSemanticDefault(const Assets::CookedTextureReference* textureReference, DefaultTexture defaultType) const;
+	const RendererTexture* ResolveTextureOrDefault(const std::string& texturePath, DefaultTexture fallback) const;
 
 	std::uint64_t GetBindingRevision() const noexcept { return m_bindingRevision; }
 

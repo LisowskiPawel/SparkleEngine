@@ -14,7 +14,8 @@ namespace ECS
 
 	bool GameWorldState::ApplyCommand(SetSkyEnvironmentCommand&& command)
 	{
-		if (command.Value && command.Value->skyTexture.IsValid() && !Filesystem::ResolveCookedTexturePath(command.Value->skyTexture.texturePath))
+		const bool bHasReference = command.Value && !command.Value->texturePath.empty();
+		if (bHasReference && !Filesystem::ResolveCookedTexturePath(command.Value->texturePath))
 		{
 			return false;
 		}

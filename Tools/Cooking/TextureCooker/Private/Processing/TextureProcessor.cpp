@@ -95,14 +95,23 @@ namespace TextureProcessing
 		return {reinterpret_cast<XMFLOAT4*>(image.pixels + row * image.rowPitch), image.width};
 	}
 
-	void ApplySourcePolicy(ScratchImage& pixels, const TexMetadata& metadata, const TextureCookPolicy& policy, DXGI_FORMAT sourceFormat, bool bFloatValues)
+	void RequireFinitePixel(XMVECTOR pixel)
+	{
+		if (XMVector4IsNaN(pixel) || XMVector4IsInfinite(pixel))
+		{
+			throw Diagnostics::Error("Texture contains non-finite pixel data.");
+		}
+	}
+
+	void ApplySourcePolicy(ScratchImage& pixels, const TexMetadata& metadata, const TextureCookPolicy& policy, DXGI_FORMAT sourceFormat, bool bFloatValues, bool bNativeFloat)
 	{
 		const bool bDecodeSrgb = !bFloatValues && policy.colorProcessingPolicy == TextureColorProcessingPolicy::SrgbLinearize;
 		const bool bExtractChannel = policy.channelMask != TextureChannelMask::Rgba;
 		const bool bSignedBc5 = sourceFormat == DXGI_FORMAT_BC5_SNORM;
 		const bool bBc5 = sourceFormat == DXGI_FORMAT_BC5_UNORM || bSignedBc5;
 		const bool bNormalBc5 = bBc5 && policy.textureGroup == TextureGroup::NormalMap;
-		if (!bDecodeSrgb && !bExtractChannel && !bNormalBc5)
+		const bool bTransformsPixels = bDecodeSrgb || bExtractChannel || bNormalBc5;
+		if (!bTransformsPixels && !bNativeFloat)
 		{
 			return;
 		}
@@ -115,6 +124,10 @@ namespace TextureProcessing
 				for (XMFLOAT4& output : WorkingPixelRow(image, row))
 				{
 					auto pixel = XMLoadFloat4(&output);
+					if (bNativeFloat)
+					{
+						RequireFinitePixel(pixel);
+					}
 					if (bDecodeSrgb)
 					{
 						pixel = XMColorSRGBToRGB(pixel);
@@ -128,26 +141,10 @@ namespace TextureProcessing
 						const auto gray = XMVectorReplicate(XMVectorGetByIndex(pixel, channel));
 						pixel = XMVectorSetW(gray, 1.0f);
 					}
-					XMStoreFloat4(&output, pixel);
-				}
-			}
-		}
-	}
-
-	void NormalizeNormals(ScratchImage& pixels, const TexMetadata& metadata)
-	{
-		const auto alphaMask = XMVectorSelectControl(0, 0, 0, 1);
-		for (const Image& image : SelectImages(pixels, metadata))
-		{
-			for (std::size_t row = 0; row < image.height; ++row)
-			{
-				for (XMFLOAT4& output : WorkingPixelRow(image, row))
-				{
-					const auto pixel = XMLoadFloat4(&output);
-					const auto scaled = XMVectorScale(pixel, 2.0f);
-					const auto normal = XMVector3Normalize(XMVectorSubtract(scaled, g_XMOne));
-					const auto encoded = XMVectorScale(XMVectorAdd(normal, g_XMOne), 0.5f);
-					XMStoreFloat4(&output, XMVectorSelect(encoded, pixel, alphaMask));
+					if (bTransformsPixels)
+					{
+						XMStoreFloat4(&output, pixel);
+					}
 				}
 			}
 		}
@@ -184,31 +181,26 @@ namespace TextureProcessing
 		bool bHasNegativeNormalZ = false;
 	};
 
-	void RequireFinitePixel(XMVECTOR pixel)
+	PixelProperties PrepareOutputPixels(std::span<const Image> images, bool bNormalMap)
 	{
-		if (XMVector4IsNaN(pixel) || XMVector4IsInfinite(pixel))
-		{
-			throw Diagnostics::Error("Texture contains non-finite pixel data.");
-		}
-	}
-
-	void ValidateFinitePixels(const ScratchImage& pixels, const TexMetadata& metadata)
-	{
-		const auto images = SelectImages(pixels, metadata);
-		const auto result = EvaluateImage(images.data(), images.size(), metadata, [](const XMVECTOR* input, std::size_t width, std::size_t) { std::for_each_n(input, width, RequireFinitePixel); });
-		CheckTextureOperation(result, "inspect effective texture pixels");
-	}
-
-	PixelProperties InspectPixels(std::span<const Image> images)
-	{
+		const auto alphaMask = XMVectorSelectControl(0, 0, 0, 1);
 		PixelProperties properties;
 		for (const Image& image : images)
 		{
 			for (std::size_t row = 0; row < image.height; ++row)
 			{
-				for (const XMFLOAT4& pixel : WorkingPixelRow(image, row))
+				for (XMFLOAT4& pixel : WorkingPixelRow(image, row))
 				{
-					RequireFinitePixel(XMLoadFloat4(&pixel));
+					auto value = XMLoadFloat4(&pixel);
+					if (bNormalMap)
+					{
+						const auto scaled = XMVectorScale(value, 2.0f);
+						const auto normal = XMVector3Normalize(XMVectorSubtract(scaled, g_XMOne));
+						const auto encoded = XMVectorScale(XMVectorAdd(normal, g_XMOne), 0.5f);
+						value = XMVectorSelect(encoded, value, alphaMask);
+						XMStoreFloat4(&pixel, value);
+					}
+					RequireFinitePixel(value);
 					properties.bHasAlpha |= pixel.w != 1.0f;
 					properties.bIsGray &= std::fabs(pixel.x - pixel.y) <= 1e-4f && std::fabs(pixel.x - pixel.z) <= 1e-4f;
 					properties.bFitsUnsignedHalf &= std::max({pixel.x, pixel.y, pixel.z}) <= 65504.0f;
@@ -361,12 +353,7 @@ ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source
 	const bool bFloatValues = bNativeFloat || bSignedValues;
 	ScratchImage pixels = DecodeWorkingPixels(source, policy.mipPolicy);
 	const auto sourceMetadata = SelectSourceMetadata(pixels, policy.mipPolicy);
-	if (bNativeFloat)
-	{
-		ValidateFinitePixels(pixels, sourceMetadata);
-	}
-
-	ApplySourcePolicy(pixels, sourceMetadata, policy, sourceFormat, bFloatValues);
+	ApplySourcePolicy(pixels, sourceMetadata, policy, sourceFormat, bFloatValues, bNativeFloat);
 	GenerateMips(pixels, policy);
 
 	auto outputMetadata = pixels.GetMetadata();
@@ -374,12 +361,8 @@ ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source
 	{
 		outputMetadata.mipLevels = 1;
 	}
-	if (policy.textureGroup == TextureGroup::NormalMap)
-	{
-		NormalizeNormals(pixels, outputMetadata);
-	}
 	const auto outputImages = SelectImages(pixels, outputMetadata);
-	const auto properties = InspectPixels(outputImages);
+	const auto properties = PrepareOutputPixels(outputImages, policy.textureGroup == TextureGroup::NormalMap);
 	const DXGI_FORMAT format = SelectOutputFormat(policy, bFloatValues, bNativeFloat, properties);
 	if (format == DXGI_FORMAT_R32G32B32A32_FLOAT)
 	{

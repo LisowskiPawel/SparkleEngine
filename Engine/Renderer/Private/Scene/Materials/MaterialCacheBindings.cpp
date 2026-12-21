@@ -12,7 +12,9 @@
 #include "Textures/RendererTexture.h"
 #include "Textures/TextureCache.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
 #include <span>
 #include <utility>
@@ -22,18 +24,55 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_materialCacheLogger, "Renderer.MaterialCach
 
 using MaterialTextures = std::array<const RendererTexture*, MaterialTextureSlots::Count>;
 
-static MaterialTextures ResolveMaterialTextures(TextureCache& textureCache, const MaterialDesc& desc)
+struct MaterialTextureSlot final
 {
+	std::uint32_t Index;
+	TextureGroup Group;
+	DefaultTexture Fallback;
+};
+
+static constexpr MaterialTextureSlot materialTextureSlots[] = {
+	{MaterialTextureSlots::BaseColor, TextureGroup::Diffuse, DefaultTexture::White},
+	{MaterialTextureSlots::Normal, TextureGroup::NormalMap, DefaultTexture::Normal},
+	{MaterialTextureSlots::Roughness, TextureGroup::Roughness, DefaultTexture::White},
+	{MaterialTextureSlots::Metallic, TextureGroup::Metallic, DefaultTexture::Black},
+	{MaterialTextureSlots::Occlusion, TextureGroup::AmbientOcclusion, DefaultTexture::White},
+	{MaterialTextureSlots::Emissive, TextureGroup::Emissive, DefaultTexture::Black},
+	{MaterialTextureSlots::SubsurfaceColor, TextureGroup::SubsurfaceColor, DefaultTexture::Black},
+	{MaterialTextureSlots::SubsurfaceStrength, TextureGroup::SubsurfaceStrength, DefaultTexture::Black}
+};
+
+static_assert(std::size(materialTextureSlots) == MaterialTextureSlots::Count);
+
+static MaterialTextureMappingData BuildTextureMapping(const TextureCoordinateMapping& mapping) noexcept
+{
+	const float cosine = std::cos(mapping.Rotation);
+	const float sine = std::sin(mapping.Rotation);
 	return {
-		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Diffuse), DefaultTexture::White),
-		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::NormalMap), DefaultTexture::Normal),
-		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Roughness), DefaultTexture::White),
-		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Metallic), DefaultTexture::Black),
-		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::AmbientOcclusion), DefaultTexture::White),
-		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::Emissive), DefaultTexture::Black),
-		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::SubsurfaceColor), DefaultTexture::Black),
-		textureCache.ResolveTextureReferenceOrSemanticDefault(desc.FindTextureReference(TextureGroup::SubsurfaceStrength), DefaultTexture::Black)
+		.UvLinear = {cosine * mapping.Scale.x, -sine * mapping.Scale.y, sine * mapping.Scale.x, cosine * mapping.Scale.y},
+		.UvOffset = mapping.Offset,
+		.Strength = mapping.Strength,
+		.AddressModes = static_cast<std::uint32_t>(mapping.AddressU) | (static_cast<std::uint32_t>(mapping.AddressV) << 2u)
 	};
+}
+
+static MaterialTextures ResolveMaterialTextures(const TextureCache& textureCache, const MaterialDesc& desc, MaterialShaderData& material)
+{
+	MaterialTextures textures{};
+	const std::string emptyPath;
+	for (const MaterialTextureSlot& slot : materialTextureSlots)
+	{
+		const auto reference = std::ranges::find(desc.textureReferences, slot.Group, &Assets::CookedTextureReference::textureGroup);
+		const bool bHasReference = reference != desc.textureReferences.end();
+		const auto& path = bHasReference ? reference->texturePath : emptyPath;
+		textures[slot.Index] = textureCache.ResolveTextureOrDefault(path, slot.Fallback);
+		if (bHasReference)
+		{
+			material.TextureFlags |= GetTextureGroupFlag(slot.Group);
+			material.TextureMappings[slot.Index] = BuildTextureMapping(reference->mapping);
+		}
+	}
+	return textures;
 }
 
 static void ValidateMaterialTextures(const MaterialTextures& textures, std::uint32_t materialIndex)
@@ -131,7 +170,7 @@ void MaterialCache::BuildMaterial(const MaterialDesc& desc, std::uint32_t materi
 	MaterialData material = MaterialData::FromDesc(desc);
 	material.gpuHandle = MaterialGpuHandle{.Index = materialIndex, .Generation = output.GetGeneration()};
 
-	const auto textures = ResolveMaterialTextures(m_textureCache, desc);
+	const auto textures = ResolveMaterialTextures(m_textureCache, desc, material.shaderData);
 	ValidateMaterialTextures(textures, materialIndex);
 	material.shaderData.TextureFlags |= ResolveNormalTextureFlags(textures[MaterialTextureSlots::Normal]);
 
@@ -142,7 +181,7 @@ void MaterialCache::BuildMaterial(const MaterialDesc& desc, std::uint32_t materi
 
 void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, RenderMaterialGeneration& output)
 {
-	const RendererTexture* tableAnchor = m_textureCache.ResolveTextureReferenceOrSemanticDefault(nullptr, DefaultTexture::White);
+	const RendererTexture* tableAnchor = m_textureCache.ResolveTextureOrDefault({}, DefaultTexture::White);
 	if (tableAnchor == nullptr)
 	{
 		Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, "Material texture table anchor was not loaded.");

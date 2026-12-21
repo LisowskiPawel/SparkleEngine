@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Shaders/ShaderMap.h"
 
 #include "Core/Public/Hash/HashUtils.h"
@@ -28,6 +26,29 @@ ShaderParameterSignature BuildShaderParameterSignature(const PassParameterLayout
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ValueLayoutHash);
 	}
 	return Hash::FinalizeFnv1a64(hash);
+}
+
+const char* RayTracingShaderMetadata::FindContractError(ShaderStage stage) const noexcept
+{
+	const bool bRayTracing = IsRayTracingShaderStage(stage);
+	const bool bDispatchStage = stage == ShaderStage::RayGeneration;
+	const bool bHasSharedContract = PayloadSizeInBytes != 0 || AttributeSizeInBytes != 0 || MinimumRecursionDepth != 0;
+	const bool bCompleteSharedContract = PayloadSizeInBytes != 0 && AttributeSizeInBytes != 0 && MinimumRecursionDepth != 0;
+	const bool bHasLocalSize = LocalRecordSizeInBytes != 0;
+	const bool bHasLocalSignature = LocalRecordSignature != 0;
+	if (bDispatchStage && !bCompleteSharedContract)
+	{
+		return "incomplete-ray-tracing-contract";
+	}
+	if (bRayTracing && !bDispatchStage && bHasSharedContract)
+	{
+		return "shared-ray-tracing-contract-on-non-dispatch-stage";
+	}
+	if (!bRayTracing && (bHasSharedContract || bHasLocalSize || bHasLocalSignature))
+	{
+		return "ray-tracing-contract-on-non-ray-tracing-stage";
+	}
+	return bHasLocalSize == bHasLocalSignature ? nullptr : "incomplete-local-record-contract";
 }
 
 ShaderFeatureFlags operator|(ShaderFeatureFlags lhs, ShaderFeatureFlags rhs) noexcept

@@ -24,21 +24,6 @@ static void ValidateEntryKey(const GlobalShaderMapEntry& entry, const GlobalShad
 	}
 }
 
-static void ValidateRayTracingContract(const GlobalShaderMapEntry& entry)
-{
-	const bool bHasLocalRecord = entry.LocalRecordSizeInBytes != 0;
-	const bool bLocalRecordMismatch = bHasLocalRecord != (entry.LocalRecordSignature != 0);
-	const bool bHasSharedContract = entry.RayPayloadSizeInBytes != 0 || entry.RayAttributeSizeInBytes != 0 || entry.MinimumRayRecursionDepth != 0;
-	const bool bHasCompleteSharedContract = entry.RayPayloadSizeInBytes != 0 && entry.RayAttributeSizeInBytes != 0 && entry.MinimumRayRecursionDepth != 0;
-	const bool bRayGeneration = entry.Stage == ShaderStage::RayGeneration;
-	const bool bInvalidSharedContract = bRayGeneration ? !bHasCompleteSharedContract : bHasSharedContract;
-	const bool bMisplacedLocalRecord = bHasLocalRecord && !IsRayTracingShaderStage(entry.Stage);
-	if (bLocalRecordMismatch || bInvalidSharedContract || bMisplacedLocalRecord)
-	{
-		throw Diagnostics::Error("Global shader map entry contains an invalid ray-tracing contract.");
-	}
-}
-
 void GlobalShaderMap::ValidateEntryMetadata(const GlobalShaderMapEntry& entry) const
 {
 	const ShaderMapStringRef names[] = {entry.ShaderName, entry.EntryPoint, entry.BackendName, entry.CodegenTarget};
@@ -84,7 +69,10 @@ void GlobalShaderMap::ValidateEntries(const CookedShaderLibrary& library) const
 		{
 			throw Diagnostics::Error("Global shader map entry references missing or incompatible shader code.");
 		}
-		ValidateRayTracingContract(entry);
+		if (entry.GetRayTracingMetadata().FindContractError(entry.Stage))
+		{
+			throw Diagnostics::Error("Global shader map entry contains an invalid ray-tracing contract.");
+		}
 		ValidateEntryMetadata(entry);
 		previous = &entry;
 	}

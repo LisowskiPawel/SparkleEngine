@@ -80,22 +80,19 @@ static void ResolvePrimitives(const RenderScene& scene, const GpuMeshCache& gpuM
 
 static void ResolveSky(const RenderScene& scene, const TextureCache& textureCache, PreparedRenderScene& preparedScene)
 {
-	const SceneSkyDesc* sky = scene.GetSky() ? &*scene.GetSky() : nullptr;
-	if (sky)
-	{
-		preparedScene.sky.bEnabled = sky->bEnabled;
-		preparedScene.sky.color = sky->color;
-		preparedScene.sky.brightness = sky->brightness;
-	}
-
-	const auto* reference = sky ? &sky->skyTexture : nullptr;
-	const auto* skyTexture = textureCache.ResolveTextureReferenceOrSemanticDefault(reference, DefaultTexture::Sky);
+	static const SceneSkyDesc defaultSky;
+	const SceneSkyDesc& sky = scene.GetSky() ? *scene.GetSky() : defaultSky;
+	const auto* skyTexture = textureCache.ResolveTextureOrDefault(sky.texturePath, DefaultTexture::Sky);
 	if (skyTexture == nullptr || !*skyTexture)
 	{
 		Diagnostics::Fatal(g_renderPreparationInputResolverLogger, __FILE__, __LINE__, "Scene sky texture is unavailable.");
 	}
-	preparedScene.sky.texture = skyTexture;
-	preparedScene.sky.bEnabled = preparedScene.sky.bEnabled && CVarSkyEnabled.Get();
+	preparedScene.sky = {
+		.texture = skyTexture,
+		.color = sky.color,
+		.brightness = sky.brightness,
+		.bEnabled = sky.bEnabled && CVarSkyEnabled.Get()
+	};
 }
 
 static void CaptureSceneInputs(RenderScene& scene, RenderScenePreparationRun& run)
