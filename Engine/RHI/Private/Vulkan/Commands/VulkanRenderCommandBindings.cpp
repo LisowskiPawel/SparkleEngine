@@ -145,20 +145,8 @@ void VulkanRenderCommandList::SetPushConstants(ERhiBindPoint bindPoint, std::uin
 
 const CompiledBinding* VulkanRenderCommandList::FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept
 {
-	if (layout == nullptr)
-	{
-		return nullptr;
-	}
-
-	const CompiledBinding* const bindings = layout->GetBindings();
-	for (std::size_t index = 0; index < layout->GetBindingCount(); ++index)
-	{
-		if (bindings[index].BindingIndex == bindingIndex)
-		{
-			return &bindings[index];
-		}
-	}
-	return nullptr;
+	const auto bindings = layout ? layout->GetBindings() : std::span<const CompiledBinding>{};
+	return bindingIndex < bindings.size() ? &bindings[bindingIndex] : nullptr;
 }
 
 void VulkanRenderCommandList::WriteAccelerationStructureBinding(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiResourceHandle resourceHandle) noexcept
@@ -215,10 +203,8 @@ void VulkanRenderCommandList::CopyDescriptorSet(const VulkanBindingLayout* layou
 	std::array<VkCopyDescriptorSet, 32> copies{};
 	std::uint32_t copyCount = 0;
 
-	const CompiledBinding* const bindings = layout->GetBindings();
-	for (std::size_t bindingIndex = 0; bindingIndex < layout->GetBindingCount(); ++bindingIndex)
+	for (const CompiledBinding& binding : layout->GetBindings())
 	{
-		const CompiledBinding& binding = bindings[bindingIndex];
 		if (binding.BindingPoint.Set != setIndex || binding.Type == CompiledBindingType::PushConstants || binding.Type == CompiledBindingType::ImmutableSampler)
 		{
 			continue;

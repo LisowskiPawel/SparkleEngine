@@ -93,7 +93,7 @@ static void CommitWriteChunk(
 
 void VulkanDescriptorWrites::Write(VkDevice device, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept
 {
-	const char* const bindingName = binding.Name.empty() ? "<unnamed>" : binding.Name.c_str();
+	const std::string_view bindingName = binding.Name.empty() ? "<unnamed>" : binding.Name;
 	if (descriptorSet == VK_NULL_HANDLE || entries.empty())
 	{
 		const auto failureMessage = std::format("Vulkan binding '{}' requires a descriptor set and at least one descriptor.", bindingName);

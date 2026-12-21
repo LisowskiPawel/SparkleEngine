@@ -6,10 +6,17 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "ShaderParameters/PassParameterLayout.h"
 
-#include <format>
 #include <cassert>
+#include <format>
+#include <optional>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rhiShaderBindingReflectionLogger, "RHI.ShaderBindingReflection");
+
+struct RhiReflectedBindingLocation final
+{
+	RhiBindingPoint BindingPoint = {};
+	ShaderStageMask VisibilityMask = ShaderStageMask::None;
+};
 
 static bool ResourceKindMatches(CookedShaderResourceKind kind, ShaderParameterSemanticKind semanticKind) noexcept
 {
@@ -68,7 +75,7 @@ static void CollectBindingLocations(const ResolvedShader& shader, std::string_vi
 	}
 }
 
-std::optional<CompiledBindingType> ResolveCompiledBindingType(ShaderParameterSemanticKind kind, bool bInlineUniformData) noexcept
+static std::optional<CompiledBindingType> ResolveCompiledBindingType(ShaderParameterSemanticKind kind, bool bInlineUniformData) noexcept
 {
 	switch (kind)
 	{
@@ -93,28 +100,52 @@ std::optional<CompiledBindingType> ResolveCompiledBindingType(ShaderParameterSem
 	}
 }
 
-std::vector<RhiReflectedBindingLocation> ResolveShaderBindingLocations(
-	std::span<const ResolvedShader> shaders,
-	const PassParameterLayout& parameterLayout,
-	std::string_view bindingName,
-	ShaderParameterSemanticKind semanticKind)
+std::vector<CompiledBinding> CompileReflectedBindings(const RenderBindingLayoutCompileDesc& desc, std::size_t maximumLocationsPerParameter)
 {
-	if (!parameterLayout.HasParameter(bindingName))
-	{
-		Fail(std::format("Shader binding '{}' has no matching parameter in layout '{}'.", bindingName, parameterLayout.GetDebugName()));
-	}
+	assert(desc.ParameterLayout != nullptr && !desc.Shaders.empty());
+	const auto& parameters = desc.ParameterLayout->GetParameters();
+	std::vector<CompiledBinding> bindings;
+	bindings.reserve(parameters.size());
 	std::vector<RhiReflectedBindingLocation> locations;
-	for (const ResolvedShader& shader : shaders)
+	locations.reserve(desc.Shaders.size());
+	for (const auto& parameter : parameters)
 	{
-		if (!shader.IsValid())
+		const auto type = ResolveCompiledBindingType(parameter.Kind, desc.bInlineUniformDataAsPushConstants);
+		if (!type)
 		{
-			Fail("Binding reflection received an unresolved shader reference.");
+			continue;
 		}
-		CollectBindingLocations(shader, bindingName, semanticKind, locations);
+		locations.clear();
+		for (const ResolvedShader& shader : desc.Shaders)
+		{
+			if (!shader.IsValid())
+			{
+				Fail("Binding reflection received an unresolved shader reference.");
+			}
+			CollectBindingLocations(shader, parameter.Name, parameter.Kind, locations);
+		}
+		if (locations.empty() || locations.size() > maximumLocationsPerParameter)
+		{
+			Fail(std::format("Shader parameter '{}' resolves to {} descriptor locations, expected one to {}.", parameter.Name, locations.size(), maximumLocationsPerParameter));
+		}
+		const bool bPushConstants = *type == CompiledBindingType::PushConstants;
+		const bool bUniform = parameter.Kind == ShaderParameterSemanticKind::UniformData;
+		assert(!bUniform || parameter.ValueSizeInBytes > 0);
+		assert(!bPushConstants || parameter.ValueSizeInBytes % sizeof(std::uint32_t) == 0);
+		const auto descriptorCount = bUniform || *type == CompiledBindingType::AccelerationStructure ? 1u : parameter.ArrayCount;
+		for (const RhiReflectedBindingLocation& location : locations)
+		{
+			bindings.push_back(
+			    {.Name = parameter.Name,
+			        .Type = *type,
+			        .SemanticKind = parameter.Kind,
+			        .BindingIndex = static_cast<std::uint32_t>(bindings.size()),
+			        .BindingPoint = location.BindingPoint,
+			        .VisibilityMask = location.VisibilityMask,
+			        .DescriptorCount = bPushConstants ? 0u : descriptorCount,
+			        .PushConstantCount = bPushConstants ? static_cast<std::uint32_t>(parameter.ValueSizeInBytes / sizeof(std::uint32_t)) : 0u,
+			        .bBindSamplerTable = parameter.bBindSamplerTable});
+		}
 	}
-	if (locations.empty())
-	{
-		Fail(std::format("Shader parameter '{}' did not resolve to reflected code.", bindingName));
-	}
-	return locations;
+	return bindings;
 }

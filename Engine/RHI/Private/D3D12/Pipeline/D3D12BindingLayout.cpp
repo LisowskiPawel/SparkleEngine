@@ -10,6 +10,7 @@
 #include "ShaderParameters/PassParameterLayout.h"
 
 #include <cassert>
+#include <limits>
 #include <span>
 #include <utility>
 #include <vector>
@@ -34,53 +35,6 @@ static D3D12_SHADER_VISIBILITY ToD3D12Visibility(ShaderStageMask visibilityMask)
 	}
 
 	return D3D12_SHADER_VISIBILITY_ALL;
-}
-
-static void CompileParameterBindings(std::vector<CompiledBinding>& bindings, const RenderBindingLayoutCompileDesc& desc)
-{
-	for (const PassParameterDesc& parameter : desc.ParameterLayout->GetParameters())
-	{
-		const auto type = ResolveCompiledBindingType(parameter.Kind, desc.bInlineUniformDataAsPushConstants);
-		if (!type)
-		{
-			continue;
-		}
-
-		std::uint32_t pushConstantCount = 0;
-		std::uint32_t descriptorCount = parameter.ArrayCount;
-		if (parameter.Kind == ShaderParameterSemanticKind::UniformData)
-		{
-			assert(parameter.ValueSizeInBytes > 0);
-			descriptorCount = 1;
-			if (*type == CompiledBindingType::PushConstants)
-			{
-				assert(parameter.ValueSizeInBytes % sizeof(std::uint32_t) == 0);
-				pushConstantCount = parameter.ValueSizeInBytes / static_cast<std::uint32_t>(sizeof(std::uint32_t));
-				descriptorCount = 0;
-			}
-		}
-		if (*type == CompiledBindingType::AccelerationStructure)
-		{
-			descriptorCount = 1;
-		}
-
-		const auto locations = ResolveShaderBindingLocations(desc.Shaders, *desc.ParameterLayout, parameter.Name, parameter.Kind);
-		for (const RhiReflectedBindingLocation& location : locations)
-		{
-			const auto bindingIndex = static_cast<std::uint32_t>(bindings.size());
-			bindings.push_back(
-				CompiledBinding{
-					.Name = parameter.Name,
-					.Type = *type,
-					.SemanticKind = parameter.Kind,
-					.BindingIndex = bindingIndex,
-					.BindingPoint = location.BindingPoint,
-					.VisibilityMask = location.VisibilityMask,
-					.DescriptorCount = descriptorCount,
-					.PushConstantCount = pushConstantCount
-				});
-		}
-	}
 }
 
 static D3D12_DESCRIPTOR_RANGE_TYPE ResolveRangeType(CompiledBindingType type) noexcept
@@ -166,15 +120,7 @@ D3D12BindingLayout::D3D12BindingLayout(
 
 std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Rhi& rhi, const RenderBindingLayoutCompileDesc& desc)
 {
-	assert(desc.ParameterLayout != nullptr);
-	assert(!desc.Shaders.empty());
-	const auto& parameters = desc.ParameterLayout->GetParameters();
-	const auto maxBindings = parameters.size() * static_cast<std::size_t>(ShaderStage::Count);
-
-	std::vector<CompiledBinding> bindings;
-	bindings.reserve(maxBindings);
-
-	CompileParameterBindings(bindings, desc);
+	auto bindings = CompileReflectedBindings(desc, std::numeric_limits<std::size_t>::max());
 	auto rootSignature = CreateRootSignature(rhi, bindings, desc);
 	return std::make_unique<D3D12BindingLayout>(*desc.ParameterLayout, std::move(rootSignature), std::move(bindings));
 }

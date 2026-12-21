@@ -18,13 +18,3 @@ const PassParameterLayout& RenderBindingLayout::GetParameterLayout() const noexc
 {
 	return *m_parameterLayout;
 }
-
-const CompiledBinding* RenderBindingLayout::GetBindings() const noexcept
-{
-	return m_bindings.data();
-}
-
-std::size_t RenderBindingLayout::GetBindingCount() const noexcept
-{
-	return m_bindings.size();
-}

@@ -9,6 +9,7 @@
 #include "Renderer/Public/RendererAPI.h"
 
 #include <cstdint>
+#include <string_view>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -77,7 +78,7 @@ public:
 
 	std::size_t GetBindingCount() const noexcept { return m_bindings.size(); }
 
-	const PassParameterBinding* FindBinding(const char* name) const noexcept;
+	const PassParameterBinding* FindBinding(std::string_view name) const noexcept;
 	const PassParameterBinding* GetBinding(std::uint32_t index) const noexcept;
 
 	bool SetResource(std::uint32_t index, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain);

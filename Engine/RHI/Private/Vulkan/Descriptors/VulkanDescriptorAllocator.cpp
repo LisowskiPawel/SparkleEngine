@@ -207,15 +207,15 @@ void VulkanDescriptorAllocator::WriteDescriptorTable(VkDescriptorSet descriptorS
 	if (bInvalidDescriptorTable)
 	{
 		const auto failureMessage = std::format(
-			"Vulkan descriptor-table binding '{}' references stale or unavailable table {} generation {} "
-			"(snapshot allocated={}, generation={}, descriptor count={}, first descriptor={}).",
-			binding.Name.empty() ? "<unnamed>" : binding.Name.c_str(),
-			tableIndex,
-			generation,
-			table.Entries != nullptr,
-			table.Generation,
-			table.Entries != nullptr ? table.Entries->size() : 0u,
-			tableBinding.DescriptorIndex);
+		    "Vulkan descriptor-table binding '{}' references stale or unavailable table {} generation {} "
+		    "(snapshot allocated={}, generation={}, descriptor count={}, first descriptor={}).",
+		    binding.Name.empty() ? "<unnamed>" : binding.Name,
+		    tableIndex,
+		    generation,
+		    table.Entries != nullptr,
+		    table.Generation,
+		    table.Entries != nullptr ? table.Entries->size() : 0u,
+		    tableBinding.DescriptorIndex);
 
 		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, failureMessage);
 	}

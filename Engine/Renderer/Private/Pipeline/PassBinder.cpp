@@ -45,18 +45,16 @@ void BindPassParameters(RenderCommandList& commandList, const FrameGraphResource
 
 	commandList.SetBindingLayout(domain, layout);
 	RenderHardwareInterface& hardware = resources.GetRenderHardwareInterface();
-	for (std::size_t bindingIndex = 0; bindingIndex < layout.GetBindingCount(); ++bindingIndex)
+	for (const CompiledBinding& binding : layout.GetBindings())
 	{
-		const CompiledBinding& binding = layout.GetBindings()[bindingIndex];
 		BindCompiledPassParameter(
-			BindingRequest{
-				.CommandList = commandList,
-				.Resources = resources,
-				.HardwareInterface = hardware,
-				.Binding = binding,
-				.Parameters = parameterSet.FindBinding(binding.Name.c_str()),
-				.BindPoint = domain
-			});
+		    BindingRequest{
+		        .CommandList = commandList,
+		        .Resources = resources,
+		        .HardwareInterface = hardware,
+		        .Binding = binding,
+		        .Parameters = parameterSet.FindBinding(binding.Name),
+		        .BindPoint = domain});
 	}
 }
 

@@ -6,7 +6,7 @@
 
 #include <cstdint>
 #include <span>
-#include <string>
+#include <string_view>
 #include <vector>
 
 class PassParameterLayout;
@@ -32,7 +32,7 @@ struct RhiBindingPoint
 
 struct CompiledBinding
 {
-	std::string Name;
+	std::string_view Name; // Borrowed from the owning parameter layout.
 	CompiledBindingType Type = CompiledBindingType::ReadOnlyResourceTable;
 	ShaderParameterSemanticKind SemanticKind = ShaderParameterSemanticKind::ReadTexture;
 	std::uint32_t BindingIndex = 0;
@@ -40,6 +40,7 @@ struct CompiledBinding
 	ShaderStageMask VisibilityMask = ShaderStageMask::None;
 	std::uint32_t DescriptorCount = 0;
 	std::uint32_t PushConstantCount = 0;
+	bool bBindSamplerTable = false;
 };
 
 struct RenderBindingLayoutCompileDesc
@@ -61,8 +62,8 @@ public:
 	RenderBindingLayout& operator=(RenderBindingLayout&&) = delete;
 
 	const PassParameterLayout& GetParameterLayout() const noexcept;
-	const CompiledBinding* GetBindings() const noexcept;
-	std::size_t GetBindingCount() const noexcept;
+
+	std::span<const CompiledBinding> GetBindings() const noexcept { return m_bindings; }
 
 protected:
 	RenderBindingLayout(const PassParameterLayout& parameterLayout, std::vector<CompiledBinding> bindings) noexcept;

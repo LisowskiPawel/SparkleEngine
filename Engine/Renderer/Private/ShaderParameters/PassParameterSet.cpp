@@ -20,9 +20,9 @@ void PassParameterSet::ClearBindings() noexcept
 	}
 }
 
-const PassParameterBinding* PassParameterSet::FindBinding(const char* name) const noexcept
+const PassParameterBinding* PassParameterSet::FindBinding(std::string_view name) const noexcept
 {
-	const auto* parameter = name ? m_layout.FindParameter(name) : nullptr;
+	const auto* parameter = m_layout.FindParameter(name);
 	return parameter ? GetBinding(static_cast<std::uint32_t>(parameter - m_layout.GetParameters().data())) : nullptr;
 }
 

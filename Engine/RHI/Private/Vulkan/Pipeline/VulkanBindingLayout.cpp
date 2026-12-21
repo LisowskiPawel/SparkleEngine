@@ -127,27 +127,6 @@ VulkanBindingLayout::~VulkanBindingLayout() noexcept
 	}
 }
 
-static CompiledBinding CompileParameterBinding(const RenderBindingLayoutCompileDesc& desc, const PassParameterDesc& parameter, std::uint32_t parameterIndex, CompiledBindingType type)
-{
-	const std::vector<RhiReflectedBindingLocation> reflectedLocations = ResolveShaderBindingLocations(desc.Shaders, *desc.ParameterLayout, parameter.Name, parameter.Kind);
-	if (reflectedLocations.size() != 1u)
-	{
-		const auto failureMessage = std::format("Vulkan shader parameter '{}' resolves to {} distinct descriptor locations.", parameter.Name, reflectedLocations.size());
-		Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, failureMessage);
-	}
-
-	const RhiReflectedBindingLocation& location = reflectedLocations.front();
-	return CompiledBinding{
-	    .Name = parameter.Name,
-	    .Type = type,
-	    .SemanticKind = parameter.Kind,
-	    .BindingIndex = parameterIndex,
-	    .BindingPoint = location.BindingPoint,
-	    .VisibilityMask = location.VisibilityMask,
-	    .DescriptorCount = std::max(1u, parameter.ArrayCount),
-	    .PushConstantCount = parameter.ValueSizeInBytes / static_cast<std::uint32_t>(sizeof(std::uint32_t))};
-}
-
 static void DeclareDescriptorBinding(VulkanRhi& rhi, const CompiledBinding& binding, std::map<std::uint32_t, std::vector<PendingDescriptorBinding>>& descriptorBindingsBySet)
 {
 	const VkDescriptorType descriptorType = VulkanTypeConversions::ToVkDescriptorType(binding.SemanticKind);
@@ -176,38 +155,6 @@ static void DeclareDescriptorBinding(VulkanRhi& rhi, const CompiledBinding& bind
 	    nativeBinding,
 	    bPartiallyBound ? VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT : 0u,
 	    binding.Type == CompiledBindingType::ImmutableSampler);
-}
-
-static void CompileParameterBindings(
-    VulkanRhi& rhi,
-    const RenderBindingLayoutCompileDesc& desc,
-    std::vector<CompiledBinding>& bindings,
-    std::vector<VkPushConstantRange>& pushConstantRanges,
-    std::map<std::uint32_t, std::vector<PendingDescriptorBinding>>& descriptorBindingsBySet)
-{
-	const auto& parameters = desc.ParameterLayout->GetParameters();
-	for (std::size_t parameterIndex = 0; parameterIndex < parameters.size(); ++parameterIndex)
-	{
-		const PassParameterDesc& parameter = parameters[parameterIndex];
-		const auto type = ResolveCompiledBindingType(parameter.Kind, desc.bInlineUniformDataAsPushConstants);
-		if (!type)
-		{
-			continue;
-		}
-
-		const bool bImmutableSampler = *type == CompiledBindingType::SamplerTable && !parameter.bBindSamplerTable;
-		const auto nativeType = bImmutableSampler ? CompiledBindingType::ImmutableSampler : *type;
-		const auto& compiledBinding = bindings.emplace_back(CompileParameterBinding(desc, parameter, static_cast<std::uint32_t>(parameterIndex), nativeType));
-
-		if (compiledBinding.Type == CompiledBindingType::PushConstants)
-		{
-			pushConstantRanges.push_back(VkPushConstantRange{.stageFlags = VulkanTypeConversions::ToVkShaderStages(compiledBinding.VisibilityMask), .offset = 0, .size = parameter.ValueSizeInBytes});
-
-			continue;
-		}
-
-		DeclareDescriptorBinding(rhi, compiledBinding, descriptorBindingsBySet);
-	}
 }
 
 static void AccumulateDescriptorRequirement(std::vector<VkDescriptorPoolSize>& requirements, const VkDescriptorSetLayoutBinding& binding)
@@ -300,18 +247,24 @@ static void CreateMissingDescriptorSetLayouts(VulkanRhi& rhi, std::vector<VkDesc
 
 std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, const RenderBindingLayoutCompileDesc& desc)
 {
-	assert(desc.ParameterLayout != nullptr);
-	assert(!desc.Shaders.empty());
-	const std::vector<PassParameterDesc>& parameters = desc.ParameterLayout->GetParameters();
-	std::vector<CompiledBinding> bindings;
+	auto bindings = CompileReflectedBindings(desc, 1);
 	std::vector<VkPushConstantRange> pushConstantRanges;
 	std::map<std::uint32_t, std::vector<PendingDescriptorBinding>> descriptorBindingsBySet;
 	std::vector<VkSampler> immutableSamplers;
-
-	bindings.reserve(parameters.size());
-
-	CompileParameterBindings(rhi, desc, bindings, pushConstantRanges, descriptorBindingsBySet);
-
+	for (CompiledBinding& binding : bindings)
+	{
+		if (binding.Type == CompiledBindingType::PushConstants)
+		{
+			const auto bytes = binding.PushConstantCount * static_cast<std::uint32_t>(sizeof(std::uint32_t));
+			pushConstantRanges.push_back({.stageFlags = VulkanTypeConversions::ToVkShaderStages(binding.VisibilityMask), .offset = 0, .size = bytes});
+			continue;
+		}
+		if (binding.Type == CompiledBindingType::SamplerTable && !binding.bBindSamplerTable)
+		{
+			binding.Type = CompiledBindingType::ImmutableSampler;
+		}
+		DeclareDescriptorBinding(rhi, binding, descriptorBindingsBySet);
+	}
 	std::vector<VkDescriptorSetLayout> descriptorSetLayouts;
 	std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements;
 	CreateDescriptorSetLayouts(rhi, descriptorBindingsBySet, descriptorSetLayouts, descriptorSetRequirements, immutableSamplers);
