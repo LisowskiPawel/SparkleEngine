@@ -8,6 +8,7 @@
 #include "Scene/GpuScene/RayTracing/RenderGpuRayTracing.h"
 #include "Scene/Materials/RenderMaterialGeneration.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
+#include "View/RenderView.h"
 
 #include <array>
 
@@ -23,9 +24,9 @@ struct RenderGpuScene::Impl final
 	const RenderSceneGpuBindings& Update(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex)
 	{
 		RenderSceneGpuBindings& bindings = Frames[frameIndex % Frames.size()];
-		Geometry.Update(preparedScene, view);
+		Geometry.Update(preparedScene);
 		bindings.Lighting = Lighting.Update(preparedScene, frameIndex);
-		bindings.Geometry = GeometryBuffers.Update(Geometry, preparedScene, frameIndex);
+		bindings.Geometry = GeometryBuffers.Update(Geometry, preparedScene, view.meshBatches.RasterInstanceSlots, frameIndex);
 		bindings.Materials = preparedScene.materialGeneration->GetMaterialBufferBinding();
 		bindings.RayTracing = RayTracing.Update(preparedScene, frameIndex);
 		return bindings;

@@ -5,13 +5,11 @@
 
 void RenderView::ResetForReuse() noexcept
 {
-	std::vector<std::uint32_t> retainedRasterPrimitiveIndices = std::move(rasterPrimitiveIndices);
-	std::vector<MeshInstanceBatch> retainedMeshInstanceBatches = std::move(meshInstanceBatches);
+	auto retainedBatches = std::move(meshBatches);
 	*this = {};
-	rasterPrimitiveIndices = std::move(retainedRasterPrimitiveIndices);
-	meshInstanceBatches = std::move(retainedMeshInstanceBatches);
-	rasterPrimitiveIndices.clear();
-	meshInstanceBatches.clear();
+	meshBatches = std::move(retainedBatches);
+	meshBatches.RasterInstanceSlots.clear();
+	meshBatches.Batches.clear();
 }
 
 void RenderView::InitializeFromRequest(const RenderViewBuildRequest& request) noexcept

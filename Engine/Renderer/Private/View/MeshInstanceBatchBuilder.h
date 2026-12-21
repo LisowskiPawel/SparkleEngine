@@ -22,12 +22,6 @@ struct MeshRenderItem final
 	RenderMaterialClassification Classification = RenderMaterialClassification::Rejected;
 };
 
-struct MeshInstanceBatchBuildResult final
-{
-	std::vector<std::uint32_t> RasterInstanceIndices;
-	std::vector<MeshInstanceBatch> Batches;
-};
-
 class MeshInstanceBatchBuilder final
 {
 public:

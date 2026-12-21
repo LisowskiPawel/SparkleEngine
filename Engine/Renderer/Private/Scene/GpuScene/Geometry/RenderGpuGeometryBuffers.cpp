@@ -10,7 +10,7 @@ RenderGpuGeometryBuffers::RenderGpuGeometryBuffers(RhiResourceService& resources
 {
 }
 
-RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const RenderGpuGeometryState& geometry, const PreparedRenderScene& preparedScene, std::uint32_t frameIndex)
+RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const RenderGpuGeometryState& geometry, const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
 	FrameStorage& storage = m_frames[frameIndex % m_frames.size()];
 	const RenderGpuGeometryPayloads& payloads = geometry.GetPayloads();
@@ -25,11 +25,7 @@ RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const RenderGpuG
 
 	storage.MeshInstanceRevision = geometry.GetMeshInstanceRevision();
 
-	if (storage.MeshInstanceSlotRevision != geometry.GetMeshInstanceSlotRevision())
-	{
-		storage.MeshInstanceSlots.Update(m_resourceService, std::span{payloads.MeshInstanceSlots}, L"MeshInstanceSlots");
-		storage.MeshInstanceSlotRevision = geometry.GetMeshInstanceSlotRevision();
-	}
+	storage.MeshInstanceSlots.Update(m_resourceService, rasterInstanceSlots, L"MeshInstanceSlots");
 
 	static_assert(sizeof(DirectX::XMFLOAT4X4) == sizeof(JointMatrixData));
 	static const DirectX::XMFLOAT4X4 identity = MathUtils::IdentityFloat4x4();
@@ -57,6 +53,5 @@ void RenderGpuGeometryBuffers::Reset() noexcept
 		storage.JointMatrices.Reset();
 		storage.PreviousJointMatrices.Reset();
 		storage.MeshInstanceRevision = 0u;
-		storage.MeshInstanceSlotRevision = 0u;
 	}
 }

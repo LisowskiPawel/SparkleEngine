@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
-#include <utility>
 
 RenderViewPreparation::RenderViewPreparation(enki::TaskScheduler* scheduler) noexcept :
 	m_scheduler(scheduler)
@@ -20,7 +19,7 @@ void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, st
 	{
 		BeginPreparation(preparedScene, view);
 		ExecuteVisibility();
-		BuildMeshBatches(preparedScene, instanceGroupKinds, view);
+		m_batchBuilder.Build(m_run.Items, preparedScene.primitives, instanceGroupKinds, view.meshBatches);
 	}
 	catch (...)
 	{
@@ -61,17 +60,6 @@ void RenderViewPreparation::ExecuteVisibility()
 	                   });
 	m_scheduler->AddTaskSetToPipe(&task);
 	m_scheduler->WaitforTask(&task);
-}
-
-void RenderViewPreparation::BuildMeshBatches(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view)
-{
-	m_batchResult.RasterInstanceIndices = std::move(view.rasterPrimitiveIndices);
-	m_batchResult.Batches = std::move(view.meshInstanceBatches);
-
-	m_batchBuilder.Build(m_run.Items, preparedScene.primitives, instanceGroupKinds, m_batchResult);
-
-	view.rasterPrimitiveIndices = std::move(m_batchResult.RasterInstanceIndices);
-	view.meshInstanceBatches = std::move(m_batchResult.Batches);
 }
 
 void RenderViewPreparation::ReleaseInputViews() noexcept

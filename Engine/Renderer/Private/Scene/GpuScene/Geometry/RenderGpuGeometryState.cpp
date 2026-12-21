@@ -1,16 +1,9 @@
 #include "Scene/GpuScene/Geometry/RenderGpuGeometryState.h"
 
 #include "Scene/Preparation/PreparedRenderScene.h"
-#include "View/RenderView.h"
 
 #include <algorithm>
 #include <cstring>
-
-void RenderGpuGeometryState::Update(const PreparedRenderScene& preparedScene, const RenderView& view)
-{
-	UpdateMeshInstances(preparedScene);
-	UpdateMeshInstanceSlots(preparedScene, view);
-}
 
 void RenderGpuGeometryState::CollectMeshInstanceWriteRanges(std::uint64_t appliedRevision, std::vector<StructuredBufferElementRange>& ranges) const
 {
@@ -43,12 +36,10 @@ void RenderGpuGeometryState::Reset() noexcept
 {
 	m_payloads = {};
 	m_meshInstanceElementRevisions.clear();
-	m_meshInstanceSlotScratch.clear();
 	m_meshInstanceRevision = 0u;
-	m_meshInstanceSlotRevision = 0u;
 }
 
-void RenderGpuGeometryState::UpdateMeshInstances(const PreparedRenderScene& preparedScene)
+void RenderGpuGeometryState::Update(const PreparedRenderScene& preparedScene)
 {
 	std::size_t requiredCapacity = 1u;
 	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
@@ -87,33 +78,6 @@ void RenderGpuGeometryState::UpdateMeshInstances(const PreparedRenderScene& prep
 	{
 		m_meshInstanceRevision = nextRevision;
 	}
-}
-
-void RenderGpuGeometryState::UpdateMeshInstanceSlots(const PreparedRenderScene& preparedScene, const RenderView& view)
-{
-	m_meshInstanceSlotScratch.clear();
-	m_meshInstanceSlotScratch.reserve((std::max<std::size_t>)(view.rasterPrimitiveIndices.size(), 1u));
-	for (const std::uint32_t drawIndex : view.rasterPrimitiveIndices)
-	{
-		if (drawIndex >= preparedScene.primitives.size())
-		{
-			continue;
-		}
-
-		m_meshInstanceSlotScratch.push_back(preparedScene.primitives[drawIndex].Draw.Source.GpuSceneSlot);
-	}
-	if (m_meshInstanceSlotScratch.empty())
-	{
-		m_meshInstanceSlotScratch.push_back(0u);
-	}
-
-	if (m_meshInstanceSlotScratch == m_payloads.MeshInstanceSlots)
-	{
-		return;
-	}
-
-	m_payloads.MeshInstanceSlots.swap(m_meshInstanceSlotScratch);
-	++m_meshInstanceSlotRevision;
 }
 
 MeshInstanceData RenderGpuGeometryState::BuildMeshInstance(const MeshDraw& draw) noexcept

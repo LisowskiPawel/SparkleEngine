@@ -69,42 +69,6 @@ void GBufferMeshPass::BindMaterial(DrawParameterInstance& drawParameters, const 
 	drawParameters->Pixel.TextureSubsurfaceStrength = {textureTable, MaterialTextureSlots::SubsurfaceStrength};
 }
 
-const GpuMesh* GBufferMeshPass::ResolveBatch(const RenderView& view, const MeshInstanceBatch& batch, const GpuMeshCache& meshes) noexcept
-{
-	const bool bBatchStartInvalid = batch.instanceCount == 0u || batch.firstInstance >= view.rasterPrimitiveIndices.size();
-	const bool bBatchRangeInvalid = bBatchStartInvalid || (batch.instanceCount > view.rasterPrimitiveIndices.size() - batch.firstInstance);
-
-	if (bBatchRangeInvalid)
-	{
-		return nullptr;
-	}
-
-	const GpuMesh* gpuMesh = meshes.Resolve(batch.Mesh);
-	return gpuMesh != nullptr && gpuMesh->IsValid() ? gpuMesh : nullptr;
-}
-
-bool GBufferMeshPass::HasValidSkinning(const PreparedRenderScene& preparedScene, const RenderView& view, const MeshInstanceBatch& batch) noexcept
-{
-	for (std::uint32_t instanceOffset = 0u; instanceOffset < batch.instanceCount; ++instanceOffset)
-	{
-		const std::uint32_t drawIndex = view.rasterPrimitiveIndices[batch.firstInstance + instanceOffset];
-		if (drawIndex >= preparedScene.primitives.size())
-		{
-			return false;
-		}
-
-		const MeshDraw& draw = preparedScene.primitives[drawIndex].Draw;
-		const bool bSkeletal = draw.Geometry.MeshKind == SceneMeshKind::Skeletal;
-		const bool bJointOffsetValid = draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
-		const bool bSkinningReady = bSkeletal && bJointOffsetValid;
-		if (!bSkinningReady)
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
 void GBufferMeshPass::ConfigureDrawParameters(const Parameters& passParameters, std::uint32_t firstInstance, DrawParameterInstance& drawParameters)
 {
 	drawParameters->Vertex = passParameters.Shader.Vertex;
@@ -156,8 +120,15 @@ void GBufferMeshPass::Draw(PassCommandContext& context, ParameterInstance& param
 
 const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& batch) const noexcept
 {
-	const GpuMesh* mesh = ResolveBatch(m_view, batch, m_gpuMeshCache);
-	if (mesh == nullptr || batch.materialSlot >= m_scene.materials.size())
+	const auto slotCount = m_view.meshBatches.RasterInstanceSlots.size();
+	const bool bValidStart = batch.instanceCount != 0 && batch.firstInstance < slotCount;
+	if (!bValidStart || batch.instanceCount > slotCount - batch.firstInstance)
+	{
+		return nullptr;
+	}
+	const GpuMesh* mesh = m_gpuMeshCache.Resolve(batch.Mesh);
+	const bool bUsableMesh = mesh && mesh->IsValid();
+	if (!bUsableMesh || batch.materialSlot >= m_scene.materials.size())
 	{
 		return nullptr;
 	}
@@ -170,7 +141,7 @@ const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& bat
 	if (batch.meshKind == SceneMeshKind::Skeletal)
 	{
 		const bool bHasSkinningBuffers = m_scene.gpuBindings->Geometry.HasSkinningBuffers();
-		if (!bHasSkinningBuffers || !HasValidSkinning(m_scene, m_view, batch))
+		if (!bHasSkinningBuffers || !batch.bSkinningReady)
 		{
 			return nullptr;
 		}
@@ -212,7 +183,7 @@ void GBufferMeshPass::MaterializePipelines(const RenderPassRuntimeCache& runtime
 		return;
 	}
 
-	for (const MeshInstanceBatch& batch : m_view.meshInstanceBatches)
+	for (const MeshInstanceBatch& batch : m_view.meshBatches.Batches)
 	{
 		if (const GpuMesh* mesh = ResolveDrawableMesh(batch))
 		{

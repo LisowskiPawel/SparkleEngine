@@ -9,7 +9,6 @@
 struct RenderGpuGeometryPayloads final
 {
 	std::vector<MeshInstanceData> MeshInstances;
-	std::vector<std::uint32_t> MeshInstanceSlots;
 };
 
 struct RenderGpuRayTracingPayloads final

@@ -4,6 +4,7 @@
 #include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
 
 #include <cstdint>
+#include <vector>
 
 enum class RenderMaterialClassification : std::uint8_t
 {
@@ -19,4 +20,11 @@ struct MeshInstanceBatch final
 	std::uint32_t firstInstance = 0;
 	std::uint32_t instanceCount = 0;
 	SceneMeshKind meshKind = SceneMeshKind::Static;
+	bool bSkinningReady = true;
+};
+
+struct MeshInstanceBatchBuildResult final
+{
+	std::vector<std::uint32_t> RasterInstanceSlots;
+	std::vector<MeshInstanceBatch> Batches;
 };

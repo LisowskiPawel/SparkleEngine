@@ -11,7 +11,6 @@
 #include "View/ViewportDisplaySettings.h"
 
 #include <cstdint>
-#include <vector>
 
 struct RenderViewBuildRequest;
 
@@ -31,8 +30,7 @@ struct RenderView final
 	ViewUniformData uniform = {};
 	ViewCameraUniformData cameraUniform = {};
 	ViewTemporalUniformData temporalUniform = {};
-	std::vector<std::uint32_t> rasterPrimitiveIndices;
-	std::vector<MeshInstanceBatch> meshInstanceBatches;
+	MeshInstanceBatchBuildResult meshBatches;
 
 	void InitializeFromRequest(const RenderViewBuildRequest& request) noexcept;
 	void ResetForReuse() noexcept;

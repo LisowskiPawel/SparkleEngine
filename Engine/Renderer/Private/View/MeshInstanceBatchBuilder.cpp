@@ -1,5 +1,6 @@
 #include "View/MeshInstanceBatchBuilder.h"
 #include "Debug/RendererCVars.h"
+#include "ShaderData/MeshInstanceShaderData.h"
 
 #include <algorithm>
 
@@ -36,7 +37,7 @@ void MeshInstanceBatchBuilder::Build(
 
 void MeshInstanceBatchBuilder::ResetBuild(BuildScratch& scratch, MeshInstanceBatchBuildResult& result)
 {
-	result.RasterInstanceIndices.clear();
+	result.RasterInstanceSlots.clear();
 	result.Batches.clear();
 
 	scratch.ValidItemIndices.clear();
@@ -214,13 +215,17 @@ void MeshInstanceBatchBuilder::AppendBatch(
 		return;
 	}
 
-	const std::uint32_t firstInstance = static_cast<std::uint32_t>(result.RasterInstanceIndices.size());
+	const std::uint32_t firstInstance = static_cast<std::uint32_t>(result.RasterInstanceSlots.size());
+	const MeshDraw& firstDraw = primitives[renderItems[itemIndices.front()].DrawIndex].Draw;
+	const bool bSkeletal = firstDraw.Geometry.MeshKind == SceneMeshKind::Skeletal;
+	bool bSkinningReady = true;
 	for (const std::size_t itemIndex : itemIndices)
 	{
-		result.RasterInstanceIndices.push_back(renderItems[itemIndex].DrawIndex);
+		const auto& primitive = primitives[renderItems[itemIndex].DrawIndex];
+		result.RasterInstanceSlots.push_back(primitive.Object.GetValue());
+		const bool bHasPalette = !bSkeletal || primitive.Draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
+		bSkinningReady = bSkinningReady && bHasPalette;
 	}
-
-	const MeshDraw& firstDraw = primitives[renderItems[itemIndices.front()].DrawIndex].Draw;
 
 	result.Batches.push_back(
 		MeshInstanceBatch{
@@ -228,6 +233,7 @@ void MeshInstanceBatchBuilder::AppendBatch(
 			.materialSlot = firstDraw.MaterialSlot,
 			.firstInstance = firstInstance,
 			.instanceCount = static_cast<std::uint32_t>(itemIndices.size()),
-			.meshKind = firstDraw.Geometry.MeshKind
+			.meshKind = firstDraw.Geometry.MeshKind,
+			.bSkinningReady = bSkinningReady
 		});
 }
