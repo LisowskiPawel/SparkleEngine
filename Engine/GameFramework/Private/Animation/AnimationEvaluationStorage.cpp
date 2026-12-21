@@ -1,10 +1,8 @@
 #include "Animation/AnimationEvaluationStorage.h"
 
-#include "Animation/SkeletonResource.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "GameFramework/Public/Rendering/RenderSceneUpdate.h"
 #include "World/ECS/Components/RenderingComponents.h"
-#include "World/Resources/LevelResources.h"
 
 #include <ozz/animation/runtime/local_to_model_job.h>
 
@@ -18,30 +16,22 @@ namespace ECS
 		std::span<const WorldMeshReadData> meshes,
 		std::span<const MeshInstance> bindings,
 		std::vector<AnimationClipResource> clips,
-		const LevelResources& resources,
+		std::vector<SkeletonResource> skeletons,
 		std::uint32_t sceneIdentity)
 	{
-		BindClips(std::move(clips), resources);
-		BindSkinningOutputs(meshes, bindings, sceneIdentity);
-	}
-
-	void AnimationEvaluationStorage::BindClips(std::vector<AnimationClipResource> clips, const LevelResources& resources)
-	{
+		// Archive admission resolves each clip against this skeleton order.
+		m_skeletons = std::move(skeletons);
 		m_poseWork.reserve(clips.size());
 		for (auto& clip : clips)
 		{
-			const auto* skeleton = resources.FindSkeleton(clip.targetSkeletonAssetId);
-			if (!skeleton)
-			{
-				throw Diagnostics::Error("Animation playback requires its loaded skeleton.");
-			}
-			m_poseWork.push_back({.Clip = std::move(clip), .Skeleton = skeleton});
+			m_poseWork.push_back({.Clip = std::move(clip)});
 		}
+		BindSkinningOutputs(meshes, bindings, sceneIdentity);
 	}
 
 	void AnimationEvaluationStorage::BindPoseOutput(PoseWorkSlot& pose)
 	{
-		const auto& skeleton = *pose.Skeleton;
+		const auto& skeleton = m_skeletons[pose.Clip.skeletonIndex];
 		const auto jointCount = skeleton.joints.size();
 		const auto offset = m_jointMatrices.size();
 		if (jointCount > InvalidJointOffset - offset)
@@ -68,7 +58,7 @@ namespace ECS
 				m_poseWork,
 				[&](const PoseWorkSlot& work)
 				{
-					const bool bMatchesSkeleton = work.Skeleton->assetId == mesh.SkeletonAssetId;
+					const bool bMatchesSkeleton = m_skeletons[work.Clip.skeletonIndex].assetId == mesh.SkeletonAssetId;
 					return bMatchesSkeleton && work.Clip.sourceInstanceId == mesh.Source.SourceInstanceId;
 				});
 			if (pose == m_poseWork.end())
@@ -82,7 +72,7 @@ namespace ECS
 			m_jointMatrixRanges.push_back({
 				.Object = RenderObjectId::FromParts(meshIndex, sceneIdentity),
 				.JointMatrixOffset = pose->JointMatrixOffset,
-				.JointMatrixCount = static_cast<std::uint32_t>(pose->Skeleton->joints.size())
+				.JointMatrixCount = static_cast<std::uint32_t>(m_skeletons[pose->Clip.skeletonIndex].joints.size())
 			});
 		}
 	}
@@ -90,7 +80,7 @@ namespace ECS
 	bool AnimationEvaluationStorage::EvaluatePose(PoseWorkSlot& pose)
 	{
 		const auto& clip = pose.Clip;
-		const auto& skeleton = *pose.Skeleton;
+		const auto& skeleton = m_skeletons[clip.skeletonIndex];
 		if (!std::isfinite(pose.TimeSeconds))
 		{
 			return false;

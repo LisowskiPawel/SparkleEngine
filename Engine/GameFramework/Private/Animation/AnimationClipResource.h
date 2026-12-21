@@ -1,14 +1,13 @@
 #pragma once
 
-#include "Assets/Public/Cooked/CookedAssetCommon.h"
-
 #include <ozz/animation/runtime/animation.h>
 
+#include <cstddef>
 #include <cstdint>
 
 struct AnimationClipResource final
 {
-	Assets::CookedAssetId targetSkeletonAssetId = Assets::InvalidCookedAssetId;
+	std::size_t skeletonIndex = 0;
 	std::uint64_t sourceInstanceId = 0;
 	float durationSeconds = 0.0f;
 	ozz::animation::Animation animation;

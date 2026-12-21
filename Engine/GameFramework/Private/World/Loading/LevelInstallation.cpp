@@ -12,7 +12,6 @@ LevelInstallation::LevelInstallation(std::unique_ptr<Assets::SceneLoadPackage> p
 {
 	auto& payload = *m_package;
 	resources.Meshes = std::move(payload.meshResources);
-	resources.Skeletons = std::move(payload.skeletons);
 	resources.LoadMaterials(std::move(payload.materials), std::move(payload.materialSources));
 }
 
@@ -74,8 +73,8 @@ void LevelInstallation::InstallMesh(ECS::GameWorldState& state, std::uint32_t sc
 void LevelInstallation::Finish(ECS::GameWorldState& state, std::uint32_t sceneIdentity)
 {
 	auto& payload = *m_package;
-	auto& resources = state.m_resources;
-	state.m_animationEvaluation.Prepare(state.m_meshes.GetComponents(), state.GetMeshBindings(), std::move(payload.animations), resources, sceneIdentity);
+	state.m_animationEvaluation.Prepare(
+		state.m_meshes.GetComponents(), state.GetMeshBindings(), std::move(payload.animations), std::move(payload.skeletons), sceneIdentity);
 	state.m_meshInstanceGroups = std::move(payload.meshInstanceGroups);
 	if (!payload.materialVariantNames.empty())
 	{

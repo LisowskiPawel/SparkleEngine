@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Animation/SkeletonResource.h"
+#include "Assets/Public/Cooked/CookedAssetCommon.h"
 #include "GameFramework/Public/Rendering/RenderResourceTables.h"
 #include "GameFramework/Public/Scene/Materials/MaterialHandle.h"
 
@@ -16,8 +16,6 @@ struct LevelResources final
 	RenderMaterialTable TakeRenderMaterials(std::uint32_t sceneIdentity) noexcept;
 
 	std::vector<std::shared_ptr<const Mesh>> Meshes;
-	std::vector<SkeletonResource> Skeletons;
-	const SkeletonResource* FindSkeleton(Assets::CookedAssetId assetId) const noexcept;
 
 private:
 	std::vector<MaterialDesc> m_materials;

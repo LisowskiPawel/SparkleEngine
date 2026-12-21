@@ -1,6 +1,5 @@
 #include "World/Resources/LevelResources.h"
 
-#include <algorithm>
 #include <utility>
 
 void LevelResources::LoadMaterials(std::vector<MaterialDesc> materials, std::vector<Assets::CookedAssetId> sources)
@@ -33,10 +32,4 @@ Assets::CookedAssetId LevelResources::GetMaterialSource(MaterialHandle handle) c
 RenderMaterialTable LevelResources::TakeRenderMaterials(std::uint32_t sceneIdentity) noexcept
 {
 	return {.Values = std::move(m_materials), .Generation = sceneIdentity};
-}
-
-const SkeletonResource* LevelResources::FindSkeleton(Assets::CookedAssetId assetId) const noexcept
-{
-	const auto found = std::ranges::find(Skeletons, assetId, &SkeletonResource::assetId);
-	return found == Skeletons.end() ? nullptr : &*found;
 }

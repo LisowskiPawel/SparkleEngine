@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Animation/AnimationClipResource.h"
+#include "Animation/SkeletonResource.h"
 #include "GameFramework/Public/Rendering/RenderSceneDelta.h"
 
 #include <limits>
@@ -12,9 +13,7 @@
 #include <ozz/base/maths/soa_transform.h>
 #include <ozz/base/maths/simd_math.h>
 
-struct LevelResources;
 struct RenderSceneUpdate;
-struct SkeletonResource;
 struct WorldMeshReadData;
 
 namespace ECS
@@ -24,7 +23,8 @@ namespace ECS
 	class AnimationEvaluationStorage final
 	{
 	public:
-		void Prepare(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings, std::vector<AnimationClipResource> clips, const LevelResources& resources,
+		void Prepare(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings, std::vector<AnimationClipResource> clips,
+		             std::vector<SkeletonResource> skeletons,
 		             std::uint32_t sceneIdentity);
 
 		bool Evaluate(std::uint32_t begin, std::uint32_t end, float deltaSeconds);
@@ -39,7 +39,6 @@ namespace ECS
 		struct PoseWorkSlot final
 		{
 			AnimationClipResource Clip;
-			const SkeletonResource* Skeleton = nullptr;
 			float TimeSeconds = 0.0f;
 			std::unique_ptr<ozz::animation::SamplingJob::Context> Context;
 			std::vector<ozz::math::SoaTransform> LocalTransforms;
@@ -49,9 +48,9 @@ namespace ECS
 
 		void BindPoseOutput(PoseWorkSlot& pose);
 		bool EvaluatePose(PoseWorkSlot& pose);
-		void BindClips(std::vector<AnimationClipResource> clips, const LevelResources& resources);
 		void BindSkinningOutputs(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings, std::uint32_t sceneIdentity);
 
+		std::vector<SkeletonResource> m_skeletons;
 		std::vector<PoseWorkSlot> m_poseWork;
 		std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
 		std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;

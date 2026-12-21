@@ -223,7 +223,7 @@ namespace Assets
 		{
 			throw Diagnostics::Error("Invalid cooked animation header or duration; recook the asset.");
 		}
-		const auto skeleton = std::find_if(skeletons.begin(), skeletons.end(), [&](const auto& entry) { return entry.assetId == header.targetSkeletonAssetId; });
+		const auto skeleton = std::ranges::find(skeletons, header.targetSkeletonAssetId, &SkeletonResource::assetId);
 		if (skeleton == skeletons.end())
 		{
 			throw Diagnostics::Error("Animation preview target skeleton was not loaded with the scene.");
@@ -233,7 +233,8 @@ namespace Assets
 		Files::BinarySpanReader preflight(archiveBytes);
 		ValidateAnimationArchive(preflight, budget, skeleton->evaluation.num_joints(), header.durationSeconds);
 
-		AnimationClipResource clip{.targetSkeletonAssetId = header.targetSkeletonAssetId, .durationSeconds = header.durationSeconds};
+		const auto skeletonIndex = static_cast<std::size_t>(skeleton - skeletons.begin());
+		AnimationClipResource clip{.skeletonIndex = skeletonIndex, .durationSeconds = header.durationSeconds};
 		OzzArchiveInput input(archiveBytes);
 		ozz::io::IArchive archive(&input);
 		archive >> clip.animation;
