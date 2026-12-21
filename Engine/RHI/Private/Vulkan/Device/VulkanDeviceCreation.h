@@ -2,7 +2,6 @@
 
 #include "Vulkan/VulkanIncludes.h"
 
-#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -12,6 +11,5 @@ struct VulkanFeatureStatus;
 VkDevice CreateVulkanLogicalDevice(
     VkPhysicalDevice physicalDevice,
     const VulkanQueueTopology& topology,
-    std::uint32_t apiVersion,
     VulkanFeatureStatus& status,
     std::vector<std::string>& enabledExtensions) noexcept;

@@ -37,17 +37,11 @@ static std::vector<VkDeviceQueueCreateInfo> BuildQueueCreateInfos(const VulkanQu
 	return queueCreateInfos;
 }
 
-static std::vector<const char*> SelectDeviceExtensions(VkPhysicalDevice physicalDevice, std::uint32_t apiVersion, const VulkanFeatureStatus& status)
+static std::vector<const char*> SelectDeviceExtensions(VkPhysicalDevice physicalDevice, const VulkanFeatureStatus& status)
 {
 	std::vector<const char*> deviceExtensions;
-	if (VulkanDeviceExtensions::IsAvailable(physicalDevice, VK_KHR_SWAPCHAIN_EXTENSION_NAME))
-	{
-		deviceExtensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
-	}
-	if (VulkanDeviceExtensions::IsAvailable(physicalDevice, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME))
-	{
-		deviceExtensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
-	}
+	VulkanDeviceExtensions::AppendIfAvailable(physicalDevice, deviceExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+	VulkanDeviceExtensions::AppendIfAvailable(physicalDevice, deviceExtensions, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
 	if (status.RayTracing.bEnabledAccelerationStructure)
 	{
 		deviceExtensions.push_back(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
@@ -60,10 +54,6 @@ static std::vector<const char*> SelectDeviceExtensions(VkPhysicalDevice physical
 		{
 			deviceExtensions.push_back(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
 		}
-		if (apiVersion < VK_API_VERSION_1_2 && status.RayTracing.bSupportsBufferDeviceAddressExtension)
-		{
-			deviceExtensions.push_back(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
-		}
 	}
 	VulkanDeviceExtensions::AppendIfAvailable(physicalDevice, deviceExtensions, "VK_NVX_binary_import");
 	VulkanDeviceExtensions::AppendIfAvailable(physicalDevice, deviceExtensions, "VK_NVX_image_view_handle");
@@ -74,12 +64,14 @@ static std::vector<const char*> SelectDeviceExtensions(VkPhysicalDevice physical
 class VulkanDeviceFeatures final
 {
 public:
-	VulkanDeviceFeatures(std::uint32_t apiVersion, VulkanFeatureStatus& status) noexcept
+	explicit VulkanDeviceFeatures(VulkanFeatureStatus& status) noexcept
 	{
 		EnableCoreFeatures(status);
-		EnableVulkan12Features(apiVersion, status);
-		EnableVulkan13Features(apiVersion, status);
-		EnableRayTracingFeatures(apiVersion, status);
+		m_features.pNext = &m_features12;
+		m_features12.pNext = &m_features13;
+		EnableVulkan12Features(status);
+		EnableVulkan13Features(status);
+		EnableRayTracingFeatures(status);
 	}
 
 	VulkanDeviceFeatures(const VulkanDeviceFeatures&) = delete;
@@ -102,63 +94,45 @@ private:
 		status.bEnabledShaderFloat64 = m_features.features.shaderFloat64 == VK_TRUE;
 	}
 
-	void EnableVulkan12Features(std::uint32_t apiVersion, VulkanFeatureStatus& status) noexcept
+	void EnableVulkan12Features(VulkanFeatureStatus& status) noexcept
 	{
-		if (apiVersion >= VK_API_VERSION_1_2)
-		{
-			m_features12.scalarBlockLayout = status.bSupportsScalarBlockLayout ? VK_TRUE : VK_FALSE;
-			m_features12.hostQueryReset = status.bSupportsHostQueryReset ? VK_TRUE : VK_FALSE;
-			status.bEnabledHostQueryReset = m_features12.hostQueryReset == VK_TRUE;
-			m_features12.timelineSemaphore = status.bSupportsTimelineSemaphore ? VK_TRUE : VK_FALSE;
-			m_features12.shaderSampledImageArrayNonUniformIndexing = status.bNonUniformSampledImages ? VK_TRUE : VK_FALSE;
-			m_features12.descriptorBindingPartiallyBound = status.bSupportsPartiallyBoundDescriptorArrays ? VK_TRUE : VK_FALSE;
-			*m_next = &m_features12;
-			m_next = &m_features12.pNext;
-			status.bNonUniformSampledImagesEnabled = m_features12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE;
-			status.bEnabledPartiallyBoundDescriptorArrays = m_features12.descriptorBindingPartiallyBound == VK_TRUE;
-		}
+		m_features12.scalarBlockLayout = status.bSupportsScalarBlockLayout ? VK_TRUE : VK_FALSE;
+		m_features12.hostQueryReset = status.bSupportsHostQueryReset ? VK_TRUE : VK_FALSE;
+		status.bEnabledHostQueryReset = m_features12.hostQueryReset == VK_TRUE;
+		m_features12.timelineSemaphore = status.bSupportsTimelineSemaphore ? VK_TRUE : VK_FALSE;
+		m_features12.shaderSampledImageArrayNonUniformIndexing = status.bNonUniformSampledImages ? VK_TRUE : VK_FALSE;
+		m_features12.descriptorBindingPartiallyBound = status.bSupportsPartiallyBoundDescriptorArrays ? VK_TRUE : VK_FALSE;
+		status.bNonUniformSampledImagesEnabled = m_features12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE;
+		status.bEnabledPartiallyBoundDescriptorArrays = m_features12.descriptorBindingPartiallyBound == VK_TRUE;
 	}
 
-	void EnableVulkan13Features(std::uint32_t apiVersion, VulkanFeatureStatus& status) noexcept
+	void EnableVulkan13Features(VulkanFeatureStatus& status) noexcept
 	{
-		if (apiVersion >= VK_API_VERSION_1_3)
-		{
-			m_features13.synchronization2 = status.bSupportsSynchronization2 ? VK_TRUE : VK_FALSE;
-			m_features13.dynamicRendering = status.bSupportsDynamicRendering ? VK_TRUE : VK_FALSE;
-			m_features13.shaderDemoteToHelperInvocation = status.bSupportsShaderDemoteToHelperInvocation ? VK_TRUE : VK_FALSE;
-			*m_next = &m_features13;
-			m_next = &m_features13.pNext;
-		}
+		m_features13.synchronization2 = status.bSupportsSynchronization2 ? VK_TRUE : VK_FALSE;
+		m_features13.dynamicRendering = status.bSupportsDynamicRendering ? VK_TRUE : VK_FALSE;
+		m_features13.shaderDemoteToHelperInvocation = status.bSupportsShaderDemoteToHelperInvocation ? VK_TRUE : VK_FALSE;
 	}
 
-	void EnableRayTracingFeatures(std::uint32_t apiVersion, VulkanFeatureStatus& status) noexcept
+	void EnableRayTracingFeatures(const VulkanFeatureStatus& status) noexcept
 	{
-		if (status.RayTracing.bEnabledAccelerationStructure)
+		if (!status.RayTracing.bEnabledAccelerationStructure)
 		{
-			if (apiVersion >= VK_API_VERSION_1_2)
-			{
-				m_features12.bufferDeviceAddress = VK_TRUE;
-			}
-			else
-			{
-				m_bufferDeviceAddress.bufferDeviceAddress = VK_TRUE;
-				*m_next = &m_bufferDeviceAddress;
-				m_next = &m_bufferDeviceAddress.pNext;
-			}
-			m_accelerationStructure.accelerationStructure = VK_TRUE;
-			*m_next = &m_accelerationStructure;
-			m_next = &m_accelerationStructure.pNext;
-			if (status.RayTracing.bEnabledRayTracingPipeline)
-			{
-				m_rayTracingPipeline.rayTracingPipeline = VK_TRUE;
-				*m_next = &m_rayTracingPipeline;
-				m_next = &m_rayTracingPipeline.pNext;
-			}
-			if (status.RayTracing.bEnabledInlineRayQuery)
-			{
-				m_rayQuery.rayQuery = VK_TRUE;
-				*m_next = &m_rayQuery;
-			}
+			return;
+		}
+		m_features12.bufferDeviceAddress = VK_TRUE;
+		m_accelerationStructure.accelerationStructure = VK_TRUE;
+		m_features13.pNext = &m_accelerationStructure;
+		void** next = &m_accelerationStructure.pNext;
+		if (status.RayTracing.bEnabledRayTracingPipeline)
+		{
+			m_rayTracingPipeline.rayTracingPipeline = VK_TRUE;
+			*next = &m_rayTracingPipeline;
+			next = &m_rayTracingPipeline.pNext;
+		}
+		if (status.RayTracing.bEnabledInlineRayQuery)
+		{
+			m_rayQuery.rayQuery = VK_TRUE;
+			*next = &m_rayQuery;
 		}
 	}
 
@@ -166,22 +140,19 @@ private:
 	VkPhysicalDeviceVulkan12Features m_features12{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
 	VkPhysicalDeviceVulkan13Features m_features13{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
 	VkPhysicalDeviceAccelerationStructureFeaturesKHR m_accelerationStructure{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
-	VkPhysicalDeviceBufferDeviceAddressFeatures m_bufferDeviceAddress{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES};
 	VkPhysicalDeviceRayTracingPipelineFeaturesKHR m_rayTracingPipeline{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
 	VkPhysicalDeviceRayQueryFeaturesKHR m_rayQuery{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
-	void** m_next = &m_features.pNext;
 };
 
 VkDevice CreateVulkanLogicalDevice(
 	VkPhysicalDevice physicalDevice,
 	const VulkanQueueTopology& topology,
-	std::uint32_t apiVersion,
 	VulkanFeatureStatus& status,
 	std::vector<std::string>& enabledExtensions) noexcept
 {
 	std::vector<std::vector<float>> queuePriorities;
 	const std::vector<VkDeviceQueueCreateInfo> queueCreateInfos = BuildQueueCreateInfos(topology, queuePriorities);
-	std::vector<const char*> deviceExtensions = SelectDeviceExtensions(physicalDevice, apiVersion, status);
+	std::vector<const char*> deviceExtensions = SelectDeviceExtensions(physicalDevice, status);
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrashConfiguration gpuCrash(physicalDevice, deviceExtensions);
 	#endif
@@ -190,7 +161,7 @@ VkDevice CreateVulkanLogicalDevice(
 		enabledExtensions.emplace_back(extension);
 	}
 
-	VulkanDeviceFeatures features(apiVersion, status);
+	VulkanDeviceFeatures features(status);
 	VkDevice device = VK_NULL_HANDLE;
 
 	VkDeviceCreateInfo createInfo{

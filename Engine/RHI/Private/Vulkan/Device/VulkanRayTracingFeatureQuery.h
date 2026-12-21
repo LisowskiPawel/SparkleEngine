@@ -8,7 +8,6 @@ struct VulkanRayTracingFeatureStatus final
 	bool bSupportsRayTracingPipelineExtension = false;
 	bool bSupportsRayQueryExtension = false;
 	bool bSupportsDeferredHostOperationsExtension = false;
-	bool bSupportsBufferDeviceAddressExtension = false;
 	bool bSupportsBufferDeviceAddressFeature = false;
 	bool bSupportsAccelerationStructureFeature = false;
 	bool bSupportsRayTracingPipelineFeature = false;
