@@ -9,7 +9,9 @@
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
 
+#include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -65,7 +67,6 @@ struct FrameGraphPassNode
 	std::string eventScopeLabel;
 	std::vector<PassResourceDeclaration> declarations;
 	std::vector<FrameGraphPassIndex> dependsOn;
-	std::vector<FrameGraphPassIndex> synchronizationDependencies;
 	std::vector<FrameGraphPassIndex> successors;
 	bool bAlive = false;
 	bool bWritesBackBuffer = false;
@@ -83,7 +84,7 @@ struct FrameGraphSubmissionBatch final
 	FrameGraphSubmissionBatchIndex index = INVALID_FRAME_GRAPH_SUBMISSION_BATCH_INDEX;
 	ERhiQueueType queue = ERhiQueueType::Graphics;
 	std::vector<FrameGraphPassIndex> passes;
-	std::vector<FrameGraphSubmissionBatchIndex> waitForBatches;
+	std::array<std::optional<FrameGraphSubmissionBatchIndex>, RhiQueueTypeCount> waitForBatches{};
 	RecordingChunkIndex recordingChunkOffset = InvalidRecordingChunkIndex;
 	std::uint32_t recordingChunkCount = 0;
 };

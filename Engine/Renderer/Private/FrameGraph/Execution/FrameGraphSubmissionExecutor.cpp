@@ -49,11 +49,11 @@ void FrameGraphSubmissionExecutor::SubmitInitializationIfRequired()
 FrameGraphSubmissionExecutor::BatchWaitTokens FrameGraphSubmissionExecutor::ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept
 {
 	RhiSubmissionState waits;
-	for (const FrameGraphSubmissionBatchIndex dependencyBatch : batch.waitForBatches)
+	for (const auto dependencyBatch : batch.waitForBatches)
 	{
-		if (dependencyBatch < m_batchTokens.size())
+		if (dependencyBatch && *dependencyBatch < m_batchTokens.size())
 		{
-			waits.MarkUsed(m_batchTokens[dependencyBatch]);
+			waits.MarkUsed(m_batchTokens[*dependencyBatch]);
 		}
 	}
 

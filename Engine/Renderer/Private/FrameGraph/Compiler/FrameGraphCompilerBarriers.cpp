@@ -7,7 +7,6 @@
 void FrameGraphCompiler::BuildResourceBarriers() noexcept
 {
 	ResetCompiledResourceStatesForBarrierPlanning();
-	InitializeBarrierDependencies();
 
 	for (const FrameGraphPassIndex passIndex : m_plan.executionOrder)
 	{
@@ -15,14 +14,6 @@ void FrameGraphCompiler::BuildResourceBarriers() noexcept
 	}
 
 	BuildFinalResourceBarriers();
-}
-
-void FrameGraphCompiler::InitializeBarrierDependencies() noexcept
-{
-	for (FrameGraphPassNode& passRecord : m_plan.passes)
-	{
-		passRecord.synchronizationDependencies = passRecord.dependsOn;
-	}
 }
 
 void FrameGraphCompiler::BuildPassResourceBarriers(FrameGraphPassIndex passIndex) noexcept

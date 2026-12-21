@@ -30,7 +30,6 @@ private:
 	void BuildTransientResourceLifetimes() noexcept;
 	void PlanTransientAliasing() noexcept;
 	void BuildResourceBarriers() noexcept;
-	void InitializeBarrierDependencies() noexcept;
 	void BuildPassResourceBarriers(FrameGraphPassIndex passIndex) noexcept;
 	void BuildQueueOwnershipBarriers(
 		FrameGraphPassIndex passIndex,

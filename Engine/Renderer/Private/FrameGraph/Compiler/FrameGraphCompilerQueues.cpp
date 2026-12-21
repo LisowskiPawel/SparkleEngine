@@ -42,12 +42,9 @@ void FrameGraphCompiler::AddSynchronizationDependency(FrameGraphPassNode& passRe
 		return;
 	}
 
-	const bool bSynchronizationDependencyMissing = std::find(passRecord.synchronizationDependencies.begin(), passRecord.synchronizationDependencies.end(), dependency)
-		== passRecord.synchronizationDependencies.end();
-
-	if (bSynchronizationDependencyMissing)
+	if (std::ranges::find(passRecord.dependsOn, dependency) == passRecord.dependsOn.end())
 	{
-		passRecord.synchronizationDependencies.push_back(dependency);
+		passRecord.dependsOn.push_back(dependency);
 	}
 }
 
@@ -64,42 +61,27 @@ void FrameGraphCompiler::BuildSubmissionBatches() noexcept
 			AddSynchronizationDependency(passRecord, aliasingBarrier.executeBeforePass);
 		}
 
-		std::vector<FrameGraphSubmissionBatchIndex> crossQueueDependencies;
-		for (const FrameGraphPassIndex dependencyPass : passRecord.synchronizationDependencies)
+		std::array<std::optional<FrameGraphSubmissionBatchIndex>, RhiQueueTypeCount> waits{};
+		for (const FrameGraphPassIndex dependencyPass : passRecord.dependsOn)
 		{
 			assert(dependencyPass < passToBatch.size());
 			const FrameGraphSubmissionBatchIndex dependencyBatch = passToBatch[dependencyPass];
 			assert(dependencyBatch != INVALID_FRAME_GRAPH_SUBMISSION_BATCH_INDEX);
-			if (m_plan.submissionBatches[dependencyBatch].queue == passRecord.queue)
+			const ERhiQueueType producerQueue = m_plan.submissionBatches[dependencyBatch].queue;
+			if (producerQueue != passRecord.queue)
 			{
-				continue;
-			}
-			if (std::find(crossQueueDependencies.begin(), crossQueueDependencies.end(), dependencyBatch) == crossQueueDependencies.end())
-			{
-				crossQueueDependencies.push_back(dependencyBatch);
-			}
-		}
-
-		bool bStartNewBatch = m_plan.submissionBatches.empty() || m_plan.submissionBatches.back().queue != passRecord.queue;
-		if (!bStartNewBatch)
-		{
-			const FrameGraphSubmissionBatch& currentBatch = m_plan.submissionBatches.back();
-			for (const FrameGraphSubmissionBatchIndex dependencyBatch : crossQueueDependencies)
-			{
-				const bool bWaitBatchMissing = std::find(currentBatch.waitForBatches.begin(), currentBatch.waitForBatches.end(), dependencyBatch) == currentBatch.waitForBatches.end();
-
-				if (bWaitBatchMissing)
-				{
-					bStartNewBatch = true;
-					break;
-				}
+				// Completion on a queue covers all of its earlier submissions.
+				auto& latest = waits[RhiQueueTypeToIndex(producerQueue)];
+				latest = (std::max)(latest, std::optional{dependencyBatch});
 			}
 		}
 
-		if (bStartNewBatch)
+		const bool bCanExtendBatch = !m_plan.submissionBatches.empty() && m_plan.submissionBatches.back().queue == passRecord.queue;
+		const bool bWaitsCovered = bCanExtendBatch && std::ranges::equal(waits, m_plan.submissionBatches.back().waitForBatches, std::ranges::less_equal{});
+		if (!bWaitsCovered)
 		{
 			const auto batchIndex = static_cast<FrameGraphSubmissionBatchIndex>(m_plan.submissionBatches.size());
-			m_plan.submissionBatches.push_back(FrameGraphSubmissionBatch{.index = batchIndex, .queue = passRecord.queue, .passes = {}, .waitForBatches = std::move(crossQueueDependencies)});
+			m_plan.submissionBatches.push_back(FrameGraphSubmissionBatch{.index = batchIndex, .queue = passRecord.queue, .waitForBatches = waits});
 		}
 
 		FrameGraphSubmissionBatch& batch = m_plan.submissionBatches.back();

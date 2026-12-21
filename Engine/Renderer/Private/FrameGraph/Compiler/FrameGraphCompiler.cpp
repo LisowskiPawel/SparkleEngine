@@ -52,7 +52,6 @@ void FrameGraphCompiler::InitializeCompilation() noexcept
 		passRecord.bWritesBackBuffer = false;
 		passRecord.compiledBarriers.clear();
 		passRecord.compiledReleaseBarriers.clear();
-		passRecord.synchronizationDependencies.clear();
 	}
 }
 
