@@ -75,22 +75,30 @@ namespace GltfMeshGeometryExtractor
 	{
 		const auto* positions = attributes.Positions;
 		const auto* coordinates = attributes.TextureCoordinates;
-		const bool bValidPositions = positions && positions->type == cgltf_type_vec3 && positions->count != 0 && positions->count <= (std::numeric_limits<std::uint32_t>::max)();
+		const bool bPositionShape = positions && positions->type == cgltf_type_vec3;
+		const bool bHasVertices = bPositionShape && positions->count != 0;
+		const bool bValidPositions = bHasVertices && positions->count <= (std::numeric_limits<std::uint32_t>::max)();
 		const bool bValidNormals = attributes.Normals && attributes.Normals->type == cgltf_type_vec3;
 		const bool bValidCoordinates = coordinates ? coordinates->type == cgltf_type_vec2 : !bNeedsTextureCoordinates;
 		const bool bValidTangents = !attributes.Tangents || attributes.Tangents->type == cgltf_type_vec4;
-		const bool bValidColors = !attributes.Colors || attributes.Colors->type == cgltf_type_vec3 || attributes.Colors->type == cgltf_type_vec4;
+		const bool bRgbOrNoColors = !attributes.Colors || attributes.Colors->type == cgltf_type_vec3;
+		const bool bValidColors = bRgbOrNoColors || attributes.Colors->type == cgltf_type_vec4;
 		const bool bPrimaryPaired = (attributes.Joints0 == nullptr) == (attributes.Weights0 == nullptr);
 		const bool bSecondaryPaired = (attributes.Joints1 == nullptr) == (attributes.Weights1 == nullptr);
-		const bool bValidShape = bValidPositions && bValidNormals && bValidCoordinates && bValidTangents && bValidColors;
-		if (!bValidShape || !bPrimaryPaired || !bSecondaryPaired)
+		const bool bValidBasis = bValidPositions && bValidNormals;
+		const bool bValidTangentFrame = bValidCoordinates && bValidTangents;
+		const bool bValidVertex = bValidBasis && bValidTangentFrame;
+		const bool bValidShape = bValidVertex && bValidColors;
+		const bool bSkinSetsPaired = bPrimaryPaired && bSecondaryPaired;
+		if (!bValidShape || !bSkinSetsPaired)
 		{
 			throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
 		}
 
 		for (const auto& attribute : std::span(primitive.attributes, primitive.attributes_count))
 		{
-			if (!SupportsAttribute(attribute) || !attribute.data || attribute.data->count != positions->count)
+			const bool bSupportedAccessor = SupportsAttribute(attribute) && attribute.data;
+			if (!bSupportedAccessor || attribute.data->count != positions->count)
 			{
 				throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
 			}
@@ -189,7 +197,8 @@ namespace GltfMeshGeometryExtractor
 		PopulateVertices(attributes, vertexCount, geometry);
 		PopulateIndices(primitive, vertexCount, geometry);
 		const bool bAuthoredTangentsImported = attributes.Tangents != nullptr && TryPopulateAuthoredTangents(*attributes.Tangents, geometry.vertices);
-		if (std::ranges::contains(textures, TextureGroup::NormalMap, &ImportedTextureSource::textureGroup))
+		const auto normalMap = std::ranges::find(textures, TextureGroup::NormalMap, &ImportedTextureSource::textureGroup);
+		if (normalMap != textures.end())
 		{
 			if (bAuthoredTangentsImported && HasValidTangentFrame(geometry.vertices))
 			{

@@ -2,13 +2,15 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/DefaultTexture.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "CookTaskRange.h"
 #include "MaterialCooker.h"
 #include "SourceSceneImporter.h"
 #include "TextureCookRequestList.h"
-#include "Cooking/DefaultTextureCookRequestBuilder.h"
 
+#include <algorithm>
 #include <utility>
 
 struct SceneTextureRequests final
@@ -17,24 +19,44 @@ struct SceneTextureRequests final
 	CookFiles inputs;
 };
 
-static void AppendProjectTextureCookRequests(const std::filesystem::path& projectRoot, TextureCookRequestSet& requests)
+static void RequireDefaultTextureRequests(std::span<const TextureCookRequest> authored)
 {
-	const auto requestPath = projectRoot / "TextureCookRequests.txt";
-	if (!std::filesystem::exists(requestPath))
+	const auto& cookedRoot = Filesystem::GetCookedTextureRootPath();
+	for (const char* path : DefaultTexturePaths)
+	{
+		const auto output = cookedRoot / path;
+		if (std::ranges::find(authored, output, &TextureCookRequest::outputPath) == authored.end())
+		{
+			throw Diagnostics::Error("Engine texture requests are missing a required default: " + output.string());
+		}
+	}
+}
+
+static void AppendAuthoredTextureCookRequests(
+	const std::filesystem::path& sourceRoot, bool bRequireDefaults, CookFiles& inputs, std::uint64_t observedBefore, TextureCookRequestSet& requests)
+{
+	const auto& [requestPath, state] = RecordCookInput(inputs, sourceRoot / "TextureCookRequests.txt", observedBefore);
+	const bool bOptionalMissing = !bRequireDefaults && state.changed == 0;
+	if (bOptionalMissing && !std::filesystem::exists(requestPath))
 	{
 		return;
 	}
 
 	const auto& cookedRoot = Filesystem::GetCookedTextureRootPath();
-	for (TextureCookRequest& request : LoadTextureCookRequestList(requestPath))
+	auto authored = LoadTextureCookRequestList(requestPath);
+	for (TextureCookRequest& request : authored)
 	{
-		request.sourcePath = projectRoot / request.sourcePath;
+		request.sourcePath = sourceRoot / request.sourcePath;
 		request.outputPath = cookedRoot / request.outputPath;
-		if (!Paths::IsUnderRoot(request.sourcePath, projectRoot) || !Paths::IsUnderRoot(request.outputPath, cookedRoot))
+		if (!Paths::IsUnderRoot(request.sourcePath, sourceRoot) || !Paths::IsUnderRoot(request.outputPath, cookedRoot))
 		{
-			throw Diagnostics::Error("Texture request paths must stay under the project and cooked texture roots: " + requestPath.string());
+			throw Diagnostics::Error("Texture request paths must stay under the source and cooked texture roots: " + requestPath.string());
 		}
 		requests.Add(request);
+	}
+	if (bRequireDefaults)
+	{
+		RequireDefaultTextureRequests(authored);
 	}
 }
 
@@ -43,7 +65,8 @@ ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan)
 	TextureCookRequestSet requestSet;
 	std::vector<SceneTextureRequests> scenes(plan.sceneEntries.size());
 	auto inputs = plan.inputs;
-	RecordCookInput(inputs, plan.projectRoot / "TextureCookRequests.txt", plan.observedBefore);
+	AppendAuthoredTextureCookRequests(Filesystem::GetEnginePath(), true, inputs, plan.observedBefore, requestSet);
+	AppendAuthoredTextureCookRequests(plan.projectRoot, false, inputs, plan.observedBefore, requestSet);
 	Cooking::RunCookRange(
 		"Scenes scanned for textures",
 		scenes.size(),
@@ -65,7 +88,5 @@ ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan)
 		inputs.merge(scene.inputs);
 	}
 
-	AppendDefaultTextureCookRequests(requestSet);
-	AppendProjectTextureCookRequests(plan.projectRoot, requestSet);
 	return ShowcaseTextureRequests{requestSet.ReleaseRequests(), std::move(inputs)};
 }

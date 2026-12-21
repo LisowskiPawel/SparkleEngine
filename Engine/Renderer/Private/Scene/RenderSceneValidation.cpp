@@ -33,7 +33,8 @@ bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const R
 	for (const RenderJointMatrixRange& range : delta.JointMatrixRanges)
 	{
 		const auto end = std::uint64_t{range.JointMatrixOffset} + range.JointMatrixCount;
-		if (!range.Object.IsValid() || !IsObjectAvailable(range.Object, delta) || end > dynamic.JointMatrices.size())
+		const bool bValidObject = range.Object.IsValid() && IsObjectAvailable(range.Object, delta);
+		if (!bValidObject || end > dynamic.JointMatrices.size())
 		{
 			return false;
 		}
@@ -80,7 +81,9 @@ bool RenderScene::ValidateDelta(const RenderSceneDelta& delta) const
 		return delta.MaterialUpdates.empty();
 	}
 
-	if (delta.Materials || !delta.InstanceGroups.empty() || !delta.JointMatrixRanges.empty() || !delta.Creates.empty())
+	const bool bHasSceneResources = delta.Materials || !delta.InstanceGroups.empty();
+	const bool bHasLayout = !delta.JointMatrixRanges.empty() || !delta.Creates.empty();
+	if (bHasSceneResources || bHasLayout)
 	{
 		return false;
 	}
