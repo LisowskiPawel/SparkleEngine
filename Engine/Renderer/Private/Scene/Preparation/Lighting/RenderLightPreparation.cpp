@@ -11,49 +11,58 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderLightPreparationLogger, "Renderer.RenderLightPreparation");
 
-static DirectionalLight PrepareDirectional(const SceneLightDesc& light, const SceneDirectionalLightDesc& directional) noexcept
+static DirectionalLightGpuData PrepareDirectional(const SceneLightDesc& light, const SceneDirectionalLightDesc& directional) noexcept
 {
-	return DirectionalLight{directional.direction, directional.illuminance, light.common.color, directional.angularSizeRadians, directional.bCastShadow};
+	return {
+		.Direction = directional.direction,
+		.Illuminance = directional.illuminance,
+		.Color = light.common.color,
+		.AngularSizeRadians = directional.angularSizeRadians,
+		.CastShadow = directional.bCastShadow ? 1u : 0u
+	};
 }
 
-static PointLight PreparePoint(const SceneLightDesc& light, const PointLightDesc& point, const DirectX::XMFLOAT3& position) noexcept
+static PointLightGpuData PreparePoint(const SceneLightDesc& light, const PointLightDesc& point, const DirectX::XMFLOAT3& position) noexcept
 {
-	return PointLight{
-	    .position = position,
-	    .range = point.range,
-	    .color = light.common.color,
-	    .luminousIntensity = point.luminousIntensity,
-	    .radius = point.radius,
-	    .distanceAttenuationCoefficients = point.distanceAttenuationCoefficients,
-	    .bCastShadow = point.bCastShadow};
+	return {
+		.Position = position,
+		.Range = point.range,
+		.Color = light.common.color,
+		.LuminousIntensity = point.luminousIntensity,
+		.DistanceAttenuationCoefficients = point.distanceAttenuationCoefficients,
+		.Radius = point.radius,
+		.CastShadow = point.bCastShadow ? 1u : 0u
+	};
 }
 
-static SpotLight PrepareSpot(const SceneLightDesc& light, const SpotLightDesc& spot, const DirectX::XMFLOAT3& position) noexcept
+static SpotLightGpuData PrepareSpot(const SceneLightDesc& light, const SpotLightDesc& spot, const DirectX::XMFLOAT3& position) noexcept
 {
-	return SpotLight{
-	    .position = position,
-	    .range = spot.range,
-	    .radius = spot.radius,
-	    .direction = spot.direction,
-	    .innerAngleCosine = std::cos(spot.innerAngleRadians),
-	    .color = light.common.color,
-	    .luminousIntensity = spot.luminousIntensity,
-	    .outerAngleCosine = std::cos(spot.outerAngleRadians),
-	    .distanceAttenuationCoefficients = spot.distanceAttenuationCoefficients,
-	    .bCastShadow = spot.bCastShadow};
+	return {
+		.Position = position,
+		.Range = spot.range,
+		.Direction = spot.direction,
+		.InnerAngleCosine = std::cos(spot.innerAngleRadians),
+		.Color = light.common.color,
+		.LuminousIntensity = spot.luminousIntensity,
+		.DistanceAttenuationCoefficients = spot.distanceAttenuationCoefficients,
+		.Radius = spot.radius,
+		.OuterAngleCosine = std::cos(spot.outerAngleRadians),
+		.CastShadow = spot.bCastShadow ? 1u : 0u
+	};
 }
 
-static RectLight PrepareRect(const SceneLightDesc& light, const RectLightDesc& rect, const DirectX::XMFLOAT3& position) noexcept
+static RectLightGpuData PrepareRect(const SceneLightDesc& light, const RectLightDesc& rect, const DirectX::XMFLOAT3& position) noexcept
 {
-	return RectLight{
-	    .position = position,
-	    .width = rect.width,
-	    .direction = rect.direction,
-	    .height = rect.height,
-	    .tangent = rect.tangent,
-	    .luminance = rect.luminance,
-	    .color = light.common.color,
-	    .bCastShadow = rect.bCastShadow};
+	return {
+		.Position = position,
+		.Width = rect.width,
+		.Direction = rect.direction,
+		.Height = rect.height,
+		.Tangent = rect.tangent,
+		.Luminance = rect.luminance,
+		.Color = light.common.color,
+		.CastShadow = rect.bCastShadow ? 1u : 0u
+	};
 }
 
 void PrepareRenderLights(std::span<const RenderLightData> inputs, std::span<PreparedRenderLight> outputs) noexcept
@@ -103,19 +112,19 @@ void CommitPreparedRenderLights(std::span<const PreparedRenderLight> lights, Pre
 		std::visit(
 		    [&]<typename TLight>(const TLight& value)
 		    {
-			    if constexpr (std::is_same_v<TLight, DirectionalLight>)
+			    if constexpr (std::is_same_v<TLight, DirectionalLightGpuData>)
 			    {
 				    preparedScene.directionalLights.Add(light.Object, value);
 			    }
-			    else if constexpr (std::is_same_v<TLight, PointLight>)
+			    else if constexpr (std::is_same_v<TLight, PointLightGpuData>)
 			    {
 				    preparedScene.pointLights.Add(light.Object, value);
 			    }
-			    else if constexpr (std::is_same_v<TLight, SpotLight>)
+			    else if constexpr (std::is_same_v<TLight, SpotLightGpuData>)
 			    {
 				    preparedScene.spotLights.Add(light.Object, value);
 			    }
-			    else if constexpr (std::is_same_v<TLight, RectLight>)
+			    else if constexpr (std::is_same_v<TLight, RectLightGpuData>)
 			    {
 				    preparedScene.rectLights.Add(light.Object, value);
 			    }

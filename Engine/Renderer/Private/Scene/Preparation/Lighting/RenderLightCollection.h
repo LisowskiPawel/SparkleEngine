@@ -3,6 +3,7 @@
 #include "Rendering/RenderObjectId.h"
 
 #include <cstddef>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,7 @@ public:
 		m_lights.push_back(std::move(light));
 	}
 
+	std::span<const TLight> GetShaderRows() const noexcept { return m_lights; }
 	std::size_t size() const noexcept { return m_lights.size(); }
 
 	const TLight& operator[](std::size_t index) const noexcept { return m_lights[index]; }

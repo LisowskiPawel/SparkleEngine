@@ -1,9 +1,6 @@
 #pragma once
 
-#include "Scene/Lighting/DirectionalLight.h"
-#include "Scene/Lighting/PointLight.h"
-#include "Scene/Lighting/RectLight.h"
-#include "Scene/Lighting/SpotLight.h"
+#include "ShaderData/LightGpuData.h"
 #include "Scene/Materials/MaterialData.h"
 #include "Scene/Preparation/Lighting/RenderLightCollection.h"
 #include "Scene/Preparation/Geometry/RenderPrimitivePreparation.h"
@@ -33,10 +30,10 @@ struct PreparedRenderScene final
 {
 	std::uint64_t structuralRevision = 0;
 	std::uint64_t materialRevision = 0;
-	RenderLightCollection<DirectionalLight> directionalLights;
-	RenderLightCollection<PointLight> pointLights;
-	RenderLightCollection<SpotLight> spotLights;
-	RenderLightCollection<RectLight> rectLights;
+	RenderLightCollection<DirectionalLightGpuData> directionalLights;
+	RenderLightCollection<PointLightGpuData> pointLights;
+	RenderLightCollection<SpotLightGpuData> spotLights;
+	RenderLightCollection<RectLightGpuData> rectLights;
 	RenderSkyData sky;
 	std::vector<PreparedRenderPrimitive> primitives;
 	std::vector<DirectX::XMFLOAT4X4> jointMatrices;

@@ -13,52 +13,6 @@ template <typename TRange> static std::uint64_t AppendCount(std::uint64_t hash, 
 	return Hash::ContinueFnv1a64Value(hash, static_cast<std::uint64_t>(values.size()));
 }
 
-static std::uint64_t AppendLightState(std::uint64_t hash, const DirectionalLight& light) noexcept
-{
-	hash = LightingStateHash::AppendFloat3(hash, light.direction);
-	hash = Hash::ContinueFnv1a64Value(hash, light.illuminance);
-	hash = LightingStateHash::AppendFloat3(hash, light.color);
-	hash = Hash::ContinueFnv1a64Value(hash, light.angularSizeRadians);
-	return LightingStateHash::AppendBool(hash, light.bCastShadow);
-}
-
-static std::uint64_t AppendLightState(std::uint64_t hash, const PointLight& light) noexcept
-{
-	hash = LightingStateHash::AppendFloat3(hash, light.position);
-	hash = Hash::ContinueFnv1a64Value(hash, light.range);
-	hash = LightingStateHash::AppendFloat3(hash, light.color);
-	hash = Hash::ContinueFnv1a64Value(hash, light.luminousIntensity);
-	hash = Hash::ContinueFnv1a64Value(hash, light.radius);
-	hash = LightingStateHash::AppendFloat3(hash, light.distanceAttenuationCoefficients);
-	return LightingStateHash::AppendBool(hash, light.bCastShadow);
-}
-
-static std::uint64_t AppendLightState(std::uint64_t hash, const SpotLight& light) noexcept
-{
-	hash = LightingStateHash::AppendFloat3(hash, light.position);
-	hash = Hash::ContinueFnv1a64Value(hash, light.range);
-	hash = Hash::ContinueFnv1a64Value(hash, light.radius);
-	hash = LightingStateHash::AppendFloat3(hash, light.direction);
-	hash = Hash::ContinueFnv1a64Value(hash, light.innerAngleCosine);
-	hash = LightingStateHash::AppendFloat3(hash, light.color);
-	hash = Hash::ContinueFnv1a64Value(hash, light.luminousIntensity);
-	hash = Hash::ContinueFnv1a64Value(hash, light.outerAngleCosine);
-	hash = LightingStateHash::AppendFloat3(hash, light.distanceAttenuationCoefficients);
-	return LightingStateHash::AppendBool(hash, light.bCastShadow);
-}
-
-static std::uint64_t AppendLightState(std::uint64_t hash, const RectLight& light) noexcept
-{
-	hash = LightingStateHash::AppendFloat3(hash, light.position);
-	hash = Hash::ContinueFnv1a64Value(hash, light.width);
-	hash = LightingStateHash::AppendFloat3(hash, light.direction);
-	hash = Hash::ContinueFnv1a64Value(hash, light.height);
-	hash = LightingStateHash::AppendFloat3(hash, light.tangent);
-	hash = Hash::ContinueFnv1a64Value(hash, light.luminance);
-	hash = LightingStateHash::AppendFloat3(hash, light.color);
-	return LightingStateHash::AppendBool(hash, light.bCastShadow);
-}
-
 template <typename TLight> static std::uint64_t AppendLightsState(std::uint64_t hash, const RenderLightCollection<TLight>& lights) noexcept
 {
 	hash = Hash::ContinueFnv1a64Value(hash, static_cast<std::uint64_t>(lights.size()));
@@ -67,7 +21,7 @@ template <typename TLight> static std::uint64_t AppendLightsState(std::uint64_t 
 		const RenderObjectId object = lights.GetObject(index);
 		hash = Hash::ContinueFnv1a64Value(hash, object.GetValue());
 		hash = Hash::ContinueFnv1a64Value(hash, object.GetGeneration());
-		hash = AppendLightState(hash, lights[index]);
+		hash = Hash::ContinueFnv1a64Value(hash, lights[index]);
 	}
 	return hash;
 }

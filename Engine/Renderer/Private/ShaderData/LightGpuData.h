@@ -71,6 +71,11 @@ struct RectLightGpuData
 	std::uint32_t CastShadow = 1u;
 };
 
+// Preparation hashes these packed rows and uploads the same bytes. Padding fields are initialized to zero.
+static_assert(sizeof(DirectX::XMFLOAT3) == 12);
+static_assert(offsetof(DirectionalLightGpuData, Padding) == 36);
+static_assert(offsetof(PointLightGpuData, Padding) == 52);
+static_assert(offsetof(SpotLightGpuData, Padding) == 72);
 static_assert(sizeof(DirectionalLightGpuData) == 48, "Directional light GPU data must be 48 bytes");
 static_assert(offsetof(DirectionalLightGpuData, Direction) == 0, "DirectionalLightGpuData::Direction must start at c0.xyz");
 static_assert(offsetof(DirectionalLightGpuData, Illuminance) == 12, "DirectionalLightGpuData::Illuminance must be at c0.w");

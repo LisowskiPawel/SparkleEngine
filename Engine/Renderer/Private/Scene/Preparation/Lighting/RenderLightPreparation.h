@@ -1,9 +1,6 @@
 #pragma once
 
-#include "Scene/Lighting/DirectionalLight.h"
-#include "Scene/Lighting/PointLight.h"
-#include "Scene/Lighting/RectLight.h"
-#include "Scene/Lighting/SpotLight.h"
+#include "ShaderData/LightGpuData.h"
 #include "Rendering/RenderSceneDynamicData.h"
 
 #include <variant>
@@ -14,7 +11,7 @@ struct PreparedRenderScene;
 struct PreparedRenderLight final
 {
 	RenderObjectId Object;
-	std::variant<std::monostate, DirectionalLight, PointLight, SpotLight, RectLight> Payload;
+	std::variant<std::monostate, DirectionalLightGpuData, PointLightGpuData, SpotLightGpuData, RectLightGpuData> Payload;
 };
 
 void PrepareRenderLights(std::span<const RenderLightData> inputs, std::span<PreparedRenderLight> outputs) noexcept;

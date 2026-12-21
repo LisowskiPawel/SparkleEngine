@@ -3,11 +3,11 @@
 #include "RHI/Public/Frame/RhiFrameConstants.h"
 #include "Scene/GpuScene/PersistentStructuredBuffer.h"
 #include "Scene/GpuScene/RenderSceneGpuBindings.h"
-#include "Scene/GpuScene/Lighting/RenderGpuLightingPayloadBuilder.h"
 
 #include <array>
 
 class RhiResourceService;
+struct PreparedRenderScene;
 
 class RenderGpuLighting final
 {
@@ -26,6 +26,5 @@ private:
 	};
 
 	RhiResourceService& m_resourceService;
-	RenderGpuLightingPayloads m_payloads;
 	std::array<FrameStorage, RhiFrameConstants::MaxFrameSlotCount> m_frames;
 };

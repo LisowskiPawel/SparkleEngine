@@ -2,20 +2,9 @@
 
 #include "RayTracing/RayTracingHitData.h"
 #include "ShaderData/MeshInstanceShaderData.h"
-#include "ShaderData/LightGpuData.h"
-#include "ShaderData/SceneLightingUniformData.h"
 
 #include <cstdint>
 #include <vector>
-
-struct RenderGpuLightingPayloads final
-{
-	SceneLightingUniformData Uniform = {};
-	std::vector<DirectionalLightGpuData> DirectionalLights;
-	std::vector<PointLightGpuData> PointLights;
-	std::vector<SpotLightGpuData> SpotLights;
-	std::vector<RectLightGpuData> RectLights;
-};
 
 struct RenderGpuGeometryPayloads final
 {
