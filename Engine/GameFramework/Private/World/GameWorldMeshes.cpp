@@ -1,10 +1,19 @@
 #include "World/GameWorldState.h"
 
+#include <algorithm>
+
 namespace ECS
 {
-	void GameWorldState::AddMesh(SceneMeshInstanceData&& instance)
+	void GameWorldState::AddMesh(SceneMeshInstanceData&& instance, std::uint32_t sceneIdentity)
 	{
 		instance.View.Entity = CreateEntity();
+		instance.View.Material = m_resources.BindMaterial(instance.View.Material, sceneIdentity);
+		const auto meshResource = &Assets::CookedSceneMaterialVariantMappingRecord::meshAssetIndex;
+		if (std::ranges::binary_search(m_variantMappings, instance.Binding.MeshResourceIndex, {}, meshResource))
+		{
+			const auto slot = static_cast<std::uint32_t>(m_meshBindings.size());
+			m_variantMeshes.push_back({.Slot = slot, .BaseMaterial = instance.View.Material});
+		}
 		m_meshes.Add(std::move(instance.View));
 		m_meshBindings.push_back(instance.Binding);
 		m_meshFrame.emplace_back();

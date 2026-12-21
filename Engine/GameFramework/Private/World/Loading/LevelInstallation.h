@@ -9,12 +9,10 @@ namespace ECS
 	class GameWorldState;
 }
 
-struct LevelResources;
-
 class LevelInstallation final
 {
 public:
-	LevelInstallation(Assets::SceneLoadPackage&& package, LevelResources& resources);
+	LevelInstallation(Assets::SceneLoadPackage&& package, ECS::GameWorldState& state);
 	bool Advance(ECS::GameWorldState& state, std::uint32_t sceneIdentity);
 
 private:

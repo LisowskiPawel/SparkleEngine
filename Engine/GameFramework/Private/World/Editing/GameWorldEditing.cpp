@@ -38,20 +38,20 @@ namespace ECS
 		}
 
 		using Assets::CookedSceneMaterialVariantMappingRecord;
-		for (std::size_t slot = 0; slot < m_variantBaseMaterials.size(); ++slot)
+		for (const auto& mesh : m_variantMeshes)
 		{
-			const auto& binding = m_meshBindings[slot];
+			const auto& binding = m_meshBindings[mesh.Slot];
 			const auto mappings = std::ranges::equal_range(m_variantMappings, binding.MeshResourceIndex, {}, &CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
 			const auto reverseMappings = std::views::reverse(mappings);
 			const auto match = std::ranges::find(reverseMappings, index, &CookedSceneMaterialVariantMappingRecord::variantIndex);
-			MaterialHandle material = m_variantBaseMaterials[slot];
+			MaterialHandle material = mesh.BaseMaterial;
 			if (match != reverseMappings.end())
 			{
 				material = MaterialHandle(match->materialAssetIndex, material.GetGeneration());
 			}
-			if (m_meshes.GetComponents()[slot].Material != material)
+			if (m_meshes.GetComponents()[mesh.Slot].Material != material)
 			{
-				m_meshes.EditAt(slot).Material = material;
+				m_meshes.EditAt(mesh.Slot).Material = material;
 			}
 		}
 		m_activeMaterialVariant = index;

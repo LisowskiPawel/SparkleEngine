@@ -23,7 +23,7 @@ void GameWorld::BeginLevelInstallation(Assets::SceneLoadPackage&& package)
 		throw Diagnostics::Error("Level identity exceeds the render handle range.");
 	}
 	auto state = std::make_unique<ECS::GameWorldState>();
-	state->m_installation = std::make_unique<LevelInstallation>(std::move(package), state->m_resources);
+	state->m_installation = std::make_unique<LevelInstallation>(std::move(package), *state);
 	m_state = std::move(state);
 }
 

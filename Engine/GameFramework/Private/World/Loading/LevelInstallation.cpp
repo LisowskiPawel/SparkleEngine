@@ -1,16 +1,17 @@
 #include "World/Loading/LevelInstallation.h"
 
 #include "World/GameWorldState.h"
-#include "World/Resources/LevelResources.h"
 
 #include <chrono>
 #include <utility>
 
-LevelInstallation::LevelInstallation(Assets::SceneLoadPackage&& package, LevelResources& resources) :
+LevelInstallation::LevelInstallation(Assets::SceneLoadPackage&& package, ECS::GameWorldState& state) :
 	m_package(std::move(package))
 {
+	auto& resources = state.m_resources;
 	resources.Meshes = std::move(m_package.meshResources);
 	resources.LoadMaterials(std::move(m_package.materials), std::move(m_package.materialSources));
+	state.m_variantMappings = std::move(m_package.materialVariantMappings);
 }
 
 bool LevelInstallation::Advance(ECS::GameWorldState& state, std::uint32_t sceneIdentity)
@@ -31,13 +32,7 @@ bool LevelInstallation::Advance(ECS::GameWorldState& state, std::uint32_t sceneI
 		}
 		else if (m_nextMesh < m_package.meshes.size())
 		{
-			auto& mesh = m_package.meshes[m_nextMesh++];
-			mesh.View.Material = state.m_resources.BindMaterial(mesh.View.Material, sceneIdentity);
-			if (!m_package.materialVariantMappings.empty())
-			{
-				state.m_variantBaseMaterials.push_back(mesh.View.Material);
-			}
-			state.AddMesh(std::move(mesh));
+			state.AddMesh(std::move(m_package.meshes[m_nextMesh++]), sceneIdentity);
 		}
 		else if (m_nextCamera < m_package.cameras.size())
 		{
@@ -66,7 +61,6 @@ void LevelInstallation::Finish(ECS::GameWorldState& state, std::uint32_t sceneId
 		std::move(m_package.skeletons),
 		sceneIdentity);
 	state.m_meshInstanceGroups = std::move(m_package.meshInstanceGroups);
-	state.m_variantMappings = std::move(m_package.materialVariantMappings);
 	if (!m_package.materialVariantNames.empty())
 	{
 		state.m_materialVariantNames = std::make_shared<const std::vector<std::string>>(std::move(m_package.materialVariantNames));

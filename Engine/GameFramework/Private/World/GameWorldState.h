@@ -53,10 +53,16 @@ namespace ECS
 			bool bPendingUpdate = true;
 		};
 
+		struct VariantMesh final
+		{
+			std::uint32_t Slot;
+			MaterialHandle BaseMaterial;
+		};
+
 		EntityId CreateEntity();
 		void AddCamera(SceneCameraEntry&& entry, bool bActive);
 		void AddLight(SceneLightDesc&& desc);
-		void AddMesh(SceneMeshInstanceData&& instance);
+		void AddMesh(SceneMeshInstanceData&& instance, std::uint32_t sceneIdentity);
 
 		bool ApplyCommand(SetActiveCameraCommand command);
 		bool ApplyCommand(const SetCameraDescriptionCommand& command);
@@ -76,7 +82,7 @@ namespace ECS
 		std::shared_ptr<const std::vector<std::string>> m_materialVariantNames;
 		MaterialVariantIndex m_activeMaterialVariant = kInvalidMaterialVariantIndex;
 		std::vector<Assets::CookedSceneMaterialVariantMappingRecord> m_variantMappings;
-		std::vector<MaterialHandle> m_variantBaseMaterials;
+		std::vector<VariantMesh> m_variantMeshes;
 		std::unique_ptr<LevelInstallation> m_installation;
 		AnimationEvaluationStorage m_animationEvaluation;
 		std::vector<MeshInstance> m_meshBindings;

@@ -1,19 +1,26 @@
-#include "PCH.h"
 #include "Scene/RenderScene.h"
 
-#include <algorithm>
-
-bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const RenderSceneDelta& delta) const
+bool RenderScene::AdmitOrderedObject(RenderObjectId object, const RenderSceneDelta& delta, std::uint32_t& nextObjectIndex) const noexcept
 {
-	const bool bObjectsOrdered = std::ranges::adjacent_find(dynamic.Objects, std::ranges::greater_equal{}, &RenderObjectDynamicData::Object) == dynamic.Objects.end();
-	if (!bObjectsOrdered)
+	const auto index = object.GetValue();
+	if (!object.IsValid() || index < nextObjectIndex)
 	{
 		return false;
 	}
+	nextObjectIndex = index + 1;
+	if (!delta.bResetScene)
+	{
+		return Find(object) != nullptr;
+	}
+	return index < delta.Creates.size() && delta.Creates[index].Object == object;
+}
 
+bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const RenderSceneDelta& delta) const
+{
+	std::uint32_t nextObjectIndex = 0;
 	for (const RenderObjectDynamicData& primitive : dynamic.Objects)
 	{
-		if (!primitive.Object.IsValid() || !IsObjectAvailable(primitive.Object, delta))
+		if (!AdmitOrderedObject(primitive.Object, delta, nextObjectIndex))
 		{
 			return false;
 		}
@@ -24,16 +31,16 @@ bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const R
 		return dynamic.JointMatrices.size() == m_jointMatrices.size();
 	}
 
-	const auto unorderedRange = std::ranges::adjacent_find(delta.JointMatrixRanges, std::ranges::greater_equal{}, &RenderJointMatrixRange::Object);
-	if (dynamic.Objects.size() != delta.Creates.size() || unorderedRange != delta.JointMatrixRanges.end())
+	if (dynamic.Objects.size() != delta.Creates.size())
 	{
 		return false;
 	}
 
+	nextObjectIndex = 0;
 	for (const RenderJointMatrixRange& range : delta.JointMatrixRanges)
 	{
 		const auto end = std::uint64_t{range.JointMatrixOffset} + range.JointMatrixCount;
-		const bool bValidObject = range.Object.IsValid() && IsObjectAvailable(range.Object, delta);
+		const bool bValidObject = AdmitOrderedObject(range.Object, delta, nextObjectIndex);
 		if (!bValidObject || end > dynamic.JointMatrices.size())
 		{
 			return false;
@@ -45,23 +52,10 @@ bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const R
 
 bool RenderScene::ValidateDelta(const RenderSceneDelta& delta) const
 {
-	if (delta.SceneGeneration == 0 || delta.SequenceNumber == 0)
-	{
-		return false;
-	}
-	if (delta.SceneGeneration < m_sceneGeneration)
-	{
-		return false;
-	}
-	if (delta.SceneGeneration == m_sceneGeneration && delta.SequenceNumber == m_sequenceNumber)
-	{
-		return false;
-	}
-	if (delta.SceneGeneration == m_sceneGeneration && m_sequenceNumber != 0 && delta.SequenceNumber != m_sequenceNumber + 1)
-	{
-		return false;
-	}
-	if (delta.bResetScene != (delta.SceneGeneration > m_sceneGeneration))
+	const bool bValidIdentity = delta.SceneGeneration != 0 && delta.SequenceNumber != 0;
+	const bool bReplacesScene = delta.SceneGeneration > m_sceneGeneration;
+	const bool bCurrentOrNewScene = delta.SceneGeneration >= m_sceneGeneration;
+	if (!bValidIdentity || !bCurrentOrNewScene || delta.bResetScene != bReplacesScene)
 	{
 		return false;
 	}
@@ -83,10 +77,18 @@ bool RenderScene::ValidateDelta(const RenderSceneDelta& delta) const
 
 	const bool bHasSceneResources = delta.Materials || !delta.InstanceGroups.empty();
 	const bool bHasLayout = !delta.JointMatrixRanges.empty() || !delta.Creates.empty();
-	if (bHasSceneResources || bHasLayout)
+	const bool bSequenceSkipped = m_sequenceNumber != 0 && delta.SequenceNumber != m_sequenceNumber + 1;
+	if (bHasSceneResources || bHasLayout || bSequenceSkipped)
 	{
 		return false;
 	}
-	const auto unordered = std::ranges::adjacent_find(delta.MaterialUpdates, std::ranges::greater_equal{}, &RenderMaterialUpdate::Object);
-	return unordered == delta.MaterialUpdates.end() && std::ranges::all_of(delta.MaterialUpdates, [this](const auto& update) { return Find(update.Object) != nullptr; });
+	std::uint32_t nextObjectIndex = 0;
+	for (const RenderMaterialUpdate& update : delta.MaterialUpdates)
+	{
+		if (!AdmitOrderedObject(update.Object, delta, nextObjectIndex))
+		{
+			return false;
+		}
+	}
+	return true;
 }

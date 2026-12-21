@@ -151,16 +151,6 @@ void RenderScene::PublishResources(RenderSceneDelta& delta)
 	}
 }
 
-bool RenderScene::IsObjectAvailable(RenderObjectId primitiveId, const RenderSceneDelta& delta) const noexcept
-{
-	if (!delta.bResetScene)
-	{
-		return Find(primitiveId) != nullptr;
-	}
-	const std::size_t index = primitiveId.GetValue();
-	return index < delta.Creates.size() && delta.Creates[index].Object == primitiveId;
-}
-
 const RenderPrimitive* RenderScene::Find(RenderObjectId primitiveId) const noexcept
 {
 	const std::size_t index = primitiveId.GetValue();

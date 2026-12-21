@@ -75,7 +75,7 @@ private:
 	void ApplyCreates(std::span<RenderObjectCreate> creates);
 	void PublishResources(RenderSceneDelta& delta);
 	void CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives);
-	bool IsObjectAvailable(RenderObjectId primitiveId, const RenderSceneDelta& delta) const noexcept;
+	bool AdmitOrderedObject(RenderObjectId object, const RenderSceneDelta& delta, std::uint32_t& nextObjectIndex) const noexcept;
 	RenderPrimitive* FindMutable(RenderObjectId primitiveId) noexcept;
 
 	struct PreviousWorldTransform final
