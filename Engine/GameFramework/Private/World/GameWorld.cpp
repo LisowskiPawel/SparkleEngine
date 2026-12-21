@@ -4,11 +4,9 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
 #include "GameFramework/Public/Scene/Camera/CameraNavigation.h"
-#include "GameFramework/Public/World/WorldEditCommand.h"
 #include "World/GameWorldState.h"
 #include "World/Extraction/RenderFrameSubmissionExtractor.h"
 #include "Level/LevelWorldProjection.h"
-#include "World/Resources/LevelResources.h"
 
 #include <memory>
 
@@ -38,18 +36,15 @@ void GameWorld::Update(float deltaSeconds, const CameraInputIntent& cameraIntent
 
 LevelDesc GameWorld::CaptureLevelSave(const LevelDesc& document)
 {
-	m_state->PublishReadView();
 	return CaptureLevelWorldState(document, AcquireReadView(), *m_state, m_state->m_resources);
 }
 
 RenderFrameSubmission GameWorld::ExtractRenderFrameSubmission(std::uint64_t frameId)
 {
-	const bool bPublished = HasPublishedLevel();
-	const WorldReadView readView = AcquireReadView();
-	return m_renderFrameSubmissionExtractor->Extract(bPublished ? m_state.get() : nullptr, readView, m_generation, frameId);
+	return m_renderFrameSubmissionExtractor->Extract(HasPublishedLevel() ? m_state.get() : nullptr, m_generation, frameId);
 }
 
-WorldReadView GameWorld::AcquireReadView() const noexcept
+WorldReadView GameWorld::AcquireReadView() const
 {
 	return HasPublishedLevel() ? m_state->AcquireReadView(m_generation) : ECS::GameWorldState::AcquireEmptyReadView(m_generation);
 }

@@ -8,7 +8,7 @@
 
 namespace ECS
 {
-	RenderFrameSubmission RenderFrameSubmissionExtractor::Extract(GameWorldState* state, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId)
+	RenderFrameSubmission RenderFrameSubmissionExtractor::Extract(GameWorldState* state, std::uint64_t sceneGeneration, std::uint64_t frameId)
 	{
 		RenderFrameSubmission submission;
 		auto& delta = submission.Scene.Structural;
@@ -19,23 +19,21 @@ namespace ECS
 		const auto sceneIdentity = static_cast<std::uint32_t>(sceneGeneration);
 		if (state)
 		{
-			submission.Camera = BuildViewCamera(readView);
+			submission.Camera = BuildViewCamera(state->m_cameras.Get(state->m_activeCamera));
 			submission.Scene.Dynamic.JointMatrices = state->m_animationEvaluation.GetJointMatrices();
-			ExtractLights(readView, state->m_meshFrame.size(), sceneIdentity, submission.Scene.Dynamic);
+			ExtractLights(state->m_lights.GetComponents(), state->m_meshFrame.size(), sceneIdentity, submission.Scene.Dynamic);
 			ExtractMeshes(*state, submission.Scene);
 		}
-		PublishSky(readView.GetSkyEnvironment(), delta);
-		if (delta.bResetScene)
+		const std::optional<SceneSkyDesc> emptySky;
+		PublishSky(state ? state->m_skyEnvironment : emptySky, delta);
+		if (state)
 		{
-			delta.Materials = state ? state->m_resources.TakeRenderMaterials(sceneIdentity) : RenderMaterialTable{};
-			if (state)
+			if (delta.bResetScene)
 			{
+				delta.Materials = state->m_resources.TakeRenderMaterials(sceneIdentity);
 				delta.InstanceGroups = std::move(state->m_meshInstanceGroups);
 				delta.JointMatrixRanges = state->m_animationEvaluation.TakeJointMatrixRanges();
 			}
-		}
-		if (state)
-		{
 			CommitMeshPublication(*state, submission.Scene);
 		}
 		m_sequence = delta.SequenceNumber;
@@ -54,9 +52,8 @@ namespace ECS
 		m_publishedSky = sky;
 	}
 
-	RenderViewCameraData RenderFrameSubmissionExtractor::BuildViewCamera(const WorldReadView& readView) noexcept
+	RenderViewCameraData RenderFrameSubmissionExtractor::BuildViewCamera(const WorldCameraReadData* camera) noexcept
 	{
-		const auto* camera = readView.GetActiveCamera();
 		if (!camera)
 		{
 			return {};
@@ -136,9 +133,8 @@ namespace ECS
 		}
 	}
 
-	void RenderFrameSubmissionExtractor::ExtractLights(const WorldReadView& readView, std::size_t meshCount, std::uint32_t generation, RenderSceneDynamicData& dynamic)
+	void RenderFrameSubmissionExtractor::ExtractLights(std::span<const WorldLightReadData> lights, std::size_t meshCount, std::uint32_t generation, RenderSceneDynamicData& dynamic)
 	{
-		const auto lights = readView.GetLights();
 		dynamic.Lights.reserve(lights.size());
 		for (std::size_t index = 0; index < lights.size(); ++index)
 		{

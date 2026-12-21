@@ -5,8 +5,10 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 
-class WorldReadView;
+struct WorldCameraReadData;
+struct WorldLightReadData;
 
 namespace ECS
 {
@@ -15,14 +17,14 @@ namespace ECS
 	class RenderFrameSubmissionExtractor final
 	{
 	public:
-		RenderFrameSubmission Extract(GameWorldState* state, const WorldReadView& readView, std::uint64_t sceneGeneration, std::uint64_t frameId);
+		RenderFrameSubmission Extract(GameWorldState* state, std::uint64_t sceneGeneration, std::uint64_t frameId);
 
 	private:
-		static RenderViewCameraData BuildViewCamera(const WorldReadView& readView) noexcept;
+		static RenderViewCameraData BuildViewCamera(const WorldCameraReadData* camera) noexcept;
 
 		static void ExtractMeshes(const GameWorldState& state, RenderSceneUpdate& scene);
 		static void CommitMeshPublication(GameWorldState& state, const RenderSceneUpdate& scene) noexcept;
-		static void ExtractLights(const WorldReadView& readView, std::size_t meshCount, std::uint32_t generation, RenderSceneDynamicData& dynamic);
+		static void ExtractLights(std::span<const WorldLightReadData> lights, std::size_t meshCount, std::uint32_t generation, RenderSceneDynamicData& dynamic);
 
 		void PublishSky(const std::optional<SceneSkyDesc>& sky, RenderSceneDelta& delta);
 

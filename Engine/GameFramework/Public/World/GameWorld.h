@@ -41,7 +41,8 @@ public:
 
 	void Update(float deltaSeconds, const CameraInputIntent& cameraIntent = {});
 	RenderFrameSubmission ExtractRenderFrameSubmission(std::uint64_t frameId);
-	WorldReadView AcquireReadView() const noexcept;
+	// Acquire on the game thread. The returned view owns its immutable rows.
+	WorldReadView AcquireReadView() const;
 
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 

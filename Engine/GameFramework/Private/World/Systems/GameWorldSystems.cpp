@@ -2,6 +2,7 @@
 
 #include <TaskScheduler.h>
 #include <algorithm>
+#include <atomic>
 
 namespace ECS
 {
@@ -9,12 +10,7 @@ namespace ECS
 	{
 		const float elapsed = (std::max)(0.0f, deltaSeconds);
 		UpdateCamera(intent, navigation, elapsed);
-		if (!RunFrameRanges(scheduler, sceneIdentity, elapsed))
-		{
-			return false;
-		}
-		PublishReadView();
-		return true;
+		return RunFrameRanges(scheduler, sceneIdentity, elapsed);
 	}
 
 	bool GameWorldState::RunFrameRanges(enki::TaskScheduler* scheduler, std::uint32_t sceneIdentity, float elapsed)

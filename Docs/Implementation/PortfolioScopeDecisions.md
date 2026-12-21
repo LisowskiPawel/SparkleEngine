@@ -269,6 +269,9 @@ mutable rows, immutable Editor snapshots, render packets and GPU resources. Keep
 key them by cooked mesh resource. Retain the installed base material of each affected instance for undo and unmapped
 variants. Save the current selection as per-instance material overrides and publish edits through ordinary render
 deltas.
+Build the render submission from the settled game state. Capture an owning Editor view on the game thread when the
+Editor
+or level save needs it.
 Trace the consumer through [RenderFrameSubmission](../../Engine/GameFramework/Public/Rendering/RenderFrameSubmission.h),
 the [render coordinator](../../Engine/Renderer/Private/Concurrency/Coordinator/RenderCoordinator.cpp)
 and [render-scene validation](../../Engine/Renderer/Private/Scene/RenderSceneValidation.cpp).

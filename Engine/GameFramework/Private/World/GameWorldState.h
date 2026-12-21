@@ -11,8 +11,6 @@
 #include "World/Resources/LevelResources.h"
 #include "World/SceneMeshInstanceData.h"
 
-#include <atomic>
-
 class GameWorld;
 class LevelInstallation;
 struct SceneCameraEntry;
@@ -36,8 +34,7 @@ namespace ECS
 
 		bool ApplyEdit(WorldEditPayload payload);
 		bool ExecuteSystems(enki::TaskScheduler* scheduler, std::uint32_t sceneIdentity, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
-		void PublishReadView();
-		WorldReadView AcquireReadView(std::uint64_t generation) const noexcept;
+		WorldReadView AcquireReadView(std::uint64_t generation);
 		static WorldReadView AcquireEmptyReadView(std::uint64_t generation) noexcept;
 
 	private:
@@ -89,7 +86,7 @@ namespace ECS
 		std::vector<MeshFrame> m_meshFrame;
 		std::vector<SceneMeshInstanceGroupKind> m_meshInstanceGroups;
 		std::optional<SceneSkyDesc> m_skyEnvironment;
-		std::atomic<std::shared_ptr<const WorldReadView::Storage>> m_publishedReadView;
+		std::shared_ptr<const WorldReadView::Storage> m_readView;
 		EntityId::Slot m_nextEntitySlot = 0;
 		EntityId m_activeCamera;
 	};
