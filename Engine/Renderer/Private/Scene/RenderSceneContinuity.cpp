@@ -1,6 +1,5 @@
 #include "Scene/RenderScene.h"
 
-#include "Scene/Preparation/Deformation/RenderDeformationPreparation.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 
 #include <algorithm>
@@ -19,26 +18,24 @@ DirectX::XMFLOAT4X4 RenderScene::ResolvePreviousWorldMatrix(const RenderPrimitiv
 	return primitive.Dynamic.WorldMatrix;
 }
 
-std::span<const DirectX::XMFLOAT4X4> RenderScene::FindPreviousJointMatrices(RenderObjectId primitiveId) const noexcept
+std::span<const DirectX::XMFLOAT4X4> RenderScene::FindPreviousJointMatrices(const RenderJointMatrixRange& range) const noexcept
 {
-	const auto range = std::ranges::lower_bound(m_previousJointMatrixRanges, primitiveId, {}, &RenderJointMatrixRange::Object);
-	if (range == m_previousJointMatrixRanges.end() || range->Object != primitiveId)
+	const auto slot = range.Object.GetValue();
+	const bool bWasPrepared = slot < m_previousWorldTransforms.size() && m_previousWorldTransforms[slot].Object == range.Object;
+	if (!bWasPrepared)
 	{
 		return {};
 	}
-	return std::span(m_previousJointMatrices).subspan(range->JointMatrixOffset, range->JointMatrixCount);
+
+	// Joint ranges stay fixed for a scene generation. Repeated preparation uses the current pose as history.
+	const auto& history = m_bCurrentPalettesPrepared ? m_jointMatrices : m_previousJointMatrices;
+	return std::span(history).subspan(range.JointMatrixOffset, range.JointMatrixCount);
 }
 
-void RenderScene::CommitContinuity(const PreparedRenderScene& preparedScene, std::span<const RenderJointMatrixCopyRange> jointRanges)
+void RenderScene::CommitContinuity(const PreparedRenderScene& preparedScene)
 {
 	CommitPreviousWorldTransforms(preparedScene.primitives);
-	m_previousJointMatrices = preparedScene.jointMatrices;
-	m_previousJointMatrixRanges.clear();
-	m_previousJointMatrixRanges.reserve(jointRanges.size());
-	for (const RenderJointMatrixCopyRange& range : jointRanges)
-	{
-		m_previousJointMatrixRanges.push_back({range.Object, range.OutputOffset, static_cast<std::uint32_t>(range.Current.size())});
-	}
+	m_bCurrentPalettesPrepared = true;
 }
 
 void RenderScene::CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives)
@@ -64,6 +61,6 @@ void RenderScene::CommitPreviousWorldTransforms(std::span<const PreparedRenderPr
 void RenderScene::ResetContinuity() noexcept
 {
 	m_previousWorldTransforms.clear();
-	m_previousJointMatrixRanges.clear();
+	m_bCurrentPalettesPrepared = false;
 	m_previousJointMatrices.clear();
 }

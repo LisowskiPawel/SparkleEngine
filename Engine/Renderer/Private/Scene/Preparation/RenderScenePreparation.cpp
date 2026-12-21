@@ -24,7 +24,7 @@ void RenderScenePreparation::Execute(RenderScene& scene, PreparedRenderScene& ou
 		PrepareRenderDeformation(scene, output, m_run.JointMatrixCopyRanges);
 		PrepareRenderSceneRanges(m_scheduler, lights, m_run, output);
 		CommitPreparedRenderLights(m_run.PreparedLights, output);
-		scene.CommitContinuity(output, m_run.JointMatrixCopyRanges);
+		scene.CommitContinuity(output);
 	}
 	catch (...)
 	{

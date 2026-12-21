@@ -90,6 +90,12 @@ void RenderScene::ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept
 		m_primitives[dynamicPrimitive.Object.GetValue()].Dynamic = dynamicPrimitive;
 	}
 	m_lights = std::move(dynamic.Lights);
+	// An update that never reached preparation cannot replace the last prepared pose.
+	if (m_bCurrentPalettesPrepared)
+	{
+		m_previousJointMatrices = std::move(m_jointMatrices);
+		m_bCurrentPalettesPrepared = false;
+	}
 	m_jointMatrices = std::move(dynamic.JointMatrices);
 }
 

@@ -19,7 +19,6 @@ class RenderHardwareInterface;
 class RenderRayTracingScene;
 class TextureCache;
 struct PreparedRenderPrimitive;
-struct RenderJointMatrixCopyRange;
 struct PreparedRenderScene;
 struct RenderSceneGpuBindings;
 struct RenderView;
@@ -39,10 +38,10 @@ public:
 
 	const RenderRayTracingScene& GetRayTracingScene() const noexcept { return *m_renderRayTracingScene; }
 
-	void CommitContinuity(const PreparedRenderScene& preparedScene, std::span<const RenderJointMatrixCopyRange> jointRanges);
+	void CommitContinuity(const PreparedRenderScene& preparedScene);
 	void ResetContinuity() noexcept;
 	DirectX::XMFLOAT4X4 ResolvePreviousWorldMatrix(const RenderPrimitive& primitive) const noexcept;
-	std::span<const DirectX::XMFLOAT4X4> FindPreviousJointMatrices(RenderObjectId primitiveId) const noexcept;
+	std::span<const DirectX::XMFLOAT4X4> FindPreviousJointMatrices(const RenderJointMatrixRange& range) const noexcept;
 	const RenderPrimitive* Find(RenderObjectId primitiveId) const noexcept;
 
 	std::span<const RenderPrimitive> GetPrimitives() const noexcept { return m_primitives; }
@@ -98,8 +97,8 @@ private:
 	std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
 	std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;
 	std::vector<PreviousWorldTransform> m_previousWorldTransforms;
-	std::vector<RenderJointMatrixRange> m_previousJointMatrixRanges;
 	std::vector<DirectX::XMFLOAT4X4> m_previousJointMatrices;
+	bool m_bCurrentPalettesPrepared = false;
 	std::uint64_t m_sceneGeneration = 0;
 	std::uint64_t m_sequenceNumber = 0;
 	std::uint64_t m_structuralRevision = 0;

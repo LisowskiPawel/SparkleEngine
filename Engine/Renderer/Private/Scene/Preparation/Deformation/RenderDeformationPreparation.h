@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Rendering/RenderObjectId.h"
-
 #include <DirectXMath.h>
 
 #include <cstdint>
@@ -13,7 +11,6 @@ class RenderScene;
 
 struct RenderJointMatrixCopyRange final
 {
-	RenderObjectId Object;
 	std::uint32_t OutputOffset = 0u;
 	std::span<const DirectX::XMFLOAT4X4> Current;
 	std::span<const DirectX::XMFLOAT4X4> Previous;

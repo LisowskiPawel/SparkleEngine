@@ -29,7 +29,7 @@ void PrepareRenderDeformation(const RenderScene& scene, PreparedRenderScene& out
 
 		PreparedRenderPrimitive& target = primitives[primitiveIndex];
 		const std::span<const DirectX::XMFLOAT4X4> currentMatrices = jointMatrices.subspan(range.JointMatrixOffset, range.JointMatrixCount);
-		const std::span<const DirectX::XMFLOAT4X4> history = scene.FindPreviousJointMatrices(range.Object);
+		const std::span<const DirectX::XMFLOAT4X4> history = scene.FindPreviousJointMatrices(range);
 		const std::span<const DirectX::XMFLOAT4X4> previousMatrices = history.size() == currentMatrices.size() ? history : currentMatrices;
 
 		if (currentMatrices.size() > (std::numeric_limits<std::uint32_t>::max)() - jointMatrixCount)
@@ -39,7 +39,7 @@ void PrepareRenderDeformation(const RenderScene& scene, PreparedRenderScene& out
 		target.Draw.Skinning.JointMatrixOffset = static_cast<std::uint32_t>(jointMatrixCount);
 
 		ranges.push_back(
-			RenderJointMatrixCopyRange{.Object = range.Object, .OutputOffset = static_cast<std::uint32_t>(jointMatrixCount), .Current = currentMatrices, .Previous = previousMatrices});
+			RenderJointMatrixCopyRange{.OutputOffset = static_cast<std::uint32_t>(jointMatrixCount), .Current = currentMatrices, .Previous = previousMatrices});
 
 		jointMatrixCount += currentMatrices.size();
 	}
