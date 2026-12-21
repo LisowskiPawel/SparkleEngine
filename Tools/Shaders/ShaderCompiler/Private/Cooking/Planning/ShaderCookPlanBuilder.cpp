@@ -77,8 +77,8 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, ShaderCookPipel
 	const auto selected = [&](std::size_t index)
 	{
 		const auto& shader = plan.catalog[index];
-		const bool bNameMatches = !bNamedSelection || shader.shaderName == settings.shaderId;
-		const bool bChangeMatches = !bChangedSelection || affected.contains(shader.shaderTypeId);
+		const bool bNameMatches = !bNamedSelection || shader.Registration.ShaderName == settings.shaderId;
+		const bool bChangeMatches = !bChangedSelection || affected.contains(shader.Registration.TypeId);
 		return bNameMatches && bChangeMatches;
 	};
 	auto selectedShaders = std::views::iota(std::size_t{0}, plan.catalog.size()) | std::views::filter(selected);
@@ -100,7 +100,7 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, ShaderCookPipel
 	{
 		const ShaderContract& shader = plan.catalog[shaderIndex];
 		auto record = jobBuilder.AppendJobs(settings, shader, compilerVersion, plan);
-		plan.dependencyManifest.Replace(shader.shaderTypeId, std::move(record));
+		plan.dependencyManifest.Replace(shader.Registration.TypeId, std::move(record));
 	}
 }
 

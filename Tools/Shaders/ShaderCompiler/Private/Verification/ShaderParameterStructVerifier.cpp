@@ -188,7 +188,7 @@ void VerifyCookedShaderParameters(const ShaderCompileJob& job, const ShaderRefle
 		return;
 	}
 
-	const bool bLibrary = IsRayTracingShaderStage(job.Request.Shader.stage);
+	const bool bLibrary = IsRayTracingShaderStage(job.Request.Shader.Registration.Stage);
 	const auto mismatch = FindShaderParameterMismatch(*job.Request.Shader.parameterStruct, reflection, bLibrary);
 	if (mismatch)
 	{

@@ -5,7 +5,7 @@
 #include "/Engine/Material/MaterialAlpha.hlsli"
 #include "/Engine/RayTracing/RayTracingHitData.hlsli"
 
-Texture2D MaterialTextureTable[4096] : register(t0, space1);
+Texture2D MaterialTextureTable[MaterialTextureTableFixedCapacity] : register(t0, space1);
 
 float4 SampleRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv)
 {

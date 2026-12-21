@@ -1,6 +1,5 @@
 #include "Viewport/ViewportViewModeMenu.h"
 
-#include "Renderer/Public/Viewport/RenderViewMode.h"
 #include "Icons/EditorGlyphs.h"
 
 #include <imgui.h>

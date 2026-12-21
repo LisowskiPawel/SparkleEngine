@@ -75,27 +75,29 @@ namespace ShaderArtifactWriter
 	{
 		const ShaderCompileRequest& request = job.Request;
 		const ShaderContract& shader = request.Shader;
-		if (request.VirtualSourcePath != shader.sourcePath)
+		const auto& registration = shader.Registration;
+		const auto& rayTracing = registration.RayTracing;
+		if (request.VirtualSourcePath != registration.SourcePath)
 		{
-			throw Diagnostics::Error(std::format("Compiled shader product for '{}' does not match its catalog source.", shader.shaderName));
+			throw Diagnostics::Error(std::format("Compiled shader product for '{}' does not match its catalog source.", registration.ShaderName));
 		}
 		GlobalShaderMapEntry entry{};
-		entry.ShaderType = shader.shaderTypeId;
+		entry.ShaderType = registration.TypeId;
 		entry.Target = request.Target;
-		entry.Stage = shader.stage;
+		entry.Stage = registration.Stage;
 		entry.BinaryFormat = GetShaderBinaryFormat(request.Target);
-		entry.Features = shader.features;
-		entry.RayPayloadSizeInBytes = shader.rayTracing.PayloadSizeInBytes;
-		entry.RayAttributeSizeInBytes = shader.rayTracing.AttributeSizeInBytes;
-		entry.MinimumRayRecursionDepth = shader.rayTracing.MinimumRecursionDepth;
-		entry.LocalRecordSizeInBytes = shader.rayTracing.LocalRecordSizeInBytes;
-		entry.LocalRecordSignature = shader.rayTracing.LocalRecordSignature;
+		entry.Features = registration.Features;
+		entry.RayPayloadSizeInBytes = rayTracing.PayloadSizeInBytes;
+		entry.RayAttributeSizeInBytes = rayTracing.AttributeSizeInBytes;
+		entry.MinimumRayRecursionDepth = rayTracing.MinimumRecursionDepth;
+		entry.LocalRecordSizeInBytes = rayTracing.LocalRecordSizeInBytes;
+		entry.LocalRecordSignature = rayTracing.LocalRecordSignature;
 		entry.CodeHash = Hash::Fnv1a64(result.Bytecode.data(), result.Bytecode.size());
 		entry.ParameterSignature = BuildShaderParameterSignature(shader.parameterLayout);
 		entry.CompileInputHash = job.InputHash;
 		entry.BackendVersion = job.BackendVersion;
-		entry.ShaderName = tables.AddString(shader.shaderName);
-		entry.EntryPoint = tables.AddString(request.Shader.entryPoint);
+		entry.ShaderName = tables.AddString(registration.ShaderName);
+		entry.EntryPoint = tables.AddString(registration.EntryPoint);
 		entry.BackendName = tables.AddString(kShaderCompilerName);
 		entry.CodegenTarget = tables.AddString(GetShaderTargetName(request.Target));
 		AppendEntry(tables, entry, {result.Bytecode.data(), result.Bytecode.size()});
@@ -136,7 +138,7 @@ namespace ShaderArtifactWriter
 		for (std::size_t index = 0; index < plan.jobs.size(); ++index)
 		{
 			const ShaderCompileRequest& request = plan.jobs[index].Request;
-			const auto key = std::pair{request.Shader.shaderTypeId, request.Target};
+			const auto key = std::pair{request.Shader.Registration.TypeId, request.Target};
 			if (!entries.try_emplace(key, EntrySource{.JobIndex = index}).second)
 			{
 				throw Diagnostics::Error("Global shader map production contains a duplicate logical key.");
@@ -144,7 +146,7 @@ namespace ShaderArtifactWriter
 		}
 		for (const GlobalShaderMapEntry& entry : map.GetEntries())
 		{
-			if (std::ranges::binary_search(plan.catalog, entry.ShaderType, {}, &ShaderContract::shaderTypeId))
+			if (std::ranges::binary_search(plan.catalog, entry.ShaderType, {}, &ShaderContract::GetTypeId))
 			{
 				entries.try_emplace(std::pair{entry.ShaderType, entry.Target}, EntrySource{.Accepted = &entry});
 			}

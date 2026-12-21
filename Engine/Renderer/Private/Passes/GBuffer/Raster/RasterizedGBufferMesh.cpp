@@ -10,7 +10,6 @@
 #include "RHI/Public/Samplers/RhiSamplerDesc.h"
 #include "Scene/Materials/MaterialEmissionControls.h"
 #include "View/RenderView.h"
-#include "Passes/Visualization/GpuSceneVisualization.h"
 
 #include <cstdint>
 #include <utility>
@@ -39,7 +38,7 @@ static auto& BuildGBufferRasterParameters(FrameGraphBuilder& builder, const Rend
 	parameters->Shader.Vertex.PreviousJointMatrices = externalResources.Scene.Geometry.PreviousJointMatrices;
 	parameters->Shader.Pixel.SceneMaterials = externalResources.Scene.Materials;
 	parameters->Shader.Pixel.SamplerAniso16xWrap = RhiSamplerDesc{.MaxAnisotropy = RhiSamplerAnisotropy::X16};
-	parameters->Shader.Pixel.GBufferWriteInstanceIdentity = IsGpuSceneVisualizationActive(frame.View.viewMode) ? 1u : 0u;
+	parameters->Shader.Pixel.GBufferWriteInstanceIdentity = frame.View.viewMode == RenderViewMode::GpuSceneInstances ? 1u : 0u;
 	parameters->Shader.Pixel.EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
 
 	parameters->Shader.Vertex.ViewCamera = frame.View.cameraUniform;

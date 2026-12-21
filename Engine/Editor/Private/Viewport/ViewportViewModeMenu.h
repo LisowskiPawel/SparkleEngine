@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Renderer/Public/Viewport/RenderViewMode.h"
+#include "Assets/Shaders/Resources/RenderViewModeConstants.hlsli"
 
 #include <optional>
 

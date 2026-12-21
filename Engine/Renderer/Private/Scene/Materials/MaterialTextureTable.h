@@ -19,14 +19,8 @@ public:
 
 	MaterialTextureTable(const MaterialTextureTable&) = delete;
 	MaterialTextureTable& operator=(const MaterialTextureTable&) = delete;
-	MaterialTextureTable(MaterialTextureTable&&) noexcept;
-	MaterialTextureTable& operator=(MaterialTextureTable&&) noexcept;
-
-	void Reset() noexcept;
 	std::uint32_t GetOrAddTextureIndex(RhiResourceViewHandle textureView);
 	void BuildBindingSet(RenderHardwareInterface& renderHardwareInterface);
-
-	bool IsValid() const noexcept { return m_bindingSet != nullptr && !m_textureViews.empty(); }
 
 	RhiDescriptorTableBinding GetTableBinding() const noexcept;
 

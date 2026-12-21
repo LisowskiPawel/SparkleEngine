@@ -18,7 +18,8 @@ NRC and other roadmap extensions are outside this refactoring pass.
 ### Run the 66k refactor
 
 > Use this scope record and the Desktop footprint review to bring SparkleEngine to at most 66,000 maintained lines. Keep
-> Graphics at 65–69% and preserve the required behavior. Repeatedly select, implement and verify bounded reductions.
+> Graphics at 65–69% in the final snapshot and preserve the required behavior. Repeatedly select, implement and verify
+> bounded reductions. Intermediate snapshots may fall outside the final Graphics range.
 > Continue until the completion criteria below are met or a concrete blocker prevents further authorized progress.
 
 1. **Resume from live evidence.** Inspect the worktree and existing validation receipts. Refresh the footprint with its
@@ -30,17 +31,21 @@ NRC and other roadmap extensions are outside this refactoring pass.
    proof. Use the stage order and owner budgets to steer effort. Start replacement work with exact owners, last
    consumers, retained guarantees, failure cases and expected net savings.
    Review [source placement](#verify-source-placement-before-moving-code) before choosing the replacement owner. Close
-   the dependency chain across code, shaders, data, settings and build membership. Pair graphics and support work as
-   needed to preserve the target mix.
+   the dependency chain across code, shaders, data, settings and build membership. Carry larger compatible reductions
+   through validation even when they temporarily move the split outside the final range. Record the change and remaining
+   gaps by owner so concurrent workers can rebalance in later batches.
 3. **Implement and verify.** Apply the [generalization rules](../CodeStyle.md#generalization-and-content)
    and [ownership precedents](#architecture-precedents-for-the-refactor). Prefer shared property-driven mechanisms where
-   current consumers share a contract. Pass the [architecture review](#architecture-review-for-each-batch), then verify
+   current consumers share a contract. Follow
+   the [per-view behavior rules](../CodeStyle.md#runtime-cvars-and-shader-rules)
+   when changing debug views or presentation. Pass the [architecture review](#architecture-review-for-each-batch), then
+   verify
    through the normal entry points under the [evidence gates](#implementation-and-evidence-gates). Record the real
    before/after delta, support and Graphics allocations, actual checks, findings and open gates. Charge all replacement
    code to its actual owner.
 4. **Refresh and continue.** Refresh the Desktop report after each verified batch. Keep the latest accepted snapshot,
    measured delta and remaining gaps with the validation receipts. Reconcile open stages with the live tree. If a batch
-   misses its savings, look for a better candidate or rebalance inside the corridor. If a build, hardware or content
+   misses its savings, look for a better candidate or rebalance across later batches. If a build, hardware or content
    input blocks one gate, keep that gate open and continue independent work. A candidate, completed stage or local
    blocker is an intermediate result. Carry enough evidence forward for another session to resume without rerunning
    unaffected checks.
@@ -90,8 +95,10 @@ separately and measure the complete repository delta.
 
 The planning point keeps Graphics at **66.7%** of the whole, matching the baseline to one decimal place. The budget
 calls for about **27.6%** net reduction in each broad group, with two-thirds of the savings inside Graphics. Use
-**65–69% Graphics** as a planning corridor. At 66,000 lines it gives Graphics 42,900–45,540 and support 20,460–23,100.
-Rebalance inside it where the evidence supports it. With only 5,000 support lines saved, hitting 66k would leave 40,695
+**65–69% Graphics** as the final acceptance range. At 66,000 lines it gives Graphics 42,900–45,540 and support
+20,460–23,100.
+Use intermediate movements to plan where to rebalance later. With only 5,000 support lines saved, hitting 66k would
+leave 40,695
 graphics lines, or 61.7%. If the compatible savings run out, report the gap and the choices for review. Strengthening an
 invariant, useful diagnostic or readable boundary can justify adding lines locally.
 

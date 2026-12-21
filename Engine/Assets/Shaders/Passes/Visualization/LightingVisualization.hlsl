@@ -24,7 +24,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const int3 pixel = int3(pixelCoord, 0);
 	float3 outputColor = 0.0f;
-	switch (RenderViewModeIndex)
+	switch ((RenderViewMode)RenderViewModeIndex)
 	{
 		case RenderViewMode::DirectDiffuse:
 			outputColor = DirectDiffuse.Load(pixel).rgb;

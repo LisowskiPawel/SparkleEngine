@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Shaders/Authoring/GlobalShader.h"
 
 #include <algorithm>
@@ -31,13 +29,6 @@ void GlobalShaderRegistry::Register(ShaderRegistrationDesc desc)
 std::span<const ShaderRegistrationDesc> GlobalShaderRegistry::GetRegistrations() noexcept
 {
 	return GlobalShaderRegistrationSnapshot();
-}
-
-const ShaderRegistrationDesc* GlobalShaderRegistry::FindByName(std::string_view shaderName) noexcept
-{
-	const std::span<const ShaderRegistrationDesc> registrations = GetRegistrations();
-	const auto found = std::ranges::find_if(registrations, [shaderName](const ShaderRegistrationDesc& desc) { return desc.ShaderName == shaderName; });
-	return found != registrations.end() ? &*found : nullptr;
 }
 
 const ShaderRegistrationDesc* GlobalShaderRegistry::FindById(ShaderTypeId shaderType) noexcept

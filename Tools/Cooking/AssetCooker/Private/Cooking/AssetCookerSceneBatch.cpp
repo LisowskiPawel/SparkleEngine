@@ -12,6 +12,7 @@
 #include "ToolConsole.h"
 
 #include <algorithm>
+#include <deque>
 #include <format>
 #include <utility>
 
@@ -48,7 +49,7 @@ static void PlanSceneWork(
 	const ShowcaseCookPlan& plan,
 	const CookFiles& tools,
 	const std::filesystem::path& cache,
-	std::vector<SceneCookItem>& stale,
+	std::deque<SceneCookItem>& stale,
 	std::vector<const AssetCookerSceneEntry*>& retained)
 {
 	auto entry = plan.sceneEntries.begin();
@@ -96,7 +97,7 @@ static void PrepareScene(SceneCookItem& item, std::uint64_t observedBefore)
 
 static void PublishScenes(
 	const ShowcaseCookPlan& plan,
-	std::span<SceneCookItem> stale,
+	std::deque<SceneCookItem>& stale,
 	std::span<const AssetCookerSceneEntry* const> retained,
 	const CookFiles& tools,
 	const std::filesystem::path& cache)
@@ -135,7 +136,7 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 {
 	const auto tools = ObserveCookTools({}, plan.observedBefore);
 	const auto cache = scratch / "Scenes";
-	std::vector<SceneCookItem> stale;
+	std::deque<SceneCookItem> stale;
 	std::vector<const AssetCookerSceneEntry*> retained;
 	PlanSceneWork(plan, tools, cache, stale, retained);
 	if (stale.empty())

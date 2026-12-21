@@ -76,11 +76,6 @@ const RhiDescriptorService& VulkanRenderHardwareInterface::GetDescriptorService(
 	return *m_descriptorService;
 }
 
-RhiPipelineService& VulkanRenderHardwareInterface::GetPipelineService() noexcept
-{
-	return *m_pipelineService;
-}
-
 RhiUploadService& VulkanRenderHardwareInterface::GetUploadService() noexcept
 {
 	return *m_uploadService;
@@ -91,30 +86,10 @@ const RhiUploadService& VulkanRenderHardwareInterface::GetUploadService() const 
 	return *m_uploadService;
 }
 
-RhiRayTracingService& VulkanRenderHardwareInterface::GetRayTracingService() noexcept
-{
-	return *m_rayTracingServices;
-}
-
-const RhiRayTracingService& VulkanRenderHardwareInterface::GetRayTracingService() const noexcept
-{
-	return *m_rayTracingServices;
-}
-
 void VulkanRenderHardwareInterface::WaitForIdle() noexcept
 {
 	m_rhi->WaitForIdle();
 	m_resourceService->FlushDeferredResourceReleases();
-}
-
-RhiInteropService& VulkanRenderHardwareInterface::GetInteropService() noexcept
-{
-	return *m_interopService;
-}
-
-const RhiInteropService& VulkanRenderHardwareInterface::GetInteropService() const noexcept
-{
-	return *m_interopService;
 }
 
 RhiCaptureService& VulkanRenderHardwareInterface::GetCaptureService() noexcept

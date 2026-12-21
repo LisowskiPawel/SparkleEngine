@@ -23,7 +23,6 @@ class D3D12InteropService;
 class D3D12GpuMemoryAllocator;
 class D3D12RenderCommandList;
 class D3D12Rhi;
-class D3D12RayTracingServices;
 class D3D12SamplerLibrary;
 class D3D12SwapChain;
 class RhiImGuiRenderer;
@@ -43,21 +42,14 @@ public:
 	D3D12RenderHardwareInterface(D3D12RenderHardwareInterface&&) = delete;
 	D3D12RenderHardwareInterface& operator=(D3D12RenderHardwareInterface&&) = delete;
 
-	const RhiCapabilities& GetCapabilities() const noexcept override { return m_capabilities; }
-
 	std::uint32_t GetCurrentFrameIndex() const noexcept override;
 	D3D12ResourceService& GetResourceService() noexcept override;
 	const D3D12ResourceService& GetResourceService() const noexcept override;
 	D3D12DescriptorService& GetDescriptorService() noexcept override;
 	const D3D12DescriptorService& GetDescriptorService() const noexcept override;
-	RhiPipelineService& GetPipelineService() noexcept override;
 	RhiUploadService& GetUploadService() noexcept override;
 	const RhiUploadService& GetUploadService() const noexcept override;
-	RhiRayTracingService& GetRayTracingService() noexcept override;
-	const RhiRayTracingService& GetRayTracingService() const noexcept override;
 	void WaitForIdle() noexcept;
-	RhiInteropService& GetInteropService() noexcept override;
-	const RhiInteropService& GetInteropService() const noexcept override;
 	RhiCaptureService& GetCaptureService() noexcept override;
 	RenderDiagnostics& GetDiagnostics() noexcept override;
 	const RenderDiagnostics& GetDiagnostics() const noexcept override;
@@ -79,19 +71,15 @@ private:
 	D3D12_GPU_DESCRIPTOR_HANDLE ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
 	RhiRecordingResourceLifetime* BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept;
 
-	std::unique_ptr<D3D12InteropService> m_interopService;
 	std::unique_ptr<D3D12BackBufferPresentation> m_presentationService;
-	std::unique_ptr<RhiPipelineService> m_pipelineService;
 	std::unique_ptr<D3D12ResourceService> m_resourceService;
 	std::unique_ptr<D3D12UploadService> m_uploadService;
 	std::unique_ptr<RhiCaptureService> m_captureService;
-	std::unique_ptr<D3D12RayTracingServices> m_rayTracingServices;
 	D3D12Rhi* m_rhi = nullptr;
 	D3D12DescriptorHeapManager* m_descriptorHeapManager = nullptr;
 	D3D12SwapChain* m_swapChain = nullptr;
 	D3D12CommandRecordingContext* m_commandRecordingContext = nullptr;
 	std::unique_ptr<D3D12DescriptorService> m_descriptorService;
 	std::unique_ptr<D3D12ImGuiBackend> m_imguiBackend;
-	RhiCapabilities m_capabilities;
 	std::unique_ptr<RenderDiagnostics> m_diagnostics;
 };

@@ -39,11 +39,11 @@ static nlohmann::json BuildReplayManifest(
 	}
 
 	return {
-		{"shaderTypeId", Formatting::FormatHexUInt64(request.Shader.shaderTypeId)},
-		{"shaderType", request.Shader.shaderName},
+		{"shaderTypeId", Formatting::FormatHexUInt64(request.Shader.Registration.TypeId)},
+		{"shaderType", request.Shader.Registration.ShaderName},
 		{"sourcePath", request.VirtualSourcePath},
-		{"entryPoint", request.Shader.entryPoint},
-		{"stage", GetShaderStagePrefix(request.Shader.stage)},
+		{"entryPoint", request.Shader.Registration.EntryPoint},
+		{"stage", GetShaderStagePrefix(request.Shader.Registration.Stage)},
 		{"target", GetShaderTargetName(request.Target)},
 		{"backend", kShaderCompilerName},
 		{"backendVersion", job.BackendVersion},
@@ -75,7 +75,7 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 	const auto& debug = result.DebugArtifacts;
 	const bool bDxil = IsDxilTarget(request.Target);
 	const auto target = GetShaderTargetName(request.Target);
-	const auto shaderType = Formatting::FormatHexUInt64(request.Shader.shaderTypeId);
+	const auto shaderType = Formatting::FormatHexUInt64(request.Shader.Registration.TypeId);
 	const std::filesystem::path bundle = std::format("{}-{}", shaderType, target);
 
 	const auto codeSha256 = WriteBytes(bundle / (bDxil ? "shader.dxil" : "shader.spv"), std::as_bytes(std::span(result.Bytecode)));

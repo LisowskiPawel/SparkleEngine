@@ -19,7 +19,7 @@ std::uint64_t HashShaderCompileRequest(const ShaderCompileRequest& request)
 	appendString("Sparkle.ShaderCompileRequest");
 	appendString(request.VirtualSourcePath);
 	appendString(BuildShaderTargetProfile(request));
-	appendString(request.Shader.entryPoint);
+	appendString(request.Shader.Registration.EntryPoint);
 	if (IsSpirVTarget(request.Target))
 	{
 		appendString("StorageImageFormatUnknown");
@@ -28,12 +28,12 @@ std::uint64_t HashShaderCompileRequest(const ShaderCompileRequest& request)
 		canonical += bSpirVUseDirectXBufferLayout ? '1' : '0';
 		appendString("DescriptorBindings=Canonical");
 	}
-	canonical += std::to_string(static_cast<std::uint32_t>(request.Shader.stage));
+	canonical += std::to_string(static_cast<std::uint32_t>(request.Shader.Registration.Stage));
 	canonical += '|';
 	canonical += std::to_string(static_cast<std::uint32_t>(request.Target));
 	canonical += '|';
 	// Keep the unit and feature encoding used by existing cooked products and debug receipts.
-	const bool bLibrary = IsRayTracingShaderStage(request.Shader.stage);
+	const bool bLibrary = IsRayTracingShaderStage(request.Shader.Registration.Stage);
 	constexpr std::uint32_t libraryFeatureBit = 1u << 3u;
 	const auto featureBits = static_cast<std::uint32_t>(request.CompilerFeatures) | (bLibrary ? libraryFeatureBit : 0u);
 	canonical += bLibrary ? '1' : '0';

@@ -1,24 +1,18 @@
 #pragma once
 
 #include "RHI/Public/ShaderParameters/PassParameterLayout.h"
-#include "RHI/Public/Shaders/Authoring/ShaderParameterStruct.h"
-#include "RHI/Public/Shaders/ShaderMap.h"
+#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 
-#include <string>
 #include <optional>
 #include <vector>
 
 struct ShaderContract final
 {
-	ShaderTypeId shaderTypeId = 0;
-	std::string shaderName;
-	std::string sourcePath;
-	std::string entryPoint;
-	ShaderStage stage = ShaderStage::Count;
-	ShaderFeatureFlags features = ShaderFeatureFlags::None;
-	RayTracingShaderMetadata rayTracing;
+	const ShaderRegistrationDesc& Registration;
 	std::optional<ShaderParameterStructDescriptor> parameterStruct;
 	PassParameterLayout parameterLayout;
+
+	ShaderTypeId GetTypeId() const noexcept { return Registration.TypeId; }
 };
 
 using ShaderContractCatalog = std::vector<ShaderContract>;

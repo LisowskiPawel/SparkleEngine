@@ -48,7 +48,10 @@ D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
 	m_imguiBackend = std::make_unique<D3D12ImGuiBackend>(rhi, swapChain, *m_descriptorService);
 }
 
-D3D12RenderHardwareInterface::~D3D12RenderHardwareInterface() noexcept = default;
+D3D12RenderHardwareInterface::~D3D12RenderHardwareInterface() noexcept
+{
+	m_rayTracingServices.reset();
+}
 
 RhiRecordingResourceLifetime* D3D12RenderHardwareInterface::BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept
 {
@@ -80,11 +83,6 @@ const D3D12DescriptorService& D3D12RenderHardwareInterface::GetDescriptorService
 	return *m_descriptorService;
 }
 
-RhiPipelineService& D3D12RenderHardwareInterface::GetPipelineService() noexcept
-{
-	return *m_pipelineService;
-}
-
 RhiUploadService& D3D12RenderHardwareInterface::GetUploadService() noexcept
 {
 	return *m_uploadService;
@@ -95,30 +93,10 @@ const RhiUploadService& D3D12RenderHardwareInterface::GetUploadService() const n
 	return *m_uploadService;
 }
 
-RhiRayTracingService& D3D12RenderHardwareInterface::GetRayTracingService() noexcept
-{
-	return *m_rayTracingServices;
-}
-
-const RhiRayTracingService& D3D12RenderHardwareInterface::GetRayTracingService() const noexcept
-{
-	return *m_rayTracingServices;
-}
-
 void D3D12RenderHardwareInterface::WaitForIdle() noexcept
 {
 	m_rhi->WaitForIdle();
 	m_resourceService->DrainCompletedResourceReleases();
-}
-
-RhiInteropService& D3D12RenderHardwareInterface::GetInteropService() noexcept
-{
-	return *m_interopService;
-}
-
-const RhiInteropService& D3D12RenderHardwareInterface::GetInteropService() const noexcept
-{
-	return *m_interopService;
 }
 
 RhiCaptureService& D3D12RenderHardwareInterface::GetCaptureService() noexcept

@@ -190,7 +190,7 @@ static PreparedShaderSource DescribeSource(std::string text, const ShaderPreproc
 
 const PreparedShaderSource& ShaderSourceSnapshot::Prepare(const ShaderCompileRequest& request)
 {
-	if (!IsShaderIdentifier(request.Shader.entryPoint))
+	if (!IsShaderIdentifier(request.Shader.Registration.EntryPoint))
 	{
 		throw Diagnostics::Error("Shader entry point must be an ASCII identifier.");
 	}

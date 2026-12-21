@@ -5,15 +5,15 @@
 #include <string_view>
 #include <unordered_set>
 
-[[noreturn]] static void RejectShaderContract(const ShaderContract& shader, std::string_view reason)
+[[noreturn]] static void RejectShaderContract(const ShaderRegistrationDesc& registration, std::string_view reason)
 {
 	throw Diagnostics::Error(
 		std::format(
 			"Shader contract invalid shader={} source={} entry={} stage={} reason={}",
-			shader.shaderName.empty() ? "<empty>" : shader.shaderName,
-			shader.sourcePath.empty() ? "<empty>" : shader.sourcePath,
-			shader.entryPoint.empty() ? "<empty>" : shader.entryPoint,
-			GetShaderStagePrefix(shader.stage),
+			registration.ShaderName.empty() ? "<empty>" : registration.ShaderName,
+			registration.SourcePath.empty() ? "<empty>" : registration.SourcePath,
+			registration.EntryPoint.empty() ? "<empty>" : registration.EntryPoint,
+			GetShaderStagePrefix(registration.Stage),
 			reason));
 }
 
@@ -24,46 +24,49 @@ void ValidateShaderContracts(const ShaderContractCatalog& catalog)
 		throw Diagnostics::Error("Shader catalog is empty.");
 	}
 
-	std::unordered_set<std::string> names;
+	std::unordered_set<std::string_view> names;
 	std::unordered_set<ShaderTypeId> typeIds;
 	for (const ShaderContract& shader : catalog)
 	{
-		if (shader.shaderName.empty() || !names.insert(shader.shaderName).second)
+		const auto& registration = shader.Registration;
+		if (registration.ShaderName.empty() || !names.insert(registration.ShaderName).second)
 		{
-			RejectShaderContract(shader, "missing-or-duplicate-shader-name");
+			RejectShaderContract(registration, "missing-or-duplicate-shader-name");
 		}
-		if (shader.shaderTypeId == 0 || !typeIds.insert(shader.shaderTypeId).second)
+		if (registration.TypeId == 0 || !typeIds.insert(registration.TypeId).second)
 		{
-			RejectShaderContract(shader, "missing-or-duplicate-shader-type-id");
+			RejectShaderContract(registration, "missing-or-duplicate-shader-type-id");
 		}
-		if (shader.sourcePath.empty())
+		if (registration.SourcePath.empty())
 		{
-			RejectShaderContract(shader, "empty-source-path");
+			RejectShaderContract(registration, "empty-source-path");
 		}
-		if (shader.entryPoint.empty())
+		if (registration.EntryPoint.empty())
 		{
-			RejectShaderContract(shader, "empty-entry-point");
+			RejectShaderContract(registration, "empty-entry-point");
 		}
-		if (shader.stage == ShaderStage::Count)
+		if (registration.Stage == ShaderStage::Count)
 		{
-			RejectShaderContract(shader, "unsupported-stage");
+			RejectShaderContract(registration, "unsupported-stage");
 		}
 		const bool bHasParameterStruct = shader.parameterStruct.has_value();
-		if (!bHasParameterStruct && !IsRayTracingShaderStage(shader.stage))
+		const bool bRayTracing = IsRayTracingShaderStage(registration.Stage);
+		const bool bRayGeneration = registration.Stage == ShaderStage::RayGeneration;
+		if (!bHasParameterStruct && !bRayTracing)
 		{
-			RejectShaderContract(shader, "missing-parameter-descriptor-builder");
+			RejectShaderContract(registration, "missing-parameter-descriptor-builder");
 		}
-		if (!bHasParameterStruct && shader.stage == ShaderStage::RayGeneration)
+		if (!bHasParameterStruct && bRayGeneration)
 		{
-			RejectShaderContract(shader, "ray-generation-missing-root-parameter-struct");
+			RejectShaderContract(registration, "ray-generation-missing-root-parameter-struct");
 		}
-		if (bHasParameterStruct && IsRayTracingShaderStage(shader.stage) && shader.stage != ShaderStage::RayGeneration)
+		if (bHasParameterStruct && bRayTracing && !bRayGeneration)
 		{
-			RejectShaderContract(shader, "non-ray-generation-root-parameter-struct");
+			RejectShaderContract(registration, "non-ray-generation-root-parameter-struct");
 		}
-		if (const auto* error = shader.rayTracing.FindContractError(shader.stage))
+		if (const auto* error = registration.RayTracing.FindContractError(registration.Stage))
 		{
-			RejectShaderContract(shader, error);
+			RejectShaderContract(registration, error);
 		}
 	}
 }

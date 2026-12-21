@@ -183,6 +183,10 @@ A topology owner may remember what it built for change detection, without sendin
 
 A frontend must not mutate Renderer CVars across threads. Global changes use the sequenced owner-thread control path. Per-view choices use one `RenderViewMode` stored in the viewport/View, without mirrored Editor enums, show flags, RHI fields or UI metadata.
 
+Organize view modes into categories in the UI. In Renderer and shader code, select behavior by the individual
+`RenderViewMode` values. List each applicable value explicitly in the switch, with adjacent case labels when modes
+perform the same operation. Use enum order for enumeration and domain validation only.
+
 Shaders follow the same readability and responsibility rules. Put attributes on their own line before the governed declaration/control statement. Separate input checks/output from shared mathematics and feature policy.
 
 Preserve the established per-shader/pass files: declarations, registrations and `Add...Pass` functions must remain recognizable from filenames. Keep the [Unreal RDG-style](https://dev.epicgames.com/documentation/en-us/unreal-engine/render-dependency-graph-in-unreal-engine) sequence of typed parameter allocation, resource/value binding and pass addition or dispatch. Do not combine shader/pass families into aggregate files or introduce replacement binding groups to reduce file count. Small pass files are intentional.

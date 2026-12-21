@@ -65,9 +65,9 @@ ShaderDependencyRecord ShaderCompileJobBuilder::AppendJobs(
 	ShaderCompileRequest request{
 		.Shader = shader,
 		.Settings = settings,
-		.VirtualSourcePath = ShaderSourceMountTable::WorkspaceMounts().CanonicalizeVirtualPath(shader.sourcePath),
+		.VirtualSourcePath = ShaderSourceMountTable::WorkspaceMounts().CanonicalizeVirtualPath(shader.Registration.SourcePath),
 		.Target = settings.targets.front(),
-		.CompilerFeatures = static_cast<ShaderFeatureFlags>(static_cast<std::uint32_t>(shader.features) & compilerFeatures),
+		.CompilerFeatures = static_cast<ShaderFeatureFlags>(static_cast<std::uint32_t>(shader.Registration.Features) & compilerFeatures),
 		.DescriptorBindingRemaps = remaps
 	};
 	try
@@ -93,7 +93,7 @@ ShaderDependencyRecord ShaderCompileJobBuilder::AppendJobs(
 		}
 
 		return {
-			.ShaderTypeName = request.Shader.shaderName,
+			.ShaderTypeName = std::string(shader.Registration.ShaderName),
 			.VirtualSourcePath = request.VirtualSourcePath,
 			.VirtualDependencies = source.VirtualDependencies
 		};

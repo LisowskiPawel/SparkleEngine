@@ -11,7 +11,7 @@
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 #include "Renderer/Private/RayTracing/RayTracingHitData.h"
 #include "Renderer/Private/RayTracing/RayTracingShaderFeatureFlags.h"
-#include "Renderer/Private/Scene/Materials/MaterialTextureTableCapability.h"
+#include "Assets/Shaders/Material/MaterialTextureTableCapacity.hlsli"
 #include "ShaderData/MeshInstanceShaderData.h"
 #include "ShaderData/LightGpuData.h"
 
@@ -57,15 +57,15 @@ public:
 	static constexpr ShaderFeatureFlags kShaderFeatures = RayTracingShaderFeatureFlags::InlineRayQuery;
 
 	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, RestirIndirectTemporalCS)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, TemporalReservoirSampleTexture)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, TemporalReservoirWeightTexture)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirSampleTexture)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirWeightTexture)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirSurfaceTexture)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMotionVector)
-	SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)
-	SHADER_PARAMETER_CBUFFER(FrameUniformData, Frame)
-	RESTIR_INDIRECT_PATH_PARAMETERS()
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, TemporalReservoirSampleTexture)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, TemporalReservoirWeightTexture)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirSampleTexture)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirWeightTexture)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirSurfaceTexture)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMotionVector)
+		SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)
+		SHADER_PARAMETER_CBUFFER(FrameUniformData, Frame)
+		RESTIR_INDIRECT_PATH_PARAMETERS()
 	END_SHADER_PARAMETER_STRUCT()
 };
 
@@ -75,14 +75,14 @@ public:
 	static constexpr ShaderFeatureFlags kShaderFeatures = RayTracingShaderFeatureFlags::InlineRayQuery;
 
 	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, RestirIndirectSpatialCS)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, TemporalReservoirSampleTexture)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, TemporalReservoirWeightTexture)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, CurrentReservoirSampleTexture)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, CurrentReservoirWeightTexture)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, CurrentReservoirSurfaceTexture)
-	SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)
-	SHADER_PARAMETER_CBUFFER(FrameUniformData, Frame)
-	RESTIR_INDIRECT_PATH_PARAMETERS()
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, TemporalReservoirSampleTexture)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, TemporalReservoirWeightTexture)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, CurrentReservoirSampleTexture)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, CurrentReservoirWeightTexture)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, CurrentReservoirSurfaceTexture)
+		SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)
+		SHADER_PARAMETER_CBUFFER(FrameUniformData, Frame)
+		RESTIR_INDIRECT_PATH_PARAMETERS()
 	END_SHADER_PARAMETER_STRUCT()
 };
 
@@ -92,17 +92,17 @@ public:
 	static constexpr ShaderFeatureFlags kShaderFeatures = RayTracingShaderFeatureFlags::InlineRayQuery;
 
 	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, RestirIndirectResolveCS)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, CurrentReservoirSampleTexture)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, CurrentReservoirWeightTexture)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, IndirectDiffuse)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, IndirectSpecular)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, RayReconstructionDiffuseAlbedo)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, RayReconstructionSpecularAlbedo)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, RayReconstructionRoughness)
-	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, RayReconstructionSpecularHitDistance)
-	SHADER_PARAMETER(std::uint32_t, WriteRayReconstructionGuides)
-	SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)
-	RESTIR_INDIRECT_PATH_PARAMETERS()
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, CurrentReservoirSampleTexture)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, CurrentReservoirWeightTexture)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, IndirectDiffuse)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, IndirectSpecular)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, RayReconstructionDiffuseAlbedo)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, RayReconstructionSpecularAlbedo)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, RayReconstructionRoughness)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, RayReconstructionSpecularHitDistance)
+		SHADER_PARAMETER(std::uint32_t, WriteRayReconstructionGuides)
+		SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)
+		RESTIR_INDIRECT_PATH_PARAMETERS()
 	END_SHADER_PARAMETER_STRUCT()
 };
 

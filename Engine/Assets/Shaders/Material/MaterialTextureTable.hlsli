@@ -1,6 +1,7 @@
 #pragma once
 
 #include "/Engine/Material/MaterialTextureSlots.hlsli"
+#include "/Engine/Material/MaterialTextureTableCapacity.hlsli"
 #include "/Engine/Resources/MaterialTextureMappingData.hlsli"
 
 namespace MaterialTextures
@@ -27,7 +28,7 @@ namespace MaterialTextures
 		return ((texel % size) + size) % size;
 	}
 
-	float4 SampleBaseLevelBilinear(Texture2D table[4096], uint textureIndex, float2 uv, uint addressModes)
+	float4 SampleBaseLevelBilinear(Texture2D table[MaterialTextureTableFixedCapacity], uint textureIndex, float2 uv, uint addressModes)
 	{
 		uint width;
 		uint height;

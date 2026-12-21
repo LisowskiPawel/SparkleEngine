@@ -3,7 +3,6 @@
 #include "Device/RenderHardwareInterface.h"
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
-#include "RHI/Public/Core/RhiCapabilities.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
 
 #include <cstdint>
@@ -17,7 +16,6 @@ class VulkanDescriptorService;
 class VulkanGpuMemoryAllocator;
 class VulkanImGuiBackend;
 class VulkanInteropService;
-class VulkanRayTracingServices;
 class VulkanRenderDeviceServices;
 class VulkanResourceService;
 class VulkanRhi;
@@ -36,21 +34,14 @@ public:
 	VulkanRenderHardwareInterface(VulkanRenderHardwareInterface&&) = delete;
 	VulkanRenderHardwareInterface& operator=(VulkanRenderHardwareInterface&&) = delete;
 
-	const RhiCapabilities& GetCapabilities() const noexcept override { return m_capabilities; }
-
 	std::uint32_t GetCurrentFrameIndex() const noexcept override;
 	RhiResourceService& GetResourceService() noexcept override;
 	const RhiResourceService& GetResourceService() const noexcept override;
 	RhiDescriptorService& GetDescriptorService() noexcept override;
 	const RhiDescriptorService& GetDescriptorService() const noexcept override;
-	RhiPipelineService& GetPipelineService() noexcept override;
 	RhiUploadService& GetUploadService() noexcept override;
 	const RhiUploadService& GetUploadService() const noexcept override;
-	RhiRayTracingService& GetRayTracingService() noexcept override;
-	const RhiRayTracingService& GetRayTracingService() const noexcept override;
 	void WaitForIdle() noexcept;
-	RhiInteropService& GetInteropService() noexcept override;
-	const RhiInteropService& GetInteropService() const noexcept override;
 	RhiCaptureService& GetCaptureService() noexcept override;
 	RenderDiagnostics& GetDiagnostics() noexcept override;
 	const RenderDiagnostics& GetDiagnostics() const noexcept override;
@@ -73,12 +64,9 @@ private:
 	void PrepareAcquiredBackBuffer() noexcept;
 	void SetCommandRecordingContext(VulkanCommandRecordingContext& commandRecordingContext) noexcept;
 
-	std::unique_ptr<VulkanInteropService> m_interopService;
 	std::unique_ptr<RhiCaptureService> m_captureService;
 	std::unique_ptr<VulkanBackBufferPresentation> m_presentationService;
-	std::unique_ptr<RhiPipelineService> m_pipelineService;
 	std::unique_ptr<VulkanResourceService> m_resourceService;
-	std::unique_ptr<VulkanRayTracingServices> m_rayTracingServices;
 	VulkanRhi* m_rhi = nullptr;
 	VulkanSwapChain* m_swapChain = nullptr;
 	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
@@ -88,6 +76,5 @@ private:
 	std::unique_ptr<VulkanSamplerLibrary> m_samplerLibrary;
 	std::unique_ptr<VulkanImGuiBackend> m_imguiBackend;
 	std::unique_ptr<RenderDiagnostics> m_diagnostics;
-	RhiCapabilities m_capabilities;
 	std::uint32_t m_currentFrameIndex = 0;
 };

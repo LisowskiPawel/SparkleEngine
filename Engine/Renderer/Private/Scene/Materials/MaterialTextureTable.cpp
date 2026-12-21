@@ -3,7 +3,7 @@
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
-#include "Scene/Materials/MaterialTextureTableCapability.h"
+#include "Assets/Shaders/Material/MaterialTextureTableCapacity.hlsli"
 #include "RHI/Public/Bindings/RenderBindingSet.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 
@@ -14,16 +14,6 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_materialTextureTableLogger, "Renderer.Mater
 MaterialTextureTable::MaterialTextureTable() noexcept = default;
 
 MaterialTextureTable::~MaterialTextureTable() noexcept = default;
-
-MaterialTextureTable::MaterialTextureTable(MaterialTextureTable&&) noexcept = default;
-
-MaterialTextureTable& MaterialTextureTable::operator=(MaterialTextureTable&&) noexcept = default;
-
-void MaterialTextureTable::Reset() noexcept
-{
-	m_bindingSet.reset();
-	m_textureViews.clear();
-}
 
 std::uint32_t MaterialTextureTable::GetOrAddTextureIndex(RhiResourceViewHandle textureView)
 {
@@ -59,7 +49,7 @@ void MaterialTextureTable::BuildBindingSet(RenderHardwareInterface& renderHardwa
 	}
 
 	auto bindingSet = renderHardwareInterface.GetDescriptorService().CreateBindingSet(
-	    RenderBindingSetDesc{.DescriptorType = ERhiDescriptorAllocatorType::ShaderResource, .DescriptorCount = static_cast<std::uint32_t>(m_textureViews.size())});
+		RenderBindingSetDesc{.DescriptorType = ERhiDescriptorAllocatorType::ShaderResource, .DescriptorCount = static_cast<std::uint32_t>(m_textureViews.size())});
 
 	if (!bindingSet || !*bindingSet)
 	{

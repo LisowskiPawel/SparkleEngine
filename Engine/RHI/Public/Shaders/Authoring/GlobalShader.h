@@ -28,17 +28,10 @@ public:
 	GlobalShaderRegistry() = delete;
 
 	static void Register(ShaderRegistrationDesc desc);
+	// The first query freezes startup registrations in shader type ID order.
 	static std::span<const ShaderRegistrationDesc> GetRegistrations() noexcept;
-	static const ShaderRegistrationDesc* FindByName(std::string_view shaderName) noexcept;
 	static const ShaderRegistrationDesc* FindById(ShaderTypeId shaderType) noexcept;
 	static const ShaderRegistrationDesc* FindByType(const std::type_info& shaderType) noexcept;
-};
-
-template <typename TShader> struct ShaderSourceMetadata
-{
-	static constexpr std::string_view kSourcePath = "";
-	static constexpr std::string_view kEntryPoint = "";
-	static constexpr ShaderStage kStage = ShaderStage::Count;
 };
 
 template <typename TShader> class GlobalShader
@@ -103,27 +96,22 @@ public:
 		}();
 
 		const ShaderRegistrationDesc registration{
-		    .ShaderType = &typeid(TShader),
-		    .TypeId = BuildShaderTypeId(resolvedName),
-		    .ShaderName = resolvedName,
-		    .SourcePath = sourcePath,
-		    .EntryPoint = entryPoint,
-		    .Stage = stage,
-		    .Features = GlobalShader<TShader>::GetFeatures(),
-		    .RayTracing = GlobalShader<TShader>::GetRayTracingMetadata(),
-		    .BuildParameterStructDescriptor = buildParameterStructDescriptor};
+			.ShaderType = &typeid(TShader),
+			.TypeId = BuildShaderTypeId(resolvedName),
+			.ShaderName = resolvedName,
+			.SourcePath = sourcePath,
+			.EntryPoint = entryPoint,
+			.Stage = stage,
+			.Features = GlobalShader<TShader>::GetFeatures(),
+			.RayTracing = GlobalShader<TShader>::GetRayTracingMetadata(),
+			.BuildParameterStructDescriptor = buildParameterStructDescriptor
+		};
 
 		GlobalShaderRegistry::Register(registration);
 	}
 };
 
 #define IMPLEMENT_GLOBAL_SHADER(Class, Path, Entry, StageName)                             \
-	template <> struct ShaderSourceMetadata<Class>                                         \
-	{                                                                                      \
-		static constexpr std::string_view kSourcePath = Path;                              \
-		static constexpr std::string_view kEntryPoint = Entry;                             \
-		static constexpr ::ShaderStage kStage = ::ShaderStage::StageName;                  \
-	};                                                                                     \
 	inline static const ::GlobalShaderAutoRegister<Class> AutoRegisterGlobalShader_##Class \
 	{                                                                                      \
 		#Class, Path, Entry, ::ShaderStage::StageName                                      \

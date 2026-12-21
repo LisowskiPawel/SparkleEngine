@@ -16,8 +16,3 @@ void AddGpuSceneVisualizationPass(FrameGraphBuilder& builder, RenderViewportExte
 
 	builder.Dispatch<GpuSceneVisualizationCS>(parameters, ComputeDispatchDesc{groupCountX, groupCountY, 1u});
 }
-
-bool IsGpuSceneVisualizationActive(RenderViewMode viewMode) noexcept
-{
-	return viewMode == RenderViewMode::GpuSceneInstances;
-}

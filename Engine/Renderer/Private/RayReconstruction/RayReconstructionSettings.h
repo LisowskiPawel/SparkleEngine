@@ -2,7 +2,7 @@
 
 #include "Core/Public/Console/CVar.h"
 #include "Renderer/Public/Settings/EngineRenderingRayReconstructionTypes.h"
-#include "Renderer/Public/Viewport/RenderViewMode.h"
+#include "Assets/Shaders/Resources/RenderViewModeConstants.hlsli"
 
 extern ConsoleVariable<EngineRayReconstructionMode> CVarRayReconstructionMode;
 

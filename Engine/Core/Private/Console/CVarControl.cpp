@@ -32,41 +32,11 @@ static CVarControlResult ListCVars(ConsoleVariableRegistry& registry, const CVar
 	return result;
 }
 
-static std::string PrepareCVarBatch(
-    ConsoleVariableRegistry& registry,
-    const CVarControlRequest& request,
-    std::vector<const ConsoleVariableBase*>& variables,
-    std::vector<std::function<void()>>& writes)
+struct PreparedCVar final
 {
-	for (const auto& entry : request.Entries)
-	{
-		auto* variable = registry.Find(entry.Name);
-		if (variable == nullptr)
-		{
-			return "unknown CVar: " + entry.Name;
-		}
-		if (std::ranges::find(variables, variable) != variables.end())
-		{
-			return "duplicate CVar: " + entry.Name;
-		}
-		if (request.Operation == CVarControlOperation::Set)
-		{
-			std::string error;
-			auto write = variable->PrepareWrite(entry.Value, error);
-			if (!write)
-			{
-				return "failed to set " + entry.Name + ": " + error;
-			}
-			writes.push_back(std::move(write));
-		}
-		else if (!entry.Value.empty())
-		{
-			return "Query does not accept values.";
-		}
-		variables.push_back(variable);
-	}
-	return {};
-}
+	const ConsoleVariableBase* Variable;
+	std::function<void()> Write;
+};
 
 CVarControlResult ExecuteCVarControl(ConsoleVariableRegistry& registry, CVarControlRequest request)
 {
@@ -74,9 +44,8 @@ CVarControlResult ExecuteCVarControl(ConsoleVariableRegistry& registry, CVarCont
 	{
 		return ListCVars(registry, request);
 	}
-	const bool bQuery = request.Operation == CVarControlOperation::Query;
 	const bool bSet = request.Operation == CVarControlOperation::Set;
-	if (!bQuery && !bSet)
+	if (!bSet && request.Operation != CVarControlOperation::Query)
 	{
 		return {.Error = "Invalid CVar operation."};
 	}
@@ -86,22 +55,47 @@ CVarControlResult ExecuteCVarControl(ConsoleVariableRegistry& registry, CVarCont
 		return {.Error = "Query/Set requires 1 through 64 entries and no filter."};
 	}
 
-	std::vector<const ConsoleVariableBase*> variables;
-	std::vector<std::function<void()>> writes;
-	if (auto failure = PrepareCVarBatch(registry, request, variables, writes); !failure.empty())
+	std::vector<PreparedCVar> batch;
+	batch.reserve(request.Entries.size());
+	for (const auto& entry : request.Entries)
 	{
-		return {.Error = std::move(failure)};
+		auto* variable = registry.Find(entry.Name);
+		if (variable == nullptr)
+		{
+			return {.Error = "unknown CVar: " + entry.Name};
+		}
+		if (std::ranges::find(batch, variable, &PreparedCVar::Variable) != batch.end())
+		{
+			return {.Error = "duplicate CVar: " + entry.Name};
+		}
+		std::function<void()> write;
+		if (bSet)
+		{
+			std::string error;
+			write = variable->PrepareWrite(entry.Value, error);
+			if (!write)
+			{
+				return {.Error = "failed to set " + entry.Name + ": " + error};
+			}
+		}
+		else if (!entry.Value.empty())
+		{
+			return {.Error = "Query does not accept values."};
+		}
+		batch.push_back({variable, std::move(write)});
 	}
-
-	for (const auto& write : writes)
+	if (bSet)
 	{
-		write();
+		for (const auto& entry : batch)
+		{
+			entry.Write();
+		}
 	}
 	CVarControlResult result;
-	result.Values.reserve(variables.size());
-	for (const auto* variable : variables)
+	result.Values.reserve(batch.size());
+	for (const auto& entry : batch)
 	{
-		result.Values.push_back(ReadCVar(*variable));
+		result.Values.push_back(ReadCVar(*entry.Variable));
 	}
 	return result;
 }

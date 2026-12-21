@@ -6,6 +6,7 @@
 #include <span>
 
 struct Mesh;
+struct LevelObjectOverride;
 
 namespace Files
 {
@@ -22,5 +23,5 @@ namespace Assets
 		const Files::FileSetReadScope& files,
 		CookedAssetAllocationBudget& budget,
 		std::span<std::shared_ptr<const Mesh>> resources);
-	void AssembleSceneMeshes(const CookedSceneManifest& manifest, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget);
+	void AssembleSceneMeshes(const CookedSceneManifest& manifest, std::span<const LevelObjectOverride> overrides, SceneLoadPackage& payload, CookedAssetAllocationBudget& budget);
 }

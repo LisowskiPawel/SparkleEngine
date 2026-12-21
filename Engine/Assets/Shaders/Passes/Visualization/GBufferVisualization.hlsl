@@ -26,7 +26,7 @@ bool TryVisualizeGBuffer(int3 pixel, float3 baseColor, out float3 outputColor)
 {
 	outputColor = 0.0f;
 
-	switch (RenderViewModeIndex)
+	switch ((RenderViewMode)RenderViewModeIndex)
 	{
 		case RenderViewMode::GBufferDiffuse:
 			outputColor = saturate(baseColor);

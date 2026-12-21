@@ -7,7 +7,6 @@
 #include "Passes/GBuffer/RayTracing/RayTracingGBufferShaders.h"
 #include "RayTracing/RayTracingMaterialPass.h"
 #include "ShaderData/SceneShaderParameters.h"
-#include "Passes/Visualization/GpuSceneVisualization.h"
 
 template <typename TShader> static auto& BuildRayTracingGBufferParameters(FrameGraphBuilder& builder, const RenderFrame& frame, const RenderFrameGraphResources& resources)
 {
@@ -16,7 +15,7 @@ template <typename TShader> static auto& BuildRayTracingGBufferParameters(FrameG
 	auto& parameters = builder.AllocParameters<TShader>();
 
 	parameters->GBufferInstanceIdentity = targets.InstanceIdentity;
-	parameters->GBufferWriteInstanceIdentity = IsGpuSceneVisualizationActive(frame.View.viewMode) ? 1u : 0u;
+	parameters->GBufferWriteInstanceIdentity = frame.View.viewMode == RenderViewMode::GpuSceneInstances ? 1u : 0u;
 
 	parameters->GBufferBaseColor = targets.BaseColor;
 	parameters->GBufferWorldNormal = targets.WorldNormal;

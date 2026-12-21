@@ -2,7 +2,7 @@
 
 #include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
-#include "Renderer/Public/Viewport/RenderViewMode.h"
+#include "Assets/Shaders/Resources/RenderViewModeConstants.hlsli"
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewTemporalUniformData.h"
 

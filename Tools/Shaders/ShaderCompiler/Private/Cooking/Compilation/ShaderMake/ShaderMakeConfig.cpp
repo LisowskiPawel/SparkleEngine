@@ -13,10 +13,11 @@ static std::string BuildDxcOptions(const ShaderMakeProducer& producer, ShaderMak
 	{
 		options += " -WX";
 	}
-	const bool bLibrary = IsRayTracingShaderStage(request.Shader.stage);
+	const bool bLibrary = IsRayTracingShaderStage(request.Shader.Registration.Stage);
 	if (bLibrary)
 	{
-		options += " -exports " + request.Shader.entryPoint;
+		options += " -exports ";
+		options += request.Shader.Registration.EntryPoint;
 		if (IsDxilTarget(request.Target))
 		{
 			options += " -auto-binding-space 0";
@@ -80,14 +81,14 @@ std::string BuildShaderMakeConfiguration(std::span<const ShaderMakeProducer> pro
 	{
 		const ShaderCompileJob& job = producer.Job;
 		const ShaderCompileRequest& request = job.Request;
-		const char* profile = GetShaderCompileStagePrefix(request.Shader.stage);
+		const char* profile = GetShaderCompileStagePrefix(request.Shader.Registration.Stage);
 		const std::string options = BuildDxcOptions(producer, operation);
 		const char* shaderModel = GetShaderNativeTarget(request.Target).ShaderModel;
 		configuration += std::format(
 			"{} -T {} -E {} -m {} -O{} -o {} -X \"{}\"\n",
 			producer.Input.generic_string(),
 			profile,
-			request.Shader.entryPoint,
+			request.Shader.Registration.EntryPoint,
 			shaderModel,
 			request.Settings.bEnableOptimizations ? 3 : 0,
 			producer.Name,

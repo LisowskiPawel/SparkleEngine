@@ -15,254 +15,28 @@ diff --git a/src/TaskScheduler.cpp b/src/TaskScheduler.cpp
  
  #if defined __i386__ || defined __x86_64__
  #include "x86intrin.h"
-@@ -324,126 +327,134 @@
-         return;
-     }
- 
--    m_NumThreads = m_Config.numTaskThreadsToCreate + m_Config.numExternalTaskThreads + 1;
--
--    for( int priority = 0; priority < TASK_PRIORITY_NUM; ++priority )
--    {
--        m_pPipesPerThread[ priority ]          = NewArray<TaskPipe>( m_NumThreads, ENKI_FILE_AND_LINE );
--        m_pPinnedTaskListPerThread[ priority ] = NewArray<PinnedTaskList>( m_NumThreads, ENKI_FILE_AND_LINE );
--    }
--
--    m_pNewTaskSemaphore      = SemaphoreNew();
--    m_pTaskCompleteSemaphore = SemaphoreNew();
--
--    // we create one less thread than m_NumThreads as the main thread counts as one
--    m_pThreadDataStore   = NewArray<ThreadDataStore>( m_NumThreads, ENKI_FILE_AND_LINE );
--    m_pThreads           = NewArray<std::thread>( m_NumThreads, ENKI_FILE_AND_LINE );
--    m_bRunning = true;
--    m_bWaitforAllCalled = false;
--    m_bShutdownRequested = false;
--
--    // current thread is primary enkiTS thread
--    m_pThreadDataStore[0].threadState = ENKI_THREAD_STATE_PRIMARY_REGISTERED;
--    gtl_threadNum = 0;
--
--    for( uint32_t thread = GetNumFirstExternalTaskThread(); thread < m_Config.numExternalTaskThreads + GetNumFirstExternalTaskThread(); ++thread )
--    {
--        m_pThreadDataStore[thread].threadState   = ENKI_THREAD_STATE_EXTERNAL_UNREGISTERED;
--    }
--    for( uint32_t thread = m_Config.numExternalTaskThreads + GetNumFirstExternalTaskThread(); thread < m_NumThreads; ++thread )
--    {
--        m_pThreadDataStore[thread].threadState   = ENKI_THREAD_STATE_NOT_LAUNCHED;
--    }
--
--
--    // Create Wait New Pinned Task Semaphores and init rndSeed
--    for( uint32_t threadNum = 0; threadNum < m_NumThreads; ++threadNum )
--    {
--        m_pThreadDataStore[threadNum].pWaitNewPinnedTaskSemaphore = SemaphoreNew();
--        m_pThreadDataStore[threadNum].rndSeed = threadNum;
--    }
--
--    // only launch threads once all thread states are set
--    for( uint32_t thread = m_Config.numExternalTaskThreads + GetNumFirstExternalTaskThread(); thread < m_NumThreads; ++thread )
--    {
--        m_pThreads[thread]                       = std::thread( TaskingThreadFunction, ThreadArgs{ thread, this } );
--        ++m_NumInternalTaskThreadsRunning;
--    }
--
--    // ensure we have sufficient tasks to equally fill either all threads including main
--    // or just the threads we've launched, this is outside the first init as we want to be able
--    // to runtime change it
--    if( 1 == m_NumThreads )
--    {
--        m_NumPartitions        = 1;
--        m_NumInitialPartitions = 1;
--    }
--    else
--    {
--        // There could be more threads than hardware threads if external threads are
--        // being intended for blocking functionality such as io etc.
--        // We only need to partition for a maximum of the available processor parallelism.
--        uint32_t numThreadsToPartitionFor = std::min( m_NumThreads, GetNumHardwareThreads() );
--        m_NumPartitions = numThreadsToPartitionFor * (numThreadsToPartitionFor - 1);
--        // ensure m_NumPartitions, m_NumInitialPartitions non zero, can happen if m_NumThreads > 1 && GetNumHardwareThreads() == 1
--        m_NumPartitions        = std::max( m_NumPartitions,              (uint32_t)1 );
--        m_NumInitialPartitions = std::max( numThreadsToPartitionFor - 1, (uint32_t)1 );
--        m_NumInitialPartitions = std::min( m_NumInitialPartitions, gc_MaxNumInitialPartitions );
--    }
--
--#ifdef ENKI_USE_WINDOWS_PROCESSOR_API
--    // x64 bit Windows may support >64 logical processors using processor groups, and only allocate threads to a default group.
--    // We need to detect this and distribute threads accordingly
--    if( GetNumHardwareThreads() > 64 &&                                    // only have processor groups if > 64 hardware threads
--        std::thread::hardware_concurrency() < GetNumHardwareThreads() &&   // if std::thread sees > 64 hardware threads no need to distribute
--        std::thread::hardware_concurrency() < m_NumThreads )               // no need to distribute if number of threads requested lower than std::thread sees
--    {
--        uint32_t numProcessorGroups = GetActiveProcessorGroupCount();
--        GROUP_AFFINITY mainThreadAffinity;
--        BOOL success = GetThreadGroupAffinity( GetCurrentThread(), &mainThreadAffinity );
--        ENKI_ASSERT( success );
--        if( success )
--        {
--            uint32_t mainProcessorGroup = mainThreadAffinity.Group;
--            uint32_t currLogicalProcess = GetActiveProcessorCount( (WORD)mainProcessorGroup ); // we start iteration at end of current process group's threads
--
--            // If more threads are created than there are logical processors then we still want to distribute them evenly amongst groups
--            // so we iterate continuously around the groups until we reach m_NumThreads
--            uint32_t group = 0;
--            while( currLogicalProcess < m_NumThreads )
--            {
--                ++group; // start at group 1 since we set currLogicalProcess to start of next group
--                uint32_t currGroup = ( group + mainProcessorGroup ) % numProcessorGroups; // we start at mainProcessorGroup, go round in circles
--                uint32_t groupNumLogicalProcessors = GetActiveProcessorCount( (WORD)currGroup );
--                ENKI_ASSERT( groupNumLogicalProcessors <= 64 );
--                uint64_t GROUPMASK = 0xFFFFFFFFFFFFFFFFULL >> (64-groupNumLogicalProcessors); // group mask should not have 1's where there are no processors
--                for( uint32_t groupLogicalProcess = 0; ( groupLogicalProcess < groupNumLogicalProcessors ) && ( currLogicalProcess < m_NumThreads ); ++groupLogicalProcess, ++currLogicalProcess )
-+    try
-+    {
-+        m_NumThreads = m_Config.numTaskThreadsToCreate + m_Config.numExternalTaskThreads + 1;
-+    
-+        for( int priority = 0; priority < TASK_PRIORITY_NUM; ++priority )
-+        {
-+            m_pPipesPerThread[ priority ]          = NewArray<TaskPipe>( m_NumThreads, ENKI_FILE_AND_LINE );
-+            m_pPinnedTaskListPerThread[ priority ] = NewArray<PinnedTaskList>( m_NumThreads, ENKI_FILE_AND_LINE );
-+        }
-+    
-+        m_pNewTaskSemaphore      = SemaphoreNew();
-+        m_pTaskCompleteSemaphore = SemaphoreNew();
-+    
-+        // we create one less thread than m_NumThreads as the main thread counts as one
-+        m_pThreadDataStore   = NewArray<ThreadDataStore>( m_NumThreads, ENKI_FILE_AND_LINE );
-+        m_pThreads           = NewArray<std::thread>( m_NumThreads, ENKI_FILE_AND_LINE );
-+        m_bRunning = true;
-+        m_bWaitforAllCalled = false;
-+        m_bShutdownRequested = false;
-+    
-+        // current thread is primary enkiTS thread
-+        m_pThreadDataStore[0].threadState = ENKI_THREAD_STATE_PRIMARY_REGISTERED;
-+        gtl_threadNum = 0;
-+    
-+        for( uint32_t thread = GetNumFirstExternalTaskThread(); thread < m_Config.numExternalTaskThreads + GetNumFirstExternalTaskThread(); ++thread )
-+        {
-+            m_pThreadDataStore[thread].threadState   = ENKI_THREAD_STATE_EXTERNAL_UNREGISTERED;
-+        }
-+        for( uint32_t thread = m_Config.numExternalTaskThreads + GetNumFirstExternalTaskThread(); thread < m_NumThreads; ++thread )
-+        {
-+            m_pThreadDataStore[thread].threadState   = ENKI_THREAD_STATE_NOT_LAUNCHED;
-+        }
-+    
-+    
-+        // Create Wait New Pinned Task Semaphores and init rndSeed
-+        for( uint32_t threadNum = 0; threadNum < m_NumThreads; ++threadNum )
-+        {
-+            m_pThreadDataStore[threadNum].pWaitNewPinnedTaskSemaphore = SemaphoreNew();
-+            m_pThreadDataStore[threadNum].rndSeed = threadNum;
-+        }
-+    
-+        // only launch threads once all thread states are set
-+        for( uint32_t thread = m_Config.numExternalTaskThreads + GetNumFirstExternalTaskThread(); thread < m_NumThreads; ++thread )
-+        {
-+            m_pThreads[thread]                       = std::thread( TaskingThreadFunction, ThreadArgs{ thread, this } );
-+            ++m_NumInternalTaskThreadsRunning;
-+        }
-+    
-+        // ensure we have sufficient tasks to equally fill either all threads including main
-+        // or just the threads we've launched, this is outside the first init as we want to be able
-+        // to runtime change it
-+        if( 1 == m_NumThreads )
-+        {
-+            m_NumPartitions        = 1;
-+            m_NumInitialPartitions = 1;
-+        }
-+        else
-+        {
-+            // There could be more threads than hardware threads if external threads are
-+            // being intended for blocking functionality such as io etc.
-+            // We only need to partition for a maximum of the available processor parallelism.
-+            uint32_t numThreadsToPartitionFor = std::min( m_NumThreads, GetNumHardwareThreads() );
-+            m_NumPartitions = numThreadsToPartitionFor * (numThreadsToPartitionFor - 1);
-+            // ensure m_NumPartitions, m_NumInitialPartitions non zero, can happen if m_NumThreads > 1 && GetNumHardwareThreads() == 1
-+            m_NumPartitions        = std::max( m_NumPartitions,              (uint32_t)1 );
-+            m_NumInitialPartitions = std::max( numThreadsToPartitionFor - 1, (uint32_t)1 );
-+            m_NumInitialPartitions = std::min( m_NumInitialPartitions, gc_MaxNumInitialPartitions );
-+        }
-+    
-+    #ifdef ENKI_USE_WINDOWS_PROCESSOR_API
-+        // x64 bit Windows may support >64 logical processors using processor groups, and only allocate threads to a default group.
-+        // We need to detect this and distribute threads accordingly
-+        if( GetNumHardwareThreads() > 64 &&                                    // only have processor groups if > 64 hardware threads
-+            std::thread::hardware_concurrency() < GetNumHardwareThreads() &&   // if std::thread sees > 64 hardware threads no need to distribute
-+            std::thread::hardware_concurrency() < m_NumThreads )               // no need to distribute if number of threads requested lower than std::thread sees
-+        {
-+            uint32_t numProcessorGroups = GetActiveProcessorGroupCount();
-+            GROUP_AFFINITY mainThreadAffinity;
-+            BOOL success = GetThreadGroupAffinity( GetCurrentThread(), &mainThreadAffinity );
-+            ENKI_ASSERT( success );
-+            if( success )
-+            {
-+                uint32_t mainProcessorGroup = mainThreadAffinity.Group;
-+                uint32_t currLogicalProcess = GetActiveProcessorCount( (WORD)mainProcessorGroup ); // we start iteration at end of current process group's threads
-+    
-+                // If more threads are created than there are logical processors then we still want to distribute them evenly amongst groups
-+                // so we iterate continuously around the groups until we reach m_NumThreads
-+                uint32_t group = 0;
-+                while( currLogicalProcess < m_NumThreads )
-                 {
--                    if( currLogicalProcess > m_Config.numExternalTaskThreads + GetNumFirstExternalTaskThread() )
-+                    ++group; // start at group 1 since we set currLogicalProcess to start of next group
-+                    uint32_t currGroup = ( group + mainProcessorGroup ) % numProcessorGroups; // we start at mainProcessorGroup, go round in circles
-+                    uint32_t groupNumLogicalProcessors = GetActiveProcessorCount( (WORD)currGroup );
-+                    ENKI_ASSERT( groupNumLogicalProcessors <= 64 );
-+                    uint64_t GROUPMASK = 0xFFFFFFFFFFFFFFFFULL >> (64-groupNumLogicalProcessors); // group mask should not have 1's where there are no processors
-+                    for( uint32_t groupLogicalProcess = 0; ( groupLogicalProcess < groupNumLogicalProcessors ) && ( currLogicalProcess < m_NumThreads ); ++groupLogicalProcess, ++currLogicalProcess )
-                     {
--                        auto thread_handle = m_pThreads[currLogicalProcess].native_handle();
--
--                        // From https://learn.microsoft.com/en-us/windows/win32/procthread/processor-groups
--                        // If a thread is assigned to a different group than the process, the process's affinity is updated to include the thread's affinity
--                        // and the process becomes a multi-group process.
--                        GROUP_AFFINITY threadAffinity;
--                        success = GetThreadGroupAffinity( thread_handle, &threadAffinity );
--                        ENKI_ASSERT(success); (void)success;
--                        if( threadAffinity.Group != currGroup )
-+                        if( currLogicalProcess > m_Config.numExternalTaskThreads + GetNumFirstExternalTaskThread() )
-                         {
--                            threadAffinity.Group = (WORD)currGroup;
--                            threadAffinity.Mask  = GROUPMASK;
--                            success = SetThreadGroupAffinity( thread_handle, &threadAffinity, nullptr );
--                            ENKI_ASSERT( success ); (void)success;
-+                            auto thread_handle = m_pThreads[currLogicalProcess].native_handle();
-+    
-+                            // From https://learn.microsoft.com/en-us/windows/win32/procthread/processor-groups
-+                            // If a thread is assigned to a different group than the process, the process's affinity is updated to include the thread's affinity
-+                            // and the process becomes a multi-group process.
-+                            GROUP_AFFINITY threadAffinity;
-+                            success = GetThreadGroupAffinity( thread_handle, &threadAffinity );
-+                            ENKI_ASSERT(success); (void)success;
-+                            if( threadAffinity.Group != currGroup )
-+                            {
-+                                threadAffinity.Group = (WORD)currGroup;
-+                                threadAffinity.Mask  = GROUPMASK;
-+                                success = SetThreadGroupAffinity( thread_handle, &threadAffinity, nullptr );
-+                                ENKI_ASSERT( success ); (void)success;
-+                            }
-                         }
-                     }
-                 }
-             }
-         }
--    }
--#endif
--
--    m_bHaveThreads = true;
-+    #endif
-+    
-+        m_bHaveThreads = true;
-+    }
-+    catch( ... )
-+    {
-+        StopThreads( true );
-+        throw;
-+    }
+@@ -317,7 +320,7 @@
  }
  
+ 
+-void TaskScheduler::StartThreads()
++void TaskScheduler::StartThreads() try
+ {
+     if( m_bHaveThreads )
+     {
+@@ -445,6 +448,11 @@
+ 
+     m_bHaveThreads = true;
+ }
++catch( ... )
++{
++    StopThreads( true );
++    throw;
++}
+ 
  void TaskScheduler::StopThreads( bool bWait_ )
-@@ -455,7 +466,7 @@
+ {
+@@ -455,7 +463,7 @@
      m_bShutdownRequested.store( true, std::memory_order_release );
      m_bRunning.store( false, std::memory_order_release );
  
@@ -271,7 +45,7 @@ diff --git a/src/TaskScheduler.cpp b/src/TaskScheduler.cpp
      {
  
          // wait for threads to quit before deleting data
-@@ -474,14 +485,19 @@
+@@ -474,14 +482,19 @@
          // detach threads starting with thread GetNumFirstExternalTaskThread() (as 0 is initialization thread).
          for( uint32_t thread = m_Config.numExternalTaskThreads +  GetNumFirstExternalTaskThread(); thread < m_NumThreads; ++thread )
          {
@@ -294,7 +68,7 @@ diff --git a/src/TaskScheduler.cpp b/src/TaskScheduler.cpp
          }
  
          DeleteArray( m_pThreadDataStore, m_NumThreads, ENKI_FILE_AND_LINE );
-@@ -508,6 +524,8 @@
+@@ -508,6 +521,8 @@
              m_pPinnedTaskListPerThread[ priority ] = NULL;
          }
          m_NumThreads = 0;
@@ -303,7 +77,7 @@ diff --git a/src/TaskScheduler.cpp b/src/TaskScheduler.cpp
      }
  }
  
-@@ -1203,6 +1221,10 @@
+@@ -1203,6 +1218,10 @@
  T* TaskScheduler::NewArray( size_t num_, const char* file_, int line_  )
  {
      T* pRet = (T*)m_Config.customAllocator.alloc( alignof(T), num_*sizeof(T), m_Config.customAllocator.userData, file_, line_ );
@@ -314,7 +88,7 @@ diff --git a/src/TaskScheduler.cpp b/src/TaskScheduler.cpp
      if( !std::is_trivial<T>::value )
      {
          T* pCurr = pRet;
-@@ -1219,6 +1241,10 @@
+@@ -1219,6 +1238,10 @@
  template<typename T>
  void TaskScheduler::DeleteArray( T* p_, size_t num_, const char* file_, int line_ )
  {
@@ -325,7 +99,7 @@ diff --git a/src/TaskScheduler.cpp b/src/TaskScheduler.cpp
      if( !std::is_trivially_destructible<T>::value )
      {
          size_t i = num_;
-@@ -1248,6 +1274,10 @@
+@@ -1248,6 +1271,10 @@
  T* TaskScheduler::Alloc( const char* file_, int line_  )
  {
      T* pRet = (T*)m_Config.customAllocator.alloc( alignof(T), sizeof(T), m_Config.customAllocator.userData, file_, line_ );
@@ -336,7 +110,7 @@ diff --git a/src/TaskScheduler.cpp b/src/TaskScheduler.cpp
      return pRet;
  }
  
-@@ -1437,11 +1467,23 @@
+@@ -1437,11 +1464,23 @@
  {
      semaphoreid_t* pSemaphore = this->Alloc<semaphoreid_t>( ENKI_FILE_AND_LINE );
      SemaphoreCreate( *pSemaphore );

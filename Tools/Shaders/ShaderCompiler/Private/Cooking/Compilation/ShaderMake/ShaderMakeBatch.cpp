@@ -35,7 +35,8 @@ struct ShaderMakeGroup final
 static ShaderMakeProducer MakeProducer(const ShaderCompileJob& job, std::size_t index)
 {
 	const std::string name = std::format("p{:x}", index);
-	const std::string suffix = job.Request.Shader.entryPoint == "main" ? "" : "_" + job.Request.Shader.entryPoint;
+	const auto entryPoint = job.Request.Shader.Registration.EntryPoint;
+	const std::string suffix = entryPoint == "main" ? "" : std::format("_{}", entryPoint);
 	const std::filesystem::path output = std::filesystem::path("out") / name;
 	const char* extension = IsDxilTarget(job.Request.Target) ? ".dxil" : ".spirv";
 	return {
@@ -201,7 +202,7 @@ std::vector<ShaderCompileResult> CompileShaderMakeProducers(
 				const auto& request = producer.Job.Request;
 				const std::string_view source = request.VirtualSourcePath;
 				const auto filename = source.substr(source.find_last_of('/') + 1);
-				ToolConsole::Progress(std::format("Shader variants compiled {}/{} | {} ({})", compiled, total, request.Shader.shaderName, filename));
+				ToolConsole::Progress(std::format("Shader variants compiled {}/{} | {} ({})", compiled, total, request.Shader.Registration.ShaderName, filename));
 			}
 		}
 	}

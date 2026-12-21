@@ -1,19 +1,27 @@
 #pragma once
 
-namespace RenderViewMode
+#ifdef __cplusplus
+enum class RenderViewMode : unsigned char
+#else
+enum class RenderViewMode : uint
+#endif
 {
-	static const uint GBufferDiffuse = 2u;
-	static const uint GBufferWorldNormal = 3u;
-	static const uint GBufferWorldTangent = 4u;
-	static const uint GBufferRoughness = 5u;
-	static const uint GBufferMetallic = 6u;
-	static const uint GBufferEmissive = 7u;
-	static const uint GBufferAmbientOcclusion = 8u;
-	static const uint GBufferSubsurfaceColor = 9u;
-	static const uint GBufferSubsurfaceStrength = 10u;
-	static const uint DirectDiffuse = 11u;
-	static const uint DirectSpecular = 12u;
-	static const uint DirectSubsurface = 13u;
-	static const uint IndirectDiffuse = 14u;
-	static const uint IndirectSpecular = 15u;
-}
+	Lit = 0,
+	Wireframe = 1,
+	GBufferDiffuse = 2,
+	GBufferWorldNormal = 3,
+	GBufferWorldTangent = 4,
+	GBufferRoughness = 5,
+	GBufferMetallic = 6,
+	GBufferEmissive = 7,
+	GBufferAmbientOcclusion = 8,
+	GBufferSubsurfaceColor = 9,
+	GBufferSubsurfaceStrength = 10,
+	DirectDiffuse = 11,
+	DirectSpecular = 12,
+	DirectSubsurface = 13,
+	IndirectDiffuse = 14,
+	IndirectSpecular = 15,
+	GpuSceneInstances = 16,
+	Count = 17
+};

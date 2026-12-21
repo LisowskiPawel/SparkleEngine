@@ -3,7 +3,6 @@
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Level/LevelDesc.h"
-#include "World/SceneMeshInstanceData.h"
 
 #include <algorithm>
 
@@ -62,32 +61,10 @@ namespace Assets
 		return MaterialHandle(mapping->materialAssetIndex);
 	}
 
-	void ApplySceneObjectOverrides(std::span<const LevelObjectOverride> objects, const CookedSceneManifest& manifest, std::span<ECS::SceneMeshInstanceData> meshes)
+	MaterialHandle ResolveSceneObjectMaterial(const CookedSceneManifest& manifest, const LevelObjectOverride& object)
 	{
-		if (objects.empty())
-		{
-			return;
-		}
-		// Assembly preserves source-record order within the static and skeletal partitions.
-		const auto skeletalBegin = std::ranges::partition_point(meshes, [](const auto& mesh) { return mesh.View.Kind == SceneMeshKind::Static; });
-		const auto sourceRecord = [](const ECS::SceneMeshInstanceData& mesh)
-		{
-			return mesh.Binding.Source.SourceRecord;
-		};
-		for (const auto& object : objects)
-		{
-			const auto& instance = ResolveSourceObject(manifest, object);
-			const bool bSkeletal = manifest.meshAssetReferences[instance.meshAssetIndex].meshAssetKind == SceneMeshKind::Skeletal;
-			const auto candidates = bSkeletal ? std::span(skeletalBegin, meshes.end()) : std::span(meshes.begin(), skeletalBegin);
-			const auto mesh = std::ranges::lower_bound(candidates, object.SourceRecord, {}, sourceRecord);
-			if (mesh == candidates.end() || sourceRecord(*mesh) != object.SourceRecord)
-			{
-				throw Diagnostics::Error("Saved scene object is missing from the installed mesh records.");
-			}
-			mesh->View.Material = ResolveSavedMaterial(manifest, instance, object.Material);
-			mesh->View.LocalTransform = object.LocalTransform;
-			mesh->View.bVisible = object.bVisible;
-		}
+		const auto& instance = ResolveSourceObject(manifest, object);
+		return ResolveSavedMaterial(manifest, instance, object.Material);
 	}
 
 	static bool SameVector(const DirectX::XMFLOAT3& left, const DirectX::XMFLOAT3& right) noexcept

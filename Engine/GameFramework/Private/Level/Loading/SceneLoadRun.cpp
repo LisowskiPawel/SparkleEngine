@@ -9,8 +9,6 @@
 #include "Level/Loading/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
-#include <TaskScheduler.h>
-
 #include <algorithm>
 #include <span>
 #include <utility>
@@ -109,8 +107,7 @@ namespace Assets
 	{
 		LevelParsing::ValidateSkyTexture(m_package->sky);
 		SelectActiveCamera();
-		AssembleSceneMeshes(m_manifest, *m_package, m_allocationBudget);
-		ApplySceneObjectOverrides(m_level.objects, m_manifest, m_package->meshes);
+		AssembleSceneMeshes(m_manifest, m_level.objects, *m_package, m_allocationBudget);
 		std::ranges::sort(m_manifest.materialVariantMappings, {}, &CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
 		m_package->materialSources = std::move(m_manifest.materialAssetReferences);
 		m_package->materialVariantMappings = std::move(m_manifest.materialVariantMappings);

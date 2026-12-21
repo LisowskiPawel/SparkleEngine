@@ -71,7 +71,7 @@ static void ValidateDebugExportJob(const ShaderCompileJob& job, const ShaderComp
 	{
 		throw Diagnostics::Error("Shader compiler inputs changed before debug publication.");
 	}
-	const auto* entry = map.Find(job.Request.Shader.shaderTypeId, job.Request.Target);
+	const auto* entry = map.Find(job.Request.Shader.Registration.TypeId, job.Request.Target);
 	if (entry == nullptr || entry->CompileInputHash != job.InputHash)
 	{
 		throw Diagnostics::Error("Shader debug export does not match its staged runtime entry.");

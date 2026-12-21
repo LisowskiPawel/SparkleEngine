@@ -32,5 +32,5 @@ const char* GetShaderCompileStagePrefix(ShaderStage stage) noexcept
 
 std::string BuildShaderTargetProfile(const ShaderCompileRequest& request)
 {
-	return std::string(GetShaderCompileStagePrefix(request.Shader.stage)) + '_' + GetShaderNativeTarget(request.Target).ShaderModel;
+	return std::string(GetShaderCompileStagePrefix(request.Shader.Registration.Stage)) + '_' + GetShaderNativeTarget(request.Target).ShaderModel;
 }

@@ -1,46 +1,34 @@
-#include "PCH.h"
-
 #include "Contracts/ShaderContractCatalogBuilder.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "RHI/Public/Shaders/ShaderMap.h"
 #include "Contracts/ShaderContractCatalog.h"
-#include "Shaders/Authoring/GlobalShader.h"
 #include "Shaders/ShaderParameterLayoutBuilder.h"
 
-#include <algorithm>
 #include <format>
-#include <string>
-#include <unordered_map>
 #include <utility>
 
 ShaderContractCatalog BuildShaderContractCatalog()
 {
 	ShaderContractCatalog catalog;
-	std::unordered_map<ShaderTypeId, std::string> shaderTypeNames;
-	for (const ShaderRegistrationDesc& registration : GlobalShaderRegistry::GetRegistrations())
+	const auto registrations = GlobalShaderRegistry::GetRegistrations();
+	catalog.reserve(registrations.size());
+	const ShaderRegistrationDesc* previous = nullptr;
+	for (const ShaderRegistrationDesc& registration : registrations)
 	{
-		const auto [existing, bInserted] = shaderTypeNames.emplace(registration.TypeId, registration.ShaderName);
-		if (!bInserted && existing->second != registration.ShaderName)
+		const bool bSameId = previous && previous->TypeId == registration.TypeId;
+		if (bSameId && previous->ShaderName != registration.ShaderName)
 		{
-			throw Diagnostics::Error(std::format("Shader type id collision between '{}' and '{}'.", existing->second, registration.ShaderName));
+			throw Diagnostics::Error(std::format("Shader type id collision between '{}' and '{}'.", previous->ShaderName, registration.ShaderName));
 		}
-		ShaderContract shader;
-		shader.shaderTypeId = registration.TypeId;
-		shader.shaderName = registration.ShaderName;
-		shader.sourcePath = registration.SourcePath;
-		shader.entryPoint = registration.EntryPoint;
-		shader.stage = registration.Stage;
-		shader.features = registration.Features;
-		shader.rayTracing = registration.RayTracing;
+		ShaderContract shader{.Registration = registration};
 		if (registration.BuildParameterStructDescriptor != nullptr)
 		{
 			shader.parameterStruct = registration.BuildParameterStructDescriptor();
 			shader.parameterLayout = BuildShaderParameterLayout(registration);
 		}
 		catalog.push_back(std::move(shader));
+		previous = &registration;
 	}
 
-	std::ranges::sort(catalog, [](const ShaderContract& left, const ShaderContract& right) { return left.shaderTypeId < right.shaderTypeId; });
 	return catalog;
 }

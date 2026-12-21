@@ -4,7 +4,7 @@ set(SPARKLE_ENKITS_REQUIRED_PATHS
         src/TaskScheduler.cpp)
 
 set(_sparkle_enkits_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/enkiTS-sparkle-runtime.patch")
-set(_sparkle_enkits_patch_hash 528b1ed34fad259c8ce7e1dc2b52b783a267dc190fa39bb841abc03f4492626a)
+set(_sparkle_enkits_patch_hash 80606719cb9c877d4e56bedbb626eff2f0dae8654ff2816fb1485cdb0cbda0f5)
 sparkle_verify_pinned_file("${_sparkle_enkits_patch}" "${_sparkle_enkits_patch_hash}")
 
 sparkle_declare_git_dependency(enkits https://github.com/dougbinks/enkiTS.git

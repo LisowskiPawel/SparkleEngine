@@ -2,7 +2,7 @@
 
 #include "../RendererAPI.h"
 #include "../Settings/EngineRenderingDisplayTypes.h"
-#include "RenderViewMode.h"
+#include "Assets/Shaders/Resources/RenderViewModeConstants.hlsli"
 
 #include <cstdint>
 
