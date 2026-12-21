@@ -50,19 +50,9 @@ public:
 		return m_queue;
 	}
 
-	const Microsoft::WRL::ComPtr<ID3D12Fence1>& GetFence() const noexcept
-	{
-		m_owner.AssertAccess();
-		return m_fence;
-	}
-
-	HANDLE GetFenceEvent() const noexcept
-	{
-		m_owner.AssertAccess();
-		return m_fenceEvent;
-	}
-
 private:
+	void EnqueueFenceWait(ID3D12Fence& fence, std::uint64_t submissionValue) noexcept;
+
 	Threading::OwnerThread m_owner{"D3D12 command queue"};
 
 	ERhiQueueType m_queueType = ERhiQueueType::Graphics;

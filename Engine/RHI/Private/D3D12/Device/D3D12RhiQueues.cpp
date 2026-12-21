@@ -36,16 +36,6 @@ ID3D12CommandQueue* D3D12Rhi::GetPresentationCommandQueue() const noexcept
 	return m_externalCommandQueue != nullptr ? m_externalCommandQueue.Get() : GetCommandQueue().Get();
 }
 
-const ComPtr<ID3D12Fence1>& D3D12Rhi::GetFence() const noexcept
-{
-	return m_queues[RhiQueueTypeToIndex(ERhiQueueType::Graphics)]->GetFence();
-}
-
-HANDLE D3D12Rhi::GetFenceEvent() const noexcept
-{
-	return m_queues[RhiQueueTypeToIndex(ERhiQueueType::Graphics)]->GetFenceEvent();
-}
-
 RhiSubmissionToken D3D12Rhi::SubmitCommandLists(ERhiQueueType queueType, std::span<ID3D12CommandList* const> commandLists, std::span<const RhiSubmissionToken> waitTokens) noexcept
 {
 	if (!IsRhiQueueTypeValid(queueType))

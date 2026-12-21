@@ -67,8 +67,6 @@ public:
 	const ComPtr<ID3D12CommandQueue>& GetCommandQueue() const noexcept;
 	const ComPtr<ID3D12CommandQueue>& GetCommandQueue(ERhiQueueType queueType) const noexcept;
 	ID3D12CommandQueue* GetPresentationCommandQueue() const noexcept;
-	const ComPtr<ID3D12Fence1>& GetFence() const noexcept;
-	HANDLE GetFenceEvent() const noexcept;
 	D3D12GpuMemoryAllocator& GetMemoryAllocator() noexcept;
 	const D3D12GpuMemoryAllocator& GetMemoryAllocator() const noexcept;
 	bool TryUpgradeInterposerInterface(ERhiInterposerInterfaceKind kind, IUnknown* nativeInterface, REFIID requestedInterface, void** upgradedInterface) noexcept;

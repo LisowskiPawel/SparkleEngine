@@ -2,6 +2,7 @@
 #include "D3D12/Diagnostics/D3D12Verify.h"
 
 #include "D3D12/Commands/D3D12CommandQueue.h"
+#include "Core/Public/Strings/StringUtils.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
   #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
 #endif
@@ -9,9 +10,8 @@
 #include <chrono>
 #include <format>
 
-class D3D12CommandQueuePolicy final
+namespace D3D12CommandQueuePolicy
 {
-public:
 	SPARKLE_DEFINE_LOG_CATEGORY_STATIC(Logger, "RHI.D3D12.Queue");
 
 #if SPARKLE_BUILD_SHIPPING
@@ -19,23 +19,7 @@ public:
 #else
 	static constexpr DWORD GpuWaitTimeoutMilliseconds = 30'000;
 #endif
-
-	static const wchar_t* QueueTypeName(ERhiQueueType queueType) noexcept
-	{
-		switch (queueType)
-		{
-			case ERhiQueueType::Graphics:
-				return L"Graphics";
-			case ERhiQueueType::Compute:
-				return L"Compute";
-			case ERhiQueueType::Copy:
-				return L"Copy";
-			case ERhiQueueType::Count:
-			default:
-				return L"Unknown";
-		}
-	}
-};
+}
 
 D3D12CommandQueue::D3D12CommandQueue(ID3D12Device& device, ERhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue, D3D12DebugLayer* crashDiagnostics) noexcept :
     m_queueType(queueType),
@@ -55,8 +39,9 @@ D3D12CommandQueue::D3D12CommandQueue(ID3D12Device& device, ERhiQueueType queueTy
 		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "Failed to create command queue fence event");
 	}
 
-	const std::wstring queueName = std::format(L"Sparkle {} Command Queue", D3D12CommandQueuePolicy::QueueTypeName(queueType));
-	const std::wstring fenceName = std::format(L"Sparkle {} Command Queue Fence", D3D12CommandQueuePolicy::QueueTypeName(queueType));
+	const auto queueTypeName = Strings::ToWide(RhiQueueTypeToString(queueType));
+	const std::wstring queueName = std::format(L"Sparkle {} Command Queue", queueTypeName);
+	const std::wstring fenceName = std::format(L"Sparkle {} Command Queue Fence", queueTypeName);
 	(void) m_queue->SetName(queueName.c_str());
 	(void) m_fence->SetName(fenceName.c_str());
 }
@@ -117,11 +102,7 @@ RhiSubmissionToken D3D12CommandQueue::Submit(std::span<ID3D12CommandList* const>
 		const bool bNeedsWait = bExternalProducer && wait.SubmissionValue != 0;
 		if (bNeedsWait)
 		{
-			const HRESULT result = m_queue->Wait(wait.ProducerQueue->m_fence.Get(), wait.SubmissionValue);
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-			D3D12GpuCrash::ObserveLoss(m_queue.Get(), result, m_crashDiagnostics);
-#endif
-			CHECK_D3D12(result);
+			EnqueueFenceWait(*wait.ProducerQueue->m_fence.Get(), wait.SubmissionValue);
 		}
 	}
 	m_queue->ExecuteCommandLists(static_cast<UINT>(commandLists.size()), commandLists.data());
@@ -165,7 +146,12 @@ void D3D12CommandQueue::WaitFor(const D3D12CommandQueue& executionQueue, std::ui
 		return;
 	}
 
-	const HRESULT result = m_queue->Wait(executionQueue.m_fence.Get(), submissionValue);
+	EnqueueFenceWait(*executionQueue.m_fence.Get(), submissionValue);
+}
+
+void D3D12CommandQueue::EnqueueFenceWait(ID3D12Fence& fence, std::uint64_t submissionValue) noexcept
+{
+	const HRESULT result = m_queue->Wait(&fence, submissionValue);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	D3D12GpuCrash::ObserveLoss(m_queue.Get(), result, m_crashDiagnostics);
 #endif
