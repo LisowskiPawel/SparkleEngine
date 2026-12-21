@@ -26,8 +26,8 @@ public:
 	void BeginFrame(std::uint32_t frameIndex) noexcept override;
 	std::unique_ptr<RenderBindingSet> CreateBindingSet(const RenderBindingSetDesc& desc) override;
 	void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept override;
-	RhiDescriptorAllocation AllocateDescriptor(ERhiDescriptorAllocatorType descriptorType);
-	void ReleaseDescriptor(ERhiDescriptorAllocatorType descriptorType, const RhiDescriptorAllocation& allocation) noexcept;
+	D3D12DescriptorHandle AllocateUiDescriptor();
+	void ReleaseUiDescriptor(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept;
 	RhiDescriptorTableHandle AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount) override;
 	RhiCpuDescriptorHandle GetDescriptorTableCpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
 	RhiGpuDescriptorHandle GetDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
@@ -41,7 +41,6 @@ public:
 	RhiGpuDescriptorHandle GetResourceViewGpuHandle(RhiResourceViewHandle view) const noexcept override;
 
 private:
-	void ReclaimDescriptorAllocations(std::uint32_t frameIndex) noexcept;
 	void ReclaimDescriptorTables(std::uint32_t frameIndex) noexcept;
 	void ReclaimResourceViews(std::uint32_t frameIndex) noexcept;
 
@@ -57,23 +56,16 @@ private:
 	struct ResourceViewRecord
 	{
 		ERhiDescriptorAllocatorType descriptorType = ERhiDescriptorAllocatorType::ShaderResource;
-		RhiDescriptorAllocation descriptorAllocation = {};
-		D3D12DescriptorHandle copySourceHandle = {};
+		D3D12DescriptorHandle NativeHandle;
+		D3D12DescriptorHandle CopySource;
 
-		bool IsAllocated() const noexcept { return descriptorAllocation.IsValid(); }
-	};
-
-	struct RetiredDescriptorAllocation
-	{
-		ERhiDescriptorAllocatorType descriptorType = ERhiDescriptorAllocatorType::ShaderResource;
-		RhiDescriptorAllocation allocation = {};
+		D3D12_CPU_DESCRIPTOR_HANDLE GetCopySource() const noexcept { return CopySource.IsValid() ? CopySource.GetCPU() : NativeHandle.GetCPU(); }
 	};
 
 	static ERhiDescriptorAllocatorType ResolveResourceViewDescriptorAllocatorType(ERhiResourceViewKind kind) noexcept;
-	bool WriteResourceViewDescriptor(const RhiResourceViewDesc& desc, RhiCpuDescriptorHandle destination) noexcept;
+	bool WriteResourceViewDescriptor(const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE destination) noexcept;
 	const DescriptorTableRecord* FindDescriptorTableRecord(RhiDescriptorTableHandle tableHandle) const noexcept;
 	const ResourceViewRecord* FindResourceViewRecord(RhiResourceViewHandle view) const noexcept;
-	void DestroyDescriptorAllocation(ERhiDescriptorAllocatorType descriptorType, const RhiDescriptorAllocation& allocation) noexcept;
 	void DestroyDescriptorTable(DescriptorTableRecord& record) noexcept;
 	void DestroyResourceView(ResourceViewRecord& record) noexcept;
 	void ReleaseAllDescriptors() noexcept;
@@ -86,7 +78,7 @@ private:
 	RhiDescriptorSlots m_descriptorTableSlots;
 	std::vector<ResourceViewRecord> m_resourceViewRecords;
 	RhiDescriptorSlots m_resourceViewSlots;
-	std::array<std::vector<RetiredDescriptorAllocation>, RhiFrameConstants::MaxFrameSlotCount> m_retiredDescriptorAllocations;
+	std::array<std::vector<D3D12_CPU_DESCRIPTOR_HANDLE>, RhiFrameConstants::MaxFrameSlotCount> m_retiredUiDescriptors;
 	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredDescriptorTables;
 	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredResourceViews;
 	std::uint32_t m_currentFrameIndex = 0;

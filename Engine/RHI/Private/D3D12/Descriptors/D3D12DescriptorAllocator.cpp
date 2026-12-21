@@ -1,14 +1,26 @@
 #include "PCH.h"
+#include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/Diagnostics/D3D12Verify.h"
 #include "D3D12/Descriptors/D3D12DescriptorAllocator.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogD3D12DescriptorAllocator, "RHI.D3D12.Descriptors");
 
-D3D12DescriptorAllocator::D3D12DescriptorAllocator(D3D12DescriptorHeap* heap) noexcept :
-    m_heap(heap)
+D3D12DescriptorAllocator::D3D12DescriptorAllocator(D3D12Rhi& rhi, D3D12_DESCRIPTOR_HEAP_TYPE type, D3D12_DESCRIPTOR_HEAP_FLAGS flags, UINT count, const wchar_t* name) noexcept :
+    m_capacity(count)
 {
+	const D3D12_DESCRIPTOR_HEAP_DESC heapDesc{.Type = type, .NumDescriptors = count, .Flags = flags};
+	const auto& device = rhi.GetDevice();
+	CHECK_D3D12(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(m_heap.ReleaseAndGetAddressOf())));
+	m_heap->SetName(name);
+	m_first.Increment = device->GetDescriptorHandleIncrementSize(type);
+	m_first.Cpu = m_heap->GetCPUDescriptorHandleForHeapStart();
+	if (flags & D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE)
+	{
+		m_first.Gpu = m_heap->GetGPUDescriptorHandleForHeapStart();
+	}
+
 	D3D12MA::VIRTUAL_BLOCK_DESC blockDesc{};
-	blockDesc.Size = m_heap->GetNumDescriptors();
+	blockDesc.Size = count;
 	CHECK_D3D12(D3D12MA::CreateVirtualBlock(&blockDesc, m_block.ReleaseAndGetAddressOf()));
 }
 
@@ -17,12 +29,7 @@ D3D12DescriptorAllocator::~D3D12DescriptorAllocator() noexcept
 	m_block->Clear();
 }
 
-D3D12DescriptorHandle D3D12DescriptorAllocator::Allocate()
-{
-	return AllocateContiguous(1);
-}
-
-D3D12DescriptorHandle D3D12DescriptorAllocator::AllocateContiguous(uint32_t count)
+D3D12DescriptorHandle D3D12DescriptorAllocator::Allocate(UINT count)
 {
 	if (count == 0)
 	{
@@ -42,23 +49,35 @@ D3D12DescriptorHandle D3D12DescriptorAllocator::AllocateContiguous(uint32_t coun
 
 	const UINT index = static_cast<UINT>(offset);
 	m_allocations.emplace(index, allocation);
-	return m_heap->GetHandleAt(index);
+	return {.Index = index, .Increment = m_first.Increment, .Cpu = m_first.GetCPU(index), .Gpu = m_first.GetGPU(index)};
 }
 
-void D3D12DescriptorAllocator::Free(const D3D12DescriptorHandle& handle) noexcept
+void D3D12DescriptorAllocator::Free(const D3D12DescriptorHandle& handle, UINT count) noexcept
 {
-	FreeContiguous(handle, 1);
+	if (handle.IsValid() && count != 0)
+	{
+		FreeRange(handle.Index, count);
+	}
 }
 
-void D3D12DescriptorAllocator::FreeContiguous(const D3D12DescriptorHandle& firstHandle, uint32_t count) noexcept
+void D3D12DescriptorAllocator::Free(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept
 {
-	if (!firstHandle.IsValid() || count == 0)
+	if (cpu.ptr < m_first.Cpu.ptr || m_first.Increment == 0)
 	{
 		return;
 	}
+	const auto offset = cpu.ptr - m_first.Cpu.ptr;
+	const auto index = offset / m_first.Increment;
+	if (offset % m_first.Increment == 0 && index < m_capacity)
+	{
+		FreeRange(static_cast<UINT>(index), 1);
+	}
+}
 
+void D3D12DescriptorAllocator::FreeRange(UINT index, UINT count) noexcept
+{
 	std::lock_guard<std::mutex> lock(m_mutex);
-	const auto allocation = m_allocations.find(firstHandle.GetIndex());
+	const auto allocation = m_allocations.find(index);
 	if (allocation == m_allocations.end())
 	{
 		Diagnostics::Fatal(LogD3D12DescriptorAllocator, __FILE__, __LINE__, "Descriptor range is not allocated.");

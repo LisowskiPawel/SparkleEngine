@@ -159,7 +159,7 @@ void D3D12SwapChain::AllocateHandles()
 {
 	for (UINT i = 0; i < m_backBufferCount; i++)
 	{
-		m_rtvHandles[i] = m_descriptorHeapManager->GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)->Allocate();
+		m_rtvHandles[i] = m_descriptorHeapManager->GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV).Allocate();
 	}
 }
 
@@ -262,7 +262,7 @@ void D3D12SwapChain::ReleaseRenderTargetHandles() noexcept
 	{
 		if (m_rtvHandles[i].IsValid())
 		{
-			m_descriptorHeapManager->GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)->Free(m_rtvHandles[i]);
+			m_descriptorHeapManager->GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV).Free(m_rtvHandles[i]);
 		}
 	}
 }

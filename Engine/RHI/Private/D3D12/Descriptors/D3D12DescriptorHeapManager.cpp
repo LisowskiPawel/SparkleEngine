@@ -4,123 +4,20 @@
 #include "D3D12/Commands/D3D12RenderCommandList.h"
 #include "Resources/RhiResourceView.h"
 
+static_assert(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV == 0 && D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER == 1 && D3D12_DESCRIPTOR_HEAP_TYPE_RTV == 2 && D3D12_DESCRIPTOR_HEAP_TYPE_DSV == 3);
+
 D3D12DescriptorHeapManager::D3D12DescriptorHeapManager(D3D12Rhi& rhi) :
-    m_rhi(&rhi)
+    m_heaps{
+        D3D12DescriptorAllocator(rhi, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2, L"CBVSRVUAVHeap"),
+        D3D12DescriptorAllocator(rhi, D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE, L"SamplerHeap"),
+        D3D12DescriptorAllocator(rhi, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 4096, L"RenderTargetHeap"),
+        D3D12DescriptorAllocator(rhi, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 4096, L"DepthStencilHeap")},
+    m_copySource(rhi, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, RhiResourceViewHandle::MaximumRecordCount, L"ResourceViewCopySourceHeap")
 {
-	m_shaderResourceHeap = std::make_unique<D3D12DescriptorHeap>(*m_rhi, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, L"CBVSRVUAVHeap");
-
-	m_shaderResourceAllocator = std::make_unique<D3D12DescriptorAllocator>(m_shaderResourceHeap.get());
-
-	m_resourceViewCopySourceHeap = std::make_unique<D3D12DescriptorHeap>(
-	    *m_rhi,
-	    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-	    D3D12_DESCRIPTOR_HEAP_FLAG_NONE,
-	    L"ResourceViewCopySourceHeap",
-	    RhiResourceViewHandle::MaximumRecordCount);
-
-	m_resourceViewCopySourceAllocator = std::make_unique<D3D12DescriptorAllocator>(m_resourceViewCopySourceHeap.get());
-
-	m_samplerHeap = std::make_unique<D3D12DescriptorHeap>(*m_rhi, D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, L"SamplerHeap");
-
-	m_samplerAllocator = std::make_unique<D3D12DescriptorAllocator>(m_samplerHeap.get());
-
-	m_depthStencilHeap = std::make_unique<D3D12DescriptorHeap>(*m_rhi, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, L"DepthStencilHeap");
-
-	m_depthStencilAllocator = std::make_unique<D3D12DescriptorAllocator>(m_depthStencilHeap.get());
-
-	m_renderTargetHeap = std::make_unique<D3D12DescriptorHeap>(*m_rhi, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, L"RenderTargetHeap");
-
-	m_renderTargetAllocator = std::make_unique<D3D12DescriptorAllocator>(m_renderTargetHeap.get());
-}
-
-D3D12DescriptorHeapManager::~D3D12DescriptorHeapManager() noexcept = default;
-
-void D3D12DescriptorHeapManager::AllocateHandle(D3D12_DESCRIPTOR_HEAP_TYPE type, D3D12_CPU_DESCRIPTOR_HANDLE& cpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE& gpuHandle)
-{
-	const D3D12DescriptorHandle handle = GetAllocator(type)->Allocate();
-	cpuHandle = handle.GetCPU();
-	gpuHandle = handle.GetGPU();
-}
-
-D3D12DescriptorHandle D3D12DescriptorHeapManager::AllocateResourceViewCopySource()
-{
-	return m_resourceViewCopySourceAllocator->Allocate();
-}
-
-void D3D12DescriptorHeapManager::FreeResourceViewCopySource(const D3D12DescriptorHandle& handle) noexcept
-{
-	m_resourceViewCopySourceAllocator->Free(handle);
-}
-
-D3D12DescriptorHandle D3D12DescriptorHeapManager::AllocateContiguous(D3D12_DESCRIPTOR_HEAP_TYPE type, uint32_t count)
-{
-	return GetAllocator(type)->AllocateContiguous(count);
 }
 
 void D3D12DescriptorHeapManager::BindGlobalDescriptorState(D3D12RenderCommandList& commandList) const
 {
-	ID3D12DescriptorHeap* const heaps[] = {m_shaderResourceHeap->GetRaw(), m_samplerHeap->GetRaw()};
+	ID3D12DescriptorHeap* const heaps[] = {m_heaps[D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV].GetHeap(), m_heaps[D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER].GetHeap()};
 	commandList.SetShaderVisibleDescriptorHeaps(static_cast<std::uint32_t>(_countof(heaps)), heaps);
-}
-
-void D3D12DescriptorHeapManager::FreeHandle(D3D12_DESCRIPTOR_HEAP_TYPE type, D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle)
-{
-	D3D12DescriptorHeap* heap = GetHeap(type);
-	if (heap == nullptr || m_rhi == nullptr)
-	{
-		return;
-	}
-
-	const D3D12DescriptorHandle firstHandle = heap->GetHandleAt(0);
-	const UINT incrementSize = firstHandle.GetIncrementSize();
-	if (incrementSize == 0 || cpuHandle.ptr < firstHandle.GetCPU().ptr)
-	{
-		return;
-	}
-
-	const SIZE_T byteOffset = cpuHandle.ptr - firstHandle.GetCPU().ptr;
-	const SIZE_T index = byteOffset / incrementSize;
-	const UINT capacity = heap->GetNumDescriptors();
-	if (byteOffset % incrementSize != 0 || index >= capacity)
-	{
-		return;
-	}
-
-	GetAllocator(type)->Free(heap->GetHandleAt(static_cast<UINT>(index)));
-}
-
-void D3D12DescriptorHeapManager::FreeContiguous(D3D12_DESCRIPTOR_HEAP_TYPE type, const D3D12DescriptorHandle& handle, uint32_t count)
-{
-	GetAllocator(type)->FreeContiguous(handle, count);
-}
-
-D3D12DescriptorHeap* D3D12DescriptorHeapManager::GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE type) const noexcept
-{
-	return ResolveHeapPair(type).Heap;
-}
-
-D3D12DescriptorAllocator* D3D12DescriptorHeapManager::GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE type) const noexcept
-{
-	return ResolveHeapPair(type).Allocator;
-}
-
-D3D12DescriptorHeapManager::DescriptorHeapPair D3D12DescriptorHeapManager::ResolveHeapPair(D3D12_DESCRIPTOR_HEAP_TYPE type) const noexcept
-{
-	switch (type)
-	{
-		case D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV:
-			return {.Heap = m_shaderResourceHeap.get(), .Allocator = m_shaderResourceAllocator.get()};
-
-		case D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER:
-			return {.Heap = m_samplerHeap.get(), .Allocator = m_samplerAllocator.get()};
-
-		case D3D12_DESCRIPTOR_HEAP_TYPE_RTV:
-			return {.Heap = m_renderTargetHeap.get(), .Allocator = m_renderTargetAllocator.get()};
-
-		case D3D12_DESCRIPTOR_HEAP_TYPE_DSV:
-			return {.Heap = m_depthStencilHeap.get(), .Allocator = m_depthStencilAllocator.get()};
-
-		default:
-			return {};
-	}
 }

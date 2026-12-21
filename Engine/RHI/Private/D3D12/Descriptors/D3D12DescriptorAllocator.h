@@ -1,30 +1,33 @@
 #pragma once
 
-#include "D3D12DescriptorHeap.h"
+#include "D3D12DescriptorHandle.h"
 
-#include <cstdint>
 #include <D3D12MemAlloc.h>
 #include <mutex>
 #include <unordered_map>
 #include <wrl/client.h>
 
+class D3D12Rhi;
+
 class D3D12DescriptorAllocator final
 {
 public:
-	explicit D3D12DescriptorAllocator(D3D12DescriptorHeap* heap) noexcept;
+	D3D12DescriptorAllocator(D3D12Rhi& rhi, D3D12_DESCRIPTOR_HEAP_TYPE type, D3D12_DESCRIPTOR_HEAP_FLAGS flags, UINT count, const wchar_t* name) noexcept;
 	~D3D12DescriptorAllocator() noexcept;
 
-	D3D12DescriptorHandle Allocate();
+	ID3D12DescriptorHeap* GetHeap() const noexcept { return m_heap.Get(); }
 
-	D3D12DescriptorHandle AllocateContiguous(uint32_t count);
-
-	void Free(const D3D12DescriptorHandle& handle) noexcept;
-
-	void FreeContiguous(const D3D12DescriptorHandle& firstHandle, uint32_t count) noexcept;
+	D3D12DescriptorHandle Allocate(UINT count = 1);
+	void Free(const D3D12DescriptorHandle& handle, UINT count = 1) noexcept;
+	void Free(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept;
 
 private:
-	D3D12DescriptorHeap* m_heap;
+	void FreeRange(UINT index, UINT count) noexcept;
+
+	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_heap;
 	Microsoft::WRL::ComPtr<D3D12MA::VirtualBlock> m_block;
+	D3D12DescriptorHandle m_first;
+	UINT m_capacity;
 	std::unordered_map<UINT, D3D12MA::VirtualAllocation> m_allocations;
-	mutable std::mutex m_mutex;
+	std::mutex m_mutex;
 };

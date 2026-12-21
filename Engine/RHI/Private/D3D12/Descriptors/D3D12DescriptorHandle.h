@@ -2,31 +2,16 @@
 
 #include <d3d12.h>
 
-class D3D12Rhi;
-
-class D3D12DescriptorHandle
+struct D3D12DescriptorHandle final
 {
-public:
-	explicit D3D12DescriptorHandle(D3D12Rhi& rhi, UINT idx, D3D12_DESCRIPTOR_HEAP_TYPE type, D3D12_CPU_DESCRIPTOR_HANDLE cpuStartHandle, D3D12_GPU_DESCRIPTOR_HANDLE gpuStartHandle);
+	UINT Index = 0;
+	UINT Increment = 0;
+	D3D12_CPU_DESCRIPTOR_HANDLE Cpu = {};
+	D3D12_GPU_DESCRIPTOR_HANDLE Gpu = {};
 
-	D3D12DescriptorHandle() = default;
+	bool IsValid() const noexcept { return Cpu.ptr != 0; }
 
-	UINT GetIndex() const noexcept { return m_index; }
+	D3D12_CPU_DESCRIPTOR_HANDLE GetCPU(UINT offset = 0) const noexcept { return {Cpu.ptr + SIZE_T{Increment} * offset}; }
 
-	const D3D12_CPU_DESCRIPTOR_HANDLE& GetCPU() const noexcept { return m_cpuHandle; }
-
-	const D3D12_GPU_DESCRIPTOR_HANDLE& GetGPU() const noexcept { return m_gpuHandle; }
-
-	UINT GetIncrementSize() const noexcept { return m_incrementSize; }
-
-	bool IsValid() const noexcept { return (m_index != InvalidIndex) && (m_cpuHandle.ptr != 0); }
-
-	static constexpr UINT InvalidIndex = ~0u;
-
-private:
-	UINT m_index = InvalidIndex;
-
-	UINT m_incrementSize = 0;
-	D3D12_CPU_DESCRIPTOR_HANDLE m_cpuHandle = {0};
-	D3D12_GPU_DESCRIPTOR_HANDLE m_gpuHandle = {0};
+	D3D12_GPU_DESCRIPTOR_HANDLE GetGPU(UINT offset = 0) const noexcept { return Gpu.ptr ? D3D12_GPU_DESCRIPTOR_HANDLE{Gpu.ptr + UINT64{Increment} * offset} : D3D12_GPU_DESCRIPTOR_HANDLE{}; }
 };

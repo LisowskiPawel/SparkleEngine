@@ -26,14 +26,6 @@ enum class ERhiDescriptorAllocatorType : std::uint8_t
 	DepthStencil = 3,
 };
 
-struct RhiDescriptorAllocation
-{
-	RhiCpuDescriptorHandle CpuHandle = {};
-	RhiGpuDescriptorHandle GpuHandle = {};
-
-	constexpr bool IsValid() const noexcept { return static_cast<bool>(CpuHandle); }
-};
-
 struct RhiDescriptorTableHandleTag;
 using RhiDescriptorTableHandle = RhiGenerationalHandle<RhiDescriptorTableHandleTag>;
 

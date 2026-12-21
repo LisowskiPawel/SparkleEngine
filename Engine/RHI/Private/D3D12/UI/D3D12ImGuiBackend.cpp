@@ -111,35 +111,18 @@ void D3D12ImGuiBackend::Shutdown() noexcept
 void D3D12ImGuiBackend::AllocateDescriptor(ImGui_ImplDX12_InitInfo* info, D3D12_CPU_DESCRIPTOR_HANDLE* outCpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE* outGpuHandle)
 {
 	auto* descriptors = static_cast<D3D12DescriptorService*>(info->UserData);
-	const RhiDescriptorAllocation allocation = descriptors->AllocateDescriptor(ERhiDescriptorAllocatorType::ShaderResource);
-	*outCpuHandle = ToD3D12CpuDescriptor(allocation.CpuHandle);
-	*outGpuHandle = ToD3D12GpuDescriptor(allocation.GpuHandle);
+	const D3D12DescriptorHandle allocation = descriptors->AllocateUiDescriptor();
+	*outCpuHandle = allocation.GetCPU();
+	*outGpuHandle = allocation.GetGPU();
 }
 
-void D3D12ImGuiBackend::ReleaseDescriptor(ImGui_ImplDX12_InitInfo* info, D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle)
+void D3D12ImGuiBackend::ReleaseDescriptor(ImGui_ImplDX12_InitInfo* info, D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE)
 {
 	auto* descriptors = static_cast<D3D12DescriptorService*>(info->UserData);
-
-	descriptors->ReleaseDescriptor(
-	    ERhiDescriptorAllocatorType::ShaderResource,
-	    RhiDescriptorAllocation{.CpuHandle = RhiCpuDescriptorHandle{cpuHandle.ptr}, .GpuHandle = RhiGpuDescriptorHandle{gpuHandle.ptr}});
+	descriptors->ReleaseUiDescriptor(cpuHandle);
 }
 
 ID3D12GraphicsCommandList* D3D12ImGuiBackend::ToD3D12GraphicsCommandList(NativeGraphicsCommandListHandle handle) noexcept
 {
 	return static_cast<ID3D12GraphicsCommandList*>(handle.Value);
-}
-
-D3D12_CPU_DESCRIPTOR_HANDLE D3D12ImGuiBackend::ToD3D12CpuDescriptor(RhiCpuDescriptorHandle handle) noexcept
-{
-	D3D12_CPU_DESCRIPTOR_HANDLE nativeHandle{};
-	nativeHandle.ptr = handle.Value;
-	return nativeHandle;
-}
-
-D3D12_GPU_DESCRIPTOR_HANDLE D3D12ImGuiBackend::ToD3D12GpuDescriptor(RhiGpuDescriptorHandle handle) noexcept
-{
-	D3D12_GPU_DESCRIPTOR_HANDLE nativeHandle{};
-	nativeHandle.ptr = handle.Value;
-	return nativeHandle;
 }
