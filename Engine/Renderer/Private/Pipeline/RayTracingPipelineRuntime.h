@@ -47,8 +47,8 @@ private:
 	    const RayTracingPipelineComposition& composition);
 	void MaterializePipeline(RenderHardwareInterface& renderHardwareInterface, const RayTracingPipelineComposition& composition, std::span<const RhiRayTracingShaderExportDesc> exports);
 	static std::vector<RhiRayTracingHitGroupDesc> BuildHitGroups(const RayTracingPipelineComposition& composition);
-	static std::vector<RhiRayTracingShaderRecord> BuildShaderRecords(std::span<const ShaderTypeId> shaderTypes);
-	static std::vector<RhiRayTracingShaderRecord> BuildHitGroupRecords(std::span<const RayTracingHitGroupComposition* const> recordGroups);
+	static std::vector<std::string_view> BuildShaderExports(std::span<const ShaderTypeId> shaderTypes);
+	static std::vector<std::string_view> BuildHitGroupExports(std::span<const RayTracingHitGroupComposition* const> recordGroups);
 
 	std::uint64_t m_generation = 0;
 	PassParameterLayout m_parameterLayout;

@@ -7,21 +7,21 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 
-std::vector<RhiRayTracingShaderRecord> RayTracingPipelineRuntime::BuildShaderRecords(std::span<const ShaderTypeId> shaderTypes)
+std::vector<std::string_view> RayTracingPipelineRuntime::BuildShaderExports(std::span<const ShaderTypeId> shaderTypes)
 {
-	std::vector<RhiRayTracingShaderRecord> records;
+	std::vector<std::string_view> records;
 	records.reserve(shaderTypes.size());
 	for (ShaderTypeId shaderType : shaderTypes)
 	{
-		records.push_back(RhiRayTracingShaderRecord{.ExportName = GetRegistration(shaderType).EntryPoint});
+		records.push_back(GetRegistration(shaderType).EntryPoint);
 	}
 	return records;
 }
 
-std::vector<RhiRayTracingShaderRecord> RayTracingPipelineRuntime::BuildHitGroupRecords(std::span<const RayTracingHitGroupComposition* const> recordGroups)
+std::vector<std::string_view> RayTracingPipelineRuntime::BuildHitGroupExports(std::span<const RayTracingHitGroupComposition* const> recordGroups)
 {
-	std::vector<RhiRayTracingShaderRecord> hitGroupRecords;
-	hitGroupRecords.reserve(recordGroups.size());
+	std::vector<std::string_view> hitGroupExports;
+	hitGroupExports.reserve(recordGroups.size());
 	for (const RayTracingHitGroupComposition* group : recordGroups)
 	{
 		if (group == nullptr)
@@ -29,10 +29,9 @@ std::vector<RhiRayTracingShaderRecord> RayTracingPipelineRuntime::BuildHitGroupR
 			throw Diagnostics::Error("Ray-tracing shader-table record has no hit-group composition.");
 		}
 
-		hitGroupRecords.push_back(
-		    RhiRayTracingShaderRecord{.ExportName = group->ExportName, .LocalData = group->LocalData, .LocalRecordSignature = GetRegistration(group->ClosestHit).RayTracing.LocalRecordSignature});
+		hitGroupExports.push_back(group->ExportName);
 	}
-	return hitGroupRecords;
+	return hitGroupExports;
 }
 
 std::unique_ptr<RayTracingShaderTable> RayTracingPipelineRuntime::CreateShaderTable(
@@ -45,18 +44,16 @@ std::unique_ptr<RayTracingShaderTable> RayTracingPipelineRuntime::CreateShaderTa
 		throw Diagnostics::Error("Ray-tracing shader-table materialization received an invalid pipeline composition.");
 	}
 	const ShaderRegistrationDesc& rayGenerationRegistration = GetRegistration(composition.GetRayGeneration());
-	std::vector<RhiRayTracingShaderRecord> rayGenerationRecords{RhiRayTracingShaderRecord{.ExportName = rayGenerationRegistration.EntryPoint}};
-	const std::vector<RhiRayTracingShaderRecord> missRecords = BuildShaderRecords(composition.GetMissShaders());
-	const std::vector<RhiRayTracingShaderRecord> hitGroupRecords = BuildHitGroupRecords(recordGroups);
-	const std::vector<RhiRayTracingShaderRecord> callableRecords = BuildShaderRecords(composition.GetCallableShaders());
+	const std::string_view rayGenerationExports[]{rayGenerationRegistration.EntryPoint};
+	const std::vector<std::string_view> missExports = BuildShaderExports(composition.GetMissShaders());
+	const std::vector<std::string_view> hitGroupExports = BuildHitGroupExports(recordGroups);
 	std::wstring debugName = Strings::ToWide(rayGenerationRegistration.ShaderName);
 
 	RayTracingShaderTableDesc tableDesc{
 	    .Pipeline = m_pipeline.get(),
-	    .RayGenerationRecords = rayGenerationRecords,
-	    .MissRecords = missRecords,
-	    .HitGroupRecords = hitGroupRecords,
-	    .CallableRecords = callableRecords,
+	    .RayGenerationExports = rayGenerationExports,
+	    .MissExports = missExports,
+	    .HitGroupExports = hitGroupExports,
 	    .Generation = m_generation,
 	    .DebugName = debugName.c_str()};
 

@@ -4,7 +4,6 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 
-#include <algorithm>
 #include <cstring>
 #include <format>
 #include <limits>
@@ -21,12 +20,12 @@ namespace RhiRayTracingShaderTablePacking
 	}
 
 	static RhiRayTracingShaderTableRegion AppendRegion(
-	    std::span<const RhiRayTracingShaderRecord> records,
+	    std::span<const std::string_view> exports,
 	    const ShaderIdentifierLookup& findIdentifier,
 	    const RhiRayTracingShaderTablePackingRules& rules,
 	    std::vector<std::byte>& bytes)
 	{
-		if (records.empty())
+		if (exports.empty())
 		{
 			return {};
 		}
@@ -35,47 +34,32 @@ namespace RhiRayTracingShaderTablePacking
 			throw Diagnostics::Error("The ray-tracing shader identifier size must be nonzero.");
 		}
 
-		std::size_t maximumLocalDataSize = 0;
-		for (const RhiRayTracingShaderRecord& record : records)
-		{
-			maximumLocalDataSize = std::max(maximumLocalDataSize, record.LocalData.size());
-		}
-		if (maximumLocalDataSize > std::numeric_limits<std::uint64_t>::max() - rules.IdentifierSizeInBytes)
-		{
-			throw Diagnostics::Error("Ray-tracing shader-table record size overflowed.");
-		}
-		const std::uint64_t unalignedStride = rules.IdentifierSizeInBytes + static_cast<std::uint64_t>(maximumLocalDataSize);
-		const std::uint64_t stride = AlignUp(unalignedStride, rules.RecordAlignmentInBytes);
+		const std::uint64_t stride = AlignUp(rules.IdentifierSizeInBytes, rules.RecordAlignmentInBytes);
 		if (stride > rules.MaximumRecordStrideInBytes)
 		{
 			throw Diagnostics::Error("Ray-tracing shader-table record exceeds the backend stride limit.");
 		}
 		const std::uint64_t offset = AlignUp(bytes.size(), rules.TableAlignmentInBytes);
-		if (records.size() > std::numeric_limits<std::uint64_t>::max() / stride)
+		if (exports.size() > std::numeric_limits<std::uint64_t>::max() / stride)
 		{
 			throw Diagnostics::Error("Ray-tracing shader-table size arithmetic overflowed.");
 		}
-		const std::uint64_t size = stride * records.size();
+		const std::uint64_t size = stride * exports.size();
 		if (offset > std::numeric_limits<std::uint64_t>::max() - size || offset + size > std::numeric_limits<std::size_t>::max())
 		{
 			throw Diagnostics::Error("Ray-tracing shader-table size arithmetic overflowed.");
 		}
 
 		bytes.resize(static_cast<std::size_t>(offset + size));
-		for (std::size_t index = 0; index < records.size(); ++index)
+		for (std::size_t index = 0; index < exports.size(); ++index)
 		{
-			const RhiRayTracingShaderRecord& record = records[index];
 			std::byte* const destination = bytes.data() + static_cast<std::size_t>(offset + stride * index);
-			const auto identifier = findIdentifier(record.ExportName);
+			const auto identifier = findIdentifier(exports[index]);
 			if (identifier.size() != rules.IdentifierSizeInBytes)
 			{
-				throw Diagnostics::Error(std::format("Shader-table export '{}' has no identifier of the required size in this pipeline generation.", record.ExportName));
+				throw Diagnostics::Error(std::format("Shader-table export '{}' has no identifier of the required size in this pipeline generation.", exports[index]));
 			}
 			std::memcpy(destination, identifier.data(), identifier.size());
-			if (!record.LocalData.empty())
-			{
-				std::memcpy(destination + rules.IdentifierSizeInBytes, record.LocalData.data(), record.LocalData.size());
-			}
 		}
 		return RhiRayTracingShaderTableRegion{.OffsetInBytes = offset, .SizeInBytes = size, .StrideInBytes = stride};
 	}
@@ -83,10 +67,9 @@ namespace RhiRayTracingShaderTablePacking
 	PackedTable Pack(const RayTracingShaderTableDesc& desc, const RhiRayTracingShaderTablePackingRules& rules, const ShaderIdentifierLookup& findIdentifier)
 	{
 		PackedTable table;
-		table.Regions.RayGeneration = AppendRegion(desc.RayGenerationRecords, findIdentifier, rules, table.Bytes);
-		table.Regions.Miss = AppendRegion(desc.MissRecords, findIdentifier, rules, table.Bytes);
-		table.Regions.HitGroup = AppendRegion(desc.HitGroupRecords, findIdentifier, rules, table.Bytes);
-		table.Regions.Callable = AppendRegion(desc.CallableRecords, findIdentifier, rules, table.Bytes);
+		table.Regions.RayGeneration = AppendRegion(desc.RayGenerationExports, findIdentifier, rules, table.Bytes);
+		table.Regions.Miss = AppendRegion(desc.MissExports, findIdentifier, rules, table.Bytes);
+		table.Regions.HitGroup = AppendRegion(desc.HitGroupExports, findIdentifier, rules, table.Bytes);
 		return table;
 	}
 }

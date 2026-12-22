@@ -20,20 +20,11 @@ RayTracingPipeline::RayTracingPipeline(const RayTracingPipelineDesc& desc) :
 		m_recordContracts.push_back(
 		    RecordContract{
 		        .ExportName = std::string(shaderExport.ExportName),
-		        .Stage = entry.Stage,
-		        .LocalRecordSizeInBytes = entry.LocalRecordSizeInBytes,
-		        .LocalRecordSignature = entry.LocalRecordSignature});
+		        .Stage = entry.Stage});
 	}
 	for (const RhiRayTracingHitGroupDesc& hitGroup : desc.HitGroups)
 	{
-		const RecordContract* closestHit = FindRecordContract(hitGroup.ClosestHitExport);
-
-		m_recordContracts.push_back(
-		    RecordContract{
-		        .ExportName = std::string(hitGroup.ExportName),
-		        .LocalRecordSizeInBytes = closestHit != nullptr ? closestHit->LocalRecordSizeInBytes : 0,
-		        .LocalRecordSignature = closestHit != nullptr ? closestHit->LocalRecordSignature : 0,
-		        .bIsHitGroup = true});
+		m_recordContracts.push_back({.ExportName = std::string(hitGroup.ExportName)});
 	}
 }
 

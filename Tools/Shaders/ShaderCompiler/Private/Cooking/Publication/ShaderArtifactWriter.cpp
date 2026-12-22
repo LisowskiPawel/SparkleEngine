@@ -90,8 +90,6 @@ namespace ShaderArtifactWriter
 		entry.RayPayloadSizeInBytes = rayTracing.PayloadSizeInBytes;
 		entry.RayAttributeSizeInBytes = rayTracing.AttributeSizeInBytes;
 		entry.MinimumRayRecursionDepth = rayTracing.MinimumRecursionDepth;
-		entry.LocalRecordSizeInBytes = rayTracing.LocalRecordSizeInBytes;
-		entry.LocalRecordSignature = rayTracing.LocalRecordSignature;
 		entry.CodeHash = Hash::Fnv1a64(result.Bytecode.data(), result.Bytecode.size());
 		entry.ParameterSignature = BuildShaderParameterSignature(shader.parameterLayout);
 		entry.CompileInputHash = job.InputHash;

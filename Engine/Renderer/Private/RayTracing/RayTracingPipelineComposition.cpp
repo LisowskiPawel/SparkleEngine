@@ -46,12 +46,10 @@ namespace RayTracingCompositionValidation
 RayTracingPipelineComposition::RayTracingPipelineComposition(
     ShaderTypeId rayGeneration,
     std::vector<ShaderTypeId> missShaders,
-    std::vector<RayTracingHitGroupComposition> hitGroups,
-    std::vector<ShaderTypeId> callableShaders) :
+    std::vector<RayTracingHitGroupComposition> hitGroups) :
     m_rayGeneration(rayGeneration),
     m_missShaders(std::move(missShaders)),
-    m_hitGroups(std::move(hitGroups)),
-    m_callableShaders(std::move(callableShaders))
+    m_hitGroups(std::move(hitGroups))
 {
 	const RayTracingShaderMetadata& rayGenerationMetadata = RayTracingCompositionValidation::GetRayGenerationMetadata(m_rayGeneration);
 	std::unordered_map<ShaderTypeId, ShaderStage> shadersByType;
@@ -60,10 +58,6 @@ RayTracingPipelineComposition::RayTracingPipelineComposition(
 	for (ShaderTypeId miss : m_missShaders)
 	{
 		RayTracingCompositionValidation::ValidateShader(miss, ShaderStage::Miss, shadersByType, shaderTypesByExport);
-	}
-	for (ShaderTypeId callable : m_callableShaders)
-	{
-		RayTracingCompositionValidation::ValidateShader(callable, ShaderStage::Callable, shadersByType, shaderTypesByExport);
 	}
 	std::unordered_set<std::string> hitGroupNames;
 	for (const RayTracingHitGroupComposition& group : m_hitGroups)
@@ -77,16 +71,7 @@ RayTracingPipelineComposition::RayTracingPipelineComposition(
 		{
 			RayTracingCompositionValidation::ValidateShader(group.AnyHit, ShaderStage::AnyHit, shadersByType, shaderTypesByExport);
 		}
-		if (group.Kind == ERhiRayTracingHitGroupKind::Procedural)
-		{
-			RayTracingCompositionValidation::ValidateShader(group.Intersection, ShaderStage::Intersection, shadersByType, shaderTypesByExport);
-		}
-		else
-		{
-			RayTracingCompositionValidation::Require(group.Intersection == 0, "Triangle hit group contains an intersection shader.");
-		}
-		const RayTracingShaderMetadata& localOwner = GlobalShaderRegistry::FindById(group.ClosestHit)->RayTracing;
-		RayTracingCompositionValidation::Require(group.LocalData.size() == localOwner.LocalRecordSizeInBytes, "Ray-tracing hit-group local data does not match its declared record schema.");
+
 	}
 
 	RayTracingCompositionValidation::Require(

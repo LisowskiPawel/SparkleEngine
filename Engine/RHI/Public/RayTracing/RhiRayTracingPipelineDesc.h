@@ -14,12 +14,6 @@
 class RenderBindingLayout;
 struct ResolvedShader;
 
-enum class ERhiRayTracingHitGroupKind : std::uint8_t
-{
-	Triangles,
-	Procedural,
-};
-
 struct RhiRayTracingShaderExportDesc final
 {
 	const ResolvedShader* Shader = nullptr;
@@ -29,10 +23,8 @@ struct RhiRayTracingShaderExportDesc final
 struct RhiRayTracingHitGroupDesc final
 {
 	std::string_view ExportName;
-	ERhiRayTracingHitGroupKind Kind = ERhiRayTracingHitGroupKind::Triangles;
 	std::string_view ClosestHitExport;
 	std::string_view AnyHitExport;
-	std::string_view IntersectionExport;
 };
 
 struct RayTracingPipelineDesc final
@@ -54,9 +46,6 @@ public:
 	{
 		std::string ExportName;
 		ShaderStage Stage = ShaderStage::Count;
-		std::uint32_t LocalRecordSizeInBytes = 0;
-		ShaderParameterSignature LocalRecordSignature = 0;
-		bool bIsHitGroup = false;
 	};
 
 	explicit RayTracingPipeline(const RayTracingPipelineDesc& desc);
@@ -76,20 +65,12 @@ private:
 	std::vector<RecordContract> m_recordContracts;
 };
 
-struct RhiRayTracingShaderRecord final
-{
-	std::string_view ExportName;
-	std::span<const std::byte> LocalData;
-	ShaderParameterSignature LocalRecordSignature = 0;
-};
-
 struct RayTracingShaderTableDesc final
 {
 	const RayTracingPipeline* Pipeline = nullptr;
-	std::span<const RhiRayTracingShaderRecord> RayGenerationRecords;
-	std::span<const RhiRayTracingShaderRecord> MissRecords;
-	std::span<const RhiRayTracingShaderRecord> HitGroupRecords;
-	std::span<const RhiRayTracingShaderRecord> CallableRecords;
+	std::span<const std::string_view> RayGenerationExports;
+	std::span<const std::string_view> MissExports;
+	std::span<const std::string_view> HitGroupExports;
 	std::uint64_t Generation = 0;
 	const wchar_t* DebugName = L"RHI_RayTracingShaderTable";
 };
@@ -106,7 +87,6 @@ struct RhiRayTracingShaderTableRegions final
 	RhiRayTracingShaderTableRegion RayGeneration;
 	RhiRayTracingShaderTableRegion Miss;
 	RhiRayTracingShaderTableRegion HitGroup;
-	RhiRayTracingShaderTableRegion Callable;
 };
 
 class SPARKLE_RHI_API RayTracingShaderTable

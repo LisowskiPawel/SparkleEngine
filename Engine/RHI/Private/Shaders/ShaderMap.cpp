@@ -34,8 +34,6 @@ const char* RayTracingShaderMetadata::FindContractError(ShaderStage stage) const
 	const bool bDispatchStage = stage == ShaderStage::RayGeneration;
 	const bool bHasSharedContract = PayloadSizeInBytes != 0 || AttributeSizeInBytes != 0 || MinimumRecursionDepth != 0;
 	const bool bCompleteSharedContract = PayloadSizeInBytes != 0 && AttributeSizeInBytes != 0 && MinimumRecursionDepth != 0;
-	const bool bHasLocalSize = LocalRecordSizeInBytes != 0;
-	const bool bHasLocalSignature = LocalRecordSignature != 0;
 	if (bDispatchStage && !bCompleteSharedContract)
 	{
 		return "incomplete-ray-tracing-contract";
@@ -44,11 +42,11 @@ const char* RayTracingShaderMetadata::FindContractError(ShaderStage stage) const
 	{
 		return "shared-ray-tracing-contract-on-non-dispatch-stage";
 	}
-	if (!bRayTracing && (bHasSharedContract || bHasLocalSize || bHasLocalSignature))
+	if (!bRayTracing && bHasSharedContract)
 	{
 		return "ray-tracing-contract-on-non-ray-tracing-stage";
 	}
-	return bHasLocalSize == bHasLocalSignature ? nullptr : "incomplete-local-record-contract";
+	return nullptr;
 }
 
 ShaderFeatureFlags operator|(ShaderFeatureFlags lhs, ShaderFeatureFlags rhs) noexcept

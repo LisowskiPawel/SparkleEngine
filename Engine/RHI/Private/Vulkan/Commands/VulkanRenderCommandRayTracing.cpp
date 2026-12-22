@@ -118,7 +118,7 @@ void VulkanRenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 	const VkStridedDeviceAddressRegionKHR rayGeneration = nativeRegion(regions.RayGeneration);
 	const VkStridedDeviceAddressRegionKHR miss = nativeRegion(regions.Miss);
 	const VkStridedDeviceAddressRegionKHR hitGroup = nativeRegion(regions.HitGroup);
-	const VkStridedDeviceAddressRegionKHR callable = nativeRegion(regions.Callable);
+	const VkStridedDeviceAddressRegionKHR callable{};
 	FlushRayTracingDescriptorSets();
 	traceRays(m_commandBuffer, &rayGeneration, &miss, &hitGroup, &callable, desc.Width, desc.Height, desc.Depth);
 }

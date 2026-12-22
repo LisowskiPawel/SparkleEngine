@@ -97,7 +97,6 @@ void D3D12RenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 		.RayGenerationShaderRecord = {baseAddress + regions.RayGeneration.OffsetInBytes, regions.RayGeneration.SizeInBytes},
 		.MissShaderTable = nativeRegion(regions.Miss),
 		.HitGroupTable = nativeRegion(regions.HitGroup),
-		.CallableShaderTable = nativeRegion(regions.Callable),
 		.Width = desc.Width,
 		.Height = desc.Height,
 		.Depth = desc.Depth

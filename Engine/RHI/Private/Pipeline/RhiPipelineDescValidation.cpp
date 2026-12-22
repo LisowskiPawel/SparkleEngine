@@ -117,7 +117,8 @@ void RhiContract::ValidateRayTracingPipelineDesc(const RayTracingPipelineDesc& d
 		RhiPipelineDescValidation::Require(bExportValid, "Ray-tracing pipeline contains an invalid shader export.");
 
 		const ShaderStage stage = shaderExport.Shader->Entry->Stage;
-		RhiPipelineDescValidation::Require(IsRayTracingShaderStage(stage), "Ray-tracing pipeline contains a non-RT shader stage.");
+		const bool bSupportedExport = stage >= ShaderStage::RayGeneration && stage <= ShaderStage::AnyHit;
+		RhiPipelineDescValidation::Require(bSupportedExport, "Ray-tracing pipeline contains an unsupported export stage.");
 		const bool bExportInserted = exportStages.emplace(shaderExport.ExportName, stage).second;
 		RhiPipelineDescValidation::Require(bExportInserted, "Ray-tracing pipeline contains a duplicate shader export.");
 
@@ -150,15 +151,7 @@ void RhiContract::ValidateRayTracingPipelineDesc(const RayTracingPipelineDesc& d
 		RhiPipelineDescValidation::Require(bValidClosestHitExport, "Ray-tracing hit group requires a valid closest-hit export.");
 		const bool bValidAnyHitExport = group.AnyHitExport.empty() || hasStage(group.AnyHitExport, ShaderStage::AnyHit);
 		RhiPipelineDescValidation::Require(bValidAnyHitExport, "Ray-tracing hit group references an invalid any-hit export.");
-		if (group.Kind == ERhiRayTracingHitGroupKind::Triangles)
-		{
-			RhiPipelineDescValidation::Require(group.IntersectionExport.empty(), "Triangle hit group cannot contain an intersection export.");
-		}
-		else
-		{
-			const bool bValidIntersectionExport = hasStage(group.IntersectionExport, ShaderStage::Intersection);
-			RhiPipelineDescValidation::Require(bValidIntersectionExport, "Procedural hit group requires a valid intersection export.");
-		}
+
 	}
 }
 
@@ -167,24 +160,18 @@ void RhiContract::ValidateRayTracingShaderTableDesc(const RayTracingShaderTableD
 	RhiPipelineDescValidation::Require(desc.Pipeline != nullptr, "Ray-tracing shader table requires a pipeline.");
 	RhiPipelineDescValidation::Require(desc.Generation != 0, "Ray-tracing shader table requires a nonzero generation.");
 	RhiPipelineDescValidation::Require(desc.Pipeline->GetGeneration() == desc.Generation, "Ray-tracing shader table generation does not match its pipeline.");
-	RhiPipelineDescValidation::Require(desc.RayGenerationRecords.size() == 1, "Ray-tracing shader table requires exactly one ray-generation record.");
+	RhiPipelineDescValidation::Require(desc.RayGenerationExports.size() == 1, "Ray-tracing shader table requires exactly one ray-generation record.");
 
-	const auto validateRecords = [&desc](std::span<const RhiRayTracingShaderRecord> records, ShaderStage expectedStage, bool bExpectedHitGroup)
+	const auto validateRecords = [&desc](std::span<const std::string_view> exports, ShaderStage expectedStage)
 	{
-		for (const RhiRayTracingShaderRecord& record : records)
+		for (const std::string_view name : exports)
 		{
-			const RayTracingPipeline::RecordContract* contract = desc.Pipeline->FindRecordContract(record.ExportName);
-			RhiPipelineDescValidation::Require(
-			    contract != nullptr && contract->bIsHitGroup == bExpectedHitGroup && (bExpectedHitGroup || contract->Stage == expectedStage),
-			    "Ray-tracing shader record references an export from the wrong table region.");
-			RhiPipelineDescValidation::Require(
-			    record.LocalData.size() == contract->LocalRecordSizeInBytes && record.LocalRecordSignature == contract->LocalRecordSignature,
-			    "Ray-tracing shader record does not match its local-data contract.");
+			const RayTracingPipeline::RecordContract* contract = desc.Pipeline->FindRecordContract(name);
+			RhiPipelineDescValidation::Require(contract != nullptr && contract->Stage == expectedStage, "Ray-tracing shader record references an export from the wrong table region.");
 		}
 	};
 
-	validateRecords(desc.RayGenerationRecords, ShaderStage::RayGeneration, false);
-	validateRecords(desc.MissRecords, ShaderStage::Miss, false);
-	validateRecords(desc.HitGroupRecords, ShaderStage::Count, true);
-	validateRecords(desc.CallableRecords, ShaderStage::Callable, false);
+	validateRecords(desc.RayGenerationExports, ShaderStage::RayGeneration);
+	validateRecords(desc.MissExports, ShaderStage::Miss);
+	validateRecords(desc.HitGroupExports, ShaderStage::Count);
 }

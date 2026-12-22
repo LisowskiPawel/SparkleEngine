@@ -37,14 +37,7 @@ static std::vector<ShaderTypeId> CollectRayTracingShaderTypes(const RayTracingPi
 		{
 			select(group.AnyHit);
 		}
-		if (group.Intersection != 0)
-		{
-			select(group.Intersection);
-		}
-	}
-	for (ShaderTypeId callable : composition.GetCallableShaders())
-	{
-		select(callable);
+
 	}
 	return selections;
 }
@@ -92,15 +85,12 @@ std::vector<RhiRayTracingHitGroupDesc> RayTracingPipelineRuntime::BuildHitGroups
 	{
 		const ShaderRegistrationDesc& closestHit = GetRegistration(group.ClosestHit);
 		const ShaderRegistrationDesc* anyHit = group.AnyHit != 0 ? &GetRegistration(group.AnyHit) : nullptr;
-		const ShaderRegistrationDesc* intersection = group.Intersection != 0 ? &GetRegistration(group.Intersection) : nullptr;
 
 		hitGroups.push_back(
 			RhiRayTracingHitGroupDesc{
 				.ExportName = group.ExportName,
-				.Kind = group.Kind,
 				.ClosestHitExport = closestHit.EntryPoint,
-				.AnyHitExport = anyHit != nullptr ? anyHit->EntryPoint : std::string_view{},
-				.IntersectionExport = intersection != nullptr ? intersection->EntryPoint : std::string_view{}
+				.AnyHitExport = anyHit != nullptr ? anyHit->EntryPoint : std::string_view{}
 			});
 	}
 	return hitGroups;

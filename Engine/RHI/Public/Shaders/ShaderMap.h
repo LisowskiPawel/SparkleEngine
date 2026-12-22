@@ -35,8 +35,6 @@ struct RayTracingShaderMetadata final
 	std::uint32_t PayloadSizeInBytes = 0;
 	std::uint32_t AttributeSizeInBytes = 0;
 	std::uint32_t MinimumRecursionDepth = 0;
-	std::uint32_t LocalRecordSizeInBytes = 0;
-	ShaderParameterSignature LocalRecordSignature = 0;
 
 	constexpr bool operator==(const RayTracingShaderMetadata&) const noexcept = default;
 	SPARKLE_RHI_API const char* FindContractError(ShaderStage stage) const noexcept;
@@ -124,13 +122,13 @@ struct GlobalShaderMapEntry
 	std::uint32_t RayPayloadSizeInBytes = 0;
 	std::uint32_t RayAttributeSizeInBytes = 0;
 	std::uint32_t MinimumRayRecursionDepth = 0;
-	std::uint32_t LocalRecordSizeInBytes = 0;
-	std::uint32_t Reserved = 0;
-	ShaderParameterSignature LocalRecordSignature = 0;
+	// Keep the binary layout of published shader maps.
+	std::uint32_t ReservedRayTracingFields[2] = {};
+	std::uint64_t ReservedRayTracingSignature = 0;
 
 	constexpr RayTracingShaderMetadata GetRayTracingMetadata() const noexcept
 	{
-		return {RayPayloadSizeInBytes, RayAttributeSizeInBytes, MinimumRayRecursionDepth, LocalRecordSizeInBytes, LocalRecordSignature};
+		return {RayPayloadSizeInBytes, RayAttributeSizeInBytes, MinimumRayRecursionDepth};
 	}
 };
 

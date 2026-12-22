@@ -42,7 +42,6 @@ private:
 		m_hitGroupNames.reserve(desc.HitGroups.size());
 		m_closestHitNames.reserve(desc.HitGroups.size());
 		m_anyHitNames.reserve(desc.HitGroups.size());
-		m_intersectionNames.reserve(desc.HitGroups.size());
 		m_hitGroupDescs.reserve(desc.HitGroups.size());
 		m_subobjects.reserve(desc.ShaderExports.size() + desc.HitGroups.size() + 3);
 	}
@@ -73,16 +72,13 @@ private:
 			m_hitGroupNames.push_back(Strings::ToWide(hitGroup.ExportName));
 			m_closestHitNames.push_back(Strings::ToWide(hitGroup.ClosestHitExport));
 			m_anyHitNames.push_back(Strings::ToWide(hitGroup.AnyHitExport));
-			m_intersectionNames.push_back(Strings::ToWide(hitGroup.IntersectionExport));
-			const D3D12_HIT_GROUP_TYPE groupType = hitGroup.Kind == ERhiRayTracingHitGroupKind::Triangles ? D3D12_HIT_GROUP_TYPE_TRIANGLES : D3D12_HIT_GROUP_TYPE_PROCEDURAL_PRIMITIVE;
 
 			m_hitGroupDescs.push_back(
 				D3D12_HIT_GROUP_DESC{
 					.HitGroupExport = m_hitGroupNames.back().c_str(),
-					.Type = groupType,
+					.Type = D3D12_HIT_GROUP_TYPE_TRIANGLES,
 					.AnyHitShaderImport = hitGroup.AnyHitExport.empty() ? nullptr : m_anyHitNames.back().c_str(),
-					.ClosestHitShaderImport = hitGroup.ClosestHitExport.empty() ? nullptr : m_closestHitNames.back().c_str(),
-					.IntersectionShaderImport = hitGroup.IntersectionExport.empty() ? nullptr : m_intersectionNames.back().c_str()
+					.ClosestHitShaderImport = m_closestHitNames.back().c_str()
 				});
 
 			m_subobjects.push_back(D3D12_STATE_SUBOBJECT{.Type = D3D12_STATE_SUBOBJECT_TYPE_HIT_GROUP, .pDesc = &m_hitGroupDescs.back()});
@@ -110,7 +106,6 @@ private:
 	std::vector<std::wstring> m_hitGroupNames;
 	std::vector<std::wstring> m_closestHitNames;
 	std::vector<std::wstring> m_anyHitNames;
-	std::vector<std::wstring> m_intersectionNames;
 	std::vector<D3D12_HIT_GROUP_DESC> m_hitGroupDescs;
 	D3D12_RAYTRACING_SHADER_CONFIG m_shaderConfig = {};
 	ID3D12RootSignature* m_globalRootSignature = nullptr;
