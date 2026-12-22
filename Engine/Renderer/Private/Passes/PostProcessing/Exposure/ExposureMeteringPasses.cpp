@@ -4,8 +4,7 @@
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "FrameGraph/FrameGraphBufferDesc.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
-#include "Passes/PostProcessing/Exposure/ExposureDownsampleSceneShader.h"
-#include "Passes/PostProcessing/Exposure/ExposureDownsampleTextureShader.h"
+#include "Passes/PostProcessing/Exposure/ExposureDownsampleShaders.h"
 #include "Passes/PostProcessing/Exposure/ExposureHistogramShaders.h"
 
 #include <algorithm>
@@ -56,7 +55,7 @@ FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraphBuilder& builder, 
 	auto moments = CreateExposureMomentTexture(builder, "ExposureDownsampleMoments0", momentExtent);
 
 	auto& seed = builder.AllocParameters<ExposureDownsampleSceneCS>();
-	seed->SceneColor = sceneColor;
+	seed->LuminanceMomentsInput = sceneColor;
 	seed->LuminanceMomentsOutput = moments;
 	builder.Dispatch<ExposureDownsampleSceneCS>(seed, ComputeDispatchDesc::Cover2D(momentExtent, 8u, 8u), queue);
 
