@@ -28,7 +28,7 @@ public:
 
 		{
 			std::lock_guard lock(s_mutex);
-			if (s_bInitialized)
+			if (s_stage != RuntimeStage::Inactive)
 			{
 				return true;
 			}
@@ -39,13 +39,12 @@ public:
 			s_bInitializing = true;
 		}
 
-		sl::Preferences preferences{};
-		FillPreferences(preferences);
+		const sl::Preferences preferences = BuildPreferences();
 		const bool bInitialized = slInit(preferences, sl::kSDKVersion) == sl::Result::eOk;
 		{
 			std::lock_guard lock(s_mutex);
 			s_bInitializing = false;
-			s_bInitialized = bInitialized;
+			s_stage = bInitialized ? RuntimeStage::Initialized : RuntimeStage::Inactive;
 		}
 		s_idle.notify_all();
 		return bInitialized;
@@ -54,7 +53,7 @@ public:
 	static RhiInterposerHooks GetInterposerHooks() noexcept
 	{
 		std::lock_guard lock(s_mutex);
-		if (!s_bInitialized || s_bShuttingDown)
+		if (s_stage == RuntimeStage::Inactive || s_bShuttingDown)
 		{
 			return {};
 		}
@@ -75,7 +74,7 @@ public:
 			std::unique_lock lock(s_mutex);
 			s_bShuttingDown = true;
 			s_idle.wait(lock, [] { return s_activeCalls == 0 && !s_bInitializing; });
-			bInitialized = s_bInitialized;
+			bInitialized = s_stage != RuntimeStage::Inactive;
 		}
 		if (bInitialized)
 		{
@@ -83,9 +82,7 @@ public:
 		}
 		{
 			std::lock_guard lock(s_mutex);
-			s_bInitialized = false;
-			s_bDeviceBound = false;
-			s_bPresentationReady = false;
+			s_stage = RuntimeStage::Inactive;
 			s_bPclSupported = false;
 			s_bReflexSupported = false;
 			s_bShuttingDown = false;
@@ -99,37 +96,33 @@ public:
 			return false;
 		}
 
-		CallLease call(CallRequirement::RuntimeReady);
+		CallLease call(RuntimeStage::PresentationReady);
 		if (!call)
 		{
 			return false;
 		}
 
-		const RhiAdapterIdentity& adapter = capabilities.ExternalFeatureInterop.Adapter;
-		auto luid = adapter.NativeLuid;
-		sl::AdapterInfo adapterInfo{};
-		adapterInfo.deviceLUID = luid.data();
-		adapterInfo.deviceLUIDSizeInBytes = adapter.NativeLuidSizeInBytes;
-		return slIsFeatureSupported(feature, adapterInfo) == sl::Result::eOk;
+		return QueryFeature(feature, capabilities.ExternalFeatureInterop.Adapter);
 	}
 
 	static void SetApplicationFrameMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept { SetFrameMarker(marker, frameId, nullptr); }
 
 private:
-	enum class CallRequirement : std::uint8_t
+	enum class RuntimeStage : std::uint8_t
 	{
+		Inactive,
 		Initialized,
 		DeviceBound,
-		RuntimeReady,
+		PresentationReady,
 	};
 
 	class CallLease final
 	{
 	public:
-		explicit CallLease(CallRequirement requirement) noexcept
+		explicit CallLease(RuntimeStage requiredStage) noexcept
 		{
 			std::lock_guard lock(s_mutex);
-			if (!s_bShuttingDown && MeetsRequirement(requirement))
+			if (!s_bShuttingDown && s_stage >= requiredStage)
 			{
 				++s_activeCalls;
 				m_bAcquired = true;
@@ -155,26 +148,18 @@ private:
 		bool m_bAcquired = false;
 	};
 
-	static bool MeetsRequirement(CallRequirement requirement) noexcept
+	static bool QueryFeature(sl::Feature feature, const RhiAdapterIdentity& adapter) noexcept
 	{
-		if (!s_bInitialized)
-		{
-			return false;
-		}
-		if (requirement == CallRequirement::Initialized)
-		{
-			return true;
-		}
-		if (!s_bDeviceBound)
-		{
-			return false;
-		}
-		return requirement == CallRequirement::DeviceBound || s_bPresentationReady;
+		auto luid = adapter.NativeLuid;
+		sl::AdapterInfo info{};
+		info.deviceLUID = luid.data();
+		info.deviceLUIDSizeInBytes = adapter.NativeLuidSizeInBytes;
+		return slIsFeatureSupported(feature, info) == sl::Result::eOk;
 	}
 
 	static bool SetNativeDevice(NativeGraphicsDeviceHandle nativeDevice, const RhiAdapterIdentity& adapter, void*) noexcept
 	{
-		CallLease call(CallRequirement::Initialized);
+		CallLease call(RuntimeStage::Initialized);
 		if (!call || !nativeDevice)
 		{
 			return false;
@@ -185,12 +170,8 @@ private:
 		bool bReflexSupported = false;
 		if (bDeviceBound && HasAdapterLuid(adapter))
 		{
-			auto adapterLuid = adapter.NativeLuid;
-			sl::AdapterInfo adapterInfo{};
-			adapterInfo.deviceLUID = adapterLuid.data();
-			adapterInfo.deviceLUIDSizeInBytes = adapter.NativeLuidSizeInBytes;
-			bPclSupported = slIsFeatureSupported(sl::kFeaturePCL, adapterInfo) == sl::Result::eOk;
-			bReflexSupported = slIsFeatureSupported(sl::kFeatureReflex, adapterInfo) == sl::Result::eOk;
+			bPclSupported = QueryFeature(sl::kFeaturePCL, adapter);
+			bReflexSupported = QueryFeature(sl::kFeatureReflex, adapter);
 			if (bReflexSupported && slReflexSetOptions(sl::ReflexOptions{}) != sl::Result::eOk)
 			{
 				Diagnostics::Fatal(g_streamlineRuntimeLogger, __FILE__, __LINE__, "Streamline Reflex rejected its initial latency configuration.");
@@ -198,7 +179,7 @@ private:
 		}
 		{
 			std::lock_guard lock(s_mutex);
-			s_bDeviceBound = bDeviceBound;
+			s_stage = bDeviceBound ? RuntimeStage::DeviceBound : RuntimeStage::Initialized;
 			s_bPclSupported = bPclSupported;
 			s_bReflexSupported = bReflexSupported;
 		}
@@ -207,22 +188,24 @@ private:
 
 	static bool UpgradeInterface(ERhiInterposerInterfaceKind, void** nativeInterface, void*) noexcept
 	{
-		CallLease call(CallRequirement::DeviceBound);
+		CallLease call(RuntimeStage::DeviceBound);
 		return call && nativeInterface != nullptr && slUpgradeInterface(nativeInterface) == sl::Result::eOk;
 	}
 
 	static bool ResolveNativeInterface(ERhiInterposerInterfaceKind, void* externalInterface, void** nativeInterface, void*) noexcept
 	{
-		CallLease call(CallRequirement::Initialized);
+		CallLease call(RuntimeStage::Initialized);
 		return call && externalInterface != nullptr && nativeInterface != nullptr && slGetNativeInterface(externalInterface, nativeInterface) == sl::Result::eOk;
 	}
 
 	static void SetPresentationReady(bool bReady, void*) noexcept
 	{
 		std::lock_guard lock(s_mutex);
-		const bool bRuntimeActive = !s_bShuttingDown && s_bInitialized;
-		const bool bDeviceReady = bRuntimeActive && s_bDeviceBound;
-		s_bPresentationReady = bDeviceReady && bReady;
+		const bool bDeviceReady = s_stage >= RuntimeStage::DeviceBound;
+		if (!s_bShuttingDown && bDeviceReady)
+		{
+			s_stage = bReady ? RuntimeStage::PresentationReady : RuntimeStage::DeviceBound;
+		}
 	}
 
 	static sl::PCLMarker ToPclMarker(ERhiFrameLatencyMarker marker) noexcept
@@ -247,7 +230,7 @@ private:
 
 	static void SetFrameMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId, void*) noexcept
 	{
-		CallLease call(CallRequirement::RuntimeReady);
+		CallLease call(RuntimeStage::PresentationReady);
 		if (!call || !s_bPclSupported)
 		{
 			return;
@@ -271,10 +254,10 @@ private:
 
 	static void ShutdownFromInterposer(void*) noexcept { Shutdown(); }
 
-	static void FillPreferences(sl::Preferences& preferences)
+	static sl::Preferences BuildPreferences()
 	{
 		static constexpr sl::Feature features[] = {sl::kFeatureDLSS, sl::kFeatureDLSS_RR, sl::kFeaturePCL, sl::kFeatureReflex};
-		preferences = {};
+		sl::Preferences preferences{};
 		preferences.featuresToLoad = features;
 		preferences.numFeaturesToLoad = static_cast<std::uint32_t>(std::size(features));
 
@@ -284,6 +267,7 @@ private:
 		preferences.engineVersion = "SparkleEngine-Development";
 		preferences.projectId = "535041524B4C45454E47494E45303031";
 		preferences.renderAPI = sl::RenderAPI::eD3D12;
+		return preferences;
 	}
 
 	static bool HasAdapterLuid(const RhiAdapterIdentity& adapter) noexcept { return adapter.NativeLuidSizeInBytes > 0u && adapter.NativeLuidSizeInBytes <= adapter.NativeLuid.size(); }
@@ -300,28 +284,15 @@ private:
 		return capabilities.BackendApi == ERhiBackendApi::D3D12 && bCommonInterop && nativeInterop && HasAdapterLuid(interop.Adapter);
 	}
 
-	static std::mutex s_mutex;
-	static std::condition_variable s_idle;
-	static bool s_bInitialized;
-	static bool s_bDeviceBound;
-	static bool s_bPresentationReady;
-	static bool s_bPclSupported;
-	static bool s_bReflexSupported;
-	static bool s_bInitializing;
-	static bool s_bShuttingDown;
-	static std::uint32_t s_activeCalls;
+	inline static std::mutex s_mutex;
+	inline static std::condition_variable s_idle;
+	inline static RuntimeStage s_stage = RuntimeStage::Inactive;
+	inline static bool s_bPclSupported = false;
+	inline static bool s_bReflexSupported = false;
+	inline static bool s_bInitializing = false;
+	inline static bool s_bShuttingDown = false;
+	inline static std::uint32_t s_activeCalls = 0;
 };
-
-std::mutex StreamlineRuntime::s_mutex;
-std::condition_variable StreamlineRuntime::s_idle;
-bool StreamlineRuntime::s_bInitialized = false;
-bool StreamlineRuntime::s_bDeviceBound = false;
-bool StreamlineRuntime::s_bPresentationReady = false;
-bool StreamlineRuntime::s_bPclSupported = false;
-bool StreamlineRuntime::s_bReflexSupported = false;
-bool StreamlineRuntime::s_bInitializing = false;
-bool StreamlineRuntime::s_bShuttingDown = false;
-std::uint32_t StreamlineRuntime::s_activeCalls = 0;
 
 RhiInterposerHooks InitializeSharedStreamlineRuntime(ERhiBackendApi backendApi)
 {
