@@ -193,11 +193,12 @@ std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path
 		const Json::InputAdmission admission(contents, maximumBytes);
 		const auto data = nlohmann::json::parse(contents);
 		return CookDependencies{
-		    .tools = DecodeFiles(data.at("tools")),
-		    .inputs = DecodeFiles(data.at("inputs")),
-		    .textureSources = DecodeFiles(data.at("textureSources")),
-		    .products = DecodeFiles(data.at("products")),
-		    .acceptedAt = accepted.changed};
+			.tools = DecodeFiles(data.at("tools")),
+			.inputs = DecodeFiles(data.at("inputs")),
+			.textureSources = DecodeFiles(data.at("textureSources")),
+			.products = DecodeFiles(data.at("products")),
+			.acceptedAt = accepted.changed
+		};
 	}
 	catch (const std::exception&)
 	{
@@ -205,10 +206,11 @@ std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path
 	}
 }
 
-void RecordCookOutputs(CookDependencies& dependencies, std::span<const Files::FilePublication> files)
+void RecordCookOutputs(CookDependencies& dependencies, const Files::FileSetPublisher& publisher, std::size_t first, std::size_t end)
 {
-	for (const auto& file : files)
+	for (auto index = first; index < end; ++index)
 	{
+		const auto& file = publisher.GetStagedFile(index);
 		const auto state = ObserveCookFile(file.StagedPath);
 		if (!state.changed)
 		{
@@ -221,10 +223,11 @@ void RecordCookOutputs(CookDependencies& dependencies, std::span<const Files::Fi
 void WriteCookDependencies(const std::filesystem::path& path, const CookDependencies& dependencies)
 {
 	const nlohmann::json data = {
-	    {"tools", EncodeFiles(dependencies.tools)},
-	    {"inputs", EncodeFiles(dependencies.inputs)},
-	    {"textureSources", EncodeFiles(dependencies.textureSources)},
-	    {"products", EncodeFiles(dependencies.products)}};
+		{"tools", EncodeFiles(dependencies.tools)},
+		{"inputs", EncodeFiles(dependencies.inputs)},
+		{"textureSources", EncodeFiles(dependencies.textureSources)},
+		{"products", EncodeFiles(dependencies.products)}
+	};
 	std::string error;
 	if (!Files::TryWriteAllTextAtomic(path, data.dump(), error))
 	{

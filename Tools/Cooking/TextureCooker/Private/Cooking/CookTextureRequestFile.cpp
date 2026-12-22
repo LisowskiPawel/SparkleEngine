@@ -38,11 +38,9 @@ static void CookTextureProducts(std::span<const TextureCookRequest> requests, co
 	}
 
 	Files::FileSetPublisher publisher(roots, inputs);
-	std::vector<std::filesystem::path> stagedPaths;
-	stagedPaths.reserve(requests.size());
 	for (const auto& request : requests)
 	{
-		stagedPaths.push_back(publisher.StageFile(request.outputPath).StagedPath);
+		publisher.StageFile(request.outputPath);
 	}
 
 	constexpr std::size_t processingMemoryBudget = 1024ull * 1024ull * 1024ull;
@@ -56,7 +54,7 @@ static void CookTextureProducts(std::span<const TextureCookRequest> requests, co
 			const auto& request = requests[index];
 			auto source = LoadTextureSource(request.sourcePath, sources[index], request.policy, processingMemory);
 			auto texture = ProcessTexture(request.policy, std::move(source.Images));
-			StageCookedTextureAsset(texture, request.policy.mipPolicy, stagedPaths[index]);
+			StageCookedTextureAsset(texture, request.policy.mipPolicy, publisher.GetStagedFile(index).StagedPath);
 		},
 		[&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
 	publisher.Publish();

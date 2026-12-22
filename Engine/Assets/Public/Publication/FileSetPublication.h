@@ -46,6 +46,9 @@ namespace Files
 		FilePublication StageFile(const std::filesystem::path& output);
 		// Reserve paths before dispatch. The producer owns its staged files until it settles.
 		FilePublication ReservePreparedFile(const FilePublication& file);
+		std::size_t GetStagedFileCount() const noexcept;
+		// Staging order is stable. Borrowed paths must be consumed before another reservation or Publish.
+		const FilePublication& GetStagedFile(std::size_t index) const;
 		void Publish();
 
 	private:

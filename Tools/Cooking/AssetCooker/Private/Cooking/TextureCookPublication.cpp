@@ -90,15 +90,14 @@ bool PrepareAndPublishTextures(
 	}
 	Files::FileSetPublisher publisher(roots, inputs);
 	const auto workerOutput = scratch.GetPath() / "Prepared";
-	std::vector<Files::FilePublication> products;
-	products.reserve(stale.size() + 1);
 	for (auto& request : stale)
 	{
-		const auto stagedPath = workerOutput / (std::to_string(products.size()) + ".stex");
-		const auto& replacement = products.emplace_back(publisher.ReservePreparedFile({stagedPath, request.outputPath}));
+		const auto stagedPath = workerOutput / (std::to_string(publisher.GetStagedFileCount()) + ".stex");
+		const auto replacement = publisher.ReservePreparedFile({stagedPath, request.outputPath});
 		request.outputPath = replacement.StagedPath;
 	}
-	const auto& requestsFile = products.emplace_back(publisher.StageFile(cache / kTextureCookRequestsFile));
+	const auto requestsFile = publisher.StageFile(cache / kTextureCookRequestsFile);
+	const auto productCount = publisher.GetStagedFileCount();
 	const auto dependenciesFile = publisher.StageFile(cache / kTextureCookDependenciesFile);
 	if (!stale.empty())
 	{
@@ -112,7 +111,7 @@ bool PrepareAndPublishTextures(
 	ToolConsole::Progress("Finalizing textures...");
 	RequireTextureDependenciesCurrent(dependencies, previousDependencies, executable, plan.observedBefore);
 	WriteTextureCookRequestList(requestsFile.StagedPath, requests);
-	RecordCookOutputs(dependencies, products);
+	RecordCookOutputs(dependencies, publisher, 0, productCount);
 	WriteCookDependencies(dependenciesFile.StagedPath, dependencies);
 
 	publisher.Publish();

@@ -7,7 +7,6 @@
 #include <filesystem>
 #include <map>
 #include <optional>
-#include <span>
 
 struct CookFileState final
 {
@@ -42,5 +41,5 @@ CookFiles ObserveCookTools(const std::filesystem::path& worker, std::uint64_t ob
 bool CookInputsCurrent(const CookFiles& inputs);
 bool CookProductCurrent(const std::filesystem::path& path, const CookDependencies& dependencies);
 std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path& path);
-void RecordCookOutputs(CookDependencies& dependencies, std::span<const Files::FilePublication> files);
+void RecordCookOutputs(CookDependencies& dependencies, const Files::FileSetPublisher& publisher, std::size_t first, std::size_t end);
 void WriteCookDependencies(const std::filesystem::path& path, const CookDependencies& dependencies);

@@ -111,8 +111,9 @@ static void PublishScenes(
 		const auto level = CookDependencyPath(item.entry.levelPath);
 		CookDependencies dependencies{.tools = tools, .inputs = {{catalog, plan.inputs.at(catalog)}, {level, plan.inputs.at(level)}}};
 		dependencies.inputs.merge(item.inputs);
-		const auto products = CookedSceneGenerationWriter::Stage(item.build, item.entry.sceneAsset, publisher);
-		RecordCookOutputs(dependencies, products);
+		const auto firstProduct = publisher.GetStagedFileCount();
+		CookedSceneGenerationWriter::Stage(item.build, item.entry.sceneAsset, publisher);
+		RecordCookOutputs(dependencies, publisher, firstProduct, publisher.GetStagedFileCount());
 		const auto output = publisher.StageFile(SceneDependencyPath(item.entry, cache));
 		WriteCookDependencies(output.StagedPath, dependencies);
 		inputs.merge(dependencies.inputs);

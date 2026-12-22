@@ -77,6 +77,16 @@ namespace Files
 		return m_implementation->Reserve(file, false);
 	}
 
+	std::size_t FileSetPublisher::GetStagedFileCount() const noexcept
+	{
+		return m_implementation->Replacements.size();
+	}
+
+	const FilePublication& FileSetPublisher::GetStagedFile(std::size_t index) const
+	{
+		return m_implementation->Replacements.at(index).File;
+	}
+
 	static void RecoverPublication(std::span<const FileSetReplacement> replacements, std::span<const std::filesystem::path> roots, const std::exception& failure)
 	{
 		try
