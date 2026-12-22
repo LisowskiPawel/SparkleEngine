@@ -53,7 +53,6 @@ public:
 	RhiResourceViewHandle GetSwapChainBackBufferView(std::uint32_t backBufferIndex) const noexcept;
 
 private:
-	void ReclaimResourceViews(std::uint32_t frameIndex) noexcept;
 
 	friend class VulkanCommandRecordingContext;
 	friend class VulkanRenderCommandList;
@@ -115,9 +114,7 @@ private:
 	VulkanDescriptorAllocator m_allocator;
 	std::vector<ResourceViewRecord> m_resourceViewRecords;
 	RhiDescriptorSlots m_resourceViewSlots;
-	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredResourceViews;
 	std::vector<RhiResourceViewHandle> m_swapChainBackBufferViews;
 	std::atomic<std::shared_ptr<const RecordingReadView>> m_recordingReadView;
-	std::uint32_t m_currentFrameIndex = 0;
 	bool m_recordingViewsDirty = false;
 };

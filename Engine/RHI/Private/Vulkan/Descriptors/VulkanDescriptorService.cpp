@@ -36,24 +36,17 @@ VulkanDescriptorService::~VulkanDescriptorService() noexcept
 
 void VulkanDescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
 {
-	if (frameIndex >= m_retiredResourceViews.size())
+	if (frameIndex >= RhiFrameConstants::MaxFrameSlotCount)
 	{
 		Diagnostics::Fatal(g_vulkanDescriptorServiceLogger, __FILE__, __LINE__, "Vulkan descriptor frame index is out of range.");
 	}
 
-	ReclaimResourceViews(frameIndex);
-	m_currentFrameIndex = frameIndex;
-	m_allocator.BeginFrame(frameIndex);
-}
-
-void VulkanDescriptorService::ReclaimResourceViews(std::uint32_t frameIndex) noexcept
-{
-	for (const auto index : m_retiredResourceViews[frameIndex])
+	for (const auto index : m_resourceViewSlots.GetRetired(frameIndex))
 	{
 		DestroyResourceView(m_resourceViewRecords[index]);
-		m_resourceViewSlots.Recycle(index);
 	}
-	m_retiredResourceViews[frameIndex].clear();
+	m_resourceViewSlots.BeginFrame(frameIndex);
+	m_allocator.BeginFrame(frameIndex);
 }
 
 std::unique_ptr<RenderBindingSet> VulkanDescriptorService::CreateBindingSet(const RenderBindingSetDesc& desc)
@@ -179,7 +172,6 @@ void VulkanDescriptorService::ReleaseResourceView(RhiResourceViewHandle view) no
 	if (index != RhiDescriptorSlots::InvalidIndex)
 	{
 		m_recordingViewsDirty |= m_resourceViewRecords[index].ImageView != VK_NULL_HANDLE;
-		m_retiredResourceViews[m_currentFrameIndex].push_back(index);
 	}
 }
 

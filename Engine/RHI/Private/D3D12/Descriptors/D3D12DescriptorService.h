@@ -38,9 +38,6 @@ public:
 	RhiGpuDescriptorHandle GetResourceViewGpuHandle(RhiResourceViewHandle view) const noexcept override;
 
 private:
-	void ReclaimDescriptorTables(std::uint32_t frameIndex) noexcept;
-	void ReclaimResourceViews(std::uint32_t frameIndex) noexcept;
-
 	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept override;
 
 	struct DescriptorTableRecord
@@ -75,7 +72,5 @@ private:
 	std::vector<ResourceViewRecord> m_resourceViewRecords;
 	RhiDescriptorSlots m_resourceViewSlots;
 	std::array<std::vector<D3D12_CPU_DESCRIPTOR_HANDLE>, RhiFrameConstants::MaxFrameSlotCount> m_retiredUiDescriptors;
-	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredDescriptorTables;
-	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredResourceViews;
 	std::uint32_t m_currentFrameIndex = 0;
 };

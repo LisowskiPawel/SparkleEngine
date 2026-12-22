@@ -50,17 +50,25 @@ std::uint32_t RhiDescriptorSlots::Retire(std::uint32_t handle) noexcept
 	if (index != InvalidIndex)
 	{
 		m_slots[index].bActive = false;
+		m_retired[m_currentFrameIndex].push_back(index);
 	}
 	return index;
 }
 
-void RhiDescriptorSlots::Recycle(std::uint32_t index) noexcept
+void RhiDescriptorSlots::BeginFrame(std::uint32_t frameIndex) noexcept
 {
-	Slot& slot = m_slots[index];
-	assert(!slot.bActive);
-	if (slot.Generation != RhiDescriptorTableHandle::MaximumGeneration)
+	assert(frameIndex < m_retired.size());
+	auto& retired = m_retired[frameIndex];
+	for (const auto index : retired)
 	{
-		++slot.Generation;
-		m_available.push_back(index);
+		Slot& slot = m_slots[index];
+		assert(!slot.bActive);
+		if (slot.Generation != RhiDescriptorTableHandle::MaximumGeneration)
+		{
+			++slot.Generation;
+			m_available.push_back(index);
+		}
 	}
+	retired.clear();
+	m_currentFrameIndex = frameIndex;
 }

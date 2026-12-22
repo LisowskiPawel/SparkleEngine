@@ -1,11 +1,14 @@
 #pragma once
 
 #include "Descriptors/RhiDescriptorHandles.h"
+#include "Frame/RhiFrameConstants.h"
 
+#include <array>
 #include <cstdint>
+#include <span>
 #include <vector>
 
-// The caller owns descriptor payloads and recycles a slot only after its native use settles.
+// At frame reuse, destroy the retired native payloads before recycling their slots.
 class RhiDescriptorSlots final
 {
 public:
@@ -15,7 +18,8 @@ public:
 	std::uint32_t Activate(std::uint32_t index) noexcept;
 	std::uint32_t Find(std::uint32_t handle) const noexcept;
 	std::uint32_t Retire(std::uint32_t handle) noexcept;
-	void Recycle(std::uint32_t index) noexcept;
+	std::span<const std::uint32_t> GetRetired(std::uint32_t frameIndex) const noexcept { return m_retired[frameIndex]; }
+	void BeginFrame(std::uint32_t frameIndex) noexcept;
 
 	bool IsActive(std::uint32_t index) const noexcept { return m_slots[index].bActive; }
 
@@ -30,5 +34,7 @@ private:
 
 	std::vector<Slot> m_slots;
 	std::vector<std::uint32_t> m_available;
+	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retired;
+	std::uint32_t m_currentFrameIndex = 0;
 	std::uint32_t m_nextIndex = 0;
 };

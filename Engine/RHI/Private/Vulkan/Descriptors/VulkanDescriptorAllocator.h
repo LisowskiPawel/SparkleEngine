@@ -2,12 +2,10 @@
 
 #include "Descriptors/RhiDescriptorHandles.h"
 #include "Descriptors/RhiDescriptorSlots.h"
-#include "Frame/RhiFrameConstants.h"
 #include "Resources/RhiResourceView.h"
 #include "Vulkan/Descriptors/VulkanDescriptorWrites.h"
 
 #include <atomic>
-#include <array>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -28,7 +26,6 @@ public:
 	VulkanDescriptorAllocator(VulkanDescriptorAllocator&&) = delete;
 	VulkanDescriptorAllocator& operator=(VulkanDescriptorAllocator&&) = delete;
 
-	void BeginFrame(std::uint32_t frameIndex) noexcept;
 	RhiDescriptorTableHandle AllocateDescriptorTable(std::uint32_t descriptorCount);
 	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept;
 
@@ -44,6 +41,7 @@ public:
 
 private:
 	friend class VulkanDescriptorService;
+	void BeginFrame(std::uint32_t frameIndex) noexcept;
 
 	struct DescriptorTableReadRecord final
 	{
@@ -65,10 +63,8 @@ private:
 
 	VulkanRhi& m_rhi;
 	mutable std::mutex m_registryMutex;
-	std::uint32_t m_currentFrameIndex = 0;
 	std::vector<std::shared_ptr<std::vector<VulkanDescriptorEntry>>> m_tables;
 	RhiDescriptorSlots m_tableSlots;
-	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredTableIndices;
 	std::shared_ptr<std::vector<VulkanDescriptorEntry>> m_registeredDescriptors;
 	std::atomic<std::shared_ptr<const RecordingReadView>> m_recordingReadView;
 	std::vector<std::uint32_t> m_freeRegisteredDescriptorIndices;

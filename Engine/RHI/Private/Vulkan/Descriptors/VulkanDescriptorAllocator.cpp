@@ -23,20 +23,8 @@ VulkanDescriptorAllocator::VulkanDescriptorAllocator(VulkanRhi& rhi) noexcept :
 
 void VulkanDescriptorAllocator::BeginFrame(std::uint32_t frameIndex) noexcept
 {
-	if (frameIndex >= m_retiredTableIndices.size())
-	{
-		return;
-	}
-
-	{
-		std::scoped_lock lock(m_registryMutex);
-		for (const std::uint32_t tableIndex : m_retiredTableIndices[frameIndex])
-		{
-			m_tableSlots.Recycle(tableIndex);
-		}
-		m_retiredTableIndices[frameIndex].clear();
-		m_currentFrameIndex = frameIndex;
-	}
+	std::scoped_lock lock(m_registryMutex);
+	m_tableSlots.BeginFrame(frameIndex);
 }
 
 void VulkanDescriptorAllocator::PublishRecordingReadView() noexcept
@@ -86,7 +74,6 @@ void VulkanDescriptorAllocator::ReleaseDescriptorTable(RhiDescriptorTableHandle 
 	if (index != RhiDescriptorSlots::InvalidIndex)
 	{
 		m_tables[index].reset();
-		m_retiredTableIndices[m_currentFrameIndex].push_back(index);
 	}
 }
 

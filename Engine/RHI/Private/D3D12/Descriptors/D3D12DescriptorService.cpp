@@ -22,7 +22,7 @@ D3D12DescriptorService::~D3D12DescriptorService() noexcept
 
 void D3D12DescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
 {
-	if (frameIndex >= m_retiredResourceViews.size())
+	if (frameIndex >= m_retiredUiDescriptors.size())
 	{
 		return;
 	}
@@ -35,30 +35,17 @@ void D3D12DescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
 	}
 	uiDescriptors.clear();
 
-	ReclaimDescriptorTables(frameIndex);
-
-	ReclaimResourceViews(frameIndex);
-	m_currentFrameIndex = frameIndex;
-}
-
-void D3D12DescriptorService::ReclaimDescriptorTables(std::uint32_t frameIndex) noexcept
-{
-	for (const auto index : m_retiredDescriptorTables[frameIndex])
+	for (const auto index : m_descriptorTableSlots.GetRetired(frameIndex))
 	{
 		DestroyDescriptorTable(m_descriptorTableRecords[index]);
-		m_descriptorTableSlots.Recycle(index);
 	}
-	m_retiredDescriptorTables[frameIndex].clear();
-}
-
-void D3D12DescriptorService::ReclaimResourceViews(std::uint32_t frameIndex) noexcept
-{
-	for (const auto index : m_retiredResourceViews[frameIndex])
+	for (const auto index : m_resourceViewSlots.GetRetired(frameIndex))
 	{
 		DestroyResourceView(m_resourceViewRecords[index]);
-		m_resourceViewSlots.Recycle(index);
 	}
-	m_retiredResourceViews[frameIndex].clear();
+	m_descriptorTableSlots.BeginFrame(frameIndex);
+	m_resourceViewSlots.BeginFrame(frameIndex);
+	m_currentFrameIndex = frameIndex;
 }
 
 ID3D12DescriptorHeap* D3D12DescriptorService::GetShaderResourceDescriptorHeap() const noexcept
@@ -131,13 +118,7 @@ RhiGpuDescriptorHandle D3D12DescriptorService::GetDescriptorTableGpuHandle(RhiDe
 
 void D3D12DescriptorService::ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept
 {
-	const auto index = m_descriptorTableSlots.Retire(tableHandle.Value);
-	if (index == RhiDescriptorSlots::InvalidIndex)
-	{
-		return;
-	}
-
-	m_retiredDescriptorTables[m_currentFrameIndex].push_back(index);
+	m_descriptorTableSlots.Retire(tableHandle.Value);
 }
 
 RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResourceViewDesc& desc)
@@ -207,11 +188,7 @@ bool D3D12DescriptorService::WriteResourceView(RhiDescriptorTableHandle tableHan
 
 void D3D12DescriptorService::ReleaseResourceView(RhiResourceViewHandle view) noexcept
 {
-	const auto index = m_resourceViewSlots.Retire(view.Value);
-	if (index != RhiDescriptorSlots::InvalidIndex)
-	{
-		m_retiredResourceViews[m_currentFrameIndex].push_back(index);
-	}
+	m_resourceViewSlots.Retire(view.Value);
 }
 
 void D3D12DescriptorService::DestroyResourceView(ResourceViewRecord& record) noexcept
