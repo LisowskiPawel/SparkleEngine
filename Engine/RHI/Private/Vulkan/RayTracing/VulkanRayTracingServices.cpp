@@ -43,8 +43,7 @@ const RhiTlasService& VulkanRayTracingServices::GetTlasService() const noexcept
 RhiRayTracingAccelerationStructurePrebuildInfo VulkanRayTracingServices::GetBottomLevelAccelerationStructurePrebuildInfo(const RhiRayTracingGeometryDesc& geometry) const noexcept
 {
 	const bool bSizingUnavailableCapabilities = m_rhi == nullptr || !m_rhi->GetRayTracingCapabilities().bSupportsAccelerationStructure;
-	const bool bBlasSizingUnavailableBuildSizes = bSizingUnavailableCapabilities || (m_rhi->GetAccelerationStructureBuildSizes() == nullptr);
-	const bool bBlasSizingUnavailable = bBlasSizingUnavailableBuildSizes || (!RhiContract::IsRayTracingGeometryDescUsable(geometry));
+	const bool bBlasSizingUnavailable = bSizingUnavailableCapabilities || !RhiContract::IsRayTracingGeometryDescUsable(geometry);
 
 	if (bBlasSizingUnavailable)
 	{
@@ -56,7 +55,7 @@ RhiRayTracingAccelerationStructurePrebuildInfo VulkanRayTracingServices::GetBott
 
 	const std::uint32_t primitiveCount = geometry.IndexCount / 3u;
 	VkAccelerationStructureBuildSizesInfoKHR nativeInfo{.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
-	m_rhi->GetAccelerationStructureBuildSizes()(m_rhi->GetDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &primitiveCount, &nativeInfo);
+	m_rhi->GetRayTracingFunctions().GetAccelerationStructureBuildSizes(m_rhi->GetDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &primitiveCount, &nativeInfo);
 
 	return RhiRayTracingAccelerationStructurePrebuildInfo{
 		.ResultDataMaxSizeInBytes = nativeInfo.accelerationStructureSize,
@@ -95,9 +94,7 @@ RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingAccelerationStr
 	const std::uint64_t asAlignment = m_rhi != nullptr ? m_rhi->GetRayTracingCapabilities().AccelerationStructureByteAlignment : 0;
 	const bool bStorageInputsMemoryAllocator = m_rhi == nullptr || m_memoryAllocator == nullptr;
 	const bool bStorageInputsTracingCapabilities = bStorageInputsMemoryAllocator || (!m_rhi->GetRayTracingCapabilities().bSupportsAccelerationStructure);
-	const bool bStorageInputsStructure = bStorageInputsTracingCapabilities || (m_rhi->GetCreateAccelerationStructure() == nullptr);
-	const bool bInvalidStorageInputsDeviceAddress = bStorageInputsStructure || (m_rhi->GetAccelerationStructureDeviceAddress() == nullptr);
-	const bool bInvalidBlasStorageInputs = bInvalidStorageInputsDeviceAddress || (!RhiContract::IsRayTracingBufferSizeUsable(sizeInBytes, asAlignment));
+	const bool bInvalidBlasStorageInputs = bStorageInputsTracingCapabilities || !RhiContract::IsRayTracingBufferSizeUsable(sizeInBytes, asAlignment);
 
 	if (bInvalidBlasStorageInputs)
 	{
@@ -134,8 +131,9 @@ RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingAccelerationStr
 		.deviceAddress = 0
 	};
 
+	const auto& functions = m_rhi->GetRayTracingFunctions();
 	VkAccelerationStructureKHR accelerationStructure = VK_NULL_HANDLE;
-	const VkResult result = m_rhi->GetCreateAccelerationStructure()(m_rhi->GetDevice(), &createInfo, nullptr, &accelerationStructure);
+	const VkResult result = functions.CreateAccelerationStructure(m_rhi->GetDevice(), &createInfo, nullptr, &accelerationStructure);
 	if (!VulkanResult::Succeeded(result) || accelerationStructure == VK_NULL_HANDLE)
 	{
 		return {};
@@ -150,7 +148,7 @@ RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingAccelerationStr
 		.accelerationStructure = accelerationStructure
 	};
 
-	record->Native.DeviceAddress = m_rhi->GetAccelerationStructureDeviceAddress()(m_rhi->GetDevice(), &addressInfo);
+	record->Native.DeviceAddress = functions.GetAccelerationStructureDeviceAddress(m_rhi->GetDevice(), &addressInfo);
 	SetVulkanAllocationRecordDebugName(*record, debugName.empty() ? L"RayTracingAccelerationStructure" : debugName);
 	return record->Native.DeviceAddress != 0 ? MakeVulkanOwnedResourceHandle(std::move(record)) : RhiOwnedResourceHandle{};
 }

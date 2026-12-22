@@ -20,7 +20,7 @@ static std::vector<std::byte> QueryShaderGroupHandles(VulkanRhi& rhi, const Vulk
 		throw Diagnostics::Error("Vulkan shader-group handle size is invalid.");
 	}
 	std::vector<std::byte> groupHandles(static_cast<std::size_t>(handleBytes));
-	const VkResult handleResult = rhi.GetRayTracingShaderGroupHandles()(rhi.GetDevice(), pipeline.GetPipeline(), 0, pipeline.GetShaderGroupCount(), groupHandles.size(), groupHandles.data());
+	const VkResult handleResult = rhi.GetRayTracingFunctions().GetRayTracingShaderGroupHandles(rhi.GetDevice(), pipeline.GetPipeline(), 0, pipeline.GetShaderGroupCount(), groupHandles.size(), groupHandles.data());
 	if (!VulkanResult::Succeeded(handleResult))
 	{
 		throw Diagnostics::Error(VulkanResult::FormatFailure("vkGetRayTracingShaderGroupHandlesKHR", handleResult));
@@ -70,7 +70,7 @@ VulkanRayTracingShaderTable::VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanG
 {
 	const auto* pipeline = dynamic_cast<const VulkanRayTracingPipeline*>(desc.Pipeline);
 	const RhiRayTracingCapabilities capabilities = rhi.GetRayTracingCapabilities();
-	if (pipeline == nullptr || !capabilities.bSupportsRayTracingPipeline || rhi.GetRayTracingShaderGroupHandles() == nullptr)
+	if (pipeline == nullptr || !capabilities.bSupportsRayTracingPipeline)
 	{
 		throw Diagnostics::Error("Vulkan shader-table creation requires a ready Vulkan pipeline.");
 	}

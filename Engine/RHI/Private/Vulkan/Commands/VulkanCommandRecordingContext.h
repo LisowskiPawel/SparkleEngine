@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Commands/FrameCommandRecordingSlots.h"
+#include "Commands/RhiCommandRecordingLease.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
 #include "Vulkan/VulkanIncludes.h"
 
@@ -8,6 +9,7 @@
 #include <memory>
 #include <span>
 #include <thread>
+#include <vector>
 
 class VulkanDescriptorService;
 class VulkanGpuMemoryAllocator;
@@ -32,7 +34,7 @@ public:
 	RhiSubmissionToken SubmitBatch(
 		ERhiQueueType queueType,
 		std::span<RhiCommandRecordingLease> leases,
-		std::span<const RhiSubmissionToken> waitTokens = {},
+		const RhiSubmissionState& waits = {},
 		VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
 		VkSemaphore binarySignalSemaphore = VK_NULL_HANDLE) noexcept;
 
@@ -51,7 +53,6 @@ private:
 		bool bRequiresPoolReset = false;
 	};
 
-	using SlotRing = FrameCommandRecordingSlots<CommandSlot>;
 	void InitializeSlot(CommandSlot& slot);
 	void CreateCommandPool(CommandSlot& slot);
 	void AllocateCommandBuffer(CommandSlot& slot);
@@ -71,5 +72,6 @@ private:
 	VulkanRhi* m_rhi = nullptr;
 	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
 	VulkanDescriptorService* m_descriptorService = nullptr;
-	SlotRing m_slots;
+	std::vector<CommandSlot> m_slots;
+	std::vector<RhiSubmissionState> m_frameRetirements;
 };

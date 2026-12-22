@@ -20,10 +20,7 @@ VulkanFrameSubmission::VulkanFrameSubmission(VulkanRhi& rhi, VulkanSwapChain& sw
 void VulkanFrameSubmission::BeginFrame() noexcept
 {
 	m_bHasConsumedAcquireSemaphore = false;
-	for (RhiSubmissionState& waits : m_pendingQueueWaits)
-	{
-		waits.Clear();
-	}
+	m_pendingQueueWaits = {};
 }
 
 bool VulkanFrameSubmission::AcquireBackBuffer() noexcept
@@ -46,28 +43,20 @@ RhiSubmissionToken VulkanFrameSubmission::SubmitBatch(std::span<RhiCommandRecord
 		return {};
 	}
 
-	const auto waits = ResolveSubmissionWaits(*queue, ConsumeQueueWaits(*queue, waitTokens));
-	return m_commandContext.SubmitBatch(*queue, leases, waits.GetTokens(), waits.AcquireSemaphore);
-}
-
-VulkanFrameSubmission::SubmissionWaits VulkanFrameSubmission::ResolveSubmissionWaits(ERhiQueueType queueType, const RhiSubmissionState& state) noexcept
-{
-	SubmissionWaits waits;
-	waits.TokenCount = state.CopyTokens(waits.Tokens);
-	waits.AcquireSemaphore = ConsumeAcquireSemaphore(queueType);
-	return waits;
+	const auto waits = ConsumeQueueWaits(*queue, waitTokens);
+	const auto acquireSemaphore = ConsumeAcquireSemaphore(*queue);
+	return m_commandContext.SubmitBatch(*queue, leases, waits, acquireSemaphore);
 }
 
 RhiSubmissionState VulkanFrameSubmission::ConsumeQueueWaits(ERhiQueueType queueType, std::span<const RhiSubmissionToken> waitTokens) noexcept
 {
 	const std::size_t queueIndex = RhiQueueTypeToIndex(queueType);
-	RhiSubmissionState resolvedWaits = m_pendingQueueWaits[queueIndex];
+	auto resolvedWaits = std::exchange(m_pendingQueueWaits[queueIndex], {});
 	for (const RhiSubmissionToken waitToken : waitTokens)
 	{
 		resolvedWaits.MarkUsed(waitToken);
 	}
 
-	m_pendingQueueWaits[queueIndex].Clear();
 	return resolvedWaits;
 }
 
@@ -115,8 +104,8 @@ void VulkanFrameSubmission::DrainForSwapChainRecreation() noexcept
 
 RhiSubmissionState VulkanFrameSubmission::ConsumePresentationWaits() noexcept
 {
-	RhiSubmissionState waits = m_pendingQueueWaits[RhiQueueTypeToIndex(ERhiQueueType::Graphics)];
-	m_pendingQueueWaits[RhiQueueTypeToIndex(ERhiQueueType::Graphics)].Clear();
+	auto& pendingWaits = m_pendingQueueWaits[RhiQueueTypeToIndex(ERhiQueueType::Graphics)];
+	auto waits = std::exchange(pendingWaits, {});
 	for (const ERhiQueueType queueType : {ERhiQueueType::Compute, ERhiQueueType::Copy})
 	{
 		waits.MarkUsed(m_rhi.GetCommandQueue(queueType).GetLastSubmittedToken());
@@ -134,13 +123,14 @@ bool VulkanFrameSubmission::SubmitAndPresent(RhiCommandRecordingLease lease) noe
 	}
 
 	const VkSemaphore renderFinishedSemaphore = m_swapChain.GetCurrentRenderFinishedSemaphore();
-	const auto waits = ResolveSubmissionWaits(ERhiQueueType::Graphics, ConsumePresentationWaits());
+	const auto waits = ConsumePresentationWaits();
+	const auto acquireSemaphore = ConsumeAcquireSemaphore(ERhiQueueType::Graphics);
 
 	const RhiSubmissionToken frameToken = m_commandContext.SubmitBatch(
 		ERhiQueueType::Graphics,
 		std::span(&lease, 1),
-		waits.GetTokens(),
-		waits.AcquireSemaphore,
+		waits,
+		acquireSemaphore,
 		renderFinishedSemaphore);
 
 	return CompletePresentation(frameToken, renderFinishedSemaphore);

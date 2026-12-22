@@ -2,10 +2,12 @@
 
 #include "Vulkan/VulkanIncludes.h"
 
+#include <span>
+#include <string_view>
 #include <vector>
 
 namespace VulkanDeviceExtensions
 {
-	bool AppendIfAvailable(VkPhysicalDevice device, std::vector<const char*>& extensions, const char* extensionName) noexcept;
-	bool IsAvailable(VkPhysicalDevice device, const char* extensionName) noexcept;
+	std::vector<VkExtensionProperties> Read(VkPhysicalDevice device) noexcept;
+	bool Contains(std::span<const VkExtensionProperties> extensions, std::string_view name) noexcept;
 }

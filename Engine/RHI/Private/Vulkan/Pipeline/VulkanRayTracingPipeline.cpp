@@ -15,8 +15,7 @@ VulkanRayTracingPipeline::VulkanRayTracingPipeline(VulkanRhi& rhi, const RayTrac
 	m_device(rhi.GetDevice())
 {
 	const RhiRayTracingCapabilities capabilities = rhi.GetRayTracingCapabilities();
-	const bool bTracingPipelineTracingPipelines = !capabilities.bSupportsRayTracingPipeline || rhi.GetCreateRayTracingPipelines() == nullptr;
-	const bool bUnsupportedTracingPipelineInBytes = bTracingPipelineTracingPipelines || (desc.MaxPayloadSizeInBytes > capabilities.MaxRayPayloadSizeInBytes);
+	const bool bUnsupportedTracingPipelineInBytes = !capabilities.bSupportsRayTracingPipeline || desc.MaxPayloadSizeInBytes > capabilities.MaxRayPayloadSizeInBytes;
 	const bool bAttributeSizeUnsupported = bUnsupportedTracingPipelineInBytes || (desc.MaxAttributeSizeInBytes > capabilities.MaxRayAttributeSizeInBytes);
 	const bool bUnsupportedRayTracingPipeline = bAttributeSizeUnsupported || (desc.MaxRecursionDepth > capabilities.MaxTraceRecursionDepth);
 

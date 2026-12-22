@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Commands/FrameCommandRecordingSlots.h"
+#include "Commands/RhiCommandRecordingLease.h"
 #include "D3D12/Commands/D3D12RecordingUploadPage.h"
 
 #include <cstdint>
@@ -8,6 +9,7 @@
 #include <memory>
 #include <span>
 #include <thread>
+#include <vector>
 #include <wrl/client.h>
 
 class D3D12RenderCommandList;
@@ -42,7 +44,6 @@ private:
 		std::thread::id RecordingThread;
 	};
 
-	using SlotRing = FrameCommandRecordingSlots<CommandSlot>;
 	void InitializeSlot(CommandSlot& slot);
 	void CreateNativeCommandObjects(CommandSlot& slot);
 	void InitializeUploadPage(CommandSlot& slot);
@@ -58,5 +59,6 @@ private:
 
 	D3D12Rhi* m_rhi = nullptr;
 	D3D12RenderHardwareInterface* m_hardwareInterface = nullptr;
-	SlotRing m_slots;
+	std::vector<CommandSlot> m_slots;
+	std::vector<RhiSubmissionState> m_frameRetirements;
 };

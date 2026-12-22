@@ -42,10 +42,7 @@ VulkanTlasServices::VulkanTlasServices(VulkanRhi& rhi, VulkanGpuMemoryAllocator&
 
 RhiRayTracingAccelerationStructurePrebuildInfo VulkanTlasServices::GetTlasPrebuildInfo(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) const noexcept
 {
-	const bool bSizingUnavailableCapabilities = m_rhi == nullptr || !m_rhi->GetRayTracingCapabilities().bSupportsAccelerationStructure;
-	const bool bTlasSizingUnavailable = bSizingUnavailableCapabilities || (m_rhi->GetAccelerationStructureBuildSizes() == nullptr);
-
-	if (bTlasSizingUnavailable)
+	if (m_rhi == nullptr || !m_rhi->GetRayTracingCapabilities().bSupportsAccelerationStructure)
 	{
 		return {};
 	}
@@ -56,7 +53,7 @@ RhiRayTracingAccelerationStructurePrebuildInfo VulkanTlasServices::GetTlasPrebui
 	const auto buildInfo = VulkanTypeConversions::BuildAccelerationStructureInfo(geometry, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, mode);
 
 	VkAccelerationStructureBuildSizesInfoKHR nativeInfo{.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
-	m_rhi->GetAccelerationStructureBuildSizes()(m_rhi->GetDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &instanceCapacity, &nativeInfo);
+	m_rhi->GetRayTracingFunctions().GetAccelerationStructureBuildSizes(m_rhi->GetDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &instanceCapacity, &nativeInfo);
 
 	return RhiRayTracingAccelerationStructurePrebuildInfo{
 		.ResultDataMaxSizeInBytes = nativeInfo.accelerationStructureSize,

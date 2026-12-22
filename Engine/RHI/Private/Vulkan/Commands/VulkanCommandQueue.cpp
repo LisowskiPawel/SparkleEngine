@@ -62,17 +62,22 @@ RhiSubmissionToken VulkanCommandQueue::Submit(const VulkanQueueSubmission& submi
 		return {};
 	}
 
-	const RhiSubmissionState waitState = ResolveWaitState(submission.WaitTokens);
 	std::array<VkSemaphoreSubmitInfo, RhiQueueTypeCount + 1> waits;
 	std::uint32_t waitCount = 0;
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
 		const auto queue = static_cast<ERhiQueueType>(queueIndex);
-		const auto token = waitState.GetToken(queue);
-		if (token.IsValid())
+		const auto token = submission.Waits.GetToken(queue);
+		if (!token.IsValid() || queue == m_queueType)
 		{
-			waits[waitCount++] = SemaphoreSubmission(m_rhi.GetCommandQueue(queue).GetTimelineSemaphore(), token.Value);
+			continue;
 		}
+		const auto& producer = m_rhi.GetCommandQueue(queue);
+		if (!producer.HasSubmitted(token.Value))
+		{
+			Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, "Submit rejected a wait for an unsubmitted queue value");
+		}
+		waits[waitCount++] = SemaphoreSubmission(producer.GetTimelineSemaphore(), token.Value);
 	}
 	if (submission.BinaryWaitSemaphore != VK_NULL_HANDLE)
 	{
@@ -104,24 +109,6 @@ RhiSubmissionToken VulkanCommandQueue::Submit(const VulkanQueueSubmission& submi
 
 	m_lastSubmittedValue = submissionValue;
 	return RhiSubmissionToken{.Queue = m_queueType, .Value = submissionValue};
-}
-
-RhiSubmissionState VulkanCommandQueue::ResolveWaitState(std::span<const RhiSubmissionToken> waitTokens) const noexcept
-{
-	RhiSubmissionState waitState;
-	for (const RhiSubmissionToken token : waitTokens)
-	{
-		if (!token.IsValid() || token.Queue == m_queueType)
-		{
-			continue;
-		}
-		if (!m_rhi.GetCommandQueue(token.Queue).HasSubmitted(token.Value))
-		{
-			Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, "Submit rejected a wait for an unsubmitted queue value");
-		}
-		waitState.MarkUsed(token);
-	}
-	return waitState;
 }
 
 VkResult VulkanCommandQueue::Present(const VkPresentInfoKHR& presentInfo) noexcept

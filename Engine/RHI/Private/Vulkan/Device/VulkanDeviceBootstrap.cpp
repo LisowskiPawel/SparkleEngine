@@ -27,6 +27,7 @@ void VulkanRhi::CreateInstance() noexcept
 	}
 
 	std::vector<const char*> instanceExtensions;
+	std::vector<const char*> layerNames;
 	if (IsInstanceExtensionAvailable(VK_KHR_SURFACE_EXTENSION_NAME))
 	{
 		instanceExtensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
@@ -39,7 +40,7 @@ void VulkanRhi::CreateInstance() noexcept
 	#if ENGINE_GPU_VALIDATION
 	if (IsLayerAvailable("VK_LAYER_KHRONOS_validation"))
 	{
-		m_enabledLayers.emplace_back("VK_LAYER_KHRONOS_validation");
+		layerNames.push_back("VK_LAYER_KHRONOS_validation");
 	}
 	else
 	{
@@ -56,13 +57,6 @@ void VulkanRhi::CreateInstance() noexcept
 		SPDLOG_LOGGER_WARN(g_vulkanRhiLogger, "Vulkan debug utils extension is unavailable.");
 	}
 	#endif
-
-	std::vector<const char*> layerNames;
-	layerNames.reserve(m_enabledLayers.size());
-	for (const std::string& layer : m_enabledLayers)
-	{
-		layerNames.push_back(layer.c_str());
-	}
 
 	const VkApplicationInfo applicationInfo{
 		.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
@@ -196,18 +190,14 @@ static std::vector<PhysicalDeviceCandidate> CollectEligibleDevices(std::span<con
 
 static void ApplySupportedFeatures(const PhysicalDeviceCandidate& selected, VulkanFeatureStatus& status) noexcept
 {
-	status.bSupportsTimelineSemaphore = selected.Features12.timelineSemaphore == VK_TRUE;
 	status.bSupportsDynamicRendering = selected.Features13.dynamicRendering == VK_TRUE;
-	status.bSupportsSamplerAnisotropy = selected.Features.features.samplerAnisotropy == VK_TRUE;
+	status.bEnabledSamplerAnisotropy = selected.Features.features.samplerAnisotropy == VK_TRUE;
 	status.bSupportsFillModeNonSolid = selected.Features.features.fillModeNonSolid == VK_TRUE;
 	status.bSupportsShaderInt64 = selected.Features.features.shaderInt64 == VK_TRUE;
-	status.bSupportsShaderFloat64 = selected.Features.features.shaderFloat64 == VK_TRUE;
-	status.bSupportsScalarBlockLayout = selected.Features12.scalarBlockLayout == VK_TRUE;
-	status.bSupportsHostQueryReset = selected.Features12.hostQueryReset == VK_TRUE;
-	status.bSupportsStorageImageReadWithoutFormat = selected.Features.features.shaderStorageImageReadWithoutFormat == VK_TRUE;
-	status.bSupportsStorageImageWriteWithoutFormat = selected.Features.features.shaderStorageImageWriteWithoutFormat == VK_TRUE;
-	status.bNonUniformSampledImages = selected.Features12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE;
-	status.bSupportsPartiallyBoundDescriptorArrays = selected.Features12.descriptorBindingPartiallyBound == VK_TRUE;
+	status.bEnabledShaderFloat64 = selected.Features.features.shaderFloat64 == VK_TRUE;
+	status.bEnabledHostQueryReset = selected.Features12.hostQueryReset == VK_TRUE;
+	status.bNonUniformSampledImagesEnabled = selected.Features12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE;
+	status.bEnabledPartiallyBoundDescriptorArrays = selected.Features12.descriptorBindingPartiallyBound == VK_TRUE;
 	status.bSupportsShaderDemoteToHelperInvocation = selected.Features13.shaderDemoteToHelperInvocation == VK_TRUE;
 }
 
@@ -227,12 +217,11 @@ void VulkanRhi::SelectPhysicalDevice() noexcept
 	m_queueTopology = std::move(selected.QueueTopology);
 	m_adapterInfo = BuildAdapterInfo(selected.Properties);
 	ApplySupportedFeatures(selected, m_featureStatus);
-	m_featureStatus.RayTracing = VulkanRayTracingFeatureQuery::Query(m_physicalDevice);
 }
 
 void VulkanRhi::CreateLogicalDevice() noexcept
 {
-	m_device = CreateVulkanLogicalDevice(m_physicalDevice, m_queueTopology, m_featureStatus, m_enabledDeviceExtensions);
+	m_device = CreateVulkanLogicalDevice(m_physicalDevice, m_queueTopology, m_featureStatus);
 	CreateCommandQueues();
 }
 

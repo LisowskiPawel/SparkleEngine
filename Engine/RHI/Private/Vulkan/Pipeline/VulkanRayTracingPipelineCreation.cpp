@@ -128,7 +128,7 @@ VkPipeline CreateVulkanRayTracingPipeline(VulkanRhi& rhi, const RayTracingPipeli
 	    .basePipelineHandle = VK_NULL_HANDLE,
 	    .basePipelineIndex = -1};
 
-	const VkResult result = rhi.GetCreateRayTracingPipelines()(rhi.GetDevice(), VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &createInfo, nullptr, &pipeline);
+	const VkResult result = rhi.GetRayTracingFunctions().CreateRayTracingPipelines(rhi.GetDevice(), VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &createInfo, nullptr, &pipeline);
 	if (!VulkanResult::Succeeded(result))
 	{
 		throw Diagnostics::Error(VulkanResult::FormatFailure("vkCreateRayTracingPipelinesKHR", result));

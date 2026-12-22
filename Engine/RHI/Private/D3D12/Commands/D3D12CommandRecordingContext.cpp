@@ -9,6 +9,8 @@
 #include "D3D12/D3D12RenderHardwareInterface.h"
 #include "D3D12/Device/D3D12Rhi.h"
 
+#include <algorithm>
+#include <array>
 #include <cassert>
 #include <exception>
 #include <format>
@@ -16,40 +18,52 @@
 D3D12CommandRecordingContext::D3D12CommandRecordingContext(D3D12Rhi& rhi, D3D12RenderHardwareInterface& hardwareInterface, std::uint32_t maximumFramesInFlight) noexcept :
 	m_rhi(&rhi),
 	m_hardwareInterface(&hardwareInterface),
-	m_slots(maximumFramesInFlight)
+	m_slots(static_cast<std::size_t>(maximumFramesInFlight) * CommandSlotsPerFrame),
+	m_frameRetirements(maximumFramesInFlight)
 {
-	m_slots.Initialize([this](CommandSlot& slot) { InitializeSlot(slot); });
+	for (std::size_t index = 0; index < m_slots.size(); ++index)
+	{
+		auto& slot = m_slots[index];
+		slot.AssignIdentity(index);
+		InitializeSlot(slot);
+	}
 }
 
 D3D12CommandRecordingContext::~D3D12CommandRecordingContext() noexcept
 {
-	for (auto& frame : m_slots.Frames())
+	for (const auto& frame : m_frameRetirements)
 	{
-		for (auto& queue : frame)
+		for (std::size_t queue = 0; queue < RhiQueueTypeCount; ++queue)
 		{
-			m_rhi->WaitForSubmission(queue.RetirementToken);
+			m_rhi->WaitForSubmission(frame.GetToken(static_cast<ERhiQueueType>(queue)));
 		}
 	}
 }
 
 void D3D12CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 {
-	for (auto& frameState : m_slots.Frame(frameIndex))
+	const auto frameSlot = frameIndex % m_frameRetirements.size();
+	auto& frame = m_frameRetirements[frameSlot];
+	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		m_rhi->WaitForSubmission(frameState.RetirementToken);
-		frameState.RetirementToken = {};
+		const auto queue = static_cast<ERhiQueueType>(queueIndex);
+		const auto slots = std::span(m_slots).subspan(CommandSlotQueueOffset(frameSlot, queue), CommandSlotsPerFrameQueue);
+		m_rhi->WaitForSubmission(frame.GetToken(queue));
 
-		for (CommandSlot& slot : frameState.Slots)
+		for (CommandSlot& slot : slots)
 		{
 			ResetSlot(slot);
 		}
 	}
+	frame.Clear();
 }
 
 RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept
 {
-	auto* available = m_slots.FindAvailable(queueType, frameIndex);
-	if (!available)
+	const auto frameSlot = frameIndex % m_frameRetirements.size();
+	const auto slots = std::span(m_slots).subspan(CommandSlotQueueOffset(frameSlot, queueType), CommandSlotsPerFrameQueue);
+	const auto available = std::ranges::find(slots, SlotState::Available, &CommandRecordingSlot::State);
+	if (available == slots.end())
 	{
 		FailExhausted(queueType, frameIndex);
 	}
@@ -83,7 +97,10 @@ RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiComman
 
 	const RhiSubmissionToken token = m_rhi->SubmitCommandLists(*queue, std::span<ID3D12CommandList* const>(nativeCommandLists.data(), leases.size()), waitTokens);
 
-	m_slots.CompleteSubmission(std::span(slots).first(leases.size()), token);
+	for (auto* slot : std::span(slots).first(leases.size()))
+	{
+		slot->CompleteSubmission(*slot->CommandList, token, m_frameRetirements[slot->FrameSlot]);
+	}
 	return token;
 }
 
@@ -108,7 +125,7 @@ void D3D12CommandRecordingContext::CreateNativeCommandObjects(CommandSlot& slot)
 void D3D12CommandRecordingContext::InitializeUploadPage(CommandSlot& slot)
 {
 	const std::wstring uploadName = std::format(L"Sparkle {} Recording Upload Frame {} Context {}", QueueTypeName(slot.QueueType), slot.FrameSlot, slot.ContextIndex);
-	slot.UploadPage.Initialize(*m_rhi, SlotRing::UploadPageCapacityInBytes, uploadName.c_str(), slot.RecordingThread);
+	slot.UploadPage.Initialize(*m_rhi, CommandRecordingUploadPageBytes, uploadName.c_str(), slot.RecordingThread);
 	slot.CommandList->SetRecordingUploadPage(slot.UploadPage);
 }
 

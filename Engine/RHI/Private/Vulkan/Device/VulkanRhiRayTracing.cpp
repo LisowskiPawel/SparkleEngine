@@ -7,49 +7,9 @@ RhiRayTracingCapabilities VulkanRhi::GetRayTracingCapabilities() const noexcept
 	return m_rayTracingCapabilities;
 }
 
-PFN_vkGetBufferDeviceAddress VulkanRhi::GetGetBufferDeviceAddress() const noexcept
+const VulkanRayTracingFunctions& VulkanRhi::GetRayTracingFunctions() const noexcept
 {
-	return m_getBufferDeviceAddress;
-}
-
-PFN_vkCreateAccelerationStructureKHR VulkanRhi::GetCreateAccelerationStructure() const noexcept
-{
-	return m_createAccelerationStructure;
-}
-
-PFN_vkDestroyAccelerationStructureKHR VulkanRhi::GetDestroyAccelerationStructure() const noexcept
-{
-	return m_destroyAccelerationStructure;
-}
-
-PFN_vkGetAccelerationStructureBuildSizesKHR VulkanRhi::GetAccelerationStructureBuildSizes() const noexcept
-{
-	return m_getAccelerationStructureBuildSizes;
-}
-
-PFN_vkCmdBuildAccelerationStructuresKHR VulkanRhi::GetCmdBuildAccelerationStructures() const noexcept
-{
-	return m_cmdBuildAccelerationStructures;
-}
-
-PFN_vkGetAccelerationStructureDeviceAddressKHR VulkanRhi::GetAccelerationStructureDeviceAddress() const noexcept
-{
-	return m_getAccelerationStructureDeviceAddress;
-}
-
-PFN_vkCreateRayTracingPipelinesKHR VulkanRhi::GetCreateRayTracingPipelines() const noexcept
-{
-	return m_createRayTracingPipelines;
-}
-
-PFN_vkGetRayTracingShaderGroupHandlesKHR VulkanRhi::GetRayTracingShaderGroupHandles() const noexcept
-{
-	return m_getRayTracingShaderGroupHandles;
-}
-
-PFN_vkCmdTraceRaysKHR VulkanRhi::GetCmdTraceRays() const noexcept
-{
-	return m_cmdTraceRays;
+	return m_rayTracingFunctions;
 }
 
 void VulkanRhi::LoadRayTracingFunctions() noexcept
@@ -59,28 +19,24 @@ void VulkanRhi::LoadRayTracingFunctions() noexcept
 		return;
 	}
 
-	m_getBufferDeviceAddress = reinterpret_cast<PFN_vkGetBufferDeviceAddress>(vkGetDeviceProcAddr(m_device, "vkGetBufferDeviceAddress"));
-	if (m_getBufferDeviceAddress == nullptr)
-	{
-		m_getBufferDeviceAddress = reinterpret_cast<PFN_vkGetBufferDeviceAddress>(vkGetDeviceProcAddr(m_device, "vkGetBufferDeviceAddressKHR"));
-	}
-	m_createAccelerationStructure = reinterpret_cast<PFN_vkCreateAccelerationStructureKHR>(vkGetDeviceProcAddr(m_device, "vkCreateAccelerationStructureKHR"));
-	m_destroyAccelerationStructure = reinterpret_cast<PFN_vkDestroyAccelerationStructureKHR>(vkGetDeviceProcAddr(m_device, "vkDestroyAccelerationStructureKHR"));
-	m_getAccelerationStructureBuildSizes = reinterpret_cast<PFN_vkGetAccelerationStructureBuildSizesKHR>(vkGetDeviceProcAddr(m_device, "vkGetAccelerationStructureBuildSizesKHR"));
-	m_cmdBuildAccelerationStructures = reinterpret_cast<PFN_vkCmdBuildAccelerationStructuresKHR>(vkGetDeviceProcAddr(m_device, "vkCmdBuildAccelerationStructuresKHR"));
-	m_getAccelerationStructureDeviceAddress = reinterpret_cast<PFN_vkGetAccelerationStructureDeviceAddressKHR>(vkGetDeviceProcAddr(m_device, "vkGetAccelerationStructureDeviceAddressKHR"));
+	auto& functions = m_rayTracingFunctions;
+	functions.GetBufferDeviceAddress = reinterpret_cast<PFN_vkGetBufferDeviceAddress>(vkGetDeviceProcAddr(m_device, "vkGetBufferDeviceAddress"));
+	functions.CreateAccelerationStructure = reinterpret_cast<PFN_vkCreateAccelerationStructureKHR>(vkGetDeviceProcAddr(m_device, "vkCreateAccelerationStructureKHR"));
+	functions.DestroyAccelerationStructure = reinterpret_cast<PFN_vkDestroyAccelerationStructureKHR>(vkGetDeviceProcAddr(m_device, "vkDestroyAccelerationStructureKHR"));
+	functions.GetAccelerationStructureBuildSizes = reinterpret_cast<PFN_vkGetAccelerationStructureBuildSizesKHR>(vkGetDeviceProcAddr(m_device, "vkGetAccelerationStructureBuildSizesKHR"));
+	functions.CmdBuildAccelerationStructures = reinterpret_cast<PFN_vkCmdBuildAccelerationStructuresKHR>(vkGetDeviceProcAddr(m_device, "vkCmdBuildAccelerationStructuresKHR"));
+	functions.GetAccelerationStructureDeviceAddress = reinterpret_cast<PFN_vkGetAccelerationStructureDeviceAddressKHR>(vkGetDeviceProcAddr(m_device, "vkGetAccelerationStructureDeviceAddressKHR"));
 	if (m_featureStatus.RayTracing.bEnabledRayTracingPipeline)
 	{
-		m_createRayTracingPipelines = reinterpret_cast<PFN_vkCreateRayTracingPipelinesKHR>(vkGetDeviceProcAddr(m_device, "vkCreateRayTracingPipelinesKHR"));
-		m_getRayTracingShaderGroupHandles = reinterpret_cast<PFN_vkGetRayTracingShaderGroupHandlesKHR>(vkGetDeviceProcAddr(m_device, "vkGetRayTracingShaderGroupHandlesKHR"));
-		m_cmdTraceRays = reinterpret_cast<PFN_vkCmdTraceRaysKHR>(vkGetDeviceProcAddr(m_device, "vkCmdTraceRaysKHR"));
+		functions.CreateRayTracingPipelines = reinterpret_cast<PFN_vkCreateRayTracingPipelinesKHR>(vkGetDeviceProcAddr(m_device, "vkCreateRayTracingPipelinesKHR"));
+		functions.GetRayTracingShaderGroupHandles = reinterpret_cast<PFN_vkGetRayTracingShaderGroupHandlesKHR>(vkGetDeviceProcAddr(m_device, "vkGetRayTracingShaderGroupHandlesKHR"));
+		functions.CmdTraceRays = reinterpret_cast<PFN_vkCmdTraceRaysKHR>(vkGetDeviceProcAddr(m_device, "vkCmdTraceRaysKHR"));
 	}
 
-	const bool bLoadedAccelerationStructure = m_getBufferDeviceAddress != nullptr && m_createAccelerationStructure != nullptr;
-	const bool bDestroyFunctionLoaded = bLoadedAccelerationStructure && (m_destroyAccelerationStructure != nullptr);
-	const bool bLoadedBuildSizes = bDestroyFunctionLoaded && (m_getAccelerationStructureBuildSizes != nullptr);
-	const bool bLoadedAccelerationStructures = bLoadedBuildSizes && (m_cmdBuildAccelerationStructures != nullptr);
-	const bool bLoaded = bLoadedAccelerationStructures && (m_getAccelerationStructureDeviceAddress != nullptr);
+	const bool bLoadedBufferAndStructure = functions.GetBufferDeviceAddress != nullptr && functions.CreateAccelerationStructure != nullptr;
+	const bool bDestroyFunctionLoaded = bLoadedBufferAndStructure && (functions.DestroyAccelerationStructure != nullptr);
+	const bool bLoadedBuild = functions.GetAccelerationStructureBuildSizes != nullptr && functions.CmdBuildAccelerationStructures != nullptr;
+	const bool bLoaded = bDestroyFunctionLoaded && bLoadedBuild && functions.GetAccelerationStructureDeviceAddress != nullptr;
 
 	if (!bLoaded)
 	{
@@ -88,7 +44,7 @@ void VulkanRhi::LoadRayTracingFunctions() noexcept
 		m_featureStatus.RayTracing.bEnabledInlineRayQuery = false;
 		m_featureStatus.RayTracing.bEnabledRayTracingPipeline = false;
 	}
-	if (m_createRayTracingPipelines == nullptr || m_getRayTracingShaderGroupHandles == nullptr || m_cmdTraceRays == nullptr)
+	if (functions.CreateRayTracingPipelines == nullptr || functions.GetRayTracingShaderGroupHandles == nullptr || functions.CmdTraceRays == nullptr)
 	{
 		m_featureStatus.RayTracing.bEnabledRayTracingPipeline = false;
 	}
@@ -113,10 +69,7 @@ void VulkanRhi::BuildRayTracingCapabilities() noexcept
 	}
 	vkGetPhysicalDeviceProperties2(m_physicalDevice, &properties);
 
-	const bool bPipelineReadyTracingPipelines = m_featureStatus.RayTracing.bEnabledRayTracingPipeline && m_createRayTracingPipelines != nullptr;
-	const bool bPipelineReadyGroupHandles = bPipelineReadyTracingPipelines && (m_getRayTracingShaderGroupHandles != nullptr);
-	const bool bPipelineReadyTraceRays = bPipelineReadyGroupHandles && (m_cmdTraceRays != nullptr);
-	const bool bPipelineReadyHandleSize = bPipelineReadyTraceRays && (pipelineProperties.shaderGroupHandleSize != 0);
+	const bool bPipelineReadyHandleSize = m_featureStatus.RayTracing.bEnabledRayTracingPipeline && pipelineProperties.shaderGroupHandleSize != 0;
 	const bool bPipelineReadyBaseAlignment = bPipelineReadyHandleSize && (pipelineProperties.shaderGroupBaseAlignment != 0);
 	const bool bPipelineReadyHandleAlignment = bPipelineReadyBaseAlignment && (pipelineProperties.shaderGroupHandleAlignment != 0);
 	const bool bPipelineReady = bPipelineReadyHandleAlignment && (pipelineProperties.maxShaderGroupStride != 0);

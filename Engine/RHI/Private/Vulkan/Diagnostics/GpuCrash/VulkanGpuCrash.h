@@ -3,6 +3,7 @@
 #include "Vulkan/VulkanIncludes.h"
 #include "Commands/RhiQueue.h"
 
+#include <span>
 #include <vector>
 
 class GpuCrashSession;
@@ -11,7 +12,8 @@ class VulkanRhi;
 class VulkanGpuCrashConfiguration final
 {
 public:
-	VulkanGpuCrashConfiguration(VkPhysicalDevice physicalDevice, std::vector<const char*>& extensions);
+	VulkanGpuCrashConfiguration(
+		VkPhysicalDevice physicalDevice, std::span<const VkExtensionProperties> available, std::vector<const char*>& enabled);
 	void Attach(VkDeviceCreateInfo& device, VkPhysicalDeviceFeatures2& features) noexcept;
 
 private:

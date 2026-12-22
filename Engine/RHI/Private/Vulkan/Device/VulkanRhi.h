@@ -30,25 +30,30 @@ struct VulkanAdapterInfo final
 
 struct VulkanFeatureStatus final
 {
-	bool bSupportsTimelineSemaphore = false;
+	bool bEnabledMemoryBudget = false;
 	bool bSupportsDynamicRendering = false;
-	bool bSupportsSamplerAnisotropy = false;
+	bool bEnabledSamplerAnisotropy = false;
 	bool bSupportsFillModeNonSolid = false;
 	bool bSupportsShaderInt64 = false;
-	bool bSupportsShaderFloat64 = false;
-	bool bSupportsScalarBlockLayout = false;
-	bool bSupportsHostQueryReset = false;
-	bool bSupportsStorageImageReadWithoutFormat = false;
-	bool bSupportsStorageImageWriteWithoutFormat = false;
-	bool bNonUniformSampledImages = false;
-	bool bSupportsPartiallyBoundDescriptorArrays = false;
-	bool bSupportsShaderDemoteToHelperInvocation = false;
-	bool bEnabledSamplerAnisotropy = false;
 	bool bEnabledShaderFloat64 = false;
 	bool bEnabledHostQueryReset = false;
 	bool bNonUniformSampledImagesEnabled = false;
 	bool bEnabledPartiallyBoundDescriptorArrays = false;
+	bool bSupportsShaderDemoteToHelperInvocation = false;
 	VulkanRayTracingFeatureStatus RayTracing;
+};
+
+struct VulkanRayTracingFunctions final
+{
+	PFN_vkGetBufferDeviceAddress GetBufferDeviceAddress = nullptr;
+	PFN_vkCreateAccelerationStructureKHR CreateAccelerationStructure = nullptr;
+	PFN_vkDestroyAccelerationStructureKHR DestroyAccelerationStructure = nullptr;
+	PFN_vkGetAccelerationStructureBuildSizesKHR GetAccelerationStructureBuildSizes = nullptr;
+	PFN_vkCmdBuildAccelerationStructuresKHR CmdBuildAccelerationStructures = nullptr;
+	PFN_vkGetAccelerationStructureDeviceAddressKHR GetAccelerationStructureDeviceAddress = nullptr;
+	PFN_vkCreateRayTracingPipelinesKHR CreateRayTracingPipelines = nullptr;
+	PFN_vkGetRayTracingShaderGroupHandlesKHR GetRayTracingShaderGroupHandles = nullptr;
+	PFN_vkCmdTraceRaysKHR CmdTraceRays = nullptr;
 };
 
 class VulkanCommandQueue;
@@ -84,17 +89,8 @@ public:
 	const VulkanDebugEventFunctions& GetDebugEventFunctions() const noexcept;
 	const VulkanAdapterInfo& GetAdapterInfo() const noexcept;
 	const VulkanFeatureStatus& GetFeatureStatus() const noexcept;
-	const std::vector<std::string>& GetEnabledDeviceExtensions() const noexcept;
 	RhiRayTracingCapabilities GetRayTracingCapabilities() const noexcept;
-	PFN_vkGetBufferDeviceAddress GetGetBufferDeviceAddress() const noexcept;
-	PFN_vkCreateAccelerationStructureKHR GetCreateAccelerationStructure() const noexcept;
-	PFN_vkDestroyAccelerationStructureKHR GetDestroyAccelerationStructure() const noexcept;
-	PFN_vkGetAccelerationStructureBuildSizesKHR GetAccelerationStructureBuildSizes() const noexcept;
-	PFN_vkCmdBuildAccelerationStructuresKHR GetCmdBuildAccelerationStructures() const noexcept;
-	PFN_vkGetAccelerationStructureDeviceAddressKHR GetAccelerationStructureDeviceAddress() const noexcept;
-	PFN_vkCreateRayTracingPipelinesKHR GetCreateRayTracingPipelines() const noexcept;
-	PFN_vkGetRayTracingShaderGroupHandlesKHR GetRayTracingShaderGroupHandles() const noexcept;
-	PFN_vkCmdTraceRaysKHR GetCmdTraceRays() const noexcept;
+	const VulkanRayTracingFunctions& GetRayTracingFunctions() const noexcept;
 
 private:
 	void CreateInstance() noexcept;
@@ -125,16 +121,6 @@ private:
 	VulkanAdapterInfo m_adapterInfo;
 	VulkanFeatureStatus m_featureStatus;
 	RhiRayTracingCapabilities m_rayTracingCapabilities;
-	PFN_vkGetBufferDeviceAddress m_getBufferDeviceAddress = nullptr;
-	PFN_vkCreateAccelerationStructureKHR m_createAccelerationStructure = nullptr;
-	PFN_vkDestroyAccelerationStructureKHR m_destroyAccelerationStructure = nullptr;
-	PFN_vkGetAccelerationStructureBuildSizesKHR m_getAccelerationStructureBuildSizes = nullptr;
-	PFN_vkCmdBuildAccelerationStructuresKHR m_cmdBuildAccelerationStructures = nullptr;
-	PFN_vkGetAccelerationStructureDeviceAddressKHR m_getAccelerationStructureDeviceAddress = nullptr;
-	PFN_vkCreateRayTracingPipelinesKHR m_createRayTracingPipelines = nullptr;
-	PFN_vkGetRayTracingShaderGroupHandlesKHR m_getRayTracingShaderGroupHandles = nullptr;
-	PFN_vkCmdTraceRaysKHR m_cmdTraceRays = nullptr;
-	std::vector<std::string> m_enabledDeviceExtensions;
-	std::vector<std::string> m_enabledLayers;
+	VulkanRayTracingFunctions m_rayTracingFunctions;
 	bool m_bDebugUtilsEnabled = false;
 };

@@ -13,7 +13,8 @@ namespace VulkanGpuCrash
 	PFN_vkGetQueueCheckpointDataNV GetCheckpoints = nullptr;
 }
 
-VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(VkPhysicalDevice physicalDevice, std::vector<const char*>& extensions)
+VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(
+	VkPhysicalDevice physicalDevice, std::span<const VkExtensionProperties> available, std::vector<const char*>& enabled)
 {
 	if (GpuCrashSession::Current() == nullptr)
 	{
@@ -29,10 +30,11 @@ VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(VkPhysicalDevice physic
 	const std::array required{VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME, VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME};
 	for (const char* name : required)
 	{
-		if (!VulkanDeviceExtensions::AppendIfAvailable(physicalDevice, extensions, name))
+		if (!VulkanDeviceExtensions::Contains(available, name))
 		{
 			Diagnostics::Fatal(LogVulkanGpuCrash, __FILE__, __LINE__, name);
 		}
+		enabled.push_back(name);
 	}
 
 	VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &m_features};

@@ -39,16 +39,6 @@ public:
 	bool SubmitAndPresent(RhiCommandRecordingLease lease) noexcept;
 
 private:
-	struct SubmissionWaits final
-	{
-		std::array<RhiSubmissionToken, RhiQueueTypeCount> Tokens{};
-		std::size_t TokenCount = 0;
-		VkSemaphore AcquireSemaphore = VK_NULL_HANDLE;
-
-		std::span<const RhiSubmissionToken> GetTokens() const noexcept { return std::span(Tokens).first(TokenCount); }
-	};
-
-	SubmissionWaits ResolveSubmissionWaits(ERhiQueueType queueType, const RhiSubmissionState& state) noexcept;
 	RhiSubmissionState ConsumeQueueWaits(ERhiQueueType queueType, std::span<const RhiSubmissionToken> waitTokens) noexcept;
 	RhiSubmissionState ConsumePresentationWaits() noexcept;
 	VkSemaphore ConsumeAcquireSemaphore(ERhiQueueType queueType) noexcept;

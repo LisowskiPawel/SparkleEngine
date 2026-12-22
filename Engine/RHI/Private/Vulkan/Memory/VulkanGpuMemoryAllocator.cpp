@@ -69,10 +69,7 @@ VulkanGpuMemoryAllocator::VulkanGpuMemoryAllocator(VulkanRhi& rhi) noexcept :
 		Diagnostics::Fatal(g_vulkanMemoryLogger, __FILE__, __LINE__, "VulkanGpuMemoryAllocator requires a valid instance, physical device, and device");
 	}
 
-	const bool bMemoryBudgetExtensionEnabled = std::any_of(
-		m_rhi.GetEnabledDeviceExtensions().begin(),
-		m_rhi.GetEnabledDeviceExtensions().end(),
-		[](const std::string& extension) noexcept { return extension == VK_EXT_MEMORY_BUDGET_EXTENSION_NAME; });
+	const bool bMemoryBudgetExtensionEnabled = m_rhi.GetFeatureStatus().bEnabledMemoryBudget;
 
 	VmaAllocatorCreateFlags allocatorFlags = bMemoryBudgetExtensionEnabled ? VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT : 0;
 	if (m_rhi.GetRayTracingCapabilities().bSupportsAccelerationStructure)
@@ -174,10 +171,11 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateBuffe
 
 	VulkanRecordingResource native{.Buffer = buffer, .ResourceSizeInBytes = bufferCreateInfo.size, .Usage = bufferCreateInfo.usage, .ResourceKind = VulkanGpuAllocationResourceKind::Buffer};
 	const bool bDeviceAddressRequested = (bufferCreateInfo.usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) != 0;
-	if (bDeviceAddressRequested && m_rhi.GetGetBufferDeviceAddress())
+	const auto getBufferAddress = m_rhi.GetRayTracingFunctions().GetBufferDeviceAddress;
+	if (bDeviceAddressRequested && getBufferAddress)
 	{
 		const VkBufferDeviceAddressInfo addressInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .buffer = buffer};
-		native.BufferDeviceAddress = m_rhi.GetGetBufferDeviceAddress()(m_rhi.GetDevice(), &addressInfo);
+		native.BufferDeviceAddress = getBufferAddress(m_rhi.GetDevice(), &addressInfo);
 		native.DeviceAddress = native.BufferDeviceAddress;
 	}
 	return RegisterResource(native, allocation, category, residencyClass, debugName, nullptr, bRecordingSlotOwned);
@@ -506,9 +504,10 @@ void VulkanGpuMemoryAllocator::DestroyAllocation(VulkanGpuAllocationRecord& reco
 	{
 		vmaUnmapMemory(m_impl->Allocator, record.Allocation);
 	}
-	if (native.AccelerationStructure != VK_NULL_HANDLE && m_rhi.GetDestroyAccelerationStructure() != nullptr)
+	const auto destroyAccelerationStructure = m_rhi.GetRayTracingFunctions().DestroyAccelerationStructure;
+	if (native.AccelerationStructure != VK_NULL_HANDLE && destroyAccelerationStructure != nullptr)
 	{
-		m_rhi.GetDestroyAccelerationStructure()(m_rhi.GetDevice(), native.AccelerationStructure, nullptr);
+		destroyAccelerationStructure(m_rhi.GetDevice(), native.AccelerationStructure, nullptr);
 	}
 
 	if (record.ParentMemoryBlock != nullptr)

@@ -2,16 +2,10 @@
 
 #include "Vulkan/VulkanIncludes.h"
 
+#include <span>
+
 struct VulkanRayTracingFeatureStatus final
 {
-	bool bSupportsAccelerationStructureExtension = false;
-	bool bSupportsRayTracingPipelineExtension = false;
-	bool bSupportsRayQueryExtension = false;
-	bool bSupportsDeferredHostOperationsExtension = false;
-	bool bSupportsBufferDeviceAddressFeature = false;
-	bool bSupportsAccelerationStructureFeature = false;
-	bool bSupportsRayTracingPipelineFeature = false;
-	bool bSupportsRayQueryFeature = false;
 	bool bEnabledAccelerationStructure = false;
 	bool bEnabledInlineRayQuery = false;
 	bool bEnabledRayTracingPipeline = false;
@@ -19,5 +13,5 @@ struct VulkanRayTracingFeatureStatus final
 
 namespace VulkanRayTracingFeatureQuery
 {
-	VulkanRayTracingFeatureStatus Query(VkPhysicalDevice physicalDevice) noexcept;
+	VulkanRayTracingFeatureStatus Query(VkPhysicalDevice physicalDevice, std::span<const VkExtensionProperties> extensions) noexcept;
 }

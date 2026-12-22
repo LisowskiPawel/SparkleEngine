@@ -27,12 +27,12 @@ void VulkanRenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRay
 {
 	const VkDeviceAddress vertexBufferAddress = ResolveRayTracingBufferAddress(geometry.VertexBuffer);
 	const VkDeviceAddress indexBufferAddress = ResolveRayTracingBufferAddress(geometry.IndexBuffer);
-	const bool bBuildSupported = m_rhi->GetCmdBuildAccelerationStructures() != nullptr;
+	const auto buildAccelerationStructures = m_rhi->GetRayTracingFunctions().CmdBuildAccelerationStructures;
 	const bool bGeometryValid = RhiContract::IsRayTracingGeometryDescUsable(geometry);
 	const bool bBuffersValid = vertexBufferAddress != 0 && indexBufferAddress != 0;
 	const bool bOutputValid = scratchGpuAddress != 0 && resultGpuAddress != 0;
 
-	if (!bBuildSupported || !bGeometryValid || !bBuffersValid || !bOutputValid)
+	if (buildAccelerationStructures == nullptr || !bGeometryValid || !bBuffersValid || !bOutputValid)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan BLAS build requires build support, valid geometry and GPU addresses.");
 	}
@@ -53,7 +53,7 @@ void VulkanRenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRay
 
 	VulkanAccelerationStructureCommands::BuildBlas(
 	    m_commandBuffer,
-	    m_rhi->GetCmdBuildAccelerationStructures(),
+	    buildAccelerationStructures,
 	    geometry,
 	    vertexBufferAddress,
 	    indexBufferAddress,
@@ -68,10 +68,10 @@ void VulkanRenderCommandList::BuildTlas(
     RhiGpuVirtualAddress resultGpuAddress,
     ERhiTlasBuildMode buildMode) noexcept
 {
-	const bool bBuildSupported = m_rhi->GetCmdBuildAccelerationStructures() != nullptr;
+	const auto buildAccelerationStructures = m_rhi->GetRayTracingFunctions().CmdBuildAccelerationStructures;
 	const bool bOutputValid = scratchGpuAddress != 0 && resultGpuAddress != 0;
 
-	if (!bBuildSupported || instanceDescsGpuAddress == 0 || !bOutputValid)
+	if (buildAccelerationStructures == nullptr || instanceDescsGpuAddress == 0 || !bOutputValid)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan TLAS build requires build support and valid GPU addresses.");
 	}
@@ -89,7 +89,7 @@ void VulkanRenderCommandList::BuildTlas(
 
 	VulkanAccelerationStructureCommands::BuildTlas(
 	    m_commandBuffer,
-	    m_rhi->GetCmdBuildAccelerationStructures(),
+	    buildAccelerationStructures,
 	    instanceDescsGpuAddress,
 	    instanceCount,
 	    scratchGpuAddress,
@@ -101,7 +101,7 @@ void VulkanRenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 {
 	RhiContract::ValidateTraceRaysDesc(desc, m_queueType, m_boundRayTracingPipeline);
 	const auto* table = dynamic_cast<const VulkanRayTracingShaderTable*>(desc.ShaderTable);
-	const auto traceRays = m_rhi->GetCmdTraceRays();
+	const auto traceRays = m_rhi->GetRayTracingFunctions().CmdTraceRays;
 	if (traceRays == nullptr || table == nullptr)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan TraceRays requires a loaded function and a native shader table.");
