@@ -33,7 +33,7 @@ private:
 	bool BeginNativeFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept override;
-	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
+	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept override;
@@ -147,10 +147,10 @@ RhiCommandRecordingLease VulkanRenderDeviceServices::AcquireCommandRecordingLeas
 	return m_commandRecordingContext.Acquire(queueType, m_currentFrameIndex, owner);
 }
 
-RhiSubmissionToken VulkanRenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
+RhiSubmissionToken VulkanRenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits) noexcept
 {
 	AssertOwner();
-	return m_frameSubmission.SubmitBatch(leases, waitTokens);
+	return m_frameSubmission.SubmitBatch(leases, waits);
 }
 
 void VulkanRenderDeviceServices::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept

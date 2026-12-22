@@ -52,20 +52,6 @@ RhiSubmissionToken RhiSubmissionState::GetToken(ERhiQueueType queue) const noexc
 	return IsRhiQueueTypeValid(queue) ? RhiSubmissionToken{.Queue = queue, .Value = Values[RhiQueueTypeToIndex(queue)]} : RhiSubmissionToken{};
 }
 
-std::size_t RhiSubmissionState::CopyTokens(std::span<RhiSubmissionToken> destination) const noexcept
-{
-	std::size_t count = 0;
-	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount && count < destination.size(); ++queueIndex)
-	{
-		const std::uint64_t value = Values[queueIndex];
-		if (value != 0)
-		{
-			destination[count++] = RhiSubmissionToken{.Queue = static_cast<ERhiQueueType>(queueIndex), .Value = value};
-		}
-	}
-	return count;
-}
-
 bool RhiSubmissionState::IsComplete(const std::array<std::uint64_t, RhiQueueTypeCount>& completedValues) const noexcept
 {
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)

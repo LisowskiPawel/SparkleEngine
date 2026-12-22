@@ -31,7 +31,7 @@ private:
 	bool BeginNativeFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept override;
-	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept override;
+	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits) noexcept override;
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept override;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept override;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept override;
@@ -134,10 +134,10 @@ RhiCommandRecordingLease D3D12RenderDeviceServices::AcquireCommandRecordingLease
 	return m_commandRecordingContext.Acquire(queueType, m_rhi.GetCurrentFrameIndex(), owner);
 }
 
-RhiSubmissionToken D3D12RenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
+RhiSubmissionToken D3D12RenderDeviceServices::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits) noexcept
 {
 	AssertOwner();
-	return m_commandRecordingContext.SubmitBatch(leases, waitTokens);
+	return m_commandRecordingContext.SubmitBatch(leases, waits);
 }
 
 void D3D12RenderDeviceServices::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
@@ -161,7 +161,7 @@ RhiSubmissionToken D3D12RenderDeviceServices::GetLastSubmittedToken(ERhiQueueTyp
 void D3D12RenderDeviceServices::SubmitNativeFrame(std::uint64_t frameId) noexcept
 {
 	WaitForAsyncQueues();
-	(void) SubmitCurrentGraphicsCommandList({});
+	(void) SubmitCurrentGraphicsCommandList();
 	m_rhi.NotifyFrameLatencyMarker(ERhiFrameLatencyMarker::RenderSubmitEnd, frameId);
 	PresentFrame(frameId);
 }

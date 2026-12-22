@@ -75,7 +75,7 @@ RhiCommandRecordingLease D3D12CommandRecordingContext::Acquire(ERhiQueueType que
 	return RhiCommandRecordingLeaseAccess::CreateForSlot<&D3D12CommandRecordingContext::BeginSlot, &D3D12CommandRecordingContext::CloseSlot, &D3D12CommandRecordingContext::ReleaseSlot>(slot);
 }
 
-RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
+RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits) noexcept
 {
 	const auto queue = RhiCommandRecordingLeaseAccess::AdmitBatch(leases, this, CommandSlotsPerFrameQueue);
 	if (!queue)
@@ -95,7 +95,7 @@ RhiSubmissionToken D3D12CommandRecordingContext::SubmitBatch(std::span<RhiComman
 		nativeCommandLists[index] = slot->NativeCommandList.Get();
 	}
 
-	const RhiSubmissionToken token = m_rhi->SubmitCommandLists(*queue, std::span<ID3D12CommandList* const>(nativeCommandLists.data(), leases.size()), waitTokens);
+	const RhiSubmissionToken token = m_rhi->SubmitCommandLists(*queue, std::span<ID3D12CommandList* const>(nativeCommandLists.data(), leases.size()), waits);
 
 	for (auto* slot : std::span(slots).first(leases.size()))
 	{

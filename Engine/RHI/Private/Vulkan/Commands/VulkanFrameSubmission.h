@@ -34,12 +34,12 @@ public:
 	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept;
 	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept;
-	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept;
+	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& dependencies) noexcept;
 	// Returns whether presentation requested swapchain recreation.
 	bool SubmitAndPresent(RhiCommandRecordingLease lease) noexcept;
 
 private:
-	RhiSubmissionState ConsumeQueueWaits(ERhiQueueType queueType, std::span<const RhiSubmissionToken> waitTokens) noexcept;
+	RhiSubmissionState ConsumeQueueWaits(ERhiQueueType queueType, const RhiSubmissionState& dependencies) noexcept;
 	RhiSubmissionState ConsumePresentationWaits() noexcept;
 	VkSemaphore ConsumeAcquireSemaphore(ERhiQueueType queueType) noexcept;
 	bool CompletePresentation(RhiSubmissionToken frameToken, VkSemaphore renderFinishedSemaphore) noexcept;

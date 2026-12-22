@@ -35,7 +35,7 @@ void VulkanFrameSubmission::ResetPresentation() noexcept
 	m_bHasConsumedAcquireSemaphore = false;
 }
 
-RhiSubmissionToken VulkanFrameSubmission::SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens) noexcept
+RhiSubmissionToken VulkanFrameSubmission::SubmitBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& dependencies) noexcept
 {
 	const auto queue = RhiCommandRecordingLeaseAccess::AdmitBatch(leases, &m_commandContext, CommandSlotsPerFrameQueue);
 	if (!queue)
@@ -43,18 +43,18 @@ RhiSubmissionToken VulkanFrameSubmission::SubmitBatch(std::span<RhiCommandRecord
 		return {};
 	}
 
-	const auto waits = ConsumeQueueWaits(*queue, waitTokens);
+	const auto waits = ConsumeQueueWaits(*queue, dependencies);
 	const auto acquireSemaphore = ConsumeAcquireSemaphore(*queue);
 	return m_commandContext.SubmitBatch(*queue, leases, waits, acquireSemaphore);
 }
 
-RhiSubmissionState VulkanFrameSubmission::ConsumeQueueWaits(ERhiQueueType queueType, std::span<const RhiSubmissionToken> waitTokens) noexcept
+RhiSubmissionState VulkanFrameSubmission::ConsumeQueueWaits(ERhiQueueType queueType, const RhiSubmissionState& dependencies) noexcept
 {
 	const std::size_t queueIndex = RhiQueueTypeToIndex(queueType);
 	auto resolvedWaits = std::exchange(m_pendingQueueWaits[queueIndex], {});
-	for (const RhiSubmissionToken waitToken : waitTokens)
+	for (std::size_t producerIndex = 0; producerIndex < RhiQueueTypeCount; ++producerIndex)
 	{
-		resolvedWaits.MarkUsed(waitToken);
+		resolvedWaits.MarkUsed(dependencies.GetToken(static_cast<ERhiQueueType>(producerIndex)));
 	}
 
 	return resolvedWaits;

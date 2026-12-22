@@ -2,18 +2,16 @@
 
 #include "Commands/RhiCommandSubmissionService.h"
 
-#include <array>
-
 RhiCommandSubmissionService::~RhiCommandSubmissionService() noexcept = default;
 
-RhiSubmissionToken RhiCommandSubmissionService::SubmitCurrentGraphicsCommandList(std::span<const RhiSubmissionToken> waitTokens) noexcept
+RhiSubmissionToken RhiCommandSubmissionService::SubmitCurrentGraphicsCommandList() noexcept
 {
 	auto lease = TakeCurrentGraphicsCommandRecordingLease();
 	if (!lease.IsValid())
 	{
 		return {};
 	}
-	return SubmitCommandRecordingBatch(std::span(&lease, 1), waitTokens);
+	return SubmitCommandRecordingBatch(std::span(&lease, 1));
 }
 
 RhiSubmissionState RhiCommandSubmissionService::CaptureLastSubmittedState() const noexcept
@@ -28,11 +26,10 @@ RhiSubmissionState RhiCommandSubmissionService::CaptureLastSubmittedState() cons
 
 bool RhiCommandSubmissionService::IsSubmissionStateComplete(const RhiSubmissionState& state) const noexcept
 {
-	std::array<RhiSubmissionToken, RhiQueueTypeCount> tokens{};
-	const std::size_t tokenCount = state.CopyTokens(tokens);
-	for (std::size_t tokenIndex = 0; tokenIndex < tokenCount; ++tokenIndex)
+	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		if (!IsSubmissionComplete(tokens[tokenIndex]))
+		const auto token = state.GetToken(static_cast<ERhiQueueType>(queueIndex));
+		if (token.IsValid() && !IsSubmissionComplete(token))
 		{
 			return false;
 		}

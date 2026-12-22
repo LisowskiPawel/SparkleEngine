@@ -5,7 +5,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 
 enum class ERhiQueueType : std::uint8_t
 {
@@ -45,7 +44,6 @@ struct RhiSubmissionState final
 
 	SPARKLE_RHI_API RhiSubmissionToken GetToken(ERhiQueueType queue) const noexcept;
 
-	SPARKLE_RHI_API std::size_t CopyTokens(std::span<RhiSubmissionToken> destination) const noexcept;
 
 	SPARKLE_RHI_API bool IsComplete(const std::array<std::uint64_t, RhiQueueTypeCount>& completedValues) const noexcept;
 };

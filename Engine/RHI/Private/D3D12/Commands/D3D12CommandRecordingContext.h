@@ -29,7 +29,7 @@ public:
 
 	void BeginFrame(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept;
-	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept;
+	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits = {}) noexcept;
 
 private:
 	using SlotState = CommandRecordingSlot::Status;

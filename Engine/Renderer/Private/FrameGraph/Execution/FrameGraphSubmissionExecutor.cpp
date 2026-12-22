@@ -46,7 +46,7 @@ void FrameGraphSubmissionExecutor::SubmitInitializationIfRequired()
 	m_bInitialGraphicsListAvailable = false;
 }
 
-FrameGraphSubmissionExecutor::BatchWaitTokens FrameGraphSubmissionExecutor::ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept
+RhiSubmissionState FrameGraphSubmissionExecutor::ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept
 {
 	RhiSubmissionState waits;
 	for (const auto dependencyBatch : batch.waitForBatches)
@@ -62,14 +62,12 @@ FrameGraphSubmissionExecutor::BatchWaitTokens FrameGraphSubmissionExecutor::Reso
 		waits.MarkUsed(m_initializationToken);
 	}
 
-	BatchWaitTokens result;
-	result.Count = waits.CopyTokens(result.Values);
-	return result;
+	return waits;
 }
 
 void FrameGraphSubmissionExecutor::ExecuteBatch(const FrameGraphSubmissionBatch& batch)
 {
-	const BatchWaitTokens waits = ResolveBatchWaits(batch);
+	const auto waits = ResolveBatchWaits(batch);
 	const bool bUsesCurrentGraphics = batch.queue == ERhiQueueType::Graphics && m_bInitialGraphicsListAvailable;
 	RhiCommandRecordingLease initializationLease;
 	if (bUsesCurrentGraphics)
@@ -78,14 +76,8 @@ void FrameGraphSubmissionExecutor::ExecuteBatch(const FrameGraphSubmissionBatch&
 		m_bInitialGraphicsListAvailable = false;
 	}
 
-	m_batchTokens[batch.index] = RecordAndSubmitBatch(batch, waits, std::move(initializationLease));
-}
-
-RhiSubmissionToken FrameGraphSubmissionExecutor::RecordAndSubmitBatch(const FrameGraphSubmissionBatch& batch, const BatchWaitTokens& waits, RhiCommandRecordingLease initializationLease)
-{
 	const auto recordings = m_recordingExecutor.RecordBatch(batch, std::move(initializationLease));
-	const std::span<const RhiSubmissionToken> waitTokens(waits.Values.data(), waits.Count);
-	return m_submissionService.SubmitCommandRecordingBatch(recordings, waitTokens);
+	m_batchTokens[batch.index] = m_submissionService.SubmitCommandRecordingBatch(recordings, waits);
 }
 
 bool FrameGraphSubmissionExecutor::UsesNonGraphicsQueue() const noexcept

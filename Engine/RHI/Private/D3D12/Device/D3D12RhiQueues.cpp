@@ -36,7 +36,7 @@ ID3D12CommandQueue* D3D12Rhi::GetPresentationCommandQueue() const noexcept
 	return m_externalCommandQueue != nullptr ? m_externalCommandQueue.Get() : GetCommandQueue().Get();
 }
 
-RhiSubmissionToken D3D12Rhi::SubmitCommandLists(ERhiQueueType queueType, std::span<ID3D12CommandList* const> commandLists, std::span<const RhiSubmissionToken> waitTokens) noexcept
+RhiSubmissionToken D3D12Rhi::SubmitCommandLists(ERhiQueueType queueType, std::span<ID3D12CommandList* const> commandLists, const RhiSubmissionState& dependencies) noexcept
 {
 	if (!IsRhiQueueTypeValid(queueType))
 	{
@@ -44,22 +44,13 @@ RhiSubmissionToken D3D12Rhi::SubmitCommandLists(ERhiQueueType queueType, std::sp
 		return {};
 	}
 
-	RhiSubmissionState waitState;
-	for (const RhiSubmissionToken token : waitTokens)
-	{
-		if (token.Queue != queueType)
-		{
-			waitState.MarkUsed(token);
-		}
-	}
-
 	std::array<D3D12QueueWait, RhiQueueTypeCount> waits{};
 	std::size_t waitCount = 0;
 	for (std::size_t waitQueueIndex = 0; waitQueueIndex < RhiQueueTypeCount; ++waitQueueIndex)
 	{
 		const ERhiQueueType waitQueue = static_cast<ERhiQueueType>(waitQueueIndex);
-		const RhiSubmissionToken token = waitState.GetToken(waitQueue);
-		if (token.IsValid())
+		const RhiSubmissionToken token = dependencies.GetToken(waitQueue);
+		if (waitQueue != queueType && token.Value != 0)
 		{
 			waits[waitCount++] = D3D12QueueWait{.ProducerQueue = m_queues[waitQueueIndex].get(), .SubmissionValue = token.Value};
 		}

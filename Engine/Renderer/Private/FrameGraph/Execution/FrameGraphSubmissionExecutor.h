@@ -3,7 +3,6 @@
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
 #include "FrameGraph/Execution/FrameGraphRecordingExecutor.h"
 
-#include <array>
 #include <span>
 
 class FrameGraph;
@@ -28,16 +27,9 @@ public:
 	RenderCommandList& Execute(RenderCommandList& initialGraphicsCommandList);
 
 private:
-	struct BatchWaitTokens final
-	{
-		std::array<RhiSubmissionToken, RhiQueueTypeCount> Values = {};
-		std::size_t Count = 0;
-	};
-
 	void SubmitInitializationIfRequired();
-	BatchWaitTokens ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept;
+	RhiSubmissionState ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept;
 	void ExecuteBatch(const FrameGraphSubmissionBatch& batch);
-	RhiSubmissionToken RecordAndSubmitBatch(const FrameGraphSubmissionBatch& batch, const BatchWaitTokens& waits, RhiCommandRecordingLease initializationLease);
 	bool UsesNonGraphicsQueue() const noexcept;
 
 	const FrameGraphPlan& m_plan;

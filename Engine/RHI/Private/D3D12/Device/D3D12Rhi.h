@@ -35,7 +35,7 @@ public:
 	D3D12Rhi(D3D12Rhi&&) = delete;
 	D3D12Rhi& operator=(D3D12Rhi&&) = delete;
 
-	RhiSubmissionToken SubmitCommandLists(ERhiQueueType queueType, std::span<ID3D12CommandList* const> commandLists, std::span<const RhiSubmissionToken> waitTokens = {}) noexcept;
+	RhiSubmissionToken SubmitCommandLists(ERhiQueueType queueType, std::span<ID3D12CommandList* const> commandLists, const RhiSubmissionState& dependencies = {}) noexcept;
 	RhiSubmissionToken SignalQueue(ERhiQueueType queueType) noexcept;
 
 	void SetCurrentFrameIndex(uint32_t frameInFlightIndex) noexcept;
