@@ -18,19 +18,21 @@ void TextureSource::CopyFlatImage(const TexMetadata& metadata, int width, int he
 	std::memcpy(Images.GetPixels(), pixels, Images.GetPixelsSize());
 }
 
-static TextureSource LoadDdsSource(std::span<const std::uint8_t> bytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
+static TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes, bool bRadianceHdr, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
 	TexMetadata admitted{};
-	const auto metadataResult = GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted);
-	CheckTextureOperation(metadataResult, "read DDS metadata");
+	const auto metadataResult = bRadianceHdr ? GetMetadataFromHDRMemory(bytes.data(), bytes.size(), admitted)
+	                                         : GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted);
+	CheckTextureOperation(metadataResult, "read native texture metadata");
 	TextureSource source(admitted, bytes.size(), policy, processingMemory);
 
-	const auto decodeResult = LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images);
-	CheckTextureOperation(decodeResult, "decode DDS source");
+	const auto decodeResult = bRadianceHdr ? LoadFromHDRMemory(bytes.data(), bytes.size(), nullptr, source.Images)
+	                                      : LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images);
+	CheckTextureOperation(decodeResult, "decode native texture source");
 	const auto& loaded = source.Images.GetMetadata();
 	if (admitted.width != loaded.width || admitted.height != loaded.height || admitted.arraySize != loaded.arraySize || admitted.mipLevels != loaded.mipLevels || admitted.format != loaded.format)
 	{
-		throw Diagnostics::Error("DDS source decode disagreed with admitted metadata.");
+		throw Diagnostics::Error("Native texture decode disagreed with admitted metadata.");
 	}
 	return source;
 }
@@ -45,9 +47,10 @@ TextureSource LoadTextureSource(const std::filesystem::path& requestedPath, cons
 	{
 		return LoadExrTextureSource(bytes, policy, processingMemory);
 	}
-	if (extension == L".dds")
+	const bool bRadianceHdr = extension == L".hdr" || extension == L".hdri";
+	if (bRadianceHdr || extension == L".dds")
 	{
-		return LoadDdsSource(bytes, policy, processingMemory);
+		return LoadNativeTextureSource(bytes, bRadianceHdr, policy, processingMemory);
 	}
 	const bool bJpeg = extension == L".jpg" || extension == L".jpeg";
 	if (bJpeg || extension == L".png" || extension == L".tga")
