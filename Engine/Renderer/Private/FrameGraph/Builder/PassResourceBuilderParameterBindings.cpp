@@ -35,11 +35,7 @@ void PassResourceBuilder::DeclareParameterUsages(const PassParameterSet& paramet
 		{
 			parameterSet.ReportInvalidBindings(layout.GetDebugName().c_str());
 		}
-		if (const auto* accelerationStructure = binding.AsAccelerationStructureHandle())
-		{
-			DeclareUsage(accelerationStructure->GetResourceHandle(), ResourceUsage::AccelerationStructureRead, parameter.Name);
-		}
-		else if (const auto* resource = binding.AsResource())
+		if (const auto* resource = binding.AsResource())
 		{
 			DeclareUsage(*resource, GetFrameGraphUsage(parameter), parameter.Name);
 		}

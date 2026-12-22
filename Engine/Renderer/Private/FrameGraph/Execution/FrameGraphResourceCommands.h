@@ -27,7 +27,7 @@ public:
 	NativeTextureViewInfo ResolveNativeTextureView(FrameGraphTextureHandle handle, ResourceState state, const RhiNativeInteropRequest& request) const noexcept;
 	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept;
 	RhiGpuDescriptorHandle ResolveUnorderedAccessView(FrameGraphResourceHandle handle) const noexcept;
-	RhiResourceHandle ResolveAccelerationStructure(FrameGraphAccelerationStructureHandle handle) const noexcept;
+	RhiResourceHandle ResolveAccelerationStructure(FrameGraphResourceHandle handle) const noexcept;
 	void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept;
 
 private:

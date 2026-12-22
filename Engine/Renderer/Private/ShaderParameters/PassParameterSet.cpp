@@ -59,24 +59,6 @@ bool PassParameterSet::SetShaderResourceView(std::uint32_t index, RhiGpuDescript
 	return SetReadOnlyDescriptorTable(index, {.GpuHandle = descriptorTable});
 }
 
-bool PassParameterSet::SetAccelerationStructure(std::uint32_t index, FrameGraphAccelerationStructureHandle handle)
-{
-	const PassParameterDesc* parameter = GetParameter(index);
-	if (parameter == nullptr || parameter->Kind != ShaderParameterSemanticKind::AccelerationStructure)
-	{
-		return false;
-	}
-
-	if (parameter->ArrayCount != 1u || !handle.IsValid())
-	{
-		m_bindings[index].m_value.emplace<UnboundGraphParameter>();
-		return false;
-	}
-
-	m_bindings[index].m_value = handle;
-	return true;
-}
-
 bool PassParameterSet::SetUniformDataBytes(std::uint32_t index, const void* data, std::uint32_t sizeInBytes)
 {
 	const PassParameterDesc* parameter = GetParameter(index);

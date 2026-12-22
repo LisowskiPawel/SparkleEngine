@@ -25,5 +25,5 @@ bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, con
 
 bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderAccelerationStructure& field)
 {
-	return parameterSet.SetAccelerationStructure(index, field.GetHandle());
+	return parameterSet.SetResource(index, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::AccelerationStructure);
 }

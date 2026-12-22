@@ -101,9 +101,10 @@ RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveShaderResourceView(Fra
 	return m_frameGraph.ResolveShaderResourceView(handle);
 }
 
-RhiResourceHandle FrameGraphResourceCommands::ResolveAccelerationStructure(FrameGraphAccelerationStructureHandle handle) const noexcept
+RhiResourceHandle FrameGraphResourceCommands::ResolveAccelerationStructure(FrameGraphResourceHandle handle) const noexcept
 {
-	return m_frameGraph.ResolveResource(handle.GetResourceHandle());
+	assert(m_frameGraph.m_resourceRegistry.GetResource(handle).metadata.kind == FrameGraphResourceKind::AccelerationStructure);
+	return m_frameGraph.ResolveResource(handle);
 }
 
 void FrameGraphResourceCommands::BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept

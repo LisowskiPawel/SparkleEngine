@@ -2,6 +2,7 @@
 
 #include "PassParameterSet.h"
 #include "../FrameGraph/FrameGraphAccelerationStructureHandle.h"
+#include "../FrameGraph/FrameGraphBufferHandle.h"
 #include "../FrameGraph/FrameGraphTextureHandle.h"
 #include "Renderer/Public/RendererAPI.h"
 

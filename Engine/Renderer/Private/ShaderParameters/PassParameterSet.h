@@ -2,8 +2,7 @@
 
 #include "../../../RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "../../../RHI/Public/ShaderParameters/PassParameterLayout.h"
-#include "../FrameGraph/FrameGraphAccelerationStructureHandle.h"
-#include "../FrameGraph/FrameGraphBufferHandle.h"
+#include "../FrameGraph/FrameGraphResourceHandle.h"
 #include "Renderer/Public/RendererAPI.h"
 
 #include <cstdint>
@@ -35,7 +34,6 @@ using PassParameterBindingValue = std::variant<
     UnboundGraphParameter,
     FrameGraphResourceHandle,
     PassParameterDescriptorTableBindingData,
-    FrameGraphAccelerationStructureHandle,
     PassParameterUniformBindingData>;
 
 struct SPARKLE_RENDERER_API PassParameterBinding
@@ -48,7 +46,6 @@ struct SPARKLE_RENDERER_API PassParameterBinding
 
 	const PassParameterDescriptorTableBindingData* AsDescriptorTableData() const noexcept { return std::get_if<PassParameterDescriptorTableBindingData>(&m_value); }
 
-	const FrameGraphAccelerationStructureHandle* AsAccelerationStructureHandle() const noexcept { return std::get_if<FrameGraphAccelerationStructureHandle>(&m_value); }
 
 	const PassParameterUniformBindingData* AsUniformData() const noexcept { return std::get_if<PassParameterUniformBindingData>(&m_value); }
 
@@ -68,7 +65,6 @@ public:
 
 	const PassParameterLayout& GetLayout() const noexcept { return m_layout; }
 
-	std::size_t GetBindingCount() const noexcept { return m_bindings.size(); }
 
 	const PassParameterBinding* FindBinding(std::string_view name) const noexcept;
 	const PassParameterBinding* GetBinding(std::uint32_t index) const noexcept;
@@ -76,7 +72,6 @@ public:
 	bool SetResource(std::uint32_t index, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain);
 	bool SetShaderResourceView(std::uint32_t index, RhiDescriptorTableBinding descriptorTable);
 	bool SetShaderResourceView(std::uint32_t index, RhiGpuDescriptorHandle descriptorTable);
-	bool SetAccelerationStructure(std::uint32_t index, FrameGraphAccelerationStructureHandle handle);
 
 	template <typename T> bool SetUniformDataReference(std::uint32_t index, const T& value)
 	{
