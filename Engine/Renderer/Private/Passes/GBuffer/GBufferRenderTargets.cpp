@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Passes/GBuffer/GBufferRenderTargets.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -55,6 +54,4 @@ void CreateGBufferRenderTargets(FrameGraphBuilder& builder, RenderViewportExtent
 	targets.InstanceIdentity = CreateGBufferColor(builder, "GBufferInstanceIdentity", sceneExtent, GBufferFormats::InstanceIdentity, {0.0f, 0.0f, 0.0f, 0.0f});
 
 	targets.DeviceZ = CreateGBufferDeviceZ(builder, sceneExtent, algorithm);
-
-	resources.ViewportProducts.Normals = targets.WorldNormal;
 }

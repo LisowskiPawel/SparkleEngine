@@ -8,6 +8,7 @@
 #include "Renderer/Public/Settings/EngineRenderingRayTracingTypes.h"
 #include "Viewport/ViewportCaptureCompletion.h"
 #include "Viewport/ViewportContracts.h"
+#include "Viewport/ViewportFrameProducts.h"
 #include "Renderer/Public/UI/UiTextureHandle.h"
 
 #include <chrono>

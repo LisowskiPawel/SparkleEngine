@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "Frame/FramePipeline.h"
 
 #include "FrameGraph/FrameGraph.h"
@@ -6,7 +5,6 @@
 
 void FramePipeline::ExecuteFrame()
 {
-	m_frameGraph->Setup();
 	const FrameGraphPlan& plan = m_frameGraph->Compile();
 	m_frameGraph->PreparePasses();
 	m_frameGraph->Execute(plan, m_deviceServices, m_frameScheduler);

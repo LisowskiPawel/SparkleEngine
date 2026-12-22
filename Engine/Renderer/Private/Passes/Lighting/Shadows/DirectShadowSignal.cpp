@@ -6,11 +6,11 @@
 #include "Passes/Lighting/Shadows/DirectShadowSignalShader.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignalResources.h"
 #include "Passes/Lighting/Shadows/DirectShadowControls.h"
-#include "Passes/Lighting/LightingTargetClear.h"
-#include <array>
 #include "RayTracing/Effects/Shadows/RayTracedShadowPassData.h"
 #include "RayTracing/RayTracingMaterialPass.h"
 #include "ShaderData/SceneShaderParameters.h"
+
+#include <array>
 
 template <typename TShader> static auto& BuildDirectShadowSignalParameters(FrameGraphBuilder& builder, const RenderFrame& frame, const RenderFrameGraphResources& resources)
 {
@@ -32,8 +32,7 @@ void AddDirectShadowSignalPass(FrameGraphBuilder& builder, const RenderFrame& fr
 	CreateDirectShadowSignalResources(builder, sceneExtent, resources);
 	if (!IsDirectShadowsActive())
 	{
-		const std::array targets{resources.Transient.ShadowVisibilitySignal};
-		AddLightingTargetClearPass(builder, "DirectShadowSignalClear", sceneExtent, targets);
+		builder.ClearColorAttachments("DirectShadowSignalClear", sceneExtent, std::array{resources.Transient.ShadowVisibilitySignal});
 		return;
 	}
 

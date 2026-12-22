@@ -91,6 +91,7 @@ void FrameGraphCompiler::MarkLivePasses() noexcept
 void FrameGraphCompiler::BuildTopologicalExecutionOrder() noexcept
 {
 	auto& order = m_plan.executionOrder;
+	order.reserve(m_plan.passes.size());
 	std::vector<std::uint32_t> remainingInDegree(m_plan.passes.size());
 	for (const FrameGraphPassNode& pass : m_plan.passes)
 	{

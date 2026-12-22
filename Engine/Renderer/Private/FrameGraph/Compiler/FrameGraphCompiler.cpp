@@ -18,7 +18,7 @@ FrameGraphCompiler::FrameGraphCompiler(
 
 void FrameGraphCompiler::CompileResourcePlan() noexcept
 {
-	InitializeCompilation();
+	m_plan.resourcePlanningStates.resize(m_resourceRegistry.GetResources().size());
 	BuildResourceDependencies();
 	MarkLivePasses();
 	BuildTopologicalExecutionOrder();
@@ -32,27 +32,6 @@ void FrameGraphCompiler::CompileExecutionPlan() noexcept
 	BuildResourceBarriers();
 	BuildSubmissionBatches();
 	FrameGraphRecordingPlanCompiler(m_plan, m_resourceRegistry).Compile();
-}
-
-void FrameGraphCompiler::InitializeCompilation() noexcept
-{
-	m_plan.resourcePlanningStates.clear();
-	m_plan.resourcePlanningStates.resize(m_resourceRegistry.GetResources().size());
-	m_plan.executionOrder.clear();
-	m_plan.executionOrder.reserve(m_plan.passes.size());
-	m_plan.initialBarriers.clear();
-	m_plan.finalBarriers.clear();
-	m_plan.submissionBatches.clear();
-
-	for (FrameGraphPassNode& passRecord : m_plan.passes)
-	{
-		passRecord.dependsOn.clear();
-		passRecord.successors.clear();
-		passRecord.bAlive = false;
-		passRecord.bWritesBackBuffer = false;
-		passRecord.compiledBarriers.clear();
-		passRecord.compiledReleaseBarriers.clear();
-	}
 }
 
 void FrameGraphCompiler::ResetCompiledResourceStatesForBarrierPlanning() noexcept

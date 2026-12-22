@@ -11,7 +11,6 @@ FrameGraphRecordingPlanCompiler::FrameGraphRecordingPlanCompiler(FrameGraphPlan&
 
 void FrameGraphRecordingPlanCompiler::Compile()
 {
-	m_plan.recording.Clear();
 	for (auto& batch : m_plan.submissionBatches)
 	{
 		BuildBatchChunks(batch);

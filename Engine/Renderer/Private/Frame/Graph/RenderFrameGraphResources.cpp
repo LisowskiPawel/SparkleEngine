@@ -1,4 +1,3 @@
-#include "../../PCH.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 
 #include "Frame/Graph/RenderFrameGraphFormats.h"
@@ -30,13 +29,12 @@ RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& bui
 	if (settings.PresentationTarget == FramePresentationTarget::BackBuffer)
 	{
 		const FrameGraphTextureDesc backBufferDesc = FrameGraphTextureDesc::CreateColor(
-		    "BackBuffer",
-		    settings.OutputExtent.Width,
-		    settings.OutputExtent.Height,
-		    RhiPresentationDefaults::SdrColorFormat);
+			"BackBuffer",
+			settings.OutputExtent.Width,
+			settings.OutputExtent.Height,
+			RhiPresentationDefaults::SdrColorFormat);
 		resources.BackBuffer = builder.ImportBackBuffer(backBufferDesc, ResourceState::Present);
 	}
 
-	resources.ViewportProducts.SceneDepth = resources.Transient.Scene.SceneDepth;
 	return resources;
 }

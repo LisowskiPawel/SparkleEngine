@@ -23,6 +23,7 @@ FrameGraph::~FrameGraph()
 
 const FrameGraphPlan& FrameGraph::Compile()
 {
+	DeclarePassResources();
 	PrepareGraphResources(m_compiledPlan);
 	CompileFramePlan();
 
@@ -49,7 +50,7 @@ void FrameGraph::ExportTexture(FrameGraphTextureHandle handle, std::string_view 
 		return;
 	}
 
-	m_productRoots.push_back(FrameGraphProductRoot{.handle = resourceHandle, .name = std::string(name)});
+	m_compiledPlan.productRoots.push_back(FrameGraphProductRoot{.handle = resourceHandle, .name = std::string(name)});
 }
 
 PixelFormat FrameGraph::GetTextureFormat(FrameGraphTextureHandle handle) const noexcept

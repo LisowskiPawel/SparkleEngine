@@ -5,10 +5,11 @@
 #include "Passes/Lighting/Direct/DirectLightingControls.h"
 #include "Passes/Lighting/Direct/DirectLightingShaders.h"
 #include "Passes/Lighting/LightingRenderTargets.h"
-#include "Passes/Lighting/LightingTargetClear.h"
 #include "Passes/Lighting/Shadows/DirectShadowControls.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignal.h"
 #include "ShaderData/SceneShaderParameters.h"
+
+#include <array>
 
 template <typename Parameters> static void BindDirectLightingSurface(const RenderFrame& frame, Parameters& parameters, const RenderFrameGraphResources& resources)
 {
@@ -97,7 +98,8 @@ static void AddDirectLightingPass(FrameGraphBuilder& builder, const RenderFrame&
 void AddRestirDirectLightingPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
 {
 	CreateDirectLightingRenderTargets(builder, sceneExtent, resources);
-	AddDirectLightingClearPass(builder, sceneExtent, resources);
+	const auto& lighting = resources.Transient.Lighting;
+	builder.ClearColorAttachments("DirectLightingTargetClear", sceneExtent, std::array{lighting.DirectDiffuse, lighting.DirectSpecular, lighting.DirectSubsurface});
 	if (!IsDirectLightingAdmitted())
 	{
 		return;

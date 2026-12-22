@@ -5,7 +5,6 @@
 #include "Scene/GpuScene/RenderSceneFrameGraphResources.h"
 #include "FrameGraph/FrameGraphAccelerationStructureHandle.h"
 #include "FrameGraph/FrameGraphTextureHandle.h"
-#include "Viewport/ViewportFrameProducts.h"
 
 class FrameGraphBuilder;
 struct RenderFrameGraphSettings;
@@ -32,7 +31,6 @@ struct RenderFrameGraphResources final
 	FrameGraphTextureHandle BackBuffer = FrameGraphTextureHandle::Invalid();
 	FrameGraphAccelerationStructureHandle SceneTlas = FrameGraphAccelerationStructureHandle::Invalid();
 	FrameHistoryResourceLayout History = {};
-	ViewportFrameProducts ViewportProducts = {};
 };
 
 RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& builder, const RenderFrameGraphSettings& settings);

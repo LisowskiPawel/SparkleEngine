@@ -1,30 +1,30 @@
-#include "../../PCH.h"
 #include "Passes/Lighting/RealTimePathTracerPasses.h"
 
-#include "Frame/RenderFrame.h"
-#include "Frame/Graph/RenderFrameGraphSettings.h"
-#include "Passes/GBuffer/GBufferPasses.h"
-#include "Passes/Lighting/LightingComposite.h"
-#include "Passes/Lighting/LightingTargetClear.h"
-#include "Passes/Lighting/RealTimePathTracerProducts.h"
-#include "Passes/Lighting/Restir/RestirLightingPasses.h"
-#include "Passes/Lighting/Sky/Sky.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
+#include "Frame/Graph/RenderFrameGraphSettings.h"
+#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "Passes/GBuffer/GBufferPasses.h"
+#include "Passes/Lighting/Direct/RestirDirectLightingPasses.h"
+#include "Passes/Lighting/LightingComposite.h"
+#include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingPasses.h"
+#include "Passes/Lighting/Sky/Sky.h"
+
+#include <array>
 
 void AddRealTimePathTracerPasses(
-    FrameGraphBuilder& builder,
-    const RenderFrame& frame,
-    const RenderFrameGraphSettings& settings,
-    RenderRayTracingScene& rayTracingScene,
-    GpuMeshCache& gpuMeshCache,
-    RenderFrameGraphResources& resources)
+	FrameGraphBuilder& builder,
+	const RenderFrame& frame,
+	const RenderFrameGraphSettings& settings,
+	RenderRayTracingScene& rayTracingScene,
+	GpuMeshCache& gpuMeshCache,
+	RenderFrameGraphResources& resources)
 {
-	AddGBufferPasses(builder, frame, settings.RenderExtent, gpuMeshCache, rayTracingScene, resources);
+	const RenderViewportExtent extent = settings.RenderExtent;
+	AddGBufferPasses(builder, frame, extent, gpuMeshCache, rayTracingScene, resources);
 
-	AddRestirLightingPasses(builder, frame, settings.RenderExtent, rayTracingScene, resources);
-	AddSceneColorClearPass(builder, settings.RenderExtent, resources);
-	AddLightingCompositePass(builder, settings.RenderExtent, resources);
-	AddSkyPass(builder, frame, settings.RenderExtent, resources);
-
-	PublishRealTimePathTracerProducts(resources);
+	AddRestirDirectLightingPasses(builder, frame, extent, rayTracingScene, resources);
+	AddRestirIndirectLightingPasses(builder, frame, extent, resources);
+	builder.ClearColorAttachments("SceneColor.Clear", extent, std::array{resources.Transient.Scene.SceneColor});
+	AddLightingCompositePass(builder, extent, resources);
+	AddSkyPass(builder, frame, extent, resources);
 }

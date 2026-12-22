@@ -50,7 +50,6 @@ void FrameGraphCompiler::AddSynchronizationDependency(FrameGraphPassNode& passRe
 
 void FrameGraphCompiler::BuildSubmissionBatches() noexcept
 {
-	m_plan.submissionBatches.clear();
 	std::vector<FrameGraphSubmissionBatchIndex> passToBatch(m_plan.passes.size(), INVALID_FRAME_GRAPH_SUBMISSION_BATCH_INDEX);
 
 	for (const FrameGraphPassIndex passIndex : m_plan.executionOrder)

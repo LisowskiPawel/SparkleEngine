@@ -41,7 +41,7 @@ void FrameGraph::BeginFrame()
 	m_passes.clear();
 	m_passPreparations.clear();
 	m_allocatedParameterInstances.clear();
-	m_productRoots.clear();
+	m_compiledPlan.Clear();
 }
 
 void FrameGraph::PreparePasses()
@@ -55,10 +55,9 @@ void FrameGraph::PreparePasses()
 	}
 }
 
-void FrameGraph::Setup()
+void FrameGraph::DeclarePassResources()
 {
-	m_compiledPlan.Clear();
-	m_compiledPlan.productRoots = m_productRoots;
+	assert(m_compiledPlan.passes.empty());
 	m_compiledPlan.passes.reserve(m_passes.size());
 
 	for (std::size_t passIndex = 0; passIndex < m_passes.size(); ++passIndex)

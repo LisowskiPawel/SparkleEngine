@@ -9,6 +9,7 @@
 #include <cassert>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -33,9 +34,11 @@ public:
 		FrameGraph::ExecuteCallback execute,
 		EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics);
 
+	void ClearColorAttachments(std::string_view name, RenderViewportExtent extent, std::span<const FrameGraphTextureHandle> targets);
+
 	template <typename TParameters, typename TDrawCollaborator>
 	void DrawRaster(std::string_view label, FrameGraphRasterPass attachments, TypedPassParameterInstance<TParameters>& parameters,
-	    const RasterPassRenderState& renderState, TDrawCollaborator drawCollaborator)
+	                const RasterPassRenderState& renderState, TDrawCollaborator drawCollaborator)
 	{
 		auto passState = std::make_shared<RasterPassState<TDrawCollaborator>>(RasterPassState<TDrawCollaborator>{.Pass = attachments, .Draw = std::move(drawCollaborator)});
 		auto* parameterInstance = &parameters;
@@ -152,7 +155,6 @@ public:
 	FrameGraphBufferHandle CreateBuffer(const FrameGraphBufferDesc& desc) noexcept;
 	FrameGraphAccelerationStructureHandle ReservePersistentAccelerationStructure(std::string_view name, ResourceState initialState = ResourceState::RayTracingAccelerationStructure) noexcept;
 	void ExportTexture(FrameGraphTextureHandle handle, std::string_view name) noexcept;
-
 
 private:
 	// Preparation and recording share one collaborator and its compiled attachments.

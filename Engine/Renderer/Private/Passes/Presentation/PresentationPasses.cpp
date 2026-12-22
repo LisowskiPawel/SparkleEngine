@@ -22,12 +22,12 @@ static void CopyEncodedColorToBackBuffer(FrameGraphBuilder& builder, FrameGraphT
 		EFrameGraphQueuePreference::Copy);
 }
 
-void AddPresentationPasses(
+FrameGraphTextureHandle AddPresentationPasses(
 	FrameGraphBuilder& builder,
 	const RenderFrame& frame,
 	const RenderFrameGraphSettings& settings,
 	FrameGraphTextureHandle resolvedSceneColor,
-	RenderFrameGraphResources& resources)
+	const RenderFrameGraphResources& resources)
 {
 	FrameGraphTextureHandle displayLinearColor = resolvedSceneColor;
 	if (IsSceneColorHdr(frame.View.viewMode))
@@ -40,5 +40,5 @@ void AddPresentationPasses(
 	{
 		CopyEncodedColorToBackBuffer(builder, resources.BackBuffer, encodedColor);
 	}
-	resources.ViewportProducts.FinalColorLdr = encodedColor;
+	return encodedColor;
 }

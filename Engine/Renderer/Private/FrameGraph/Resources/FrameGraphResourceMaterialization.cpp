@@ -120,7 +120,6 @@ void FrameGraph::PrepareGraphResources(FrameGraphPlan& plan)
 	const auto resourceUses = CollectDeclaredResourceUse(plan, registered.size());
 	PrepareTextureHistories(resourceUses);
 
-	plan.transients.clear();
 	const RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
 
 	for (const FrameGraphResourceRegistry::Entry& entry : registered)

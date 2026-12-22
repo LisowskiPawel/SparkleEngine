@@ -46,11 +46,6 @@ static bool CanSharePhysicalBlock(const FrameGraphTransientResourcePlan& current
 
 void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept
 {
-	for (FrameGraphTransientResourcePlan& transientPlan : m_plan.transients)
-	{
-		transientPlan.lifetime = {};
-	}
-
 	for (std::size_t executionIndex = 0; executionIndex < m_plan.executionOrder.size(); ++executionIndex)
 	{
 		const FrameGraphPassIndex passIndex = m_plan.executionOrder[executionIndex];
@@ -117,12 +112,6 @@ struct TransientBlockOwners final
 
 void FrameGraphCompiler::PlanTransientAliasing() noexcept
 {
-	for (FrameGraphPassNode& passRecord : m_plan.passes)
-	{
-		passRecord.transientAliasingBarriers.clear();
-	}
-	m_plan.initialTransientAliasingBarriers.clear();
-
 	std::vector<FrameGraphTransientResourcePlan*> assignmentOrder;
 	assignmentOrder.reserve(m_plan.transients.size());
 	for (FrameGraphTransientResourcePlan& transientPlan : m_plan.transients)

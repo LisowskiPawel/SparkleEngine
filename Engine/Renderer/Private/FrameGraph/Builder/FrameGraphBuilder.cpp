@@ -1,7 +1,8 @@
 #include "PCH.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
 
-#include <algorithm>
+#include "Core/Public/Diagnostics/Error.h"
+#include "Renderer/Public/Viewport/ViewportContracts.h"
 
 FrameGraphBuilder::FrameGraphBuilder(FrameGraph& frameGraph, const RenderPassRuntimeCache& renderPassRuntimeCache) noexcept :
 	m_frameGraph(frameGraph),
@@ -12,6 +13,33 @@ FrameGraphBuilder::FrameGraphBuilder(FrameGraph& frameGraph, const RenderPassRun
 void FrameGraphBuilder::AddPass(std::string_view name, EFrameGraphPassKind kind, FrameGraph::SetupCallback setup, FrameGraph::ExecuteCallback execute, EFrameGraphQueuePreference queuePreference)
 {
 	m_frameGraph.AddPass(name, kind, queuePreference, std::move(setup), std::move(execute));
+}
+
+void FrameGraphBuilder::ClearColorAttachments(std::string_view name, RenderViewportExtent extent, std::span<const FrameGraphTextureHandle> targets)
+{
+	FrameGraphRasterPass pass;
+	if (targets.empty() || targets.size() > pass.Colors.size())
+	{
+		throw Diagnostics::Error("Raster clear requires a supported number of color attachments.");
+	}
+	pass.ColorCount = static_cast<std::uint32_t>(targets.size());
+	for (std::size_t index = 0; index < targets.size(); ++index)
+	{
+		pass.Colors[index] = {.Handle = targets[index], .Load = FrameGraphAttachmentLoadAction::Clear, .Label = "ColorAttachment"};
+	}
+
+	AddPass(
+		name,
+		EFrameGraphPassKind::Raster,
+		[pass](PassResourceBuilder& resources) { resources.DeclareRasterAttachments(pass); },
+		[pass, extent](PassCommandContext& context)
+		{
+			RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+			const RhiRect scissorRect{.Left = 0, .Top = 0, .Right = static_cast<std::int32_t>(extent.Width), .Bottom = static_cast<std::int32_t>(extent.Height)};
+			commandList.SetScissorRect(scissorRect);
+			context.Resources.BeginRasterPass(commandList, pass);
+			commandList.EndRasterPass();
+		});
 }
 
 FrameGraphTextureHandle FrameGraphBuilder::ImportBackBuffer(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept

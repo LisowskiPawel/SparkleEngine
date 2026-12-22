@@ -20,7 +20,6 @@ public:
 	void CompileExecutionPlan() noexcept;
 
 private:
-	void InitializeCompilation() noexcept;
 	void BuildResourceDependencies() noexcept;
 	void MarkLivePasses() noexcept;
 	void BuildTopologicalExecutionOrder() noexcept;

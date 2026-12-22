@@ -72,7 +72,6 @@ public:
 		ExecuteCallback execute,
 		FrameGraphPassExecutionModel executionModel = FrameGraphPassExecutionModel::Callback);
 
-	void Setup();
 	void BeginFrame();
 	void PreparePasses();
 	bool IsTextureHistoryValid(FrameGraphTextureHistory history) const noexcept;
@@ -127,6 +126,7 @@ private:
 	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept;
 	RhiResourceHandle ResolveResource(FrameGraphResourceHandle handle) const noexcept;
 
+	void DeclarePassResources();
 	void CompileFramePlan();
 
 	void PrepareTransientAllocations(std::span<const FrameGraphTransientResourcePlan> plan) noexcept;
@@ -209,7 +209,6 @@ private:
 	FrameGraphResourceRegistry m_resourceRegistry;
 	FrameGraphPlan m_compiledPlan;
 	mutable std::vector<RhiSubmissionToken> m_submissionBatchTokens;
-	std::vector<FrameGraphProductRoot> m_productRoots;
 	mutable std::vector<TextureHistoryRecord> m_textureHistories;
 	mutable std::unique_ptr<FrameGraphTransientAllocator> m_transientAllocator;
 	std::vector<std::unique_ptr<PassParameterInstance>> m_allocatedParameterInstances;
