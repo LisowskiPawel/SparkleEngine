@@ -67,7 +67,7 @@ public:
 	bool BeginDecoding(AssetGenerationHandle handle, std::uint64_t reservedDecodedBytes = 0) noexcept;
 	bool PublishReadyForUpload(AssetGenerationHandle handle, std::uint64_t decodedBytes, std::uint64_t uploadBytes) noexcept;
 	bool BeginUpload(AssetGenerationHandle handle) noexcept;
-	bool RecordUploadSubmission(AssetGenerationHandle handle, RhiSubmissionToken completionToken) noexcept;
+	bool RecordUploadSubmission(RhiSubmissionToken completionToken) noexcept;
 	bool Cancel(AssetGenerationHandle handle) noexcept;
 	bool BeginEviction(AssetGenerationHandle handle, const RhiSubmissionState& lastUse) noexcept;
 	void Poll(RhiCommandSubmissionService& submissions) noexcept;

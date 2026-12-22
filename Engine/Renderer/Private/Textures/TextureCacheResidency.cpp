@@ -18,12 +18,8 @@ void TextureCache::UploadReadyTextures(RenderCommandList& commandList, std::vect
 {
 	for (TextureRequest& request : m_requests)
 	{
-		const bool bUploadWantedDecoded = request.bWanted && request.Decoded;
-		const bool bUploadWanted = bUploadWantedDecoded && (!request.Uploaded);
-		const bool bUploadReady = bUploadWanted && m_residency.GetState(request.Generation) == AssetResidencyState::ReadyForUpload;
-		const bool bUploadStarted = bUploadReady && m_residency.BeginUpload(request.Generation);
-
-		if (!bUploadStarted)
+		const bool bHasPayload = request.bWanted && request.Decoded;
+		if (!bHasPayload || !m_residency.BeginUpload(request.Generation))
 		{
 			continue;
 		}

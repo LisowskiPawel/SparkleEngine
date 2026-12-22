@@ -19,7 +19,7 @@ namespace DirectReservoir
 		if (MotionVectors::TryReprojectHistoryPixel(pixelCoord, extent, motionVectors, previousPixelCoord))
 		{
 			const float4 previousSurface = previousSurfaceTexture.Load(int3(previousPixelCoord, 0));
-			if (AreSurfacesCompatible(surface, previousSurface))
+			if (RestirReservoirCommon::AreSurfacesCompatible(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance, previousSurface))
 			{
 				const float4 samplePayload = previousSamples.Load(int3(previousPixelCoord, 0));
 				const float4 weightPayload = previousWeights.Load(int3(previousPixelCoord, 0));
@@ -46,8 +46,8 @@ namespace DirectReservoir
 			}
 
 			const Surface neighborSurface = LoadSurface((uint2)neighborCoord);
-			const float4 packedNeighborSurface = PackSurface(neighborSurface);
-			if (!AreSurfacesCompatible(surface, packedNeighborSurface))
+			const float4 packedNeighborSurface = RestirReservoirCommon::PackSurface(neighborSurface.bValid, neighborSurface.GBuffer.NormalWorld, neighborSurface.ViewDistance);
+			if (!RestirReservoirCommon::AreSurfacesCompatible(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance, packedNeighborSurface))
 			{
 				continue;
 			}

@@ -110,7 +110,6 @@ private:
 	friend class VulkanRecordingUploadPage;
 	friend class VulkanUploadService;
 	friend void SetVulkanAllocationRecordDebugName(VulkanGpuAllocationRecord& record, std::wstring_view debugName) noexcept;
-	friend void SetVulkanMemoryBlockRecordDebugName(VulkanGpuMemoryBlockRecord& record, std::wstring_view debugName) noexcept;
 
 	VulkanRhi& m_rhi;
 	Threading::OwnerThread m_owner{"Vulkan GPU memory allocator"};

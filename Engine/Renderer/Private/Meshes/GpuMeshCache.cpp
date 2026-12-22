@@ -125,12 +125,8 @@ void GpuMeshCache::UploadReadyMeshes(RenderCommandList& commandList)
 	for (auto& entry : m_requests)
 	{
 		MeshRequest& request = entry.second;
-		const bool bUploadWantedPrepared = request.bWanted && request.Prepared != nullptr;
-		const bool bUploadWanted = bUploadWantedPrepared && (request.Uploaded == nullptr);
-		const bool bUploadReady = bUploadWanted && m_residency.GetState(request.Generation) == AssetResidencyState::ReadyForUpload;
-		const bool bUploadStarted = bUploadReady && m_residency.BeginUpload(request.Generation);
-
-		if (!bUploadStarted)
+		const bool bHasPayload = request.bWanted && request.Prepared;
+		if (!bHasPayload || !m_residency.BeginUpload(request.Generation))
 		{
 			continue;
 		}
@@ -144,17 +140,9 @@ void GpuMeshCache::UploadReadyMeshes(RenderCommandList& commandList)
 
 void GpuMeshCache::RecordUploadSubmission(RhiSubmissionToken token) noexcept
 {
-	for (auto& entry : m_requests)
+	if (!m_residency.RecordUploadSubmission(token))
 	{
-		MeshRequest& request = entry.second;
-		if (request.Uploaded != nullptr && !request.bUploadSubmitted)
-		{
-			if (!m_residency.RecordUploadSubmission(request.Generation, token))
-			{
-				Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh upload submission could not enter residency.");
-			}
-			request.bUploadSubmitted = true;
-		}
+		Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh upload submission could not enter residency.");
 	}
 }
 

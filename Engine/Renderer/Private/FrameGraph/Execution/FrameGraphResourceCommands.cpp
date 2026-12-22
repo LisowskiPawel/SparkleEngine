@@ -46,8 +46,9 @@ void FrameGraphResourceCommands::BeginRasterPass(RenderCommandList& commandList,
 NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(FrameGraphTextureHandle handle, ResourceState state, const RhiNativeInteropRequest& request) const noexcept
 {
 	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
-	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(resourceHandle);
-	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceRegistry.GetResource(resourceHandle).access;
+	const auto& entry = m_frameGraph.m_resourceRegistry.GetResource(resourceHandle);
+	const auto& metadata = entry.metadata;
+	const auto& access = entry.access;
 	RhiResourceViewHandle view = {};
 	switch (state)
 	{
@@ -117,38 +118,32 @@ RenderHardwareInterface& FrameGraphResourceCommands::GetRenderHardwareInterface(
 
 RhiCpuDescriptorHandle FrameGraphResourceCommands::ResolveRenderTargetView(FrameGraphResourceHandle handle) const noexcept
 {
-	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceRegistry.GetResource(handle).access;
-	assert(metadata.kind == FrameGraphResourceKind::BackBuffer || metadata.kind == FrameGraphResourceKind::ColorRenderTarget);
-
-	if (metadata.kind == FrameGraphResourceKind::BackBuffer)
+	const auto& entry = m_frameGraph.m_resourceRegistry.GetResource(handle);
+	assert(entry.metadata.kind == FrameGraphResourceKind::BackBuffer || entry.metadata.kind == FrameGraphResourceKind::ColorRenderTarget);
+	if (entry.metadata.kind == FrameGraphResourceKind::BackBuffer)
 	{
 		return m_frameGraph.m_renderHardwareInterface.GetPresentationService().GetBackBufferRenderTargetView();
 	}
 
-	assert(access.renderTargetView);
-	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewCpuHandle(access.renderTargetView);
+	assert(entry.access.renderTargetView);
+	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewCpuHandle(entry.access.renderTargetView);
 }
 
 RhiCpuDescriptorHandle FrameGraphResourceCommands::ResolveDepthStencilView(FrameGraphResourceHandle handle) const noexcept
 {
-	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceRegistry.GetResource(handle).access;
-	assert(metadata.kind == FrameGraphResourceKind::DepthStencil);
-
-	assert(access.depthStencilView);
-	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewCpuHandle(access.depthStencilView);
+	const auto& entry = m_frameGraph.m_resourceRegistry.GetResource(handle);
+	assert(entry.metadata.kind == FrameGraphResourceKind::DepthStencil);
+	assert(entry.access.depthStencilView);
+	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewCpuHandle(entry.access.depthStencilView);
 }
 
 RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveUnorderedAccessView(FrameGraphResourceHandle handle) const noexcept
 {
-	const FrameGraphResourceMetadata& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_frameGraph.m_resourceRegistry.GetResource(handle).access;
-	assert(metadata.kind != FrameGraphResourceKind::BackBuffer);
-	assert(metadata.kind != FrameGraphResourceKind::DepthStencil);
-
-	assert(access.unorderedAccessView);
-	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewGpuHandle(access.unorderedAccessView);
+	const auto& entry = m_frameGraph.m_resourceRegistry.GetResource(handle);
+	assert(entry.metadata.kind != FrameGraphResourceKind::BackBuffer);
+	assert(entry.metadata.kind != FrameGraphResourceKind::DepthStencil);
+	assert(entry.access.unorderedAccessView);
+	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewGpuHandle(entry.access.unorderedAccessView);
 }
 
 void FrameGraphResourceCommands::CopyTexture(RenderCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept

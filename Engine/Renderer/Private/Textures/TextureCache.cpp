@@ -100,21 +100,14 @@ bool TextureCache::HasPendingSceneTextureUploads() const noexcept
 	return std::any_of(
 		m_requests.begin(),
 		m_requests.end(),
-		[this](const TextureRequest& request) noexcept { return request.bWanted && request.Decoded.has_value() && m_residency.GetState(request.Generation) == AssetResidencyState::ReadyForUpload; });
+		[](const TextureRequest& request) noexcept { return request.bWanted && request.Decoded.has_value(); });
 }
 
 void TextureCache::RecordUploadSubmission(RhiSubmissionToken token) noexcept
 {
-	for (TextureRequest& request : m_requests)
+	if (!m_residency.RecordUploadSubmission(token))
 	{
-		if (request.Uploaded && !request.bUploadSubmitted)
-		{
-			if (!m_residency.RecordUploadSubmission(request.Generation, token))
-			{
-				Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "GPU texture upload submission could not enter residency.");
-			}
-			request.bUploadSubmitted = true;
-		}
+		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "GPU texture upload submission could not enter residency.");
 	}
 }
 

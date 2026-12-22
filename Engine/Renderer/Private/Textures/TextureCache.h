@@ -76,7 +76,6 @@ private:
 		std::optional<RhiTextureUploadDesc> Decoded;
 		std::optional<RendererTexture> Uploaded;
 		std::uint64_t DecodeReservationBytes = 0;
-		bool bUploadSubmitted = false;
 		bool bWanted = true;
 	};
 

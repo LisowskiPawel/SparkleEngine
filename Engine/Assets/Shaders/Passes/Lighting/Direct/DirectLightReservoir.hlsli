@@ -47,16 +47,6 @@ namespace DirectReservoir
 		return surface;
 	}
 
-	float4 PackSurface(Surface surface)
-	{
-		return RestirReservoirCommon::PackSurface(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance);
-	}
-
-	bool AreSurfacesCompatible(Surface surface, float4 packedSurface)
-	{
-		return RestirReservoirCommon::AreSurfacesCompatible(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance, packedSurface);
-	}
-
 	SurfaceLighting::Surface BuildLightingSurface(GBufferData gBuffer, float3 viewDirWorld, bool bEvaluateSubsurface)
 	{
 		SurfaceLighting::Surface lightingSurface = {viewDirWorld,
@@ -142,33 +132,15 @@ namespace DirectReservoir
 
 	bool CombineReservoir(inout Reservoir reservoir, Reservoir candidateReservoir, Surface surface, float maxM, float random)
 	{
-		if (candidateReservoir.Weights.SampleCount <= 0.0f)
-		{
-			return false;
-		}
-
-		const float candidateM = candidateReservoir.Weights.SampleCount;
-		const float acceptedM = min(candidateM, maxM);
-		reservoir.Weights.SampleCount += acceptedM;
+		const float acceptedM = RestirReservoirCommon::AccumulateHistoryCount(reservoir.Weights, candidateReservoir.Weights, maxM);
 		if (!IsValid(candidateReservoir))
 		{
 			return false;
 		}
 
 		const float targetPdf = EvaluateTargetPdf(surface, candidateReservoir.Candidate, candidateReservoir.ShapeSample);
-		if (targetPdf <= MinPdf)
-		{
-			return false;
-		}
-
-		const float historyScale = acceptedM / candidateM;
-		const float sampleWeight = candidateReservoir.Weights.Sum * historyScale * targetPdf / max(candidateReservoir.Weights.Target, MinPdf);
-		if (sampleWeight <= MinPdf)
-		{
-			return false;
-		}
-
-		const bool bSelected = RestirReservoirCommon::SelectWeightedCandidate(reservoir.Weights, sampleWeight, targetPdf, random);
+		const bool bRejectSmallWeights = true;
+		const bool bSelected = RestirReservoirCommon::SelectReusedHistory(reservoir.Weights, candidateReservoir.Weights, acceptedM, targetPdf, MinPdf, bRejectSmallWeights, random);
 		if (bSelected)
 		{
 			reservoir.Candidate = candidateReservoir.Candidate;

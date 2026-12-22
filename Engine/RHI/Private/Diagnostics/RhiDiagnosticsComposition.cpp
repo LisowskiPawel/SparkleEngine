@@ -9,10 +9,8 @@ class RhiDiagnosticsComposition final : public RenderDiagnostics
 {
 public:
 	RhiDiagnosticsComposition(
-		std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
 		std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
 		RenderMemoryDiagnostics& memoryDiagnostics) noexcept :
-		m_objectDiagnostics(std::move(objectDiagnostics)),
 		m_timingDiagnostics(std::move(timingDiagnostics)),
 		m_memoryDiagnostics(memoryDiagnostics)
 	{
@@ -26,10 +24,6 @@ public:
 		return false;
 		#endif
 	}
-
-	RenderObjectDiagnostics& GetObjectDiagnostics() noexcept override { return *m_objectDiagnostics; }
-
-	const RenderObjectDiagnostics& GetObjectDiagnostics() const noexcept override { return *m_objectDiagnostics; }
 
 	RenderTimingDiagnostics* GetTimingDiagnostics() noexcept override
 	{
@@ -46,15 +40,13 @@ public:
 	const RenderMemoryDiagnostics* GetMemoryDiagnostics() const noexcept override { return &m_memoryDiagnostics; }
 
 private:
-	std::unique_ptr<RenderObjectDiagnostics> m_objectDiagnostics;
 	std::unique_ptr<RenderTimingDiagnostics> m_timingDiagnostics;
 	RenderMemoryDiagnostics& m_memoryDiagnostics;
 };
 
 std::unique_ptr<RenderDiagnostics> CreateRhiDiagnosticsComposition(
-	std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
 	std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
 	RenderMemoryDiagnostics& memoryDiagnostics)
 {
-	return std::make_unique<RhiDiagnosticsComposition>(std::move(objectDiagnostics), std::move(timingDiagnostics), memoryDiagnostics);
+	return std::make_unique<RhiDiagnosticsComposition>(std::move(timingDiagnostics), memoryDiagnostics);
 }

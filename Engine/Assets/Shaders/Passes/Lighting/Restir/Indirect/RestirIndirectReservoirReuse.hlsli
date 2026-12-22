@@ -25,7 +25,7 @@ namespace IndirectReservoir
 		}
 
 		const float4 previousSurface = previousSurfaceTexture.Load(int3(previousPixelCoord, 0));
-		const bool bPreviousSurfaceCompatible = AreSurfacesCompatible(surface, previousSurface);
+		const bool bPreviousSurfaceCompatible = RestirReservoirCommon::AreSurfacesCompatible(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance, previousSurface);
 		if (bPreviousSurfaceCompatible)
 		{
 			const float4 samplePayload = previousSamples.Load(int3(previousPixelCoord, 0));
@@ -60,8 +60,8 @@ namespace IndirectReservoir
 			}
 
 			const GBufferPathSurface neighborSurface = LoadGBufferPathSurface(uint2(neighborCoord));
-			const float4 packedNeighborSurface = PackSurface(neighborSurface);
-			if (!AreSurfacesCompatible(surface, packedNeighborSurface))
+			const float4 packedNeighborSurface = RestirReservoirCommon::PackSurface(neighborSurface.bValid, neighborSurface.GBuffer.NormalWorld, neighborSurface.ViewDistance);
+			if (!RestirReservoirCommon::AreSurfacesCompatible(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance, packedNeighborSurface))
 			{
 				continue;
 			}

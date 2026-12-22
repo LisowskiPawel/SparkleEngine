@@ -102,15 +102,21 @@ bool AssetResidency::BeginUpload(AssetGenerationHandle handle) noexcept
 	return true;
 }
 
-bool AssetResidency::RecordUploadSubmission(AssetGenerationHandle handle, RhiSubmissionToken completionToken) noexcept
+bool AssetResidency::RecordUploadSubmission(RhiSubmissionToken completionToken) noexcept
 {
-	auto* generation = FindMutable(handle);
-	if (!generation || !HasUploadReservation(generation->State) || !completionToken.IsValid())
+	for (AssetGenerationStatus& generation : m_generations)
 	{
-		return false;
+		const bool bUnsubmitted = generation.Completion.Values == RhiSubmissionState{}.Values;
+		if (!bUnsubmitted || !HasUploadReservation(generation.State))
+		{
+			continue;
+		}
+		if (!completionToken.IsValid())
+		{
+			return false;
+		}
+		generation.Completion.MarkUsed(completionToken);
 	}
-
-	generation->Completion.MarkUsed(completionToken);
 	return true;
 }
 

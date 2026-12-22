@@ -49,5 +49,5 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 
 	CurrentReservoirSampleTexture[pixelCoord] = IndirectReservoir::PackSample(reservoir);
 	CurrentReservoirWeightTexture[pixelCoord] = RestirReservoirCommon::PackWeights(reservoir.Weights);
-	CurrentReservoirSurfaceTexture[pixelCoord] = IndirectReservoir::PackSurface(surface);
+	CurrentReservoirSurfaceTexture[pixelCoord] = RestirReservoirCommon::PackSurface(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance);
 }

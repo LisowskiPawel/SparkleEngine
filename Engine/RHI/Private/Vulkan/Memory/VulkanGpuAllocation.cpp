@@ -78,12 +78,3 @@ VulkanGpuMemoryBlockRecord* GetVulkanGpuMemoryBlockRecord(RhiOwnedMemoryBlockHan
 {
 	return static_cast<VulkanGpuMemoryBlockRecord*>(handle.Value);
 }
-
-void SetVulkanMemoryBlockRecordDebugName(VulkanGpuMemoryBlockRecord& record, std::wstring_view debugName) noexcept
-{
-	record.DebugName = debugName;
-	if (record.Owner != nullptr)
-	{
-		record.Owner->SetMemoryBlockDebugName(record, debugName);
-	}
-}

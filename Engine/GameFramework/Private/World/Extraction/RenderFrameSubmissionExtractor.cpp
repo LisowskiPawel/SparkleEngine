@@ -26,14 +26,17 @@ namespace ECS
 		}
 		const std::optional<SceneSkyDesc> emptySky;
 		PublishSky(state ? state->m_skyEnvironment : emptySky, delta);
-		if (state)
+		if (delta.bResetScene)
 		{
-			if (delta.bResetScene)
+			delta.Materials = state ? state->m_resources.TakeRenderMaterials(sceneIdentity) : RenderMaterialTable{};
+			if (state)
 			{
-				delta.Materials = state->m_resources.TakeRenderMaterials(sceneIdentity);
 				delta.InstanceGroups = std::move(state->m_meshInstanceGroups);
 				delta.JointMatrixRanges = state->m_animationEvaluation.TakeJointMatrixRanges();
 			}
+		}
+		if (state)
+		{
 			CommitMeshPublication(*state, submission.Scene);
 		}
 		m_sequence = delta.SequenceNumber;

@@ -36,12 +36,26 @@ function(sparkle_validate_git_source dependency_name source_dir expected_revisio
     sparkle_require_dependency_files("${source_dir}" ${ARGN})
 endfunction()
 
+function(sparkle_require_owned_patch_path root path)
+    if (IS_SYMLINK "${root}")
+        message(FATAL_ERROR "Patched dependency directory is a link: '${root}'.")
+    endif ()
+    while (NOT path STREQUAL "")
+        if (IS_SYMLINK "${root}/${path}")
+            message(FATAL_ERROR "Patched dependency output is a link: '${root}/${path}'.")
+        endif ()
+        cmake_path(GET path PARENT_PATH path)
+    endwhile ()
+endfunction()
+
 # Patch only the named build inputs; preserve the shared checkout and unchanged output timestamps.
 function(sparkle_prepare_patched_dependency_files source_dir binary_dir patch_file out_directory)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${patch_file}")
     set(input_root "${binary_dir}/patched-input")
     set(output_root "${binary_dir}/patched-source")
     foreach(path IN LISTS ARGN)
+        sparkle_require_owned_patch_path("${binary_dir}" "patched-input/${path}")
+        sparkle_require_owned_patch_path("${binary_dir}" "patched-source/${path}")
         configure_file("${source_dir}/${path}" "${input_root}/${path}" COPYONLY)
     endforeach()
     execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${source_dir}" rev-parse --absolute-git-dir

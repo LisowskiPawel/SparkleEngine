@@ -72,7 +72,7 @@ bool RenderScene::ValidateDelta(const RenderSceneDelta& delta) const
 				return false;
 			}
 		}
-		return delta.MaterialUpdates.empty();
+		return delta.Materials.has_value() && delta.MaterialUpdates.empty();
 	}
 
 	const bool bHasSceneResources = delta.Materials || !delta.InstanceGroups.empty();

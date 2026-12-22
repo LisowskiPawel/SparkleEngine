@@ -59,6 +59,38 @@ namespace RestirReservoirCommon
 		return weights.Sum / max(weights.SampleCount * weights.Target, minimumTarget);
 	}
 
+	float AccumulateHistoryCount(inout ReservoirWeights weights, ReservoirWeights previous, float maxM)
+	{
+		if (previous.SampleCount <= 0.0f)
+		{
+			return 0.0f;
+		}
+		const float acceptedM = min(previous.SampleCount, maxM);
+		weights.SampleCount += acceptedM;
+		return acceptedM;
+	}
+
+	bool SelectReusedHistory(inout ReservoirWeights weights,
+	                         ReservoirWeights previous,
+	                         float acceptedM,
+	                         float target,
+	                         float minimumTarget,
+	                         bool bRejectSmallWeights,
+	                         float random)
+	{
+		if (target <= minimumTarget)
+		{
+			return false;
+		}
+		const float historyScale = acceptedM / previous.SampleCount;
+		const float sampleWeight = previous.Sum * historyScale * target / max(previous.Target, minimumTarget);
+		if (bRejectSmallWeights && sampleWeight <= minimumTarget)
+		{
+			return false;
+		}
+		return SelectWeightedCandidate(weights, sampleWeight, target, random);
+	}
+
 	uint BuildSeed(uint2 pixelCoord, uint tag)
 	{
 		uint seed = pixelCoord.x * 1973u;

@@ -1,12 +1,5 @@
-#include "PCH.h"
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
-#endif
-
 #include "D3D12/Memory/D3D12GpuAllocation.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
-
-#include <D3D12MemAlloc.h>
 
 D3D12GpuAllocationRecord::~D3D12GpuAllocationRecord() noexcept
 {
@@ -56,22 +49,6 @@ ID3D12Resource* GetD3D12Resource(RhiOwnedResourceHandle handle) noexcept
 	return record != nullptr ? record->Resource.Get() : nullptr;
 }
 
-void SetD3D12AllocationRecordDebugName(D3D12GpuAllocationRecord& record, std::wstring_view debugName) noexcept
-{
-	record.DebugName = debugName;
-	if (record.Resource != nullptr)
-	{
-		record.Resource->SetName(record.DebugName.c_str());
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		D3D12GpuCrash::Resource(record.Resource.Get());
-#endif
-	}
-	if (record.Allocation != nullptr)
-	{
-		record.Allocation->SetName(record.DebugName.c_str());
-	}
-}
-
 RhiOwnedMemoryBlockHandle MakeD3D12OwnedMemoryBlockHandle(std::unique_ptr<D3D12GpuHeapRecord> record) noexcept
 {
 	return RhiOwnedMemoryBlockHandle{record.release()};
@@ -85,10 +62,4 @@ std::unique_ptr<D3D12GpuHeapRecord> TakeD3D12OwnedMemoryBlockHandle(RhiOwnedMemo
 D3D12GpuHeapRecord* GetD3D12GpuHeapRecord(RhiOwnedMemoryBlockHandle handle) noexcept
 {
 	return static_cast<D3D12GpuHeapRecord*>(handle.Value);
-}
-
-ID3D12Heap* GetD3D12Heap(RhiOwnedMemoryBlockHandle handle) noexcept
-{
-	D3D12GpuHeapRecord* const record = GetD3D12GpuHeapRecord(handle);
-	return record != nullptr && record->Allocation != nullptr ? record->Allocation->GetHeap() : nullptr;
 }

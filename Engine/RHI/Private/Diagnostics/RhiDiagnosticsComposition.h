@@ -5,6 +5,5 @@
 #include <memory>
 
 std::unique_ptr<RenderDiagnostics> CreateRhiDiagnosticsComposition(
-	std::unique_ptr<RenderObjectDiagnostics> objectDiagnostics,
 	std::unique_ptr<RenderTimingDiagnostics> timingDiagnostics,
 	RenderMemoryDiagnostics& memoryDiagnostics);

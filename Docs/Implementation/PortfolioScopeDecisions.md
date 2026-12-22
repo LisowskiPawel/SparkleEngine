@@ -206,6 +206,8 @@ correlation. Open engine-written dumps in Nsight Graphics with the corresponding
 diagnostic toggle or the host's diagnostic startup flag, and use PIX/RenderDoc through supported capture selection.
 LA-15 and AP-07 retire Launcher incident observation, catalogs, presentation and automated recovery. The scene-ready
 handshake and native diagnostics remain required.
+Keep native object names with the backend owners that create command lists, heaps, allocations and acceleration
+structures. Preserve resource registration with Aftermath, validation messages and timestamp queries on both backends.
 
 The viewport screenshot request carries its [RHI readback](../../Engine/RHI/Public/Capture/RhiCaptureService.h)
 until the native submission finishes. Keep the staging resource and recording objects alive until completion, and
@@ -269,9 +271,9 @@ mutable rows, immutable Editor snapshots, render packets and GPU resources. Keep
 key them by cooked mesh resource. Retain the installed base material of each affected instance for undo and unmapped
 variants. Save the current selection as per-instance material overrides and publish edits through ordinary render
 deltas.
-Build the render submission from the settled game state. Capture an owning Editor view on the game thread when the
-Editor
-or level save needs it.
+Build the render submission from the settled game state. Capture an owning view on the game thread when the Editor or
+level save needs it. A reset to the loading state publishes an explicit empty material table and clears the previous
+texture references before the next scene can be installed.
 Trace the consumer through [RenderFrameSubmission](../../Engine/GameFramework/Public/Rendering/RenderFrameSubmission.h),
 the [render coordinator](../../Engine/Renderer/Private/Concurrency/Coordinator/RenderCoordinator.cpp)
 and [render-scene validation](../../Engine/Renderer/Private/Scene/RenderSceneValidation.cpp).
@@ -409,7 +411,7 @@ control, surface or asset as a separate scope decision.
 | LA-25 and CO-06              | Prefer direct Qt composition with the current appearance and actions. Verify the real host, tool and relocated workspace consumers before retiring earlier Core layout paths.                                                                                                |
 | AC-07, TX-05/06 and TS-03/04 | Use explicit catalog paths and prune optional input formats or catalog branches after checking retained consumers. Preserve source availability, manual acquisition errors, bounds and integrity checks.                                                                     |
 | CP-08/09                     | Maintain the public debug-info path and simplify redundant inspection/export routes with caller closure. Keep ABI checks, runtime reflection and symbol correlation.                                                                                                         |
-| TP-03/05                     | Retire unused enkiTS extensions and PTLAS-exclusive NVAPI edges only after proving last use. Validate parallel runtime and dependency staging.                                                                                                                               |
+| TP-03                        | Keep enkiTS native C++ startup rollback, pinned workers, task ranges and DLL staging. Prepare the pinned patch through the shared dependency materializer.                                                                                                                   |
 | BU-06 and DO-01–03           | These decisions remain open. Local style validation applies. Future feature work and case write-ups have their own acceptance.                                                                                                                                               |
 
 **Keep completed cuts closed.** Reference rendering and its export path, PTLAS, HDR display modes, vignette and

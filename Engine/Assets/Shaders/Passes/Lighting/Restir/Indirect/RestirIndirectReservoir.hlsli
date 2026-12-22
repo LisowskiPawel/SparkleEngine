@@ -26,16 +26,6 @@ namespace IndirectReservoir
 		RestirReservoirCommon::ReservoirWeights Weights;
 	};
 
-	float4 PackSurface(GBufferPathSurface surface)
-	{
-		return RestirReservoirCommon::PackSurface(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance);
-	}
-
-	bool AreSurfacesCompatible(GBufferPathSurface surface, float4 packedSurface)
-	{
-		return RestirReservoirCommon::AreSurfacesCompatible(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance, packedSurface);
-	}
-
 	Reservoir EmptyReservoir()
 	{
 		Reservoir reservoir = (Reservoir)0;
@@ -122,14 +112,7 @@ namespace IndirectReservoir
 	                      float maxM,
 	                      float random)
 	{
-		if (candidateReservoir.Weights.SampleCount <= 0.0f)
-		{
-			return false;
-		}
-
-		const float candidateM = candidateReservoir.Weights.SampleCount;
-		const float acceptedM = min(candidateM, maxM);
-		reservoir.Weights.SampleCount += acceptedM;
+		const float acceptedM = RestirReservoirCommon::AccumulateHistoryCount(reservoir.Weights, candidateReservoir.Weights, maxM);
 		if (!IsValid(candidateReservoir))
 		{
 			return false;
@@ -137,13 +120,8 @@ namespace IndirectReservoir
 
 		const PathLighting::Result replay = EvaluateCandidate(sceneTlas, surface, candidateReservoir.Selected, skyTexture, skySampler);
 		const float target = EvaluateTarget(replay);
-		if (target <= MinTarget)
-		{
-			return false;
-		}
-
-		const float sampleWeight = candidateReservoir.Weights.Sum * (acceptedM / candidateM) * target / max(candidateReservoir.Weights.Target, MinTarget);
-		const bool bSelected = RestirReservoirCommon::SelectWeightedCandidate(reservoir.Weights, sampleWeight, target, random);
+		const bool bRejectSmallWeights = false;
+		const bool bSelected = RestirReservoirCommon::SelectReusedHistory(reservoir.Weights, candidateReservoir.Weights, acceptedM, target, MinTarget, bRejectSmallWeights, random);
 		if (bSelected)
 		{
 			reservoir.Selected = candidateReservoir.Selected;

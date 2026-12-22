@@ -8,36 +8,20 @@
 
 RhiGpuDescriptorHandle FrameGraph::ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept
 {
-	const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_resourceRegistry.GetResource(handle).access;
-	assert(metadata.kind != FrameGraphResourceKind::BackBuffer);
-
-	assert(access.shaderResourceView);
-	return m_renderHardwareInterface.GetDescriptorService().GetResourceViewGpuHandle(access.shaderResourceView);
+	const auto& entry = m_resourceRegistry.GetResource(handle);
+	assert(entry.metadata.kind != FrameGraphResourceKind::BackBuffer);
+	assert(entry.access.shaderResourceView);
+	return m_renderHardwareInterface.GetDescriptorService().GetResourceViewGpuHandle(entry.access.shaderResourceView);
 }
 
 RhiResourceHandle FrameGraph::ResolveResource(FrameGraphResourceHandle handle) const noexcept
 {
-	const FrameGraphResourceMetadata& metadata = m_resourceRegistry.GetMetadata(handle);
-	const FrameGraphResourceAccess& access = m_resourceRegistry.GetResource(handle).access;
-
-	if (access.resource)
+	const auto& entry = m_resourceRegistry.GetResource(handle);
+	if (!entry.access.resource && entry.metadata.kind == FrameGraphResourceKind::BackBuffer)
 	{
-		return access.resource;
+		return m_renderHardwareInterface.GetPresentationService().GetBackBufferResource();
 	}
-
-	switch (metadata.kind)
-	{
-		case FrameGraphResourceKind::BackBuffer:
-			return m_renderHardwareInterface.GetPresentationService().GetBackBufferResource();
-		case FrameGraphResourceKind::DepthStencil:
-		case FrameGraphResourceKind::ColorRenderTarget:
-		case FrameGraphResourceKind::Buffer:
-			return access.resource;
-
-		default:
-			return {};
-	}
+	return entry.access.resource;
 }
 
 RhiResourceHandle FrameGraph::ResolveResource(FrameGraphTextureHandle handle) const noexcept

@@ -4,8 +4,7 @@ set(SPARKLE_ENKITS_REQUIRED_PATHS
         src/TaskScheduler.cpp)
 
 set(_sparkle_enkits_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/enkiTS-sparkle-runtime.patch")
-set(_sparkle_enkits_patch_hash 80606719cb9c877d4e56bedbb626eff2f0dae8654ff2816fb1485cdb0cbda0f5)
-sparkle_verify_pinned_file("${_sparkle_enkits_patch}" "${_sparkle_enkits_patch_hash}")
+sparkle_verify_pinned_file("${_sparkle_enkits_patch}" 02cb0408faf114f19d45fb459c02c76e22491a7b5453ae155952c958f66f4aad)
 
 sparkle_declare_git_dependency(enkits https://github.com/dougbinks/enkiTS.git
     ${SPARKLE_ENKITS_REVISION}
@@ -14,11 +13,12 @@ if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
     return()
 endif()
 
-include("${CMAKE_CURRENT_LIST_DIR}/RuntimeSource.cmake")
-
-string(SUBSTRING "${_sparkle_enkits_patch_hash}" 0 12 _patch_id)
-set(_source "${enkits_BINARY_DIR}/source-${_patch_id}")
-sparkle_prepare_enkits_source("${_source}")
+sparkle_prepare_patched_dependency_files("${enkits_SOURCE_DIR}" "${enkits_BINARY_DIR}" "${_sparkle_enkits_patch}"
+        _source ${SPARKLE_ENKITS_REQUIRED_PATHS})
+sparkle_verify_pinned_file("${_source}/src/TaskScheduler.cpp" 0840fd001a3525357709ba924de1c2362ecfd1e310cb35abcadc6638c2c377d3)
+foreach (path IN LISTS SPARKLE_ENKITS_REQUIRED_PATHS)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_source}/${path}")
+endforeach ()
 
 set(ENKITS_BUILD_C_INTERFACE OFF)
 set(ENKITS_BUILD_SHARED ON)

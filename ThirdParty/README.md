@@ -24,19 +24,19 @@ Engine/tool `Private` folders own semantic adapters and runtime lifetime. Their 
 installed SDKs and stage the payload they consume. The [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMakeLists.txt)
 uses pinned ShaderMake and DXC for its DXIL and SPIR-V outputs.
 
-| Consumer or capability                  | Dependency recipes                                                                                                                                                               |
-|-----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Core logging, JSON and math  | [spdlog](spdlog/Dependency.cmake), [nlohmann/json](nlohmann_json/Dependency.cmake), [DirectXMath](directxmath/Dependency.cmake) |
-| Host/tool command lines                 | [CLI11](cli11/Dependency.cmake)                                                                                                                                                  |
-| Task execution                          | [enkiTS target composition](enkits/Dependency.cmake), [qualified source materialization/admission](enkits/RuntimeSource.cmake)                                                   |
-| Platform windows/input                  | [SDL3](sdl3/Dependency.cmake)                                                                                                                                                    |
-| Editor and runtime UI                   | [ImGui](imgui/Dependency.cmake), selected [graphics backends](imgui/Backends.cmake)                                                                                              |
-| Source import                           | [cgltf](cgltf/Dependency.cmake), [Assimp](assimp/Dependency.cmake), [MikkTSpace](mikktspace/Dependency.cmake)                                                                    |
-| Texture processing and compression      | [DirectXTex](directxtex/Dependency.cmake), [stb](stb/Dependency.cmake), [TinyEXR](tinyexr/Dependency.cmake), [zlib](zlib/Dependency.cmake)                                       |
-| Animation runtime and offline builders  | [ozz-animation](ozz_animation/Dependency.cmake)                                                                                                                                  |
-| Shader tools                            | [ShaderMake](shadermake/Dependency.cmake), [SPIRV-Reflect](spirv-reflect/Dependency.cmake)                                                                                       |
-| D3D12/Vulkan allocation and API helpers | [D3D12MA](d3d12ma/Dependency.cmake), [VMA](vma/Dependency.cmake), [D3DX12](D3DX12/Dependency.cmake)                                                                              |
-| Renderer image providers                | [Streamline](nvidia-streamline/Dependency.cmake)                                                                                                                                 |
-| Native capture/markers                  | [WinPixEventRuntime](winpixeventruntime/Dependency.cmake)                                                                                                                        |
+| Consumer or capability                  | Dependency recipes                                                                                                                         |
+|-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| Core logging, JSON and math             | [spdlog](spdlog/Dependency.cmake), [nlohmann/json](nlohmann_json/Dependency.cmake), [DirectXMath](directxmath/Dependency.cmake)            |
+| Host/tool command lines                 | [CLI11](cli11/Dependency.cmake)                                                                                                            |
+| Task execution                          | [enkiTS target composition](enkits/Dependency.cmake), [shared patch materialization](../CMake/Dependencies/DependencyCache.cmake)          |
+| Platform windows/input                  | [SDL3](sdl3/Dependency.cmake)                                                                                                              |
+| Editor and runtime UI                   | [ImGui](imgui/Dependency.cmake), selected [graphics backends](imgui/Backends.cmake)                                                        |
+| Source import                           | [cgltf](cgltf/Dependency.cmake), [Assimp](assimp/Dependency.cmake), [MikkTSpace](mikktspace/Dependency.cmake)                              |
+| Texture processing and compression      | [DirectXTex](directxtex/Dependency.cmake), [stb](stb/Dependency.cmake), [TinyEXR](tinyexr/Dependency.cmake), [zlib](zlib/Dependency.cmake) |
+| Animation runtime and offline builders  | [ozz-animation](ozz_animation/Dependency.cmake)                                                                                            |
+| Shader tools                            | [ShaderMake](shadermake/Dependency.cmake), [SPIRV-Reflect](spirv-reflect/Dependency.cmake)                                                 |
+| D3D12/Vulkan allocation and API helpers | [D3D12MA](d3d12ma/Dependency.cmake), [VMA](vma/Dependency.cmake), [D3DX12](D3DX12/Dependency.cmake)                                        |
+| Renderer image providers                | [Streamline](nvidia-streamline/Dependency.cmake)                                                                                           |
+| Native capture/markers                  | [WinPixEventRuntime](winpixeventruntime/Dependency.cmake)                                                                                  |
 
 Update an integration through its recipe and actual consumers. Preserve its source/patch identity, ABI, notices and runtime closure; remove it with the last consumer. Bindings and patches remain first-party maintenance wherever placed. Pins stay in executable declarations rather than a second version catalogue.

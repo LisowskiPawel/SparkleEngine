@@ -2,12 +2,10 @@
 
 #include "../Commands/RhiQueue.h"
 #include "../Memory/RhiMemoryDiagnostics.h"
-#include "../Resources/RhiResourceHandles.h"
 #include "../RHIAPI.h"
 
 #include <cstdint>
 #include <string>
-#include <string_view>
 
 class RenderCommandList;
 
@@ -53,25 +51,6 @@ struct RhiDiagnosticMessage
 	std::string Text = {};
 };
 
-class SPARKLE_RHI_API RenderObjectDiagnostics
-{
-public:
-	virtual ~RenderObjectDiagnostics() noexcept = default;
-
-	RenderObjectDiagnostics(const RenderObjectDiagnostics&) = delete;
-	RenderObjectDiagnostics& operator=(const RenderObjectDiagnostics&) = delete;
-	RenderObjectDiagnostics(RenderObjectDiagnostics&&) = delete;
-	RenderObjectDiagnostics& operator=(RenderObjectDiagnostics&&) = delete;
-
-	virtual void SetDebugName(const RenderCommandList& commandList, std::wstring_view debugName) noexcept = 0;
-	virtual void SetDebugName(RhiResourceHandle resource, std::wstring_view debugName) noexcept = 0;
-	virtual void SetDebugName(RhiOwnedMemoryBlockHandle memoryBlock, std::wstring_view debugName) noexcept = 0;
-	virtual void SetDebugName(RhiOwnedResourceHandle resource, std::wstring_view debugName) noexcept = 0;
-
-protected:
-	RenderObjectDiagnostics() noexcept = default;
-};
-
 class SPARKLE_RHI_API RenderTimingDiagnostics
 {
 public:
@@ -105,8 +84,6 @@ public:
 	RenderDiagnostics& operator=(RenderDiagnostics&&) = delete;
 
 	virtual bool RequiresBaselineScopes() const noexcept = 0;
-	virtual RenderObjectDiagnostics& GetObjectDiagnostics() noexcept = 0;
-	virtual const RenderObjectDiagnostics& GetObjectDiagnostics() const noexcept = 0;
 	virtual RenderTimingDiagnostics* GetTimingDiagnostics() noexcept = 0;
 	virtual const RenderTimingDiagnostics* GetTimingDiagnostics() const noexcept = 0;
 	virtual RenderMemoryDiagnostics* GetMemoryDiagnostics() noexcept = 0;
