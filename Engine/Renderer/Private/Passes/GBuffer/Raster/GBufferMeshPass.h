@@ -34,26 +34,10 @@ struct GBufferShaderParameters final
 	static void Describe(ShaderParameterStructBuilder<GBufferShaderParameters>& builder);
 };
 
-struct GBufferGraphParameters final
-{
-	ShaderRenderTarget BaseColor;
-	ShaderRenderTarget WorldNormal;
-	ShaderRenderTarget WorldTangent;
-	ShaderRenderTarget Material;
-	ShaderRenderTarget Emissive;
-	ShaderRenderTarget Subsurface;
-	ShaderRenderTarget MotionVector;
-	ShaderRenderTarget InstanceIdentity;
-	ShaderDepthTarget DeviceZ;
-	GBufferShaderParameters Shader;
-
-	static void Describe(ShaderParameterStructBuilder<GBufferGraphParameters>& builder);
-};
-
 class GBufferMeshPass final
 {
 public:
-	using Parameters = GBufferGraphParameters;
+	using Parameters = GBufferShaderParameters;
 
 	using ParameterInstance = TypedPassParameterInstance<Parameters>;
 
@@ -66,10 +50,8 @@ public:
 	void Draw(PassCommandContext& context, ParameterInstance& parameters);
 
 private:
-	using DrawParameters = GBufferShaderParameters;
 
-	using DrawParameterMetadata = ShaderParameterStructMetadata<DrawParameters>;
-	using DrawParameterInstance = TypedPassParameterInstance<DrawParameters>;
+	using DrawParameterInstance = ParameterInstance;
 
 	struct PreparedDraw final
 	{

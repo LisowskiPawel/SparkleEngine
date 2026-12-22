@@ -20,10 +20,6 @@ struct ParameterLayoutEntry final
 
 static std::uint32_t Category(const PassParameterDesc& parameter) noexcept
 {
-	if (parameter.Kind == ShaderParameterSemanticKind::RenderTarget || parameter.Kind == ShaderParameterSemanticKind::DepthTarget)
-	{
-		return 0;
-	}
 	return parameter.Kind == ShaderParameterSemanticKind::SamplerSet ? 2u : 1u;
 }
 

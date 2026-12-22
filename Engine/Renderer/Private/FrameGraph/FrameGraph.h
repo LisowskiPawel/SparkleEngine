@@ -118,7 +118,7 @@ public:
 	RhiResourceHandle ResolveResource(FrameGraphTextureHandle handle) const noexcept;
 	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphTextureHandle handle) const noexcept;
 
-	FrameGraphRasterPass BuildRasterPass(const PassParameterSet& parameters, const RasterPassRenderState& renderState) const;
+	void ValidateRasterAttachments(FrameGraphRasterPass& pass, const RasterPassRenderState& renderState) const;
 
 private:
 	using PassPreparationCallback = std::function<void()>;

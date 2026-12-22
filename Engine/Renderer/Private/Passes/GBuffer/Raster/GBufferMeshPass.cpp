@@ -22,20 +22,6 @@ void GBufferShaderParameters::Describe(ShaderParameterStructBuilder<GBufferShade
 	builder.Include(&GBufferShaderParameters::Pixel, ShaderStageVisibility::Pixel);
 }
 
-void GBufferGraphParameters::Describe(ShaderParameterStructBuilder<GBufferGraphParameters>& builder)
-{
-	builder.RenderTarget("BaseColor", &GBufferGraphParameters::BaseColor, ShaderStageVisibility::AllGraphics);
-	builder.RenderTarget("WorldNormal", &GBufferGraphParameters::WorldNormal, ShaderStageVisibility::AllGraphics);
-	builder.RenderTarget("WorldTangent", &GBufferGraphParameters::WorldTangent, ShaderStageVisibility::AllGraphics);
-	builder.RenderTarget("Material", &GBufferGraphParameters::Material, ShaderStageVisibility::AllGraphics);
-	builder.RenderTarget("Emissive", &GBufferGraphParameters::Emissive, ShaderStageVisibility::AllGraphics);
-	builder.RenderTarget("Subsurface", &GBufferGraphParameters::Subsurface, ShaderStageVisibility::AllGraphics);
-	builder.RenderTarget("MotionVector", &GBufferGraphParameters::MotionVector, ShaderStageVisibility::AllGraphics);
-	builder.RenderTarget("InstanceIdentity", &GBufferGraphParameters::InstanceIdentity, ShaderStageVisibility::AllGraphics);
-	builder.DepthTarget("DeviceZ", &GBufferGraphParameters::DeviceZ, ShaderStageVisibility::AllGraphics);
-	builder.Include(&GBufferGraphParameters::Shader);
-}
-
 GBufferMeshPass::GBufferMeshPass(GpuMeshCache& gpuMeshCache, const PreparedRenderScene& scene, const RenderView& view) noexcept :
 	m_gpuMeshCache(gpuMeshCache),
 	m_scene(scene),
@@ -51,8 +37,8 @@ void GBufferMeshPass::PrepareRasterPass(RenderCommandList& commandList) const
 
 void GBufferMeshPass::ConfigureDrawParameters(const Parameters& passParameters, std::uint32_t firstInstance, DrawParameterInstance& drawParameters)
 {
-	drawParameters->Vertex = passParameters.Shader.Vertex;
-	drawParameters->Pixel = passParameters.Shader.Pixel;
+	drawParameters->Vertex = passParameters.Vertex;
+	drawParameters->Pixel = passParameters.Pixel;
 	drawParameters->Vertex.FirstInstance = firstInstance;
 }
 
@@ -90,7 +76,7 @@ void GBufferMeshPass::DrawBatch(
 void GBufferMeshPass::Draw(PassCommandContext& context, ParameterInstance& parameters)
 {
 	const Parameters& passParameters = parameters.GetFields();
-	static const auto metadata = ShaderParameterStructBuilder<DrawParameters>::BuildMetadata("GBuffer.Draw");
+	static const auto metadata = ShaderParameterStructBuilder<Parameters>::BuildMetadata("GBuffer.Draw");
 	DrawParameterInstance drawParameters(metadata);
 	for (const PreparedDraw& draw : m_preparedDraws)
 	{

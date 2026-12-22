@@ -49,25 +49,6 @@ bool PassParameterSet::SetResource(std::uint32_t index, FrameGraphResourceHandle
 	return true;
 }
 
-bool PassParameterSet::SetAttachment(std::uint32_t index, FrameGraphAttachmentBinding binding)
-{
-	const PassParameterDesc* parameter = GetParameter(index);
-	if (parameter == nullptr || parameter->ResourceDomain != ShaderParameterResourceDomain::Texture)
-	{
-		return false;
-	}
-
-	const bool bAttachment = parameter->Kind == ShaderParameterSemanticKind::RenderTarget || parameter->Kind == ShaderParameterSemanticKind::DepthTarget;
-	if (!bAttachment || !binding.Handle.IsValid())
-	{
-		m_bindings[index].m_value.emplace<UnboundGraphParameter>();
-		return false;
-	}
-
-	m_bindings[index].m_value = binding;
-	return true;
-}
-
 bool PassParameterSet::SetShaderResourceView(std::uint32_t index, RhiDescriptorTableBinding descriptorTable)
 {
 	return SetReadOnlyDescriptorTable(index, {.Table = descriptorTable});

@@ -124,14 +124,6 @@ template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::di
 	::ShaderAccelerationStructure Name{};             \
 	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::AccelerationStructure, ::CookedShaderResourceDimension::Unknown, 0u, 0u)
 
-#define SHADER_PARAMETER_RENDER_TARGET(Name) \
-	::ShaderRenderTarget Name{};             \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::AllGraphics);
-
-#define SHADER_PARAMETER_DEPTH_TARGET(Name) \
-	::ShaderDepthTarget Name{};             \
-	SPARKLE_REGISTER_GRAPH_SHADER_PARAMETER(Name, ::ShaderStageVisibility::AllGraphics);
-
 #define END_SHADER_PARAMETER_STRUCT() \
 	}                                 \
 	;

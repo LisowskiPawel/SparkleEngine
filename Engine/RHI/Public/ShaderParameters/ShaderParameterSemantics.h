@@ -9,9 +9,7 @@ enum class ShaderParameterSemanticKind : std::uint8_t
 	ReadBuffer,
 	RWTexture,
 	RWBuffer,
-	RenderTarget,
-	DepthTarget,
-	UniformData,
+	UniformData = 6, // Preserve the cooked shader parameter signature.
 	SamplerSet,
 	AccelerationStructure,
 };
@@ -47,14 +45,6 @@ struct RWTexture
 };
 
 struct RWBuffer
-{
-};
-
-struct RenderTarget
-{
-};
-
-struct DepthTarget
 {
 };
 
@@ -104,20 +94,6 @@ template <> struct ShaderParameterSemanticTraits<RWBuffer>
 	static constexpr ShaderParameterAccess Access = ShaderParameterAccess::ReadWrite;
 };
 
-template <> struct ShaderParameterSemanticTraits<RenderTarget>
-{
-	static constexpr ShaderParameterSemanticKind Kind = ShaderParameterSemanticKind::RenderTarget;
-	static constexpr ShaderParameterResourceDomain ResourceDomain = ShaderParameterResourceDomain::Texture;
-	static constexpr ShaderParameterAccess Access = ShaderParameterAccess::Write;
-};
-
-template <> struct ShaderParameterSemanticTraits<DepthTarget>
-{
-	static constexpr ShaderParameterSemanticKind Kind = ShaderParameterSemanticKind::DepthTarget;
-	static constexpr ShaderParameterResourceDomain ResourceDomain = ShaderParameterResourceDomain::Texture;
-	static constexpr ShaderParameterAccess Access = ShaderParameterAccess::Write;
-};
-
 template <> struct ShaderParameterSemanticTraits<SamplerSet>
 {
 	static constexpr ShaderParameterSemanticKind Kind = ShaderParameterSemanticKind::SamplerSet;
@@ -157,14 +133,6 @@ template <> struct IsShaderParameterSemantic<RWTexture> : std::true_type
 };
 
 template <> struct IsShaderParameterSemantic<RWBuffer> : std::true_type
-{
-};
-
-template <> struct IsShaderParameterSemantic<RenderTarget> : std::true_type
-{
-};
-
-template <> struct IsShaderParameterSemantic<DepthTarget> : std::true_type
 {
 };
 

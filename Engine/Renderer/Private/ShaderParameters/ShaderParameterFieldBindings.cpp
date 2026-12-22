@@ -27,13 +27,3 @@ bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, con
 {
 	return parameterSet.SetAccelerationStructure(index, field.GetHandle());
 }
-
-bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderRenderTarget& field)
-{
-	return parameterSet.SetAttachment(index, field.GetBinding());
-}
-
-bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderDepthTarget& field)
-{
-	return parameterSet.SetAttachment(index, field.GetBinding());
-}

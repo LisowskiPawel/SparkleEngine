@@ -3,7 +3,6 @@
 #include "../../../RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "../../../RHI/Public/ShaderParameters/PassParameterLayout.h"
 #include "../FrameGraph/FrameGraphAccelerationStructureHandle.h"
-#include "../FrameGraph/FrameGraphAttachment.h"
 #include "../FrameGraph/FrameGraphBufferHandle.h"
 #include "Renderer/Public/RendererAPI.h"
 
@@ -35,7 +34,6 @@ using PassParameterBindingValue = std::variant<
     std::monostate,
     UnboundGraphParameter,
     FrameGraphResourceHandle,
-    FrameGraphAttachmentBinding,
     PassParameterDescriptorTableBindingData,
     FrameGraphAccelerationStructureHandle,
     PassParameterUniformBindingData>;
@@ -48,14 +46,11 @@ struct SPARKLE_RENDERER_API PassParameterBinding
 
 	const FrameGraphResourceHandle* AsResource() const noexcept { return std::get_if<FrameGraphResourceHandle>(&m_value); }
 
-	const FrameGraphAttachmentBinding* AsAttachment() const noexcept { return std::get_if<FrameGraphAttachmentBinding>(&m_value); }
-
 	const PassParameterDescriptorTableBindingData* AsDescriptorTableData() const noexcept { return std::get_if<PassParameterDescriptorTableBindingData>(&m_value); }
 
 	const FrameGraphAccelerationStructureHandle* AsAccelerationStructureHandle() const noexcept { return std::get_if<FrameGraphAccelerationStructureHandle>(&m_value); }
 
 	const PassParameterUniformBindingData* AsUniformData() const noexcept { return std::get_if<PassParameterUniformBindingData>(&m_value); }
-
 
 private:
 	friend class PassParameterSet;
@@ -79,7 +74,6 @@ public:
 	const PassParameterBinding* GetBinding(std::uint32_t index) const noexcept;
 
 	bool SetResource(std::uint32_t index, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain);
-	bool SetAttachment(std::uint32_t index, FrameGraphAttachmentBinding binding);
 	bool SetShaderResourceView(std::uint32_t index, RhiDescriptorTableBinding descriptorTable);
 	bool SetShaderResourceView(std::uint32_t index, RhiGpuDescriptorHandle descriptorTable);
 	bool SetAccelerationStructure(std::uint32_t index, FrameGraphAccelerationStructureHandle handle);

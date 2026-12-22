@@ -139,16 +139,6 @@ public:
 		return AddField<typename TField::Semantic>(name, member, visibility);
 	}
 
-	template <typename TField> std::uint32_t RenderTarget(const char* name, TField TParameters::* member, ShaderStageVisibility visibility = ShaderStageVisibility::AllGraphics)
-	{
-		return AddField<::RenderTarget>(name, member, visibility);
-	}
-
-	template <typename TField> std::uint32_t DepthTarget(const char* name, TField TParameters::* member, ShaderStageVisibility visibility = ShaderStageVisibility::AllGraphics)
-	{
-		return AddField<::DepthTarget>(name, member, visibility);
-	}
-
 	template <typename TNestedParameters> void Include(TNestedParameters TParameters::* member, ShaderStageVisibility visibility = ShaderStageVisibility::None)
 	{
 		static const ShaderParameterStructMetadata<TNestedParameters> nestedMetadata = ShaderParameterStructBuilder<TNestedParameters>::BuildMetadata("NestedShaderParameters");

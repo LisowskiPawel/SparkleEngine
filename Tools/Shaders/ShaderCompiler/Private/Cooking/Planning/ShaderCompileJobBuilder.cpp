@@ -30,10 +30,7 @@ ShaderCompileJobBuilder::ShaderCompileJobBuilder(ShaderCookPipelinePlan& plan)
 	{
 		for (const PassParameterDesc& parameter : shader.parameterLayout.GetParameters())
 		{
-			if (parameter.Kind != ShaderParameterSemanticKind::RenderTarget && parameter.Kind != ShaderParameterSemanticKind::DepthTarget)
-			{
-				m_descriptorBindings.push_back(&parameter);
-			}
+			m_descriptorBindings.push_back(&parameter);
 		}
 	}
 
@@ -121,11 +118,6 @@ std::vector<ShaderDescriptorBindingRemap> ShaderCompileJobBuilder::BuildDescript
 	std::vector<ShaderDescriptorBindingRemap> remaps;
 	for (const PassParameterDesc& parameter : shader.parameterLayout.GetParameters())
 	{
-		if (parameter.Kind == ShaderParameterSemanticKind::RenderTarget || parameter.Kind == ShaderParameterSemanticKind::DepthTarget)
-		{
-			continue;
-		}
-
 		const auto identity = GetDescriptorBindingIdentity(&parameter);
 		const auto found = std::ranges::lower_bound(m_descriptorBindings, identity, {}, GetDescriptorBindingIdentity);
 		if (found == m_descriptorBindings.end() || GetDescriptorBindingIdentity(*found) != identity)

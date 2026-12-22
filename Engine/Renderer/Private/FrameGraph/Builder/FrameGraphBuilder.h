@@ -26,13 +26,6 @@ class FrameGraphBuilder final
 public:
 	FrameGraphBuilder(FrameGraph& frameGraph, const RenderPassRuntimeCache& renderPassRuntimeCache) noexcept;
 
-	template <typename TVertexShader, typename TPixelShader, typename TParameters, typename TDrawCollaborator>
-	void Draw(TypedPassParameterInstance<TParameters>& parameters, const RasterPassRenderState& renderState, TDrawCollaborator drawCollaborator)
-	{
-		const ShaderRegistrationDesc& shader = GlobalShader<TPixelShader>::GetRegistration();
-		Draw<TVertexShader, TPixelShader>(shader.ShaderName, parameters, renderState, std::move(drawCollaborator));
-	}
-
 	void AddPass(
 		std::string_view name,
 		EFrameGraphPassKind kind,
@@ -40,20 +33,20 @@ public:
 		FrameGraph::ExecuteCallback execute,
 		EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics);
 
-	template <typename TVertexShader, typename TPixelShader, typename TParameters, typename TDrawCollaborator>
-	void Draw(std::string_view label, TypedPassParameterInstance<TParameters>& parameters, const RasterPassRenderState& renderState, TDrawCollaborator drawCollaborator)
+	template <typename TParameters, typename TDrawCollaborator>
+	void DrawRaster(std::string_view label, FrameGraphRasterPass attachments, TypedPassParameterInstance<TParameters>& parameters,
+	    const RasterPassRenderState& renderState, TDrawCollaborator drawCollaborator)
 	{
-		auto passState = std::make_shared<RasterPassState<TDrawCollaborator>>(RasterPassState<TDrawCollaborator>{.Draw = std::move(drawCollaborator)});
+		auto passState = std::make_shared<RasterPassState<TDrawCollaborator>>(RasterPassState<TDrawCollaborator>{.Pass = attachments, .Draw = std::move(drawCollaborator)});
 		auto* parameterInstance = &parameters;
-		auto* frameGraph = &m_frameGraph;
 		auto* runtimeCache = &m_renderPassRuntimeCache;
 		const FrameGraphPassIndex passIndex = static_cast<FrameGraphPassIndex>(m_frameGraph.m_passes.size());
 
 		m_frameGraph.m_passPreparations.emplace_back(
 			passIndex,
-			[parameterInstance, frameGraph, runtimeCache, renderState, passState]()
+			[frameGraph = &m_frameGraph, runtimeCache, renderState, passState]
 			{
-				passState->Pass = frameGraph->BuildRasterPass(parameterInstance->GetPassParameterSet(), renderState);
+				frameGraph->ValidateRasterAttachments(passState->Pass, renderState);
 				passState->Draw.MaterializePipelines(*runtimeCache, renderState, passState->Pass.Compatibility);
 			});
 
@@ -61,7 +54,11 @@ public:
 			label,
 			EFrameGraphPassKind::Raster,
 			EFrameGraphQueuePreference::Graphics,
-			[parameterInstance](PassResourceBuilder& builder) { builder.DeclareParameterUsages(parameterInstance->GetPassParameterSet()); },
+			[parameterInstance, passState](PassResourceBuilder& builder)
+			{
+				builder.DeclareRasterAttachments(passState->Pass);
+				builder.DeclareParameterUsages(parameterInstance->GetPassParameterSet());
+			},
 			[passState, parameterInstance](PassCommandContext& context)
 			{
 				RenderCommandList& commandList = context.Commands.GetRenderCommandList();
@@ -156,8 +153,6 @@ public:
 	FrameGraphAccelerationStructureHandle ReservePersistentAccelerationStructure(std::string_view name, ResourceState initialState = ResourceState::RayTracingAccelerationStructure) noexcept;
 	void ExportTexture(FrameGraphTextureHandle handle, std::string_view name) noexcept;
 
-	ShaderRenderTarget CreateRenderTarget(FrameGraphTextureHandle handle, FrameGraphAttachmentLoadAction load, FrameGraphAttachmentStoreAction store) const noexcept;
-	ShaderDepthTarget CreateDepthTarget(FrameGraphTextureHandle handle, FrameGraphAttachmentLoadAction load, FrameGraphAttachmentStoreAction store, FrameGraphDepthStencilAccess access) const noexcept;
 
 private:
 	// Preparation and recording share one collaborator and its compiled attachments.

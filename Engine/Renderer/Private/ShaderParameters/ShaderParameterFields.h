@@ -2,7 +2,7 @@
 
 #include "PassParameterSet.h"
 #include "../FrameGraph/FrameGraphAccelerationStructureHandle.h"
-#include "../FrameGraph/FrameGraphAttachment.h"
+#include "../FrameGraph/FrameGraphTextureHandle.h"
 #include "Renderer/Public/RendererAPI.h"
 
 #include <cstdint>
@@ -96,46 +96,6 @@ public:
 	using Base::operator=;
 };
 
-class ShaderRenderTarget final
-{
-public:
-	using Semantic = RenderTarget;
-	static constexpr std::uint32_t FieldArrayCount = 1;
-
-	ShaderRenderTarget& operator=(FrameGraphAttachmentBinding binding) noexcept
-	{
-		m_binding = binding;
-		return *this;
-	}
-
-	const FrameGraphTextureHandle& operator[](std::size_t) const noexcept { return m_binding.Handle; }
-
-	const FrameGraphAttachmentBinding& GetBinding() const noexcept { return m_binding; }
-
-private:
-	FrameGraphAttachmentBinding m_binding = {};
-};
-
-class ShaderDepthTarget final
-{
-public:
-	using Semantic = DepthTarget;
-	static constexpr std::uint32_t FieldArrayCount = 1;
-
-	ShaderDepthTarget& operator=(FrameGraphAttachmentBinding binding) noexcept
-	{
-		m_binding = binding;
-		return *this;
-	}
-
-	const FrameGraphTextureHandle& operator[](std::size_t) const noexcept { return m_binding.Handle; }
-
-	const FrameGraphAttachmentBinding& GetBinding() const noexcept { return m_binding; }
-
-private:
-	FrameGraphAttachmentBinding m_binding = {};
-};
-
 template <typename TValue = void> class ShaderBuffer final : public ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>
 {
 public:
@@ -211,8 +171,6 @@ SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std
 
 SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderAccelerationStructure& field);
 
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderRenderTarget& field);
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderDepthTarget& field);
 
 template <typename TValue> bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderUniform<TValue>& field)
 {

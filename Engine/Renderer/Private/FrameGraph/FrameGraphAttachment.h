@@ -3,6 +3,7 @@
 #include "FrameGraphTextureHandle.h"
 
 #include <cstdint>
+#include <string_view>
 
 enum class FrameGraphAttachmentLoadAction : std::uint8_t
 {
@@ -28,4 +29,5 @@ struct FrameGraphAttachmentBinding final
 	FrameGraphAttachmentLoadAction Load = FrameGraphAttachmentLoadAction::Load;
 	FrameGraphAttachmentStoreAction Store = FrameGraphAttachmentStoreAction::Store;
 	FrameGraphDepthStencilAccess DepthStencilAccess = FrameGraphDepthStencilAccess::ReadWrite;
+	std::string_view Label;
 };

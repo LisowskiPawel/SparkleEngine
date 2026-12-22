@@ -13,10 +13,6 @@ static ResourceUsage GetFrameGraphUsage(const PassParameterDesc& parameter) noex
 		case ShaderParameterSemanticKind::RWTexture:
 		case ShaderParameterSemanticKind::RWBuffer:
 			return ResourceUsage::UnorderedAccess;
-		case ShaderParameterSemanticKind::RenderTarget:
-			return ResourceUsage::RenderTarget;
-		case ShaderParameterSemanticKind::DepthTarget:
-			return ResourceUsage::DepthWrite;
 		case ShaderParameterSemanticKind::AccelerationStructure:
 			return ResourceUsage::AccelerationStructureRead;
 		case ShaderParameterSemanticKind::UniformData:
@@ -39,13 +35,7 @@ void PassResourceBuilder::DeclareParameterUsages(const PassParameterSet& paramet
 		{
 			parameterSet.ReportInvalidBindings(layout.GetDebugName().c_str());
 		}
-		if (const auto* attachment = binding.AsAttachment())
-		{
-			const auto usage = GetFrameGraphUsage(parameter);
-			const bool bReadOnlyDepth = usage == ResourceUsage::DepthWrite && attachment->DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly;
-			DeclareUsage(attachment->Handle.GetResourceHandle(), bReadOnlyDepth ? ResourceUsage::DepthRead : usage, parameter.Name);
-		}
-		else if (const auto* accelerationStructure = binding.AsAccelerationStructureHandle())
+		if (const auto* accelerationStructure = binding.AsAccelerationStructureHandle())
 		{
 			DeclareUsage(accelerationStructure->GetResourceHandle(), ResourceUsage::AccelerationStructureRead, parameter.Name);
 		}

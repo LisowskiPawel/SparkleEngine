@@ -54,21 +54,6 @@ void FrameGraphBuilder::ExportTexture(FrameGraphTextureHandle handle, std::strin
 	m_frameGraph.ExportTexture(handle, name);
 }
 
-ShaderRenderTarget FrameGraphBuilder::CreateRenderTarget(FrameGraphTextureHandle handle, FrameGraphAttachmentLoadAction load, FrameGraphAttachmentStoreAction store) const noexcept
-{
-	ShaderRenderTarget result;
-	result = FrameGraphAttachmentBinding{.Handle = handle, .Load = load, .Store = store};
-	return result;
-}
-
-ShaderDepthTarget FrameGraphBuilder::CreateDepthTarget(FrameGraphTextureHandle handle, FrameGraphAttachmentLoadAction load, FrameGraphAttachmentStoreAction store, FrameGraphDepthStencilAccess access)
-const noexcept
-{
-	ShaderDepthTarget result;
-	result = FrameGraphAttachmentBinding{.Handle = handle, .Load = load, .Store = store, .DepthStencilAccess = access};
-	return result;
-}
-
 std::string FrameGraphBuilder::BuildRayTracingShaderTableKey(std::string_view label, const RayTracingPassPipelineRuntime& runtime, std::uint64_t recordLayoutGeneration)
 {
 	const std::string pipelineIdentity = std::to_string(reinterpret_cast<std::uintptr_t>(&runtime.Pipeline));

@@ -91,9 +91,6 @@ static std::optional<CompiledBindingType> ResolveCompiledBindingType(ShaderParam
 			return CompiledBindingType::ReadWriteResourceTable;
 		case ShaderParameterSemanticKind::SamplerSet:
 			return CompiledBindingType::ImmutableSampler;
-		case ShaderParameterSemanticKind::RenderTarget:
-		case ShaderParameterSemanticKind::DepthTarget:
-			return std::nullopt;
 		default:
 			assert(false);
 			return std::nullopt;

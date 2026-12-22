@@ -4,23 +4,12 @@
 #include "Pipeline/RasterPassRenderState.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 
-static const FrameGraphAttachmentBinding& ResolveRasterAttachmentBinding(const PassParameterSet& parameters, std::uint32_t parameterIndex)
+static const FrameGraphTextureDesc& ResolveRasterAttachmentDescription(const FrameGraphResourceRegistry& resources, const FrameGraphAttachmentBinding& attachment)
 {
-	const PassParameterBinding* const binding = parameters.GetBinding(parameterIndex);
-	const FrameGraphAttachmentBinding* const attachment = binding != nullptr ? binding->AsAttachment() : nullptr;
-	if (attachment == nullptr)
-	{
-		throw Diagnostics::Error("Raster pass attachment is not fully declared through the graph.");
-	}
-	if (attachment->Store == FrameGraphAttachmentStoreAction::Discard)
+	if (attachment.Store == FrameGraphAttachmentStoreAction::Discard)
 	{
 		throw Diagnostics::Error("Raster attachment discard is not supported by the current graph execution contract.");
 	}
-	return *attachment;
-}
-
-static const FrameGraphTextureDesc& ResolveRasterAttachmentDescription(const FrameGraphResourceRegistry& resources, const FrameGraphAttachmentBinding& attachment)
-{
 	const FrameGraphResourceHandle resource = attachment.Handle.GetResourceHandle();
 	if (!resources.IsRegistered(resource))
 	{
@@ -34,58 +23,15 @@ static const FrameGraphTextureDesc& ResolveRasterAttachmentDescription(const Fra
 	return desc;
 }
 
-static void AddColorAttachment(FrameGraphRasterPass& result, const FrameGraphAttachmentBinding& attachment, const FrameGraphTextureDesc& desc)
-{
-	if (desc.kind != FrameGraphTextureKind::Color || result.ColorCount >= result.Colors.size())
-	{
-		throw Diagnostics::Error("Raster color attachment has an incompatible graph texture description.");
-	}
-	result.Colors[result.ColorCount] = attachment;
-	result.Compatibility.ColorFormats[result.ColorCount] = desc.format;
-	++result.ColorCount;
-}
-
-static void AddDepthStencilAttachment(FrameGraphRasterPass& result, const FrameGraphAttachmentBinding& attachment, const FrameGraphTextureDesc& desc)
-{
-	if (result.bHasDepthStencil || desc.kind != FrameGraphTextureKind::DepthStencil)
-	{
-		throw Diagnostics::Error("Raster pass must declare at most one compatible depth-stencil attachment.");
-	}
-	result.DepthStencil = attachment;
-	result.bHasDepthStencil = true;
-	result.Compatibility.DepthStencilAttachmentFormat = desc.format;
-}
-
-static FrameGraphRasterPass CollectRasterAttachments(const PassParameterLayout& layout, const PassParameterSet& parameters, const FrameGraphResourceRegistry& resources)
-{
-	FrameGraphRasterPass result;
-	for (std::uint32_t index = 0; index < layout.GetParameterCount(); ++index)
-	{
-		const PassParameterDesc& parameter = layout.GetParameters()[index];
-		const bool bAttachment = parameter.Kind == ShaderParameterSemanticKind::RenderTarget || parameter.Kind == ShaderParameterSemanticKind::DepthTarget;
-		if (!bAttachment)
-		{
-			continue;
-		}
-
-		const FrameGraphAttachmentBinding& attachment = ResolveRasterAttachmentBinding(parameters, index);
-		const FrameGraphTextureDesc& desc = ResolveRasterAttachmentDescription(resources, attachment);
-		if (parameter.Kind == ShaderParameterSemanticKind::RenderTarget)
-		{
-			AddColorAttachment(result, attachment, desc);
-			continue;
-		}
-
-		AddDepthStencilAttachment(result, attachment, desc);
-	}
-	return result;
-}
-
-static void ResolveColorSampleCount(FrameGraphRasterPass& result, const FrameGraphResourceRegistry& resources)
+static void ResolveColorCompatibility(FrameGraphRasterPass& result, const FrameGraphResourceRegistry& resources)
 {
 	for (std::uint32_t index = 0; index < result.ColorCount; ++index)
 	{
-		const FrameGraphTextureDesc& desc = resources.GetMetadata(result.Colors[index].Handle.GetResourceHandle()).textureDesc;
+		const auto& desc = ResolveRasterAttachmentDescription(resources, result.Colors[index]);
+		if (desc.kind != FrameGraphTextureKind::Color)
+		{
+			throw Diagnostics::Error("Raster color attachment has an incompatible graph texture description.");
+		}
 		if (index == 0)
 		{
 			result.Compatibility.SampleCount = desc.sampleCount;
@@ -94,6 +40,7 @@ static void ResolveColorSampleCount(FrameGraphRasterPass& result, const FrameGra
 		{
 			throw Diagnostics::Error("Raster color attachments use incompatible sample counts.");
 		}
+		result.Compatibility.ColorFormats[index] = desc.format;
 	}
 }
 
@@ -101,7 +48,12 @@ static void ResolveDepthStencilCompatibility(FrameGraphRasterPass& result, const
 {
 	if (result.bHasDepthStencil)
 	{
-		const FrameGraphTextureDesc& depthDesc = resources.GetMetadata(result.DepthStencil.Handle.GetResourceHandle()).textureDesc;
+		const auto& depthDesc = ResolveRasterAttachmentDescription(resources, result.DepthStencil);
+		if (depthDesc.kind != FrameGraphTextureKind::DepthStencil)
+		{
+			throw Diagnostics::Error("Raster depth-stencil attachment has an incompatible graph texture description.");
+		}
+		result.Compatibility.DepthStencilAttachmentFormat = depthDesc.format;
 		const bool bSampleCountMismatch = result.ColorCount != 0 && depthDesc.sampleCount != result.Compatibility.SampleCount;
 		const bool bReadOnlyAttachment = !bSampleCountMismatch && result.DepthStencil.DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly;
 		const bool bDepthCleared = bReadOnlyAttachment && result.DepthStencil.Load == FrameGraphAttachmentLoadAction::Clear;
@@ -144,13 +96,11 @@ static void ValidateRasterPassState(const FrameGraphRasterPass& result, const Ra
 	}
 }
 
-FrameGraphRasterPass FrameGraph::BuildRasterPass(const PassParameterSet& parameters, const RasterPassRenderState& renderState) const
+void FrameGraph::ValidateRasterAttachments(FrameGraphRasterPass& result, const RasterPassRenderState& renderState) const
 {
-	FrameGraphRasterPass result = CollectRasterAttachments(parameters.GetLayout(), parameters, m_resourceRegistry);
 	result.Compatibility.ColorCount = result.ColorCount;
 	result.Compatibility.SampleCount = 1;
-	ResolveColorSampleCount(result, m_resourceRegistry);
+	ResolveColorCompatibility(result, m_resourceRegistry);
 	ResolveDepthStencilCompatibility(result, renderState, m_resourceRegistry);
 	ValidateRasterPassState(result, renderState);
-	return result;
 }
