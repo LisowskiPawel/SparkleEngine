@@ -6,65 +6,52 @@
 
 #include <cgltf.h>
 
+#include <algorithm>
 #include <format>
 #include <limits>
+#include <span>
 
-static void ValidateAccessor(const cgltf_accessor* accessor, cgltf_size expectedCount, cgltf_type expectedType, std::string_view nodeLabel, std::string_view attributeName)
+struct InstanceTransformField final
 {
-	if (accessor == nullptr)
-	{
-		return;
-	}
-	if (accessor->component_type != cgltf_component_type_r_32f || accessor->type != expectedType)
-	{
-		throw Diagnostics::Error(std::format("glTF node '{}' has an EXT_mesh_gpu_instancing {} accessor with an unsupported component or type.", nodeLabel, attributeName));
-	}
-	if (accessor->count != expectedCount)
-	{
-		throw Diagnostics::Error(std::format("glTF node '{}' has an EXT_mesh_gpu_instancing {} accessor count that differs from its group.", nodeLabel, attributeName));
-	}
-}
-
-const cgltf_accessor* GltfMeshInstancingImporter::FindMeshGpuInstancingAttribute(const cgltf_node& node, std::string_view attributeName)
-{
-	if (!node.has_mesh_gpu_instancing)
-	{
-		return nullptr;
-	}
-
-	for (cgltf_size attributeIndex = 0; attributeIndex < node.mesh_gpu_instancing.attributes_count; ++attributeIndex)
-	{
-		const cgltf_attribute& attribute = node.mesh_gpu_instancing.attributes[attributeIndex];
-		if (attribute.name != nullptr && attributeName == attribute.name)
-		{
-			return attribute.data;
-		}
-	}
-
-	return nullptr;
-}
+	std::string_view Name;
+	cgltf_type Shape;
+	const cgltf_accessor* GltfMeshGpuInstancingTransforms::* Destination;
+};
 
 GltfMeshGpuInstancingTransforms GltfMeshInstancingImporter::ReadMeshGpuInstancingTransforms(const cgltf_node& node, std::string_view nodeLabel)
 {
+	static constexpr InstanceTransformField fields[] = {
+	    {"MATRIX", cgltf_type_mat4, &GltfMeshGpuInstancingTransforms::matrices},
+	    {"TRANSLATION", cgltf_type_vec3, &GltfMeshGpuInstancingTransforms::translations},
+	    {"ROTATION", cgltf_type_vec4, &GltfMeshGpuInstancingTransforms::rotations},
+	    {"SCALE", cgltf_type_vec3, &GltfMeshGpuInstancingTransforms::scales}};
+	const auto attributes = node.has_mesh_gpu_instancing ? std::span(node.mesh_gpu_instancing.attributes, node.mesh_gpu_instancing.attributes_count) : std::span<cgltf_attribute>{};
 	GltfMeshGpuInstancingTransforms transforms;
-	transforms.translations = FindMeshGpuInstancingAttribute(node, "TRANSLATION");
-	transforms.rotations = FindMeshGpuInstancingAttribute(node, "ROTATION");
-	transforms.scales = FindMeshGpuInstancingAttribute(node, "SCALE");
-	transforms.matrices = FindMeshGpuInstancingAttribute(node, "MATRIX");
+	const cgltf_accessor* countSource = nullptr;
+	for (const auto& field : fields)
+	{
+		const auto attribute = std::ranges::find_if(attributes, [&field](const cgltf_attribute& entry) { return entry.name && field.Name == entry.name; });
+		const auto* accessor = attribute != attributes.end() ? attribute->data : nullptr;
+		if (!accessor)
+		{
+			continue;
+		}
+		if (accessor->component_type != cgltf_component_type_r_32f || accessor->type != field.Shape)
+		{
+			throw Diagnostics::Error(std::format("glTF node '{}' has an EXT_mesh_gpu_instancing {} accessor with an unsupported component or type.", nodeLabel, field.Name));
+		}
 
-	const cgltf_accessor* countSource = transforms.matrices;
-	countSource = countSource != nullptr ? countSource : transforms.translations;
-	countSource = countSource != nullptr ? countSource : transforms.rotations;
-	countSource = countSource != nullptr ? countSource : transforms.scales;
+		countSource = countSource ? countSource : accessor;
+		if (accessor->count != countSource->count)
+		{
+			throw Diagnostics::Error(std::format("glTF node '{}' has an EXT_mesh_gpu_instancing {} accessor count that differs from its group.", nodeLabel, field.Name));
+		}
+		transforms.*field.Destination = accessor;
+	}
 	if (countSource == nullptr)
 	{
 		throw Diagnostics::Error(std::format("glTF node '{}' has EXT_mesh_gpu_instancing data without a supported transform attribute.", nodeLabel));
 	}
-
-	ValidateAccessor(transforms.translations, countSource->count, cgltf_type_vec3, nodeLabel, "TRANSLATION");
-	ValidateAccessor(transforms.rotations, countSource->count, cgltf_type_vec4, nodeLabel, "ROTATION");
-	ValidateAccessor(transforms.scales, countSource->count, cgltf_type_vec3, nodeLabel, "SCALE");
-	ValidateAccessor(transforms.matrices, countSource->count, cgltf_type_mat4, nodeLabel, "MATRIX");
 
 	if (countSource->count == 0 || countSource->count > (std::numeric_limits<std::uint32_t>::max)())
 	{
@@ -82,21 +69,9 @@ DirectX::XMMATRIX GltfMeshInstancingImporter::BuildMeshGpuInstancingTransform(co
 		return GltfCoordinateConverter::ConvertMatrix(GltfAccessorReader::ReadFloat4x4(transforms.matrices, instanceIndex));
 	}
 
-	DirectX::XMFLOAT3 translation = {0.0f, 0.0f, 0.0f};
-	DirectX::XMFLOAT4 rotation = {0.0f, 0.0f, 0.0f, 1.0f};
-	DirectX::XMFLOAT3 scale = {1.0f, 1.0f, 1.0f};
-	if (transforms.translations != nullptr)
-	{
-		translation = GltfAccessorReader::ReadFloat3(transforms.translations, instanceIndex);
-	}
-	if (transforms.rotations != nullptr)
-	{
-		rotation = GltfAccessorReader::ReadFloat4(transforms.rotations, instanceIndex);
-	}
-	if (transforms.scales != nullptr)
-	{
-		scale = GltfAccessorReader::ReadFloat3(transforms.scales, instanceIndex);
-	}
+	const auto translation = transforms.translations ? GltfAccessorReader::ReadFloat3(transforms.translations, instanceIndex) : DirectX::XMFLOAT3{};
+	const auto rotation = transforms.rotations ? GltfAccessorReader::ReadFloat4(transforms.rotations, instanceIndex) : DirectX::XMFLOAT4{0.0f, 0.0f, 0.0f, 1.0f};
+	const auto scale = transforms.scales ? GltfAccessorReader::ReadFloat3(transforms.scales, instanceIndex) : DirectX::XMFLOAT3{1.0f, 1.0f, 1.0f};
 
 	const auto scaling = DirectX::XMMatrixScaling(scale.x, scale.y, scale.z);
 	const auto orientation = DirectX::XMMatrixRotationQuaternion(DirectX::XMLoadFloat4(&rotation));
