@@ -2,34 +2,29 @@
 
 #include "RHI/Public/Commands/RhiQueue.h"
 
-#include <compare>
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 class RhiCommandSubmissionService;
 
 enum class AssetResidencyState : std::uint8_t
 {
-	Unloaded,
+	Queued,
 	Reading,
 	Decoding,
 	ReadyForUpload,
 	Uploading,
 	DiscardingUpload,
 	Resident,
-	Evicting,
 	Retired,
 };
 
-struct AssetGenerationHandle final
+struct AssetResidencyRequest final
 {
-	std::uint64_t AssetKey = 0;
-	std::uint32_t Generation = 0;
-
-	constexpr bool IsValid() const noexcept { return AssetKey != 0 && Generation != 0; }
-
-	constexpr auto operator<=>(const AssetGenerationHandle&) const noexcept = default;
+	AssetResidencyState State = AssetResidencyState::Queued;
+	std::uint64_t DecodedBytes = 0;
+	std::uint64_t UploadBytes = 0;
+	RhiSubmissionToken Upload;
 };
 
 struct AssetResidencyBudget final
@@ -40,53 +35,38 @@ struct AssetResidencyBudget final
 	std::uint32_t MaximumRequestBacklog = 256;
 };
 
-struct AssetResidencyCounters final
-{
-	std::uint64_t DecodedBytes = 0;
-	std::uint64_t PendingUploadBytes = 0;
-	// Includes upload reservations and allocations retained until retirement.
-	std::uint64_t ResidentBytes = 0;
-	std::uint32_t RequestBacklog = 0;
-};
-
-struct AssetGenerationStatus final
-{
-	AssetGenerationHandle Handle;
-	AssetResidencyState State = AssetResidencyState::Unloaded;
-	std::uint64_t DecodedBytes = 0;
-	std::uint64_t UploadBytes = 0;
-	RhiSubmissionState Completion;
-};
-
 class AssetResidency final
 {
 public:
 	explicit AssetResidency(AssetResidencyBudget budget = {}) noexcept;
 
-	std::optional<AssetGenerationHandle> BeginGeneration(std::uint64_t assetKey, std::uint32_t generation) noexcept;
-	bool BeginDecoding(AssetGenerationHandle handle, std::uint64_t reservedDecodedBytes = 0) noexcept;
-	bool PublishReadyForUpload(AssetGenerationHandle handle, std::uint64_t decodedBytes, std::uint64_t uploadBytes) noexcept;
-	bool BeginUpload(AssetGenerationHandle handle) noexcept;
-	bool RecordUploadSubmission(RhiSubmissionToken completionToken) noexcept;
-	bool Cancel(AssetGenerationHandle handle) noexcept;
-	bool BeginEviction(AssetGenerationHandle handle, const RhiSubmissionState& lastUse) noexcept;
-	void Poll(RhiCommandSubmissionService& submissions) noexcept;
+	bool BeginRequest(AssetResidencyRequest& request) noexcept;
+	bool BeginDecoding(AssetResidencyRequest& request, std::uint64_t reservedDecodedBytes) noexcept;
+	bool PublishReadyForUpload(AssetResidencyRequest& request, std::uint64_t decodedBytes, std::uint64_t uploadBytes) noexcept;
+	bool BeginUpload(AssetResidencyRequest& request) noexcept;
+	static bool RecordUploadSubmission(AssetResidencyRequest& request, RhiSubmissionToken token) noexcept;
+	void Cancel(AssetResidencyRequest& request) noexcept;
+	void SettleUpload(AssetResidencyRequest& request, const RhiCommandSubmissionService& submissions) noexcept;
+	void Retire(std::uint64_t bytes, const RhiSubmissionState& lastUse);
+	void SettleRetirements(const RhiCommandSubmissionService& submissions) noexcept;
 
-	bool HasRequestCapacity() const noexcept { return m_counters.RequestBacklog < m_budget.MaximumRequestBacklog; }
-
-	const AssetGenerationStatus* Find(AssetGenerationHandle handle) const noexcept;
-	AssetResidencyState GetState(AssetGenerationHandle handle) const noexcept;
-
+	bool HasRequestCapacity() const noexcept { return m_requestBacklog < m_budget.MaximumRequestBacklog; }
 	const AssetResidencyBudget& GetBudget() const noexcept { return m_budget; }
 
-	const AssetResidencyCounters& GetCounters() const noexcept { return m_counters; }
-
 private:
-	AssetGenerationStatus* FindMutable(AssetGenerationHandle handle) noexcept;
-	void ReleaseRequestBudget(AssetGenerationStatus& generation) noexcept;
-	void PruneTerminalGenerations() noexcept;
+	void ReleaseRequestBudget(AssetResidencyRequest& request) noexcept;
+
+	struct Retirement final
+	{
+		std::uint64_t Bytes;
+		RhiSubmissionState LastUse;
+	};
 
 	AssetResidencyBudget m_budget;
-	AssetResidencyCounters m_counters;
-	std::vector<AssetGenerationStatus> m_generations;
+	std::uint64_t m_decodedBytes = 0;
+	std::uint64_t m_pendingUploadBytes = 0;
+	// Includes upload reservations and allocations retained until retirement.
+	std::uint64_t m_residentBytes = 0;
+	std::uint32_t m_requestBacklog = 0;
+	std::vector<Retirement> m_retirements;
 };

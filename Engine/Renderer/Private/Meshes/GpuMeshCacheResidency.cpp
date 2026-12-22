@@ -38,10 +38,9 @@ void GpuMeshCache::LaunchPendingPreparations()
 	const std::size_t activePreparationCount = static_cast<std::size_t>(std::count_if(
 		m_requests.begin(),
 		m_requests.end(),
-		[this](const auto& entry) noexcept
+		[](const auto& entry) noexcept
 		{
-			const MeshRequest& request = entry.second;
-			return m_residency.GetState(request.Generation) == AssetResidencyState::Decoding;
+			return entry.second.Residency.State == AssetResidencyState::Decoding;
 		}));
 
 	std::size_t availableSlots = activePreparationCount < kMaximumConcurrentPreparations ? kMaximumConcurrentPreparations - activePreparationCount : 0;
@@ -52,7 +51,7 @@ void GpuMeshCache::LaunchPendingPreparations()
 		{
 			return;
 		}
-		const bool bPending = m_residency.GetState(request.Generation) == AssetResidencyState::Reading && request.bWanted;
+		const bool bPending = request.Residency.State == AssetResidencyState::Reading && request.bWanted;
 		if (!bPending || request.Prepared == nullptr)
 		{
 			continue;
@@ -62,7 +61,7 @@ void GpuMeshCache::LaunchPendingPreparations()
 		{
 			Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh preparation exceeds the decoded-byte budget.");
 		}
-		if (!m_residency.BeginDecoding(request.Generation, decodedBytes))
+		if (!m_residency.BeginDecoding(request.Residency, decodedBytes))
 		{
 			continue;
 		}
@@ -100,7 +99,8 @@ void GpuMeshCache::LaunchPreparation(MeshRequest& request)
 		}
 		catch (...)
 		{
-			(void) m_residency.Cancel(request.Generation);
+			m_residency.Cancel(request.Residency);
+			request.Prepared.reset();
 			throw;
 		}
 		m_cpu->AddPinnedTask(request.Preparation.get());
@@ -116,7 +116,7 @@ void GpuMeshCache::ConsumeCompletedPreparations() noexcept
 	for (auto& entry : m_requests)
 	{
 		MeshRequest& request = entry.second;
-		if (m_residency.GetState(request.Generation) != AssetResidencyState::Decoding)
+		if (request.Residency.State != AssetResidencyState::Decoding)
 		{
 			continue;
 		}
@@ -128,7 +128,7 @@ void GpuMeshCache::ConsumeCompletedPreparations() noexcept
 
 		if (!request.bWanted)
 		{
-			(void) m_residency.Cancel(request.Generation);
+			m_residency.Cancel(request.Residency);
 			request.Prepared.reset();
 			continue;
 		}
@@ -155,7 +155,7 @@ void GpuMeshCache::ConsumeCompletedPreparations() noexcept
 		}
 
 		const std::uint64_t decodedBytes = request.Prepared->GetDecodedByteSize();
-		if (!m_residency.PublishReadyForUpload(request.Generation, decodedBytes, request.Prepared->GetResidentByteSize()))
+		if (!m_residency.PublishReadyForUpload(request.Residency, decodedBytes, request.Prepared->GetResidentByteSize()))
 		{
 			Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh generation exceeded residency capacity.");
 		}
@@ -171,19 +171,19 @@ void GpuMeshCache::ActivateResidentMeshes() noexcept
 			continue;
 		}
 
-		const AssetResidencyState state = m_residency.GetState(request.Generation);
-		if (!request.bWanted && state == AssetResidencyState::Retired)
+		m_residency.SettleUpload(request.Residency, m_submissions);
+		if (request.Residency.State == AssetResidencyState::Retired)
 		{
 			request.Uploaded.reset();
 			continue;
 		}
 
-		if (!request.bWanted || state != AssetResidencyState::Resident)
+		if (request.Residency.State != AssetResidencyState::Resident)
 		{
 			continue;
 		}
 
-		const auto [active, bInserted] = m_cache.emplace(key, ActiveMesh{.Generation = request.Generation, .Mesh = std::move(request.Uploaded)});
+		const auto [active, bInserted] = m_cache.emplace(key, ActiveMesh{std::move(request.Uploaded), request.Residency.UploadBytes});
 		if (!bInserted)
 		{
 			Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh generation was activated twice.");
@@ -197,20 +197,11 @@ void GpuMeshCache::RemoveTerminalRequests() noexcept
 {
 	std::erase_if(
 		m_requests,
-		[this](const auto& entry) noexcept
+		[](const auto& entry) noexcept
 		{
 			const MeshRequest& request = entry.second;
-			const auto state = m_residency.GetState(request.Generation);
+			const auto state = request.Residency.State;
 			const bool bTerminal = state == AssetResidencyState::Resident || state == AssetResidencyState::Retired;
 			return bTerminal && !request.Preparation && !request.Prepared && !request.Uploaded;
 		});
-}
-
-void GpuMeshCache::RetireActiveMesh(ActiveMesh& mesh) noexcept
-{
-	if (!m_residency.BeginEviction(mesh.Generation, m_submissions.CaptureLastSubmittedState()))
-	{
-		Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "Resident GPU mesh could not enter eviction.");
-	}
-	mesh.Mesh.reset();
 }

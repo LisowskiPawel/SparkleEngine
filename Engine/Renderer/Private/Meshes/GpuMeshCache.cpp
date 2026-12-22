@@ -86,35 +86,22 @@ GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
 		return {};
 	}
 
-	auto prepared = std::make_unique<GpuMeshPreparedData>();
-	const std::optional<AssetGenerationHandle> generation = m_residency.BeginGeneration(key.first, key.second);
-	if (!generation)
-	{
-		return {};
-	}
-
-	const GpuMeshHandle handle = AllocateHandle();
-
 	MeshRequest request;
 	request.Source = mesh;
-	request.Handle = handle;
-	request.Generation = *generation;
-	request.Prepared = std::move(prepared);
+	request.Prepared = std::make_unique<GpuMeshPreparedData>();
+	request.Handle = AllocateHandle();
 	request.Stop = m_stop.get_token();
-	try
+	const auto [pending, bInserted] = m_requests.emplace(key, std::move(request));
+	if (!bInserted)
 	{
-		if (!m_requests.emplace(key, std::move(request)).second)
-		{
-			Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh request was admitted twice.");
-		}
+		Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh request was admitted twice.");
 	}
-	catch (...)
+	if (!m_residency.BeginRequest(pending->second.Residency))
 	{
-		(void) m_residency.Cancel(*generation);
-		throw;
+		Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh request exceeded its backlog capacity.");
 	}
 	LaunchPendingPreparations();
-	return handle;
+	return pending->second.Handle;
 }
 
 void GpuMeshCache::UploadReadyMeshes(RenderCommandList& commandList)
@@ -126,7 +113,7 @@ void GpuMeshCache::UploadReadyMeshes(RenderCommandList& commandList)
 	{
 		MeshRequest& request = entry.second;
 		const bool bHasPayload = request.bWanted && request.Prepared;
-		if (!bHasPayload || !m_residency.BeginUpload(request.Generation))
+		if (!bHasPayload || !m_residency.BeginUpload(request.Residency))
 		{
 			continue;
 		}
@@ -140,16 +127,19 @@ void GpuMeshCache::UploadReadyMeshes(RenderCommandList& commandList)
 
 void GpuMeshCache::RecordUploadSubmission(RhiSubmissionToken token) noexcept
 {
-	if (!m_residency.RecordUploadSubmission(token))
+	for (auto& [key, request] : m_requests)
 	{
-		Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh upload submission could not enter residency.");
+		if (!AssetResidency::RecordUploadSubmission(request.Residency, token))
+		{
+			Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh upload submission could not enter residency.");
+		}
 	}
 }
 
 void GpuMeshCache::PollResidency() noexcept
 {
 	ConsumeCompletedPreparations();
-	m_residency.Poll(m_submissions);
+	m_residency.SettleRetirements(m_submissions);
 	ActivateResidentMeshes();
 	RemoveTerminalRequests();
 }
@@ -163,17 +153,18 @@ void GpuMeshCache::RetireSceneMeshes() noexcept
 			continue;
 		}
 		request.bWanted = false;
-		if (m_residency.GetState(request.Generation) != AssetResidencyState::Decoding)
+		if (request.Residency.State != AssetResidencyState::Decoding)
 		{
-			(void) m_residency.Cancel(request.Generation);
+			m_residency.Cancel(request.Residency);
 			request.Prepared.reset();
 		}
 	}
 
 	m_handles.clear();
-	for (auto& [key, mesh] : m_cache)
+	const RhiSubmissionState lastUse = m_submissions.CaptureLastSubmittedState();
+	for (const auto& [key, mesh] : m_cache)
 	{
-		RetireActiveMesh(mesh);
+		m_residency.Retire(mesh.ResidentBytes, lastUse);
 	}
 	m_cache.clear();
 }

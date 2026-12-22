@@ -71,18 +71,19 @@ private:
 	struct TextureRequest final
 	{
 		ResolvedTexturePath Source;
-		AssetGenerationHandle Generation;
+		AssetResidencyRequest Residency;
 		std::unique_ptr<CookedTextureLoad> Load;
 		std::optional<RhiTextureUploadDesc> Decoded;
 		std::optional<RendererTexture> Uploaded;
 		std::uint64_t DecodeReservationBytes = 0;
+		std::uint32_t SceneGeneration = 0;
 		bool bWanted = true;
 	};
 
 	struct ActiveTexture final
 	{
-		AssetGenerationHandle Generation;
 		RendererTexture Texture;
+		std::uint32_t SceneGeneration;
 	};
 
 	struct RetiredTexture final
@@ -103,11 +104,9 @@ private:
 	void UploadReadyTextures(RenderCommandList& commandList, std::vector<RhiResourceHandle>& uploadedResources);
 	void ActivateResidentRequests() noexcept;
 	void QueueTextureRetirement(ActiveTexture texture, std::uint64_t bindingRevision);
-	void ReleaseActiveTexture(ActiveTexture& texture) noexcept;
 	const RendererTexture* FindPathTexture(const TextureKey& key) const noexcept;
 	const TextureRequest* FindRequest(const TextureKey& key, std::uint32_t generation) const noexcept;
 	std::optional<ResolvedTexturePath> ResolveTexturePath(const std::filesystem::path& texturePath) const noexcept;
-	static std::uint64_t MakeAssetKey(const TextureKey& cacheKey);
 
 	RhiResourceService& m_resourceService;
 	RendererTextureFactory m_textureFactory;

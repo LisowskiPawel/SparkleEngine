@@ -56,11 +56,11 @@ TextureCache::~TextureCache() noexcept
 	}
 	for (auto& entry : m_pathTextures)
 	{
-		ReleaseActiveTexture(entry.second);
+		m_textureFactory.Release(entry.second.Texture);
 	}
 	for (RetiredTexture& texture : m_retiredTextures)
 	{
-		ReleaseActiveTexture(texture.Active);
+		m_textureFactory.Release(texture.Active.Texture);
 	}
 }
 
@@ -105,20 +105,28 @@ bool TextureCache::HasPendingSceneTextureUploads() const noexcept
 
 void TextureCache::RecordUploadSubmission(RhiSubmissionToken token) noexcept
 {
-	if (!m_residency.RecordUploadSubmission(token))
+	for (TextureRequest& request : m_requests)
 	{
-		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "GPU texture upload submission could not enter residency.");
+		if (!AssetResidency::RecordUploadSubmission(request.Residency, token))
+		{
+			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "GPU texture upload submission could not enter residency.");
+		}
 	}
 }
 
 void TextureCache::PollResidency() noexcept
 {
-	m_residency.Poll(m_submissions);
+	m_residency.SettleRetirements(m_submissions);
 	ActivateResidentRequests();
 }
 
 void TextureCache::CommitBindingRevision(std::uint64_t bindingRevision) noexcept
 {
+	if (m_retiredTextures.empty())
+	{
+		return;
+	}
+	const RhiSubmissionState lastUse = m_submissions.CaptureLastSubmittedState();
 	std::erase_if(
 		m_retiredTextures,
 		[&](RetiredTexture& texture)
@@ -127,7 +135,8 @@ void TextureCache::CommitBindingRevision(std::uint64_t bindingRevision) noexcept
 			{
 				return false;
 			}
-			ReleaseActiveTexture(texture.Active);
+			m_residency.Retire(texture.Active.Texture.EstimatedByteSize, lastUse);
+			m_textureFactory.Release(texture.Active.Texture);
 			return true;
 		});
 }
@@ -165,7 +174,7 @@ const RendererTexture* TextureCache::ResolveTextureOrDefault(const std::string& 
 			return texture;
 		}
 		const auto* request = FindRequest(key->second, m_sceneTextureGeneration);
-		if (!request || !request->bWanted)
+		if (!request)
 		{
 			return nullptr;
 		}

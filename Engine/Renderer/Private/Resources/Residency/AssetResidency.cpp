@@ -16,216 +16,142 @@ AssetResidency::AssetResidency(AssetResidencyBudget budget) noexcept :
 {
 }
 
-std::optional<AssetGenerationHandle> AssetResidency::BeginGeneration(std::uint64_t assetKey, std::uint32_t generation) noexcept
+bool AssetResidency::BeginRequest(AssetResidencyRequest& request) noexcept
 {
-	if (assetKey == 0 || generation == 0)
-	{
-		return std::nullopt;
-	}
-
-	const AssetGenerationHandle handle{.AssetKey = assetKey, .Generation = generation};
-	const auto existing = std::find_if(m_generations.begin(), m_generations.end(), [handle](const AssetGenerationStatus& candidate) noexcept { return candidate.Handle == handle; });
-	if (existing != m_generations.end() && existing->State != AssetResidencyState::Retired)
-	{
-		return handle;
-	}
-	if (existing != m_generations.end())
-	{
-		m_generations.erase(existing);
-	}
-
-	const auto newerGeneration = std::find_if(
-		m_generations.begin(),
-		m_generations.end(),
-		[handle](const AssetGenerationStatus& candidate) noexcept { return candidate.Handle.AssetKey == handle.AssetKey && candidate.Handle.Generation > handle.Generation; });
-
-	if (newerGeneration != m_generations.end())
-	{
-		return std::nullopt;
-	}
-	if (!HasRequestCapacity())
-	{
-		return std::nullopt;
-	}
-
-	PruneTerminalGenerations();
-	m_generations.push_back(AssetGenerationStatus{.Handle = handle, .State = AssetResidencyState::Reading});
-	++m_counters.RequestBacklog;
-	return handle;
-}
-
-bool AssetResidency::BeginDecoding(AssetGenerationHandle handle, std::uint64_t reservedDecodedBytes) noexcept
-{
-	AssetGenerationStatus* generation = FindMutable(handle);
-	if (generation == nullptr || generation->State != AssetResidencyState::Reading || reservedDecodedBytes > m_budget.MaximumDecodedBytes - m_counters.DecodedBytes)
+	if (request.State != AssetResidencyState::Queued || !HasRequestCapacity())
 	{
 		return false;
 	}
-	generation->State = AssetResidencyState::Decoding;
-	generation->DecodedBytes = reservedDecodedBytes;
-	m_counters.DecodedBytes += reservedDecodedBytes;
+	request.State = AssetResidencyState::Reading;
+	++m_requestBacklog;
 	return true;
 }
 
-bool AssetResidency::PublishReadyForUpload(AssetGenerationHandle handle, std::uint64_t decodedBytes, std::uint64_t uploadBytes) noexcept
+bool AssetResidency::BeginDecoding(AssetResidencyRequest& request, std::uint64_t reservedDecodedBytes) noexcept
 {
-	AssetGenerationStatus* generation = FindMutable(handle);
-	if (generation == nullptr || (generation->State != AssetResidencyState::Reading && generation->State != AssetResidencyState::Decoding))
+	if (request.State != AssetResidencyState::Reading || reservedDecodedBytes > m_budget.MaximumDecodedBytes - m_decodedBytes)
 	{
 		return false;
 	}
-	if (decodedBytes > m_budget.MaximumDecodedBytes - (m_counters.DecodedBytes - generation->DecodedBytes) || uploadBytes > m_budget.MaximumPendingUploadBytes)
-	{
-		return false;
-	}
-
-	m_counters.DecodedBytes -= generation->DecodedBytes;
-	generation->State = AssetResidencyState::ReadyForUpload;
-	generation->DecodedBytes = decodedBytes;
-	generation->UploadBytes = uploadBytes;
-	m_counters.DecodedBytes += decodedBytes;
+	request.State = AssetResidencyState::Decoding;
+	request.DecodedBytes = reservedDecodedBytes;
+	m_decodedBytes += reservedDecodedBytes;
 	return true;
 }
 
-bool AssetResidency::BeginUpload(AssetGenerationHandle handle) noexcept
+bool AssetResidency::PublishReadyForUpload(AssetResidencyRequest& request, std::uint64_t decodedBytes, std::uint64_t uploadBytes) noexcept
 {
-	AssetGenerationStatus* generation = FindMutable(handle);
-	if (generation == nullptr || generation->State != AssetResidencyState::ReadyForUpload || generation->UploadBytes > m_budget.MaximumPendingUploadBytes - m_counters.PendingUploadBytes
-		|| generation->UploadBytes > m_budget.MaximumResidentBytes - m_counters.ResidentBytes)
+	if (request.State != AssetResidencyState::Decoding)
+	{
+		return false;
+	}
+	const auto unreservedBytes = m_budget.MaximumDecodedBytes - (m_decodedBytes - request.DecodedBytes);
+	if (decodedBytes > unreservedBytes || uploadBytes > m_budget.MaximumPendingUploadBytes)
 	{
 		return false;
 	}
 
-	generation->State = AssetResidencyState::Uploading;
-	m_counters.ResidentBytes += generation->UploadBytes;
-	m_counters.PendingUploadBytes += generation->UploadBytes;
+	m_decodedBytes = m_decodedBytes - request.DecodedBytes + decodedBytes;
+	request.State = AssetResidencyState::ReadyForUpload;
+	request.DecodedBytes = decodedBytes;
+	request.UploadBytes = uploadBytes;
 	return true;
 }
 
-bool AssetResidency::RecordUploadSubmission(RhiSubmissionToken completionToken) noexcept
+bool AssetResidency::BeginUpload(AssetResidencyRequest& request) noexcept
 {
-	for (AssetGenerationStatus& generation : m_generations)
-	{
-		const bool bUnsubmitted = generation.Completion.Values == RhiSubmissionState{}.Values;
-		if (!bUnsubmitted || !HasUploadReservation(generation.State))
-		{
-			continue;
-		}
-		if (!completionToken.IsValid())
-		{
-			return false;
-		}
-		generation.Completion.MarkUsed(completionToken);
-	}
-	return true;
-}
-
-bool AssetResidency::Cancel(AssetGenerationHandle handle) noexcept
-{
-	AssetGenerationStatus* generation = FindMutable(handle);
-	if (generation == nullptr)
+	const bool bFitsUpload = request.UploadBytes <= m_budget.MaximumPendingUploadBytes - m_pendingUploadBytes;
+	const bool bFitsResident = request.UploadBytes <= m_budget.MaximumResidentBytes - m_residentBytes;
+	if (request.State != AssetResidencyState::ReadyForUpload || !bFitsUpload || !bFitsResident)
 	{
 		return false;
 	}
 
-	switch (generation->State)
+	request.State = AssetResidencyState::Uploading;
+	m_residentBytes += request.UploadBytes;
+	m_pendingUploadBytes += request.UploadBytes;
+	return true;
+}
+
+bool AssetResidency::RecordUploadSubmission(AssetResidencyRequest& request, RhiSubmissionToken token) noexcept
+{
+	if (!HasUploadReservation(request.State) || request.Upload)
+	{
+		return true;
+	}
+	if (!token)
+	{
+		return false;
+	}
+	request.Upload = token;
+	return true;
+}
+
+void AssetResidency::Cancel(AssetResidencyRequest& request) noexcept
+{
+	switch (request.State)
 	{
 		case AssetResidencyState::Uploading:
-			generation->State = AssetResidencyState::DiscardingUpload;
-			return true;
-		case AssetResidencyState::Resident:
-			generation->State = AssetResidencyState::Evicting;
-			return true;
+			request.State = AssetResidencyState::DiscardingUpload;
+			return;
 		case AssetResidencyState::Reading:
 		case AssetResidencyState::Decoding:
 		case AssetResidencyState::ReadyForUpload:
-			ReleaseRequestBudget(*generation);
-			generation->State = AssetResidencyState::Retired;
-			return true;
+			ReleaseRequestBudget(request);
+			[[fallthrough]];
+		case AssetResidencyState::Queued:
+			request.State = AssetResidencyState::Retired;
+			return;
 		default:
-			return false;
+			return;
 	}
 }
 
-bool AssetResidency::BeginEviction(AssetGenerationHandle handle, const RhiSubmissionState& lastUse) noexcept
+void AssetResidency::SettleUpload(AssetResidencyRequest& request, const RhiCommandSubmissionService& submissions) noexcept
 {
-	AssetGenerationStatus* generation = FindMutable(handle);
-	if (generation == nullptr || generation->State != AssetResidencyState::Resident)
-	{
-		return false;
-	}
-
-	generation->Completion = lastUse;
-	generation->State = AssetResidencyState::Evicting;
-	return true;
-}
-
-void AssetResidency::Poll(RhiCommandSubmissionService& submissions) noexcept
-{
-	for (AssetGenerationStatus& generation : m_generations)
-	{
-		const bool bHasUpload = HasUploadReservation(generation.State);
-		const bool bEvicting = generation.State == AssetResidencyState::Evicting;
-		if (!bHasUpload && !bEvicting)
-		{
-			continue;
-		}
-
-		// An upload can be discarded before recording has returned its submission token.
-		const bool bHasCompletion = bEvicting || generation.Completion.Values != RhiSubmissionState{}.Values;
-		if (!bHasCompletion || !submissions.IsSubmissionStateComplete(generation.Completion))
-		{
-			continue;
-		}
-
-		if (bHasUpload)
-		{
-			m_counters.PendingUploadBytes -= generation.UploadBytes;
-			ReleaseRequestBudget(generation);
-			if (generation.State == AssetResidencyState::Uploading)
-			{
-				generation.State = AssetResidencyState::Resident;
-				continue;
-			}
-		}
-
-		m_counters.ResidentBytes -= generation.UploadBytes;
-		generation.State = AssetResidencyState::Retired;
-	}
-}
-
-const AssetGenerationStatus* AssetResidency::Find(AssetGenerationHandle handle) const noexcept
-{
-	const auto generation = std::find_if(m_generations.begin(), m_generations.end(), [handle](const AssetGenerationStatus& candidate) noexcept { return candidate.Handle == handle; });
-	return generation != m_generations.end() ? &*generation : nullptr;
-}
-
-AssetResidencyState AssetResidency::GetState(AssetGenerationHandle handle) const noexcept
-{
-	const AssetGenerationStatus* generation = Find(handle);
-	return generation != nullptr ? generation->State : AssetResidencyState::Unloaded;
-}
-
-AssetGenerationStatus* AssetResidency::FindMutable(AssetGenerationHandle handle) noexcept
-{
-	return const_cast<AssetGenerationStatus*>(std::as_const(*this).Find(handle));
-}
-
-void AssetResidency::ReleaseRequestBudget(AssetGenerationStatus& generation) noexcept
-{
-	m_counters.DecodedBytes -= generation.DecodedBytes;
-	generation.DecodedBytes = 0;
-	--m_counters.RequestBacklog;
-}
-
-void AssetResidency::PruneTerminalGenerations() noexcept
-{
-	if (m_generations.size() < m_budget.MaximumRequestBacklog)
+	if (!HasUploadReservation(request.State) || !request.Upload || !submissions.IsSubmissionComplete(request.Upload))
 	{
 		return;
 	}
 
-	m_generations.erase(
-		std::remove_if(m_generations.begin(), m_generations.end(), [](const AssetGenerationStatus& generation) noexcept { return generation.State == AssetResidencyState::Retired; }),
-		m_generations.end());
+	m_pendingUploadBytes -= request.UploadBytes;
+	ReleaseRequestBudget(request);
+	if (request.State == AssetResidencyState::Uploading)
+	{
+		request.State = AssetResidencyState::Resident;
+		return;
+	}
+
+	m_residentBytes -= request.UploadBytes;
+	request.State = AssetResidencyState::Retired;
+}
+
+void AssetResidency::Retire(std::uint64_t bytes, const RhiSubmissionState& lastUse)
+{
+	if (!m_retirements.empty() && m_retirements.back().LastUse.Values == lastUse.Values)
+	{
+		m_retirements.back().Bytes += bytes;
+		return;
+	}
+	m_retirements.push_back({bytes, lastUse});
+}
+
+void AssetResidency::SettleRetirements(const RhiCommandSubmissionService& submissions) noexcept
+{
+	std::erase_if(m_retirements, [&](const Retirement& retirement)
+	{
+		if (!submissions.IsSubmissionStateComplete(retirement.LastUse))
+		{
+			return false;
+		}
+		m_residentBytes -= retirement.Bytes;
+		return true;
+	});
+}
+
+void AssetResidency::ReleaseRequestBudget(AssetResidencyRequest& request) noexcept
+{
+	m_decodedBytes -= request.DecodedBytes;
+	request.DecodedBytes = 0;
+	--m_requestBacklog;
 }

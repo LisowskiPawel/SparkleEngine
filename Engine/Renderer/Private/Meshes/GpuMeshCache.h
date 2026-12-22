@@ -49,8 +49,8 @@ private:
 
 	struct ActiveMesh final
 	{
-		AssetGenerationHandle Generation;
 		std::unique_ptr<GpuMesh> Mesh;
+		std::uint64_t ResidentBytes;
 	};
 
 	struct MeshRequest final
@@ -58,7 +58,7 @@ private:
 		std::stop_token Stop;
 		ImmutableRenderMeshHandle Source;
 		GpuMeshHandle Handle;
-		AssetGenerationHandle Generation;
+		AssetResidencyRequest Residency;
 		std::unique_ptr<enki::LambdaPinnedTask> Preparation;
 		std::exception_ptr Failure;
 		std::unique_ptr<GpuMeshPreparedData> Prepared;
@@ -75,7 +75,6 @@ private:
 	void ConsumeCompletedPreparations() noexcept;
 	void ActivateResidentMeshes() noexcept;
 	void RemoveTerminalRequests() noexcept;
-	void RetireActiveMesh(ActiveMesh& mesh) noexcept;
 
 	RenderHardwareInterface& m_renderHardwareInterface;
 	RhiCommandSubmissionService& m_submissions;

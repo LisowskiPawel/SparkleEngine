@@ -60,7 +60,7 @@ void TextureCache::QueueSceneTexture(const ResolvedTexturePath& source, std::uin
 		return;
 	}
 	const auto active = m_pathTextures.find(source.CacheKey);
-	if (active != m_pathTextures.end() && active->second.Generation.Generation == generation)
+	if (active != m_pathTextures.end() && active->second.SceneGeneration == generation)
 	{
 		return;
 	}
@@ -74,7 +74,7 @@ void TextureCache::QueueSceneTexture(const ResolvedTexturePath& source, std::uin
 	const auto decodeReservationBytes = GetCookedTextureDecodeReservation(source.Path, maximumDecodedBytes);
 	TextureRequest request;
 	request.Source = source;
-	request.Generation = {.AssetKey = MakeAssetKey(source.CacheKey), .Generation = generation};
+	request.SceneGeneration = generation;
 	request.DecodeReservationBytes = decodeReservationBytes;
 	m_requests.push_back(std::move(request));
 }
@@ -87,7 +87,7 @@ void TextureCache::CancelRequest(TextureRequest& request) noexcept
 		request.Load->Cancel();
 		return;
 	}
-	(void) m_residency.Cancel(request.Generation);
+	m_residency.Cancel(request.Residency);
 	request.Decoded.reset();
 }
 
@@ -119,8 +119,8 @@ void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> re
 
 	for (TextureRequest& request : m_requests)
 	{
-		request.bWanted = request.Generation.Generation == generation && wantedKeys.contains(request.Source.CacheKey);
-		if (!request.bWanted)
+		const bool bStillWanted = request.SceneGeneration == generation && wantedKeys.contains(request.Source.CacheKey);
+		if (request.bWanted && !bStillWanted)
 		{
 			CancelRequest(request);
 		}
@@ -130,7 +130,7 @@ void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> re
 	const std::uint64_t nextBindingRevision = m_bindingRevision + 1u;
 	for (auto texture = m_pathTextures.begin(); texture != m_pathTextures.end();)
 	{
-		const bool bCurrentGeneration = texture->second.Generation.Generation == generation;
+		const bool bCurrentGeneration = texture->second.SceneGeneration == generation;
 		if (bCurrentGeneration && wantedKeys.contains(texture->first))
 		{
 			++texture;
@@ -167,24 +167,11 @@ void TextureCache::LaunchPendingRequests()
 			continue;
 		}
 
-		const AssetResidencyState state = m_residency.GetState(request.Generation);
-		if (state == AssetResidencyState::Unloaded)
-		{
-			if (!m_residency.HasRequestCapacity())
-			{
-				continue;
-			}
-			if (!m_residency.BeginGeneration(request.Generation.AssetKey, request.Generation.Generation))
-			{
-				Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "Texture generation could not enter residency.");
-			}
-		}
-		else if (state != AssetResidencyState::Reading)
+		if (request.Residency.State == AssetResidencyState::Queued && !m_residency.BeginRequest(request.Residency))
 		{
 			continue;
 		}
-
-		if (!m_residency.BeginDecoding(request.Generation, request.DecodeReservationBytes))
+		if (!m_residency.BeginDecoding(request.Residency, request.DecodeReservationBytes))
 		{
 			continue;
 		}
@@ -196,7 +183,7 @@ void TextureCache::LaunchPendingRequests()
 		}
 		catch (...)
 		{
-			(void) m_residency.Cancel(request.Generation);
+			m_residency.Cancel(request.Residency);
 			throw;
 		}
 		--availableSlots;
@@ -215,7 +202,7 @@ void TextureCache::ConsumeCompletedRequests() noexcept
 
 		if (!request.bWanted)
 		{
-			(void) m_residency.Cancel(request.Generation);
+			m_residency.Cancel(request.Residency);
 			request.Load.reset();
 			continue;
 		}
@@ -226,7 +213,7 @@ void TextureCache::ConsumeCompletedRequests() noexcept
 		}
 		catch (const std::exception& error)
 		{
-			const std::string message = std::format("Texture generation {} for '{}' failed: {}", request.Generation.Generation, request.Source.Path.string(), error.what());
+			const std::string message = std::format("Texture generation {} for '{}' failed: {}", request.SceneGeneration, request.Source.Path.string(), error.what());
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 		}
 		catch (...)
@@ -236,7 +223,7 @@ void TextureCache::ConsumeCompletedRequests() noexcept
 		request.Load.reset();
 
 		const std::uint64_t decodedBytes = texture.GetPayload().size();
-		if (!m_residency.PublishReadyForUpload(request.Generation, decodedBytes, decodedBytes))
+		if (!m_residency.PublishReadyForUpload(request.Residency, decodedBytes, decodedBytes))
 		{
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "Texture generation exceeded reserved residency capacity.");
 		}
@@ -251,10 +238,9 @@ void TextureCache::ConsumeCompletedRequests() noexcept
 
 	std::erase_if(
 		m_requests,
-		[this](const TextureRequest& request) noexcept
+		[](const TextureRequest& request) noexcept
 		{
-			const auto state = m_residency.GetState(request.Generation);
-			const bool bTerminal = !request.bWanted || state == AssetResidencyState::Retired;
+			const bool bTerminal = request.Residency.State == AssetResidencyState::Retired;
 			return bTerminal && !request.Load && !request.Decoded && !request.Uploaded;
 		});
 }
@@ -270,10 +256,7 @@ void TextureCache::ValidateSceneTextureCapacity() const noexcept
 	{
 		if (request.bWanted)
 		{
-			if (const auto* generation = m_residency.Find(request.Generation))
-			{
-				wantedBytes += generation->UploadBytes;
-			}
+			wantedBytes += request.Residency.UploadBytes;
 		}
 	}
 	const auto capacity = m_residency.GetBudget().MaximumResidentBytes;

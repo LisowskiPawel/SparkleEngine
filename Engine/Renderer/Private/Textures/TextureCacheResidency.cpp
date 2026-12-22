@@ -9,7 +9,6 @@
 #include "RHI/Public/Resources/RhiResourceService.h"
 
 #include <algorithm>
-#include <functional>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_textureCacheLogger, "Renderer.TextureCache");
@@ -19,7 +18,7 @@ void TextureCache::UploadReadyTextures(RenderCommandList& commandList, std::vect
 	for (TextureRequest& request : m_requests)
 	{
 		const bool bHasPayload = request.bWanted && request.Decoded;
-		if (!bHasPayload || !m_residency.BeginUpload(request.Generation))
+		if (!bHasPayload || !m_residency.BeginUpload(request.Residency))
 		{
 			continue;
 		}
@@ -41,19 +40,19 @@ void TextureCache::ActivateResidentRequests() noexcept
 			continue;
 		}
 
-		const AssetResidencyState state = m_residency.GetState(request.Generation);
-		if (!request.bWanted && state == AssetResidencyState::Retired)
+		m_residency.SettleUpload(request.Residency, m_submissions);
+		if (request.Residency.State == AssetResidencyState::Retired)
 		{
 			m_textureFactory.Release(*request.Uploaded);
 			request.Uploaded.reset();
 			continue;
 		}
-		if (!request.bWanted || state != AssetResidencyState::Resident)
+		if (request.Residency.State != AssetResidencyState::Resident)
 		{
 			continue;
 		}
 
-		const ActiveTexture active{.Generation = request.Generation, .Texture = *request.Uploaded};
+		const ActiveTexture active{.Texture = *request.Uploaded, .SceneGeneration = request.SceneGeneration};
 		if (!m_pathTextures.try_emplace(request.Source.CacheKey, active).second)
 		{
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "A scene texture path was activated twice.");
@@ -64,9 +63,9 @@ void TextureCache::ActivateResidentRequests() noexcept
 
 	std::erase_if(
 		m_requests,
-		[this](const TextureRequest& request) noexcept
+		[](const TextureRequest& request) noexcept
 		{
-			const auto state = m_residency.GetState(request.Generation);
+			const auto state = request.Residency.State;
 			const bool bTerminal = state == AssetResidencyState::Resident || state == AssetResidencyState::Retired;
 			return bTerminal && !request.Load && !request.Decoded && !request.Uploaded;
 		});
@@ -75,16 +74,6 @@ void TextureCache::ActivateResidentRequests() noexcept
 void TextureCache::QueueTextureRetirement(ActiveTexture texture, std::uint64_t bindingRevision)
 {
 	m_retiredTextures.push_back(RetiredTexture{.BindingRevision = bindingRevision, .Active = texture});
-}
-
-void TextureCache::ReleaseActiveTexture(ActiveTexture& texture) noexcept
-{
-	const RhiSubmissionState lastUse = m_submissions.CaptureLastSubmittedState();
-	if (!m_residency.BeginEviction(texture.Generation, lastUse))
-	{
-		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "Resident texture could not enter eviction.");
-	}
-	m_textureFactory.Release(texture.Texture);
 }
 
 const RendererTexture* TextureCache::FindPathTexture(const TextureKey& key) const noexcept
@@ -101,7 +90,10 @@ const RendererTexture* TextureCache::FindPathTexture(const TextureKey& key) cons
 
 const TextureCache::TextureRequest* TextureCache::FindRequest(const TextureKey& key, std::uint32_t generation) const noexcept
 {
-	const auto match = std::ranges::find_if(m_requests, [&key, generation](const TextureRequest& request) { return request.Source.CacheKey == key && request.Generation.Generation == generation; });
+	const auto match = std::ranges::find_if(m_requests, [&](const TextureRequest& request)
+	{
+		return request.bWanted && request.SceneGeneration == generation && request.Source.CacheKey == key;
+	});
 	return match != m_requests.end() ? &*match : nullptr;
 }
 
@@ -118,14 +110,4 @@ std::optional<TextureCache::ResolvedTexturePath> TextureCache::ResolveTexturePat
 		return std::nullopt;
 	}
 	return ResolvedTexturePath{.Path = *resolvedPath, .CacheKey = std::move(cacheKey)};
-}
-
-std::uint64_t TextureCache::MakeAssetKey(const TextureKey& cacheKey)
-{
-	const std::uint64_t value = static_cast<std::uint64_t>(std::hash<TextureKey>{}(cacheKey));
-	if (value == 0)
-	{
-		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "Texture path hashes to the null asset identity.");
-	}
-	return value;
 }
