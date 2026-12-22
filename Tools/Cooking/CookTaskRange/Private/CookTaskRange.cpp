@@ -168,10 +168,11 @@ namespace Cooking
 	};
 
 	void RunCookRange(
-		std::string_view label,
-		std::size_t count,
-		const std::function<void(std::size_t)>& prepare,
-		const std::function<const std::filesystem::path&(std::size_t)>& source)
+	    std::string_view label,
+	    std::size_t count,
+	    const std::function<void(std::size_t)>& prepare,
+	    const std::function<const std::filesystem::path&(std::size_t)>& source,
+	    std::optional<std::uint32_t> maximumWorkers)
 	{
 		if (count > (std::numeric_limits<std::uint32_t>::max)())
 		{
@@ -183,7 +184,8 @@ namespace Cooking
 		}
 
 		const auto hardwareThreads = std::max(1u, std::thread::hardware_concurrency());
-		const auto workerLimit = std::clamp(hardwareThreads - 1, 1u, 4u);
+		const auto assetWorkerLimit = std::clamp(hardwareThreads - 1, 1u, 4u);
+		const auto workerLimit = std::clamp(maximumWorkers.value_or(assetWorkerLimit), 1u, hardwareThreads);
 		const auto taskCount = static_cast<std::uint32_t>(count);
 		const auto workers = (std::min)(workerLimit, taskCount);
 		CookProgress progress(label, taskCount, workers, source);

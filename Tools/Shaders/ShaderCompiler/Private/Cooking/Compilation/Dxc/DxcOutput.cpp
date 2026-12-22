@@ -1,7 +1,7 @@
 #include "PCH.h"
 
-#include "Cooking/Compilation/ShaderMake/ShaderMakeOutputs.h"
-#include "Cooking/Compilation/ShaderMake/ShaderMakeProducer.h"
+#include "Cooking/Compilation/Dxc/DxcOutput.h"
+#include "Cooking/Compilation/Dxc/DxcProducer.h"
 #include "Compiler/Dxil/DxilDebugArtifacts.h"
 #include "Compiler/Dxil/DxilReflectionExtractor.h"
 #include "Compiler/ShaderCompileProfile.h"
@@ -29,48 +29,8 @@ static void RejectReparsePoint(const std::filesystem::path& path)
 	const bool bReparse = (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
 	if (bMissing || bReparse)
 	{
-		throw Diagnostics::Error("ShaderMake output is missing or traverses a reparse point.");
+		throw Diagnostics::Error("DXC output is missing or traverses a reparse point.");
 	}
-}
-
-static std::vector<std::filesystem::path> InspectShaderMakeTree(const std::filesystem::path& root, const std::filesystem::path& expectedCode = {})
-{
-	RejectReparsePoint(root);
-	std::size_t members = 0;
-	std::vector<std::filesystem::path> pdbFiles;
-	for (std::filesystem::recursive_directory_iterator entry(root), end; entry != end; ++entry)
-	{
-		RejectReparsePoint(entry->path());
-		if (++members > 128u || entry.depth() > 8)
-		{
-			throw Diagnostics::Error("ShaderMake producer output exceeds its member/depth limit.");
-		}
-		if (!entry->is_regular_file())
-		{
-			continue;
-		}
-		if (entry->file_size() > kMaximumCompilerArtifactBytes)
-		{
-			throw Diagnostics::Error("ShaderMake producer output exceeds its byte limit.");
-		}
-		if (expectedCode.empty())
-		{
-			continue;
-		}
-		const auto extension = entry->path().extension();
-		if (extension == ".dxil" || extension == ".spirv")
-		{
-			if (entry->path() != expectedCode)
-			{
-				throw Diagnostics::Error("ShaderMake emitted code outside its declared producer artifact.");
-			}
-		}
-		else if (extension == ".pdb")
-		{
-			pdbFiles.push_back(entry->path());
-		}
-	}
-	return pdbFiles;
 }
 
 static std::vector<std::uint8_t> ReadCompilerBytes(const std::filesystem::path& path)
@@ -84,7 +44,7 @@ static std::vector<std::uint8_t> ReadCompilerBytes(const std::filesystem::path& 
 	}
 	if (bytes.empty())
 	{
-		throw Diagnostics::Error("ShaderMake emitted an empty required artifact.");
+		throw Diagnostics::Error("DXC emitted an empty required artifact.");
 	}
 	return bytes;
 }
@@ -94,12 +54,12 @@ static void ValidateSpirVTarget(std::uint32_t expectedVersion, std::span<const s
 	std::uint32_t header[2]{};
 	if (code.size() < sizeof(header))
 	{
-		throw Diagnostics::Error("ShaderMake emitted a truncated SPIR-V header.");
+		throw Diagnostics::Error("DXC emitted a truncated SPIR-V header.");
 	}
 	std::memcpy(header, code.data(), sizeof(header));
 	if (header[0] != 0x07230203u || header[1] != expectedVersion)
 	{
-		throw Diagnostics::Error("ShaderMake emitted the wrong SPIR-V target version.");
+		throw Diagnostics::Error("DXC emitted the wrong SPIR-V target version.");
 	}
 }
 
@@ -113,7 +73,7 @@ static void ValidateDxilTarget(IDxcUtils& utils, const ShaderCompileRequest& req
 	const bool bPartAvailable = SUCCEEDED(status) && program;
 	if (!bPartAvailable || size < sizeof(std::uint32_t))
 	{
-		throw Diagnostics::Error("ShaderMake emitted invalid DXIL code.");
+		throw Diagnostics::Error("DXC emitted invalid DXIL code.");
 	}
 	std::uint32_t version = 0;
 	std::memcpy(&version, program, sizeof(version));
@@ -123,45 +83,44 @@ static void ValidateDxilTarget(IDxcUtils& utils, const ShaderCompileRequest& req
 	const auto kind = bLibrary ? 6u : stageIndex < std::size(stageKinds) ? stageKinds[stageIndex] : 5u;
 	if (version != ((kind << 16u) | expectedVersion))
 	{
-		throw Diagnostics::Error("ShaderMake emitted the wrong DXIL stage or shader model.");
+		throw Diagnostics::Error("DXC emitted the wrong DXIL stage or shader model.");
 	}
 }
 
-static void ReadShaderMakePdb(
-	std::span<const std::filesystem::path> pdbFiles,
-	const std::filesystem::path& expectedParent,
-	IDxcUtils& utils,
-	std::span<const std::uint8_t> bytecode,
-	ShaderDebugArtifactSet& debug)
+static std::filesystem::path FindDxcPdb(const std::filesystem::path& directory)
 {
-	if (pdbFiles.size() != 1u)
+	std::filesystem::path pdb;
+	std::size_t members = 0;
+	for (const auto& entry : std::filesystem::directory_iterator(directory))
 	{
-		throw Diagnostics::Error("ShaderMake did not provide exactly one full shader PDB; verify the SDK debug support and its Windows path-length limit.");
+		RejectReparsePoint(entry.path());
+		if (++members > 128)
+		{
+			throw Diagnostics::Error("DXC shader output exceeds its directory member limit.");
+		}
+		if (entry.path().extension() == ".pdb")
+		{
+			if (!pdb.empty())
+			{
+				throw Diagnostics::Error("DXC produced multiple PDBs for one shader.");
+			}
+			pdb = entry.path();
+		}
 	}
-	auto bytes = ReadCompilerBytes(pdbFiles.front());
-	auto name = ReadDxilSymbolName(utils, bytecode, bytes);
-	const std::filesystem::path actualParent = pdbFiles.front().parent_path();
-	if (actualParent != expectedParent)
+	if (pdb.empty())
 	{
-		throw Diagnostics::Error("Shader PDB is outside its declared code association.");
+		throw Diagnostics::Error("DXC did not produce the required full shader PDB.");
 	}
-	const std::string nativeName = pdbFiles.front().filename().string();
-	if (nativeName != name)
-	{
-		throw Diagnostics::Error("Shader PDB path disagrees with its compiler name.");
-	}
-	debug.SymbolName = std::move(name);
-	debug.Symbols = std::move(bytes);
+	return pdb;
 }
 
-static ShaderDebugArtifactSet ReadShaderMakeDebugArtifacts(
+static ShaderDebugArtifactSet ReadDxcDebugArtifacts(
     const std::filesystem::path& root,
-    const ShaderMakeProducer& producer,
+    const DxcProducer& producer,
     IDxcUtils* dxilReader,
     std::span<const std::uint8_t> bytecode,
-    std::span<const std::filesystem::path> pdbFiles,
-    const std::shared_ptr<const ShaderCompileInvocation>& invocation,
-    const std::shared_ptr<const ShaderCompileInvocation>& preprocessing)
+    ShaderCompileInvocation invocation,
+    std::optional<ShaderCompileInvocation> preprocessing)
 {
 	const auto& request = producer.Job.Request;
 	if (!request.Settings.bEnableDebugInfo)
@@ -170,46 +129,45 @@ static ShaderDebugArtifactSet ReadShaderMakeDebugArtifacts(
 	}
 	const bool bDxil = dxilReader != nullptr;
 	ShaderDebugArtifactSet debug;
-	debug.Invocation = invocation;
-	debug.PreprocessingInvocation = preprocessing;
+	debug.Invocation = std::move(invocation);
+	debug.PreprocessingInvocation = std::move(preprocessing);
 	debug.CompilerInputPath = producer.Input;
 	debug.Disassembly = bDxil ? DisassembleDxil(bytecode) : DisassembleSpirV(bytecode);
 	RejectReparsePoint(root / "preprocessed");
-	InspectShaderMakeTree((root / producer.Preprocessed).parent_path());
+	RejectReparsePoint((root / producer.Preprocessed).parent_path());
 	const auto text = ReadCompilerBytes(root / producer.Preprocessed);
 	debug.PreprocessedSource.assign(text.begin(), text.end());
 	if (bDxil)
 	{
-		ReadShaderMakePdb(pdbFiles, (root / producer.Code).parent_path(), *dxilReader, bytecode, debug);
+		const auto pdbPath = FindDxcPdb((root / producer.Code).parent_path());
+		debug.Symbols = ReadCompilerBytes(pdbPath);
+		debug.SymbolName = ReadDxilSymbolName(*dxilReader, bytecode, debug.Symbols);
+		if (pdbPath.filename() != debug.SymbolName)
+		{
+			throw Diagnostics::Error("Shader PDB path disagrees with its compiler name.");
+		}
 	}
 	return debug;
 }
 
-ShaderCompileResult ReadShaderMakeOutput(
-    const std::filesystem::path& root,
-    const ShaderMakeProducer& producer,
-    const std::shared_ptr<const ShaderCompileInvocation>& invocation,
-    const std::shared_ptr<const ShaderCompileInvocation>& preprocessing,
-    Microsoft::WRL::ComPtr<IDxcUtils>& dxilReader)
+ShaderCompileResult ReadDxcOutput(const std::filesystem::path& root, const DxcProducer& producer, ShaderCompileInvocation invocation, std::optional<ShaderCompileInvocation> preprocessing)
 {
 	const auto& request = producer.Job.Request;
 	RejectReparsePoint(root);
 	RejectReparsePoint(root / "out");
 	const auto codePath = root / producer.Code;
-	const auto pdbFiles = InspectShaderMakeTree(codePath.parent_path(), codePath);
+	RejectReparsePoint(codePath.parent_path());
 	auto bytecode = ReadCompilerBytes(codePath);
 
 	ShaderReflection reflection;
+	Microsoft::WRL::ComPtr<IDxcUtils> dxilReader;
 	const bool bDxil = IsDxilTarget(request.Target);
 	if (bDxil)
 	{
-		if (!dxilReader)
+		const HRESULT created = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(dxilReader.ReleaseAndGetAddressOf()));
+		if (FAILED(created) || !dxilReader)
 		{
-			const HRESULT created = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(dxilReader.ReleaseAndGetAddressOf()));
-			if (FAILED(created) || !dxilReader)
-			{
-				throw Diagnostics::Error("DXIL artifact reader is unavailable.");
-			}
+			throw Diagnostics::Error("DXIL artifact reader is unavailable.");
 		}
 		ValidateDxilTarget(*dxilReader.Get(), request, bytecode);
 		const auto metadata = ReadCompilerBytes(root / producer.Reflection);
@@ -222,6 +180,6 @@ ShaderCompileResult ReadShaderMakeOutput(
 		reflection = NormalizeAndReflectSpirV(bytecode, request.DescriptorBindingRemaps);
 	}
 
-	auto debug = ReadShaderMakeDebugArtifacts(root, producer, bDxil ? dxilReader.Get() : nullptr, bytecode, pdbFiles, invocation, preprocessing);
+	auto debug = ReadDxcDebugArtifacts(root, producer, bDxil ? dxilReader.Get() : nullptr, bytecode, std::move(invocation), std::move(preprocessing));
 	return {.Bytecode = std::move(bytecode), .Reflection = std::move(reflection), .DebugArtifacts = std::move(debug)};
 }

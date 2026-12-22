@@ -1,6 +1,6 @@
 #include "Cooking/Compilation/ShaderCompileBatch.h"
 
-#include "Cooking/Compilation/ShaderMake/ShaderMakeBatch.h"
+#include "Cooking/Compilation/Dxc/DxcBatch.h"
 #include "Verification/ShaderParameterStructVerifier.h"
 
 #include <unordered_map>
@@ -40,7 +40,7 @@ ShaderCompileBatch ShaderCompileBatch::Compile(std::span<const ShaderCompileJob>
 {
 	ShaderCompileBatch batch;
 	const auto producerJobs = SelectProducers(jobs, batch.m_producerForJob);
-	batch.m_results = CompileShaderMakeProducers(jobs, producerJobs, sources);
+	batch.m_results = CompileDxcProducers(jobs, producerJobs, sources);
 	for (std::size_t jobIndex = 0; jobIndex < jobs.size(); ++jobIndex)
 	{
 		VerifyCookedShaderParameters(jobs[jobIndex], batch.GetResultForJob(jobIndex).Reflection);

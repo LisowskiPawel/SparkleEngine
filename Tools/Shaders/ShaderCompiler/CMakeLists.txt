@@ -18,7 +18,7 @@ add_executable(ShaderCompiler ${sources})
 sparkle_configure_cook_executable(ShaderCompiler)
 include(CMake/ShaderCompilerSdks.cmake)
 target_precompile_headers(ShaderCompiler PRIVATE Private/PCH.h)
-target_link_libraries(ShaderCompiler PRIVATE ShaderCompilerCli nlohmann_json::nlohmann_json ToolSupport
+target_link_libraries(ShaderCompiler PRIVATE ShaderCompilerCli nlohmann_json::nlohmann_json ToolSupport CookTaskRange
         SparkleCore SparkleAssets SparkleRHI CookShaderRegistrations Dxc::Dxc spirv_reflect SPIRVTools::SPIRVTools)
 
 include(CMake/ShaderCompilerRuntime.cmake)

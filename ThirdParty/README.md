@@ -22,7 +22,7 @@ Shared acquisition, admission and cache locking live in [CMake/Dependencies](../
 The [RHI GPU crash tooling](../Engine/RHI/CMake/GpuCrash/) owns qualified diagnostic SDK inputs and product receipts.
 Engine/tool `Private` folders own semantic adapters and runtime lifetime. Their `CMake` folders select backends and
 installed SDKs and stage the payload they consume. The [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMakeLists.txt)
-uses pinned ShaderMake and DXC for its DXIL and SPIR-V outputs.
+uses the staged DXC compiler for its DXIL and SPIR-V outputs.
 
 | Consumer or capability                  | Dependency recipes                                                                                                                         |
 |-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
@@ -34,7 +34,7 @@ uses pinned ShaderMake and DXC for its DXIL and SPIR-V outputs.
 | Source import                           | [cgltf](cgltf/Dependency.cmake), [Assimp](assimp/Dependency.cmake), [MikkTSpace](mikktspace/Dependency.cmake)                              |
 | Texture processing and compression      | [DirectXTex](directxtex/Dependency.cmake), [stb](stb/Dependency.cmake), [TinyEXR](tinyexr/Dependency.cmake), [zlib](zlib/Dependency.cmake) |
 | Animation runtime and offline builders  | [ozz-animation](ozz_animation/Dependency.cmake)                                                                                            |
-| Shader tools                            | [ShaderMake](shadermake/Dependency.cmake), [SPIRV-Reflect](spirv-reflect/Dependency.cmake)                                                 |
+| Shader tools                            | [SPIRV-Reflect](spirv-reflect/Dependency.cmake)                                                 |
 | D3D12/Vulkan allocation and API helpers | [D3D12MA](d3d12ma/Dependency.cmake), [VMA](vma/Dependency.cmake), [D3DX12](D3DX12/Dependency.cmake)                                        |
 | Renderer image providers                | [Streamline](nvidia-streamline/Dependency.cmake)                                                                                           |
 | Native capture/markers                  | [WinPixEventRuntime](winpixeventruntime/Dependency.cmake)                                                                                  |

@@ -12,21 +12,21 @@
 
 std::filesystem::path ShaderDebugArtifactWriter::WriteInvocation(const std::filesystem::path& argsPath, const ShaderCompileInvocation& invocation)
 {
-	const auto configurationPath = "sources" / invocation.ConfigurationPath;
-	auto outputPath = configurationPath;
+	auto outputPath = argsPath;
 	outputPath.replace_extension(".log");
+	std::filesystem::create_directories(m_directory / "sources" / invocation.OutputDirectory);
 	WriteText(argsPath, nlohmann::json(invocation.Arguments).dump());
-	WriteText(configurationPath, invocation.Configuration);
 	WriteText(outputPath, invocation.CompilerOutput);
 	return outputPath;
 }
 
 static nlohmann::json BuildReplayManifest(
-	const ShaderCompileJob& job,
-	const ShaderDebugArtifactSet& debug,
-	const std::string& codeSha256,
-	const std::string& compilerInputSha256,
-	const std::filesystem::path& outputPath)
+    const ShaderCompileJob& job,
+    const ShaderDebugArtifactSet& debug,
+    const std::string& codeSha256,
+    const std::string& compilerInputSha256,
+    const std::filesystem::path& argsPath,
+    const std::filesystem::path& outputPath)
 {
 	const ShaderCompileRequest& request = job.Request;
 	const bool bDxil = IsDxilTarget(request.Target);
@@ -55,9 +55,9 @@ static nlohmann::json BuildReplayManifest(
 		{"codeSha256", codeSha256},
 		{"compilerInputSha256", compilerInputSha256},
 		{"compilerInputPath", compilerInputPath.generic_string()},
-		{"configurationPath", ("sources" / debug.Invocation->ConfigurationPath).generic_string()},
+		{"configurationPath", argsPath.generic_string()},
 		{"compilerOutputPath", outputPath.generic_string()},
-		{"executionWorkingDirectory", Strings::ToNarrow(debug.Invocation->WorkingDirectory.generic_wstring())},
+		{"executionWorkingDirectory", Strings::ToNarrow(debug.Invocation.WorkingDirectory.generic_wstring())},
 		{"replayWorkingDirectory", "sources"},
 		{"replayCompilerOverrideRequired", true},
 		{"optimized", request.Settings.bEnableOptimizations},
@@ -88,7 +88,8 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 	{
 		WriteText(bundle / "disassembly.txt", debug.Disassembly);
 	}
-	const auto outputPath = WriteInvocation(bundle / "compile-args.json", *debug.Invocation);
+	const auto argsPath = bundle / "compile-args.json";
+	const auto outputPath = WriteInvocation(argsPath, debug.Invocation);
 	if (debug.PreprocessingInvocation)
 	{
 		WriteInvocation(bundle / "preprocess-args.json", *debug.PreprocessingInvocation);
@@ -98,7 +99,7 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 		WriteBytes(bundle / debug.SymbolName, std::as_bytes(std::span(debug.Symbols)));
 	}
 
-	const auto document = BuildReplayManifest(job, debug, codeSha256, compilerInputSha256, outputPath);
+	const auto document = BuildReplayManifest(job, debug, codeSha256, compilerInputSha256, argsPath, outputPath);
 	const auto requestPath = bundle / "compile-request.json";
 	WriteText(requestPath, document.dump());
 	return requestPath.generic_string();

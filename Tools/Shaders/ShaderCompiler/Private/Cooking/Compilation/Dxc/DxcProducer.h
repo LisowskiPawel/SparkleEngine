@@ -1,15 +1,14 @@
 #pragma once
 
-#include <cstddef>
 #include <filesystem>
 
 struct ShaderCompileJob;
 
 // Invocation-local association; paths are relative to its sealed source root.
-struct ShaderMakeProducer final
+struct DxcProducer final
 {
 	const ShaderCompileJob& Job;
-	std::size_t ResultIndex = 0;
+	std::filesystem::path SourceName;
 	std::filesystem::path Input;
 	std::filesystem::path Code;
 	std::filesystem::path Reflection;
