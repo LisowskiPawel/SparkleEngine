@@ -7,21 +7,14 @@
 #include "Meshes/GpuMeshPreparation.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 
-#include <algorithm>
 #include <limits>
 #include <unordered_map>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderGpuRayTracingPayloadBuilderLogger, "Renderer.RenderGpuRayTracingPayloadBuilder");
 
-struct RenderGpuMeshHitDataOffsets final
-{
-	std::uint32_t FirstVertex = 0;
-	std::uint32_t FirstIndex = 0;
-};
+using MeshHitDataOffsets = std::unordered_map<const GpuMesh*, RayTracingHitInstance>;
 
-using MeshHitDataOffsets = std::unordered_map<const GpuMesh*, RenderGpuMeshHitDataOffsets>;
-
-static RenderGpuMeshHitDataOffsets ResolveMeshOffsets(MeshHitDataOffsets& meshOffsets, const GpuMesh& mesh, RenderGpuRayTracingPayloads& payloads)
+static RayTracingHitInstance ResolveMeshOffsets(MeshHitDataOffsets& meshOffsets, const GpuMesh& mesh, RenderGpuRayTracingPayloads& payloads)
 {
 	if (const auto existing = meshOffsets.find(&mesh); existing != meshOffsets.end())
 	{
@@ -32,25 +25,17 @@ static RenderGpuMeshHitDataOffsets ResolveMeshOffsets(MeshHitDataOffsets& meshOf
 	const std::span<const std::uint32_t> meshIndices = mesh.GetRayTracingHitIndices();
 	const std::span<const VertexSkinInfluence> skinInfluences = mesh.GetSkinInfluences();
 	constexpr std::size_t maximumPayloadElementCount = (std::numeric_limits<std::uint32_t>::max)();
-	const bool bHitVerticesReady = !meshVertices.empty();
-	const bool bTriangleDataReady = bHitVerticesReady && (meshIndices.size() >= 3u);
-	const bool bHitDataReady = bTriangleDataReady && (meshIndices.size() % 3u == 0u);
-	const bool bCheckSkinInfluences = bHitDataReady && (mesh.HasSkinInfluences());
-	const bool bInfluenceCountMismatch = bCheckSkinInfluences && (skinInfluences.size() != meshVertices.size());
-	const bool bSkinningValid = bHitDataReady && !bInfluenceCountMismatch;
-
-	const bool bVertexPayloadBounded = bSkinningValid && payloads.Vertices.size() <= maximumPayloadElementCount;
-	const bool bIndexPayloadBounded = bVertexPayloadBounded && (payloads.Indices.size() <= maximumPayloadElementCount);
-
-	const bool bVerticesFit = bIndexPayloadBounded && meshVertices.size() <= maximumPayloadElementCount - payloads.Vertices.size();
-	const bool bIndicesFit = bVerticesFit && meshIndices.size() <= maximumPayloadElementCount - payloads.Indices.size();
-
-	if (!bIndicesFit)
+	const bool bTriangles = meshIndices.size() >= 3u && meshIndices.size() % 3u == 0u;
+	const bool bSkinningValid = !mesh.HasSkinInfluences() || skinInfluences.size() == meshVertices.size();
+	const bool bMeshReady = !meshVertices.empty() && bTriangles && bSkinningValid;
+	const bool bVerticesFit = meshVertices.size() <= maximumPayloadElementCount - payloads.Vertices.size();
+	const bool bIndicesFit = meshIndices.size() <= maximumPayloadElementCount - payloads.Indices.size();
+	if (!bMeshReady || !bVerticesFit || !bIndicesFit)
 	{
 		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work references invalid mesh hit data.");
 	}
 
-	const RenderGpuMeshHitDataOffsets offsets{.FirstVertex = static_cast<std::uint32_t>(payloads.Vertices.size()), .FirstIndex = static_cast<std::uint32_t>(payloads.Indices.size())};
+	const RayTracingHitInstance offsets{.FirstVertex = static_cast<std::uint32_t>(payloads.Vertices.size()), .FirstIndex = static_cast<std::uint32_t>(payloads.Indices.size())};
 
 	payloads.Vertices.insert(payloads.Vertices.end(), meshVertices.begin(), meshVertices.end());
 	if (mesh.HasSkinInfluences())
@@ -69,89 +54,51 @@ static RenderGpuMeshHitDataOffsets ResolveMeshOffsets(MeshHitDataOffsets& meshOf
 	return offsets;
 }
 
-static void Clear(RenderGpuRayTracingPayloads& payloads) noexcept
-{
-	payloads.Vertices.clear();
-	payloads.SkinInfluences.clear();
-	payloads.Indices.clear();
-	payloads.Instances.clear();
-}
-
-static void PrepareInstances(const PreparedRenderScene& preparedScene, RenderGpuRayTracingPayloads& payloads, MeshHitDataOffsets& meshOffsets)
-{
-	std::uint32_t instanceCapacity = 1;
-	for (const auto& primitive : preparedScene.primitives)
-	{
-		instanceCapacity = std::max(instanceCapacity, primitive.Object.GetValue() + 1u);
-	}
-
-	payloads.Instances.resize(instanceCapacity);
-	meshOffsets.reserve(preparedScene.primitives.size());
-}
-
 static void AppendInstance(
 	const PreparedRenderPrimitive& primitive,
-	const PreparedRenderScene& preparedScene,
 	const GpuMeshCache& meshes,
 	RenderGpuRayTracingPayloads& payloads,
 	MeshHitDataOffsets& meshOffsets)
 {
 	const MeshDraw& draw = primitive.Draw;
-	if (draw.MaterialSlot >= preparedScene.materials.size())
-	{
-		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work references a material outside the render scene.");
-	}
-
 	const GpuMesh* gpuMesh = meshes.Resolve(draw.Geometry.Mesh);
 
 	const bool bSkeletal = draw.Geometry.MeshKind == SceneMeshKind::Skeletal;
-	const bool bJointOffsetMissing = bSkeletal && draw.Skinning.JointMatrixOffset == kInvalidMeshInstanceJointMatrixOffset;
-	const bool bCheckMesh = bSkeletal && !bJointOffsetMissing;
-	const bool bMeshMissing = bCheckMesh && gpuMesh == nullptr;
-	const bool bStorageMissing = bJointOffsetMissing || bMeshMissing;
-	const bool bCheckInfluences = bSkeletal && !bStorageMissing;
-	const bool bInfluencesMissing = bCheckInfluences && !gpuMesh->HasSkinInfluences();
-	const bool bMissingSkinning = bStorageMissing || bInfluencesMissing;
-
-	if (gpuMesh == nullptr || bMissingSkinning)
+	const bool bHasPose = draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
+	const bool bHasSkin = gpuMesh && gpuMesh->HasSkinInfluences();
+	if (!gpuMesh || (bSkeletal && (!bHasPose || !bHasSkin)))
 	{
 		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work references incomplete mesh or skinning data.");
 	}
 
-	const MaterialData& material = preparedScene.materials[draw.MaterialSlot];
-	const RenderGpuMeshHitDataOffsets offsets = ResolveMeshOffsets(meshOffsets, *gpuMesh, payloads);
-
-	payloads.Instances[primitive.Object.GetValue()] = RayTracingHitInstance{
-		.FirstVertex = offsets.FirstVertex,
-		.FirstIndex = offsets.FirstIndex,
-		.MaterialSlot = draw.MaterialSlot,
-		.Flags = material.bDoubleSided ? RayTracingHitData::InstanceFlagTwoSided : 0u
-	};
+	payloads.Instances[primitive.Object.GetValue()] = ResolveMeshOffsets(meshOffsets, *gpuMesh, payloads);
 }
 
-void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, const GpuMeshCache& meshes, RenderGpuRayTracingPayloads& payloads)
+RenderGpuRayTracingPayloads BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, const GpuMeshCache& meshes)
 {
-	Clear(payloads);
-
+	RenderGpuRayTracingPayloads payloads;
 	const auto& primitives = preparedScene.primitives;
 	if (primitives.empty())
 	{
-		return;
+		// Keep valid descriptors for passes that bind the empty ray scene.
+		payloads.Vertices.resize(1);
+		payloads.SkinInfluences.resize(1);
+		payloads.Indices.resize(1);
+		payloads.Instances.resize(1);
+		return payloads;
 	}
-	if (preparedScene.materials.empty())
-	{
-		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work exists without any material records.");
-	}
-
+	// The prepared frame preserves ascending object slots.
+	payloads.Instances.resize(static_cast<std::size_t>(primitives.back().Object.GetValue()) + 1u);
 	MeshHitDataOffsets meshOffsets;
-	PrepareInstances(preparedScene, payloads, meshOffsets);
+	meshOffsets.reserve(primitives.size());
 	for (const auto& primitive : primitives)
 	{
-		AppendInstance(primitive, preparedScene, meshes, payloads, meshOffsets);
+		AppendInstance(primitive, meshes, payloads, meshOffsets);
 	}
 
 	if (payloads.Vertices.empty() || payloads.Indices.empty())
 	{
 		Diagnostics::Fatal(g_renderGpuRayTracingPayloadBuilderLogger, __FILE__, __LINE__, "Ray-tracing work produced no geometry payload.");
 	}
+	return payloads;
 }

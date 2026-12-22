@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Assets/Shaders/Material/MaterialShaderFlags.hlsli"
 #include "ShaderData/MaterialTextureMappingData.h"
 
 #include <DirectXMath.h>
@@ -7,11 +8,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
-
-namespace MaterialShaderFlags
-{
-	inline constexpr std::uint32_t Emissive = 1u << 5u;
-}
 
 struct MaterialShaderData final
 {

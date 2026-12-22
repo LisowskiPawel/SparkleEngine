@@ -199,6 +199,8 @@ void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, 
 	{
 		const MaterialDesc& desc = materials.Values[materialIndex];
 		MaterialShaderData& shaderData = records.emplace_back(BuildMaterialShaderData(desc.properties));
+		const bool bDoubleSided = desc.properties.doubleSided != 0;
+		shaderData.Flags |= bDoubleSided ? MaterialShaderFlags::DoubleSided : 0u;
 		const auto textures = ResolveMaterialTextures(m_textureCache, desc, shaderData);
 		ValidateMaterialTextures(textures, materialIndex);
 		shaderData.TextureFlags |= ResolveNormalTextureFlags(textures[MaterialTextureSlots::Normal]);
@@ -210,7 +212,6 @@ void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, 
 			Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, "Raster material texture table has no GPU binding.");
 		}
 
-		const bool bDoubleSided = desc.properties.doubleSided != 0;
 		output.m_materials.push_back({
 			.gpuHandle = {.Index = static_cast<std::uint32_t>(materialIndex), .Generation = output.GetGeneration()},
 			.alphaMode = desc.properties.alphaMode,
@@ -219,7 +220,6 @@ void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, 
 		});
 		output.m_rasterTextureTables.push_back(std::move(textureBindingSet));
 		contentHash = Hash::ContinueFnv1a64Value(contentHash, shaderData);
-		contentHash = Hash::ContinueFnv1a64Value(contentHash, static_cast<std::uint8_t>(bDoubleSided));
 	}
 	if (records.empty())
 	{

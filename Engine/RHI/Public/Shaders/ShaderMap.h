@@ -18,7 +18,7 @@ class PassParameterLayout;
 SPARKLE_RHI_API ShaderTypeId BuildShaderTypeId(std::string_view shaderName) noexcept;
 SPARKLE_RHI_API ShaderParameterSignature BuildShaderParameterSignature(const PassParameterLayout& layout) noexcept;
 
-inline constexpr std::uint32_t kGlobalShaderMapMagic = 0x33414D53u; // SMA3 requires the packed mesh instance layout.
+inline constexpr std::uint32_t kGlobalShaderMapMagic = 0x34414D53u; // SMA4 requires the packed ray hit and mesh instance layouts.
 inline constexpr std::uint32_t kCookedShaderLibraryMagic = 0x32494C53u;
 
 enum class ShaderFeatureFlags : std::uint32_t

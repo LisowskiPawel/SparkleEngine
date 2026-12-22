@@ -26,7 +26,7 @@ void RenderScene::PromoteResidentGpuMeshes() noexcept
 
 	if (bChanged)
 	{
-		++m_structuralRevision;
+		++m_geometryRevision;
 		m_renderRayTracingScene->SynchronizeShaderTablePlan(m_primitives, m_materials);
 	}
 }
@@ -38,8 +38,8 @@ void RenderScene::ApplyValidatedDelta(RenderSceneDelta& delta)
 		ResetSceneStorage();
 		ApplyCreates(delta.Creates);
 		m_jointMatrixRanges = std::move(delta.JointMatrixRanges);
+		++m_geometryRevision;
 	}
-	UpdateSceneRevisions(delta);
 	for (const auto& update : delta.MaterialUpdates)
 	{
 		FindMutable(update.Object)->Static.Material = update.Material;
@@ -68,19 +68,6 @@ void RenderScene::ResetSceneStorage()
 	m_primitives.clear();
 	m_gpuMeshCache->RetireSceneMeshes();
 	ResetContinuity();
-}
-
-void RenderScene::UpdateSceneRevisions(const RenderSceneDelta& delta) noexcept
-{
-	const bool bTopologyOrMaterialsChanged = delta.bResetScene || !delta.MaterialUpdates.empty();
-	if (bTopologyOrMaterialsChanged || delta.Sky.bPublished)
-	{
-		++m_structuralRevision;
-	}
-	if (delta.Materials)
-	{
-		++m_materialRevision;
-	}
 }
 
 void RenderScene::ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept
@@ -119,6 +106,7 @@ void RenderScene::PublishResources(RenderSceneDelta& delta)
 	if (delta.Materials)
 	{
 		m_materials = std::move(*delta.Materials);
+		++m_materialRevision;
 	}
 	const bool bSkyTextureChanged = delta.Sky.bPublished && SkyTexturePath(m_sky) != SkyTexturePath(delta.Sky.Value);
 	if (delta.Sky.bPublished)

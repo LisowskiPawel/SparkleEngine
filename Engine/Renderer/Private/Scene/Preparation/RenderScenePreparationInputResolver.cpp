@@ -92,8 +92,7 @@ static void ResolveSky(const RenderScene& scene, const TextureCache& textureCach
 
 void ResolveRenderScenePreparationInputs(RenderScene& scene, const GpuMeshCache& gpuMeshCache, const TextureCache& textureCache, PreparedRenderScene& output)
 {
-	output.structuralRevision = scene.GetStructuralRevision();
-	output.materialRevision = scene.GetMaterialRevision();
+	output.geometryRevision = scene.GetGeometryRevision();
 	scene.BuildMaterials(output);
 	ResolveSky(scene, textureCache, output);
 	ResolvePrimitives(scene, gpuMeshCache, output);

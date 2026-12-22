@@ -21,13 +21,6 @@ public:
 		Update(resourceService, std::as_bytes(values), static_cast<std::uint32_t>(sizeof(TValue)), debugName);
 	}
 
-	void Replace(RhiResourceService& resourceService, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
-
-	template <typename TValue, std::size_t Extent> void Replace(RhiResourceService& resourceService, std::span<TValue, Extent> values, std::wstring_view debugName)
-	{
-		Replace(resourceService, std::as_bytes(values), static_cast<std::uint32_t>(sizeof(TValue)), debugName);
-	}
-
 	RenderSceneGpuBufferBinding GetBinding() const noexcept;
 	void Reset() noexcept;
 
@@ -39,5 +32,4 @@ private:
 
 	OwnedStructuredBuffer m_buffer;
 	std::vector<std::byte> m_shadow;
-	std::uint32_t m_strideInBytes = 0;
 };

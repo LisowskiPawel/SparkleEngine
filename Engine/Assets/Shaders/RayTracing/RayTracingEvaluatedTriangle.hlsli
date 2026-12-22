@@ -19,7 +19,6 @@ struct RayTracingEvaluatedVertex
 
 struct RayTracingEvaluatedTriangle
 {
-	RayTracingHitInstance Instance;
 	MaterialShaderData Material;
 	float3 BarycentricWeights;
 	RayTracingEvaluatedVertex V0;
@@ -46,7 +45,6 @@ RayTracingEvaluatedTriangle EvaluateRayTracingTriangle(uint instanceId, uint pri
 	const RayTracingHitTriangle source = LoadRayTracingHitTriangle(instanceId, primitiveIndex, barycentrics);
 	const MeshInstanceData mesh = MeshInstances[instanceId];
 	RayTracingEvaluatedTriangle result;
-	result.Instance = source.Instance;
 	result.Material = source.Material;
 	result.BarycentricWeights = source.BarycentricWeights;
 	result.V0 = EvaluateRayTracingVertex(source.V0, mesh, source.VertexIndices.x, JointMatrices);

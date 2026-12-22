@@ -1,8 +1,13 @@
 #include "PCH.h"
 #include "Scene/GpuScene/RayTracing/RenderGpuRayTracing.h"
 
+#include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Hash/HashUtils.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
+
+#include <utility>
+
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingTopologyLogger, "Renderer.RayTracingTopology");
 
 RenderGpuRayTracing::RenderGpuRayTracing(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept :
 	m_resourceService(resources),
@@ -10,15 +15,7 @@ RenderGpuRayTracing::RenderGpuRayTracing(RhiResourceService& resources, const Gp
 {
 }
 
-RenderSceneGpuRayTracingBindings RenderGpuRayTracing::Update(const PreparedRenderScene& preparedScene, std::uint32_t frameIndex)
-{
-	FrameStorage& storage = m_frames[frameIndex % m_frames.size()];
-	RefreshPayloads(preparedScene);
-	UploadFrame(storage);
-	return BuildBindings(storage);
-}
-
-void RenderGpuRayTracing::RefreshPayloads(const PreparedRenderScene& preparedScene)
+RenderSceneGpuRayTracingBindings RenderGpuRayTracing::Update(const PreparedRenderScene& preparedScene)
 {
 	std::uint64_t topologyHash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, preparedScene.primitives.size());
 	for (const auto& primitive : preparedScene.primitives)
@@ -26,65 +23,41 @@ void RenderGpuRayTracing::RefreshPayloads(const PreparedRenderScene& preparedSce
 		topologyHash = Hash::ContinueFnv1a64Value(topologyHash, primitive.Object.GetValue());
 	}
 	topologyHash = Hash::FinalizeFnv1a64(topologyHash);
-	const bool bTopologyChanged = preparedScene.structuralRevision != m_structuralRevision || topologyHash != m_workTopologyHash;
-	const bool bPayloadChanged = bTopologyChanged || preparedScene.materialRevision != m_materialRevision;
-	if (bPayloadChanged)
+	if (preparedScene.geometryRevision != m_geometryRevision || topologyHash != m_workTopologyHash || !m_topology.Vertices)
 	{
-		BuildRenderGpuRayTracingPayloads(preparedScene, m_meshes, m_payloads);
-		const bool bTopologyRebuildRequired = bTopologyChanged || m_payloads.Instances.empty() || !m_topology.Vertices.GetBinding();
-
-		if (bTopologyRebuildRequired)
-		{
-			UpdateTopology();
-		}
-
-		m_structuralRevision = preparedScene.structuralRevision;
+		UpdateTopology(BuildRenderGpuRayTracingPayloads(preparedScene, m_meshes));
+		m_geometryRevision = preparedScene.geometryRevision;
 		m_workTopologyHash = topologyHash;
-		m_materialRevision = preparedScene.materialRevision;
-		++m_payloadRevision;
 	}
-}
 
-void RenderGpuRayTracing::UploadFrame(FrameStorage& storage)
-{
-	if (storage.PayloadRevision != m_payloadRevision)
-	{
-		storage.RayTracingInstances.Update(m_resourceService, std::span{m_payloads.Instances}, L"RayTracingHitInstances");
-		storage.PayloadRevision = m_payloadRevision;
-	}
-}
-
-RenderSceneGpuRayTracingBindings RenderGpuRayTracing::BuildBindings(const FrameStorage& storage) const noexcept
-{
 	return RenderSceneGpuRayTracingBindings{
-		.Vertices = m_topology.Vertices.GetBinding(),
-		.SkinInfluences = m_topology.SkinInfluences.GetBinding(),
-		.Indices = m_topology.Indices.GetBinding(),
-		.Instances = storage.RayTracingInstances.GetBinding(),
-		.bHasHitInstances = !m_payloads.Instances.empty()
+		.Vertices = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Vertices),
+		.SkinInfluences = RenderSceneGpuBufferBinding::FromBuffer(m_topology.SkinInfluences),
+		.Indices = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Indices),
+		.Instances = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Instances),
+		.bHasHitInstances = !preparedScene.primitives.empty()
 	};
 }
 
-void RenderGpuRayTracing::UpdateTopology()
+void RenderGpuRayTracing::UpdateTopology(const RenderGpuRayTracingPayloads& payloads)
 {
-	m_topology.Vertices.Replace(m_resourceService, std::span{m_payloads.Vertices}, L"RayTracingHitVertices");
-	m_topology.SkinInfluences.Replace(m_resourceService, std::span{m_payloads.SkinInfluences}, L"RayTracingHitSkinInfluences");
-	m_topology.Indices.Replace(m_resourceService, std::span{m_payloads.Indices}, L"RayTracingHitIndices");
+	TopologyStorage next{
+		.Vertices = OwnedStructuredBuffer::Upload(m_resourceService, std::span(payloads.Vertices), L"RayTracingHitVertices"),
+		.SkinInfluences = OwnedStructuredBuffer::Upload(m_resourceService, std::span(payloads.SkinInfluences), L"RayTracingHitSkinInfluences"),
+		.Indices = OwnedStructuredBuffer::Upload(m_resourceService, std::span(payloads.Indices), L"RayTracingHitIndices"),
+		.Instances = OwnedStructuredBuffer::Upload(m_resourceService, std::span(payloads.Instances), L"RayTracingHitInstances")
+	};
+	if (!next.Vertices || !next.SkinInfluences || !next.Indices || !next.Instances)
+	{
+		Diagnostics::Fatal(g_rayTracingTopologyLogger, __FILE__, __LINE__, "Ray-tracing topology allocation or upload failed.");
+	}
+	// Each topology buffer is written once. Its replacement retires with the old queue uses.
+	m_topology = std::move(next);
 }
 
 void RenderGpuRayTracing::Reset() noexcept
 {
-	for (FrameStorage& storage : m_frames)
-	{
-		storage.RayTracingInstances.Reset();
-		storage.PayloadRevision = 0u;
-	}
-	m_topology.Vertices.Reset();
-	m_topology.SkinInfluences.Reset();
-	m_topology.Indices.Reset();
-	m_payloads = {};
-	m_payloadRevision = 0u;
-	m_structuralRevision = (std::numeric_limits<std::uint64_t>::max)();
+	m_topology = {};
+	m_geometryRevision = (std::numeric_limits<std::uint64_t>::max)();
 	m_workTopologyHash = (std::numeric_limits<std::uint64_t>::max)();
-	m_materialRevision = (std::numeric_limits<std::uint64_t>::max)();
 }

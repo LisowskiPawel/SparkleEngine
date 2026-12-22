@@ -27,7 +27,7 @@ struct JointMatrixData
 	row_major float4x4 Matrix;
 };
 
-StructuredBuffer<MeshInstanceData> MeshInstances;
+StructuredBuffer<MeshInstanceData> MeshInstances : register(t4100, space1);
 StructuredBuffer<uint> MeshInstanceSlots;
 StructuredBuffer<VertexSkinInfluenceData> SkinInfluences;
 StructuredBuffer<JointMatrixData> JointMatrices;

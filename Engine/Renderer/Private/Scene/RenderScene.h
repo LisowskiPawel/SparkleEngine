@@ -60,9 +60,8 @@ public:
 
 	std::uint64_t GetSceneGeneration() const noexcept { return m_sceneGeneration; }
 
-	std::uint64_t GetStructuralRevision() const noexcept { return m_structuralRevision; }
+	std::uint64_t GetGeometryRevision() const noexcept { return m_geometryRevision; }
 
-	std::uint64_t GetMaterialRevision() const noexcept { return m_materialRevision; }
 
 private:
 	bool ValidateDelta(const RenderSceneDelta& delta) const;
@@ -70,7 +69,6 @@ private:
 	void ApplyValidatedDelta(RenderSceneDelta& delta);
 	void ResetSceneStorage();
 	void SynchronizeRayTracingScene(const RenderSceneDelta& delta);
-	void UpdateSceneRevisions(const RenderSceneDelta& delta) noexcept;
 	void ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept;
 	void ApplyCreates(std::span<RenderObjectCreate> creates);
 	void PublishResources(RenderSceneDelta& delta);
@@ -101,6 +99,6 @@ private:
 	bool m_bCurrentPalettesPrepared = false;
 	std::uint64_t m_sceneGeneration = 0;
 	std::uint64_t m_sequenceNumber = 0;
-	std::uint64_t m_structuralRevision = 0;
+	std::uint64_t m_geometryRevision = 0;
 	std::uint64_t m_materialRevision = 0;
 };

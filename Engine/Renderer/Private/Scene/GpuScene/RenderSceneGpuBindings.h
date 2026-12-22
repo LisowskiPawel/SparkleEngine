@@ -5,12 +5,15 @@
 
 #include <cstdint>
 
+class OwnedStructuredBuffer;
+
 struct RenderSceneGpuBufferBinding final
 {
 	RhiOwnedResourceHandle Resource = {};
 	std::uint64_t SizeInBytes = 0;
 	std::uint32_t StrideInBytes = 0;
 
+	static RenderSceneGpuBufferBinding FromBuffer(const OwnedStructuredBuffer& buffer) noexcept;
 	bool IsValid() const noexcept;
 	explicit operator bool() const noexcept;
 };

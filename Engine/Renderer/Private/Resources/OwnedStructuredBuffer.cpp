@@ -23,10 +23,10 @@ OwnedStructuredBuffer& OwnedStructuredBuffer::operator=(OwnedStructuredBuffer&& 
 	}
 
 	Reset();
-	m_resourceService = other.m_resourceService;
-	m_resource = other.m_resource;
-	other.m_resourceService = nullptr;
-	other.m_resource = {};
+	m_resourceService = std::exchange(other.m_resourceService, nullptr);
+	m_resource = std::exchange(other.m_resource, {});
+	m_sizeInBytes = std::exchange(other.m_sizeInBytes, 0);
+	m_strideInBytes = std::exchange(other.m_strideInBytes, 0);
 	return *this;
 }
 
@@ -41,6 +41,8 @@ OwnedStructuredBuffer OwnedStructuredBuffer::Upload(RhiResourceService& resource
 		return {};
 	}
 
+	buffer.m_sizeInBytes = sizeInBytes;
+	buffer.m_strideInBytes = strideInBytes;
 	return buffer;
 }
 
@@ -57,4 +59,6 @@ void OwnedStructuredBuffer::Reset() noexcept
 	}
 	m_resourceService = nullptr;
 	m_resource = {};
+	m_sizeInBytes = 0;
+	m_strideInBytes = 0;
 }

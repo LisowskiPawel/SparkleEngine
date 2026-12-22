@@ -7,8 +7,7 @@ ResolvedMaterialTextureTable::operator bool() const noexcept
 
 void PreparedRenderScene::ResetForReuse() noexcept
 {
-	structuralRevision = 0;
-	materialRevision = 0;
+	geometryRevision = 0;
 	directionalLights.Clear();
 	pointLights.Clear();
 	spotLights.Clear();

@@ -3,10 +3,7 @@
 #include "/Engine/Material/MaterialTextureSlots.hlsli"
 #include "/Engine/Resources/MaterialTextureMappingData.hlsli"
 
-namespace MaterialShaderFlags
-{
-	static const uint Emissive = 1u << 5u;
-}
+#include "/Engine/Material/MaterialShaderFlags.hlsli"
 
 struct MaterialShaderData
 {

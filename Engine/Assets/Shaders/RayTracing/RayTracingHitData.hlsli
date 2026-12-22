@@ -3,10 +3,7 @@
 
 #include "/Engine/Resources/MaterialShaderData.hlsli"
 
-namespace RayTracingHitData
-{
-	static const uint InstanceFlagTwoSided = 1u << 2u;
-}
+#include "/Engine/Resources/MeshInstanceShaderData.hlsli"
 
 // Matches the byte layout of VertexData used by cooked meshes and raster input.
 struct RayTracingHitVertex
@@ -22,8 +19,6 @@ struct RayTracingHitInstance
 {
 	uint FirstVertex;
 	uint FirstIndex;
-	uint MaterialSlot;
-	uint Flags;
 };
 
 StructuredBuffer<RayTracingHitVertex> RayTracingHitVertices : register(t4096, space1);
@@ -32,7 +27,6 @@ StructuredBuffer<RayTracingHitInstance> RayTracingHitInstances : register(t4098,
 
 struct RayTracingHitTriangle
 {
-	RayTracingHitInstance Instance;
 	MaterialShaderData Material;
 	float3 BarycentricWeights;
 	uint3 VertexIndices;
@@ -44,13 +38,14 @@ struct RayTracingHitTriangle
 RayTracingHitTriangle LoadRayTracingHitTriangle(uint instanceId, uint primitiveIndex, float2 barycentrics)
 {
 	RayTracingHitTriangle hitTriangle;
-	hitTriangle.Instance = RayTracingHitInstances[instanceId];
-	hitTriangle.Material = SceneMaterials[hitTriangle.Instance.MaterialSlot];
+	const RayTracingHitInstance instance = RayTracingHitInstances[instanceId];
+	const uint materialSlot = MeshInstances[instanceId].MaterialSlot;
+	hitTriangle.Material = SceneMaterials[materialSlot];
 	hitTriangle.BarycentricWeights = float3(1.0f - barycentrics.x - barycentrics.y, barycentrics.x, barycentrics.y);
-	const uint primitiveFirstIndex = hitTriangle.Instance.FirstIndex + primitiveIndex * 3u;
+	const uint primitiveFirstIndex = instance.FirstIndex + primitiveIndex * 3u;
 	const uint3 localVertexIndices = uint3(RayTracingHitIndices[primitiveFirstIndex], RayTracingHitIndices[primitiveFirstIndex + 1u], RayTracingHitIndices[primitiveFirstIndex + 2u]);
 
-	hitTriangle.VertexIndices = hitTriangle.Instance.FirstVertex + localVertexIndices;
+	hitTriangle.VertexIndices = instance.FirstVertex + localVertexIndices;
 	hitTriangle.V0 = RayTracingHitVertices[hitTriangle.VertexIndices.x];
 	hitTriangle.V1 = RayTracingHitVertices[hitTriangle.VertexIndices.y];
 	hitTriangle.V2 = RayTracingHitVertices[hitTriangle.VertexIndices.z];

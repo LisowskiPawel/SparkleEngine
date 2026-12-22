@@ -5,4 +5,4 @@
 class GpuMeshCache;
 struct PreparedRenderScene;
 
-void BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, const GpuMeshCache& meshes, RenderGpuRayTracingPayloads& payloads);
+RenderGpuRayTracingPayloads BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, const GpuMeshCache& meshes);

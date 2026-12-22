@@ -28,8 +28,7 @@ struct ResolvedMaterialTextureTable final
 
 struct PreparedRenderScene final
 {
-	std::uint64_t structuralRevision = 0;
-	std::uint64_t materialRevision = 0;
+	std::uint64_t geometryRevision = 0;
 	RenderLightCollection<DirectionalLightGpuData> directionalLights;
 	RenderLightCollection<PointLightGpuData> pointLights;
 	RenderLightCollection<SpotLightGpuData> spotLights;

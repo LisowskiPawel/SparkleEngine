@@ -5,6 +5,7 @@
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewUniformData.h"
 #include "ShaderData/MaterialShaderData.h"
+#include "ShaderData/MeshInstanceShaderData.h"
 #include "ShaderParameters/ShaderParameterStruct.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 #include "Renderer/Private/RayTracing/RayTracingHitData.h"
@@ -41,6 +42,7 @@ public:
 		SHADER_PARAMETER_BUFFER_SRV(uint32_t, RayTracingHitIndices)
 		SHADER_PARAMETER_BUFFER_SRV(RayTracingHitInstance, RayTracingHitInstances)
 		SHADER_PARAMETER_BUFFER_SRV(MaterialShaderData, SceneMaterials)
+		SHADER_PARAMETER_BUFFER_SRV(MeshInstanceData, MeshInstances)
 		SHADER_PARAMETER_TEXTURE_SRV_ARRAY(Texture2D, MaterialTextureTable, MaterialTextureTableFixedCapacity)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldNormal)
 		SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)

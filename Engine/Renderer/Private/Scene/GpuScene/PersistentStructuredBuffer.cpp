@@ -19,7 +19,7 @@ void PersistentStructuredBuffer::Update(RhiResourceService& resourceService, std
 		return;
 	}
 
-	if (!m_buffer || m_strideInBytes != strideInBytes || payload.size_bytes() > m_shadow.size())
+	if (!m_buffer || m_buffer.GetStrideInBytes() != strideInBytes || payload.size_bytes() > m_shadow.size())
 	{
 		Grow(resourceService, payload, strideInBytes, debugName);
 		return;
@@ -28,23 +28,15 @@ void PersistentStructuredBuffer::Update(RhiResourceService& resourceService, std
 	WriteDirtyRanges(payload);
 }
 
-void PersistentStructuredBuffer::Replace(RhiResourceService& resourceService, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
-{
-	assert(strideInBytes != 0u && payload.size_bytes() % strideInBytes == 0u);
-	Reset();
-	Grow(resourceService, payload, strideInBytes, debugName);
-}
-
 RenderSceneGpuBufferBinding PersistentStructuredBuffer::GetBinding() const noexcept
 {
-	return RenderSceneGpuBufferBinding{.Resource = m_buffer.GetResource(), .SizeInBytes = m_shadow.size(), .StrideInBytes = m_strideInBytes};
+	return RenderSceneGpuBufferBinding::FromBuffer(m_buffer);
 }
 
 void PersistentStructuredBuffer::Reset() noexcept
 {
 	m_buffer.Reset();
 	m_shadow.clear();
-	m_strideInBytes = 0;
 }
 
 void PersistentStructuredBuffer::Grow(RhiResourceService& resourceService, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
@@ -61,12 +53,11 @@ void PersistentStructuredBuffer::Grow(RhiResourceService& resourceService, std::
 	// ReleaseOwnedResource retires the replaced allocation against its recorded GPU submissions; growth never requires device idle.
 	m_buffer = std::move(replacement);
 	m_shadow = std::move(shadow);
-	m_strideInBytes = strideInBytes;
 }
 
 void PersistentStructuredBuffer::UpdateEmpty(RhiResourceService& resourceService, std::uint32_t strideInBytes, std::wstring_view debugName)
 {
-	if (!m_buffer || m_strideInBytes != strideInBytes)
+	if (!m_buffer || m_buffer.GetStrideInBytes() != strideInBytes)
 	{
 		Grow(resourceService, {}, strideInBytes, debugName);
 		return;
@@ -88,12 +79,13 @@ void PersistentStructuredBuffer::UpdateEmpty(RhiResourceService& resourceService
 
 void PersistentStructuredBuffer::WriteDirtyRanges(std::span<const std::byte> payload)
 {
-	const std::size_t elementCount = payload.size_bytes() / m_strideInBytes;
+	const auto stride = m_buffer.GetStrideInBytes();
+	const std::size_t elementCount = payload.size_bytes() / stride;
 	std::size_t elementIndex = 0;
 	while (elementIndex < elementCount)
 	{
-		const std::size_t elementOffset = elementIndex * m_strideInBytes;
-		if (std::memcmp(m_shadow.data() + elementOffset, payload.data() + elementOffset, m_strideInBytes) == 0)
+		const std::size_t elementOffset = elementIndex * stride;
+		if (std::memcmp(m_shadow.data() + elementOffset, payload.data() + elementOffset, stride) == 0)
 		{
 			++elementIndex;
 			continue;
@@ -107,15 +99,15 @@ void PersistentStructuredBuffer::WriteDirtyRanges(std::span<const std::byte> pay
 			{
 				break;
 			}
-			const std::size_t nextOffset = elementIndex * m_strideInBytes;
-			if (std::memcmp(m_shadow.data() + nextOffset, payload.data() + nextOffset, m_strideInBytes) == 0)
+			const std::size_t nextOffset = elementIndex * stride;
+			if (std::memcmp(m_shadow.data() + nextOffset, payload.data() + nextOffset, stride) == 0)
 			{
 				break;
 			}
 		} while (true);
 
-		const std::size_t dirtyOffset = firstDirtyElement * m_strideInBytes;
-		const std::size_t dirtySize = (elementIndex - firstDirtyElement) * m_strideInBytes;
+		const std::size_t dirtyOffset = firstDirtyElement * stride;
+		const std::size_t dirtySize = (elementIndex - firstDirtyElement) * stride;
 		if (!m_buffer.Write(dirtyOffset, payload.data() + dirtyOffset, dirtySize))
 		{
 			Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer dirty-range update failed.");

@@ -33,7 +33,7 @@ bool PassesRayTracingMaterialAlpha(MaterialShaderData material, float2 texCoord0
 bool ResolveRayTracingCandidateAlpha(uint instanceId, uint primitiveIndex, float2 barycentrics, bool bFrontFace)
 {
 	const RayTracingHitTriangle hitTriangle = LoadRayTracingHitTriangle(instanceId, primitiveIndex, barycentrics);
-	if (!bFrontFace && (hitTriangle.Instance.Flags & RayTracingHitData::InstanceFlagTwoSided) == 0u)
+	if (!bFrontFace && (hitTriangle.Material.Flags & MaterialShaderFlags::DoubleSided) == 0u)
 	{
 		return false;
 	}

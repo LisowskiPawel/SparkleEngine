@@ -6,11 +6,6 @@
 #include <cstdint>
 #include <type_traits>
 
-namespace RayTracingHitData
-{
-	inline constexpr std::uint32_t InstanceFlagTwoSided = 1u << 2u;
-}
-
 // The structured buffer in RayTracingHitData.hlsli reads cooked mesh vertices directly.
 static_assert(std::is_standard_layout_v<VertexData>);
 static_assert(sizeof(VertexData) == 64);
@@ -24,14 +19,10 @@ struct RayTracingHitInstance
 {
 	std::uint32_t FirstVertex = 0u;
 	std::uint32_t FirstIndex = 0u;
-	std::uint32_t MaterialSlot = 0u;
-	std::uint32_t Flags = 0u;
 };
 
 static_assert(std::is_standard_layout_v<RayTracingHitInstance>, "RayTracingHitInstance must be standard-layout");
 static_assert(std::is_trivially_copyable_v<RayTracingHitInstance>, "RayTracingHitInstance must be trivially copyable");
-static_assert(sizeof(RayTracingHitInstance) == 16, "RayTracingHitInstance must match the shader layout");
+static_assert(sizeof(RayTracingHitInstance) == 8, "RayTracingHitInstance must match the shader layout");
 static_assert(offsetof(RayTracingHitInstance, FirstVertex) == 0);
 static_assert(offsetof(RayTracingHitInstance, FirstIndex) == 4);
-static_assert(offsetof(RayTracingHitInstance, MaterialSlot) == 8);
-static_assert(offsetof(RayTracingHitInstance, Flags) == 12);
