@@ -30,7 +30,7 @@ static std::uint32_t Category(const PassParameterDesc& parameter) noexcept
 static bool Matches(const ParameterLayoutEntry& current, const PassParameterDesc& incoming, std::uint32_t alignment) noexcept
 {
 	return current.Parameter.Kind == incoming.Kind && current.Parameter.ResourceDomain == incoming.ResourceDomain && current.Parameter.Access == incoming.Access
-		&& current.Parameter.bBindSamplerTable == incoming.bBindSamplerTable && current.Parameter.ArrayCount == incoming.ArrayCount && current.Parameter.ValueSizeInBytes == incoming.ValueSizeInBytes
+		&& current.Parameter.Sampler == incoming.Sampler && current.Parameter.ArrayCount == incoming.ArrayCount && current.Parameter.ValueSizeInBytes == incoming.ValueSizeInBytes
 		&& current.Parameter.ValueLayoutHash == incoming.ValueLayoutHash && (current.Parameter.Kind != ShaderParameterSemanticKind::UniformData || current.ValueAlignmentInBytes == alignment);
 }
 

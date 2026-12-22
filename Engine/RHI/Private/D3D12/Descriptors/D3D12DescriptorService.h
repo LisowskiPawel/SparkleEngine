@@ -29,11 +29,8 @@ public:
 	D3D12DescriptorHandle AllocateUiDescriptor();
 	void ReleaseUiDescriptor(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept;
 	RhiDescriptorTableHandle AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount) override;
-	RhiCpuDescriptorHandle GetDescriptorTableCpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
 	RhiGpuDescriptorHandle GetDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
 	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept override;
-	RhiDescriptorTableBinding GetSharedSamplerBinding(const RhiSamplerDesc& samplerDesc) const noexcept override;
-	void SetSamplerTableHandle(RhiDescriptorTableHandle samplerTableHandle) noexcept;
 	RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc) override;
 	bool WriteResourceView(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiResourceViewHandle view) noexcept override;
 	void ReleaseResourceView(RhiResourceViewHandle view) noexcept override;
@@ -73,7 +70,6 @@ private:
 	D3D12Rhi& m_rhi;
 	D3D12DescriptorHeapManager& m_descriptorHeapManager;
 	const RhiCapabilities& m_capabilities;
-	RhiDescriptorTableHandle m_samplerTableHandle = {};
 	std::vector<DescriptorTableRecord> m_descriptorTableRecords;
 	RhiDescriptorSlots m_descriptorTableSlots;
 	std::vector<ResourceViewRecord> m_resourceViewRecords;

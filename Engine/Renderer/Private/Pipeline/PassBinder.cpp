@@ -1,11 +1,9 @@
 #include "../PCH.h"
 #include "Pipeline/PassBinder.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
 
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "FrameGraph/Execution/FrameGraphResourceCommands.h"
 #include "ShaderParameters/PassParameterSet.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
 
 #include <string>
 #include <string_view>
@@ -18,7 +16,6 @@ static void BindCompiledPassParameter(const BindingRequest& request);
 static void BindConstantBuffer(const BindingRequest& request);
 static void BindAccelerationStructure(const BindingRequest& request);
 static void BindResourceTable(const BindingRequest& request, bool bReadWrite);
-static void BindSamplerTable(const BindingRequest& request);
 static void BindPushConstantData(const BindingRequest& request);
 static void BindDescriptorTable(RenderCommandList& commandList, const CompiledBinding& compiledBinding, RhiGpuDescriptorHandle descriptorTable, ERhiBindPoint domain);
 static void BindDescriptorTable(RenderCommandList& commandList, const CompiledBinding& compiledBinding, RhiDescriptorTableBinding descriptorTable, ERhiBindPoint domain);
@@ -29,7 +26,6 @@ struct BindingRequest final
 {
 	RenderCommandList& CommandList;
 	const FrameGraphResourceCommands& Resources;
-	RenderHardwareInterface& HardwareInterface;
 	const CompiledBinding& Binding;
 	const PassParameterBinding* Parameters;
 	ERhiBindPoint BindPoint = ERhiBindPoint::Graphics;
@@ -40,18 +36,20 @@ void BindPassParameters(RenderCommandList& commandList, const FrameGraphResource
 	// Raster permutations consume a subset of the shared draw parameters.
 	if (domain != ERhiBindPoint::Graphics)
 	{
-		Require(parameterSet.GetLayout().Matches(layout.GetParameterLayout()), "Pass parameter layout does not match the compiled binding layout.");
+		Require(layout.GetParameterLayout().MatchesDynamicParameters(parameterSet.GetLayout()), "Pass parameter layout does not match the compiled binding layout.");
 	}
 
 	commandList.SetBindingLayout(domain, layout);
-	RenderHardwareInterface& hardware = resources.GetRenderHardwareInterface();
 	for (const CompiledBinding& binding : layout.GetBindings())
 	{
+		if (binding.Type == CompiledBindingType::ImmutableSampler)
+		{
+			continue;
+		}
 		BindCompiledPassParameter(
 		    BindingRequest{
 		        .CommandList = commandList,
 		        .Resources = resources,
-		        .HardwareInterface = hardware,
 		        .Binding = binding,
 		        .Parameters = parameterSet.FindBinding(binding.Name),
 		        .BindPoint = domain});
@@ -73,9 +71,6 @@ static void BindCompiledPassParameter(const BindingRequest& request)
 			return;
 		case CompiledBindingType::ReadWriteResourceTable:
 			BindResourceTable(request, true);
-			return;
-		case CompiledBindingType::SamplerTable:
-			BindSamplerTable(request);
 			return;
 		case CompiledBindingType::ImmutableSampler:
 			return;
@@ -127,16 +122,6 @@ static void BindResourceTable(const BindingRequest& request, bool bReadWrite)
 	Require(resource != nullptr, bReadWrite ? "Read-write resource binding has incompatible parameter data." : "Read-only resource binding has incompatible parameter data.");
 	const RhiGpuDescriptorHandle view = bReadWrite ? request.Resources.ResolveUnorderedAccessView(*resource) : request.Resources.ResolveShaderResourceView(*resource);
 	BindDescriptorTable(request.CommandList, request.Binding, view, request.BindPoint);
-}
-
-static void BindSamplerTable(const BindingRequest& request)
-{
-	Require(request.Parameters != nullptr, "Sampler binding is absent from the pass parameter set.");
-	const RhiSamplerDesc* sampler = request.Parameters->AsSamplerDesc();
-	Require(sampler != nullptr, "Sampler binding has incompatible parameter data.");
-	const RhiDescriptorTableBinding samplerBinding = request.HardwareInterface.GetDescriptorService().GetSharedSamplerBinding(*sampler);
-	Require(static_cast<bool>(samplerBinding), "Sampler binding did not resolve a descriptor table.");
-	BindDescriptorTable(request.CommandList, request.Binding, samplerBinding, request.BindPoint);
 }
 
 static void BindPushConstantData(const BindingRequest& request)

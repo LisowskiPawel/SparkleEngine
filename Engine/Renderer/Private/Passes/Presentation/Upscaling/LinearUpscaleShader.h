@@ -9,6 +9,6 @@ public:
 	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, )
 	SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, ScalingOutputColor)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, ScalingInputColor)
-	SHADER_PARAMETER_SHARED_SAMPLER(SamplerLinearClamp)
+	SHADER_PARAMETER_STATIC_SAMPLER(SamplerLinearClamp, RhiSamplerDesc{.Address = MakeRhiSamplerAddressModes(RhiSamplerAddressMode::Clamp)})
 	END_SHADER_PARAMETER_STRUCT()
 };

@@ -22,7 +22,6 @@ class VulkanGpuMemoryAllocator;
 class VulkanCommandRecordingContext;
 class VulkanRenderCommandList;
 class VulkanRenderHardwareInterface;
-class VulkanSamplerLibrary;
 struct RhiCapabilities;
 struct VulkanRecordingResource;
 
@@ -37,14 +36,12 @@ public:
 	VulkanDescriptorService(VulkanDescriptorService&&) = delete;
 	VulkanDescriptorService& operator=(VulkanDescriptorService&&) = delete;
 
-	void SetSamplerLibrary(VulkanSamplerLibrary& samplerLibrary) noexcept;
 
 	void BeginFrame(std::uint32_t frameIndex) noexcept override;
 	std::unique_ptr<RenderBindingSet> CreateBindingSet(const RenderBindingSetDesc& desc) override;
 	void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept override;
 	RhiDescriptorTableHandle AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount) override;
 	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept override;
-	RhiDescriptorTableBinding GetSharedSamplerBinding(const RhiSamplerDesc& samplerDesc) const noexcept override;
 
 	RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc) override;
 	bool WriteResourceView(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiResourceViewHandle view) noexcept override;
@@ -62,10 +59,8 @@ private:
 	friend class VulkanRenderCommandList;
 	friend class VulkanRenderDeviceServices;
 	friend class VulkanRenderHardwareInterface;
-	friend class VulkanSamplerLibrary;
 
 	void PublishRecordingReadView() noexcept;
-	void WriteSamplerDescriptor(RhiDescriptorTableHandle table, VkSampler sampler) noexcept;
 	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept override;
 	RhiResourceViewHandle CreateImageResourceView(const RhiResourceViewDesc& desc, VkImageUsageFlagBits usage);
 	RhiResourceViewHandle CreateBufferDescriptorView(const RhiResourceViewDesc& desc);
@@ -118,7 +113,6 @@ private:
 	VulkanGpuMemoryAllocator& m_memoryAllocator;
 	const RhiCapabilities& m_capabilities;
 	VulkanDescriptorAllocator m_allocator;
-	VulkanSamplerLibrary* m_samplerLibrary = nullptr;
 	std::vector<ResourceViewRecord> m_resourceViewRecords;
 	RhiDescriptorSlots m_resourceViewSlots;
 	std::array<std::vector<std::uint32_t>, RhiFrameConstants::MaxFrameSlotCount> m_retiredResourceViews;

@@ -113,18 +113,6 @@ bool PassParameterSet::SetUniformDataBytes(std::uint32_t index, const void* data
 	return true;
 }
 
-bool PassParameterSet::SetSampler(std::uint32_t index, RhiSamplerDesc sampler)
-{
-	const PassParameterDesc* parameter = GetParameter(index);
-	if (parameter == nullptr || parameter->ResourceDomain != ShaderParameterResourceDomain::Sampler)
-	{
-		return false;
-	}
-
-	m_bindings[index].m_value = sampler;
-	return true;
-}
-
 bool PassParameterSet::HasAllRequiredBindings() const noexcept
 {
 	if (m_bindings.size() != m_layout.GetParameterCount())

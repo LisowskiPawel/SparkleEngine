@@ -66,11 +66,6 @@ void D3D12RenderHardwareInterface::WaitForIdle() noexcept
 	static_cast<D3D12ResourceService&>(GetResourceService()).DrainCompletedResourceReleases();
 }
 
-void D3D12RenderHardwareInterface::SetSamplerTableHandle(RhiDescriptorTableHandle samplerTableHandle) noexcept
-{
-	static_cast<D3D12DescriptorService&>(GetDescriptorService()).SetSamplerTableHandle(samplerTableHandle);
-}
-
 D3D12_GPU_DESCRIPTOR_HANDLE D3D12RenderHardwareInterface::ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex) const noexcept
 {
 	const RhiGpuDescriptorHandle handle = static_cast<const D3D12DescriptorService&>(GetDescriptorService()).GetDescriptorTableGpuHandle(tableHandle, descriptorIndex);

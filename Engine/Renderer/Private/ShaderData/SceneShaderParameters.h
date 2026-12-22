@@ -75,14 +75,6 @@ template <typename TParameterInstance> void BindSceneShaderParameters(const Rend
 	{
 		parameters->PreviousJointMatrices = scene.Geometry.PreviousJointMatrices;
 	}
-	if constexpr (requires { parameters->SamplerLinearNoMipWrapClampClamp; })
-	{
-		parameters->SamplerLinearNoMipWrapClampClamp = RhiSamplerDesc{
-			.MinMagFilter = RhiSamplerMinMagFilter::Linear,
-			.MipFilter = RhiSamplerMipFilter::None,
-			.Address = RhiSamplerAddressModes{.U = RhiSamplerAddressMode::Wrap, .V = RhiSamplerAddressMode::Clamp, .W = RhiSamplerAddressMode::Clamp}
-		};
-	}
 
 	if constexpr (requires { parameters->Frame; })
 	{

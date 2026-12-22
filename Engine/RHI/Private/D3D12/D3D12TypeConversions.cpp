@@ -125,8 +125,6 @@ D3D12_DESCRIPTOR_HEAP_TYPE D3D12TypeConversions::ToDescriptorHeapType(ERhiDescri
 			return D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 		case ERhiDescriptorAllocatorType::DepthStencil:
 			return D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
-		case ERhiDescriptorAllocatorType::Sampler:
-			return D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER;
 		case ERhiDescriptorAllocatorType::ShaderResource:
 			return D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
 		default:

@@ -4,7 +4,6 @@
 #include "D3D12/Commands/D3D12RenderCommandList.h"
 #include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
 #include "D3D12/Device/D3D12Rhi.h"
-#include "D3D12/Samplers/D3D12SamplerLibrary.h"
 #include "Validation/RhiContract.h"
 
 #include <d3d12.h>
@@ -119,17 +118,6 @@ RhiDescriptorTableHandle D3D12DescriptorService::AllocateDescriptorTable(ERhiDes
 	return RhiDescriptorTableHandle{m_descriptorTableSlots.Activate(index)};
 }
 
-RhiCpuDescriptorHandle D3D12DescriptorService::GetDescriptorTableCpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex) const noexcept
-{
-	const DescriptorTableRecord* const record = FindDescriptorTableRecord(tableHandle);
-	if (record == nullptr || descriptorIndex >= record->descriptorCount)
-	{
-		return {};
-	}
-
-	return RhiCpuDescriptorHandle{record->nativeHandle.GetCPU(descriptorIndex).ptr};
-}
-
 RhiGpuDescriptorHandle D3D12DescriptorService::GetDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex) const noexcept
 {
 	const DescriptorTableRecord* const record = FindDescriptorTableRecord(tableHandle);
@@ -150,26 +138,6 @@ void D3D12DescriptorService::ReleaseDescriptorTable(RhiDescriptorTableHandle tab
 	}
 
 	m_retiredDescriptorTables[m_currentFrameIndex].push_back(index);
-	if (m_samplerTableHandle == tableHandle)
-	{
-		m_samplerTableHandle = {};
-	}
-}
-
-RhiDescriptorTableBinding D3D12DescriptorService::GetSharedSamplerBinding(const RhiSamplerDesc& samplerDesc) const noexcept
-{
-	std::uint32_t slot = 0;
-	if (!m_samplerTableHandle || !D3D12SamplerLibrary::TryGetSlot(samplerDesc, slot))
-	{
-		return {};
-	}
-
-	return RhiDescriptorTableBinding{m_samplerTableHandle, slot};
-}
-
-void D3D12DescriptorService::SetSamplerTableHandle(RhiDescriptorTableHandle samplerTableHandle) noexcept
-{
-	m_samplerTableHandle = samplerTableHandle;
 }
 
 RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResourceViewDesc& desc)
@@ -282,7 +250,6 @@ void D3D12DescriptorService::ReleaseAllDescriptors() noexcept
 		DestroyResourceView(record);
 	}
 
-	m_samplerTableHandle = {};
 }
 
 RhiCpuDescriptorHandle D3D12DescriptorService::GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept

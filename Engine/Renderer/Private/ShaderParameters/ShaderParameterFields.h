@@ -203,37 +203,6 @@ private:
 	bool m_bIsBound = false;
 };
 
-class SPARKLE_RENDERER_API ShaderSamplerSet final
-{
-public:
-	using Semantic = SamplerSet;
-	static constexpr std::uint32_t FieldArrayCount = 1;
-
-	ShaderSamplerSet();
-
-	ShaderSamplerSet& operator=(RhiSamplerDesc sampler) noexcept
-	{
-		m_sampler = sampler;
-		m_bIsBound = true;
-		return *this;
-	}
-
-	const RhiSamplerDesc& GetSampler() const noexcept { return m_sampler; }
-
-	bool IsBound() const noexcept { return m_bIsBound; }
-
-	void Reset() noexcept
-	{
-		m_sampler = {};
-		m_bIsBound = false;
-	}
-
-private:
-	RhiSamplerDesc m_sampler = {};
-
-	bool m_bIsBound = false;
-};
-
 SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field);
 SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>& field);
 
@@ -254,5 +223,3 @@ template <typename TValue> bool BindParameterField(PassParameterSet& parameterSe
 
 	return parameterSet.SetUniformDataReference(index, *field.GetValue());
 }
-
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderSamplerSet& field);

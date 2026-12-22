@@ -36,6 +36,6 @@ public:
 	SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
 	SHADER_PARAMETER_BUFFER_SRV(MaterialShaderData, SceneMaterials)
 	SHADER_PARAMETER_TEXTURE_SRV_ARRAY(Texture2D, RasterMaterialTextures, MaterialTextureSlots::Count)
-	SHADER_PARAMETER_SHARED_SAMPLER(SamplerAniso16xWrap)
+	SHADER_PARAMETER_STATIC_SAMPLER(SamplerAniso16xWrap, RhiSamplerDesc{.MaxAnisotropy = RhiSamplerAnisotropy::X16})
 	END_SHADER_PARAMETER_STRUCT()
 };

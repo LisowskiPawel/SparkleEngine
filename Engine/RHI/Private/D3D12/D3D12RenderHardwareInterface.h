@@ -32,7 +32,6 @@ public:
 
 	std::uint32_t GetCurrentFrameIndex() const noexcept override;
 	void WaitForIdle() noexcept;
-	void SetSamplerTableHandle(RhiDescriptorTableHandle samplerTableHandle) noexcept;
 
 private:
 	friend class D3D12RenderCommandList;

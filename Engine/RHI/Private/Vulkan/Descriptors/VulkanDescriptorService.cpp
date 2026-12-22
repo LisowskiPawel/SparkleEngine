@@ -9,7 +9,6 @@
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Memory/VulkanRecordingResource.h"
-#include "Vulkan/Samplers/VulkanSamplerLibrary.h"
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Validation/RhiContract.h"
@@ -55,11 +54,6 @@ void VulkanDescriptorService::ReclaimResourceViews(std::uint32_t frameIndex) noe
 		m_resourceViewSlots.Recycle(index);
 	}
 	m_retiredResourceViews[frameIndex].clear();
-}
-
-void VulkanDescriptorService::SetSamplerLibrary(VulkanSamplerLibrary& samplerLibrary) noexcept
-{
-	m_samplerLibrary = &samplerLibrary;
 }
 
 std::unique_ptr<RenderBindingSet> VulkanDescriptorService::CreateBindingSet(const RenderBindingSetDesc& desc)
@@ -108,20 +102,6 @@ RhiDescriptorTableHandle VulkanDescriptorService::AllocateDescriptorTable(ERhiDe
 void VulkanDescriptorService::ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept
 {
 	m_allocator.ReleaseDescriptorTable(tableHandle);
-}
-
-void VulkanDescriptorService::WriteSamplerDescriptor(RhiDescriptorTableHandle table, VkSampler sampler) noexcept
-{
-	m_allocator.WriteSamplerDescriptor(table, sampler);
-}
-
-RhiDescriptorTableBinding VulkanDescriptorService::GetSharedSamplerBinding(const RhiSamplerDesc& samplerDesc) const noexcept
-{
-	if (m_samplerLibrary == nullptr)
-	{
-		Diagnostics::Fatal(g_vulkanDescriptorServiceLogger, __FILE__, __LINE__, "Vulkan shared sampler binding was requested before sampler-library initialization.");
-	}
-	return m_samplerLibrary->GetSharedSamplerBinding(samplerDesc);
 }
 
 RhiResourceViewHandle VulkanDescriptorService::CreateResourceView(const RhiResourceViewDesc& desc)

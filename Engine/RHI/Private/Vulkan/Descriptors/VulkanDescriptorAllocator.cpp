@@ -155,25 +155,6 @@ void VulkanDescriptorAllocator::ReleaseRegisteredDescriptor(RhiGpuDescriptorHand
 	m_freeRegisteredDescriptorIndices.push_back(index);
 }
 
-void VulkanDescriptorAllocator::WriteSamplerDescriptor(RhiDescriptorTableHandle table, VkSampler sampler) noexcept
-{
-	if (sampler == VK_NULL_HANDLE)
-	{
-		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, "Vulkan sampler write requires a valid destination descriptor and sampler.");
-	}
-
-	std::scoped_lock lock(m_registryMutex);
-	const auto index = m_tableSlots.Find(table.Value);
-	if (index == RhiDescriptorSlots::InvalidIndex)
-	{
-		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, "Vulkan sampler write references an unavailable descriptor table entry.");
-	}
-	std::vector<VulkanDescriptorEntry>& entries = EditDescriptors(m_tables[index]);
-	VulkanDescriptorEntry& entry = entries.front();
-	entry.Type = VK_DESCRIPTOR_TYPE_SAMPLER;
-	entry.Image = VkDescriptorImageInfo{.sampler = sampler, .imageView = VK_NULL_HANDLE, .imageLayout = VK_IMAGE_LAYOUT_UNDEFINED};
-}
-
 bool VulkanDescriptorAllocator::WriteRegisteredDescriptor(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiGpuDescriptorHandle source) noexcept
 {
 	std::scoped_lock lock(m_registryMutex);

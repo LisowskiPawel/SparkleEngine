@@ -110,9 +110,15 @@ template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::di
 	::ShaderRWBuffer<ValueType> Name{};              \
 	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::RWStructuredBuffer, ::CookedShaderResourceDimension::Buffer, 0u, 0u)
 
-#define SHADER_PARAMETER_SHARED_SAMPLER(Name) \
-	::ShaderSamplerSet Name{};                \
-	SPARKLE_REGISTER_REFLECTED_FIELD(Name, ::CookedShaderResourceKind::Sampler, ::CookedShaderResourceDimension::Unknown, 0u, 0u)
+#define SHADER_PARAMETER_STATIC_SAMPLER(Field, ...)                                                                               \
+	inline static const ::ShaderParameterDescriptorAutoRegister<ThisShaderParameterStruct> AutoRegisterParameter_##Field{       \
+	    {.Parameter = {.Name = #Field,                                                                                          \
+	         .Kind = ::ShaderParameterSemanticKind::SamplerSet,                                                                 \
+	         .ResourceDomain = ::ShaderParameterSemanticTraits<::SamplerSet>::ResourceDomain,                                   \
+	         .Access = ::ShaderParameterSemanticTraits<::SamplerSet>::Access,                                                   \
+	         .Visibility = ::ShaderStageVisibility::None,                                                                       \
+	         .Sampler = __VA_ARGS__},                                                                                           \
+	        .Kind = ::CookedShaderResourceKind::Sampler}};
 
 #define SHADER_PARAMETER_ACCELERATION_STRUCTURE(Name) \
 	::ShaderAccelerationStructure Name{};             \

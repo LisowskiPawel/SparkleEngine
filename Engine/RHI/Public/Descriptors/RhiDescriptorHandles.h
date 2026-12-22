@@ -21,7 +21,6 @@ struct RhiGpuDescriptorHandle
 enum class ERhiDescriptorAllocatorType : std::uint8_t
 {
 	ShaderResource = 0,
-	Sampler = 1,
 	RenderTarget = 2,
 	DepthStencil = 3,
 };

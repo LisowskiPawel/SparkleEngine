@@ -2,7 +2,6 @@
 
 ShaderTexture2DSRV::ShaderTexture2DSRV() = default;
 ShaderAccelerationStructure::ShaderAccelerationStructure() = default;
-ShaderSamplerSet::ShaderSamplerSet() = default;
 
 bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field)
 {
@@ -37,14 +36,4 @@ bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, con
 bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderDepthTarget& field)
 {
 	return parameterSet.SetAttachment(index, field.GetBinding());
-}
-
-bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderSamplerSet& field)
-{
-	if (!field.IsBound())
-	{
-		return false;
-	}
-
-	return parameterSet.SetSampler(index, field.GetSampler());
 }

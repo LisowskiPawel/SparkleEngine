@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ShaderData/SkySampler.h"
+
 #include "ShaderData/SkyUniformData.h"
 #include "ShaderData/SceneLightingUniformData.h"
 #include "ShaderData/ViewTemporalUniformData.h"
@@ -30,7 +32,7 @@
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMaterial) \
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth) \
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SkyTexture) \
-	SHADER_PARAMETER_SHARED_SAMPLER(SamplerLinearNoMipWrapClampClamp) \
+	SHADER_PARAMETER_STATIC_SAMPLER(SamplerLinearNoMipWrapClampClamp, kLinearSkySampler) \
 	SHADER_PARAMETER_BUFFER_SRV(VertexData, RayTracingHitVertices) \
 	SHADER_PARAMETER_BUFFER_SRV(uint32_t, RayTracingHitIndices) \
 	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitInstance, RayTracingHitInstances) \

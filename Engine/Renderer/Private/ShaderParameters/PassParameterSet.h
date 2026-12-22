@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../../../RHI/Public/Descriptors/RhiDescriptorHandles.h"
-#include "../../../RHI/Public/Samplers/RhiSamplerDesc.h"
 #include "../../../RHI/Public/ShaderParameters/PassParameterLayout.h"
 #include "../FrameGraph/FrameGraphAccelerationStructureHandle.h"
 #include "../FrameGraph/FrameGraphAttachment.h"
@@ -39,8 +38,7 @@ using PassParameterBindingValue = std::variant<
     FrameGraphAttachmentBinding,
     PassParameterDescriptorTableBindingData,
     FrameGraphAccelerationStructureHandle,
-    PassParameterUniformBindingData,
-    RhiSamplerDesc>;
+    PassParameterUniformBindingData>;
 
 struct SPARKLE_RENDERER_API PassParameterBinding
 {
@@ -58,7 +56,6 @@ struct SPARKLE_RENDERER_API PassParameterBinding
 
 	const PassParameterUniformBindingData* AsUniformData() const noexcept { return std::get_if<PassParameterUniformBindingData>(&m_value); }
 
-	const RhiSamplerDesc* AsSamplerDesc() const noexcept { return std::get_if<RhiSamplerDesc>(&m_value); }
 
 private:
 	friend class PassParameterSet;
@@ -96,7 +93,6 @@ public:
 	}
 
 	bool SetUniformDataBytes(std::uint32_t index, const void* data, std::uint32_t sizeInBytes);
-	bool SetSampler(std::uint32_t index, RhiSamplerDesc sampler);
 	bool HasAllRequiredBindings() const noexcept;
 	[[noreturn]] void ReportInvalidBindings(const char* passName) const noexcept;
 

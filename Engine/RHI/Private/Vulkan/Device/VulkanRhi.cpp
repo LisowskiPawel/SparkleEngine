@@ -7,7 +7,6 @@
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 #include "Vulkan/Core/VulkanResult.h"
-#include "Vulkan/Samplers/VulkanSamplerLibrary.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 
@@ -17,7 +16,21 @@ VulkanRhi::VulkanRhi() noexcept
 	CreateDebugMessenger();
 	SelectPhysicalDevice();
 	CreateLogicalDevice();
-	m_immutableSampler = VulkanSamplerLibrary::CreateSampler(*this, RhiSamplerDesc{});
+	// Preserve the device sampler used by shipped Vulkan shader layouts.
+	const VkSamplerCreateInfo samplerInfo{
+	    .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+	    .magFilter = VK_FILTER_LINEAR,
+	    .minFilter = VK_FILTER_LINEAR,
+	    .mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
+	    .addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+	    .addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+	    .addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+	    .maxAnisotropy = 1.0f,
+	    .compareOp = VK_COMPARE_OP_ALWAYS,
+	    .maxLod = VK_LOD_CLAMP_NONE,
+	    .borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK};
+	const VkResult samplerResult = vkCreateSampler(m_device, &samplerInfo, nullptr, &m_immutableSampler);
+	VulkanResult::RequireSuccess(samplerResult, "vkCreateSampler", g_vulkanRhiLogger);
 	LoadDeviceDebugFunctions();
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Initialize(m_device);

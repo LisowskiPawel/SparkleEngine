@@ -2,26 +2,9 @@
 
 #include "Validation/RhiContract.h"
 
-namespace RhiContract
-{
-	std::uint32_t ResolveDescriptorLimit(const RhiCapabilities& capabilities, ERhiDescriptorAllocatorType descriptorType) noexcept
-	{
-		switch (descriptorType)
-		{
-			case ERhiDescriptorAllocatorType::Sampler:
-				return capabilities.BindingLimits.MaxSamplerDescriptors;
-			case ERhiDescriptorAllocatorType::ShaderResource:
-			case ERhiDescriptorAllocatorType::RenderTarget:
-			case ERhiDescriptorAllocatorType::DepthStencil:
-			default:
-				return capabilities.BindingLimits.MaxDescriptorTableEntries;
-		}
-	}
-}
-
 bool RhiContract::IsBindingSetDescUsable(const RhiCapabilities& capabilities, const RenderBindingSetDesc& desc) noexcept
 {
-	const std::uint32_t descriptorLimit = ResolveDescriptorLimit(capabilities, desc.DescriptorType);
+	const std::uint32_t descriptorLimit = capabilities.BindingLimits.MaxDescriptorTableEntries;
 	return desc.DescriptorCount != 0 && (descriptorLimit == 0 || desc.DescriptorCount <= descriptorLimit);
 }
 

@@ -89,10 +89,6 @@ static void DeclareDescriptorBinding(VulkanRhi& rhi, const CompiledBinding& bind
 	const bool bPartiallyBound = binding.DescriptorCount > 1u && rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays;
 
 	const bool bImmutableSampler = binding.Type == CompiledBindingType::ImmutableSampler;
-	if (bImmutableSampler && binding.DescriptorCount != 1)
-	{
-		Diagnostics::Fatal(g_vulkanBindingLayoutLogger, __FILE__, __LINE__, "Vulkan immutable sampler bindings require exactly one sampler.");
-	}
 	const VkDescriptorSetLayoutBinding nativeBinding{
 	    .binding = binding.BindingPoint.Binding,
 	    .descriptorType = descriptorType,
@@ -183,17 +179,13 @@ std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, 
 	auto bindings = CompileReflectedBindings(desc, 1);
 	std::vector<VkPushConstantRange> pushConstantRanges;
 	std::map<std::uint32_t, std::vector<PendingDescriptorBinding>> descriptorBindingsBySet;
-	for (CompiledBinding& binding : bindings)
+	for (const CompiledBinding& binding : bindings)
 	{
 		if (binding.Type == CompiledBindingType::PushConstants)
 		{
 			const auto bytes = binding.PushConstantCount * static_cast<std::uint32_t>(sizeof(std::uint32_t));
 			pushConstantRanges.push_back({.stageFlags = VulkanTypeConversions::ToVkShaderStages(binding.VisibilityMask), .offset = 0, .size = bytes});
 			continue;
-		}
-		if (binding.Type == CompiledBindingType::SamplerTable && !binding.bBindSamplerTable)
-		{
-			binding.Type = CompiledBindingType::ImmutableSampler;
 		}
 		DeclareDescriptorBinding(rhi, binding, descriptorBindingsBySet);
 	}

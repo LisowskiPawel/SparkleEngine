@@ -7,7 +7,6 @@
 #include "Passes/GBuffer/Raster/GBufferMeshPass.h"
 #include "Passes/GBuffer/Raster/GBufferShaders.h"
 #include "Pipeline/RasterPassRenderState.h"
-#include "RHI/Public/Samplers/RhiSamplerDesc.h"
 #include "Scene/Materials/MaterialEmissionControls.h"
 #include "View/RenderView.h"
 
@@ -38,7 +37,6 @@ static auto& BuildGBufferRasterParameters(FrameGraphBuilder& builder, const Rend
 	parameters->Shader.Vertex.JointMatrices = externalResources.Scene.Geometry.JointMatrices;
 	parameters->Shader.Vertex.PreviousJointMatrices = externalResources.Scene.Geometry.PreviousJointMatrices;
 	parameters->Shader.Pixel.SceneMaterials = externalResources.Scene.Materials;
-	parameters->Shader.Pixel.SamplerAniso16xWrap = RhiSamplerDesc{.MaxAnisotropy = RhiSamplerAnisotropy::X16};
 	parameters->Shader.Pixel.GBufferWriteInstanceIdentity = frame.View.viewMode == RenderViewMode::GpuSceneInstances ? 1u : 0u;
 	parameters->Shader.Pixel.EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
 

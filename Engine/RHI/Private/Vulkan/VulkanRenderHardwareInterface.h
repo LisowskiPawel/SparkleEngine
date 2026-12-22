@@ -11,7 +11,6 @@ class VulkanGpuMemoryAllocator;
 class VulkanRenderDeviceServices;
 class VulkanResourceService;
 class VulkanRhi;
-class VulkanSamplerLibrary;
 class VulkanSwapChain;
 
 class VulkanRenderHardwareInterface final : public RenderHardwareInterface
@@ -37,6 +36,5 @@ private:
 	VulkanBackBufferPresentation& GetVulkanPresentation() noexcept;
 
 	VulkanRhi* m_rhi = nullptr;
-	std::unique_ptr<VulkanSamplerLibrary> m_samplerLibrary;
 	std::uint32_t m_currentFrameIndex = 0;
 };

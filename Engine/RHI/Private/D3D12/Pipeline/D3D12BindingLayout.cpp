@@ -15,6 +15,8 @@
 #include <utility>
 #include <vector>
 
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12BindingLayoutLogger, "RHI.D3D12.BindingLayout");
+
 static D3D12_SHADER_VISIBILITY ToD3D12Visibility(ShaderStageMask visibilityMask) noexcept
 {
 	const bool bHasVertex = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Vertex);
@@ -45,8 +47,6 @@ static D3D12_DESCRIPTOR_RANGE_TYPE ResolveRangeType(CompiledBindingType type) no
 			return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
 		case CompiledBindingType::ReadWriteResourceTable:
 			return D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
-		case CompiledBindingType::SamplerTable:
-			return D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
 		default:
 			assert(false);
 			return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
@@ -71,7 +71,6 @@ static void WriteRootParameter(CD3DX12_ROOT_PARAMETER& parameter, std::vector<CD
 			break;
 		case CompiledBindingType::ReadOnlyResourceTable:
 		case CompiledBindingType::ReadWriteResourceTable:
-		case CompiledBindingType::SamplerTable:
 		{
 			auto& range = ranges.emplace_back();
 			range.Init(ResolveRangeType(binding.Type), binding.DescriptorCount, shaderRegister, registerSpace);
@@ -84,19 +83,72 @@ static void WriteRootParameter(CD3DX12_ROOT_PARAMETER& parameter, std::vector<CD
 	}
 }
 
-static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Rhi& rhi, std::span<const CompiledBinding> bindings, const RenderBindingLayoutCompileDesc& desc)
+static D3D12_FILTER ToD3D12Filter(RhiSamplerMinMagFilter minMag, RhiSamplerMipFilter mip, bool bAnisotropic)
+{
+	if (bAnisotropic)
+	{
+		return D3D12_FILTER_ANISOTROPIC;
+	}
+
+	const std::uint32_t minMagBit = (minMag == RhiSamplerMinMagFilter::Linear) ? 1u : 0u;
+	const std::uint32_t mipBit = (mip == RhiSamplerMipFilter::Linear) ? 1u : 0u;
+
+	return D3D12_ENCODE_BASIC_FILTER(minMagBit, minMagBit, mipBit, D3D12_FILTER_REDUCTION_TYPE_STANDARD);
+}
+
+static D3D12_TEXTURE_ADDRESS_MODE ToD3D12Address(RhiSamplerAddressMode address)
+{
+	switch (address)
+	{
+		case RhiSamplerAddressMode::Wrap:
+			return D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+		case RhiSamplerAddressMode::Clamp:
+			return D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+		case RhiSamplerAddressMode::Mirror:
+			return D3D12_TEXTURE_ADDRESS_MODE_MIRROR;
+	}
+	Diagnostics::Fatal(g_d3d12BindingLayoutLogger, __FILE__, __LINE__, "D3D12 received an unsupported sampler address mode.");
+}
+
+static D3D12_STATIC_SAMPLER_DESC CreateStaticSampler(const CompiledBinding& binding) noexcept
+{
+	const RhiSamplerDesc& sampler = binding.Sampler;
+	const auto maxAnisotropy = static_cast<std::uint32_t>(sampler.MaxAnisotropy);
+	return {
+	    .Filter = ToD3D12Filter(sampler.MinMagFilter, sampler.MipFilter, maxAnisotropy > 1),
+	    .AddressU = ToD3D12Address(sampler.Address.U),
+	    .AddressV = ToD3D12Address(sampler.Address.V),
+	    .AddressW = ToD3D12Address(sampler.Address.W),
+	    .MaxAnisotropy = maxAnisotropy,
+	    .ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER,
+	    .BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK,
+	    .MaxLOD = sampler.MipFilter == RhiSamplerMipFilter::None ? 0.0f : D3D12_FLOAT32_MAX,
+	    .ShaderRegister = binding.BindingPoint.Binding,
+	    .RegisterSpace = binding.BindingPoint.Set,
+	    .ShaderVisibility = ToD3D12Visibility(binding.VisibilityMask)};
+}
+
+static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Rhi& rhi, std::span<CompiledBinding> bindings, const RenderBindingLayoutCompileDesc& desc)
 {
 	// Native parameters borrow descriptor ranges through serialization.
 	std::vector<CD3DX12_DESCRIPTOR_RANGE> ranges;
 	ranges.reserve(bindings.size());
-	std::vector<CD3DX12_ROOT_PARAMETER> parameters(bindings.size());
-	for (const auto& binding : bindings)
+	std::vector<CD3DX12_ROOT_PARAMETER> parameters;
+	std::vector<D3D12_STATIC_SAMPLER_DESC> samplers;
+	parameters.reserve(bindings.size());
+	for (CompiledBinding& binding : bindings)
 	{
-		WriteRootParameter(parameters[binding.BindingIndex], ranges, binding);
+		if (binding.Type == CompiledBindingType::ImmutableSampler)
+		{
+			samplers.push_back(CreateStaticSampler(binding));
+			continue;
+		}
+		binding.BindingIndex = static_cast<std::uint32_t>(parameters.size());
+		WriteRootParameter(parameters.emplace_back(), ranges, binding);
 	}
 
 	const auto flags = desc.bAllowInputAssemblerInputLayout ? D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT : D3D12_ROOT_SIGNATURE_FLAG_NONE;
-	const CD3DX12_ROOT_SIGNATURE_DESC nativeDesc(static_cast<std::uint32_t>(parameters.size()), parameters.data(), 0, nullptr, flags);
+	const CD3DX12_ROOT_SIGNATURE_DESC nativeDesc(static_cast<std::uint32_t>(parameters.size()), parameters.data(), static_cast<std::uint32_t>(samplers.size()), samplers.data(), flags);
 	Microsoft::WRL::ComPtr<ID3DBlob> signature;
 	const HRESULT serializeResult = D3D12SerializeRootSignature(&nativeDesc, D3D_ROOT_SIGNATURE_VERSION_1, signature.GetAddressOf(), nullptr);
 	CHECK_D3D12(serializeResult);

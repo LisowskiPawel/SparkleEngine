@@ -90,7 +90,7 @@ static std::optional<CompiledBindingType> ResolveCompiledBindingType(ShaderParam
 		case ShaderParameterSemanticKind::RWBuffer:
 			return CompiledBindingType::ReadWriteResourceTable;
 		case ShaderParameterSemanticKind::SamplerSet:
-			return CompiledBindingType::SamplerTable;
+			return CompiledBindingType::ImmutableSampler;
 		case ShaderParameterSemanticKind::RenderTarget:
 		case ShaderParameterSemanticKind::DepthTarget:
 			return std::nullopt;
@@ -133,6 +133,10 @@ std::vector<CompiledBinding> CompileReflectedBindings(const RenderBindingLayoutC
 		assert(!bUniform || parameter.ValueSizeInBytes > 0);
 		assert(!bPushConstants || parameter.ValueSizeInBytes % sizeof(std::uint32_t) == 0);
 		const auto descriptorCount = bUniform || *type == CompiledBindingType::AccelerationStructure ? 1u : parameter.ArrayCount;
+		if (*type == CompiledBindingType::ImmutableSampler && descriptorCount != 1)
+		{
+			Fail(std::format("Shader parameter '{}' must declare a single immutable sampler.", parameter.Name));
+		}
 		for (const RhiReflectedBindingLocation& location : locations)
 		{
 			bindings.push_back(
@@ -144,7 +148,7 @@ std::vector<CompiledBinding> CompileReflectedBindings(const RenderBindingLayoutC
 			        .VisibilityMask = location.VisibilityMask,
 			        .DescriptorCount = bPushConstants ? 0u : descriptorCount,
 			        .PushConstantCount = bPushConstants ? static_cast<std::uint32_t>(parameter.ValueSizeInBytes / sizeof(std::uint32_t)) : 0u,
-			        .bBindSamplerTable = parameter.bBindSamplerTable});
+			        .Sampler = parameter.Sampler});
 		}
 	}
 	return bindings;

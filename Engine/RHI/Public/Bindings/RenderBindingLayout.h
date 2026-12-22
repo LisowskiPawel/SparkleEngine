@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../RHIAPI.h"
+#include "../Samplers/RhiSamplerDesc.h"
 #include "../ShaderParameters/ShaderParameterSemantics.h"
 #include "../Shaders/ShaderStage.h"
 
@@ -18,7 +19,6 @@ enum class CompiledBindingType : std::uint8_t
 	AccelerationStructure,
 	ReadOnlyResourceTable,
 	ReadWriteResourceTable,
-	SamplerTable,
 	PushConstants,
 	ImmutableSampler,
 };
@@ -40,7 +40,7 @@ struct CompiledBinding
 	ShaderStageMask VisibilityMask = ShaderStageMask::None;
 	std::uint32_t DescriptorCount = 0;
 	std::uint32_t PushConstantCount = 0;
-	bool bBindSamplerTable = false;
+	RhiSamplerDesc Sampler;
 };
 
 struct RenderBindingLayoutCompileDesc

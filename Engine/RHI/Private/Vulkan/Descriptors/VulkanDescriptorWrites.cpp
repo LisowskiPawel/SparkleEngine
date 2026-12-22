@@ -38,7 +38,6 @@ static bool WriteChunk(
 		{
 			case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
 			case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
-			case VK_DESCRIPTOR_TYPE_SAMPLER:
 				images[index] = entry.Image;
 				break;
 			case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
@@ -60,7 +59,6 @@ static bool WriteChunk(
 	    .pAccelerationStructures = accelerationStructures.data()};
 
 	const bool bImageEntry = descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-	const bool bWritesImages = bImageEntry || descriptorType == VK_DESCRIPTOR_TYPE_SAMPLER;
 	const bool bWritesBuffers = descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
 	const VkWriteDescriptorSet write{
 	    .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
@@ -70,7 +68,7 @@ static bool WriteChunk(
 	    .dstArrayElement = firstDescriptor,
 	    .descriptorCount = count,
 	    .descriptorType = descriptorType,
-	    .pImageInfo = bWritesImages ? images.data() : nullptr,
+	    .pImageInfo = bImageEntry ? images.data() : nullptr,
 	    .pBufferInfo = bWritesBuffers ? buffers.data() : nullptr};
 	vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
 	return true;

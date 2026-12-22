@@ -16,7 +16,6 @@
 #include "Vulkan/RayTracing/VulkanRayTracingServices.h"
 #include "Vulkan/Resources/VulkanResourceService.h"
 #include "Vulkan/Resources/VulkanUploadService.h"
-#include "Vulkan/Samplers/VulkanSamplerLibrary.h"
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/UI/VulkanImGuiBackend.h"
 
@@ -35,8 +34,6 @@ VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, Vul
 	m_resourceService = std::make_unique<VulkanResourceService>(rhi, memoryAllocator, m_capabilities);
 	m_presentationService = std::make_unique<VulkanBackBufferPresentation>(swapChain, *descriptors);
 	m_uploadService = std::make_unique<VulkanUploadService>(memoryAllocator);
-	m_samplerLibrary = std::make_unique<VulkanSamplerLibrary>(rhi, *descriptors);
-	descriptors->SetSamplerLibrary(*m_samplerLibrary);
 	m_imguiBackend = std::make_unique<VulkanImGuiBackend>(rhi, swapChain, *descriptors);
 	m_diagnostics = CreateVulkanRenderDiagnostics(rhi, memoryAllocator);
 	m_descriptorService = std::move(descriptors);

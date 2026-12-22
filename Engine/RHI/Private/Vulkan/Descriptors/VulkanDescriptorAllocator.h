@@ -35,7 +35,6 @@ public:
 	RhiGpuDescriptorHandle RegisterImageDescriptor(VkDescriptorType type, VkImageView imageView);
 	RhiGpuDescriptorHandle RegisterBufferDescriptor(VkBuffer buffer, std::uint64_t offsetInBytes, std::uint64_t sizeInBytes);
 	void ReleaseRegisteredDescriptor(RhiGpuDescriptorHandle handle) noexcept;
-	void WriteSamplerDescriptor(RhiDescriptorTableHandle table, VkSampler sampler) noexcept;
 	bool WriteRegisteredDescriptor(RhiDescriptorTableHandle table, std::uint32_t descriptorIndex, RhiGpuDescriptorHandle source) noexcept;
 
 	void WriteDescriptorTable(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiDescriptorTableBinding tableBinding) noexcept;

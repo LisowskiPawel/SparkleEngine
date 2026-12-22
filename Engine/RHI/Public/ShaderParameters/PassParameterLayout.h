@@ -2,6 +2,7 @@
 
 #include "../RHIAPI.h"
 #include "ShaderParameterSemantics.h"
+#include "../Samplers/RhiSamplerDesc.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -33,7 +34,7 @@ struct PassParameterDesc
 	ShaderParameterResourceDomain ResourceDomain = ShaderParameterResourceDomain::None;
 	ShaderParameterAccess Access = ShaderParameterAccess::None;
 	ShaderStageVisibility Visibility = ShaderStageVisibility::All;
-	bool bBindSamplerTable = false;
+	RhiSamplerDesc Sampler;
 	std::uint32_t ArrayCount = 1;
 	std::uint32_t ValueSizeInBytes = 0;
 	std::uint64_t ValueLayoutHash = 0;
@@ -72,7 +73,7 @@ public:
 	void SetAllVisibility(ShaderStageVisibility visibility) noexcept;
 
 	const PassParameterDesc* FindParameter(std::string_view name) const noexcept;
-	bool Matches(const PassParameterLayout& other) const noexcept;
+	bool MatchesDynamicParameters(const PassParameterLayout& other) const noexcept;
 
 	bool HasParameter(std::string_view name) const noexcept { return FindParameter(name) != nullptr; }
 

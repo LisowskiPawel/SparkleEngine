@@ -11,9 +11,7 @@
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/SwapChain/D3D12SwapChain.h"
 #include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
-#include "D3D12/Descriptors/D3D12DescriptorService.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
-#include "D3D12/Samplers/D3D12SamplerLibrary.h"
 #include "D3D12/Resources/D3D12ResourceService.h"
 
 class D3D12RenderDeviceServices final : public RenderDeviceServices
@@ -50,7 +48,6 @@ private:
 	D3D12SwapChain m_swapChain;
 	D3D12RenderHardwareInterface m_renderHardwareInterface;
 	D3D12CommandRecordingContext m_commandRecordingContext;
-	D3D12SamplerLibrary m_samplerLibrary;
 	std::uint32_t m_currentFrameIndex = 0;
 };
 
@@ -64,10 +61,8 @@ D3D12RenderDeviceServices::D3D12RenderDeviceServices(Window& window, const RhiPr
 	m_descriptorHeapManager(m_rhi),
 	m_swapChain(m_rhi, window, m_descriptorHeapManager, presentationConfiguration),
 	m_renderHardwareInterface(m_rhi, m_rhi.GetMemoryAllocator(), m_descriptorHeapManager, m_swapChain),
-	m_commandRecordingContext(m_rhi, m_renderHardwareInterface, m_swapChain.GetMaximumFramesInFlight()),
-	m_samplerLibrary(m_rhi, static_cast<D3D12DescriptorService&>(m_renderHardwareInterface.GetDescriptorService()))
+	m_commandRecordingContext(m_rhi, m_renderHardwareInterface, m_swapChain.GetMaximumFramesInFlight())
 {
-	m_renderHardwareInterface.SetSamplerTableHandle(m_samplerLibrary.GetTableHandle());
 }
 
 D3D12RenderDeviceServices::~D3D12RenderDeviceServices() noexcept

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ShaderData/SkySampler.h"
+
 #include "ShaderParameters/ShaderParameterStruct.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 #include "ShaderData/ViewUniformData.h"
@@ -18,6 +20,6 @@ public:
 	SHADER_PARAMETER_CBUFFER(SkyUniformData, Sky)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SkyTexture)
-	SHADER_PARAMETER_SHARED_SAMPLER(SamplerLinearNoMipWrapClampClamp)
+	SHADER_PARAMETER_STATIC_SAMPLER(SamplerLinearNoMipWrapClampClamp, kLinearSkySampler)
 	END_SHADER_PARAMETER_STRUCT()
 };

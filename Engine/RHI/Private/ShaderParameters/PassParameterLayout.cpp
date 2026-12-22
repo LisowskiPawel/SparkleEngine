@@ -41,15 +41,20 @@ const PassParameterDesc* PassParameterLayout::FindParameter(std::string_view nam
 	return it != m_parameters.end() ? &(*it) : nullptr;
 }
 
-bool PassParameterLayout::Matches(const PassParameterLayout& other) const noexcept
+bool PassParameterLayout::MatchesDynamicParameters(const PassParameterLayout& other) const noexcept
 {
-	if (m_parameters.size() != other.m_parameters.size())
+	const auto isDynamic = [](const PassParameterDesc& parameter) { return parameter.Kind != ShaderParameterSemanticKind::SamplerSet; };
+	if (static_cast<std::size_t>(std::ranges::count_if(m_parameters, isDynamic)) != other.m_parameters.size())
 	{
 		return false;
 	}
 
 	for (const PassParameterDesc& lhs : m_parameters)
 	{
+		if (!isDynamic(lhs))
+		{
+			continue;
+		}
 		const PassParameterDesc* const rhs = other.FindParameter(lhs.Name);
 		if (rhs == nullptr)
 		{
