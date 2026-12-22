@@ -17,7 +17,6 @@ struct RenderFrameGraphSettings final
 	RenderViewportExtent OutputExtent;
 	EngineExposureMeteringMethod ExposureMeteringMethod = EngineExposureMeteringMethod::Histogram;
 	FramePresentationTarget PresentationTarget = FramePresentationTarget::ViewportProduct;
-	RenderOutputFlags RequestedOutputs = RenderOutputFlags::None;
 
 	bool operator==(const RenderFrameGraphSettings&) const noexcept = default;
 };

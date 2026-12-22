@@ -5,9 +5,9 @@
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 
-static RhiTextureCaptureRequest ResolveSource(const ViewportFrameProducts& products, FrameGraph& frameGraph, RenderOutputFlags output, std::uint64_t frameId)
+static RhiTextureCaptureRequest ResolveSource(const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId)
 {
-	const auto texture = products.FindTexture(output);
+	const auto texture = products.FinalColorLdr;
 	if (!texture.IsValid())
 	{
 		return {};
@@ -17,11 +17,10 @@ static RhiTextureCaptureRequest ResolveSource(const ViewportFrameProducts& produ
 	{
 		return {};
 	}
-	const auto extent = output == RenderOutputFlags::FinalColorLdr ? products.OutputExtent : products.RenderExtent;
 	return {
 		.Resource = resource,
-		.Width = extent.Width,
-		.Height = extent.Height,
+		.Width = products.OutputExtent.Width,
+		.Height = products.OutputExtent.Height,
 		.SourceFormat = frameGraph.GetTextureFormat(texture),
 		.SourceState = frameGraph.GetTrackedResourceState(texture.GetResourceHandle()),
 		.FrameId = frameId
@@ -46,7 +45,7 @@ void ViewportCaptureService::BeginCapture(ViewportCaptureId id, const ViewportCa
 		return;
 	}
 
-	const auto source = ResolveSource(products, frameGraph, request.Output, frameId);
+	const auto source = ResolveSource(products, frameGraph, frameId);
 	if (!source.Resource)
 	{
 		fail("Viewport output is not available");

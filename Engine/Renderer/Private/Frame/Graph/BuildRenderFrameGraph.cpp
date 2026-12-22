@@ -1,3 +1,4 @@
+#include "../../PCH.h"
 #include "Frame/FramePipeline.h"
 #include "Frame/RenderFrame.h"
 
@@ -7,7 +8,6 @@
 #include "Passes/Scene/RayTracingScenePass.h"
 #include "Scene/RenderScene.h"
 #include "Scene/RenderSceneFrameGraphBindings.h"
-#include "Frame/Graph/ViewportFrameProductExports.h"
 #include "Viewport/ViewportFrameProducts.h"
 
 ViewportFrameProducts FramePipeline::PrepareFrameGraph(const RenderFrame& frame)
@@ -17,19 +17,17 @@ ViewportFrameProducts FramePipeline::PrepareFrameGraph(const RenderFrame& frame)
 	RenderFrameGraphResources resources = CreateRenderFrameGraphResources(builder, m_frameGraphSettings);
 	AddRayTracingScenePass(builder, frame, m_renderScene->GetRayTracingScene(), resources);
 	const FrameGraphTextureHandle resolvedSceneColor = AddSceneRenderingPasses(builder, frame, resources);
-	const FrameGraphTextureHandle finalColor = AddPresentationPasses(builder, frame, m_frameGraphSettings, resolvedSceneColor, resources);
-	ViewportFrameProducts products{
-		.Generation = m_viewportRenderRequest.Generation,
-		.RenderExtent = m_frameGraphSettings.RenderExtent,
-		.OutputExtent = m_frameGraphSettings.OutputExtent,
-		.FinalColorLdr = finalColor,
-		.SceneDepth = resources.Transient.Scene.SceneDepth,
-		.Normals = resources.Transient.GBuffer.WorldNormal,
-		.Radiance = resources.Transient.Scene.SceneColor
-	};
-	ExportViewportFrameProducts(builder, m_frameGraphSettings.RequestedOutputs, products);
+	const auto finalColor = AddPresentationPasses(builder, frame, m_frameGraphSettings, resolvedSceneColor, resources);
+	if (finalColor.IsValid())
+	{
+		builder.ExportTexture(finalColor, "Viewport.FinalColorLdr");
+	}
 
 	m_frameHistory = resources.History;
 	BindRenderSceneFrameGraphResources(*m_frameGraph, resources, frame.PreparedScene, frame.RayTracingBindings);
-	return products;
+	return {
+	    .Generation = m_viewportRenderRequest.Generation,
+	    .OutputExtent = m_frameGraphSettings.OutputExtent,
+	    .FinalColorLdr = finalColor
+	};
 }

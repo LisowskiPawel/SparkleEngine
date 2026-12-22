@@ -56,8 +56,7 @@ private:
 		.ViewportId = 1,
 		.Generation = 1,
 		.ViewKind = RenderViewKind::Scene,
-		.Extent = {1280u, 720u},
-		.RequestedOutputs = RenderOutputFlags::FinalColorLdr | RenderOutputFlags::SceneDepth
+		.Extent = {1280u, 720u}
 	};
 	ViewportPresentationSnapshot m_presentation = {};
 	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING

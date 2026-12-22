@@ -39,8 +39,7 @@ RenderFrameGraphSettings FramePipeline::ResolveFrameGraphSettings() const noexce
 	    .RenderExtent = bUseConfiguredRenderExtent ? configuredRenderExtent : outputExtent,
 	    .OutputExtent = outputExtent,
 	    .ExposureMeteringMethod = displaySettings.Exposure.MeteringMethod,
-	    .PresentationTarget = ShouldOutputToBackBuffer() ? FramePresentationTarget::BackBuffer : FramePresentationTarget::ViewportProduct,
-	    .RequestedOutputs = m_viewportRenderRequest.RequestedOutputs};
+	    .PresentationTarget = ShouldOutputToBackBuffer() ? FramePresentationTarget::BackBuffer : FramePresentationTarget::ViewportProduct};
 }
 
 bool FramePipeline::ShouldOutputToBackBuffer() const noexcept

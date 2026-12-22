@@ -12,20 +12,6 @@ enum class RenderViewKind : std::uint8_t
 	Scene = 1,
 };
 
-enum class RenderOutputFlags : std::uint16_t
-{
-	None = 0,
-	FinalColorLdr = 1 << 0,
-	SceneDepth = 1 << 1,
-	Normals = 1 << 3,
-	Radiance = 1 << 5,
-};
-
-SPARKLE_RENDERER_API RenderOutputFlags operator|(RenderOutputFlags lhs, RenderOutputFlags rhs) noexcept;
-SPARKLE_RENDERER_API RenderOutputFlags operator&(RenderOutputFlags lhs, RenderOutputFlags rhs) noexcept;
-SPARKLE_RENDERER_API RenderOutputFlags& operator|=(RenderOutputFlags& lhs, RenderOutputFlags rhs) noexcept;
-SPARKLE_RENDERER_API bool HasAnyRenderOutputFlags(RenderOutputFlags flags, RenderOutputFlags test) noexcept;
-
 struct SPARKLE_RENDERER_API RenderViewportExtent
 {
 	std::uint32_t Width = 0;
@@ -60,7 +46,6 @@ struct SPARKLE_RENDERER_API RenderViewSelectionToken
 
 struct SPARKLE_RENDERER_API ViewportCaptureRequest
 {
-	RenderOutputFlags Output = RenderOutputFlags::FinalColorLdr;
 	// Zero accepts the currently published frame. A non-zero value rejects a
 	// capture if the requested render product has already advanced.
 	std::uint64_t ExpectedFrameId = 0;
@@ -94,6 +79,5 @@ struct SPARKLE_RENDERER_API ViewportRenderRequest
 	RenderViewMode ViewMode = RenderViewMode::Lit;
 	RenderViewportExtent Extent = {};
 	RenderViewSelectionToken ViewSelection = {};
-	RenderOutputFlags RequestedOutputs = RenderOutputFlags::FinalColorLdr;
 	ViewportExposureOverrides Exposure;
 };
