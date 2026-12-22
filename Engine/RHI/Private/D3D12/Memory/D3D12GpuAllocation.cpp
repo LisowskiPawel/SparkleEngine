@@ -1,6 +1,8 @@
 #include "D3D12/Memory/D3D12GpuAllocation.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 
+#include <D3D12MemAlloc.h>
+
 D3D12GpuAllocationRecord::~D3D12GpuAllocationRecord() noexcept
 {
 	if (Owner != nullptr)
