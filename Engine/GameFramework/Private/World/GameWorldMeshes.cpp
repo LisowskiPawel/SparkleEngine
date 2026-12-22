@@ -14,14 +14,14 @@ namespace ECS
 			const auto slot = static_cast<std::uint32_t>(m_meshBindings.size());
 			m_variantMeshes.push_back({.Slot = slot, .BaseMaterial = instance.View.Material});
 		}
-		m_meshes.Add(std::move(instance.View));
+		EditScene().Meshes.Add(std::move(instance.View));
 		m_meshBindings.push_back(instance.Binding);
 		m_meshFrame.emplace_back();
 	}
 
 	void GameWorldState::ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept
 	{
-		const auto meshes = m_meshes.GetComponents();
+		const auto meshes = m_scene->Meshes.GetComponents();
 		for (auto index = begin; index < end; ++index)
 		{
 			const auto& mesh = meshes[index];

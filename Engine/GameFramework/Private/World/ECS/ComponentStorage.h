@@ -22,38 +22,38 @@ namespace ECS
 			return index == EntityId::InvalidSlot ? nullptr : &(*m_rows)[index];
 		}
 
-		Row* Edit(EntityId entity)
-		{
-			const auto index = Find(entity);
-			return index == EntityId::InvalidSlot ? nullptr : &EditAt(index);
-		}
-
 		Row& EditAt(std::size_t index) { return WritableRows()[index]; }
 
-		std::span<const Row> GetComponents() const noexcept { return *m_rows; }
+		std::span<const Row> GetComponents() const noexcept
+		{
+			return m_rows ? std::span<const Row>(*m_rows) : std::span<const Row>{};
+		}
 
-		std::shared_ptr<const std::vector<Row>> Share() const noexcept { return m_rows; }
-
-	private:
 		EntityId::Slot Find(EntityId entity) const noexcept
 		{
-			const auto found = std::ranges::lower_bound(*m_rows, entity, {}, &Row::Entity);
-			if (found != m_rows->end() && found->Entity == entity)
+			const auto rows = GetComponents();
+			const auto found = std::ranges::lower_bound(rows, entity, {}, &Row::Entity);
+			if (found != rows.end() && found->Entity == entity)
 			{
-				return static_cast<EntityId::Slot>(found - m_rows->begin());
+				return static_cast<EntityId::Slot>(found - rows.begin());
 			}
 			return EntityId::InvalidSlot;
 		}
 
+	private:
 		std::vector<Row>& WritableRows()
 		{
-			if (m_rows.use_count() != 1)
+			if (!m_rows)
+			{
+				m_rows = std::make_shared<std::vector<Row>>();
+			}
+			else if (m_rows.use_count() != 1)
 			{
 				m_rows = std::make_shared<std::vector<Row>>(*m_rows);
 			}
 			return *m_rows;
 		}
 
-		std::shared_ptr<std::vector<Row>> m_rows = std::make_shared<std::vector<Row>>();
+		std::shared_ptr<std::vector<Row>> m_rows;
 	};
 }

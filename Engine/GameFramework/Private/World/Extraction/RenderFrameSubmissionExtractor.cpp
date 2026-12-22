@@ -19,13 +19,13 @@ namespace ECS
 		const auto sceneIdentity = static_cast<std::uint32_t>(sceneGeneration);
 		if (state)
 		{
-			submission.Camera = BuildViewCamera(state->m_cameras.Get(state->m_activeCamera));
+			submission.Camera = BuildViewCamera(state->m_scene->Cameras.Get(state->m_scene->ActiveCamera));
 			submission.Scene.Dynamic.JointMatrices = state->m_animationEvaluation.GetJointMatrices();
-			ExtractLights(state->m_lights.GetComponents(), state->m_meshFrame.size(), sceneIdentity, submission.Scene.Dynamic);
+			ExtractLights(state->m_scene->Lights.GetComponents(), state->m_meshFrame.size(), sceneIdentity, submission.Scene.Dynamic);
 			ExtractMeshes(*state, submission.Scene);
 		}
 		const std::optional<SceneSkyDesc> emptySky;
-		PublishSky(state ? state->m_skyEnvironment : emptySky, delta);
+		PublishSky(state ? state->m_scene->Sky : emptySky, delta);
 		if (delta.bResetScene)
 		{
 			delta.Materials = state ? state->m_resources.TakeRenderMaterials(sceneIdentity) : RenderMaterialTable{};
@@ -88,7 +88,7 @@ namespace ECS
 	void RenderFrameSubmissionExtractor::ExtractMeshes(const GameWorldState& state, RenderSceneUpdate& scene)
 	{
 		// The installed meshes, bindings and worker outputs share the same dense order.
-		const auto meshes = state.m_meshes.GetComponents();
+		const auto meshes = state.m_scene->Meshes.GetComponents();
 		const auto bindings = state.GetMeshBindings();
 		auto& delta = scene.Structural;
 		const auto& frame = state.m_meshFrame;

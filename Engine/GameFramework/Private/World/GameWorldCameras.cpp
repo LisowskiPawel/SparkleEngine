@@ -10,8 +10,8 @@ namespace ECS
 	void GameWorldState::AddCamera(SceneCameraEntry&& entry, bool bActive)
 	{
 		const auto entity = CreateEntity();
-		m_cameras.Add({.Entity = entity, .Name = std::move(entry.name), .Description = entry.desc});
-		if (bActive || !m_activeCamera.IsValid())
+		EditScene().Cameras.Add({.Entity = entity, .Name = std::move(entry.name), .Description = entry.desc});
+		if (bActive || !m_scene->ActiveCamera.IsValid())
 		{
 			ApplyCommand(SetActiveCameraCommand{entity});
 		}
@@ -19,41 +19,45 @@ namespace ECS
 
 	bool GameWorldState::ApplyCommand(SetActiveCameraCommand command)
 	{
-		const auto* camera = m_cameras.Get(command.Entity);
+		const auto* camera = m_scene->Cameras.Get(command.Entity);
 		if (!camera || camera->Description.projectionKind != CameraProjectionKind::Perspective)
 		{
 			return false;
 		}
-		m_activeCamera = command.Entity;
+		if (m_scene->ActiveCamera != command.Entity)
+		{
+			EditScene().ActiveCamera = command.Entity;
+		}
 		return true;
 	}
 
 	bool GameWorldState::ApplyCommand(const SetCameraDescriptionCommand& command)
 	{
-		auto* camera = m_cameras.Edit(command.Entity);
-		if (!camera)
+		const auto index = m_scene->Cameras.Find(command.Entity);
+		if (index == EntityId::InvalidSlot)
 		{
 			return false;
 		}
-		camera->Description = command.Value;
-		camera->RollRadians = 0.0f;
-		camera->LocalScale = {1.0f, 1.0f, 1.0f};
+		auto& camera = EditScene().Cameras.EditAt(index);
+		camera.Description = command.Value;
+		camera.RollRadians = 0.0f;
+		camera.LocalScale = {1.0f, 1.0f, 1.0f};
 		return true;
 	}
 
 	void GameWorldState::UpdateCamera(const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds)
 	{
-		const auto* current = m_cameras.Get(m_activeCamera);
-		if (!current)
+		const auto index = m_scene->Cameras.Find(m_scene->ActiveCamera);
+		if (index == EntityId::InvalidSlot)
 		{
 			return;
 		}
 
-		const auto& description = current->Description;
+		const auto& description = m_scene->Cameras.GetComponents()[index].Description;
 		CameraNavigationState pose{description.position, description.yawRadians, description.pitchRadians};
 		if (CameraNavigation::Apply(intent, navigation, deltaSeconds, pose))
 		{
-			auto& camera = *m_cameras.Edit(m_activeCamera);
+			auto& camera = EditScene().Cameras.EditAt(index);
 			camera.Description.position = pose.Position;
 			camera.Description.yawRadians = std::remainder(pose.YawRadians, DirectX::XM_2PI);
 			camera.Description.pitchRadians = pose.PitchRadians;

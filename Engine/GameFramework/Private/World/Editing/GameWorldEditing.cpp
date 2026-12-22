@@ -21,18 +21,21 @@ namespace ECS
 		{
 			return false;
 		}
-		m_skyEnvironment = std::move(command.Value);
+		if (m_scene->Sky != command.Value)
+		{
+			EditScene().Sky = std::move(command.Value);
+		}
 		return true;
 	}
 
 	bool GameWorldState::ApplyCommand(SetMaterialVariantCommand command)
 	{
 		const auto index = command.Value;
-		if (index == m_activeMaterialVariant)
+		if (index == m_scene->ActiveMaterialVariant)
 		{
 			return true;
 		}
-		if (index != kInvalidMaterialVariantIndex && (!m_materialVariantNames || index >= m_materialVariantNames->size()))
+		if (index != kInvalidMaterialVariantIndex && (!m_scene->MaterialVariantNames || index >= m_scene->MaterialVariantNames->size()))
 		{
 			return false;
 		}
@@ -49,12 +52,12 @@ namespace ECS
 			{
 				material = MaterialHandle(match->materialAssetIndex, material.GetGeneration());
 			}
-			if (m_meshes.GetComponents()[mesh.Slot].Material != material)
+			if (m_scene->Meshes.GetComponents()[mesh.Slot].Material != material)
 			{
-				m_meshes.EditAt(mesh.Slot).Material = material;
+				EditScene().Meshes.EditAt(mesh.Slot).Material = material;
 			}
 		}
-		m_activeMaterialVariant = index;
+		EditScene().ActiveMaterialVariant = index;
 		return true;
 	}
 }

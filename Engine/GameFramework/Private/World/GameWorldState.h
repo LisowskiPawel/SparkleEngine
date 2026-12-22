@@ -7,7 +7,7 @@
 #include "GameFramework/Public/Scene/Camera/CameraNavigationSettings.h"
 #include "GameFramework/Public/World/WorldEditCommand.h"
 #include "GameFramework/Public/World/WorldReadView.h"
-#include "World/ECS/ComponentStorage.h"
+#include "World/Publication/WorldReadViewStorage.h"
 #include "World/Resources/LevelResources.h"
 #include "World/SceneMeshInstanceData.h"
 
@@ -56,6 +56,7 @@ namespace ECS
 			MaterialHandle BaseMaterial;
 		};
 
+		WorldReadView::Storage& EditScene();
 		EntityId CreateEntity();
 		void AddCamera(SceneCameraEntry&& entry, bool bActive);
 		void AddLight(SceneLightDesc&& desc);
@@ -73,11 +74,6 @@ namespace ECS
 		void ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept;
 
 		LevelResources m_resources;
-		ComponentStorage<WorldCameraReadData> m_cameras;
-		ComponentStorage<WorldLightReadData> m_lights;
-		ComponentStorage<WorldMeshReadData> m_meshes;
-		std::shared_ptr<const std::vector<std::string>> m_materialVariantNames;
-		MaterialVariantIndex m_activeMaterialVariant = kInvalidMaterialVariantIndex;
 		std::vector<Assets::CookedSceneMaterialVariantMappingRecord> m_variantMappings;
 		std::vector<VariantMesh> m_variantMeshes;
 		std::unique_ptr<LevelInstallation> m_installation;
@@ -85,9 +81,7 @@ namespace ECS
 		std::vector<MeshInstance> m_meshBindings;
 		std::vector<MeshFrame> m_meshFrame;
 		std::vector<SceneMeshInstanceGroupKind> m_meshInstanceGroups;
-		std::optional<SceneSkyDesc> m_skyEnvironment;
-		std::shared_ptr<const WorldReadView::Storage> m_readView;
+		std::shared_ptr<WorldReadView::Storage> m_scene = std::make_shared<WorldReadView::Storage>();
 		EntityId::Slot m_nextEntitySlot = 0;
-		EntityId m_activeCamera;
 	};
 }

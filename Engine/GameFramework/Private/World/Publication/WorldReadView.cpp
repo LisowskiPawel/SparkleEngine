@@ -1,7 +1,6 @@
 #include "GameFramework/Public/World/WorldReadView.h"
 #include "World/Publication/WorldReadViewStorage.h"
 
-#include <algorithm>
 #include <utility>
 
 Transform WorldCameraReadData::GetLocalTransform() const noexcept
@@ -22,28 +21,22 @@ std::uint64_t WorldReadView::GetGeneration() const noexcept
 
 const WorldCameraReadData* WorldReadView::GetActiveCamera() const noexcept
 {
-	if (!m_storage || !m_storage->ActiveCamera.IsValid())
-	{
-		return nullptr;
-	}
-	const auto cameras = GetCameras();
-	const auto active = std::ranges::find(cameras, m_storage->ActiveCamera, &WorldCameraReadData::Entity);
-	return active == cameras.end() ? nullptr : &*active;
+	return m_storage ? m_storage->Cameras.Get(m_storage->ActiveCamera) : nullptr;
 }
 
 std::span<const WorldCameraReadData> WorldReadView::GetCameras() const noexcept
 {
-	return m_storage && m_storage->Cameras ? std::span(*m_storage->Cameras) : std::span<const WorldCameraReadData>{};
+	return m_storage ? m_storage->Cameras.GetComponents() : std::span<const WorldCameraReadData>{};
 }
 
 std::span<const WorldLightReadData> WorldReadView::GetLights() const noexcept
 {
-	return m_storage && m_storage->Lights ? std::span(*m_storage->Lights) : std::span<const WorldLightReadData>{};
+	return m_storage ? m_storage->Lights.GetComponents() : std::span<const WorldLightReadData>{};
 }
 
 std::span<const WorldMeshReadData> WorldReadView::GetMeshes() const noexcept
 {
-	return m_storage && m_storage->Meshes ? std::span(*m_storage->Meshes) : std::span<const WorldMeshReadData>{};
+	return m_storage ? m_storage->Meshes.GetComponents() : std::span<const WorldMeshReadData>{};
 }
 
 const std::optional<SceneSkyDesc>& WorldReadView::GetSkyEnvironment() const noexcept
