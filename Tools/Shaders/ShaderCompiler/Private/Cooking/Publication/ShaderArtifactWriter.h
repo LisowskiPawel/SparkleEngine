@@ -13,7 +13,7 @@ namespace ShaderArtifactWriter
 	void Write(
 	    const ShaderCookPipelinePlan& plan,
 	    const ShaderCompileBatch& compileResults,
-	    bool bReplaceCompleteCatalog,
+	    bool bRetainAcceptedEntries,
 	    const Files::FilePublication& map,
 	    const Files::FilePublication& library);
 }

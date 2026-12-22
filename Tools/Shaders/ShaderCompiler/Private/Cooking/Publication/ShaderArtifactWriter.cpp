@@ -225,14 +225,14 @@ namespace ShaderArtifactWriter
 	void Write(
 		const ShaderCookPipelinePlan& plan,
 		const ShaderCompileBatch& compileResults,
-		bool bReplaceCompleteCatalog,
+		bool bRetainAcceptedEntries,
 		const Files::FilePublication& map,
 		const Files::FilePublication& library)
 	{
 		// Retained code is borrowed from this library through both map and library encoding.
 		CookedShaderLibrary existingLibrary;
 		GlobalShaderMap existingMap;
-		if (!bReplaceCompleteCatalog)
+		if (bRetainAcceptedEntries)
 		{
 			existingLibrary = CookedShaderLibrary::Open(library.PublishedPath);
 			existingMap = GlobalShaderMap::Open(map.PublishedPath, existingLibrary);

@@ -9,10 +9,10 @@
 #include "ToolOutputPaths.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 
+#include <algorithm>
+
 ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, const ShaderCompileBatch& compileResults, const ShaderCookSettings& settings, const std::filesystem::path& outputDirectory)
 {
-	const bool bReplaceCompleteCatalog = settings.shaderId.empty() && settings.changedVirtualPaths.empty();
-
 	std::filesystem::path debugDirectory;
 	std::vector<std::filesystem::path> publicationRoots{outputDirectory};
 	if (settings.bEnableDebugInfo)
@@ -28,7 +28,15 @@ ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, cons
 	const auto libraryOutput = publisher.StageFile(libraryPath);
 	const auto dependencyOutput = publisher.StageFile(dependencyPath);
 
-	ShaderArtifactWriter::Write(plan, compileResults, bReplaceCompleteCatalog, mapOutput, libraryOutput);
+	const bool bFullCatalog = settings.shaderId.empty() && settings.changedVirtualPaths.empty();
+	const auto& targets = settings.targets;
+	const bool bBuildsDxil = std::ranges::find(targets, GetRuntimeShaderTarget(ShaderBinaryFormat::Dxil)) != targets.end();
+	const bool bBuildsSpirV = std::ranges::find(targets, GetRuntimeShaderTarget(ShaderBinaryFormat::SpirV)) != targets.end();
+	const bool bBuildsBothRuntimeTargets = bBuildsDxil && bBuildsSpirV;
+	const bool bCanRebuildWithoutAcceptedEntries = bFullCatalog && bBuildsBothRuntimeTargets;
+	const bool bRetainAcceptedEntries = !bCanRebuildWithoutAcceptedEntries
+		&& (!bFullCatalog || std::filesystem::exists(mapPath) || std::filesystem::exists(libraryPath));
+	ShaderArtifactWriter::Write(plan, compileResults, bRetainAcceptedEntries, mapOutput, libraryOutput);
 	const CookedShaderLibrary stagedLibrary = CookedShaderLibrary::Open(libraryOutput.StagedPath);
 	const GlobalShaderMap stagedMap = GlobalShaderMap::Open(mapOutput.StagedPath, stagedLibrary);
 	ShaderCookResult result{.bHasCookedShaders = !stagedMap.GetEntries().empty()};
