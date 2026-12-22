@@ -10,10 +10,10 @@
 struct ConsoleCommandActions final
 {
 	const CVarControlExecutor& Variables;
-	std::function<ConsoleCommandResult(bool)> CompileShaders;
-	std::function<ConsoleCommandResult()> ReloadShaders;
+	std::function<ConsoleOutputRecord(bool)> CompileShaders;
+	std::function<ConsoleOutputRecord()> ReloadShaders;
 
-	ConsoleCommandResult RequestShaderCompile(bool bGenerateSymbols) const;
+	ConsoleOutputRecord RequestShaderCompile(bool bGenerateSymbols) const;
 };
 
-ConsoleCommandResult ExecuteConsoleLine(const ConsoleCommandActions& actions, std::string_view input);
+ConsoleOutputRecord ExecuteConsoleLine(const ConsoleCommandActions& actions, std::string_view input);

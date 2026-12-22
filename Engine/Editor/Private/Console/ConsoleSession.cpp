@@ -7,11 +7,6 @@ ConsoleSession::ConsoleSession(ConsoleCommandActions actions) :
 {
 }
 
-void ConsoleSession::SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler)
-{
-	m_actions.CompileShaders = std::move(handler);
-}
-
 void ConsoleSession::CompileShaders(bool bGenerateSymbols)
 {
 	AppendResult(m_actions.RequestShaderCompile(bGenerateSymbols));
@@ -31,13 +26,13 @@ void ConsoleSession::SubmitLine(std::string_view line)
 	AppendResult(ExecuteConsoleLine(m_actions, trimmedLine));
 }
 
-void ConsoleSession::AppendResult(ConsoleCommandResult result)
+void ConsoleSession::AppendResult(ConsoleOutputRecord result)
 {
-	if (!result.Message.empty())
+	if (!result.Text.empty())
 	{
-		Append({.Severity = result.Severity, .Text = std::move(result.Message)});
+		Append(std::move(result));
 	}
-	else if (!result.bSucceeded)
+	else if (result.IsError())
 	{
 		Append({.Severity = ConsoleCommandSeverity::Error, .Text = "command failed"});
 	}

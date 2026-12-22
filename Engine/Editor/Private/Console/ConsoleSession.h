@@ -11,7 +11,6 @@ class ConsoleSession final
 {
 public:
 	explicit ConsoleSession(ConsoleCommandActions actions);
-	void SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler);
 
 	bool CanCompileShaders() const noexcept { return static_cast<bool>(m_actions.CompileShaders); }
 
@@ -30,7 +29,7 @@ public:
 	const std::deque<ConsoleOutputRecord>& GetOutputRecords() const noexcept { return m_outputRecords; }
 
 private:
-	void AppendResult(ConsoleCommandResult result);
+	void AppendResult(ConsoleOutputRecord result);
 
 	static constexpr std::size_t kMaxOutputRecords = 512;
 

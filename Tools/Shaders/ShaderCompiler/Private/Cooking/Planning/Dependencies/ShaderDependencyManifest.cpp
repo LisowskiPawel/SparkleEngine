@@ -34,14 +34,14 @@ static void NormalizeDependencies(ShaderTypeId shaderType, ShaderDependencyRecor
 ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::path& path)
 {
 	const Files::FileSetReadScope publication(path.parent_path());
-	std::vector<std::uint8_t> bytes;
+	std::string text;
 	std::string fileError;
-	if (!Files::TryReadAllBytes(path, bytes, fileError))
+	if (!Files::TryReadAllText(path, text, fileError))
 	{
 		throw Diagnostics::Error("Changed shader cooking requires valid dependency metadata. Run ShaderCompiler cook to rebuild all shaders. " + fileError);
 	}
 
-	std::istringstream input{std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size())};
+	std::istringstream input(std::move(text));
 	std::string header;
 	std::getline(input, header);
 	if (header.ends_with('\r'))

@@ -7,4 +7,4 @@
 
 // Tooling supplies this blocking operation. Application runs it off the Editor
 // thread; Engine does not resolve tools or build cook arguments.
-using EditorShaderCompileAction = std::function<ConsoleCommandResult(bool bGenerateSymbols, std::stop_token cancellation)>;
+using EditorShaderCompileAction = std::function<ConsoleOutputRecord(bool bGenerateSymbols, std::stop_token cancellation)>;

@@ -112,11 +112,11 @@ void EditorApplication::InitializeUi()
 		.Input = *m_game.m_inputSystem
 	};
 
-	m_ui = std::make_unique<UI>(std::move(hostServices));
 	if (m_shaderCompile)
 	{
-		m_ui->SetShaderCompileHandler([this](bool bGenerateSymbols) { return m_shaderCompile->Request(bGenerateSymbols); });
+		hostServices.CompileShaders = [this](bool bGenerateSymbols) { return m_shaderCompile->Request(bGenerateSymbols); };
 	}
+	m_ui = std::make_unique<UI>(std::move(hostServices));
 }
 
 void EditorApplication::UpdateViewportCapture(Renderer& renderer)
@@ -135,7 +135,8 @@ void EditorApplication::UpdateShaderCompilation(Renderer& renderer)
 	}
 	if (auto result = m_shaderCompile->Update(renderer))
 	{
-		m_ui->AppendConsoleOutput({result->Severity, std::move(result->Message)}, !result->bSucceeded);
+		const bool bShowConsole = result->IsError();
+		m_ui->AppendConsoleOutput(std::move(*result), bShowConsole);
 	}
 }
 

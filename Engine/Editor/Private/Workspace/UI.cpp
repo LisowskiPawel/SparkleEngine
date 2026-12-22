@@ -25,11 +25,6 @@ void UI::SetViewportPresentation(const ViewportPresentationSnapshot& presentatio
 	m_implementation->m_viewportPanel.SetPresentation(presentation);
 }
 
-void UI::SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler)
-{
-	m_implementation->m_console.SetShaderCompileHandler(std::move(handler));
-}
-
 void UI::AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole)
 {
 	m_implementation->AppendConsoleOutput(std::move(record), bShowConsole);

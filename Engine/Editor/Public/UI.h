@@ -32,6 +32,7 @@ struct EditorHostServices final
 	std::function<void(EngineRenderingSettingsState)> SubmitRenderingSettings;
 	std::function<EngineRenderingSettingsState()> CaptureRenderingSettings;
 	CVarControlExecutor ConsoleVariables;
+	std::function<ConsoleOutputRecord(bool)> CompileShaders;
 	std::function<void()> RequestRestart;
 	EditorExternalCaptureCommands ExternalCapture;
 	Window& HostWindow;
@@ -53,7 +54,6 @@ public:
 	const ViewportRenderRequest& GetViewportRenderRequest() const noexcept;
 	RenderViewCameraData UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds);
 	void SetViewportPresentation(const ViewportPresentationSnapshot& presentation) noexcept;
-	void SetShaderCompileHandler(std::function<ConsoleCommandResult(bool)> handler);
 	void AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole = false);
 	bool ConsumeShaderReloadRequest() noexcept;
 	bool ConsumeViewportCaptureRequest() noexcept;

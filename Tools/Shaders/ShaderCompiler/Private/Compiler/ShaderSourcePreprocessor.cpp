@@ -5,17 +5,12 @@
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Hash/HashUtils.h"
 
-#include <format>
 #include <algorithm>
+#include <format>
+#include <iterator>
 #include <ranges>
 #include <regex>
-#include <sstream>
 #include <utility>
-
-static std::string ReadSourceText(std::string_view path);
-static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath);
-static std::string MakeLinePath(std::string_view path);
-static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber, std::string_view linePath);
 
 enum class ShaderIncludeState
 {
@@ -32,6 +27,50 @@ struct ShaderPreprocessContext final
 
 // The same directive matches in a complete source file and in an individual line.
 static const std::regex kPragmaOnce(R"((?:^|\n)[^\S\n]*#[^\S\n]*pragma[^\S\n]+once\b)", std::regex::icase);
+
+static std::string ReadSourceText(std::string_view virtualPath)
+{
+	const std::filesystem::path filePath = ShaderSourceMountTable::WorkspaceMounts().ResolvePhysicalPath(virtualPath);
+	std::string text;
+	std::string fileError;
+	if (!Files::TryReadAllText(filePath, text, fileError) || text.empty())
+	{
+		throw Diagnostics::Error(std::format("Failed to read shader source '{}' while preprocessing includes.", virtualPath));
+	}
+
+	return text;
+}
+
+static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath)
+{
+	try
+	{
+		return ShaderSourceMountTable::WorkspaceMounts().ResolveInclude(includerPath, includePath);
+	}
+	catch (const Diagnostics::Error& error)
+	{
+		throw Diagnostics::Error(std::format("Failed to resolve include '{}' referenced from '{}': {}", includePath, includerPath, error.what()));
+	}
+}
+
+static std::string MakeLinePath(std::string_view path)
+{
+	std::string linePath(path);
+	for (std::size_t index = 0; index < linePath.size(); ++index)
+	{
+		if (linePath[index] == '"')
+		{
+			linePath.insert(index, 1u, '\\');
+			++index;
+		}
+	}
+	return linePath;
+}
+
+static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber, std::string_view linePath)
+{
+	std::format_to(std::back_inserter(outSource), "#line {} \"{}\"\n", lineNumber, linePath);
+}
 
 static void VisitFile(std::string filePath, ShaderPreprocessContext& context, std::string& outSource)
 {
@@ -59,85 +98,36 @@ static void VisitFile(std::string filePath, ShaderPreprocessContext& context, st
 
 	static const std::regex includeRegex(R"(^\s*#\s*include\s*["<]([^">]+)[">])", std::regex::icase);
 
-	std::istringstream stream(sourceText);
-	std::string line;
-	std::smatch match;
-	std::uint32_t lineNumber = 1;
-	while (std::getline(stream, line))
+	const std::string_view text(sourceText);
+	std::cmatch match;
+	std::uint32_t lineNumber = 0;
+	for (const auto raw : text | std::views::split('\n'))
 	{
-		if (std::regex_search(line, kPragmaOnce))
+		if (raw.begin() == text.end())
 		{
-			outSource += '\n';
-			++lineNumber;
-			continue;
+			break;
 		}
-
-		if (std::regex_search(line, match, includeRegex))
+		++lineNumber;
+		const std::string_view line(raw.begin(), raw.end());
+		if (std::regex_search(line.data(), line.data() + line.size(), match, includeRegex))
 		{
-			const std::string includeSpec = match[1].str();
-			VisitFile(ResolveIncludePath(pathKey, includeSpec), context, outSource);
+			const std::string_view include(match[1].first, match[1].second);
+			VisitFile(ResolveIncludePath(pathKey, include), context, outSource);
 			AppendLineDirective(outSource, lineNumber + 1u, linePath);
 		}
 		else
 		{
-			outSource += line;
+			if (!std::regex_search(line.data(), line.data() + line.size(), kPragmaOnce))
+			{
+				outSource += line;
+			}
 			outSource += '\n';
 		}
-
-		++lineNumber;
 	}
 
 	if (!bIncludeOnce)
 	{
 		state = ShaderIncludeState::Available;
-	}
-}
-
-static std::string ReadSourceText(std::string_view virtualPath)
-{
-	const std::filesystem::path filePath = ShaderSourceMountTable::WorkspaceMounts().ResolvePhysicalPath(virtualPath);
-	std::string text;
-	std::string fileError;
-	if (!Files::TryReadAllText(filePath, text, fileError) || text.empty())
-	{
-		throw Diagnostics::Error(std::format("Failed to read shader source '{}' while preprocessing includes.", virtualPath));
-	}
-
-	return text;
-}
-
-static std::string MakeLinePath(std::string_view path)
-{
-	std::string linePath(path);
-	for (std::size_t index = 0; index < linePath.size(); ++index)
-	{
-		if (linePath[index] == '"')
-		{
-			linePath.insert(index, 1u, '\\');
-			++index;
-		}
-	}
-	return linePath;
-}
-
-static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber, std::string_view linePath)
-{
-	outSource += "#line ";
-	outSource += std::to_string(lineNumber);
-	outSource += " \"";
-	outSource += linePath;
-	outSource += "\"\n";
-}
-
-static std::string ResolveIncludePath(std::string_view includerPath, std::string_view includePath)
-{
-	try
-	{
-		return ShaderSourceMountTable::WorkspaceMounts().ResolveInclude(includerPath, includePath);
-	}
-	catch (const Diagnostics::Error& error)
-	{
-		throw Diagnostics::Error(std::format("Failed to resolve include '{}' referenced from '{}': {}", includePath, includerPath, error.what()));
 	}
 }
 

@@ -7,7 +7,7 @@
 
 #include <system_error>
 
-static ConsoleCommandResult RecompileShaders(bool bGenerateSymbols, std::stop_token cancellation)
+static ConsoleOutputRecord RecompileShaders(bool bGenerateSymbols, std::stop_token cancellation)
 {
 	const auto& workspace = Filesystem::GetWorkspaceRootPath();
 	const auto outputs = SparkleTools::ResolveToolOutputPaths(workspace);
@@ -25,18 +25,18 @@ static ConsoleCommandResult RecompileShaders(bool bGenerateSymbols, std::stop_to
 	const auto result = Process::RunChildProcess(request);
 	if (result.Succeeded())
 	{
-		return ConsoleCommandResult::Success(bGenerateSymbols ? "Shaders recompiled with private symbols. See ShaderCompile.txt for the export path." : "Shaders recompiled.");
+		return ConsoleOutputRecord::Success(bGenerateSymbols ? "Shaders recompiled with private symbols. See ShaderCompile.txt for the export path." : "Shaders recompiled.");
 	}
 	if (result.bExecutableNotFound)
 	{
-		return ConsoleCommandResult::Error("Build ShaderCompiler for " SPARKLE_EDITOR_TOOL_PROFILE " before recompiling from Editor. " + result.FailureReason);
+		return ConsoleOutputRecord::Error("Build ShaderCompiler for " SPARKLE_EDITOR_TOOL_PROFILE " before recompiling from Editor. " + result.FailureReason);
 	}
 
 	const auto log = Strings::ToNarrow(request.LogPath.wstring());
 	const auto& output = result.CapturedOutput;
 	constexpr std::size_t kMaxOutputBytes = 2048;
 	const auto tail = output.substr(output.size() > kMaxOutputBytes ? output.size() - kMaxOutputBytes : 0);
-	return ConsoleCommandResult::Error("Shader compilation failed; see " + log + ".\n" + result.FailureReason + "\n" + tail);
+	return ConsoleOutputRecord::Error("Shader compilation failed; see " + log + ".\n" + result.FailureReason + "\n" + tail);
 }
 
 int wmain()

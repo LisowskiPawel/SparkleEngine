@@ -36,11 +36,12 @@ UI::Implementation::Implementation(EditorHostServices hostServices) :
 	m_console(
 		ConsoleCommandActions{
 			.Variables = m_consoleVariables,
+			.CompileShaders = std::move(hostServices.CompileShaders),
 			.ReloadShaders =
 			[this]()
 			{
 				m_bShaderReloadRequested = true;
-				return ConsoleCommandResult::Success();
+				return ConsoleOutputRecord::Success();
 			}
 		}),
 	m_consolePanel(m_console),

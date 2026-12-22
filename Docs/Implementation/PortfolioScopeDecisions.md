@@ -156,7 +156,8 @@ easier to study and verify.
 - **Editor and Game.** Keep distinct hosts. Retain inspection, live adjustment of supported objects/cameras/lights/sky,
   material variants, in-process switching, undo/redo and accepted saves, render controls, debug views, console/CVars,
   preferences, capture, and Editor shader compile/reload. Preserve the existing title bar, icons and native interaction.
-  ED-08/09/21–23 govern persistence and transactions.
+  Bind shader compilation at Editor construction when the source host can supply it. Keep cooked-shader reload
+  available in prepared builds. ED-08/09/21–23 govern persistence and transactions.
 - **Reviewer Quick Start.** Keep scene browsing and artifact readiness, explicit API/diagnostic launch settings,
   relocated path support, failure output and the scene-ready handshake. Quick Start serializes operations that share the
   catalog and settles child work on close. A prepared bundle must launch Editor and Game on both APIs without maintainer
@@ -410,7 +411,7 @@ control, surface or asset as a separate scope decision.
 | ED-08/09/21–23               | Undo/redo, supported saves and overrides remain selected. Revisit only after replaying both authoring and reviewer workflows and recording a scope decision.                                                                                                                 |
 | LA-25 and CO-06              | Prefer direct Qt composition with the current appearance and actions. Verify the real host, tool and relocated workspace consumers before retiring earlier Core layout paths.                                                                                                |
 | AC-07, TX-05/06 and TS-03/04 | Use explicit catalog paths and prune optional input formats or catalog branches after checking retained consumers. Preserve source availability, manual acquisition errors, bounds and integrity checks.                                                                     |
-| CP-08/09                     | Maintain the public debug-info path and simplify redundant inspection/export routes with caller closure. Keep ABI checks, runtime reflection and symbol correlation.                                                                                                         |
+| CP-08/09                     | Keep native DXIL and SPIR-V ABI checks, runtime reflection and public debug export. Read includes from the cook's source snapshot and preserve authored line mapping, dependency identity and symbol correlation through selected recooks.                                   |
 | TP-03                        | Keep enkiTS native C++ startup rollback, pinned workers, task ranges and DLL staging. Prepare the pinned patch through the shared dependency materializer.                                                                                                                   |
 | BU-06 and DO-01–03           | These decisions remain open. Local style validation applies. Future feature work and case write-ups have their own acceptance.                                                                                                                                               |
 

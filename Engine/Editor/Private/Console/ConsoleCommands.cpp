@@ -80,7 +80,7 @@ static constexpr ConsoleCommandEntry commands[] = {
 
 using Arguments = std::span<const std::string>;
 
-static ConsoleCommandResult PrintHelp(Arguments arguments)
+static ConsoleOutputRecord PrintHelp(Arguments arguments)
 {
 	const std::string_view filter = arguments.empty() ? std::string_view{} : arguments.front();
 	std::string text;
@@ -92,14 +92,14 @@ static ConsoleCommandResult PrintHelp(Arguments arguments)
 			text += usage + '\n';
 		}
 	}
-	return text.empty() ? ConsoleCommandResult::Warning("no commands matched") : ConsoleCommandResult::Success(std::move(text));
+	return text.empty() ? ConsoleOutputRecord::Warning("no commands matched") : ConsoleOutputRecord::Success(std::move(text));
 }
 
-static ConsoleCommandResult FormatVariables(CVarControlResult result)
+static ConsoleOutputRecord FormatVariables(CVarControlResult result)
 {
 	if (!result.Error.empty())
 	{
-		return ConsoleCommandResult::Error(std::move(result.Error));
+		return ConsoleOutputRecord::Error(std::move(result.Error));
 	}
 
 	std::string text;
@@ -113,14 +113,14 @@ static ConsoleCommandResult FormatVariables(CVarControlResult result)
 		}
 		text += '\n';
 	}
-	return text.empty() ? ConsoleCommandResult::Warning("no CVars matched") : ConsoleCommandResult::Success(std::move(text));
+	return text.empty() ? ConsoleOutputRecord::Warning("no CVars matched") : ConsoleOutputRecord::Success(std::move(text));
 }
 
-static ConsoleCommandResult ExecuteVariableCommand(const CVarControlExecutor& executor, ConsoleCommand command, Arguments arguments)
+static ConsoleOutputRecord ExecuteVariableCommand(const CVarControlExecutor& executor, ConsoleCommand command, Arguments arguments)
 {
 	if (!executor)
 	{
-		return ConsoleCommandResult::Error("CVar control owner is unavailable.");
+		return ConsoleOutputRecord::Error("CVar control owner is unavailable.");
 	}
 
 	if (command == ConsoleCommand::ListCVars)
@@ -134,18 +134,18 @@ static ConsoleCommandResult ExecuteVariableCommand(const CVarControlExecutor& ex
 	return FormatVariables(executor(std::move(request)));
 }
 
-ConsoleCommandResult ConsoleCommandActions::RequestShaderCompile(bool bGenerateSymbols) const
+ConsoleOutputRecord ConsoleCommandActions::RequestShaderCompile(bool bGenerateSymbols) const
 {
-	return CompileShaders ? CompileShaders(bGenerateSymbols) : ConsoleCommandResult::Error("Shader compilation owner is unavailable.");
+	return CompileShaders ? CompileShaders(bGenerateSymbols) : ConsoleOutputRecord::Error("Shader compilation owner is unavailable.");
 }
 
-static ConsoleCommandResult Execute(const ConsoleCommandActions& actions, const ConsoleCommandEntry& entry, Arguments arguments)
+static ConsoleOutputRecord Execute(const ConsoleCommandActions& actions, const ConsoleCommandEntry& entry, Arguments arguments)
 {
 	const bool bWrongCount = arguments.size() < entry.MinimumArguments || arguments.size() > entry.MaximumArguments;
 	const bool bCompileOption = entry.Command == ConsoleCommand::CompileShaders && !arguments.empty();
 	if (bWrongCount || (bCompileOption && arguments.front() != "symbols"))
 	{
-		return ConsoleCommandResult::Error("Usage: " + std::string(entry.Syntax));
+		return ConsoleOutputRecord::Error("Usage: " + std::string(entry.Syntax));
 	}
 
 	switch (entry.Command)
@@ -155,22 +155,22 @@ static ConsoleCommandResult Execute(const ConsoleCommandActions& actions, const 
 		case ConsoleCommand::CompileShaders:
 			return actions.RequestShaderCompile(bCompileOption);
 		case ConsoleCommand::ReloadShaders:
-			return actions.ReloadShaders ? actions.ReloadShaders() : ConsoleCommandResult::Error("Shader reload owner is unavailable.");
+			return actions.ReloadShaders ? actions.ReloadShaders() : ConsoleOutputRecord::Error("Shader reload owner is unavailable.");
 		default:
 			return ExecuteVariableCommand(actions.Variables, entry.Command, arguments);
 	}
 }
 
-ConsoleCommandResult ExecuteConsoleLine(const ConsoleCommandActions& actions, std::string_view input)
+ConsoleOutputRecord ExecuteConsoleLine(const ConsoleCommandActions& actions, std::string_view input)
 {
 	const auto tokens = ParseConsoleInput(input);
 	if (!tokens)
 	{
-		return ConsoleCommandResult::Error("unterminated quoted string");
+		return ConsoleOutputRecord::Error("unterminated quoted string");
 	}
 	if (tokens->empty() || tokens->front().empty())
 	{
-		return ConsoleCommandResult::Success();
+		return ConsoleOutputRecord::Success();
 	}
 
 	const auto& name = tokens->front();
@@ -183,5 +183,5 @@ ConsoleCommandResult ExecuteConsoleLine(const ConsoleCommandActions& actions, st
 	{
 		return Execute(actions, *command, std::span(*tokens).subspan(1));
 	}
-	return ConsoleCommandResult::Error("unknown command: " + name);
+	return ConsoleOutputRecord::Error("unknown command: " + name);
 }

@@ -1,9 +1,8 @@
 #pragma once
 
-#include "Editor/Public/EditorAPI.h"
-
 #include <cstdint>
 #include <string>
+#include <utility>
 
 enum class ConsoleCommandSeverity : std::uint8_t
 {
@@ -12,19 +11,14 @@ enum class ConsoleCommandSeverity : std::uint8_t
 	Error,
 };
 
-struct SPARKLE_EDITOR_API ConsoleCommandResult final
-{
-	bool bSucceeded = true;
-	ConsoleCommandSeverity Severity = ConsoleCommandSeverity::Info;
-	std::string Message;
-
-	static ConsoleCommandResult Success(std::string message = {});
-	static ConsoleCommandResult Warning(std::string message);
-	static ConsoleCommandResult Error(std::string message);
-};
-
-struct SPARKLE_EDITOR_API ConsoleOutputRecord final
+struct ConsoleOutputRecord final
 {
 	ConsoleCommandSeverity Severity = ConsoleCommandSeverity::Info;
 	std::string Text;
+
+	bool IsError() const noexcept { return Severity == ConsoleCommandSeverity::Error; }
+
+	static ConsoleOutputRecord Success(std::string text = {}) { return {ConsoleCommandSeverity::Info, std::move(text)}; }
+	static ConsoleOutputRecord Warning(std::string text) { return {ConsoleCommandSeverity::Warning, std::move(text)}; }
+	static ConsoleOutputRecord Error(std::string text) { return {ConsoleCommandSeverity::Error, std::move(text)}; }
 };
