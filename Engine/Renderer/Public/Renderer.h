@@ -3,10 +3,11 @@
 #include "RendererAPI.h"
 #include "Concurrency/RendererExecutionConfig.h"
 
+#include <chrono>
 #include <cstdint>
+#include <future>
 #include <memory>
 
-class Timer;
 class Window;
 class RendererFacadeState;
 struct RenderFrameSubmission;
@@ -17,10 +18,6 @@ struct EngineRenderingSettingsState;
 struct ViewportPresentationSnapshot;
 struct CVarControlRequest;
 struct CVarControlResult;
-struct RendererMemoryDiagnosticsSnapshot;
-struct ViewportCaptureAdmission;
-struct ViewportCaptureRequest;
-struct ViewportCaptureId;
 struct RhiCaptureReadback;
 struct ExternalCaptureSnapshot;
 
@@ -28,7 +25,7 @@ class SPARKLE_RENDERER_API Renderer final
 {
 public:
 	// Returns no renderer when the host closes during graphics preparation.
-	static std::unique_ptr<Renderer> Create(Timer& timer, Window& window, RendererGraphicsLaunch graphicsLaunch, RendererExecutionConfig config);
+	static std::unique_ptr<Renderer> Create(Window& window, RendererGraphicsLaunch graphicsLaunch, RendererExecutionConfig config);
 	~Renderer() noexcept;
 
 	Renderer(const Renderer&) = delete;
@@ -37,7 +34,7 @@ public:
 	Renderer& operator=(Renderer&&) = delete;
 
 	void SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept;
-	void SubmitRenderFrame(RenderFrameSubmission submission) noexcept;
+	void SubmitRenderFrame(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta) noexcept;
 	void SubmitUiRenderPacket(UiRenderPacket packet) noexcept;
 	void SubmitRenderingSettings(EngineRenderingSettingsState settings) noexcept;
 	void BeginSimulationFrame(std::uint64_t frameId) noexcept;
@@ -49,9 +46,7 @@ public:
 
 	void ReloadShaders();
 	std::uint64_t GetShaderGeneration() const noexcept;
-	RendererMemoryDiagnosticsSnapshot CaptureMemoryDiagnostics() const;
-	ViewportCaptureAdmission RequestViewportCapture(ViewportCaptureRequest request) noexcept;
-	bool TryTakeViewportCapture(ViewportCaptureId id, RhiCaptureReadback& readback) noexcept;
+	std::future<RhiCaptureReadback> RequestViewportCapture();
 
 	void OnRender() noexcept;
 	ExternalCaptureSnapshot ObserveExternalCapture() const;

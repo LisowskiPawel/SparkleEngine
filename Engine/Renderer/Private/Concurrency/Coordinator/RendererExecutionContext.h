@@ -2,7 +2,6 @@
 
 #include "Concurrency/Control/RendererExecutionControl.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
-#include "Viewport/ViewportCaptureCompletion.h"
 #include "Renderer/Public/UI/UiTextureHandle.h"
 
 #include <cstdint>
@@ -34,20 +33,19 @@ private:
 	friend class RenderCoordinator;
 
 	void ExecuteFrame(RenderExecutionRequest request) noexcept;
-	void ExecuteControl(RendererExecutionControl control) noexcept;
+	void ExecuteControl(RendererExecutionControl control);
 
 	const ViewportFrameProducts& GetViewportFrameProducts() const noexcept;
 	UiTextureHandle GetViewportPresentationTexture() const noexcept;
-	std::vector<ViewportCaptureCompletion> TakeCompletedViewportCaptures();
+	void CompleteViewportCapture();
 	std::uint64_t GetShaderGeneration() const noexcept;
 	void CompleteShaderReload(const RenderReloadShadersCommand& command) noexcept;
-	void CompleteMemoryDiagnostics(const RenderMemoryDiagnosticsCommand& command);
 
 	Threading::OwnerThread m_owner{"RenderCoordinator renderer state"};
 	std::unique_ptr<RendererHost> m_rendererHost;
 	std::unique_ptr<FramePipeline> m_pipeline;
 	enki::TaskScheduler* m_externalFrameScheduler = nullptr;
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	RhiExternalCapture* m_externalCapture = nullptr;
-	#endif
+#endif
 };

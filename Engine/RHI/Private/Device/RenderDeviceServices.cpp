@@ -1,6 +1,6 @@
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Device/RhiDeviceLaunch.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
+#include "Descriptors/RhiDescriptorService.h"
 #include "Resources/RhiResourceService.h"
 
 #include "Device/RenderDeviceServices.h"
@@ -36,7 +36,7 @@ void RenderDeviceServices::BindExternalCapture(RhiExternalCapture&) noexcept
 
 static void LogCreatedDevice(ERhiBackendApi backendApi, const RhiCapabilities& capabilities)
 {
-	const RhiAdapterIdentity& adapter = capabilities.ExternalFeatureInterop.Adapter;
+	const RhiAdapterIdentity& adapter = capabilities.Adapter;
 
 	SPDLOG_LOGGER_INFO(
 	    g_renderDeviceServicesLogger,
@@ -152,9 +152,12 @@ bool RenderDeviceServices::BeginFrame(std::uint64_t frameId) noexcept
 		return false;
 	}
 
-	RenderHardwareInterface& renderHardwareInterface = GetRenderHardwareInterface();
-	renderHardwareInterface.GetDescriptorService().BeginFrame(renderHardwareInterface.GetCurrentFrameIndex());
 	return true;
+}
+
+void RenderDeviceServices::RetireFrameDescriptors(std::uint32_t frameIndex) noexcept
+{
+	GetRenderHardwareInterface().GetDescriptorService().BeginFrame(frameIndex);
 }
 
 void RenderDeviceServices::SubmitFrame(std::uint64_t frameId) noexcept

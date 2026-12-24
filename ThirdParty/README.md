@@ -2,7 +2,9 @@
 
 [Module ownership](../Docs/Engineering.md#module-boundaries) | [Build and run](../Docs/Engineering.md#build-and-run) | [Integration precedents](../Docs/References.md#integration-precedents)
 
-Start with the dependency's `Dependency.cmake` for its pin, required inputs, options, and targets. Optional `Bindings/` holds Sparkle-authored adapters, and `Patches/` holds maintained upstream corrections. The checked-in D3DX12 header lives under `D3DX12/Include` beside its license and origin record.
+Start with the dependency's `Dependency.cmake` for its pin, required inputs, options, and targets. `Bindings/` holds
+Sparkle-authored adapters, and `Patches/` holds local changes required by the integration. The checked-in D3DX12 header
+lives under `D3DX12/Include` beside its license and origin record.
 
 | Location | Ownership |
 | --- | --- |
@@ -16,6 +18,9 @@ finishes independent recipes if one fails. Configure and build verify the prepar
 checkout, stop active builds before moving cached source checkouts and verified downloads from `build/_deps/` to
 `ThirdParty/.source-cache/`, then regenerate the build files.
 
+Assimp and zlib use revision-specific cache directories. Sync can acquire a new pin while preserving the previous
+checkout for older build trees.
+
 [Clean.bat](../Clean.bat) prompts for a scope, lists the existing targets and asks for confirmation. **All** combines Content, Native compilation artifacts and Third-party compilation artifacts. The default is the Rider variant. Pass `-Variant <name>` for another variant or `-Canonical` for the canonical build and standalone Launcher. Native clean covers published binaries and staged DLLs. Third-party clean clears dependency build products and invalidates their Ninja graphs. All scopes preserve authored content, the shared source cache, captures and user state.
 
 Shared acquisition, admission and cache locking live in [CMake/Dependencies](../CMake/Dependencies).
@@ -23,6 +28,11 @@ The [RHI GPU crash tooling](../Engine/RHI/CMake/GpuCrash/) owns qualified diagno
 Engine/tool `Private` folders own semantic adapters and runtime lifetime. Their `CMake` folders select backends and
 installed SDKs and stage the payload they consume. The [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMakeLists.txt)
 uses the staged DXC compiler for its DXIL and SPIR-V outputs.
+
+The [glTF importer](../Tools/Import/SourceImporters/Private/Gltf/GltfImporter.cpp) owns cgltf's implementation and file
+observation callback. The [Vulkan allocator](../Engine/RHI/Private/Vulkan/Memory/VulkanGpuMemoryAllocator.cpp) uses
+VMA's
+allocation-lifetime mappings and owns CPU range validation and cache synchronization.
 
 | Consumer or capability                  | Dependency recipes                                                                                                                         |
 |-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
@@ -34,7 +44,7 @@ uses the staged DXC compiler for its DXIL and SPIR-V outputs.
 | Source import                           | [cgltf](cgltf/Dependency.cmake), [Assimp](assimp/Dependency.cmake), [MikkTSpace](mikktspace/Dependency.cmake)                              |
 | Texture processing and compression      | [DirectXTex](directxtex/Dependency.cmake), [stb](stb/Dependency.cmake), [TinyEXR](tinyexr/Dependency.cmake), [zlib](zlib/Dependency.cmake) |
 | Animation runtime and offline builders  | [ozz-animation](ozz_animation/Dependency.cmake)                                                                                            |
-| Shader tools                            | [SPIRV-Reflect](spirv-reflect/Dependency.cmake)                                                 |
+| Shader tools                            | [SPIRV-Reflect](spirv-reflect/Dependency.cmake)                                                                                            |
 | D3D12/Vulkan allocation and API helpers | [D3D12MA](d3d12ma/Dependency.cmake), [VMA](vma/Dependency.cmake), [D3DX12](D3DX12/Dependency.cmake)                                        |
 | Renderer image providers                | [Streamline](nvidia-streamline/Dependency.cmake)                                                                                           |
 | Native capture/markers                  | [WinPixEventRuntime](winpixeventruntime/Dependency.cmake)                                                                                  |

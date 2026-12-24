@@ -9,7 +9,6 @@
 class RenderCommandList;
 class RenderHardwareInterface;
 class PassExecutionDiagnostics;
-class RayTracingShaderTablePlan;
 class RayTracingBlasCache;
 struct MeshDraw;
 struct PreparedRenderScene;
@@ -26,12 +25,7 @@ public:
 	RayTracingTlasBuilder& operator=(RayTracingTlasBuilder&&) = delete;
 
 	void Prepare(std::uint32_t instanceCapacity) noexcept;
-	void Build(
-		RenderCommandList& commandList,
-		const PreparedRenderScene& preparedScene,
-		RayTracingBlasCache& blasCache,
-		const RayTracingShaderTablePlan& shaderTablePlan,
-		PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
+	void Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, RayTracingBlasCache& blasCache, PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
 
 	RhiOwnedResourceHandle GetResource() const noexcept { return m_buffers.Structure; }
 
@@ -44,12 +38,11 @@ private:
 	static std::uint64_t ResolveScratchSize(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, ERhiTlasBuildFlags buildFlags) noexcept;
 	static RhiRayTracingInstanceFlags ResolveInstanceFlags(const PreparedRenderScene& preparedScene, const MeshDraw& draw) noexcept;
 	static void CollectInstances(
-		RenderCommandList& commandList,
-		const PreparedRenderScene& preparedScene,
-		RayTracingBlasCache& blasCache,
-		const RayTracingShaderTablePlan& shaderTablePlan,
-		PassExecutionDiagnostics* diagnostics,
-		BuildState& state) noexcept;
+	    RenderCommandList& commandList,
+	    const PreparedRenderScene& preparedScene,
+	    RayTracingBlasCache& blasCache,
+	    PassExecutionDiagnostics* diagnostics,
+	    BuildState& state) noexcept;
 	void PrepareBuild(BuildState& state) noexcept;
 	void RecordBuild(RenderCommandList& commandList, const BuildState& state, PassExecutionDiagnostics* diagnostics) const noexcept;
 	RhiRayTracingAccelerationStructurePrebuildInfo EnsureResources(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) noexcept;

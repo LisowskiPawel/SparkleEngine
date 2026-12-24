@@ -8,7 +8,7 @@
 #include <TaskScheduler.h>
 #include "RHI/Public/Device/RhiDeviceLaunch.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-#include "RHI/Public/Diagnostics/RhiExternalCapture.h"
+  #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #endif
 #include "Host/RendererHost.h"
 #include "Renderer/Public/Concurrency/RendererExecutionConfig.h"
@@ -16,9 +16,9 @@
 
 RendererExecutionContext::RendererExecutionContext(Window& window, const RhiDeviceLaunch& deviceLaunch, const RendererExecutionConfig& executionConfig)
 {
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	m_externalCapture = deviceLaunch.ExternalCapture;
-	#endif
+#endif
 	enki::TaskScheduler* const frameScheduler = executionConfig.FrameScheduler;
 	if (frameScheduler)
 	{
@@ -67,69 +67,65 @@ RendererExecutionContext::~RendererExecutionContext() noexcept
 void RendererExecutionContext::ExecuteFrame(RenderExecutionRequest request) noexcept
 {
 	m_owner.AssertAccess();
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (m_externalCapture)
 	{
 		const auto generation = request.Submission.Scene.Structural.bResetScene ? 0 : m_pipeline->GetViewportRequestGeneration();
 		m_externalCapture->InvalidateTarget(generation);
 	}
-	#endif
+#endif
 	m_pipeline->OnRender(std::move(request.Submission), request.UnscaledDelta, request.Ui);
 }
 
-void RendererExecutionContext::ExecuteControl(RendererExecutionControl control) noexcept
+void RendererExecutionContext::ExecuteControl(RendererExecutionControl control)
 {
 	m_owner.AssertAccess();
 
 	std::visit(
-		[this](auto& command)
-		{
-			using TCommand = std::decay_t<decltype(command)>;
-			if constexpr (std::is_same_v<TCommand, RenderResizeCommand>)
-			{
-				m_pipeline->RequestResize(command.Extent, command.bMinimized);
-			}
-			else if constexpr (std::is_same_v<TCommand, RenderViewportCommand>)
-			{
-				m_pipeline->SubmitViewportRenderRequest(std::move(command.Request));
-			}
-			else if constexpr (std::is_same_v<TCommand, RenderReloadShadersCommand>)
-			{
-				CompleteShaderReload(command);
-			}
-			else if constexpr (std::is_same_v<TCommand, RenderMemoryDiagnosticsCommand>)
-			{
-				CompleteMemoryDiagnostics(command);
-			}
-			else if constexpr (std::is_same_v<TCommand, RenderCaptureCommand>)
-			{
-				m_pipeline->BeginViewportCapture(command.Id, command.Request);
-			}
-			else if constexpr (std::is_same_v<TCommand, RenderSettingsChangedCommand>)
-			{
-				ApplyEngineRenderingSettings(command.Settings);
-			}
-			else if constexpr (std::is_same_v<TCommand, RenderCVarCommand>)
-			{
-				CVarControlResult result = ExecuteCVarControl(ConsoleVariableRegistry::Get(), std::move(command.Request));
-				command.Completion->Complete(std::move(result));
-			}
-			else if constexpr (std::is_same_v<TCommand, RenderSettingsCaptureCommand>)
-			{
-				command.Completion->Complete(CaptureEngineRenderingSettings());
-			}
-			#if SPARKLE_WITH_EXTERNAL_CAPTURE
-			else if constexpr (std::is_same_v<TCommand, RenderExternalCaptureCommand>)
-			{
-				if (m_externalCapture)
-				{
-					const auto& products = m_pipeline->GetViewportFrameProducts();
-					m_externalCapture->Arm(command.RequestId, products.FinalColorLdr.IsValid() ? products.Generation : 0);
-				}
-			}
-			#endif
-		},
-		control);
+	    [this](auto& command)
+	    {
+		    using TCommand = std::decay_t<decltype(command)>;
+		    if constexpr (std::is_same_v<TCommand, RenderResizeCommand>)
+		    {
+			    m_pipeline->RequestResize(command.Extent, command.bMinimized);
+		    }
+		    else if constexpr (std::is_same_v<TCommand, RenderViewportCommand>)
+		    {
+			    m_pipeline->SubmitViewportRenderRequest(std::move(command.Request));
+		    }
+		    else if constexpr (std::is_same_v<TCommand, RenderReloadShadersCommand>)
+		    {
+			    CompleteShaderReload(command);
+		    }
+		    else if constexpr (std::is_same_v<TCommand, RenderCaptureCommand>)
+		    {
+			    m_pipeline->BeginViewportCapture(std::move(command.Completion));
+		    }
+		    else if constexpr (std::is_same_v<TCommand, RenderSettingsChangedCommand>)
+		    {
+			    ApplyEngineRenderingSettings(command.Settings);
+		    }
+		    else if constexpr (std::is_same_v<TCommand, RenderCVarCommand>)
+		    {
+			    CVarControlResult result = ExecuteCVarControl(ConsoleVariableRegistry::Get(), std::move(command.Request));
+			    command.Completion->Complete(std::move(result));
+		    }
+		    else if constexpr (std::is_same_v<TCommand, RenderSettingsCaptureCommand>)
+		    {
+			    command.Completion->Complete(CaptureEngineRenderingSettings());
+		    }
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+		    else if constexpr (std::is_same_v<TCommand, RenderExternalCaptureCommand>)
+		    {
+			    if (m_externalCapture)
+			    {
+				    const auto& products = m_pipeline->GetViewportFrameProducts();
+				    m_externalCapture->Arm(command.RequestId, products.FinalColorLdr.IsValid() ? products.Generation : 0);
+			    }
+		    }
+#endif
+	    },
+	    control);
 }
 
 void RendererExecutionContext::CompleteShaderReload(const RenderReloadShadersCommand& command) noexcept
@@ -157,19 +153,14 @@ UiTextureHandle RendererExecutionContext::GetViewportPresentationTexture() const
 	return m_pipeline->GetViewportPresentationTexture();
 }
 
-std::vector<ViewportCaptureCompletion> RendererExecutionContext::TakeCompletedViewportCaptures()
+void RendererExecutionContext::CompleteViewportCapture()
 {
 	m_owner.AssertAccess();
-	return m_pipeline->TakeCompletedViewportCaptures();
+	m_pipeline->CompleteViewportCapture();
 }
 
 std::uint64_t RendererExecutionContext::GetShaderGeneration() const noexcept
 {
 	m_owner.AssertAccess();
 	return m_rendererHost->GetShaderGeneration();
-}
-
-void RendererExecutionContext::CompleteMemoryDiagnostics(const RenderMemoryDiagnosticsCommand& command)
-{
-	command.Completion->Complete(m_rendererHost->CaptureMemoryDiagnostics());
 }

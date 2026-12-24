@@ -12,7 +12,7 @@ class RendererFacadeState final
 {
 public:
 	explicit RendererFacadeState(const RendererGraphicsLaunch& graphicsLaunch) :
-		ExternalRuntime(graphicsLaunch)
+	    ExternalRuntime(graphicsLaunch)
 	{
 	}
 
@@ -20,7 +20,7 @@ public:
 	std::optional<RenderCoordinator> Coordinator;
 };
 
-std::unique_ptr<Renderer> Renderer::Create(Timer& timer, Window& window, RendererGraphicsLaunch graphicsLaunch, RendererExecutionConfig config)
+std::unique_ptr<Renderer> Renderer::Create(Window& window, RendererGraphicsLaunch graphicsLaunch, RendererExecutionConfig config)
 {
 	config.Validate();
 	auto state = std::make_unique<RendererFacadeState>(graphicsLaunch);
@@ -30,12 +30,12 @@ std::unique_ptr<Renderer> Renderer::Create(Timer& timer, Window& window, Rendere
 		return {};
 	}
 
-	state->Coordinator.emplace(timer, window, config, state->ExternalRuntime.GetDeviceLaunch());
+	state->Coordinator.emplace(window, config, state->ExternalRuntime.GetDeviceLaunch());
 	return std::unique_ptr<Renderer>(new Renderer(std::move(state)));
 }
 
 Renderer::Renderer(std::unique_ptr<RendererFacadeState> state) noexcept :
-	m_state(std::move(state))
+    m_state(std::move(state))
 {
 }
 
@@ -71,14 +71,9 @@ std::uint64_t Renderer::GetShaderGeneration() const noexcept
 	return m_state->Coordinator->GetShaderGeneration();
 }
 
-RendererMemoryDiagnosticsSnapshot Renderer::CaptureMemoryDiagnostics() const
+void Renderer::SubmitRenderFrame(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta) noexcept
 {
-	return m_state->Coordinator->CaptureMemoryDiagnostics();
-}
-
-void Renderer::SubmitRenderFrame(RenderFrameSubmission submission) noexcept
-{
-	m_state->Coordinator->StageFrameSubmission(std::move(submission));
+	m_state->Coordinator->StageFrameSubmission(std::move(submission), unscaledDelta);
 }
 
 void Renderer::SubmitUiRenderPacket(UiRenderPacket packet) noexcept
@@ -101,14 +96,9 @@ void Renderer::EndSimulationFrame(std::uint64_t frameId) noexcept
 	m_state->ExternalRuntime.EndSimulationFrame(frameId);
 }
 
-ViewportCaptureAdmission Renderer::RequestViewportCapture(ViewportCaptureRequest request) noexcept
+std::future<RhiCaptureReadback> Renderer::RequestViewportCapture()
 {
-	return m_state->Coordinator->RequestViewportCapture(std::move(request));
-}
-
-bool Renderer::TryTakeViewportCapture(ViewportCaptureId id, RhiCaptureReadback& readback) noexcept
-{
-	return m_state->Coordinator->TryTakeViewportCapture(id, readback);
+	return m_state->Coordinator->RequestViewportCapture();
 }
 
 void Renderer::OnRender() noexcept
@@ -118,12 +108,12 @@ void Renderer::OnRender() noexcept
 
 ExternalCaptureSnapshot Renderer::ObserveExternalCapture() const
 {
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const RhiExternalCapture* capture = m_state->ExternalRuntime.GetDeviceLaunch().ExternalCapture;
 	return capture ? capture->Observe() : ExternalCaptureSnapshot{};
-	#else
+#else
 	return {};
-	#endif
+#endif
 }
 
 void Renderer::RequestExternalCapture(std::uint64_t viewportGeneration) noexcept

@@ -109,5 +109,4 @@ void RenderCoordinator::SettleAbandonedWork() noexcept
 {
 	CancelPendingControls();
 	m_frameQueue.SettleAll();
-	FailOutstandingViewportCaptures();
 }

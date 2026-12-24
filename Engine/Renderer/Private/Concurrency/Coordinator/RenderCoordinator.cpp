@@ -1,15 +1,13 @@
 #include "PCH.h"
 #include "Concurrency/Coordinator/RenderCoordinator.h"
 
-#include "Time/Timer.h"
 #include "Window/Window.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderCoordinatorLogger, "Renderer.Coordinator");
 
-RenderCoordinator::RenderCoordinator(Timer& timer, Window& window, RendererExecutionConfig config, RhiDeviceLaunch deviceLaunch) :
-	m_timer(&timer),
-	m_window(&window),
-	m_deviceLaunch(deviceLaunch)
+RenderCoordinator::RenderCoordinator(Window& window, RendererExecutionConfig config, RhiDeviceLaunch deviceLaunch) :
+    m_window(&window),
+    m_deviceLaunch(deviceLaunch)
 {
 	m_resizeHandle = window.OnResized.Subscribe([this] { SubmitResize(); });
 	SubmitResize();
@@ -25,15 +23,15 @@ RenderCoordinator::~RenderCoordinator() noexcept
 	m_renderThread.join();
 }
 
-void RenderCoordinator::StageFrameSubmission(RenderFrameSubmission submission)
+void RenderCoordinator::StageFrameSubmission(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta)
 {
 	m_producerOwner.AssertAccess();
-	if (m_pendingSubmission)
+	if (m_pendingExecution)
 	{
 		RenderFrame();
 	}
 
-	m_pendingSubmission = std::move(submission);
+	m_pendingExecution.emplace(RenderExecutionRequest{.Submission = std::move(submission), .UnscaledDelta = unscaledDelta});
 }
 
 void RenderCoordinator::StageUiRenderPacket(UiRenderPacket packet)
@@ -57,7 +55,7 @@ void RenderCoordinator::SubmitViewportRequest(ViewportRenderRequest request)
 void RenderCoordinator::RenderFrame()
 {
 	m_producerOwner.AssertAccess();
-	if (!m_pendingSubmission)
+	if (!m_pendingExecution)
 	{
 		return;
 	}
@@ -67,14 +65,12 @@ void RenderCoordinator::RenderFrame()
 
 RenderExecutionRequest RenderCoordinator::TakePendingExecutionRequest()
 {
-	if (m_timer->GetFrameCount() != m_pendingSubmission->FrameId)
+	auto request = std::move(*m_pendingExecution);
+	if (m_pendingUi)
 	{
-		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Render frame submission identity does not match the application timer frame.");
+		request.Ui = std::move(*m_pendingUi);
 	}
-
-	RenderExecutionRequest request{.Submission = std::move(*m_pendingSubmission), .UnscaledDelta = m_timer->GetDelta(), .Ui = m_pendingUi ? std::move(*m_pendingUi) : UiRenderPacket{}};
-
-	m_pendingSubmission.reset();
+	m_pendingExecution.reset();
 	m_pendingUi.reset();
 	return request;
 }

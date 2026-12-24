@@ -45,6 +45,7 @@ protected:
 	void AssertOwner(std::source_location location = std::source_location::current()) const noexcept;
 	// Release the lease while the backend command slots still exist.
 	void DiscardCurrentGraphicsRecording() noexcept;
+	void RetireFrameDescriptors(std::uint32_t frameIndex) noexcept;
 
 private:
 	virtual void BindExternalCapture(RhiExternalCapture& capture) noexcept;

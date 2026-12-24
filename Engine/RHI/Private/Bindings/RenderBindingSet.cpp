@@ -1,71 +1,13 @@
-#include "RHI/Public/Bindings/RenderBindingSet.h"
+#include "Bindings/RenderBindingSet.h"
+#include "Descriptors/RhiDescriptorService.h"
 
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
-#include "Validation/RhiContract.h"
-
-#include <utility>
-
-RenderBindingSet::RenderBindingSet(const RhiCapabilities& capabilities, RhiDescriptorService& descriptorService, const RenderBindingSetDesc& desc) noexcept :
-	m_descriptorService(&descriptorService)
+RenderBindingSet::RenderBindingSet(RhiDescriptorService& descriptors, RhiDescriptorTableHandle table) noexcept :
+    m_descriptors(descriptors),
+    m_table(table)
 {
-	if (!RhiContract::IsBindingSetDescUsable(capabilities, desc))
-	{
-		m_descriptorService = nullptr;
-		return;
-	}
-
-	m_tableHandle = descriptorService.AllocateDescriptorTable(desc.DescriptorType, desc.DescriptorCount);
-	m_descriptorCount = desc.DescriptorCount;
 }
 
 RenderBindingSet::~RenderBindingSet() noexcept
 {
-	Reset();
-}
-
-RenderBindingSet::RenderBindingSet(RenderBindingSet&& other) noexcept :
-	m_descriptorService(std::exchange(other.m_descriptorService, nullptr)),
-	m_tableHandle(std::exchange(other.m_tableHandle, RhiDescriptorTableHandle{})),
-	m_descriptorCount(std::exchange(other.m_descriptorCount, 0))
-{
-}
-
-RenderBindingSet& RenderBindingSet::operator=(RenderBindingSet&& other) noexcept
-{
-	if (this != &other)
-	{
-		Reset();
-		m_descriptorService = std::exchange(other.m_descriptorService, nullptr);
-		m_tableHandle = std::exchange(other.m_tableHandle, RhiDescriptorTableHandle{});
-		m_descriptorCount = std::exchange(other.m_descriptorCount, 0);
-	}
-
-	return *this;
-}
-
-RhiDescriptorTableBinding RenderBindingSet::GetTableBinding(std::uint32_t descriptorIndex) const noexcept
-{
-	if (descriptorIndex >= m_descriptorCount)
-	{
-		return {};
-	}
-
-	return RhiDescriptorTableBinding{.Table = m_tableHandle, .DescriptorIndex = descriptorIndex};
-}
-
-void RenderBindingSet::Reset() noexcept
-{
-	if (m_descriptorService != nullptr && m_tableHandle)
-	{
-		m_descriptorService->ReleaseDescriptorTable(m_tableHandle);
-	}
-
-	m_descriptorService = nullptr;
-	m_tableHandle = {};
-	m_descriptorCount = 0;
-}
-
-bool RenderBindingSet::WriteResourceView(std::uint32_t descriptorIndex, RhiResourceViewHandle view) noexcept
-{
-	return m_descriptorService != nullptr && descriptorIndex < m_descriptorCount && m_descriptorService->WriteResourceView(m_tableHandle, descriptorIndex, view);
+	m_descriptors.ReleaseDescriptorTable(m_table);
 }

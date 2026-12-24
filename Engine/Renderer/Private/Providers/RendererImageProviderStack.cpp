@@ -2,7 +2,6 @@
 #include "Providers/RendererImageProviderStack.h"
 
 #include "Providers/ImageProviderFrameInput.h"
-#include "Frame/RenderFrameIdentity.h"
 #include "View/RenderView.h"
 #include "RayReconstruction/RayReconstructionSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -13,7 +12,6 @@
 #include "Upscaling/UpscalerSettings.h"
 
 #include <format>
-#include <limits>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rendererImageProviderStackLogger, "Renderer.ImageProviders");
@@ -82,12 +80,7 @@ void RendererImageProviderStack::ConfigureFeature(FeatureSlot& slot, StreamlineD
 
 void RendererImageProviderStack::Refresh() noexcept
 {
-	if (m_generation == (std::numeric_limits<std::uint64_t>::max)())
-	{
-		Diagnostics::Fatal(g_rendererImageProviderStackLogger, __FILE__, __LINE__, "Renderer image-provider generation exhausted.");
-	}
 	UpdateSelection();
-	++m_generation;
 }
 
 void RendererImageProviderStack::PollRetiredGenerations() noexcept
@@ -106,22 +99,20 @@ void RendererImageProviderStack::ResetHistory() noexcept
 	m_bResetHistoryPending = true;
 }
 
-static ImageProviderFrameInput BuildImageProviderFrameInput(const RenderView& view, const RenderFrameIdentity& identity, bool bResetHistoryPending) noexcept
+static ImageProviderFrameInput BuildImageProviderFrameInput(const RenderView& view, std::uint64_t frameId, bool bResetHistoryPending) noexcept
 {
 	return ImageProviderFrameInput{
-		.RenderExtent = view.renderExtent,
-		.OutputExtent = view.outputExtent,
-		.FrameId = identity.FrameId,
-		.ProviderGeneration = identity.ImageProviderGeneration,
-		.Camera = view.cameraUniform,
-		.Temporal = view.temporalUniform,
-		.bResetHistory = view.temporalUniform.HistoryValid == 0u || bResetHistoryPending
-	};
+	    .RenderExtent = view.renderExtent,
+	    .OutputExtent = view.outputExtent,
+	    .FrameId = frameId,
+	    .Camera = view.cameraUniform,
+	    .Temporal = view.temporalUniform,
+	    .bResetHistory = view.temporalUniform.HistoryValid == 0u || bResetHistoryPending};
 }
 
-void RendererImageProviderStack::SetupFrame(const RenderView& view, const RenderFrameIdentity& identity)
+void RendererImageProviderStack::SetupFrame(const RenderView& view, std::uint64_t frameId)
 {
-	ImageProviderFrameInput providerInput = BuildImageProviderFrameInput(view, identity, m_bResetHistoryPending);
+	ImageProviderFrameInput providerInput = BuildImageProviderFrameInput(view, frameId, m_bResetHistoryPending);
 
 	m_bResetHistoryPending = false;
 

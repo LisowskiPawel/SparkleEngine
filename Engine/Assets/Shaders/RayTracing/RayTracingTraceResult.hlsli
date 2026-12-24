@@ -1,14 +1,12 @@
-#ifndef SPARKLE_RAY_TRACING_TRACE_RESULT_HLSLI
-#define SPARKLE_RAY_TRACING_TRACE_RESULT_HLSLI
+#pragma once
 
+// Field order and widths match the native ray pipeline payload.
 struct RayTracingTraceResult
 {
-	bool bHit;
-	bool bFrontFace;
 	float RayT;
 	uint InstanceId;
 	uint PrimitiveIndex;
 	float2 Barycentrics;
+	uint Hit;
+	uint FrontFace;
 };
-
-#endif

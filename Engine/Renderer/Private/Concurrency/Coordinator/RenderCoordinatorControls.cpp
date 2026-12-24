@@ -41,15 +41,6 @@ std::uint64_t RenderCoordinator::GetShaderGeneration() const noexcept
 	return m_shaderGeneration.load(std::memory_order_acquire);
 }
 
-RendererMemoryDiagnosticsSnapshot RenderCoordinator::CaptureMemoryDiagnostics()
-{
-	m_producerOwner.AssertAccess();
-
-	const auto completion = std::make_shared<RenderControlCompletion>();
-	RenderControlResult result = ExecuteSynchronousControl(RenderMemoryDiagnosticsCommand{completion}, *completion);
-	return ExtractControlResult<RendererMemoryDiagnosticsSnapshot>(std::move(result));
-}
-
 void RenderCoordinator::CancelPendingControls() noexcept
 {
 	m_threadCommandQueue.Close();

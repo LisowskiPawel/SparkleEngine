@@ -12,7 +12,7 @@
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/RayTracing/RhiRayTracingTransformPacking.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
-#include "Scene/RayTracing/RayTracingShaderTablePlan.h"
+#include "RayTracing/RayTracingMaterialHitGroup.h"
 
 #include <algorithm>
 #include <unordered_set>
@@ -75,22 +75,17 @@ void RayTracingTlasBuilder::Prepare(std::uint32_t instanceCapacity) noexcept
 	const ERhiTlasBuildFlags buildFlags = ResolveTlasBuildFlags(m_renderHardwareInterface);
 	EnsureResources(instanceCapacity, buildFlags);
 
-	if (m_renderHardwareInterface.GetResourceService().GetResourceGpuVirtualAddress(m_buffers.Structure) == 0)
+	if (m_renderHardwareInterface.GetResourceService().GetAccelerationStructureAddress(m_buffers.Structure) == 0)
 	{
 		Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS storage has no GPU address.");
 	}
 }
 
-void RayTracingTlasBuilder::Build(
-	RenderCommandList& commandList,
-	const PreparedRenderScene& preparedScene,
-	RayTracingBlasCache& blasCache,
-	const RayTracingShaderTablePlan& shaderTablePlan,
-	PassExecutionDiagnostics* diagnostics) noexcept
+void RayTracingTlasBuilder::Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, RayTracingBlasCache& blasCache, PassExecutionDiagnostics* diagnostics) noexcept
 {
 	BuildState state;
 	state.Instances.reserve(preparedScene.primitives.size());
-	CollectInstances(commandList, preparedScene, blasCache, shaderTablePlan, diagnostics, state);
+	CollectInstances(commandList, preparedScene, blasCache, diagnostics, state);
 	PrepareBuild(state);
 
 	RecordBuild(commandList, state, diagnostics);
@@ -99,12 +94,11 @@ void RayTracingTlasBuilder::Build(
 }
 
 void RayTracingTlasBuilder::CollectInstances(
-	RenderCommandList& commandList,
-	const PreparedRenderScene& preparedScene,
-	RayTracingBlasCache& blasCache,
-	const RayTracingShaderTablePlan& shaderTablePlan,
-	PassExecutionDiagnostics* diagnostics,
-	BuildState& state) noexcept
+    RenderCommandList& commandList,
+    const PreparedRenderScene& preparedScene,
+    RayTracingBlasCache& blasCache,
+    PassExecutionDiagnostics* diagnostics,
+    BuildState& state) noexcept
 {
 	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
 	{
@@ -118,21 +112,16 @@ void RayTracingTlasBuilder::CollectInstances(
 		{
 			state.BuiltBlasResources.insert(blas.resource.Value);
 		}
-		std::uint32_t instanceContribution = 0u;
-		if (!shaderTablePlan.ResolveInstanceContribution(slot, instanceContribution))
-		{
-			Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS instance has no authoritative scene shader-table contribution.");
-		}
+		const auto hitGroup = primitive.MaterialAlphaMode == AlphaMode::Mask ? RayTracingMaterialHitGroup::AlphaTested : RayTracingMaterialHitGroup::Opaque;
 
 		state.Instances.push_back(
-			RhiRayTracingInstanceDesc{
-				.Transform = RhiRayTracingTransformPacking::PackCanonicalObjectToWorld(draw.Transform.WorldMatrix),
-				.InstanceID = slot,
-				.InstanceMask = 0xFFu,
-				.InstanceContributionToHitGroupIndex = instanceContribution,
-				.Flags = ResolveInstanceFlags(preparedScene, draw),
-				.AccelerationStructure = blas.gpuAddress
-			});
+		    RhiRayTracingInstanceDesc{
+		        .Transform = RhiRayTracingTransformPacking::PackCanonicalObjectToWorld(draw.Transform.WorldMatrix),
+		        .InstanceID = slot,
+		        .InstanceMask = 0xFFu,
+		        .InstanceContributionToHitGroupIndex = static_cast<std::uint32_t>(hitGroup),
+		        .Flags = ResolveInstanceFlags(preparedScene, draw),
+		        .AccelerationStructure = blas.gpuAddress});
 	}
 }
 
@@ -164,15 +153,13 @@ void RayTracingTlasBuilder::RecordBuild(RenderCommandList& commandList, const Bu
 		commandList.UnorderedAccessBarrier(RhiResourceHandle{resourceValue});
 	}
 	RhiResourceService& resourceService = m_renderHardwareInterface.GetResourceService();
-	commandList.TrackResource(resourceService.GetResourceHandle(m_instanceBuffer));
-	m_buffers.Track(m_renderHardwareInterface, commandList);
 
 	const char* scope = state.Mode == ERhiTlasBuildMode::Update ? "TLAS Refit" : "TLAS Build";
 	auto tlasGpuScope = diagnostics != nullptr ? diagnostics->BeginGpuScope(scope) : ScopedGpuScope{};
-	const auto instancesAddress = resourceService.GetResourceGpuVirtualAddress(m_instanceBuffer);
-	const auto scratchAddress = resourceService.GetResourceGpuVirtualAddress(m_buffers.Scratch);
-	const auto structureAddress = resourceService.GetResourceGpuVirtualAddress(m_buffers.Structure);
-	commandList.BuildTlas(instancesAddress, static_cast<std::uint32_t>(state.Instances.size()), scratchAddress, structureAddress, state.Mode);
+	const auto instances = resourceService.GetResourceHandle(m_instanceBuffer);
+	const auto scratch = resourceService.GetResourceHandle(m_buffers.Scratch);
+	const auto structure = resourceService.GetResourceHandle(m_buffers.Structure);
+	commandList.BuildTlas(instances, static_cast<std::uint32_t>(state.Instances.size()), scratch, structure, state.Mode);
 }
 
 void RayTracingTlasBuilder::Clear() noexcept

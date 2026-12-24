@@ -13,6 +13,8 @@
 #include "../RHIAPI.h"
 
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -27,6 +29,20 @@ enum class ERhiBindPoint : std::uint8_t
 	Graphics,
 	Compute,
 	RayTracing,
+};
+
+struct RhiRasterColorAttachment final
+{
+	RhiCpuDescriptorHandle View;
+	PixelFormat Format = PixelFormat::Unknown;
+	std::optional<RhiClearColorView> Clear;
+};
+
+struct RhiRasterDepthStencilAttachment final
+{
+	RhiCpuDescriptorHandle View;
+	PixelFormat Format = PixelFormat::Unknown;
+	std::optional<float> ClearDepth;
 };
 
 class SPARKLE_RHI_API RenderCommandList
@@ -57,38 +73,34 @@ public:
 	virtual void ResetBoundState() noexcept = 0;
 	virtual bool BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) = 0;
 	virtual void BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept = 0;
-	virtual void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept = 0;
+	virtual void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept = 0;
 	virtual void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept = 0;
 	virtual void SetPushConstants(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept = 0;
-	virtual void SetPrimitiveTopology(RhiPrimitiveTopology topology) noexcept = 0;
 	virtual void BindVertexBuffer(const RhiVertexBufferView& view) noexcept = 0;
 	virtual void BindIndexBuffer(const RhiIndexBufferView& view) noexcept = 0;
-	virtual void SetRenderTarget(RhiCpuDescriptorHandle renderTarget, const RhiCpuDescriptorHandle* depthStencil = nullptr) noexcept = 0;
-	virtual void SetRenderTargets(std::uint32_t renderTargetCount, const RhiCpuDescriptorHandle* renderTargets, const RhiCpuDescriptorHandle* depthStencil = nullptr) noexcept = 0;
-	virtual void ClearRenderTarget(RhiCpuDescriptorHandle renderTarget, RhiClearColorView color) noexcept = 0;
-	virtual void ClearDepthStencil(RhiCpuDescriptorHandle depthStencil, float depth, std::uint8_t stencil = 0) noexcept = 0;
+	virtual void BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil = {}) noexcept = 0;
 	virtual void EndRasterPass() noexcept = 0;
 	virtual void SetViewport(const RhiViewport& viewport) noexcept = 0;
 	virtual void SetScissorRect(const RhiRect& rect) noexcept = 0;
 
 	virtual void DrawIndexedInstanced(
-		std::uint32_t indexCountPerInstance,
-		std::uint32_t instanceCount,
-		std::uint32_t startIndexLocation,
-		std::int32_t baseVertexLocation,
-		std::uint32_t startInstanceLocation) noexcept = 0;
+	    std::uint32_t indexCountPerInstance,
+	    std::uint32_t instanceCount,
+	    std::uint32_t startIndexLocation,
+	    std::int32_t baseVertexLocation,
+	    std::uint32_t startInstanceLocation) noexcept = 0;
 
 	virtual void DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept = 0;
 	virtual void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept = 0;
 	virtual void TraceRays(const TraceRaysDesc& desc) noexcept = 0;
-	virtual void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiGpuVirtualAddress scratchGpuAddress, RhiGpuVirtualAddress resultGpuAddress) noexcept = 0;
+	virtual void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept = 0;
 
 	virtual void BuildTlas(
-		RhiGpuVirtualAddress instanceDescsGpuAddress,
-		std::uint32_t instanceCount,
-		RhiGpuVirtualAddress scratchGpuAddress,
-		RhiGpuVirtualAddress resultGpuAddress,
-		ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept = 0;
+	    RhiResourceHandle instances,
+	    std::uint32_t instanceCount,
+	    RhiResourceHandle scratch,
+	    RhiResourceHandle destination,
+	    ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept = 0;
 
 	virtual void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept = 0;
 	virtual void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept = 0;

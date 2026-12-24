@@ -3,8 +3,10 @@
 #include "Concurrency/Control/RenderControlCompletion.h"
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "RHI/Public/Capture/RhiCaptureService.h"
 
 #include <cstdint>
+#include <future>
 #include <memory>
 #include <variant>
 
@@ -24,15 +26,9 @@ struct RenderReloadShadersCommand final
 	std::shared_ptr<RenderControlCompletion> Completion;
 };
 
-struct RenderMemoryDiagnosticsCommand final
-{
-	std::shared_ptr<RenderControlCompletion> Completion;
-};
-
 struct RenderCaptureCommand final
 {
-	ViewportCaptureId Id;
-	ViewportCaptureRequest Request;
+	std::promise<RhiCaptureReadback> Completion;
 };
 
 struct RenderSettingsChangedCommand final
@@ -59,16 +55,15 @@ struct RenderExternalCaptureCommand final
 #endif
 
 using RendererExecutionControl = std::variant<
-	RenderResizeCommand,
-	RenderViewportCommand,
-	RenderReloadShadersCommand,
-	RenderMemoryDiagnosticsCommand,
-	RenderCaptureCommand,
-	RenderSettingsChangedCommand,
-	RenderCVarCommand,
-	RenderSettingsCaptureCommand
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
-	,
-	RenderExternalCaptureCommand
-	#endif
->;
+    RenderResizeCommand,
+    RenderViewportCommand,
+    RenderReloadShadersCommand,
+    RenderCaptureCommand,
+    RenderSettingsChangedCommand,
+    RenderCVarCommand,
+    RenderSettingsCaptureCommand
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+    ,
+    RenderExternalCaptureCommand
+#endif
+    >;

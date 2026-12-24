@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Diagnostics/RendererMemoryDiagnostics.h"
 #include "Core/Public/Console/CVarControl.h"
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
 
@@ -14,7 +13,7 @@ struct RenderControlError final
 	std::string Message;
 };
 
-using RenderControlResult = std::variant<std::monostate, RenderControlError, RendererMemoryDiagnosticsSnapshot, CVarControlResult, EngineRenderingSettingsState>;
+using RenderControlResult = std::variant<std::monostate, RenderControlError, CVarControlResult, EngineRenderingSettingsState>;
 
 class RenderControlCompletion final
 {
