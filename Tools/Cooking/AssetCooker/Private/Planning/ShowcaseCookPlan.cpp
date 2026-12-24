@@ -1,9 +1,9 @@
-#include "ShowcaseCookPlan.h"
+#include "Planning/ShowcaseCookPlan.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Assets/Public/Level/LevelDocument.h"
-#include "ProjectLevelCatalog.h"
+#include "ToolSupport/Public/ProjectLevelCatalog.h"
 
 #include <format>
 #include <unordered_set>

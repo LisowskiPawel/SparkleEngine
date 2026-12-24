@@ -1,0 +1,116 @@
+#include "Passes/Lighting/Direct/RestirDirectLightingPasses.h"
+
+#include "Frame/RenderFrameGraphResources.h"
+#include "FrameGraph/FrameGraph.h"
+#include "Passes/Lighting/Direct/DirectLightingControls.h"
+#include "Passes/Lighting/Direct/DirectLightingShaders.h"
+#include "Passes/Lighting/LightingRenderTargets.h"
+#include "Passes/Lighting/Shadows/DirectShadowControls.h"
+#include "Passes/Lighting/Shadows/DirectShadowSignal.h"
+#include "ShaderData/SceneShaderParameters.h"
+
+#include <array>
+
+template <typename Parameters> static void BindDirectLightingSurface(const RenderFrame& frame, Parameters& parameters, const RenderFrameGraphResources& resources)
+{
+	const GBufferRenderTargets& gbuffer = resources.Transient.GBuffer;
+	parameters->GBufferBaseColor = gbuffer.BaseColor;
+	parameters->GBufferWorldNormal = gbuffer.WorldNormal;
+	parameters->GBufferMaterial = gbuffer.Material;
+	parameters->GBufferSubsurface = gbuffer.Subsurface;
+	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
+	BindSceneShaderParameters(frame, parameters, resources);
+
+	parameters->DirectLightingEvaluateDiffuse = IsDirectDiffuseActive(gbuffer.BaseColor, resources.Transient.Lighting.DirectDiffuse) ? 1u : 0u;
+	parameters->DirectLightingEvaluateSpecular = IsDirectSpecularActive(gbuffer.Material, resources.Transient.Lighting.DirectSpecular) ? 1u : 0u;
+	parameters->DirectLightingEvaluateSubsurface = IsDirectSubsurfaceActive(gbuffer.Subsurface, resources.Transient.Lighting.DirectSubsurface) ? 1u : 0u;
+	parameters->DirectLightingEvaluateShadows = IsDirectShadowsActive() ? 1u : 0u;
+}
+
+static void AddDirectLightReservoirTemporalPass(
+	FrameGraph& graph,
+	const RenderFrame& frame,
+	ComputeDispatchDesc groupCount,
+	const LightingReservoirTextures& working,
+	const RenderFrameGraphResources& resources)
+{
+	auto& parameters = graph.AllocParameters<DirectLightReservoirTemporalCS>();
+	parameters->TemporalReservoirSample = working.Sample;
+	parameters->TemporalReservoirWeight = working.Weight;
+	parameters->PreviousReservoirSample = resources.History.DirectLightReservoir.Sample.Previous;
+	parameters->PreviousReservoirWeight = resources.History.DirectLightReservoir.Weight.Previous;
+	parameters->PreviousReservoirSurface = resources.History.DirectLightReservoir.Surface.Previous;
+	parameters->GBufferMotionVector = resources.Transient.GBuffer.MotionVector;
+
+	BindDirectLightingSurface(frame, parameters, resources);
+
+	const bool bSampleHistoryValid = graph.IsTextureHistoryValid(resources.History.DirectLightReservoir.Sample);
+	const bool bWeightHistoryValid = bSampleHistoryValid && graph.IsTextureHistoryValid(resources.History.DirectLightReservoir.Weight);
+	const bool bSurfaceHistoryValid = bWeightHistoryValid && graph.IsTextureHistoryValid(resources.History.DirectLightReservoir.Surface);
+
+	if (!bSurfaceHistoryValid)
+	{
+		ViewTemporalUniformData temporal = frame.View.temporalUniform;
+		temporal.HistoryValid = 0u;
+		parameters->ViewTemporal = temporal;
+	}
+
+	graph.Dispatch<DirectLightReservoirTemporalCS>(parameters, groupCount);
+}
+
+static void AddDirectLightReservoirSpatialPass(
+	FrameGraph& graph,
+	const RenderFrame& frame,
+	ComputeDispatchDesc groupCount,
+	const LightingReservoirTextures& working,
+	const RenderFrameGraphResources& resources)
+{
+	auto& parameters = graph.AllocParameters<DirectLightReservoirSpatialCS>();
+	parameters->TemporalReservoirSample = working.Sample;
+	parameters->TemporalReservoirWeight = working.Weight;
+	parameters->CurrentReservoirSample = resources.History.DirectLightReservoir.Sample.Current;
+	parameters->CurrentReservoirWeight = resources.History.DirectLightReservoir.Weight.Current;
+	parameters->CurrentReservoirSurface = resources.History.DirectLightReservoir.Surface.Current;
+
+	BindDirectLightingSurface(frame, parameters, resources);
+
+	graph.Dispatch<DirectLightReservoirSpatialCS>(parameters, groupCount);
+}
+
+static void AddDirectLightingPass(FrameGraph& graph, const RenderFrame& frame, ComputeDispatchDesc groupCount, const RenderFrameGraphResources& resources)
+{
+	const LightingRenderTargets& lighting = resources.Transient.Lighting;
+
+	auto& parameters = graph.AllocParameters<DirectLightingCS>();
+	parameters->DirectDiffuse = lighting.DirectDiffuse;
+	parameters->DirectSpecular = lighting.DirectSpecular;
+	parameters->DirectSubsurface = lighting.DirectSubsurface;
+	RequireDirectShadowSignal(resources.Transient.ShadowVisibilitySignal.IsValid());
+	parameters->ShadowVisibilitySignal = resources.Transient.ShadowVisibilitySignal;
+
+	parameters->CurrentReservoirSample = resources.History.DirectLightReservoir.Sample.Current;
+	parameters->CurrentReservoirWeight = resources.History.DirectLightReservoir.Weight.Current;
+	BindDirectLightingSurface(frame, parameters, resources);
+
+	graph.Dispatch<DirectLightingCS>(parameters, groupCount);
+}
+
+void AddRestirDirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
+{
+	CreateDirectLightingRenderTargets(graph, sceneExtent, resources);
+	const auto& lighting = resources.Transient.Lighting;
+	graph.ClearColorAttachments("DirectLightingTargetClear", sceneExtent, std::array{lighting.DirectDiffuse, lighting.DirectSpecular, lighting.DirectSubsurface});
+	if (!IsDirectLightingAdmitted())
+	{
+		return;
+	}
+
+	resources.History.DirectLightReservoir = DeclareLightingReservoirHistory(graph, sceneExtent, "DirectLightReservoir");
+	const auto working = CreateLightingReservoirTextures(graph, sceneExtent, "DirectLightTemporalReservoir");
+	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
+
+	AddDirectLightReservoirTemporalPass(graph, frame, groupCount, working, resources);
+	AddDirectLightReservoirSpatialPass(graph, frame, groupCount, working, resources);
+	AddDirectShadowSignalPass(graph, frame, sceneExtent, rayTracingScene, resources);
+	AddDirectLightingPass(graph, frame, groupCount, resources);
+}

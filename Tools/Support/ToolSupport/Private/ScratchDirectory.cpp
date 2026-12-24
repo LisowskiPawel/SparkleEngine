@@ -1,4 +1,4 @@
-#include "ScratchDirectory.h"
+#include "ToolSupport/Public/ScratchDirectory.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 

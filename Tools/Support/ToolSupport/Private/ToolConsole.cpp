@@ -1,4 +1,4 @@
-#include "ToolConsole.h"
+#include "ToolSupport/Public/ToolConsole.h"
 
 #include <iostream>
 #include <syncstream>

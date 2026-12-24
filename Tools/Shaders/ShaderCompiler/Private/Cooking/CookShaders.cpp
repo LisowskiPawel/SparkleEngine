@@ -5,8 +5,8 @@
 #include "Cooking/Planning/ShaderCookPlan.h"
 #include "Cooking/Publication/ShaderArtifactPublication.h"
 #include "Cooking/ShaderCookSettings.h"
-#include "CookTaskRange.h"
-#include "ToolConsole.h"
+#include "CookTaskRange/Public/CookTaskRange.h"
+#include "ToolSupport/Public/ToolConsole.h"
 
 bool CookShaders(const ShaderCookSettings& settings)
 {

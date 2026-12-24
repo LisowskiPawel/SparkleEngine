@@ -1,3 +1,2 @@
 sparkle_add_cook_library(MaterialCooker)
-target_include_directories(MaterialCooker PRIVATE "${SPARKLE_REPOSITORY_ROOT}/Engine/Core/Public/Diagnostics")
 target_link_libraries(MaterialCooker PUBLIC SparkleCore SparkleAssets PRIVATE SourceImporters TextureCookShared)

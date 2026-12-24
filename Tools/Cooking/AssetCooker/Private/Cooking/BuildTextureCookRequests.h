@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Planning/ShowcaseCookPlan.h"
-#include "TextureCookRequestList.h"
+#include "TextureCooker/Public/TextureCookRequestList.h"
 
 #include <vector>
 

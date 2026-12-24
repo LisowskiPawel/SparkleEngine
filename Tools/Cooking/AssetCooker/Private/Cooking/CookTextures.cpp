@@ -7,8 +7,8 @@
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "ScratchDirectory.h"
-#include "ToolConsole.h"
+#include "ToolSupport/Public/ScratchDirectory.h"
+#include "ToolSupport/Public/ToolConsole.h"
 
 #include <algorithm>
 #include <format>

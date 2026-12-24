@@ -3,7 +3,7 @@
 #include "Skeletons/CookedSceneSkeletonBuilder.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Hash/FnvHash.h"
 
 #include <ozz/animation/offline/raw_skeleton.h>
 #include <ozz/animation/offline/skeleton_builder.h>

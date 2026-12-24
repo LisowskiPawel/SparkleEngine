@@ -1,6 +1,6 @@
 #include "Compiler/ShaderCompilerToolchain.h"
 
-#include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Hash/FnvHash.h"
 #include "Core/Public/Hash/Sha256Hash.h"
 #include "Core/Public/Paths/ExecutablePaths.h"
 

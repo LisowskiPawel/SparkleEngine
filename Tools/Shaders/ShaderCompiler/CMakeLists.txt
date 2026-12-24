@@ -3,8 +3,7 @@ sparkle_take_module_sources(sources cli_sources "/Private/Cli/.*[.]cpp$")
 
 add_library(ShaderCompilerCli OBJECT ${cli_sources})
 sparkle_configure_host_tool_target(ShaderCompilerCli)
-target_include_directories(ShaderCompilerCli PRIVATE Private
-        "${SPARKLE_REPOSITORY_ROOT}/Engine" "${SPARKLE_REPOSITORY_ROOT}/Engine/Core/Public/Diagnostics")
+target_include_directories(ShaderCompilerCli PRIVATE Private)
 target_link_libraries(ShaderCompilerCli PRIVATE CLI11::CLI11 SparkleCore SparkleAssets SparkleRHI ToolSupport)
 target_precompile_headers(ShaderCompilerCli PRIVATE <CLI/CLI.hpp>)
 sparkle_bound_cli_inlining(ShaderCompilerCli)

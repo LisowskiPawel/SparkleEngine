@@ -1,6 +1,6 @@
 #include "SourceLoading/TextureSource.h"
-#include "TextureCookRequestList.h"
-#include "Textures/CookedTextureAsset.h"
+#include "TextureCooker/Public/TextureCookRequestList.h"
+#include "RHI/Public/Textures/CookedTextureAsset.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <algorithm>

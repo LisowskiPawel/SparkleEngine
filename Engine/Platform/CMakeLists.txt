@@ -1,6 +1,0 @@
-sparkle_collect_module_sources(sources)
-sparkle_add_engine_module(SparklePlatform SPARKLE_PLATFORM_EXPORTS ${sources})
-target_include_directories(SparklePlatform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Public" PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Private" "${CMAKE_CURRENT_SOURCE_DIR}/..")
-target_precompile_headers(SparklePlatform PRIVATE <Windows.h> <functional> <memory> <string>)
-target_compile_definitions(SparklePlatform PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(SparklePlatform PUBLIC SparkleCore PRIVATE SDL3::SDL3-shared comctl32)

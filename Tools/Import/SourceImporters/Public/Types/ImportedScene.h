@@ -1,11 +1,11 @@
 #pragma once
 
-#include "ImportedAnimation.h"
-#include "ImportedGeometry.h"
-#include "ImportedMaterial.h"
-#include "ImportedSkin.h"
-#include "ImportedSceneIndices.h"
-#include "SourceFileDependency.h"
+#include "SourceImporters/Public/Types/ImportedAnimation.h"
+#include "SourceImporters/Public/Types/ImportedGeometry.h"
+#include "SourceImporters/Public/Types/ImportedMaterial.h"
+#include "SourceImporters/Public/Types/ImportedSkin.h"
+#include "SourceImporters/Public/Types/ImportedSceneIndices.h"
+#include "SourceImporters/Public/Types/SourceFileDependency.h"
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 
 #include <optional>

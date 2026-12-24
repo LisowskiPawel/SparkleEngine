@@ -5,7 +5,7 @@
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Gltf/Animation/GltfSkinImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Types/ImportedMaterial.h"
+#include "SourceImporters/Public/Types/ImportedMaterial.h"
 
 #include <cgltf.h>
 

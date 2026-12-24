@@ -1,0 +1,190 @@
+#include "Frame/FramePipeline.h"
+
+#include "UI/UiFrameRenderer.h"
+#include "Frame/RenderFrame.h"
+#include "FrameGraph/FrameGraph.h"
+#include "Pipeline/RenderPassRuntimeCache.h"
+#include "Providers/RendererImageProviderStack.h"
+#include "RHI/Public/Device/RenderDeviceServices.h"
+#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
+#include "Scene/Preparation/RenderScenePreparation.h"
+#include "Scene/RenderScene.h"
+#include "Meshes/GpuMeshCache.h"
+#include "Textures/TextureCache.h"
+#include "View/RenderViewPreparation.h"
+#include "View/RenderViewState.h"
+#include "Viewport/ViewportCaptureService.h"
+#include "Platform/Public/Window/Window.h"
+
+FramePipeline::FramePipeline(
+	Window& window,
+	RenderDeviceServices& deviceServices,
+	RenderPassRuntimeCache& renderPassRuntimeCache,
+	enki::TaskScheduler* io,
+	enki::TaskScheduler* cpu,
+	enki::TaskScheduler* frameScheduler,
+	bool bEnableUiRenderPackets) :
+	m_window(window),
+	m_deviceServices(deviceServices),
+	m_renderPassRuntimeCache(renderPassRuntimeCache),
+	m_frameScheduler(frameScheduler)
+{
+	RenderHardwareInterface& renderHardwareInterface = m_deviceServices.GetRenderHardwareInterface();
+	m_gpuMeshCache = std::make_unique<GpuMeshCache>(renderHardwareInterface, m_deviceServices, cpu);
+
+	m_textureCache = std::make_unique<TextureCache>(
+		renderHardwareInterface.GetResourceService(),
+		renderHardwareInterface.GetDescriptorService(),
+		renderHardwareInterface.GetUploadService(),
+		m_deviceServices,
+		io,
+		cpu);
+
+	m_renderScenePreparation = std::make_unique<RenderScenePreparation>(m_frameScheduler, *m_gpuMeshCache, *m_textureCache);
+	m_renderViewPreparation = std::make_unique<RenderViewPreparation>(m_frameScheduler);
+	m_renderViewState = std::make_unique<RenderViewState>();
+
+	m_renderScene = std::make_unique<RenderScene>(*m_gpuMeshCache, *m_textureCache, renderHardwareInterface);
+
+	m_imageProviders = std::make_unique<RendererImageProviderStack>(renderHardwareInterface, m_deviceServices);
+
+	m_uiFrameRenderer = std::make_unique<UiFrameRenderer>(m_deviceServices, bEnableUiRenderPackets);
+	m_viewportCaptureService = std::make_unique<ViewportCaptureService>(m_deviceServices);
+	m_windowExtent = {static_cast<std::uint32_t>(m_window.GetWidth()), static_cast<std::uint32_t>(m_window.GetHeight())};
+
+	InitializeRenderFrames();
+	InitializeFrameGraph(ResolveFrameGraphSettings());
+}
+
+void FramePipeline::InitializeRenderFrames()
+{
+	m_renderFrames.clear();
+	m_renderFrames.resize(m_deviceServices.GetRenderHardwareInterface().GetCapabilities().MaximumFramesInFlight);
+	for (std::unique_ptr<RenderFrame>& renderFrame : m_renderFrames)
+	{
+		renderFrame = std::make_unique<RenderFrame>();
+	}
+}
+
+FramePipeline::~FramePipeline() noexcept = default;
+
+UiTextureHandle FramePipeline::GetViewportPresentationTexture() const noexcept
+{
+	return m_viewportRenderProducts.FinalColorLdr.IsValid() ? m_uiFrameRenderer->GetViewportTexture() : UiTextureHandle{};
+}
+
+void FramePipeline::BeginViewportCapture(std::promise<RhiCaptureReadback> completion)
+{
+	m_viewportCaptureService->BeginCapture(std::move(completion), m_viewportRenderProducts, *m_frameGraph, m_frameId);
+}
+
+void FramePipeline::CompleteViewportCapture()
+{
+	m_viewportCaptureService->CompleteCapture();
+}
+
+void FramePipeline::RequestResize(RenderViewportExtent extent, bool bMinimized) noexcept
+{
+	m_windowExtent = extent;
+	m_bWindowMinimized = bMinimized;
+	m_bResizePending = true;
+}
+
+void FramePipeline::OnRender(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept
+{
+	if (!BeginFrame(submission))
+	{
+		return;
+	}
+
+	PrepareFrame(submission.Camera, unscaledDelta);
+	m_frameGraph->Compile();
+	m_frameGraph->Execute(m_deviceServices, m_frameScheduler);
+	SubmitAndPresent(ui);
+}
+
+bool FramePipeline::BeginFrame(RenderFrameSubmission& submission) noexcept
+{
+	PollFrameServices();
+	if (!AcceptFrameSubmission(submission))
+	{
+		return false;
+	}
+
+	ApplyPendingResize();
+	if (!BeginBackendFrame())
+	{
+		return false;
+	}
+	RefreshFrameResources();
+
+	return true;
+}
+
+void FramePipeline::PollFrameServices() noexcept
+{
+	m_frameExecutionRetirementQueue.Poll(m_deviceServices);
+	m_imageProviders->PollRetiredGenerations();
+	m_renderPassRuntimeCache.PollRetiredGenerations();
+	m_textureCache->PollResidency();
+	m_gpuMeshCache->PollResidency();
+	m_renderScene->PromoteResidentGpuMeshes();
+}
+
+bool FramePipeline::AcceptFrameSubmission(RenderFrameSubmission& submission) noexcept
+{
+	if (submission.FrameId <= m_frameId)
+	{
+		return false;
+	}
+
+	const bool bSceneReset = submission.Scene.Structural.bResetScene;
+	if (!m_renderScene->Apply(std::move(submission.Scene)))
+	{
+		return false;
+	}
+
+	m_frameId = submission.FrameId;
+	if (bSceneReset)
+	{
+		InvalidateViewHistory();
+	}
+
+	return true;
+}
+
+bool FramePipeline::BeginBackendFrame() noexcept
+{
+	if (!m_deviceServices.BeginFrame(m_frameId))
+	{
+		m_viewportRenderProducts = ViewportFrameProducts{.Generation = m_viewportRenderProducts.Generation};
+		return false;
+	}
+
+	m_uiFrameRenderer->BeginFrame();
+	return true;
+}
+
+void FramePipeline::PrepareFrame(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta)
+{
+	UploadSceneAssets();
+	RenderFrame& frame = PrepareRenderFrame(camera, unscaledDelta);
+	PrepareRenderingState(frame);
+	m_viewportRenderProducts = PrepareFrameGraph(frame);
+}
+
+void FramePipeline::SubmitAndPresent(const UiRenderPacket& packet) noexcept
+{
+	m_uiFrameRenderer->Render(packet, m_frameGraph.get(), m_viewportRenderProducts);
+	m_deviceServices.SubmitFrame(m_frameId);
+	RecordFrameSubmission();
+	m_deviceServices.AdvanceFrameInFlight();
+}
+
+void FramePipeline::RecordFrameSubmission() noexcept
+{
+	const RhiSubmissionToken graphicsToken = m_deviceServices.GetLastSubmittedToken(ERhiQueueType::Graphics);
+	m_textureCache->RecordUploadSubmission(graphicsToken);
+	m_gpuMeshCache->RecordUploadSubmission(graphicsToken);
+}

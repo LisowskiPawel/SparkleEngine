@@ -3,7 +3,7 @@ sparkle_take_module_sources(texture_sources request_sources "/(Public|Private/Re
 
 add_library(TextureCookShared STATIC ${request_sources})
 sparkle_configure_host_tool_target(TextureCookShared)
-target_include_directories(TextureCookShared PUBLIC Public PRIVATE "${SPARKLE_REPOSITORY_ROOT}/Engine")
+target_include_directories(TextureCookShared PUBLIC ..)
 target_link_libraries(TextureCookShared PUBLIC SparkleCore SparkleAssets PRIVATE nlohmann_json::nlohmann_json)
 
 add_executable(TextureCooker ${texture_sources})

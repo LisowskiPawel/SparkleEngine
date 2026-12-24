@@ -2,7 +2,7 @@
 
 #include "Compiler/ShaderSourceMounts.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Shaders/ShaderParameterLayoutBuilder.h"
+#include "RHI/Public/Shaders/ShaderParameterLayoutBuilder.h"
 
 #include <format>
 

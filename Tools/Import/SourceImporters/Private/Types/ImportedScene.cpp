@@ -1,4 +1,4 @@
-#include "Types/ImportedScene.h"
+#include "SourceImporters/Public/Types/ImportedScene.h"
 #include "Types/ImportedSceneName.h"
 #include "Core/Public/Diagnostics/Error.h"
 

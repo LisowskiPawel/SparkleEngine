@@ -1,6 +1,0 @@
-sparkle_collect_module_sources(sources)
-sparkle_add_engine_module(SparkleAssets SPARKLE_ASSETS_EXPORTS ${sources})
-target_link_libraries(SparkleAssets PUBLIC SparkleCore PRIVATE ole32 shell32)
-target_include_directories(SparkleAssets PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Private)
-target_precompile_headers(SparkleAssets PRIVATE <filesystem> <memory> <Windows.h>)
-target_compile_definitions(SparkleAssets PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

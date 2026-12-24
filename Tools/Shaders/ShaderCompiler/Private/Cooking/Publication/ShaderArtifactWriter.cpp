@@ -5,7 +5,7 @@
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
-#include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Hash/FnvHash.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 
 #include <algorithm>

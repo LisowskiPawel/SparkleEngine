@@ -1,5 +1,5 @@
 #include "Gltf/Geometry/GltfTangentGeneration.h"
-#include "Types/ImportedGeometry.h"
+#include "SourceImporters/Public/Types/ImportedGeometry.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 

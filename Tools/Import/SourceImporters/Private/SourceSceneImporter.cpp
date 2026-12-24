@@ -1,4 +1,4 @@
-#include "SourceSceneImporter.h"
+#include "SourceImporters/Public/SourceSceneImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"

@@ -1,0 +1,131 @@
+#include "Frame/FramePipeline.h"
+
+#include "CVars/RendererCVars.h"
+#include "Frame/RenderFrame.h" // IWYU pragma: keep
+#include "FrameGraph/FrameGraph.h"
+#include "Passes/Presentation/PresentationPolicy.h"
+#include "Providers/RendererImageProviderStack.h"
+#include "Pipeline/RenderPassRuntimeCache.h"
+#include "RHI/Public/Device/RenderDeviceServices.h"
+#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Presentation/RhiPresentationService.h"
+#include "Resources/FrameHistory.h"
+#include "Scene/RenderRayTracingScene.h"
+#include "Scene/RenderScene.h"
+#include "View/RenderViewState.h"
+#include "View/ViewportDisplaySettings.h"
+
+RenderViewportExtent FramePipeline::ResolveOutputExtent() const noexcept
+{
+	if (!ShouldOutputToBackBuffer() && m_viewportRenderRequest.Extent.IsValid())
+	{
+		return m_viewportRenderRequest.Extent;
+	}
+
+	const RhiViewport backBufferViewport = m_deviceServices.GetRenderHardwareInterface().GetPresentationService().GetBackBufferViewport();
+	return {static_cast<std::uint32_t>(backBufferViewport.Width), static_cast<std::uint32_t>(backBufferViewport.Height)};
+}
+
+RenderFrameGraphSettings FramePipeline::ResolveFrameGraphSettings() const noexcept
+{
+	const RenderViewportExtent outputExtent = ResolveOutputExtent();
+	const ResolvedViewportDisplaySettings displaySettings = ResolvedViewportDisplaySettings::Resolve(m_viewportRenderRequest.Exposure);
+	const RenderViewportExtent configuredRenderExtent = m_imageProviders->ResolveRenderExtent(outputExtent);
+	const bool bUseConfiguredRenderExtent = ResolveSceneUpscalingMethod(m_viewportRenderRequest.ViewMode) == SceneUpscalingMethod::ConfiguredProvider;
+
+	return RenderFrameGraphSettings{
+		.RenderExtent = bUseConfiguredRenderExtent ? configuredRenderExtent : outputExtent,
+		.OutputExtent = outputExtent,
+		.ExposureMeteringMethod = displaySettings.Exposure.MeteringMethod,
+		.PresentationTarget = ShouldOutputToBackBuffer() ? FramePresentationTarget::BackBuffer : FramePresentationTarget::ViewportProduct
+	};
+}
+
+bool FramePipeline::ShouldOutputToBackBuffer() const noexcept
+{
+	return m_viewportRenderRequest.ViewportId == 0;
+}
+
+void FramePipeline::InitializeFrameGraph(const RenderFrameGraphSettings& settings) noexcept
+{
+	auto frameGraph = std::make_unique<FrameGraph>(m_deviceServices.GetRenderHardwareInterface(), m_renderPassRuntimeCache);
+	m_frameHistory = CreateRenderFrameGraphResources(*frameGraph, settings).History;
+
+	m_frameGraphSettings = settings;
+	m_builtGBufferAlgorithm = CVarGBufferAlgorithm.Get();
+	m_builtRayTracingRevision = m_renderScene->GetRayTracingRevision();
+	m_builtShaderGeneration = m_renderPassRuntimeCache.GetShaderGeneration();
+	m_imageProviderFrameGraphKey = m_imageProviders->GetFrameGraphKey();
+	m_frameGraph = std::move(frameGraph);
+}
+
+void FramePipeline::RefreshFrameExecution(const RenderFrameGraphSettings& settings) noexcept
+{
+	RetireFrameExecution();
+	InitializeFrameGraph(settings);
+}
+
+void FramePipeline::RebuildFrameExecutionAfterSwapChainDrain(const RenderFrameGraphSettings& settings) noexcept
+{
+	InitializeRenderFrames();
+	m_frameGraph.reset();
+	InitializeFrameGraph(settings);
+}
+
+void FramePipeline::RetireFrameExecution() noexcept
+{
+	if (m_frameGraph != nullptr)
+	{
+		m_frameExecutionRetirementQueue.Retire(m_deviceServices, std::move(m_frameGraph), std::move(m_renderFrames));
+		InitializeRenderFrames();
+	}
+}
+
+void FramePipeline::InvalidateViewHistory() noexcept
+{
+	if (m_frameGraph != nullptr)
+	{
+		InvalidateFrameHistory(*m_frameGraph, m_frameHistory);
+	}
+	m_renderViewState->Invalidate();
+	m_imageProviders->ResetHistory();
+}
+
+void FramePipeline::ApplyPendingResize() noexcept
+{
+	if (m_bResizePending)
+	{
+		m_bResizePending = false;
+		InvalidateViewHistory();
+
+		if (!m_bWindowMinimized && m_windowExtent.IsValid())
+		{
+			m_deviceServices.ResizeSwapChain();
+			RebuildFrameExecutionAfterSwapChainDrain(ResolveFrameGraphSettings());
+		}
+	}
+}
+
+void FramePipeline::RefreshFrameResources() noexcept
+{
+	const ImageProviderGraphKey providerGraphKey = m_imageProviders->GetFrameGraphKey();
+	const bool bProviderChanged = providerGraphKey != m_imageProviderFrameGraphKey;
+	if (bProviderChanged)
+	{
+		m_imageProviders->Refresh();
+	}
+
+	const RenderFrameGraphSettings settings = ResolveFrameGraphSettings();
+	const GBufferAlgorithm gBufferAlgorithm = CVarGBufferAlgorithm.Get();
+	const bool bUsesPipeline = m_renderScene->GetRayTracingScene().GetExecutionFrontend() == RayTracingExecutionFrontend::Pipeline;
+	const bool bRayTracingChanged = bUsesPipeline && m_renderScene->GetRayTracingRevision() != m_builtRayTracingRevision;
+	const std::uint64_t shaderGeneration = m_renderPassRuntimeCache.GetShaderGeneration();
+	const bool bViewSettingsChanged = settings != m_frameGraphSettings || bProviderChanged;
+	const bool bShaderPathChanged = gBufferAlgorithm != m_builtGBufferAlgorithm || shaderGeneration != m_builtShaderGeneration;
+	const bool bGraphChanged = bViewSettingsChanged || bShaderPathChanged;
+	if (bGraphChanged || bRayTracingChanged)
+	{
+		InvalidateViewHistory();
+		RefreshFrameExecution(settings);
+	}
+}

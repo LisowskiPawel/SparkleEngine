@@ -1,6 +1,6 @@
-#include "Gui/Shell/LauncherMainWindow.h"
+#include "Gui/LauncherMainWindow.h"
 #include "Assets/Public/Workspace/WorkspacePaths.h"
-#include "ToolOutputPaths.h"
+#include "ToolSupport/Public/ToolOutputPaths.h"
 
 #include <QtCore/QCommandLineParser>
 #include <QtGui/QStyleHints>

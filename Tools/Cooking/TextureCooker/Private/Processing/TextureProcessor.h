@@ -1,6 +1,6 @@
 #pragma once
 
-#include "TextureCookRequestList.h"
+#include "TextureCooker/Public/TextureCookRequestList.h"
 #include <DirectXTex.h>
 
 #include <string_view>

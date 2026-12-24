@@ -1,11 +1,11 @@
-#include "SceneCooker.h"
-#include "CookedSceneBuild.h"
-#include "Animations/CookedAnimationAssetBuilder.h"
-#include "MaterialCooker.h"
+#include "SceneCooker/Public/SceneCooker.h"
+#include "SceneCooker/Public/CookedSceneBuild.h"
+#include "Animation/CookedAnimationAssetBuilder.h"
+#include "MaterialCooker/Public/MaterialCooker.h"
 #include "Skeletons/CookedSceneSkeletonBuilder.h"
-#include "Types/ImportedScene.h"
+#include "SourceImporters/Public/Types/ImportedScene.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Hash/FnvHash.h"
 
 #include <format>
 #include <utility>

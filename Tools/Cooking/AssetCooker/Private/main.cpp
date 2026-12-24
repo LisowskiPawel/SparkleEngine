@@ -2,8 +2,8 @@
 #include "Cooking/AssetCookStages.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "ToolConsole.h"
-#include "ToolOutputPaths.h"
+#include "ToolSupport/Public/ToolConsole.h"
+#include "ToolSupport/Public/ToolOutputPaths.h"
 
 #include <CLI/CLI.hpp>
 

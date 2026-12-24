@@ -1,6 +1,6 @@
 #include "Cooking/CookTextureRequestFile.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "ToolConsole.h"
+#include "ToolSupport/Public/ToolConsole.h"
 
 #include <CLI/CLI.hpp>
 

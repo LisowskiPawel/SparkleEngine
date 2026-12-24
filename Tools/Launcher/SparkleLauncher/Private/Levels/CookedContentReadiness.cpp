@@ -6,7 +6,7 @@
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
-#include "ProjectLevelCatalog.h"
+#include "ToolSupport/Public/ProjectLevelCatalog.h"
 #include "RHI/Public/Shaders/ShaderMap.h"
 #include "RHI/Public/Textures/CookedTextureAsset.h"
 

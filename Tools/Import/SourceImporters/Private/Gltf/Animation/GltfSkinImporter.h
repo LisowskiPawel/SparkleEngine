@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Types/ImportedScene.h"
+#include "SourceImporters/Public/Types/ImportedScene.h"
 
 struct cgltf_accessor;
 struct cgltf_data;

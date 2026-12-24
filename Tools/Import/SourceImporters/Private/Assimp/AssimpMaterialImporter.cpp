@@ -2,7 +2,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "SourceTexturePathResolver.h"
-#include "Types/ImportedScene.h"
+#include "SourceImporters/Public/Types/ImportedScene.h"
 
 #include <assimp/material.h>
 #include <assimp/scene.h>

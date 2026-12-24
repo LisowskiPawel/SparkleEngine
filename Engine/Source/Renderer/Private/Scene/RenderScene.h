@@ -1,0 +1,99 @@
+#pragma once
+
+#include "Scene/RenderPrimitive.h"
+#include "GameFramework/Public/Rendering/RenderSceneUpdate.h"
+
+#include <DirectXMath.h>
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
+
+class GpuMeshCache;
+class MaterialCache;
+class PassExecutionDiagnostics;
+class RenderGpuScene;
+class RenderHardwareInterface;
+class RenderRayTracingScene;
+class TextureCache;
+struct PreparedRenderPrimitive;
+struct PreparedRenderScene;
+struct RenderSceneGpuBindings;
+struct RenderView;
+
+class RenderScene final
+{
+public:
+	RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface);
+	~RenderScene() noexcept;
+
+	bool Apply(RenderSceneUpdate&& scene);
+	void PromoteResidentGpuMeshes() noexcept;
+	void BuildMaterials(PreparedRenderScene& preparedScene);
+	const RenderSceneGpuBindings& UpdateGpuScene(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex);
+
+	RenderRayTracingScene& GetRayTracingScene() noexcept { return *m_renderRayTracingScene; }
+
+	const RenderRayTracingScene& GetRayTracingScene() const noexcept { return *m_renderRayTracingScene; }
+
+	void CommitContinuity(const PreparedRenderScene& preparedScene);
+	void ResetContinuity() noexcept;
+	DirectX::XMFLOAT4X4 ResolvePreviousWorldMatrix(const RenderPrimitive& primitive) const noexcept;
+	std::span<const DirectX::XMFLOAT4X4> FindPreviousJointMatrices(const RenderJointMatrixRange& range) const noexcept;
+	const RenderPrimitive* Find(RenderObjectId primitiveId) const noexcept;
+
+	std::span<const RenderPrimitive> GetPrimitives() const noexcept { return m_primitives; }
+
+	const RenderMaterialTable& GetMaterials() const noexcept { return m_materials; }
+
+	const std::optional<SceneSkyDesc>& GetSky() const noexcept { return m_sky; }
+
+	std::span<const RenderLightData> GetLights() const noexcept { return m_lights; }
+
+	std::span<const RenderJointMatrixRange> GetJointMatrixRanges() const noexcept { return m_jointMatrixRanges; }
+
+	std::span<const DirectX::XMFLOAT4X4> GetJointMatrices() const noexcept { return m_jointMatrices; }
+
+	std::uint64_t GetGeometryRevision() const noexcept { return m_geometryRevision; }
+
+	std::uint64_t GetRayTracingRevision() const noexcept { return m_rayTracingRevision; }
+
+private:
+	bool ValidateDelta(const RenderSceneDelta& delta) const;
+	bool ValidateDynamic(const RenderSceneDynamicData& dynamic, const RenderSceneDelta& delta) const;
+	void ApplyValidatedDelta(RenderSceneDelta& delta);
+	void ResetSceneStorage();
+	void ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept;
+	void ApplyCreates(std::span<RenderObjectCreate> creates);
+	void PublishResources(RenderSceneDelta& delta);
+	void CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives);
+	bool AdmitOrderedObject(RenderObjectId object, const RenderSceneDelta& delta, std::uint32_t& nextObjectIndex) const noexcept;
+
+	struct PreviousWorldTransform final
+	{
+		RenderObjectId Object;
+		DirectX::XMFLOAT4X4 WorldMatrix = {};
+	};
+
+	std::vector<RenderPrimitive> m_primitives;
+	std::unique_ptr<RenderGpuScene> m_renderGpuScene;
+	std::unique_ptr<RenderRayTracingScene> m_renderRayTracingScene;
+	GpuMeshCache* m_gpuMeshCache = nullptr;
+	TextureCache* m_textureCache = nullptr;
+	std::unique_ptr<MaterialCache> m_materialCache;
+	RenderMaterialTable m_materials;
+	std::optional<SceneSkyDesc> m_sky;
+	std::vector<RenderLightData> m_lights;
+	std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
+	std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;
+	std::vector<PreviousWorldTransform> m_previousWorldTransforms;
+	std::vector<DirectX::XMFLOAT4X4> m_previousJointMatrices;
+	bool m_bCurrentPalettesPrepared = false;
+	std::uint64_t m_sceneGeneration = 0;
+	std::uint64_t m_sequenceNumber = 0;
+	std::uint64_t m_geometryRevision = 0;
+	std::uint64_t m_rayTracingRevision = 0;
+	std::uint64_t m_materialRevision = 0;
+};

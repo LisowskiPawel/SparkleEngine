@@ -1,11 +1,11 @@
-#include "CookDependencies.h"
+#include "Planning/CookDependencies.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/ExecutablePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Types/ImportedScene.h"
+#include "SourceImporters/Public/Types/ImportedScene.h"
 
 #include <nlohmann/json.hpp>
 #include <algorithm>

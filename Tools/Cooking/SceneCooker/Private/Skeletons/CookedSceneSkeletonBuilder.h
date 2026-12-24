@@ -1,7 +1,7 @@
 #pragma once
 
-#include "CookedSceneBuild.h"
-#include "Types/ImportedScene.h"
+#include "SceneCooker/Public/CookedSceneBuild.h"
+#include "SourceImporters/Public/Types/ImportedScene.h"
 
 #include <string_view>
 

@@ -3,7 +3,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Math/WorldCoordinateSystem.h"
 #include "Gltf/GltfCoordinateConverter.h"
-#include "Types/ImportedScene.h"
+#include "SourceImporters/Public/Types/ImportedScene.h"
 #include "Types/ImportedSceneName.h"
 
 #include <cgltf.h>

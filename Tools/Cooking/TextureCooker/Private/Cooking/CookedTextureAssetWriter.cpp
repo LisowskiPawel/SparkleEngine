@@ -1,5 +1,5 @@
 #include "Cooking/CookedTextureAssetWriter.h"
-#include "Textures/CookedTextureAsset.h"
+#include "RHI/Public/Textures/CookedTextureAsset.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
 

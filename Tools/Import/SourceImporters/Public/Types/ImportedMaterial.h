@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ImportedTextureSource.h"
+#include "SourceImporters/Public/Types/ImportedTextureSource.h"
 #include "Assets/Public/Scene/Materials/MaterialProperties.h"
 
 #include <vector>

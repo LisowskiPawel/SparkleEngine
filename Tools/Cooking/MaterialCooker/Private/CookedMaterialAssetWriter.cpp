@@ -1,5 +1,5 @@
-#include "MaterialCooker.h"
-#include "CookedMaterialAssetBuild.h"
+#include "MaterialCooker/Public/MaterialCooker.h"
+#include "MaterialCooker/Public/CookedMaterialAssetBuild.h"
 #include "Assets/Public/Cooked/CookedMaterialAsset.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"

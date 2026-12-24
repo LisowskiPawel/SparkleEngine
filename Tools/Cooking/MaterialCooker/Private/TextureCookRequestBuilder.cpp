@@ -1,14 +1,14 @@
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 
 #include "TextureCookRequestBuilder.h"
-#include "MaterialCooker.h"
-#include "TextureCookRequestList.h"
-#include "Types/ImportedMaterial.h"
+#include "MaterialCooker/Public/MaterialCooker.h"
+#include "TextureCooker/Public/TextureCookRequestList.h"
+#include "SourceImporters/Public/Types/ImportedMaterial.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Formatting/HexFormat.h"
-#include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Hash/FnvHash.h"
 #include "Core/Public/Paths/PathUtils.h"
 
 #include <format>

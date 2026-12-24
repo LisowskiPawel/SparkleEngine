@@ -1,8 +1,8 @@
-#include "CookTaskRange.h"
+#include "CookTaskRange/Public/CookTaskRange.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "ToolConsole.h"
+#include "ToolSupport/Public/ToolConsole.h"
 
 #include <TaskScheduler.h>
 #include <algorithm>

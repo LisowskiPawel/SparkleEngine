@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
-#include "ToolOutputPaths.h"
+#include "ToolSupport/Public/ToolOutputPaths.h"
 
 #include <filesystem>
 #include <stop_token>

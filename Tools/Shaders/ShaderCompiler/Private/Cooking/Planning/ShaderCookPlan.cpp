@@ -6,7 +6,7 @@
 #include "Cooking/Compilation/Dxc/DxcArguments.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Hash/FnvHash.h"
 
 #include <algorithm>
 #include <format>

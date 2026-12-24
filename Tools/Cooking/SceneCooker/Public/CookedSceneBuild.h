@@ -1,14 +1,13 @@
 #pragma once
 
-#include "CookedMaterialAssetBuild.h"
-#include "Types/ImportedGeometry.h"
+#include "MaterialCooker/Public/CookedMaterialAssetBuild.h"
+#include "SourceImporters/Public/Types/ImportedGeometry.h"
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Assets/Public/Cooked/CookedSkeletonAsset.h"
 
 #include <ozz/animation/runtime/animation.h>
 #include <ozz/animation/runtime/skeleton.h>
 
-#include <cstdint>
 #include <vector>
 
 struct CookedSkeletonAssetBuild final

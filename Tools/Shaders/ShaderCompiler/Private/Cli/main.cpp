@@ -4,8 +4,8 @@
 #include "Cooking/ShaderCookSettings.h"
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "ToolConsole.h"
-#include "ToolOutputPaths.h"
+#include "ToolSupport/Public/ToolConsole.h"
+#include "ToolSupport/Public/ToolOutputPaths.h"
 
 #include <CLI/CLI.hpp>
 

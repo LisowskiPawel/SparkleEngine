@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Planning/CookDependencies.h"
-#include "SourceSceneImporter.h"
+#include "SourceImporters/Public/SourceSceneImporter.h"
 
 #include <filesystem>
 #include <optional>

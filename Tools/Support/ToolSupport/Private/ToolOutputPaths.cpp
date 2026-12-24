@@ -1,4 +1,4 @@
-#include "ToolOutputPaths.h"
+#include "ToolSupport/Public/ToolOutputPaths.h"
 
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"

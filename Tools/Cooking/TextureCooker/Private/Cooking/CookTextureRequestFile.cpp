@@ -1,10 +1,10 @@
 #include "Cooking/CookTextureRequestFile.h"
 
 #include "Cooking/CookedTextureAssetWriter.h"
-#include "CookTaskRange.h"
+#include "CookTaskRange/Public/CookTaskRange.h"
 #include "Processing/TextureProcessor.h"
 #include "SourceLoading/TextureSource.h"
-#include "TextureCookRequestList.h"
+#include "TextureCooker/Public/TextureCookRequestList.h"
 
 void CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 {

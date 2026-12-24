@@ -1,5 +1,5 @@
 #include "WriteOzzArchive.h"
-#include "CookedSceneBuild.h"
+#include "SceneCooker/Public/CookedSceneBuild.h"
 #include "Assets/Public/Cooked/CookedAnimationAsset.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
 

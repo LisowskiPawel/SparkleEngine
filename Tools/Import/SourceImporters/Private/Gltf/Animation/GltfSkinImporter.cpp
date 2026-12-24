@@ -3,7 +3,7 @@
 #include "Gltf/GltfAccessorReader.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Assets/Public/Scene/Animations/SkeletonTransformContract.h"
+#include "Assets/Public/Scene/Animation/SkeletonTransformContract.h"
 #include "Assets/Public/Cooked/CookedSkeletonAsset.h"
 
 #include <cgltf.h>

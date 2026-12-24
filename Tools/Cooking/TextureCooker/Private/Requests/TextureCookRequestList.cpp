@@ -1,4 +1,4 @@
-#include "TextureCookRequestList.h"
+#include "TextureCooker/Public/TextureCookRequestList.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"

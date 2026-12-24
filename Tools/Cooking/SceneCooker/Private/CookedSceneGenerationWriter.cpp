@@ -1,12 +1,12 @@
-#include "CookedSceneGenerationWriter.h"
+#include "SceneCooker/Public/CookedSceneGenerationWriter.h"
 
-#include "CookedSceneBuild.h"
+#include "SceneCooker/Public/CookedSceneBuild.h"
 #include "WriteOzzArchive.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
-#include "MaterialCooker.h"
+#include "MaterialCooker/Public/MaterialCooker.h"
 
 #include <limits>
 

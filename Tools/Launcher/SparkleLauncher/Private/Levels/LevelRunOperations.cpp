@@ -5,7 +5,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Process/ChildProcess.h"
-#include "ProjectLevelCatalog.h"
+#include "ToolSupport/Public/ProjectLevelCatalog.h"
 
 #include <format>
 

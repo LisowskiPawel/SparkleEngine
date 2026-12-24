@@ -1,16 +1,16 @@
 #include "Cooking/AssetCookStages.h"
 
-#include "CookTaskRange.h"
-#include "CookedSceneBuild.h"
-#include "CookedSceneGenerationWriter.h"
+#include "CookTaskRange/Public/CookTaskRange.h"
+#include "SceneCooker/Public/CookedSceneBuild.h"
+#include "SceneCooker/Public/CookedSceneGenerationWriter.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Planning/CookDependencies.h"
-#include "ProjectLevelCatalog.h"
-#include "SceneCooker.h"
-#include "SourceSceneImporter.h"
-#include "ToolConsole.h"
+#include "ToolSupport/Public/ProjectLevelCatalog.h"
+#include "SceneCooker/Public/SceneCooker.h"
+#include "SourceImporters/Public/SourceSceneImporter.h"
+#include "ToolSupport/Public/ToolConsole.h"
 
 #include <algorithm>
 #include <deque>

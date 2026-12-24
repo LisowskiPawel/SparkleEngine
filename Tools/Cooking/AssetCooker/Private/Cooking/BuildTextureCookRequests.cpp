@@ -1,14 +1,14 @@
-#include "BuildTextureCookRequests.h"
+#include "Cooking/BuildTextureCookRequests.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Assets/Public/Cooked/DefaultTexture.h"
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
-#include "CookTaskRange.h"
-#include "MaterialCooker.h"
-#include "SourceSceneImporter.h"
-#include "TextureCookRequestList.h"
+#include "CookTaskRange/Public/CookTaskRange.h"
+#include "MaterialCooker/Public/MaterialCooker.h"
+#include "SourceImporters/Public/SourceSceneImporter.h"
+#include "TextureCooker/Public/TextureCookRequestList.h"
 
 #include <algorithm>
 #include <ranges>

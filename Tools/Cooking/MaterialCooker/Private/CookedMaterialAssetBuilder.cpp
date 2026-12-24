@@ -1,10 +1,10 @@
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 
-#include "MaterialCooker.h"
-#include "CookedMaterialAssetBuild.h"
+#include "MaterialCooker/Public/MaterialCooker.h"
+#include "MaterialCooker/Public/CookedMaterialAssetBuild.h"
 #include "TextureCookRequestBuilder.h"
-#include "Types/ImportedMaterial.h"
-#include "Core/Public/Hash/HashUtils.h"
+#include "SourceImporters/Public/Types/ImportedMaterial.h"
+#include "Core/Public/Hash/FnvHash.h"
 
 std::vector<CookedMaterialAssetBuild> MaterialCooker::BuildMaterialAssets(std::span<const ImportedMaterial> materials, std::string_view sceneAssetId)
 {

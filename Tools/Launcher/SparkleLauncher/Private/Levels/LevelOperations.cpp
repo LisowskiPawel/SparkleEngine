@@ -5,8 +5,8 @@
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "ProjectLevelCatalog.h"
-#include "ToolOutputPaths.h"
+#include "ToolSupport/Public/ProjectLevelCatalog.h"
+#include "ToolSupport/Public/ToolOutputPaths.h"
 
 #include <QtCore/QStandardPaths>
 

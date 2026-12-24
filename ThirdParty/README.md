@@ -27,13 +27,15 @@ checkout for older build trees.
 [Clean.bat](../Clean.bat) prompts for a scope, lists the existing targets and asks for confirmation. **All** combines Content, Native compilation artifacts and Third-party compilation artifacts. The default is the Rider variant. Pass `-Variant <name>` for another variant or `-Canonical` for the canonical build and standalone Launcher. Native clean covers published binaries and staged DLLs. Third-party clean clears dependency build products and invalidates their Ninja graphs. All scopes preserve authored content, the shared source cache, captures and user state.
 
 Shared acquisition, admission and cache locking live in [CMake/Dependencies](../CMake/Dependencies).
-The [RHI GPU crash tooling](../Engine/RHI/CMake/GpuCrash/) owns qualified diagnostic SDK inputs and product receipts.
+The [RHI GPU crash tooling](../Engine/Source/RHI/CMake/GpuCrash/) owns qualified diagnostic SDK inputs and product
+receipts.
 Engine/tool `Private` folders own semantic adapters and runtime lifetime. Their `CMake` folders select backends and
 installed SDKs and stage the payload they consume. The [ShaderCompiler](../Tools/Shaders/ShaderCompiler/CMakeLists.txt)
 uses the staged DXC compiler for its DXIL and SPIR-V outputs.
 
 The [glTF importer](../Tools/Import/SourceImporters/Private/Gltf/GltfImporter.cpp) owns cgltf's implementation and file
-observation callback. The [Vulkan allocator](../Engine/RHI/Private/Vulkan/Memory/VulkanGpuMemoryAllocator.cpp) uses
+observation callback. The [Vulkan allocator](../Engine/Source/RHI/Private/Vulkan/Memory/VulkanGpuMemoryAllocator.cpp)
+uses
 VMA's
 allocation-lifetime mappings and owns CPU range validation and cache synchronization.
 

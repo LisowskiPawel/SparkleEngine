@@ -1,0 +1,54 @@
+#pragma once
+
+#include "ShaderData/MaterialShaderData.h"
+#include "ShaderParameters/ShaderParameterMacros.h"
+#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RayTracing/RayTracingShaderFeatureFlags.h"
+#include "Shaders/Material/MaterialTextureTableCapacity.hlsli"
+#include "ShaderData/RayTracingMaterialPayload.h"
+#include "ShaderData/ViewCameraUniformData.h"
+#include "ShaderData/ViewTemporalUniformData.h"
+#include "ShaderData/ViewUniformData.h"
+
+class RayTracingGBufferRGS final : public GlobalShader<RayTracingGBufferRGS>
+{
+public:
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters,)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferBaseColor)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferWorldNormal)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferWorldTangent)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferMaterial)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferEmissive)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferSubsurface)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferDeviceZ)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferMotionVector)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferInstanceIdentity)
+		SHADER_PARAMETER(std::uint32_t, GBufferWriteInstanceIdentity)
+		SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)
+		SHADER_PARAMETER_CBUFFER(ViewUniformData, View)
+		SHADER_PARAMETER_CBUFFER(ViewCameraUniformData, ViewCamera)
+		SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
+		SHADER_PARAMETER_BUFFER_SRV(VertexData, RayTracingHitVertices)
+		SHADER_PARAMETER_BUFFER_SRV(uint32_t, RayTracingHitIndices)
+		SHADER_PARAMETER_BUFFER_SRV(RayTracingHitInstance, RayTracingHitInstances)
+		SHADER_PARAMETER(std::uint32_t, EmissiveEnabled)
+		SHADER_PARAMETER_BUFFER_SRV(MaterialShaderData, SceneMaterials)
+		SHADER_PARAMETER_BUFFER_SRV(MeshInstanceData, MeshInstances)
+		SHADER_PARAMETER_BUFFER_SRV(VertexSkinInfluenceData, SkinInfluences)
+		SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, JointMatrices)
+		SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, PreviousJointMatrices)
+		SHADER_PARAMETER_TEXTURE_SRV_ARRAY(Texture2D, MaterialTextureTable, MaterialTextureTableFixedCapacity)
+	END_SHADER_PARAMETER_STRUCT()
+
+	static constexpr ShaderFeatureFlags kShaderFeatures = RayTracingShaderFeatureFlags::SceneBindings;
+
+	static constexpr RayTracingShaderMetadata kRayTracingMetadata = kRayTracingMaterialShaderMetadata;
+};
+
+class RayTracingGBufferInlineCS final : public GlobalShader<RayTracingGBufferInlineCS>
+{
+public:
+	using Parameters = RayTracingGBufferRGS::Parameters;
+
+	static constexpr ShaderFeatureFlags kShaderFeatures = RayTracingShaderFeatureFlags::InlineRayQuery;
+};

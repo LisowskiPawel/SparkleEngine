@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Compiler/Output/ShaderReflection.h"
+#include "Compiler/ShaderReflection.h"
 
 #include <cstdint>
 #include <span>

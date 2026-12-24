@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Types/ImportedGeometry.h"
+#include "SourceImporters/Public/Types/ImportedGeometry.h"
 
 struct cgltf_primitive;
 struct ImportedMaterial;
