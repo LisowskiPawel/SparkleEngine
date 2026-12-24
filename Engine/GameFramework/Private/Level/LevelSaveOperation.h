@@ -10,7 +10,7 @@
 
 struct LevelAsset;
 
-bool HasLevelAuthoringWorkspace();
+bool CanWriteLevelDocument(const std::filesystem::path& path);
 
 class LevelSaveOperation final : private enki::IPinnedTask
 {
@@ -22,8 +22,11 @@ public:
 	LevelSaveOperation& operator=(const LevelSaveOperation&) = delete;
 
 	void Submit() noexcept;
-	bool IsSettled() const noexcept;
-	void Cancel() noexcept;
+
+	bool IsSettled() const noexcept { return GetIsComplete(); }
+
+	void Cancel() noexcept { m_stop.request_stop(); }
+
 	void Accept(LevelAsset& level);
 
 private:

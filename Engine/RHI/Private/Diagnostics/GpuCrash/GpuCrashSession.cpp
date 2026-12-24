@@ -96,7 +96,7 @@ void GpuCrashSession::Settle(std::int64_t nativeFailure) noexcept
 	const bool bSettled = m_sink->Finish(nativeFailure, bFinished, bTimedOut, writerDeadline);
 	if (!bSettled)
 	{
-		SPDLOG_LOGGER_ERROR(LogGpuCrash.GetLogger(), "GPU crash artifacts may be incomplete because the writer did not settle.");
+		SPDLOG_LOGGER_ERROR(LogGpuCrash, "GPU crash artifacts may be incomplete because the writer did not settle.");
 	}
 
 	// Late SDK callbacks retain a valid anchor. The writer has closed admission.

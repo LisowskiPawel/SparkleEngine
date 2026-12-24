@@ -3,8 +3,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Hash/FileHash.h"
-#include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Hash/Sha256Hash.h"
 #include "Core/Public/Json/JsonInputAdmission.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
@@ -57,35 +56,20 @@ static nlohmann::json ReadMatchingReceipt(
 			}
 		}
 
-		std::string receiptHash;
-		if (Hash::TrySha256Hex(std::as_bytes(std::span(text)), receiptHash, error))
-		{
-			receipt["receiptSha256"] = std::move(receiptHash);
-			return receipt;
-		}
+		receipt["receiptSha256"] = Hash::Sha256Hex(std::as_bytes(std::span(text)));
+		return receipt;
 	}
 	catch (const std::exception& failure)
 	{
-		SPDLOG_LOGGER_WARN(LogGpuCrashIdentity.GetLogger(), "Cannot read diagnostic provenance: {}", failure.what());
+		SPDLOG_LOGGER_WARN(LogGpuCrashIdentity, "Cannot read diagnostic provenance: {}", failure.what());
 	}
 	return {};
 }
 
-static std::string HashInputFile(const std::filesystem::path& path)
-{
-	Hash::Sha256Digest digest;
-	std::string error;
-	if (!Hash::TrySha256File(path, digest, error))
-	{
-		throw Diagnostics::Error(error);
-	}
-	return Hash::Sha256ToHex(digest);
-}
-
 static bool AddMatchingShaderExport(nlohmann::json& identity)
 {
-	const auto mapHash = HashInputFile(Filesystem::GetGlobalShaderMapPath());
-	const auto libraryHash = HashInputFile(Filesystem::GetCookedShaderLibraryPath());
+	const auto mapHash = Hash::Sha256Hex(Filesystem::GetGlobalShaderMapPath());
+	const auto libraryHash = Hash::Sha256Hex(Filesystem::GetCookedShaderLibraryPath());
 	const auto symbols = Filesystem::GetCookedShaderSymbolsRootPath();
 	const Files::FileSetReadScope publication(symbols);
 	for (const auto& cook : std::filesystem::directory_iterator(symbols))
@@ -112,7 +96,7 @@ static bool AddMatchingShaderExport(nlohmann::json& identity)
 nlohmann::json ResolveGpuCrashLaunchIdentity(ERhiBackendApi api, std::unique_ptr<Files::FileSetReadScope>& shaderPublication)
 {
 	const auto executable = Filesystem::GetExecutablePath();
-	const auto executableHash = HashInputFile(executable);
+	const auto executableHash = Hash::Sha256Hex(executable);
 	const auto path = executable.parent_path() / "gpu-crash-product.json";
 	auto identity = ReadMatchingReceipt(
 	    path,
@@ -139,7 +123,7 @@ nlohmann::json ResolveGpuCrashLaunchIdentity(ERhiBackendApi api, std::unique_ptr
 	}
 	catch (const std::exception& failure)
 	{
-		SPDLOG_LOGGER_WARN(LogGpuCrashIdentity.GetLogger(), "Could not associate shader symbols with this crash session: {}", failure.what());
+		SPDLOG_LOGGER_WARN(LogGpuCrashIdentity, "Could not associate shader symbols with this crash session: {}", failure.what());
 	}
 	return identity;
 }

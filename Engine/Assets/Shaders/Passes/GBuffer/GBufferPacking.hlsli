@@ -21,11 +21,6 @@ namespace GBufferPacking
 		return float4(SafeNormalize(tangentWorld), 1.0f);
 	}
 
-	float3 DecodeWorldNormal(float3 packedNormalWorld)
-	{
-		return SafeNormalize(packedNormalWorld);
-	}
-
 	float4 PackMaterial(float metallic, float roughness, float ambientOcclusion, float dielectricF0)
 	{
 		const float4 material = float4(metallic, roughness, ambientOcclusion, dielectricF0);
@@ -42,40 +37,9 @@ namespace GBufferPacking
 		return saturate(float4(subsurfaceColor, subsurfaceStrength));
 	}
 
-	float PackSkyDeviceZ()
-	{
-		return 0.0f;
-	}
-
-	float4 PackSkyBaseColor()
-	{
-		return float4(0.0f.xxx, 1.0f);
-	}
-
-	float4 PackSkyWorldNormal()
-	{
-		return float4(0.0f, 0.0f, 1.0f, 0.0f);
-	}
-
-	float4 PackSkyWorldTangent()
-	{
-		return 0.0f.xxxx;
-	}
-
-	float4 PackSkyMaterial()
-	{
-		return PackMaterial(0.0f, 1.0f, 1.0f, 0.04f);
-	}
-
-	float4 PackSkyEmissive()
-	{
-		return 0.0f.xxxx;
-	}
-
-	float4 PackSkySubsurface()
-	{
-		return 0.0f.xxxx;
-	}
+	static const float4 SkyBaseColor = float4(0.0f.xxx, 1.0f);
+	static const float4 SkyWorldNormal = float4(0.0f, 0.0f, 1.0f, 0.0f);
+	static const float4 SkyMaterial = float4(0.0f, 1.0f, 1.0f, 0.04f);
 }
 
 #endif

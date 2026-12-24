@@ -16,10 +16,10 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshLogger, "Renderer.GpuMesh");
 
 GpuMesh::GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RenderCommandList& commandList, GpuMeshPreparedData preparedData) :
-	m_rhi(rhi),
-	m_source(std::move(preparedData.Source)),
-	m_handle(handle),
-	m_localBounds{.Min = preparedData.LocalBoundsMin, .Max = preparedData.LocalBoundsMax, .bValid = true}
+    m_rhi(rhi),
+    m_source(std::move(preparedData.Source)),
+    m_handle(handle),
+    m_localBounds{.Min = preparedData.LocalBoundsMin, .Max = preparedData.LocalBoundsMax, .bValid = true}
 {
 	const MeshData& geometry = m_source.GetResource()->Geometry;
 	m_vertexCount = geometry.GetVertexCount();
@@ -55,14 +55,13 @@ void GpuMesh::CreateVertexBuffer(RenderCommandList& commandList, const MeshData&
 	m_vertexBuffer.Upload(m_rhi, commandList, std::as_bytes(vertices), RhiBufferKind::Vertex, sizeof(VertexData), L"GpuMesh_VertexBuffer", L"GpuMesh_VertexUpload");
 
 	m_vertexBufferView = RhiVertexBufferView{
-		.BufferLocation = resources.GetResourceGpuVirtualAddress(m_vertexBuffer.GetResource()),
-		.SizeInBytes = static_cast<std::uint32_t>(meshData.GetVertexBufferSize()),
-		.StrideInBytes = sizeof(VertexData)
-	};
+	    .Resource = resources.GetResourceHandle(m_vertexBuffer.GetResource()),
+	    .SizeInBytes = static_cast<std::uint32_t>(meshData.GetVertexBufferSize()),
+	    .StrideInBytes = sizeof(VertexData)};
 
-	if (m_vertexBufferView.BufferLocation == 0)
+	if (!m_vertexBufferView.Resource)
 	{
-		Diagnostics::Fatal(g_gpuMeshLogger, __FILE__, __LINE__, "GPU mesh vertex buffer has no device address.");
+		Diagnostics::Fatal(g_gpuMeshLogger, __FILE__, __LINE__, "GPU mesh vertex buffer has no resource handle.");
 	}
 }
 
@@ -73,14 +72,13 @@ void GpuMesh::CreateIndexBuffer(RenderCommandList& commandList, const MeshData& 
 	m_indexBuffer.Upload(m_rhi, commandList, std::as_bytes(indices), RhiBufferKind::Index, 0, L"GpuMesh_IndexBuffer", L"GpuMesh_IndexUpload");
 
 	m_indexBufferView = RhiIndexBufferView{
-		.BufferLocation = resources.GetResourceGpuVirtualAddress(m_indexBuffer.GetResource()),
-		.SizeInBytes = static_cast<std::uint32_t>(meshData.GetIndexBufferSize()),
-		.Format = RhiIndexFormat::UInt32
-	};
+	    .Resource = resources.GetResourceHandle(m_indexBuffer.GetResource()),
+	    .SizeInBytes = static_cast<std::uint32_t>(meshData.GetIndexBufferSize()),
+	    .Format = RhiIndexFormat::UInt32};
 
-	if (m_indexBufferView.BufferLocation == 0)
+	if (!m_indexBufferView.Resource)
 	{
-		Diagnostics::Fatal(g_gpuMeshLogger, __FILE__, __LINE__, "GPU mesh index buffer has no device address.");
+		Diagnostics::Fatal(g_gpuMeshLogger, __FILE__, __LINE__, "GPU mesh index buffer has no resource handle.");
 	}
 }
 
@@ -93,10 +91,6 @@ void GpuMesh::CreateSkinInfluenceBuffer(RenderCommandList& commandList, GpuMeshP
 
 void GpuMesh::Bind(RenderCommandList& commandList) const noexcept
 {
-	auto& resources = m_rhi.GetResourceService();
-	commandList.TrackResource(resources.GetResourceHandle(m_vertexBuffer.GetResource()));
-	commandList.TrackResource(resources.GetResourceHandle(m_indexBuffer.GetResource()));
-	commandList.SetPrimitiveTopology(GetPrimitiveTopology());
 	commandList.BindVertexBuffer(m_vertexBufferView);
 	commandList.BindIndexBuffer(m_indexBufferView);
 }
@@ -104,17 +98,14 @@ void GpuMesh::Bind(RenderCommandList& commandList) const noexcept
 const RhiVertexInputDeclaration& GpuMesh::GetVertexInputDeclaration() const noexcept
 {
 	static const RhiVertexInputDeclaration declaration{
-		.Bindings = {RhiVertexInputBinding{.Binding = 0, .StrideInBytes = sizeof(VertexData)}},
-		.Elements =
-		{
-			RhiVertexInputElement{.Semantic = RhiVertexSemantic::Position, .Location = 0, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, position)},
-			RhiVertexInputElement{.Semantic = RhiVertexSemantic::TexCoord, .Location = 1, .Binding = 0, .Format = RhiVertexElementFormat::Float2, .OffsetInBytes = offsetof(VertexData, uv)},
-			RhiVertexInputElement{.Semantic = RhiVertexSemantic::Normal, .Location = 2, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, normal)},
-			RhiVertexInputElement{.Semantic = RhiVertexSemantic::Tangent, .Location = 3, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, tangent)}
-		},
-		.BindingCount = 1,
-		.ElementCount = 4
-	};
+	    .Bindings = {RhiVertexInputBinding{.Binding = 0, .StrideInBytes = sizeof(VertexData)}},
+	    .Elements =
+	        {RhiVertexInputElement{.Semantic = RhiVertexSemantic::Position, .Location = 0, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, position)},
+	            RhiVertexInputElement{.Semantic = RhiVertexSemantic::TexCoord, .Location = 1, .Binding = 0, .Format = RhiVertexElementFormat::Float2, .OffsetInBytes = offsetof(VertexData, uv)},
+	            RhiVertexInputElement{.Semantic = RhiVertexSemantic::Normal, .Location = 2, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, normal)},
+	            RhiVertexInputElement{.Semantic = RhiVertexSemantic::Tangent, .Location = 3, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, tangent)}},
+	    .BindingCount = 1,
+	    .ElementCount = 4};
 
 	return declaration;
 }
@@ -131,12 +122,11 @@ RhiRayTracingGeometryDesc GpuMesh::GetRayTracingGeometry() const noexcept
 	const auto indexResource = resources.GetResourceHandle(m_indexBuffer.GetResource());
 
 	return RhiRayTracingGeometryDesc{
-		.VertexBuffer = RhiRayTracingBufferBinding{.Resource = vertexResource},
-		.VertexStrideInBytes = m_vertexBufferView.StrideInBytes,
-		.VertexCount = m_vertexCount,
-		.IndexBuffer = RhiRayTracingBufferBinding{.Resource = indexResource},
-		.IndexCount = m_indexCount,
-		.IndexFormat = m_indexBufferView.Format,
-		.bOpaque = true
-	};
+	    .VertexBuffer = RhiRayTracingBufferBinding{.Resource = vertexResource},
+	    .VertexStrideInBytes = m_vertexBufferView.StrideInBytes,
+	    .VertexCount = m_vertexCount,
+	    .IndexBuffer = RhiRayTracingBufferBinding{.Resource = indexResource},
+	    .IndexCount = m_indexCount,
+	    .IndexFormat = m_indexBufferView.Format,
+	    .bOpaque = true};
 }

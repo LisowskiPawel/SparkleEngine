@@ -3,8 +3,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Hash/FileHash.h"
-#include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Hash/Sha256Hash.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <Windows.h>
@@ -72,14 +71,10 @@ try
 {
 	const auto path = m_directory / payload.FileName;
 	CheckDirectoryPath(m_directory);
-	std::string error;
 	if (std::filesystem::exists(path))
 	{
-		std::string expected;
-		Hash::Sha256Digest existing;
-		const bool bIncomingHashed = Hash::TrySha256Hex(payload.Bytes, expected, error);
-		const bool bExistingHashed = bIncomingHashed && Hash::TrySha256File(path, existing, error);
-		if (!bExistingHashed || Hash::Sha256ToHex(existing) != expected)
+		const auto expected = Hash::Sha256Hex(payload.Bytes);
+		if (Hash::Sha256Hex(path) != expected)
 		{
 			MarkIncomplete();
 		}
@@ -96,6 +91,7 @@ try
 	// Charge the attempted write. An interrupted write can leave a partial file.
 	++m_fileCount;
 	m_writtenBytes += payload.Bytes.size();
+	std::string error;
 	if (!Files::TryWriteNewFileDurable(path, payload.Bytes, error))
 	{
 		throw Diagnostics::Error(error);
@@ -105,7 +101,7 @@ try
 catch (const std::exception& error)
 {
 	MarkIncomplete();
-	SPDLOG_LOGGER_ERROR(LogGpuCrashFiles.GetLogger(), "Cannot write GPU crash artifact: {}", error.what());
+	SPDLOG_LOGGER_ERROR(LogGpuCrashFiles, "Cannot write GPU crash artifact: {}", error.what());
 }
 
 void GpuCrashIncidentSink::PublishIncident(const CollectionResult& result) noexcept
@@ -129,12 +125,12 @@ try
 	{
 		throw Diagnostics::Error(error);
 	}
-	SPDLOG_LOGGER_INFO(LogGpuCrashFiles.GetLogger(), "GPU crash artifacts ({}) saved to {}", state, Strings::ToNarrow(m_directory.native()));
+	SPDLOG_LOGGER_INFO(LogGpuCrashFiles, "GPU crash artifacts ({}) saved to {}", state, Strings::ToNarrow(m_directory.native()));
 }
 
 catch (const std::exception& error)
 {
-	SPDLOG_LOGGER_ERROR(LogGpuCrashFiles.GetLogger(), "Cannot publish GPU crash manifest: {}", error.what());
+	SPDLOG_LOGGER_ERROR(LogGpuCrashFiles, "Cannot publish GPU crash manifest: {}", error.what());
 }
 
 void GpuCrashIncidentSink::RemoveUnusedSlot() noexcept

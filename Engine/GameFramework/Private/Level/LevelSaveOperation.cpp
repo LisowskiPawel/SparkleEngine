@@ -22,7 +22,7 @@
 #include <system_error>
 #include <utility>
 
-bool HasLevelAuthoringWorkspace()
+bool CanWriteLevelDocument(const std::filesystem::path& path)
 {
 	constexpr bool bAuthoringProfile = SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING;
 	if (!bAuthoringProfile)
@@ -31,14 +31,16 @@ bool HasLevelAuthoringWorkspace()
 	}
 	const auto& workspace = Filesystem::GetWorkspaceRootPath();
 	std::error_code error;
-	return std::filesystem::is_regular_file(workspace / "CMakeLists.txt", error) && Paths::IsUnderRoot(Filesystem::GetProjectPath(), workspace / "Projects");
+	const auto& project = Filesystem::GetProjectPath();
+	const bool bSourceWorkspace = std::filesystem::is_regular_file(workspace / "CMakeLists.txt", error) && Paths::IsUnderRoot(project, workspace / "Projects");
+	return bSourceWorkspace && Paths::IsUnderRoot(path, project / "Levels");
 }
 
 LevelSaveOperation::LevelSaveOperation(const LevelAsset& level, LevelDesc description, enki::TaskScheduler* io, std::stop_token parentStop) :
-	m_description(std::move(description)),
-	m_path(level.SourcePath),
-	m_io(io),
-	m_parentStop(parentStop)
+    m_description(std::move(description)),
+    m_path(level.SourcePath),
+    m_io(io),
+    m_parentStop(parentStop)
 {
 	if (m_io)
 	{
@@ -72,16 +74,6 @@ void LevelSaveOperation::Submit() noexcept
 	}
 }
 
-bool LevelSaveOperation::IsSettled() const noexcept
-{
-	return GetIsComplete();
-}
-
-void LevelSaveOperation::Cancel() noexcept
-{
-	m_stop.request_stop();
-}
-
 void LevelSaveOperation::Execute() noexcept
 {
 	try
@@ -101,11 +93,7 @@ void LevelSaveOperation::WriteSourceDocument()
 	{
 		throw Diagnostics::Error("Level save cancelled before publication.");
 	}
-	const auto& project = Filesystem::GetProjectPath();
-	const bool bAuthoringWorkspace = HasLevelAuthoringWorkspace();
-	const bool bProjectPath = bAuthoringWorkspace && Paths::IsUnderRoot(m_path, project);
-	const bool bLevelPath = bProjectPath && Paths::IsUnderRoot(m_path, project / "Levels");
-	if (!bLevelPath)
+	if (!CanWriteLevelDocument(m_path))
 	{
 		throw Diagnostics::Error("Level saving requires a source project document.");
 	}

@@ -39,11 +39,6 @@ bool IsSkyPixel(float sceneDepth)
 	return SceneDepthUtils::IsSkyDepth(sceneDepth, FarZ);
 }
 
-float DecodeGBufferDielectricF0(float storedDielectricF0)
-{
-	return saturate(storedDielectricF0);
-}
-
 float LoadSceneDepth(uint2 pixelCoord)
 {
 	return SceneDepth.Load(int3(pixelCoord, 0)).r;
@@ -61,26 +56,57 @@ GBufferData LoadGBuffer(uint2 pixelCoord)
 	GBufferData gBuffer;
 	gBuffer.BaseColor = saturate(baseColorSample.rgb);
 	gBuffer.Alpha = baseColorSample.a;
-	gBuffer.NormalWorld = GBufferPacking::DecodeWorldNormal(normalSample.xyz);
+	gBuffer.NormalWorld = SafeNormalize(normalSample.xyz);
 	gBuffer.SceneDepth = LoadSceneDepth(pixelCoord);
 	gBuffer.Metallic = saturate(materialSample.r);
 	gBuffer.Roughness = saturate(materialSample.g);
 	gBuffer.AmbientOcclusion = saturate(materialSample.b);
-	gBuffer.DielectricF0 = DecodeGBufferDielectricF0(materialSample.a);
+	gBuffer.DielectricF0 = saturate(materialSample.a);
 	gBuffer.Emissive = max(emissiveSample.rgb, 0.0f);
 	gBuffer.SubsurfaceColor = saturate(subsurfaceSample.rgb);
 	gBuffer.SubsurfaceStrength = saturate(subsurfaceSample.a);
 	return gBuffer;
 }
 
-float3 ReconstructGBufferWorldPosition(uint2 pixelCoord, float sceneDepth, float4x4 invView, float4x4 invProjection)
+float3 ReconstructGBufferWorldPosition(uint2 pixelCoord, float sceneDepth)
 {
 	const float2 ndc = PixelCenterToUnjitteredNdc(pixelCoord);
 	const float deviceZ = SceneDepthUtils::DeviceZFromLinearDepth(sceneDepth, NearZ);
 	const float4 positionClip = float4(ndc, deviceZ, 1.0f);
-	const float4 positionView = mul(positionClip, invProjection);
-	const float4 positionWorld = mul(float4(positionView.xyz / positionView.w, 1.0f), invView);
+	const float4 positionView = mul(positionClip, InvProjectionMTX);
+	const float4 positionWorld = mul(float4(positionView.xyz / positionView.w, 1.0f), InvViewMTX);
 	return positionWorld.xyz / positionWorld.w;
+}
+
+struct GBufferSurface
+{
+	GBufferData GBuffer;
+	float3 PositionWorld;
+	float3 ViewDirectionWorld;
+	float ViewDistance;
+	bool bValid;
+};
+
+GBufferSurface LoadGBufferSurface(uint2 pixelCoord)
+{
+	GBufferSurface surface = (GBufferSurface) 0;
+	surface.GBuffer = LoadGBuffer(pixelCoord);
+	if (IsSkyPixel(surface.GBuffer.SceneDepth))
+	{
+		return surface;
+	}
+
+	surface.PositionWorld = ReconstructGBufferWorldPosition(pixelCoord, surface.GBuffer.SceneDepth);
+	const float3 cameraToSurface = surface.PositionWorld - Position;
+	surface.ViewDistance = length(cameraToSurface);
+	surface.ViewDirectionWorld = surface.ViewDistance > 1.0e-5f ? -cameraToSurface / surface.ViewDistance : 0.0f.xxx;
+	surface.bValid = true;
+	return surface;
+}
+
+float3 SurfaceViewDirectionOrNormal(GBufferSurface surface)
+{
+	return surface.ViewDistance > 1.0e-5f ? surface.ViewDirectionWorld : surface.GBuffer.NormalWorld;
 }
 
 #endif

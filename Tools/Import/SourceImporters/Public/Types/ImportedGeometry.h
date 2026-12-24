@@ -4,7 +4,6 @@
 #include "Assets/Public/Scene/Meshes/MeshSkinningData.h"
 
 #include <cstdint>
-#include <string>
 #include <vector>
 
 struct ImportedMeshGeometry
@@ -21,5 +20,4 @@ struct ImportedMeshPrimitive
 	ImportedMeshGeometry geometry;
 	std::uint32_t sourceMeshIndex = 0;
 	std::uint32_t sourcePrimitiveIndex = 0;
-	std::string sourceMeshName;
 };

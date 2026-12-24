@@ -6,8 +6,11 @@
 #include "Gltf/Materials/GltfMaterialImporter.h"
 #include "Gltf/Materials/GltfMaterialVariantImporter.h"
 
-#include "CgltfFileRead.h"
 #include "Core/Public/Diagnostics/Error.h"
+
+#define CGLTF_IMPLEMENTATION
+#include <cgltf.h>
+#undef CGLTF_IMPLEMENTATION
 
 #include <algorithm>
 #include <array>
@@ -21,7 +24,7 @@
 static void ValidateRequiredExtensions(const cgltf_data& data, std::string_view path)
 {
 	static constexpr std::array<std::string_view, 7> supportedExtensions =
-		{"EXT_mesh_gpu_instancing", "KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_variants", "KHR_mesh_quantization", "KHR_texture_transform"};
+	    {"EXT_mesh_gpu_instancing", "KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_variants", "KHR_mesh_quantization", "KHR_texture_transform"};
 
 	for (const std::string_view extension : std::span(data.extensions_required, data.extensions_required_count))
 	{
@@ -79,11 +82,10 @@ static cgltf_result ObserveGltfRead(const cgltf_memory_options* memory, const cg
 	{
 		return cgltf_result_out_of_memory;
 	}
-	return ReadCgltfFile(memory, file, path, size, data);
+	return cgltf_default_file_read(memory, file, path, size, data);
 }
 
-static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(
-	const std::filesystem::path& filePath, std::vector<SourceFileDependency>& sourceFiles)
+static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(const std::filesystem::path& filePath, std::vector<SourceFileDependency>& sourceFiles)
 {
 	const std::string path = filePath.string();
 	cgltf_options options{};

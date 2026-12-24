@@ -1,70 +1,82 @@
-#include "World/Loading/LevelInstallation.h"
-
 #include "World/GameWorldState.h"
 
-#include <chrono>
+#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
+#include "Assets/Public/Level/LevelDesc.h"
+#include "Assets/Translators/SceneAssetObjectTranslator.h"
+#include "Level/Loading/SceneLoadPackage.h"
+
+#include <algorithm>
 #include <utility>
 
-LevelInstallation::LevelInstallation(Assets::SceneLoadPackage&& package, ECS::GameWorldState& state) :
-	m_package(std::move(package))
+namespace ECS
 {
-	auto& resources = state.m_resources;
-	resources.Meshes = std::move(m_package.meshResources);
-	resources.LoadMaterials(std::move(m_package.materials), std::move(m_package.materialSources));
-	state.m_variantMappings = std::move(m_package.materialVariantMappings);
-}
-
-bool LevelInstallation::Advance(ECS::GameWorldState& state, std::uint32_t sceneIdentity)
-{
-	using Clock = std::chrono::steady_clock;
-	constexpr std::size_t MaximumEntities = 512;
-	const auto deadline = Clock::now() + std::chrono::milliseconds(2);
-
-	for (std::size_t installed = 0; installed < MaximumEntities && Clock::now() < deadline; ++installed)
+	GameWorldState::GameWorldState(
+	    const LevelDesc& level,
+	    Assets::CookedSceneManifest&& manifest,
+	    Assets::SceneLoadPackage&& package,
+	    Assets::CookedAssetAllocationBudget& budget,
+	    std::uint32_t sceneIdentity,
+	    std::stop_token stop) :
+	    m_meshResources(std::move(package.meshResources)),
+	    m_materials{std::move(package.materials), sceneIdentity}
 	{
-		if (m_nextCamera == 0)
+		AddCamera({.name = "Scene Camera", .desc = level.cameraDesc}, true);
+		for (const auto& light : level.lights)
 		{
-			state.AddCamera(std::move(m_package.cameras[m_nextCamera++]), true);
+			AddLight(SceneLightDesc(light));
 		}
-		else if (m_nextLight < m_package.authoredLightCount)
+		const auto meshCount = manifest.instances.size();
+		budget.Reserve(meshCount, sizeof(WorldMeshReadData) + sizeof(MeshInstance) + sizeof(MeshFrame));
+		if (meshCount != 0)
 		{
-			state.AddLight(std::move(m_package.lights[m_nextLight++]));
+			m_scene->Meshes.Reserve(meshCount);
+			m_meshBindings.reserve(meshCount);
+			m_meshFrame.reserve(meshCount);
 		}
-		else if (m_nextMesh < m_package.meshes.size())
+		budget.ReserveArray<SceneMeshInstanceGroupKind>(manifest.instanceGroups.size());
+		m_meshInstanceGroups.reserve(manifest.instanceGroups.size());
+		for (const auto& group : manifest.instanceGroups)
 		{
-			state.AddMesh(std::move(m_package.meshes[m_nextMesh++]), sceneIdentity);
+			m_meshInstanceGroups.push_back(group.groupKind);
 		}
-		else if (m_nextCamera < m_package.cameras.size())
-		{
-			const auto index = m_nextCamera++;
-			state.AddCamera(std::move(m_package.cameras[index]), index == m_package.activeCamera);
-		}
-		else if (m_nextLight < m_package.lights.size())
-		{
-			state.AddLight(std::move(m_package.lights[m_nextLight++]));
-		}
-		else
-		{
-			Finish(state, sceneIdentity);
-			return true;
-		}
-	}
-	return false;
-}
+		std::ranges::sort(manifest.materialVariantMappings, {}, &Assets::CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
+		AddMeshes(level, manifest, stop);
+		m_materialSources = std::move(manifest.materialAssetReferences);
+		m_variantMappings = std::move(manifest.materialVariantMappings);
 
-void LevelInstallation::Finish(ECS::GameWorldState& state, std::uint32_t sceneIdentity)
-{
-	state.m_animationEvaluation.Prepare(
-		state.m_scene->Meshes.GetComponents(),
-		state.GetMeshBindings(),
-		std::move(m_package.animations),
-		std::move(m_package.skeletons),
-		sceneIdentity);
-	state.m_meshInstanceGroups = std::move(m_package.meshInstanceGroups);
-	if (!m_package.materialVariantNames.empty())
-	{
-		state.EditScene().MaterialVariantNames = std::make_shared<const std::vector<std::string>>(std::move(m_package.materialVariantNames));
-	}
+		budget.Reserve(manifest.cameras.size(), sizeof(WorldCameraReadData) + sizeof(Assets::CookedSceneCameraRecord));
+		const auto selectedCamera = level.sceneCamera.value_or(0);
+		for (std::size_t index = 0; index < manifest.cameras.size(); ++index)
+		{
+			auto camera = Assets::BuildSceneAssetCamera(manifest.cameras[index]);
+			const bool bActive = index == selectedCamera;
+			if (bActive && level.sceneCamera)
+			{
+				camera.desc = level.cameraDesc;
+			}
+			AddCamera(std::move(camera), bActive);
+		}
+		if (level.bImportSceneLights)
+		{
+			budget.Reserve(manifest.lights.size(), sizeof(WorldLightReadData) + sizeof(Assets::CookedSceneLightRecord));
+			for (const auto& light : manifest.lights)
+			{
+				AddLight(Assets::BuildSceneAssetLight(light));
+			}
+		}
 
-	state.EditScene().Sky = std::move(m_package.sky);
+		m_animationEvaluation.Prepare(m_scene->Meshes.GetComponents(), m_meshBindings, std::move(package.animations), std::move(package.skeletons), sceneIdentity);
+		if (!manifest.materialVariants.empty())
+		{
+			budget.ReserveArray<std::string>(manifest.materialVariants.size());
+			auto names = std::make_shared<std::vector<std::string>>();
+			names->reserve(manifest.materialVariants.size());
+			for (const auto& variant : manifest.materialVariants)
+			{
+				names->emplace_back(variant.name);
+			}
+			m_scene->MaterialVariantNames = std::move(names);
+		}
+		m_scene->Sky = level.sky;
+	}
 }

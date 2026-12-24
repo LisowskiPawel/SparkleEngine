@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 #include <limits>
+#include <utility>
 
 std::string_view ResolveImportedSceneName(const char* preferred, const char* fallback)
 {
@@ -25,42 +26,41 @@ void WriteImportedSceneName(std::span<char> destination, std::string_view name, 
 	destination[name.size()] = '\0';
 }
 
+ImportedMeshPrimitiveIndex ImportedScene::AppendMeshPrimitive(ImportedMeshGeometry geometry, std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex)
+{
+	const auto index = meshPrimitives.size();
+	if (index >= kInvalidImportedMeshPrimitiveIndex)
+	{
+		throw Diagnostics::Error("Imported scene exceeds its mesh primitive index capacity.");
+	}
+	meshPrimitives.emplace_back(std::move(geometry), sourceMeshIndex, sourcePrimitiveIndex);
+	return static_cast<ImportedMeshPrimitiveIndex>(index);
+}
+
 ImportedMeshPrimitiveIndex ImportedScene::FindMeshPrimitive(std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex) const noexcept
 {
-	for (std::size_t index = 0; index < meshPrimitives.size(); ++index)
-	{
-		const ImportedMeshPrimitive& primitive = meshPrimitives[index];
-		if (primitive.sourceMeshIndex == sourceMeshIndex && primitive.sourcePrimitiveIndex == sourcePrimitiveIndex)
-		{
-			return static_cast<ImportedMeshPrimitiveIndex>(index);
-		}
-	}
-	return kInvalidImportedMeshPrimitiveIndex;
+	const auto found = std::ranges::find_if(
+	    meshPrimitives,
+	    [sourceMeshIndex, sourcePrimitiveIndex](const ImportedMeshPrimitive& primitive)
+	    { return primitive.sourceMeshIndex == sourceMeshIndex && primitive.sourcePrimitiveIndex == sourcePrimitiveIndex; });
+	return found == meshPrimitives.end() ? kInvalidImportedMeshPrimitiveIndex : static_cast<ImportedMeshPrimitiveIndex>(found - meshPrimitives.begin());
 }
 
 ImportedSkeletonIndex ImportedScene::FindSkeletonForSourceSkin(std::uint32_t sourceSkinIndex) const noexcept
 {
-	for (std::size_t skeletonIndex = 0; skeletonIndex < skeletons.size(); ++skeletonIndex)
-	{
-		if (skeletons[skeletonIndex].sourceSkinIndex == sourceSkinIndex)
-		{
-			return static_cast<ImportedSkeletonIndex>(skeletonIndex);
-		}
-	}
-	return kInvalidImportedSkeletonIndex;
+	const auto found = std::ranges::find(skeletons, sourceSkinIndex, &ImportedSkeleton::sourceSkinIndex);
+	return found == skeletons.end() ? kInvalidImportedSkeletonIndex : static_cast<ImportedSkeletonIndex>(found - skeletons.begin());
 }
 
 std::pair<ImportedSkeletonIndex, std::uint32_t> ImportedScene::FindSkeletonJointForNode(std::uint32_t sourceNodeIndex) const noexcept
 {
 	for (std::size_t skeletonIndex = 0; skeletonIndex < skeletons.size(); ++skeletonIndex)
 	{
-		const ImportedSkeleton& skeleton = skeletons[skeletonIndex];
-		for (std::size_t jointIndex = 0; jointIndex < skeleton.joints.size(); ++jointIndex)
+		const auto& joints = skeletons[skeletonIndex].joints;
+		const auto joint = std::ranges::find(joints, sourceNodeIndex, &ImportedJoint::sourceNodeIndex);
+		if (joint != joints.end())
 		{
-			if (skeleton.joints[jointIndex].sourceNodeIndex == sourceNodeIndex)
-			{
-				return {static_cast<std::uint32_t>(skeletonIndex), static_cast<std::uint32_t>(jointIndex)};
-			}
+			return {static_cast<ImportedSkeletonIndex>(skeletonIndex), static_cast<std::uint32_t>(joint - joints.begin())};
 		}
 	}
 

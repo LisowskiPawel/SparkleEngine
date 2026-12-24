@@ -50,7 +50,6 @@ public:
 	void Draw(PassCommandContext& context, ParameterInstance& parameters);
 
 private:
-
 	using DrawParameterInstance = ParameterInstance;
 
 	struct PreparedDraw final
@@ -59,18 +58,18 @@ private:
 		std::uint32_t FirstInstance;
 		std::uint32_t InstanceCount;
 		std::uint32_t MaterialSlot;
-		RhiDescriptorTableBinding MaterialTextures;
+		RhiDescriptorTableHandle MaterialTextures;
 		std::reference_wrapper<const RenderBindingLayout> BindingLayout;
 		std::reference_wrapper<const RenderPipeline> Pipeline;
 	};
 
 	const GpuMesh* ResolveDrawableMesh(const MeshInstanceBatch& batch) const noexcept;
 	PreparedDraw PrepareBatchDraw(
-		const MeshInstanceBatch& batch,
-		const GpuMesh& mesh,
-		const RenderPassRuntimeCache& runtimeCache,
-		const RasterPassRenderState& renderState,
-		const GraphicsAttachmentSignature& attachments) const;
+	    const MeshInstanceBatch& batch,
+	    const GpuMesh& mesh,
+	    const RenderPassRuntimeCache& runtimeCache,
+	    const RasterPassRenderState& renderState,
+	    const GraphicsAttachmentSignature& attachments) const;
 
 	static void ConfigureDrawParameters(const Parameters& passParameters, std::uint32_t firstInstance, DrawParameterInstance& drawParameters);
 	static RhiRasterizerState ResolveRasterizerState(const MaterialData& material, const GpuMesh& gpuMesh, bool bWireframe) noexcept;

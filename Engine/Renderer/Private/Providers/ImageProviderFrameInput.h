@@ -14,7 +14,6 @@ struct ImageProviderFrameInput final
 	RenderViewportExtent RenderExtent = {};
 	RenderViewportExtent OutputExtent = {};
 	std::uint64_t FrameId = 0;
-	std::uint64_t ProviderGeneration = 0;
 	ViewCameraUniformData Camera = {};
 	ViewTemporalUniformData Temporal = {};
 	bool bResetHistory = true;

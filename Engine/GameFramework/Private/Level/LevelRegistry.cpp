@@ -5,43 +5,31 @@
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
+#include <ranges>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_levelRegistryLogger, "GameFramework.LevelRegistry");
 
 LevelRegistry::LevelRegistry(const std::filesystem::path& projectRoot)
 {
-	DiscoverLevels(projectRoot);
+	try
+	{
+		for (const auto& entry : std::filesystem::directory_iterator(projectRoot / "Levels"))
+		{
+			if (entry.path().extension() == ".level" && entry.is_regular_file())
+			{
+				LoadLevelFile(entry.path());
+			}
+		}
+	}
+	catch (const std::filesystem::filesystem_error& error)
+	{
+		SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Could not discover level documents in '{}': {}.", projectRoot.string(), error.what());
+	}
+
 	if (!m_levels.contains("Empty"))
 	{
-		LevelDesc fallback;
-		fallback.name = "Empty";
-		m_levels.try_emplace("Empty", LevelAsset{.Description = std::move(fallback)});
-	}
-}
-
-void LevelRegistry::DiscoverLevels(const std::filesystem::path& projectRoot)
-{
-	std::error_code error;
-	std::filesystem::directory_iterator iterator(projectRoot / "Levels", error);
-	const std::filesystem::directory_iterator end;
-	while (!error && iterator != end)
-	{
-		const auto& entry = *iterator;
-		const bool bRegularFile = entry.is_regular_file(error);
-		const bool bLevelDocument = bRegularFile && entry.path().extension() == ".level";
-		if (bLevelDocument)
-		{
-			LoadLevelFile(entry.path());
-		}
-		if (!error)
-		{
-			iterator.increment(error);
-		}
-	}
-	if (error)
-	{
-		SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "LevelRegistry: could not discover level documents in '{}': {}.", projectRoot.string(), error.message());
+		m_levels.try_emplace("Empty", LevelAsset{.Description = {.name = "Empty"}});
 	}
 }
 
@@ -50,11 +38,10 @@ void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
 	try
 	{
 		auto description = LevelParsing::ReadLevelDescription(path);
-		const auto& loadedLevelName = description.name;
-		const std::string fileLevelName = path.stem().string();
-		if (loadedLevelName != fileLevelName)
+		const auto fileLevelName = path.stem().string();
+		if (description.name != fileLevelName)
 		{
-			SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, loadedLevelName);
+			SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, description.name);
 			return;
 		}
 		m_levels.try_emplace(fileLevelName, LevelAsset{.Description = std::move(description), .SourcePath = path});
@@ -73,11 +60,6 @@ LevelAsset* LevelRegistry::FindLevel(std::string_view name)
 
 std::vector<std::string> LevelRegistry::GetLevelNames() const
 {
-	std::vector<std::string> levelNames;
-	levelNames.reserve(m_levels.size());
-	for (const auto& levelEntry : m_levels)
-	{
-		levelNames.push_back(levelEntry.first);
-	}
-	return levelNames;
+	const auto names = std::views::keys(m_levels);
+	return {names.begin(), names.end()};
 }
