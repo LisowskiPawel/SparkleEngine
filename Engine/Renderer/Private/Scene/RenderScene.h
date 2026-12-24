@@ -58,17 +58,15 @@ public:
 
 	std::span<const DirectX::XMFLOAT4X4> GetJointMatrices() const noexcept { return m_jointMatrices; }
 
-	std::uint64_t GetSceneGeneration() const noexcept { return m_sceneGeneration; }
-
 	std::uint64_t GetGeometryRevision() const noexcept { return m_geometryRevision; }
 
+	std::uint64_t GetRayTracingRevision() const noexcept { return m_rayTracingRevision; }
 
 private:
 	bool ValidateDelta(const RenderSceneDelta& delta) const;
 	bool ValidateDynamic(const RenderSceneDynamicData& dynamic, const RenderSceneDelta& delta) const;
 	void ApplyValidatedDelta(RenderSceneDelta& delta);
 	void ResetSceneStorage();
-	void SynchronizeRayTracingScene(const RenderSceneDelta& delta);
 	void ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept;
 	void ApplyCreates(std::span<RenderObjectCreate> creates);
 	void PublishResources(RenderSceneDelta& delta);
@@ -100,5 +98,6 @@ private:
 	std::uint64_t m_sceneGeneration = 0;
 	std::uint64_t m_sequenceNumber = 0;
 	std::uint64_t m_geometryRevision = 0;
+	std::uint64_t m_rayTracingRevision = 0;
 	std::uint64_t m_materialRevision = 0;
 };

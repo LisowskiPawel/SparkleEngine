@@ -44,7 +44,6 @@ struct RenderSceneGpuRayTracingBindings final
 	RenderSceneGpuBufferBinding SkinInfluences;
 	RenderSceneGpuBufferBinding Indices;
 	RenderSceneGpuBufferBinding Instances;
-	bool bHasHitInstances = false;
 };
 
 struct RenderSceneGpuBindings final

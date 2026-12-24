@@ -3,25 +3,10 @@
 #include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "Assets/Shaders/Resources/RenderViewModeConstants.hlsli"
-#include "ShaderData/ViewCameraUniformData.h"
-#include "ShaderData/ViewTemporalUniformData.h"
 
 #include <DirectXMath.h>
 
 #include <cstdint>
-
-enum class RenderViewInvalidationReason : std::uint32_t
-{
-	None = 0u,
-	ViewIdentity = 1u << 0u,
-	SceneGeneration = 1u << 1u,
-	CameraDiscontinuity = 1u << 4u,
-	GraphTopology = 1u << 5u,
-	ShaderGeneration = 1u << 6u,
-	ImageProviderGeneration = 1u << 7u,
-	ExplicitReset = 1u << 8u,
-	ProjectionChange = 1u << 9u,
-};
 
 struct RenderViewStateIdentity final
 {
@@ -35,20 +20,6 @@ struct RenderViewStateIdentity final
 
 struct RenderView;
 struct RenderViewBuildRequest;
-struct RenderViewCameraData;
-
-struct RenderViewStateBuildInput final
-{
-	const RenderViewCameraData& Camera;
-	const ViewCameraUniformData& CameraUniform;
-	RenderViewStateIdentity Identity = {};
-	RenderViewportExtent RenderExtent = {};
-	std::uint64_t FrameId = 0u;
-	std::uint64_t SceneGeneration = 0u;
-	std::uint64_t ShaderGeneration = 0u;
-	std::uint64_t ImageProviderGeneration = 0u;
-	std::uint64_t GraphTopologyGeneration = 0u;
-};
 
 class RenderViewState final
 {
@@ -58,10 +29,8 @@ public:
 	RenderViewState(const RenderViewState&) = delete;
 	RenderViewState& operator=(const RenderViewState&) = delete;
 
-	void Invalidate(RenderViewInvalidationReason reason) noexcept;
+	void Invalidate() noexcept { m_bResetHistory = true; }
 	void UpdateTemporal(RenderView& view, const RenderViewBuildRequest& request) noexcept;
-
-	RenderViewInvalidationReason GetLastInvalidationReasons() const noexcept { return m_lastInvalidationReasons; }
 
 private:
 	struct CameraPose final
@@ -78,23 +47,12 @@ private:
 		float OrthographicHeightMeters = 0.0f;
 	};
 
-	ViewTemporalUniformData BuildTemporal(const RenderViewStateBuildInput& input) noexcept;
-	void ObserveIdentityAndGenerations(const RenderViewStateBuildInput& input) noexcept;
-	static RenderViewInvalidationReason CombineInvalidationReasons(RenderViewInvalidationReason left, RenderViewInvalidationReason right) noexcept;
-	static CameraPose CapturePose(const RenderViewStateBuildInput& input) noexcept;
+	static CameraPose CapturePose(const RenderView& view) noexcept;
 	static bool HasProjectionChange(const CameraPose& previousPose, const CameraPose& currentPose) noexcept;
 	static bool IsLikelyCameraCut(const CameraPose& previousPose, const CameraPose& currentPose) noexcept;
 
 	RenderViewStateIdentity m_identity = {};
 	CameraPose m_previousPose = {};
 	DirectX::XMFLOAT2 m_previousJitterNdc = {};
-	std::uint64_t m_sceneGeneration = 0u;
-	std::uint64_t m_shaderGeneration = 0u;
-	std::uint64_t m_imageProviderGeneration = 0u;
-	std::uint64_t m_graphTopologyGeneration = 0u;
-	std::uint32_t m_temporalSampleIndex = 0u;
-	RenderViewInvalidationReason m_pendingInvalidationReasons = RenderViewInvalidationReason::ExplicitReset;
-	RenderViewInvalidationReason m_lastInvalidationReasons = RenderViewInvalidationReason::ExplicitReset;
-	bool m_bHasIdentity = false;
-	bool m_bHasPreviousPose = false;
+	bool m_bResetHistory = true;
 };

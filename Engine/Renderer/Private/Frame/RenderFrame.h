@@ -1,8 +1,7 @@
 #pragma once
 
-#include "Frame/RenderFrameIdentity.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
-#include "Scene/RayTracing/RenderRayTracingFrameBindings.h"
+#include "RHI/Public/Resources/RhiResourceHandles.h"
 #include "View/RenderView.h"
 
 #include <chrono>
@@ -10,10 +9,10 @@
 
 struct RenderFrame final
 {
-	RenderFrameIdentity Identity = {};
+	std::uint64_t FrameId = 0u;
 	std::chrono::duration<double> UnscaledDelta{};
 	std::uint32_t FrameInFlightIndex = 0u;
 	PreparedRenderScene PreparedScene = {};
 	RenderView View = {};
-	RenderRayTracingFrameBindings RayTracingBindings = {};
+	RhiOwnedResourceHandle SceneTlas = {};
 };

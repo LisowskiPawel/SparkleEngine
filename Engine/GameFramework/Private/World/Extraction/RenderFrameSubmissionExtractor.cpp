@@ -2,7 +2,6 @@
 
 #include "GameFramework/Public/Scene/Camera/CameraNavigation.h"
 #include "World/GameWorldState.h"
-#include "World/Resources/LevelResources.h"
 
 #include <utility>
 
@@ -19,7 +18,11 @@ namespace ECS
 		const auto sceneIdentity = static_cast<std::uint32_t>(sceneGeneration);
 		if (state)
 		{
-			submission.Camera = BuildViewCamera(state->m_scene->Cameras.Get(state->m_scene->ActiveCamera));
+			const auto camera = state->m_scene->ActiveCamera;
+			if (camera != EntityId::InvalidSlot)
+			{
+				submission.Camera = BuildViewCamera(state->m_scene->Cameras.GetComponents()[camera]);
+			}
 			submission.Scene.Dynamic.JointMatrices = state->m_animationEvaluation.GetJointMatrices();
 			ExtractLights(state->m_scene->Lights.GetComponents(), state->m_meshFrame.size(), sceneIdentity, submission.Scene.Dynamic);
 			ExtractMeshes(*state, submission.Scene);
@@ -28,7 +31,7 @@ namespace ECS
 		PublishSky(state ? state->m_scene->Sky : emptySky, delta);
 		if (delta.bResetScene)
 		{
-			delta.Materials = state ? state->m_resources.TakeRenderMaterials(sceneIdentity) : RenderMaterialTable{};
+			delta.Materials = state ? std::move(state->m_materials) : RenderMaterialTable{};
 			if (state)
 			{
 				delta.InstanceGroups = std::move(state->m_meshInstanceGroups);
@@ -55,41 +58,34 @@ namespace ECS
 		m_publishedSky = sky;
 	}
 
-	RenderViewCameraData RenderFrameSubmissionExtractor::BuildViewCamera(const WorldCameraReadData* camera) noexcept
+	RenderViewCameraData RenderFrameSubmissionExtractor::BuildViewCamera(const WorldCameraReadData& camera) noexcept
 	{
-		if (!camera)
-		{
-			return {};
-		}
-
-		const auto& description = camera->Description;
+		const auto& description = camera.Description;
 		const CameraNavigationState pose{description.position, description.yawRadians, description.pitchRadians};
 		return {
-			.Position = pose.Position,
-			.Direction = CameraNavigation::BuildDirection(pose),
-			.FovYDegrees = description.fovYDegrees,
-			.NearZ = description.nearZ,
-			.FarZ = description.farZ,
-			.ProjectionKind = description.projectionKind
-		};
+		    .Position = pose.Position,
+		    .Direction = CameraNavigation::BuildDirection(pose),
+		    .FovYDegrees = description.fovYDegrees,
+		    .NearZ = description.nearZ,
+		    .FarZ = description.farZ,
+		    .ProjectionKind = description.projectionKind};
 	}
 
-	static RenderObjectStaticData BuildStaticMesh(const WorldMeshReadData& mesh, const MeshInstance& binding, const LevelResources& resources, std::uint32_t generation)
+	static RenderObjectStaticData BuildStaticMesh(const WorldMeshReadData& mesh, const MeshInstance& binding, const std::shared_ptr<const Mesh>& resource, std::uint32_t generation)
 	{
 		return {
-			.Mesh = ImmutableRenderMeshHandle(mesh.MeshAssetId, generation, resources.Meshes[binding.MeshResourceIndex]),
-			.Material = mesh.Material,
-			.SkeletonAssetId = binding.SkeletonAssetId,
-			.MeshKind = mesh.Kind,
-			.InstanceGroupIndex = binding.InstanceGroupIndex
-		};
+		    .Mesh = ImmutableRenderMeshHandle(mesh.MeshAssetId, generation, resource),
+		    .Material = mesh.Material,
+		    .SkeletonAssetId = binding.SkeletonAssetId,
+		    .MeshKind = mesh.Kind,
+		    .InstanceGroupIndex = binding.InstanceGroupIndex};
 	}
 
 	void RenderFrameSubmissionExtractor::ExtractMeshes(const GameWorldState& state, RenderSceneUpdate& scene)
 	{
 		// The installed meshes, bindings and worker outputs share the same dense order.
 		const auto meshes = state.m_scene->Meshes.GetComponents();
-		const auto bindings = state.GetMeshBindings();
+		const auto bindings = state.m_meshBindings;
 		auto& delta = scene.Structural;
 		const auto& frame = state.m_meshFrame;
 		if (delta.bResetScene)
@@ -104,7 +100,8 @@ namespace ECS
 			const auto& entry = frame[index];
 			if (delta.bResetScene)
 			{
-				const auto data = BuildStaticMesh(mesh, bindings[index], state.m_resources, generation);
+				const auto& binding = bindings[index];
+				const auto data = BuildStaticMesh(mesh, binding, state.m_meshResources[binding.MeshResourceIndex], generation);
 				delta.Creates.push_back({entry.Object.Object, data});
 			}
 			else if (entry.PublishedMaterial != mesh.Material)

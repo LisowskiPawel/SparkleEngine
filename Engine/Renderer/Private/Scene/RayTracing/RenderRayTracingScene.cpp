@@ -43,12 +43,7 @@ RenderRayTracingScene::RenderRayTracingScene(RenderHardwareInterface& renderHard
 
 RenderRayTracingScene::~RenderRayTracingScene() noexcept = default;
 
-std::uint64_t RenderRayTracingScene::GetGraphGeneration() const noexcept
-{
-	return m_executionFrontend == RayTracingExecutionFrontend::Pipeline ? m_shaderTablePlan.GetGeneration() : 0u;
-}
-
-RenderRayTracingFrameBindings RenderRayTracingScene::Prepare(const PreparedRenderScene& preparedScene) noexcept
+RhiOwnedResourceHandle RenderRayTracingScene::Prepare(const PreparedRenderScene& preparedScene) noexcept
 {
 	if (m_tlasBuilder == nullptr)
 	{
@@ -56,7 +51,7 @@ RenderRayTracingFrameBindings RenderRayTracingScene::Prepare(const PreparedRende
 	}
 	const auto instanceCount = static_cast<std::uint32_t>(preparedScene.primitives.size());
 	m_tlasBuilder->Prepare(instanceCount);
-	return {.TlasResource = m_tlasBuilder->GetResource(), .EstimatedInstanceCount = instanceCount};
+	return m_tlasBuilder->GetResource();
 }
 
 void RenderRayTracingScene::Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics) noexcept
@@ -68,14 +63,13 @@ void RenderRayTracingScene::Build(RenderCommandList& commandList, const Prepared
 
 	m_blasCache->BeginFrame();
 
-	m_tlasBuilder->Build(commandList, preparedScene, *m_blasCache, m_shaderTablePlan, diagnostics);
+	m_tlasBuilder->Build(commandList, preparedScene, *m_blasCache, diagnostics);
 
 	m_blasCache->EndFrame();
 }
 
 void RenderRayTracingScene::Clear() noexcept
 {
-	m_shaderTablePlan.Clear();
 	if (m_tlasBuilder != nullptr)
 	{
 		m_tlasBuilder->Clear();
@@ -85,9 +79,4 @@ void RenderRayTracingScene::Clear() noexcept
 	{
 		m_blasCache->Clear();
 	}
-}
-
-void RenderRayTracingScene::SynchronizeShaderTablePlan(std::span<const RenderPrimitive> primitives, const RenderMaterialTable& materials) noexcept
-{
-	m_shaderTablePlan.Synchronize(primitives, materials);
 }

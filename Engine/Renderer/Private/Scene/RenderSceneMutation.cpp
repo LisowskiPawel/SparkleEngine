@@ -27,8 +27,15 @@ void RenderScene::PromoteResidentGpuMeshes() noexcept
 	if (bChanged)
 	{
 		++m_geometryRevision;
-		m_renderRayTracingScene->SynchronizeShaderTablePlan(m_primitives, m_materials);
+		++m_rayTracingRevision;
 	}
+}
+
+static bool UsesAlphaTest(const RenderMaterialTable& materials, MaterialHandle material) noexcept
+{
+	const bool bCurrent = material.IsValid() && material.GetGeneration() == materials.Generation;
+	const bool bInRange = bCurrent && material.GetIndex() < materials.Values.size();
+	return bInRange && materials.Values[material.GetIndex()].properties.alphaMode == AlphaMode::Mask;
 }
 
 void RenderScene::ApplyValidatedDelta(RenderSceneDelta& delta)
@@ -40,23 +47,26 @@ void RenderScene::ApplyValidatedDelta(RenderSceneDelta& delta)
 		m_jointMatrixRanges = std::move(delta.JointMatrixRanges);
 		++m_geometryRevision;
 	}
+
+	bool bRayTracingChanged = delta.bResetScene;
 	for (const auto& update : delta.MaterialUpdates)
 	{
-		FindMutable(update.Object)->Static.Material = update.Material;
+		RenderPrimitive& primitive = *FindMutable(update.Object);
+		if (primitive.bGpuMeshResident)
+		{
+			const bool bPreviouslyMasked = UsesAlphaTest(m_materials, primitive.Static.Material);
+			bRayTracingChanged |= bPreviouslyMasked != UsesAlphaTest(m_materials, update.Material);
+		}
+		primitive.Static.Material = update.Material;
+	}
+	if (bRayTracingChanged)
+	{
+		++m_rayTracingRevision;
 	}
 	PublishResources(delta);
-	SynchronizeRayTracingScene(delta);
 
 	m_sceneGeneration = delta.SceneGeneration;
 	m_sequenceNumber = delta.SequenceNumber;
-}
-
-void RenderScene::SynchronizeRayTracingScene(const RenderSceneDelta& delta)
-{
-	if (delta.bResetScene || !delta.MaterialUpdates.empty())
-	{
-		m_renderRayTracingScene->SynchronizeShaderTablePlan(m_primitives, m_materials);
-	}
 }
 
 void RenderScene::ResetSceneStorage()

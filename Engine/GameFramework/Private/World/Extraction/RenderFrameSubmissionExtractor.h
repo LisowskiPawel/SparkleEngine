@@ -20,7 +20,7 @@ namespace ECS
 		RenderFrameSubmission Extract(GameWorldState* state, std::uint64_t sceneGeneration, std::uint64_t frameId);
 
 	private:
-		static RenderViewCameraData BuildViewCamera(const WorldCameraReadData* camera) noexcept;
+		static RenderViewCameraData BuildViewCamera(const WorldCameraReadData& camera) noexcept;
 
 		static void ExtractMeshes(const GameWorldState& state, RenderSceneUpdate& scene);
 		static void CommitMeshPublication(GameWorldState& state, const RenderSceneUpdate& scene) noexcept;

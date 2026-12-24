@@ -2,7 +2,6 @@
 
 #include "Core/Public/Strings/StringUtils.h"
 #include "Renderer/Public/Settings/EngineRenderingSettings.h"
-#include "Settings/EngineRenderingSettingsController.h"
 #include "Settings/Rendering/ExposureSettingsEditor.h"
 #include "Settings/Rendering/RenderingSettingsUi.h"
 
@@ -27,18 +26,16 @@ static bool DrawPresentationSettings(State& draft, std::string_view filter, bool
 {
 	bool bEdited = false;
 	constexpr ComboOption<EngineToneMapper> toneMappers[] = {
-		{"Reinhard", EngineToneMapper::Reinhard},
-		{"ACES approximate", EngineToneMapper::AcesApprox},
-		{"ACES fitted filmic", EngineToneMapper::AcesFilmic}
-	};
+	    {"Reinhard", EngineToneMapper::Reinhard},
+	    {"ACES approximate", EngineToneMapper::AcesApprox},
+	    {"ACES fitted filmic", EngineToneMapper::AcesFilmic}};
 	constexpr ComboOption<EUpscalerProviderKind> providers[] = {{"Linear", EUpscalerProviderKind::Linear}, {"NVIDIA DLSS", EUpscalerProviderKind::NvidiaDlss}};
 	constexpr ComboOption<EUpscalerQualityMode> qualityModes[] = {
-		{"Native AA", EUpscalerQualityMode::NativeAA},
-		{"Quality", EUpscalerQualityMode::Quality},
-		{"Balanced", EUpscalerQualityMode::Balanced},
-		{"Performance", EUpscalerQualityMode::Performance},
-		{"Ultra performance", EUpscalerQualityMode::UltraPerformance}
-	};
+	    {"Native AA", EUpscalerQualityMode::NativeAA},
+	    {"Quality", EUpscalerQualityMode::Quality},
+	    {"Balanced", EUpscalerQualityMode::Balanced},
+	    {"Performance", EUpscalerQualityMode::Performance},
+	    {"Ultra performance", EUpscalerQualityMode::UltraPerformance}};
 
 	if (BeginRenderingSection(filter, "Display", "vsync high-performance adapter gpu", bFoundSection))
 	{
@@ -70,9 +67,8 @@ static bool DrawSceneRenderingSettings(State& draft, std::string_view filter, bo
 	bool bEdited = false;
 	constexpr ComboOption<GBufferAlgorithm> algorithms[] = {{"Rasterized", GBufferAlgorithm::Rasterized}, {"Ray tracing", GBufferAlgorithm::RayTracing}};
 	constexpr ComboOption<EngineRayReconstructionMode> reconstructionModes[] = {
-		{"Off", EngineRayReconstructionMode::Off},
-		{"NVIDIA DLSS Ray Reconstruction", EngineRayReconstructionMode::NvidiaDlssRayReconstruction}
-	};
+	    {"Off", EngineRayReconstructionMode::Off},
+	    {"NVIDIA DLSS Ray Reconstruction", EngineRayReconstructionMode::NvidiaDlssRayReconstruction}};
 
 	if (BeginRenderingSection(filter, "Geometry", "gbuffer rasterized ray tracing mesh auto batching", bFoundSection))
 	{
@@ -93,15 +89,8 @@ static bool DrawSceneRenderingSettings(State& draft, std::string_view filter, bo
 	return bEdited;
 }
 
-void DrawRenderingSettings(EngineRenderingSettingsController& settings, bool bDisableInteraction, std::string_view filter)
+bool DrawRenderingSettings(State& draft, std::string_view filter)
 {
-	if (!settings.GetLastError().empty())
-	{
-		ImGui::TextWrapped("Settings were not saved: %s", settings.GetLastError().c_str());
-		ImGui::Dummy(ImVec2(0.0f, 4.0f));
-	}
-	ImGui::BeginDisabled(bDisableInteraction);
-	State draft = settings.GetState();
 	bool bFoundSection = false;
 	ImGui::PushID(filter.empty() ? "AllSettings" : "FilteredSettings");
 	bool bEdited = DrawPresentationSettings(draft, filter, bFoundSection);
@@ -113,9 +102,5 @@ void DrawRenderingSettings(EngineRenderingSettingsController& settings, bool bDi
 		ImGui::TextDisabled("No matching rendering settings.");
 	}
 
-	ImGui::EndDisabled();
-	if (bEdited)
-	{
-		settings.Commit(draft);
-	}
+	return bEdited;
 }

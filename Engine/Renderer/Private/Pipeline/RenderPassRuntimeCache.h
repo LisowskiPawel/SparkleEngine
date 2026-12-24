@@ -29,28 +29,12 @@ public:
 	RenderPassRuntimeCache& operator=(RenderPassRuntimeCache&&) = delete;
 
 	std::uint64_t GetShaderGeneration() const noexcept;
-	std::uint64_t GetShaderPublicationHash() const noexcept;
 	void ReloadShaders();
 	void PollRetiredGenerations() noexcept;
 
 	ComputePassPipelineRuntime MaterializeComputeShaderRuntime(const ShaderRegistrationDesc& registration) const noexcept;
 	RasterPassRuntime MaterializeGraphicsShaderRuntime(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const GraphicsPipelineRequest& request) const noexcept;
 	const RayTracingPipelineRuntime& MaterializeRayTracingRuntime(ShaderTypeId rayGeneration, const RayTracingPipelineComposition& composition) const noexcept;
-
-	template <typename TResolveHitGroups> std::unique_ptr<RayTracingShaderTable> CreateRayTracingShaderTable(
-	    const RayTracingPipelineRuntime& runtime,
-	    const RayTracingPipelineComposition& composition,
-	    TResolveHitGroups&& resolveHitGroups) const noexcept
-	{
-		try
-		{
-			return runtime.CreateShaderTable(m_renderHardwareInterface, composition, resolveHitGroups());
-		}
-		catch (const Diagnostics::Error& error)
-		{
-			HandleRuntimeCreationFailure(error.what());
-		}
-	}
 
 private:
 	struct RetiredShaderRuntimeGeneration final

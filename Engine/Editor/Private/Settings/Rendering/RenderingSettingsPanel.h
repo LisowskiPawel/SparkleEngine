@@ -2,6 +2,6 @@
 
 #include <string_view>
 
-class EngineRenderingSettingsController;
+struct EngineRenderingSettingsState;
 
-void DrawRenderingSettings(EngineRenderingSettingsController& settings, bool bDisableInteraction, std::string_view filter);
+bool DrawRenderingSettings(EngineRenderingSettingsState& draft, std::string_view filter);

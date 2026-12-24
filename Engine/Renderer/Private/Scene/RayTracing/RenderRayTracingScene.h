@@ -1,12 +1,9 @@
 #pragma once
 
 #include "RayTracing/RayTracingExecutionFrontend.h"
-#include "Scene/RayTracing/RenderRayTracingFrameBindings.h"
-#include "Scene/RayTracing/RayTracingShaderTablePlan.h"
+#include "RHI/Public/Resources/RhiResourceHandles.h"
 
-#include <cstdint>
 #include <memory>
-#include <span>
 
 class RenderCommandList;
 class RenderHardwareInterface;
@@ -15,8 +12,6 @@ class PassExecutionDiagnostics;
 class RayTracingBlasCache;
 class RayTracingTlasBuilder;
 struct PreparedRenderScene;
-struct RenderMaterialTable;
-struct RenderPrimitive;
 
 class RenderRayTracingScene final
 {
@@ -29,20 +24,14 @@ public:
 	RenderRayTracingScene(RenderRayTracingScene&&) = delete;
 	RenderRayTracingScene& operator=(RenderRayTracingScene&&) = delete;
 
-	RenderRayTracingFrameBindings Prepare(const PreparedRenderScene& preparedScene) noexcept;
+	RhiOwnedResourceHandle Prepare(const PreparedRenderScene& preparedScene) noexcept;
 	void Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
 	void Clear() noexcept;
-	void SynchronizeShaderTablePlan(std::span<const RenderPrimitive> primitives, const RenderMaterialTable& materials) noexcept;
 
 	RayTracingExecutionFrontend GetExecutionFrontend() const noexcept { return m_executionFrontend; }
 
-	std::uint64_t GetGraphGeneration() const noexcept;
-
-	RayTracingShaderTablePlan& GetShaderTablePlan() noexcept { return m_shaderTablePlan; }
-
 private:
 	RayTracingExecutionFrontend m_executionFrontend = RayTracingExecutionFrontend::None;
-	RayTracingShaderTablePlan m_shaderTablePlan;
 	std::unique_ptr<RayTracingBlasCache> m_blasCache;
 	std::unique_ptr<RayTracingTlasBuilder> m_tlasBuilder;
 };

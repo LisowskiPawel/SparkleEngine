@@ -1,8 +1,7 @@
 #pragma once
 
-class FrameGraph;
+class FrameGraphBuilder;
+struct RenderFrameGraphImportedSceneResources;
 struct PreparedRenderScene;
-struct RenderFrameGraphResources;
-struct RenderRayTracingFrameBindings;
 
-void BindRenderSceneFrameGraphResources(FrameGraph& frameGraph, const RenderFrameGraphResources& resources, const PreparedRenderScene& scene, const RenderRayTracingFrameBindings& rayTracingBindings);
+RenderFrameGraphImportedSceneResources ImportRenderSceneResources(FrameGraphBuilder& builder, const PreparedRenderScene& scene);

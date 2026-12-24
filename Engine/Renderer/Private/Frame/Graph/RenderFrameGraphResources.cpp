@@ -20,10 +20,6 @@ RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& bui
 	const FrameGraphTextureDesc exposureDesc = FrameGraphTextureDesc::CreateColor("Exposure", 1, 1, PixelFormat::R32G32B32A32_Float);
 	resources.Transient.Exposure = builder.CreateTexture(exposureDesc);
 
-	const FrameGraphTextureDesc skyDesc = FrameGraphTextureDesc::CreateColor("Sky", 1, 1, PixelFormat::R8G8B8A8_UNorm);
-	resources.ImportedScene.Sky = builder.ReservePersistentTexture(skyDesc, ResourceState::ShaderResource);
-
-	resources.ImportedScene.Scene = DeclareRenderSceneGpuResources(builder);
 	resources.History = DeclareFrameHistoryResources(builder);
 
 	if (settings.PresentationTarget == FramePresentationTarget::BackBuffer)

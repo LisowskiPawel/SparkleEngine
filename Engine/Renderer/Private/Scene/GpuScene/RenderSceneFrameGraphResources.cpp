@@ -3,77 +3,41 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "FrameGraph/Builder/FrameGraphBuilder.h"
-#include "FrameGraph/FrameGraph.h"
-#include "FrameGraph/FrameGraphBufferDesc.h"
-#include "RayTracing/RayTracingHitData.h"
-#include "RHI/Public/Interop/ResourceState.h"
 #include "Scene/GpuScene/RenderSceneGpuBindings.h"
-#include "ShaderData/LightGpuData.h"
-#include "ShaderData/MaterialShaderData.h"
-#include "ShaderData/MeshInstanceShaderData.h"
 
-static FrameGraphBufferHandle DeclareRenderSceneGpuBuffer(FrameGraphBuilder& builder, const char* name, std::uint32_t strideInBytes)
-{
-	const FrameGraphBufferDesc desc = FrameGraphBufferDesc::Create(name, strideInBytes, strideInBytes);
-	return builder.ReservePersistentBuffer(desc, ResourceState::ShaderResource);
-}
+#include <format>
+#include <string_view>
 
-static void BindRenderSceneGpuBuffer(FrameGraph& graph, FrameGraphBufferHandle handle, const RenderSceneGpuBufferBinding& buffer) noexcept
+static FrameGraphBufferHandle ImportRenderSceneGpuBuffer(FrameGraphBuilder& builder, const RenderSceneGpuBufferBinding& buffer, std::string_view name)
 {
 	if (!buffer)
 	{
 		SPARKLE_DEFINE_LOG_CATEGORY_STATIC(logger, "Renderer.RenderSceneGpuResources");
-		Diagnostics::Fatal(logger, __FILE__, __LINE__, "Render-scene GPU buffer publication is incomplete.");
+		const auto message = std::format("Render-scene GPU buffer '{}' has no complete publication.", name);
+		Diagnostics::Fatal(logger, __FILE__, __LINE__, message);
 	}
 
-	graph.BindPersistentBuffer(handle, buffer.Resource, buffer.SizeInBytes, buffer.StrideInBytes, ResourceState::ShaderResource);
+	const auto desc = FrameGraphBufferDesc::Create(name, buffer.SizeInBytes, buffer.StrideInBytes);
+	return builder.ImportBuffer(desc, buffer.Resource, ResourceState::ShaderResource);
 }
 
-RenderSceneGpuResources DeclareRenderSceneGpuResources(FrameGraphBuilder& builder)
+RenderSceneGpuResources ImportRenderSceneGpuResources(FrameGraphBuilder& builder, const RenderSceneGpuBindings& bindings)
 {
-	return RenderSceneGpuResources{
-		.Lighting =
-		RenderSceneGpuLightingResources{
-			.DirectionalLights = DeclareRenderSceneGpuBuffer(builder, "DirectionalLights", sizeof(DirectionalLightGpuData)),
-			.PointLights = DeclareRenderSceneGpuBuffer(builder, "PointLights", sizeof(PointLightGpuData)),
-			.SpotLights = DeclareRenderSceneGpuBuffer(builder, "SpotLights", sizeof(SpotLightGpuData)),
-			.RectLights = DeclareRenderSceneGpuBuffer(builder, "RectLights", sizeof(RectLightGpuData))
-		},
-		.Geometry =
-		RenderSceneGpuGeometryResources{
-			.MeshInstances = DeclareRenderSceneGpuBuffer(builder, "MeshInstances", sizeof(MeshInstanceData)),
-			.MeshInstanceSlots = DeclareRenderSceneGpuBuffer(builder, "MeshInstanceSlots", sizeof(std::uint32_t)),
-			.JointMatrices = DeclareRenderSceneGpuBuffer(builder, "JointMatrices", sizeof(JointMatrixData)),
-			.PreviousJointMatrices = DeclareRenderSceneGpuBuffer(builder, "PreviousJointMatrices", sizeof(JointMatrixData))
-		},
-		.Materials = DeclareRenderSceneGpuBuffer(builder, "SceneMaterials", sizeof(MaterialShaderData)),
-		.RayTracing = RenderSceneGpuRayTracingResources{
-			.Vertices = DeclareRenderSceneGpuBuffer(builder, "RayTracingHitVertices", sizeof(VertexData)),
-			.SkinInfluences = DeclareRenderSceneGpuBuffer(builder, "RayTracingHitSkinInfluences", sizeof(VertexSkinInfluenceData)),
-			.Indices = DeclareRenderSceneGpuBuffer(builder, "RayTracingHitIndices", sizeof(std::uint32_t)),
-			.Instances = DeclareRenderSceneGpuBuffer(builder, "RayTracingHitInstances", sizeof(RayTracingHitInstance))
-		}
-	};
-}
-
-void BindRenderSceneGpuResources(FrameGraph& graph, const RenderSceneGpuResources& resources, const RenderSceneGpuBindings& sceneGpuBindings) noexcept
-{
-	BindRenderSceneGpuBuffer(graph, resources.Lighting.DirectionalLights, sceneGpuBindings.Lighting.DirectionalLights);
-	BindRenderSceneGpuBuffer(graph, resources.Lighting.PointLights, sceneGpuBindings.Lighting.PointLights);
-	BindRenderSceneGpuBuffer(graph, resources.Lighting.SpotLights, sceneGpuBindings.Lighting.SpotLights);
-	BindRenderSceneGpuBuffer(graph, resources.Lighting.RectLights, sceneGpuBindings.Lighting.RectLights);
-
-	BindRenderSceneGpuBuffer(graph, resources.Geometry.MeshInstances, sceneGpuBindings.Geometry.MeshInstances);
-	BindRenderSceneGpuBuffer(graph, resources.Geometry.MeshInstanceSlots, sceneGpuBindings.Geometry.MeshInstanceSlots);
-	BindRenderSceneGpuBuffer(graph, resources.Geometry.JointMatrices, sceneGpuBindings.Geometry.JointMatrices);
-
-	BindRenderSceneGpuBuffer(graph, resources.Geometry.PreviousJointMatrices, sceneGpuBindings.Geometry.PreviousJointMatrices);
-	BindRenderSceneGpuBuffer(graph, resources.Materials, sceneGpuBindings.Materials);
-
-	BindRenderSceneGpuBuffer(graph, resources.RayTracing.Vertices, sceneGpuBindings.RayTracing.Vertices);
-
-	BindRenderSceneGpuBuffer(graph, resources.RayTracing.SkinInfluences, sceneGpuBindings.RayTracing.SkinInfluences);
-
-	BindRenderSceneGpuBuffer(graph, resources.RayTracing.Indices, sceneGpuBindings.RayTracing.Indices);
-	BindRenderSceneGpuBuffer(graph, resources.RayTracing.Instances, sceneGpuBindings.RayTracing.Instances);
+	return {
+	    .Lighting =
+	        {.DirectionalLights = ImportRenderSceneGpuBuffer(builder, bindings.Lighting.DirectionalLights, "DirectionalLights"),
+	            .PointLights = ImportRenderSceneGpuBuffer(builder, bindings.Lighting.PointLights, "PointLights"),
+	            .SpotLights = ImportRenderSceneGpuBuffer(builder, bindings.Lighting.SpotLights, "SpotLights"),
+	            .RectLights = ImportRenderSceneGpuBuffer(builder, bindings.Lighting.RectLights, "RectLights")},
+	    .Geometry =
+	        {.MeshInstances = ImportRenderSceneGpuBuffer(builder, bindings.Geometry.MeshInstances, "MeshInstances"),
+	            .MeshInstanceSlots = ImportRenderSceneGpuBuffer(builder, bindings.Geometry.MeshInstanceSlots, "MeshInstanceSlots"),
+	            .JointMatrices = ImportRenderSceneGpuBuffer(builder, bindings.Geometry.JointMatrices, "JointMatrices"),
+	            .PreviousJointMatrices = ImportRenderSceneGpuBuffer(builder, bindings.Geometry.PreviousJointMatrices, "PreviousJointMatrices")},
+	    .Materials = ImportRenderSceneGpuBuffer(builder, bindings.Materials, "SceneMaterials"),
+	    .RayTracing = {
+	        .Vertices = ImportRenderSceneGpuBuffer(builder, bindings.RayTracing.Vertices, "RayTracingHitVertices"),
+	        .SkinInfluences = ImportRenderSceneGpuBuffer(builder, bindings.RayTracing.SkinInfluences, "RayTracingHitSkinInfluences"),
+	        .Indices = ImportRenderSceneGpuBuffer(builder, bindings.RayTracing.Indices, "RayTracingHitIndices"),
+	        .Instances = ImportRenderSceneGpuBuffer(builder, bindings.RayTracing.Instances, "RayTracingHitInstances")}};
 }

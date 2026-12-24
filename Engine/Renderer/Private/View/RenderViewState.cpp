@@ -5,7 +5,7 @@
 #include "View/RenderViewBuilder.h"
 
 #include "Core/Public/Math/WorldCoordinateSystem.h"
-#include "Temporal/TemporalJitterPatterns.h"
+#include "Temporal/TemporalJitter.h"
 
 #include <cmath>
 
@@ -24,76 +24,35 @@ static DirectX::XMFLOAT3 NormalizeViewDirection(const DirectX::XMFLOAT3& value)
 class RenderViewStatePolicy final
 {
 public:
-	static constexpr std::uint32_t MaximumCachedJitteredFrames = 16u;
-
 	static constexpr float CutPositionDeltaMeters = 5.0f;
 	static constexpr float CutViewDirectionDotThreshold = 0.8660254f;
 	static constexpr float CutFovDeltaDegrees = 6.0f;
 };
 
-RenderViewInvalidationReason RenderViewState::CombineInvalidationReasons(RenderViewInvalidationReason left, RenderViewInvalidationReason right) noexcept
-{
-	return static_cast<RenderViewInvalidationReason>(static_cast<std::uint32_t>(left) | static_cast<std::uint32_t>(right));
-}
-
-void RenderViewState::Invalidate(RenderViewInvalidationReason reason) noexcept
-{
-	m_pendingInvalidationReasons = CombineInvalidationReasons(m_pendingInvalidationReasons, reason);
-}
-
-void RenderViewState::ObserveIdentityAndGenerations(const RenderViewStateBuildInput& input) noexcept
-{
-	if (!m_bHasIdentity || !(m_identity == input.Identity))
-	{
-		Invalidate(RenderViewInvalidationReason::ViewIdentity);
-	}
-	if (m_bHasIdentity && m_sceneGeneration != input.SceneGeneration)
-	{
-		Invalidate(RenderViewInvalidationReason::SceneGeneration);
-	}
-	if (m_bHasIdentity && m_shaderGeneration != input.ShaderGeneration)
-	{
-		Invalidate(RenderViewInvalidationReason::ShaderGeneration);
-	}
-	if (m_bHasIdentity && m_imageProviderGeneration != input.ImageProviderGeneration)
-	{
-		Invalidate(RenderViewInvalidationReason::ImageProviderGeneration);
-	}
-	if (m_bHasIdentity && m_graphTopologyGeneration != input.GraphTopologyGeneration)
-	{
-		Invalidate(RenderViewInvalidationReason::GraphTopology);
-	}
-
-	m_identity = input.Identity;
-	m_sceneGeneration = input.SceneGeneration;
-	m_shaderGeneration = input.ShaderGeneration;
-	m_imageProviderGeneration = input.ImageProviderGeneration;
-	m_graphTopologyGeneration = input.GraphTopologyGeneration;
-	m_bHasIdentity = true;
-}
-
-RenderViewState::CameraPose RenderViewState::CapturePose(const RenderViewStateBuildInput& input) noexcept
+RenderViewState::CameraPose RenderViewState::CapturePose(const RenderView& view) noexcept
 {
 	return CameraPose{
-	    .WorldToViewMatrix = input.CameraUniform.ViewMTX,
-	    .ViewToClipMatrix = input.CameraUniform.ProjectionMTX,
-	    .WorldToClipMatrix = input.CameraUniform.ViewProjMTX,
-	    .Position = input.Camera.Position,
-	    .Direction = NormalizeViewDirection(input.Camera.Direction),
-	    .ProjectionKind = input.Camera.ProjectionKind,
-	    .FovYDegrees = input.Camera.FovYDegrees,
-	    .NearZ = input.Camera.NearZ,
-	    .FarZ = input.Camera.FarZ,
-	    .OrthographicHeightMeters = input.Camera.OrthographicHeightMeters};
+	    .WorldToViewMatrix = view.cameraUniform.ViewMTX,
+	    .ViewToClipMatrix = view.cameraUniform.ProjectionMTX,
+	    .WorldToClipMatrix = view.cameraUniform.ViewProjMTX,
+	    .Position = view.camera.Position,
+	    .Direction = NormalizeViewDirection(view.camera.Direction),
+	    .ProjectionKind = view.camera.ProjectionKind,
+	    .FovYDegrees = view.camera.FovYDegrees,
+	    .NearZ = view.camera.NearZ,
+	    .FarZ = view.camera.FarZ,
+	    .OrthographicHeightMeters = view.camera.OrthographicHeightMeters};
 }
 
 bool RenderViewState::HasProjectionChange(const CameraPose& previousPose, const CameraPose& currentPose) noexcept
 {
 	constexpr float tolerance = 1.0e-6f;
 
-	return previousPose.ProjectionKind != currentPose.ProjectionKind || std::abs(previousPose.FovYDegrees - currentPose.FovYDegrees) > tolerance
-	    || std::abs(previousPose.NearZ - currentPose.NearZ) > tolerance || std::abs(previousPose.FarZ - currentPose.FarZ) > tolerance
-	    || std::abs(previousPose.OrthographicHeightMeters - currentPose.OrthographicHeightMeters) > tolerance;
+	const bool bLensChanged = previousPose.ProjectionKind != currentPose.ProjectionKind || std::abs(previousPose.FovYDegrees - currentPose.FovYDegrees) > tolerance;
+	const bool bClipPlanesChanged = std::abs(previousPose.NearZ - currentPose.NearZ) > tolerance || std::abs(previousPose.FarZ - currentPose.FarZ) > tolerance;
+	const bool bOrthographicHeightChanged = std::abs(previousPose.OrthographicHeightMeters - currentPose.OrthographicHeightMeters) > tolerance;
+	const bool bFrustumChanged = bClipPlanesChanged || bOrthographicHeightChanged;
+	return bLensChanged || bFrustumChanged;
 }
 
 bool RenderViewState::IsLikelyCameraCut(const CameraPose& previousPose, const CameraPose& currentPose) noexcept
@@ -118,31 +77,17 @@ bool RenderViewState::IsLikelyCameraCut(const CameraPose& previousPose, const Ca
 	return std::abs(previousPose.FovYDegrees - currentPose.FovYDegrees) > RenderViewStatePolicy::CutFovDeltaDegrees;
 }
 
-ViewTemporalUniformData RenderViewState::BuildTemporal(const RenderViewStateBuildInput& input) noexcept
+void RenderViewState::UpdateTemporal(RenderView& view, const RenderViewBuildRequest& request) noexcept
 {
-	ObserveIdentityAndGenerations(input);
-	const CameraPose currentPose = CapturePose(input);
-	if (m_bHasPreviousPose && HasProjectionChange(m_previousPose, currentPose))
-	{
-		Invalidate(RenderViewInvalidationReason::ProjectionChange);
-	}
-	if (m_bHasPreviousPose && IsLikelyCameraCut(m_previousPose, currentPose))
-	{
-		Invalidate(RenderViewInvalidationReason::CameraDiscontinuity);
-	}
+	const RenderViewStateIdentity identity{.ViewportId = view.viewportId, .Selection = view.selection.Value, .Kind = view.kind, .Mode = view.viewMode};
+	const CameraPose pose = CapturePose(view);
+	const bool bCanReuseHistory = !m_bResetHistory && identity == m_identity;
+	const bool bProjectionContinuous = bCanReuseHistory && !HasProjectionChange(m_previousPose, pose);
+	const bool bHistoryValid = bProjectionContinuous && !IsLikelyCameraCut(m_previousPose, pose);
 
-	m_temporalSampleIndex = static_cast<std::uint32_t>(input.FrameId % RenderViewStatePolicy::MaximumCachedJitteredFrames);
-	ViewTemporalUniformData temporal = {};
-
-	temporal.CurrentJitterNdc = TemporalJitterPatterns::GenerateJitterOffset(
-	    static_cast<float>(input.RenderExtent.Width),
-	    static_cast<float>(input.RenderExtent.Height),
-	    m_temporalSampleIndex,
-	    TemporalJitterPatterns::Pattern::Halton);
-
+	ViewTemporalUniformData temporal{};
+	temporal.CurrentJitterNdc = GenerateHaltonJitterNdc(request.RenderExtent, request.FrameId);
 	temporal.PreviousJitterNdc = m_previousJitterNdc;
-
-	const bool bHistoryValid = m_bHasPreviousPose && m_pendingInvalidationReasons == RenderViewInvalidationReason::None;
 	if (bHistoryValid)
 	{
 		temporal.PreviousWorldToViewMatrix = m_previousPose.WorldToViewMatrix;
@@ -151,31 +96,9 @@ ViewTemporalUniformData RenderViewState::BuildTemporal(const RenderViewStateBuil
 		temporal.HistoryValid = 1u;
 	}
 
-	m_previousPose = currentPose;
+	view.temporalUniform = temporal;
+	m_identity = identity;
+	m_previousPose = pose;
 	m_previousJitterNdc = temporal.CurrentJitterNdc;
-	m_bHasPreviousPose = true;
-	m_lastInvalidationReasons = m_pendingInvalidationReasons;
-	m_pendingInvalidationReasons = RenderViewInvalidationReason::None;
-	return temporal;
-}
-
-void RenderViewState::UpdateTemporal(RenderView& view, const RenderViewBuildRequest& request) noexcept
-{
-	view.temporalUniform = BuildTemporal(
-	    RenderViewStateBuildInput{
-	        .Camera = view.camera,
-	        .CameraUniform = view.cameraUniform,
-	        .Identity =
-	            {
-	                .ViewportId = view.viewportId,
-	                .Selection = view.selection.Value,
-	                .Kind = view.kind,
-	                .Mode = view.viewMode,
-	            },
-	        .RenderExtent = request.RenderExtent,
-	        .FrameId = request.FrameId,
-	        .SceneGeneration = request.SceneGeneration,
-	        .ShaderGeneration = request.ShaderGeneration,
-	        .ImageProviderGeneration = request.ImageProviderGeneration,
-	        .GraphTopologyGeneration = request.GraphTopologyGeneration});
+	m_bResetHistory = false;
 }

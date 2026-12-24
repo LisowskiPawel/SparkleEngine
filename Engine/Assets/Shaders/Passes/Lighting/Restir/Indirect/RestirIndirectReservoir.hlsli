@@ -6,7 +6,7 @@
 #include "/Engine/Common/Color.hlsli"
 #include "/Engine/Common/Random.hlsli"
 #include "/Engine/Passes/Lighting/Restir/RestirReservoirCommon.hlsli"
-#include "/Engine/Passes/Lighting/Restir/Indirect/GBufferPathSurface.hlsli"
+#include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
 #include "/Engine/Passes/Lighting/Restir/Indirect/PathLighting.hlsli"
 
 namespace IndirectReservoir
@@ -25,12 +25,6 @@ namespace IndirectReservoir
 		Candidate Selected;
 		RestirReservoirCommon::ReservoirWeights Weights;
 	};
-
-	Reservoir EmptyReservoir()
-	{
-		Reservoir reservoir = (Reservoir)0;
-		return reservoir;
-	}
 
 	bool IsValid(Reservoir reservoir)
 	{
@@ -56,7 +50,7 @@ namespace IndirectReservoir
 		reservoir.Weights = RestirReservoirCommon::UnpackWeights(weightPayload);
 		if (reservoir.Weights.SampleCount <= 0.0f)
 		{
-			return EmptyReservoir();
+			return (Reservoir) 0;
 		}
 		if (!IsValid(reservoir))
 		{
@@ -65,19 +59,9 @@ namespace IndirectReservoir
 		return reservoir;
 	}
 
-	PathLighting::Result EvaluateCandidate(RaytracingAccelerationStructure sceneTlas, GBufferPathSurface surface, Candidate candidate, Texture2D skyTexture, SamplerState skySampler)
+	PathLighting::Result EvaluateCandidate(GBufferSurface surface, Candidate candidate)
 	{
-		return PathLighting::TraceSurfacePath(sceneTlas,
-		                                      skyTexture,
-		                                      skySampler,
-		                                      surface.PathSurface,
-		                                      candidate.RandomPixel,
-		                                      candidate.SampleIndex,
-		                                      RestirIndirectBounceCount,
-		                                      candidate.RandomFrameIndex,
-		                                      RestirIndirectEvaluateDiffuse != 0u,
-		                                      RestirIndirectEvaluateSpecular != 0u,
-		                                      RestirIndirectTraceSecondaryShadows != 0u);
+		return PathLighting::TraceSurfacePath(surface, candidate.RandomPixel, candidate.SampleIndex, candidate.RandomFrameIndex);
 	}
 
 	float EvaluateTarget(PathLighting::Result path)
@@ -87,12 +71,12 @@ namespace IndirectReservoir
 		return max(luminance, 0.0f);
 	}
 
-	bool StreamCandidate(inout Reservoir reservoir, Candidate candidate, float target, float random)
+	void StreamCandidate(inout Reservoir reservoir, Candidate candidate, float target, float random)
 	{
 		reservoir.Weights.SampleCount += 1.0f;
 		if (target <= MinTarget)
 		{
-			return false;
+			return;
 		}
 
 		const bool bSelected = RestirReservoirCommon::SelectWeightedCandidate(reservoir.Weights, target, target, random);
@@ -100,25 +84,17 @@ namespace IndirectReservoir
 		{
 			reservoir.Selected = candidate;
 		}
-		return bSelected;
 	}
 
-	bool CombineReservoir(RaytracingAccelerationStructure sceneTlas,
-	                      inout Reservoir reservoir,
-	                      Reservoir candidateReservoir,
-	                      GBufferPathSurface surface,
-	                      Texture2D skyTexture,
-	                      SamplerState skySampler,
-	                      float maxM,
-	                      float random)
+	void CombineReservoir(inout Reservoir reservoir, Reservoir candidateReservoir, GBufferSurface surface, float maxM, float random)
 	{
 		const float acceptedM = RestirReservoirCommon::AccumulateHistoryCount(reservoir.Weights, candidateReservoir.Weights, maxM);
 		if (!IsValid(candidateReservoir))
 		{
-			return false;
+			return;
 		}
 
-		const PathLighting::Result replay = EvaluateCandidate(sceneTlas, surface, candidateReservoir.Selected, skyTexture, skySampler);
+		const PathLighting::Result replay = EvaluateCandidate(surface, candidateReservoir.Selected);
 		const float target = EvaluateTarget(replay);
 		const bool bRejectSmallWeights = false;
 		const bool bSelected = RestirReservoirCommon::SelectReusedHistory(reservoir.Weights, candidateReservoir.Weights, acceptedM, target, MinTarget, bRejectSmallWeights, random);
@@ -126,12 +102,11 @@ namespace IndirectReservoir
 		{
 			reservoir.Selected = candidateReservoir.Selected;
 		}
-		return bSelected;
 	}
 
-	Reservoir BuildInitialReservoir(RaytracingAccelerationStructure sceneTlas, GBufferPathSurface surface, uint2 pixelCoord, Texture2D skyTexture, SamplerState skySampler)
+	Reservoir BuildInitialReservoir(GBufferSurface surface, uint2 pixelCoord)
 	{
-		Reservoir reservoir = EmptyReservoir();
+		Reservoir reservoir = (Reservoir) 0;
 		if (!surface.bValid)
 		{
 			return reservoir;
@@ -145,7 +120,7 @@ namespace IndirectReservoir
 			candidate.RandomPixel = pixelCoord;
 			candidate.SampleIndex = candidateIndex;
 			candidate.RandomFrameIndex = FrameIndex;
-			const PathLighting::Result path = EvaluateCandidate(sceneTlas, surface, candidate, skyTexture, skySampler);
+			const PathLighting::Result path = EvaluateCandidate(surface, candidate);
 			const float target = EvaluateTarget(path);
 			const float selectionSample = CommonRandom::Random01(rng);
 			StreamCandidate(reservoir, candidate, target, selectionSample);
@@ -153,10 +128,6 @@ namespace IndirectReservoir
 		return reservoir;
 	}
 
-	float GetFinalWeight(Reservoir reservoir)
-	{
-		return IsValid(reservoir) ? RestirReservoirCommon::NormalizeWeight(reservoir.Weights, MinTarget) : 0.0f;
-	}
 }
 
 #endif

@@ -142,11 +142,6 @@ std::uint64_t RenderPassRuntimeCache::GetShaderGeneration() const noexcept
 	return m_activeGeneration != nullptr ? m_activeGeneration->Generation : 0;
 }
 
-std::uint64_t RenderPassRuntimeCache::GetShaderPublicationHash() const noexcept
-{
-	return m_activeGeneration != nullptr ? m_activeGeneration->Map.GetPublicationHash() : 0;
-}
-
 ComputePassPipelineRuntime RenderPassRuntimeCache::MaterializeComputeShaderRuntime(const ShaderRegistrationDesc& registration) const noexcept
 {
 	try

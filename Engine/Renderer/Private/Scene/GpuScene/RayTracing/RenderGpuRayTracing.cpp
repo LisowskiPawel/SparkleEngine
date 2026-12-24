@@ -31,12 +31,10 @@ RenderSceneGpuRayTracingBindings RenderGpuRayTracing::Update(const PreparedRende
 	}
 
 	return RenderSceneGpuRayTracingBindings{
-		.Vertices = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Vertices),
-		.SkinInfluences = RenderSceneGpuBufferBinding::FromBuffer(m_topology.SkinInfluences),
-		.Indices = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Indices),
-		.Instances = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Instances),
-		.bHasHitInstances = !preparedScene.primitives.empty()
-	};
+	    .Vertices = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Vertices),
+	    .SkinInfluences = RenderSceneGpuBufferBinding::FromBuffer(m_topology.SkinInfluences),
+	    .Indices = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Indices),
+	    .Instances = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Instances)};
 }
 
 void RenderGpuRayTracing::UpdateTopology(const RenderGpuRayTracingPayloads& payloads)
