@@ -49,7 +49,7 @@ bool PassParameterSet::SetResource(std::uint32_t index, FrameGraphResourceHandle
 	return true;
 }
 
-bool PassParameterSet::SetShaderResourceView(std::uint32_t index, RhiDescriptorTableBinding descriptorTable)
+bool PassParameterSet::SetShaderResourceView(std::uint32_t index, RhiDescriptorTableHandle descriptorTable)
 {
 	return SetReadOnlyDescriptorTable(index, {.Table = descriptorTable});
 }

@@ -8,7 +8,6 @@
 #include <chrono>
 #include <ctime>
 #include <format>
-#include <mutex>
 
 #include <spdlog/sinks/dist_sink.h>
 #include <spdlog/sinks/msvc_sink.h>
@@ -80,30 +79,16 @@ namespace Logging
 		return logger;
 	}
 
-	std::shared_ptr<spdlog::logger> LogCategory::GetLogger() const noexcept
+	LogCategory CreateLogCategory(std::string_view name) noexcept
 	{
 		try
 		{
 			static const auto coreLogger = CreateCoreLogger();
-			static std::mutex categoryMutex;
-			std::lock_guard lock(categoryMutex);
-			const std::string name(m_name);
-			if (auto existing = spdlog::get(name))
-			{
-				return existing;
-			}
-			auto logger = coreLogger->clone(name);
-			spdlog::register_logger(logger);
-			return logger;
+			return coreLogger->clone(std::string(name));
 		}
 		catch (...)
 		{
 			return spdlog::default_logger();
 		}
-	}
-
-	std::shared_ptr<spdlog::logger> LogCategory::operator->() const noexcept
-	{
-		return GetLogger();
 	}
 }

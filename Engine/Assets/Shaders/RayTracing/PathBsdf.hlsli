@@ -15,17 +15,7 @@ namespace PathBsdf
 	{
 		float Diffuse;
 		float Specular;
-		uint Count;
 		bool bSpecularDelta;
-	};
-
-	struct Evaluation
-	{
-		float3 Diffuse;
-		float3 Specular;
-		float PdfW;
-		float Cosine;
-		bool bHasSupport;
 	};
 
 	float SmithG1(float noX, float alpha)
@@ -50,13 +40,14 @@ namespace PathBsdf
 		return denominator != 0.0f ? abs((wiNs * woNg) / denominator) : 0.0f;
 	}
 
-	Evaluation EvaluateContinuous(RayTracingPathSurface surface, float3 directionWorld, LobeMasses masses, bool bEvaluateDiffuse, bool bEvaluateSpecular)
+	PathSample::DirectionSample SampleContinuous(RayTracingPathSurface surface, float3 directionWorld, LobeMasses masses, bool bEvaluateDiffuse, bool bEvaluateSpecular)
 	{
-		Evaluation result = (Evaluation)0;
+		PathSample::DirectionSample result = (PathSample::DirectionSample) 0;
+		result.DirectionWorld = directionWorld;
 		const float noL = dot(surface.NormalWorld, directionWorld);
 		const float noV = dot(surface.NormalWorld, surface.ViewDirWorld);
 		const float ngL = dot(surface.GeometricNormalWorld, directionWorld);
-		if (noL <= 0.0f || noV <= 0.0f || ngL <= 0.0f || masses.Count == 0u)
+		if (noL <= 0.0f || noV <= 0.0f || ngL <= 0.0f)
 		{
 			return result;
 		}
@@ -101,17 +92,16 @@ namespace PathBsdf
 		}
 
 		const float correction = ShadingNormalCorrection(surface, directionWorld);
-		if (bEvaluateDiffuse)
+		diffuse = bEvaluateDiffuse ? diffuse * correction : 0.0f.xxx;
+		specular = bEvaluateSpecular ? specular * correction : 0.0f.xxx;
+		const float pdfW = masses.Diffuse * noL * INV_PI + masses.Specular * specularPdfW;
+		result.bHasSupport = pdfW > 0.0f && any(diffuse + specular > 0.0f);
+		if (result.bHasSupport)
 		{
-			result.Diffuse = diffuse * correction;
+			const float sampleWeight = ngL / pdfW;
+			result.DiffuseThroughput = bEvaluateDiffuse ? diffuse * sampleWeight : 0.0f.xxx;
+			result.SpecularThroughput = bEvaluateSpecular ? specular * sampleWeight : 0.0f.xxx;
 		}
-		if (bEvaluateSpecular)
-		{
-			result.Specular = specular * correction;
-		}
-		result.PdfW = masses.Diffuse * noL * INV_PI + masses.Specular * specularPdfW;
-		result.Cosine = ngL;
-		result.bHasSupport = result.PdfW > 0.0f && any(result.Diffuse + result.Specular > 0.0f);
 
 		return result;
 	}
@@ -148,7 +138,7 @@ namespace PathBsdf
 
 	PathSample::DirectionSample SampleMirror(RayTracingPathSurface surface, float specularMass, bool bEvaluateSpecular)
 	{
-		PathSample::DirectionSample result = (PathSample::DirectionSample)0;
+		PathSample::DirectionSample result = (PathSample::DirectionSample) 0;
 		result.DirectionWorld = normalize(reflect(-surface.ViewDirWorld, surface.NormalWorld));
 		const bool bSpecularMassUsable = !(specularMass <= 0.0f);
 		const bool bViewAboveShadingSurface = bSpecularMassUsable && !(dot(surface.ViewDirWorld, surface.NormalWorld) <= 0.0f);
@@ -171,37 +161,15 @@ namespace PathBsdf
 		return result;
 	}
 
-	PathSample::DirectionSample BuildContinuousSample(RayTracingPathSurface surface, float3 directionWorld, LobeMasses masses, bool bEvaluateDiffuse, bool bEvaluateSpecular)
+	PathSample::DirectionSample Sample(RayTracingPathSurface surface, LobeMasses masses, bool bSampleDiffuse, float2 sample, bool bEvaluateDiffuse, bool bEvaluateSpecular)
 	{
-		PathSample::DirectionSample result = (PathSample::DirectionSample)0;
-		result.DirectionWorld = directionWorld;
-
-		const Evaluation evaluation = EvaluateContinuous(surface, result.DirectionWorld, masses, bEvaluateDiffuse, bEvaluateSpecular);
-		if (evaluation.bHasSupport)
-		{
-			const float sampleWeight = evaluation.Cosine / evaluation.PdfW;
-			if (bEvaluateDiffuse)
-			{
-				result.DiffuseThroughput = evaluation.Diffuse * sampleWeight;
-			}
-			if (bEvaluateSpecular)
-			{
-				result.SpecularThroughput = evaluation.Specular * sampleWeight;
-			}
-		}
-		result.bHasSupport = evaluation.bHasSupport;
-		return result;
-	}
-
-	PathSample::DirectionSample Sample(RayTracingPathSurface surface, LobeMasses masses, uint selectedLobe, float2 sample, bool bEvaluateDiffuse, bool bEvaluateSpecular)
-	{
-		if (selectedLobe != PathSample::LobeDiffuse && masses.bSpecularDelta)
+		if (!bSampleDiffuse && masses.bSpecularDelta)
 		{
 			return SampleMirror(surface, masses.Specular, bEvaluateSpecular);
 		}
 
 		float3 directionWorld;
-		if (selectedLobe == PathSample::LobeDiffuse)
+		if (bSampleDiffuse)
 		{
 			directionWorld = CommonSampling::SampleCosineHemisphereDirection(surface.NormalWorld, sample);
 		}
@@ -210,7 +178,7 @@ namespace PathBsdf
 			directionWorld = SampleGGXReflection(surface, sample);
 		}
 
-		return BuildContinuousSample(surface, directionWorld, masses, bEvaluateDiffuse, bEvaluateSpecular);
+		return SampleContinuous(surface, directionWorld, masses, bEvaluateDiffuse, bEvaluateSpecular);
 	}
 
 }

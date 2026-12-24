@@ -19,7 +19,7 @@ struct RenderSceneGpuBindings;
 
 struct ResolvedMaterialTextureTable final
 {
-	RhiDescriptorTableBinding Binding = {};
+	RhiDescriptorTableHandle Binding = {};
 	std::uint32_t DescriptorCount = 0u;
 	std::uint64_t Generation = 0u;
 

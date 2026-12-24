@@ -17,7 +17,7 @@ namespace Assets
 	{
 	public:
 		explicit OzzArchiveInput(std::span<const std::uint8_t> bytes) :
-			m_bytes(bytes)
+		    m_bytes(bytes)
 		{
 		}
 
@@ -31,7 +31,7 @@ namespace Assets
 
 		std::size_t Read(void* buffer, std::size_t size) override
 		{
-			const auto available = (std::min)(size, m_bytes.size() - m_offset);
+			const auto available = (std::min) (size, m_bytes.size() - m_offset);
 			if (available > 0)
 			{
 				std::memcpy(buffer, m_bytes.data() + m_offset, available);

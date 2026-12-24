@@ -42,36 +42,15 @@ std::uint32_t MaterialTextureTable::GetOrAddTextureIndex(RhiResourceViewHandle t
 
 void MaterialTextureTable::BuildBindingSet(RenderHardwareInterface& renderHardwareInterface)
 {
-	m_bindingSet.reset();
-	if (m_textureViews.empty())
+	auto bindingSet = renderHardwareInterface.GetDescriptorService().CreateBindingSet(m_textureViews);
+	if (!bindingSet)
 	{
-		Diagnostics::Fatal(g_materialTextureTableLogger, __FILE__, __LINE__, "Material texture table has no texture views.");
-	}
-
-	auto bindingSet = renderHardwareInterface.GetDescriptorService().CreateBindingSet(
-		RenderBindingSetDesc{.DescriptorType = ERhiDescriptorAllocatorType::ShaderResource, .DescriptorCount = static_cast<std::uint32_t>(m_textureViews.size())});
-
-	if (!bindingSet || !*bindingSet)
-	{
-		Diagnostics::Fatal(g_materialTextureTableLogger, __FILE__, __LINE__, "Material texture descriptor-table allocation failed.");
-	}
-
-	for (std::uint32_t index = 0u; index < static_cast<std::uint32_t>(m_textureViews.size()); ++index)
-	{
-		if (!bindingSet->WriteResourceView(index, m_textureViews[index]))
-		{
-			Diagnostics::Fatal(g_materialTextureTableLogger, __FILE__, __LINE__, "Material texture descriptor write failed.");
-		}
-	}
-
-	if (!bindingSet->GetTableBinding(0u))
-	{
-		Diagnostics::Fatal(g_materialTextureTableLogger, __FILE__, __LINE__, "Material texture table has no GPU binding.");
+		Diagnostics::Fatal(g_materialTextureTableLogger, __FILE__, __LINE__, "Material texture binding set could not be created from its resource views.");
 	}
 	m_bindingSet = std::move(bindingSet);
 }
 
-RhiDescriptorTableBinding MaterialTextureTable::GetTableBinding() const noexcept
+RhiDescriptorTableHandle MaterialTextureTable::GetTableBinding() const noexcept
 {
-	return m_bindingSet != nullptr ? m_bindingSet->GetTableBinding(0u) : RhiDescriptorTableBinding{};
+	return m_bindingSet != nullptr ? m_bindingSet->GetTableBinding() : RhiDescriptorTableHandle{};
 }

@@ -1,11 +1,11 @@
 #include "Core/Public/Files/MappedFile.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
+#include "Windows/WindowsHandle.h"
 
 #include <Windows.h>
 
 #include <format>
-#include <memory>
 #include <string_view>
 #include <system_error>
 
@@ -19,12 +19,11 @@ namespace Files
 
 	MappedFile::MappedFile(const std::filesystem::path& path, std::size_t maximumBytes)
 	{
-		const HANDLE handle = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-		if (handle == INVALID_HANDLE_VALUE)
+		auto file = Windows::OwnHandle(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+		if (!file)
 		{
 			ThrowFileError(path, "open", GetLastError());
 		}
-		std::unique_ptr<void, decltype(&CloseHandle)> file(handle, CloseHandle);
 		LARGE_INTEGER size{};
 		if (!GetFileSizeEx(file.get(), &size))
 		{
@@ -35,7 +34,7 @@ namespace Files
 			throw Diagnostics::Error(std::format("File '{}' is empty or exceeds the mapped read limit.", Strings::ToNarrow(path.native())));
 		}
 
-		const std::unique_ptr<void, decltype(&CloseHandle)> mappedHandle(CreateFileMappingW(file.get(), nullptr, PAGE_READONLY, 0, 0, nullptr), CloseHandle);
+		const Windows::Handle mappedHandle(CreateFileMappingW(file.get(), nullptr, PAGE_READONLY, 0, 0, nullptr));
 		if (!mappedHandle)
 		{
 			ThrowFileError(path, "map", GetLastError());

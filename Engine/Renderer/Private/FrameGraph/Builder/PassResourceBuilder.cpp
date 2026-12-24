@@ -5,6 +5,27 @@
 #include <cassert>
 #include <string>
 
+bool WritesToUsage(ResourceUsage usage) noexcept
+{
+	switch (usage)
+	{
+		case ResourceUsage::RenderTarget:
+		case ResourceUsage::DepthWrite:
+		case ResourceUsage::UnorderedAccess:
+		case ResourceUsage::AccelerationStructureBuild:
+		case ResourceUsage::CopyDest:
+			return true;
+		case ResourceUsage::DepthRead:
+		case ResourceUsage::ShaderRead:
+		case ResourceUsage::AccelerationStructureRead:
+		case ResourceUsage::RayTracingShaderTableRead:
+		case ResourceUsage::CopySource:
+			return false;
+	}
+	assert(false);
+	return false;
+}
+
 PassResourceBuilder::PassResourceBuilder(std::vector<PassResourceDeclaration>& declarations) noexcept :
 	m_declarations(declarations)
 {
@@ -13,7 +34,6 @@ PassResourceBuilder::PassResourceBuilder(std::vector<PassResourceDeclaration>& d
 void PassResourceBuilder::DeclareUsage(FrameGraphResourceHandle handle, ResourceUsage usage, std::string_view label) noexcept
 {
 	assert(handle.IsValid());
-	assert(ReadsFromUsage(usage) || WritesToUsage(usage));
 	m_declarations.push_back(PassResourceDeclaration{.handle = handle, .usage = usage, .label = std::string(label)});
 }
 

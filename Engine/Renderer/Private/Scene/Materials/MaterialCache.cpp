@@ -50,7 +50,7 @@ void MaterialCache::PublishMaterialTextureTable(PreparedRenderScene& preparedSce
 {
 	const MaterialTextureTable& textureTable = m_currentGeneration->GetTextureTable();
 	const std::uint32_t descriptorCount = textureTable.GetTextureCount();
-	const RhiDescriptorTableBinding binding = textureTable.GetTableBinding();
+	const RhiDescriptorTableHandle binding = textureTable.GetTableBinding();
 	preparedScene.materialTextureTable = ResolvedMaterialTextureTable{.Binding = binding, .DescriptorCount = descriptorCount, .Generation = m_currentGeneration->GetGeneration()};
 }
 

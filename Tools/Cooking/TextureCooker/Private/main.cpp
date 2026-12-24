@@ -7,11 +7,11 @@
 
 static int RunTextureCooker(int argc, char** argv)
 {
-	if (argc == 3 && std::string_view(argv[1]) == "cook-request-file")
+	if (argc == 4 && std::string_view(argv[1]) == "cook-request-file")
 	{
-		return static_cast<int>(CookTextureRequestFile(Strings::ToWide(argv[2])));
+		return static_cast<int>(CookTextureRequestFile(Strings::ToWide(argv[2]), Strings::ToWide(argv[3])));
 	}
-	std::cerr << "Usage: TextureCooker cook-request-file <request-file-path>\n";
+	std::cerr << "Usage: TextureCooker cook-request-file <request-file-path> <new-prepared-directory>\n";
 	return 1;
 }
 

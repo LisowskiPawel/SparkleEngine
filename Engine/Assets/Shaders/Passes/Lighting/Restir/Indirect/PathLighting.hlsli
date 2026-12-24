@@ -4,9 +4,8 @@
 #include "/Engine/Resources/FrameUniformData.hlsli"
 
 #include "/Engine/Lighting/Sky.hlsli"
-#include "/Engine/RayTracing/PathTracer.hlsli"
+#include "/Engine/RayTracing/PathSurface.hlsli"
 #include "/Engine/Passes/Lighting/Restir/Indirect/PathSampling.hlsli"
-#include "/Engine/RayTracing/PathTrace.hlsli"
 #include "/Engine/RayTracing/RayTracingMaterialHit.hlsli"
 #include "/Engine/Passes/Lighting/Restir/Indirect/RayTracingHitLighting.hlsli"
 
@@ -16,137 +15,31 @@ namespace PathLighting
 	{
 		float3 DiffuseContribution;
 		float3 SpecularContribution;
-		PathSample::LightingResult FirstLighting;
+		float3 FirstHitPositionWorld;
+		bool bFirstRayHit;
 	};
 
-	PathSample::LightingResult ResolveLighting(
-	    RaytracingAccelerationStructure sceneTlas,
-	    RayTracingTraceResult trace,
-	    float3 directionWorld,
-	    Texture2D skyTexture,
-	    SamplerState skySampler,
-	    uint pathSampleIndex,
-	    uint bounceIndex,
-	    uint randomFrameIndex,
-	    bool bTraceSecondaryShadows,
-	    out RayTracingHitSurfaceData outHitSurface)
+	float3 ReweightSurvivingPath(float3 throughput, float survivalProbability)
 	{
-		outHitSurface = (RayTracingHitSurfaceData) 0;
-
-		PathSample::LightingResult result = (PathSample::LightingResult) 0;
-		result.bHit = trace.bHit;
-
-		if (trace.bHit)
-		{
-			outHitSurface = ReconstructRayTracingHitSurface(trace);
-			result.bHit = outHitSurface.bValid;
-			result.HitPositionWorld = outHitSurface.bValid ? outHitSurface.PositionWorld : 0.0f.xxx;
-
-			result.IncidentRadiance = outHitSurface.bValid
-			    ? ShadeRayTracingHitIncidentRadiance(sceneTlas, outHitSurface, directionWorld, pathSampleIndex, bounceIndex, randomFrameIndex, bTraceSecondaryShadows)
-			    : 0.0f.xxx;
-
-			return result;
-		}
-
-		result.IncidentRadiance = SampleSkyRadiance(skyTexture, skySampler, directionWorld);
-		return result;
+		return survivalProbability < 1.0f ? throughput / survivalProbability : throughput;
 	}
 
-	void AdvanceThroughput(
-	    inout PathTracer::PathState path,
-	    PathSample::DirectionSample sample,
-	    uint bounceIndex,
-	    bool bEvaluatePrimaryDiffuse,
-	    bool bEvaluatePrimarySpecular,
-	    inout float3 diffuseThroughput,
-	    inout float3 specularThroughput)
-	{
-		PathTracer::ApplyDirectionSample(path, sample);
-		if (bounceIndex == 0u)
-		{
-			diffuseThroughput = sample.DiffuseThroughput;
-			specularThroughput = sample.SpecularThroughput;
-		}
-		else
-		{
-			const float3 continuationThroughput = sample.DiffuseThroughput + sample.SpecularThroughput;
-			if (bEvaluatePrimaryDiffuse)
-			{
-				diffuseThroughput *= continuationThroughput;
-			}
-			if (bEvaluatePrimarySpecular)
-			{
-				specularThroughput *= continuationThroughput;
-			}
-		}
-	}
-
-	bool SurvivesRoulette(
-	    inout PathTracer::PathState path,
-	    float random,
-	    uint bounceIndex,
-	    bool bEvaluatePrimaryDiffuse,
-	    bool bEvaluatePrimarySpecular,
-	    inout float3 diffuseThroughput,
-	    inout float3 specularThroughput)
-	{
-		const float survivalProbability = PathSampling::RussianRouletteSurvivalProbability(path.Throughput, bounceIndex);
-		if (survivalProbability <= 0.0f || random > survivalProbability)
-		{
-			return false;
-		}
-		if (survivalProbability < 1.0f)
-		{
-			PathTracer::ApplySurvivalCompensation(path.Throughput, survivalProbability);
-			if (bEvaluatePrimaryDiffuse)
-			{
-				PathTracer::ApplySurvivalCompensation(diffuseThroughput, survivalProbability);
-			}
-			if (bEvaluatePrimarySpecular)
-			{
-				PathTracer::ApplySurvivalCompensation(specularThroughput, survivalProbability);
-			}
-		}
-
-		return true;
-	}
-
-	void AccumulateLighting(inout Result result, float3 diffuseThroughput, float3 specularThroughput, float3 incidentRadiance, bool bEvaluatePrimaryDiffuse, bool bEvaluatePrimarySpecular)
-	{
-		if (bEvaluatePrimaryDiffuse)
-		{
-			PathTracer::AddRadiance(result.DiffuseContribution, diffuseThroughput, incidentRadiance);
-		}
-		if (bEvaluatePrimarySpecular)
-		{
-			PathTracer::AddRadiance(result.SpecularContribution, specularThroughput, incidentRadiance);
-		}
-	}
-
-	Result TraceSurfacePath(
-	    RaytracingAccelerationStructure sceneTlas,
-	    Texture2D skyTexture,
-	    SamplerState skySampler,
-	    RayTracingPathSurface primarySurface,
-	    uint2 pixelCoord,
-	    uint sampleIndex,
-	    uint bounceCount,
-	    uint randomFrameIndex,
-	    bool bEvaluatePrimaryDiffuse,
-	    bool bEvaluatePrimarySpecular,
-	    bool bTraceSecondaryShadows)
+	Result TraceSurfacePath(GBufferSurface primarySurface, uint2 pixelCoord, uint sampleIndex, uint randomFrameIndex)
 	{
 		Result result = (Result) 0;
+		const bool bEvaluatePrimaryDiffuse = RestirIndirectEvaluateDiffuse != 0u;
+		const bool bEvaluatePrimarySpecular = RestirIndirectEvaluateSpecular != 0u;
 
-		RayTracingPathSurface surface = primarySurface;
-		PathTracer::PathState path = (PathTracer::PathState) 0;
-		path.Throughput = 1.0f.xxx;
+		const GBufferData gBuffer = primarySurface.GBuffer;
+		const float3 viewDirection = SurfaceViewDirectionOrNormal(primarySurface);
+		RayTracingPathSurface
+		    surface = BuildPrimaryRayTracingPathSurface(primarySurface.PositionWorld, gBuffer.NormalWorld, viewDirection, gBuffer.BaseColor, gBuffer.Roughness, gBuffer.Metallic, gBuffer.DielectricF0);
+		float3 throughput = 1.0f.xxx;
 		float3 diffuseThroughput = 0.0f.xxx;
 		float3 specularThroughput = 0.0f.xxx;
 
 		[loop]
-		for (uint bounceIndex = 0u; bounceIndex < bounceCount; ++bounceIndex)
+		for (uint bounceIndex = 0u; bounceIndex < RestirIndirectBounceCount; ++bounceIndex)
 		{
 			const PathSampling::RandomSamples randomSamples = PathSampling::GenerateRandomSamples(pixelCoord, bounceIndex, sampleIndex, randomFrameIndex);
 			const bool bEvaluateDiffuse = bounceIndex != 0u || bEvaluatePrimaryDiffuse;
@@ -158,35 +51,55 @@ namespace PathLighting
 				break;
 			}
 
-			AdvanceThroughput(path, sample, bounceIndex, bEvaluatePrimaryDiffuse, bEvaluatePrimarySpecular, diffuseThroughput, specularThroughput);
+			const float3 bounceThroughput = sample.DiffuseThroughput + sample.SpecularThroughput;
+			throughput *= bounceThroughput;
 
-			const bool bRouletteTerminated = !SurvivesRoulette(path, randomSamples.Roulette, bounceIndex, bEvaluatePrimaryDiffuse, bEvaluatePrimarySpecular, diffuseThroughput, specularThroughput);
+			const float survivalProbability = PathSampling::RussianRouletteSurvivalProbability(throughput, bounceIndex);
+			if (survivalProbability <= 0.0f || randomSamples.Roulette > survivalProbability)
+			{
+				break;
+			}
+			throughput = ReweightSurvivingPath(throughput, survivalProbability);
 
-			if (bRouletteTerminated)
+			const RayDesc ray = RayEndpoints::Continuation(surface.PositionWorld, surface.GeometricNormalWorld, surface.PositionError, sample.DirectionWorld);
+			const RayTracingTraceResult trace = TraceSceneRay(SceneTlas, ray, RAY_FLAG_CULL_BACK_FACING_TRIANGLES, 0xFFu);
+			const bool bEvaluatePreviousPosition = false;
+			const RayTracingHitSurfaceData hitSurface = ReconstructRayTracingHitSurface(trace, bEvaluatePreviousPosition);
+
+			float3 incidentRadiance = 0.0f.xxx;
+			if (hitSurface.bValid)
+			{
+				incidentRadiance = ShadeRayTracingHitIncidentRadiance(hitSurface, sample.DirectionWorld, sampleIndex, bounceIndex, randomFrameIndex);
+				if (bounceIndex == 0u)
+				{
+					result.bFirstRayHit = true;
+					result.FirstHitPositionWorld = hitSurface.PositionWorld;
+				}
+			}
+			else if (trace.Hit == 0u)
+			{
+				incidentRadiance = SampleSkyRadiance(SkyTexture, SamplerLinearNoMipWrapClampClamp, sample.DirectionWorld);
+			}
+
+			if (bEvaluatePrimaryDiffuse)
+			{
+				diffuseThroughput = bounceIndex == 0u ? sample.DiffuseThroughput : diffuseThroughput * bounceThroughput;
+				diffuseThroughput = ReweightSurvivingPath(diffuseThroughput, survivalProbability);
+				result.DiffuseContribution += diffuseThroughput * incidentRadiance;
+			}
+			if (bEvaluatePrimarySpecular)
+			{
+				specularThroughput = bounceIndex == 0u ? sample.SpecularThroughput : specularThroughput * bounceThroughput;
+				specularThroughput = ReweightSurvivingPath(specularThroughput, survivalProbability);
+				result.SpecularContribution += specularThroughput * incidentRadiance;
+			}
+
+			if (!hitSurface.bValid)
 			{
 				break;
 			}
 
-			float3 rayOriginWorld = 0.0f.xxx;
-			const RayTracingTraceResult trace = TraceSurfaceRay(sceneTlas, surface, path.DirectionWorld, rayOriginWorld);
-			path.OriginWorld = rayOriginWorld;
-			RayTracingHitSurfaceData hitSurface;
-
-			const PathSample::LightingResult
-			    lighting = ResolveLighting(sceneTlas, trace, sample.DirectionWorld, skyTexture, skySampler, sampleIndex, bounceIndex, randomFrameIndex, bTraceSecondaryShadows, hitSurface);
-
-			AccumulateLighting(result, diffuseThroughput, specularThroughput, lighting.IncidentRadiance, bEvaluatePrimaryDiffuse, bEvaluatePrimarySpecular);
-
-			if (bounceIndex == 0u)
-			{
-				result.FirstLighting = lighting;
-			}
-			if (!lighting.bHit)
-			{
-				break;
-			}
-
-			surface = BuildHitRayTracingPathSurface(hitSurface, path.DirectionWorld);
+			surface = BuildHitRayTracingPathSurface(hitSurface, sample.DirectionWorld);
 		}
 
 		return result;

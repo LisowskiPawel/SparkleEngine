@@ -22,7 +22,7 @@ public:
 	std::uint32_t GetOrAddTextureIndex(RhiResourceViewHandle textureView);
 	void BuildBindingSet(RenderHardwareInterface& renderHardwareInterface);
 
-	RhiDescriptorTableBinding GetTableBinding() const noexcept;
+	RhiDescriptorTableHandle GetTableBinding() const noexcept;
 
 	std::uint32_t GetTextureCount() const noexcept { return static_cast<std::uint32_t>(m_textureViews.size()); }
 

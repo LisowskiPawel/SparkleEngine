@@ -23,10 +23,9 @@ namespace PathSampling
 		const uint2 key = uint2(bounceIndex, 0x4C495450u);
 		const uint4 words = CommonRandom::Philox4x32(counter, key);
 
-		RandomSamples result;
-		result.Lobe = CommonRandom::OpenUnitInterval(words.x);
-		result.Direction = float2(CommonRandom::OpenUnitInterval(words.y), CommonRandom::OpenUnitInterval(words.z));
-		result.Roulette = CommonRandom::OpenUnitInterval(words.w);
+		const float lobe = CommonRandom::OpenUnitInterval(words.x);
+		const float2 direction = float2(CommonRandom::OpenUnitInterval(words.y), CommonRandom::OpenUnitInterval(words.z));
+		const RandomSamples result = {lobe, direction, CommonRandom::OpenUnitInterval(words.w)};
 		return result;
 	}
 
@@ -45,16 +44,11 @@ namespace PathSampling
 		PathBsdf::LobeMasses masses;
 		masses.Diffuse = diffuseMass;
 		masses.Specular = 1.0f - diffuseMass;
-		masses.Count = (masses.Diffuse > 0.0f ? 1u : 0u) + (masses.Specular > 0.0f ? 1u : 0u);
+
 		masses.bSpecularDelta = surface.Roughness == 0.0f;
 
-		uint selectedLobe = PathSample::LobeSpecular;
-		if (randomSamples.Lobe < diffuseMass)
-		{
-			selectedLobe = PathSample::LobeDiffuse;
-		}
-
-		return PathBsdf::Sample(surface, masses, selectedLobe, randomSamples.Direction, bEvaluateDiffuse, bEvaluateSpecular);
+		const bool bSampleDiffuse = randomSamples.Lobe < diffuseMass;
+		return PathBsdf::Sample(surface, masses, bSampleDiffuse, randomSamples.Direction, bEvaluateDiffuse, bEvaluateSpecular);
 	}
 
 	float RussianRouletteSurvivalProbability(float3 throughput, uint bounceIndex)

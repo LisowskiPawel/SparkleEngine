@@ -1,6 +1,4 @@
-set(streamline_sources ${sources})
-list(FILTER streamline_sources INCLUDE REGEX "/Private/(Upscaling/NvidiaDlss|RayReconstruction/NvidiaDlssRayReconstruction|Streamline)/")
-list(REMOVE_ITEM sources ${streamline_sources})
+sparkle_take_module_sources(sources streamline_sources "/Private/(Upscaling/NvidiaDlss|RayReconstruction/NvidiaDlssRayReconstruction|Streamline)/")
 add_library(StreamlineProviders STATIC ${streamline_sources})
 sparkle_configure_native_target(StreamlineProviders)
 target_include_directories(StreamlineProviders PUBLIC Private PRIVATE Public .. ../Core/Public/Diagnostics)

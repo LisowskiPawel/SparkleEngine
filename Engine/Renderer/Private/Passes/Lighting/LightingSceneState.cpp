@@ -81,7 +81,7 @@ static std::uint64_t HashMaterialState(const PreparedRenderScene& scene) noexcep
 	materials = LightingStateHash::AppendBool(materials, CVarEmissiveEnabled.Get());
 	const std::uint64_t materialContentHash = scene.materialGeneration ? scene.materialGeneration->GetMaterialContentHash() : 0u;
 	materials = Hash::ContinueFnv1a64Value(materials, materialContentHash);
-	materials = Hash::ContinueFnv1a64Value(materials, scene.materialTextureTable.Binding.Table.Value);
+	materials = Hash::ContinueFnv1a64Value(materials, scene.materialTextureTable.Binding.Value);
 	materials = Hash::ContinueFnv1a64Value(materials, scene.materialTextureTable.DescriptorCount);
 	materials = Hash::ContinueFnv1a64Value(materials, scene.materialTextureTable.Generation);
 	return Hash::FinalizeFnv1a64(materials);

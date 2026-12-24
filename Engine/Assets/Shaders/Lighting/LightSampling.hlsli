@@ -11,8 +11,6 @@ namespace LightSampling
 	static const uint LightTypePoint = 1u;
 	static const uint LightTypeSpot = 2u;
 	static const uint LightTypeRect = 3u;
-	static const uint LightTypeInvalid = 0xFFFFFFFFu;
-	static const uint LightIndexInvalid = 0xFFFFFFFFu;
 
 	struct DirectLightSample
 	{
@@ -21,38 +19,15 @@ namespace LightSampling
 		float Distance;
 		float3 IncidentRadiance;
 		float PdfW;
-		float LightSelectionPdf;
 		bool bIsDirectional;
 	};
 
-	DirectLightSample InvalidDirectLightSample()
-	{
-		DirectLightSample result;
-		result.bValid = false;
-		result.DirectionWorld = 0.0f.xxx;
-		result.Distance = 0.0f;
-		result.IncidentRadiance = 0.0f.xxx;
-		result.PdfW = 0.0f;
-		result.LightSelectionPdf = 1.0f;
-		result.bIsDirectional = false;
-		return result;
-	}
-
 	DirectLightSample PunctualDirectLightSample(float3 directionWorld, float3 incidentRadiance, float distanceToLight, bool bIsDirectional)
 	{
-		DirectLightSample result = InvalidDirectLightSample();
-		result.bValid = any(incidentRadiance > 0.0f.xxx);
-		result.DirectionWorld = SafeNormalize(directionWorld);
-		result.Distance = distanceToLight;
-		result.IncidentRadiance = max(incidentRadiance, 0.0f.xxx);
-		result.PdfW = 1.0f;
-		result.bIsDirectional = bIsDirectional;
-		return result;
-	}
-
-	float AreaPdfToSolidAnglePdf(float pdfA, float distanceToLight, float cosLight)
-	{
-		return pdfA * distanceToLight * distanceToLight / max(abs(cosLight), 1.0e-4f);
+		const bool bEmitting = any(incidentRadiance > 0.0f.xxx);
+		const float3 radiance = max(incidentRadiance, 0.0f.xxx);
+		const DirectLightSample sample = {bEmitting, SafeNormalize(directionWorld), distanceToLight, radiance, 1.0f, bIsDirectional};
+		return sample;
 	}
 
 	DirectLightSample AreaDirectLightSample(float3 positionWorld, float3 samplePositionWorld, float3 emitterNormalWorld, float3 emittedRadiance, float pdfA, float rangeCutoff)
@@ -61,7 +36,7 @@ namespace LightSampling
 		const float distanceToLight = length(surfaceToLight);
 		if (distanceToLight <= 1.0e-4f || pdfA <= 0.0f || rangeCutoff <= 0.0f)
 		{
-			return InvalidDirectLightSample();
+			return (DirectLightSample) 0;
 		}
 
 		const float3 directionWorld = surfaceToLight / distanceToLight;
@@ -69,22 +44,19 @@ namespace LightSampling
 		const float cosLight = dot(normalWorld, -directionWorld);
 		if (cosLight <= 1.0e-4f)
 		{
-			return InvalidDirectLightSample();
+			return (DirectLightSample) 0;
 		}
 
-		const float pdfW = AreaPdfToSolidAnglePdf(pdfA, distanceToLight, cosLight);
+		const float pdfW = pdfA * distanceToLight * distanceToLight / cosLight;
 		if (pdfW <= 1.0e-4f)
 		{
-			return InvalidDirectLightSample();
+			return (DirectLightSample) 0;
 		}
 
-		DirectLightSample result = InvalidDirectLightSample();
-		result.bValid = any(emittedRadiance > 0.0f.xxx);
-		result.DirectionWorld = directionWorld;
-		result.Distance = distanceToLight;
-		result.IncidentRadiance = max(emittedRadiance, 0.0f.xxx) * rangeCutoff;
-		result.PdfW = pdfW;
-		return result;
+		const bool bEmitting = any(emittedRadiance > 0.0f.xxx);
+		const float3 radiance = max(emittedRadiance, 0.0f.xxx) * rangeCutoff;
+		const DirectLightSample sample = {bEmitting, directionWorld, distanceToLight, radiance, pdfW, false};
+		return sample;
 	}
 
 	float3 PhotometricRgbToRadiometric(float3 color, float quantity)

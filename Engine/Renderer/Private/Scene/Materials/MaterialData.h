@@ -11,6 +11,7 @@ struct MaterialGpuHandle final
 	std::uint64_t Generation = 0u;
 
 	explicit operator bool() const noexcept { return Index != UINT32_MAX && Generation != 0u; }
+
 	bool operator==(const MaterialGpuHandle&) const noexcept = default;
 };
 
@@ -19,5 +20,5 @@ struct MaterialData
 	MaterialGpuHandle gpuHandle = {};
 	AlphaMode alphaMode = AlphaMode::Opaque;
 	bool bDoubleSided = false;
-	RhiDescriptorTableBinding rasterTextureTable = {};
+	RhiDescriptorTableHandle rasterTextureTable = {};
 };

@@ -13,7 +13,7 @@
 
 struct PassParameterDescriptorTableBindingData
 {
-	RhiDescriptorTableBinding Table = {};
+	RhiDescriptorTableHandle Table = {};
 	RhiGpuDescriptorHandle GpuHandle = {};
 
 	bool IsBound() const noexcept { return static_cast<bool>(Table) || static_cast<bool>(GpuHandle); }
@@ -29,12 +29,7 @@ struct UnboundGraphParameter final
 {
 };
 
-using PassParameterBindingValue = std::variant<
-    std::monostate,
-    UnboundGraphParameter,
-    FrameGraphResourceHandle,
-    PassParameterDescriptorTableBindingData,
-    PassParameterUniformBindingData>;
+using PassParameterBindingValue = std::variant<std::monostate, UnboundGraphParameter, FrameGraphResourceHandle, PassParameterDescriptorTableBindingData, PassParameterUniformBindingData>;
 
 struct SPARKLE_RENDERER_API PassParameterBinding
 {
@@ -45,7 +40,6 @@ struct SPARKLE_RENDERER_API PassParameterBinding
 	const FrameGraphResourceHandle* AsResource() const noexcept { return std::get_if<FrameGraphResourceHandle>(&m_value); }
 
 	const PassParameterDescriptorTableBindingData* AsDescriptorTableData() const noexcept { return std::get_if<PassParameterDescriptorTableBindingData>(&m_value); }
-
 
 	const PassParameterUniformBindingData* AsUniformData() const noexcept { return std::get_if<PassParameterUniformBindingData>(&m_value); }
 
@@ -65,12 +59,11 @@ public:
 
 	const PassParameterLayout& GetLayout() const noexcept { return m_layout; }
 
-
 	const PassParameterBinding* FindBinding(std::string_view name) const noexcept;
 	const PassParameterBinding* GetBinding(std::uint32_t index) const noexcept;
 
 	bool SetResource(std::uint32_t index, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain);
-	bool SetShaderResourceView(std::uint32_t index, RhiDescriptorTableBinding descriptorTable);
+	bool SetShaderResourceView(std::uint32_t index, RhiDescriptorTableHandle descriptorTable);
 	bool SetShaderResourceView(std::uint32_t index, RhiGpuDescriptorHandle descriptorTable);
 
 	template <typename T> bool SetUniformDataReference(std::uint32_t index, const T& value)

@@ -2,11 +2,8 @@
 
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 
-#include <cstdint>
-
 class RenderBindingLayout;
 class RenderPipeline;
-class RayTracingPipeline;
 
 struct RasterPassRuntime
 {
@@ -18,11 +15,4 @@ struct ComputePassPipelineRuntime
 {
 	const RenderBindingLayout& BindingLayout;
 	const RenderPipeline& Pipeline;
-};
-
-struct RayTracingPassPipelineRuntime
-{
-	const RenderBindingLayout& BindingLayout;
-	const RayTracingPipeline& Pipeline;
-	std::uint64_t Generation = 0;
 };

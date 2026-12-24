@@ -7,6 +7,7 @@
 #include <charconv>
 #include <format>
 #include <ostream>
+#include <ranges>
 #include <type_traits>
 
 namespace LevelParsing
@@ -18,20 +19,20 @@ namespace LevelParsing
 	};
 
 	static const std::array kLightTypes{
-		LevelLightType{"DirectionalLight", SceneDirectionalLightDesc{}},
-		LevelLightType{"PointLight", PointLightDesc{}},
-		LevelLightType{"SpotLight", SpotLightDesc{}},
-		LevelLightType{"RectLight", RectLightDesc{}},
+	    LevelLightType{"DirectionalLight", SceneDirectionalLightDesc{}},
+	    LevelLightType{"PointLight", PointLightDesc{}},
+	    LevelLightType{"SpotLight", SpotLightDesc{}},
+	    LevelLightType{"RectLight", RectLightDesc{}},
 	};
 
 	static SceneLightDesc& ResolveLight(std::vector<SceneLightDesc>& lights, const SceneLightPayload& defaults, std::size_t index)
 	{
-		for (auto& light : lights)
+		const auto sameKind = [&defaults](const SceneLightDesc& light)
 		{
-			if (light.payload.index() != defaults.index())
-			{
-				continue;
-			}
+			return light.payload.index() == defaults.index();
+		};
+		for (auto& light : lights | std::views::filter(sameKind))
+		{
 			if (index == 0)
 			{
 				return light;
@@ -52,41 +53,41 @@ namespace LevelParsing
 		visit("Color", light.common.color);
 		visit("Visible", light.common.bVisible);
 		std::visit(
-			[&](auto& value)
-			{
-				using Payload = std::remove_cvref_t<decltype(value)>;
-				if constexpr (std::is_same_v<Payload, SceneDirectionalLightDesc>)
-				{
-					visit("IlluminanceLux", value.illuminance);
-					visit("Direction", value.direction);
-					visit("AngularSizeRadians", value.angularSizeRadians);
-				}
-				if constexpr (std::is_same_v<Payload, PointLightDesc> || std::is_same_v<Payload, SpotLightDesc>)
-				{
-					visit("LuminousIntensityCandela", value.falloff.luminousIntensity);
-					if constexpr (std::is_same_v<Payload, SpotLightDesc>)
-					{
-						visit("Direction", value.direction);
-					}
-					visit("Range", value.falloff.range);
-					visit("Radius", value.falloff.radius);
-					visit("DistanceAttenuationCoefficients", value.falloff.distanceAttenuationCoefficients);
-					if constexpr (std::is_same_v<Payload, SpotLightDesc>)
-					{
-						visit("InnerAngleRadians", value.innerAngleRadians);
-						visit("OuterAngleRadians", value.outerAngleRadians);
-					}
-				}
-				if constexpr (std::is_same_v<Payload, RectLightDesc>)
-				{
-					visit("LuminanceCdPerM2", value.luminance);
-					visit("Direction", value.direction);
-					visit("Tangent", value.tangent);
-					visit("Width", value.width);
-					visit("Height", value.height);
-				}
-			},
-			light.payload);
+		    [&](auto& value)
+		    {
+			    using Payload = std::remove_cvref_t<decltype(value)>;
+			    if constexpr (std::is_same_v<Payload, SceneDirectionalLightDesc>)
+			    {
+				    visit("IlluminanceLux", value.illuminance);
+				    visit("Direction", value.direction);
+				    visit("AngularSizeRadians", value.angularSizeRadians);
+			    }
+			    if constexpr (std::is_same_v<Payload, PointLightDesc> || std::is_same_v<Payload, SpotLightDesc>)
+			    {
+				    visit("LuminousIntensityCandela", value.falloff.luminousIntensity);
+				    if constexpr (std::is_same_v<Payload, SpotLightDesc>)
+				    {
+					    visit("Direction", value.direction);
+				    }
+				    visit("Range", value.falloff.range);
+				    visit("Radius", value.falloff.radius);
+				    visit("DistanceAttenuationCoefficients", value.falloff.distanceAttenuationCoefficients);
+				    if constexpr (std::is_same_v<Payload, SpotLightDesc>)
+				    {
+					    visit("InnerAngleRadians", value.innerAngleRadians);
+					    visit("OuterAngleRadians", value.outerAngleRadians);
+				    }
+			    }
+			    if constexpr (std::is_same_v<Payload, RectLightDesc>)
+			    {
+				    visit("LuminanceCdPerM2", value.luminance);
+				    visit("Direction", value.direction);
+				    visit("Tangent", value.tangent);
+				    visit("Width", value.width);
+				    visit("Height", value.height);
+			    }
+		    },
+		    light.payload);
 		visit("CastShadow", light.common.bCastShadow);
 	}
 
