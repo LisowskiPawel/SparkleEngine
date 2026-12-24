@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Pipeline/GraphicsPipelineMaterialization.h"
 #include "FrameGraph/FrameGraphAttachment.h"
 
 #include <array>
@@ -12,5 +11,4 @@ struct FrameGraphRasterPass final
 	std::uint32_t ColorCount = 0;
 	FrameGraphAttachmentBinding DepthStencil = {};
 	bool bHasDepthStencil = false;
-	GraphicsAttachmentSignature Compatibility = {};
 };

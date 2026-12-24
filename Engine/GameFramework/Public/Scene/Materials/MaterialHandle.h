@@ -14,12 +14,10 @@ struct MaterialHandle
 	constexpr MaterialHandle() noexcept = default;
 
 	explicit constexpr MaterialHandle(std::uint32_t slot, std::uint32_t resourceGeneration = 0) noexcept :
-	    index(slot),
-	    generation(resourceGeneration)
+		index(slot),
+		generation(resourceGeneration)
 	{
 	}
-
-	static constexpr MaterialHandle Invalid() noexcept { return MaterialHandle{}; }
 
 	constexpr bool IsValid() const noexcept { return index != INVALID_INDEX; }
 

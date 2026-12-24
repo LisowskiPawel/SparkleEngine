@@ -15,9 +15,10 @@ public:
 	ScopedGpuScope BeginPassGpuScope() noexcept;
 	ScopedGpuScope BeginGpuScope(std::string_view label) noexcept;
 
+	static bool EmitsDetailedMarkers(const RenderCommandList& commands) noexcept;
+
 private:
 	static RhiDiagnosticLabelColor GetPassEventColor(EFrameGraphPassKind passKind) noexcept;
-	std::string FormatEventScopeLabel(std::string_view label) const;
 
 	RenderCommandList& m_commands;
 	// The compiled plan owns the label until recording has joined.

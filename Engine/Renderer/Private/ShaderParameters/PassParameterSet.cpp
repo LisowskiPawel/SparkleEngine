@@ -2,140 +2,63 @@
 
 #include "ShaderParameters/PassParameterSet.h"
 #include "Core/Public/Diagnostics/Logger.h"
-#include "Core/Public/Diagnostics/Verify.h"
+
+#include <algorithm>
+#include <format>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_passParameterSetLogger, "Renderer.PassParameters");
 
 PassParameterSet::PassParameterSet(const PassParameterLayout& layout) :
-    m_layout(layout),
-    m_bindings(layout.GetParameterCount())
+	m_layout(layout),
+	m_bindings(layout.GetParameterCount())
 {
 }
 
 void PassParameterSet::ClearBindings() noexcept
 {
-	for (PassParameterBinding& binding : m_bindings)
-	{
-		binding.m_value.emplace<std::monostate>();
-	}
+	std::ranges::fill(m_bindings, PassParameterBinding{});
 }
 
 const PassParameterBinding* PassParameterSet::FindBinding(std::string_view name) const noexcept
 {
 	const auto* parameter = m_layout.FindParameter(name);
-	return parameter ? GetBinding(static_cast<std::uint32_t>(parameter - m_layout.GetParameters().data())) : nullptr;
+	return parameter ? &m_bindings[static_cast<std::size_t>(parameter - m_layout.GetParameters().data())] : nullptr;
 }
 
-const PassParameterBinding* PassParameterSet::GetBinding(std::uint32_t index) const noexcept
+void PassParameterSet::SetResource(std::uint32_t index, FrameGraphResourceHandle handle)
 {
-	return index < m_bindings.size() ? &m_bindings[index] : nullptr;
-}
-
-bool PassParameterSet::SetResource(std::uint32_t index, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain)
-{
-	const PassParameterDesc* parameter = GetParameter(index);
-	if (parameter == nullptr || parameter->ResourceDomain != domain)
+	if (handle.IsValid())
 	{
-		return false;
+		m_bindings[index] = handle;
 	}
-
-	if (parameter->ArrayCount != 1u || !handle.IsValid())
-	{
-		m_bindings[index].m_value.emplace<UnboundGraphParameter>();
-		return false;
-	}
-
-	m_bindings[index].m_value = handle;
-	return true;
 }
 
-bool PassParameterSet::SetShaderResourceView(std::uint32_t index, RhiDescriptorTableHandle descriptorTable)
+void PassParameterSet::SetShaderResourceView(std::uint32_t index, PassParameterDescriptorTableBindingData view)
 {
-	return SetReadOnlyDescriptorTable(index, {.Table = descriptorTable});
+	if (view.IsBound())
+	{
+		m_bindings[index] = view;
+	}
 }
 
-bool PassParameterSet::SetShaderResourceView(std::uint32_t index, RhiGpuDescriptorHandle descriptorTable)
+void PassParameterSet::SetUniformData(std::uint32_t index, const void* data, std::uint32_t sizeInBytes)
 {
-	return SetReadOnlyDescriptorTable(index, {.GpuHandle = descriptorTable});
+	if (data)
+	{
+		m_bindings[index] = PassParameterUniformBindingData{.Data = data, .SizeInBytes = sizeInBytes};
+	}
 }
 
-bool PassParameterSet::SetUniformDataBytes(std::uint32_t index, const void* data, std::uint32_t sizeInBytes)
+[[noreturn]] void PassParameterSet::ReportMissingBindings() const noexcept
 {
-	const PassParameterDesc* parameter = GetParameter(index);
-	if (parameter == nullptr || parameter->ResourceDomain != ShaderParameterResourceDomain::Uniform)
+	std::string missing;
+	for (std::size_t index = 0; index < m_bindings.size(); ++index)
 	{
-		return false;
-	}
-
-	if (data == nullptr || sizeInBytes == 0 || parameter->ValueSizeInBytes != sizeInBytes)
-	{
-		return false;
-	}
-
-	m_bindings[index].m_value = PassParameterUniformBindingData{.Data = data, .SizeInBytes = sizeInBytes};
-	return true;
-}
-
-bool PassParameterSet::HasAllRequiredBindings() const noexcept
-{
-	if (m_bindings.size() != m_layout.GetParameterCount())
-	{
-		return false;
-	}
-
-	for (const PassParameterBinding& binding : m_bindings)
-	{
-		if (!binding.IsBound())
+		if (std::holds_alternative<std::monostate>(m_bindings[index]))
 		{
-			return false;
+			missing += missing.empty() ? "" : ", ";
+			missing += m_layout.GetParameters()[index].Name;
 		}
 	}
-
-	return true;
-}
-
-[[noreturn]] void PassParameterSet::ReportInvalidBindings(const char* passName) const noexcept
-{
-	std::string message = "Shader pass '";
-	message += passName != nullptr ? passName : "<unnamed>";
-	message += "' has invalid parameters: ";
-	const std::vector<PassParameterDesc>& parameters = m_layout.GetParameters();
-	bool bFoundMissingBinding = false;
-	for (std::size_t index = 0; index < parameters.size() && index < m_bindings.size(); ++index)
-	{
-		if (!m_bindings[index].IsBound())
-		{
-			message += bFoundMissingBinding ? ", " : "missing bindings ";
-			message += parameters[index].Name;
-			bFoundMissingBinding = true;
-		}
-	}
-	if (!bFoundMissingBinding)
-	{
-		message += "incomplete bindings";
-	}
-	message += ".";
-	Diagnostics::Fatal(g_passParameterSetLogger, __FILE__, __LINE__, message);
-}
-
-const PassParameterDesc* PassParameterSet::GetParameter(std::uint32_t index) const noexcept
-{
-	const auto& parameters = m_layout.GetParameters();
-	return index < parameters.size() ? &parameters[index] : nullptr;
-}
-
-bool PassParameterSet::SetReadOnlyDescriptorTable(std::uint32_t index, PassParameterDescriptorTableBindingData binding)
-{
-	const PassParameterDesc* parameter = GetParameter(index);
-	if (parameter == nullptr || !binding.IsBound())
-	{
-		return false;
-	}
-	if (parameter->Kind != ShaderParameterSemanticKind::ReadTexture && parameter->Kind != ShaderParameterSemanticKind::ReadBuffer)
-	{
-		return false;
-	}
-
-	m_bindings[index].m_value = binding;
-	return true;
+	Diagnostics::Fatal(g_passParameterSetLogger, __FILE__, __LINE__, std::format("Shader pass '{}' has missing bindings: {}.", m_layout.GetDebugName(), missing));
 }

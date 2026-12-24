@@ -1,56 +1,42 @@
 #include "Core/Public/Files/MappedFile.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Windows/WindowsHandle.h"
-
-#include <Windows.h>
+#include "Windows/WindowsError.h"
 
 #include <format>
-#include <string_view>
-#include <system_error>
 
 namespace Files
 {
-	[[noreturn]] static void ThrowFileError(const std::filesystem::path& path, std::string_view operation, DWORD error)
-	{
-		const auto reason = std::system_category().message(static_cast<int>(error));
-		throw Diagnostics::Error(std::format("Could not {} file '{}': {}", operation, Strings::ToNarrow(path.native()), reason));
-	}
-
 	MappedFile::MappedFile(const std::filesystem::path& path, std::size_t maximumBytes)
 	{
+		const auto operation = std::format("Could not read file '{}'", Strings::ToNarrow(path.native()));
 		auto file = Windows::OwnHandle(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
-		if (!file)
-		{
-			ThrowFileError(path, "open", GetLastError());
-		}
+		Windows::Require(file != nullptr, operation);
 		LARGE_INTEGER size{};
-		if (!GetFileSizeEx(file.get(), &size))
+		Windows::Require(GetFileSizeEx(file.get(), &size) != FALSE, operation);
+		m_size = static_cast<std::size_t>(size.QuadPart);
+		if (m_size > maximumBytes)
 		{
-			ThrowFileError(path, "size", GetLastError());
-		}
-		if (size.QuadPart <= 0 || static_cast<std::uint64_t>(size.QuadPart) > maximumBytes)
-		{
-			throw Diagnostics::Error(std::format("File '{}' is empty or exceeds the mapped read limit.", Strings::ToNarrow(path.native())));
+			throw Diagnostics::Error(std::format("{}: {} bytes exceed the read limit of {}.", operation, m_size, maximumBytes));
 		}
 
-		const Windows::Handle mappedHandle(CreateFileMappingW(file.get(), nullptr, PAGE_READONLY, 0, 0, nullptr));
-		if (!mappedHandle)
+		// Windows rejects a mapping of an empty file.
+		if (m_size != 0)
 		{
-			ThrowFileError(path, "map", GetLastError());
+			const Windows::Handle mapping(CreateFileMappingW(file.get(), nullptr, PAGE_READONLY, 0, 0, nullptr));
+			Windows::Require(mapping != nullptr, operation);
+			m_data = MapViewOfFile(mapping.get(), FILE_MAP_READ, 0, 0, 0);
+			Windows::Require(m_data != nullptr, operation);
 		}
-		m_data = MapViewOfFile(mappedHandle.get(), FILE_MAP_READ, 0, 0, 0);
-		if (m_data == nullptr)
-		{
-			ThrowFileError(path, "map", GetLastError());
-		}
-		m_size = static_cast<std::size_t>(size.QuadPart);
 		m_file = file.release();
 	}
 
 	MappedFile::~MappedFile() noexcept
 	{
-		UnmapViewOfFile(m_data);
+		if (m_data != nullptr)
+		{
+			UnmapViewOfFile(m_data);
+		}
 		CloseHandle(m_file);
 	}
 }

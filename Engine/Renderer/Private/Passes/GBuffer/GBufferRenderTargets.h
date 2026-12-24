@@ -3,7 +3,7 @@
 #include "Renderer/Public/Settings/EngineRenderingRayTracingTypes.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 struct RenderFrameGraphResources;
 
-void CreateGBufferRenderTargets(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent, GBufferAlgorithm algorithm, RenderFrameGraphResources& resources);
+void CreateGBufferRenderTargets(FrameGraph& graph, RenderViewportExtent sceneExtent, GBufferAlgorithm algorithm, RenderFrameGraphResources& resources);

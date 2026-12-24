@@ -41,7 +41,7 @@ namespace LevelParsing
 	static Assets::CookedAssetId ParseObjectAssetId(std::string_view text, std::string_view field)
 	{
 		Assets::CookedAssetId id;
-		if (text.size() != 16 || !Formatting::TryParseHexUInt64(text, id))
+		if (!Formatting::TryParseHexUInt64(text, id))
 		{
 			throw Diagnostics::Error("Invalid scene object " + std::string(field) + " identity.");
 		}

@@ -2,7 +2,7 @@
 
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 struct RenderFrameGraphResources;
 
-void AddLightingCompositePass(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);
+void AddLightingCompositePass(FrameGraph& graph, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);

@@ -2,7 +2,6 @@
 
 #include "Core/Public/CoreAPI.h"
 
-#include <cstddef>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -15,7 +14,7 @@ namespace Json
 	class InputAdmission final
 	{
 	public:
-		SPARKLE_CORE_API explicit InputAdmission(std::string_view input, std::size_t maximumBytes);
+		SPARKLE_CORE_API explicit InputAdmission(std::string_view input);
 
 		template <typename TEvent> void ReadEvent(int depth, TEvent event)
 		{
@@ -38,5 +37,4 @@ namespace Json
 
 		std::vector<std::unordered_set<std::string>> m_keys;
 	};
-
 }

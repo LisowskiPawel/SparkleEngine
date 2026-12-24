@@ -35,18 +35,17 @@ namespace ECS
 	{
 	public:
 		GameWorldState(
-		    const LevelDesc& level,
-		    Assets::CookedSceneManifest&& manifest,
-		    Assets::SceneLoadPackage&& package,
-		    Assets::CookedAssetAllocationBudget& budget,
-		    std::uint32_t sceneIdentity,
-		    std::stop_token stop);
+			const LevelDesc& level,
+			Assets::CookedSceneManifest&& manifest,
+			Assets::SceneLoadPackage&& package,
+			Assets::CookedAssetAllocationBudget& budget,
+			std::uint32_t sceneIdentity,
+			std::stop_token stop);
 
 		LevelDesc CaptureLevelSave(const LevelDesc& document) const;
 		bool ApplyEdit(WorldEditPayload payload);
 		bool ExecuteSystems(enki::TaskScheduler* scheduler, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
 		WorldReadView AcquireReadView(std::uint64_t generation);
-		static WorldReadView AcquireEmptyReadView(std::uint64_t generation) noexcept;
 
 	private:
 		friend class RenderFrameSubmissionExtractor;

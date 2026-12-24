@@ -1,8 +1,8 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 
-void AddLinearUpscalePass(FrameGraphBuilder& builder, FrameGraphTextureHandle inputColor, FrameGraphTextureHandle outputColor, RenderViewportExtent outputExtent);
+void AddLinearUpscalePass(FrameGraph& graph, FrameGraphTextureHandle inputColor, FrameGraphTextureHandle outputColor, RenderViewportExtent outputExtent);

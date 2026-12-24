@@ -1,13 +1,11 @@
 #pragma once
 
-#include "../../../RHI/Public/Descriptors/RhiDescriptorHandles.h"
-#include "../../../RHI/Public/ShaderParameters/PassParameterLayout.h"
-#include "../FrameGraph/FrameGraphResourceHandle.h"
-#include "Renderer/Public/RendererAPI.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
+#include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
+#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
 
 #include <cstdint>
 #include <string_view>
-#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -25,31 +23,10 @@ struct PassParameterUniformBindingData
 	std::uint32_t SizeInBytes = 0;
 };
 
-struct UnboundGraphParameter final
-{
-};
+// Monostate marks a parameter that the pass has not bound.
+using PassParameterBinding = std::variant<std::monostate, FrameGraphResourceHandle, PassParameterDescriptorTableBindingData, PassParameterUniformBindingData>;
 
-using PassParameterBindingValue = std::variant<std::monostate, UnboundGraphParameter, FrameGraphResourceHandle, PassParameterDescriptorTableBindingData, PassParameterUniformBindingData>;
-
-struct SPARKLE_RENDERER_API PassParameterBinding
-{
-	bool IsBound() const noexcept { return !std::holds_alternative<std::monostate>(m_value) && !IsUnboundGraphParameter(); }
-
-	bool IsUnboundGraphParameter() const noexcept { return std::holds_alternative<UnboundGraphParameter>(m_value); }
-
-	const FrameGraphResourceHandle* AsResource() const noexcept { return std::get_if<FrameGraphResourceHandle>(&m_value); }
-
-	const PassParameterDescriptorTableBindingData* AsDescriptorTableData() const noexcept { return std::get_if<PassParameterDescriptorTableBindingData>(&m_value); }
-
-	const PassParameterUniformBindingData* AsUniformData() const noexcept { return std::get_if<PassParameterUniformBindingData>(&m_value); }
-
-private:
-	friend class PassParameterSet;
-
-	PassParameterBindingValue m_value;
-};
-
-class SPARKLE_RENDERER_API PassParameterSet final
+class PassParameterSet final
 {
 public:
 	explicit PassParameterSet(const PassParameterLayout& layout);
@@ -59,28 +36,16 @@ public:
 
 	const PassParameterLayout& GetLayout() const noexcept { return m_layout; }
 
+	const std::vector<PassParameterBinding>& GetBindings() const noexcept { return m_bindings; }
+
 	const PassParameterBinding* FindBinding(std::string_view name) const noexcept;
-	const PassParameterBinding* GetBinding(std::uint32_t index) const noexcept;
 
-	bool SetResource(std::uint32_t index, FrameGraphResourceHandle handle, ShaderParameterResourceDomain domain);
-	bool SetShaderResourceView(std::uint32_t index, RhiDescriptorTableHandle descriptorTable);
-	bool SetShaderResourceView(std::uint32_t index, RhiGpuDescriptorHandle descriptorTable);
-
-	template <typename T> bool SetUniformDataReference(std::uint32_t index, const T& value)
-	{
-		static_assert(std::is_trivially_copyable_v<T>, "Uniform data must be trivially copyable.");
-		static_assert(std::is_standard_layout_v<T>, "Uniform data must be standard layout.");
-
-		return SetUniformDataBytes(index, &value, static_cast<std::uint32_t>(sizeof(T)));
-	}
-
-	bool SetUniformDataBytes(std::uint32_t index, const void* data, std::uint32_t sizeInBytes);
-	bool HasAllRequiredBindings() const noexcept;
-	[[noreturn]] void ReportInvalidBindings(const char* passName) const noexcept;
+	void SetResource(std::uint32_t index, FrameGraphResourceHandle handle);
+	void SetShaderResourceView(std::uint32_t index, PassParameterDescriptorTableBindingData view);
+	void SetUniformData(std::uint32_t index, const void* data, std::uint32_t sizeInBytes);
+	[[noreturn]] void ReportMissingBindings() const noexcept;
 
 private:
-	const PassParameterDesc* GetParameter(std::uint32_t index) const noexcept;
-	bool SetReadOnlyDescriptorTable(std::uint32_t index, PassParameterDescriptorTableBindingData binding);
 	const PassParameterLayout& m_layout;
 	std::vector<PassParameterBinding> m_bindings;
 };

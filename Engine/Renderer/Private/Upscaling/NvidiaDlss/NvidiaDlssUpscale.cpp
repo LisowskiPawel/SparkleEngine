@@ -2,7 +2,7 @@
 #include "Upscaling/NvidiaDlss/NvidiaDlssUpscale.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "Providers/RendererImageProviderStack.h"
 #include "Streamline/StreamlineResourceInterop.h"
 #include "Streamline/StreamlineDlssProvider.h"
@@ -12,12 +12,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_upscalerPassLogger, "Renderer.UpscalerPass");
 
-void AddNvidiaDlssUpscalePass(
-	FrameGraphBuilder& builder,
-	RenderViewportExtent renderExtent,
-	RenderViewportExtent outputExtent,
-	RendererImageProviderStack& imageProviders,
-	const UpscalerPassResources& inputs)
+void AddNvidiaDlssUpscalePass(FrameGraph& graph, RenderViewportExtent renderExtent, RenderViewportExtent outputExtent, RendererImageProviderStack& imageProviders, const UpscalerPassResources& inputs)
 {
 	const RenderViewportExtent exposureExtent{1u, 1u};
 	const std::array textures{
@@ -42,7 +37,7 @@ void AddNvidiaDlssUpscalePass(
 		throw Diagnostics::Error("NVIDIA DLSS graph construction has no initialized upscaler provider.");
 	}
 
-	builder.AddPass(
+	graph.AddPass(
 		"Upscaler",
 		EFrameGraphPassKind::ExternalProvider,
 		[textures](PassResourceBuilder& resources) { DeclareStreamlineTextures(resources, textures); },

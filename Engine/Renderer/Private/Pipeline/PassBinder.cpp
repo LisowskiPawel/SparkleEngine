@@ -18,26 +18,22 @@ static void Require(bool bCondition, std::string_view message)
 	}
 }
 
-static void BindResourceTable(
-	RenderCommandList& commandList,
-	const FrameGraphResourceCommands& resources,
-	const CompiledBinding& binding,
-	const PassParameterBinding& parameter,
-	ERhiBindPoint domain)
+static void BindResourceTable(RenderCommandList& commandList, const FrameGraphResourceCommands& resources, const CompiledBinding& binding, const PassParameterBinding& parameter, ERhiBindPoint domain)
 {
-	if (const auto* descriptors = parameter.AsDescriptorTableData())
+	if (const auto* descriptors = std::get_if<PassParameterDescriptorTableBindingData>(&parameter))
 	{
 		if (descriptors->Table)
 		{
 			commandList.BindDescriptorTable(domain, binding.BindingIndex, descriptors->Table);
-			return;
 		}
-		Require(static_cast<bool>(descriptors->GpuHandle), "Pass resource binding references no GPU descriptor.");
-		commandList.BindDescriptorTable(domain, binding.BindingIndex, descriptors->GpuHandle);
+		else
+		{
+			commandList.BindDescriptorTable(domain, binding.BindingIndex, descriptors->GpuHandle);
+		}
 		return;
 	}
 
-	const auto* resource = parameter.AsResource();
+	const auto* resource = std::get_if<FrameGraphResourceHandle>(&parameter);
 	Require(resource != nullptr, "Pass resource binding has incompatible parameter data.");
 	const bool bReadWrite = binding.Type == CompiledBindingType::ReadWriteResourceTable;
 	const auto view = bReadWrite ? resources.ResolveUnorderedAccessView(*resource) : resources.ResolveShaderResourceView(*resource);
@@ -47,8 +43,8 @@ static void BindResourceTable(
 
 static void BindUniformData(RenderCommandList& commandList, const CompiledBinding& binding, const PassParameterBinding& parameter, ERhiBindPoint domain)
 {
-	const auto* uniform = parameter.AsUniformData();
-	Require(uniform != nullptr && uniform->Data != nullptr, "Uniform binding has incompatible parameter data.");
+	const auto* uniform = std::get_if<PassParameterUniformBindingData>(&parameter);
+	Require(uniform != nullptr, "Uniform binding has incompatible parameter data.");
 	if (binding.Type == CompiledBindingType::PushConstants)
 	{
 		const auto constantCount = uniform->SizeInBytes / static_cast<std::uint32_t>(sizeof(std::uint32_t));
@@ -61,11 +57,11 @@ static void BindUniformData(RenderCommandList& commandList, const CompiledBindin
 }
 
 static void BindCompiledPassParameter(
-	RenderCommandList& commandList,
-	const FrameGraphResourceCommands& resources,
-	const CompiledBinding& binding,
-	const PassParameterBinding& parameter,
-	ERhiBindPoint domain)
+    RenderCommandList& commandList,
+    const FrameGraphResourceCommands& resources,
+    const CompiledBinding& binding,
+    const PassParameterBinding& parameter,
+    ERhiBindPoint domain)
 {
 	switch (binding.Type)
 	{
@@ -75,7 +71,7 @@ static void BindCompiledPassParameter(
 			return;
 		case CompiledBindingType::AccelerationStructure:
 		{
-			const auto* handle = parameter.AsResource();
+			const auto* handle = std::get_if<FrameGraphResourceHandle>(&parameter);
 			Require(handle != nullptr, "Acceleration-structure binding has incompatible parameter data.");
 			const auto resource = resources.ResolveAccelerationStructure(*handle);
 			Require(static_cast<bool>(resource), "Acceleration-structure binding resolved to no resource.");
@@ -111,6 +107,10 @@ void BindPassParameters(RenderCommandList& commandList, const FrameGraphResource
 		{
 			const auto message = std::format("Compiled pass binding '{}' is absent from the pass parameter set.", binding.Name);
 			Diagnostics::Fatal(g_passBinderLogger, __FILE__, __LINE__, message);
+		}
+		if (std::holds_alternative<std::monostate>(*parameter))
+		{
+			parameterSet.ReportMissingBindings();
 		}
 		BindCompiledPassParameter(commandList, resources, binding, *parameter, domain);
 	}

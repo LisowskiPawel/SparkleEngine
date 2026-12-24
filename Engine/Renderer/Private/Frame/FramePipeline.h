@@ -23,11 +23,8 @@ class UiFrameRenderer;
 struct RenderFrame;
 struct RenderFrameSubmission;
 class FrameGraph;
-class FrameGraphBuilder;
 class RenderDeviceServices;
 class GpuMeshCache;
-class RendererExecutionContext;
-class RendererHost;
 class RendererImageProviderStack;
 class RenderPassRuntimeCache;
 class RenderScene;
@@ -49,25 +46,20 @@ struct UiRenderPacket;
 class FramePipeline final
 {
 public:
+	FramePipeline(
+		Window& window,
+		RenderDeviceServices& deviceServices,
+		RenderPassRuntimeCache& renderPassRuntimeCache,
+		enki::TaskScheduler* io,
+		enki::TaskScheduler* cpu,
+		enki::TaskScheduler* frameScheduler,
+		bool bEnableUiRenderPackets);
 	~FramePipeline() noexcept;
 
 	FramePipeline(const FramePipeline&) = delete;
 	FramePipeline& operator=(const FramePipeline&) = delete;
 	FramePipeline(FramePipeline&&) = delete;
 	FramePipeline& operator=(FramePipeline&&) = delete;
-
-private:
-	friend class RendererExecutionContext;
-	friend class RendererHost;
-
-	FramePipeline(
-	    Window& window,
-	    RenderDeviceServices& deviceServices,
-	    RenderPassRuntimeCache& renderPassRuntimeCache,
-	    enki::TaskScheduler* io,
-	    enki::TaskScheduler* cpu,
-	    enki::TaskScheduler* frameScheduler,
-	    bool bEnableUiRenderPackets);
 
 	void SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept { m_viewportRenderRequest = std::move(request); }
 
@@ -83,9 +75,11 @@ private:
 
 	void BeginViewportCapture(std::promise<RhiCaptureReadback> completion);
 	void CompleteViewportCapture();
+
+private:
 	void InitializeRenderFrames();
 	ViewportFrameProducts PrepareFrameGraph(const RenderFrame& frame);
-	FrameGraphTextureHandle AddSceneRenderingPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderFrameGraphResources& resources);
+	FrameGraphTextureHandle AddSceneRenderingPasses(FrameGraph& graph, const RenderFrame& frame, RenderFrameGraphResources& resources);
 	void InitializeFrameGraph(const RenderFrameGraphSettings& settings) noexcept;
 	void RefreshFrameExecution(const RenderFrameGraphSettings& settings) noexcept;
 	void RebuildFrameExecutionAfterSwapChainDrain(const RenderFrameGraphSettings& settings) noexcept;
@@ -102,7 +96,6 @@ private:
 	void PrepareFrame(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta);
 	void UploadSceneAssets();
 	void PrepareRenderingState(RenderFrame& frame);
-	void ExecuteFrame();
 	void SubmitAndPresent(const UiRenderPacket& packet) noexcept;
 	void RecordFrameSubmission() noexcept;
 	RenderFrame& PrepareRenderFrame(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta);

@@ -1,162 +1,113 @@
+#include "PCH.h"
 #include "FrameGraph/FrameGraph.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
-
-#include "Renderer/Private/FrameGraph/Resources/FrameGraphTransientAllocator.h"
 
 #include "Config/DepthConvention.h"
+#include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Resources/RhiResourceService.h"
 
-#include <vector>
+#include <format>
 
-std::vector<FrameGraph::DeclaredResourceUse> FrameGraph::CollectDeclaredResourceUse(const FrameGraphPlan& plan, std::size_t resourceCount)
+std::vector<FrameGraph::DeclaredResourceUse> FrameGraph::CollectDeclaredResourceUse() const
 {
-	std::vector<DeclaredResourceUse> resourceUses(resourceCount);
-	for (const FrameGraphPassNode& passRecord : plan.passes)
+	std::vector<DeclaredResourceUse> resourceUses(m_resourceRegistry.GetResources().size());
+	for (const FrameGraphPassNode& passRecord : m_compiledPlan.passes)
 	{
 		for (const PassResourceDeclaration& declaration : passRecord.declarations)
 		{
-			if (declaration.handle.index < resourceUses.size())
-			{
-				DeclaredResourceUse& use = resourceUses[declaration.handle.index];
-				use.Views.bRenderTarget |= declaration.usage == ResourceUsage::RenderTarget;
-				use.Views.bShaderRead |= declaration.usage == ResourceUsage::ShaderRead;
-				use.Views.bUnorderedAccess |= declaration.usage == ResourceUsage::UnorderedAccess;
-				use.bUsed = true;
-				use.bWritten |= WritesToUsage(declaration.usage);
-				use.bDepthWrite |= declaration.usage == ResourceUsage::DepthWrite;
-			}
+			DeclaredResourceUse& use = resourceUses[declaration.handle.index];
+			use.Views.bRenderTarget |= declaration.usage == ResourceUsage::RenderTarget;
+			use.Views.bShaderRead |= declaration.usage == ResourceUsage::ShaderRead;
+			use.Views.bUnorderedAccess |= declaration.usage == ResourceUsage::UnorderedAccess;
+			use.bUsed = true;
+			use.bWritten |= WritesToUsage(declaration.usage);
+			use.bDepthWrite |= declaration.usage == ResourceUsage::DepthWrite;
 		}
+	}
+	for (const FrameGraphResourceHandle texture : m_compiledPlan.exportedTextures)
+	{
+		resourceUses[texture.index].Views.bShaderRead = true;
 	}
 	return resourceUses;
 }
 
-static RhiBufferResourceDesc BuildTransientBufferDesc(const FrameGraphBufferDesc& desc, bool bRequiresUnorderedAccess) noexcept
+static void DescribeTransientBuffer(const FrameGraphBufferDesc& desc, FrameGraphTransientAllocation& allocation)
 {
-	return RhiBufferResourceDesc{.SizeInBytes = desc.sizeInBytes, .StrideInBytes = desc.strideInBytes, .bAllowUnorderedAccess = bRequiresUnorderedAccess};
+	allocation.pool = RhiTransientAllocationPool::Buffer;
+	allocation.bufferResourceDesc = {.SizeInBytes = desc.sizeInBytes, .StrideInBytes = desc.strideInBytes, .bAllowUnorderedAccess = allocation.views.bUnorderedAccess};
 }
 
-static RhiTextureResourceDesc BuildTransientResourceDesc(const FrameGraphTextureDesc& desc, FrameGraphResourceKind kind, bool bRequiresRenderTarget, bool bRequiresUnorderedAccess) noexcept
+static void DescribeTransientTexture(const FrameGraphTextureDesc& desc, FrameGraphTransientAllocation& allocation)
 {
-	RhiTextureResourceDesc resourceDesc{};
-	resourceDesc.Width = desc.width;
-	resourceDesc.Height = desc.height;
-	resourceDesc.Format = desc.format;
-	resourceDesc.MipLevels = 1;
-	resourceDesc.SampleCount = desc.sampleCount;
-	resourceDesc.bAllowRenderTarget = kind == FrameGraphResourceKind::ColorRenderTarget && bRequiresRenderTarget;
-	resourceDesc.bAllowDepthStencil = kind == FrameGraphResourceKind::DepthStencil;
-	resourceDesc.bAllowUnorderedAccess = bRequiresUnorderedAccess;
-	return resourceDesc;
-}
-
-static RhiOptimizedClearValue BuildTransientOptimizedClearValue(const FrameGraphTextureDesc& desc, FrameGraphResourceKind kind) noexcept
-{
-	RhiOptimizedClearValue clearValue{};
-	clearValue.Format = desc.format;
-
-	if (kind == FrameGraphResourceKind::DepthStencil)
-	{
-		clearValue.ValueType = RhiOptimizedClearValue::Type::DepthStencil;
-		clearValue.Depth = DepthConvention::ClearDepth;
-		clearValue.Stencil = 0;
-		return clearValue;
-	}
-
-	clearValue.ValueType = RhiOptimizedClearValue::Type::Color;
-	clearValue.Color = desc.clearColor;
-	return clearValue;
-}
-
-static RhiTransientAllocationPool ResolveTransientAllocationPool(FrameGraphResourceKind kind, bool bRequiresRenderTarget) noexcept
-{
-	if (kind == FrameGraphResourceKind::DepthStencil)
-	{
-		return RhiTransientAllocationPool::DepthStencilTexture;
-	}
-
-	if (kind == FrameGraphResourceKind::Buffer)
-	{
-		return RhiTransientAllocationPool::Buffer;
-	}
-
-	return bRequiresRenderTarget ? RhiTransientAllocationPool::RenderTargetTexture : RhiTransientAllocationPool::Texture;
-}
-
-static FrameGraphTransientResourcePlan BuildTransientResourcePlan(
-	const FrameGraphResourceMetadata& resourceMetadata,
-	FrameGraphResourceViewRequirements views,
-	const RhiResourceService& resources) noexcept
-{
-	const bool bIsBuffer = resourceMetadata.kind == FrameGraphResourceKind::Buffer;
-
-	const RhiBufferResourceDesc bufferResourceDesc = bIsBuffer ? BuildTransientBufferDesc(resourceMetadata.bufferDesc, views.bUnorderedAccess) : RhiBufferResourceDesc{};
-
-	const RhiTextureResourceDesc textureResourceDesc = bIsBuffer
-		? RhiTextureResourceDesc{}
-		: BuildTransientResourceDesc(resourceMetadata.textureDesc, resourceMetadata.kind, views.bRenderTarget, views.bUnorderedAccess);
-
-	const RhiResourceAllocationInfo allocationInfo = bIsBuffer ? resources.GetBufferAllocationInfo(bufferResourceDesc) : resources.GetTextureAllocationInfo(textureResourceDesc);
-
-	const bool bHasOptimizedClearValue = textureResourceDesc.bAllowRenderTarget || textureResourceDesc.bAllowDepthStencil;
-	const RhiOptimizedClearValue clearValue = bHasOptimizedClearValue ? BuildTransientOptimizedClearValue(resourceMetadata.textureDesc, resourceMetadata.kind) : RhiOptimizedClearValue{};
-
-	return FrameGraphTransientResourcePlan{
-		.handle = resourceMetadata.handle,
-		.physicalAllocation = FrameGraphTransientResourcePlan::PhysicalAllocationPlan{
-			.pool = ResolveTransientAllocationPool(resourceMetadata.kind, views.bRenderTarget),
-			.sizeInBytes = allocationInfo.SizeInBytes,
-			.alignment = allocationInfo.Alignment,
-			.textureResourceDesc = textureResourceDesc,
-			.bufferResourceDesc = bufferResourceDesc,
-			.optimizedClearValue = clearValue,
-			.initialState = resourceMetadata.initialState
-		}
+	const bool bDepthStencil = desc.kind == FrameGraphTextureKind::DepthStencil;
+	allocation.textureResourceDesc = {
+		.Width = desc.width,
+		.Height = desc.height,
+		.Format = desc.format,
+		.MipLevels = 1,
+		.SampleCount = desc.sampleCount,
+		.bAllowRenderTarget = allocation.views.bRenderTarget,
+		.bAllowDepthStencil = bDepthStencil,
+		.bAllowUnorderedAccess = allocation.views.bUnorderedAccess
 	};
+	if (bDepthStencil)
+	{
+		allocation.pool = RhiTransientAllocationPool::DepthStencilTexture;
+		allocation.optimizedClearValue = {.ValueType = RhiOptimizedClearValue::Type::DepthStencil, .Format = desc.format, .Depth = DepthConvention::ClearDepth, .Stencil = 0};
+	}
+	else if (allocation.views.bRenderTarget)
+	{
+		allocation.pool = RhiTransientAllocationPool::RenderTargetTexture;
+		allocation.optimizedClearValue = {.ValueType = RhiOptimizedClearValue::Type::Color, .Format = desc.format, .Color = desc.clearColor};
+	}
 }
 
-void FrameGraph::PrepareGraphResources(FrameGraphPlan& plan)
+static FrameGraphTransientAllocation DescribeTransientAllocation(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements views, const RhiResourceService& resources)
 {
-	const auto& registered = m_resourceRegistry.GetResources();
-	const auto resourceUses = CollectDeclaredResourceUse(plan, registered.size());
+	FrameGraphTransientAllocation allocation{.handle = metadata.handle, .initialState = metadata.initialState, .views = views};
+	RhiResourceAllocationInfo info;
+	if (metadata.kind == FrameGraphResourceKind::Buffer)
+	{
+		DescribeTransientBuffer(metadata.bufferDesc, allocation);
+		info = resources.GetBufferAllocationInfo(allocation.bufferResourceDesc);
+	}
+	else
+	{
+		DescribeTransientTexture(metadata.textureDesc, allocation);
+		info = resources.GetTextureAllocationInfo(allocation.textureResourceDesc);
+	}
+	allocation.sizeInBytes = info.SizeInBytes;
+	allocation.alignment = info.Alignment;
+	return allocation;
+}
+
+static void EnsureImportedViews(const FrameGraphResourceRegistry::Entry& entry, FrameGraphResourceViewRequirements views, RenderHardwareInterface& renderHardwareInterface)
+{
+	if (views.bUnorderedAccess && !renderHardwareInterface.GetResourceService().SupportsUnorderedAccess(entry.access.resource))
+	{
+		SPARKLE_DEFINE_LOG_CATEGORY_STATIC(logger, "Renderer.FrameGraph");
+		const auto message = std::format("Frame graph pass writes imported resource '{}', which was created without unordered-access support.", entry.metadata.debugName);
+		Diagnostics::Fatal(logger, __FILE__, __LINE__, message);
+	}
+	entry.access.EnsureViews(entry.metadata, views, renderHardwareInterface.GetDescriptorService());
+}
+
+void FrameGraph::PrepareGraphResources()
+{
+	const auto resourceUses = CollectDeclaredResourceUse();
 	PrepareTextureHistories(resourceUses);
 
-	const RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
-
-	for (const FrameGraphResourceRegistry::Entry& entry : registered)
+	for (const FrameGraphResourceRegistry::Entry& entry : m_resourceRegistry.GetResources())
 	{
-		const FrameGraphResourceMetadata& metadata = entry.metadata;
-		const FrameGraphResourceViewRequirements views = resourceUses[metadata.handle.index].Views;
-		if (metadata.ownership == FrameGraphResourceOwnership::Transient)
+		const FrameGraphResourceViewRequirements views = resourceUses[entry.metadata.handle.index].Views;
+		if (entry.metadata.ownership == FrameGraphResourceOwnership::Transient)
 		{
-			plan.transients.push_back(BuildTransientResourcePlan(metadata, views, resources));
+			m_compiledPlan.transients.push_back({.allocation = DescribeTransientAllocation(entry.metadata, views, m_renderHardwareInterface.GetResourceService())});
 		}
-		else if (IsExternalFrameGraphResource(metadata.ownership))
+		else if (entry.access.resource)
 		{
-			SyncImportedResourceViews(entry, views);
+			// Back buffers have no graph-owned resource; presentation supplies their views.
+			EnsureImportedViews(entry, views, m_renderHardwareInterface);
 		}
-	}
-}
-
-void FrameGraph::PrepareTransientAllocations(std::span<const FrameGraphTransientResourcePlan> plan) noexcept
-{
-	if (!m_transientAllocator->Prepare(plan))
-	{
-		return;
-	}
-
-	// Barrier planning must use the initial states of replacement GPU resources.
-	for (const FrameGraphTransientResourcePlan& transient : plan)
-	{
-		m_resourceRegistry.GetResource(transient.handle).runtimeState = transient.physicalAllocation.initialState;
-	}
-}
-
-void FrameGraph::EnsureTransientResourcesMaterialized(const FrameGraphPlan& plan) const noexcept
-{
-	for (std::size_t index = 0; index < plan.transients.size(); ++index)
-	{
-		const auto& transientPlan = plan.transients[index];
-		const FrameGraphResourceRegistry::Entry& entry = m_resourceRegistry.GetResource(transientPlan.handle);
-		entry.access = m_transientAllocator->Materialize(index, entry.metadata);
 	}
 }

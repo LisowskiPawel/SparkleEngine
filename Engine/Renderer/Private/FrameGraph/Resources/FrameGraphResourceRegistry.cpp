@@ -14,13 +14,7 @@ FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterTexture(
 	{
 		metadata.textureDesc = desc;
 	}
-	else if (ownership == FrameGraphResourceOwnership::Transient)
-	{
-		[[maybe_unused]] const auto& registered = metadata.textureDesc;
-		assert(registered.width == desc.width && registered.height == desc.height);
-		assert(registered.format == desc.format && registered.sampleCount == desc.sampleCount);
-		assert(registered.clearColor == desc.clearColor);
-	}
+	assert(ownership != FrameGraphResourceOwnership::Transient || metadata.textureDesc == desc);
 	return metadata.handle;
 }
 
@@ -31,16 +25,13 @@ FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterBuffer(const FrameG
 	{
 		metadata.bufferDesc = desc;
 	}
-	else if (ownership == FrameGraphResourceOwnership::Transient)
-	{
-		assert(metadata.bufferDesc.sizeInBytes == desc.sizeInBytes && metadata.bufferDesc.strideInBytes == desc.strideInBytes);
-	}
+	assert(ownership != FrameGraphResourceOwnership::Transient || metadata.bufferDesc == desc);
 	return metadata.handle;
 }
 
 FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterPersistentAccelerationStructure(std::string_view name, ResourceState initialState) noexcept
 {
-	return FindOrRegisterMetadata(FrameGraphResourceKind::AccelerationStructure, FrameGraphResourceOwnership::ExternalPersistent, name, initialState).first.handle;
+	return FindOrRegisterMetadata(FrameGraphResourceKind::AccelerationStructure, FrameGraphResourceOwnership::External, name, initialState).first.handle;
 }
 
 void FrameGraphResourceRegistry::SetBoundaryStates(FrameGraphResourceHandle handle, ResourceState initialState, ResourceState finalState) noexcept
@@ -90,14 +81,7 @@ std::pair<FrameGraphResourceMetadata&, bool> FrameGraphResourceRegistry::FindOrR
 
 	const FrameGraphResourceHandle handle{static_cast<std::uint32_t>(m_resources.size())};
 	assert(handle.IsValid());
-	FrameGraphResourceMetadata metadata{
-		.handle = handle,
-		.kind = kind,
-		.ownership = ownership,
-		.initialState = initialState,
-		.finalState = initialState,
-		.debugName = std::string(debugName)
-	};
+	FrameGraphResourceMetadata metadata{.handle = handle, .kind = kind, .ownership = ownership, .initialState = initialState, .finalState = initialState, .debugName = std::string(debugName)};
 	m_resources.push_back({.metadata = std::move(metadata), .access = {}, .runtimeState = initialState});
 	return {m_resources.back().metadata, true};
 }

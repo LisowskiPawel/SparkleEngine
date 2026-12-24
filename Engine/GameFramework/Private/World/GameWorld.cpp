@@ -12,8 +12,8 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gameWorldLogger, "GameFramework.GameWorld");
 
 GameWorld::GameWorld(enki::TaskScheduler* frameScheduler) :
-    m_frameScheduler(frameScheduler),
-    m_renderFrameSubmissionExtractor(std::make_unique<ECS::RenderFrameSubmissionExtractor>())
+	m_frameScheduler(frameScheduler),
+	m_renderFrameSubmissionExtractor(std::make_unique<ECS::RenderFrameSubmissionExtractor>())
 {
 }
 
@@ -40,5 +40,5 @@ RenderFrameSubmission GameWorld::ExtractRenderFrameSubmission(std::uint64_t fram
 
 WorldReadView GameWorld::AcquireReadView() const
 {
-	return m_state ? m_state->AcquireReadView(m_generation) : ECS::GameWorldState::AcquireEmptyReadView(m_generation);
+	return m_state ? m_state->AcquireReadView(m_generation) : WorldReadView({}, m_generation);
 }

@@ -1,14 +1,14 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 struct RenderFrame;
 struct RenderFrameGraphResources;
 struct RenderFrameGraphSettings;
 
 FrameGraphTextureHandle AddPresentationPasses(
-	FrameGraphBuilder& builder,
+	FrameGraph& graph,
 	const RenderFrame& frame,
 	const RenderFrameGraphSettings& settings,
 	FrameGraphTextureHandle resolvedSceneColor,

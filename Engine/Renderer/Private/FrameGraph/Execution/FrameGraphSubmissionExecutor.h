@@ -3,7 +3,7 @@
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
 #include "FrameGraph/Execution/FrameGraphRecordingExecutor.h"
 
-#include <span>
+#include <vector>
 
 class FrameGraph;
 class RenderCommandList;
@@ -17,25 +17,18 @@ namespace enki
 class FrameGraphSubmissionExecutor final
 {
 public:
-	FrameGraphSubmissionExecutor(
-		const FrameGraph& frameGraph,
-		const FrameGraphPlan& plan,
-		RhiCommandSubmissionService& submissionService,
-		enki::TaskScheduler* frameScheduler,
-		std::span<RhiSubmissionToken> batchTokens) noexcept;
+	FrameGraphSubmissionExecutor(const FrameGraph& frameGraph, const FrameGraphPlan& plan, RhiCommandSubmissionService& submissionService, enki::TaskScheduler* frameScheduler);
 
 	RenderCommandList& Execute(RenderCommandList& initialGraphicsCommandList);
 
 private:
-	void SubmitInitializationIfRequired();
 	RhiSubmissionState ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept;
 	void ExecuteBatch(const FrameGraphSubmissionBatch& batch);
-	bool UsesNonGraphicsQueue() const noexcept;
 
 	const FrameGraphPlan& m_plan;
 	RhiCommandSubmissionService& m_submissionService;
 	FrameGraphRecordingExecutor m_recordingExecutor;
-	std::span<RhiSubmissionToken> m_batchTokens;
+	std::vector<RhiSubmissionToken> m_batchTokens;
 	RhiSubmissionToken m_initializationToken{};
 	bool m_bInitialGraphicsListAvailable = true;
 };

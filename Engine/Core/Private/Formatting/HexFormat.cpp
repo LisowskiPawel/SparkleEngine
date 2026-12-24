@@ -1,18 +1,11 @@
 #include "Core/Public/Formatting/HexFormat.h"
 
-#include "Core/Public/Strings/StringUtils.h"
-
 #include <charconv>
 #include <format>
 #include <system_error>
 
 namespace Formatting
 {
-	std::string FormatPrefixedHexUInt32(std::uint32_t value)
-	{
-		return std::format("0x{:08X}", value);
-	}
-
 	std::string FormatHexUInt64(std::uint64_t value)
 	{
 		return std::format("{:016X}", value);
@@ -20,19 +13,9 @@ namespace Formatting
 
 	bool TryParseHexUInt64(std::string_view text, std::uint64_t& outValue) noexcept
 	{
-		std::string_view trimmed = Strings::TrimAsciiWhitespace(text);
-		const bool bLowercasePrefix = trimmed.starts_with("0x");
-		const bool bUppercasePrefix = trimmed.starts_with("0X");
-		if (bLowercasePrefix || bUppercasePrefix)
-		{
-			trimmed.remove_prefix(2);
-		}
-		if (trimmed.empty())
-		{
-			return false;
-		}
-
-		const std::from_chars_result result = std::from_chars(trimmed.data(), trimmed.data() + trimmed.size(), outValue, 16);
-		return result.ec == std::errc{} && result.ptr == trimmed.data() + trimmed.size();
+		const auto* end = text.data() + text.size();
+		const auto result = std::from_chars(text.data(), end, outValue, 16);
+		const bool bComplete = result.ec == std::errc{} && result.ptr == end;
+		return bComplete && text.size() == 16;
 	}
 }

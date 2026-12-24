@@ -1,5 +1,5 @@
 #pragma once
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "Core/Public/Console/CVar.h"
 #include <cstdint>
 

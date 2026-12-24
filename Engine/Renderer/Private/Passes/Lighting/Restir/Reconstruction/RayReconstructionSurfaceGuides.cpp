@@ -1,13 +1,13 @@
 #include "Passes/Lighting/Restir/Reconstruction/RayReconstructionSurfaceGuides.h"
 
 #include "Frame/RenderFrame.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
 #include "Passes/Lighting/Restir/Reconstruction/RayReconstructionSurfaceGuidesShader.h"
 #include "RayReconstruction/RayReconstructionSettings.h"
 #include "ShaderData/SceneShaderParameters.h"
 
-void AddRayReconstructionSurfaceGuidesPass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
+void AddRayReconstructionSurfaceGuidesPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
 {
 	if (!ShouldUseRayReconstruction(frame.View.viewMode) || IsIndirectLightingAdmitted())
 	{
@@ -17,7 +17,7 @@ void AddRayReconstructionSurfaceGuidesPass(FrameGraphBuilder& builder, const Ren
 	const auto& gbuffer = resources.Transient.GBuffer;
 	const auto& guides = resources.Transient.Lighting.ReconstructionGuides;
 
-	auto& parameters = builder.AllocParameters<RayReconstructionSurfaceGuidesCS>();
+	auto& parameters = graph.AllocParameters<RayReconstructionSurfaceGuidesCS>();
 	parameters->GBufferBaseColor = gbuffer.BaseColor;
 	parameters->GBufferWorldNormal = gbuffer.WorldNormal;
 	parameters->GBufferMaterial = gbuffer.Material;
@@ -28,5 +28,5 @@ void AddRayReconstructionSurfaceGuidesPass(FrameGraphBuilder& builder, const Ren
 	parameters->RayReconstructionSpecularHitDistance = guides.SpecularHitDistance;
 	BindSceneShaderParameters(frame, parameters, resources);
 
-	builder.Dispatch<RayReconstructionSurfaceGuidesCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
+	graph.Dispatch<RayReconstructionSurfaceGuidesCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
 }

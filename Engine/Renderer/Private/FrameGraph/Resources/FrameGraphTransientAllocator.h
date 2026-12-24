@@ -28,25 +28,16 @@ public:
 	const FrameGraphResourceAccess& Materialize(std::size_t index, const FrameGraphResourceMetadata& metadata);
 
 private:
-	struct PlanEntry
-	{
-		FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
-		FrameGraphTransientResourcePlan::PhysicalAllocationPlan physical;
-		FrameGraphResourceViewRequirements views;
-		bool operator==(const PlanEntry&) const = default;
-	};
-
 	struct AllocationRecord
 	{
-		PlanEntry Plan;
+		FrameGraphTransientAllocation Plan;
 		FrameGraphResourceAccess Access;
 		RhiOwnedResourceHandle ownedResource = {};
 		bool bMaterialized = false;
 	};
 
-	static PlanEntry DescribeAllocation(const FrameGraphTransientResourcePlan& transientPlan) noexcept;
 	void CreateAllocation(AllocationRecord& allocation, const FrameGraphResourceMetadata& metadata);
-	RhiOwnedMemoryBlockHandle GetOrCreateMemoryBlock(const FrameGraphTransientResourcePlan::PhysicalAllocationPlan& physical);
+	RhiOwnedMemoryBlockHandle GetOrCreateMemoryBlock(const FrameGraphTransientAllocation& physical);
 
 	RenderHardwareInterface& m_renderHardwareInterface;
 	std::vector<std::optional<RhiOwnedMemoryBlockHandle>> m_memoryBlocks;

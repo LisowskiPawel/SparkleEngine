@@ -1,17 +1,9 @@
 #pragma once
 
-#include "RHI/Public/Pipeline/RhiPipelineDesc.h"
-
 class RenderBindingLayout;
 class RenderPipeline;
 
-struct RasterPassRuntime
-{
-	const RenderBindingLayout& BindingLayout;
-	const RenderPipeline& Pipeline;
-};
-
-struct ComputePassPipelineRuntime
+struct PassPipelineRuntime
 {
 	const RenderBindingLayout& BindingLayout;
 	const RenderPipeline& Pipeline;

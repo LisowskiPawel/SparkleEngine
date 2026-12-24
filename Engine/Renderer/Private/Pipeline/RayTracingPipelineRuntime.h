@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Pipeline/PassPipelineRuntime.h"
 #include "RayTracing/RayTracingPipelineComposition.h"
 #include "RHI/Public/RayTracing/RhiRayTracingPipelineDesc.h"
 #include "RHI/Public/ShaderParameters/PassParameterLayout.h"
@@ -8,46 +7,42 @@
 
 #include <cstdint>
 #include <memory>
-#include <span>
-#include <vector>
 
 class CookedShaderLibrary;
 class GlobalShaderMap;
+class RenderBindingLayout;
 class RenderHardwareInterface;
 
+// Native ray-tracing pipeline and shader table for one composition in one shader generation.
 class RayTracingPipelineRuntime final
 {
 public:
-	static std::unique_ptr<RayTracingPipelineRuntime> Create(
-	    RenderHardwareInterface& renderHardwareInterface,
-	    const GlobalShaderMap& map,
-	    const CookedShaderLibrary& library,
-	    ShaderTarget target,
-	    std::uint64_t generation,
-	    const RayTracingPipelineComposition& composition);
+	RayTracingPipelineRuntime(
+		RenderHardwareInterface& renderHardwareInterface,
+		const GlobalShaderMap& map,
+		const CookedShaderLibrary& library,
+		ShaderTarget target,
+		std::uint64_t generation,
+		const RayTracingPipelineComposition& composition);
 
-	RenderBindingLayout& GetBindingLayout() const noexcept { return *m_bindingLayout; }
+	const RenderBindingLayout& GetBindingLayout() const noexcept { return *m_bindingLayout; }
 
-	RayTracingPipeline& GetPipeline() const noexcept { return *m_pipeline; }
+	const RayTracingPipeline& GetPipeline() const noexcept { return *m_pipeline; }
 
 	const RayTracingShaderTable& GetShaderTable() const noexcept { return *m_shaderTable; }
 
 private:
-	static const ShaderRegistrationDesc& GetRegistration(ShaderTypeId shaderType);
-	std::vector<RhiRayTracingShaderExportDesc> ResolveShaders(
-	    RenderHardwareInterface& renderHardwareInterface,
-	    const GlobalShaderMap& map,
-	    const CookedShaderLibrary& library,
-	    ShaderTarget target,
-	    const RayTracingPipelineComposition& composition);
-	void MaterializePipeline(RenderHardwareInterface& renderHardwareInterface, const RayTracingPipelineComposition& composition, std::span<const RhiRayTracingShaderExportDesc> exports);
-	static std::vector<RhiRayTracingHitGroupDesc> BuildHitGroups(const RayTracingPipelineComposition& composition);
-	static std::vector<std::string_view> BuildShaderExports(std::span<const ShaderTypeId> shaderTypes);
-	void MaterializeShaderTable(RenderHardwareInterface& renderHardwareInterface, const RayTracingPipelineComposition& composition);
+	void CreatePipeline(
+		RenderHardwareInterface& renderHardwareInterface,
+		const GlobalShaderMap& map,
+		const CookedShaderLibrary& library,
+		ShaderTarget target,
+		std::uint64_t generation,
+		const RayTracingPipelineComposition& composition);
+	void CreateShaderTable(RenderHardwareInterface& renderHardwareInterface, std::uint64_t generation, const RayTracingPipelineComposition& composition);
 
-	std::uint64_t m_generation = 0;
+	// The binding layout borrows the parameter layout.
 	PassParameterLayout m_parameterLayout;
-	std::vector<ResolvedShader> m_shaders;
 	std::unique_ptr<RenderBindingLayout> m_bindingLayout;
 	std::unique_ptr<RayTracingPipeline> m_pipeline;
 	std::unique_ptr<RayTracingShaderTable> m_shaderTable;

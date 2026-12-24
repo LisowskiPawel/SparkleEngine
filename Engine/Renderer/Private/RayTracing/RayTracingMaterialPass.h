@@ -1,51 +1,35 @@
 #pragma once
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "RayTracing/RayTracingExecutionFrontend.h"
 #include "RayTracing/RayTracingMaterialPipelineShaders.h"
 #include "RayTracing/RayTracingPipelineComposition.h"
+#include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "Scene/RayTracing/RenderRayTracingScene.h"
 
-#include <string_view>
 #include <vector>
 
-template <typename TRayGenerationShader, typename TBuildParameters>
-void AddPipelineRayTracingMaterialPass(FrameGraphBuilder& builder, std::string_view label, const RayTracingDispatchDimensions& dimensions, TBuildParameters&& buildParameters)
+// Traces the same material hits through inline ray queries or a ray-tracing pipeline, as selected by the scene.
+template <typename TInlineShader, typename TRayGenerationShader, typename TBuildParameters>
+void AddRayTracingMaterialPass(FrameGraph& graph, const RenderRayTracingScene& scene, RenderViewportExtent extent, TBuildParameters&& buildParameters)
 {
+	if (scene.GetExecutionFrontend() == RayTracingExecutionFrontend::Inline)
+	{
+		graph.Dispatch<TInlineShader>(buildParameters.template operator()<TInlineShader>(), ComputeDispatchDesc::Cover2D(extent, 8u, 8u));
+		return;
+	}
+	if (scene.GetExecutionFrontend() != RayTracingExecutionFrontend::Pipeline)
+	{
+		throw Diagnostics::Error("Ray-tracing material pass has no supported execution frontend.");
+	}
+
 	// Record order matches RayTracingMaterialHitGroup, selected during TLAS preparation.
 	static const RayTracingPipelineComposition composition = RayTracingPipelineComposition::Create<TRayGenerationShader>(
-	    std::vector{RayTracingPipelineComposition::Shader<RayTracingMaterialMiss>()},
-	    std::vector{
-	        RayTracingHitGroupComposition::Triangles<RayTracingMaterialClosestHit>("RayTracingMaterialOpaqueHitGroup"),
-	        RayTracingHitGroupComposition::Triangles<RayTracingMaterialClosestHit, RayTracingMaterialAnyHit>("RayTracingMaterialAlphaTestedHitGroup")});
-
-	auto& parameters = buildParameters.template operator()<TRayGenerationShader>();
-
-	builder.TraceRays<TRayGenerationShader>(label, composition, parameters, dimensions);
-}
-
-template <typename TInlineShader, typename TRayGenerationShader, typename TBuildParameters> void AddRayTracingMaterialPass(
-    FrameGraphBuilder& builder,
-    std::string_view label,
-    RenderRayTracingScene& scene,
-    ComputeDispatchDesc inlineDimensions,
-    RayTracingDispatchDimensions pipelineDimensions,
-    TBuildParameters&& buildParameters)
-{
-	switch (scene.GetExecutionFrontend())
-	{
-		case RayTracingExecutionFrontend::Inline:
-		{
-			auto& parameters = buildParameters.template operator()<TInlineShader>();
-			builder.Dispatch<TInlineShader>(label, parameters, inlineDimensions);
-			return;
-		}
-		case RayTracingExecutionFrontend::Pipeline:
-			AddPipelineRayTracingMaterialPass<TRayGenerationShader>(builder, label, pipelineDimensions, std::forward<TBuildParameters>(buildParameters));
-			return;
-		case RayTracingExecutionFrontend::None:
-		default:
-			throw Diagnostics::Error("Ray-tracing material pass has no supported execution frontend.");
-	}
+		std::vector{RayTracingPipelineComposition::Shader<RayTracingMaterialMiss>()},
+		std::vector{
+			RayTracingHitGroupComposition::Triangles<RayTracingMaterialClosestHit>("RayTracingMaterialOpaqueHitGroup"),
+			RayTracingHitGroupComposition::Triangles<RayTracingMaterialClosestHit, RayTracingMaterialAnyHit>("RayTracingMaterialAlphaTestedHitGroup")
+		});
+	graph.TraceRays<TRayGenerationShader>(composition, buildParameters.template operator()<TRayGenerationShader>(), {.Width = extent.Width, .Height = extent.Height});
 }

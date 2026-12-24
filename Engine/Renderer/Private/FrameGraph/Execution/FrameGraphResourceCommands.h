@@ -1,7 +1,6 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphAccelerationStructureHandle.h"
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "FrameGraph/FrameGraphRasterPass.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"

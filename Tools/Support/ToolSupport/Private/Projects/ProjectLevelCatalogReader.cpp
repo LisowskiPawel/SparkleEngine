@@ -205,17 +205,16 @@ namespace ProjectCatalogReading
 		return result;
 	}
 
-	static bool WriteSelectedLevel(const std::filesystem::path& path, std::string& text, std::string_view selected, std::string& error)
+	static void WriteSelectedLevel(const std::filesystem::path& path, std::string& text, std::string_view selected)
 	{
 		const auto offset = static_cast<std::size_t>(selected.data() - text.data());
 		constexpr std::string_view selectedValue = "true";
 		if (text.size() - selected.size() + selectedValue.size() > MaximumCatalogBytes)
 		{
-			error = "Project level catalog exceeds its size limit.";
-			return false;
+			throw Diagnostics::Error("Project level catalog exceeds its size limit.");
 		}
 		text.replace(offset, selected.size(), selectedValue);
-		return Files::TryWriteAllTextAtomic(path, text, error);
+		Files::WriteFileTextAtomic(path, text);
 	}
 }
 
@@ -225,15 +224,9 @@ ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& project
 {
 	const auto root = Paths::Normalize(projectRoot);
 	const auto path = root / "Levels.catalog";
-	std::string text;
-	std::string error;
-	if (!Files::TryReadAllText(path, text, error, MaximumCatalogBytes))
-	{
-		throw Diagnostics::Error("Project level catalog could not be read: " + error);
-	}
 	try
 	{
-		return ReadCatalog(root, text).Catalog;
+		return ReadCatalog(root, Files::ReadFileText(path, MaximumCatalogBytes)).Catalog;
 	}
 	catch (const Diagnostics::Error& failure)
 	{
@@ -245,12 +238,7 @@ bool SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std:
 {
 	const auto root = Paths::Normalize(projectRoot);
 	const auto path = root / "Levels.catalog";
-	std::string text;
-	if (!Files::TryReadAllText(path, text, error, MaximumCatalogBytes))
-	{
-		return false;
-	}
-
+	auto text = Files::ReadFileText(path, MaximumCatalogBytes);
 	const auto result = ReadCatalog(root, text, levelId);
 	const auto& catalog = result.Catalog;
 	const auto level = std::ranges::find(catalog.levels, levelId, &ProjectLevelCatalogEntry::id);
@@ -264,10 +252,9 @@ bool SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std:
 		error = "Missing required source input: " + missing->string();
 		return false;
 	}
-	if (level->bSelected)
+	if (!level->bSelected)
 	{
-		return true;
+		WriteSelectedLevel(path, text, result.SelectedField);
 	}
-
-	return WriteSelectedLevel(path, text, result.SelectedField, error);
+	return true;
 }

@@ -25,15 +25,16 @@ static nlohmann::json ReadMatchingReceipt(
     std::initializer_list<std::string_view> fields,
     std::initializer_list<std::pair<std::string_view, std::string_view>> expected)
 {
-	std::string text, error;
-	if (!Files::TryReadAllText(path, text, error, MaximumReceiptBytes))
+	std::error_code error;
+	if (!std::filesystem::exists(path, error))
 	{
 		return {};
 	}
 
 	try
 	{
-		Json::InputAdmission admission(text, MaximumReceiptBytes);
+		const auto text = Files::ReadFileText(path, MaximumReceiptBytes);
+		Json::InputAdmission admission(text);
 		using Event = nlohmann::json::parse_event_t;
 		auto receipt = nlohmann::json::parse(
 		    text,

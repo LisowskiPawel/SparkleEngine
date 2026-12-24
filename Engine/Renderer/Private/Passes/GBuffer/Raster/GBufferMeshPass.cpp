@@ -1,25 +1,29 @@
-#include "Scene/GpuScene/RenderSceneGpuBindings.h"
-
 #include "Passes/GBuffer/Raster/GBufferMeshPass.h"
-#include "FrameGraph/Execution/PassCommandContext.h"
 
 #include "Commands/RenderCommandContext.h"
+#include "FrameGraph/Execution/PassCommandContext.h"
 #include "Meshes/GpuMesh.h"
 #include "Meshes/GpuMeshCache.h"
-#include "Passes/Core/ShaderPass.h"
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
-#include "Pipeline/PassPipelineRuntime.h"
-#include "Pipeline/GraphicsPipelineMaterialization.h"
 #include "Pipeline/RenderPassRuntimeCache.h"
-#include "Passes/GBuffer/Raster/GBufferShaders.h"
+#include "RHI/Public/Pipeline/RhiPipelineDesc.h"
+#include "Scene/GpuScene/RenderSceneGpuBindings.h"
 #include "Scene/Materials/MaterialData.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
+#include "ShaderParameters/TypedPassParameterInstance.h"
 #include "View/RenderView.h"
 
-void GBufferShaderParameters::Describe(ShaderParameterStructBuilder<GBufferShaderParameters>& builder)
+#include <cstddef>
+
+const ShaderParameterMetadata& GBufferShaderParameters::GetMetadata()
 {
-	builder.Include(&GBufferShaderParameters::Vertex, ShaderStageVisibility::Vertex);
-	builder.Include(&GBufferShaderParameters::Pixel, ShaderStageVisibility::Pixel);
+	static const ShaderParameterMetadata metadata = []
+	{
+		ShaderParameterMetadata result("GBuffer");
+		result.Include(GBufferVS::Parameters::GetShaderParameterStructDescriptor(), ShaderStageVisibility::Vertex, offsetof(GBufferShaderParameters, Vertex));
+		result.Include(GBufferPS::Parameters::GetShaderParameterStructDescriptor(), ShaderStageVisibility::Pixel, offsetof(GBufferShaderParameters, Pixel));
+		return result;
+	}();
+	return metadata;
 }
 
 GBufferMeshPass::GBufferMeshPass(GpuMeshCache& gpuMeshCache, const PreparedRenderScene& scene, const RenderView& view) noexcept :
@@ -35,53 +39,25 @@ void GBufferMeshPass::PrepareRasterPass(RenderCommandList& commandList) const
 	commandList.SetScissorRect(m_view.scissorRect);
 }
 
-void GBufferMeshPass::ConfigureDrawParameters(const Parameters& passParameters, std::uint32_t firstInstance, DrawParameterInstance& drawParameters)
+void GBufferMeshPass::Draw(PassCommandContext& context, const GBufferShaderParameters& passParameters)
 {
-	drawParameters->Vertex = passParameters.Vertex;
-	drawParameters->Pixel = passParameters.Pixel;
-	drawParameters->Vertex.FirstInstance = firstInstance;
-}
+	RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+	context.Resources.BindGlobalDescriptorState(commandList);
 
-RhiRasterizerState GBufferMeshPass::ResolveRasterizerState(const MaterialData& material, const GpuMesh& gpuMesh, bool bWireframe) noexcept
-{
-	return RhiRasterizerState{
-		.FillMode = bWireframe ? RhiFillMode::Wireframe : RhiFillMode::Solid,
-		.CullMode = material.bDoubleSided || bWireframe ? ERhiCullMode::None : ERhiCullMode::Back,
-		.FrontFaceWinding = gpuMesh.GetFrontFaceWinding(),
-		.bDepthClipEnable = gpuMesh.UsesDepthClipping()
-	};
-}
-
-void GBufferMeshPass::DrawBatch(
-    const FrameGraphResourceCommands& resources,
-    RenderCommandContext& commandContext,
-    const Parameters& passParameters,
-    DrawParameterInstance& drawParameters,
-    const PreparedDraw& draw)
-{
-	const GpuMesh& mesh = draw.Mesh.get();
-	RenderCommandList& commandList = commandContext.GetRenderCommandList();
-	mesh.Bind(commandList);
-
-	ConfigureDrawParameters(passParameters, draw.FirstInstance, drawParameters);
-	drawParameters->Vertex.SkinInfluences = mesh.GetSkinInfluencesShaderResourceView();
-	drawParameters->Pixel.MaterialSlot = draw.MaterialSlot;
-	drawParameters->Pixel.RasterMaterialTextures = draw.MaterialTextures;
-
-	const PassParameterSet& bindings = drawParameters.Commit();
-	BindRasterShaderPass(commandList, resources, draw.BindingLayout.get(), draw.Pipeline.get(), bindings);
-
-	commandContext.DrawIndexedInstanced(mesh.GetIndexCount(), draw.InstanceCount, 0, 0, 0);
-}
-
-void GBufferMeshPass::Draw(PassCommandContext& context, ParameterInstance& parameters)
-{
-	const Parameters& passParameters = parameters.GetFields();
-	static const auto metadata = ShaderParameterStructBuilder<Parameters>::BuildMetadata("GBuffer.Draw");
-	DrawParameterInstance drawParameters(metadata);
+	TypedPassParameterInstance<GBufferShaderParameters> drawParameters(GBufferShaderParameters::GetMetadata());
+	*drawParameters = passParameters;
 	for (const PreparedDraw& draw : m_preparedDraws)
 	{
-		DrawBatch(context.Resources, context.Commands, passParameters, drawParameters, draw);
+		const GpuMesh& mesh = draw.Mesh;
+		mesh.Bind(commandList);
+		drawParameters->Vertex.FirstInstance = draw.FirstInstance;
+		drawParameters->Vertex.SkinInfluences = mesh.GetSkinInfluencesShaderResourceView();
+		drawParameters->Pixel.MaterialSlot = draw.MaterialSlot;
+		drawParameters->Pixel.RasterMaterialTextures = draw.MaterialTextures;
+
+		commandList.SetPipeline(draw.Pipeline);
+		BindPassParameters(commandList, context.Resources, draw.BindingLayout, drawParameters.Commit(), ERhiBindPoint::Graphics);
+		context.Commands.DrawIndexedInstanced(mesh.GetIndexCount(), draw.InstanceCount);
 	}
 	m_preparedDraws.clear();
 }
@@ -117,44 +93,39 @@ const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& bat
 	return mesh;
 }
 
-GBufferMeshPass::PreparedDraw GBufferMeshPass::PrepareBatchDraw(
-	const MeshInstanceBatch& batch,
-	const GpuMesh& mesh,
-	const RenderPassRuntimeCache& runtimeCache,
-	const RasterPassRenderState& renderState,
-	const GraphicsAttachmentSignature& attachments) const
+void GBufferMeshPass::MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const GraphicsPipelineDesc& passState)
 {
-	const MaterialData& material = m_scene.materials[batch.materialSlot];
 	const bool bWireframe = m_view.viewMode == RenderViewMode::Wireframe;
-	const auto rasterizerState = ResolveRasterizerState(material, mesh, bWireframe);
-
-	const GraphicsPipelineRequest pipelineRequest = BuildGraphicsPipelineRequest(renderState, rasterizerState, mesh.GetPrimitiveTopology(), mesh.GetVertexInputDeclaration(), attachments);
-
-	const RasterPassRuntime pipeline = runtimeCache.MaterializeGraphicsShaderRuntime(GlobalShader<GBufferVS>::GetRegistration(), GlobalShader<GBufferPS>::GetRegistration(), pipelineRequest);
-
-	return PreparedDraw{
-	    .Mesh = std::cref(mesh),
-	    .FirstInstance = batch.firstInstance,
-	    .InstanceCount = batch.instanceCount,
-	    .MaterialSlot = batch.materialSlot,
-	    .MaterialTextures = material.rasterTextureTable,
-	    .BindingLayout = std::ref(pipeline.BindingLayout),
-	    .Pipeline = std::ref(pipeline.Pipeline)};
-}
-
-void GBufferMeshPass::MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const RasterPassRenderState& renderState, const GraphicsAttachmentSignature& attachments)
-{
 	m_preparedDraws.clear();
-	if (m_scene.gpuBindings == nullptr || !m_scene.gpuBindings->Geometry.HasMeshInstanceBuffers())
-	{
-		return;
-	}
-
 	for (const MeshInstanceBatch& batch : m_view.meshBatches.Batches)
 	{
-		if (const GpuMesh* mesh = ResolveDrawableMesh(batch))
+		const GpuMesh* mesh = ResolveDrawableMesh(batch);
+		if (mesh == nullptr)
 		{
-			m_preparedDraws.push_back(PrepareBatchDraw(batch, *mesh, runtimeCache, renderState, attachments));
+			continue;
 		}
+
+		const MaterialData& material = m_scene.materials[batch.materialSlot];
+		GraphicsPipelineDesc drawState = passState;
+		drawState.PrimitiveTopology = mesh->GetPrimitiveTopology();
+		drawState.VertexInput = mesh->GetVertexInputDeclaration();
+		drawState.Rasterizer = {
+			.FillMode = bWireframe ? RhiFillMode::Wireframe : RhiFillMode::Solid,
+			.CullMode = material.bDoubleSided || bWireframe ? ERhiCullMode::None : ERhiCullMode::Back,
+			.FrontFaceWinding = mesh->GetFrontFaceWinding(),
+			.bDepthClipEnable = mesh->UsesDepthClipping()
+		};
+		const PassPipelineRuntime runtime = runtimeCache.MaterializeGraphicsShaderRuntime(GlobalShader<GBufferVS>::GetRegistration(), GlobalShader<GBufferPS>::GetRegistration(), drawState);
+
+		m_preparedDraws.push_back(
+			PreparedDraw{
+				.Mesh = *mesh,
+				.FirstInstance = batch.firstInstance,
+				.InstanceCount = batch.instanceCount,
+				.MaterialSlot = batch.materialSlot,
+				.MaterialTextures = material.rasterTextureTable,
+				.BindingLayout = runtime.BindingLayout,
+				.Pipeline = runtime.Pipeline
+			});
 	}
 }

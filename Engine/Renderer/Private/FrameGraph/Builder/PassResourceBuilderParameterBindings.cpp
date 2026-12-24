@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "FrameGraph/Builder/PassResourceBuilder.h"
 
 #include <cassert>
@@ -25,19 +24,13 @@ static ResourceUsage GetFrameGraphUsage(const PassParameterDesc& parameter) noex
 
 void PassResourceBuilder::DeclareParameterUsages(const PassParameterSet& parameterSet) noexcept
 {
-	const auto& layout = parameterSet.GetLayout();
-	const auto& parameters = layout.GetParameters();
-	for (std::uint32_t index = 0; index < parameters.size(); ++index)
+	const auto& parameters = parameterSet.GetLayout().GetParameters();
+	const auto& bindings = parameterSet.GetBindings();
+	for (std::size_t index = 0; index < parameters.size(); ++index)
 	{
-		const auto& parameter = parameters[index];
-		const auto& binding = *parameterSet.GetBinding(index);
-		if (binding.IsUnboundGraphParameter())
+		if (const auto* resource = std::get_if<FrameGraphResourceHandle>(&bindings[index]))
 		{
-			parameterSet.ReportInvalidBindings(layout.GetDebugName().c_str());
-		}
-		if (const auto* resource = binding.AsResource())
-		{
-			DeclareUsage(*resource, GetFrameGraphUsage(parameter), parameter.Name);
+			DeclareUsage(*resource, GetFrameGraphUsage(parameters[index]), parameters[index].Name);
 		}
 	}
 }

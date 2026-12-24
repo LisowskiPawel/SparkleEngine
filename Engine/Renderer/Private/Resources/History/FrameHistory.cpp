@@ -1,7 +1,5 @@
-#include "PCH.h"
 #include "Resources/History/FrameHistory.h"
 
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "RHI/Public/Formats/PixelFormat.h"
@@ -16,26 +14,27 @@ void InvalidateReservoirHistory(FrameGraph& frameGraph, const FrameGraphReservoi
 	frameGraph.InvalidateTextureHistory(history.Surface);
 }
 
-FrameHistoryResourceLayout DeclareFrameHistoryResources(FrameGraphBuilder& builder)
+FrameHistoryResourceLayout DeclareFrameHistoryResources(FrameGraph& graph)
 {
 	const FrameGraphTextureDesc exposureDesc = FrameGraphTextureDesc::CreateColor("Exposure", 1u, 1u, PixelFormat::R32G32B32A32_Float);
-	const FrameGraphTextureHistory exposure = builder.CreateTextureHistory(exposureDesc);
+	const FrameGraphTextureHistory exposure = graph.CreateTextureHistory(exposureDesc);
 	return FrameHistoryResourceLayout{.Exposure = exposure};
 }
 
-FrameGraphReservoirHistoryHandles DeclareLightingReservoirHistory(FrameGraphBuilder& builder, RenderViewportExtent renderExtent, std::string_view name)
+FrameGraphReservoirHistoryHandles DeclareLightingReservoirHistory(FrameGraph& graph, RenderViewportExtent renderExtent, std::string_view name)
 {
 	const auto declare = [&](std::string_view suffix, PixelFormat format)
 	{
 		const std::string textureName = std::string(name) + std::string(suffix);
 		const FrameGraphTextureDesc desc = FrameGraphTextureDesc::CreateColor(textureName, renderExtent.Width, renderExtent.Height, format);
-		return builder.CreateTextureHistory(desc);
+		return graph.CreateTextureHistory(desc);
 	};
 
 	return FrameGraphReservoirHistoryHandles{
-	    .Sample = declare("Sample", PixelFormat::R32G32B32A32_Float),
-	    .Weight = declare("Weight", PixelFormat::R32G32B32A32_Float),
-	    .Surface = declare("Surface", PixelFormat::R16G16B16A16_Float)};
+		.Sample = declare("Sample", PixelFormat::R32G32B32A32_Float),
+		.Weight = declare("Weight", PixelFormat::R32G32B32A32_Float),
+		.Surface = declare("Surface", PixelFormat::R16G16B16A16_Float)
+	};
 }
 
 void InvalidateFrameHistory(FrameGraph& frameGraph, const FrameHistoryResourceLayout& history) noexcept

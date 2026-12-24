@@ -1,14 +1,14 @@
 #include "Passes/Visualization/LightingVisualization.h"
 
 #include "Frame/Graph/RenderFrameGraphResources.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "ShaderData/SceneShaderParameters.h"
 #include "Passes/Visualization/LightingVisualizationShader.h"
 
-void AddLightingVisualizationPass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
+void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
 {
 	const auto& lighting = resources.Transient.Lighting;
-	auto& parameters = builder.AllocParameters<LightingVisualizationCS>();
+	auto& parameters = graph.AllocParameters<LightingVisualizationCS>();
 	parameters->SceneColor = resources.Transient.Scene.SceneColor;
 	parameters->GBufferBaseColor = resources.Transient.GBuffer.BaseColor;
 	parameters->DirectDiffuse = lighting.DirectDiffuse;
@@ -18,5 +18,5 @@ void AddLightingVisualizationPass(FrameGraphBuilder& builder, const RenderFrame&
 	parameters->IndirectSpecular = lighting.IndirectSpecular;
 	BindSceneShaderParameters(frame, parameters, resources);
 
-	builder.Dispatch<LightingVisualizationCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
+	graph.Dispatch<LightingVisualizationCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
 }

@@ -2,7 +2,7 @@
 
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 struct RenderFrameGraphResources;
 
-void AddGpuSceneVisualizationPass(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);
+void AddGpuSceneVisualizationPass(FrameGraph& graph, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);

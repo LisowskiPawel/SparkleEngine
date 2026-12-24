@@ -91,11 +91,7 @@ try
 	// Charge the attempted write. An interrupted write can leave a partial file.
 	++m_fileCount;
 	m_writtenBytes += payload.Bytes.size();
-	std::string error;
-	if (!Files::TryWriteNewFileDurable(path, payload.Bytes, error))
-	{
-		throw Diagnostics::Error(error);
-	}
+	Files::WriteFileBytes(path, payload.Bytes, Files::FileWriteMode::CreateDurable);
 	m_bHasDump |= payload.FileName == "crash.nv-gpudmp";
 }
 catch (const std::exception& error)
@@ -120,11 +116,7 @@ try
 	    {"timedOut", result.bTimedOut}};
 
 	CheckDirectoryPath(m_directory);
-	std::string error;
-	if (!Files::TryWriteAllTextAtomic(m_directory / "incident.json", manifest.dump(), error))
-	{
-		throw Diagnostics::Error(error);
-	}
+	Files::WriteFileTextAtomic(m_directory / "incident.json", manifest.dump());
 	SPDLOG_LOGGER_INFO(LogGpuCrashFiles, "GPU crash artifacts ({}) saved to {}", state, Strings::ToNarrow(m_directory.native()));
 }
 

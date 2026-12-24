@@ -15,6 +15,7 @@
 
 #include <locale>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <memory>
 
@@ -37,10 +38,10 @@ bool CanWriteLevelDocument(const std::filesystem::path& path)
 }
 
 LevelSaveOperation::LevelSaveOperation(const LevelAsset& level, LevelDesc description, enki::TaskScheduler* io, std::stop_token parentStop) :
-    m_description(std::move(description)),
-    m_path(level.SourcePath),
-    m_io(io),
-    m_parentStop(parentStop)
+	m_description(std::move(description)),
+	m_path(level.SourcePath),
+	m_io(io),
+	m_parentStop(parentStop)
 {
 	if (m_io)
 	{
@@ -122,21 +123,23 @@ static void PublishLevelDocument(const std::filesystem::path& path, std::string_
 	const std::unique_ptr<void, decltype(&CloseHandle)> lock(file, &CloseHandle);
 	const auto temporaryPath = Files::BuildTemporaryPath(path);
 	Files::CleanupTemporaryFile(temporaryPath);
-
-	std::string error;
-	const auto bytes = std::as_bytes(std::span(text));
-	const bool bWritten = Files::TryWriteNewFileDurable(temporaryPath, bytes, error);
-	const bool bCanPublish = bWritten && !cancellation.stop_requested();
-	if (bCanPublish && ReplaceFileW(path.c_str(), temporaryPath.c_str(), nullptr, 0, nullptr, nullptr))
+	try
 	{
-		return;
+		Files::WriteFileBytes(temporaryPath, std::as_bytes(std::span(text)), Files::FileWriteMode::CreateDurable);
+		if (cancellation.stop_requested())
+		{
+			throw Diagnostics::Error("Document save cancelled before publication.");
+		}
+		if (!ReplaceFileW(path.c_str(), temporaryPath.c_str(), nullptr, 0, nullptr, nullptr))
+		{
+			throw Diagnostics::Error("Could not replace the source document.");
+		}
 	}
-	Files::CleanupTemporaryFile(temporaryPath);
-	if (bWritten)
+	catch (...)
 	{
-		error = bCanPublish ? "Could not replace the source document." : "Document save cancelled before publication.";
+		Files::CleanupTemporaryFile(temporaryPath);
+		throw;
 	}
-	throw Diagnostics::Error(error);
 }
 
 void LevelSaveOperation::SerializeAndPublish()

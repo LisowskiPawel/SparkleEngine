@@ -30,7 +30,8 @@ public:
 	static void Register(ShaderRegistrationDesc desc);
 	// The first query freezes startup registrations in shader type ID order.
 	static std::span<const ShaderRegistrationDesc> GetRegistrations() noexcept;
-	static const ShaderRegistrationDesc* FindById(ShaderTypeId shaderType) noexcept;
+	// Throws when no shader type owns the ID.
+	static const ShaderRegistrationDesc& RequireById(ShaderTypeId shaderType);
 	static const ShaderRegistrationDesc* FindByType(const std::type_info& shaderType) noexcept;
 };
 

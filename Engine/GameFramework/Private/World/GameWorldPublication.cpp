@@ -15,10 +15,4 @@ namespace ECS
 	{
 		return WorldReadView(m_scene, generation);
 	}
-
-	WorldReadView GameWorldState::AcquireEmptyReadView(std::uint64_t generation) noexcept
-	{
-		static const WorldReadView::Storage empty;
-		return WorldReadView(std::shared_ptr<const WorldReadView::Storage>(std::shared_ptr<const WorldReadView::Storage>{}, &empty), generation);
-	}
 }

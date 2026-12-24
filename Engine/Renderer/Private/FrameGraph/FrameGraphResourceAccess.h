@@ -24,8 +24,6 @@ struct FrameGraphResourceAccess
 	RhiResourceViewHandle unorderedAccessView = {};
 	bool bOwnsShaderResourceView = false;
 
-	bool IsResolved() const noexcept { return static_cast<bool>(resource); }
-
 	void EnsureViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors);
 	void ReleaseViews(RhiDescriptorService& descriptors) noexcept;
 };

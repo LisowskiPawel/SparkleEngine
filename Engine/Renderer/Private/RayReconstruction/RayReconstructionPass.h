@@ -1,27 +1,27 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 class StreamlineDlssProvider;
 
 struct RayReconstructionPassResources final
 {
-	FrameGraphTextureHandle NoisyInputColor = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle OutputColor = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Depth = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle MotionVectors = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Exposure = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Normals = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Roughness = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle DiffuseAlbedo = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle SpecularAlbedo = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle SpecularHitDistance = FrameGraphTextureHandle::Invalid();
+	FrameGraphTextureHandle NoisyInputColor = {};
+	FrameGraphTextureHandle OutputColor = {};
+	FrameGraphTextureHandle Depth = {};
+	FrameGraphTextureHandle MotionVectors = {};
+	FrameGraphTextureHandle Exposure = {};
+	FrameGraphTextureHandle Normals = {};
+	FrameGraphTextureHandle Roughness = {};
+	FrameGraphTextureHandle DiffuseAlbedo = {};
+	FrameGraphTextureHandle SpecularAlbedo = {};
+	FrameGraphTextureHandle SpecularHitDistance = {};
 };
 
 void AddRayReconstructionPass(
-	FrameGraphBuilder& builder,
+	FrameGraph& graph,
 	StreamlineDlssProvider& provider,
 	const char* passName,
 	RenderViewportExtent renderExtent,

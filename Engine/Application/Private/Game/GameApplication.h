@@ -1,6 +1,5 @@
 #pragma once
 
-#include "GameApplicationLaunch.h"
 #include "Input/CameraInputIntentCollector.h"
 #include "Input/InputSystem.h"
 #include "Window/Window.h"
@@ -30,7 +29,7 @@ public:
 
 private:
 	friend class EditorApplication;
-	friend int RunGameApplication();
+	friend SPARKLE_APPLICATION_API int RunGameApplication();
 
 	void InitializeExecution();
 	std::unique_ptr<Renderer> CreateRenderer(RendererGraphicsLaunch graphics, bool bUiRenderPackets);

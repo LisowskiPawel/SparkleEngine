@@ -1,9 +1,6 @@
-#include "PCH.h"
 #include "Frame/FramePipeline.h"
 
 #include "Debug/RendererCVars.h"
-#include "Frame/RenderFrame.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Presentation/PresentationPolicy.h"
 #include "Providers/RendererImageProviderStack.h"
@@ -36,10 +33,11 @@ RenderFrameGraphSettings FramePipeline::ResolveFrameGraphSettings() const noexce
 	const bool bUseConfiguredRenderExtent = ResolveSceneUpscalingMethod(m_viewportRenderRequest.ViewMode) == SceneUpscalingMethod::ConfiguredProvider;
 
 	return RenderFrameGraphSettings{
-	    .RenderExtent = bUseConfiguredRenderExtent ? configuredRenderExtent : outputExtent,
-	    .OutputExtent = outputExtent,
-	    .ExposureMeteringMethod = displaySettings.Exposure.MeteringMethod,
-	    .PresentationTarget = ShouldOutputToBackBuffer() ? FramePresentationTarget::BackBuffer : FramePresentationTarget::ViewportProduct};
+		.RenderExtent = bUseConfiguredRenderExtent ? configuredRenderExtent : outputExtent,
+		.OutputExtent = outputExtent,
+		.ExposureMeteringMethod = displaySettings.Exposure.MeteringMethod,
+		.PresentationTarget = ShouldOutputToBackBuffer() ? FramePresentationTarget::BackBuffer : FramePresentationTarget::ViewportProduct
+	};
 }
 
 bool FramePipeline::ShouldOutputToBackBuffer() const noexcept
@@ -49,9 +47,8 @@ bool FramePipeline::ShouldOutputToBackBuffer() const noexcept
 
 void FramePipeline::InitializeFrameGraph(const RenderFrameGraphSettings& settings) noexcept
 {
-	auto frameGraph = std::make_unique<FrameGraph>(m_deviceServices.GetRenderHardwareInterface(), m_window);
-	FrameGraphBuilder builder(*frameGraph, m_renderPassRuntimeCache);
-	m_frameHistory = CreateRenderFrameGraphResources(builder, settings).History;
+	auto frameGraph = std::make_unique<FrameGraph>(m_deviceServices.GetRenderHardwareInterface(), m_renderPassRuntimeCache);
+	m_frameHistory = CreateRenderFrameGraphResources(*frameGraph, settings).History;
 
 	m_frameGraphSettings = settings;
 	m_builtGBufferAlgorithm = CVarGBufferAlgorithm.Get();

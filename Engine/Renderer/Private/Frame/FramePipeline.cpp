@@ -18,28 +18,28 @@
 #include "Window/Window.h"
 
 FramePipeline::FramePipeline(
-    Window& window,
-    RenderDeviceServices& deviceServices,
-    RenderPassRuntimeCache& renderPassRuntimeCache,
-    enki::TaskScheduler* io,
-    enki::TaskScheduler* cpu,
-    enki::TaskScheduler* frameScheduler,
-    bool bEnableUiRenderPackets) :
-    m_window(window),
-    m_deviceServices(deviceServices),
-    m_renderPassRuntimeCache(renderPassRuntimeCache),
-    m_frameScheduler(frameScheduler)
+	Window& window,
+	RenderDeviceServices& deviceServices,
+	RenderPassRuntimeCache& renderPassRuntimeCache,
+	enki::TaskScheduler* io,
+	enki::TaskScheduler* cpu,
+	enki::TaskScheduler* frameScheduler,
+	bool bEnableUiRenderPackets) :
+	m_window(window),
+	m_deviceServices(deviceServices),
+	m_renderPassRuntimeCache(renderPassRuntimeCache),
+	m_frameScheduler(frameScheduler)
 {
 	RenderHardwareInterface& renderHardwareInterface = m_deviceServices.GetRenderHardwareInterface();
 	m_gpuMeshCache = std::make_unique<GpuMeshCache>(renderHardwareInterface, m_deviceServices, cpu);
 
 	m_textureCache = std::make_unique<TextureCache>(
-	    renderHardwareInterface.GetResourceService(),
-	    renderHardwareInterface.GetDescriptorService(),
-	    renderHardwareInterface.GetUploadService(),
-	    m_deviceServices,
-	    io,
-	    cpu);
+		renderHardwareInterface.GetResourceService(),
+		renderHardwareInterface.GetDescriptorService(),
+		renderHardwareInterface.GetUploadService(),
+		m_deviceServices,
+		io,
+		cpu);
 
 	m_renderScenePreparation = std::make_unique<RenderScenePreparation>(m_frameScheduler, *m_gpuMeshCache, *m_textureCache);
 	m_renderViewPreparation = std::make_unique<RenderViewPreparation>(m_frameScheduler);
@@ -99,7 +99,8 @@ void FramePipeline::OnRender(RenderFrameSubmission submission, std::chrono::dura
 	}
 
 	PrepareFrame(submission.Camera, unscaledDelta);
-	ExecuteFrame();
+	m_frameGraph->Compile();
+	m_frameGraph->Execute(m_deviceServices, m_frameScheduler);
 	SubmitAndPresent(ui);
 }
 

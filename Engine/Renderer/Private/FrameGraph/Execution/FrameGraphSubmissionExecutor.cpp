@@ -3,24 +3,28 @@
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
 
 #include <algorithm>
-#include <span>
+#include <utility>
 
 FrameGraphSubmissionExecutor::FrameGraphSubmissionExecutor(
 	const FrameGraph& frameGraph,
 	const FrameGraphPlan& plan,
 	RhiCommandSubmissionService& submissionService,
-	enki::TaskScheduler* frameScheduler,
-	std::span<RhiSubmissionToken> batchTokens) noexcept :
+	enki::TaskScheduler* frameScheduler) :
 	m_plan(plan),
 	m_submissionService(submissionService),
 	m_recordingExecutor(frameGraph, plan, submissionService, frameScheduler),
-	m_batchTokens(batchTokens)
+	m_batchTokens(plan.submissionBatches.size())
 {
 }
 
 RenderCommandList& FrameGraphSubmissionExecutor::Execute(RenderCommandList& initialGraphicsCommandList)
 {
-	SubmitInitializationIfRequired();
+	// Other queues wait for the frame-begin barriers, so those must be submitted first.
+	if (std::ranges::any_of(m_plan.submissionBatches, [](const FrameGraphSubmissionBatch& batch) { return batch.queue != ERhiQueueType::Graphics; }))
+	{
+		m_initializationToken = m_submissionService.SubmitCurrentGraphicsCommandList();
+		m_bInitialGraphicsListAvailable = false;
+	}
 
 	for (const FrameGraphSubmissionBatch& batch : m_plan.submissionBatches)
 	{
@@ -35,23 +39,12 @@ RenderCommandList& FrameGraphSubmissionExecutor::Execute(RenderCommandList& init
 	return m_submissionService.BeginCurrentGraphicsCommandList();
 }
 
-void FrameGraphSubmissionExecutor::SubmitInitializationIfRequired()
-{
-	if (!UsesNonGraphicsQueue())
-	{
-		return;
-	}
-
-	m_initializationToken = m_submissionService.SubmitCurrentGraphicsCommandList();
-	m_bInitialGraphicsListAvailable = false;
-}
-
 RhiSubmissionState FrameGraphSubmissionExecutor::ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept
 {
 	RhiSubmissionState waits;
 	for (const auto dependencyBatch : batch.waitForBatches)
 	{
-		if (dependencyBatch && *dependencyBatch < m_batchTokens.size())
+		if (dependencyBatch)
 		{
 			waits.MarkUsed(m_batchTokens[*dependencyBatch]);
 		}
@@ -78,9 +71,4 @@ void FrameGraphSubmissionExecutor::ExecuteBatch(const FrameGraphSubmissionBatch&
 
 	const auto recordings = m_recordingExecutor.RecordBatch(batch, std::move(initializationLease));
 	m_batchTokens[batch.index] = m_submissionService.SubmitCommandRecordingBatch(recordings, waits);
-}
-
-bool FrameGraphSubmissionExecutor::UsesNonGraphicsQueue() const noexcept
-{
-	return std::any_of(m_plan.submissionBatches.begin(), m_plan.submissionBatches.end(), [](const FrameGraphSubmissionBatch& batch) { return batch.queue != ERhiQueueType::Graphics; });
 }

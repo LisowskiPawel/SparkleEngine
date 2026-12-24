@@ -2,7 +2,6 @@
 
 #include "Environment/EnvironmentVariables.h"
 #include "Paths/ExecutablePaths.h"
-#include "Paths/PathUtils.h"
 #include "Strings/StringUtils.h"
 
 #include <chrono>
@@ -29,17 +28,8 @@ namespace Logging
 		return sinks;
 	}
 
-	static std::filesystem::path ResolveLogFile(const std::filesystem::path& directory)
+	static std::filesystem::path BuildLogFilePath(const std::filesystem::path& directory)
 	{
-		std::string overrideName;
-		if (Environment::TryGetVariable("SPARKLE_LOG_FILE", overrideName))
-		{
-			const auto file = Paths::Normalize(directory / Strings::ToWide(overrideName));
-			if (Paths::IsUnderRoot(file, directory))
-			{
-				return file;
-			}
-		}
 		const auto time = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 		std::tm localTime{};
 		localtime_s(&localTime, &time);
@@ -56,7 +46,7 @@ namespace Logging
 		{
 			static const auto file = [&directory]
 			{
-				auto sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(ResolveLogFile(directory).string(), 5 * 1024 * 1024, 2);
+				auto sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(BuildLogFilePath(directory).string(), 5 * 1024 * 1024, 2);
 				sink->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%n] [%l] %s:%# %v");
 				LogSinks()->add_sink(sink);
 				return sink;

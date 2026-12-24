@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cwctype>
 #include <system_error>
+#include <utility>
 
 namespace Paths
 {
@@ -13,29 +14,15 @@ namespace Paths
 
 	std::optional<std::filesystem::path> TryMakeRelativeUnderRoot(const std::filesystem::path& path, const std::filesystem::path& root)
 	{
-		const bool bHasPath = !path.empty();
-		const bool bHasRoot = !root.empty();
-		if (!bHasPath || !bHasRoot)
+		if (path.empty() || root.empty())
 		{
 			return std::nullopt;
 		}
-
-		std::error_code ec;
-		std::filesystem::path relativePath = std::filesystem::relative(path, root, ec);
-		const bool bRelativePathResolved = !ec;
-		const bool bHasRelativePath = !relativePath.empty();
-		if (!bRelativePathResolved || !bHasRelativePath)
-		{
-			return std::nullopt;
-		}
-		const bool bAbsolutePath = relativePath.is_absolute();
-		const bool bTraversesParent = *relativePath.begin() == "..";
-		if (bAbsolutePath || bTraversesParent)
-		{
-			return std::nullopt;
-		}
-
-		return relativePath;
+		// The relative path is empty after an error or when the paths have different roots.
+		std::error_code error;
+		auto relativePath = std::filesystem::relative(path, root, error);
+		const bool bContained = !relativePath.empty() && *relativePath.begin() != "..";
+		return bContained ? std::optional(std::move(relativePath)) : std::nullopt;
 	}
 
 	std::filesystem::path Normalize(const std::filesystem::path& path)
@@ -45,42 +32,33 @@ namespace Paths
 			return {};
 		}
 
-		auto normalized = path.is_relative() ? std::filesystem::absolute(path) : path;
-		normalized.make_preferred();
-
-		std::error_code ec;
-		if (auto canonical = std::filesystem::weakly_canonical(normalized, ec); !ec)
-		{
-			return canonical;
-		}
-		return normalized;
+		auto normalized = std::filesystem::absolute(path);
+		std::error_code error;
+		auto canonical = std::filesystem::weakly_canonical(normalized, error);
+		return error ? normalized.make_preferred() : canonical;
 	}
 
 	std::string MakeSafePathComponent(std::string_view value)
 	{
 		constexpr std::string_view allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.";
 		std::string result(value);
-		std::ranges::transform(value, result.begin(), [allowed](char character) { return allowed.find(character) == std::string_view::npos ? '_' : character; });
+		std::ranges::replace_if(result, [allowed](char character) { return allowed.find(character) == std::string_view::npos; }, '_');
 		return result;
+	}
+
+	static std::wstring ToLowercase(std::wstring text)
+	{
+		std::ranges::transform(text, text.begin(), [](wchar_t value) { return static_cast<wchar_t>(std::towlower(value)); });
+		return text;
 	}
 
 	std::wstring MakePathKey(const std::filesystem::path& path)
 	{
-		const std::filesystem::path normalizedPath = Normalize(path);
-		if (normalizedPath.empty())
-		{
-			return {};
-		}
-
-		std::wstring key = normalizedPath.generic_wstring();
-		std::transform(key.begin(), key.end(), key.begin(), [](wchar_t value) { return static_cast<wchar_t>(std::towlower(value)); });
-		return key;
+		return ToLowercase(Normalize(path).generic_wstring());
 	}
 
 	std::wstring GetLowercaseExtension(const std::filesystem::path& path)
 	{
-		std::wstring extension = path.extension().wstring();
-		std::transform(extension.begin(), extension.end(), extension.begin(), [](wchar_t value) { return static_cast<wchar_t>(std::towlower(value)); });
-		return extension;
+		return ToLowercase(path.extension().wstring());
 	}
 }

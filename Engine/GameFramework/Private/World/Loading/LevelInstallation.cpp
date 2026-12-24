@@ -11,14 +11,14 @@
 namespace ECS
 {
 	GameWorldState::GameWorldState(
-	    const LevelDesc& level,
-	    Assets::CookedSceneManifest&& manifest,
-	    Assets::SceneLoadPackage&& package,
-	    Assets::CookedAssetAllocationBudget& budget,
-	    std::uint32_t sceneIdentity,
-	    std::stop_token stop) :
-	    m_meshResources(std::move(package.meshResources)),
-	    m_materials{std::move(package.materials), sceneIdentity}
+		const LevelDesc& level,
+		Assets::CookedSceneManifest&& manifest,
+		Assets::SceneLoadPackage&& package,
+		Assets::CookedAssetAllocationBudget& budget,
+		std::uint32_t sceneIdentity,
+		std::stop_token stop) :
+		m_meshResources(std::move(package.meshResources)),
+		m_materials{std::move(package.materials), sceneIdentity}
 	{
 		AddCamera({.name = "Scene Camera", .desc = level.cameraDesc}, true);
 		for (const auto& light : level.lights)
@@ -27,12 +27,9 @@ namespace ECS
 		}
 		const auto meshCount = manifest.instances.size();
 		budget.Reserve(meshCount, sizeof(WorldMeshReadData) + sizeof(MeshInstance) + sizeof(MeshFrame));
-		if (meshCount != 0)
-		{
-			m_scene->Meshes.Reserve(meshCount);
-			m_meshBindings.reserve(meshCount);
-			m_meshFrame.reserve(meshCount);
-		}
+		m_scene->Meshes.Reserve(meshCount);
+		m_meshBindings.reserve(meshCount);
+		m_meshFrame.reserve(meshCount);
 		budget.ReserveArray<SceneMeshInstanceGroupKind>(manifest.instanceGroups.size());
 		m_meshInstanceGroups.reserve(manifest.instanceGroups.size());
 		for (const auto& group : manifest.instanceGroups)
@@ -66,17 +63,14 @@ namespace ECS
 		}
 
 		m_animationEvaluation.Prepare(m_scene->Meshes.GetComponents(), m_meshBindings, std::move(package.animations), std::move(package.skeletons), sceneIdentity);
-		if (!manifest.materialVariants.empty())
+		budget.ReserveArray<std::string>(manifest.materialVariants.size());
+		auto names = std::make_shared<std::vector<std::string>>();
+		names->reserve(manifest.materialVariants.size());
+		for (const auto& variant : manifest.materialVariants)
 		{
-			budget.ReserveArray<std::string>(manifest.materialVariants.size());
-			auto names = std::make_shared<std::vector<std::string>>();
-			names->reserve(manifest.materialVariants.size());
-			for (const auto& variant : manifest.materialVariants)
-			{
-				names->emplace_back(variant.name);
-			}
-			m_scene->MaterialVariantNames = std::move(names);
+			names->emplace_back(variant.name);
 		}
+		m_scene->MaterialVariantNames = std::move(names);
 		m_scene->Sky = level.sky;
 	}
 }

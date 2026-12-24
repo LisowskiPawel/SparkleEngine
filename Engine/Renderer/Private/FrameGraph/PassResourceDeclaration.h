@@ -7,7 +7,7 @@
 
 struct PassResourceDeclaration
 {
-	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
+	FrameGraphResourceHandle handle = {};
 	ResourceUsage usage = ResourceUsage::ShaderRead;
 	std::string label;
 };

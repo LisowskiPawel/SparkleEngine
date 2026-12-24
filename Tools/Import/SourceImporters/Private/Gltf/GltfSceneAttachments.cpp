@@ -91,7 +91,7 @@ static Assets::CookedSceneLightRecord ReadLight(const cgltf_node& node, std::uin
 	light.innerAngleRadians = sourceLight.spot_inner_cone_angle;
 	light.outerAngleRadians = sourceLight.spot_outer_cone_angle;
 	light.sourceNodeIndex = static_cast<std::uint32_t>(nodeIndex);
-	light.direction = GltfCoordinateConverter::TransformDirection(worldTransform, {WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ});
+	light.direction = GltfCoordinateConverter::TransformDirection(worldTransform, WorldCoordinates::kForward);
 	DirectX::XMStoreFloat4x4(&light.worldTransform, worldTransform);
 	const auto name = ResolveImportedSceneName(node.name, sourceLight.name);
 	WriteImportedSceneName(light.name, name, "glTF light", nodeIndex);

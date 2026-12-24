@@ -27,10 +27,7 @@ LevelRegistry::LevelRegistry(const std::filesystem::path& projectRoot)
 		SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Could not discover level documents in '{}': {}.", projectRoot.string(), error.what());
 	}
 
-	if (!m_levels.contains("Empty"))
-	{
-		m_levels.try_emplace("Empty", LevelAsset{.Description = {.name = "Empty"}});
-	}
+	m_levels.try_emplace("Empty", LevelAsset{.Description = {.name = "Empty"}});
 }
 
 void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)

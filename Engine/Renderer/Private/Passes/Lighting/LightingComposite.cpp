@@ -2,12 +2,12 @@
 
 #include "Passes/Lighting/LightingCompositeShader.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 
-void AddLightingCompositePass(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
+void AddLightingCompositePass(FrameGraph& graph, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
 {
 	const auto& lighting = resources.Transient.Lighting;
-	auto& parameters = builder.AllocParameters<LightingCompositeCS>();
+	auto& parameters = graph.AllocParameters<LightingCompositeCS>();
 	parameters->SceneColor = resources.Transient.Scene.SceneColor;
 	parameters->GBufferBaseColor = resources.Transient.GBuffer.BaseColor;
 	parameters->GBufferDeviceZ = resources.Transient.GBuffer.DeviceZ;
@@ -18,5 +18,5 @@ void AddLightingCompositePass(FrameGraphBuilder& builder, RenderViewportExtent s
 	parameters->IndirectSpecular = lighting.IndirectSpecular;
 	parameters->GBufferEmissive = resources.Transient.GBuffer.Emissive;
 
-	builder.Dispatch<LightingCompositeCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
+	graph.Dispatch<LightingCompositeCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
 }

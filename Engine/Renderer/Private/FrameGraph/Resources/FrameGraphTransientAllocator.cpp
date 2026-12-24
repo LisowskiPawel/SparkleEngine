@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Renderer/Private/FrameGraph/Resources/FrameGraphTransientAllocator.h"
 #include "FrameGraph/FrameGraphResourceTypes.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
@@ -9,8 +8,6 @@
 #include <algorithm>
 #include <cassert>
 #include <string>
-
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogFrameGraphTransientAllocator, "Renderer.FrameGraph");
 
 FrameGraphTransientAllocator::FrameGraphTransientAllocator(RenderHardwareInterface& renderHardwareInterface) noexcept :
 	m_renderHardwareInterface(renderHardwareInterface)
@@ -43,20 +40,9 @@ void FrameGraphTransientAllocator::Reset() noexcept
 	m_memoryBlocks.clear();
 }
 
-FrameGraphTransientAllocator::PlanEntry FrameGraphTransientAllocator::DescribeAllocation(const FrameGraphTransientResourcePlan& transientPlan) noexcept
-{
-	const auto& texture = transientPlan.physicalAllocation.textureResourceDesc;
-	const bool bUnorderedAccess = !texture.bAllowDepthStencil && transientPlan.lifetime.bRequiresUnorderedAccessView;
-	return {
-		.handle = transientPlan.handle,
-		.physical = transientPlan.physicalAllocation,
-		.views = {.bRenderTarget = texture.bAllowRenderTarget, .bShaderRead = transientPlan.lifetime.bRequiresShaderResourceView, .bUnorderedAccess = bUnorderedAccess}
-	};
-}
-
 bool FrameGraphTransientAllocator::Prepare(std::span<const FrameGraphTransientResourcePlan> plan) noexcept
 {
-	if (std::ranges::equal(plan, m_allocations, {}, DescribeAllocation, &AllocationRecord::Plan))
+	if (std::ranges::equal(plan, m_allocations, {}, &FrameGraphTransientResourcePlan::allocation, &AllocationRecord::Plan))
 	{
 		return false;
 	}
@@ -66,10 +52,10 @@ bool FrameGraphTransientAllocator::Prepare(std::span<const FrameGraphTransientRe
 	std::size_t blockCount = 0;
 	for (const FrameGraphTransientResourcePlan& resource : plan)
 	{
-		const auto block = resource.physicalAllocation.physicalBlockIndex;
+		const auto block = resource.allocation.physicalBlockIndex;
 		assert(block < plan.size());
 		blockCount = (std::max)(blockCount, static_cast<std::size_t>(block) + 1);
-		m_allocations.push_back({.Plan = DescribeAllocation(resource)});
+		m_allocations.push_back({.Plan = resource.allocation});
 	}
 	m_memoryBlocks.resize(blockCount);
 	return true;
@@ -87,7 +73,7 @@ const FrameGraphResourceAccess& FrameGraphTransientAllocator::Materialize(std::s
 	return allocation.Access;
 }
 
-RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(const FrameGraphTransientResourcePlan::PhysicalAllocationPlan& physical)
+RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(const FrameGraphTransientAllocation& physical)
 {
 	auto& block = m_memoryBlocks[physical.physicalBlockIndex];
 	if (!block)
@@ -100,40 +86,23 @@ RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(c
 
 void FrameGraphTransientAllocator::CreateAllocation(AllocationRecord& allocation, const FrameGraphResourceMetadata& metadata)
 {
-	const auto& physical = allocation.Plan.physical;
-	assert(physical.sizeInBytes > 0 && physical.alignment > 0);
-	const RhiOwnedMemoryBlockHandle memoryBlock = GetOrCreateMemoryBlock(physical);
+	const FrameGraphTransientAllocation& plan = allocation.Plan;
+	assert(plan.sizeInBytes > 0 && plan.alignment > 0);
+	const RhiOwnedMemoryBlockHandle memoryBlock = GetOrCreateMemoryBlock(plan);
 	auto& resources = m_renderHardwareInterface.GetResourceService();
-	std::wstring debugName(metadata.debugName.begin(), metadata.debugName.end());
+	const std::wstring debugName(metadata.debugName.begin(), metadata.debugName.end());
 
-	switch (metadata.kind)
+	if (plan.pool == RhiTransientAllocationPool::Buffer)
 	{
-		case FrameGraphResourceKind::DepthStencil:
-		case FrameGraphResourceKind::ColorRenderTarget:
-		{
-			const RhiTransientTextureAllocationDesc desc{.ResourceDesc = physical.textureResourceDesc, .ClearValue = physical.optimizedClearValue, .InitialState = physical.initialState};
-			if (debugName.empty())
-			{
-				debugName = physical.textureResourceDesc.bAllowDepthStencil ? L"FG_DepthTransient" : L"FG_ColorTransient";
-			}
-			allocation.ownedResource = resources.CreateAliasingTextureResource(memoryBlock, 0, desc, debugName);
-			break;
-		}
-		case FrameGraphResourceKind::Buffer:
-		{
-			const RhiTransientBufferAllocationDesc desc{.ResourceDesc = physical.bufferResourceDesc, .InitialState = physical.initialState};
-			if (debugName.empty())
-			{
-				debugName = L"FG_BufferTransient";
-			}
-			allocation.ownedResource = resources.CreateAliasingBufferResource(memoryBlock, 0, desc, debugName);
-			break;
-		}
-		default:
-			Diagnostics::Fatal(LogFrameGraphTransientAllocator, __FILE__, __LINE__, "FrameGraphTransientAllocator: unsupported transient resource kind for heap-backed allocation");
-			break;
+		const RhiTransientBufferAllocationDesc desc{.ResourceDesc = plan.bufferResourceDesc, .InitialState = plan.initialState};
+		allocation.ownedResource = resources.CreateAliasingBufferResource(memoryBlock, 0, desc, debugName);
+	}
+	else
+	{
+		const RhiTransientTextureAllocationDesc desc{.ResourceDesc = plan.textureResourceDesc, .ClearValue = plan.optimizedClearValue, .InitialState = plan.initialState};
+		allocation.ownedResource = resources.CreateAliasingTextureResource(memoryBlock, 0, desc, debugName);
 	}
 
 	allocation.Access.resource = resources.GetResourceHandle(allocation.ownedResource);
-	allocation.Access.EnsureViews(metadata, allocation.Plan.views, m_renderHardwareInterface.GetDescriptorService());
+	allocation.Access.EnsureViews(metadata, plan.views, m_renderHardwareInterface.GetDescriptorService());
 }

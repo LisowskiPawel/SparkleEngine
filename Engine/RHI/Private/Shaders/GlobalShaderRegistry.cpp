@@ -1,5 +1,7 @@
 #include "Shaders/Authoring/GlobalShader.h"
 
+#include "Core/Public/Diagnostics/Error.h"
+
 #include <algorithm>
 #include <utility>
 #include <vector>
@@ -32,11 +34,15 @@ std::span<const ShaderRegistrationDesc> GlobalShaderRegistry::GetRegistrations()
 	return GlobalShaderRegistrationSnapshot();
 }
 
-const ShaderRegistrationDesc* GlobalShaderRegistry::FindById(ShaderTypeId shaderType) noexcept
+const ShaderRegistrationDesc& GlobalShaderRegistry::RequireById(ShaderTypeId shaderType)
 {
 	const std::span<const ShaderRegistrationDesc> registrations = GetRegistrations();
 	const auto found = std::ranges::lower_bound(registrations, shaderType, {}, &ShaderRegistrationDesc::TypeId);
-	return found != registrations.end() && found->TypeId == shaderType ? &*found : nullptr;
+	if (found == registrations.end() || found->TypeId != shaderType)
+	{
+		throw Diagnostics::Error("No registered shader has the requested type ID.");
+	}
+	return *found;
 }
 
 const ShaderRegistrationDesc* GlobalShaderRegistry::FindByType(const std::type_info& shaderType) noexcept

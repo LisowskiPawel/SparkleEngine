@@ -35,7 +35,7 @@ namespace ECS
 		{
 			return true;
 		}
-		if (index != kInvalidMaterialVariantIndex && (!m_scene->MaterialVariantNames || index >= m_scene->MaterialVariantNames->size()))
+		if (index != kInvalidMaterialVariantIndex && index >= m_scene->MaterialVariantNames->size())
 		{
 			return false;
 		}

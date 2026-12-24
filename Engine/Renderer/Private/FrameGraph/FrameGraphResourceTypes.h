@@ -26,18 +26,12 @@ constexpr bool IsFrameGraphTexture(FrameGraphResourceKind kind) noexcept
 enum class FrameGraphResourceOwnership : std::uint8_t
 {
 	Transient,
-	Imported,
-	ExternalPersistent,
+	External,
 };
-
-constexpr bool IsExternalFrameGraphResource(FrameGraphResourceOwnership ownership) noexcept
-{
-	return ownership == FrameGraphResourceOwnership::Imported || ownership == FrameGraphResourceOwnership::ExternalPersistent;
-}
 
 struct FrameGraphResourceMetadata
 {
-	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
+	FrameGraphResourceHandle handle = {};
 	FrameGraphResourceKind kind = FrameGraphResourceKind::BackBuffer;
 	FrameGraphResourceOwnership ownership = FrameGraphResourceOwnership::Transient;
 	ResourceState initialState = ResourceState::Common;

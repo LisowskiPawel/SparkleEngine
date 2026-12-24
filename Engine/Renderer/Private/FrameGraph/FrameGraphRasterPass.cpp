@@ -1,102 +1,59 @@
 #include "FrameGraph/FrameGraph.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Pipeline/RasterPassRenderState.h"
-#include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 
-static const FrameGraphTextureDesc& ResolveRasterAttachmentDescription(const FrameGraphResourceRegistry& resources, const FrameGraphAttachmentBinding& attachment)
+static void Require(bool bCondition, const char* message)
 {
-	const FrameGraphResourceHandle resource = attachment.Handle.GetResourceHandle();
-	if (!resources.IsRegistered(resource))
+	if (!bCondition)
 	{
-		throw Diagnostics::Error("Raster pass attachment is not registered in the frame graph.");
+		throw Diagnostics::Error(message);
 	}
-	const FrameGraphTextureDesc& desc = resources.GetMetadata(resource).textureDesc;
-	if (desc.format == PixelFormat::Unknown || desc.sampleCount == 0)
-	{
-		throw Diagnostics::Error("Raster pass attachment has no valid format or sample count.");
-	}
+}
+
+static const FrameGraphTextureDesc& ResolveAttachment(const FrameGraphResourceRegistry& resources, const FrameGraphAttachmentBinding& attachment, FrameGraphTextureKind kind)
+{
+	const FrameGraphTextureDesc& desc = resources.GetMetadata(attachment.Handle).textureDesc;
+	Require(desc.format != PixelFormat::Unknown && desc.sampleCount != 0, "Raster pass attachment has no valid format or sample count.");
+	Require(desc.kind == kind, "Raster attachment has an incompatible graph texture description.");
 	return desc;
 }
 
-static void ResolveColorCompatibility(FrameGraphRasterPass& result, const FrameGraphResourceRegistry& resources)
+static void ValidateDepthStencilAccess(const FrameGraphAttachmentBinding& attachment, const GraphicsPipelineDesc& pipeline)
 {
-	for (std::uint32_t index = 0; index < result.ColorCount; ++index)
+	if (attachment.DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly)
 	{
-		const auto& desc = ResolveRasterAttachmentDescription(resources, result.Colors[index]);
-		if (desc.kind != FrameGraphTextureKind::Color)
-		{
-			throw Diagnostics::Error("Raster color attachment has an incompatible graph texture description.");
-		}
-		if (index == 0)
-		{
-			result.Compatibility.SampleCount = desc.sampleCount;
-		}
-		else if (desc.sampleCount != result.Compatibility.SampleCount)
-		{
-			throw Diagnostics::Error("Raster color attachments use incompatible sample counts.");
-		}
-		result.Compatibility.ColorFormats[index] = desc.format;
+		const bool bPipelineWrites = pipeline.Depth.bDepthWriteEnable || pipeline.Stencil.HasWrites();
+		Require(!bPipelineWrites && attachment.Load != FrameGraphAttachmentLoadAction::Clear, "Raster pass writes to a read-only depth-stencil attachment.");
 	}
 }
 
-static void ResolveDepthStencilCompatibility(FrameGraphRasterPass& result, const RasterPassRenderState& renderState, const FrameGraphResourceRegistry& resources)
+GraphicsPipelineDesc FrameGraph::ResolveRasterPipelineState(const FrameGraphRasterPass& pass, GraphicsPipelineDesc pipeline) const
 {
-	if (result.bHasDepthStencil)
-	{
-		const auto& depthDesc = ResolveRasterAttachmentDescription(resources, result.DepthStencil);
-		if (depthDesc.kind != FrameGraphTextureKind::DepthStencil)
-		{
-			throw Diagnostics::Error("Raster depth-stencil attachment has an incompatible graph texture description.");
-		}
-		result.Compatibility.DepthStencilAttachmentFormat = depthDesc.format;
-		const bool bSampleCountMismatch = result.ColorCount != 0 && depthDesc.sampleCount != result.Compatibility.SampleCount;
-		const bool bReadOnlyAttachment = !bSampleCountMismatch && result.DepthStencil.DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly;
-		const bool bDepthCleared = bReadOnlyAttachment && result.DepthStencil.Load == FrameGraphAttachmentLoadAction::Clear;
-		const bool bCheckDepthWrite = bReadOnlyAttachment && !bDepthCleared;
-		const bool bDepthWriteEnabled = bCheckDepthWrite && renderState.GetDepth().bDepthWriteEnable;
-		const bool bDepthWritten = bDepthCleared || bDepthWriteEnabled;
-		const bool bCheckStencilWrite = bReadOnlyAttachment && !bDepthWritten;
-		const bool bStencilWritten = bCheckStencilWrite && renderState.GetStencil().HasWrites();
-		const bool bDepthInvalid = bSampleCountMismatch || bDepthWritten;
-		const bool bAttachmentInvalid = bDepthInvalid || bStencilWritten;
+	Require(pass.ColorCount != 0 || pass.bHasDepthStencil, "Raster pass requires at least one graph attachment.");
+	Require(pipeline.Depth.IsValid(), "Raster depth writes require depth testing to be enabled.");
 
-		if (bAttachmentInvalid)
-		{
-			throw Diagnostics::Error("Raster depth attachment is incompatible with pass depth, stencil, access, load, or sample state.");
-		}
-		result.Compatibility.SampleCount = depthDesc.sampleCount;
-	}
-	else if (renderState.GetDepth().bDepthEnable || renderState.GetStencil().bStencilEnable)
+	pipeline.ColorAttachmentCount = pass.ColorCount;
+	for (std::uint32_t index = 0; index < pass.ColorCount; ++index)
 	{
-		throw Diagnostics::Error("Raster depth or stencil state requires a graph depth-stencil attachment.");
-	}
-}
-
-static void ValidateRasterPassState(const FrameGraphRasterPass& result, const RasterPassRenderState& renderState)
-{
-	const bool bDepthValid = renderState.GetDepth().IsValid();
-	if (!bDepthValid)
-	{
-		throw Diagnostics::Error("Raster depth writes require depth testing to be enabled.");
-	}
-	const bool bSampleCountValid = GraphicsPipelineDesc::IsValidSampleCount(result.Compatibility.SampleCount);
-	if (!bSampleCountValid)
-	{
-		throw Diagnostics::Error("Raster pass attachments use an unsupported sample count.");
+		const FrameGraphTextureDesc& desc = ResolveAttachment(m_resourceRegistry, pass.Colors[index], FrameGraphTextureKind::Color);
+		Require(index == 0 || desc.sampleCount == pipeline.SampleCount, "Raster attachments use incompatible sample counts.");
+		pipeline.SampleCount = desc.sampleCount;
+		pipeline.ColorAttachmentFormats[index] = desc.format;
 	}
 
-	if (result.ColorCount == 0 && !result.bHasDepthStencil)
+	if (pass.bHasDepthStencil)
 	{
-		throw Diagnostics::Error("Raster pass requires at least one graph attachment.");
+		const FrameGraphTextureDesc& desc = ResolveAttachment(m_resourceRegistry, pass.DepthStencil, FrameGraphTextureKind::DepthStencil);
+		Require(pass.ColorCount == 0 || desc.sampleCount == pipeline.SampleCount, "Raster attachments use incompatible sample counts.");
+		ValidateDepthStencilAccess(pass.DepthStencil, pipeline);
+		pipeline.SampleCount = desc.sampleCount;
+		pipeline.DepthStencilAttachmentFormat = desc.format;
 	}
-}
+	else
+	{
+		Require(!pipeline.Depth.bDepthEnable && !pipeline.Stencil.bStencilEnable, "Raster depth or stencil state requires a graph depth-stencil attachment.");
+	}
 
-void FrameGraph::ValidateRasterAttachments(FrameGraphRasterPass& result, const RasterPassRenderState& renderState) const
-{
-	result.Compatibility.ColorCount = result.ColorCount;
-	result.Compatibility.SampleCount = 1;
-	ResolveColorCompatibility(result, m_resourceRegistry);
-	ResolveDepthStencilCompatibility(result, renderState, m_resourceRegistry);
-	ValidateRasterPassState(result, renderState);
+	Require(GraphicsPipelineDesc::IsValidSampleCount(pipeline.SampleCount), "Raster pass attachments use an unsupported sample count.");
+	return pipeline;
 }

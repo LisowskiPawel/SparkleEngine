@@ -50,7 +50,7 @@ void PassResourceBuilder::DeclareRasterAttachments(const FrameGraphRasterPass& p
 		{
 			throw Diagnostics::Error("Raster color attachment is not fully declared through the graph.");
 		}
-		DeclareUsage(color.Handle.GetResourceHandle(), ResourceUsage::RenderTarget, color.Label);
+		DeclareUsage(color.Handle, ResourceUsage::RenderTarget, color.Label);
 	}
 	if (pass.bHasDepthStencil)
 	{
@@ -60,6 +60,6 @@ void PassResourceBuilder::DeclareRasterAttachments(const FrameGraphRasterPass& p
 			throw Diagnostics::Error("Raster depth-stencil attachment is not fully declared through the graph.");
 		}
 		const auto usage = depth.DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly ? ResourceUsage::DepthRead : ResourceUsage::DepthWrite;
-		DeclareUsage(depth.Handle.GetResourceHandle(), usage, depth.Label);
+		DeclareUsage(depth.Handle, usage, depth.Label);
 	}
 }

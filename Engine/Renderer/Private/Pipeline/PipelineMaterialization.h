@@ -1,27 +1,29 @@
 #pragma once
 
-#include "RHI/Public/Pipeline/RhiPipelineDesc.h"
+#include "RHI/Public/Shaders/ResolvedShader.h"
 
 #include <memory>
 #include <span>
-#include <string_view>
 
 class PassParameterLayout;
+class RenderBindingLayout;
 class RenderHardwareInterface;
+struct ShaderRegistrationDesc;
 
 namespace PipelineMaterialization
 {
-
-	void ValidateShaderCapabilities(RenderHardwareInterface& renderHardwareInterface, std::string_view shaderName, const ResolvedShader& shader);
+	// Throws when the active shader map lacks the shader or the backend cannot run it.
+	ResolvedShader ResolveShader(
+		RenderHardwareInterface& renderHardwareInterface,
+		const GlobalShaderMap& map,
+		const CookedShaderLibrary& library,
+		const ShaderRegistrationDesc& registration,
+		ShaderTarget target);
 
 	std::unique_ptr<RenderBindingLayout> CreateBindingLayout(
-	    RenderHardwareInterface& renderHardwareInterface,
-	    const PassParameterLayout& parameterLayout,
-	    std::span<const ResolvedShader> shaders,
-	    bool bAllowInputAssemblerInputLayout,
-	    const wchar_t* debugName);
-
-	std::unique_ptr<RenderPipeline> CreateGraphicsPipeline(RenderHardwareInterface& renderHardwareInterface, const GraphicsPipelineDesc& pipelineDesc);
-
-	std::unique_ptr<RenderPipeline> CreateComputePipeline(RenderHardwareInterface& renderHardwareInterface, const ComputePipelineDesc& pipelineDesc);
+		RenderHardwareInterface& renderHardwareInterface,
+		const PassParameterLayout& parameterLayout,
+		std::span<const ResolvedShader> shaders,
+		bool bAllowInputAssemblerInputLayout,
+		const wchar_t* debugName);
 }

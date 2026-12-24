@@ -2,23 +2,22 @@
 
 #include "Frame/RenderFrame.h"
 #include "Config/DepthConvention.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "Passes/GBuffer/Raster/GBufferMeshPass.h"
 #include "Passes/GBuffer/Raster/GBufferShaders.h"
-#include "Pipeline/RasterPassRenderState.h"
+#include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 #include "Scene/Materials/MaterialEmissionControls.h"
 #include "View/RenderView.h"
 
 #include <cstdint>
 #include <utility>
 
-static auto& BuildGBufferRasterParameters(FrameGraphBuilder& builder, const RenderFrame& frame, const RenderFrameGraphResources& resources)
+static auto& BuildGBufferRasterParameters(FrameGraph& graph, const RenderFrame& frame, const RenderFrameGraphResources& resources)
 {
 	const RenderFrameGraphImportedSceneResources& externalResources = resources.ImportedScene;
 
-	static const auto metadata = ShaderParameterStructBuilder<GBufferShaderParameters>::BuildMetadata("GBuffer");
-	auto& parameters = builder.AllocGraphParameters(metadata);
+	auto& parameters = graph.AllocParameters<GBufferShaderParameters>(GBufferShaderParameters::GetMetadata());
 
 	parameters->Vertex.MeshInstances = externalResources.Scene.Geometry.MeshInstances;
 	parameters->Vertex.MeshInstanceSlots = externalResources.Scene.Geometry.MeshInstanceSlots;
@@ -36,36 +35,30 @@ static auto& BuildGBufferRasterParameters(FrameGraphBuilder& builder, const Rend
 	return parameters;
 }
 
-static RasterPassRenderState CreateGBufferRasterState()
+void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, GpuMeshCache& gpuMeshCache, const RenderFrameGraphResources& resources)
 {
-	RasterPassRenderState renderState;
-	renderState.SetOpaqueBlend();
-	renderState.SetDepthTest(DepthConvention::RasterComparison);
-	renderState.SetDepthWrite(true);
-	renderState.DisableStencil();
-
-	return renderState;
-}
-
-void AddRasterizedGBufferMeshPass(FrameGraphBuilder& builder, const RenderFrame& frame, GpuMeshCache& gpuMeshCache, const RenderFrameGraphResources& resources)
-{
-	const RasterPassRenderState renderState = CreateGBufferRasterState();
+	const GraphicsPipelineDesc pipelineState{.Depth = {.DepthFunc = DepthConvention::RasterComparison}};
 	const auto& targets = resources.Transient.GBuffer;
 	constexpr auto clear = FrameGraphAttachmentLoadAction::Clear;
 	FrameGraphRasterPass attachments{
-	    .Colors = {{
-	        {.Handle = targets.BaseColor, .Load = clear, .Label = "BaseColor"},
-	        {.Handle = targets.WorldNormal, .Load = clear, .Label = "WorldNormal"},
-	        {.Handle = targets.WorldTangent, .Load = clear, .Label = "WorldTangent"},
-	        {.Handle = targets.Material, .Load = clear, .Label = "Material"},
-	        {.Handle = targets.Emissive, .Load = clear, .Label = "Emissive"},
-	        {.Handle = targets.Subsurface, .Load = clear, .Label = "Subsurface"},
-	        {.Handle = targets.MotionVector, .Load = clear, .Label = "MotionVector"},
-	        {.Handle = targets.InstanceIdentity, .Load = clear, .Label = "InstanceIdentity"}}},
-	    .DepthStencil = {.Handle = targets.DeviceZ, .Load = clear, .Label = "DeviceZ"},
-	    .bHasDepthStencil = true};
+		.Colors =
+		{
+			{
+				{.Handle = targets.BaseColor, .Load = clear, .Label = "BaseColor"},
+				{.Handle = targets.WorldNormal, .Load = clear, .Label = "WorldNormal"},
+				{.Handle = targets.WorldTangent, .Load = clear, .Label = "WorldTangent"},
+				{.Handle = targets.Material, .Load = clear, .Label = "Material"},
+				{.Handle = targets.Emissive, .Load = clear, .Label = "Emissive"},
+				{.Handle = targets.Subsurface, .Load = clear, .Label = "Subsurface"},
+				{.Handle = targets.MotionVector, .Load = clear, .Label = "MotionVector"},
+				{.Handle = targets.InstanceIdentity, .Load = clear, .Label = "InstanceIdentity"}
+			}
+		},
+		.DepthStencil = {.Handle = targets.DeviceZ, .Load = clear, .Label = "DeviceZ"},
+		.bHasDepthStencil = true
+	};
 	attachments.ColorCount = static_cast<std::uint32_t>(attachments.Colors.size());
-	auto& parameters = BuildGBufferRasterParameters(builder, frame, resources);
+	auto& parameters = BuildGBufferRasterParameters(graph, frame, resources);
 	GBufferMeshPass meshPass(gpuMeshCache, frame.PreparedScene, frame.View);
-	builder.DrawRaster(GlobalShader<GBufferPS>::GetRegistration().ShaderName, attachments, parameters, renderState, std::move(meshPass));
+	graph.DrawRaster(GlobalShader<GBufferPS>::GetRegistration().ShaderName, attachments, parameters, pipelineState, std::move(meshPass));
 }

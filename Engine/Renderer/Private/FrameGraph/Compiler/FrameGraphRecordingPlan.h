@@ -47,6 +47,4 @@ struct RecordingPlan final
 	static RecordingRange GetNextRange(std::span<const RecordingChunk> remaining) noexcept;
 
 	std::vector<RecordingChunk> Chunks;
-
-	void Clear() noexcept { Chunks.clear(); }
 };

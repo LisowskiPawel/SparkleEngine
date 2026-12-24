@@ -3,27 +3,27 @@
 #include "Frame/RenderFrame.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
 #include "Frame/Graph/RenderFrameGraphSettings.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "Passes/Presentation/PresentationPolicy.h"
 #include "Passes/Presentation/Display/ToneMapping.h"
 #include "Passes/Presentation/Display/OutputEncoding.h"
 
-static void CopyEncodedColorToBackBuffer(FrameGraphBuilder& builder, FrameGraphTextureHandle backBuffer, FrameGraphTextureHandle encodedColor)
+static void CopyEncodedColorToBackBuffer(FrameGraph& graph, FrameGraphTextureHandle backBuffer, FrameGraphTextureHandle encodedColor)
 {
-	builder.AddPass(
+	graph.AddPass(
 		"CopyEncodedColorToBackBuffer",
 		EFrameGraphPassKind::Transfer,
 		[backBuffer, encodedColor](PassResourceBuilder& resources)
 		{
-			resources.DeclareUsage(encodedColor.GetResourceHandle(), ResourceUsage::CopySource, "Source");
-			resources.DeclareUsage(backBuffer.GetResourceHandle(), ResourceUsage::CopyDest, "Destination");
+			resources.DeclareUsage(encodedColor, ResourceUsage::CopySource, "Source");
+			resources.DeclareUsage(backBuffer, ResourceUsage::CopyDest, "Destination");
 		},
 		[backBuffer, encodedColor](PassCommandContext& context) { context.Resources.CopyTexture(context.Commands.GetRenderCommandList(), backBuffer, encodedColor); },
-		EFrameGraphQueuePreference::Copy);
+		ERhiQueueType::Copy);
 }
 
 FrameGraphTextureHandle AddPresentationPasses(
-	FrameGraphBuilder& builder,
+	FrameGraph& graph,
 	const RenderFrame& frame,
 	const RenderFrameGraphSettings& settings,
 	FrameGraphTextureHandle resolvedSceneColor,
@@ -32,13 +32,13 @@ FrameGraphTextureHandle AddPresentationPasses(
 	FrameGraphTextureHandle displayLinearColor = resolvedSceneColor;
 	if (IsSceneColorHdr(frame.View.viewMode))
 	{
-		displayLinearColor = AddToneMappingPass(builder, settings.OutputExtent, frame.View.displaySettings.ToneMapper, resolvedSceneColor, resources.Transient.Exposure);
+		displayLinearColor = AddToneMappingPass(graph, settings.OutputExtent, frame.View.displaySettings.ToneMapper, resolvedSceneColor, resources.Transient.Exposure);
 	}
 
-	const FrameGraphTextureHandle encodedColor = AddOutputEncodingPass(builder, settings.OutputExtent, displayLinearColor);
+	const FrameGraphTextureHandle encodedColor = AddOutputEncodingPass(graph, settings.OutputExtent, displayLinearColor);
 	if (settings.PresentationTarget == FramePresentationTarget::BackBuffer)
 	{
-		CopyEncodedColorToBackBuffer(builder, resources.BackBuffer, encodedColor);
+		CopyEncodedColorToBackBuffer(graph, resources.BackBuffer, encodedColor);
 	}
 	return encodedColor;
 }

@@ -172,13 +172,7 @@ namespace LevelParsing
 
 	LevelDesc ReadLevelDescription(const std::filesystem::path& sourcePath)
 	{
-		std::string text;
-		std::string error;
-		if (!Files::TryReadAllText(sourcePath, text, error, MaximumLevelBytes))
-		{
-			throw Diagnostics::Error(error);
-		}
-		return ReadLevelDescription(text, sourcePath);
+		return ReadLevelDescription(Files::ReadFileText(sourcePath, MaximumLevelBytes), sourcePath);
 	}
 
 	void WriteLevelDescription(std::ostream& output, const LevelDesc& description)

@@ -2,8 +2,8 @@
 
 struct RenderFrame;
 
-class FrameGraphBuilder;
+class FrameGraph;
 class GpuMeshCache;
 struct RenderFrameGraphResources;
 
-void AddRasterizedGBufferMeshPass(FrameGraphBuilder& builder, const RenderFrame& frame, GpuMeshCache& gpuMeshCache, const RenderFrameGraphResources& resources);
+void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, GpuMeshCache& gpuMeshCache, const RenderFrameGraphResources& resources);

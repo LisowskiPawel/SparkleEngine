@@ -1,11 +1,11 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #include <string_view>
 
-class FrameGraphBuilder;
+class FrameGraph;
 struct RenderFrameGraphResources;
 
 struct LightingReservoirTextures final
@@ -14,7 +14,7 @@ struct LightingReservoirTextures final
 	FrameGraphTextureHandle Weight;
 };
 
-LightingReservoirTextures CreateLightingReservoirTextures(FrameGraphBuilder& builder, RenderViewportExtent extent, std::string_view name);
+LightingReservoirTextures CreateLightingReservoirTextures(FrameGraph& graph, RenderViewportExtent extent, std::string_view name);
 
-void CreateDirectLightingRenderTargets(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources);
-void CreateIndirectLightingRenderTargets(FrameGraphBuilder& builder, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources);
+void CreateDirectLightingRenderTargets(FrameGraph& graph, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources);
+void CreateIndirectLightingRenderTargets(FrameGraph& graph, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources);

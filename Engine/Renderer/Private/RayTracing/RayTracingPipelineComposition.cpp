@@ -1,80 +1,52 @@
-#include "PCH.h"
-
 #include "RayTracing/RayTracingPipelineComposition.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
+#include <format>
 #include <unordered_map>
-#include <unordered_set>
 
-namespace RayTracingCompositionValidation
+static const ShaderRegistrationDesc& RequireShader(ShaderTypeId type, ShaderStage stage, std::unordered_map<std::string, ShaderTypeId>& exports)
 {
-	void Require(bool bCondition, std::string_view message)
+	const ShaderRegistrationDesc& registration = GlobalShaderRegistry::RequireById(type);
+	if (registration.Stage != stage)
 	{
-		if (!bCondition)
-		{
-			throw Diagnostics::Error(std::string(message));
-		}
+		throw Diagnostics::Error(std::format("Ray-tracing composition uses shader '{}' in the wrong stage.", registration.ShaderName));
 	}
-
-	const RayTracingShaderMetadata& GetRayGenerationMetadata(ShaderTypeId shaderType)
+	if (exports.emplace(registration.EntryPoint, type).first->second != type)
 	{
-		const ShaderRegistrationDesc* registration = GlobalShaderRegistry::FindById(shaderType);
-		Require(registration != nullptr && registration->Stage == ShaderStage::RayGeneration, "Ray-tracing composition requires a registered ray-generation shader.");
-		return registration->RayTracing;
+		throw Diagnostics::Error(std::format("Ray-tracing composition exports '{}' from more than one shader.", registration.EntryPoint));
 	}
-
-	void ValidateShader(
-	    ShaderTypeId shader,
-	    ShaderStage expectedStage,
-	    std::unordered_map<ShaderTypeId, ShaderStage>& shadersByType,
-	    std::unordered_map<std::string, ShaderTypeId>& shaderTypesByExport)
-	{
-		const ShaderRegistrationDesc* registration = GlobalShaderRegistry::FindById(shader);
-
-		Require(
-		    registration != nullptr && registration->Stage == expectedStage && !registration->ShaderName.empty() && !registration->EntryPoint.empty(),
-		    "Ray-tracing composition contains an invalid typed shader selection.");
-
-		const auto [shaderByType, bInsertedType] = shadersByType.emplace(shader, expectedStage);
-		Require(bInsertedType || shaderByType->second == expectedStage, "One ray-tracing shader type resolves to conflicting composition contracts.");
-		const auto [typeByExport, bInsertedExport] = shaderTypesByExport.emplace(std::string(registration->EntryPoint), shader);
-		Require(bInsertedExport || typeByExport->second == shader, "One ray-tracing export name resolves to multiple shader types.");
-	}
+	return registration;
 }
 
-RayTracingPipelineComposition::RayTracingPipelineComposition(
-    ShaderTypeId rayGeneration,
-    std::vector<ShaderTypeId> missShaders,
-    std::vector<RayTracingHitGroupComposition> hitGroups) :
-    m_rayGeneration(rayGeneration),
-    m_missShaders(std::move(missShaders)),
-    m_hitGroups(std::move(hitGroups))
+RayTracingPipelineComposition::RayTracingPipelineComposition(ShaderTypeId rayGeneration, std::vector<ShaderTypeId> missShaders, std::vector<RayTracingHitGroupComposition> hitGroups) :
+	m_rayGeneration(rayGeneration),
+	m_missShaders(std::move(missShaders)),
+	m_hitGroups(std::move(hitGroups))
 {
-	const RayTracingShaderMetadata& rayGenerationMetadata = RayTracingCompositionValidation::GetRayGenerationMetadata(m_rayGeneration);
-	std::unordered_map<ShaderTypeId, ShaderStage> shadersByType;
-	std::unordered_map<std::string, ShaderTypeId> shaderTypesByExport;
-	RayTracingCompositionValidation::ValidateShader(m_rayGeneration, ShaderStage::RayGeneration, shadersByType, shaderTypesByExport);
-	for (ShaderTypeId miss : m_missShaders)
+	std::unordered_map<std::string, ShaderTypeId> exports;
+	const RayTracingShaderMetadata& metadata = RequireShader(m_rayGeneration, ShaderStage::RayGeneration, exports).RayTracing;
+	if (metadata.PayloadSizeInBytes == 0 || metadata.AttributeSizeInBytes == 0 || metadata.MinimumRecursionDepth == 0)
 	{
-		RayTracingCompositionValidation::ValidateShader(miss, ShaderStage::Miss, shadersByType, shaderTypesByExport);
+		throw Diagnostics::Error("Ray-tracing composition has an incomplete payload, attribute, or recursion contract.");
 	}
-	std::unordered_set<std::string> hitGroupNames;
+	for (const ShaderTypeId miss : m_missShaders)
+	{
+		RequireShader(miss, ShaderStage::Miss, exports);
+	}
 	for (const RayTracingHitGroupComposition& group : m_hitGroups)
 	{
-		RayTracingCompositionValidation::Require(
-		    !group.ExportName.empty() && shaderTypesByExport.find(group.ExportName) == shaderTypesByExport.end() && hitGroupNames.insert(group.ExportName).second,
-		    "Ray-tracing composition contains an invalid or duplicate hit-group export.");
-
-		RayTracingCompositionValidation::ValidateShader(group.ClosestHit, ShaderStage::ClosestHit, shadersByType, shaderTypesByExport);
+		RequireShader(group.ClosestHit, ShaderStage::ClosestHit, exports);
 		if (group.AnyHit != 0)
 		{
-			RayTracingCompositionValidation::ValidateShader(group.AnyHit, ShaderStage::AnyHit, shadersByType, shaderTypesByExport);
+			RequireShader(group.AnyHit, ShaderStage::AnyHit, exports);
 		}
-
 	}
-
-	RayTracingCompositionValidation::Require(
-	    rayGenerationMetadata.PayloadSizeInBytes != 0 && rayGenerationMetadata.AttributeSizeInBytes != 0 && rayGenerationMetadata.MinimumRecursionDepth != 0,
-	    "Ray-tracing composition has an incomplete payload, attribute, or recursion contract.");
+	for (const RayTracingHitGroupComposition& group : m_hitGroups)
+	{
+		if (group.ExportName.empty() || !exports.emplace(group.ExportName, 0).second)
+		{
+			throw Diagnostics::Error(std::format("Ray-tracing hit group '{}' has an empty or duplicate export name.", group.ExportName));
+		}
+	}
 }

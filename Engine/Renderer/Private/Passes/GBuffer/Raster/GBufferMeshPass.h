@@ -2,56 +2,45 @@
 
 #include "Passes/GBuffer/Raster/GBufferShaders.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
-#include "RHI/Public/Pipeline/RhiPipelineDesc.h"
-#include "ShaderParameters/ShaderParameterStructBuilder.h"
-#include "ShaderParameters/TypedPassParameterInstance.h"
 
-#include <functional>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
-class RenderCommandContext;
-class RenderCommandList;
 class GpuMesh;
+class GpuMeshCache;
 class RenderBindingLayout;
+class RenderCommandList;
+class RenderPassRuntimeCache;
 class RenderPipeline;
+class ShaderParameterMetadata;
+struct GraphicsPipelineDesc;
 struct MaterialData;
 struct MeshInstanceBatch;
-class GpuMeshCache;
-class RasterPassRenderState;
-class RenderPassRuntimeCache;
-struct GraphicsAttachmentSignature;
 struct PassCommandContext;
 struct PreparedRenderScene;
 struct RenderView;
-class FrameGraphResourceCommands;
 
 struct GBufferShaderParameters final
 {
 	GBufferVS::Parameters Vertex;
 	GBufferPS::Parameters Pixel;
 
-	static void Describe(ShaderParameterStructBuilder<GBufferShaderParameters>& builder);
+	static const ShaderParameterMetadata& GetMetadata();
 };
 
 class GBufferMeshPass final
 {
 public:
-	using Parameters = GBufferShaderParameters;
-
-	using ParameterInstance = TypedPassParameterInstance<Parameters>;
-
 	GBufferMeshPass(GpuMeshCache& gpuMeshCache, const PreparedRenderScene& scene, const RenderView& view) noexcept;
 	GBufferMeshPass(const GBufferMeshPass&) = delete;
 	GBufferMeshPass(GBufferMeshPass&&) noexcept = default;
 
-	void MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const RasterPassRenderState& renderState, const GraphicsAttachmentSignature& attachments);
+	void MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const GraphicsPipelineDesc& passState);
 	void PrepareRasterPass(RenderCommandList& commandList) const;
-	void Draw(PassCommandContext& context, ParameterInstance& parameters);
+	void Draw(PassCommandContext& context, const GBufferShaderParameters& passParameters);
 
 private:
-	using DrawParameterInstance = ParameterInstance;
-
 	struct PreparedDraw final
 	{
 		std::reference_wrapper<const GpuMesh> Mesh;
@@ -64,21 +53,6 @@ private:
 	};
 
 	const GpuMesh* ResolveDrawableMesh(const MeshInstanceBatch& batch) const noexcept;
-	PreparedDraw PrepareBatchDraw(
-	    const MeshInstanceBatch& batch,
-	    const GpuMesh& mesh,
-	    const RenderPassRuntimeCache& runtimeCache,
-	    const RasterPassRenderState& renderState,
-	    const GraphicsAttachmentSignature& attachments) const;
-
-	static void ConfigureDrawParameters(const Parameters& passParameters, std::uint32_t firstInstance, DrawParameterInstance& drawParameters);
-	static RhiRasterizerState ResolveRasterizerState(const MaterialData& material, const GpuMesh& gpuMesh, bool bWireframe) noexcept;
-	static void DrawBatch(
-	    const FrameGraphResourceCommands& resources,
-	    RenderCommandContext& commandContext,
-	    const Parameters& passParameters,
-	    DrawParameterInstance& drawParameters,
-	    const PreparedDraw& draw);
 
 	const GpuMeshCache& m_gpuMeshCache;
 	const PreparedRenderScene& m_scene;

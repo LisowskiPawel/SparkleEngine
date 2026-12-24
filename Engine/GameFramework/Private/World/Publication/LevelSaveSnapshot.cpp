@@ -6,20 +6,17 @@ namespace ECS
 {
 	LevelDesc GameWorldState::CaptureLevelSave(const LevelDesc& document) const
 	{
-		LevelDesc description{.name = document.name, .cameraDesc = document.cameraDesc, .sky = m_scene->Sky, .sceneAsset = document.sceneAsset};
+		const auto camera = m_scene->ActiveCamera;
+		const auto& cameraDesc = m_scene->Cameras.GetComponents()[camera].Description;
+		LevelDesc description{.name = document.name, .cameraDesc = cameraDesc, .sky = m_scene->Sky, .sceneAsset = document.sceneAsset};
 		if (!description.sceneAsset.empty())
 		{
 			description.sceneCamera = kUseLevelCamera;
 			description.bImportSceneLights = false;
 		}
-		const auto camera = m_scene->ActiveCamera;
-		if (camera != EntityId::InvalidSlot)
+		if (camera != 0)
 		{
-			description.cameraDesc = m_scene->Cameras.GetComponents()[camera].Description;
-			if (camera != 0)
-			{
-				description.sceneCamera = camera - 1;
-			}
+			description.sceneCamera = camera - 1;
 		}
 
 		const auto lights = m_scene->Lights.GetComponents();
@@ -37,13 +34,15 @@ namespace ECS
 			const auto material = mesh.Material.GetIndex();
 			const auto materialSource = material < m_materialSources.size() ? m_materialSources[material] : Assets::InvalidCookedAssetId;
 			description.objects.push_back(
-			    {.SourceInstance = source.SourceInstanceId,
-			        .SourceNode = source.SourceNodeIndex,
-			        .SourceRecord = source.SourceRecord,
-			        .MeshAssetId = mesh.MeshAssetId,
-			        .LocalTransform = mesh.LocalTransform,
-			        .Material = materialSource,
-			        .bVisible = mesh.bVisible});
+				{
+					.SourceInstance = source.SourceInstanceId,
+					.SourceNode = source.SourceNodeIndex,
+					.SourceRecord = source.SourceRecord,
+					.MeshAssetId = mesh.MeshAssetId,
+					.LocalTransform = mesh.LocalTransform,
+					.Material = materialSource,
+					.bVisible = mesh.bVisible
+				});
 		}
 		return description;
 	}

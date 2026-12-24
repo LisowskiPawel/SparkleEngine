@@ -1,18 +1,14 @@
-#include "PCH.h"
-
 #include "Core/Public/Json/JsonInputAdmission.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
 namespace Json
 {
-	InputAdmission::InputAdmission(std::string_view input, std::size_t maximumBytes)
+	InputAdmission::InputAdmission(std::string_view input)
 	{
-		const bool bWithinLimit = input.size() <= maximumBytes;
-		const bool bContainsNul = bWithinLimit && input.find('\0') != std::string_view::npos;
-		if (!bWithinLimit || bContainsNul)
+		if (input.find('\0') != std::string_view::npos)
 		{
-			throw Diagnostics::Error("JSON input exceeds its byte limit or contains a raw NUL.");
+			throw Diagnostics::Error("JSON input contains a raw NUL.");
 		}
 	}
 
@@ -33,5 +29,4 @@ namespace Json
 		}
 		return true;
 	}
-
 }

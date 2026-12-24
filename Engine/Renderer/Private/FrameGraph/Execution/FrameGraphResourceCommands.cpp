@@ -12,7 +12,7 @@
 #include <cassert>
 
 FrameGraphResourceCommands::FrameGraphResourceCommands(const FrameGraph& frameGraph) noexcept :
-    m_frameGraph(frameGraph)
+	m_frameGraph(frameGraph)
 {
 }
 
@@ -23,7 +23,7 @@ void FrameGraphResourceCommands::BeginRasterPass(RenderCommandList& commandList,
 	for (std::uint32_t index = 0; index < rasterPass.ColorCount; ++index)
 	{
 		const auto& color = rasterPass.Colors[index];
-		const auto resource = color.Handle.GetResourceHandle();
+		const auto resource = color.Handle;
 		const auto& desc = m_frameGraph.m_resourceRegistry.GetMetadata(resource).textureDesc;
 		colors[index] = {.View = ResolveRenderTargetView(resource), .Format = desc.format};
 		if (color.Load == FrameGraphAttachmentLoadAction::Clear)
@@ -35,7 +35,7 @@ void FrameGraphResourceCommands::BeginRasterPass(RenderCommandList& commandList,
 	RhiRasterDepthStencilAttachment depthStencil;
 	if (rasterPass.bHasDepthStencil)
 	{
-		const auto resource = rasterPass.DepthStencil.Handle.GetResourceHandle();
+		const auto resource = rasterPass.DepthStencil.Handle;
 		const auto& desc = m_frameGraph.m_resourceRegistry.GetMetadata(resource).textureDesc;
 		depthStencil = {.View = ResolveDepthStencilView(resource), .Format = desc.format};
 		if (rasterPass.DepthStencil.Load == FrameGraphAttachmentLoadAction::Clear)
@@ -48,7 +48,7 @@ void FrameGraphResourceCommands::BeginRasterPass(RenderCommandList& commandList,
 
 NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(FrameGraphTextureHandle handle, ResourceState state, const RhiNativeInteropRequest& request) const noexcept
 {
-	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
+	const FrameGraphResourceHandle resourceHandle = handle;
 	const auto& entry = m_frameGraph.m_resourceRegistry.GetResource(resourceHandle);
 	const auto& metadata = entry.metadata;
 	const auto& access = entry.access;
@@ -152,8 +152,8 @@ RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveUnorderedAccessView(Fr
 
 void FrameGraphResourceCommands::CopyTexture(RenderCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept
 {
-	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(destinationHandle.GetResourceHandle()).kind));
-	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(sourceHandle.GetResourceHandle()).kind));
+	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(destinationHandle).kind));
+	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(sourceHandle).kind));
 
 	const RhiResourceHandle destinationResource = m_frameGraph.ResolveResource(destinationHandle);
 	const RhiResourceHandle sourceResource = m_frameGraph.ResolveResource(sourceHandle);

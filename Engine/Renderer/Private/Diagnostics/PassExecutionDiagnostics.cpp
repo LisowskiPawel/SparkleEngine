@@ -1,14 +1,14 @@
-#include "PCH.h"
-
 #include "Diagnostics/PassExecutionDiagnostics.h"
 
 #include "RHI/Public/Commands/RenderCommandList.h"
 #include "Debug/RendererCVars.h"
 
+#include <format>
+
 PassExecutionDiagnostics::PassExecutionDiagnostics(RenderCommandList& commands, std::string_view passScopeLabel, EFrameGraphPassKind passKind) noexcept :
-    m_commands(commands),
-    m_passScopeLabel(passScopeLabel),
-    m_passColor(GetPassEventColor(passKind))
+	m_commands(commands),
+	m_passScopeLabel(passScopeLabel),
+	m_passColor(GetPassEventColor(passKind))
 {
 }
 
@@ -19,14 +19,12 @@ ScopedGpuScope PassExecutionDiagnostics::BeginPassGpuScope() noexcept
 
 ScopedGpuScope PassExecutionDiagnostics::BeginGpuScope(std::string_view label) noexcept
 {
-	const bool bDetailedMarkersEnabled = CVarRendererDiagnosticMarkerVerbosity.Get() == RendererDiagnosticMarkerVerbosity::Detailed;
-	if (!bDetailedMarkersEnabled || !m_commands.SupportsDiagnosticScopes())
-	{
-		return {};
-	}
+	return EmitsDetailedMarkers(m_commands) ? ScopedGpuScope(m_commands, std::format("{}/{}", m_passScopeLabel, label), m_passColor) : ScopedGpuScope{};
+}
 
-	const std::string eventLabel = FormatEventScopeLabel(label);
-	return ScopedGpuScope(m_commands, eventLabel, m_passColor);
+bool PassExecutionDiagnostics::EmitsDetailedMarkers(const RenderCommandList& commands) noexcept
+{
+	return CVarRendererDiagnosticMarkerVerbosity.Get() == RendererDiagnosticMarkerVerbosity::Detailed && commands.SupportsDiagnosticScopes();
 }
 
 RhiDiagnosticLabelColor PassExecutionDiagnostics::GetPassEventColor(EFrameGraphPassKind passKind) noexcept
@@ -51,17 +49,4 @@ RhiDiagnosticLabelColor PassExecutionDiagnostics::GetPassEventColor(EFrameGraphP
 		default:
 			return RhiDiagnosticLabelColor{.Red = 224, .Green = 224, .Blue = 224, .Alpha = 255};
 	}
-}
-
-std::string PassExecutionDiagnostics::FormatEventScopeLabel(std::string_view label) const
-{
-	if (label.empty())
-	{
-		return std::string(m_passScopeLabel);
-	}
-
-	std::string scopeLabel(m_passScopeLabel);
-	scopeLabel.push_back('/');
-	scopeLabel.append(label.begin(), label.end());
-	return scopeLabel;
 }
