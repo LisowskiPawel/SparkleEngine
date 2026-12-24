@@ -4,7 +4,6 @@
 #include "Core/Public/Threading/ThreadOwnership.h"
 #include "Renderer/Public/Viewport/ViewportPresentationSnapshot.h"
 
-#include <cstdint>
 #include <memory>
 
 namespace enki
@@ -33,7 +32,6 @@ public:
 	void Execute(RenderThreadCommand command);
 	void CompleteViewportCapture();
 	ViewportPresentationSnapshot GetViewportPresentation() const;
-	std::uint64_t GetShaderGeneration() const noexcept;
 
 private:
 	void Shutdown() noexcept;

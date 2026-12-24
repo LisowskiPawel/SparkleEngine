@@ -45,7 +45,6 @@ public:
 	CVarControlResult ExecuteConsoleVariables(CVarControlRequest request);
 
 	void ReloadShaders();
-	std::uint64_t GetShaderGeneration() const noexcept;
 	std::future<RhiCaptureReadback> RequestViewportCapture();
 
 	void OnRender() noexcept;

@@ -9,7 +9,6 @@
 #include "Core/Public/Events/ScopedEventHandle.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
 
-#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <future>
@@ -40,7 +39,6 @@ public:
 
 	ViewportPresentationSnapshot GetViewportPresentation() const;
 	void ReloadShaders();
-	std::uint64_t GetShaderGeneration() const noexcept;
 	std::future<RhiCaptureReadback> RequestViewportCapture();
 
 	void RequestExternalCapture(std::uint64_t viewportGeneration) noexcept;
@@ -68,5 +66,4 @@ private:
 	std::optional<UiRenderPacket> m_pendingUi;
 	mutable std::mutex m_readStateMutex;
 	ViewportPresentationSnapshot m_publishedViewportPresentation;
-	std::atomic<std::uint64_t> m_shaderGeneration{0};
 };

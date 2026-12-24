@@ -100,7 +100,6 @@ void RenderCoordinator::PublishReadState(RendererExecutionContext& context)
 		m_publishedViewportPresentation = context.GetViewportPresentation();
 	}
 	context.CompleteViewportCapture();
-	m_shaderGeneration.store(context.GetShaderGeneration(), std::memory_order_release);
 }
 
 ViewportPresentationSnapshot RenderCoordinator::GetViewportPresentation() const
@@ -108,10 +107,4 @@ ViewportPresentationSnapshot RenderCoordinator::GetViewportPresentation() const
 	m_producerOwner.AssertAccess();
 	std::lock_guard lock(m_readStateMutex);
 	return m_publishedViewportPresentation;
-}
-
-std::uint64_t RenderCoordinator::GetShaderGeneration() const noexcept
-{
-	m_producerOwner.AssertAccess();
-	return m_shaderGeneration.load(std::memory_order_acquire);
 }

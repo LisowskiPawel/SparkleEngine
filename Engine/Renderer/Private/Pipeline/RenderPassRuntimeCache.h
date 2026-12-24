@@ -27,8 +27,8 @@ public:
 	RenderPassRuntimeCache& operator=(const RenderPassRuntimeCache&) = delete;
 	RenderPassRuntimeCache(RenderPassRuntimeCache&&) = delete;
 	RenderPassRuntimeCache& operator=(RenderPassRuntimeCache&&) = delete;
-
 	std::uint64_t GetShaderGeneration() const noexcept;
+
 	void ReloadShaders();
 	void PollRetiredGenerations() noexcept;
 

@@ -12,7 +12,7 @@ class RendererFacadeState final
 {
 public:
 	explicit RendererFacadeState(const RendererGraphicsLaunch& graphicsLaunch) :
-	    ExternalRuntime(graphicsLaunch)
+		ExternalRuntime(graphicsLaunch)
 	{
 	}
 
@@ -35,7 +35,7 @@ std::unique_ptr<Renderer> Renderer::Create(Window& window, RendererGraphicsLaunc
 }
 
 Renderer::Renderer(std::unique_ptr<RendererFacadeState> state) noexcept :
-    m_state(std::move(state))
+	m_state(std::move(state))
 {
 }
 
@@ -64,11 +64,6 @@ CVarControlResult Renderer::ExecuteConsoleVariables(CVarControlRequest request)
 void Renderer::ReloadShaders()
 {
 	m_state->Coordinator->ReloadShaders();
-}
-
-std::uint64_t Renderer::GetShaderGeneration() const noexcept
-{
-	return m_state->Coordinator->GetShaderGeneration();
 }
 
 void Renderer::SubmitRenderFrame(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta) noexcept
@@ -108,12 +103,12 @@ void Renderer::OnRender() noexcept
 
 ExternalCaptureSnapshot Renderer::ObserveExternalCapture() const
 {
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const RhiExternalCapture* capture = m_state->ExternalRuntime.GetDeviceLaunch().ExternalCapture;
 	return capture ? capture->Observe() : ExternalCaptureSnapshot{};
-#else
+	#else
 	return {};
-#endif
+	#endif
 }
 
 void Renderer::RequestExternalCapture(std::uint64_t viewportGeneration) noexcept

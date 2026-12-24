@@ -161,9 +161,3 @@ void RendererExecutionContext::CompleteViewportCapture()
 	m_owner.AssertAccess();
 	m_pipeline->CompleteViewportCapture();
 }
-
-std::uint64_t RendererExecutionContext::GetShaderGeneration() const noexcept
-{
-	m_owner.AssertAccess();
-	return m_renderPassRuntimeCache->GetShaderGeneration();
-}
