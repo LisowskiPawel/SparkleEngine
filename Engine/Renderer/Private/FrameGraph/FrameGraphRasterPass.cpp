@@ -6,10 +6,6 @@
 
 static const FrameGraphTextureDesc& ResolveRasterAttachmentDescription(const FrameGraphResourceRegistry& resources, const FrameGraphAttachmentBinding& attachment)
 {
-	if (attachment.Store == FrameGraphAttachmentStoreAction::Discard)
-	{
-		throw Diagnostics::Error("Raster attachment discard is not supported by the current graph execution contract.");
-	}
 	const FrameGraphResourceHandle resource = attachment.Handle.GetResourceHandle();
 	if (!resources.IsRegistered(resource))
 	{

@@ -20,7 +20,7 @@ std::vector<FrameGraph::DeclaredResourceUse> FrameGraph::CollectDeclaredResource
 				DeclaredResourceUse& use = resourceUses[declaration.handle.index];
 				use.Views.bRenderTarget |= declaration.usage == ResourceUsage::RenderTarget;
 				use.Views.bShaderRead |= declaration.usage == ResourceUsage::ShaderRead;
-				use.Views.bUnorderedAccess |= UsesUnorderedAccess(declaration.usage);
+				use.Views.bUnorderedAccess |= declaration.usage == ResourceUsage::UnorderedAccess;
 				use.bUsed = true;
 				use.bWritten |= WritesToUsage(declaration.usage);
 				use.bDepthWrite |= declaration.usage == ResourceUsage::DepthWrite;

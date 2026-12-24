@@ -77,12 +77,12 @@ void FrameGraph::PrepareTextureHistories(std::span<const DeclaredResourceUse> re
 	m_preparedHistoryCurrent = static_cast<std::uint32_t>(m_historyFrameIndex % slotCount);
 	m_preparedHistoryPrevious = (m_preparedHistoryCurrent + slotCount - 1u) % slotCount;
 	RhiResourceService& resourceService = m_renderHardwareInterface.GetResourceService();
-	const auto bindSlot = [this](FrameGraphTextureHandle handle, const TextureHistorySlot& slot, std::uint64_t generation)
+	const auto bindSlot = [this, &resourceService](FrameGraphTextureHandle handle, const TextureHistorySlot& slot)
 	{
 		const auto resource = handle.GetResourceHandle();
 		m_resourceRegistry.SetBoundaryStates(resource, slot.state, ResourceState::ShaderResource);
-		BindPersistentTexture(handle, slot.resource, slot.state);
-		m_resourceRegistry.SetExternalContentsProduced(resource, slot.generation == generation);
+		const auto native = resourceService.GetResourceHandle(slot.resource);
+		BindImportedResource(m_resourceRegistry.GetResource(resource), native, slot.state);
 	};
 
 	for (TextureHistoryRecord& history : m_textureHistories)
@@ -129,8 +129,8 @@ void FrameGraph::PrepareTextureHistories(std::span<const DeclaredResourceUse> re
 					resourceName);
 			}
 		}
-		bindSlot(history.handles.Previous, history.slots[m_preparedHistoryPrevious], history.generation);
-		bindSlot(history.handles.Current, history.slots[m_preparedHistoryCurrent], history.generation);
+		bindSlot(history.handles.Previous, history.slots[m_preparedHistoryPrevious]);
+		bindSlot(history.handles.Current, history.slots[m_preparedHistoryCurrent]);
 	}
 }
 

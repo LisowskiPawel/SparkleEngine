@@ -6,7 +6,9 @@
 #include "Passes/Lighting/Restir/RestirLightingHistory.h"
 #include "Providers/ImageProviderGraphKey.h"
 #include "Renderer/Public/Settings/EngineRenderingRayTracingTypes.h"
-#include "Viewport/ViewportCaptureCompletion.h"
+#include "RHI/Public/Capture/RhiCaptureService.h"
+
+#include <future>
 #include "Viewport/ViewportContracts.h"
 #include "Viewport/ViewportFrameProducts.h"
 #include "Renderer/Public/UI/UiTextureHandle.h"
@@ -27,7 +29,6 @@ class GpuMeshCache;
 class RendererExecutionContext;
 class RendererHost;
 class RendererImageProviderStack;
-class RendererMemoryMonitor;
 class RenderPassRuntimeCache;
 class RenderScene;
 class RenderScenePreparation;
@@ -44,7 +45,6 @@ class ViewportCaptureService;
 class Window;
 struct RenderViewCameraData;
 struct UiRenderPacket;
-enum class RenderViewInvalidationReason : std::uint32_t;
 
 class FramePipeline final
 {
@@ -61,14 +61,13 @@ private:
 	friend class RendererHost;
 
 	FramePipeline(
-		Window& window,
-		RenderDeviceServices& deviceServices,
-		RenderPassRuntimeCache& renderPassRuntimeCache,
-		RendererMemoryMonitor& memoryMonitor,
-		enki::TaskScheduler* io,
-		enki::TaskScheduler* cpu,
-		enki::TaskScheduler* frameScheduler,
-		bool bEnableUiRenderPackets);
+	    Window& window,
+	    RenderDeviceServices& deviceServices,
+	    RenderPassRuntimeCache& renderPassRuntimeCache,
+	    enki::TaskScheduler* io,
+	    enki::TaskScheduler* cpu,
+	    enki::TaskScheduler* frameScheduler,
+	    bool bEnableUiRenderPackets);
 
 	void SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept { m_viewportRenderRequest = std::move(request); }
 
@@ -82,8 +81,8 @@ private:
 
 	void OnRender(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept;
 
-	void BeginViewportCapture(ViewportCaptureId id, const ViewportCaptureRequest& request) noexcept;
-	std::vector<ViewportCaptureCompletion> TakeCompletedViewportCaptures();
+	void BeginViewportCapture(std::promise<RhiCaptureReadback> completion);
+	void CompleteViewportCapture();
 	void InitializeRenderFrames();
 	ViewportFrameProducts PrepareFrameGraph(const RenderFrame& frame);
 	FrameGraphTextureHandle AddSceneRenderingPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderFrameGraphResources& resources);
@@ -109,12 +108,11 @@ private:
 	RenderFrame& PrepareRenderFrame(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta);
 	RenderFrame& InitializeRenderFrame(std::chrono::duration<double> unscaledDelta);
 	void PrepareRenderView(RenderFrame& frame, const RenderViewCameraData& camera);
-	void InvalidateViewHistory(RenderViewInvalidationReason reason) noexcept;
+	void InvalidateViewHistory() noexcept;
 
 	Window& m_window;
 	RenderDeviceServices& m_deviceServices;
 	RenderPassRuntimeCache& m_renderPassRuntimeCache;
-	RendererMemoryMonitor& m_memoryMonitor;
 	enki::TaskScheduler* m_frameScheduler = nullptr;
 	std::unique_ptr<GpuMeshCache> m_gpuMeshCache;
 	std::unique_ptr<TextureCache> m_textureCache;
@@ -128,14 +126,13 @@ private:
 	FrameExecutionRetirementQueue m_frameExecutionRetirementQueue;
 	RenderFrameGraphSettings m_frameGraphSettings = {};
 	GBufferAlgorithm m_builtGBufferAlgorithm = GBufferAlgorithm::Rasterized;
-	std::uint64_t m_builtRayTracingGraphGeneration = 0u;
+	std::uint64_t m_builtRayTracingRevision = 0u;
 	std::uint64_t m_builtShaderGeneration = 0u;
 	RenderViewportExtent m_windowExtent = {};
 	ViewportRenderRequest m_viewportRenderRequest = {};
 	ViewportFrameProducts m_viewportRenderProducts = {};
 	FrameHistoryResourceLayout m_frameHistory = {};
 	std::uint64_t m_frameId = 0u;
-	std::uint64_t m_graphTopologyGeneration = 0u;
 	std::unique_ptr<UiFrameRenderer> m_uiFrameRenderer;
 	std::unique_ptr<ViewportCaptureService> m_viewportCaptureService;
 	RestirLightingHistory m_restirLightingHistory;

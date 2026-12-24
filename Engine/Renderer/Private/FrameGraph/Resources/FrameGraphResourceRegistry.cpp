@@ -50,11 +50,6 @@ void FrameGraphResourceRegistry::SetBoundaryStates(FrameGraphResourceHandle hand
 	metadata.finalState = finalState;
 }
 
-void FrameGraphResourceRegistry::SetExternalContentsProduced(FrameGraphResourceHandle handle, bool bHasBeenProduced) noexcept
-{
-	GetMetadata(handle).bHasExternalContents = bHasBeenProduced;
-}
-
 bool FrameGraphResourceRegistry::IsRegistered(FrameGraphResourceHandle handle) const noexcept
 {
 	return handle.IsValid() && handle.index < m_resources.size();

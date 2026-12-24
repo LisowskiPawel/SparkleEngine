@@ -31,7 +31,6 @@ public:
 	FrameGraphResourceHandle RegisterBuffer(const FrameGraphBufferDesc& desc, FrameGraphResourceOwnership ownership, ResourceState initialState) noexcept;
 	FrameGraphResourceHandle RegisterPersistentAccelerationStructure(std::string_view name, ResourceState initialState) noexcept;
 	void SetBoundaryStates(FrameGraphResourceHandle handle, ResourceState initialState, ResourceState finalState) noexcept;
-	void SetExternalContentsProduced(FrameGraphResourceHandle handle, bool bHasBeenProduced) noexcept;
 	bool IsRegistered(FrameGraphResourceHandle handle) const noexcept;
 
 	FrameGraphResourceMetadata& GetMetadata(FrameGraphResourceHandle handle) noexcept;

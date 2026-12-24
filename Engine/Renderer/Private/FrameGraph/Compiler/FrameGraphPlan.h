@@ -11,9 +11,12 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
+
+struct PassCommandContext;
 
 using FrameGraphPassIndex = std::uint32_t;
 
@@ -50,15 +53,10 @@ struct FrameGraphAliasingBarrier
 	FrameGraphPassIndex executeBeforePass = INVALID_FRAME_GRAPH_PASS_INDEX;
 };
 
-struct FrameGraphProductRoot
-{
-	FrameGraphResourceHandle handle = FrameGraphResourceHandle::Invalid();
-	std::string name;
-	ResourceState requiredState = ResourceState::ShaderResource;
-};
-
 struct FrameGraphPassNode
 {
+	using ExecuteCallback = std::function<void(PassCommandContext&)>;
+
 	FrameGraphPassIndex index = INVALID_FRAME_GRAPH_PASS_INDEX;
 	std::string passName;
 	EFrameGraphPassKind kind = EFrameGraphPassKind::None;
@@ -74,6 +72,8 @@ struct FrameGraphPassNode
 	std::vector<FrameGraphBarrier> compiledBarriers;
 	std::vector<FrameGraphBarrier> compiledReleaseBarriers;
 	FrameGraphPassExecutionModel executionModel = FrameGraphPassExecutionModel::Callback;
+	ExecuteCallback execute;
+	std::function<void()> prepare;
 };
 
 using FrameGraphSubmissionBatchIndex = std::uint32_t;
@@ -133,7 +133,7 @@ struct FrameGraphPlan
 {
 	std::vector<FrameGraphPassNode> passes;
 	std::vector<FrameGraphResourcePlanningState> resourcePlanningStates;
-	std::vector<FrameGraphProductRoot> productRoots;
+	std::vector<FrameGraphResourceHandle> exportedTextures;
 	std::vector<FrameGraphTransientResourcePlan> transients;
 	std::vector<FrameGraphPassIndex> executionOrder;
 	std::vector<FrameGraphAliasingBarrier> initialTransientAliasingBarriers;

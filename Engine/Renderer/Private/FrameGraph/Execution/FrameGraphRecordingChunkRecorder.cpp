@@ -72,8 +72,9 @@ void FrameGraphRecordingChunkRecorder::PreparePassResources(const FrameGraphPass
 void FrameGraphRecordingChunkRecorder::ExecutePass(FrameGraphPassIndex passIndex, RenderCommandList& commandList, RenderCommandContext& commands, PassExecutionDiagnostics& diagnostics) const
 {
 	PassCommandContext passContext{commands, diagnostics, FrameGraphResourceCommands{m_frameGraph}};
-	m_frameGraph.m_passes[passIndex].executeCallback(passContext);
-	if (m_plan.passes[passIndex].kind == EFrameGraphPassKind::ExternalProvider)
+	const FrameGraphPassNode& pass = m_plan.passes[passIndex];
+	pass.execute(passContext);
+	if (pass.kind == EFrameGraphPassKind::ExternalProvider)
 	{
 		commandList.ResetBoundState();
 	}

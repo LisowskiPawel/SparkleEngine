@@ -31,17 +31,10 @@ void FrameGraphCompiler::BuildResourceDependencies() noexcept
 			{
 				continue;
 			}
-			const bool bWrites = WritesToUsage(declaration.usage);
-			if (!bWrites && !ReadsFromUsage(declaration.usage))
-			{
-				assert(false);
-				continue;
-			}
-
 			auto& resource = GetResourcePlanningState(declaration.handle);
 			addDependency(resource.lastWriterPass);
 			auto& readers = resource.readersSinceLastWrite;
-			if (bWrites)
+			if (WritesToUsage(declaration.usage))
 			{
 				for (const auto reader : readers)
 				{
@@ -62,13 +55,9 @@ void FrameGraphCompiler::BuildResourceDependencies() noexcept
 
 void FrameGraphCompiler::MarkLivePasses() noexcept
 {
-	for (const FrameGraphProductRoot& product : m_plan.productRoots)
+	for (const FrameGraphResourceHandle texture : m_plan.exportedTextures)
 	{
-		if (!product.handle.IsValid())
-		{
-			continue;
-		}
-		const auto writer = GetResourcePlanningState(product.handle).lastWriterPass;
+		const auto writer = GetResourcePlanningState(texture).lastWriterPass;
 		if (writer != INVALID_FRAME_GRAPH_PASS_INDEX)
 		{
 			m_plan.passes[writer].bAlive = true;

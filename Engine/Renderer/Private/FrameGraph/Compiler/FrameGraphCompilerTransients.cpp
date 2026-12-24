@@ -78,15 +78,15 @@ void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept
 		}
 	}
 
-	for (const FrameGraphProductRoot& productRoot : m_plan.productRoots)
+	for (const FrameGraphResourceHandle texture : m_plan.exportedTextures)
 	{
-		FrameGraphTransientResourcePlan* transientPlan = FindTransientResourcePlan(productRoot.handle);
+		FrameGraphTransientResourcePlan* transientPlan = FindTransientResourcePlan(texture);
 		if (transientPlan == nullptr || transientPlan->lifetime.firstExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX)
 		{
 			continue;
 		}
 
-		transientPlan->lifetime.RequireViewsForState(productRoot.requiredState);
+		transientPlan->lifetime.bRequiresShaderResourceView = true;
 		transientPlan->lifetime.lastExecutionIndex = static_cast<FrameGraphPassIndex>(m_plan.executionOrder.size() - 1);
 	}
 

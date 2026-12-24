@@ -1,6 +1,5 @@
 #include "FrameGraph/FrameGraph.h"
 
-#include <algorithm>
 #include <cassert>
 #include <string>
 #include <utility>
@@ -17,66 +16,47 @@ static std::string FormatPassEventScopeLabel(FrameGraphPassIndex passIndex, std:
 }
 
 void FrameGraph::AddPass(
-	std::string_view name,
-	EFrameGraphPassKind kind,
-	EFrameGraphQueuePreference queuePreference,
-	SetupCallback setup,
-	ExecuteCallback execute,
-	FrameGraphPassExecutionModel executionModel)
+    std::string_view name,
+    EFrameGraphPassKind kind,
+    EFrameGraphQueuePreference queuePreference,
+    SetupCallback setup,
+    ExecuteCallback execute,
+    FrameGraphPassExecutionModel executionModel,
+    std::function<void()> prepare)
 {
-	m_passes.push_back(
-		RegisteredPass{
-			.name = std::string(name),
-			.kind = kind,
-			.queuePreference = queuePreference,
-			.executionModel = executionModel,
-			.setupCallback = std::move(setup),
-			.executeCallback = std::move(execute)
-		});
+	assert(IsQueuePreferenceCompatible(kind, queuePreference));
+	std::vector<PassResourceDeclaration> declarations;
+	PassResourceBuilder builder(declarations);
+	setup(builder);
+
+	const auto passIndex = static_cast<FrameGraphPassIndex>(m_compiledPlan.passes.size());
+	m_compiledPlan.passes.push_back(
+	    FrameGraphPassNode{
+	        .index = passIndex,
+	        .passName = std::string(name),
+	        .kind = kind,
+	        .queuePreference = queuePreference,
+	        .eventScopeLabel = FormatPassEventScopeLabel(passIndex, name, kind),
+	        .declarations = std::move(declarations),
+	        .executionModel = executionModel,
+	        .execute = std::move(execute),
+	        .prepare = std::move(prepare)});
 }
 
 void FrameGraph::BeginFrame()
 {
 	// Recording has joined before the next frame; GPU-owned resources remain in this graph generation.
-	m_passes.clear();
-	m_passPreparations.clear();
-	m_allocatedParameterInstances.clear();
 	m_compiledPlan.Clear();
+	m_allocatedParameterInstances.clear();
 }
 
 void FrameGraph::PreparePasses()
 {
-	for (const auto& [passIndex, prepare] : m_passPreparations)
+	for (const FrameGraphPassNode& pass : m_compiledPlan.passes)
 	{
-		if (m_compiledPlan.passes[passIndex].bAlive)
+		if (pass.bAlive && pass.prepare)
 		{
-			prepare();
+			pass.prepare();
 		}
-	}
-}
-
-void FrameGraph::DeclarePassResources()
-{
-	assert(m_compiledPlan.passes.empty());
-	m_compiledPlan.passes.reserve(m_passes.size());
-
-	for (std::size_t passIndex = 0; passIndex < m_passes.size(); ++passIndex)
-	{
-		auto& pass = m_passes[passIndex];
-		std::vector<PassResourceDeclaration> declarations;
-		PassResourceBuilder builder(declarations);
-		pass.setupCallback(builder);
-		assert(IsQueuePreferenceCompatible(pass.kind, pass.queuePreference));
-
-		m_compiledPlan.passes.push_back(
-			FrameGraphPassNode{
-				.index = static_cast<FrameGraphPassIndex>(passIndex),
-				.passName = pass.name,
-				.kind = pass.kind,
-				.queuePreference = pass.queuePreference,
-				.eventScopeLabel = FormatPassEventScopeLabel(static_cast<FrameGraphPassIndex>(passIndex), pass.name, pass.kind),
-				.declarations = std::move(declarations),
-				.executionModel = pass.executionModel
-			});
 	}
 }

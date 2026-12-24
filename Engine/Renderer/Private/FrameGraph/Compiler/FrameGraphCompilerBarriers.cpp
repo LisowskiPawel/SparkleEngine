@@ -95,7 +95,7 @@ void FrameGraphCompiler::BuildRequiredResourceBarriers(FrameGraphPassNode& passR
 		entry.runtimeState = requiredState;
 	}
 
-	const bool bRayTracing = UsesAccelerationStructure(declaration.usage) || UsesRayTracingShaderTable(declaration.usage);
+	const bool bRayTracing = requiredState == ResourceState::RayTracingAccelerationStructure || requiredState == ResourceState::RayTracingShaderTable;
 	if (bRayTracing)
 	{
 		const bool bAccelerationBarrierMissing = compiledResource.bPendingAccelerationStructureBarrier
@@ -113,8 +113,7 @@ void FrameGraphCompiler::BuildRequiredResourceBarriers(FrameGraphPassNode& passR
 		return;
 	}
 
-	const bool bRequiresAccessBarrierUsage = requiredState == ResourceState::UnorderedAccess && WritesToUsage(declaration.usage);
-	const bool bNeedsUavBarrier = bRequiresAccessBarrierUsage && (!HasCompiledBarrier(passRecord, declaration.handle, FrameGraphBarrier::Type::UnorderedAccess));
+	const bool bNeedsUavBarrier = requiredState == ResourceState::UnorderedAccess && !HasCompiledBarrier(passRecord, declaration.handle, FrameGraphBarrier::Type::UnorderedAccess);
 
 	if (bNeedsUavBarrier)
 	{

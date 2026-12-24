@@ -47,9 +47,9 @@ FrameGraphTextureHandle FrameGraphBuilder::ImportBackBuffer(const FrameGraphText
 	return m_frameGraph.ImportBackBuffer(desc, initialState);
 }
 
-FrameGraphTextureHandle FrameGraphBuilder::ReservePersistentTexture(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept
+FrameGraphTextureHandle FrameGraphBuilder::ImportTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle view, ResourceState state) noexcept
 {
-	return m_frameGraph.ReservePersistentTexture(desc, initialState);
+	return m_frameGraph.ImportTexture(desc, resource, view, state);
 }
 
 FrameGraphTextureHandle FrameGraphBuilder::CreateTexture(const FrameGraphTextureDesc& desc) noexcept
@@ -62,9 +62,9 @@ FrameGraphTextureHistory FrameGraphBuilder::CreateTextureHistory(const FrameGrap
 	return m_frameGraph.CreateTextureHistory(desc);
 }
 
-FrameGraphBufferHandle FrameGraphBuilder::ReservePersistentBuffer(const FrameGraphBufferDesc& desc, ResourceState initialState) noexcept
+FrameGraphBufferHandle FrameGraphBuilder::ImportBuffer(const FrameGraphBufferDesc& desc, RhiOwnedResourceHandle resource, ResourceState state) noexcept
 {
-	return m_frameGraph.ReservePersistentBuffer(desc, initialState);
+	return m_frameGraph.ImportBuffer(desc, resource, state);
 }
 
 FrameGraphBufferHandle FrameGraphBuilder::CreateBuffer(const FrameGraphBufferDesc& desc) noexcept
@@ -72,20 +72,69 @@ FrameGraphBufferHandle FrameGraphBuilder::CreateBuffer(const FrameGraphBufferDes
 	return m_frameGraph.CreateBuffer(desc);
 }
 
-FrameGraphAccelerationStructureHandle FrameGraphBuilder::ReservePersistentAccelerationStructure(std::string_view name, ResourceState initialState) noexcept
+FrameGraphAccelerationStructureHandle FrameGraphBuilder::ImportAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource) noexcept
 {
-	return m_frameGraph.ReservePersistentAccelerationStructure(name, initialState);
+	return m_frameGraph.ImportAccelerationStructure(name, resource);
 }
 
-void FrameGraphBuilder::ExportTexture(FrameGraphTextureHandle handle, std::string_view name) noexcept
+void FrameGraphBuilder::ExportTexture(FrameGraphTextureHandle handle) noexcept
 {
-	m_frameGraph.ExportTexture(handle, name);
+	m_frameGraph.ExportTexture(handle);
 }
 
-std::string FrameGraphBuilder::BuildRayTracingShaderTableKey(std::string_view label, const RayTracingPassPipelineRuntime& runtime, std::uint64_t recordLayoutGeneration)
+void FrameGraphBuilder::AddComputePass(
+    std::string_view label,
+    const ShaderRegistrationDesc& shader,
+    const PassParameterSet& bindings,
+    const ComputeDispatchDesc& groupCount,
+    EFrameGraphQueuePreference queuePreference)
 {
-	const std::string pipelineIdentity = std::to_string(reinterpret_cast<std::uintptr_t>(&runtime.Pipeline));
-	const std::string shaderGeneration = std::to_string(runtime.Generation);
-	const std::string layoutGeneration = std::to_string(recordLayoutGeneration);
-	return std::string(label) + "." + pipelineIdentity + "." + shaderGeneration + "." + layoutGeneration;
+	const auto runtime = m_renderPassRuntimeCache.MaterializeComputeShaderRuntime(shader);
+	const std::string diagnosticLabel(label);
+	const bool bBindingsValid = bindings.HasAllRequiredBindings();
+	m_frameGraph.AddPass(
+	    label,
+	    EFrameGraphPassKind::Compute,
+	    queuePreference,
+	    [&bindings](PassResourceBuilder& builder) { builder.DeclareParameterUsages(bindings); },
+	    [runtime, groupCount, diagnosticLabel, bBindingsValid, &bindings](PassCommandContext& context)
+	    {
+		    if (!bBindingsValid)
+		    {
+			    bindings.ReportInvalidBindings(diagnosticLabel.c_str());
+		    }
+		    BindComputeShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime.BindingLayout, runtime.Pipeline, bindings);
+		    DispatchComputeShaderPass(context.Commands, groupCount);
+	    },
+	    FrameGraphPassExecutionModel::TypedShader);
+}
+
+void FrameGraphBuilder::AddRayTracingPass(std::string_view label, const RayTracingPipelineRuntime& runtime, const PassParameterSet& bindings, const RayTracingDispatchDimensions& dimensions)
+{
+	const auto& shaderTable = runtime.GetShaderTable();
+	const std::string bufferName = std::string(label) + ".ShaderTable";
+	const FrameGraphBufferDesc bufferDesc = FrameGraphBufferDesc::Create(bufferName, shaderTable.GetSizeInBytes());
+	const FrameGraphBufferHandle buffer = m_frameGraph.ImportBuffer(bufferDesc, shaderTable.GetResource(), ResourceState::RayTracingShaderTable);
+
+	const std::string diagnosticLabel(label);
+	const bool bBindingsValid = bindings.HasAllRequiredBindings();
+	m_frameGraph.AddPass(
+	    label,
+	    EFrameGraphPassKind::RayTracing,
+	    EFrameGraphQueuePreference::Graphics,
+	    [&bindings, buffer](PassResourceBuilder& builder)
+	    {
+		    builder.DeclareParameterUsages(bindings);
+		    builder.DeclareUsage(buffer.GetResourceHandle(), ResourceUsage::RayTracingShaderTableRead, "ShaderTable");
+	    },
+	    [&runtime, dimensions, diagnosticLabel, bBindingsValid, &bindings](PassCommandContext& context)
+	    {
+		    if (!bBindingsValid)
+		    {
+			    bindings.ReportInvalidBindings(diagnosticLabel.c_str());
+		    }
+		    BindRayTracingShaderPass(context.Commands.GetRenderCommandList(), context.Resources, runtime.GetBindingLayout(), runtime.GetPipeline(), bindings);
+		    context.Commands.TraceRays({.ShaderTable = &runtime.GetShaderTable(), .Width = dimensions.Width, .Height = dimensions.Height, .Depth = dimensions.Depth});
+	    },
+	    FrameGraphPassExecutionModel::TypedShader);
 }

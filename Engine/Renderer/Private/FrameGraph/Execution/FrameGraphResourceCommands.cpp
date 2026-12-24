@@ -12,35 +12,38 @@
 #include <cassert>
 
 FrameGraphResourceCommands::FrameGraphResourceCommands(const FrameGraph& frameGraph) noexcept :
-	m_frameGraph(frameGraph)
+    m_frameGraph(frameGraph)
 {
 }
 
 void FrameGraphResourceCommands::BeginRasterPass(RenderCommandList& commandList, const FrameGraphRasterPass& rasterPass) const noexcept
 {
 	assert(rasterPass.ColorCount > 0 && rasterPass.ColorCount <= rasterPass.Colors.size());
-	std::array<RhiCpuDescriptorHandle, 8> colorViews{};
-	for (std::uint32_t index = 0; index < rasterPass.ColorCount; ++index)
-	{
-		colorViews[index] = ResolveRenderTargetView(rasterPass.Colors[index].Handle.GetResourceHandle());
-	}
-	const auto depth = rasterPass.DepthStencil.Handle.GetResourceHandle();
-	const auto depthView = rasterPass.bHasDepthStencil ? ResolveDepthStencilView(depth) : RhiCpuDescriptorHandle{};
-	commandList.SetRenderTargets(rasterPass.ColorCount, colorViews.data(), depthView ? &depthView : nullptr);
-
+	std::array<RhiRasterColorAttachment, 8> colors{};
 	for (std::uint32_t index = 0; index < rasterPass.ColorCount; ++index)
 	{
 		const auto& color = rasterPass.Colors[index];
+		const auto resource = color.Handle.GetResourceHandle();
+		const auto& desc = m_frameGraph.m_resourceRegistry.GetMetadata(resource).textureDesc;
+		colors[index] = {.View = ResolveRenderTargetView(resource), .Format = desc.format};
 		if (color.Load == FrameGraphAttachmentLoadAction::Clear)
 		{
-			const auto& metadata = m_frameGraph.m_resourceRegistry.GetMetadata(color.Handle.GetResourceHandle());
-			commandList.ClearRenderTarget(colorViews[index], metadata.textureDesc.clearColor);
+			colors[index].Clear = RhiClearColorView(desc.clearColor);
 		}
 	}
-	if (rasterPass.bHasDepthStencil && rasterPass.DepthStencil.Load == FrameGraphAttachmentLoadAction::Clear)
+
+	RhiRasterDepthStencilAttachment depthStencil;
+	if (rasterPass.bHasDepthStencil)
 	{
-		commandList.ClearDepthStencil(depthView, DepthConvention::ClearDepth, 0);
+		const auto resource = rasterPass.DepthStencil.Handle.GetResourceHandle();
+		const auto& desc = m_frameGraph.m_resourceRegistry.GetMetadata(resource).textureDesc;
+		depthStencil = {.View = ResolveDepthStencilView(resource), .Format = desc.format};
+		if (rasterPass.DepthStencil.Load == FrameGraphAttachmentLoadAction::Clear)
+		{
+			depthStencil.ClearDepth = DepthConvention::ClearDepth;
+		}
 	}
+	commandList.BeginRasterPass(std::span(colors).first(rasterPass.ColorCount), depthStencil);
 }
 
 NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(FrameGraphTextureHandle handle, ResourceState state, const RhiNativeInteropRequest& request) const noexcept

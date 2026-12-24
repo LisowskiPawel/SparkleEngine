@@ -1,11 +1,9 @@
 #include "FrameGraph/Compiler/FrameGraphRecordingPlanCompiler.h"
-#include "FrameGraph/FrameGraphResourceRegistry.h"
 
 #include <cassert>
 
-FrameGraphRecordingPlanCompiler::FrameGraphRecordingPlanCompiler(FrameGraphPlan& plan, const FrameGraphResourceRegistry& resourceRegistry) noexcept :
-	m_plan(plan),
-	m_resourceRegistry(resourceRegistry)
+FrameGraphRecordingPlanCompiler::FrameGraphRecordingPlanCompiler(FrameGraphPlan& plan) noexcept :
+    m_plan(plan)
 {
 }
 
@@ -88,10 +86,10 @@ bool FrameGraphRecordingPlanCompiler::HasParallelRecordingRange(const FrameGraph
 	return false;
 }
 
-RecordingContextRequirement FrameGraphRecordingPlanCompiler::ResolveContextRequirement(const FrameGraphPassNode& pass) const noexcept
+RecordingContextRequirement FrameGraphRecordingPlanCompiler::ResolveContextRequirement(const FrameGraphPassNode& pass) noexcept
 {
 	const bool bExternalOrCallback = pass.kind == EFrameGraphPassKind::ExternalProvider || pass.executionModel == FrameGraphPassExecutionModel::Callback;
-	if (bExternalOrCallback || WritesPresentationResource(pass))
+	if (bExternalOrCallback || pass.bWritesBackBuffer)
 	{
 		return RecordingContextRequirement::Coordinator;
 	}
@@ -102,27 +100,4 @@ std::uint32_t FrameGraphRecordingPlanCompiler::EstimateRecordingCost(const Frame
 {
 	return 1u + static_cast<std::uint32_t>(pass.declarations.size()) + static_cast<std::uint32_t>(pass.transientAliasingBarriers.size()) + static_cast<std::uint32_t>(pass.compiledBarriers.size())
 		+ static_cast<std::uint32_t>(pass.compiledReleaseBarriers.size());
-}
-
-bool FrameGraphRecordingPlanCompiler::WritesPresentationResource(const FrameGraphPassNode& pass) const noexcept
-{
-	for (const PassResourceDeclaration& declaration : pass.declarations)
-	{
-		if (declaration.usage == ResourceUsage::Present)
-		{
-			return true;
-		}
-
-		if (!declaration.handle.IsValid() || !WritesToUsage(declaration.usage))
-		{
-			continue;
-		}
-
-		if (m_resourceRegistry.GetMetadata(declaration.handle).kind == FrameGraphResourceKind::BackBuffer)
-		{
-			return true;
-		}
-	}
-
-	return false;
 }

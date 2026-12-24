@@ -25,11 +25,9 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
-class RayTracingShaderTable;
 class RenderCommandList;
 class RhiCommandSubmissionService;
 class FrameGraphTransientAllocator;
@@ -54,7 +52,7 @@ class FrameGraph
 
 public:
 	using SetupCallback = std::function<void(PassResourceBuilder&)>;
-	using ExecuteCallback = std::function<void(PassCommandContext&)>;
+	using ExecuteCallback = FrameGraphPassNode::ExecuteCallback;
 
 	FrameGraph(RenderHardwareInterface& renderHardwareInterface, Window& window);
 	~FrameGraph();
@@ -65,12 +63,13 @@ public:
 	FrameGraph& operator=(FrameGraph&&) = delete;
 
 	void AddPass(
-		std::string_view name,
-		EFrameGraphPassKind kind,
-		EFrameGraphQueuePreference queuePreference,
-		SetupCallback setup,
-		ExecuteCallback execute,
-		FrameGraphPassExecutionModel executionModel = FrameGraphPassExecutionModel::Callback);
+	    std::string_view name,
+	    EFrameGraphPassKind kind,
+	    EFrameGraphQueuePreference queuePreference,
+	    SetupCallback setup,
+	    ExecuteCallback execute,
+	    FrameGraphPassExecutionModel executionModel = FrameGraphPassExecutionModel::Callback,
+	    std::function<void()> prepare = {});
 
 	void BeginFrame();
 	void PreparePasses();
@@ -90,27 +89,15 @@ public:
 	}
 
 	FrameGraphTextureHandle ImportBackBuffer(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept;
-	FrameGraphTextureHandle ReservePersistentTexture(const FrameGraphTextureDesc& desc, ResourceState initialState = ResourceState::Common) noexcept;
 	FrameGraphTextureHandle CreateTexture(const FrameGraphTextureDesc& desc) noexcept;
+	FrameGraphBufferHandle CreateBuffer(const FrameGraphBufferDesc& desc) noexcept;
 	FrameGraphTextureHistory CreateTextureHistory(const FrameGraphTextureDesc& desc) noexcept;
 	void InvalidateTextureHistory(FrameGraphTextureHistory history) noexcept;
-	FrameGraphBufferHandle ReservePersistentBuffer(const FrameGraphBufferDesc& desc, ResourceState initialState = ResourceState::Common) noexcept;
-	FrameGraphBufferHandle CreateBuffer(const FrameGraphBufferDesc& desc) noexcept;
-	FrameGraphAccelerationStructureHandle ReservePersistentAccelerationStructure(std::string_view name, ResourceState initialState = ResourceState::RayTracingAccelerationStructure) noexcept;
-	void BindPersistentAccelerationStructure(
-		FrameGraphAccelerationStructureHandle handle,
-		RhiOwnedResourceHandle resource,
-		ResourceState currentState = ResourceState::RayTracingAccelerationStructure) noexcept;
-	void BindPersistentTexture(FrameGraphTextureHandle handle, RhiOwnedResourceHandle resource, ResourceState currentState = ResourceState::Common) noexcept;
-	void BindPersistentTexture(
-		FrameGraphTextureHandle handle,
-		RhiOwnedResourceHandle resource,
-		RhiResourceViewHandle shaderResourceView,
-		const FrameGraphTextureDesc& desc,
-		ResourceState currentState = ResourceState::Common) noexcept;
-	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiResourceHandle resource, ResourceState currentState) noexcept;
-	void BindPersistentBuffer(FrameGraphBufferHandle handle, RhiOwnedResourceHandle resource, std::uint64_t sizeInBytes, std::uint32_t strideInBytes, ResourceState currentState) noexcept;
-	void ExportTexture(FrameGraphTextureHandle handle, std::string_view name) noexcept;
+	FrameGraphTextureHandle ImportTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle shaderResourceView, ResourceState state) noexcept;
+	FrameGraphBufferHandle ImportBuffer(const FrameGraphBufferDesc& desc, RhiOwnedResourceHandle resource, ResourceState state) noexcept;
+	FrameGraphBufferHandle ImportBuffer(const FrameGraphBufferDesc& desc, RhiResourceHandle resource, ResourceState state) noexcept;
+	FrameGraphAccelerationStructureHandle ImportAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource) noexcept;
+	void ExportTexture(FrameGraphTextureHandle handle) noexcept;
 	PixelFormat GetTextureFormat(FrameGraphTextureHandle handle) const noexcept;
 	ResourceState GetTrackedResourceState(FrameGraphResourceHandle handle) const noexcept;
 	void UpdateTrackedResourceState(FrameGraphResourceHandle handle, ResourceState currentState) const noexcept;
@@ -120,13 +107,9 @@ public:
 	void ValidateRasterAttachments(FrameGraphRasterPass& pass, const RasterPassRenderState& renderState) const;
 
 private:
-	using PassPreparationCallback = std::function<void()>;
-	using PassPreparation = std::pair<FrameGraphPassIndex, PassPreparationCallback>;
-
 	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept;
 	RhiResourceHandle ResolveResource(FrameGraphResourceHandle handle) const noexcept;
 
-	void DeclarePassResources();
 	void CompileFramePlan();
 
 	void PrepareTransientAllocations(std::span<const FrameGraphTransientResourcePlan> plan) noexcept;
@@ -154,17 +137,8 @@ private:
 	void CommitTextureHistories() const noexcept;
 	void ReleaseTextureHistories() noexcept;
 
-	enum class PersistentResourceType
-	{
-		Buffer,
-		Texture,
-		AccelerationStructure
-	};
-
-	void BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiOwnedResourceHandle resource, ResourceState currentState) noexcept;
-	void BindPersistentResource(FrameGraphResourceHandle handle, PersistentResourceType type, RhiResourceHandle resource, ResourceState currentState) noexcept;
-	static void FailPersistentBinding(FrameGraphResourceHandle handle, PersistentResourceType type, std::string_view name, ResourceState state, bool bHasResource) noexcept;
-
+	FrameGraphTextureHandle ReservePersistentTexture(const FrameGraphTextureDesc& desc, ResourceState initialState) noexcept;
+	void BindImportedResource(const FrameGraphResourceRegistry::Entry& entry, RhiResourceHandle resource, ResourceState state) const noexcept;
 
 	struct TextureHistorySlot
 	{
@@ -191,19 +165,6 @@ private:
 	std::uint32_t m_preparedHistoryPrevious = 0;
 	std::uint32_t m_preparedHistoryCurrent = 0;
 
-	struct RegisteredPass
-	{
-		std::string name;
-		EFrameGraphPassKind kind = EFrameGraphPassKind::None;
-		EFrameGraphQueuePreference queuePreference = EFrameGraphQueuePreference::Graphics;
-		FrameGraphPassExecutionModel executionModel = FrameGraphPassExecutionModel::Callback;
-		SetupCallback setupCallback;
-		ExecuteCallback executeCallback;
-	};
-
-	std::unordered_map<std::string, std::shared_ptr<RayTracingShaderTable>> m_rayTracingShaderTables;
-	std::vector<RegisteredPass> m_passes;
-	std::vector<PassPreparation> m_passPreparations;
 	RenderHardwareInterface& m_renderHardwareInterface;
 	Window& m_window;
 	FrameGraphResourceRegistry m_resourceRegistry;

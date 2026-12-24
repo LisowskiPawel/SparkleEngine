@@ -10,7 +10,7 @@ void FrameGraphPlan::Clear() noexcept
 {
 	passes.clear();
 	resourcePlanningStates.clear();
-	productRoots.clear();
+	exportedTextures.clear();
 	transients.clear();
 	executionOrder.clear();
 	initialTransientAliasingBarriers.clear();

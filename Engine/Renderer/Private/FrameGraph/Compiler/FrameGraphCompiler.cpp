@@ -31,7 +31,7 @@ void FrameGraphCompiler::CompileExecutionPlan() noexcept
 {
 	BuildResourceBarriers();
 	BuildSubmissionBatches();
-	FrameGraphRecordingPlanCompiler(m_plan, m_resourceRegistry).Compile();
+	FrameGraphRecordingPlanCompiler(m_plan).Compile();
 }
 
 void FrameGraphCompiler::ResetCompiledResourceStatesForBarrierPlanning() noexcept
@@ -76,9 +76,6 @@ ResourceState FrameGraphCompiler::InferRequiredResourceState(const PassResourceD
 			return ResourceState::CopySource;
 		case ResourceUsage::CopyDest:
 			return ResourceState::CopyDest;
-		case ResourceUsage::Present:
-			assert(kind == FrameGraphResourceKind::BackBuffer);
-			return ResourceState::Present;
 	}
 	assert(false);
 	return ResourceState::Common;

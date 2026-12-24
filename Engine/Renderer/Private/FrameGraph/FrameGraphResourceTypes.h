@@ -42,7 +42,6 @@ struct FrameGraphResourceMetadata
 	FrameGraphResourceOwnership ownership = FrameGraphResourceOwnership::Transient;
 	ResourceState initialState = ResourceState::Common;
 	ResourceState finalState = ResourceState::Common;
-	bool bHasExternalContents = false;
 	std::string debugName;
 	FrameGraphTextureDesc textureDesc{};
 	FrameGraphBufferDesc bufferDesc{};
