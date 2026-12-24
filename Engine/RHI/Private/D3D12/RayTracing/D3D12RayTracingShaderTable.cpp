@@ -29,34 +29,30 @@ D3D12RayTracingShaderTable::D3D12RayTracingShaderTable(D3D12Rhi& rhi, D3D12Resou
 		.MaximumRecordStrideInBytes = D3D12_RAYTRACING_MAX_SHADER_RECORD_STRIDE
 	};
 
-	const auto table = RhiRayTracingShaderTablePacking::Pack(desc, packingRules, [&](std::string_view exportName)
-	{
-		const auto* identifier = static_cast<const std::byte*>(pipeline->FindShaderIdentifier(exportName));
-		return identifier ? std::span(identifier, D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES) : std::span<const std::byte>{};
-	});
+	const auto table = RhiRayTracingShaderTablePacking::Pack(desc,
+	                                                         packingRules,
+	                                                         [&](std::string_view exportName)
+	                                                         {
+		                                                         const auto* identifier = static_cast<const std::byte*>(pipeline->FindShaderIdentifier(exportName));
+		                                                         return identifier ? std::span(identifier, D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES) : std::span<const std::byte>{};
+	                                                         });
 	SetLayout(table.Regions, table.Bytes.size());
 	HRESULT mapStatus = S_OK;
-	m_allocation = rhi.GetMemoryAllocator().CreateInitializedUploadBuffer(table.Bytes, RhiMemoryCategory::Upload, L"RHI_UploadBuffer", D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT, &mapStatus);
+	m_allocation = rhi.GetMemoryAllocator()
+	                  .CreateInitializedUploadBuffer(table.Bytes, desc.DebugName != nullptr ? desc.DebugName : L"RHI_RayTracingShaderTable", D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT, &mapStatus);
 	CHECK_D3D12(mapStatus);
 	if (!m_allocation)
 	{
 		Diagnostics::Fatal(g_d3d12ShaderTableLogger, __FILE__, __LINE__, "Failed to allocate the D3D12 shader-table upload buffer.");
 	}
-	if (desc.DebugName != nullptr)
-	{
-		m_allocation->Resource->SetName(desc.DebugName);
-	}
 }
 
 D3D12RayTracingShaderTable::~D3D12RayTracingShaderTable() noexcept
 {
-	if (m_allocation != nullptr)
-	{
-		m_resourceService->ReleaseOwnedResource(MakeD3D12OwnedResourceHandle(std::move(m_allocation)));
-	}
+	m_resourceService->ReleaseOwnedResource({m_allocation.release()});
 }
 
 D3D12_GPU_VIRTUAL_ADDRESS D3D12RayTracingShaderTable::GetGpuAddress() const noexcept
 {
-	return m_allocation != nullptr && m_allocation->Resource != nullptr ? m_allocation->Resource->GetGPUVirtualAddress() : 0;
+	return m_allocation->Resource->GetGPUVirtualAddress();
 }

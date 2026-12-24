@@ -1,6 +1,5 @@
 #include "PCH.h"
 #include "RHI/Public/RayTracing/RhiRayTracingService.h"
-#include "RHI/Public/RayTracing/RhiTlasService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
 #include "RayTracing/Acceleration/RayTracingTlasBuilder.h"
@@ -15,6 +14,7 @@
 #include "RayTracing/RayTracingMaterialHitGroup.h"
 
 #include <algorithm>
+#include <cassert>
 #include <unordered_set>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingTlasBuilderLogger, "Renderer.RayTracing.TlasBuilder");
@@ -94,16 +94,17 @@ void RayTracingTlasBuilder::Build(RenderCommandList& commandList, const Prepared
 }
 
 void RayTracingTlasBuilder::CollectInstances(
-    RenderCommandList& commandList,
-    const PreparedRenderScene& preparedScene,
-    RayTracingBlasCache& blasCache,
-    PassExecutionDiagnostics* diagnostics,
-    BuildState& state) noexcept
+	RenderCommandList& commandList,
+	const PreparedRenderScene& preparedScene,
+	RayTracingBlasCache& blasCache,
+	PassExecutionDiagnostics* diagnostics,
+	BuildState& state) noexcept
 {
 	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
 	{
 		const MeshDraw& draw = primitive.Draw;
 		const auto slot = primitive.Object.GetValue();
+		assert(slot <= kRhiRayTracingMaxInstanceId);
 
 		const RayTracingBlasCache::BlasHandle blas = blasCache.EnsureBlas(commandList, preparedScene, draw, slot, diagnostics);
 
@@ -115,13 +116,14 @@ void RayTracingTlasBuilder::CollectInstances(
 		const auto hitGroup = primitive.MaterialAlphaMode == AlphaMode::Mask ? RayTracingMaterialHitGroup::AlphaTested : RayTracingMaterialHitGroup::Opaque;
 
 		state.Instances.push_back(
-		    RhiRayTracingInstanceDesc{
-		        .Transform = RhiRayTracingTransformPacking::PackCanonicalObjectToWorld(draw.Transform.WorldMatrix),
-		        .InstanceID = slot,
-		        .InstanceMask = 0xFFu,
-		        .InstanceContributionToHitGroupIndex = static_cast<std::uint32_t>(hitGroup),
-		        .Flags = ResolveInstanceFlags(preparedScene, draw),
-		        .AccelerationStructure = blas.gpuAddress});
+			RhiRayTracingInstanceDesc{
+				.Transform = RhiRayTracingTransformPacking::PackCanonicalObjectToWorld(draw.Transform.WorldMatrix),
+				.InstanceID = slot,
+				.InstanceMask = 0xFFu,
+				.InstanceContributionToHitGroupIndex = static_cast<std::uint32_t>(hitGroup),
+				.Flags = static_cast<std::uint32_t>(ResolveInstanceFlags(preparedScene, draw)),
+				.AccelerationStructure = blas.gpuAddress
+			});
 	}
 }
 
@@ -131,9 +133,9 @@ void RayTracingTlasBuilder::PrepareBuild(BuildState& state) noexcept
 	const auto count = static_cast<std::uint32_t>(state.Instances.size());
 	const auto prebuild = EnsureResources(count, flags);
 
-	RhiTlasService& tlasService = m_renderHardwareInterface.GetRayTracingService().GetTlasService();
-	m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(m_instanceBuffer);
-	m_instanceBuffer = tlasService.CreateTlasInstanceBuffer(count ? state.Instances.data() : nullptr, count, L"RayTracingTlasInstances");
+	RhiResourceService& resourceService = m_renderHardwareInterface.GetResourceService();
+	resourceService.ReleaseOwnedResource(m_instanceBuffer);
+	m_instanceBuffer = resourceService.CreateTlasInstanceBuffer(state.Instances, L"RayTracingTlasInstances");
 	if (!m_instanceBuffer)
 	{
 		Diagnostics::Fatal(g_rayTracingTlasBuilderLogger, __FILE__, __LINE__, "TLAS instance-buffer allocation failed.");
@@ -173,8 +175,7 @@ void RayTracingTlasBuilder::Clear() noexcept
 
 RhiRayTracingAccelerationStructurePrebuildInfo RayTracingTlasBuilder::EnsureResources(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) noexcept
 {
-	auto& tlasService = m_renderHardwareInterface.GetRayTracingService().GetTlasService();
-	const auto prebuild = tlasService.GetTlasPrebuildInfo(instanceCount, buildFlags);
+	const auto prebuild = m_renderHardwareInterface.GetRayTracingService().GetTlasPrebuildInfo(instanceCount, buildFlags);
 	const auto scratchBytes = ResolveScratchSize(prebuild, buildFlags);
 	if (prebuild.ResultDataMaxSizeInBytes == 0 || scratchBytes == 0)
 	{

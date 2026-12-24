@@ -6,11 +6,11 @@
 
 bool D3D12RenderCommandList::BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes)
 {
-	if (!m_commandList || !m_recordingUploadPage || !data || sizeInBytes == 0)
+	if (data == nullptr || sizeInBytes == 0)
 	{
 		return false;
 	}
-	const auto gpuAddress = m_recordingUploadPage->AllocateAndCopy(data, sizeInBytes);
+	const auto gpuAddress = m_recordingUploadPage.AllocateAndCopy(data, sizeInBytes);
 	if (gpuAddress == 0)
 	{
 		return false;

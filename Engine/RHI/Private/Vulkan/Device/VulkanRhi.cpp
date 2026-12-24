@@ -2,7 +2,7 @@
 
 #include "Vulkan/Device/VulkanRhi.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
@@ -18,23 +18,24 @@ VulkanRhi::VulkanRhi() noexcept
 	CreateLogicalDevice();
 	// Preserve the device sampler used by shipped Vulkan shader layouts.
 	const VkSamplerCreateInfo samplerInfo{
-	    .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-	    .magFilter = VK_FILTER_LINEAR,
-	    .minFilter = VK_FILTER_LINEAR,
-	    .mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
-	    .addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-	    .addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-	    .addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-	    .maxAnisotropy = 1.0f,
-	    .compareOp = VK_COMPARE_OP_ALWAYS,
-	    .maxLod = VK_LOD_CLAMP_NONE,
-	    .borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK};
+		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+		.magFilter = VK_FILTER_LINEAR,
+		.minFilter = VK_FILTER_LINEAR,
+		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
+		.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+		.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+		.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+		.maxAnisotropy = 1.0f,
+		.compareOp = VK_COMPARE_OP_ALWAYS,
+		.maxLod = VK_LOD_CLAMP_NONE,
+		.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK
+	};
 	const VkResult samplerResult = vkCreateSampler(m_device, &samplerInfo, nullptr, &m_immutableSampler);
 	VulkanResult::RequireSuccess(samplerResult, "vkCreateSampler", g_vulkanRhiLogger);
 	LoadDeviceDebugFunctions();
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Initialize(m_device);
-#endif
+	#endif
 	LoadRayTracingFunctions();
 	BuildRayTracingCapabilities();
 	NameBootstrapObjects();
@@ -67,42 +68,17 @@ void VulkanRhi::WaitForIdle() noexcept
 	if (m_device != VK_NULL_HANDLE)
 	{
 		const VkResult result = vkDeviceWaitIdle(m_device);
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 		VulkanGpuCrash::ObserveLoss(*this, ERhiQueueType::Graphics, result);
 		if (result == VK_ERROR_DEVICE_LOST)
 		{
 			const auto failureMessage = VulkanResult::FormatFailure("vkDeviceWaitIdle", result);
 			Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, failureMessage);
 		}
-#endif
+		#endif
 		if (!VulkanResult::Succeeded(result))
 		{
 			SPDLOG_LOGGER_WARN(g_vulkanRhiLogger, "vkDeviceWaitIdle failed: {}", VulkanResult::ToString(result));
 		}
 	}
-}
-
-VkInstance VulkanRhi::GetInstance() const noexcept
-{
-	return m_instance;
-}
-
-VkPhysicalDevice VulkanRhi::GetPhysicalDevice() const noexcept
-{
-	return m_physicalDevice;
-}
-
-VkDevice VulkanRhi::GetDevice() const noexcept
-{
-	return m_device;
-}
-
-const VulkanAdapterInfo& VulkanRhi::GetAdapterInfo() const noexcept
-{
-	return m_adapterInfo;
-}
-
-const VulkanFeatureStatus& VulkanRhi::GetFeatureStatus() const noexcept
-{
-	return m_featureStatus;
 }

@@ -3,13 +3,11 @@
 #include "Device/RenderHardwareInterface.h"
 
 #include <cstdint>
-#include <memory>
 
 class VulkanBackBufferPresentation;
 class VulkanDescriptorService;
 class VulkanGpuMemoryAllocator;
 class VulkanRenderDeviceServices;
-class VulkanResourceService;
 class VulkanRhi;
 class VulkanSwapChain;
 
@@ -35,6 +33,7 @@ private:
 	VulkanDescriptorService& GetVulkanDescriptors() noexcept;
 	VulkanBackBufferPresentation& GetVulkanPresentation() noexcept;
 
-	VulkanRhi* m_rhi = nullptr;
+	VulkanRhi& m_rhi;
+	VulkanGpuMemoryAllocator& m_memoryAllocator;
 	std::uint32_t m_currentFrameIndex = 0;
 };

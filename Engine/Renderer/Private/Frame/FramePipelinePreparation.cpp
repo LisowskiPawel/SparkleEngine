@@ -52,14 +52,15 @@ RenderFrame& FramePipeline::InitializeRenderFrame(std::chrono::duration<double> 
 void FramePipeline::PrepareRenderView(RenderFrame& frame, const RenderViewCameraData& camera)
 {
 	BuildRenderView(
-	    frame.View,
-	    *m_renderViewState,
-	    RenderViewBuildRequest{
-	        .Camera = camera,
-	        .ViewportRequest = m_viewportRenderRequest,
-	        .RenderExtent = m_frameGraphSettings.RenderExtent,
-	        .OutputExtent = m_frameGraphSettings.OutputExtent,
-	        .FrameId = frame.FrameId});
+		frame.View,
+		*m_renderViewState,
+		RenderViewBuildRequest{
+			.Camera = camera,
+			.ViewportRequest = m_viewportRenderRequest,
+			.RenderExtent = m_frameGraphSettings.RenderExtent,
+			.OutputExtent = m_frameGraphSettings.OutputExtent,
+			.FrameId = frame.FrameId
+		});
 
-	m_renderViewPreparation->Prepare(frame.PreparedScene, m_renderScene->GetInstanceGroupKinds(), frame.View);
+	m_renderViewPreparation->Prepare(frame.PreparedScene, frame.View);
 }

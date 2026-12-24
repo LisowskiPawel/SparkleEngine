@@ -4,7 +4,6 @@
 
 #include "Assets/Public/Scene/Materials/MaterialDesc.h"
 #include "Assets/Shaders/Material/MaterialTextureFlags.hlsli"
-#include "Core/Public/Hash/HashUtils.h"
 #include "RHI/Public/Bindings/RenderBindingSet.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
@@ -34,14 +33,15 @@ struct MaterialTextureSlot final
 };
 
 static constexpr MaterialTextureSlot materialTextureSlots[] = {
-    {MaterialTextureSlots::BaseColor, TextureGroup::Diffuse, DefaultTexture::White},
-    {MaterialTextureSlots::Normal, TextureGroup::NormalMap, DefaultTexture::Normal},
-    {MaterialTextureSlots::Roughness, TextureGroup::Roughness, DefaultTexture::White},
-    {MaterialTextureSlots::Metallic, TextureGroup::Metallic, DefaultTexture::Black},
-    {MaterialTextureSlots::Occlusion, TextureGroup::AmbientOcclusion, DefaultTexture::White},
-    {MaterialTextureSlots::Emissive, TextureGroup::Emissive, DefaultTexture::Black},
-    {MaterialTextureSlots::SubsurfaceColor, TextureGroup::SubsurfaceColor, DefaultTexture::Black},
-    {MaterialTextureSlots::SubsurfaceStrength, TextureGroup::SubsurfaceStrength, DefaultTexture::Black}};
+	{MaterialTextureSlots::BaseColor, TextureGroup::Diffuse, DefaultTexture::White},
+	{MaterialTextureSlots::Normal, TextureGroup::NormalMap, DefaultTexture::Normal},
+	{MaterialTextureSlots::Roughness, TextureGroup::Roughness, DefaultTexture::White},
+	{MaterialTextureSlots::Metallic, TextureGroup::Metallic, DefaultTexture::Black},
+	{MaterialTextureSlots::Occlusion, TextureGroup::AmbientOcclusion, DefaultTexture::White},
+	{MaterialTextureSlots::Emissive, TextureGroup::Emissive, DefaultTexture::Black},
+	{MaterialTextureSlots::SubsurfaceColor, TextureGroup::SubsurfaceColor, DefaultTexture::Black},
+	{MaterialTextureSlots::SubsurfaceStrength, TextureGroup::SubsurfaceStrength, DefaultTexture::Black}
+};
 
 static_assert(std::size(materialTextureSlots) == MaterialTextureSlots::Count);
 
@@ -50,10 +50,11 @@ static MaterialTextureMappingData BuildTextureMapping(const TextureCoordinateMap
 	const float cosine = std::cos(mapping.Rotation);
 	const float sine = std::sin(mapping.Rotation);
 	return {
-	    .UvLinear = {cosine * mapping.Scale.x, -sine * mapping.Scale.y, sine * mapping.Scale.x, cosine * mapping.Scale.y},
-	    .UvOffset = mapping.Offset,
-	    .Strength = mapping.Strength,
-	    .AddressModes = static_cast<std::uint32_t>(mapping.AddressU) | (static_cast<std::uint32_t>(mapping.AddressV) << 2u)};
+		.UvLinear = {cosine * mapping.Scale.x, -sine * mapping.Scale.y, sine * mapping.Scale.x, cosine * mapping.Scale.y},
+		.UvOffset = mapping.Offset,
+		.Strength = mapping.Strength,
+		.AddressModes = static_cast<std::uint32_t>(mapping.AddressU) | (static_cast<std::uint32_t>(mapping.AddressV) << 2u)
+	};
 }
 
 static MaterialTextures ResolveMaterialTextures(const TextureCache& textureCache, const MaterialDesc& desc, MaterialShaderData& material)
@@ -88,12 +89,12 @@ static void ValidateMaterialTextures(const MaterialTextures& textures, std::size
 		if (!bSingle2DImage || texture->Format == PixelFormat::R32_UInt)
 		{
 			const auto message = std::format(
-			    "Material {} texture slot {} binds {} layers with dimension {} and format {}. Material shaders require one 2D image sampled as floating-point values.",
-			    materialIndex,
-			    slot,
-			    texture->ArraySize,
-			    static_cast<std::uint32_t>(texture->Dimension),
-			    PixelFormatName(texture->Format));
+				"Material {} texture slot {} binds {} layers with dimension {} and format {}. Material shaders require one 2D image sampled as floating-point values.",
+				materialIndex,
+				slot,
+				texture->ArraySize,
+				static_cast<std::uint32_t>(texture->Dimension),
+				PixelFormatName(texture->Format));
 			Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, message);
 		}
 	}
@@ -125,10 +126,10 @@ static std::uint32_t ResolveNormalTextureFlags(const RendererTexture* texture)
 }
 
 static std::unique_ptr<RenderBindingSet> BuildMaterialTextureBindings(
-    RhiDescriptorService& descriptors,
-    const MaterialTextures& textures,
-    MaterialTextureTable& materialTextureTable,
-    MaterialShaderData& shaderData)
+	RhiDescriptorService& descriptors,
+	const MaterialTextures& textures,
+	MaterialTextureTable& materialTextureTable,
+	MaterialShaderData& shaderData)
 {
 	std::array<RhiResourceViewHandle, MaterialTextureSlots::Count> views;
 	std::array<std::uint32_t, MaterialTextureSlots::Count> indices{};
@@ -160,16 +161,17 @@ static MaterialShaderData BuildMaterialShaderData(const Assets::MaterialProperti
 	const auto& emissive = properties.emissiveColor;
 	const bool bEmissive = emissive.x > 0.0f || emissive.y > 0.0f || emissive.z > 0.0f;
 	return {
-	    .BaseColor = properties.baseColor,
-	    .EmissiveColor = emissive,
-	    .Metallic = properties.metallic,
-	    .Roughness = properties.roughness,
-	    .F0 = properties.f0,
-	    .AlphaCutoff = properties.alphaCutoff,
-	    .AlphaMode = static_cast<std::uint32_t>(properties.alphaMode),
-	    .SubsurfaceColor = properties.subsurfaceColor,
-	    .SubsurfaceStrength = properties.subsurfaceStrength,
-	    .Flags = bEmissive ? MaterialShaderFlags::Emissive : 0u};
+		.BaseColor = properties.baseColor,
+		.EmissiveColor = emissive,
+		.Metallic = properties.metallic,
+		.Roughness = properties.roughness,
+		.F0 = properties.f0,
+		.AlphaCutoff = properties.alphaCutoff,
+		.AlphaMode = static_cast<std::uint32_t>(properties.alphaMode),
+		.SubsurfaceColor = properties.subsurfaceColor,
+		.SubsurfaceStrength = properties.subsurfaceStrength,
+		.Flags = bEmissive ? MaterialShaderFlags::Emissive : 0u
+	};
 }
 
 void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, RenderMaterialGeneration& output)
@@ -186,7 +188,6 @@ void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, 
 	records.reserve(std::max(materialCount, std::size_t{1}));
 	output.m_materials.reserve(materialCount);
 	output.m_rasterTextureTables.reserve(materialCount);
-	std::uint64_t contentHash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, static_cast<std::uint64_t>(materialCount));
 	auto& descriptors = m_renderHardwareInterface.GetDescriptorService();
 	for (std::size_t materialIndex = 0; materialIndex < materialCount; ++materialIndex)
 	{
@@ -202,18 +203,18 @@ void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, 
 		const RhiDescriptorTableHandle rasterTextureTable = textureBindingSet->GetTableBinding();
 
 		output.m_materials.push_back(
-		    {.gpuHandle = {.Index = static_cast<std::uint32_t>(materialIndex), .Generation = output.GetGeneration()},
-		        .alphaMode = desc.properties.alphaMode,
-		        .bDoubleSided = bDoubleSided,
-		        .rasterTextureTable = rasterTextureTable});
+			{
+				.gpuHandle = {.Index = static_cast<std::uint32_t>(materialIndex), .Generation = output.GetGeneration()},
+				.alphaMode = desc.properties.alphaMode,
+				.bDoubleSided = bDoubleSided,
+				.rasterTextureTable = rasterTextureTable
+			});
 		output.m_rasterTextureTables.push_back(std::move(textureBindingSet));
-		contentHash = Hash::ContinueFnv1a64Value(contentHash, shaderData);
 	}
 	if (records.empty())
 	{
 		records.emplace_back();
 	}
-	output.m_materialContentHash = contentHash;
 	output.m_textureTable.BuildBindingSet(m_renderHardwareInterface);
 	output.m_materialBuffer = OwnedStructuredBuffer::Upload(m_renderHardwareInterface.GetResourceService(), std::span<const MaterialShaderData>{records}, L"SceneMaterials");
 	if (!output.m_materialBuffer)

@@ -3,7 +3,6 @@
 #include "Vulkan/VulkanIncludes.h"
 
 #include "Commands/RhiQueue.h"
-#include "Diagnostics/RhiDiagnostics.h"
 #include "RayTracing/RhiRayTracingDesc.h"
 #include "Vulkan/Diagnostics/VulkanDebugLayer.h"
 #include "Vulkan/Diagnostics/VulkanDebugEvents.h"
@@ -13,19 +12,16 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
-#include <vector>
 
 struct VulkanAdapterInfo final
 {
 	std::string Name;
 	std::string Driver;
-	std::string Vendor;
 	std::uint32_t VendorId = 0;
 	std::uint32_t DeviceId = 0;
 	std::uint32_t ApiVersion = 0;
-	std::uint32_t DriverVersion = 0;
-	VkPhysicalDeviceType DeviceType = VK_PHYSICAL_DEVICE_TYPE_OTHER;
 };
 
 struct VulkanFeatureStatus final
@@ -71,24 +67,31 @@ public:
 
 	void WaitForIdle() noexcept;
 
-	VkInstance GetInstance() const noexcept;
-	VkPhysicalDevice GetPhysicalDevice() const noexcept;
-	VkDevice GetDevice() const noexcept;
+	VkInstance GetInstance() const noexcept { return m_instance; }
+
+	VkPhysicalDevice GetPhysicalDevice() const noexcept { return m_physicalDevice; }
+
+	VkDevice GetDevice() const noexcept { return m_device; }
+
 	const VkSampler& GetImmutableSampler() const noexcept { return m_immutableSampler; }
-	VkQueue GetGraphicsQueue() const noexcept;
+
 	VkQueue GetQueue(ERhiQueueType queueType) const noexcept;
 	VulkanCommandQueue& GetCommandQueue(ERhiQueueType queueType) noexcept;
 	const VulkanCommandQueue& GetCommandQueue(ERhiQueueType queueType) const noexcept;
-	std::uint32_t GetGraphicsQueueFamilyIndex() const noexcept;
 	std::uint32_t GetQueueFamilyIndex(ERhiQueueType queueType) const noexcept;
 	bool HasIndependentQueue(ERhiQueueType queueType) const noexcept;
-	void ConfigureResourceQueueSharing(VkBufferCreateInfo& createInfo) const noexcept;
-	void ConfigureResourceQueueSharing(VkImageCreateInfo& createInfo) const noexcept;
-	void ConfigureResourceQueueSharing(VkSwapchainCreateInfoKHR& createInfo) const noexcept;
-	PFN_vkSetDebugUtilsObjectNameEXT GetSetDebugUtilsObjectName() const noexcept;
-	const VulkanDebugEventFunctions& GetDebugEventFunctions() const noexcept;
-	const VulkanAdapterInfo& GetAdapterInfo() const noexcept;
-	const VulkanFeatureStatus& GetFeatureStatus() const noexcept;
+
+	// Resources stay visible to every admitted queue family without ownership transfers.
+	std::span<const std::uint32_t> GetResourceQueueFamilies() const noexcept { return m_queueTopology.GetFamilyIndices(); }
+
+	void SetObjectName(VkObjectType type, const void* handle, const std::string& name) const noexcept;
+
+	const VulkanDebugEventFunctions& GetDebugEventFunctions() const noexcept { return m_debugEvents; }
+
+	const VulkanAdapterInfo& GetAdapterInfo() const noexcept { return m_adapterInfo; }
+
+	const VulkanFeatureStatus& GetFeatureStatus() const noexcept { return m_featureStatus; }
+
 	RhiRayTracingCapabilities GetRayTracingCapabilities() const noexcept;
 	const VulkanRayTracingFunctions& GetRayTracingFunctions() const noexcept;
 
@@ -106,8 +109,6 @@ private:
 	static bool IsLayerAvailable(const char* layerName) noexcept;
 	static bool IsInstanceExtensionAvailable(const char* extensionName) noexcept;
 	static VulkanAdapterInfo BuildAdapterInfo(const VkPhysicalDeviceProperties& properties);
-	static std::string FormatApiVersion(std::uint32_t version);
-	static std::string FormatDriverVersion(const VkPhysicalDeviceProperties& properties);
 
 	VkInstance m_instance = VK_NULL_HANDLE;
 	VulkanDebugLayer m_debugLayer;

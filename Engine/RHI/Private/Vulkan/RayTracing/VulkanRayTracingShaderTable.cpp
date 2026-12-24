@@ -20,7 +20,12 @@ static std::vector<std::byte> QueryShaderGroupHandles(VulkanRhi& rhi, const Vulk
 		throw Diagnostics::Error("Vulkan shader-group handle size is invalid.");
 	}
 	std::vector<std::byte> groupHandles(static_cast<std::size_t>(handleBytes));
-	const VkResult handleResult = rhi.GetRayTracingFunctions().GetRayTracingShaderGroupHandles(rhi.GetDevice(), pipeline.GetPipeline(), 0, pipeline.GetShaderGroupCount(), groupHandles.size(), groupHandles.data());
+	const VkResult handleResult = rhi.GetRayTracingFunctions().GetRayTracingShaderGroupHandles(rhi.GetDevice(),
+	                                                                                           pipeline.GetPipeline(),
+	                                                                                           0,
+	                                                                                           pipeline.GetShaderGroupCount(),
+	                                                                                           groupHandles.size(),
+	                                                                                           groupHandles.data());
 	if (!VulkanResult::Succeeded(handleResult))
 	{
 		throw Diagnostics::Error(VulkanResult::FormatFailure("vkGetRayTracingShaderGroupHandlesKHR", handleResult));
@@ -37,27 +42,14 @@ static std::unique_ptr<VulkanGpuAllocationRecord> UploadShaderTable(
 {
 	const VkBufferCreateInfo bufferInfo{
 		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-		.pNext = nullptr,
-		.flags = 0,
 		.size = bytes.size(),
-		.usage = VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
-		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-		.queueFamilyIndexCount = 0,
-		.pQueueFamilyIndices = nullptr
+		.usage = VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT
 	};
 
-	std::unique_ptr<VulkanGpuAllocationRecord> allocation = memoryAllocator.CreateBuffer(
-		bufferInfo,
-		RhiMemoryCategory::RayTracing,
-		RhiMemoryResidencyClass::HostUpload,
-		debugName != nullptr ? std::wstring_view(debugName) : std::wstring_view(L"RHI_RayTracingShaderTable"),
-		capabilities.ShaderTableAlignmentInBytes);
-
-	const bool bTableBufferAvailableBuffer = allocation != nullptr && allocation->Native.Buffer != VK_NULL_HANDLE;
-	const bool bTableBufferAvailable = bTableBufferAvailableBuffer && (allocation->Native.BufferDeviceAddress != 0);
-	const bool bTableBytesWritten = bTableBufferAvailable && memoryAllocator.WriteAllocation(*allocation, bytes.data(), bytes.size());
-
-	if (!bTableBytesWritten)
+	const VulkanMemoryRequest request{.ResidencyClass = RhiMemoryResidencyClass::HostUpload, .MinimumAlignment = capabilities.ShaderTableAlignmentInBytes};
+	auto allocation = memoryAllocator.CreateBuffer(bufferInfo, request, debugName != nullptr ? debugName : L"RHI_RayTracingShaderTable");
+	const bool bTableAddressable = allocation != nullptr && allocation->Native.BufferDeviceAddress != 0;
+	if (!bTableAddressable || !memoryAllocator.WriteAllocation(*allocation, bytes.data(), bytes.size()))
 	{
 		throw Diagnostics::Error("Vulkan shader-table allocation or upload failed.");
 	}
@@ -83,16 +75,18 @@ VulkanRayTracingShaderTable::VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanG
 		.MaximumRecordStrideInBytes = capabilities.MaxShaderTableRecordStrideInBytes
 	};
 
-	const auto table = RhiRayTracingShaderTablePacking::Pack(desc, packingRules, [&](std::string_view exportName)
-	{
-		const auto group = pipeline->FindShaderGroup(exportName);
-		if (group >= pipeline->GetShaderGroupCount())
-		{
-			return std::span<const std::byte>{};
-		}
-		const auto offset = static_cast<std::size_t>(group) * capabilities.ShaderGroupHandleSizeInBytes;
-		return std::span(groupHandles).subspan(offset, capabilities.ShaderGroupHandleSizeInBytes);
-	});
+	const auto table = RhiRayTracingShaderTablePacking::Pack(desc,
+	                                                         packingRules,
+	                                                         [&](std::string_view exportName)
+	                                                         {
+		                                                         const auto group = pipeline->FindShaderGroup(exportName);
+		                                                         if (group >= pipeline->GetShaderGroupCount())
+		                                                         {
+			                                                         return std::span<const std::byte>{};
+		                                                         }
+		                                                         const auto offset = static_cast<std::size_t>(group) * capabilities.ShaderGroupHandleSizeInBytes;
+		                                                         return std::span(groupHandles).subspan(offset, capabilities.ShaderGroupHandleSizeInBytes);
+	                                                         });
 	SetLayout(table.Regions, table.Bytes.size());
 
 	m_allocation = UploadShaderTable(memoryAllocator, table.Bytes, capabilities, desc.DebugName);
@@ -100,8 +94,5 @@ VulkanRayTracingShaderTable::VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanG
 
 VulkanRayTracingShaderTable::~VulkanRayTracingShaderTable() noexcept
 {
-	if (m_allocation != nullptr)
-	{
-		m_memoryAllocator->QueueDestroyResource(std::move(m_allocation));
-	}
+	m_memoryAllocator->QueueDestroyResource(std::move(m_allocation));
 }

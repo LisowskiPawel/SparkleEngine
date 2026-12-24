@@ -34,7 +34,6 @@ struct RenderSceneGpuGeometryBindings final
 	RenderSceneGpuBufferBinding JointMatrices;
 	RenderSceneGpuBufferBinding PreviousJointMatrices;
 
-	bool HasMeshInstanceBuffers() const noexcept;
 	bool HasSkinningBuffers() const noexcept;
 };
 

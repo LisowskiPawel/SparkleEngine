@@ -5,9 +5,8 @@
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/VulkanTypeConversions.h"
-#include "Vulkan/Commands/VulkanImageTransition.h"
+#include "Vulkan/Commands/VulkanBarriers.h"
 
-#include <cstring>
 #include <utility>
 #include <span>
 #include <vector>
@@ -22,9 +21,11 @@ static VkDeviceSize BuildTextureCopyRegions(const RhiTextureUploadDesc& upload, 
 		const auto& mip = upload.Subresources[index];
 		const auto offset = (stagingBytes + textureUploadAlignment - 1u) & ~(textureUploadAlignment - 1u);
 		regions.push_back(
-		    {.bufferOffset = offset,
-		        .imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = index % upload.MipCount, .baseArrayLayer = index / upload.MipCount, .layerCount = 1},
-		        .imageExtent = {.width = mip.Width, .height = mip.Height, .depth = 1}});
+			{
+				.bufferOffset = offset,
+				.imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = index % upload.MipCount, .baseArrayLayer = index / upload.MipCount, .layerCount = 1},
+				.imageExtent = {.width = mip.Width, .height = mip.Height, .depth = 1}
+			});
 		stagingBytes = offset + mip.SlicePitch;
 	}
 	return stagingBytes;
@@ -37,23 +38,11 @@ static VulkanRenderCommandList* GetUploadCommandList(RenderCommandList& commandL
 		return nullptr;
 	}
 	auto& native = static_cast<VulkanRenderCommandList&>(commandList);
-	const bool bRecording = native.IsRecording() && native.IsCoordinatorRecording();
-	return bRecording && native.GetVulkanCommandBuffer() != VK_NULL_HANDLE ? &native : nullptr;
-}
-
-static void CopyTextureSubresources(const RhiTextureUploadDesc& upload, std::span<const VkBufferImageCopy> regions, std::uint8_t* mapped)
-{
-	auto payload = upload.GetPayload();
-	for (std::size_t index = 0; index < regions.size(); ++index)
-	{
-		const auto slicePitch = upload.Subresources[index].SlicePitch;
-		std::memcpy(mapped + regions[index].bufferOffset, payload.data(), slicePitch);
-		payload = payload.subspan(slicePitch);
-	}
+	return native.IsCoordinatorRecording() ? &native : nullptr;
 }
 
 VulkanUploadService::VulkanUploadService(VulkanGpuMemoryAllocator& memoryAllocator) :
-    m_memoryAllocator(memoryAllocator)
+	m_memoryAllocator(memoryAllocator)
 {
 }
 
@@ -85,11 +74,11 @@ bool VulkanUploadService::UploadBuffer(RenderCommandList& commandList, RhiOwnedR
 }
 
 bool VulkanUploadService::UploadTexture(
-    RenderCommandList& commandList,
-    RhiOwnedResourceHandle destination,
-    const RhiTextureUploadDesc& textureUpload,
-    ResourceState finalState,
-    std::wstring_view debugName)
+	RenderCommandList& commandList,
+	RhiOwnedResourceHandle destination,
+	const RhiTextureUploadDesc& textureUpload,
+	ResourceState finalState,
+	std::wstring_view debugName)
 {
 	auto* native = GetUploadCommandList(commandList);
 	const auto* record = GetVulkanGpuAllocationRecord(destination);
@@ -102,17 +91,21 @@ bool VulkanUploadService::UploadTexture(
 	const auto stagingBytes = BuildTextureCopyRegions(textureUpload, regions);
 	const auto stagingName = debugName.empty() ? L"TextureUpload" : debugName;
 	auto staging = CreateStagingBuffer(stagingBytes, stagingName);
-	if (!staging || staging->CpuMappedAddress == nullptr)
+	if (!staging)
 	{
 		return false;
 	}
 
-	CopyTextureSubresources(textureUpload, regions, static_cast<std::uint8_t*>(staging->CpuMappedAddress));
-	if (!m_memoryAllocator.FlushUploadPage(*staging, 0, stagingBytes))
+	auto payload = textureUpload.GetPayload();
+	for (std::size_t index = 0; index < regions.size(); ++index)
 	{
-		return false;
+		const auto slicePitch = textureUpload.Subresources[index].SlicePitch;
+		if (!m_memoryAllocator.WriteAllocation(*staging, payload.data(), slicePitch, regions[index].bufferOffset))
+		{
+			return false;
+		}
+		payload = payload.subspan(slicePitch);
 	}
-
 	RecordTextureUpload(*native, *record, *staging, textureUpload, regions, finalState);
 	RetireStaging(*native, *record, std::move(staging));
 	return true;
@@ -120,8 +113,8 @@ bool VulkanUploadService::UploadTexture(
 
 std::unique_ptr<VulkanGpuAllocationRecord> VulkanUploadService::CreateStagingBuffer(VkDeviceSize size, std::wstring_view debugName)
 {
-	const VkBufferCreateInfo desc{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size, .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE};
-	return m_memoryAllocator.CreateBuffer(desc, RhiMemoryCategory::Upload, RhiMemoryResidencyClass::HostUpload, debugName);
+	const VkBufferCreateInfo desc{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size, .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT};
+	return m_memoryAllocator.CreateBuffer(desc, {.ResidencyClass = RhiMemoryResidencyClass::HostUpload}, debugName);
 }
 
 void VulkanUploadService::RetireStaging(VulkanRenderCommandList& commandList, const VulkanGpuAllocationRecord& destination, std::unique_ptr<VulkanGpuAllocationRecord> staging) noexcept
@@ -132,65 +125,52 @@ void VulkanUploadService::RetireStaging(VulkanRenderCommandList& commandList, co
 }
 
 void VulkanUploadService::RecordBufferUpload(
-    VulkanRenderCommandList& commandList,
-    const VulkanGpuAllocationRecord& destination,
-    const VulkanGpuAllocationRecord& stagingResource,
-    std::uint64_t sizeInBytes,
-    ResourceState finalState) noexcept
+	VulkanRenderCommandList& commandList,
+	const VulkanGpuAllocationRecord& destination,
+	const VulkanGpuAllocationRecord& stagingResource,
+	std::uint64_t sizeInBytes,
+	ResourceState finalState) noexcept
 {
 	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
 	const VkBufferCopy region{.srcOffset = 0, .dstOffset = 0, .size = sizeInBytes};
 	vkCmdCopyBuffer(commandBuffer, stagingResource.Native.Buffer, destination.Native.Buffer, 1, &region);
 
 	const ResourceState submittedFinalState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : finalState;
-	const VulkanResourceStateMapping finalStateMapping = VulkanTypeConversions::ToResourceStateMapping(submittedFinalState);
-
-	const VkBufferMemoryBarrier2 barrier{
-	    .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
-	    .pNext = nullptr,
-	    .srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-	    .srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
-	    .dstStageMask = finalStateMapping.StageMask,
-	    .dstAccessMask = finalStateMapping.AccessMask,
-	    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-	    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-	    .buffer = destination.Native.Buffer,
-	    .offset = 0,
-	    .size = sizeInBytes};
-
-	const VkDependencyInfo dependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .pNext = nullptr, .bufferMemoryBarrierCount = 1, .pBufferMemoryBarriers = &barrier};
-	vkCmdPipelineBarrier2(commandBuffer, &dependency);
+	const VulkanResourceStateMapping written{.StageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT, .AccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT};
+	RecordVulkanBufferTransition(commandBuffer, destination.Native.Buffer, sizeInBytes, written, VulkanTypeConversions::ToResourceStateMapping(submittedFinalState));
 }
 
 void VulkanUploadService::RecordTextureUpload(
-    VulkanRenderCommandList& commandList,
-    const VulkanGpuAllocationRecord& destination,
-    const VulkanGpuAllocationRecord& stagingResource,
-    const RhiTextureUploadDesc& textureUpload,
-    std::span<const VkBufferImageCopy> copyRegions,
-    ResourceState finalState) noexcept
+	VulkanRenderCommandList& commandList,
+	const VulkanGpuAllocationRecord& destination,
+	const VulkanGpuAllocationRecord& stagingResource,
+	const RhiTextureUploadDesc& textureUpload,
+	std::span<const VkBufferImageCopy> copyRegions,
+	ResourceState finalState) noexcept
 {
 	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
 
 	const VkImageSubresourceRange subresourceRange{
-	    .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-	    .baseMipLevel = 0,
-	    .levelCount = textureUpload.MipCount,
-	    .baseArrayLayer = 0,
-	    .layerCount = textureUpload.ArraySize};
+		.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+		.baseMipLevel = 0,
+		.levelCount = textureUpload.MipCount,
+		.baseArrayLayer = 0,
+		.layerCount = textureUpload.ArraySize
+	};
 
 	const VulkanResourceStateMapping transferDestination{
-	    .StageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-	    .AccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
-	    .ImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL};
+		.StageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+		.AccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+		.ImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL
+	};
 	RecordVulkanImageTransition(commandBuffer, destination.Native.Image, subresourceRange, {}, transferDestination);
 	vkCmdCopyBufferToImage(
-	    commandBuffer,
-	    stagingResource.Native.Buffer,
-	    destination.Native.Image,
-	    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-	    static_cast<std::uint32_t>(copyRegions.size()),
-	    copyRegions.data());
+		commandBuffer,
+		stagingResource.Native.Buffer,
+		destination.Native.Image,
+		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+		static_cast<std::uint32_t>(copyRegions.size()),
+		copyRegions.data());
 
 	const ResourceState submittedFinalState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : finalState;
 	const VulkanResourceStateMapping finalStateMapping = VulkanTypeConversions::ToResourceStateMapping(submittedFinalState);

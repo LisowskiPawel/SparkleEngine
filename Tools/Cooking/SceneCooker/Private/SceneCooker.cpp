@@ -41,10 +41,7 @@ CookedSceneBuild SceneCooker::Build(ImportedScene&& importedScene, std::string_v
 		instance.sourceInstanceId = build.sourceInstanceId;
 	}
 	build.manifest.instances = std::move(importedScene.meshInstances);
-	build.manifest.instanceGroups = std::move(importedScene.meshInstanceGroups);
 	build.meshPrimitives = std::move(importedScene.meshPrimitives);
-	build.manifest.materialVariants = std::move(importedScene.materialVariants);
-	build.manifest.materialVariantMappings = std::move(importedScene.materialVariantMappings);
 	build.manifest.cameras = std::move(importedScene.cameras);
 	build.manifest.lights = std::move(importedScene.lights);
 	return build;

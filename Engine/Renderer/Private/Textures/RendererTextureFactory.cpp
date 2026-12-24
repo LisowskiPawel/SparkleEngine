@@ -34,7 +34,7 @@ RendererTexture RendererTextureFactory::Create(const std::filesystem::path& text
 	};
 
 	const ResourceState initialState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : ResourceState::CopyDest;
-	RhiOwnedResourceHandle resource = m_resourceService.CreateTextureResource(resourceDesc, initialState, RhiMemoryCategory::Texture, RhiMemoryResidencyClass::DeviceLocal, debugName);
+	RhiOwnedResourceHandle resource = m_resourceService.CreateTextureResource(resourceDesc, initialState, RhiMemoryResidencyClass::DeviceLocal, debugName);
 	if (!resource)
 	{
 		const std::string message = std::format("Texture resource creation failed for '{}'.", texturePath.string());

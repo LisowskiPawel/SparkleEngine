@@ -83,34 +83,6 @@ static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, Editor
 	}
 }
 
-static void DrawMaterialVariants(const WorldMaterialVariantView& variants, EditorTransactionHistory& history)
-{
-	if (variants.Names.empty() || !ImGui::CollapsingHeader("Material Variants", ImGuiTreeNodeFlags_DefaultOpen))
-	{
-		return;
-	}
-
-	ImGui::SetNextItemWidth(-1.0f);
-	const char* preview = variants.Active < variants.Names.size() ? variants.Names[variants.Active].c_str() : "Select Variant";
-	if (!ImGui::BeginCombo("##SceneMaterialVariant", preview))
-	{
-		return;
-	}
-	for (std::size_t index = 0; index < variants.Names.size(); ++index)
-	{
-		const bool bSelected = index == variants.Active;
-		if (ImGui::Selectable(variants.Names[index].c_str(), bSelected) && !bSelected)
-		{
-			history.Execute(SetMaterialVariantCommand{static_cast<MaterialVariantIndex>(index)}, SetMaterialVariantCommand{variants.Active});
-		}
-		if (bSelected)
-		{
-			ImGui::SetItemDefaultFocus();
-		}
-	}
-	ImGui::EndCombo();
-}
-
 static void DrawSelection(EditorSceneSession& scene)
 {
 	const WorldReadView& world = scene.GetWorld();
@@ -182,8 +154,6 @@ void DrawSceneInspector(EditorSceneSession& scene, float topInsetPixels, float& 
 	ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.45f);
 	DrawSelection(scene);
 	ImGui::PopItemWidth();
-
-	DrawMaterialVariants(scene.GetWorld().GetMaterialVariants(), scene.GetHistory());
 
 	ImGui::EndDisabled();
 

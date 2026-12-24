@@ -4,7 +4,6 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Level/Loading/SceneObjectOverrides.h"
 
-#include <algorithm>
 #include <utility>
 
 namespace ECS
@@ -16,7 +15,6 @@ namespace ECS
 			throw Diagnostics::Error("Saved scene object record is outside the cooked scene.");
 		}
 		const auto fallback = static_cast<std::uint32_t>(manifest.materialAssetReferences.size());
-		const auto meshResource = &Assets::CookedSceneMaterialVariantMappingRecord::meshAssetIndex;
 		for (const auto kind : {SceneMeshKind::Static, SceneMeshKind::Skeletal})
 		{
 			auto overrides = std::span(level.objects);
@@ -38,26 +36,26 @@ namespace ECS
 				}
 
 				WorldMeshReadData mesh{
-				    .Entity = CreateEntity(),
-				    .LocalTransform = saved ? saved->LocalTransform : Transform(DirectX::XMLoadFloat4x4(&instance.worldTransform)),
-				    .Material = saved ? Assets::ResolveSceneObjectMaterial(manifest, *saved) : MaterialHandle(instance.materialAssetIndex),
-				    .MeshAssetId = resource.meshAssetId,
-				    .Kind = kind,
-				    .bVisible = saved ? saved->bVisible : true};
+					.Entity = CreateEntity(),
+					.LocalTransform = saved ? saved->LocalTransform : Transform(DirectX::XMLoadFloat4x4(&instance.worldTransform)),
+					.Material = saved ? Assets::ResolveSceneObjectMaterial(manifest, *saved) : MaterialHandle(instance.materialAssetIndex),
+					.MeshAssetId = resource.meshAssetId,
+					.Kind = kind,
+					.bVisible = saved ? saved->bVisible : true
+				};
 				const MeshInstance binding{
-				    .SourceInstanceId = instance.sourceInstanceId,
-				    .SourceNodeIndex = instance.sourceNodeIndex,
-				    .SourceRecord = record,
-				    .SkeletonAssetId = bSkeletal ? manifest.skeletonRefs[instance.skeletonRefIndex] : Assets::InvalidCookedAssetId,
-				    .MeshResourceIndex = instance.meshAssetIndex,
-				    .InstanceGroupIndex = bSkeletal ? kInvalidSceneMeshInstanceGroupIndex : instance.groupIndex};
-				const bool bHasVariants = std::ranges::binary_search(manifest.materialVariantMappings, instance.meshAssetIndex, {}, meshResource);
-				AddMesh(std::move(mesh), binding, fallback, bHasVariants);
+					.SourceInstanceId = instance.sourceInstanceId,
+					.SourceNodeIndex = instance.sourceNodeIndex,
+					.SourceRecord = record,
+					.SkeletonAssetId = bSkeletal ? manifest.skeletonRefs[instance.skeletonRefIndex] : Assets::InvalidCookedAssetId,
+					.MeshResourceIndex = instance.meshAssetIndex
+				};
+				AddMesh(std::move(mesh), binding, fallback);
 			}
 		}
 	}
 
-	void GameWorldState::AddMesh(WorldMeshReadData mesh, MeshInstance binding, std::uint32_t fallback, bool bHasVariants)
+	void GameWorldState::AddMesh(WorldMeshReadData mesh, MeshInstance binding, std::uint32_t fallback)
 	{
 		const auto material = mesh.Material.IsValid() ? mesh.Material.GetIndex() : fallback;
 		if (material == m_materials.Values.size())
@@ -67,10 +65,6 @@ namespace ECS
 		const auto sceneIdentity = m_materials.Generation;
 		mesh.Material = MaterialHandle(material, sceneIdentity);
 		const auto slot = static_cast<std::uint32_t>(m_meshBindings.size());
-		if (bHasVariants)
-		{
-			m_variantMeshes.push_back({.Slot = slot, .BaseMaterial = mesh.Material});
-		}
 		m_scene->Meshes.Add(std::move(mesh));
 		m_meshBindings.push_back(binding);
 		m_meshFrame.push_back({.Object = {.Object = RenderObjectId::FromParts(slot, sceneIdentity)}});

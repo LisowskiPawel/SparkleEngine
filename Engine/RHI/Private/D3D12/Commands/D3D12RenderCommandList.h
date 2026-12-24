@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Commands/RenderCommandList.h"
-#include "Commands/RhiCommandRecordingLease.h"
 
 #include <string_view>
 #include <d3d12.h>
@@ -16,25 +15,21 @@ class D3D12GpuCrashContext;
 class D3D12RenderCommandList final : public RenderCommandList
 {
 public:
-	D3D12RenderCommandList(D3D12RenderHardwareInterface& owner, ID3D12GraphicsCommandList7* commandList, ERhiQueueType queueType = ERhiQueueType::Graphics) noexcept;
+	D3D12RenderCommandList(D3D12RenderHardwareInterface& owner, D3D12RecordingUploadPage& uploadPage, ID3D12GraphicsCommandList7* commandList, ERhiQueueType queueType) noexcept;
 	~D3D12RenderCommandList() noexcept override;
 
 	ERhiBackendApi GetBackendApi() const noexcept override;
 
-	ERhiQueueType GetQueueType() const noexcept override { return m_queueType; }
-
 	ID3D12GraphicsCommandList7* GetD3D12CommandList() const noexcept { return m_commandList; }
-
-	bool IsCoordinatorRecording() const noexcept { return m_recordingOwner == RhiCommandRecordingOwner::Coordinator; }
-
-	void SetRecordingUploadPage(D3D12RecordingUploadPage& uploadPage) noexcept { m_recordingUploadPage = &uploadPage; }
 
 	NativeGraphicsCommandListHandle GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept override;
 	bool SupportsDiagnosticScopes() const noexcept override;
 	void BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept override;
 	void EndDiagnosticScope() noexcept override;
 	void InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept override;
-	void SetShaderVisibleDescriptorHeaps(std::uint32_t heapCount, ID3D12DescriptorHeap* const* heaps) noexcept;
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	void BeginDiagnosticRecording() noexcept;
+	#endif
 	void SetPipeline(const RenderPipeline& pipeline) noexcept override;
 	void SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept override;
 	void SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept override;
@@ -51,41 +46,32 @@ public:
 	void SetViewport(const RhiViewport& viewport) noexcept override;
 	void SetScissorRect(const RhiRect& rect) noexcept override;
 	void DrawIndexedInstanced(
-	    std::uint32_t indexCountPerInstance,
-	    std::uint32_t instanceCount,
-	    std::uint32_t startIndexLocation,
-	    std::int32_t baseVertexLocation,
-	    std::uint32_t startInstanceLocation) noexcept override;
+		std::uint32_t indexCountPerInstance,
+		std::uint32_t instanceCount,
+		std::uint32_t startIndexLocation,
+		std::int32_t baseVertexLocation,
+		std::uint32_t startInstanceLocation) noexcept override;
 	void DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept override;
 	void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept override;
 	void TraceRays(const TraceRaysDesc& desc) noexcept override;
 	void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept override;
 	void BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept
-	    override;
+	override;
 	void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept override;
 	void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept override;
 	void TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept override;
 	void UnorderedAccessBarrier(RhiResourceHandle resource) noexcept override;
 
 private:
-	friend class D3D12CommandRecordingContext;
-
-	void SetRecordingOwner(RhiCommandRecordingOwner owner) noexcept { m_recordingOwner = owner; }
-
 	static D3D12_GPU_VIRTUAL_ADDRESS ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes = 0) noexcept;
 	D3D12_RESOURCE_STATES ResolveResourceState(ResourceState state) const noexcept;
 	RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept override;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	void BeginDiagnosticRecording() noexcept;
-#endif
 
 	D3D12RenderHardwareInterface& m_owner;
 	ID3D12GraphicsCommandList7* const m_commandList;
-	D3D12RecordingUploadPage* m_recordingUploadPage = nullptr;
-	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
-	RhiCommandRecordingOwner m_recordingOwner = RhiCommandRecordingOwner::Coordinator;
+	D3D12RecordingUploadPage& m_recordingUploadPage;
 	const RayTracingPipeline* m_boundRayTracingPipeline = nullptr;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<D3D12GpuCrashContext> m_gpuCrash;
-#endif
+	#endif
 };

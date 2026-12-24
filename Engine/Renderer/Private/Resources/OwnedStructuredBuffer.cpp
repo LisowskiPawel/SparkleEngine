@@ -35,7 +35,7 @@ OwnedStructuredBuffer OwnedStructuredBuffer::Upload(RhiResourceService& resource
 	OwnedStructuredBuffer buffer;
 	buffer.m_resourceService = &resourceService;
 	const RhiBufferResourceDesc desc{.SizeInBytes = sizeInBytes, .StrideInBytes = strideInBytes, .Kind = RhiBufferKind::Structured};
-	buffer.m_resource = resourceService.CreateHostUploadBuffer(desc, data, RhiMemoryCategory::Mesh, debugName.empty() ? L"StructuredBuffer" : debugName);
+	buffer.m_resource = resourceService.CreateHostUploadBuffer(desc, data, debugName.empty() ? L"StructuredBuffer" : debugName);
 	if (!buffer.m_resource)
 	{
 		return {};

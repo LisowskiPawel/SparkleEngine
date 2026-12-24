@@ -133,13 +133,17 @@ easier to study and verify.
 #### Shader assets and rendering data
 
 - **SH-01–03.** Keep inline ray queries and RT pipelines where the frame consumes them, wireframe and GPU-scene views,
-  and the built-in environment collection. Preserve shared material and transport semantics, explicit signal and layout
+  and the built-in evening-road environment. Preserve shared material and transport semantics, explicit signal and
+  layout
   contracts, and matching shader artifacts on both APIs.
 
 #### GameFramework and scene runtime
 
-- **GF-01/03–05/07/10–12 and RV-02/03.** Keep basic skeletal clips, material variants, asynchronous in-process
-  switching, minimal level-local identity and typed data-oriented storage, authored instances, immutable Editor reads,
+- **Retired on 2026-12-24.** glTF material variants, `EXT_mesh_gpu_instancing` with its instance groups, and three
+  unreferenced sky images. No scene in the catalog used them. A source that requires either extension now fails import
+  with its name.
+- **GF-01/03–05/07/10–12 and RV-02/03.** Keep basic skeletal clips, asynchronous in-process
+  switching, minimal level-local identity and typed data-oriented storage, immutable Editor reads,
   incremental render publication and the level document format. Scene replacement uses an explicit empty/loading failure
   state. Preserve allocation bounds, cancellation, safe partial construction, stable identities and prior-frame
   geometry.
@@ -154,7 +158,7 @@ easier to study and verify.
 <a id="application-hosts"></a>
 
 - **Editor and Game.** Keep distinct hosts. Retain inspection, live adjustment of supported objects/cameras/lights/sky,
-  material variants, in-process switching, undo/redo and accepted saves, render controls, debug views, console/CVars,
+  in-process switching, undo/redo and accepted saves, render controls, debug views, console/CVars,
   preferences, capture, and Editor shader compile/reload. Preserve the existing title bar, icons and native interaction.
   Bind shader compilation at Editor construction when the source host can supply it. Keep cooked-shader reload
   available in prepared builds. ED-08/09/21–23 govern persistence and transactions.
@@ -234,9 +238,9 @@ evidence for deletion.
 | **DLSS Super Resolution and Ray Reconstruction** (RE-08/09)                                    | Keep both through Streamline, with supported-device/API admission, render/output extents, jitter/motion/depth/exposure conventions, history reset and correct resource lifetimes. RR keeps noisy color, material guides and hit distance. Exercise each on a supported configuration and verify the existing ordinary rendering path when a feature is unavailable.                                                                                                        |
 | **Shader contract and reload** (RH-08, CP-02/04–07/10, AP-01)                                  | Keep HLSL registration and DXC production of DXIL/SPIR-V, include-driven incremental selection, runtime reflection and host/shader ABI checks. Preserve atomic publication of mutually compatible artifacts, accepted output on failed/cancelled cook or reload, in-flight generation retirement and matched symbols. Exercise the Editor's real reload path and a rejected candidate.                                                                                     |
 | **Native capture and fault evidence** (RH-05/06/07/09, AP-05)                                  | Preserve PIX and RenderDoc frame capture, meaningful markers, DRED, supported Vulkan checkpoints and Aftermath dumps with matched shader debug data. Check command-list reuse, bounded writer settlement and readable output in the native tools. Preserve screenshot capture independently of diagnostic launch.                                                                                                                                                          |
-| **World, loading and publication** (GF-01/03–05/07/10–12)                                      | Keep game-thread mutation, immutable Editor reads, ordered and bounded game-to-render handoff, level-local identity and typed scene data, explicit instances, resource reuse and parallel load/extraction. Preserve asynchronous in-process switching, scene-ready reporting, cancellation, stale-publication rejection and the declared empty/loading failure state. Exercise repeated switching and shutdown with work in flight.                                        |
+| **World, loading and publication** (GF-01/03–05/07/10–12)                                      | Keep game-thread mutation, immutable Editor reads, ordered and bounded game-to-render handoff, level-local identity and typed scene data, resource reuse and parallel load/extraction. Preserve asynchronous in-process switching, scene-ready reporting, cancellation, stale-publication rejection and the declared empty/loading failure state. Exercise repeated switching and shutdown with work in flight.                                                            |
 | **Prepared Showcase and authoring** (LA-01/06/22/26/27, ED-01–11/15–18/21–23)                  | Start both hosts from Quick Start with matching cooked data and explicit API selection. Preserve readiness/failure explanations, per-scene acquisition in a source checkout, inspection, live settings and scene edits, undo/redo, accepted saves, reset/reload, capture and keyboard/viewport interaction. Keep distinct product launch and maintainer paths.                                                                                                             |
-| **Asset preparation and workspace** (IM-01/02/04/05/07, AC-01/02/06, TX-01/02/04/08, BU-01–03) | Preserve the retained catalog's glTF/GLB, static Bistro FBX, skeletal clips, material variants, camera/light data and texture formats, including HDR and BC6H. Keep Rider configure/build/debug, pinned Sync, incremental/parallel cook, relocated layout, standalone Launcher and scoped Clean. Exercise representative cook/load round trips and failure paths without losing accepted assets or user data.                                                              |
+| **Asset preparation and workspace** (IM-01/02/04/05/07, AC-01/02/06, TX-01/02/04/08, BU-01–03) | Preserve the retained catalog's glTF/GLB, static Bistro FBX, skeletal clips, camera/light data and texture formats, including HDR and BC6H. Keep Rider configure/build/debug, pinned Sync, incremental/parallel cook, relocated layout, standalone Launcher and scoped Clean. Exercise representative cook/load round trips and failure paths without losing accepted assets or user data.                                                                                 |
 
 Use the [Roadmap runtime limits](../Roadmap.md#runtime-requirements) and
 the [evidence gates](#implementation-and-evidence-gates) for the applicable rows. Record the pinned inputs, API,
@@ -268,10 +272,8 @@ Mesh rows, bindings and worker outputs already rely on the same dense order. Inv
 lookup/forwarding steps and avoidable whole-row copies before changing that representation. Prefer concrete scene
 storage. Review the existing ComponentStorage template against its actual callers and copy-on-write invariant. Keep it
 only while a replacement would duplicate that invariant or weaken snapshot safety. Preserve distinct lifetimes for
-mutable rows, immutable Editor snapshots, render packets and GPU resources. Keep variant mappings with the level and
-key them by cooked mesh resource. Retain the installed base material of each affected instance for undo and unmapped
-variants. Save the current selection as per-instance material overrides and publish edits through ordinary render
-deltas.
+mutable rows, immutable Editor snapshots, render packets and GPU resources. Keep
+saved per-instance material overrides in the level document.
 
 The scene-load workers decode disjoint mesh ranges and construct the next world before it reaches the game thread.
 After both tasks settle, the game thread finishes initial frame preparation and publishes the world.
@@ -307,8 +309,7 @@ task/lifetime precedents, and the [Roadmap](../Roadmap.md#runtime-requirements) 
 | Failure mode                                                                       | Required observation through actual consumers                                                                                                                                                                                                                                                                                                                        |
 |------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Old-world edit or selection aliases a reused slot.**                             | Hold an Editor view across A → B → A, then attempt an old edit, undo and selection. Old view data remains readable for its owning lifetime. Commands for the retired world cannot mutate the new level. Fresh selection, history and saves work on the new generation.                                                                                               |
-| **Same-scene edit invalidates all temporal state.**                                | Move a mesh, change material and navigate the camera without switching levels. The surviving update reaches the right render object. Scene generation and stable identities remain coherent. Use the existing camera-cut and scene-reset policies to invalidate history only where required.                                                                         |
-| **A shared variant loses individual base materials.**                              | Select and undo variants on instances of one mesh with different base materials, including the fallback. Switch to a variant with no mapping for that mesh, keep a prior Editor view, and save and reload a selected variant. Verify the per-instance material handles, scene generation and serialized overrides.                                                   |
+| **Same-scene edit invalidates all temporal state.**                                | Move a mesh, play a skeletal clip, edit a light and navigate the camera without switching levels. The surviving update reaches the right render object. Scene generation and stable identities remain coherent. Use the existing camera-cut and scene-reset policies to invalidate history only where required.                                                      |
 | **Dropped, repeated, stale or out-of-order frame data.**                           | Stall the render consumer while producing structural and dynamic changes. Frame lead remains bounded and the scene sees a coherent ordered stream. Prove rejection or recovery for stale and inconsistent updates without applying a partial delta or losing a required create/reset. A retired scene cannot appear in the new frame.                                |
 | **Dense rows, bindings or worker outputs diverge.**                                | Exercise mixed static/skinned meshes, explicit groups, material edits, visibility and uneven range tails. Compare identities, row counts, transforms, binding indices and packet output with the baseline. Cover empty ranges and a scene large enough to use multiple workers.                                                                                      |
 | **Racing readers, missed dependencies or failed workers publish a partial frame.** | Hold a read view while changing its source rows and delay one animation or extraction worker. Compare deterministic structural output and pose/transform values within declared tolerances. Readers see a complete version. Worker failure suppresses the incomplete publication and workers settle before backing storage is reclaimed.                             |
@@ -422,7 +423,7 @@ control, surface or asset as a separate scope decision.
 
 | Decisions                    | Scope for a candidate                                                                                                                                                                                                                                                          |
 |------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| RE-07 and GF-07              | Remove automatic batching only after the representative cost check. Preserve explicit instances, motion, parallel extraction and mesh/material reuse.                                                                                                                          |
+| RE-07 and GF-07              | Remove automatic batching only after the representative cost check. Preserve motion, parallel extraction and mesh/material reuse.                                                                                                                                              |
 | GF-06/08/09/15/16            | Narrow world scheduling, loading, resource stores and copied read views with a measured replacement. Check actual ownership first. LevelResources is already level-owned. Preserve parallel work, safe publication and settlement. Whole-world rollback stays outside scope.   |
 | ED-08/09/21–23               | Undo/redo, supported saves and overrides remain selected. Revisit only after replaying both authoring and reviewer workflows and recording a scope decision.                                                                                                                   |
 | LA-25 and CO-06              | Prefer direct Qt composition with the current appearance and actions. Verify the real host, tool and relocated workspace consumers before retiring earlier Core layout paths.                                                                                                  |

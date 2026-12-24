@@ -3,6 +3,11 @@
 
 #include <algorithm>
 
+RenderCommandList::RenderCommandList(ERhiQueueType queueType) noexcept :
+	m_queueType(queueType)
+{
+}
+
 RenderCommandList::~RenderCommandList() noexcept = default;
 
 void RenderCommandList::TrackResource(RhiResourceHandle resource)

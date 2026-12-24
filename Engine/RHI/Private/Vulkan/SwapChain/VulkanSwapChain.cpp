@@ -3,11 +3,10 @@
 
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
 #include "CVars/RHICVars.h"
-#include "Frame/RhiFrameConstants.h"
 #include "Presentation/RhiPresentationDefaults.h"
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 #include "Vulkan/Core/VulkanResult.h"
@@ -25,11 +24,11 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanSwapChainLogger, "RHI.Vulkan.SwapChai
 static constexpr VkColorSpaceKHR SdrColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 
 VulkanSwapChain::VulkanSwapChain(VulkanRhi& rhi, Window& window, const RhiPresentationConfiguration& presentationConfiguration) :
-    m_rhi(rhi),
-    m_window(&window),
-    m_configuredBackBufferCount(presentationConfiguration.BackBufferCount),
-    m_maximumFramesInFlight(presentationConfiguration.MaximumFramesInFlight),
-    m_imageAvailableSemaphores(m_maximumFramesInFlight, VK_NULL_HANDLE)
+	m_rhi(rhi),
+	m_window(&window),
+	m_configuredBackBufferCount(presentationConfiguration.BackBufferCount),
+	m_maximumFramesInFlight(presentationConfiguration.MaximumFramesInFlight),
+	m_imageAvailableSemaphores(m_maximumFramesInFlight, VK_NULL_HANDLE)
 {
 	CreateSurface();
 	CreatePresentationSemaphores();
@@ -58,7 +57,7 @@ bool VulkanSwapChain::AcquireNextImage(std::uint32_t frameIndex) noexcept
 	}
 
 	const VkResult
-	    result = vkAcquireNextImageKHR(m_rhi.GetDevice(), m_swapChain, std::numeric_limits<std::uint64_t>::max(), GetImageAvailableSemaphore(frameIndex), VK_NULL_HANDLE, &m_currentBackBufferIndex);
+		result = vkAcquireNextImageKHR(m_rhi.GetDevice(), m_swapChain, std::numeric_limits<std::uint64_t>::max(), GetImageAvailableSemaphore(frameIndex), VK_NULL_HANDLE, &m_currentBackBufferIndex);
 
 	if (result == VK_ERROR_OUT_OF_DATE_KHR)
 	{
@@ -70,9 +69,9 @@ bool VulkanSwapChain::AcquireNextImage(std::uint32_t frameIndex) noexcept
 		return true;
 	}
 
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::ObserveLoss(m_rhi, ERhiQueueType::Graphics, result);
-#endif
+	#endif
 	const auto failureMessage = VulkanResult::FormatFailure("vkAcquireNextImageKHR", result);
 	Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, failureMessage);
 	return false;
@@ -88,14 +87,15 @@ bool VulkanSwapChain::Present(VkSemaphore renderFinishedSemaphore) noexcept
 	const VkSemaphore waitSemaphores[] = {renderFinishedSemaphore};
 
 	const VkPresentInfoKHR presentInfo{
-	    .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
-	    .pNext = nullptr,
-	    .waitSemaphoreCount = renderFinishedSemaphore != VK_NULL_HANDLE ? 1u : 0u,
-	    .pWaitSemaphores = renderFinishedSemaphore != VK_NULL_HANDLE ? waitSemaphores : nullptr,
-	    .swapchainCount = 1,
-	    .pSwapchains = &m_swapChain,
-	    .pImageIndices = &m_currentBackBufferIndex,
-	    .pResults = nullptr};
+		.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+		.pNext = nullptr,
+		.waitSemaphoreCount = renderFinishedSemaphore != VK_NULL_HANDLE ? 1u : 0u,
+		.pWaitSemaphores = renderFinishedSemaphore != VK_NULL_HANDLE ? waitSemaphores : nullptr,
+		.swapchainCount = 1,
+		.pSwapchains = &m_swapChain,
+		.pImageIndices = &m_currentBackBufferIndex,
+		.pResults = nullptr
+	};
 
 	const VkResult result = m_rhi.GetCommandQueue(ERhiQueueType::Graphics).Present(presentInfo);
 	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
@@ -177,7 +177,7 @@ void VulkanSwapChain::CreateSurface()
 	VulkanResult::RequireSuccess(result, "vkCreateWin32SurfaceKHR", g_vulkanSwapChainLogger);
 
 	VkBool32 supportsPresent = VK_FALSE;
-	(void) vkGetPhysicalDeviceSurfaceSupportKHR(m_rhi.GetPhysicalDevice(), m_rhi.GetGraphicsQueueFamilyIndex(), m_surface, &supportsPresent);
+	(void) vkGetPhysicalDeviceSurfaceSupportKHR(m_rhi.GetPhysicalDevice(), m_rhi.GetQueueFamilyIndex(ERhiQueueType::Graphics), m_surface, &supportsPresent);
 	if (supportsPresent != VK_TRUE)
 	{
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, "Selected Vulkan graphics queue family does not support the Win32 surface.");
@@ -194,27 +194,28 @@ VkSurfaceCapabilitiesKHR VulkanSwapChain::QuerySurfaceCapabilities() const
 
 VkSwapchainCreateInfoKHR VulkanSwapChain::BuildSwapChainCreateInfo(const VkSurfaceCapabilitiesKHR& capabilities, VkExtent2D extent, VkPresentModeKHR presentMode) const
 {
+	const auto queueFamilies = m_rhi.GetResourceQueueFamilies();
 	VkSwapchainCreateInfoKHR createInfo{
-	    .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .surface = m_surface,
-	    .minImageCount = SelectImageCount(capabilities),
-	    .imageFormat = VulkanTypeConversions::ToVkFormat(RhiPresentationDefaults::SdrColorFormat),
-	    .imageColorSpace = SdrColorSpace,
-	    .imageExtent = extent,
-	    .imageArrayLayers = 1,
-	    .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-	    .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
-	    .queueFamilyIndexCount = 0,
-	    .pQueueFamilyIndices = nullptr,
-	    .preTransform = capabilities.currentTransform,
-	    .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
-	    .presentMode = presentMode,
-	    .clipped = VK_TRUE,
-	    .oldSwapchain = m_swapChain};
+		.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+		.pNext = nullptr,
+		.flags = 0,
+		.surface = m_surface,
+		.minImageCount = SelectImageCount(capabilities),
+		.imageFormat = VulkanTypeConversions::ToVkFormat(RhiPresentationDefaults::SdrColorFormat),
+		.imageColorSpace = SdrColorSpace,
+		.imageExtent = extent,
+		.imageArrayLayers = 1,
+		.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+		.imageSharingMode = queueFamilies.size() > 1 ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE,
+		.queueFamilyIndexCount = static_cast<std::uint32_t>(queueFamilies.size()),
+		.pQueueFamilyIndices = queueFamilies.data(),
+		.preTransform = capabilities.currentTransform,
+		.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+		.presentMode = presentMode,
+		.clipped = VK_TRUE,
+		.oldSwapchain = m_swapChain
+	};
 
-	m_rhi.ConfigureResourceQueueSharing(createInfo);
 	return createInfo;
 }
 
@@ -399,10 +400,10 @@ std::uint32_t VulkanSwapChain::SelectImageCount(const VkSurfaceCapabilitiesKHR& 
 	if (imageCount < capabilities.minImageCount || (capabilities.maxImageCount > 0 && imageCount > capabilities.maxImageCount))
 	{
 		const auto failureMessage = std::format(
-		    "Vulkan surface image-count range [{}, {}] does not include the configured count {}.",
-		    capabilities.minImageCount,
-		    capabilities.maxImageCount == 0 ? std::numeric_limits<std::uint32_t>::max() : capabilities.maxImageCount,
-		    imageCount);
+			"Vulkan surface image-count range [{}, {}] does not include the configured count {}.",
+			capabilities.minImageCount,
+			capabilities.maxImageCount == 0 ? std::numeric_limits<std::uint32_t>::max() : capabilities.maxImageCount,
+			imageCount);
 
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, failureMessage);
 	}
@@ -412,14 +413,15 @@ std::uint32_t VulkanSwapChain::SelectImageCount(const VkSurfaceCapabilitiesKHR& 
 VkImageView VulkanSwapChain::CreateImageView(VkImage image, VkFormat format) const
 {
 	const VkImageViewCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .image = image,
-	    .viewType = VK_IMAGE_VIEW_TYPE_2D,
-	    .format = format,
-	    .components = VkComponentMapping{.r = VK_COMPONENT_SWIZZLE_IDENTITY, .g = VK_COMPONENT_SWIZZLE_IDENTITY, .b = VK_COMPONENT_SWIZZLE_IDENTITY, .a = VK_COMPONENT_SWIZZLE_IDENTITY},
-	    .subresourceRange = VkImageSubresourceRange{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}};
+		.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.image = image,
+		.viewType = VK_IMAGE_VIEW_TYPE_2D,
+		.format = format,
+		.components = VkComponentMapping{.r = VK_COMPONENT_SWIZZLE_IDENTITY, .g = VK_COMPONENT_SWIZZLE_IDENTITY, .b = VK_COMPONENT_SWIZZLE_IDENTITY, .a = VK_COMPONENT_SWIZZLE_IDENTITY},
+		.subresourceRange = VkImageSubresourceRange{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
+	};
 
 	VkImageView imageView = VK_NULL_HANDLE;
 	const VkResult result = vkCreateImageView(m_rhi.GetDevice(), &createInfo, nullptr, &imageView);

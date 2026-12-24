@@ -3,11 +3,10 @@
 #include "D3D12/Diagnostics/D3D12RenderDiagnostics.h"
 
 #include "Commands/RenderCommandList.h"
-#include "Diagnostics/RhiDiagnosticsComposition.h"
 #include "Diagnostics/RhiTimestampQueryAllocator.h"
 
 #include "D3D12/Device/D3D12Rhi.h"
-#include "D3D12/D3D12TypeConversions.h"
+#include "D3D12/D3DX12Includes.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 #include "Interop/RhiInteropService.h"
 
@@ -21,10 +20,10 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RenderDiagnosticsLogger, "RHI.D3D12.Diagnostics");
 
-class D3D12RenderTimingDiagnostics final : public RenderTimingDiagnostics
+class D3D12RenderDiagnostics final : public RenderDiagnostics
 {
 public:
-	D3D12RenderTimingDiagnostics(D3D12Rhi& rhi, std::uint32_t maximumFramesInFlight) noexcept :
+	D3D12RenderDiagnostics(D3D12Rhi& rhi, std::uint32_t maximumFramesInFlight) noexcept :
 		m_rhi(rhi),
 		m_maximumFramesInFlight(maximumFramesInFlight),
 		m_poolStates(static_cast<std::size_t>(maximumFramesInFlight) * RhiQueueTypeCount),
@@ -62,7 +61,7 @@ public:
 		m_queryAllocator.Release(query);
 	}
 
-	bool WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept override
+	void WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept override
 	{
 		const RhiTimestampQueryLocation location = m_queryAllocator.Resolve(query);
 		PoolTimingState& poolState = m_poolStates[location.PoolIndex];
@@ -73,7 +72,7 @@ public:
 
 		const RhiNativeInteropRequest request{.Consumer = ERhiNativeInteropConsumer::Diagnostics, .Reason = "Write D3D12 timestamp query"};
 		const NativeGraphicsCommandListHandle nativeHandle = commandList.GetNativeHandle(request);
-		ID3D12GraphicsCommandList* const nativeCommandList = D3D12TypeConversions::ToGraphicsCommandList(nativeHandle);
+		auto* const nativeCommandList = static_cast<ID3D12GraphicsCommandList*>(nativeHandle.Value);
 
 		if (nativeCommandList == nullptr)
 		{
@@ -89,8 +88,6 @@ public:
 			1,
 			poolState.ReadbackAllocation->Resource.Get(),
 			static_cast<UINT64>(location.QueryIndex) * sizeof(std::uint64_t));
-
-		return true;
 	}
 
 	bool TryResolveTimestamp(RhiTimestampQueryHandle query, std::uint64_t& outTicks) const noexcept override
@@ -160,20 +157,12 @@ private:
 
 		CHECK_D3D12(m_rhi.GetDevice()->CreateQueryHeap(&queryHeapDesc, IID_PPV_ARGS(poolState.QueryHeap.ReleaseAndGetAddressOf())));
 
-		const RhiBufferResourceDesc readbackBufferDesc{
-			.SizeInBytes = static_cast<std::uint64_t>(kQueriesPerQueuePerFrame) * sizeof(std::uint64_t),
-			.StrideInBytes = sizeof(std::uint64_t),
-			.bAllowUnorderedAccess = false
-		};
-
-		const D3D12_RESOURCE_DESC nativeReadbackDesc = D3D12TypeConversions::BuildBufferResourceDesc(readbackBufferDesc);
+		const auto readbackDesc = CD3DX12_RESOURCE_DESC::Buffer(kQueriesPerQueuePerFrame * sizeof(std::uint64_t));
 		const std::wstring queueName = Strings::ToWide(RhiQueueTypeToString(queueType));
 		const std::wstring readbackName = std::wstring(L"D3D12TimestampReadback_") + queueName + L"_Frame" + std::to_wstring(frameIndex);
 
-		auto readbackAllocation = m_rhi.GetMemoryAllocator()
-		                               .CreateBuffer(nativeReadbackDesc, D3D12_RESOURCE_STATE_COPY_DEST, RhiMemoryCategory::Readback, RhiMemoryResidencyClass::HostReadback, readbackName);
-
-		if (readbackAllocation == nullptr || readbackAllocation->Resource == nullptr)
+		auto readbackAllocation = m_rhi.GetMemoryAllocator().CreateResource(readbackDesc, D3D12_RESOURCE_STATE_COPY_DEST, RhiMemoryResidencyClass::HostReadback, readbackName);
+		if (readbackAllocation == nullptr)
 		{
 			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "Failed to allocate a D3D12 timestamp readback buffer.");
 		}
@@ -182,10 +171,9 @@ private:
 		{
 			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "Failed to map a D3D12 timestamp readback buffer.");
 		}
-		readbackAllocation->bIsMapped = true;
 		readbackAllocation->CpuMappedAddress = poolState.MappedReadback;
 
-		std::memset(poolState.MappedReadback, 0, static_cast<std::size_t>(readbackBufferDesc.SizeInBytes));
+		std::memset(poolState.MappedReadback, 0, static_cast<std::size_t>(readbackDesc.Width));
 		poolState.ReadbackAllocation = std::move(readbackAllocation);
 		const std::wstring queryHeapName = std::wstring(L"D3D12TimestampQueryHeap_") + queueName + L"_Frame" + std::to_wstring(frameIndex);
 		poolState.QueryHeap->SetName(queryHeapName.c_str());
@@ -199,7 +187,5 @@ private:
 
 std::unique_ptr<RenderDiagnostics> CreateD3D12RenderDiagnostics(D3D12Rhi& rhi, std::uint32_t maximumFramesInFlight)
 {
-	auto timingDiagnostics = std::make_unique<D3D12RenderTimingDiagnostics>(rhi, maximumFramesInFlight);
-
-	return CreateRhiDiagnosticsComposition(std::move(timingDiagnostics), rhi.GetMemoryAllocator());
+	return std::make_unique<D3D12RenderDiagnostics>(rhi, maximumFramesInFlight);
 }

@@ -7,7 +7,6 @@
 #include "Shaders/ResolvedShader.h"
 #include "Vulkan/Core/VulkanResult.h"
 #include "Vulkan/Device/VulkanRhi.h"
-#include "Vulkan/Diagnostics/VulkanDebugNames.h"
 
 #include <format>
 
@@ -55,7 +54,7 @@ VulkanShaderModule::VulkanShaderModule(VulkanRhi& rhi, const ResolvedShader* res
 	m_stage = shader.Entry->Stage;
 	const std::string moduleName = std::format("{}:{}", pipelineName, GetShaderStagePrefix(m_stage));
 
-	VulkanDebugNames::SetObjectName(rhi.GetSetDebugUtilsObjectName(), m_device, VK_OBJECT_TYPE_SHADER_MODULE, reinterpret_cast<std::uint64_t>(m_module), moduleName);
+	rhi.SetObjectName(VK_OBJECT_TYPE_SHADER_MODULE, m_module, moduleName);
 }
 
 VulkanShaderModule::~VulkanShaderModule() noexcept

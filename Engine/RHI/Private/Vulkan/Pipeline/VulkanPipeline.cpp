@@ -6,7 +6,6 @@
 #include "Validation/RhiContract.h"
 #include "Vulkan/Core/VulkanResult.h"
 #include "Vulkan/Device/VulkanRhi.h"
-#include "Vulkan/Diagnostics/VulkanDebugNames.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
 #include "Vulkan/Pipeline/VulkanShaderModule.h"
 #include "Vulkan/VulkanTypeConversions.h"
@@ -351,7 +350,7 @@ void VulkanPipeline::CreateGraphicsPipeline(VulkanRhi& rhi, const GraphicsPipeli
 		HandlePipelineCreateFailure(debugName, "vkCreateGraphicsPipelines", result);
 	}
 
-	VulkanDebugNames::SetObjectName(rhi.GetSetDebugUtilsObjectName(), m_device, VK_OBJECT_TYPE_PIPELINE, reinterpret_cast<std::uint64_t>(m_pipeline), debugName);
+	rhi.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
 }
 
 VulkanPipeline::VulkanPipeline(VulkanRhi& rhi, const ComputePipelineDesc& desc) :
@@ -381,7 +380,7 @@ VulkanPipeline::VulkanPipeline(VulkanRhi& rhi, const ComputePipelineDesc& desc) 
 		HandlePipelineCreateFailure(debugName, "vkCreateComputePipelines", result);
 	}
 
-	VulkanDebugNames::SetObjectName(rhi.GetSetDebugUtilsObjectName(), m_device, VK_OBJECT_TYPE_PIPELINE, reinterpret_cast<std::uint64_t>(m_pipeline), debugName);
+	rhi.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
 }
 
 VulkanPipeline::~VulkanPipeline() noexcept

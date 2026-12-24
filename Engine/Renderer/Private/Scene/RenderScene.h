@@ -50,8 +50,6 @@ public:
 
 	const std::optional<SceneSkyDesc>& GetSky() const noexcept { return m_sky; }
 
-	std::span<const SceneMeshInstanceGroupKind> GetInstanceGroupKinds() const noexcept { return m_instanceGroups; }
-
 	std::span<const RenderLightData> GetLights() const noexcept { return m_lights; }
 
 	std::span<const RenderJointMatrixRange> GetJointMatrixRanges() const noexcept { return m_jointMatrixRanges; }
@@ -72,7 +70,6 @@ private:
 	void PublishResources(RenderSceneDelta& delta);
 	void CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives);
 	bool AdmitOrderedObject(RenderObjectId object, const RenderSceneDelta& delta, std::uint32_t& nextObjectIndex) const noexcept;
-	RenderPrimitive* FindMutable(RenderObjectId primitiveId) noexcept;
 
 	struct PreviousWorldTransform final
 	{
@@ -88,7 +85,6 @@ private:
 	std::unique_ptr<MaterialCache> m_materialCache;
 	RenderMaterialTable m_materials;
 	std::optional<SceneSkyDesc> m_sky;
-	std::vector<SceneMeshInstanceGroupKind> m_instanceGroups;
 	std::vector<RenderLightData> m_lights;
 	std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
 	std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;

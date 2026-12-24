@@ -1,15 +1,31 @@
 #include "Vulkan/Commands/VulkanRenderCommandList.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
+#include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Pipeline/VulkanPipeline.h"
 #include "Interop/RhiInteropService.h"
 
-#include <cassert>
-
-VulkanRenderCommandList::VulkanRenderCommandList()
+VulkanRenderCommandList::VulkanRenderCommandList(
+	const VulkanRhi& rhi,
+	const VulkanGpuMemoryAllocator& memoryAllocator,
+	const VulkanDescriptorService& descriptorService,
+	VulkanDescriptorAllocator& descriptorAllocator,
+	VulkanRecordingDescriptorPool& descriptorPool,
+	VulkanRecordingUploadPage& uploadPage,
+	VkCommandBuffer commandBuffer,
+	ERhiQueueType queueType) :
+	RenderCommandList(queueType),
+	m_rhi(rhi),
+	m_memoryAllocator(memoryAllocator),
+	m_descriptorService(descriptorService),
+	m_descriptorAllocator(descriptorAllocator),
+	m_recordingDescriptorPool(descriptorPool),
+	m_recordingUploadPage(uploadPage),
+	m_commandBuffer(commandBuffer),
+	m_debugEvents(rhi.GetDebugEventFunctions())
 {
 	m_graphicsBindings.DescriptorSets.reserve(8);
 	m_computeBindings.DescriptorSets.reserve(8);
@@ -21,50 +37,14 @@ VulkanRenderCommandList::~VulkanRenderCommandList() noexcept
 	ResetTrackedResources();
 }
 
-void VulkanRenderCommandList::CloseOpenRendering() noexcept
-{
-	EndDynamicRenderingIfNeeded();
-}
-
-void VulkanRenderCommandList::SetNativeCommandBuffer(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& debugEvents) noexcept
-{
-	assert(commandBuffer != VK_NULL_HANDLE);
-	assert(m_rhi != nullptr && m_memoryAllocator != nullptr);
-	m_commandBuffer = commandBuffer;
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	m_gpuCrashScopes.Reset();
-#endif
-	m_bDynamicRenderingActive = false;
-	m_scissorRect = {};
-	m_graphicsBindings.DescriptorSets.clear();
-	m_computeBindings.DescriptorSets.clear();
-	m_rayTracingBindings.DescriptorSets.clear();
-	m_debugEvents = debugEvents;
-}
-
 ERhiBackendApi VulkanRenderCommandList::GetBackendApi() const noexcept
 {
 	return ERhiBackendApi::Vulkan;
 }
 
-bool VulkanRenderCommandList::IsCoordinatorRecording() const noexcept
-{
-	return m_recordingOwner == RhiCommandRecordingOwner::Coordinator;
-}
-
 RhiRecordingResourceLifetime* VulkanRenderCommandList::RetainResource(RhiResourceHandle resource) noexcept
 {
-	if (m_memoryAllocator == nullptr)
-	{
-		return nullptr;
-	}
-
-	auto* lifetime = m_memoryAllocator->RetainRecordingResource(resource);
-	if (lifetime == nullptr && IsCoordinatorRecording())
-	{
-		lifetime = m_memoryAllocator->RetainCoordinatorRecordingResource(resource);
-	}
-	return lifetime;
+	return m_memoryAllocator.RetainRecordingResource(resource, IsCoordinatorRecording());
 }
 
 NativeGraphicsCommandListHandle VulkanRenderCommandList::GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept
@@ -74,36 +54,36 @@ NativeGraphicsCommandListHandle VulkanRenderCommandList::GetNativeHandle(const R
 
 bool VulkanRenderCommandList::SupportsDiagnosticScopes() const noexcept
 {
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (VulkanGpuCrash::SupportsCheckpoints())
 	{
 		return true;
 	}
-#endif
-	return m_commandBuffer != VK_NULL_HANDLE && m_debugEvents.SupportsScopes();
+	#endif
+	return m_debugEvents.SupportsScopes();
 }
 
 void VulkanRenderCommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.Begin(label));
-#endif
+	#endif
 	VulkanDebugEvents::BeginScope(m_commandBuffer, m_debugEvents, label, color);
 }
 
 void VulkanRenderCommandList::EndDiagnosticScope() noexcept
 {
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.End());
-#endif
+	#endif
 	VulkanDebugEvents::EndScope(m_commandBuffer, m_debugEvents);
 }
 
 void VulkanRenderCommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.Insert(label));
-#endif
+	#endif
 	VulkanDebugEvents::InsertMarker(m_commandBuffer, m_debugEvents, label, color);
 }
 
@@ -112,7 +92,7 @@ void VulkanRenderCommandList::SetPipeline(const RenderPipeline& pipeline) noexce
 	const auto& vulkanPipeline = static_cast<const VulkanPipeline&>(pipeline);
 	if (vulkanPipeline.GetBindPoint() == VK_PIPELINE_BIND_POINT_COMPUTE)
 	{
-		EndDynamicRenderingIfNeeded();
+		EndRasterPass();
 		m_computeBindings.PipelineLayout = vulkanPipeline.GetPipelineLayout();
 	}
 	else

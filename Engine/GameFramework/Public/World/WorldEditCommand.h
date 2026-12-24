@@ -2,7 +2,6 @@
 
 #include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
-#include "GameFramework/Public/Scene/Materials/MaterialVariant.h"
 #include "Assets/Public/Scene/Transform.h"
 #include "GameFramework/Public/World/EntityId.h"
 #include "Assets/Public/Scene/Sky/SceneSkyDesc.h"
@@ -46,13 +45,7 @@ struct SetSkyEnvironmentCommand final
 	std::optional<SceneSkyDesc> Value;
 };
 
-struct SetMaterialVariantCommand final
-{
-	MaterialVariantIndex Value = 0;
-};
-
-using WorldEditPayload = std::
-variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand, SetMaterialVariantCommand>;
+using WorldEditPayload = std::variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand>;
 
 enum class WorldEditResultStatus : std::uint8_t
 {

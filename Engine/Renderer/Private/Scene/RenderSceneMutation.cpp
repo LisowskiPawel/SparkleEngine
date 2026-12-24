@@ -31,13 +31,6 @@ void RenderScene::PromoteResidentGpuMeshes() noexcept
 	}
 }
 
-static bool UsesAlphaTest(const RenderMaterialTable& materials, MaterialHandle material) noexcept
-{
-	const bool bCurrent = material.IsValid() && material.GetGeneration() == materials.Generation;
-	const bool bInRange = bCurrent && material.GetIndex() < materials.Values.size();
-	return bInRange && materials.Values[material.GetIndex()].properties.alphaMode == AlphaMode::Mask;
-}
-
 void RenderScene::ApplyValidatedDelta(RenderSceneDelta& delta)
 {
 	if (delta.bResetScene)
@@ -46,21 +39,6 @@ void RenderScene::ApplyValidatedDelta(RenderSceneDelta& delta)
 		ApplyCreates(delta.Creates);
 		m_jointMatrixRanges = std::move(delta.JointMatrixRanges);
 		++m_geometryRevision;
-	}
-
-	bool bRayTracingChanged = delta.bResetScene;
-	for (const auto& update : delta.MaterialUpdates)
-	{
-		RenderPrimitive& primitive = *FindMutable(update.Object);
-		if (primitive.bGpuMeshResident)
-		{
-			const bool bPreviouslyMasked = UsesAlphaTest(m_materials, primitive.Static.Material);
-			bRayTracingChanged |= bPreviouslyMasked != UsesAlphaTest(m_materials, update.Material);
-		}
-		primitive.Static.Material = update.Material;
-	}
-	if (bRayTracingChanged)
-	{
 		++m_rayTracingRevision;
 	}
 	PublishResources(delta);
@@ -143,10 +121,6 @@ void RenderScene::PublishResources(RenderSceneDelta& delta)
 		}
 		m_textureCache->SynchronizeSceneTextures(textureReferences, m_materials.Generation);
 	}
-	if (delta.bResetScene)
-	{
-		m_instanceGroups = std::move(delta.InstanceGroups);
-	}
 }
 
 const RenderPrimitive* RenderScene::Find(RenderObjectId primitiveId) const noexcept
@@ -157,9 +131,4 @@ const RenderPrimitive* RenderScene::Find(RenderObjectId primitiveId) const noexc
 		return nullptr;
 	}
 	return &m_primitives[index];
-}
-
-RenderPrimitive* RenderScene::FindMutable(RenderObjectId primitiveId) noexcept
-{
-	return const_cast<RenderPrimitive*>(std::as_const(*this).Find(primitiveId));
 }

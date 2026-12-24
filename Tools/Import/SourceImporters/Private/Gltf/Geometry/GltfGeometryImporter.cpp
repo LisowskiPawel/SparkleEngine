@@ -9,38 +9,11 @@
 
 #include <cgltf.h>
 
-#include <algorithm>
 #include <format>
 #include <span>
-#include <string_view>
 
 namespace GltfGeometryImporter
 {
-	static const cgltf_accessor* FindInstanceAttribute(const cgltf_mesh_gpu_instancing& instancing, std::string_view name) noexcept
-	{
-		const auto attributes = std::span(instancing.attributes, instancing.attributes_count);
-		const auto found = std::ranges::find_if(attributes, [name](const cgltf_attribute& attribute) { return name == attribute.name; });
-		return found == attributes.end() ? nullptr : found->data;
-	}
-
-	// Reads EXT_mesh_gpu_instancing; cgltf_validate admits equal counts across its attributes.
-	static std::vector<DirectX::XMFLOAT4X4> ReadInstanceTransforms(const cgltf_mesh_gpu_instancing& instancing, DirectX::FXMMATRIX nodeWorld)
-	{
-		const auto* translations = FindInstanceAttribute(instancing, "TRANSLATION");
-		const auto* rotations = FindInstanceAttribute(instancing, "ROTATION");
-		const auto* scales = FindInstanceAttribute(instancing, "SCALE");
-		std::vector<DirectX::XMFLOAT4X4> transforms(instancing.attributes[0].data->count);
-		for (std::size_t index = 0; index < transforms.size(); ++index)
-		{
-			const auto translation = translations ? GltfAccessorReader::ReadFloat3(*translations, index) : DirectX::XMFLOAT3{};
-			const auto rotation = rotations ? GltfAccessorReader::ReadFloat4(*rotations, index) : DirectX::XMFLOAT4{0.0f, 0.0f, 0.0f, 1.0f};
-			const auto scale = scales ? GltfAccessorReader::ReadFloat3(*scales, index) : DirectX::XMFLOAT3{1.0f, 1.0f, 1.0f};
-			const auto local = DirectX::XMMatrixAffineTransformation(DirectX::XMLoadFloat3(&scale), DirectX::XMVectorZero(), DirectX::XMLoadFloat4(&rotation), DirectX::XMLoadFloat3(&translation));
-			DirectX::XMStoreFloat4x4(&transforms[index], GltfCoordinateConverter::ConvertMatrix(local) * nodeWorld);
-		}
-		return transforms;
-	}
-
 	static void RequireJointsInSkeleton(const ImportedMeshGeometry& geometry, const ImportedSkeleton& skeleton)
 	{
 		for (const VertexSkinInfluence& influence : geometry.skinInfluences)
@@ -80,7 +53,6 @@ namespace GltfGeometryImporter
 		const cgltf_node& node,
 		std::uint32_t primitiveIndex,
 		Assets::CookedSceneInstanceRecord instance,
-		std::span<const DirectX::XMFLOAT4X4> transforms,
 		ImportedScene& scene)
 	{
 		const cgltf_primitive& primitive = node.mesh->primitives[primitiveIndex];
@@ -92,23 +64,7 @@ namespace GltfGeometryImporter
 			RequireJointsInSkeleton(scene.meshPrimitives[instance.meshAssetIndex].geometry, scene.skeletons[instance.skeletonRefIndex]);
 		}
 
-		if (node.has_mesh_gpu_instancing)
-		{
-			instance.groupIndex = static_cast<std::uint32_t>(scene.meshInstanceGroups.size());
-			scene.meshInstanceGroups.push_back(
-				{
-					.meshAssetIndex = instance.meshAssetIndex,
-					.materialAssetIndex = instance.materialAssetIndex,
-					.firstInstance = static_cast<std::uint32_t>(scene.meshInstances.size()),
-					.instanceCount = static_cast<std::uint32_t>(transforms.size()),
-					.groupKind = SceneMeshInstanceGroupKind::AuthoredInstanceGroup
-				});
-		}
-		for (const auto& transform : transforms)
-		{
-			instance.worldTransform = transform;
-			scene.meshInstances.push_back(instance);
-		}
+		scene.meshInstances.push_back(instance);
 	}
 
 	static void ImportNode(const cgltf_data& data, const cgltf_node& node, ImportedScene& scene)
@@ -122,17 +78,12 @@ namespace GltfGeometryImporter
 			nodeWorld = DirectX::XMLoadFloat4x4(&scene.skeletons[instance.skeletonRefIndex].skinReferenceToWorld);
 		}
 
-		std::vector<DirectX::XMFLOAT4X4> transforms(1);
-		DirectX::XMStoreFloat4x4(&transforms.front(), nodeWorld);
-		if (node.has_mesh_gpu_instancing)
-		{
-			transforms = ReadInstanceTransforms(node.mesh_gpu_instancing, nodeWorld);
-		}
+		DirectX::XMStoreFloat4x4(&instance.worldTransform, nodeWorld);
 		for (std::uint32_t primitiveIndex = 0; primitiveIndex < node.mesh->primitives_count; ++primitiveIndex)
 		{
 			try
 			{
-				ImportPrimitive(data, node, primitiveIndex, instance, transforms, scene);
+				ImportPrimitive(data, node, primitiveIndex, instance, scene);
 			}
 			catch (const Diagnostics::Error& error)
 			{

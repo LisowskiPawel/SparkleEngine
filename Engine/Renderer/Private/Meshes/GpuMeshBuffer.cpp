@@ -21,13 +21,13 @@ GpuMeshBuffer::~GpuMeshBuffer() noexcept
 }
 
 void GpuMeshBuffer::Upload(
-    RenderHardwareInterface& renderHardwareInterface,
-    RenderCommandList& commandList,
-    std::span<const std::byte> payload,
-    RhiBufferKind kind,
-    std::uint32_t strideInBytes,
-    std::wstring_view debugName,
-    std::wstring_view uploadDebugName)
+	RenderHardwareInterface& renderHardwareInterface,
+	RenderCommandList& commandList,
+	std::span<const std::byte> payload,
+	RhiBufferKind kind,
+	std::uint32_t strideInBytes,
+	std::wstring_view debugName,
+	std::wstring_view uploadDebugName)
 {
 	Release();
 	m_renderHardwareInterface = &renderHardwareInterface;
@@ -35,7 +35,7 @@ void GpuMeshBuffer::Upload(
 	const RhiBufferResourceDesc desc{.SizeInBytes = payload.size_bytes(), .StrideInBytes = strideInBytes, .Kind = kind, .bAllowRayTracingBuildInput = !bStructured};
 
 	RhiResourceService& resources = renderHardwareInterface.GetResourceService();
-	m_resource = resources.CreateBufferResource(desc, ResourceState::CopyDest, RhiMemoryCategory::Mesh, RhiMemoryResidencyClass::DeviceLocal, debugName);
+	m_resource = resources.CreateBufferResource(desc, ResourceState::CopyDest, RhiMemoryResidencyClass::DeviceLocal, debugName);
 	if (!m_resource)
 	{
 		Release();

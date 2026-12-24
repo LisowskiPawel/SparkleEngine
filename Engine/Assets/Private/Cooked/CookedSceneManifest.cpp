@@ -25,13 +25,10 @@ namespace Assets
 		ManifestArray{&CookedSceneManifestHeader::meshAssetReferenceCount, &CookedSceneManifest::meshAssetReferences},
 		ManifestArray{&CookedSceneManifestHeader::materialAssetReferenceCount, &CookedSceneManifest::materialAssetReferences},
 		ManifestArray{&CookedSceneManifestHeader::instanceCount, &CookedSceneManifest::instances},
-		ManifestArray{&CookedSceneManifestHeader::instanceGroupCount, &CookedSceneManifest::instanceGroups},
 		ManifestArray{&CookedSceneManifestHeader::cameraCount, &CookedSceneManifest::cameras},
 		ManifestArray{&CookedSceneManifestHeader::lightCount, &CookedSceneManifest::lights},
 		ManifestArray{&CookedSceneManifestHeader::skeletonRefCount, &CookedSceneManifest::skeletonRefs},
-		ManifestArray{&CookedSceneManifestHeader::animationRefCount, &CookedSceneManifest::animationReferences},
-		ManifestArray{&CookedSceneManifestHeader::materialVariantCount, &CookedSceneManifest::materialVariants},
-		ManifestArray{&CookedSceneManifestHeader::materialVariantMappingCount, &CookedSceneManifest::materialVariantMappings}
+		ManifestArray{&CookedSceneManifestHeader::animationRefCount, &CookedSceneManifest::animationReferences}
 	};
 
 	std::optional<std::uint64_t> MeasureCookedSceneManifest(const CookedSceneManifestHeader& header) noexcept
@@ -152,31 +149,10 @@ namespace Assets
 			return false;
 		}
 		const bool bValidMaterial = IsOptionalReferenceInRange(instance.materialAssetIndex, manifest.materialAssetReferences.size(), kInvalidCookedMaterialAssetIndex);
-		const bool bValidGroup = IsOptionalReferenceInRange(instance.groupIndex, manifest.instanceGroups.size(), kInvalidCookedSceneInstanceGroupIndex);
 		const bool bHasSkeleton = instance.skeletonRefIndex != kInvalidCookedSceneSkeletonRefIndex;
 		const bool bSkeletalMesh = manifest.meshAssetReferences[instance.meshAssetIndex].meshAssetKind == SceneMeshKind::Skeletal;
 		const bool bValidBinding = bHasSkeleton == bSkeletalMesh && IsOptionalReferenceInRange(instance.skeletonRefIndex, manifest.skeletonRefs.size(), kInvalidCookedSceneSkeletonRefIndex);
-		const bool bValidReferences = bValidMaterial && bValidGroup;
-		return bValidReferences && bValidBinding;
-	}
-
-	static bool IsValidGroup(const CookedSceneManifest& manifest, const CookedSceneInstanceGroupRecord& group)
-	{
-		const bool bHasFirstInstance = group.firstInstance < manifest.instances.size();
-		const bool bRangeFits = bHasFirstInstance && group.instanceCount <= manifest.instances.size() - group.firstInstance;
-		const bool bValidRange = bRangeFits && group.instanceCount != 0;
-		const bool bValidMaterial = IsOptionalReferenceInRange(group.materialAssetIndex, manifest.materialAssetReferences.size(), kInvalidCookedMaterialAssetIndex);
-		const bool bValidMesh = group.meshAssetIndex < manifest.meshAssetReferences.size();
-		const bool bValidReferences = bValidMaterial && bValidMesh;
-		const bool bValidLayout = bValidRange && group.groupKind <= SceneMeshInstanceGroupKind::AuthoredInstanceGroup;
-		if (!bValidLayout || !bValidReferences)
-		{
-			return false;
-		}
-
-		const auto index = static_cast<std::uint32_t>(&group - manifest.instanceGroups.data());
-		const auto members = std::span(manifest.instances).subspan(group.firstInstance, group.instanceCount);
-		return std::ranges::all_of(members, [index](const CookedSceneInstanceRecord& instance) { return instance.groupIndex == index; });
+		return bValidMaterial && bValidBinding;
 	}
 
 	static bool IsValidCamera(const CookedSceneCameraRecord& camera)
@@ -196,7 +172,6 @@ namespace Assets
 	{
 		ValidateResourceReferences(manifest);
 		RequireValidRecords(manifest.instances, "instance", [&manifest](const CookedSceneInstanceRecord& instance) { return IsValidInstance(manifest, instance); });
-		RequireValidRecords(manifest.instanceGroups, "instance group", [&manifest](const CookedSceneInstanceGroupRecord& group) { return IsValidGroup(manifest, group); });
 		RequireValidRecords(manifest.cameras, "camera", IsValidCamera);
 		RequireValidRecords(manifest.lights, "light", IsValidLight);
 		RequireValidRecords(manifest.skeletonRefs, "skeleton asset reference", [](CookedAssetId id) { return id != InvalidCookedAssetId; });
@@ -204,19 +179,5 @@ namespace Assets
 			manifest.animationReferences,
 			"animation reference",
 			[](const CookedAnimationReference& reference) { return reference.animationAssetId != InvalidCookedAssetId && reference.sourceInstanceId != 0; });
-
-		RequireValidRecords(
-			manifest.materialVariants,
-			"material variant name",
-			[](const CookedSceneMaterialVariantRecord& variant) { return variant.name[0] != '\0' && Strings::IsNullTerminated(variant.name); });
-
-		RequireValidRecords(
-			manifest.materialVariantMappings,
-			"material variant mapping",
-			[&manifest](const CookedSceneMaterialVariantMappingRecord& mapping)
-			{
-				const bool bValidMeshAndVariant = mapping.meshAssetIndex < manifest.meshAssetReferences.size() && mapping.variantIndex < manifest.materialVariants.size();
-				return bValidMeshAndVariant && mapping.materialAssetIndex < manifest.materialAssetReferences.size();
-			});
 	}
 }

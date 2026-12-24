@@ -8,13 +8,14 @@
 #include "RHI/Public/Resources/RhiResourceView.h"
 
 #include <cstdint>
+#include <span>
 
 namespace RhiContract
 {
 	bool IsTextureResourceDescUsable(const RhiCapabilities& capabilities, const RhiTextureResourceDesc& desc) noexcept;
 	bool IsResourceViewDescUsable(const RhiResourceViewDesc& desc) noexcept;
 	bool IsRayTracingGeometryDescUsable(const RhiRayTracingGeometryDesc& geometry) noexcept;
-	bool IsRayTracingInstanceListUsable(const RhiRayTracingInstanceDesc* instances, std::uint32_t instanceCount) noexcept;
+	bool IsRayTracingInstanceListUsable(std::span<const RhiRayTracingInstanceDesc> instances) noexcept;
 	bool IsRayTracingBufferSizeUsable(std::uint64_t sizeInBytes, std::uint64_t alignmentInBytes) noexcept;
 	void ValidateGraphicsPipelineDesc(const GraphicsPipelineDesc& desc);
 	void ValidateComputePipelineDesc(const ComputePipelineDesc& desc);

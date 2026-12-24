@@ -14,9 +14,9 @@ public:
 	VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RayTracingShaderTableDesc& desc);
 	~VulkanRayTracingShaderTable() noexcept override;
 
-	RhiResourceHandle GetResource() const noexcept override { return m_allocation != nullptr ? GetVulkanResourceHandle(*m_allocation) : RhiResourceHandle{}; }
+	RhiResourceHandle GetResource() const noexcept override { return GetVulkanResourceHandle(*m_allocation); }
 
-	VkDeviceAddress GetDeviceAddress() const noexcept { return m_allocation != nullptr ? m_allocation->Native.BufferDeviceAddress : 0; }
+	VkDeviceAddress GetDeviceAddress() const noexcept { return m_allocation->Native.BufferDeviceAddress; }
 
 private:
 	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;

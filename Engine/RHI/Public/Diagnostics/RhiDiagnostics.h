@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../Commands/RhiQueue.h"
-#include "../Memory/RhiMemoryDiagnostics.h"
 #include "../RHIAPI.h"
 
 #include <cstdint>
@@ -51,43 +50,25 @@ struct RhiDiagnosticMessage
 	std::string Text = {};
 };
 
-class SPARKLE_RHI_API RenderTimingDiagnostics
-{
-public:
-	virtual ~RenderTimingDiagnostics() noexcept = default;
-
-	RenderTimingDiagnostics(const RenderTimingDiagnostics&) = delete;
-	RenderTimingDiagnostics& operator=(const RenderTimingDiagnostics&) = delete;
-	RenderTimingDiagnostics(RenderTimingDiagnostics&&) = delete;
-	RenderTimingDiagnostics& operator=(RenderTimingDiagnostics&&) = delete;
-
-	virtual bool SupportsTimestampQueries() const noexcept = 0;
-	virtual RhiTimestampQueryHandle AllocateTimestampQuery(ERhiQueueType queueType) = 0;
-	virtual void ReleaseTimestampQuery(RhiTimestampQueryHandle query) noexcept = 0;
-	virtual bool WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept = 0;
-	virtual bool TryResolveTimestamp(RhiTimestampQueryHandle query, std::uint64_t& outTicks) const noexcept = 0;
-	virtual double GetTimestampPeriodNanoseconds(RhiTimestampQueryHandle query) const noexcept = 0;
-	virtual std::uint32_t GetTimestampValidBits(RhiTimestampQueryHandle query) const noexcept = 0;
-
-protected:
-	RenderTimingDiagnostics() noexcept = default;
-};
-
 class SPARKLE_RHI_API RenderDiagnostics
 {
 public:
-	virtual ~RenderDiagnostics() noexcept = default;
+	virtual ~RenderDiagnostics() noexcept;
 
 	RenderDiagnostics(const RenderDiagnostics&) = delete;
 	RenderDiagnostics& operator=(const RenderDiagnostics&) = delete;
 	RenderDiagnostics(RenderDiagnostics&&) = delete;
 	RenderDiagnostics& operator=(RenderDiagnostics&&) = delete;
 
-	virtual bool RequiresBaselineScopes() const noexcept = 0;
-	virtual RenderTimingDiagnostics* GetTimingDiagnostics() noexcept = 0;
-	virtual const RenderTimingDiagnostics* GetTimingDiagnostics() const noexcept = 0;
-	virtual RenderMemoryDiagnostics* GetMemoryDiagnostics() noexcept = 0;
-	virtual const RenderMemoryDiagnostics* GetMemoryDiagnostics() const noexcept = 0;
+	// Device-loss reports need scopes even when no marker consumer is active.
+	bool RequiresBaselineScopes() const noexcept;
+	virtual bool SupportsTimestampQueries() const noexcept = 0;
+	virtual RhiTimestampQueryHandle AllocateTimestampQuery(ERhiQueueType queueType) = 0;
+	virtual void ReleaseTimestampQuery(RhiTimestampQueryHandle query) noexcept = 0;
+	virtual void WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept = 0;
+	virtual bool TryResolveTimestamp(RhiTimestampQueryHandle query, std::uint64_t& outTicks) const noexcept = 0;
+	virtual double GetTimestampPeriodNanoseconds(RhiTimestampQueryHandle query) const noexcept = 0;
+	virtual std::uint32_t GetTimestampValidBits(RhiTimestampQueryHandle query) const noexcept = 0;
 
 protected:
 	RenderDiagnostics() noexcept = default;

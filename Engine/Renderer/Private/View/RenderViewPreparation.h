@@ -18,7 +18,7 @@ class RenderViewPreparation final
 {
 public:
 	explicit RenderViewPreparation(enki::TaskScheduler* scheduler) noexcept;
-	void Prepare(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view);
+	void Prepare(const PreparedRenderScene& preparedScene, RenderView& view);
 
 private:
 	void ExecuteVisibility(const Frustum& frustum, std::span<const PreparedRenderPrimitive> primitives);

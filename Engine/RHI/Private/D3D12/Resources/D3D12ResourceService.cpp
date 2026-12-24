@@ -21,12 +21,7 @@ D3D12ResourceService::D3D12ResourceService(D3D12Rhi& rhi, D3D12GpuMemoryAllocato
 {
 }
 
-RhiOwnedResourceHandle D3D12ResourceService::CreateTextureResource(
-	const RhiTextureResourceDesc& desc,
-	ResourceState initialState,
-	RhiMemoryCategory category,
-	RhiMemoryResidencyClass residencyClass,
-	std::wstring_view debugName)
+RhiOwnedResourceHandle D3D12ResourceService::CreateTextureResource(const RhiTextureResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
 	if (!RhiContract::IsTextureResourceDescUsable(m_capabilities, desc))
 	{
@@ -35,19 +30,11 @@ RhiOwnedResourceHandle D3D12ResourceService::CreateTextureResource(
 
 	const D3D12_RESOURCE_DESC resourceDesc = D3D12TypeConversions::BuildTextureResourceDesc(desc);
 	const D3D12_RESOURCE_STATES resourceState = D3D12TypeConversions::ToResourceStates(initialState);
-	const std::wstring_view resourceDebugName = debugName.empty() ? L"TextureResource" : debugName;
-
-	std::unique_ptr<D3D12GpuAllocationRecord> ownedRecord = m_memoryAllocator.CreateTexture(resourceDesc, resourceState, nullptr, category, residencyClass, resourceDebugName);
-
-	return MakeD3D12OwnedResourceHandle(std::move(ownedRecord));
+	const std::wstring_view resourceName = debugName.empty() ? L"TextureResource" : debugName;
+	return {m_memoryAllocator.CreateResource(resourceDesc, resourceState, residencyClass, resourceName).release()};
 }
 
-RhiOwnedResourceHandle D3D12ResourceService::CreateBufferResource(
-	const RhiBufferResourceDesc& desc,
-	ResourceState initialState,
-	RhiMemoryCategory category,
-	RhiMemoryResidencyClass residencyClass,
-	std::wstring_view debugName)
+RhiOwnedResourceHandle D3D12ResourceService::CreateBufferResource(const RhiBufferResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
 	if (desc.SizeInBytes == 0)
 	{
@@ -56,21 +43,20 @@ RhiOwnedResourceHandle D3D12ResourceService::CreateBufferResource(
 
 	const D3D12_RESOURCE_DESC resourceDesc = D3D12TypeConversions::BuildBufferResourceDesc(desc);
 	const D3D12_RESOURCE_STATES resourceState = residencyClass == RhiMemoryResidencyClass::HostUpload ? D3D12_RESOURCE_STATE_GENERIC_READ : D3D12TypeConversions::ToResourceStates(initialState);
-	const std::wstring_view resourceDebugName = debugName.empty() ? L"BufferResource" : debugName;
-
-	std::unique_ptr<D3D12GpuAllocationRecord> ownedRecord = m_memoryAllocator.CreateBuffer(resourceDesc, resourceState, category, residencyClass, resourceDebugName);
-	if (ownedRecord == nullptr && residencyClass == RhiMemoryResidencyClass::HostUpload)
+	const std::wstring_view resourceName = debugName.empty() ? L"BufferResource" : debugName;
+	auto record = m_memoryAllocator.CreateResource(resourceDesc, resourceState, residencyClass, resourceName);
+	if (record == nullptr && residencyClass == RhiMemoryResidencyClass::HostUpload)
 	{
 		CollectCrashDiagnosticsOnce();
 	}
 
-	return MakeD3D12OwnedResourceHandle(std::move(ownedRecord));
+	return {record.release()};
 }
 
 bool D3D12ResourceService::WriteBufferResource(RhiOwnedResourceHandle resource, std::size_t destinationOffsetInBytes, const void* data, std::size_t sizeInBytes) noexcept
 {
 	D3D12GpuAllocationRecord* const record = GetD3D12GpuAllocationRecord(resource);
-	if (record == nullptr || record->Resource == nullptr || data == nullptr || sizeInBytes == 0)
+	if (record == nullptr || data == nullptr || sizeInBytes == 0)
 	{
 		return false;
 	}
@@ -89,19 +75,15 @@ bool D3D12ResourceService::WriteBufferResource(RhiOwnedResourceHandle resource, 
 		return false;
 	}
 
-	record->bIsMapped = true;
-	record->CpuMappedAddress = mappedData;
 	std::memcpy(static_cast<std::byte*>(mappedData) + destinationOffsetInBytes, data, sizeInBytes);
 	const D3D12_RANGE writtenRange{destinationOffsetInBytes, destinationOffsetInBytes + sizeInBytes};
 	record->Resource->Unmap(0, &writtenRange);
-	record->bIsMapped = false;
-	record->CpuMappedAddress = nullptr;
 	return true;
 }
 
 void D3D12ResourceService::ReleaseOwnedResource(RhiOwnedResourceHandle resource) noexcept
 {
-	std::unique_ptr<D3D12GpuAllocationRecord> ownedRecord = TakeD3D12OwnedResourceHandle(resource);
+	std::unique_ptr<D3D12GpuAllocationRecord> ownedRecord(GetD3D12GpuAllocationRecord(resource));
 	if (ownedRecord == nullptr)
 	{
 		return;
@@ -125,18 +107,10 @@ void D3D12ResourceService::DrainCompletedResourceReleases() noexcept
 		completedValues[queueIndex] = m_rhi.GetCompletedSubmissionValue(static_cast<ERhiQueueType>(queueIndex));
 	}
 
-	std::erase_if(
-		m_pendingOwnedResourceReleases,
-		[&completedValues](const std::unique_ptr<D3D12GpuAllocationRecord>& resource)
-		{
-			return resource->RecordingLifetime.CanRetire(completedValues);
-		});
+	std::erase_if(m_pendingOwnedResourceReleases, [&completedValues](const std::unique_ptr<D3D12GpuAllocationRecord>& resource) { return resource->RecordingLifetime.CanRetire(completedValues); });
 	std::erase_if(
 		m_pendingOwnedMemoryBlockReleases,
-		[&completedValues](const std::unique_ptr<D3D12GpuHeapRecord>& heap)
-		{
-			return heap->AliasingResourceCount == 0 && heap->RecordingLifetime.CanRetire(completedValues);
-		});
+		[&completedValues](const std::unique_ptr<D3D12GpuHeapRecord>& heap) { return heap->AliasingResourceCount == 0 && heap->RecordingLifetime.CanRetire(completedValues); });
 }
 
 RhiResourceHandle D3D12ResourceService::GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept
@@ -150,18 +124,20 @@ RhiGpuVirtualAddress D3D12ResourceService::GetAccelerationStructureAddress(RhiOw
 	return nativeResource != nullptr ? nativeResource->GetGPUVirtualAddress() : 0;
 }
 
+RhiResourceAllocationInfo D3D12ResourceService::GetAllocationInfo(const D3D12_RESOURCE_DESC& desc) const noexcept
+{
+	const D3D12_RESOURCE_ALLOCATION_INFO info = m_rhi.GetDevice()->GetResourceAllocationInfo(0, 1, &desc);
+	return {.SizeInBytes = info.SizeInBytes, .Alignment = info.Alignment};
+}
+
 RhiResourceAllocationInfo D3D12ResourceService::GetTextureAllocationInfo(const RhiTextureResourceDesc& desc) const noexcept
 {
-	const D3D12_RESOURCE_DESC resourceDesc = D3D12TypeConversions::BuildTextureResourceDesc(desc);
-	const D3D12_RESOURCE_ALLOCATION_INFO allocationInfo = m_rhi.GetDevice()->GetResourceAllocationInfo(0, 1, &resourceDesc);
-	return RhiResourceAllocationInfo{.SizeInBytes = allocationInfo.SizeInBytes, .Alignment = allocationInfo.Alignment};
+	return GetAllocationInfo(D3D12TypeConversions::BuildTextureResourceDesc(desc));
 }
 
 RhiResourceAllocationInfo D3D12ResourceService::GetBufferAllocationInfo(const RhiBufferResourceDesc& desc) const noexcept
 {
-	const D3D12_RESOURCE_DESC resourceDesc = D3D12TypeConversions::BuildBufferResourceDesc(desc);
-	const D3D12_RESOURCE_ALLOCATION_INFO allocationInfo = m_rhi.GetDevice()->GetResourceAllocationInfo(0, 1, &resourceDesc);
-	return RhiResourceAllocationInfo{.SizeInBytes = allocationInfo.SizeInBytes, .Alignment = allocationInfo.Alignment};
+	return GetAllocationInfo(D3D12TypeConversions::BuildBufferResourceDesc(desc));
 }
 
 RhiOwnedMemoryBlockHandle D3D12ResourceService::CreateTransientMemoryBlock(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName)
@@ -171,14 +147,13 @@ RhiOwnedMemoryBlockHandle D3D12ResourceService::CreateTransientMemoryBlock(RhiTr
 		return {};
 	}
 
-	const std::wstring_view resourceDebugName = debugName.empty() ? L"TransientMemoryBlock" : debugName;
-	std::unique_ptr<D3D12GpuHeapRecord> ownedMemoryBlock = m_memoryAllocator.CreateTransientHeap(pool, sizeInBytes, alignment, resourceDebugName);
-	return MakeD3D12OwnedMemoryBlockHandle(std::move(ownedMemoryBlock));
+	const std::wstring_view heapName = debugName.empty() ? L"TransientMemoryBlock" : debugName;
+	return {m_memoryAllocator.CreateTransientHeap(pool, sizeInBytes, alignment, heapName).release()};
 }
 
 void D3D12ResourceService::ReleaseTransientMemoryBlock(RhiOwnedMemoryBlockHandle memoryBlock) noexcept
 {
-	std::unique_ptr<D3D12GpuHeapRecord> ownedMemoryBlock = TakeD3D12OwnedMemoryBlockHandle(memoryBlock);
+	std::unique_ptr<D3D12GpuHeapRecord> ownedMemoryBlock(GetD3D12GpuHeapRecord(memoryBlock));
 	if (ownedMemoryBlock == nullptr)
 	{
 		return;
@@ -205,12 +180,8 @@ RhiOwnedResourceHandle D3D12ResourceService::CreateAliasingTextureResource(
 	const D3D12_RESOURCE_STATES resourceState = D3D12TypeConversions::ToResourceStates(desc.InitialState);
 	const D3D12_CLEAR_VALUE clearValue = D3D12TypeConversions::BuildClearValue(desc.ClearValue);
 	const D3D12_CLEAR_VALUE* clearValuePtr = desc.ClearValue.ValueType == RhiOptimizedClearValue::Type::None ? nullptr : &clearValue;
-	const std::wstring_view resourceDebugName = debugName.empty() ? L"AliasingTexture" : debugName;
-
-	std::unique_ptr<D3D12GpuAllocationRecord> ownedResource = m_memoryAllocator
-		.CreateAliasingTexture(*ownedMemoryBlock, memoryBlockOffset, resourceDesc, resourceState, clearValuePtr, resourceDebugName);
-
-	return MakeD3D12OwnedResourceHandle(std::move(ownedResource));
+	const std::wstring_view resourceName = debugName.empty() ? L"AliasingTexture" : debugName;
+	return {m_memoryAllocator.CreateAliasingResource(*ownedMemoryBlock, memoryBlockOffset, resourceDesc, resourceState, clearValuePtr, resourceName).release()};
 }
 
 RhiOwnedResourceHandle D3D12ResourceService::CreateAliasingBufferResource(
@@ -227,32 +198,14 @@ RhiOwnedResourceHandle D3D12ResourceService::CreateAliasingBufferResource(
 
 	const D3D12_RESOURCE_DESC resourceDesc = D3D12TypeConversions::BuildBufferResourceDesc(desc.ResourceDesc);
 	const D3D12_RESOURCE_STATES resourceState = D3D12TypeConversions::ToResourceStates(desc.InitialState);
-	const std::wstring_view resourceDebugName = debugName.empty() ? L"AliasingBuffer" : debugName;
-
-	std::unique_ptr<D3D12GpuAllocationRecord> ownedResource = m_memoryAllocator.CreateAliasingBuffer(*ownedMemoryBlock, memoryBlockOffset, resourceDesc, resourceState, resourceDebugName);
-
-	return MakeD3D12OwnedResourceHandle(std::move(ownedResource));
+	const std::wstring_view resourceName = debugName.empty() ? L"AliasingBuffer" : debugName;
+	return {m_memoryAllocator.CreateAliasingResource(*ownedMemoryBlock, memoryBlockOffset, resourceDesc, resourceState, nullptr, resourceName).release()};
 }
 
 bool D3D12ResourceService::SupportsUnorderedAccess(RhiResourceHandle resource) const noexcept
 {
 	ID3D12Resource* const nativeResource = static_cast<ID3D12Resource*>(resource.Value);
 	return nativeResource != nullptr && (nativeResource->GetDesc().Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) != 0;
-}
-
-RhiRecordingResourceLifetime* D3D12ResourceService::BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept
-{
-	if (!resource)
-	{
-		return {};
-	}
-
-	RhiRecordingResourceLifetime* use = m_memoryAllocator.RetainRecordingResource(resource);
-	if (!use && bCoordinatorRecording)
-	{
-		use = m_memoryAllocator.RetainCoordinatorRecordingResource(resource);
-	}
-	return use;
 }
 
 void D3D12ResourceService::CollectCrashDiagnosticsOnce() noexcept

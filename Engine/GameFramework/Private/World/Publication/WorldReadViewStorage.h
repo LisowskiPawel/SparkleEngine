@@ -4,7 +4,6 @@
 #include "World/ECS/ComponentStorage.h"
 
 #include <optional>
-#include <vector>
 
 struct WorldReadView::Storage final
 {
@@ -13,6 +12,4 @@ struct WorldReadView::Storage final
 	ECS::ComponentStorage<WorldMeshReadData> Meshes;
 	EntityId::Slot ActiveCamera = 0;
 	std::optional<SceneSkyDesc> Sky;
-	std::shared_ptr<const std::vector<std::string>> MaterialVariantNames;
-	MaterialVariantIndex ActiveMaterialVariant = kInvalidMaterialVariantIndex;
 };

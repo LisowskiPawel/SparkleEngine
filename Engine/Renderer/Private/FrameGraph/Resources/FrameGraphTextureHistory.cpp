@@ -100,7 +100,7 @@ void FrameGraph::PrepareTextureHistories(std::span<const DeclaredResourceUse> re
 		{
 			if (!slot.resource)
 			{
-				slot.resource = resourceService.CreateTextureResource(required, ResourceState::Undefined, RhiMemoryCategory::Texture, RhiMemoryResidencyClass::DeviceLocal, resourceName);
+				slot.resource = resourceService.CreateTextureResource(required, ResourceState::Undefined, RhiMemoryResidencyClass::DeviceLocal, resourceName);
 			}
 		}
 		bindSlot(history.handles.Previous, history.slots[m_preparedHistoryPrevious]);

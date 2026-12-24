@@ -3,7 +3,6 @@
 #include "Shaders/ShaderStage.h"
 
 #include <iterator>
-#include <cstddef>
 
 namespace ShaderStageFormatting
 {
@@ -11,22 +10,21 @@ namespace ShaderStageFormatting
 	{
 		ShaderStageMask Mask;
 		const char* Prefix;
-		const char* Label;
 	};
 
 	constexpr ShaderStageDescription Stages[] = {
-	    {ShaderStageMask::Vertex, "vs", "Vertex"},
-	    {ShaderStageMask::Pixel, "ps", "Pixel"},
-	    {ShaderStageMask::Geometry, "gs", "Geometry"},
-	    {ShaderStageMask::Hull, "hs", "Hull"},
-	    {ShaderStageMask::Domain, "ds", "Domain"},
-	    {ShaderStageMask::Compute, "cs", "Compute"},
-	    {ShaderStageMask::RayGeneration, "rgs", "RayGeneration"},
-	    {ShaderStageMask::Miss, "miss", "Miss"},
-	    {ShaderStageMask::ClosestHit, "chs", "ClosestHit"},
-	    {ShaderStageMask::AnyHit, "ahs", "AnyHit"},
-	    {ShaderStageMask::Intersection, "is", "Intersection"},
-	    {ShaderStageMask::Callable, "callable", "Callable"},
+		{ShaderStageMask::Vertex, "vs"},
+		{ShaderStageMask::Pixel, "ps"},
+		{ShaderStageMask::Geometry, "gs"},
+		{ShaderStageMask::Hull, "hs"},
+		{ShaderStageMask::Domain, "ds"},
+		{ShaderStageMask::Compute, "cs"},
+		{ShaderStageMask::RayGeneration, "rgs"},
+		{ShaderStageMask::Miss, "miss"},
+		{ShaderStageMask::ClosestHit, "chs"},
+		{ShaderStageMask::AnyHit, "ahs"},
+		{ShaderStageMask::Intersection, "is"},
+		{ShaderStageMask::Callable, "callable"},
 	};
 	static_assert(std::size(Stages) == static_cast<std::size_t>(ShaderStage::Count));
 }
@@ -67,27 +65,4 @@ const char* GetShaderStagePrefix(ShaderStage stage) noexcept
 {
 	const auto index = static_cast<std::size_t>(stage);
 	return index < std::size(ShaderStageFormatting::Stages) ? ShaderStageFormatting::Stages[index].Prefix : "lib";
-}
-
-std::string FormatShaderStageMask(ShaderStageMask mask)
-{
-	if (mask == ShaderStageMask::None)
-	{
-		return "None";
-	}
-
-	std::string result;
-	for (const auto& stage : ShaderStageFormatting::Stages)
-	{
-		if (!HasAnyShaderStageMask(mask, stage.Mask))
-		{
-			continue;
-		}
-		if (!result.empty())
-		{
-			result += '|';
-		}
-		result += stage.Label;
-	}
-	return result.empty() ? "None" : result;
 }

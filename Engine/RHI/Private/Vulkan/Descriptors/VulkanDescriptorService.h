@@ -4,14 +4,12 @@
 
 #include "Descriptors/RhiDescriptorService.h"
 #include "Descriptors/RhiDescriptorSlots.h"
-#include "Frame/RhiFrameConstants.h"
 #include "Interop/RhiNativeHandles.h"
 #include "Resources/RhiResourceView.h"
 #include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <atomic>
-#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -19,7 +17,6 @@
 class VulkanRhi;
 class VulkanSwapChain;
 class VulkanGpuMemoryAllocator;
-class VulkanCommandRecordingContext;
 class VulkanRenderCommandList;
 class VulkanRenderHardwareInterface;
 struct RhiCapabilities;
@@ -36,6 +33,8 @@ public:
 	VulkanDescriptorService(VulkanDescriptorService&&) = delete;
 	VulkanDescriptorService& operator=(VulkanDescriptorService&&) = delete;
 
+	VulkanDescriptorAllocator& GetAllocator() noexcept { return m_allocator; }
+
 	void BeginFrame(std::uint32_t frameIndex) noexcept override;
 	void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept override;
 
@@ -50,7 +49,6 @@ public:
 private:
 	RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views) override;
 	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept override;
-	friend class VulkanCommandRecordingContext;
 	friend class VulkanRenderCommandList;
 	friend class VulkanRenderDeviceServices;
 	friend class VulkanRenderHardwareInterface;

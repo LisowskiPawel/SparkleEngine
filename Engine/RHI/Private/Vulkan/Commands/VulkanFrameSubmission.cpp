@@ -1,6 +1,5 @@
 #include "Vulkan/Commands/VulkanFrameSubmission.h"
 
-#include "Commands/RhiCommandRecordingLeaseAccess.h"
 
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 #include "Vulkan/Commands/VulkanCommandQueue.h"
@@ -37,7 +36,7 @@ void VulkanFrameSubmission::ResetPresentation() noexcept
 
 RhiSubmissionToken VulkanFrameSubmission::SubmitBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& dependencies) noexcept
 {
-	const auto queue = RhiCommandRecordingLeaseAccess::AdmitBatch(leases, &m_commandContext, CommandSlotsPerFrameQueue);
+	const auto queue = m_commandContext.AdmitBatch(leases);
 	if (!queue)
 	{
 		return {};

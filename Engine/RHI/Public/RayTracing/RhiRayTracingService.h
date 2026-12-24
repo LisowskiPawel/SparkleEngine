@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RhiAccelerationStructureDesc.h"
+#include "RhiTlasDesc.h"
 #include "../RayTracing/RhiRayTracingPipelineDesc.h"
 #include "../Resources/RhiResourceHandles.h"
 #include "../RHIAPI.h"
@@ -8,8 +9,6 @@
 #include <cstdint>
 #include <memory>
 #include <string_view>
-
-class RhiTlasService;
 
 class SPARKLE_RHI_API RhiRayTracingService
 {
@@ -21,9 +20,8 @@ public:
 	RhiRayTracingService(RhiRayTracingService&&) = delete;
 	RhiRayTracingService& operator=(RhiRayTracingService&&) = delete;
 
-	virtual RhiTlasService& GetTlasService() noexcept = 0;
-	virtual const RhiTlasService& GetTlasService() const noexcept = 0;
 	virtual RhiRayTracingAccelerationStructurePrebuildInfo GetBottomLevelAccelerationStructurePrebuildInfo(const RhiRayTracingGeometryDesc& geometry) const noexcept = 0;
+	virtual RhiRayTracingAccelerationStructurePrebuildInfo GetTlasPrebuildInfo(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) const noexcept = 0;
 	virtual RhiOwnedResourceHandle CreateRayTracingScratchBuffer(std::uint64_t sizeInBytes, std::wstring_view debugName) = 0;
 	virtual RhiOwnedResourceHandle CreateRayTracingAccelerationStructureBuffer(std::uint64_t sizeInBytes, ERhiRayTracingAccelerationStructureType type, std::wstring_view debugName) = 0;
 	virtual std::unique_ptr<RayTracingShaderTable> CreateRayTracingShaderTable(const RayTracingShaderTableDesc& desc) = 0;

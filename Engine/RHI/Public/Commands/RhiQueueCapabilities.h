@@ -18,8 +18,6 @@ struct RhiQueueCapabilities final
 
 	SPARKLE_RHI_API bool Supports(ERhiQueueType queue) const noexcept;
 
-	SPARKLE_RHI_API bool IsIndependent(ERhiQueueType queue) const noexcept;
-
 	SPARKLE_RHI_API bool SupportsIndependent(ERhiQueueType queue) const noexcept;
 
 	std::array<RhiQueueCapability, RhiQueueTypeCount> Entries{};

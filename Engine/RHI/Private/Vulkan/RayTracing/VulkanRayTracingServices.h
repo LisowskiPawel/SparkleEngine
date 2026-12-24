@@ -1,11 +1,9 @@
 #pragma once
 
 #include "RayTracing/RhiRayTracingService.h"
-#include "Vulkan/RayTracing/VulkanTlasServices.h"
-#include "Vulkan/VulkanIncludes.h"
 
-#include <memory>
 #include <cstdint>
+#include <memory>
 #include <string_view>
 
 class VulkanGpuMemoryAllocator;
@@ -16,17 +14,13 @@ class VulkanRayTracingServices final : public RhiRayTracingService
 public:
 	VulkanRayTracingServices(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator) noexcept;
 
-	RhiTlasService& GetTlasService() noexcept override;
-	const RhiTlasService& GetTlasService() const noexcept override;
 	RhiRayTracingAccelerationStructurePrebuildInfo GetBottomLevelAccelerationStructurePrebuildInfo(const RhiRayTracingGeometryDesc& geometry) const noexcept override;
+	RhiRayTracingAccelerationStructurePrebuildInfo GetTlasPrebuildInfo(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) const noexcept override;
 	RhiOwnedResourceHandle CreateRayTracingScratchBuffer(std::uint64_t sizeInBytes, std::wstring_view debugName) override;
 	RhiOwnedResourceHandle CreateRayTracingAccelerationStructureBuffer(std::uint64_t sizeInBytes, ERhiRayTracingAccelerationStructureType type, std::wstring_view debugName) override;
 	std::unique_ptr<RayTracingShaderTable> CreateRayTracingShaderTable(const RayTracingShaderTableDesc& desc) override;
 
 private:
-	static VkAccelerationStructureTypeKHR ToVkAccelerationStructureType(ERhiRayTracingAccelerationStructureType type) noexcept;
-
-	VulkanRhi* m_rhi = nullptr;
-	VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
-	VulkanTlasServices m_tlasServices;
+	VulkanRhi& m_rhi;
+	VulkanGpuMemoryAllocator& m_memoryAllocator;
 };

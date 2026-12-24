@@ -1,31 +1,41 @@
 #pragma once
 
 #include "Resources/RhiResourceHandles.h"
-#include "Memory/RhiMemoryTypes.h"
 #include "Memory/RhiRecordingResourceLifetime.h"
 #include "Vulkan/Memory/VulkanRecordingResource.h"
 
 #include <cstdint>
-#include <memory>
 #include <string>
-#include <string_view>
 
 struct VmaAllocation_T;
-
+struct VmaAllocator_T;
 class VulkanGpuMemoryAllocator;
-struct VulkanGpuMemoryBlockRecord;
+
+struct VulkanGpuMemoryBlockRecord final
+{
+	VmaAllocator_T* Allocator = nullptr;
+	VmaAllocation_T* Allocation = nullptr;
+	VkDeviceSize SizeInBytes = 0;
+	VkDeviceSize Alignment = 0;
+	std::string DebugName;
+	std::uint32_t AliasingResourceCount = 0;
+	RhiRecordingResourceLifetime RecordingLifetime;
+
+	VulkanGpuMemoryBlockRecord() noexcept = default;
+	~VulkanGpuMemoryBlockRecord() noexcept;
+
+	VulkanGpuMemoryBlockRecord(const VulkanGpuMemoryBlockRecord&) = delete;
+	VulkanGpuMemoryBlockRecord& operator=(const VulkanGpuMemoryBlockRecord&) = delete;
+	VulkanGpuMemoryBlockRecord(VulkanGpuMemoryBlockRecord&&) = delete;
+	VulkanGpuMemoryBlockRecord& operator=(VulkanGpuMemoryBlockRecord&&) = delete;
+};
 
 struct VulkanGpuAllocationRecord final
 {
 	VulkanRecordingResource Native;
 	VmaAllocation_T* Allocation = nullptr;
 	VulkanGpuMemoryBlockRecord* ParentMemoryBlock = nullptr;
-	RhiMemoryCategory Category = RhiMemoryCategory::Other;
-	RhiMemoryResidencyClass ResidencyClass = RhiMemoryResidencyClass::DeviceLocal;
-	std::uint64_t UsedBytes = 0;
-	std::uint64_t AllocatedBytes = 0;
 	VkImageCreateFlags ImageFlags = 0;
-	std::wstring DebugName;
 	VulkanGpuMemoryAllocator* Owner = nullptr;
 	void* CpuMappedAddress = nullptr;
 	bool bPendingRelease = false;
@@ -39,37 +49,11 @@ struct VulkanGpuAllocationRecord final
 	VulkanGpuAllocationRecord& operator=(const VulkanGpuAllocationRecord&) = delete;
 	VulkanGpuAllocationRecord(VulkanGpuAllocationRecord&&) = delete;
 	VulkanGpuAllocationRecord& operator=(VulkanGpuAllocationRecord&&) = delete;
+
+	// The command slot retains its upload pages through its queue token, so recordings never look them up.
+	bool IsExposed() const noexcept { return !bRecordingSlotOwned && !bPendingRelease; }
 };
 
-struct VulkanGpuMemoryBlockRecord final
-{
-	VmaAllocation_T* Allocation = nullptr;
-	RhiMemoryCategory Category = RhiMemoryCategory::TransientResource;
-	RhiMemoryResidencyClass ResidencyClass = RhiMemoryResidencyClass::Transient;
-	std::uint64_t UsedBytes = 0;
-	std::uint64_t AllocatedBytes = 0;
-	std::uint64_t RequestedSizeInBytes = 0;
-	std::uint64_t Alignment = 0;
-	std::wstring DebugName;
-	VulkanGpuMemoryAllocator* Owner = nullptr;
-	std::uint32_t AliasingResourceCount = 0;
-	RhiRecordingResourceLifetime RecordingLifetime;
-
-	VulkanGpuMemoryBlockRecord() noexcept = default;
-	~VulkanGpuMemoryBlockRecord() noexcept;
-
-	VulkanGpuMemoryBlockRecord(const VulkanGpuMemoryBlockRecord&) = delete;
-	VulkanGpuMemoryBlockRecord& operator=(const VulkanGpuMemoryBlockRecord&) = delete;
-	VulkanGpuMemoryBlockRecord(VulkanGpuMemoryBlockRecord&&) = delete;
-	VulkanGpuMemoryBlockRecord& operator=(VulkanGpuMemoryBlockRecord&&) = delete;
-};
-
-RhiOwnedResourceHandle MakeVulkanOwnedResourceHandle(std::unique_ptr<VulkanGpuAllocationRecord> record) noexcept;
-std::unique_ptr<VulkanGpuAllocationRecord> TakeVulkanOwnedResourceHandle(RhiOwnedResourceHandle handle) noexcept;
 VulkanGpuAllocationRecord* GetVulkanGpuAllocationRecord(RhiOwnedResourceHandle handle) noexcept;
 RhiResourceHandle GetVulkanResourceHandle(const VulkanGpuAllocationRecord& record) noexcept;
-void SetVulkanAllocationRecordDebugName(VulkanGpuAllocationRecord& record, std::wstring_view debugName) noexcept;
-
-RhiOwnedMemoryBlockHandle MakeVulkanOwnedMemoryBlockHandle(std::unique_ptr<VulkanGpuMemoryBlockRecord> record) noexcept;
-std::unique_ptr<VulkanGpuMemoryBlockRecord> TakeVulkanOwnedMemoryBlockHandle(RhiOwnedMemoryBlockHandle handle) noexcept;
 VulkanGpuMemoryBlockRecord* GetVulkanGpuMemoryBlockRecord(RhiOwnedMemoryBlockHandle handle) noexcept;

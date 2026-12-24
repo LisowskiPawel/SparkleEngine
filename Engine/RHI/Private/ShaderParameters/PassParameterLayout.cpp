@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "ShaderParameters/PassParameterLayout.h"
 
 #include <algorithm>
@@ -22,15 +20,10 @@ ShaderStageVisibility& operator|=(ShaderStageVisibility& lhs, ShaderStageVisibil
 	return lhs;
 }
 
-bool HasAnyShaderStageVisibility(ShaderStageVisibility value, ShaderStageVisibility flags) noexcept
-{
-	return static_cast<std::uint16_t>(value & flags) != 0;
-}
-
 PassParameterLayout::PassParameterLayout() = default;
 
 PassParameterLayout::PassParameterLayout(const char* debugName) :
-    m_debugName(debugName != nullptr ? debugName : "")
+	m_debugName(debugName != nullptr ? debugName : "")
 {
 }
 
@@ -61,21 +54,13 @@ bool PassParameterLayout::MatchesDynamicParameters(const PassParameterLayout& ot
 			return false;
 		}
 		if (lhs.Kind != rhs->Kind || lhs.ResourceDomain != rhs->ResourceDomain || lhs.Access != rhs->Access || lhs.Visibility != rhs->Visibility || lhs.ArrayCount != rhs->ArrayCount
-		    || lhs.ValueSizeInBytes != rhs->ValueSizeInBytes || lhs.ValueLayoutHash != rhs->ValueLayoutHash)
+			|| lhs.ValueSizeInBytes != rhs->ValueSizeInBytes || lhs.ValueLayoutHash != rhs->ValueLayoutHash)
 		{
 			return false;
 		}
 	}
 
 	return true;
-}
-
-void PassParameterLayout::SetAllVisibility(ShaderStageVisibility visibility) noexcept
-{
-	for (PassParameterDesc& parameter : m_parameters)
-	{
-		parameter.Visibility = visibility;
-	}
 }
 
 std::uint32_t PassParameterLayout::AddParameter(PassParameterDesc parameter)

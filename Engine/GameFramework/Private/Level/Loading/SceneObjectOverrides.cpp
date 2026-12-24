@@ -33,31 +33,24 @@ namespace Assets
 		return instance;
 	}
 
-	static MaterialHandle ResolveSavedMaterial(const CookedSceneManifest& manifest, const CookedSceneInstanceRecord& instance, CookedAssetId material)
+	static MaterialHandle ResolveSavedMaterial(const CookedSceneManifest& manifest, CookedAssetId material)
 	{
-		const auto slot = instance.materialAssetIndex;
-		const auto base = slot == kInvalidCookedMaterialAssetIndex ? InvalidCookedAssetId : manifest.materialAssetReferences[slot];
-		if (material == base)
+		if (material == InvalidCookedAssetId)
 		{
-			return MaterialHandle(slot);
+			return {};
 		}
-		const auto mapping = std::ranges::find_if(
-			manifest.materialVariantMappings,
-			[&](const CookedSceneMaterialVariantMappingRecord& candidate)
-			{
-				return candidate.meshAssetIndex == instance.meshAssetIndex && manifest.materialAssetReferences[candidate.materialAssetIndex] == material;
-			});
-		if (mapping == manifest.materialVariantMappings.end())
+		const auto found = std::ranges::find(manifest.materialAssetReferences, material);
+		if (found == manifest.materialAssetReferences.end())
 		{
-			throw Diagnostics::Error("Saved material is unavailable for its cooked scene object.");
+			throw Diagnostics::Error("Saved material is unavailable in the cooked scene.");
 		}
-		return MaterialHandle(mapping->materialAssetIndex);
+		return MaterialHandle(static_cast<std::uint32_t>(found - manifest.materialAssetReferences.begin()));
 	}
 
 	MaterialHandle ResolveSceneObjectMaterial(const CookedSceneManifest& manifest, const LevelObjectOverride& object)
 	{
-		const auto& instance = ResolveSourceObject(manifest, object);
-		return ResolveSavedMaterial(manifest, instance, object.Material);
+		ResolveSourceObject(manifest, object);
+		return ResolveSavedMaterial(manifest, object.Material);
 	}
 
 	static bool SameVector(const DirectX::XMFLOAT3& left, const DirectX::XMFLOAT3& right) noexcept
@@ -73,7 +66,7 @@ namespace Assets
 			[&](const LevelObjectOverride& object)
 			{
 				const auto& instance = ResolveSourceObject(manifest, object);
-				const auto material = ResolveSavedMaterial(manifest, instance, object.Material);
+				const auto material = ResolveSavedMaterial(manifest, object.Material);
 				if (!object.bVisible || material.GetIndex() != instance.materialAssetIndex)
 				{
 					return false;

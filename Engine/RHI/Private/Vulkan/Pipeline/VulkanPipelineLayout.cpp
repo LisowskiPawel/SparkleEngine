@@ -4,7 +4,6 @@
 
 #include "Vulkan/Core/VulkanResult.h"
 #include "Vulkan/Device/VulkanRhi.h"
-#include "Vulkan/Diagnostics/VulkanDebugNames.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
 
 #include <format>
@@ -13,7 +12,7 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanPipelineLayoutLogger, "RHI.Vulkan.PipelineLayout");
 
 VulkanPipelineLayout::VulkanPipelineLayout(VulkanRhi& rhi, const RenderBindingLayout* bindingLayout, std::string_view debugName) :
-    m_device(rhi.GetDevice())
+	m_device(rhi.GetDevice())
 {
 	std::span<const VkDescriptorSetLayout> descriptorSetLayouts;
 	std::span<const VkPushConstantRange> pushConstantRanges;
@@ -26,11 +25,12 @@ VulkanPipelineLayout::VulkanPipelineLayout(VulkanRhi& rhi, const RenderBindingLa
 
 	const std::string layoutName = std::format("{} Layout", debugName);
 	const VkPipelineLayoutCreateInfo createInfo{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-	    .setLayoutCount = static_cast<std::uint32_t>(descriptorSetLayouts.size()),
-	    .pSetLayouts = descriptorSetLayouts.data(),
-	    .pushConstantRangeCount = static_cast<std::uint32_t>(pushConstantRanges.size()),
-	    .pPushConstantRanges = pushConstantRanges.data()};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+		.setLayoutCount = static_cast<std::uint32_t>(descriptorSetLayouts.size()),
+		.pSetLayouts = descriptorSetLayouts.data(),
+		.pushConstantRangeCount = static_cast<std::uint32_t>(pushConstantRanges.size()),
+		.pPushConstantRanges = pushConstantRanges.data()
+	};
 
 	const VkResult result = vkCreatePipelineLayout(m_device, &createInfo, nullptr, &m_layout);
 	if (!VulkanResult::Succeeded(result))
@@ -40,7 +40,7 @@ VulkanPipelineLayout::VulkanPipelineLayout(VulkanRhi& rhi, const RenderBindingLa
 		Diagnostics::Fatal(g_vulkanPipelineLayoutLogger, __FILE__, __LINE__, failureMessage);
 	}
 
-	VulkanDebugNames::SetObjectName(rhi.GetSetDebugUtilsObjectName(), m_device, VK_OBJECT_TYPE_PIPELINE_LAYOUT, reinterpret_cast<std::uint64_t>(m_layout), layoutName);
+	rhi.SetObjectName(VK_OBJECT_TYPE_PIPELINE_LAYOUT, m_layout, layoutName);
 }
 
 VulkanPipelineLayout::~VulkanPipelineLayout() noexcept

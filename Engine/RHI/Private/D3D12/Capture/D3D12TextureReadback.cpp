@@ -27,7 +27,7 @@ D3D12TextureReadback::PendingReadback::~PendingReadback() noexcept
 	}
 	if (Buffer != nullptr)
 	{
-		ResourceService->ReleaseOwnedResource(MakeD3D12OwnedResourceHandle(std::move(Buffer)));
+		ResourceService->ReleaseOwnedResource({Buffer.release()});
 	}
 }
 
@@ -79,7 +79,7 @@ std::unique_ptr<RhiTextureReadback> D3D12TextureReadback::BeginTextureReadback(c
 		.Format = request.SourceFormat
 	};
 	const auto readbackDesc = CD3DX12_RESOURCE_DESC::Buffer(pending->TotalBytes);
-	pending->Buffer = m_memoryAllocator.CreateBuffer(readbackDesc, D3D12_RESOURCE_STATE_COPY_DEST, RhiMemoryCategory::Readback, RhiMemoryResidencyClass::HostReadback, L"Texture capture readback");
+	pending->Buffer = m_memoryAllocator.CreateResource(readbackDesc, D3D12_RESOURCE_STATE_COPY_DEST, RhiMemoryResidencyClass::HostReadback, L"Texture capture readback");
 	if (!pending->Buffer || !RecordReadbackCopy(*pending, request) || !SubmitReadback(*pending, request.Resource))
 	{
 		return {};
@@ -119,11 +119,8 @@ bool D3D12TextureReadback::RecordReadbackCopy(PendingReadback& pending, const Rh
 
 bool D3D12TextureReadback::SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept
 {
-	auto* sourceLifetime = m_memoryAllocator.RetainRecordingResource(source);
-	if (sourceLifetime == nullptr)
-	{
-		sourceLifetime = m_memoryAllocator.RetainCoordinatorRecordingResource(source);
-	}
+	constexpr bool bCoordinatorRecording = true;
+	auto* const sourceLifetime = m_memoryAllocator.RetainRecordingResource(source, bCoordinatorRecording);
 
 	ID3D12CommandList* const commandLists[] = {pending.CommandList.Get()};
 	pending.Submission = m_rhi.SubmitCommandLists(ERhiQueueType::Graphics, commandLists);

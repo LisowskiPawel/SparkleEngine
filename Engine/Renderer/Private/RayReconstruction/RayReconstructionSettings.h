@@ -8,4 +8,3 @@ extern ConsoleVariable<EngineRayReconstructionMode> CVarRayReconstructionMode;
 
 bool IsRayReconstructionEnabled() noexcept;
 bool ShouldUseRayReconstruction(RenderViewMode viewMode) noexcept;
-const char* RayReconstructionModeToString(EngineRayReconstructionMode mode) noexcept;

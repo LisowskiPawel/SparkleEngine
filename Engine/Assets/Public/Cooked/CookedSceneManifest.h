@@ -24,7 +24,6 @@ namespace Assets
 
 	inline constexpr std::uint32_t kCookedSceneManifestMagic = 0x454E4353u; // SCNE
 	inline constexpr std::uint32_t kInvalidCookedMaterialAssetIndex = (std::numeric_limits<std::uint32_t>::max)();
-	inline constexpr std::uint32_t kInvalidCookedSceneInstanceGroupIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kInvalidCookedSceneSkeletonRefIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kInvalidCookedSceneSourceNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
 
@@ -40,20 +39,9 @@ namespace Assets
 		std::uint64_t sourceInstanceId = 0;
 		std::uint32_t meshAssetIndex = 0;
 		std::uint32_t materialAssetIndex = 0;
-		std::uint32_t groupIndex = kInvalidCookedSceneInstanceGroupIndex;
 		std::uint32_t skeletonRefIndex = kInvalidCookedSceneSkeletonRefIndex;
 		std::uint32_t sourceNodeIndex = kInvalidCookedSceneSourceNodeIndex;
 		DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
-		std::uint32_t padding = 0;
-	};
-
-	struct CookedSceneInstanceGroupRecord
-	{
-		std::uint32_t meshAssetIndex = 0;
-		std::uint32_t materialAssetIndex = 0;
-		std::uint32_t firstInstance = 0;
-		std::uint32_t instanceCount = 0;
-		SceneMeshInstanceGroupKind groupKind = SceneMeshInstanceGroupKind::None;
 	};
 
 	inline constexpr std::uint32_t kCookedSceneCameraNameCapacity = 64;
@@ -108,33 +96,16 @@ namespace Assets
 		std::uint64_t sourceInstanceId = 0;
 	};
 
-	inline constexpr std::size_t kCookedSceneMaterialVariantNameCapacity = 64;
-
-	struct CookedSceneMaterialVariantRecord
-	{
-		char name[kCookedSceneMaterialVariantNameCapacity] = {};
-	};
-
-	struct CookedSceneMaterialVariantMappingRecord
-	{
-		std::uint32_t meshAssetIndex = 0;
-		std::uint32_t variantIndex = 0;
-		std::uint32_t materialAssetIndex = 0;
-	};
-
 	struct CookedSceneManifestHeader
 	{
 		CookedAssetHeader fileHeader{kCookedSceneManifestMagic};
 		std::uint32_t meshAssetReferenceCount = 0;
 		std::uint32_t materialAssetReferenceCount = 0;
 		std::uint32_t instanceCount = 0;
-		std::uint32_t instanceGroupCount = 0;
 		std::uint32_t cameraCount = 0;
 		std::uint32_t lightCount = 0;
 		std::uint32_t skeletonRefCount = 0;
 		std::uint32_t animationRefCount = 0;
-		std::uint32_t materialVariantCount = 0;
-		std::uint32_t materialVariantMappingCount = 0;
 	};
 
 	struct CookedSceneManifest final
@@ -142,13 +113,10 @@ namespace Assets
 		std::vector<CookedSceneMeshAssetRef> meshAssetReferences;
 		std::vector<CookedAssetId> materialAssetReferences;
 		std::vector<CookedSceneInstanceRecord> instances;
-		std::vector<CookedSceneInstanceGroupRecord> instanceGroups;
 		std::vector<CookedSceneCameraRecord> cameras;
 		std::vector<CookedSceneLightRecord> lights;
 		std::vector<CookedAssetId> skeletonRefs;
 		std::vector<CookedAnimationReference> animationReferences;
-		std::vector<CookedSceneMaterialVariantRecord> materialVariants;
-		std::vector<CookedSceneMaterialVariantMappingRecord> materialVariantMappings;
 	};
 
 	SPARKLE_ASSETS_API std::optional<std::uint64_t> MeasureCookedSceneManifest(const CookedSceneManifestHeader& header) noexcept;
@@ -157,4 +125,4 @@ namespace Assets
 	SPARKLE_ASSETS_API void ValidateCookedSceneManifest(const CookedSceneManifest& manifest);
 }
 
-static_assert(sizeof(Assets::CookedSceneInstanceRecord) == 96);
+static_assert(sizeof(Assets::CookedSceneInstanceRecord) == 88);

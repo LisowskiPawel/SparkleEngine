@@ -1,7 +1,10 @@
 #include "D3D12/Memory/D3D12GpuAllocation.h"
+
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 
-#include <D3D12MemAlloc.h>
+D3D12GpuHeapRecord::D3D12GpuHeapRecord() noexcept = default;
+D3D12GpuHeapRecord::~D3D12GpuHeapRecord() noexcept = default;
+D3D12GpuAllocationRecord::D3D12GpuAllocationRecord() noexcept = default;
 
 D3D12GpuAllocationRecord::~D3D12GpuAllocationRecord() noexcept
 {
@@ -9,35 +12,16 @@ D3D12GpuAllocationRecord::~D3D12GpuAllocationRecord() noexcept
 	{
 		Owner->UnregisterAllocationRecord(*this);
 	}
-
-	if (bIsMapped && Resource != nullptr)
+	if (CpuMappedAddress != nullptr)
 	{
 		Resource->Unmap(0, nullptr);
 	}
 
 	Resource.Reset();
-	if (ParentHeap != nullptr && ParentHeap->AliasingResourceCount > 0)
+	if (ParentHeap != nullptr)
 	{
 		--ParentHeap->AliasingResourceCount;
 	}
-}
-
-D3D12GpuHeapRecord::~D3D12GpuHeapRecord() noexcept
-{
-	if (Owner != nullptr)
-	{
-		Owner->UnregisterHeapRecord(*this);
-	}
-}
-
-RhiOwnedResourceHandle MakeD3D12OwnedResourceHandle(std::unique_ptr<D3D12GpuAllocationRecord> record) noexcept
-{
-	return RhiOwnedResourceHandle{record.release()};
-}
-
-std::unique_ptr<D3D12GpuAllocationRecord> TakeD3D12OwnedResourceHandle(RhiOwnedResourceHandle handle) noexcept
-{
-	return std::unique_ptr<D3D12GpuAllocationRecord>(static_cast<D3D12GpuAllocationRecord*>(handle.Value));
 }
 
 D3D12GpuAllocationRecord* GetD3D12GpuAllocationRecord(RhiOwnedResourceHandle handle) noexcept
@@ -49,16 +33,6 @@ ID3D12Resource* GetD3D12Resource(RhiOwnedResourceHandle handle) noexcept
 {
 	D3D12GpuAllocationRecord* const record = GetD3D12GpuAllocationRecord(handle);
 	return record != nullptr ? record->Resource.Get() : nullptr;
-}
-
-RhiOwnedMemoryBlockHandle MakeD3D12OwnedMemoryBlockHandle(std::unique_ptr<D3D12GpuHeapRecord> record) noexcept
-{
-	return RhiOwnedMemoryBlockHandle{record.release()};
-}
-
-std::unique_ptr<D3D12GpuHeapRecord> TakeD3D12OwnedMemoryBlockHandle(RhiOwnedMemoryBlockHandle handle) noexcept
-{
-	return std::unique_ptr<D3D12GpuHeapRecord>(static_cast<D3D12GpuHeapRecord*>(handle.Value));
 }
 
 D3D12GpuHeapRecord* GetD3D12GpuHeapRecord(RhiOwnedMemoryBlockHandle handle) noexcept

@@ -16,13 +16,10 @@ struct ImportedScene
 {
 	std::vector<ImportedMeshPrimitive> meshPrimitives;
 	std::vector<Assets::CookedSceneInstanceRecord> meshInstances;
-	std::vector<Assets::CookedSceneInstanceGroupRecord> meshInstanceGroups;
 	std::vector<Assets::CookedSceneCameraRecord> cameras;
 	std::vector<Assets::CookedSceneLightRecord> lights;
 	std::optional<ImportedAnimationClip> animation;
 	std::vector<ImportedMaterial> materials;
-	std::vector<Assets::CookedSceneMaterialVariantRecord> materialVariants;
-	std::vector<Assets::CookedSceneMaterialVariantMappingRecord> materialVariantMappings;
 	std::vector<ImportedSkeleton> skeletons;
 	std::vector<SourceFileDependency> sourceFiles;
 

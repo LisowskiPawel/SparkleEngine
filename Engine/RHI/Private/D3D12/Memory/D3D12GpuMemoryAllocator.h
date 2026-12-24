@@ -2,27 +2,35 @@
 
 #include "Core/Public/Threading/ThreadOwnership.h"
 #include "D3D12/Memory/D3D12GpuAllocation.h"
-#include "Memory/RhiMemoryDiagnostics.h"
 #include "Memory/RhiMemoryTypes.h"
 #include "Resources/RhiResourceDesc.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <d3d12.h>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string_view>
+#include <vector>
+#include <wrl/client.h>
 
-struct ID3D12Device;
 struct IDXGIAdapter;
 
-class RhiRecordingResourceLifetime;
+namespace D3D12MA
+{
+	class Allocator;
+}
 
-class D3D12GpuMemoryAllocator final : public RenderMemoryDiagnostics
+class RhiRecordingResourceLifetime;
+class RhiRecordingResourceSnapshot;
+
+class D3D12GpuMemoryAllocator final
 {
 public:
-	explicit D3D12GpuMemoryAllocator(IDXGIAdapter* adapter, ID3D12Device* device) noexcept;
-	~D3D12GpuMemoryAllocator() noexcept override;
+	D3D12GpuMemoryAllocator(IDXGIAdapter* adapter, ID3D12Device* device) noexcept;
+	~D3D12GpuMemoryAllocator() noexcept;
 
 	D3D12GpuMemoryAllocator(const D3D12GpuMemoryAllocator&) = delete;
 	D3D12GpuMemoryAllocator& operator=(const D3D12GpuMemoryAllocator&) = delete;
@@ -30,56 +38,19 @@ public:
 	D3D12GpuMemoryAllocator& operator=(D3D12GpuMemoryAllocator&&) = delete;
 
 	void SetCurrentFrameIndex(std::uint32_t frameIndex) noexcept;
-	RhiMemoryUsageSnapshot GetLatestMemorySnapshot() const override;
-	std::unique_ptr<D3D12GpuAllocationRecord> CreateTexture(
-		const D3D12_RESOURCE_DESC& resourceDesc,
-		D3D12_RESOURCE_STATES initialState,
-		const D3D12_CLEAR_VALUE* optimizedClearValue,
-		RhiMemoryCategory category,
-		RhiMemoryResidencyClass residencyClass,
-		std::wstring_view debugName) noexcept;
-	std::unique_ptr<D3D12GpuAllocationRecord> CreateBuffer(
-		const D3D12_RESOURCE_DESC& resourceDesc,
-		D3D12_RESOURCE_STATES initialState,
-		RhiMemoryCategory category,
-		RhiMemoryResidencyClass residencyClass,
-		std::wstring_view debugName) noexcept;
-	std::unique_ptr<D3D12GpuAllocationRecord> CreateInitializedUploadBuffer(
-		std::span<const std::byte> bytes,
-		RhiMemoryCategory category,
-		std::wstring_view debugName,
-		std::uint64_t alignment = 0,
-		HRESULT* mapStatus = nullptr) noexcept;
-	std::unique_ptr<D3D12GpuAllocationRecord> CreateRecordingUploadPage(std::uint64_t capacityInBytes, std::wstring_view debugName) noexcept;
-	std::unique_ptr<D3D12GpuHeapRecord> CreateTransientHeap(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName) noexcept;
-	std::unique_ptr<D3D12GpuAllocationRecord> CreateAliasingTexture(
-		D3D12GpuHeapRecord& heap,
-		std::uint64_t heapOffset,
-		const D3D12_RESOURCE_DESC& resourceDesc,
-		D3D12_RESOURCE_STATES initialState,
-		const D3D12_CLEAR_VALUE* optimizedClearValue,
-		std::wstring_view debugName) noexcept;
-	std::unique_ptr<D3D12GpuAllocationRecord> CreateAliasingBuffer(
-		D3D12GpuHeapRecord& heap,
-		std::uint64_t heapOffset,
-		const D3D12_RESOURCE_DESC& resourceDesc,
-		D3D12_RESOURCE_STATES initialState,
-		std::wstring_view debugName) noexcept;
-
-private:
-	friend class D3D12RenderDeviceServices;
-	friend class D3D12ResourceService;
-	friend class D3D12TextureReadback;
-
-	struct Impl;
+	// A command slot owns its upload pages on the recording thread. Every other resource belongs to the coordinator.
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateResource(
 		const D3D12_RESOURCE_DESC& resourceDesc,
 		D3D12_RESOURCE_STATES initialState,
-		const D3D12_CLEAR_VALUE* optimizedClearValue,
-		RhiMemoryCategory category,
 		RhiMemoryResidencyClass residencyClass,
 		std::wstring_view debugName,
 		bool bRecordingSlotOwned = false) noexcept;
+	std::unique_ptr<D3D12GpuAllocationRecord> CreateInitializedUploadBuffer(
+		std::span<const std::byte> bytes,
+		std::wstring_view debugName,
+		std::uint64_t alignment = 0,
+		HRESULT* mapStatus = nullptr) noexcept;
+	std::unique_ptr<D3D12GpuHeapRecord> CreateTransientHeap(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName) noexcept;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateAliasingResource(
 		D3D12GpuHeapRecord& heap,
 		std::uint64_t heapOffset,
@@ -87,21 +58,21 @@ private:
 		D3D12_RESOURCE_STATES initialState,
 		const D3D12_CLEAR_VALUE* optimizedClearValue,
 		std::wstring_view debugName) noexcept;
-	static D3D12_HEAP_TYPE ToHeapType(RhiMemoryResidencyClass residencyClass) noexcept;
-	static D3D12_HEAP_FLAGS ToTransientHeapFlags(RhiTransientAllocationPool pool) noexcept;
-	void RegisterAllocationRecord(D3D12GpuAllocationRecord& record) noexcept;
-	void UnregisterAllocationRecord(D3D12GpuAllocationRecord& record) noexcept;
-	void RegisterHeapRecord(D3D12GpuHeapRecord& record) noexcept;
-	void UnregisterHeapRecord(D3D12GpuHeapRecord& record) noexcept;
-	D3D12GpuAllocationRecord* FindAllocationRecord(ID3D12Resource* resource) const noexcept;
+
 	void PublishRecordingReadView() noexcept;
 	void ClearRecordingReadView() noexcept;
-	RhiRecordingResourceLifetime* RetainRecordingResource(RhiResourceHandle resource) const noexcept;
-	RhiRecordingResourceLifetime* RetainCoordinatorRecordingResource(RhiResourceHandle resource) const noexcept;
+	// Workers see only the published view. The coordinator can also retain resources created after publication.
+	RhiRecordingResourceLifetime* RetainRecordingResource(RhiResourceHandle resource, bool bCoordinatorRecording) const noexcept;
 
+private:
 	friend struct D3D12GpuAllocationRecord;
-	friend struct D3D12GpuHeapRecord;
+
+	std::unique_ptr<D3D12GpuAllocationRecord> RegisterResource(std::unique_ptr<D3D12GpuAllocationRecord> record, std::wstring_view debugName) noexcept;
+	void UnregisterAllocationRecord(D3D12GpuAllocationRecord& record) noexcept;
 
 	Threading::OwnerThread m_owner{"D3D12 GPU memory allocator"};
-	std::unique_ptr<Impl> m_impl;
+	Microsoft::WRL::ComPtr<D3D12MA::Allocator> m_allocator;
+	mutable std::mutex m_recordsMutex;
+	std::vector<D3D12GpuAllocationRecord*> m_liveRecords;
+	std::atomic<std::shared_ptr<const RhiRecordingResourceSnapshot>> m_recordingResources;
 };

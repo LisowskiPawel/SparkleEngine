@@ -3,33 +3,29 @@
 #include "Vulkan/Diagnostics/VulkanRenderDiagnostics.h"
 
 #include "Commands/RenderCommandList.h"
-#include "Diagnostics/RhiDiagnosticsComposition.h"
 #include "Diagnostics/RhiTimestampQueryAllocator.h"
 #include "Interop/RhiInteropService.h"
 #include "Vulkan/Core/VulkanResult.h"
 #include "Vulkan/Device/VulkanRhi.h"
-#include "Vulkan/Diagnostics/VulkanDebugNames.h"
-#include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 
 #include <memory>
 #include <mutex>
 #include <string>
-#include <utility>
 #include <vector>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRenderDiagnosticsLogger, "RHI.Vulkan.Diagnostics");
 
-class VulkanRenderTimingDiagnostics final : public RenderTimingDiagnostics
+class VulkanRenderDiagnostics final : public RenderDiagnostics
 {
 public:
-	explicit VulkanRenderTimingDiagnostics(VulkanRhi& rhi) noexcept :
+	explicit VulkanRenderDiagnostics(VulkanRhi& rhi) noexcept :
 		m_rhi(rhi),
 		m_queryAllocator(static_cast<std::uint32_t>(RhiQueueTypeCount), kQueriesPerQueue)
 	{
 		Initialize();
 	}
 
-	~VulkanRenderTimingDiagnostics() noexcept override
+	~VulkanRenderDiagnostics() noexcept override
 	{
 		if (m_rhi.GetDevice() == VK_NULL_HANDLE)
 		{
@@ -70,7 +66,7 @@ public:
 
 	void ReleaseTimestampQuery(RhiTimestampQueryHandle query) noexcept override { m_queryAllocator.Release(query); }
 
-	bool WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept override
+	void WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept override
 	{
 		const RhiTimestampQueryLocation location = m_queryAllocator.Resolve(query);
 		const ERhiQueueType queueType = static_cast<ERhiQueueType>(location.PoolIndex);
@@ -88,7 +84,6 @@ public:
 		}
 
 		vkCmdWriteTimestamp2(commandBuffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, m_queueStates[location.PoolIndex].QueryPool, location.QueryIndex);
-		return true;
 	}
 
 	bool TryResolveTimestamp(RhiTimestampQueryHandle query, std::uint64_t& outTicks) const noexcept override
@@ -174,8 +169,7 @@ private:
 			const VkResult result = vkCreateQueryPool(m_rhi.GetDevice(), &queryPoolCreateInfo, nullptr, &queueState.QueryPool);
 			VulkanResult::RequireSuccess(result, "vkCreateQueryPool", g_vulkanRenderDiagnosticsLogger);
 			const std::string queryPoolName = std::string("VulkanTimestampQueryPool_") + RhiQueueTypeToString(queueType);
-			(void)
-				VulkanDebugNames::SetObjectName(m_rhi.GetSetDebugUtilsObjectName(), m_rhi.GetDevice(), VK_OBJECT_TYPE_QUERY_POOL, reinterpret_cast<std::uint64_t>(queueState.QueryPool), queryPoolName);
+			m_rhi.SetObjectName(VK_OBJECT_TYPE_QUERY_POOL, queueState.QueryPool, queryPoolName);
 		}
 
 		m_timestampPeriodNanoseconds = static_cast<double>(physicalDeviceProperties.limits.timestampPeriod);
@@ -188,9 +182,7 @@ private:
 	double m_timestampPeriodNanoseconds = 0.0;
 };
 
-std::unique_ptr<RenderDiagnostics> CreateVulkanRenderDiagnostics(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator)
+std::unique_ptr<RenderDiagnostics> CreateVulkanRenderDiagnostics(VulkanRhi& rhi)
 {
-	auto timingDiagnostics = std::make_unique<VulkanRenderTimingDiagnostics>(rhi);
-
-	return CreateRhiDiagnosticsComposition(std::move(timingDiagnostics), memoryAllocator);
+	return std::make_unique<VulkanRenderDiagnostics>(rhi);
 }

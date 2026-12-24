@@ -47,7 +47,6 @@ public:
 
 	GpuMeshHandle GetHandle() const noexcept { return m_handle; }
 
-	RhiIndexBufferView GetIndexBufferView() const noexcept;
 	const RhiVertexInputDeclaration& GetVertexInputDeclaration() const noexcept;
 
 	RhiPrimitiveTopology GetPrimitiveTopology() const noexcept { return RhiPrimitiveTopology::TriangleList; }

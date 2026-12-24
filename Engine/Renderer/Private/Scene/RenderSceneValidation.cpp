@@ -72,23 +72,11 @@ bool RenderScene::ValidateDelta(const RenderSceneDelta& delta) const
 				return false;
 			}
 		}
-		return delta.Materials.has_value() && delta.MaterialUpdates.empty();
+		return delta.Materials.has_value();
 	}
 
-	const bool bHasSceneResources = delta.Materials || !delta.InstanceGroups.empty();
 	const bool bHasLayout = !delta.JointMatrixRanges.empty() || !delta.Creates.empty();
 	const bool bSequenceSkipped = m_sequenceNumber != 0 && delta.SequenceNumber != m_sequenceNumber + 1;
-	if (bHasSceneResources || bHasLayout || bSequenceSkipped)
-	{
-		return false;
-	}
-	std::uint32_t nextObjectIndex = 0;
-	for (const RenderMaterialUpdate& update : delta.MaterialUpdates)
-	{
-		if (!AdmitOrderedObject(update.Object, delta, nextObjectIndex))
-		{
-			return false;
-		}
-	}
-	return true;
+	const bool bHasStructure = delta.Materials.has_value() || bHasLayout;
+	return !bHasStructure && !bSequenceSkipped;
 }

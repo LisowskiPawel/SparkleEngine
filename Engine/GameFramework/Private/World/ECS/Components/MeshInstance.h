@@ -1,8 +1,5 @@
 #pragma once
 
-#include "GameFramework/Public/Scene/Meshes/MeshInstanceGroup.h"
-#include "GameFramework/Public/World/WorldReadView.h"
-
 namespace ECS
 {
 	struct MeshInstance final
@@ -12,6 +9,5 @@ namespace ECS
 		std::uint32_t SourceRecord = 0;
 		Assets::CookedAssetId SkeletonAssetId = Assets::InvalidCookedAssetId;
 		std::uint32_t MeshResourceIndex = 0;
-		SceneMeshInstanceGroupIndex InstanceGroupIndex = kInvalidSceneMeshInstanceGroupIndex;
 	};
 }

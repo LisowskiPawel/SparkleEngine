@@ -30,7 +30,6 @@ namespace ECS
 			delta.Materials = state ? std::move(state->m_materials) : RenderMaterialTable{};
 			if (state)
 			{
-				delta.InstanceGroups = std::move(state->m_meshInstanceGroups);
 				delta.JointMatrixRanges = state->m_animationEvaluation.TakeJointMatrixRanges();
 			}
 		}
@@ -67,8 +66,7 @@ namespace ECS
 			.Mesh = ImmutableRenderMeshHandle(mesh.MeshAssetId, generation, resource),
 			.Material = mesh.Material,
 			.SkeletonAssetId = binding.SkeletonAssetId,
-			.MeshKind = mesh.Kind,
-			.InstanceGroupIndex = binding.InstanceGroupIndex
+			.MeshKind = mesh.Kind
 		};
 	}
 
@@ -95,10 +93,6 @@ namespace ECS
 				const auto data = BuildStaticMesh(mesh, binding, state.m_meshResources[binding.MeshResourceIndex], generation);
 				delta.Creates.push_back({entry.Object.Object, data});
 			}
-			else if (entry.PublishedMaterial != mesh.Material)
-			{
-				delta.MaterialUpdates.push_back({entry.Object.Object, mesh.Material});
-			}
 			if (delta.bResetScene || entry.bPendingUpdate)
 			{
 				scene.Dynamic.Objects.push_back(entry.Object);
@@ -109,15 +103,6 @@ namespace ECS
 	void RenderFrameSubmissionExtractor::CommitMeshPublication(GameWorldState& state, const RenderSceneUpdate& scene) noexcept
 	{
 		auto& frame = state.m_meshFrame;
-		const auto& delta = scene.Structural;
-		for (const auto& create : delta.Creates)
-		{
-			frame[create.Object.GetValue()].PublishedMaterial = create.Static.Material;
-		}
-		for (const auto& update : delta.MaterialUpdates)
-		{
-			frame[update.Object.GetValue()].PublishedMaterial = update.Material;
-		}
 		for (const auto& update : scene.Dynamic.Objects)
 		{
 			frame[update.Object.GetValue()].bPendingUpdate = false;

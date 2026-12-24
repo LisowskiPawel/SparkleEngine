@@ -1,160 +1,110 @@
 #include "Vulkan/RayTracing/VulkanRayTracingServices.h"
-#include "Vulkan/RayTracing/VulkanRayTracingShaderTable.h"
 
-#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Strings/StringUtils.h"
 #include "Validation/RhiContract.h"
 #include "Vulkan/Core/VulkanResult.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
+#include "Vulkan/RayTracing/VulkanRayTracingShaderTable.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
-#include <memory>
+#include <algorithm>
 
-VkAccelerationStructureTypeKHR VulkanRayTracingServices::ToVkAccelerationStructureType(ERhiRayTracingAccelerationStructureType type) noexcept
-{
-	switch (type)
-	{
-		case ERhiRayTracingAccelerationStructureType::TopLevel:
-			return VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
-		case ERhiRayTracingAccelerationStructureType::BottomLevel:
-		default:
-			return VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
-	}
-}
+static_assert(sizeof(RhiRayTracingInstanceDesc) == sizeof(VkAccelerationStructureInstanceKHR));
+static_assert(offsetof(RhiRayTracingInstanceDesc, AccelerationStructure) == offsetof(VkAccelerationStructureInstanceKHR, accelerationStructureReference));
+static_assert(static_cast<int>(RhiRayTracingInstanceFlags::TriangleFacingCullDisable) == VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR);
+static_assert(static_cast<int>(RhiRayTracingInstanceFlags::ForceOpaque) == VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR);
+static_assert(static_cast<int>(RhiRayTracingInstanceFlags::ForceNonOpaque) == VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR);
 
 VulkanRayTracingServices::VulkanRayTracingServices(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
-    m_rhi(&rhi),
-    m_memoryAllocator(&memoryAllocator),
-    m_tlasServices(rhi, memoryAllocator)
+	m_rhi(rhi),
+	m_memoryAllocator(memoryAllocator)
 {
 }
 
-RhiTlasService& VulkanRayTracingServices::GetTlasService() noexcept
+static RhiRayTracingAccelerationStructurePrebuildInfo QueryBuildSizes(
+	const VulkanRhi& rhi,
+	const VkAccelerationStructureGeometryKHR& geometry,
+	VkAccelerationStructureTypeKHR type,
+	ERhiTlasBuildMode mode,
+	std::uint32_t primitiveCount) noexcept
 {
-	return m_tlasServices;
-}
-
-const RhiTlasService& VulkanRayTracingServices::GetTlasService() const noexcept
-{
-	return m_tlasServices;
+	const auto buildInfo = VulkanTypeConversions::BuildAccelerationStructureInfo(geometry, type, mode);
+	VkAccelerationStructureBuildSizesInfoKHR sizes{.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
+	rhi.GetRayTracingFunctions().GetAccelerationStructureBuildSizes(rhi.GetDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &primitiveCount, &sizes);
+	return {.ResultDataMaxSizeInBytes = sizes.accelerationStructureSize, .ScratchDataSizeInBytes = sizes.buildScratchSize, .UpdateScratchDataSizeInBytes = sizes.updateScratchSize};
 }
 
 RhiRayTracingAccelerationStructurePrebuildInfo VulkanRayTracingServices::GetBottomLevelAccelerationStructurePrebuildInfo(const RhiRayTracingGeometryDesc& geometry) const noexcept
 {
-	const bool bSizingUnavailableCapabilities = m_rhi == nullptr || !m_rhi->GetRayTracingCapabilities().bSupportsAccelerationStructure;
-	const bool bBlasSizingUnavailable = bSizingUnavailableCapabilities || !RhiContract::IsRayTracingGeometryDescUsable(geometry);
-
-	if (bBlasSizingUnavailable)
+	if (!m_rhi.GetRayTracingCapabilities().bSupportsAccelerationStructure || !RhiContract::IsRayTracingGeometryDescUsable(geometry))
 	{
 		return {};
 	}
-
 	const auto nativeGeometry = VulkanTypeConversions::BuildTriangleGeometry(geometry);
-	const auto buildInfo = VulkanTypeConversions::BuildAccelerationStructureInfo(nativeGeometry, VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR);
+	return QueryBuildSizes(m_rhi, nativeGeometry, VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, ERhiTlasBuildMode::Build, geometry.IndexCount / 3u);
+}
 
-	const std::uint32_t primitiveCount = geometry.IndexCount / 3u;
-	VkAccelerationStructureBuildSizesInfoKHR nativeInfo{.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
-	m_rhi->GetRayTracingFunctions().GetAccelerationStructureBuildSizes(m_rhi->GetDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &primitiveCount, &nativeInfo);
-
-	return RhiRayTracingAccelerationStructurePrebuildInfo{
-	    .ResultDataMaxSizeInBytes = nativeInfo.accelerationStructureSize,
-	    .ScratchDataSizeInBytes = nativeInfo.buildScratchSize,
-	    .UpdateScratchDataSizeInBytes = nativeInfo.updateScratchSize};
+RhiRayTracingAccelerationStructurePrebuildInfo VulkanRayTracingServices::GetTlasPrebuildInfo(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) const noexcept
+{
+	if (!m_rhi.GetRayTracingCapabilities().bSupportsAccelerationStructure)
+	{
+		return {};
+	}
+	const auto mode = HasFlag(buildFlags, ERhiTlasBuildFlags::AllowUpdate) ? ERhiTlasBuildMode::BuildAllowUpdate : ERhiTlasBuildMode::Build;
+	return QueryBuildSizes(m_rhi, VulkanTypeConversions::BuildInstanceGeometry(), VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, mode, std::max(instanceCount, 1u));
 }
 
 RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingScratchBuffer(std::uint64_t sizeInBytes, std::wstring_view debugName)
 {
-	const std::uint64_t scratchAlignment = m_rhi != nullptr ? m_rhi->GetRayTracingCapabilities().ScratchBufferByteAlignment : 0;
-	const bool bScratchInputsMemoryAllocator = m_rhi == nullptr || m_memoryAllocator == nullptr;
-	const bool bScratchInputsTracingCapabilities = bScratchInputsMemoryAllocator || (!m_rhi->GetRayTracingCapabilities().bSupportsAccelerationStructure);
-	const bool bInvalidBlasScratchInputs = bScratchInputsTracingCapabilities || (!RhiContract::IsRayTracingBufferSizeUsable(sizeInBytes, scratchAlignment));
-
-	if (bInvalidBlasScratchInputs)
+	const auto capabilities = m_rhi.GetRayTracingCapabilities();
+	if (!capabilities.bSupportsAccelerationStructure || !RhiContract::IsRayTracingBufferSizeUsable(sizeInBytes, capabilities.ScratchBufferByteAlignment))
 	{
 		return {};
 	}
-
-	const RhiBufferResourceDesc desc{.SizeInBytes = sizeInBytes, .bAllowUnorderedAccess = true};
-	const VkBufferCreateInfo bufferCreateInfo = VulkanTypeConversions::BuildBufferCreateInfo(desc, VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-
-	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator->CreateBuffer(
-	    bufferCreateInfo,
-	    RhiMemoryCategory::RayTracing,
-	    RhiMemoryResidencyClass::DeviceLocal,
-	    debugName.empty() ? L"RayTracingScratch" : debugName,
-	    scratchAlignment);
-
-	return record != nullptr ? MakeVulkanOwnedResourceHandle(std::move(record)) : RhiOwnedResourceHandle{};
+	const auto createInfo = VulkanTypeConversions::BuildBufferCreateInfo({.SizeInBytes = sizeInBytes, .bAllowUnorderedAccess = true}, VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
+	const VulkanMemoryRequest request{.MinimumAlignment = capabilities.ScratchBufferByteAlignment};
+	return {m_memoryAllocator.CreateBuffer(createInfo, request, debugName.empty() ? L"RayTracingScratch" : debugName).release()};
 }
 
 RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingAccelerationStructureBuffer(std::uint64_t sizeInBytes, ERhiRayTracingAccelerationStructureType type, std::wstring_view debugName)
 {
-	const std::uint64_t asAlignment = m_rhi != nullptr ? m_rhi->GetRayTracingCapabilities().AccelerationStructureByteAlignment : 0;
-	const bool bStorageInputsMemoryAllocator = m_rhi == nullptr || m_memoryAllocator == nullptr;
-	const bool bStorageInputsTracingCapabilities = bStorageInputsMemoryAllocator || (!m_rhi->GetRayTracingCapabilities().bSupportsAccelerationStructure);
-	const bool bInvalidBlasStorageInputs = bStorageInputsTracingCapabilities || !RhiContract::IsRayTracingBufferSizeUsable(sizeInBytes, asAlignment);
-
-	if (bInvalidBlasStorageInputs)
+	const auto capabilities = m_rhi.GetRayTracingCapabilities();
+	if (!capabilities.bSupportsAccelerationStructure || !RhiContract::IsRayTracingBufferSizeUsable(sizeInBytes, capabilities.AccelerationStructureByteAlignment))
+	{
+		return {};
+	}
+	const auto structureName = debugName.empty() ? L"RayTracingAccelerationStructure" : debugName;
+	const auto bufferInfo = VulkanTypeConversions::BuildBufferCreateInfo(
+		{.SizeInBytes = sizeInBytes, .bAllowUnorderedAccess = true},
+		VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
+	auto record = m_memoryAllocator.CreateBuffer(bufferInfo, {.MinimumAlignment = capabilities.AccelerationStructureByteAlignment}, structureName);
+	if (record == nullptr)
 	{
 		return {};
 	}
 
-	const VkAccelerationStructureTypeKHR nativeType = ToVkAccelerationStructureType(type);
-	const RhiBufferResourceDesc desc{.SizeInBytes = sizeInBytes, .bAllowUnorderedAccess = true};
-
-	const VkBufferCreateInfo bufferCreateInfo = VulkanTypeConversions::BuildBufferCreateInfo(
-	    desc,
-	    VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-
-	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator->CreateBuffer(
-	    bufferCreateInfo,
-	    RhiMemoryCategory::RayTracing,
-	    RhiMemoryResidencyClass::DeviceLocal,
-	    debugName.empty() ? L"RayTracingAccelerationStructure" : debugName,
-	    asAlignment);
-
-	if (record == nullptr || record->Native.Buffer == VK_NULL_HANDLE)
-	{
-		return {};
-	}
-
+	auto& native = record->Native;
+	native.AccelerationStructureType = type == ERhiRayTracingAccelerationStructureType::TopLevel ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
 	const VkAccelerationStructureCreateInfoKHR createInfo{
-	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR,
-	    .pNext = nullptr,
-	    .createFlags = 0,
-	    .buffer = record->Native.Buffer,
-	    .offset = 0,
-	    .size = sizeInBytes,
-	    .type = nativeType,
-	    .deviceAddress = 0};
-
-	const auto& functions = m_rhi->GetRayTracingFunctions();
-	VkAccelerationStructureKHR accelerationStructure = VK_NULL_HANDLE;
-	const VkResult result = functions.CreateAccelerationStructure(m_rhi->GetDevice(), &createInfo, nullptr, &accelerationStructure);
-	if (!VulkanResult::Succeeded(result) || accelerationStructure == VK_NULL_HANDLE)
+		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR,
+		.buffer = native.Buffer,
+		.size = sizeInBytes,
+		.type = native.AccelerationStructureType
+	};
+	const auto& functions = m_rhi.GetRayTracingFunctions();
+	if (!VulkanResult::Succeeded(functions.CreateAccelerationStructure(m_rhi.GetDevice(), &createInfo, nullptr, &native.AccelerationStructure)))
 	{
 		return {};
 	}
-
-	record->Native.AccelerationStructure = accelerationStructure;
-	record->Native.AccelerationStructureType = nativeType;
-
-	const VkAccelerationStructureDeviceAddressInfoKHR addressInfo{
-	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR,
-	    .pNext = nullptr,
-	    .accelerationStructure = accelerationStructure};
-
-	record->Native.AccelerationStructureAddress = functions.GetAccelerationStructureDeviceAddress(m_rhi->GetDevice(), &addressInfo);
-	SetVulkanAllocationRecordDebugName(*record, debugName.empty() ? L"RayTracingAccelerationStructure" : debugName);
-	return record->Native.AccelerationStructureAddress != 0 ? MakeVulkanOwnedResourceHandle(std::move(record)) : RhiOwnedResourceHandle{};
+	const VkAccelerationStructureDeviceAddressInfoKHR addressInfo{.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR, .accelerationStructure = native.AccelerationStructure};
+	native.AccelerationStructureAddress = functions.GetAccelerationStructureDeviceAddress(m_rhi.GetDevice(), &addressInfo);
+	m_rhi.SetObjectName(VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR, native.AccelerationStructure, Strings::ToNarrow(structureName));
+	return {record.release()};
 }
 
 std::unique_ptr<RayTracingShaderTable> VulkanRayTracingServices::CreateRayTracingShaderTable(const RayTracingShaderTableDesc& desc)
 {
-	if (m_rhi == nullptr || m_memoryAllocator == nullptr || !m_rhi->GetRayTracingCapabilities().bSupportsRayTracingPipeline)
-	{
-		throw Diagnostics::Error("Vulkan ray-tracing shader-table creation requires complete pipeline readiness.");
-	}
-	return std::make_unique<VulkanRayTracingShaderTable>(*m_rhi, *m_memoryAllocator, desc);
+	return std::make_unique<VulkanRayTracingShaderTable>(m_rhi, m_memoryAllocator, desc);
 }

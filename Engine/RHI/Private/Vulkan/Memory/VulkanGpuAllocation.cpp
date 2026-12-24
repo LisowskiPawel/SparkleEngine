@@ -1,37 +1,27 @@
+#include <vk_mem_alloc.h>
+
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
+
+VulkanGpuMemoryBlockRecord::~VulkanGpuMemoryBlockRecord() noexcept
+{
+	if (Allocation != nullptr)
+	{
+		vmaFreeMemory(Allocator, Allocation);
+	}
+}
 
 VulkanGpuAllocationRecord::~VulkanGpuAllocationRecord() noexcept
 {
 	if (Owner != nullptr)
 	{
-		Owner->UnregisterAllocationRecord(*this);
 		Owner->DestroyAllocation(*this);
 	}
-	if (ParentMemoryBlock != nullptr && ParentMemoryBlock->AliasingResourceCount > 0)
+	if (ParentMemoryBlock != nullptr)
 	{
 		--ParentMemoryBlock->AliasingResourceCount;
 	}
-}
-
-VulkanGpuMemoryBlockRecord::~VulkanGpuMemoryBlockRecord() noexcept
-{
-	if (Owner != nullptr)
-	{
-		Owner->UnregisterMemoryBlockRecord(*this);
-		Owner->DestroyMemoryBlock(*this);
-	}
-}
-
-RhiOwnedResourceHandle MakeVulkanOwnedResourceHandle(std::unique_ptr<VulkanGpuAllocationRecord> record) noexcept
-{
-	return RhiOwnedResourceHandle{record.release()};
-}
-
-std::unique_ptr<VulkanGpuAllocationRecord> TakeVulkanOwnedResourceHandle(RhiOwnedResourceHandle handle) noexcept
-{
-	return std::unique_ptr<VulkanGpuAllocationRecord>(static_cast<VulkanGpuAllocationRecord*>(handle.Value));
 }
 
 VulkanGpuAllocationRecord* GetVulkanGpuAllocationRecord(RhiOwnedResourceHandle handle) noexcept
@@ -41,37 +31,8 @@ VulkanGpuAllocationRecord* GetVulkanGpuAllocationRecord(RhiOwnedResourceHandle h
 
 RhiResourceHandle GetVulkanResourceHandle(const VulkanGpuAllocationRecord& record) noexcept
 {
-	switch (record.Native.ResourceKind)
-	{
-		case VulkanGpuAllocationResourceKind::Buffer:
-			return RhiResourceHandle{record.Native.Buffer};
-
-		case VulkanGpuAllocationResourceKind::Image:
-			return RhiResourceHandle{record.Native.Image};
-
-		case VulkanGpuAllocationResourceKind::Unknown:
-		default:
-			return {};
-	}
-}
-
-void SetVulkanAllocationRecordDebugName(VulkanGpuAllocationRecord& record, std::wstring_view debugName) noexcept
-{
-	record.DebugName = debugName;
-	if (record.Owner != nullptr)
-	{
-		record.Owner->SetAllocationDebugName(record, debugName);
-	}
-}
-
-RhiOwnedMemoryBlockHandle MakeVulkanOwnedMemoryBlockHandle(std::unique_ptr<VulkanGpuMemoryBlockRecord> record) noexcept
-{
-	return RhiOwnedMemoryBlockHandle{record.release()};
-}
-
-std::unique_ptr<VulkanGpuMemoryBlockRecord> TakeVulkanOwnedMemoryBlockHandle(RhiOwnedMemoryBlockHandle handle) noexcept
-{
-	return std::unique_ptr<VulkanGpuMemoryBlockRecord>(static_cast<VulkanGpuMemoryBlockRecord*>(handle.Value));
+	const auto& native = record.Native;
+	return native.ResourceKind == VulkanGpuAllocationResourceKind::Buffer ? RhiResourceHandle{native.Buffer} : RhiResourceHandle{native.Image};
 }
 
 VulkanGpuMemoryBlockRecord* GetVulkanGpuMemoryBlockRecord(RhiOwnedMemoryBlockHandle handle) noexcept

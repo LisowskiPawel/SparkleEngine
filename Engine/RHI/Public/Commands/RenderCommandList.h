@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Core/RhiBackendApi.h"
+#include "RhiCommandRecordingLease.h"
 #include "RhiQueue.h"
 #include "../Descriptors/RhiDescriptorHandles.h"
 #include "../Diagnostics/RhiDiagnostics.h"
@@ -55,7 +56,11 @@ public:
 	RenderCommandList& operator=(RenderCommandList&&) = delete;
 
 	virtual ERhiBackendApi GetBackendApi() const noexcept = 0;
-	virtual ERhiQueueType GetQueueType() const noexcept = 0;
+
+	ERhiQueueType GetQueueType() const noexcept { return m_queueType; }
+
+	bool IsCoordinatorRecording() const noexcept { return m_recordingOwner == RhiCommandRecordingOwner::Coordinator; }
+
 	void TrackResource(RhiResourceHandle resource);
 
 	bool TracksResource(RhiResourceHandle resource) const noexcept;
@@ -84,11 +89,11 @@ public:
 	virtual void SetScissorRect(const RhiRect& rect) noexcept = 0;
 
 	virtual void DrawIndexedInstanced(
-	    std::uint32_t indexCountPerInstance,
-	    std::uint32_t instanceCount,
-	    std::uint32_t startIndexLocation,
-	    std::int32_t baseVertexLocation,
-	    std::uint32_t startInstanceLocation) noexcept = 0;
+		std::uint32_t indexCountPerInstance,
+		std::uint32_t instanceCount,
+		std::uint32_t startIndexLocation,
+		std::int32_t baseVertexLocation,
+		std::uint32_t startInstanceLocation) noexcept = 0;
 
 	virtual void DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept = 0;
 	virtual void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept = 0;
@@ -96,11 +101,11 @@ public:
 	virtual void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept = 0;
 
 	virtual void BuildTlas(
-	    RhiResourceHandle instances,
-	    std::uint32_t instanceCount,
-	    RhiResourceHandle scratch,
-	    RhiResourceHandle destination,
-	    ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept = 0;
+		RhiResourceHandle instances,
+		std::uint32_t instanceCount,
+		RhiResourceHandle scratch,
+		RhiResourceHandle destination,
+		ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept = 0;
 
 	virtual void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept = 0;
 	virtual void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept = 0;
@@ -108,11 +113,15 @@ public:
 	virtual void UnorderedAccessBarrier(RhiResourceHandle resource) noexcept = 0;
 
 protected:
-	RenderCommandList() noexcept = default;
+	explicit RenderCommandList(ERhiQueueType queueType) noexcept;
 
 	virtual RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept = 0;
 
+	const ERhiQueueType m_queueType;
+
 private:
+	friend class CommandRecordingContext;
+
 	struct ResourceUse final
 	{
 		RhiResourceHandle Resource;
@@ -120,4 +129,5 @@ private:
 	};
 
 	std::vector<ResourceUse> m_trackedResources;
+	RhiCommandRecordingOwner m_recordingOwner = RhiCommandRecordingOwner::Coordinator;
 };

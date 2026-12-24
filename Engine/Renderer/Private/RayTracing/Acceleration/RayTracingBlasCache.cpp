@@ -23,8 +23,8 @@ bool RayTracingBlasCache::BlasHandle::IsValid() const noexcept
 }
 
 RayTracingBlasCache::RayTracingBlasCache(RenderHardwareInterface& renderHardwareInterface, const GpuMeshCache& meshes) noexcept :
-    m_renderHardwareInterface(renderHardwareInterface),
-    m_meshes(meshes)
+	m_renderHardwareInterface(renderHardwareInterface),
+	m_meshes(meshes)
 {
 }
 
@@ -42,11 +42,11 @@ void RayTracingBlasCache::BeginFrame() noexcept
 }
 
 RayTracingBlasCache::BlasHandle RayTracingBlasCache::EnsureBlas(
-    RenderCommandList& commandList,
-    const PreparedRenderScene& preparedScene,
-    const MeshDraw& draw,
-    std::uint32_t gpuSceneSlot,
-    PassExecutionDiagnostics* diagnostics) noexcept
+	RenderCommandList& commandList,
+	const PreparedRenderScene& preparedScene,
+	const MeshDraw& draw,
+	std::uint32_t gpuSceneSlot,
+	PassExecutionDiagnostics* diagnostics) noexcept
 {
 	const GpuMesh* mesh = m_meshes.Resolve(draw.Geometry.Mesh);
 	if (!mesh || !mesh->IsValid())
@@ -155,7 +155,7 @@ void RayTracingBlasCache::ReplaceDynamicVertexBuffer(std::span<const DirectX::XM
 	RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
 	const RhiBufferResourceDesc desc{.SizeInBytes = positions.size_bytes(), .StrideInBytes = sizeof(DirectX::XMFLOAT3), .Kind = RhiBufferKind::Vertex, .bAllowRayTracingBuildInput = true};
 
-	entry.dynamicVertexBuffer = resources.CreateHostUploadBuffer(desc, positions.data(), RhiMemoryCategory::Mesh, L"RayTracingSkinnedBlasVertices");
+	entry.dynamicVertexBuffer = resources.CreateHostUploadBuffer(desc, positions.data(), L"RayTracingSkinnedBlasVertices");
 	if (!entry.dynamicVertexBuffer)
 	{
 		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "Skinned BLAS dynamic vertex-buffer allocation failed.");

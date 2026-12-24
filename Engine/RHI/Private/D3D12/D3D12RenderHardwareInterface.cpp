@@ -23,11 +23,11 @@
 #include <utility>
 
 D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
-    D3D12Rhi& rhi,
-    D3D12GpuMemoryAllocator& memoryAllocator,
-    D3D12DescriptorHeapManager& descriptorHeapManager,
-    D3D12SwapChain& swapChain) noexcept :
-    m_rhi(&rhi)
+	D3D12Rhi& rhi,
+	D3D12GpuMemoryAllocator& memoryAllocator,
+	D3D12DescriptorHeapManager& descriptorHeapManager,
+	D3D12SwapChain& swapChain) noexcept :
+	m_rhi(&rhi)
 {
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<D3D12Rhi, D3D12Pipeline, D3D12RayTracingPipeline, CompileD3D12BindingLayout>>(rhi);
 	auto descriptors = std::make_unique<D3D12DescriptorService>(rhi, descriptorHeapManager, m_capabilities);
@@ -52,7 +52,7 @@ D3D12RenderHardwareInterface::~D3D12RenderHardwareInterface() noexcept = default
 
 RhiRecordingResourceLifetime* D3D12RenderHardwareInterface::BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept
 {
-	return static_cast<D3D12ResourceService&>(GetResourceService()).BeginResourceTracking(resource, bCoordinatorRecording);
+	return m_rhi->GetMemoryAllocator().RetainRecordingResource(resource, bCoordinatorRecording);
 }
 
 std::uint32_t D3D12RenderHardwareInterface::GetCurrentFrameIndex() const noexcept

@@ -1,24 +1,20 @@
 #pragma once
 
 #include "Commands/RenderCommandList.h"
-#include "Commands/RhiCommandRecordingLease.h"
 #include "Vulkan/Diagnostics/VulkanDebugEvents.h"
 #include "Vulkan/Memory/VulkanRecordingResource.h"
 #include "Vulkan/VulkanIncludes.h"
 #include "RHI/Public/Bindings/RenderBindingLayout.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-  #include "Diagnostics/GpuCrash/GpuCrashMarkers.h"
+#include "Diagnostics/GpuCrash/GpuCrashMarkers.h"
 #endif
 
-#include <array>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 class VulkanGpuMemoryAllocator;
-class VulkanCommandRecordingContext;
 class VulkanDescriptorAllocator;
 class VulkanDescriptorService;
 class VulkanRecordingDescriptorPool;
@@ -30,18 +26,21 @@ struct VulkanResourceStateMapping;
 class VulkanRenderCommandList final : public RenderCommandList
 {
 public:
-	VulkanRenderCommandList();
+	VulkanRenderCommandList(
+		const VulkanRhi& rhi,
+		const VulkanGpuMemoryAllocator& memoryAllocator,
+		const VulkanDescriptorService& descriptorService,
+		VulkanDescriptorAllocator& descriptorAllocator,
+		VulkanRecordingDescriptorPool& descriptorPool,
+		VulkanRecordingUploadPage& uploadPage,
+		VkCommandBuffer commandBuffer,
+		ERhiQueueType queueType);
 	~VulkanRenderCommandList() noexcept override;
 
 	ERhiBackendApi GetBackendApi() const noexcept override;
 
-	ERhiQueueType GetQueueType() const noexcept override { return m_queueType; }
-
 	VkCommandBuffer GetVulkanCommandBuffer() const noexcept { return m_commandBuffer; }
 
-	bool IsRecording() const noexcept { return m_bIsRecording; }
-
-	bool IsCoordinatorRecording() const noexcept;
 	NativeGraphicsCommandListHandle GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept override;
 	bool SupportsDiagnosticScopes() const noexcept override;
 	void BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept override;
@@ -63,25 +62,23 @@ public:
 	void SetViewport(const RhiViewport& viewport) noexcept override;
 	void SetScissorRect(const RhiRect& rect) noexcept override;
 	void DrawIndexedInstanced(
-	    std::uint32_t indexCountPerInstance,
-	    std::uint32_t instanceCount,
-	    std::uint32_t startIndexLocation,
-	    std::int32_t baseVertexLocation,
-	    std::uint32_t startInstanceLocation) noexcept override;
+		std::uint32_t indexCountPerInstance,
+		std::uint32_t instanceCount,
+		std::uint32_t startIndexLocation,
+		std::int32_t baseVertexLocation,
+		std::uint32_t startInstanceLocation) noexcept override;
 	void DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept override;
 	void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept override;
 	void TraceRays(const TraceRaysDesc& desc) noexcept override;
 	void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept override;
 	void BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept
-	    override;
+	override;
 	void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept override;
 	void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept override;
 	void TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept override;
 	void UnorderedAccessBarrier(RhiResourceHandle resource) noexcept override;
 
 private:
-	friend class VulkanCommandRecordingContext;
-
 	struct ShaderBindingState final
 	{
 		const VulkanBindingLayout* Layout = nullptr;
@@ -90,64 +87,49 @@ private:
 		bool bPending = false;
 	};
 
-	void SetRhi(const VulkanRhi* rhi) noexcept { m_rhi = rhi; }
+	struct BindingTarget final
+	{
+		const CompiledBinding* Binding = nullptr;
+		VkDescriptorSet DescriptorSet = VK_NULL_HANDLE;
+	};
 
-	void SetMemoryAllocator(const VulkanGpuMemoryAllocator* memoryAllocator) noexcept { m_memoryAllocator = memoryAllocator; }
-
-	void SetDescriptorService(const VulkanDescriptorService* descriptorService) noexcept { m_descriptorService = descriptorService; }
-
-	void SetDescriptorAllocator(VulkanDescriptorAllocator* descriptorAllocator) noexcept { m_descriptorAllocator = descriptorAllocator; }
-
-	void SetRecordingDescriptorPool(VulkanRecordingDescriptorPool* descriptorPool) noexcept { m_recordingDescriptorPool = descriptorPool; }
-
-	void SetRecordingUploadPage(VulkanRecordingUploadPage* uploadPage) noexcept { m_recordingUploadPage = uploadPage; }
-
-	void SetRecording(bool bRecording) noexcept { m_bIsRecording = bRecording; }
-
-	void SetRecordingOwner(RhiCommandRecordingOwner owner) noexcept { m_recordingOwner = owner; }
-
-	void SetQueueType(ERhiQueueType queueType) noexcept { m_queueType = queueType; }
-
-	void CloseOpenRendering() noexcept;
-	void SetNativeCommandBuffer(VkCommandBuffer commandBuffer, const VulkanDebugEventFunctions& debugEvents) noexcept;
 	RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept override;
 
 	static const CompiledBinding* FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept;
 	VkBuffer ResolveVertexInputBuffer(RhiResourceHandle resource) const noexcept;
 	bool ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
-	void RecordBufferTransition(const VulkanRecordingResource& resource, const VulkanResourceStateMapping& sourceState, const VulkanResourceStateMapping& destinationState) noexcept;
-	void RecordImageTransition(const VulkanRecordingResource& resource, const VulkanResourceStateMapping& sourceState, const VulkanResourceStateMapping& destinationState) noexcept;
+	VulkanRecordingResource PrepareResource(RhiResourceHandle resource) noexcept;
+	VkPipelineStageFlags2 GetShaderStages() const noexcept;
+	void BuildAccelerationStructure(
+		const VkAccelerationStructureGeometryKHR& geometry,
+		std::uint32_t primitiveCount,
+		VkAccelerationStructureTypeKHR type,
+		ERhiTlasBuildMode mode,
+		RhiResourceHandle scratch,
+		RhiResourceHandle destination) noexcept;
 	VkDeviceAddress ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes = 0) const noexcept;
-	void WriteAccelerationStructureBinding(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiResourceHandle resource) noexcept;
-	void EndDynamicRenderingIfNeeded() noexcept;
-	static VkDescriptorSet GetWritableDescriptorSet(const ShaderBindingState& state, std::uint32_t setIndex) noexcept;
+	BindingTarget ResolveBindingTarget(ERhiBindPoint bindPoint, std::uint32_t bindingIndex) noexcept;
 	ShaderBindingState& GetShaderBindingState(ERhiBindPoint bindPoint) noexcept;
 	static void ResetShaderBindingState(ShaderBindingState& state) noexcept;
 	void FlushShaderDescriptorSets(VkPipelineBindPoint bindPoint, ShaderBindingState& state) noexcept;
-	void FlushGraphicsDescriptorSets() noexcept;
-	void FlushComputeDescriptorSets() noexcept;
-	void FlushRayTracingDescriptorSets() noexcept;
 
 	static constexpr std::uint32_t MaxRenderTargets = 8;
 
-	const VulkanRhi* m_rhi = nullptr;
-	const VulkanGpuMemoryAllocator* m_memoryAllocator = nullptr;
-	const VulkanDescriptorService* m_descriptorService = nullptr;
-	VulkanDescriptorAllocator* m_descriptorAllocator = nullptr;
-	VulkanRecordingDescriptorPool* m_recordingDescriptorPool = nullptr;
-	VulkanRecordingUploadPage* m_recordingUploadPage = nullptr;
-	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
-	VkCommandBuffer m_commandBuffer = VK_NULL_HANDLE;
+	const VulkanRhi& m_rhi;
+	const VulkanGpuMemoryAllocator& m_memoryAllocator;
+	const VulkanDescriptorService& m_descriptorService;
+	VulkanDescriptorAllocator& m_descriptorAllocator;
+	VulkanRecordingDescriptorPool& m_recordingDescriptorPool;
+	VulkanRecordingUploadPage& m_recordingUploadPage;
+	const VkCommandBuffer m_commandBuffer;
 	ShaderBindingState m_graphicsBindings;
 	ShaderBindingState m_computeBindings;
 	ShaderBindingState m_rayTracingBindings;
 	const RayTracingPipeline* m_boundRayTracingPipeline = nullptr;
-	VulkanDebugEventFunctions m_debugEvents = {};
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	const VulkanDebugEventFunctions& m_debugEvents;
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	GpuCrashScopes m_gpuCrashScopes;
-#endif
+	#endif
 	VkRect2D m_scissorRect = {};
 	bool m_bDynamicRenderingActive = false;
-	bool m_bIsRecording = false;
-	RhiCommandRecordingOwner m_recordingOwner = RhiCommandRecordingOwner::Coordinator;
 };

@@ -8,23 +8,13 @@
 #include "Vulkan/VulkanTypeConversions.h"
 
 VulkanResourceService::VulkanResourceService(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
-    m_rhi(rhi),
-    m_memoryAllocator(memoryAllocator),
-    m_capabilities(capabilities)
+	m_rhi(rhi),
+	m_memoryAllocator(memoryAllocator),
+	m_capabilities(capabilities)
 {
 }
 
-VulkanResourceService::~VulkanResourceService() noexcept
-{
-	FlushDeferredResourceReleases();
-}
-
-RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(
-    const RhiTextureResourceDesc& desc,
-    ResourceState initialState,
-    RhiMemoryCategory category,
-    RhiMemoryResidencyClass residencyClass,
-    std::wstring_view debugName)
+RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(const RhiTextureResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
 	(void) initialState;
 	if (!RhiContract::IsTextureResourceDescUsable(m_capabilities, desc))
@@ -33,16 +23,10 @@ RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(
 	}
 
 	const VkImageCreateInfo imageCreateInfo = VulkanTypeConversions::BuildTextureCreateInfo(desc);
-	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator.CreateImage(imageCreateInfo, category, residencyClass, debugName);
-	return MakeVulkanOwnedResourceHandle(std::move(record));
+	return {m_memoryAllocator.CreateImage(imageCreateInfo, {.ResidencyClass = residencyClass}, debugName).release()};
 }
 
-RhiOwnedResourceHandle VulkanResourceService::CreateBufferResource(
-    const RhiBufferResourceDesc& desc,
-    ResourceState initialState,
-    RhiMemoryCategory category,
-    RhiMemoryResidencyClass residencyClass,
-    std::wstring_view debugName)
+RhiOwnedResourceHandle VulkanResourceService::CreateBufferResource(const RhiBufferResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
 	(void) initialState;
 	if (desc.SizeInBytes == 0)
@@ -51,8 +35,7 @@ RhiOwnedResourceHandle VulkanResourceService::CreateBufferResource(
 	}
 
 	const VkBufferCreateInfo bufferCreateInfo = VulkanTypeConversions::BuildBufferCreateInfo(desc);
-	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator.CreateBuffer(bufferCreateInfo, category, residencyClass, debugName);
-	return MakeVulkanOwnedResourceHandle(std::move(record));
+	return {m_memoryAllocator.CreateBuffer(bufferCreateInfo, {.ResidencyClass = residencyClass}, debugName).release()};
 }
 
 bool VulkanResourceService::WriteBufferResource(RhiOwnedResourceHandle resource, std::size_t destinationOffsetInBytes, const void* data, std::size_t sizeInBytes) noexcept
@@ -63,7 +46,7 @@ bool VulkanResourceService::WriteBufferResource(RhiOwnedResourceHandle resource,
 
 void VulkanResourceService::ReleaseOwnedResource(RhiOwnedResourceHandle resource) noexcept
 {
-	std::unique_ptr<VulkanGpuAllocationRecord> record = TakeVulkanOwnedResourceHandle(resource);
+	std::unique_ptr<VulkanGpuAllocationRecord> record(GetVulkanGpuAllocationRecord(resource));
 	if (record == nullptr)
 	{
 		return;
@@ -71,11 +54,6 @@ void VulkanResourceService::ReleaseOwnedResource(RhiOwnedResourceHandle resource
 
 	m_memoryAllocator.QueueDestroyResource(std::move(record));
 	DrainCompletedResourceReleases();
-}
-
-void VulkanResourceService::FlushDeferredResourceReleases() noexcept
-{
-	m_memoryAllocator.FlushPendingReleases();
 }
 
 void VulkanResourceService::DrainCompletedResourceReleases() noexcept
@@ -131,13 +109,13 @@ RhiOwnedMemoryBlockHandle VulkanResourceService::CreateTransientMemoryBlock(RhiT
 		return {};
 	}
 
-	std::unique_ptr<VulkanGpuMemoryBlockRecord> record = m_memoryAllocator.CreateTransientMemoryBlock(pool, sizeInBytes, alignment, debugName);
-	return MakeVulkanOwnedMemoryBlockHandle(std::move(record));
+	(void) pool;
+	return {m_memoryAllocator.CreateTransientMemoryBlock(sizeInBytes, alignment, debugName).release()};
 }
 
 void VulkanResourceService::ReleaseTransientMemoryBlock(RhiOwnedMemoryBlockHandle memoryBlock) noexcept
 {
-	std::unique_ptr<VulkanGpuMemoryBlockRecord> record = TakeVulkanOwnedMemoryBlockHandle(memoryBlock);
+	std::unique_ptr<VulkanGpuMemoryBlockRecord> record(GetVulkanGpuMemoryBlockRecord(memoryBlock));
 	if (record == nullptr)
 	{
 		return;
@@ -148,51 +126,38 @@ void VulkanResourceService::ReleaseTransientMemoryBlock(RhiOwnedMemoryBlockHandl
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateAliasingTextureResource(
-    RhiOwnedMemoryBlockHandle memoryBlock,
-    std::uint64_t memoryBlockOffset,
-    const RhiTransientTextureAllocationDesc& desc,
-    std::wstring_view debugName)
+	RhiOwnedMemoryBlockHandle memoryBlock,
+	std::uint64_t memoryBlockOffset,
+	const RhiTransientTextureAllocationDesc& desc,
+	std::wstring_view debugName)
 {
-	(void) desc.InitialState;
-	(void) desc.ClearValue;
-	const bool bUsableTexture = RhiContract::IsTextureResourceDescUsable(m_capabilities, desc.ResourceDesc);
-	if (!bUsableTexture)
-	{
-		return {};
-	}
-
 	VulkanGpuMemoryBlockRecord* const memoryBlockRecord = GetVulkanGpuMemoryBlockRecord(memoryBlock);
-	if (memoryBlockRecord == nullptr)
+	const bool bUsableTexture = RhiContract::IsTextureResourceDescUsable(m_capabilities, desc.ResourceDesc);
+	if (memoryBlockRecord == nullptr || !bUsableTexture)
 	{
 		return {};
 	}
 
 	const VkImageCreateInfo imageCreateInfo = VulkanTypeConversions::BuildTextureCreateInfo(desc.ResourceDesc);
-	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator.CreateAliasingImage(*memoryBlockRecord, memoryBlockOffset, imageCreateInfo, debugName);
-	return MakeVulkanOwnedResourceHandle(std::move(record));
+	const VulkanMemoryRequest request{.MemoryBlock = memoryBlockRecord, .MemoryBlockOffset = memoryBlockOffset};
+	return {m_memoryAllocator.CreateImage(imageCreateInfo, request, debugName).release()};
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateAliasingBufferResource(
-    RhiOwnedMemoryBlockHandle memoryBlock,
-    std::uint64_t memoryBlockOffset,
-    const RhiTransientBufferAllocationDesc& desc,
-    std::wstring_view debugName)
+	RhiOwnedMemoryBlockHandle memoryBlock,
+	std::uint64_t memoryBlockOffset,
+	const RhiTransientBufferAllocationDesc& desc,
+	std::wstring_view debugName)
 {
-	(void) desc.InitialState;
-	if (desc.ResourceDesc.SizeInBytes == 0)
-	{
-		return {};
-	}
-
 	VulkanGpuMemoryBlockRecord* const memoryBlockRecord = GetVulkanGpuMemoryBlockRecord(memoryBlock);
-	if (memoryBlockRecord == nullptr)
+	if (memoryBlockRecord == nullptr || desc.ResourceDesc.SizeInBytes == 0)
 	{
 		return {};
 	}
 
 	const VkBufferCreateInfo bufferCreateInfo = VulkanTypeConversions::BuildBufferCreateInfo(desc.ResourceDesc);
-	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator.CreateAliasingBuffer(*memoryBlockRecord, memoryBlockOffset, bufferCreateInfo, debugName);
-	return MakeVulkanOwnedResourceHandle(std::move(record));
+	const VulkanMemoryRequest request{.MemoryBlock = memoryBlockRecord, .MemoryBlockOffset = memoryBlockOffset};
+	return {m_memoryAllocator.CreateBuffer(bufferCreateInfo, request, debugName).release()};
 }
 
 bool VulkanResourceService::SupportsUnorderedAccess(RhiResourceHandle resource) const noexcept

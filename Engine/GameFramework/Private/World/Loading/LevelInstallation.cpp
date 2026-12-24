@@ -5,7 +5,6 @@
 #include "Assets/Translators/SceneAssetObjectTranslator.h"
 #include "Level/Loading/SceneLoadPackage.h"
 
-#include <algorithm>
 #include <utility>
 
 namespace ECS
@@ -30,16 +29,8 @@ namespace ECS
 		m_scene->Meshes.Reserve(meshCount);
 		m_meshBindings.reserve(meshCount);
 		m_meshFrame.reserve(meshCount);
-		budget.ReserveArray<SceneMeshInstanceGroupKind>(manifest.instanceGroups.size());
-		m_meshInstanceGroups.reserve(manifest.instanceGroups.size());
-		for (const auto& group : manifest.instanceGroups)
-		{
-			m_meshInstanceGroups.push_back(group.groupKind);
-		}
-		std::ranges::sort(manifest.materialVariantMappings, {}, &Assets::CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
 		AddMeshes(level, manifest, stop);
 		m_materialSources = std::move(manifest.materialAssetReferences);
-		m_variantMappings = std::move(manifest.materialVariantMappings);
 
 		budget.Reserve(manifest.cameras.size(), sizeof(WorldCameraReadData) + sizeof(Assets::CookedSceneCameraRecord));
 		const auto selectedCamera = level.sceneCamera.value_or(0);
@@ -63,14 +54,6 @@ namespace ECS
 		}
 
 		m_animationEvaluation.Prepare(m_scene->Meshes.GetComponents(), m_meshBindings, std::move(package.animations), std::move(package.skeletons), sceneIdentity);
-		budget.ReserveArray<std::string>(manifest.materialVariants.size());
-		auto names = std::make_shared<std::vector<std::string>>();
-		names->reserve(manifest.materialVariants.size());
-		for (const auto& variant : manifest.materialVariants)
-		{
-			names->emplace_back(variant.name);
-		}
-		m_scene->MaterialVariantNames = std::move(names);
 		m_scene->Sky = level.sky;
 	}
 }

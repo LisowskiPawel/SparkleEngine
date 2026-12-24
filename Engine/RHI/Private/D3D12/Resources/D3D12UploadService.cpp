@@ -43,7 +43,7 @@ bool D3D12UploadService::UploadBuffer(RenderCommandList& commandList, RhiOwnedRe
 	}
 
 	const auto stagingName = debugName.empty() ? L"BufferUpload" : debugName;
-	auto staging = m_memoryAllocator.CreateInitializedUploadBuffer(data, RhiMemoryCategory::Upload, stagingName);
+	auto staging = m_memoryAllocator.CreateInitializedUploadBuffer(data, stagingName);
 	if (!staging)
 	{
 		return false;
@@ -78,8 +78,8 @@ bool D3D12UploadService::UploadTexture(
 
 	const auto desc = CD3DX12_RESOURCE_DESC::Buffer(uploadBufferSize);
 	const auto stagingName = debugName.empty() ? L"TextureUpload" : debugName;
-	auto staging = m_memoryAllocator.CreateBuffer(desc, D3D12_RESOURCE_STATE_GENERIC_READ, RhiMemoryCategory::Upload, RhiMemoryResidencyClass::HostUpload, stagingName);
-	if (!staging || !staging->Resource)
+	auto staging = m_memoryAllocator.CreateResource(desc, D3D12_RESOURCE_STATE_GENERIC_READ, RhiMemoryResidencyClass::HostUpload, stagingName);
+	if (!staging)
 	{
 		return false;
 	}
@@ -115,5 +115,5 @@ void D3D12UploadService::FinishUpload(D3D12RenderCommandList& commandList, D3D12
 
 	commandList.TrackResource(RhiResourceHandle{destination.Resource.Get()});
 	commandList.TrackResource(RhiResourceHandle{staging->Resource.Get()});
-	m_resources.ReleaseOwnedResource(MakeD3D12OwnedResourceHandle(std::move(staging)));
+	m_resources.ReleaseOwnedResource({staging.release()});
 }

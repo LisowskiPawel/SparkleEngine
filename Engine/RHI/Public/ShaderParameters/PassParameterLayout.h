@@ -4,7 +4,6 @@
 #include "ShaderParameterSemantics.h"
 #include "../Samplers/RhiSamplerDesc.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -25,7 +24,6 @@ enum class ShaderStageVisibility : std::uint16_t
 SPARKLE_RHI_API ShaderStageVisibility operator|(ShaderStageVisibility lhs, ShaderStageVisibility rhs) noexcept;
 SPARKLE_RHI_API ShaderStageVisibility operator&(ShaderStageVisibility lhs, ShaderStageVisibility rhs) noexcept;
 SPARKLE_RHI_API ShaderStageVisibility& operator|=(ShaderStageVisibility& lhs, ShaderStageVisibility rhs) noexcept;
-SPARKLE_RHI_API bool HasAnyShaderStageVisibility(ShaderStageVisibility value, ShaderStageVisibility flags) noexcept;
 
 struct PassParameterDesc
 {
@@ -69,8 +67,6 @@ public:
 	std::size_t GetParameterCount() const noexcept { return m_parameters.size(); }
 
 	const std::vector<PassParameterDesc>& GetParameters() const noexcept { return m_parameters; }
-
-	void SetAllVisibility(ShaderStageVisibility visibility) noexcept;
 
 	const PassParameterDesc* FindParameter(std::string_view name) const noexcept;
 	bool MatchesDynamicParameters(const PassParameterLayout& other) const noexcept;

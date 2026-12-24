@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Commands/RhiQueueCapabilities.h"
 
 void RhiQueueCapabilities::Set(ERhiQueueType queue, bool bSupported, bool bIndependent) noexcept
@@ -20,11 +18,6 @@ RhiQueueCapability RhiQueueCapabilities::Get(ERhiQueueType queue) const noexcept
 bool RhiQueueCapabilities::Supports(ERhiQueueType queue) const noexcept
 {
 	return Get(queue).bSupported;
-}
-
-bool RhiQueueCapabilities::IsIndependent(ERhiQueueType queue) const noexcept
-{
-	return Get(queue).bIndependent;
 }
 
 bool RhiQueueCapabilities::SupportsIndependent(ERhiQueueType queue) const noexcept

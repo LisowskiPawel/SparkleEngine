@@ -5,7 +5,7 @@
 bool RhiContract::IsTextureResourceDescUsable(const RhiCapabilities& capabilities, const RhiTextureResourceDesc& desc) noexcept
 {
 	if (desc.Width == 0 || desc.Height == 0 || desc.MipLevels == 0 || desc.ArraySize == 0 || desc.Format == PixelFormat::Unknown
-	    || (desc.Dimension == TextureResourceDimension::TextureCube && desc.ArraySize != 6))
+		|| (desc.Dimension == TextureResourceDimension::TextureCube && desc.ArraySize != 6))
 	{
 		return false;
 	}
@@ -13,7 +13,7 @@ bool RhiContract::IsTextureResourceDescUsable(const RhiCapabilities& capabilitie
 	const RhiFormatSupport* const formatSupport = capabilities.FindFormatSupport(desc.Format);
 
 	return formatSupport != nullptr && formatSupport->bSupportsTexture && (!desc.bAllowRenderTarget || formatSupport->bSupportsRenderTarget)
-	    && (!desc.bAllowDepthStencil || formatSupport->bSupportsDepthStencil) && (!desc.bAllowUnorderedAccess || formatSupport->bSupportsUnorderedAccess);
+		&& (!desc.bAllowDepthStencil || formatSupport->bSupportsDepthStencil) && (!desc.bAllowUnorderedAccess || formatSupport->bSupportsUnorderedAccess);
 }
 
 bool RhiContract::IsResourceViewDescUsable(const RhiResourceViewDesc& desc) noexcept
@@ -44,31 +44,12 @@ bool RhiContract::IsResourceViewDescUsable(const RhiResourceViewDesc& desc) noex
 bool RhiContract::IsRayTracingGeometryDescUsable(const RhiRayTracingGeometryDesc& geometry) noexcept
 {
 	return geometry.VertexBuffer.Resource && geometry.IndexBuffer.Resource && geometry.VertexStrideInBytes >= sizeof(float) * 3u && geometry.VertexCount != 0 && geometry.IndexCount != 0
-	    && geometry.IndexCount % 3u == 0;
+		&& geometry.IndexCount % 3u == 0;
 }
 
-bool RhiContract::IsRayTracingInstanceListUsable(const RhiRayTracingInstanceDesc* instances, std::uint32_t instanceCount) noexcept
+bool RhiContract::IsRayTracingInstanceListUsable(std::span<const RhiRayTracingInstanceDesc> instances) noexcept
 {
-	if (instanceCount == 0)
-	{
-		return instances == nullptr;
-	}
-	if (instances == nullptr)
-	{
-		return false;
-	}
-
-	for (std::uint32_t index = 0; index < instanceCount; ++index)
-	{
-		const RhiRayTracingInstanceDesc& instance = instances[index];
-		if (instance.AccelerationStructure == 0 || instance.InstanceID > kRhiRayTracingMaxInstanceId || instance.InstanceMask == 0 || instance.InstanceMask > kRhiRayTracingMaxInstanceMask
-		    || instance.InstanceContributionToHitGroupIndex > kRhiRayTracingMaxInstanceContributionToHitGroupIndex)
-		{
-			return false;
-		}
-	}
-
-	return true;
+	return std::ranges::all_of(instances, [](const RhiRayTracingInstanceDesc& instance) { return instance.AccelerationStructure != 0 && instance.InstanceMask != 0; });
 }
 
 bool RhiContract::IsRayTracingBufferSizeUsable(std::uint64_t sizeInBytes, std::uint64_t alignmentInBytes) noexcept

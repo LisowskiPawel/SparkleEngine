@@ -53,15 +53,8 @@ namespace ECS
 		struct MeshFrame final
 		{
 			RenderObjectDynamicData Object;
-			MaterialHandle PublishedMaterial;
 			bool bTransformDirty = true;
 			bool bPendingUpdate = true;
-		};
-
-		struct VariantMesh final
-		{
-			std::uint32_t Slot;
-			MaterialHandle BaseMaterial;
 		};
 
 		WorldReadView::Storage& EditScene();
@@ -69,7 +62,7 @@ namespace ECS
 		void AddCamera(SceneCameraEntry&& entry, bool bActive);
 		void AddLight(SceneLightDesc&& desc);
 		void AddMeshes(const LevelDesc& level, const Assets::CookedSceneManifest& manifest, std::stop_token stop);
-		void AddMesh(WorldMeshReadData mesh, MeshInstance binding, std::uint32_t fallback, bool bHasVariants);
+		void AddMesh(WorldMeshReadData mesh, MeshInstance binding, std::uint32_t fallback);
 
 		bool ApplyCommand(SetActiveCameraCommand command);
 		bool ApplyCommand(const SetCameraDescriptionCommand& command);
@@ -77,7 +70,6 @@ namespace ECS
 		bool ApplyCommand(const SetLocalTransformCommand& command);
 		bool ApplyCommand(SetEntityVisibilityCommand command);
 		bool ApplyCommand(SetSkyEnvironmentCommand&& command);
-		bool ApplyCommand(SetMaterialVariantCommand command);
 		void UpdateCamera(const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
 		bool RunFrameRanges(enki::TaskScheduler* scheduler, float elapsed);
 		void ExtractMeshRange(std::uint32_t begin, std::uint32_t end) noexcept;
@@ -85,12 +77,9 @@ namespace ECS
 		std::vector<std::shared_ptr<const Mesh>> m_meshResources;
 		std::vector<Assets::CookedAssetId> m_materialSources;
 		RenderMaterialTable m_materials;
-		std::vector<Assets::CookedSceneMaterialVariantMappingRecord> m_variantMappings;
-		std::vector<VariantMesh> m_variantMeshes;
 		AnimationEvaluationStorage m_animationEvaluation;
 		std::vector<MeshInstance> m_meshBindings;
 		std::vector<MeshFrame> m_meshFrame;
-		std::vector<SceneMeshInstanceGroupKind> m_meshInstanceGroups;
 		std::shared_ptr<WorldReadView::Storage> m_scene = std::make_shared<WorldReadView::Storage>();
 		EntityId::Slot m_nextEntitySlot = 0;
 	};

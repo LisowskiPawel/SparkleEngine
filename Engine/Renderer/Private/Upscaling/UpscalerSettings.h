@@ -9,4 +9,3 @@ extern ConsoleVariable<EUpscalerProviderKind> CVarUpscalerProvider;
 extern ConsoleVariable<EUpscalerQualityMode> CVarUpscalerQualityMode;
 
 std::uint32_t GetUpscalerProviderSelectionKey() noexcept;
-const char* UpscalerQualityModeToString(EUpscalerQualityMode mode) noexcept;

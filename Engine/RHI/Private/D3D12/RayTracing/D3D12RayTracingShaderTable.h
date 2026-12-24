@@ -14,7 +14,7 @@ public:
 	D3D12RayTracingShaderTable(D3D12Rhi& rhi, D3D12ResourceService& resourceService, const RayTracingShaderTableDesc& desc);
 	~D3D12RayTracingShaderTable() noexcept override;
 
-	RhiResourceHandle GetResource() const noexcept override { return RhiResourceHandle{m_allocation != nullptr ? m_allocation->Resource.Get() : nullptr}; }
+	RhiResourceHandle GetResource() const noexcept override { return RhiResourceHandle{m_allocation->Resource.Get()}; }
 
 	D3D12_GPU_VIRTUAL_ADDRESS GetGpuAddress() const noexcept;
 

@@ -2,7 +2,7 @@
 
 #include "Capture/RhiCaptureFormat.h"
 #include "Vulkan/Commands/VulkanCommandQueue.h"
-#include "Vulkan/Commands/VulkanImageTransition.h"
+#include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/VulkanTypeConversions.h"
@@ -63,7 +63,7 @@ std::unique_ptr<RhiTextureReadback> VulkanTextureReadback::BeginTextureReadback(
 	pending->DeviceOwner = &m_rhi;
 	const auto byteCount = pitch * request.Height;
 	const VkBufferCreateInfo bufferInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = byteCount, .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE};
-	pending->Buffer = m_memoryAllocator.CreateBuffer(bufferInfo, RhiMemoryCategory::Readback, RhiMemoryResidencyClass::HostReadback, L"Texture capture readback");
+	pending->Buffer = m_memoryAllocator.CreateBuffer(bufferInfo, {.ResidencyClass = RhiMemoryResidencyClass::HostReadback}, L"Texture capture readback");
 	if (!pending->Buffer || !RecordReadbackCopy(*pending, request) || !SubmitReadback(*pending, request.Resource))
 	{
 		return {};
@@ -74,7 +74,11 @@ std::unique_ptr<RhiTextureReadback> VulkanTextureReadback::BeginTextureReadback(
 bool VulkanTextureReadback::RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept
 {
 	const VkDevice device = m_rhi.GetDevice();
-	const VkCommandPoolCreateInfo poolInfo{.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT, .queueFamilyIndex = m_rhi.GetGraphicsQueueFamilyIndex()};
+	const VkCommandPoolCreateInfo poolInfo{
+		.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+		.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT,
+		.queueFamilyIndex = m_rhi.GetQueueFamilyIndex(ERhiQueueType::Graphics)
+	};
 	if (vkCreateCommandPool(device, &poolInfo, nullptr, &pending.CommandPool) != VK_SUCCESS)
 	{
 		return false;
@@ -113,12 +117,8 @@ bool VulkanTextureReadback::RecordReadbackCopy(PendingReadback& pending, const R
 
 bool VulkanTextureReadback::SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept
 {
-	auto* sourceLifetime = m_memoryAllocator.RetainRecordingResource(source);
-	if (sourceLifetime == nullptr)
-	{
-		sourceLifetime = m_memoryAllocator.RetainCoordinatorRecordingResource(source);
-	}
-
+	constexpr bool bCoordinatorRecording = true;
+	auto* const sourceLifetime = m_memoryAllocator.RetainRecordingResource(source, bCoordinatorRecording);
 	const VkCommandBufferSubmitInfo commandBuffer{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = pending.CommandBuffer};
 	const VulkanQueueSubmission submission{.CommandBuffers = std::span(&commandBuffer, 1)};
 	pending.Submission = m_rhi.GetCommandQueue(ERhiQueueType::Graphics).Submit(submission);

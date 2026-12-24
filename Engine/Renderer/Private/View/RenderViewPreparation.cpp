@@ -14,12 +14,12 @@ RenderViewPreparation::RenderViewPreparation(enki::TaskScheduler* scheduler) noe
 {
 }
 
-void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, std::span<const SceneMeshInstanceGroupKind> instanceGroupKinds, RenderView& view)
+void RenderViewPreparation::Prepare(const PreparedRenderScene& preparedScene, RenderView& view)
 {
 	const auto primitives = std::span(preparedScene.primitives);
 	m_visibility.resize(primitives.size());
 	ExecuteVisibility(view.frustum, primitives);
-	m_batchBuilder.Build(primitives, m_visibility, instanceGroupKinds, view.meshBatches);
+	m_batchBuilder.Build(primitives, m_visibility, view.meshBatches);
 }
 
 void RenderViewPreparation::ExecuteVisibility(const Frustum& frustum, std::span<const PreparedRenderPrimitive> primitives)

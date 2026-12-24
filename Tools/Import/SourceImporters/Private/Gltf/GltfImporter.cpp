@@ -4,7 +4,6 @@
 #include "Gltf/Geometry/GltfGeometryImporter.h"
 #include "Gltf/GltfSceneAttachments.h"
 #include "Gltf/Materials/GltfMaterialImporter.h"
-#include "Gltf/Materials/GltfMaterialVariantImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -24,8 +23,8 @@
 
 static void ValidateRequiredExtensions(const cgltf_data& data, std::string_view path)
 {
-	static constexpr std::array<std::string_view, 7> supportedExtensions =
-		{"EXT_mesh_gpu_instancing", "KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_variants", "KHR_mesh_quantization", "KHR_texture_transform"};
+	static constexpr std::array<std::string_view, 5> supportedExtensions =
+		{"KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_mesh_quantization", "KHR_texture_transform"};
 
 	for (const std::string_view extension : std::span(data.extensions_required, data.extensions_required_count))
 	{
@@ -114,7 +113,6 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::
 	ImportGltfSceneAttachments(data, importedScene);
 	GltfMaterialImporter::ImportMaterials(data, filePath.parent_path(), importedScene);
 	GltfGeometryImporter::ImportGeometry(data, importedScene);
-	ImportGltfMaterialVariants(data, importedScene);
 	if (requiredAnimation)
 	{
 		importedScene.animation = GltfAnimationImporter::ImportRequiredAnimation(data, *requiredAnimation, importedScene);

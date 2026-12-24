@@ -5,7 +5,6 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Vulkan/Device/VulkanRhi.h"
-#include "Vulkan/Diagnostics/VulkanDebugNames.h"
 #include "Vulkan/Pipeline/VulkanRayTracingPipelineCreation.h"
 
 #include <limits>
@@ -27,7 +26,7 @@ VulkanRayTracingPipeline::VulkanRayTracingPipeline(VulkanRhi& rhi, const RayTrac
 	m_pipelineLayout.emplace(rhi, desc.GlobalBindingLayout, debugName);
 
 	m_pipeline = CreateVulkanRayTracingPipeline(rhi, desc, GetPipelineLayout(), debugName, m_groupNames);
-	VulkanDebugNames::SetObjectName(rhi.GetSetDebugUtilsObjectName(), m_device, VK_OBJECT_TYPE_PIPELINE, reinterpret_cast<std::uint64_t>(m_pipeline), debugName);
+	rhi.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
 }
 
 VulkanRayTracingPipeline::~VulkanRayTracingPipeline() noexcept

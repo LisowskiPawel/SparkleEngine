@@ -19,12 +19,6 @@ struct MeshDrawSkinning final
 	std::uint32_t JointMatrixOffset = (std::numeric_limits<std::uint32_t>::max)();
 };
 
-struct MeshDrawSourceIdentity final
-{
-	std::uint64_t MeshAssetId = 0;
-	std::uint32_t MeshGeneration = 0;
-};
-
 struct MeshDrawGeometry final
 {
 	SceneMeshKind MeshKind = SceneMeshKind::Static;
@@ -39,6 +33,5 @@ struct MeshDraw
 	MeshDrawTransform Transform;
 	std::uint32_t MaterialSlot = 0;
 	MeshDrawSkinning Skinning;
-	MeshDrawSourceIdentity Source;
 	MeshDrawGeometry Geometry;
 };

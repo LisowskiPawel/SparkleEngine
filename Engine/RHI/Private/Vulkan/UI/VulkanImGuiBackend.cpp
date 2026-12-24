@@ -17,9 +17,9 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanImGuiBackendLogger, "RHI.Vulkan.ImGui");
 
 VulkanImGuiBackend::VulkanImGuiBackend(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept :
-    m_rhi(rhi),
-    m_swapChain(swapChain),
-    m_descriptorService(descriptors)
+	m_rhi(rhi),
+	m_swapChain(swapChain),
+	m_descriptorService(descriptors)
 {
 }
 
@@ -48,21 +48,22 @@ void VulkanImGuiBackend::InitializeRendererBackend(ImGuiContext* previousContext
 
 	const VkFormat colorFormat = VulkanTypeConversions::ToVkFormat(RhiPresentationDefaults::SdrColorFormat);
 	VkPipelineRenderingCreateInfo pipelineRenderingInfo{
-	    .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
-	    .pNext = nullptr,
-	    .viewMask = 0,
-	    .colorAttachmentCount = 1,
-	    .pColorAttachmentFormats = &colorFormat,
-	    .depthAttachmentFormat = VK_FORMAT_UNDEFINED,
-	    .stencilAttachmentFormat = VK_FORMAT_UNDEFINED};
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
+		.pNext = nullptr,
+		.viewMask = 0,
+		.colorAttachmentCount = 1,
+		.pColorAttachmentFormats = &colorFormat,
+		.depthAttachmentFormat = VK_FORMAT_UNDEFINED,
+		.stencilAttachmentFormat = VK_FORMAT_UNDEFINED
+	};
 
 	ImGui_ImplVulkan_InitInfo initInfo = {};
 	initInfo.ApiVersion = m_rhi.GetAdapterInfo().ApiVersion;
 	initInfo.Instance = m_rhi.GetInstance();
 	initInfo.PhysicalDevice = m_rhi.GetPhysicalDevice();
 	initInfo.Device = m_rhi.GetDevice();
-	initInfo.QueueFamily = m_rhi.GetGraphicsQueueFamilyIndex();
-	initInfo.Queue = m_rhi.GetGraphicsQueue();
+	initInfo.QueueFamily = m_rhi.GetQueueFamilyIndex(ERhiQueueType::Graphics);
+	initInfo.Queue = m_rhi.GetQueue(ERhiQueueType::Graphics);
 	initInfo.DescriptorPoolSize = 1024;
 	initInfo.MinImageCount = backBufferCount;
 	initInfo.ImageCount = backBufferCount;
@@ -89,24 +90,25 @@ void VulkanImGuiBackend::InitializeRendererBackend(ImGuiContext* previousContext
 void VulkanImGuiBackend::CreateTextureSampler(ImGuiContext* previousContext)
 {
 	const VkSamplerCreateInfo samplerInfo{
-	    .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .magFilter = VK_FILTER_LINEAR,
-	    .minFilter = VK_FILTER_LINEAR,
-	    .mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
-	    .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-	    .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-	    .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-	    .mipLodBias = 0.0f,
-	    .anisotropyEnable = VK_FALSE,
-	    .maxAnisotropy = 1.0f,
-	    .compareEnable = VK_FALSE,
-	    .compareOp = VK_COMPARE_OP_ALWAYS,
-	    .minLod = 0.0f,
-	    .maxLod = VK_LOD_CLAMP_NONE,
-	    .borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK,
-	    .unnormalizedCoordinates = VK_FALSE};
+		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+		.pNext = nullptr,
+		.flags = 0,
+		.magFilter = VK_FILTER_LINEAR,
+		.minFilter = VK_FILTER_LINEAR,
+		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
+		.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+		.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+		.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+		.mipLodBias = 0.0f,
+		.anisotropyEnable = VK_FALSE,
+		.maxAnisotropy = 1.0f,
+		.compareEnable = VK_FALSE,
+		.compareOp = VK_COMPARE_OP_ALWAYS,
+		.minLod = 0.0f,
+		.maxLod = VK_LOD_CLAMP_NONE,
+		.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK,
+		.unnormalizedCoordinates = VK_FALSE
+	};
 
 	const VkResult samplerResult = vkCreateSampler(m_rhi.GetDevice(), &samplerInfo, nullptr, &m_imguiSampler);
 	if (!VulkanResult::Succeeded(samplerResult) || m_imguiSampler == VK_NULL_HANDLE)
@@ -150,7 +152,7 @@ void VulkanImGuiBackend::RenderDrawData(RenderCommandList& commandList, ImDrawDa
 	ImGuiContext* previousContext = ActivateImGuiContext(m_imguiContext);
 
 	VkCommandBuffer commandBuffer = static_cast<VkCommandBuffer>(
-	    commandList.GetNativeHandle(RhiNativeInteropRequest{.Consumer = ERhiNativeInteropConsumer::Presentation, .Reason = "Render ImGui draw data through Vulkan backend"}).Value);
+		commandList.GetNativeHandle(RhiNativeInteropRequest{.Consumer = ERhiNativeInteropConsumer::Presentation, .Reason = "Render ImGui draw data through Vulkan backend"}).Value);
 
 	if (commandBuffer == VK_NULL_HANDLE)
 	{

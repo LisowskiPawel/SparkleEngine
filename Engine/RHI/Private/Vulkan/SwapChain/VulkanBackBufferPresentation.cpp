@@ -4,15 +4,15 @@
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Commands/VulkanRenderCommandList.h"
-#include "Vulkan/Commands/VulkanImageTransition.h"
+#include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_backBufferPresentationLogger, "RHI.Vulkan.Interface");
 
 VulkanBackBufferPresentation::VulkanBackBufferPresentation(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept :
-    RhiPresentationService(ERhiBackendApi::Vulkan),
-    m_swapChain(&swapChain),
-    m_descriptorService(&descriptors)
+	RhiPresentationService(ERhiBackendApi::Vulkan),
+	m_swapChain(&swapChain),
+	m_descriptorService(&descriptors)
 {
 }
 
@@ -107,9 +107,11 @@ void VulkanBackBufferPresentation::TransitionCurrentBackBuffer(VkCommandBuffer c
 		return;
 	}
 
-	const ResourceState currentState = currentLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR ? ResourceState::Present
-	    : currentLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL                     ? ResourceState::RenderTarget
-	                                                                                    : ResourceState::Common;
+	const ResourceState currentState = currentLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
+		? ResourceState::Present
+		: currentLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+		? ResourceState::RenderTarget
+		: ResourceState::Common;
 
 	auto sourceState = currentLayout == VK_IMAGE_LAYOUT_UNDEFINED ? VulkanResourceStateMapping{} : VulkanTypeConversions::ToResourceStateMapping(currentState);
 	sourceState.ImageLayout = currentLayout;
