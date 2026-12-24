@@ -35,7 +35,7 @@ void DeclareStreamlineTextures(PassResourceBuilder& builder, std::span<const Str
 	for (const StreamlineTextureBinding& texture : textures)
 	{
 		const ResourceUsage usage = texture.IsOutput() ? ResourceUsage::UnorderedAccess : ResourceUsage::ShaderRead;
-		builder.DeclareUsage(texture.Texture.GetResourceHandle(), usage, texture.Name);
+		builder.DeclareUsage(texture.Texture, usage, texture.Name);
 	}
 }
 

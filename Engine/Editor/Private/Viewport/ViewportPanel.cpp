@@ -12,15 +12,15 @@
 
 #include <imgui.h>
 #if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-  #include "EditorIconAssets.h"
+#include "EditorIconAssets.h"
 #endif
 
 ViewportPanel::ViewportPanel(const EngineRenderingSettingsState& defaults, const CVarControlExecutor& variables, [[maybe_unused]] EditorExternalCaptureCommands capture) :
-    m_defaults(defaults),
-    m_variables(variables)
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-    ,
-    m_externalCapture(std::move(capture))
+	m_defaults(defaults),
+	m_variables(variables)
+	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+	,
+	m_externalCapture(std::move(capture))
 #endif
 {
 }
@@ -75,8 +75,8 @@ RenderViewCameraData ViewportPanel::UpdateCamera(const WorldReadView& world, con
 
 void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableHeight) noexcept
 {
-	const float clampedWidth = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, availableWidth);
-	const float clampedHeight = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, availableHeight);
+	const float clampedWidth = (std::max)(EditorWorkspaceLayout::MinimumViewportExtent, availableWidth);
+	const float clampedHeight = (std::max)(EditorWorkspaceLayout::MinimumViewportExtent, availableHeight);
 	const RenderViewportExtent extent{static_cast<std::uint32_t>(clampedWidth), static_cast<std::uint32_t>(clampedHeight)};
 	if (m_renderRequest.Extent != extent)
 	{
@@ -116,7 +116,7 @@ static void DrawGpuCapture(const EditorExternalCaptureCommands& commands, Editor
 }
 #endif
 
-void ViewportPanel::DrawToolbar(float width, std::string_view levelName, bool bDisableInteraction)
+void ViewportPanel::DrawToolbar(float width, std::string_view levelName, std::uint64_t displayedGeneration, bool bDisableInteraction)
 {
 	const float dpiScale = ImGui::GetStyle().FontScaleDpi;
 	if (width >= 480.0f * dpiScale)
@@ -136,9 +136,9 @@ void ViewportPanel::DrawToolbar(float width, std::string_view levelName, bool bD
 	}
 	ImGui::SameLine();
 	DrawViewportShowMenu(m_variables, bDisableInteraction, m_showError);
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	DrawGpuCapture(m_externalCapture, m_captureIcon, m_presentation.Generation, bDisableInteraction);
-#endif
+	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+	DrawGpuCapture(m_externalCapture, m_captureIcon, displayedGeneration, bDisableInteraction);
+	#endif
 
 	if (width >= 760.0f * dpiScale)
 	{
@@ -149,14 +149,34 @@ void ViewportPanel::DrawToolbar(float width, std::string_view levelName, bool bD
 	}
 }
 
-std::optional<ViewportInputBounds> ViewportPanel::DrawViewportSurface(bool bDisableInteraction)
+static void DrawViewportImage(const ViewportPresentationSnapshot& presentation, ImVec2 origin, ImVec2 available)
+{
+	if (!presentation.Texture || !presentation.Extent.IsValid())
+	{
+		ImGui::TextDisabled("Waiting for viewport output.");
+		return;
+	}
+
+	const float imageWidth = static_cast<float>(presentation.Extent.Width);
+	const float imageHeight = static_cast<float>(presentation.Extent.Height);
+	const float scale = (std::min)(available.x / imageWidth, available.y / imageHeight);
+	if (scale > 0.0f)
+	{
+		const ImVec2 size(imageWidth * scale, imageHeight * scale);
+		const ImVec2 topLeft(origin.x + (available.x - size.x) * 0.5f, origin.y + (available.y - size.y) * 0.5f);
+		ImGui::SetCursorScreenPos(topLeft);
+		ImGui::Image(static_cast<ImTextureID>(presentation.Texture.Pack()), size);
+	}
+}
+
+std::optional<ViewportInputBounds> ViewportPanel::DrawViewportSurface(const ViewportPresentationSnapshot& presentation, bool bDisableInteraction)
 {
 	const ImVec2 origin = ImGui::GetCursorScreenPos();
 	const ImVec2 surface = ImGui::GetContentRegionAvail();
 	UpdateRequestedExtent(surface.x, surface.y);
 
 	ImGui::BeginDisabled(bDisableInteraction);
-	BuildViewportImage(origin, surface);
+	DrawViewportImage(presentation, origin, surface);
 	ImGui::EndDisabled();
 	const bool bDrawable = surface.x > 0.0f && surface.y > 0.0f;
 	if (!bDrawable)
@@ -166,7 +186,12 @@ std::optional<ViewportInputBounds> ViewportPanel::DrawViewportSurface(bool bDisa
 	return ViewportInputBounds{.Left = origin.x, .Top = origin.y, .Right = origin.x + surface.x, .Bottom = origin.y + surface.y};
 }
 
-std::optional<ViewportInputBounds> ViewportPanel::Draw(const ImVec2& position, const ImVec2& size, std::string_view levelName, bool bDisableInteraction)
+std::optional<ViewportInputBounds> ViewportPanel::Draw(
+	const ImVec2& position,
+	const ImVec2& size,
+	std::string_view levelName,
+	const ViewportPresentationSnapshot& presentation,
+	bool bDisableInteraction)
 {
 	ImGui::SetNextWindowPos(position);
 	ImGui::SetNextWindowSize(size);
@@ -176,30 +201,10 @@ std::optional<ViewportInputBounds> ViewportPanel::Draw(const ImVec2& position, c
 	std::optional<ViewportInputBounds> bounds;
 	if (ImGui::Begin("Viewport", nullptr, flags))
 	{
-		DrawToolbar(size.x, levelName, bDisableInteraction);
-		bounds = DrawViewportSurface(bDisableInteraction);
+		DrawToolbar(size.x, levelName, presentation.Generation, bDisableInteraction);
+		bounds = DrawViewportSurface(presentation, bDisableInteraction);
 	}
 	ImGui::End();
 	ImGui::PopStyleVar();
 	return bounds;
-}
-
-void ViewportPanel::BuildViewportImage(ImVec2 origin, ImVec2 available)
-{
-	if (!m_presentation.Texture || !m_presentation.Extent.IsValid())
-	{
-		ImGui::TextDisabled("Waiting for viewport output.");
-		return;
-	}
-
-	const float imageWidth = static_cast<float>(m_presentation.Extent.Width);
-	const float imageHeight = static_cast<float>(m_presentation.Extent.Height);
-	const float scale = (std::min) (available.x / imageWidth, available.y / imageHeight);
-	if (scale > 0.0f)
-	{
-		const ImVec2 size(imageWidth * scale, imageHeight * scale);
-		const ImVec2 topLeft(origin.x + (available.x - size.x) * 0.5f, origin.y + (available.y - size.y) * 0.5f);
-		ImGui::SetCursorScreenPos(topLeft);
-		ImGui::Image(static_cast<ImTextureID>(m_presentation.Texture.Pack()), size);
-	}
 }

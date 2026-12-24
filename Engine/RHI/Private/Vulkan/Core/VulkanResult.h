@@ -1,15 +1,11 @@
 #pragma once
 
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <source_location>
 #include <string>
 #include <string_view>
-
-namespace Logging
-{
-	class LogCategory;
-}
 
 class VulkanResult final
 {

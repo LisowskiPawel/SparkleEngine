@@ -20,16 +20,17 @@ static RhiTextureCaptureRequest ResolveSource(const ViewportFrameProducts& produ
 		return {};
 	}
 	return {
-	    .Resource = resource,
-	    .Width = products.OutputExtent.Width,
-	    .Height = products.OutputExtent.Height,
-	    .SourceFormat = frameGraph.GetTextureFormat(texture),
-	    .SourceState = frameGraph.GetTrackedResourceState(texture.GetResourceHandle()),
-	    .FrameId = frameId};
+		.Resource = resource,
+		.Width = products.OutputExtent.Width,
+		.Height = products.OutputExtent.Height,
+		.SourceFormat = frameGraph.GetTextureFormat(texture),
+		.SourceState = frameGraph.GetTrackedResourceState(texture),
+		.FrameId = frameId
+	};
 }
 
 ViewportCaptureService::ViewportCaptureService(RenderDeviceServices& deviceServices) noexcept :
-    m_deviceServices(deviceServices)
+	m_deviceServices(deviceServices)
 {
 }
 

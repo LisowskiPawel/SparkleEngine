@@ -2,12 +2,12 @@
 
 #include "Frame/RenderFrame.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "Passes/GBuffer/SkyMotionVectorShader.h"
 #include "Passes/Lighting/Sky/Sky.h"
 #include "View/RenderView.h"
 
-void AddSkyMotionVectorPass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
+void AddSkyMotionVectorPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
 {
 	if (!CVarSkyEnabled.Get())
 	{
@@ -15,7 +15,7 @@ void AddSkyMotionVectorPass(FrameGraphBuilder& builder, const RenderFrame& frame
 	}
 	const GBufferRenderTargets& targets = resources.Transient.GBuffer;
 
-	auto& parameters = builder.AllocParameters<SkyMotionVectorCS>();
+	auto& parameters = graph.AllocParameters<SkyMotionVectorCS>();
 	parameters->GBufferDeviceZ = targets.DeviceZ;
 	parameters->GBufferMotionVector = targets.MotionVector;
 
@@ -23,5 +23,5 @@ void AddSkyMotionVectorPass(FrameGraphBuilder& builder, const RenderFrame& frame
 	parameters->ViewCamera = frame.View.cameraUniform;
 	parameters->ViewTemporal = frame.View.temporalUniform;
 
-	builder.Dispatch<SkyMotionVectorCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u), EFrameGraphQueuePreference::AsyncCompute);
+	graph.Dispatch<SkyMotionVectorCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u), ERhiQueueType::Compute);
 }

@@ -15,9 +15,24 @@
 #include <DirectXMath.h>
 #include <algorithm>
 
+// The C++ storage behind a reflected field.
+enum class ShaderParameterMemberKind : std::uint8_t
+{
+	None,
+	GraphResource,
+	DescriptorTable,
+	GpuDescriptor,
+	UniformValue,
+};
+
+// Resolves a member from its parameter struct; an unset uniform resolves to null.
+using ShaderParameterMemberAccessor = const void* (*)(const void* parameters);
+
 struct ShaderParameterStructFieldDescriptor final
 {
 	PassParameterDesc Parameter;
+	ShaderParameterMemberKind MemberKind = ShaderParameterMemberKind::None;
+	ShaderParameterMemberAccessor Member = nullptr;
 	CookedShaderResourceKind Kind = CookedShaderResourceKind::Unknown;
 	CookedShaderResourceDimension Dimension = CookedShaderResourceDimension::Unknown;
 	std::uint32_t ValueAlignmentInBytes = 0;
@@ -29,6 +44,7 @@ struct ShaderParameterValueDescriptor final
 	std::string HlslType;
 	std::uint32_t OffsetInBytes = 0;
 	std::uint32_t SizeInBytes = 0;
+	ShaderParameterMemberAccessor Member = nullptr;
 };
 
 template <typename T> constexpr const char* GetShaderParameterValueType()
@@ -99,14 +115,14 @@ public:
 
 	static ShaderParameterStructDescriptor BuildDescriptor(std::string_view name) { return ShaderParameterStructDescriptor::Build(name, MutableFields(), MutableValues()); }
 
-	template <typename T> static void AddValue(std::string_view name)
+	template <typename T> static void AddValue(std::string_view name, ShaderParameterMemberAccessor member)
 	{
 		auto& values = MutableValues();
 		if (std::ranges::any_of(values, [name](const auto& value) { return value.Name == name; }))
 		{
 			throw std::logic_error("Duplicate shader parameter value: " + std::string(name));
 		}
-		values.push_back({std::string(name), GetShaderParameterValueType<T>(), 0u, static_cast<std::uint32_t>(sizeof(T))});
+		values.push_back({std::string(name), GetShaderParameterValueType<T>(), 0u, static_cast<std::uint32_t>(sizeof(T)), member});
 	}
 
 private:

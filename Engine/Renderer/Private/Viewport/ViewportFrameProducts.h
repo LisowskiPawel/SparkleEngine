@@ -1,6 +1,6 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #include <cstdint>

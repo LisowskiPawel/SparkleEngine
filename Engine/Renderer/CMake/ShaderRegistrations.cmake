@@ -7,5 +7,3 @@ foreach (target IN ITEMS RenderShaderRegistrations CookShaderRegistrations)
     target_link_libraries(${target} PUBLIC SparkleRHI PRIVATE SparkleCore)
     target_precompile_headers(${target} PRIVATE Private/PCH.h)
 endforeach()
-
-target_compile_definitions(CookShaderRegistrations PRIVATE SPARKLE_SHADER_CONTRACTS_ONLY=1)

@@ -1,17 +1,17 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "Passes/Presentation/PresentationPolicy.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 class RendererImageProviderStack;
 struct RenderFrameGraphResources;
 struct RenderFrameGraphSettings;
 
 FrameGraphTextureHandle AddSceneUpscalingPass(
-    FrameGraphBuilder& builder,
-    const RenderFrameGraphSettings& settings,
-    SceneUpscalingMethod method,
-    FrameGraphTextureHandle inputColor,
-    RendererImageProviderStack& imageProviders,
-    const RenderFrameGraphResources& resources);
+	FrameGraph& graph,
+	const RenderFrameGraphSettings& settings,
+	SceneUpscalingMethod method,
+	FrameGraphTextureHandle inputColor,
+	RendererImageProviderStack& imageProviders,
+	const RenderFrameGraphResources& resources);

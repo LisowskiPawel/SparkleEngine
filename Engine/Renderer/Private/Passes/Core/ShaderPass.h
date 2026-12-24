@@ -1,15 +1,7 @@
 #pragma once
 
-#include "ShaderParameters/PassParameterSet.h"
-
 #include <cstdint>
 
-class RenderCommandContext;
-class RenderCommandList;
-class FrameGraphResourceCommands;
-class RenderBindingLayout;
-class RenderPipeline;
-class RayTracingPipeline;
 struct RenderViewportExtent;
 
 struct ComputeDispatchDesc
@@ -27,24 +19,3 @@ struct RayTracingDispatchDimensions final
 	std::uint32_t Height = 1;
 	std::uint32_t Depth = 1;
 };
-
-void DispatchComputeShaderPass(RenderCommandContext& commandContext, const ComputeDispatchDesc& dispatch) noexcept;
-void BindComputeShaderPass(
-	RenderCommandList& commandList,
-	const FrameGraphResourceCommands& resources,
-	const RenderBindingLayout& bindingLayout,
-	const RenderPipeline& pipeline,
-	const PassParameterSet& parameterSet) noexcept;
-
-void BindRasterShaderPass(
-	RenderCommandList& commandList,
-	const FrameGraphResourceCommands& resources,
-	const RenderBindingLayout& bindingLayout,
-	const RenderPipeline& pipeline,
-	const PassParameterSet& parameterSet) noexcept;
-void BindRayTracingShaderPass(
-	RenderCommandList& commandList,
-	const FrameGraphResourceCommands& resources,
-	const RenderBindingLayout& bindingLayout,
-	const RayTracingPipeline& pipeline,
-	const PassParameterSet& parameterSet) noexcept;

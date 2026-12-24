@@ -5,7 +5,7 @@
 #include "Passes/Visualization/GpuSceneVisualization.h"
 #include "Passes/Visualization/LightingVisualization.h"
 
-void AddSceneVisualizationPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
+void AddSceneVisualizationPasses(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
 {
 	switch (frame.View.viewMode)
 	{
@@ -18,17 +18,17 @@ void AddSceneVisualizationPasses(FrameGraphBuilder& builder, const RenderFrame& 
 		case RenderViewMode::GBufferAmbientOcclusion:
 		case RenderViewMode::GBufferSubsurfaceColor:
 		case RenderViewMode::GBufferSubsurfaceStrength:
-			AddGBufferVisualizationPass(builder, frame, sceneExtent, resources);
+			AddGBufferVisualizationPass(graph, frame, sceneExtent, resources);
 			return;
 		case RenderViewMode::DirectDiffuse:
 		case RenderViewMode::DirectSpecular:
 		case RenderViewMode::DirectSubsurface:
 		case RenderViewMode::IndirectDiffuse:
 		case RenderViewMode::IndirectSpecular:
-			AddLightingVisualizationPass(builder, frame, sceneExtent, resources);
+			AddLightingVisualizationPass(graph, frame, sceneExtent, resources);
 			return;
 		case RenderViewMode::GpuSceneInstances:
-			AddGpuSceneVisualizationPass(builder, sceneExtent, resources);
+			AddGpuSceneVisualizationPass(graph, sceneExtent, resources);
 			return;
 		case RenderViewMode::Lit:
 		case RenderViewMode::Wireframe:

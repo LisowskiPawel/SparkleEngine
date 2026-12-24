@@ -107,7 +107,7 @@ void UiFrameRenderer::TransitionViewportProduct(FrameGraph& frameGraph, FrameGra
 		return;
 	}
 
-	const FrameGraphResourceHandle resourceHandle = texture.GetResourceHandle();
+	const FrameGraphResourceHandle resourceHandle = texture;
 	const ResourceState before = frameGraph.GetTrackedResourceState(resourceHandle);
 	if (before == after)
 	{

@@ -6,7 +6,7 @@
 #include <variant>
 
 CameraInputIntentCollector::CameraInputIntentCollector(InputSystem& inputSystem) :
-    m_inputSystem(inputSystem)
+	m_inputSystem(inputSystem)
 {
 	m_inputHandle = m_inputSystem.Subscribe([this](const InputEvent& event) { OnInput(event); });
 }
@@ -20,11 +20,6 @@ CameraInputIntentCollector::~CameraInputIntentCollector() noexcept
 CameraInputIntent CameraInputIntentCollector::Collect() noexcept
 {
 	const InputState& inputState = m_inputSystem.GetState(InputLayer::Gameplay);
-	if (!inputState.IsMouseButtonDown(MouseButton::Right))
-	{
-		EndMouseLook();
-	}
-
 	const auto held = [&](Key primary, Key alternate)
 	{
 		return inputState.IsKeyDown(primary) || inputState.IsKeyDown(alternate);

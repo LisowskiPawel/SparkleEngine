@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
 #include "Viewport/ViewportContracts.h"
 
