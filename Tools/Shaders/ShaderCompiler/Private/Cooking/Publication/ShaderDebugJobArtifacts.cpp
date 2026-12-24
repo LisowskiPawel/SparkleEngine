@@ -39,34 +39,33 @@ static nlohmann::json BuildReplayManifest(
 	}
 
 	return {
-		{"shaderTypeId", Formatting::FormatHexUInt64(request.Shader.Registration.TypeId)},
-		{"shaderType", request.Shader.Registration.ShaderName},
-		{"sourcePath", request.VirtualSourcePath},
-		{"entryPoint", request.Shader.Registration.EntryPoint},
-		{"stage", GetShaderStagePrefix(request.Shader.Registration.Stage)},
-		{"target", GetShaderTargetName(request.Target)},
-		{"backend", kShaderCompilerName},
-		{"backendVersion", job.BackendVersion},
-		{"format", bDxil ? "Dxil" : "SpirV"},
-		{"sourceHash", Formatting::FormatHexUInt64(job.Source.ContentHash)},
-		{"includeClosureHash", Formatting::FormatHexUInt64(job.Source.DependencyClosureHash)},
-		{"requestHash", Formatting::FormatHexUInt64(job.RequestHash)},
-		{"compileInputHash", Formatting::FormatHexUInt64(job.InputHash)},
-		{"codeSha256", codeSha256},
-		{"compilerInputSha256", compilerInputSha256},
-		{"compilerInputPath", compilerInputPath.generic_string()},
-		{"configurationPath", argsPath.generic_string()},
-		{"compilerOutputPath", outputPath.generic_string()},
-		{"executionWorkingDirectory", Strings::ToNarrow(debug.Invocation.WorkingDirectory.generic_wstring())},
-		{"replayWorkingDirectory", "sources"},
-		{"replayCompilerOverrideRequired", true},
-		{"optimized", request.Settings.bEnableOptimizations},
-		{"symbolName", debug.SymbolName},
-		{"compilerLookupKeyKind", nullptr},
-		{"debugInformation", bDxil ? "full-pdb" : "embedded-spirv"},
-		{"sourceMapping", "unqualified"},
-		{"sources", std::move(sources)}
-	};
+	    {"shaderTypeId", Formatting::FormatHexUInt64(request.Shader.Registration.TypeId)},
+	    {"shaderType", request.Shader.Registration.ShaderName},
+	    {"sourcePath", request.VirtualSourcePath},
+	    {"entryPoint", request.Shader.Registration.EntryPoint},
+	    {"stage", GetShaderStagePrefix(request.Shader.Registration.Stage)},
+	    {"target", GetShaderTargetName(request.Target)},
+	    {"backend", kShaderCompilerName},
+	    {"backendVersion", job.BackendVersion},
+	    {"format", bDxil ? "Dxil" : "SpirV"},
+	    {"sourceHash", Formatting::FormatHexUInt64(job.Source.ContentHash)},
+	    {"includeClosureHash", Formatting::FormatHexUInt64(job.Source.DependencyClosureHash)},
+	    {"requestHash", Formatting::FormatHexUInt64(job.RequestHash)},
+	    {"compileInputHash", Formatting::FormatHexUInt64(job.InputHash)},
+	    {"codeSha256", codeSha256},
+	    {"compilerInputSha256", compilerInputSha256},
+	    {"compilerInputPath", compilerInputPath.generic_string()},
+	    {"configurationPath", argsPath.generic_string()},
+	    {"compilerOutputPath", outputPath.generic_string()},
+	    {"executionWorkingDirectory", Strings::ToNarrow(debug.Invocation.WorkingDirectory.generic_wstring())},
+	    {"replayWorkingDirectory", "sources"},
+	    {"replayCompilerOverrideRequired", true},
+	    {"optimized", request.Settings.bEnableOptimizations},
+	    {"symbolName", debug.SymbolName},
+	    {"compilerLookupKeyKind", nullptr},
+	    {"debugInformation", bDxil ? "full-pdb" : "embedded-spirv"},
+	    {"sourceMapping", "unqualified"},
+	    {"sources", std::move(sources)}};
 }
 
 std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, const ShaderCompileResult& result)
@@ -82,18 +81,12 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 
 	const auto compilerInputPath = "sources" / debug.CompilerInputPath;
 	const auto compilerInputSha256 = WriteText(compilerInputPath, job.Source.Text);
-	const std::string_view preprocessed = debug.PreprocessedSource.empty() ? job.Source.Text : debug.PreprocessedSource;
-	WriteText(bundle / "preprocessed-source.hlsl", preprocessed);
 	if (!debug.Disassembly.empty())
 	{
 		WriteText(bundle / "disassembly.txt", debug.Disassembly);
 	}
 	const auto argsPath = bundle / "compile-args.json";
 	const auto outputPath = WriteInvocation(argsPath, debug.Invocation);
-	if (debug.PreprocessingInvocation)
-	{
-		WriteInvocation(bundle / "preprocess-args.json", *debug.PreprocessingInvocation);
-	}
 	if (bDxil)
 	{
 		WriteBytes(bundle / debug.SymbolName, std::as_bytes(std::span(debug.Symbols)));

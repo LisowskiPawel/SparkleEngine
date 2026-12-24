@@ -2,19 +2,4 @@
 
 class EditorSceneSession;
 
-class SceneInspectorPanel final
-{
-public:
-	explicit SceneInspectorPanel(EditorSceneSession& scene, float widthPixels = 560.0f) noexcept;
-
-	float GetWidth() const noexcept { return m_widthPixels; }
-
-	void BuildUI(float topInsetPixels, bool bDisableInteraction);
-
-private:
-	void BuildSelectionInspector();
-	void BuildEditStatus() noexcept;
-
-	EditorSceneSession& m_scene;
-	float m_widthPixels = 560.0f;
-};
+void DrawSceneInspector(EditorSceneSession& scene, float topInsetPixels, float& widthPixels, bool bDisableInteraction);

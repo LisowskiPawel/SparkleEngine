@@ -9,59 +9,19 @@
 #include <CLI/CLI.hpp>
 
 #include <iostream>
-#include <string>
 #include <string_view>
 
-static const char* FindUnexpectedCookOption(const CLI::App& command, int argc, char** argv)
+static int ReportArgumentFailure(const CLI::App& app, const CLI::App& cook, const CLI::ParseError& failure)
 {
-	for (int index = 2; index < argc; ++index)
-	{
-		const auto* option = command.get_option_no_throw(argv[index]);
-		if (!option || option == command.get_help_ptr())
-		{
-			return argv[index];
-		}
-		index += option->get_expected_min() > 0 && index + 1 < argc;
-	}
-	return nullptr;
-}
-
-static bool TryPrintHelp(const CLI::App& app, const CLI::App& cook, int argc, char** argv)
-{
-	if (argc < 2)
-	{
-		return false;
-	}
-
-	const bool bTopLevelHelp = app.get_help_ptr()->check_name(argv[1]) || std::string_view(argv[1]) == "/?";
-	if (bTopLevelHelp)
-	{
-		std::cout << app.help("", CLI::AppFormatMode::All);
-		return true;
-	}
-	const bool bCookHelp = argc == 3 && cook.check_name(argv[1]);
-	if (bCookHelp && cook.get_help_ptr()->check_name(argv[2]))
-	{
-		std::cout << cook.help(app.get_name());
-		return true;
-	}
-	return false;
-}
-
-static void PrintArgumentFailure(const CLI::App& app, const CLI::App& cook, const CLI::ParseError& failure)
-{
-	const char* reason = failure.what();
 	if (cook.parsed())
 	{
-		ToolConsole::Error(reason);
-		return;
+		ToolConsole::Error(failure.what());
 	}
-
-	std::cerr << "ShaderCompiler: " << reason << '\n';
-	if (app.get_subcommands().empty())
+	else
 	{
-		std::cerr << app.help();
+		std::cerr << "ShaderCompiler: " << failure.what() << '\n' << app.help();
 	}
+	return kExitCodeUsage;
 }
 
 int RunShaderCompiler(int argc, char** argv)
@@ -70,39 +30,32 @@ int RunShaderCompiler(int argc, char** argv)
 	app.set_help_flag("-h,--help", "Show help and exit; top level also accepts /?.");
 	app.require_subcommand(1, 1);
 	ShaderCookSettings settings;
-	CLI::App* cook = app.add_subcommand("cook", "Compile typed shader registrations into GlobalShaderMap.smap and CookedShaderLibrary.slib.");
-	ConfigureShaderCookOptions(*cook, settings);
+	CLI::App& cook = *app.add_subcommand("cook", "Compile typed shader registrations into GlobalShaderMap.smap and CookedShaderLibrary.slib.");
+	ConfigureShaderCookOptions(cook, settings);
 
-	cook->subcommand_fallthrough(false);
-
-	const bool bHelpPrinted = TryPrintHelp(app, *cook, argc, argv);
-	if (bHelpPrinted)
+	const bool bWindowsHelp = argc > 1 && std::string_view(argv[1]) == "/?";
+	if (bWindowsHelp)
 	{
+		std::cout << app.help("", CLI::AppFormatMode::All);
 		return kExitCodeSuccess;
-	}
-
-	if (argc > 1)
-	{
-		if (!cook->check_name(argv[1]))
-		{
-			std::cerr << "ShaderCompiler: Unrecognized command '" << argv[1] << "'\n" << app.help();
-			return kExitCodeUsage;
-		}
-		if (const auto* option = FindUnexpectedCookOption(*cook, argc, argv))
-		{
-			ToolConsole::Error("Unrecognized cook option '" + std::string(option) + "'.");
-			return kExitCodeUsage;
-		}
 	}
 
 	try
 	{
 		app.parse(argc, argv);
 	}
+	catch (const CLI::CallForHelp& help)
+	{
+		if (!cook.parsed())
+		{
+			std::cout << app.help("", CLI::AppFormatMode::All);
+			return kExitCodeSuccess;
+		}
+		return app.exit(help);
+	}
 	catch (const CLI::ParseError& failure)
 	{
-		PrintArgumentFailure(app, *cook, failure);
-		return kExitCodeUsage;
+		return ReportArgumentFailure(app, cook, failure);
 	}
 	return CookShaders(settings);
 }

@@ -12,12 +12,6 @@
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 
-SceneOutlinerPanel::SceneOutlinerPanel(EditorSceneSession& scene, float widthPixels) noexcept :
-	m_scene(scene),
-	m_widthPixels(widthPixels)
-{
-}
-
 void SceneOutlinerPanel::BuildToolbar()
 {
 	ImGui::SetNextItemWidth(-FLT_MIN);
@@ -114,9 +108,9 @@ void SceneOutlinerPanel::BuildSceneRows()
 	ImGui::EndChild();
 }
 
-void SceneOutlinerPanel::BuildUI(float topInsetPixels, bool bDisableInteraction)
+void SceneOutlinerPanel::BuildUI(float topInsetPixels, float& widthPixels, bool bDisableInteraction)
 {
-	EditorWorkspaceLayout::BeginScenePanel("Scene Outliner", EditorWorkspaceLayout::ScenePanelSide::Left, topInsetPixels, m_widthPixels);
+	EditorWorkspaceLayout::BeginScenePanel("Scene Outliner", EditorWorkspaceLayout::ScenePanelSide::Left, topInsetPixels, widthPixels);
 	ImGui::SeparatorText("Scene Outliner");
 
 	if (!m_scene.GetWorld().IsValid())

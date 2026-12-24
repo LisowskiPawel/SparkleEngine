@@ -2,6 +2,7 @@
 
 #include "../Formats/PixelFormat.h"
 #include "../Interop/ResourceState.h"
+#include "RhiResourceHandles.h"
 #include "TextureTypes.h"
 
 #include <array>
@@ -33,14 +34,14 @@ enum class RhiBufferKind : std::uint8_t
 
 struct RhiVertexBufferView
 {
-	RhiGpuVirtualAddress BufferLocation = 0;
+	RhiResourceHandle Resource;
 	std::uint32_t SizeInBytes = 0;
 	std::uint32_t StrideInBytes = 0;
 };
 
 struct RhiIndexBufferView
 {
-	RhiGpuVirtualAddress BufferLocation = 0;
+	RhiResourceHandle Resource;
 	std::uint32_t SizeInBytes = 0;
 	RhiIndexFormat Format = RhiIndexFormat::UInt32;
 };

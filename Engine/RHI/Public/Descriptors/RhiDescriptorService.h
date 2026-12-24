@@ -8,12 +8,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 
 class RenderCommandList;
 class RenderDeviceServices;
 class RhiInteropService;
 enum class ResourceState : std::uint8_t;
 struct NativeTextureViewInfo;
+struct RhiCapabilities;
 
 class SPARKLE_RHI_API RhiDescriptorService
 {
@@ -24,22 +26,24 @@ public:
 	RhiDescriptorService(RhiDescriptorService&&) = delete;
 	RhiDescriptorService& operator=(RhiDescriptorService&&) = delete;
 
-	virtual std::unique_ptr<RenderBindingSet> CreateBindingSet(const RenderBindingSetDesc& desc) = 0;
+	std::unique_ptr<RenderBindingSet> CreateBindingSet(std::span<const RhiResourceViewHandle> views);
 	virtual void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept = 0;
-	virtual RhiDescriptorTableHandle AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount) = 0;
-	virtual void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept = 0;
 	virtual RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc) = 0;
-	virtual bool WriteResourceView(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiResourceViewHandle view) noexcept = 0;
 	virtual void ReleaseResourceView(RhiResourceViewHandle view) noexcept = 0;
 	virtual RhiCpuDescriptorHandle GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept = 0;
 	virtual RhiGpuDescriptorHandle GetResourceViewGpuHandle(RhiResourceViewHandle view) const noexcept = 0;
 
 protected:
-	RhiDescriptorService() noexcept = default;
+	explicit RhiDescriptorService(const RhiCapabilities& capabilities) noexcept;
 
 private:
 	friend class RenderDeviceServices;
+	friend class RenderBindingSet;
+	virtual RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views) = 0;
+	virtual void ReleaseDescriptorTable(RhiDescriptorTableHandle table) noexcept = 0;
 	friend class RhiInteropService;
 	virtual void BeginFrame(std::uint32_t frameIndex) noexcept = 0;
 	virtual NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept = 0;
+
+	const RhiCapabilities& m_capabilities;
 };

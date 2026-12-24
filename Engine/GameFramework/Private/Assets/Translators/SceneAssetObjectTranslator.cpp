@@ -8,11 +8,10 @@ namespace Assets
 	static SceneLightPayload BuildPayload(const CookedSceneLightRecord& light)
 	{
 		const PunctualLightFalloff falloff{
-			.luminousIntensity = light.luminousIntensity,
-			.range = light.range,
-			.radius = light.radius,
-			.distanceAttenuationCoefficients = light.distanceAttenuationCoefficients
-		};
+		    .luminousIntensity = light.luminousIntensity,
+		    .range = light.range,
+		    .radius = light.radius,
+		    .distanceAttenuationCoefficients = light.distanceAttenuationCoefficients};
 		switch (light.kind)
 		{
 			case SceneLightKind::Directional:
@@ -40,15 +39,13 @@ namespace Assets
 		const DirectX::XMFLOAT3 rotationEuler = cameraTransform.GetRotationEuler();
 
 		return {
-			.name = cameraRecord.name,
-			.desc = {
-				.position = cameraTransform.GetTranslation(),
-				.yawRadians = rotationEuler.y,
-				.pitchRadians = rotationEuler.x,
-				.fovYDegrees = DirectX::XMConvertToDegrees(cameraRecord.fovYRadians),
-				.nearZ = cameraRecord.nearZ,
-				.farZ = cameraRecord.farZ
-			}
-		};
+		    .name = cameraRecord.name,
+		    .desc = {
+		        .position = cameraTransform.GetTranslation(),
+		        .yawRadians = rotationEuler.y,
+		        .pitchRadians = rotationEuler.x,
+		        .fovYDegrees = DirectX::XMConvertToDegrees(cameraRecord.fovYRadians),
+		        .nearZ = cameraRecord.nearZ,
+		        .farZ = cameraRecord.farZ}};
 	}
 }

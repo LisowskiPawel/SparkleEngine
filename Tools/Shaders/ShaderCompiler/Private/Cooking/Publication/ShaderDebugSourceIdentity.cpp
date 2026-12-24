@@ -6,6 +6,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/ExecutablePaths.h"
 #include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Hash/Sha256Hash.h"
 #include "Core/Public/Json/JsonInputAdmission.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -137,7 +138,7 @@ try
 		{
 			throw Diagnostics::Error("Source receipt repeats a path.");
 		}
-		const bool bChanged = expected ? HashFile(source) != *expected : std::filesystem::exists(source);
+		const bool bChanged = expected ? Hash::Sha256Hex(source) != *expected : std::filesystem::exists(source);
 		if (bChanged)
 		{
 			throw Diagnostics::Error("Source changed since the diagnostic compiler build; rebuild the candidate.");

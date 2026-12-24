@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -37,27 +36,19 @@ static std::string ValidateCompileCountSyntax(std::string& value)
 	return value.find_first_not_of("0123456789") == std::string::npos ? std::string{} : "requires an unsigned decimal count";
 }
 
-static void ValidateShaderCookSelection(const ShaderCookSettings& settings)
-{
-	if (!settings.shaderId.empty() && !settings.changedVirtualPaths.empty())
-	{
-		throw CLI::ValidationError("Use one selection: --shader-id or one or more --changed paths");
-	}
-}
-
 void ConfigureShaderCookOptions(CLI::App& cook, ShaderCookSettings& settings)
 {
 	cook.set_help_flag("-h,--help", "Show cook options and exit.");
-	cook.final_callback(std::bind_front(ValidateShaderCookSelection, std::cref(settings)));
 	cook.option_defaults()->take_last();
 	cook.option_defaults()->group("Selection");
-	cook.add_option("--shader-id", settings.shaderId, "Cook one registered shader entry by shader ID; excludes --changed.");
+	auto* shaderId = cook.add_option("--shader-id", settings.shaderId, "Cook one registered shader entry by shader ID; excludes --changed.");
 
 	cook.add_option_function<std::string>(
 	        "--changed",
 	        [&settings](const std::string& path) { settings.changedVirtualPaths.push_back(path); },
 	        "Cook shader types affected by a changed virtual source; repeat for each path.")
-	    ->check(CLI::Validator(ValidateChangedPath, "VIRTUAL-PATH"));
+	    ->check(CLI::Validator(ValidateChangedPath, "VIRTUAL-PATH"))
+	    ->excludes(shaderId);
 
 	cook.option_defaults()->group("Cook options");
 	std::vector<std::string_view> defaultTargets;

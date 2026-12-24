@@ -38,7 +38,7 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 	std::string fileError;
 	if (!Files::TryReadAllText(path, text, fileError))
 	{
-		throw Diagnostics::Error("Changed shader cooking requires valid dependency metadata. Run ShaderCompiler cook to rebuild all shaders. " + fileError);
+		throw Diagnostics::Error("Selected shader cooking requires valid dependency metadata. Run ShaderCompiler cook to rebuild all shaders. " + fileError);
 	}
 
 	std::istringstream input(std::move(text));
@@ -109,25 +109,10 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 	return manifest;
 }
 
-std::optional<ShaderDependencyManifest> ShaderDependencyManifest::ReadForUpdate(const std::filesystem::path& path)
-{
-	std::error_code errorCode;
-	const bool bExists = std::filesystem::exists(path, errorCode);
-	if (errorCode)
-	{
-		throw Diagnostics::Error(std::format("Failed to inspect shader dependency metadata '{}': {}", path.string(), errorCode.message()));
-	}
-	if (!bExists)
-	{
-		return std::nullopt;
-	}
-	return Read(path);
-}
-
 void ShaderDependencyManifest::Write(const ShaderDependencyManifest& manifest, const std::filesystem::path& path)
 {
-	auto output = Files::OpenBinaryOutput(path);
-
+	std::ostringstream output;
+	output.exceptions(std::ios::failbit | std::ios::badbit);
 	output << kShaderDependencyManifestHeader << "\r\n";
 	for (const auto& [shaderType, record] : manifest.m_records)
 	{
@@ -137,7 +122,11 @@ void ShaderDependencyManifest::Write(const ShaderDependencyManifest& manifest, c
 			output << "dependency " << std::hex << shaderType << ' ' << std::quoted(dependency) << "\r\n";
 		}
 	}
-	Files::CloseBinaryOutput(output, path);
+	std::string error;
+	if (!Files::TryWriteAllText(path, output.view(), error))
+	{
+		throw Diagnostics::Error(error);
+	}
 }
 
 std::unordered_set<ShaderTypeId> ShaderDependencyManifest::SelectAffectedShaderTypes(std::span<const std::string> changedVirtualPaths) const
@@ -164,8 +153,8 @@ void ShaderDependencyManifest::Replace(ShaderTypeId shaderType, ShaderDependency
 std::size_t ShaderDependencyManifest::ReconcileCatalog(std::span<const ShaderContract> catalog)
 {
 	const auto removed = std::erase_if(
-		m_records,
-		[catalog](const std::pair<const ShaderTypeId, ShaderDependencyRecord>& row) { return !std::ranges::binary_search(catalog, row.first, {}, &ShaderContract::GetTypeId); });
+	    m_records,
+	    [catalog](const std::pair<const ShaderTypeId, ShaderDependencyRecord>& row) { return !std::ranges::binary_search(catalog, row.first, {}, &ShaderContract::GetTypeId); });
 	if (m_records.size() != catalog.size())
 	{
 		throw Diagnostics::Error("Shader dependency metadata does not cover the current registered catalog. Run ShaderCompiler cook to rebuild all shaders.");

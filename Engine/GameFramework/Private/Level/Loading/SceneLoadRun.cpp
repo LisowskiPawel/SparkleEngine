@@ -7,28 +7,63 @@
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Level/Loading/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
+#include "World/GameWorldState.h"
 
-#include <algorithm>
 #include <span>
 #include <utility>
 
 namespace Assets
 {
-	SceneLoadRun::SceneLoadRun(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level) :
+	SceneLoadRun::SceneLoadRun(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level, std::uint32_t sceneIdentity) :
+	    m_io(io),
+	    m_cpu(cpu),
 	    m_parentStop(parentStop),
 	    m_level(level),
-	    m_ranges{ResourceRange{*this, io}, ResourceRange{*this, cpu}}
+	    m_sceneIdentity(sceneIdentity)
 	{
-		m_package.authoredLightCount = m_level.lights.size();
-		m_package.lights = m_level.lights;
-		m_package.cameras.push_back({.name = "Scene Camera", .desc = m_level.cameraDesc});
-		m_package.sky = m_level.sky;
+	}
+
+	SceneLoadRun::~SceneLoadRun() noexcept
+	{
+		Cancel();
+		// The primary task submits the secondary before it settles.
+		if (!m_primary.GetIsComplete())
+		{
+			m_io->WaitforTask(&m_primary);
+		}
+		if (!m_secondary.GetIsComplete())
+		{
+			m_cpu->WaitforTask(&m_secondary);
+		}
+	}
+
+	static std::uint32_t LoadWorker(enki::TaskScheduler& scheduler)
+	{
+		const auto config = scheduler.GetConfig();
+		if (config.numTaskThreadsToCreate == 0)
+		{
+			throw Diagnostics::Error("Scene loading requires physical native workers.");
+		}
+		return config.numExternalTaskThreads + 1;
 	}
 
 	void SceneLoadRun::Start()
 	{
-		PrepareRangeTasks();
-		m_ranges.front().Submit();
+		if (!m_io && !m_cpu)
+		{
+			Load(true);
+			return;
+		}
+		if (!m_io || !m_cpu)
+		{
+			throw Diagnostics::Error("Scene loading requires both native execution lanes or neither.");
+		}
+		m_primary.threadNum = LoadWorker(*m_io);
+		if (!m_level.sceneAsset.empty())
+		{
+			m_secondary.threadNum = LoadWorker(*m_cpu);
+		}
+		m_io->AddPinnedTask(&m_primary);
 	}
 
 	void SceneLoadRun::AdmitSceneManifest()
@@ -43,66 +78,64 @@ namespace Assets
 		m_package.meshResources.resize(count);
 	}
 
-	void SceneLoadRun::Load(ResourceRange& range) noexcept
+	void SceneLoadRun::Load(bool bPrimary) noexcept
 	{
-		if (!IsCancelled() && !m_level.sceneAsset.empty())
+		const std::stop_callback stopWithHost(m_parentStop, [this] { Cancel(); });
+		if (!m_cancel.stop_requested() && !m_level.sceneAsset.empty())
 		{
 			try
 			{
-				const bool bFirstRange = &range == &m_ranges.front();
-				if (bFirstRange)
+				if (bPrimary)
 				{
 					AdmitSceneManifest();
-					m_remainingRanges.store(static_cast<unsigned int>(m_ranges.size()), std::memory_order_relaxed);
-					m_ranges.back().Submit();
+					if (m_cpu)
+					{
+						m_remainingRanges.store(2, std::memory_order_relaxed);
+						m_cpu->AddPinnedTask(&m_secondary);
+					}
 				}
 
 				const auto inputs = std::span(m_manifest.meshAssetReferences);
 				const auto outputs = std::span(m_package.meshResources);
-				const auto split = inputs.size() / m_ranges.size();
-				const auto rangeInputs = bFirstRange ? inputs.first(split) : inputs.subspan(split);
-				const auto rangeOutputs = bFirstRange ? outputs.first(split) : outputs.subspan(split);
+				const auto split = m_cpu ? inputs.size() / 2 : inputs.size();
+				const auto rangeInputs = bPrimary ? inputs.first(split) : inputs.subspan(split);
+				const auto rangeOutputs = bPrimary ? outputs.first(split) : outputs.subspan(split);
 				DecodeMeshResources(rangeInputs, *m_publication, m_allocationBudget, rangeOutputs);
-				if (bFirstRange && !IsCancelled())
+				if (bPrimary && !m_cancel.stop_requested())
 				{
-					DecodeSceneMetadata(m_manifest, *m_publication, m_allocationBudget, m_level.bImportSceneLights, m_package);
+					DecodeSceneResources(m_manifest, *m_publication, m_allocationBudget, m_package);
 				}
 			}
 			catch (...)
 			{
-				range.Failure = std::current_exception();
+				(bPrimary ? m_primaryFailure : m_secondaryFailure) = std::current_exception();
 			}
 		}
 
-		FinishRange(range);
+		FinishRange();
 	}
 
-	void SceneLoadRun::SelectActiveCamera()
+	void SceneLoadRun::FinishRange() noexcept
 	{
-		if (m_level.sceneCamera == kUseLevelCamera)
+		// The last worker acquires both ranges before it builds the unpublished world.
+		const bool bLastRange = m_remainingRanges.fetch_sub(1, std::memory_order_acq_rel) == 1;
+		if (!bLastRange || m_cancel.stop_requested())
 		{
 			return;
 		}
-		auto cameras = std::span(m_package.cameras).subspan(1);
-		if (m_level.sceneCamera)
+		if (m_primaryFailure || m_secondaryFailure)
 		{
-			cameras[*m_level.sceneCamera].desc = m_package.cameras.front().desc;
-			m_package.activeCamera = static_cast<std::size_t>(*m_level.sceneCamera) + 1;
+			return;
 		}
-		else if (!cameras.empty())
+		try
 		{
-			m_package.activeCamera = 1;
+			LevelParsing::ValidateSkyTexture(m_level.sky);
+			m_world = std::make_unique<ECS::GameWorldState>(m_level, std::move(m_manifest), std::move(m_package), m_allocationBudget, m_sceneIdentity, m_cancel.get_token());
 		}
-	}
-
-	void SceneLoadRun::PrepareInstallation()
-	{
-		LevelParsing::ValidateSkyTexture(m_package.sky);
-		SelectActiveCamera();
-		AssembleSceneMeshes(m_manifest, m_level.objects, m_package, m_allocationBudget);
-		std::ranges::sort(m_manifest.materialVariantMappings, {}, &CookedSceneMaterialVariantMappingRecord::meshAssetIndex);
-		m_package.materialSources = std::move(m_manifest.materialAssetReferences);
-		m_package.materialVariantMappings = std::move(m_manifest.materialVariantMappings);
+		catch (...)
+		{
+			m_primaryFailure = std::current_exception();
+		}
 	}
 
 	void SceneLoadRun::Cancel() noexcept
@@ -110,37 +143,21 @@ namespace Assets
 		m_cancel.request_stop();
 	}
 
-	bool SceneLoadRun::IsCancelled() const noexcept
+	bool SceneLoadRun::IsSettled() const noexcept
 	{
-		return m_cancel.stop_requested() || m_parentStop.stop_requested();
+		return m_primary.GetIsComplete() && m_secondary.GetIsComplete();
 	}
 
-	std::exception_ptr SceneLoadRun::FirstFailure() const noexcept
+	std::unique_ptr<ECS::GameWorldState> SceneLoadRun::TakeWorld()
 	{
-		for (const auto& range : m_ranges)
-		{
-			if (range.Failure)
-			{
-				return range.Failure;
-			}
-		}
-		return {};
-	}
-
-	SceneLoadPackage SceneLoadRun::TakePackage()
-	{
-		if (!IsSettled())
-		{
-			throw Diagnostics::Error("Scene installation requires settled load tasks.");
-		}
-		if (const auto failure = FirstFailure())
+		if (const auto& failure = m_primaryFailure ? m_primaryFailure : m_secondaryFailure)
 		{
 			std::rethrow_exception(failure);
 		}
-		if (IsCancelled())
+		if (!m_world)
 		{
-			throw Diagnostics::Error("Scene load cancelled.");
+			throw Diagnostics::Error("Scene load cancelled before publication.");
 		}
-		return std::move(m_package);
+		return std::move(m_world);
 	}
 }

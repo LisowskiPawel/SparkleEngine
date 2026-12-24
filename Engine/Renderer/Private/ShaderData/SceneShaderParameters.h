@@ -78,7 +78,7 @@ template <typename TParameterInstance> void BindSceneShaderParameters(const Rend
 
 	if constexpr (requires { parameters->Frame; })
 	{
-		parameters->Frame = BuildFrameUniformData(frame.Identity.FrameId, frame.UnscaledDelta);
+		parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
 	}
 	if constexpr (requires { parameters->View; } || requires { parameters->ViewCamera; } || requires { parameters->ViewTemporal; })
 	{

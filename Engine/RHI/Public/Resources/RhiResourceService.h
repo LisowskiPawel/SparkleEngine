@@ -38,7 +38,7 @@ public:
 	virtual bool WriteBufferResource(RhiOwnedResourceHandle resource, std::size_t destinationOffsetInBytes, const void* data, std::size_t sizeInBytes) noexcept = 0;
 	virtual void ReleaseOwnedResource(RhiOwnedResourceHandle resource) noexcept = 0;
 	virtual RhiResourceHandle GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept = 0;
-	virtual RhiGpuVirtualAddress GetResourceGpuVirtualAddress(RhiOwnedResourceHandle resource) const noexcept = 0;
+	virtual RhiGpuVirtualAddress GetAccelerationStructureAddress(RhiOwnedResourceHandle resource) const noexcept = 0;
 	virtual RhiResourceAllocationInfo GetTextureAllocationInfo(const RhiTextureResourceDesc& desc) const noexcept = 0;
 	virtual RhiResourceAllocationInfo GetBufferAllocationInfo(const RhiBufferResourceDesc& desc) const noexcept = 0;
 	virtual RhiOwnedMemoryBlockHandle CreateTransientMemoryBlock(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName) = 0;

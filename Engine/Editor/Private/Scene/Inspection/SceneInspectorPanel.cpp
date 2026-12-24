@@ -12,12 +12,6 @@
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 
-SceneInspectorPanel::SceneInspectorPanel(EditorSceneSession& scene, float widthPixels) noexcept :
-	m_scene(scene),
-	m_widthPixels(widthPixels)
-{
-}
-
 static void DrawSelectionHeader(const SceneObjectPresentation::Entry& entry)
 {
 	const std::string_view label = entry.GetLabel();
@@ -26,8 +20,9 @@ static void DrawSelectionHeader(const SceneObjectPresentation::Entry& entry)
 	ImGui::TextDisabled("%s", entry.TypeLabel);
 }
 
-static void DrawCameraLens(const WorldCameraReadData& camera, EditorTransactionHistory& history)
+static void DrawCameraProperties(const WorldCameraReadData& camera, EditorTransactionHistory& history)
 {
+	SceneObjectProperties::DrawTransform(camera.Entity, camera.GetLocalTransform(), history);
 	if (!ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		return;
@@ -41,12 +36,6 @@ static void DrawCameraLens(const WorldCameraReadData& camera, EditorTransactionH
 	{
 		history.Execute(SetCameraDescriptionCommand{camera.Entity, draft}, SetCameraDescriptionCommand{camera.Entity, camera.Description}, SceneEditInteraction::Continuous);
 	}
-}
-
-static void DrawCameraProperties(const WorldCameraReadData& camera, EditorTransactionHistory& history)
-{
-	SceneObjectProperties::DrawTransform(camera.Entity, camera.GetLocalTransform(), history);
-	DrawCameraLens(camera, history);
 }
 
 static void DrawMeshProperties(const WorldMeshReadData& mesh, EditorTransactionHistory& history)
@@ -135,15 +124,15 @@ static void DrawMaterialVariants(const WorldMaterialVariantView& variants, Edito
 	}
 }
 
-void SceneInspectorPanel::BuildSelectionInspector()
+static void DrawSelection(EditorSceneSession& scene)
 {
-	const WorldReadView& world = m_scene.GetWorld();
-	const SceneObjectSelection& selection = m_scene.GetSelection();
-	EditorTransactionHistory& history = m_scene.GetHistory();
+	const WorldReadView& world = scene.GetWorld();
+	const SceneObjectSelection& selection = scene.GetSelection();
+	EditorTransactionHistory& history = scene.GetHistory();
 	switch (selection.Type)
 	{
 		case SceneObjectType::Camera:
-			if (const WorldCameraReadData* camera = m_scene.FindCamera(selection.Entity))
+			if (const WorldCameraReadData* camera = scene.FindCamera(selection.Entity))
 			{
 				const auto index = static_cast<std::size_t>(camera - world.GetCameras().data());
 				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*camera, index));
@@ -151,7 +140,7 @@ void SceneInspectorPanel::BuildSelectionInspector()
 			}
 			break;
 		case SceneObjectType::Light:
-			if (const WorldLightReadData* light = m_scene.FindLight(selection.Entity))
+			if (const WorldLightReadData* light = scene.FindLight(selection.Entity))
 			{
 				const auto index = static_cast<std::size_t>(light - world.GetLights().data());
 				const auto entry = SceneObjectPresentation::BuildEntry(*light, index);
@@ -164,7 +153,7 @@ void SceneInspectorPanel::BuildSelectionInspector()
 			DrawSkyProperties(world.GetSkyEnvironment(), history);
 			break;
 		case SceneObjectType::Mesh:
-			if (const WorldMeshReadData* mesh = m_scene.FindMesh(selection.Entity))
+			if (const WorldMeshReadData* mesh = scene.FindMesh(selection.Entity))
 			{
 				const auto index = static_cast<std::size_t>(mesh - world.GetMeshes().data());
 				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*mesh, index));
@@ -178,27 +167,26 @@ void SceneInspectorPanel::BuildSelectionInspector()
 	}
 }
 
-void SceneInspectorPanel::BuildEditStatus() noexcept
+static void DrawEditFailure(EditorTransactionHistory& history)
 {
-	EditorTransactionHistory& history = m_scene.GetHistory();
-	const std::optional<WorldEditResult>& result = history.GetLastResult();
-	if (!result || result->IsAccepted())
+	const auto& failure = history.GetEditFailure();
+	if (!failure)
 	{
 		return;
 	}
 
-	ImGui::TextWrapped("Edit not applied: %s", result->Message.c_str());
+	ImGui::TextWrapped("Edit not applied: %s", failure->c_str());
 	if (ImGui::SmallButton("Dismiss edit failure"))
 	{
-		history.DismissLastResult();
+		history.DismissEditFailure();
 	}
 }
 
-void SceneInspectorPanel::BuildUI(float topInsetPixels, bool bDisableInteraction)
+void DrawSceneInspector(EditorSceneSession& scene, float topInsetPixels, float& widthPixels, bool bDisableInteraction)
 {
-	EditorWorkspaceLayout::BeginScenePanel("Inspector", EditorWorkspaceLayout::ScenePanelSide::Right, topInsetPixels, m_widthPixels);
+	EditorWorkspaceLayout::BeginScenePanel("Inspector", EditorWorkspaceLayout::ScenePanelSide::Right, topInsetPixels, widthPixels);
 
-	if (!m_scene.GetWorld().IsValid())
+	if (!scene.GetWorld().IsValid())
 	{
 		ImGui::TextDisabled("Scene inspector unavailable");
 		ImGui::End();
@@ -206,12 +194,12 @@ void SceneInspectorPanel::BuildUI(float topInsetPixels, bool bDisableInteraction
 	}
 
 	ImGui::BeginDisabled(bDisableInteraction);
-	BuildEditStatus();
+	DrawEditFailure(scene.GetHistory());
 	ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.45f);
-	BuildSelectionInspector();
+	DrawSelection(scene);
 	ImGui::PopItemWidth();
 
-	DrawMaterialVariants(m_scene.GetWorld().GetMaterialVariants(), m_scene.GetHistory());
+	DrawMaterialVariants(scene.GetWorld().GetMaterialVariants(), scene.GetHistory());
 
 	ImGui::EndDisabled();
 

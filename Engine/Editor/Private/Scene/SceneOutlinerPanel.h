@@ -22,11 +22,9 @@ enum class SceneOutlinerFilter : std::uint8_t
 class SceneOutlinerPanel final
 {
 public:
-	explicit SceneOutlinerPanel(EditorSceneSession& scene, float widthPixels = 320.0f) noexcept;
+	explicit SceneOutlinerPanel(EditorSceneSession& scene) noexcept : m_scene(scene) {}
 
-	float GetWidth() const noexcept { return m_widthPixels; }
-
-	void BuildUI(float topInsetPixels, bool bDisableInteraction);
+	void BuildUI(float topInsetPixels, float& widthPixels, bool bDisableInteraction);
 
 private:
 	void BuildToolbar();
@@ -36,7 +34,6 @@ private:
 	void DrawSelectionEntry(const SceneObjectPresentation::Entry& entry);
 
 	EditorSceneSession& m_scene;
-	float m_widthPixels = 320.0f;
 	int m_activeFilter = 0;
 	std::string m_filterText;
 };

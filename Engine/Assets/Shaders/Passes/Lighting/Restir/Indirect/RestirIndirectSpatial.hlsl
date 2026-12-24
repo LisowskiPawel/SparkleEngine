@@ -9,26 +9,25 @@ Texture2D SkyTexture;
 SamplerState SamplerLinearNoMipWrapClampClamp;
 
 #include "/Engine/Resources/FrameUniformData.hlsli"
-#include "/Engine/Passes/Lighting/Restir/Indirect/GBufferPathSurface.hlsli"
+#include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
 #include "/Engine/Resources/MeshInstanceShaderData.hlsli"
 
 RaytracingAccelerationStructure SceneTlas;
 
-#include "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectReservoirReuse.hlsli"
+#include "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectReservoir.hlsli"
 
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width = 0u;
-	uint height = 0u;
-	CurrentReservoirSampleTexture.GetDimensions(width, height);
+	uint2 extent;
+	CurrentReservoirSampleTexture.GetDimensions(extent.x, extent.y);
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (pixelCoord.x >= width || pixelCoord.y >= height)
+	if (any(pixelCoord >= extent))
 	{
 		return;
 	}
 
-	const GBufferPathSurface surface = LoadGBufferPathSurface(pixelCoord);
+	const GBufferSurface surface = LoadGBufferSurface(pixelCoord);
 
 	const float4 samplePayload = TemporalReservoirSampleTexture.Load(int3(pixelCoord, 0));
 	const float4 weightPayload = TemporalReservoirWeightTexture.Load(int3(pixelCoord, 0));
@@ -36,18 +35,26 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 
 	if (surface.bValid && RestirIndirectSpatialReuse != 0u)
 	{
-		IndirectReservoir::ReuseSpatial(SceneTlas,
-		                                pixelCoord,
-		                                uint2(width, height),
-		                                surface,
-		                                TemporalReservoirSampleTexture,
-		                                TemporalReservoirWeightTexture,
-		                                SkyTexture,
-		                                SamplerLinearNoMipWrapClampClamp,
-		                                reservoir);
+		uint rng = RestirReservoirCommon::BuildSeed(pixelCoord, 0x5A71A1u);
+		const uint offsetStart = uint(CommonRandom::Random01(rng) * 8.0f) & 7u;
+		[unroll]
+		for (uint sampleIndex = 0u; sampleIndex < RestirReservoirCommon::SpatialNeighborCount; ++sampleIndex)
+		{
+			int3 neighborTexel;
+			if (!RestirReservoirCommon::FindSpatialNeighbor(pixelCoord, extent, surface, offsetStart, sampleIndex, neighborTexel))
+			{
+				continue;
+			}
+
+			const float4 neighborSample = TemporalReservoirSampleTexture.Load(neighborTexel);
+			const float4 neighborWeight = TemporalReservoirWeightTexture.Load(neighborTexel);
+			const IndirectReservoir::Reservoir neighbor = IndirectReservoir::UnpackReservoir(neighborSample, neighborWeight);
+			const float selectionSample = CommonRandom::Random01(rng);
+			IndirectReservoir::CombineReservoir(reservoir, neighbor, surface, RestirReservoirCommon::MaxSpatialM, selectionSample);
+		}
 	}
 
 	CurrentReservoirSampleTexture[pixelCoord] = IndirectReservoir::PackSample(reservoir);
 	CurrentReservoirWeightTexture[pixelCoord] = RestirReservoirCommon::PackWeights(reservoir.Weights);
-	CurrentReservoirSurfaceTexture[pixelCoord] = RestirReservoirCommon::PackSurface(surface.bValid, surface.GBuffer.NormalWorld, surface.ViewDistance);
+	CurrentReservoirSurfaceTexture[pixelCoord] = RestirReservoirCommon::PackSurface(surface);
 }

@@ -4,6 +4,8 @@
 #include "/Engine/Resources/FrameUniformData.hlsli"
 
 #include "/Engine/Common/Random.hlsli"
+#include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
+#include "/Engine/Passes/GBuffer/MotionVector.hlsli"
 
 namespace RestirReservoirCommon
 {
@@ -70,13 +72,7 @@ namespace RestirReservoirCommon
 		return acceptedM;
 	}
 
-	bool SelectReusedHistory(inout ReservoirWeights weights,
-	                         ReservoirWeights previous,
-	                         float acceptedM,
-	                         float target,
-	                         float minimumTarget,
-	                         bool bRejectSmallWeights,
-	                         float random)
+	bool SelectReusedHistory(inout ReservoirWeights weights, ReservoirWeights previous, float acceptedM, float target, float minimumTarget, bool bRejectSmallWeights, float random)
 	{
 		if (target <= minimumTarget)
 		{
@@ -100,27 +96,49 @@ namespace RestirReservoirCommon
 		return CommonRandom::Hash(seed);
 	}
 
-	float4 PackSurface(bool bValid, float3 normalWorld, float viewDistance)
+	float4 PackSurface(GBufferSurface surface)
 	{
-		return bValid ? float4(normalWorld, viewDistance) : 0.0f.xxxx;
+		return surface.bValid ? float4(surface.GBuffer.NormalWorld, surface.ViewDistance) : 0.0f.xxxx;
 	}
 
-	bool IsPackedSurfaceValid(float4 packedSurface)
+	bool AreSurfacesCompatible(GBufferSurface surface, float4 packedSurface)
 	{
-		return packedSurface.w > 0.0f && dot(packedSurface.xyz, packedSurface.xyz) > 0.25f;
-	}
-
-	bool AreSurfacesCompatible(bool bValid, float3 normalWorld, float viewDistance, float4 packedSurface)
-	{
-		if (!bValid || !IsPackedSurfaceValid(packedSurface))
+		const bool bValidNormal = dot(packedSurface.xyz, packedSurface.xyz) > 0.25f;
+		if (packedSurface.w <= 0.0f || !bValidNormal)
 		{
 			return false;
 		}
 
-		const float normalSimilarity = dot(normalWorld, normalize(packedSurface.xyz));
-		const float depthThreshold = max(MinimumDepthThreshold, viewDistance * RelativeDepthThreshold);
-		return normalSimilarity >= NormalSimilarityThreshold && abs(viewDistance - packedSurface.w) <= depthThreshold;
+		const float normalSimilarity = dot(surface.GBuffer.NormalWorld, normalize(packedSurface.xyz));
+		const float depthThreshold = max(MinimumDepthThreshold, surface.ViewDistance * RelativeDepthThreshold);
+		return normalSimilarity >= NormalSimilarityThreshold && abs(surface.ViewDistance - packedSurface.w) <= depthThreshold;
 	}
+
+	bool FindTemporalHistory(uint2 pixelCoord, uint2 extent, GBufferSurface surface, Texture2D motionVectors, Texture2D<float4> historySurface, out int3 historyTexel)
+	{
+		int2 historyCoord;
+		const bool bInsideHistory = MotionVectors::TryReprojectHistoryPixel(pixelCoord, extent, motionVectors, historyCoord);
+		historyTexel = int3(historyCoord, 0);
+		if (!bInsideHistory)
+		{
+			return false;
+		}
+		return AreSurfacesCompatible(surface, historySurface.Load(historyTexel));
+	}
+
+	bool FindSpatialNeighbor(uint2 pixelCoord, uint2 extent, GBufferSurface surface, uint offsetStart, uint sampleIndex, out int3 neighborTexel)
+	{
+		const int2 neighborCoord = int2(pixelCoord) + SpatialOffsets[(offsetStart + sampleIndex * 2u) & 7u];
+		neighborTexel = int3(neighborCoord, 0);
+		if (!IsPixelInBounds(neighborCoord, extent))
+		{
+			return false;
+		}
+
+		const GBufferSurface neighbor = LoadGBufferSurface(uint2(neighborCoord));
+		return AreSurfacesCompatible(surface, PackSurface(neighbor));
+	}
+
 }
 
 #endif

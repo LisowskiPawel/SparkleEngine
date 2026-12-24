@@ -45,7 +45,6 @@ private:
 	std::filesystem::path WriteInvocation(const std::filesystem::path& argsPath, const ShaderCompileInvocation& invocation);
 	std::string WriteBytes(const std::filesystem::path& relativePath, std::span<const std::byte> contents);
 	std::string WriteText(const std::filesystem::path& relativePath, std::string_view contents);
-	static std::string HashFile(const std::filesystem::path& path);
 
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	void RecordSourceCandidate(std::string_view executableHash);

@@ -1,4 +1,4 @@
-#include "Core/Public/Hash/FileHash.h"
+#include "Core/Public/Hash/Sha256Hash.h"
 
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
@@ -27,25 +27,9 @@ ShaderDebugArtifactWriter::ShaderDebugArtifactWriter(const std::filesystem::path
 	}
 }
 
-std::string ShaderDebugArtifactWriter::HashFile(const std::filesystem::path& path)
-{
-	Hash::Sha256Digest digest;
-	std::string error;
-	if (!Hash::TrySha256File(path, digest, error))
-	{
-		throw Diagnostics::Error(error);
-	}
-	return Hash::Sha256ToHex(digest);
-}
-
 std::string ShaderDebugArtifactWriter::WriteBytes(const std::filesystem::path& relativePath, std::span<const std::byte> contents)
 {
-	std::string hash;
-	std::string error;
-	if (!Hash::TrySha256Hex(contents, hash, error))
-	{
-		throw Diagnostics::Error(error);
-	}
+	const auto hash = Hash::Sha256Hex(contents);
 	const std::string relativeName = relativePath.generic_string();
 	const auto [entry, bInserted] = m_files.try_emplace(relativeName, hash, contents.size());
 	const bool bMatchingArtifact = entry->second.Sha256 == hash && entry->second.Bytes == contents.size();
@@ -53,6 +37,7 @@ std::string ShaderDebugArtifactWriter::WriteBytes(const std::filesystem::path& r
 	{
 		throw Diagnostics::Error("Shader debug export contains conflicting bytes for the same source or artifact.");
 	}
+	std::string error;
 	if (bInserted && !Files::TryWriteAllBytes(m_directory / relativePath, contents, error))
 	{
 		throw Diagnostics::Error(error);
@@ -84,28 +69,28 @@ static void ValidateDebugExportJob(const ShaderCompileJob& job, const ShaderComp
 }
 
 std::filesystem::path ShaderDebugArtifactWriter::StageManifest(
-	const ShaderCookPipelinePlan& plan,
-	const ShaderCompileBatch& compileResults,
-	const GlobalShaderMap& map,
-	const CookedShaderLibrary& library,
-	const std::filesystem::path& mapPath,
-	const std::filesystem::path& libraryPath,
-	Files::FileSetPublisher& publisher)
+    const ShaderCookPipelinePlan& plan,
+    const ShaderCompileBatch& compileResults,
+    const GlobalShaderMap& map,
+    const CookedShaderLibrary& library,
+    const std::filesystem::path& mapPath,
+    const std::filesystem::path& libraryPath,
+    Files::FileSetPublisher& publisher)
 {
 	try
 	{
 		const auto toolchain = plan.jobs.empty() ? ShaderCompilerToolchain{} : ReadShaderCompilerToolchain();
-		const auto executableHash = toolchain.Files.empty() ? HashFile(Filesystem::GetExecutablePath()) : toolchain.Files.front().Sha256;
-		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		const auto executableHash = toolchain.Files.empty() ? Hash::Sha256Hex(Filesystem::GetExecutablePath()) : toolchain.Files.front().Sha256;
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 		RecordSourceCandidate(executableHash);
-		#endif
+#endif
 		for (const auto& [path, contents] : plan.sources.GetFiles())
 		{
 			const auto sourcePath = "sources" / std::filesystem::path(path).relative_path();
 			[[maybe_unused]] const auto sha256 = WriteText(sourcePath, contents);
-			#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 			VerifyCapturedSource(path, sha256);
-			#endif
+#endif
 		}
 
 		auto modules = nlohmann::json::object();
@@ -129,17 +114,16 @@ std::filesystem::path ShaderDebugArtifactWriter::StageManifest(
 			files.push_back({{"path", path}, {"sha256", receipt.Sha256}, {"bytes", receipt.Bytes}});
 		}
 		const nlohmann::json document{
-			{"scope", plan.bSelectedFullCatalog ? "registered-catalog" : "compiled-selection"},
-			{"globalShaderMapSha256", HashFile(mapPath)},
-			{"cookedShaderLibrarySha256", HashFile(libraryPath)},
-			{"shaderCompilerExecutableSha256", executableHash},
-			{"compilerModules", std::move(modules)},
-			{"jobs", std::move(jobs)},
-			{"files", std::move(files)},
-			{"nativeShaderIdentifiers", nullptr},
-			{"nvidiaDebugInfoIdentifiers", nullptr},
-			{"cpuPdbIdentity", nullptr}
-		};
+		    {"scope", plan.bSelectedFullCatalog ? "registered-catalog" : "compiled-selection"},
+		    {"globalShaderMapSha256", Hash::Sha256Hex(mapPath)},
+		    {"cookedShaderLibrarySha256", Hash::Sha256Hex(libraryPath)},
+		    {"shaderCompilerExecutableSha256", executableHash},
+		    {"compilerModules", std::move(modules)},
+		    {"jobs", std::move(jobs)},
+		    {"files", std::move(files)},
+		    {"nativeShaderIdentifiers", nullptr},
+		    {"nvidiaDebugInfoIdentifiers", nullptr},
+		    {"cpuPdbIdentity", nullptr}};
 		const auto manifest = publisher.StageFile(m_directory / "shader-export.json");
 		std::string error;
 		if (!Files::TryWriteAllText(manifest.StagedPath, document.dump(), error))

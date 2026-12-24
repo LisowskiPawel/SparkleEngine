@@ -1,7 +1,7 @@
 #include "Compiler/ShaderCompilerToolchain.h"
 #include "ShaderCompilerInputs.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Hash/FileHash.h"
+#include "Core/Public/Hash/Sha256Hash.h"
 #include "Core/Public/Hash/HashUtils.h"
 #include "Core/Public/Paths/ExecutablePaths.h"
 
@@ -10,17 +10,16 @@
 #include <utility>
 
 static void RecordCompilerInput(ShaderCompilerToolchain& toolchain, const std::filesystem::path& path, std::string name)
+try
 {
-	Hash::Sha256Digest digest;
-	std::string error;
-	if (!Hash::TrySha256File(path, digest, error))
-	{
-		throw Diagnostics::Error(std::format("Cannot identify shader compiler input '{}': {}", name, error));
-	}
-	std::string sha256 = Hash::Sha256ToHex(digest);
+	auto sha256 = Hash::Sha256Hex(path);
 	toolchain.Version = Hash::ContinueFnv1a64(toolchain.Version, name.data(), name.size());
 	toolchain.Version = Hash::ContinueFnv1a64(toolchain.Version, sha256.data(), sha256.size());
 	toolchain.Files.push_back({.Name = std::move(name), .Sha256 = std::move(sha256)});
+}
+catch (const Diagnostics::Error& error)
+{
+	throw Diagnostics::Error(std::format("Cannot identify shader compiler input '{}': {}", name, error.what()));
 }
 
 ShaderCompilerToolchain ReadShaderCompilerToolchain()

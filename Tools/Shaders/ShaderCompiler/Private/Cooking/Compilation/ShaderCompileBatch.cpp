@@ -3,34 +3,28 @@
 #include "Cooking/Compilation/Dxc/DxcBatch.h"
 #include "Verification/ShaderParameterStructVerifier.h"
 
+#include <algorithm>
 #include <unordered_map>
 
 static std::vector<std::size_t> SelectProducers(std::span<const ShaderCompileJob> jobs, std::vector<std::size_t>& producerForJob)
 {
 	std::vector<std::size_t> producerJobs;
 	producerForJob.reserve(jobs.size());
-	std::unordered_map<ShaderCompileInputHash, std::vector<std::size_t>> producersByHash;
+	std::unordered_multimap<ShaderCompileInputHash, std::size_t> producersByHash;
 
 	for (std::size_t jobIndex = 0; jobIndex < jobs.size(); ++jobIndex)
 	{
 		const ShaderCompileJob& job = jobs[jobIndex];
-		std::size_t producerIndex = producerJobs.size();
-		if (const auto matchingHash = producersByHash.find(job.InputHash); matchingHash != producersByHash.end())
+		const auto [first, end] = producersByHash.equal_range(job.InputHash);
+		const auto matching = std::find_if(first, end, [&](const auto& candidate) { return jobs[producerJobs[candidate.second]].HasSameCompilerInput(job); });
+		if (matching != end)
 		{
-			for (const std::size_t candidateProducer : matchingHash->second)
-			{
-				if (jobs[producerJobs[candidateProducer]].HasSameCompilerInput(job))
-				{
-					producerIndex = candidateProducer;
-					break;
-				}
-			}
+			producerForJob.push_back(matching->second);
+			continue;
 		}
-		if (producerIndex == producerJobs.size())
-		{
-			producerJobs.push_back(jobIndex);
-			producersByHash[job.InputHash].push_back(producerIndex);
-		}
+		const auto producerIndex = producerJobs.size();
+		producerJobs.push_back(jobIndex);
+		producersByHash.emplace(job.InputHash, producerIndex);
 		producerForJob.push_back(producerIndex);
 	}
 	return producerJobs;

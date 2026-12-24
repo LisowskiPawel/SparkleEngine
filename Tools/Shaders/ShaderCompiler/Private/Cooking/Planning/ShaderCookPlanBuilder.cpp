@@ -27,7 +27,7 @@ static void ValidateTargets(std::span<const ShaderTarget> targets)
 	for (std::size_t targetIndex = 0; targetIndex < targets.size(); ++targetIndex)
 	{
 		const bool bInvalidOrDuplicateTarget = !IsShaderTarget(targets[targetIndex])
-			|| std::find(targets.begin(), targets.begin() + targetIndex, targets[targetIndex]) != targets.begin() + targetIndex;
+		    || std::find(targets.begin(), targets.begin() + targetIndex, targets[targetIndex]) != targets.begin() + targetIndex;
 
 		if (bInvalidOrDuplicateTarget)
 		{
@@ -36,21 +36,10 @@ static void ValidateTargets(std::span<const ShaderTarget> targets)
 	}
 }
 
-static ShaderDependencyManifest ReadDependencyManifest(const ShaderCookSettings& settings)
+static ShaderDependencyManifest ReadDependencyManifest()
 {
-	const auto dependencyPath = SparkleTools::ShaderDependencyManifestPath(Filesystem::GetCookedShaderRootPath());
-	if (!settings.changedVirtualPaths.empty())
-	{
-		return ShaderDependencyManifest::Read(dependencyPath);
-	}
-	if (!settings.shaderId.empty())
-	{
-		if (std::optional<ShaderDependencyManifest> existing = ShaderDependencyManifest::ReadForUpdate(dependencyPath))
-		{
-			return std::move(*existing);
-		}
-	}
-	return {};
+	const auto path = SparkleTools::ShaderDependencyManifestPath(Filesystem::GetCookedShaderRootPath());
+	return ShaderDependencyManifest::Read(path);
 }
 
 static std::unordered_set<ShaderTypeId> FindAffectedShaders(const ShaderCookSettings& settings, const ShaderDependencyManifest& dependencies)
@@ -72,6 +61,10 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, ShaderCookPipel
 	{
 		throw Diagnostics::Error("Use one shader cook selection: shader id or changed virtual paths.");
 	}
+	if (bChangedSelection)
+	{
+		plan.dependencyManifest = ReadDependencyManifest();
+	}
 
 	const auto affected = bChangedSelection ? FindAffectedShaders(settings, plan.dependencyManifest) : std::unordered_set<ShaderTypeId>{};
 	const auto selected = [&](const ShaderContract& shader)
@@ -91,6 +84,11 @@ static void BuildCompileJobs(const ShaderCookSettings& settings, ShaderCookPipel
 		}
 		return;
 	}
+	if (bNamedSelection)
+	{
+		plan.dependencyManifest = ReadDependencyManifest();
+	}
+
 	const ShaderCompileJobBuilder jobBuilder(plan);
 	const std::uint64_t compilerVersion = ReadShaderCompilerToolchain().Version;
 	plan.jobs.reserve(selectedCount * settings.targets.size());
@@ -106,7 +104,6 @@ ShaderCookPipelinePlan BuildShaderCookPlan(const ShaderCookSettings& settings)
 {
 	ValidateTargets(settings.targets);
 	ShaderCookPipelinePlan plan;
-	plan.dependencyManifest = ReadDependencyManifest(settings);
 	plan.catalog = BuildShaderContractCatalog();
 	ValidateShaderContracts(plan.catalog);
 

@@ -1,6 +1,6 @@
 #include "PCH.h"
-#include "Hash/FileHash.h"
-#include "Hash/HashUtils.h"
+#include "Hash/Sha256Hash.h"
+#include "Diagnostics/Error.h"
 #include "Strings/StringUtils.h"
 
 #include <array>
@@ -16,17 +16,17 @@ namespace Hash
 {
 	using Sha256Hash = std::unique_ptr<void, decltype(&BCryptDestroyHash)>;
 
-	static Sha256Hash CreateSha256(std::string& error)
+	static Sha256Hash CreateSha256()
 	{
 		BCRYPT_HASH_HANDLE hash = nullptr;
 		if (BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE, &hash, nullptr, 0, nullptr, 0, 0) != 0)
 		{
-			error = "Failed to create a SHA-256 hash.";
+			throw Diagnostics::Error("Failed to create a SHA-256 hash.");
 		}
 		return Sha256Hash(hash, &BCryptDestroyHash);
 	}
 
-	static bool HashBytes(BCRYPT_HASH_HANDLE hash, std::span<const std::byte> bytes, std::string& error)
+	static void HashBytes(BCRYPT_HASH_HANDLE hash, std::span<const std::byte> bytes)
 	{
 		constexpr auto maximumChunk = static_cast<std::size_t>((std::numeric_limits<ULONG>::max)());
 		while (!bytes.empty())
@@ -35,60 +35,19 @@ namespace Hash
 			auto data = reinterpret_cast<PUCHAR>(const_cast<std::byte*>(bytes.data()));
 			if (BCryptHashData(hash, data, count, 0) != 0)
 			{
-				error = "Failed to update SHA-256 hash.";
-				return false;
+				throw Diagnostics::Error("Failed to update SHA-256 hash.");
 			}
 			bytes = bytes.subspan(count);
 		}
-		return true;
 	}
 
-	static bool FinishHash(BCRYPT_HASH_HANDLE hash, Sha256Digest& digest, std::string& error)
+	static std::string FinishHash(BCRYPT_HASH_HANDLE hash)
 	{
-		if (BCryptFinishHash(hash, reinterpret_cast<PUCHAR>(digest.data()), static_cast<ULONG>(digest.size()), 0) == 0)
+		std::array<std::byte, 32> digest{};
+		if (BCryptFinishHash(hash, reinterpret_cast<PUCHAR>(digest.data()), static_cast<ULONG>(digest.size()), 0) != 0)
 		{
-			return true;
+			throw Diagnostics::Error("Failed to finish SHA-256 hash.");
 		}
-		error = "Failed to finish SHA-256 hash.";
-		return false;
-	}
-
-	bool TrySha256File(const std::filesystem::path& path, Sha256Digest& outHash, std::string& outErrorMessage)
-	{
-		outHash = {};
-		outErrorMessage.clear();
-		std::ifstream input(path, std::ios::binary);
-		if (!input)
-		{
-			outErrorMessage = std::format("Failed to open file for hashing: '{}'", Strings::ToNarrow(path.native()));
-			return false;
-		}
-
-		const auto hash = CreateSha256(outErrorMessage);
-		if (!hash)
-		{
-			return false;
-		}
-		std::array<char, 64 * 1024> buffer{};
-		while (input)
-		{
-			input.read(buffer.data(), buffer.size());
-			const auto bytes = std::as_bytes(std::span(buffer.data(), static_cast<std::size_t>(input.gcount())));
-			if (!HashBytes(hash.get(), bytes, outErrorMessage))
-			{
-				return false;
-			}
-		}
-		if (!input.eof() || input.bad())
-		{
-			outErrorMessage = std::format("Failed to read file for hashing: '{}'", Strings::ToNarrow(path.native()));
-			return false;
-		}
-		return FinishHash(hash.get(), outHash, outErrorMessage);
-	}
-
-	std::string Sha256ToHex(const Sha256Digest& digest)
-	{
 		std::string text;
 		text.reserve(digest.size() * 2);
 		for (const auto byte : digest)
@@ -98,18 +57,33 @@ namespace Hash
 		return text;
 	}
 
-	bool TrySha256Hex(std::span<const std::byte> bytes, std::string& outHashHex, std::string& outErrorMessage)
+	std::string Sha256Hex(const std::filesystem::path& path)
 	{
-		outErrorMessage.clear();
-		outHashHex.clear();
-		Sha256Digest digest{};
-		const auto hash = CreateSha256(outErrorMessage);
-		const bool bHashed = hash && HashBytes(hash.get(), bytes, outErrorMessage);
-		if (!bHashed || !FinishHash(hash.get(), digest, outErrorMessage))
+		std::ifstream input(path, std::ios::binary);
+		if (!input)
 		{
-			return false;
+			throw Diagnostics::Error(std::format("Failed to open file for hashing: '{}'", Strings::ToNarrow(path.native())));
 		}
-		outHashHex = Sha256ToHex(digest);
-		return true;
+
+		const auto hash = CreateSha256();
+		std::array<char, 64 * 1024> buffer{};
+		while (input)
+		{
+			input.read(buffer.data(), buffer.size());
+			const auto bytes = std::as_bytes(std::span(buffer.data(), static_cast<std::size_t>(input.gcount())));
+			HashBytes(hash.get(), bytes);
+		}
+		if (!input.eof() || input.bad())
+		{
+			throw Diagnostics::Error(std::format("Failed to read file for hashing: '{}'", Strings::ToNarrow(path.native())));
+		}
+		return FinishHash(hash.get());
+	}
+
+	std::string Sha256Hex(std::span<const std::byte> bytes)
+	{
+		const auto hash = CreateSha256();
+		HashBytes(hash.get(), bytes);
+		return FinishHash(hash.get());
 	}
 }

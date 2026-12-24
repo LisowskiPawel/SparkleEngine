@@ -14,17 +14,3 @@ const RhiFormatSupport* RhiCapabilities::FindFormatSupport(PixelFormat format) c
 
 	return nullptr;
 }
-
-const char* RhiExternalFeatureBridgeKindToString(ERhiExternalFeatureBridgeKind kind) noexcept
-{
-	switch (kind)
-	{
-		case ERhiExternalFeatureBridgeKind::Interposer:
-			return "Interposer";
-		case ERhiExternalFeatureBridgeKind::ManualIntegration:
-			return "ManualIntegration";
-		case ERhiExternalFeatureBridgeKind::None:
-		default:
-			return "None";
-	}
-}

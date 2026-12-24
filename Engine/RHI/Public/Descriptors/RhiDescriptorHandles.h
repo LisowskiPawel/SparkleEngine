@@ -18,20 +18,5 @@ struct RhiGpuDescriptorHandle
 	constexpr explicit operator bool() const noexcept { return Value != 0; }
 };
 
-enum class ERhiDescriptorAllocatorType : std::uint8_t
-{
-	ShaderResource = 0,
-	RenderTarget = 2,
-	DepthStencil = 3,
-};
-
 struct RhiDescriptorTableHandleTag;
 using RhiDescriptorTableHandle = RhiGenerationalHandle<RhiDescriptorTableHandleTag>;
-
-struct RhiDescriptorTableBinding
-{
-	RhiDescriptorTableHandle Table = {};
-	std::uint32_t DescriptorIndex = 0;
-
-	constexpr explicit operator bool() const noexcept { return static_cast<bool>(Table); }
-};

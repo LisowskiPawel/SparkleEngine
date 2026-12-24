@@ -21,11 +21,6 @@ namespace Assets
 		}
 	}
 
-	static CookedAssetId BaseMaterial(const CookedSceneManifest& manifest, const CookedSceneInstanceRecord& instance)
-	{
-		return instance.materialAssetIndex == kInvalidCookedMaterialAssetIndex ? InvalidCookedAssetId : manifest.materialAssetReferences[instance.materialAssetIndex];
-	}
-
 	static const CookedSceneInstanceRecord& ResolveSourceObject(const CookedSceneManifest& manifest, const LevelObjectOverride& object)
 	{
 		if (object.SourceRecord >= manifest.instances.size())
@@ -44,16 +39,16 @@ namespace Assets
 
 	static MaterialHandle ResolveSavedMaterial(const CookedSceneManifest& manifest, const CookedSceneInstanceRecord& instance, CookedAssetId material)
 	{
-		if (material == BaseMaterial(manifest, instance))
+		const auto slot = instance.materialAssetIndex;
+		const auto base = slot == kInvalidCookedMaterialAssetIndex ? InvalidCookedAssetId : manifest.materialAssetReferences[slot];
+		if (material == base)
 		{
-			return instance.materialAssetIndex == kInvalidCookedMaterialAssetIndex ? MaterialHandle::Invalid() : MaterialHandle(instance.materialAssetIndex);
+			return MaterialHandle(slot);
 		}
 		const auto mapping = std::ranges::find_if(
-			manifest.materialVariantMappings,
-			[&](const CookedSceneMaterialVariantMappingRecord& candidate)
-			{
-				return candidate.meshAssetIndex == instance.meshAssetIndex && manifest.materialAssetReferences[candidate.materialAssetIndex] == material;
-			});
+		    manifest.materialVariantMappings,
+		    [&](const CookedSceneMaterialVariantMappingRecord& candidate)
+		    { return candidate.meshAssetIndex == instance.meshAssetIndex && manifest.materialAssetReferences[candidate.materialAssetIndex] == material; });
 		if (mapping == manifest.materialVariantMappings.end())
 		{
 			throw Diagnostics::Error("Saved material is unavailable for its cooked scene object.");
@@ -76,17 +71,20 @@ namespace Assets
 	void KeepChangedSceneObjects(LevelDesc& description, const CookedSceneManifest& manifest)
 	{
 		std::erase_if(
-			description.objects,
-			[&](const LevelObjectOverride& object)
-			{
-				const auto& instance = ResolveSourceObject(manifest, object);
-				const auto material = ResolveSavedMaterial(manifest, instance, object.Material);
-				const bool bKeepsSourceMaterial = material.GetIndex() == instance.materialAssetIndex;
-				const Transform baked(DirectX::XMLoadFloat4x4(&instance.worldTransform));
-				const auto& local = object.LocalTransform;
-				return object.bVisible && bKeepsSourceMaterial && SameVector(local.GetTranslation(), baked.GetTranslation()) && SameVector(local.GetRotationEuler(), baked.GetRotationEuler())
-					&& SameVector(local.GetScale(), baked.GetScale());
-			});
+		    description.objects,
+		    [&](const LevelObjectOverride& object)
+		    {
+			    const auto& instance = ResolveSourceObject(manifest, object);
+			    const auto material = ResolveSavedMaterial(manifest, instance, object.Material);
+			    if (!object.bVisible || material.GetIndex() != instance.materialAssetIndex)
+			    {
+				    return false;
+			    }
+			    const Transform baked(DirectX::XMLoadFloat4x4(&instance.worldTransform));
+			    const auto& local = object.LocalTransform;
+			    const bool bSamePose = SameVector(local.GetTranslation(), baked.GetTranslation()) && SameVector(local.GetRotationEuler(), baked.GetRotationEuler());
+			    return bSamePose && SameVector(local.GetScale(), baked.GetScale());
+		    });
 		std::ranges::sort(description.objects, {}, &LevelObjectOverride::SourceRecord);
 	}
 }

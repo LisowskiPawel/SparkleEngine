@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include <optional>
 #include <filesystem>
 
 struct ShaderCompileInvocation final
@@ -17,10 +16,8 @@ struct ShaderCompileInvocation final
 struct ShaderDebugArtifactSet final
 {
 	ShaderCompileInvocation Invocation;
-	std::optional<ShaderCompileInvocation> PreprocessingInvocation;
 	std::filesystem::path CompilerInputPath;
 	std::string Disassembly;
-	std::string PreprocessedSource;
 	std::vector<std::uint8_t> Symbols;
 	std::string SymbolName;
 };

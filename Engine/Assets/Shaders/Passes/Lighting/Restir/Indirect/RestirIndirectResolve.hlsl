@@ -5,7 +5,7 @@ Texture2D<float4> CurrentReservoirWeightTexture;
 Texture2D SkyTexture;
 SamplerState SamplerLinearNoMipWrapClampClamp;
 
-#include "/Engine/Passes/Lighting/Restir/Indirect/GBufferPathSurface.hlsli"
+#include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
 #include "/Engine/Resources/MeshInstanceShaderData.hlsli"
 
 RaytracingAccelerationStructure SceneTlas;
@@ -17,7 +17,7 @@ RWTexture2D<float4> IndirectSpecular;
 
 #include "/Engine/Passes/Lighting/Restir/Reconstruction/RayReconstructionGuides.hlsli"
 
-void StoreIndirectLighting(uint2 pixelCoord, GBufferPathSurface surface, PathLighting::Result path, float reservoirWeight)
+void StoreIndirectLighting(uint2 pixelCoord, GBufferSurface surface, PathLighting::Result path, float reservoirWeight)
 {
 	if (RestirIndirectEvaluateDiffuse != 0u)
 	{
@@ -35,23 +35,22 @@ void StoreIndirectLighting(uint2 pixelCoord, GBufferPathSurface surface, PathLig
 
 	if (WriteRayReconstructionGuides != 0u)
 	{
-		RayReconstructionGuides::WriteSpecularHitDistance(pixelCoord, path.FirstLighting.HitPositionWorld, surface.PathSurface.PositionWorld, bHasSpecular && path.FirstLighting.bHit);
+		RayReconstructionGuides::WriteSpecularHitDistance(pixelCoord, path.FirstHitPositionWorld, surface.PositionWorld, bHasSpecular && path.bFirstRayHit);
 	}
 }
 
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width = 0u;
-	uint height = 0u;
-	IndirectDiffuse.GetDimensions(width, height);
+	uint2 extent;
+	IndirectDiffuse.GetDimensions(extent.x, extent.y);
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (pixelCoord.x >= width || pixelCoord.y >= height)
+	if (any(pixelCoord >= extent))
 	{
 		return;
 	}
 
-	const GBufferPathSurface surface = LoadGBufferPathSurface(pixelCoord);
+	const GBufferSurface surface = LoadGBufferSurface(pixelCoord);
 
 	const float4 samplePayload = CurrentReservoirSampleTexture.Load(int3(pixelCoord, 0));
 	const float4 weightPayload = CurrentReservoirWeightTexture.Load(int3(pixelCoord, 0));
@@ -68,7 +67,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 
 	if (WriteRayReconstructionGuides != 0u)
 	{
-		RayReconstructionGuides::WriteSurface(pixelCoord, surface.GBuffer, surface.PathSurface.ViewDirWorld);
+		RayReconstructionGuides::WriteSurface(pixelCoord, surface.GBuffer, SurfaceViewDirectionOrNormal(surface));
 	}
 
 	if (!IndirectReservoir::IsValid(reservoir))
@@ -80,8 +79,8 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 		return;
 	}
 
-	const PathLighting::Result path = IndirectReservoir::EvaluateCandidate(SceneTlas, surface, reservoir.Selected, SkyTexture, SamplerLinearNoMipWrapClampClamp);
-	const float reservoirWeight = IndirectReservoir::GetFinalWeight(reservoir);
+	const PathLighting::Result path = IndirectReservoir::EvaluateCandidate(surface, reservoir.Selected);
+	const float reservoirWeight = RestirReservoirCommon::NormalizeWeight(reservoir.Weights, IndirectReservoir::MinTarget);
 
 	StoreIndirectLighting(pixelCoord, surface, path, reservoirWeight);
 }

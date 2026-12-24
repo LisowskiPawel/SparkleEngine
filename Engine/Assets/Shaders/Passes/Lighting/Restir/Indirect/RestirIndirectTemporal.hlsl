@@ -1,7 +1,6 @@
 #include "/Engine/RayTracing/RayTracingSceneTraceInline.hlsli"
 #include "/Engine/Resources/ViewTemporalUniformData.hlsli"
-
-#include "/Engine/Passes/GBuffer/MotionVector.hlsli"
+#include "/Engine/Resources/ViewUniformData.hlsli"
 
 RWTexture2D<float4> TemporalReservoirSampleTexture;
 RWTexture2D<float4> TemporalReservoirWeightTexture;
@@ -12,41 +11,41 @@ Texture2D GBufferMotionVector;
 Texture2D SkyTexture;
 SamplerState SamplerLinearNoMipWrapClampClamp;
 
-#include "/Engine/Passes/Lighting/Restir/Indirect/GBufferPathSurface.hlsli"
+#include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
 #include "/Engine/Resources/MeshInstanceShaderData.hlsli"
 
 RaytracingAccelerationStructure SceneTlas;
 
-#include "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectReservoirReuse.hlsli"
+#include "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectReservoir.hlsli"
 
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width = 0u;
-	uint height = 0u;
-	TemporalReservoirSampleTexture.GetDimensions(width, height);
+	uint2 extent;
+	TemporalReservoirSampleTexture.GetDimensions(extent.x, extent.y);
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (pixelCoord.x >= width || pixelCoord.y >= height)
+	if (any(pixelCoord >= extent))
 	{
 		return;
 	}
 
-	const GBufferPathSurface surface = LoadGBufferPathSurface(pixelCoord);
-	IndirectReservoir::Reservoir reservoir = IndirectReservoir::BuildInitialReservoir(SceneTlas, surface, pixelCoord, SkyTexture, SamplerLinearNoMipWrapClampClamp);
+	const GBufferSurface surface = LoadGBufferSurface(pixelCoord);
+	IndirectReservoir::Reservoir reservoir = IndirectReservoir::BuildInitialReservoir(surface, pixelCoord);
 
-	if (surface.bValid && RestirIndirectTemporalReuse != 0u && HistoryValid != 0u)
+	const bool bReuseHistory = RestirIndirectTemporalReuse != 0u && HistoryValid != 0u;
+	if (surface.bValid && bReuseHistory)
 	{
-		IndirectReservoir::ReuseTemporal(SceneTlas,
-		                                 pixelCoord,
-		                                 uint2(width, height),
-		                                 surface,
-		                                 GBufferMotionVector,
-		                                 PreviousReservoirSampleTexture,
-		                                 PreviousReservoirWeightTexture,
-		                                 PreviousReservoirSurfaceTexture,
-		                                 SkyTexture,
-		                                 SamplerLinearNoMipWrapClampClamp,
-		                                 reservoir);
+		int3 historyTexel;
+		if (RestirReservoirCommon::FindTemporalHistory(pixelCoord, extent, surface, GBufferMotionVector, PreviousReservoirSurfaceTexture, historyTexel))
+		{
+			const float4 historySample = PreviousReservoirSampleTexture.Load(historyTexel);
+			const float4 historyWeight = PreviousReservoirWeightTexture.Load(historyTexel);
+			const IndirectReservoir::Reservoir previous = IndirectReservoir::UnpackReservoir(historySample, historyWeight);
+
+			uint rng = RestirReservoirCommon::BuildSeed(pixelCoord, 0x7E4F0A1u);
+			const float selectionSample = CommonRandom::Random01(rng);
+			IndirectReservoir::CombineReservoir(reservoir, previous, surface, RestirReservoirCommon::MaxTemporalM, selectionSample);
+		}
 	}
 
 	TemporalReservoirSampleTexture[pixelCoord] = IndirectReservoir::PackSample(reservoir);

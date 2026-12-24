@@ -3,13 +3,28 @@
 #include "Scene/Transactions/EditorTransactionHistory.h"
 #include <imgui.h>
 
-static bool EditTransformRow(const char* label, float (&values)[3], float speed, float minimum, float maximum, const char* format)
+struct TransformRow final
 {
-	ImGui::PushID(label);
+	const char* Label;
+	DirectX::XMFLOAT3 (Transform::*Read)() const noexcept;
+	void (Transform::*Write)(const DirectX::XMFLOAT3&) noexcept;
+	float Speed;
+	float Minimum;
+	float Maximum;
+	const char* Format;
+	bool bDisplayDegrees = false;
+};
+
+static bool EditTransformRow(Transform& transform, const TransformRow& row)
+{
+	const auto value = (transform.*row.Read)();
+	const float displayScale = row.bDisplayDegrees ? DirectX::XMConvertToDegrees(1.0f) : 1.0f;
+	float values[] = {value.x * displayScale, value.y * displayScale, value.z * displayScale};
+	ImGui::PushID(row.Label);
 	ImGui::TableNextRow();
 	ImGui::TableSetColumnIndex(0);
 	ImGui::AlignTextToFramePadding();
-	ImGui::TextUnformatted(label);
+	ImGui::TextUnformatted(row.Label);
 
 	constexpr const char* axes[] = {"X", "Y", "Z"};
 	constexpr ImVec4 colors[] = {{0.88f, 0.39f, 0.39f, 1.0f}, {0.52f, 0.76f, 0.42f, 1.0f}, {0.40f, 0.61f, 0.90f, 1.0f}};
@@ -22,53 +37,16 @@ static bool EditTransformRow(const char* label, float (&values)[3], float speed,
 		ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
 		ImGui::SetNextItemWidth(-1.0f);
 		ImGui::PushID(axis);
-		bChanged |= ImGui::DragFloat("##Value", &values[axis], speed, minimum, maximum, format);
+		bChanged |= ImGui::DragFloat("##Value", &values[axis], row.Speed, row.Minimum, row.Maximum, row.Format);
 		ImGui::PopID();
 	}
 	ImGui::PopID();
+	if (bChanged)
+	{
+		const float storageScale = row.bDisplayDegrees ? DirectX::XMConvertToRadians(1.0f) : 1.0f;
+		(transform.*row.Write)({values[0] * storageScale, values[1] * storageScale, values[2] * storageScale});
+	}
 	return bChanged;
-}
-
-static bool EditTranslation(Transform& transform) noexcept
-{
-	const auto position = transform.GetTranslation();
-	float values[3] = {position.x, position.y, position.z};
-	if (!EditTransformRow("Location", values, 0.05f, -500.0f, 500.0f, "%.3f"))
-	{
-		return false;
-	}
-
-	transform.SetTranslation({values[0], values[1], values[2]});
-	return true;
-}
-
-static bool EditRotation(Transform& transform) noexcept
-{
-	const auto rotation = transform.GetRotationEuler();
-	float values[3] = {DirectX::XMConvertToDegrees(rotation.x), DirectX::XMConvertToDegrees(rotation.y), DirectX::XMConvertToDegrees(rotation.z)};
-
-	if (!EditTransformRow("Rotation", values, 0.1f, -360.0f, 360.0f, "%.2f"))
-	{
-		return false;
-	}
-
-	const DirectX::XMFLOAT3 editedRadians{DirectX::XMConvertToRadians(values[0]), DirectX::XMConvertToRadians(values[1]), DirectX::XMConvertToRadians(values[2])};
-	transform.SetRotationEuler(editedRadians);
-	return true;
-}
-
-static bool EditScale(Transform& transform) noexcept
-{
-	const auto scale = transform.GetScale();
-	float values[3] = {scale.x, scale.y, scale.z};
-
-	if (!EditTransformRow("Scale", values, 0.01f, 0.001f, 100.0f, "%.3f"))
-	{
-		return false;
-	}
-
-	transform.SetScale({values[0], values[1], values[2]});
-	return true;
 }
 
 void SceneObjectProperties::DrawTransform(EntityId entity, const Transform& current, EditorTransactionHistory& history)
@@ -78,14 +56,21 @@ void SceneObjectProperties::DrawTransform(EntityId entity, const Transform& curr
 		return;
 	}
 
-	ImGui::TableSetupColumn("Property");
-	ImGui::TableSetupColumn("X");
-	ImGui::TableSetupColumn("Y");
-	ImGui::TableSetupColumn("Z");
+	for (const char* column : {"Property", "X", "Y", "Z"})
+	{
+		ImGui::TableSetupColumn(column);
+	}
+	static const TransformRow rows[] = {
+	    {"Location", &Transform::GetTranslation, &Transform::SetTranslation, 0.05f, -500.0f, 500.0f, "%.3f"},
+	    {"Rotation", &Transform::GetRotationEuler, &Transform::SetRotationEuler, 0.1f, -360.0f, 360.0f, "%.2f", true},
+	    {"Scale", &Transform::GetScale, &Transform::SetScale, 0.01f, 0.001f, 100.0f, "%.3f"},
+	};
 	Transform transform = current;
-	bool bChanged = EditTranslation(transform);
-	bChanged |= EditRotation(transform);
-	bChanged |= EditScale(transform);
+	bool bChanged = false;
+	for (const TransformRow& row : rows)
+	{
+		bChanged |= EditTransformRow(transform, row);
+	}
 	ImGui::EndTable();
 	if (bChanged)
 	{

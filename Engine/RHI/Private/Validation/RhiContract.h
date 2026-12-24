@@ -1,6 +1,5 @@
 #pragma once
 
-#include "RHI/Public/Bindings/RenderBindingSet.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 #include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
@@ -12,7 +11,6 @@
 
 namespace RhiContract
 {
-	bool IsBindingSetDescUsable(const RhiCapabilities& capabilities, const RenderBindingSetDesc& desc) noexcept;
 	bool IsTextureResourceDescUsable(const RhiCapabilities& capabilities, const RhiTextureResourceDesc& desc) noexcept;
 	bool IsResourceViewDescUsable(const RhiResourceViewDesc& desc) noexcept;
 	bool IsRayTracingGeometryDescUsable(const RhiRayTracingGeometryDesc& geometry) noexcept;

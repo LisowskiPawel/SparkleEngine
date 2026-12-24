@@ -11,5 +11,5 @@ namespace Assets
 	struct CookedSceneManifest;
 	class CookedAssetAllocationBudget;
 
-	void DecodeSceneMetadata(const CookedSceneManifest& manifest, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget, bool bImportLights, SceneLoadPackage& payload);
+	void DecodeSceneResources(const CookedSceneManifest& manifest, const Files::FileSetReadScope& files, CookedAssetAllocationBudget& budget, SceneLoadPackage& payload);
 }

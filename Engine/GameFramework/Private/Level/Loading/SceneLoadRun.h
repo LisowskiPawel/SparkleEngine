@@ -8,12 +8,16 @@
 
 #include <TaskScheduler.h>
 
-#include <array>
 #include <atomic>
 #include <exception>
 #include <memory>
 #include <optional>
 #include <stop_token>
+
+namespace ECS
+{
+	class GameWorldState;
+}
 
 namespace Assets
 {
@@ -21,49 +25,34 @@ namespace Assets
 	class SceneLoadRun final
 	{
 	public:
-		SceneLoadRun(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level);
+		SceneLoadRun(enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop, const LevelDesc& level, std::uint32_t sceneIdentity);
 		~SceneLoadRun() noexcept;
 		void Start();
 		void Cancel() noexcept;
 		bool IsSettled() const noexcept;
-		SceneLoadPackage TakePackage();
+		std::unique_ptr<ECS::GameWorldState> TakeWorld();
 
 	private:
-		struct ResourceRange final : enki::IPinnedTask
-		{
-			ResourceRange(SceneLoadRun& owner, enki::TaskScheduler* scheduler) noexcept :
-			    Owner(owner),
-			    Scheduler(scheduler)
-			{
-			}
-
-			void Execute() noexcept override { Owner.Load(*this); }
-
-			void Submit() noexcept;
-
-			SceneLoadRun& Owner;
-			enki::TaskScheduler* Scheduler;
-			std::exception_ptr Failure;
-		};
-
-		void PrepareRangeTasks();
-		void Load(ResourceRange& range) noexcept;
-		void FinishRange(ResourceRange& range) noexcept;
+		void Load(bool bPrimary) noexcept;
+		void FinishRange() noexcept;
 		void AdmitSceneManifest();
-		void PrepareInstallation();
-		void SelectActiveCamera();
-		bool IsCancelled() const noexcept;
-		std::exception_ptr FirstFailure() const noexcept;
 
+		enki::TaskScheduler* m_io;
+		enki::TaskScheduler* m_cpu;
 		std::stop_token m_parentStop;
 		// LevelSession keeps the registry document stable until both workers settle.
 		const LevelDesc& m_level;
+		std::uint32_t m_sceneIdentity;
 		std::stop_source m_cancel;
 		std::optional<Files::FileSetReadScope> m_publication;
 		CookedAssetAllocationBudget m_allocationBudget;
 		SceneLoadPackage m_package;
 		CookedSceneManifest m_manifest;
-		std::array<ResourceRange, 2> m_ranges;
+		std::unique_ptr<ECS::GameWorldState> m_world;
+		std::exception_ptr m_primaryFailure;
+		std::exception_ptr m_secondaryFailure;
+		enki::LambdaPinnedTask m_primary{[this] { Load(true); }};
+		enki::LambdaPinnedTask m_secondary{[this] { Load(false); }};
 		std::atomic<unsigned int> m_remainingRanges = 1;
 	};
 }
