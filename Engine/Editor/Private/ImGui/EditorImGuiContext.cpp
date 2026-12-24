@@ -1,10 +1,10 @@
 #include "ImGui/EditorImGuiContext.h"
 
 #include "Assets/Public/Workspace/ProductUserStatePaths.h"
+#include "Console/EditorConsolePanel.h"
 #include "Icons/EditorGlyphs.h"
 #include "Window/Window.h"
 #include "Window/SdlWindowInterop.h"
-#include "Input/InputSystem.h"
 
 #include <backends/imgui_impl_sdl3.h>
 #include <SDL3/SDL.h>
@@ -12,11 +12,9 @@
 
 #include <filesystem>
 #include <stdexcept>
-#include <utility>
 
-EditorImGuiContext::EditorImGuiContext(Window& window, InputSystem& inputSystem) noexcept :
-	m_window(window),
-	m_inputSystem(inputSystem)
+EditorImGuiContext::EditorImGuiContext(Window& window) noexcept :
+    m_window(window)
 {
 }
 
@@ -33,7 +31,7 @@ EditorImGuiContext::~EditorImGuiContext() noexcept
 	}
 }
 
-void EditorImGuiContext::Initialize(std::function<void()> toggleConsole)
+void EditorImGuiContext::Initialize(EditorConsolePanel& console)
 {
 	IMGUI_CHECKVERSION();
 	m_context = ImGui::CreateContext();
@@ -68,9 +66,8 @@ void EditorImGuiContext::Initialize(std::function<void()> toggleConsole)
 	}
 	ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, nullptr, 0);
 
-	m_toggleConsole = std::move(toggleConsole);
 	auto& events = GetSdlWindowEvents(m_window);
-	m_windowEventHandle = events.Subscribe([this](const SdlWindowEvent& event) { HandleWindowEvent(event); });
+	m_windowEventHandle = events.Subscribe([this, &console](const SdlWindowEvent& event) { HandleWindowEvent(event, console); });
 	m_windowDpiScaleHandle = m_window.OnDpiScaleChanged.Subscribe([this](float scale) { ApplyDpiScale(scale); });
 	m_windowCancellationHandle = m_window.OnInputCanceled.Subscribe([this](InputCancellation cancellation) { CancelInput(cancellation); });
 }
@@ -79,13 +76,9 @@ void EditorImGuiContext::ApplyDpiScale(float dpiScale) noexcept
 {
 	ImGuiStyle& style = ImGui::GetStyle();
 	style = ImGuiStyle{};
-	style.WindowPadding = ImVec2(8.0f, 8.0f);
 	style.FramePadding = ImVec2(6.0f, 3.0f);
 	style.CellPadding = ImVec2(4.0f, 3.0f);
 	style.ItemSpacing = ImVec2(6.0f, 4.0f);
-	style.ItemInnerSpacing = ImVec2(4.0f, 4.0f);
-	style.WindowRounding = 0.0f;
-	style.ChildRounding = 0.0f;
 	style.FrameRounding = 2.0f;
 	style.PopupRounding = 2.0f;
 	style.ScrollbarRounding = 2.0f;
@@ -93,7 +86,6 @@ void EditorImGuiContext::ApplyDpiScale(float dpiScale) noexcept
 	style.TabRounding = 2.0f;
 	style.WindowBorderSize = 0.0f;
 	style.ChildBorderSize = 0.0f;
-	style.FrameBorderSize = 0.0f;
 	style.IndentSpacing = 12.0f;
 	style.ScrollbarSize = 10.0f;
 
@@ -133,15 +125,10 @@ void EditorImGuiContext::UnsubscribeFromWindowEvents() noexcept
 	m_windowCancellationHandle.reset();
 	m_windowDpiScaleHandle.reset();
 	m_windowEventHandle.reset();
-	m_toggleConsole = {};
 }
 
 void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
 {
-	if (!m_bPlatformInitialized)
-	{
-		return;
-	}
 	// Clear the stock backend's drag bookkeeping through its public event contract.
 	// These UI releases do not pass through Core and cannot duplicate logical routed releases.
 	SDL_Event release{};
@@ -164,9 +151,9 @@ void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
 	m_bSuppressShortcutText = false;
 }
 
-void EditorImGuiContext::HandleWindowEvent(const SdlWindowEvent& message)
+void EditorImGuiContext::HandleWindowEvent(const SdlWindowEvent& message, EditorConsolePanel& console)
 {
-	if (!m_bPlatformInitialized || message.IsCanceled())
+	if (message.IsCanceled())
 	{
 		return;
 	}
@@ -175,10 +162,9 @@ void EditorImGuiContext::HandleWindowEvent(const SdlWindowEvent& message)
 	{
 		m_bSuppressShortcutText = false;
 		const bool bShortcutKey = event.key.scancode == SDL_SCANCODE_GRAVE && !event.key.repeat;
-		const bool bAcceptShortcut = !ImGui::GetIO().WantTextInput && static_cast<bool>(m_toggleConsole);
-		if (bShortcutKey && bAcceptShortcut)
+		if (bShortcutKey && !ImGui::GetIO().WantTextInput)
 		{
-			m_toggleConsole();
+			console.ToggleOpen();
 			m_bSuppressShortcutText = true;
 			return;
 		}
@@ -195,10 +181,10 @@ void EditorImGuiContext::HandleWindowEvent(const SdlWindowEvent& message)
 	ImGui_ImplSDL3_ProcessEvent(&event);
 }
 
-void EditorImGuiContext::BeginFrame(float deltaSeconds)
+void EditorImGuiContext::BeginFrame(bool bMouseCaptured)
 {
 	ImGuiIO& io = ImGui::GetIO();
-	if (m_inputSystem.IsMouseCaptured())
+	if (bMouseCaptured)
 	{
 		io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
 	}
@@ -207,7 +193,6 @@ void EditorImGuiContext::BeginFrame(float deltaSeconds)
 		io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
 	}
 	m_bSuppressShortcutText = false;
-	io.DeltaTime = deltaSeconds;
 	ImGui_ImplSDL3_NewFrame();
 	ImGui::NewFrame();
 }

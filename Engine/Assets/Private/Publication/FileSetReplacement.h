@@ -7,6 +7,8 @@
 
 namespace Files
 {
+	struct LockedPublication;
+
 	struct FileSetReplacement final
 	{
 		enum class Progress : std::uint8_t
@@ -23,7 +25,8 @@ namespace Files
 		Progress CurrentProgress = Progress::Untouched;
 	};
 
-	FileSetReplacement ReserveFileSetPath(const FilePublication& file, std::span<const std::filesystem::path> roots, std::unordered_set<std::wstring>& reservedPaths);
+	bool IsPublicationMember(const std::filesystem::path& path, const std::filesystem::path& root);
+	FileSetReplacement ReserveFileSetPath(const FilePublication& file, std::span<const LockedPublication> publications, std::unordered_set<std::wstring>& reservedPaths);
 	void RequirePublicationInputs(std::span<FileSetReplacement> replacements);
 	void ReplaceFileSet(std::span<FileSetReplacement> replacements);
 	void DiscardFileSetBackups(std::span<const FileSetReplacement> replacements);

@@ -1,4 +1,5 @@
 #include "Publication/FileSetCoordination.h"
+#include "Publication/FileSetReplacement.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -8,14 +9,13 @@
 
 #include <format>
 #include <system_error>
-#include <unordered_set>
 #include <utility>
 
 namespace Files
 {
 	static constexpr auto IncompletePublicationMarker = L".publication-incomplete";
 
-	static std::filesystem::path PublicationRoot(const std::filesystem::path& root)
+	std::filesystem::path ResolvePublicationRoot(const std::filesystem::path& root)
 	{
 		if (root.empty())
 		{
@@ -45,13 +45,9 @@ namespace Files
 		}
 	}
 
-	void ClosePublicationLock::operator()(HANDLE handle) const noexcept
+	static PublicationLock AcquirePublicationLock(const std::filesystem::path& root, PublicationAccess access)
 	{
-		CloseHandle(handle);
-	}
-
-	PublicationLock AcquirePublicationLock(const std::filesystem::path& root, bool bWriting)
-	{
+		const bool bWriting = access == PublicationAccess::Write;
 		std::error_code error;
 		if (bWriting)
 		{
@@ -66,14 +62,14 @@ namespace Files
 		const auto lockPath = root / ".publication-lock";
 
 		const HANDLE file = CreateFileW(
-			lockPath.c_str(),
-			GENERIC_READ | (bWriting ? GENERIC_WRITE : 0),
-			FILE_SHARE_READ | FILE_SHARE_WRITE,
-			nullptr,
-			bWriting ? OPEN_ALWAYS : OPEN_EXISTING,
-			FILE_ATTRIBUTE_NORMAL,
-			nullptr);
-		PublicationLock lock(file == INVALID_HANDLE_VALUE ? nullptr : file);
+		    lockPath.c_str(),
+		    GENERIC_READ | (bWriting ? GENERIC_WRITE : 0),
+		    FILE_SHARE_READ | FILE_SHARE_WRITE,
+		    nullptr,
+		    bWriting ? OPEN_ALWAYS : OPEN_EXISTING,
+		    FILE_ATTRIBUTE_NORMAL,
+		    nullptr);
+		PublicationLock lock(file == INVALID_HANDLE_VALUE ? nullptr : file, &CloseHandle);
 
 		OVERLAPPED offset{};
 		const DWORD flags = LOCKFILE_FAIL_IMMEDIATELY | (bWriting ? LOCKFILE_EXCLUSIVE_LOCK : 0);
@@ -88,28 +84,17 @@ namespace Files
 		return lock;
 	}
 
-	std::vector<std::filesystem::path> PublicationRoots(std::span<const std::filesystem::path> roots)
+	LockedPublication::LockedPublication(std::filesystem::path root, PublicationAccess access) :
+	    Root(std::move(root)),
+	    Lock(AcquirePublicationLock(Root, access))
 	{
-		std::vector<std::filesystem::path> result;
-		std::unordered_set<std::wstring> keys;
-		for (const auto& root : roots)
-		{
-			const auto normalized = PublicationRoot(root);
-			auto key = Paths::MakePathKey(normalized);
-			const bool bInserted = keys.insert(std::move(key)).second;
-			if (bInserted)
-			{
-				result.push_back(normalized);
-			}
-		}
-		return result;
 	}
 
-	void ClearPublicationMarkers(std::span<const std::filesystem::path> roots)
+	void ClearPublicationMarkers(std::span<const LockedPublication> publications)
 	{
-		for (const auto& root : roots)
+		for (const auto& publication : publications)
 		{
-			RemovePublicationFile(root / IncompletePublicationMarker);
+			RemovePublicationFile(publication.Root / IncompletePublicationMarker);
 		}
 	}
 
@@ -124,14 +109,14 @@ namespace Files
 		}
 	}
 
-	void MarkPublicationsIncomplete(std::span<const std::filesystem::path> roots)
+	void MarkPublicationsIncomplete(std::span<const LockedPublication> publications)
 	{
-		for (const auto& root : roots)
+		for (const auto& publication : publications)
 		{
 			std::string error;
-			if (!TryWriteNewFileDurable(root / IncompletePublicationMarker, {}, error))
+			if (!TryWriteNewFileDurable(publication.Root / IncompletePublicationMarker, {}, error))
 			{
-				const std::string message = std::format("Could not mark publication at '{}': {}", Strings::ToNarrow(root.native()), error);
+				const std::string message = std::format("Could not mark publication at '{}': {}", Strings::ToNarrow(publication.Root.native()), error);
 				throw Diagnostics::Error(message);
 			}
 		}
@@ -139,20 +124,12 @@ namespace Files
 
 	struct FileSetReadScope::Implementation final
 	{
-		explicit Implementation(const std::filesystem::path& root, std::stop_token stop) :
-			Root(PublicationRoot(root)),
-			Lock(AcquirePublicationLock(Root, false)),
-			Stop(stop)
-		{
-		}
-
-		std::filesystem::path Root;
-		PublicationLock Lock;
+		LockedPublication Publication;
 		std::stop_token Stop;
 	};
 
 	FileSetReadScope::FileSetReadScope(const std::filesystem::path& root, std::stop_token stop) :
-		m_implementation(std::make_unique<Implementation>(root, stop))
+	    m_implementation(std::make_unique<Implementation>(LockedPublication(ResolvePublicationRoot(root), PublicationAccess::Read), stop))
 	{
 	}
 
@@ -160,8 +137,7 @@ namespace Files
 
 	bool FileSetReadScope::Contains(const std::filesystem::path& path) const
 	{
-		const auto relativePath = Paths::TryMakeRelativeUnderRoot(path, m_implementation->Root);
-		return relativePath && *relativePath != ".";
+		return IsPublicationMember(path, m_implementation->Publication.Root);
 	}
 
 	MappedFile FileSetReadScope::Map(const std::filesystem::path& path) const

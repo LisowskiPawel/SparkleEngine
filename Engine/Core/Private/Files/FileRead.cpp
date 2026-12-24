@@ -9,7 +9,7 @@
 
 namespace Files
 {
-	template <typename Buffer> static bool TryReadFile(const std::filesystem::path& path, Buffer& output, std::string& outErrorMessage, std::size_t maximumBytes, bool bAllowEmpty)
+	bool TryReadAllText(const std::filesystem::path& path, std::string& output, std::string& outErrorMessage, std::size_t maximumBytes)
 	{
 		const auto fail = [&](std::string_view reason)
 		{
@@ -23,11 +23,6 @@ namespace Files
 		}
 
 		const std::ifstream::pos_type fileSize = input.tellg();
-		const bool bEmpty = fileSize == 0;
-		if (bEmpty && !bAllowEmpty)
-		{
-			return fail("Cannot read empty file");
-		}
 		const auto streamSizeLimit = static_cast<std::uint64_t>((std::numeric_limits<std::streamsize>::max)());
 		const auto readLimit = std::min<std::uint64_t>({maximumBytes, output.max_size(), streamSizeLimit});
 		const bool bSizeKnown = fileSize >= 0;
@@ -39,7 +34,7 @@ namespace Files
 
 		output.resize(static_cast<std::size_t>(fileSize));
 		input.seekg(0, std::ios::beg);
-		input.read(reinterpret_cast<char*>(output.data()), static_cast<std::streamsize>(fileSize));
+		input.read(output.data(), static_cast<std::streamsize>(fileSize));
 		const bool bReadComplete = static_cast<bool>(input);
 		const bool bAtEnd = bReadComplete && input.peek() == std::ifstream::traits_type::eof();
 		const bool bReadFailed = input.bad();
@@ -51,15 +46,5 @@ namespace Files
 
 		outErrorMessage.clear();
 		return true;
-	}
-
-	bool TryReadAllBytes(const std::filesystem::path& path, std::vector<std::uint8_t>& outBytes, std::string& outErrorMessage, std::size_t maximumBytes)
-	{
-		return TryReadFile(path, outBytes, outErrorMessage, maximumBytes, false);
-	}
-
-	bool TryReadAllText(const std::filesystem::path& path, std::string& outText, std::string& outErrorMessage, std::size_t maximumBytes)
-	{
-		return TryReadFile(path, outText, outErrorMessage, maximumBytes, true);
 	}
 }

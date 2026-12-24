@@ -5,20 +5,28 @@
 #include <filesystem>
 #include <memory>
 #include <span>
-#include <vector>
+#include <cstdint>
 
 namespace Files
 {
-	struct ClosePublicationLock final
+	using PublicationLock = std::unique_ptr<void, decltype(&CloseHandle)>;
+
+	enum class PublicationAccess : std::uint8_t
 	{
-		void operator()(HANDLE handle) const noexcept;
+		Read,
+		Write
 	};
 
-	using PublicationLock = std::unique_ptr<void, ClosePublicationLock>;
+	struct LockedPublication final
+	{
+		LockedPublication(std::filesystem::path root, PublicationAccess access);
 
-	std::vector<std::filesystem::path> PublicationRoots(std::span<const std::filesystem::path> roots);
-	PublicationLock AcquirePublicationLock(const std::filesystem::path& root, bool bWriting);
-	void MarkPublicationsIncomplete(std::span<const std::filesystem::path> roots);
-	void ClearPublicationMarkers(std::span<const std::filesystem::path> roots);
+		std::filesystem::path Root;
+		PublicationLock Lock;
+	};
+
+	std::filesystem::path ResolvePublicationRoot(const std::filesystem::path& root);
+	void MarkPublicationsIncomplete(std::span<const LockedPublication> publications);
+	void ClearPublicationMarkers(std::span<const LockedPublication> publications);
 	void RemovePublicationFile(const std::filesystem::path& path);
 }

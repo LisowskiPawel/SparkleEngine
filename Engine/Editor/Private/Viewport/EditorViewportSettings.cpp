@@ -9,7 +9,6 @@
 #include <fstream>
 #include <type_traits>
 #include <system_error>
-#include <utility>
 
 template <typename TState, typename TVisitor> static void VisitSettings(TState& state, TVisitor&& visit)
 {
@@ -69,14 +68,14 @@ static void ReadViewportSettings(std::istream& input, EditorViewportSettingsStat
 		else if (bInSettingsSection && parsed.Kind == Strings::SectionedTextLineKind::Field)
 		{
 			VisitSettings(
-				state,
-				[&parsed](std::string_view fieldKey, auto& field)
-				{
-					if (parsed.Key == fieldKey)
-					{
-						ParseSetting(parsed.Value, field);
-					}
-				});
+			    state,
+			    [&parsed](std::string_view fieldKey, auto& field)
+			    {
+				    if (parsed.Key == fieldKey)
+				    {
+					    ParseSetting(parsed.Value, field);
+				    }
+			    });
 		}
 	}
 }
@@ -86,22 +85,17 @@ static void WriteViewportSettings(std::ostream& output, const EditorViewportSett
 	output << "[EditorViewport]\n";
 
 	VisitSettings(
-		state,
-		[&output](std::string_view key, const auto& value)
-		{
-			using Value = std::remove_cvref_t<decltype(value)>;
-			using Scalar = std::conditional_t<std::is_same_v<Value, float>, float, int>;
-			output << key << '=' << static_cast<Scalar>(value) << '\n';
-		});
+	    state,
+	    [&output](std::string_view key, const auto& value)
+	    {
+		    using Value = std::remove_cvref_t<decltype(value)>;
+		    using Scalar = std::conditional_t<std::is_same_v<Value, float>, float, int>;
+		    output << key << '=' << static_cast<Scalar>(value) << '\n';
+	    });
 }
 
 EditorViewportSettings::EditorViewportSettings() :
-	EditorViewportSettings(Filesystem::GetProductUserStatePaths().SettingsRoot / "EditorViewport.ini")
-{
-}
-
-EditorViewportSettings::EditorViewportSettings(std::filesystem::path path) :
-	m_path(std::move(path))
+    m_path(Filesystem::GetProductUserStatePaths().SettingsRoot / "EditorViewport.ini")
 {
 	std::ifstream input(m_path);
 	ReadViewportSettings(input, m_state);

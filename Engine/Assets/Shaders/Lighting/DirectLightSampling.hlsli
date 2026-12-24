@@ -14,26 +14,6 @@ namespace DirectLightSampling
 		uint Index;
 	};
 
-	struct LightCandidate
-	{
-		LightId Light;
-		float SelectionPdf;
-	};
-
-	LightCandidate InvalidLightCandidate()
-	{
-		LightCandidate candidate;
-		candidate.Light.Type = LightSampling::LightTypeInvalid;
-		candidate.Light.Index = LightSampling::LightIndexInvalid;
-		candidate.SelectionPdf = 0.0f;
-		return candidate;
-	}
-
-	bool IsValid(LightCandidate candidate)
-	{
-		return candidate.SelectionPdf > 0.0f;
-	}
-
 	uint GetLightCount(uint type)
 	{
 		switch (type)
@@ -61,114 +41,58 @@ namespace DirectLightSampling
 		return SceneLighting.DirectionalLightCount + SceneLighting.PointLightCount + SceneLighting.SpotLightCount + SceneLighting.RectLightCount;
 	}
 
-	LightId GetDirectLightId(uint linearIndex)
+	// The proposal is indexed by the light counts from this dispatch.
+	LightId SampleUniformLight(uint lightCount, float random)
 	{
-		LightId light;
-		if (linearIndex < SceneLighting.DirectionalLightCount)
+		uint index = min(uint(saturate(random) * float(lightCount)), lightCount - 1u);
+		[unroll]
+		for (uint type = LightSampling::LightTypeDirectional; type < LightSampling::LightTypeRect; ++type)
 		{
-			light.Type = LightSampling::LightTypeDirectional;
-			light.Index = linearIndex;
-			return light;
+			const uint count = GetLightCount(type);
+			if (index < count)
+			{
+				const LightId light = {type, index};
+				return light;
+			}
+			index -= count;
 		}
-
-		linearIndex -= SceneLighting.DirectionalLightCount;
-		if (linearIndex < SceneLighting.PointLightCount)
-		{
-			light.Type = LightSampling::LightTypePoint;
-			light.Index = linearIndex;
-			return light;
-		}
-
-		linearIndex -= SceneLighting.PointLightCount;
-		if (linearIndex < SceneLighting.SpotLightCount)
-		{
-			light.Type = LightSampling::LightTypeSpot;
-			light.Index = linearIndex;
-			return light;
-		}
-
-		linearIndex -= SceneLighting.SpotLightCount;
-		if (linearIndex < SceneLighting.RectLightCount)
-		{
-			light.Type = LightSampling::LightTypeRect;
-			light.Index = linearIndex;
-			return light;
-		}
-
-		light.Type = LightSampling::LightTypeInvalid;
-		light.Index = LightSampling::LightIndexInvalid;
+		const LightId light = {LightSampling::LightTypeRect, index};
 		return light;
 	}
 
 	bool CastsShadow(LightId light)
 	{
-		if (light.Type == LightSampling::LightTypeDirectional)
+		switch (light.Type)
 		{
-			return DirectionalLights[light.Index].CastShadow != 0u;
+			case LightSampling::LightTypeDirectional:
+				return DirectionalLights[light.Index].CastShadow != 0u;
+			case LightSampling::LightTypePoint:
+				return PointLights[light.Index].CastShadow != 0u;
+			case LightSampling::LightTypeSpot:
+				return SpotLights[light.Index].CastShadow != 0u;
+			case LightSampling::LightTypeRect:
+				return RectLights[light.Index].CastShadow != 0u;
+			default:
+				return false;
 		}
-
-		if (light.Type == LightSampling::LightTypePoint)
-		{
-			return PointLights[light.Index].CastShadow != 0u;
-		}
-
-		if (light.Type == LightSampling::LightTypeSpot)
-		{
-			return SpotLights[light.Index].CastShadow != 0u;
-		}
-
-		if (light.Type == LightSampling::LightTypeRect)
-		{
-			return RectLights[light.Index].CastShadow != 0u;
-		}
-
-		return false;
 	}
 
-	LightCandidate SampleUniformLightCandidate(float random)
+	LightSampling::DirectLightSample SampleDirectLight(LightId light, float3 positionWorld, float2 shapeSample)
 	{
-		const uint lightCount = GetDirectLightCount();
-		if (lightCount == 0u)
+		switch (light.Type)
 		{
-			return InvalidLightCandidate();
+			case LightSampling::LightTypeDirectional:
+				return AreaLights::SampleDirectionalLight(light.Index, shapeSample);
+			case LightSampling::LightTypePoint:
+				return AreaLights::SamplePointLight(positionWorld, light.Index, shapeSample);
+			case LightSampling::LightTypeSpot:
+				return AreaLights::SampleSpotLight(positionWorld, light.Index, shapeSample);
+			case LightSampling::LightTypeRect:
+				return AreaLights::SampleRectLight(positionWorld, light.Index, shapeSample);
+			default:
+				return (LightSampling::DirectLightSample) 0;
 		}
-
-		const uint linearIndex = min((uint)(saturate(random) * (float)lightCount), lightCount - 1u);
-		LightCandidate candidate;
-		candidate.Light = GetDirectLightId(linearIndex);
-		candidate.SelectionPdf = rcp((float)lightCount);
-		return candidate;
 	}
-
-	LightSampling::DirectLightSample SampleDirectLight(LightCandidate candidate, float3 positionWorld, float2 shapeSample)
-	{
-		if (!IsValid(candidate))
-		{
-			return LightSampling::InvalidDirectLightSample();
-		}
-
-		LightSampling::DirectLightSample sample = LightSampling::InvalidDirectLightSample();
-		if (candidate.Light.Type == LightSampling::LightTypeDirectional)
-		{
-			sample = AreaLights::SampleDirectionalLight(candidate.Light.Index, shapeSample);
-		}
-		else if (candidate.Light.Type == LightSampling::LightTypePoint)
-		{
-			sample = AreaLights::SamplePointLight(positionWorld, candidate.Light.Index, shapeSample);
-		}
-		else if (candidate.Light.Type == LightSampling::LightTypeSpot)
-		{
-			sample = AreaLights::SampleSpotLight(positionWorld, candidate.Light.Index, shapeSample);
-		}
-		else if (candidate.Light.Type == LightSampling::LightTypeRect)
-		{
-			sample = AreaLights::SampleRectLight(positionWorld, candidate.Light.Index, shapeSample);
-		}
-
-		sample.LightSelectionPdf = max(candidate.SelectionPdf, 1.0e-6f);
-		return sample;
-	}
-
 }
 
 #endif

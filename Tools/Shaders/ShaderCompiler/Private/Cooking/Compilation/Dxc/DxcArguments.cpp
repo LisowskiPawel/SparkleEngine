@@ -4,15 +4,14 @@
 #include "Cooking/Compilation/Dxc/DxcProducer.h"
 #include "Cooking/Compilation/ShaderCompileJob.h"
 
-std::vector<std::string> BuildDxcArguments(const DxcProducer& producer, bool bPreprocess)
+std::vector<std::string> BuildDxcArguments(const DxcProducer& producer)
 {
 	const ShaderCompileRequest& request = producer.Job.Request;
 	const auto& shader = request.Shader.Registration;
 	const bool bDxil = IsDxilTarget(request.Target);
 	const bool bLibrary = IsRayTracingShaderStage(shader.Stage);
-	const auto& output = bPreprocess ? producer.Preprocessed : producer.Code;
 	std::vector<std::string>
-	    arguments{"-nologo", "-Fo", output.string(), "-T", BuildShaderTargetProfile(request), "-E", std::string(shader.EntryPoint), request.Settings.bEnableOptimizations ? "-O3" : "-Od"};
+	    arguments{"-nologo", "-Fo", producer.Code.string(), "-T", BuildShaderTargetProfile(request), "-E", std::string(shader.EntryPoint), request.Settings.bEnableOptimizations ? "-O3" : "-Od"};
 	if (!bDxil)
 	{
 		arguments.emplace_back("-spirv");
@@ -40,11 +39,8 @@ std::vector<std::string> BuildDxcArguments(const DxcProducer& producer, bool bPr
 		{
 			arguments.emplace_back("-Qstrip_debug");
 		}
-		if (!bPreprocess)
-		{
-			arguments.emplace_back("-Fre");
-			arguments.push_back(producer.Reflection.generic_string());
-		}
+		arguments.emplace_back("-Fre");
+		arguments.push_back(producer.Reflection.generic_string());
 	}
 	else
 	{
@@ -74,15 +70,11 @@ std::vector<std::string> BuildDxcArguments(const DxcProducer& producer, bool bPr
 	{
 		arguments.emplace_back("-Zi");
 		arguments.emplace_back(bDxil ? "-Qsource_in_debug_module" : "-fspv-debug=vulkan-with-source");
-		if (bDxil && !bPreprocess)
+		if (bDxil)
 		{
 			arguments.emplace_back("-Fd");
 			arguments.push_back(producer.Code.parent_path().generic_string() + "/");
 		}
-	}
-	if (bPreprocess)
-	{
-		arguments.insert(arguments.end(), {"-P", "-Fi", producer.Preprocessed.generic_string()});
 	}
 	// Keep the relative source name previously supplied to DXC so embedded debug paths stay stable.
 	arguments.push_back(R"(.\.\)" + producer.Input.generic_string());

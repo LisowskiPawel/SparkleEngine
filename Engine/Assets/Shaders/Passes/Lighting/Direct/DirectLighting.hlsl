@@ -27,11 +27,10 @@ void StoreDirectLighting(uint2 pixelCoord, SurfaceLighting::Contribution directL
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width = 0;
-	uint height = 0;
-	DirectDiffuse.GetDimensions(width, height);
+	uint2 extent;
+	DirectDiffuse.GetDimensions(extent.x, extent.y);
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (pixelCoord.x >= width || pixelCoord.y >= height)
+	if (any(pixelCoord >= extent))
 	{
 		return;
 	}
@@ -39,7 +38,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	const GBufferData gBuffer = LoadGBuffer(pixelCoord);
 	if (IsSkyPixel(gBuffer.SceneDepth))
 	{
-		StoreDirectLighting(pixelCoord, (SurfaceLighting::Contribution)0, 0.0f);
+		StoreDirectLighting(pixelCoord, (SurfaceLighting::Contribution) 0, 0.0f);
 		return;
 	}
 
@@ -51,7 +50,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	if (DirectLightingEvaluateShadows != 0u)
 	{
 		const float4 shadowSignal = ShadowVisibilitySignal.Load(int3(pixelCoord, 0));
-		visibility = UnpackShadowSignal(shadowSignal).Visibility;
+		visibility = DecodeShadowVisibility(shadowSignal);
 	}
 
 	const SurfaceLighting::Contribution directLighting = DirectReservoir::EvaluateSelectedLighting(pixelCoord, gBuffer, reservoir, visibility);

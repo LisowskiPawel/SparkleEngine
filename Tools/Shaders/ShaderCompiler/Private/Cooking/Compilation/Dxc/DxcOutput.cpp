@@ -8,7 +8,7 @@
 #include "Compiler/SpirV/SpirVDisassembler.h"
 #include "Compiler/SpirV/SpirVReflectionExtractor.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Files/MappedFile.h"
 
 #include <Windows.h>
 #include <ObjIdl.h> // IWYU pragma: keep
@@ -36,17 +36,9 @@ static void RejectReparsePoint(const std::filesystem::path& path)
 static std::vector<std::uint8_t> ReadCompilerBytes(const std::filesystem::path& path)
 {
 	RejectReparsePoint(path);
-	std::vector<std::uint8_t> bytes;
-	std::string error;
-	if (!Files::TryReadAllBytes(path, bytes, error, kMaximumCompilerArtifactBytes))
-	{
-		throw Diagnostics::Error(error);
-	}
-	if (bytes.empty())
-	{
-		throw Diagnostics::Error("DXC emitted an empty required artifact.");
-	}
-	return bytes;
+	const Files::MappedFile file(path, kMaximumCompilerArtifactBytes);
+	const auto bytes = file.GetBytes();
+	return {bytes.begin(), bytes.end()};
 }
 
 static void ValidateSpirVTarget(std::uint32_t expectedVersion, std::span<const std::uint8_t> code)
@@ -119,8 +111,7 @@ static ShaderDebugArtifactSet ReadDxcDebugArtifacts(
     const DxcProducer& producer,
     IDxcUtils* dxilReader,
     std::span<const std::uint8_t> bytecode,
-    ShaderCompileInvocation invocation,
-    std::optional<ShaderCompileInvocation> preprocessing)
+    ShaderCompileInvocation invocation)
 {
 	const auto& request = producer.Job.Request;
 	if (!request.Settings.bEnableDebugInfo)
@@ -130,13 +121,8 @@ static ShaderDebugArtifactSet ReadDxcDebugArtifacts(
 	const bool bDxil = dxilReader != nullptr;
 	ShaderDebugArtifactSet debug;
 	debug.Invocation = std::move(invocation);
-	debug.PreprocessingInvocation = std::move(preprocessing);
 	debug.CompilerInputPath = producer.Input;
 	debug.Disassembly = bDxil ? DisassembleDxil(bytecode) : DisassembleSpirV(bytecode);
-	RejectReparsePoint(root / "preprocessed");
-	RejectReparsePoint((root / producer.Preprocessed).parent_path());
-	const auto text = ReadCompilerBytes(root / producer.Preprocessed);
-	debug.PreprocessedSource.assign(text.begin(), text.end());
 	if (bDxil)
 	{
 		const auto pdbPath = FindDxcPdb((root / producer.Code).parent_path());
@@ -150,7 +136,7 @@ static ShaderDebugArtifactSet ReadDxcDebugArtifacts(
 	return debug;
 }
 
-ShaderCompileResult ReadDxcOutput(const std::filesystem::path& root, const DxcProducer& producer, ShaderCompileInvocation invocation, std::optional<ShaderCompileInvocation> preprocessing)
+ShaderCompileResult ReadDxcOutput(const std::filesystem::path& root, const DxcProducer& producer, ShaderCompileInvocation invocation)
 {
 	const auto& request = producer.Job.Request;
 	RejectReparsePoint(root);
@@ -180,6 +166,6 @@ ShaderCompileResult ReadDxcOutput(const std::filesystem::path& root, const DxcPr
 		reflection = NormalizeAndReflectSpirV(bytecode, request.DescriptorBindingRemaps);
 	}
 
-	auto debug = ReadDxcDebugArtifacts(root, producer, bDxil ? dxilReader.Get() : nullptr, bytecode, std::move(invocation), std::move(preprocessing));
+	auto debug = ReadDxcDebugArtifacts(root, producer, dxilReader.Get(), bytecode, std::move(invocation));
 	return {.Bytecode = std::move(bytecode), .Reflection = std::move(reflection), .DebugArtifacts = std::move(debug)};
 }

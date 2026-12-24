@@ -1,14 +1,13 @@
 #pragma once
 
-#include "Core/Public/Console/CVarControl.h"
-
 #include "Renderer/Public/Settings/EngineRenderingDisplayTypes.h"
 #include "Renderer/Public/Settings/EngineRenderingRayReconstructionTypes.h"
 #include "Renderer/Public/Settings/EngineRenderingRayTracingTypes.h"
 #include "Renderer/Public/Settings/EngineRenderingUpscalingTypes.h"
 #include "RendererAPI.h"
 
-#include <span>
+#include <string>
+#include <string_view>
 
 struct EngineRenderingSettingsState final
 {
@@ -26,6 +25,6 @@ struct EngineRenderingSettingsState final
 
 namespace EngineRenderingConfig
 {
-	SPARKLE_RENDERER_API void Apply(std::span<const CVarControlEntry> entries);
-	SPARKLE_RENDERER_API std::vector<CVarControlEntry> Encode(const EngineRenderingSettingsState& state);
+	SPARKLE_RENDERER_API void Apply(std::string_view document);
+	SPARKLE_RENDERER_API std::string ReplaceSection(std::string_view document, const EngineRenderingSettingsState& state);
 }

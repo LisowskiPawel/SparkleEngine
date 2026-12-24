@@ -6,60 +6,48 @@
 #include "/Engine/Passes/Lighting/Direct/DirectLightReservoirData.hlsli"
 #include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
 #include "/Engine/RayTracing/Shadows/RayTracedShadowSignalPacking.hlsli"
-#include "/Engine/RayTracing/Shadows/RayTracedShadowSemantics.hlsli"
+#include "/Engine/RayTracing/Shadows/RayTracedShadowTrace.hlsli"
 
 RaytracingAccelerationStructure SceneTlas;
-
-#include "/Engine/RayTracing/Shadows/RayTracedShadowTrace.hlsli"
 
 RWTexture2D<float4> ShadowVisibilitySignal;
 Texture2D<float4> CurrentReservoirSample;
 Texture2D<float4> CurrentReservoirWeight;
 
-bool PrepareDirectShadowSignal(uint2 pixelCoord, out RayTracedShadowRequest request, out ShadowVisibilitySample immediateSignal)
+ShadowVisibilitySample EvaluateDirectShadowSignal(uint2 pixelCoord)
 {
-	request = (RayTracedShadowRequest)0;
-	immediateSignal = BuildUnshadowedSignal(0.0f);
-
 	const float sceneDepth = LoadSceneDepth(pixelCoord);
 	if (IsSkyPixel(sceneDepth))
 	{
-		return false;
+		return BuildShadowSignal(false, 0.0f, 0.0f);
 	}
 
-	const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth, InvViewMTX, InvProjectionMTX);
+	const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
 	const float3 packedNormal = GBufferWorldNormal.Load(int3(pixelCoord, 0)).xyz;
-	const float3 normalWorld = GBufferPacking::DecodeWorldNormal(packedNormal);
+	const float3 normalWorld = SafeNormalize(packedNormal);
 	const float4 samplePayload = CurrentReservoirSample.Load(int3(pixelCoord, 0));
 	const float4 weightPayload = CurrentReservoirWeight.Load(int3(pixelCoord, 0));
 	const DirectReservoir::Reservoir reservoir = DirectReservoir::UnpackReservoir(samplePayload, weightPayload);
-	if (!DirectReservoir::IsValid(reservoir))
+	if (!DirectReservoir::HasSelectedLight(reservoir))
 	{
-		return false;
+		return BuildShadowSignal(false, 0.0f, 0.0f);
 	}
 
-	const LightSampling::DirectLightSample lightSample = DirectReservoir::ReplayLightSample(reservoir.Candidate, reservoir.ShapeSample, positionWorld);
-	const bool bCastsShadow = DirectLightSampling::CastsShadow(reservoir.Candidate.Light);
-	return ShadowRays::PrepareDirectLightShadow(positionWorld, normalWorld, lightSample, bCastsShadow, request, immediateSignal);
+	const LightSampling::DirectLightSample lightSample = DirectLightSampling::SampleDirectLight(reservoir.Light, positionWorld, reservoir.ShapeSample);
+	const bool bCastsShadow = DirectLightSampling::CastsShadow(reservoir.Light);
+	return TraceDirectLightSample(SceneTlas, positionWorld, normalWorld, lightSample, bCastsShadow);
 }
 
 void TraceAndStoreDirectShadowSignal(uint2 pixelCoord)
 {
-	uint width = 0;
-	uint height = 0;
-	ShadowVisibilitySignal.GetDimensions(width, height);
-	if (pixelCoord.x >= width || pixelCoord.y >= height)
+	uint2 extent;
+	ShadowVisibilitySignal.GetDimensions(extent.x, extent.y);
+	if (any(pixelCoord >= extent))
 	{
 		return;
 	}
 
-	RayTracedShadowRequest request;
-	ShadowVisibilitySample signal;
-	if (PrepareDirectShadowSignal(pixelCoord, request, signal))
-	{
-		signal = ShadowRays::TraceShadowRay(SceneTlas, request);
-	}
-
+	const ShadowVisibilitySample signal = EvaluateDirectShadowSignal(pixelCoord);
 	ShadowVisibilitySignal[pixelCoord] = PackShadowSignal(signal);
 }
 

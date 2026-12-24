@@ -5,4 +5,4 @@
 
 struct DxcProducer;
 
-std::vector<std::string> BuildDxcArguments(const DxcProducer& producer, bool bPreprocess);
+std::vector<std::string> BuildDxcArguments(const DxcProducer& producer);

@@ -31,20 +31,11 @@ EditorTransactionHistory::EditorTransactionHistory(SubmitFunction submit) :
 {
 }
 
-void EditorTransactionHistory::FinishInteraction() noexcept
+bool EditorTransactionHistory::Apply(const WorldEditPayload& payload)
 {
-	m_bCoalescing = false;
-}
-
-void EditorTransactionHistory::DismissLastResult() noexcept
-{
-	m_lastResult.reset();
-}
-
-const WorldEditResult& EditorTransactionHistory::Submit(WorldEditPayload payload)
-{
-	m_lastResult = m_submit ? m_submit(std::move(payload), m_worldGeneration) : WorldEditResult{.Message = "The editor command boundary is unavailable."};
-	return *m_lastResult;
+	auto result = m_submit ? m_submit(payload, m_worldGeneration) : WorldEditResult{.Message = "The editor command boundary is unavailable."};
+	m_editFailure = result.IsAccepted() ? std::nullopt : std::optional(std::move(result.Message));
+	return !m_editFailure;
 }
 
 void EditorTransactionHistory::InvalidateForWorldGeneration(std::uint64_t worldGeneration) noexcept
@@ -57,15 +48,11 @@ void EditorTransactionHistory::InvalidateForWorldGeneration(std::uint64_t worldG
 	FinishInteraction();
 	m_transactions.clear();
 	m_position = 0;
-	if (m_lastResult && m_lastResult->IsAccepted())
-	{
-		m_lastResult.reset();
-	}
 }
 
 void EditorTransactionHistory::Execute(WorldEditPayload forward, WorldEditPayload inverse, SceneEditInteraction interaction)
 {
-	if (!Submit(forward).IsAccepted())
+	if (!Apply(forward))
 	{
 		return;
 	}
@@ -97,10 +84,10 @@ void EditorTransactionHistory::Undo()
 	FinishInteraction();
 	if (m_position == 0)
 	{
-		m_lastResult = WorldEditResult{.Message = "There is no editor transaction to undo."};
+		m_editFailure = "There is no editor transaction to undo.";
 		return;
 	}
-	if (Submit(m_transactions[m_position - 1].Inverse).IsAccepted())
+	if (Apply(m_transactions[m_position - 1].Inverse))
 	{
 		--m_position;
 	}
@@ -111,10 +98,10 @@ void EditorTransactionHistory::Redo()
 	FinishInteraction();
 	if (m_position == m_transactions.size())
 	{
-		m_lastResult = WorldEditResult{.Message = "There is no editor transaction to redo."};
+		m_editFailure = "There is no editor transaction to redo.";
 		return;
 	}
-	if (Submit(m_transactions[m_position].Forward).IsAccepted())
+	if (Apply(m_transactions[m_position].Forward))
 	{
 		++m_position;
 	}

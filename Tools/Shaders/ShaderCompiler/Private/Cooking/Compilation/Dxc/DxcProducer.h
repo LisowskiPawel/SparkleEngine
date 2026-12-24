@@ -8,9 +8,7 @@ struct ShaderCompileJob;
 struct DxcProducer final
 {
 	const ShaderCompileJob& Job;
-	std::filesystem::path SourceName;
 	std::filesystem::path Input;
 	std::filesystem::path Code;
 	std::filesystem::path Reflection;
-	std::filesystem::path Preprocessed;
 };

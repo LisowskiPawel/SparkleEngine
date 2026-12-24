@@ -24,14 +24,13 @@ public:
 
 	constexpr Slot GetSlot() const noexcept { return m_slot; }
 
-
 	constexpr auto operator<=>(const EntityId&) const noexcept = default;
 
 private:
 	friend class ECS::GameWorldState;
 
 	explicit constexpr EntityId(Slot slot) noexcept :
-		m_slot(slot)
+	    m_slot(slot)
 	{
 	}
 

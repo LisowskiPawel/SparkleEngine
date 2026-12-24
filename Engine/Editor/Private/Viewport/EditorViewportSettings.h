@@ -20,7 +20,6 @@ class EditorViewportSettings final
 {
 public:
 	EditorViewportSettings();
-	explicit EditorViewportSettings(std::filesystem::path path);
 
 	const EditorViewportSettingsState& GetState() const noexcept { return m_state; }
 

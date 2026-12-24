@@ -23,7 +23,6 @@ FrameGraph::~FrameGraph()
 
 const FrameGraphPlan& FrameGraph::Compile()
 {
-	DeclarePassResources();
 	PrepareGraphResources(m_compiledPlan);
 	CompileFramePlan();
 
@@ -42,7 +41,7 @@ void FrameGraph::CompileFramePlan()
 	m_submissionBatchTokens.resize(m_compiledPlan.submissionBatches.size());
 }
 
-void FrameGraph::ExportTexture(FrameGraphTextureHandle handle, std::string_view name) noexcept
+void FrameGraph::ExportTexture(FrameGraphTextureHandle handle) noexcept
 {
 	const FrameGraphResourceHandle resourceHandle = handle.GetResourceHandle();
 	if (!m_resourceRegistry.IsRegistered(resourceHandle))
@@ -50,7 +49,7 @@ void FrameGraph::ExportTexture(FrameGraphTextureHandle handle, std::string_view 
 		return;
 	}
 
-	m_compiledPlan.productRoots.push_back(FrameGraphProductRoot{.handle = resourceHandle, .name = std::string(name)});
+	m_compiledPlan.exportedTextures.push_back(resourceHandle);
 }
 
 PixelFormat FrameGraph::GetTextureFormat(FrameGraphTextureHandle handle) const noexcept

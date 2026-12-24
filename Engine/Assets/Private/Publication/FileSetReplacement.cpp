@@ -6,28 +6,30 @@
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
-#include <Windows.h>
-
 #include <algorithm>
 #include <array>
 #include <format>
+#include <string>
 #include <utility>
 
 namespace Files
 {
 	static void MovePublishedFile(const std::filesystem::path& source, const std::filesystem::path& destination)
 	{
-		if (!MoveFileExW(source.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING))
+		std::string error;
+		if (!TryFinalizeTemporaryFile(source, destination, error))
 		{
-			const DWORD moveError = GetLastError();
-			const auto destinationText = Strings::ToNarrow(destination.native());
-			const auto sourceText = Strings::ToNarrow(source.native());
-			const std::string message = std::format("Could not replace publication file '{}' with '{}': {}", destinationText, sourceText, moveError);
-			throw Diagnostics::Error(message);
+			throw Diagnostics::Error(error);
 		}
 	}
 
-	FileSetReplacement ReserveFileSetPath(const FilePublication& file, std::span<const std::filesystem::path> roots, std::unordered_set<std::wstring>& reservedPaths)
+	bool IsPublicationMember(const std::filesystem::path& path, const std::filesystem::path& root)
+	{
+		const auto relative = Paths::TryMakeRelativeUnderRoot(path, root);
+		return relative && *relative != ".";
+	}
+
+	FileSetReplacement ReserveFileSetPath(const FilePublication& file, std::span<const LockedPublication> publications, std::unordered_set<std::wstring>& reservedPaths)
 	{
 		if (file.StagedPath.empty() || file.PublishedPath.empty())
 		{
@@ -43,12 +45,11 @@ namespace Files
 		for (std::size_t index = 0; index < paths.size(); ++index)
 		{
 			const auto& path = *paths[index];
-			const auto contained = [&](const auto& root)
+			const auto contained = [&path](const LockedPublication& publication)
 			{
-				const auto relative = Paths::TryMakeRelativeUnderRoot(path, root);
-				return relative && *relative != ".";
+				return IsPublicationMember(path, publication.Root);
 			};
-			if (std::ranges::none_of(roots, contained))
+			if (std::ranges::none_of(publications, contained))
 			{
 				throw Diagnostics::Error(std::format("Publication path '{}' escapes its output directories.", Strings::ToNarrow(path.native())));
 			}

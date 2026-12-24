@@ -8,7 +8,9 @@
 #include "RHI/Public/CVars/RHICVars.h"
 #include "Upscaling/UpscalerSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Strings/StringUtils.h"
 
+#include <functional>
 #include <type_traits>
 
 template <typename TState, typename TVisitor> static void VisitControlledSettings(TState& state, TVisitor&& visit)
@@ -43,62 +45,109 @@ EngineRenderingSettingsState CaptureEngineRenderingSettings() noexcept
 void ApplyEngineRenderingSettings(const EngineRenderingSettingsState& state) noexcept
 {
 	VisitControlledSettings(
-		state,
-		[](auto& cvar, const auto& value) noexcept
-		{
-			if (cvar.Get() != value)
-			{
-				cvar.Set(value);
-			}
-		});
+	    state,
+	    [](auto& cvar, const auto& value) noexcept
+	    {
+		    if (cvar.Get() != value)
+		    {
+			    cvar.Set(value);
+		    }
+	    });
 }
 
-void EngineRenderingConfig::Apply(std::span<const CVarControlEntry> entries)
+namespace EngineRenderingConfig
+{
+	static constexpr std::string_view Section = "[/Script/SparkleRenderer.EngineRenderingSettings]";
+	using ConfigLineVisitor = std::function<void(std::string_view, Strings::SectionedTextLine, bool)>;
+
+	static void VisitConfigLines(std::string_view document, const ConfigLineVisitor& visit)
+	{
+		bool bInRenderingSection = false;
+		while (!document.empty())
+		{
+			const auto newline = document.find('\n');
+			const auto line = document.substr(0, newline);
+			const auto field = Strings::ReadSectionedTextLine(line);
+			if (field.Kind == Strings::SectionedTextLineKind::Section)
+			{
+				bInRenderingSection = field.Key == Section;
+			}
+			visit(line, field, bInRenderingSection);
+			document = newline == std::string_view::npos ? std::string_view{} : document.substr(newline + 1);
+		}
+	}
+}
+
+void EngineRenderingConfig::Apply(std::string_view document)
 {
 	auto state = CaptureEngineRenderingSettings();
-
 	bool bHasSettings = false;
-	for (const auto& entry : entries)
-	{
-		VisitControlledSettings(
-			state,
-			[&](const auto& cvar, auto& value)
-			{
-				if (entry.Name != cvar.GetName())
-				{
-					return;
-				}
-				std::string error;
-				if (!cvar.ParseValue(entry.Value, value, error))
-				{
-					throw Diagnostics::Error("Invalid " + entry.Name + ": " + error);
-				}
-				bHasSettings = true;
-			});
-	}
+	VisitConfigLines(
+	    document,
+	    [&](std::string_view line, Strings::SectionedTextLine field, bool bInRenderingSection)
+	    {
+		    using Kind = Strings::SectionedTextLineKind;
+		    if (!bInRenderingSection)
+		    {
+			    return;
+		    }
+		    if (field.Kind == Kind::Malformed)
+		    {
+			    throw Diagnostics::Error("Expected key=value: " + std::string(Strings::TrimAsciiWhitespace(line)));
+		    }
+		    if (field.Kind == Kind::Field)
+		    {
+			    VisitControlledSettings(
+			        state,
+			        [&](const auto& cvar, auto& value)
+			        {
+				        if (field.Key == cvar.GetName())
+				        {
+					        if (const char* error = cvar.ParseValue(field.Value, value))
+					        {
+						        throw Diagnostics::Error("Invalid " + std::string(field.Key) + ": " + error);
+					        }
+					        bHasSettings = true;
+				        }
+			        });
+		    }
+	    });
+
 	if (!bHasSettings)
 	{
 		throw Diagnostics::Error("No valid rendering settings");
 	}
-	VisitControlledSettings(state, [](auto& cvar, auto value) noexcept { cvar.Set(value); });
+	ApplyEngineRenderingSettings(state);
 }
 
-std::vector<CVarControlEntry> EngineRenderingConfig::Encode(const EngineRenderingSettingsState& state)
+std::string EngineRenderingConfig::ReplaceSection(std::string_view document, const EngineRenderingSettingsState& state)
 {
-	std::vector<CVarControlEntry> entries;
+	std::string output;
+	VisitConfigLines(
+	    document,
+	    [&output](std::string_view line, Strings::SectionedTextLine, bool bInRenderingSection)
+	    {
+		    if (!bInRenderingSection)
+		    {
+			    output.append(line).push_back('\n');
+		    }
+	    });
+	output.append(Section).push_back('\n');
 	VisitControlledSettings(
-		state,
-		[&](const auto& cvar, auto value)
-		{
-			if constexpr (std::is_enum_v<decltype(value)>)
-			{
-				entries.push_back({std::string(cvar.GetName()), std::to_string(static_cast<std::underlying_type_t<decltype(value)>>(value))});
-			}
-			else
-			{
-				entries.push_back({std::string(cvar.GetName()), std::to_string(value)});
-			}
-		});
+	    state,
+	    [&](const auto& cvar, auto value)
+	    {
+		    output.append(cvar.GetName()).push_back('=');
+		    if constexpr (std::is_enum_v<decltype(value)>)
+		    {
+			    output += std::to_string(static_cast<std::underlying_type_t<decltype(value)>>(value));
+		    }
+		    else
+		    {
+			    output += std::to_string(value);
+		    }
+		    output.push_back('\n');
+	    });
 
-	return entries;
+	return output;
 }

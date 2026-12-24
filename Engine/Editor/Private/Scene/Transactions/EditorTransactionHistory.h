@@ -26,11 +26,11 @@ public:
 	void Redo();
 	void InvalidateForWorldGeneration(std::uint64_t worldGeneration) noexcept;
 
-	void FinishInteraction() noexcept;
+	void FinishInteraction() noexcept { m_bCoalescing = false; }
 
-	const std::optional<WorldEditResult>& GetLastResult() const noexcept { return m_lastResult; }
+	const std::optional<std::string>& GetEditFailure() const noexcept { return m_editFailure; }
 
-	void DismissLastResult() noexcept;
+	void DismissEditFailure() noexcept { m_editFailure.reset(); }
 
 private:
 	struct Transaction final
@@ -39,11 +39,11 @@ private:
 		WorldEditPayload Inverse;
 	};
 
-	const WorldEditResult& Submit(WorldEditPayload payload);
+	bool Apply(const WorldEditPayload& payload);
 	SubmitFunction m_submit;
 	std::vector<Transaction> m_transactions;
 	std::size_t m_position = 0;
-	std::optional<WorldEditResult> m_lastResult;
+	std::optional<std::string> m_editFailure;
 	std::uint64_t m_worldGeneration = 0;
 	bool m_bCoalescing = false;
 };
