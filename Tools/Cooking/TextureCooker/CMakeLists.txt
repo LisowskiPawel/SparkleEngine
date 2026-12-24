@@ -1,7 +1,5 @@
 sparkle_collect_module_sources(texture_sources)
-set(request_sources ${texture_sources})
-list(FILTER request_sources INCLUDE REGEX "/(Public|Private/Requests)/")
-list(REMOVE_ITEM texture_sources ${request_sources})
+sparkle_take_module_sources(texture_sources request_sources "/(Public|Private/Requests)/")
 
 add_library(TextureCookShared STATIC ${request_sources})
 sparkle_configure_host_tool_target(TextureCookShared)

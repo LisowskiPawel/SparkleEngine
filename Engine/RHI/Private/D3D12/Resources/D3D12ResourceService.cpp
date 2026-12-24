@@ -144,7 +144,7 @@ RhiResourceHandle D3D12ResourceService::GetResourceHandle(RhiOwnedResourceHandle
 	return RhiResourceHandle{GetD3D12Resource(resource)};
 }
 
-RhiGpuVirtualAddress D3D12ResourceService::GetResourceGpuVirtualAddress(RhiOwnedResourceHandle resource) const noexcept
+RhiGpuVirtualAddress D3D12ResourceService::GetAccelerationStructureAddress(RhiOwnedResourceHandle resource) const noexcept
 {
 	ID3D12Resource* const nativeResource = GetD3D12Resource(resource);
 	return nativeResource != nullptr ? nativeResource->GetGPUVirtualAddress() : 0;
@@ -268,6 +268,6 @@ void D3D12ResourceService::CollectCrashDiagnosticsOnce() noexcept
 	RhiDiagnosticMessage message{};
 	while (m_rhi.TryPopDebugMessage(message))
 	{
-		SPDLOG_LOGGER_WARN(LogD3D12Diagnostics.GetLogger(), "{}", message.Text);
+		SPDLOG_LOGGER_WARN(LogD3D12Diagnostics, "{}", message.Text);
 	}
 }

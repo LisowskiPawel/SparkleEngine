@@ -1,15 +1,14 @@
 #include "Input/CameraInputIntentCollector.h"
 
-#include "Input/InputEvent.h"
 #include "Input/InputState.h"
 #include "Input/InputSystem.h"
 #include <utility>
 #include <variant>
 
-CameraInputIntentCollector::CameraInputIntentCollector(InputSystem& inputSystem) noexcept :
-	m_inputSystem(inputSystem)
+CameraInputIntentCollector::CameraInputIntentCollector(InputSystem& inputSystem) :
+    m_inputSystem(inputSystem)
 {
-	m_inputHandle = m_inputSystem.Subscribe([this](const InputEvent& event) { std::visit([this](const auto& value) { OnInput(value); }, event); }, InputLayer::Gameplay);
+	m_inputHandle = m_inputSystem.Subscribe([this](const InputEvent& event) { OnInput(event); });
 }
 
 CameraInputIntentCollector::~CameraInputIntentCollector() noexcept
@@ -26,59 +25,41 @@ CameraInputIntent CameraInputIntentCollector::Collect() noexcept
 		EndMouseLook();
 	}
 
-	const bool bForwardHeld = inputState.IsKeyDown(Key::W) || inputState.IsKeyDown(Key::Up);
-	const bool bBackwardHeld = inputState.IsKeyDown(Key::S) || inputState.IsKeyDown(Key::Down);
-	const bool bRightHeld = inputState.IsKeyDown(Key::D) || inputState.IsKeyDown(Key::Right);
-	const bool bLeftHeld = inputState.IsKeyDown(Key::A) || inputState.IsKeyDown(Key::Left);
-	const bool bUpHeld = inputState.IsKeyDown(Key::E) || inputState.IsKeyDown(Key::Space);
-	const bool bDownHeld = inputState.IsKeyDown(Key::Q) || inputState.IsKeyDown(Key::C);
-
+	const auto held = [&](Key primary, Key alternate)
+	{
+		return inputState.IsKeyDown(primary) || inputState.IsKeyDown(alternate);
+	};
 	auto intent = std::exchange(m_pending, {});
-	intent.ForwardAxis = (bForwardHeld ? 1.0f : 0.0f) - (bBackwardHeld ? 1.0f : 0.0f);
-	intent.RightAxis = (bRightHeld ? 1.0f : 0.0f) - (bLeftHeld ? 1.0f : 0.0f);
-	intent.UpAxis = (bUpHeld ? 1.0f : 0.0f) - (bDownHeld ? 1.0f : 0.0f);
-	intent.bSprint = inputState.IsKeyDown(Key::LeftShift) || inputState.IsKeyDown(Key::RightShift);
+	intent.ForwardAxis = static_cast<float>(held(Key::W, Key::Up)) - static_cast<float>(held(Key::S, Key::Down));
+	intent.RightAxis = static_cast<float>(held(Key::D, Key::Right)) - static_cast<float>(held(Key::A, Key::Left));
+	intent.UpAxis = static_cast<float>(held(Key::E, Key::Space)) - static_cast<float>(held(Key::Q, Key::C));
+	intent.bSprint = held(Key::LeftShift, Key::RightShift);
 	return intent;
 }
 
-void CameraInputIntentCollector::OnInput(const MouseButtonEvent& event) noexcept
+void CameraInputIntentCollector::OnInput(const InputEvent& event)
 {
-	if (event.Button == MouseButton::Right)
+	const auto* button = std::get_if<MouseButtonEvent>(&event);
+	const auto* key = std::get_if<KeyboardEvent>(&event);
+	const bool bLookButton = button && button->Button == MouseButton::Right;
+	const bool bEscape = key && key->KeyCode == Key::Escape;
+	const bool bReleaseLook = bEscape && key->bPressed;
+	if (bLookButton && button->bPressed)
 	{
-		if (event.bPressed)
-		{
-			m_inputSystem.SetRelativeMouseMode(true);
-		}
-		else
-		{
-			EndMouseLook();
-		}
+		m_inputSystem.SetRelativeMouseMode(true);
 	}
-}
-
-void CameraInputIntentCollector::OnInput(const KeyboardEvent& event) noexcept
-{
-	const bool bEscapePressed = event.KeyCode == Key::Escape && event.bPressed;
-	if (bEscapePressed)
+	else if (bLookButton || bReleaseLook)
 	{
 		EndMouseLook();
 	}
-}
-
-void CameraInputIntentCollector::OnInput(const MouseMoveEvent& event) noexcept
-{
-	if (m_inputSystem.IsMouseCaptured())
+	else if (const auto* move = std::get_if<MouseMoveEvent>(&event); move && m_inputSystem.IsMouseCaptured())
 	{
-		m_pending.LookDeltaX += event.Delta.X;
-		m_pending.LookDeltaY += event.Delta.Y;
+		m_pending.LookDeltaX += move->Delta.X;
+		m_pending.LookDeltaY += move->Delta.Y;
 	}
-}
-
-void CameraInputIntentCollector::OnInput(const MouseWheelEvent& event) noexcept
-{
-	if (!event.bHorizontal)
+	else if (const auto* wheel = std::get_if<MouseWheelEvent>(&event); wheel && !wheel->bHorizontal)
 	{
-		m_pending.SpeedStepCount += event.Delta;
+		m_pending.SpeedStepCount += wheel->Delta;
 	}
 }
 

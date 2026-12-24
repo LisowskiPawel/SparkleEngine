@@ -6,12 +6,9 @@ set(SPARKLE_ENKITS_REQUIRED_PATHS
 set(_sparkle_enkits_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/enkiTS-sparkle-runtime.patch")
 sparkle_verify_pinned_file("${_sparkle_enkits_patch}" 02cb0408faf114f19d45fb459c02c76e22491a7b5453ae155952c958f66f4aad)
 
-sparkle_declare_git_dependency(enkits https://github.com/dougbinks/enkiTS.git
+sparkle_prepare_dependency(git enkits https://github.com/dougbinks/enkiTS.git
     ${SPARKLE_ENKITS_REVISION}
         REQUIRED_PATHS ${SPARKLE_ENKITS_REQUIRED_PATHS} CLONE_OPTIONS GIT_CONFIG core.autocrlf=false)
-if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
-    return()
-endif()
 
 sparkle_prepare_patched_dependency_files("${enkits_SOURCE_DIR}" "${enkits_BINARY_DIR}" "${_sparkle_enkits_patch}"
         _source ${SPARKLE_ENKITS_REQUIRED_PATHS})

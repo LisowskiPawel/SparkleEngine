@@ -14,20 +14,13 @@ namespace ECS
 	template <typename Row> class ComponentStorage final
 	{
 	public:
-		void Add(Row row) { WritableRows().push_back(std::move(row)); }
+		void Reserve(std::size_t count) { WritableRows().reserve(count); }
 
-		const Row* Get(EntityId entity) const noexcept
-		{
-			const auto index = Find(entity);
-			return index == EntityId::InvalidSlot ? nullptr : &(*m_rows)[index];
-		}
+		void Add(Row row) { WritableRows().push_back(std::move(row)); }
 
 		Row& EditAt(std::size_t index) { return WritableRows()[index]; }
 
-		std::span<const Row> GetComponents() const noexcept
-		{
-			return m_rows ? std::span<const Row>(*m_rows) : std::span<const Row>{};
-		}
+		std::span<const Row> GetComponents() const noexcept { return m_rows ? std::span<const Row>(*m_rows) : std::span<const Row>{}; }
 
 		EntityId::Slot Find(EntityId entity) const noexcept
 		{

@@ -1,8 +1,8 @@
 #include "Process/Windows/ChildProcessWindows.h"
+#include "Files/BinaryFileWriter.h"
 
 #include <array>
 #include <atomic>
-#include <fstream>
 #include <optional>
 #include <span>
 
@@ -47,7 +47,7 @@ namespace Process
 		return {};
 	}
 
-	static void DrainChildOutput(const ChildProcessRequest& request, HANDLE pipe, WindowsOwnedProcess& child, std::ofstream& log, ChildProcessResult& result)
+	static void DrainChildOutput(const ChildProcessRequest& request, HANDLE pipe, WindowsOwnedProcess& child, Files::BinaryFileWriter* log, ChildProcessResult& result)
 	{
 		auto stop = request.Cancellation;
 		std::array<char, 4096> buffer{};
@@ -71,10 +71,15 @@ namespace Process
 				}
 				return;
 			}
-			CaptureChildOutput(request, result, std::string_view(buffer.data(), *count));
-			if (log.is_open())
+			const std::string_view output(buffer.data(), *count);
+			result.CapturedOutput.append(output);
+			if (request.OutputCallback && !output.empty())
 			{
-				log.write(buffer.data(), *count);
+				request.OutputCallback(output);
+			}
+			if (log)
+			{
+				log->WriteBytes(output.data(), output.size());
 			}
 		}
 	}
@@ -84,37 +89,18 @@ namespace Process
 		Windows::Handle reader;
 		Windows::Handle writer;
 		CreateChildOutputPipe(reader, writer);
-		std::ofstream log;
+		std::optional<Files::BinaryFileWriter> log;
 		if (!request.LogPath.empty())
 		{
-			log.exceptions(std::ios::failbit | std::ios::badbit);
-			log.open(request.LogPath, std::ios::binary | std::ios::trunc);
+			log.emplace(request.LogPath);
 		}
 		LaunchOwnedWindowsProcess(request, request.Environment, writer.get(), child, result);
 		writer.reset();
-		DrainChildOutput(request, reader.get(), child, log, result);
-		if (log.is_open())
+		DrainChildOutput(request, reader.get(), child, log ? &*log : nullptr, result);
+		if (log)
 		{
-			log.close();
+			log->Close();
 		}
-		if (!result.bCancelled)
-		{
-			const HANDLE waits[]{child.Process.get(), cancel};
-			const DWORD status = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
-			if (status == WAIT_OBJECT_0 + 1)
-			{
-				result.bCancelled = true;
-				TerminateOwnedWindowsProcess(child);
-			}
-			else if (status != WAIT_OBJECT_0)
-			{
-				ThrowWindowsProcessError("Failed while waiting for the child to exit");
-			}
-		}
-		const bool bExitObserved = !result.bCancelled || child.TerminationError == ERROR_SUCCESS;
-		if (bExitObserved)
-		{
-			result.ExitCode = ReadChildExitCode(child.Process.get());
-		}
+		WaitForWindowsChild(request, cancel, nullptr, child, result);
 	}
 }

@@ -60,14 +60,7 @@ void AssimpGeometryImporter::AppendMeshInstance(const aiMesh& mesh, std::uint32_
 	ImportedMeshPrimitiveIndex importedPrimitiveIndex = importedScene.FindMeshPrimitive(sourceMeshIndex, 0);
 	if (importedPrimitiveIndex == kInvalidImportedMeshPrimitiveIndex)
 	{
-		ImportedMeshGeometry meshGeometry = ExtractMeshGeometry(mesh);
-
-		ImportedMeshPrimitive primitiveEntry;
-		primitiveEntry.geometry = std::move(meshGeometry);
-		primitiveEntry.sourceMeshIndex = sourceMeshIndex;
-		primitiveEntry.sourceMeshName = mesh.mName.C_Str();
-		importedPrimitiveIndex = static_cast<ImportedMeshPrimitiveIndex>(importedScene.meshPrimitives.size());
-		importedScene.meshPrimitives.push_back(std::move(primitiveEntry));
+		importedPrimitiveIndex = importedScene.AppendMeshPrimitive(ExtractMeshGeometry(mesh), sourceMeshIndex, 0);
 	}
 
 	importedScene.meshInstances.push_back(

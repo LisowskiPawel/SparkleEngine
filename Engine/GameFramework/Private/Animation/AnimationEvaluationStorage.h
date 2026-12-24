@@ -23,15 +23,19 @@ namespace ECS
 	class AnimationEvaluationStorage final
 	{
 	public:
-		void Prepare(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings, std::vector<AnimationClipResource> clips,
-		             std::vector<SkeletonResource> skeletons,
-		             std::uint32_t sceneIdentity);
+		void Prepare(
+		    std::span<const WorldMeshReadData> meshes,
+		    std::span<const MeshInstance> bindings,
+		    std::vector<AnimationClipResource> clips,
+		    std::vector<SkeletonResource> skeletons,
+		    std::uint32_t sceneIdentity);
 
-		bool Evaluate(std::uint32_t begin, std::uint32_t end, float deltaSeconds);
+		bool Evaluate(std::uint32_t begin, std::uint32_t end, float deltaSeconds) noexcept;
 
 		std::uint32_t GetPoseCount() const noexcept { return static_cast<std::uint32_t>(m_poseWork.size()); }
 
 		const std::vector<DirectX::XMFLOAT4X4>& GetJointMatrices() const noexcept { return m_jointMatrices; }
+
 		std::vector<RenderJointMatrixRange> TakeJointMatrixRanges() noexcept { return std::move(m_jointMatrixRanges); }
 
 	private:
@@ -48,7 +52,7 @@ namespace ECS
 		};
 
 		void BindPoseOutput(PoseWorkSlot& pose);
-		bool EvaluatePose(PoseWorkSlot& pose);
+		bool EvaluatePose(PoseWorkSlot& pose) noexcept;
 		void BindSkinningOutputs(std::span<const WorldMeshReadData> meshes, std::span<const MeshInstance> bindings, std::uint32_t sceneIdentity);
 
 		std::vector<SkeletonResource> m_skeletons;

@@ -10,50 +10,93 @@ namespace Process
 {
 	static constexpr DWORD ProcessTerminationTimeoutMilliseconds = 5'000;
 
-	static DWORD SettleWindowsProcessTree(const WindowsOwnedProcess& child) noexcept
+	static DWORD RemainingTerminationBudget(ULONGLONG deadline) noexcept
 	{
-		const ULONGLONG deadline = GetTickCount64() + ProcessTerminationTimeoutMilliseconds;
-		if (!TerminateJobObject(child.Job.get(), 1))
+		const auto now = GetTickCount64();
+		return now < deadline ? static_cast<DWORD>(deadline - now) : 0;
+	}
+
+	static DWORD WaitForProcessExit(HANDLE process, ULONGLONG deadline) noexcept
+	{
+		const DWORD state = WaitForSingleObject(process, RemainingTerminationBudget(deadline));
+		if (state == WAIT_OBJECT_0)
 		{
-			return GetLastError();
+			return ERROR_SUCCESS;
 		}
-		const ULONGLONG beforeRootWait = GetTickCount64();
-		const DWORD rootBudget = beforeRootWait < deadline ? static_cast<DWORD>(deadline - beforeRootWait) : 0;
-		const DWORD rootWait = WaitForSingleObject(child.Process.get(), rootBudget);
-		if (rootWait != WAIT_OBJECT_0)
+		return state == WAIT_FAILED ? GetLastError() : ERROR_TIMEOUT;
+	}
+
+	static DWORD WaitForJobMember(DWORD processId, ULONGLONG deadline) noexcept
+	{
+		const Windows::Handle process(OpenProcess(SYNCHRONIZE, FALSE, processId));
+		if (!process)
 		{
-			return rootWait == WAIT_FAILED ? GetLastError() : ERROR_TIMEOUT;
+			const DWORD error = GetLastError();
+			return error == ERROR_INVALID_PARAMETER ? ERROR_SUCCESS : error;
 		}
-		while (true)
+		// A recycled PID can cause a conservative timeout. Its previous process object is already gone.
+		return WaitForProcessExit(process.get(), deadline);
+	}
+
+	static DWORD WaitForJobExit(const WindowsOwnedProcess& child, ULONGLONG deadline) noexcept
+	{
+		ULONG settledProcesses = 1;
+		const DWORD rootId = GetProcessId(child.Process.get());
+		for (;;)
 		{
-			const ULONGLONG now = GetTickCount64();
-			if (now >= deadline)
+			JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
+			if (!QueryInformationJobObject(child.Job.get(), JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr))
+			{
+				return GetLastError();
+			}
+			// Job accounting can reach zero before a process object signals. Require a wait for each admission.
+			const bool bJobEmpty = accounting.ActiveProcesses == 0;
+			const bool bAllProcessesSettled = accounting.TotalProcesses == settledProcesses;
+			if (bJobEmpty && bAllProcessesSettled)
+			{
+				return ERROR_SUCCESS;
+			}
+
+			const DWORD budget = RemainingTerminationBudget(deadline);
+			if (budget == 0)
 			{
 				return ERROR_TIMEOUT;
 			}
 			DWORD message = 0;
 			ULONG_PTR key = 0;
 			OVERLAPPED* data = nullptr;
-			const DWORD remaining = static_cast<DWORD>(deadline - now);
-			if (!GetQueuedCompletionStatus(child.JobCompletion.get(), &message, &key, &data, remaining))
+			if (!GetQueuedCompletionStatus(child.JobCompletion.get(), &message, &key, &data, budget))
 			{
 				const DWORD error = GetLastError();
 				return error == WAIT_TIMEOUT ? ERROR_TIMEOUT : error;
 			}
-			if (message == JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO)
+			if (message != JOB_OBJECT_MSG_NEW_PROCESS)
 			{
-				JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
-				const bool bAccountingRead = QueryInformationJobObject(child.Job.get(), JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr) != FALSE;
-				if (!bAccountingRead)
-				{
-					return GetLastError();
-				}
-				if (accounting.ActiveProcesses == 0)
-				{
-					return ERROR_SUCCESS;
-				}
+				continue;
 			}
+			const auto processId = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(data));
+			if (processId == rootId)
+			{
+				continue;
+			}
+			const DWORD status = WaitForJobMember(processId, deadline);
+			if (status != ERROR_SUCCESS)
+			{
+				return status;
+			}
+			++settledProcesses;
 		}
+	}
+
+	static DWORD SettleWindowsProcessTree(const WindowsOwnedProcess& child) noexcept
+	{
+		const auto deadline = GetTickCount64() + ProcessTerminationTimeoutMilliseconds;
+		if (!TerminateJobObject(child.Job.get(), 1))
+		{
+			return GetLastError();
+		}
+		const DWORD rootExit = WaitForProcessExit(child.Process.get(), deadline);
+		return rootExit == ERROR_SUCCESS ? WaitForJobExit(child, deadline) : rootExit;
 	}
 
 	bool TerminateOwnedWindowsProcess(WindowsOwnedProcess& child) noexcept
@@ -166,9 +209,9 @@ namespace Process
 		HANDLE childInput = nullptr;
 		if (parentInput != nullptr && parentInput != INVALID_HANDLE_VALUE)
 		{
-			RequireWindowsProcessOperation(
-				DuplicateHandle(GetCurrentProcess(), parentInput, GetCurrentProcess(), &childInput, 0, TRUE, DUPLICATE_SAME_ACCESS) != FALSE,
-				"Failed to inherit child input");
+			const HANDLE current = GetCurrentProcess();
+			const bool bInherited = DuplicateHandle(current, parentInput, current, &childInput, 0, TRUE, DUPLICATE_SAME_ACCESS) != FALSE;
+			RequireWindowsProcessOperation(bInherited, "Failed to inherit child input");
 			return Windows::Handle(childInput);
 		}
 		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};

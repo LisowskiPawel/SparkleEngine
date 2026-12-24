@@ -2,7 +2,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
-#include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Files/MappedFile.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "RHI/Public/Textures/CookedTextureAsset.h"
 
@@ -60,13 +60,9 @@ std::uint64_t GetCookedTextureDecodeReservation(const std::filesystem::path& tex
 std::vector<std::uint8_t> ReadCookedTexturePayload(const std::filesystem::path& resolvedPath, std::uint64_t maximumDecodedBytes)
 {
 	const Files::FileSetReadScope publication(resolvedPath.parent_path());
-	std::vector<std::uint8_t> bytes;
-	std::string error;
-	if (!Files::TryReadAllBytes(resolvedPath, bytes, error, CalculateMaximumCookedTextureFileBytes(maximumDecodedBytes)))
-	{
-		throw Diagnostics::Error(std::format("Could not read cooked texture '{}': {}", resolvedPath.string(), error));
-	}
-	return bytes;
+	const Files::MappedFile file(resolvedPath, CalculateMaximumCookedTextureFileBytes(maximumDecodedBytes));
+	const auto bytes = file.GetBytes();
+	return {bytes.begin(), bytes.end()};
 }
 
 RhiTextureUploadDesc DecodeCookedTexture(const std::filesystem::path& resolvedPath, std::vector<std::uint8_t> bytes, std::uint64_t maximumDecodedBytes)

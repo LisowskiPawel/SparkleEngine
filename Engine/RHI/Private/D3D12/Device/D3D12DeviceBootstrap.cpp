@@ -2,7 +2,7 @@
 #include "D3D12/Diagnostics/D3D12Verify.h"
 
 #include "D3D12/Device/D3D12Rhi.h"
-#include "D3D12/Device/D3D12ExternalFeatureInteropCapabilities.h"
+#include "D3D12/Device/D3D12Capabilities.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 #include "CVars/RHICVars.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
@@ -127,7 +127,7 @@ void D3D12Rhi::CreateDevice()
 #endif
 	if (m_interposerHooks.DeviceCreated != nullptr)
 	{
-		m_bInterposerActive = m_interposerHooks.DeviceCreated(NativeGraphicsDeviceHandle{m_device.Get()}, BuildD3D12AdapterIdentity(this), m_interposerHooks.UserData);
+		m_bInterposerActive = m_interposerHooks.DeviceCreated(NativeGraphicsDeviceHandle{m_device.Get()}, BuildD3D12AdapterIdentity(*this), m_interposerHooks.UserData);
 	}
 	CheckRayTracingSupport();
 }

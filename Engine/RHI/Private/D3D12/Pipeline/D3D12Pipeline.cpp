@@ -167,15 +167,14 @@ static std::vector<D3D12_INPUT_ELEMENT_DESC> BuildVertexInput(const RhiVertexInp
 		assert(binding != nullptr && "Neutral graphics pipeline validation must reject missing vertex bindings.");
 
 		result.push_back(
-			D3D12_INPUT_ELEMENT_DESC{
-				ToD3D12Semantic(element.Semantic),
-				element.SemanticIndex,
-				ToD3D12VertexFormat(element.Format),
-				element.Binding,
-				element.OffsetInBytes,
-				binding->bPerInstance ? D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA : D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
-				binding->bPerInstance ? 1u : 0u
-			});
+		    D3D12_INPUT_ELEMENT_DESC{
+		        ToD3D12Semantic(element.Semantic),
+		        element.SemanticIndex,
+		        ToD3D12VertexFormat(element.Format),
+		        element.Binding,
+		        element.OffsetInBytes,
+		        binding->bPerInstance ? D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA : D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+		        binding->bPerInstance ? 1u : 0u});
 	}
 	return result;
 }
@@ -270,22 +269,23 @@ void D3D12Pipeline::SetStencilTestState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoD
 }
 
 D3D12Pipeline::D3D12Pipeline(D3D12Rhi& rhi, const GraphicsPipelineDesc& desc) :
-	m_rhi(rhi)
+    m_rhi(rhi),
+    m_primitiveTopology(D3D12TypeConversions::ToPrimitiveTopology(desc.PrimitiveTopology))
 {
 	Create(desc);
 }
 
 D3D12Pipeline::D3D12Pipeline(D3D12Rhi& rhi, const ComputePipelineDesc& desc) :
-	m_rhi(rhi)
+    m_rhi(rhi)
 {
 	Create(desc);
 }
 
 D3D12_GRAPHICS_PIPELINE_STATE_DESC D3D12Pipeline::BuildGraphicsState(
-	const GraphicsPipelineDesc& desc,
-	std::span<const D3D12_INPUT_ELEMENT_DESC> vertexLayout,
-	D3D12_SHADER_BYTECODE vertexShader,
-	D3D12_SHADER_BYTECODE pixelShader)
+    const GraphicsPipelineDesc& desc,
+    std::span<const D3D12_INPUT_ELEMENT_DESC> vertexLayout,
+    D3D12_SHADER_BYTECODE vertexShader,
+    D3D12_SHADER_BYTECODE pixelShader)
 {
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = {};
 	psoDesc.InputLayout.NumElements = static_cast<UINT>(vertexLayout.size());

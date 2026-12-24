@@ -1,14 +1,10 @@
 set(SPARKLE_OZZ_ANIMATION_REVISION 744eb9d99f606eda849acb0b1204f7a3dc20bca1)
 set(_ozz_patch "${CMAKE_CURRENT_LIST_DIR}/Patches/OzzFullWidthAnimationKeys.patch")
 
-sparkle_declare_git_dependency(ozz_animation
+sparkle_prepare_dependency(git ozz_animation
     https://github.com/guillaumeblanc/ozz-animation.git
     ${SPARKLE_OZZ_ANIMATION_REVISION}
     REQUIRED_PATHS CMakeLists.txt LICENSE.md include/ozz/animation/runtime/skeleton.h include/ozz/animation/runtime/animation.h include/ozz/animation/runtime/sampling_job.h include/ozz/animation/offline/skeleton_builder.h include/ozz/animation/offline/animation_builder.h include/ozz/base/memory/allocator.h)
-
-if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
-    return()
-endif()
 
 set(BUILD_SHARED_LIBS OFF)
 set(ozz_build_msvc_rt_dll ON)

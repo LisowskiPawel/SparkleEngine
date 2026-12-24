@@ -6,7 +6,19 @@
 
 #include <algorithm>
 #include <array>
+#include <system_error>
 #include <utility>
+
+namespace Paths
+{
+	static bool IsRelativeAssetPath(const std::filesystem::path& path)
+	{
+		const bool bHasFilename = path.has_filename();
+		const bool bRelative = !path.has_root_path();
+		const bool bHasRelativeName = bHasFilename && bRelative;
+		return bHasRelativeName && std::ranges::none_of(path, [](const auto& part) { return part == L"." || part == L".."; });
+	}
+}
 
 namespace Filesystem
 {
@@ -34,22 +46,43 @@ namespace Filesystem
 	{
 		return Paths::Normalize(cookedShaderRootPath / "CookedShaderLibrary.slib");
 	}
+
+	bool IsCookedTextureReference(const std::filesystem::path& reference)
+	{
+		const bool bCooked = Paths::GetLowercaseExtension(reference) == L".stex";
+		return bCooked && Paths::IsRelativeAssetPath(reference);
+	}
+
+	std::optional<std::filesystem::path> ResolveCookedTexturePath(const std::filesystem::path& reference)
+	{
+		if (!IsCookedTextureReference(reference))
+		{
+			return std::nullopt;
+		}
+
+		const auto& cookedRoot = GetCookedAssetRootPath();
+		const auto textureRoot = GetCookedTextureRootPath();
+		for (const auto& root : {textureRoot, cookedRoot})
+		{
+			const auto path = root / reference;
+			std::error_code error;
+			const bool bExists = std::filesystem::is_regular_file(path, error);
+			if (bExists && Paths::IsUnderRoot(path, textureRoot))
+			{
+				return Paths::Normalize(path);
+			}
+		}
+		return std::nullopt;
+	}
 }
 
 namespace Paths
 {
 	bool IsSceneAssetName(const std::filesystem::path& path)
 	{
-		const bool bHasFilename = path.has_filename();
-		const bool bHasRoot = path.has_root_path();
-		const bool bRelativeName = bHasFilename && !bHasRoot;
-		const bool bHasExtension = path.has_extension();
-		if (!bRelativeName || bHasExtension)
-		{
-			return false;
-		}
 		const bool bContainsFieldDelimiter = path.native().find_first_of(L"|:\r\n") != std::wstring::npos;
-		return !bContainsFieldDelimiter && std::ranges::none_of(path, [](const auto& part) { return part == L"." || part == L".."; });
+		const bool bNoSuffix = !path.has_extension() && !bContainsFieldDelimiter;
+		return bNoSuffix && IsRelativeAssetPath(path);
 	}
 
 	std::filesystem::path CookedSceneAsset(const std::filesystem::path& sceneAsset, const std::filesystem::path& cookedRoot)
@@ -69,10 +102,10 @@ namespace Paths
 	std::filesystem::path CookedResource(CookedResourceKind kind, std::uint64_t id, const std::filesystem::path& cookedRoot)
 	{
 		static constexpr std::array layouts{
-			std::pair{"Meshes", ".smsh"},
-			std::pair{"Materials", ".smat"},
-			std::pair{"Skeletons", ".sskel"},
-			std::pair{"Animations", ".sanim"},
+		    std::pair{"Meshes", ".smsh"},
+		    std::pair{"Materials", ".smat"},
+		    std::pair{"Skeletons", ".sskel"},
+		    std::pair{"Animations", ".sanim"},
 		};
 		const auto index = static_cast<std::size_t>(kind);
 		if (index >= layouts.size())

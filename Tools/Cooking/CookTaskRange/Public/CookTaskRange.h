@@ -12,6 +12,6 @@ namespace Cooking
 	    std::string_view label,
 	    std::size_t count,
 	    const std::function<void(std::size_t)>& prepare,
-	    const std::function<const std::filesystem::path&(std::size_t)>& source,
+	    const std::function<std::filesystem::path(std::size_t)>& source,
 	    std::optional<std::uint32_t> maximumWorkers = std::nullopt);
 }

@@ -24,39 +24,36 @@ public:
 
 	ID3D12DescriptorHeap* GetShaderResourceDescriptorHeap() const noexcept;
 	void BeginFrame(std::uint32_t frameIndex) noexcept override;
-	std::unique_ptr<RenderBindingSet> CreateBindingSet(const RenderBindingSetDesc& desc) override;
 	void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept override;
 	D3D12DescriptorHandle AllocateUiDescriptor();
 	void ReleaseUiDescriptor(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept;
-	RhiDescriptorTableHandle AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount) override;
-	RhiGpuDescriptorHandle GetDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
-	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept override;
+	D3D12_GPU_DESCRIPTOR_HANDLE GetDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle) const noexcept;
 	RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc) override;
-	bool WriteResourceView(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiResourceViewHandle view) noexcept override;
 	void ReleaseResourceView(RhiResourceViewHandle view) noexcept override;
 	RhiCpuDescriptorHandle GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept override;
 	RhiGpuDescriptorHandle GetResourceViewGpuHandle(RhiResourceViewHandle view) const noexcept override;
 
 private:
+	RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views) override;
+	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept override;
 	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept override;
 
 	struct DescriptorTableRecord
 	{
-		ERhiDescriptorAllocatorType descriptorType = ERhiDescriptorAllocatorType::ShaderResource;
-		std::uint32_t descriptorCount = 0;
-		D3D12DescriptorHandle nativeHandle;
+		std::uint32_t DescriptorCount = 0;
+		D3D12DescriptorHandle NativeHandle;
 	};
 
 	struct ResourceViewRecord
 	{
-		ERhiDescriptorAllocatorType descriptorType = ERhiDescriptorAllocatorType::ShaderResource;
+		D3D12_DESCRIPTOR_HEAP_TYPE HeapType = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
 		D3D12DescriptorHandle NativeHandle;
 		D3D12DescriptorHandle CopySource;
 
-		D3D12_CPU_DESCRIPTOR_HANDLE GetCopySource() const noexcept { return CopySource.IsValid() ? CopySource.GetCPU() : NativeHandle.GetCPU(); }
+		D3D12_CPU_DESCRIPTOR_HANDLE GetCpuHandle() const noexcept { return CopySource.IsValid() ? CopySource.GetCPU() : NativeHandle.GetCPU(); }
 	};
 
-	static ERhiDescriptorAllocatorType ResolveResourceViewDescriptorAllocatorType(ERhiResourceViewKind kind) noexcept;
+	static D3D12_DESCRIPTOR_HEAP_TYPE ResolveViewHeapType(ERhiResourceViewKind kind) noexcept;
 	bool WriteResourceViewDescriptor(const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE destination) noexcept;
 	const DescriptorTableRecord* FindDescriptorTableRecord(RhiDescriptorTableHandle tableHandle) const noexcept;
 	const ResourceViewRecord* FindResourceViewRecord(RhiResourceViewHandle view) const noexcept;
@@ -66,7 +63,6 @@ private:
 
 	D3D12Rhi& m_rhi;
 	D3D12DescriptorHeapManager& m_descriptorHeapManager;
-	const RhiCapabilities& m_capabilities;
 	std::vector<DescriptorTableRecord> m_descriptorTableRecords;
 	RhiDescriptorSlots m_descriptorTableSlots;
 	std::vector<ResourceViewRecord> m_resourceViewRecords;

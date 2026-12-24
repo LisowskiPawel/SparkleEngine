@@ -15,16 +15,13 @@ ViewportFrameProducts FramePipeline::PrepareFrameGraph(const RenderFrame& frame)
 	m_frameGraph->BeginFrame();
 	FrameGraphBuilder builder(*m_frameGraph, m_renderPassRuntimeCache);
 	RenderFrameGraphResources resources = CreateRenderFrameGraphResources(builder, m_frameGraphSettings);
+	resources.ImportedScene = ImportRenderSceneResources(builder, frame.PreparedScene);
 	AddRayTracingScenePass(builder, frame, m_renderScene->GetRayTracingScene(), resources);
 	const FrameGraphTextureHandle resolvedSceneColor = AddSceneRenderingPasses(builder, frame, resources);
 	const auto finalColor = AddPresentationPasses(builder, frame, m_frameGraphSettings, resolvedSceneColor, resources);
-	if (finalColor.IsValid())
-	{
-		builder.ExportTexture(finalColor, "Viewport.FinalColorLdr");
-	}
+	builder.ExportTexture(finalColor);
 
 	m_frameHistory = resources.History;
-	BindRenderSceneFrameGraphResources(*m_frameGraph, resources, frame.PreparedScene, frame.RayTracingBindings);
 	return {
 	    .Generation = m_viewportRenderRequest.Generation,
 	    .OutputExtent = m_frameGraphSettings.OutputExtent,

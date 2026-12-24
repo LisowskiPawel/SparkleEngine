@@ -3,7 +3,7 @@
 #include "Device/RenderDeviceBackendFactory.h"
 #include "Device/RenderDeviceServices.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-#include "Diagnostics/RhiExternalCapture.h"
+  #include "Diagnostics/RhiExternalCapture.h"
 #endif
 
 #include "D3D12/D3D12RenderHardwareInterface.h"
@@ -24,9 +24,9 @@ private:
 	RenderHardwareInterface& GetRenderHardwareInterface() noexcept override;
 	const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept override;
 	void SettleNativeDevice() noexcept override;
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
-	#endif
+#endif
 	void ResizeNativeSwapChain() noexcept override;
 	bool BeginNativeFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
@@ -57,11 +57,11 @@ std::unique_ptr<RenderDeviceServices> CreateD3D12RenderDeviceServices(Window& wi
 }
 
 D3D12RenderDeviceServices::D3D12RenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept :
-	m_rhi(interposerHooks),
-	m_descriptorHeapManager(m_rhi),
-	m_swapChain(m_rhi, window, m_descriptorHeapManager, presentationConfiguration),
-	m_renderHardwareInterface(m_rhi, m_rhi.GetMemoryAllocator(), m_descriptorHeapManager, m_swapChain),
-	m_commandRecordingContext(m_rhi, m_renderHardwareInterface, m_swapChain.GetMaximumFramesInFlight())
+    m_rhi(interposerHooks),
+    m_descriptorHeapManager(m_rhi),
+    m_swapChain(m_rhi, window, m_descriptorHeapManager, presentationConfiguration),
+    m_renderHardwareInterface(m_rhi, m_rhi.GetMemoryAllocator(), m_descriptorHeapManager, m_swapChain),
+    m_commandRecordingContext(m_rhi, m_renderHardwareInterface, m_swapChain.GetMaximumFramesInFlight())
 {
 }
 
@@ -118,6 +118,7 @@ void D3D12RenderDeviceServices::BeginFrameRecording() noexcept
 {
 	m_rhi.SetCurrentFrameIndex(m_currentFrameIndex);
 	m_commandRecordingContext.BeginFrame(m_currentFrameIndex);
+	RetireFrameDescriptors(m_currentFrameIndex);
 	static_cast<D3D12ResourceService&>(m_renderHardwareInterface.GetResourceService()).DrainCompletedResourceReleases();
 	(void) BeginCurrentGraphicsCommandList();
 }

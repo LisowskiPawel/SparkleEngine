@@ -22,22 +22,27 @@ void D3D12RenderCommandList::SetRayTracingPipeline(const RayTracingPipeline& pip
 	m_boundRayTracingPipeline = &pipeline;
 }
 
-void D3D12RenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiGpuVirtualAddress scratchGpuAddress, RhiGpuVirtualAddress resultGpuAddress) noexcept
+void D3D12RenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
 {
-	const D3D12_GPU_VIRTUAL_ADDRESS vertexBufferAddress = ResolveRayTracingBufferAddress(geometry.VertexBuffer);
+	const auto scratchGpuAddress = ResolveBufferAddress(scratch);
+	const auto resultGpuAddress = ResolveBufferAddress(destination);
+	const D3D12_GPU_VIRTUAL_ADDRESS vertexBufferAddress = ResolveBufferAddress(geometry.VertexBuffer.Resource, geometry.VertexBuffer.OffsetInBytes);
 
-	const D3D12_GPU_VIRTUAL_ADDRESS indexBufferAddress = ResolveRayTracingBufferAddress(geometry.IndexBuffer);
+	const D3D12_GPU_VIRTUAL_ADDRESS indexBufferAddress = ResolveBufferAddress(geometry.IndexBuffer.Resource, geometry.IndexBuffer.OffsetInBytes);
 	const bool bGeometryValid = RhiContract::IsRayTracingGeometryDescUsable(geometry);
 	const bool bBuffersValid = vertexBufferAddress != 0 && indexBufferAddress != 0;
 	const bool bOutputValid = scratchGpuAddress != 0 && resultGpuAddress != 0;
 
-	if (!bGeometryValid || !bBuffersValid || !bOutputValid)
+	const bool bInputsValid = bGeometryValid && bBuffersValid;
+	if (!bInputsValid || !bOutputValid)
 	{
 		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 BLAS build received incomplete geometry or GPU addresses.");
 	}
 
 	TrackResource(geometry.VertexBuffer.Resource);
 	TrackResource(geometry.IndexBuffer.Resource);
+	TrackResource(scratch);
+	TrackResource(destination);
 
 	const auto nativeGeometry = D3D12TypeConversions::BuildTriangleGeometry(geometry, vertexBufferAddress, indexBufferAddress);
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc{};
@@ -47,23 +52,27 @@ void D3D12RenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRayT
 	m_commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
 }
 
-D3D12_GPU_VIRTUAL_ADDRESS D3D12RenderCommandList::ResolveRayTracingBufferAddress(const RhiRayTracingBufferBinding& binding) noexcept
+D3D12_GPU_VIRTUAL_ADDRESS D3D12RenderCommandList::ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes) noexcept
 {
-	ID3D12Resource* const resource = static_cast<ID3D12Resource*>(binding.Resource.Value);
-	return resource != nullptr ? resource->GetGPUVirtualAddress() + binding.OffsetInBytes : 0;
+	ID3D12Resource* const resource = static_cast<ID3D12Resource*>(handle.Value);
+	const auto baseAddress = resource != nullptr ? resource->GetGPUVirtualAddress() : 0;
+	return baseAddress != 0 ? baseAddress + offsetInBytes : 0;
 }
 
-void D3D12RenderCommandList::BuildTlas(
-	RhiGpuVirtualAddress instanceDescsGpuAddress,
-	std::uint32_t instanceCount,
-	RhiGpuVirtualAddress scratchGpuAddress,
-	RhiGpuVirtualAddress resultGpuAddress,
-	ERhiTlasBuildMode buildMode) noexcept
+void D3D12RenderCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, ERhiTlasBuildMode buildMode) noexcept
 {
-	if (instanceDescsGpuAddress == 0 || scratchGpuAddress == 0 || resultGpuAddress == 0)
+	const auto instanceDescsGpuAddress = ResolveBufferAddress(instances);
+	const auto scratchGpuAddress = ResolveBufferAddress(scratch);
+	const auto resultGpuAddress = ResolveBufferAddress(destination);
+	const bool bOutputValid = scratchGpuAddress != 0 && resultGpuAddress != 0;
+	if (instanceDescsGpuAddress == 0 || !bOutputValid)
 	{
 		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 TLAS build received an empty GPU address.");
 	}
+
+	TrackResource(instances);
+	TrackResource(scratch);
+	TrackResource(destination);
 
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc{};
 	buildDesc.Inputs = D3D12TypeConversions::BuildTlasInputs(instanceCount, buildMode, instanceDescsGpuAddress);
@@ -87,19 +96,17 @@ void D3D12RenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 	const auto nativeRegion = [baseAddress](const RhiRayTracingShaderTableRegion& region)
 	{
 		return D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE{
-			.StartAddress = region.SizeInBytes != 0 ? baseAddress + region.OffsetInBytes : 0,
-			.SizeInBytes = region.SizeInBytes,
-			.StrideInBytes = region.StrideInBytes
-		};
+		    .StartAddress = region.SizeInBytes != 0 ? baseAddress + region.OffsetInBytes : 0,
+		    .SizeInBytes = region.SizeInBytes,
+		    .StrideInBytes = region.StrideInBytes};
 	};
 
 	const D3D12_DISPATCH_RAYS_DESC nativeDesc{
-		.RayGenerationShaderRecord = {baseAddress + regions.RayGeneration.OffsetInBytes, regions.RayGeneration.SizeInBytes},
-		.MissShaderTable = nativeRegion(regions.Miss),
-		.HitGroupTable = nativeRegion(regions.HitGroup),
-		.Width = desc.Width,
-		.Height = desc.Height,
-		.Depth = desc.Depth
-	};
+	    .RayGenerationShaderRecord = {baseAddress + regions.RayGeneration.OffsetInBytes, regions.RayGeneration.SizeInBytes},
+	    .MissShaderTable = nativeRegion(regions.Miss),
+	    .HitGroupTable = nativeRegion(regions.HitGroup),
+	    .Width = desc.Width,
+	    .Height = desc.Height,
+	    .Depth = desc.Depth};
 	m_commandList->DispatchRays(&nativeDesc);
 }

@@ -43,10 +43,10 @@ bool CameraNavigation::Apply(const CameraInputIntent& intent, const CameraNaviga
 	translation = DirectX::XMVectorMultiplyAdd(right, DirectX::XMVectorReplicate(distance * intent.RightAxis), translation);
 
 	const DirectX::XMVECTOR upTranslation = DirectX::XMVectorSet(
-		WorldCoordinates::kUpX * distance * intent.UpAxis,
-		WorldCoordinates::kUpY * distance * intent.UpAxis,
-		WorldCoordinates::kUpZ * distance * intent.UpAxis,
-		0.0f);
+	    WorldCoordinates::kUpX * distance * intent.UpAxis,
+	    WorldCoordinates::kUpY * distance * intent.UpAxis,
+	    WorldCoordinates::kUpZ * distance * intent.UpAxis,
+	    0.0f);
 
 	translation = DirectX::XMVectorAdd(translation, upTranslation);
 

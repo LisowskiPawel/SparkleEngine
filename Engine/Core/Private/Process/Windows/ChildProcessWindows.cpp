@@ -3,8 +3,8 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 
-#include <memory>
 #include <exception>
+#include <memory>
 
 namespace Process
 {
@@ -35,34 +35,64 @@ namespace Process
 		}
 	}
 
-	int ReadChildExitCode(HANDLE child)
+	static int ReadChildExitCode(HANDLE child)
 	{
 		DWORD code = 0;
 		RequireWindowsProcessOperation(GetExitCodeProcess(child, &code) != FALSE, "Failed to read the child exit code");
 		return static_cast<int>(code);
 	}
 
-	void CaptureChildOutput(const ChildProcessRequest& request, ChildProcessResult& result, std::string_view output)
+	static void ReleaseReadyChild(WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
-		if (output.empty())
+		const DWORD processState = WaitForSingleObject(child.Process.get(), 0);
+		if (processState == WAIT_OBJECT_0)
 		{
+			result.ExitCode = ReadChildExitCode(child.Process.get());
+			result.FailureReason = "Child process exited during readiness verification.";
 			return;
 		}
-		result.CapturedOutput.append(output);
-		if (request.OutputCallback)
+		RequireWindowsProcessOperation(processState == WAIT_TIMEOUT, "Failed to verify child readiness");
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+		JOBOBJECT_ASSOCIATE_COMPLETION_PORT port{};
+		const bool bJobReleased = SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != FALSE;
+		const bool bPortReleased = bJobReleased && SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &port, sizeof(port)) != FALSE;
+		RequireWindowsProcessOperation(bPortReleased, "Failed to transfer ready child ownership");
+		child.Job.reset();
+		result.bReady = true;
+		result.bTreeSettled = false;
+		result.ExitCode = 0;
+	}
+
+	void WaitForWindowsChild(const ChildProcessRequest& request, HANDLE cancel, HANDLE ready, WindowsOwnedProcess& child, ChildProcessResult& result)
+	{
+		const HANDLE waits[]{child.Process.get(), cancel, ready};
+		const DWORD state = result.bCancelled ? WAIT_OBJECT_0 + 1 : WaitForMultipleObjects(ready ? 3 : 2, waits, FALSE, INFINITE);
+		const bool bCancelledBeforeReadiness = ready && request.Cancellation.stop_requested();
+		if (state == WAIT_OBJECT_0 + 1 || bCancelledBeforeReadiness)
 		{
-			request.OutputCallback(output);
+			result.bCancelled = true;
+			if (!ready && TerminateOwnedWindowsProcess(child))
+			{
+				result.ExitCode = ReadChildExitCode(child.Process.get());
+			}
+			return;
 		}
+		if (state == WAIT_OBJECT_0)
+		{
+			result.ExitCode = ReadChildExitCode(child.Process.get());
+			if (ready)
+			{
+				result.FailureReason = "Child process exited before reporting application readiness.";
+			}
+			return;
+		}
+		const bool bReadinessSignaled = ready && state == WAIT_OBJECT_0 + 2;
+		RequireWindowsProcessOperation(bReadinessSignaled, "Failed while waiting for the child process");
+		ReleaseReadyChild(child, result);
 	}
 
 	static void SuperviseChildProcess(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
-		const auto logDirectory = request.LogPath.parent_path();
-		if (!logDirectory.empty())
-		{
-			std::filesystem::create_directories(logDirectory);
-		}
-
 		const Windows::Handle cancel(CreateEventW(nullptr, TRUE, FALSE, nullptr));
 		RequireWindowsProcessOperation(static_cast<bool>(cancel), "Failed to create the child cancellation event");
 		const std::stop_callback wake(request.Cancellation, [event = cancel.get()]() noexcept { SetEvent(event); });
@@ -101,6 +131,12 @@ namespace Process
 		if (request.Cancellation.stop_requested())
 		{
 			result.bCancelled = true;
+			return result;
+		}
+		const bool bCaptureRequested = !request.LogPath.empty() || request.OutputCallback;
+		if (request.ReadinessValue && bCaptureRequested)
+		{
+			result.FailureReason = "Child output capture requires supervision through exit.";
 			return result;
 		}
 

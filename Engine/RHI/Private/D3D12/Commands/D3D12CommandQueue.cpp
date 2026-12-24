@@ -118,7 +118,7 @@ RhiSubmissionToken D3D12CommandQueue::Signal() noexcept
 		return {};
 	}
 
-	const std::uint64_t submissionValue = m_nextSubmissionValue++;
+	const std::uint64_t submissionValue = m_lastSubmittedValue + 1;
 	const HRESULT result = m_queue->Signal(m_fence.Get(), submissionValue);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	D3D12GpuCrash::ObserveLoss(m_queue.Get(), result, m_crashDiagnostics);

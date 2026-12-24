@@ -5,14 +5,10 @@ set(SPARKLE_SDL_REQUIRED_FILES CMakeLists.txt LICENSE.txt
     src/video/windows/SDL_windowsevents.c src/video/windows/SDL_windowswindow.c
     src/libm/e_pow.c src/libm/math_private.h src/libm/s_isinf.c src/libm/s_isinff.c)
 
-sparkle_declare_git_dependency(sdl3
+sparkle_prepare_dependency(git sdl3
     https://github.com/libsdl-org/SDL.git
     ${SPARKLE_SDL_REVISION}
     REQUIRED_PATHS ${SPARKLE_SDL_REQUIRED_FILES})
-
-if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
-    return()
-endif()
 
 set(SDL_SHARED ON)
 set(SDL_STATIC OFF)

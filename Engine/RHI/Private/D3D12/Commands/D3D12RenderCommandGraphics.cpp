@@ -5,59 +5,56 @@
 #include "D3D12/D3D12TypeConversions.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
-#include <vector>
+#include <array>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RenderCommandListLogger, "RHI.D3D12.CommandList");
 
-void D3D12RenderCommandList::SetPrimitiveTopology(RhiPrimitiveTopology topology) noexcept
-{
-	m_commandList->IASetPrimitiveTopology(D3D12TypeConversions::ToPrimitiveTopology(topology));
-}
-
 void D3D12RenderCommandList::BindVertexBuffer(const RhiVertexBufferView& view) noexcept
 {
-	const D3D12_VERTEX_BUFFER_VIEW nativeView{.BufferLocation = view.BufferLocation, .SizeInBytes = view.SizeInBytes, .StrideInBytes = view.StrideInBytes};
+	TrackResource(view.Resource);
+	const auto address = ResolveBufferAddress(view.Resource);
+	const D3D12_VERTEX_BUFFER_VIEW nativeView{.BufferLocation = address, .SizeInBytes = view.SizeInBytes, .StrideInBytes = view.StrideInBytes};
 	m_commandList->IASetVertexBuffers(0, 1, &nativeView);
 }
 
 void D3D12RenderCommandList::BindIndexBuffer(const RhiIndexBufferView& view) noexcept
 {
-	const D3D12_INDEX_BUFFER_VIEW nativeView{.BufferLocation = view.BufferLocation, .SizeInBytes = view.SizeInBytes, .Format = D3D12TypeConversions::ToIndexFormat(view.Format)};
+	TrackResource(view.Resource);
+	const auto address = ResolveBufferAddress(view.Resource);
+	const D3D12_INDEX_BUFFER_VIEW nativeView{.BufferLocation = address, .SizeInBytes = view.SizeInBytes, .Format = D3D12TypeConversions::ToIndexFormat(view.Format)};
 	m_commandList->IASetIndexBuffer(&nativeView);
 }
 
-void D3D12RenderCommandList::SetRenderTarget(RhiCpuDescriptorHandle renderTarget, const RhiCpuDescriptorHandle* depthStencil) noexcept
+void D3D12RenderCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil) noexcept
 {
-	const D3D12_CPU_DESCRIPTOR_HANDLE nativeRtv = D3D12TypeConversions::ToCpuDescriptor(renderTarget);
-	const D3D12_CPU_DESCRIPTOR_HANDLE nativeDsv = depthStencil != nullptr ? D3D12TypeConversions::ToCpuDescriptor(*depthStencil) : D3D12_CPU_DESCRIPTOR_HANDLE{};
-	m_commandList->OMSetRenderTargets(1, &nativeRtv, FALSE, depthStencil != nullptr ? &nativeDsv : nullptr);
-}
-
-void D3D12RenderCommandList::SetRenderTargets(std::uint32_t renderTargetCount, const RhiCpuDescriptorHandle* renderTargets, const RhiCpuDescriptorHandle* depthStencil) noexcept
-{
-	if (renderTargetCount > D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT || (renderTargetCount != 0 && renderTargets == nullptr))
+	std::array<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> targets;
+	if (colors.size() > targets.size())
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 SetRenderTargets received an invalid render-target count or array.");
+		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 raster pass exceeds the color attachment limit.");
 	}
-
-	std::vector<D3D12_CPU_DESCRIPTOR_HANDLE> nativeRtvs(renderTargetCount);
-	for (std::uint32_t index = 0; index < renderTargetCount; ++index)
+	for (std::size_t index = 0; index < colors.size(); ++index)
 	{
-		nativeRtvs[index] = D3D12TypeConversions::ToCpuDescriptor(renderTargets[index]);
+		targets[index] = D3D12TypeConversions::ToCpuDescriptor(colors[index].View);
 	}
+	const auto depthView = D3D12TypeConversions::ToCpuDescriptor(depthStencil.View);
+	m_commandList->OMSetRenderTargets(static_cast<UINT>(colors.size()), targets.data(), FALSE, depthStencil.View ? &depthView : nullptr);
 
-	const D3D12_CPU_DESCRIPTOR_HANDLE nativeDsv = depthStencil != nullptr ? D3D12TypeConversions::ToCpuDescriptor(*depthStencil) : D3D12_CPU_DESCRIPTOR_HANDLE{};
-	m_commandList->OMSetRenderTargets(renderTargetCount, nativeRtvs.data(), FALSE, depthStencil != nullptr ? &nativeDsv : nullptr);
-}
-
-void D3D12RenderCommandList::ClearRenderTarget(RhiCpuDescriptorHandle renderTarget, RhiClearColorView color) noexcept
-{
-	m_commandList->ClearRenderTargetView(D3D12TypeConversions::ToCpuDescriptor(renderTarget), color.data(), 0, nullptr);
-}
-
-void D3D12RenderCommandList::ClearDepthStencil(RhiCpuDescriptorHandle depthStencil, float depth, std::uint8_t stencil) noexcept
-{
-	m_commandList->ClearDepthStencilView(D3D12TypeConversions::ToCpuDescriptor(depthStencil), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, depth, stencil, 0, nullptr);
+	for (std::size_t index = 0; index < colors.size(); ++index)
+	{
+		if (const auto& clear = colors[index].Clear)
+		{
+			m_commandList->ClearRenderTargetView(targets[index], clear->data(), 0, nullptr);
+		}
+	}
+	if (depthStencil.ClearDepth)
+	{
+		auto flags = D3D12_CLEAR_FLAG_DEPTH;
+		if (PixelFormatHasStencilAspect(depthStencil.Format))
+		{
+			flags |= D3D12_CLEAR_FLAG_STENCIL;
+		}
+		m_commandList->ClearDepthStencilView(depthView, flags, *depthStencil.ClearDepth, 0, 0, nullptr);
+	}
 }
 
 void D3D12RenderCommandList::EndRasterPass() noexcept

@@ -5,9 +5,9 @@
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
 
 D3D12BackBufferPresentation::D3D12BackBufferPresentation(D3D12SwapChain& swapChain, D3D12DescriptorService& descriptors) noexcept :
-	RhiPresentationService(ERhiBackendApi::D3D12),
-	m_swapChain(&swapChain),
-	m_descriptorService(&descriptors)
+    RhiPresentationService(ERhiBackendApi::D3D12),
+    m_swapChain(&swapChain),
+    m_descriptorService(&descriptors)
 {
 }
 
@@ -36,9 +36,8 @@ void D3D12BackBufferPresentation::RecordBeginPresentPass(RenderCommandList& comm
 	commandList.TransitionResource(GetBackBufferResource(), ResourceState::Present, ResourceState::RenderTarget);
 	m_descriptorService->BindGlobalDescriptorState(commandList);
 
-	const RhiCpuDescriptorHandle renderTargetView = GetBackBufferRenderTargetView();
-	commandList.SetRenderTarget(renderTargetView);
-	commandList.ClearRenderTarget(renderTargetView, clearColor);
+	const RhiRasterColorAttachment color{.View = GetBackBufferRenderTargetView(), .Format = RhiPresentationDefaults::SdrColorFormat, .Clear = clearColor};
+	commandList.BeginRasterPass(std::span(&color, 1));
 }
 
 void D3D12BackBufferPresentation::RecordEndPresentPass(RenderCommandList& commandList) noexcept

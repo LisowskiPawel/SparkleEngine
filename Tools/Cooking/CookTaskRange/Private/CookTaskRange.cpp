@@ -21,7 +21,7 @@ namespace Cooking
 	class CookProgress final
 	{
 	public:
-		CookProgress(std::string_view label, std::uint32_t total, std::uint32_t workers, const std::function<const std::filesystem::path&(std::size_t)>& source) :
+		CookProgress(std::string_view label, std::uint32_t total, std::uint32_t workers, const std::function<std::filesystem::path(std::size_t)>& source) :
 			m_label(label),
 			m_total(total),
 			m_reportEvery(1 + (total - 1) / 10),
@@ -155,7 +155,7 @@ namespace Cooking
 		std::string_view m_label;
 		std::uint32_t m_total;
 		std::size_t m_reportEvery;
-		const std::function<const std::filesystem::path&(std::size_t)>& m_source;
+		const std::function<std::filesystem::path(std::size_t)>& m_source;
 		std::vector<ActiveItem> m_active;
 		std::size_t m_firstFailedItem = m_total;
 		std::exception_ptr m_failure;
@@ -171,7 +171,7 @@ namespace Cooking
 	    std::string_view label,
 	    std::size_t count,
 	    const std::function<void(std::size_t)>& prepare,
-	    const std::function<const std::filesystem::path&(std::size_t)>& source,
+	    const std::function<std::filesystem::path(std::size_t)>& source,
 	    std::optional<std::uint32_t> maximumWorkers)
 	{
 		if (count > (std::numeric_limits<std::uint32_t>::max)())

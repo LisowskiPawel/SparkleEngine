@@ -41,35 +41,27 @@ public:
 	void ResetBoundState() noexcept override;
 	bool BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) override;
 	void BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
-	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept override;
+	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept override;
 	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;
 	void SetPushConstants(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept override;
-	void SetPrimitiveTopology(RhiPrimitiveTopology topology) noexcept override;
 	void BindVertexBuffer(const RhiVertexBufferView& view) noexcept override;
 	void BindIndexBuffer(const RhiIndexBufferView& view) noexcept override;
-	void SetRenderTarget(RhiCpuDescriptorHandle renderTarget, const RhiCpuDescriptorHandle* depthStencil) noexcept override;
-	void SetRenderTargets(std::uint32_t renderTargetCount, const RhiCpuDescriptorHandle* renderTargets, const RhiCpuDescriptorHandle* depthStencil) noexcept override;
-	void ClearRenderTarget(RhiCpuDescriptorHandle renderTarget, RhiClearColorView color) noexcept override;
-	void ClearDepthStencil(RhiCpuDescriptorHandle depthStencil, float depth, std::uint8_t stencil) noexcept override;
+	void BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil = {}) noexcept override;
 	void EndRasterPass() noexcept override;
 	void SetViewport(const RhiViewport& viewport) noexcept override;
 	void SetScissorRect(const RhiRect& rect) noexcept override;
 	void DrawIndexedInstanced(
-		std::uint32_t indexCountPerInstance,
-		std::uint32_t instanceCount,
-		std::uint32_t startIndexLocation,
-		std::int32_t baseVertexLocation,
-		std::uint32_t startInstanceLocation) noexcept override;
+	    std::uint32_t indexCountPerInstance,
+	    std::uint32_t instanceCount,
+	    std::uint32_t startIndexLocation,
+	    std::int32_t baseVertexLocation,
+	    std::uint32_t startInstanceLocation) noexcept override;
 	void DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept override;
 	void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept override;
 	void TraceRays(const TraceRaysDesc& desc) noexcept override;
-	void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiGpuVirtualAddress scratchGpuAddress, RhiGpuVirtualAddress resultGpuAddress) noexcept override;
-	void BuildTlas(
-		RhiGpuVirtualAddress instanceDescsGpuAddress,
-		std::uint32_t instanceCount,
-		RhiGpuVirtualAddress scratchGpuAddress,
-		RhiGpuVirtualAddress resultGpuAddress,
-		ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept override;
+	void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept override;
+	void BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept
+	    override;
 	void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept override;
 	void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept override;
 	void TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept override;
@@ -80,12 +72,12 @@ private:
 
 	void SetRecordingOwner(RhiCommandRecordingOwner owner) noexcept { m_recordingOwner = owner; }
 
-	static D3D12_GPU_VIRTUAL_ADDRESS ResolveRayTracingBufferAddress(const RhiRayTracingBufferBinding& binding) noexcept;
+	static D3D12_GPU_VIRTUAL_ADDRESS ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes = 0) noexcept;
 	D3D12_RESOURCE_STATES ResolveResourceState(ResourceState state) const noexcept;
 	RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept override;
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	void BeginDiagnosticRecording() noexcept;
-	#endif
+#endif
 
 	D3D12RenderHardwareInterface& m_owner;
 	ID3D12GraphicsCommandList7* const m_commandList;
@@ -93,7 +85,7 @@ private:
 	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
 	RhiCommandRecordingOwner m_recordingOwner = RhiCommandRecordingOwner::Coordinator;
 	const RayTracingPipeline* m_boundRayTracingPipeline = nullptr;
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<D3D12GpuCrashContext> m_gpuCrash;
-	#endif
+#endif
 };

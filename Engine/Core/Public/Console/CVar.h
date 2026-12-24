@@ -27,7 +27,7 @@ public:
 	std::string_view GetDescription() const noexcept { return m_description; }
 
 	virtual std::string GetValueAsString() const = 0;
-	virtual std::string GetValueTypeName() const = 0;
+	virtual const char* GetValueTypeName() const noexcept = 0;
 	virtual std::function<void()> PrepareWrite(std::string_view value, std::string& errorMessage) = 0;
 
 private:
@@ -39,8 +39,8 @@ template <CVarValueType T> class ConsoleVariable final : public ConsoleVariableB
 {
 public:
 	ConsoleVariable(std::string_view name, T defaultValue, std::string_view description = {}) noexcept :
-		ConsoleVariableBase(name, description),
-		m_value(defaultValue)
+	    ConsoleVariableBase(name, description),
+	    m_value(defaultValue)
 	{
 		ConsoleVariableRegistry::Get().Register(*this);
 	}
@@ -58,13 +58,14 @@ public:
 		return std::to_string(static_cast<Scalar>(Get()));
 	}
 
-	std::string GetValueTypeName() const override { return DescribeValue().Name; }
+	const char* GetValueTypeName() const noexcept override { return DescribeValue().Name; }
 
 	std::function<void()> PrepareWrite(std::string_view value, std::string& errorMessage) override
 	{
 		T parsedValue{};
-		if (!ParseValue(value, parsedValue, errorMessage))
+		if (const char* error = ParseValue(value, parsedValue))
 		{
+			errorMessage = error;
 			return {};
 		}
 		return [this, parsedValue]() noexcept
@@ -73,22 +74,20 @@ public:
 		};
 	}
 
-	static bool ParseValue(std::string_view value, T& parsedValue, std::string& errorMessage)
+	static const char* ParseValue(std::string_view value, T& parsedValue)
 	{
 		if (!TryParse(value, parsedValue))
 		{
-			errorMessage = DescribeValue().ParseError;
-			return false;
+			return DescribeValue().ParseError;
 		}
 		if constexpr (bEnum && requires { IsValidConsoleVariableValue(parsedValue); })
 		{
 			if (!IsValidConsoleVariableValue(parsedValue))
 			{
-				errorMessage = "numeric enum value is outside the supported domain";
-				return false;
+				return "numeric enum value is outside the supported domain";
 			}
 		}
-		return true;
+		return nullptr;
 	}
 
 private:

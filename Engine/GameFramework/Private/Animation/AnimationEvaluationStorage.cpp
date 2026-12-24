@@ -1,7 +1,7 @@
 #include "Animation/AnimationEvaluationStorage.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "World/ECS/Components/RenderingComponents.h"
+#include "World/ECS/Components/MeshInstance.h"
 
 #include <ozz/animation/runtime/local_to_model_job.h>
 
@@ -12,11 +12,11 @@
 namespace ECS
 {
 	void AnimationEvaluationStorage::Prepare(
-		std::span<const WorldMeshReadData> meshes,
-		std::span<const MeshInstance> bindings,
-		std::vector<AnimationClipResource> clips,
-		std::vector<SkeletonResource> skeletons,
-		std::uint32_t sceneIdentity)
+	    std::span<const WorldMeshReadData> meshes,
+	    std::span<const MeshInstance> bindings,
+	    std::vector<AnimationClipResource> clips,
+	    std::vector<SkeletonResource> skeletons,
+	    std::uint32_t sceneIdentity)
 	{
 		// Archive admission resolves each clip against this skeleton order.
 		m_skeletons = std::move(skeletons);
@@ -26,6 +26,7 @@ namespace ECS
 			m_poseWork.push_back({.Clip = std::move(clip)});
 		}
 		BindSkinningOutputs(meshes, bindings, sceneIdentity);
+		std::erase_if(m_poseWork, [](const PoseWorkSlot& pose) { return pose.JointMatrixOffset == InvalidJointOffset; });
 	}
 
 	void AnimationEvaluationStorage::BindPoseOutput(PoseWorkSlot& pose)
@@ -54,12 +55,12 @@ namespace ECS
 			}
 			const auto& mesh = bindings[meshIndex];
 			const auto pose = std::ranges::find_if(
-				m_poseWork,
-				[&](const PoseWorkSlot& work)
-				{
-					const bool bMatchesSkeleton = m_skeletons[work.Clip.skeletonIndex].assetId == mesh.SkeletonAssetId;
-					return bMatchesSkeleton && work.Clip.sourceInstanceId == mesh.Source.SourceInstanceId;
-				});
+			    m_poseWork,
+			    [&](const PoseWorkSlot& work)
+			    {
+				    const bool bMatchesSkeleton = m_skeletons[work.Clip.skeletonIndex].assetId == mesh.SkeletonAssetId;
+				    return bMatchesSkeleton && work.Clip.sourceInstanceId == mesh.SourceInstanceId;
+			    });
 			if (pose == m_poseWork.end())
 			{
 				continue;
@@ -68,22 +69,17 @@ namespace ECS
 			{
 				BindPoseOutput(*pose);
 			}
-			m_jointMatrixRanges.push_back({
-				.Object = RenderObjectId::FromParts(meshIndex, sceneIdentity),
-				.JointMatrixOffset = pose->JointMatrixOffset,
-				.JointMatrixCount = static_cast<std::uint32_t>(m_skeletons[pose->Clip.skeletonIndex].joints.size())
-			});
+			m_jointMatrixRanges.push_back(
+			    {.Object = RenderObjectId::FromParts(meshIndex, sceneIdentity),
+			        .JointMatrixOffset = pose->JointMatrixOffset,
+			        .JointMatrixCount = static_cast<std::uint32_t>(m_skeletons[pose->Clip.skeletonIndex].joints.size())});
 		}
 	}
 
-	bool AnimationEvaluationStorage::EvaluatePose(PoseWorkSlot& pose)
+	bool AnimationEvaluationStorage::EvaluatePose(PoseWorkSlot& pose) noexcept
 	{
 		const auto& clip = pose.Clip;
 		const auto& skeleton = m_skeletons[clip.skeletonIndex];
-		if (!std::isfinite(pose.TimeSeconds))
-		{
-			return false;
-		}
 		ozz::animation::SamplingJob sampling;
 		sampling.animation = &clip.animation;
 		sampling.context = pose.Context.get();
@@ -116,20 +112,16 @@ namespace ECS
 		return true;
 	}
 
-	bool AnimationEvaluationStorage::Evaluate(std::uint32_t begin, std::uint32_t end, float deltaSeconds)
+	bool AnimationEvaluationStorage::Evaluate(std::uint32_t begin, std::uint32_t end, float deltaSeconds) noexcept
 	{
 		for (auto& work : std::span(m_poseWork).subspan(begin, end - begin))
 		{
-			if (work.JointMatrixOffset == InvalidJointOffset)
-			{
-				continue;
-			}
 			const float duration = work.Clip.durationSeconds;
 			if (duration > 0.0f)
 			{
 				work.TimeSeconds = std::fmod(work.TimeSeconds + deltaSeconds, duration);
 			}
-			if (!EvaluatePose(work))
+			if (!std::isfinite(work.TimeSeconds) || !EvaluatePose(work))
 			{
 				return false;
 			}

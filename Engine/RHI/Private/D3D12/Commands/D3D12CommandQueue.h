@@ -60,6 +60,5 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12Fence1> m_fence;
 	[[maybe_unused]] D3D12DebugLayer* const m_crashDiagnostics;
 	HANDLE m_fenceEvent = nullptr;
-	std::uint64_t m_nextSubmissionValue = 1;
 	std::uint64_t m_lastSubmittedValue = 0;
 };

@@ -9,58 +9,43 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "ToolConsole.h"
 
 #include <exception>
 #include <span>
-#include <system_error>
 #include <utility>
 #include <vector>
 
-static void CookTextureProducts(std::span<const TextureCookRequest> requests, const std::filesystem::path& requestFilePath)
+static void CookTextureProducts(std::span<const TextureCookRequest> requests, const std::filesystem::path& preparedDirectory)
 {
-	std::vector<std::filesystem::path> inputs{requestFilePath};
-	std::vector<std::filesystem::path> roots;
-	inputs.reserve(requests.size() + 1);
-	roots.reserve(requests.size());
-	for (const auto& request : requests)
+	if (!std::filesystem::create_directory(preparedDirectory))
 	{
-		std::error_code error;
-		const bool bSourceFile = request.sourcePath.is_absolute() && std::filesystem::is_regular_file(request.sourcePath, error);
-		if (!bSourceFile)
-		{
-			throw Diagnostics::Error("Texture worker requires an existing absolute source file: '" + Strings::ToNarrow(request.sourcePath.wstring()) + "'.");
-		}
-		inputs.push_back(Paths::Normalize(request.sourcePath));
-		roots.push_back(std::filesystem::absolute(request.outputPath).parent_path());
-	}
-
-	Files::FileSetPublisher publisher(roots, inputs);
-	for (const auto& request : requests)
-	{
-		publisher.StageFile(request.outputPath);
+		throw Diagnostics::Error("Texture worker requires a new prepared directory.");
 	}
 
 	constexpr std::size_t processingMemoryBudget = 1024ull * 1024ull * 1024ull;
 	TextureCookMemoryLimiter processingMemory(processingMemoryBudget);
-	const auto sources = std::span(inputs).subspan(1);
 	Cooking::RunCookRange(
-		"Textures prepared",
-		requests.size(),
-		[&](std::size_t index)
-		{
-			const auto& request = requests[index];
-			auto source = LoadTextureSource(request.sourcePath, sources[index], request.policy, processingMemory);
-			auto texture = ProcessTexture(request.policy, std::move(source.Images));
-			StageCookedTextureAsset(texture, request.policy.mipPolicy, publisher.GetStagedFile(index).StagedPath);
-		},
-		[&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
-	publisher.Publish();
+	    "Textures prepared",
+	    requests.size(),
+	    [&](std::size_t index)
+	    {
+		    const auto& request = requests[index];
+		    if (!request.sourcePath.is_absolute())
+		    {
+			    throw Diagnostics::Error("Texture worker requires an absolute source path.");
+		    }
+		    const auto resolved = Paths::Normalize(request.sourcePath);
+		    auto source = LoadTextureSource(request.sourcePath, resolved, request.policy, processingMemory);
+		    auto texture = ProcessTexture(request.policy, std::move(source.Images));
+		    const auto stagedPath = PreparedTexturePath(preparedDirectory, request.assetId);
+		    StageCookedTextureAsset(texture, request.policy.mipPolicy, stagedPath);
+	    },
+	    [&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });
 }
 
-TextureCookResult CookTextureRequestFile(const std::filesystem::path& requestFilePath)
+TextureCookResult CookTextureRequestFile(const std::filesystem::path& requestFilePath, const std::filesystem::path& preparedDirectory)
 {
 	std::vector<TextureCookRequest> requests;
 	try
@@ -75,7 +60,7 @@ TextureCookResult CookTextureRequestFile(const std::filesystem::path& requestFil
 
 	try
 	{
-		CookTextureProducts(requests, requestFilePath);
+		CookTextureProducts(requests, preparedDirectory);
 	}
 	catch (const std::exception& error)
 	{

@@ -22,6 +22,8 @@ public:
 	D3D12Pipeline(const D3D12Pipeline&) = delete;
 	D3D12Pipeline& operator=(const D3D12Pipeline&) = delete;
 
+	D3D12_PRIMITIVE_TOPOLOGY GetPrimitiveTopology() const noexcept { return m_primitiveTopology; }
+
 	const ComPtr<ID3D12PipelineState>& Get() const noexcept { return m_pso; }
 
 private:
@@ -33,14 +35,15 @@ private:
 	void SetDepthTestState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc, const RhiDepthState& depthDesc) noexcept;
 	void SetStencilTestState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc, const RhiStencilState& stencilDesc) noexcept;
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC BuildGraphicsState(
-		const GraphicsPipelineDesc& desc,
-		std::span<const D3D12_INPUT_ELEMENT_DESC> vertexLayout,
-		D3D12_SHADER_BYTECODE vertexShader,
-		D3D12_SHADER_BYTECODE pixelShader);
+	    const GraphicsPipelineDesc& desc,
+	    std::span<const D3D12_INPUT_ELEMENT_DESC> vertexLayout,
+	    D3D12_SHADER_BYTECODE vertexShader,
+	    D3D12_SHADER_BYTECODE pixelShader);
 	void Create(const GraphicsPipelineDesc& desc);
 	void Create(const ComputePipelineDesc& desc);
 
 private:
 	D3D12Rhi& m_rhi;
 	ComPtr<ID3D12PipelineState> m_pso = nullptr;
+	D3D12_PRIMITIVE_TOPOLOGY m_primitiveTopology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
 };

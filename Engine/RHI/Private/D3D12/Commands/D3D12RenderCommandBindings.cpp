@@ -69,11 +69,11 @@ void D3D12RenderCommandList::BindAccelerationStructure(ERhiBindPoint bindPoint, 
 	}
 }
 
-void D3D12RenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableBinding tableBinding) noexcept
+void D3D12RenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept
 {
 	if (tableBinding)
 	{
-		const D3D12_GPU_DESCRIPTOR_HANDLE descriptor = m_owner.ResolveDescriptorTableGpuHandle(tableBinding.Table, tableBinding.DescriptorIndex);
+		const D3D12_GPU_DESCRIPTOR_HANDLE descriptor = m_owner.ResolveDescriptorTableGpuHandle(tableBinding);
 		BindDescriptorTable(bindPoint, bindingIndex, RhiGpuDescriptorHandle{descriptor.ptr});
 	}
 }

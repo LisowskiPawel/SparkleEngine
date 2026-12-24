@@ -1,12 +1,8 @@
 set(_sparkle_spdlog_revision 27cb4c76708608465c413f6d0e6b8d99a4d84302)
-sparkle_declare_git_dependency(spdlog
+sparkle_prepare_dependency(git spdlog
     https://github.com/gabime/spdlog.git
     ${_sparkle_spdlog_revision}
     REQUIRED_PATHS CMakeLists.txt include/spdlog/spdlog.h LICENSE include/spdlog/fmt/bundled/core.h include/spdlog/fmt/bundled/fmt.license.rst)
-
-if(SPARKLE_SOURCE_DEPENDENCY_WORKER)
-    return()
-endif()
 
 set(BUILD_SHARED_LIBS OFF)
 sparkle_add_dependency_subdirectory(${spdlog_SOURCE_DIR} ${spdlog_BINARY_DIR} OFF

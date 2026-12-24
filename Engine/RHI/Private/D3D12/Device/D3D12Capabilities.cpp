@@ -2,10 +2,27 @@
 #include "D3D12/Device/D3D12Capabilities.h"
 
 #include "D3D12/Device/D3D12Rhi.h"
-#include "D3D12/Device/D3D12ExternalFeatureInteropCapabilities.h"
 #include "D3D12/SwapChain/D3D12SwapChain.h"
 #include "D3D12/D3D12TypeConversions.h"
 #include "Shaders/ShaderTarget.h"
+#include "Core/Public/Strings/StringUtils.h"
+
+#include <cstring>
+
+RhiAdapterIdentity BuildD3D12AdapterIdentity(const D3D12Rhi& rhi) noexcept
+{
+	DXGI_ADAPTER_DESC1 desc{};
+	if (FAILED(rhi.GetAdapter()->GetDesc1(&desc)))
+	{
+		return {};
+	}
+
+	RhiAdapterIdentity identity{.Name = Strings::ToNarrow(desc.Description), .DriverDescription = "DXGI", .VendorId = desc.VendorId, .DeviceId = desc.DeviceId};
+	static_assert(sizeof(desc.AdapterLuid) <= identity.NativeLuid.size());
+	std::memcpy(identity.NativeLuid.data(), &desc.AdapterLuid, sizeof(desc.AdapterLuid));
+	identity.NativeLuidSizeInBytes = sizeof(desc.AdapterLuid);
+	return identity;
+}
 
 static RhiFormatSupport QueryFormatSupport(D3D12Rhi& rhi, PixelFormat format) noexcept
 {
@@ -37,11 +54,7 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain)
 	capabilities.BackendApi = ERhiBackendApi::D3D12;
 	capabilities.RuntimeShaderBinaryFormat = ShaderBinaryFormat::Dxil;
 
-	capabilities.BindingLimits = RhiBindingLimits{
-	    .MaxShaderResourceDescriptors = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
-	    .MaxSamplerDescriptors = D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE,
-	    .MaxDescriptorTableEntries = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2,
-	};
+	capabilities.MaxDescriptorTableEntries = D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_2;
 
 	capabilities.DescriptorIndexing = RhiDescriptorIndexingCapabilities{.bNonUniformSampledImages = true, .bSupportsPartiallyBoundDescriptorArrays = true};
 
@@ -57,6 +70,6 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Rhi& rhi, D3D12SwapChain& swapChain)
 	capabilities.Queues.Set(ERhiQueueType::Graphics, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Compute, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Copy, true, true);
-	capabilities.ExternalFeatureInterop = BuildD3D12ExternalFeatureInteropCapabilities(&rhi, rhi.GetDevice() != nullptr);
+	capabilities.Adapter = BuildD3D12AdapterIdentity(rhi);
 	return capabilities;
 }

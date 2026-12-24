@@ -4,8 +4,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
-#include "Core/Public/Hash/FileHash.h"
-#include "Core/Public/Hash/HashUtils.h"
+#include "Core/Public/Hash/Sha256Hash.h"
 #include "Core/Public/Paths/ExecutablePaths.h"
 
 #include <array>
@@ -29,9 +28,7 @@ static std::filesystem::path ResolveStagedAftermathPath()
 
 static bool MatchesPinnedAftermathRuntime(const std::filesystem::path& path)
 {
-	Hash::Sha256Digest hash;
-	std::string error;
-	return Hash::TrySha256File(path, hash, error) && Hash::Sha256ToHex(hash) == SPARKLE_AFTERMATH_RUNTIME_SHA256;
+	return Hash::Sha256Hex(path) == SPARKLE_AFTERMATH_RUNTIME_SHA256;
 }
 
 AftermathCrashDumps::~AftermathCrashDumps()

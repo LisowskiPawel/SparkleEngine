@@ -146,8 +146,9 @@ namespace Assets
 		return timepoints;
 	}
 
-	static void ValidateAnimationArchive(Files::BinarySpanReader& reader, CookedAssetAllocationBudget& budget, int jointCount, float duration)
+	static void ValidateAnimationArchive(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget, int jointCount, float duration)
 	{
+		Files::BinarySpanReader reader(bytes);
 		// Sparkle's Ozz patch stores three float components for each vector key and four for each rotation.
 		CheckOzzArchiveHeader<ozz::animation::Animation, 8>(reader);
 		const float runtimeDuration = duration > 0.0f ? duration : 1.0f;
@@ -180,7 +181,6 @@ namespace Assets
 		}
 
 		const float endRatio = runtimeDuration * inverseDuration;
-		budget.ReserveArray<float>(timepointCount);
 		const auto timepoints = ReadAnimationTimepoints(reader, timepointCount, endRatio);
 
 		const auto paddedTracks = ((tracks + 3) / 4) * 4;
@@ -230,8 +230,7 @@ namespace Assets
 		}
 
 		const auto archiveBytes = reader.ReadBytes(reader.GetRemainingByteCount());
-		Files::BinarySpanReader preflight(archiveBytes);
-		ValidateAnimationArchive(preflight, budget, skeleton->evaluation.num_joints(), header.durationSeconds);
+		ValidateAnimationArchive(archiveBytes, budget, skeleton->evaluation.num_joints(), header.durationSeconds);
 
 		const auto skeletonIndex = static_cast<std::size_t>(skeleton - skeletons.begin());
 		AnimationClipResource clip{.skeletonIndex = skeletonIndex, .durationSeconds = header.durationSeconds};

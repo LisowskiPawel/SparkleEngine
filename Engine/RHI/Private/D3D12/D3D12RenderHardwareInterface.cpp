@@ -23,11 +23,11 @@
 #include <utility>
 
 D3D12RenderHardwareInterface::D3D12RenderHardwareInterface(
-	D3D12Rhi& rhi,
-	D3D12GpuMemoryAllocator& memoryAllocator,
-	D3D12DescriptorHeapManager& descriptorHeapManager,
-	D3D12SwapChain& swapChain) noexcept :
-	m_rhi(&rhi)
+    D3D12Rhi& rhi,
+    D3D12GpuMemoryAllocator& memoryAllocator,
+    D3D12DescriptorHeapManager& descriptorHeapManager,
+    D3D12SwapChain& swapChain) noexcept :
+    m_rhi(&rhi)
 {
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<D3D12Rhi, D3D12Pipeline, D3D12RayTracingPipeline, CompileD3D12BindingLayout>>(rhi);
 	auto descriptors = std::make_unique<D3D12DescriptorService>(rhi, descriptorHeapManager, m_capabilities);
@@ -66,8 +66,7 @@ void D3D12RenderHardwareInterface::WaitForIdle() noexcept
 	static_cast<D3D12ResourceService&>(GetResourceService()).DrainCompletedResourceReleases();
 }
 
-D3D12_GPU_DESCRIPTOR_HANDLE D3D12RenderHardwareInterface::ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex) const noexcept
+D3D12_GPU_DESCRIPTOR_HANDLE D3D12RenderHardwareInterface::ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle) const noexcept
 {
-	const RhiGpuDescriptorHandle handle = static_cast<const D3D12DescriptorService&>(GetDescriptorService()).GetDescriptorTableGpuHandle(tableHandle, descriptorIndex);
-	return D3D12_GPU_DESCRIPTOR_HANDLE{handle.Value};
+	return static_cast<const D3D12DescriptorService&>(GetDescriptorService()).GetDescriptorTableGpuHandle(tableHandle);
 }

@@ -1,12 +1,7 @@
 sparkle_collect_module_sources(sources)
-set(editor_sources ${sources})
-list(FILTER editor_sources INCLUDE REGEX "/(Private/Editor/|Public/Editor)")
-list(REMOVE_ITEM sources ${editor_sources})
-list(FILTER sources EXCLUDE REGEX "/(ApplicationCommandLineCVars|ExternalCaptureStartupPolicy)[.]cpp$")
+sparkle_take_module_sources(sources editor_sources "/(Private/Editor/|Public/Editor)")
 
-sparkle_add_engine_module(SparkleApplication SPARKLE_APPLICATION_EXPORTS ${sources}
-        "$<$<NOT:$<CONFIG:ShippingEditor,ShippingGame>>:Private/Startup/ApplicationCommandLineCVars.cpp>"
-        "$<${SPARKLE_EXTERNAL_CAPTURE_PROFILE}:Private/ExternalCapture/ExternalCaptureStartupPolicy.cpp>")
+sparkle_add_engine_module(SparkleApplication SPARKLE_APPLICATION_EXPORTS ${sources})
 sparkle_add_engine_module(SparkleApplicationEditor SPARKLE_APPLICATION_EDITOR_EXPORTS ${editor_sources})
 
 foreach (application IN ITEMS SparkleApplication SparkleApplicationEditor)
@@ -17,5 +12,5 @@ foreach (application IN ITEMS SparkleApplication SparkleApplicationEditor)
             SPARKLE_WITH_EXTERNAL_CAPTURE=${SPARKLE_EXTERNAL_CAPTURE_PROFILE})
     target_link_libraries(${application} PRIVATE SparkleRenderer SparklePlatform SparkleGameFramework)
 endforeach ()
-target_link_libraries(SparkleApplication PRIVATE SparkleCore SparkleAssets enkiTS)
+target_link_libraries(SparkleApplication PRIVATE SparkleCore SparkleAssets enkiTS CLI11::CLI11)
 target_link_libraries(SparkleApplicationEditor PUBLIC SparkleCore SparkleEditor PRIVATE SparkleApplication SparkleAssets SDL3::SDL3-shared)

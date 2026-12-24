@@ -1,15 +1,15 @@
 #include "Host/Application.h"
 
-#include "Startup/ApplicationCommandLineCVars.h"
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
 #include "RenderingSettings/EngineRenderingSettingsPersistence.h"
+#include "Startup/ApplicationGraphicsLaunch.h"
 
 #include <Windows.h>
 #include <cstdlib>
 #include <exception>
 
-int Application::Launch(const wchar_t* role, const char* failureTitle, const std::function<void()>& run)
+int Application::Launch(const wchar_t* role, const char* failureTitle, const std::function<void(RendererGraphicsLaunch)>& run)
 {
 	try
 	{
@@ -21,10 +21,7 @@ int Application::Launch(const wchar_t* role, const char* failureTitle, const std
 		}
 
 		EngineRenderingSettingsPersistence::Apply();
-#if !SPARKLE_BUILD_SHIPPING
-		ApplicationCommandLineCVars::Apply();
-#endif
-		run();
+		run(ResolveApplicationGraphicsLaunch());
 		return 0;
 	}
 	catch (const std::exception& error)

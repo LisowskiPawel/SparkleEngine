@@ -2,17 +2,25 @@
 
 #include "Core/Public/CoreAPI.h"
 
+#include <cstdio>
+#include <cstdint>
 #include <filesystem>
-#include <fstream>
+#include <memory>
 #include <type_traits>
 #include <vector>
 
 namespace Files
 {
+	enum class FileWriteMode : std::uint8_t
+	{
+		Replace,
+		CreateDurable
+	};
+
 	class SPARKLE_CORE_API BinaryFileWriter final
 	{
 	public:
-		explicit BinaryFileWriter(const std::filesystem::path& path);
+		explicit BinaryFileWriter(const std::filesystem::path& path, FileWriteMode mode = FileWriteMode::Replace);
 		~BinaryFileWriter();
 		BinaryFileWriter(const BinaryFileWriter&) = delete;
 		BinaryFileWriter& operator=(const BinaryFileWriter&) = delete;
@@ -34,7 +42,8 @@ namespace Files
 
 	private:
 		std::filesystem::path m_path;
-		std::ofstream m_output;
+		FileWriteMode m_mode;
+		std::unique_ptr<std::FILE, decltype(&std::fclose)> m_output{nullptr, &std::fclose};
 	};
 
 	template <typename THeader, typename... TElement> void WriteBinaryFile(const std::filesystem::path& path, const THeader& header, const std::vector<TElement>&... arrays)

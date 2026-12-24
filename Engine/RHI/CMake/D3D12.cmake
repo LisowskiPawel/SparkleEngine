@@ -1,7 +1,5 @@
 include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/D3DX12/Dependency.cmake")
-set(d3d12_capture_sources ${D3D12_sources})
-list(FILTER d3d12_capture_sources INCLUDE REGEX "/Diagnostics/ExternalCapture/.*[.]cpp$")
-list(REMOVE_ITEM D3D12_sources ${d3d12_capture_sources})
+sparkle_take_module_sources(D3D12_sources d3d12_capture_sources "/Diagnostics/ExternalCapture/.*[.]cpp$")
 list(FILTER D3D12_sources EXCLUDE REGEX "/D3D12PixEvents[.]cpp$")
 sparkle_add_rhi_implementation(SparkleRHI_D3D12 STATIC Private/D3D12/D3D12PCH.h ${D3D12_sources})
 target_link_libraries(SparkleRHI_D3D12 PRIVATE SparkleCore SparkleAssets imgui imgui_d3d12 SparkleD3D12MA

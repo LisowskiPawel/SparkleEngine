@@ -117,21 +117,6 @@ D3D12_GPU_DESCRIPTOR_HANDLE D3D12TypeConversions::ToGpuDescriptor(RhiGpuDescript
 	return D3D12_GPU_DESCRIPTOR_HANDLE{handle.Value};
 }
 
-D3D12_DESCRIPTOR_HEAP_TYPE D3D12TypeConversions::ToDescriptorHeapType(ERhiDescriptorAllocatorType descriptorType) noexcept
-{
-	switch (descriptorType)
-	{
-		case ERhiDescriptorAllocatorType::RenderTarget:
-			return D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-		case ERhiDescriptorAllocatorType::DepthStencil:
-			return D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
-		case ERhiDescriptorAllocatorType::ShaderResource:
-			return D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-		default:
-			Diagnostics::Fatal(g_d3d12TypeConversionsLogger, __FILE__, __LINE__, "Unsupported D3D12 descriptor allocator type.");
-	}
-}
-
 D3D12_RESOURCE_STATES D3D12TypeConversions::ToResourceStates(ResourceState state) noexcept
 {
 	switch (state)
@@ -217,10 +202,7 @@ D3D12_RESOURCE_DESC D3D12TypeConversions::BuildTextureResourceDesc(const RhiText
 	return resourceDesc;
 }
 
-D3D12_RAYTRACING_GEOMETRY_DESC D3D12TypeConversions::BuildTriangleGeometry(
-	const RhiRayTracingGeometryDesc& geometry,
-	D3D12_GPU_VIRTUAL_ADDRESS vertices,
-	D3D12_GPU_VIRTUAL_ADDRESS indices) noexcept
+D3D12_RAYTRACING_GEOMETRY_DESC D3D12TypeConversions::BuildTriangleGeometry(const RhiRayTracingGeometryDesc& geometry, D3D12_GPU_VIRTUAL_ADDRESS vertices, D3D12_GPU_VIRTUAL_ADDRESS indices) noexcept
 {
 	D3D12_RAYTRACING_GEOMETRY_DESC native{};
 	native.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
@@ -245,10 +227,7 @@ D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS D3D12TypeConversions::Build
 	return inputs;
 }
 
-D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS D3D12TypeConversions::BuildTlasInputs(
-	std::uint32_t count,
-	ERhiTlasBuildMode mode,
-	D3D12_GPU_VIRTUAL_ADDRESS instances) noexcept
+D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS D3D12TypeConversions::BuildTlasInputs(std::uint32_t count, ERhiTlasBuildMode mode, D3D12_GPU_VIRTUAL_ADDRESS instances) noexcept
 {
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs{};
 	inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;

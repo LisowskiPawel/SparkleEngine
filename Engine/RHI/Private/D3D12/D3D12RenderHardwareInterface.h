@@ -18,11 +18,7 @@ class D3D12SwapChain;
 class D3D12RenderHardwareInterface final : public RenderHardwareInterface
 {
 public:
-	D3D12RenderHardwareInterface(
-		D3D12Rhi& rhi,
-		D3D12GpuMemoryAllocator& memoryAllocator,
-		D3D12DescriptorHeapManager& descriptorHeapManager,
-		D3D12SwapChain& swapChain) noexcept;
+	D3D12RenderHardwareInterface(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator, D3D12DescriptorHeapManager& descriptorHeapManager, D3D12SwapChain& swapChain) noexcept;
 	~D3D12RenderHardwareInterface() noexcept override;
 
 	D3D12RenderHardwareInterface(const D3D12RenderHardwareInterface&) = delete;
@@ -36,7 +32,7 @@ public:
 private:
 	friend class D3D12RenderCommandList;
 
-	D3D12_GPU_DESCRIPTOR_HANDLE ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex = 0) const noexcept;
+	D3D12_GPU_DESCRIPTOR_HANDLE ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle) const noexcept;
 	RhiRecordingResourceLifetime* BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept;
 
 	D3D12Rhi* m_rhi = nullptr;
