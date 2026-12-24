@@ -5,77 +5,55 @@
 #include <cgltf.h>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <format>
-#include <limits>
+#include <span>
 
 namespace GltfAccessorReader
 {
-	template <std::size_t ComponentCount> static std::array<cgltf_float, ComponentCount> ReadFloatElement(const cgltf_accessor* accessor, std::size_t index)
+	static void ReadElement(const cgltf_accessor& accessor, std::size_t index, std::span<float> element)
 	{
-		std::array<cgltf_float, ComponentCount> element{};
-		const bool bElementAvailable = accessor != nullptr && index < accessor->count;
-		const bool bElementDecoded = bElementAvailable && cgltf_accessor_read_float(accessor, index, element.data(), element.size());
-		if (!bElementDecoded)
+		// cgltf accepts a wider destination than the element and leaves the remainder unwritten.
+		const bool bExpectedShape = cgltf_num_components(accessor.type) == element.size();
+		const bool bDecoded = bExpectedShape && cgltf_accessor_read_float(&accessor, index, element.data(), element.size());
+		if (!bDecoded || !std::ranges::all_of(element, [](float value) { return std::isfinite(value); }))
 		{
-			throw Diagnostics::Error(std::format("Cannot decode glTF accessor element {} with {} components.", index, ComponentCount));
+			throw Diagnostics::Error(std::format("Cannot decode glTF accessor element {} as {} finite components.", index, element.size()));
 		}
-		const bool bElementFinite = std::ranges::all_of(element, [](cgltf_float value) { return std::isfinite(value); });
-		if (!bElementFinite)
-		{
-			throw Diagnostics::Error(std::format("glTF accessor element {} contains a non-finite value.", index));
-		}
-		return element;
 	}
 
-	std::vector<std::uint32_t> ReadIndices(const cgltf_accessor* accessor)
+	float ReadFloat(const cgltf_accessor& accessor, std::size_t index)
 	{
-		if (accessor == nullptr || accessor->count > (std::numeric_limits<std::uint32_t>::max)())
-		{
-			throw Diagnostics::Error("glTF index accessor is missing or exceeds the engine index range.");
-		}
-
-		std::vector<std::uint32_t> indices(accessor->count);
-		if (accessor->buffer_view == nullptr && !accessor->is_sparse)
-		{
-			return indices;
-		}
-		const cgltf_size decodedCount = cgltf_accessor_unpack_indices(accessor, indices.data(), sizeof(std::uint32_t), indices.size());
-		if (decodedCount != indices.size())
-		{
-			throw Diagnostics::Error("Cannot decode glTF index accessor data.");
-		}
-		return indices;
+		float value;
+		ReadElement(accessor, index, {&value, 1});
+		return value;
 	}
 
-	float ReadFloat(const cgltf_accessor* accessor, std::size_t index)
+	DirectX::XMFLOAT2 ReadFloat2(const cgltf_accessor& accessor, std::size_t index)
 	{
-		return ReadFloatElement<1>(accessor, index)[0];
+		DirectX::XMFLOAT2 value;
+		ReadElement(accessor, index, {&value.x, 2});
+		return value;
 	}
 
-	DirectX::XMFLOAT2 ReadFloat2(const cgltf_accessor* accessor, std::size_t index)
+	DirectX::XMFLOAT3 ReadFloat3(const cgltf_accessor& accessor, std::size_t index)
 	{
-		const auto element = ReadFloatElement<2>(accessor, index);
-		return {element[0], element[1]};
+		DirectX::XMFLOAT3 value;
+		ReadElement(accessor, index, {&value.x, 3});
+		return value;
 	}
 
-	DirectX::XMFLOAT3 ReadFloat3(const cgltf_accessor* accessor, std::size_t index)
+	DirectX::XMFLOAT4 ReadFloat4(const cgltf_accessor& accessor, std::size_t index)
 	{
-		const auto element = ReadFloatElement<3>(accessor, index);
-		return {element[0], element[1], element[2]};
+		DirectX::XMFLOAT4 value;
+		ReadElement(accessor, index, {&value.x, 4});
+		return value;
 	}
 
-	DirectX::XMFLOAT4 ReadFloat4(const cgltf_accessor* accessor, std::size_t index)
+	DirectX::XMMATRIX ReadFloat4x4(const cgltf_accessor& accessor, std::size_t index)
 	{
-		const auto element = ReadFloatElement<4>(accessor, index);
-		return {element[0], element[1], element[2], element[3]};
-	}
-
-	DirectX::XMMATRIX ReadFloat4x4(const cgltf_accessor* accessor, std::size_t index)
-	{
-		const auto element = ReadFloatElement<16>(accessor, index);
-		const DirectX::XMFLOAT4X4 matrix(element.data());
-		return DirectX::XMLoadFloat4x4(&matrix);
+		DirectX::XMFLOAT4X4 value;
+		ReadElement(accessor, index, {&value._11, 16});
+		return DirectX::XMLoadFloat4x4(&value);
 	}
 }

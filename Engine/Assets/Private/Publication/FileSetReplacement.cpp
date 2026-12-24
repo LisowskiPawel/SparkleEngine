@@ -1,128 +1,81 @@
 #include "Publication/FileSetReplacement.h"
-#include "Publication/FileSetCoordination.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/PathUtils.h"
-#include "Core/Public/Strings/StringUtils.h"
-
-#include <algorithm>
-#include <array>
-#include <format>
-#include <string>
-#include <utility>
 
 namespace Files
 {
-	bool IsPublicationMember(const std::filesystem::path& path, const std::filesystem::path& root)
-	{
-		const auto relative = Paths::TryMakeRelativeUnderRoot(path, root);
-		return relative && *relative != ".";
-	}
-
-	FileSetReplacement ReserveFileSetPath(const FilePublication& file, std::span<const LockedPublication> publications, std::unordered_set<std::wstring>& reservedPaths)
+	FileSetReplacement::FileSetReplacement(const FilePublication& file, bool bOwnsStaging) :
+		m_bOwnsStaging(bOwnsStaging)
 	{
 		if (file.StagedPath.empty() || file.PublishedPath.empty())
 		{
 			throw Diagnostics::Error("Publication paths must not be empty.");
 		}
-		FileSetReplacement replacement;
+
 		// Staging can replace the leaf. Anchor its location without following the old leaf.
 		const auto staging = std::filesystem::absolute(file.StagedPath);
-		replacement.File = {Paths::Normalize(staging.parent_path()) / staging.filename(), Paths::Normalize(file.PublishedPath)};
-		replacement.BackupPath = BuildTemporaryPath(replacement.File.PublishedPath, ".previous-generation");
-		const std::array paths{&replacement.File.StagedPath, &replacement.File.PublishedPath, &replacement.BackupPath};
-		std::array<std::wstring, paths.size()> keys;
-		for (std::size_t index = 0; index < paths.size(); ++index)
-		{
-			const auto& path = *paths[index];
-			const auto contained = [&path](const LockedPublication& publication)
-			{
-				return IsPublicationMember(path, publication.Root);
-			};
-			if (std::ranges::none_of(publications, contained))
-			{
-				throw Diagnostics::Error(std::format("Publication path '{}' escapes its output directories.", Strings::ToNarrow(path.native())));
-			}
-			auto& key = keys[index];
-			key = Paths::MakePathKey(path);
-			const auto preceding = std::span(keys).first(index);
-			const bool bAlreadyReserved = reservedPaths.contains(key) || std::ranges::find(preceding, key) != preceding.end();
-			if (bAlreadyReserved || std::filesystem::path(key).filename().native().starts_with(L".publication-"))
-			{
-				throw Diagnostics::Error("Publication paths overlap inputs, outputs or coordination files.");
-			}
-		}
-		for (auto& key : keys)
-		{
-			reservedPaths.insert(std::move(key));
-		}
-		return replacement;
+		m_file = {Paths::Normalize(staging.parent_path()) / staging.filename(), Paths::Normalize(file.PublishedPath)};
+		m_backupPath = BuildTemporaryPath(m_file.PublishedPath, ".previous-generation");
 	}
 
-	void RequirePublicationInputs(std::span<FileSetReplacement> replacements)
+	void FileSetReplacement::RequireInputs()
 	{
-		for (auto& replacement : replacements)
+		const auto previous = std::filesystem::symlink_status(m_file.PublishedPath);
+		m_bHasPrevious = std::filesystem::is_regular_file(previous);
+		if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(m_file.StagedPath)))
 		{
-			std::error_code error;
-			if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(replacement.File.StagedPath, error)))
-			{
-				throw Diagnostics::Error("Publication staging input is missing or is not a regular file.");
-			}
-			const auto previous = std::filesystem::symlink_status(replacement.File.PublishedPath, error);
-			replacement.bHasPrevious = std::filesystem::is_regular_file(previous);
-			if (!replacement.bHasPrevious && previous.type() != std::filesystem::file_type::not_found)
-			{
-				throw Diagnostics::Error("Publication destination is not a regular file.");
-			}
-			const auto backup = std::filesystem::symlink_status(replacement.BackupPath, error);
-			if (backup.type() != std::filesystem::file_type::not_found)
-			{
-				throw Diagnostics::Error("Publication has an orphaned backup. Clean generated output and cook again.");
-			}
+			throw Diagnostics::Error("Publication staging input is missing or is not a regular file.");
+		}
+		if (!m_bHasPrevious && std::filesystem::exists(previous))
+		{
+			throw Diagnostics::Error("Publication destination is not a regular file.");
+		}
+		if (std::filesystem::exists(std::filesystem::symlink_status(m_backupPath)))
+		{
+			throw Diagnostics::Error("Publication has an orphaned backup. Clean generated output and cook again.");
 		}
 	}
 
-	void ReplaceFileSet(std::span<FileSetReplacement> replacements)
+	void FileSetReplacement::Install()
 	{
-		for (FileSetReplacement& replacement : replacements)
+		if (m_bHasPrevious)
 		{
-			if (replacement.bHasPrevious)
-			{
-				PublishTemporaryFile(replacement.File.PublishedPath, replacement.BackupPath);
-				replacement.CurrentProgress = FileSetReplacement::Progress::BackedUp;
-			}
-			PublishTemporaryFile(replacement.File.StagedPath, replacement.File.PublishedPath);
-			replacement.CurrentProgress = FileSetReplacement::Progress::Installed;
+			PublishTemporaryFile(m_file.PublishedPath, m_backupPath);
+			m_progress = Progress::BackedUp;
+		}
+		PublishTemporaryFile(m_file.StagedPath, m_file.PublishedPath);
+		m_progress = Progress::Installed;
+	}
+
+	void FileSetReplacement::DiscardBackup() const
+	{
+		if (m_bHasPrevious)
+		{
+			std::filesystem::remove(m_backupPath);
 		}
 	}
 
-	void DiscardFileSetBackups(std::span<const FileSetReplacement> replacements)
+	void FileSetReplacement::Rollback() const
 	{
-		for (const FileSetReplacement& replacement : replacements)
+		if (m_bHasPrevious && m_progress != Progress::Untouched)
 		{
-			if (replacement.bHasPrevious)
-			{
-				RemovePublicationFile(replacement.BackupPath);
-			}
+			PublishTemporaryFile(m_backupPath, m_file.PublishedPath);
 		}
+		else if (m_progress == Progress::Installed)
+		{
+			std::filesystem::remove(m_file.PublishedPath);
+		}
+		// A locked staging file must not prevent restoring earlier outputs.
+		CleanupTemporaryFile(m_file.StagedPath);
 	}
 
-	void RollbackFileSet(std::span<const FileSetReplacement> replacements)
+	void FileSetReplacement::CleanupOwnedStaging() const noexcept
 	{
-		for (auto replacement = replacements.rbegin(); replacement != replacements.rend(); ++replacement)
+		if (m_bOwnsStaging)
 		{
-			const bool bStarted = replacement->CurrentProgress != FileSetReplacement::Progress::Untouched;
-			if (bStarted && replacement->bHasPrevious)
-			{
-				PublishTemporaryFile(replacement->BackupPath, replacement->File.PublishedPath);
-			}
-			else if (replacement->CurrentProgress == FileSetReplacement::Progress::Installed)
-			{
-				RemovePublicationFile(replacement->File.PublishedPath);
-			}
-			// A locked staging file must not prevent restoring earlier outputs.
-			CleanupTemporaryFile(replacement->File.StagedPath);
+			CleanupTemporaryFile(m_file.StagedPath);
 		}
 	}
 }

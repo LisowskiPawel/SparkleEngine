@@ -1,19 +1,16 @@
 #pragma once
 
+#include <span>
+
 namespace Files
 {
 	struct FilePublication;
 }
 
-struct ShaderCookPipelinePlan;
-class ShaderCompileBatch;
+struct ShaderCompileResult;
+struct ShaderCookPlan;
 
 namespace ShaderArtifactWriter
 {
-	void Write(
-	    const ShaderCookPipelinePlan& plan,
-	    const ShaderCompileBatch& compileResults,
-	    bool bRetainAcceptedEntries,
-	    const Files::FilePublication& map,
-	    const Files::FilePublication& library);
+	void Write(const ShaderCookPlan& plan, std::span<const ShaderCompileResult> results, bool bRetainAcceptedEntries, const Files::FilePublication& map, const Files::FilePublication& library);
 }

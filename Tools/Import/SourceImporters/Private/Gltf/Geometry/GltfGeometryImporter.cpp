@@ -1,7 +1,7 @@
 #include "Gltf/Geometry/GltfGeometryImporter.h"
 
 #include "Gltf/Geometry/GltfMeshGeometryExtractor.h"
-#include "Gltf/Geometry/GltfMeshInstancingImporter.h"
+#include "Gltf/GltfAccessorReader.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Gltf/Animation/GltfSkinImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -9,188 +9,146 @@
 
 #include <cgltf.h>
 
+#include <algorithm>
 #include <format>
+#include <span>
+#include <string_view>
 
 namespace GltfGeometryImporter
 {
-	struct GltfMeshNode final
+	static const cgltf_accessor* FindInstanceAttribute(const cgltf_mesh_gpu_instancing& instancing, std::string_view name) noexcept
 	{
-		const cgltf_data& Data;
-		const cgltf_node& Node;
-		const GltfMeshGpuInstancingTransforms* MeshGpuInstancingTransforms = nullptr;
-		DirectX::XMMATRIX WorldTransform;
-		ImportedSkeletonIndex SkeletonIndex = kInvalidImportedSkeletonIndex;
-		std::uint32_t NodeIndex = 0;
-	};
-
-	static std::string BuildPrimitiveLabel(const cgltf_node& node, std::size_t primitiveIndex)
-	{
-		const std::string nodeName = node.name ? node.name : std::string("<unnamed-node>");
-		return std::format("node '{}' primitive {}", nodeName, primitiveIndex);
+		const auto attributes = std::span(instancing.attributes, instancing.attributes_count);
+		const auto found = std::ranges::find_if(attributes, [name](const cgltf_attribute& attribute) { return name == attribute.name; });
+		return found == attributes.end() ? nullptr : found->data;
 	}
 
-	static ImportedMeshPrimitiveIndex ResolveImportedPrimitive(
-	    const GltfMeshNode& context,
-	    const cgltf_primitive& primitive,
-	    std::uint32_t primitiveIndex,
-	    ImportedMaterialIndex materialIndex,
-	    std::string_view primitiveLabel,
-	    ImportedScene& importedScene)
+	// Reads EXT_mesh_gpu_instancing; cgltf_validate admits equal counts across its attributes.
+	static std::vector<DirectX::XMFLOAT4X4> ReadInstanceTransforms(const cgltf_mesh_gpu_instancing& instancing, DirectX::FXMMATRIX nodeWorld)
 	{
-		if (primitive.type != cgltf_primitive_type_triangles || primitive.has_draco_mesh_compression)
+		const auto* translations = FindInstanceAttribute(instancing, "TRANSLATION");
+		const auto* rotations = FindInstanceAttribute(instancing, "ROTATION");
+		const auto* scales = FindInstanceAttribute(instancing, "SCALE");
+		std::vector<DirectX::XMFLOAT4X4> transforms(instancing.attributes[0].data->count);
+		for (std::size_t index = 0; index < transforms.size(); ++index)
 		{
-			throw Diagnostics::Error(std::format("glTF {} {}.", primitiveLabel, primitive.has_draco_mesh_compression ? "uses unsupported Draco compression" : "is not a triangle primitive"));
+			const auto translation = translations ? GltfAccessorReader::ReadFloat3(*translations, index) : DirectX::XMFLOAT3{};
+			const auto rotation = rotations ? GltfAccessorReader::ReadFloat4(*rotations, index) : DirectX::XMFLOAT4{0.0f, 0.0f, 0.0f, 1.0f};
+			const auto scale = scales ? GltfAccessorReader::ReadFloat3(*scales, index) : DirectX::XMFLOAT3{1.0f, 1.0f, 1.0f};
+			const auto local = DirectX::XMMatrixAffineTransformation(DirectX::XMLoadFloat3(&scale), DirectX::XMVectorZero(), DirectX::XMLoadFloat4(&rotation), DirectX::XMLoadFloat3(&translation));
+			DirectX::XMStoreFloat4x4(&transforms[index], GltfCoordinateConverter::ConvertMatrix(local) * nodeWorld);
 		}
-
-		const std::uint32_t sourceMeshIndex = static_cast<std::uint32_t>(cgltf_mesh_index(&context.Data, context.Node.mesh));
-		const ImportedMeshPrimitiveIndex existing = importedScene.FindMeshPrimitive(sourceMeshIndex, primitiveIndex);
-		if (existing != kInvalidImportedMeshPrimitiveIndex)
-		{
-			return existing;
-		}
-
-		ImportedMeshGeometry meshGeometry;
-		try
-		{
-			const auto* material = materialIndex == Assets::kInvalidCookedMaterialAssetIndex ? nullptr : &importedScene.materials[materialIndex];
-			meshGeometry = GltfMeshGeometryExtractor::ExtractMeshGeometry(primitive, material);
-		}
-		catch (const Diagnostics::Error& error)
-		{
-			throw Diagnostics::Error(std::format("glTF {} geometry import failed: {}", primitiveLabel, error.what()));
-		}
-
-		return importedScene.AppendMeshPrimitive(std::move(meshGeometry), sourceMeshIndex, primitiveIndex);
+		return transforms;
 	}
 
-	static void ValidateSkinInfluences(const ImportedMeshGeometry& geometry, const ImportedSkeleton& skeleton, std::string_view primitiveLabel)
+	static void RequireJointsInSkeleton(const ImportedMeshGeometry& geometry, const ImportedSkeleton& skeleton)
 	{
 		for (const VertexSkinInfluence& influence : geometry.skinInfluences)
 		{
-			for (std::size_t influenceIndex = 0; influenceIndex < 8u; ++influenceIndex)
+			for (std::size_t index = 0; index < std::size(influence.jointIndices); ++index)
 			{
-				if (influence.jointWeights[influenceIndex] > 0.0f && influence.jointIndices[influenceIndex] >= skeleton.joints.size())
+				if (influence.jointWeights[index] > 0.0f && influence.jointIndices[index] >= skeleton.joints.size())
 				{
-					throw Diagnostics::Error(std::format("glTF {} has skin influences outside its bound skeleton.", primitiveLabel));
+					throw Diagnostics::Error("skin influences reach outside the bound skeleton");
 				}
 			}
 		}
 	}
 
-	static void ValidateDeformation(const ImportedMeshGeometry& geometry, ImportedSkeletonIndex skeletonIndex, std::string_view primitiveLabel, const ImportedScene& scene)
+	static ImportedMeshPrimitiveIndex ResolveImportedPrimitive(
+		const cgltf_primitive& primitive,
+		std::uint32_t meshIndex,
+		std::uint32_t primitiveIndex,
+		ImportedMaterialIndex materialIndex,
+		ImportedScene& scene)
 	{
-		if (geometry.HasSkinInfluences())
+		const auto existing = scene.FindMeshPrimitive(meshIndex, primitiveIndex);
+		if (existing != kInvalidImportedMeshPrimitiveIndex)
 		{
-			if (skeletonIndex == kInvalidImportedSkeletonIndex || skeletonIndex >= scene.skeletons.size())
-			{
-				throw Diagnostics::Error(std::format("glTF {} has skin influences without a bound skeleton.", primitiveLabel));
-			}
-			ValidateSkinInfluences(geometry, scene.skeletons[skeletonIndex], primitiveLabel);
+			return existing;
+		}
+		if (primitive.type != cgltf_primitive_type_triangles || primitive.has_draco_mesh_compression)
+		{
+			throw Diagnostics::Error("only uncompressed triangle lists are supported");
+		}
+		const auto* material = materialIndex == Assets::kInvalidCookedMaterialAssetIndex ? nullptr : &scene.materials[materialIndex];
+		return scene.AppendMeshPrimitive(GltfMeshGeometryExtractor::ExtractMeshGeometry(primitive, material), meshIndex, primitiveIndex);
+	}
+
+	static void ImportPrimitive(
+		const cgltf_data& data,
+		const cgltf_node& node,
+		std::uint32_t primitiveIndex,
+		Assets::CookedSceneInstanceRecord instance,
+		std::span<const DirectX::XMFLOAT4X4> transforms,
+		ImportedScene& scene)
+	{
+		const cgltf_primitive& primitive = node.mesh->primitives[primitiveIndex];
+		const auto meshIndex = static_cast<std::uint32_t>(cgltf_mesh_index(&data, node.mesh));
+		instance.materialAssetIndex = primitive.material ? static_cast<ImportedMaterialIndex>(cgltf_material_index(&data, primitive.material)) : Assets::kInvalidCookedMaterialAssetIndex;
+		instance.meshAssetIndex = ResolveImportedPrimitive(primitive, meshIndex, primitiveIndex, instance.materialAssetIndex, scene);
+		if (instance.skeletonRefIndex != kInvalidImportedSkeletonIndex)
+		{
+			RequireJointsInSkeleton(scene.meshPrimitives[instance.meshAssetIndex].geometry, scene.skeletons[instance.skeletonRefIndex]);
+		}
+
+		if (node.has_mesh_gpu_instancing)
+		{
+			instance.groupIndex = static_cast<std::uint32_t>(scene.meshInstanceGroups.size());
+			scene.meshInstanceGroups.push_back(
+				{
+					.meshAssetIndex = instance.meshAssetIndex,
+					.materialAssetIndex = instance.materialAssetIndex,
+					.firstInstance = static_cast<std::uint32_t>(scene.meshInstances.size()),
+					.instanceCount = static_cast<std::uint32_t>(transforms.size()),
+					.groupKind = SceneMeshInstanceGroupKind::AuthoredInstanceGroup
+				});
+		}
+		for (const auto& transform : transforms)
+		{
+			instance.worldTransform = transform;
+			scene.meshInstances.push_back(instance);
 		}
 	}
 
-	static void AppendInstances(const GltfMeshNode& context, ImportedMeshPrimitiveIndex primitiveIndex, ImportedMaterialIndex materialIndex, ImportedScene& importedScene)
+	static void ImportNode(const cgltf_data& data, const cgltf_node& node, ImportedScene& scene)
 	{
 		static_assert(kInvalidImportedSkeletonIndex == Assets::kInvalidCookedSceneSkeletonRefIndex);
-		Assets::CookedSceneInstanceRecord instance{
-		    .meshAssetIndex = primitiveIndex,
-		    .materialAssetIndex = materialIndex,
-		    .skeletonRefIndex = context.SkeletonIndex,
-		    .sourceNodeIndex = context.NodeIndex};
-		if (context.MeshGpuInstancingTransforms == nullptr)
+		Assets::CookedSceneInstanceRecord instance{.sourceNodeIndex = static_cast<std::uint32_t>(cgltf_node_index(&data, &node))};
+		auto nodeWorld = GltfCoordinateConverter::ComputeNodeWorldTransform(node);
+		if (node.skin)
 		{
-			DirectX::XMStoreFloat4x4(&instance.worldTransform, context.WorldTransform);
-			importedScene.meshInstances.push_back(std::move(instance));
-			return;
+			instance.skeletonRefIndex = GltfSkinImporter::ImportSkeleton(data, *node.skin, scene);
+			nodeWorld = DirectX::XMLoadFloat4x4(&scene.skeletons[instance.skeletonRefIndex].skinReferenceToWorld);
 		}
 
-		const GltfMeshGpuInstancingTransforms& transforms = *context.MeshGpuInstancingTransforms;
-		instance.groupIndex = static_cast<std::uint32_t>(importedScene.meshInstanceGroups.size());
-		const auto firstInstanceIndex = static_cast<std::uint32_t>(importedScene.meshInstances.size());
-		for (std::size_t instanceIndex = 0; instanceIndex < transforms.instanceCount; ++instanceIndex)
+		std::vector<DirectX::XMFLOAT4X4> transforms(1);
+		DirectX::XMStoreFloat4x4(&transforms.front(), nodeWorld);
+		if (node.has_mesh_gpu_instancing)
 		{
-			const DirectX::XMMATRIX authoredTransform = GltfMeshInstancingImporter::BuildMeshGpuInstancingTransform(transforms, instanceIndex);
-			const DirectX::XMMATRIX worldTransform = authoredTransform * context.WorldTransform;
-			DirectX::XMStoreFloat4x4(&instance.worldTransform, worldTransform);
-			importedScene.meshInstances.push_back(instance);
+			transforms = ReadInstanceTransforms(node.mesh_gpu_instancing, nodeWorld);
 		}
-
-		importedScene.meshInstanceGroups.push_back(
-		    Assets::CookedSceneInstanceGroupRecord{
-		        .meshAssetIndex = primitiveIndex,
-		        .materialAssetIndex = materialIndex,
-		        .firstInstance = firstInstanceIndex,
-		        .instanceCount = static_cast<std::uint32_t>(transforms.instanceCount),
-		        .groupKind = SceneMeshInstanceGroupKind::AuthoredInstanceGroup});
-	}
-
-	static ImportedMaterialIndex ResolveMaterialIndex(const cgltf_data& data, const cgltf_primitive& primitive, std::string_view primitiveLabel, const ImportedScene& importedScene)
-	{
-		if (primitive.material == nullptr || importedScene.materials.empty())
+		for (std::uint32_t primitiveIndex = 0; primitiveIndex < node.mesh->primitives_count; ++primitiveIndex)
 		{
-			return Assets::kInvalidCookedMaterialAssetIndex;
-		}
-
-		const std::uint32_t materialIndex = static_cast<std::uint32_t>(primitive.material - data.materials);
-		if (materialIndex >= importedScene.materials.size())
-		{
-			throw Diagnostics::Error(std::format("glTF {} references unknown material index {}.", primitiveLabel, materialIndex));
-		}
-
-		return materialIndex;
-	}
-
-	static void ImportPrimitive(const GltfMeshNode& context, const cgltf_primitive& primitive, std::uint32_t primitiveIndex, ImportedScene& importedScene)
-	{
-		const std::string primitiveLabel = BuildPrimitiveLabel(context.Node, primitiveIndex);
-		const ImportedMaterialIndex materialIndex = ResolveMaterialIndex(context.Data, primitive, primitiveLabel, importedScene);
-		const ImportedMeshPrimitiveIndex importedPrimitiveIndex = ResolveImportedPrimitive(context, primitive, primitiveIndex, materialIndex, primitiveLabel, importedScene);
-
-		const ImportedMeshGeometry& geometry = importedScene.meshPrimitives[importedPrimitiveIndex].geometry;
-		ValidateDeformation(geometry, context.SkeletonIndex, primitiveLabel, importedScene);
-
-		AppendInstances(context, importedPrimitiveIndex, materialIndex, importedScene);
-	}
-
-	static void ImportNode(const cgltf_data& data, const cgltf_node& node, std::uint32_t nodeIndex, ImportedScene& importedScene)
-	{
-		if (node.mesh == nullptr)
-		{
-			return;
-		}
-
-		GltfMeshGpuInstancingTransforms meshGpuInstancingTransforms;
-		const std::string nodeLabel = node.name != nullptr ? node.name : std::format("node {}", nodeIndex);
-		const bool bHasMeshGpuInstancing = node.has_mesh_gpu_instancing && node.mesh_gpu_instancing.attributes_count > 0;
-		if (bHasMeshGpuInstancing)
-		{
-			meshGpuInstancingTransforms = GltfMeshInstancingImporter::ReadMeshGpuInstancingTransforms(node, nodeLabel);
-		}
-
-		const ImportedSkeletonIndex skeletonIndex = node.skin != nullptr ? GltfSkinImporter::ImportSkeleton(data, *node.skin, importedScene) : kInvalidImportedSkeletonIndex;
-		const auto worldTransform = node.skin == nullptr ? GltfCoordinateConverter::ComputeNodeWorldTransform(&node)
-		                                                 : DirectX::XMLoadFloat4x4(&importedScene.skeletons[skeletonIndex].skinReferenceToWorld);
-
-		const GltfMeshNode context{
-		    .Data = data,
-		    .Node = node,
-		    .MeshGpuInstancingTransforms = bHasMeshGpuInstancing ? &meshGpuInstancingTransforms : nullptr,
-		    .WorldTransform = worldTransform,
-		    .SkeletonIndex = skeletonIndex,
-		    .NodeIndex = nodeIndex};
-
-		for (cgltf_size primitiveIndex = 0; primitiveIndex < node.mesh->primitives_count; ++primitiveIndex)
-		{
-			ImportPrimitive(context, node.mesh->primitives[primitiveIndex], static_cast<std::uint32_t>(primitiveIndex), importedScene);
+			try
+			{
+				ImportPrimitive(data, node, primitiveIndex, instance, transforms, scene);
+			}
+			catch (const Diagnostics::Error& error)
+			{
+				throw Diagnostics::Error(std::format("glTF node '{}' primitive {}: {}.", node.name ? node.name : "<unnamed-node>", primitiveIndex, error.what()));
+			}
 		}
 	}
-}
 
-void GltfGeometryImporter::ImportGeometry(const cgltf_data& data, ImportedScene& importedScene)
-{
-	for (cgltf_size nodeIndex = 0; nodeIndex < data.nodes_count; ++nodeIndex)
+	void ImportGeometry(const cgltf_data& data, ImportedScene& importedScene)
 	{
-		const cgltf_node& node = data.nodes[nodeIndex];
-		ImportNode(data, node, static_cast<std::uint32_t>(nodeIndex), importedScene);
+		for (const cgltf_node& node : std::span(data.nodes, data.nodes_count))
+		{
+			if (node.mesh)
+			{
+				ImportNode(data, node, importedScene);
+			}
+		}
 	}
 }

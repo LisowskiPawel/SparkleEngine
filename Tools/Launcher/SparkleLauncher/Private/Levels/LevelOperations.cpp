@@ -1,8 +1,8 @@
 #include "Levels/LevelOperations.h"
 
-#include "Levels/AssetPackSyncPlanner.h"
-
 #include "Assets/Public/Workspace/ProductUserStatePaths.h"
+#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "ProjectLevelCatalog.h"
@@ -14,7 +14,31 @@
 
 namespace SparkleLauncher
 {
-	static std::string AcquirePack(const std::filesystem::path& workspace, const std::filesystem::path& showcase, const ProjectAssetPack& pack, std::stop_token stop)
+	LevelAcquisition PlanLevelAcquisition(const ProjectLevelCatalog& catalog, const ProjectLevelCatalogEntry& level)
+	{
+		std::error_code error;
+		if (!std::filesystem::is_regular_file(level.sourcePath, error))
+		{
+			return {.Blocker = "Level definition is missing: " + level.sourcePath.string()};
+		}
+
+		LevelAcquisition result;
+		const auto pack = catalog.assetPacks.find(level.assetPackId);
+		if (pack != catalog.assetPacks.end() && pack->second.FindMissingInput())
+		{
+			result.Pack = &pack->second;
+		}
+		const auto& source = level.sceneSourcePath;
+		const bool bSourceMissing = !source.empty() && !std::filesystem::is_regular_file(source, error);
+		const bool bPackSuppliesSource = result.Pack && Paths::IsUnderRoot(source, result.Pack->extractionPath);
+		if (bSourceMissing && !bPackSuppliesSource)
+		{
+			return {.Blocker = "Scene source is missing: " + source.string()};
+		}
+		return result;
+	}
+
+	static void AcquirePack(const std::filesystem::path& workspace, const std::filesystem::path& showcase, const ProjectAssetPack& pack, std::stop_token stop)
 	{
 		QString cmake = QStandardPaths::findExecutable("cmake");
 		if (cmake.isEmpty())
@@ -59,57 +83,38 @@ namespace SparkleLauncher
 		const auto result = Process::RunChildProcess(process);
 		if (result.Succeeded())
 		{
-			return {};
+			return;
 		}
 		if (result.bExecutableNotFound)
 		{
-			return "Install CMake for asset pack downloads or set SPARKLE_CMAKE_EXE.";
+			throw Diagnostics::Error("Install CMake for asset pack downloads or set SPARKLE_CMAKE_EXE.");
 		}
-		if (!result.CapturedOutput.empty())
-		{
-			return result.CapturedOutput.substr(result.CapturedOutput.size() > 2000 ? result.CapturedOutput.size() - 2000 : 0);
-		}
-		return result.FailureReason.empty() ? "Asset pack acquisition failed." : result.FailureReason;
+		constexpr std::size_t shownCharacters = 2000;
+		const auto& output = result.CapturedOutput;
+		throw Diagnostics::Error(output.empty() ? "Asset pack acquisition failed. " + result.FailureReason : output.substr(output.size() - std::min(output.size(), shownCharacters)));
 	}
 
-	std::string SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop)
+	void SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop)
 	{
-		std::error_code errorCode;
-		if (!std::filesystem::is_regular_file(workspace / kAssetSyncScript, errorCode))
+		if (!std::filesystem::is_regular_file(workspace / kAssetSyncScript))
 		{
-			return "Open the matching source checkout to sync level assets.";
+			throw Diagnostics::Error("Open the matching source checkout to sync level assets.");
 		}
 
 		const auto showcase = SparkleTools::ShowcaseDirectory(workspace);
 		const auto catalog = LoadProjectLevelCatalog(showcase);
-		const auto level = std::ranges::find(catalog.levels, levelId, &ProjectLevelCatalogEntry::id);
-		if (level == catalog.levels.end())
-		{
-			return "The selected level is missing from Levels.catalog.";
-		}
-		const auto acquisition = PlanLevelAcquisition(catalog, *level);
+		const auto acquisition = PlanLevelAcquisition(catalog, catalog.GetLevel(levelId));
 		if (!acquisition.Blocker.empty())
 		{
-			return acquisition.Blocker;
+			throw Diagnostics::Error(acquisition.Blocker);
 		}
-		if (acquisition.Pack != nullptr)
+		if (acquisition.Pack)
 		{
-			auto failure = AcquirePack(workspace, showcase, *acquisition.Pack, stop);
-			if (!failure.empty())
-			{
-				return failure;
-			}
+			AcquirePack(workspace, showcase, *acquisition.Pack, stop);
 		}
-		if (stop.stop_requested())
+		if (!stop.stop_requested())
 		{
-			return "Level sync was canceled.";
+			SelectProjectLevelForCooking(showcase, levelId);
 		}
-
-		std::string error;
-		if (!SelectProjectLevelForCooking(showcase, levelId, error))
-		{
-			return "Could not select the level for cooking. " + error;
-		}
-		return {};
 	}
 }

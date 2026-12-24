@@ -1,14 +1,11 @@
 sparkle_collect_module_sources(sources)
-if(NOT SPARKLE_WITH_GPU_CRASH_DEBUGGING)
-    list(FILTER sources EXCLUDE REGEX "/Cooking/Publication/ShaderDebugSourceIdentity[.]cpp$")
-endif()
 sparkle_take_module_sources(sources cli_sources "/Private/Cli/.*[.]cpp$")
 
 add_library(ShaderCompilerCli OBJECT ${cli_sources})
 sparkle_configure_host_tool_target(ShaderCompilerCli)
 target_include_directories(ShaderCompilerCli PRIVATE Private
         "${SPARKLE_REPOSITORY_ROOT}/Engine" "${SPARKLE_REPOSITORY_ROOT}/Engine/Core/Public/Diagnostics")
-target_link_libraries(ShaderCompilerCli PRIVATE CLI11::CLI11 nlohmann_json::nlohmann_json SparkleCore SparkleRHI ToolSupport)
+target_link_libraries(ShaderCompilerCli PRIVATE CLI11::CLI11 SparkleCore SparkleAssets SparkleRHI ToolSupport)
 target_precompile_headers(ShaderCompilerCli PRIVATE <CLI/CLI.hpp>)
 sparkle_bound_cli_inlining(ShaderCompilerCli)
 
@@ -19,7 +16,6 @@ target_precompile_headers(ShaderCompiler PRIVATE Private/PCH.h)
 target_link_libraries(ShaderCompiler PRIVATE ShaderCompilerCli nlohmann_json::nlohmann_json ToolSupport CookTaskRange
         SparkleCore SparkleAssets SparkleRHI RenderShaderRegistrations Dxc::Dxc spirv_reflect SPIRVTools::SPIRVTools)
 
-include(CMake/ShaderCompilerRuntime.cmake)
 sparkle_stage_rhi_linked_runtime(ShaderCompiler)
 sparkle_configure_gpu_crash_artifacts(ShaderCompiler)
 

@@ -1,51 +1,60 @@
 #include "Cooking/Publication/ShaderArtifactPublication.h"
 
-#include "Cooking/Planning/Dependencies/ShaderDependencyManifest.h"
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Cooking/Planning/ShaderCookPlan.h"
 #include "Cooking/Publication/ShaderArtifactWriter.h"
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 #include "Cooking/ShaderCookSettings.h"
-#include "Assets/Public/Publication/FileSetPublication.h"
-#include "Assets/Public/Cooked/CookedAssetPaths.h"
-#include "ToolOutputPaths.h"
+#include "Core/Public/Strings/StringUtils.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
+#include <iostream>
 
-ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, const ShaderCompileBatch& compileResults, const ShaderCookSettings& settings, const std::filesystem::path& outputDirectory)
+// A complete runtime cook also replaces accepted outputs that can no longer be read.
+static bool RetainsAcceptedEntries(const ShaderCookSettings& settings, const std::filesystem::path& mapPath)
 {
-	std::filesystem::path debugDirectory;
-	std::vector<std::filesystem::path> publicationRoots{outputDirectory};
-	if (settings.bEnableDebugInfo)
+	const auto selects = [&settings](ShaderBinaryFormat format)
 	{
-		debugDirectory = Filesystem::GetCookedShaderSymbolsRootPath();
-		publicationRoots.push_back(debugDirectory);
+		return std::ranges::find(settings.targets, GetRuntimeShaderTarget(format)) != settings.targets.end();
+	};
+	if (!settings.SelectsFullCatalog())
+	{
+		return true;
 	}
-	Files::FileSetPublisher publisher(publicationRoots);
-	const std::filesystem::path& mapPath = Filesystem::GetGlobalShaderMapPath();
-	const std::filesystem::path& libraryPath = Filesystem::GetCookedShaderLibraryPath();
-	const auto dependencyPath = SparkleTools::ShaderDependencyManifestPath(outputDirectory);
-	const auto mapOutput = publisher.StageFile(mapPath);
-	const auto libraryOutput = publisher.StageFile(libraryPath);
-	const auto dependencyOutput = publisher.StageFile(dependencyPath);
+	const bool bAllRuntimeTargets = selects(ShaderBinaryFormat::Dxil) && selects(ShaderBinaryFormat::SpirV);
+	return !bAllRuntimeTargets && std::filesystem::exists(mapPath);
+}
 
-	const bool bFullCatalog = settings.shaderId.empty() && settings.changedVirtualPaths.empty();
-	const auto& targets = settings.targets;
-	const bool bBuildsDxil = std::ranges::find(targets, GetRuntimeShaderTarget(ShaderBinaryFormat::Dxil)) != targets.end();
-	const bool bBuildsSpirV = std::ranges::find(targets, GetRuntimeShaderTarget(ShaderBinaryFormat::SpirV)) != targets.end();
-	const bool bBuildsBothRuntimeTargets = bBuildsDxil && bBuildsSpirV;
-	const bool bCanRebuildWithoutAcceptedEntries = bFullCatalog && bBuildsBothRuntimeTargets;
-	const bool bRetainAcceptedEntries = !bCanRebuildWithoutAcceptedEntries
-		&& (!bFullCatalog || std::filesystem::exists(mapPath) || std::filesystem::exists(libraryPath));
-	ShaderArtifactWriter::Write(plan, compileResults, bRetainAcceptedEntries, mapOutput, libraryOutput);
-	const CookedShaderLibrary stagedLibrary = CookedShaderLibrary::Open(libraryOutput.StagedPath);
-	const GlobalShaderMap stagedMap = GlobalShaderMap::Open(mapOutput.StagedPath, stagedLibrary);
-	ShaderCookResult result{.bHasCookedShaders = !stagedMap.GetEntries().empty()};
-	ShaderDependencyManifest::Write(plan.dependencyManifest, dependencyOutput.StagedPath);
+void PublishShaderArtifacts(const ShaderCookPlan& plan, std::span<const ShaderCompileResult> results, const ShaderCookSettings& settings)
+{
+	const auto& shaderRoot = Filesystem::GetCookedShaderRootPath();
+	const auto& symbolRoot = Filesystem::GetCookedShaderSymbolsRootPath();
+	std::vector<std::filesystem::path> roots{shaderRoot};
 	if (settings.bEnableDebugInfo)
 	{
-		ShaderDebugArtifactWriter debugWriter(debugDirectory);
-		result.debugManifestPath = debugWriter.StageManifest(plan, compileResults, stagedMap, stagedLibrary, mapOutput.StagedPath, libraryOutput.StagedPath, publisher);
+		roots.push_back(symbolRoot);
 	}
+	Files::FileSetPublisher publisher(roots);
+	const auto map = publisher.StageFile(Filesystem::GetGlobalShaderMapPath());
+	const auto library = publisher.StageFile(Filesystem::GetCookedShaderLibraryPath());
+	const auto dependencies = publisher.StageFile(GetShaderDependenciesPath(shaderRoot));
+
+	ShaderArtifactWriter::Write(plan, results, RetainsAcceptedEntries(settings, map.PublishedPath), map, library);
+	// Admit the staged pair through the runtime reader before it replaces the accepted pair.
+	const auto stagedLibrary = CookedShaderLibrary::Open(library.StagedPath);
+	(void) GlobalShaderMap::Open(map.StagedPath, stagedLibrary);
+	WriteShaderDependencies(dependencies.StagedPath, plan.dependencies);
+	if (!settings.bEnableDebugInfo)
+	{
+		publisher.Publish();
+		return;
+	}
+
+	const auto manifest = ShaderDebugArtifactWriter(symbolRoot).StageManifest(plan, results, map.StagedPath, library.StagedPath, publisher);
 	publisher.Publish();
-	return result;
+	std::cout << "SPARKLE_SHADER_EXPORT " << nlohmann::json(Strings::ToNarrow(manifest.native())).dump() << std::endl;
 }

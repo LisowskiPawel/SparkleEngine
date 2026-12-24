@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "MaterialCooker.h"
 #include "CookedMaterialAssetBuild.h"
 #include "Assets/Public/Cooked/CookedMaterialAsset.h"
@@ -18,9 +16,10 @@ static void WriteTextureReferences(Files::BinaryFileWriter& output, const std::v
 		}
 
 		const Assets::CookedTextureReferenceRecord record{
-		    .texturePathByteCount = static_cast<std::uint32_t>(reference.texturePath.size()),
-		    .textureGroup = reference.textureGroup,
-		    .mapping = reference.mapping};
+			.texturePathByteCount = static_cast<std::uint32_t>(reference.texturePath.size()),
+			.textureGroup = reference.textureGroup,
+			.mapping = reference.mapping
+		};
 		output.WriteValue(record);
 	}
 
@@ -37,10 +36,7 @@ void MaterialCooker::WriteMaterialAsset(const CookedMaterialAssetBuild& material
 		throw Diagnostics::Error("Cooked material has too many texture references to serialize.");
 	}
 
-	const Assets::CookedMaterialAssetHeader header{
-		.textureReferenceCount = static_cast<std::uint32_t>(materialAsset.textureReferences.size()),
-		.properties = materialAsset.properties
-	};
+	const Assets::CookedMaterialAssetHeader header{.textureReferenceCount = static_cast<std::uint32_t>(materialAsset.textureReferences.size()), .properties = materialAsset.properties};
 	Files::BinaryFileWriter output(outputPath);
 	output.WriteValue(header);
 	WriteTextureReferences(output, materialAsset.textureReferences);

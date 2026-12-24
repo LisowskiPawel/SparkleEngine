@@ -7,6 +7,6 @@
 
 void CreateDirectShadowSignalResources(FrameGraph& graph, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
 {
-	const FrameGraphTextureDesc visibilityDesc = FrameGraphTextureDesc::CreateColor("ShadowVisibilitySignalRaw", sceneExtent.Width, sceneExtent.Height, PixelFormat::R32G32B32A32_Float);
+	const FrameGraphTextureDesc visibilityDesc = FrameGraphTextureDesc::CreateColor("ShadowVisibilitySignalRaw", sceneExtent.Width, sceneExtent.Height, PixelFormat::R32_Float);
 	resources.Transient.ShadowVisibilitySignal = graph.CreateTexture(visibilityDesc);
 }

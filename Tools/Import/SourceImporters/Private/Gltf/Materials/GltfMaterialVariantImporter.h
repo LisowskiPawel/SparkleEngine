@@ -1,11 +1,6 @@
 #pragma once
 
-#include "Types/ImportedScene.h"
-
 struct cgltf_data;
+struct ImportedScene;
 
-class GltfMaterialVariantImporter final
-{
-public:
-	static void ImportMaterialVariants(const cgltf_data& data, ImportedScene& importedScene);
-};
+void ImportGltfMaterialVariants(const cgltf_data& data, ImportedScene& importedScene);

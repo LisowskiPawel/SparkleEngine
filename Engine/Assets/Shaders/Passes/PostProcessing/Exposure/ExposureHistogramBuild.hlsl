@@ -13,20 +13,13 @@ void main(uint3 groupId : SV_GroupID, uint3 groupThreadId : SV_GroupThreadID)
 	LocalHistogram[threadIndex + 256u] = 0u;
 	GroupMemoryBarrierWithGroupSync();
 
-	uint width;
-	uint height;
-	SceneColor.GetDimensions(width, height);
+	uint2 extent;
+	SceneColor.GetDimensions(extent.x, extent.y);
 	const uint2 pixel = groupId.xy * 16u + groupThreadId.xy;
-	if (pixel.x < width && pixel.y < height)
+	float luminance;
+	if (all(pixel < extent) && Exposure::TryMeasureLuminance(SceneColor[pixel].rgb, luminance))
 	{
-		const float3 color = SceneColor.Load(int3(pixel, 0)).rgb;
-		if (all(isfinite(color)))
-		{
-			const float3 positiveColor = CommonColor::ClampPositive(color);
-			const float luminance = CommonColor::LuminanceRec709(positiveColor);
-			const uint bin = ExposureHistogram::FindBin(luminance);
-			InterlockedAdd(LocalHistogram[bin], 1u);
-		}
+		InterlockedAdd(LocalHistogram[ExposureHistogram::FindBin(luminance)], 1u);
 	}
 
 	GroupMemoryBarrierWithGroupSync();

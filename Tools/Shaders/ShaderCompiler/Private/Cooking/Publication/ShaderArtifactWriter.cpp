@@ -1,8 +1,7 @@
 #include "Cooking/Publication/ShaderArtifactWriter.h"
 
 #include "Compiler/ShaderCompilerToolchain.h"
-#include "Cooking/Compilation/ShaderCompileBatch.h"
-#include "Cooking/Planning/ShaderCookPipelinePlan.h"
+#include "Cooking/Planning/ShaderCookPlan.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
@@ -12,7 +11,6 @@
 #include <algorithm>
 #include <filesystem>
 #include <cstring>
-#include <format>
 #include <limits>
 #include <map>
 #include <span>
@@ -71,33 +69,27 @@ namespace ShaderArtifactWriter
 		tables.Entries.push_back(entry);
 	}
 
-	static void AppendCompiledEntry(ArtifactTables& tables, const ShaderCompileJob& job, const ShaderCompileResult& result)
+	static void AppendCompiledEntry(ArtifactTables& tables, const ShaderCompileJob& job, const ShaderCompileResult& result, std::uint64_t compilerVersion)
 	{
-		const ShaderCompileRequest& request = job.Request;
-		const ShaderContract& shader = request.Shader;
-		const auto& registration = shader.Registration;
+		const auto& registration = job.Shader.Registration;
 		const auto& rayTracing = registration.RayTracing;
-		if (request.VirtualSourcePath != registration.SourcePath)
-		{
-			throw Diagnostics::Error(std::format("Compiled shader product for '{}' does not match its catalog source.", registration.ShaderName));
-		}
 		GlobalShaderMapEntry entry{};
 		entry.ShaderType = registration.TypeId;
-		entry.Target = request.Target;
+		entry.Target = job.Target;
 		entry.Stage = registration.Stage;
-		entry.BinaryFormat = GetShaderBinaryFormat(request.Target);
+		entry.BinaryFormat = GetShaderBinaryFormat(job.Target);
 		entry.Features = registration.Features;
 		entry.RayPayloadSizeInBytes = rayTracing.PayloadSizeInBytes;
 		entry.RayAttributeSizeInBytes = rayTracing.AttributeSizeInBytes;
 		entry.MinimumRayRecursionDepth = rayTracing.MinimumRecursionDepth;
 		entry.CodeHash = Hash::Fnv1a64(result.Bytecode.data(), result.Bytecode.size());
-		entry.ParameterSignature = BuildShaderParameterSignature(shader.parameterLayout);
+		entry.ParameterSignature = BuildShaderParameterSignature(job.Shader.parameterLayout);
 		entry.CompileInputHash = job.InputHash;
-		entry.BackendVersion = job.BackendVersion;
+		entry.BackendVersion = compilerVersion;
 		entry.ShaderName = tables.AddString(registration.ShaderName);
 		entry.EntryPoint = tables.AddString(registration.EntryPoint);
 		entry.BackendName = tables.AddString(kShaderCompilerName);
-		entry.CodegenTarget = tables.AddString(GetShaderTargetName(request.Target));
+		entry.CodegenTarget = tables.AddString(GetShaderTargetName(job.Target));
 		AppendEntry(tables, entry, {result.Bytecode.data(), result.Bytecode.size()});
 		tables.BeginReflection(result.Reflection.Bindings.size());
 		for (const auto& binding : result.Reflection.Bindings)
@@ -130,17 +122,12 @@ namespace ShaderArtifactWriter
 		std::size_t JobIndex = 0;
 	};
 
-	static ArtifactTables BuildTables(const ShaderCookPipelinePlan& plan, const ShaderCompileBatch& results, const GlobalShaderMap& map, const CookedShaderLibrary& library)
+	static ArtifactTables BuildTables(const ShaderCookPlan& plan, std::span<const ShaderCompileResult> results, const GlobalShaderMap& map, const CookedShaderLibrary& library)
 	{
 		std::map<std::pair<ShaderTypeId, ShaderTarget>, EntrySource> entries;
 		for (std::size_t index = 0; index < plan.jobs.size(); ++index)
 		{
-			const ShaderCompileRequest& request = plan.jobs[index].Request;
-			const auto key = std::pair{request.Shader.Registration.TypeId, request.Target};
-			if (!entries.try_emplace(key, EntrySource{.JobIndex = index}).second)
-			{
-				throw Diagnostics::Error("Global shader map production contains a duplicate logical key.");
-			}
+			entries.emplace(std::pair{plan.jobs[index].Shader.GetTypeId(), plan.jobs[index].Target}, EntrySource{.JobIndex = index});
 		}
 		for (const GlobalShaderMapEntry& entry : map.GetEntries())
 		{
@@ -159,9 +146,7 @@ namespace ShaderArtifactWriter
 			}
 			else
 			{
-				const ShaderCompileJob& job = plan.jobs[source.JobIndex];
-				const auto& result = results.GetResultForJob(source.JobIndex);
-				AppendCompiledEntry(tables, job, result);
+				AppendCompiledEntry(tables, plan.jobs[source.JobIndex], results[source.JobIndex], plan.toolchain.Version);
 			}
 		}
 		return tables;
@@ -220,12 +205,7 @@ namespace ShaderArtifactWriter
 		library.Close();
 	}
 
-	void Write(
-		const ShaderCookPipelinePlan& plan,
-		const ShaderCompileBatch& compileResults,
-		bool bRetainAcceptedEntries,
-		const Files::FilePublication& map,
-		const Files::FilePublication& library)
+	void Write(const ShaderCookPlan& plan, std::span<const ShaderCompileResult> results, bool bRetainAcceptedEntries, const Files::FilePublication& map, const Files::FilePublication& library)
 	{
 		// Retained code is borrowed from this library through both map and library encoding.
 		CookedShaderLibrary existingLibrary;
@@ -236,7 +216,7 @@ namespace ShaderArtifactWriter
 			existingMap = GlobalShaderMap::Open(map.PublishedPath, existingLibrary);
 		}
 
-		const ArtifactTables tables = BuildTables(plan, compileResults, existingMap, existingLibrary);
+		const ArtifactTables tables = BuildTables(plan, results, existingMap, existingLibrary);
 		WriteArtifacts(map.StagedPath, library.StagedPath, tables);
 	}
 }

@@ -1,14 +1,11 @@
-#include "PCH.h"
-
 #include "Gltf/Geometry/GltfTangentGeneration.h"
-#include "Gltf/Geometry/GltfVertexFrameBuilder.h"
 #include "Types/ImportedGeometry.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <mikktspace.h>
 
-#include <cmath>
+#include <algorithm>
 #include <limits>
 #include <span>
 #include <utility>
@@ -24,15 +21,9 @@ namespace GltfTangentGeneration
 		const ImportedMeshGeometry& Geometry;
 		std::span<DirectX::XMFLOAT4> CornerTangents;
 
-		const VertexData& GetVertex(int face, int corner) const noexcept
-		{
-			return Geometry.vertices[Geometry.indices[CornerIndex(face, corner)]];
-		}
+		const VertexData& GetVertex(int face, int corner) const noexcept { return Geometry.vertices[Geometry.indices[CornerIndex(face, corner)]]; }
 
-		static std::size_t CornerIndex(int face, int corner) noexcept
-		{
-			return static_cast<std::size_t>(face) * VerticesPerTriangle + static_cast<std::size_t>(corner);
-		}
+		static std::size_t CornerIndex(int face, int corner) noexcept { return static_cast<std::size_t>(face) * VerticesPerTriangle + static_cast<std::size_t>(corner); }
 	};
 
 	static MikkMesh& GetMesh(const SMikkTSpaceContext* context) noexcept
@@ -50,73 +41,67 @@ namespace GltfTangentGeneration
 		return {tangent.x, tangent.y, tangent.z, 1.0f};
 	}
 
-	static bool TangentsMatch(const DirectX::XMFLOAT4& first, const DirectX::XMFLOAT4& second) noexcept
+	static bool IsTangentFrame(const DirectX::XMFLOAT3& normal, const DirectX::XMFLOAT4& tangent) noexcept
 	{
-		constexpr float tolerance = 1.0e-6f;
-		return first.w == second.w && std::abs(first.x - second.x) <= tolerance && std::abs(first.y - second.y) <= tolerance && std::abs(first.z - second.z) <= tolerance;
+		constexpr float tolerance = 1.0e-3f;
+		const float tangentLengthSquared = tangent.x * tangent.x + tangent.y * tangent.y + tangent.z * tangent.z;
+		const float alignment = tangent.x * normal.x + tangent.y * normal.y + tangent.z * normal.z;
+		const bool bHandednessValid = tangent.w == -1.0f || tangent.w == 1.0f;
+		const bool bOrthonormal = std::abs(tangentLengthSquared - 1.0f) <= tolerance && std::abs(alignment) <= tolerance;
+		return bHandednessValid && bOrthonormal;
+	}
+
+	std::optional<DirectX::XMFLOAT4> BuildAuthoredTangent(const DirectX::XMFLOAT4& tangent, const DirectX::XMFLOAT3& unitNormal) noexcept
+	{
+		const auto normal = DirectX::XMLoadFloat3(&unitNormal);
+		const auto direction = DirectX::XMVectorSet(tangent.x, tangent.y, tangent.z, 0.0f);
+		const auto normalComponent = DirectX::XMVectorMultiply(normal, DirectX::XMVector3Dot(normal, direction));
+		const auto projected = DirectX::XMVectorSubtract(direction, normalComponent);
+		// Normalizing a tangent that is nearly parallel to the normal would amplify rounding into an arbitrary frame.
+		if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(projected)) <= 1.0e-12f)
+		{
+			return std::nullopt;
+		}
+		DirectX::XMFLOAT4 result;
+		DirectX::XMStoreFloat4(&result, DirectX::XMVectorSetW(DirectX::XMVector3Normalize(projected), tangent.w));
+		return IsTangentFrame(unitNormal, result) ? std::optional(result) : std::nullopt;
 	}
 
 	static void RebuildTangentSeams(ImportedMeshGeometry& geometry, std::span<const DirectX::XMFLOAT4> cornerTangents)
 	{
-		const bool bSkinned = geometry.HasSkinInfluences();
 		ImportedMeshGeometry remapped;
 		remapped.vertices.reserve(cornerTangents.size());
 		remapped.indices.reserve(cornerTangents.size());
-		if (bSkinned)
-		{
-			remapped.skinInfluences.reserve(cornerTangents.size());
-		}
 
-		struct VertexVariants final
-		{
-			std::uint32_t First = InvalidVertex;
-			std::uint32_t Last = InvalidVertex;
-		};
-		// Record variants in corner order so the first match wins even near tolerance boundaries.
-		std::vector<VertexVariants> variants(geometry.vertices.size());
+		// Each source vertex heads a chain of variants in corner order, so the first match wins near the tolerance.
+		std::vector<std::uint32_t> firstVariant(geometry.vertices.size(), InvalidVertex);
 		std::vector<std::uint32_t> nextVariant;
-		nextVariant.reserve(geometry.vertices.size());
+		const auto tolerance = DirectX::XMVectorReplicate(1.0e-6f);
 		for (std::size_t corner = 0; corner < cornerTangents.size(); ++corner)
 		{
 			const auto sourceIndex = geometry.indices[corner];
 			const auto& source = geometry.vertices[sourceIndex];
-			auto tangent = cornerTangents[corner];
-			if (!GltfVertexFrameBuilder::IsTangentFrame(source.normal, tangent))
+			// A collapsed UV triangle may have no source-defined tangent direction.
+			const auto tangent = IsTangentFrame(source.normal, cornerTangents[corner]) ? cornerTangents[corner] : BuildFallbackTangent(source.normal);
+			const auto expected = DirectX::XMLoadFloat4(&tangent);
+			auto* variant = &firstVariant[sourceIndex];
+			while (*variant != InvalidVertex && !DirectX::XMVector4NearEqual(DirectX::XMLoadFloat4(&remapped.vertices[*variant].tangent), expected, tolerance))
 			{
-				// A collapsed UV triangle may have no source-defined tangent direction.
-				tangent = BuildFallbackTangent(source.normal);
+				variant = &nextVariant[*variant];
 			}
-
-			auto& sourceVariants = variants[sourceIndex];
-			auto index = sourceVariants.First;
-			for (; index != InvalidVertex; index = nextVariant[index])
+			if (*variant == InvalidVertex)
 			{
-				if (TangentsMatch(remapped.vertices[index].tangent, tangent))
-				{
-					break;
-				}
-			}
-			if (index == InvalidVertex)
-			{
-				index = static_cast<std::uint32_t>(remapped.vertices.size());
-				auto& vertex = remapped.vertices.emplace_back(source);
-				vertex.tangent = tangent;
-				if (bSkinned)
+				*variant = static_cast<std::uint32_t>(remapped.vertices.size());
+				remapped.indices.push_back(*variant);
+				remapped.vertices.emplace_back(source).tangent = tangent;
+				if (geometry.HasSkinInfluences())
 				{
 					remapped.skinInfluences.push_back(geometry.skinInfluences[sourceIndex]);
 				}
 				nextVariant.push_back(InvalidVertex);
-				if (sourceVariants.Last == InvalidVertex)
-				{
-					sourceVariants.First = index;
-				}
-				else
-				{
-					nextVariant[sourceVariants.Last] = index;
-				}
-				sourceVariants.Last = index;
+				continue;
 			}
-			remapped.indices.push_back(index);
+			remapped.indices.push_back(*variant);
 		}
 		geometry = std::move(remapped);
 	}
@@ -137,27 +122,11 @@ namespace GltfTangentGeneration
 		SMikkTSpaceInterface callbacks{
 			.m_getNumFaces = [](const SMikkTSpaceContext* context) { return static_cast<int>(GetMesh(context).CornerTangents.size() / VerticesPerTriangle); },
 			.m_getNumVerticesOfFace = [](const SMikkTSpaceContext*, int) { return static_cast<int>(VerticesPerTriangle); },
-			.m_getPosition = [](const SMikkTSpaceContext* context, float output[], int face, int corner)
-			{
-				const auto& value = GetMesh(context).GetVertex(face, corner).position;
-				output[0] = value.x;
-				output[1] = value.y;
-				output[2] = value.z;
-			},
-			.m_getNormal = [](const SMikkTSpaceContext* context, float output[], int face, int corner)
-			{
-				const auto& value = GetMesh(context).GetVertex(face, corner).normal;
-				output[0] = value.x;
-				output[1] = value.y;
-				output[2] = value.z;
-			},
-			.m_getTexCoord = [](const SMikkTSpaceContext* context, float output[], int face, int corner)
-			{
-				const auto& value = GetMesh(context).GetVertex(face, corner).uv;
-				output[0] = value.x;
-				output[1] = value.y;
-			},
-			.m_setTSpaceBasic = [](const SMikkTSpaceContext* context, const float tangent[], float sign, int face, int corner)
+			.m_getPosition = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).position.x, 3, output); },
+			.m_getNormal = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).normal.x, 3, output); },
+			.m_getTexCoord = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).uv.x, 2, output); },
+			.m_setTSpaceBasic =
+			[](const SMikkTSpaceContext* context, const float tangent[], float sign, int face, int corner)
 			{
 				const auto index = MikkMesh::CornerIndex(face, corner);
 				GetMesh(context).CornerTangents[index] = {tangent[0], tangent[1], tangent[2], sign < 0.0f ? -1.0f : 1.0f};

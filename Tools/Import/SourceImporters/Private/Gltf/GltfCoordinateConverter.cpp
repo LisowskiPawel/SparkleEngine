@@ -1,86 +1,41 @@
-#include "PCH.h"
-
 #include "Gltf/GltfCoordinateConverter.h"
-
-#include "Core/Public/Diagnostics/Error.h"
 
 #include <cgltf.h>
 
-#include <cstring>
-#include <utility>
-
-DirectX::XMMATRIX GltfCoordinateConverter::LoadSourceMatrix(const float (&values)[16]) noexcept
+namespace GltfCoordinateConverter
 {
-	DirectX::XMFLOAT4X4 matrix;
-	static_assert(sizeof(matrix) == sizeof(values));
-	std::memcpy(&matrix, values, sizeof(values));
-	return DirectX::XMLoadFloat4x4(&matrix);
-}
-
-DirectX::XMMATRIX GltfCoordinateConverter::ComputeNodeLocalTransform(const cgltf_node* node)
-{
-	if (node == nullptr)
+	DirectX::XMMATRIX ComputeNodeLocalTransform(const cgltf_node& node) noexcept
 	{
-		throw Diagnostics::Error("Cannot convert a null glTF node transform.");
+		DirectX::XMFLOAT4X4 source;
+		cgltf_node_transform_local(&node, &source._11);
+		return ConvertMatrix(DirectX::XMLoadFloat4x4(&source));
 	}
 
-	float sourceMatrix[16];
-	cgltf_node_transform_local(node, sourceMatrix);
-	return ConvertMatrix(LoadSourceMatrix(sourceMatrix));
-}
-
-DirectX::XMMATRIX GltfCoordinateConverter::ComputeNodeWorldTransform(const cgltf_node* node)
-{
-	if (node == nullptr)
+	DirectX::XMMATRIX ComputeNodeWorldTransform(const cgltf_node& node) noexcept
 	{
-		throw Diagnostics::Error("Cannot convert a null glTF node transform.");
+		DirectX::XMFLOAT4X4 source;
+		cgltf_node_transform_world(&node, &source._11);
+		return ConvertMatrix(DirectX::XMLoadFloat4x4(&source));
 	}
 
-	float sourceMatrix[16];
-	cgltf_node_transform_world(node, sourceMatrix);
-	return ConvertMatrix(LoadSourceMatrix(sourceMatrix));
-}
-
-DirectX::XMMATRIX GltfCoordinateConverter::ConvertMatrix(DirectX::FXMMATRIX sourceRowMatrix) noexcept
-{
-	const DirectX::XMMATRIX sourceToEngine = DirectX::XMMatrixScaling(-1.0f, 1.0f, 1.0f);
-	return sourceToEngine * sourceRowMatrix * sourceToEngine;
-}
-
-DirectX::XMFLOAT3 GltfCoordinateConverter::ConvertSpatialVector(const DirectX::XMFLOAT3& value) noexcept
-{
-	return {-value.x, value.y, value.z};
-}
-
-DirectX::XMFLOAT4 GltfCoordinateConverter::ConvertTangentFrame(const DirectX::XMFLOAT4& value) noexcept
-{
-	return {-value.x, value.y, value.z, -value.w};
-}
-
-DirectX::XMFLOAT4 GltfCoordinateConverter::ConvertRotationComponents(const DirectX::XMFLOAT4& value) noexcept
-{
-	return {value.x, -value.y, -value.z, value.w};
-}
-
-DirectX::XMMATRIX GltfCoordinateConverter::ComputeCameraOrLightWorldTransform(const cgltf_node& node)
-{
-	return DirectX::XMMatrixRotationY(DirectX::XM_PI) * ComputeNodeWorldTransform(&node);
-}
-
-void GltfCoordinateConverter::ConvertTriangleWinding(std::vector<std::uint32_t>& indices) noexcept
-{
-	for (std::size_t index = 0; index + 2u < indices.size(); index += 3u)
+	DirectX::XMMATRIX ConvertMatrix(DirectX::FXMMATRIX sourceRowMatrix) noexcept
 	{
-		std::swap(indices[index + 1u], indices[index + 2u]);
+		const DirectX::XMMATRIX sourceToEngine = DirectX::XMMatrixScaling(-1.0f, 1.0f, 1.0f);
+		return sourceToEngine * sourceRowMatrix * sourceToEngine;
 	}
-}
 
-DirectX::XMFLOAT3 GltfCoordinateConverter::TransformDirection(DirectX::FXMMATRIX transform, const DirectX::XMFLOAT3& localDirection) noexcept
-{
-	const auto local = DirectX::XMLoadFloat3(&localDirection);
-	const auto transformed = DirectX::XMVector3TransformNormal(local, transform);
-	const DirectX::XMVECTOR direction = DirectX::XMVector3Normalize(transformed);
-	DirectX::XMFLOAT3 result;
-	DirectX::XMStoreFloat3(&result, direction);
-	return result;
+	DirectX::XMFLOAT3 ConvertSpatialVector(const DirectX::XMFLOAT3& value) noexcept
+	{
+		return {-value.x, value.y, value.z};
+	}
+
+	DirectX::XMFLOAT4 ConvertTangentFrame(const DirectX::XMFLOAT4& value) noexcept
+	{
+		return {-value.x, value.y, value.z, -value.w};
+	}
+
+	DirectX::XMFLOAT4 ConvertRotationComponents(const DirectX::XMFLOAT4& value) noexcept
+	{
+		return {value.x, -value.y, -value.z, value.w};
+	}
 }

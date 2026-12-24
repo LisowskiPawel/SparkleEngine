@@ -8,79 +8,57 @@
 
 #include <format>
 #include <initializer_list>
-#include <string>
+#include <span>
 #include <string_view>
 #include <utility>
 
 namespace GltfMaterialImporter
 {
-	static void ValidateFeatureSupport(const cgltf_material& material, ImportedMaterialIndex materialIndex)
+	static void ValidateFeatureSupport(const cgltf_material& material)
 	{
-		const std::string_view featureNames[] = {
-			material.has_pbr_specular_glossiness ? "KHR_materials_pbrSpecularGlossiness" : "",
-			material.unlit ? "KHR_materials_unlit" : "",
-			material.has_specular ? "KHR_materials_specular" : "",
-			material.has_iridescence ? "KHR_materials_iridescence" : "",
-			material.has_dispersion ? "KHR_materials_dispersion" : ""
+		const std::pair<cgltf_bool, std::string_view> unsupportedFeatures[] = {
+			{material.has_pbr_specular_glossiness, "KHR_materials_pbrSpecularGlossiness"},
+			{material.unlit, "KHR_materials_unlit"},
+			{material.has_specular, "KHR_materials_specular"},
+			{material.has_iridescence, "KHR_materials_iridescence"},
+			{material.has_dispersion, "KHR_materials_dispersion"}
 		};
-
-		std::string unsupportedFeatures;
-		for (const std::string_view name : featureNames)
+		for (const auto& [bAuthored, name] : unsupportedFeatures)
 		{
-			if (name.empty())
+			if (bAuthored)
 			{
-				continue;
+				throw Diagnostics::Error(std::format("unsupported feature {}", name));
 			}
-			if (!unsupportedFeatures.empty())
-			{
-				unsupportedFeatures += ", ";
-			}
-			unsupportedFeatures += name;
-		}
-		if (!unsupportedFeatures.empty())
-		{
-			throw Diagnostics::Error(std::format("glTF material {} uses unsupported features [{}].", materialIndex, unsupportedFeatures));
 		}
 	}
 
-	static void ApplyMaterialProperties(const cgltf_material& material, ImportedMaterialIndex materialIndex, Assets::MaterialProperties& properties)
+	static AlphaMode ReadAlphaMode(cgltf_alpha_mode mode) noexcept
 	{
-		ValidateFeatureSupport(material, materialIndex);
-		properties.emissiveColor = DirectX::XMFLOAT3(material.emissive_factor[0], material.emissive_factor[1], material.emissive_factor[2]);
-		if (material.has_emissive_strength)
-		{
-			properties.emissiveColor.x *= material.emissive_strength.emissive_strength;
-			properties.emissiveColor.y *= material.emissive_strength.emissive_strength;
-			properties.emissiveColor.z *= material.emissive_strength.emissive_strength;
-		}
-
-		properties.alphaCutoff = material.alpha_cutoff;
-		properties.doubleSided = material.double_sided ? 1u : 0u;
-
-		switch (material.alpha_mode)
+		switch (mode)
 		{
 			case cgltf_alpha_mode_mask:
-				properties.alphaMode = AlphaMode::Mask;
-				break;
-
+				return AlphaMode::Mask;
 			case cgltf_alpha_mode_blend:
-				properties.alphaMode = AlphaMode::Blend;
-				break;
-
-			case cgltf_alpha_mode_opaque:
+				return AlphaMode::Blend;
 			default:
-				properties.alphaMode = AlphaMode::Opaque;
-				break;
+				return AlphaMode::Opaque;
 		}
+	}
 
+	static void ApplyMaterialProperties(const cgltf_material& material, Assets::MaterialProperties& properties)
+	{
+		const float strength = material.has_emissive_strength ? material.emissive_strength.emissive_strength : 1.0f;
+		properties.emissiveColor = {material.emissive_factor[0] * strength, material.emissive_factor[1] * strength, material.emissive_factor[2] * strength};
+		properties.alphaMode = ReadAlphaMode(material.alpha_mode);
+		properties.alphaCutoff = material.alpha_cutoff;
+		properties.doubleSided = material.double_sided ? 1u : 0u;
 		if (material.has_pbr_metallic_roughness)
 		{
-			const cgltf_pbr_metallic_roughness& pbr = material.pbr_metallic_roughness;
-			properties.baseColor = DirectX::XMFLOAT4(pbr.base_color_factor[0], pbr.base_color_factor[1], pbr.base_color_factor[2], pbr.base_color_factor[3]);
+			const auto& pbr = material.pbr_metallic_roughness;
+			properties.baseColor = DirectX::XMFLOAT4(pbr.base_color_factor);
 			properties.metallic = pbr.metallic_factor;
 			properties.roughness = pbr.roughness_factor;
 		}
-
 		if (material.has_ior)
 		{
 			const float f0 = (material.ior.ior - 1.0f) / (material.ior.ior + 1.0f);
@@ -88,129 +66,95 @@ namespace GltfMaterialImporter
 		}
 	}
 
-	static std::filesystem::path ResolveTexturePath(const cgltf_texture& texture, ImportedMaterialIndex materialIndex, const std::filesystem::path& sourceDirectory, std::string_view slotName)
+	static TextureAddressMode ReadAddressMode(cgltf_wrap_mode wrap) noexcept
 	{
-		if (texture.has_basisu || texture.has_webp)
+		switch (wrap)
 		{
-			throw Diagnostics::Error(std::format("glTF material {} uses an unsupported {} texture encoding.", materialIndex, slotName));
+			case cgltf_wrap_mode_clamp_to_edge:
+				return TextureAddressMode::ClampToEdge;
+			case cgltf_wrap_mode_mirrored_repeat:
+				return TextureAddressMode::MirroredRepeat;
+			default:
+				return TextureAddressMode::Repeat;
 		}
-
-		if (texture.image && texture.image->uri)
-		{
-			const std::string_view texturePathString = texture.image->uri;
-			if (texturePathString.empty())
-			{
-				throw Diagnostics::Error(std::format("glTF material {} has an empty {} texture URI.", materialIndex, slotName));
-			}
-
-			return SourceTexturePathResolver::ResolveExistingFile(sourceDirectory, texturePathString);
-		}
-
-		if (texture.image && texture.image->buffer_view)
-		{
-			throw Diagnostics::Error(std::format("glTF material {} uses an unsupported embedded {} texture.", materialIndex, slotName));
-		}
-
-		throw Diagnostics::Error(std::format("glTF material {} has no supported {} texture source.", materialIndex, slotName));
 	}
 
-	static TextureCoordinateMapping ReadTextureMapping(const cgltf_texture_view& textureView, ImportedMaterialIndex materialIndex, std::string_view slotName)
+	static TextureCoordinateMapping ReadTextureMapping(const cgltf_texture_view& view)
 	{
-		const auto texCoord = textureView.has_transform && textureView.transform.has_texcoord ? textureView.transform.texcoord : textureView.texcoord;
-		if (texCoord != 0)
+		const auto coordinateSet = view.has_transform && view.transform.has_texcoord ? view.transform.texcoord : view.texcoord;
+		if (coordinateSet != 0)
 		{
-			throw Diagnostics::Error(std::format("glTF material {} uses an unsupported {} texture coordinate mapping.", materialIndex, slotName));
+			throw Diagnostics::Error("texture coordinate sets other than 0 are unsupported");
 		}
 
 		TextureCoordinateMapping mapping;
-		mapping.Strength = textureView.scale;
-		if (textureView.has_transform)
+		mapping.Strength = view.scale;
+		if (view.has_transform)
 		{
-			mapping.Offset = {textureView.transform.offset[0], textureView.transform.offset[1]};
-			mapping.Scale = {textureView.transform.scale[0], textureView.transform.scale[1]};
-			mapping.Rotation = textureView.transform.rotation;
+			mapping.Offset = {view.transform.offset[0], view.transform.offset[1]};
+			mapping.Scale = {view.transform.scale[0], view.transform.scale[1]};
+			mapping.Rotation = view.transform.rotation;
 		}
-
-		if (const cgltf_sampler* sampler = textureView.texture->sampler)
+		if (const cgltf_sampler* sampler = view.texture->sampler)
 		{
-			auto addressMode = [](cgltf_wrap_mode wrap)
-			{
-				switch (wrap)
-				{
-					case cgltf_wrap_mode_clamp_to_edge:
-						return TextureAddressMode::ClampToEdge;
-					case cgltf_wrap_mode_mirrored_repeat:
-						return TextureAddressMode::MirroredRepeat;
-					case cgltf_wrap_mode_repeat:
-					default:
-						return TextureAddressMode::Repeat;
-				}
-			};
-
-			mapping.AddressU = addressMode(sampler->wrap_s);
-			mapping.AddressV = addressMode(sampler->wrap_t);
+			mapping.AddressU = ReadAddressMode(sampler->wrap_s);
+			mapping.AddressV = ReadAddressMode(sampler->wrap_t);
 		}
 		return mapping;
 	}
 
-	struct TextureDestination final
-	{
-		TextureGroup Group;
-		TextureChannelMask ChannelMask = TextureChannelMask::Rgba;
-	};
-
 	static void AssignTexture(
-		const cgltf_texture_view& textureView,
-		ImportedMaterialIndex materialIndex,
+		const cgltf_texture_view& view,
 		const std::filesystem::path& sourceDirectory,
-		std::string_view slotName,
-		ImportedMaterial& importedMaterial,
-		std::initializer_list<TextureDestination> destinations)
+		ImportedMaterial& material,
+		std::initializer_list<std::pair<TextureGroup, TextureChannelMask>> destinations)
 	{
-		if (!textureView.texture)
+		if (!view.texture)
 		{
 			return;
 		}
-
-		const TextureCoordinateMapping mapping = ReadTextureMapping(textureView, materialIndex, slotName);
-		const std::filesystem::path texturePath = ResolveTexturePath(*textureView.texture, materialIndex, sourceDirectory, slotName);
-		for (const auto& destination : destinations)
+		const bool bSupportedEncoding = !view.texture->has_basisu && !view.texture->has_webp;
+		const bool bExternalImage = view.texture->image && view.texture->image->uri;
+		if (!bSupportedEncoding || !bExternalImage)
 		{
-			importedMaterial.textureSources.push_back({destination.Group, texturePath, destination.ChannelMask, mapping});
+			throw Diagnostics::Error("textures must reference external image files; embedded, Basis and WebP images are unsupported");
+		}
+
+		const auto mapping = ReadTextureMapping(view);
+		const auto path = ResolveSourceTexturePath(sourceDirectory, view.texture->image->uri);
+		for (const auto& [group, channelMask] : destinations)
+		{
+			material.textureSources.push_back({group, path, channelMask, mapping});
 		}
 	}
 
-	static void ApplyMaterialTextures(const cgltf_material& material, ImportedMaterialIndex materialIndex, const std::filesystem::path& sourceDirectory, ImportedMaterial& importedMaterial)
+	static void ApplyMaterialTextures(const cgltf_material& source, const std::filesystem::path& directory, ImportedMaterial& material)
 	{
-		if (material.has_pbr_metallic_roughness)
-		{
-			AssignTexture(material.pbr_metallic_roughness.base_color_texture, materialIndex, sourceDirectory, "base-color", importedMaterial, {{TextureGroup::Diffuse}});
-		}
-		AssignTexture(material.normal_texture, materialIndex, sourceDirectory, "normal", importedMaterial, {{TextureGroup::NormalMap}});
-		AssignTexture(material.occlusion_texture, materialIndex, sourceDirectory, "occlusion", importedMaterial, {{TextureGroup::AmbientOcclusion, TextureChannelMask::Red}});
-		AssignTexture(material.emissive_texture, materialIndex, sourceDirectory, "emissive", importedMaterial, {{TextureGroup::Emissive}});
-		if (material.has_pbr_metallic_roughness)
-		{
-			AssignTexture(
-				material.pbr_metallic_roughness.metallic_roughness_texture,
-				materialIndex,
-				sourceDirectory,
-				"metallic-roughness",
-				importedMaterial,
-				{{TextureGroup::Roughness, TextureChannelMask::Green}, {TextureGroup::Metallic, TextureChannelMask::Blue}});
-		}
+		using enum TextureChannelMask;
+		// cgltf leaves absent texture views empty, including the whole metallic-roughness block.
+		const auto& pbr = source.pbr_metallic_roughness;
+		AssignTexture(pbr.base_color_texture, directory, material, {{TextureGroup::Diffuse, Rgba}});
+		AssignTexture(source.normal_texture, directory, material, {{TextureGroup::NormalMap, Rgba}});
+		AssignTexture(source.occlusion_texture, directory, material, {{TextureGroup::AmbientOcclusion, Red}});
+		AssignTexture(source.emissive_texture, directory, material, {{TextureGroup::Emissive, Rgba}});
+		AssignTexture(pbr.metallic_roughness_texture, directory, material, {{TextureGroup::Roughness, Green}, {TextureGroup::Metallic, Blue}});
 	}
 
 	void ImportMaterials(const cgltf_data& data, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene)
 	{
-		for (cgltf_size materialIndex = 0; materialIndex < data.materials_count; ++materialIndex)
+		for (const cgltf_material& source : std::span(data.materials, data.materials_count))
 		{
-			const cgltf_material& sourceMaterial = data.materials[materialIndex];
-			const auto importedIndex = static_cast<ImportedMaterialIndex>(materialIndex);
-			ImportedMaterial material;
-			ApplyMaterialProperties(sourceMaterial, importedIndex, material.properties);
-			ApplyMaterialTextures(sourceMaterial, importedIndex, sourceDirectory, material);
-			importedScene.materials.push_back(std::move(material));
+			auto& material = importedScene.materials.emplace_back();
+			try
+			{
+				ValidateFeatureSupport(source);
+				ApplyMaterialProperties(source, material.properties);
+				ApplyMaterialTextures(source, sourceDirectory, material);
+			}
+			catch (const Diagnostics::Error& error)
+			{
+				throw Diagnostics::Error(std::format("glTF material {}: {}.", importedScene.materials.size() - 1, error.what()));
+			}
 		}
 	}
 }

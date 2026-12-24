@@ -3,54 +3,45 @@
 Texture2D LuminanceMomentsInput;
 RWTexture2D<float4> LuminanceMomentsOutput;
 
-namespace ExposureDownsample
+float2 LoadMoments(uint2 pixel, bool bSceneColorInput)
 {
-	float2 LoadMoments(uint2 pixel, bool bSceneColorInput)
+	const float4 sampleValue = LuminanceMomentsInput[pixel];
+	if (!bSceneColorInput)
 	{
-		const float4 sampleValue = LuminanceMomentsInput.Load(int3(pixel, 0));
-		return bSceneColorInput ? Exposure::BuildLogLuminanceMoment(sampleValue.rgb) : sampleValue.xy;
+		return sampleValue.xy;
 	}
 
-	void Downsample(uint2 outputPixel, bool bSceneColorInput)
+	float luminance;
+	const bool bMeasured = Exposure::TryMeasureLuminance(sampleValue.rgb, luminance);
+	return bMeasured ? float2(log(max(luminance, Exposure::MinimumMeteredLuminance)), 1.0f) : 0.0f.xx;
+}
+
+void Downsample(uint2 outputPixel, bool bSceneColorInput)
+{
+	uint2 inputExtent;
+	LuminanceMomentsInput.GetDimensions(inputExtent.x, inputExtent.y);
+	float2 moments = 0.0f.xx;
+
+	[unroll]
+	for (uint index = 0u; index < 4u; ++index)
 	{
-		uint outputWidth = 0u;
-		uint outputHeight = 0u;
-		LuminanceMomentsOutput.GetDimensions(outputWidth, outputHeight);
-		if (outputPixel.x >= outputWidth || outputPixel.y >= outputHeight)
+		const uint2 pixel = outputPixel * 2u + uint2(index & 1u, index >> 1u);
+		if (all(pixel < inputExtent))
 		{
-			return;
+			moments += LoadMoments(pixel, bSceneColorInput);
 		}
-
-		uint inputWidth = 0u;
-		uint inputHeight = 0u;
-		LuminanceMomentsInput.GetDimensions(inputWidth, inputHeight);
-		float2 moments = 0.0f.xx;
-		[unroll]
-		for (uint y = 0u; y < 2u; ++y)
-		{
-			[unroll]
-			for (uint x = 0u; x < 2u; ++x)
-			{
-				const uint2 pixel = outputPixel * 2u + uint2(x, y);
-				if (pixel.x < inputWidth && pixel.y < inputHeight)
-				{
-					moments += LoadMoments(pixel, bSceneColorInput);
-				}
-			}
-		}
-
-		LuminanceMomentsOutput[outputPixel] = float4(moments, 0.0f, 0.0f);
 	}
+	LuminanceMomentsOutput[outputPixel] = float4(moments, 0.0f, 0.0f);
 }
 
 [numthreads(8, 8, 1)]
 void DownsampleScene(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	ExposureDownsample::Downsample(dispatchThreadId.xy, true);
+	Downsample(dispatchThreadId.xy, true);
 }
 
 [numthreads(8, 8, 1)]
 void DownsampleMoments(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	ExposureDownsample::Downsample(dispatchThreadId.xy, false);
+	Downsample(dispatchThreadId.xy, false);
 }

@@ -1,9 +1,12 @@
 #include "Levels/CookedContentReadiness.h"
 #include "Assets/Public/Cooked/DefaultTexture.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
+#include "Assets/Public/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/Level/LevelDocument.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
+#include "ProjectLevelCatalog.h"
 #include "RHI/Public/Shaders/ShaderMap.h"
 #include "RHI/Public/Textures/CookedTextureAsset.h"
 
@@ -43,8 +46,7 @@ namespace SparkleLauncher
 		const bool bExpectedHeaders = mapHeader.HasExpectedLayout() && libraryHeader.Magic == kCookedShaderLibraryMagic;
 		const bool bSamePublication = mapHeader.PublicationHash != 0 && mapHeader.PublicationHash == libraryHeader.PublicationHash;
 		const bool bHasCode = libraryHeader.RecordCount != 0 && libraryHeader.CodeBlobSizeInBytes != 0;
-		const bool bComplete = map.GetBytes().size() == MeasureGlobalShaderMap(mapHeader)
-			&& library.GetBytes().size() == MeasureCookedShaderLibrary(libraryHeader);
+		const bool bComplete = map.GetBytes().size() == MeasureGlobalShaderMap(mapHeader) && library.GetBytes().size() == MeasureCookedShaderLibrary(libraryHeader);
 		if (!bExpectedHeaders || !bSamePublication || !bHasCode || !bComplete)
 		{
 			return false;
@@ -58,6 +60,39 @@ namespace SparkleLauncher
 			}
 		}
 		return false;
+	}
+
+	static bool HasPreparedMesh(const Files::FileSetReadScope& publication, const std::filesystem::path& cooked, const Assets::CookedSceneMeshAssetRef& reference)
+	{
+		const auto mesh = publication.Map(Paths::CookedResource(Paths::CookedResourceKind::Mesh, reference.meshAssetId, cooked));
+		const auto header = Files::BinarySpanReader(mesh.GetBytes()).Read<Assets::CookedMeshAssetHeader>();
+		return header.assetKind == reference.meshAssetKind && Assets::MeasureCookedMesh(header) == mesh.GetBytes().size();
+	}
+
+	bool HasPreparedLevelScene(const std::filesystem::path& cooked, const ProjectLevelCatalogEntry& level)
+	{
+		try
+		{
+			const auto sceneAsset = LevelParsing::ReadLevelDescription(level.sourcePath).sceneAsset;
+			if (sceneAsset.empty())
+			{
+				return true;
+			}
+			const Files::FileSetReadScope publication(cooked);
+			const auto manifest = publication.Map(Paths::CookedSceneAsset(sceneAsset, cooked));
+			Files::BinarySpanReader reader(manifest.GetBytes());
+			const auto header = reader.Read<Assets::CookedSceneManifestHeader>();
+			bool bPrepared = Assets::MeasureCookedSceneManifest(header) == manifest.GetBytes().size();
+			for (std::uint32_t index = 0; bPrepared && index < header.meshAssetReferenceCount; ++index)
+			{
+				bPrepared = HasPreparedMesh(publication, cooked, reader.Read<Assets::CookedSceneMeshAssetRef>());
+			}
+			return bPrepared;
+		}
+		catch (const Diagnostics::Error&)
+		{
+			return false;
+		}
 	}
 
 	bool HasPreparedSharedContent(const std::filesystem::path& cooked, std::string_view graphicsApi)

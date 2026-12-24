@@ -130,7 +130,14 @@ namespace SparkleLauncher
 				std::string error;
 				try
 				{
-					error = bSync ? SyncLevel(level.Workspace, level.LevelId, stop) : OpenLevel(level, stop);
+					if (bSync)
+					{
+						SyncLevel(level.Workspace, level.LevelId, stop);
+					}
+					else
+					{
+						OpenLevel(level, stop);
+					}
 				}
 				catch (const std::exception& failure)
 				{

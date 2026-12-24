@@ -1,13 +1,12 @@
 #pragma once
 
-#include "Assets/Public/Publication/FileSetPublication.h"
-
 #include <filesystem>
+
+namespace Files
+{
+	class FileSetPublisher;
+}
 
 struct CookedSceneBuild;
 
-class CookedSceneGenerationWriter final
-{
-public:
-	static void Stage(const CookedSceneBuild& build, const std::filesystem::path& sceneAsset, Files::FileSetPublisher& publisher);
-};
+void StageCookedScene(const CookedSceneBuild& build, const std::filesystem::path& sceneAsset, Files::FileSetPublisher& publisher);

@@ -3,14 +3,26 @@
 #include "Assets/Public/Publication/FileSetPublication.h"
 
 #include <cstdint>
-#include <unordered_set>
 
 namespace Files
 {
-	struct LockedPublication;
-
-	struct FileSetReplacement final
+	// Replaces one published file and can restore the previous one until its backup is discarded.
+	class FileSetReplacement final
 	{
+	public:
+		FileSetReplacement(const FilePublication& file, bool bOwnsStaging);
+
+		const FilePublication& GetFile() const noexcept { return m_file; }
+
+		const std::filesystem::path& GetBackupPath() const noexcept { return m_backupPath; }
+
+		void RequireInputs();
+		void Install();
+		void DiscardBackup() const;
+		void Rollback() const;
+		void CleanupOwnedStaging() const noexcept;
+
+	private:
 		enum class Progress : std::uint8_t
 		{
 			Untouched,
@@ -18,17 +30,10 @@ namespace Files
 			Installed
 		};
 
-		FilePublication File;
-		std::filesystem::path BackupPath;
-		bool bOwnsStaging = false;
-		bool bHasPrevious = false;
-		Progress CurrentProgress = Progress::Untouched;
+		FilePublication m_file;
+		std::filesystem::path m_backupPath;
+		bool m_bOwnsStaging = false;
+		bool m_bHasPrevious = false;
+		Progress m_progress = Progress::Untouched;
 	};
-
-	bool IsPublicationMember(const std::filesystem::path& path, const std::filesystem::path& root);
-	FileSetReplacement ReserveFileSetPath(const FilePublication& file, std::span<const LockedPublication> publications, std::unordered_set<std::wstring>& reservedPaths);
-	void RequirePublicationInputs(std::span<FileSetReplacement> replacements);
-	void ReplaceFileSet(std::span<FileSetReplacement> replacements);
-	void DiscardFileSetBackups(std::span<const FileSetReplacement> replacements);
-	void RollbackFileSet(std::span<const FileSetReplacement> replacements);
 }

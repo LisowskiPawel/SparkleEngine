@@ -18,7 +18,7 @@ namespace SparkleLauncher
 		row->setContentsMargins(18, 6, 18, 7);
 		row->setSpacing(10);
 		row->addStretch();
-		const auto combo = [footer, row](const QString& name, int minWidth, int maxWidth)
+		const auto addField = [footer, row](const QString& name, QWidget* control)
 		{
 			auto* field = new QWidget(footer);
 			field->setObjectName("FooterContextItem");
@@ -27,16 +27,20 @@ namespace SparkleLauncher
 			layout->setSpacing(0);
 			auto* label = new QLabel(name, field);
 			label->setObjectName("FooterFieldLabel");
-			auto* selector = new QComboBox(field);
+			control->setAccessibleName(name);
+			control->setFixedHeight(26);
+			label->setBuddy(control);
+			layout->addWidget(label);
+			layout->addWidget(control);
+			row->addWidget(field, 0, Qt::AlignVCenter);
+		};
+		const auto combo = [&addField](const QString& name, int minWidth, int maxWidth)
+		{
+			auto* selector = new QComboBox();
 			selector->setObjectName("FooterContextCombo");
-			selector->setAccessibleName(name);
 			selector->setMinimumWidth(minWidth);
 			selector->setMaximumWidth(maxWidth);
-			selector->setFixedHeight(26);
-			label->setBuddy(selector);
-			layout->addWidget(label);
-			layout->addWidget(selector);
-			row->addWidget(field, 0, Qt::AlignVCenter);
+			addField(name, selector);
 			return selector;
 		};
 		const auto divider = [row]()
@@ -61,30 +65,19 @@ namespace SparkleLauncher
 			m_capture->addItem(QString::fromUtf8(tool.Label), static_cast<int>(tool.Provider));
 		}
 
-		auto* crash = new QWidget(footer);
-		crash->setObjectName("FooterContextItem");
-		auto* crashLayout = new QVBoxLayout(crash);
-		crashLayout->setContentsMargins(0, 0, 0, 0);
-		crashLayout->setSpacing(0);
-		auto* crashLabel = new QLabel("GPU Crash Debugging", crash);
-		crashLabel->setObjectName("FooterFieldLabel");
-		m_gpuCrashDebugging = new QCheckBox("Enabled", crash);
-		m_gpuCrashDebugging->setFixedHeight(26);
-		m_gpuCrashDebugging->setAccessibleName(crashLabel->text());
+		m_gpuCrashDebugging = new QCheckBox("Enabled");
 		m_gpuCrashDebugging->setToolTip("Launch the diagnostic build with Aftermath and GPU breadcrumbs enabled.");
-		crashLabel->setBuddy(m_gpuCrashDebugging);
-		crashLayout->addWidget(crashLabel);
-		crashLayout->addWidget(m_gpuCrashDebugging);
-		row->addWidget(crash, 0, Qt::AlignVCenter);
+		addField("GPU Crash Debugging", m_gpuCrashDebugging);
 		divider();
 		m_configuration = combo("Configuration", 140, 180);
 		m_configuration->addItem("Development", "Development");
 		m_configuration->addItem("Debug", "Debug");
 		m_configuration->addItem("Shipping", "Shipping");
 
-		connect(m_mode, &QComboBox::activated, this, &LauncherMainWindow::RefreshCaptureSelector);
-		connect(m_configuration, &QComboBox::activated, this, &LauncherMainWindow::RefreshCaptureSelector);
-		connect(m_graphicsApi, &QComboBox::activated, this, &LauncherMainWindow::RefreshCaptureSelector);
+		for (auto* selector : {m_mode, m_configuration, m_graphicsApi})
+		{
+			connect(selector, &QComboBox::activated, this, &LauncherMainWindow::RefreshCaptureSelector);
+		}
 		connect(m_graphicsApi, &QComboBox::activated, this, &LauncherMainWindow::RefreshCatalog);
 		connect(m_gpuCrashDebugging, &QCheckBox::toggled, this, &LauncherMainWindow::RefreshCaptureSelector);
 		connect(m_gpuCrashDebugging, &QCheckBox::toggled, this, &LauncherMainWindow::RefreshCatalog);

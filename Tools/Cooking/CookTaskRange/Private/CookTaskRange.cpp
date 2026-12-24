@@ -13,6 +13,7 @@
 #include <limits>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -30,31 +31,17 @@ namespace Cooking
 			m_active.reserve(workers);
 		}
 
-		void RethrowFailure() const
+		void ThrowFirstFailure() const
 		{
-			if (!m_failure)
+			if (m_firstFailedItem < m_total)
 			{
-				return;
-			}
-			const auto path = Strings::ToNarrow(m_source(m_firstFailedItem).wstring());
-			try
-			{
-				std::rethrow_exception(m_failure);
-			}
-			catch (const std::exception& error)
-			{
-				throw Diagnostics::Error(std::format("{}: {}", path, error.what()));
-			}
-			catch (...)
-			{
-				throw Diagnostics::Error(std::format("{}: Unknown cook failure.", path));
+				throw Diagnostics::Error(std::format("{}: {}", Strings::ToNarrow(m_source(m_firstFailedItem).native()), m_failure));
 			}
 		}
 
 		void Start(std::size_t index)
 		{
 			const std::scoped_lock lock(m_mutex);
-			const bool bWasIdle = m_active.empty();
 			m_active.push_back({index, Clock::now()});
 			const bool bFirstReport = m_lastReport == Clock::time_point{};
 			const bool bLastItemStarted = m_settled == m_total - 1 && m_active.size() == 1;
@@ -62,20 +49,16 @@ namespace Cooking
 			{
 				Report();
 			}
-			if (bWasIdle)
-			{
-				m_wait.notify_one();
-			}
 		}
 
-		void Finish(std::size_t index, const std::exception_ptr& failure)
+		void Finish(std::size_t index, const std::optional<std::string>& failure)
 		{
 			const std::scoped_lock lock(m_mutex);
 			std::erase_if(m_active, [index](const ActiveItem& item) { return item.index == index; });
 			if (failure && index < m_firstFailedItem)
 			{
 				m_firstFailedItem = index;
-				m_failure = failure;
+				m_failure = *failure;
 			}
 			++m_settled;
 			const bool bSucceeded = !failure;
@@ -93,15 +76,10 @@ namespace Cooking
 			std::unique_lock lock(m_mutex);
 			while (!stop.stop_requested())
 			{
-				if (m_active.empty())
-				{
-					m_wait.wait(lock, stop, [this] { return !m_active.empty(); });
-					continue;
-				}
-				m_wait.wait_until(lock, stop, m_lastReport + interval, [] { return false; });
+				const auto deadline = std::max(m_lastReport, Clock::now() - interval) + interval;
+				m_wait.wait_until(lock, stop, deadline, [] { return false; });
 				const bool bStillCooking = !stop.stop_requested() && !m_active.empty();
-				const bool bReportDue = bStillCooking && Clock::now() - m_lastReport >= interval;
-				if (bReportDue)
+				if (bStillCooking && Clock::now() - m_lastReport >= interval)
 				{
 					Report(std::nullopt, true);
 				}
@@ -158,7 +136,7 @@ namespace Cooking
 		const std::function<std::filesystem::path(std::size_t)>& m_source;
 		std::vector<ActiveItem> m_active;
 		std::size_t m_firstFailedItem = m_total;
-		std::exception_ptr m_failure;
+		std::string m_failure;
 		std::size_t m_completed = 0;
 		std::size_t m_settled = 0;
 		std::size_t m_lastReportedCount = 0;
@@ -202,14 +180,14 @@ namespace Cooking
 			for (auto index = partition.start; index < partition.end; ++index)
 			{
 				progress.Start(index);
-				std::exception_ptr failure;
+				std::optional<std::string> failure;
 				try
 				{
 					prepare(index);
 				}
-				catch (...)
+				catch (const std::exception& error)
 				{
-					failure = std::current_exception();
+					failure = error.what();
 				}
 				progress.Finish(index, failure);
 			}
@@ -227,6 +205,6 @@ namespace Cooking
 			scheduler.AddTaskSetToPipe(&range);
 			scheduler.WaitforTask(&range);
 		}
-		progress.RethrowFailure();
+		progress.ThrowFirstFailure();
 	}
 }

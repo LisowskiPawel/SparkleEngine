@@ -32,10 +32,10 @@ static void WriteCookedMesh(const ImportedMeshGeometry& geometry, SceneMeshKind 
 	Files::WriteBinaryFile(outputPath, header, geometry.vertices, geometry.indices, geometry.skinInfluences);
 }
 
-void CookedSceneGenerationWriter::Stage(const CookedSceneBuild& build, const std::filesystem::path& sceneAsset, Files::FileSetPublisher& publisher)
+void StageCookedScene(const CookedSceneBuild& build, const std::filesystem::path& sceneAsset, Files::FileSetPublisher& publisher)
 {
 	Assets::ValidateCookedSceneManifest(build.manifest);
-	const auto& meshes = build.outputs.meshPrimitives;
+	const auto& meshes = build.meshPrimitives;
 	const auto& references = build.manifest.meshAssetReferences;
 	if (meshes.size() != references.size())
 	{
@@ -47,15 +47,15 @@ void CookedSceneGenerationWriter::Stage(const CookedSceneBuild& build, const std
 		const auto output = publisher.StageFile(Paths::CookedResource(Paths::CookedResourceKind::Mesh, reference.meshAssetId));
 		WriteCookedMesh(meshes[index].geometry, reference.meshAssetKind, output.StagedPath);
 	}
-	for (const auto& asset : build.outputs.materialAssets)
+	for (const auto& asset : build.materialAssets)
 	{
 		MaterialCooker::WriteMaterialAsset(asset, publisher.StageFile(Paths::CookedResource(Paths::CookedResourceKind::Material, asset.assetId)).StagedPath);
 	}
-	for (const auto& asset : build.outputs.skeletonAssets)
+	for (const auto& asset : build.skeletonAssets)
 	{
 		WriteCookedSkeleton(asset, publisher.StageFile(Paths::CookedResource(Paths::CookedResourceKind::Skeleton, asset.assetId)).StagedPath);
 	}
-	for (const auto& asset : build.outputs.animationAssets)
+	for (const auto& asset : build.animationAssets)
 	{
 		WriteCookedAnimation(asset, publisher.StageFile(Paths::CookedResource(Paths::CookedResourceKind::Animation, asset.assetId)).StagedPath);
 	}

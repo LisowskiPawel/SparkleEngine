@@ -13,6 +13,7 @@ struct ShaderCompilerInputFile final
 	std::string Sha256;
 };
 
+// The loaded modules that determine generated code. The executable is first.
 struct ShaderCompilerToolchain final
 {
 	std::uint64_t Version = 0;

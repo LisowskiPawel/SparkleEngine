@@ -20,5 +20,5 @@ namespace SparkleLauncher
 	};
 
 	SparkleTools::ToolOutputPaths ResolveLevelOutputs(const std::filesystem::path& workspace, bool bGpuCrashDebugging);
-	std::string OpenLevel(const LevelLaunch& level, std::stop_token stop);
+	void OpenLevel(const LevelLaunch& level, std::stop_token stop);
 }

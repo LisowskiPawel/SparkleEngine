@@ -1,99 +1,40 @@
 #include "Cli/ShaderCookOptions.h"
 
 #include "Cooking/ShaderCookSettings.h"
-#include "Core/Public/Strings/StringUtils.h"
-#include "RHI/Public/Shaders/ShaderTarget.h"
 
 #include <CLI/CLI.hpp>
 
-#include <algorithm>
-#include <cstdint>
+#include <map>
 #include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
 
-static ShaderTarget ReadShaderTarget(const std::string& value)
+static std::map<std::string, ShaderTarget> GetNamedTargets()
 {
-	for (std::uint16_t candidate = static_cast<std::uint16_t>(ShaderTarget::DxilSm60); candidate <= static_cast<std::uint16_t>(ShaderTarget::SpirV16); ++candidate)
+	std::map<std::string, ShaderTarget> targets;
+	for (std::uint16_t value = 0; value <= static_cast<std::uint16_t>(ShaderTarget::SpirV16); ++value)
 	{
-		const auto target = static_cast<ShaderTarget>(candidate);
-		if (value == GetShaderTargetName(target))
-		{
-			return target;
-		}
+		const auto target = static_cast<ShaderTarget>(value);
+		targets.emplace(GetShaderTargetName(target), target);
 	}
-	throw CLI::ValidationError("--target", "Unknown shader target '" + value + "'");
-}
-
-static std::string ValidateChangedPath(std::string& value)
-{
-	return value.starts_with('/') ? std::string{} : "requires a canonical virtual shader path beginning with '/'";
-}
-
-static std::string ValidateCompileCountSyntax(std::string& value)
-{
-	return value.find_first_not_of("0123456789") == std::string::npos ? std::string{} : "requires an unsigned decimal count";
+	return targets;
 }
 
 void ConfigureShaderCookOptions(CLI::App& cook, ShaderCookSettings& settings)
 {
-	cook.set_help_flag("-h,--help", "Show cook options and exit.");
-	cook.option_defaults()->take_last();
 	cook.option_defaults()->group("Selection");
-	auto* shaderId = cook.add_option("--shader-id", settings.shaderId, "Cook one registered shader entry by shader ID; excludes --changed.");
-
-	cook.add_option_function<std::string>(
-	        "--changed",
-	        [&settings](const std::string& path) { settings.changedVirtualPaths.push_back(path); },
-	        "Cook shader types affected by a changed virtual source; repeat for each path.")
-	    ->check(CLI::Validator(ValidateChangedPath, "VIRTUAL-PATH"))
+	auto* shaderId = cook.add_option("--shader-id", settings.shaderId, "Cook one registered shader entry by shader ID.");
+	cook.add_option("--changed", settings.changedVirtualPaths, "Cook shaders that reach a changed virtual source; repeat for each path.")
+	    ->type_name("VIRTUAL-PATH")
+	    ->allow_extra_args(false)
 	    ->excludes(shaderId);
 
-	cook.option_defaults()->group("Cook options");
-	std::vector<std::string_view> defaultTargets;
-	for (const ShaderTarget target : settings.targets)
-	{
-		defaultTargets.emplace_back(GetShaderTargetName(target));
-	}
-	const std::string targetDefaults = Strings::Join(defaultTargets, ",");
-
-	cook.add_option_function<std::string>(
-	        "--target",
-	        [&settings, bSelectedTarget = false](const std::string& value) mutable
-	        {
-		        const auto target = ReadShaderTarget(value);
-		        if (!std::exchange(bSelectedTarget, true))
-		        {
-			        settings.targets.clear();
-		        }
-		        if (std::ranges::find(settings.targets, target) == settings.targets.end())
-		        {
-			        settings.targets.push_back(target);
-		        }
-	        },
-	        "Codegen target; repeat to select targets. Explicit targets replace defaults and are deduplicated.")
-	    ->type_name("TARGET")
-	    ->default_str(targetDefaults);
-
-	cook.add_option("--parallel-compiles", settings.maximumParallelCompiles, "Bound concurrent compiler sessions; use 1 as the serial oracle.")
-	    ->check(CLI::Validator(ValidateCompileCountSyntax, "UINT"))
-	    ->check(CLI::Range(1, 8))
-	    ->capture_default_str();
-
+	cook.option_defaults()->group("Cook options")->always_capture_default();
+	cook.add_option("--target", settings.targets, "Codegen target; repeat to select targets instead of DxilSm66 and SpirV16.")
+	    ->transform(CLI::CheckedTransformer(GetNamedTargets()))
+	    ->allow_extra_args(false)
+	    ->default_str("");
+	cook.add_option("--parallel-compiles", settings.maximumParallelCompiles, "Bound concurrent compiler sessions; use 1 as the serial oracle.")->check(CLI::Range(1, 8));
 	cook.add_flag("--debug-info", settings.bEnableDebugInfo, "Export exact runtime code, full debug data, and private source to Cooked/ShaderSymbols next to the runtime shaders.");
 	cook.add_flag("!--disable-optimizations", settings.bEnableOptimizations, "Build shaders without backend optimization passes.");
-
-	cook.add_option("--warnings-as-errors", settings.bTreatWarningsAsErrors, "Treat shader warnings as hard errors; on/true or off/false.")
-	    ->check(CLI::IsMember({"on", "true", "off", "false"}))
-	    ->default_str(settings.bTreatWarningsAsErrors ? "on" : "off");
-
-	cook.add_option("--strip-debug", settings.bStripDebugInfo, "Strip embedded debug info from final runtime binaries when supported; on/true or off/false.")
-	    ->check(CLI::IsMember({"on", "true", "off", "false"}))
-	    ->default_str(settings.bStripDebugInfo ? "on" : "off");
-
-	for (CLI::Option* option : cook.get_options())
-	{
-		option->trigger_on_parse();
-	}
+	cook.add_option("--warnings-as-errors", settings.bTreatWarningsAsErrors, "Treat shader warnings as hard errors; on/true or off/false.");
+	cook.add_option("--strip-debug", settings.bStripDebugInfo, "Strip embedded debug info from final runtime binaries when supported; on/true or off/false.");
 }

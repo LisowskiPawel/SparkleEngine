@@ -1,9 +1,7 @@
 #include "Gui/Pages/Scenes/LauncherSceneCatalog.h"
 
 #include "Gui/Pages/Scenes/LauncherSceneWidgets.h"
-#include "Levels/AssetPackSyncPlanner.h"
 #include "Levels/CookedContentReadiness.h"
-#include "Levels/CookedLevelReadiness.h"
 #include "Levels/LevelOperations.h"
 
 #include "ProjectLevelCatalog.h"

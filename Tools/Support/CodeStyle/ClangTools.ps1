@@ -1,5 +1,3 @@
-Set-StrictMode -Version Latest
-
 function Resolve-ClangFormat
 {
     param(

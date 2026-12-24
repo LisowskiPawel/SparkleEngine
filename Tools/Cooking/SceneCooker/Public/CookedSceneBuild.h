@@ -26,17 +26,12 @@ struct CookedAnimationAssetBuild final
 	ozz::animation::Animation animation;
 };
 
-struct CookedSceneAssetOutputs final
-{
-	std::vector<ImportedMeshPrimitive> meshPrimitives;
-	std::vector<CookedMaterialAssetBuild> materialAssets;
-	std::vector<CookedSkeletonAssetBuild> skeletonAssets;
-	std::vector<CookedAnimationAssetBuild> animationAssets;
-};
-
 struct CookedSceneBuild final
 {
 	std::uint64_t sourceInstanceId = 0;
 	Assets::CookedSceneManifest manifest;
-	CookedSceneAssetOutputs outputs;
+	std::vector<ImportedMeshPrimitive> meshPrimitives;
+	std::vector<CookedMaterialAssetBuild> materialAssets;
+	std::vector<CookedSkeletonAssetBuild> skeletonAssets;
+	std::vector<CookedAnimationAssetBuild> animationAssets;
 };

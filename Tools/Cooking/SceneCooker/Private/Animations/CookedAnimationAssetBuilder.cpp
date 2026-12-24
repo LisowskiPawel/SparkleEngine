@@ -9,16 +9,10 @@
 #include <ozz/animation/runtime/skeleton_utils.h>
 
 #include <format>
-#include <string>
 #include <utility>
 
 namespace CookedAnimationAssetBuilder
 {
-	static Assets::CookedAssetId BuildAnimationAssetId(std::string_view sceneAssetId, std::uint32_t sourceAnimationIndex)
-	{
-		return Hash::Fnv1a64(std::string(sceneAssetId) + "#animation#" + std::to_string(sourceAnimationIndex));
-	}
-
 	static void FillRestPoseTracks(const ozz::animation::Skeleton& skeleton, ozz::animation::offline::RawAnimation& raw)
 	{
 		for (int joint = 0; joint < skeleton.num_joints(); ++joint)
@@ -52,7 +46,7 @@ namespace CookedAnimationAssetBuilder
 		{
 			const auto& joint = skeleton.joints[channel.targetJointIndex];
 			auto& track = raw.tracks[joint.evaluationJointIndex];
-			keyCount += AnimationPreviewBaker::BakeTrack(clip.samplers[channel.samplerIndex], clip.durationSeconds, track);
+			keyCount += AnimationPreviewBaker::BakeTrack(channel, clip.durationSeconds, track);
 			if (keyCount > Assets::kMaxCookedAnimationKeys)
 			{
 				throw Diagnostics::Error("Animation preview exceeds the supported key capacity.");
@@ -76,9 +70,9 @@ namespace CookedAnimationAssetBuilder
 		{
 			throw Diagnostics::Error(std::format("Imported animation clip {} exceeds the cooked name limit.", importedClip.sourceAnimationIndex));
 		}
-		const auto& skeleton = build.outputs.skeletonAssets[importedClip.targetSkeletonIndex];
+		const auto& skeleton = build.skeletonAssets[importedClip.targetSkeletonIndex];
 		return {
-			.assetId = BuildAnimationAssetId(sceneAssetId, importedClip.sourceAnimationIndex),
+			.assetId = Hash::Fnv1a64(std::format("{}#animation#{}", sceneAssetId, importedClip.sourceAnimationIndex)),
 			.targetSkeletonAssetId = skeleton.assetId,
 			.durationSeconds = importedClip.durationSeconds,
 			.animation = PrepareAnimation(importedClip, skeleton)
@@ -89,9 +83,8 @@ namespace CookedAnimationAssetBuilder
 	{
 		if (importedScene.animation)
 		{
-			auto asset = BuildAsset(sceneAssetId, *importedScene.animation, outBuild);
+			const auto& asset = outBuild.animationAssets.emplace_back(BuildAsset(sceneAssetId, *importedScene.animation, outBuild));
 			outBuild.manifest.animationReferences.push_back({.animationAssetId = asset.assetId, .sourceInstanceId = outBuild.sourceInstanceId});
-			outBuild.outputs.animationAssets.push_back(std::move(asset));
 		}
 	}
 }

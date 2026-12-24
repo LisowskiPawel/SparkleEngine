@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
-struct DxcProducer;
+struct ShaderCompileJob;
 
-std::vector<std::string> BuildDxcArguments(const DxcProducer& producer);
+// Everything the compiler receives besides the source. The compile identity hashes these arguments.
+std::vector<std::string> BuildDxcArguments(const ShaderCompileJob& job);

@@ -10,16 +10,10 @@
 
 #include <algorithm>
 #include <format>
-#include <string>
 #include <utility>
 
 namespace CookedSceneSkeletonBuilder
 {
-	static Assets::CookedAssetId BuildSkeletonAssetId(std::string_view sceneAssetId, std::uint32_t sourceSkinIndex)
-	{
-		return Hash::Fnv1a64(std::string(sceneAssetId) + "#skeleton#" + std::to_string(sourceSkinIndex));
-	}
-
 	static ozz::animation::offline::RawSkeleton::Joint& AppendEvaluationJoint(
 		ozz::animation::offline::RawSkeleton::Joint::Children& siblings,
 		const ImportedBindTransform& local,
@@ -93,22 +87,16 @@ namespace CookedSceneSkeletonBuilder
 
 	void BuildSkeletons(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild)
 	{
-		outBuild.outputs.skeletonAssets.reserve(importedScene.skeletons.size());
-		outBuild.manifest.skeletonRefs.reserve(importedScene.skeletons.size());
-
 		for (const ImportedSkeleton& importedSkeleton : importedScene.skeletons)
 		{
-			CookedSkeletonAssetBuild skeletonAsset;
-			skeletonAsset.assetId = BuildSkeletonAssetId(sceneAssetId, importedSkeleton.sourceSkinIndex);
-			skeletonAsset.joints.reserve(importedSkeleton.joints.size());
+			auto& skeletonAsset = outBuild.skeletonAssets.emplace_back();
+			skeletonAsset.assetId = Hash::Fnv1a64(std::format("{}#skeleton#{}", sceneAssetId, importedSkeleton.sourceSkinIndex));
 			for (const ImportedJoint& joint : importedSkeleton.joints)
 			{
 				skeletonAsset.joints.push_back({.sourceNodeIndex = joint.sourceNodeIndex, .inverseBindMatrix = joint.inverseBindMatrix});
 			}
 			PrepareEvaluationSkeleton(importedSkeleton, skeletonAsset);
-
 			outBuild.manifest.skeletonRefs.push_back(skeletonAsset.assetId);
-			outBuild.outputs.skeletonAssets.push_back(std::move(skeletonAsset));
 		}
 	}
 }

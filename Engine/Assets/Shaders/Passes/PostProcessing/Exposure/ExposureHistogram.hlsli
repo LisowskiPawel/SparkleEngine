@@ -1,5 +1,4 @@
-#ifndef SPARKLE_EXPOSURE_HISTOGRAM_HLSLI
-#define SPARKLE_EXPOSURE_HISTOGRAM_HLSLI
+#pragma once
 
 #include "/Engine/Display/Exposure.hlsli"
 
@@ -64,9 +63,6 @@ namespace ExposureHistogram
 			cumulativeCount = nextCount;
 		}
 
-		const float averageLuminance = retainedCount > 0.0f ? max(weightedLuminance / retainedCount, Exposure::MinimumMeteredLuminance) : Exposure::MinimumMeteredLuminance;
-		return averageLuminance;
+		return max(weightedLuminance / max(retainedCount, 1.0e-4f), Exposure::MinimumMeteredLuminance);
 	}
 }
-
-#endif

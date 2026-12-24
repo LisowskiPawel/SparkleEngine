@@ -36,39 +36,14 @@ static void ValidateRequiredExtensions(const cgltf_data& data, std::string_view 
 	}
 }
 
+// cgltf_validate ties mesh, node and animation morph weights to these target counts.
 static void RejectMorphTargets(const cgltf_data& data)
 {
 	for (const cgltf_mesh& mesh : std::span(data.meshes, data.meshes_count))
 	{
-		if (mesh.weights_count != 0)
+		if (mesh.primitives_count != 0 && mesh.primitives[0].targets_count != 0)
 		{
-			throw Diagnostics::Error("glTF mesh morph weights are unsupported.");
-		}
-		for (const cgltf_primitive& primitive : std::span(mesh.primitives, mesh.primitives_count))
-		{
-			if (primitive.targets_count != 0)
-			{
-				throw Diagnostics::Error("glTF primitive morph targets are unsupported.");
-			}
-		}
-	}
-
-	for (const cgltf_node& node : std::span(data.nodes, data.nodes_count))
-	{
-		if (node.weights_count != 0)
-		{
-			throw Diagnostics::Error("glTF node morph weights are unsupported.");
-		}
-	}
-
-	for (const cgltf_animation& animation : std::span(data.animations, data.animations_count))
-	{
-		for (const cgltf_animation_channel& channel : std::span(animation.channels, animation.channels_count))
-		{
-			if (channel.target_path == cgltf_animation_path_type_weights)
-			{
-				throw Diagnostics::Error("glTF morph weight animation is unsupported.");
-			}
+			throw Diagnostics::Error("glTF morph targets are unsupported.");
 		}
 	}
 }
@@ -76,26 +51,27 @@ static void RejectMorphTargets(const cgltf_data& data)
 // cgltf_validate computes offset + stride * count unchecked. Bounded 32-bit operands keep that arithmetic exact.
 static void ValidateAccessorRanges(const cgltf_data& data)
 {
-	static constexpr cgltf_size maximum = (std::numeric_limits<std::uint32_t>::max)();
+	constexpr cgltf_size maximum = (std::numeric_limits<std::uint32_t>::max)();
 	for (const cgltf_accessor& accessor : std::span(data.accessors, data.accessors_count))
 	{
+		const auto& sparse = accessor.sparse;
 		const bool bCountValid = accessor.count != 0 && accessor.count <= maximum;
 		const bool bPlacementValid = accessor.offset <= maximum && accessor.stride <= maximum;
-		if (!bCountValid || !bPlacementValid)
+		const bool bSparseCountValid = sparse.count != 0 && sparse.count <= accessor.count;
+		const bool bSparsePlacementValid = sparse.indices_byte_offset <= maximum && sparse.values_byte_offset <= maximum;
+		const bool bSparseValid = !accessor.is_sparse || (bSparseCountValid && bSparsePlacementValid);
+		if (!bCountValid || !bPlacementValid || !bSparseValid)
 		{
 			throw Diagnostics::Error("glTF accessor has an empty or unsupported element range.");
 		}
-		if (!accessor.is_sparse)
-		{
-			continue;
-		}
-		const cgltf_accessor_sparse& sparse = accessor.sparse;
-		const bool bSparseCountValid = sparse.count != 0 && sparse.count <= accessor.count;
-		const bool bSparsePlacementValid = sparse.indices_byte_offset <= maximum && sparse.values_byte_offset <= maximum;
-		if (!bSparseCountValid || !bSparsePlacementValid)
-		{
-			throw Diagnostics::Error("glTF sparse accessor has an empty or unsupported element range.");
-		}
+	}
+}
+
+static void RequireGltfStep(cgltf_result result, std::string_view step, std::string_view path)
+{
+	if (result != cgltf_result_success)
+	{
+		throw Diagnostics::Error(std::format("Cannot {} glTF source '{}' (cgltf error {}).", step, path, static_cast<int>(result)));
 	}
 }
 
@@ -119,29 +95,14 @@ static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(const st
 	options.file.read = ObserveGltfRead;
 	options.file.user_data = &sourceFiles;
 	cgltf_data* parsedData = nullptr;
-	const cgltf_result parseResult = cgltf_parse_file(&options, path.c_str(), &parsedData);
+	const cgltf_result parsed = cgltf_parse_file(&options, path.c_str(), &parsedData);
 	std::unique_ptr<cgltf_data, decltype(&cgltf_free)> data(parsedData, &cgltf_free);
-	if (parseResult != cgltf_result_success)
-	{
-		throw Diagnostics::Error(std::format("Cannot parse glTF source '{}' (cgltf error {}).", path, static_cast<int>(parseResult)));
-	}
-
+	RequireGltfStep(parsed, "parse", path);
 	ValidateRequiredExtensions(*data, path);
-	RejectMorphTargets(*data);
 	ValidateAccessorRanges(*data);
-
-	const cgltf_result bufferResult = cgltf_load_buffers(&options, data.get(), path.c_str());
-	if (bufferResult != cgltf_result_success)
-	{
-		throw Diagnostics::Error(std::format("Cannot load glTF buffers for '{}' (cgltf error {}).", path, static_cast<int>(bufferResult)));
-	}
-
-	const cgltf_result validateResult = cgltf_validate(data.get());
-	if (validateResult != cgltf_result_success)
-	{
-		throw Diagnostics::Error(std::format("glTF source '{}' fails cgltf validation (error {}).", path, static_cast<int>(validateResult)));
-	}
-
+	RequireGltfStep(cgltf_load_buffers(&options, data.get(), path.c_str()), "load buffers for", path);
+	RequireGltfStep(cgltf_validate(data.get()), "validate", path);
+	RejectMorphTargets(*data);
 	return data;
 }
 
@@ -150,18 +111,10 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::
 	ImportedScene importedScene;
 	const auto scene = OpenGltfScene(filePath, importedScene.sourceFiles);
 	const cgltf_data& data = *scene;
-
 	ImportGltfSceneAttachments(data, importedScene);
-
-	const std::filesystem::path sourceDirectory = filePath.parent_path();
-	importedScene.materials.reserve(data.materials_count);
-	GltfMaterialImporter::ImportMaterials(data, sourceDirectory, importedScene);
-
-	importedScene.meshPrimitives.reserve(data.meshes_count);
-	importedScene.meshInstances.reserve(data.nodes_count);
-	importedScene.meshInstanceGroups.reserve(data.nodes_count);
+	GltfMaterialImporter::ImportMaterials(data, filePath.parent_path(), importedScene);
 	GltfGeometryImporter::ImportGeometry(data, importedScene);
-	GltfMaterialVariantImporter::ImportMaterialVariants(data, importedScene);
+	ImportGltfMaterialVariants(data, importedScene);
 	if (requiredAnimation)
 	{
 		importedScene.animation = GltfAnimationImporter::ImportRequiredAnimation(data, *requiredAnimation, importedScene);
@@ -170,6 +123,5 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::
 	{
 		throw Diagnostics::Error("glTF skeletal animation requires an explicit source clip selection.");
 	}
-
 	return importedScene;
 }

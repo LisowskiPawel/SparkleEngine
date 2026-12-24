@@ -7,17 +7,15 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/HashUtils.h"
 
+#include <format>
 #include <utility>
 
 static void AppendMeshReferences(std::span<const ImportedMeshPrimitive> primitives, std::string_view sourceId, Assets::CookedSceneManifest& manifest)
 {
-	manifest.meshAssetReferences.reserve(primitives.size());
 	for (std::size_t index = 0; index < primitives.size(); ++index)
 	{
-		const auto& primitive = primitives[index];
-		const auto key = std::string(sourceId) + "#mesh#" + std::to_string(index);
-		const auto kind = primitive.geometry.HasSkinInfluences() ? SceneMeshKind::Skeletal : SceneMeshKind::Static;
-		manifest.meshAssetReferences.push_back({Hash::Fnv1a64(key), kind});
+		const auto kind = primitives[index].geometry.HasSkinInfluences() ? SceneMeshKind::Skeletal : SceneMeshKind::Static;
+		manifest.meshAssetReferences.push_back({Hash::Fnv1a64(std::format("{}#mesh#{}", sourceId, index)), kind});
 	}
 }
 
@@ -30,9 +28,8 @@ CookedSceneBuild SceneCooker::Build(ImportedScene&& importedScene, std::string_v
 		throw Diagnostics::Error("Scene source hashes to the reserved null instance identity.");
 	}
 	AppendMeshReferences(importedScene.meshPrimitives, sourceId, build.manifest);
-	build.outputs.materialAssets = MaterialCooker::BuildMaterialAssets(importedScene.materials, sourceId);
-	build.manifest.materialAssetReferences.reserve(build.outputs.materialAssets.size());
-	for (const CookedMaterialAssetBuild& materialAsset : build.outputs.materialAssets)
+	build.materialAssets = MaterialCooker::BuildMaterialAssets(importedScene.materials, sourceId);
+	for (const CookedMaterialAssetBuild& materialAsset : build.materialAssets)
 	{
 		build.manifest.materialAssetReferences.push_back(materialAsset.assetId);
 	}
@@ -45,7 +42,7 @@ CookedSceneBuild SceneCooker::Build(ImportedScene&& importedScene, std::string_v
 	}
 	build.manifest.instances = std::move(importedScene.meshInstances);
 	build.manifest.instanceGroups = std::move(importedScene.meshInstanceGroups);
-	build.outputs.meshPrimitives = std::move(importedScene.meshPrimitives);
+	build.meshPrimitives = std::move(importedScene.meshPrimitives);
 	build.manifest.materialVariants = std::move(importedScene.materialVariants);
 	build.manifest.materialVariantMappings = std::move(importedScene.materialVariantMappings);
 	build.manifest.cameras = std::move(importedScene.cameras);

@@ -1,18 +1,17 @@
 #include "Gltf/Animation/GltfAnimationImporter.h"
-#include "Gltf/Animation/GltfAnimationSampler.h"
+#include "Gltf/GltfAccessorReader.h"
+#include "Gltf/GltfCoordinateConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cgltf.h>
 
 #include <algorithm>
 #include <format>
-#include <limits>
-#include <string>
-#include <vector>
+#include <span>
 
 namespace GltfAnimationImporter
 {
-	static ImportedAnimationTargetPath ToImportedTargetPath(cgltf_animation_path_type path) noexcept
+	static ImportedAnimationTargetPath ReadTargetPath(cgltf_animation_path_type path)
 	{
 		switch (path)
 		{
@@ -23,95 +22,114 @@ namespace GltfAnimationImporter
 			case cgltf_animation_path_type_scale:
 				return ImportedAnimationTargetPath::Scale;
 			default:
-				return ImportedAnimationTargetPath::Unknown;
+				throw Diagnostics::Error("unsupported target path");
 		}
 	}
 
-	static void ImportChannel(
-		const cgltf_data& data,
-		const cgltf_animation& animation,
-		const cgltf_animation_channel& channel,
-		std::size_t channelIndex,
-		const ImportedScene& importedScene,
-		ImportedAnimationClip& clip)
+	static DirectX::XMFLOAT4 ReadVectorKey(const cgltf_accessor& output, std::size_t index, ImportedAnimationTargetPath targetPath)
 	{
-		const ImportedAnimationTargetPath targetPath = ToImportedTargetPath(channel.target_path);
-		const cgltf_size samplerIndex = channel.sampler != nullptr ? cgltf_animation_sampler_index(&animation, channel.sampler) : animation.samplers_count;
-		const bool bInvalidSampler = samplerIndex >= clip.samplers.size() || samplerIndex > (std::numeric_limits<std::uint32_t>::max)();
-		const bool bInvalidTarget = targetPath == ImportedAnimationTargetPath::Unknown || channel.target_node == nullptr;
+		const auto source = GltfAccessorReader::ReadFloat3(output, index);
+		const auto value = targetPath == ImportedAnimationTargetPath::Translation ? GltfCoordinateConverter::ConvertSpatialVector(source) : source;
+		return {value.x, value.y, value.z, 0.0f};
+	}
 
-		if (bInvalidSampler || bInvalidTarget)
+	static DirectX::XMFLOAT4 ReadRotationKey(const cgltf_accessor& output, std::size_t index)
+	{
+		const auto source = GltfCoordinateConverter::ConvertRotationComponents(GltfAccessorReader::ReadFloat4(output, index));
+		const auto rotation = DirectX::XMLoadFloat4(&source);
+		if (DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation)) <= 1.0e-8f)
 		{
-			throw Diagnostics::Error(std::format("glTF animation channel {} has an invalid target or sampler.", channelIndex));
+			throw Diagnostics::Error(std::format("keyframe {} has a zero-length rotation", index));
 		}
-		auto& sampler = clip.samplers[samplerIndex];
-		if (sampler.keyframes.empty())
+		DirectX::XMFLOAT4 value;
+		DirectX::XMStoreFloat4(&value, DirectX::XMQuaternionNormalize(rotation));
+		return value;
+	}
+
+	static std::vector<ImportedAnimationKeyframe> ReadKeyframes(const cgltf_animation_sampler& sampler, ImportedAnimationTargetPath targetPath)
+	{
+		if (sampler.interpolation != cgltf_interpolation_type_linear)
 		{
-			sampler = GltfAnimationSampler::Import(*channel.sampler, targetPath, clip.durationSeconds);
+			throw Diagnostics::Error("unsupported interpolation; export the required clip with LINEAR interpolation");
 		}
-		if (sampler.targetPath != targetPath)
+		const bool bRotation = targetPath == ImportedAnimationTargetPath::Rotation;
+		const bool bCompatibleTypes = sampler.input->type == cgltf_type_scalar && sampler.output->type == (bRotation ? cgltf_type_vec4 : cgltf_type_vec3);
+		const bool bSupportedCount = sampler.input->count != 0 && sampler.input->count <= kMaxAnimationChannelSamples;
+		if (!bCompatibleTypes || !bSupportedCount)
 		{
-			throw Diagnostics::Error(std::format("glTF animation channel {} reuses a sampler for another target path.", channelIndex));
+			throw Diagnostics::Error("incompatible sampler accessors or unsupported key count");
 		}
 
-		const std::uint32_t targetNodeIndex = static_cast<std::uint32_t>(cgltf_node_index(&data, channel.target_node));
-		const auto [targetSkeletonIndex, targetJointIndex] = importedScene.FindSkeletonJointForNode(targetNodeIndex);
-		if (targetSkeletonIndex == kInvalidImportedSkeletonIndex || targetJointIndex == (std::numeric_limits<std::uint32_t>::max)())
+		// cgltf_validate admits equal input and output counts for LINEAR samplers.
+		std::vector<ImportedAnimationKeyframe> keyframes(sampler.input->count);
+		float previousTime = -1.0f;
+		for (std::size_t index = 0; index < keyframes.size(); ++index)
 		{
-			throw Diagnostics::Error(std::format("glTF animation channel {} is not owned by an imported skeleton.", channelIndex));
-		}
-		if (clip.targetSkeletonIndex != kInvalidImportedSkeletonIndex && clip.targetSkeletonIndex != targetSkeletonIndex)
-		{
-			throw Diagnostics::Error(std::format("glTF animation channel {} targets another skeleton.", channelIndex));
-		}
-		clip.targetSkeletonIndex = targetSkeletonIndex;
-
-		const bool bDuplicateAnimationChannel = std::any_of(
-			clip.channels.begin(),
-			clip.channels.end(),
-			[&](const ImportedAnimationChannel& importedChannel)
+			auto& keyframe = keyframes[index];
+			keyframe.timeSeconds = GltfAccessorReader::ReadFloat(*sampler.input, index);
+			if (keyframe.timeSeconds < 0.0f || keyframe.timeSeconds <= previousTime)
 			{
-				return importedChannel.targetJointIndex == targetJointIndex && clip.samplers[importedChannel.samplerIndex].targetPath == targetPath;
-			});
+				throw Diagnostics::Error(std::format("keyframe {} is not strictly time ordered", index));
+			}
+			keyframe.value = bRotation ? ReadRotationKey(*sampler.output, index) : ReadVectorKey(*sampler.output, index, targetPath);
+			previousTime = keyframe.timeSeconds;
+		}
+		return keyframes;
+	}
 
-		if (bDuplicateAnimationChannel)
+	static void ImportChannel(const cgltf_data& data, const cgltf_animation_channel& source, const ImportedScene& importedScene, ImportedAnimationClip& clip)
+	{
+		if (!source.target_node)
 		{
-			throw Diagnostics::Error(std::format("glTF animation channel {} duplicates an existing target path.", channelIndex));
+			throw Diagnostics::Error("missing target node");
+		}
+		const auto [skeletonIndex, jointIndex] = importedScene.FindSkeletonJointForNode(static_cast<std::uint32_t>(cgltf_node_index(&data, source.target_node)));
+		const bool bOtherSkeleton = clip.targetSkeletonIndex != kInvalidImportedSkeletonIndex && clip.targetSkeletonIndex != skeletonIndex;
+		if (skeletonIndex == kInvalidImportedSkeletonIndex || bOtherSkeleton)
+		{
+			throw Diagnostics::Error("target is not a joint of the animated skeleton");
+		}
+		clip.targetSkeletonIndex = skeletonIndex;
+
+		const auto targetPath = ReadTargetPath(source.target_path);
+		const bool bDuplicate = std::ranges::any_of(clip.channels, [&](const ImportedAnimationChannel& channel) { return channel.targetJointIndex == jointIndex && channel.targetPath == targetPath; });
+		if (bDuplicate)
+		{
+			throw Diagnostics::Error("target path is already animated");
 		}
 
-		clip.channels.push_back({.targetJointIndex = targetJointIndex, .samplerIndex = static_cast<std::uint32_t>(samplerIndex)});
+		auto keyframes = ReadKeyframes(*source.sampler, targetPath);
+		clip.durationSeconds = (std::max)(clip.durationSeconds, keyframes.back().timeSeconds);
+		clip.channels.push_back({jointIndex, targetPath, std::move(keyframes)});
 	}
 
 	ImportedAnimationClip ImportRequiredAnimation(const cgltf_data& data, const RequiredSourceAnimation& required, const ImportedScene& importedScene)
 	{
-		const auto requiredName = required.name.empty() ? std::string_view("<unnamed>") : required.name;
-		const cgltf_animation* selected = required.sourceIndex < data.animations_count ? &data.animations[required.sourceIndex] : nullptr;
-		if (selected == nullptr || required.name != (selected->name != nullptr ? selected->name : ""))
+		const auto animations = std::span(data.animations, data.animations_count);
+		const char* name = required.sourceIndex < animations.size() ? animations[required.sourceIndex].name : nullptr;
+		if (required.sourceIndex >= animations.size() || required.name != (name ? name : ""))
 		{
-			throw Diagnostics::Error(std::format("glTF source did not contain required animation '{}' at source index {}.", requiredName, required.sourceIndex));
+			throw Diagnostics::Error(std::format("glTF source does not contain required animation '{}' at source index {}.", required.name, required.sourceIndex));
 		}
-		if (importedScene.skeletons.empty())
+		const auto channels = std::span(animations[required.sourceIndex].channels, animations[required.sourceIndex].channels_count);
+		if (channels.size() != required.channelCount)
 		{
-			throw Diagnostics::Error(std::format("glTF animation '{}' at source index {} has no imported skeleton.", requiredName, required.sourceIndex));
-		}
-		const auto& animation = *selected;
-		if (animation.channels_count != required.channelCount || animation.channels_count == 0)
-		{
-			throw Diagnostics::Error(
-				std::format("glTF animation '{}' at source index {} requires {} channels but has {}.", requiredName, required.sourceIndex, required.channelCount, animation.channels_count));
+			throw Diagnostics::Error(std::format("glTF animation '{}' requires {} channels but has {}.", required.name, required.channelCount, channels.size()));
 		}
 
-		ImportedAnimationClip clip;
-		clip.name = required.name;
-		clip.sourceAnimationIndex = required.sourceIndex;
-		clip.samplers.resize(animation.samplers_count);
-		clip.channels.reserve(animation.channels_count);
-
-		for (cgltf_size channelIndex = 0; channelIndex < animation.channels_count; ++channelIndex)
+		ImportedAnimationClip clip{.name = required.name, .sourceAnimationIndex = required.sourceIndex};
+		clip.channels.reserve(channels.size());
+		for (const auto& channel : channels)
 		{
-			ImportChannel(data, animation, animation.channels[channelIndex], channelIndex, importedScene, clip);
+			try
+			{
+				ImportChannel(data, channel, importedScene, clip);
+			}
+			catch (const Diagnostics::Error& error)
+			{
+				throw Diagnostics::Error(std::format("glTF animation '{}' channel {}: {}.", required.name, clip.channels.size(), error.what()));
+			}
 		}
-
 		return clip;
 	}
 }

@@ -2,12 +2,10 @@
 
 #include "Compiler/Output/ShaderReflection.h"
 
-#include <string_view>
-#include <span>
 #include <cstdint>
+#include <span>
 
-struct IDxcUtils;
+struct ShaderRegistrationDesc;
 
-// Reads the compiler's reflection payload independently of how compilation ran.
-ShaderReflection ExtractDxilReflection(IDxcUtils& utils, std::span<const std::uint8_t> reflectionBytes);
-ShaderReflection ExtractDxilLibraryReflection(IDxcUtils& utils, std::span<const std::uint8_t> reflectionBytes, std::string_view entryPoint);
+// Reads the reflection payload of a stage shader, or of the registered export in a ray-tracing library.
+ShaderReflection ExtractDxilReflection(std::span<const std::uint8_t> payload, const ShaderRegistrationDesc& shader);

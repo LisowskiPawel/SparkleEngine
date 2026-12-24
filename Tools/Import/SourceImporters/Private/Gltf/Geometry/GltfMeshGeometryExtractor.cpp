@@ -4,209 +4,181 @@
 #include "Gltf/Geometry/GltfTangentGeneration.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Gltf/Animation/GltfSkinImporter.h"
-#include "Gltf/Geometry/GltfVertexFrameBuilder.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Types/ImportedMaterial.h"
 
 #include <cgltf.h>
 
 #include <algorithm>
-#include <array>
-#include <limits>
+#include <format>
 #include <span>
 
 namespace GltfMeshGeometryExtractor
 {
-	struct Attributes
+	struct Attributes final
 	{
 		const cgltf_accessor* Positions = nullptr;
 		const cgltf_accessor* Normals = nullptr;
 		const cgltf_accessor* TextureCoordinates = nullptr;
 		const cgltf_accessor* Tangents = nullptr;
 		const cgltf_accessor* Colors = nullptr;
-		const cgltf_accessor* Joints0 = nullptr;
-		const cgltf_accessor* Weights0 = nullptr;
-		const cgltf_accessor* Joints1 = nullptr;
-		const cgltf_accessor* Weights1 = nullptr;
-
-		bool HasSkinInfluences() const noexcept { return Joints0 != nullptr && Weights0 != nullptr; }
+		const cgltf_accessor* Joints[2]{};
+		const cgltf_accessor* Weights[2]{};
 	};
 
-	struct AttributeField final
+	static const cgltf_accessor** FindDestination(Attributes& attributes, const cgltf_attribute& source) noexcept
 	{
-		cgltf_attribute_type Type;
-		int Index;
-		const cgltf_accessor* Attributes::* Destination;
-	};
-
-	[[noreturn]] static void RejectAttributes()
-	{
-		throw Diagnostics::Error("glTF primitive contains unsupported or malformed vertex attributes.");
+		const bool bPrimarySet = source.index == 0;
+		const bool bSkinSet = source.index == 0 || source.index == 1;
+		switch (source.type)
+		{
+			case cgltf_attribute_type_position:
+				return bPrimarySet ? &attributes.Positions : nullptr;
+			case cgltf_attribute_type_normal:
+				return bPrimarySet ? &attributes.Normals : nullptr;
+			case cgltf_attribute_type_tangent:
+				return bPrimarySet ? &attributes.Tangents : nullptr;
+			case cgltf_attribute_type_joints:
+				return bSkinSet ? &attributes.Joints[source.index] : nullptr;
+			case cgltf_attribute_type_weights:
+				return bSkinSet ? &attributes.Weights[source.index] : nullptr;
+			case cgltf_attribute_type_texcoord:
+				return &attributes.TextureCoordinates;
+			case cgltf_attribute_type_color:
+				return &attributes.Colors;
+			default:
+				return nullptr;
+		}
 	}
 
 	static Attributes ReadAttributes(const cgltf_primitive& primitive, bool bNeedsTextureCoordinates)
 	{
-		static constexpr std::array fields{
-			AttributeField{cgltf_attribute_type_position, 0, &Attributes::Positions},
-			AttributeField{cgltf_attribute_type_normal, 0, &Attributes::Normals},
-			AttributeField{cgltf_attribute_type_texcoord, 0, &Attributes::TextureCoordinates},
-			AttributeField{cgltf_attribute_type_tangent, 0, &Attributes::Tangents},
-			AttributeField{cgltf_attribute_type_color, 0, &Attributes::Colors},
-			AttributeField{cgltf_attribute_type_joints, 0, &Attributes::Joints0},
-			AttributeField{cgltf_attribute_type_weights, 0, &Attributes::Weights0},
-			AttributeField{cgltf_attribute_type_joints, 1, &Attributes::Joints1},
-			AttributeField{cgltf_attribute_type_weights, 1, &Attributes::Weights1}
-		};
 		Attributes attributes;
-		for (const auto& field : fields)
+		for (const auto& source : std::span(primitive.attributes, primitive.attributes_count))
 		{
-			attributes.*field.Destination = cgltf_find_accessor(&primitive, field.Type, field.Index);
-		}
-
-		const auto* positions = attributes.Positions;
-		const bool bPositionShape = positions && positions->type == cgltf_type_vec3;
-		const bool bValidPositions = bPositionShape && positions->count <= (std::numeric_limits<std::uint32_t>::max)();
-		const auto* coordinates = attributes.TextureCoordinates;
-		const bool bValidNormals = attributes.Normals && attributes.Normals->type == cgltf_type_vec3;
-		const bool bValidCoordinates = coordinates ? coordinates->type == cgltf_type_vec2 : !bNeedsTextureCoordinates;
-		const bool bValidTangents = !attributes.Tangents || attributes.Tangents->type == cgltf_type_vec4;
-		const bool bRgbOrNoColors = !attributes.Colors || attributes.Colors->type == cgltf_type_vec3;
-		const bool bValidColors = bRgbOrNoColors || attributes.Colors->type == cgltf_type_vec4;
-		const bool bPrimaryPaired = (attributes.Joints0 == nullptr) == (attributes.Weights0 == nullptr);
-		const bool bSecondaryPaired = (attributes.Joints1 == nullptr) == (attributes.Weights1 == nullptr);
-		const bool bValidBasis = bValidNormals && bValidTangents;
-		const bool bValidSurface = bValidCoordinates && bValidColors;
-		const bool bSkinSetsPaired = bPrimaryPaired && bSecondaryPaired;
-		const bool bValidVertices = bValidPositions && bValidBasis && bValidSurface;
-		if (!bValidVertices || !bSkinSetsPaired)
-		{
-			RejectAttributes();
-		}
-
-		// GltfScene has already admitted equal, nonempty accessor counts.
-		for (const auto& attribute : std::span(primitive.attributes, primitive.attributes_count))
-		{
-			const bool bAuxiliarySet = attribute.type == cgltf_attribute_type_texcoord || attribute.type == cgltf_attribute_type_color;
-			const bool bKnownField = bAuxiliarySet || std::ranges::any_of(
-				fields,
-				[&](const AttributeField& field) { return field.Type == attribute.type && field.Index == attribute.index; });
-			if (!bKnownField)
+			const auto destination = FindDestination(attributes, source);
+			if (!destination)
 			{
-				RejectAttributes();
+				throw Diagnostics::Error(std::format("unsupported vertex attribute '{}'", source.name));
 			}
+			const bool bAuxiliarySet = source.type == cgltf_attribute_type_texcoord || source.type == cgltf_attribute_type_color;
+			if (!bAuxiliarySet || source.index == 0)
+			{
+				*destination = source.data;
+			}
+		}
+
+		const bool bSurfaceComplete = attributes.Positions && attributes.Normals;
+		const bool bCoordinatesComplete = attributes.TextureCoordinates || !bNeedsTextureCoordinates;
+		const bool bPrimarySkinPaired = !attributes.Joints[0] == !attributes.Weights[0];
+		const bool bSecondarySkinPaired = !attributes.Joints[1] == !attributes.Weights[1];
+		const bool bSkinSetsPaired = bPrimarySkinPaired && bSecondarySkinPaired;
+		const bool bVerticesComplete = bSurfaceComplete && bCoordinatesComplete;
+		if (!bVerticesComplete || !bSkinSetsPaired)
+		{
+			throw Diagnostics::Error("incomplete position, normal, texture-coordinate or skin attributes");
 		}
 		return attributes;
 	}
 
-	static bool HasValidTangentFrame(std::span<const VertexData> vertices) noexcept
+	static DirectX::XMFLOAT3 ReadNormal(const cgltf_accessor& normals, std::size_t index)
 	{
-		return std::ranges::all_of(vertices, [](const VertexData& vertex) { return GltfVertexFrameBuilder::IsTangentFrame(vertex.normal, vertex.tangent); });
+		const auto normal = GltfCoordinateConverter::ConvertSpatialVector(GltfAccessorReader::ReadFloat3(normals, index));
+		const auto direction = DirectX::XMLoadFloat3(&normal);
+		if (std::abs(DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(direction)) - 1.0f) > 1.0e-3f)
+		{
+			throw Diagnostics::Error(std::format("vertex {} has a non-unit normal; repair the source mesh", index));
+		}
+		DirectX::XMFLOAT3 unitNormal;
+		DirectX::XMStoreFloat3(&unitNormal, DirectX::XMVector3Normalize(direction));
+		return unitNormal;
 	}
 
-	static void PopulateVertices(const Attributes& attributes, std::uint32_t vertexCount, ImportedMeshGeometry& geometry)
+	static void PopulateVertices(const Attributes& attributes, ImportedMeshGeometry& geometry)
 	{
-		for (std::uint32_t vertexIndex = 0; vertexIndex < vertexCount; ++vertexIndex)
+		const bool bRgbColors = attributes.Colors && attributes.Colors->type == cgltf_type_vec3;
+		geometry.vertices.resize(attributes.Positions->count);
+		geometry.skinInfluences.resize(attributes.Joints[0] ? geometry.vertices.size() : 0);
+		for (std::size_t index = 0; index < geometry.vertices.size(); ++index)
 		{
-			VertexData& vertex = geometry.vertices[vertexIndex];
-			const DirectX::XMFLOAT3 sourcePosition = GltfAccessorReader::ReadFloat3(attributes.Positions, vertexIndex);
-			vertex.position = GltfCoordinateConverter::ConvertSpatialVector(sourcePosition);
-
-			const DirectX::XMFLOAT3 sourceNormal = GltfAccessorReader::ReadFloat3(attributes.Normals, vertexIndex);
-			vertex.normal = GltfVertexFrameBuilder::BuildNormal(GltfCoordinateConverter::ConvertSpatialVector(sourceNormal), vertexIndex);
-
-			if (attributes.TextureCoordinates != nullptr)
+			VertexData& vertex = geometry.vertices[index];
+			vertex.position = GltfCoordinateConverter::ConvertSpatialVector(GltfAccessorReader::ReadFloat3(*attributes.Positions, index));
+			vertex.normal = ReadNormal(*attributes.Normals, index);
+			if (attributes.TextureCoordinates)
 			{
-				vertex.uv = GltfAccessorReader::ReadFloat2(attributes.TextureCoordinates, vertexIndex);
+				vertex.uv = GltfAccessorReader::ReadFloat2(*attributes.TextureCoordinates, index);
 			}
-
-			if (attributes.Colors != nullptr)
+			if (bRgbColors)
 			{
-				if (attributes.Colors->type == cgltf_type_vec4)
-				{
-					vertex.color = GltfAccessorReader::ReadFloat4(attributes.Colors, vertexIndex);
-				}
-				else
-				{
-					const DirectX::XMFLOAT3 sourceColor = GltfAccessorReader::ReadFloat3(attributes.Colors, vertexIndex);
-					vertex.color = {sourceColor.x, sourceColor.y, sourceColor.z, 1.0f};
-				}
+				const auto color = GltfAccessorReader::ReadFloat3(*attributes.Colors, index);
+				vertex.color = {color.x, color.y, color.z, 1.0f};
 			}
-
-			if (attributes.HasSkinInfluences())
+			else if (attributes.Colors)
 			{
-				geometry.skinInfluences[vertexIndex] = GltfSkinImporter::ReadSkinInfluence(*attributes.Joints0, *attributes.Weights0, attributes.Joints1, attributes.Weights1, vertexIndex);
+				vertex.color = GltfAccessorReader::ReadFloat4(*attributes.Colors, index);
+			}
+			if (attributes.Joints[0])
+			{
+				geometry.skinInfluences[index] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints, attributes.Weights, index);
 			}
 		}
 	}
 
-	static bool TryPopulateAuthoredTangents(const cgltf_accessor& tangents, std::span<VertexData> vertices)
+	static void PopulateIndices(const cgltf_accessor* source, ImportedMeshGeometry& geometry)
 	{
-		try
+		geometry.indices.resize(source ? source->count : 0);
+		const bool bIncomplete = geometry.indices.empty() || geometry.indices.size() % 3 != 0;
+		if (bIncomplete || cgltf_accessor_unpack_indices(source, geometry.indices.data(), sizeof(std::uint32_t), geometry.indices.size()) != geometry.indices.size())
 		{
-			for (std::size_t vertexIndex = 0; vertexIndex < vertices.size(); ++vertexIndex)
-			{
-				VertexData& vertex = vertices[vertexIndex];
-				const DirectX::XMFLOAT4 sourceTangent = GltfAccessorReader::ReadFloat4(&tangents, vertexIndex);
-				vertex.tangent = GltfVertexFrameBuilder::BuildAuthoredTangent(GltfCoordinateConverter::ConvertTangentFrame(sourceTangent), vertex.normal);
-			}
-			return true;
+			throw Diagnostics::Error("missing or incomplete triangle indices");
 		}
-		catch (const Diagnostics::Error&)
+		// Validation bounds dense index buffers but not values substituted by a sparse accessor.
+		if (std::ranges::max(geometry.indices) >= geometry.vertices.size())
 		{
-			for (VertexData& vertex : vertices)
-			{
-				vertex.tangent = VertexData{}.tangent;
-			}
+			throw Diagnostics::Error("out-of-range triangle index");
+		}
+		for (std::size_t index = 0; index < geometry.indices.size(); index += 3)
+		{
+			std::swap(geometry.indices[index + 1], geometry.indices[index + 2]);
+		}
+	}
+
+	static bool TryPopulateAuthoredTangents(const cgltf_accessor* tangents, std::span<VertexData> vertices)
+	{
+		if (!tangents)
+		{
 			return false;
 		}
-	}
-
-	static void PopulateIndices(const cgltf_primitive& primitive, std::uint32_t vertexCount, ImportedMeshGeometry& geometry)
-	{
-		geometry.indices = GltfAccessorReader::ReadIndices(primitive.indices);
-		if (geometry.indices.size() < 3u || geometry.indices.size() % 3u != 0u)
+		std::vector<DirectX::XMFLOAT4> authored(vertices.size());
+		for (std::size_t index = 0; index < vertices.size(); ++index)
 		{
-			throw Diagnostics::Error("glTF primitive contains incomplete triangle-index data.");
-		}
-		for (const std::uint32_t index : geometry.indices)
-		{
-			if (index >= vertexCount)
+			const auto source = GltfCoordinateConverter::ConvertTangentFrame(GltfAccessorReader::ReadFloat4(*tangents, index));
+			const auto tangent = GltfTangentGeneration::BuildAuthoredTangent(source, vertices[index].normal);
+			if (!tangent)
 			{
-				throw Diagnostics::Error("glTF primitive contains an out-of-range triangle index.");
+				return false;
 			}
+			authored[index] = *tangent;
 		}
-		GltfCoordinateConverter::ConvertTriangleWinding(geometry.indices);
+		for (std::size_t index = 0; index < vertices.size(); ++index)
+		{
+			vertices[index].tangent = authored[index];
+		}
+		return true;
 	}
 
 	ImportedMeshGeometry ExtractMeshGeometry(const cgltf_primitive& primitive, const ImportedMaterial* material)
 	{
 		const auto textures = material ? std::span(material->textureSources) : std::span<const ImportedTextureSource>{};
 		const Attributes attributes = ReadAttributes(primitive, !textures.empty());
-
-		const std::uint32_t vertexCount = static_cast<std::uint32_t>(attributes.Positions->count);
 		ImportedMeshGeometry geometry;
-		geometry.vertices.resize(vertexCount);
-		if (attributes.HasSkinInfluences())
-		{
-			geometry.skinInfluences.resize(vertexCount);
-		}
+		PopulateVertices(attributes, geometry);
+		PopulateIndices(primitive.indices, geometry);
 
-		PopulateVertices(attributes, vertexCount, geometry);
-		PopulateIndices(primitive, vertexCount, geometry);
-		const bool bAuthoredTangentsImported = attributes.Tangents != nullptr && TryPopulateAuthoredTangents(*attributes.Tangents, geometry.vertices);
-		const auto normalMap = std::ranges::find(textures, TextureGroup::NormalMap, &ImportedTextureSource::textureGroup);
-		if (normalMap != textures.end())
+		const bool bNormalMapped = std::ranges::find(textures, TextureGroup::NormalMap, &ImportedTextureSource::textureGroup) != textures.end();
+		if (!TryPopulateAuthoredTangents(attributes.Tangents, geometry.vertices) && bNormalMapped)
 		{
-			if (bAuthoredTangentsImported && HasValidTangentFrame(geometry.vertices))
-			{
-				return geometry;
-			}
-
 			GltfTangentGeneration::Generate(geometry);
-			if (!HasValidTangentFrame(geometry.vertices))
-			{
-				throw Diagnostics::Error("glTF tangent generation did not produce orthonormal vertex frames.");
-			}
 		}
 		return geometry;
 	}

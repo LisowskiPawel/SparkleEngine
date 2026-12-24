@@ -13,12 +13,6 @@
 #include <algorithm>
 #include <utility>
 
-struct SceneTextureRequests final
-{
-	std::vector<TextureCookRequest> requests;
-	CookFiles inputs;
-};
-
 static void RequireDefaultTextureRequests(std::span<const TextureCookRequest> authored)
 {
 	const auto& cookedRoot = Filesystem::GetCookedTextureRootPath();
@@ -32,8 +26,7 @@ static void RequireDefaultTextureRequests(std::span<const TextureCookRequest> au
 	}
 }
 
-static void AppendAuthoredTextureCookRequests(
-	const std::filesystem::path& sourceRoot, bool bRequireDefaults, CookFiles& inputs, std::uint64_t observedBefore, TextureCookRequestSet& requests)
+static void AppendAuthoredTextureCookRequests(const std::filesystem::path& sourceRoot, bool bRequireDefaults, CookFiles& inputs, std::uint64_t observedBefore, TextureCookRequestSet& requests)
 {
 	const auto& [requestPath, state] = RecordCookInput(inputs, sourceRoot / "TextureCookRequests.txt", observedBefore);
 	const bool bOptionalMissing = !bRequireDefaults && state.changed == 0;
@@ -63,7 +56,7 @@ static void AppendAuthoredTextureCookRequests(
 ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan)
 {
 	TextureCookRequestSet requestSet;
-	std::vector<SceneTextureRequests> scenes(plan.sceneEntries.size());
+	std::vector<ShowcaseTextureRequests> scenes(plan.sceneEntries.size());
 	auto inputs = plan.inputs;
 	AppendAuthoredTextureCookRequests(Filesystem::GetEnginePath(), true, inputs, plan.observedBefore, requestSet);
 	AppendAuthoredTextureCookRequests(plan.projectRoot, false, inputs, plan.observedBefore, requestSet);

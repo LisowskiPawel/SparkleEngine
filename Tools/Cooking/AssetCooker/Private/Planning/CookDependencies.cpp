@@ -2,7 +2,6 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Json/JsonInputAdmission.h"
 #include "Core/Public/Paths/ExecutablePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -11,7 +10,7 @@
 #include <nlohmann/json.hpp>
 #include <Windows.h>
 #include <algorithm>
-#include <string>
+#include <utility>
 
 std::uint64_t CookObservationTime() noexcept
 {
@@ -146,57 +145,16 @@ bool CookProductCurrent(const std::filesystem::path& path, const CookDependencie
 }
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(CookFileState, id, volume, size, written, changed)
-
-static nlohmann::json EncodeFiles(const CookFiles& files)
-{
-	auto result = nlohmann::json::object();
-	for (const auto& [path, state] : files)
-	{
-		result[Strings::ToNarrow(path.wstring())] = state;
-	}
-	return result;
-}
-
-static CookFiles DecodeFiles(const nlohmann::json& object)
-{
-	if (!object.is_object())
-	{
-		throw Diagnostics::Error("Expected cook dependency paths.");
-	}
-	CookFiles files;
-	for (const auto& entry : object.items())
-	{
-		const auto path = std::filesystem::path(Strings::ToWide(entry.key()));
-		if (!path.is_absolute())
-		{
-			throw Diagnostics::Error("Cook dependency paths must be absolute.");
-		}
-		files.emplace(path, entry.value().get<CookFileState>());
-	}
-	return files;
-}
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(CookDependencies, tools, inputs, textureSources, products)
 
 std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path& path)
 {
 	try
 	{
 		const auto accepted = ObserveCookFile(path);
-		constexpr std::size_t maximumBytes = 32u * 1024u * 1024u;
-		const auto contents = Files::ReadFileText(path, maximumBytes);
-		const bool bUnchangedDuringRead = accepted.changed && ObserveCookFile(path) == accepted;
-		if (!bUnchangedDuringRead)
-		{
-			return std::nullopt;
-		}
-		const Json::InputAdmission admission(contents);
-		const auto data = nlohmann::json::parse(contents);
-		return CookDependencies{
-			.tools = DecodeFiles(data.at("tools")),
-			.inputs = DecodeFiles(data.at("inputs")),
-			.textureSources = DecodeFiles(data.at("textureSources")),
-			.products = DecodeFiles(data.at("products")),
-			.acceptedAt = accepted.changed
-		};
+		auto dependencies = nlohmann::json::parse(Files::ReadFileText(path)).get<CookDependencies>();
+		dependencies.acceptedAt = accepted.changed;
+		return ObserveCookFile(path) == accepted ? std::optional(std::move(dependencies)) : std::nullopt;
 	}
 	catch (const std::exception&)
 	{
@@ -220,11 +178,5 @@ void RecordCookOutputs(CookDependencies& dependencies, const Files::FileSetPubli
 
 void WriteCookDependencies(const std::filesystem::path& path, const CookDependencies& dependencies)
 {
-	const nlohmann::json data = {
-		{"tools", EncodeFiles(dependencies.tools)},
-		{"inputs", EncodeFiles(dependencies.inputs)},
-		{"textureSources", EncodeFiles(dependencies.textureSources)},
-		{"products", EncodeFiles(dependencies.products)}
-	};
-	Files::WriteFileTextAtomic(path, data.dump());
+	Files::WriteFileTextAtomic(path, nlohmann::json(dependencies).dump());
 }

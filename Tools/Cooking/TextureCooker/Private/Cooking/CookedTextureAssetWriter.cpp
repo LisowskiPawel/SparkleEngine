@@ -1,12 +1,9 @@
-#include "PCH.h"
 #include "Cooking/CookedTextureAssetWriter.h"
 #include "Textures/CookedTextureAsset.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
 
 #include <DirectXTex.h>
-
-#include <utility>
 
 void StageCookedTextureAsset(const DirectX::ScratchImage& texture, TextureMipPolicy policy, const std::filesystem::path& stagedOutputPath)
 {
@@ -21,7 +18,8 @@ void StageCookedTextureAsset(const DirectX::ScratchImage& texture, TextureMipPol
 		.format = static_cast<std::uint32_t>(metadata.format),
 		.formatIntent = static_cast<std::uint32_t>(intent),
 		.mipCount = static_cast<std::uint32_t>(levels),
-		.packedLayout = PackCookedTextureLayout(dimension, static_cast<std::uint16_t>(metadata.arraySize))};
+		.packedLayout = PackCookedTextureLayout(dimension, static_cast<std::uint16_t>(metadata.arraySize))
+	};
 
 	// The cooked layout places all mip records before the corresponding pixel payloads.
 	Files::BinaryFileWriter output(stagedOutputPath);
@@ -39,7 +37,8 @@ void StageCookedTextureAsset(const DirectX::ScratchImage& texture, TextureMipPol
 			.height = static_cast<std::uint32_t>(image->height),
 			.rowPitch = static_cast<std::uint32_t>(image->rowPitch),
 			.slicePitch = bytes,
-			.dataSize = bytes};
+			.dataSize = bytes
+		};
 		output.WriteValue(mip);
 	}
 	for (std::size_t index = 0; index < subresourceCount; ++index)

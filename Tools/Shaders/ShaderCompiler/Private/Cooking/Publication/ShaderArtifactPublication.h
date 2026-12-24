@@ -1,11 +1,10 @@
 #pragma once
 
-#include "Cooking/Planning/ShaderCookPipelinePlan.h"
-#include "Cooking/ShaderCookResult.h"
+#include <span>
 
-#include <filesystem>
-
+struct ShaderCompileResult;
+struct ShaderCookPlan;
 struct ShaderCookSettings;
-class ShaderCompileBatch;
 
-ShaderCookResult PublishShaderArtifacts(const ShaderCookPipelinePlan& plan, const ShaderCompileBatch& compileResults, const ShaderCookSettings& settings, const std::filesystem::path& outputDirectory);
+// Replaces the accepted map, library and dependency records together. Results follow the plan's jobs.
+void PublishShaderArtifacts(const ShaderCookPlan& plan, std::span<const ShaderCompileResult> results, const ShaderCookSettings& settings);

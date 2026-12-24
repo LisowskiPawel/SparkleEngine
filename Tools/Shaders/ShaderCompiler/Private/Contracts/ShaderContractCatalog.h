@@ -14,4 +14,7 @@ struct ShaderContract final
 	ShaderTypeId GetTypeId() const noexcept { return Registration.TypeId; }
 };
 
+// Validated registrations in shader type order.
 using ShaderContractCatalog = std::vector<ShaderContract>;
+
+ShaderContractCatalog BuildShaderContractCatalog();

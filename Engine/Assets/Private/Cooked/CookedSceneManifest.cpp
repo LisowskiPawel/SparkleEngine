@@ -16,8 +16,8 @@ namespace Assets
 {
 	template <typename T> struct ManifestArray final
 	{
-		std::uint32_t CookedSceneManifestHeader::*Count;
-		std::vector<T> CookedSceneManifest::*Records;
+		std::uint32_t CookedSceneManifestHeader::* Count;
+		std::vector<T> CookedSceneManifest::* Records;
 	};
 
 	// Payload order and header count associations are shared by measurement, reading and writing.
@@ -31,7 +31,8 @@ namespace Assets
 		ManifestArray{&CookedSceneManifestHeader::skeletonRefCount, &CookedSceneManifest::skeletonRefs},
 		ManifestArray{&CookedSceneManifestHeader::animationRefCount, &CookedSceneManifest::animationReferences},
 		ManifestArray{&CookedSceneManifestHeader::materialVariantCount, &CookedSceneManifest::materialVariants},
-		ManifestArray{&CookedSceneManifestHeader::materialVariantMappingCount, &CookedSceneManifest::materialVariantMappings}};
+		ManifestArray{&CookedSceneManifestHeader::materialVariantMappingCount, &CookedSceneManifest::materialVariantMappings}
+	};
 
 	std::optional<std::uint64_t> MeasureCookedSceneManifest(const CookedSceneManifestHeader& header) noexcept
 	{
@@ -40,12 +41,7 @@ namespace Assets
 			return std::nullopt;
 		}
 
-		return std::apply(
-			[&header]<typename... T>(ManifestArray<T>... arrays)
-			{
-				return (sizeof(header) + ... + (sizeof(T) * (header.*arrays.Count)));
-			},
-			kManifestArrays);
+		return std::apply([&header]<typename... T>(ManifestArray<T>... arrays) { return (sizeof(header) + ... + (sizeof(T) * (header.*arrays.Count))); }, kManifestArrays);
 	}
 
 	static CookedSceneManifest DecodeManifest(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget)
@@ -60,12 +56,7 @@ namespace Assets
 		budget.Reserve(reader.GetRemainingByteCount());
 		budget.ReserveArray<CookedAssetId>((std::max)(header.meshAssetReferenceCount, header.materialAssetReferenceCount));
 		CookedSceneManifest manifest;
-		std::apply(
-			[&]<typename... T>(ManifestArray<T>... arrays)
-			{
-				((manifest.*arrays.Records = reader.ReadArray<T>(header.*arrays.Count)), ...);
-			},
-			kManifestArrays);
+		std::apply([&]<typename... T>(ManifestArray<T>... arrays) { ((manifest.*arrays.Records = reader.ReadArray<T>(header.*arrays.Count)), ...); }, kManifestArrays);
 		ValidateCookedSceneManifest(manifest);
 		return manifest;
 	}
@@ -196,7 +187,7 @@ namespace Assets
 
 	static bool IsValidLight(const CookedSceneLightRecord& light)
 	{
-		const bool bValidIdentity = light.sourceNodeIndex != kInvalidCookedSceneLightSourceNodeIndex && Strings::IsNullTerminated(light.name);
+		const bool bValidIdentity = light.sourceNodeIndex != kInvalidCookedSceneSourceNodeIndex && Strings::IsNullTerminated(light.name);
 		const bool bValidProperties = (light.flags & ~kCookedSceneLightVisible) == 0u && light.kind < SceneLightKind::Unknown;
 		return bValidIdentity && bValidProperties;
 	}

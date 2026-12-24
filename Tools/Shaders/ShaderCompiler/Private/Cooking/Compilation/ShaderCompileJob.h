@@ -1,29 +1,44 @@
 #pragma once
 
-#include "Compiler/ShaderCompileRequest.h"
 #include "Compiler/Output/ShaderReflection.h"
-#include "Compiler/Output/ShaderDebugArtifactSet.h"
+#include "Contracts/ShaderContractCatalog.h"
+#include "RHI/Public/Shaders/ShaderTarget.h"
 
+#include <cstdint>
+#include <string>
 #include <vector>
 
-using ShaderCompileInputHash = std::uint64_t;
-
 struct PreparedShaderSource;
+struct ShaderCookSettings;
 
+// DXIL keeps its authored registers. SPIR-V descriptors move to one binding number per declared identity.
+struct ShaderDescriptorBinding final
+{
+	std::string Name;
+	std::uint32_t Binding = 0;
+};
+
+// A job borrows its shader contract, cook settings and prepared source from the cook plan.
 struct ShaderCompileJob final
 {
-	bool HasSameCompilerInput(const ShaderCompileJob& other) const noexcept;
-
-	ShaderCompileRequest Request;
+	const ShaderContract& Shader;
+	const ShaderCookSettings& Settings;
 	const PreparedShaderSource& Source;
-	std::uint64_t BackendVersion = 0;
-	std::uint64_t RequestHash = 0;
-	ShaderCompileInputHash InputHash = 0;
+	ShaderTarget Target;
+	std::vector<ShaderDescriptorBinding> DescriptorBindings;
+	std::uint64_t InputHash = 0;
 };
 
 struct ShaderCompileResult final
 {
 	std::vector<std::uint8_t> Bytecode;
 	ShaderReflection Reflection;
-	ShaderDebugArtifactSet DebugArtifacts;
+
+	// Debug cooks also keep the evidence exported beside the runtime shaders.
+	std::vector<std::uint8_t> Symbols;
+	std::string SymbolName;
+	std::string Disassembly;
+	std::string CompilerOutput;
 };
+
+std::string DescribeShaderCompileJob(const ShaderCompileJob& job);

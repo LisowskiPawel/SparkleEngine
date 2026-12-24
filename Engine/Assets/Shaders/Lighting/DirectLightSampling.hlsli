@@ -1,5 +1,4 @@
-#ifndef SPARKLE_DIRECT_LIGHT_SAMPLING_HLSLI
-#define SPARKLE_DIRECT_LIGHT_SAMPLING_HLSLI
+#pragma once
 
 #include "/Engine/Resources/LightGpuData.hlsli"
 #include "/Engine/Resources/SceneLightingUniformData.hlsli"
@@ -60,23 +59,6 @@ namespace DirectLightSampling
 		return light;
 	}
 
-	bool CastsShadow(LightId light)
-	{
-		switch (light.Type)
-		{
-			case LightSampling::LightTypeDirectional:
-				return DirectionalLights[light.Index].CastShadow != 0u;
-			case LightSampling::LightTypePoint:
-				return PointLights[light.Index].CastShadow != 0u;
-			case LightSampling::LightTypeSpot:
-				return SpotLights[light.Index].CastShadow != 0u;
-			case LightSampling::LightTypeRect:
-				return RectLights[light.Index].CastShadow != 0u;
-			default:
-				return false;
-		}
-	}
-
 	LightSampling::DirectLightSample SampleDirectLight(LightId light, float3 positionWorld, float2 shapeSample)
 	{
 		switch (light.Type)
@@ -94,5 +76,3 @@ namespace DirectLightSampling
 		}
 	}
 }
-
-#endif

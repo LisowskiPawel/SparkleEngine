@@ -4,17 +4,7 @@
 
 #include <algorithm>
 #include <format>
-#include <limits>
 #include <utility>
-
-std::string_view ResolveImportedSceneName(const char* preferred, const char* fallback)
-{
-	if (preferred && *preferred)
-	{
-		return preferred;
-	}
-	return fallback ? std::string_view(fallback) : std::string_view{};
-}
 
 void WriteImportedSceneName(std::span<char> destination, std::string_view name, std::string_view kind, std::size_t index)
 {
@@ -26,23 +16,21 @@ void WriteImportedSceneName(std::span<char> destination, std::string_view name, 
 	destination[name.size()] = '\0';
 }
 
+// The cooked mesh writer and manifest reject streams and record counts beyond their 32-bit index range.
 ImportedMeshPrimitiveIndex ImportedScene::AppendMeshPrimitive(ImportedMeshGeometry geometry, std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex)
 {
-	const auto index = meshPrimitives.size();
-	if (index >= kInvalidImportedMeshPrimitiveIndex)
-	{
-		throw Diagnostics::Error("Imported scene exceeds its mesh primitive index capacity.");
-	}
 	meshPrimitives.emplace_back(std::move(geometry), sourceMeshIndex, sourcePrimitiveIndex);
-	return static_cast<ImportedMeshPrimitiveIndex>(index);
+	return static_cast<ImportedMeshPrimitiveIndex>(meshPrimitives.size() - 1);
 }
 
 ImportedMeshPrimitiveIndex ImportedScene::FindMeshPrimitive(std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex) const noexcept
 {
 	const auto found = std::ranges::find_if(
-	    meshPrimitives,
-	    [sourceMeshIndex, sourcePrimitiveIndex](const ImportedMeshPrimitive& primitive)
-	    { return primitive.sourceMeshIndex == sourceMeshIndex && primitive.sourcePrimitiveIndex == sourcePrimitiveIndex; });
+		meshPrimitives,
+		[sourceMeshIndex, sourcePrimitiveIndex](const ImportedMeshPrimitive& primitive)
+		{
+			return primitive.sourceMeshIndex == sourceMeshIndex && primitive.sourcePrimitiveIndex == sourcePrimitiveIndex;
+		});
 	return found == meshPrimitives.end() ? kInvalidImportedMeshPrimitiveIndex : static_cast<ImportedMeshPrimitiveIndex>(found - meshPrimitives.begin());
 }
 
@@ -64,7 +52,7 @@ std::pair<ImportedSkeletonIndex, std::uint32_t> ImportedScene::FindSkeletonJoint
 		}
 	}
 
-	return {(std::numeric_limits<std::uint32_t>::max)(), (std::numeric_limits<std::uint32_t>::max)()};
+	return {kInvalidImportedSkeletonIndex, 0};
 }
 
 bool ImportedScene::HasSupportedContent() const noexcept

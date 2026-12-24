@@ -1,82 +1,105 @@
 #include "Cooking/Compilation/Dxc/DxcArguments.h"
 
-#include "Compiler/ShaderCompileProfile.h"
-#include "Cooking/Compilation/Dxc/DxcProducer.h"
 #include "Cooking/Compilation/ShaderCompileJob.h"
+#include "Cooking/ShaderCookSettings.h"
 
-std::vector<std::string> BuildDxcArguments(const DxcProducer& producer)
+#include <format>
+#include <iterator>
+
+struct DxcTarget final
 {
-	const ShaderCompileRequest& request = producer.Job.Request;
-	const auto& shader = request.Shader.Registration;
-	const bool bDxil = IsDxilTarget(request.Target);
-	const bool bLibrary = IsRayTracingShaderStage(shader.Stage);
-	std::vector<std::string>
-	    arguments{"-nologo", "-Fo", producer.Code.string(), "-T", BuildShaderTargetProfile(request), "-E", std::string(shader.EntryPoint), request.Settings.bEnableOptimizations ? "-O3" : "-Od"};
-	if (!bDxil)
-	{
-		arguments.emplace_back("-spirv");
-		arguments.push_back(std::string("-fspv-target-env=vulkan") + GetShaderNativeTarget(request.Target).VulkanEnvironment);
-	}
+	const char* ShaderModel;
+	const char* VulkanEnvironment;
+};
 
-	arguments.insert(arguments.end(), {"-HV", "2021", "-Ges", "-all_resources_bound"});
-	if (request.Settings.bTreatWarningsAsErrors)
+static const DxcTarget& GetDxcTarget(ShaderTarget target) noexcept
+{
+	static constexpr DxcTarget targets[] = {
+		{"6_0", nullptr},
+		{"6_1", nullptr},
+		{"6_2", nullptr},
+		{"6_3", nullptr},
+		{"6_4", nullptr},
+		{"6_5", nullptr},
+		{"6_6", nullptr},
+		{"6_7", nullptr},
+		{"6_6", "vulkan1.1spirv1.4"},
+		{"6_6", "vulkan1.2"},
+		{"6_6", "vulkan1.3"}
+	};
+	static_assert(std::size(targets) == static_cast<std::uint16_t>(ShaderTarget::SpirV16) + 1);
+	return targets[static_cast<std::uint16_t>(target)];
+}
+
+static void AppendDxilArguments(const ShaderCookSettings& settings, bool bLibrary, std::vector<std::string>& arguments)
+{
+	if (bLibrary)
+	{
+		arguments.insert(arguments.end(), {"-auto-binding-space", "0"});
+	}
+	arguments.emplace_back("-Qstrip_reflect");
+	if (settings.bStripDebugInfo)
+	{
+		arguments.emplace_back("-Qstrip_debug");
+	}
+}
+
+static void AppendSpirVArguments(ShaderFeatureFlags features, bool bLibrary, const char* environment, std::vector<std::string>& arguments)
+{
+	arguments.insert(arguments.end(), {"-spirv", std::format("-fspv-target-env={}", environment), "-fvk-use-dx-layout", "-fspv-use-unknown-image-format"});
+	if (HasShaderFeature(features, ShaderFeatureFlags::UsesInlineRayQuery))
+	{
+		arguments.emplace_back("-fspv-extension=SPV_KHR_ray_query");
+	}
+	const bool bAccelerationStructure = HasShaderFeature(features, ShaderFeatureFlags::UsesAccelerationStructure);
+	if (bLibrary || bAccelerationStructure)
+	{
+		arguments.emplace_back("-fspv-extension=SPV_KHR_ray_tracing");
+	}
+	if (HasShaderFeature(features, ShaderFeatureFlags::UsesDescriptorIndexing))
+	{
+		arguments.emplace_back("-fspv-extension=SPV_EXT_descriptor_indexing");
+	}
+}
+
+std::vector<std::string> BuildDxcArguments(const ShaderCompileJob& job)
+{
+	const auto& shader = job.Shader.Registration;
+	const auto& settings = job.Settings;
+	const DxcTarget& target = GetDxcTarget(job.Target);
+	const bool bLibrary = IsRayTracingShaderStage(shader.Stage);
+	const bool bDxil = IsDxilTarget(job.Target);
+	const std::string entryPoint(shader.EntryPoint);
+	std::vector<std::string> arguments{
+		"-T",
+		std::format("{}_{}", bLibrary ? "lib" : GetShaderStagePrefix(shader.Stage), target.ShaderModel),
+		"-E",
+		entryPoint,
+		settings.bEnableOptimizations ? "-O3" : "-Od",
+		"-HV",
+		"2021",
+		"-Ges",
+		"-all_resources_bound"
+	};
+	if (settings.bTreatWarningsAsErrors)
 	{
 		arguments.emplace_back("-WX");
 	}
 	if (bLibrary)
 	{
-		arguments.emplace_back("-exports");
-		arguments.emplace_back(shader.EntryPoint);
-		if (bDxil)
-		{
-			arguments.insert(arguments.end(), {"-auto-binding-space", "0"});
-		}
+		arguments.insert(arguments.end(), {"-exports", entryPoint});
 	}
 	if (bDxil)
 	{
-		arguments.emplace_back("-Qstrip_reflect");
-		if (request.Settings.bStripDebugInfo)
-		{
-			arguments.emplace_back("-Qstrip_debug");
-		}
-		arguments.emplace_back("-Fre");
-		arguments.push_back(producer.Reflection.generic_string());
+		AppendDxilArguments(settings, bLibrary, arguments);
 	}
 	else
 	{
-		if constexpr (bSpirVUseDirectXBufferLayout)
-		{
-			arguments.emplace_back("-fvk-use-dx-layout");
-		}
-		if constexpr (bSpirVUseUnknownStorageImageFormat)
-		{
-			arguments.emplace_back("-fspv-use-unknown-image-format");
-		}
-		if (HasShaderFeature(request.CompilerFeatures, ShaderFeatureFlags::UsesInlineRayQuery))
-		{
-			arguments.emplace_back("-fspv-extension=SPV_KHR_ray_query");
-		}
-		const bool bAccelerationStructure = HasShaderFeature(request.CompilerFeatures, ShaderFeatureFlags::UsesAccelerationStructure);
-		if (bLibrary || bAccelerationStructure)
-		{
-			arguments.emplace_back("-fspv-extension=SPV_KHR_ray_tracing");
-		}
-		if (HasShaderFeature(request.CompilerFeatures, ShaderFeatureFlags::UsesDescriptorIndexing))
-		{
-			arguments.emplace_back("-fspv-extension=SPV_EXT_descriptor_indexing");
-		}
+		AppendSpirVArguments(shader.Features, bLibrary, target.VulkanEnvironment, arguments);
 	}
-	if (request.Settings.bEnableDebugInfo)
+	if (settings.bEnableDebugInfo)
 	{
-		arguments.emplace_back("-Zi");
-		arguments.emplace_back(bDxil ? "-Qsource_in_debug_module" : "-fspv-debug=vulkan-with-source");
-		if (bDxil)
-		{
-			arguments.emplace_back("-Fd");
-			arguments.push_back(producer.Code.parent_path().generic_string() + "/");
-		}
+		arguments.insert(arguments.end(), {"-Zi", bDxil ? "-Qsource_in_debug_module" : "-fspv-debug=vulkan-with-source"});
 	}
-	// Keep the relative source name previously supplied to DXC so embedded debug paths stay stable.
-	arguments.push_back(R"(.\.\)" + producer.Input.generic_string());
 	return arguments;
 }

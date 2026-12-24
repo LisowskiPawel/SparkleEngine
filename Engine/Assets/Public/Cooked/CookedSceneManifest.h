@@ -35,8 +35,6 @@ namespace Assets
 		std::uint32_t reserved = 0;
 	};
 
-	using CookedSceneMaterialAssetRef = CookedAssetId;
-
 	struct CookedSceneInstanceRecord
 	{
 		std::uint64_t sourceInstanceId = 0;
@@ -79,7 +77,6 @@ namespace Assets
 	};
 
 	inline constexpr std::uint32_t kCookedSceneLightNameCapacity = 64;
-	inline constexpr std::uint32_t kInvalidCookedSceneLightSourceNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
 	inline constexpr std::uint32_t kCookedSceneLightVisible = 1u;
 
 	struct CookedSceneLightRecord
@@ -101,11 +98,9 @@ namespace Assets
 		DirectX::XMFLOAT3 tangent = {1.0f, 0.0f, 0.0f};
 		float width = 1.0f;
 		float height = 1.0f;
-		std::uint32_t sourceNodeIndex = kInvalidCookedSceneLightSourceNodeIndex;
+		std::uint32_t sourceNodeIndex = kInvalidCookedSceneSourceNodeIndex;
 		std::uint32_t flags = 0;
 	};
-
-	using CookedSceneSkeletonRef = CookedAssetId;
 
 	struct CookedAnimationReference
 	{
@@ -145,12 +140,12 @@ namespace Assets
 	struct CookedSceneManifest final
 	{
 		std::vector<CookedSceneMeshAssetRef> meshAssetReferences;
-		std::vector<CookedSceneMaterialAssetRef> materialAssetReferences;
+		std::vector<CookedAssetId> materialAssetReferences;
 		std::vector<CookedSceneInstanceRecord> instances;
 		std::vector<CookedSceneInstanceGroupRecord> instanceGroups;
 		std::vector<CookedSceneCameraRecord> cameras;
 		std::vector<CookedSceneLightRecord> lights;
-		std::vector<CookedSceneSkeletonRef> skeletonRefs;
+		std::vector<CookedAssetId> skeletonRefs;
 		std::vector<CookedAnimationReference> animationReferences;
 		std::vector<CookedSceneMaterialVariantRecord> materialVariants;
 		std::vector<CookedSceneMaterialVariantMappingRecord> materialVariantMappings;
