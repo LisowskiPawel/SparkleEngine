@@ -44,33 +44,6 @@ struct SPARKLE_RENDERER_API RenderViewSelectionToken
 	explicit operator bool() const noexcept;
 };
 
-struct SPARKLE_RENDERER_API ViewportCaptureRequest
-{
-	// Zero accepts the currently published frame. A non-zero value rejects a
-	// capture if the requested render product has already advanced.
-	std::uint64_t ExpectedFrameId = 0;
-};
-
-struct SPARKLE_RENDERER_API ViewportCaptureId
-{
-	std::uint64_t Value = 0;
-
-	explicit operator bool() const noexcept;
-};
-
-enum class ViewportCaptureAdmissionStatus : std::uint8_t
-{
-	Accepted,
-	Full,
-	Closed,
-};
-
-struct SPARKLE_RENDERER_API ViewportCaptureAdmission
-{
-	ViewportCaptureAdmissionStatus Status = ViewportCaptureAdmissionStatus::Closed;
-	ViewportCaptureId Id;
-};
-
 struct SPARKLE_RENDERER_API ViewportRenderRequest
 {
 	std::uint64_t ViewportId = 0;

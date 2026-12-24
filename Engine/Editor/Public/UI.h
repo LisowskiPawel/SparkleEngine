@@ -18,15 +18,13 @@
 #include <functional>
 #include <memory>
 
-class Timer;
 class InputSystem;
 class LevelSession;
 class Window;
 
 struct EditorHostServices final
 {
-	Timer& GameTimer;
-	LevelSession* Levels = nullptr;
+	LevelSession& Levels;
 	std::function<WorldReadView()> AcquireWorldReadView;
 	std::function<WorldEditResult(WorldEditPayload, std::uint64_t)> SubmitWorldEdit;
 	std::function<void(EngineRenderingSettingsState)> SubmitRenderingSettings;
@@ -37,6 +35,13 @@ struct EditorHostServices final
 	EditorExternalCaptureCommands ExternalCapture;
 	Window& HostWindow;
 	InputSystem& Input;
+};
+
+struct EditorFrame final
+{
+	UiRenderPacket Ui;
+	ViewportRenderRequest Viewport;
+	bool bCaptureViewport = false;
 };
 
 class SPARKLE_EDITOR_API UI final
@@ -51,15 +56,10 @@ public:
 	UI(UI&&) = delete;
 	UI& operator=(UI&&) = delete;
 
-	const ViewportRenderRequest& GetViewportRenderRequest() const noexcept;
 	RenderViewCameraData UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds);
-	void SetViewportPresentation(const ViewportPresentationSnapshot& presentation) noexcept;
 	void AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole = false);
 	bool ConsumeShaderReloadRequest() noexcept;
-	bool ConsumeViewportCaptureRequest() noexcept;
-	UiRenderPacket ConsumeRenderPacket();
-
-	void Update();
+	EditorFrame BuildFrame(const ViewportPresentationSnapshot& presentation);
 
 private:
 	class Implementation;

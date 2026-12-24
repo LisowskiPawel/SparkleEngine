@@ -1,10 +1,10 @@
 #include "Vulkan/Device/VulkanCapabilities.h"
 
 #include "Vulkan/Device/VulkanRhi.h"
-#include "Vulkan/Device/VulkanExternalFeatureInteropCapabilities.h"
 #include "Vulkan/SwapChain/VulkanSwapChain.h"
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Shaders/ShaderTarget.h"
+
 static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) noexcept
 {
 	RhiFormatSupport support{.Format = format};
@@ -32,7 +32,7 @@ static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) n
 	return support;
 }
 
-RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain, bool bHasCommandRecordingContext) noexcept
+RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain) noexcept
 {
 	VkPhysicalDeviceProperties properties{};
 	vkGetPhysicalDeviceProperties(rhi.GetPhysicalDevice(), &properties);
@@ -41,17 +41,11 @@ RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapCha
 	capabilities.BackendApi = ERhiBackendApi::Vulkan;
 	capabilities.RuntimeShaderBinaryFormat = ShaderBinaryFormat::SpirV;
 
-	capabilities.BindingLimits = RhiBindingLimits{
-	    .MaxShaderResourceDescriptors = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages + properties.limits.maxDescriptorSetUniformBuffers
-	        + properties.limits.maxDescriptorSetStorageBuffers,
-	    .MaxSamplerDescriptors = properties.limits.maxDescriptorSetSamplers,
-	    .MaxDescriptorTableEntries = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages,
-	};
+	capabilities.MaxDescriptorTableEntries = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages;
 
 	capabilities.DescriptorIndexing = RhiDescriptorIndexingCapabilities{
-		.bNonUniformSampledImages = rhi.GetFeatureStatus().bNonUniformSampledImagesEnabled,
-		.bSupportsPartiallyBoundDescriptorArrays = rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays
-	};
+	    .bNonUniformSampledImages = rhi.GetFeatureStatus().bNonUniformSampledImagesEnabled,
+	    .bSupportsPartiallyBoundDescriptorArrays = rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays};
 
 	capabilities.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight();
 
@@ -66,6 +60,7 @@ RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapCha
 	capabilities.Queues.Set(ERhiQueueType::Graphics, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Compute, bHasComputeQueue, bHasComputeQueue && rhi.HasIndependentQueue(ERhiQueueType::Compute));
 	capabilities.Queues.Set(ERhiQueueType::Copy, bHasCopyQueue, bHasCopyQueue && rhi.HasIndependentQueue(ERhiQueueType::Copy));
-	capabilities.ExternalFeatureInterop = BuildVulkanExternalFeatureInteropCapabilities(&rhi, bHasCommandRecordingContext);
+	const VulkanAdapterInfo& adapter = rhi.GetAdapterInfo();
+	capabilities.Adapter = {.Name = adapter.Name, .DriverDescription = adapter.Driver, .VendorId = adapter.VendorId, .DeviceId = adapter.DeviceId};
 	return capabilities;
 }

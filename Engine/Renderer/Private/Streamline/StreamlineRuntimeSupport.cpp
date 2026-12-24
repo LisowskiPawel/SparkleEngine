@@ -102,7 +102,7 @@ public:
 			return false;
 		}
 
-		return QueryFeature(feature, capabilities.ExternalFeatureInterop.Adapter);
+		return QueryFeature(feature, capabilities.Adapter);
 	}
 
 	static void SetApplicationFrameMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept { SetFrameMarker(marker, frameId, nullptr); }
@@ -274,14 +274,8 @@ private:
 
 	static bool ValidateBackend(const RhiCapabilities& capabilities, RhiNativeDeviceQueueInterop nativeInterop) noexcept
 	{
-		const RhiExternalFeatureInteropCapabilities& interop = capabilities.ExternalFeatureInterop;
-
-		const bool bCommonInteropGraphicsQueue = interop.bExposesNativeDevice && interop.bExposesNativeGraphicsQueue;
-		const bool bCommonInteropCommandList = bCommonInteropGraphicsQueue && (interop.bExposesNativeGraphicsCommandList);
-		const bool bCommonInteropNativeResources = bCommonInteropCommandList && (interop.bExposesNativeResources);
-		const bool bCommonInterop = bCommonInteropNativeResources && (interop.bSupportsExternalProviderEvaluation);
-
-		return capabilities.BackendApi == ERhiBackendApi::D3D12 && bCommonInterop && nativeInterop && HasAdapterLuid(interop.Adapter);
+		const bool bD3D12Interop = capabilities.BackendApi == ERhiBackendApi::D3D12 && nativeInterop;
+		return bD3D12Interop && HasAdapterLuid(capabilities.Adapter);
 	}
 
 	inline static std::mutex s_mutex;

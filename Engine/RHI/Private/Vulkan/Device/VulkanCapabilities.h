@@ -5,4 +5,4 @@
 class VulkanRhi;
 class VulkanSwapChain;
 
-RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain, bool bHasCommandRecordingContext) noexcept;
+RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain) noexcept;

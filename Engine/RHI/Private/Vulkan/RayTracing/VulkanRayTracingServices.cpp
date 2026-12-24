@@ -24,9 +24,9 @@ VkAccelerationStructureTypeKHR VulkanRayTracingServices::ToVkAccelerationStructu
 }
 
 VulkanRayTracingServices::VulkanRayTracingServices(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
-	m_rhi(&rhi),
-	m_memoryAllocator(&memoryAllocator),
-	m_tlasServices(rhi, memoryAllocator)
+    m_rhi(&rhi),
+    m_memoryAllocator(&memoryAllocator),
+    m_tlasServices(rhi, memoryAllocator)
 {
 }
 
@@ -58,10 +58,9 @@ RhiRayTracingAccelerationStructurePrebuildInfo VulkanRayTracingServices::GetBott
 	m_rhi->GetRayTracingFunctions().GetAccelerationStructureBuildSizes(m_rhi->GetDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &primitiveCount, &nativeInfo);
 
 	return RhiRayTracingAccelerationStructurePrebuildInfo{
-		.ResultDataMaxSizeInBytes = nativeInfo.accelerationStructureSize,
-		.ScratchDataSizeInBytes = nativeInfo.buildScratchSize,
-		.UpdateScratchDataSizeInBytes = nativeInfo.updateScratchSize
-	};
+	    .ResultDataMaxSizeInBytes = nativeInfo.accelerationStructureSize,
+	    .ScratchDataSizeInBytes = nativeInfo.buildScratchSize,
+	    .UpdateScratchDataSizeInBytes = nativeInfo.updateScratchSize};
 }
 
 RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingScratchBuffer(std::uint64_t sizeInBytes, std::wstring_view debugName)
@@ -80,11 +79,11 @@ RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingScratchBuffer(s
 	const VkBufferCreateInfo bufferCreateInfo = VulkanTypeConversions::BuildBufferCreateInfo(desc, VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 
 	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator->CreateBuffer(
-		bufferCreateInfo,
-		RhiMemoryCategory::RayTracing,
-		RhiMemoryResidencyClass::DeviceLocal,
-		debugName.empty() ? L"RayTracingScratch" : debugName,
-		scratchAlignment);
+	    bufferCreateInfo,
+	    RhiMemoryCategory::RayTracing,
+	    RhiMemoryResidencyClass::DeviceLocal,
+	    debugName.empty() ? L"RayTracingScratch" : debugName,
+	    scratchAlignment);
 
 	return record != nullptr ? MakeVulkanOwnedResourceHandle(std::move(record)) : RhiOwnedResourceHandle{};
 }
@@ -105,15 +104,15 @@ RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingAccelerationStr
 	const RhiBufferResourceDesc desc{.SizeInBytes = sizeInBytes, .bAllowUnorderedAccess = true};
 
 	const VkBufferCreateInfo bufferCreateInfo = VulkanTypeConversions::BuildBufferCreateInfo(
-		desc,
-		VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+	    desc,
+	    VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 
 	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator->CreateBuffer(
-		bufferCreateInfo,
-		RhiMemoryCategory::RayTracing,
-		RhiMemoryResidencyClass::DeviceLocal,
-		debugName.empty() ? L"RayTracingAccelerationStructure" : debugName,
-		asAlignment);
+	    bufferCreateInfo,
+	    RhiMemoryCategory::RayTracing,
+	    RhiMemoryResidencyClass::DeviceLocal,
+	    debugName.empty() ? L"RayTracingAccelerationStructure" : debugName,
+	    asAlignment);
 
 	if (record == nullptr || record->Native.Buffer == VK_NULL_HANDLE)
 	{
@@ -121,15 +120,14 @@ RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingAccelerationStr
 	}
 
 	const VkAccelerationStructureCreateInfoKHR createInfo{
-		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR,
-		.pNext = nullptr,
-		.createFlags = 0,
-		.buffer = record->Native.Buffer,
-		.offset = 0,
-		.size = sizeInBytes,
-		.type = nativeType,
-		.deviceAddress = 0
-	};
+	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR,
+	    .pNext = nullptr,
+	    .createFlags = 0,
+	    .buffer = record->Native.Buffer,
+	    .offset = 0,
+	    .size = sizeInBytes,
+	    .type = nativeType,
+	    .deviceAddress = 0};
 
 	const auto& functions = m_rhi->GetRayTracingFunctions();
 	VkAccelerationStructureKHR accelerationStructure = VK_NULL_HANDLE;
@@ -143,14 +141,13 @@ RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingAccelerationStr
 	record->Native.AccelerationStructureType = nativeType;
 
 	const VkAccelerationStructureDeviceAddressInfoKHR addressInfo{
-		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR,
-		.pNext = nullptr,
-		.accelerationStructure = accelerationStructure
-	};
+	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR,
+	    .pNext = nullptr,
+	    .accelerationStructure = accelerationStructure};
 
-	record->Native.DeviceAddress = functions.GetAccelerationStructureDeviceAddress(m_rhi->GetDevice(), &addressInfo);
+	record->Native.AccelerationStructureAddress = functions.GetAccelerationStructureDeviceAddress(m_rhi->GetDevice(), &addressInfo);
 	SetVulkanAllocationRecordDebugName(*record, debugName.empty() ? L"RayTracingAccelerationStructure" : debugName);
-	return record->Native.DeviceAddress != 0 ? MakeVulkanOwnedResourceHandle(std::move(record)) : RhiOwnedResourceHandle{};
+	return record->Native.AccelerationStructureAddress != 0 ? MakeVulkanOwnedResourceHandle(std::move(record)) : RhiOwnedResourceHandle{};
 }
 
 std::unique_ptr<RayTracingShaderTable> VulkanRayTracingServices::CreateRayTracingShaderTable(const RayTracingShaderTableDesc& desc)

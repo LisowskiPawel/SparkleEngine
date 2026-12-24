@@ -9,15 +9,13 @@ namespace ToneMapping
 	static const uint ToneMapperAcesApprox = 1u;
 	static const uint ToneMapperAcesFilmic = 2u;
 
-	float3 Reinhard(float3 color)
+	float3 Reinhard(float3 positiveColor)
 	{
-		const float3 positiveColor = CommonColor::ClampPositive(color);
 		return positiveColor / (positiveColor + 1.0f.xxx);
 	}
 
-	float3 AcesApprox(float3 color)
+	float3 AcesApprox(float3 x)
 	{
-		const float3 x = CommonColor::ClampPositive(color);
 		const float a = 2.51f;
 		const float b = 0.03f;
 		const float c = 2.43f;
@@ -35,12 +33,11 @@ namespace ToneMapping
 		return a / max(b, 1.0e-6f.xxx);
 	}
 
-	float3 AcesFilmic(float3 color)
+	float3 AcesFilmic(float3 positiveColor)
 	{
 		const float3x3 acesInputMatrix = float3x3(0.59719f, 0.35458f, 0.04823f, 0.07600f, 0.90834f, 0.01566f, 0.02840f, 0.13383f, 0.83777f);
 		const float3x3 acesOutputMatrix = float3x3(1.60475f, -0.53108f, -0.07367f, -0.10208f, 1.10813f, -0.00605f, -0.00327f, -0.07276f, 1.07602f);
 
-		const float3 positiveColor = CommonColor::ClampPositive(color);
 		float3 fittedColor = mul(acesInputMatrix, positiveColor);
 		fittedColor = RrtAndOdtFit(fittedColor);
 		fittedColor = mul(acesOutputMatrix, fittedColor);
@@ -49,16 +46,17 @@ namespace ToneMapping
 
 	float3 ApplyToneMapper(float3 color, uint toneMapper)
 	{
+		const float3 positiveColor = CommonColor::ClampPositive(color);
 		if (toneMapper == ToneMapperReinhard)
 		{
-			return Reinhard(color);
+			return Reinhard(positiveColor);
 		}
 		if (toneMapper == ToneMapperAcesFilmic)
 		{
-			return AcesFilmic(color);
+			return AcesFilmic(positiveColor);
 		}
 
-		return AcesApprox(color);
+		return AcesApprox(positiveColor);
 	}
 }
 

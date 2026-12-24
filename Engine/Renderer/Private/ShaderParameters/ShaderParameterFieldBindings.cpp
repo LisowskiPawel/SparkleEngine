@@ -1,29 +1,26 @@
 #include "ShaderParameters/ShaderParameterFields.h"
 
-ShaderTexture2DSRV::ShaderTexture2DSRV() = default;
-ShaderAccelerationStructure::ShaderAccelerationStructure() = default;
-
-bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, FrameGraphTextureHandle field)
 {
-	return parameterSet.SetResource(index, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::Texture);
+	return parameterSet.SetResource(index, field.GetResourceHandle(), ShaderParameterResourceDomain::Texture);
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, FrameGraphBufferHandle field)
 {
-	return parameterSet.SetResource(index, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::Buffer);
+	return parameterSet.SetResource(index, field.GetResourceHandle(), ShaderParameterResourceDomain::Buffer);
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderTexture2DSRV& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, FrameGraphAccelerationStructureHandle field)
 {
-	return parameterSet.SetShaderResourceView(index, field.GetDescriptorTable());
+	return parameterSet.SetResource(index, field.GetResourceHandle(), ShaderParameterResourceDomain::AccelerationStructure);
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderBufferDescriptorSRV& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, RhiDescriptorTableBinding field)
 {
-	return parameterSet.SetShaderResourceView(index, field.GetView());
+	return parameterSet.SetShaderResourceView(index, field);
 }
 
-bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderAccelerationStructure& field)
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, RhiGpuDescriptorHandle field)
 {
-	return parameterSet.SetResource(index, field.GetHandle().GetResourceHandle(), ShaderParameterResourceDomain::AccelerationStructure);
+	return parameterSet.SetShaderResourceView(index, field);
 }

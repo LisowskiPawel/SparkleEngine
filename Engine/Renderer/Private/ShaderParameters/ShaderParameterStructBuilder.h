@@ -2,6 +2,7 @@
 
 #include "../../../RHI/Public/ShaderParameters/PassParameterLayout.h"
 #include "ShaderParameterFields.h"
+#include "RHI/Public/Shaders/Authoring/ShaderParameterStruct.h"
 
 #include <cassert>
 #include <stdexcept>
@@ -11,7 +12,6 @@
 #include <algorithm>
 #include <functional>
 #include <string>
-#include <type_traits>
 #include <vector>
 #include <span>
 #include <cstring>
@@ -99,25 +99,19 @@ public:
 
 	const std::vector<ShaderParameterStructBinding<TParameters>>& GetBindings() const noexcept { return m_bindings; }
 
-	bool Commit(const TParameters& parameters, PassParameterSet& parameterSet, std::vector<std::byte>& storage) const
+	void Commit(const TParameters& parameters, PassParameterSet& parameterSet, std::vector<std::byte>& storage) const
 	{
 		storage.resize(m_valueBytes);
 		std::span remaining(storage);
 		parameterSet.ClearBindings();
 
-		bool bSucceeded = true;
 		for (std::size_t index = 0; index < m_bindings.size(); ++index)
 		{
 			const auto& binding = m_bindings[index];
 			const auto values = remaining.first(binding.ValueBytes);
 			remaining = remaining.subspan(values.size());
-			if (!binding.Bind(parameterSet, static_cast<std::uint32_t>(index), parameters, values))
-			{
-				bSucceeded = false;
-			}
+			binding.Bind(parameterSet, static_cast<std::uint32_t>(index), parameters, values);
 		}
-
-		return bSucceeded && parameterSet.HasAllRequiredBindings();
 	}
 
 private:
@@ -134,9 +128,25 @@ public:
 	{
 	}
 
-	template <typename TField> std::uint32_t Add(const char* name, TField TParameters::* member, ShaderStageVisibility visibility)
+	template <typename TField> void Add(const char* name, TField TParameters::* member, ShaderStageVisibility visibility)
 	{
-		return AddField<typename TField::Semantic>(name, member, visibility);
+		const auto& fields = TParameters::GetShaderParameterStructDescriptor().Fields;
+		const auto field = std::ranges::find_if(fields, [name](const auto& descriptor) { return descriptor.Parameter.Name == name; });
+		if (field == fields.end())
+		{
+			throw std::logic_error("Shader binding has no matching parameter descriptor.");
+		}
+
+		PassParameterDesc parameter = field->Parameter;
+		parameter.Visibility = visibility;
+		const auto index = m_layout.AddParameter(std::move(parameter));
+		if (index != m_bindings.size())
+		{
+			throw std::logic_error("Shader parameter was registered more than once.");
+		}
+
+		m_bindings.push_back(
+		    {.Bind = [member](PassParameterSet& parameters, std::uint32_t slot, const TParameters& fields, std::span<std::byte>) { return BindParameterField(parameters, slot, fields.*member); }});
 	}
 
 	template <typename TNestedParameters> void Include(TNestedParameters TParameters::* member, ShaderStageVisibility visibility = ShaderStageVisibility::None)
@@ -233,23 +243,6 @@ public:
 	}
 
 private:
-	template <typename TExpectedSemantic, typename TField> std::uint32_t AddField(const char* name, TField TParameters::* member, ShaderStageVisibility visibility)
-	{
-		using ActualSemantic = typename TField::Semantic;
-		static_assert(std::is_same_v<ActualSemantic, TExpectedSemantic>, "Builder registration method does not match the shader parameter field type.");
-
-		const auto bindingIndex = m_layout.Add<ActualSemantic>(name, visibility, TField::FieldArrayCount);
-		if (bindingIndex != m_bindings.size())
-		{
-			throw std::logic_error("Shader parameter was registered more than once.");
-		}
-		m_bindings.push_back(
-		    ShaderParameterStructBinding<TParameters>{
-		        .Bind = [member](PassParameterSet& parameterSet, std::uint32_t bindingSlot, const TParameters& parameters, std::span<std::byte>)
-		        { return BindParameterField(parameterSet, bindingSlot, parameters.*member); }});
-		return bindingIndex;
-	}
-
 	ShaderStageVisibility m_valueVisibility = ShaderStageVisibility::All;
 	PassParameterLayout m_layout;
 	std::vector<ShaderParameterStructBinding<TParameters>> m_bindings;

@@ -23,16 +23,19 @@ void VulkanRenderCommandList::SetRayTracingPipeline(const RayTracingPipeline& pi
 	m_boundRayTracingPipeline = &pipeline;
 }
 
-void VulkanRenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiGpuVirtualAddress scratchGpuAddress, RhiGpuVirtualAddress resultGpuAddress) noexcept
+void VulkanRenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
 {
-	const VkDeviceAddress vertexBufferAddress = ResolveRayTracingBufferAddress(geometry.VertexBuffer);
-	const VkDeviceAddress indexBufferAddress = ResolveRayTracingBufferAddress(geometry.IndexBuffer);
+	const VkDeviceAddress scratchGpuAddress = ResolveBufferAddress(scratch);
+	const VkDeviceAddress vertexBufferAddress = ResolveBufferAddress(geometry.VertexBuffer.Resource, geometry.VertexBuffer.OffsetInBytes);
+	const VkDeviceAddress indexBufferAddress = ResolveBufferAddress(geometry.IndexBuffer.Resource, geometry.IndexBuffer.OffsetInBytes);
 	const auto buildAccelerationStructures = m_rhi->GetRayTracingFunctions().CmdBuildAccelerationStructures;
 	const bool bGeometryValid = RhiContract::IsRayTracingGeometryDescUsable(geometry);
 	const bool bBuffersValid = vertexBufferAddress != 0 && indexBufferAddress != 0;
-	const bool bOutputValid = scratchGpuAddress != 0 && resultGpuAddress != 0;
+	const bool bOutputValid = scratchGpuAddress != 0 && destination;
 
-	if (buildAccelerationStructures == nullptr || !bGeometryValid || !bBuffersValid || !bOutputValid)
+	const bool bInputsValid = bGeometryValid && bBuffersValid;
+	const bool bBuildAvailable = buildAccelerationStructures != nullptr && bOutputValid;
+	if (!bInputsValid || !bBuildAvailable)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan BLAS build requires build support, valid geometry and GPU addresses.");
 	}
@@ -42,14 +45,17 @@ void VulkanRenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRay
 	TrackResource(geometry.IndexBuffer.Resource);
 
 	VulkanRecordingResource resultResource;
-	const bool bResultResolved = ResolveAddress(resultGpuAddress, resultResource);
-	const bool bStructureMatchesStructure = bResultResolved && resultResource.AccelerationStructure != VK_NULL_HANDLE;
-	const bool bAccelerationStructureMatches = bStructureMatchesStructure && (resultResource.AccelerationStructureType == VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR);
+	const bool bResultResolved = ResolveResource(destination, resultResource);
+	const bool bHasStructure = bResultResolved && resultResource.AccelerationStructure != VK_NULL_HANDLE;
+	const bool bAccelerationStructureMatches = bHasStructure && (resultResource.AccelerationStructureType == VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR);
 
 	if (!bAccelerationStructureMatches)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan BLAS destination does not resolve to a bottom-level acceleration structure.");
 	}
+
+	TrackResource(scratch);
+	TrackResource(destination);
 
 	VulkanAccelerationStructureCommands::BuildBlas(
 	    m_commandBuffer,
@@ -61,31 +67,33 @@ void VulkanRenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRay
 	    resultResource.AccelerationStructure);
 }
 
-void VulkanRenderCommandList::BuildTlas(
-    RhiGpuVirtualAddress instanceDescsGpuAddress,
-    std::uint32_t instanceCount,
-    RhiGpuVirtualAddress scratchGpuAddress,
-    RhiGpuVirtualAddress resultGpuAddress,
-    ERhiTlasBuildMode buildMode) noexcept
+void VulkanRenderCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, ERhiTlasBuildMode buildMode) noexcept
 {
+	const VkDeviceAddress instanceDescsGpuAddress = ResolveBufferAddress(instances);
+	const VkDeviceAddress scratchGpuAddress = ResolveBufferAddress(scratch);
 	const auto buildAccelerationStructures = m_rhi->GetRayTracingFunctions().CmdBuildAccelerationStructures;
-	const bool bOutputValid = scratchGpuAddress != 0 && resultGpuAddress != 0;
+	const bool bOutputValid = scratchGpuAddress != 0 && destination;
 
-	if (buildAccelerationStructures == nullptr || instanceDescsGpuAddress == 0 || !bOutputValid)
+	const bool bBuildAvailable = buildAccelerationStructures != nullptr && bOutputValid;
+	if (instanceDescsGpuAddress == 0 || !bBuildAvailable)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan TLAS build requires build support and valid GPU addresses.");
 	}
 	EndDynamicRenderingIfNeeded();
 
 	VulkanRecordingResource resultResource;
-	const bool bResultResolved = ResolveAddress(resultGpuAddress, resultResource);
-	const bool bStructureMatchesStructure = bResultResolved && resultResource.AccelerationStructure != VK_NULL_HANDLE;
-	const bool bAccelerationStructureMatches = bStructureMatchesStructure && (resultResource.AccelerationStructureType == VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR);
+	const bool bResultResolved = ResolveResource(destination, resultResource);
+	const bool bHasStructure = bResultResolved && resultResource.AccelerationStructure != VK_NULL_HANDLE;
+	const bool bAccelerationStructureMatches = bHasStructure && (resultResource.AccelerationStructureType == VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR);
 
 	if (!bAccelerationStructureMatches)
 	{
 		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan TLAS destination does not resolve to a TLAS.");
 	}
+
+	TrackResource(instances);
+	TrackResource(scratch);
+	TrackResource(destination);
 
 	VulkanAccelerationStructureCommands::BuildTlas(
 	    m_commandBuffer,
@@ -123,15 +131,16 @@ void VulkanRenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 	traceRays(m_commandBuffer, &rayGeneration, &miss, &hitGroup, &callable, desc.Width, desc.Height, desc.Depth);
 }
 
-VkDeviceAddress VulkanRenderCommandList::ResolveRayTracingBufferAddress(const RhiRayTracingBufferBinding& binding) const noexcept
+VkDeviceAddress VulkanRenderCommandList::ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes) const noexcept
 {
 	VulkanRecordingResource resource;
-	const bool bResourceResolved = ResolveResource(binding.Resource, resource);
+	const bool bResourceResolved = ResolveResource(handle, resource);
 	const bool bBufferAvailable = bResourceResolved && resource.Buffer != VK_NULL_HANDLE;
-	if (!bBufferAvailable || resource.BufferDeviceAddress == 0)
+	const bool bAddressInRange = resource.BufferDeviceAddress != 0 && offsetInBytes < resource.ResourceSizeInBytes;
+	if (!bBufferAvailable || !bAddressInRange)
 	{
 		return 0;
 	}
 
-	return resource.BufferDeviceAddress + binding.OffsetInBytes;
+	return resource.BufferDeviceAddress + offsetInBytes;
 }

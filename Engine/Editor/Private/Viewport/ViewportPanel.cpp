@@ -5,52 +5,78 @@
 #include "Icons/EditorGlyphs.h"
 
 #include "Workspace/EditorWorkspaceLayout.h"
+#include "World/WorldReadView.h"
 
 #include <algorithm>
 #include <utility>
 
 #include <imgui.h>
 #if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-#include "EditorIconAssets.h"
+  #include "EditorIconAssets.h"
 #endif
 
-ViewportPanel::ViewportPanel(
-	EditorViewportSettings& settings,
-	const EngineRenderingSettingsState& defaults,
-	const CVarControlExecutor& variables,
-	[[maybe_unused]] EditorExternalCaptureCommands capture) noexcept :
-	m_settings(settings),
-	m_defaults(defaults),
-	m_variables(variables)
-	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	,
-	m_externalCapture(std::move(capture))
+ViewportPanel::ViewportPanel(const EngineRenderingSettingsState& defaults, const CVarControlExecutor& variables, [[maybe_unused]] EditorExternalCaptureCommands capture) :
+    m_defaults(defaults),
+    m_variables(variables)
+#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+    ,
+    m_externalCapture(std::move(capture))
 #endif
 {
 }
 
-void ViewportPanel::SetViewMode(RenderViewMode viewMode) noexcept
+void ViewportPanel::SynchronizeWorld(const WorldReadView& world) noexcept
 {
-	if (viewMode < RenderViewMode::Count && m_renderRequest.ViewMode != viewMode)
+	const auto generation = world.GetGeneration();
+	if (m_worldGeneration == generation)
 	{
-		m_renderRequest.ViewMode = viewMode;
-		++m_renderRequest.Generation;
+		return;
+	}
+	m_worldGeneration = generation;
+	const auto cameras = world.GetCameras();
+	if (!cameras.empty())
+	{
+		const auto* active = world.GetActiveCamera();
+		const auto& camera = active ? active->Description : cameras.front().Description;
+		m_navigation = {camera.position, camera.yawRadians, camera.pitchRadians};
+		m_camera.FovYDegrees = camera.fovYDegrees;
+		m_camera.NearZ = camera.nearZ;
+		m_camera.FarZ = camera.farZ;
 	}
 }
 
-void ViewportPanel::SetExposureOverrides(const ViewportExposureOverrides& overrides) noexcept
+RenderViewCameraData ViewportPanel::UpdateCamera(const WorldReadView& world, const CameraInputIntent& intent, float deltaSeconds)
 {
-	if (!(m_renderRequest.Exposure == overrides))
+	const auto& settings = m_settings.GetState();
+	if (m_renderRequest.Exposure != settings.Exposure)
 	{
-		m_renderRequest.Exposure = overrides;
+		m_renderRequest.Exposure = settings.Exposure;
 		++m_renderRequest.Generation;
 	}
+	if (!world.IsValid())
+	{
+		return {};
+	}
+
+	SynchronizeWorld(world);
+	if (intent.SpeedStepCount != 0.0f)
+	{
+		auto draft = settings;
+		CameraNavigation::ApplySpeedSteps(draft.Navigation, intent.SpeedStepCount);
+		m_settings.Apply(draft);
+	}
+	(void) CameraNavigation::Apply(intent, settings.Navigation, deltaSeconds, m_navigation);
+	m_camera.Position = m_navigation.Position;
+	m_camera.Direction = CameraNavigation::BuildDirection(m_navigation);
+	m_camera.ProjectionKind = settings.ProjectionKind;
+	m_camera.OrthographicHeightMeters = settings.OrthographicHeightMeters;
+	return m_camera;
 }
 
 void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableHeight) noexcept
 {
-	const float clampedWidth = (std::max)(EditorWorkspaceLayout::MinimumViewportExtent, availableWidth);
-	const float clampedHeight = (std::max)(EditorWorkspaceLayout::MinimumViewportExtent, availableHeight);
+	const float clampedWidth = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, availableWidth);
+	const float clampedHeight = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, availableHeight);
 	const RenderViewportExtent extent{static_cast<std::uint32_t>(clampedWidth), static_cast<std::uint32_t>(clampedHeight)};
 	if (m_renderRequest.Extent != extent)
 	{
@@ -60,7 +86,7 @@ void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableH
 }
 
 #if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-static void DrawGpuCapture(const EditorExternalCaptureCommands& commands, EditorIconService& icon, bool bDisableInteraction)
+static void DrawGpuCapture(const EditorExternalCaptureCommands& commands, EditorIconService& icon, std::uint64_t viewportGeneration, bool bDisableInteraction)
 {
 	if (!commands.Observe || !commands.Request)
 	{
@@ -79,7 +105,7 @@ static void DrawGpuCapture(const EditorExternalCaptureCommands& commands, Editor
 	const char* label = DescribeExternalCaptureTool(snapshot.Provider).Label.data();
 	if (icon.DrawButton(label, pixels))
 	{
-		commands.Request();
+		commands.Request(viewportGeneration);
 	}
 	ImGui::EndDisabled();
 	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
@@ -102,15 +128,17 @@ void ViewportPanel::DrawToolbar(float width, std::string_view levelName, bool bD
 	}
 	ViewportCameraProperties::Draw(m_settings, m_defaults, m_renderRequest.Extent, bDisableInteraction);
 	ImGui::SameLine();
-	if (const auto mode = DrawViewportViewModeMenu(m_renderRequest.ViewMode, bDisableInteraction, width < 760.0f * dpiScale))
+	const auto mode = DrawViewportViewModeMenu(m_renderRequest.ViewMode, bDisableInteraction, width < 760.0f * dpiScale);
+	if (mode && m_renderRequest.ViewMode != *mode)
 	{
-		SetViewMode(*mode);
+		m_renderRequest.ViewMode = *mode;
+		++m_renderRequest.Generation;
 	}
 	ImGui::SameLine();
 	DrawViewportShowMenu(m_variables, bDisableInteraction, m_showError);
-	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	DrawGpuCapture(m_externalCapture, m_captureIcon, bDisableInteraction);
-	#endif
+#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+	DrawGpuCapture(m_externalCapture, m_captureIcon, m_presentation.Generation, bDisableInteraction);
+#endif
 
 	if (width >= 760.0f * dpiScale)
 	{
@@ -166,7 +194,7 @@ void ViewportPanel::BuildViewportImage(ImVec2 origin, ImVec2 available)
 
 	const float imageWidth = static_cast<float>(m_presentation.Extent.Width);
 	const float imageHeight = static_cast<float>(m_presentation.Extent.Height);
-	const float scale = (std::min)(available.x / imageWidth, available.y / imageHeight);
+	const float scale = (std::min) (available.x / imageWidth, available.y / imageHeight);
 	if (scale > 0.0f)
 	{
 		const ImVec2 size(imageWidth * scale, imageHeight * scale);

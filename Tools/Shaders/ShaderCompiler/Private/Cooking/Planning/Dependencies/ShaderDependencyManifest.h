@@ -4,7 +4,6 @@
 
 #include <filesystem>
 #include <map>
-#include <optional>
 #include <span>
 #include <string>
 #include <unordered_set>
@@ -23,7 +22,6 @@ class ShaderDependencyManifest final
 {
 public:
 	static ShaderDependencyManifest Read(const std::filesystem::path& path);
-	static std::optional<ShaderDependencyManifest> ReadForUpdate(const std::filesystem::path& path);
 	static void Write(const ShaderDependencyManifest& manifest, const std::filesystem::path& path);
 
 	std::unordered_set<ShaderTypeId> SelectAffectedShaderTypes(std::span<const std::string> changedVirtualPaths) const;

@@ -13,6 +13,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -57,9 +59,9 @@ static VmaAllocationCreateInfo ResolveAllocationCreateInfo(RhiMemoryResidencyCla
 }
 
 VulkanGpuMemoryAllocator::VulkanGpuMemoryAllocator(VulkanRhi& rhi) noexcept :
-	m_rhi(rhi),
-	m_impl(std::make_unique<Impl>()),
-	m_recordingResources(std::make_unique<VulkanRecordingResourceTable>())
+    m_rhi(rhi),
+    m_impl(std::make_unique<Impl>()),
+    m_recordingResources(std::make_unique<VulkanRecordingResourceTable>())
 {
 	const bool bHandlesUnavailablePhysicalDevice = m_rhi.GetInstance() == VK_NULL_HANDLE || m_rhi.GetPhysicalDevice() == VK_NULL_HANDLE;
 	const bool bDeviceHandlesUnavailable = bHandlesUnavailablePhysicalDevice || (m_rhi.GetDevice() == VK_NULL_HANDLE);
@@ -79,18 +81,17 @@ VulkanGpuMemoryAllocator::VulkanGpuMemoryAllocator(VulkanRhi& rhi) noexcept :
 	const std::uint32_t vulkanApiVersion = std::min(m_rhi.GetAdapterInfo().ApiVersion, static_cast<std::uint32_t>(VK_API_VERSION_1_3));
 
 	const VmaAllocatorCreateInfo allocatorCreateInfo{
-		.flags = allocatorFlags,
-		.physicalDevice = m_rhi.GetPhysicalDevice(),
-		.device = m_rhi.GetDevice(),
-		.preferredLargeHeapBlockSize = 0,
-		.pAllocationCallbacks = nullptr,
-		.pDeviceMemoryCallbacks = nullptr,
-		.pHeapSizeLimit = nullptr,
-		.pVulkanFunctions = nullptr,
-		.instance = m_rhi.GetInstance(),
-		.vulkanApiVersion = vulkanApiVersion,
-		.pTypeExternalMemoryHandleTypes = nullptr
-	};
+	    .flags = allocatorFlags,
+	    .physicalDevice = m_rhi.GetPhysicalDevice(),
+	    .device = m_rhi.GetDevice(),
+	    .preferredLargeHeapBlockSize = 0,
+	    .pAllocationCallbacks = nullptr,
+	    .pDeviceMemoryCallbacks = nullptr,
+	    .pHeapSizeLimit = nullptr,
+	    .pVulkanFunctions = nullptr,
+	    .instance = m_rhi.GetInstance(),
+	    .vulkanApiVersion = vulkanApiVersion,
+	    .pTypeExternalMemoryHandleTypes = nullptr};
 
 	const VkResult result = vmaCreateAllocator(&allocatorCreateInfo, &m_impl->Allocator);
 	VulkanResult::RequireSuccess(result, "vmaCreateAllocator", g_vulkanMemoryLogger);
@@ -150,14 +151,19 @@ VkMemoryRequirements VulkanGpuMemoryAllocator::GetMemoryRequirements(const VkBuf
 }
 
 std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateBuffer(
-	const VkBufferCreateInfo& bufferCreateInfo,
-	RhiMemoryCategory category,
-	RhiMemoryResidencyClass residencyClass,
-	std::wstring_view debugName,
-	VkDeviceSize minimumAlignment,
-	bool bRecordingSlotOwned) noexcept
+    const VkBufferCreateInfo& bufferCreateInfo,
+    RhiMemoryCategory category,
+    RhiMemoryResidencyClass residencyClass,
+    std::wstring_view debugName,
+    VkDeviceSize minimumAlignment,
+    bool bRecordingSlotOwned) noexcept
 {
-	const VmaAllocationCreateInfo allocationCreateInfo = ResolveAllocationCreateInfo(residencyClass);
+	VmaAllocationCreateInfo allocationCreateInfo = ResolveAllocationCreateInfo(residencyClass);
+	const bool bHostBuffer = residencyClass == RhiMemoryResidencyClass::HostUpload || residencyClass == RhiMemoryResidencyClass::HostReadback;
+	if (bHostBuffer)
+	{
+		allocationCreateInfo.flags |= VMA_ALLOCATION_CREATE_MAPPED_BIT;
+	}
 
 	VkBufferCreateInfo nativeCreateInfo = bufferCreateInfo;
 	m_rhi.ConfigureResourceQueueSharing(nativeCreateInfo);
@@ -176,16 +182,15 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateBuffe
 	{
 		const VkBufferDeviceAddressInfo addressInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .buffer = buffer};
 		native.BufferDeviceAddress = getBufferAddress(m_rhi.GetDevice(), &addressInfo);
-		native.DeviceAddress = native.BufferDeviceAddress;
 	}
 	return RegisterResource(native, allocation, category, residencyClass, debugName, nullptr, bRecordingSlotOwned);
 }
 
 std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateImage(
-	const VkImageCreateInfo& imageCreateInfo,
-	RhiMemoryCategory category,
-	RhiMemoryResidencyClass residencyClass,
-	std::wstring_view debugName) noexcept
+    const VkImageCreateInfo& imageCreateInfo,
+    RhiMemoryCategory category,
+    RhiMemoryResidencyClass residencyClass,
+    std::wstring_view debugName) noexcept
 {
 	const VmaAllocationCreateInfo allocationCreateInfo = ResolveAllocationCreateInfo(residencyClass);
 
@@ -205,10 +210,10 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateImage
 }
 
 std::unique_ptr<VulkanGpuMemoryBlockRecord> VulkanGpuMemoryAllocator::CreateTransientMemoryBlock(
-	RhiTransientAllocationPool,
-	std::uint64_t sizeInBytes,
-	std::uint64_t alignment,
-	std::wstring_view debugName) noexcept
+    RhiTransientAllocationPool,
+    std::uint64_t sizeInBytes,
+    std::uint64_t alignment,
+    std::wstring_view debugName) noexcept
 {
 	if (sizeInBytes == 0)
 	{
@@ -228,10 +233,10 @@ std::unique_ptr<VulkanGpuMemoryBlockRecord> VulkanGpuMemoryAllocator::CreateTran
 }
 
 std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateAliasingImage(
-	VulkanGpuMemoryBlockRecord& memoryBlock,
-	std::uint64_t memoryBlockOffset,
-	const VkImageCreateInfo& imageCreateInfo,
-	std::wstring_view debugName) noexcept
+    VulkanGpuMemoryBlockRecord& memoryBlock,
+    std::uint64_t memoryBlockOffset,
+    const VkImageCreateInfo& imageCreateInfo,
+    std::wstring_view debugName) noexcept
 {
 	VkImageCreateInfo nativeCreateInfo = imageCreateInfo;
 	m_rhi.ConfigureResourceQueueSharing(nativeCreateInfo);
@@ -253,10 +258,10 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateAlias
 }
 
 std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateAliasingBuffer(
-	VulkanGpuMemoryBlockRecord& memoryBlock,
-	std::uint64_t memoryBlockOffset,
-	const VkBufferCreateInfo& bufferCreateInfo,
-	std::wstring_view debugName) noexcept
+    VulkanGpuMemoryBlockRecord& memoryBlock,
+    std::uint64_t memoryBlockOffset,
+    const VkBufferCreateInfo& bufferCreateInfo,
+    std::wstring_view debugName) noexcept
 {
 	VkBufferCreateInfo nativeCreateInfo = bufferCreateInfo;
 	m_rhi.ConfigureResourceQueueSharing(nativeCreateInfo);
@@ -276,75 +281,58 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateAlias
 	return RegisterResource(native, memoryBlock.Allocation, memoryBlock.Category, memoryBlock.ResidencyClass, debugName, &memoryBlock);
 }
 
+static bool ContainsMappedRange(const VulkanGpuAllocationRecord& record, std::size_t offsetInBytes, std::size_t sizeInBytes) noexcept
+{
+	const bool bOffsetValid = offsetInBytes <= record.Native.ResourceSizeInBytes;
+	const bool bRangeValid = bOffsetValid && sizeInBytes <= record.Native.ResourceSizeInBytes - offsetInBytes;
+	return record.CpuMappedAddress != nullptr && bRangeValid;
+}
+
 bool VulkanGpuMemoryAllocator::WriteAllocation(VulkanGpuAllocationRecord& record, const void* data, std::size_t sizeInBytes, std::size_t destinationOffsetInBytes) noexcept
 {
-	if (record.Allocation == nullptr)
-	{
-		return false;
-	}
-	if (data == nullptr || sizeInBytes == 0)
-	{
-		return false;
-	}
-	if (destinationOffsetInBytes > record.Native.ResourceSizeInBytes || sizeInBytes > record.Native.ResourceSizeInBytes - destinationOffsetInBytes)
+	const bool bSourceValid = data != nullptr && sizeInBytes != 0;
+	const bool bRangeMapped = ContainsMappedRange(record, destinationOffsetInBytes, sizeInBytes);
+	if (!bSourceValid || !bRangeMapped)
 	{
 		return false;
 	}
 
-	const VkResult result = vmaCopyMemoryToAllocation(m_impl->Allocator, data, record.Allocation, destinationOffsetInBytes, sizeInBytes);
+	auto* destination = static_cast<std::byte*>(record.CpuMappedAddress) + destinationOffsetInBytes;
+	std::memcpy(destination, data, sizeInBytes);
+	const VkResult result = vmaFlushAllocation(m_impl->Allocator, record.Allocation, destinationOffsetInBytes, sizeInBytes);
 	return VulkanResult::Succeeded(result);
 }
 
 bool VulkanGpuMemoryAllocator::ReadAllocation(const VulkanGpuAllocationRecord& record, void* data, std::size_t sizeInBytes, std::size_t sourceOffsetInBytes) noexcept
 {
-	if (record.Allocation == nullptr)
-	{
-		return false;
-	}
-	if (data == nullptr || sizeInBytes == 0 || record.ResidencyClass != RhiMemoryResidencyClass::HostReadback)
-	{
-		return false;
-	}
-	if (sourceOffsetInBytes > record.Native.ResourceSizeInBytes || sizeInBytes > record.Native.ResourceSizeInBytes - sourceOffsetInBytes)
+	const bool bDestinationValid = data != nullptr && sizeInBytes != 0;
+	const bool bRangeMapped = ContainsMappedRange(record, sourceOffsetInBytes, sizeInBytes);
+	const bool bCanRead = record.ResidencyClass == RhiMemoryResidencyClass::HostReadback && bRangeMapped;
+	if (!bDestinationValid || !bCanRead)
 	{
 		return false;
 	}
 
-	const VkResult result = vmaCopyAllocationToMemory(m_impl->Allocator, record.Allocation, sourceOffsetInBytes, data, sizeInBytes);
-	return VulkanResult::Succeeded(result);
+	const VkResult result = vmaInvalidateAllocation(m_impl->Allocator, record.Allocation, sourceOffsetInBytes, sizeInBytes);
+	if (!VulkanResult::Succeeded(result))
+	{
+		return false;
+	}
+
+	const auto* source = static_cast<const std::byte*>(record.CpuMappedAddress) + sourceOffsetInBytes;
+	std::memcpy(data, source, sizeInBytes);
+	return true;
 }
 
 bool VulkanGpuMemoryAllocator::FlushUploadPage(VulkanGpuAllocationRecord& record, std::size_t offsetInBytes, std::size_t sizeInBytes) noexcept
 {
-	if (record.Allocation == nullptr || record.CpuMappedAddress == nullptr || offsetInBytes > record.Native.ResourceSizeInBytes || sizeInBytes > record.Native.ResourceSizeInBytes - offsetInBytes)
+	if (!ContainsMappedRange(record, offsetInBytes, sizeInBytes))
 	{
 		return false;
 	}
 
 	const VkResult result = vmaFlushAllocation(m_impl->Allocator, record.Allocation, offsetInBytes, sizeInBytes);
 	return VulkanResult::Succeeded(result);
-}
-
-void* VulkanGpuMemoryAllocator::MapUploadPage(VulkanGpuAllocationRecord& record) noexcept
-{
-	if (record.Allocation == nullptr || record.ResidencyClass != RhiMemoryResidencyClass::HostUpload)
-	{
-		return nullptr;
-	}
-	if (record.CpuMappedAddress != nullptr)
-	{
-		return record.CpuMappedAddress;
-	}
-
-	void* mappedData = nullptr;
-	const VkResult mapResult = vmaMapMemory(m_impl->Allocator, record.Allocation, &mappedData);
-	if (!VulkanResult::Succeeded(mapResult) || mappedData == nullptr)
-	{
-		return nullptr;
-	}
-
-	record.CpuMappedAddress = mappedData;
-	return mappedData;
 }
 
 void VulkanGpuMemoryAllocator::PublishRecordingReadView() noexcept
@@ -359,26 +347,9 @@ bool VulkanGpuMemoryAllocator::ResolveRecordingResource(RhiResourceHandle resour
 	return m_recordingResources->Resolve(resource, outResource);
 }
 
-bool VulkanGpuMemoryAllocator::ResolveRecordingAddress(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept
-{
-	return m_recordingResources->Resolve(address, outResource);
-}
-
 bool VulkanGpuMemoryAllocator::ResolveCoordinatorRecordingResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept
 {
 	VulkanGpuAllocationRecord* const record = FindAllocationRecord(resource);
-	if (record == nullptr)
-	{
-		return false;
-	}
-
-	outResource = record->Native;
-	return true;
-}
-
-bool VulkanGpuMemoryAllocator::ResolveCoordinatorRecordingAddress(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept
-{
-	VulkanGpuAllocationRecord* const record = FindAllocationRecordByDeviceAddress(address);
 	if (record == nullptr)
 	{
 		return false;
@@ -424,34 +395,6 @@ VulkanGpuAllocationRecord* VulkanGpuMemoryAllocator::FindAllocationRecord(RhiRes
 	return nullptr;
 }
 
-VulkanGpuAllocationRecord* VulkanGpuMemoryAllocator::FindAllocationRecordByDeviceAddress(VkDeviceAddress deviceAddress) const noexcept
-{
-	m_owner.AssertAccess();
-	if (deviceAddress == 0)
-	{
-		return nullptr;
-	}
-
-	std::scoped_lock lock(m_impl->RecordsMutex);
-	for (VulkanGpuAllocationRecord* record : m_impl->LiveRecords)
-	{
-		if (record->bRecordingSlotOwned || record->bPendingRelease)
-		{
-			continue;
-		}
-
-		const bool bMatchesDeviceAddress = record->Native.DeviceAddress == deviceAddress;
-		const bool bFallsWithinBufferDeviceAddress = record->Native.BufferDeviceAddress != 0 && deviceAddress >= record->Native.BufferDeviceAddress;
-		const bool bFallsWithinBuffer = bFallsWithinBufferDeviceAddress && (deviceAddress - record->Native.BufferDeviceAddress < record->Native.ResourceSizeInBytes);
-		if (bMatchesDeviceAddress || bFallsWithinBuffer)
-		{
-			return record;
-		}
-	}
-
-	return nullptr;
-}
-
 void VulkanGpuMemoryAllocator::QueueDestroyResource(std::unique_ptr<VulkanGpuAllocationRecord> record) noexcept
 {
 	m_owner.AssertAccess();
@@ -479,15 +422,11 @@ void VulkanGpuMemoryAllocator::DrainCompletedReleases(const std::array<std::uint
 {
 	m_owner.AssertAccess();
 
-	std::erase_if(m_impl->PendingReleases, [&completedValues](const PendingAllocationRelease& record)
-	{
-		return record->RecordingLifetime.CanRetire(completedValues);
-	});
+	std::erase_if(m_impl->PendingReleases, [&completedValues](const PendingAllocationRelease& record) { return record->RecordingLifetime.CanRetire(completedValues); });
 	// Destroy released aliases before checking whether their native blocks are empty.
-	std::erase_if(m_impl->PendingMemoryBlockReleases, [&completedValues](const PendingMemoryBlockRelease& record)
-	{
-		return record->AliasingResourceCount == 0 && record->RecordingLifetime.CanRetire(completedValues);
-	});
+	std::erase_if(
+	    m_impl->PendingMemoryBlockReleases,
+	    [&completedValues](const PendingMemoryBlockRelease& record) { return record->AliasingResourceCount == 0 && record->RecordingLifetime.CanRetire(completedValues); });
 }
 
 void VulkanGpuMemoryAllocator::FlushPendingReleases() noexcept
@@ -500,10 +439,6 @@ void VulkanGpuMemoryAllocator::FlushPendingReleases() noexcept
 void VulkanGpuMemoryAllocator::DestroyAllocation(VulkanGpuAllocationRecord& record) noexcept
 {
 	const auto& native = record.Native;
-	if (record.CpuMappedAddress != nullptr)
-	{
-		vmaUnmapMemory(m_impl->Allocator, record.Allocation);
-	}
 	const auto destroyAccelerationStructure = m_rhi.GetRayTracingFunctions().DestroyAccelerationStructure;
 	if (native.AccelerationStructure != VK_NULL_HANDLE && destroyAccelerationStructure != nullptr)
 	{
@@ -644,13 +579,13 @@ bool VulkanGpuMemoryAllocator::AllocateMemoryBlock(VulkanGpuMemoryBlockRecord& m
 }
 
 std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::RegisterResource(
-	VulkanRecordingResource native,
-	VmaAllocation allocation,
-	RhiMemoryCategory category,
-	RhiMemoryResidencyClass residencyClass,
-	std::wstring_view debugName,
-	VulkanGpuMemoryBlockRecord* memoryBlock,
-	bool bRecordingSlotOwned) noexcept
+    VulkanRecordingResource native,
+    VmaAllocation allocation,
+    RhiMemoryCategory category,
+    RhiMemoryResidencyClass residencyClass,
+    std::wstring_view debugName,
+    VulkanGpuMemoryBlockRecord* memoryBlock,
+    bool bRecordingSlotOwned) noexcept
 {
 	if (!bRecordingSlotOwned)
 	{
@@ -675,6 +610,7 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::RegisterRes
 	{
 		VmaAllocationInfo allocationInfo{};
 		vmaGetAllocationInfo(m_impl->Allocator, allocation, &allocationInfo);
+		record->CpuMappedAddress = allocationInfo.pMappedData;
 		record->UsedBytes = allocationInfo.size;
 		record->AllocatedBytes = allocationInfo.size;
 		if (native.ResourceKind == VulkanGpuAllocationResourceKind::Image)
@@ -691,13 +627,12 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::RegisterRes
 VulkanRecordingResource VulkanGpuMemoryAllocator::DescribeImage(VkImage image, const VkImageCreateInfo& info) noexcept
 {
 	return {
-		.Image = image,
-		.Format = info.format,
-		.Extent = info.extent,
-		.AspectMask = ResolveImageAspectMask(info.format),
-		.Usage = info.usage,
-		.ResourceKind = VulkanGpuAllocationResourceKind::Image
-	};
+	    .Image = image,
+	    .Format = info.format,
+	    .Extent = info.extent,
+	    .AspectMask = ResolveImageAspectMask(info.format),
+	    .Usage = info.usage,
+	    .ResourceKind = VulkanGpuAllocationResourceKind::Image};
 }
 
 VkImageAspectFlags VulkanGpuMemoryAllocator::ResolveImageAspectMask(VkFormat format) noexcept

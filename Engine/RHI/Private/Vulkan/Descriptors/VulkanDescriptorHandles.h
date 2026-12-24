@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Descriptors/RhiDescriptorHandles.h"
+#include "Resources/RhiResourceView.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <cstdint>
@@ -8,8 +9,8 @@
 class VulkanDescriptorHandles final
 {
 public:
-	static RhiGpuDescriptorHandle MakeGpuDescriptorHandle(std::uint32_t index) noexcept;
-	static bool DecodeGpuDescriptorHandle(RhiGpuDescriptorHandle handle, std::uint32_t& outIndex) noexcept;
+	static RhiGpuDescriptorHandle MakeGpuDescriptorHandle(RhiResourceViewHandle view) noexcept;
+	static RhiResourceViewHandle DecodeGpuDescriptorHandle(RhiGpuDescriptorHandle handle) noexcept;
 	static RhiCpuDescriptorHandle MakeImageViewCpuHandle(VkImageView imageView) noexcept;
 	static VkImageView DecodeImageViewCpuHandle(RhiCpuDescriptorHandle handle) noexcept;
 

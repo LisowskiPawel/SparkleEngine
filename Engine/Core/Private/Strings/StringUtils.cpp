@@ -8,11 +8,15 @@
 #include <string_view>
 #include <vector>
 
+#include <spdlog/fmt/ranges.h>
+
 namespace Strings
 {
+	static constexpr std::string_view AsciiWhitespace = " \t\r\n";
+
 	bool IsAsciiWhitespace(char character) noexcept
 	{
-		return character == ' ' || character == '\t' || character == '\r' || character == '\n';
+		return AsciiWhitespace.find(character) != std::string_view::npos;
 	}
 
 	bool IsNullTerminated(std::span<const char> buffer) noexcept
@@ -22,13 +26,12 @@ namespace Strings
 
 	std::string_view TrimAsciiWhitespace(std::string_view str) noexcept
 	{
-		constexpr std::string_view whitespace = " \t\r\n";
-		const std::size_t start = str.find_first_not_of(whitespace);
+		const std::size_t start = str.find_first_not_of(AsciiWhitespace);
 		if (start == std::string_view::npos)
 		{
 			return {};
 		}
-		const std::size_t end = str.find_last_not_of(whitespace);
+		const std::size_t end = str.find_last_not_of(AsciiWhitespace);
 		return str.substr(start, end - start + 1);
 	}
 
@@ -74,13 +77,7 @@ namespace Strings
 
 	bool StartsWithIgnoreCase(std::string_view value, std::string_view prefix) noexcept
 	{
-		if (prefix.size() > value.size())
-		{
-			return false;
-		}
-
-		const std::string_view valuePrefix = value.substr(0, prefix.size());
-		return EqualsIgnoreCase(valuePrefix, prefix);
+		return EqualsIgnoreCase(value.substr(0, prefix.size()), prefix);
 	}
 
 	bool ContainsIgnoreCase(std::string_view haystack, std::string_view needle) noexcept
@@ -141,27 +138,13 @@ namespace Strings
 		return line;
 	}
 
-	template <typename TText> static std::string JoinStrings(std::span<const TText> values, std::string_view separator, std::size_t firstValueIndex)
-	{
-		std::string output;
-		for (std::size_t index = firstValueIndex; index < values.size(); ++index)
-		{
-			if (index > firstValueIndex)
-			{
-				output += separator;
-			}
-			output += values[index];
-		}
-		return output;
-	}
-
 	std::string Join(std::span<const std::string_view> values, std::string_view separator, std::size_t firstValueIndex)
 	{
-		return JoinStrings(values, separator, firstValueIndex);
+		return fmt::format("{}", fmt::join(values.subspan(std::min(firstValueIndex, values.size())), separator));
 	}
 
 	std::string Join(std::span<const std::string> values, std::string_view separator, std::size_t firstValueIndex)
 	{
-		return JoinStrings(values, separator, firstValueIndex);
+		return fmt::format("{}", fmt::join(values.subspan(std::min(firstValueIndex, values.size())), separator));
 	}
 }

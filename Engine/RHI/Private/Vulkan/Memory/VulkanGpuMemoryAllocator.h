@@ -13,7 +13,6 @@
 #include <string_view>
 
 class VulkanRhi;
-class VulkanRecordingUploadPage;
 class VulkanRecordingResourceTable;
 
 class VulkanGpuMemoryAllocator final : public RenderMemoryDiagnostics
@@ -34,32 +33,31 @@ public:
 	VkMemoryRequirements GetMemoryRequirements(const VkBufferCreateInfo& createInfo) const noexcept;
 
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateBuffer(
-		const VkBufferCreateInfo& bufferCreateInfo,
-		RhiMemoryCategory category,
-		RhiMemoryResidencyClass residencyClass,
-		std::wstring_view debugName,
-		VkDeviceSize minimumAlignment = 1,
-		bool bRecordingSlotOwned = false) noexcept;
+	    const VkBufferCreateInfo& bufferCreateInfo,
+	    RhiMemoryCategory category,
+	    RhiMemoryResidencyClass residencyClass,
+	    std::wstring_view debugName,
+	    VkDeviceSize minimumAlignment = 1,
+	    bool bRecordingSlotOwned = false) noexcept;
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateImage(
-		const VkImageCreateInfo& imageCreateInfo,
-		RhiMemoryCategory category,
-		RhiMemoryResidencyClass residencyClass,
-		std::wstring_view debugName) noexcept;
+	    const VkImageCreateInfo& imageCreateInfo,
+	    RhiMemoryCategory category,
+	    RhiMemoryResidencyClass residencyClass,
+	    std::wstring_view debugName) noexcept;
 	std::unique_ptr<VulkanGpuMemoryBlockRecord> CreateTransientMemoryBlock(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName) noexcept;
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateAliasingImage(
-		VulkanGpuMemoryBlockRecord& memoryBlock,
-		std::uint64_t memoryBlockOffset,
-		const VkImageCreateInfo& imageCreateInfo,
-		std::wstring_view debugName) noexcept;
+	    VulkanGpuMemoryBlockRecord& memoryBlock,
+	    std::uint64_t memoryBlockOffset,
+	    const VkImageCreateInfo& imageCreateInfo,
+	    std::wstring_view debugName) noexcept;
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateAliasingBuffer(
-		VulkanGpuMemoryBlockRecord& memoryBlock,
-		std::uint64_t memoryBlockOffset,
-		const VkBufferCreateInfo& bufferCreateInfo,
-		std::wstring_view debugName) noexcept;
+	    VulkanGpuMemoryBlockRecord& memoryBlock,
+	    std::uint64_t memoryBlockOffset,
+	    const VkBufferCreateInfo& bufferCreateInfo,
+	    std::wstring_view debugName) noexcept;
 	bool WriteAllocation(VulkanGpuAllocationRecord& record, const void* data, std::size_t sizeInBytes, std::size_t destinationOffsetInBytes = 0) noexcept;
 	bool ReadAllocation(const VulkanGpuAllocationRecord& record, void* data, std::size_t sizeInBytes, std::size_t sourceOffsetInBytes = 0) noexcept;
 	VulkanGpuAllocationRecord* FindAllocationRecord(RhiResourceHandle resource) const noexcept;
-	VulkanGpuAllocationRecord* FindAllocationRecordByDeviceAddress(VkDeviceAddress deviceAddress) const noexcept;
 
 	void QueueDestroyResource(std::unique_ptr<VulkanGpuAllocationRecord> record) noexcept;
 	void QueueDestroyMemoryBlock(std::unique_ptr<VulkanGpuMemoryBlockRecord> record) noexcept;
@@ -77,14 +75,11 @@ private:
 
 	void PublishRecordingReadView() noexcept;
 	bool ResolveRecordingResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
-	bool ResolveRecordingAddress(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept;
 	bool ResolveCoordinatorRecordingResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
-	bool ResolveCoordinatorRecordingAddress(RhiGpuVirtualAddress address, VulkanRecordingResource& outResource) const noexcept;
 	RhiRecordingResourceLifetime* RetainRecordingResource(RhiResourceHandle resource) const noexcept;
 	RhiRecordingResourceLifetime* RetainCoordinatorRecordingResource(RhiResourceHandle resource) const noexcept;
 	void DestroyAllocation(VulkanGpuAllocationRecord& record) noexcept;
 	void DestroyMemoryBlock(VulkanGpuMemoryBlockRecord& record) noexcept;
-	void* MapUploadPage(VulkanGpuAllocationRecord& record) noexcept;
 	bool FlushUploadPage(VulkanGpuAllocationRecord& record, std::size_t offsetInBytes, std::size_t sizeInBytes) noexcept;
 	void SetAllocationDebugName(VulkanGpuAllocationRecord& record, std::wstring_view debugName) noexcept;
 	void SetMemoryBlockDebugName(VulkanGpuMemoryBlockRecord& record, std::wstring_view debugName) noexcept;
@@ -95,19 +90,18 @@ private:
 	bool AllocateMemoryBlock(VulkanGpuMemoryBlockRecord& memoryBlock, VkMemoryRequirements requirements) noexcept;
 
 	std::unique_ptr<VulkanGpuAllocationRecord> RegisterResource(
-		VulkanRecordingResource native,
-		VmaAllocation_T* allocation,
-		RhiMemoryCategory category,
-		RhiMemoryResidencyClass residencyClass,
-		std::wstring_view debugName,
-		VulkanGpuMemoryBlockRecord* memoryBlock = nullptr,
-		bool bRecordingSlotOwned = false) noexcept;
+	    VulkanRecordingResource native,
+	    VmaAllocation_T* allocation,
+	    RhiMemoryCategory category,
+	    RhiMemoryResidencyClass residencyClass,
+	    std::wstring_view debugName,
+	    VulkanGpuMemoryBlockRecord* memoryBlock = nullptr,
+	    bool bRecordingSlotOwned = false) noexcept;
 	static VulkanRecordingResource DescribeImage(VkImage image, const VkImageCreateInfo& info) noexcept;
 	static VkImageAspectFlags ResolveImageAspectMask(VkFormat format) noexcept;
 
 	friend struct VulkanGpuAllocationRecord;
 	friend struct VulkanGpuMemoryBlockRecord;
-	friend class VulkanRecordingUploadPage;
 	friend class VulkanUploadService;
 	friend void SetVulkanAllocationRecordDebugName(VulkanGpuAllocationRecord& record, std::wstring_view debugName) noexcept;
 

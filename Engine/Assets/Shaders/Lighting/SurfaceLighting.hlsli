@@ -39,13 +39,13 @@ namespace SurfaceLighting
 
 	Contribution EvaluateDirectLightSample(Surface surface, LightSampling::DirectLightSample lightSample, float shadowVisibility)
 	{
-		Contribution result = (Contribution)0;
+		Contribution result = (Contribution) 0;
 		if (!lightSample.bValid || shadowVisibility <= 0.0f)
 		{
 			return result;
 		}
 
-		const float samplePdf = lightSample.PdfW * lightSample.LightSelectionPdf;
+		const float samplePdf = lightSample.PdfW;
 		if (samplePdf <= 0.0f)
 		{
 			return result;

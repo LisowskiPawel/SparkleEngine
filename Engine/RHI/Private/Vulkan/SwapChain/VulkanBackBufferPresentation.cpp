@@ -10,9 +10,9 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_backBufferPresentationLogger, "RHI.Vulkan.Interface");
 
 VulkanBackBufferPresentation::VulkanBackBufferPresentation(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept :
-	RhiPresentationService(ERhiBackendApi::Vulkan),
-	m_swapChain(&swapChain),
-	m_descriptorService(&descriptors)
+    RhiPresentationService(ERhiBackendApi::Vulkan),
+    m_swapChain(&swapChain),
+    m_descriptorService(&descriptors)
 {
 }
 
@@ -54,11 +54,11 @@ void VulkanBackBufferPresentation::RecordBeginPresentPass(RenderCommandList& rec
 	auto& commandList = static_cast<VulkanRenderCommandList&>(recording);
 	commandList.SetViewport(GetBackBufferViewport());
 	commandList.SetScissorRect(GetBackBufferScissorRect());
-	commandList.SetRenderTarget(backBufferView);
 
 	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
 	TransitionCurrentBackBuffer(commandBuffer, ResourceState::RenderTarget);
-	commandList.BeginDynamicRenderingIfNeeded(clearColor);
+	const RhiRasterColorAttachment color{.View = backBufferView, .Format = RhiPresentationDefaults::SdrColorFormat, .Clear = clearColor};
+	commandList.BeginRasterPass(std::span(&color, 1));
 }
 
 void VulkanBackBufferPresentation::RecordEndPresentPass(RenderCommandList& recording) noexcept
@@ -107,11 +107,9 @@ void VulkanBackBufferPresentation::TransitionCurrentBackBuffer(VkCommandBuffer c
 		return;
 	}
 
-	const ResourceState currentState = currentLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
-		? ResourceState::Present
-		: currentLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
-		? ResourceState::RenderTarget
-		: ResourceState::Common;
+	const ResourceState currentState = currentLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR ? ResourceState::Present
+	    : currentLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL                     ? ResourceState::RenderTarget
+	                                                                                    : ResourceState::Common;
 
 	auto sourceState = currentLayout == VK_IMAGE_LAYOUT_UNDEFINED ? VulkanResourceStateMapping{} : VulkanTypeConversions::ToResourceStateMapping(currentState);
 	sourceState.ImageLayout = currentLayout;

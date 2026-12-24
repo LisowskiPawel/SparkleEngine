@@ -74,3 +74,4 @@ std::string FormatTextureCookPolicy(const TextureCookPolicy& policy, char separa
 void WriteTextureCookRequestList(const std::filesystem::path& outputPath, std::span<const TextureCookRequest> requests);
 
 std::vector<TextureCookRequest> LoadTextureCookRequestList(const std::filesystem::path& inputPath);
+std::filesystem::path PreparedTexturePath(const std::filesystem::path& directory, TextureAssetId assetId);

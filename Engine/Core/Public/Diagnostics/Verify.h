@@ -3,14 +3,15 @@
 #include "Core/Public/CoreAPI.h"
 
 #include <cstdint>
+#include <memory>
 #include <string_view>
 
-namespace Logging
+namespace spdlog
 {
-	class LogCategory;
+	class logger;
 }
 
 namespace Diagnostics
 {
-	[[noreturn]] SPARKLE_CORE_API void Fatal(const Logging::LogCategory& category, const char* file, std::uint32_t line, std::string_view message) noexcept;
+	[[noreturn]] SPARKLE_CORE_API void Fatal(const std::shared_ptr<spdlog::logger>& category, const char* file, std::uint32_t line, std::string_view message) noexcept;
 }

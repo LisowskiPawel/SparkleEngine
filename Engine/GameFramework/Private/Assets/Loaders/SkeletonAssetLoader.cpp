@@ -82,13 +82,13 @@ namespace Assets
 			const float components[] = {rest.translation.x, rest.translation.y, rest.translation.z, rest.scale.x, rest.scale.y, rest.scale.z};
 			for (float component : components)
 			{
-				if (!std::isfinite(component) || std::abs(component) > 65504.0f)
+				if (!(std::abs(component) <= 65504.0f))
 				{
 					throw Diagnostics::Error("Cooked Ozz skeleton contains invalid evaluation transforms.");
 				}
 			}
 			const float lengthSquared = ozz::math::Dot(rest.rotation, rest.rotation);
-			if (!std::isfinite(lengthSquared) || std::abs(lengthSquared - 1.0f) > 1.0e-3f)
+			if (!(std::abs(lengthSquared - 1.0f) <= 1.0e-3f))
 			{
 				throw Diagnostics::Error("Cooked Ozz skeleton contains an invalid evaluation rotation.");
 			}

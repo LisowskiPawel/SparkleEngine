@@ -1,184 +1,36 @@
 #pragma once
 
 #include "PassParameterSet.h"
-#include "../FrameGraph/FrameGraphAccelerationStructureHandle.h"
-#include "../FrameGraph/FrameGraphBufferHandle.h"
-#include "../FrameGraph/FrameGraphTextureHandle.h"
-#include "Renderer/Public/RendererAPI.h"
+#include "FrameGraph/FrameGraphAccelerationStructureHandle.h"
+#include "FrameGraph/FrameGraphBufferHandle.h"
+#include "FrameGraph/FrameGraphTextureHandle.h"
 
 #include <cstdint>
-
-namespace ShaderParameterFields
-{
-	template <typename THandle> class GraphResourceField
-	{
-	public:
-		static constexpr std::uint32_t FieldArrayCount = 1;
-
-		GraphResourceField& operator=(THandle handle) noexcept
-		{
-			m_handle = handle;
-			return *this;
-		}
-
-		THandle GetHandle() const noexcept { return m_handle; }
-
-	private:
-		THandle m_handle = {};
-	};
-}
-
-class ShaderGraphTextureSRV final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
-{
-public:
-	using Base = ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>;
-	using Semantic = ReadTexture;
-	using Base::operator=;
-};
-
-class SPARKLE_RENDERER_API ShaderTexture2DSRV
-{
-public:
-	using Semantic = ReadTexture;
-	static constexpr std::uint32_t FieldArrayCount = 1;
-
-	ShaderTexture2DSRV();
-
-	ShaderTexture2DSRV& operator=(RhiDescriptorTableBinding descriptorTable) noexcept
-	{
-		m_descriptorTable = descriptorTable;
-		return *this;
-	}
-
-	RhiDescriptorTableBinding GetDescriptorTable() const noexcept { return m_descriptorTable; }
-
-	void Reset() noexcept { m_descriptorTable = {}; }
-
-private:
-	RhiDescriptorTableBinding m_descriptorTable = {};
-};
-
-template <std::size_t ArrayCount> class ShaderTexture2DTableSRV final : public ShaderTexture2DSRV
-{
-public:
-	static_assert(ArrayCount > 0, "Shader texture descriptor tables must contain at least one element.");
-	static constexpr std::uint32_t FieldArrayCount = static_cast<std::uint32_t>(ArrayCount);
-	using ShaderTexture2DSRV::operator=;
-};
-
-class SPARKLE_RENDERER_API ShaderAccelerationStructure final
-{
-public:
-	using Semantic = AccelerationStructure;
-	static constexpr std::uint32_t FieldArrayCount = 1;
-
-	ShaderAccelerationStructure();
-
-	ShaderAccelerationStructure& operator=(FrameGraphAccelerationStructureHandle handle) noexcept
-	{
-		m_handle = handle;
-		return *this;
-	}
-
-	FrameGraphAccelerationStructureHandle GetHandle() const noexcept { return m_handle; }
-
-	void Reset() noexcept { m_handle = FrameGraphAccelerationStructureHandle::Invalid(); }
-
-private:
-	FrameGraphAccelerationStructureHandle m_handle = FrameGraphAccelerationStructureHandle::Invalid();
-};
-
-template <typename TValue = void> class ShaderRWTexture2D final : public ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>
-{
-public:
-	using Base = ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>;
-	using Semantic = RWTexture;
-	using ValueType = TValue;
-	using Base::operator=;
-};
-
-template <typename TValue = void> class ShaderBuffer final : public ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>
-{
-public:
-	using Base = ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>;
-	using Semantic = ReadBuffer;
-	using ValueType = TValue;
-	using Base::operator=;
-};
-
-class ShaderBufferDescriptorSRV final
-{
-public:
-	using Semantic = ReadBuffer;
-	static constexpr std::uint32_t FieldArrayCount = 1;
-
-	ShaderBufferDescriptorSRV& operator=(RhiGpuDescriptorHandle view) noexcept
-	{
-		m_view = view;
-		return *this;
-	}
-
-	RhiGpuDescriptorHandle GetView() const noexcept { return m_view; }
-
-private:
-	RhiGpuDescriptorHandle m_view{};
-};
-
-template <typename TValue = void> class ShaderRWBuffer final : public ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>
-{
-public:
-	using Base = ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>;
-	using Semantic = RWBuffer;
-	using ValueType = TValue;
-	using Base::operator=;
-};
+#include <optional>
 
 template <typename TValue> class ShaderUniform final
 {
 public:
-	using Semantic = UniformData<TValue>;
-	using ValueType = TValue;
-	static constexpr std::uint32_t FieldArrayCount = 1;
-
-	ShaderUniform() = default;
-
 	ShaderUniform& operator=(const TValue& value) noexcept
 	{
 		m_value = value;
-		m_bIsBound = true;
 		return *this;
 	}
 
-	const TValue* GetValue() const noexcept { return m_bIsBound ? &m_value : nullptr; }
-
-	bool IsBound() const noexcept { return m_bIsBound; }
-
-	void Reset() noexcept
-	{
-		m_value = {};
-		m_bIsBound = false;
-	}
+	const std::optional<TValue>& GetValue() const noexcept { return m_value; }
 
 private:
-	TValue m_value = {};
-	bool m_bIsBound = false;
+	std::optional<TValue> m_value;
 };
 
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphTextureHandle>& field);
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderParameterFields::GraphResourceField<FrameGraphBufferHandle>& field);
-
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderTexture2DSRV& field);
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderBufferDescriptorSRV& field);
-
-SPARKLE_RENDERER_API bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderAccelerationStructure& field);
-
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, FrameGraphTextureHandle field);
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, FrameGraphBufferHandle field);
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, FrameGraphAccelerationStructureHandle field);
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, RhiDescriptorTableBinding field);
+bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, RhiGpuDescriptorHandle field);
 
 template <typename TValue> bool BindParameterField(PassParameterSet& parameterSet, std::uint32_t index, const ShaderUniform<TValue>& field)
 {
-	if (!field.IsBound())
-	{
-		return false;
-	}
-
-	return parameterSet.SetUniformDataReference(index, *field.GetValue());
+	const auto& value = field.GetValue();
+	return value && parameterSet.SetUniformDataReference(index, *value);
 }

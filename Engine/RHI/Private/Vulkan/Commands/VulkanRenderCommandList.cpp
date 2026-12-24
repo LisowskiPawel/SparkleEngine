@@ -1,6 +1,6 @@
 #include "Vulkan/Commands/VulkanRenderCommandList.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
@@ -31,15 +31,11 @@ void VulkanRenderCommandList::SetNativeCommandBuffer(VkCommandBuffer commandBuff
 	assert(commandBuffer != VK_NULL_HANDLE);
 	assert(m_rhi != nullptr && m_memoryAllocator != nullptr);
 	m_commandBuffer = commandBuffer;
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	m_gpuCrashScopes.Reset();
-	#endif
+#endif
 	m_bDynamicRenderingActive = false;
-	m_renderTargets = {};
-	m_renderTargetCount = 0;
-	m_depthStencil = VK_NULL_HANDLE;
-	m_depthStencilAspectMask = 0;
-	m_bHasScissorRect = false;
+	m_scissorRect = {};
 	m_graphicsBindings.DescriptorSets.clear();
 	m_computeBindings.DescriptorSets.clear();
 	m_rayTracingBindings.DescriptorSets.clear();
@@ -78,36 +74,36 @@ NativeGraphicsCommandListHandle VulkanRenderCommandList::GetNativeHandle(const R
 
 bool VulkanRenderCommandList::SupportsDiagnosticScopes() const noexcept
 {
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (VulkanGpuCrash::SupportsCheckpoints())
 	{
 		return true;
 	}
-	#endif
+#endif
 	return m_commandBuffer != VK_NULL_HANDLE && m_debugEvents.SupportsScopes();
 }
 
 void VulkanRenderCommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.Begin(label));
-	#endif
+#endif
 	VulkanDebugEvents::BeginScope(m_commandBuffer, m_debugEvents, label, color);
 }
 
 void VulkanRenderCommandList::EndDiagnosticScope() noexcept
 {
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.End());
-	#endif
+#endif
 	VulkanDebugEvents::EndScope(m_commandBuffer, m_debugEvents);
 }
 
 void VulkanRenderCommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.Insert(label));
-	#endif
+#endif
 	VulkanDebugEvents::InsertMarker(m_commandBuffer, m_debugEvents, label, color);
 }
 

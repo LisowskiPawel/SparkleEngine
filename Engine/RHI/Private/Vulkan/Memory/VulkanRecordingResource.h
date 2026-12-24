@@ -16,7 +16,7 @@ struct VulkanRecordingResource final
 	VkBuffer Buffer = VK_NULL_HANDLE;
 	VkImage Image = VK_NULL_HANDLE;
 	VkAccelerationStructureKHR AccelerationStructure = VK_NULL_HANDLE;
-	VkDeviceAddress DeviceAddress = 0;
+	VkDeviceAddress AccelerationStructureAddress = 0;
 	VkDeviceAddress BufferDeviceAddress = 0;
 	std::uint64_t ResourceSizeInBytes = 0;
 	VkFormat Format = VK_FORMAT_UNDEFINED;

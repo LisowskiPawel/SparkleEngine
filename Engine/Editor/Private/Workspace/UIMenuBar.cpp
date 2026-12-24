@@ -20,23 +20,21 @@ static void DrawOpenLevelMenu(LevelSession& levels)
 	}
 }
 
-static void DrawLevelActions(LevelSession* levels)
+static void DrawLevelActions(LevelSession& levels)
 {
-	if (ImGui::BeginMenu(EditorGlyphs::Label(EditorGlyphs::FolderOpen, "Open Level").c_str(), levels != nullptr))
+	if (ImGui::BeginMenu(EditorGlyphs::Label(EditorGlyphs::FolderOpen, "Open Level").c_str()))
 	{
-		DrawOpenLevelMenu(*levels);
+		DrawOpenLevelMenu(levels);
 		ImGui::EndMenu();
 	}
-	const bool bHasActiveLevel = levels && levels->HasActiveLevel();
-	const bool bLoadingLevel = levels && levels->IsLevelChangeInProgress();
-	const bool bCanReload = bHasActiveLevel || bLoadingLevel;
+	const bool bCanReload = levels.HasActiveLevel() || levels.IsLevelChangeInProgress();
 	if (ImGui::MenuItem(EditorGlyphs::Label(EditorGlyphs::Reload, "Reload Level").c_str(), nullptr, false, bCanReload))
 	{
-		levels->RequestLevelReload();
+		levels.RequestLevelReload();
 	}
-	if (levels && levels->CanSaveActiveLevel() && ImGui::MenuItem(EditorGlyphs::Label(EditorGlyphs::Save, "Save Scene Properties").c_str()))
+	if (levels.CanSaveActiveLevel() && ImGui::MenuItem(EditorGlyphs::Label(EditorGlyphs::Save, "Save Scene Properties").c_str()))
 	{
-		levels->SaveActiveLevel();
+		levels.SaveActiveLevel();
 	}
 }
 
@@ -47,13 +45,12 @@ void UI::Implementation::DrawShaderMenu()
 		return;
 	}
 
-	const bool bCanCompile = m_console.CanCompileShaders();
+	const bool bCanCompile = m_consolePanel.CanCompileShaders();
 	const bool bCompile = ImGui::MenuItem(EditorGlyphs::Label(EditorGlyphs::Shader, "Recompile Shaders").c_str(), nullptr, false, bCanCompile);
 	const bool bCompileSymbols = ImGui::MenuItem(EditorGlyphs::Label(EditorGlyphs::Shader, "Recompile with Symbols").c_str(), nullptr, false, bCanCompile);
 	if (bCompile || bCompileSymbols)
 	{
-		m_console.CompileShaders(bCompileSymbols);
-		m_consolePanel.RequestFocus();
+		m_consolePanel.CompileShaders(bCompileSymbols);
 	}
 	m_bShaderReloadRequested |= ImGui::MenuItem(EditorGlyphs::Label(EditorGlyphs::Reload, "Reload Cooked Shaders").c_str());
 	ImGui::EndMenu();

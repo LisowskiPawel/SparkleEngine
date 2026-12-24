@@ -5,7 +5,6 @@
 #include "Vulkan/VulkanIncludes.h"
 
 #include <cstdint>
-#include <memory>
 #include <span>
 
 class VulkanRhi;
@@ -23,12 +22,10 @@ struct VulkanQueueSubmission final
 	VkSemaphore BinarySignalSemaphore = VK_NULL_HANDLE;
 };
 
-using VulkanNativeQueue = VkQueue;
-
 class VulkanCommandQueue final
 {
 public:
-	VulkanCommandQueue(VulkanRhi& rhi, ERhiQueueType queueType, std::shared_ptr<VulkanNativeQueue> nativeQueue) noexcept;
+	VulkanCommandQueue(VulkanRhi& rhi, ERhiQueueType queueType, VkQueue nativeQueue) noexcept;
 	~VulkanCommandQueue() noexcept;
 
 	VulkanCommandQueue(const VulkanCommandQueue&) = delete;
@@ -57,8 +54,7 @@ private:
 	Threading::OwnerThread m_owner{"Vulkan command queue"};
 	VulkanRhi& m_rhi;
 	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
-	std::shared_ptr<VulkanNativeQueue> m_nativeQueue;
+	VkQueue m_nativeQueue;
 	VkSemaphore m_timelineSemaphore = VK_NULL_HANDLE;
-	std::uint64_t m_nextSubmissionValue = 1;
 	std::uint64_t m_lastSubmittedValue = 0;
 };

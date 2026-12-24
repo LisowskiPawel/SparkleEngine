@@ -10,6 +10,7 @@ struct CompiledBinding;
 struct VulkanDescriptorEntry final
 {
 	VkDescriptorType Type = VK_DESCRIPTOR_TYPE_MAX_ENUM;
+
 	union
 	{
 		VkDescriptorImageInfo Image = {};
@@ -20,5 +21,5 @@ struct VulkanDescriptorEntry final
 
 namespace VulkanDescriptorWrites
 {
-	void Write(VulkanRhi& rhi, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept;
+	void Write(const VulkanRhi& rhi, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept;
 }

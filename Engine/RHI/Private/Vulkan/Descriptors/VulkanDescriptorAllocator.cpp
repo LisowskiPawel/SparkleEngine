@@ -3,22 +3,18 @@
 #include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
 
 #include "Bindings/RenderBindingLayout.h"
-#include "Vulkan/Descriptors/VulkanDescriptorHandles.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
 #include <algorithm>
 #include <utility>
-#include <array>
 #include <format>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDescriptorAllocatorLogger, "RHI.Vulkan.DescriptorAllocator");
 
 VulkanDescriptorAllocator::VulkanDescriptorAllocator(VulkanRhi& rhi) noexcept :
-	m_rhi(rhi),
-	m_registeredDescriptors(std::make_shared<std::vector<VulkanDescriptorEntry>>())
+    m_rhi(rhi)
 {
-	PublishRecordingReadView();
 }
 
 void VulkanDescriptorAllocator::BeginFrame(std::uint32_t frameIndex) noexcept
@@ -37,17 +33,16 @@ void VulkanDescriptorAllocator::PublishRecordingReadView() noexcept
 		{
 			readView->Tables.push_back(DescriptorTableReadRecord{.Entries = m_tables[index], .Generation = m_tableSlots.GetGeneration(index)});
 		}
-		readView->RegisteredDescriptors = m_registeredDescriptors;
 	}
 
 	std::shared_ptr<const RecordingReadView> publishedReadView = std::move(readView);
 	m_recordingReadView.store(std::move(publishedReadView), std::memory_order_release);
 }
 
-RhiDescriptorTableHandle VulkanDescriptorAllocator::AllocateDescriptorTable(std::uint32_t descriptorCount)
+RhiDescriptorTableHandle VulkanDescriptorAllocator::CreateDescriptorTable(std::vector<VulkanDescriptorEntry> entries)
 {
 	constexpr std::uint32_t maximumDescriptorsPerTable = 0xFFFFu;
-	if (descriptorCount == 0 || descriptorCount > maximumDescriptorsPerTable)
+	if (entries.size() > maximumDescriptorsPerTable)
 	{
 		return {};
 	}
@@ -58,12 +53,11 @@ RhiDescriptorTableHandle VulkanDescriptorAllocator::AllocateDescriptorTable(std:
 	{
 		return {};
 	}
-	auto entries = std::make_shared<std::vector<VulkanDescriptorEntry>>(descriptorCount);
 	if (index == m_tables.size())
 	{
 		m_tables.emplace_back();
 	}
-	m_tables[index] = std::move(entries);
+	m_tables[index] = std::make_shared<const std::vector<VulkanDescriptorEntry>>(std::move(entries));
 	return RhiDescriptorTableHandle{m_tableSlots.Activate(index)};
 }
 
@@ -77,137 +71,37 @@ void VulkanDescriptorAllocator::ReleaseDescriptorTable(RhiDescriptorTableHandle 
 	}
 }
 
-RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterImageDescriptor(VkDescriptorType type, VkImageView imageView)
+void VulkanDescriptorAllocator::WriteDescriptorTable(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiDescriptorTableHandle tableBinding) noexcept
 {
-	if (imageView == VK_NULL_HANDLE)
-	{
-		return {};
-	}
-
-	VulkanDescriptorEntry entry{};
-	entry.Type = type;
-	const VkImageLayout layout = type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-	entry.Image = VkDescriptorImageInfo{.sampler = VK_NULL_HANDLE, .imageView = imageView, .imageLayout = layout};
-	return RegisterDescriptor(entry);
-}
-
-RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterBufferDescriptor(VkBuffer buffer, std::uint64_t offsetInBytes, std::uint64_t sizeInBytes)
-{
-	if (buffer == VK_NULL_HANDLE || sizeInBytes == 0)
-	{
-		return {};
-	}
-
-	VulkanDescriptorEntry entry{};
-	entry.Type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-	entry.Buffer = VkDescriptorBufferInfo{.buffer = buffer, .offset = offsetInBytes, .range = sizeInBytes};
-	return RegisterDescriptor(entry);
-}
-
-RhiGpuDescriptorHandle VulkanDescriptorAllocator::RegisterDescriptor(const VulkanDescriptorEntry& entry)
-{
-	std::scoped_lock lock(m_registryMutex);
-	std::vector<VulkanDescriptorEntry>& descriptors = EditDescriptors(m_registeredDescriptors);
-	if (!m_freeRegisteredDescriptorIndices.empty())
-	{
-		const std::uint32_t index = m_freeRegisteredDescriptorIndices.back();
-		m_freeRegisteredDescriptorIndices.pop_back();
-		descriptors[index] = entry;
-		return VulkanDescriptorHandles::MakeGpuDescriptorHandle(index);
-	}
-
-	descriptors.push_back(entry);
-	return VulkanDescriptorHandles::MakeGpuDescriptorHandle(static_cast<std::uint32_t>(descriptors.size() - 1));
-}
-
-void VulkanDescriptorAllocator::ReleaseRegisteredDescriptor(RhiGpuDescriptorHandle handle) noexcept
-{
-	std::uint32_t index = 0;
-	if (!VulkanDescriptorHandles::DecodeGpuDescriptorHandle(handle, index))
-	{
-		return;
-	}
-
-	std::scoped_lock lock(m_registryMutex);
-	std::vector<VulkanDescriptorEntry>& descriptors = EditDescriptors(m_registeredDescriptors);
-	if (index >= descriptors.size())
-	{
-		return;
-	}
-	if (descriptors[index].Type == VK_DESCRIPTOR_TYPE_MAX_ENUM)
-	{
-		return;
-	}
-	descriptors[index] = VulkanDescriptorEntry{};
-	m_freeRegisteredDescriptorIndices.push_back(index);
-}
-
-bool VulkanDescriptorAllocator::WriteRegisteredDescriptor(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiGpuDescriptorHandle source) noexcept
-{
-	std::scoped_lock lock(m_registryMutex);
-	const auto tableIndex = m_tableSlots.Find(tableHandle.Value);
-	const VulkanDescriptorEntry* const sourceEntry = FindRegisteredEntry(source);
-	const bool bDestinationAvailable = tableIndex != RhiDescriptorSlots::InvalidIndex && descriptorIndex < m_tables[tableIndex]->size();
-	const bool bSourceAvailable = sourceEntry != nullptr && sourceEntry->Type != VK_DESCRIPTOR_TYPE_MAX_ENUM;
-
-	if (!bDestinationAvailable || !bSourceAvailable)
-	{
-		return false;
-	}
-
-	EditDescriptors(m_tables[tableIndex])[descriptorIndex] = *sourceEntry;
-	return true;
-}
-
-void VulkanDescriptorAllocator::WriteDescriptorTable(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiDescriptorTableBinding tableBinding) noexcept
-{
-	const std::shared_ptr<const RecordingReadView> readView = GetRecordingReadView();
+	const std::shared_ptr<const RecordingReadView> readView = m_recordingReadView.load(std::memory_order_acquire);
 	std::uint32_t tableIndex = 0;
 	std::uint16_t generation = 0;
-	if (readView == nullptr || !tableBinding.Table.Decode(tableIndex, generation) || tableIndex >= readView->Tables.size())
+	const bool bTableAddressable = readView != nullptr && tableBinding.Decode(tableIndex, generation);
+	if (!bTableAddressable || tableIndex >= readView->Tables.size())
 	{
 		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, "Vulkan descriptor-table binding cannot resolve its recording snapshot.");
 	}
 
 	const DescriptorTableReadRecord& table = readView->Tables[tableIndex];
-	const bool bInvalidDescriptorTable = table.Generation != generation || table.Entries == nullptr || tableBinding.DescriptorIndex >= table.Entries->size();
+	const bool bInvalidDescriptorTable = table.Generation != generation || table.Entries == nullptr;
 
 	if (bInvalidDescriptorTable)
 	{
 		const auto failureMessage = std::format(
 		    "Vulkan descriptor-table binding '{}' references stale or unavailable table {} generation {} "
-		    "(snapshot allocated={}, generation={}, descriptor count={}, first descriptor={}).",
+		    "(snapshot allocated={}, generation={}, descriptor count={}).",
 		    binding.Name.empty() ? "<unnamed>" : binding.Name,
 		    tableIndex,
 		    generation,
 		    table.Entries != nullptr,
 		    table.Generation,
-		    table.Entries != nullptr ? table.Entries->size() : 0u,
-		    tableBinding.DescriptorIndex);
+		    table.Entries != nullptr ? table.Entries->size() : 0u);
 
 		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, failureMessage);
 	}
 
-	const std::size_t availableDescriptorCount = table.Entries->size() - tableBinding.DescriptorIndex;
-	const std::size_t descriptorCount = std::min<std::size_t>(availableDescriptorCount, binding.DescriptorCount);
-	VulkanDescriptorWrites::Write(m_rhi, descriptorSet, binding, std::span<const VulkanDescriptorEntry>(table.Entries->data() + tableBinding.DescriptorIndex, descriptorCount));
-}
-
-void VulkanDescriptorAllocator::WriteDescriptorHandle(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiGpuDescriptorHandle handle) noexcept
-{
-	const std::shared_ptr<const RecordingReadView> readView = GetRecordingReadView();
-	std::uint32_t descriptorIndex = 0;
-	const bool bDescriptorViewAvailable = readView != nullptr && readView->RegisteredDescriptors != nullptr;
-	const bool bDescriptorDecoded = bDescriptorViewAvailable && VulkanDescriptorHandles::DecodeGpuDescriptorHandle(handle, descriptorIndex);
-	const bool bDescriptorInRange = bDescriptorDecoded && descriptorIndex < readView->RegisteredDescriptors->size();
-
-	if (!bDescriptorInRange)
-	{
-		Diagnostics::Fatal(g_vulkanDescriptorAllocatorLogger, __FILE__, __LINE__, "Vulkan descriptor-handle binding cannot resolve its recording snapshot.");
-	}
-
-	const VulkanDescriptorEntry& entry = (*readView->RegisteredDescriptors)[descriptorIndex];
-	VulkanDescriptorWrites::Write(m_rhi, descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
+	const auto descriptorCount = std::min<std::size_t>(table.Entries->size(), binding.DescriptorCount);
+	VulkanDescriptorWrites::Write(m_rhi, descriptorSet, binding, std::span(*table.Entries).first(descriptorCount));
 }
 
 void VulkanDescriptorAllocator::WriteBufferDescriptor(VkDescriptorSet descriptorSet, const CompiledBinding& binding, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range) noexcept
@@ -234,33 +128,4 @@ void VulkanDescriptorAllocator::WriteAccelerationStructureDescriptor(VkDescripto
 	entry.Type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
 	entry.AccelerationStructure = accelerationStructure;
 	VulkanDescriptorWrites::Write(m_rhi, descriptorSet, binding, std::span<const VulkanDescriptorEntry>(&entry, 1));
-}
-
-std::vector<VulkanDescriptorEntry>& VulkanDescriptorAllocator::EditDescriptors(std::shared_ptr<std::vector<VulkanDescriptorEntry>>& descriptors)
-{
-	if (descriptors.use_count() != 1)
-	{
-		descriptors = std::make_shared<std::vector<VulkanDescriptorEntry>>(*descriptors);
-	}
-	return *descriptors;
-}
-
-const VulkanDescriptorEntry* VulkanDescriptorAllocator::FindRegisteredEntry(RhiGpuDescriptorHandle handle) const noexcept
-{
-	if (m_registeredDescriptors == nullptr)
-	{
-		return nullptr;
-	}
-
-	std::uint32_t index = 0;
-	if (!VulkanDescriptorHandles::DecodeGpuDescriptorHandle(handle, index) || index >= m_registeredDescriptors->size())
-	{
-		return nullptr;
-	}
-	return &(*m_registeredDescriptors)[index];
-}
-
-std::shared_ptr<const VulkanDescriptorAllocator::RecordingReadView> VulkanDescriptorAllocator::GetRecordingReadView() const noexcept
-{
-	return m_recordingReadView.load(std::memory_order_acquire);
 }

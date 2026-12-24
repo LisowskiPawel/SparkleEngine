@@ -14,8 +14,3 @@ RenderViewSelectionToken::operator bool() const noexcept
 {
 	return Value != 0;
 }
-
-ViewportCaptureId::operator bool() const noexcept
-{
-	return Value != 0;
-}

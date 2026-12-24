@@ -2,12 +2,18 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "TextureCookRequestCodec.h"
 
 #include <exception>
 #include <fstream>
 #include <sstream>
+
+std::filesystem::path PreparedTexturePath(const std::filesystem::path& directory, TextureAssetId assetId)
+{
+	return directory / (Formatting::FormatHexUInt64(assetId) + ".stex");
+}
 
 void WriteTextureCookRequestList(const std::filesystem::path& outputPath, std::span<const TextureCookRequest> requests)
 {

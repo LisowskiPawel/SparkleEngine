@@ -1,16 +1,13 @@
 #pragma once
 
 #include "UI.h"
-#include "Console/ConsoleSession.h"
 #include "Console/EditorConsolePanel.h"
 #include "ImGui/EditorImGuiContext.h"
 #include "Scene/EditorSceneSession.h"
-#include "Scene/Inspection/SceneInspectorPanel.h"
 #include "Scene/SceneOutlinerPanel.h"
-#include "Settings/EngineRenderingSettingsController.h"
 #include "Settings/SettingsPanel.h"
-#include "Viewport/EditorViewportSession.h"
 #include "Viewport/ViewportPanel.h"
+#include "Workspace/EditorWorkspaceLayout.h"
 
 class UI::Implementation final
 {
@@ -22,36 +19,31 @@ public:
 
 	void AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole);
 
-	void Update();
+	EditorFrame BuildFrame(const ViewportPresentationSnapshot& presentation);
 
 private:
 	friend class UI;
 
-	void Build();
 	void BeginInputRouting(bool bDisableInteraction);
 	float DrawMenuBar();
 	void DrawShaderMenu();
-	void BuildCenterWorkspace(bool bDisableInteraction, float mainMenuBarHeight);
+	void DrawWorkspace(const ViewportPresentationSnapshot& presentation, bool bDisableInteraction);
+	void BuildCenterWorkspace(const ViewportPresentationSnapshot& presentation, float mainMenuBarHeight, bool bDisableInteraction);
 	void DrawLevelStatus(bool bLoading) noexcept;
 
 	void HandleTransactionShortcuts(bool bDisableInteraction);
 
 	EditorImGuiContext m_imguiContext;
 	CVarControlExecutor m_consoleVariables;
-	ConsoleSession m_console;
 	EditorConsolePanel m_consolePanel;
 	EditorSceneSession m_scene;
-	EngineRenderingSettingsController m_renderingSettings;
-	EditorViewportSession m_viewportSession;
-	SceneOutlinerPanel m_sceneOutlinerPanel;
-	SceneInspectorPanel m_sceneInspectorPanel;
-	ViewportPanel m_viewportPanel;
 	SettingsPanel m_settingsPanel;
-	Timer& m_timer;
-	LevelSession* m_levelSession = nullptr;
+	SceneOutlinerPanel m_sceneOutlinerPanel;
+	ViewportPanel m_viewportPanel;
+	LevelSession& m_levelSession;
 	Window& m_window;
 	InputSystem& m_inputSystem;
-	UiRenderPacket m_renderPacket;
+	EditorWorkspaceLayout m_layout;
 	bool m_bShaderReloadRequested = false;
 	bool m_bViewportCaptureRequested = false;
 };

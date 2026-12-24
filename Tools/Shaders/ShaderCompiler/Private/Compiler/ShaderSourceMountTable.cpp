@@ -36,9 +36,8 @@ void ShaderSourceMountTable::ValidatePhysicalPathCase(const std::filesystem::pat
 		if (bCaseCollision)
 		{
 			throw Diagnostics::Error(
-				bExactMatch
-				? std::format("Shader source path '{}' collides with another authored file under the virtual-path case policy.", virtualPath)
-				: std::format("Shader source path '{}' does not match the authored file casing.", virtualPath));
+			    bExactMatch ? std::format("Shader source path '{}' collides with another authored file under the virtual-path case policy.", virtualPath)
+			                : std::format("Shader source path '{}' does not match the authored file casing.", virtualPath));
 		}
 		if (!bExactMatch)
 		{
@@ -48,27 +47,13 @@ void ShaderSourceMountTable::ValidatePhysicalPathCase(const std::filesystem::pat
 	}
 }
 
-bool ShaderSourceMountTable::IsWithinRoot(const std::filesystem::path& path, const std::filesystem::path& root)
-{
-	const std::wstring pathKey = Paths::MakePathKey(path);
-	std::wstring rootKey = Paths::MakePathKey(root);
-	if (pathKey == rootKey)
-	{
-		return true;
-	}
-	if (!rootKey.empty() && rootKey.back() != L'/')
-	{
-		rootKey.push_back(L'/');
-	}
-	return pathKey.starts_with(rootKey);
-}
-
 ShaderSourceMountTable::ShaderSourceMountTable(const std::filesystem::path& engineRoot, const std::filesystem::path& projectRoot) :
-	m_mounts{Mount{"/Engine", Paths::Normalize(engineRoot)}, Mount{"/Project", Paths::Normalize(projectRoot)}}
+    m_mounts{Mount{"/Engine", Paths::Normalize(engineRoot)}, Mount{"/Project", Paths::Normalize(projectRoot)}}
 {
 	const auto& engine = m_mounts[0].PhysicalRoot;
 	const auto& project = m_mounts[1].PhysicalRoot;
-	if (IsWithinRoot(engine, project) || IsWithinRoot(project, engine))
+	const bool bOverlappingMounts = Paths::IsUnderRoot(engine, project) || Paths::IsUnderRoot(project, engine);
+	if (bOverlappingMounts)
 	{
 		throw Diagnostics::Error("Shader source mounts '/Engine' and '/Project' have overlapping physical ownership.");
 	}
@@ -145,7 +130,7 @@ std::filesystem::path ShaderSourceMountTable::ResolvePhysicalPath(std::string_vi
 	}
 	ValidatePhysicalPathCase(mount.PhysicalRoot, std::filesystem::path(relative), canonical);
 	const auto physical = Paths::Normalize(mount.PhysicalRoot / std::filesystem::path(relative));
-	if (!IsWithinRoot(physical, mount.PhysicalRoot))
+	if (!Paths::IsUnderRoot(physical, mount.PhysicalRoot))
 	{
 		throw Diagnostics::Error(std::format("Shader source path '{}' escapes mount '{}'.", canonical, mount.VirtualRoot));
 	}

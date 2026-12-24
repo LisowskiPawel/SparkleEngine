@@ -29,53 +29,21 @@ public:
 	TypedPassParameterInstance(TypedPassParameterInstance&&) = delete;
 	TypedPassParameterInstance& operator=(TypedPassParameterInstance&&) = delete;
 
-	TParameters& GetFields() noexcept
-	{
-		m_bIsDirty = true;
-		return m_fields;
-	}
-
 	const TParameters& GetFields() const noexcept { return m_fields; }
 
-	TParameters* operator->() noexcept
+	TParameters* operator->() noexcept { return &m_fields; }
+
+	TParameters& operator*() noexcept { return m_fields; }
+
+	const PassParameterSet& Commit()
 	{
-		m_bIsDirty = true;
-		return &m_fields;
-	}
-
-	const TParameters* operator->() const noexcept { return &m_fields; }
-
-	TParameters& operator*() noexcept
-	{
-		m_bIsDirty = true;
-		return m_fields;
-	}
-
-	const TParameters& operator*() const noexcept { return m_fields; }
-
-	bool Sync() const
-	{
-		if (!m_bIsDirty)
-		{
-			return m_bBindingsValid;
-		}
-
-		m_bBindingsValid = m_metadata.Commit(m_fields, m_parameterSet, m_bindingStorage);
-		m_bIsDirty = false;
-		return m_bBindingsValid;
-	}
-
-	const PassParameterSet& GetPassParameterSet() const
-	{
-		Sync();
+		m_metadata.Commit(m_fields, m_parameterSet, m_bindingStorage);
 		return m_parameterSet;
 	}
 
 private:
 	const Metadata& m_metadata;
 	TParameters m_fields = {};
-	mutable bool m_bIsDirty = true;
-	mutable bool m_bBindingsValid = false;
-	mutable PassParameterSet m_parameterSet;
-	mutable std::vector<std::byte> m_bindingStorage;
+	PassParameterSet m_parameterSet;
+	std::vector<std::byte> m_bindingStorage;
 };

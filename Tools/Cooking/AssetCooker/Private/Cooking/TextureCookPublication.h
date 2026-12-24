@@ -17,5 +17,5 @@ bool PrepareAndPublishTextures(
     const std::filesystem::path& executable,
     const CookDependencies* previousDependencies,
     std::span<const TextureCookRequest> requests,
-    std::span<TextureCookRequest> stale,
+    std::span<const TextureCookRequest> stale,
     CookDependencies& dependencies);

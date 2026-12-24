@@ -74,7 +74,7 @@ static bool WriteChunk(
 	return true;
 }
 
-void VulkanDescriptorWrites::Write(VulkanRhi& rhi, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept
+void VulkanDescriptorWrites::Write(const VulkanRhi& rhi, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept
 {
 	const std::string_view bindingName = binding.Name.empty() ? "<unnamed>" : binding.Name;
 	if (descriptorSet == VK_NULL_HANDLE || entries.empty())
@@ -84,8 +84,12 @@ void VulkanDescriptorWrites::Write(VulkanRhi& rhi, VkDescriptorSet descriptorSet
 	}
 	if (entries.size() > binding.DescriptorCount || (entries.size() < binding.DescriptorCount && !rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays))
 	{
-		const auto failureMessage = std::format("Vulkan binding '{}' received {} descriptors for {} slots (partially bound arrays {}).",
-			bindingName, entries.size(), binding.DescriptorCount, rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays ? "enabled" : "disabled");
+		const auto failureMessage = std::format(
+		    "Vulkan binding '{}' received {} descriptors for {} slots (partially bound arrays {}).",
+		    bindingName,
+		    entries.size(),
+		    binding.DescriptorCount,
+		    rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays ? "enabled" : "disabled");
 		Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 	}
 

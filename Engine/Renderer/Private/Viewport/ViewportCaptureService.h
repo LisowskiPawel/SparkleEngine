@@ -1,10 +1,10 @@
 #pragma once
 
 #include "RHI/Public/Capture/RhiCaptureService.h"
-#include "Viewport/ViewportCaptureCompletion.h"
 
 #include <cstdint>
-#include <vector>
+#include <future>
+#include <optional>
 
 class FrameGraph;
 class RenderDeviceServices;
@@ -15,17 +15,16 @@ class ViewportCaptureService final
 public:
 	explicit ViewportCaptureService(RenderDeviceServices& deviceServices) noexcept;
 
-	void BeginCapture(ViewportCaptureId id, const ViewportCaptureRequest& request, const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId) noexcept;
-	std::vector<ViewportCaptureCompletion> TakeCompletedCaptures();
+	void BeginCapture(std::promise<RhiCaptureReadback> completion, const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId);
+	void CompleteCapture();
 
 private:
 	struct PendingCapture final
 	{
-		ViewportCaptureId Id;
+		std::promise<RhiCaptureReadback> Completion;
 		std::unique_ptr<RhiTextureReadback> Readback;
 	};
 
 	RenderDeviceServices& m_deviceServices;
-	std::vector<PendingCapture> m_pendingCaptures;
-	std::vector<ViewportCaptureCompletion> m_completedCaptures;
+	std::optional<PendingCapture> m_pendingCapture;
 };

@@ -3,7 +3,6 @@
 #include "Vulkan/Commands/VulkanRenderCommandList.h"
 
 #include "Vulkan/Descriptors/VulkanDescriptorHandles.h"
-#include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
@@ -12,149 +11,78 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRenderCommandListLogger, "RHI.Vulkan.CommandList");
 
-void VulkanRenderCommandList::SetPrimitiveTopology(RhiPrimitiveTopology) noexcept
-{
-}
-
 void VulkanRenderCommandList::BindVertexBuffer(const RhiVertexBufferView& view) noexcept
 {
-	if (view.BufferLocation == 0)
-	{
-		return;
-	}
-
-	const VkBuffer buffer = ResolveBuffer(view.BufferLocation);
-	if (buffer == VK_NULL_HANDLE)
-	{
-		return;
-	}
-
+	TrackResource(view.Resource);
+	const VkBuffer buffer = ResolveVertexInputBuffer(view.Resource);
 	constexpr VkDeviceSize offset = 0;
 	vkCmdBindVertexBuffers(m_commandBuffer, 0, 1, &buffer, &offset);
 }
 
 void VulkanRenderCommandList::BindIndexBuffer(const RhiIndexBufferView& view) noexcept
 {
-	if (view.BufferLocation == 0)
-	{
-		return;
-	}
-
-	const VkBuffer buffer = ResolveBuffer(view.BufferLocation);
-	if (buffer == VK_NULL_HANDLE)
-	{
-		return;
-	}
-
+	TrackResource(view.Resource);
+	const VkBuffer buffer = ResolveVertexInputBuffer(view.Resource);
 	vkCmdBindIndexBuffer(m_commandBuffer, buffer, 0, VulkanTypeConversions::ToVkIndexType(view.Format));
 }
 
-void VulkanRenderCommandList::SetRenderTarget(RhiCpuDescriptorHandle renderTarget, const RhiCpuDescriptorHandle* depthStencil) noexcept
+static VkClearColorValue ToNativeClearColor(PixelFormat format, RhiClearColorView color) noexcept
+{
+	VkClearColorValue clear{};
+	if (format == PixelFormat::R32_UInt)
+	{
+		std::ranges::transform(color, clear.uint32, [](float value) { return static_cast<std::uint32_t>(value); });
+	}
+	else
+	{
+		std::ranges::copy(color, clear.float32);
+	}
+	return clear;
+}
+
+void VulkanRenderCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil) noexcept
 {
 	EndDynamicRenderingIfNeeded();
-	m_renderTargets = {};
-	m_renderTargets[0] = VulkanDescriptorHandles::DecodeImageViewCpuHandle(renderTarget);
-	m_renderTargetCount = m_renderTargets[0] != VK_NULL_HANDLE ? 1u : 0u;
-	m_depthStencil = depthStencil != nullptr ? VulkanDescriptorHandles::DecodeImageViewCpuHandle(*depthStencil) : VK_NULL_HANDLE;
-	m_depthStencilAspectMask = ResolveDepthStencilAspectMask(m_depthStencil);
-}
-
-void VulkanRenderCommandList::SetRenderTargets(std::uint32_t renderTargetCount, const RhiCpuDescriptorHandle* renderTargets, const RhiCpuDescriptorHandle* depthStencil) noexcept
-{
-	EndDynamicRenderingIfNeeded();
-	m_renderTargets = {};
-	m_renderTargetCount = 0;
-	m_depthStencil = depthStencil != nullptr ? VulkanDescriptorHandles::DecodeImageViewCpuHandle(*depthStencil) : VK_NULL_HANDLE;
-	m_depthStencilAspectMask = ResolveDepthStencilAspectMask(m_depthStencil);
-	if (renderTargetCount > MaxRenderTargets || (renderTargetCount != 0 && renderTargets == nullptr))
+	if (colors.size() > MaxRenderTargets)
 	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan SetRenderTargets received an invalid render-target count or array.");
+		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan raster pass exceeds the color attachment limit.");
 	}
-
-	for (std::uint32_t index = 0; index < renderTargetCount; ++index)
-	{
-		m_renderTargets[index] = VulkanDescriptorHandles::DecodeImageViewCpuHandle(renderTargets[index]);
-		if (m_renderTargets[index] != VK_NULL_HANDLE)
-		{
-			m_renderTargetCount = index + 1u;
-		}
-	}
-}
-
-void VulkanRenderCommandList::ClearRenderTarget(RhiCpuDescriptorHandle renderTarget, RhiClearColorView color) noexcept
-{
-	if (!m_bHasScissorRect)
+	if (m_scissorRect.extent.width == 0 || m_scissorRect.extent.height == 0)
 	{
 		return;
 	}
 
-	const VkImageView imageView = VulkanDescriptorHandles::DecodeImageViewCpuHandle(renderTarget);
-	std::uint32_t colorAttachment = MaxRenderTargets;
-	for (std::uint32_t index = 0; index < m_renderTargetCount; ++index)
+	std::array<VkRenderingAttachmentInfo, MaxRenderTargets> attachments{};
+	for (std::size_t index = 0; index < colors.size(); ++index)
 	{
-		if (m_renderTargets[index] == imageView)
-		{
-			colorAttachment = index;
-			break;
-		}
-	}
-	if (colorAttachment == MaxRenderTargets)
-	{
-		return;
+		const auto& color = colors[index];
+		attachments[index] = {
+		    .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+		    .imageView = VulkanDescriptorHandles::DecodeImageViewCpuHandle(color.View),
+		    .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+		    .loadOp = color.Clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD,
+		    .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+		    .clearValue = {.color = color.Clear ? ToNativeClearColor(color.Format, *color.Clear) : VkClearColorValue{}}};
 	}
 
-	BeginDynamicRenderingIfNeeded();
-	if (!m_bDynamicRenderingActive)
-	{
-		return;
-	}
-
-	VkClearValue clearValue = {};
-	if (m_descriptorService == nullptr)
-	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan attachment clear requires descriptor metadata.");
-	}
-
-	const PixelFormat format = m_descriptorService->ResolveRecordingImageView(imageView).Format;
-	for (std::size_t component = 0; component < 4u; ++component)
-	{
-		if (format == PixelFormat::R32_UInt)
-		{
-			clearValue.color.uint32[component] = static_cast<std::uint32_t>(color[component]);
-		}
-		else
-		{
-			clearValue.color.float32[component] = color[component];
-		}
-	}
-
-	const VkClearAttachment clearAttachment{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .colorAttachment = colorAttachment, .clearValue = clearValue};
-	const VkClearRect clearRect{.rect = m_scissorRect, .baseArrayLayer = 0, .layerCount = 1};
-	vkCmdClearAttachments(m_commandBuffer, 1, &clearAttachment, 1, &clearRect);
-}
-
-void VulkanRenderCommandList::ClearDepthStencil(RhiCpuDescriptorHandle depthStencil, float depth, std::uint8_t stencil) noexcept
-{
-	const bool bDepthClearUnavailableScissorRect = !m_bHasScissorRect;
-	const bool bDepthClearUnavailable = bDepthClearUnavailableScissorRect || (VulkanDescriptorHandles::DecodeImageViewCpuHandle(depthStencil) != m_depthStencil);
-
-	if (bDepthClearUnavailable)
-	{
-		return;
-	}
-
-	BeginDynamicRenderingIfNeeded();
-	if (!m_bDynamicRenderingActive)
-	{
-		return;
-	}
-
-	VkClearValue clearValue = {};
-	clearValue.depthStencil.depth = depth;
-	clearValue.depthStencil.stencil = stencil;
-	const VkClearAttachment clearAttachment{.aspectMask = m_depthStencilAspectMask != 0 ? m_depthStencilAspectMask : VK_IMAGE_ASPECT_DEPTH_BIT, .colorAttachment = 0, .clearValue = clearValue};
-	const VkClearRect clearRect{.rect = m_scissorRect, .baseArrayLayer = 0, .layerCount = 1};
-	vkCmdClearAttachments(m_commandBuffer, 1, &clearAttachment, 1, &clearRect);
+	const VkRenderingAttachmentInfo depthAttachment{
+	    .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+	    .imageView = VulkanDescriptorHandles::DecodeImageViewCpuHandle(depthStencil.View),
+	    .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+	    .loadOp = depthStencil.ClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD,
+	    .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+	    .clearValue = {.depthStencil = {.depth = depthStencil.ClearDepth.value_or(0.0f)}}};
+	const bool bStencil = depthStencil.View && PixelFormatHasStencilAspect(depthStencil.Format);
+	const VkRenderingInfo renderingInfo{
+	    .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+	    .renderArea = m_scissorRect,
+	    .layerCount = 1u,
+	    .colorAttachmentCount = static_cast<std::uint32_t>(colors.size()),
+	    .pColorAttachments = attachments.data(),
+	    .pDepthAttachment = depthStencil.View ? &depthAttachment : nullptr,
+	    .pStencilAttachment = bStencil ? &depthAttachment : nullptr};
+	vkCmdBeginRendering(m_commandBuffer, &renderingInfo);
+	m_bDynamicRenderingActive = true;
 }
 
 void VulkanRenderCommandList::EndRasterPass() noexcept
@@ -177,7 +105,6 @@ void VulkanRenderCommandList::SetScissorRect(const RhiRect& rect) noexcept
 	    .extent = VkExtent2D{.width = static_cast<std::uint32_t>(rect.Right - rect.Left), .height = static_cast<std::uint32_t>(rect.Bottom - rect.Top)}};
 
 	m_scissorRect = nativeRect;
-	m_bHasScissorRect = nativeRect.extent.width > 0 && nativeRect.extent.height > 0;
 	vkCmdSetScissor(m_commandBuffer, 0, 1, &nativeRect);
 }
 
@@ -188,7 +115,6 @@ void VulkanRenderCommandList::DrawIndexedInstanced(
     std::int32_t baseVertexLocation,
     std::uint32_t startInstanceLocation) noexcept
 {
-	BeginDynamicRenderingIfNeeded();
 	if (!m_bDynamicRenderingActive)
 	{
 		return;
@@ -200,7 +126,6 @@ void VulkanRenderCommandList::DrawIndexedInstanced(
 
 void VulkanRenderCommandList::DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept
 {
-	BeginDynamicRenderingIfNeeded();
 	if (!m_bDynamicRenderingActive)
 	{
 		return;
@@ -215,87 +140,6 @@ void VulkanRenderCommandList::Dispatch(std::uint32_t groupCountX, std::uint32_t 
 	EndDynamicRenderingIfNeeded();
 	FlushComputeDescriptorSets();
 	vkCmdDispatch(m_commandBuffer, groupCountX, groupCountY, groupCountZ);
-}
-
-void VulkanRenderCommandList::BeginDynamicRenderingIfNeeded(std::optional<RhiClearColorView> clearColor) noexcept
-{
-	if (m_bDynamicRenderingActive || !m_bHasScissorRect || (m_renderTargetCount == 0 && m_depthStencil == VK_NULL_HANDLE))
-	{
-		return;
-	}
-
-	std::array<VkRenderingAttachmentInfo, MaxRenderTargets> colorAttachments = {};
-	for (std::uint32_t index = 0; index < m_renderTargetCount; ++index)
-	{
-		colorAttachments[index] = VkRenderingAttachmentInfo{
-		    .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-		    .pNext = nullptr,
-		    .imageView = m_renderTargets[index],
-		    .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-		    .resolveMode = VK_RESOLVE_MODE_NONE,
-		    .resolveImageView = VK_NULL_HANDLE,
-		    .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-		    .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
-		    .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-		    .clearValue = {}};
-	}
-	if (clearColor && m_renderTargetCount != 0)
-	{
-		auto& primary = colorAttachments.front();
-		primary.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-		std::ranges::copy(*clearColor, primary.clearValue.color.float32);
-	}
-
-	VkRenderingAttachmentInfo depthStencilAttachment{
-	    .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-	    .pNext = nullptr,
-	    .imageView = m_depthStencil,
-	    .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-	    .resolveMode = VK_RESOLVE_MODE_NONE,
-	    .resolveImageView = VK_NULL_HANDLE,
-	    .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-	    .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
-	    .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-	    .clearValue = {}};
-
-	const bool bHasDepthAttachment = (m_depthStencilAspectMask & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
-	const bool bHasStencilAttachment = (m_depthStencilAspectMask & VK_IMAGE_ASPECT_STENCIL_BIT) != 0;
-
-	const VkRenderingInfo renderingInfo{
-	    .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
-	    .pNext = nullptr,
-	    .flags = 0,
-	    .renderArea = m_scissorRect,
-	    .layerCount = 1,
-	    .viewMask = 0,
-	    .colorAttachmentCount = m_renderTargetCount,
-	    .pColorAttachments = m_renderTargetCount > 0 ? colorAttachments.data() : nullptr,
-	    .pDepthAttachment = bHasDepthAttachment ? &depthStencilAttachment : nullptr,
-	    .pStencilAttachment = bHasStencilAttachment ? &depthStencilAttachment : nullptr};
-
-	vkCmdBeginRendering(m_commandBuffer, &renderingInfo);
-	m_bDynamicRenderingActive = true;
-}
-
-VkImageAspectFlags VulkanRenderCommandList::ResolveDepthStencilAspectMask(VkImageView imageView) const noexcept
-{
-	if (imageView == VK_NULL_HANDLE)
-	{
-		return 0;
-	}
-
-	if (m_descriptorService == nullptr)
-	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan depth-stencil aspect resolution requires an active descriptor manager.");
-	}
-
-	const VkImageAspectFlags aspectMask = m_descriptorService->ResolveRecordingImageView(imageView).AspectMask;
-	if (aspectMask == 0)
-	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan depth-stencil view has no registered image aspect.");
-	}
-
-	return aspectMask;
 }
 
 void VulkanRenderCommandList::EndDynamicRenderingIfNeeded() noexcept

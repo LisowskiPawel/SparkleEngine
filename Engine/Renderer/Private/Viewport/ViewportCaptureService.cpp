@@ -5,6 +5,8 @@
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 
+#include <utility>
+
 static RhiTextureCaptureRequest ResolveSource(const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId)
 {
 	const auto texture = products.FinalColorLdr;
@@ -18,30 +20,29 @@ static RhiTextureCaptureRequest ResolveSource(const ViewportFrameProducts& produ
 		return {};
 	}
 	return {
-		.Resource = resource,
-		.Width = products.OutputExtent.Width,
-		.Height = products.OutputExtent.Height,
-		.SourceFormat = frameGraph.GetTextureFormat(texture),
-		.SourceState = frameGraph.GetTrackedResourceState(texture.GetResourceHandle()),
-		.FrameId = frameId
-	};
+	    .Resource = resource,
+	    .Width = products.OutputExtent.Width,
+	    .Height = products.OutputExtent.Height,
+	    .SourceFormat = frameGraph.GetTextureFormat(texture),
+	    .SourceState = frameGraph.GetTrackedResourceState(texture.GetResourceHandle()),
+	    .FrameId = frameId};
 }
 
 ViewportCaptureService::ViewportCaptureService(RenderDeviceServices& deviceServices) noexcept :
-	m_deviceServices(deviceServices)
+    m_deviceServices(deviceServices)
 {
 }
 
-void ViewportCaptureService::BeginCapture(ViewportCaptureId id, const ViewportCaptureRequest& request, const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId) noexcept
+void ViewportCaptureService::BeginCapture(std::promise<RhiCaptureReadback> completion, const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId)
 {
 	const auto fail = [&](const char* reason)
 	{
-		m_completedCaptures.push_back({.Id = id, .Readback = {.Result = {.FrameId = frameId, .FailureReason = reason}}});
+		completion.set_value(RhiCaptureReadback{.Result = {.FrameId = frameId, .FailureReason = reason}});
 	};
 
-	if (request.ExpectedFrameId != 0 && request.ExpectedFrameId != frameId)
+	if (m_pendingCapture)
 	{
-		fail("Viewport output belongs to a different frame identity");
+		fail("Viewport capture is already in progress");
 		return;
 	}
 
@@ -55,7 +56,7 @@ void ViewportCaptureService::BeginCapture(ViewportCaptureId id, const ViewportCa
 	auto readback = m_deviceServices.GetRenderHardwareInterface().GetCaptureService().BeginTextureReadback(source);
 	if (readback)
 	{
-		m_pendingCaptures.push_back({.Id = id, .Readback = std::move(readback)});
+		m_pendingCapture.emplace(std::move(completion), std::move(readback));
 	}
 	else
 	{
@@ -63,22 +64,13 @@ void ViewportCaptureService::BeginCapture(ViewportCaptureId id, const ViewportCa
 	}
 }
 
-std::vector<ViewportCaptureCompletion> ViewportCaptureService::TakeCompletedCaptures()
+void ViewportCaptureService::CompleteCapture()
 {
-	for (std::size_t index = 0; index < m_pendingCaptures.size();)
+	RhiCaptureReadback readback;
+	if (m_pendingCapture && m_pendingCapture->Readback->TryTake(readback))
 	{
-		PendingCapture& pending = m_pendingCaptures[index];
-		RhiCaptureReadback rhiReadback;
-		if (!pending.Readback->TryTake(rhiReadback))
-		{
-			++index;
-			continue;
-		}
-
-		m_completedCaptures.push_back({.Id = pending.Id, .Readback = std::move(rhiReadback)});
-
-		m_pendingCaptures.erase(m_pendingCaptures.begin() + index);
+		auto completion = std::move(m_pendingCapture->Completion);
+		m_pendingCapture.reset();
+		completion.set_value(std::move(readback));
 	}
-
-	return std::exchange(m_completedCaptures, std::vector<ViewportCaptureCompletion>{});
 }

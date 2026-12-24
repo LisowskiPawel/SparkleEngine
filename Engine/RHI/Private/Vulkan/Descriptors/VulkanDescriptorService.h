@@ -36,15 +36,10 @@ public:
 	VulkanDescriptorService(VulkanDescriptorService&&) = delete;
 	VulkanDescriptorService& operator=(VulkanDescriptorService&&) = delete;
 
-
 	void BeginFrame(std::uint32_t frameIndex) noexcept override;
-	std::unique_ptr<RenderBindingSet> CreateBindingSet(const RenderBindingSetDesc& desc) override;
 	void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept override;
-	RhiDescriptorTableHandle AllocateDescriptorTable(ERhiDescriptorAllocatorType descriptorType, std::uint32_t descriptorCount) override;
-	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept override;
 
 	RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc) override;
-	bool WriteResourceView(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiResourceViewHandle view) noexcept override;
 	void ReleaseResourceView(RhiResourceViewHandle view) noexcept override;
 	RhiCpuDescriptorHandle GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept override;
 	RhiGpuDescriptorHandle GetResourceViewGpuHandle(RhiResourceViewHandle view) const noexcept override;
@@ -53,13 +48,15 @@ public:
 	RhiResourceViewHandle GetSwapChainBackBufferView(std::uint32_t backBufferIndex) const noexcept;
 
 private:
-
+	RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views) override;
+	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept override;
 	friend class VulkanCommandRecordingContext;
 	friend class VulkanRenderCommandList;
 	friend class VulkanRenderDeviceServices;
 	friend class VulkanRenderHardwareInterface;
 
 	void PublishRecordingReadView() noexcept;
+	VulkanDescriptorEntry ResolveRecordingDescriptor(RhiGpuDescriptorHandle handle) const noexcept;
 	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept override;
 	RhiResourceViewHandle CreateImageResourceView(const RhiResourceViewDesc& desc, VkImageUsageFlagBits usage);
 	RhiResourceViewHandle CreateBufferDescriptorView(const RhiResourceViewDesc& desc);
@@ -73,16 +70,9 @@ private:
 		RhiTextureViewRange Texture = {};
 		VkImageUsageFlags Usage = 0;
 		VkImageAspectFlags AspectMask = 0;
-		RhiGpuDescriptorHandle DescriptorHandle = {};
+		VulkanDescriptorEntry Descriptor;
 		bool bOwnsImageView = false;
 		bool bExternalImage = false;
-	};
-
-	struct RecordingImageView final
-	{
-		std::uintptr_t ImageViewValue = 0;
-		PixelFormat Format = PixelFormat::Unknown;
-		VkImageAspectFlags AspectMask = 0;
 	};
 
 	struct RecordingImageResource final
@@ -94,9 +84,15 @@ private:
 		VkImageUsageFlags Usage = 0;
 	};
 
+	struct RecordingDescriptor final
+	{
+		VulkanDescriptorEntry Entry;
+		std::uint16_t Generation = 0;
+	};
+
 	struct RecordingReadView final
 	{
-		std::vector<RecordingImageView> ImageViews;
+		std::vector<RecordingDescriptor> Descriptors;
 		std::vector<RecordingImageResource> ImageResources;
 	};
 
@@ -104,17 +100,15 @@ private:
 	const ResourceViewRecord* FindResourceViewRecord(RhiResourceViewHandle view) const noexcept;
 	VkImageView CreateImageView(const RhiResourceViewDesc& desc, VkImageAspectFlags aspectMask) const;
 	VkImageAspectFlags ResolveViewAspectMask(const RhiResourceViewDesc& desc) const noexcept;
-	RecordingImageView ResolveRecordingImageView(VkImageView imageView) const noexcept;
 	bool ResolveRegisteredImageResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
 	void DestroyResourceView(ResourceViewRecord& record) noexcept;
 
 	VulkanRhi& m_rhi;
 	VulkanGpuMemoryAllocator& m_memoryAllocator;
-	const RhiCapabilities& m_capabilities;
 	VulkanDescriptorAllocator m_allocator;
 	std::vector<ResourceViewRecord> m_resourceViewRecords;
 	RhiDescriptorSlots m_resourceViewSlots;
 	std::vector<RhiResourceViewHandle> m_swapChainBackBufferViews;
 	std::atomic<std::shared_ptr<const RecordingReadView>> m_recordingReadView;
-	bool m_recordingViewsDirty = false;
+	bool m_bRecordingViewsDirty = false;
 };

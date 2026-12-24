@@ -26,16 +26,10 @@ public:
 	VulkanDescriptorAllocator(VulkanDescriptorAllocator&&) = delete;
 	VulkanDescriptorAllocator& operator=(VulkanDescriptorAllocator&&) = delete;
 
-	RhiDescriptorTableHandle AllocateDescriptorTable(std::uint32_t descriptorCount);
+	RhiDescriptorTableHandle CreateDescriptorTable(std::vector<VulkanDescriptorEntry> entries);
 	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept;
 
-	RhiGpuDescriptorHandle RegisterImageDescriptor(VkDescriptorType type, VkImageView imageView);
-	RhiGpuDescriptorHandle RegisterBufferDescriptor(VkBuffer buffer, std::uint64_t offsetInBytes, std::uint64_t sizeInBytes);
-	void ReleaseRegisteredDescriptor(RhiGpuDescriptorHandle handle) noexcept;
-	bool WriteRegisteredDescriptor(RhiDescriptorTableHandle table, std::uint32_t descriptorIndex, RhiGpuDescriptorHandle source) noexcept;
-
-	void WriteDescriptorTable(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiDescriptorTableBinding tableBinding) noexcept;
-	void WriteDescriptorHandle(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiGpuDescriptorHandle handle) noexcept;
+	void WriteDescriptorTable(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiDescriptorTableHandle tableBinding) noexcept;
 	void WriteBufferDescriptor(VkDescriptorSet descriptorSet, const CompiledBinding& binding, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range) noexcept;
 	void WriteAccelerationStructureDescriptor(VkDescriptorSet descriptorSet, const CompiledBinding& binding, VkAccelerationStructureKHR accelerationStructure) noexcept;
 
@@ -52,20 +46,13 @@ private:
 	struct RecordingReadView final
 	{
 		std::vector<DescriptorTableReadRecord> Tables;
-		std::shared_ptr<const std::vector<VulkanDescriptorEntry>> RegisteredDescriptors;
 	};
 
-	RhiGpuDescriptorHandle RegisterDescriptor(const VulkanDescriptorEntry& entry);
-	static std::vector<VulkanDescriptorEntry>& EditDescriptors(std::shared_ptr<std::vector<VulkanDescriptorEntry>>& descriptors);
 	void PublishRecordingReadView() noexcept;
-	const VulkanDescriptorEntry* FindRegisteredEntry(RhiGpuDescriptorHandle handle) const noexcept;
-	std::shared_ptr<const RecordingReadView> GetRecordingReadView() const noexcept;
 
 	VulkanRhi& m_rhi;
 	mutable std::mutex m_registryMutex;
-	std::vector<std::shared_ptr<std::vector<VulkanDescriptorEntry>>> m_tables;
+	std::vector<std::shared_ptr<const std::vector<VulkanDescriptorEntry>>> m_tables;
 	RhiDescriptorSlots m_tableSlots;
-	std::shared_ptr<std::vector<VulkanDescriptorEntry>> m_registeredDescriptors;
 	std::atomic<std::shared_ptr<const RecordingReadView>> m_recordingReadView;
-	std::vector<std::uint32_t> m_freeRegisteredDescriptorIndices;
 };

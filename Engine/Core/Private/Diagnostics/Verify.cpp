@@ -15,11 +15,10 @@ namespace Diagnostics
 		bool bReported = false;
 		try
 		{
-			const auto logger = category.GetLogger();
-			if (logger && logger->should_log(spdlog::level::critical))
+			if (category && category->should_log(spdlog::level::critical))
 			{
-				logger->log(spdlog::source_loc{file, static_cast<int>(line), ""}, spdlog::level::critical, message);
-				logger->flush();
+				category->log(spdlog::source_loc{file, static_cast<int>(line), ""}, spdlog::level::critical, message);
+				category->flush();
 				bReported = true;
 			}
 		}

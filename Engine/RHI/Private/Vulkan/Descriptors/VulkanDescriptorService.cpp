@@ -19,10 +19,10 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDescriptorServiceLogger, "RHI.Vulkan.DescriptorService");
 
 VulkanDescriptorService::VulkanDescriptorService(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
-	m_rhi(rhi),
-	m_memoryAllocator(memoryAllocator),
-	m_capabilities(capabilities),
-	m_allocator(rhi)
+    RhiDescriptorService(capabilities),
+    m_rhi(rhi),
+    m_memoryAllocator(memoryAllocator),
+    m_allocator(rhi)
 {
 }
 
@@ -49,36 +49,31 @@ void VulkanDescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
 	m_allocator.BeginFrame(frameIndex);
 }
 
-std::unique_ptr<RenderBindingSet> VulkanDescriptorService::CreateBindingSet(const RenderBindingSetDesc& desc)
-{
-	return std::make_unique<RenderBindingSet>(m_capabilities, *this, desc);
-}
-
 void VulkanDescriptorService::BindGlobalDescriptorState(RenderCommandList&) const noexcept
 {
 }
 
 void VulkanDescriptorService::PublishRecordingReadView() noexcept
 {
-	if (std::exchange(m_recordingViewsDirty, false))
+	if (std::exchange(m_bRecordingViewsDirty, false))
 	{
 		auto readView = std::make_shared<RecordingReadView>();
-		readView->ImageViews.reserve(m_resourceViewRecords.size());
+		readView->Descriptors.resize(m_resourceViewRecords.size());
 		for (std::uint32_t index = 0; index < m_resourceViewRecords.size(); ++index)
 		{
 			const auto& record = m_resourceViewRecords[index];
-			if (!m_resourceViewSlots.IsActive(index) || record.ImageView == VK_NULL_HANDLE)
+			if (!m_resourceViewSlots.IsActive(index))
 			{
 				continue;
 			}
 
-			readView->ImageViews.push_back({reinterpret_cast<std::uintptr_t>(record.ImageView), record.Format, record.AspectMask});
+			readView->Descriptors[index] = {record.Descriptor, m_resourceViewSlots.GetGeneration(index)};
+
 			if (record.bExternalImage)
 			{
 				readView->ImageResources.push_back({record.Image, VulkanTypeConversions::ToVkFormat(record.Format), record.Extent, record.AspectMask, record.Usage});
 			}
 		}
-		std::ranges::sort(readView->ImageViews, {}, &RecordingImageView::ImageViewValue);
 		std::ranges::sort(readView->ImageResources, {}, &RecordingImageResource::Image);
 		std::shared_ptr<const RecordingReadView> publishedReadView = std::move(readView);
 		m_recordingReadView.store(std::move(publishedReadView), std::memory_order_release);
@@ -87,9 +82,20 @@ void VulkanDescriptorService::PublishRecordingReadView() noexcept
 	m_allocator.PublishRecordingReadView();
 }
 
-RhiDescriptorTableHandle VulkanDescriptorService::AllocateDescriptorTable(ERhiDescriptorAllocatorType, std::uint32_t descriptorCount)
+RhiDescriptorTableHandle VulkanDescriptorService::CreateDescriptorTable(std::span<const RhiResourceViewHandle> views)
 {
-	return m_allocator.AllocateDescriptorTable(descriptorCount);
+	std::vector<VulkanDescriptorEntry> entries;
+	entries.reserve(views.size());
+	for (const auto view : views)
+	{
+		const auto* record = FindResourceViewRecord(view);
+		if (record == nullptr || record->Descriptor.Type == VK_DESCRIPTOR_TYPE_MAX_ENUM)
+		{
+			return {};
+		}
+		entries.push_back(record->Descriptor);
+	}
+	return m_allocator.CreateDescriptorTable(std::move(entries));
 }
 
 void VulkanDescriptorService::ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept
@@ -132,24 +138,21 @@ RhiResourceViewHandle VulkanDescriptorService::CreateImageResourceView(const Rhi
 	}
 
 	ResourceViewRecord record{
-		.Image = static_cast<VkImage>(desc.Resource.Value),
-		.ImageView = imageView,
-		.Format = desc.Format,
-		.Texture = desc.Texture,
-		.Usage = static_cast<VkImageUsageFlags>(usage),
-		.AspectMask = aspectMask,
-		.bOwnsImageView = true,
-		.bExternalImage = m_memoryAllocator.FindAllocationRecord(desc.Resource) == nullptr
-	};
-	if (usage == VK_IMAGE_USAGE_SAMPLED_BIT || usage == VK_IMAGE_USAGE_STORAGE_BIT)
+	    .Image = static_cast<VkImage>(desc.Resource.Value),
+	    .ImageView = imageView,
+	    .Format = desc.Format,
+	    .Texture = desc.Texture,
+	    .Usage = static_cast<VkImageUsageFlags>(usage),
+	    .AspectMask = aspectMask,
+	    .bOwnsImageView = true,
+	    .bExternalImage = m_memoryAllocator.FindAllocationRecord(desc.Resource) == nullptr};
+	const bool bSampled = usage == VK_IMAGE_USAGE_SAMPLED_BIT;
+	const bool bStorage = usage == VK_IMAGE_USAGE_STORAGE_BIT;
+	if (bSampled || bStorage)
 	{
-		const auto type = usage == VK_IMAGE_USAGE_SAMPLED_BIT ? VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-		record.DescriptorHandle = m_allocator.RegisterImageDescriptor(type, imageView);
-		if (!record.DescriptorHandle)
-		{
-			DestroyResourceView(record);
-			return {};
-		}
+		record.Descriptor.Type = bStorage ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+		const auto layout = bStorage ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+		record.Descriptor.Image = {.imageView = imageView, .imageLayout = layout};
 	}
 	return AddResourceView(record);
 }
@@ -157,13 +160,9 @@ RhiResourceViewHandle VulkanDescriptorService::CreateImageResourceView(const Rhi
 RhiResourceViewHandle VulkanDescriptorService::CreateBufferDescriptorView(const RhiResourceViewDesc& desc)
 {
 	const VkBuffer buffer = static_cast<VkBuffer>(desc.Resource.Value);
-	const RhiGpuDescriptorHandle descriptorHandle = m_allocator.RegisterBufferDescriptor(buffer, desc.Buffer.OffsetInBytes, desc.Buffer.SizeInBytes);
-	if (!descriptorHandle)
-	{
-		return {};
-	}
+	const VulkanDescriptorEntry entry{.Type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .Buffer = {.buffer = buffer, .offset = desc.Buffer.OffsetInBytes, .range = desc.Buffer.SizeInBytes}};
 
-	return AddResourceView(ResourceViewRecord{.DescriptorHandle = descriptorHandle});
+	return AddResourceView(ResourceViewRecord{.Descriptor = entry});
 }
 
 void VulkanDescriptorService::ReleaseResourceView(RhiResourceViewHandle view) noexcept
@@ -171,19 +170,8 @@ void VulkanDescriptorService::ReleaseResourceView(RhiResourceViewHandle view) no
 	const auto index = m_resourceViewSlots.Retire(view.Value);
 	if (index != RhiDescriptorSlots::InvalidIndex)
 	{
-		m_recordingViewsDirty |= m_resourceViewRecords[index].ImageView != VK_NULL_HANDLE;
+		m_bRecordingViewsDirty = true;
 	}
-}
-
-bool VulkanDescriptorService::WriteResourceView(RhiDescriptorTableHandle tableHandle, std::uint32_t descriptorIndex, RhiResourceViewHandle view) noexcept
-{
-	const ResourceViewRecord* const resourceView = FindResourceViewRecord(view);
-	if (resourceView == nullptr || !resourceView->DescriptorHandle)
-	{
-		return false;
-	}
-
-	return m_allocator.WriteRegisteredDescriptor(tableHandle, descriptorIndex, resourceView->DescriptorHandle);
 }
 
 RhiCpuDescriptorHandle VulkanDescriptorService::GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept
@@ -195,7 +183,8 @@ RhiCpuDescriptorHandle VulkanDescriptorService::GetResourceViewCpuHandle(RhiReso
 RhiGpuDescriptorHandle VulkanDescriptorService::GetResourceViewGpuHandle(RhiResourceViewHandle view) const noexcept
 {
 	const ResourceViewRecord* const record = FindResourceViewRecord(view);
-	return record != nullptr ? record->DescriptorHandle : RhiGpuDescriptorHandle{};
+	const bool bShaderVisible = record != nullptr && record->Descriptor.Type != VK_DESCRIPTOR_TYPE_MAX_ENUM;
+	return bShaderVisible ? VulkanDescriptorHandles::MakeGpuDescriptorHandle(view) : RhiGpuDescriptorHandle{};
 }
 
 NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle, ResourceState state) const noexcept
@@ -214,59 +203,44 @@ NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiR
 	const VkImageUsageFlags usage = allocationUsage != 0 ? allocationUsage : record->Usage;
 
 	return NativeTextureViewInfo{
-		.Resource = NativeResourceHandle{record->Image},
-		.View = NativeTextureViewHandle{record->ImageView},
-		.NativeState = static_cast<std::uint32_t>(stateMapping.ImageLayout),
-		.NativeFormat = static_cast<std::uint32_t>(format),
-		.Width = extent.width,
-		.Height = extent.height,
-		.MipLevels = record->Texture.MipCount,
-		.ArrayLayers = record->Texture.ArraySize,
-		.SubresourceAspectMask = static_cast<std::uint32_t>(record->AspectMask),
-		.SubresourceBaseMipLevel = record->Texture.MostDetailedMip,
-		.SubresourceLevelCount = record->Texture.MipCount,
-		.SubresourceBaseArrayLayer = record->Texture.FirstArraySlice,
-		.SubresourceLayerCount = record->Texture.ArraySize,
-		.NativeFlags = allocation != nullptr ? static_cast<std::uint32_t>(allocation->ImageFlags) : 0u,
-		.NativeUsage = static_cast<std::uint32_t>(usage)
-	};
+	    .Resource = NativeResourceHandle{record->Image},
+	    .View = NativeTextureViewHandle{record->ImageView},
+	    .NativeState = static_cast<std::uint32_t>(stateMapping.ImageLayout),
+	    .NativeFormat = static_cast<std::uint32_t>(format),
+	    .Width = extent.width,
+	    .Height = extent.height,
+	    .MipLevels = record->Texture.MipCount,
+	    .ArrayLayers = record->Texture.ArraySize,
+	    .SubresourceAspectMask = static_cast<std::uint32_t>(record->AspectMask),
+	    .SubresourceBaseMipLevel = record->Texture.MostDetailedMip,
+	    .SubresourceLevelCount = record->Texture.MipCount,
+	    .SubresourceBaseArrayLayer = record->Texture.FirstArraySlice,
+	    .SubresourceLayerCount = record->Texture.ArraySize,
+	    .NativeFlags = allocation != nullptr ? static_cast<std::uint32_t>(allocation->ImageFlags) : 0u,
+	    .NativeUsage = static_cast<std::uint32_t>(usage)};
 }
 
 VkImageView VulkanDescriptorService::GetRegisteredImageView(RhiGpuDescriptorHandle descriptorHandle) const noexcept
 {
-	if (!descriptorHandle)
-	{
-		return VK_NULL_HANDLE;
-	}
-
-	for (std::uint32_t index = 0; index < m_resourceViewRecords.size(); ++index)
-	{
-		const auto& record = m_resourceViewRecords[index];
-		if (m_resourceViewSlots.IsActive(index) && record.DescriptorHandle.Value == descriptorHandle.Value)
-		{
-			return record.ImageView;
-		}
-	}
-
-	return VK_NULL_HANDLE;
+	const auto view = VulkanDescriptorHandles::DecodeGpuDescriptorHandle(descriptorHandle);
+	const auto* record = FindResourceViewRecord(view);
+	return record != nullptr ? record->ImageView : VK_NULL_HANDLE;
 }
 
-VulkanDescriptorService::RecordingImageView VulkanDescriptorService::ResolveRecordingImageView(VkImageView imageView) const noexcept
+VulkanDescriptorEntry VulkanDescriptorService::ResolveRecordingDescriptor(RhiGpuDescriptorHandle handle) const noexcept
 {
-	if (imageView == VK_NULL_HANDLE)
+	const auto view = VulkanDescriptorHandles::DecodeGpuDescriptorHandle(handle);
+	const auto readView = m_recordingReadView.load(std::memory_order_acquire);
+	std::uint32_t index = 0;
+	std::uint16_t generation = 0;
+	const bool bDecoded = view.Decode(index, generation);
+	const bool bViewAvailable = readView != nullptr && bDecoded;
+	if (!bViewAvailable || index >= readView->Descriptors.size())
 	{
 		return {};
 	}
-
-	const std::shared_ptr<const RecordingReadView> readView = m_recordingReadView.load(std::memory_order_acquire);
-	if (readView == nullptr)
-	{
-		return {};
-	}
-
-	const std::uintptr_t imageViewValue = reinterpret_cast<std::uintptr_t>(imageView);
-	const auto found = std::ranges::lower_bound(readView->ImageViews, imageViewValue, {}, &RecordingImageView::ImageViewValue);
-	return found != readView->ImageViews.end() && found->ImageViewValue == imageViewValue ? *found : RecordingImageView{};
+	const auto& descriptor = readView->Descriptors[index];
+	return descriptor.Generation == generation ? descriptor.Entry : VulkanDescriptorEntry{};
 }
 
 bool VulkanDescriptorService::ResolveRegisteredImageResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept
@@ -303,13 +277,12 @@ bool VulkanDescriptorService::ResolveRegisteredImageResource(RhiResourceHandle r
 	}
 
 	outResource = VulkanRecordingResource{
-		.Image = image,
-		.Format = format,
-		.Extent = extent,
-		.AspectMask = aspectMask,
-		.Usage = static_cast<VkImageUsageFlags>(usage),
-		.ResourceKind = VulkanGpuAllocationResourceKind::Image
-	};
+	    .Image = image,
+	    .Format = format,
+	    .Extent = extent,
+	    .AspectMask = aspectMask,
+	    .Usage = static_cast<VkImageUsageFlags>(usage),
+	    .ResourceKind = VulkanGpuAllocationResourceKind::Image};
 
 	return true;
 }
@@ -327,14 +300,13 @@ void VulkanDescriptorService::RebuildSwapChainBackBufferViews(const VulkanSwapCh
 	for (std::uint32_t backBufferIndex = 0; backBufferIndex < backBufferCount; ++backBufferIndex)
 	{
 		const ResourceViewRecord record{
-			.Image = swapChain.GetBackBufferImage(backBufferIndex),
-			.ImageView = swapChain.GetBackBufferImageView(backBufferIndex),
-			.Format = RhiPresentationDefaults::SdrColorFormat,
-			.Extent = swapChain.GetBackBufferExtent(),
-			.Usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-			.AspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-			.bExternalImage = true
-		};
+		    .Image = swapChain.GetBackBufferImage(backBufferIndex),
+		    .ImageView = swapChain.GetBackBufferImageView(backBufferIndex),
+		    .Format = RhiPresentationDefaults::SdrColorFormat,
+		    .Extent = swapChain.GetBackBufferExtent(),
+		    .Usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+		    .AspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+		    .bExternalImage = true};
 
 		const RhiResourceViewHandle view = AddResourceView(record);
 		m_swapChainBackBufferViews.push_back(view);
@@ -352,10 +324,6 @@ void VulkanDescriptorService::DestroyResourceView(ResourceViewRecord& record) no
 	{
 		vkDestroyImageView(m_rhi.GetDevice(), record.ImageView, nullptr);
 	}
-	if (record.DescriptorHandle)
-	{
-		m_allocator.ReleaseRegisteredDescriptor(record.DescriptorHandle);
-	}
 	record = {};
 }
 
@@ -372,7 +340,7 @@ RhiResourceViewHandle VulkanDescriptorService::AddResourceView(ResourceViewRecor
 		m_resourceViewRecords.emplace_back();
 	}
 	m_resourceViewRecords[index] = record;
-	m_recordingViewsDirty |= record.ImageView != VK_NULL_HANDLE;
+	m_bRecordingViewsDirty = true;
 	return RhiResourceViewHandle{m_resourceViewSlots.Activate(index)};
 }
 
@@ -387,21 +355,19 @@ VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& 
 	const VkImageViewType flatViewType = desc.Texture.ArraySize > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
 
 	const VkImageViewCreateInfo createInfo{
-		.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-		.pNext = nullptr,
-		.flags = 0,
-		.image = static_cast<VkImage>(desc.Resource.Value),
-		.viewType = desc.TextureDimension == TextureResourceDimension::TextureCube ? VK_IMAGE_VIEW_TYPE_CUBE : flatViewType,
-		.format = VulkanTypeConversions::ToVkFormat(desc.Format),
-		.components = VkComponentMapping{.r = VK_COMPONENT_SWIZZLE_IDENTITY, .g = VK_COMPONENT_SWIZZLE_IDENTITY, .b = VK_COMPONENT_SWIZZLE_IDENTITY, .a = VK_COMPONENT_SWIZZLE_IDENTITY},
-		.subresourceRange = VkImageSubresourceRange{
-			.aspectMask = aspectMask,
-			.baseMipLevel = desc.Texture.MostDetailedMip,
-			.levelCount = desc.Texture.MipCount,
-			.baseArrayLayer = desc.Texture.FirstArraySlice,
-			.layerCount = desc.Texture.ArraySize
-		}
-	};
+	    .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+	    .pNext = nullptr,
+	    .flags = 0,
+	    .image = static_cast<VkImage>(desc.Resource.Value),
+	    .viewType = desc.TextureDimension == TextureResourceDimension::TextureCube ? VK_IMAGE_VIEW_TYPE_CUBE : flatViewType,
+	    .format = VulkanTypeConversions::ToVkFormat(desc.Format),
+	    .components = VkComponentMapping{.r = VK_COMPONENT_SWIZZLE_IDENTITY, .g = VK_COMPONENT_SWIZZLE_IDENTITY, .b = VK_COMPONENT_SWIZZLE_IDENTITY, .a = VK_COMPONENT_SWIZZLE_IDENTITY},
+	    .subresourceRange = VkImageSubresourceRange{
+	        .aspectMask = aspectMask,
+	        .baseMipLevel = desc.Texture.MostDetailedMip,
+	        .levelCount = desc.Texture.MipCount,
+	        .baseArrayLayer = desc.Texture.FirstArraySlice,
+	        .layerCount = desc.Texture.ArraySize}};
 
 	VkImageView imageView = VK_NULL_HANDLE;
 	const VkResult result = vkCreateImageView(m_rhi.GetDevice(), &createInfo, nullptr, &imageView);
