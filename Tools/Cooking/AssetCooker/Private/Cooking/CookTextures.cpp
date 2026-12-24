@@ -16,7 +16,7 @@
 #include <set>
 #include <utility>
 
-static constexpr char kRequestsFile[] = "Requests.txt";
+static constexpr char kRequestsFile[] = "Requests.json";
 static constexpr char kDependenciesFile[] = "Dependencies.json";
 
 struct AcceptedTextures final
@@ -53,7 +53,7 @@ static bool CanReuseRequests(const ShowcaseCookPlan& plan, const CookFiles& inpu
 
 static bool CanReuseProduct(const AcceptedTextures& accepted, const TextureCookRequest& request, const std::filesystem::path& output, const CookFiles::value_type& source)
 {
-	const auto previousRequest = std::ranges::lower_bound(accepted.requests, request.assetId, {}, &TextureCookRequest::assetId);
+	const auto previousRequest = std::ranges::lower_bound(accepted.requests, request.outputPath, {}, &TextureCookRequest::outputPath);
 	const bool bSameRequest = previousRequest != accepted.requests.end() && *previousRequest == request;
 	const auto previousSource = accepted.dependencies.textureSources.find(source.first);
 	const bool bSameSource = previousSource != accepted.dependencies.textureSources.end() && previousSource->second == source.second;
@@ -75,7 +75,7 @@ static bool CanReuseProduct(const AcceptedTextures& accepted, const TextureCookR
 static std::vector<TextureCookRequest> FindStaleTextures(
 	std::span<const TextureCookRequest> requests,
 	const std::optional<AcceptedTextures>& accepted,
-	std::uint64_t observedBefore,
+	std::int64_t observedBefore,
 	CookDependencies& dependencies)
 {
 	const auto& textureRoot = Filesystem::GetCookedTextureRootPath();
@@ -103,18 +103,13 @@ static std::vector<TextureCookRequest> FindStaleTextures(
 	return stale;
 }
 
-static void RunTextureCooker(
-	const std::filesystem::path& executable,
-	const std::filesystem::path& requestFile,
-	const std::filesystem::path& preparedDirectory,
-	const std::filesystem::path& projectRoot,
-	SparkleTools::ScratchDirectory& scratch)
+static void RunTextureCooker(const std::filesystem::path& executable, const std::filesystem::path& requestFile, const std::filesystem::path& projectRoot, SparkleTools::ScratchDirectory& scratch)
 {
 	scratch.Settle(false);
 	const auto result = Process::RunChildProcess(
 		{
 			.ExecutablePath = executable,
-			.Arguments = {"cook-request-file", Strings::ToNarrow(requestFile.native()), Strings::ToNarrow(preparedDirectory.native())},
+			.Arguments = {Strings::ToNarrow(requestFile.native())},
 			.WorkingDirectory = projectRoot,
 			.OutputCallback = [](std::string_view output)
 			{
@@ -131,7 +126,7 @@ static void RunTextureCooker(
 	}
 }
 
-static void RequireCurrent(const CookDependencies& dependencies, const std::optional<AcceptedTextures>& accepted, const std::filesystem::path& worker, std::uint64_t observedBefore)
+static void RequireCurrent(const CookDependencies& dependencies, const std::optional<AcceptedTextures>& accepted, const std::filesystem::path& worker, std::int64_t observedBefore)
 {
 	const bool bInputsCurrent = CookInputsCurrent(dependencies.inputs) && CookInputsCurrent(dependencies.textureSources);
 	if (!bInputsCurrent || ObserveCookTools(worker, observedBefore) != dependencies.tools)
@@ -152,13 +147,12 @@ static void CookAndPublish(
 	const std::filesystem::path& cache,
 	const std::filesystem::path& worker,
 	const std::optional<AcceptedTextures>& accepted,
-	std::span<const TextureCookRequest> requests,
-	std::span<const TextureCookRequest> stale,
+	const std::vector<TextureCookRequest>& requests,
+	std::vector<TextureCookRequest> stale,
 	CookDependencies& dependencies)
 {
 	SparkleTools::ScratchDirectory scratch(cache.parent_path(), "textures-");
-	const auto workerRequests = scratch.GetPath() / "WorkerRequests.txt";
-	const auto workerOutput = scratch.GetPath() / "Prepared";
+	const auto workerRequests = scratch.GetPath() / "WorkerRequests.json";
 	std::vector<std::filesystem::path> roots{scratch.GetPath(), cache};
 	std::vector<std::filesystem::path> inputs{workerRequests};
 	for (const auto& request : requests)
@@ -167,9 +161,10 @@ static void CookAndPublish(
 		inputs.push_back(request.sourcePath);
 	}
 	Files::FileSetPublisher publisher(roots, inputs);
-	for (const auto& request : stale)
+	for (std::size_t index = 0; index < stale.size(); ++index)
 	{
-		publisher.ReservePreparedFile({PreparedTexturePath(workerOutput, request.assetId), request.outputPath});
+		auto& output = stale[index].outputPath;
+		output = publisher.ReservePreparedFile({scratch.GetPath() / std::format("{}.stex", index), output}).StagedPath;
 	}
 	const auto requestsFile = publisher.StageFile(cache / kRequestsFile);
 	const auto productCount = publisher.GetStagedFileCount();
@@ -177,7 +172,7 @@ static void CookAndPublish(
 	if (!stale.empty())
 	{
 		WriteTextureCookRequestList(workerRequests, stale);
-		RunTextureCooker(worker, workerRequests, workerOutput, plan.projectRoot, scratch);
+		RunTextureCooker(worker, workerRequests, plan.projectRoot, scratch);
 	}
 
 	ToolConsole::Progress("Finalizing textures...");
@@ -196,10 +191,10 @@ void CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& scr
 	const bool bReuseRequests = accepted && CanReuseRequests(plan, accepted->dependencies.inputs);
 	auto [requests, inputs] = bReuseRequests ? ShowcaseTextureRequests{accepted->requests, accepted->dependencies.inputs} : BuildTextureCookRequests(plan);
 	dependencies.inputs = std::move(inputs);
-	const auto stale = FindStaleTextures(requests, accepted, plan.observedBefore, dependencies);
+	auto stale = FindStaleTextures(requests, accepted, plan.observedBefore, dependencies);
 	ToolConsole::Progress(std::format("Textures to cook: {} of {} requested.", stale.size(), requests.size()));
 	if (!bReuseRequests || !stale.empty())
 	{
-		CookAndPublish(plan, cache, worker, accepted, requests, stale, dependencies);
+		CookAndPublish(plan, cache, worker, accepted, requests, std::move(stale), dependencies);
 	}
 }

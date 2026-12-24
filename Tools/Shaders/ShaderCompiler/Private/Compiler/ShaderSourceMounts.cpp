@@ -45,17 +45,6 @@ namespace ShaderSourceMounts
 		}
 	}
 
-	std::string ResolveInclude(std::string_view includerPath, std::string_view includePath)
-	{
-		std::string resolved(includePath);
-		if (!includePath.starts_with('/'))
-		{
-			resolved.insert(0, includerPath.substr(0, includerPath.rfind('/') + 1));
-		}
-		ValidateVirtualPath(resolved);
-		return resolved;
-	}
-
 	std::filesystem::path ResolvePhysicalPath(std::string_view virtualPath)
 	{
 		const Mount& mount = FindMount(virtualPath);

@@ -1,19 +1,15 @@
 #include "Cooking/Compilation/Dxc/DxcCompiler.h"
 
 #include "Compiler/Dxil/DxilReflectionExtractor.h"
-#include "Compiler/ShaderSourcePreprocessor.h"
 #include "Compiler/SpirV/SpirVDisassembler.h"
 #include "Compiler/SpirV/SpirVReflectionExtractor.h"
 #include "Cooking/Compilation/Dxc/DxcArguments.h"
+#include "Cooking/Compilation/Dxc/DxcIncludeHandler.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Verification/ShaderParameterStructVerifier.h"
 
-#include <Windows.h>
-#include <ObjIdl.h> // IWYU pragma: keep
-#include <dxcapi.h>
-#include <wrl/client.h>
 #include <algorithm>
 #include <format>
 #include <iterator>
@@ -51,18 +47,18 @@ namespace DxcCompilation
 		return ReadText(*result.Get(), DXC_OUT_DISASSEMBLY);
 	}
 
-	static Microsoft::WRL::ComPtr<IDxcResult> RunCompiler(IDxcCompiler3& compiler, const ShaderCompileJob& job)
+	static Microsoft::WRL::ComPtr<IDxcResult> RunCompiler(IDxcCompiler3& compiler, const ShaderCompileJob& job, IDxcIncludeHandler& includes)
 	{
 		std::vector<std::wstring> arguments;
 		std::ranges::transform(BuildDxcArguments(job), std::back_inserter(arguments), [](const std::string& argument) { return Strings::ToWide(argument); });
-		// A leading slash would make the virtual source path a compiler option.
-		arguments.push_back(Strings::ToWide(job.Shader.Registration.SourcePath.substr(1)));
+		// Virtual paths start at the root, so the root is their include directory.
+		arguments.insert(arguments.end(), {L"-I", L"/", Strings::ToWide(job.Shader.Registration.ShaderName)});
 		std::vector<LPCWSTR> pointers;
 		std::ranges::transform(arguments, std::back_inserter(pointers), &std::wstring::c_str);
 
-		const DxcBuffer source{.Ptr = job.Source.Text.data(), .Size = job.Source.Text.size(), .Encoding = DXC_CP_UTF8};
+		const DxcBuffer source{.Ptr = job.Source.data(), .Size = job.Source.size(), .Encoding = DXC_CP_UTF8};
 		Microsoft::WRL::ComPtr<IDxcResult> result;
-		const HRESULT started = compiler.Compile(&source, pointers.data(), static_cast<UINT32>(pointers.size()), nullptr, IID_PPV_ARGS(&result));
+		const HRESULT started = compiler.Compile(&source, pointers.data(), static_cast<UINT32>(pointers.size()), &includes, IID_PPV_ARGS(&result));
 		RequireSuccess(started, "start a compile");
 		return result;
 	}
@@ -84,14 +80,17 @@ namespace DxcCompilation
 
 using namespace DxcCompilation;
 
-ShaderCompileResult CompileShader(const ShaderCompileJob& job)
+ShaderCompileResult CompileShader(const ShaderCompileJob& job, ShaderSourceSnapshot& sources)
 {
 	Microsoft::WRL::ComPtr<IDxcCompiler3> compiler;
 	RequireSuccess(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler)), "create a compiler");
-	const auto output = RunCompiler(*compiler.Get(), job);
+	Microsoft::WRL::ComPtr<IDxcUtils> utils;
+	RequireSuccess(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils)), "create its utilities");
+	const auto includes = Microsoft::WRL::Make<DxcIncludeHandler>(*utils.Get(), sources);
+	const auto output = RunCompiler(*compiler.Get(), job, *includes.Get());
 	HRESULT status = E_FAIL;
 	RequireSuccess(output->GetStatus(&status), "report the compile status");
-	ShaderCompileResult result{.CompilerOutput = ReadText(*output.Get(), DXC_OUT_ERRORS)};
+	ShaderCompileResult result{.Dependencies = includes->GetDependencies(), .CompilerOutput = ReadText(*output.Get(), DXC_OUT_ERRORS)};
 	if (FAILED(status))
 	{
 		throw Diagnostics::Error(std::format("DXC compile failed for {}.\n{}", DescribeShaderCompileJob(job), result.CompilerOutput));

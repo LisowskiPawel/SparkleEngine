@@ -9,6 +9,8 @@
 #include <string_view>
 #include <vector>
 
+inline constexpr auto kProjectLevelCatalogFile = "Levels.json";
+
 struct ProjectLevelCatalogEntry final
 {
 	std::string id;

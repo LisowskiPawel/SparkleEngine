@@ -1,0 +1,106 @@
+[
+  {
+    "sourcePath": "Assets/Textures/Defaults/default_checkerboard.png",
+    "outputPath": "Defaults/default_checkerboard.stex",
+    "policy": {
+      "colorSpace": "srgb",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "srgb-linearize",
+      "textureGroup": "diffuse",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "rgba32f"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Defaults/default_white.png",
+    "outputPath": "Defaults/default_white.stex",
+    "policy": {
+      "colorSpace": "srgb",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "srgb-linearize",
+      "textureGroup": "diffuse",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "rgba32f"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Defaults/default_black.png",
+    "outputPath": "Defaults/default_black.stex",
+    "policy": {
+      "colorSpace": "srgb",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "srgb-linearize",
+      "textureGroup": "diffuse",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "rgba32f"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Defaults/default_red.png",
+    "outputPath": "Defaults/default_red.stex",
+    "policy": {
+      "colorSpace": "srgb",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "srgb-linearize",
+      "textureGroup": "diffuse",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "rgba32f"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Defaults/default_green.png",
+    "outputPath": "Defaults/default_green.stex",
+    "policy": {
+      "colorSpace": "srgb",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "srgb-linearize",
+      "textureGroup": "diffuse",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "rgba32f"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Defaults/default_blue.png",
+    "outputPath": "Defaults/default_blue.stex",
+    "policy": {
+      "colorSpace": "srgb",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "srgb-linearize",
+      "textureGroup": "diffuse",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "rgba32f"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Defaults/default_normal.png",
+    "outputPath": "Defaults/default_normal.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear",
+      "textureGroup": "normal-map",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "rgba32f"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/evening_road_01_puresky_4k.exr",
+    "outputPath": "Defaults/default_cubemap.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "rgba32f"
+    }
+  }
+]

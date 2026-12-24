@@ -1,0 +1,15 @@
+[
+  {
+    "sourcePath": "Assets/Textures/Sky/Cornell_Striped_Studio_4K.exr",
+    "outputPath": "Sky/Cornell_Striped_Studio_4K.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "rgba32f"
+    }
+  }
+]

@@ -8,7 +8,6 @@
 #include "ToolOutputPaths.h"
 
 #include <QtGui/QDesktopServices>
-#include <QtGui/QLinearGradient>
 #include <QtGui/QPainter>
 #include <QtGui/QResizeEvent>
 #include <QtWidgets/QApplication>
@@ -23,57 +22,6 @@
 
 namespace SparkleLauncher
 {
-	static QPixmap CreateScenePlaceholder(const QString& id)
-	{
-		QPixmap placeholder(640, 400);
-		if (id == "Empty")
-		{
-			QPainter painter(&placeholder);
-			painter.fillRect(placeholder.rect(), QColor("#101310"));
-			painter.setPen(QPen(QColor(118, 185, 45, 45), 1));
-			const QPoint horizon(placeholder.width() / 2, placeholder.height() * 2 / 5);
-			for (int x = -160; x <= placeholder.width() + 160; x += 64)
-			{
-				painter.drawLine(horizon, QPoint(x, placeholder.height()));
-			}
-			for (int y = horizon.y(); y <= placeholder.height(); y += 32)
-			{
-				painter.drawLine(0, y, placeholder.width(), y);
-			}
-
-			painter.setPen(QPen(QColor("#76b92d"), 4));
-			const QRect front(placeholder.width() / 2 - 58, placeholder.height() / 2 - 34, 116, 92);
-			const QPoint offset(38, -28);
-			const QRect back = front.translated(offset);
-			painter.drawRect(front);
-			painter.drawRect(back);
-			painter.drawLine(front.topLeft(), back.topLeft());
-			painter.drawLine(front.topRight(), back.topRight());
-			painter.drawLine(front.bottomLeft(), back.bottomLeft());
-			painter.drawLine(front.bottomRight(), back.bottomRight());
-			return placeholder;
-		}
-
-		const uint hueSeed = qHash(id);
-		const QColor topColor = QColor::fromHsv(static_cast<int>(hueSeed % 80u) + 75, 125, 74);
-		const QColor bottomColor = QColor::fromHsv(static_cast<int>((hueSeed + 22u) % 80u) + 75, 175, 24);
-		QLinearGradient gradient(0, 0, placeholder.width(), placeholder.height());
-		gradient.setColorAt(0.0, topColor);
-		gradient.setColorAt(1.0, bottomColor);
-
-		QPainter painter(&placeholder);
-		painter.fillRect(placeholder.rect(), gradient);
-		painter.setPen(QPen(QColor(255, 255, 255, 28), 3));
-		painter.drawLine(0, placeholder.height() * 3 / 4, placeholder.width(), placeholder.height() / 3);
-		painter.drawEllipse(QPoint(placeholder.width() * 4 / 5, placeholder.height() / 5), 84, 84);
-		painter.setPen(QPen(QColor(232, 242, 224, 115), 5));
-		const QRect marker(placeholder.width() / 2 - 54, placeholder.height() / 2 - 44, 108, 88);
-		painter.drawRoundedRect(marker, 8, 8);
-		painter.drawLine(marker.left() + 18, marker.bottom() - 18, marker.center().x(), marker.top() + 20);
-		painter.drawLine(marker.center().x(), marker.top() + 20, marker.right() - 18, marker.bottom() - 18);
-		return placeholder;
-	}
-
 	enum class SceneReadiness : std::uint8_t
 	{
 		Ready,
@@ -103,7 +51,7 @@ namespace SparkleLauncher
 			}
 			if (m_art.isNull())
 			{
-				m_art = CreateScenePlaceholder(Id);
+				m_art.load(":/SparkleLauncher/scene-placeholder.png");
 			}
 			Primary->setObjectName("MapCardActionButton");
 			Primary->setAccessibleName(Primary->text() + " " + m_title);
@@ -309,7 +257,7 @@ namespace SparkleLauncher
 		}
 		catch (const std::exception& failure)
 		{
-			error = QString::fromUtf8(failure.what()) + "\nRestore or repair Projects/Showcase/Levels.catalog, then reload the scene list.";
+			error = QString::fromUtf8(failure.what()) + "\nRestore or repair Projects/Showcase/Levels.json, then reload the scene list.";
 		}
 		m_error->setText(error);
 		m_error->setVisible(!error.isEmpty());

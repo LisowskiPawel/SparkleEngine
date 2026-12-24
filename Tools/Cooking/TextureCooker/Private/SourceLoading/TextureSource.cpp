@@ -4,63 +4,50 @@
 #include "Core/Public/Files/MappedFile.h"
 #include "Core/Public/Paths/PathUtils.h"
 
-#include <string>
-
 using namespace DirectX;
 
-void TextureSource::CopyFlatImage(const TexMetadata& metadata, int width, int height, const void* pixels, std::string_view kind)
+static constexpr std::size_t MaximumSourceBytes = 128ull * 1024ull * 1024ull;
+
+ScratchImage CopyDecodedImage(DXGI_FORMAT format, int width, int height, const void* pixels)
 {
-	if (!pixels || metadata.width != width || metadata.height != height)
-	{
-		throw Diagnostics::Error(std::string(kind) + " source decode failed or disagreed with admitted metadata.");
-	}
-	CheckTextureOperation(Images.Initialize(metadata), "allocate imported " + std::string(kind));
-	std::memcpy(Images.GetPixels(), pixels, Images.GetPixelsSize());
+	ScratchImage image;
+	CheckTextureOperation(image.Initialize2D(format, width, height, 1, 1), "allocate decoded image");
+	std::memcpy(image.GetPixels(), pixels, image.GetPixelsSize());
+	return image;
 }
 
-static TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes, bool bRadianceHdr, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
+static ScratchImage DecodeTextureSource(const std::filesystem::path& path)
 {
-	TexMetadata admitted{};
-	const auto metadataResult = bRadianceHdr ? GetMetadataFromHDRMemory(bytes.data(), bytes.size(), admitted) : GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted);
-	CheckTextureOperation(metadataResult, "read native texture metadata");
-	TextureSource source(admitted, bytes.size(), policy, processingMemory);
-
-	const auto decodeResult = bRadianceHdr
-		? LoadFromHDRMemory(bytes.data(), bytes.size(), nullptr, source.Images)
-		: LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images);
-	CheckTextureOperation(decodeResult, "decode native texture source");
-	const auto& loaded = source.Images.GetMetadata();
-	if (admitted.width != loaded.width || admitted.height != loaded.height || admitted.arraySize != loaded.arraySize || admitted.mipLevels != loaded.mipLevels || admitted.format != loaded.format)
-	{
-		throw Diagnostics::Error("Native texture decode disagreed with admitted metadata.");
-	}
-	return source;
-}
-
-TextureSource LoadTextureSource(const std::filesystem::path& path, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
-{
-	const Files::MappedFile source(path, MaximumTextureSourceBytes);
+	const Files::MappedFile source(path, MaximumSourceBytes);
 	const auto bytes = source.GetBytes();
 	const auto extension = Paths::GetLowercaseExtension(path);
-
 	if (extension == L".exr")
 	{
-		return LoadExrTextureSource(bytes, policy, processingMemory);
+		return LoadExrTextureSource(bytes);
 	}
-	const bool bRadianceHdr = extension == L".hdr" || extension == L".hdri";
-	if (bRadianceHdr || extension == L".dds")
+
+	ScratchImage image;
+	if (extension == L".dds")
 	{
-		return LoadNativeTextureSource(bytes, bRadianceHdr, policy, processingMemory);
+		CheckTextureOperation(LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, image), "decode DDS source");
+		return image;
+	}
+	if (extension == L".hdr" || extension == L".hdri")
+	{
+		CheckTextureOperation(LoadFromHDRMemory(bytes.data(), bytes.size(), nullptr, image), "decode HDR source");
+		return image;
 	}
 	const bool bJpeg = extension == L".jpg" || extension == L".jpeg";
 	if (bJpeg || extension == L".png" || extension == L".tga")
 	{
-		const bool bJpegSignature = bytes.size() >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff;
-		if (bJpeg != bJpegSignature)
-		{
-			throw Diagnostics::Error("Source texture JPEG signature and extension disagree.");
-		}
-		return LoadRasterTextureSource(bytes, policy, processingMemory);
+		return LoadRasterTextureSource(bytes);
 	}
 	throw Diagnostics::Error("Unsupported source texture extension.");
+}
+
+ScratchImage LoadTextureSource(const std::filesystem::path& path, const TextureCookPolicy& policy)
+{
+	auto image = DecodeTextureSource(path);
+	ValidateTextureSource(image.GetMetadata(), policy);
+	return image;
 }

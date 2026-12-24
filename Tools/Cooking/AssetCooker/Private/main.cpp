@@ -3,7 +3,6 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "ToolConsole.h"
-#include "ToolMain.h"
 #include "ToolOutputPaths.h"
 
 #include <CLI/CLI.hpp>
@@ -40,7 +39,7 @@ static void CookShowcaseContent(const std::string& requestedRoot, const std::str
 	}
 }
 
-static int RunAssetCooker(int argc, char** argv)
+int main(int argc, char** argv)
 {
 	std::string toolProfile;
 	std::string workspaceRoot;
@@ -54,7 +53,7 @@ static int RunAssetCooker(int argc, char** argv)
 
 	try
 	{
-		app.parse(argc, argv);
+		app.parse(argc, app.ensure_utf8(argv));
 		CookShowcaseContent(workspaceRoot, toolProfile, textures.parsed());
 		return 0;
 	}
@@ -67,9 +66,4 @@ static int RunAssetCooker(int argc, char** argv)
 		ToolConsole::Error(error.what());
 		return 1;
 	}
-}
-
-int main()
-{
-	return SparkleTools::RunToolMain(RunAssetCooker);
 }

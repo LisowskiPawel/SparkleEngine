@@ -29,4 +29,6 @@ Expected conversion inventory:
 - one zero-area source quad omitted;
 - `LPSHead.glb` SHA-256: `ecbf4b39963b3f3a51a59997bc16feacf17d2c3ffb661fe73b2b3824ce4b8ece`.
 
-The source archive is pinned in `Projects/Showcase/Levels.catalog` by byte count and SHA-256. Re-run the conversion only when that source identity or the conversion policy changes, then update the output hashes above and validate the cooked scene before publishing the result.
+The source archive is pinned in `Projects/Showcase/Levels.json` by byte count and SHA-256. Re-run the conversion only
+when that source identity or the conversion policy changes, then update the output hashes above and validate the cooked
+scene before publishing the result.

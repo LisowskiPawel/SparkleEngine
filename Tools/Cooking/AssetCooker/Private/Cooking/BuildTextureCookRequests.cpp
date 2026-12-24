@@ -11,6 +11,7 @@
 #include "TextureCookRequestList.h"
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
 
 static void RequireDefaultTextureRequests(std::span<const TextureCookRequest> authored)
@@ -26,10 +27,10 @@ static void RequireDefaultTextureRequests(std::span<const TextureCookRequest> au
 	}
 }
 
-static void AppendAuthoredTextureCookRequests(const std::filesystem::path& sourceRoot, bool bRequireDefaults, CookFiles& inputs, std::uint64_t observedBefore, TextureCookRequestSet& requests)
+static void AppendAuthoredTextureCookRequests(const std::filesystem::path& sourceRoot, bool bRequireDefaults, CookFiles& inputs, std::int64_t observedBefore, TextureCookRequestSet& requests)
 {
-	const auto& [requestPath, state] = RecordCookInput(inputs, sourceRoot / "TextureCookRequests.txt", observedBefore);
-	const bool bOptionalMissing = !bRequireDefaults && state.changed == 0;
+	const auto& [requestPath, state] = RecordCookInput(inputs, sourceRoot / "TextureCookRequests.json", observedBefore);
+	const bool bOptionalMissing = !bRequireDefaults && state.written == 0;
 	if (bOptionalMissing && !std::filesystem::exists(requestPath))
 	{
 		return;
@@ -45,7 +46,7 @@ static void AppendAuthoredTextureCookRequests(const std::filesystem::path& sourc
 		{
 			throw Diagnostics::Error("Texture request paths must stay under the source and cooked texture roots: " + requestPath.string());
 		}
-		requests.Add(request);
+		AddTextureCookRequest(requests, request);
 	}
 	if (bRequireDefaults)
 	{
@@ -61,7 +62,7 @@ ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan)
 	AppendAuthoredTextureCookRequests(Filesystem::GetEnginePath(), true, inputs, plan.observedBefore, requestSet);
 	AppendAuthoredTextureCookRequests(plan.projectRoot, false, inputs, plan.observedBefore, requestSet);
 	Cooking::RunCookRange(
-		"Scenes scanned for textures",
+		"Scene textures",
 		scenes.size(),
 		[&](std::size_t index)
 		{
@@ -76,10 +77,11 @@ ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan)
 	{
 		for (const auto& request : scene.requests)
 		{
-			requestSet.Add(request);
+			AddTextureCookRequest(requestSet, request);
 		}
 		inputs.merge(scene.inputs);
 	}
 
-	return ShowcaseTextureRequests{requestSet.ReleaseRequests(), std::move(inputs)};
+	const auto requests = requestSet | std::views::values;
+	return ShowcaseTextureRequests{{requests.begin(), requests.end()}, std::move(inputs)};
 }

@@ -1,6 +1,7 @@
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
 #include "Assets/Public/Publication/FileSetPublication.h"
+#include "Compiler/ShaderSourceSnapshot.h"
 #include "Cooking/Compilation/Dxc/DxcArguments.h"
 #include "Cooking/Planning/ShaderCookPlan.h"
 #include "Cooking/Publication/ShaderSourceReceipt.h"
@@ -44,7 +45,8 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 	const auto compilerInput = bundle / "compiler-input.hlsl";
 	auto replay = BuildDxcArguments(job);
 	replay.insert(replay.begin(), "dxc.exe");
-	replay.push_back(compilerInput.filename().string());
+	// Run from the bundle, the exported sources stand in for the virtual root.
+	replay.insert(replay.end(), {"-I", "../sources", compilerInput.filename().string()});
 
 	const nlohmann::json request{
 		{"shaderType", shader.ShaderName},
@@ -53,16 +55,16 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 		{"entryPoint", shader.EntryPoint},
 		{"stage", GetShaderStagePrefix(shader.Stage)},
 		{"target", GetShaderTargetName(job.Target)},
-		{"compileInputHash", Formatting::FormatHexUInt64(job.InputHash)},
+		{"compileInputHash", Formatting::FormatHexUInt64(result.InputHash)},
 		{"codeSha256", Write(bundle / (bDxil ? "shader.dxil" : "shader.spv"), std::as_bytes(std::span(result.Bytecode)))},
 		{"compilerInputPath", compilerInput.generic_string()},
-		{"compilerInputSha256", Write(compilerInput, job.Source.Text)},
+		{"compilerInputSha256", Write(compilerInput, job.Source)},
 		{"compilerOutput", result.CompilerOutput},
 		{"replayArguments", replay},
 		{"optimized", job.Settings.bEnableOptimizations},
 		{"debugInformation", bDxil ? "full-pdb" : "embedded-spirv"},
 		{"symbolName", result.SymbolName},
-		{"sources", job.Source.VirtualDependencies}
+		{"sources", result.Dependencies}
 	};
 	Write(bundle / "disassembly.txt", result.Disassembly);
 	if (bDxil)
@@ -77,12 +79,13 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 std::filesystem::path ShaderDebugArtifactWriter::StageManifest(
 	const ShaderCookPlan& plan,
 	std::span<const ShaderCompileResult> results,
+	const ShaderSourceSnapshot& snapshot,
 	const std::filesystem::path& mapPath,
 	const std::filesystem::path& libraryPath,
 	Files::FileSetPublisher& publisher)
 {
 	const auto& executable = plan.toolchain.Files.front();
-	const auto& sources = plan.sources.GetFiles();
+	const auto& sources = snapshot.GetFiles();
 	if (const auto receipt = ReadShaderSourceReceipt(executable.Sha256, sources))
 	{
 		Write("product-receipt.json", *receipt);

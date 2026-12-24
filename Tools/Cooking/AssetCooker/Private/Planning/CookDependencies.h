@@ -2,19 +2,16 @@
 
 #include "Assets/Public/Publication/FileSetPublication.h"
 
-#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
 #include <optional>
 
+// A missing file has no write time.
 struct CookFileState final
 {
-	std::array<unsigned char, 16> id{};
-	std::uint64_t volume = 0;
-	std::uint64_t size = 0;
-	std::uint64_t written = 0;
-	std::uint64_t changed = 0;
+	std::uintmax_t size = 0;
+	std::int64_t written = 0;
 
 	bool operator==(const CookFileState&) const = default;
 };
@@ -29,15 +26,14 @@ struct CookDependencies final
 	CookFiles inputs;
 	CookFiles textureSources;
 	CookFiles products;
-	std::uint64_t acceptedAt = 0;
 };
 
-std::uint64_t CookObservationTime() noexcept;
+std::int64_t CookObservationTime() noexcept;
 std::filesystem::path CookDependencyPath(const std::filesystem::path& path);
-const CookFiles::value_type& RecordCookInput(CookFiles& files, const std::filesystem::path& source, std::uint64_t observedBefore);
-const CookFiles::value_type& RecordTextureSource(CookFiles& files, const std::filesystem::path& source, std::uint64_t observedBefore);
-CookFiles ObserveSceneInputs(const ImportedScene& scene, std::uint64_t observedBefore);
-CookFiles ObserveCookTools(const std::filesystem::path& worker, std::uint64_t observedBefore);
+const CookFiles::value_type& RecordCookInput(CookFiles& files, const std::filesystem::path& source, std::int64_t observedBefore);
+const CookFiles::value_type& RecordTextureSource(CookFiles& files, const std::filesystem::path& source, std::int64_t observedBefore);
+CookFiles ObserveSceneInputs(const ImportedScene& scene, std::int64_t observedBefore);
+CookFiles ObserveCookTools(const std::filesystem::path& worker, std::int64_t observedBefore);
 bool CookInputsCurrent(const CookFiles& inputs);
 bool CookProductCurrent(const std::filesystem::path& path, const CookDependencies& dependencies);
 std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path& path);

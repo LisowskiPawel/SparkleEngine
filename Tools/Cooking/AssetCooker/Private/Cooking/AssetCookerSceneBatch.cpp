@@ -7,6 +7,7 @@
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Planning/CookDependencies.h"
+#include "ProjectLevelCatalog.h"
 #include "SceneCooker.h"
 #include "SourceSceneImporter.h"
 #include "ToolConsole.h"
@@ -68,7 +69,7 @@ static std::vector<const AssetCookerSceneEntry*> FindCurrentScenes(const Showcas
 	return current;
 }
 
-static void PrepareScene(SceneCookItem& item, std::uint64_t observedBefore)
+static void PrepareScene(SceneCookItem& item, std::int64_t observedBefore)
 {
 	const auto& entry = item.entry;
 	auto imported = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
@@ -92,7 +93,7 @@ static void PublishScenes(
 {
 	const std::filesystem::path roots[]{Filesystem::GetCookedAssetRootPath(), cache};
 	Files::FileSetPublisher publisher(roots);
-	const auto catalog = CookDependencyPath(plan.projectRoot / "Levels.catalog");
+	const auto catalog = CookDependencyPath(plan.projectRoot / kProjectLevelCatalogFile);
 	auto inputs = plan.inputs;
 	for (auto& item : stale)
 	{
@@ -147,7 +148,7 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 	}
 
 	Cooking::RunCookRange(
-		"Scenes prepared",
+		"Scenes",
 		stale.size(),
 		[&](std::size_t index) { PrepareScene(stale[index], plan.observedBefore); },
 		[&](std::size_t index) -> const std::filesystem::path& { return stale[index].entry.sourcePath; });

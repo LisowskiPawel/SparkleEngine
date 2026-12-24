@@ -15,6 +15,7 @@ namespace Files
 struct ShaderCompileJob;
 struct ShaderCompileResult;
 struct ShaderCookPlan;
+class ShaderSourceSnapshot;
 
 // Exports the exact code, symbols, source and compiler input behind one cook into a fresh directory.
 class ShaderDebugArtifactWriter final
@@ -25,6 +26,7 @@ public:
 	std::filesystem::path StageManifest(
 		const ShaderCookPlan& plan,
 		std::span<const ShaderCompileResult> results,
+		const ShaderSourceSnapshot& snapshot,
 		const std::filesystem::path& mapPath,
 		const std::filesystem::path& libraryPath,
 		Files::FileSetPublisher& publisher);

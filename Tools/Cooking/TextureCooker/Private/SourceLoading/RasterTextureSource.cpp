@@ -4,36 +4,28 @@
 #include <stb_image.h>
 
 #include <memory>
+#include <string>
 
-using namespace DirectX;
-
-TextureSource LoadRasterTextureSource(std::span<const std::uint8_t> bytes, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
+DirectX::ScratchImage LoadRasterTextureSource(std::span<const std::uint8_t> bytes)
 {
 	int width = 0;
 	int height = 0;
 	int channels = 0;
 	const int byteCount = static_cast<int>(bytes.size());
-	if (!stbi_info_from_memory(bytes.data(), byteCount, &width, &height, &channels))
-	{
-		throw Diagnostics::Error("Unable to read raster source metadata.");
-	}
-
 	const bool bSixteenBit = stbi_is_16_bit_from_memory(bytes.data(), byteCount) != 0;
-	const auto format = bSixteenBit ? DXGI_FORMAT_R16G16B16A16_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
-	const auto metadata = MakeFlatTextureMetadata(width, height, format);
-	TextureSource source(metadata, bytes.size(), policy, processingMemory);
-
-	void* decodedPixels = nullptr;
+	void* decoded = nullptr;
 	if (bSixteenBit)
 	{
-		decodedPixels = stbi_load_16_from_memory(bytes.data(), byteCount, &width, &height, &channels, STBI_rgb_alpha);
+		decoded = stbi_load_16_from_memory(bytes.data(), byteCount, &width, &height, &channels, STBI_rgb_alpha);
 	}
 	else
 	{
-		decodedPixels = stbi_load_from_memory(bytes.data(), byteCount, &width, &height, &channels, STBI_rgb_alpha);
+		decoded = stbi_load_from_memory(bytes.data(), byteCount, &width, &height, &channels, STBI_rgb_alpha);
 	}
-	std::unique_ptr<void, decltype(&stbi_image_free)> pixels(decodedPixels, &stbi_image_free);
-
-	source.CopyFlatImage(metadata, width, height, pixels.get(), "Raster");
-	return source;
+	const std::unique_ptr<void, decltype(&stbi_image_free)> pixels(decoded, &stbi_image_free);
+	if (!pixels)
+	{
+		throw Diagnostics::Error(std::string("Unable to decode raster source: ") + stbi_failure_reason());
+	}
+	return CopyDecodedImage(bSixteenBit ? DXGI_FORMAT_R16G16B16A16_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM, width, height, pixels.get());
 }

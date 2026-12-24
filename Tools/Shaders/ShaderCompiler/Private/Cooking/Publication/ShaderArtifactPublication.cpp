@@ -29,7 +29,7 @@ static bool RetainsAcceptedEntries(const ShaderCookSettings& settings, const std
 	return !bAllRuntimeTargets && std::filesystem::exists(mapPath);
 }
 
-void PublishShaderArtifacts(const ShaderCookPlan& plan, std::span<const ShaderCompileResult> results, const ShaderCookSettings& settings)
+void PublishShaderArtifacts(const ShaderCookPlan& plan, std::span<const ShaderCompileResult> results, const ShaderSourceSnapshot& sources, const ShaderCookSettings& settings)
 {
 	const auto& shaderRoot = Filesystem::GetCookedShaderRootPath();
 	const auto& symbolRoot = Filesystem::GetCookedShaderSymbolsRootPath();
@@ -54,7 +54,7 @@ void PublishShaderArtifacts(const ShaderCookPlan& plan, std::span<const ShaderCo
 		return;
 	}
 
-	const auto manifest = ShaderDebugArtifactWriter(symbolRoot).StageManifest(plan, results, map.StagedPath, library.StagedPath, publisher);
+	const auto manifest = ShaderDebugArtifactWriter(symbolRoot).StageManifest(plan, results, sources, map.StagedPath, library.StagedPath, publisher);
 	publisher.Publish();
 	std::cout << "SPARKLE_SHADER_EXPORT " << nlohmann::json(Strings::ToNarrow(manifest.native())).dump() << std::endl;
 }

@@ -5,13 +5,8 @@
 
 #include <filesystem>
 #include <map>
-#include <span>
 #include <string>
 #include <vector>
-
-typedef std::uint64_t TextureAssetId;
-
-inline constexpr TextureAssetId InvalidTextureAssetId = 0;
 
 enum class TextureMipPolicy : std::uint8_t
 {
@@ -51,7 +46,6 @@ struct TextureCookPolicy final
 
 struct TextureCookRequest final
 {
-	TextureAssetId assetId = InvalidTextureAssetId;
 	std::filesystem::path sourcePath;
 	std::filesystem::path outputPath;
 	TextureCookPolicy policy;
@@ -59,19 +53,11 @@ struct TextureCookRequest final
 	bool operator==(const TextureCookRequest&) const noexcept = default;
 };
 
-class TextureCookRequestSet final
-{
-public:
-	void Add(const TextureCookRequest& request);
-	std::vector<TextureCookRequest> ReleaseRequests();
+// Requests in output order. Equal requests share one output.
+using TextureCookRequestSet = std::map<std::filesystem::path, TextureCookRequest>;
 
-private:
-	std::map<TextureAssetId, TextureCookRequest> m_requests;
-};
+void AddTextureCookRequest(TextureCookRequestSet& requests, const TextureCookRequest& request);
+std::string DescribeTextureCookPolicy(const TextureCookPolicy& policy);
 
-std::string FormatTextureCookPolicy(const TextureCookPolicy& policy, char separator);
-
-void WriteTextureCookRequestList(const std::filesystem::path& outputPath, std::span<const TextureCookRequest> requests);
-
+void WriteTextureCookRequestList(const std::filesystem::path& outputPath, const std::vector<TextureCookRequest>& requests);
 std::vector<TextureCookRequest> LoadTextureCookRequestList(const std::filesystem::path& inputPath);
-std::filesystem::path PreparedTexturePath(const std::filesystem::path& directory, TextureAssetId assetId);

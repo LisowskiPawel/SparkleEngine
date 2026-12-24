@@ -84,7 +84,7 @@ namespace ShaderArtifactWriter
 		entry.MinimumRayRecursionDepth = rayTracing.MinimumRecursionDepth;
 		entry.CodeHash = Hash::Fnv1a64(result.Bytecode.data(), result.Bytecode.size());
 		entry.ParameterSignature = BuildShaderParameterSignature(job.Shader.parameterLayout);
-		entry.CompileInputHash = job.InputHash;
+		entry.CompileInputHash = result.InputHash;
 		entry.BackendVersion = compilerVersion;
 		entry.ShaderName = tables.AddString(registration.ShaderName);
 		entry.EntryPoint = tables.AddString(registration.EntryPoint);

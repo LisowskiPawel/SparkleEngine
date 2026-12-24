@@ -38,7 +38,7 @@ namespace SparkleLauncher
 		return result;
 	}
 
-	static void AcquirePack(const std::filesystem::path& workspace, const std::filesystem::path& showcase, const ProjectAssetPack& pack, std::stop_token stop)
+	static void AcquirePack(const std::filesystem::path& workspace, const ProjectAssetPack& pack, std::stop_token stop)
 	{
 		QString cmake = QStandardPaths::findExecutable("cmake");
 		if (cmake.isEmpty())
@@ -62,11 +62,9 @@ namespace SparkleLauncher
 			"-DSPARKLE_PACK_ID=" + pack.id,
 			"-DSPARKLE_PACK_URL=" + pack.sourceUrl,
 			"-DSPARKLE_PACK_ARCHIVE_NAME=" + pack.archiveName,
-			"-DSPARKLE_PACK_ARCHIVE_BYTES=" + std::to_string(pack.archiveBytes),
 			"-DSPARKLE_PACK_ARCHIVE_SHA256=" + pack.archiveSha256,
 			"-DSPARKLE_PACK_SOURCE_PAGE=" + pack.sourcePageUrl,
 			"-DSPARKLE_PACK_LICENSE=" + pack.license,
-			"-DSPARKLE_PACK_PROJECT_ROOT=" + Strings::ToNarrow(showcase.generic_wstring()),
 			"-DSPARKLE_PACK_CACHE_ROOT=" + Strings::ToNarrow(cacheRoot.generic_wstring()),
 			"-DSPARKLE_PACK_EXTRACT_ROOT=" + Strings::ToNarrow(pack.extractionPath.generic_wstring()),
 			"-DSPARKLE_PACK_ROOT_RELATIVE=" + Strings::ToNarrow(rootRelativeToExtraction.generic_wstring()),
@@ -110,7 +108,7 @@ namespace SparkleLauncher
 		}
 		if (acquisition.Pack)
 		{
-			AcquirePack(workspace, showcase, *acquisition.Pack, stop);
+			AcquirePack(workspace, *acquisition.Pack, stop);
 		}
 		if (!stop.stop_requested())
 		{

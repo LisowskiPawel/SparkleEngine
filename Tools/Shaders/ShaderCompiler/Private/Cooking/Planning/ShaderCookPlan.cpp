@@ -2,6 +2,7 @@
 
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Compiler/ShaderSourceMounts.h"
+#include "Compiler/ShaderSourceSnapshot.h"
 #include "Cooking/Compilation/Dxc/DxcArguments.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -54,23 +55,21 @@ namespace ShaderCookPlanning
 		return bindings;
 	}
 
-	static std::uint64_t BuildInputHash(const ShaderCompileJob& job, std::uint64_t compilerVersion)
+	// Automatic parameters are declared from the C++ layout, so shader source never repeats their offsets.
+	static std::string WriteCompilerInput(const ShaderContract& shader)
 	{
-		std::string identity = std::format("{};", compilerVersion);
-		const auto append = [&identity](std::string_view value)
+		std::string source;
+		if (shader.parameterStruct && !shader.parameterStruct->Values.empty())
 		{
-			std::format_to(std::back_inserter(identity), "{}:{};", value.size(), value);
-		};
-		std::ranges::for_each(BuildDxcArguments(job), append);
-		if (IsSpirVTarget(job.Target))
-		{
-			for (const auto& binding : job.DescriptorBindings)
+			source = std::format("cbuffer {}\n{{\n", shader.parameterStruct->AutoParametersName);
+			for (const auto& value : shader.parameterStruct->Values)
 			{
-				append(std::format("{}={}", binding.Name, binding.Binding));
+				const char component = "xyzw"[value.OffsetInBytes % 16u / 4u];
+				std::format_to(std::back_inserter(source), "{} {} : packoffset(c{}.{});\n", value.HlslType, value.Name, value.OffsetInBytes / 16u, component);
 			}
+			source += "};\n";
 		}
-		append(job.Source.Text);
-		return Hash::Fnv1a64(identity);
+		return source + std::format("#include \"{}\"\n", shader.Registration.SourcePath);
 	}
 
 	static std::vector<const ShaderContract*> SelectShaders(const ShaderCookSettings& settings, const ShaderCookPlan& plan)
@@ -106,14 +105,13 @@ namespace ShaderCookPlanning
 
 	static void AppendJobs(const ShaderContract& shader, const ShaderCookSettings& settings, const std::vector<const PassParameterDesc*>& assignment, ShaderCookPlan& plan)
 	{
-		const PreparedShaderSource& source = plan.sources.Prepare(shader);
 		const auto bindings = SelectDescriptorBindings(shader, assignment);
 		for (const ShaderTarget target : settings.targets)
 		{
-			auto& job = plan.jobs.emplace_back(shader, settings, source, target, bindings);
-			job.InputHash = BuildInputHash(job, plan.toolchain.Version);
+			plan.jobs.emplace_back(shader, settings, target, bindings, WriteCompilerInput(shader));
 		}
-		plan.dependencies.insert_or_assign(std::string(shader.Registration.ShaderName), source.VirtualDependencies);
+		// The compiler reports the files it reached.
+		plan.dependencies.insert_or_assign(std::string(shader.Registration.ShaderName), std::set<std::string>());
 	}
 }
 
@@ -144,4 +142,28 @@ ShaderCookPlan BuildShaderCookPlan(const ShaderCookSettings& settings)
 		throw Diagnostics::Error("Shader dependency metadata does not cover the registered catalog. Run ShaderCompiler cook to rebuild all shaders.");
 	}
 	return plan;
+}
+
+std::uint64_t HashShaderInputs(const ShaderCompileJob& job, const ShaderCompileResult& result, ShaderSourceSnapshot& sources, std::uint64_t compilerVersion)
+{
+	std::string identity = std::format("{};", compilerVersion);
+	const auto append = [&identity](std::string_view value)
+	{
+		std::format_to(std::back_inserter(identity), "{}:{};", value.size(), value);
+	};
+	std::ranges::for_each(BuildDxcArguments(job), append);
+	if (IsSpirVTarget(job.Target))
+	{
+		for (const auto& binding : job.DescriptorBindings)
+		{
+			append(std::format("{}={}", binding.Name, binding.Binding));
+		}
+	}
+	append(job.Source);
+	for (const auto& path : result.Dependencies)
+	{
+		append(path);
+		append(sources.Read(path));
+	}
+	return Hash::Fnv1a64(identity);
 }

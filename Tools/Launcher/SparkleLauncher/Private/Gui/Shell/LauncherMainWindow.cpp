@@ -6,58 +6,22 @@
 
 #include <QtCore/QFile>
 #include <QtGui/QIcon>
-#include <QtGui/QPainter>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QVBoxLayout>
 
-#include <algorithm>
 #include <utility>
 
 namespace SparkleLauncher
 {
-	static QIcon ApplicationIcon()
-	{
-		QIcon icon;
-		for (const int size : {16, 24, 32, 48, 64})
-		{
-			QPixmap pixmap(size, size);
-			pixmap.fill(Qt::transparent);
-
-			QPainter painter(&pixmap);
-			painter.setRenderHint(QPainter::Antialiasing, true);
-			const QRectF bounds(1.0, 1.0, size - 2.0, size - 2.0);
-			const qreal radius = std::max(3.0, size * 0.18);
-			painter.setPen(QColor("#3f4d35"));
-			painter.setBrush(QColor("#151713"));
-			painter.drawRoundedRect(bounds, radius, radius);
-
-			painter.setPen(Qt::NoPen);
-			painter.setBrush(QColor("#76b900"));
-			painter.drawRoundedRect(QRectF(size * 0.18, size * 0.18, size * 0.64, size * 0.16), radius * 0.45, radius * 0.45);
-			painter.setBrush(QColor("#dff3cf"));
-			painter.drawEllipse(QRectF(size * 0.62, size * 0.62, size * 0.18, size * 0.18));
-
-			QFont font("Segoe UI");
-			font.setBold(true);
-			font.setPixelSize(std::max(10, static_cast<int>(size * 0.48)));
-			painter.setFont(font);
-			painter.setPen(QColor("#f0f3f6"));
-			painter.drawText(QRectF(0, size * 0.16, size, size * 0.72), Qt::AlignCenter, "S");
-			icon.addPixmap(pixmap);
-		}
-
-		return icon;
-	}
-
 	LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
 		m_workspace(std::move(workspace))
 	{
 		setWindowTitle("Sparkle Launcher");
 		setObjectName("Launcher");
-		setWindowIcon(ApplicationIcon());
+		setWindowIcon(QIcon(":/SparkleLauncher/SparkleLauncher.ico"));
 		setMinimumSize(1280, 720);
 		resize(1480, 860);
 

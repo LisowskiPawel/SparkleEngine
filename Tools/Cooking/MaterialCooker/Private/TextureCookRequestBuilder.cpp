@@ -55,9 +55,9 @@ TextureCookRequest BuildTextureCookRequest(const ImportedTextureSource& textureS
 	request.policy.channelMask = textureSource.channelMask;
 
 	const auto [rootName, cookedDirectory, relativePath] = ResolveSourceLocation(request.sourcePath);
-	request.assetId = Hash::Fnv1a64(std::format("{}:{}:{}", rootName, FormatTextureCookPolicy(request.policy, ':'), relativePath.generic_string()));
+	const auto identity = Hash::Fnv1a64(std::format("{}:{}{}", rootName, DescribeTextureCookPolicy(request.policy), relativePath.generic_string()));
 	request.outputPath = Filesystem::GetCookedTextureRootPath() / cookedDirectory / relativePath;
-	request.outputPath.replace_extension(std::format(".{}.stex", Formatting::FormatHexUInt64(request.assetId)));
+	request.outputPath.replace_extension(std::format(".{}.stex", Formatting::FormatHexUInt64(identity)));
 	return request;
 }
 

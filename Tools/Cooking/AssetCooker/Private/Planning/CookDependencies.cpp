@@ -8,15 +8,11 @@
 #include "Types/ImportedScene.h"
 
 #include <nlohmann/json.hpp>
-#include <Windows.h>
 #include <algorithm>
-#include <utility>
 
-std::uint64_t CookObservationTime() noexcept
+std::int64_t CookObservationTime() noexcept
 {
-	FILETIME time{};
-	GetSystemTimePreciseAsFileTime(&time);
-	return (static_cast<std::uint64_t>(time.dwHighDateTime) << 32u) | time.dwLowDateTime;
+	return std::filesystem::file_time_type::clock::now().time_since_epoch().count();
 }
 
 std::filesystem::path CookDependencyPath(const std::filesystem::path& path)
@@ -26,71 +22,48 @@ std::filesystem::path CookDependencyPath(const std::filesystem::path& path)
 
 static CookFileState ObserveCookFile(const std::filesystem::path& path)
 {
-	const HANDLE file = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-	if (file == INVALID_HANDLE_VALUE)
-	{
-		const DWORD error = GetLastError();
-		if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
-		{
-			return {};
-		}
-		throw Diagnostics::Error("Could not inspect cook dependency '" + Strings::ToNarrow(path.wstring()) + "'.");
-	}
-
-	FILE_ID_INFO id{};
-	FILE_BASIC_INFO basic{};
-	FILE_STANDARD_INFO standard{};
-	const bool bReadIdentity = GetFileInformationByHandleEx(file, FileIdInfo, &id, sizeof(id)) && GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic));
-	const bool bRead = bReadIdentity && GetFileInformationByHandleEx(file, FileStandardInfo, &standard, sizeof(standard));
-	CloseHandle(file);
-	if (bRead && standard.Directory)
+	std::error_code missing;
+	const std::filesystem::directory_entry file(path, missing);
+	if (!file.is_regular_file(missing))
 	{
 		return {};
 	}
-	if (!bRead || basic.ChangeTime.QuadPart <= 0)
-	{
-		throw Diagnostics::Error("Could not identify cook dependency '" + Strings::ToNarrow(path.wstring()) + "'.");
-	}
-	CookFileState state;
-	std::ranges::copy(id.FileId.Identifier, state.id.begin());
-	state.volume = id.VolumeSerialNumber;
-	state.size = standard.EndOfFile.QuadPart;
-	state.written = basic.LastWriteTime.QuadPart;
-	state.changed = basic.ChangeTime.QuadPart;
-	return state;
+	return {.size = file.file_size(), .written = file.last_write_time().time_since_epoch().count()};
 }
 
-const CookFiles::value_type& RecordCookInput(CookFiles& files, const std::filesystem::path& source, std::uint64_t observedBefore)
+const CookFiles::value_type& RecordCookInput(CookFiles& files, const std::filesystem::path& source, std::int64_t observedBefore)
 {
 	const auto [file, bInserted] = files.try_emplace(CookDependencyPath(source));
 	if (bInserted)
 	{
 		file->second = ObserveCookFile(file->first);
 	}
-	if (file->second.changed > observedBefore)
+	// A write time later than now belongs to an archive or another clock and says nothing about this cook.
+	const auto written = file->second.written;
+	if (written > observedBefore && written <= CookObservationTime())
 	{
 		throw Diagnostics::Error("Cook dependency changed during preparation: " + Strings::ToNarrow(file->first.wstring()));
 	}
 	return *file;
 }
 
-const CookFiles::value_type& RecordTextureSource(CookFiles& files, const std::filesystem::path& source, std::uint64_t observedBefore)
+const CookFiles::value_type& RecordTextureSource(CookFiles& files, const std::filesystem::path& source, std::int64_t observedBefore)
 {
 	const auto& entry = RecordCookInput(files, source, observedBefore);
-	if (!entry.second.changed)
+	if (!entry.second.written)
 	{
 		throw Diagnostics::Error("Texture source does not exist: " + Strings::ToNarrow(entry.first.wstring()));
 	}
 	return entry;
 }
 
-CookFiles ObserveSceneInputs(const ImportedScene& scene, std::uint64_t observedBefore)
+CookFiles ObserveSceneInputs(const ImportedScene& scene, std::int64_t observedBefore)
 {
 	CookFiles files;
 	for (const auto& source : scene.sourceFiles)
 	{
 		const auto& [path, state] = RecordCookInput(files, source.path, observedBefore);
-		if ((state.changed != 0) != source.bAvailable)
+		if ((state.written != 0) != source.bAvailable)
 		{
 			throw Diagnostics::Error("Scene input changed during import: " + Strings::ToNarrow(path.wstring()));
 		}
@@ -98,7 +71,7 @@ CookFiles ObserveSceneInputs(const ImportedScene& scene, std::uint64_t observedB
 	return files;
 }
 
-static void RecordToolBundle(CookFiles& files, const std::filesystem::path& executable, std::uint64_t observedBefore)
+static void RecordToolBundle(CookFiles& files, const std::filesystem::path& executable, std::int64_t observedBefore)
 {
 	RecordCookInput(files, executable, observedBefore);
 	for (const auto& item : std::filesystem::directory_iterator(executable.parent_path()))
@@ -110,7 +83,7 @@ static void RecordToolBundle(CookFiles& files, const std::filesystem::path& exec
 	}
 }
 
-CookFiles ObserveCookTools(const std::filesystem::path& worker, std::uint64_t observedBefore)
+CookFiles ObserveCookTools(const std::filesystem::path& worker, std::int64_t observedBefore)
 {
 	CookFiles files;
 	RecordToolBundle(files, Filesystem::GetExecutablePath(), observedBefore);
@@ -128,33 +101,18 @@ bool CookInputsCurrent(const CookFiles& inputs)
 
 bool CookProductCurrent(const std::filesystem::path& path, const CookDependencies& dependencies)
 {
-	const auto normalized = Paths::Normalize(path);
-	const auto expected = dependencies.products.find(normalized);
-	if (expected == dependencies.products.end())
-	{
-		return false;
-	}
-	auto installed = ObserveCookFile(normalized);
-	if (installed.changed == 0 || installed.changed > dependencies.acceptedAt)
-	{
-		return false;
-	}
-	// A staged file keeps its ID and write time when the publisher moves it into place.
-	installed.changed = expected->second.changed;
-	return installed == expected->second;
+	const auto expected = dependencies.products.find(Paths::Normalize(path));
+	return expected != dependencies.products.end() && ObserveCookFile(expected->first) == expected->second;
 }
 
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(CookFileState, id, volume, size, written, changed)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(CookFileState, size, written)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(CookDependencies, tools, inputs, textureSources, products)
 
 std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path& path)
 {
 	try
 	{
-		const auto accepted = ObserveCookFile(path);
-		auto dependencies = nlohmann::json::parse(Files::ReadFileText(path)).get<CookDependencies>();
-		dependencies.acceptedAt = accepted.changed;
-		return ObserveCookFile(path) == accepted ? std::optional(std::move(dependencies)) : std::nullopt;
+		return nlohmann::json::parse(Files::ReadFileText(path)).get<CookDependencies>();
 	}
 	catch (const std::exception&)
 	{
@@ -168,7 +126,7 @@ void RecordCookOutputs(CookDependencies& dependencies, const Files::FileSetPubli
 	{
 		const auto& file = publisher.GetStagedFile(index);
 		const auto state = ObserveCookFile(file.StagedPath);
-		if (!state.changed)
+		if (!state.written)
 		{
 			throw Diagnostics::Error("Cook did not stage an expected output.");
 		}

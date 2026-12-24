@@ -1,9 +1,0 @@
-TextureCookRequests
-617e4a660714e1bd|srgb|generate|srgb-linearize|diffuse|2d|rgba|rgba32f|Defaults/default_checkerboard.stex|Assets/Textures/Defaults/default_checkerboard.png
-e1de82ebda4a9371|srgb|generate|srgb-linearize|diffuse|2d|rgba|rgba32f|Defaults/default_white.stex|Assets/Textures/Defaults/default_white.png
-3af74ee4e90d2a93|srgb|generate|srgb-linearize|diffuse|2d|rgba|rgba32f|Defaults/default_black.stex|Assets/Textures/Defaults/default_black.png
-b88c5fd773739797|srgb|generate|srgb-linearize|diffuse|2d|rgba|rgba32f|Defaults/default_red.stex|Assets/Textures/Defaults/default_red.png
-7d71c76c787ccb2b|srgb|generate|srgb-linearize|diffuse|2d|rgba|rgba32f|Defaults/default_green.stex|Assets/Textures/Defaults/default_green.png
-2f0a32de55675036|srgb|generate|srgb-linearize|diffuse|2d|rgba|rgba32f|Defaults/default_blue.stex|Assets/Textures/Defaults/default_blue.png
-37a54b76177876a7|linear|generate|linear|normal-map|2d|rgba|rgba32f|Defaults/default_normal.stex|Assets/Textures/Defaults/default_normal.png
-dbfb35169a0799e1|linear|generate|linear|hdr-color|2d|rgba|rgba32f|Defaults/default_cubemap.stex|Assets/Textures/Sky/evening_road_01_puresky_4k.exr

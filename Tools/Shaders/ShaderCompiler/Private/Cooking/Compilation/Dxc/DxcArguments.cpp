@@ -99,7 +99,7 @@ std::vector<std::string> BuildDxcArguments(const ShaderCompileJob& job)
 	}
 	if (settings.bEnableDebugInfo)
 	{
-		arguments.insert(arguments.end(), {"-Zi", bDxil ? "-Qsource_in_debug_module" : "-fspv-debug=vulkan-with-source"});
+		arguments.insert(arguments.end(), {"-Zi", bDxil ? "-Qsource_in_debug_module" : "-fspv-debug=vulkan"});
 	}
 	return arguments;
 }

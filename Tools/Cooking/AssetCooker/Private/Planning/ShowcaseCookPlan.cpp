@@ -9,13 +9,13 @@
 #include <unordered_set>
 #include <utility>
 
-ShowcaseCookPlan BuildShowcaseCookPlan(const std::filesystem::path& projectRoot, std::uint64_t observedBefore)
+ShowcaseCookPlan BuildShowcaseCookPlan(const std::filesystem::path& projectRoot, std::int64_t observedBefore)
 {
 	ShowcaseCookPlan plan{.projectRoot = projectRoot, .observedBefore = observedBefore};
 	const auto meshRoot = Paths::Normalize(projectRoot / "Assets" / "Meshes");
 	std::unordered_set<std::wstring> sourceIds;
 	std::unordered_set<std::wstring> sceneAssets;
-	RecordCookInput(plan.inputs, projectRoot / "Levels.catalog", observedBefore);
+	RecordCookInput(plan.inputs, projectRoot / kProjectLevelCatalogFile, observedBefore);
 	const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(projectRoot);
 	for (const ProjectLevelCatalogEntry& level : catalog.levels)
 	{

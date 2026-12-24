@@ -6,7 +6,10 @@ The level adds a spherical direct-light proxy at the emissive cube's center for 
 
 The conversion writes glTF 2.0 metadata, externalizes the embedded PNGs for Sparkle's texture cooker and welds byte-identical ceramic vertices while preserving the ordered triangle attributes. It retains emissive strength and dielectric F0 from IOR. The renderer shades the glass block as an opaque dielectric and the metal with isotropic roughness. The publisher's transmission, volume and thin-film effects are unavailable in this Showcase rendering. The source glTF retains those material definitions.
 
-Select **Cornell Box 2026** in Launcher and run the [Showcase content cook](../../../../CookContent.bat). The [project texture request](../../../../TextureCookRequests.txt) supplies the EXR and its linear HDR policy to the same texture batch as material textures. Source paths are project-relative and output paths are relative to the cooked texture root.
+Select **Cornell Box 2026** in Launcher and run the [Showcase content cook](../../../../CookContent.bat).
+The [project texture request](../../../../TextureCookRequests.json) supplies the EXR and its linear HDR policy to the
+same texture batch as material textures. Source paths are project-relative and output paths are relative to the cooked
+texture root.
 
 To regenerate the GLB and PNGs, download the publisher's glTF and run the converter from the repository root. The converter verifies the input SHA-256 before writing.
 

@@ -27,7 +27,15 @@ In Quick Start, select a map and choose **Sync** when the action is available. S
 where supported and selects that map for cooking. After Sync, the action changes to **Open**. Quick Start shows what
 still needs preparation for the selected API or scene. Use **Source** for maps with publisher links.
 
-For source preparation, build the [Rider cook-tools preset](../../CMakePresets.json), then run [CookContent.bat](CookContent.bat) when Quick Start shows **Cook required**. The default profile is `DevelopmentEditor`. For another profile, build the same tools in Rider for `DebugEditor` or `ShippingEditor`, then pass that profile as the first argument. The script runs ShaderCompiler, texture cooking and selected scene cooking in order and publishes under `artifacts/rider-clang/dev/Projects/Showcase/Cooked/`. [SyncThirdParty.bat](../../SyncThirdParty.bat) handles pinned dependencies only. Allow active builds and cooks to settle and close running products before using [Clean.bat](../../Clean.bat). To exclude a previously synced scene from later cooks, set its `Selected` field to `false` in [Levels.catalog](Levels.catalog).
+For source preparation, build the [Rider cook-tools preset](../../CMakePresets.json), then
+run [CookContent.bat](CookContent.bat) when Quick Start shows **Cook required**. The default profile is
+`DevelopmentEditor`. For another profile, build the same tools in Rider for `DebugEditor` or `ShippingEditor`, then pass
+that profile as the first argument. The script runs ShaderCompiler, texture cooking and selected scene cooking in order
+and publishes under
+`artifacts/rider-clang/dev/Projects/Showcase/Cooked/`. [SyncThirdParty.bat](../../SyncThirdParty.bat) handles pinned
+dependencies only. Allow active builds and cooks to settle and close running products before
+using [Clean.bat](../../Clean.bat). To exclude a previously synced scene from later cooks, set its `Selected` field to
+`false` in [Levels.json](Levels.json).
 
 In Editor, **File → Shaders** offers **Recompile Shaders** and **Recompile with Symbols**. Both invoke the matching
 ShaderCompiler directly. Symbol exports go into `Cooked/ShaderSymbols` alongside the runtime shader directory. The
@@ -43,7 +51,7 @@ an HTTPS acquisition source and an owned extraction directory. Bistro shares one
 Classic Sponza uses a file manifest. Modern Sponza uses a prepared glTF with Intel's base atrium and Colorful Curtains
 exports. Cornell Box 2026 cooks from its tracked GLB, PNG textures and EXR sky. LPS Head uses its tracked GLB and the
 publisher's JPEG, with OBJ needed to regenerate the
-GLB. [Catalog](Levels.catalog) · [Cornell Box 2026 conversion](Assets/Meshes/CornellBox/Conversion/README.md) · [LPS Head conversion](Assets/Meshes/LPSHead/Conversion/README.md)
+GLB. [Catalog](Levels.json) · [Cornell Box 2026 conversion](Assets/Meshes/CornellBox/Conversion/README.md) · [LPS Head conversion](Assets/Meshes/LPSHead/Conversion/README.md)
 
 For Modern Sponza, extract Intel's `main_sponza.zip` into `Projects/Showcase/Assets/Meshes/ModernSponza/Base` and `pkg_a_curtains.zip` into `Projects/Showcase/Assets/Meshes/ModernSponza/AddOns/Curtains`. Run `python -m Projects.Showcase.AssetConversion.PrepareModernSponza` from the repository root before syncing the selection or cooking. The recipe checks both publisher glTF revisions and uses their existing buffers and textures. [Intel source packs](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html)
 

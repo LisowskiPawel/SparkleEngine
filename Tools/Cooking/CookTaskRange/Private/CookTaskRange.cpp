@@ -6,143 +6,57 @@
 
 #include <TaskScheduler.h>
 #include <algorithm>
-#include <chrono>
-#include <condition_variable>
 #include <exception>
 #include <format>
 #include <limits>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <thread>
-#include <vector>
 
 namespace Cooking
 {
 	class CookProgress final
 	{
 	public:
-		CookProgress(std::string_view label, std::uint32_t total, std::uint32_t workers, const std::function<std::filesystem::path(std::size_t)>& source) :
+		CookProgress(std::string_view label, std::size_t total) :
 			m_label(label),
-			m_total(total),
-			m_reportEvery(1 + (total - 1) / 10),
-			m_source(source)
+			m_total(total)
 		{
-			m_active.reserve(workers);
+		}
+
+		void Complete(const std::filesystem::path& source)
+		{
+			const std::scoped_lock lock(m_mutex);
+			++m_completed;
+			const double percent = 100.0 * static_cast<double>(m_completed) / static_cast<double>(m_total);
+			ToolConsole::Progress(std::format("({:5.1f}%) {}: {}", percent, m_label, Strings::ToNarrow(source.filename().native())));
+		}
+
+		void Fail(std::size_t index, const std::filesystem::path& source, std::string_view error)
+		{
+			const std::scoped_lock lock(m_mutex);
+			if (index < m_firstFailedItem)
+			{
+				m_firstFailedItem = index;
+				m_failure = std::format("{}: {}", Strings::ToNarrow(source.native()), error);
+			}
 		}
 
 		void ThrowFirstFailure() const
 		{
-			if (m_firstFailedItem < m_total)
+			if (!m_failure.empty())
 			{
-				throw Diagnostics::Error(std::format("{}: {}", Strings::ToNarrow(m_source(m_firstFailedItem).native()), m_failure));
-			}
-		}
-
-		void Start(std::size_t index)
-		{
-			const std::scoped_lock lock(m_mutex);
-			m_active.push_back({index, Clock::now()});
-			const bool bFirstReport = m_lastReport == Clock::time_point{};
-			const bool bLastItemStarted = m_settled == m_total - 1 && m_active.size() == 1;
-			if (bFirstReport || bLastItemStarted)
-			{
-				Report();
-			}
-		}
-
-		void Finish(std::size_t index, const std::optional<std::string>& failure)
-		{
-			const std::scoped_lock lock(m_mutex);
-			std::erase_if(m_active, [index](const ActiveItem& item) { return item.index == index; });
-			if (failure && index < m_firstFailedItem)
-			{
-				m_firstFailedItem = index;
-				m_failure = *failure;
-			}
-			++m_settled;
-			const bool bSucceeded = !failure;
-			m_completed += bSucceeded;
-			if (m_completed - m_lastReportedCount >= m_reportEvery || m_settled >= m_total - 1)
-			{
-				const bool bLastItemPending = m_settled == m_total - 1;
-				Report(bSucceeded && !bLastItemPending ? std::optional{index} : std::nullopt);
-			}
-		}
-
-		void Watch(std::stop_token stop)
-		{
-			constexpr auto interval = std::chrono::seconds(15);
-			std::unique_lock lock(m_mutex);
-			while (!stop.stop_requested())
-			{
-				const auto deadline = std::max(m_lastReport, Clock::now() - interval) + interval;
-				m_wait.wait_until(lock, stop, deadline, [] { return false; });
-				const bool bStillCooking = !stop.stop_requested() && !m_active.empty();
-				if (bStillCooking && Clock::now() - m_lastReport >= interval)
-				{
-					Report(std::nullopt, true);
-				}
+				throw Diagnostics::Error(m_failure);
 			}
 		}
 
 	private:
-		using Clock = std::chrono::steady_clock;
-
-		struct ActiveItem final
-		{
-			std::size_t index;
-			Clock::time_point started;
-		};
-
-		void Report(std::optional<std::size_t> finished = std::nullopt, bool bHeartbeat = false) noexcept
-		{
-			m_lastReport = Clock::now();
-			m_lastReportedCount = m_completed;
-			try
-			{
-				auto line = std::format("{} {}/{}", m_label, m_completed, m_total);
-				if (finished)
-				{
-					const auto name = Strings::ToNarrow(m_source(*finished).filename().wstring());
-					line += " | finished " + name;
-				}
-				else if (!m_active.empty())
-				{
-					const auto& oldest = m_active.front();
-					const auto name = Strings::ToNarrow(m_source(oldest.index).filename().wstring());
-					line += " | active " + name;
-					if (bHeartbeat)
-					{
-						const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(m_lastReport - oldest.started);
-						line += std::format(" ({}s active)", elapsed.count());
-					}
-					if (m_active.size() > 1)
-					{
-						line += std::format(" (+{} active)", m_active.size() - 1);
-					}
-				}
-				ToolConsole::Progress(line);
-			}
-			catch (...)
-			{
-				// Console output must not interrupt cooking or its failure reporting.
-			}
-		}
-
 		std::string_view m_label;
-		std::uint32_t m_total;
-		std::size_t m_reportEvery;
-		const std::function<std::filesystem::path(std::size_t)>& m_source;
-		std::vector<ActiveItem> m_active;
+		std::size_t m_total;
+		std::size_t m_completed = 0;
 		std::size_t m_firstFailedItem = m_total;
 		std::string m_failure;
-		std::size_t m_completed = 0;
-		std::size_t m_settled = 0;
-		std::size_t m_lastReportedCount = 0;
-		Clock::time_point m_lastReport{};
 		std::mutex m_mutex;
-		std::condition_variable_any m_wait;
 	};
 
 	// enkiTS cannot unwind a partial start while its launched workers still use the scheduler.
@@ -173,38 +87,28 @@ namespace Cooking
 		const auto assetWorkerLimit = std::clamp(hardwareThreads - 1, 1u, 4u);
 		const auto workerLimit = std::clamp(maximumWorkers.value_or(assetWorkerLimit), 1u, hardwareThreads);
 		const auto taskCount = static_cast<std::uint32_t>(count);
-		const auto workers = (std::min)(workerLimit, taskCount);
-		CookProgress progress(label, taskCount, workers, source);
-		const auto prepareRange = [&](enki::TaskSetPartition partition, std::uint32_t) noexcept
-		{
-			for (auto index = partition.start; index < partition.end; ++index)
+		CookProgress progress(label, count);
+		enki::TaskSet range(
+			taskCount,
+			[&](enki::TaskSetPartition partition, std::uint32_t) noexcept
 			{
-				progress.Start(index);
-				std::optional<std::string> failure;
-				try
+				for (auto index = partition.start; index < partition.end; ++index)
 				{
-					prepare(index);
+					try
+					{
+						prepare(index);
+						progress.Complete(source(index));
+					}
+					catch (const std::exception& error)
+					{
+						progress.Fail(index, source(index), error.what());
+					}
 				}
-				catch (const std::exception& error)
-				{
-					failure = error.what();
-				}
-				progress.Finish(index, failure);
-			}
-		};
-		const std::jthread watch([&progress](std::stop_token stop) { progress.Watch(stop); });
-		if (workers == 1)
-		{
-			prepareRange({0, taskCount}, 0);
-		}
-		else
-		{
-			enki::TaskScheduler scheduler;
-			StartCookWorkers(scheduler, workers - 1);
-			enki::TaskSet range(taskCount, prepareRange);
-			scheduler.AddTaskSetToPipe(&range);
-			scheduler.WaitforTask(&range);
-		}
+			});
+		enki::TaskScheduler scheduler;
+		StartCookWorkers(scheduler, std::min(workerLimit, taskCount) - 1);
+		scheduler.AddTaskSetToPipe(&range);
+		scheduler.WaitforTask(&range);
 		progress.ThrowFirstFailure();
 	}
 }

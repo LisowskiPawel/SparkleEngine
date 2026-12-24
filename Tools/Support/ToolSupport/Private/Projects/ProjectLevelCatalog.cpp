@@ -11,7 +11,7 @@ const ProjectLevelCatalogEntry& ProjectLevelCatalog::GetLevel(std::string_view i
 	const auto level = std::ranges::find(levels, id, &ProjectLevelCatalogEntry::id);
 	if (level == levels.end())
 	{
-		throw Diagnostics::Error(std::format("Level '{}' is missing from Levels.catalog.", id));
+		throw Diagnostics::Error(std::format("Level '{}' is missing from the project level catalog.", id));
 	}
 	return *level;
 }

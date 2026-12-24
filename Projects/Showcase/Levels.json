@@ -1,0 +1,147 @@
+{
+  "levels": [
+    {
+      "id": "Empty",
+      "displayName": "Empty",
+      "description": "Start here to check startup and camera controls.",
+      "thumbnailPath": "Launcher/Thumbnails/Empty.png",
+      "bSelected": true
+    },
+    {
+      "id": "ModernSponza",
+      "displayName": "Modern Sponza",
+      "description": "Inspect atrium lighting and the colorful curtains.",
+      "sceneSourcePath": "Assets/Meshes/ModernSponza/ModernSponza.gltf",
+      "assetPackId": "ModernSponza",
+      "bSelected": false
+    },
+    {
+      "id": "BistroExterior",
+      "displayName": "Bistro: Exterior",
+      "description": "Inspect outdoor visibility and material detail.",
+      "sceneSourcePath": "Assets/Meshes/Bistro/Bistro_v5_2/BistroExterior.fbx",
+      "thumbnailPath": "Launcher/Thumbnails/BistroExterior.jpg",
+      "assetPackId": "Bistro",
+      "bSelected": false
+    },
+    {
+      "id": "BistroInteriorWine",
+      "displayName": "Bistro: Interior Wine",
+      "description": "Inspect the interior and wine-glass materials.",
+      "sceneSourcePath": "Assets/Meshes/Bistro/Bistro_v5_2/BistroInterior_Wine.fbx",
+      "thumbnailPath": "Launcher/Thumbnails/BistroInteriorWine.jpg",
+      "assetPackId": "Bistro",
+      "bSelected": false
+    },
+    {
+      "id": "Sponza",
+      "displayName": "Sponza",
+      "description": "Compare geometry and materials in the classic atrium.",
+      "sceneSourcePath": "Assets/Meshes/Sponza/Publisher/glTF/Sponza.gltf",
+      "assetPackId": "Sponza",
+      "bSelected": true
+    },
+    {
+      "id": "ABeautifulGame",
+      "displayName": "A Beautiful Game",
+      "description": "Inspect layered materials on a chessboard scene.",
+      "sceneSourcePath": "Assets/Meshes/ABeautifulGame/ABeautifulGame.gltf",
+      "thumbnailPath": "Launcher/Thumbnails/ABeautifulGame.jpg",
+      "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame",
+      "bSelected": true
+    },
+    {
+      "id": "DamagedHelmet",
+      "displayName": "Damaged Helmet",
+      "description": "Inspect normal mapping on a compact glTF sample.",
+      "sceneSourcePath": "Assets/Meshes/DamagedHelmet/DamagedHelmet.gltf",
+      "thumbnailPath": "Launcher/Thumbnails/DamagedHelmet.jpg",
+      "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DamagedHelmet",
+      "bSelected": false
+    },
+    {
+      "id": "LPSHead",
+      "displayName": "LPS Head",
+      "description": "Inspect skin shading and the head scan's UV seams.",
+      "sceneSourcePath": "Assets/Meshes/LPSHead/LPSHead.glb",
+      "thumbnailPath": "Launcher/Thumbnails/LPSHead.jpg",
+      "assetPackId": "LPSHead",
+      "bSelected": false
+    },
+    {
+      "id": "CornellBox",
+      "displayName": "Cornell Box 2026",
+      "description": "Inspect pendant shadows, textured walls and the glazed ceramic recess.",
+      "sceneSourcePath": "Assets/Meshes/CornellBox/CornellBox2026.glb",
+      "thumbnailPath": "Launcher/Thumbnails/CornellBox.jpg",
+      "sourcePageUrl": "https://boksajak.github.io/blog/CornellBox2026",
+      "bSelected": false
+    },
+    {
+      "id": "CesiumMan",
+      "displayName": "Cesium Man",
+      "description": "Inspect skeletal playback and skin deformation.",
+      "sceneSourcePath": "Assets/Meshes/CesiumMan/CesiumMan.gltf",
+      "requiredAnimation": {
+        "sourceIndex": 0,
+        "name": "",
+        "channelCount": 57
+      },
+      "thumbnailPath": "Launcher/Thumbnails/CesiumMan.jpg",
+      "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan",
+      "bSelected": false
+    }
+  ],
+  "assetPacks": [
+    {
+      "id": "Bistro",
+      "displayName": "Bistro",
+      "rootPath": "Assets/Meshes/Bistro/Bistro_v5_2",
+      "extractionPath": "Assets/Meshes/Bistro",
+      "requiredRelativePath": "BistroExterior.fbx",
+      "sourceUrl": "https://developer.nvidia.com/bistro",
+      "sourcePageUrl": "https://developer.nvidia.com/orca/amazon-lumberyard-bistro",
+      "archiveName": "Bistro_v5_2.zip",
+      "archiveBytes": 894377473,
+      "archiveSha256": "0d50e3c724c6c5da19f8eb99ad3f53e36fec37ffa2df9621f9ccf0603f3934e1",
+      "license": "CC BY 4.0"
+    },
+    {
+      "id": "LPSHead",
+      "displayName": "LPS Head",
+      "rootPath": "Assets/Meshes/LPSHead/Publisher",
+      "extractionPath": "Assets/Meshes/LPSHead/Publisher",
+      "requiredRelativePath": "head.OBJ",
+      "sourceUrl": "https://casual-effects.com/g3d/data10/research/model/lpshead/lpshead.zip",
+      "sourcePageUrl": "https://casual-effects.com/g3d/data10/index.html",
+      "archiveName": "lpshead.zip",
+      "archiveBytes": 43603192,
+      "archiveSha256": "cc683bb006de4c1770ffbf0ec6da64c02df0173398001013b3782814b6d619ca",
+      "license": "CC BY 3.0; credit Infinite Realities / Lee Perry-Smith and the McGuire archive conversion"
+    },
+    {
+      "id": "ModernSponza",
+      "displayName": "Modern Sponza",
+      "rootPath": "Assets/Meshes/ModernSponza/Base/main_sponza",
+      "extractionPath": "Assets/Meshes/ModernSponza/Base",
+      "requiredRelativePath": "NewSponza_Main_glTF_003.gltf",
+      "sourceUrl": "https://cdrdv2.intel.com/v1/dl/getContent/830833",
+      "sourcePageUrl": "https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html",
+      "archiveName": "main_sponza.zip",
+      "archiveBytes": 3987608266,
+      "archiveSha256": "b8bb853884ab1566b3beb35666bd09882a4e0dc16661e4684e103792cf0229b9",
+      "license": "Local acquisition only pending review of embedded credits_license.txt and publisher terms"
+    },
+    {
+      "id": "Sponza",
+      "displayName": "Classic Sponza (publisher acquisition)",
+      "rootPath": "Assets/Meshes/Sponza/Publisher",
+      "extractionPath": "Assets/Meshes/Sponza/Publisher",
+      "requiredRelativePath": ".sparkle-acquisition.txt",
+      "sourceUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/edc7c9e67c639d230715049ee31f9a96a6babbbe/Models/Sponza/",
+      "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/edc7c9e67c639d230715049ee31f9a96a6babbbe/Models/Sponza",
+      "sourceFilesManifestPath": "Assets/Meshes/Sponza/SourceFiles.txt",
+      "license": "Model/image/binary files: CRYENGINE agreement; metadata: CC BY 4.0; acquisition only, bundled redistribution unqualified"
+    }
+  ]
+}

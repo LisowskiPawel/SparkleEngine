@@ -11,7 +11,9 @@ qt_add_resources(SparkleLauncher SparkleLauncherUiResources
     PREFIX "/SparkleLauncher"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui"
         FILES "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/footer-chevron.xpm"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/Launcher.qss")
+        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/Launcher.qss"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/SparkleLauncher.ico"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/scene-placeholder.png")
 
 sparkle_set_target_artifact_directories(SparkleLauncher "${_sparkle_product_root}/Tools/SparkleLauncher/Binaries" launcher)
 sparkle_configure_product_identity(SparkleLauncher "Sparkle Launcher")

@@ -2,5 +2,5 @@
 
 #include <filesystem>
 
-// Prepares every requested texture in a new directory. The caller owns publication.
-void CookTextureRequestFile(const std::filesystem::path& requestFilePath, const std::filesystem::path& preparedDirectory);
+// Prepares every requested texture at its output path. The caller owns publication.
+void CookTextureRequestFile(const std::filesystem::path& requestFilePath);
