@@ -27,9 +27,6 @@ endforeach()
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:DebugEditor,DebugGame>:Debug>DLL")
 
 set(SPARKLE_NATIVE_COMPILE_DEFINITIONS
-    "SPARKLE_BUILD_DEBUG=$<CONFIG:DebugEditor,DebugGame>"
-    "SPARKLE_BUILD_DEVELOPMENT=$<CONFIG:DevelopmentEditor,DevelopmentGame>"
     "SPARKLE_BUILD_SHIPPING=$<CONFIG:ShippingEditor,ShippingGame>"
     "SPARKLE_TARGET_EDITOR=$<CONFIG:DebugEditor,DevelopmentEditor,ShippingEditor>"
-    "SPARKLE_TARGET_GAME=$<CONFIG:DebugGame,DevelopmentGame,ShippingGame>"
 )

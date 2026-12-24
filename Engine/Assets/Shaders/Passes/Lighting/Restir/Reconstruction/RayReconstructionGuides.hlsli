@@ -11,11 +11,6 @@ RWTexture2D<float> RayReconstructionSpecularHitDistance;
 
 namespace RayReconstructionGuides
 {
-	float3 ComputeDiffuseReflectance(GBufferData gBuffer)
-	{
-		return saturate(gBuffer.BaseColor) * (1.0f - saturate(gBuffer.Metallic));
-	}
-
 	float3 EnvBRDFApprox2(float3 specularColor, float alpha, float NoV)
 	{
 		NoV = abs(NoV);
@@ -45,14 +40,6 @@ namespace RayReconstructionGuides
 		return mad(specularColor, positiveScale, positiveBias);
 	}
 
-	float3 ComputeSpecularAlbedo(GBufferData gBuffer, float3 viewDirWorld)
-	{
-		const float NoV = dot(gBuffer.NormalWorld, normalize(viewDirWorld));
-		const float alpha = gBuffer.Roughness * gBuffer.Roughness;
-		const float3 f0 = SurfaceLighting::BuildF0(gBuffer.BaseColor, gBuffer.Metallic, gBuffer.DielectricF0);
-		return EnvBRDFApprox2(f0, alpha, NoV);
-	}
-
 	void Clear(uint2 pixelCoord)
 	{
 		RayReconstructionDiffuseAlbedo[pixelCoord] = 0.0f.xxxx;
@@ -68,11 +55,14 @@ namespace RayReconstructionGuides
 
 	void WriteSurface(uint2 pixelCoord, GBufferData gBuffer, float3 viewDirWorld)
 	{
-		const float3 diffuseAlbedo = ComputeDiffuseReflectance(gBuffer);
-		const float3 specularAlbedo = ComputeSpecularAlbedo(gBuffer, viewDirWorld);
+		const float3 diffuseAlbedo = gBuffer.BaseColor * (1.0f - gBuffer.Metallic);
+		const float NoV = dot(gBuffer.NormalWorld, normalize(viewDirWorld));
+		const float alpha = gBuffer.Roughness * gBuffer.Roughness;
+		const float3 f0 = SurfaceLighting::BuildF0(gBuffer.BaseColor, gBuffer.Metallic, gBuffer.DielectricF0);
+		const float3 specularAlbedo = EnvBRDFApprox2(f0, alpha, NoV);
 		RayReconstructionDiffuseAlbedo[pixelCoord] = float4(diffuseAlbedo, 1.0f);
 		RayReconstructionSpecularAlbedo[pixelCoord] = float4(specularAlbedo, 1.0f);
-		RayReconstructionRoughness[pixelCoord] = saturate(gBuffer.Roughness);
+		RayReconstructionRoughness[pixelCoord] = gBuffer.Roughness;
 	}
 
 	void WriteSpecularHitDistance(uint2 pixelCoord, float3 hitPositionWorld, float3 primaryPositionWorld, bool bHasSpecularHit)

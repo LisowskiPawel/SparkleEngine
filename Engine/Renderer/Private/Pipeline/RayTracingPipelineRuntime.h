@@ -30,12 +30,7 @@ public:
 
 	RayTracingPipeline& GetPipeline() const noexcept { return *m_pipeline; }
 
-	std::uint64_t GetGeneration() const noexcept { return m_generation; }
-
-	std::unique_ptr<RayTracingShaderTable> CreateShaderTable(
-	    RenderHardwareInterface& renderHardwareInterface,
-	    const RayTracingPipelineComposition& composition,
-	    std::span<const RayTracingHitGroupComposition* const> recordGroups) const;
+	const RayTracingShaderTable& GetShaderTable() const noexcept { return *m_shaderTable; }
 
 private:
 	static const ShaderRegistrationDesc& GetRegistration(ShaderTypeId shaderType);
@@ -48,11 +43,12 @@ private:
 	void MaterializePipeline(RenderHardwareInterface& renderHardwareInterface, const RayTracingPipelineComposition& composition, std::span<const RhiRayTracingShaderExportDesc> exports);
 	static std::vector<RhiRayTracingHitGroupDesc> BuildHitGroups(const RayTracingPipelineComposition& composition);
 	static std::vector<std::string_view> BuildShaderExports(std::span<const ShaderTypeId> shaderTypes);
-	static std::vector<std::string_view> BuildHitGroupExports(std::span<const RayTracingHitGroupComposition* const> recordGroups);
+	void MaterializeShaderTable(RenderHardwareInterface& renderHardwareInterface, const RayTracingPipelineComposition& composition);
 
 	std::uint64_t m_generation = 0;
 	PassParameterLayout m_parameterLayout;
 	std::vector<ResolvedShader> m_shaders;
 	std::unique_ptr<RenderBindingLayout> m_bindingLayout;
 	std::unique_ptr<RayTracingPipeline> m_pipeline;
+	std::unique_ptr<RayTracingShaderTable> m_shaderTable;
 };

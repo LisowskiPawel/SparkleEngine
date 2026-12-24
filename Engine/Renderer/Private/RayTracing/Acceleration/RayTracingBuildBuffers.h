@@ -2,7 +2,6 @@
 
 #include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
 
-class RenderCommandList;
 class RenderHardwareInterface;
 
 struct RayTracingBuildBuffers final
@@ -11,7 +10,6 @@ struct RayTracingBuildBuffers final
 	RhiOwnedResourceHandle Structure;
 
 	bool Prepare(RenderHardwareInterface& hardware, ERhiRayTracingAccelerationStructureType type, std::uint64_t scratchBytes, std::uint64_t structureBytes) noexcept;
-	void Track(RenderHardwareInterface& hardware, RenderCommandList& commandList) const noexcept;
 	void Release(RenderHardwareInterface& hardware) noexcept;
 
 private:

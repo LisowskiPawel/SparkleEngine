@@ -7,99 +7,51 @@
 #include "/Engine/Geometry/Skinning.hlsli"
 #include "/Engine/RayTracing/RayTracingHitData.hlsli"
 
-struct RayTracingEvaluatedVertex
-{
-	float3 Position;
-	float3 Normal;
-	float3 Tangent;
-	float TangentSign;
-	float2 TexCoord0;
-	float4 Color;
-};
-
 struct RayTracingEvaluatedTriangle
 {
-	MaterialShaderData Material;
-	float3 BarycentricWeights;
-	RayTracingEvaluatedVertex V0;
-	RayTracingEvaluatedVertex V1;
-	RayTracingEvaluatedVertex V2;
+	SkinnedVertexAttributes V0;
+	SkinnedVertexAttributes V1;
+	SkinnedVertexAttributes V2;
 };
 
-RayTracingEvaluatedVertex EvaluateRayTracingVertex(RayTracingHitVertex vertex, MeshInstanceData mesh, uint vertexIndex, StructuredBuffer<JointMatrixData> joints)
+RayTracingEvaluatedTriangle EvaluateRayTracingTriangle(RayTracingHitTriangle hitTriangle, MeshInstanceData mesh, StructuredBuffer<JointMatrixData> joints)
 {
-	const SkinnedVertexAttributes skinned = ApplySkinning(mesh, vertexIndex, vertex.Position, vertex.Normal, vertex.Tangent.xyz, joints);
+	const RayTracingHitVertex v0 = hitTriangle.V0;
+	const RayTracingHitVertex v1 = hitTriangle.V1;
+	const RayTracingHitVertex v2 = hitTriangle.V2;
 
-	RayTracingEvaluatedVertex result;
-	result.Position = skinned.Position;
-	result.Normal = skinned.Normal;
-	result.Tangent = skinned.Tangent;
-	result.TangentSign = vertex.Tangent.w;
-	result.TexCoord0 = vertex.TexCoord0;
-	result.Color = vertex.Color;
+	const RayTracingEvaluatedTriangle result = {
+	    ApplySkinning(mesh, hitTriangle.VertexIndices.x, v0.Position, v0.Normal, v0.Tangent.xyz, joints),
+	    ApplySkinning(mesh, hitTriangle.VertexIndices.y, v1.Position, v1.Normal, v1.Tangent.xyz, joints),
+	    ApplySkinning(mesh, hitTriangle.VertexIndices.z, v2.Position, v2.Normal, v2.Tangent.xyz, joints)};
 	return result;
 }
 
-RayTracingEvaluatedTriangle EvaluateRayTracingTriangle(uint instanceId, uint primitiveIndex, float2 barycentrics)
+float3 InterpolateRayTracingPosition(RayTracingEvaluatedTriangle hitTriangle, float3 weights)
 {
-	const RayTracingHitTriangle source = LoadRayTracingHitTriangle(instanceId, primitiveIndex, barycentrics);
-	const MeshInstanceData mesh = MeshInstances[instanceId];
-	RayTracingEvaluatedTriangle result;
-	result.Material = source.Material;
-	result.BarycentricWeights = source.BarycentricWeights;
-	result.V0 = EvaluateRayTracingVertex(source.V0, mesh, source.VertexIndices.x, JointMatrices);
-	result.V1 = EvaluateRayTracingVertex(source.V1, mesh, source.VertexIndices.y, JointMatrices);
-	result.V2 = EvaluateRayTracingVertex(source.V2, mesh, source.VertexIndices.z, JointMatrices);
-	return result;
-}
-
-float3 InterpolateRayTracingPosition(RayTracingEvaluatedTriangle evaluatedTriangle)
-{
-	const float3 weights = evaluatedTriangle.BarycentricWeights;
-	precise float3 edge1 = evaluatedTriangle.V1.Position - evaluatedTriangle.V0.Position;
-	precise float3 edge2 = evaluatedTriangle.V2.Position - evaluatedTriangle.V0.Position;
-	precise float3 position = evaluatedTriangle.V0.Position + mad(weights.y, edge1, weights.z * edge2);
+	precise float3 edge1 = hitTriangle.V1.Position - hitTriangle.V0.Position;
+	precise float3 edge2 = hitTriangle.V2.Position - hitTriangle.V0.Position;
+	precise float3 position = hitTriangle.V0.Position + mad(weights.y, edge1, weights.z * edge2);
 	return position;
 }
 
-float3 EvaluatePreviousRayTracingPosition(RayTracingHitTriangle hitTriangle, MeshInstanceData mesh)
+void BuildRayTracingShadingFrame(
+    RayTracingHitTriangle hitTriangle,
+    RayTracingEvaluatedTriangle evaluatedTriangle,
+    MeshInstanceData mesh,
+    float3 outwardGeometricNormal,
+    out float3 vertexNormal,
+    out float3 tangentWorld,
+    out float3 bitangentWorld)
 {
-	const float3 p0 = EvaluateRayTracingVertex(hitTriangle.V0, mesh, hitTriangle.VertexIndices.x, PreviousJointMatrices).Position;
-	const float3 p1 = EvaluateRayTracingVertex(hitTriangle.V1, mesh, hitTriangle.VertexIndices.y, PreviousJointMatrices).Position;
-	const float3 p2 = EvaluateRayTracingVertex(hitTriangle.V2, mesh, hitTriangle.VertexIndices.z, PreviousJointMatrices).Position;
-	precise float3 edge1 = p1 - p0;
-	precise float3 edge2 = p2 - p0;
-	precise float3 position = p0 + mad(hitTriangle.BarycentricWeights.y, edge1, hitTriangle.BarycentricWeights.z * edge2);
-	return position;
-}
-
-float2 InterpolateRayTracingTexCoord0(RayTracingEvaluatedTriangle evaluatedTriangle)
-{
-	const float3 weights = evaluatedTriangle.BarycentricWeights;
-	return evaluatedTriangle.V0.TexCoord0 * weights.x + evaluatedTriangle.V1.TexCoord0 * weights.y + evaluatedTriangle.V2.TexCoord0 * weights.z;
-}
-
-float4 InterpolateRayTracingColor(RayTracingEvaluatedTriangle evaluatedTriangle)
-{
-	const float3 weights = evaluatedTriangle.BarycentricWeights;
-	return evaluatedTriangle.V0.Color * weights.x + evaluatedTriangle.V1.Color * weights.y + evaluatedTriangle.V2.Color * weights.z;
-}
-
-void BuildRayTracingShadingFrame(RayTracingEvaluatedTriangle evaluatedTriangle,
-                                 MeshInstanceData mesh,
-                                 float3 outwardGeometricNormal,
-                                 out float3 vertexNormal,
-                                 out float3 tangentWorld,
-                                 out float3 bitangentWorld)
-{
-	const float3 weights = evaluatedTriangle.BarycentricWeights;
+	const float3 weights = hitTriangle.BarycentricWeights;
 	const float3 localNormal = evaluatedTriangle.V0.Normal * weights.x + evaluatedTriangle.V1.Normal * weights.y + evaluatedTriangle.V2.Normal * weights.z;
 	const float3 localTangent = evaluatedTriangle.V0.Tangent * weights.x + evaluatedTriangle.V1.Tangent * weights.y + evaluatedTriangle.V2.Tangent * weights.z;
-	const float interpolatedTangentSign = evaluatedTriangle.V0.TangentSign * weights.x + evaluatedTriangle.V1.TangentSign * weights.y + evaluatedTriangle.V2.TangentSign * weights.z;
+	const float interpolatedTangentSign = hitTriangle.V0.Tangent.w * weights.x + hitTriangle.V1.Tangent.w * weights.y + hitTriangle.V2.Tangent.w * weights.z;
 	const float tangentSign = interpolatedTangentSign >= 0.0f ? 1.0f : -1.0f;
 
-	vertexNormal = normalize(mul((float3x3)mesh.WorldInverseMatrix, localNormal));
-	tangentWorld = normalize(mul(localTangent, (float3x3)mesh.WorldMatrix));
+	vertexNormal = normalize(mul((float3x3) mesh.WorldInverseMatrix, localNormal));
+	tangentWorld = normalize(mul(localTangent, (float3x3) mesh.WorldMatrix));
 
 	if (dot(vertexNormal, outwardGeometricNormal) < 0.0f)
 	{

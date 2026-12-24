@@ -4,59 +4,44 @@
 #include "/Engine/Lighting/LightSampling.hlsli"
 #include "/Engine/RayTracing/Shadows/RayTracedShadowSignals.hlsli"
 
-struct RayTracedShadowRequest
-{
-	float3 OriginWorld;
-	float3 DirectionWorld;
-	float MaxDistance;
-};
-
 namespace ShadowRays
 {
 	static const uint ShadowInstanceMask = 0xFFu;
 	static const uint ShadowRayFlags = RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES;
 	static const float MinimumShadowTMin = 0.001f;
 
-	bool PrepareDirectLightShadow(float3 positionWorld,
-	                              float3 normalWorld,
-	                              LightSampling::DirectLightSample lightSample,
-	                              bool bCastsShadow,
-	                              out RayTracedShadowRequest request,
-	                              out ShadowVisibilitySample immediateSignal)
+	bool PrepareDirectLightShadow(
+	    float3 positionWorld,
+	    float3 normalWorld,
+	    LightSampling::DirectLightSample lightSample,
+	    bool bCastsShadow,
+	    out RayDesc ray,
+	    out ShadowVisibilitySample immediateSignal)
 	{
-		request = (RayTracedShadowRequest)0;
-		immediateSignal = BuildUnshadowedSignal(0.0f);
+		ray = (RayDesc) 0;
+		immediateSignal = BuildShadowSignal(false, 0.0f, 0.0f);
 		if (!lightSample.bValid)
 		{
 			return false;
 		}
 
-		const bool bDirectionalShadowsEnabled = lightSample.bIsDirectional && (RayTracedDirectionalShadowsEnabled != 0u);
-		const bool bLocalShadowsEnabled = !lightSample.bIsDirectional && (RayTracedLocalLightShadowsEnabled != 0u);
-		const bool bShadowsEnabled = bDirectionalShadowsEnabled || bLocalShadowsEnabled;
+		const bool bShadowsEnabled = lightSample.bIsDirectional ? RayTracedDirectionalShadowsEnabled != 0u : RayTracedLocalLightShadowsEnabled != 0u;
 		const bool bLocalLightTooClose = !lightSample.bIsDirectional && lightSample.Distance <= MinimumShadowTMin;
+		const bool bCanTrace = bCastsShadow && bShadowsEnabled;
 		const float maxDistance = lightSample.bIsDirectional ? RayTracedShadowMaxDistance : lightSample.Distance;
-		immediateSignal = BuildUnshadowedSignal(maxDistance);
-		if (!bCastsShadow || !bShadowsEnabled || bLocalLightTooClose)
+		immediateSignal = BuildShadowSignal(false, maxDistance, maxDistance);
+		if (!bCanTrace || bLocalLightTooClose)
 		{
 			return false;
 		}
 
-		request.OriginWorld = positionWorld + normalize(normalWorld) * RayTracedShadowNormalBias;
-		request.DirectionWorld = lightSample.DirectionWorld;
-		request.MaxDistance = lightSample.bIsDirectional ? RayTracedShadowMaxDistance : max(lightSample.Distance - MinimumShadowTMin, MinimumShadowTMin);
+		ray.Origin = positionWorld + normalize(normalWorld) * RayTracedShadowNormalBias;
+		ray.Direction = lightSample.DirectionWorld;
+		ray.TMax = lightSample.bIsDirectional ? RayTracedShadowMaxDistance : max(lightSample.Distance - MinimumShadowTMin, MinimumShadowTMin);
+		ray.TMin = MinimumShadowTMin;
 		return true;
 	}
 
-	ShadowVisibilitySample ResolveTrace(bool bOccluded, float hitDistance, float maxDistance)
-	{
-		if (bOccluded)
-		{
-			return BuildOccludedSignal(hitDistance, maxDistance);
-		}
-
-		return BuildUnshadowedSignal(maxDistance);
-	}
 }
 
 #endif

@@ -3,15 +3,9 @@
 #include "/Engine/Lighting/DirectLightSampling.hlsli"
 #include "/Engine/Lighting/SurfaceLighting.hlsli"
 #include "/Engine/RayTracing/RayTracingHitSurface.hlsli"
-#include "/Engine/RayTracing/Shadows/RayTracedShadowVisibility.hlsli"
+#include "/Engine/RayTracing/Shadows/RayTracedShadowTrace.hlsli"
 
-float3 ShadeRayTracingHitIncidentRadiance(RaytracingAccelerationStructure sceneTlas,
-                                          RayTracingHitSurfaceData surface,
-                                          float3 rayDirectionWorld,
-                                          uint pathSampleIndex,
-                                          uint bounceIndex,
-                                          uint randomFrameIndex,
-                                          bool bTraceShadows)
+float3 ShadeRayTracingHitIncidentRadiance(RayTracingHitSurfaceData surface, float3 rayDirectionWorld, uint pathSampleIndex, uint bounceIndex, uint randomFrameIndex)
 {
 	float3 incidentRadiance = max(surface.EmissiveColor, 0.0f.xxx);
 	const float3 viewDirWorld = normalize(-rayDirectionWorld);
@@ -30,19 +24,18 @@ float3 ShadeRayTracingHitIncidentRadiance(RaytracingAccelerationStructure sceneT
 		for (uint index = 0u; index < lightCount; ++index)
 		{
 			const DirectLightSampling::LightId light = {type, index};
-			const DirectLightSampling::LightCandidate candidate = {light, 1.0f};
 			const float2 shapeSample = LightSampling::StableLightSample2D(surface.PositionWorld, index, dimensionTag, sampleFrameIndex);
-			const LightSampling::DirectLightSample sample = DirectLightSampling::SampleDirectLight(candidate, surface.PositionWorld, shapeSample);
+			const LightSampling::DirectLightSample sample = DirectLightSampling::SampleDirectLight(light, surface.PositionWorld, shapeSample);
 			if (!sample.bValid)
 			{
 				continue;
 			}
 
 			float visibility = 1.0f;
-			if (bTraceShadows)
+			if (RestirIndirectTraceSecondaryShadows != 0u)
 			{
 				const bool bCastsShadow = DirectLightSampling::CastsShadow(light);
-				visibility = TraceDirectLightSample(sceneTlas, surface.PositionWorld, surface.NormalWorld, sample, bCastsShadow).Visibility;
+				visibility = TraceDirectLightSample(SceneTlas, surface.PositionWorld, surface.NormalWorld, sample, bCastsShadow).Visibility;
 			}
 			const SurfaceLighting::Contribution contribution = SurfaceLighting::EvaluateDirectLightSample(lightingSurface, sample, visibility);
 			incidentRadiance += contribution.Diffuse + contribution.Specular + contribution.Subsurface;

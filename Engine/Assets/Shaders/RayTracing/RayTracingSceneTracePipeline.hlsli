@@ -1,23 +1,17 @@
 #ifndef SPARKLE_RAY_TRACING_SCENE_TRACE_PIPELINE_HLSLI
 #define SPARKLE_RAY_TRACING_SCENE_TRACE_PIPELINE_HLSLI
 
-#include "/Engine/RayTracing/RayTracingMaterialPayload.hlsli"
-#include "/Engine/RayTracing/RayTracingSceneTrace.hlsli"
+#include "/Engine/RayTracing/RayTracingTraceResult.hlsli"
 #include "/Engine/RayTracing/RayTracingShaderTableLayout.hlsli"
 
-RayTracingTraceResult TraceSceneRay(RaytracingAccelerationStructure sceneTlas, float3 originWorld, float3 directionWorld, float tMin, float tMax, uint rayFlags, uint instanceMask)
+RayTracingTraceResult TraceSceneRay(RaytracingAccelerationStructure sceneTlas, RayDesc ray, uint rayFlags, uint instanceMask)
 {
-	RayDesc ray;
-	ray.Origin = originWorld;
-	ray.Direction = directionWorld;
-	ray.TMin = tMin;
-	ray.TMax = tMax;
-	RayTracingMaterialPayload payload = (RayTracingMaterialPayload)0;
-	payload.RayT = tMax;
+	RayTracingTraceResult payload = (RayTracingTraceResult) 0;
+	payload.RayT = ray.TMax;
 
 	TraceRay(sceneTlas, rayFlags, instanceMask, RayShaderTable::SurfaceRayContribution, RayShaderTable::GeometryMultiplier, RayShaderTable::SurfaceMissIndex, ray, payload);
 
-	return ResolveRayTracingMaterialPayload(payload);
+	return payload;
 }
 
 #endif

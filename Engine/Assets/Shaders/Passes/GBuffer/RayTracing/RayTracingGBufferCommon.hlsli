@@ -11,7 +11,6 @@
 #include "/Engine/Passes/GBuffer/MotionVector.hlsli"
 
 #include "/Engine/RayTracing/RayTracingMaterialHit.hlsli"
-#include "/Engine/RayTracing/RayTracingSceneTrace.hlsli"
 
 RWTexture2D<float4> GBufferBaseColor;
 RWTexture2D<float4> GBufferWorldNormal;
@@ -30,16 +29,6 @@ namespace RayTracingGBuffer
 	static const uint InstanceMask = 0xFFu;
 	static const float MinimumT = 0.001f;
 
-	RayDesc BuildPrimaryRay(uint2 pixelCoord)
-	{
-		RayDesc ray;
-		ray.Origin = Position;
-		ray.Direction = ComputeSkyViewDirectionWorld(pixelCoord);
-		ray.TMin = MinimumT;
-		ray.TMax = FarZ;
-		return ray;
-	}
-
 	float ComputeDeviceZ(float3 positionWorld)
 	{
 		const float4 positionClip = PositionWorldToClip(float4(positionWorld, 1.0f));
@@ -55,13 +44,13 @@ namespace RayTracingGBuffer
 
 	void StoreMiss(uint2 pixelCoord)
 	{
-		GBufferBaseColor[pixelCoord] = GBufferPacking::PackSkyBaseColor();
-		GBufferWorldNormal[pixelCoord] = GBufferPacking::PackSkyWorldNormal();
-		GBufferWorldTangent[pixelCoord] = GBufferPacking::PackSkyWorldTangent();
-		GBufferMaterial[pixelCoord] = GBufferPacking::PackSkyMaterial();
-		GBufferEmissive[pixelCoord] = GBufferPacking::PackSkyEmissive();
-		GBufferSubsurface[pixelCoord] = GBufferPacking::PackSkySubsurface();
-		GBufferDeviceZ[pixelCoord] = GBufferPacking::PackSkyDeviceZ();
+		GBufferBaseColor[pixelCoord] = GBufferPacking::SkyBaseColor;
+		GBufferWorldNormal[pixelCoord] = GBufferPacking::SkyWorldNormal;
+		GBufferWorldTangent[pixelCoord] = 0.0f.xxxx;
+		GBufferMaterial[pixelCoord] = GBufferPacking::SkyMaterial;
+		GBufferEmissive[pixelCoord] = 0.0f.xxxx;
+		GBufferSubsurface[pixelCoord] = 0.0f.xxxx;
+		GBufferDeviceZ[pixelCoord] = 0.0f;
 		GBufferMotionVector[pixelCoord] = 0.0f.xx;
 		GBufferInstanceIdentity[pixelCoord] = 0u;
 	}
@@ -79,15 +68,12 @@ namespace RayTracingGBuffer
 		GBufferInstanceIdentity[pixelCoord] = GBufferWriteInstanceIdentity != 0u ? surface.GpuSceneSlot + 1u : 0u;
 	}
 
-	void StoreTraceResult(uint2 pixelCoord, RayTracingTraceResult trace)
+	void TraceAndStore(uint2 pixelCoord)
 	{
-		if (!trace.bHit)
-		{
-			StoreMiss(pixelCoord);
-			return;
-		}
-
-		const RayTracingHitSurfaceData surface = ReconstructRayTracingHitSurfaceWithPrevious(trace);
+		const RayDesc ray = {Position, MinimumT, ComputeSkyViewDirectionWorld(pixelCoord), FarZ};
+		const RayTracingTraceResult trace = TraceSceneRay(SceneTlas, ray, CullFlags, InstanceMask);
+		const bool bEvaluatePreviousPosition = true;
+		const RayTracingHitSurfaceData surface = ReconstructRayTracingHitSurface(trace, bEvaluatePreviousPosition);
 		if (!surface.bValid)
 		{
 			StoreMiss(pixelCoord);
@@ -97,12 +83,6 @@ namespace RayTracingGBuffer
 		StoreHit(pixelCoord, surface);
 	}
 
-	void TraceAndStore(uint2 pixelCoord)
-	{
-		const RayDesc ray = BuildPrimaryRay(pixelCoord);
-		const RayTracingTraceResult trace = TraceSceneRay(SceneTlas, ray.Origin, ray.Direction, ray.TMin, ray.TMax, CullFlags, InstanceMask);
-		StoreTraceResult(pixelCoord, trace);
-	}
 }
 
 #endif

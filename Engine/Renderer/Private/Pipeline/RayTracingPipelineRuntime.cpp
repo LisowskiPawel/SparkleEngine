@@ -24,5 +24,6 @@ std::unique_ptr<RayTracingPipelineRuntime> RayTracingPipelineRuntime::Create(
 
 	const auto exports = runtime->ResolveShaders(renderHardwareInterface, map, library, target, composition);
 	runtime->MaterializePipeline(renderHardwareInterface, composition, exports);
+	runtime->MaterializeShaderTable(renderHardwareInterface, composition);
 	return runtime;
 }

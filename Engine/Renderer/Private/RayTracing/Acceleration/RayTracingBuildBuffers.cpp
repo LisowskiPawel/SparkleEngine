@@ -2,7 +2,6 @@
 #include "RayTracing/Acceleration/RayTracingBuildBuffers.h"
 
 #include "Core/Public/Math/MathUtils.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/RayTracing/RhiRayTracingService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
@@ -46,13 +45,6 @@ bool RayTracingBuildBuffers::Prepare(RenderHardwareInterface& hardware, ERhiRayT
 		Diagnostics::Fatal(LogRayTracingBuildBuffers, __FILE__, __LINE__, message);
 	}
 	return bReplaceStructure;
-}
-
-void RayTracingBuildBuffers::Track(RenderHardwareInterface& hardware, RenderCommandList& commandList) const noexcept
-{
-	auto& resources = hardware.GetResourceService();
-	commandList.TrackResource(resources.GetResourceHandle(Scratch));
-	commandList.TrackResource(resources.GetResourceHandle(Structure));
 }
 
 void RayTracingBuildBuffers::Release(RenderHardwareInterface& hardware) noexcept

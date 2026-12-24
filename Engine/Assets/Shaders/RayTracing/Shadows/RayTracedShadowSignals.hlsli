@@ -9,23 +9,9 @@ struct ShadowVisibilitySample
 	float MaxDistance;
 };
 
-ShadowVisibilitySample BuildUnshadowedSignal(float maxDistance)
+ShadowVisibilitySample BuildShadowSignal(bool bOccluded, float hitDistance, float maxDistance)
 {
-	ShadowVisibilitySample signal;
-	signal.Visibility = 1.0f;
-	signal.HitDistance = maxDistance;
-	signal.Confidence = 1.0f;
-	signal.MaxDistance = maxDistance;
-	return signal;
-}
-
-ShadowVisibilitySample BuildOccludedSignal(float hitDistance, float maxDistance)
-{
-	ShadowVisibilitySample signal;
-	signal.Visibility = 0.0f;
-	signal.HitDistance = hitDistance;
-	signal.Confidence = 1.0f;
-	signal.MaxDistance = maxDistance;
+	const ShadowVisibilitySample signal = {bOccluded ? 0.0f : 1.0f, bOccluded ? hitDistance : maxDistance, 1.0f, maxDistance};
 	return signal;
 }
 

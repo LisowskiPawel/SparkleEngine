@@ -23,8 +23,8 @@ bool RayTracingBlasCache::BlasHandle::IsValid() const noexcept
 }
 
 RayTracingBlasCache::RayTracingBlasCache(RenderHardwareInterface& renderHardwareInterface, const GpuMeshCache& meshes) noexcept :
-	m_renderHardwareInterface(renderHardwareInterface),
-	m_meshes(meshes)
+    m_renderHardwareInterface(renderHardwareInterface),
+    m_meshes(meshes)
 {
 }
 
@@ -42,11 +42,11 @@ void RayTracingBlasCache::BeginFrame() noexcept
 }
 
 RayTracingBlasCache::BlasHandle RayTracingBlasCache::EnsureBlas(
-	RenderCommandList& commandList,
-	const PreparedRenderScene& preparedScene,
-	const MeshDraw& draw,
-	std::uint32_t gpuSceneSlot,
-	PassExecutionDiagnostics* diagnostics) noexcept
+    RenderCommandList& commandList,
+    const PreparedRenderScene& preparedScene,
+    const MeshDraw& draw,
+    std::uint32_t gpuSceneSlot,
+    PassExecutionDiagnostics* diagnostics) noexcept
 {
 	const GpuMesh* mesh = m_meshes.Resolve(draw.Geometry.Mesh);
 	if (!mesh || !mesh->IsValid())
@@ -83,15 +83,14 @@ RayTracingBlasCache::BlasHandle RayTracingBlasCache::BuildBlas(RenderCommandList
 	entry.buffers.Prepare(m_renderHardwareInterface, ERhiRayTracingAccelerationStructureType::BottomLevel, prebuildInfo.ScratchDataSizeInBytes, prebuildInfo.ResultDataMaxSizeInBytes);
 
 	entry.geometry = geometry;
-	entry.buffers.Track(m_renderHardwareInterface, commandList);
 	auto& resources = m_renderHardwareInterface.GetResourceService();
-	const auto scratchAddress = resources.GetResourceGpuVirtualAddress(entry.buffers.Scratch);
-	const auto structureAddress = resources.GetResourceGpuVirtualAddress(entry.buffers.Structure);
+	const auto scratch = resources.GetResourceHandle(entry.buffers.Scratch);
+	const auto structure = resources.GetResourceHandle(entry.buffers.Structure);
 
 	{
 		auto blasGpuScope = diagnostics != nullptr ? diagnostics->BeginGpuScope("BLAS Build") : ScopedGpuScope{};
 
-		commandList.BuildBottomLevelAccelerationStructure(geometry, scratchAddress, structureAddress);
+		commandList.BuildBottomLevelAccelerationStructure(geometry, scratch, structure);
 	}
 	BlasHandle handle = BuildHandle(entry);
 	handle.bBuiltThisFrame = true;
@@ -128,8 +127,7 @@ void RayTracingBlasCache::ReleaseEntryResources(Entry& entry) noexcept
 	m_renderHardwareInterface.GetResourceService().ReleaseOwnedResource(entry.dynamicVertexBuffer);
 }
 
-RhiRayTracingGeometryDesc RayTracingBlasCache::BuildSkinnedGeometry(
-	const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh, Entry& entry) noexcept
+RhiRayTracingGeometryDesc RayTracingBlasCache::BuildSkinnedGeometry(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh, Entry& entry) noexcept
 {
 	if (draw.Skinning.JointMatrixOffset == kInvalidMeshInstanceJointMatrixOffset)
 	{
@@ -172,7 +170,7 @@ RayTracingBlasCache::BlasHandle RayTracingBlasCache::BuildHandle(const Entry& en
 	}
 
 	auto& resources = m_renderHardwareInterface.GetResourceService();
-	const BlasHandle handle{.resource = resources.GetResourceHandle(entry.buffers.Structure), .gpuAddress = resources.GetResourceGpuVirtualAddress(entry.buffers.Structure)};
+	const BlasHandle handle{.resource = resources.GetResourceHandle(entry.buffers.Structure), .gpuAddress = resources.GetAccelerationStructureAddress(entry.buffers.Structure)};
 
 	if (!handle.IsValid())
 	{

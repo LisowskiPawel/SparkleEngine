@@ -41,13 +41,12 @@ namespace RasterMaterial
 		ApplyAlphaMode(material, baseColor.a);
 
 		const bool bEvaluateEmissive = EmissiveEnabled != 0u;
-		texels[TextureSlotNormal] = SampleTexture(material, TextureSlotNormal, uv);
-		texels[TextureSlotRoughness] = SampleTexture(material, TextureSlotRoughness, uv);
-		texels[TextureSlotMetallic] = SampleTexture(material, TextureSlotMetallic, uv);
-		texels[TextureSlotOcclusion] = SampleTexture(material, TextureSlotOcclusion, uv);
-		texels[TextureSlotEmissive] = bEvaluateEmissive ? SampleTexture(material, TextureSlotEmissive, uv) : 1.0f.xxxx;
-		texels[TextureSlotSubsurfaceColor] = SampleTexture(material, TextureSlotSubsurfaceColor, uv);
-		texels[TextureSlotSubsurfaceStrength] = SampleTexture(material, TextureSlotSubsurfaceStrength, uv);
+		[unroll]
+		for (uint slot = TextureSlotNormal; slot < TextureSlotCount; ++slot)
+		{
+			const bool bSampleSlot = slot != TextureSlotEmissive || bEvaluateEmissive;
+			texels[slot] = bSampleSlot ? SampleTexture(material, slot, uv) : 1.0f.xxxx;
+		}
 		return EvaluateSurface(material, baseColor, texels, bEvaluateEmissive);
 	}
 

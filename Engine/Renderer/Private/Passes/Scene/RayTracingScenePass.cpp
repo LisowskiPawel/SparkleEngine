@@ -13,20 +13,18 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingSceneFrameGraphLogger, "Renderer.
 
 void AddRayTracingScenePass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
 {
-	resources.SceneTlas = builder.ReservePersistentAccelerationStructure("SceneTlas");
-	const FrameGraphAccelerationStructureHandle sceneTlas = resources.SceneTlas;
+	const bool bMissingMaterials = !frame.PreparedScene.primitives.empty() && frame.PreparedScene.materials.empty();
+	if (bMissingMaterials)
+	{
+		Diagnostics::Fatal(g_rayTracingSceneFrameGraphLogger, __FILE__, __LINE__, "Traceable scene instances have no matching material records.");
+	}
+
+	const auto sceneTlas = builder.ImportAccelerationStructure("SceneTlas", frame.SceneTlas);
+	resources.SceneTlas = sceneTlas;
 
 	builder.AddPass(
-		RayTracingSceneBuildPassName,
-		EFrameGraphPassKind::Compute,
-		[sceneTlas](PassResourceBuilder& resourceBuilder)
-		{
-			if (!sceneTlas.IsValid())
-			{
-				Diagnostics::Fatal(g_rayTracingSceneFrameGraphLogger, __FILE__, __LINE__, "Ray-tracing scene build received an invalid persistent SceneTlas handle.");
-			}
-
-			resourceBuilder.DeclareUsage(sceneTlas.GetResourceHandle(), ResourceUsage::AccelerationStructureBuild, "SceneTlas");
-		},
-		[&rayTracingScene, &frame](PassCommandContext& context) { rayTracingScene.Build(context.Commands.GetRenderCommandList(), frame.PreparedScene, &context.Diagnostics); });
+	    RayTracingSceneBuildPassName,
+	    EFrameGraphPassKind::Compute,
+	    [sceneTlas](PassResourceBuilder& resourceBuilder) { resourceBuilder.DeclareUsage(sceneTlas.GetResourceHandle(), ResourceUsage::AccelerationStructureBuild, "SceneTlas"); },
+	    [&rayTracingScene, &frame](PassCommandContext& context) { rayTracingScene.Build(context.Commands.GetRenderCommandList(), frame.PreparedScene, &context.Diagnostics); });
 }

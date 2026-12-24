@@ -10,22 +10,10 @@
 #include <string_view>
 #include <vector>
 
-std::vector<const RayTracingHitGroupComposition*> ResolveRayTracingMaterialRecordGroups(const RayTracingPipelineComposition& composition, const RayTracingShaderTablePlan& plan);
-
-template <typename TInlineShader, typename TBuildParameters>
-void AddInlineRayTracingMaterialPass(FrameGraphBuilder& builder, std::string_view label, const ComputeDispatchDesc& dimensions, TBuildParameters&& buildParameters)
+template <typename TRayGenerationShader, typename TBuildParameters>
+void AddPipelineRayTracingMaterialPass(FrameGraphBuilder& builder, std::string_view label, const RayTracingDispatchDimensions& dimensions, TBuildParameters&& buildParameters)
 {
-	auto& parameters = buildParameters.template operator()<TInlineShader>();
-	builder.Dispatch<TInlineShader>(label, parameters, dimensions);
-}
-
-template <typename TRayGenerationShader, typename TBuildParameters> void AddPipelineRayTracingMaterialPass(
-    FrameGraphBuilder& builder,
-    std::string_view label,
-    RayTracingShaderTablePlan& plan,
-    const RayTracingDispatchDimensions& dimensions,
-    TBuildParameters&& buildParameters)
-{
+	// Record order matches RayTracingMaterialHitGroup, selected during TLAS preparation.
 	static const RayTracingPipelineComposition composition = RayTracingPipelineComposition::Create<TRayGenerationShader>(
 	    std::vector{RayTracingPipelineComposition::Shader<RayTracingMaterialMiss>()},
 	    std::vector{
@@ -34,7 +22,7 @@ template <typename TRayGenerationShader, typename TBuildParameters> void AddPipe
 
 	auto& parameters = buildParameters.template operator()<TRayGenerationShader>();
 
-	builder.TraceRays<TRayGenerationShader>(label, composition, plan.GetGeneration(), parameters, dimensions, [&plan]() { return ResolveRayTracingMaterialRecordGroups(composition, plan); });
+	builder.TraceRays<TRayGenerationShader>(label, composition, parameters, dimensions);
 }
 
 template <typename TInlineShader, typename TRayGenerationShader, typename TBuildParameters> void AddRayTracingMaterialPass(
@@ -48,10 +36,13 @@ template <typename TInlineShader, typename TRayGenerationShader, typename TBuild
 	switch (scene.GetExecutionFrontend())
 	{
 		case RayTracingExecutionFrontend::Inline:
-			AddInlineRayTracingMaterialPass<TInlineShader>(builder, label, inlineDimensions, std::forward<TBuildParameters>(buildParameters));
+		{
+			auto& parameters = buildParameters.template operator()<TInlineShader>();
+			builder.Dispatch<TInlineShader>(label, parameters, inlineDimensions);
 			return;
+		}
 		case RayTracingExecutionFrontend::Pipeline:
-			AddPipelineRayTracingMaterialPass<TRayGenerationShader>(builder, label, scene.GetShaderTablePlan(), pipelineDimensions, std::forward<TBuildParameters>(buildParameters));
+			AddPipelineRayTracingMaterialPass<TRayGenerationShader>(builder, label, pipelineDimensions, std::forward<TBuildParameters>(buildParameters));
 			return;
 		case RayTracingExecutionFrontend::None:
 		default:

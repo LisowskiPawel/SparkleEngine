@@ -2,8 +2,6 @@
 
 namespace PathSample
 {
-	static const uint LobeDiffuse = 1u;
-	static const uint LobeSpecular = 2u;
 
 	struct DirectionSample
 	{
@@ -13,10 +11,4 @@ namespace PathSample
 		bool bHasSupport;
 	};
 
-	struct LightingResult
-	{
-		bool bHit;
-		float3 IncidentRadiance;
-		float3 HitPositionWorld;
-	};
 }
