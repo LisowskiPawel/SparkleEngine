@@ -27,10 +27,6 @@ void FrameGraphCompiler::BuildResourceDependencies() noexcept
 
 		for (const PassResourceDeclaration& declaration : pass.declarations)
 		{
-			if (!declaration.handle.IsValid())
-			{
-				continue;
-			}
 			auto& resource = GetResourcePlanningState(declaration.handle);
 			addDependency(resource.lastWriterPass);
 			auto& readers = resource.readersSinceLastWrite;

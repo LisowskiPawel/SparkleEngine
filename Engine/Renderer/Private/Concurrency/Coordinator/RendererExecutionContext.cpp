@@ -153,11 +153,7 @@ ViewportPresentationSnapshot RendererExecutionContext::GetViewportPresentation()
 {
 	m_owner.AssertAccess();
 	const ViewportFrameProducts& products = m_pipeline->GetViewportFrameProducts();
-	return {
-		.Generation = products.Generation,
-		.Extent = products.FinalColorLdr.IsValid() ? products.OutputExtent : RenderViewportExtent{},
-		.Texture = m_pipeline->GetViewportPresentationTexture()
-	};
+	return {.Generation = products.Generation, .Extent = products.FinalColorLdr.IsValid() ? products.OutputExtent : RenderViewportExtent{}, .Texture = m_pipeline->GetViewportPresentationTexture()};
 }
 
 void RendererExecutionContext::CompleteViewportCapture()

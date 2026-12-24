@@ -3,104 +3,38 @@
 #include "FrameGraph/FrameGraphResourceRegistry.h"
 
 #include <algorithm>
-#include <cassert>
+#include <tuple>
 
-static bool CanSharePhysicalBlock(const FrameGraphTransientResourcePlan& currentOwner, const FrameGraphTransientResourcePlan& transientPlan) noexcept
+static bool CanSharePhysicalBlock(const FrameGraphTransientResourcePlan& owner, const FrameGraphTransientResourcePlan& next) noexcept
 {
-	const auto& ownerPhysicalPlan = currentOwner.physicalAllocation;
-	const auto& physicalPlan = transientPlan.physicalAllocation;
-	if (ownerPhysicalPlan.pool != physicalPlan.pool)
-	{
-		return false;
-	}
-
-	if (currentOwner.lifetime.lastExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX || transientPlan.lifetime.firstExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX)
-	{
-		return false;
-	}
-
-	if (currentOwner.lifetime.lastExecutionIndex >= transientPlan.lifetime.firstExecutionIndex)
-	{
-		return false;
-	}
-
-	if (ownerPhysicalPlan.alignment != physicalPlan.alignment || ownerPhysicalPlan.sizeInBytes < physicalPlan.sizeInBytes)
-	{
-		return false;
-	}
-
-	if (ownerPhysicalPlan.pool == RhiTransientAllocationPool::Buffer)
-	{
-		if (ownerPhysicalPlan.bufferResourceDesc != physicalPlan.bufferResourceDesc)
-		{
-			return false;
-		}
-	}
-	else if (ownerPhysicalPlan.textureResourceDesc != physicalPlan.textureResourceDesc)
-	{
-		return false;
-	}
-
-	return ownerPhysicalPlan.optimizedClearValue == physicalPlan.optimizedClearValue;
+	const bool bFits = owner.allocation.sizeInBytes >= next.allocation.sizeInBytes && owner.allocation.alignment == next.allocation.alignment;
+	const bool bSameTexture = owner.allocation.textureResourceDesc == next.allocation.textureResourceDesc && owner.allocation.optimizedClearValue == next.allocation.optimizedClearValue;
+	const bool bSameBuffer = owner.allocation.bufferResourceDesc == next.allocation.bufferResourceDesc && owner.allocation.pool == next.allocation.pool;
+	const bool bSameLayout = bSameTexture && bSameBuffer;
+	return bFits && bSameLayout && owner.lastPosition < next.firstPosition;
 }
 
 void FrameGraphCompiler::BuildTransientResourceLifetimes() noexcept
 {
-	for (std::size_t executionIndex = 0; executionIndex < m_plan.executionOrder.size(); ++executionIndex)
+	for (std::uint32_t position = 0; position < m_plan.executionOrder.size(); ++position)
 	{
-		const FrameGraphPassIndex passIndex = m_plan.executionOrder[executionIndex];
-		const FrameGraphPassNode& passRecord = m_plan.passes[passIndex];
-
-		for (const PassResourceDeclaration& declaration : passRecord.declarations)
+		for (const PassResourceDeclaration& declaration : m_plan.passes[m_plan.executionOrder[position]].declarations)
 		{
-			if (!declaration.handle.IsValid())
+			if (FrameGraphTransientResourcePlan* transient = FindTransientResourcePlan(declaration.handle))
 			{
-				continue;
+				transient->firstPosition = (std::min)(transient->firstPosition, position);
+				transient->lastPosition = position;
 			}
-
-			FrameGraphTransientResourcePlan* transientPlan = FindTransientResourcePlan(declaration.handle);
-			if (transientPlan == nullptr)
-			{
-				continue;
-			}
-
-			const auto& metadata = m_resourceRegistry.GetMetadata(declaration.handle);
-			assert(metadata.ownership == FrameGraphResourceOwnership::Transient);
-
-			FrameGraphTransientLifetime& lifetime = transientPlan->lifetime;
-			const FrameGraphPassIndex passPosition = static_cast<FrameGraphPassIndex>(executionIndex);
-			if (lifetime.firstExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX)
-			{
-				lifetime.firstExecutionIndex = passPosition;
-			}
-			lifetime.lastExecutionIndex = passPosition;
-			lifetime.RequireViewsForState(InferRequiredResourceState(declaration, metadata.kind));
 		}
 	}
+	std::erase_if(m_plan.transients, [](const FrameGraphTransientResourcePlan& transient) noexcept { return transient.firstPosition == INVALID_FRAME_GRAPH_PASS_INDEX; });
 
 	for (const FrameGraphResourceHandle texture : m_plan.exportedTextures)
 	{
-		FrameGraphTransientResourcePlan* transientPlan = FindTransientResourcePlan(texture);
-		if (transientPlan == nullptr || transientPlan->lifetime.firstExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX)
+		if (FrameGraphTransientResourcePlan* transient = FindTransientResourcePlan(texture))
 		{
-			continue;
+			transient->lastPosition = static_cast<std::uint32_t>(m_plan.executionOrder.size() - 1);
 		}
-
-		transientPlan->lifetime.bRequiresShaderResourceView = true;
-		transientPlan->lifetime.lastExecutionIndex = static_cast<FrameGraphPassIndex>(m_plan.executionOrder.size() - 1);
-	}
-
-	std::erase_if(
-		m_plan.transients,
-		[](const FrameGraphTransientResourcePlan& transientPlan) noexcept { return transientPlan.lifetime.firstExecutionIndex == INVALID_FRAME_GRAPH_PASS_INDEX; });
-
-	for (const FrameGraphTransientResourcePlan& transientPlan : m_plan.transients)
-	{
-		assert(transientPlan.handle.IsValid());
-		assert(transientPlan.lifetime.firstExecutionIndex != INVALID_FRAME_GRAPH_PASS_INDEX);
-		assert(transientPlan.lifetime.lastExecutionIndex != INVALID_FRAME_GRAPH_PASS_INDEX);
-		assert(transientPlan.lifetime.firstExecutionIndex <= transientPlan.lifetime.lastExecutionIndex);
-		assert(transientPlan.lifetime.lastExecutionIndex < m_plan.executionOrder.size());
 	}
 }
 
@@ -119,31 +53,18 @@ void FrameGraphCompiler::PlanTransientAliasing() noexcept
 		assignmentOrder.push_back(&transientPlan);
 	}
 
-	std::sort(
-		assignmentOrder.begin(),
-		assignmentOrder.end(),
-		[](const FrameGraphTransientResourcePlan* lhs, const FrameGraphTransientResourcePlan* rhs)
-		{
-			if (lhs->physicalAllocation.pool != rhs->physicalAllocation.pool)
-			{
-				return lhs->physicalAllocation.pool < rhs->physicalAllocation.pool;
-			}
-
-			if (lhs->lifetime.firstExecutionIndex != rhs->lifetime.firstExecutionIndex)
-			{
-				return lhs->lifetime.firstExecutionIndex < rhs->lifetime.firstExecutionIndex;
-			}
-
-			return lhs->handle.index < rhs->handle.index;
-		});
+	std::ranges::sort(
+		assignmentOrder,
+		{},
+		[](const FrameGraphTransientResourcePlan* transient) { return std::tuple(transient->allocation.pool, transient->firstPosition, transient->allocation.handle.index); });
 
 	const auto buildBarrier = [this](const FrameGraphTransientResourcePlan& previous, const FrameGraphTransientResourcePlan& next)
 	{
 		return FrameGraphAliasingBarrier{
-			.physicalBlockIndex = next.physicalAllocation.physicalBlockIndex,
-			.beforeHandle = previous.handle,
-			.afterHandle = next.handle,
-			.executeBeforePass = m_plan.executionOrder[previous.lifetime.lastExecutionIndex]
+			.physicalBlockIndex = next.allocation.physicalBlockIndex,
+			.beforeHandle = previous.allocation.handle,
+			.afterHandle = next.allocation.handle,
+			.executeBeforePass = m_plan.executionOrder[previous.lastPosition]
 		};
 	};
 
@@ -151,14 +72,14 @@ void FrameGraphCompiler::PlanTransientAliasing() noexcept
 	for (auto* transientPlan : assignmentOrder)
 	{
 		const auto block = std::ranges::find_if(blocks, [transientPlan](const TransientBlockOwners& owners) { return CanSharePhysicalBlock(*owners.Last, *transientPlan); });
-		transientPlan->physicalAllocation.physicalBlockIndex = static_cast<std::uint32_t>(block - blocks.begin());
+		transientPlan->allocation.physicalBlockIndex = static_cast<std::uint32_t>(block - blocks.begin());
 		if (block == blocks.end())
 		{
 			blocks.push_back({transientPlan, transientPlan});
 			continue;
 		}
 
-		const auto passIndex = m_plan.executionOrder[transientPlan->lifetime.firstExecutionIndex];
+		const auto passIndex = m_plan.executionOrder[transientPlan->firstPosition];
 		m_plan.passes[passIndex].transientAliasingBarriers.push_back(buildBarrier(*block->Last, *transientPlan));
 		block->Last = transientPlan;
 	}

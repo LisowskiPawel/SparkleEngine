@@ -9,39 +9,15 @@ void FrameGraphCompiler::AssignPassQueues() noexcept
 {
 	for (FrameGraphPassNode& passRecord : m_plan.passes)
 	{
-		passRecord.queue = ERhiQueueType::Graphics;
-		if (!passRecord.bAlive || passRecord.bWritesBackBuffer)
+		if (passRecord.bWritesBackBuffer || !m_queueCapabilities.SupportsIndependent(passRecord.queue))
 		{
-			continue;
-		}
-
-		const bool bIndependentComputeRequested = passRecord.queuePreference == EFrameGraphQueuePreference::AsyncCompute && m_queueCapabilities.SupportsIndependent(ERhiQueueType::Compute);
-
-		if (bIndependentComputeRequested)
-		{
-			assert(passRecord.kind == EFrameGraphPassKind::Compute);
-			passRecord.queue = ERhiQueueType::Compute;
-		}
-		else
-		{
-			const bool bIndependentCopyRequested = passRecord.queuePreference == EFrameGraphQueuePreference::Copy && m_queueCapabilities.SupportsIndependent(ERhiQueueType::Copy);
-
-			if (bIndependentCopyRequested)
-			{
-				assert(passRecord.kind == EFrameGraphPassKind::Transfer);
-				passRecord.queue = ERhiQueueType::Copy;
-			}
+			passRecord.queue = ERhiQueueType::Graphics;
 		}
 	}
 }
 
 void FrameGraphCompiler::AddSynchronizationDependency(FrameGraphPassNode& passRecord, FrameGraphPassIndex dependency) noexcept
 {
-	if (dependency == INVALID_FRAME_GRAPH_PASS_INDEX || dependency == passRecord.index)
-	{
-		return;
-	}
-
 	if (std::ranges::find(passRecord.dependsOn, dependency) == passRecord.dependsOn.end())
 	{
 		passRecord.dependsOn.push_back(dependency);

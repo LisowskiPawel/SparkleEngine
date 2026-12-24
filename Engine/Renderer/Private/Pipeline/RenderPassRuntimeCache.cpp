@@ -276,17 +276,16 @@ void RenderPassRuntimeCache::ValidateGenerationContracts(const RenderPassRuntime
 		}
 
 		const auto expectedSignature = BuildShaderParameterSignature(BuildShaderParameterLayout(registration));
-		const bool bIdentityMatches = generation.Map.ResolveString(entry->ShaderName) == registration.ShaderName
-			&& generation.Map.ResolveString(entry->EntryPoint) == registration.EntryPoint;
-		const bool bMetadataMatches = entry->Stage == registration.Stage && entry->Features == registration.Features
-			&& entry->GetRayTracingMetadata() == registration.RayTracing;
+		const bool bIdentityMatches = generation.Map.ResolveString(entry->ShaderName) == registration.ShaderName && generation.Map.ResolveString(entry->EntryPoint) == registration.EntryPoint;
+		const bool bMetadataMatches = entry->Stage == registration.Stage && entry->Features == registration.Features && entry->GetRayTracingMetadata() == registration.RayTracing;
 		if (!bIdentityMatches || !bMetadataMatches || entry->ParameterSignature != expectedSignature)
 		{
-			throw Diagnostics::Error(std::format(
-				"Shader '{}' map entry does not match its registered contract (parameter signature map={:016X}, runtime={:016X}).",
-				registration.ShaderName,
-				entry->ParameterSignature,
-				expectedSignature));
+			throw Diagnostics::Error(
+				std::format(
+					"Shader '{}' map entry does not match its registered contract (parameter signature map={:016X}, runtime={:016X}).",
+					registration.ShaderName,
+					entry->ParameterSignature,
+					expectedSignature));
 		}
 	}
 }

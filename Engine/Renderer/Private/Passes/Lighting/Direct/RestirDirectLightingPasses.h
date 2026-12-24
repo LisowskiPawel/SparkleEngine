@@ -8,9 +8,4 @@ struct RenderFrame;
 class FrameGraph;
 class RenderRayTracingScene;
 
-void AddRestirDirectLightingPasses(
-	FrameGraph& graph,
-	const RenderFrame& frame,
-	RenderViewportExtent sceneExtent,
-	RenderRayTracingScene& rayTracingScene,
-	RenderFrameGraphResources& resources);
+void AddRestirDirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources);

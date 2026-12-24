@@ -12,11 +12,6 @@ enum class EFrameGraphPassKind : std::uint8_t
 	ExternalProvider,
 };
 
-constexpr bool IsValidFrameGraphPassKind(EFrameGraphPassKind kind) noexcept
-{
-	return kind != EFrameGraphPassKind::None;
-}
-
 constexpr const char* FrameGraphPassKindToString(EFrameGraphPassKind kind) noexcept
 {
 	switch (kind)

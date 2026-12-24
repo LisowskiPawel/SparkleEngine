@@ -2,15 +2,18 @@
 
 [Module ownership](../Docs/Engineering.md#module-boundaries) | [Build and run](../Docs/Engineering.md#build-and-run) | [Integration precedents](../Docs/References.md#integration-precedents)
 
-Start with the dependency's `Dependency.cmake` for its pin, required inputs, options, and targets. `Bindings/` holds
-Sparkle-authored adapters, and `Patches/` holds local changes required by the integration. The checked-in D3DX12 header
-lives under `D3DX12/Include` beside its license and origin record.
+Start with the dependency's `Dependency.cmake` for its pin, options and targets. Every library builds from unmodified
+upstream sources. `Bindings/` holds the Sparkle-authored implementation and configuration files. The checked-in D3DX12
+header lives under `D3DX12/Include` beside its license and origin record. DirectXMath comes from the Windows SDK.
 
-| Location | Ownership |
-| --- | --- |
-| `ThirdParty/.source-cache/` | Shared ignored vendor sources and verified downloads |
-| `<build tree>/ThirdParty/` | Per-tree dependency generation, patched sources, objects, and linked libraries |
-| `<product>/Binaries/` | Runtime files staged by the executable that consumes them |
+A recipe lists only the upstream options that differ from their defaults. Admission accepts a source checkout only when
+it is clean and at the pinned commit, and an archive only when its contents match the pinned download.
+
+| Location                    | Ownership                                                     |
+|-----------------------------|---------------------------------------------------------------|
+| `ThirdParty/.source-cache/` | Shared ignored vendor sources and verified downloads          |
+| `<build tree>/ThirdParty/`  | Per-tree dependency generation, objects, and linked libraries |
+| `<product>/Binaries/`       | Runtime files staged by the executable that consumes them     |
 
 Run [SyncThirdParty.bat](../SyncThirdParty.bat) before the first configure and when source pins change. Run it from a
 shell with CMake, Git and Ninja available. Ninja schedules the recipes in parallel under the shared cache lock and
@@ -36,9 +39,9 @@ allocation-lifetime mappings and owns CPU range validation and cache synchroniza
 
 | Consumer or capability                  | Dependency recipes                                                                                                                         |
 |-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| Core logging, JSON and math             | [spdlog](spdlog/Dependency.cmake), [nlohmann/json](nlohmann_json/Dependency.cmake), [DirectXMath](directxmath/Dependency.cmake)            |
+| Core logging and JSON                   | [spdlog](spdlog/Dependency.cmake), [nlohmann/json](nlohmann_json/Dependency.cmake)                                                         |
 | Host/tool command lines                 | [CLI11](cli11/Dependency.cmake)                                                                                                            |
-| Task execution                          | [enkiTS target composition](enkits/Dependency.cmake), [shared patch materialization](../CMake/Dependencies/DependencyCache.cmake)          |
+| Task execution                          | [enkiTS](enkits/Dependency.cmake)                                                                                                          |
 | Platform windows/input                  | [SDL3](sdl3/Dependency.cmake)                                                                                                              |
 | Editor and runtime UI                   | [ImGui](imgui/Dependency.cmake), selected [graphics backends](imgui/Backends.cmake)                                                        |
 | Source import                           | [cgltf](cgltf/Dependency.cmake), [Assimp](assimp/Dependency.cmake), [MikkTSpace](mikktspace/Dependency.cmake)                              |
@@ -49,4 +52,7 @@ allocation-lifetime mappings and owns CPU range validation and cache synchroniza
 | Renderer image providers                | [Streamline](nvidia-streamline/Dependency.cmake)                                                                                           |
 | Native capture/markers                  | [WinPixEventRuntime](winpixeventruntime/Dependency.cmake)                                                                                  |
 
-Update an integration through its recipe and actual consumers. Preserve its source/patch identity, ABI, notices and runtime closure; remove it with the last consumer. Bindings and patches remain first-party maintenance wherever placed. Pins stay in executable declarations rather than a second version catalogue.
+Update an integration through its recipe and actual consumers. Preserve its source identity, ABI, notices and runtime
+closure; remove it with the last consumer. Bindings remain first-party maintenance wherever placed. Enforce a Sparkle
+requirement that upstream does not cover in the consumer that depends on it. Pins stay in executable declarations rather
+than a second version catalogue.

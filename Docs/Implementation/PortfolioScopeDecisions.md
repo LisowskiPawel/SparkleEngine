@@ -197,7 +197,7 @@ easier to study and verify.
   accepted entries. Preserve accepted outputs across failed compile and reload.
 - **Core, Platform and ToolSupport.** Keep product-independent logging, events, CVars and process supervision. Preserve
   SDL3, windowed and borderless presentation, input affinity and immediate/deferred ownership, shared tool admission and
-  explicit artifact paths. Keep narrow module contracts and library patches with live consumers.
+  explicit artifact paths. Keep narrow module contracts with live consumers.
 
 #### GPU crash diagnostics preservation and removal
 
@@ -420,16 +420,16 @@ control, surface or asset as a separate scope decision.
 
 ### Conditional changes
 
-| Decisions                    | Scope for a candidate                                                                                                                                                                                                                                                        |
-|------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| RE-07 and GF-07              | Remove automatic batching only after the representative cost check. Preserve explicit instances, motion, parallel extraction and mesh/material reuse.                                                                                                                        |
-| GF-06/08/09/15/16            | Narrow world scheduling, loading, resource stores and copied read views with a measured replacement. Check actual ownership first. LevelResources is already level-owned. Preserve parallel work, safe publication and settlement. Whole-world rollback stays outside scope. |
-| ED-08/09/21–23               | Undo/redo, supported saves and overrides remain selected. Revisit only after replaying both authoring and reviewer workflows and recording a scope decision.                                                                                                                 |
-| LA-25 and CO-06              | Prefer direct Qt composition with the current appearance and actions. Verify the real host, tool and relocated workspace consumers before retiring earlier Core layout paths.                                                                                                |
-| AC-07, TX-05/06 and TS-03/04 | Use explicit catalog paths and prune optional input formats or catalog branches after checking retained consumers. Preserve source availability, manual acquisition errors, bounds and integrity checks.                                                                     |
-| CP-08/09                     | Keep native DXIL and SPIR-V ABI checks, runtime reflection and public debug export. Read includes from the cook's source snapshot and preserve authored line mapping, dependency identity and symbol correlation through selected recooks.                                   |
-| TP-03                        | Keep enkiTS native C++ startup rollback, pinned workers, task ranges and DLL staging. Prepare the pinned patch through the shared dependency materializer.                                                                                                                   |
-| BU-06 and DO-01–03           | These decisions remain open. Local style validation applies. Future feature work and case write-ups have their own acceptance.                                                                                                                                               |
+| Decisions                    | Scope for a candidate                                                                                                                                                                                                                                                          |
+|------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| RE-07 and GF-07              | Remove automatic batching only after the representative cost check. Preserve explicit instances, motion, parallel extraction and mesh/material reuse.                                                                                                                          |
+| GF-06/08/09/15/16            | Narrow world scheduling, loading, resource stores and copied read views with a measured replacement. Check actual ownership first. LevelResources is already level-owned. Preserve parallel work, safe publication and settlement. Whole-world rollback stays outside scope.   |
+| ED-08/09/21–23               | Undo/redo, supported saves and overrides remain selected. Revisit only after replaying both authoring and reviewer workflows and recording a scope decision.                                                                                                                   |
+| LA-25 and CO-06              | Prefer direct Qt composition with the current appearance and actions. Verify the real host, tool and relocated workspace consumers before retiring earlier Core layout paths.                                                                                                  |
+| AC-07, TX-05/06 and TS-03/04 | Use explicit catalog paths and prune optional input formats or catalog branches after checking retained consumers. Preserve source availability, manual acquisition errors, bounds and integrity checks.                                                                       |
+| CP-08/09                     | Keep native DXIL and SPIR-V ABI checks, runtime reflection and public debug export. Read includes from the cook's source snapshot and preserve authored line mapping, dependency identity and symbol correlation through selected recooks.                                     |
+| TP-03                        | Build every library from unmodified pinned upstream sources. Keep enkiTS pinned workers, task ranges and DLL staging, and fail fast when its workers cannot start. Admit glTF accessor ranges in the importer before cgltf validation, and Ozz archives in the runtime loader. |
+| BU-06 and DO-01–03           | These decisions remain open. Local style validation applies. Future feature work and case write-ups have their own acceptance.                                                                                                                                                 |
 
 **Keep completed cuts closed.** Reference rendering and its export path, PTLAS, HDR display modes, vignette and
 chromatic aberration, morph targets, Launcher build/cook/Clean UI and incident workflows, broad project discovery and

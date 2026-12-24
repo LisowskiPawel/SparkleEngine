@@ -15,7 +15,8 @@ namespace TaskRuntimeCVars
 	static ConsoleVariable<bool> g_bSerialExecution{"task.SerialExecution", false, "Run task kernels directly on their deterministic caller-thread path."};
 }
 
-static std::unique_ptr<enki::TaskScheduler> CreateExecutionScheduler(std::uint32_t workers, void (*threadStart)(std::uint32_t))
+// enkiTS cannot unwind a partial start while its launched workers still use the scheduler.
+static std::unique_ptr<enki::TaskScheduler> CreateExecutionScheduler(std::uint32_t workers, void (*threadStart)(std::uint32_t)) noexcept
 {
 	auto scheduler = std::make_unique<enki::TaskScheduler>();
 	enki::TaskSchedulerConfig config{.numTaskThreadsToCreate = workers, .numExternalTaskThreads = 1};
