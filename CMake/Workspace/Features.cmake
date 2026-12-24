@@ -5,9 +5,6 @@ option(SPARKLE_RHI_WITH_D3D12_PIX_EVENTS "Emit native PIX markers in non-Shippin
 set(SPARKLE_EXTERNAL_CAPTURE_PROFILE "$<AND:$<BOOL:${SPARKLE_RHI_WITH_EXTERNAL_CAPTURE}>,$<CONFIG:DebugEditor,DevelopmentEditor>>")
 
 if(SPARKLE_WITH_GPU_CRASH_DEBUGGING)
-    if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
-        message(FATAL_ERROR "GPU crash debugging requires Windows x64.")
-    endif()
     if(NOT SPARKLE_ARTIFACT_VARIANT STREQUAL "gpu-crash")
         message(FATAL_ERROR "GPU crash debugging requires SPARKLE_ARTIFACT_VARIANT=gpu-crash.")
     endif()

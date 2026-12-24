@@ -9,8 +9,7 @@
       "name": "workspace",
       "displayName": "Sparkle canonical x64 workspace",
       "generator": "Ninja Multi-Config",
-      "binaryDir": "${sourceDir}/build",
-      "toolchainFile": "${sourceDir}/CMake/Build/WindowsToolchain.cmake"
+      "binaryDir": "${sourceDir}/build"
     },
     {
       "name": "rider",

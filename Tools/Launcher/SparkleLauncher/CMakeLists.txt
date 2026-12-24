@@ -13,8 +13,7 @@ qt_add_resources(SparkleLauncher SparkleLauncherUiResources
         FILES "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/footer-chevron.xpm"
         "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/Launcher.qss")
 
-sparkle_set_target_artifact_directories(SparkleLauncher "${_sparkle_tool_artifact_root}/SparkleLauncher/Binaries" launcher)
-sparkle_stage_msvc_runtime(SparkleLauncher)
+sparkle_set_target_artifact_directories(SparkleLauncher "${_sparkle_product_root}/Tools/SparkleLauncher/Binaries" launcher)
 sparkle_configure_product_identity(SparkleLauncher "Sparkle Launcher")
 sparkle_stage_linked_runtime(SparkleLauncher EXCLUDE_REGEX "/Qt6[^/]+[.]dll$")
 

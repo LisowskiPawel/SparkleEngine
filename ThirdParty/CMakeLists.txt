@@ -1,4 +1,4 @@
-sparkle_set_build_output_defaults("${CMAKE_CURRENT_BINARY_DIR}/bin" "${CMAKE_CURRENT_BINARY_DIR}/lib")
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib/$<CONFIG>")
 foreach(recipe IN LISTS SPARKLE_DEPENDENCY_RECIPES)
     get_filename_component(owner "${recipe}" DIRECTORY)
     block()

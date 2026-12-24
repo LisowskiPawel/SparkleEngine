@@ -7,6 +7,7 @@ if(NOT CMAKE_GENERATOR STREQUAL "Ninja Multi-Config")
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../Artifacts/WorkspaceLayout.cmake")
+set(CMAKE_TOOLCHAIN_FILE "${SPARKLE_REPOSITORY_ROOT}/CMake/Build/WindowsToolchain.cmake" CACHE FILEPATH "Sparkle Windows toolchain")
 include("${CMAKE_CURRENT_LIST_DIR}/../Dependencies/SourceCacheAccess.cmake")
 include("${SPARKLE_REPOSITORY_ROOT}/Engine/RHI/CMake/GpuCrash/GpuCrashArtifacts.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../Artifacts/TargetArtifacts.cmake")

@@ -13,8 +13,7 @@ endfunction()
 
 function(sparkle_configure_cook_executable target)
     sparkle_configure_host_tool_target(${target})
-    sparkle_set_target_artifact_directories(${target} "${_sparkle_tool_artifact_root}/${target}/Binaries" "tools/${target}")
-    sparkle_stage_msvc_runtime(${target})
+    sparkle_set_target_artifact_directories(${target} "${_sparkle_product_root}/Tools/${target}/Binaries" "tools/${target}")
     target_include_directories(${target} PRIVATE Private
             "${SPARKLE_REPOSITORY_ROOT}/Engine" "${SPARKLE_REPOSITORY_ROOT}/Engine/Core/Public/Diagnostics")
 endfunction()
