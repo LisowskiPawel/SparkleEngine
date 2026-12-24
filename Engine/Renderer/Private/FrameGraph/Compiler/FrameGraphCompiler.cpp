@@ -1,15 +1,11 @@
 #include "FrameGraphCompiler.h"
 
-#include "FrameGraph/Compiler/FrameGraphRecordingPlanCompiler.h"
 #include "FrameGraph/FrameGraphResourceRegistry.h"
 
 #include <algorithm>
 #include <cassert>
 
-FrameGraphCompiler::FrameGraphCompiler(
-	FrameGraphPlan& plan,
-	FrameGraphResourceRegistry& resourceRegistry,
-	const RhiQueueCapabilities& queueCapabilities) noexcept :
+FrameGraphCompiler::FrameGraphCompiler(FrameGraphPlan& plan, FrameGraphResourceRegistry& resourceRegistry, const RhiQueueCapabilities& queueCapabilities) noexcept :
 	m_plan(plan),
 	m_resourceRegistry(resourceRegistry),
 	m_queueCapabilities(queueCapabilities)
@@ -31,18 +27,9 @@ void FrameGraphCompiler::CompileExecutionPlan() noexcept
 {
 	BuildResourceBarriers();
 	BuildSubmissionBatches();
-	FrameGraphRecordingPlanCompiler(m_plan).Compile();
-}
-
-void FrameGraphCompiler::ResetCompiledResourceStatesForBarrierPlanning() noexcept
-{
-	const auto& registered = m_resourceRegistry.GetResources();
-	for (std::size_t index = 0; index < m_plan.resourcePlanningStates.size(); ++index)
+	for (FrameGraphSubmissionBatch& batch : m_plan.submissionBatches)
 	{
-		auto& state = m_plan.resourcePlanningStates[index];
-		state.currentState = registered[index].runtimeState;
-		state.bPendingAccelerationStructureBarrier = false;
-		state.lastAccessPass = INVALID_FRAME_GRAPH_PASS_INDEX;
+		BuildRecordingChunks(batch);
 	}
 }
 
@@ -89,6 +76,6 @@ FrameGraphResourcePlanningState& FrameGraphCompiler::GetResourcePlanningState(Fr
 
 FrameGraphTransientResourcePlan* FrameGraphCompiler::FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept
 {
-	const auto it = std::ranges::find(m_plan.transients, handle, &FrameGraphTransientResourcePlan::handle);
+	const auto it = std::ranges::find(m_plan.transients, handle, [](const FrameGraphTransientResourcePlan& transient) { return transient.allocation.handle; });
 	return it != m_plan.transients.end() ? &*it : nullptr;
 }

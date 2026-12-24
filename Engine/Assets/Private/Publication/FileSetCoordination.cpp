@@ -4,7 +4,6 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <format>
@@ -62,13 +61,13 @@ namespace Files
 		const auto lockPath = root / ".publication-lock";
 
 		const HANDLE file = CreateFileW(
-		    lockPath.c_str(),
-		    GENERIC_READ | (bWriting ? GENERIC_WRITE : 0),
-		    FILE_SHARE_READ | FILE_SHARE_WRITE,
-		    nullptr,
-		    bWriting ? OPEN_ALWAYS : OPEN_EXISTING,
-		    FILE_ATTRIBUTE_NORMAL,
-		    nullptr);
+			lockPath.c_str(),
+			GENERIC_READ | (bWriting ? GENERIC_WRITE : 0),
+			FILE_SHARE_READ | FILE_SHARE_WRITE,
+			nullptr,
+			bWriting ? OPEN_ALWAYS : OPEN_EXISTING,
+			FILE_ATTRIBUTE_NORMAL,
+			nullptr);
 		PublicationLock lock(file == INVALID_HANDLE_VALUE ? nullptr : file, &CloseHandle);
 
 		OVERLAPPED offset{};
@@ -85,8 +84,8 @@ namespace Files
 	}
 
 	LockedPublication::LockedPublication(std::filesystem::path root, PublicationAccess access) :
-	    Root(std::move(root)),
-	    Lock(AcquirePublicationLock(Root, access))
+		Root(std::move(root)),
+		Lock(AcquirePublicationLock(Root, access))
 	{
 	}
 
@@ -113,12 +112,7 @@ namespace Files
 	{
 		for (const auto& publication : publications)
 		{
-			std::string error;
-			if (!TryWriteNewFileDurable(publication.Root / IncompletePublicationMarker, {}, error))
-			{
-				const std::string message = std::format("Could not mark publication at '{}': {}", Strings::ToNarrow(publication.Root.native()), error);
-				throw Diagnostics::Error(message);
-			}
+			WriteFileBytes(publication.Root / IncompletePublicationMarker, {}, FileWriteMode::CreateDurable);
 		}
 	}
 
@@ -129,7 +123,7 @@ namespace Files
 	};
 
 	FileSetReadScope::FileSetReadScope(const std::filesystem::path& root, std::stop_token stop) :
-	    m_implementation(std::make_unique<Implementation>(LockedPublication(ResolvePublicationRoot(root), PublicationAccess::Read), stop))
+		m_implementation(std::make_unique<Implementation>(LockedPublication(ResolvePublicationRoot(root), PublicationAccess::Read), stop))
 	{
 	}
 

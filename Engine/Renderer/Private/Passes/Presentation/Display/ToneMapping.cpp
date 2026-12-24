@@ -5,12 +5,7 @@
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "Passes/Presentation/Display/ToneMappingShader.h"
 
-FrameGraphTextureHandle AddToneMappingPass(
-	FrameGraph& graph,
-	RenderViewportExtent outputExtent,
-	EngineToneMapper toneMapper,
-	FrameGraphTextureHandle sceneColor,
-	FrameGraphTextureHandle exposure)
+FrameGraphTextureHandle AddToneMappingPass(FrameGraph& graph, RenderViewportExtent outputExtent, EngineToneMapper toneMapper, FrameGraphTextureHandle sceneColor, FrameGraphTextureHandle exposure)
 {
 	const FrameGraphTextureDesc toneMappedColorDesc = FrameGraphTextureDesc::CreateColor("ToneMappedSceneColor", outputExtent.Width, outputExtent.Height, RenderFrameGraphFormats::SceneColor);
 	const FrameGraphTextureHandle toneMappedColor = graph.CreateTexture(toneMappedColorDesc);

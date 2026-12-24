@@ -1,12 +1,10 @@
-#include "PCH.h"
-
 #include "Frame/Retirement/FrameExecutionRetirementQueue.h"
 
 #include "Frame/RenderFrame.h"
 #include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 
-#include <algorithm>
+#include <utility>
 
 FrameExecutionRetirementQueue::FrameExecutionRetirementQueue() noexcept = default;
 
@@ -24,10 +22,5 @@ void FrameExecutionRetirementQueue::Retire(const RenderDeviceServices& deviceSer
 
 void FrameExecutionRetirementQueue::Poll(const RenderDeviceServices& deviceServices) noexcept
 {
-	m_retiredExecutions.erase(
-	    std::remove_if(
-	        m_retiredExecutions.begin(),
-	        m_retiredExecutions.end(),
-	        [&deviceServices](const RetiredFrameExecution& execution) noexcept { return deviceServices.IsSubmissionStateComplete(execution.LastUse); }),
-	    m_retiredExecutions.end());
+	std::erase_if(m_retiredExecutions, [&deviceServices](const RetiredFrameExecution& execution) { return deviceServices.IsSubmissionStateComplete(execution.LastUse); });
 }

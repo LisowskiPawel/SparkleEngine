@@ -65,7 +65,8 @@ Published results and cancellation are not physical completion. Keep inputs, cal
 
 ### File placement
 
-Group implementation by responsibility, shared invariant, lifetime or backend. Public exposes contracts; Private contains mechanisms. Keep dependency recipes and required patches with their library, and native integration with its consumer.
+Group implementation by responsibility, shared invariant, lifetime or backend. Public exposes contracts; Private
+contains mechanisms. Keep dependency recipes with their library, and native integration with its consumer.
 
 Create files and folders for independent responsibilities, not file counts. Small cohesive surfaces may stay together. Avoid generic helper directories, forwarding namespaces and fragmentation that hides a shared invariant. Names should let a reader find the actual owner.
 

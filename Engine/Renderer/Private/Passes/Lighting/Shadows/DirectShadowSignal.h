@@ -4,8 +4,8 @@ struct RenderFrame;
 
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 class RenderRayTracingScene;
 struct RenderFrameGraphResources;
 
-void AddDirectShadowSignalPass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources);
+void AddDirectShadowSignalPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources);

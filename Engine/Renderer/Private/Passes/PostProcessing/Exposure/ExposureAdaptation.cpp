@@ -2,14 +2,14 @@
 
 #include "Frame/RenderFrame.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "Passes/PostProcessing/Exposure/ExposureShader.h"
 #include "ShaderData/FrameUniformData.h"
 #include "View/RenderView.h"
 
-void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& frame, FrameGraphTextureHandle luminanceMoments, const RenderFrameGraphResources& resources)
+void AddExposureAdaptationPass(FrameGraph& graph, const RenderFrame& frame, FrameGraphTextureHandle luminanceMoments, const RenderFrameGraphResources& resources)
 {
-	auto& parameters = builder.AllocParameters<ExposureCS>();
+	auto& parameters = graph.AllocParameters<ExposureCS>();
 	parameters->LuminanceMoments = luminanceMoments;
 	parameters->PreviousExposureTexture = resources.History.Exposure.Previous;
 	parameters->ExposureHistoryTexture = resources.History.Exposure.Current;
@@ -17,7 +17,7 @@ void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& fr
 
 	const EngineExposureSettings& exposure = frame.View.displaySettings.Exposure;
 	parameters->ExposureMode = static_cast<std::uint32_t>(exposure.Mode);
-	parameters->ExposureHistoryValid = builder.IsTextureHistoryValid(resources.History.Exposure) ? 1u : 0u;
+	parameters->ExposureHistoryValid = graph.IsTextureHistoryValid(resources.History.Exposure) ? 1u : 0u;
 	parameters->ManualExposure = exposure.ManualExposure;
 	parameters->ExposureCompensation = exposure.Compensation;
 	parameters->ExposureTargetLuminance = exposure.TargetLuminance;
@@ -28,5 +28,5 @@ void AddExposureAdaptationPass(FrameGraphBuilder& builder, const RenderFrame& fr
 
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
 
-	builder.Dispatch<ExposureCS>(parameters, ComputeDispatchDesc{1u, 1u, 1u}, EFrameGraphQueuePreference::AsyncCompute);
+	graph.Dispatch<ExposureCS>(parameters, ComputeDispatchDesc{1u, 1u, 1u}, ERhiQueueType::Compute);
 }

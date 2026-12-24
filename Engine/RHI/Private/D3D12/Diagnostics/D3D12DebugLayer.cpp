@@ -4,10 +4,9 @@
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 
-#include "Core/Public/Formatting/HexFormat.h"
-
 #include <algorithm>
 #include <cstring>
+#include <format>
 #include <optional>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12DiagnosticsLogger, "RHI.D3D12.Diagnostics");
@@ -19,7 +18,7 @@ namespace D3D12DebugLayerDiagnostics
 
 	std::string FormatHRESULT(HRESULT hr)
 	{
-		return Formatting::FormatPrefixedHexUInt32(static_cast<std::uint32_t>(hr));
+		return std::format("0x{:08X}", static_cast<std::uint32_t>(hr));
 	}
 
 	ERhiDiagnosticMessageSeverity ToDiagnosticSeverity(D3D12_MESSAGE_SEVERITY severity) noexcept

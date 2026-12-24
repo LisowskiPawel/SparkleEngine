@@ -6,9 +6,4 @@
 
 class FrameGraph;
 
-FrameGraphTextureHandle AddToneMappingPass(
-	FrameGraph& graph,
-	RenderViewportExtent outputExtent,
-	EngineToneMapper toneMapper,
-	FrameGraphTextureHandle sceneColor,
-	FrameGraphTextureHandle exposure);
+FrameGraphTextureHandle AddToneMappingPass(FrameGraph& graph, RenderViewportExtent outputExtent, EngineToneMapper toneMapper, FrameGraphTextureHandle sceneColor, FrameGraphTextureHandle exposure);

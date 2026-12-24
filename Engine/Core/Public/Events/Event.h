@@ -21,8 +21,6 @@ public:
 
 	Event(const Event&) = delete;
 	Event& operator=(const Event&) = delete;
-	Event(Event&&) = delete;
-	Event& operator=(Event&&) = delete;
 
 	// An unscoped listener lives with the event.
 	void Add(CallbackType callback) { Register(std::move(callback)); }

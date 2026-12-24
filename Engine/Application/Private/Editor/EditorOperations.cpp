@@ -1,6 +1,7 @@
 #include "Editor/EditorOperations.h"
 
 #include "Assets/Public/Workspace/ProductUserStatePaths.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Editor/Public/UI.h"
@@ -26,19 +27,14 @@ static ConsoleOutputRecord WriteViewportCapture(RhiCaptureReadback readback, std
 		return ConsoleOutputRecord::Error(bCancelled ? "Viewport capture cancelled." : std::move(readback.Result.FailureReason));
 	}
 
-	const auto storageBytes = std::uint64_t{readback.RowPitch} * readback.Height;
-	const bool bNonempty = readback.Width != 0 && readback.Height != 0;
-	const bool bNativeSize = bNonempty && std::in_range<int>(storageBytes);
-	const bool bCompleteRows = readback.RowPitch >= std::uint64_t{readback.Width} * 4 && readback.Pixels.size() >= storageBytes;
-	const bool bValidStorage = bCompleteRows && readback.Format == PixelFormat::R8G8B8A8_UNorm;
-	if (!bNativeSize || !bValidStorage)
+	if (readback.Format != PixelFormat::R8G8B8A8_UNorm)
 	{
-		return ConsoleOutputRecord::Error("Viewport capture must contain complete RGBA8 rows.");
+		return ConsoleOutputRecord::Error("Viewport capture requires an RGBA8 output.");
 	}
 
 	std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
-	    SDL_CreateSurfaceFrom(static_cast<int>(readback.Width), static_cast<int>(readback.Height), SDL_PIXELFORMAT_RGBA32, readback.Pixels.data(), static_cast<int>(readback.RowPitch)),
-	    SDL_DestroySurface);
+		SDL_CreateSurfaceFrom(static_cast<int>(readback.Width), static_cast<int>(readback.Height), SDL_PIXELFORMAT_RGBA32, readback.Pixels.data(), static_cast<int>(readback.RowPitch)),
+		SDL_DestroySurface);
 
 	if (!surface)
 	{
@@ -51,19 +47,28 @@ static ConsoleOutputRecord WriteViewportCapture(RhiCaptureReadback readback, std
 	std::filesystem::create_directories(root);
 	const auto temporary = Files::BuildTemporaryPath(path, ".capture.pending");
 	const auto filename = Strings::ToNarrow(temporary.native());
-	const bool bEncoded = SDL_SaveBMP(surface.get(), filename.c_str());
-	std::string failure = bEncoded ? "Viewport capture cancelled." : SDL_GetError();
-	const bool bCanPublish = bEncoded && !stop.stop_requested();
-	if (bCanPublish && Files::TryFinalizeTemporaryFile(temporary, path, failure))
+	try
 	{
+		if (!SDL_SaveBMP(surface.get(), filename.c_str()))
+		{
+			throw Diagnostics::Error(SDL_GetError());
+		}
+		if (stop.stop_requested())
+		{
+			throw Diagnostics::Error("Viewport capture cancelled.");
+		}
+		Files::PublishTemporaryFile(temporary, path);
 		return ConsoleOutputRecord::Success("Viewport captured: " + Strings::ToNarrow(path.native()));
 	}
-
-	Files::CleanupTemporaryFile(temporary);
-	return ConsoleOutputRecord::Error(std::move(failure));
+	catch (const Diagnostics::Error& error)
+	{
+		Files::CleanupTemporaryFile(temporary);
+		return ConsoleOutputRecord::Error(error.what());
+	}
 }
 
-static std::optional<ConsoleOutputRecord> TakeCompletedResult(std::future<ConsoleOutputRecord>& work) try
+static std::optional<ConsoleOutputRecord> TakeCompletedResult(std::future<ConsoleOutputRecord>& work)
+try
 {
 	const bool bReady = work.valid() && work.wait_for(std::chrono::seconds::zero()) == std::future_status::ready;
 	return bReady ? std::optional{work.get()} : std::nullopt;
@@ -78,7 +83,7 @@ catch (...)
 }
 
 EditorOperations::EditorOperations(EditorShaderCompileAction compile) noexcept :
-    m_compile(std::move(compile))
+	m_compile(std::move(compile))
 {
 }
 
@@ -87,7 +92,8 @@ EditorOperations::~EditorOperations()
 	Cancel();
 }
 
-void EditorOperations::RequestCapture(Renderer& renderer, UI& ui) try
+void EditorOperations::RequestCapture(Renderer& renderer, UI& ui)
+try
 {
 	if (m_capture.valid())
 	{
@@ -101,7 +107,8 @@ catch (const std::exception& error)
 	ui.AppendConsoleOutput(ConsoleOutputRecord::Error(error.what()), true);
 }
 
-ConsoleOutputRecord EditorOperations::RecompileShaders(bool bGenerateSymbols) try
+ConsoleOutputRecord EditorOperations::RecompileShaders(bool bGenerateSymbols)
+try
 {
 	if (m_shaders.valid())
 	{
@@ -115,43 +122,42 @@ catch (const std::exception& error)
 	return ConsoleOutputRecord::Error(error.what());
 }
 
+static bool TryReloadShaders(Renderer& renderer, UI& ui)
+try
+{
+	renderer.ReloadShaders();
+	return true;
+}
+catch (const std::exception& error)
+{
+	ui.AppendConsoleOutput(ConsoleOutputRecord::Error(error.what()), true);
+	return false;
+}
+
 void EditorOperations::PublishCompletedWork(Renderer& renderer, UI& ui)
 {
 	if (auto capture = TakeCompletedResult(m_capture))
 	{
 		ui.AppendConsoleOutput(std::move(*capture), true);
 	}
-	PublishShaders(renderer, ui);
-}
-
-void EditorOperations::PublishShaders(Renderer& renderer, UI& ui)
-{
-	auto result = TakeCompletedResult(m_shaders);
-	const bool bCooked = result && !result->IsError();
-	const bool bReloadRequested = ui.ConsumeShaderReloadRequest();
-	if (bCooked || bReloadRequested)
+	if (ui.ConsumeShaderReloadRequest())
 	{
-		try
-		{
-			renderer.ReloadShaders();
-			if (bCooked)
-			{
-				result->Text += " Cooked shaders reloaded.";
-			}
-		}
-		catch (const std::exception& error)
-		{
-			ui.AppendConsoleOutput(ConsoleOutputRecord::Error(error.what()), true);
-			if (bCooked)
-			{
-				return;
-			}
-		}
+		TryReloadShaders(renderer, ui);
 	}
-	if (result)
+
+	auto shaders = TakeCompletedResult(m_shaders);
+	if (!shaders)
 	{
-		const bool bShowConsole = result->IsError();
-		ui.AppendConsoleOutput(std::move(*result), bShowConsole);
+		return;
+	}
+	if (shaders->IsError())
+	{
+		ui.AppendConsoleOutput(std::move(*shaders), true);
+	}
+	else if (TryReloadShaders(renderer, ui))
+	{
+		shaders->Text += " Cooked shaders reloaded.";
+		ui.AppendConsoleOutput(std::move(*shaders));
 	}
 }
 

@@ -2,7 +2,7 @@
 
 #include "Frame/RenderFrame.h"
 #include "Frame/Graph/RenderFrameGraphResources.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignalShader.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignalResources.h"
 #include "Passes/Lighting/Shadows/DirectShadowControls.h"
@@ -12,9 +12,9 @@
 
 #include <array>
 
-template <typename TShader> static auto& BuildDirectShadowSignalParameters(FrameGraphBuilder& builder, const RenderFrame& frame, const RenderFrameGraphResources& resources)
+template <typename TShader> static auto& BuildDirectShadowSignalParameters(FrameGraph& graph, const RenderFrame& frame, const RenderFrameGraphResources& resources)
 {
-	auto& parameters = builder.AllocParameters<TShader>();
+	auto& parameters = graph.AllocParameters<TShader>();
 	parameters->ShadowVisibilitySignal = resources.Transient.ShadowVisibilitySignal;
 	parameters->CurrentReservoirSample = resources.History.DirectLightReservoir.Sample.Current;
 	parameters->CurrentReservoirWeight = resources.History.DirectLightReservoir.Weight.Current;
@@ -27,20 +27,18 @@ template <typename TShader> static auto& BuildDirectShadowSignalParameters(Frame
 	return parameters;
 }
 
-void AddDirectShadowSignalPass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
+void AddDirectShadowSignalPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
 {
-	CreateDirectShadowSignalResources(builder, sceneExtent, resources);
+	CreateDirectShadowSignalResources(graph, sceneExtent, resources);
 	if (!IsDirectShadowsActive())
 	{
-		builder.ClearColorAttachments("DirectShadowSignalClear", sceneExtent, std::array{resources.Transient.ShadowVisibilitySignal});
+		graph.ClearColorAttachments("DirectShadowSignalClear", sceneExtent, std::array{resources.Transient.ShadowVisibilitySignal});
 		return;
 	}
 
 	AddRayTracingMaterialPass<DirectShadowSignalCS, DirectShadowSignalRGS>(
-		builder,
-		"DirectShadowSignal",
+		graph,
 		rayTracingScene,
-		ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u),
-		RayTracingDispatchDimensions{.Width = sceneExtent.Width, .Height = sceneExtent.Height, .Depth = 1u},
-		[&]<typename TShader>() -> auto& { return BuildDirectShadowSignalParameters<TShader>(builder, frame, resources); });
+		sceneExtent,
+		[&]<typename TShader>() -> auto& { return BuildDirectShadowSignalParameters<TShader>(graph, frame, resources); });
 }

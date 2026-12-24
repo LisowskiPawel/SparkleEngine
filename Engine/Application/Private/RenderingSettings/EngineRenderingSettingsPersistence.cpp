@@ -14,17 +14,6 @@ namespace EngineRenderingSettingsPersistence
 	{
 		return Filesystem::GetProductUserStatePaths().SettingsRoot / "EngineRendering.ini";
 	}
-
-	static std::string ReadConfig(const std::filesystem::path& path)
-	{
-		std::string text;
-		std::string failure;
-		if (!Files::TryReadAllText(path, text, failure))
-		{
-			throw Diagnostics::Error(failure);
-		}
-		return text;
-	}
 }
 
 void EngineRenderingSettingsPersistence::Apply()
@@ -32,7 +21,7 @@ void EngineRenderingSettingsPersistence::Apply()
 	const auto path = GetUserConfigPath();
 	if (std::filesystem::exists(path))
 	{
-		const auto document = ReadConfig(path);
+		const auto document = Files::ReadFileText(path);
 		try
 		{
 			EngineRenderingConfig::Apply(document);
@@ -47,11 +36,6 @@ void EngineRenderingSettingsPersistence::Apply()
 void EngineRenderingSettingsPersistence::Write(const EngineRenderingSettingsState& state)
 {
 	const auto path = GetUserConfigPath();
-	const auto document = std::filesystem::exists(path) ? ReadConfig(path) : std::string{};
-	const auto output = EngineRenderingConfig::ReplaceSection(document, state);
-	std::string failure;
-	if (!Files::TryWriteAllTextAtomic(path, output, failure))
-	{
-		throw Diagnostics::Error(failure);
-	}
+	const auto document = std::filesystem::exists(path) ? Files::ReadFileText(path) : std::string{};
+	Files::WriteFileTextAtomic(path, EngineRenderingConfig::ReplaceSection(document, state));
 }

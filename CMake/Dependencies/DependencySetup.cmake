@@ -1,15 +1,11 @@
-# Each upstream directory receives local options and its own output roots.
-function(sparkle_add_dependency_subdirectory source_dir binary_dir)
-    cmake_parse_arguments(ARG "EXCLUDE_FROM_ALL" "" "OFF" ${ARGN})
-    foreach (option IN LISTS ARG_OFF)
+# Each upstream directory receives local options and its own output roots. Trailing arguments name options to disable.
+function(sparkle_add_dependency_subdirectory name)
+    foreach (option IN LISTS ARGN)
         set(${option} OFF)
     endforeach ()
-    if (ARG_EXCLUDE_FROM_ALL)
-        set(exclusion EXCLUDE_FROM_ALL)
-    endif ()
     set(CMAKE_MESSAGE_LOG_LEVEL WARNING)
-    sparkle_set_build_output_defaults("${binary_dir}/bin" "${binary_dir}/lib")
-    add_subdirectory("${source_dir}" "${binary_dir}" SYSTEM ${exclusion})
+    sparkle_set_build_output_defaults("${${name}_BINARY_DIR}/bin" "${${name}_BINARY_DIR}/lib")
+    add_subdirectory("${${name}_SOURCE_DIR}" "${${name}_BINARY_DIR}" SYSTEM EXCLUDE_FROM_ALL)
 endfunction()
 
 function(sparkle_add_vendor_library target include_root)

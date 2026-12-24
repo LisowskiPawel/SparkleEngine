@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <format>
+#include <span>
 #include <utility>
 
 static DxcProducer MakeProducer(const ShaderCompileJob& job)
@@ -32,15 +33,6 @@ static DxcProducer MakeProducer(const ShaderCompileJob& job)
 	const std::filesystem::path output = std::filesystem::path("out") / name;
 	const char* extension = IsDxilTarget(job.Request.Target) ? ".dxil" : ".spirv";
 	return {.Job = job, .Input = std::filesystem::path("_generated") / (name + ".hlsl"), .Code = output / (name + suffix + extension), .Reflection = output / "reflection.bin"};
-}
-
-static void WriteCompilerText(const std::filesystem::path& path, std::string_view text)
-{
-	std::string error;
-	if (!Files::TryWriteAllText(path, text, error))
-	{
-		throw Diagnostics::Error(error);
-	}
 }
 
 static void VerifyToolchain(std::uint64_t expected)
@@ -84,7 +76,7 @@ static ShaderCompileInvocation RunDxc(const std::filesystem::path& root, const D
 
 static ShaderCompileResult CompileProducer(const std::filesystem::path& root, const DxcProducer& producer, std::atomic<bool>& bUnsettled)
 {
-	WriteCompilerText(root / producer.Input, producer.Job.Source.Text);
+	Files::WriteFileBytes(root / producer.Input, std::as_bytes(std::span(producer.Job.Source.Text)));
 	auto invocation = RunDxc(root, producer, bUnsettled);
 	return ReadDxcOutput(root, producer, std::move(invocation));
 }
@@ -103,7 +95,7 @@ std::vector<ShaderCompileResult> CompileDxcProducers(std::span<const ShaderCompi
 	{
 		for (const auto& [path, contents] : sources.GetFiles())
 		{
-			WriteCompilerText(staging.GetPath() / std::filesystem::path(path).relative_path(), contents);
+			Files::WriteFileBytes(staging.GetPath() / std::filesystem::path(path).relative_path(), std::as_bytes(std::span(contents)));
 		}
 	}
 	VerifyToolchain(first.BackendVersion);

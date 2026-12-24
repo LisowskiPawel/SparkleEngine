@@ -1,114 +1,61 @@
 #include "PCH.h"
-
 #include "FrameGraph/FrameGraph.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
 #include "Core/Public/Diagnostics/Verify.h"
+#include "Diagnostics/PassExecutionDiagnostics.h"
+#include "RHI/Public/Commands/RenderCommandList.h"
 
-#include <cassert>
 #include <format>
-#include <string>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogFrameGraphBarrierPlayback, "Renderer.FrameGraph");
-
-static std::string FormatResourceLabel(const FrameGraphResourceHandle handle) noexcept
+static void InsertBarrierMarker(RenderCommandList& commandList, std::string_view passName, std::string_view barrierKind)
 {
-	if (!handle.IsValid())
+	if (PassExecutionDiagnostics::EmitsDetailedMarkers(commandList))
 	{
-		return "invalid";
+		constexpr RhiDiagnosticLabelColor markerColor{.Red = 120, .Green = 160, .Blue = 220, .Alpha = 255};
+		commandList.InsertDiagnosticMarker(std::format("Renderer.FrameGraph.{}.{}", passName, barrierKind), markerColor);
 	}
-
-	return std::format("{}", handle.index);
 }
 
-static void FailUnresolvedAliasingBarrier(std::string_view passName, const FrameGraphAliasingBarrier& barrier, std::string_view beforeResourceName, std::string_view afterResourceName) noexcept
+RhiResourceHandle FrameGraph::RequireBarrierResource(std::string_view passName, FrameGraphResourceHandle handle) const noexcept
 {
-	const std::string message = std::format(
-	    "FrameGraph aliasing barrier validation failed: pass='{}' block={} beforeHandle={} beforeResource='{}' afterHandle={} "
-	    "afterResource='{}'",
-	    passName,
-	    barrier.physicalBlockIndex,
-	    FormatResourceLabel(barrier.beforeHandle),
-	    beforeResourceName,
-	    FormatResourceLabel(barrier.afterHandle),
-	    afterResourceName);
-
-	Diagnostics::Fatal(LogFrameGraphBarrierPlayback, __FILE__, __LINE__, message);
+	const RhiResourceHandle resource = ResolveResource(handle);
+	if (!resource)
+	{
+		SPARKLE_DEFINE_LOG_CATEGORY_STATIC(logger, "Renderer.FrameGraph");
+		const auto message = std::format("Frame graph barrier in pass '{}' has no native resource for '{}' (handle {}).", passName, m_resourceRegistry.GetMetadata(handle).debugName, handle.index);
+		Diagnostics::Fatal(logger, __FILE__, __LINE__, message);
+	}
+	return resource;
 }
 
-static void FailUnresolvedResourceBarrier(std::string_view passName, const FrameGraphBarrier& barrier, std::string_view resourceName) noexcept
+void FrameGraph::EmitTransientAliasingBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphAliasingBarrier>& barriers) const
 {
-	const std::string message = std::format(
-	    "FrameGraph resource barrier failed: pass='{}' handle={} resource='{}' label='{}' beforeState={} afterState={}",
-	    passName,
-	    FormatResourceLabel(barrier.handle),
-	    resourceName,
-	    barrier.label.empty() ? "<unlabeled>" : barrier.label,
-	    ResourceStateToString(barrier.before),
-	    ResourceStateToString(barrier.after));
-
-	Diagnostics::Fatal(LogFrameGraphBarrierPlayback, __FILE__, __LINE__, message);
-}
-
-void FrameGraph::EmitTransientAliasingBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphAliasingBarrier>& barriers) const noexcept
-{
+	if (!barriers.empty())
+	{
+		InsertBarrierMarker(commandList, passName, "AliasingBarriers");
+	}
 	for (const FrameGraphAliasingBarrier& barrier : barriers)
 	{
-		assert(barrier.beforeHandle.IsValid());
-		assert(barrier.afterHandle.IsValid());
-
-		const RhiResourceHandle beforeResource = ResolveResource(barrier.beforeHandle);
-		const RhiResourceHandle afterResource = ResolveResource(barrier.afterHandle);
-
-		if (!beforeResource || !afterResource)
-		{
-			std::string_view beforeName = "<unknown>";
-			if (m_resourceRegistry.IsRegistered(barrier.beforeHandle))
-			{
-				beforeName = m_resourceRegistry.GetMetadata(barrier.beforeHandle).debugName;
-			}
-
-			std::string_view afterName = "<unknown>";
-			if (m_resourceRegistry.IsRegistered(barrier.afterHandle))
-			{
-				afterName = m_resourceRegistry.GetMetadata(barrier.afterHandle).debugName;
-			}
-
-			FailUnresolvedAliasingBarrier(passName, barrier, beforeName, afterName);
-		}
-
-		commandList.AliasResource(beforeResource, afterResource);
+		commandList.AliasResource(RequireBarrierResource(passName, barrier.beforeHandle), RequireBarrierResource(passName, barrier.afterHandle));
 	}
 }
 
-void FrameGraph::EmitCompiledBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphBarrier>& barriers) const noexcept
+void FrameGraph::EmitCompiledBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphBarrier>& barriers) const
 {
+	if (!barriers.empty())
+	{
+		InsertBarrierMarker(commandList, passName, "ResourceBarriers");
+	}
 	for (const FrameGraphBarrier& barrier : barriers)
 	{
-		const RhiResourceHandle resource = ResolveResource(barrier.handle);
-		if (!resource)
+		const RhiResourceHandle resource = RequireBarrierResource(passName, barrier.handle);
+		if (barrier.type == FrameGraphBarrier::Type::Transition)
 		{
-			std::string_view resourceName = "<unknown>";
-			if (m_resourceRegistry.IsRegistered(barrier.handle))
-			{
-				resourceName = m_resourceRegistry.GetMetadata(barrier.handle).debugName;
-			}
-
-			FailUnresolvedResourceBarrier(passName, barrier, resourceName);
+			commandList.TransitionResource(resource, barrier.before, barrier.after);
 		}
-
-		switch (barrier.type)
+		else
 		{
-			case FrameGraphBarrier::Type::Transition:
-				commandList.TransitionResource(resource, barrier.before, barrier.after);
-				break;
-			case FrameGraphBarrier::Type::UnorderedAccess:
-			case FrameGraphBarrier::Type::AccelerationStructure:
-				commandList.UnorderedAccessBarrier(resource);
-				break;
-			default:
-				assert(false);
-				break;
+			commandList.UnorderedAccessBarrier(resource);
 		}
 	}
 }

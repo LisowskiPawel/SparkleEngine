@@ -30,10 +30,6 @@ private:
 static bool RelaunchEditorProcess()
 {
 	const auto executable = Filesystem::GetExecutablePath();
-	if (executable.empty())
-	{
-		return false;
-	}
 	std::wstring commandLine(GetCommandLineW());
 	STARTUPINFOW startup{.cb = sizeof(STARTUPINFOW)};
 	PROCESS_INFORMATION child{};
@@ -78,34 +74,35 @@ EditorHostServices EditorApplication::BindUi(GameApplication& game, Renderer& re
 	auto& window = game.m_window;
 
 	EditorHostServices hostServices{
-	    .Levels = *game.m_levelSession,
-	    .AcquireWorldReadView = [&world] { return world.AcquireReadView(); },
-	    .SubmitWorldEdit = [&world](WorldEditPayload payload, std::uint64_t generation) { return world.SubmitEdit(std::move(payload), generation); },
-	    .SubmitRenderingSettings =
-	        [&renderer](EngineRenderingSettingsState settings)
-	    {
-		    EngineRenderingSettingsPersistence::Write(settings);
-		    renderer.SubmitRenderingSettings(std::move(settings));
-	    },
-	    .CaptureRenderingSettings = [&renderer] { return renderer.CaptureRenderingSettings(); },
-	    .ConsoleVariables = [&renderer](CVarControlRequest request) { return renderer.ExecuteConsoleVariables(std::move(request)); },
-	    .RequestRestart =
-	        [&window, &ui]
-	    {
-		    if (RelaunchEditorProcess())
-		    {
-			    window.RequestClose();
-		    }
-		    else
-		    {
-			    ui->AppendConsoleOutput(ConsoleOutputRecord::Error("Editor restart could not launch a new process."), true);
-		    }
-	    },
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
-	    .ExternalCapture{.Observe = [&renderer] { return renderer.ObserveExternalCapture(); }, .Request = [&renderer](std::uint64_t generation) { renderer.RequestExternalCapture(generation); }},
-#endif
-	    .HostWindow = window,
-	    .Input = game.m_inputSystem};
+		.Levels = *game.m_levelSession,
+		.AcquireWorldReadView = [&world] { return world.AcquireReadView(); },
+		.SubmitWorldEdit = [&world](WorldEditPayload payload, std::uint64_t generation) { return world.SubmitEdit(std::move(payload), generation); },
+		.SubmitRenderingSettings =
+		[&renderer](EngineRenderingSettingsState settings)
+		{
+			EngineRenderingSettingsPersistence::Write(settings);
+			renderer.SubmitRenderingSettings(std::move(settings));
+		},
+		.CaptureRenderingSettings = [&renderer] { return renderer.CaptureRenderingSettings(); },
+		.ConsoleVariables = [&renderer](CVarControlRequest request) { return renderer.ExecuteConsoleVariables(std::move(request)); },
+		.RequestRestart =
+		[&window, &ui]
+		{
+			if (RelaunchEditorProcess())
+			{
+				window.RequestClose();
+			}
+			else
+			{
+				ui->AppendConsoleOutput(ConsoleOutputRecord::Error("Editor restart could not launch a new process."), true);
+			}
+		},
+		#if SPARKLE_WITH_EXTERNAL_CAPTURE
+		.ExternalCapture{.Observe = [&renderer] { return renderer.ObserveExternalCapture(); }, .Request = [&renderer](std::uint64_t generation) { renderer.RequestExternalCapture(generation); }},
+		#endif
+		.HostWindow = window,
+		.Input = game.m_inputSystem
+	};
 
 	if (operations.CanCompileShaders())
 	{
@@ -134,7 +131,7 @@ void EditorApplication::RenderFrame(Renderer& renderer, UI& ui, EditorOperations
 int RunEditorApplication(EditorShaderCompileAction compileShaders)
 {
 	return Application::Launch(
-	    L"Sparkle.EditorThread",
-	    "Sparkle Editor could not complete the operation",
-	    [&](RendererGraphicsLaunch graphics) { EditorApplication::Run(std::move(compileShaders), graphics); });
+		L"Sparkle.EditorThread",
+		"Sparkle Editor could not complete the operation",
+		[&](RendererGraphicsLaunch graphics) { EditorApplication::Run(std::move(compileShaders), graphics); });
 }

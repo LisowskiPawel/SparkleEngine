@@ -1,12 +1,9 @@
-set(version "1.0.240308001")
-set(archive "winpixeventruntime.${version}.nupkg")
-set(root "${SPARKLE_SOURCE_CACHE_ROOT}/winpixeventruntime-src")
-sparkle_prepare_dependency(archive "https://api.nuget.org/v3-flatcontainer/winpixeventruntime/${version}/${archive}"
-        "${archive}" winpixeventruntime-src 726acc93d6968e2146261a1e415521747d50ad69894c2b42b5d0d4c29fd66ec4
-        Include/WinPixEventRuntime/pix3.h bin/x64/WinPixEventRuntime.lib bin/x64/WinPixEventRuntime.dll license.txt)
+sparkle_prepare_dependency(archive winpixeventruntime
+        https://api.nuget.org/v3-flatcontainer/winpixeventruntime/1.0.240308001/winpixeventruntime.1.0.240308001.nupkg
+        726acc93d6968e2146261a1e415521747d50ad69894c2b42b5d0d4c29fd66ec4)
 add_library(Microsoft::WinPixEventRuntime SHARED IMPORTED GLOBAL)
 set_target_properties(Microsoft::WinPixEventRuntime PROPERTIES
-        IMPORTED_IMPLIB "${root}/bin/x64/WinPixEventRuntime.lib"
-        IMPORTED_LOCATION "${root}/bin/x64/WinPixEventRuntime.dll"
-        INTERFACE_INCLUDE_DIRECTORIES "${root}/Include/WinPixEventRuntime"
-        SPARKLE_LICENSE_FILE "${root}/license.txt")
+        IMPORTED_IMPLIB "${winpixeventruntime_SOURCE_DIR}/bin/x64/WinPixEventRuntime.lib"
+        IMPORTED_LOCATION "${winpixeventruntime_SOURCE_DIR}/bin/x64/WinPixEventRuntime.dll"
+        INTERFACE_INCLUDE_DIRECTORIES "${winpixeventruntime_SOURCE_DIR}/Include/WinPixEventRuntime"
+        SPARKLE_LICENSE_FILE "${winpixeventruntime_SOURCE_DIR}/license.txt")

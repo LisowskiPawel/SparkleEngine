@@ -21,8 +21,6 @@ public:
 	void Cancel() noexcept;
 
 private:
-	void PublishShaders(Renderer& renderer, UI& ui);
-
 	EditorShaderCompileAction m_compile;
 	std::stop_source m_stop;
 	std::future<ConsoleOutputRecord> m_capture;

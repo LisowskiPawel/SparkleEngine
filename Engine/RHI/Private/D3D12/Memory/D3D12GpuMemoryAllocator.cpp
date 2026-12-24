@@ -7,7 +7,6 @@
 
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 
-#include "Core/Public/Formatting/HexFormat.h"
 #include "Memory/RhiRecordingResourceSnapshot.h"
 #include "D3D12/Memory/D3D12MemoryUsage.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -236,8 +235,8 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 
 		SPDLOG_LOGGER_WARN(
 			g_d3d12MemoryLogger,
-			"D3D12 allocation failed: hr={} bytes={} category={} residency={} liveAllocations={} liveHeaps={} name='{}'",
-			Formatting::FormatPrefixedHexUInt32(static_cast<std::uint32_t>(hr)),
+			"D3D12 allocation failed: hr=0x{:08X} bytes={} category={} residency={} liveAllocations={} liveHeaps={} name='{}'",
+			static_cast<std::uint32_t>(hr),
 			static_cast<std::uint64_t>(resourceDesc.Width),
 			RhiMemoryCategoryName(category),
 			RhiMemoryResidencyClassName(residencyClass),

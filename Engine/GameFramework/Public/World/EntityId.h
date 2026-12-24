@@ -18,8 +18,6 @@ public:
 
 	constexpr EntityId() noexcept = default;
 
-	static constexpr EntityId Invalid() noexcept { return EntityId{}; }
-
 	constexpr bool IsValid() const noexcept { return m_slot != InvalidSlot; }
 
 	constexpr Slot GetSlot() const noexcept { return m_slot; }
@@ -30,7 +28,7 @@ private:
 	friend class ECS::GameWorldState;
 
 	explicit constexpr EntityId(Slot slot) noexcept :
-	    m_slot(slot)
+		m_slot(slot)
 	{
 	}
 

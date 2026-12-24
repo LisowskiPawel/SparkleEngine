@@ -1,6 +1,6 @@
 #pragma once
 
-#include "FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
 #include <cstdint>
 #include <string_view>
@@ -19,7 +19,7 @@ enum class FrameGraphDepthStencilAccess : std::uint8_t
 
 struct FrameGraphAttachmentBinding final
 {
-	FrameGraphTextureHandle Handle = FrameGraphTextureHandle::Invalid();
+	FrameGraphTextureHandle Handle = {};
 	FrameGraphAttachmentLoadAction Load = FrameGraphAttachmentLoadAction::Load;
 	FrameGraphDepthStencilAccess DepthStencilAccess = FrameGraphDepthStencilAccess::ReadWrite;
 	std::string_view Label;

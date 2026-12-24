@@ -1,9 +1,9 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 
-FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraphBuilder& builder, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent);
-FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraphBuilder& builder, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent);
+FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent);
+FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraph& graph, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent);

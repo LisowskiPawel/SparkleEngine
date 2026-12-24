@@ -4,6 +4,8 @@
 #include "RHI/Public/Commands/RhiQueueCapabilities.h"
 
 #include <cstdint>
+#include <string_view>
+#include <vector>
 
 class FrameGraphResourceRegistry;
 enum class FrameGraphResourceKind : std::uint8_t;
@@ -11,10 +13,7 @@ enum class FrameGraphResourceKind : std::uint8_t;
 class FrameGraphCompiler final
 {
 public:
-	FrameGraphCompiler(
-		FrameGraphPlan& plan,
-		FrameGraphResourceRegistry& resourceRegistry,
-		const RhiQueueCapabilities& queueCapabilities) noexcept;
+	FrameGraphCompiler(FrameGraphPlan& plan, FrameGraphResourceRegistry& resourceRegistry, const RhiQueueCapabilities& queueCapabilities) noexcept;
 
 	void CompileResourcePlan() noexcept;
 	void CompileExecutionPlan() noexcept;
@@ -29,16 +28,12 @@ private:
 	void BuildTransientResourceLifetimes() noexcept;
 	void PlanTransientAliasing() noexcept;
 	void BuildResourceBarriers() noexcept;
-	void BuildPassResourceBarriers(FrameGraphPassIndex passIndex) noexcept;
-	void BuildQueueOwnershipBarriers(
-		FrameGraphPassIndex passIndex,
-		FrameGraphPassNode& passRecord,
-		const PassResourceDeclaration& declaration,
-		FrameGraphResourcePlanningState& compiledResource) noexcept;
-	void BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration, FrameGraphResourcePlanningState& compiledResource) noexcept;
+	void AddTransition(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, ResourceState after, std::string_view label) noexcept;
+	void ReleaseToCommonState(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, std::string_view label) noexcept;
+	void BuildQueueOwnershipBarriers(FrameGraphPassNode& passRecord, FrameGraphResourceHandle handle) noexcept;
+	void BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration) noexcept;
 	void BuildFinalResourceBarriers() noexcept;
-	static bool HasCompiledBarrier(const FrameGraphPassNode& passRecord, FrameGraphResourceHandle handle, FrameGraphBarrier::Type type) noexcept;
-	void ResetCompiledResourceStatesForBarrierPlanning() noexcept;
+	void BuildRecordingChunks(FrameGraphSubmissionBatch& batch);
 	static ResourceState InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept;
 	FrameGraphResourcePlanningState& GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept;
 	FrameGraphTransientResourcePlan* FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept;

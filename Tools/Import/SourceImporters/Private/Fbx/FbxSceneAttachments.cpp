@@ -41,11 +41,11 @@ static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode>
 		// Undo Assimp's 2 * Position - LookAt rewrite before converting the attachment.
 		const aiVector3D authoredDirection = sourceCamera->mPosition * 2.0f - sourceCamera->mLookAt;
 		camera.worldTransform = AssimpNodeTransformConverter::BuildNodeAttachedOrientation(
-		    nodes[camera.sourceNodeIndex].WorldTransform,
-		    sourceCamera->mPosition,
-		    authoredDirection,
-		    sourceCamera->mUp,
-		    sourceMetersPerUnit);
+			nodes[camera.sourceNodeIndex].WorldTransform,
+			sourceCamera->mPosition,
+			authoredDirection,
+			sourceCamera->mUp,
+			sourceMetersPerUnit);
 
 		WriteImportedSceneName(camera.name, sourceCamera->mName.C_Str(), "FBX camera", cameraIndex);
 		importedScene.cameras.push_back(camera);
@@ -106,11 +106,11 @@ static void ApplyWorldPose(const aiLight& source, const aiMatrix4x4& nodeWorldTr
 {
 	using namespace DirectX;
 	light.worldTransform = light.kind == SceneLightKind::Point
-	    ? AssimpNodeTransformConverter::BuildNodeAttachedTranslation(nodeWorldTransform, source.mPosition, metersPerUnit)
-	    : AssimpNodeTransformConverter::BuildNodeAttachedOrientation(nodeWorldTransform, source.mPosition, source.mDirection, source.mUp, metersPerUnit);
+		? AssimpNodeTransformConverter::BuildNodeAttachedTranslation(nodeWorldTransform, source.mPosition, metersPerUnit)
+		: AssimpNodeTransformConverter::BuildNodeAttachedOrientation(nodeWorldTransform, source.mPosition, source.mDirection, source.mUp, metersPerUnit);
 	const XMMATRIX world = XMLoadFloat4x4(&light.worldTransform);
-	const auto direction = XMVector3TransformNormal(XMVectorSet(WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ, 0.0f), world);
-	const auto tangent = XMVector3TransformNormal(XMVectorSet(WorldCoordinates::kRightX, WorldCoordinates::kRightY, WorldCoordinates::kRightZ, 0.0f), world);
+	const auto direction = XMVector3TransformNormal(XMLoadFloat3(&WorldCoordinates::kForward), world);
+	const auto tangent = XMVector3TransformNormal(XMLoadFloat3(&WorldCoordinates::kRight), world);
 	XMStoreFloat3(&light.direction, XMVector3Normalize(direction));
 	XMStoreFloat3(&light.tangent, XMVector3Normalize(tangent));
 }

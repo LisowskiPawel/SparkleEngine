@@ -14,15 +14,6 @@
 
 namespace Files
 {
-	static void MovePublishedFile(const std::filesystem::path& source, const std::filesystem::path& destination)
-	{
-		std::string error;
-		if (!TryFinalizeTemporaryFile(source, destination, error))
-		{
-			throw Diagnostics::Error(error);
-		}
-	}
-
 	bool IsPublicationMember(const std::filesystem::path& path, const std::filesystem::path& root)
 	{
 		const auto relative = Paths::TryMakeRelativeUnderRoot(path, root);
@@ -98,10 +89,10 @@ namespace Files
 		{
 			if (replacement.bHasPrevious)
 			{
-				MovePublishedFile(replacement.File.PublishedPath, replacement.BackupPath);
+				PublishTemporaryFile(replacement.File.PublishedPath, replacement.BackupPath);
 				replacement.CurrentProgress = FileSetReplacement::Progress::BackedUp;
 			}
-			MovePublishedFile(replacement.File.StagedPath, replacement.File.PublishedPath);
+			PublishTemporaryFile(replacement.File.StagedPath, replacement.File.PublishedPath);
 			replacement.CurrentProgress = FileSetReplacement::Progress::Installed;
 		}
 	}
@@ -124,7 +115,7 @@ namespace Files
 			const bool bStarted = replacement->CurrentProgress != FileSetReplacement::Progress::Untouched;
 			if (bStarted && replacement->bHasPrevious)
 			{
-				MovePublishedFile(replacement->BackupPath, replacement->File.PublishedPath);
+				PublishTemporaryFile(replacement->BackupPath, replacement->File.PublishedPath);
 			}
 			else if (replacement->CurrentProgress == FileSetReplacement::Progress::Installed)
 			{

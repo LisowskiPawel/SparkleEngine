@@ -1,24 +1,7 @@
-set(SPARKLE_SDL_REVISION f00dc919ca35b9756316e86c4777392de442f9b2)
-set(SPARKLE_SDL_REQUIRED_FILES CMakeLists.txt LICENSE.txt
-    include/SDL3/SDL.h include/SDL3/SDL_video.h include/SDL3/SDL_events.h
-    include/SDL3/SDL_mouse.h include/SDL3/SDL_system.h
-    src/video/windows/SDL_windowsevents.c src/video/windows/SDL_windowswindow.c
-    src/libm/e_pow.c src/libm/math_private.h src/libm/s_isinf.c src/libm/s_isinff.c)
-
-sparkle_prepare_dependency(git sdl3
-    https://github.com/libsdl-org/SDL.git
-    ${SPARKLE_SDL_REVISION}
-    REQUIRED_PATHS ${SPARKLE_SDL_REQUIRED_FILES})
-
-set(SDL_SHARED ON)
-set(SDL_STATIC OFF)
-set(SDL_VIDEO ON)
-set(SDL_VENDOR_INFO "${SPARKLE_SDL_REVISION}")
-foreach (subsystem IN ITEMS AUDIO GPU RENDER CAMERA JOYSTICK HAPTIC HIDAPI POWER
-        SENSOR DIALOG TRAY OPENGL OPENGLES VULKAN DUMMYVIDEO OFFSCREEN
-        TEST_LIBRARY TESTS EXAMPLES INSTALL INSTALL_DOCS UNINSTALL)
-    set(SDL_${subsystem} OFF)
-endforeach ()
-
-# Upstream owns its compilation policy; Sparkle's CRT/profile flags remain compatible.
-sparkle_add_dependency_subdirectory(${sdl3_SOURCE_DIR} ${sdl3_BINARY_DIR} EXCLUDE_FROM_ALL)
+set(SDL_VENDOR_INFO f00dc919ca35b9756316e86c4777392de442f9b2)
+sparkle_prepare_dependency(git sdl3 https://github.com/libsdl-org/SDL.git
+        "${SDL_VENDOR_INFO}")
+set(BUILD_SHARED_LIBS ON)
+sparkle_add_dependency_subdirectory(sdl3
+        SDL_AUDIO SDL_GPU SDL_RENDER SDL_CAMERA SDL_JOYSTICK SDL_HAPTIC SDL_HIDAPI SDL_POWER SDL_SENSOR SDL_DIALOG SDL_TRAY
+        SDL_OPENGL SDL_OPENGLES SDL_VULKAN SDL_DUMMYVIDEO SDL_OFFSCREEN SDL_TEST_LIBRARY)

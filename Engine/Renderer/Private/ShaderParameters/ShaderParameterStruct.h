@@ -1,8 +1,12 @@
 #pragma once
 
+// Only the macros use these headers, so unused-include cleanup must not remove them.
+#include "FrameGraph/FrameGraphResourceHandle.h" // IWYU pragma: keep
+#include "RHI/Public/Descriptors/RhiDescriptorHandles.h" // IWYU pragma: keep
 #include "RHI/Public/Shaders/Authoring/ShaderParameterStruct.h"
 
 #include <cstddef>
+#include <optional> // IWYU pragma: keep
 #include <type_traits>
 
 struct FrameUniformData;
