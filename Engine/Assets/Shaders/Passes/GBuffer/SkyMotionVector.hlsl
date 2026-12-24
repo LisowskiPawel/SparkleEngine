@@ -1,5 +1,3 @@
-#include "/Engine/Resources/ViewUniformData.hlsli"
-
 #include "/Engine/Geometry/ScreenSpace.hlsli"
 #include "/Engine/Passes/GBuffer/MotionVector.hlsli"
 #include "/Engine/Passes/GBuffer/SceneDepthUtils.hlsli"
@@ -10,22 +8,15 @@ RWTexture2D<float2> GBufferMotionVector;
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width = 0u;
-	uint height = 0u;
-	GBufferMotionVector.GetDimensions(width, height);
-
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (pixelCoord.x >= width || pixelCoord.y >= height)
+	if (!SceneDepthUtils::IsSkyDeviceZ(GBufferDeviceZ[pixelCoord]))
 	{
 		return;
 	}
 
-	const float deviceZ = GBufferDeviceZ.Load(int3(pixelCoord, 0));
-	if (!SceneDepthUtils::IsSkyDeviceZ(deviceZ))
-	{
-		return;
-	}
-
+	// The sky is infinitely distant, so only camera rotation moves it.
 	const float3 directionWorld = ComputeSkyViewDirectionWorld(pixelCoord);
-	GBufferMotionVector[pixelCoord] = MotionVectors::ComputeCameraRotation(pixelCoord, directionWorld, ViewportSize);
+	const float4 previousDirectionView = mul(float4(directionWorld, 0.0f), PreviousWorldToViewMatrix);
+	const float4 previousClipPosition = mul(previousDirectionView, PreviousViewToClipMatrix);
+	GBufferMotionVector[pixelCoord] = MotionVectors::Compute(float2(pixelCoord) + 0.5f, previousClipPosition);
 }

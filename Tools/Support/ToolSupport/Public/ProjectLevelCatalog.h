@@ -2,7 +2,6 @@
 
 #include "Assets/Public/Scene/Animation/RequiredSourceAnimation.h"
 
-#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -47,9 +46,10 @@ struct ProjectLevelCatalog final
 	std::vector<ProjectLevelCatalogEntry> levels;
 	std::map<std::string, ProjectAssetPack, std::less<>> assetPacks;
 
+	const ProjectLevelCatalogEntry& GetLevel(std::string_view id) const;
 	std::optional<std::filesystem::path> FindMissingLevelSourceInput(const ProjectLevelCatalogEntry& level) const;
 	std::optional<std::filesystem::path> FindMissingAssetPackInput(std::string_view assetPackId) const;
 };
 
 ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& projectRoot);
-bool SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std::string_view levelId, std::string& error);
+void SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std::string_view levelId);

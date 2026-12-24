@@ -4,6 +4,10 @@
 #include "/Engine/Material/MaterialTextureTableCapacity.hlsli"
 #include "/Engine/Resources/MaterialTextureMappingData.hlsli"
 
+// The nonuniform index must reach the global table: passing the table or one of its textures copies
+// descriptors, which loses the qualifier or fails SPIR-V legalization.
+Texture2D MaterialTextureTable[MaterialTextureTableFixedCapacity] : register(t0, space1);
+
 namespace MaterialTextures
 {
 	uint ResolveTextureIndex(uint4 textureIndices0, uint4 textureIndices1, uint textureSlot)
@@ -28,11 +32,11 @@ namespace MaterialTextures
 		return ((texel % size) + size) % size;
 	}
 
-	float4 SampleBaseLevelBilinear(Texture2D table[MaterialTextureTableFixedCapacity], uint textureIndex, float2 uv, uint addressModes)
+	float4 SampleBaseLevelBilinear(uint textureIndex, float2 uv, uint addressModes)
 	{
 		uint width;
 		uint height;
-		table[NonUniformResourceIndex(textureIndex)].GetDimensions(width, height);
+		MaterialTextureTable[NonUniformResourceIndex(textureIndex)].GetDimensions(width, height);
 		const float2 texelPosition = uv * float2(width, height) - 0.5f;
 		const int2 first = int2(floor(texelPosition));
 		const float2 weight = frac(texelPosition);
@@ -47,10 +51,10 @@ namespace MaterialTextures
 		const int2 p01 = int2(firstU, nextV);
 		const int2 p11 = int2(p10.x, p01.y);
 
-		const float4 texel00 = table[NonUniformResourceIndex(textureIndex)].Load(int3(p00, 0));
-		const float4 texel10 = table[NonUniformResourceIndex(textureIndex)].Load(int3(p10, 0));
-		const float4 texel01 = table[NonUniformResourceIndex(textureIndex)].Load(int3(p01, 0));
-		const float4 texel11 = table[NonUniformResourceIndex(textureIndex)].Load(int3(p11, 0));
+		const float4 texel00 = MaterialTextureTable[NonUniformResourceIndex(textureIndex)].Load(int3(p00, 0));
+		const float4 texel10 = MaterialTextureTable[NonUniformResourceIndex(textureIndex)].Load(int3(p10, 0));
+		const float4 texel01 = MaterialTextureTable[NonUniformResourceIndex(textureIndex)].Load(int3(p01, 0));
+		const float4 texel11 = MaterialTextureTable[NonUniformResourceIndex(textureIndex)].Load(int3(p11, 0));
 		const float4 row0 = lerp(texel00, texel10, weight.x);
 		const float4 row1 = lerp(texel01, texel11, weight.x);
 		return lerp(row0, row1, weight.y);

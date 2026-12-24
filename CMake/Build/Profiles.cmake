@@ -21,12 +21,6 @@ foreach (config IN LISTS CMAKE_CONFIGURATION_TYPES)
     foreach (kind IN ITEMS EXE SHARED MODULE)
         set(CMAKE_${kind}_LINKER_FLAGS_${upper} "${link}" CACHE STRING "${config} linker flags" FORCE)
     endforeach ()
-    set(CMAKE_STATIC_LINKER_FLAGS_${upper} "" CACHE STRING "${config} static linker flags" FORCE)
 endforeach()
 
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:DebugEditor,DebugGame>:Debug>DLL")
-
-set(SPARKLE_NATIVE_COMPILE_DEFINITIONS
-    "SPARKLE_BUILD_SHIPPING=$<CONFIG:ShippingEditor,ShippingGame>"
-    "SPARKLE_TARGET_EDITOR=$<CONFIG:DebugEditor,DevelopmentEditor,ShippingEditor>"
-)

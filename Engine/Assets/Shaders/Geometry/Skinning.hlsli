@@ -11,7 +11,7 @@ struct SkinnedVertexAttributes
 
 float3 TransformSkinnedNormal(const float3 normal, const float4x4 skinningMatrix)
 {
-	const float3x3 linearTransform = (float3x3)skinningMatrix;
+	const float3x3 linearTransform = (float3x3) skinningMatrix;
 	const float3 cofactor0 = cross(linearTransform[1], linearTransform[2]);
 	const float3 cofactor1 = cross(linearTransform[2], linearTransform[0]);
 	const float3 cofactor2 = cross(linearTransform[0], linearTransform[1]);
@@ -32,38 +32,28 @@ bool IsSkinnedMeshInstance(const MeshInstanceData meshInstance)
 
 float4x4 LoadSkinningMatrix(const MeshInstanceData meshInstance, const uint vertexIndex, StructuredBuffer<JointMatrixData> joints)
 {
-	const VertexSkinInfluenceData skinInfluence = SkinInfluences[vertexIndex];
+	const VertexSkinInfluenceData influence = SkinInfluences[vertexIndex];
+	const uint4 joints0 = meshInstance.JointMatrixOffset + influence.JointIndices0;
+	const uint4 joints1 = meshInstance.JointMatrixOffset + influence.JointIndices1;
+	float4x4 skinningMatrix = (float4x4) 0.0f;
 
-	return joints[meshInstance.JointMatrixOffset + skinInfluence.JointIndices0.x].Matrix * skinInfluence.JointWeights0.x
-	    + joints[meshInstance.JointMatrixOffset + skinInfluence.JointIndices0.y].Matrix * skinInfluence.JointWeights0.y
-	    + joints[meshInstance.JointMatrixOffset + skinInfluence.JointIndices0.z].Matrix * skinInfluence.JointWeights0.z
-	    + joints[meshInstance.JointMatrixOffset + skinInfluence.JointIndices0.w].Matrix * skinInfluence.JointWeights0.w
-	    + joints[meshInstance.JointMatrixOffset + skinInfluence.JointIndices1.x].Matrix * skinInfluence.JointWeights1.x
-	    + joints[meshInstance.JointMatrixOffset + skinInfluence.JointIndices1.y].Matrix * skinInfluence.JointWeights1.y
-	    + joints[meshInstance.JointMatrixOffset + skinInfluence.JointIndices1.z].Matrix * skinInfluence.JointWeights1.z
-	    + joints[meshInstance.JointMatrixOffset + skinInfluence.JointIndices1.w].Matrix * skinInfluence.JointWeights1.w;
+	[unroll]
+	for (uint index = 0u; index < 4u; ++index)
+	{
+		skinningMatrix += joints[joints0[index]].Matrix * influence.JointWeights0[index];
+		skinningMatrix += joints[joints1[index]].Matrix * influence.JointWeights1[index];
+	}
+	return skinningMatrix;
 }
 
-SkinnedVertexAttributes ApplySkinning(const MeshInstanceData meshInstance,
-                                      const uint vertexIndex,
-                                      const float3 position,
-                                      const float3 normal,
-                                      const float3 tangent,
-                                      StructuredBuffer<JointMatrixData> joints)
+SkinnedVertexAttributes ApplySkinning(const MeshInstanceData meshInstance, const uint vertexIndex, SkinnedVertexAttributes attributes, StructuredBuffer<JointMatrixData> joints)
 {
-	SkinnedVertexAttributes attributes;
-	attributes.Position = position;
-	attributes.Normal = normal;
-	attributes.Tangent = tangent;
-
-	if (!IsSkinnedMeshInstance(meshInstance))
+	if (IsSkinnedMeshInstance(meshInstance))
 	{
-		return attributes;
+		const float4x4 skinningMatrix = LoadSkinningMatrix(meshInstance, vertexIndex, joints);
+		attributes.Position = mul(float4(attributes.Position, 1.0f), skinningMatrix).xyz;
+		attributes.Normal = TransformSkinnedNormal(attributes.Normal, skinningMatrix);
+		attributes.Tangent = normalize(mul(attributes.Tangent, (float3x3) skinningMatrix));
 	}
-
-	const float4x4 skinningMatrix = LoadSkinningMatrix(meshInstance, vertexIndex, joints);
-	attributes.Position = mul(float4(position, 1.0f), skinningMatrix).xyz;
-	attributes.Normal = TransformSkinnedNormal(normal, skinningMatrix);
-	attributes.Tangent = normalize(mul(tangent, (float3x3)skinningMatrix));
 	return attributes;
 }

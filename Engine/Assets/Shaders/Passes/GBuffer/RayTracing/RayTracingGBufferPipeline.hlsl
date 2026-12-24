@@ -4,5 +4,5 @@
 [shader("raygeneration")]
 void RayTracingGBufferRayGeneration()
 {
-	RayTracingGBuffer::TraceAndStore(DispatchRaysIndex().xy);
+	TraceAndStoreGBuffer(DispatchRaysIndex().xy);
 }

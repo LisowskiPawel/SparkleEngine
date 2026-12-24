@@ -1,86 +1,47 @@
-#include "/Engine/RayTracing/RayTracingSceneTraceInline.hlsli"
+#include "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectReservoir.hlsli"
+#include "/Engine/Passes/Lighting/Restir/Reconstruction/RayReconstructionGuides.hlsli"
 
 Texture2D<float4> CurrentReservoirSampleTexture;
 Texture2D<float4> CurrentReservoirWeightTexture;
-Texture2D SkyTexture;
-SamplerState SamplerLinearNoMipWrapClampClamp;
-
-#include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
-#include "/Engine/Resources/MeshInstanceShaderData.hlsli"
-
-RaytracingAccelerationStructure SceneTlas;
-
-#include "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectReservoir.hlsli"
-
 RWTexture2D<float4> IndirectDiffuse;
 RWTexture2D<float4> IndirectSpecular;
-
-#include "/Engine/Passes/Lighting/Restir/Reconstruction/RayReconstructionGuides.hlsli"
-
-void StoreIndirectLighting(uint2 pixelCoord, GBufferSurface surface, PathLighting::Result path, float reservoirWeight)
-{
-	if (RestirIndirectEvaluateDiffuse != 0u)
-	{
-		const float3 diffuse = path.DiffuseContribution * reservoirWeight;
-		IndirectDiffuse[pixelCoord] = float4(diffuse, any(diffuse > 0.0f) ? 1.0f : 0.0f);
-	}
-
-	bool bHasSpecular = false;
-	if (RestirIndirectEvaluateSpecular != 0u)
-	{
-		const float3 specular = path.SpecularContribution * reservoirWeight;
-		bHasSpecular = any(specular > 0.0f);
-		IndirectSpecular[pixelCoord] = float4(specular, bHasSpecular ? 1.0f : 0.0f);
-	}
-
-	if (WriteRayReconstructionGuides != 0u)
-	{
-		RayReconstructionGuides::WriteSpecularHitDistance(pixelCoord, path.FirstHitPositionWorld, surface.PositionWorld, bHasSpecular && path.bFirstRayHit);
-	}
-}
 
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint2 extent;
-	IndirectDiffuse.GetDimensions(extent.x, extent.y);
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (any(pixelCoord >= extent))
+	if (!IsPixelInViewport(pixelCoord))
 	{
 		return;
 	}
 
+	// The graph clears lighting and guides, so pixels without a surface or a path need no store.
 	const GBufferSurface surface = LoadGBufferSurface(pixelCoord);
-
-	const float4 samplePayload = CurrentReservoirSampleTexture.Load(int3(pixelCoord, 0));
-	const float4 weightPayload = CurrentReservoirWeightTexture.Load(int3(pixelCoord, 0));
-	const IndirectReservoir::Reservoir reservoir = IndirectReservoir::UnpackReservoir(samplePayload, weightPayload);
-
 	if (!surface.bValid)
 	{
-		if (WriteRayReconstructionGuides != 0u)
-		{
-			RayReconstructionGuides::Clear(pixelCoord);
-		}
 		return;
 	}
 
 	if (WriteRayReconstructionGuides != 0u)
 	{
-		RayReconstructionGuides::WriteSurface(pixelCoord, surface.GBuffer, SurfaceViewDirectionOrNormal(surface));
+		RayReconstructionGuides::WriteSurface(pixelCoord, surface);
 	}
 
-	if (!IndirectReservoir::IsValid(reservoir))
+	const RestirReservoir reservoir = RestirReservoirs::Load(CurrentReservoirSampleTexture, CurrentReservoirWeightTexture, pixelCoord);
+	if (!RestirReservoirs::HasSample(reservoir))
 	{
-		if (WriteRayReconstructionGuides != 0u)
-		{
-			RayReconstructionGuides::ClearSpecularHitDistance(pixelCoord);
-		}
 		return;
 	}
 
-	const PathLighting::Result path = IndirectReservoir::EvaluateCandidate(surface, reservoir.Selected);
-	const float reservoirWeight = RestirReservoirCommon::NormalizeWeight(reservoir.Weights, IndirectReservoir::MinTarget);
+	const PathLighting::Result path = IndirectReservoir::ReplayPath(surface, reservoir.PackedSample);
+	const float contributionWeight = RestirReservoirs::ContributionWeight(reservoir);
+	const float3 diffuse = path.DiffuseContribution * contributionWeight;
+	const float3 specular = path.SpecularContribution * contributionWeight;
+	IndirectDiffuse[pixelCoord] = float4(diffuse, any(diffuse > 0.0f) ? 1.0f : 0.0f);
+	IndirectSpecular[pixelCoord] = float4(specular, any(specular > 0.0f) ? 1.0f : 0.0f);
 
-	StoreIndirectLighting(pixelCoord, surface, path, reservoirWeight);
+	if (WriteRayReconstructionGuides != 0u && any(specular > 0.0f))
+	{
+		RayReconstructionSpecularHitDistance[pixelCoord] = path.FirstHitDistance;
+	}
 }

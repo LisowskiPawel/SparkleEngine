@@ -1,5 +1,4 @@
-#ifndef SPARKLE_RAY_TRACING_PATH_BSDF_HLSLI
-#define SPARKLE_RAY_TRACING_PATH_BSDF_HLSLI
+#pragma once
 
 #include "/Engine/Common/Constants.hlsli"
 #include "/Engine/BRDF/Diffuse.hlsli"
@@ -7,24 +6,19 @@
 #include "/Engine/BRDF/Distribution.hlsli"
 #include "/Engine/Common/Sampling.hlsli"
 #include "/Engine/RayTracing/PathSurface.hlsli"
-#include "/Engine/RayTracing/RayTracingPathSample.hlsli"
 
 namespace PathBsdf
 {
-	struct LobeMasses
+	struct DirectionSample
 	{
-		float Diffuse;
-		float Specular;
-		bool bSpecularDelta;
+		float3 DirectionWorld;
+		float3 DiffuseThroughput;
+		float3 SpecularThroughput;
+		bool bHasSupport;
 	};
 
 	float SmithG1(float noX, float alpha)
 	{
-		if (noX <= 0.0f)
-		{
-			return 0.0f;
-		}
-
 		const float noX2 = noX * noX;
 		const float tanTheta2 = (1.0f - noX2) / noX2;
 		return 2.0f / (1.0f + sqrt(1.0f + alpha * alpha * tanTheta2));
@@ -40,147 +34,97 @@ namespace PathBsdf
 		return denominator != 0.0f ? abs((wiNs * woNg) / denominator) : 0.0f;
 	}
 
-	PathSample::DirectionSample SampleContinuous(RayTracingPathSurface surface, float3 directionWorld, LobeMasses masses, bool bEvaluateDiffuse, bool bEvaluateSpecular)
+	DirectionSample SampleContinuous(RayTracingPathSurface surface, float3 directionWorld, float diffuseMass, bool bEvaluateDiffuse, bool bEvaluateSpecular)
 	{
-		PathSample::DirectionSample result = (PathSample::DirectionSample) 0;
+		DirectionSample result = (DirectionSample) 0;
 		result.DirectionWorld = directionWorld;
 		const float noL = dot(surface.NormalWorld, directionWorld);
 		const float noV = dot(surface.NormalWorld, surface.ViewDirWorld);
 		const float ngL = dot(surface.GeometricNormalWorld, directionWorld);
-		if (noL <= 0.0f || noV <= 0.0f || ngL <= 0.0f)
+		if (min(noL, noV) <= 0.0f || ngL <= 0.0f)
 		{
 			return result;
 		}
 
-		const float3 halfVectorUnnormalized = directionWorld + surface.ViewDirWorld;
-		const float halfVectorLength2 = dot(halfVectorUnnormalized, halfVectorUnnormalized);
-		if (halfVectorLength2 <= 0.0f)
-		{
-			return result;
-		}
+		// Both directions lie above the shading plane, so their half vector is well defined and faces the normal.
+		const float3 halfVector = normalize(directionWorld + surface.ViewDirWorld);
+		const float3 fresnel = BRDF::Fresnel::Schlick(dot(surface.ViewDirWorld, halfVector), surface.Material.SpecularF0());
+		const float3 diffuse = (1.0f - fresnel) * BRDF::Diffuse::Lambert(surface.Material.DiffuseAlbedo());
 
-		const float3 halfVector = halfVectorUnnormalized * rsqrt(halfVectorLength2);
-		const float noH = dot(surface.NormalWorld, halfVector);
-		const float voH = dot(surface.ViewDirWorld, halfVector);
-		if (noH <= 0.0f || voH <= 0.0f)
-		{
-			return result;
-		}
+		// A mirror lobe has no density for directions chosen by the diffuse lobe; its distribution evaluates to zero.
+		const float alpha = surface.Material.Roughness * surface.Material.Roughness;
+		const float visibleDistribution = BRDF::Distribution::GGX(surface.NormalWorld, halfVector, alpha) * SmithG1(noV, alpha) / (4.0f * noV);
+		const float3 specular = fresnel * visibleDistribution * SmithG1(noL, alpha) / noL;
 
-		const float3 f0 = lerp(surface.DielectricF0.xxx, surface.BaseColor, surface.Metallic);
-		const float3 fresnel = BRDF::Fresnel::Schlick(voH, f0);
-
-		float3 diffuse = 0.0f.xxx;
-		if (bEvaluateDiffuse)
+		const float pdfW = diffuseMass * noL * INV_PI + (1.0f - diffuseMass) * visibleDistribution;
+		if (pdfW > 0.0f)
 		{
-			diffuse = (1.0f.xxx - fresnel) * (1.0f - surface.Metallic) * BRDF::Diffuse::Lambert(surface.BaseColor);
-		}
-
-		float3 specular = 0.0f.xxx;
-		float specularPdfW = 0.0f;
-		if (!masses.bSpecularDelta && masses.Specular > 0.0f)
-		{
-			const float alpha = surface.Roughness * surface.Roughness;
-			const float distribution = BRDF::Distribution::GGX(surface.NormalWorld, halfVector, alpha);
-			const float g1View = SmithG1(noV, alpha);
-			if (bEvaluateSpecular)
-			{
-				const float geometry = g1View * SmithG1(noL, alpha);
-				specular = fresnel * distribution * geometry / (4.0f * noL * noV);
-			}
-			specularPdfW = distribution * g1View / (4.0f * noV);
-		}
-
-		const float correction = ShadingNormalCorrection(surface, directionWorld);
-		diffuse = bEvaluateDiffuse ? diffuse * correction : 0.0f.xxx;
-		specular = bEvaluateSpecular ? specular * correction : 0.0f.xxx;
-		const float pdfW = masses.Diffuse * noL * INV_PI + masses.Specular * specularPdfW;
-		result.bHasSupport = pdfW > 0.0f && any(diffuse + specular > 0.0f);
-		if (result.bHasSupport)
-		{
-			const float sampleWeight = ngL / pdfW;
+			const float sampleWeight = ShadingNormalCorrection(surface, directionWorld) * ngL / pdfW;
 			result.DiffuseThroughput = bEvaluateDiffuse ? diffuse * sampleWeight : 0.0f.xxx;
 			result.SpecularThroughput = bEvaluateSpecular ? specular * sampleWeight : 0.0f.xxx;
+			result.bHasSupport = any(result.DiffuseThroughput + result.SpecularThroughput > 0.0f);
 		}
-
 		return result;
 	}
 
+	// Visible-normal sampling, Heitz 2018 (JCGT 7.4).
 	float3 SampleGGXReflection(RayTracingPathSurface surface, float2 sample)
 	{
-		const CommonSampling::OrthonormalBasis basis = CommonSampling::BuildOrthonormalBasis(surface.NormalWorld);
-
-		const float alpha = surface.Roughness * surface.Roughness;
-		const float viewTangent = dot(surface.ViewDirWorld, basis.Tangent);
-		const float viewBitangent = dot(surface.ViewDirWorld, basis.Bitangent);
-		const float viewNormal = dot(surface.ViewDirWorld, surface.NormalWorld);
-		const float3 localView = float3(viewTangent, viewBitangent, viewNormal);
+		const float3x3 basis = CommonSampling::BuildOrthonormalBasis(surface.NormalWorld);
+		const float alpha = surface.Material.Roughness * surface.Material.Roughness;
+		const float3 localView = mul(basis, surface.ViewDirWorld);
 		const float3 stretchedView = normalize(float3(alpha * localView.xy, localView.z));
+
 		const float length2 = dot(stretchedView.xy, stretchedView.xy);
-		const float3 orthogonalView = float3(-stretchedView.y, stretchedView.x, 0.0f);
-		const float3 basis1 = length2 > 0.0f ? orthogonalView * rsqrt(length2) : float3(1.0f, 0.0f, 0.0f);
+		const float3 basis1 = length2 > 0.0f ? float3(-stretchedView.y, stretchedView.x, 0.0f) * rsqrt(length2) : float3(1.0f, 0.0f, 0.0f);
 		const float3 basis2 = cross(stretchedView, basis1);
 
 		const float radius = sqrt(sample.x);
 		const float phi = TWO_PI * sample.y;
 		const float diskX = radius * cos(phi);
-		const float originalDiskY = radius * sin(phi);
 		const float blend = 0.5f * (1.0f + stretchedView.z);
-		const float diskY = (1.0f - blend) * sqrt(max(0.0f, 1.0f - diskX * diskX)) + blend * originalDiskY;
+		const float diskY = lerp(sqrt(max(0.0f, 1.0f - diskX * diskX)), radius * sin(phi), blend);
 		const float projectedZ = sqrt(max(0.0f, 1.0f - diskX * diskX - diskY * diskY));
 		const float3 visibleNormal = diskX * basis1 + diskY * basis2 + projectedZ * stretchedView;
-		const float3 localHalfVector = normalize(float3(alpha * visibleNormal.xy, max(visibleNormal.z, 0.0f)));
-		const float3 halfVectorWorld = basis.Tangent * localHalfVector.x + basis.Bitangent * localHalfVector.y + surface.NormalWorld * localHalfVector.z;
 
-		const float3 halfVector = normalize(halfVectorWorld);
-		return normalize(reflect(-surface.ViewDirWorld, halfVector));
+		const float3 localHalfVector = float3(alpha * visibleNormal.xy, max(visibleNormal.z, 0.0f));
+		return normalize(reflect(-surface.ViewDirWorld, normalize(mul(localHalfVector, basis))));
 	}
 
-	PathSample::DirectionSample SampleMirror(RayTracingPathSurface surface, float specularMass, bool bEvaluateSpecular)
+	DirectionSample SampleMirror(RayTracingPathSurface surface, float specularMass, bool bEvaluateSpecular)
 	{
-		PathSample::DirectionSample result = (PathSample::DirectionSample) 0;
-		result.DirectionWorld = normalize(reflect(-surface.ViewDirWorld, surface.NormalWorld));
-		const bool bSpecularMassUsable = !(specularMass <= 0.0f);
-		const bool bViewAboveShadingSurface = bSpecularMassUsable && !(dot(surface.ViewDirWorld, surface.NormalWorld) <= 0.0f);
-		const bool bViewAboveGeometricSurface = bViewAboveShadingSurface && !(dot(surface.ViewDirWorld, surface.GeometricNormalWorld) <= 0.0f);
-		const bool bSampleAboveGeometricSurface = bViewAboveGeometricSurface && !(dot(result.DirectionWorld, surface.GeometricNormalWorld) <= 0.0f);
-
-		if (!bSampleAboveGeometricSurface)
+		DirectionSample result = (DirectionSample) 0;
+		result.DirectionWorld = reflect(-surface.ViewDirWorld, surface.NormalWorld);
+		const float noV = dot(surface.ViewDirWorld, surface.NormalWorld);
+		const float ngV = dot(surface.ViewDirWorld, surface.GeometricNormalWorld);
+		const float ngL = dot(result.DirectionWorld, surface.GeometricNormalWorld);
+		const bool bAboveSurface = min(noV, ngV) > 0.0f && ngL > 0.0f;
+		if (bEvaluateSpecular && bAboveSurface)
 		{
-			return result;
+			const float3 fresnel = BRDF::Fresnel::Schlick(noV, surface.Material.SpecularF0());
+			result.SpecularThroughput = fresnel * ShadingNormalCorrection(surface, result.DirectionWorld) / specularMass;
+			result.bHasSupport = any(result.SpecularThroughput > 0.0f);
 		}
-
-		if (bEvaluateSpecular)
-		{
-			const float3 f0 = lerp(surface.DielectricF0.xxx, surface.BaseColor, surface.Metallic);
-			const float cosine = abs(dot(surface.ViewDirWorld, surface.NormalWorld));
-			const float correction = ShadingNormalCorrection(surface, result.DirectionWorld);
-			result.SpecularThroughput = BRDF::Fresnel::Schlick(cosine, f0) * correction / specularMass;
-		}
-		result.bHasSupport = any(result.SpecularThroughput > 0.0f);
 		return result;
 	}
 
-	PathSample::DirectionSample Sample(RayTracingPathSurface surface, LobeMasses masses, bool bSampleDiffuse, float2 sample, bool bEvaluateDiffuse, bool bEvaluateSpecular)
+	DirectionSample Sample(RayTracingPathSurface surface, float diffuseMass, float lobeSample, float2 directionSample, bool bEvaluateDiffuse, bool bEvaluateSpecular)
 	{
-		if (!bSampleDiffuse && masses.bSpecularDelta)
+		const bool bSampleDiffuse = lobeSample < diffuseMass;
+		if (!bSampleDiffuse && surface.Material.Roughness == 0.0f)
 		{
-			return SampleMirror(surface, masses.Specular, bEvaluateSpecular);
+			return SampleMirror(surface, 1.0f - diffuseMass, bEvaluateSpecular);
 		}
 
 		float3 directionWorld;
 		if (bSampleDiffuse)
 		{
-			directionWorld = CommonSampling::SampleCosineHemisphereDirection(surface.NormalWorld, sample);
+			directionWorld = CommonSampling::SampleCosineHemisphereDirection(surface.NormalWorld, directionSample);
 		}
 		else
 		{
-			directionWorld = SampleGGXReflection(surface, sample);
+			directionWorld = SampleGGXReflection(surface, directionSample);
 		}
-
-		return SampleContinuous(surface, directionWorld, masses, bEvaluateDiffuse, bEvaluateSpecular);
+		return SampleContinuous(surface, directionWorld, diffuseMass, bEvaluateDiffuse, bEvaluateSpecular);
 	}
-
 }
-
-#endif

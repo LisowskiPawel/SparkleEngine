@@ -4,13 +4,8 @@
 [numthreads(8, 8, 1)]
 void RayTracingGBufferInline(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width = 0;
-	uint height = 0;
-	GBufferBaseColor.GetDimensions(width, height);
-	if (dispatchThreadId.x >= width || dispatchThreadId.y >= height)
+	if (IsPixelInViewport(dispatchThreadId.xy))
 	{
-		return;
+		TraceAndStoreGBuffer(dispatchThreadId.xy);
 	}
-
-	RayTracingGBuffer::TraceAndStore(dispatchThreadId.xy);
 }

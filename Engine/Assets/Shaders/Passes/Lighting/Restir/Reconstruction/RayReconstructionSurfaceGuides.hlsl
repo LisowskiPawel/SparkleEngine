@@ -3,21 +3,12 @@
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint2 extent;
-	RayReconstructionRoughness.GetDimensions(extent.x, extent.y);
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (any(pixelCoord >= extent))
-	{
-		return;
-	}
-
 	const GBufferSurface surface = LoadGBufferSurface(pixelCoord);
-	if (!surface.bValid)
+	if (surface.bValid)
 	{
-		RayReconstructionGuides::Clear(pixelCoord);
-		return;
+		// Without indirect transport there is no specular hit to report.
+		RayReconstructionGuides::WriteSurface(pixelCoord, surface);
+		RayReconstructionSpecularHitDistance[pixelCoord] = 0.0f;
 	}
-
-	RayReconstructionGuides::WriteSurface(pixelCoord, surface.GBuffer, SurfaceViewDirectionOrNormal(surface));
-	RayReconstructionGuides::ClearSpecularHitDistance(pixelCoord);
 }

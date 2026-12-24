@@ -3,26 +3,18 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
 
-#include <algorithm>
 #include <format>
 #include <iterator>
 #include <unordered_set>
 
 static bool IsSafeCatalogIdentifier(std::string_view value) noexcept
 {
-	return !value.empty()
-		&& std::all_of(
-			value.begin(),
-			value.end(),
-			[](unsigned char character)
-			{
-				return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9') || character == '-' || character == '_';
-			});
+	return !value.empty() && value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") == std::string_view::npos;
 }
 
 static bool IsSha256(std::string_view value) noexcept
 {
-	return value.size() == 64 && std::all_of(value.begin(), value.end(), [](unsigned char character) { return (character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'); });
+	return value.size() == 64 && value.find_first_not_of("0123456789abcdef") == std::string_view::npos;
 }
 
 static void RequireCatalogField(bool bValid, std::string_view id, std::string_view requirement)
@@ -36,12 +28,8 @@ static void RequireCatalogField(bool bValid, std::string_view id, std::string_vi
 static void AdmitLevel(ProjectLevelCatalogEntry& level, const std::filesystem::path& projectRoot)
 {
 	RequireCatalogField(IsSafeCatalogIdentifier(level.id), level.id, "expected a safe level identity");
-	const auto levelsRoot = projectRoot / "Levels";
-	level.sourcePath = levelsRoot / (level.id + ".level");
-	const bool bLevelsUnderProject = Paths::IsUnderRoot(levelsRoot, projectRoot);
-	const bool bSourceUnderLevels = bLevelsUnderProject && Paths::IsUnderRoot(level.sourcePath, levelsRoot);
+	level.sourcePath = projectRoot / "Levels" / (level.id + ".level");
 	const bool bSceneUnderMeshes = level.sceneSourcePath.empty() || Paths::IsUnderRoot(level.sceneSourcePath, projectRoot / "Assets" / "Meshes");
-	RequireCatalogField(bSourceUnderLevels, level.id, "level definition must remain under the project Levels directory");
 	RequireCatalogField(bSceneUnderMeshes, level.id, "SceneSource must remain under Assets/Meshes");
 }
 

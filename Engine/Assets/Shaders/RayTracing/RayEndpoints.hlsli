@@ -1,5 +1,4 @@
-#ifndef SPARKLE_RAY_ENDPOINTS_HLSLI
-#define SPARKLE_RAY_ENDPOINTS_HLSLI
+#pragma once
 
 #include "/Engine/Common/Constants.hlsli"
 #include "/Engine/RayTracing/RayTracingEvaluatedTriangle.hlsli"
@@ -26,7 +25,7 @@ namespace RayEndpoints
 
 	float3 TransformGeometricNormal(float3 normalObject, MeshInstanceData mesh)
 	{
-		const float3 transformedNormal = mul((float3x3)mesh.WorldInverseMatrix, normalObject);
+		const float3 transformedNormal = mul((float3x3) mesh.WorldInverseMatrix, normalObject);
 		return transformedNormal * rsqrt(dot(transformedNormal, transformedNormal));
 	}
 
@@ -37,12 +36,12 @@ namespace RayEndpoints
 		const float3 extent3 = abs(edge1) + abs(edge2) + abs(abs(edge1) - abs(edge2));
 		const float extent = max(extent3.x, max(extent3.y, extent3.z));
 		const float3 objectError = ReconstructionError * abs(evaluatedTriangle.V0.Position) + TriangleIntersectionError * extent;
-		const float3x3 worldLinear = (float3x3)mesh.WorldMatrix;
+		const float3x3 worldLinear = (float3x3) mesh.WorldMatrix;
 		const float3 worldTranslation = float3(mesh.WorldMatrix._41, mesh.WorldMatrix._42, mesh.WorldMatrix._43);
 
 		const float3 worldError = TriangleIntersectionError * mul(abs(positionObject), abs(worldLinear)) + TransformError * abs(worldTranslation);
 
-		const float3 transformedNormal = mul((float3x3)mesh.WorldInverseMatrix, normalObject);
+		const float3 transformedNormal = mul((float3x3) mesh.WorldInverseMatrix, normalObject);
 		const float inverseNormalLength = rsqrt(dot(transformedNormal, transformedNormal));
 		const float3 normalWorld = transformedNormal * inverseNormalLength;
 		const float worldOffset = dot(abs(normalWorld), worldError);
@@ -72,5 +71,3 @@ namespace RayEndpoints
 		return ray;
 	}
 }
-
-#endif

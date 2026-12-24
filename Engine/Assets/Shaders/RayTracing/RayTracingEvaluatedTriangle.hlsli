@@ -1,8 +1,6 @@
-#ifndef SPARKLE_RAY_TRACING_EVALUATED_TRIANGLE_HLSLI
-#define SPARKLE_RAY_TRACING_EVALUATED_TRIANGLE_HLSLI
+#pragma once
 
 #include "/Engine/Resources/MeshInstanceShaderData.hlsli"
-
 #include "/Engine/Geometry/Basis.hlsli"
 #include "/Engine/Geometry/Skinning.hlsli"
 #include "/Engine/RayTracing/RayTracingHitData.hlsli"
@@ -14,16 +12,19 @@ struct RayTracingEvaluatedTriangle
 	SkinnedVertexAttributes V2;
 };
 
+SkinnedVertexAttributes EvaluateRayTracingVertex(RayTracingHitTriangle hitTriangle, uint corner, MeshInstanceData mesh, StructuredBuffer<JointMatrixData> joints)
+{
+	const RayTracingHitVertex vertex = hitTriangle.Vertices[corner];
+	const SkinnedVertexAttributes bindVertex = {vertex.Position, vertex.Normal, vertex.Tangent.xyz};
+	return ApplySkinning(mesh, hitTriangle.VertexIndices[corner], bindVertex, joints);
+}
+
 RayTracingEvaluatedTriangle EvaluateRayTracingTriangle(RayTracingHitTriangle hitTriangle, MeshInstanceData mesh, StructuredBuffer<JointMatrixData> joints)
 {
-	const RayTracingHitVertex v0 = hitTriangle.V0;
-	const RayTracingHitVertex v1 = hitTriangle.V1;
-	const RayTracingHitVertex v2 = hitTriangle.V2;
-
-	const RayTracingEvaluatedTriangle result = {
-	    ApplySkinning(mesh, hitTriangle.VertexIndices.x, v0.Position, v0.Normal, v0.Tangent.xyz, joints),
-	    ApplySkinning(mesh, hitTriangle.VertexIndices.y, v1.Position, v1.Normal, v1.Tangent.xyz, joints),
-	    ApplySkinning(mesh, hitTriangle.VertexIndices.z, v2.Position, v2.Normal, v2.Tangent.xyz, joints)};
+	RayTracingEvaluatedTriangle result;
+	result.V0 = EvaluateRayTracingVertex(hitTriangle, 0u, mesh, joints);
+	result.V1 = EvaluateRayTracingVertex(hitTriangle, 1u, mesh, joints);
+	result.V2 = EvaluateRayTracingVertex(hitTriangle, 2u, mesh, joints);
 	return result;
 }
 
@@ -35,31 +36,21 @@ float3 InterpolateRayTracingPosition(RayTracingEvaluatedTriangle hitTriangle, fl
 	return position;
 }
 
-void BuildRayTracingShadingFrame(
+float3 EvaluateRayTracingShadingNormal(
     RayTracingHitTriangle hitTriangle,
     RayTracingEvaluatedTriangle evaluatedTriangle,
     MeshInstanceData mesh,
     float3 outwardGeometricNormal,
-    out float3 vertexNormal,
-    out float3 tangentWorld,
-    out float3 bitangentWorld)
+    float3 normalTangent,
+    out float3 tangentWorld)
 {
 	const float3 weights = hitTriangle.BarycentricWeights;
-	const float3 localNormal = evaluatedTriangle.V0.Normal * weights.x + evaluatedTriangle.V1.Normal * weights.y + evaluatedTriangle.V2.Normal * weights.z;
-	const float3 localTangent = evaluatedTriangle.V0.Tangent * weights.x + evaluatedTriangle.V1.Tangent * weights.y + evaluatedTriangle.V2.Tangent * weights.z;
-	const float interpolatedTangentSign = hitTriangle.V0.Tangent.w * weights.x + hitTriangle.V1.Tangent.w * weights.y + hitTriangle.V2.Tangent.w * weights.z;
-	const float tangentSign = interpolatedTangentSign >= 0.0f ? 1.0f : -1.0f;
+	const float3 localNormal = mul(weights, float3x3(evaluatedTriangle.V0.Normal, evaluatedTriangle.V1.Normal, evaluatedTriangle.V2.Normal));
+	const float3 localTangent = mul(weights, float3x3(evaluatedTriangle.V0.Tangent, evaluatedTriangle.V1.Tangent, evaluatedTriangle.V2.Tangent));
+	const float tangentSign = dot(weights, float3(hitTriangle.Vertices[0].Tangent.w, hitTriangle.Vertices[1].Tangent.w, hitTriangle.Vertices[2].Tangent.w));
 
-	vertexNormal = normalize(mul((float3x3) mesh.WorldInverseMatrix, localNormal));
-	tangentWorld = normalize(mul(localTangent, (float3x3) mesh.WorldMatrix));
-
-	if (dot(vertexNormal, outwardGeometricNormal) < 0.0f)
-	{
-		vertexNormal = -vertexNormal;
-	}
-
-	tangentWorld = OrthonormalizeTangent(tangentWorld, vertexNormal);
-	bitangentWorld = ComputeBitangentFromSign(vertexNormal, tangentWorld, tangentSign);
+	const float3 transformedNormal = normalize(mul((float3x3) mesh.WorldInverseMatrix, localNormal));
+	const float3 vertexNormal = dot(transformedNormal, outwardGeometricNormal) < 0.0f ? -transformedNormal : transformedNormal;
+	tangentWorld = OrthonormalizeTangent(normalize(mul(localTangent, (float3x3) mesh.WorldMatrix)), vertexNormal);
+	return TransformTangentNormalToWorld(normalTangent, vertexNormal, tangentWorld, tangentSign);
 }
-
-#endif

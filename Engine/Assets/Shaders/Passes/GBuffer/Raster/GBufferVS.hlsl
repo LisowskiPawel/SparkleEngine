@@ -14,16 +14,16 @@ void main(in VS::Input Input, out VS::Output Output)
 	const MeshInstanceData meshInstance = MeshInstances[instanceSlot];
 	const float4x4 worldMatrix = meshInstance.WorldMatrix;
 	const float4x4 previousWorldMatrix = meshInstance.PreviousWorldMatrix;
-	const float3x3 worldInverseTranspose = transpose((float3x3)meshInstance.WorldInverseMatrix);
+	const float3x3 worldInverseTranspose = transpose((float3x3) meshInstance.WorldInverseMatrix);
 
-	const SkinnedVertexAttributes localVertex = ApplySkinning(meshInstance, Input.VertexId, Input.Position, Input.Normal, Input.Tangent.xyz, JointMatrices);
-
-	const SkinnedVertexAttributes previousLocalVertex = ApplySkinning(meshInstance, Input.VertexId, Input.Position, Input.Normal, Input.Tangent.xyz, PreviousJointMatrices);
+	const SkinnedVertexAttributes bindVertex = {Input.Position, Input.Normal, Input.Tangent.xyz};
+	const SkinnedVertexAttributes localVertex = ApplySkinning(meshInstance, Input.VertexId, bindVertex, JointMatrices);
+	const SkinnedVertexAttributes previousLocalVertex = ApplySkinning(meshInstance, Input.VertexId, bindVertex, PreviousJointMatrices);
 
 	const float4 positionWorld = mul(float4(localVertex.Position, 1.0f), worldMatrix);
 	const float4 previousPositionWorld = mul(float4(previousLocalVertex.Position, 1.0f), previousWorldMatrix);
 	const float3 normalWorld = normalize(mul(localVertex.Normal, worldInverseTranspose));
-	const float3 transformedTangent = mul(localVertex.Tangent, (float3x3)worldMatrix);
+	const float3 transformedTangent = mul(localVertex.Tangent, (float3x3) worldMatrix);
 	const float3 tangentWorld = OrthonormalizeTangent(transformedTangent, normalWorld);
 
 	const float4 positionClip = PositionWorldToClip(positionWorld);

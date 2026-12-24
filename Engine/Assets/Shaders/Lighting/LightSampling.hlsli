@@ -1,5 +1,4 @@
-#ifndef SPARKLE_LIGHT_SAMPLING_HLSLI
-#define SPARKLE_LIGHT_SAMPLING_HLSLI
+#pragma once
 
 #include "/Engine/Common/Math.hlsli"
 #include "/Engine/Common/Color.hlsli"
@@ -20,42 +19,26 @@ namespace LightSampling
 		float3 IncidentRadiance;
 		float PdfW;
 		bool bIsDirectional;
+		bool bCastsShadow;
 	};
 
-	DirectLightSample PunctualDirectLightSample(float3 directionWorld, float3 incidentRadiance, float distanceToLight, bool bIsDirectional)
+	DirectLightSample PunctualDirectLightSample(float3 surfaceToLight, float3 incidentRadiance, float distanceToLight, bool bIsDirectional, uint castShadow)
 	{
 		const bool bEmitting = any(incidentRadiance > 0.0f.xxx);
-		const float3 radiance = max(incidentRadiance, 0.0f.xxx);
-		const DirectLightSample sample = {bEmitting, SafeNormalize(directionWorld), distanceToLight, radiance, 1.0f, bIsDirectional};
+		const DirectLightSample sample = {bEmitting, SafeNormalize(surfaceToLight), distanceToLight, incidentRadiance, 1.0f, bIsDirectional, castShadow != 0u};
 		return sample;
 	}
 
-	DirectLightSample AreaDirectLightSample(float3 positionWorld, float3 samplePositionWorld, float3 emitterNormalWorld, float3 emittedRadiance, float pdfA, float rangeCutoff)
+	DirectLightSample AreaDirectLightSample(float3 positionWorld, float3 samplePositionWorld, float3 emitterNormalWorld, float3 emittedRadiance, float pdfA, uint castShadow)
 	{
 		const float3 surfaceToLight = samplePositionWorld - positionWorld;
 		const float distanceToLight = length(surfaceToLight);
-		if (distanceToLight <= 1.0e-4f || pdfA <= 0.0f || rangeCutoff <= 0.0f)
-		{
-			return (DirectLightSample) 0;
-		}
-
-		const float3 directionWorld = surfaceToLight / distanceToLight;
-		const float3 normalWorld = SafeNormalize(emitterNormalWorld);
-		const float cosLight = dot(normalWorld, -directionWorld);
-		if (cosLight <= 1.0e-4f)
-		{
-			return (DirectLightSample) 0;
-		}
-
-		const float pdfW = pdfA * distanceToLight * distanceToLight / cosLight;
-		if (pdfW <= 1.0e-4f)
-		{
-			return (DirectLightSample) 0;
-		}
-
+		const float3 directionWorld = surfaceToLight / max(distanceToLight, 1.0e-4f);
+		const float cosLight = -dot(emitterNormalWorld, directionWorld);
+		const float pdfW = pdfA * distanceToLight * distanceToLight / max(cosLight, 1.0e-4f);
+		const bool bFacingSurface = cosLight > 1.0e-4f && pdfW > 1.0e-4f;
 		const bool bEmitting = any(emittedRadiance > 0.0f.xxx);
-		const float3 radiance = max(emittedRadiance, 0.0f.xxx) * rangeCutoff;
-		const DirectLightSample sample = {bEmitting, directionWorld, distanceToLight, radiance, pdfW, false};
+		const DirectLightSample sample = {bFacingSurface && bEmitting, directionWorld, distanceToLight, emittedRadiance, pdfW, false, castShadow != 0u};
 		return sample;
 	}
 
@@ -74,5 +57,3 @@ namespace LightSampling
 		return CommonRandom::Random02(state);
 	}
 }
-
-#endif

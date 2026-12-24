@@ -2,75 +2,38 @@
 
 #include "/Engine/Resources/ViewUniformData.hlsli"
 #include "/Engine/Resources/ViewTemporalUniformData.hlsli"
-
 #include "/Engine/Geometry/ScreenSpace.hlsli"
 
 namespace MotionVectors
 {
-	float2 JitterNdcToViewportPixels(const float2 jitterNdc, const float2 viewportSize)
+	float2 JitterNdcToViewportPixels(float2 jitterNdc)
 	{
-		return float2(jitterNdc.x, -jitterNdc.y) * (0.5f * viewportSize);
+		return float2(jitterNdc.x, -jitterNdc.y) * (0.5f * ViewportSize);
 	}
 
-	float2 ClipToViewportPixels(const float4 clipPosition, const float2 viewportSize)
-	{
-		const float2 ndc = clipPosition.xy / clipPosition.w;
-		const float2 viewportUv = float2(ndc.x, -ndc.y) * 0.5f + 0.5f;
-		return viewportUv * viewportSize;
-	}
-
-	float2 Compute(const float4 currentClipPosition, const float4 previousClipPosition, const float2 viewportSize)
-	{
-		const bool bHasValidPreviousFrame = (HistoryValid != 0u);
-		if (!bHasValidPreviousFrame || currentClipPosition.w <= 1e-6f || previousClipPosition.w <= 1e-6f)
-		{
-			return float2(0.0f, 0.0f);
-		}
-
-		const float2 currentPixels = ClipToViewportPixels(currentClipPosition, viewportSize);
-		const float2 prevPixels = ClipToViewportPixels(previousClipPosition, viewportSize);
-
-		return currentPixels - prevPixels;
-	}
-
-	float2 ComputeRaster(const float2 rasterPositionPixels, const float4 previousClipPosition, const float2 viewportSize)
+	// Pixel positions address the jittered render grid. Motion vectors are declared
+	// unjittered to Streamline, so remove the current sample offset explicitly
+	// instead of relying on a second copy of the current clip position.
+	float2 Compute(float2 pixelPosition, float4 previousClipPosition)
 	{
 		if (HistoryValid == 0u || previousClipPosition.w <= 1.0e-6f)
 		{
-			return float2(0.0f, 0.0f);
+			return 0.0f.xx;
 		}
 
-		// SV_Position addresses the jittered render grid. Motion vectors are declared
-		// unjittered to Streamline, so remove the current sample offset explicitly
-		// instead of relying on a second interpolated copy of current clip position.
-		const float2 currentPixels = rasterPositionPixels - JitterNdcToViewportPixels(CurrentJitterNdc, viewportSize);
-		const float2 previousPixels = ClipToViewportPixels(previousClipPosition, viewportSize);
+		const float2 currentPixels = pixelPosition - JitterNdcToViewportPixels(CurrentJitterNdc);
+		const float2 previousNdc = previousClipPosition.xy / previousClipPosition.w;
+		const float2 previousPixels = (float2(previousNdc.x, -previousNdc.y) * 0.5f + 0.5f) * ViewportSize;
 		return currentPixels - previousPixels;
 	}
 
-	float2 ReprojectToPreviousPixelCenter(const uint2 pixelCoord, const float2 motionPixels, const float2 viewportSize)
-	{
-		// Reservoir history lives on jittered pixel grids while motion excludes
-		// jitter. Move from the current grid to the previous grid after applying
-		// geometric motion.
-		const float2 jitterDeltaPixels = JitterNdcToViewportPixels(PreviousJitterNdc - CurrentJitterNdc, viewportSize);
-		return (float2(pixelCoord) + 0.5f) - motionPixels + jitterDeltaPixels;
-	}
-
-	bool TryReprojectHistoryPixel(uint2 pixelCoord, uint2 extent, Texture2D motionVectors, out int2 historyCoord)
+	// Reservoir history lives on jittered pixel grids while motion excludes jitter.
+	// Move from the current grid to the previous grid after applying geometric motion.
+	bool TryReprojectHistoryPixel(uint2 pixelCoord, Texture2D motionVectors, out int2 historyCoord)
 	{
 		const float2 motionPixels = motionVectors.Load(int3(pixelCoord, 0)).xy;
-		const float2 historyPixel = ReprojectToPreviousPixelCenter(pixelCoord, motionPixels, float2(extent));
-		historyCoord = int2(floor(historyPixel));
-		return IsPixelInBounds(historyCoord, extent);
-	}
-
-	float2 ComputeCameraRotation(const uint2 pixelCoord, const float3 currentDirectionWorld, const float2 viewportSize)
-	{
-		const float2 currentNdc = PixelCenterToUnjitteredNdc(pixelCoord);
-		const float4 currentClipPosition = float4(currentNdc, 1.0f, 1.0f);
-		const float4 previousDirectionView = mul(float4(currentDirectionWorld, 0.0f), PreviousWorldToViewMatrix);
-		const float4 previousClipPosition = mul(previousDirectionView, PreviousViewToClipMatrix);
-		return Compute(currentClipPosition, previousClipPosition, viewportSize);
+		const float2 jitterDeltaPixels = JitterNdcToViewportPixels(PreviousJitterNdc - CurrentJitterNdc);
+		historyCoord = int2(floor(float2(pixelCoord) + 0.5f - motionPixels + jitterDeltaPixels));
+		return IsPixelInViewport(historyCoord);
 	}
 }

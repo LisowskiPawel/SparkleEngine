@@ -1,5 +1,7 @@
 #pragma once
 
+#include "/Engine/Material/MaterialSurface.hlsli"
+
 struct RayTracingHitSurfaceData
 {
 	bool bValid;
@@ -9,15 +11,7 @@ struct RayTracingHitSurfaceData
 	float PositionError;
 	float3 NormalWorld;
 	float3 TangentWorld;
-	float3 BaseColor;
-	float3 EmissiveColor;
-	float3 SubsurfaceColor;
-	float Roughness;
-	float Metallic;
-	float DielectricF0;
-	float AmbientOcclusion;
-	float Alpha;
-	float SubsurfaceStrength;
+	MaterialSurfaceSample Surface;
 	uint AlphaMode;
 	uint GpuSceneSlot;
 };

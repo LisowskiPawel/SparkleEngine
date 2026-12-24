@@ -1,26 +1,22 @@
-#ifndef SPARKLE_LIGHTING_SKY_HLSLI
-#define SPARKLE_LIGHTING_SKY_HLSLI
+#pragma once
 
+#include "/Engine/Common/Constants.hlsli"
 #include "/Engine/Lighting/SkyUniform.hlsli"
 
-float2 ComputeSkyUv(float3 worldDirection)
+float2 ComputeSkyUv(float3 direction)
 {
-	const float3 direction = normalize(worldDirection);
-	const float clampedY = clamp(direction.y, -1.0f, 1.0f);
-	const float u = atan2(direction.z, direction.x) * 0.15915494309189535f;
-	const float v = acos(clampedY) * 0.3183098861837907f;
-	return float2(frac(u), clamp(v, 0.0f, 1.0f));
+	const float u = atan2(direction.z, direction.x) * INV_TWO_PI;
+	const float v = acos(clamp(direction.y, -1.0f, 1.0f)) * INV_PI;
+	return float2(frac(u), v);
 }
 
-float3 SampleSkyRadiance(Texture2D skyTexture, SamplerState skySampler, float3 worldDirection)
+float3 SampleSkyRadiance(Texture2D skyTexture, SamplerState skySampler, float3 directionWorld)
 {
 	if (SkyEnabled == 0u)
 	{
 		return 0.0f.xxx;
 	}
 
-	const float2 uv = ComputeSkyUv(worldDirection);
+	const float2 uv = ComputeSkyUv(directionWorld);
 	return skyTexture.SampleLevel(skySampler, uv, 0.0f).rgb * SkyColor * SkyBrightness;
 }
-
-#endif

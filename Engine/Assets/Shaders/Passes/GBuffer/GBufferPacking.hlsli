@@ -1,45 +1,46 @@
-#ifndef SPARKLE_GBUFFER_PACKING_HLSLI
-#define SPARKLE_GBUFFER_PACKING_HLSLI
+#pragma once
 
 #include "/Engine/Common/Math.hlsli"
 #include "/Engine/Material/MaterialAlpha.hlsli"
+#include "/Engine/Material/MaterialSurface.hlsli"
+
+// One encoded pixel. The raster path returns it as render targets; the ray-traced path stores it through UAVs.
+struct GBufferPixel
+{
+	float4 BaseColor : SV_Target0;
+	float4 WorldNormal : SV_Target1;
+	float4 WorldTangent : SV_Target2;
+	float4 Material : SV_Target3;
+	float4 Emissive : SV_Target4;
+	float4 Subsurface : SV_Target5;
+	float2 MotionVector : SV_Target6;
+	uint InstanceIdentity : SV_Target7;
+};
 
 namespace GBufferPacking
 {
-	float4 PackBaseColor(float3 baseColor, float alpha, uint alphaMode)
+	GBufferPixel EncodeSurface(MaterialSurfaceSample surface, uint alphaMode, float3 normalWorld, float3 tangentWorld, float2 motionVector, uint gpuSceneSlot)
 	{
-		return float4(baseColor, alphaMode == MaterialAlpha::Blend ? alpha : 1.0f);
+		const SurfaceMaterial material = surface.Material;
+
+		GBufferPixel pixel;
+		pixel.BaseColor = float4(material.BaseColor, alphaMode == MaterialAlpha::Blend ? surface.Alpha : 1.0f);
+		pixel.WorldNormal = float4(SafeNormalize(normalWorld), 0.0f);
+		pixel.WorldTangent = float4(SafeNormalize(tangentWorld), 1.0f);
+		pixel.Material = float4(material.Metallic, material.Roughness, surface.AmbientOcclusion, material.DielectricF0);
+		pixel.Emissive = float4(surface.Emissive, 0.0f);
+		pixel.Subsurface = float4(material.SubsurfaceColor, material.SubsurfaceStrength);
+		pixel.MotionVector = motionVector;
+		pixel.InstanceIdentity = GBufferWriteInstanceIdentity != 0u ? gpuSceneSlot + 1u : 0u;
+		return pixel;
 	}
 
-	float4 PackWorldNormal(float3 normalWorld)
+	GBufferPixel EncodeSky()
 	{
-		return float4(SafeNormalize(normalWorld), 0.0f);
+		GBufferPixel pixel = (GBufferPixel) 0;
+		pixel.BaseColor = float4(0.0f.xxx, 1.0f);
+		pixel.WorldNormal = float4(0.0f, 0.0f, 1.0f, 0.0f);
+		pixel.Material = float4(0.0f, 1.0f, 1.0f, 0.04f);
+		return pixel;
 	}
-
-	float4 PackWorldTangent(float3 tangentWorld)
-	{
-		return float4(SafeNormalize(tangentWorld), 1.0f);
-	}
-
-	float4 PackMaterial(float metallic, float roughness, float ambientOcclusion, float dielectricF0)
-	{
-		const float4 material = float4(metallic, roughness, ambientOcclusion, dielectricF0);
-		return saturate(material);
-	}
-
-	float4 PackEmissive(float3 emissive)
-	{
-		return float4(emissive, 0.0f);
-	}
-
-	float4 PackSubsurface(float3 subsurfaceColor, float subsurfaceStrength)
-	{
-		return saturate(float4(subsurfaceColor, subsurfaceStrength));
-	}
-
-	static const float4 SkyBaseColor = float4(0.0f.xxx, 1.0f);
-	static const float4 SkyWorldNormal = float4(0.0f, 0.0f, 1.0f, 0.0f);
-	static const float4 SkyMaterial = float4(0.0f, 1.0f, 1.0f, 0.04f);
 }
-
-#endif

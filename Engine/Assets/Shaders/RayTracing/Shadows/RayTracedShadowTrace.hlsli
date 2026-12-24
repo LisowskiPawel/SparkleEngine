@@ -1,27 +1,19 @@
-#ifndef SPARKLE_RAY_TRACED_SHADOW_TRACE_HLSLI
-#define SPARKLE_RAY_TRACED_SHADOW_TRACE_HLSLI
+#pragma once
 
-#include "/Engine/RayTracing/Shadows/RayTracedShadowSemantics.hlsli"
+#include "/Engine/Lighting/LightSampling.hlsli"
+#include "/Engine/RayTracing/RayTracingTraceResult.hlsli"
 
-namespace ShadowRays
+float TraceDirectLightVisibility(RaytracingAccelerationStructure sceneTlas, float3 positionWorld, float3 normalWorld, LightSampling::DirectLightSample lightSample)
 {
-	ShadowVisibilitySample TraceShadowRay(RaytracingAccelerationStructure sceneTlas, RayDesc ray)
+	const float minimumDistance = 0.001f;
+	const bool bShadowsEnabled = lightSample.bIsDirectional ? RayTracedDirectionalShadowsEnabled != 0u : RayTracedLocalLightShadowsEnabled != 0u;
+	const float maximumDistance = lightSample.bIsDirectional ? RayTracedShadowMaxDistance : lightSample.Distance - minimumDistance;
+	const bool bCastsShadow = lightSample.bCastsShadow && bShadowsEnabled;
+	if (!bCastsShadow || maximumDistance <= minimumDistance)
 	{
-		const RayTracingTraceResult trace = TraceSceneRay(sceneTlas, ray, ShadowRayFlags, ShadowInstanceMask);
-		return BuildShadowSignal(trace.Hit != 0u, trace.RayT, ray.TMax);
-	}
-}
-
-ShadowVisibilitySample TraceDirectLightSample(RaytracingAccelerationStructure sceneTlas, float3 positionWorld, float3 normalWorld, LightSampling::DirectLightSample lightSample, bool bCastsShadow)
-{
-	RayDesc ray;
-	ShadowVisibilitySample signal;
-	if (ShadowRays::PrepareDirectLightShadow(positionWorld, normalWorld, lightSample, bCastsShadow, ray, signal))
-	{
-		return ShadowRays::TraceShadowRay(sceneTlas, ray);
+		return 1.0f;
 	}
 
-	return signal;
+	const RayDesc ray = {positionWorld + normalWorld * RayTracedShadowNormalBias, minimumDistance, lightSample.DirectionWorld, maximumDistance};
+	return TraceSceneRay(sceneTlas, ray, RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES, 0xFFu).Hit != 0u ? 0.0f : 1.0f;
 }
-
-#endif

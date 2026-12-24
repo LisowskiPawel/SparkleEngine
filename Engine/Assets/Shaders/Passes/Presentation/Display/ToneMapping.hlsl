@@ -7,18 +7,9 @@ RWTexture2D<float4> ToneMappedColor;
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width;
-	uint height;
-	ToneMappedColor.GetDimensions(width, height);
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (pixelCoord.x >= width || pixelCoord.y >= height)
-	{
-		return;
-	}
-
-	const float4 sceneColor = SceneColor.Load(int3(pixelCoord, 0));
-	const float sampledExposure = ExposureTexture.Load(int3(0, 0, 0)).r;
-	const float exposure = max(sampledExposure, 0.0f);
+	const float4 sceneColor = SceneColor[pixelCoord];
+	const float exposure = ExposureTexture[uint2(0u, 0u)].r;
 	const float3 displayLinear = ToneMapping::ApplyToneMapper(sceneColor.rgb * exposure, ToneMapper);
 	ToneMappedColor[pixelCoord] = float4(displayLinear, saturate(sceneColor.a));
 }

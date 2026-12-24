@@ -1,30 +1,19 @@
 #include "/Engine/Geometry/ScreenSpace.hlsli"
 #include "/Engine/Lighting/Sky.hlsli"
-#include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
+#include "/Engine/Passes/GBuffer/SceneDepthUtils.hlsli"
 
 RWTexture2D<float4> SceneColor;
+Texture2D SceneDepth;
 Texture2D SkyTexture;
 SamplerState SamplerLinearNoMipWrapClampClamp;
 
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width = 0;
-	uint height = 0;
-	SceneColor.GetDimensions(width, height);
-
-	if (dispatchThreadId.x >= width || dispatchThreadId.y >= height)
+	const uint2 pixelCoord = dispatchThreadId.xy;
+	if (SceneDepthUtils::IsSkyDepth(SceneDepth[pixelCoord].r, FarZ))
 	{
-		return;
+		const float3 skyRadiance = SampleSkyRadiance(SkyTexture, SamplerLinearNoMipWrapClampClamp, ComputeSkyViewDirectionWorld(pixelCoord));
+		SceneColor[pixelCoord] = float4(skyRadiance, 1.0f);
 	}
-
-	const float sceneDepth = SceneDepth.Load(int3(dispatchThreadId.xy, 0)).r;
-	if (!IsSkyPixel(sceneDepth))
-	{
-		return;
-	}
-
-	const float3 worldDirection = ComputeSkyViewDirectionWorld(dispatchThreadId.xy);
-	const float3 skyColor = SampleSkyRadiance(SkyTexture, SamplerLinearNoMipWrapClampClamp, worldDirection);
-	SceneColor[dispatchThreadId.xy] = float4(skyColor, 1.0f);
 }

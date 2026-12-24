@@ -1,7 +1,5 @@
-#ifndef SPARKLE_RAY_RECONSTRUCTION_GUIDES_HLSLI
-#define SPARKLE_RAY_RECONSTRUCTION_GUIDES_HLSLI
+#pragma once
 
-#include "/Engine/Lighting/SurfaceLighting.hlsli"
 #include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
 
 RWTexture2D<float4> RayReconstructionDiffuseAlbedo;
@@ -40,36 +38,12 @@ namespace RayReconstructionGuides
 		return mad(specularColor, positiveScale, positiveBias);
 	}
 
-	void Clear(uint2 pixelCoord)
+	void WriteSurface(uint2 pixelCoord, GBufferSurface surface)
 	{
-		RayReconstructionDiffuseAlbedo[pixelCoord] = 0.0f.xxxx;
-		RayReconstructionSpecularAlbedo[pixelCoord] = 0.0f.xxxx;
-		RayReconstructionRoughness[pixelCoord] = 0.0f;
-		RayReconstructionSpecularHitDistance[pixelCoord] = 0.0f;
-	}
-
-	void ClearSpecularHitDistance(uint2 pixelCoord)
-	{
-		RayReconstructionSpecularHitDistance[pixelCoord] = 0.0f;
-	}
-
-	void WriteSurface(uint2 pixelCoord, GBufferData gBuffer, float3 viewDirWorld)
-	{
-		const float3 diffuseAlbedo = gBuffer.BaseColor * (1.0f - gBuffer.Metallic);
-		const float NoV = dot(gBuffer.NormalWorld, normalize(viewDirWorld));
-		const float alpha = gBuffer.Roughness * gBuffer.Roughness;
-		const float3 f0 = SurfaceLighting::BuildF0(gBuffer.BaseColor, gBuffer.Metallic, gBuffer.DielectricF0);
-		const float3 specularAlbedo = EnvBRDFApprox2(f0, alpha, NoV);
-		RayReconstructionDiffuseAlbedo[pixelCoord] = float4(diffuseAlbedo, 1.0f);
+		const float roughness = surface.Material.Roughness;
+		const float3 specularAlbedo = EnvBRDFApprox2(surface.Material.SpecularF0(), roughness * roughness, dot(surface.NormalWorld, surface.ViewDirectionWorld));
+		RayReconstructionDiffuseAlbedo[pixelCoord] = float4(surface.Material.DiffuseAlbedo(), 1.0f);
 		RayReconstructionSpecularAlbedo[pixelCoord] = float4(specularAlbedo, 1.0f);
-		RayReconstructionRoughness[pixelCoord] = gBuffer.Roughness;
-	}
-
-	void WriteSpecularHitDistance(uint2 pixelCoord, float3 hitPositionWorld, float3 primaryPositionWorld, bool bHasSpecularHit)
-	{
-		const float hitDistance = bHasSpecularHit ? length(hitPositionWorld - primaryPositionWorld) : 0.0f;
-		RayReconstructionSpecularHitDistance[pixelCoord] = hitDistance;
+		RayReconstructionRoughness[pixelCoord] = roughness;
 	}
 }
-
-#endif

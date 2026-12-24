@@ -4,14 +4,14 @@
 #include "Assets/Public/Level/LevelDesc.h"
 
 #include <filesystem>
-#include <iosfwd>
+#include <string>
 #include <string_view>
 
 namespace LevelParsing
 {
 	SPARKLE_ASSETS_API LevelDesc ReadLevelDescription(const std::filesystem::path& sourcePath);
 	SPARKLE_ASSETS_API LevelDesc ReadLevelDescription(std::string_view text, const std::filesystem::path& sourcePath);
-	SPARKLE_ASSETS_API void WriteLevelDescription(std::ostream& output, const LevelDesc& description);
+	SPARKLE_ASSETS_API std::string WriteLevelDescription(LevelDesc level);
 
 	SPARKLE_ASSETS_API void ValidateSkyTexture(const std::optional<SceneSkyDesc>& sky);
 }

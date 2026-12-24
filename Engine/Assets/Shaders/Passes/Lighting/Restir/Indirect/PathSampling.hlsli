@@ -1,12 +1,8 @@
-#ifndef SPARKLE_RAY_TRACING_PATH_SAMPLING_HLSLI
-#define SPARKLE_RAY_TRACING_PATH_SAMPLING_HLSLI
+#pragma once
 
 #include "/Engine/Common/Random.hlsli"
 #include "/Engine/Common/Color.hlsli"
-#include "/Engine/Lighting/SurfaceLighting.hlsli"
-#include "/Engine/RayTracing/PathBsdf.hlsli"
-#include "/Engine/RayTracing/PathSurface.hlsli"
-#include "/Engine/RayTracing/RayTracingPathSample.hlsli"
+#include "/Engine/Material/SurfaceMaterial.hlsli"
 
 namespace PathSampling
 {
@@ -29,26 +25,11 @@ namespace PathSampling
 		return result;
 	}
 
-	float DiffuseLobeProbability(RayTracingPathSurface surface, float3 f0)
+	float DiffuseLobeProbability(SurfaceMaterial material)
 	{
-		const float diffuseWeight = max(CommonColor::LuminanceRec709(surface.BaseColor) * (1.0f - surface.Metallic), 0.0f);
-		const float specularWeight = max(CommonColor::LuminanceRec709(f0), 0.0f);
-		const float totalWeight = diffuseWeight + specularWeight;
-		return totalWeight > 0.0f ? saturate(diffuseWeight / totalWeight) : 0.5f;
-	}
-
-	PathSample::DirectionSample SampleBSDF(RayTracingPathSurface surface, RandomSamples randomSamples, bool bEvaluateDiffuse, bool bEvaluateSpecular)
-	{
-		const float3 f0 = SurfaceLighting::BuildF0(surface.BaseColor, surface.Metallic, surface.DielectricF0);
-		const float diffuseMass = DiffuseLobeProbability(surface, f0);
-		PathBsdf::LobeMasses masses;
-		masses.Diffuse = diffuseMass;
-		masses.Specular = 1.0f - diffuseMass;
-
-		masses.bSpecularDelta = surface.Roughness == 0.0f;
-
-		const bool bSampleDiffuse = randomSamples.Lobe < diffuseMass;
-		return PathBsdf::Sample(surface, masses, bSampleDiffuse, randomSamples.Direction, bEvaluateDiffuse, bEvaluateSpecular);
+		const float diffuseWeight = CommonColor::LuminanceRec709(material.DiffuseAlbedo());
+		const float totalWeight = diffuseWeight + CommonColor::LuminanceRec709(material.SpecularF0());
+		return totalWeight > 0.0f ? diffuseWeight / totalWeight : 0.5f;
 	}
 
 	float RussianRouletteSurvivalProbability(float3 throughput, uint bounceIndex)
@@ -61,5 +42,3 @@ namespace PathSampling
 		return saturate(max(max(throughput.r, throughput.g), throughput.b));
 	}
 }
-
-#endif

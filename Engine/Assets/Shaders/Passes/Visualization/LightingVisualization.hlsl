@@ -14,38 +14,29 @@ Texture2D IndirectSpecular;
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width, height;
-	SceneColor.GetDimensions(width, height);
-	if (dispatchThreadId.x >= width || dispatchThreadId.y >= height)
-	{
-		return;
-	}
-
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	const int3 pixel = int3(pixelCoord, 0);
 	float3 outputColor = 0.0f;
 	switch (RenderViewModeIndex)
 	{
-		case (uint)RenderViewMode::DirectDiffuse:
-			outputColor = DirectDiffuse.Load(pixel).rgb;
+		case (uint) RenderViewMode::DirectDiffuse:
+			outputColor = DirectDiffuse[pixelCoord].rgb;
 			break;
 
-		case (uint)RenderViewMode::DirectSpecular:
-			outputColor = DirectSpecular.Load(pixel).rgb;
+		case (uint) RenderViewMode::DirectSpecular:
+			outputColor = DirectSpecular[pixelCoord].rgb;
 			break;
 
-		case (uint)RenderViewMode::DirectSubsurface:
-			outputColor = DirectSubsurface.Load(pixel).rgb;
+		case (uint) RenderViewMode::DirectSubsurface:
+			outputColor = DirectSubsurface[pixelCoord].rgb;
 			break;
 
-		case (uint)RenderViewMode::IndirectDiffuse:
-			outputColor = IndirectDiffuse.Load(pixel).rgb;
+		case (uint) RenderViewMode::IndirectDiffuse:
+			outputColor = IndirectDiffuse[pixelCoord].rgb;
 			break;
 
-		case (uint)RenderViewMode::IndirectSpecular:
-			outputColor = IndirectSpecular.Load(pixel).rgb;
+		case (uint) RenderViewMode::IndirectSpecular:
+			outputColor = IndirectSpecular[pixelCoord].rgb;
 			break;
 	}
-	const float alpha = GBufferBaseColor.Load(pixel).a;
-	SceneColor[pixelCoord] = float4(max(outputColor, 0.0f), alpha);
+	SceneColor[pixelCoord] = float4(outputColor, GBufferBaseColor[pixelCoord].a);
 }

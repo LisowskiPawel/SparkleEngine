@@ -1,7 +1,6 @@
-#ifndef SPARKLE_RAY_TRACING_PATH_SURFACE_HLSLI
-#define SPARKLE_RAY_TRACING_PATH_SURFACE_HLSLI
+#pragma once
 
-#include "/Engine/RayTracing/RayTracingHitSurface.hlsli"
+#include "/Engine/Material/SurfaceMaterial.hlsli"
 
 struct RayTracingPathSurface
 {
@@ -10,40 +9,5 @@ struct RayTracingPathSurface
 	float3 GeometricNormalWorld;
 	float3 NormalWorld;
 	float3 ViewDirWorld;
-	float3 BaseColor;
-	float Roughness;
-	float Metallic;
-	float DielectricF0;
+	SurfaceMaterial Material;
 };
-
-RayTracingPathSurface BuildPrimaryRayTracingPathSurface(float3 positionWorld, float3 normalWorld, float3 viewDirWorld, float3 baseColor, float roughness, float metallic, float dielectricF0)
-{
-	RayTracingPathSurface surface;
-	surface.PositionWorld = positionWorld;
-	surface.PositionError = 0x1.0p-23f * dot(abs(normalWorld), abs(positionWorld));
-	surface.GeometricNormalWorld = normalWorld;
-	surface.NormalWorld = normalWorld;
-	surface.ViewDirWorld = viewDirWorld;
-	surface.BaseColor = baseColor;
-	surface.Roughness = roughness;
-	surface.Metallic = metallic;
-	surface.DielectricF0 = dielectricF0;
-	return surface;
-}
-
-RayTracingPathSurface BuildHitRayTracingPathSurface(RayTracingHitSurfaceData hitSurface, float3 incomingRayDirectionWorld)
-{
-	RayTracingPathSurface surface;
-	surface.PositionWorld = hitSurface.PositionWorld;
-	surface.PositionError = hitSurface.PositionError;
-	surface.GeometricNormalWorld = hitSurface.GeometricNormalWorld;
-	surface.NormalWorld = hitSurface.NormalWorld;
-	surface.ViewDirWorld = normalize(-incomingRayDirectionWorld);
-	surface.BaseColor = hitSurface.BaseColor;
-	surface.Roughness = hitSurface.Roughness;
-	surface.Metallic = hitSurface.Metallic;
-	surface.DielectricF0 = hitSurface.DielectricF0;
-	return surface;
-}
-
-#endif

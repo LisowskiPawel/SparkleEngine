@@ -13,10 +13,9 @@
 #include "Level/Loading/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
-#include <locale>
 #include <optional>
 #include <span>
-#include <sstream>
+
 #include <memory>
 
 #include <Windows.h>
@@ -144,14 +143,7 @@ static void PublishLevelDocument(const std::filesystem::path& path, std::string_
 
 void LevelSaveOperation::SerializeAndPublish()
 {
-	std::ostringstream output;
-	output.imbue(std::locale::classic());
-	LevelParsing::WriteLevelDescription(output, m_description);
-	if (!output)
-	{
-		throw Diagnostics::Error("Could not serialize the level document.");
-	}
-	const auto text = output.view();
+	const auto text = LevelParsing::WriteLevelDescription(m_description);
 	LevelDesc accepted = LevelParsing::ReadLevelDescription(text, m_path);
 
 	PublishLevelDocument(m_path, text, m_stop.get_token());

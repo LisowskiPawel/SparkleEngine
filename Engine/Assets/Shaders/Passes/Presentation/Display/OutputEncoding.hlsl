@@ -6,16 +6,7 @@ RWTexture2D<float4> EncodedColor;
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	uint width;
-	uint height;
-	EncodedColor.GetDimensions(width, height);
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (pixelCoord.x >= width || pixelCoord.y >= height)
-	{
-		return;
-	}
-
-	const float4 displayLinear = DisplayLinearColor.Load(int3(pixelCoord, 0));
-	const float3 encodedColor = CommonColor::EncodeSrgb(displayLinear.rgb);
-	EncodedColor[pixelCoord] = float4(encodedColor, saturate(displayLinear.a));
+	const float4 displayLinear = DisplayLinearColor[pixelCoord];
+	EncodedColor[pixelCoord] = float4(CommonColor::EncodeSrgb(displayLinear.rgb), saturate(displayLinear.a));
 }

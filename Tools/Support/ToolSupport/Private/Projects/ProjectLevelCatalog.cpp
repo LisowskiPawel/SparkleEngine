@@ -1,6 +1,20 @@
 #include "ProjectLevelCatalog.h"
 
+#include "Core/Public/Diagnostics/Error.h"
+
+#include <algorithm>
+#include <format>
 #include <system_error>
+
+const ProjectLevelCatalogEntry& ProjectLevelCatalog::GetLevel(std::string_view id) const
+{
+	const auto level = std::ranges::find(levels, id, &ProjectLevelCatalogEntry::id);
+	if (level == levels.end())
+	{
+		throw Diagnostics::Error(std::format("Level '{}' is missing from Levels.catalog.", id));
+	}
+	return *level;
+}
 
 std::optional<std::filesystem::path> ProjectAssetPack::FindMissingInput() const
 {

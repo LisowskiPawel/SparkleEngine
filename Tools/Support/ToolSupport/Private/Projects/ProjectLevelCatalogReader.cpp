@@ -5,7 +5,6 @@
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 
-#include <algorithm>
 #include <charconv>
 #include <format>
 #include <limits>
@@ -25,19 +24,18 @@ namespace ProjectCatalogReading
 		std::string_view SelectedField;
 	};
 
-	static std::string_view TakeField(SectionFields& fields, std::string_view key, bool bRequired = false)
+	static std::string TakeField(SectionFields& fields, std::string_view key, bool bRequired = false)
 	{
 		const auto field = fields.extract(key);
 		if (field.empty() && bRequired)
 		{
 			throw Diagnostics::Error(std::format("Catalog section is missing required field '{}'.", key));
 		}
-		return field.empty() ? std::string_view{} : field.mapped();
+		return field.empty() ? std::string{} : Strings::UnquoteCopy(field.mapped());
 	}
 
-	static std::filesystem::path ReadProjectPath(const std::filesystem::path& projectRoot, std::string_view value)
+	static std::filesystem::path ReadProjectPath(const std::filesystem::path& projectRoot, const std::filesystem::path& path)
 	{
-		const std::filesystem::path path(Strings::UnquoteCopy(value));
 		if (path.empty())
 		{
 			return {};
@@ -50,38 +48,29 @@ namespace ProjectCatalogReading
 		return resolved;
 	}
 
-	static std::uintmax_t ReadCatalogCount(std::string_view value, std::string_view field)
+	static std::uintmax_t ReadCatalogCount(std::string_view text, std::string_view field)
 	{
-		const auto text = Strings::UnquoteCopy(value);
 		std::uintmax_t bytes = 0;
 		const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), bytes);
 		if (error != std::errc() || end != text.data() + text.size())
 		{
-			throw Diagnostics::Error(std::format("Invalid catalog count '{}' for '{}'.", value, field));
+			throw Diagnostics::Error(std::format("Invalid catalog count '{}' for '{}'.", text, field));
 		}
 		return bytes;
 	}
 
-	static ProjectLevelCatalogEntry ReadLevel(SectionFields& fields, const std::filesystem::path& projectRoot, std::string_view selected)
+	static ProjectLevelCatalogEntry ReadLevel(SectionFields& fields, const std::filesystem::path& projectRoot)
 	{
 		ProjectLevelCatalogEntry level{
-			.id = Strings::UnquoteCopy(TakeField(fields, "Id", true)),
-			.displayName = Strings::UnquoteCopy(TakeField(fields, "DisplayName")),
-			.description = Strings::UnquoteCopy(TakeField(fields, "Description")),
+			.id = TakeField(fields, "Id", true),
+			.displayName = TakeField(fields, "DisplayName"),
+			.description = TakeField(fields, "Description"),
+			.sceneSourcePath = ReadProjectPath(projectRoot, TakeField(fields, "SceneSource")),
 			.thumbnailPath = ReadProjectPath(projectRoot, TakeField(fields, "Thumbnail")),
-			.sourcePageUrl = Strings::UnquoteCopy(TakeField(fields, "SourcePage")),
-			.assetPackId = Strings::UnquoteCopy(TakeField(fields, "AssetPack"))
+			.sourcePageUrl = TakeField(fields, "SourcePage"),
+			.assetPackId = TakeField(fields, "AssetPack")
 		};
 
-		if (const auto sceneSource = fields.extract("SceneSource"); !sceneSource.empty())
-		{
-			const std::filesystem::path path(Strings::UnquoteCopy(sceneSource.mapped()));
-			if (path.has_root_path() || !path.has_extension())
-			{
-				throw Diagnostics::Error("SceneSource requires a project-relative file path with an extension.");
-			}
-			level.sceneSourcePath = (projectRoot / path).lexically_normal();
-		}
 		if (fields.contains("AnimationIndex"))
 		{
 			const auto index = ReadCatalogCount(TakeField(fields, "AnimationIndex", true), "AnimationIndex");
@@ -94,10 +83,11 @@ namespace ProjectCatalogReading
 			}
 			level.requiredAnimation = RequiredSourceAnimation{
 				.sourceIndex = static_cast<std::uint32_t>(index),
-				.name = Strings::UnquoteCopy(TakeField(fields, "AnimationName")),
+				.name = TakeField(fields, "AnimationName"),
 				.channelCount = static_cast<std::size_t>(count)
 			};
 		}
+		const auto selected = TakeField(fields, "Selected", true);
 		if (!Strings::TryParseBool(selected, level.bSelected))
 		{
 			throw Diagnostics::Error(std::format("Invalid catalog boolean value '{}'.", selected));
@@ -108,22 +98,22 @@ namespace ProjectCatalogReading
 	static ProjectAssetPack ReadAssetPack(SectionFields& fields, const std::filesystem::path& root)
 	{
 		ProjectAssetPack pack{
-			.id = Strings::UnquoteCopy(TakeField(fields, "Id", true)),
-			.displayName = Strings::UnquoteCopy(TakeField(fields, "DisplayName", true)),
+			.id = TakeField(fields, "Id", true),
+			.displayName = TakeField(fields, "DisplayName", true),
 			.rootPath = ReadProjectPath(root, TakeField(fields, "Root", true)),
 			.extractionPath = ReadProjectPath(root, TakeField(fields, "ExtractRoot", true)),
-			.requiredRelativePath = std::filesystem::path(Strings::UnquoteCopy(TakeField(fields, "Required", true))).lexically_normal(),
-			.sourceUrl = Strings::UnquoteCopy(TakeField(fields, "SourceUrl")),
-			.sourcePageUrl = Strings::UnquoteCopy(TakeField(fields, "SourcePage")),
+			.requiredRelativePath = std::filesystem::path(TakeField(fields, "Required", true)).lexically_normal(),
+			.sourceUrl = TakeField(fields, "SourceUrl"),
+			.sourcePageUrl = TakeField(fields, "SourcePage"),
 			.sourceFilesManifestPath = ReadProjectPath(root, TakeField(fields, "SourceFiles")),
-			.archiveName = Strings::UnquoteCopy(TakeField(fields, "Archive")),
-			.archiveSha256 = Strings::UnquoteCopy(TakeField(fields, "ArchiveSha256")),
-			.license = Strings::UnquoteCopy(TakeField(fields, "License"))
+			.archiveName = TakeField(fields, "Archive"),
+			.archiveSha256 = TakeField(fields, "ArchiveSha256"),
+			.license = TakeField(fields, "License")
 		};
 
-		if (const auto archiveBytes = fields.extract("ArchiveBytes"); !archiveBytes.empty())
+		if (fields.contains("ArchiveBytes"))
 		{
-			pack.archiveBytes = ReadCatalogCount(archiveBytes.mapped(), "ArchiveBytes");
+			pack.archiveBytes = ReadCatalogCount(TakeField(fields, "ArchiveBytes"), "ArchiveBytes");
 		}
 		return pack;
 	}
@@ -132,8 +122,9 @@ namespace ProjectCatalogReading
 	{
 		if (section == "[Level]")
 		{
-			const auto selected = TakeField(fields, "Selected", true);
-			auto level = ReadLevel(fields, root, selected);
+			// The raw view keeps the field position for an in-place selection edit.
+			const auto selected = fields["Selected"];
+			auto level = ReadLevel(fields, root);
 			if (level.id == levelId)
 			{
 				read.SelectedField = selected;
@@ -204,18 +195,6 @@ namespace ProjectCatalogReading
 		ValidateProjectLevelCatalog(result.Catalog, root);
 		return result;
 	}
-
-	static void WriteSelectedLevel(const std::filesystem::path& path, std::string& text, std::string_view selected)
-	{
-		const auto offset = static_cast<std::size_t>(selected.data() - text.data());
-		constexpr std::string_view selectedValue = "true";
-		if (text.size() - selected.size() + selectedValue.size() > MaximumCatalogBytes)
-		{
-			throw Diagnostics::Error("Project level catalog exceeds its size limit.");
-		}
-		text.replace(offset, selected.size(), selectedValue);
-		Files::WriteFileTextAtomic(path, text);
-	}
 }
 
 using namespace ProjectCatalogReading;
@@ -234,27 +213,20 @@ ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& project
 	}
 }
 
-bool SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std::string_view levelId, std::string& error)
+void SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std::string_view levelId)
 {
 	const auto root = Paths::Normalize(projectRoot);
 	const auto path = root / "Levels.catalog";
 	auto text = Files::ReadFileText(path, MaximumCatalogBytes);
-	const auto result = ReadCatalog(root, text, levelId);
-	const auto& catalog = result.Catalog;
-	const auto level = std::ranges::find(catalog.levels, levelId, &ProjectLevelCatalogEntry::id);
-	if (level == catalog.levels.end())
+	const auto [catalog, selected] = ReadCatalog(root, text, levelId);
+	const auto& level = catalog.GetLevel(levelId);
+	if (const auto missing = catalog.FindMissingLevelSourceInput(level))
 	{
-		error = "The selected level is missing from Levels.catalog.";
-		return false;
+		throw Diagnostics::Error("Missing required source input: " + missing->string());
 	}
-	if (const auto missing = catalog.FindMissingLevelSourceInput(*level))
+	if (!level.bSelected)
 	{
-		error = "Missing required source input: " + missing->string();
-		return false;
+		text.replace(static_cast<std::size_t>(selected.data() - text.data()), selected.size(), "true");
+		Files::WriteFileTextAtomic(path, text);
 	}
-	if (!level->bSelected)
-	{
-		WriteSelectedLevel(path, text, result.SelectedField);
-	}
-	return true;
 }

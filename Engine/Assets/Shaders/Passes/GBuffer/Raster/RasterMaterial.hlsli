@@ -4,7 +4,6 @@
 #include "/Engine/Resources/Samplers.hlsli"
 
 #include "/Engine/Geometry/Basis.hlsli"
-#include "/Engine/Geometry/PixelInput.hlsli"
 #include "/Engine/Material/MaterialAlpha.hlsli"
 #include "/Engine/Material/MaterialSurface.hlsli"
 #include "/Engine/Material/MaterialTextureSlots.hlsli"
@@ -48,13 +47,5 @@ namespace RasterMaterial
 			texels[slot] = bSampleSlot ? SampleTexture(material, slot, uv) : 1.0f.xxxx;
 		}
 		return EvaluateSurface(material, baseColor, texels, bEvaluateEmissive);
-	}
-
-	float3 ComputeWorldNormal(PS::Input input, float3 normalTangent)
-	{
-		const float tangentSign = input.TangentWorld.w >= 0.0f ? 1.0f : -1.0f;
-		const float3 bitangentWorld = ComputeBitangentFromSign(input.NormalWorld, input.TangentWorld.xyz, tangentSign);
-		const float3 normal = TransformTangentNormalToWorld(normalTangent, input.NormalWorld, input.TangentWorld.xyz, bitangentWorld);
-		return input.bIsFrontFace ? normal : -normal;
 	}
 }

@@ -8,13 +8,7 @@ namespace BRDF
 	{
 		float3 WrapLighting(float3 albedo, float3 subsurfaceColor, float NoL, float wrap)
 		{
-			if (wrap <= 0.0f)
-			{
-				return 0.0f.xxx;
-			}
-
-			const float wrappedNoL = (NoL + wrap) / (1.0f + wrap);
-			const float scatterWidth = saturate(wrappedNoL);
+			const float scatterWidth = saturate((NoL + wrap) / (1.0f + wrap));
 			return albedo * subsurfaceColor * scatterWidth * INV_PI;
 		}
 	}

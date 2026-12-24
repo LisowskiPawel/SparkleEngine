@@ -11,14 +11,14 @@ it is clean and at the pinned commit, and an archive only when its contents matc
 
 | Location                    | Ownership                                                     |
 |-----------------------------|---------------------------------------------------------------|
-| `ThirdParty/.source-cache/` | Shared ignored vendor sources and verified downloads          |
+| `ThirdParty/.source-cache/` | Shared ignored vendor sources                                 |
 | `<build tree>/ThirdParty/`  | Per-tree dependency generation, objects, and linked libraries |
 | `<product>/Binaries/`       | Runtime files staged by the executable that consumes them     |
 
 Run [SyncThirdParty.bat](../SyncThirdParty.bat) before the first configure and when source pins change. Run it from a
 shell with CMake, Git and Ninja available. Ninja schedules the recipes in parallel under the shared cache lock and
 finishes independent recipes if one fails. Configure and build verify the prepared inputs. When updating an old
-checkout, stop active builds before moving cached source checkouts and verified downloads from `build/_deps/` to
+checkout, stop active builds before moving cached source checkouts from `build/_deps/` to
 `ThirdParty/.source-cache/`, then regenerate the build files.
 
 Assimp and zlib use revision-specific cache directories. Sync can acquire a new pin while preserving the previous

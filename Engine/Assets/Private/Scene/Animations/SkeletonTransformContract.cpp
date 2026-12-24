@@ -1,7 +1,6 @@
 #include "Assets/Public/Scene/Animations/SkeletonTransformContract.h"
 
 #include <cmath>
-#include <cstddef>
 
 namespace SkeletonTransformContract
 {
@@ -20,21 +19,16 @@ namespace SkeletonTransformContract
 
 	bool MatricesNear(DirectX::FXMMATRIX actual, DirectX::CXMMATRIX expected, float absoluteTolerance, float relativeTolerance) noexcept
 	{
-		DirectX::XMFLOAT4X4 actualValues;
-		DirectX::XMFLOAT4X4 expectedValues;
-		DirectX::XMStoreFloat4x4(&actualValues, actual);
-		DirectX::XMStoreFloat4x4(&expectedValues, expected);
+		const auto absolute = DirectX::XMVectorReplicate(absoluteTolerance);
+		const auto relative = DirectX::XMVectorReplicate(relativeTolerance);
 		for (std::size_t row = 0; row < 4; ++row)
 		{
-			for (std::size_t column = 0; column < 4; ++column)
+			const auto difference = DirectX::XMVectorAbs(DirectX::XMVectorSubtract(actual.r[row], expected.r[row]));
+			const auto tolerance = DirectX::XMVectorMultiplyAdd(DirectX::XMVectorAbs(expected.r[row]), relative, absolute);
+			// The comparison also rejects NaN.
+			if (DirectX::XMVector4IsInfinite(difference) || !DirectX::XMVector4LessOrEqual(difference, tolerance))
 			{
-				const float reference = expectedValues.m[row][column];
-				const float difference = std::abs(actualValues.m[row][column] - reference);
-				const float tolerance = absoluteTolerance + relativeTolerance * std::abs(reference);
-				if (!std::isfinite(difference) || !(difference <= tolerance))
-				{
-					return false;
-				}
+				return false;
 			}
 		}
 		return true;

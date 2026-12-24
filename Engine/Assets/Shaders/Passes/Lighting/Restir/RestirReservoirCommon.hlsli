@@ -1,90 +1,78 @@
-#ifndef SPARKLE_RESTIR_RESERVOIR_COMMON_HLSLI
-#define SPARKLE_RESTIR_RESERVOIR_COMMON_HLSLI
+#pragma once
 
 #include "/Engine/Resources/FrameUniformData.hlsli"
-
 #include "/Engine/Common/Random.hlsli"
 #include "/Engine/Passes/GBuffer/GBufferUtils.hlsli"
 #include "/Engine/Passes/GBuffer/MotionVector.hlsli"
 
-namespace RestirReservoirCommon
+struct RestirReservoir
+{
+	// Encoded by the application; resampling never interprets it.
+	float4 PackedSample;
+	float WeightSum;
+	float TargetPdf;
+	float SampleCount;
+};
+
+// Application bridge in the role of RTXDI's RAB_GetLightTargetPdfForSurface.
+// Every shader that resamples defines it for its own packed samples.
+float EvaluateRestirTargetPdf(GBufferSurface surface, float4 packedSample);
+
+namespace RestirReservoirs
 {
 	static const uint InitialCandidateCount = 4u;
 	static const uint SpatialNeighborCount = 4u;
 	static const int2 SpatialOffsets[8] = {int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1), int2(2, 1), int2(-2, 1), int2(2, -1), int2(-2, -1)};
 	static const float MaxTemporalM = 20.0f;
 	static const float MaxSpatialM = 32.0f;
+	static const float MinTargetPdf = 1.0e-6f;
 	static const float NormalSimilarityThreshold = 0.85f;
 	static const float RelativeDepthThreshold = 0.05f;
 	static const float MinimumDepthThreshold = 0.10f;
 
-	struct ReservoirWeights
+	RestirReservoir Load(Texture2D<float4> samples, Texture2D<float4> weights, int2 pixelCoord)
 	{
-		float Sum;
-		float Target;
-		float SampleCount;
-		float Valid;
-	};
-
-	float4 PackWeights(ReservoirWeights weights)
-	{
-		return weights.SampleCount > 0.0f ? float4(weights.Sum, weights.Target, weights.SampleCount, weights.Valid) : 0.0f.xxxx;
+		const float4 weight = weights.Load(int3(pixelCoord, 0));
+		const RestirReservoir reservoir = {samples.Load(int3(pixelCoord, 0)), weight.x, weight.y, weight.z};
+		return reservoir;
 	}
 
-	ReservoirWeights UnpackWeights(float4 payload)
+	float4 PackWeights(RestirReservoir reservoir)
 	{
-		const ReservoirWeights weights = {payload.x, payload.y, payload.z, payload.w};
-		return weights;
+		return float4(reservoir.WeightSum, reservoir.TargetPdf, reservoir.SampleCount, 0.0f);
 	}
 
-	void ClearSelectedWeight(inout ReservoirWeights weights)
+	bool HasSample(RestirReservoir reservoir)
 	{
-		weights.Sum = 0.0f;
-		weights.Target = 0.0f;
-		weights.Valid = 0.0f;
+		return reservoir.WeightSum > 0.0f;
 	}
 
-	bool SelectWeightedCandidate(inout ReservoirWeights weights, float sampleWeight, float target, float random)
+	float ContributionWeight(RestirReservoir reservoir)
 	{
-		weights.Sum += sampleWeight;
-		const bool bSelected = random * weights.Sum <= sampleWeight;
-		if (bSelected)
+		return reservoir.WeightSum / max(reservoir.SampleCount * reservoir.TargetPdf, MinTargetPdf);
+	}
+
+	void StreamSample(inout RestirReservoir reservoir, float4 packedSample, float targetPdf, float inverseSourcePdf, float sampleCount, float random)
+	{
+		reservoir.SampleCount += sampleCount;
+		if (targetPdf <= MinTargetPdf)
 		{
-			weights.Target = target;
-			weights.Valid = 1.0f;
+			return;
 		}
-		return bSelected;
+
+		const float sampleWeight = targetPdf * inverseSourcePdf * sampleCount;
+		reservoir.WeightSum += sampleWeight;
+		if (random * reservoir.WeightSum <= sampleWeight)
+		{
+			reservoir.PackedSample = packedSample;
+			reservoir.TargetPdf = targetPdf;
+		}
 	}
 
-	float NormalizeWeight(ReservoirWeights weights, float minimumTarget)
+	void Combine(inout RestirReservoir reservoir, RestirReservoir candidate, GBufferSurface surface, float maxM, float random)
 	{
-		return weights.Sum / max(weights.SampleCount * weights.Target, minimumTarget);
-	}
-
-	float AccumulateHistoryCount(inout ReservoirWeights weights, ReservoirWeights previous, float maxM)
-	{
-		if (previous.SampleCount <= 0.0f)
-		{
-			return 0.0f;
-		}
-		const float acceptedM = min(previous.SampleCount, maxM);
-		weights.SampleCount += acceptedM;
-		return acceptedM;
-	}
-
-	bool SelectReusedHistory(inout ReservoirWeights weights, ReservoirWeights previous, float acceptedM, float target, float minimumTarget, bool bRejectSmallWeights, float random)
-	{
-		if (target <= minimumTarget)
-		{
-			return false;
-		}
-		const float historyScale = acceptedM / previous.SampleCount;
-		const float sampleWeight = previous.Sum * historyScale * target / max(previous.Target, minimumTarget);
-		if (bRejectSmallWeights && sampleWeight <= minimumTarget)
-		{
-			return false;
-		}
-		return SelectWeightedCandidate(weights, sampleWeight, target, random);
+		const float targetPdf = HasSample(candidate) ? EvaluateRestirTargetPdf(surface, candidate.PackedSample) : 0.0f;
+		StreamSample(reservoir, candidate.PackedSample, targetPdf, ContributionWeight(candidate), min(candidate.SampleCount, maxM), random);
 	}
 
 	uint BuildSeed(uint2 pixelCoord, uint tag)
@@ -98,47 +86,59 @@ namespace RestirReservoirCommon
 
 	float4 PackSurface(GBufferSurface surface)
 	{
-		return surface.bValid ? float4(surface.GBuffer.NormalWorld, surface.ViewDistance) : 0.0f.xxxx;
+		return float4(surface.NormalWorld, surface.ViewDistance);
 	}
 
 	bool AreSurfacesCompatible(GBufferSurface surface, float4 packedSurface)
 	{
-		const bool bValidNormal = dot(packedSurface.xyz, packedSurface.xyz) > 0.25f;
-		if (packedSurface.w <= 0.0f || !bValidNormal)
+		// Sky pixels store a zero normal and distance.
+		if (packedSurface.w <= 0.0f)
 		{
 			return false;
 		}
 
-		const float normalSimilarity = dot(surface.GBuffer.NormalWorld, normalize(packedSurface.xyz));
+		const float normalSimilarity = dot(surface.NormalWorld, normalize(packedSurface.xyz));
 		const float depthThreshold = max(MinimumDepthThreshold, surface.ViewDistance * RelativeDepthThreshold);
 		return normalSimilarity >= NormalSimilarityThreshold && abs(surface.ViewDistance - packedSurface.w) <= depthThreshold;
 	}
 
-	bool FindTemporalHistory(uint2 pixelCoord, uint2 extent, GBufferSurface surface, Texture2D motionVectors, Texture2D<float4> historySurface, out int3 historyTexel)
+	void ReuseTemporalHistory(
+	    inout RestirReservoir reservoir,
+	    GBufferSurface surface,
+	    uint2 pixelCoord,
+	    uint seedTag,
+	    Texture2D motionVectors,
+	    Texture2D<float4> historySamples,
+	    Texture2D<float4> historyWeights,
+	    Texture2D<float4> historySurfaces)
 	{
 		int2 historyCoord;
-		const bool bInsideHistory = MotionVectors::TryReprojectHistoryPixel(pixelCoord, extent, motionVectors, historyCoord);
-		historyTexel = int3(historyCoord, 0);
-		if (!bInsideHistory)
+		if (HistoryValid == 0u || !MotionVectors::TryReprojectHistoryPixel(pixelCoord, motionVectors, historyCoord))
 		{
-			return false;
+			return;
 		}
-		return AreSurfacesCompatible(surface, historySurface.Load(historyTexel));
+
+		if (AreSurfacesCompatible(surface, historySurfaces.Load(int3(historyCoord, 0))))
+		{
+			uint rng = BuildSeed(pixelCoord, seedTag);
+			Combine(reservoir, Load(historySamples, historyWeights, historyCoord), surface, MaxTemporalM, CommonRandom::Random01(rng));
+		}
 	}
 
-	bool FindSpatialNeighbor(uint2 pixelCoord, uint2 extent, GBufferSurface surface, uint offsetStart, uint sampleIndex, out int3 neighborTexel)
+	void ReuseSpatialNeighbors(inout RestirReservoir reservoir, GBufferSurface surface, uint2 pixelCoord, Texture2D<float4> samples, Texture2D<float4> weights)
 	{
-		const int2 neighborCoord = int2(pixelCoord) + SpatialOffsets[(offsetStart + sampleIndex * 2u) & 7u];
-		neighborTexel = int3(neighborCoord, 0);
-		if (!IsPixelInBounds(neighborCoord, extent))
+		uint rng = BuildSeed(pixelCoord, 0x5A71A1u);
+		const uint offsetStart = uint(CommonRandom::Random01(rng) * 8.0f) & 7u;
+
+		[unroll]
+		for (uint sampleIndex = 0u; sampleIndex < SpatialNeighborCount; ++sampleIndex)
 		{
-			return false;
+			const int2 neighborCoord = int2(pixelCoord) + SpatialOffsets[(offsetStart + sampleIndex * 2u) & 7u];
+			const bool bInViewport = IsPixelInViewport(neighborCoord);
+			if (bInViewport && AreSurfacesCompatible(surface, PackSurface(LoadGBufferSurface(uint2(neighborCoord)))))
+			{
+				Combine(reservoir, Load(samples, weights, neighborCoord), surface, MaxSpatialM, CommonRandom::Random01(rng));
+			}
 		}
-
-		const GBufferSurface neighbor = LoadGBufferSurface(uint2(neighborCoord));
-		return AreSurfacesCompatible(surface, PackSurface(neighbor));
 	}
-
 }
-
-#endif
