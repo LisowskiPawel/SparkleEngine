@@ -1,14 +1,10 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 namespace WorldCoordinates
 {
-	inline constexpr float kRightX = 1.0f;
-	inline constexpr float kRightY = 0.0f;
-	inline constexpr float kRightZ = 0.0f;
-	inline constexpr float kUpX = 0.0f;
-	inline constexpr float kUpY = 1.0f;
-	inline constexpr float kUpZ = 0.0f;
-	inline constexpr float kForwardX = 0.0f;
-	inline constexpr float kForwardY = 0.0f;
-	inline constexpr float kForwardZ = 1.0f;
+	inline constexpr DirectX::XMFLOAT3 kRight{1.0f, 0.0f, 0.0f};
+	inline constexpr DirectX::XMFLOAT3 kUp{0.0f, 1.0f, 0.0f};
+	inline constexpr DirectX::XMFLOAT3 kForward{0.0f, 0.0f, 1.0f};
 }

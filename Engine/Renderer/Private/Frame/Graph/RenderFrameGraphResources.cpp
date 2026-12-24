@@ -2,25 +2,25 @@
 
 #include "Frame/Graph/RenderFrameGraphFormats.h"
 #include "Frame/Graph/RenderFrameGraphSettings.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "RHI/Public/Interop/ResourceState.h"
 #include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 
-RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& builder, const RenderFrameGraphSettings& settings)
+RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraph& graph, const RenderFrameGraphSettings& settings)
 {
 	RenderFrameGraphResources resources;
 
 	const FrameGraphTextureDesc sceneColorDesc = FrameGraphTextureDesc::CreateColor("SceneColor", settings.RenderExtent.Width, settings.RenderExtent.Height, RenderFrameGraphFormats::SceneColor);
-	resources.Transient.Scene.SceneColor = builder.CreateTexture(sceneColorDesc);
+	resources.Transient.Scene.SceneColor = graph.CreateTexture(sceneColorDesc);
 
 	const FrameGraphTextureDesc sceneDepthDesc = FrameGraphTextureDesc::CreateColor("SceneDepth", settings.RenderExtent.Width, settings.RenderExtent.Height, RenderFrameGraphFormats::SceneDepth);
-	resources.Transient.Scene.SceneDepth = builder.CreateTexture(sceneDepthDesc);
+	resources.Transient.Scene.SceneDepth = graph.CreateTexture(sceneDepthDesc);
 
 	const FrameGraphTextureDesc exposureDesc = FrameGraphTextureDesc::CreateColor("Exposure", 1, 1, PixelFormat::R32G32B32A32_Float);
-	resources.Transient.Exposure = builder.CreateTexture(exposureDesc);
+	resources.Transient.Exposure = graph.CreateTexture(exposureDesc);
 
-	resources.History = DeclareFrameHistoryResources(builder);
+	resources.History = DeclareFrameHistoryResources(graph);
 
 	if (settings.PresentationTarget == FramePresentationTarget::BackBuffer)
 	{
@@ -29,7 +29,7 @@ RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& bui
 			settings.OutputExtent.Width,
 			settings.OutputExtent.Height,
 			RhiPresentationDefaults::SdrColorFormat);
-		resources.BackBuffer = builder.ImportBackBuffer(backBufferDesc, ResourceState::Present);
+		resources.BackBuffer = graph.ImportBackBuffer(backBufferDesc, ResourceState::Present);
 	}
 
 	return resources;

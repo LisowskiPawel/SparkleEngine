@@ -25,7 +25,7 @@ void BuildRenderViewCamera(RenderView& view, RenderViewportExtent projectionExte
 	const DirectX::XMVECTOR position = DirectX::XMLoadFloat3(&view.camera.Position);
 	const DirectX::XMVECTOR direction = DirectX::XMLoadFloat3(&view.camera.Direction);
 	const DirectX::XMVECTOR target = DirectX::XMVectorAdd(position, direction);
-	const DirectX::XMVECTOR worldUp = DirectX::XMVectorSet(WorldCoordinates::kUpX, WorldCoordinates::kUpY, WorldCoordinates::kUpZ, 0.0f);
+	const DirectX::XMVECTOR worldUp = DirectX::XMLoadFloat3(&WorldCoordinates::kUp);
 	const DirectX::XMMATRIX worldToView = DirectX::XMMatrixLookAtLH(position, target, worldUp);
 
 	const float nearZ = view.camera.NearZ;

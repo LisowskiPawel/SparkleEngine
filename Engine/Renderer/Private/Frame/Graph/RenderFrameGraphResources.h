@@ -3,10 +3,9 @@
 #include "Frame/Graph/RenderFrameGraphTargets.h"
 #include "Resources/History/FrameHistory.h"
 #include "Scene/GpuScene/RenderSceneFrameGraphResources.h"
-#include "FrameGraph/FrameGraphAccelerationStructureHandle.h"
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 struct RenderFrameGraphSettings;
 
 struct RenderFrameGraphTransientResources final
@@ -14,13 +13,13 @@ struct RenderFrameGraphTransientResources final
 	SceneRenderTargets Scene = {};
 	GBufferRenderTargets GBuffer = {};
 	LightingRenderTargets Lighting = {};
-	FrameGraphTextureHandle ShadowVisibilitySignal = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Exposure = FrameGraphTextureHandle::Invalid();
+	FrameGraphTextureHandle ShadowVisibilitySignal = {};
+	FrameGraphTextureHandle Exposure = {};
 };
 
 struct RenderFrameGraphImportedSceneResources final
 {
-	FrameGraphTextureHandle Sky = FrameGraphTextureHandle::Invalid();
+	FrameGraphTextureHandle Sky = {};
 	RenderSceneGpuResources Scene = {};
 };
 
@@ -28,9 +27,9 @@ struct RenderFrameGraphResources final
 {
 	RenderFrameGraphTransientResources Transient = {};
 	RenderFrameGraphImportedSceneResources ImportedScene = {};
-	FrameGraphTextureHandle BackBuffer = FrameGraphTextureHandle::Invalid();
-	FrameGraphAccelerationStructureHandle SceneTlas = FrameGraphAccelerationStructureHandle::Invalid();
+	FrameGraphTextureHandle BackBuffer = {};
+	FrameGraphAccelerationStructureHandle SceneTlas = {};
 	FrameHistoryResourceLayout History = {};
 };
 
-RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraphBuilder& builder, const RenderFrameGraphSettings& settings);
+RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraph& graph, const RenderFrameGraphSettings& settings);

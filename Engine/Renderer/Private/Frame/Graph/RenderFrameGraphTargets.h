@@ -1,40 +1,40 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
 struct SceneRenderTargets
 {
-	FrameGraphTextureHandle SceneColor = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle SceneDepth = FrameGraphTextureHandle::Invalid();
+	FrameGraphTextureHandle SceneColor = {};
+	FrameGraphTextureHandle SceneDepth = {};
 };
 
 struct GBufferRenderTargets
 {
 	// Instance identity: slot + 1; zero denotes background or disabled writes.
-	FrameGraphTextureHandle InstanceIdentity = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle BaseColor = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle WorldNormal = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle WorldTangent = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Material = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Emissive = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle Subsurface = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle MotionVector = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle DeviceZ = FrameGraphTextureHandle::Invalid();
+	FrameGraphTextureHandle InstanceIdentity = {};
+	FrameGraphTextureHandle BaseColor = {};
+	FrameGraphTextureHandle WorldNormal = {};
+	FrameGraphTextureHandle WorldTangent = {};
+	FrameGraphTextureHandle Material = {};
+	FrameGraphTextureHandle Emissive = {};
+	FrameGraphTextureHandle Subsurface = {};
+	FrameGraphTextureHandle MotionVector = {};
+	FrameGraphTextureHandle DeviceZ = {};
 };
 
 struct LightingRenderTargets
 {
-	FrameGraphTextureHandle DirectDiffuse = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle DirectSpecular = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle DirectSubsurface = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle IndirectDiffuse = FrameGraphTextureHandle::Invalid();
-	FrameGraphTextureHandle IndirectSpecular = FrameGraphTextureHandle::Invalid();
+	FrameGraphTextureHandle DirectDiffuse = {};
+	FrameGraphTextureHandle DirectSpecular = {};
+	FrameGraphTextureHandle DirectSubsurface = {};
+	FrameGraphTextureHandle IndirectDiffuse = {};
+	FrameGraphTextureHandle IndirectSpecular = {};
 
 	struct RayReconstructionGuides final
 	{
-		FrameGraphTextureHandle DiffuseAlbedo = FrameGraphTextureHandle::Invalid();
-		FrameGraphTextureHandle SpecularAlbedo = FrameGraphTextureHandle::Invalid();
-		FrameGraphTextureHandle Roughness = FrameGraphTextureHandle::Invalid();
-		FrameGraphTextureHandle SpecularHitDistance = FrameGraphTextureHandle::Invalid();
+		FrameGraphTextureHandle DiffuseAlbedo = {};
+		FrameGraphTextureHandle SpecularAlbedo = {};
+		FrameGraphTextureHandle Roughness = {};
+		FrameGraphTextureHandle SpecularHitDistance = {};
 	} ReconstructionGuides;
 };

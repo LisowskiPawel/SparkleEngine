@@ -18,8 +18,6 @@ namespace Threading
 
 		OwnerThread(const OwnerThread&) = delete;
 		OwnerThread& operator=(const OwnerThread&) = delete;
-		OwnerThread(OwnerThread&&) = delete;
-		OwnerThread& operator=(OwnerThread&&) = delete;
 
 		void AssertAccess(std::source_location location = std::source_location::current()) const noexcept;
 

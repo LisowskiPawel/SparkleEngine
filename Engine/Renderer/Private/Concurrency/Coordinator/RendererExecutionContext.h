@@ -1,12 +1,11 @@
 #pragma once
 
-#include "Concurrency/Control/RendererExecutionControl.h"
+#include "Concurrency/Control/RenderThreadCommand.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
-#include "Renderer/Public/UI/UiTextureHandle.h"
+#include "Renderer/Public/Viewport/ViewportPresentationSnapshot.h"
 
 #include <cstdint>
 #include <memory>
-#include <vector>
 
 namespace enki
 {
@@ -14,38 +13,39 @@ namespace enki
 }
 
 class FramePipeline;
-class RenderCoordinator;
-class RendererHost;
+class RenderDeviceServices;
+class RenderPassRuntimeCache;
+class RhiExternalCapture;
 class Window;
 struct RhiDeviceLaunch;
 struct RendererExecutionConfig;
-struct RenderExecutionRequest;
-class RhiExternalCapture;
-struct ViewportFrameProducts;
 
+// Owns the device services and every object that lives on the render thread.
 class RendererExecutionContext final
 {
 public:
 	RendererExecutionContext(Window& window, const RhiDeviceLaunch& deviceLaunch, const RendererExecutionConfig& executionConfig);
 	~RendererExecutionContext() noexcept;
 
-private:
-	friend class RenderCoordinator;
+	RendererExecutionContext(const RendererExecutionContext&) = delete;
+	RendererExecutionContext& operator=(const RendererExecutionContext&) = delete;
 
-	void ExecuteFrame(RenderExecutionRequest request) noexcept;
-	void ExecuteControl(RendererExecutionControl control);
-
-	const ViewportFrameProducts& GetViewportFrameProducts() const noexcept;
-	UiTextureHandle GetViewportPresentationTexture() const noexcept;
+	void Execute(RenderThreadCommand command);
 	void CompleteViewportCapture();
+	ViewportPresentationSnapshot GetViewportPresentation() const;
 	std::uint64_t GetShaderGeneration() const noexcept;
-	void CompleteShaderReload(const RenderReloadShadersCommand& command) noexcept;
+
+private:
+	void Shutdown() noexcept;
+	void ExecuteFrame(RenderFrameCommand& frame) noexcept;
+	void ReloadShaders(RenderReloadShadersCommand& command) noexcept;
 
 	Threading::OwnerThread m_owner{"RenderCoordinator renderer state"};
-	std::unique_ptr<RendererHost> m_rendererHost;
+	std::unique_ptr<RenderDeviceServices> m_deviceServices;
+	std::unique_ptr<RenderPassRuntimeCache> m_renderPassRuntimeCache;
 	std::unique_ptr<FramePipeline> m_pipeline;
-	enki::TaskScheduler* m_externalFrameScheduler = nullptr;
-#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	enki::TaskScheduler* m_registeredFrameScheduler = nullptr;
+	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	RhiExternalCapture* m_externalCapture = nullptr;
-#endif
+	#endif
 };

@@ -31,13 +31,11 @@ static const std::regex kPragmaOnce(R"((?:^|\n)[^\S\n]*#[^\S\n]*pragma[^\S\n]+on
 static std::string ReadSourceText(std::string_view virtualPath)
 {
 	const std::filesystem::path filePath = ShaderSourceMountTable::WorkspaceMounts().ResolvePhysicalPath(virtualPath);
-	std::string text;
-	std::string fileError;
-	if (!Files::TryReadAllText(filePath, text, fileError) || text.empty())
+	auto text = Files::ReadFileText(filePath);
+	if (text.empty())
 	{
-		throw Diagnostics::Error(std::format("Failed to read shader source '{}' while preprocessing includes.", virtualPath));
+		throw Diagnostics::Error(std::format("Shader source '{}' is empty.", virtualPath));
 	}
-
 	return text;
 }
 

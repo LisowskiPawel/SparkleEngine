@@ -75,11 +75,6 @@ namespace Strings
 		return std::ranges::equal(lhs, rhs, CharactersEqualIgnoreCase);
 	}
 
-	bool StartsWithIgnoreCase(std::string_view value, std::string_view prefix) noexcept
-	{
-		return EqualsIgnoreCase(value.substr(0, prefix.size()), prefix);
-	}
-
 	bool ContainsIgnoreCase(std::string_view haystack, std::string_view needle) noexcept
 	{
 		const auto match = std::ranges::search(haystack, needle, CharactersEqualIgnoreCase);
@@ -138,13 +133,8 @@ namespace Strings
 		return line;
 	}
 
-	std::string Join(std::span<const std::string_view> values, std::string_view separator, std::size_t firstValueIndex)
+	std::string Join(std::span<const std::string_view> values, std::string_view separator)
 	{
-		return fmt::format("{}", fmt::join(values.subspan(std::min(firstValueIndex, values.size())), separator));
-	}
-
-	std::string Join(std::span<const std::string> values, std::string_view separator, std::size_t firstValueIndex)
-	{
-		return fmt::format("{}", fmt::join(values.subspan(std::min(firstValueIndex, values.size())), separator));
+		return fmt::format("{}", fmt::join(values, separator));
 	}
 }

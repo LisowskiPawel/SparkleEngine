@@ -14,7 +14,7 @@ static DirectX::XMFLOAT3 NormalizeViewDirection(const DirectX::XMFLOAT3& value)
 	const float lengthSquared = value.x * value.x + value.y * value.y + value.z * value.z;
 	if (lengthSquared < 1e-8f)
 	{
-		return {WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ};
+		return WorldCoordinates::kForward;
 	}
 
 	const float inverseLength = 1.0f / std::sqrt(lengthSquared);
@@ -32,16 +32,17 @@ public:
 RenderViewState::CameraPose RenderViewState::CapturePose(const RenderView& view) noexcept
 {
 	return CameraPose{
-	    .WorldToViewMatrix = view.cameraUniform.ViewMTX,
-	    .ViewToClipMatrix = view.cameraUniform.ProjectionMTX,
-	    .WorldToClipMatrix = view.cameraUniform.ViewProjMTX,
-	    .Position = view.camera.Position,
-	    .Direction = NormalizeViewDirection(view.camera.Direction),
-	    .ProjectionKind = view.camera.ProjectionKind,
-	    .FovYDegrees = view.camera.FovYDegrees,
-	    .NearZ = view.camera.NearZ,
-	    .FarZ = view.camera.FarZ,
-	    .OrthographicHeightMeters = view.camera.OrthographicHeightMeters};
+		.WorldToViewMatrix = view.cameraUniform.ViewMTX,
+		.ViewToClipMatrix = view.cameraUniform.ProjectionMTX,
+		.WorldToClipMatrix = view.cameraUniform.ViewProjMTX,
+		.Position = view.camera.Position,
+		.Direction = NormalizeViewDirection(view.camera.Direction),
+		.ProjectionKind = view.camera.ProjectionKind,
+		.FovYDegrees = view.camera.FovYDegrees,
+		.NearZ = view.camera.NearZ,
+		.FarZ = view.camera.FarZ,
+		.OrthographicHeightMeters = view.camera.OrthographicHeightMeters
+	};
 }
 
 bool RenderViewState::HasProjectionChange(const CameraPose& previousPose, const CameraPose& currentPose) noexcept

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Core/Public/Diagnostics/Error.h"
+#include "Pipeline/PassPipelineRuntime.h"
 #include "Pipeline/RayTracingPipelineRuntime.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 
@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-struct GraphicsPipelineRequest;
+struct GraphicsPipelineDesc;
 class RenderDeviceServices;
 class RenderHardwareInterface;
 
@@ -32,9 +32,9 @@ public:
 	void ReloadShaders();
 	void PollRetiredGenerations() noexcept;
 
-	ComputePassPipelineRuntime MaterializeComputeShaderRuntime(const ShaderRegistrationDesc& registration) const noexcept;
-	RasterPassRuntime MaterializeGraphicsShaderRuntime(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const GraphicsPipelineRequest& request) const noexcept;
-	const RayTracingPipelineRuntime& MaterializeRayTracingRuntime(ShaderTypeId rayGeneration, const RayTracingPipelineComposition& composition) const noexcept;
+	PassPipelineRuntime MaterializeComputeShaderRuntime(const ShaderRegistrationDesc& registration) const noexcept;
+	PassPipelineRuntime MaterializeGraphicsShaderRuntime(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const GraphicsPipelineDesc& state) const noexcept;
+	const RayTracingPipelineRuntime& MaterializeRayTracingRuntime(const RayTracingPipelineComposition& composition) const noexcept;
 
 private:
 	struct RetiredShaderRuntimeGeneration final

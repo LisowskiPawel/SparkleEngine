@@ -29,11 +29,7 @@ void WriteTextureCookRequestList(const std::filesystem::path& outputPath, std::s
 		output << TextureCookRequestCodec::FormatLine(request) << '\n';
 	}
 
-	std::string fileError;
-	if (!Files::TryWriteAllTextAtomic(outputPath, output.str(), fileError))
-	{
-		throw Diagnostics::Error(fileError);
-	}
+	Files::WriteFileTextAtomic(outputPath, output.view());
 }
 
 std::vector<TextureCookRequest> LoadTextureCookRequestList(const std::filesystem::path& inputPath)

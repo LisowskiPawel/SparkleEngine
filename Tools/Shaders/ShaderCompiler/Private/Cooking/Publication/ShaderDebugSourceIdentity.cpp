@@ -21,7 +21,7 @@ static constexpr std::array<std::string_view, 6> SourceReceiptIdentityKeys{"prod
 
 static nlohmann::json ParseSourceReceipt(std::string_view receipt)
 {
-	Json::InputAdmission admission(receipt, MaximumSourceReceiptBytes);
+	Json::InputAdmission admission(receipt);
 	std::size_t memberCount = 0;
 	bool bSourceFiles = false;
 	bool bScalarField = false;
@@ -81,14 +81,7 @@ static nlohmann::json ParseSourceReceipt(std::string_view receipt)
 static nlohmann::json ReadSourceReceipt(std::string_view executableHash)
 {
 	const auto path = Filesystem::GetExecutableDirectory() / "gpu-crash-product.json";
-	std::string error;
-	std::string receipt;
-	if (!Files::TryReadAllText(path, receipt, error, MaximumSourceReceiptBytes))
-	{
-		throw Diagnostics::Error("Diagnostic shader export requires this compiler's complete source receipt.");
-	}
-
-	auto identity = ParseSourceReceipt(receipt);
+	auto identity = ParseSourceReceipt(Files::ReadFileText(path, MaximumSourceReceiptBytes));
 	for (const auto key : SourceReceiptIdentityKeys)
 	{
 		if (identity.at(std::string(key)).get_ref<const std::string&>().empty())

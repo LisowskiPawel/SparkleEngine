@@ -1,20 +1,16 @@
 #pragma once
 
-#include "GameFramework/Public/GameFrameworkAPI.h"
-
 #include <compare>
 #include <cstdint>
 #include <limits>
 
-class SPARKLE_ENGINE_API RenderObjectId final
+class RenderObjectId final
 {
 public:
 	using Value = std::uint32_t;
 
 	static constexpr Value InvalidValue = std::numeric_limits<Value>::max();
 	constexpr RenderObjectId() noexcept = default;
-
-	static constexpr RenderObjectId Invalid() noexcept { return {}; }
 
 	static constexpr RenderObjectId FromParts(Value value, std::uint32_t generation) noexcept { return {value, generation}; }
 
@@ -28,8 +24,8 @@ public:
 
 private:
 	constexpr RenderObjectId(Value value, std::uint32_t generation) noexcept :
-	    m_value(value),
-	    m_generation(generation)
+		m_value(value),
+		m_generation(generation)
 	{
 	}
 

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <format>
 #include <iomanip>
+#include <span>
 #include <sstream>
 #include <string_view>
 #include <utility>
@@ -35,10 +36,13 @@ ShaderDependencyManifest ShaderDependencyManifest::Read(const std::filesystem::p
 {
 	const Files::FileSetReadScope publication(path.parent_path());
 	std::string text;
-	std::string fileError;
-	if (!Files::TryReadAllText(path, text, fileError))
+	try
 	{
-		throw Diagnostics::Error("Selected shader cooking requires valid dependency metadata. Run ShaderCompiler cook to rebuild all shaders. " + fileError);
+		text = Files::ReadFileText(path);
+	}
+	catch (const Diagnostics::Error& error)
+	{
+		throw Diagnostics::Error(std::format("Selected shader cooking requires valid dependency metadata. Run ShaderCompiler cook to rebuild all shaders. {}", error.what()));
 	}
 
 	std::istringstream input(std::move(text));
@@ -122,11 +126,7 @@ void ShaderDependencyManifest::Write(const ShaderDependencyManifest& manifest, c
 			output << "dependency " << std::hex << shaderType << ' ' << std::quoted(dependency) << "\r\n";
 		}
 	}
-	std::string error;
-	if (!Files::TryWriteAllText(path, output.view(), error))
-	{
-		throw Diagnostics::Error(error);
-	}
+	Files::WriteFileBytes(path, std::as_bytes(std::span(output.view())));
 }
 
 std::unordered_set<ShaderTypeId> ShaderDependencyManifest::SelectAffectedShaderTypes(std::span<const std::string> changedVirtualPaths) const
@@ -153,8 +153,8 @@ void ShaderDependencyManifest::Replace(ShaderTypeId shaderType, ShaderDependency
 std::size_t ShaderDependencyManifest::ReconcileCatalog(std::span<const ShaderContract> catalog)
 {
 	const auto removed = std::erase_if(
-	    m_records,
-	    [catalog](const std::pair<const ShaderTypeId, ShaderDependencyRecord>& row) { return !std::ranges::binary_search(catalog, row.first, {}, &ShaderContract::GetTypeId); });
+		m_records,
+		[catalog](const std::pair<const ShaderTypeId, ShaderDependencyRecord>& row) { return !std::ranges::binary_search(catalog, row.first, {}, &ShaderContract::GetTypeId); });
 	if (m_records.size() != catalog.size())
 	{
 		throw Diagnostics::Error("Shader dependency metadata does not cover the current registered catalog. Run ShaderCompiler cook to rebuild all shaders.");

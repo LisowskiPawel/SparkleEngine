@@ -2,26 +2,29 @@
 #include "Concurrency/Coordinator/RenderCoordinator.h"
 
 #include "Concurrency/Coordinator/RendererExecutionContext.h"
-
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderCoordinatorLogger, "Renderer.Coordinator");
+#include "Core/Public/Diagnostics/Error.h"
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#include "RHI/Public/Diagnostics/RhiExternalCapture.h"
+#endif
 
 void RenderCoordinator::StartRenderThread(RendererExecutionConfig config)
 {
-	m_renderThread = std::thread([this, config] { RenderThreadMain(config); });
+	std::promise<void> started;
+	auto startResult = started.get_future();
+	m_renderThread = std::thread([this, config, started = std::move(started)]() mutable { RenderThreadMain(config, std::move(started)); });
 
+	try
 	{
-		std::unique_lock lock(m_startMutex);
-		m_startedCondition.wait(lock, [this] { return m_bStartReported; });
-		if (!m_startFailure)
-		{
-			return;
-		}
+		startResult.get();
 	}
-	m_renderThread.join();
-	std::rethrow_exception(m_startFailure);
+	catch (...)
+	{
+		m_renderThread.join();
+		throw;
+	}
 }
 
-void RenderCoordinator::RenderThreadMain(const RendererExecutionConfig& config)
+void RenderCoordinator::RenderThreadMain(const RendererExecutionConfig& config, std::promise<void> started)
 {
 	Threading::SetCurrentThreadRole(L"Sparkle.RenderThread");
 	// Keep the context alive through cancellation of queued work, including on failure.
@@ -30,83 +33,85 @@ void RenderCoordinator::RenderThreadMain(const RendererExecutionConfig& config)
 	{
 		context.emplace(*m_window, m_deviceLaunch, config);
 		PublishReadState(*context);
-		ReportRenderThreadStart({});
+	}
+	catch (...)
+	{
+		SettleAbandonedWork();
+		started.set_exception(std::current_exception());
+		return;
+	}
+	started.set_value();
+
+	try
+	{
 		ProcessRenderThreadCommands(*context);
 	}
 	catch (const std::exception& exception)
 	{
-		if (!ReportRenderThreadStart(std::current_exception()))
-		{
-			SPDLOG_ERROR("RenderThread terminated after an exception: {}", exception.what());
-		}
+		SPDLOG_ERROR("RenderThread terminated after an exception: {}", exception.what());
 	}
-	catch (...)
-	{
-		SPDLOG_ERROR("RenderThread terminated after an unknown exception.");
-		ReportRenderThreadStart(std::current_exception());
-	}
-
 	SettleAbandonedWork();
-}
-
-bool RenderCoordinator::ReportRenderThreadStart(std::exception_ptr failure)
-{
-	{
-		std::lock_guard lock(m_startMutex);
-		if (m_bStartReported)
-		{
-			return false;
-		}
-		m_startFailure = std::move(failure);
-		m_bStartReported = true;
-	}
-	m_startedCondition.notify_one();
-	return true;
 }
 
 void RenderCoordinator::ProcessRenderThreadCommands(RendererExecutionContext& context)
 {
 	while (std::optional<RenderThreadCommand> command = m_threadCommandQueue.WaitPop())
 	{
-		ProcessCommand(context, std::move(*command));
-	}
-}
-
-void RenderCoordinator::ProcessCommand(RendererExecutionContext& context, RenderThreadCommand command)
-{
-	if (command.SequenceNumber <= m_lastConsumedThreadCommandSequence)
-	{
-		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Render-thread command sequence was consumed more than once or out of order.");
-	}
-	m_lastConsumedThreadCommandSequence = command.SequenceNumber;
-	if (const auto* frame = std::get_if<RenderFrameReadyCommand>(&command.Payload))
-	{
-		ExecuteFrame(context, frame->Ticket);
-	}
-	else
-	{
-		context.ExecuteControl(std::move(std::get<RendererExecutionControl>(command.Payload)));
+		const bool bFrame = std::holds_alternative<RenderFrameCommand>(*command);
+		context.Execute(std::move(*command));
 		PublishReadState(context);
-	}
-}
-
-void RenderCoordinator::ExecuteFrame(RendererExecutionContext& context, RenderFrameQueueTicket ticket)
-{
-	RenderExecutionRequest request;
-	if (!m_frameQueue.Consume(ticket, request))
-	{
-		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Render frame queue rejected a queued frame ticket.");
-	}
-	context.ExecuteFrame(std::move(request));
-	PublishReadState(context);
-	if (!m_frameQueue.Retire(ticket))
-	{
-		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Render frame queue rejected retirement for the frame being rendered.");
+		if (bFrame)
+		{
+			m_frameSlots.release();
+		}
 	}
 }
 
 void RenderCoordinator::SettleAbandonedWork() noexcept
 {
-	CancelPendingControls();
-	m_frameQueue.SettleAll();
+	m_threadCommandQueue.Close();
+	// A producer waiting for a frame slot must reach the closed queue instead of a stopped thread.
+	m_frameSlots.release(RendererExecutionConfig::FrameQueueCapacity);
+
+	for (RenderThreadCommand& command : m_threadCommandQueue.Drain())
+	{
+		std::visit(
+			[this](auto& pending)
+			{
+				if constexpr (requires { pending.Completion; })
+				{
+					pending.Completion.set_exception(std::make_exception_ptr(Diagnostics::Error("RenderThread stopped before the render command completed.")));
+				}
+				#if SPARKLE_WITH_EXTERNAL_CAPTURE
+				else if constexpr (std::is_same_v<std::decay_t<decltype(pending)>, RenderExternalCaptureCommand>)
+				{
+					m_deviceLaunch.ExternalCapture->Reject(pending.RequestId, "Render owner stopped before capture began.");
+				}
+				#endif
+			},
+			command);
+	}
+}
+
+void RenderCoordinator::PublishReadState(RendererExecutionContext& context)
+{
+	{
+		std::lock_guard lock(m_readStateMutex);
+		m_publishedViewportPresentation = context.GetViewportPresentation();
+	}
+	context.CompleteViewportCapture();
+	m_shaderGeneration.store(context.GetShaderGeneration(), std::memory_order_release);
+}
+
+ViewportPresentationSnapshot RenderCoordinator::GetViewportPresentation() const
+{
+	m_producerOwner.AssertAccess();
+	std::lock_guard lock(m_readStateMutex);
+	return m_publishedViewportPresentation;
+}
+
+std::uint64_t RenderCoordinator::GetShaderGeneration() const noexcept
+{
+	m_producerOwner.AssertAccess();
+	return m_shaderGeneration.load(std::memory_order_acquire);
 }

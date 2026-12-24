@@ -1,0 +1,34 @@
+#include "PCH.h"
+
+#include "Core/Public/Console/CVar.h"
+
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogCoreConsole, "Core.Console");
+
+static std::vector<ConsoleVariableBase*>& RegisteredVariables() noexcept
+{
+	static std::vector<ConsoleVariableBase*> variables;
+	return variables;
+}
+
+ConsoleVariableBase::ConsoleVariableBase(std::string_view name, std::string_view description) noexcept :
+	m_name(name),
+	m_description(description)
+{
+	if (Find(name) != nullptr)
+	{
+		Diagnostics::Fatal(LogCoreConsole, __FILE__, __LINE__, "Duplicate console variable registration for '" + std::string(name) + "'");
+	}
+	RegisteredVariables().push_back(this);
+}
+
+std::span<ConsoleVariableBase* const> ConsoleVariableBase::GetRegistered() noexcept
+{
+	return RegisteredVariables();
+}
+
+ConsoleVariableBase* ConsoleVariableBase::Find(std::string_view name) noexcept
+{
+	const auto variables = GetRegistered();
+	const auto variable = std::ranges::find(variables, name, &ConsoleVariableBase::GetName);
+	return variable != variables.end() ? *variable : nullptr;
+}
