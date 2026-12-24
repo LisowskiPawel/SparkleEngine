@@ -1,10 +1,8 @@
 cmake_minimum_required(VERSION 3.30)
-include("${CMAKE_CURRENT_LIST_DIR}/SyncAssetPackRequest.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/SyncAssetPackPaths.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/SyncAssetPackPayload.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/SyncAssetPackPublication.cmake")
 
-sparkle_validate_asset_pack_request()
 sparkle_resolve_asset_pack_paths()
 file(LOCK "${cache}/Locks/${SPARKLE_PACK_ID}.lock" GUARD PROCESS TIMEOUT 0 RESULT_VARIABLE lock)
 if (NOT lock STREQUAL "0")

@@ -7,7 +7,7 @@
 class SPARKLE_ASSETS_API Transform
 {
 public:
-	Transform() noexcept;
+	Transform() noexcept = default;
 	explicit Transform(const DirectX::XMMATRIX& worldTransform) noexcept;
 	Transform(const DirectX::XMFLOAT3& translation, const DirectX::XMFLOAT3& rotationEuler = {0.0f, 0.0f, 0.0f}, const DirectX::XMFLOAT3& scale = {1.0f, 1.0f, 1.0f}) noexcept;
 

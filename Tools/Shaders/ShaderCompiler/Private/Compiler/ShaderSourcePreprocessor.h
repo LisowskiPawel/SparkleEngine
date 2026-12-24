@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Compiler/ShaderCompileRequest.h"
+#include "Contracts/ShaderContractCatalog.h"
 
 #include <deque>
 #include <map>
@@ -11,20 +11,13 @@ struct PreparedShaderSource final
 {
 	std::string Text;
 	std::vector<std::string> VirtualDependencies;
-	std::uint64_t ContentHash = 0;
-	std::uint64_t DependencyClosureHash = 0;
-
-	bool operator==(const PreparedShaderSource&) const = default;
 };
 
+// Every shader in one cook reads the same captured text for a virtual path.
 class ShaderSourceSnapshot final
 {
 public:
-	ShaderSourceSnapshot() = default;
-	ShaderSourceSnapshot(ShaderSourceSnapshot&&) = default;
-	ShaderSourceSnapshot(const ShaderSourceSnapshot&) = delete;
-
-	const PreparedShaderSource& Prepare(const ShaderCompileRequest& request);
+	const PreparedShaderSource& Prepare(const ShaderContract& shader);
 	void VerifyCurrent() const;
 
 	const auto& GetFiles() const noexcept { return m_files; }

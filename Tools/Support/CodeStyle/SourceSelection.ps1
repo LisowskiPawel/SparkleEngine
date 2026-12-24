@@ -1,5 +1,3 @@
-Set-StrictMode -Version Latest
-
 function Get-SelectedSourcePaths
 {
     param([string] $RepositoryRoot, [string] $SourceFamily, [switch] $Staged, [string] $Path)

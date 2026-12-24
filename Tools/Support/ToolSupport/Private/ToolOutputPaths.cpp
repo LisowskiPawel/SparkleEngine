@@ -3,11 +3,6 @@
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 
-#include "Core/Public/Diagnostics/Error.h"
-
-#include <algorithm>
-#include <cctype>
-
 namespace SparkleTools
 {
 	std::filesystem::path ShowcaseDirectory(const std::filesystem::path& layoutRoot)
@@ -27,11 +22,6 @@ namespace SparkleTools
 		Filesystem::InitializeContentPaths(workspaceRoot, project, cooked);
 	}
 
-	std::filesystem::path ShaderDependencyManifestPath(const std::filesystem::path& cookedShaderRoot)
-	{
-		return Paths::Normalize(cookedShaderRoot / "ShaderDependencies.sdep");
-	}
-
 	ToolOutputPaths ResolveToolOutputPaths(const std::filesystem::path& workspaceRoot)
 	{
 		return ResolveToolOutputPaths(workspaceRoot, SPARKLE_ARTIFACT_VARIANT_NAME);
@@ -39,14 +29,6 @@ namespace SparkleTools
 
 	ToolOutputPaths ResolveToolOutputPaths(const std::filesystem::path& workspaceRoot, std::string_view variant)
 	{
-		const bool bInvalidVariantCharacter = std::ranges::any_of(
-			variant,
-			[](unsigned char character) { return !std::isalnum(character) && character != '-' && character != '_' && character != '.'; });
-
-		if (variant.ends_with('.') || bInvalidVariantCharacter)
-		{
-			throw Diagnostics::Error("Invalid artifact variant.");
-		}
 		const std::filesystem::path normalizedRoot = Paths::Normalize(workspaceRoot);
 		const std::filesystem::path canonicalBuildRoot = normalizedRoot / "build";
 		const auto buildRoot = variant.empty() ? canonicalBuildRoot : canonicalBuildRoot / "variants" / variant;

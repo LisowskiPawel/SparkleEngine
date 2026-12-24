@@ -1,5 +1,3 @@
-Set-StrictMode -Version Latest
-
 function ConvertTo-CanonicalShaderText
 {
     param([string] $Text)
@@ -37,9 +35,7 @@ function ConvertTo-CanonicalShaderText
         }
     }
 
-    $canonicalText = $lines -join "`n"
-
-    return $canonicalText
+    return $lines -join "`n"
 }
 
 function Invoke-SourceFormatting

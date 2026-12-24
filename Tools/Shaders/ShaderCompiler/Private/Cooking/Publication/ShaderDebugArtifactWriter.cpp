@@ -1,136 +1,119 @@
-#include "Core/Public/Hash/Sha256Hash.h"
-
 #include "Cooking/Publication/ShaderDebugArtifactWriter.h"
 
+#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Cooking/Compilation/Dxc/DxcArguments.h"
+#include "Cooking/Planning/ShaderCookPlan.h"
+#include "Cooking/Publication/ShaderSourceReceipt.h"
+#include "Cooking/ShaderCookSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Paths/ExecutablePaths.h"
-#include "Cooking/Compilation/ShaderCompileBatch.h"
-#include "Cooking/Planning/ShaderCookPipelinePlan.h"
-#include "RHI/Public/Shaders/GlobalShaderMap.h"
+#include "Core/Public/Formatting/HexFormat.h"
+#include "Core/Public/Hash/Sha256Hash.h"
 
-#include "Compiler/ShaderCompilerToolchain.h"
-#include <chrono>
-#include <format>
-#include <cstring>
-#include <utility>
 #include <nlohmann/json.hpp>
 
-ShaderDebugArtifactWriter::ShaderDebugArtifactWriter(const std::filesystem::path& rootDirectory)
+#include <chrono>
+#include <format>
+
+ShaderDebugArtifactWriter::ShaderDebugArtifactWriter(const std::filesystem::path& rootDirectory) :
+	m_directory(std::filesystem::absolute(rootDirectory) / std::format("cook-{}", std::chrono::steady_clock::now().time_since_epoch().count()))
 {
-	const auto cookId = std::chrono::steady_clock::now().time_since_epoch().count();
-	m_directory = std::filesystem::absolute(rootDirectory) / std::format("cook-{}", cookId);
-	std::filesystem::create_directories(m_directory.parent_path());
+	std::filesystem::create_directories(rootDirectory);
 	if (!std::filesystem::create_directory(m_directory))
 	{
 		throw Diagnostics::Error("Shader debug export requires a fresh output directory.");
 	}
 }
 
-std::string ShaderDebugArtifactWriter::WriteBytes(const std::filesystem::path& relativePath, std::span<const std::byte> contents)
+std::string ShaderDebugArtifactWriter::Write(const std::filesystem::path& relativePath, std::span<const std::byte> contents)
 {
-	const auto hash = Hash::Sha256Hex(contents);
-	const std::string relativeName = relativePath.generic_string();
-	const auto [entry, bInserted] = m_files.try_emplace(relativeName, hash, contents.size());
-	const bool bMatchingArtifact = entry->second.Sha256 == hash && entry->second.Bytes == contents.size();
-	if (!bInserted && !bMatchingArtifact)
-	{
-		throw Diagnostics::Error("Shader debug export contains conflicting bytes for the same source or artifact.");
-	}
-	if (bInserted)
-	{
-		Files::WriteFileBytes(m_directory / relativePath, contents);
-	}
-	return hash;
+	Files::WriteFileBytes(m_directory / relativePath, contents);
+	return m_fileHashes[relativePath.generic_string()] = Hash::Sha256Hex(contents);
 }
 
-std::string ShaderDebugArtifactWriter::WriteText(const std::filesystem::path& path, std::string_view contents)
+std::string ShaderDebugArtifactWriter::Write(const std::filesystem::path& relativePath, std::string_view contents)
 {
-	return WriteBytes(path, std::as_bytes(std::span(contents.data(), contents.size())));
+	return Write(relativePath, std::as_bytes(std::span(contents)));
 }
 
-static void ValidateDebugExportJob(const ShaderCompileJob& job, const ShaderCompileResult& result, std::uint64_t toolchainVersion, const GlobalShaderMap& map, const CookedShaderLibrary& library)
+std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, const ShaderCompileResult& result)
 {
-	if (toolchainVersion != job.BackendVersion)
+	const auto& shader = job.Shader.Registration;
+	const bool bDxil = IsDxilTarget(job.Target);
+	const std::filesystem::path bundle = std::format("{}-{}", shader.ShaderName, GetShaderTargetName(job.Target));
+	const auto compilerInput = bundle / "compiler-input.hlsl";
+	auto replay = BuildDxcArguments(job);
+	replay.insert(replay.begin(), "dxc.exe");
+	replay.push_back(compilerInput.filename().string());
+
+	const nlohmann::json request{
+		{"shaderType", shader.ShaderName},
+		{"shaderTypeId", Formatting::FormatHexUInt64(shader.TypeId)},
+		{"sourcePath", shader.SourcePath},
+		{"entryPoint", shader.EntryPoint},
+		{"stage", GetShaderStagePrefix(shader.Stage)},
+		{"target", GetShaderTargetName(job.Target)},
+		{"compileInputHash", Formatting::FormatHexUInt64(job.InputHash)},
+		{"codeSha256", Write(bundle / (bDxil ? "shader.dxil" : "shader.spv"), std::as_bytes(std::span(result.Bytecode)))},
+		{"compilerInputPath", compilerInput.generic_string()},
+		{"compilerInputSha256", Write(compilerInput, job.Source.Text)},
+		{"compilerOutput", result.CompilerOutput},
+		{"replayArguments", replay},
+		{"optimized", job.Settings.bEnableOptimizations},
+		{"debugInformation", bDxil ? "full-pdb" : "embedded-spirv"},
+		{"symbolName", result.SymbolName},
+		{"sources", job.Source.VirtualDependencies}
+	};
+	Write(bundle / "disassembly.txt", result.Disassembly);
+	if (bDxil)
 	{
-		throw Diagnostics::Error("Shader compiler inputs changed before debug publication.");
+		Write(bundle / result.SymbolName, std::as_bytes(std::span(result.Symbols)));
 	}
-	const auto* entry = map.Find(job.Request.Shader.Registration.TypeId, job.Request.Target);
-	if (entry == nullptr || entry->CompileInputHash != job.InputHash)
-	{
-		throw Diagnostics::Error("Shader debug export does not match its staged runtime entry.");
-	}
-	const ShaderBytecode code = library.GetBytecode(*library.Find(entry->CodeHash));
-	if (code.Size != result.Bytecode.size() || std::memcmp(code.Data, result.Bytecode.data(), code.Size) != 0)
-	{
-		throw Diagnostics::Error("Shader debug export bytes differ from the staged runtime code.");
-	}
+	const auto requestPath = bundle / "compile-request.json";
+	Write(requestPath, request.dump());
+	return requestPath.generic_string();
 }
 
 std::filesystem::path ShaderDebugArtifactWriter::StageManifest(
-	const ShaderCookPipelinePlan& plan,
-	const ShaderCompileBatch& compileResults,
-	const GlobalShaderMap& map,
-	const CookedShaderLibrary& library,
+	const ShaderCookPlan& plan,
+	std::span<const ShaderCompileResult> results,
 	const std::filesystem::path& mapPath,
 	const std::filesystem::path& libraryPath,
 	Files::FileSetPublisher& publisher)
 {
-	try
+	const auto& executable = plan.toolchain.Files.front();
+	const auto& sources = plan.sources.GetFiles();
+	if (const auto receipt = ReadShaderSourceReceipt(executable.Sha256, sources))
 	{
-		const auto toolchain = plan.jobs.empty() ? ShaderCompilerToolchain{} : ReadShaderCompilerToolchain();
-		const auto executableHash = toolchain.Files.empty() ? Hash::Sha256Hex(Filesystem::GetExecutablePath()) : toolchain.Files.front().Sha256;
-		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		RecordSourceCandidate(executableHash);
-		#endif
-		for (const auto& [path, contents] : plan.sources.GetFiles())
-		{
-			const auto sourcePath = "sources" / std::filesystem::path(path).relative_path();
-			[[maybe_unused]] const auto sha256 = WriteText(sourcePath, contents);
-			#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-			VerifyCapturedSource(path, sha256);
-			#endif
-		}
-
-		auto modules = nlohmann::json::object();
-		auto jobs = nlohmann::json::array();
-		for (const auto& input : toolchain.Files)
-		{
-			modules[input.Name] = input.Sha256;
-		}
-
-		for (std::size_t index = 0; index < plan.jobs.size(); ++index)
-		{
-			const auto& job = plan.jobs[index];
-			const auto& result = compileResults.GetResultForJob(index);
-			ValidateDebugExportJob(job, result, toolchain.Version, map, library);
-			jobs.push_back(WriteJob(job, result));
-		}
-
-		auto files = nlohmann::json::array();
-		for (const auto& [path, receipt] : m_files)
-		{
-			files.push_back({{"path", path}, {"sha256", receipt.Sha256}, {"bytes", receipt.Bytes}});
-		}
-		const nlohmann::json document{
-			{"scope", plan.bSelectedFullCatalog ? "registered-catalog" : "compiled-selection"},
-			{"globalShaderMapSha256", Hash::Sha256Hex(mapPath)},
-			{"cookedShaderLibrarySha256", Hash::Sha256Hex(libraryPath)},
-			{"shaderCompilerExecutableSha256", executableHash},
-			{"compilerModules", std::move(modules)},
-			{"jobs", std::move(jobs)},
-			{"files", std::move(files)},
-			{"nativeShaderIdentifiers", nullptr},
-			{"nvidiaDebugInfoIdentifiers", nullptr},
-			{"cpuPdbIdentity", nullptr}
-		};
-		const auto manifest = publisher.StageFile(m_directory / "shader-export.json");
-		const auto text = document.dump();
-		Files::WriteFileBytes(manifest.StagedPath, std::as_bytes(std::span(text)));
-		return manifest.PublishedPath;
+		Write("product-receipt.json", *receipt);
 	}
-	catch (const nlohmann::json::exception&)
+	for (const auto& [path, contents] : sources)
 	{
-		throw Diagnostics::Error("Shader debug export contains invalid UTF-8 or an unsupported JSON value.");
+		Write("sources" / std::filesystem::path(path).relative_path(), contents);
 	}
+
+	auto modules = nlohmann::json::object();
+	for (const auto& module : plan.toolchain.Files)
+	{
+		modules[module.Name] = module.Sha256;
+	}
+	auto jobs = nlohmann::json::array();
+	for (std::size_t index = 0; index < results.size(); ++index)
+	{
+		jobs.push_back(WriteJob(plan.jobs[index], results[index]));
+	}
+
+	const nlohmann::json document{
+		{"scope", plan.bFullCatalog ? "registered-catalog" : "compiled-selection"},
+		{"globalShaderMapSha256", Hash::Sha256Hex(mapPath)},
+		{"cookedShaderLibrarySha256", Hash::Sha256Hex(libraryPath)},
+		{"shaderCompilerExecutableSha256", executable.Sha256},
+		{"compilerModules", modules},
+		{"jobs", jobs},
+		{"files", m_fileHashes}
+	};
+	const auto manifest = publisher.StageFile(m_directory / "shader-export.json");
+	const std::string text = document.dump();
+	Files::WriteFileBytes(manifest.StagedPath, std::as_bytes(std::span(text)));
+	return manifest.PublishedPath;
 }

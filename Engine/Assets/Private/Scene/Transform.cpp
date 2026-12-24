@@ -1,31 +1,18 @@
 #include "Assets/Public/Scene/Transform.h"
 
-#include <algorithm>
 #include <cmath>
 
-static DirectX::XMFLOAT3 ExtractEulerRadians(const DirectX::XMFLOAT4X4& rotationMatrix) noexcept
+static DirectX::XMFLOAT3 ExtractEulerRadians(const DirectX::XMFLOAT4X4& rotation) noexcept
 {
-	const float upperClampedSinePitch = (std::min) (1.0f, -rotationMatrix._32);
-	const float sinePitch = (std::max) (-1.0f, upperClampedSinePitch);
-	const float cosinePitch = std::hypot(rotationMatrix._31, rotationMatrix._33);
-	const float pitch = std::atan2(sinePitch, cosinePitch);
-
-	float yaw = 0.0f;
-	float roll = 0.0f;
+	const float cosinePitch = std::hypot(rotation._31, rotation._33);
+	const float pitch = std::atan2(-rotation._32, cosinePitch);
 	if (cosinePitch > 0.0001f)
 	{
-		yaw = std::atan2(rotationMatrix._31, rotationMatrix._33);
-		roll = std::atan2(rotationMatrix._12, rotationMatrix._22);
+		return {pitch, std::atan2(rotation._31, rotation._33), std::atan2(rotation._12, rotation._22)};
 	}
-	else
-	{
-		yaw = std::atan2(-rotationMatrix._13, rotationMatrix._11);
-	}
-
-	return {pitch, yaw, roll};
+	// Yaw and roll share one axis at the poles, so yaw carries both.
+	return {pitch, std::atan2(-rotation._13, rotation._11), 0.0f};
 }
-
-Transform::Transform() noexcept = default;
 
 Transform::Transform(const DirectX::XMMATRIX& worldTransform) noexcept
 {
@@ -47,9 +34,9 @@ Transform::Transform(const DirectX::XMMATRIX& worldTransform) noexcept
 }
 
 Transform::Transform(const DirectX::XMFLOAT3& translation, const DirectX::XMFLOAT3& rotationEuler, const DirectX::XMFLOAT3& scale) noexcept :
-    m_translation(translation),
-    m_rotationEuler(rotationEuler),
-    m_scale(scale)
+	m_translation(translation),
+	m_rotationEuler(rotationEuler),
+	m_scale(scale)
 {
 }
 

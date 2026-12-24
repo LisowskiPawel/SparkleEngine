@@ -21,13 +21,13 @@ void TextureSource::CopyFlatImage(const TexMetadata& metadata, int width, int he
 static TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes, bool bRadianceHdr, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
 	TexMetadata admitted{};
-	const auto metadataResult = bRadianceHdr ? GetMetadataFromHDRMemory(bytes.data(), bytes.size(), admitted)
-	                                         : GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted);
+	const auto metadataResult = bRadianceHdr ? GetMetadataFromHDRMemory(bytes.data(), bytes.size(), admitted) : GetMetadataFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, admitted);
 	CheckTextureOperation(metadataResult, "read native texture metadata");
 	TextureSource source(admitted, bytes.size(), policy, processingMemory);
 
-	const auto decodeResult = bRadianceHdr ? LoadFromHDRMemory(bytes.data(), bytes.size(), nullptr, source.Images)
-	                                      : LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images);
+	const auto decodeResult = bRadianceHdr
+		? LoadFromHDRMemory(bytes.data(), bytes.size(), nullptr, source.Images)
+		: LoadFromDDSMemory(bytes.data(), bytes.size(), DDS_FLAGS_NONE, nullptr, source.Images);
 	CheckTextureOperation(decodeResult, "decode native texture source");
 	const auto& loaded = source.Images.GetMetadata();
 	if (admitted.width != loaded.width || admitted.height != loaded.height || admitted.arraySize != loaded.arraySize || admitted.mipLevels != loaded.mipLevels || admitted.format != loaded.format)
@@ -37,11 +37,11 @@ static TextureSource LoadNativeTextureSource(std::span<const std::uint8_t> bytes
 	return source;
 }
 
-TextureSource LoadTextureSource(const std::filesystem::path& requestedPath, const std::filesystem::path& resolvedPath, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
+TextureSource LoadTextureSource(const std::filesystem::path& path, const TextureCookPolicy& policy, TextureCookMemoryLimiter& processingMemory)
 {
-	const Files::MappedFile source(resolvedPath, MaximumTextureSourceBytes);
+	const Files::MappedFile source(path, MaximumTextureSourceBytes);
 	const auto bytes = source.GetBytes();
-	const auto extension = Paths::GetLowercaseExtension(requestedPath);
+	const auto extension = Paths::GetLowercaseExtension(path);
 
 	if (extension == L".exr")
 	{

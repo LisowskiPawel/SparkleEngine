@@ -6,8 +6,7 @@
 #include <span>
 #include <vector>
 
-// SPIR-V -> ShaderReflection extractor backed by SPIRV-Reflect.
-// SPIRV-Reflect symbols stay confined to the compiler's SPIR-V implementation.
-struct ShaderDescriptorBindingRemap;
+struct ShaderDescriptorBinding;
 
-ShaderReflection NormalizeAndReflectSpirV(std::vector<std::uint8_t>& bytecode, std::span<const ShaderDescriptorBindingRemap> remaps);
+// Moves descriptors to their canonical bindings in place, then reflects the final code.
+ShaderReflection NormalizeAndReflectSpirV(std::vector<std::uint8_t>& bytecode, std::span<const ShaderDescriptorBinding> remaps);

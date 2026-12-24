@@ -16,4 +16,6 @@ struct ShaderCookSettings final
 	bool bTreatWarningsAsErrors = true;
 	bool bStripDebugInfo = true;
 	std::uint32_t maximumParallelCompiles = 4;
+
+	bool SelectsFullCatalog() const noexcept { return shaderId.empty() && changedVirtualPaths.empty(); }
 };

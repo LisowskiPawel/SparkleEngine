@@ -1,5 +1,3 @@
-#include "PCH.h"
-
 #include "Processing/TextureProcessor.h"
 #include "Core/Public/Diagnostics/Error.h"
 

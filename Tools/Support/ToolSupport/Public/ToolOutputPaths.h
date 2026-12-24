@@ -24,5 +24,4 @@ namespace SparkleTools
 
 	ToolOutputPaths ResolveToolOutputPaths(const std::filesystem::path& workspaceRoot);
 	ToolOutputPaths ResolveToolOutputPaths(const std::filesystem::path& workspaceRoot, std::string_view variant);
-	std::filesystem::path ShaderDependencyManifestPath(const std::filesystem::path& cookedShaderRoot);
 }

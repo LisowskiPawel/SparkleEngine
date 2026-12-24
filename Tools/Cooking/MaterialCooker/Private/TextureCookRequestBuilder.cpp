@@ -12,8 +12,8 @@
 #include "Core/Public/Paths/PathUtils.h"
 
 #include <format>
-#include <string>
 #include <string_view>
+#include <utility>
 
 struct TextureSourceLocation final
 {
@@ -22,20 +22,25 @@ struct TextureSourceLocation final
 	std::filesystem::path relativePath;
 };
 
-static TextureColorSpace ResolveColorSpace(TextureGroup textureGroup, std::wstring_view extension);
-static TextureSourceLocation ResolveSourceLocation(const std::filesystem::path& sourcePath);
-
-static std::string BuildTextureSourceKey(const TextureCookPolicy& policy, const TextureSourceLocation& location)
+static TextureColorSpace ResolveColorSpace(TextureGroup textureGroup, std::wstring_view extension)
 {
-	const auto policyFields = FormatTextureCookPolicy(policy, ':');
-	return std::format("{}:{}:{}", location.rootName, policyFields, location.relativePath.generic_string());
+	const bool bDiffuseOrEmissive = textureGroup == TextureGroup::Diffuse || textureGroup == TextureGroup::Emissive;
+	const bool bColorTexture = bDiffuseOrEmissive || textureGroup == TextureGroup::SubsurfaceColor;
+	const bool bLinearHdr = extension == L".exr";
+	return bColorTexture && !bLinearHdr ? TextureColorSpace::Srgb : TextureColorSpace::Linear;
 }
 
-static std::filesystem::path BuildTextureOutputPath(TextureAssetId assetId, const TextureSourceLocation& location)
+static TextureSourceLocation ResolveSourceLocation(const std::filesystem::path& sourcePath)
 {
-	std::filesystem::path cookedRelativePath = std::filesystem::path(location.cookedDirectory) / location.relativePath;
-	cookedRelativePath.replace_extension("." + Formatting::FormatHexUInt64(assetId) + ".stex");
-	return Filesystem::GetCookedTextureRootPath() / cookedRelativePath;
+	if (auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, Filesystem::GetProjectPath()))
+	{
+		return {"project", "Project", std::move(*relativePath)};
+	}
+	if (auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, Filesystem::GetEnginePath()))
+	{
+		return {"engine", "Engine", std::move(*relativePath)};
+	}
+	throw Diagnostics::Error(std::format("Source texture must be under the project or engine root: '{}'.", sourcePath.string()));
 }
 
 TextureCookRequest BuildTextureCookRequest(const ImportedTextureSource& textureSource)
@@ -48,10 +53,11 @@ TextureCookRequest BuildTextureCookRequest(const ImportedTextureSource& textureS
 	request.policy.colorProcessingPolicy = request.policy.IsSrgb() ? TextureColorProcessingPolicy::SrgbLinearize : TextureColorProcessingPolicy::Linear;
 	request.policy.textureGroup = textureSource.textureGroup;
 	request.policy.channelMask = textureSource.channelMask;
-	const TextureSourceLocation location = ResolveSourceLocation(request.sourcePath);
-	const std::string sourceKey = BuildTextureSourceKey(request.policy, location);
-	request.assetId = Hash::Fnv1a64(sourceKey);
-	request.outputPath = BuildTextureOutputPath(request.assetId, location);
+
+	const auto [rootName, cookedDirectory, relativePath] = ResolveSourceLocation(request.sourcePath);
+	request.assetId = Hash::Fnv1a64(std::format("{}:{}:{}", rootName, FormatTextureCookPolicy(request.policy, ':'), relativePath.generic_string()));
+	request.outputPath = Filesystem::GetCookedTextureRootPath() / cookedDirectory / relativePath;
+	request.outputPath.replace_extension(std::format(".{}.stex", Formatting::FormatHexUInt64(request.assetId)));
 	return request;
 }
 
@@ -66,32 +72,4 @@ std::vector<TextureCookRequest> MaterialCooker::CollectTextureCookRequests(std::
 		}
 	}
 	return requests;
-}
-
-static TextureColorSpace ResolveColorSpace(TextureGroup textureGroup, std::wstring_view extension)
-{
-	const bool bDiffuseOrEmissive = textureGroup == TextureGroup::Diffuse || textureGroup == TextureGroup::Emissive;
-	const bool bColorTexture = bDiffuseOrEmissive || textureGroup == TextureGroup::SubsurfaceColor;
-	const bool bLinearHdr = extension == L".exr";
-	return bColorTexture && !bLinearHdr ? TextureColorSpace::Srgb : TextureColorSpace::Linear;
-}
-
-static TextureSourceLocation ResolveSourceLocation(const std::filesystem::path& sourcePath)
-{
-	const std::filesystem::path& projectRoot = Filesystem::GetProjectPath();
-	if (const auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, projectRoot))
-	{
-		return {"project", "Project", *relativePath};
-	}
-
-	const std::filesystem::path& engineRoot = Filesystem::GetEnginePath();
-	if (const auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, engineRoot))
-	{
-		return {"engine", "Engine", *relativePath};
-	}
-
-	throw Diagnostics::Error(
-	    "Source texture path must be under the project or engine root "
-	    "to derive its cooked texture identity and output path: '"
-	    + sourcePath.string() + "'.");
 }

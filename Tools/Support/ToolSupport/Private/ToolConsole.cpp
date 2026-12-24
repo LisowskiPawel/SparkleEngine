@@ -5,7 +5,7 @@
 
 void ToolConsole::Error(std::string_view message)
 {
-	std::cerr << ErrorPrefix << message << '\n';
+	std::cerr << "[ERROR] " << message << '\n';
 }
 
 void ToolConsole::Progress(std::string_view message)

@@ -1,18 +1,16 @@
 #include "Compiler/ShaderSourcePreprocessor.h"
 
-#include "Compiler/ShaderSourceMountTable.h"
+#include "Compiler/ShaderSourceMounts.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Hash/HashUtils.h"
 
-#include <algorithm>
 #include <format>
 #include <iterator>
 #include <ranges>
 #include <regex>
 #include <utility>
 
-enum class ShaderIncludeState
+enum class ShaderIncludeState : std::uint8_t
 {
 	Available,
 	Active,
@@ -30,8 +28,7 @@ static const std::regex kPragmaOnce(R"((?:^|\n)[^\S\n]*#[^\S\n]*pragma[^\S\n]+on
 
 static std::string ReadSourceText(std::string_view virtualPath)
 {
-	const std::filesystem::path filePath = ShaderSourceMountTable::WorkspaceMounts().ResolvePhysicalPath(virtualPath);
-	auto text = Files::ReadFileText(filePath);
+	auto text = Files::ReadFileText(ShaderSourceMounts::ResolvePhysicalPath(virtualPath));
 	if (text.empty())
 	{
 		throw Diagnostics::Error(std::format("Shader source '{}' is empty.", virtualPath));
@@ -43,7 +40,7 @@ static std::string ResolveIncludePath(std::string_view includerPath, std::string
 {
 	try
 	{
-		return ShaderSourceMountTable::WorkspaceMounts().ResolveInclude(includerPath, includePath);
+		return ShaderSourceMounts::ResolveInclude(includerPath, includePath);
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -51,23 +48,9 @@ static std::string ResolveIncludePath(std::string_view includerPath, std::string
 	}
 }
 
-static std::string MakeLinePath(std::string_view path)
+static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber, std::string_view path)
 {
-	std::string linePath(path);
-	for (std::size_t index = 0; index < linePath.size(); ++index)
-	{
-		if (linePath[index] == '"')
-		{
-			linePath.insert(index, 1u, '\\');
-			++index;
-		}
-	}
-	return linePath;
-}
-
-static void AppendLineDirective(std::string& outSource, std::uint32_t lineNumber, std::string_view linePath)
-{
-	std::format_to(std::back_inserter(outSource), "#line {} \"{}\"\n", lineNumber, linePath);
+	std::format_to(std::back_inserter(outSource), "#line {} \"{}\"\n", lineNumber, path);
 }
 
 static void VisitFile(std::string filePath, ShaderPreprocessContext& context, std::string& outSource)
@@ -91,8 +74,7 @@ static void VisitFile(std::string filePath, ShaderPreprocessContext& context, st
 	const bool bIncludeOnce = bFirstVisit && std::regex_search(sourceText, kPragmaOnce);
 	state = bIncludeOnce ? ShaderIncludeState::Once : ShaderIncludeState::Active;
 
-	const std::string linePath = MakeLinePath(pathKey);
-	AppendLineDirective(outSource, 1u, linePath);
+	AppendLineDirective(outSource, 1u, pathKey);
 
 	static const std::regex includeRegex(R"(^\s*#\s*include\s*["<]([^">]+)[">])", std::regex::icase);
 
@@ -111,7 +93,7 @@ static void VisitFile(std::string filePath, ShaderPreprocessContext& context, st
 		{
 			const std::string_view include(match[1].first, match[1].second);
 			VisitFile(ResolveIncludePath(pathKey, include), context, outSource);
-			AppendLineDirective(outSource, lineNumber + 1u, linePath);
+			AppendLineDirective(outSource, lineNumber + 1u, pathKey);
 		}
 		else
 		{
@@ -129,19 +111,6 @@ static void VisitFile(std::string filePath, ShaderPreprocessContext& context, st
 	}
 }
 
-static bool IsShaderIdentifier(std::string_view name)
-{
-	const auto isLetter = [](unsigned char value)
-	{
-		return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') || value == '_';
-	};
-	if (name.empty() || !isLetter(name.front()))
-	{
-		return false;
-	}
-	return std::ranges::all_of(name, [&isLetter](unsigned char value) { return isLetter(value) || (value >= '0' && value <= '9'); });
-}
-
 void ShaderSourceSnapshot::VerifyCurrent() const
 {
 	for (const auto& [path, contents] : m_files)
@@ -153,48 +122,28 @@ void ShaderSourceSnapshot::VerifyCurrent() const
 	}
 }
 
-static PreparedShaderSource DescribeSource(std::string text, const ShaderPreprocessContext& context)
+// Automatic parameters are declared from the C++ layout, so shader source never repeats their offsets.
+static std::string DeclareAutomaticParameters(const ShaderParameterStructDescriptor& descriptor)
 {
-	const auto contentHash = Hash::Fnv1a64(text);
-	PreparedShaderSource source{.Text = std::move(text), .ContentHash = contentHash};
-	source.VirtualDependencies.reserve(context.Dependencies.size());
-	std::string canonical;
-	canonical.reserve(context.Dependencies.size() * 64);
-	for (const auto& path : context.Dependencies | std::views::keys)
+	std::string text = std::format("cbuffer {}\n{{\n", descriptor.AutoParametersName);
+	for (const auto& value : descriptor.Values)
 	{
-		const auto hash = Hash::Fnv1a64(context.Files.find(path)->second);
-		canonical += std::to_string(path.size());
-		canonical += ':';
-		canonical += path;
-		canonical += ';';
-		canonical += std::to_string(hash == 0 ? Hash::kFnv64OffsetBasis : hash);
-		canonical += ';';
-		source.VirtualDependencies.emplace_back(path);
+		const char component = "xyzw"[value.OffsetInBytes % 16u / 4u];
+		std::format_to(std::back_inserter(text), "{} {} : packoffset(c{}.{});\n", value.HlslType, value.Name, value.OffsetInBytes / 16u, component);
 	}
-	const auto closureHash = Hash::Fnv1a64(canonical);
-	source.DependencyClosureHash = closureHash == 0 ? Hash::kFnv64OffsetBasis : closureHash;
-	return source;
+	return text + "};\n";
 }
 
-const PreparedShaderSource& ShaderSourceSnapshot::Prepare(const ShaderCompileRequest& request)
+const PreparedShaderSource& ShaderSourceSnapshot::Prepare(const ShaderContract& shader)
 {
-	if (!IsShaderIdentifier(request.Shader.Registration.EntryPoint))
+	PreparedShaderSource& source = m_preparedSources.emplace_back();
+	if (shader.parameterStruct && !shader.parameterStruct->Values.empty())
 	{
-		throw Diagnostics::Error("Shader entry point must be an ASCII identifier.");
-	}
-
-	std::string sourceText;
-	if (request.Shader.parameterStruct && !request.Shader.parameterStruct->Values.empty())
-	{
-		const auto& descriptor = *request.Shader.parameterStruct;
-		sourceText += "cbuffer " + descriptor.AutoParametersName + "\n{\n";
-		for (const auto& value : descriptor.Values)
-		{
-			sourceText += value.HlslType + " " + value.Name + " : packoffset(c" + std::to_string(value.OffsetInBytes / 16u) + "." + "xyzw"[value.OffsetInBytes % 16u / 4u] + ");\n";
-		}
-		sourceText += "};\n";
+		source.Text = DeclareAutomaticParameters(*shader.parameterStruct);
 	}
 	ShaderPreprocessContext context{.Files = m_files};
-	VisitFile(request.VirtualSourcePath, context, sourceText);
-	return m_preparedSources.emplace_back(DescribeSource(std::move(sourceText), context));
+	VisitFile(std::string(shader.Registration.SourcePath), context, source.Text);
+	const auto dependencies = context.Dependencies | std::views::keys;
+	source.VirtualDependencies.assign(dependencies.begin(), dependencies.end());
+	return source;
 }

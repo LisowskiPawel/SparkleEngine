@@ -1,196 +1,120 @@
 #include "Verification/ShaderParameterStructVerifier.h"
 
-#include "Cooking/ShaderCookDiagnostics.h"
 #include "Cooking/Compilation/ShaderCompileJob.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace ShaderParameterVerification
 {
-	static const char* GetResourceKindName(CookedShaderResourceKind kind) noexcept
+	static std::string_view GetName(CookedShaderResourceKind kind) noexcept
 	{
-		switch (kind)
-		{
-			case CookedShaderResourceKind::Unknown:
-				return "Unknown";
-			case CookedShaderResourceKind::ConstantBuffer:
-				return "ConstantBuffer";
-			case CookedShaderResourceKind::Texture:
-				return "Texture";
-			case CookedShaderResourceKind::StructuredBuffer:
-				return "StructuredBuffer";
-			case CookedShaderResourceKind::ByteAddressBuffer:
-				return "ByteAddressBuffer";
-			case CookedShaderResourceKind::TypedBuffer:
-				return "TypedBuffer";
-			case CookedShaderResourceKind::RWTexture:
-				return "RWTexture";
-			case CookedShaderResourceKind::RWStructuredBuffer:
-				return "RWStructuredBuffer";
-			case CookedShaderResourceKind::RWByteAddressBuffer:
-				return "RWByteAddressBuffer";
-			case CookedShaderResourceKind::RWTypedBuffer:
-				return "RWTypedBuffer";
-			case CookedShaderResourceKind::Sampler:
-				return "Sampler";
-			case CookedShaderResourceKind::AccelerationStructure:
-				return "AccelerationStructure";
-			case CookedShaderResourceKind::PushConstantBlock:
-				return "PushConstantBlock";
-		}
-		return "Unknown";
+		static constexpr std::string_view names[] = {
+			"Unknown",
+			"ConstantBuffer",
+			"Texture",
+			"StructuredBuffer",
+			"ByteAddressBuffer",
+			"TypedBuffer",
+			"RWTexture",
+			"RWStructuredBuffer",
+			"RWByteAddressBuffer",
+			"RWTypedBuffer",
+			"Sampler",
+			"AccelerationStructure",
+			"PushConstantBlock"
+		};
+		static_assert(std::size(names) == static_cast<std::size_t>(CookedShaderResourceKind::PushConstantBlock) + 1);
+		return names[static_cast<std::size_t>(kind)];
 	}
 
-	static const char* GetResourceDimensionName(CookedShaderResourceDimension dimension) noexcept
+	static std::string_view GetName(CookedShaderResourceDimension dimension) noexcept
 	{
-		switch (dimension)
-		{
-			case CookedShaderResourceDimension::Unknown:
-				return "Unknown";
-			case CookedShaderResourceDimension::Buffer:
-				return "Buffer";
-			case CookedShaderResourceDimension::Texture1D:
-				return "Texture1D";
-			case CookedShaderResourceDimension::Texture1DArray:
-				return "Texture1DArray";
-			case CookedShaderResourceDimension::Texture2D:
-				return "Texture2D";
-			case CookedShaderResourceDimension::Texture2DArray:
-				return "Texture2DArray";
-			case CookedShaderResourceDimension::Texture2DMS:
-				return "Texture2DMS";
-			case CookedShaderResourceDimension::Texture2DMSArray:
-				return "Texture2DMSArray";
-			case CookedShaderResourceDimension::Texture3D:
-				return "Texture3D";
-			case CookedShaderResourceDimension::TextureCube:
-				return "TextureCube";
-			case CookedShaderResourceDimension::TextureCubeArray:
-				return "TextureCubeArray";
-		}
-		return "Unknown";
-	}
-
-	static const ShaderReflectionResourceBinding* FindReflectionBinding(const ShaderReflection& reflection, std::string_view name) noexcept
-	{
-		const auto binding = std::ranges::find(reflection.Bindings, name, &ShaderReflectionResourceBinding::Name);
-		return binding != reflection.Bindings.end() ? &*binding : nullptr;
+		static constexpr std::string_view names[] =
+			{"Unknown", "Buffer", "Texture1D", "Texture1DArray", "Texture2D", "Texture2DArray", "Texture2DMS", "Texture2DMSArray", "Texture3D", "TextureCube", "TextureCubeArray"};
+		static_assert(std::size(names) == static_cast<std::size_t>(CookedShaderResourceDimension::TextureCubeArray) + 1);
+		return names[static_cast<std::size_t>(dimension)];
 	}
 
 	static std::optional<std::string> FindAutomaticValueMismatch(const ShaderParameterStructDescriptor& descriptor, const ShaderReflection& reflection, bool bAllowUnreflectedDeclarations)
 	{
-		if (!descriptor.Values.empty())
+		if (descriptor.Values.empty())
 		{
-			const auto block = std::ranges::find_if(reflection.ConstantBuffers, [&descriptor](const auto& buffer) { return buffer.Name == descriptor.AutoParametersName; });
-			if (block != reflection.ConstantBuffers.end())
+			return std::nullopt;
+		}
+		const auto block = std::ranges::find(reflection.ConstantBuffers, descriptor.AutoParametersName, &ShaderReflectionConstantBuffer::Name);
+		if (block == reflection.ConstantBuffers.end())
+		{
+			return bAllowUnreflectedDeclarations ? std::nullopt : std::optional(std::format("automatic parameter block '{}' has no reflected members", descriptor.AutoParametersName));
+		}
+		for (const auto& value : descriptor.Values)
+		{
+			const auto member = std::ranges::find(block->Members, value.Name, &ShaderReflectionConstantBufferMember::Name);
+			const bool bSameOffset = member != block->Members.end() && member->OffsetInBytes == value.OffsetInBytes;
+			if (!bSameOffset || member->SizeInBytes != value.SizeInBytes)
 			{
-				for (const auto& value : descriptor.Values)
-				{
-					const auto member = std::ranges::find_if(block->Members, [&value](const auto& reflected) { return reflected.Name == value.Name; });
-					const bool bReflectedMemberMismatchInBytes = member == block->Members.end() || member->OffsetInBytes != value.OffsetInBytes;
-					const bool bReflectedMemberMismatch = bReflectedMemberMismatchInBytes || (member->SizeInBytes != value.SizeInBytes);
-
-					if (bReflectedMemberMismatch)
-					{
-						return std::format(
-							"SC2007 automatic parameter layout mismatch: block='{}' value='{}' expectedOffset={} expectedSize={}",
-							descriptor.AutoParametersName,
-							value.Name,
-							value.OffsetInBytes,
-							value.SizeInBytes);
-					}
-				}
-			}
-			else if (!bAllowUnreflectedDeclarations)
-			{
-				return std::format("SC2007 automatic parameter block '{}' has no reflected members.", descriptor.AutoParametersName);
+				return std::format("automatic value '{}' is not reflected at offset {} with size {}", value.Name, value.OffsetInBytes, value.SizeInBytes);
 			}
 		}
 		return std::nullopt;
 	}
 
-	static std::optional<std::string> FindDeclaredBindingMismatch(const ShaderParameterStructDescriptor& descriptor, const ShaderReflection& reflection, bool bAllowUnreflectedDeclarations)
+	static std::optional<std::string> FindBindingMismatch(const ShaderParameterStructFieldDescriptor& field, const ShaderReflectionResourceBinding& binding)
 	{
-		for (const ShaderParameterStructFieldDescriptor& field : descriptor.Fields)
+		if (binding.Kind != field.Kind)
 		{
-			const auto& parameter = field.Parameter;
-			const ShaderReflectionResourceBinding* binding = FindReflectionBinding(reflection, parameter.Name);
-			if (binding == nullptr)
-			{
-				if (bAllowUnreflectedDeclarations)
-				{
-					continue;
-				}
-
-				return std::format(
-					"SC2001 missing reflected binding: name='{}' declaredKind='{}' declaredDimension='{}'",
-					parameter.Name,
-					GetResourceKindName(field.Kind),
-					GetResourceDimensionName(field.Dimension));
-			}
-
-			if (binding->Kind != field.Kind)
-			{
-				return std::format(
-					"SC2002 reflected kind mismatch: name='{}' reflectedBinding='{}' declaredKind='{}' reflectedKind='{}'",
-					parameter.Name,
-					binding->Name,
-					GetResourceKindName(field.Kind),
-					GetResourceKindName(binding->Kind));
-			}
-
-			if (field.Dimension != CookedShaderResourceDimension::Unknown && binding->Dimension != CookedShaderResourceDimension::Unknown && binding->Dimension != field.Dimension)
-			{
-				return std::format(
-					"SC2003 reflected dimension mismatch: name='{}' reflectedBinding='{}' declaredDimension='{}' reflectedDimension='{}'",
-					parameter.Name,
-					binding->Name,
-					GetResourceDimensionName(field.Dimension),
-					GetResourceDimensionName(binding->Dimension));
-			}
-
-			if (binding->ArrayCount != parameter.ArrayCount)
-			{
-				return std::format(
-					"SC2004 reflected array-count mismatch: name='{}' reflectedBinding='{}' declaredCount={} reflectedCount={}",
-					parameter.Name,
-					binding->Name,
-					parameter.ArrayCount,
-					binding->ArrayCount);
-			}
+			return std::format("resource '{}' is declared as {} but reflected as {}", binding.Name, GetName(field.Kind), GetName(binding.Kind));
+		}
+		const bool bKnownDimensions = field.Dimension != CookedShaderResourceDimension::Unknown && binding.Dimension != CookedShaderResourceDimension::Unknown;
+		if (bKnownDimensions && binding.Dimension != field.Dimension)
+		{
+			return std::format("resource '{}' is declared as {} but reflected as {}", binding.Name, GetName(field.Dimension), GetName(binding.Dimension));
+		}
+		if (binding.ArrayCount != field.Parameter.ArrayCount)
+		{
+			return std::format("resource '{}' is declared with {} elements but reflected with {}", binding.Name, field.Parameter.ArrayCount, binding.ArrayCount);
 		}
 		return std::nullopt;
 	}
-}
 
-static std::optional<std::string> FindShaderParameterMismatch(const ShaderParameterStructDescriptor& descriptor, const ShaderReflection& reflection, bool bAllowUnreflectedDeclarations)
-{
-	auto mismatch = ShaderParameterVerification::FindAutomaticValueMismatch(descriptor, reflection, bAllowUnreflectedDeclarations);
-	if (mismatch)
+	static std::optional<std::string> FindMismatch(const ShaderParameterStructDescriptor& descriptor, const ShaderReflection& reflection, bool bAllowUnreflectedDeclarations)
 	{
-		return mismatch;
+		for (const auto& field : descriptor.Fields)
+		{
+			const auto binding = std::ranges::find(reflection.Bindings, field.Parameter.Name, &ShaderReflectionResourceBinding::Name);
+			if (binding == reflection.Bindings.end())
+			{
+				if (!bAllowUnreflectedDeclarations)
+				{
+					return std::format("{} '{}' has no reflected binding", GetName(field.Kind), field.Parameter.Name);
+				}
+			}
+			else if (auto mismatch = FindBindingMismatch(field, *binding))
+			{
+				return mismatch;
+			}
+		}
+		return FindAutomaticValueMismatch(descriptor, reflection, bAllowUnreflectedDeclarations);
 	}
-	return ShaderParameterVerification::FindDeclaredBindingMismatch(descriptor, reflection, bAllowUnreflectedDeclarations);
 }
 
 void VerifyCookedShaderParameters(const ShaderCompileJob& job, const ShaderReflection& reflection)
 {
-	const auto* descriptor = job.Request.Shader.parameterStruct;
+	const auto* descriptor = job.Shader.parameterStruct;
 	if (!descriptor)
 	{
 		return;
 	}
 
-	const bool bLibrary = IsRayTracingShaderStage(job.Request.Shader.Registration.Stage);
-	const auto mismatch = FindShaderParameterMismatch(*descriptor, reflection, bLibrary);
-	if (mismatch)
+	// A library keeps only the declarations its export uses.
+	const bool bLibrary = IsRayTracingShaderStage(job.Shader.Registration.Stage);
+	if (const auto mismatch = ShaderParameterVerification::FindMismatch(*descriptor, reflection, bLibrary))
 	{
-		const auto jobDescription = FormatShaderCompileJob(job);
-		const auto diagnostic = std::format("SC2001 {} parameter-struct '{}' verification failed: {}", jobDescription, descriptor->Name, *mismatch);
-		throw Diagnostics::Error(diagnostic);
+		throw Diagnostics::Error(std::format("Parameters '{}' do not match {}: {}.", descriptor->Name, DescribeShaderCompileJob(job), *mismatch));
 	}
 }
