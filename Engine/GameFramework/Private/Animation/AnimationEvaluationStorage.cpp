@@ -2,6 +2,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "World/ECS/Components/MeshInstance.h"
+#include "World/WorldReadView.h"
 
 #include <ozz/animation/runtime/local_to_model_job.h>
 
@@ -12,11 +13,11 @@
 namespace ECS
 {
 	void AnimationEvaluationStorage::Prepare(
-	    std::span<const WorldMeshReadData> meshes,
-	    std::span<const MeshInstance> bindings,
-	    std::vector<AnimationClipResource> clips,
-	    std::vector<SkeletonResource> skeletons,
-	    std::uint32_t sceneIdentity)
+		std::span<const WorldMeshReadData> meshes,
+		std::span<const MeshInstance> bindings,
+		std::vector<AnimationClipResource> clips,
+		std::vector<SkeletonResource> skeletons,
+		std::uint32_t sceneIdentity)
 	{
 		// Archive admission resolves each clip against this skeleton order.
 		m_skeletons = std::move(skeletons);
@@ -55,12 +56,12 @@ namespace ECS
 			}
 			const auto& mesh = bindings[meshIndex];
 			const auto pose = std::ranges::find_if(
-			    m_poseWork,
-			    [&](const PoseWorkSlot& work)
-			    {
-				    const bool bMatchesSkeleton = m_skeletons[work.Clip.skeletonIndex].assetId == mesh.SkeletonAssetId;
-				    return bMatchesSkeleton && work.Clip.sourceInstanceId == mesh.SourceInstanceId;
-			    });
+				m_poseWork,
+				[&](const PoseWorkSlot& work)
+				{
+					const bool bMatchesSkeleton = m_skeletons[work.Clip.skeletonIndex].assetId == mesh.SkeletonAssetId;
+					return bMatchesSkeleton && work.Clip.sourceInstanceId == mesh.SourceInstanceId;
+				});
 			if (pose == m_poseWork.end())
 			{
 				continue;
@@ -70,9 +71,11 @@ namespace ECS
 				BindPoseOutput(*pose);
 			}
 			m_jointMatrixRanges.push_back(
-			    {.Object = RenderObjectId::FromParts(meshIndex, sceneIdentity),
-			        .JointMatrixOffset = pose->JointMatrixOffset,
-			        .JointMatrixCount = static_cast<std::uint32_t>(m_skeletons[pose->Clip.skeletonIndex].joints.size())});
+				{
+					.Object = RenderObjectId::FromParts(meshIndex, sceneIdentity),
+					.JointMatrixOffset = pose->JointMatrixOffset,
+					.JointMatrixCount = static_cast<std::uint32_t>(m_skeletons[pose->Clip.skeletonIndex].joints.size())
+				});
 		}
 	}
 

@@ -1,5 +1,10 @@
 #pragma once
 
+#include "Assets/Public/Cooked/CookedAssetCommon.h"
+#include "World/EntityId.h"
+
+#include <cstdint>
+
 namespace ECS
 {
 	struct MeshInstance final
