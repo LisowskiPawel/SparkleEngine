@@ -77,11 +77,11 @@ namespace RestirReservoirs
 
 	uint BuildSeed(uint2 pixelCoord, uint tag)
 	{
-		uint seed = pixelCoord.x * 1973u;
-		seed ^= pixelCoord.y * 9277u;
-		seed ^= FrameIndex * 26699u;
-		seed ^= tag * 911u;
-		return CommonRandom::Hash(seed);
+		// Hashing each coordinate in turn keeps distinct pixels, frames and tags on distinct streams.
+		uint seed = CommonRandom::Hash(pixelCoord.x);
+		seed = CommonRandom::Hash(seed ^ pixelCoord.y);
+		seed = CommonRandom::Hash(seed ^ FrameIndex);
+		return CommonRandom::Hash(seed ^ tag);
 	}
 
 	float4 PackSurface(GBufferSurface surface)

@@ -15,5 +15,6 @@ float TraceDirectLightVisibility(RaytracingAccelerationStructure sceneTlas, floa
 	}
 
 	const RayDesc ray = {positionWorld + normalWorld * RayTracedShadowNormalBias, minimumDistance, lightSample.DirectionWorld, maximumDistance};
-	return TraceSceneRay(sceneTlas, ray, RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES, 0xFFu).Hit != 0u ? 0.0f : 1.0f;
+	const uint occlusionRayFlags = RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH;
+	return TraceSceneRay(sceneTlas, ray, occlusionRayFlags, 0xFFu).Hit != 0u ? 0.0f : 1.0f;
 }

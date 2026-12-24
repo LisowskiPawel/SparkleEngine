@@ -16,7 +16,7 @@ namespace CommonRandom
 	float Random01(inout uint state)
 	{
 		state = Hash(state);
-		return (float)(state & 0x00FFFFFFu) / 16777216.0f;
+		return (float)(state >> 8u) / 16777216.0f;
 	}
 
 	float2 Random02(inout uint state)

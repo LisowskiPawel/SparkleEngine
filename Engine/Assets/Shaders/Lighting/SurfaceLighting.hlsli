@@ -17,6 +17,22 @@ namespace SurfaceLighting
 		float3 Subsurface;
 	};
 
+	// BSDF value of each lobe before the incident cosine. Direct lighting and path sampling share it, so one
+	// material scatters the same way in both estimators.
+	Contribution EvaluateBsdf(SurfaceMaterial material, BRDF::BxDFContext context)
+	{
+		const float3 fresnel = BRDF::Fresnel::Schlick(context.VoH, material.SpecularF0());
+		const float3 diffuseWeight = (1.0f - fresnel) * (1.0f - material.Metallic);
+		const float subsurfaceWeight = material.SubsurfaceStrength;
+		const float3 subsurface = BRDF::Subsurface::WrapLighting(material.BaseColor, material.SubsurfaceColor, context.NoL, subsurfaceWeight);
+
+		Contribution bsdf;
+		bsdf.Diffuse = BRDF::Diffuse::Lambert(material.BaseColor) * diffuseWeight * (1.0f - subsurfaceWeight);
+		bsdf.Specular = BRDF::Specular::GGX(context, material.Roughness, fresnel);
+		bsdf.Subsurface = subsurface * diffuseWeight * subsurfaceWeight;
+		return bsdf;
+	}
+
 	Contribution EvaluateDirectLightSample(SurfaceMaterial material, float3 normalWorld, float3 viewDirectionWorld, LightSampling::DirectLightSample lightSample, float shadowVisibility)
 	{
 		Contribution result = (Contribution) 0;
@@ -31,15 +47,11 @@ namespace SurfaceLighting
 			return result;
 		}
 
-		const float3 fresnel = BRDF::Fresnel::Schlick(context.VoH, material.SpecularF0());
-		const float3 diffuseWeight = (1.0f - fresnel) * (1.0f - material.Metallic);
-		const float subsurfaceWeight = material.SubsurfaceStrength;
 		const float3 irradiance = lightSample.IncidentRadiance * (shadowVisibility * context.NoL / lightSample.PdfW);
-
-		const float3 subsurface = BRDF::Subsurface::WrapLighting(material.BaseColor, material.SubsurfaceColor, context.NoL, subsurfaceWeight);
-		result.Diffuse = BRDF::Diffuse::Lambert(material.BaseColor) * diffuseWeight * (1.0f - subsurfaceWeight) * irradiance;
-		result.Specular = BRDF::Specular::GGX(context, material.Roughness, fresnel) * irradiance;
-		result.Subsurface = subsurface * diffuseWeight * subsurfaceWeight * irradiance;
+		result = EvaluateBsdf(material, context);
+		result.Diffuse *= irradiance;
+		result.Specular *= irradiance;
+		result.Subsurface *= irradiance;
 		return result;
 	}
 }

@@ -1,10 +1,10 @@
 #pragma once
 
 #include "/Engine/Common/Constants.hlsli"
-#include "/Engine/BRDF/Diffuse.hlsli"
 #include "/Engine/BRDF/Fresnel.hlsli"
 #include "/Engine/BRDF/Distribution.hlsli"
 #include "/Engine/Common/Sampling.hlsli"
+#include "/Engine/Lighting/SurfaceLighting.hlsli"
 #include "/Engine/RayTracing/PathSurface.hlsli"
 
 namespace PathBsdf
@@ -24,16 +24,6 @@ namespace PathBsdf
 		return 2.0f / (1.0f + sqrt(1.0f + alpha * alpha * tanTheta2));
 	}
 
-	float ShadingNormalCorrection(RayTracingPathSurface surface, float3 directionWorld)
-	{
-		const float wiNs = dot(directionWorld, surface.NormalWorld);
-		const float woNg = dot(surface.ViewDirWorld, surface.GeometricNormalWorld);
-		const float wiNg = dot(directionWorld, surface.GeometricNormalWorld);
-		const float woNs = dot(surface.ViewDirWorld, surface.NormalWorld);
-		const float denominator = wiNg * woNs;
-		return denominator != 0.0f ? abs((wiNs * woNg) / denominator) : 0.0f;
-	}
-
 	DirectionSample SampleContinuous(RayTracingPathSurface surface, float3 directionWorld, float diffuseMass, bool bEvaluateDiffuse, bool bEvaluateSpecular)
 	{
 		DirectionSample result = (DirectionSample) 0;
@@ -47,21 +37,19 @@ namespace PathBsdf
 		}
 
 		// Both directions lie above the shading plane, so their half vector is well defined and faces the normal.
-		const float3 halfVector = normalize(directionWorld + surface.ViewDirWorld);
-		const float3 fresnel = BRDF::Fresnel::Schlick(dot(surface.ViewDirWorld, halfVector), surface.Material.SpecularF0());
-		const float3 diffuse = (1.0f - fresnel) * BRDF::Diffuse::Lambert(surface.Material.DiffuseAlbedo());
+		const BRDF::BxDFContext context = BRDF::BuildBxDFContext(surface.NormalWorld, surface.ViewDirWorld, directionWorld);
+		const SurfaceLighting::Contribution bsdf = SurfaceLighting::EvaluateBsdf(surface.Material, context);
 
 		// A mirror lobe has no density for directions chosen by the diffuse lobe; its distribution evaluates to zero.
 		const float alpha = surface.Material.Roughness * surface.Material.Roughness;
-		const float visibleDistribution = BRDF::Distribution::GGX(surface.NormalWorld, halfVector, alpha) * SmithG1(noV, alpha) / (4.0f * noV);
-		const float3 specular = fresnel * visibleDistribution * SmithG1(noL, alpha) / noL;
-
-		const float pdfW = diffuseMass * noL * INV_PI + (1.0f - diffuseMass) * visibleDistribution;
+		const float visibleNormalPdfW = BRDF::Distribution::GGX(surface.NormalWorld, context.HalfVector, alpha) * SmithG1(noV, alpha) / (4.0f * noV);
+		const float pdfW = diffuseMass * noL * INV_PI + (1.0f - diffuseMass) * visibleNormalPdfW;
 		if (pdfW > 0.0f)
 		{
-			const float sampleWeight = ShadingNormalCorrection(surface, directionWorld) * ngL / pdfW;
-			result.DiffuseThroughput = bEvaluateDiffuse ? diffuse * sampleWeight : 0.0f.xxx;
-			result.SpecularThroughput = bEvaluateSpecular ? specular * sampleWeight : 0.0f.xxx;
+			// Radiance transport weights the BSDF by the shading cosine; the geometric normal only rejects leaks.
+			const float sampleWeight = noL / pdfW;
+			result.DiffuseThroughput = bEvaluateDiffuse ? (bsdf.Diffuse + bsdf.Subsurface) * sampleWeight : 0.0f.xxx;
+			result.SpecularThroughput = bEvaluateSpecular ? bsdf.Specular * sampleWeight : 0.0f.xxx;
 			result.bHasSupport = any(result.DiffuseThroughput + result.SpecularThroughput > 0.0f);
 		}
 		return result;
@@ -102,7 +90,7 @@ namespace PathBsdf
 		if (bEvaluateSpecular && bAboveSurface)
 		{
 			const float3 fresnel = BRDF::Fresnel::Schlick(noV, surface.Material.SpecularF0());
-			result.SpecularThroughput = fresnel * ShadingNormalCorrection(surface, result.DirectionWorld) / specularMass;
+			result.SpecularThroughput = fresnel / specularMass;
 			result.bHasSupport = any(result.SpecularThroughput > 0.0f);
 		}
 		return result;
