@@ -1,13 +1,9 @@
 #include "World/GameWorldState.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "World/Loading/LevelInstallation.h"
 
 namespace ECS
 {
-	GameWorldState::GameWorldState() = default;
-	GameWorldState::~GameWorldState() noexcept = default;
-
 	EntityId GameWorldState::CreateEntity()
 	{
 		if (m_nextEntitySlot == EntityId::InvalidSlot)

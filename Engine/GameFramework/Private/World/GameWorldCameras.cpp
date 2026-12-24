@@ -9,24 +9,26 @@ namespace ECS
 {
 	void GameWorldState::AddCamera(SceneCameraEntry&& entry, bool bActive)
 	{
-		const auto entity = CreateEntity();
-		EditScene().Cameras.Add({.Entity = entity, .Name = std::move(entry.name), .Description = entry.desc});
-		if (bActive || !m_scene->ActiveCamera.IsValid())
+		auto& scene = EditScene();
+		const bool bSelect = bActive || scene.ActiveCamera == EntityId::InvalidSlot;
+		if (bSelect && entry.desc.projectionKind == CameraProjectionKind::Perspective)
 		{
-			ApplyCommand(SetActiveCameraCommand{entity});
+			scene.ActiveCamera = static_cast<EntityId::Slot>(scene.Cameras.GetComponents().size());
 		}
+		scene.Cameras.Add({.Entity = CreateEntity(), .Name = std::move(entry.name), .Description = entry.desc});
 	}
 
 	bool GameWorldState::ApplyCommand(SetActiveCameraCommand command)
 	{
-		const auto* camera = m_scene->Cameras.Get(command.Entity);
-		if (!camera || camera->Description.projectionKind != CameraProjectionKind::Perspective)
+		const auto index = m_scene->Cameras.Find(command.Entity);
+		const auto cameras = m_scene->Cameras.GetComponents();
+		if (index == EntityId::InvalidSlot || cameras[index].Description.projectionKind != CameraProjectionKind::Perspective)
 		{
 			return false;
 		}
-		if (m_scene->ActiveCamera != command.Entity)
+		if (m_scene->ActiveCamera != index)
 		{
-			EditScene().ActiveCamera = command.Entity;
+			EditScene().ActiveCamera = index;
 		}
 		return true;
 	}
@@ -47,7 +49,7 @@ namespace ECS
 
 	void GameWorldState::UpdateCamera(const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds)
 	{
-		const auto index = m_scene->Cameras.Find(m_scene->ActiveCamera);
+		const auto index = m_scene->ActiveCamera;
 		if (index == EntityId::InvalidSlot)
 		{
 			return;

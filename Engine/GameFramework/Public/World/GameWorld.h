@@ -16,13 +16,6 @@ namespace ECS
 	class RenderFrameSubmissionExtractor;
 }
 
-namespace Assets
-{
-	struct SceneLoadPackage;
-}
-
-struct LevelDesc;
-
 namespace enki
 {
 	class TaskScheduler;
@@ -51,12 +44,9 @@ public:
 
 private:
 	friend class LevelSession;
-	LevelDesc CaptureLevelSave(const LevelDesc& document);
 	void RetireLevel() noexcept;
-	void BeginLevelInstallation(Assets::SceneLoadPackage&& package);
-	bool AdvanceLevelInstallation();
-	bool IsInstallingLevel() const noexcept;
-	bool HasPublishedLevel() const noexcept;
+	std::uint32_t GetNextLevelIdentity() const;
+	void InstallLevel(std::unique_ptr<ECS::GameWorldState> state);
 
 	std::unique_ptr<ECS::GameWorldState> m_state;
 	enki::TaskScheduler* m_frameScheduler = nullptr;

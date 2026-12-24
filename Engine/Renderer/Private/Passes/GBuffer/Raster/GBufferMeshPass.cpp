@@ -68,7 +68,8 @@ void GBufferMeshPass::DrawBatch(
 	drawParameters->Pixel.MaterialSlot = draw.MaterialSlot;
 	drawParameters->Pixel.RasterMaterialTextures = draw.MaterialTextures;
 
-	BindRasterShaderPass(commandList, resources, draw.BindingLayout.get(), draw.Pipeline.get(), drawParameters.GetPassParameterSet());
+	const PassParameterSet& bindings = drawParameters.Commit();
+	BindRasterShaderPass(commandList, resources, draw.BindingLayout.get(), draw.Pipeline.get(), bindings);
 
 	commandContext.DrawIndexedInstanced(mesh.GetIndexCount(), draw.InstanceCount, 0, 0, 0);
 }

@@ -68,7 +68,7 @@ WorldEditResult GameWorld::SubmitEdit(WorldEditPayload payload, std::uint64_t ex
 	{
 		return {.Status = WorldEditResultStatus::Stale, .Message = "The editor selection belongs to an older level."};
 	}
-	if (!HasPublishedLevel())
+	if (!m_state)
 	{
 		return {.Message = "No level is available for editing."};
 	}

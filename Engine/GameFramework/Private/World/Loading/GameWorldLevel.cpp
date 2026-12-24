@@ -2,54 +2,35 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "World/GameWorldState.h"
-#include "World/Loading/LevelInstallation.h"
 
 #include <limits>
 #include <utility>
 
 void GameWorld::RetireLevel() noexcept
 {
-	if (HasPublishedLevel())
+	if (m_state)
 	{
 		++m_generation;
+		m_state.reset();
 	}
-	m_state.reset();
 }
 
-void GameWorld::BeginLevelInstallation(Assets::SceneLoadPackage&& package)
+std::uint32_t GameWorld::GetNextLevelIdentity() const
 {
 	if (m_generation >= (std::numeric_limits<std::uint32_t>::max)())
 	{
 		throw Diagnostics::Error("Level identity exceeds the render handle range.");
 	}
-	auto state = std::make_unique<ECS::GameWorldState>();
-	state->m_installation = std::make_unique<LevelInstallation>(std::move(package), *state);
-	m_state = std::move(state);
+	return static_cast<std::uint32_t>(m_generation + 1);
 }
 
-bool GameWorld::AdvanceLevelInstallation()
+void GameWorld::InstallLevel(std::unique_ptr<ECS::GameWorldState> state)
 {
-	const auto sceneIdentity = static_cast<std::uint32_t>(m_generation + 1);
-	if (!m_state->m_installation->Advance(*m_state, sceneIdentity))
-	{
-		return false;
-	}
-
-	if (!m_state->ExecuteSystems(m_frameScheduler, sceneIdentity, {}, m_cameraNavigationSettings, 0.0f))
+	const auto identity = GetNextLevelIdentity();
+	if (!state->ExecuteSystems(m_frameScheduler, {}, m_cameraNavigationSettings, 0.0f))
 	{
 		throw Diagnostics::Error("The world could not prepare the level for simulation.");
 	}
-	m_state->m_installation.reset();
-	++m_generation;
-	return true;
-}
-
-bool GameWorld::IsInstallingLevel() const noexcept
-{
-	return m_state && m_state->m_installation;
-}
-
-bool GameWorld::HasPublishedLevel() const noexcept
-{
-	return m_state && !m_state->m_installation;
+	m_state = std::move(state);
+	m_generation = identity;
 }

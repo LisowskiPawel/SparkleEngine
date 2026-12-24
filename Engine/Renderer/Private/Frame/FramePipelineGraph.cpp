@@ -49,18 +49,16 @@ bool FramePipeline::ShouldOutputToBackBuffer() const noexcept
 
 void FramePipeline::InitializeFrameGraph(const RenderFrameGraphSettings& settings) noexcept
 {
-	RenderRayTracingScene& rayTracingScene = m_renderScene->GetRayTracingScene();
 	auto frameGraph = std::make_unique<FrameGraph>(m_deviceServices.GetRenderHardwareInterface(), m_window);
 	FrameGraphBuilder builder(*frameGraph, m_renderPassRuntimeCache);
 	m_frameHistory = CreateRenderFrameGraphResources(builder, settings).History;
 
 	m_frameGraphSettings = settings;
 	m_builtGBufferAlgorithm = CVarGBufferAlgorithm.Get();
-	m_builtRayTracingGraphGeneration = rayTracingScene.GetGraphGeneration();
+	m_builtRayTracingRevision = m_renderScene->GetRayTracingRevision();
 	m_builtShaderGeneration = m_renderPassRuntimeCache.GetShaderGeneration();
 	m_imageProviderFrameGraphKey = m_imageProviders->GetFrameGraphKey();
 	m_frameGraph = std::move(frameGraph);
-	++m_graphTopologyGeneration;
 }
 
 void FramePipeline::RefreshFrameExecution(const RenderFrameGraphSettings& settings) noexcept
@@ -85,13 +83,13 @@ void FramePipeline::RetireFrameExecution() noexcept
 	}
 }
 
-void FramePipeline::InvalidateViewHistory(RenderViewInvalidationReason reason) noexcept
+void FramePipeline::InvalidateViewHistory() noexcept
 {
 	if (m_frameGraph != nullptr)
 	{
 		InvalidateFrameHistory(*m_frameGraph, m_frameHistory);
 	}
-	m_renderViewState->Invalidate(reason);
+	m_renderViewState->Invalidate();
 	m_imageProviders->ResetHistory();
 }
 
@@ -100,7 +98,7 @@ void FramePipeline::ApplyPendingResize() noexcept
 	if (m_bResizePending)
 	{
 		m_bResizePending = false;
-		InvalidateViewHistory(RenderViewInvalidationReason::GraphTopology);
+		InvalidateViewHistory();
 
 		if (!m_bWindowMinimized && m_windowExtent.IsValid())
 		{
@@ -121,12 +119,15 @@ void FramePipeline::RefreshFrameResources() noexcept
 
 	const RenderFrameGraphSettings settings = ResolveFrameGraphSettings();
 	const GBufferAlgorithm gBufferAlgorithm = CVarGBufferAlgorithm.Get();
-	const std::uint64_t rayTracingGraphGeneration = m_renderScene->GetRayTracingScene().GetGraphGeneration();
+	const bool bUsesPipeline = m_renderScene->GetRayTracingScene().GetExecutionFrontend() == RayTracingExecutionFrontend::Pipeline;
+	const bool bRayTracingChanged = bUsesPipeline && m_renderScene->GetRayTracingRevision() != m_builtRayTracingRevision;
 	const std::uint64_t shaderGeneration = m_renderPassRuntimeCache.GetShaderGeneration();
-	if (bProviderChanged || settings != m_frameGraphSettings || gBufferAlgorithm != m_builtGBufferAlgorithm || rayTracingGraphGeneration != m_builtRayTracingGraphGeneration
-	    || shaderGeneration != m_builtShaderGeneration)
+	const bool bViewSettingsChanged = settings != m_frameGraphSettings || bProviderChanged;
+	const bool bShaderPathChanged = gBufferAlgorithm != m_builtGBufferAlgorithm || shaderGeneration != m_builtShaderGeneration;
+	const bool bGraphChanged = bViewSettingsChanged || bShaderPathChanged;
+	if (bGraphChanged || bRayTracingChanged)
 	{
-		InvalidateViewHistory(RenderViewInvalidationReason::GraphTopology);
+		InvalidateViewHistory();
 		RefreshFrameExecution(settings);
 	}
 }

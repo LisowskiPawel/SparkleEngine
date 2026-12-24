@@ -1,13 +1,14 @@
 #pragma once
 
-#include "ApplicationAPI.h"
+#include "GameApplicationLaunch.h"
+#include "Input/CameraInputIntentCollector.h"
+#include "Input/InputSystem.h"
+#include "Window/Window.h"
 
+#include <chrono>
+#include <cstdint>
 #include <memory>
-#include <stop_token>
 
-class Timer;
-class Window;
-class InputSystem;
 class GameWorld;
 class Renderer;
 class LevelSession;
@@ -17,36 +18,35 @@ namespace enki
 	class TaskScheduler;
 }
 
-class CameraInputIntentCollector;
 class EditorApplication;
-struct CameraInputIntent;
 struct RenderViewCameraData;
+struct RendererGraphicsLaunch;
 
 class SPARKLE_APPLICATION_API GameApplication final
 {
 public:
-	GameApplication();
+	explicit GameApplication(const char* windowTitle);
 	~GameApplication();
-	void Run();
 
 private:
 	friend class EditorApplication;
+	friend int RunGameApplication();
 
-	void Initialize(const char* windowTitle, bool bUiRenderPackets);
 	void InitializeExecution();
-	void ShutdownExecution() noexcept;
+	std::unique_ptr<Renderer> CreateRenderer(RendererGraphicsLaunch graphics, bool bUiRenderPackets);
 	bool BeginFrame();
-	void UpdateFrame(const CameraInputIntent& cameraIntent, const RenderViewCameraData* renderCamera = nullptr);
+	void UpdateFrame(Renderer& renderer, const CameraInputIntent& cameraIntent, const RenderViewCameraData* renderCamera = nullptr);
 
-	std::unique_ptr<Timer> m_timer;
-	std::unique_ptr<Window> m_window;
-	std::unique_ptr<InputSystem> m_inputSystem;
-	std::unique_ptr<GameWorld> m_gameWorld;
-	std::unique_ptr<LevelSession> m_levelSession;
-	std::unique_ptr<Renderer> m_renderer;
-	std::unique_ptr<CameraInputIntentCollector> m_cameraInput;
+	std::chrono::steady_clock::time_point m_lastFrameTime = std::chrono::steady_clock::now();
+	std::chrono::duration<double> m_frameDelta{};
+	std::uint64_t m_frameId = 0;
+	Window m_window;
+	InputSystem m_inputSystem;
+	CameraInputIntentCollector m_cameraInput{m_inputSystem};
 	std::unique_ptr<enki::TaskScheduler> m_frameScheduler;
 	std::unique_ptr<enki::TaskScheduler> m_backgroundScheduler;
 	std::unique_ptr<enki::TaskScheduler> m_ioScheduler;
-	std::stop_source m_stop{std::nostopstate};
+	// Level work settles before the scheduler workers are destroyed.
+	std::unique_ptr<GameWorld> m_gameWorld;
+	std::unique_ptr<LevelSession> m_levelSession;
 };

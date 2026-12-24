@@ -8,12 +8,19 @@
 #include "GameFramework/Public/World/WorldEditCommand.h"
 #include "GameFramework/Public/World/WorldReadView.h"
 #include "World/Publication/WorldReadViewStorage.h"
-#include "World/Resources/LevelResources.h"
-#include "World/SceneMeshInstanceData.h"
+#include "World/ECS/Components/MeshInstance.h"
 
-class GameWorld;
-class LevelInstallation;
+#include <stop_token>
+
+struct LevelDesc;
+struct Mesh;
 struct SceneCameraEntry;
+
+namespace Assets
+{
+	class CookedAssetAllocationBudget;
+	struct SceneLoadPackage;
+}
 
 namespace enki
 {
@@ -27,20 +34,22 @@ namespace ECS
 	class GameWorldState final
 	{
 	public:
-		GameWorldState();
-		~GameWorldState() noexcept;
+		GameWorldState(
+		    const LevelDesc& level,
+		    Assets::CookedSceneManifest&& manifest,
+		    Assets::SceneLoadPackage&& package,
+		    Assets::CookedAssetAllocationBudget& budget,
+		    std::uint32_t sceneIdentity,
+		    std::stop_token stop);
 
-		std::span<const MeshInstance> GetMeshBindings() const noexcept { return m_meshBindings; }
-
+		LevelDesc CaptureLevelSave(const LevelDesc& document) const;
 		bool ApplyEdit(WorldEditPayload payload);
-		bool ExecuteSystems(enki::TaskScheduler* scheduler, std::uint32_t sceneIdentity, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
+		bool ExecuteSystems(enki::TaskScheduler* scheduler, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
 		WorldReadView AcquireReadView(std::uint64_t generation);
 		static WorldReadView AcquireEmptyReadView(std::uint64_t generation) noexcept;
 
 	private:
 		friend class RenderFrameSubmissionExtractor;
-		friend class ::GameWorld;
-		friend class ::LevelInstallation;
 
 		struct MeshFrame final
 		{
@@ -60,7 +69,8 @@ namespace ECS
 		EntityId CreateEntity();
 		void AddCamera(SceneCameraEntry&& entry, bool bActive);
 		void AddLight(SceneLightDesc&& desc);
-		void AddMesh(SceneMeshInstanceData&& instance, std::uint32_t sceneIdentity);
+		void AddMeshes(const LevelDesc& level, const Assets::CookedSceneManifest& manifest, std::stop_token stop);
+		void AddMesh(WorldMeshReadData mesh, MeshInstance binding, std::uint32_t fallback, bool bHasVariants);
 
 		bool ApplyCommand(SetActiveCameraCommand command);
 		bool ApplyCommand(const SetCameraDescriptionCommand& command);
@@ -70,13 +80,14 @@ namespace ECS
 		bool ApplyCommand(SetSkyEnvironmentCommand&& command);
 		bool ApplyCommand(SetMaterialVariantCommand command);
 		void UpdateCamera(const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
-		bool RunFrameRanges(enki::TaskScheduler* scheduler, std::uint32_t sceneIdentity, float elapsed);
-		void ExtractMeshRange(std::uint32_t begin, std::uint32_t end, std::uint32_t sceneIdentity) noexcept;
+		bool RunFrameRanges(enki::TaskScheduler* scheduler, float elapsed);
+		void ExtractMeshRange(std::uint32_t begin, std::uint32_t end) noexcept;
 
-		LevelResources m_resources;
+		std::vector<std::shared_ptr<const Mesh>> m_meshResources;
+		std::vector<Assets::CookedAssetId> m_materialSources;
+		RenderMaterialTable m_materials;
 		std::vector<Assets::CookedSceneMaterialVariantMappingRecord> m_variantMappings;
 		std::vector<VariantMesh> m_variantMeshes;
-		std::unique_ptr<LevelInstallation> m_installation;
 		AnimationEvaluationStorage m_animationEvaluation;
 		std::vector<MeshInstance> m_meshBindings;
 		std::vector<MeshFrame> m_meshFrame;

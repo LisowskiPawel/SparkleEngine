@@ -6,14 +6,14 @@
 
 namespace ECS
 {
-	bool GameWorldState::ExecuteSystems(enki::TaskScheduler* scheduler, std::uint32_t sceneIdentity, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds)
+	bool GameWorldState::ExecuteSystems(enki::TaskScheduler* scheduler, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds)
 	{
-		const float elapsed = (std::max)(0.0f, deltaSeconds);
+		const float elapsed = (std::max) (0.0f, deltaSeconds);
 		UpdateCamera(intent, navigation, elapsed);
-		return RunFrameRanges(scheduler, sceneIdentity, elapsed);
+		return RunFrameRanges(scheduler, elapsed);
 	}
 
-	bool GameWorldState::RunFrameRanges(enki::TaskScheduler* scheduler, std::uint32_t sceneIdentity, float elapsed)
+	bool GameWorldState::RunFrameRanges(enki::TaskScheduler* scheduler, float elapsed)
 	{
 		const auto poseCount = m_animationEvaluation.GetPoseCount();
 		const auto meshCount = static_cast<std::uint32_t>(m_meshFrame.size());
@@ -23,34 +23,24 @@ namespace ECS
 			{
 				return false;
 			}
-			ExtractMeshRange(0, meshCount, sceneIdentity);
+			ExtractMeshRange(0, meshCount);
 			return true;
 		}
 
 		std::atomic<bool> bSucceeded{true};
-		enki::TaskSet animation(poseCount,
-		                        [this, elapsed, &bSucceeded](enki::TaskSetPartition range, std::uint32_t) noexcept
-		                        {
-			                        try
-			                        {
-				                        if (!m_animationEvaluation.Evaluate(range.start, range.end, elapsed))
-				                        {
-					                        bSucceeded = false;
-				                        }
-			                        }
-			                        catch (...)
-			                        {
-				                        bSucceeded = false;
-			                        }
-		                        });
-		enki::TaskSet meshes(meshCount,
-		                     [this, sceneIdentity](enki::TaskSetPartition range, std::uint32_t) noexcept
-		                     {
-			                     ExtractMeshRange(range.start, range.end, sceneIdentity);
-		                     });
+		enki::TaskSet animation(
+		    poseCount,
+		    [this, elapsed, &bSucceeded](enki::TaskSetPartition range, std::uint32_t) noexcept
+		    {
+			    if (!m_animationEvaluation.Evaluate(range.start, range.end, elapsed))
+			    {
+				    bSucceeded.store(false, std::memory_order_relaxed);
+			    }
+		    });
+		enki::TaskSet meshes(meshCount, [this](enki::TaskSetPartition range, std::uint32_t) noexcept { ExtractMeshRange(range.start, range.end); });
 		const auto minRange = [](std::uint32_t count, std::uint32_t grain, std::uint32_t serialThreshold)
 		{
-			const auto boundedGrain = (std::max)(grain, 1u + count / 16);
+			const auto boundedGrain = (std::max) (grain, 1u + count / 16);
 			return count <= serialThreshold ? count : boundedGrain;
 		};
 
@@ -70,6 +60,6 @@ namespace ECS
 		{
 			scheduler->WaitforTask(&animation);
 		}
-		return bSucceeded;
+		return bSucceeded.load(std::memory_order_relaxed);
 	}
 }

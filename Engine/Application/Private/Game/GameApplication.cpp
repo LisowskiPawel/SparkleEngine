@@ -1,105 +1,95 @@
 #include "Game/GameApplication.h"
 
-#include "GameApplicationLaunch.h"
 #include "Host/Application.h"
 #include "Core/Public/Process/ProcessReadiness.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
-#include "Input/CameraInputIntentCollector.h"
-#include "Input/InputSystem.h"
 #include "Level/LevelSession.h"
 #include "Renderer.h"
-#include "Startup/ApplicationGraphicsLaunch.h"
-#include "Time/Timer.h"
-#include "Window/Window.h"
+#include "Renderer/Public/RendererGraphicsLaunch.h"
 #include "World/GameWorld.h"
 
 #include <TaskScheduler.h>
+#include <stop_token>
 #include <utility>
 
-GameApplication::GameApplication() = default;
-
-GameApplication::~GameApplication()
-{
-	m_renderer.reset();
-	m_stop.request_stop();
-	m_levelSession.reset();
-	m_cameraInput.reset();
-	m_gameWorld.reset();
-	ShutdownExecution();
-}
-
-void GameApplication::Initialize(const char* windowTitle, bool bUiRenderPackets)
+GameApplication::GameApplication(const char* windowTitle) :
+    m_window(windowTitle)
 {
 	InitializeExecution();
-	m_timer = std::make_unique<Timer>();
-	m_window = std::make_unique<Window>(windowTitle);
-	m_inputSystem = std::make_unique<InputSystem>();
-	m_inputSystem->SubscribeToWindow(*m_window);
-	m_cameraInput = std::make_unique<CameraInputIntentCollector>(*m_inputSystem);
+	m_inputSystem.SubscribeToWindow(m_window);
 
 	m_gameWorld = std::make_unique<GameWorld>(m_frameScheduler.get());
-	m_levelSession = std::make_unique<LevelSession>(*m_gameWorld, m_ioScheduler.get(), m_backgroundScheduler.get(), m_stop.get_token());
+	m_levelSession = std::make_unique<LevelSession>(*m_gameWorld, m_ioScheduler.get(), m_backgroundScheduler.get(), std::stop_token{});
 	m_levelSession->OnLevelChanged().Add(Process::SignalParentReadiness);
+}
 
+GameApplication::~GameApplication() = default;
+
+std::unique_ptr<Renderer> GameApplication::CreateRenderer(RendererGraphicsLaunch graphics, bool bUiRenderPackets)
+{
 	const RendererExecutionConfig execution{
-		.bEnableUiRenderPackets = bUiRenderPackets, .FrameScheduler = m_frameScheduler.get(), .IoScheduler = m_ioScheduler.get(), .BackgroundScheduler = m_backgroundScheduler.get()
-	};
+	    .bEnableUiRenderPackets = bUiRenderPackets,
+	    .FrameScheduler = m_frameScheduler.get(),
+	    .IoScheduler = m_ioScheduler.get(),
+	    .BackgroundScheduler = m_backgroundScheduler.get()};
 
-	m_renderer = Renderer::Create(*m_timer, *m_window, ResolveApplicationGraphicsLaunch(), execution);
+	return Renderer::Create(m_window, graphics, execution);
 }
 
 bool GameApplication::BeginFrame()
 {
-	while (m_renderer)
+	for (;;)
 	{
-		m_window->PollEvents();
-		m_inputSystem->ProcessDeferredEvents();
-		m_timer->Tick();
+		m_window.PollEvents();
+		m_inputSystem.ProcessDeferredEvents();
+		const auto now = std::chrono::steady_clock::now();
+		m_frameDelta = now - std::exchange(m_lastFrameTime, now);
+		++m_frameId;
 
-		if (m_window->ShouldClose())
+		if (m_window.ShouldClose())
 		{
-			break;
+			return false;
 		}
-		if (m_window->IsMinimized() || !m_window->HasValidSize())
+		const bool bDrawable = !m_window.IsMinimized() && m_window.HasValidSize();
+		if (!bDrawable)
 		{
-			m_window->WaitForEvent();
+			m_window.WaitForEvent();
 			continue;
 		}
 
 		m_levelSession->ProcessPendingLevelChange();
 		return true;
 	}
-	return false;
 }
 
-void GameApplication::UpdateFrame(const CameraInputIntent& cameraIntent, const RenderViewCameraData* renderCamera)
+void GameApplication::UpdateFrame(Renderer& renderer, const CameraInputIntent& cameraIntent, const RenderViewCameraData* renderCamera)
 {
-	const std::uint64_t frameId = m_timer->GetFrameCount();
-	m_renderer->BeginSimulationFrame(frameId);
-	const float deltaSeconds = static_cast<float>(m_timer->GetDelta().count());
+	renderer.BeginSimulationFrame(m_frameId);
+	const float deltaSeconds = static_cast<float>(m_frameDelta.count());
 	m_gameWorld->Update(deltaSeconds, cameraIntent);
-	m_renderer->EndSimulationFrame(frameId);
+	renderer.EndSimulationFrame(m_frameId);
 
-	auto submission = m_gameWorld->ExtractRenderFrameSubmission(frameId);
+	auto submission = m_gameWorld->ExtractRenderFrameSubmission(m_frameId);
 	if (renderCamera)
 	{
 		submission.Camera = *renderCamera;
 	}
-	m_renderer->SubmitRenderFrame(std::move(submission));
-}
-
-void GameApplication::Run()
-{
-	Initialize("Sparkle Game", false);
-	while (BeginFrame())
-	{
-		const auto cameraIntent = m_cameraInput->Collect();
-		UpdateFrame(cameraIntent);
-		m_renderer->OnRender();
-	}
+	renderer.SubmitRenderFrame(std::move(submission), m_frameDelta);
 }
 
 int RunGameApplication()
 {
-	return Application::Launch(L"Sparkle.GameThread", "Sparkle Game could not complete the operation", [] { GameApplication{}.Run(); });
+	return Application::Launch(
+	    L"Sparkle.GameThread",
+	    "Sparkle Game could not complete the operation",
+	    [](RendererGraphicsLaunch graphics)
+	    {
+		    GameApplication game("Sparkle Game");
+		    auto renderer = game.CreateRenderer(graphics, false);
+		    while (renderer && game.BeginFrame())
+		    {
+			    game.UpdateFrame(*renderer, game.m_cameraInput.Collect());
+			    renderer->OnRender();
+		    }
+	    });
 }
