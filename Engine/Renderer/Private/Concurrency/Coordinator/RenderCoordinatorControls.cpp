@@ -1,141 +1,66 @@
-#include "PCH.h"
 #include "Concurrency/Coordinator/RenderCoordinator.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Concurrency/Coordinator/RendererExecutionContext.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #endif
 
-#include <limits>
-#include <memory>
 #include <utility>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderCoordinatorLogger, "Renderer.Coordinator");
-
-template <typename TResult> TResult RenderCoordinator::ExtractControlResult(RenderControlResult result)
+void RenderCoordinator::SubmitRenderingSettings(EngineRenderingSettingsState settings)
 {
-	if (RenderControlError* error = std::get_if<RenderControlError>(&result))
-	{
-		throw Diagnostics::Error(error->Message);
-	}
-	if (TResult* value = std::get_if<TResult>(&result))
-	{
-		return std::move(*value);
-	}
-	Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Render control returned an incompatible payload.");
+	SubmitThreadCommand(RenderSettingsChangedCommand{std::move(settings)});
+}
+
+void RenderCoordinator::SubmitViewportRequest(ViewportRenderRequest request)
+{
+	SubmitThreadCommand(RenderViewportCommand{std::move(request)});
 }
 
 void RenderCoordinator::ReloadShaders()
 {
-	m_producerOwner.AssertAccess();
-
-	const auto completion = std::make_shared<RenderControlCompletion>();
-	RenderControlResult result = ExecuteSynchronousControl(RenderReloadShadersCommand{completion}, *completion);
-	(void) ExtractControlResult<std::monostate>(std::move(result));
-}
-
-std::uint64_t RenderCoordinator::GetShaderGeneration() const noexcept
-{
-	m_producerOwner.AssertAccess();
-	return m_shaderGeneration.load(std::memory_order_acquire);
-}
-
-void RenderCoordinator::CancelPendingControls() noexcept
-{
-	m_threadCommandQueue.Close();
-	for (RenderThreadCommand& command : m_threadCommandQueue.Drain())
-	{
-		RendererExecutionControl* control = std::get_if<RendererExecutionControl>(&command.Payload);
-		if (control == nullptr)
-		{
-			continue;
-		}
-
-		std::visit(
-			[this](auto& pending)
-			{
-				if constexpr (requires { pending.Completion; })
-				{
-					pending.Completion->Cancel();
-				}
-				#if SPARKLE_WITH_EXTERNAL_CAPTURE
-				else if constexpr (std::is_same_v<std::decay_t<decltype(pending)>, RenderExternalCaptureCommand>)
-				{
-					if (m_deviceLaunch.ExternalCapture)
-					{
-						m_deviceLaunch.ExternalCapture->Reject(pending.RequestId, "Render owner stopped before capture began.");
-					}
-				}
-				#endif
-			},
-			*control);
-	}
+	std::promise<void> completion;
+	auto result = completion.get_future();
+	SubmitThreadCommand(RenderReloadShadersCommand{std::move(completion)});
+	result.get();
 }
 
 CVarControlResult RenderCoordinator::ExecuteConsoleVariables(CVarControlRequest request)
 {
-	m_producerOwner.AssertAccess();
+	std::promise<CVarControlResult> completion;
+	auto result = completion.get_future();
+	SubmitThreadCommand(RenderCVarCommand{std::move(request), std::move(completion)});
 
-	const auto completion = std::make_shared<RenderControlCompletion>();
-	RenderControlResult result = ExecuteSynchronousControl(RenderCVarCommand{std::move(request), completion}, *completion);
-
-	if (auto* error = std::get_if<RenderControlError>(&result))
+	try
 	{
-		return {.Error = std::move(error->Message)};
+		return result.get();
 	}
-	return std::get<CVarControlResult>(std::move(result));
+	catch (const std::exception& error)
+	{
+		return {.Error = error.what()};
+	}
 }
 
 EngineRenderingSettingsState RenderCoordinator::CaptureRenderingSettings()
 {
-	m_producerOwner.AssertAccess();
-
-	const auto completion = std::make_shared<RenderControlCompletion>();
-	RenderControlResult result = ExecuteSynchronousControl(RenderSettingsCaptureCommand{completion}, *completion);
-	return ExtractControlResult<EngineRenderingSettingsState>(std::move(result));
+	std::promise<EngineRenderingSettingsState> completion;
+	auto result = completion.get_future();
+	SubmitThreadCommand(RenderSettingsCaptureCommand{std::move(completion)});
+	return result.get();
 }
 
-void RenderCoordinator::SubmitThreadCommand(RenderThreadCommandPayload payload, RenderControlCompletion* completion)
+std::future<RhiCaptureReadback> RenderCoordinator::RequestViewportCapture()
 {
 	m_producerOwner.AssertAccess();
-	const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
-	RenderThreadCommand command{sequenceNumber, std::move(payload)};
-	if (!m_threadCommandQueue.WaitPush(std::move(command)))
+	std::promise<RhiCaptureReadback> completion;
+	auto result = completion.get_future();
+	const auto admission = m_threadCommandQueue.TryPush(RenderCaptureCommand{std::move(completion)});
+	if (admission != RenderThreadCommandAdmission::Accepted)
 	{
-		if (completion)
-		{
-			completion->Cancel();
-		}
-		else
-		{
-			Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Render-thread command queue rejected submission after closing.");
-		}
+		const char* reason = admission == RenderThreadCommandAdmission::Full ? "Render request capacity is full." : "Render owner is closed.";
+		throw Diagnostics::Error(reason);
 	}
-}
-
-RenderControlResult RenderCoordinator::ExecuteSynchronousControl(RendererExecutionControl command, RenderControlCompletion& completion)
-{
-	SubmitThreadCommand(std::move(command), &completion);
-	return completion.Wait();
-}
-
-RenderThreadCommandAdmission RenderCoordinator::TrySubmitControl(RendererExecutionControl control)
-{
-	const std::uint64_t sequenceNumber = IssueThreadCommandSequence();
-	return m_threadCommandQueue.TryPush(RenderThreadCommand{sequenceNumber, std::move(control)});
-}
-
-std::uint64_t RenderCoordinator::IssueThreadCommandSequence() noexcept
-{
-	if (m_nextThreadCommandSequence == 0)
-	{
-		Diagnostics::Fatal(g_renderCoordinatorLogger, __FILE__, __LINE__, "Render-thread command sequence identity exhausted.");
-	}
-
-	const std::uint64_t sequenceNumber = m_nextThreadCommandSequence;
-	m_nextThreadCommandSequence = sequenceNumber == (std::numeric_limits<std::uint64_t>::max)() ? 0 : sequenceNumber + 1;
-	return sequenceNumber;
+	return result;
 }
 
 void RenderCoordinator::RequestExternalCapture(std::uint64_t viewportGeneration) noexcept
@@ -144,7 +69,7 @@ void RenderCoordinator::RequestExternalCapture(std::uint64_t viewportGeneration)
 	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	auto* capture = m_deviceLaunch.ExternalCapture;
 	const auto id = capture ? capture->Reserve(viewportGeneration) : 0;
-	if (id != 0 && TrySubmitControl(RenderExternalCaptureCommand{id}) != RenderThreadCommandAdmission::Accepted)
+	if (id != 0 && m_threadCommandQueue.TryPush(RenderExternalCaptureCommand{id}) != RenderThreadCommandAdmission::Accepted)
 	{
 		capture->Reject(id, "Render command queue rejected capture admission.");
 	}

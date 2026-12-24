@@ -1,70 +1,41 @@
-#include "PCH.h"
 #include "Commands/RenderCommandContext.h"
+
+#include "Diagnostics/PassExecutionDiagnostics.h"
 #include "RHI/Public/RayTracing/RhiRayTracingPipelineDesc.h"
 
-#include <cstdio>
+#include <format>
 
 RenderCommandContext::RenderCommandContext(RenderCommandList& commandList) noexcept :
-    m_commandList(commandList)
+	m_commandList(commandList),
+	m_bDetailedMarkers(PassExecutionDiagnostics::EmitsDetailedMarkers(commandList))
 {
 }
 
-void RenderCommandContext::EnableDrawDispatchDiagnostics() noexcept
+void RenderCommandContext::MarkDispatch(std::string_view name, std::uint32_t width, std::uint32_t height, std::uint32_t depth)
 {
-	m_bDrawDispatchDiagnosticsEnabled = m_commandList.SupportsDiagnosticScopes();
-}
-
-void RenderCommandContext::EmitDrawMarker() noexcept
-{
-	char label[32];
-	std::snprintf(label, sizeof(label), "Draw.%u", m_drawCount++);
-	m_commandList.InsertDiagnosticMarker(label, {});
-}
-
-void RenderCommandContext::EmitDispatchMarker(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept
-{
-	char label[64];
-	std::snprintf(label, sizeof(label), "Dispatch.%u.%ux%ux%u", m_dispatchCount++, groupCountX, groupCountY, groupCountZ);
-	m_commandList.InsertDiagnosticMarker(label, {});
-}
-
-void RenderCommandContext::DrawIndexedInstanced(
-    std::uint32_t indexCountPerInstance,
-    std::uint32_t instanceCount,
-    std::uint32_t startIndexLocation,
-    std::int32_t baseVertexLocation,
-    std::uint32_t startInstanceLocation) noexcept
-{
-	if (m_bDrawDispatchDiagnosticsEnabled)
+	if (m_bDetailedMarkers)
 	{
-		EmitDrawMarker();
+		m_commandList.InsertDiagnosticMarker(std::format("{}.{}.{}x{}x{}", name, m_dispatchCount++, width, height, depth), {});
 	}
-	m_commandList.DrawIndexedInstanced(indexCountPerInstance, instanceCount, startIndexLocation, baseVertexLocation, startInstanceLocation);
 }
 
-void RenderCommandContext::DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept
+void RenderCommandContext::DrawIndexedInstanced(std::uint32_t indexCount, std::uint32_t instanceCount)
 {
-	if (m_bDrawDispatchDiagnosticsEnabled)
+	if (m_bDetailedMarkers)
 	{
-		EmitDrawMarker();
+		m_commandList.InsertDiagnosticMarker(std::format("Draw.{}", m_drawCount++), {});
 	}
-	m_commandList.DrawInstanced(vertexCountPerInstance, instanceCount, startVertexLocation, startInstanceLocation);
+	m_commandList.DrawIndexedInstanced(indexCount, instanceCount, 0, 0, 0);
 }
 
-void RenderCommandContext::Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept
+void RenderCommandContext::Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ)
 {
-	if (m_bDrawDispatchDiagnosticsEnabled)
-	{
-		EmitDispatchMarker(groupCountX, groupCountY, groupCountZ);
-	}
+	MarkDispatch("Dispatch", groupCountX, groupCountY, groupCountZ);
 	m_commandList.Dispatch(groupCountX, groupCountY, groupCountZ);
 }
 
-void RenderCommandContext::TraceRays(const TraceRaysDesc& desc) noexcept
+void RenderCommandContext::TraceRays(const TraceRaysDesc& desc)
 {
-	if (m_bDrawDispatchDiagnosticsEnabled)
-	{
-		EmitDispatchMarker(desc.Width, desc.Height, desc.Depth);
-	}
+	MarkDispatch("TraceRays", desc.Width, desc.Height, desc.Depth);
 	m_commandList.TraceRays(desc);
 }

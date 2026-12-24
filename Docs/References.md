@@ -6,11 +6,42 @@ Sources behind the project guides, including dated role and professional studies
 
 ## Contents
 
+- [Primary reference](#primary-reference)
 - [Rendering research](#rendering-research), [scene sources](#scene-sources) and [production studies](#nvidia-production-studies)
 - [Integration precedents](#integration-precedents), [tools and APIs](#tools-and-apis), [pipeline automation](#pipeline-automation) and [code style](#code-style)
 - [Role and professional sources](#role-sources)
 - [Documentation examples](#documentation-examples)
 - [Portfolio presentation examples](#portfolio-presentation-examples)
+
+## Primary reference
+
+NVIDIA's [vk_gltf_renderer](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/README.md)
+is the first reference for Sparkle's architecture, source structure, design
+patterns and rendering code. It is an Apache-2.0 path tracer and glTF scene editor from the nvpro-samples team, built on
+[nvpro_core2](https://github.com/nvpro-samples/nvpro_core2/blob/ae972e7d7d18aa6bfa1955ba2b72266f0147edbe/README.md). The
+links below were studied on 24 December 2026 at `7d31471ad8` and `ae972e7d7d`.
+
+When references disagree on code or design, follow this one. Use the other sources on this page for subjects it does not
+cover, such as D3D12, ReSTIR, frame graphs and separate game and render threads. It does not change what Sparkle builds.
+[Goals](Goals.md) and the [scope record](Implementation/PortfolioScopeDecisions.md) decide that, guided by the developer
+technology and principal engineer target. A feature in the reference is not a reason to add it here.
+
+| Subject                      | Start here                                                                                                                                                                                                                                                                                                                                                                                                  | What to learn                                                                                                                                                                                                                                                                   |
+|------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Scene data                   | [Rendering architecture](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/docs/RENDERING_ARCHITECTURE.md)                                                                                                                                                                                                                                                    | The authored scene is the source of truth. Render instances, GPU buffers and acceleration structures are derived from it and updated through [dirty flags](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/src/gltf_scene.hpp). |
+| GPU scene ownership          | [SceneGpu](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/src/gltf_scene_gpu.hpp), [SceneVk](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/src/gltf_scene_vk.hpp) and [SceneRtx](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/src/gltf_scene_rtx.hpp) | Buffers and textures, acceleration structures and their coordination have separate owners.                                                                                                                                                                                      |
+| GPU lifetime                 | [Staging](https://github.com/nvpro-samples/nvpro_core2/blob/ae972e7d7d18aa6bfa1955ba2b72266f0147edbe/nvvk/staging.hpp) and [semaphore state](https://github.com/nvpro-samples/nvpro_core2/blob/ae972e7d7d18aa6bfa1955ba2b72266f0147edbe/nvvk/semaphore.hpp)                                                                                                                                                 | Upload memory is released against the submission that used it.                                                                                                                                                                                                                  |
+| Path tracer                  | [Walkthrough](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/docs/pathtracer_walkthrough.md) and [shader](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/shaders/gltf_pathtrace.slang)                                                                                                                    | Pixel, sample, path and bounce are separate steps with explicit path state.                                                                                                                                                                                                     |
+| Materials                    | [BSDF](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/shaders/bsdf/bsdf.h.slang) and [conformance matrix](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/tests/bsdf/CONFORMANCE.md)                                                                                                                       | The BSDF reads no textures and draws no random numbers, so the same code runs on the GPU and in CPU checks. Each function names the glTF rule it implements.                                                                                                                    |
+| Light sampling               | [Emissive triangle list](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/src/gltf_scene_vk.cpp) and [sampling functions](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/shaders/pathtrace_functions.h.slang)                                                                                               | Emissive meshes are sampled as lights and weighted against BSDF hits.                                                                                                                                                                                                           |
+| Reconstruction               | [Denoising guide](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/docs/denoising.md) and [DLSS adapter](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/src/dlss.cpp)                                                                                                                                       | Guide signals, motion, jitter and history resets are documented beside the integration.                                                                                                                                                                                         |
+| Settings                     | [Settings registry](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/src/settings_registry.hpp)                                                                                                                                                                                                                                                              | Each setting is declared once for the command line, benchmarks and saved preferences.                                                                                                                                                                                           |
+| Measurement                  | [Benchmarking guide](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/docs/benchmarking.md) and [convergence tool](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/utils/benchmark/convergence.py)                                                                                                           | Pin the samples per frame, separate GPU time from wall time and measure error against a converged image.                                                                                                                                                                        |
+| Source map and documentation | [Developer guide](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/docs/developer.md)                                                                                                                                                                                                                                                                        | A reader can find each subsystem from one annotated map. Guides explain ideas and link to the code for exact values.                                                                                                                                                            |
+
+Study the boundaries more than the file sizes. `GltfRenderer` holds loading, environment, editing, picking and frame
+work in one class of more than 5,000 source lines. Sparkle's [module boundaries](Engineering.md#module-boundaries) still
+apply. Keep the license notice and attribution with any code that is copied or adapted.
 
 ## Rendering research
 
@@ -81,7 +112,8 @@ Studies that connect the professional goals to concrete engineering work. Publis
 
 ## Integration precedents
 
-Study ownership, composition and reuse through these primary examples. Apply the lessons to local requirements; a reference is neither a feature mandate nor proof of a local result.
+Start with the [primary reference](#primary-reference), then study ownership, composition and reuse through these
+examples. Apply the lessons to local requirements; a reference is neither a feature mandate nor proof of a local result.
 
 | Example                                                                                                                                                                                                                                                                                                                                                                                                                      | Relevant lesson                                                                                                                                                |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -149,6 +181,9 @@ The [career and portfolio study](Studies/CareerAndPortfolio.md) preserves dated 
 
 ## Documentation examples
 
+The [primary reference](#primary-reference) sets the model for the source map and technical guides. These add further
+examples.
+
 - [RTXPT README](https://github.com/NVIDIA-RTX/RTXPT/blob/main/README.md) and [Design](https://github.com/NVIDIA-RTX/RTXPT/blob/main/Docs/Design.md): overview/requirements/build/known issues, followed by one pipeline guide.
 - [NVRHI README](https://github.com/NVIDIA-RTX/NVRHI/blob/main/README.md) and [Programming Guide](https://github.com/NVIDIA-RTX/NVRHI/blob/main/doc/ProgrammingGuide.md): a small entry point and coherent resource/command/lifetime reference.
 - [SHaRC overview](https://github.com/NVIDIA-RTX/SHARC/blob/main/README.md) and [Integration](https://github.com/NVIDIA-RTX/SHARC/blob/main/docs/Integration.md): minimal introduction, actionable integration, focused technical detail.
@@ -157,12 +192,16 @@ The [career and portfolio study](Studies/CareerAndPortfolio.md) preserves dated 
 
 ## Portfolio presentation examples
 
+The [primary reference](https://github.com/nvpro-samples/vk_gltf_renderer/blob/7d31471ad8ee1713cf7caa883ceb33f10c9fa608/README.md)
+comes first here too. Its README moves from one screenshot to highlights, a short
+demo, build steps, a feature gallery and links to the deeper guides.
+
 **PrismRT** is a path tracer whose release shows how much a focused rendering project can communicate with a short
 introduction, a curated gallery and a clear way to try the work. The gallery documents render settings, denoising and
 scene credits where applicable. The README routes readers to downloads, Quickstart and known
 limitations. [Repository](https://github.com/joaovbs96/prism-rt) · [Gallery](https://joaovbs96.github.io/prism-rt/gallery/) · [Quickstart](https://joaovbs96.github.io/prism-rt/quickstart/) · [Known limitations](https://joaovbs96.github.io/prism-rt/roadmap/)
 
-Use PrismRT to judge the scale and clarity of a finished showcase and to develop
+Use PrismRT as a second example of a finished showcase and to develop
 the [portfolio presentation](Goals.md#portfolio-presentation-success-criteria). Use
 the [target persona](Goals.md#target-persona), [roadmap](Roadmap.md)
 and [scope decisions](Implementation/PortfolioScopeDecisions.md) to choose priorities and capabilities. Use the
